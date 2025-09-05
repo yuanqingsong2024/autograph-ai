@@ -1,0 +1,229 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Pydantic数据模型定义
+
+定义API请求和响应的数据结构
+"""
+
+from datetime import datetime
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel, Field
+
+# 基础响应模型
+class BaseResponse(BaseModel):
+    """基础响应模型"""
+    success: bool = True
+    message: str = "操作成功"
+    data: Optional[Any] = None
+
+class ErrorResponse(BaseModel):
+    """错误响应模型"""
+    success: bool = False
+    message: str
+    error_code: Optional[str] = None
+
+# 数据采集相关模型
+class CollectedDataCreate(BaseModel):
+    """创建采集数据请求模型"""
+    title: str = Field(..., description="标题")
+    content: Optional[str] = Field(None, description="内容")
+    platform: Optional[str] = Field(None, description="平台")
+    url: Optional[str] = Field(None, description="链接")
+    engagement: Optional[int] = Field(0, description="互动数")
+    keywords: Optional[str] = Field(None, description="关键词")
+
+class CollectedDataResponse(BaseModel):
+    """采集数据响应模型"""
+    id: int
+    title: str
+    content: Optional[str]
+    platform: Optional[str]
+    url: Optional[str]
+    engagement: int
+    keywords: Optional[str]
+    collected_at: datetime
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class CollectedDataList(BaseModel):
+    """采集数据列表响应模型"""
+    items: List[CollectedDataResponse]
+    total: int
+    page: int
+    page_size: int
+
+# AI生成相关模型
+class GeneratedContentCreate(BaseModel):
+    """创建生成内容请求模型"""
+    title: str = Field(..., description="标题")
+    content: str = Field(..., description="内容")
+    summary: Optional[str] = Field(None, description="摘要")
+    tags: Optional[str] = Field(None, description="标签")
+    platform: Optional[str] = Field(None, description="目标平台")
+    content_type: Optional[str] = Field(None, description="内容类型")
+    style: Optional[str] = Field(None, description="写作风格")
+    source_data_ids: Optional[str] = Field(None, description="源数据ID")
+
+class GeneratedContentUpdate(BaseModel):
+    """更新生成内容请求模型"""
+    title: Optional[str] = None
+    content: Optional[str] = None
+    summary: Optional[str] = None
+    tags: Optional[str] = None
+    platform: Optional[str] = None
+    content_type: Optional[str] = None
+    style: Optional[str] = None
+    status: Optional[str] = None
+
+class GeneratedContentResponse(BaseModel):
+    """生成内容响应模型"""
+    id: int
+    title: str
+    content: str
+    summary: Optional[str]
+    tags: Optional[str]
+    platform: Optional[str]
+    content_type: Optional[str]
+    style: Optional[str]
+    status: str
+    source_data_ids: Optional[str]
+    word_count: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class GeneratedContentList(BaseModel):
+    """生成内容列表响应模型"""
+    items: List[GeneratedContentResponse]
+    total: int
+    page: int
+    page_size: int
+
+# 内容发布相关模型
+class PublishRecordCreate(BaseModel):
+    """创建发布记录请求模型"""
+    content_id: int = Field(..., description="内容ID")
+    platform: str = Field(..., description="发布平台")
+    platform_post_id: Optional[str] = Field(None, description="平台文章ID")
+    status: str = Field("pending", description="发布状态")
+    response_data: Optional[Dict] = Field(None, description="响应数据")
+    error_message: Optional[str] = Field(None, description="错误信息")
+
+class PublishRecordResponse(BaseModel):
+    """发布记录响应模型"""
+    id: int
+    content_id: int
+    platform: str
+    platform_post_id: Optional[str]
+    status: str
+    publish_time: Optional[datetime]
+    response_data: Optional[str]
+    error_message: Optional[str]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class PublishRecordList(BaseModel):
+    """发布记录列表响应模型"""
+    items: List[PublishRecordResponse]
+    total: int
+    page: int
+    page_size: int
+
+# 系统配置相关模型
+class UserConfigCreate(BaseModel):
+    """创建用户配置请求模型"""
+    config_key: str = Field(..., description="配置键")
+    config_value: str = Field(..., description="配置值")
+    description: Optional[str] = Field(None, description="配置描述")
+
+class UserConfigUpdate(BaseModel):
+    """更新用户配置请求模型"""
+    config_value: str = Field(..., description="配置值")
+    description: Optional[str] = Field(None, description="配置描述")
+
+class UserConfigResponse(BaseModel):
+    """用户配置响应模型"""
+    id: int
+    config_key: str
+    config_value: str
+    description: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class UserConfigList(BaseModel):
+    """用户配置列表响应模型"""
+    items: List[UserConfigResponse]
+    total: int
+
+# AI生成请求模型
+class AIGenerateRequest(BaseModel):
+    """AI生成请求模型"""
+    source_data_ids: List[int] = Field(..., description="源数据ID列表")
+    content_type: str = Field(..., description="内容类型")
+    style: str = Field(..., description="写作风格")
+    platform: str = Field(..., description="目标平台")
+    additional_requirements: Optional[str] = Field(None, description="额外要求")
+
+# 数据采集请求模型
+class DataCollectionRequest(BaseModel):
+    """数据采集请求模型"""
+    platform: str = Field(..., description="采集平台")
+    keywords: List[str] = Field(..., description="关键词列表")
+    max_count: int = Field(10, description="最大采集数量")
+    date_range: Optional[int] = Field(7, description="日期范围（天）")
+
+# 统计数据模型
+class ContentOptimizationRequest(BaseModel):
+    """内容优化请求模型"""
+    content: str = Field(..., description="待优化内容")
+    optimization_type: str = Field(..., description="优化类型")
+    target_platform: Optional[str] = Field(None, description="目标平台")
+    additional_requirements: Optional[str] = Field(None, description="额外要求")
+
+class PublishRequest(BaseModel):
+    """发布请求模型"""
+    content_id: int = Field(..., description="内容ID")
+    platform: str = Field(..., description="发布平台")
+    publish_config: Optional[Dict[str, Any]] = Field(None, description="发布配置")
+    schedule_time: Optional[datetime] = Field(None, description="定时发布时间")
+
+class BatchPublishRequest(BaseModel):
+    """批量发布请求模型"""
+    content_ids: List[int] = Field(..., description="内容ID列表")
+    platforms: List[str] = Field(..., description="发布平台列表")
+    publish_config: Optional[Dict[str, Any]] = Field(None, description="发布配置")
+    schedule_time: Optional[datetime] = Field(None, description="定时发布时间")
+
+class SystemConfigRequest(BaseModel):
+    """系统配置请求模型"""
+    config_key: str = Field(..., description="配置键")
+    config_value: str = Field(..., description="配置值")
+    description: Optional[str] = Field(None, description="配置描述")
+
+class DatabaseStatsResponse(BaseModel):
+    """数据库统计响应模型"""
+    total_records: int = Field(..., description="总记录数")
+    table_stats: Dict[str, int] = Field(..., description="表统计")
+    database_size: str = Field(..., description="数据库大小")
+    last_backup: Optional[datetime] = Field(None, description="最后备份时间")
+
+class StatisticsResponse(BaseModel):
+    """统计数据响应模型"""
+    collected_data_count: int
+    generated_content_count: int
+    published_content_count: int
+    draft_content_count: int
+    today_generated: int
+    today_published: int
+    platform_stats: Dict[str, int]
+    recent_activity: List[Dict[str, Any]]

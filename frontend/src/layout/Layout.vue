@@ -1,0 +1,311 @@
+<template>
+  <div class="app-layout" :class="{ 'mobile': appStore.isMobile }">
+    <!-- 侧边栏 -->
+    <div 
+      class="sidebar-container" 
+      :class="{
+        'hide-sidebar': !appStore.sidebar.opened,
+        'without-animation': appStore.sidebar.withoutAnimation
+      }"
+    >
+      <Sidebar />
+    </div>
+    
+    <!-- 主内容区域 -->
+    <div class="main-container">
+      <!-- 顶部导航 -->
+      <div class="navbar-container">
+        <!-- 导航栏拖拽覆盖层 -->
+        <div class="navbar-drag-overlay"></div>
+        <Navbar />
+      </div>
+      
+      <!-- 内容区域 -->
+      <div class="app-main">
+        <router-view v-slot="{ Component, route }">
+          <transition name="fade-transform" mode="out-in">
+            <keep-alive :include="cachedViews">
+              <component :is="Component" :key="route.path" />
+            </keep-alive>
+          </transition>
+        </router-view>
+      </div>
+    </div>
+    
+    <!-- 移动端遮罩 -->
+    <div 
+      v-if="appStore.isMobile && appStore.sidebar.opened" 
+      class="drawer-bg" 
+      @click="appStore.closeSidebar(false)"
+    />
+    
+    <!-- 全局加载 -->
+    <div v-if="appStore.globalLoading" class="global-loading">
+      <el-loading-directive 
+        :loading="true" 
+        element-loading-text="加载中..."
+        element-loading-background="rgba(0, 0, 0, 0.8)"
+      />
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, onUnmounted } from 'vue'
+import { useAppStore } from '@/stores/app'
+import { useUserStore } from '@/stores/user'
+import Sidebar from './components/Sidebar.vue'
+import Navbar from './components/Navbar.vue'
+
+const appStore = useAppStore()
+const userStore = useUserStore()
+
+// 缓存的视图组件
+const cachedViews = computed(() => {
+  // 这里可以根据需要配置需要缓存的页面
+  return ['Dashboard', 'DataCollection', 'AiGeneration']
+})
+
+// 处理窗口大小变化
+const handleResize = () => {
+  const rect = document.body.getBoundingClientRect()
+  const width = rect.width
+  
+  if (width < 768) {
+    appStore.toggleDevice('mobile')
+    appStore.closeSidebar(true)
+  } else if (width < 1024) {
+    appStore.toggleDevice('tablet')
+  } else {
+    appStore.toggleDevice('desktop')
+  }
+}
+
+// 检查用户状态
+const checkUserStatus = async () => {
+  if (userStore.isLoggedIn) {
+    await userStore.checkUserStatus()
+  }
+}
+
+onMounted(() => {
+  // 初始化应用
+  appStore.initApp()
+  
+  // 检查用户状态
+  checkUserStatus()
+  
+  // 监听窗口大小变化
+  window.addEventListener('resize', handleResize)
+  
+  // 定期检查用户状态（每5分钟）
+  const statusCheckInterval = setInterval(checkUserStatus, 5 * 60 * 1000)
+  
+  // 清理定时器
+  onUnmounted(() => {
+    clearInterval(statusCheckInterval)
+  })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
+</script>
+
+<style lang="scss" scoped>
+.app-layout {
+  position: relative;
+  height: 100vh;
+  width: 100%;
+  display: flex;
+  
+  &.mobile {
+    .sidebar-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1001;
+      height: 100vh;
+      transition: transform 0.28s;
+      
+      &.hide-sidebar {
+        transform: translate3d(-210px, 0, 0);
+      }
+    }
+    
+    .main-container {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+}
+
+.sidebar-container {
+  width: 210px;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1001;
+  overflow: hidden;
+  transition: width 0.28s;
+  
+  &.hide-sidebar {
+    width: 54px;
+  }
+  
+  &.without-animation {
+    transition: none;
+  }
+}
+
+.main-container {
+  min-height: 100vh;
+  margin-left: 210px;
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.28s;
+  
+  .hide-sidebar & {
+    margin-left: 54px;
+  }
+}
+
+.navbar-container {
+  height: 50px;
+  position: relative;
+  background: #f0f2f5;
+  box-shadow: 0 1px 2px rgba(0, 21, 41, 0.04);
+  border-bottom: 1px solid #e4e7ed;
+  z-index: 999;
+}
+
+.navbar-drag-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
+  width: 100vw;
+  z-index: 99999;
+  -webkit-app-region: drag;
+  background: rgba(64, 158, 255, 0.2);
+  transition: all 0.2s;
+  pointer-events: auto;
+  cursor: move;
+  
+  &:hover {
+    background: rgba(64, 158, 255, 0.4);
+    box-shadow: inset 0 0 10px rgba(64, 158, 255, 0.5);
+  }
+}
+
+.app-main {
+  flex: 1;
+  padding: 20px;
+  background: #f0f2f5;
+  overflow-y: auto;
+  
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+    
+    &:hover {
+      background: #a8a8a8;
+    }
+  }
+}
+
+.drawer-bg {
+  background: #000;
+  opacity: 0.3;
+  width: 100%;
+  top: 0;
+  height: 100%;
+  position: absolute;
+  z-index: 999;
+}
+
+.global-loading {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+// 页面切换动画
+.fade-transform-enter-active,
+.fade-transform-leave-active {
+  transition: all 0.3s;
+}
+
+.fade-transform-enter-from {
+  opacity: 0;
+  transform: translateX(30px);
+}
+
+.fade-transform-leave-to {
+  opacity: 0;
+  transform: translateX(-30px);
+}
+
+// 响应式设计
+@media (max-width: 768px) {
+  .app-main {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-main {
+    padding: 10px;
+  }
+}
+
+// 暗色主题
+
+
+.dark {
+  .navbar-container {
+    background: #111827;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    border-bottom-color: #374151;
+  }
+  
+  .navbar-drag-overlay {
+    background: rgba(102, 126, 234, 0.25);
+    
+    &:hover {
+      background: rgba(102, 126, 234, 0.45);
+      box-shadow: inset 0 0 10px rgba(102, 126, 234, 0.6);
+    }
+  }
+  
+  .app-main {
+    background: #111827;
+    color: #f9fafb;
+  }
+  
+  .drawer-bg {
+    background: #000;
+    opacity: 0.5;
+  }
+  
+
+}
+</style>

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Autograph.ai - 智能内容创作与发布平台" />
+    <meta name="keywords" content="AI, 内容生成, 自动发布, 数据采集, 智能创作" />
+    <meta name="author" content="Autograph.ai Team" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://autograph.ai/" />
+    <meta property="og:title" content="Autograph.ai - 智能内容创作与发布平台" />
+    <meta property="og:description" content="基于AI的智能内容创作与多平台发布解决方案" />
+    <meta property="og:image" content="/og-image.png" />
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://autograph.ai/" />
+    <meta property="twitter:title" content="Autograph.ai - 智能内容创作与发布平台" />
+    <meta property="twitter:description" content="基于AI的智能内容创作与多平台发布解决方案" />
+    <meta property="twitter:image" content="/twitter-image.png" />
+    
+    <!-- PWA相关 -->
+    <meta name="theme-color" content="#f0f2f5" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Autograph.ai" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- 预加载关键资源 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" href="/src/main.js" as="script" />
+    
+    <!-- 字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    
+    <!-- 安全策略 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http://localhost:8000 ws://localhost:*;" />
+    
+    <title>Autograph.ai - 智能内容创作与发布平台</title>
+    
+    <style>
+      /* 加载动画样式 */
+      #loading {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        transition: opacity 0.5s ease-out;
+      }
+      
+      #loading.fade-out {
+        opacity: 0;
+        pointer-events: none;
+      }
+      
+      .loading-logo {
+        width: 80px;
+        height: 80px;
+        margin-bottom: 20px;
+        animation: pulse 2s infinite;
+      }
+      
+      .loading-text {
+        color: white;
+        font-size: 24px;
+        font-weight: 600;
+        margin-bottom: 10px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      
+      .loading-subtitle {
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 14px;
+        margin-bottom: 30px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      
+      .loading-spinner {
+        width: 40px;
+        height: 40px;
+        border: 3px solid rgba(255, 255, 255, 0.3);
+        border-top: 3px solid white;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.1);
+          opacity: 0.8;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+      
+      /* 错误页面样式 */
+      .error-page {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #f5f7fa;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9998;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      
+      .error-icon {
+        font-size: 64px;
+        color: #f56c6c;
+        margin-bottom: 20px;
+      }
+      
+      .error-title {
+        font-size: 24px;
+        color: #303133;
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      
+      .error-message {
+        font-size: 16px;
+        color: #606266;
+        margin-bottom: 30px;
+        text-align: center;
+        max-width: 400px;
+      }
+      
+      .error-button {
+        background: #409eff;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 6px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+      
+      .error-button:hover {
+        background: #337ecc;
+      }
+      
+      /* 无JavaScript提示 */
+      .noscript {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #f5f7fa;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9997;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      
+      .noscript-icon {
+        font-size: 64px;
+        color: #e6a23c;
+        margin-bottom: 20px;
+      }
+      
+      .noscript-title {
+        font-size: 24px;
+        color: #303133;
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      
+      .noscript-message {
+        font-size: 16px;
+        color: #606266;
+        text-align: center;
+        max-width: 500px;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  
+  <body>
+    <!-- 无JavaScript提示 -->
+    <noscript>
+      <div class="noscript">
+        <div class="noscript-icon">⚠️</div>
+        <div class="noscript-title">需要启用JavaScript</div>
+        <div class="noscript-message">
+          Autograph.ai 需要JavaScript才能正常运行。<br>
+          请在浏览器设置中启用JavaScript，然后刷新页面。
+        </div>
+      </div>
+    </noscript>
+    
+    <!-- 加载动画 -->
+    <div id="loading">
+      <svg class="loading-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="50" cy="50" r="45" stroke="rgba(255,255,255,0.2)" stroke-width="4"/>
+        <path d="M50 10 L70 30 L50 50 L30 30 Z" fill="white"/>
+        <path d="M50 50 L70 70 L50 90 L30 70 Z" fill="rgba(255,255,255,0.8)"/>
+        <circle cx="50" cy="50" r="8" fill="white"/>
+      </svg>
+      <div class="loading-text">Autograph.ai</div>
+      <div class="loading-subtitle">智能内容创作与发布平台</div>
+      <div class="loading-spinner"></div>
+    </div>
+    
+    <!-- 错误页面 -->
+    <div id="error-page" class="error-page">
+      <div class="error-icon">❌</div>
+      <div class="error-title">应用加载失败</div>
+      <div class="error-message" id="error-message">
+        应用程序无法正常加载，请检查网络连接或稍后重试。
+      </div>
+      <button class="error-button" onclick="location.reload()">
+        重新加载
+      </button>
+    </div>
+    
+    <!-- Vue应用挂载点 -->
+    <div id="app"></div>
+    
+    <script>
+      // 全局错误处理
+      window.addEventListener('error', function(event) {
+        console.error('Global error:', event.error);
+        showErrorPage('JavaScript错误: ' + event.error.message);
+      });
+      
+      window.addEventListener('unhandledrejection', function(event) {
+        console.error('Unhandled promise rejection:', event.reason);
+        showErrorPage('Promise错误: ' + event.reason);
+      });
+      
+      // 显示错误页面
+      function showErrorPage(message) {
+        const loading = document.getElementById('loading');
+        const errorPage = document.getElementById('error-page');
+        const errorMessage = document.getElementById('error-message');
+        
+        if (loading) loading.style.display = 'none';
+        if (errorPage) {
+          errorPage.style.display = 'flex';
+          if (errorMessage && message) {
+            errorMessage.textContent = message;
+          }
+        }
+      }
+      
+      // 隐藏加载动画
+      function hideLoading() {
+        const loading = document.getElementById('loading');
+        if (loading) {
+          loading.classList.add('fade-out');
+          setTimeout(() => {
+            loading.style.display = 'none';
+          }, 500);
+        }
+      }
+      
+      // 应用加载完成后隐藏加载动画
+      window.addEventListener('load', function() {
+        // 确保Vue应用已经挂载
+        setTimeout(() => {
+          const app = document.getElementById('app');
+          if (app && app.children.length > 0) {
+            hideLoading();
+          } else {
+            // 如果应用没有正确挂载，显示错误页面
+            setTimeout(() => {
+              if (!app || app.children.length === 0) {
+                showErrorPage('应用程序未能正确初始化');
+              }
+            }, 3000);
+          }
+        }, 1000);
+      });
+      
+      // 检测网络状态
+      function updateOnlineStatus() {
+        if (!navigator.onLine) {
+          showErrorPage('网络连接已断开，请检查网络设置');
+        }
+      }
+      
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+      
+      // 性能监控
+      if ('performance' in window) {
+        window.addEventListener('load', function() {
+          setTimeout(function() {
+            const perfData = performance.getEntriesByType('navigation')[0];
+            if (perfData) {
+              console.log('页面加载性能:', {
+                DNS查询: perfData.domainLookupEnd - perfData.domainLookupStart,
+                TCP连接: perfData.connectEnd - perfData.connectStart,
+                请求响应: perfData.responseEnd - perfData.requestStart,
+                DOM解析: perfData.domContentLoadedEventEnd - perfData.responseEnd,
+                总加载时间: perfData.loadEventEnd - perfData.navigationStart
+              });
+            }
+          }, 0);
+        });
+      }
+      
+      // 浏览器兼容性检查
+      function checkBrowserCompatibility() {
+        const isSupported = (
+          'Promise' in window &&
+          'fetch' in window &&
+          'Map' in window &&
+          'Set' in window &&
+          'Symbol' in window
+        );
+        
+        if (!isSupported) {
+          showErrorPage('您的浏览器版本过低，请升级到最新版本的Chrome、Firefox、Safari或Edge浏览器');
+          return false;
+        }
+        
+        return true;
+      }
+      
+      // 执行兼容性检查
+      if (!checkBrowserCompatibility()) {
+        // 如果浏览器不兼容，不加载Vue应用
+      } else {
+        // 动态加载主应用脚本
+        const script = document.createElement('script');
+        script.type = 'module';
+        script.src = '/src/main.js';
+        script.onerror = function() {
+          showErrorPage('应用程序脚本加载失败');
+        };
+        document.head.appendChild(script);
+      }
+      
+      // 添加键盘快捷键支持
+      document.addEventListener('keydown', function(event) {
+        // Ctrl+R 或 F5 刷新页面
+        if ((event.ctrlKey && event.key === 'r') || event.key === 'F5') {
+          event.preventDefault();
+          location.reload();
+        }
+        
+        // Ctrl+Shift+I 打开开发者工具（仅在开发环境）
+        if (event.ctrlKey && event.shiftKey && event.key === 'I') {
+          if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+            // 允许在开发环境打开开发者工具
+          } else {
+            event.preventDefault();
+          }
+        }
+      });
+      
+      // 禁用右键菜单（生产环境）
+      if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+        document.addEventListener('contextmenu', function(event) {
+          event.preventDefault();
+        });
+      }
+      
+      // 添加触摸设备支持
+      if ('ontouchstart' in window) {
+        document.documentElement.classList.add('touch-device');
+      }
+      
+      // 检测设备类型
+      function detectDevice() {
+        const userAgent = navigator.userAgent.toLowerCase();
+        const isMobile = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/.test(userAgent);
+        const isTablet = /ipad|android(?!.*mobile)/.test(userAgent);
+        
+        if (isMobile) {
+          document.documentElement.classList.add('mobile-device');
+        } else if (isTablet) {
+          document.documentElement.classList.add('tablet-device');
+        } else {
+          document.documentElement.classList.add('desktop-device');
+        }
+      }
+      
+      detectDevice();
+      
+      // 设置主题色
+      function setThemeColor() {
+        const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        
+        if (prefersDark) {
+          metaThemeColor.content = '#1a1a1a';
+        } else {
+          metaThemeColor.content = '#f0f2f5';
+        }
+      }
+      
+      setThemeColor();
+      
+      // 监听主题变化
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setThemeColor);
+    </script>
+  </body>
+</html>

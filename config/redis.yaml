@@ -1,0 +1,44 @@
+# Redis配置文件
+# 如果您有Redis服务器，可以配置以下参数来启用缓存功能
+
+redis:
+  # Redis服务器地址
+  host: localhost
+  
+  # Redis服务器端口
+  port: 6379
+  
+  # Redis数据库编号 (0-15)
+  db: 0
+  
+  # Redis密码 (如果设置了密码)
+  password: null
+  
+  # 连接超时时间（秒）
+  socket_timeout: 5
+  
+  # 连接建立超时时间（秒）
+  socket_connect_timeout: 5
+  
+  # 最大连接数
+  max_connections: 10
+
+# 缓存配置
+cache:
+  # 默认过期时间（秒）
+  default_expire: 3600
+  
+  # 系统统计缓存时间（秒）
+  stats_expire: 300
+  
+  # 数据采集缓存时间（秒）
+  collection_expire: 1800
+  
+  # AI生成内容缓存时间（秒）
+  generation_expire: 3600
+
+# 注意事项：
+# 1. Redis是可选组件，不配置也不影响系统正常运行
+# 2. 启用Redis可以显著提升系统性能，减少重复计算
+# 3. 如果没有Redis服务器，系统会自动禁用缓存功能
+# 4. 可以通过环境变量覆盖这些配置

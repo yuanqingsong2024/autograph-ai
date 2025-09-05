@@ -1,0 +1,592 @@
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme } = require('electron')
+const path = require('path')
+const isDev = process.env.NODE_ENV === 'development' || process.argv.includes('--dev')
+const { autoUpdater } = require('electron-updater')
+const windowStateKeeper = require('electron-window-state')
+
+// 保持对window对象的全局引用，避免JavaScript垃圾回收时窗口被自动关闭
+let mainWindow
+let splashWindow
+
+// 应用配置
+const APP_CONFIG = {
+  name: 'Autograph.ai',
+  version: app.getVersion(),
+  minWidth: 1200,
+  minHeight: 800,
+  defaultWidth: 1400,
+  defaultHeight: 900
+}
+
+// 创建启动画面
+function createSplashWindow() {
+  splashWindow = new BrowserWindow({
+    width: 400,
+    height: 300,
+    frame: false,
+    alwaysOnTop: true,
+    transparent: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  })
+
+  const splashHtml = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        body {
+          margin: 0;
+          padding: 0;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          height: 100vh;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+          color: white;
+          border-radius: 12px;
+        }
+        .logo {
+          width: 80px;
+          height: 80px;
+          margin-bottom: 20px;
+          animation: pulse 2s infinite;
+        }
+        .title {
+          font-size: 24px;
+          font-weight: 600;
+          margin-bottom: 8px;
+        }
+        .subtitle {
+          font-size: 14px;
+          opacity: 0.8;
+          margin-bottom: 30px;
+        }
+        .loading {
+          width: 30px;
+          height: 30px;
+          border: 3px solid rgba(255,255,255,0.3);
+          border-top: 3px solid white;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+        }
+        @keyframes pulse {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.1); }
+        }
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+      </style>
+    </head>
+    <body>
+      <svg class="logo" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="50" r="45" stroke="rgba(255,255,255,0.2)" stroke-width="4"/>
+        <path d="M50 10 L70 30 L50 50 L30 30 Z" fill="white"/>
+        <path d="M50 50 L70 70 L50 90 L30 70 Z" fill="rgba(255,255,255,0.8)"/>
+        <circle cx="50" cy="50" r="8" fill="white"/>
+      </svg>
+      <div class="title">Autograph.ai</div>
+      <div class="subtitle">智能内容创作与发布平台</div>
+      <div class="loading"></div>
+    </body>
+    </html>
+  `
+
+  splashWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(splashHtml)}`)
+
+  // 3秒后关闭启动画面
+  setTimeout(() => {
+    if (splashWindow) {
+      splashWindow.close()
+      splashWindow = null
+    }
+  }, 3000)
+}
+
+// 创建主窗口
+function createMainWindow() {
+  console.log('Creating main window...')
+  
+  // 恢复窗口状态
+  let mainWindowState = windowStateKeeper({
+    defaultWidth: APP_CONFIG.defaultWidth,
+    defaultHeight: APP_CONFIG.defaultHeight
+  })
+
+  // 创建浏览器窗口
+  mainWindow = new BrowserWindow({
+    x: mainWindowState.x,
+    y: mainWindowState.y,
+    width: mainWindowState.width,
+    height: mainWindowState.height,
+    minWidth: APP_CONFIG.minWidth,
+    minHeight: APP_CONFIG.minHeight,
+    show: false, // 初始不显示，等加载完成后再显示
+    autoHideMenuBar: true,
+    icon: path.join(__dirname, '../public/icon.png'),
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    frame: false,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      enableRemoteModule: false,
+      preload: path.join(__dirname, 'preload.js'),
+      webSecurity: !isDev,
+      allowRunningInsecureContent: isDev
+    }
+  })
+
+  // 让windowStateKeeper管理窗口
+  mainWindowState.manage(mainWindow)
+
+  // 加载应用
+  if (isDev) {
+    console.log('Loading development URL: http://localhost:5173')
+    mainWindow.loadURL('http://localhost:5173')
+    // 开启调试模式，打开开发者工具
+    // mainWindow.webContents.openDevTools()
+  } else {
+    console.log('Loading production file')
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+  }
+
+  // 窗口准备好后显示
+  mainWindow.once('ready-to-show', () => {
+    console.log('Main window ready to show')
+    mainWindow.show()
+    
+    // 聚焦窗口
+    if (isDev) {
+      mainWindow.focus()
+    }
+  })
+
+  // 当窗口被关闭时触发
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  // 处理窗口关闭事件
+  mainWindow.on('close', (event) => {
+    if (process.platform === 'darwin') {
+      // macOS上隐藏窗口而不是退出应用
+      event.preventDefault()
+      mainWindow.hide()
+    }
+  })
+
+  // 处理外部链接
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  // 阻止导航到外部URL
+  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
+    const parsedUrl = new URL(navigationUrl)
+    
+    if (parsedUrl.origin !== 'http://localhost:5173' && parsedUrl.origin !== 'file://') {
+      event.preventDefault()
+      shell.openExternal(navigationUrl)
+    }
+  })
+
+  return mainWindow
+}
+
+// 创建应用菜单
+function createMenu() {
+  const template = [
+    {
+      label: '文件',
+      submenu: [
+        {
+          label: '新建项目',
+          accelerator: 'CmdOrCtrl+N',
+          click: () => {
+            mainWindow.webContents.send('menu-new-project')
+          }
+        },
+        {
+          label: '打开项目',
+          accelerator: 'CmdOrCtrl+O',
+          click: async () => {
+            const result = await dialog.showOpenDialog(mainWindow, {
+              properties: ['openDirectory'],
+              title: '选择项目文件夹'
+            })
+            
+            if (!result.canceled && result.filePaths.length > 0) {
+              mainWindow.webContents.send('menu-open-project', result.filePaths[0])
+            }
+          }
+        },
+        { type: 'separator' },
+        {
+          label: '导入数据',
+          accelerator: 'CmdOrCtrl+I',
+          click: async () => {
+            const result = await dialog.showOpenDialog(mainWindow, {
+              properties: ['openFile', 'multiSelections'],
+              filters: [
+                { name: '数据文件', extensions: ['json', 'csv', 'xlsx'] },
+                { name: '所有文件', extensions: ['*'] }
+              ],
+              title: '选择要导入的数据文件'
+            })
+            
+            if (!result.canceled && result.filePaths.length > 0) {
+              mainWindow.webContents.send('menu-import-data', result.filePaths)
+            }
+          }
+        },
+        {
+          label: '导出数据',
+          accelerator: 'CmdOrCtrl+E',
+          click: async () => {
+            const result = await dialog.showSaveDialog(mainWindow, {
+              filters: [
+                { name: 'JSON文件', extensions: ['json'] },
+                { name: 'CSV文件', extensions: ['csv'] },
+                { name: 'Excel文件', extensions: ['xlsx'] }
+              ],
+              title: '导出数据'
+            })
+            
+            if (!result.canceled) {
+              mainWindow.webContents.send('menu-export-data', result.filePath)
+            }
+          }
+        },
+        { type: 'separator' },
+        {
+          label: '退出',
+          accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Ctrl+Q',
+          click: () => {
+            app.quit()
+          }
+        }
+      ]
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { label: '撤销', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
+        { label: '重做', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
+        { type: 'separator' },
+        { label: '剪切', accelerator: 'CmdOrCtrl+X', role: 'cut' },
+        { label: '复制', accelerator: 'CmdOrCtrl+C', role: 'copy' },
+        { label: '粘贴', accelerator: 'CmdOrCtrl+V', role: 'paste' },
+        { label: '全选', accelerator: 'CmdOrCtrl+A', role: 'selectall' }
+      ]
+    },
+    {
+      label: '视图',
+      submenu: [
+        { label: '重新加载', accelerator: 'CmdOrCtrl+R', role: 'reload' },
+        { label: '强制重新加载', accelerator: 'CmdOrCtrl+Shift+R', role: 'forceReload' },
+        { label: '切换开发者工具', accelerator: 'F12', role: 'toggleDevTools' },
+        { type: 'separator' },
+        { label: '实际大小', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' },
+        { label: '放大', accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
+        { label: '缩小', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
+        { type: 'separator' },
+        { label: '切换全屏', accelerator: 'F11', role: 'togglefullscreen' }
+      ]
+    },
+    {
+      label: '工具',
+      submenu: [
+        {
+          label: '数据采集',
+          accelerator: 'CmdOrCtrl+1',
+          click: () => {
+            mainWindow.webContents.send('menu-navigate', '/data-collection')
+          }
+        },
+        {
+          label: 'AI生成',
+          accelerator: 'CmdOrCtrl+2',
+          click: () => {
+            mainWindow.webContents.send('menu-navigate', '/ai-generation')
+          }
+        },
+        {
+          label: '内容发布',
+          accelerator: 'CmdOrCtrl+3',
+          click: () => {
+            mainWindow.webContents.send('menu-navigate', '/publishing')
+          }
+        },
+        { type: 'separator' },
+        {
+          label: '系统设置',
+          accelerator: 'CmdOrCtrl+,',
+          click: () => {
+            mainWindow.webContents.send('menu-navigate', '/settings')
+          }
+        }
+      ]
+    },
+    {
+      label: '窗口',
+      submenu: [
+        { label: '最小化', accelerator: 'CmdOrCtrl+M', role: 'minimize' },
+        { label: '关闭', accelerator: 'CmdOrCtrl+W', role: 'close' }
+      ]
+    },
+    {
+      label: '帮助',
+      submenu: [
+        {
+          label: '关于 ' + APP_CONFIG.name,
+          click: () => {
+            dialog.showMessageBox(mainWindow, {
+              type: 'info',
+              title: '关于',
+              message: APP_CONFIG.name,
+              detail: `版本: ${APP_CONFIG.version}\n\n智能内容创作与发布平台\n\n© 2024 Autograph.ai Team`
+            })
+          }
+        },
+        {
+          label: '检查更新',
+          click: () => {
+            autoUpdater.checkForUpdatesAndNotify()
+          }
+        },
+        { type: 'separator' },
+        {
+          label: '用户手册',
+          click: () => {
+            mainWindow.webContents.send('menu-navigate', '/help')
+          }
+        },
+        {
+          label: '反馈问题',
+          click: () => {
+            shell.openExternal('https://github.com/autograph-ai/autograph/issues')
+          }
+        },
+        {
+          label: '官方网站',
+          click: () => {
+            shell.openExternal('https://autograph.ai')
+          }
+        }
+      ]
+    }
+  ]
+
+  // macOS特殊处理
+  if (process.platform === 'darwin') {
+    template.unshift({
+      label: APP_CONFIG.name,
+      submenu: [
+        { label: '关于 ' + APP_CONFIG.name, role: 'about' },
+        { type: 'separator' },
+        { label: '服务', role: 'services', submenu: [] },
+        { type: 'separator' },
+        { label: '隐藏 ' + APP_CONFIG.name, accelerator: 'Command+H', role: 'hide' },
+        { label: '隐藏其他', accelerator: 'Command+Shift+H', role: 'hideothers' },
+        { label: '显示全部', role: 'unhide' },
+        { type: 'separator' },
+        { label: '退出', accelerator: 'Command+Q', click: () => app.quit() }
+      ]
+    })
+
+    // 窗口菜单
+    template[5].submenu = [
+      { label: '关闭', accelerator: 'CmdOrCtrl+W', role: 'close' },
+      { label: '最小化', accelerator: 'CmdOrCtrl+M', role: 'minimize' },
+      { label: '缩放', role: 'zoom' },
+      { type: 'separator' },
+      { label: '前置所有窗口', role: 'front' }
+    ]
+  }
+
+  const menu = Menu.buildFromTemplate(template)
+  Menu.setApplicationMenu(menu)
+}
+
+// 应用事件处理
+app.whenReady().then(() => {
+  console.log('Electron app is ready, isDev:', isDev)
+  
+  // 直接创建主窗口，不使用启动画面
+  createMainWindow()
+  // 隐藏菜单栏
+  // createMenu()
+
+  // macOS特殊处理
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow()
+    } else if (mainWindow) {
+      mainWindow.show()
+    }
+  })
+
+  // 设置应用用户模型ID (Windows)
+  if (process.platform === 'win32') {
+    app.setAppUserModelId(APP_CONFIG.name)
+  }
+})
+
+// 当所有窗口都被关闭时退出应用
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit()
+  }
+})
+
+// 阻止多个实例
+const gotTheLock = app.requestSingleInstanceLock()
+
+if (!gotTheLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    // 当运行第二个实例时，将焦点放在主窗口上
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
+  })
+}
+
+// 安全设置
+app.on('web-contents-created', (event, contents) => {
+  contents.on('new-window', (event, navigationUrl) => {
+    event.preventDefault()
+    shell.openExternal(navigationUrl)
+  })
+})
+
+// IPC事件处理
+ipcMain.handle('app-version', () => {
+  return app.getVersion()
+})
+
+ipcMain.handle('app-name', () => {
+  return APP_CONFIG.name
+})
+
+ipcMain.handle('platform', () => {
+  return process.platform
+})
+
+ipcMain.handle('show-message-box', async (event, options) => {
+  const result = await dialog.showMessageBox(mainWindow, options)
+  return result
+})
+
+ipcMain.handle('show-open-dialog', async (event, options) => {
+  const result = await dialog.showOpenDialog(mainWindow, options)
+  return result
+})
+
+ipcMain.handle('show-save-dialog', async (event, options) => {
+  const result = await dialog.showSaveDialog(mainWindow, options)
+  return result
+})
+
+ipcMain.handle('open-external', async (event, url) => {
+  await shell.openExternal(url)
+})
+
+ipcMain.handle('toggle-theme', () => {
+  nativeTheme.themeSource = nativeTheme.shouldUseDarkColors ? 'light' : 'dark'
+  return nativeTheme.shouldUseDarkColors
+})
+
+ipcMain.handle('get-theme', () => {
+  return nativeTheme.shouldUseDarkColors
+})
+
+// 窗口控制IPC处理程序
+ipcMain.handle('minimize-window', () => {
+  if (mainWindow) {
+    mainWindow.minimize()
+  }
+})
+
+ipcMain.handle('maximize-window', () => {
+  if (mainWindow) {
+    mainWindow.maximize()
+  }
+})
+
+ipcMain.handle('unmaximize-window', () => {
+  if (mainWindow) {
+    mainWindow.unmaximize()
+  }
+})
+
+ipcMain.handle('close-window', () => {
+  if (mainWindow) {
+    mainWindow.close()
+  }
+})
+
+ipcMain.handle('toggle-maximize', () => {
+  if (mainWindow) {
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize()
+    } else {
+      mainWindow.maximize()
+    }
+    return mainWindow.isMaximized()
+  }
+  return false
+})
+
+ipcMain.handle('is-maximized', () => {
+  return mainWindow ? mainWindow.isMaximized() : false
+})
+
+// 自动更新处理
+if (!isDev) {
+  autoUpdater.checkForUpdatesAndNotify()
+  
+  autoUpdater.on('update-available', () => {
+    dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: '更新可用',
+      message: '发现新版本，正在后台下载...',
+      buttons: ['确定']
+    })
+  })
+  
+  autoUpdater.on('update-downloaded', () => {
+    dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: '更新就绪',
+      message: '更新已下载完成，重启应用以应用更新。',
+      buttons: ['立即重启', '稍后']
+    }).then((result) => {
+      if (result.response === 0) {
+        autoUpdater.quitAndInstall()
+      }
+    })
+  })
+}
+
+// 错误处理
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught Exception:', error)
+  dialog.showErrorBox('应用错误', error.message)
+})
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason)
+})
+
+// 导出主窗口引用（用于测试）
+module.exports = { mainWindow }

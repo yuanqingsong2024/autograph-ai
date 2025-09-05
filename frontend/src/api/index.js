@@ -1,0 +1,290 @@
+import axios from 'axios'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useUserStore } from '@/stores/user'
+import { useAppStore } from '@/stores/app'
+import router from '@/router'
+
+// 创建axios实例
+const service = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
+
+// 请求拦截器
+service.interceptors.request.use(
+  config => {
+    const userStore = useUserStore()
+    const appStore = useAppStore()
+    
+    // 添加token
+    if (userStore.token) {
+      config.headers.Authorization = `Bearer ${userStore.token}`
+    }
+    
+    // 显示加载状态
+    if (config.showLoading !== false) {
+      appStore.setGlobalLoading(true)
+    }
+    
+    // 更新用户最后活跃时间
+    userStore.updateLastActiveTime()
+    
+    return config
+  },
+  error => {
+    const appStore = useAppStore()
+    appStore.setGlobalLoading(false)
+    console.error('请求错误:', error)
+    return Promise.reject(error)
+  }
+)
+
+// 响应拦截器
+service.interceptors.response.use(
+  response => {
+    const appStore = useAppStore()
+    appStore.setGlobalLoading(false)
+    
+    const { data } = response
+    
+    // 检查响应状态
+    if (data.success === false) {
+      ElMessage.error(data.message || '请求失败')
+      return Promise.reject(new Error(data.message || '请求失败'))
+    }
+    
+    return data
+  },
+  error => {
+    const appStore = useAppStore()
+    const userStore = useUserStore()
+    appStore.setGlobalLoading(false)
+    
+    let message = '网络错误'
+    
+    if (error.response) {
+      const { status, data } = error.response
+      
+      switch (status) {
+        case 401:
+          message = '未授权，请重新登录'
+          userStore.logout()
+          router.push('/login')
+          break
+        case 403:
+          message = '拒绝访问'
+          break
+        case 404:
+          message = '请求的资源不存在'
+          break
+        case 500:
+          message = '服务器内部错误'
+          break
+        default:
+          message = data?.message || `请求失败 (${status})`
+      }
+    } else if (error.code === 'ECONNABORTED') {
+      message = '请求超时'
+    } else if (error.message === 'Network Error') {
+      message = '网络连接失败'
+    }
+    
+    ElMessage.error(message)
+    console.error('响应错误:', error)
+    return Promise.reject(error)
+  }
+)
+
+// API方法
+export const api = {
+  // 数据采集相关
+  dataCollection: {
+    // 健康检查
+    health: () => service.get('/data-collection/health'),
+    
+    // 执行数据采集
+    collect: (params) => service.post('/data-collection/collect', params),
+    
+    // 获取采集数据列表
+    getList: (params) => service.get('/data-collection/data', { params }),
+    
+    // 获取数据详情
+    getDetail: (id) => service.get(`/data-collection/data/${id}`),
+    
+    // 删除数据
+    delete: (id) => service.delete(`/data-collection/data/${id}`),
+    
+    // 从自定义URL采集
+    collectFromUrl: (params) => service.post('/data-collection/collect-url', params),
+    
+    // 获取支持的平台
+    getPlatforms: () => service.get('/data-collection/platforms')
+  },
+  
+  // AI生成相关
+  aiGeneration: {
+    // 健康检查
+    health: () => service.get('/ai-generation/health'),
+    
+    // 生成标题
+    generateTitle: (params) => service.post('/ai-generation/generate-title', params),
+    
+    // 生成内容
+    generateContent: (params) => service.post('/ai-generation/generate-content', params),
+    
+    // 优化内容
+    optimizeContent: (params) => service.post('/ai-generation/optimize-content', params),
+    
+    // 生成摘要
+    generateSummary: (params) => service.post('/ai-generation/generate-summary', params),
+    
+    // 获取生成内容列表
+    getList: (params) => service.get('/ai-generation/content', { params }),
+    
+    // 获取内容详情
+    getDetail: (id) => service.get(`/ai-generation/content/${id}`),
+    
+    // 删除内容
+    delete: (id) => service.delete(`/ai-generation/content/${id}`),
+    
+    // 获取写作风格
+    getStyles: () => service.get('/ai-generation/styles'),
+    
+    // 获取内容类型
+    getTypes: () => service.get('/ai-generation/types')
+  },
+  
+  // 内容发布相关
+  publishing: {
+    // 健康检查
+    health: () => service.get('/publishing/health'),
+    
+    // 发布内容
+    publish: (params) => service.post('/publishing/publish', params),
+    
+    // 批量发布
+    batchPublish: (params) => service.post('/publishing/batch-publish', params),
+    
+    // 获取发布记录列表
+    getList: (params) => service.get('/publishing/records', { params }),
+    
+    // 获取发布记录详情
+    getDetail: (id) => service.get(`/publishing/records/${id}`),
+    
+    // 删除发布记录
+    delete: (id) => service.delete(`/publishing/records/${id}`),
+    
+    // 获取支持的平台
+    getPlatforms: () => service.get('/publishing/platforms'),
+    
+    // 获取发布统计
+    getStats: () => service.get('/publishing/stats')
+  },
+  
+  // 系统配置相关
+  config: {
+    // 健康检查
+    health: () => service.get('/config/health'),
+    
+    // 获取配置列表
+    getList: (params) => service.get('/config/configs', { params }),
+    
+    // 获取指定配置
+    get: (configType) => service.get(`/config/configs/${configType}`),
+    
+    // 创建/更新配置
+    save: (params) => service.post('/config/configs', params),
+    
+    // 删除配置
+    delete: (configType) => service.delete(`/config/configs/${configType}`),
+    
+    // 获取系统信息
+    getSystemInfo: () => service.get('/config/system-info'),
+    
+    // 获取数据库统计
+    getDbStats: () => service.get('/config/db-stats'),
+    
+    // 获取配置类型
+    getTypes: () => service.get('/config/types'),
+    
+    // 备份配置
+    backup: () => service.post('/config/backup'),
+    
+    // 恢复配置
+    restore: (params) => service.post('/config/restore', params),
+    
+    // 获取版本信息
+    getVersion: () => service.get('/config/version')
+  },
+  
+  // 用户相关（如果需要）
+  user: {
+    // 登录
+    login: (params) => service.post('/auth/login', params),
+    
+    // 登出
+    logout: () => service.post('/auth/logout'),
+    
+    // 获取用户信息
+    getInfo: () => service.get('/auth/user-info'),
+    
+    // 更新用户信息
+    updateInfo: (params) => service.put('/auth/user-info', params),
+    
+    // 修改密码
+    changePassword: (params) => service.post('/auth/change-password', params),
+    
+    // 验证token
+    verifyToken: () => service.get('/auth/verify-token')
+  }
+}
+
+// 导出axios实例
+export default service
+
+// 导出常用方法
+export const request = {
+  get: (url, config) => service.get(url, config),
+  post: (url, data, config) => service.post(url, data, config),
+  put: (url, data, config) => service.put(url, data, config),
+  delete: (url, config) => service.delete(url, config),
+  patch: (url, data, config) => service.patch(url, data, config)
+}
+
+// 文件上传方法
+export const uploadFile = (url, file, onProgress) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  
+  return service.post(url, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    },
+    onUploadProgress: (progressEvent) => {
+      if (onProgress && progressEvent.total) {
+        const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+        onProgress(progress)
+      }
+    }
+  })
+}
+
+// 下载文件方法
+export const downloadFile = (url, filename) => {
+  return service.get(url, {
+    responseType: 'blob'
+  }).then(response => {
+    const blob = new Blob([response.data])
+    const downloadUrl = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = filename || 'download'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(downloadUrl)
+  })
+}
