@@ -8,6 +8,8 @@ from typing import Optional
 from jose import JWTError, jwt
 from datetime import datetime, timedelta
 import json
+import logging
+from urllib.parse import urlencode
 
 router = APIRouter()
 
@@ -37,43 +39,53 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     return encoded_jwt
 
 @router.get("/github/login")
-async def github_login():
+async def github_login(redirect_uri: Optional[str] = None):
     """GitHub OAuth登录"""
     if not GITHUB_CLIENT_ID or not GITHUB_CLIENT_SECRET:
         raise HTTPException(status_code=500, detail="GitHub OAuth未配置")
     
+    # 使用传入的redirect_uri或默认值
+    callback_uri = redirect_uri or f"{REDIRECT_URI}/github"
+    
     # 生成state参数用于防止CSRF攻击
     state = generate_token()
     
-    # 构建GitHub OAuth授权URL
-    github_auth_url = (
-        f"https://github.com/login/oauth/authorize?"
-        f"client_id={GITHUB_CLIENT_ID}&"
-        f"redirect_uri={REDIRECT_URI}/github&"
-        f"scope=user:email&"
-        f"state={state}"
-    )
+    # 构建GitHub OAuth授权URL（对参数进行URL编码）
+    github_params = {
+        "client_id": GITHUB_CLIENT_ID,
+        "redirect_uri": callback_uri,
+        "scope": "user:email",
+        "state": state,
+    }
+    github_auth_url = f"https://github.com/login/oauth/authorize?{urlencode(github_params)}"
     
     return {"auth_url": github_auth_url, "state": state}
 
 @router.get("/google/login")
-async def google_login():
+async def google_login(redirect_uri: Optional[str] = None):
     """Google OAuth登录"""
     if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
         raise HTTPException(status_code=500, detail="Google OAuth未配置")
     
+    # 使用传入的redirect_uri或默认值
+    callback_uri = redirect_uri or f"{REDIRECT_URI}/google"
+    
     # 生成state参数用于防止CSRF攻击
     state = generate_token()
     
-    # 构建Google OAuth授权URL
-    google_auth_url = (
-        f"https://accounts.google.com/o/oauth2/auth?"
-        f"client_id={GOOGLE_CLIENT_ID}&"
-        f"redirect_uri={REDIRECT_URI}/google&"
-        f"scope=openid email profile&"
-        f"response_type=code&"
-        f"state={state}"
-    )
+    # 构建Google OAuth授权URL（使用v2端点并对参数进行URL编码，避免scope中的空格导致invalid_request）
+    google_params = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": callback_uri,
+        "scope": "openid email profile",
+        "response_type": "code",
+        "state": state,
+        # 下面可选参数有助于获取刷新令牌并改进体验
+        "access_type": "offline",
+        "include_granted_scopes": "true",
+        "prompt": "consent",
+    }
+    google_auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(google_params)}"
     
     return {"auth_url": google_auth_url, "state": state}
 
@@ -188,6 +200,155 @@ async def google_callback(code: str, state: str):
                 url=f"http://localhost:5173/auth/success?token={jwt_token}"
             )
             
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
+
+@router.post("/github/callback")
+async def github_token_exchange(request: dict):
+    """GitHub授权码换取token"""
+    try:
+        code = request.get("code")
+        if not code:
+            raise HTTPException(status_code=400, detail="缺少授权码")
+        
+        # 交换授权码获取访问令牌
+        async with httpx.AsyncClient() as client:
+            token_response = await client.post(
+                "https://github.com/login/oauth/access_token",
+                data={
+                    "client_id": GITHUB_CLIENT_ID,
+                    "client_secret": GITHUB_CLIENT_SECRET,
+                    "code": code,
+                },
+                headers={"Accept": "application/json"}
+            )
+            
+            token_data = token_response.json()
+            access_token = token_data.get("access_token")
+            
+            if not access_token:
+                raise HTTPException(status_code=400, detail="获取访问令牌失败")
+            
+            # 获取用户信息
+            user_response = await client.get(
+                "https://api.github.com/user",
+                headers={"Authorization": f"token {access_token}"}
+            )
+            
+            user_data = user_response.json()
+            
+            # 获取用户邮箱
+            email_response = await client.get(
+                "https://api.github.com/user/emails",
+                headers={"Authorization": f"token {access_token}"}
+            )
+            
+            emails = email_response.json()
+            primary_email = next((email["email"] for email in emails if email["primary"]), None)
+            
+            # 创建JWT令牌
+            token_data = {
+                "sub": str(user_data["id"]),
+                "email": primary_email,
+                "name": user_data["name"] or user_data["login"],
+                "avatar": user_data["avatar_url"],
+                "provider": "github"
+            }
+            
+            access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+            jwt_token = create_access_token(
+                data=token_data, expires_delta=access_token_expires
+            )
+            
+            return {
+                "access_token": jwt_token,
+                "token_type": "bearer",
+                "user": {
+                    "id": user_data["id"],
+                    "email": primary_email,
+                    "name": user_data["name"] or user_data["login"],
+                    "avatar": user_data["avatar_url"],
+                    "provider": "github"
+                }
+            }
+            
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"GitHub登录失败: {str(e)}")
+
+@router.post("/google/callback")
+async def google_token_exchange(request: dict):
+    """Google授权码换取token"""
+    try:
+        code = request.get("code")
+        if not code:
+            raise HTTPException(status_code=400, detail="缺少授权码")
+        
+        # 允许客户端传入redirect_uri，以与授权阶段保持完全一致（尤其是Electron本地回调 http://localhost:3000/oauth/callback/google）
+        client_redirect_uri = request.get("redirect_uri")
+        effective_redirect_uri = client_redirect_uri or f"{REDIRECT_URI}/google"
+        
+        # 交换授权码获取访问令牌
+        async with httpx.AsyncClient() as client:
+            token_response = await client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "code": code,
+                    "grant_type": "authorization_code",
+                    "redirect_uri": effective_redirect_uri,
+                },
+                headers={"Content-Type": "application/x-www-form-urlencoded"}
+            )
+            
+            token_data = token_response.json()
+            access_token = token_data.get("access_token")
+            
+            if not access_token:
+                # 记录错误信息与使用的redirect_uri，便于排查redirect_uri_mismatch
+                error_desc = token_data.get("error_description") or token_data.get("error") or token_response.text
+                logging.warning(
+                    "Google token exchange failed: status=%s redirect_uri=%s error=%s",
+                    token_response.status_code,
+                    effective_redirect_uri,
+                    error_desc,
+                )
+                raise HTTPException(status_code=400, detail=f"获取访问令牌失败: {error_desc}")
+            
+            # 获取用户信息
+            user_response = await client.get(
+                "https://www.googleapis.com/oauth2/v2/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"}
+            )
+            
+            user_data = user_response.json()
+            
+            # 创建JWT令牌
+            token_data = {
+                "sub": user_data["id"],
+                "email": user_data["email"],
+                "name": user_data["name"],
+                "avatar": user_data["picture"],
+                "provider": "google"
+            }
+            
+            access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+            jwt_token = create_access_token(
+                data=token_data, expires_delta=access_token_expires
+            )
+            
+            return {
+                "access_token": jwt_token,
+                "token_type": "bearer",
+                "user": {
+                    "id": user_data["id"],
+                    "email": user_data["email"],
+                    "name": user_data["name"],
+                    "avatar": user_data["picture"],
+                    "provider": "google"
+                }
+            }
+        
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
 
