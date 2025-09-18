@@ -117,6 +117,12 @@ router.beforeEach(async (to, from, next) => {
   // 开始进度条
   NProgress.start()
   
+  console.log('路由守卫执行:', {
+    to: to.path,
+    from: from.path,
+    requiresAuth: to.meta.requiresAuth
+  })
+  
   // 设置页面标题
   if (to.meta.title) {
     document.title = `${to.meta.title} - Autograph.ai`
@@ -128,13 +134,37 @@ router.beforeEach(async (to, from, next) => {
   if (to.meta.requiresAuth !== false) {
     const userStore = useUserStore()
     
-    // 检查用户是否已登录
-    if (!userStore.isLoggedIn) {
-      // 尝试从本地存储恢复用户状态
-      await userStore.checkUserStatus()
-      
-      if (!userStore.isLoggedIn) {
-        // 未登录，重定向到登录页
+    console.log('检查登录状态:', {
+      isLoggedIn: userStore.isLoggedIn,
+      token: userStore.token,
+      userInfo: userStore.userInfo
+    })
+    
+    // 先进行同步检查
+    const syncLoginStatus = userStore.checkUserStatusSync()
+    console.log('同步登录状态检查结果:', syncLoginStatus)
+    
+    if (!syncLoginStatus) {
+      console.log('同步检查失败，尝试异步恢复状态...')
+      // 如果同步检查失败，尝试异步恢复
+      try {
+        const result = await userStore.initializeUser()
+        console.log('异步初始化结果:', result)
+        
+        // 再次检查同步状态
+        const finalStatus = userStore.checkUserStatusSync()
+        console.log('最终登录状态:', finalStatus)
+        
+        if (!finalStatus) {
+          console.log('用户确实未登录，重定向到登录页')
+          next({
+            path: '/login',
+            query: { redirect: to.fullPath }
+          })
+          return
+        }
+      } catch (error) {
+        console.error('异步初始化失败:', error)
         next({
           path: '/login',
           query: { redirect: to.fullPath }
@@ -142,12 +172,15 @@ router.beforeEach(async (to, from, next) => {
         return
       }
     }
+    
+    console.log('用户已登录，允许访问')
   }
   
   // 如果已登录用户访问登录页，重定向到首页
   if (to.path === '/login') {
     const userStore = useUserStore()
-    if (userStore.isLoggedIn) {
+    if (userStore.checkUserStatusSync()) {
+      console.log('已登录用户访问登录页，重定向到首页')
       next({ path: '/' })
       return
     }

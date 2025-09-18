@@ -58,6 +58,7 @@ class CollectedData(Base):
     __tablename__ = 'collected_data'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
     title = Column(String, nullable=False)
     content = Column(Text)
     platform = Column(String)
@@ -72,6 +73,7 @@ class GeneratedContent(Base):
     __tablename__ = 'generated_content'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
     title = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     summary = Column(Text)
@@ -93,6 +95,7 @@ class PublishRecord(Base):
     __tablename__ = 'publish_records'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
     content_id = Column(Integer, ForeignKey('generated_content.id'))
     platform = Column(String)
     platform_post_id = Column(String)
@@ -110,7 +113,8 @@ class UserConfig(Base):
     __tablename__ = 'user_config'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    config_key = Column(String, unique=True, nullable=False)
+    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
+    config_key = Column(String, nullable=False)  # 移除unique约束，因为不同用户可以有相同的配置键
     config_value = Column(Text)
     description = Column(Text)
     created_at = Column(DateTime, default=func.now())

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import Cookies from 'js-cookie'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
@@ -7,17 +7,73 @@ import axios from 'axios'
 export const useUserStore = defineStore('user', () => {
   // 状态
   const token = ref(Cookies.get('token') || '')
+  
+  // 尝试从localStorage恢复用户信息（需要先有token才能确定用户ID）
+  let savedUserInfo = {}
+  if (token.value) {
+    try {
+      // 先尝试解析token获取用户ID（简单解析，不验证签名）
+      const tokenParts = token.value.split('.')
+      if (tokenParts.length === 3) {
+        const payload = JSON.parse(atob(tokenParts[1]))
+        const userId = payload.sub
+        
+        if (userId) {
+          const userKey = `userInfo_${userId}`
+          const saved = localStorage.getItem(userKey)
+          if (saved) {
+            savedUserInfo = JSON.parse(saved)
+            console.log(`从localStorage恢复用户信息，键: ${userKey}`, savedUserInfo)
+          }
+        }
+      }
+    } catch (error) {
+      console.error('解析token或恢复用户信息失败:', error)
+    }
+  }
+  
   const userInfo = ref({
-    id: null,
-    username: '',
-    email: '',
-    avatar: '',
-    role: 'user',
-    permissions: []
+    id: savedUserInfo.id || null,
+    username: savedUserInfo.username || '',
+    email: savedUserInfo.email || '',
+    avatar: savedUserInfo.avatar || '',
+    role: savedUserInfo.role || 'user',
+    permissions: savedUserInfo.permissions || []
   })
   
   const loginTime = ref(Cookies.get('loginTime') || '')
   const lastActiveTime = ref(Date.now())
+  
+  console.log('用户store初始化:', {
+    token: token.value,
+    userInfo: userInfo.value,
+    hasToken: !!token.value,
+    hasUserInfo: !!(userInfo.value && userInfo.value.id)
+  })
+  
+  // 初始化时如果有token，尝试恢复用户状态
+  const initializeUser = async () => {
+    console.log('initializeUser 开始执行, token:', token.value)
+    if (token.value) {
+      console.log('发现token，开始检查用户状态...')
+      const result = await checkUserStatus()
+      console.log('用户状态检查结果:', result)
+      return result
+    } else {
+      console.log('没有token，跳过用户状态检查')
+      return { success: false, message: '没有token' }
+    }
+  }
+  
+  // 同步检查用户状态（不调用API，仅基于本地数据）
+  const checkUserStatusSync = () => {
+    console.log('同步检查用户状态, token:', token.value, 'userInfo:', userInfo.value)
+    // 如果有token且有用户信息，认为已登录
+    return !!(token.value && userInfo.value && userInfo.value.id)
+  }
+  
+  // 在store创建后不立即初始化，而是在需要时才初始化
+  console.log('用户store初始化完成')
   
   // 计算属性
   const isLoggedIn = computed(() => !!token.value)
@@ -28,16 +84,122 @@ export const useUserStore = defineStore('user', () => {
   
   // 方法
   const setToken = (newToken) => {
+    console.log('setToken 被调用，新token:', newToken)
     token.value = newToken
     if (newToken) {
       Cookies.set('token', newToken, { expires: 7 }) // 7天过期
+      console.log('token已保存到cookie')
     } else {
       Cookies.remove('token')
+      console.log('token已从cookie中移除')
     }
+    console.log('当前token状态:', token.value)
   }
   
   const setUserInfo = (info) => {
+    console.log('setUserInfo 被调用，新用户信息:', info)
     userInfo.value = { ...userInfo.value, ...info }
+    console.log('用户信息已更新:', userInfo.value)
+    
+    // 同时保存到localStorage作为备份，使用用户ID作为键的一部分
+    if (info && info.id) {
+      const userKey = `userInfo_${info.id}`
+      localStorage.setItem(userKey, JSON.stringify(userInfo.value))
+      console.log(`用户信息已保存到localStorage，键: ${userKey}`)
+      
+      // 清除其他用户的数据
+      clearOtherUsersData(info.id)
+    }
+  }
+  
+  // 清除其他用户的localStorage数据
+  const clearOtherUsersData = (currentUserId) => {
+    try {
+      const keysToRemove = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i)
+        if (key && key.startsWith('userInfo_') && key !== `userInfo_${currentUserId}`) {
+          keysToRemove.push(key)
+        }
+        if (key && key.startsWith('userData_') && key !== `userData_${currentUserId}`) {
+          keysToRemove.push(key)
+        }
+      }
+      
+      keysToRemove.forEach(key => {
+        localStorage.removeItem(key)
+        console.log(`已清除其他用户数据: ${key}`)
+      })
+    } catch (error) {
+      console.error('清除其他用户数据失败:', error)
+    }
+  }
+  
+  // 获取用户专属的localStorage键
+  const getUserStorageKey = (key, userId = null) => {
+    const id = userId || userInfo.value?.id
+    return id ? `${key}_${id}` : key
+  }
+  
+  // 保存用户专属数据到localStorage
+  const saveUserData = (key, data) => {
+    if (!userInfo.value?.id) return false
+    
+    try {
+      const userKey = getUserStorageKey(key, userInfo.value.id)
+      localStorage.setItem(userKey, JSON.stringify(data))
+      console.log(`用户数据已保存: ${userKey}`)
+      return true
+    } catch (error) {
+      console.error('保存用户数据失败:', error)
+      return false
+    }
+  }
+  
+  // 获取用户专属数据
+  const getUserData = (key) => {
+    if (!userInfo.value?.id) return null
+    
+    try {
+      const userKey = getUserStorageKey(key, userInfo.value.id)
+      const data = localStorage.getItem(userKey)
+      return data ? JSON.parse(data) : null
+    } catch (error) {
+      console.error('获取用户数据失败:', error)
+      return null
+    }
+  }
+  
+  // 清除用户专属数据
+  const clearUserData = (key = null) => {
+    if (!userInfo.value?.id) return
+    
+    try {
+      if (key) {
+        // 清除指定键的数据
+        const userKey = getUserStorageKey(key, userInfo.value.id)
+        localStorage.removeItem(userKey)
+        console.log(`已清除用户数据: ${userKey}`)
+      } else {
+        // 清除当前用户的所有数据
+        const userId = userInfo.value.id
+        const keysToRemove = []
+        
+        for (let i = 0; i < localStorage.length; i++) {
+          const storageKey = localStorage.key(i)
+          if (storageKey && storageKey.endsWith(`_${userId}`)) {
+            keysToRemove.push(storageKey)
+          }
+        }
+        
+        keysToRemove.forEach(storageKey => {
+          localStorage.removeItem(storageKey)
+          console.log(`已清除用户数据: ${storageKey}`)
+        })
+      }
+    } catch (error) {
+      console.error('清除用户数据失败:', error)
+    }
   }
   
   const setLoginTime = (time) => {
@@ -52,6 +214,8 @@ export const useUserStore = defineStore('user', () => {
   // 登录
   const login = async (credentials) => {
     try {
+      console.log('开始登录，凭据:', { username: credentials.username, rememberMe: credentials.rememberMe })
+      
       // 调用后端登录API
       const response = await axios.post('http://localhost:8000/api/auth/login', {
         username: credentials.username,
@@ -59,13 +223,23 @@ export const useUserStore = defineStore('user', () => {
         remember_me: credentials.rememberMe || false
       })
       
+      console.log('登录API响应:', response.data)
+      
       const { access_token, user } = response.data
+      
+      console.log('准备保存token和用户信息:', { access_token, user })
       
       // 保存token和用户信息
       setToken(access_token)
       setUserInfo(user)
       setLoginTime(new Date().toISOString())
       updateLastActiveTime()
+      
+      console.log('登录成功，当前状态:', {
+        token: token.value,
+        userInfo: userInfo.value,
+        isLoggedIn: isLoggedIn.value
+      })
       
       ElMessage.success('登录成功')
       return { success: true, data: response.data }
@@ -98,6 +272,11 @@ export const useUserStore = defineStore('user', () => {
       // 这里可以调用登出API
       // await api.logout()
       
+      // 清除当前用户的所有数据
+      if (userInfo.value?.id) {
+        clearUserData() // 清除当前用户的所有localStorage数据
+      }
+      
       // 清除本地数据
       setToken('')
       setUserInfo({
@@ -117,6 +296,9 @@ export const useUserStore = defineStore('user', () => {
     } catch (error) {
       console.error('登出失败:', error)
       // 即使API调用失败，也要清除本地数据
+      if (userInfo.value?.id) {
+        clearUserData()
+      }
       setToken('')
       setUserInfo({
         id: null,
@@ -132,39 +314,44 @@ export const useUserStore = defineStore('user', () => {
   
   // 检查用户状态
   const checkUserStatus = async () => {
+    console.log('checkUserStatus 开始执行, token:', token.value)
+    
     if (!token.value) {
+      console.log('没有token，返回未登录状态')
       return { success: false, message: '未登录' }
     }
     
     try {
-      // 这里应该调用验证token的API
-      // const response = await api.verifyToken()
-      
-      // 模拟token验证
-      if (token.value.startsWith('mock-jwt-token-')) {
-        // 检查token是否过期（这里简单检查7天）
-        const loginTimeStamp = new Date(loginTime.value).getTime()
-        const now = Date.now()
-        const sevenDays = 7 * 24 * 60 * 60 * 1000
-        
-        if (now - loginTimeStamp > sevenDays) {
-          // Token过期
-          await logout()
-          return { success: false, message: 'Token已过期' }
+      console.log('调用后端验证token API...')
+      // 调用后端验证token的API
+      const response = await axios.get('http://localhost:8000/api/auth/verify-token', {
+        headers: {
+          'Authorization': `Bearer ${token.value}`
         }
-        
-        // Token有效，更新最后活跃时间
-        updateLastActiveTime()
-        return { success: true, message: '用户状态正常' }
-      } else {
-        // 无效token
-        await logout()
-        return { success: false, message: '无效的Token' }
+      })
+      
+      console.log('token验证成功，响应数据:', response.data)
+      
+      // Token有效，更新用户信息和最后活跃时间
+      if (response.data.user) {
+        setUserInfo(response.data.user)
+        console.log('用户信息已更新:', response.data.user)
       }
+      updateLastActiveTime()
+      return { success: true, message: '用户状态正常' }
       
     } catch (error) {
       console.error('检查用户状态失败:', error)
-      await logout()
+      
+      // 如果token无效或过期，清除登录状态
+      if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+        console.log('token无效或过期，执行登出')
+        await logout()
+        return { success: false, message: 'Token已过期或无效' }
+      }
+      
+      // 其他错误，暂时保持登录状态
+      console.log('其他错误，保持登录状态')
       return { success: false, error: error.message }
     }
   }
@@ -243,7 +430,7 @@ export const useUserStore = defineStore('user', () => {
     }
   }
   
-  return {
+    return {
     // 状态
     token,
     userInfo,
@@ -263,9 +450,17 @@ export const useUserStore = defineStore('user', () => {
     login,
     logout,
     checkUserStatus,
+    checkUserStatusSync,
     updateUserInfo,
     changePassword,
     resetUser,
-    getUserStats
+    getUserStats,
+    initializeUser,
+    
+    // 用户数据管理方法
+    saveUserData,
+    getUserData,
+    clearUserData,
+    clearOtherUsersData
   }
 })

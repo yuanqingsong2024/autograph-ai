@@ -66,6 +66,7 @@ class CollectedDataCreate(BaseModel):
 class CollectedDataResponse(BaseModel):
     """采集数据响应模型"""
     id: int
+    user_id: int  # 添加用户ID字段
     title: str
     content: Optional[str]
     platform: Optional[str]
@@ -111,6 +112,7 @@ class GeneratedContentUpdate(BaseModel):
 class GeneratedContentResponse(BaseModel):
     """生成内容响应模型"""
     id: int
+    user_id: int  # 添加用户ID字段
     title: str
     content: str
     summary: Optional[str]
@@ -147,6 +149,7 @@ class PublishRecordCreate(BaseModel):
 class PublishRecordResponse(BaseModel):
     """发布记录响应模型"""
     id: int
+    user_id: int  # 添加用户ID字段
     content_id: int
     platform: str
     platform_post_id: Optional[str]
@@ -181,6 +184,7 @@ class UserConfigUpdate(BaseModel):
 class UserConfigResponse(BaseModel):
     """用户配置响应模型"""
     id: int
+    user_id: int  # 添加用户ID字段
     config_key: str
     config_value: str
     description: Optional[str]

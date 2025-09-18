@@ -208,6 +208,7 @@ import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { message } from '@/utils/message'
 import OAuthLogin from '@/layout/components/OAuthLogin.vue'
+import axios from 'axios'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -317,8 +318,19 @@ const handleLogin = async () => {
       router.push(redirect)
     }
   } catch (error) {
-          message.error('登录失败: ' + (error.response?.data?.message || error.message))
-        } finally {
+    console.error('登录错误:', error)
+    let errorMessage = '登录失败，请重试'
+    
+    if (error.response?.data?.detail) {
+      errorMessage = error.response.data.detail
+    } else if (error.response?.data?.message) {
+      errorMessage = error.response.data.message
+    } else if (error.message) {
+      errorMessage = error.message
+    }
+    
+    message.error(errorMessage)
+  } finally {
     loading.value = false
   }
 }

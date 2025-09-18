@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends, Request
 from fastapi.responses import RedirectResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from authlib.integrations.requests_client import OAuth2Session
 from authlib.common.security import generate_token
 import httpx
@@ -13,6 +14,7 @@ from urllib.parse import urlencode
 from models.schemas import UserLogin, LoginResponse, UserResponse, UserRegister
 
 router = APIRouter()
+security = HTTPBearer()
 
 # JWT配置
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
@@ -60,6 +62,43 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
+
+def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """从JWT token中获取当前用户信息"""
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        username: str = payload.get("username")
+        
+        print(f"Token解码成功: user_id={user_id}, username={username}")
+        
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="无效的令牌")
+        
+        # 从模拟数据库中获取用户信息（通过用户名查找）
+        user = None
+        for key, data in MOCK_USERS.items():
+            if str(data["id"]) == user_id or data["username"] == username:
+                user = data
+                break
+        
+        if user is None:
+            print(f"用户不存在: user_id={user_id}, username={username}")
+            raise HTTPException(status_code=401, detail="用户不存在")
+            
+        print(f"找到用户: {user}")
+        
+        return {
+            "id": user["id"],
+            "username": user["username"],
+            "email": user["email"],
+            "role": user["role"],
+            "permissions": user["permissions"]
+        }
+    except JWTError as e:
+        print(f"JWT解码失败: {e}")
+        raise HTTPException(status_code=401, detail="无效的令牌")
 
 @router.get("/github/login")
 async def github_login(redirect_uri: Optional[str] = None):
@@ -503,14 +542,10 @@ async def google_token_exchange(request: dict):
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
 
-@router.post("/verify-token")
-async def verify_token(token: str):
-    """验证JWT令牌"""
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return {"valid": True, "user": payload}
-    except JWTError:
-        raise HTTPException(status_code=401, detail="无效的令牌")
+@router.get("/verify-token")
+async def verify_token(current_user: dict = Depends(get_current_user_from_token)):
+    """验证JWT令牌并返回用户信息"""
+    return {"valid": True, "user": current_user}
 
 @router.get("/user")
 async def get_current_user(token: str):

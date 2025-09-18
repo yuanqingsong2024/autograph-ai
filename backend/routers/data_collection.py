@@ -21,6 +21,7 @@ from models.schemas import (
     CollectedDataCreate, CollectedDataResponse, CollectedDataList,
     DataCollectionRequest
 )
+from routers.auth import get_current_user_from_token
 
 # 导入原有的数据采集模块
 try:
@@ -39,7 +40,8 @@ async def health_check():
 @router.post("/collect", response_model=BaseResponse)
 async def collect_data(
     request: DataCollectionRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """执行数据采集"""
     try:
@@ -47,6 +49,156 @@ async def collect_data(
             raise HTTPException(status_code=500, detail="数据采集模块未正确加载")
         
         collector = DataCollector()
+        
+        # 执行数据采集
+        results = collector.collect_data(
+            sources=request.sources,
+            keywords=request.keywords,
+            limit=request.limit
+        )
+        
+        # 保存采集结果到数据库，添加用户ID
+        saved_count = 0
+        for result in results:
+            db_item = CollectedData(
+                user_id=current_user["id"],  # 添加用户ID
+                title=result.get('title', ''),
+                content=result.get('content', ''),
+                platform=result.get('platform', ''),
+                url=result.get('url', ''),
+                engagement=result.get('engagement', 0),
+                keywords=','.join(request.keywords) if request.keywords else ''
+            )
+            db.add(db_item)
+            saved_count += 1
+        
+        db.commit()
+        
+        return BaseResponse(
+            message=f"数据采集完成，共采集到 {len(results)} 条数据，保存 {saved_count} 条",
+            data={
+                "collected_count": len(results),
+                "saved_count": saved_count,
+                "user_id": current_user["id"]
+            }
+        )
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"数据采集失败: {str(e)}")
+
+@router.post("/data", response_model=BaseResponse)
+async def create_collected_data(
+    data: CollectedDataCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
+):
+    """创建采集数据"""
+    try:
+        db_data = CollectedData(
+            user_id=current_user["id"],  # 添加用户ID
+            title=data.title,
+            content=data.content,
+            platform=data.platform,
+            url=data.url,
+            engagement=data.engagement,
+            keywords=data.keywords
+        )
+        db.add(db_data)
+        db.commit()
+        db.refresh(db_data)
+        
+        return BaseResponse(
+            message="采集数据创建成功",
+            data={"id": db_data.id, "user_id": current_user["id"]}
+        )
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"创建失败: {str(e)}")
+
+@router.get("/data", response_model=CollectedDataList)
+async def get_collected_data(
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(10, ge=1, le=100, description="每页数量"),
+    platform: Optional[str] = Query(None, description="平台筛选"),
+    keyword: Optional[str] = Query(None, description="关键词筛选"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
+):
+    """获取采集数据列表（仅返回当前用户的数据）"""
+    try:
+        # 构建查询，添加用户ID过滤
+        query = db.query(CollectedData).filter(CollectedData.user_id == current_user["id"])
+        
+        # 添加筛选条件
+        if platform:
+            query = query.filter(CollectedData.platform == platform)
+        if keyword:
+            query = query.filter(CollectedData.keywords.contains(keyword))
+        
+        # 计算总数
+        total = query.count()
+        
+        # 分页查询
+        offset = (page - 1) * page_size
+        items = query.offset(offset).limit(page_size).all()
+        
+        return CollectedDataList(
+            items=[CollectedDataResponse.from_orm(item) for item in items],
+            total=total,
+            page=page,
+            page_size=page_size
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"查询失败: {str(e)}")
+
+@router.get("/data/{data_id}", response_model=CollectedDataResponse)
+async def get_collected_data_by_id(
+    data_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
+):
+    """获取指定采集数据（仅允许访问当前用户的数据）"""
+    try:
+        data = db.query(CollectedData).filter(
+            CollectedData.id == data_id,
+            CollectedData.user_id == current_user["id"]  # 添加用户ID过滤
+        ).first()
+        
+        if not data:
+            raise HTTPException(status_code=404, detail="数据不存在或无权访问")
+        
+        return CollectedDataResponse.from_orm(data)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"查询失败: {str(e)}")
+
+@router.delete("/data/{data_id}", response_model=BaseResponse)
+async def delete_collected_data(
+    data_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
+):
+    """删除采集数据（仅允许删除当前用户的数据）"""
+    try:
+        data = db.query(CollectedData).filter(
+            CollectedData.id == data_id,
+            CollectedData.user_id == current_user["id"]  # 添加用户ID过滤
+        ).first()
+        
+        if not data:
+            raise HTTPException(status_code=404, detail="数据不存在或无权访问")
+        
+        db.delete(data)
+        db.commit()
+        
+        return BaseResponse(message="数据删除成功")
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
         
         # 根据平台执行采集
         collected_items = []
