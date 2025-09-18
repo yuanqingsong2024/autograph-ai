@@ -31,7 +31,7 @@
           placeholder="搜索功能..."
           prefix-icon="Search"
           size="small"
-          style="width: 200px"
+          style="min-width: 200px; max-width: 300px; flex: 1;"
           @keyup.enter="handleSearch"
           clearable
         />
@@ -90,7 +90,7 @@
       
       <!-- 主题切换 -->
       <el-tooltip content="切换主题" placement="bottom">
-        <div class="theme-switch" @click="toggleTheme">
+        <div class="theme-switch" @click="toggleTheme" style="-webkit-app-region: no-drag;">
           <el-icon>
             <Sunny v-if="appStore.isDark" />
             <Moon v-else />
@@ -100,7 +100,7 @@
       
       <!-- 全屏切换 -->
       <el-tooltip content="全屏" placement="bottom">
-        <div class="fullscreen-toggle" @click="toggleFullscreen">
+        <div class="fullscreen-toggle" @click="toggleFullscreen" style="-webkit-app-region: no-drag;">
           <el-icon>
             <FullScreen v-if="!isFullscreen" />
             <Aim v-else />
@@ -381,6 +381,8 @@ onUnmounted(() => {
   box-shadow: 0 1px 2px rgba(0, 21, 41, 0.04);
   border-bottom: 1px solid #e4e7ed;
   -webkit-app-region: drag;
+  position: relative;
+  z-index: 998; /* 降低z-index，避免遮挡页面内容 */
   
   .dark & {
     background: #111827;

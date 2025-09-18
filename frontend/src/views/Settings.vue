@@ -983,7 +983,8 @@ onMounted(() => {
 }
 
 .config-card {
-  min-height: 500px;
+  min-height: auto;
+  height: auto;
 }
 
 .card-header {

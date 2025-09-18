@@ -155,7 +155,7 @@ export function throttle(func, limit) {
 }
 
 /**
- * 深拷贝
+ * 深拷贝对象
  * @param {any} obj - 要拷贝的对象
  * @returns {any} 拷贝后的对象
  */
@@ -189,23 +189,24 @@ export function generateId(length = 8) {
 }
 
 /**
+ * 获取文件扩展名
+ * @param {string} filename - 文件名
+ * @returns {string} 扩展名
+ */
+export function getFileExtension(filename) {
+  if (!filename) return ''
+  const lastDot = filename.lastIndexOf('.')
+  return lastDot === -1 ? '' : filename.substring(lastDot + 1).toLowerCase()
+}
+
+/**
  * 验证邮箱格式
  * @param {string} email - 邮箱地址
  * @returns {boolean} 是否有效
  */
-export function validateEmail(email) {
-  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return re.test(email)
-}
-
-/**
- * 验证手机号格式
- * @param {string} phone - 手机号
- * @returns {boolean} 是否有效
- */
-export function validatePhone(phone) {
-  const re = /^1[3-9]\d{9}$/
-  return re.test(phone)
+export function isValidEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return emailRegex.test(email)
 }
 
 /**
@@ -213,7 +214,7 @@ export function validatePhone(phone) {
  * @param {string} url - URL地址
  * @returns {boolean} 是否有效
  */
-export function validateUrl(url) {
+export function isValidUrl(url) {
   try {
     new URL(url)
     return true
@@ -223,14 +224,33 @@ export function validateUrl(url) {
 }
 
 /**
- * 获取文件扩展名
- * @param {string} filename - 文件名
- * @returns {string} 扩展名
+ * 获取中文日期格式
+ * @param {Date|string|number} date - 日期
+ * @returns {string} 中文日期字符串
  */
-export function getFileExtension(filename) {
-  if (!filename) return ''
-  const lastDot = filename.lastIndexOf('.')
-  return lastDot === -1 ? '' : filename.substring(lastDot + 1).toLowerCase()
+export function formatChineseDate(date) {
+  if (!date) return ''
+  const d = new Date(date)
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleString('zh-CN')
+}
+
+/**
+ * 获取简短日期格式
+ * @param {Date|string|number} date - 日期
+ * @returns {string} 简短日期字符串
+ */
+export function formatShortDate(date) {
+  return formatDate(date, 'YYYY-MM-DD')
+}
+
+/**
+ * 获取时间格式
+ * @param {Date|string|number} date - 日期
+ * @returns {string} 时间字符串
+ */
+export function formatTime(date) {
+  return formatDate(date, 'HH:mm:ss')
 }
 
 /**

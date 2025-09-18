@@ -94,7 +94,14 @@ const startCountdown = () => {
 
 // 跳转到主页
 const goToDashboard = () => {
-  router.push('/dashboard')
+  // 检查是否在Electron环境中
+    if (window.electronAPI) {
+      // 使用Electron的IPC通信来处理导航
+      window.electronAPI.navigate('/dashboard')
+    } else {
+      // 浏览器环境中使用Vue Router
+      router.push('/dashboard')
+    }
 }
 
 // 返回登录页

@@ -3,10 +3,12 @@ const path = require('path')
 const isDev = process.env.NODE_ENV === 'development' || process.argv.includes('--dev')
 const { autoUpdater } = require('electron-updater')
 const windowStateKeeper = require('electron-window-state')
+const OAuthServer = require('./oauth-server')
 
 // 保持对window对象的全局引用，避免JavaScript垃圾回收时窗口被自动关闭
 let mainWindow
 let splashWindow
+let oauthServer = null
 
 // 应用配置
 const APP_CONFIG = {
@@ -149,8 +151,7 @@ function createMainWindow() {
   if (isDev) {
     console.log('Loading development URL: http://localhost:5173')
     mainWindow.loadURL('http://localhost:5173')
-    // 开启调试模式，打开开发者工具
-    // mainWindow.webContents.openDevTools()
+    // mainWindow.webContents.openDevTools() // 关闭开发者工具
   } else {
     console.log('Loading production file')
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
@@ -482,6 +483,58 @@ ipcMain.handle('platform', () => {
   return process.platform
 })
 
+// OAuth相关处理器
+ipcMain.handle('start-oauth-server', async () => {
+  try {
+    if (!oauthServer) {
+      oauthServer = new OAuthServer()
+      
+      // 监听OAuth成功事件
+      oauthServer.on('oauth-success', (data) => {
+        console.log('OAuth success:', data)
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('oauth-success', data)
+        }
+      })
+      
+      // 监听OAuth错误事件
+      oauthServer.on('oauth-error', (data) => {
+        console.error('OAuth error:', data)
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('oauth-error', data)
+        }
+      })
+    }
+    
+    const port = await oauthServer.start()
+    return { success: true, port }
+  } catch (error) {
+    console.error('Failed to start OAuth server:', error)
+    return { success: false, error: error.message }
+  }
+})
+
+ipcMain.handle('stop-oauth-server', () => {
+  if (oauthServer) {
+    oauthServer.stop()
+    oauthServer = null
+  }
+  return { success: true }
+})
+
+ipcMain.handle('get-oauth-callback-url', (event, provider) => {
+  if (!oauthServer) {
+    return { success: false, error: 'OAuth server not started' }
+  }
+  
+  try {
+    const callbackUrl = oauthServer.getCallbackUrl(provider)
+    return { success: true, callbackUrl }
+  } catch (error) {
+    return { success: false, error: error.message }
+  }
+})
+
 ipcMain.handle('show-message-box', async (event, options) => {
   const result = await dialog.showMessageBox(mainWindow, options)
   return result
@@ -499,6 +552,18 @@ ipcMain.handle('show-save-dialog', async (event, options) => {
 
 ipcMain.handle('open-external', async (event, url) => {
   await shell.openExternal(url)
+})
+
+// 处理内部导航请求
+ipcMain.on('navigate', (event, route) => {
+  if (mainWindow) {
+    // 加载指定路由
+    mainWindow.loadURL(
+      isDev
+        ? `http://localhost:5173${route}`
+        : `file://${path.join(__dirname, '../dist/index.html')}${route}`
+    )
+  }
 })
 
 ipcMain.handle('toggle-theme', () => {

@@ -65,7 +65,7 @@
             placeholder="选择发布时间"
             format="YYYY-MM-DD HH:mm:ss"
             value-format="YYYY-MM-DD HH:mm:ss"
-            style="margin-left: 20px; width: 200px"
+            style="margin-left: 20px; min-width: 200px; max-width: 300px; flex: 1;"
           />
         </el-form-item>
 
@@ -150,7 +150,7 @@
             <el-input
               v-model="searchKeyword"
               placeholder="搜索发布记录"
-              style="width: 200px; margin-right: 10px"
+              style="min-width: 200px; flex: 1; max-width: 300px; margin-right: 10px"
               clearable
             >
               <template #prefix>

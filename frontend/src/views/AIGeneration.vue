@@ -151,7 +151,7 @@
           </div>
         </div>
         
-        <div class="content-stats">
+        <div class="content-stats flex-column gap-20 p-20 bg-gray-50 rounded-lg">
           <el-statistic title="字数" :value="generatedContent.wordCount" />
           <el-statistic title="质量评分" :value="generatedContent.qualityScore" suffix="/100" />
           <el-statistic title="SEO评分" :value="generatedContent.seoScore" suffix="/100" />
@@ -168,7 +168,7 @@
             <el-input
               v-model="searchKeyword"
               placeholder="搜索历史记录"
-              style="width: 200px; margin-right: 10px"
+              style="min-width: 200px; flex: 1; max-width: 300px; margin-right: 10px"
               clearable
             >
               <template #prefix>
@@ -183,7 +183,7 @@
         </div>
       </template>
 
-      <div class="filter-bar">
+      <div class="filter-bar mb-20 p-20 bg-gray-50 rounded-lg">
         <el-row :gutter="20">
           <el-col :span="6">
             <el-select v-model="historyFilter.contentType" placeholder="内容类型" clearable>
@@ -313,6 +313,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick, Refresh, Download, CopyDocument, Search } from '@element-plus/icons-vue'
 import { formatDate, copyToClipboard, downloadFile } from '@/utils'
+import { message, confirm } from '@/utils/message'
 import api from '@/api'
 
 // 响应式数据
@@ -488,9 +489,8 @@ const generateContent = async () => {
     
     ElMessage.success('内容生成成功！')
   } catch (error) {
-    console.error('生成失败:', error)
-    ElMessage.error('生成失败，请重试')
-  } finally {
+        message.error('生成失败: ' + (error.response?.data?.message || error.message))
+      } finally {
     generating.value = false
   }
 }
@@ -724,20 +724,12 @@ onMounted(() => {
 }
 
 .content-stats {
-  width: 200px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px;
-  background: #f8f9fa;
-  border-radius: 8px;
+  min-width: 200px;
+  max-width: 250px;
+  flex: 0 0 auto;
 }
 
 .filter-bar {
-  margin-bottom: 20px;
-  padding: 20px;
-  background: #f8f9fa;
-  border-radius: 8px;
 }
 
 .pagination-wrapper {

@@ -15,6 +15,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 外部链接
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   
+  // 导航
+  navigate: (route) => ipcRenderer.send('navigate', route),
+  
+  // OAuth相关API
+  startOAuthServer: () => ipcRenderer.invoke('start-oauth-server'),
+  stopOAuthServer: () => ipcRenderer.invoke('stop-oauth-server'),
+  getOAuthCallbackUrl: (provider) => ipcRenderer.invoke('get-oauth-callback-url', provider),
+  onOAuthSuccess: (callback) => {
+    ipcRenderer.on('oauth-success', (event, data) => callback(data))
+  },
+  onOAuthError: (callback) => {
+    ipcRenderer.on('oauth-error', (event, data) => callback(data))
+  },
+  removeOAuthListeners: () => {
+    ipcRenderer.removeAllListeners('oauth-success')
+    ipcRenderer.removeAllListeners('oauth-error')
+  },
+  
   // 主题
   toggleTheme: () => ipcRenderer.invoke('toggle-theme'),
   getTheme: () => ipcRenderer.invoke('get-theme'),
@@ -409,6 +427,13 @@ window.addEventListener('keydown', (event) => {
         location.reload()
         break
     }
+  }
+})
+
+// 为了兼容性，也暴露为 electron
+contextBridge.exposeInMainWorld('electron', {
+  ipcRenderer: {
+    send: (channel, ...args) => ipcRenderer.send(channel, ...args)
   }
 })
 

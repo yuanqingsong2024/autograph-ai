@@ -23,6 +23,36 @@ class ErrorResponse(BaseModel):
     message: str
     error_code: Optional[str] = None
 
+# 用户认证相关模型
+class UserLogin(BaseModel):
+    """用户登录请求模型"""
+    username: str = Field(..., description="用户名或邮箱")
+    password: str = Field(..., description="密码")
+    remember_me: bool = Field(False, description="记住我")
+
+class UserRegister(BaseModel):
+    """用户注册请求模型"""
+    username: str = Field(..., description="用户名")
+    email: str = Field(..., description="邮箱")
+    password: str = Field(..., description="密码")
+    confirm_password: str = Field(..., description="确认密码")
+
+class UserResponse(BaseModel):
+    """用户信息响应模型"""
+    id: int
+    username: str
+    email: str
+    avatar: Optional[str] = None
+    role: str = "user"
+    permissions: List[str] = []
+    created_at: datetime
+
+class LoginResponse(BaseModel):
+    """登录响应模型"""
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
 # 数据采集相关模型
 class CollectedDataCreate(BaseModel):
     """创建采集数据请求模型"""

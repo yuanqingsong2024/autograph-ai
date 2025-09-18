@@ -34,105 +34,33 @@
       >
         <!-- 仪表盘 -->
         <el-menu-item index="/dashboard">
-          <el-icon><Dashboard /></el-icon>
+          <el-icon><Odometer /></el-icon>
           <template #title>仪表盘</template>
         </el-menu-item>
         
         <!-- 数据采集 -->
-        <el-sub-menu index="data-collection">
-          <template #title>
-            <el-icon><Collection /></el-icon>
-            <span>数据采集</span>
-          </template>
-          <el-menu-item index="/data-collection">
-            <el-icon><Operation /></el-icon>
-            <template #title>采集管理</template>
-          </el-menu-item>
-          <el-menu-item index="/data-collection/history">
-            <el-icon><Document /></el-icon>
-            <template #title>采集历史</template>
-          </el-menu-item>
-        </el-sub-menu>
+        <el-menu-item index="/data-collection">
+          <el-icon><Collection /></el-icon>
+          <template #title>数据采集</template>
+        </el-menu-item>
         
         <!-- AI生成 -->
-        <el-sub-menu index="ai-generation">
-          <template #title>
-            <el-icon><MagicStick /></el-icon>
-            <span>AI生成</span>
-          </template>
-          <el-menu-item index="/ai-generation">
-            <el-icon><EditPen /></el-icon>
-            <template #title>内容生成</template>
-          </el-menu-item>
-          <el-menu-item index="/ai-generation/history">
-            <el-icon><Notebook /></el-icon>
-            <template #title>生成历史</template>
-          </el-menu-item>
-          <el-menu-item index="/ai-generation/templates">
-            <el-icon><Files /></el-icon>
-            <template #title>模板管理</template>
-          </el-menu-item>
-        </el-sub-menu>
+        <el-menu-item index="/ai-generation">
+          <el-icon><MagicStick /></el-icon>
+          <template #title>AI生成</template>
+        </el-menu-item>
         
         <!-- 内容发布 -->
-        <el-sub-menu index="publishing">
-          <template #title>
-            <el-icon><Share /></el-icon>
-            <span>内容发布</span>
-          </template>
-          <el-menu-item index="/publishing">
-            <el-icon><Upload /></el-icon>
-            <template #title>发布管理</template>
-          </el-menu-item>
-          <el-menu-item index="/publishing/history">
-            <el-icon><List /></el-icon>
-            <template #title>发布历史</template>
-          </el-menu-item>
-          <el-menu-item index="/publishing/platforms">
-            <el-icon><Platform /></el-icon>
-            <template #title>平台配置</template>
-          </el-menu-item>
-        </el-sub-menu>
+        <el-menu-item index="/publishing">
+          <el-icon><Share /></el-icon>
+          <template #title>内容发布</template>
+        </el-menu-item>
         
         <!-- 系统设置 -->
-        <el-sub-menu index="settings">
-          <template #title>
-            <el-icon><Setting /></el-icon>
-            <span>系统设置</span>
-          </template>
-          <el-menu-item index="/settings/general">
-            <el-icon><Tools /></el-icon>
-            <template #title>基础设置</template>
-          </el-menu-item>
-          <el-menu-item index="/settings/ai">
-            <el-icon><Cpu /></el-icon>
-            <template #title>AI配置</template>
-          </el-menu-item>
-          <el-menu-item index="/settings/database">
-            <el-icon><Coin /></el-icon>
-            <template #title>数据库</template>
-          </el-menu-item>
-          <el-menu-item index="/settings/backup">
-            <el-icon><FolderOpened /></el-icon>
-            <template #title>备份恢复</template>
-          </el-menu-item>
-        </el-sub-menu>
-        
-        <!-- 帮助与支持 -->
-        <el-sub-menu index="help">
-          <template #title>
-            <el-icon><QuestionFilled /></el-icon>
-            <span>帮助支持</span>
-          </template>
-          <el-menu-item index="/help/docs">
-            <el-icon><Reading /></el-icon>
-            <template #title>使用文档</template>
-          </el-menu-item>
-          <el-menu-item index="/help/about">
-            <el-icon><InfoFilled /></el-icon>
-            <template #title>关于系统</template>
-          </el-menu-item>
-        </el-sub-menu>
+        <el-menu-item index="/settings">
+          <el-icon><Setting /></el-icon>
+          <template #title>系统设置</template>
+        </el-menu-item>
       </el-menu>
     </el-scrollbar>
     
@@ -150,26 +78,11 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import {
-  Dashboard,
+  Odometer,
   Collection,
-  Operation,
-  Document,
   MagicStick,
-  EditPen,
-  Notebook,
-  Files,
   Share,
-  Upload,
-  List,
-  Platform,
-  Setting,
-  Tools,
-  Cpu,
-  Coin,
-  FolderOpened,
-  QuestionFilled,
-  Reading,
-  InfoFilled
+  Setting
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import Cookies from 'js-cookie'
 import { ElMessage } from 'element-plus'
+import axios from 'axios'
 
 export const useUserStore = defineStore('user', () => {
   // 状态
@@ -51,35 +52,43 @@ export const useUserStore = defineStore('user', () => {
   // 登录
   const login = async (credentials) => {
     try {
-      // 这里应该调用登录API
-      // const response = await api.login(credentials)
+      // 调用后端登录API
+      const response = await axios.post('http://localhost:8000/api/auth/login', {
+        username: credentials.username,
+        password: credentials.password,
+        remember_me: credentials.rememberMe || false
+      })
       
-      // 模拟登录成功
-      const mockResponse = {
-        token: 'mock-jwt-token-' + Date.now(),
-        user: {
-          id: 1,
-          username: credentials.username,
-          email: credentials.email || 'user@example.com',
-          avatar: '',
-          role: 'user',
-          permissions: ['read', 'write']
-        }
-      }
+      const { access_token, user } = response.data
       
       // 保存token和用户信息
-      setToken(mockResponse.token)
-      setUserInfo(mockResponse.user)
+      setToken(access_token)
+      setUserInfo(user)
       setLoginTime(new Date().toISOString())
       updateLastActiveTime()
       
       ElMessage.success('登录成功')
-      return { success: true, data: mockResponse }
+      return { success: true, data: response.data }
       
     } catch (error) {
       console.error('登录失败:', error)
-      ElMessage.error('登录失败，请检查用户名和密码')
-      return { success: false, error: error.message }
+      
+      // 处理不同类型的错误
+      let errorMessage = '登录失败，请重试'
+      if (error.response) {
+        // 服务器返回错误状态码
+        if (error.response.status === 401) {
+          errorMessage = '用户名或密码错误'
+        } else if (error.response.data?.detail) {
+          errorMessage = error.response.data.detail
+        }
+      } else if (error.request) {
+        // 网络错误
+        errorMessage = '网络连接失败，请检查网络设置'
+      }
+      
+      ElMessage.error(errorMessage)
+      return { success: false, error: errorMessage }
     }
   }
   

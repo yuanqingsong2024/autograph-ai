@@ -43,37 +43,105 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 
+const router = useRouter()
 const loading = ref(false)
+const isElectron = ref(false)
+const electronCallbackUrl = ref(null)
+
+// 检查是否在Electron环境中
+onMounted(() => {
+  isElectron.value = !!(window.electronAPI || window.electron)
+  
+  if (isElectron.value) {
+    // 设置OAuth事件监听器
+    setupOAuthListeners()
+  }
+})
+
+onUnmounted(() => {
+  if (isElectron.value && window.electronAPI) {
+    // 清理OAuth监听器
+    window.electronAPI.removeOAuthListeners()
+  }
+})
+
+// 设置OAuth事件监听器
+const setupOAuthListeners = () => {
+  if (!window.electronAPI) return
+  
+  // 监听OAuth成功事件
+  window.electronAPI.onOAuthSuccess(async (data) => {
+    console.log('OAuth success received:', data)
+    try {
+      // 使用授权码换取token
+      await exchangeCodeForToken(data.provider, data.code)
+    } catch (error) {
+      console.error('Token exchange failed:', error)
+      ElMessage.error('登录失败: ' + error.message)
+      loading.value = false
+    }
+  })
+  
+  // 监听OAuth错误事件
+  window.electronAPI.onOAuthError((data) => {
+    console.error('OAuth error received:', data)
+    ElMessage.error(`${data.provider} 登录失败: ${data.error_description || data.error}`)
+    loading.value = false
+  })
+}
+
+// 使用授权码换取token
+const exchangeCodeForToken = async (provider, code) => {
+  try {
+    const payload = { code }
+    // 在 Electron 环境下，为 Google 和 GitHub 都传递正确的 redirect_uri
+    if (isElectron.value && electronCallbackUrl.value) {
+      payload.redirect_uri = electronCallbackUrl.value
+    }
+
+    const response = await axios.post(`http://localhost:8000/api/auth/${provider}/callback`, payload)
+    
+    const { access_token, user } = response.data
+    
+    // 保存token和用户信息
+    localStorage.setItem('auth_token', access_token)
+    localStorage.setItem('user_info', JSON.stringify(user))
+    
+    ElMessage.success('登录成功！')
+    loading.value = false
+    
+    // 跳转到仪表板
+    if (isElectron.value && window.electronAPI) {
+      window.electronAPI.navigate('/dashboard')
+    } else {
+      router.push('/dashboard')
+    }
+    
+  } catch (error) {
+    console.error('Token exchange error:', error)
+    throw new Error(error.response?.data?.detail || error.message)
+  }
+}
 
 // GitHub登录
 const loginWithGitHub = async () => {
+  if (loading.value) return
+  
   try {
     loading.value = true
     
-    // 获取GitHub授权URL
-    const response = await axios.get('http://localhost:8000/api/auth/github/login')
-    const { auth_url } = response.data
-    
-    // 打开新窗口进行OAuth授权
-    const popup = window.open(
-      auth_url,
-      'github-oauth',
-      'width=600,height=700,scrollbars=yes,resizable=yes'
-    )
-    
-    // 监听授权完成
-    const checkClosed = setInterval(() => {
-      if (popup.closed) {
-        clearInterval(checkClosed)
-        loading.value = false
-        // 检查是否有token返回
-        checkAuthSuccess()
-      }
-    }, 1000)
+    if (isElectron.value) {
+      // Electron环境：使用本地OAuth服务器
+      await startElectronOAuth('github')
+    } else {
+      // 浏览器环境：使用传统popup方式
+      await startBrowserOAuth('github')
+    }
     
   } catch (error) {
     loading.value = false
@@ -83,29 +151,18 @@ const loginWithGitHub = async () => {
 
 // Google登录
 const loginWithGoogle = async () => {
+  if (loading.value) return
+  
   try {
     loading.value = true
     
-    // 获取Google授权URL
-    const response = await axios.get('http://localhost:8000/api/auth/google/login')
-    const { auth_url } = response.data
-    
-    // 打开新窗口进行OAuth授权
-    const popup = window.open(
-      auth_url,
-      'google-oauth',
-      'width=600,height=700,scrollbars=yes,resizable=yes'
-    )
-    
-    // 监听授权完成
-    const checkClosed = setInterval(() => {
-      if (popup.closed) {
-        clearInterval(checkClosed)
-        loading.value = false
-        // 检查是否有token返回
-        checkAuthSuccess()
-      }
-    }, 1000)
+    if (isElectron.value) {
+      // Electron环境：使用本地OAuth服务器
+      await startElectronOAuth('google')
+    } else {
+      // 浏览器环境：使用传统popup方式
+      await startBrowserOAuth('google')
+    }
     
   } catch (error) {
     loading.value = false
@@ -113,14 +170,82 @@ const loginWithGoogle = async () => {
   }
 }
 
-// 检查认证是否成功
+// Electron环境的OAuth流程
+const startElectronOAuth = async (provider) => {
+  if (!window.electronAPI) {
+    throw new Error('Electron API not available')
+  }
+  
+  try {
+    // 启动OAuth服务器
+    const serverResult = await window.electronAPI.startOAuthServer()
+    if (!serverResult.success) {
+      throw new Error(serverResult.error)
+    }
+    
+    // 获取回调URL
+    const callbackResult = await window.electronAPI.getOAuthCallbackUrl(provider)
+    if (!callbackResult.success) {
+      throw new Error(callbackResult.error)
+    }
+    
+    // 记录本次Electron回调URL，供token交换使用
+    electronCallbackUrl.value = callbackResult.callbackUrl
+    
+    // 构建授权URL
+    const authUrl = await buildAuthUrl(provider, callbackResult.callbackUrl)
+    
+    // 在系统默认浏览器中打开授权URL
+    await window.electronAPI.openExternal(authUrl)
+    
+    console.log(`${provider} OAuth started, waiting for callback...`)
+    
+  } catch (error) {
+    console.error('Electron OAuth error:', error)
+    throw error
+  }
+}
+
+// 浏览器环境的OAuth流程（保持原有逻辑）
+const startBrowserOAuth = async (provider) => {
+  // 获取授权URL
+  const response = await axios.get(`http://localhost:8000/api/auth/${provider}/login`)
+  const { auth_url } = response.data
+  
+  // 打开新窗口进行OAuth授权
+  const popup = window.open(
+    auth_url,
+    `${provider}-oauth`,
+    'width=600,height=700,scrollbars=yes,resizable=yes'
+  )
+  
+  // 监听授权完成
+  const checkClosed = setInterval(() => {
+    if (!popup || popup.closed) {
+      clearInterval(checkClosed)
+      loading.value = false
+      // 检查是否有token返回
+      checkAuthSuccess()
+    }
+  }, 1000)
+}
+
+// 构建授权URL
+const buildAuthUrl = async (provider, callbackUrl) => {
+  const response = await axios.get(`http://localhost:8000/api/auth/${provider}/login`, {
+    params: {
+      redirect_uri: callbackUrl
+    }
+  })
+  return response.data.auth_url
+}
+
+// 检查认证是否成功（浏览器环境）
 const checkAuthSuccess = () => {
-  // 这里可以检查localStorage或其他存储中是否有token
   const token = localStorage.getItem('auth_token')
   if (token) {
     ElMessage.success('登录成功！')
-    // 触发登录成功事件
-    window.location.reload()
+    router.push('/dashboard')
   }
 }
 </script>

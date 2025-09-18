@@ -12,7 +12,7 @@
         <div class="card-header">
           <span class="card-title">采集配置</span>
           <el-button type="primary" @click="startCollection" :loading="collecting">
-            <el-icon><Play /></el-icon>
+            <el-icon><VideoPlay /></el-icon>
             {{ collecting ? '采集中...' : '开始采集' }}
           </el-button>
         </div>
@@ -134,7 +134,7 @@
               placeholder="搜索数据..."
               prefix-icon="Search"
               size="small"
-              style="width: 200px; margin-right: 10px"
+              style="min-width: 200px; flex: 1; max-width: 300px; margin-right: 10px"
               clearable
             />
             <el-button size="small" @click="refreshData">
@@ -309,9 +309,11 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { formatDate } from '@/utils'
-import { api } from '@/api'
+import { message, confirm } from '@/utils/message'
+import { validationRules } from '@/utils/validation'
+import api from '@/api'
 import {
-  Play,
+  VideoPlay,
   Refresh,
   Search,
   View,
@@ -531,11 +533,8 @@ const startCollection = async () => {
     // const response = await api.dataCollection.collect(collectionForm)
     
   } catch (error) {
-    console.error('采集失败:', error)
-    collecting.value = false
-    collectionProgress.status = 'exception'
-    ElMessage.error('采集失败')
-  }
+        message.error('采集失败: ' + (error.response?.data?.message || error.message))
+      }
 }
 
 // 刷新数据
@@ -556,9 +555,8 @@ const refreshData = async () => {
     pagination.total = collectionData.value.length
     
   } catch (error) {
-    console.error('刷新数据失败:', error)
-    ElMessage.error('刷新数据失败')
-  } finally {
+      message.error('刷新数据失败: ' + (error.response?.data?.message || error.message))
+    } finally {
     loading.value = false
   }
 }
@@ -678,6 +676,15 @@ onMounted(() => {
 <style lang="scss" scoped>
 .data-collection {
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  
+  /* 确保所有子元素也遵循宽度限制 */
+  * {
+    box-sizing: border-box;
+  }
 }
 
 .page-header {
@@ -711,6 +718,8 @@ onMounted(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
   }
   
   .card-title {
@@ -741,6 +750,8 @@ onMounted(() => {
       margin-top: 12px;
       font-size: 14px;
       color: #606266;
+      flex-wrap: wrap;
+      gap: 8px;
       
       .dark & {
         color: #d1d5db;
@@ -758,10 +769,14 @@ onMounted(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
     
     .header-actions {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
     }
   }
   
@@ -811,6 +826,58 @@ onMounted(() => {
 
 // 响应式设计
 @media (max-width: 768px) {
+  .data-collection {
+    padding: 0;
+  }
+  
+  .page-header {
+    margin-bottom: 16px;
+    
+    .page-title {
+      font-size: 20px;
+    }
+  }
+  
+  .collection-config,
+  .data-display {
+    margin-bottom: 16px;
+    
+    .el-card {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+  }
+  
+  .config-form {
+    .form-row {
+      flex-direction: column;
+      gap: 12px;
+      
+      .el-form-item {
+        margin-bottom: 12px;
+        width: 100% !important;
+        
+        .el-input,
+        .el-select,
+        .el-input-number {
+          width: 100% !important;
+          max-width: 100% !important;
+        }
+      }
+    }
+  }
+  
+  .data-table {
+    .el-table {
+      width: 100% !important;
+      
+      .el-table__cell {
+        padding: 8px 4px;
+        font-size: 12px;
+      }
+    }
+  }
+  
   .filters {
     .el-row {
       .el-col {
@@ -829,9 +896,67 @@ onMounted(() => {
       justify-content: space-between;
     }
   }
+  
+  .collection-config .card-header {
+    flex-direction: column;
+    align-items: stretch;
+    
+    .card-title {
+      text-align: center;
+    }
+  }
 }
 
 @media (max-width: 480px) {
+  .data-collection {
+    padding: 0;
+  }
+  
+  .page-header {
+    margin-bottom: 12px;
+    
+    .page-title {
+      font-size: 18px;
+    }
+    
+    .page-description {
+      font-size: 12px;
+    }
+  }
+  
+  .collection-config,
+  .data-display {
+    margin-bottom: 12px;
+    
+    .el-card {
+      width: 100% !important;
+      max-width: 100% !important;
+      
+      .el-card__body {
+        padding: 12px !important;
+      }
+    }
+  }
+  
+  .config-form {
+    .form-row {
+      .el-form-item {
+        margin-bottom: 8px;
+        
+        .el-form-item__label {
+          font-size: 12px;
+        }
+        
+        .el-input,
+        .el-select,
+        .el-input-number {
+          width: 100% !important;
+          max-width: 100% !important;
+        }
+      }
+    }
+  }
+  
   .el-table {
     font-size: 12px;
   }
@@ -841,6 +966,14 @@ onMounted(() => {
     
     :deep(.el-pagination) {
       justify-content: center;
+    }
+  }
+  
+  .page-header {
+    text-align: center;
+    
+    .page-title {
+      font-size: 20px;
     }
   }
 }

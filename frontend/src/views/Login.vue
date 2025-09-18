@@ -1,16 +1,16 @@
 <template>
   <div class="login-container">
     <!-- 窗口控制按钮 -->
-    <div class="window-controls-bar" style="-webkit-app-region: drag; position: fixed; top: 0; left: 0; right: 0; width: 100%; z-index: 99999; display: flex; align-items: center; justify-content: flex-end; height: 40px; padding: 0 10px; background: linear-gradient(135deg, rgba(102, 126, 234, 0.9) 0%, rgba(118, 75, 162, 0.9) 100%); backdrop-filter: blur(10px);">
+    <div class="window-controls-bar" style="-webkit-app-region: drag; position: fixed; top: 0; left: 0; right: 0; width: 100%; z-index: 9999; display: flex; align-items: center; justify-content: flex-end; height: 40px; padding: 0 10px; background: linear-gradient(135deg, rgba(102, 126, 234, 0.9) 0%, rgba(118, 75, 162, 0.9) 100%); backdrop-filter: blur(10px);">
       <div class="window-controls" style="-webkit-app-region: no-drag; display: flex; gap: 8px;">
-        <div class="window-control-btn" @click="minimizeWindow" title="最小化" style="width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div class="window-control-btn" @click="minimizeWindow" title="最小化" style="min-width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
           <el-icon size="16"><Minus /></el-icon>
         </div>
-        <div class="window-control-btn" @click="toggleMaximize" title="最大化/还原" style="width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div class="window-control-btn" @click="toggleMaximize" title="最大化/还原" style="min-width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
           <el-icon size="16" v-if="!isMaximized"><FullScreen /></el-icon>
           <el-icon size="16" v-else><Aim /></el-icon>
         </div>
-        <div class="window-control-btn close-btn" @click="closeWindow" title="关闭" style="width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div class="window-control-btn close-btn" @click="closeWindow" title="关闭" style="min-width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
           <el-icon size="16"><Close /></el-icon>
         </div>
       </div>
@@ -206,6 +206,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { DataAnalysis, MagicStick, Share, Platform, ChromeFilled, Minus, FullScreen, Aim, Close } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
+import { message } from '@/utils/message'
 import OAuthLogin from '@/layout/components/OAuthLogin.vue'
 
 const router = useRouter()
@@ -304,25 +305,20 @@ const handleLogin = async () => {
     loading.value = true
     
     // 调用登录接口
-    const success = await userStore.login({
+    const result = await userStore.login({
       username: loginForm.username,
       password: loginForm.password,
       rememberMe: loginForm.rememberMe
     })
     
-    if (success) {
-      ElMessage.success('登录成功')
-      
+    if (result.success) {
       // 跳转到首页或之前访问的页面
       const redirect = router.currentRoute.value.query.redirect || '/dashboard'
       router.push(redirect)
-    } else {
-      ElMessage.error('用户名或密码错误')
     }
   } catch (error) {
-    console.error('登录失败:', error)
-    ElMessage.error('登录失败，请重试')
-  } finally {
+          message.error('登录失败: ' + (error.response?.data?.message || error.message))
+        } finally {
     loading.value = false
   }
 }
@@ -376,8 +372,13 @@ const handleRegister = async () => {
     
     registerLoading.value = true
     
-    // 模拟注册
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    // 调用后端注册API
+    const response = await axios.post('http://localhost:8000/api/auth/register', {
+      username: registerForm.username,
+      email: registerForm.email,
+      password: registerForm.password,
+      confirm_password: registerForm.confirmPassword
+    })
     
     ElMessage.success('注册成功，请登录')
     registerVisible.value = false
@@ -385,7 +386,14 @@ const handleRegister = async () => {
     // 自动填充登录表单
     loginForm.username = registerForm.username
   } catch (error) {
-    ElMessage.error('注册失败，请重试')
+    console.error('注册失败:', error)
+    
+    let errorMessage = '注册失败，请重试'
+    if (error.response && error.response.data?.detail) {
+      errorMessage = error.response.data.detail
+    }
+    
+    ElMessage.error(errorMessage)
   } finally {
     registerLoading.value = false
   }
@@ -470,7 +478,8 @@ onMounted(() => {
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
   overflow: hidden;
   display: flex;
-  min-height: 600px;
+  min-height: auto;
+  height: auto;
 }
 
 .login-bg {

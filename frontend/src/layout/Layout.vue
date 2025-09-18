@@ -40,13 +40,13 @@
     />
     
     <!-- 全局加载 -->
-    <div v-if="appStore.globalLoading" class="global-loading">
-      <el-loading-directive 
-        :loading="true" 
-        element-loading-text="加载中..."
-        element-loading-background="rgba(0, 0, 0, 0.8)"
-      />
-    </div>
+    <div 
+      v-if="appStore.globalLoading" 
+      class="global-loading"
+      v-loading="true"
+      element-loading-text="加载中..."
+      element-loading-background="rgba(0, 0, 0, 0.8)"
+    ></div>
   </div>
 </template>
 
@@ -167,6 +167,9 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   transition: margin-left 0.28s;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   
   .hide-sidebar & {
     margin-left: 54px;
@@ -179,7 +182,7 @@ onUnmounted(() => {
   background: #f0f2f5;
   box-shadow: 0 1px 2px rgba(0, 21, 41, 0.04);
   border-bottom: 1px solid #e4e7ed;
-  z-index: 999;
+  z-index: 998; /* 降低z-index，避免遮挡页面内容 */
 }
 
 .navbar-drag-overlay {
@@ -193,7 +196,7 @@ onUnmounted(() => {
   -webkit-app-region: drag;
   background: rgba(64, 158, 255, 0.2);
   transition: all 0.2s;
-  pointer-events: auto;
+  pointer-events: none; /* 修改为none，避免遮挡底层按钮 */
   cursor: move;
   
   &:hover {
@@ -207,6 +210,12 @@ onUnmounted(() => {
   padding: 20px;
   background: #f0f2f5;
   overflow-y: auto;
+  overflow-x: hidden;
+  height: auto;
+  min-height: calc(100vh - 50px);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   
   &::-webkit-scrollbar {
     width: 6px;

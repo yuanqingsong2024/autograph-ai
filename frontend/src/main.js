@@ -11,6 +11,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 // 全局样式
 import './styles/index.css'
+import './styles/common.css'
 
 // 进度条
 import NProgress from 'nprogress'
@@ -35,25 +36,25 @@ app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, {
   size: 'default',
-  zIndex: 3000
+  zIndex: 3000,
+  message: {
+    offset: 60
+  }
 })
-
-// 初始化认证状态
-import { useAuthStore } from './stores/auth'
-const authStore = useAuthStore()
-authStore.initAuth()
-
-// 全局属性
-app.config.globalProperties.$ELEMENT = {
-  size: 'default',
-  zIndex: 3000
-}
 
 // 错误处理
 app.config.errorHandler = (err, vm, info) => {
-  console.error('Vue Error:', err)
-  console.error('Component:', vm)
-  console.error('Info:', info)
+  if (process.env.NODE_ENV === 'development') {
+    console.error('Vue Error:', err)
+    console.error('Component:', vm)
+    console.error('Info:', info)
+  }
 }
 
+// 挂载应用
 app.mount('#app')
+
+// 在应用挂载后初始化认证状态
+import { useAuthStore } from './stores/auth'
+const authStore = useAuthStore()
+authStore.initAuth()

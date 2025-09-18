@@ -63,9 +63,8 @@ export const useAuthStore = defineStore('auth', () => {
   // 验证token
   const verifyToken = async (authToken) => {
     try {
-      const response = await axios.post('http://localhost:8000/api/auth/verify-token', {
-        token: authToken
-      })
+      // 修改请求格式，直接发送token作为请求参数
+      const response = await axios.post(`http://localhost:8000/api/auth/verify-token?token=${authToken}`)
       return response.data.valid
     } catch (error) {
       console.error('Token验证失败:', error)
@@ -127,7 +126,8 @@ export const useAuthStore = defineStore('auth', () => {
       // 监听授权完成
       return new Promise((resolve, reject) => {
         const checkClosed = setInterval(() => {
-          if (popup.closed) {
+          // 添加null检查，避免访问null对象的closed属性
+          if (!popup || popup.closed) {
             clearInterval(checkClosed)
             loading.value = false
             
@@ -169,7 +169,8 @@ export const useAuthStore = defineStore('auth', () => {
       // 监听授权完成
       return new Promise((resolve, reject) => {
         const checkClosed = setInterval(() => {
-          if (popup.closed) {
+          // 添加null检查，避免访问null对象的closed属性
+          if (!popup || popup.closed) {
             clearInterval(checkClosed)
             loading.value = false
             

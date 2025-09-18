@@ -10,7 +10,6 @@ const AIGeneration = () => import('@/views/AIGeneration.vue')
 const Publishing = () => import('@/views/Publishing.vue')
 const Settings = () => import('@/views/Settings.vue')
 const Login = () => import('@/views/Login.vue')
-const Help = () => import('@/views/Help.vue')
 const AuthSuccess = () => import('@/views/AuthSuccess.vue')
 
 const routes = [
@@ -86,15 +85,6 @@ const routes = [
         meta: {
           title: '系统设置',
           icon: 'Setting'
-        }
-      },
-      {
-        path: 'help',
-        name: 'Help',
-        component: Help,
-        meta: {
-          title: '帮助支持',
-          icon: 'QuestionFilled'
         }
       }
     ]

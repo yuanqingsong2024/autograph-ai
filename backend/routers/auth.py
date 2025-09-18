@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 import json
 import logging
 from urllib.parse import urlencode
+from models.schemas import UserLogin, LoginResponse, UserResponse, UserRegister
 
 router = APIRouter()
 
@@ -26,6 +27,28 @@ GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
 # 重定向URI
 REDIRECT_URI = os.getenv("REDIRECT_URI", "http://localhost:8000/api/auth/callback")
+
+# 模拟用户数据库（实际项目中应该使用真实数据库）
+MOCK_USERS = {
+    "admin": {
+        "id": 1,
+        "username": "admin",
+        "email": "admin@example.com",
+        "password": "admin123",  # 实际项目中应该使用哈希密码
+        "role": "admin",
+        "permissions": ["read", "write", "admin"],
+        "created_at": datetime.now()
+    },
+    "user": {
+        "id": 2,
+        "username": "user",
+        "email": "user@example.com", 
+        "password": "user123",
+        "role": "user",
+        "permissions": ["read", "write"],
+        "created_at": datetime.now()
+    }
+}
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     """创建JWT访问令牌"""
@@ -203,6 +226,122 @@ async def google_callback(code: str, state: str):
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
 
+@router.post("/register", response_model=LoginResponse)
+async def register(user_register: UserRegister):
+    """用户注册"""
+    try:
+        # 验证密码确认
+        if user_register.password != user_register.confirm_password:
+            raise HTTPException(status_code=400, detail="两次输入的密码不一致")
+        
+        # 检查用户名是否已存在
+        for username, data in MOCK_USERS.items():
+            if data["username"] == user_register.username:
+                raise HTTPException(status_code=400, detail="用户名已存在")
+            if data["email"] == user_register.email:
+                raise HTTPException(status_code=400, detail="邮箱已被注册")
+        
+        # 创建新用户
+        new_user_id = max([data["id"] for data in MOCK_USERS.values()]) + 1
+        new_user = {
+            "id": new_user_id,
+            "username": user_register.username,
+            "email": user_register.email,
+            "password": user_register.password,  # 实际项目中应该使用哈希密码
+            "role": "user",
+            "permissions": ["read", "write"],
+            "created_at": datetime.now()
+        }
+        
+        # 添加到模拟数据库
+        MOCK_USERS[user_register.username] = new_user
+        
+        # 创建JWT令牌
+        token_data = {
+            "sub": str(new_user["id"]),
+            "username": new_user["username"],
+            "email": new_user["email"],
+            "role": new_user["role"]
+        }
+        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        access_token = create_access_token(
+            data=token_data, expires_delta=access_token_expires
+        )
+        
+        # 构建用户响应
+        user_response = UserResponse(
+            id=new_user["id"],
+            username=new_user["username"],
+            email=new_user["email"],
+            role=new_user["role"],
+            permissions=new_user["permissions"],
+            created_at=new_user["created_at"]
+        )
+        
+        return LoginResponse(
+            access_token=access_token,
+            token_type="bearer",
+            user=user_response
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"注册失败: {str(e)}")
+
+@router.post("/login", response_model=LoginResponse)
+async def login(user_login: UserLogin):
+    """用户名密码登录"""
+    try:
+        # 查找用户（支持用户名或邮箱登录）
+        user_data = None
+        for username, data in MOCK_USERS.items():
+            if (data["username"] == user_login.username or 
+                data["email"] == user_login.username):
+                user_data = data
+                break
+        
+        # 验证用户存在
+        if not user_data:
+            raise HTTPException(status_code=401, detail="用户名或密码错误")
+        
+        # 验证密码
+        if user_data["password"] != user_login.password:
+            raise HTTPException(status_code=401, detail="用户名或密码错误")
+        
+        # 创建JWT令牌
+        token_data = {
+            "sub": str(user_data["id"]),
+            "username": user_data["username"],
+            "email": user_data["email"],
+            "role": user_data["role"]
+        }
+        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        access_token = create_access_token(
+            data=token_data, expires_delta=access_token_expires
+        )
+        
+        # 构建用户响应
+        user_response = UserResponse(
+            id=user_data["id"],
+            username=user_data["username"],
+            email=user_data["email"],
+            role=user_data["role"],
+            permissions=user_data["permissions"],
+            created_at=user_data["created_at"]
+        )
+        
+        return LoginResponse(
+            access_token=access_token,
+            token_type="bearer",
+            user=user_response
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"登录失败: {str(e)}")
+
 @router.post("/github/callback")
 async def github_token_exchange(request: dict):
     """GitHub授权码换取token"""
@@ -210,6 +349,10 @@ async def github_token_exchange(request: dict):
         code = request.get("code")
         if not code:
             raise HTTPException(status_code=400, detail="缺少授权码")
+        
+        # 允许客户端传入redirect_uri，以与授权阶段保持完全一致（尤其是Electron本地回调）
+        client_redirect_uri = request.get("redirect_uri")
+        effective_redirect_uri = client_redirect_uri or f"{REDIRECT_URI}/github"
         
         # 交换授权码获取访问令牌
         async with httpx.AsyncClient() as client:
@@ -227,7 +370,15 @@ async def github_token_exchange(request: dict):
             access_token = token_data.get("access_token")
             
             if not access_token:
-                raise HTTPException(status_code=400, detail="获取访问令牌失败")
+                # 记录错误信息，便于排查问题
+                error_desc = token_data.get("error_description") or token_data.get("error") or token_response.text
+                logging.warning(
+                    "GitHub token exchange failed: status=%s redirect_uri=%s error=%s",
+                    token_response.status_code,
+                    effective_redirect_uri,
+                    error_desc,
+                )
+                raise HTTPException(status_code=400, detail=f"获取访问令牌失败: {error_desc}")
             
             # 获取用户信息
             user_response = await client.get(

@@ -80,7 +80,7 @@
         <template #header>
           <div class="card-header">
             <span class="card-title">数据趋势</span>
-            <el-select v-model="trendPeriod" size="small" style="width: 100px">
+            <el-select v-model="trendPeriod" size="small" style="min-width: 100px; max-width: 150px;">
               <el-option label="7天" value="7d" />
               <el-option label="30天" value="30d" />
               <el-option label="90天" value="90d" />
@@ -199,7 +199,7 @@ import { ref, reactive, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { formatDate, formatNumber, formatPercentage } from '@/utils'
-import { api } from '@/api'
+import api from '@/api'
 import {
   Collection,
   MagicStick,
@@ -500,7 +500,10 @@ onMounted(() => {
   }
   
   .chart-container {
-    height: 300px;
+    width: 100%;
+    height: auto;
+    min-height: 300px;
+    max-height: none;
     background: #fafafa;
     border-radius: 8px;
     
@@ -514,7 +517,8 @@ onMounted(() => {
   margin-bottom: 24px;
   
   .activity-timeline {
-    max-height: 400px;
+    max-height: none;
+    height: auto;
     overflow-y: auto;
     
     &::-webkit-scrollbar {
