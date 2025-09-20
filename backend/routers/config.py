@@ -22,6 +22,7 @@ from models.schemas import (
     UserConfigCreate, UserConfigResponse, UserConfigList,
     SystemConfigRequest, DatabaseStatsResponse
 )
+from routers.auth import get_current_user_from_token
 
 router = APIRouter()
 
@@ -35,15 +36,16 @@ async def get_user_configs(
     config_type: Optional[str] = Query(None, description="配置类型筛选"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """获取用户配置列表"""
     try:
-        query = db.query(UserConfig)
+        query = db.query(UserConfig).filter(UserConfig.user_id == current_user["id"])
         
         # 配置类型筛选
         if config_type:
-            query = query.filter(UserConfig.config_type == config_type)
+            query = query.filter(UserConfig.config_key.like(f"{config_type}%"))
         
         # 总数统计
         total = query.count()
@@ -65,11 +67,15 @@ async def get_user_configs(
 @router.get("/user-config/{config_key}", response_model=UserConfigResponse)
 async def get_user_config(
     config_key: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """获取指定用户配置"""
     try:
-        config = db.query(UserConfig).filter(UserConfig.config_key == config_key).first()
+        config = db.query(UserConfig).filter(
+            UserConfig.config_key == config_key,
+            UserConfig.user_id == current_user["id"]
+        ).first()
         if not config:
             raise HTTPException(status_code=404, detail="配置不存在")
         
@@ -83,19 +89,20 @@ async def get_user_config(
 @router.post("/user-config", response_model=BaseResponse)
 async def create_or_update_user_config(
     request: SystemConfigRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """创建或更新用户配置"""
     try:
         # 检查配置是否已存在
         existing_config = db.query(UserConfig).filter(
-            UserConfig.config_key == request.config_key
+            UserConfig.config_key == request.config_key,
+            UserConfig.user_id == current_user["id"]
         ).first()
         
         if existing_config:
             # 更新现有配置
             existing_config.config_value = request.config_value
-            existing_config.config_type = request.config_type
             existing_config.description = request.description
             db.commit()
             db.refresh(existing_config)
@@ -114,8 +121,8 @@ async def create_or_update_user_config(
             new_config = UserConfig(
                 config_key=request.config_key,
                 config_value=request.config_value,
-                config_type=request.config_type,
-                description=request.description
+                description=request.description,
+                user_id=current_user["id"]  # 添加用户ID
             )
             db.add(new_config)
             db.commit()
@@ -138,11 +145,15 @@ async def create_or_update_user_config(
 @router.delete("/user-config/{config_key}", response_model=BaseResponse)
 async def delete_user_config(
     config_key: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """删除用户配置"""
     try:
-        config = db.query(UserConfig).filter(UserConfig.config_key == config_key).first()
+        config = db.query(UserConfig).filter(
+            UserConfig.config_key == config_key,
+            UserConfig.user_id == current_user["id"]
+        ).first()
         if not config:
             raise HTTPException(status_code=404, detail="配置不存在")
         

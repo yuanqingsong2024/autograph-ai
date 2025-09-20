@@ -1,17 +1,20 @@
-from fastapi import APIRouter, HTTPException, Depends, Request
+from datetime import datetime, timedelta
+from typing import Optional, Dict, Any
+import jwt
+from jwt import PyJWTError as JWTError
+import bcrypt
+from fastapi import APIRouter, HTTPException, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from authlib.integrations.requests_client import OAuth2Session
-from authlib.common.security import generate_token
+from pydantic import BaseModel, EmailStr
+from sqlalchemy.orm import Session
+from core.database import get_db, User
+from models.schemas import UserLogin, LoginResponse, UserResponse, UserRegister
 import httpx
 import os
-from typing import Optional
-from jose import JWTError, jwt
-from datetime import datetime, timedelta
-import json
 import logging
+import secrets
 from urllib.parse import urlencode
-from models.schemas import UserLogin, LoginResponse, UserResponse, UserRegister
 
 router = APIRouter()
 security = HTTPBearer()
@@ -63,7 +66,11 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+def generate_token():
+    """生成随机token用于state参数"""
+    return secrets.token_urlsafe(32)
+
+def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
     """从JWT token中获取当前用户信息"""
     token = credentials.credentials
     try:
@@ -76,25 +83,21 @@ def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depe
         if user_id is None:
             raise HTTPException(status_code=401, detail="无效的令牌")
         
-        # 从模拟数据库中获取用户信息（通过用户名查找）
-        user = None
-        for key, data in MOCK_USERS.items():
-            if str(data["id"]) == user_id or data["username"] == username:
-                user = data
-                break
+        # 从数据库中获取用户信息
+        user = db.query(User).filter(User.id == int(user_id)).first()
         
         if user is None:
-            print(f"用户不存在: user_id={user_id}, username={username}")
+            print(f"用户不存在: user_id={user_id}")
             raise HTTPException(status_code=401, detail="用户不存在")
             
-        print(f"找到用户: {user}")
+        print(f"找到用户: {user.username}")
         
         return {
-            "id": user["id"],
-            "username": user["username"],
-            "email": user["email"],
-            "role": user["role"],
-            "permissions": user["permissions"]
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "role": "admin" if user.is_admin == "true" else "user",
+            "permissions": ["read", "write", "admin"] if user.is_admin == "true" else ["read", "write"]
         }
     except JWTError as e:
         print(f"JWT解码失败: {e}")
@@ -266,7 +269,7 @@ async def google_callback(code: str, state: str):
         raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
 
 @router.post("/register", response_model=LoginResponse)
-async def register(user_register: UserRegister):
+async def register(user_register: UserRegister, db: Session = Depends(get_db)):
     """用户注册"""
     try:
         # 验证密码确认
@@ -274,33 +277,39 @@ async def register(user_register: UserRegister):
             raise HTTPException(status_code=400, detail="两次输入的密码不一致")
         
         # 检查用户名是否已存在
-        for username, data in MOCK_USERS.items():
-            if data["username"] == user_register.username:
+        existing_user = db.query(User).filter(
+            (User.username == user_register.username) | 
+            (User.email == user_register.email)
+        ).first()
+        
+        if existing_user:
+            if existing_user.username == user_register.username:
                 raise HTTPException(status_code=400, detail="用户名已存在")
-            if data["email"] == user_register.email:
+            if existing_user.email == user_register.email:
                 raise HTTPException(status_code=400, detail="邮箱已被注册")
         
         # 创建新用户
-        new_user_id = max([data["id"] for data in MOCK_USERS.values()]) + 1
-        new_user = {
-            "id": new_user_id,
-            "username": user_register.username,
-            "email": user_register.email,
-            "password": user_register.password,  # 实际项目中应该使用哈希密码
-            "role": "user",
-            "permissions": ["read", "write"],
-            "created_at": datetime.now()
-        }
+        password_hash = bcrypt.hashpw(user_register.password.encode('utf-8'), bcrypt.gensalt())
+        new_user = User(
+            username=user_register.username,
+            email=user_register.email,
+            password_hash=password_hash.decode('utf-8'),
+            full_name=user_register.username,  # 默认使用用户名作为全名
+            is_active='true',
+            is_admin='false'
+        )
         
-        # 添加到模拟数据库
-        MOCK_USERS[user_register.username] = new_user
+        # 保存到数据库
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
         
         # 创建JWT令牌
         token_data = {
-            "sub": str(new_user["id"]),
-            "username": new_user["username"],
-            "email": new_user["email"],
-            "role": new_user["role"]
+            "sub": str(new_user.id),
+            "username": new_user.username,
+            "email": new_user.email,
+            "role": "user"
         }
         access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(
@@ -309,12 +318,12 @@ async def register(user_register: UserRegister):
         
         # 构建用户响应
         user_response = UserResponse(
-            id=new_user["id"],
-            username=new_user["username"],
-            email=new_user["email"],
-            role=new_user["role"],
-            permissions=new_user["permissions"],
-            created_at=new_user["created_at"]
+            id=new_user.id,
+            username=new_user.username,
+            email=new_user.email,
+            role="user",
+            permissions=["read", "write"],
+            created_at=new_user.created_at
         )
         
         return LoginResponse(
@@ -326,34 +335,37 @@ async def register(user_register: UserRegister):
     except HTTPException:
         raise
     except Exception as e:
+        db.rollback()
         raise HTTPException(status_code=500, detail=f"注册失败: {str(e)}")
 
 @router.post("/login", response_model=LoginResponse)
-async def login(user_login: UserLogin):
+async def login(user_login: UserLogin, db: Session = Depends(get_db)):
     """用户名密码登录"""
     try:
         # 查找用户（支持用户名或邮箱登录）
-        user_data = None
-        for username, data in MOCK_USERS.items():
-            if (data["username"] == user_login.username or 
-                data["email"] == user_login.username):
-                user_data = data
-                break
+        user = db.query(User).filter(
+            (User.username == user_login.username) | 
+            (User.email == user_login.username)
+        ).first()
         
         # 验证用户存在
-        if not user_data:
+        if not user:
             raise HTTPException(status_code=401, detail="用户名或密码错误")
         
         # 验证密码
-        if user_data["password"] != user_login.password:
+        if not bcrypt.checkpw(user_login.password.encode('utf-8'), user.password_hash.encode('utf-8')):
             raise HTTPException(status_code=401, detail="用户名或密码错误")
+        
+        # 更新最后登录时间
+        user.last_login = datetime.utcnow()
+        db.commit()
         
         # 创建JWT令牌
         token_data = {
-            "sub": str(user_data["id"]),
-            "username": user_data["username"],
-            "email": user_data["email"],
-            "role": user_data["role"]
+            "sub": str(user.id),
+            "username": user.username,
+            "email": user.email,
+            "role": "admin" if user.is_admin == "true" else "user"
         }
         access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(
@@ -362,12 +374,12 @@ async def login(user_login: UserLogin):
         
         # 构建用户响应
         user_response = UserResponse(
-            id=user_data["id"],
-            username=user_data["username"],
-            email=user_data["email"],
-            role=user_data["role"],
-            permissions=user_data["permissions"],
-            created_at=user_data["created_at"]
+            id=user.id,
+            username=user.username,
+            email=user.email,
+            role="admin" if user.is_admin == "true" else "user",
+            permissions=["read", "write", "admin"] if user.is_admin == "true" else ["read", "write"],
+            created_at=user.created_at
         )
         
         return LoginResponse(

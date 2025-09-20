@@ -23,6 +23,8 @@ from models.schemas import (
     PublishRequest, BatchPublishRequest
 )
 
+from routers.auth import get_current_user_from_token
+
 # 导入原有的发布模块
 try:
     sys.path.append(os.path.join(os.path.dirname(__file__), '../../modules'))
@@ -64,17 +66,21 @@ async def health_check():
 @router.post("/publish", response_model=BaseResponse)
 async def publish_content(
     request: PublishRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """发布内容到指定平台"""
     try:
         if not MultiPlatformPublisher:
             raise HTTPException(status_code=500, detail="发布模块未正确加载")
         
-        # 获取要发布的内容
-        content = db.query(GeneratedContent).filter(GeneratedContent.id == request.content_id).first()
+        # 获取要发布的内容（添加用户隔离）
+        content = db.query(GeneratedContent).filter(
+            GeneratedContent.id == request.content_id,
+            GeneratedContent.user_id == current_user["id"]
+        ).first()
         if not content:
-            raise HTTPException(status_code=404, detail="内容不存在")
+            raise HTTPException(status_code=404, detail="内容不存在或无权访问")
         
         # 获取发布器管理器
         manager = get_publisher_manager()
@@ -104,13 +110,12 @@ async def publish_content(
         publish_record = PublishRecord(
             content_id=request.content_id,
             platform=request.platform,
-            account_id=request.account_id or "default",
-            publish_status="success" if result['success'] else "failed",
+            user_id=current_user["id"],  # 添加用户ID
             platform_post_id=result.get('results', {}).get(request.platform, {}).get('post_id'),
-            platform_url=result.get('results', {}).get(request.platform, {}).get('url'),
+            response_data=str(result.get('results', {}).get(request.platform, {})),
             error_message=result.get('results', {}).get(request.platform, {}).get('error'),
             publish_time=request.publish_time or datetime.now(),
-            tags=','.join(request.tags) if request.tags else ''
+            status="success" if result['success'] else "failed"
         )
         db.add(publish_record)
         db.commit()
@@ -121,9 +126,8 @@ async def publish_content(
             data={
                 "record_id": publish_record.id,
                 "platform": request.platform,
-                "status": publish_record.publish_status,
+                "status": publish_record.status,
                 "post_id": publish_record.platform_post_id,
-                "url": publish_record.platform_url,
                 "error": publish_record.error_message
             }
         )
@@ -137,17 +141,21 @@ async def publish_content(
 @router.post("/batch-publish", response_model=BaseResponse)
 async def batch_publish_content(
     request: BatchPublishRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
     """批量发布内容到多个平台"""
     try:
         if not MultiPlatformPublisher:
             raise HTTPException(status_code=500, detail="发布模块未正确加载")
         
-        # 获取要发布的内容
-        content = db.query(GeneratedContent).filter(GeneratedContent.id == request.content_id).first()
+        # 获取要发布的内容（添加用户隔离）
+        content = db.query(GeneratedContent).filter(
+            GeneratedContent.id == request.content_id,
+            GeneratedContent.user_id == current_user["id"]
+        ).first()
         if not content:
-            raise HTTPException(status_code=404, detail="内容不存在")
+            raise HTTPException(status_code=404, detail="内容不存在或无权访问")
         
         # 获取发布器管理器
         manager = get_publisher_manager()
@@ -222,11 +230,13 @@ async def get_publish_records(
     content_id: Optional[int] = Query(None, description="内容ID筛选"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
-    """获取发布记录列表"""
+    """获取发布记录列表（仅返回当前用户的记录）"""
     try:
-        query = db.query(PublishRecord)
+        # 添加用户ID过滤
+        query = db.query(PublishRecord).filter(PublishRecord.user_id == current_user["id"])
         
         # 平台筛选
         if platform:
@@ -260,13 +270,17 @@ async def get_publish_records(
 @router.get("/{record_id}", response_model=PublishRecordResponse)
 async def get_publish_record_detail(
     record_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
-    """获取发布记录详情"""
+    """获取发布记录详情（仅允许访问当前用户的记录）"""
     try:
-        item = db.query(PublishRecord).filter(PublishRecord.id == record_id).first()
+        item = db.query(PublishRecord).filter(
+            PublishRecord.id == record_id,
+            PublishRecord.user_id == current_user["id"]  # 添加用户ID过滤
+        ).first()
         if not item:
-            raise HTTPException(status_code=404, detail="发布记录不存在")
+            raise HTTPException(status_code=404, detail="发布记录不存在或无权访问")
         
         return PublishRecordResponse.from_orm(item)
         
@@ -278,13 +292,17 @@ async def get_publish_record_detail(
 @router.delete("/{record_id}", response_model=BaseResponse)
 async def delete_publish_record(
     record_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
-    """删除发布记录"""
+    """删除发布记录（仅允许删除当前用户的记录）"""
     try:
-        item = db.query(PublishRecord).filter(PublishRecord.id == record_id).first()
+        item = db.query(PublishRecord).filter(
+            PublishRecord.id == record_id,
+            PublishRecord.user_id == current_user["id"]  # 添加用户ID过滤
+        ).first()
         if not item:
-            raise HTTPException(status_code=404, detail="发布记录不存在")
+            raise HTTPException(status_code=404, detail="发布记录不存在或无权访问")
         
         db.delete(item)
         db.commit()

@@ -18,15 +18,29 @@ import redis
 from contextlib import contextmanager
 
 # 数据库配置
-DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./autograph.db')
+DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://autograph_user:autograph_pass@localhost:5432/autograph_db')
 
 # SQLAlchemy配置
 Base = declarative_base()
-engine = create_engine(
-    DATABASE_URL, 
-    echo=False, 
-    connect_args={"check_same_thread": False} if DATABASE_URL.startswith('sqlite') else {}
-)
+
+# PostgreSQL连接配置
+if DATABASE_URL.startswith('postgresql'):
+    engine = create_engine(
+        DATABASE_URL,
+        echo=False,
+        pool_size=10,
+        max_overflow=20,
+        pool_pre_ping=True,
+        pool_recycle=3600
+    )
+else:
+    # 兼容SQLite（开发环境）
+    engine = create_engine(
+        DATABASE_URL, 
+        echo=False, 
+        connect_args={"check_same_thread": False}
+    )
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Redis配置
@@ -53,41 +67,69 @@ except (redis.ConnectionError, redis.TimeoutError, Exception):
     REDIS_AVAILABLE = False
 
 # 数据模型定义
+class User(Base):
+    """用户模型"""
+    __tablename__ = 'users'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(50), unique=True, nullable=False)
+    email = Column(String(100), unique=True, nullable=True)
+    password_hash = Column(String(255), nullable=False)
+    full_name = Column(String(100), nullable=True)
+    avatar_url = Column(String(255), nullable=True)
+    is_active = Column(String(10), default='true')
+    is_admin = Column(String(10), default='false')
+    github_id = Column(String(50), nullable=True)
+    google_id = Column(String(50), nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    last_login = Column(DateTime, nullable=True)
+    
+    # 关系
+    collected_data = relationship("CollectedData", back_populates="user")
+    generated_content = relationship("GeneratedContent", back_populates="user")
+    publish_records = relationship("PublishRecord", back_populates="user")
+    user_configs = relationship("UserConfig", back_populates="user")
+
 class CollectedData(Base):
     """采集数据模型"""
     __tablename__ = 'collected_data'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
-    title = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(500), nullable=False)
     content = Column(Text)
-    platform = Column(String)
-    url = Column(String)
+    platform = Column(String(50))
+    url = Column(String(1000))
     engagement = Column(Integer, default=0)
-    keywords = Column(String)
+    keywords = Column(Text)
     collected_at = Column(DateTime, default=func.now())
     created_at = Column(DateTime, default=func.now())
+    
+    # 关系
+    user = relationship("User", back_populates="collected_data")
 
 class GeneratedContent(Base):
     """生成内容模型"""
     __tablename__ = 'generated_content'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
-    title = Column(String, nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(500), nullable=False)
     content = Column(Text, nullable=False)
     summary = Column(Text)
-    tags = Column(String)
-    platform = Column(String)
-    content_type = Column(String)
-    style = Column(String)
-    status = Column(String, default='draft')
-    source_data_ids = Column(String)
+    tags = Column(Text)
+    platform = Column(String(50))
+    content_type = Column(String(50))
+    style = Column(String(50))
+    status = Column(String(20), default='draft')
+    source_data_ids = Column(Text)
     word_count = Column(Integer, default=0)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
     
     # 关系
+    user = relationship("User", back_populates="generated_content")
     publish_records = relationship("PublishRecord", back_populates="content")
 
 class PublishRecord(Base):
@@ -95,17 +137,18 @@ class PublishRecord(Base):
     __tablename__ = 'publish_records'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     content_id = Column(Integer, ForeignKey('generated_content.id'))
-    platform = Column(String)
-    platform_post_id = Column(String)
-    status = Column(String, default='pending')
+    platform = Column(String(50))
+    platform_post_id = Column(String(100))
+    status = Column(String(20), default='pending')
     publish_time = Column(DateTime)
     response_data = Column(Text)
     error_message = Column(Text)
     created_at = Column(DateTime, default=func.now())
     
     # 关系
+    user = relationship("User", back_populates="publish_records")
     content = relationship("GeneratedContent", back_populates="publish_records")
 
 class UserConfig(Base):
@@ -113,12 +156,15 @@ class UserConfig(Base):
     __tablename__ = 'user_config'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False)  # 添加用户ID字段
-    config_key = Column(String, nullable=False)  # 移除unique约束，因为不同用户可以有相同的配置键
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    config_key = Column(String(100), nullable=False)
     config_value = Column(Text)
     description = Column(Text)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    
+    # 关系
+    user = relationship("User", back_populates="user_configs")
 
 # 数据库依赖
 def get_db() -> Session:
