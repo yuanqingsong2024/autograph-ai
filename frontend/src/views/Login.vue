@@ -384,27 +384,42 @@ const handleRegister = async () => {
     
     registerLoading.value = true
     
-    // 调用后端注册API
-    const response = await axios.post('http://localhost:8000/api/auth/register', {
+    // 准备请求数据
+    const requestData = {
       username: registerForm.username,
       email: registerForm.email,
       password: registerForm.password,
       confirm_password: registerForm.confirmPassword
-    })
+    }
     
+    console.log('=== 注册请求开始 ===')
+    console.log('请求数据:', requestData)
+    console.log('请求URL:', 'http://localhost:8000/api/auth/register')
+    
+    // 调用后端注册API
+    const response = await axios.post('http://localhost:8000/api/auth/register', requestData)
+    
+    console.log('注册成功响应:', response.data)
     ElMessage.success('注册成功，请登录')
     registerVisible.value = false
     
     // 自动填充登录表单
     loginForm.username = registerForm.username
   } catch (error) {
-    console.error('注册失败:', error)
+    console.error('=== 注册失败详情 ===')
+    console.error('完整错误对象:', error)
+    console.error('错误响应:', error.response)
+    console.error('错误响应数据:', error.response?.data)
+    console.error('错误状态码:', error.response?.status)
+    console.error('错误消息:', error.message)
     
     let errorMessage = '注册失败，请重试'
     if (error.response && error.response.data?.detail) {
       errorMessage = error.response.data.detail
+      console.log('使用后端返回的错误消息:', errorMessage)
     }
     
+    console.log('最终显示的错误消息:', errorMessage)
     ElMessage.error(errorMessage)
   } finally {
     registerLoading.value = false

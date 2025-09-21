@@ -273,11 +273,13 @@ async def get_collected_data(
     keyword: Optional[str] = Query(None, description="关键词筛选"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
-    """获取采集数据列表"""
+    """获取采集数据列表（仅返回当前用户的数据）"""
     try:
-        query = db.query(CollectedData)
+        # 添加用户ID过滤
+        query = db.query(CollectedData).filter(CollectedData.user_id == current_user["id"])
         
         # 平台筛选
         if platform:
@@ -307,13 +309,18 @@ async def get_collected_data(
 @router.get("/{data_id}", response_model=CollectedDataResponse)
 async def get_collected_data_detail(
     data_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_from_token)
 ):
-    """获取采集数据详情"""
+    """获取采集数据详情（仅允许访问当前用户的数据）"""
     try:
-        item = db.query(CollectedData).filter(CollectedData.id == data_id).first()
+        item = db.query(CollectedData).filter(
+            CollectedData.id == data_id,
+            CollectedData.user_id == current_user["id"]  # 添加用户ID过滤
+        ).first()
+        
         if not item:
-            raise HTTPException(status_code=404, detail="数据不存在")
+            raise HTTPException(status_code=404, detail="数据不存在或无权访问")
         
         return CollectedDataResponse.from_orm(item)
         
