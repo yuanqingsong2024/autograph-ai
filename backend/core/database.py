@@ -17,29 +17,21 @@ from sqlalchemy.sql import func
 import redis
 from contextlib import contextmanager
 
-# 数据库配置
+# PostgreSQL 数据库配置
 DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://autograph_user:autograph_pass@localhost:5432/autograph_db')
 
 # SQLAlchemy配置
 Base = declarative_base()
 
-# PostgreSQL连接配置
-if DATABASE_URL.startswith('postgresql'):
-    engine = create_engine(
-        DATABASE_URL,
-        echo=False,
-        pool_size=10,
-        max_overflow=20,
-        pool_pre_ping=True,
-        pool_recycle=3600
-    )
-else:
-    # 兼容SQLite（开发环境）
-    engine = create_engine(
-        DATABASE_URL, 
-        echo=False, 
-        connect_args={"check_same_thread": False}
-    )
+# 创建PostgreSQL引擎
+engine = create_engine(
+    DATABASE_URL,
+    echo=False,
+    pool_size=10,
+    max_overflow=20,
+    pool_pre_ping=True,
+    pool_recycle=3600
+)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -185,14 +177,15 @@ def get_db_session():
         db.close()
 
 def init_database():
-    """初始化数据库"""
+    """初始化PostgreSQL数据库"""
     try:
         # 创建所有表
         Base.metadata.create_all(bind=engine)
-        print("✅ 数据库初始化成功")
+        print(f"✅ PostgreSQL数据库初始化成功")
+        print(f"📍 数据库连接: {DATABASE_URL}")
         return True
     except Exception as e:
-        print(f"❌ 数据库初始化失败: {e}")
+        print(f"❌ PostgreSQL数据库初始化失败: {e}")
         return False
 
 # 缓存操作
