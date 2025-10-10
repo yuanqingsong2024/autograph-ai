@@ -9,16 +9,18 @@ FastAPI数据库操作模块
 import json
 import os
 from datetime import datetime
-from typing import List, Dict, Optional, Any
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey
+from typing import List, Dict, Optional, Any, AsyncGenerator
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey, Boolean, BigInteger, UniqueConstraint
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship, Session
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.sql import func
 import redis
-from contextlib import contextmanager
+from contextlib import contextmanager, asynccontextmanager
 
 # PostgreSQL 数据库配置
-DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://autograph_user:autograph_pass@localhost:5432/autograph_db')
+DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://postgres:enNf57zrsrik@101.43.140.188:5432/autograph')
+ASYNC_DATABASE_URL = DATABASE_URL.replace('postgresql://', 'postgresql+asyncpg://')
 
 # SQLAlchemy配置
 Base = declarative_base()
@@ -33,7 +35,18 @@ engine = create_engine(
     pool_recycle=3600
 )
 
+# 创建异步PostgreSQL引擎
+async_engine = create_async_engine(
+    ASYNC_DATABASE_URL,
+    echo=False,
+    pool_size=10,
+    max_overflow=20,
+    pool_pre_ping=True,
+    pool_recycle=3600
+)
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=async_engine, class_=AsyncSession)
 
 # Redis配置
 REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
@@ -57,6 +70,23 @@ try:
 except (redis.ConnectionError, redis.TimeoutError, Exception):
     redis_client = None
     REDIS_AVAILABLE = False
+
+# 数据库依赖项
+def get_db():
+    """获取数据库会话"""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
+    """获取异步数据库会话"""
+    async_session = AsyncSessionLocal()
+    try:
+        yield async_session
+    finally:
+        await async_session.close()
 
 # 数据模型定义
 class User(Base):
@@ -82,6 +112,22 @@ class User(Base):
     generated_content = relationship("GeneratedContent", back_populates="user")
     publish_records = relationship("PublishRecord", back_populates="user")
     user_configs = relationship("UserConfig", back_populates="user")
+    notifications = relationship("Notification", back_populates="user")
+
+class Notification(Base):
+    """通知消息模型"""
+    __tablename__ = 'notifications'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(200), nullable=False)
+    content = Column(Text, nullable=False)
+    type = Column(String(50), default='info')  # info, success, warning, error
+    is_read = Column(String(10), default='false')
+    created_at = Column(DateTime, default=func.now())
+    
+    # 关系
+    user = relationship("User", back_populates="notifications")
 
 class CollectedData(Base):
     """采集数据模型"""
@@ -159,13 +205,41 @@ class UserConfig(Base):
     user = relationship("User", back_populates="user_configs")
 
 # 数据库依赖
-def get_db() -> Session:
+def get_db():
     """获取数据库会话"""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.orm import sessionmaker
+    
+    # 获取异步数据库URL
+    async_database_url = os.getenv('DATABASE_URL', 'postgresql://postgres:enNf57zrsrik@101.43.140.188:5432/autograph').replace('postgresql://', 'postgresql+asyncpg://')
+    
+    # 创建异步引擎
+    async_engine = create_async_engine(
+        async_database_url,
+        echo=False,
+        pool_size=10,
+        max_overflow=20,
+        pool_pre_ping=True,
+        pool_recycle=3600
+    )
+    
+    # 创建异步会话
+    AsyncSessionLocal = sessionmaker(
+        class_=AsyncSession,
+        autocommit=False,
+        autoflush=False,
+        bind=async_engine
+    )
+    
+    async def get_async_db():
+        async with AsyncSessionLocal() as db:
+            try:
+                yield db
+            finally:
+                await db.close()
+    
+    return get_async_db()
 
 @contextmanager
 def get_db_session():
@@ -187,6 +261,74 @@ def init_database():
     except Exception as e:
         print(f"❌ PostgreSQL数据库初始化失败: {e}")
         return False
+
+# 系统设置表模型
+class SystemSettings(Base):
+    __tablename__ = "system_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), unique=True, nullable=False, index=True)
+    setting_value = Column(Text)
+    setting_type = Column(String(50), default="string")
+    description = Column(Text)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+# 平台设置表模型
+class PlatformSettings(Base):
+    __tablename__ = "platform_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    platform_name = Column(String(50), nullable=False)
+    setting_key = Column(String(100), nullable=False)
+    setting_value = Column(Text)
+    is_encrypted = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    __table_args__ = (UniqueConstraint('platform_name', 'setting_key', name='_platform_setting_uc'),)
+
+# 安全设置表模型
+class SecuritySettings(Base):
+    __tablename__ = "security_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), unique=True, nullable=False, index=True)
+    setting_value = Column(Text)
+    setting_type = Column(String(50), default="string")
+    is_sensitive = Column(Boolean, default=False)
+    description = Column(Text)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+# 备份记录表模型
+class BackupRecords(Base):
+    __tablename__ = "backup_records"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    backup_type = Column(String(50), nullable=False)
+    backup_path = Column(Text)
+    file_size = Column(BigInteger)
+    status = Column(String(20), default="pending")
+    error_message = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    completed_at = Column(DateTime)
+
+# 数据库设置表模型
+class DatabaseSettings(Base):
+    __tablename__ = "database_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), unique=True, nullable=False, index=True)
+    setting_value = Column(Text)
+    setting_type = Column(String(50), default="string")
+    description = Column(Text)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 # 缓存操作
 def cache_content(key: str, content: Any, expire_seconds: int = 3600) -> bool:

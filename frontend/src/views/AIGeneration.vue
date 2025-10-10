@@ -2,7 +2,6 @@
   <div class="ai-generation">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h1>AI内容生成</h1>
       <p>使用AI技术生成高质量的内容</p>
     </div>
 
@@ -225,37 +224,55 @@
         </el-row>
       </div>
 
-      <el-table :data="filteredHistory" v-loading="historyLoading" stripe>
-        <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="contentType" label="类型" width="100">
+      <el-table :data="filteredHistory" v-loading="historyLoading" stripe :table-layout="'auto'">
+        <el-table-column prop="title" label="标题" :min-width="120" show-overflow-tooltip />
+        <el-table-column prop="contentType" label="类型" width="90">
           <template #default="{ row }">
             <el-tag size="small">{{ getContentTypeLabel(row.contentType) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="platform" label="平台" width="100">
+        <el-table-column prop="platform" label="平台" width="90">
           <template #default="{ row }">
             <el-tag size="small" type="success">{{ getPlatformLabel(row.platform) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="wordCount" label="字数" width="80" />
-        <el-table-column prop="qualityScore" label="质量" width="80">
+        <el-table-column prop="wordCount" label="字数" width="70" align="center" />
+        <el-table-column prop="qualityScore" label="质量" width="70" align="center">
           <template #default="{ row }">
             <el-tag :type="getScoreType(row.qualityScore)" size="small">
               {{ row.qualityScore }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="生成时间" width="180">
+        <el-table-column prop="createdAt" label="生成时间" width="160">
           <template #default="{ row }">
             {{ formatDate(row.createdAt) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" @click="viewContent(row)">查看</el-button>
-            <el-button size="small" type="primary" @click="editContent(row)">编辑</el-button>
-            <el-button size="small" type="success" @click="republishContent(row)">重新生成</el-button>
-            <el-button size="small" type="danger" @click="deleteContent(row)">删除</el-button>
+            <div class="action-buttons">
+              <div class="button-row">
+                <el-button type="primary" size="small" @click="viewContent(row)" class="action-btn">
+                  <el-icon><View /></el-icon>
+                  查看
+                </el-button>
+                <el-button type="success" size="small" @click="editContent(row)" class="action-btn">
+                  <el-icon><Edit /></el-icon>
+                  编辑
+                </el-button>
+              </div>
+              <div class="button-row">
+                <el-button type="warning" size="small" @click="regenerateContent(row)" class="action-btn">
+                  <el-icon><Refresh /></el-icon>
+                  重新生成
+                </el-button>
+                <el-button type="danger" size="small" @click="deleteContent(row)" class="action-btn">
+                  <el-icon><Delete /></el-icon>
+                  删除
+                </el-button>
+              </div>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -529,17 +546,53 @@ const saveContent = () => {
 const copyContent = (content = generatedContent.value) => {
   if (!content) return
   
-  const textContent = content.title + '\n\n' + content.content.replace(/<[^>]*>/g, '')
+  const title = content.title || ''
+  const contentText = content.content ? content.content.replace(/<[^>]*>/g, '') : ''
+  const textContent = title + '\n\n' + contentText
   copyToClipboard(textContent)
   ElMessage.success('内容已复制到剪贴板')
 }
 
-const refreshHistory = () => {
+const refreshHistory = async () => {
   historyLoading.value = true
-  setTimeout(() => {
+  try {
+    // 从localStorage获取当前用户信息
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+    
+    // 调用API获取当前用户的AI生成历史
+    const response = await api.aiGeneration.getList({
+      page: 1,
+      size: 100,
+      user_id: userInfo.id // 添加用户ID参数实现租户隔离
+    })
+    
+    if (response && response.data && response.data.items) {
+      // 将API返回的数据转换为前端需要的格式
+      historyData.value = response.data.items.map(item => ({
+        id: item.id,
+        title: item.title || '未命名内容',
+        contentType: item.content_type || 'article',
+        platform: item.target_platform || 'wechat',
+        wordCount: item.word_count || 0,
+        qualityScore: item.quality_score || 0,
+        seoScore: item.seo_score || 0,
+        content: item.content || '',
+        tags: item.tags ? (Array.isArray(item.tags) ? item.tags : item.tags.split(',')) : [],
+        createdAt: item.created_at || new Date().toISOString()
+      }))
+      ElMessage.success('历史记录已刷新')
+    } else {
+      // 如果没有数据，清空历史记录
+      historyData.value = []
+      ElMessage.info('暂无历史记录')
+    }
+  } catch (error) {
+    console.error('获取AI生成历史失败:', error)
+    ElMessage.error('获取历史记录失败，请稍后重试')
+    // 保持现有的模拟数据作为后备
+  } finally {
     historyLoading.value = false
-    ElMessage.success('历史记录已刷新')
-  }, 1000)
+  }
 }
 
 const filterHistory = () => {
@@ -603,8 +656,10 @@ const deleteContent = async (content) => {
 }
 
 const downloadContent = (content) => {
-  const textContent = content.title + '\n\n' + content.content.replace(/<[^>]*>/g, '')
-  downloadFile(textContent, `${content.title}.txt`, 'text/plain')
+  const title = content.title || '未命名内容'
+  const contentText = content.content ? content.content.replace(/<[^>]*>/g, '') : ''
+  const textContent = title + '\n\n' + contentText
+  downloadFile(textContent, `${title}.txt`, 'text/plain')
   ElMessage.success('内容已下载')
 }
 
@@ -637,6 +692,8 @@ const getScoreType = (score) => {
 // 生命周期
 onMounted(() => {
   pagination.total = historyData.value.length
+  // 加载历史记录
+  refreshHistory()
 })
 </script>
 

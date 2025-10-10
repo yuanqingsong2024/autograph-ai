@@ -9,6 +9,8 @@ const DataCollection = () => import('@/views/DataCollection.vue')
 const AIGeneration = () => import('@/views/AIGeneration.vue')
 const Publishing = () => import('@/views/Publishing.vue')
 const Settings = () => import('@/views/Settings.vue')
+const UserProfile = () => import('@/views/UserProfile.vue')
+const FileUploadTest = () => import('@/views/FileUploadTest.vue')
 const Login = () => import('@/views/Login.vue')
 const AuthSuccess = () => import('@/views/AuthSuccess.vue')
 
@@ -86,6 +88,24 @@ const routes = [
           title: '系统设置',
           icon: 'Setting'
         }
+      },
+      {
+        path: 'profile',
+        name: 'UserProfile',
+        component: UserProfile,
+        meta: {
+          title: '个人资料',
+          icon: 'User'
+        }
+      },
+      {
+        path: 'file-upload-test',
+        name: 'FileUploadTest',
+        component: FileUploadTest,
+        meta: {
+          title: '文件上传测试',
+          icon: 'Upload'
+        }
       }
     ]
   },
@@ -151,12 +171,11 @@ router.beforeEach(async (to, from, next) => {
         const result = await userStore.initializeUser()
         console.log('异步初始化结果:', result)
         
-        // 再次检查同步状态
-        const finalStatus = userStore.checkUserStatusSync()
-        console.log('最终登录状态:', finalStatus)
-        
-        if (!finalStatus) {
-          console.log('用户确实未登录，重定向到登录页')
+        // 异步初始化成功后，直接检查是否有token
+        if (userStore.token) {
+          console.log('异步初始化成功，用户已登录，最终登录状态: true')
+        } else {
+          console.log('异步初始化后仍无token，用户确实未登录，重定向到登录页')
           next({
             path: '/login',
             query: { redirect: to.fullPath }
@@ -171,6 +190,8 @@ router.beforeEach(async (to, from, next) => {
         })
         return
       }
+    } else {
+      console.log('同步检查成功，用户已登录，最终登录状态: true')
     }
     
     console.log('用户已登录，允许访问')
@@ -179,7 +200,8 @@ router.beforeEach(async (to, from, next) => {
   // 如果已登录用户访问登录页，重定向到首页
   if (to.path === '/login') {
     const userStore = useUserStore()
-    if (userStore.checkUserStatusSync()) {
+    // 使用同步检查，避免异步状态问题
+    if (userStore.token && userStore.checkUserStatusSync()) {
       console.log('已登录用户访问登录页，重定向到首页')
       next({ path: '/' })
       return

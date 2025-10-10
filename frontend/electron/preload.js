@@ -1,27 +1,87 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
+// 安全的IPC调用包装函数
+function safeIpcInvoke(channel, ...args) {
+  try {
+    return ipcRenderer.invoke(channel, ...args)
+      .then(result => {
+        // 确保结果是可序列化的
+        if (result === undefined || result === null) {
+          return null;
+        }
+        return result;
+      })
+      .catch(err => {
+        console.error(`IPC调用失败 (${channel}):`, err);
+        return null;
+      });
+  } catch (err) {
+    console.error(`IPC调用出错 (${channel}):`, err);
+    return Promise.resolve(null);
+  }
+}
+
 // 暴露安全的API给渲染进程
 contextBridge.exposeInMainWorld('electronAPI', {
   // 应用信息
-  getAppVersion: () => ipcRenderer.invoke('app-version'),
-  getAppName: () => ipcRenderer.invoke('app-name'),
-  getPlatform: () => ipcRenderer.invoke('platform'),
+  getAppVersion: () => safeIpcInvoke('app-version').then(v => v || '未知版本'),
+  getAppName: () => safeIpcInvoke('app-name').then(n => n || 'Autograph.ai'),
+  getPlatform: () => safeIpcInvoke('platform').then(p => p || process.platform),
   
   // 对话框
-  showMessageBox: (options) => ipcRenderer.invoke('show-message-box', options),
-  showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options),
-  showSaveDialog: (options) => ipcRenderer.invoke('show-save-dialog', options),
+  showMessageBox: (options) => ipcRenderer.invoke('show-message-box', options || {}).catch(err => {
+    console.error('显示消息框失败:', err);
+    return { canceled: true, response: 0 };
+  }),
+  showOpenDialog: (options) => ipcRenderer.invoke('show-open-dialog', options || {}).catch(err => {
+    console.error('打开文件对话框失败:', err);
+    return { canceled: true, filePaths: [] };
+  }),
+  showSaveDialog: (options) => ipcRenderer.invoke('show-save-dialog', options || {}).catch(err => {
+    console.error('保存文件对话框失败:', err);
+    return { canceled: true, filePath: '' };
+  }),
   
   // 外部链接
-  openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  openExternal: (url) => {
+    if (!url || typeof url !== 'string') {
+      console.error('无效的URL:', url);
+      return Promise.resolve(false);
+    }
+    return ipcRenderer.invoke('open-external', url).catch(err => {
+      console.error('打开外部链接失败:', err);
+      return false;
+    });
+  },
   
   // 导航
-  navigate: (route) => ipcRenderer.send('navigate', route),
+  navigate: (route) => {
+    if (!route || typeof route !== 'string') {
+      console.error('无效的路由:', route);
+      return;
+    }
+    ipcRenderer.send('navigate', route);
+  },
   
   // OAuth相关API
-  startOAuthServer: () => ipcRenderer.invoke('start-oauth-server'),
-  stopOAuthServer: () => ipcRenderer.invoke('stop-oauth-server'),
-  getOAuthCallbackUrl: (provider) => ipcRenderer.invoke('get-oauth-callback-url', provider),
+  startOAuthServer: () => ipcRenderer.invoke('start-oauth-server').catch(err => {
+    console.error('启动OAuth服务器失败:', err);
+    return { success: false, error: err?.message || '未知错误' };
+  }),
+  stopOAuthServer: () => ipcRenderer.invoke('stop-oauth-server').catch(err => {
+    console.error('停止OAuth服务器失败:', err);
+    return { success: false };
+  }),
+  getOAuthCallbackUrl: (provider) => {
+    if (!provider || typeof provider !== 'string') {
+      console.error('无效的提供商:', provider);
+      return Promise.resolve('');
+    }
+    return ipcRenderer.invoke('get-oauth-callback-url', provider).catch(err => {
+      console.error('获取OAuth回调URL失败:', err);
+      return '';
+    });
+  },
   onOAuthSuccess: (callback) => {
     ipcRenderer.on('oauth-success', (event, data) => callback(data))
   },
@@ -44,6 +104,52 @@ contextBridge.exposeInMainWorld('electronAPI', {
   closeWindow: () => ipcRenderer.invoke('close-window'),
   toggleMaximize: () => ipcRenderer.invoke('toggle-maximize'),
   isMaximized: () => ipcRenderer.invoke('is-maximized'),
+  
+  // 窗口状态变化监听
+  onWindowStateChange: (callback) => {
+    if (typeof callback !== 'function') {
+      console.error('onWindowStateChange callback must be a function');
+      return () => {};
+    }
+    
+    const handleStateChange = (event, isMaximized) => {
+      try {
+        callback(isMaximized);
+      } catch (err) {
+        console.error('Window state change callback error:', err);
+      }
+    };
+    
+    ipcRenderer.on('window-state-changed', handleStateChange);
+    
+    // 返回清理函数
+    return () => {
+      ipcRenderer.removeListener('window-state-changed', handleStateChange);
+    };
+  },
+  
+  // 添加别名以保持向后兼容性
+  onWindowStateChanged: (callback) => {
+    if (typeof callback !== 'function') {
+      console.error('onWindowStateChanged callback must be a function');
+      return () => {};
+    }
+    
+    const handleStateChange = (event, isMaximized) => {
+      try {
+        callback(isMaximized);
+      } catch (err) {
+        console.error('Window state change callback error:', err);
+      }
+    };
+    
+    ipcRenderer.on('window-state-changed', handleStateChange);
+    
+    // 返回清理函数
+    return () => {
+      ipcRenderer.removeListener('window-state-changed', handleStateChange);
+    };
+  },
   
   // 菜单事件监听
   onMenuAction: (callback) => {
@@ -70,40 +176,51 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   
   // 文件操作
-  readFile: async (filePath) => {
-    try {
-      const fs = require('fs').promises
-      const content = await fs.readFile(filePath, 'utf-8')
-      return { success: true, content }
-    } catch (error) {
-      return { success: false, error: error.message }
+  readFile: (filePath, options) => {
+    if (!filePath || typeof filePath !== 'string') {
+      console.error('无效的文件路径:', filePath);
+      return Promise.resolve('');
     }
+    return ipcRenderer.invoke('read-file', filePath, options || {}).catch(err => {
+      console.error('读取文件失败:', err);
+      return '';
+    });
   },
-  
-  writeFile: async (filePath, content) => {
-    try {
-      const fs = require('fs').promises
-      await fs.writeFile(filePath, content, 'utf-8')
-      return { success: true }
-    } catch (error) {
-      return { success: false, error: error.message }
+  writeFile: (filePath, data, options) => {
+    if (!filePath || typeof filePath !== 'string') {
+      console.error('无效的文件路径:', filePath);
+      return Promise.resolve(false);
     }
+    return ipcRenderer.invoke('write-file', filePath, data || '', options || {}).catch(err => {
+      console.error('写入文件失败:', err);
+      return false;
+    });
   },
   
   // 系统信息
   getSystemInfo: () => {
-    const os = require('os')
-    return {
-      platform: process.platform,
-      arch: process.arch,
-      nodeVersion: process.version,
-      electronVersion: process.versions.electron,
-      chromeVersion: process.versions.chrome,
-      totalMemory: os.totalmem(),
-      freeMemory: os.freemem(),
-      cpus: os.cpus().length,
-      hostname: os.hostname(),
-      userInfo: os.userInfo()
+    try {
+      return ipcRenderer.invoke('get-system-info').catch(err => {
+        console.error('获取系统信息失败:', err);
+        return {
+          platform: process.platform || 'unknown',
+          arch: process.arch || 'unknown',
+          version: process.version || 'unknown',
+          memory: { total: 0, free: 0 },
+          cpu: { model: 'unknown', cores: 0 },
+          user: { username: 'unknown' }
+        };
+      });
+    } catch (err) {
+      console.error('调用系统信息时发生错误:', err);
+      return Promise.resolve({
+        platform: process.platform || 'unknown',
+        arch: process.arch || 'unknown',
+        version: process.version || 'unknown',
+        memory: { total: 0, free: 0 },
+        cpu: { model: 'unknown', cores: 0 },
+        user: { username: 'unknown' }
+      });
     }
   },
   
@@ -114,6 +231,32 @@ contextBridge.exposeInMainWorld('electronAPI', {
     basename: (path) => require('path').basename(path),
     extname: (path) => require('path').extname(path),
     resolve: (...paths) => require('path').resolve(...paths)
+  },
+  getAppPath: () => {
+    try {
+      return ipcRenderer.invoke('app-path').catch(err => {
+        console.error('获取应用路径失败:', err);
+        return '';
+      });
+    } catch (err) {
+      console.error('调用应用路径时发生错误:', err);
+      return Promise.resolve('');
+    }
+  },
+  getPath: (name) => {
+    try {
+      if (!name || typeof name !== 'string') {
+        console.error('无效的路径名称:', name);
+        return Promise.resolve('');
+      }
+      return ipcRenderer.invoke('get-path', name).catch(err => {
+        console.error('获取路径失败:', err);
+        return '';
+      });
+    } catch (err) {
+      console.error('调用获取路径时发生错误:', err);
+      return Promise.resolve('');
+    }
   },
   
   // 环境变量
@@ -368,8 +511,25 @@ window.addEventListener('error', (event) => {
   console.error('Global error:', event.error)
 })
 
+// 增强错误处理和日志输出
 window.addEventListener('unhandledrejection', (event) => {
-  console.error('Unhandled promise rejection:', event.reason)
+  console.error('=== Renderer Process Unhandled Promise Rejection ===')
+  console.error('Event:', event)
+  console.error('Reason:', event.reason)
+  console.error('Promise:', event.promise)
+  console.error('Stack:', event.reason?.stack || 'No stack trace')
+  console.error('====================================================')
+})
+
+window.addEventListener('error', (event) => {
+  console.error('=== Renderer Process Error ===')
+  console.error('Message:', event.message)
+  console.error('Filename:', event.filename)
+  console.error('Line:', event.lineno)
+  console.error('Column:', event.colno)
+  console.error('Error:', event.error)
+  console.error('Stack:', event.error?.stack || 'No stack trace')
+  console.error('==============================')
 })
 
 // 添加性能监控
@@ -389,11 +549,14 @@ if (typeof performance !== 'undefined' && performance.mark) {
 
 // 添加开发环境调试工具
 if (process.env.NODE_ENV === 'development') {
-  window.electronAPI.dev = {
-    reload: () => location.reload(),
-    openDevTools: () => ipcRenderer.send('open-dev-tools'),
-    getPerformanceEntries: () => performance.getEntries(),
-    clearPerformanceEntries: () => performance.clearMarks && performance.clearMarks()
+  // 确保 window.electronAPI 存在后再设置属性
+  if (window.electronAPI) {
+    window.electronAPI.dev = {
+      reload: () => location.reload(),
+      openDevTools: () => ipcRenderer.send('open-dev-tools'),
+      getPerformanceEntries: () => performance.getEntries(),
+      clearPerformanceEntries: () => performance.clearMarks && performance.clearMarks()
+    }
   }
 }
 

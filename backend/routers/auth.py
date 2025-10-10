@@ -8,8 +8,11 @@ from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
-from core.database import get_db, User
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
+from core.database import get_db, get_async_db, User
 from models.schemas import UserLogin, LoginResponse, UserResponse, UserRegister
+from middleware.auth_middleware import get_current_user
 import httpx
 import os
 import logging
@@ -22,7 +25,7 @@ security = HTTPBearer()
 # JWT配置
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24小时
 
 # OAuth配置
 GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID")
@@ -31,7 +34,7 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 
 # 重定向URI
-REDIRECT_URI = os.getenv("REDIRECT_URI", "http://localhost:8000/api/auth/callback")
+REDIRECT_URI = os.getenv("REDIRECT_URI", "http://localhost:8888/api/auth/callback")
 
 # 模拟用户数据库（实际项目中应该使用真实数据库）
 MOCK_USERS = {
@@ -61,7 +64,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -70,7 +73,7 @@ def generate_token():
     """生成随机token用于state参数"""
     return secrets.token_urlsafe(32)
 
-def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
+async def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depends(security), db: AsyncSession = Depends(get_async_db)):
     """从JWT token中获取当前用户信息"""
     token = credentials.credentials
     try:
@@ -81,27 +84,36 @@ def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depe
         print(f"Token解码成功: user_id={user_id}, username={username}")
         
         if user_id is None:
-            raise HTTPException(status_code=401, detail="无效的令牌")
+            raise HTTPException(status_code=401, detail="未登录，请先登录")
         
         # 从数据库中获取用户信息
-        user = db.query(User).filter(User.id == int(user_id)).first()
+        query = text("SELECT id, username, email, is_admin FROM users WHERE id = :user_id")
+        result = await db.execute(query, {"user_id": int(user_id)})
+        user_row = result.fetchone()
         
-        if user is None:
+        if user_row is None:
             print(f"用户不存在: user_id={user_id}")
-            raise HTTPException(status_code=401, detail="用户不存在")
+            raise HTTPException(status_code=401, detail="未登录，请先登录")
             
-        print(f"找到用户: {user.username}")
+        print(f"找到用户: {user_row.username}")
         
         return {
-            "id": user.id,
-            "username": user.username,
-            "email": user.email,
-            "role": "admin" if user.is_admin == "true" else "user",
-            "permissions": ["read", "write", "admin"] if user.is_admin == "true" else ["read", "write"]
+            "id": user_row.id,
+            "username": user_row.username,
+            "email": user_row.email,
+            "role": "admin" if user_row.is_admin == "true" else "user",
+            "permissions": ["read", "write", "admin"] if user_row.is_admin == "true" else ["read", "write"]
         }
     except JWTError as e:
         print(f"JWT解码失败: {e}")
-        raise HTTPException(status_code=401, detail="无效的令牌")
+        raise HTTPException(status_code=401, detail="未登录，请先登录")
+
+async def get_current_user_optional(credentials: HTTPAuthorizationCredentials = Depends(security), db: AsyncSession = Depends(get_async_db)):
+    """可选的用户认证，如果未登录返回None而不抛出异常"""
+    try:
+        return await get_current_user_from_token(credentials, db)
+    except HTTPException:
+        return None
 
 @router.get("/github/login")
 async def github_login(redirect_uri: Optional[str] = None):
@@ -269,7 +281,7 @@ async def google_callback(code: str, state: str):
         raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
 
 @router.post("/register", response_model=LoginResponse)
-async def register(user_register: UserRegister, db: Session = Depends(get_db)):
+async def register(user_register: UserRegister, db: AsyncSession = Depends(get_async_db)):
     """用户注册"""
     try:
         # 验证密码确认
@@ -277,10 +289,15 @@ async def register(user_register: UserRegister, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail="两次输入的密码不一致")
         
         # 检查用户名是否已存在
-        existing_user = db.query(User).filter(
-            (User.username == user_register.username) | 
-            (User.email == user_register.email)
-        ).first()
+        check_query = text("""
+            SELECT id, username, email FROM users 
+            WHERE username = :username OR email = :email
+        """)
+        result = await db.execute(check_query, {
+            "username": user_register.username,
+            "email": user_register.email
+        })
+        existing_user = result.fetchone()
         
         if existing_user:
             if existing_user.username == user_register.username:
@@ -290,19 +307,28 @@ async def register(user_register: UserRegister, db: Session = Depends(get_db)):
         
         # 创建新用户
         password_hash = bcrypt.hashpw(user_register.password.encode('utf-8'), bcrypt.gensalt())
-        new_user = User(
-            username=user_register.username,
-            email=user_register.email,
-            password_hash=password_hash.decode('utf-8'),
-            full_name=user_register.username,  # 默认使用用户名作为全名
-            is_active='true',
-            is_admin='false'
-        )
         
-        # 保存到数据库
-        db.add(new_user)
-        db.commit()
-        db.refresh(new_user)
+        # 插入新用户
+        insert_query = text("""
+            INSERT INTO users (username, email, password_hash, full_name, is_active, is_admin, created_at)
+            VALUES (:username, :email, :password_hash, :full_name, :is_active, :is_admin, :created_at)
+        """)
+        await db.execute(insert_query, {
+            "username": user_register.username,
+            "email": user_register.email,
+            "password_hash": password_hash.decode('utf-8'),
+            "full_name": user_register.username,
+            "is_active": "true",
+            "is_admin": "false",
+            "created_at": datetime.utcnow()
+        })
+        
+        # 获取新创建的用户ID
+        user_query = text("SELECT id, username, email, created_at FROM users WHERE username = :username")
+        result = await db.execute(user_query, {"username": user_register.username})
+        new_user = result.fetchone()
+        
+        await db.commit()
         
         # 创建JWT令牌
         token_data = {
@@ -335,18 +361,21 @@ async def register(user_register: UserRegister, db: Session = Depends(get_db)):
     except HTTPException:
         raise
     except Exception as e:
-        db.rollback()
+        await db.rollback()
         raise HTTPException(status_code=500, detail=f"注册失败: {str(e)}")
 
 @router.post("/login", response_model=LoginResponse)
-async def login(user_login: UserLogin, db: Session = Depends(get_db)):
+async def login(user_login: UserLogin, db: AsyncSession = Depends(get_async_db)):
     """用户名密码登录"""
     try:
         # 查找用户（支持用户名或邮箱登录）
-        user = db.query(User).filter(
-            (User.username == user_login.username) | 
-            (User.email == user_login.username)
-        ).first()
+        user_query = text("""
+            SELECT id, username, email, password_hash, is_admin, last_login 
+            FROM users 
+            WHERE username = :username OR email = :username
+        """)
+        result = await db.execute(user_query, {"username": user_login.username})
+        user = result.fetchone()
         
         # 验证用户存在
         if not user:
@@ -357,8 +386,12 @@ async def login(user_login: UserLogin, db: Session = Depends(get_db)):
             raise HTTPException(status_code=401, detail="用户名或密码错误")
         
         # 更新最后登录时间
-        user.last_login = datetime.utcnow()
-        db.commit()
+        update_query = text("UPDATE users SET last_login = :last_login WHERE id = :user_id")
+        await db.execute(update_query, {
+            "last_login": datetime.utcnow(),
+            "user_id": user.id
+        })
+        await db.commit()
         
         # 创建JWT令牌
         token_data = {
@@ -379,7 +412,7 @@ async def login(user_login: UserLogin, db: Session = Depends(get_db)):
             email=user.email,
             role="admin" if user.is_admin == "true" else "user",
             permissions=["read", "write", "admin"] if user.is_admin == "true" else ["read", "write"],
-            created_at=user.created_at
+            created_at=user.last_login or datetime.utcnow()  # 使用last_login作为created_at的替代
         )
         
         return LoginResponse(
@@ -555,9 +588,52 @@ async def google_token_exchange(request: dict):
         raise HTTPException(status_code=400, detail=f"Google登录失败: {str(e)}")
 
 @router.get("/verify-token")
-async def verify_token(current_user: dict = Depends(get_current_user_from_token)):
+async def verify_token(current_user: dict = Depends(get_current_user)):
     """验证JWT令牌并返回用户信息"""
     return {"valid": True, "user": current_user}
+
+@router.post("/change-password")
+async def change_password(
+    password_data: dict, 
+    current_user: dict = Depends(get_current_user),
+    db: AsyncSession = Depends(get_async_db)
+):
+    """修改用户密码"""
+    try:
+        # 获取当前用户
+        user_id = current_user.get("id")
+        user_query = text("SELECT id, password_hash FROM users WHERE id = :user_id")
+        result = await db.execute(user_query, {"user_id": user_id})
+        user = result.fetchone()
+        
+        if not user:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        
+        # 验证当前密码
+        current_password = password_data.get("current_password")
+        if not bcrypt.checkpw(current_password.encode('utf-8'), user.password_hash.encode('utf-8')):
+            raise HTTPException(status_code=401, detail="当前密码错误")
+        
+        # 更新密码
+        new_password = password_data.get("new_password")
+        password_hash = bcrypt.hashpw(new_password.encode('utf-8'), bcrypt.gensalt())
+        
+        update_query = text("UPDATE users SET password_hash = :password_hash WHERE id = :user_id")
+        await db.execute(update_query, {
+            "password_hash": password_hash.decode('utf-8'),
+            "user_id": user_id
+        })
+        
+        # 保存到数据库
+        await db.commit()
+        
+        return {"success": True, "message": "密码修改成功"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"修改密码失败: {str(e)}")
 
 @router.get("/user")
 async def get_current_user(token: str):
@@ -566,4 +642,4 @@ async def get_current_user(token: str):
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         return payload
     except JWTError:
-        raise HTTPException(status_code=401, detail="无效的令牌")
+        raise HTTPException(status_code=401, detail="未登录，请先登录")

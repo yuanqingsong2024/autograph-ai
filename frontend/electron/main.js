@@ -151,7 +151,7 @@ function createMainWindow() {
   if (isDev) {
     console.log('Loading development URL: http://localhost:5173')
     mainWindow.loadURL('http://localhost:5173')
-    // mainWindow.webContents.openDevTools() // 关闭开发者工具
+    // mainWindow.webContents.openDevTools() // 关闭开发者工具调试窗口
   } else {
     console.log('Loading production file')
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
@@ -196,6 +196,15 @@ function createMainWindow() {
       event.preventDefault()
       shell.openExternal(navigationUrl)
     }
+  })
+
+  // 监听窗口状态变化
+  mainWindow.on('maximize', () => {
+    mainWindow.webContents.send('window-state-changed', true)
+  })
+
+  mainWindow.on('unmaximize', () => {
+    mainWindow.webContents.send('window-state-changed', false)
   })
 
   return mainWindow
@@ -472,15 +481,30 @@ app.on('web-contents-created', (event, contents) => {
 
 // IPC事件处理
 ipcMain.handle('app-version', () => {
-  return app.getVersion()
+  try {
+    return app.getVersion()
+  } catch (error) {
+    console.error('获取应用版本失败:', error)
+    return '未知版本'
+  }
 })
 
 ipcMain.handle('app-name', () => {
-  return APP_CONFIG.name
+  try {
+    return APP_CONFIG.name
+  } catch (error) {
+    console.error('获取应用名称失败:', error)
+    return 'Autograph.ai'
+  }
 })
 
 ipcMain.handle('platform', () => {
-  return process.platform
+  try {
+    return process.platform
+  } catch (error) {
+    console.error('获取平台信息失败:', error)
+    return 'unknown'
+  }
 })
 
 // OAuth相关处理器
@@ -536,18 +560,33 @@ ipcMain.handle('get-oauth-callback-url', (event, provider) => {
 })
 
 ipcMain.handle('show-message-box', async (event, options) => {
-  const result = await dialog.showMessageBox(mainWindow, options)
-  return result
+  try {
+    const result = await dialog.showMessageBox(mainWindow, options || {})
+    return result
+  } catch (error) {
+    console.error('显示消息框失败:', error)
+    return { canceled: true, response: 0 }
+  }
 })
 
 ipcMain.handle('show-open-dialog', async (event, options) => {
-  const result = await dialog.showOpenDialog(mainWindow, options)
-  return result
+  try {
+    const result = await dialog.showOpenDialog(mainWindow, options || {})
+    return result
+  } catch (error) {
+    console.error('打开文件对话框失败:', error)
+    return { canceled: true, filePaths: [] }
+  }
 })
 
 ipcMain.handle('show-save-dialog', async (event, options) => {
-  const result = await dialog.showSaveDialog(mainWindow, options)
-  return result
+  try {
+    const result = await dialog.showSaveDialog(mainWindow, options || {})
+    return result
+  } catch (error) {
+    console.error('保存文件对话框失败:', error)
+    return { canceled: true, filePath: '' }
+  }
 })
 
 ipcMain.handle('open-external', async (event, url) => {
@@ -607,7 +646,12 @@ ipcMain.handle('toggle-maximize', () => {
     } else {
       mainWindow.maximize()
     }
-    return mainWindow.isMaximized()
+    const isMaximized = mainWindow.isMaximized()
+    
+    // 发送窗口状态变化事件
+    mainWindow.webContents.send('window-state-changed', isMaximized)
+    
+    return isMaximized
   }
   return false
 })
@@ -643,14 +687,170 @@ if (!isDev) {
   })
 }
 
+// 文件操作
+ipcMain.handle('read-file', async (event, filePath, options) => {
+  if (!filePath || typeof filePath !== 'string') {
+    console.error('无效的文件路径:', filePath)
+    return ''
+  }
+  
+  try {
+    const fs = require('fs').promises
+    const content = await fs.readFile(filePath, options || { encoding: 'utf8' })
+    return content
+  } catch (error) {
+    console.error(`读取文件失败: ${error.message}`)
+    return ''
+  }
+})
+
+ipcMain.handle('write-file', async (event, filePath, data, options) => {
+  if (!filePath || typeof filePath !== 'string') {
+    console.error('无效的文件路径:', filePath)
+    return false
+  }
+  
+  try {
+    const fs = require('fs').promises
+    await fs.writeFile(filePath, data || '', options)
+    return true
+  } catch (error) {
+    console.error(`写入文件失败: ${error.message}`)
+    return false
+  }
+})
+
+// 系统信息
+ipcMain.handle('get-system-info', () => {
+  try {
+    const os = require('os')
+    // 安全获取CPU信息
+    let cpuInfo = []
+    try {
+      cpuInfo = os.cpus() || []
+    } catch (cpuErr) {
+      console.error('获取CPU信息失败:', cpuErr)
+      cpuInfo = []
+    }
+    
+    // 安全获取用户信息
+    let userInfo = {}
+    try {
+      const osUserInfo = os.userInfo()
+      userInfo = {
+        username: String(osUserInfo.username || 'unknown'),
+        uid: Number(osUserInfo.uid || 0),
+        gid: Number(osUserInfo.gid || 0),
+        shell: String(osUserInfo.shell || ''),
+        homedir: String(osUserInfo.homedir || '')
+      }
+    } catch (userErr) {
+      console.error('获取用户信息失败:', userErr)
+      userInfo = {
+        username: 'unknown',
+        uid: 0,
+        gid: 0,
+        shell: '',
+        homedir: ''
+      }
+    }
+    
+    return {
+      platform: String(process.platform || 'unknown'),
+      arch: String(process.arch || 'unknown'),
+      nodeVersion: String(process.version || 'unknown'),
+      electronVersion: String((process.versions && process.versions.electron) || 'unknown'),
+      chromeVersion: String((process.versions && process.versions.chrome) || 'unknown'),
+      totalMemory: Number(os.totalmem() || 0),
+      freeMemory: Number(os.freemem() || 0),
+      cpus: Number(cpuInfo.length || 0),
+      cpuModel: String(cpuInfo.length > 0 ? cpuInfo[0].model : 'unknown'),
+      hostname: String(os.hostname() || 'unknown'),
+      userInfo: userInfo
+    }
+  } catch (error) {
+    console.error('获取系统信息失败:', error)
+    return {
+      platform: String(process.platform || 'unknown'),
+      arch: String(process.arch || 'unknown'),
+      nodeVersion: String(process.version || 'unknown'),
+      electronVersion: 'unknown',
+      chromeVersion: 'unknown',
+      totalMemory: 0,
+      freeMemory: 0,
+      cpus: 0,
+      cpuModel: 'unknown',
+      hostname: 'unknown',
+      userInfo: {
+        username: 'unknown',
+        uid: 0,
+        gid: 0,
+        shell: '',
+        homedir: ''
+      }
+    }
+  }
+})
+
+// 路径操作
+ipcMain.handle('app-path', () => {
+  try {
+    const path = app.getAppPath();
+    return path ? String(path) : '';
+  } catch (error) {
+    console.error('获取应用路径失败:', error);
+    return '';
+  }
+})
+
+ipcMain.handle('get-path', (event, name) => {
+  try {
+    // 验证参数
+    if (!name || typeof name !== 'string') {
+      console.error('无效的路径名称:', name);
+      return '';
+    }
+    
+    // 验证路径名称是否有效
+    const validPathNames = [
+      'home', 'appData', 'userData', 'cache', 'temp', 
+      'exe', 'module', 'desktop', 'documents', 'downloads', 
+      'music', 'pictures', 'videos', 'logs', 'pepperFlashSystemPlugin'
+    ];
+    
+    if (!validPathNames.includes(name)) {
+      console.error('未知的路径名称:', name);
+      return '';
+    }
+    
+    const path = app.getPath(name);
+    return path ? String(path) : '';
+  } catch (error) {
+    console.error('获取路径失败:', error);
+    return '';
+  }
+})
+
 // 错误处理
 process.on('uncaughtException', (error) => {
   console.error('Uncaught Exception:', error)
   dialog.showErrorBox('应用错误', error.message)
 })
 
+// 增强错误处理和日志输出
 process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason)
+  console.error('=== Unhandled Promise Rejection ===')
+  console.error('Promise:', promise)
+  console.error('Reason:', reason)
+  console.error('Stack:', reason?.stack || 'No stack trace')
+  console.error('=====================================')
+})
+
+process.on('uncaughtException', (error) => {
+  console.error('=== Uncaught Exception ===')
+  console.error('Error:', error)
+  console.error('Stack:', error.stack)
+  console.error('==========================')
 })
 
 // 导出主窗口引用（用于测试）

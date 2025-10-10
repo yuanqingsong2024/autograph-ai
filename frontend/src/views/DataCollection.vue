@@ -2,7 +2,6 @@
   <div class="data-collection">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h1 class="page-title">数据采集</h1>
       <p class="page-description">从各大平台采集热门内容和数据</p>
     </div>
     
@@ -10,7 +9,6 @@
     <el-card class="collection-config" shadow="hover">
       <template #header>
         <div class="card-header">
-          <span class="card-title">采集配置</span>
           <el-button type="primary" @click="startCollection" :loading="collecting">
             <el-icon><VideoPlay /></el-icon>
             {{ collecting ? '采集中...' : '开始采集' }}
@@ -107,7 +105,6 @@
     <!-- 采集进度 -->
     <el-card v-if="collecting" class="collection-progress" shadow="hover">
       <template #header>
-        <span class="card-title">采集进度</span>
       </template>
       
       <div class="progress-content">
@@ -127,16 +124,7 @@
     <el-card class="collection-history" shadow="hover">
       <template #header>
         <div class="card-header">
-          <span class="card-title">采集历史</span>
           <div class="header-actions">
-            <el-input 
-              v-model="searchKeyword" 
-              placeholder="搜索数据..."
-              prefix-icon="Search"
-              size="small"
-              style="min-width: 200px; flex: 1; max-width: 300px; margin-right: 10px"
-              clearable
-            />
             <el-button size="small" @click="refreshData">
               <el-icon><Refresh /></el-icon>
               刷新
@@ -190,12 +178,13 @@
         stripe
         style="width: 100%"
         @selection-change="handleSelectionChange"
+        :table-layout="'auto'"
       >
         <el-table-column type="selection" width="55" />
         
-        <el-table-column prop="id" label="ID" width="80" />
+        <el-table-column prop="id" label="ID" width="50" />
         
-        <el-table-column prop="platform" label="平台" width="100">
+        <el-table-column prop="platform" label="平台" width="70">
           <template #default="{ row }">
             <el-tag :type="getPlatformTagType(row.platform)" size="small">
               {{ getPlatformLabel(row.platform) }}
@@ -203,11 +192,11 @@
           </template>
         </el-table-column>
         
-        <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="title" label="标题" :min-width="100" show-overflow-tooltip />
         
-        <el-table-column prop="count" label="数量" width="80" align="center" />
+        <el-table-column prop="count" label="数量" width="60" align="center" />
         
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="status" label="状态" width="70">
           <template #default="{ row }">
             <el-tag :type="getStatusTagType(row.status)" size="small">
               {{ getStatusLabel(row.status) }}
@@ -215,26 +204,36 @@
           </template>
         </el-table-column>
         
-        <el-table-column prop="created_at" label="采集时间" width="180">
+        <el-table-column prop="created_at" label="生成时间" width="140">
           <template #default="{ row }">
             {{ formatDate(row.created_at) }}
           </template>
         </el-table-column>
         
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <el-button type="text" size="small" @click="viewData(row)">
-              <el-icon><View /></el-icon>
-              查看
-            </el-button>
-            <el-button type="text" size="small" @click="downloadData(row)">
-              <el-icon><Download /></el-icon>
-              下载
-            </el-button>
-            <el-button type="text" size="small" @click="deleteData(row)" class="danger">
-              <el-icon><Delete /></el-icon>
-              删除
-            </el-button>
+            <div class="action-buttons">
+              <div class="button-row">
+                <el-button type="primary" size="small" @click="viewData(row)" class="action-btn">
+                  <el-icon><View /></el-icon>
+                  查看
+                </el-button>
+                <el-button type="success" size="small" @click="editData(row)" class="action-btn">
+                  <el-icon><Edit /></el-icon>
+                  编辑
+                </el-button>
+              </div>
+              <div class="button-row">
+                <el-button type="warning" size="small" @click="regenerateData(row)" class="action-btn">
+                  <el-icon><Refresh /></el-icon>
+                  重新生成
+                </el-button>
+                <el-button type="danger" size="small" @click="deleteData(row)" class="action-btn">
+                  <el-icon><Delete /></el-icon>
+                  删除
+                </el-button>
+              </div>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -293,7 +292,7 @@
         
         <div class="data-content">
           <h4>采集内容</h4>
-          <el-table :data="currentData.items" stripe style="width: 100%">
+          <el-table :data="currentData?.items || []" stripe style="width: 100%">
             <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
             <el-table-column prop="author" label="作者" width="120" />
             <el-table-column prop="views" label="浏览量" width="100" align="center" />
@@ -390,41 +389,7 @@ const availablePlatforms = [
 ]
 
 // 采集数据
-const collectionData = ref([
-  {
-    id: 1,
-    platform: 'weibo',
-    title: '微博热搜数据采集',
-    count: 50,
-    status: 'success',
-    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000),
-    items: [
-      { title: '热搜话题1', author: '用户A', views: 12000, likes: 500 },
-      { title: '热搜话题2', author: '用户B', views: 8000, likes: 300 }
-    ]
-  },
-  {
-    id: 2,
-    platform: 'zhihu',
-    title: '知乎热门问题采集',
-    count: 30,
-    status: 'success',
-    created_at: new Date(Date.now() - 4 * 60 * 60 * 1000),
-    items: [
-      { title: '热门问题1', author: '知乎用户A', views: 15000, likes: 800 },
-      { title: '热门问题2', author: '知乎用户B', views: 10000, likes: 600 }
-    ]
-  },
-  {
-    id: 3,
-    platform: 'baidu',
-    title: '百度热搜采集',
-    count: 25,
-    status: 'failed',
-    created_at: new Date(Date.now() - 6 * 60 * 60 * 1000),
-    items: []
-  }
-])
+const collectionData = ref([])
 
 // 过滤后的数据
 const filteredCollectionData = computed(() => {
@@ -508,17 +473,17 @@ const startCollection = async () => {
     
     collecting.value = true
     collectionProgress.percentage = 0
-    collectionProgress.current = 0
-    collectionProgress.total = collectionForm.platforms.length * collectionForm.count
     collectionProgress.status = 'active'
     
-    // 模拟采集进度
+    // 调用采集API
+    const response = await api.dataCollection.collect(collectionForm)
+    
+    // 模拟进度更新
     const interval = setInterval(() => {
-      collectionProgress.current += Math.floor(Math.random() * 5) + 1
-      collectionProgress.percentage = Math.min(
-        Math.floor((collectionProgress.current / collectionProgress.total) * 100),
-        100
-      )
+      collectionProgress.percentage += Math.random() * 20
+      collectionProgress.current = Math.floor(collectionProgress.percentage / 100 * collectionForm.count)
+      collectionProgress.total = collectionForm.count
+      collectionProgress.platform = collectionForm.platforms[0]
       
       if (collectionProgress.percentage >= 100) {
         clearInterval(interval)
@@ -529,34 +494,47 @@ const startCollection = async () => {
       }
     }, 500)
     
-    // 这里应该调用实际的采集API
-    // const response = await api.dataCollection.collect(collectionForm)
-    
   } catch (error) {
-        message.error('采集失败: ' + (error.response?.data?.message || error.message))
-      }
+    collecting.value = false
+    console.error('采集失败:', error)
+    ElMessage.error('采集失败: ' + (error.response?.data?.message || error.message))
+  }
 }
 
 // 刷新数据
 const refreshData = async () => {
   loading.value = true
   try {
-    // 这里应该调用API获取数据
-    // const response = await api.dataCollection.getList({
-    //   page: pagination.currentPage,
-    //   size: pagination.pageSize,
-    //   ...filters
-    // })
-    // collectionData.value = response.data.items
-    // pagination.total = response.data.total
+    // 从localStorage获取当前用户信息
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
     
-    // 模拟延迟
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    pagination.total = collectionData.value.length
+    const response = await api.dataCollection.getList({
+      page: pagination.currentPage,
+      size: pagination.pageSize,
+      platform: filters.platform,
+      status: filters.status,
+      keyword: searchKeyword.value,
+      user_id: userInfo.id // 添加用户ID参数实现租户隔离
+    })
+    
+    // 检查响应数据结构
+    if (response && response.data) {
+      collectionData.value = response.data.items || []
+      pagination.total = response.data.total || 0
+    } else {
+      // 如果响应数据结构不符合预期，设置为空数组
+      console.warn('响应数据结构不符合预期:', response)
+      collectionData.value = []
+      pagination.total = 0
+    }
     
   } catch (error) {
-      message.error('刷新数据失败: ' + (error.response?.data?.message || error.message))
-    } finally {
+    console.error('刷新数据失败:', error)
+    ElMessage.error('刷新数据失败: ' + (error.response?.data?.message || error.message))
+    // 出错时设置为空数组
+    collectionData.value = []
+    pagination.total = 0
+  } finally {
     loading.value = false
   }
 }
@@ -570,12 +548,12 @@ const viewData = (row) => {
 // 下载数据
 const downloadData = async (row) => {
   try {
-    // 这里应该调用下载API
-    // await api.dataCollection.download(row.id)
+    // 调用下载API
+    await api.dataCollection.download(row.id)
     ElMessage.success('下载开始')
   } catch (error) {
     console.error('下载失败:', error)
-    ElMessage.error('下载失败')
+    ElMessage.error('下载失败: ' + (error.response?.data?.message || error.message))
   }
 }
 
@@ -592,18 +570,17 @@ const deleteData = async (row) => {
       }
     )
     
-    // 这里应该调用删除API
-    // await api.dataCollection.delete(row.id)
-    
-    // 模拟删除
-    const index = collectionData.value.findIndex(item => item.id === row.id)
-    if (index > -1) {
-      collectionData.value.splice(index, 1)
-    }
+    // 调用删除API
+    await api.dataCollection.delete(row.id)
     
     ElMessage.success('删除成功')
-  } catch {
-    // 用户取消
+    refreshData()
+    
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除失败:', error)
+      ElMessage.error('删除失败: ' + (error.response?.data?.message || error.message))
+    }
   }
 }
 

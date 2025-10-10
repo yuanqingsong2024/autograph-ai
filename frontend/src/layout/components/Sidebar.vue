@@ -15,9 +15,6 @@
           alt="Autograph.ai" 
           class="sidebar-logo-img"
         >
-        <h1 v-if="appStore.sidebar.opened" class="sidebar-title">
-          Autograph.ai
-        </h1>
       </router-link>
     </div>
     

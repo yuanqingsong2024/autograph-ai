@@ -46,16 +46,18 @@ class GenerationConfig:
 class AIContentGenerator:
     """AI内容生成器"""
     
-    def __init__(self, api_key: str = None, base_url: str = None):
+    def __init__(self, api_key: str = None, base_url: str = None, model_name: str = None):
         """
         初始化AI内容生成器
         
         Args:
             api_key: OpenAI API密钥
             base_url: API基础URL（可选，用于使用其他兼容的API服务）
+            model_name: 模型名称（用于选择具体模型，默认从环境变量或gpt-3.5-turbo）
         """
         self.api_key = api_key or os.getenv('OPENAI_API_KEY')
         self.base_url = base_url or os.getenv('OPENAI_BASE_URL')
+        self.model_name = model_name or os.getenv('OPENAI_MODEL') or 'gpt-3.5-turbo'
         
         if not self.api_key:
             print("⚠️ 未设置OpenAI API密钥，将使用模拟生成模式")
@@ -116,7 +118,7 @@ class AIContentGenerator:
             prompt = self._build_title_prompt(source_content, config)
             
             response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+                model=self.model_name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的内容创作助手，擅长创作吸引人的标题。"},
                     {"role": "user", "content": prompt}
@@ -164,7 +166,7 @@ class AIContentGenerator:
                 prompt = self._build_content_prompt(source_data, config)
                 
                 response = openai.ChatCompletion.create(
-                    model="gpt-3.5-turbo",
+                    model=self.model_name,
                     messages=[
                         {"role": "system", "content": self._get_system_prompt(config)},
                         {"role": "user", "content": prompt}
@@ -187,7 +189,7 @@ class AIContentGenerator:
                     'config': config.__dict__,
                     'generated_at': datetime.now().isoformat(),
                     'source_count': len(source_data),
-                    'model': 'gpt-3.5-turbo',
+                    'model': self.model_name,
                     'from_cache': False
                 }
                 
@@ -222,7 +224,7 @@ class AIContentGenerator:
             prompt = optimization_prompts.get(optimization_type, optimization_prompts["润色"])
             
             response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+                model=self.model_name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的内容编辑，擅长优化和改进文本内容。"},
                     {"role": "user", "content": f"{prompt}\n\n{content}"}
@@ -251,7 +253,7 @@ class AIContentGenerator:
             prompt = f"请为以下内容生成一个{max_length}字以内的摘要，突出主要观点：\n\n{content}"
             
             response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+                model=self.model_name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的内容摘要专家。"},
                     {"role": "user", "content": prompt}

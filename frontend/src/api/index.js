@@ -3,6 +3,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import router from '@/router'
+import { apiConfig } from '@/config/api'
 
 // 创建axios实例
 const service = axios.create({
@@ -99,7 +100,7 @@ service.interceptors.response.use(
 )
 
 // API方法
-export const api = {
+const api = {
   // 数据采集相关
   dataCollection: {
     // 健康检查
@@ -109,19 +110,48 @@ export const api = {
     collect: (params) => service.post('/data-collection/collect', params),
     
     // 获取采集数据列表
-    getList: (params) => service.get('/data-collection/data', { params }),
+    getList: (params) => service.get('/data-collection/list', { params }),
     
     // 获取数据详情
-    getDetail: (id) => service.get(`/data-collection/data/${id}`),
+    getDetail: (id) => service.get(`/data-collection/${id}`),
     
     // 删除数据
-    delete: (id) => service.delete(`/data-collection/data/${id}`),
+    delete: (id) => service.delete(`/data-collection/${id}`),
+    
+    // 下载数据
+    download: (id) => service.get(`/data-collection/${id}/download`, { responseType: 'blob' }),
     
     // 从自定义URL采集
-    collectFromUrl: (params) => service.post('/data-collection/collect-url', params),
+    collectFromUrl: (params) => service.post('/data-collection/custom-url', params),
     
     // 获取支持的平台
-    getPlatforms: () => service.get('/data-collection/platforms')
+    getPlatforms: () => service.get('/data-collection/platforms/list')
+  },
+  
+  // 通知消息相关
+  notification: {
+    // 获取当前用户的通知消息列表
+    getList: (params) => service.get('/notifications', { params }),
+    
+    // 获取通知消息详情
+    getDetail: (id) => service.get(`/notifications/${id}`),
+    
+    // 标记消息为已读
+    markAsRead: (id) => service.put(`/notifications/${id}/read`),
+    
+    // 标记所有消息为已读
+    markAllAsRead: () => service.put('/notifications/read-all'),
+    
+    // 删除消息
+    delete: (id) => service.delete(`/notifications/${id}`)
+  },
+  
+  // 用户统计数据相关
+  statistics: {
+    // 获取用户数据统计
+    getUserStats: () => service.get('/statistics/user'),
+    // 获取增长率统计
+    getGrowthStats: () => service.get('/statistics/growth')
   },
   
   // AI生成相关
@@ -142,19 +172,19 @@ export const api = {
     generateSummary: (params) => service.post('/ai-generation/generate-summary', params),
     
     // 获取生成内容列表
-    getList: (params) => service.get('/ai-generation/content', { params }),
+    getList: (params) => service.get('/ai-generation/list', { params }),
     
     // 获取内容详情
-    getDetail: (id) => service.get(`/ai-generation/content/${id}`),
+    getDetail: (id) => service.get(`/ai-generation/${id}`),
     
     // 删除内容
-    delete: (id) => service.delete(`/ai-generation/content/${id}`),
+    delete: (id) => service.delete(`/ai-generation/${id}`),
     
     // 获取写作风格
-    getStyles: () => service.get('/ai-generation/styles'),
+    getStyles: () => service.get('/ai-generation/config/styles'),
     
     // 获取内容类型
-    getTypes: () => service.get('/ai-generation/types')
+    getTypes: () => service.get('/ai-generation/config/types')
   },
   
   // 内容发布相关
@@ -169,19 +199,22 @@ export const api = {
     batchPublish: (params) => service.post('/publishing/batch-publish', params),
     
     // 获取发布记录列表
-    getList: (params) => service.get('/publishing/records', { params }),
+    getList: (params) => service.get('/publishing/list', { params }),
     
     // 获取发布记录详情
-    getDetail: (id) => service.get(`/publishing/records/${id}`),
+    getDetail: (id) => service.get(`/publishing/${id}`),
     
     // 删除发布记录
-    delete: (id) => service.delete(`/publishing/records/${id}`),
+    delete: (id) => service.delete(`/publishing/${id}`),
+    
+    // 删除发布记录（别名方法）
+    deleteRecord: (id) => service.delete(`/publishing/${id}`),
     
     // 获取支持的平台
-    getPlatforms: () => service.get('/publishing/platforms'),
+    getPlatforms: () => service.get('/publishing/platforms/list'),
     
     // 获取发布统计
-    getStats: () => service.get('/publishing/stats')
+    getStats: () => service.get('/publishing/stats/overview')
   },
   
   // 系统配置相关
@@ -197,6 +230,9 @@ export const api = {
     
     // 创建/更新配置
     save: (params) => service.post('/config/configs', params),
+
+    // 按类型保存配置（例如 ai、platform 等）
+    saveByType: (configType, params) => service.post(`/config/configs/${configType}`, params),
     
     // 删除配置
     delete: (configType) => service.delete(`/config/configs/${configType}`),
@@ -242,8 +278,11 @@ export const api = {
   }
 }
 
-// 导出axios实例
-export default service
+// 导出api对象作为默认导出
+export default api
+
+// 同时也导出service供其他地方使用
+export { service }
 
 // 导出常用方法
 export const request = {
@@ -255,11 +294,37 @@ export const request = {
 }
 
 // 文件上传方法
-export const uploadFile = (url, file, onProgress) => {
+export const uploadFile = (file, folder = null, onProgress) => {
   const formData = new FormData()
   formData.append('file', file)
+  if (folder) {
+    formData.append('folder', folder)
+  }
   
-  return service.post(url, formData, {
+  return service.post(apiConfig.file.upload, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    },
+    onUploadProgress: (progressEvent) => {
+      if (onProgress && progressEvent.total) {
+        const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+        onProgress(progress)
+      }
+    }
+  })
+}
+
+// 批量文件上传方法
+export const uploadMultipleFiles = (files, folder = null, onProgress) => {
+  const formData = new FormData()
+  files.forEach(file => {
+    formData.append('files', file)
+  })
+  if (folder) {
+    formData.append('folder', folder)
+  }
+  
+  return service.post(apiConfig.file.uploadMultiple, formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     },
@@ -273,18 +338,42 @@ export const uploadFile = (url, file, onProgress) => {
 }
 
 // 下载文件方法
-export const downloadFile = (url, filename) => {
-  return service.get(url, {
+export const downloadFile = (objectName, filename) => {
+  return service.get(`${apiConfig.file.download}/${objectName}`, {
     responseType: 'blob'
   }).then(response => {
     const blob = new Blob([response.data])
     const downloadUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = downloadUrl
-    link.download = filename || 'download'
+    link.download = filename || objectName.split('/').pop() || 'download'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
     window.URL.revokeObjectURL(downloadUrl)
+  })
+}
+
+// 删除文件方法
+export const deleteFile = (objectName) => {
+  return service.delete(`${apiConfig.file.delete}/${objectName}`)
+}
+
+// 获取文件列表方法
+export const getFileList = (prefix = '', limit = 100, offset = 0) => {
+  return service.get(apiConfig.file.list, {
+    params: { prefix, limit, offset }
+  })
+}
+
+// 获取文件信息方法
+export const getFileInfo = (objectName) => {
+  return service.get(`${apiConfig.file.info}/${objectName}`)
+}
+
+// 生成预签名URL方法
+export const generatePresignedUrl = (objectName, expires = 3600) => {
+  return service.get(`${apiConfig.file.presignedUrl}/${objectName}`, {
+    params: { expires }
   })
 }

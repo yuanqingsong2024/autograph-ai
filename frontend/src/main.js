@@ -1,15 +1,16 @@
 import { createApp } from 'vue'
-import { createPinia } from 'pinia'
-import router from './router'
 import App from './App.vue'
+import router from './router'
+import { createPinia } from 'pinia'
+import './utils/nullCheckPatch'
+import './utils/chromeExtensionHandler'
 
 // Element Plus
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
-import 'element-plus/theme-chalk/dark/css-vars.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
-// 全局样式
+// 自定义样式
 import './styles/index.css'
 import './styles/common.css'
 
@@ -45,9 +46,16 @@ app.use(ElementPlus, {
 // 错误处理
 app.config.errorHandler = (err, vm, info) => {
   if (process.env.NODE_ENV === 'development') {
-    console.error('Vue Error:', err)
-    console.error('Component:', vm)
-    console.error('Info:', info)
+    // 安全地处理错误对象，避免对象转换错误
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    const errorStack = err instanceof Error ? err.stack : '';
+    
+    console.error('Vue Error:', errorMessage);
+    if (errorStack) {
+      console.error('Stack:', errorStack);
+    }
+    console.error('Component:', vm ? vm.$options.name || 'Unknown' : 'Unknown');
+    console.error('Info:', String(info));
   }
 }
 

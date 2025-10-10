@@ -2,7 +2,6 @@
   <div class="publishing">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h1>内容发布</h1>
       <p>将生成的内容发布到各大平台</p>
     </div>
 
@@ -398,74 +397,13 @@ const stats = reactive({
 })
 
 // 可用内容
-const availableContents = ref([
-  {
-    id: 1,
-    title: '人工智能在医疗领域的应用前景',
-    wordCount: 1200,
-    createdAt: '2024-01-15 14:30:00'
-  },
-  {
-    id: 2,
-    title: '5G技术对未来生活的影响',
-    wordCount: 800,
-    createdAt: '2024-01-14 10:15:00'
-  }
-])
+const availableContents = ref([])
 
 // 可用平台
-const availablePlatforms = ref([
-  { label: '微信公众号', value: 'wechat', icon: 'ChatDotRound', iconClass: 'wechat', enabled: true },
-  { label: '微博', value: 'weibo', icon: 'Share', iconClass: 'weibo', enabled: true },
-  { label: '知乎', value: 'zhihu', icon: 'EditPen', iconClass: 'zhihu', enabled: true },
-  { label: '今日头条', value: 'toutiao', icon: 'Notification', iconClass: 'toutiao', enabled: false },
-  { label: '小红书', value: 'xiaohongshu', icon: 'Picture', iconClass: 'xiaohongshu', enabled: false },
-  { label: '抖音', value: 'douyin', icon: 'VideoPlay', iconClass: 'douyin', enabled: false }
-])
+const availablePlatforms = ref([])
 
 // 发布历史数据
-const historyData = ref([
-  {
-    id: 1,
-    contentId: 1,
-    title: '人工智能在医疗领域的应用前景',
-    platform: 'wechat',
-    status: 'success',
-    publishTime: '2024-01-15 15:30:00',
-    views: 1250,
-    likes: 89,
-    comments: 23,
-    shares: 15,
-    platformUrl: 'https://mp.weixin.qq.com/s/example1'
-  },
-  {
-    id: 2,
-    contentId: 2,
-    title: '5G技术对未来生活的影响',
-    platform: 'zhihu',
-    status: 'success',
-    publishTime: '2024-01-14 11:15:00',
-    views: 2340,
-    likes: 156,
-    comments: 45,
-    shares: 28,
-    platformUrl: 'https://zhuanlan.zhihu.com/p/example2'
-  },
-  {
-    id: 3,
-    contentId: 1,
-    title: '人工智能在医疗领域的应用前景',
-    platform: 'weibo',
-    status: 'failed',
-    publishTime: '2024-01-15 16:00:00',
-    views: null,
-    likes: null,
-    comments: null,
-    shares: null,
-    errorMessage: '平台API调用失败，请检查配置',
-    platformUrl: null
-  }
-])
+const historyData = ref([])
 
 // 计算属性
 const filteredHistory = computed(() => {
@@ -516,73 +454,41 @@ const publishContent = async () => {
       }
     })
     
-    // 模拟发布过程
-    for (const platform of publishProgress.value) {
-      platform.message = '正在发布...'
-      platform.progress = 30
+    // 调用真实的发布API
+    try {
+      const response = await api.publishing.publish({
+        content_id: publishForm.contentId,
+        platforms: publishForm.platforms
+      })
       
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      platform.progress = 60
-      platform.message = '上传内容...'
-      
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      platform.progress = 90
-      platform.message = '处理中...'
-      
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      // 随机成功或失败
-      const success = Math.random() > 0.2
-      if (success) {
+      // 更新发布进度为成功
+      publishProgress.value.forEach(platform => {
         platform.progress = 100
         platform.status = 'success'
         platform.message = '发布成功'
-        
-        // 添加到历史记录
-        const newRecord = {
-          id: Date.now() + Math.random(),
-          contentId: publishForm.contentId,
-          title: availableContents.value.find(c => c.id === publishForm.contentId)?.title || '未知内容',
-          platform: platform.name,
-          status: 'success',
-          publishTime: new Date().toLocaleString('zh-CN'),
-          views: Math.floor(Math.random() * 1000),
-          likes: Math.floor(Math.random() * 100),
-          comments: Math.floor(Math.random() * 50),
-          shares: Math.floor(Math.random() * 20),
-          platformUrl: `https://example.com/${platform.name}/post/${Date.now()}`
-        }
-        historyData.value.unshift(newRecord)
-      } else {
+      })
+      
+      ElMessage.success('发布成功！')
+      
+      // 刷新发布历史
+      await refreshHistory()
+      
+    } catch (error) {
+      console.error('发布失败:', error)
+      
+      // 更新发布进度为失败
+      publishProgress.value.forEach(platform => {
         platform.progress = 100
         platform.status = 'exception'
         platform.message = '发布失败'
-        
-        // 添加失败记录
-        const failedRecord = {
-          id: Date.now() + Math.random(),
-          contentId: publishForm.contentId,
-          title: availableContents.value.find(c => c.id === publishForm.contentId)?.title || '未知内容',
-          platform: platform.name,
-          status: 'failed',
-          publishTime: new Date().toLocaleString('zh-CN'),
-          views: null,
-          likes: null,
-          comments: null,
-          shares: null,
-          errorMessage: '平台API调用失败，请检查配置',
-          platformUrl: null
-        }
-        historyData.value.unshift(failedRecord)
-      }
+      })
+      
+      ElMessage.error('发布失败：' + (error.response?.data?.detail || error.message))
     }
     
-    ElMessage.success('发布完成！')
   } catch (error) {
-    console.error('发布失败:', error)
-    ElMessage.error('发布失败，请重试')
+    console.error('表单验证失败:', error)
+    ElMessage.error('请检查表单输入')
   } finally {
     publishing.value = false
     setTimeout(() => {
@@ -591,12 +497,25 @@ const publishContent = async () => {
   }
 }
 
-const refreshHistory = () => {
-  historyLoading.value = true
-  setTimeout(() => {
-    historyLoading.value = false
+const refreshHistory = async () => {
+  try {
+    historyLoading.value = true
+    
+    const response = await api.publishing.getList({
+      page: pagination.currentPage,
+      size: pagination.pageSize
+    })
+    
+    historyData.value = response.data.items || []
+    pagination.total = response.data.total || 0
+    
     ElMessage.success('历史记录已刷新')
-  }, 1000)
+  } catch (error) {
+    console.error('刷新历史记录失败:', error)
+    ElMessage.error('刷新失败')
+  } finally {
+    historyLoading.value = false
+  }
 }
 
 const filterHistory = () => {
@@ -647,23 +566,34 @@ const deletePublishRecord = async (record) => {
       type: 'warning'
     })
     
+    // 调用真实的删除API
+    await api.publishing.deleteRecord(record.id)
+    
+    // 从本地数据中移除
     const index = historyData.value.findIndex(item => item.id === record.id)
     if (index > -1) {
       historyData.value.splice(index, 1)
-      ElMessage.success('删除成功')
+      pagination.total = Math.max(0, pagination.total - 1)
     }
-  } catch {
-    // 用户取消
+    
+    ElMessage.success('删除成功')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除发布记录失败:', error)
+      ElMessage.error('删除失败：' + (error.response?.data?.detail || error.message))
+    }
   }
 }
 
-const handleSizeChange = (size) => {
+const handleSizeChange = async (size) => {
   pagination.pageSize = size
   pagination.currentPage = 1
+  await refreshHistory()
 }
 
-const handleCurrentChange = (page) => {
+const handleCurrentChange = async (page) => {
   pagination.currentPage = page
+  await refreshHistory()
 }
 
 // 辅助方法
@@ -696,8 +626,64 @@ const getStatusLabel = (status) => {
 }
 
 // 生命周期
-onMounted(() => {
-  pagination.total = historyData.value.length
+onMounted(async () => {
+  try {
+    // 获取发布统计数据
+    try {
+      const statsResponse = await api.publishing.getStats()
+      console.log('发布统计响应:', statsResponse)
+      
+      if (statsResponse?.data) {
+        stats.todayPublished = statsResponse.data.todayPublished || 0
+        stats.monthlyPublished = statsResponse.data.monthlyPublished || 0
+        stats.successRate = statsResponse.data.successRate || 0
+        stats.totalPublished = statsResponse.data.totalPublished || 0
+      }
+    } catch (error) {
+      console.warn('获取发布统计失败:', error)
+      // 保持默认值或设为0
+      stats.todayPublished = 0
+      stats.monthlyPublished = 0
+      stats.successRate = 0
+      stats.totalPublished = 0
+    }
+    
+    // 获取可用内容
+    try {
+      const contentsResponse = await api.aiGeneration.getList({ page: 1, size: 100 })
+      availableContents.value = contentsResponse.data?.items || []
+    } catch (error) {
+      console.error('获取可用内容失败:', error)
+      availableContents.value = []
+    }
+    
+    // 获取可用平台
+    try {
+      const platformsResponse = await api.publishing.getPlatforms()
+      availablePlatforms.value = platformsResponse.data || []
+    } catch (error) {
+      console.error('获取可用平台失败:', error)
+      availablePlatforms.value = []
+    }
+    
+    // 获取发布历史
+    try {
+      const historyResponse = await api.publishing.getList({
+        page: pagination.currentPage,
+        size: pagination.pageSize
+      })
+      historyData.value = historyResponse.data?.items || []
+      pagination.total = historyResponse.data?.total || 0
+    } catch (error) {
+      console.error('获取发布历史失败:', error)
+      historyData.value = []
+      pagination.total = 0
+    }
+    
+  } catch (error) {
+    console.error('初始化数据失败:', error)
+    ElMessage.error('初始化数据失败: ' + (error.response?.data?.message || error.message))
+  }
 })
 </script>
 

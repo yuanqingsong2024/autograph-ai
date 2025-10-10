@@ -166,14 +166,15 @@ onUnmounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  transition: margin-left 0.28s;
-  width: 100%;
+  transition: margin-left 0.28s, width 0.28s;
+  width: calc(100% - 210px);
   max-width: 100%;
   overflow: hidden;
-  
-  .hide-sidebar & {
-    margin-left: 54px;
-  }
+}
+
+.app-layout .sidebar-container.hide-sidebar ~ .main-container {
+  margin-left: 54px;
+  width: calc(100% - 54px);
 }
 
 .navbar-container {

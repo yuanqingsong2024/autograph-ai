@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { apiConfig } from '@/config/api'
 
 export const useAuthStore = defineStore('auth', () => {
   // 状态
@@ -47,7 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
   const getCurrentUser = async () => {
     try {
       loading.value = true
-      const response = await axios.get(`http://localhost:8000/api/auth/user?token=${token.value}`)
+      const response = await axios.get(`${apiConfig.user.getUserInfo}?token=${token.value}`)
       user.value = response.data
     } catch (error) {
       console.error('获取用户信息失败:', error)
@@ -64,7 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
   const verifyToken = async (authToken) => {
     try {
       // 修改请求格式，直接发送token作为请求参数
-      const response = await axios.post(`http://localhost:8000/api/auth/verify-token?token=${authToken}`)
+      const response = await axios.post(`${apiConfig.auth.verifyToken}?token=${authToken}`)
       return response.data.valid
     } catch (error) {
       console.error('Token验证失败:', error)
@@ -93,7 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
       return true
     } catch (error) {
       console.error('设置认证信息失败:', error)
-      ElMessage.error('登录失败: ' + error.message)
+      ElMessage.error('登录失败: ' + (error.message || '未知错误'))
       return false
     }
   }
@@ -113,7 +114,7 @@ export const useAuthStore = defineStore('auth', () => {
       loading.value = true
       
       // 获取GitHub授权URL
-      const response = await axios.get('http://localhost:8000/api/auth/github/login')
+      const response = await axios.get(apiConfig.auth.github.login)
       const { auth_url } = response.data
       
       // 打开新窗口进行OAuth授权
@@ -156,7 +157,7 @@ export const useAuthStore = defineStore('auth', () => {
       loading.value = true
       
       // 获取Google授权URL
-      const response = await axios.get('http://localhost:8000/api/auth/google/login')
+      const response = await axios.get(apiConfig.auth.google.login)
       const { auth_url } = response.data
       
       // 打开新窗口进行OAuth授权

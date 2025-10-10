@@ -2,7 +2,6 @@
   <div class="dashboard">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h1 class="page-title">仪表盘</h1>
       <p class="page-description">系统概览与数据统计</p>
     </div>
     
@@ -18,7 +17,7 @@
             <div class="stats-label">采集数据</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              +{{ stats.dataGrowth }}%
+              {{ (stats.dataGrowth || 0) >= 0 ? '+' : '' }}{{ stats.dataGrowth || 0 }}%
             </div>
           </div>
         </div>
@@ -34,7 +33,7 @@
             <div class="stats-label">生成内容</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              +{{ stats.contentGrowth }}%
+              {{ (stats.contentGrowth || 0) >= 0 ? '+' : '' }}{{ stats.contentGrowth || 0 }}%
             </div>
           </div>
         </div>
@@ -50,7 +49,7 @@
             <div class="stats-label">发布内容</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              +{{ stats.publishGrowth }}%
+              {{ (stats.publishGrowth || 0) >= 0 ? '+' : '' }}{{ stats.publishGrowth || 0 }}%
             </div>
           </div>
         </div>
@@ -66,7 +65,7 @@
             <div class="stats-label">成功率</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              +{{ stats.rateGrowth }}%
+              {{ (stats.rateGrowth || 0) >= 0 ? '+' : '' }}{{ stats.rateGrowth || 0 }}%
             </div>
           </div>
         </div>
@@ -79,7 +78,7 @@
       <el-card class="chart-card" shadow="hover">
         <template #header>
           <div class="card-header">
-            <span class="card-title">数据趋势</span>
+            
             <el-select v-model="trendPeriod" size="small" style="min-width: 100px; max-width: 150px;">
               <el-option label="7天" value="7d" />
               <el-option label="30天" value="30d" />
@@ -94,7 +93,7 @@
       <el-card class="chart-card" shadow="hover">
         <template #header>
           <div class="card-header">
-            <span class="card-title">平台分布</span>
+            
           </div>
         </template>
         <div class="chart-container" ref="platformChartRef"></div>
@@ -106,7 +105,7 @@
       <el-card shadow="hover">
         <template #header>
           <div class="card-header">
-            <span class="card-title">最近活动</span>
+            
             <el-button type="text" @click="refreshActivities">
               <el-icon><Refresh /></el-icon>
               刷新
@@ -145,7 +144,7 @@
     <div class="quick-actions">
       <el-card shadow="hover">
         <template #header>
-          <span class="card-title">快速操作</span>
+          
         </template>
         
         <div class="actions-grid">
@@ -221,59 +220,18 @@ const trendPeriod = ref('7d')
 
 // 统计数据
 const stats = reactive({
-  totalCollectedData: 1256,
-  totalGeneratedContent: 892,
-  totalPublishedContent: 634,
-  successRate: 85.2,
-  dataGrowth: 12.5,
-  contentGrowth: 8.3,
-  publishGrowth: 15.7,
-  rateGrowth: 2.1
+  totalCollectedData: 0,
+  totalGeneratedContent: 0,
+  totalPublishedContent: 0,
+  successRate: 0,
+  dataGrowth: 0,
+  contentGrowth: 0,
+  publishGrowth: 0,
+  rateGrowth: 0
 })
 
 // 最近活动
-const recentActivities = ref([
-  {
-    id: 1,
-    title: '微博热搜数据采集',
-    description: '成功采集到50条热搜数据',
-    time: new Date(Date.now() - 5 * 60 * 1000),
-    action: 'collect',
-    status: '成功',
-    type: 'success',
-    user: '系统'
-  },
-  {
-    id: 2,
-    title: 'AI文章生成',
-    description: '生成了3篇科技类文章',
-    time: new Date(Date.now() - 15 * 60 * 1000),
-    action: 'generate',
-    status: '完成',
-    type: 'primary',
-    user: '用户'
-  },
-  {
-    id: 3,
-    title: '内容发布',
-    description: '向微信公众号发布了2篇文章',
-    time: new Date(Date.now() - 30 * 60 * 1000),
-    action: 'publish',
-    status: '成功',
-    type: 'success',
-    user: '用户'
-  },
-  {
-    id: 4,
-    title: '系统配置更新',
-    description: '更新了AI生成参数配置',
-    time: new Date(Date.now() - 60 * 60 * 1000),
-    action: 'config',
-    status: '完成',
-    type: 'info',
-    user: '管理员'
-  }
-])
+const recentActivities = ref([])
 
 // 获取活动图标
 const getActivityIcon = (action) => {
@@ -315,14 +273,92 @@ const initCharts = async () => {
 // 加载统计数据
 const loadStats = async () => {
   try {
-    // 这里可以调用API获取真实数据
-    // const response = await api.getDashboardStats()
-    // Object.assign(stats, response.data)
+    // 获取数据采集统计
+    try {
+      // 从localStorage获取当前用户信息
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+      
+      const dataCollectionResponse = await api.dataCollection.getList({ 
+        page: 1, 
+        size: 1,
+        user_id: userInfo.id // 添加用户ID参数实现租户隔离
+      })
+      console.log('数据采集响应:', dataCollectionResponse)
+      stats.totalCollectedData = dataCollectionResponse?.data?.total || 0
+    } catch (error) {
+      console.warn('获取数据采集统计失败:', error)
+      stats.totalCollectedData = 0
+    }
     
-    // 模拟数据已在上面定义
+    // 获取AI生成内容统计
+    try {
+      // 从localStorage获取当前用户信息
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
+      
+      const aiGenerationResponse = await api.aiGeneration.getList({ 
+        page: 1, 
+        size: 1,
+        user_id: userInfo.id // 添加用户ID参数实现租户隔离
+      })
+      console.log('AI生成响应:', aiGenerationResponse)
+      stats.totalGeneratedContent = aiGenerationResponse?.data?.total || 0
+    } catch (error) {
+      console.warn('获取AI生成统计失败:', error)
+      stats.totalGeneratedContent = 0
+    }
+    
+    // 获取发布统计
+    try {
+      const publishingStatsResponse = await api.publishing.getStats()
+      console.log('发布统计响应:', publishingStatsResponse)
+      stats.totalPublishedContent = publishingStatsResponse?.data?.totalPublished || 0
+      stats.successRate = publishingStatsResponse?.data?.successRate || 0
+    } catch (error) {
+      console.warn('获取发布统计失败:', error)
+      stats.totalPublishedContent = 0
+      stats.successRate = 0
+    }
+    
+    // 获取发布记录统计
+    try {
+      const publishingResponse = await api.publishing.getList({ page: 1, size: 1 })
+      console.log('发布记录响应:', publishingResponse)
+      // 这里可以根据需要处理发布记录数据
+    } catch (error) {
+      console.warn('获取发布记录失败:', error)
+    }
+    
+    // 获取真实的增长率数据
+    try {
+      const growthStatsResponse = await api.statistics.getGrowthStats()
+      console.log('增长率统计响应:', growthStatsResponse)
+      
+      if (growthStatsResponse?.data) {
+        stats.dataGrowth = growthStatsResponse.data.dataGrowth || 0
+        stats.contentGrowth = growthStatsResponse.data.contentGrowth || 0
+        stats.publishGrowth = growthStatsResponse.data.publishGrowth || 0
+        stats.rateGrowth = growthStatsResponse.data.rateGrowth || 0
+      } else {
+        // 如果没有历史数据，显示0%增长
+        stats.dataGrowth = 0
+        stats.contentGrowth = 0
+        stats.publishGrowth = 0
+        stats.rateGrowth = 0
+      }
+    } catch (error) {
+      console.warn('获取增长率统计失败:', error)
+      // 如果API调用失败，显示0%增长
+      stats.dataGrowth = 0
+      stats.contentGrowth = 0
+      stats.publishGrowth = 0
+      stats.rateGrowth = 0
+    }
+    
+    console.log('统计数据加载完成:', stats)
+    
   } catch (error) {
     console.error('加载统计数据失败:', error)
-    ElMessage.error('加载统计数据失败')
+    ElMessage.error('加载统计数据失败: ' + (error.message || '未知错误'))
   }
 }
 

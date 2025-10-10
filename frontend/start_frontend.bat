@@ -29,7 +29,7 @@ echo 使用包管理器: %package_manager%
 
 REM 检查后端服务状态
 echo 检查后端服务连接...
-powershell -Command "try { $response = Invoke-WebRequest -Uri 'http://localhost:8000/health' -TimeoutSec 5 -UseBasicParsing; if ($response.StatusCode -eq 200) { Write-Host '✅ 后端服务运行正常' } else { Write-Host '⚠️  后端服务状态异常' } } catch { Write-Host '❌ 后端服务未启动 (http://localhost:8000)' }"
+powershell -Command "try { $response = Invoke-WebRequest -Uri 'http://localhost:8888/health' -TimeoutSec 5 -UseBasicParsing; if ($response.StatusCode -eq 200) { Write-Host '✅ 后端服务运行正常' } else { Write-Host '⚠️  后端服务状态异常' } } catch { Write-Host '❌ 后端服务未启动 (http://localhost:8888)' }"
 
 REM 检查端口占用
 echo 检查前端端口 (5173)...
@@ -50,7 +50,7 @@ REM 显示启动信息
 echo.
 echo 🚀 启动前端开发服务器...
 echo 📍 开发地址: http://localhost:5173
-echo 🔗 API代理: http://localhost:5173/api -^> http://localhost:8000
+echo 🔗 API代理: http://localhost:5173/api -^> http://localhost:8888
 echo 📱 网络地址: 将在启动后显示
 echo.
 echo 💡 提示:

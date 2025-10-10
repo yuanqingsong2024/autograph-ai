@@ -200,7 +200,7 @@
 </style>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { DataAnalysis, MagicStick, Share, Platform, ChromeFilled, Minus, FullScreen, Aim, Close } from '@element-plus/icons-vue'
@@ -209,6 +209,7 @@ import { useAppStore } from '@/stores/app'
 import { message } from '@/utils/message'
 import OAuthLogin from '@/layout/components/OAuthLogin.vue'
 import axios from 'axios'
+import { apiConfig } from '@/config/api'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -313,9 +314,18 @@ const handleLogin = async () => {
     })
     
     if (result.success) {
+      console.log('登录成功，准备跳转')
+      // 等待一个tick确保状态更新完成
+      await nextTick()
+      
       // 跳转到首页或之前访问的页面
       const redirect = router.currentRoute.value.query.redirect || '/dashboard'
-      router.push(redirect)
+      console.log('跳转目标:', redirect)
+      
+      // 使用replace而不是push，避免路由守卫干扰
+      // 强制刷新页面以确保状态完全更新
+      window.location.href = redirect
+      console.log('跳转完成')
     }
   } catch (error) {
     console.error('登录错误:', error)
@@ -394,10 +404,10 @@ const handleRegister = async () => {
     
     console.log('=== 注册请求开始 ===')
     console.log('请求数据:', requestData)
-    console.log('请求URL:', 'http://localhost:8000/api/auth/register')
+    console.log('请求URL:', apiConfig.auth.register)
     
     // 调用后端注册API
-    const response = await axios.post('http://localhost:8000/api/auth/register', requestData)
+    const response = await axios.post(apiConfig.auth.register, requestData)
     
     console.log('注册成功响应:', response.data)
     ElMessage.success('注册成功，请登录')

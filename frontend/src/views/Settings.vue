@@ -2,7 +2,6 @@
   <div class="settings">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h1>系统设置</h1>
       <p>配置系统参数和平台连接</p>
     </div>
 
@@ -23,10 +22,11 @@
               <el-icon><Platform /></el-icon>
               <span>平台配置</span>
             </el-menu-item>
-            <el-menu-item index="database">
+            <!-- 暂时隐藏数据库配置 -->
+            <!-- <el-menu-item index="database">
               <el-icon><Coin /></el-icon>
               <span>数据库配置</span>
-            </el-menu-item>
+            </el-menu-item> -->
             <el-menu-item index="system">
               <el-icon><Setting /></el-icon>
               <span>系统配置</span>
@@ -35,7 +35,8 @@
               <el-icon><Lock /></el-icon>
               <span>安全配置</span>
             </el-menu-item>
-            <el-menu-item index="backup">
+            <!-- 备份恢复菜单项 - 暂时隐藏，功能开发中 -->
+            <el-menu-item v-show="false" index="backup">
               <el-icon><FolderOpened /></el-icon>
               <span>备份恢复</span>
             </el-menu-item>
@@ -65,6 +66,7 @@
                 <el-option label="百度文心" value="baidu" />
                 <el-option label="阿里通义" value="alibaba" />
                 <el-option label="腾讯混元" value="tencent" />
+                <el-option label="DeepSeek" value="deepseek" />
               </el-select>
             </el-form-item>
 
@@ -95,36 +97,37 @@
               </el-select>
             </el-form-item>
 
+            <el-form-item label="采样温度" prop="temperature">
+              <el-input-number
+                v-model="aiConfig.temperature"
+                :min="0"
+                :max="2"
+                :step="0.1"
+                :precision="1"
+                controls-position="right"
+              />
+              <div class="temp-description">控制输出随机性：高=更发散，低=更稳定。推荐 0.7</div>
+            </el-form-item>
+
             <el-form-item label="最大Token数" prop="maxTokens">
               <el-input-number
                 v-model="aiConfig.maxTokens"
                 :min="100"
                 :max="32000"
                 :step="100"
-                style="width: 100%"
-              />
-            </el-form-item>
-
-            <el-form-item label="温度参数" prop="temperature">
-              <el-slider
-                v-model="aiConfig.temperature"
-                :min="0"
-                :max="2"
-                :step="0.1"
-                show-input
-                :input-size="'small'"
               />
             </el-form-item>
 
             <el-form-item label="请求超时" prop="timeout">
-              <el-input-number
-                v-model="aiConfig.timeout"
-                :min="5"
-                :max="300"
-                :step="5"
-                style="width: 100%"
-              />
-              <span class="form-tip">秒</span>
+              <div class="number-input-controls">
+                <el-input-number
+                  v-model="aiConfig.timeout"
+                  :min="5"
+                  :max="300"
+                  :step="5"
+                />
+                <span class="input-unit">秒</span>
+              </div>
             </el-form-item>
 
             <el-form-item label="高级选项">
@@ -173,6 +176,7 @@
                 :model="platformConfigs[platform.key]"
                 :ref="`${platform.key}FormRef`"
                 label-width="120px"
+                autocomplete="off"
               >
                 <el-form-item label="启用状态">
                   <el-switch
@@ -184,7 +188,12 @@
 
                 <template v-if="platform.key === 'wechat'">
                   <el-form-item label="AppID">
-                    <el-input v-model="platformConfigs.wechat.appId" placeholder="请输入微信公众号AppID" />
+                    <el-input
+                      v-model="platformConfigs.wechat.appId"
+                      placeholder="请输入微信公众号AppID"
+                      autocomplete="off"
+                      name="wechat_app_id"
+                    />
                   </el-form-item>
                   <el-form-item label="AppSecret">
                     <el-input
@@ -192,13 +201,20 @@
                       type="password"
                       placeholder="请输入微信公众号AppSecret"
                       show-password
+                      autocomplete="new-password"
+                      name="wechat_app_secret"
                     />
                   </el-form-item>
                 </template>
 
                 <template v-if="platform.key === 'weibo'">
                   <el-form-item label="App Key">
-                    <el-input v-model="platformConfigs.weibo.appKey" placeholder="请输入微博App Key" />
+                    <el-input
+                      v-model="platformConfigs.weibo.appKey"
+                      placeholder="请输入微博App Key"
+                      autocomplete="off"
+                      name="weibo_app_key"
+                    />
                   </el-form-item>
                   <el-form-item label="App Secret">
                     <el-input
@@ -206,6 +222,8 @@
                       type="password"
                       placeholder="请输入微博App Secret"
                       show-password
+                      autocomplete="new-password"
+                      name="weibo_app_secret"
                     />
                   </el-form-item>
                   <el-form-item label="Access Token">
@@ -214,13 +232,20 @@
                       type="password"
                       placeholder="请输入微博Access Token"
                       show-password
+                      autocomplete="new-password"
+                      name="weibo_access_token"
                     />
                   </el-form-item>
                 </template>
 
                 <template v-if="platform.key === 'zhihu'">
                   <el-form-item label="用户名">
-                    <el-input v-model="platformConfigs.zhihu.username" placeholder="请输入知乎用户名" />
+                    <el-input
+                      v-model="platformConfigs.zhihu.username"
+                      placeholder="请输入知乎用户名"
+                      autocomplete="off"
+                      name="zhihu_account"
+                    />
                   </el-form-item>
                   <el-form-item label="密码">
                     <el-input
@@ -228,6 +253,8 @@
                       type="password"
                       placeholder="请输入知乎密码"
                       show-password
+                      autocomplete="new-password"
+                      name="zhihu_account_password"
                     />
                   </el-form-item>
                 </template>
@@ -243,8 +270,8 @@
           </el-tabs>
         </el-card>
 
-        <!-- 数据库配置 -->
-        <el-card v-show="activeMenu === 'database'" class="config-card" shadow="hover">
+        <!-- 数据库配置 - 暂时隐藏 -->
+        <!-- <el-card v-show="activeMenu === 'database'" class="config-card" shadow="hover">
           <template #header>
             <div class="card-header">
               <span>数据库配置</span>
@@ -332,7 +359,7 @@
               </el-col>
             </el-row>
           </div>
-        </el-card>
+        </el-card> -->
 
         <!-- 系统配置 -->
         <el-card v-show="activeMenu === 'system'" class="config-card" shadow="hover">
@@ -365,8 +392,10 @@
             </el-form-item>
 
             <el-form-item label="最大日志文件">
-              <el-input-number v-model="systemConfig.maxLogFiles" :min="1" :max="100" style="width: 100%" />
-              <span class="form-tip">个</span>
+              <div class="number-input-controls">
+                <el-input-number v-model="systemConfig.maxLogFiles" :min="1" :max="100" />
+                <span class="input-unit">个</span>
+              </div>
             </el-form-item>
 
             <el-form-item label="自动备份">
@@ -386,8 +415,10 @@
             </el-form-item>
 
             <el-form-item label="数据保留期">
-              <el-input-number v-model="systemConfig.dataRetentionDays" :min="1" :max="3650" style="width: 100%" />
-              <span class="form-tip">天</span>
+              <div class="number-input-controls">
+                <el-input-number v-model="systemConfig.dataRetentionDays" :min="1" :max="3650" />
+                <span class="input-unit">天</span>
+              </div>
             </el-form-item>
 
             <el-form-item label="系统功能">
@@ -420,8 +451,10 @@
 
           <el-form :model="securityConfig" ref="securityFormRef" label-width="120px">
             <el-form-item label="会话超时">
-              <el-input-number v-model="securityConfig.sessionTimeout" :min="5" :max="1440" style="width: 100%" />
-              <span class="form-tip">分钟</span>
+              <div class="number-input-controls">
+                <el-input-number v-model="securityConfig.sessionTimeout" :min="5" :max="1440" />
+                <span class="input-unit">分钟</span>
+              </div>
             </el-form-item>
 
             <el-form-item label="密码策略">
@@ -436,8 +469,10 @@
                   <el-checkbox v-model="securityConfig.requireSpecialChars">包含特殊字符</el-checkbox>
                 </el-col>
                 <el-col :span="12">
-                  <el-input-number v-model="securityConfig.minPasswordLength" :min="6" :max="32" style="width: 100%" />
-                  <span class="form-tip">最小长度</span>
+                  <div class="number-input-controls">
+                    <el-input-number v-model="securityConfig.minPasswordLength" :min="6" :max="32" />
+                    <span class="input-unit">最小长度</span>
+                  </div>
                 </el-col>
               </el-row>
             </el-form-item>
@@ -445,12 +480,16 @@
             <el-form-item label="登录限制">
               <el-row :gutter="20">
                 <el-col :span="12">
-                  <el-input-number v-model="securityConfig.maxLoginAttempts" :min="3" :max="10" style="width: 100%" />
-                  <span class="form-tip">最大尝试次数</span>
+                  <div class="number-input-controls">
+                    <el-input-number v-model="securityConfig.maxLoginAttempts" :min="3" :max="10" />
+                    <span class="input-unit">最大尝试次数</span>
+                  </div>
                 </el-col>
                 <el-col :span="12">
-                  <el-input-number v-model="securityConfig.lockoutDuration" :min="5" :max="60" style="width: 100%" />
-                  <span class="form-tip">锁定时长（分钟）</span>
+                  <div class="number-input-controls">
+                    <el-input-number v-model="securityConfig.lockoutDuration" :min="5" :max="60" />
+                    <span class="input-unit">锁定时长（分钟）</span>
+                  </div>
                 </el-col>
               </el-row>
             </el-form-item>
@@ -479,8 +518,8 @@
           </el-form>
         </el-card>
 
-        <!-- 备份恢复 -->
-        <el-card v-show="activeMenu === 'backup'" class="config-card" shadow="hover">
+        <!-- 备份恢复 - 暂时隐藏，功能开发中 -->
+        <el-card v-show="false && activeMenu === 'backup'" class="config-card" shadow="hover">
           <template #header>
             <span>备份与恢复</span>
           </template>
@@ -513,27 +552,42 @@
 
           <div class="backup-list">
             <h4>备份列表</h4>
-            <el-table :data="backupList" stripe>
-              <el-table-column prop="name" label="备份名称" min-width="200" />
-              <el-table-column prop="type" label="类型" width="100">
+            <el-table :data="backupList" stripe :table-layout="'auto'">
+              <el-table-column prop="name" label="备份名称" min-width="120" show-overflow-tooltip />
+              <el-table-column prop="type" label="类型" width="90">
                 <template #default="{ row }">
                   <el-tag size="small">{{ getBackupTypeLabel(row.type) }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="size" label="大小" width="100" />
-              <el-table-column prop="createdAt" label="创建时间" width="180">
+              <el-table-column prop="size" label="大小" width="90" align="center" />
+              <el-table-column prop="createdAt" label="创建时间" width="160">
                 <template #default="{ row }">
                   {{ formatDate(row.createdAt) }}
                 </template>
               </el-table-column>
-              <el-table-column prop="description" label="描述" show-overflow-tooltip />
-              <el-table-column label="操作" width="200" fixed="right">
-                <template #default="{ row }">
-                  <el-button size="small" @click="downloadBackup(row)">下载</el-button>
-                  <el-button size="small" type="warning" @click="restoreBackup(row)">恢复</el-button>
-                  <el-button size="small" type="danger" @click="deleteBackup(row)">删除</el-button>
-                </template>
-              </el-table-column>
+              <el-table-column prop="description" label="描述" min-width="150" show-overflow-tooltip />
+              <el-table-column label="操作" width="160" fixed="right">
+                  <template #default="{ row }">
+                    <div class="action-buttons">
+                      <div class="button-row">
+                        <el-button type="primary" size="small" @click="downloadBackup(row)" class="action-btn">
+                          <el-icon><Download /></el-icon>
+                          下载
+                        </el-button>
+                        <el-button type="success" size="small" @click="restoreBackup(row)" class="action-btn">
+                          <el-icon><Upload /></el-icon>
+                          恢复
+                        </el-button>
+                      </div>
+                      <div class="button-row">
+                        <el-button type="danger" size="small" @click="deleteBackup(row)" class="action-btn">
+                          <el-icon><Delete /></el-icon>
+                          删除
+                        </el-button>
+                      </div>
+                    </div>
+                  </template>
+                </el-table-column>
             </el-table>
           </div>
         </el-card>
@@ -604,6 +658,10 @@ const availableModels = computed(() => {
     ],
     tencent: [
       { label: '混元', value: 'hunyuan' }
+    ],
+    deepseek: [
+      { label: 'DeepSeek Chat', value: 'deepseek-chat' },
+      { label: 'DeepSeek Reasoner', value: 'deepseek-reasoner' }
     ]
   }
   return modelMap[aiConfig.provider] || []
@@ -739,8 +797,23 @@ const backupList = ref([
 ])
 
 // 方法
-const handleMenuSelect = (key) => {
+const handleMenuSelect = async (key) => {
+  console.log('菜单选择:', key)
+  // 每次点击都触发对应配置的拉取
   activeMenu.value = key
+  try {
+    if (key === 'ai') {
+      await loadAIConfig()
+    } else if (key === 'platforms') {
+      await loadPlatformConfig()
+    } else if (key === 'system') {
+      await loadSystemConfig()
+    } else if (key === 'security') {
+      await loadSecurityConfig()
+    }
+  } catch (error) {
+    console.error('菜单点击后加载配置失败:', error)
+  }
 }
 
 const saveAIConfig = async () => {
@@ -748,10 +821,13 @@ const saveAIConfig = async () => {
     await aiFormRef.value.validate()
     saving.value = true
     
-    // 模拟保存
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
-    ElMessage.success('AI配置保存成功')
+    // 使用axios统一服务保存AI配置
+    const result = await api.config.saveByType('ai', aiConfig)
+    if (result && result.success) {
+      ElMessage.success('AI配置保存成功')
+    } else {
+      throw new Error(result?.message || '保存失败')
+    }
   } catch (error) {
     console.error('保存失败:', error)
     ElMessage.error('保存失败，请检查配置')
@@ -780,9 +856,18 @@ const testAIConnection = async () => {
 const savePlatformConfig = async () => {
   saving.value = true
   try {
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    ElMessage.success('平台配置保存成功')
+    // 统一使用按类型保存完整对象，兼容后端user_settings统一表
+    const result = await api.config.saveByType('platform', platformConfigs)
+    if (result && result.success) {
+      ElMessage.success('平台配置保存成功')
+      // 保存后重载，确保读取到最新值
+      configsLoaded.platform = false
+      await loadPlatformConfig()
+    } else {
+      throw new Error(result?.message || '保存失败')
+    }
   } catch (error) {
+    console.error('保存失败:', error)
     ElMessage.error('保存失败，请重试')
   } finally {
     saving.value = false
@@ -854,9 +939,17 @@ const optimizeDatabase = async () => {
 const saveSystemConfig = async () => {
   saving.value = true
   try {
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    ElMessage.success('系统配置保存成功')
+    // 统一使用按类型保存完整对象
+    const result = await api.config.saveByType('system', systemConfig)
+    if (result && result.success) {
+      ElMessage.success('系统配置保存成功')
+      configsLoaded.system = false
+      await loadSystemConfig()
+    } else {
+      throw new Error(result?.message || '保存失败')
+    }
   } catch (error) {
+    console.error('保存失败:', error)
     ElMessage.error('保存失败，请重试')
   } finally {
     saving.value = false
@@ -866,9 +959,17 @@ const saveSystemConfig = async () => {
 const saveSecurityConfig = async () => {
   saving.value = true
   try {
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    ElMessage.success('安全配置保存成功')
+    // 统一使用按类型保存完整对象
+    const result = await api.config.saveByType('security', securityConfig)
+    if (result && result.success) {
+      ElMessage.success('安全配置保存成功')
+      configsLoaded.security = false
+      await loadSecurityConfig()
+    } else {
+      throw new Error(result?.message || '保存失败')
+    }
   } catch (error) {
+    console.error('保存失败:', error)
     ElMessage.error('保存失败，请重试')
   } finally {
     saving.value = false
@@ -946,16 +1047,226 @@ const getBackupTypeLabel = (type) => {
   return typeMap[type] || type
 }
 
+// 记录各类型配置是否已加载
+const configsLoaded = reactive({
+  ai: false,
+  platform: false,
+  system: false,
+  security: false
+})
+
+// 定义默认菜单
+const defaultMenu = ref('ai')
+
 // 生命周期
 onMounted(() => {
-  // 加载配置数据
+  // 设置默认菜单
+  activeMenu.value = defaultMenu.value
+  console.log('初始加载菜单:', activeMenu.value)
+  
+  // 只加载当前菜单对应的配置
+  if (activeMenu.value === 'ai') {
+    loadAIConfig()
+  } else if (activeMenu.value === 'platforms') {
+    loadPlatformConfig()
+  } else if (activeMenu.value === 'system') {
+    loadSystemConfig()
+  } else if (activeMenu.value === 'security') {
+    loadSecurityConfig()
+  }
+})
+
+// 监听菜单变化，根据需要加载对应配置
+watch(activeMenu, (newMenu, oldMenu) => {
+  // 监听仅用于记录切换，不再拦截加载行为
+  console.log('菜单切换到:', newMenu, '从:', oldMenu)
+})
+
+// 加载AI配置
+const loadAIConfig = async () => {
+  try {
+    console.log('开始加载AI配置')
+    const aiConfigResponse = await api.config.get('ai')
+    console.log('AI配置接口返回:', aiConfigResponse)
+
+    if (aiConfigResponse && aiConfigResponse.data) {
+      // 优先处理统一配置返回的config_value（字符串JSON）
+      if (aiConfigResponse.data.config_value) {
+        try {
+          const configObj = JSON.parse(aiConfigResponse.data.config_value)
+          Object.keys(configObj).forEach(key => {
+            if (configObj[key] !== null && configObj[key] !== undefined) {
+              aiConfig[key] = configObj[key]
+            }
+          })
+          configsLoaded.ai = true
+        } catch (parseError) {
+          console.error('解析AI配置JSON失败:', parseError)
+          // 静默处理，不弹错误
+        }
+      } else {
+        // 兼容直接返回键值对象的情况
+        Object.keys(aiConfigResponse.data).forEach(key => {
+          const val = aiConfigResponse.data[key]
+          if (val !== null && val !== undefined) {
+            aiConfig[key] = val
+          }
+        })
+        configsLoaded.ai = true
+      }
+    }
+  } catch (error) {
+    console.error('加载AI配置失败:', error)
+    // 静默处理，不弹错误
+  }
+}
+
+// 加载平台配置
+const loadPlatformConfig = async () => {
+  try {
+    console.log('开始加载平台配置')
+    const platformConfigResponse = await api.config.get('platform')
+    console.log('平台配置接口返回:', platformConfigResponse)
+
+    if (platformConfigResponse && platformConfigResponse.data) {
+      if (platformConfigResponse.data.config_value) {
+        // 兼容静态路由返回的字符串JSON
+        try {
+          const cfg = JSON.parse(platformConfigResponse.data.config_value)
+          Object.keys(cfg).forEach(key => {
+            const val = cfg[key]
+            if (val !== null && val !== undefined) {
+              platformConfigs[key] = val
+            }
+          })
+        } catch (e) {
+          console.error('解析平台配置JSON失败:', e)
+        }
+      } else {
+        // 兼容通用类型路由返回的直接对象
+        Object.keys(platformConfigResponse.data).forEach(key => {
+          const val = platformConfigResponse.data[key]
+          if (val !== null && val !== undefined) {
+            platformConfigs[key] = val
+          }
+        })
+      }
+      console.log('加载的平台配置:', platformConfigs)
+      configsLoaded.platform = true
+    }
+  } catch (error) {
+    console.error('加载平台配置失败:', error)
+    // 静默处理，不弹错误
+  }
+}
+
+// 加载系统配置
+const loadSystemConfig = async () => {
+  try {
+    console.log('开始加载系统配置')
+    const systemConfigResponse = await api.config.get('system')
+    if (systemConfigResponse && systemConfigResponse.data) {
+      if (systemConfigResponse.data.config_value) {
+        // 兼容统一配置返回的字符串JSON
+        try {
+          const cfg = JSON.parse(systemConfigResponse.data.config_value)
+          Object.keys(cfg).forEach(key => {
+            const val = cfg[key]
+            if (val !== null && val !== undefined) {
+              systemConfig[key] = val
+            }
+          })
+        } catch (e) {
+          console.error('解析系统配置JSON失败:', e)
+        }
+      } else {
+        // 兼容直接对象返回
+        Object.keys(systemConfigResponse.data).forEach(key => {
+          const val = systemConfigResponse.data[key]
+          if (val !== null && val !== undefined) {
+            systemConfig[key] = val
+          }
+        })
+      }
+      console.log('加载的系统配置:', systemConfig)
+      configsLoaded.system = true
+    }
+  } catch (error) {
+    console.error('加载系统配置失败:', error)
+    // 静默处理，不弹错误
+  }
+}
+
+// 加载安全配置
+const loadSecurityConfig = async () => {
+  try {
+    console.log('开始加载安全配置')
+    const securityConfigResponse = await api.config.get('security')
+    if (securityConfigResponse && securityConfigResponse.data) {
+      if (securityConfigResponse.data.config_value) {
+        // 兼容统一配置返回的字符串JSON
+        try {
+          const cfg = JSON.parse(securityConfigResponse.data.config_value)
+          Object.keys(cfg).forEach(key => {
+            const val = cfg[key]
+            if (val !== null && val !== undefined) {
+              securityConfig[key] = val
+            }
+          })
+        } catch (e) {
+          console.error('解析安全配置JSON失败:', e)
+        }
+      } else {
+        // 兼容直接对象返回
+        Object.keys(securityConfigResponse.data).forEach(key => {
+          const val = securityConfigResponse.data[key]
+          if (val !== null && val !== undefined) {
+            securityConfig[key] = val
+          }
+        })
+      }
+      console.log('加载的安全配置:', securityConfig)
+      configsLoaded.security = true
+    }
+  } catch (error) {
+    console.error('加载安全配置失败:', error)
+    // 静默处理，不弹错误
+  }
+}
+
+// 生命周期
+onMounted(() => {
+  try {
+    // 设置默认菜单
+    activeMenu.value = defaultMenu.value
+    console.log('初始加载菜单:', activeMenu.value)
+    
+    // 只加载当前菜单对应的配置，不加载其他配置
+    // 使用延迟加载，避免可能的重复调用
+    setTimeout(() => {
+      if (activeMenu.value === 'ai' && !configsLoaded.ai) {
+        loadAIConfig()
+      } else if (activeMenu.value === 'platforms' && !configsLoaded.platform) {
+        loadPlatformConfig()
+      } else if (activeMenu.value === 'system' && !configsLoaded.system) {
+        loadSystemConfig()
+      } else if (activeMenu.value === 'security' && !configsLoaded.security) {
+        loadSecurityConfig()
+      }
+    }, 100)
+  } catch (error) {
+    console.error('mounted hook错误:', error)
+  }
 })
 </script>
 
 <style scoped>
-.settings {
-  padding: 20px;
-}
+  .settings {
+    padding: 20px;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
 
 .page-header {
   margin-bottom: 20px;
@@ -985,6 +1296,112 @@ onMounted(() => {
 .config-card {
   min-height: auto;
   height: auto;
+  width: 100%;
+}
+
+.el-card {
+  overflow: hidden;
+}
+
+.settings .el-row {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.settings .el-col {
+  box-sizing: border-box;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.el-form {
+  width: 100%;
+  max-width: 100%;
+}
+
+.el-form-item__content {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.el-input,
+.el-select,
+.el-input-number {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+  .el-slider {
+    width: 100%;
+    max-width: 100%;
+  }
+
+.inline-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+.inline-controls .el-slider {
+  flex: 1;
+  min-width: 0;
+}
+.inline-controls .el-input-number {
+  width: 120px;
+  flex: none;
+}
+
+/* 统一的数字输入框布局 */
+.number-input-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.number-input-controls .el-input-number {
+  flex: 1;
+}
+.input-unit {
+  color: #909399;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* 采样温度描述文本 */
+.temp-description {
+  margin-top: 6px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 保留原有样式以兼容 */
+.timeout-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.timeout-controls .el-input-number {
+  flex: 1;
+}
+.timeout-unit {
+  color: #909399;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.inline-tip {
+  white-space: nowrap;
+  color: #909399;
+  font-size: 12px;
+}
+
+.temp-tip {
+  margin-top: 6px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .card-header {
@@ -1039,6 +1456,7 @@ onMounted(() => {
   .settings-menu {
     display: flex;
     overflow-x: auto;
+    max-width: 100%;
   }
   
   .settings-menu .el-menu-item {

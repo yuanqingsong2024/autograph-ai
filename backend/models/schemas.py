@@ -47,6 +47,27 @@ class UserResponse(BaseModel):
     permissions: List[str] = []
     created_at: datetime
 
+# 通知消息相关模型
+class NotificationCreate(BaseModel):
+    """创建通知消息请求模型"""
+    user_id: int = Field(..., description="用户ID")
+    title: str = Field(..., description="通知标题")
+    content: str = Field(..., description="通知内容")
+    type: str = Field("info", description="通知类型：info, success, warning, error")
+
+class NotificationResponse(BaseModel):
+    """通知消息响应模型"""
+    id: int
+    user_id: int
+    title: str
+    content: str
+    type: str
+    is_read: str
+    created_at: datetime
+    
+    class Config:
+        orm_mode = True
+
 class LoginResponse(BaseModel):
     """登录响应模型"""
     access_token: str
@@ -261,3 +282,161 @@ class StatisticsResponse(BaseModel):
     today_published: int
     platform_stats: Dict[str, int]
     recent_activity: List[Dict[str, Any]]
+
+# 系统设置相关模型
+class SystemSettingCreate(BaseModel):
+    setting_key: str
+    setting_value: Optional[str] = None
+    setting_type: str = "string"
+    description: Optional[str] = None
+    is_active: bool = True
+
+class SystemSettingUpdate(BaseModel):
+    setting_value: Optional[str] = None
+    setting_type: Optional[str] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class SystemSettingResponse(BaseModel):
+    id: int
+    setting_key: str
+    setting_value: Optional[str]
+    setting_type: str
+    description: Optional[str]
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+# 平台设置相关模型
+class PlatformSettingCreate(BaseModel):
+    platform_name: str
+    setting_key: str
+    setting_value: Optional[str] = None
+    is_encrypted: bool = False
+    is_active: bool = True
+
+class PlatformSettingUpdate(BaseModel):
+    setting_value: Optional[str] = None
+    is_encrypted: Optional[bool] = None
+    is_active: Optional[bool] = None
+
+class PlatformSettingResponse(BaseModel):
+    id: int
+    platform_name: str
+    setting_key: str
+    setting_value: Optional[str]
+    is_encrypted: bool
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+# 安全设置相关模型
+class SecuritySettingCreate(BaseModel):
+    setting_key: str
+    setting_value: Optional[str] = None
+    setting_type: str = "string"
+    is_sensitive: bool = False
+    description: Optional[str] = None
+    is_active: bool = True
+
+class SecuritySettingUpdate(BaseModel):
+    setting_value: Optional[str] = None
+    setting_type: Optional[str] = None
+    is_sensitive: Optional[bool] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class SecuritySettingResponse(BaseModel):
+    id: int
+    setting_key: str
+    setting_value: Optional[str]
+    setting_type: str
+    is_sensitive: bool
+    description: Optional[str]
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+# 备份记录相关模型
+class BackupRecordCreate(BaseModel):
+    backup_type: str
+    backup_path: Optional[str] = None
+    file_size: Optional[int] = None
+    status: str = "pending"
+
+class BackupRecordUpdate(BaseModel):
+    backup_path: Optional[str] = None
+    file_size: Optional[int] = None
+    status: Optional[str] = None
+    error_message: Optional[str] = None
+    completed_at: Optional[datetime] = None
+
+class BackupRecordResponse(BaseModel):
+    id: int
+    backup_type: str
+    backup_path: Optional[str]
+    file_size: Optional[int]
+    status: str
+    error_message: Optional[str]
+    created_at: datetime
+    completed_at: Optional[datetime]
+
+    class Config:
+        from_attributes = True
+
+# 数据库设置相关模型
+class DatabaseSettingCreate(BaseModel):
+    setting_key: str
+    setting_value: Optional[str] = None
+    setting_type: str = "string"
+    description: Optional[str] = None
+    is_active: bool = True
+
+class DatabaseSettingUpdate(BaseModel):
+    setting_value: Optional[str] = None
+    setting_type: Optional[str] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+class DatabaseSettingResponse(BaseModel):
+    id: int
+    setting_key: str
+    setting_value: Optional[str]
+    setting_type: str
+    description: Optional[str]
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+# 配置列表响应模型
+class SystemSettingList(BaseModel):
+    settings: List[SystemSettingResponse]
+    total: int
+
+class PlatformSettingList(BaseModel):
+    settings: List[PlatformSettingResponse]
+    total: int
+
+class SecuritySettingList(BaseModel):
+    settings: List[SecuritySettingResponse]
+    total: int
+
+class BackupRecordList(BaseModel):
+    records: List[BackupRecordResponse]
+    total: int
+
+class DatabaseSettingList(BaseModel):
+    settings: List[DatabaseSettingResponse]
+    total: int

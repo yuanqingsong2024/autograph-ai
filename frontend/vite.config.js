@@ -7,6 +7,14 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  css: {
+    preprocessorOptions: {
+      scss: {
+        // 使用新的Sass API，解决legacy-js-api警告
+        additionalData: `@use "sass:math";`
+      }
+    }
+  },
   plugins: [
     vue(),
     AutoImport({
@@ -30,13 +38,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,
     host: true,
     open: false,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
+        target: 'http://localhost:8888',
+        changeOrigin: true
       }
     }
   },

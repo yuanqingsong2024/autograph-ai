@@ -40,16 +40,16 @@ echo -e "${GREEN}使用包管理器: $package_manager${NC}"
 # 检查后端服务状态
 echo "检查后端服务连接..."
 if command -v curl &> /dev/null; then
-    if curl -s --connect-timeout 5 http://localhost:8000/health > /dev/null 2>&1; then
+    if curl -s --connect-timeout 5 http://localhost:8888/health > /dev/null 2>&1; then
         echo -e "${GREEN}✅ 后端服务运行正常${NC}"
     else
-        echo -e "${RED}❌ 后端服务未启动 (http://localhost:8000)${NC}"
+        echo -e "${RED}❌ 后端服务未启动 (http://localhost:8888)${NC}"
     fi
 elif command -v wget &> /dev/null; then
-    if wget -q --timeout=5 --tries=1 --spider http://localhost:8000/health 2>/dev/null; then
+    if wget -q --timeout=5 --tries=1 --spider http://localhost:8888/health 2>/dev/null; then
         echo -e "${GREEN}✅ 后端服务运行正常${NC}"
     else
-        echo -e "${RED}❌ 后端服务未启动 (http://localhost:8000)${NC}"
+        echo -e "${RED}❌ 后端服务未启动 (http://localhost:8888)${NC}"
     fi
 else
     echo -e "${YELLOW}⚠️  无法检查后端服务状态 (缺少curl或wget)${NC}"
@@ -77,7 +77,7 @@ fi
 echo ""
 echo -e "${BLUE}🚀 启动前端开发服务器...${NC}"
 echo -e "${BLUE}📍 开发地址: http://localhost:5173${NC}"
-echo -e "${BLUE}🔗 API代理: http://localhost:5173/api -> http://localhost:8000${NC}"
+echo -e "${BLUE}🔗 API代理: http://localhost:5173/api -> http://localhost:8888${NC}"
 echo -e "${BLUE}📱 网络地址: 将在启动后显示${NC}"
 echo ""
 echo -e "${YELLOW}💡 提示:${NC}"

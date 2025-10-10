@@ -3,6 +3,7 @@ import { ref, computed, nextTick } from 'vue'
 import Cookies from 'js-cookie'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
+import { apiConfig } from '@/config/api'
 
 export const useUserStore = defineStore('user', () => {
   // 状态
@@ -68,8 +69,20 @@ export const useUserStore = defineStore('user', () => {
   // 同步检查用户状态（不调用API，仅基于本地数据）
   const checkUserStatusSync = () => {
     console.log('同步检查用户状态, token:', token.value, 'userInfo:', userInfo.value)
-    // 如果有token且有用户信息，认为已登录
-    return !!(token.value && userInfo.value && userInfo.value.id)
+    // 修复：如果有token，认为已登录（不强制要求userInfo.id）
+    // 因为登录成功后token会立即设置，但userInfo可能有延迟
+    const hasValidToken = !!token.value
+    const hasUserInfo = !!(userInfo.value && userInfo.value.id)
+    
+    console.log('状态检查详情:', {
+      hasValidToken,
+      hasUserInfo,
+      tokenValue: token.value,
+      userInfoId: userInfo.value?.id
+    })
+    
+    // 如果有token就认为已登录，userInfo可以后续异步获取
+    return hasValidToken
   }
   
   // 在store创建后不立即初始化，而是在需要时才初始化
@@ -217,7 +230,7 @@ export const useUserStore = defineStore('user', () => {
       console.log('开始登录，凭据:', { username: credentials.username, rememberMe: credentials.rememberMe })
       
       // 调用后端登录API
-      const response = await axios.post('http://localhost:8000/api/auth/login', {
+      const response = await axios.post(apiConfig.auth.login, {
         username: credentials.username,
         password: credentials.password,
         remember_me: credentials.rememberMe || false
@@ -229,16 +242,27 @@ export const useUserStore = defineStore('user', () => {
       
       console.log('准备保存token和用户信息:', { access_token, user })
       
-      // 保存token和用户信息
+      // 先保存token，再保存用户信息
       setToken(access_token)
-      setUserInfo(user)
+      
+      // 确保用户信息包含必要字段
+      if (user && user.id) {
+        setUserInfo(user)
+      } else {
+        console.error('用户信息缺少必要字段:', user)
+        throw new Error('用户信息格式错误')
+      }
+      
       setLoginTime(new Date().toISOString())
       updateLastActiveTime()
       
-      console.log('登录成功，当前状态:', {
+      // 验证登录状态
+      const loginStatus = checkUserStatusSync()
+      console.log('登录后状态验证:', {
         token: token.value,
         userInfo: userInfo.value,
-        isLoggedIn: isLoggedIn.value
+        isLoggedIn: isLoggedIn.value,
+        syncStatus: loginStatus
       })
       
       ElMessage.success('登录成功')
@@ -246,6 +270,17 @@ export const useUserStore = defineStore('user', () => {
       
     } catch (error) {
       console.error('登录失败:', error)
+      
+      // 登录失败时清除可能的部分状态
+      setToken('')
+      setUserInfo({
+        id: null,
+        username: '',
+        email: '',
+        avatar: '',
+        role: 'user',
+        permissions: []
+      })
       
       // 处理不同类型的错误
       let errorMessage = '登录失败，请重试'
@@ -259,6 +294,8 @@ export const useUserStore = defineStore('user', () => {
       } else if (error.request) {
         // 网络错误
         errorMessage = '网络连接失败，请检查网络设置'
+      } else if (error.message) {
+        errorMessage = error.message
       }
       
       ElMessage.error(errorMessage)
@@ -324,7 +361,7 @@ export const useUserStore = defineStore('user', () => {
     try {
       console.log('调用后端验证token API...')
       // 调用后端验证token的API
-      const response = await axios.get('http://localhost:8000/api/auth/verify-token', {
+      const response = await axios.get(apiConfig.auth.verifyToken, {
         headers: {
           'Authorization': `Bearer ${token.value}`
         }
@@ -377,17 +414,31 @@ export const useUserStore = defineStore('user', () => {
   // 修改密码
   const changePassword = async (passwordData) => {
     try {
-      // 这里应该调用修改密码的API
-      // const response = await api.changePassword(passwordData)
+      // 调用修改密码的API
+      const response = await axios.post(
+        `${apiConfig.baseURL}/auth/change-password`,
+        {
+          current_password: passwordData.currentPassword,
+          new_password: passwordData.newPassword
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token.value}`
+          }
+        }
+      )
       
-      // 模拟修改成功
-      ElMessage.success('密码修改成功')
-      return { success: true }
-      
+      if (response.data && response.data.success) {
+        ElMessage.success('密码修改成功')
+        return { success: true }
+      } else {
+        throw new Error(response.data?.message || '修改密码失败')
+      }
     } catch (error) {
       console.error('修改密码失败:', error)
-      ElMessage.error('修改密码失败')
-      return { success: false, error: error.message }
+      const errorMsg = error.response?.data?.detail || error.message || '修改密码失败'
+      ElMessage.error(errorMsg)
+      return { success: false, error: errorMsg }
     }
   }
   

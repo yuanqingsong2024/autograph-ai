@@ -8,6 +8,8 @@ AI生成API路由
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import text
 from typing import List, Optional, Dict, Any
 import sys
 import os
@@ -15,13 +17,13 @@ import os
 # 添加项目根目录到Python路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
-from core.database import get_db, GeneratedContent, CollectedData
+from core.database import get_db, get_async_db, GeneratedContent, CollectedData
 from models.schemas import (
     BaseResponse, ErrorResponse,
     GeneratedContentCreate, GeneratedContentResponse, GeneratedContentList,
     AIGenerateRequest, ContentOptimizationRequest
 )
-from routers.auth import get_current_user_from_token
+from middleware.auth_middleware import get_current_user
 
 # 导入原有的AI生成模块
 try:
@@ -33,6 +35,41 @@ except ImportError:
 
 router = APIRouter()
 
+# 内部工具：加载当前用户的AI配置
+async def _load_ai_config(db: AsyncSession, user_id: str) -> Dict[str, Any]:
+    """从数据库加载AI配置，结构与前端一致"""
+    # 默认配置
+    ai_config = {
+        "provider": "openai",
+        "apiKey": "",
+        "apiEndpoint": "",
+        "defaultModel": "gpt-3.5-turbo",
+        "maxTokens": 2000,
+        "temperature": 0.7,
+        "timeout": 30
+    }
+    try:
+        query = text(
+            """
+            SELECT config_key, config_value 
+            FROM user_configs 
+            WHERE user_id = :user_id AND config_key LIKE 'ai_%'
+            """
+        )
+        result = await db.execute(query, {"user_id": user_id})
+        rows = result.fetchall()
+        for row in rows:
+            key = row.config_key.replace("ai_", "")
+            if key in ai_config:
+                try:
+                    ai_config[key] = json.loads(row.config_value)
+                except Exception:
+                    ai_config[key] = row.config_value
+    except Exception:
+        # 读取失败时保留默认配置
+        pass
+    return ai_config
+
 @router.get("/health", response_model=BaseResponse)
 async def health_check():
     """健康检查"""
@@ -43,15 +80,21 @@ async def generate_title(
     source_content: str,
     writing_style: str = "专业",
     content_type: str = "文章",
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user_from_token)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """生成标题"""
     try:
         if not AIContentGenerator:
             raise HTTPException(status_code=500, detail="AI生成模块未正确加载")
         
-        generator = AIContentGenerator()
+        # 读取AI配置并实例化生成器
+        ai_conf = await _load_ai_config(db, current_user["id"])
+        generator = AIContentGenerator(
+            api_key=ai_conf.get("apiKey") or os.getenv("OPENAI_API_KEY"),
+            base_url=ai_conf.get("apiEndpoint") or os.getenv("OPENAI_BASE_URL"),
+            model_name=ai_conf.get("defaultModel") or os.getenv("OPENAI_MODEL")
+        )
         
         # 生成标题
         titles = generator.generate_titles(
@@ -75,8 +118,8 @@ async def generate_title(
 @router.post("/generate-content", response_model=BaseResponse)
 async def generate_content(
     request: AIGenerateRequest,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user_from_token)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """生成内容"""
     try:
@@ -84,15 +127,27 @@ async def generate_content(
             raise HTTPException(status_code=500, detail="AI生成模块未正确加载")
         
         # 验证源数据是否属于当前用户
-        source_data = db.query(CollectedData).filter(
-            CollectedData.id.in_(request.source_data_ids),
-            CollectedData.user_id == current_user["id"]  # 添加用户ID过滤
-        ).all()
+        query = text("""
+            SELECT id, title, content, source_url, collected_at 
+            FROM collected_data 
+            WHERE id = ANY(:source_data_ids) AND user_id = :user_id
+        """)
+        result = await db.execute(query, {
+            "source_data_ids": request.source_data_ids,
+            "user_id": current_user["id"]
+        })
+        source_data = result.fetchall()
         
         if len(source_data) != len(request.source_data_ids):
             raise HTTPException(status_code=403, detail="部分源数据不存在或无权访问")
         
-        generator = AIContentGenerator()
+        # 读取AI配置并实例化生成器
+        ai_conf = await _load_ai_config(db, current_user["id"])
+        generator = AIContentGenerator(
+            api_key=ai_conf.get("apiKey") or os.getenv("OPENAI_API_KEY"),
+            base_url=ai_conf.get("apiEndpoint") or os.getenv("OPENAI_BASE_URL"),
+            model_name=ai_conf.get("defaultModel") or os.getenv("OPENAI_MODEL")
+        )
         
         # 准备生成配置
         config = GenerationConfig(
@@ -112,30 +167,34 @@ async def generate_content(
         )
         
         # 保存生成的内容，添加用户ID
-        db_content = GeneratedContent(
-            user_id=current_user["id"],  # 添加用户ID
-            title=result.get('title', ''),
-            content=result.get('content', ''),
-            summary=result.get('summary', ''),
-            tags=result.get('tags', ''),
-            platform=request.platform,
-            content_type=request.content_type,
-            style=request.style,
-            source_data_ids=','.join(map(str, request.source_data_ids)),
-            word_count=len(result.get('content', ''))
-        )
+        insert_query = text("""
+            INSERT INTO generated_content (user_id, title, content, summary, tags, platform, content_type, style, source_data_ids, word_count, created_at, updated_at)
+            VALUES (:user_id, :title, :content, :summary, :tags, :platform, :content_type, :style, :source_data_ids, :word_count, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            RETURNING id
+        """)
+        result_db = await db.execute(insert_query, {
+            "user_id": current_user["id"],
+            "title": result.get('title', ''),
+            "content": result.get('content', ''),
+            "summary": result.get('summary', ''),
+            "tags": result.get('tags', ''),
+            "platform": request.platform,
+            "content_type": request.content_type,
+            "style": request.style,
+            "source_data_ids": ','.join(map(str, request.source_data_ids)),
+            "word_count": len(result.get('content', ''))
+        })
+        await db.commit()
         
-        db.add(db_content)
-        db.commit()
-        db.refresh(db_content)
+        content_id = result_db.fetchone().id
         
         return BaseResponse(
             message="内容生成成功",
             data={
-                "id": db_content.id,
-                "title": db_content.title,
-                "content": db_content.content,
-                "word_count": db_content.word_count,
+                "id": content_id,
+                "title": result.get('title', ''),
+                "content": result.get('content', ''),
+                "word_count": len(result.get('content', '')),
                 "user_id": current_user["id"]
             }
         )
@@ -143,71 +202,85 @@ async def generate_content(
     except HTTPException:
         raise
     except Exception as e:
-        db.rollback()
+        await db.rollback()
         raise HTTPException(status_code=500, detail=f"内容生成失败: {str(e)}")
 
 @router.post("/content", response_model=BaseResponse)
 async def create_generated_content(
     content: GeneratedContentCreate,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user_from_token)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """创建生成内容"""
     try:
-        db_content = GeneratedContent(
-            user_id=current_user["id"],  # 添加用户ID
-            title=content.title,
-            content=content.content,
-            summary=content.summary,
-            tags=content.tags,
-            platform=content.platform,
-            content_type=content.content_type,
-            style=content.style,
-            source_data_ids=content.source_data_ids,
-            word_count=len(content.content)
-        )
+        insert_query = text("""
+            INSERT INTO generated_content (user_id, title, content, summary, tags, platform, content_type, style, source_data_ids, word_count, created_at, updated_at)
+            VALUES (:user_id, :title, :content, :summary, :tags, :platform, :content_type, :style, :source_data_ids, :word_count, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            RETURNING id
+        """)
+        result = await db.execute(insert_query, {
+            "user_id": current_user["id"],
+            "title": content.title,
+            "content": content.content,
+            "summary": content.summary,
+            "tags": content.tags,
+            "platform": content.platform,
+            "content_type": content.content_type,
+            "style": content.style,
+            "source_data_ids": content.source_data_ids,
+            "word_count": len(content.content)
+        })
+        await db.commit()
         
-        db.add(db_content)
-        db.commit()
-        db.refresh(db_content)
+        content_id = result.fetchone().id
         
         return BaseResponse(
             message="内容创建成功",
-            data={"id": db_content.id, "user_id": current_user["id"]}
+            data={"id": content_id, "user_id": current_user["id"]}
         )
     except Exception as e:
-        db.rollback()
+        await db.rollback()
         raise HTTPException(status_code=500, detail=f"创建失败: {str(e)}")
 
 @router.get("/content", response_model=GeneratedContentList)
-async def get_generated_content(
+async def get_generated_content_list(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
-    platform: Optional[str] = Query(None, description="平台筛选"),
-    content_type: Optional[str] = Query(None, description="内容类型筛选"),
-    status: Optional[str] = Query(None, description="状态筛选"),
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user_from_token)
+    content_type: str = Query(None, description="内容类型筛选"),
+    platform: str = Query(None, description="平台筛选"),
+    status: str = Query(None, description="状态筛选"),
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """获取生成内容列表（仅返回当前用户的内容）"""
     try:
-        # 构建查询，添加用户ID过滤
-        query = db.query(GeneratedContent).filter(GeneratedContent.user_id == current_user["id"])
+        # 构建基本查询
+        query_str = "SELECT * FROM generated_content WHERE user_id = :user_id"
+        params = {"user_id": current_user["id"]}
         
         # 添加筛选条件
         if platform:
-            query = query.filter(GeneratedContent.platform == platform)
+            query_str += " AND platform = :platform"
+            params["platform"] = platform
         if content_type:
-            query = query.filter(GeneratedContent.content_type == content_type)
+            query_str += " AND content_type = :content_type"
+            params["content_type"] = content_type
         if status:
             query = query.filter(GeneratedContent.status == status)
         
         # 计算总数
-        total = query.count()
+        count_query = f"SELECT COUNT(*) FROM ({query_str}) AS count_query"
+        result = await db.execute(text(count_query), params)
+        total = result.scalar() or 0
         
-        # 分页查询
-        offset = (page - 1) * page_size
-        items = query.order_by(GeneratedContent.created_at.desc()).offset(offset).limit(page_size).all()
+        # 添加排序和分页
+        query_str += " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+        params["limit"] = page_size
+        params["offset"] = (page - 1) * page_size
+        
+        # 执行查询
+        result = await db.execute(text(query_str), params)
+        items = result.fetchall()
         
         return GeneratedContentList(
             items=[GeneratedContentResponse.from_orm(item) for item in items],
@@ -221,15 +294,20 @@ async def get_generated_content(
 @router.get("/content/{content_id}", response_model=GeneratedContentResponse)
 async def get_generated_content_by_id(
     content_id: int,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user_from_token)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """获取指定生成内容（仅允许访问当前用户的内容）"""
     try:
-        content = db.query(GeneratedContent).filter(
-            GeneratedContent.id == content_id,
-            GeneratedContent.user_id == current_user["id"]  # 添加用户ID过滤
-        ).first()
+        query = text("""
+            SELECT * FROM generated_content 
+            WHERE id = :content_id AND user_id = :user_id
+        """)
+        result = await db.execute(query, {
+            "content_id": content_id,
+            "user_id": current_user["id"]
+        })
+        content = result.fetchone()
         
         if not content:
             raise HTTPException(status_code=404, detail="内容不存在或无权访问")
@@ -243,135 +321,48 @@ async def get_generated_content_by_id(
 @router.delete("/content/{content_id}", response_model=BaseResponse)
 async def delete_generated_content(
     content_id: int,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user_from_token)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """删除生成内容（仅允许删除当前用户的内容）"""
     try:
-        content = db.query(GeneratedContent).filter(
-            GeneratedContent.id == content_id,
-            GeneratedContent.user_id == current_user["id"]  # 添加用户ID过滤
-        ).first()
+        # 先检查内容是否存在且属于当前用户
+        check_query = text("""
+            SELECT id FROM generated_content 
+            WHERE id = :content_id AND user_id = :user_id
+        """)
+        result = await db.execute(check_query, {
+            "content_id": content_id,
+            "user_id": current_user["id"]
+        })
+        content = result.fetchone()
         
         if not content:
             raise HTTPException(status_code=404, detail="内容不存在或无权访问")
         
-        db.delete(content)
-        db.commit()
+        # 删除内容
+        delete_query = text("""
+            DELETE FROM generated_content 
+            WHERE id = :content_id AND user_id = :user_id
+        """)
+        await db.execute(delete_query, {
+            "content_id": content_id,
+            "user_id": current_user["id"]
+        })
+        await db.commit()
         
         return BaseResponse(message="内容删除成功")
     except HTTPException:
         raise
     except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
-        
-        # 创建生成器实例
-        generator = AIContentGenerator()
-        
-        # 创建配置
-        config = GenerationConfig(
-            content_type=content_type,
-            writing_style=writing_style
-        )
-        
-        # 生成标题
-        title = generator.generate_title(source_content, config)
-        
-        return BaseResponse(
-            message="标题生成成功",
-            data={
-                "title": title,
-                "source_length": len(source_content),
-                "style": writing_style,
-                "type": content_type
-            }
-        )
-        
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"标题生成失败: {str(e)}")
-
-@router.post("/generate-content", response_model=BaseResponse)
-async def generate_content(
-    request: AIGenerateRequest,
-    db: Session = Depends(get_db)
-):
-    """生成内容"""
-    try:
-        if not AIContentGenerator:
-            raise HTTPException(status_code=500, detail="AI生成模块未正确加载")
-        
-        # 获取源数据
-        source_data = []
-        if request.source_data_ids:
-            for data_id in request.source_data_ids:
-                data = db.query(CollectedData).filter(CollectedData.id == data_id).first()
-                if data:
-                    source_data.append({
-                        'title': data.title,
-                        'content': data.content,
-                        'platform': data.platform,
-                        'url': data.url,
-                        'engagement': data.engagement
-                    })
-        
-        if not source_data:
-            raise HTTPException(status_code=400, detail="未找到有效的源数据")
-        
-        # 创建生成器实例
-        generator = AIContentGenerator()
-        
-        # 创建配置
-        config = GenerationConfig(
-            content_type=request.content_type,
-            writing_style=request.writing_style,
-            target_length=request.target_length,
-            target_audience=request.target_audience,
-            tone=request.tone,
-            include_keywords=request.keywords,
-            temperature=request.temperature
-        )
-        
-        # 生成内容
-        result = generator.generate_content(source_data, config)
-        
-        # 保存到数据库
-        db_content = GeneratedContent(
-            title=result['title'],
-            content=result['content'],
-            content_type=request.content_type,
-            writing_style=request.writing_style,
-            target_length=request.target_length,
-            actual_length=result['word_count'],
-            keywords=','.join(request.keywords) if request.keywords else '',
-            source_data_ids=','.join(map(str, request.source_data_ids))
-        )
-        db.add(db_content)
-        db.commit()
-        db.refresh(db_content)
-        
-        return BaseResponse(
-            message="内容生成成功",
-            data={
-                "id": db_content.id,
-                "title": result['title'],
-                "content": result['content'],
-                "word_count": result['word_count'],
-                "generation_time": result['generation_time'],
-                "source_count": len(source_data)
-            }
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=f"内容生成失败: {str(e)}")
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"删除内容失败: {str(e)}")
 
 @router.post("/optimize-content", response_model=BaseResponse)
 async def optimize_content(
     request: ContentOptimizationRequest,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
     """优化内容"""
     try:
@@ -403,7 +394,7 @@ async def optimize_content(
 async def generate_summary(
     content: str,
     max_length: int = Query(200, ge=50, le=1000, description="摘要最大长度"),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_async_db)
 ):
     """生成摘要"""
     try:
@@ -432,29 +423,57 @@ async def get_generated_content(
     writing_style: Optional[str] = Query(None, description="写作风格筛选"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_async_db),
+    current_user: dict = Depends(get_current_user)
 ):
-    """获取生成内容列表"""
+    """获取生成内容列表（仅返回当前用户的数据）"""
     try:
-        query = db.query(GeneratedContent)
+        # 构建基本查询
+        query_str = "SELECT * FROM generated_content WHERE user_id = :user_id"
+        params = {"user_id": current_user["id"]}
         
         # 内容类型筛选
         if content_type:
-            query = query.filter(GeneratedContent.content_type == content_type)
+            query_str += " AND content_type = :content_type"
+            params["content_type"] = content_type
         
         # 写作风格筛选
         if writing_style:
-            query = query.filter(GeneratedContent.writing_style == writing_style)
+            query_str += " AND writing_style = :writing_style"
+            params["writing_style"] = writing_style
         
         # 总数统计
-        total = query.count()
+        count_query = f"SELECT COUNT(*) FROM ({query_str}) AS count_query"
+        result = await db.execute(text(count_query), params)
+        total = result.scalar() or 0
         
-        # 分页查询
-        offset = (page - 1) * page_size
-        items = query.order_by(GeneratedContent.created_at.desc()).offset(offset).limit(page_size).all()
+        # 添加排序和分页
+        query_str += " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+        params["limit"] = page_size
+        params["offset"] = (page - 1) * page_size
         
+        # 执行查询
+        result = await db.execute(text(query_str), params)
+        items = result.fetchall()
+        
+        # 转换为响应模型
+        result_items = []
+        for item in items:
+            result_items.append({
+                "id": item.id,
+                "title": item.title,
+                "content": item.content,
+                "content_type": item.content_type,
+                "writing_style": item.writing_style if hasattr(item, "writing_style") else None,
+                "platform": item.platform if hasattr(item, "platform") else None,
+                "status": item.status if hasattr(item, "status") else None,
+                "created_at": item.created_at,
+                "updated_at": item.updated_at if hasattr(item, "updated_at") else None,
+                "user_id": item.user_id
+            })
+            
         return GeneratedContentList(
-            items=[GeneratedContentResponse.from_orm(item) for item in items],
+            items=result_items,
             total=total,
             page=page,
             page_size=page_size
@@ -466,11 +485,14 @@ async def get_generated_content(
 @router.get("/{content_id}", response_model=GeneratedContentResponse)
 async def get_generated_content_detail(
     content_id: int,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_async_db)
 ):
     """获取生成内容详情"""
     try:
-        item = db.query(GeneratedContent).filter(GeneratedContent.id == content_id).first()
+        query = text("SELECT * FROM generated_content WHERE id = :content_id")
+        result = await db.execute(query, {"content_id": content_id})
+        item = result.fetchone()
+        
         if not item:
             raise HTTPException(status_code=404, detail="内容不存在")
         
@@ -482,25 +504,31 @@ async def get_generated_content_detail(
         raise HTTPException(status_code=500, detail=f"获取内容详情失败: {str(e)}")
 
 @router.delete("/{content_id}", response_model=BaseResponse)
-async def delete_generated_content(
+async def delete_generated_content_by_id(
     content_id: int,
-    db: Session = Depends(get_db)
+    db: AsyncSession = Depends(get_async_db)
 ):
     """删除生成内容"""
     try:
-        item = db.query(GeneratedContent).filter(GeneratedContent.id == content_id).first()
+        # 先检查内容是否存在
+        check_query = text("SELECT id FROM generated_content WHERE id = :content_id")
+        result = await db.execute(check_query, {"content_id": content_id})
+        item = result.fetchone()
+        
         if not item:
             raise HTTPException(status_code=404, detail="内容不存在")
         
-        db.delete(item)
-        db.commit()
+        # 删除内容
+        delete_query = text("DELETE FROM generated_content WHERE id = :content_id")
+        await db.execute(delete_query, {"content_id": content_id})
+        await db.commit()
         
         return BaseResponse(message="内容删除成功")
         
     except HTTPException:
         raise
     except Exception as e:
-        db.rollback()
+        await db.rollback()
         raise HTTPException(status_code=500, detail=f"删除内容失败: {str(e)}")
 
 @router.get("/config/styles", response_model=BaseResponse)

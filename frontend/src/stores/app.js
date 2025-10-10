@@ -5,7 +5,10 @@ import Cookies from 'js-cookie'
 export const useAppStore = defineStore('app', () => {
   // 状态
   const sidebar = ref({
-    opened: Cookies.get('sidebarStatus') ? !!+Cookies.get('sidebarStatus') : true,
+    opened: (() => {
+      const status = Cookies.get('sidebarStatus')
+      return status ? !!Number(status) : true
+    })(),
     withoutAnimation: false
   })
   

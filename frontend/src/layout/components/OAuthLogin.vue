@@ -47,6 +47,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import { apiConfig } from '@/config/api'
 
 const router = useRouter()
 const loading = ref(false)
@@ -82,7 +83,7 @@ const setupOAuthListeners = () => {
       await exchangeCodeForToken(data.provider, data.code)
     } catch (error) {
       console.error('Token exchange failed:', error)
-      ElMessage.error('登录失败: ' + error.message)
+      ElMessage.error('登录失败: ' + (error.message || '未知错误'))
       loading.value = false
     }
   })
@@ -104,7 +105,7 @@ const exchangeCodeForToken = async (provider, code) => {
       payload.redirect_uri = electronCallbackUrl.value
     }
 
-    const response = await axios.post(`http://localhost:8000/api/auth/${provider}/callback`, payload)
+    const response = await axios.post(provider === 'github' ? apiConfig.auth.github.callback : apiConfig.auth.google.callback, payload)
     
     const { access_token, user } = response.data
     
@@ -209,7 +210,7 @@ const startElectronOAuth = async (provider) => {
 // 浏览器环境的OAuth流程（保持原有逻辑）
 const startBrowserOAuth = async (provider) => {
   // 获取授权URL
-  const response = await axios.get(`http://localhost:8000/api/auth/${provider}/login`)
+  const response = await axios.get(provider === 'github' ? apiConfig.auth.github.login : apiConfig.auth.google.login)
   const { auth_url } = response.data
   
   // 打开新窗口进行OAuth授权
@@ -232,7 +233,7 @@ const startBrowserOAuth = async (provider) => {
 
 // 构建授权URL
 const buildAuthUrl = async (provider, callbackUrl) => {
-  const response = await axios.get(`http://localhost:8000/api/auth/${provider}/login`, {
+  const response = await axios.get(provider === 'github' ? apiConfig.auth.github.login : apiConfig.auth.google.login, {
     params: {
       redirect_uri: callbackUrl
     }

@@ -27,6 +27,6 @@ if not exist ".env" (
 
 REM 启动服务
 echo 正在启动后端服务...
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn main:app --host 0.0.0.0 --port 8888 --reload
 
 pause
