@@ -51,107 +51,434 @@
           <template #header>
             <div class="card-header">
               <span>AI模型配置</span>
-              <el-button type="primary" @click="saveAIConfig" :loading="saving">
-                <el-icon><Check /></el-icon>
-                保存配置
-              </el-button>
+              <div class="header-actions">
+                <el-button type="success" @click="addAIModel" :icon="Plus">
+                  添加模型
+                </el-button>
+                <el-button type="primary" @click="saveAIModels" :loading="saving">
+                  <el-icon><Check /></el-icon>
+                  保存配置
+                </el-button>
+              </div>
             </div>
           </template>
 
-          <el-form :model="aiConfig" :rules="aiRules" ref="aiFormRef" label-width="120px">
-            <el-form-item label="AI服务商" prop="provider">
-              <el-select v-model="aiConfig.provider" placeholder="请选择AI服务商" style="width: 100%">
-                <el-option label="OpenAI" value="openai" />
-                <el-option label="Azure OpenAI" value="azure" />
-                <el-option label="百度文心" value="baidu" />
-                <el-option label="阿里通义" value="alibaba" />
-                <el-option label="腾讯混元" value="tencent" />
-                <el-option label="DeepSeek" value="deepseek" />
-              </el-select>
-            </el-form-item>
+          <!-- 模型列表 -->
+          <div v-if="aiModels.models.length === 0" class="empty-state">
+            <el-empty description="暂无AI模型配置">
+              <el-button type="primary" @click="addAIModel">添加第一个模型</el-button>
+            </el-empty>
+          </div>
 
-            <el-form-item label="API密钥" prop="apiKey">
-              <el-input
-                v-model="aiConfig.apiKey"
-                type="password"
-                placeholder="请输入API密钥"
-                show-password
-              />
-            </el-form-item>
+          <div v-else class="models-container">
+            <el-card 
+              v-for="(model, index) in aiModels.models" 
+              :key="model.id" 
+              class="model-card"
+              :class="{ 'default-model': model.is_default }"
+              shadow="hover"
+            >
+              <template #header>
+                <div class="model-header">
+                  <div class="model-title">
+                    <el-tag v-if="model.is_default" type="success" size="small">默认</el-tag>
+                    <span class="model-name">{{ model.name }}</span>
+                    <el-tag :type="model.enabled ? 'success' : 'danger'" size="small">
+                      {{ model.enabled ? '启用' : '禁用' }}
+                    </el-tag>
+                  </div>
+                  <div class="model-actions">
+                    <el-button 
+                      v-if="!model.is_default" 
+                      type="primary" 
+                      size="small" 
+                      @click="setDefaultModel(model.id)"
+                    >
+                      设为默认
+                    </el-button>
+                    <el-button 
+                      type="info" 
+                      size="small" 
+                      @click="testSingleModel(model.id)" 
+                      :loading="testingModels[model.id]"
+                    >
+                      测试
+                    </el-button>
+                    <el-button 
+                      type="warning" 
+                      size="small" 
+                      @click="editModel(index)"
+                    >
+                      编辑
+                    </el-button>
+                    <el-button 
+                      type="danger" 
+                      size="small" 
+                      @click="removeModel(index)"
+                    >
+                      删除
+                    </el-button>
+                  </div>
+                </div>
+              </template>
 
-            <el-form-item label="API端点" prop="apiEndpoint">
-              <el-input
-                v-model="aiConfig.apiEndpoint"
-                placeholder="请输入API端点URL（可选）"
-              />
-            </el-form-item>
-
-            <el-form-item label="默认模型" prop="defaultModel">
-              <el-select v-model="aiConfig.defaultModel" placeholder="请选择默认模型" style="width: 100%">
-                <el-option
-                  v-for="model in availableModels"
-                  :key="model.value"
-                  :label="model.label"
-                  :value="model.value"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item label="采样温度" prop="temperature">
-              <el-input-number
-                v-model="aiConfig.temperature"
-                :min="0"
-                :max="2"
-                :step="0.1"
-                :precision="1"
-                controls-position="right"
-              />
-              <div class="temp-description">控制输出随机性：高=更发散，低=更稳定。推荐 0.7</div>
-            </el-form-item>
-
-            <el-form-item label="最大Token数" prop="maxTokens">
-              <el-input-number
-                v-model="aiConfig.maxTokens"
-                :min="100"
-                :max="32000"
-                :step="100"
-              />
-            </el-form-item>
-
-            <el-form-item label="请求超时" prop="timeout">
-              <div class="number-input-controls">
-                <el-input-number
-                  v-model="aiConfig.timeout"
-                  :min="5"
-                  :max="300"
-                  :step="5"
-                />
-                <span class="input-unit">秒</span>
+              <div class="model-info">
+                <el-row :gutter="16">
+                  <el-col :span="6">
+                    <div class="info-item">
+                      <span class="label">服务商:</span>
+                      <span class="value">{{ getProviderName(model.provider) }}</span>
+                    </div>
+                  </el-col>
+                  <el-col :span="6">
+                    <div class="info-item">
+                      <span class="label">模型:</span>
+                      <span class="value">{{ model.model_name }}</span>
+                    </div>
+                  </el-col>
+                  <el-col :span="6">
+                    <div class="info-item">
+                      <span class="label">温度:</span>
+                      <span class="value">{{ model.temperature }}</span>
+                    </div>
+                  </el-col>
+                  <el-col :span="6">
+                    <div class="info-item">
+                      <span class="label">最大Token:</span>
+                      <span class="value">{{ model.max_tokens }}</span>
+                    </div>
+                  </el-col>
+                </el-row>
               </div>
-            </el-form-item>
+            </el-card>
+          </div>
 
-            <el-form-item label="高级选项">
-              <el-row :gutter="20">
-                <el-col :span="8">
-                  <el-checkbox v-model="aiConfig.enableCache">启用缓存</el-checkbox>
-                </el-col>
-                <el-col :span="8">
-                  <el-checkbox v-model="aiConfig.enableRetry">自动重试</el-checkbox>
-                </el-col>
-                <el-col :span="8">
-                  <el-checkbox v-model="aiConfig.enableLogging">记录日志</el-checkbox>
-                </el-col>
-              </el-row>
-            </el-form-item>
-
-            <el-form-item>
-              <el-button @click="testAIConnection" :loading="testing">
-                <el-icon><Connection /></el-icon>
-                测试连接
-              </el-button>
-            </el-form-item>
-          </el-form>
+          <!-- 全局设置 -->
+          <el-card class="global-settings" shadow="never">
+            <template #header>
+              <span>全局设置</span>
+            </template>
+            <el-form label-width="120px">
+              <el-form-item label="启用故障转移">
+                <el-switch v-model="aiModels.enable_fallback" />
+                <div class="setting-description">当默认模型不可用时，自动切换到其他可用模型</div>
+              </el-form-item>
+            </el-form>
+          </el-card>
         </el-card>
+
+        <!-- 添加/编辑模型对话框 -->
+        <el-dialog 
+          v-model="modelDialogVisible" 
+          :title="editingModelIndex === -1 ? '添加AI模型' : '编辑AI模型'"
+          width="800px"
+          @close="resetModelForm"
+          class="model-dialog"
+          :close-on-click-modal="false"
+          :close-on-press-escape="false"
+          destroy-on-close
+        >
+          <div class="dialog-content">
+            <el-form :model="currentModel" :rules="modelRules" ref="modelFormRef" label-width="120px">
+              <!-- 基本信息 -->
+              <div class="form-section">
+                <div class="section-header">
+                  <el-icon class="section-icon"><Setting /></el-icon>
+                  <h4 class="section-title">基本信息</h4>
+                </div>
+                <el-row :gutter="20">
+                  <el-col :span="12">
+                    <el-form-item label="模型名称" prop="name">
+                      <el-input 
+                        v-model="currentModel.name" 
+                        placeholder="请输入模型显示名称"
+                        clearable
+                      />
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="12">
+                    <el-form-item label="AI服务商" prop="provider">
+                      <el-select 
+                        v-model="currentModel.provider" 
+                        placeholder="请选择AI服务商" 
+                        style="width: 100%"
+                        @change="onProviderChange"
+                      >
+                        <el-option label="OpenAI" value="openai">
+                          <div class="provider-option">
+                            <span>OpenAI</span>
+                            <span class="provider-desc">GPT系列模型</span>
+                          </div>
+                        </el-option>
+                        <el-option label="Azure OpenAI" value="azure">
+                          <div class="provider-option">
+                            <span>Azure OpenAI</span>
+                            <span class="provider-desc">微软Azure平台</span>
+                          </div>
+                        </el-option>
+                        <el-option label="百度文心" value="baidu">
+                          <div class="provider-option">
+                            <span>百度文心</span>
+                            <span class="provider-desc">文心一言系列</span>
+                          </div>
+                        </el-option>
+                        <el-option label="阿里通义" value="alibaba">
+                          <div class="provider-option">
+                            <span>阿里通义</span>
+                            <span class="provider-desc">通义千问系列</span>
+                          </div>
+                        </el-option>
+                        <el-option label="腾讯混元" value="tencent">
+                          <div class="provider-option">
+                            <span>腾讯混元</span>
+                            <span class="provider-desc">混元大模型</span>
+                          </div>
+                        </el-option>
+                        <el-option label="DeepSeek" value="deepseek">
+                          <div class="provider-option">
+                            <span>DeepSeek</span>
+                            <span class="provider-desc">深度求索</span>
+                          </div>
+                        </el-option>
+                        <el-option label="Claude" value="claude">
+                          <div class="provider-option">
+                            <span>Claude</span>
+                            <span class="provider-desc">Anthropic Claude</span>
+                          </div>
+                        </el-option>
+                      </el-select>
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+
+                <el-form-item label="模型名称" prop="model_name">
+                  <el-select 
+                    v-model="currentModel.model_name" 
+                    placeholder="请选择模型" 
+                    style="width: 100%" 
+                    filterable 
+                    allow-create
+                    clearable
+                  >
+                    <el-option
+                      v-for="model in getAvailableModels(currentModel.provider)"
+                      :key="model.value"
+                      :label="model.label"
+                      :value="model.value"
+                    >
+                      <div class="model-option">
+                        <span class="model-name">{{ model.label }}</span>
+                        <span class="model-desc">{{ getModelDescription(currentModel.provider, model.value) }}</span>
+                      </div>
+                    </el-option>
+                  </el-select>
+                  <div class="form-tip" v-if="currentModel.provider">
+                    <el-icon><InfoFilled /></el-icon>
+                    <span>{{ getProviderTip(currentModel.provider) }}</span>
+                  </div>
+                </el-form-item>
+              </div>
+
+              <!-- 连接配置 -->
+              <div class="form-section">
+                <div class="section-header">
+                  <el-icon class="section-icon"><Connection /></el-icon>
+                  <h4 class="section-title">连接配置</h4>
+                </div>
+                <el-form-item label="API密钥" prop="api_key">
+                  <el-input
+                    v-model="currentModel.api_key"
+                    type="password"
+                    placeholder="请输入API密钥"
+                    show-password
+                    clearable
+                  />
+                  <div class="form-tip">
+                    <el-icon><Lock /></el-icon>
+                    <span>API密钥将被安全加密存储</span>
+                  </div>
+                </el-form-item>
+
+                <el-form-item label="API端点" prop="api_endpoint">
+                  <el-input
+                    v-model="currentModel.api_endpoint"
+                    placeholder="请输入API端点URL（可选）"
+                    clearable
+                  />
+                  <div class="form-tip" v-if="getDefaultEndpoint(currentModel.provider)">
+                    <el-icon><InfoFilled /></el-icon>
+                    <span>默认端点：{{ getDefaultEndpoint(currentModel.provider) }}</span>
+                  </div>
+                </el-form-item>
+
+                <el-form-item>
+                  <div class="test-connection-section">
+                    <el-button 
+                      @click="testCurrentModel" 
+                      :loading="testingCurrentModel"
+                      type="success"
+                      :disabled="!currentModel.api_key || !currentModel.model_name"
+                      size="default"
+                    >
+                      <el-icon><Connection /></el-icon>
+                      测试连接
+                    </el-button>
+                    <div class="test-status">
+                      <span v-if="!currentModel.api_key" class="test-tip error">
+                        <el-icon><WarningFilled /></el-icon>
+                        请先输入API密钥
+                      </span>
+                      <span v-else-if="!currentModel.model_name" class="test-tip error">
+                        <el-icon><WarningFilled /></el-icon>
+                        请先选择模型
+                      </span>
+                      <span v-else class="test-tip success">
+                        <el-icon><CircleCheckFilled /></el-icon>
+                        可以进行连接测试
+                      </span>
+                    </div>
+                  </div>
+                </el-form-item>
+              </div>
+
+              <!-- 高级设置 -->
+              <div class="form-section top-labels">
+                <div class="section-header">
+                  <el-icon class="section-icon"><Tools /></el-icon>
+                  <h4 class="section-title">高级设置</h4>
+                </div>
+                <el-row :gutter="24">
+                  <el-col :span="12">
+                    <el-form-item label="采样温度" prop="temperature">
+                      <div class="parameter-control">
+                        <el-input-number
+                          v-model="currentModel.temperature"
+                          :min="0"
+                          :max="2"
+                          :step="0.1"
+                          :precision="1"
+                          controls-position="right"
+                          style="width: 100%"
+                        />
+                        <div class="parameter-slider">
+                          <el-slider
+                            v-model="currentModel.temperature"
+                            :min="0"
+                            :max="2"
+                            :step="0.1"
+                            :show-tooltip="false"
+                          />
+                        </div>
+                      </div>
+                      <div class="setting-tip">
+                        <el-icon><InfoFilled /></el-icon>
+                        <span>推荐 0.7，数值越高创造性越强</span>
+                      </div>
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="12">
+                    <el-form-item label="最大Token数" prop="max_tokens">
+                      <el-input-number
+                        v-model="currentModel.max_tokens"
+                        :min="100"
+                        :max="32000"
+                        :step="100"
+                        style="width: 100%"
+                        controls-position="right"
+                      />
+                      <div class="setting-tip">
+                        <el-icon><InfoFilled /></el-icon>
+                        <span>控制单次回复的最大长度</span>
+                      </div>
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+                <el-row :gutter="24">
+                  <el-col :span="12">
+                    <el-form-item label="请求超时" prop="timeout">
+                      <div class="number-input-controls">
+                        <el-input-number
+                          v-model="currentModel.timeout"
+                          :min="5"
+                          :max="300"
+                          :step="5"
+                          style="width: 100%"
+                          controls-position="right"
+                        />
+                        <span class="input-unit">秒</span>
+                      </div>
+                      <div class="setting-tip">
+                        <el-icon><InfoFilled /></el-icon>
+                        <span>API请求的超时时间</span>
+                      </div>
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="12">
+                    <el-form-item label="优先级" prop="priority">
+                      <div class="priority-control">
+                        <el-input-number
+                          v-model="currentModel.priority"
+                          :min="1"
+                          :max="10"
+                          :step="1"
+                          style="width: 100%"
+                          controls-position="right"
+                        />
+                        <div class="priority-labels">
+                          <span class="priority-label low">低</span>
+                          <span class="priority-label medium">中</span>
+                          <span class="priority-label high">高</span>
+                        </div>
+                      </div>
+                      <div class="setting-tip">
+                        <el-icon><InfoFilled /></el-icon>
+                        <span>数字越大优先级越高，影响模型选择顺序</span>
+                      </div>
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+
+                <el-row :gutter="24">
+                  <el-col :span="24">
+                    <el-form-item label="选项">
+                      <div class="checkbox-group">
+                        <el-checkbox v-model="currentModel.enabled" size="large">
+                          <span class="checkbox-label">
+                            <el-icon><CircleCheckFilled /></el-icon>
+                            启用模型
+                          </span>
+                        </el-checkbox>
+                        <el-checkbox v-model="currentModel.is_default" size="large">
+                          <span class="checkbox-label">
+                            <el-icon><StarFilled /></el-icon>
+                            设为默认
+                          </span>
+                        </el-checkbox>
+                      </div>
+                      <div class="setting-tip">
+                        <el-icon><InfoFilled /></el-icon>
+                        <span>默认模型将优先被使用</span>
+                      </div>
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+              </div>
+            </el-form>
+          </div>
+
+          <template #footer>
+            <div class="dialog-footer">
+              <el-button @click="modelDialogVisible = false" size="large">
+                <el-icon><Close /></el-icon>
+                取消
+              </el-button>
+              <el-button type="primary" @click="saveModel" :loading="saving" size="large">
+                <el-icon><Check /></el-icon>
+                {{ editingModelIndex === -1 ? '添加模型' : '保存修改' }}
+              </el-button>
+            </div>
+          </template>
+        </el-dialog>
 
         <!-- 平台配置 -->
         <el-card v-show="activeMenu === 'platforms'" class="config-card" shadow="hover">
@@ -604,17 +931,57 @@ import {
   Check, Connection, Tools, FolderAdd
 } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils'
-import api from '@/api'
+import api, { service } from '@/api'
 
 // 响应式数据
 const activeMenu = ref('ai')
 const activePlatform = ref('wechat')
 const saving = ref(false)
 const testing = ref(false)
+const testingCurrentModel = ref(false)
 const optimizing = ref(false)
 const backing = ref(false)
 
-// AI配置
+// AI配置 - 多模型支持
+const aiModels = reactive({
+  models: [],
+  default_model_id: null,
+  enable_fallback: true,
+  fallback_order: []
+})
+
+// 当前编辑的模型
+const currentModel = reactive({
+  id: '',
+  name: '',
+  provider: 'openai',
+  model_name: '',
+  api_key: '',
+  api_endpoint: '',
+  max_tokens: 2000,
+  temperature: 0.7,
+  timeout: 30,
+  enabled: true,
+  is_default: false,
+  priority: 1
+})
+
+// 模型对话框状态
+const modelDialogVisible = ref(false)
+const editingModelIndex = ref(-1)
+const testingModels = reactive({})
+
+// 模型验证规则
+const modelRules = {
+  name: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
+  provider: [{ required: true, message: '请选择AI服务商', trigger: 'change' }],
+  model_name: [{ required: true, message: '请选择模型', trigger: 'change' }],
+  api_key: [{ required: true, message: '请输入API密钥', trigger: 'blur' }]
+}
+
+const modelFormRef = ref()
+
+// 兼容旧版本的AI配置
 const aiConfig = reactive({
   provider: 'openai',
   apiKey: '',
@@ -636,36 +1003,108 @@ const aiRules = {
 
 const aiFormRef = ref()
 
-// 可用模型
-const availableModels = computed(() => {
-  const modelMap = {
-    openai: [
-      { label: 'GPT-3.5 Turbo', value: 'gpt-3.5-turbo' },
-      { label: 'GPT-4', value: 'gpt-4' },
-      { label: 'GPT-4 Turbo', value: 'gpt-4-turbo' }
-    ],
-    azure: [
-      { label: 'GPT-3.5 Turbo', value: 'gpt-35-turbo' },
-      { label: 'GPT-4', value: 'gpt-4' }
-    ],
-    baidu: [
-      { label: '文心一言', value: 'ernie-bot' },
-      { label: '文心一言 Turbo', value: 'ernie-bot-turbo' }
-    ],
-    alibaba: [
-      { label: '通义千问', value: 'qwen-turbo' },
-      { label: '通义千问 Plus', value: 'qwen-plus' }
-    ],
-    tencent: [
-      { label: '混元', value: 'hunyuan' }
-    ],
-    deepseek: [
-      { label: 'DeepSeek Chat', value: 'deepseek-chat' },
-      { label: 'DeepSeek Reasoner', value: 'deepseek-reasoner' }
-    ]
+// 可用模型 - 改为reactive以支持动态更新
+const availableModels = ref([])
+
+// 默认模型映射
+const defaultModelMap = {
+  openai: [
+    { label: 'GPT-3.5 Turbo', value: 'gpt-3.5-turbo' },
+    { label: 'GPT-4', value: 'gpt-4' },
+    { label: 'GPT-4 Turbo', value: 'gpt-4-turbo' },
+    { label: 'GPT-4o', value: 'gpt-4o' },
+    { label: 'GPT-4o Mini', value: 'gpt-4o-mini' }
+  ],
+  azure: [
+    { label: 'GPT-3.5 Turbo', value: 'gpt-35-turbo' },
+    { label: 'GPT-4', value: 'gpt-4' }
+  ],
+  baidu: [
+    { label: '文心一言', value: 'ernie-bot' },
+    { label: '文心一言 Turbo', value: 'ernie-bot-turbo' }
+  ],
+  alibaba: [
+    { label: '通义千问', value: 'qwen-turbo' },
+    { label: '通义千问 Plus', value: 'qwen-plus' }
+  ],
+  tencent: [
+    { label: '混元', value: 'hunyuan' }
+  ],
+  deepseek: [
+    { label: 'DeepSeek Chat', value: 'deepseek-chat' },
+    { label: 'DeepSeek Reasoner', value: 'deepseek-reasoner' }
+  ],
+  claude: [
+    { label: 'Claude 3 Haiku', value: 'claude-3-haiku-20240307' },
+    { label: 'Claude 3 Sonnet', value: 'claude-3-sonnet-20240229' },
+    { label: 'Claude 3 Opus', value: 'claude-3-opus-20240229' },
+    { label: 'Claude 3.5 Sonnet', value: 'claude-3-5-sonnet-20241022' }
+  ]
+}
+
+// 获取可用模型列表
+const getAvailableModels = (provider) => {
+  return defaultModelMap[provider] || []
+}
+
+// 获取模型描述信息
+const getModelDescription = (provider, modelName) => {
+  const descriptions = {
+    'openai': {
+      'gpt-4': '最强大的GPT模型，适合复杂任务',
+      'gpt-4-turbo': 'GPT-4的优化版本，速度更快',
+      'gpt-3.5-turbo': '性价比最高的模型，适合大多数场景',
+      'gpt-3.5-turbo-16k': '支持更长上下文的GPT-3.5'
+    },
+    'azure': {
+      'gpt-4': 'Azure版GPT-4，企业级稳定性',
+      'gpt-35-turbo': 'Azure版GPT-3.5，性价比高'
+    },
+    'baidu': {
+      'ernie-bot': '文心一言基础版',
+      'ernie-bot-turbo': '文心一言加速版',
+      'ernie-bot-4': '文心一言4.0，功能最强'
+    },
+    'alibaba': {
+      'qwen-turbo': '通义千问加速版',
+      'qwen-plus': '通义千问增强版',
+      'qwen-max': '通义千问旗舰版'
+    },
+    'tencent': {
+      'hunyuan': '腾讯混元基础版'
+    },
+    'deepseek': {
+      'deepseek-chat': 'DeepSeek对话模型',
+      'deepseek-coder': 'DeepSeek代码模型'
+    },
+    'claude': {
+      'claude-3-opus': 'Claude最强模型',
+      'claude-3-sonnet': 'Claude平衡版本',
+      'claude-3-haiku': 'Claude快速版本'
+    }
   }
-  return modelMap[aiConfig.provider] || []
-})
+  
+  return descriptions[provider]?.[modelName] || '高质量AI模型'
+}
+
+// 获取服务商名称
+const getProviderName = (provider) => {
+  const providerNames = {
+    openai: 'OpenAI',
+    azure: 'Azure OpenAI',
+    baidu: '百度文心',
+    alibaba: '阿里通义',
+    tencent: '腾讯混元',
+    deepseek: 'DeepSeek',
+    claude: 'Claude'
+  }
+  return providerNames[provider] || provider
+}
+
+// 监听provider变化，更新可用模型
+watch(() => aiConfig.provider, (newProvider) => {
+  availableModels.value = defaultModelMap[newProvider] || []
+}, { immediate: true })
 
 // 平台配置
 const platforms = [
@@ -816,6 +1255,461 @@ const handleMenuSelect = async (key) => {
   }
 }
 
+// 获取服务商提示信息
+const getProviderTip = (provider) => {
+  const tips = {
+    'openai': '支持GPT-3.5、GPT-4等模型，需要OpenAI API密钥',
+    'azure': '微软Azure平台的OpenAI服务，需要Azure API密钥和端点',
+    'baidu': '百度文心一言大模型，需要百度智能云API密钥',
+    'alibaba': '阿里云通义千问大模型，需要阿里云API密钥',
+    'tencent': '腾讯混元大模型，需要腾讯云API密钥',
+    'deepseek': 'DeepSeek深度求索大模型，需要DeepSeek API密钥',
+    'claude': 'Anthropic Claude大模型，需要Anthropic API密钥'
+  }
+  return tips[provider] || '请选择合适的AI服务商'
+}
+
+// 获取默认端点
+const getDefaultEndpoint = (provider) => {
+  const endpoints = {
+    'openai': 'https://api.openai.com/v1',
+    'azure': 'https://your-resource.openai.azure.com',
+    'baidu': 'https://aip.baidubce.com',
+    'alibaba': 'https://dashscope.aliyuncs.com',
+    'tencent': 'https://hunyuan.tencentcloudapi.com',
+    'deepseek': 'https://api.deepseek.com',
+    'claude': 'https://api.anthropic.com'
+  }
+  return endpoints[provider] || ''
+}
+
+// 服务商变更处理
+const onProviderChange = (provider) => {
+  // 清空模型名称，让用户重新选择
+  currentModel.model_name = ''
+  
+  // 设置默认端点
+  const defaultEndpoint = getDefaultEndpoint(provider)
+  if (defaultEndpoint && !currentModel.api_endpoint) {
+    currentModel.api_endpoint = defaultEndpoint
+  }
+  
+  // 根据服务商设置推荐参数
+  const providerDefaults = {
+    'openai': { temperature: 0.7, max_tokens: 2000, timeout: 30 },
+    'azure': { temperature: 0.7, max_tokens: 2000, timeout: 30 },
+    'baidu': { temperature: 0.8, max_tokens: 1000, timeout: 60 },
+    'alibaba': { temperature: 0.7, max_tokens: 1500, timeout: 45 },
+    'tencent': { temperature: 0.7, max_tokens: 1000, timeout: 45 },
+    'deepseek': { temperature: 0.7, max_tokens: 2000, timeout: 30 },
+    'claude': { temperature: 0.7, max_tokens: 2000, timeout: 30 }
+  }
+  
+  const defaults = providerDefaults[provider]
+  if (defaults) {
+    Object.assign(currentModel, defaults)
+  }
+}
+
+// 多AI模型相关方法
+const addAIModel = () => {
+  // 重置表单
+  resetModelForm()
+  editingModelIndex.value = -1
+  modelDialogVisible.value = true
+}
+
+const editModel = (index) => {
+  const model = aiModels.models[index]
+  // 复制模型数据到编辑表单
+  Object.assign(currentModel, model)
+  editingModelIndex.value = index
+  modelDialogVisible.value = true
+}
+
+const removeModel = async (index) => {
+  try {
+    await ElMessageBox.confirm('确定要删除这个AI模型吗？', '确认删除', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    
+    const model = aiModels.models[index]
+    aiModels.models.splice(index, 1)
+    
+    // 如果删除的是默认模型，清除默认模型设置
+    if (model.is_default) {
+      aiModels.default_model_id = null
+    }
+    
+    ElMessage.success('模型删除成功')
+  } catch (error) {
+    // 用户取消删除
+  }
+}
+
+const setDefaultModel = (modelId) => {
+  // 清除所有模型的默认标记
+  aiModels.models.forEach(model => {
+    model.is_default = false
+  })
+  
+  // 设置新的默认模型
+  const targetModel = aiModels.models.find(model => model.id === modelId)
+  if (targetModel) {
+    targetModel.is_default = true
+    aiModels.default_model_id = modelId
+    ElMessage.success(`已设置 ${targetModel.name} 为默认模型`)
+  }
+}
+
+const resetModelForm = () => {
+  Object.assign(currentModel, {
+    id: '',
+    name: '',
+    provider: 'openai',
+    model_name: '',
+    api_key: '',
+    api_endpoint: '',
+    max_tokens: 2000,
+    temperature: 0.7,
+    timeout: 30,
+    enabled: true,
+    is_default: false,
+    priority: 1
+  })
+}
+
+const testCurrentModel = async () => {
+  // 基础验证
+  if (!currentModel.api_key) {
+    ElMessage.warning('请先输入API密钥')
+    return
+  }
+  
+  if (!currentModel.provider) {
+    ElMessage.warning('请先选择AI服务商')
+    return
+  }
+  
+  if (!currentModel.model_name) {
+    ElMessage.warning('请先选择模型')
+    return
+  }
+  
+  testingCurrentModel.value = true
+  
+  // 显示测试开始消息
+  const loadingMessage = ElMessage({
+    message: '正在测试连接，请稍候...',
+    type: 'info',
+    duration: 0,
+    showClose: true
+  })
+  
+  try {
+    // 创建临时模型对象用于测试
+    const testModel = {
+      ...currentModel,
+      id: currentModel.id || `temp_${Date.now()}`
+    }
+    
+    const response = await service.post('/configs/ai/models/test', testModel)
+    
+    // 关闭加载消息
+    loadingMessage.close()
+    
+    if (response && response.success) {
+      const data = response.data
+      let message = data.message || '连接成功'
+      
+      // 添加详细的测试结果信息
+      const details = []
+      if (data.response_time) details.push(`响应时间: ${data.response_time}`)
+      if (data.model_info) details.push(`模型信息: ${data.model_info}`)
+      if (data.token_usage) details.push(`令牌使用: ${data.token_usage}`)
+      
+      const fullMessage = details.length > 0 ? `${message}\n${details.join('\n')}` : message
+      
+      if (data.status === 'success') {
+        ElMessage.success({
+          message: fullMessage,
+          duration: 5000,
+          showClose: true
+        })
+      } else if (data.status === 'warning') {
+        ElMessage.warning({
+          message: fullMessage,
+          duration: 5000,
+          showClose: true
+        })
+      } else {
+        ElMessage.error({
+          message: fullMessage,
+          duration: 8000,
+          showClose: true
+        })
+      }
+    } else {
+      ElMessage.error({
+        message: response?.message || '测试连接失败',
+        duration: 8000,
+        showClose: true
+      })
+    }
+  } catch (error) {
+    // 关闭加载消息
+    loadingMessage.close()
+    
+    console.error('测试连接失败:', error)
+    
+    // 详细的错误处理
+    let errorMessage = '测试连接失败'
+    
+    if (error.response?.status === 401) {
+      errorMessage = 'API密钥无效，请检查密钥是否正确'
+    } else if (error.response?.status === 403) {
+      errorMessage = 'API访问被拒绝，请检查权限设置'
+    } else if (error.response?.status === 429) {
+      errorMessage = 'API请求频率过高，请稍后再试'
+    } else if (error.response?.status >= 500) {
+      errorMessage = '服务器错误，请稍后再试'
+    } else if (error.code === 'NETWORK_ERROR') {
+      errorMessage = '网络连接失败，请检查网络设置'
+    } else if (error.response?.data?.message) {
+      errorMessage = `测试失败: ${error.response.data.message}`
+    } else if (error.message) {
+      errorMessage = `测试失败: ${error.message}`
+    }
+    
+    ElMessage.error({
+      message: errorMessage,
+      duration: 8000,
+      showClose: true
+    })
+  } finally {
+    testingCurrentModel.value = false
+  }
+}
+
+const saveModel = async () => {
+  try {
+    // 增强表单验证
+    await modelFormRef.value.validate()
+    
+    // 额外的业务逻辑验证
+    if (!validateModelConfig()) {
+      return
+    }
+    
+    saving.value = true
+    
+    // 生成模型ID（如果是新模型）
+    if (!currentModel.id) {
+      currentModel.id = `model_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+    }
+    
+    // 如果设置为默认模型，清除其他模型的默认标记
+    if (currentModel.is_default) {
+      aiModels.models.forEach(model => {
+        model.is_default = false
+      })
+      aiModels.default_model_id = currentModel.id
+    }
+    
+    if (editingModelIndex.value === -1) {
+      // 添加新模型
+      aiModels.models.push({ ...currentModel })
+    } else {
+      // 更新现有模型
+      Object.assign(aiModels.models[editingModelIndex.value], currentModel)
+    }
+    
+    // 保存到后端
+    await saveAIModels()
+    
+    modelDialogVisible.value = false
+    ElMessage.success(editingModelIndex.value === -1 ? '模型添加成功' : '模型更新成功')
+    
+    // 重新加载模型列表以确保显示最新数据
+    await loadAIModels()
+    
+  } catch (error) {
+    console.error('保存模型失败:', error)
+    
+    // 详细的错误处理
+    if (error.response?.data?.message) {
+      ElMessage.error(`保存失败: ${error.response.data.message}`)
+    } else if (error.message) {
+      ElMessage.error(`保存失败: ${error.message}`)
+    } else {
+      ElMessage.error('保存失败，请检查配置')
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+// 增强的模型配置验证
+const validateModelConfig = () => {
+  // 检查模型名称是否重复
+  const existingModel = aiModels.models.find((model, index) => 
+    model.name === currentModel.name && index !== editingModelIndex.value
+  )
+  
+  if (existingModel) {
+    ElMessage.error('模型名称已存在，请使用不同的名称')
+    return false
+  }
+  
+  // 检查API端点格式
+  if (currentModel.api_endpoint && !isValidUrl(currentModel.api_endpoint)) {
+    ElMessage.error('API端点格式不正确，请输入有效的URL')
+    return false
+  }
+  
+  // 检查参数范围
+  if (currentModel.temperature < 0 || currentModel.temperature > 2) {
+    ElMessage.error('采样温度必须在0-2之间')
+    return false
+  }
+  
+  if (currentModel.max_tokens < 1 || currentModel.max_tokens > 32000) {
+    ElMessage.error('最大令牌数必须在1-32000之间')
+    return false
+  }
+  
+  if (currentModel.timeout < 5 || currentModel.timeout > 300) {
+    ElMessage.error('超时时间必须在5-300秒之间')
+    return false
+  }
+  
+  return true
+}
+
+// URL验证辅助函数
+const isValidUrl = (string) => {
+  try {
+    new URL(string)
+    return true
+  } catch (_) {
+    return false
+  }
+}
+
+const saveAIModels = async () => {
+  try {
+    saving.value = true
+    
+    // 在保存前同步默认模型ID，确保与 is_default 保持一致
+    const defaultModel = aiModels.models && aiModels.models.find(m => m.is_default)
+    aiModels.default_model_id = defaultModel ? defaultModel.id : null
+
+    // 使用统一的AI配置保存接口，支持多模型配置
+    const result = await service.post('/configs/ai/models', aiModels)
+    
+    if (result && result.success) {
+      ElMessage.success('AI模型配置保存成功')
+    } else {
+      throw new Error(result?.message || '保存失败')
+    }
+  } catch (error) {
+    console.error('保存AI模型配置失败:', error)
+    ElMessage.error('保存失败，请检查配置')
+  } finally {
+    saving.value = false
+  }
+}
+
+const testSingleModel = async (modelId) => {
+  const model = aiModels.models.find(m => m.id === modelId)
+  if (!model) {
+    ElMessage.error('未找到指定模型')
+    return
+  }
+  
+  if (!model.api_key) {
+    ElMessage.warning('请先配置API密钥')
+    return
+  }
+  
+  testingModels[modelId] = true
+  try {
+    console.log(`开始测试模型: ${modelId}`)
+    // 统一走通用测试接口，直接传递当前模型配置，避免 legacy_model 路径测试
+    const response = await service.post('/configs/ai/models/test', {
+      id: model.id,
+      name: model.name,
+      provider: model.provider,
+      model_name: model.model_name,
+      api_key: model.api_key,
+      api_endpoint: model.api_endpoint || '',
+      max_tokens: model.max_tokens || 2000,
+      temperature: model.temperature || 0.7,
+      timeout: model.timeout || 30,
+      enabled: model.enabled !== false,
+      is_default: !!model.is_default,
+      priority: model.priority || 1
+    })
+    console.log('测试响应:', response)
+    
+    if (response.success) {
+      const data = response.data
+      let message = data.message
+      
+      if (data.status === 'success') {
+        ElMessage.success(`${model.name}: ${message}` + (data.response_time ? ` (${data.response_time})` : ''))
+      } else if (data.status === 'warning') {
+        ElMessage.warning(`${model.name}: ${message}` + (data.response_time ? ` (${data.response_time})` : ''))
+      } else {
+        ElMessage.error(`${model.name}: ${message}` + (data.response_time ? ` (${data.response_time})` : ''))
+      }
+    } else {
+      ElMessage.error(`${model.name}: ${response.message || '测试失败'}`)
+    }
+  } catch (error) {
+    console.error('模型测试失败:', error)
+    if (error.response && error.response.data) {
+      ElMessage.error(`${model.name}: ${error.response.data.detail || '测试失败'}`)
+    } else {
+      ElMessage.error(`${model.name}: 测试失败`)
+    }
+  } finally {
+    testingModels[modelId] = false
+  }
+}
+
+const loadAIModels = async () => {
+  try {
+    console.log('开始加载AI模型配置')
+    const response = await service.get('/configs/ai/models')
+    
+    console.log('AI模型配置接口返回:', response)
+    
+    // 修正返回结构解析：service.get 已返回后端的 data 对象
+    if (response && response.success && response.data) {
+      const configData = response.data
+      Object.assign(aiModels, configData)
+      console.log('AI模型配置加载成功:', aiModels)
+      console.log('模型列表:', aiModels.models)
+    } else {
+      console.log('API返回数据格式不正确或为空，使用默认配置')
+      // 如果没有数据，确保models数组存在
+      if (!aiModels.models) {
+        aiModels.models = []
+      }
+    }
+  } catch (error) {
+    console.error('加载AI模型配置失败:', error)
+    // 确保在错误情况下也有默认的空数组
+    if (!aiModels.models) {
+      aiModels.models = []
+    }
+  }
+}
+
+// 兼容旧版本的AI配置方法
 const saveAIConfig = async () => {
   try {
     await aiFormRef.value.validate()
@@ -844,10 +1738,44 @@ const testAIConnection = async () => {
   
   testing.value = true
   try {
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    ElMessage.success('AI连接测试成功')
+    // 调用后端真实的AI连接测试接口
+    const testConfig = {
+      provider: aiConfig.provider,
+      apiKey: aiConfig.apiKey,
+      apiEndpoint: aiConfig.apiEndpoint
+    }
+    
+    const response = await api.config.test('ai')({ config: testConfig })
+    
+    if (response.success) {
+      const data = response.data
+      let message = data.message
+      
+      // 根据状态显示不同的消息类型
+      if (data.status === 'success') {
+        ElMessage.success(message + (data.response_time ? ` (响应时间: ${data.response_time})` : ''))
+        
+        // 如果测试成功且返回了可用模型，更新模型列表
+        if (data.available_models && Array.isArray(data.available_models) && data.available_models.length > 0) {
+          availableModels.value = data.available_models
+          ElMessage.info(`已更新可用模型列表，共 ${data.available_models.length} 个模型`)
+          
+          // 如果当前没有选择默认模型，自动选择第一个
+          if (!aiConfig.defaultModel && data.available_models.length > 0) {
+            aiConfig.defaultModel = data.available_models[0].value
+          }
+        }
+      } else if (data.status === 'warning') {
+        ElMessage.warning(message + (data.response_time ? ` (响应时间: ${data.response_time})` : ''))
+      } else {
+        ElMessage.error(message + (data.response_time ? ` (响应时间: ${data.response_time})` : ''))
+      }
+    } else {
+      ElMessage.error(response.message || 'AI连接测试失败')
+    }
   } catch (error) {
-    ElMessage.error('AI连接测试失败')
+    console.error('AI连接测试失败:', error)
+   // ElMessage.error('AI连接测试失败')
   } finally {
     testing.value = false
   }
@@ -883,10 +1811,35 @@ const testPlatformConnection = async (platform) => {
   
   testing.value = true
   try {
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    ElMessage.success(`${platforms.find(p => p.key === platform)?.name}连接测试成功`)
+    // 调用后端真实的平台连接测试接口
+    const testConfig = {
+      type: platform,
+      ...config
+    }
+    
+    const response = await api.config.test('platforms')({ config: testConfig })
+    
+    if (response.success) {
+      const data = response.data
+      let message = data.message
+      const platformName = platforms.find(p => p.key === platform)?.name || platform
+      
+      // 根据状态显示不同的消息类型
+      if (data.status === 'success') {
+        ElMessage.success(`${platformName}: ${message}` + (data.response_time ? ` (响应时间: ${data.response_time})` : ''))
+      } else if (data.status === 'warning') {
+        ElMessage.warning(`${platformName}: ${message}` + (data.response_time ? ` (响应时间: ${data.response_time})` : ''))
+      } else {
+        ElMessage.error(`${platformName}: ${message}` + (data.response_time ? ` (响应时间: ${data.response_time})` : ''))
+      }
+    } else {
+      const platformName = platforms.find(p => p.key === platform)?.name || platform
+      ElMessage.error(`${platformName}: ${response.message || '连接测试失败'}`)
+    }
   } catch (error) {
-    ElMessage.error('平台连接测试失败')
+    console.error('平台连接测试失败:', error)
+    const platformName = platforms.find(p => p.key === platform)?.name || platform
+    //ElMessage.error(`${platformName}: 连接测试失败`)
   } finally {
     testing.value = false
   }
@@ -1059,22 +2012,7 @@ const configsLoaded = reactive({
 const defaultMenu = ref('ai')
 
 // 生命周期
-onMounted(() => {
-  // 设置默认菜单
-  activeMenu.value = defaultMenu.value
-  console.log('初始加载菜单:', activeMenu.value)
-  
-  // 只加载当前菜单对应的配置
-  if (activeMenu.value === 'ai') {
-    loadAIConfig()
-  } else if (activeMenu.value === 'platforms') {
-    loadPlatformConfig()
-  } else if (activeMenu.value === 'system') {
-    loadSystemConfig()
-  } else if (activeMenu.value === 'security') {
-    loadSecurityConfig()
-  }
-})
+// 移除重复的 mounted 加载逻辑，统一在下方的 mounted 中处理
 
 // 监听菜单变化，根据需要加载对应配置
 watch(activeMenu, (newMenu, oldMenu) => {
@@ -1090,16 +2028,106 @@ const loadAIConfig = async () => {
     console.log('AI配置接口返回:', aiConfigResponse)
 
     if (aiConfigResponse && aiConfigResponse.data) {
-      // 优先处理统一配置返回的config_value（字符串JSON）
-      if (aiConfigResponse.data.config_value) {
+      // 处理新的多AI配置格式
+      if (aiConfigResponse.data.models && Array.isArray(aiConfigResponse.data.models)) {
+        // 直接使用多AI配置格式
+        aiModels.models = aiConfigResponse.data.models.map(model => ({
+          id: model.id || `model_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          name: model.name || `${model.provider} 模型`,
+          provider: model.provider || 'openai',
+          model_name: model.model || model.model_name || 'gpt-3.5-turbo',
+          api_key: model.apiKey || model.api_key || '',
+          api_endpoint: model.apiEndpoint || model.api_endpoint || '',
+          max_tokens: model.maxTokens || model.max_tokens || 2000,
+          temperature: model.temperature || 0.7,
+          timeout: model.timeout || 30,
+          enabled: model.enabled !== undefined ? model.enabled : true,
+          is_default: model.isDefault || model.is_default || false,
+          priority: model.priority || 1
+        }))
+        
+        // 设置默认模型ID
+        const defaultModel = aiModels.models.find(model => model.is_default)
+        if (defaultModel) {
+          aiModels.default_model_id = defaultModel.id
+        } else if (aiConfigResponse.data.default_model_id) {
+          aiModels.default_model_id = aiConfigResponse.data.default_model_id
+        }
+        
+        // 设置回退配置
+        aiModels.enable_fallback = aiConfigResponse.data.enable_fallback !== undefined ? aiConfigResponse.data.enable_fallback : true
+        aiModels.fallback_order = aiConfigResponse.data.fallback_order || []
+        
+        configsLoaded.ai = true
+        console.log('加载多AI配置成功:', aiModels)
+      } 
+      // 兼容旧版本单一配置格式
+      else if (aiConfigResponse.data.config_value) {
         try {
           const configObj = JSON.parse(aiConfigResponse.data.config_value)
-          Object.keys(configObj).forEach(key => {
-            if (configObj[key] !== null && configObj[key] !== undefined) {
-              aiConfig[key] = configObj[key]
+          console.log('解析config_value成功:', configObj)
+          
+          // 检查是否是新的多模型配置格式
+          if (configObj.models && Array.isArray(configObj.models)) {
+            // 直接使用多AI配置格式
+            aiModels.models = configObj.models.map(model => ({
+              id: model.id || `model_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+              name: model.name || `${model.provider} 模型`,
+              provider: model.provider || 'openai',
+              model_name: model.model || model.model_name || 'gpt-3.5-turbo',
+              api_key: model.apiKey || model.api_key || '',
+              api_endpoint: model.apiEndpoint || model.api_endpoint || '',
+              max_tokens: model.maxTokens || model.max_tokens || 2000,
+              temperature: model.temperature || 0.7,
+              timeout: model.timeout || 30,
+              enabled: model.enabled !== undefined ? model.enabled : true,
+              is_default: model.isDefault || model.is_default || false,
+              priority: model.priority || 1
+            }))
+            
+            // 设置默认模型ID
+            aiModels.default_model_id = configObj.default_model_id || null
+            aiModels.enable_fallback = configObj.enable_fallback !== undefined ? configObj.enable_fallback : true
+            aiModels.fallback_order = configObj.fallback_order || []
+            
+            console.log('从config_value加载多AI配置成功:', aiModels)
+          } else {
+            // 处理旧版本单一配置格式
+            Object.keys(configObj).forEach(key => {
+              if (configObj[key] !== null && configObj[key] !== undefined) {
+                aiConfig[key] = configObj[key]
+              }
+            })
+            
+            // 将旧配置转换为新的多模型格式
+            if (aiConfig.provider && aiConfig.apiKey) {
+              const convertedModelId = `${aiConfig.provider}_default_${Date.now()}`
+              aiModels.models = [{
+                id: convertedModelId,
+                name: `${aiConfig.provider} 默认配置`,
+                provider: aiConfig.provider,
+                model_name: aiConfig.defaultModel || 'gpt-3.5-turbo',
+                api_key: aiConfig.apiKey,
+                api_endpoint: aiConfig.apiEndpoint || '',
+                max_tokens: aiConfig.maxTokens || 2000,
+                temperature: aiConfig.temperature || 0.7,
+                timeout: aiConfig.timeout || 30,
+                enabled: true,
+                is_default: true,
+                priority: 1
+              }]
+              aiModels.default_model_id = convertedModelId
+              
+              // 自动保存转换后的配置，避免重复转换
+              console.log('检测到旧版本配置，自动转换并保存为新格式')
+              nextTick(() => {
+                saveAIModels()
+              })
             }
-          })
+          }
+          
           configsLoaded.ai = true
+          console.log('加载并转换旧版AI配置成功:', aiConfig, aiModels)
         } catch (parseError) {
           console.error('解析AI配置JSON失败:', parseError)
           // 静默处理，不弹错误
@@ -1112,12 +2140,46 @@ const loadAIConfig = async () => {
             aiConfig[key] = val
           }
         })
+        
+        // 将直接键值配置转换为新的多模型格式
+        if (aiConfig.provider && aiConfig.apiKey) {
+          aiModels.models = [{
+            id: 'direct_model',
+            name: `${aiConfig.provider} 默认配置`,
+            provider: aiConfig.provider,
+            model_name: aiConfig.defaultModel || 'gpt-3.5-turbo',
+            api_key: aiConfig.apiKey,
+            api_endpoint: aiConfig.apiEndpoint || '',
+            max_tokens: aiConfig.maxTokens || 2000,
+            temperature: aiConfig.temperature || 0.7,
+            timeout: aiConfig.timeout || 30,
+            enabled: true,
+            is_default: true,
+            priority: 1
+          }]
+          aiModels.default_model_id = 'direct_model'
+        }
+        
         configsLoaded.ai = true
+        console.log('加载并转换直接键值AI配置成功:', aiConfig, aiModels)
       }
+    } else {
+      // 如果没有配置数据，初始化为空的多模型配置
+      aiModels.models = []
+      aiModels.default_model_id = null
+      aiModels.enable_fallback = true
+      aiModels.fallback_order = []
+      configsLoaded.ai = true
+      console.log('初始化空的AI配置')
     }
   } catch (error) {
     console.error('加载AI配置失败:', error)
     // 静默处理，不弹错误
+    // 初始化为空配置
+    aiModels.models = []
+    aiModels.default_model_id = null
+    aiModels.enable_fallback = true
+    aiModels.fallback_order = []
   }
 }
 
@@ -1245,7 +2307,13 @@ onMounted(() => {
     // 使用延迟加载，避免可能的重复调用
     setTimeout(() => {
       if (activeMenu.value === 'ai' && !configsLoaded.ai) {
-        loadAIConfig()
+        // 优先加载多模型配置
+        loadAIModels().then(() => {
+          // 如果尚未加载到模型（例如首次迁移旧配置），再尝试加载旧版AI配置
+          if (!aiModels.models || aiModels.models.length === 0) {
+            loadAIConfig()
+          }
+        })
       } else if (activeMenu.value === 'platforms' && !configsLoaded.platform) {
         loadPlatformConfig()
       } else if (activeMenu.value === 'system' && !configsLoaded.system) {
@@ -1376,6 +2444,308 @@ onMounted(() => {
   line-height: 1.5;
 }
 
+/* 设置提示文本 */
+.setting-tip {
+  margin-top: 4px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* 测试连接提示 */
+.test-tip {
+  margin-left: 10px;
+  color: #f56c6c;
+  font-size: 12px;
+}
+
+/* 模型弹窗样式 */
+.model-dialog {
+  --el-dialog-border-radius: 12px;
+}
+
+.model-dialog .dialog-content {
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 0 4px;
+}
+
+.model-dialog .form-section {
+  margin-bottom: 32px;
+  padding: 20px;
+  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+  border-radius: 12px;
+  border: 1px solid #e4e7ed;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s ease;
+}
+
+.model-dialog .form-section:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+.model-dialog .section-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #e4e7ed;
+}
+
+.model-dialog .section-icon {
+  margin-right: 8px;
+  color: #409eff;
+  font-size: 18px;
+}
+
+.model-dialog .section-title {
+  margin: 0;
+  color: #303133;
+  font-size: 16px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.model-dialog .el-form-item {
+  margin-bottom: 20px;
+}
+
+.model-dialog .form-tip {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #f0f9ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  color: #1e40af;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.model-dialog .form-tip .el-icon {
+  margin-right: 6px;
+  font-size: 14px;
+}
+
+/* 服务商选项样式 */
+.provider-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.provider-desc {
+  color: #909399;
+  font-size: 12px;
+}
+
+/* 模型选项样式 */
+.model-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-name {
+  font-weight: 500;
+}
+
+.model-desc {
+  color: #909399;
+  font-size: 12px;
+}
+
+/* 连接测试区域 */
+.test-connection-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e4e7ed;
+}
+
+.test-status {
+  flex: 1;
+}
+
+.test-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.test-tip.error {
+  color: #f56c6c;
+}
+
+.test-tip.success {
+  color: #67c23a;
+}
+
+/* 参数控制样式 */
+.parameter-control {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 高级设置布局优化：顶置标签与更宽松的间距 */
+.model-dialog .form-section.top-labels .el-form-item__label {
+  float: none;
+  display: block;
+  width: 100% !important;
+  padding: 0 0 6px;
+  line-height: 20px;
+}
+
+.model-dialog .form-section.top-labels .el-form-item {
+  margin-bottom: 16px;
+}
+
+.model-dialog .form-section .checkbox-group {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.model-dialog .form-section .parameter-control {
+  gap: 8px;
+}
+
+.parameter-slider {
+  padding: 0 8px;
+}
+
+/* 优先级控制样式 */
+.priority-control {
+  position: relative;
+}
+
+.priority-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 0 8px;
+}
+
+.priority-label {
+  font-size: 12px;
+  color: #909399;
+  font-weight: 500;
+}
+
+.priority-label.low {
+  color: #f56c6c;
+}
+
+.priority-label.medium {
+  color: #e6a23c;
+}
+
+.priority-label.high {
+  color: #67c23a;
+}
+
+/* 复选框组样式 */
+.checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+/* 对话框底部样式 */
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 0 0 0;
+  border-top: 1px solid #e4e7ed;
+}
+
+.dialog-footer .el-button {
+  min-width: 100px;
+}
+
+/* 数字输入框控制样式 */
+.number-input-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.number-input-controls .el-input-number {
+  flex: 1;
+}
+.input-unit {
+  color: #909399;
+  font-size: 14px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+/* 设置提示文本 */
+.setting-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.setting-tip .el-icon {
+  font-size: 14px;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .model-dialog {
+    width: 95% !important;
+    margin: 0 auto;
+  }
+  
+  .model-dialog .dialog-content {
+    max-height: 60vh;
+  }
+  
+  .model-dialog .form-section {
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  
+  .test-connection-section {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  
+  .checkbox-group {
+    gap: 8px;
+  }
+  
+  .dialog-footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .dialog-footer .el-button {
+    width: 100%;
+  }
+}
+
 /* 保留原有样式以兼容 */
 .timeout-controls {
   display: flex;
@@ -1461,6 +2831,183 @@ onMounted(() => {
   
   .settings-menu .el-menu-item {
     flex-shrink: 0;
+  }
+  
+  /* 模型对话框移动端优化 */
+  .model-dialog {
+    --el-dialog-width: 95vw;
+    --el-dialog-margin-top: 5vh;
+  }
+  
+  .model-dialog .dialog-content {
+    max-height: 80vh;
+    padding: 0 2px;
+  }
+  
+  .model-dialog .form-section {
+    margin-bottom: 20px;
+    padding: 16px;
+  }
+  
+  .model-dialog .section-header {
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+  }
+  
+  .model-dialog .section-title {
+    font-size: 14px;
+  }
+  
+  .model-dialog .el-form-item {
+    margin-bottom: 16px;
+  }
+  
+  .model-dialog .el-form-item__label {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  
+  .model-dialog .form-tip {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  
+  /* 表单控件移动端优化 */
+  .parameter-controls {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .parameter-controls .el-col {
+    width: 100% !important;
+  }
+  
+  .number-input-controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  
+  .number-input-controls .el-input-number {
+    width: 100%;
+  }
+  
+  .input-unit {
+    font-size: 12px;
+  }
+  
+  /* 滑块控件优化 */
+  .slider-controls {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .slider-controls .el-slider {
+    margin: 8px 0;
+  }
+  
+  /* 优先级标签优化 */
+  .priority-labels {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  
+  .priority-labels .priority-label {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  
+  /* 复选框组优化 */
+  .checkbox-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .checkbox-item {
+    width: 100%;
+  }
+  
+  .checkbox-item .el-checkbox__label {
+    font-size: 14px;
+  }
+  
+  /* 对话框底部按钮优化 */
+  .dialog-footer {
+    padding: 16px 20px;
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .dialog-footer .el-button {
+    width: 100%;
+    height: 44px;
+    font-size: 16px;
+  }
+  
+  /* 连接测试区域优化 */
+  .connection-test {
+    text-align: center;
+  }
+  
+  .connection-test .el-button {
+    width: 100%;
+    height: 44px;
+  }
+  
+  /* 模型列表移动端优化 */
+  .model-list .el-table {
+    font-size: 12px;
+  }
+  
+  .model-list .el-table th,
+  .model-list .el-table td {
+    padding: 8px 4px;
+  }
+  
+  .action-buttons {
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .action-buttons .el-button {
+    width: 100%;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+
+/* 超小屏幕优化 (手机竖屏) */
+@media (max-width: 480px) {
+  .settings {
+    padding: 8px;
+  }
+  
+  .model-dialog {
+    --el-dialog-width: 98vw;
+    --el-dialog-margin-top: 2vh;
+  }
+  
+  .model-dialog .dialog-content {
+    max-height: 85vh;
+  }
+  
+  .model-dialog .form-section {
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  
+  .model-dialog .section-title {
+    font-size: 13px;
+  }
+  
+  .model-dialog .el-form-item__label {
+    font-size: 13px;
+  }
+  
+  .dialog-footer .el-button {
+    height: 48px;
+    font-size: 15px;
   }
 }
 </style>

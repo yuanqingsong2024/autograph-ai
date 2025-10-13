@@ -29,27 +29,40 @@ Base = declarative_base()
 engine = create_engine(DATABASE_URL, echo=False, connect_args={"check_same_thread": False} if DATABASE_URL.startswith('sqlite') else {})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Redis连接配置
-REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
-REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
-REDIS_DB = int(os.getenv('REDIS_DB', 0))
-REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', None)
+# Redis配置（支持启用开关与统一参数命名）
+# 启用开关：优先 REDIS_ENABLE，其次 REDIS_ENABLED，默认启用
+REDIS_ENABLED = os.getenv('REDIS_ENABLE', os.getenv('REDIS_ENABLED', 'true')).lower() == 'true'
+# 主机与端口
+REDIS_HOST = os.getenv('REDIS_HOST', '101.43.140.188')
+REDIS_PORT = int(os.getenv('REDIS_PORT', '6379'))
+# 数据库编号：优先 REDIS_DB_NAME，其次 REDIS_DB，默认 12
+REDIS_DB = int(os.getenv('REDIS_DB_NAME', os.getenv('REDIS_DB', '12')))
+# 用户与密码
+REDIS_USERNAME = os.getenv('REDIS_USER', os.getenv('REDIS_USERNAME', ''))
+REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', 'QingYuan2025.')
 
-# Redis连接实例
-try:
-    redis_client = redis.Redis(
-        host=REDIS_HOST,
-        port=REDIS_PORT,
-        db=REDIS_DB,
-        password=REDIS_PASSWORD,
-        decode_responses=True,
-        socket_timeout=5,
-        socket_connect_timeout=5
-    )
-    # 测试连接
-    redis_client.ping()
-    REDIS_AVAILABLE = True
-except (redis.ConnectionError, redis.TimeoutError, Exception):
+# Redis连接（根据开关启用，连接失败不阻塞服务）
+if REDIS_ENABLED:
+    try:
+        # username 为空字符串时改为 None，避免 Redis ACL 误用
+        username_arg = REDIS_USERNAME if REDIS_USERNAME else None
+        redis_client = redis.Redis(
+            host=REDIS_HOST,
+            port=REDIS_PORT,
+            db=REDIS_DB,
+            username=username_arg,
+            password=REDIS_PASSWORD if REDIS_PASSWORD else None,
+            decode_responses=True,
+            socket_timeout=5,
+            socket_connect_timeout=5
+        )
+        # 测试连接
+        redis_client.ping()
+        REDIS_AVAILABLE = True
+    except (redis.ConnectionError, redis.TimeoutError, Exception):
+        redis_client = None
+        REDIS_AVAILABLE = False
+else:
     redis_client = None
     REDIS_AVAILABLE = False
 

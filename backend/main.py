@@ -49,11 +49,11 @@ app.include_router(data_collection.router, prefix="/api/data-collection", tags=[
 app.include_router(ai_generation.router, prefix="/api/ai-generation", tags=["AI生成"])
 app.include_router(publishing.router, prefix="/api/publishing", tags=["内容发布"])
 # 使用新的统一配置API路由
-app.include_router(unified_config.router, prefix="/api/config", tags=["统一配置管理"])
-# 保留旧路由以保持兼容性
-app.include_router(config.router, prefix="/api/config", tags=["系统配置"])
+app.include_router(unified_config.router, prefix="/api", tags=["统一配置管理"])
+# 保留旧路由以保持兼容性，使用不同的前缀避免冲突
+app.include_router(config.router, prefix="/api/legacy-config", tags=["系统配置"])
 app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
-app.include_router(notification.router, tags=["通知消息"])
+app.include_router(notification.router, prefix="/api", tags=["通知消息"])
 app.include_router(statistics.router, tags=["用户统计"])
 app.include_router(file_storage.router, prefix="/api", tags=["文件存储"])
 

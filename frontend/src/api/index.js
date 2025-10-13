@@ -223,19 +223,22 @@ const api = {
     health: () => service.get('/config/health'),
     
     // 获取配置列表
-    getList: (params) => service.get('/config/configs', { params }),
+    getList: (params) => service.get('/configs', { params }),
     
-    // 获取指定配置
-    get: (configType) => service.get(`/config/configs/${configType}`),
+    // 获取指定类型的配置
+    get: (configType) => service.get(`/configs/${configType}`),
     
     // 创建/更新配置
-    save: (params) => service.post('/config/configs', params),
-
-    // 按类型保存配置（例如 ai、platform 等）
-    saveByType: (configType, params) => service.post(`/config/configs/${configType}`, params),
+    save: (params) => service.post('/configs', params),
+    
+    // 按类型保存配置
+    saveByType: (configType, params) => service.post(`/configs/${configType}`, params),
+    
+    // 测试配置
+    test: (configType) => (params) => service.post(`/configs/${configType}/test`, params),
     
     // 删除配置
-    delete: (configType) => service.delete(`/config/configs/${configType}`),
+    delete: (configType) => service.delete(`/configs/${configType}`),
     
     // 获取系统信息
     getSystemInfo: () => service.get('/config/system-info'),

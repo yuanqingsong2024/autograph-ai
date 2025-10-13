@@ -415,18 +415,14 @@ onMounted(() => {
   // 获取用户通知
   fetchUserNotifications()
   
-  // 获取用户统计数据
+  // 获取用户统计数据（仅在挂载时获取一次，不开启轮询刷新）
   fetchUserStats()
-  
-  // 设置定时刷新统计数据（每分钟刷新一次）
-  const statsInterval = setInterval(fetchUserStats, 60000)
   
   // 监听全屏变化事件
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   
-  // 组件卸载时清除定时器和事件监听
+  // 组件卸载时清除事件监听
   onUnmounted(() => {
-    clearInterval(statsInterval)
     document.removeEventListener('fullscreenchange', handleFullscreenChange)
   })
 })
@@ -469,13 +465,10 @@ onMounted(() => {
     })
   }
   
-  // 定时刷新通知消息和用户统计数据（每分钟）
-  const notificationTimer = setInterval(fetchUserNotifications, 60000)
-  const statsTimer = setInterval(fetchUserStats, 60000)
-  
+  // 移除通知与统计的定时轮询，改为仅挂载时获取一次
+  // 如需再次刷新可在交互事件中手动调用 fetchUserNotifications / fetchUserStats
   onUnmounted(() => {
-    clearInterval(notificationTimer)
-    clearInterval(statsTimer)
+    // 无需清理定时器
   })
 })
 
