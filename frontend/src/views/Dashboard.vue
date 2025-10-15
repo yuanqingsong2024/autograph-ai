@@ -5,6 +5,11 @@
       <p class="page-description">系统概览与数据统计</p>
     </div>
     
+    <!-- 工作流程指示器 - 暂时隐藏，因为没有实际统计数据 -->
+    <!-- <div class="workflow-section">
+      <WorkflowIndicator ref="workflowIndicatorRef" />
+    </div> -->
+    
     <!-- 统计卡片 -->
     <div class="stats-grid">
       <el-card class="stats-card" shadow="hover">
@@ -17,7 +22,7 @@
             <div class="stats-label">采集数据</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              {{ (stats.dataGrowth || 0) >= 0 ? '+' : '' }}{{ stats.dataGrowth || 0 }}%
+              {{ (stats.dataGrowth || 0) >= 0 ? '+' : '' }}{{ (stats.dataGrowth || 0).toFixed(2) }}%
             </div>
           </div>
         </div>
@@ -33,7 +38,7 @@
             <div class="stats-label">生成内容</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              {{ (stats.contentGrowth || 0) >= 0 ? '+' : '' }}{{ stats.contentGrowth || 0 }}%
+              {{ (stats.contentGrowth || 0) >= 0 ? '+' : '' }}{{ (stats.contentGrowth || 0).toFixed(2) }}%
             </div>
           </div>
         </div>
@@ -49,7 +54,7 @@
             <div class="stats-label">发布内容</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              {{ (stats.publishGrowth || 0) >= 0 ? '+' : '' }}{{ stats.publishGrowth || 0 }}%
+              {{ (stats.publishGrowth || 0) >= 0 ? '+' : '' }}{{ (stats.publishGrowth || 0).toFixed(2) }}%
             </div>
           </div>
         </div>
@@ -65,7 +70,7 @@
             <div class="stats-label">成功率</div>
             <div class="stats-change positive">
               <el-icon><ArrowUp /></el-icon>
-              {{ (stats.rateGrowth || 0) >= 0 ? '+' : '' }}{{ stats.rateGrowth || 0 }}%
+              {{ (stats.rateGrowth || 0) >= 0 ? '+' : '' }}{{ (stats.rateGrowth || 0).toFixed(2) }}%
             </div>
           </div>
         </div>
@@ -199,6 +204,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { formatDate, formatNumber, formatPercentage } from '@/utils'
 import api from '@/api'
+import WorkflowIndicator from '@/components/WorkflowIndicator.vue'
 import {
   Collection,
   MagicStick,
@@ -210,6 +216,9 @@ import {
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
+
+// 工作流程指示器引用
+const workflowIndicatorRef = ref()
 
 // 图表引用
 const trendChartRef = ref()
@@ -275,13 +284,10 @@ const loadStats = async () => {
   try {
     // 获取数据采集统计
     try {
-      // 从localStorage获取当前用户信息
-      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
-      
       const dataCollectionResponse = await api.dataCollection.getList({ 
         page: 1, 
-        size: 1,
-        user_id: userInfo.id // 添加用户ID参数实现租户隔离
+        size: 1
+        // 不需要手动传递user_id，后端会从token中获取
       })
       console.log('数据采集响应:', dataCollectionResponse)
       stats.totalCollectedData = dataCollectionResponse?.data?.total || 0
@@ -292,13 +298,10 @@ const loadStats = async () => {
     
     // 获取AI生成内容统计
     try {
-      // 从localStorage获取当前用户信息
-      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
-      
       const aiGenerationResponse = await api.aiGeneration.getList({ 
         page: 1, 
-        size: 1,
-        user_id: userInfo.id // 添加用户ID参数实现租户隔离
+        size: 1
+        // 不需要手动传递user_id，后端会从token中获取
       })
       console.log('AI生成响应:', aiGenerationResponse)
       stats.totalGeneratedContent = aiGenerationResponse?.data?.total || 0
@@ -378,19 +381,47 @@ const refreshActivities = async () => {
 
 // 快速操作导航
 const goToDataCollection = () => {
-  router.push('/data-collection')
+  console.log('点击了数据采集按钮')
+  console.log('router对象:', router)
+  try {
+    router.push('/data-collection')
+    console.log('导航到数据采集页面成功')
+  } catch (error) {
+    console.error('导航失败:', error)
+  }
 }
 
 const goToAiGeneration = () => {
-  router.push('/ai-generation')
+  console.log('点击了AI生成按钮')
+  console.log('router对象:', router)
+  try {
+    router.push('/ai-generation')
+    console.log('导航到AI生成页面成功')
+  } catch (error) {
+    console.error('导航失败:', error)
+  }
 }
 
 const goToPublishing = () => {
-  router.push('/publishing')
+  console.log('点击了内容发布按钮')
+  console.log('router对象:', router)
+  try {
+    router.push('/publishing')
+    console.log('导航到发布页面成功')
+  } catch (error) {
+    console.error('导航失败:', error)
+  }
 }
 
 const goToSettings = () => {
-  router.push('/settings')
+  console.log('点击了系统设置按钮')
+  console.log('router对象:', router)
+  try {
+    router.push('/settings')
+    console.log('导航到设置页面成功')
+  } catch (error) {
+    console.error('导航失败:', error)
+  }
 }
 
 onMounted(() => {
@@ -426,6 +457,10 @@ onMounted(() => {
       color: #d1d5db;
     }
   }
+}
+
+.workflow-section {
+  margin-bottom: 24px;
 }
 
 .stats-grid {

@@ -90,11 +90,11 @@ export const useAuthStore = defineStore('auth', () => {
       // 获取用户信息
       await getCurrentUser()
 
-      ElMessage.success('登录成功！')
+      // ElMessage.success('登录成功！') // 移除重复的成功提示，让调用方处理
       return true
     } catch (error) {
       console.error('设置认证信息失败:', error)
-      ElMessage.error('登录失败: ' + (error.message || '未知错误'))
+      // ElMessage.error('登录失败: ' + (error.message || '未知错误')) // 移除重复的错误提示，让调用方处理
       return false
     }
   }

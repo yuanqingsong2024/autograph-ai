@@ -33,11 +33,11 @@
             label-width="100px"
           >
             <el-form-item label="用户名" prop="username">
-              <el-input v-model="profileForm.username" />
+              <el-input v-model="profileForm.username" aria-label="用户名" autocomplete="username" />
             </el-form-item>
             
             <el-form-item label="邮箱" prop="email">
-              <el-input v-model="profileForm.email" disabled />
+              <el-input v-model="profileForm.email" disabled aria-label="邮箱地址" />
             </el-form-item>
             
             <el-form-item>
@@ -71,6 +71,8 @@
             v-model="passwordForm.currentPassword" 
             type="password" 
             show-password 
+            aria-label="当前密码"
+            autocomplete="current-password"
           />
         </el-form-item>
         
@@ -79,6 +81,8 @@
             v-model="passwordForm.newPassword" 
             type="password" 
             show-password 
+            aria-label="新密码"
+            autocomplete="new-password"
           />
         </el-form-item>
         
@@ -87,6 +91,8 @@
             v-model="passwordForm.confirmPassword" 
             type="password" 
             show-password 
+            aria-label="确认新密码"
+            autocomplete="new-password"
           />
         </el-form-item>
       </el-form>
@@ -166,7 +172,7 @@ const saveProfile = async () => {
     ElMessage.success('个人资料更新成功')
   } catch (error) {
     console.error('保存失败:', error)
-    ElMessage.error('保存失败')
+    // ElMessage.error('保存失败') // 移除重复的错误提示，让API拦截器处理
   }
 }
 
@@ -192,7 +198,7 @@ const changePassword = async () => {
     }
   } catch (error) {
     console.error('修改密码失败:', error)
-    ElMessage.error('修改密码失败')
+    // ElMessage.error('修改密码失败') // 移除重复的错误提示，让API拦截器处理
   }
 }
 

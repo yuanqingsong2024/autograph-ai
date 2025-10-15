@@ -151,6 +151,7 @@ class CollectedData(Base):
     __tablename__ = 'collected_data'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
+    code = Column(String(50), unique=True, nullable=False)  # 添加编码字段
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     title = Column(String(500), nullable=False)
     content = Column(Text)
@@ -158,6 +159,7 @@ class CollectedData(Base):
     url = Column(String(1000))
     engagement = Column(Integer, default=0)
     keywords = Column(Text)
+    status = Column(String(20), default='success')  # 添加状态字段
     collected_at = Column(DateTime, default=func.now())
     created_at = Column(DateTime, default=func.now())
     

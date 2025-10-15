@@ -13,6 +13,8 @@
 
 import json
 import os
+import random
+import string
 from datetime import datetime
 from typing import List, Dict, Optional, Any
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey
@@ -72,6 +74,7 @@ class CollectedData(Base):
     __tablename__ = 'collected_data'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
+    code = Column(String, unique=True, nullable=False)  # 生成的唯一编码
     title = Column(String, nullable=False)
     content = Column(Text)
     platform = Column(String)
@@ -157,6 +160,29 @@ def init_database():
         print(f"❌ 数据库初始化失败: {e}")
         raise
 
+# ==================== 工具函数 ====================
+
+def generate_unique_code(prefix: str = 'DC', length: int = 8) -> str:
+    """生成唯一编码
+    
+    Args:
+        prefix: 编码前缀，默认为'DC'（Data Collection）
+        length: 随机部分长度，默认为8
+        
+    Returns:
+        格式为 {prefix}{YYYYMMDD}{随机字符串} 的唯一编码
+    """
+    # 获取当前日期
+    date_str = datetime.now().strftime('%Y%m%d')
+    
+    # 生成随机字符串（数字和大写字母）
+    random_str = ''.join(random.choices(string.ascii_uppercase + string.digits, k=length))
+    
+    # 组合编码
+    code = f"{prefix}{date_str}{random_str}"
+    
+    return code
+
 # ==================== 采集数据管理 ====================
 
 def save_collected_data(data_list: List[Dict]) -> bool:
@@ -168,7 +194,11 @@ def save_collected_data(data_list: List[Dict]) -> bool:
     
     try:
         for data in data_list:
+            # 生成唯一编码
+            code = generate_unique_code('DC')  # DC = Data Collection
+            
             collected_data = CollectedData(
+                code=code,
                 title=data.get('title', ''),
                 content=data.get('content', ''),
                 platform=data.get('platform', ''),
@@ -212,6 +242,7 @@ def get_collected_data(platform: Optional[str] = None,
         for row in rows:
             data = {
                 'id': row.id,
+                'code': getattr(row, 'code', f'DC{datetime.now().strftime("%Y%m%d")}{str(row.id).zfill(6)}'),  # 兼容旧数据
                 'title': row.title,
                 'content': row.content,
                 'platform': row.platform,

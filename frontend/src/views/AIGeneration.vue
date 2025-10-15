@@ -5,6 +5,78 @@
       <p>使用AI技术生成高质量的内容</p>
     </div>
 
+    <!-- 数据源选择 -->
+    <el-card class="data-source-card" shadow="hover" style="margin-bottom: 20px;">
+      <template #header>
+        <div class="card-header">
+          <span>数据源选择</span>
+          <el-button @click="refreshDataSources" :loading="dataSourceLoading">
+            <el-icon><Refresh /></el-icon>
+            刷新数据源
+          </el-button>
+        </div>
+      </template>
+
+      <el-form-item label="选择数据源" prop="sourceDataIds">
+        <el-select 
+          v-model="generateForm.sourceDataIds" 
+          multiple 
+          placeholder="请选择要基于的采集数据" 
+          style="width: 100%"
+          :loading="dataSourceLoading"
+        >
+          <el-option
+            v-for="data in availableDataSources"
+            :key="data.id"
+            :label="data.title"
+            :value="data.id"
+          >
+            <div class="data-source-option">
+              <div class="data-title">{{ data.title }}</div>
+              <div class="data-meta">
+                <el-tag size="small" type="info">{{ data.platform }}</el-tag>
+                <span class="data-engagement">{{ data.engagement }}互动</span>
+                <span class="data-time">{{ formatDate(data.collected_at) }}</span>
+              </div>
+            </div>
+          </el-option>
+        </el-select>
+      </el-form-item>
+
+      <div v-if="generateForm.sourceDataIds && generateForm.sourceDataIds.length > 0" class="selected-sources">
+        <h4>已选择的数据源：</h4>
+        <div class="source-preview">
+          <el-card 
+            v-for="sourceId in generateForm.sourceDataIds" 
+            :key="sourceId" 
+            class="source-card"
+            shadow="hover"
+          >
+            <template #header>
+              <div class="source-header">
+                <span>{{ getDataSourceById(sourceId)?.title }}</span>
+                <el-button 
+                  type="danger" 
+                  size="small" 
+                  @click="removeDataSource(sourceId)"
+                  circle
+                >
+                  <el-icon><Close /></el-icon>
+                </el-button>
+              </div>
+            </template>
+            <div class="source-content">
+              <p>{{ truncateText(getDataSourceById(sourceId)?.content, 200) }}</p>
+              <div class="source-meta">
+                <el-tag size="small">{{ getDataSourceById(sourceId)?.platform }}</el-tag>
+                <span>{{ getDataSourceById(sourceId)?.engagement }}互动</span>
+              </div>
+            </div>
+          </el-card>
+        </div>
+      </div>
+    </el-card>
+
     <!-- 生成配置 -->
     <el-card class="config-card" shadow="hover">
       <template #header>
@@ -78,15 +150,17 @@
             placeholder="请输入主题关键词，多个关键词用逗号分隔"
             type="textarea"
             :rows="2"
+            aria-label="主题关键词"
           />
         </el-form-item>
 
         <el-form-item label="内容要求" prop="requirements">
           <el-input
             v-model="generateForm.requirements"
-            placeholder="请输入具体的内容要求和描述"
+            placeholder="请输入具体的内容要求和风格偏好"
             type="textarea"
-            :rows="3"
+            :rows="4"
+            aria-label="内容要求"
           />
         </el-form-item>
 
@@ -226,6 +300,13 @@
 
       <el-table :data="filteredHistory" v-loading="historyLoading" stripe :table-layout="'auto'">
         <el-table-column prop="title" label="标题" :min-width="120" show-overflow-tooltip />
+        <el-table-column prop="content" label="内容预览" :min-width="200" show-overflow-tooltip>
+          <template #default="{ row }">
+            <div class="content-preview-cell">
+              {{ truncateText(row.content?.replace(/<[^>]*>/g, '') || '', 100) }}
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="contentType" label="类型" width="90">
           <template #default="{ row }">
             <el-tag size="small">{{ getContentTypeLabel(row.contentType) }}</el-tag>
@@ -328,7 +409,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { MagicStick, Refresh, Download, CopyDocument, Search } from '@element-plus/icons-vue'
+import { MagicStick, Refresh, Download, CopyDocument, Search, Close, View, Edit, Delete } from '@element-plus/icons-vue'
 import { formatDate, copyToClipboard, downloadFile } from '@/utils'
 import { message, confirm } from '@/utils/message'
 import api from '@/api'
@@ -337,6 +418,7 @@ import api from '@/api'
 const generating = ref(false)
 const optimizing = ref(false)
 const historyLoading = ref(false)
+const dataSourceLoading = ref(false)
 const generateProgress = ref(0)
 const generateStatus = ref('')
 const generateProgressText = ref('')
@@ -344,6 +426,9 @@ const generatedContent = ref(null)
 const contentDialogVisible = ref(false)
 const selectedContent = ref(null)
 const searchKeyword = ref('')
+
+// 数据源相关
+const availableDataSources = ref([])
 
 // 表单数据
 const generateForm = reactive({
@@ -355,7 +440,8 @@ const generateForm = reactive({
   requirements: '',
   includeImages: false,
   includeTags: true,
-  seoOptimized: true
+  seoOptimized: true,
+  sourceDataIds: [] // 添加数据源ID数组
 })
 
 // 表单验证规则
@@ -365,7 +451,14 @@ const generateRules = {
   targetPlatform: [{ required: true, message: '请选择目标平台', trigger: 'change' }],
   wordCount: [{ required: true, message: '请输入字数要求', trigger: 'blur' }],
   keywords: [{ required: true, message: '请输入主题关键词', trigger: 'blur' }],
-  requirements: [{ required: true, message: '请输入内容要求', trigger: 'blur' }]
+  requirements: [{ required: true, message: '请输入内容要求', trigger: 'blur' }],
+  sourceDataIds: [{ 
+    required: true, 
+    type: 'array', 
+    min: 1, 
+    message: '请至少选择一个数据源', 
+    trigger: 'change' 
+  }]
 }
 
 const generateFormRef = ref()
@@ -413,32 +506,7 @@ const platforms = ref([
 ])
 
 // 历史记录数据
-const historyData = ref([
-  {
-    id: 1,
-    title: '人工智能在医疗领域的应用前景',
-    contentType: 'article',
-    platform: 'wechat',
-    wordCount: 1200,
-    qualityScore: 92,
-    seoScore: 88,
-    content: '<p>人工智能技术正在revolutionizing医疗行业...</p>',
-    tags: ['人工智能', '医疗', '科技'],
-    createdAt: '2024-01-15 14:30:00'
-  },
-  {
-    id: 2,
-    title: '5G技术对未来生活的影响',
-    contentType: 'blog',
-    platform: 'zhihu',
-    wordCount: 800,
-    qualityScore: 85,
-    seoScore: 90,
-    content: '<p>5G技术的普及将带来前所未有的变革...</p>',
-    tags: ['5G', '科技', '未来'],
-    createdAt: '2024-01-14 10:15:00'
-  }
-])
+const historyData = ref([])
 
 // 计算属性
 const filteredHistory = computed(() => {
@@ -479,37 +547,169 @@ const generateContent = async () => {
     generateProgress.value = 0
     generateStatus.value = ''
     
-    // 模拟生成进度
-    const progressSteps = [
-      { progress: 20, text: '分析关键词和要求...' },
-      { progress: 40, text: '生成内容大纲...' },
-      { progress: 60, text: '撰写内容正文...' },
-      { progress: 80, text: '优化内容质量...' },
-      { progress: 100, text: '生成完成！' }
-    ]
-    
-    for (const step of progressSteps) {
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      generateProgress.value = step.progress
-      generateProgressText.value = step.text
+    // 调用真实的AI生成API
+    try {
+      const response = await api.aiGeneration.generateContent({
+        source_data_ids: generateForm.sourceDataIds || [], // 修正字段名
+        content_type: generateForm.contentType, // 修正字段名
+        style: generateForm.writingStyle, // 修正字段名
+        platform: generateForm.targetPlatform,
+        additional_requirements: generateForm.requirements // 修正字段名
+      })
+      
+      if (response && response.data) {
+        generatedContent.value = {
+          title: response.data.title || '生成的内容',
+          content: response.data.content || '',
+          wordCount: response.data.wordCount || 0,
+          qualityScore: response.data.qualityScore || 0,
+          seoScore: response.data.seoScore || 0,
+          tags: response.data.tags || []
+        }
+        
+        ElMessage.success('内容生成成功！')
+        
+        // 刷新历史记录
+        await refreshHistory()
+      } else {
+        throw new Error('生成响应格式错误')
+      }
+    } catch (apiError) {
+      console.error('API生成失败:', apiError)
+      
+      // 如果API调用失败，显示错误信息
+      ElMessage.error('内容生成失败: ' + (apiError.response?.data?.message || apiError.message || '未知错误'))
+      
+      // 可选：提供模拟数据作为后备方案
+      generatedContent.value = {
+        title: `${generateForm.keywords.split(',')[0]}相关内容`,
+        content: `<p>抱歉，AI生成服务暂时不可用。这是一个示例内容。</p><p>${generateForm.requirements}</p>`,
+        wordCount: generateForm.wordCount,
+        qualityScore: 0,
+        seoScore: 0,
+        tags: generateForm.includeTags ? generateForm.keywords.split(',').map(k => k.trim()) : []
+      }
     }
     
-    // 模拟生成结果
-    generatedContent.value = {
-      title: `${generateForm.keywords.split(',')[0]}相关内容`,
-      content: `<p>这是根据您的要求生成的${generateForm.contentType}内容...</p><p>${generateForm.requirements}</p>`,
-      wordCount: generateForm.wordCount,
-      qualityScore: Math.floor(Math.random() * 20) + 80,
-      seoScore: Math.floor(Math.random() * 20) + 75,
-      tags: generateForm.includeTags ? generateForm.keywords.split(',').map(k => k.trim()) : []
-    }
-    
-    ElMessage.success('内容生成成功！')
   } catch (error) {
-        message.error('生成失败: ' + (error.response?.data?.message || error.message))
-      } finally {
+    console.error('生成内容失败:', error)
+    ElMessage.error('生成失败: ' + (error.response?.data?.message || error.message))
+  } finally {
     generating.value = false
   }
+}
+
+// 数据源相关方法
+const refreshDataSources = async () => {
+  dataSourceLoading.value = true
+  try {
+    // 调用API获取当前用户的采集数据
+    const response = await api.dataCollection.getList({
+      page: 1,
+      size: 100
+      // 不需要手动传递user_id，后端会从token中获取
+    })
+    
+    if (response && response.data && response.data.items) {
+      availableDataSources.value = response.data.items.map(item => ({
+        id: item.id,
+        title: item.title || '未命名数据',
+        content: item.content || '',
+        platform: item.platform || 'unknown',
+        engagement: item.engagement || 0,
+        collected_at: item.collected_at || new Date().toISOString(),
+        keywords: item.keywords || []
+      }))
+      
+      // 添加数据状态反馈
+      if (availableDataSources.value.length === 0) {
+        ElMessage.info('暂无可用数据源，请先进行数据采集')
+      } else {
+        ElMessage.success(`成功加载 ${availableDataSources.value.length} 个数据源`)
+      }
+    } else if (response && response.items) {
+      // 兼容新的响应格式
+      availableDataSources.value = response.items.map(item => ({
+        id: item.id,
+        title: item.title || '未命名数据',
+        content: item.content || '',
+        platform: item.platform || 'unknown',
+        engagement: item.engagement || 0,
+        collected_at: item.collected_at || new Date().toISOString(),
+        keywords: item.keywords || []
+      }))
+      
+      // 添加数据状态反馈
+      if (availableDataSources.value.length === 0) {
+        ElMessage.info('暂无可用数据源，请先进行数据采集')
+      } else {
+        ElMessage.success(`成功加载 ${availableDataSources.value.length} 个数据源`)
+      }
+    } else {
+      availableDataSources.value = []
+      ElMessage.warning('数据格式异常，请联系管理员')
+    }
+  } catch (error) {
+    console.error('获取数据源失败:', error)
+    
+    // 提供更详细的错误信息
+    let errorMessage = '获取数据源失败'
+    if (error.response) {
+      if (error.response.status === 401) {
+        errorMessage = '登录已过期，请重新登录'
+      } else if (error.response.status === 403) {
+        errorMessage = '没有权限访问数据'
+      } else if (error.response.data?.detail) {
+        errorMessage = error.response.data.detail
+      }
+    } else if (error.request) {
+      errorMessage = '网络连接失败，请检查网络设置'
+    }
+    
+    ElMessage.error(errorMessage)
+    
+    // 提供一些模拟数据作为后备
+    availableDataSources.value = [
+      {
+        id: 1,
+        title: '人工智能发展趋势分析',
+        content: '人工智能技术正在快速发展，在各个领域都有广泛应用...',
+        platform: 'zhihu',
+        engagement: 1250,
+        collected_at: '2024-01-15T10:30:00Z',
+        keywords: ['人工智能', 'AI', '技术发展']
+      },
+      {
+        id: 2,
+        title: '5G技术应用前景',
+        content: '5G技术的普及将带来革命性的变化，影响各行各业...',
+        platform: 'wechat',
+        engagement: 890,
+        collected_at: '2024-01-14T15:20:00Z',
+        keywords: ['5G', '通信技术', '未来']
+      }
+    ]
+  } finally {
+    dataSourceLoading.value = false
+  }
+}
+
+const getDataSourceById = (id) => {
+  return availableDataSources.value.find(source => source.id === id)
+}
+
+const removeDataSource = (sourceId) => {
+  const index = generateForm.sourceDataIds.indexOf(sourceId)
+  if (index > -1) {
+    generateForm.sourceDataIds.splice(index, 1)
+    ElMessage.success('已移除数据源')
+  }
+}
+
+const truncateText = (text, maxLength) => {
+  if (!text) return ''
+  if (text.length <= maxLength) return text
+  return text.substring(0, maxLength) + '...'
 }
 
 const optimizeContent = async () => {
@@ -556,14 +756,11 @@ const copyContent = (content = generatedContent.value) => {
 const refreshHistory = async () => {
   historyLoading.value = true
   try {
-    // 从localStorage获取当前用户信息
-    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
-    
     // 调用API获取当前用户的AI生成历史
     const response = await api.aiGeneration.getList({
       page: 1,
-      size: 100,
-      user_id: userInfo.id // 添加用户ID参数实现租户隔离
+      size: 100
+      // 不需要手动传递user_id，后端会从token中获取
     })
     
     if (response && response.data && response.data.items) {
@@ -694,6 +891,8 @@ onMounted(() => {
   pagination.total = historyData.value.length
   // 加载历史记录
   refreshHistory()
+  // 加载数据源
+  refreshDataSources()
 })
 </script>
 
@@ -837,6 +1036,88 @@ onMounted(() => {
   font-weight: 600;
 }
 
+/* 数据源选择样式 */
+.data-source-card {
+  margin-bottom: 20px;
+}
+
+.data-source-option {
+  width: 100%;
+}
+
+.data-title {
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 4px;
+}
+
+.data-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.data-engagement {
+  color: #67C23A;
+}
+
+.data-time {
+  color: #909399;
+}
+
+.selected-sources {
+  margin-top: 20px;
+}
+
+.selected-sources h4 {
+  margin: 0 0 15px 0;
+  color: #303133;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.source-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 15px;
+}
+
+.source-card {
+  border: 1px solid #EBEEF5;
+}
+
+.source-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: #303133;
+}
+
+.source-content p {
+  margin: 0 0 10px 0;
+  line-height: 1.5;
+  color: #606266;
+  font-size: 14px;
+}
+
+.source-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #909399;
+}
+
+/* 内容预览样式 */
+.content-preview-cell {
+  line-height: 1.4;
+  color: #606266;
+  font-size: 13px;
+}
+
 @media (max-width: 768px) {
   .ai-generation {
     padding: 10px;
@@ -852,6 +1133,10 @@ onMounted(() => {
   
   .header-actions {
     flex-wrap: wrap;
+  }
+  
+  .source-preview {
+    grid-template-columns: 1fr;
   }
 }
 </style>

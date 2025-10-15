@@ -10,7 +10,7 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from core.database import get_db, get_async_db, User
+from backend.core.database import get_db, get_async_db, User
 from models.schemas import UserLogin, LoginResponse, UserResponse, UserRegister
 from middleware.auth_middleware import get_current_user
 import httpx

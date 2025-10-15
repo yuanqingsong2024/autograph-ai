@@ -5,6 +5,10 @@ import { useAppStore } from '@/stores/app'
 import router from '@/router'
 import { apiConfig } from '@/config/api'
 
+// 全局认证状态管理
+let isLoggingOut = false // 防止重复登出
+let authErrorShown = false // 防止重复显示认证错误
+
 // 创建axios实例
 const service = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -65,15 +69,35 @@ service.interceptors.response.use(
     appStore.setGlobalLoading(false)
     
     let message = '网络错误'
+    let shouldShowMessage = true // 控制是否显示错误消息
     
     if (error.response) {
       const { status, data } = error.response
       
       switch (status) {
         case 401:
-          message = '未授权，请重新登录'
-          userStore.logout()
-          router.push('/login')
+          // 处理认证失败，确保只提示一次
+          if (!isLoggingOut && !authErrorShown) {
+            authErrorShown = true
+            isLoggingOut = true
+            
+            message = '登录已过期，请重新登录'
+            ElMessage.error(message)
+            
+            // 执行登出操作
+            userStore.logout().finally(() => {
+              // 跳转到登录页面
+              router.push('/login')
+              
+              // 重置状态，允许下次认证失败时再次提示
+              setTimeout(() => {
+                isLoggingOut = false
+                authErrorShown = false
+              }, 1000) // 1秒后重置状态
+            })
+          }
+          // 如果已经在处理认证失败，不再显示错误消息
+          shouldShowMessage = false
           break
         case 403:
           message = '拒绝访问'
@@ -81,11 +105,27 @@ service.interceptors.response.use(
         case 404:
           message = '请求的资源不存在'
           break
+        case 422:
+          // Pydantic验证错误，提取详细错误信息
+          if (data?.detail && Array.isArray(data.detail)) {
+            const errorMessages = data.detail.map(err => {
+              if (err.type === 'missing') {
+                return `字段 ${err.loc?.join('.') || '未知'} 缺失`
+              }
+              return err.msg || '验证错误'
+            })
+            message = `数据验证失败: ${errorMessages.join(', ')}`
+          } else if (data?.detail) {
+            message = `数据验证失败: ${data.detail}`
+          } else {
+            message = '数据验证失败'
+          }
+          break
         case 500:
           message = '服务器内部错误'
           break
         default:
-          message = data?.message || `请求失败 (${status})`
+          message = data?.message || data?.detail || `请求失败 (${status})`
       }
     } else if (error.code === 'ECONNABORTED') {
       message = '请求超时'
@@ -93,7 +133,11 @@ service.interceptors.response.use(
       message = '网络连接失败'
     }
     
-    ElMessage.error(message)
+    // 只有在需要显示消息时才显示
+    if (shouldShowMessage) {
+      ElMessage.error(message)
+    }
+    
     console.error('响应错误:', error)
     return Promise.reject(error)
   }
@@ -107,7 +151,16 @@ const api = {
     health: () => service.get('/data-collection/health'),
     
     // 执行数据采集
-    collect: (params) => service.post('/data-collection/collect', params),
+    collect: (params) => {
+      // 转换前端参数格式为后端期望的格式
+      const backendParams = {
+        platforms: params.platforms || ['weibo'], // 支持多平台
+        keywords: params.keywords ? params.keywords.split(',').map(k => k.trim()).filter(k => k) : [], // 将字符串转为数组
+        max_count: params.count || 20, // 重命名为max_count
+        date_range: params.dateRange || null // 可选的日期范围
+      }
+      return service.post('/data-collection/collect', backendParams)
+    },
     
     // 获取采集数据列表
     getList: (params) => service.get('/data-collection/list', { params }),

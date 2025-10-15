@@ -28,7 +28,19 @@ from typing import List, Dict, Optional, Tuple
 import re
 from dataclasses import dataclass
 import hashlib
-from ..core.database import cache_content, get_cached_content, REDIS_AVAILABLE
+try:
+    from ..core.database import cache_content, get_cached_content, REDIS_AVAILABLE
+except ImportError:
+    # 如果相对导入失败，尝试绝对导入或使用默认值
+    try:
+        from modules.core.database import cache_content, get_cached_content, REDIS_AVAILABLE
+    except ImportError:
+        # 如果都失败，定义默认函数
+        def cache_content(*args, **kwargs):
+            pass
+        def get_cached_content(*args, **kwargs):
+            return None
+        REDIS_AVAILABLE = False
 
 @dataclass
 class GenerationConfig:

@@ -19,7 +19,12 @@
 
       <el-form :model="publishForm" :rules="publishRules" ref="publishFormRef" label-width="120px">
         <el-form-item label="选择内容" prop="contentId">
-          <el-select v-model="publishForm.contentId" placeholder="请选择要发布的内容" style="width: 100%">
+          <el-select 
+            v-model="publishForm.contentId" 
+            placeholder="请选择要发布的内容" 
+            style="width: 100%"
+            @change="onContentSelect"
+          >
             <el-option
               v-for="content in availableContents"
               :key="content.id"
@@ -27,8 +32,13 @@
               :value="content.id"
             >
               <div class="content-option">
-                <span class="content-title">{{ content.title }}</span>
-                <span class="content-meta">{{ content.wordCount }}字 | {{ formatDate(content.createdAt) }}</span>
+                <div class="content-title">{{ content.title }}</div>
+                <div class="content-meta">
+                  <el-tag size="small" type="info">{{ getContentTypeLabel(content.contentType) }}</el-tag>
+                  <el-tag size="small" type="success">{{ getPlatformLabel(content.platform) }}</el-tag>
+                  <span class="meta-text">{{ content.wordCount }}字</span>
+                  <span class="meta-text">{{ formatDate(content.createdAt) }}</span>
+                </div>
               </div>
             </el-option>
           </el-select>
@@ -290,7 +300,6 @@
         
         <div class="detail-content">
           <el-descriptions title="发布信息" :column="2" border>
-            <el-descriptions-item label="内容ID">{{ selectedRecord.contentId }}</el-descriptions-item>
             <el-descriptions-item label="发布平台">{{ getPlatformLabel(selectedRecord.platform) }}</el-descriptions-item>
             <el-descriptions-item label="发布状态">
               <el-tag :type="getStatusType(selectedRecord.status)">{{ getStatusLabel(selectedRecord.status) }}</el-tag>
@@ -334,6 +343,53 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 完整内容预览对话框 -->
+    <el-dialog 
+      v-model="contentPreviewDialogVisible" 
+      title="完整内容预览" 
+      width="80%" 
+      top="5vh"
+      :close-on-click-modal="false"
+    >
+      <div v-if="fullContentData" class="full-content-preview">
+        <div class="content-header">
+          <h2>{{ fullContentData.title }}</h2>
+          <div class="content-meta">
+            <el-tag size="small">{{ getContentTypeLabel(fullContentData.contentType) }}</el-tag>
+            <el-tag size="small" type="success">{{ getPlatformLabel(fullContentData.platform) }}</el-tag>
+            <span class="meta-item">{{ fullContentData.wordCount }}字</span>
+            <span class="meta-item">质量评分: {{ fullContentData.qualityScore || 'N/A' }}/100</span>
+            <span class="meta-item">{{ formatDate(fullContentData.createdAt) }}</span>
+          </div>
+        </div>
+        
+        <div class="content-body">
+          <div class="content-text" v-html="fullContentData.content"></div>
+        </div>
+        
+        <div v-if="fullContentData.tags && fullContentData.tags.length > 0" class="content-tags">
+          <h4>标签</h4>
+          <el-tag 
+            v-for="tag in fullContentData.tags" 
+            :key="tag" 
+            class="tag-item"
+          >
+            {{ tag }}
+          </el-tag>
+        </div>
+        
+        <div v-if="fullContentData.summary" class="content-summary">
+          <h4>摘要</h4>
+          <p>{{ fullContentData.summary }}</p>
+        </div>
+      </div>
+      
+      <template #footer>
+        <el-button @click="contentPreviewDialogVisible = false">关闭</el-button>
+        <el-button type="primary" @click="editContent">编辑内容</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -350,6 +406,9 @@ const historyLoading = ref(false)
 const detailDialogVisible = ref(false)
 const selectedRecord = ref(null)
 const searchKeyword = ref('')
+const selectedContentPreview = ref(null) // 选中内容的预览数据
+const contentPreviewDialogVisible = ref(false) // 完整内容预览对话框
+const fullContentData = ref(null) // 完整内容数据
 
 // 表单数据
 const publishForm = reactive({
@@ -483,12 +542,12 @@ const publishContent = async () => {
         platform.message = '发布失败'
       })
       
-      ElMessage.error('发布失败：' + (error.response?.data?.detail || error.message))
+      // ElMessage.error('发布失败：' + (error.response?.data?.detail || error.message)) // 移除重复的错误提示，让API拦截器处理
     }
     
   } catch (error) {
     console.error('表单验证失败:', error)
-    ElMessage.error('请检查表单输入')
+    // ElMessage.error('请检查表单输入') // 移除重复的错误提示，让API拦截器处理
   } finally {
     publishing.value = false
     setTimeout(() => {
@@ -585,16 +644,9 @@ const deletePublishRecord = async (record) => {
   }
 }
 
-const handleSizeChange = async (size) => {
-  pagination.pageSize = size
-  pagination.currentPage = 1
-  await refreshHistory()
-}
 
-const handleCurrentChange = async (page) => {
-  pagination.currentPage = page
-  await refreshHistory()
-}
+
+
 
 // 辅助方法
 const getPlatformLabel = (value) => {
@@ -605,6 +657,18 @@ const getPlatformLabel = (value) => {
 const getPlatformIcon = (value) => {
   const platform = availablePlatforms.value.find(p => p.value === value)
   return platform ? platform.icon : 'Platform'
+}
+
+const getContentTypeLabel = (value) => {
+  const types = {
+    'article': '文章',
+    'social': '社交媒体',
+    'video': '视频脚本',
+    'product': '产品描述',
+    'news': '新闻',
+    'blog': '博客'
+  }
+  return types[value] || value
 }
 
 const getStatusType = (status) => {
@@ -623,6 +687,66 @@ const getStatusLabel = (status) => {
     case 'pending': return '进行中'
     default: return '未知'
   }
+}
+
+// 内容选择和预览方法
+const onContentSelect = async (contentId) => {
+  if (!contentId) {
+    selectedContentPreview.value = null
+    return
+  }
+  
+  try {
+    // 从可用内容中找到选中的内容
+    const content = availableContents.value.find(c => c.id === contentId)
+    if (content) {
+      selectedContentPreview.value = content
+    }
+  } catch (error) {
+    console.error('获取内容预览失败:', error)
+    ElMessage.error('获取内容预览失败')
+  }
+}
+
+const truncateText = (text, maxLength = 200) => {
+  if (!text) return ''
+  if (text.length <= maxLength) return text
+  return text.substring(0, maxLength) + '...'
+}
+
+const viewFullContent = async () => {
+  if (!selectedContentPreview.value) return
+  
+  try {
+    // 获取完整内容数据
+    const response = await api.aiGeneration.getContent(selectedContentPreview.value.id)
+    fullContentData.value = response.data
+    contentPreviewDialogVisible.value = true
+  } catch (error) {
+    console.error('获取完整内容失败:', error)
+    ElMessage.error('获取完整内容失败')
+  }
+}
+
+const editContent = () => {
+  if (!selectedContentPreview.value) return
+  
+  // 跳转到AI生成页面进行编辑
+  this.$router.push({
+    name: 'AIGeneration',
+    query: { editId: selectedContentPreview.value.id }
+  })
+}
+
+const handleSizeChange = async (size) => {
+  pagination.pageSize = size
+  pagination.currentPage = 1
+  await refreshHistory()
+}
+
+const handleCurrentChange = async (page) => {
+  pagination.currentPage = page
+  await refreshHistory()
 }
 
 // 生命周期
@@ -735,153 +859,166 @@ onMounted(async () => {
 .content-title {
   font-weight: 500;
   color: #303133;
+  font-size: 14px;
 }
 
 .content-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-text {
   font-size: 12px;
   color: #909399;
 }
 
-.platform-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* 内容预览卡片样式 */
+.content-preview-card {
+  margin-top: 10px;
+  border: 1px solid #e4e7ed;
 }
 
-.platform-icon {
-  font-size: 16px;
-}
-
-.platform-icon.wechat {
-  color: #07c160;
-}
-
-.platform-icon.weibo {
-  color: #e6162d;
-}
-
-.platform-icon.zhihu {
-  color: #0084ff;
-}
-
-.platform-icon.toutiao {
-  color: #ff6600;
-}
-
-.platform-icon.xiaohongshu {
-  color: #ff2442;
-}
-
-.platform-icon.douyin {
-  color: #000000;
-}
-
-.progress-content {
-  padding: 20px;
-}
-
-.platform-progress {
-  display: flex;
-  align-items: center;
-  gap: 15px;
+.preview-header {
   margin-bottom: 15px;
-  padding: 10px;
-  background: #f8f9fa;
-  border-radius: 8px;
 }
 
-.platform-info {
+.preview-header h4 {
+  margin: 0 0 8px 0;
+  color: #303133;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.preview-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 120px;
-}
-
-.platform-name {
-  font-weight: 500;
-}
-
-.progress-text {
-  min-width: 80px;
-  font-size: 14px;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
   color: #606266;
 }
 
-.stats-row {
-  margin-bottom: 20px;
+.preview-content {
+  margin-bottom: 15px;
 }
 
-.stat-card {
-  text-align: center;
-}
-
-.filter-bar {
-  margin-bottom: 20px;
-  padding: 20px;
+.content-excerpt {
+  padding: 12px;
   background: #f8f9fa;
-  border-radius: 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #606266;
+  margin-bottom: 10px;
 }
 
-.platform-cell {
+.preview-tags {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-.text-muted {
-  color: #c0c4cc;
+.tags-label {
+  font-size: 13px;
+  color: #909399;
+  font-weight: 500;
 }
 
-.pagination-wrapper {
-  margin-top: 20px;
-  text-align: center;
+.tag-item {
+  margin-right: 6px;
+  margin-bottom: 4px;
 }
 
-.publish-detail {
-  max-height: 60vh;
+.preview-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid #f0f0f0;
+}
+
+/* 完整内容预览对话框样式 */
+.full-content-preview {
+  max-height: 70vh;
   overflow-y: auto;
 }
 
-.detail-header {
+.full-content-preview .content-header {
   margin-bottom: 20px;
   padding-bottom: 15px;
   border-bottom: 1px solid #ebeef5;
 }
 
-.detail-header h3 {
+.full-content-preview .content-header h2 {
   margin: 0 0 10px 0;
   color: #303133;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
 }
 
-.detail-meta {
+.full-content-preview .content-meta {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
-.meta-item {
-  color: #909399;
-  font-size: 14px;
+.full-content-preview .meta-item {
+  font-size: 13px;
+  color: #606266;
 }
 
-.detail-content {
+.full-content-preview .content-body {
   margin-bottom: 20px;
 }
 
-.error-message,
-.platform-link {
-  margin-top: 20px;
+.full-content-preview .content-text {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #303133;
 }
 
-.error-message h4,
-.platform-link h4 {
+.full-content-preview .content-text :deep(h1),
+.full-content-preview .content-text :deep(h2),
+.full-content-preview .content-text :deep(h3) {
+  margin: 20px 0 10px 0;
+  color: #303133;
+}
+
+.full-content-preview .content-text :deep(p) {
+  margin: 10px 0;
+}
+
+.full-content-preview .content-text :deep(ul),
+.full-content-preview .content-text :deep(ol) {
+  margin: 10px 0;
+  padding-left: 20px;
+}
+
+.full-content-preview .content-tags,
+.full-content-preview .content-summary {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+.full-content-preview .content-tags h4,
+.full-content-preview .content-summary h4 {
   margin: 0 0 10px 0;
   color: #303133;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
+}
+
+.full-content-preview .content-summary p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #606266;
 }
 
 @media (max-width: 768px) {

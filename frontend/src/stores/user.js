@@ -265,7 +265,7 @@ export const useUserStore = defineStore('user', () => {
         syncStatus: loginStatus
       })
       
-      ElMessage.success('登录成功')
+      // ElMessage.success('登录成功') // 移除重复的成功提示，让调用方处理
       return { success: true, data: response.data }
       
     } catch (error) {
@@ -298,7 +298,7 @@ export const useUserStore = defineStore('user', () => {
         errorMessage = error.message
       }
       
-      ElMessage.error(errorMessage)
+      // ElMessage.error(errorMessage) // 移除重复的错误提示，让调用方处理
       return { success: false, error: errorMessage }
     }
   }

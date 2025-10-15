@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # 添加项目根目录到Python路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
-from core.database import get_db, get_async_db, UserConfig
+from backend.core.database import get_db, get_async_db, UserConfig
 from models.schemas import (
     BaseResponse, ErrorResponse,
     UserConfigCreate, UserConfigResponse, UserConfigList,

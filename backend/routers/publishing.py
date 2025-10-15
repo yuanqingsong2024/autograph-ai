@@ -17,7 +17,7 @@ from datetime import datetime
 # 添加项目根目录到Python路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
-from core.database import get_async_db, PublishRecord, GeneratedContent
+from backend.core.database import get_async_db, PublishRecord, GeneratedContent
 from models.schemas import (
     BaseResponse, ErrorResponse,
     PublishRecordCreate, PublishRecordResponse, PublishRecordList,
@@ -77,7 +77,7 @@ async def publish_content(
         # 获取要发布的内容（添加用户隔离）
         query = """
         SELECT id, title, content, content_type, created_at, updated_at
-        FROM generated_contents 
+        FROM generated_content 
         WHERE id = :content_id AND user_id = :user_id
         """
         result = await db.execute(text(query), {"content_id": request.content_id, "user_id": current_user["id"]})
@@ -153,7 +153,7 @@ async def batch_publish_content(
         # 获取要发布的内容（添加用户隔离）
         query = """
         SELECT id, title, content, content_type, created_at, updated_at
-        FROM generated_contents 
+        FROM generated_content 
         WHERE id = :content_id AND user_id = :user_id
         """
         result = await db.execute(text(query), {"content_id": request.content_id, "user_id": current_user["id"]})

@@ -7,7 +7,7 @@ from sqlalchemy import func, and_, text
 from typing import Dict, Any, Optional
 from datetime import datetime, timedelta
 
-from core.database import get_async_db
+from backend.core.database import get_async_db
 from middleware.auth_middleware import get_current_user_optional
 from models.schemas import NotificationResponse
 

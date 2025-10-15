@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
-from core.database import get_async_db
+from backend.core.database import get_async_db
 from middleware.auth_middleware import get_current_user
 
 # 配置日志

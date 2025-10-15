@@ -13,8 +13,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
-from core.database import get_async_db
-from core.minio_client import minio_client
+from backend.core.database import get_async_db
+from backend.core.minio_client import minio_client
 from models.schemas import BaseResponse
 from middleware.auth_middleware import get_current_user
 

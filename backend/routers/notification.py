@@ -10,7 +10,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text, desc
 
-from core.database import Notification, get_async_db
+from backend.core.database import Notification, get_async_db
 from models.schemas import NotificationCreate, NotificationResponse
 from middleware.auth_middleware import get_current_user, get_current_user_optional
 

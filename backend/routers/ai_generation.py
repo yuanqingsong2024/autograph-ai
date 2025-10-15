@@ -13,11 +13,13 @@ from sqlalchemy import text
 from typing import List, Optional, Dict, Any
 import sys
 import os
+import json
 
 # 添加项目根目录到Python路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
-from core.database import get_db, get_async_db, GeneratedContent, CollectedData
+from backend.core.database import get_db, get_async_db, GeneratedContent
+from modules.core.database import CollectedData
 from models.schemas import (
     BaseResponse, ErrorResponse,
     GeneratedContentCreate, GeneratedContentResponse, GeneratedContentList,
@@ -66,6 +68,12 @@ async def _load_ai_config(db: AsyncSession, user_id: str) -> Dict[str, Any]:
                 except Exception:
                     ai_config[key] = row.config_value
     except Exception:
+        # 若查询失败（例如表不存在或列不匹配），回滚事务以解除事务中断状态
+        try:
+            await db.rollback()
+        except Exception:
+            # 忽略回滚中的异常，保持默认配置
+            pass
         # 读取失败时保留默认配置
         pass
     return ai_config
@@ -126,20 +134,36 @@ async def generate_content(
         if not AIContentGenerator:
             raise HTTPException(status_code=500, detail="AI生成模块未正确加载")
         
-        # 验证源数据是否属于当前用户
-        query = text("""
-            SELECT id, title, content, source_url, collected_at 
+        # 验证源数据是否属于当前用户（使用 IN 动态占位符，避免 ANY 参数类型问题）
+        ids = request.source_data_ids or []
+        if not ids:
+            raise HTTPException(status_code=400, detail="请提供有效的源数据ID")
+
+        placeholders = ','.join([f":id_{i}" for i in range(len(ids))])
+        query_str = f"""
+            SELECT id, title, content, platform, url, collected_at
             FROM collected_data 
-            WHERE id = ANY(:source_data_ids) AND user_id = :user_id
-        """)
-        result = await db.execute(query, {
-            "source_data_ids": request.source_data_ids,
-            "user_id": current_user["id"]
-        })
-        source_data = result.fetchall()
+            WHERE id IN ({placeholders}) AND user_id = :user_id
+        """
+        params = {f"id_{i}": ids[i] for i in range(len(ids))}
+        params["user_id"] = current_user["id"]
+        result = await db.execute(text(query_str), params)
+        source_data_rows = result.fetchall()
         
-        if len(source_data) != len(request.source_data_ids):
+        if len(source_data_rows) != len(request.source_data_ids):
             raise HTTPException(status_code=403, detail="部分源数据不存在或无权访问")
+        
+        # 将Row对象转换为字典列表，解决JSON序列化问题（修正字段映射）
+        source_data = []
+        for row in source_data_rows:
+            source_data.append({
+                'id': row.id,
+                'title': row.title,
+                'content': row.content,
+                'platform': getattr(row, 'platform', None),
+                'source_url': getattr(row, 'url', None),
+                'collected_at': row.collected_at.isoformat() if getattr(row, 'collected_at', None) else None
+            })
         
         # 读取AI配置并实例化生成器
         ai_conf = await _load_ai_config(db, current_user["id"])
@@ -152,17 +176,12 @@ async def generate_content(
         # 准备生成配置
         config = GenerationConfig(
             content_type=request.content_type,
-            style=request.style,
-            platform=request.platform,
-            additional_requirements=request.additional_requirements
+            writing_style=request.style
         )
-        
-        # 合并源数据内容
-        source_content = "\n\n".join([data.content or data.title for data in source_data])
         
         # 生成内容
         result = generator.generate_content(
-            source_content=source_content,
+            source_data=source_data,
             config=config
         )
         

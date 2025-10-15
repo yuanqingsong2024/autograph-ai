@@ -60,6 +60,8 @@
                 placeholder="请输入用户名或邮箱"
                 prefix-icon="User"
                 clearable
+                aria-label="用户名或邮箱"
+                autocomplete="username"
               />
             </el-form-item>
 
@@ -71,6 +73,8 @@
                 prefix-icon="Lock"
                 show-password
                 @keyup.enter="handleLogin"
+                aria-label="密码"
+                autocomplete="current-password"
               />
             </el-form-item>
 
@@ -120,6 +124,8 @@
             v-model="forgotForm.email"
             placeholder="请输入注册邮箱"
             prefix-icon="Message"
+            aria-label="注册邮箱"
+            autocomplete="email"
           />
         </el-form-item>
       </el-form>
@@ -139,6 +145,8 @@
             v-model="registerForm.username"
             placeholder="请输入用户名"
             prefix-icon="User"
+            aria-label="注册用户名"
+            autocomplete="username"
           />
         </el-form-item>
         <el-form-item label="邮箱" prop="email">
@@ -146,6 +154,8 @@
             v-model="registerForm.email"
             placeholder="请输入邮箱"
             prefix-icon="Message"
+            aria-label="注册邮箱"
+            autocomplete="email"
           />
         </el-form-item>
         <el-form-item label="密码" prop="password">
@@ -155,6 +165,8 @@
             placeholder="请输入密码"
             prefix-icon="Lock"
             show-password
+            aria-label="注册密码"
+            autocomplete="new-password"
           />
         </el-form-item>
         <el-form-item label="确认密码" prop="confirmPassword">
@@ -164,6 +176,8 @@
             placeholder="请再次输入密码"
             prefix-icon="Lock"
             show-password
+            aria-label="确认密码"
+            autocomplete="new-password"
           />
         </el-form-item>
         <el-form-item>
@@ -410,31 +424,36 @@ const handleRegister = async () => {
     const response = await axios.post(apiConfig.auth.register, requestData)
     
     console.log('注册成功响应:', response.data)
+    // 注册成功，显示成功消息
     ElMessage.success('注册成功，请登录')
-    registerVisible.value = false
     
-    // 自动填充登录表单
-    loginForm.username = registerForm.username
-  } catch (error) {
-    console.error('=== 注册失败详情 ===')
-    console.error('完整错误对象:', error)
-    console.error('错误响应:', error.response)
-    console.error('错误响应数据:', error.response?.data)
-    console.error('错误状态码:', error.response?.status)
-    console.error('错误消息:', error.message)
+    // 切换到登录模式
+    isRegisterMode.value = false
     
-    let errorMessage = '注册失败，请重试'
-    if (error.response && error.response.data?.detail) {
-      errorMessage = error.response.data.detail
-      console.log('使用后端返回的错误消息:', errorMessage)
+    // 清空表单
+    registerForm.value = {
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: ''
     }
     
-    console.log('最终显示的错误消息:', errorMessage)
-    ElMessage.error(errorMessage)
-  } finally {
+    } catch (error) {
+    console.error('注册失败:', error)
+    
+    // 处理注册错误
+    let errorMessage = '注册失败，请重试'
+    if (error.response?.data?.detail) {
+      errorMessage = error.response.data.detail
+    } else if (error.message) {
+      errorMessage = error.message
+    }
+    
+    // ElMessage.error(errorMessage) // 移除重复的错误提示，让API拦截器处理
+    } finally {
     registerLoading.value = false
-  }
-}
+    }
+    }
 
 const showTerms = () => {
   ElMessageBox.alert(

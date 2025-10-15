@@ -79,7 +79,8 @@ export function suppressChromeExtensionErrors() {
     if (message.includes('runtime.lastError') || 
         message.includes('message port closed') ||
         message.includes('Extension context invalidated') ||
-        message.includes('Could not establish connection')) {
+        message.includes('Could not establish connection') ||
+        message.includes('Unchecked runtime.lastError')) {
       // 使用debug级别记录，不显示为错误
       console.debug('Chrome扩展错误已抑制:', ...args);
       return;
@@ -89,18 +90,77 @@ export function suppressChromeExtensionErrors() {
     originalConsoleError.apply(console, args);
   };
 
+  // 重写console.warn来过滤Chrome扩展警告
+  const originalConsoleWarn = console.warn;
+  console.warn = function(...args) {
+    const message = args.map(arg => {
+      if (arg === null) return 'null';
+      if (arg === undefined) return 'undefined';
+      if (typeof arg === 'object') {
+        try {
+          return JSON.stringify(arg);
+        } catch (e) {
+          return String(arg);
+        }
+      }
+      return String(arg);
+    }).join(' ');
+    
+    // 过滤掉Chrome扩展相关的警告消息
+    if (message.includes('runtime.lastError') || 
+        message.includes('message port closed') ||
+        message.includes('Extension context invalidated') ||
+        message.includes('Could not establish connection') ||
+        message.includes('Unchecked runtime.lastError')) {
+      console.debug('Chrome扩展警告已抑制:', ...args);
+      return;
+    }
+    
+    originalConsoleWarn.apply(console, args);
+  };
+
   // 监听并处理未捕获的Chrome扩展错误
   window.addEventListener('error', function(event) {
     if (event.message && (
         event.message.includes('runtime.lastError') ||
         event.message.includes('message port closed') ||
-        event.message.includes('Extension context invalidated')
+        event.message.includes('Extension context invalidated') ||
+        event.message.includes('Unchecked runtime.lastError')
     )) {
       console.debug('Chrome扩展全局错误已抑制:', event.message);
       event.preventDefault();
       event.stopPropagation();
+      return false;
     }
   }, true);
+
+  // 监听并处理未捕获的Promise拒绝
+  window.addEventListener('unhandledrejection', function(event) {
+    if (event.reason && event.reason.message && (
+        event.reason.message.includes('runtime.lastError') ||
+        event.reason.message.includes('message port closed') ||
+        event.reason.message.includes('Extension context invalidated') ||
+        event.reason.message.includes('Unchecked runtime.lastError')
+    )) {
+      console.debug('Chrome扩展Promise拒绝已抑制:', event.reason.message);
+      event.preventDefault();
+      return false;
+    }
+  });
+
+  // 定期清理Chrome runtime错误
+  if (typeof chrome !== 'undefined' && chrome.runtime) {
+    setInterval(() => {
+      try {
+        if (chrome.runtime.lastError) {
+          // 静默清理lastError
+          chrome.runtime.lastError = null;
+        }
+      } catch (e) {
+        // 忽略清理过程中的错误
+      }
+    }, 1000);
+  }
 
   console.log('Chrome扩展错误抑制器已激活');
 }

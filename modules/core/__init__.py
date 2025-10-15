@@ -8,11 +8,12 @@
 - 日志管理
 """
 
-from .enhanced_ai_system import (
-    EnhancedAISystem,
-    ContentGenerationRequest,
-    ContentGenerationResult
-)
+# 暂时注释掉enhanced_ai_system的导入，避免相对导入问题
+# from .enhanced_ai_system import (
+#     EnhancedAISystem,
+#     ContentGenerationRequest,
+#     ContentGenerationResult
+# )
 
 from .database import (
     CollectedData,
@@ -24,9 +25,9 @@ from .database import (
 )
 
 __all__ = [
-    "EnhancedAISystem",
-    "ContentGenerationRequest",
-    "ContentGenerationResult",
+    # "EnhancedAISystem",
+    # "ContentGenerationRequest", 
+    # "ContentGenerationResult",
     "CollectedData",
     "GeneratedContent",
     "PublishRecord",

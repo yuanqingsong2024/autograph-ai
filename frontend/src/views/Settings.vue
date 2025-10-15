@@ -292,6 +292,8 @@
                     placeholder="请输入API密钥"
                     show-password
                     clearable
+                    aria-label="API密钥"
+                    autocomplete="off"
                   />
                   <div class="form-tip">
                     <el-icon><Lock /></el-icon>
@@ -304,6 +306,8 @@
                     v-model="currentModel.api_endpoint"
                     placeholder="请输入API端点URL（可选）"
                     clearable
+                    aria-label="API端点URL"
+                    autocomplete="url"
                   />
                   <div class="form-tip" v-if="getDefaultEndpoint(currentModel.provider)">
                     <el-icon><InfoFilled /></el-icon>
@@ -1539,13 +1543,13 @@ const saveModel = async () => {
     console.error('保存模型失败:', error)
     
     // 详细的错误处理
-    if (error.response?.data?.message) {
-      ElMessage.error(`保存失败: ${error.response.data.message}`)
-    } else if (error.message) {
-      ElMessage.error(`保存失败: ${error.message}`)
-    } else {
-      ElMessage.error('保存失败，请检查配置')
-    }
+    // if (error.response?.data?.message) {
+    //   ElMessage.error(`保存失败: ${error.response.data.message}`)
+    // } else if (error.message) {
+    //   ElMessage.error(`保存失败: ${error.message}`)
+    // } else {
+    //   ElMessage.error('保存失败，请检查配置')
+    // }
   } finally {
     saving.value = false
   }
@@ -1616,7 +1620,7 @@ const saveAIModels = async () => {
     }
   } catch (error) {
     console.error('保存AI模型配置失败:', error)
-    ElMessage.error('保存失败，请检查配置')
+    // ElMessage.error('保存失败，请检查配置') // 移除重复的错误提示，让API拦截器处理
   } finally {
     saving.value = false
   }
@@ -1670,11 +1674,11 @@ const testSingleModel = async (modelId) => {
     }
   } catch (error) {
     console.error('模型测试失败:', error)
-    if (error.response && error.response.data) {
-      ElMessage.error(`${model.name}: ${error.response.data.detail || '测试失败'}`)
-    } else {
-      ElMessage.error(`${model.name}: 测试失败`)
-    }
+    // if (error.response && error.response.data) {
+    //   ElMessage.error(`${model.name}: ${error.response.data.detail || '测试失败'}`)
+    // } else {
+    //   ElMessage.error(`${model.name}: 测试失败`)
+    // }
   } finally {
     testingModels[modelId] = false
   }
@@ -1796,7 +1800,7 @@ const savePlatformConfig = async () => {
     }
   } catch (error) {
     console.error('保存失败:', error)
-    ElMessage.error('保存失败，请重试')
+    // ElMessage.error('保存失败，请重试') // 移除重复的错误提示，让API拦截器处理
   } finally {
     saving.value = false
   }
@@ -1854,7 +1858,7 @@ const saveDatabaseConfig = async () => {
     
     ElMessage.success('数据库配置保存成功')
   } catch (error) {
-    ElMessage.error('保存失败，请检查配置')
+    // ElMessage.error('保存失败，请检查配置') // 移除重复的错误提示，让API拦截器处理
   } finally {
     saving.value = false
   }
@@ -1866,7 +1870,7 @@ const testDatabaseConnection = async () => {
     await new Promise(resolve => setTimeout(resolve, 2000))
     ElMessage.success('数据库连接测试成功')
   } catch (error) {
-    ElMessage.error('数据库连接测试失败')
+    // ElMessage.error('数据库连接测试失败') // 移除重复的错误提示，让API拦截器处理
   } finally {
     testing.value = false
   }
@@ -1903,7 +1907,7 @@ const saveSystemConfig = async () => {
     }
   } catch (error) {
     console.error('保存失败:', error)
-    ElMessage.error('保存失败，请重试')
+    // ElMessage.error('保存失败，请重试') // 移除重复的错误提示，让API拦截器处理
   } finally {
     saving.value = false
   }
@@ -1923,7 +1927,7 @@ const saveSecurityConfig = async () => {
     }
   } catch (error) {
     console.error('保存失败:', error)
-    ElMessage.error('保存失败，请重试')
+    // ElMessage.error('保存失败，请重试') // 移除重复的错误提示，让API拦截器处理
   } finally {
     saving.value = false
   }

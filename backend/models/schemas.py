@@ -87,6 +87,7 @@ class CollectedDataCreate(BaseModel):
 class CollectedDataResponse(BaseModel):
     """采集数据响应模型"""
     id: int
+    code: str  # 添加编码字段
     user_id: int  # 添加用户ID字段
     title: str
     content: Optional[str]
@@ -94,6 +95,7 @@ class CollectedDataResponse(BaseModel):
     url: Optional[str]
     engagement: int
     keywords: Optional[str]
+    status: Optional[str] = Field(default="success", description="采集状态")  # 添加状态字段
     collected_at: datetime
     created_at: datetime
 
@@ -232,10 +234,10 @@ class AIGenerateRequest(BaseModel):
 # 数据采集请求模型
 class DataCollectionRequest(BaseModel):
     """数据采集请求模型"""
-    platform: str = Field(..., description="采集平台")
-    keywords: List[str] = Field(..., description="关键词列表")
-    max_count: int = Field(10, description="最大采集数量")
-    date_range: Optional[int] = Field(7, description="日期范围（天）")
+    platforms: List[str] = Field(..., description="采集平台列表")
+    keywords: List[str] = Field(default=[], description="关键词列表")
+    max_count: int = Field(default=50, description="最大采集数量")
+    date_range: Optional[str] = Field(default=None, description="日期范围")
 
 # 统计数据模型
 class ContentOptimizationRequest(BaseModel):
