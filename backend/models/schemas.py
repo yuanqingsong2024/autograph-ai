@@ -138,16 +138,32 @@ class GeneratedContentResponse(BaseModel):
     user_id: int  # 添加用户ID字段
     title: str
     content: str
-    summary: Optional[str]
-    tags: Optional[str]
-    platform: Optional[str]
-    content_type: Optional[str]
-    style: Optional[str]
-    status: str
-    source_data_ids: Optional[str]
-    word_count: int
-    created_at: datetime
-    updated_at: datetime
+    summary: Optional[str] = None
+    tags: Optional[str] = None
+    platform: Optional[str] = None
+    content_type: Optional[str] = None
+    style: Optional[str] = None
+    status: Optional[str] = None  # 改为可选，因为数据库中可能为NULL
+    source_data_ids: Optional[str] = None
+    
+    # 统计数据
+    word_count: Optional[int] = None
+    char_count: Optional[int] = None
+    sentence_count: Optional[int] = None
+    paragraph_count: Optional[int] = None
+    
+    # 评分数据
+    quality_score: Optional[float] = None
+    quality_details: Optional[Dict[str, Any]] = None
+    seo_score: Optional[float] = None
+    seo_details: Optional[Dict[str, Any]] = None
+    
+    # 关键词
+    keywords: Optional[List[str]] = None
+    extracted_keywords: Optional[List[str]] = None
+    
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -238,6 +254,35 @@ class DataCollectionRequest(BaseModel):
     keywords: List[str] = Field(default=[], description="关键词列表")
     max_count: int = Field(default=50, description="最大采集数量")
     date_range: Optional[str] = Field(default=None, description="日期范围")
+
+# 内容统计相关模型
+class ContentStatsRequest(BaseModel):
+    """内容统计请求模型"""
+    content: str = Field(..., description="内容文本")
+    title: Optional[str] = Field("", description="标题")
+    keywords: Optional[List[str]] = Field(default=[], description="关键词列表")
+
+class ContentStatsResponse(BaseModel):
+    """内容统计响应模型"""
+    word_count: int = Field(..., description="字数统计")
+    char_count: int = Field(..., description="字符数统计")
+    sentence_count: int = Field(..., description="句子数统计")
+    paragraph_count: int = Field(..., description="段落数统计")
+    quality_score: float = Field(..., description="质量评分")
+    quality_details: Dict[str, Any] = Field(..., description="质量评分详情")
+    seo_score: float = Field(..., description="SEO评分")
+    seo_details: Dict[str, Any] = Field(..., description="SEO评分详情")
+    basic_stats: Dict[str, Any] = Field(..., description="基础统计数据")
+
+class ContentSaveRequest(BaseModel):
+    """内容保存请求模型"""
+    title: str = Field(..., description="标题")
+    content: str = Field(..., description="内容")
+    content_type: Optional[str] = Field("article", description="内容类型")
+    target_platform: Optional[str] = Field(None, description="目标平台")
+    keywords: Optional[List[str]] = Field(default=[], description="关键词列表")
+    source_data_ids: Optional[List[int]] = Field(default=[], description="源数据ID列表")
+    generation_params: Optional[Dict[str, Any]] = Field(default={}, description="生成参数")
 
 # 统计数据模型
 class ContentOptimizationRequest(BaseModel):

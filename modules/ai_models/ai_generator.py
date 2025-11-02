@@ -63,23 +63,87 @@ class AIContentGenerator:
         初始化AI内容生成器
         
         Args:
-            api_key: OpenAI API密钥
+            api_key: AI API密钥
             base_url: API基础URL（可选，用于使用其他兼容的API服务）
-            model_name: 模型名称（用于选择具体模型，默认从环境变量或gpt-3.5-turbo）
+            model_name: 模型名称（用于选择具体模型）
         """
-        self.api_key = api_key or os.getenv('OPENAI_API_KEY')
-        self.base_url = base_url or os.getenv('OPENAI_BASE_URL')
-        self.model_name = model_name or os.getenv('OPENAI_MODEL') or 'gpt-3.5-turbo'
+        self.api_key = api_key
+        self.base_url = base_url
+        self.model_name = model_name or 'gpt-3.5-turbo'
+        
+        # 🎯 关键修复：支持多种AI提供商
+        # 根据模型名称或base_url判断AI提供商
+        self.provider = self._detect_provider()
+        
+        # 如果没有提供API密钥，尝试从环境变量获取
+        if not self.api_key:
+            self.api_key = self._get_api_key_from_env()
         
         if not self.api_key:
-            print("⚠️ 未设置OpenAI API密钥，将使用模拟生成模式")
+            print(f"⚠️ 未设置{self.provider} API密钥，将使用模拟生成模式")
             self.mock_mode = True
+            self.client = None
         else:
+            print(f"✅ 使用{self.provider}模型: {self.model_name}")
             self.mock_mode = False
-            # 配置OpenAI客户端
+            # 配置API客户端
+            self._configure_api_client()
+    
+    def _detect_provider(self) -> str:
+        """检测AI提供商"""
+        if self.base_url:
+            if 'deepseek' in self.base_url.lower():
+                return 'DeepSeek'
+            elif 'anthropic' in self.base_url.lower() or 'claude' in self.base_url.lower():
+                return 'Claude'
+            elif 'openai' in self.base_url.lower():
+                return 'OpenAI'
+        
+        if self.model_name:
+            if 'deepseek' in self.model_name.lower():
+                return 'DeepSeek'
+            elif 'claude' in self.model_name.lower():
+                return 'Claude'
+            elif 'gpt' in self.model_name.lower():
+                return 'OpenAI'
+        
+        return 'OpenAI'  # 默认
+    
+    def _get_api_key_from_env(self) -> str:
+        """从环境变量获取API密钥"""
+        if self.provider == 'DeepSeek':
+            return os.getenv('DEEPSEEK_API_KEY')
+        elif self.provider == 'Claude':
+            return os.getenv('CLAUDE_API_KEY')
+        else:
+            return os.getenv('OPENAI_API_KEY')
+    
+    def _configure_api_client(self):
+        """配置API客户端"""
+        if self.provider in ['OpenAI', 'DeepSeek']:
+            # 🎯 关键修复：使用新版OpenAI客户端
+            from openai import OpenAI
+            
+            # 创建OpenAI客户端实例
             if self.base_url:
-                openai.api_base = self.base_url
-            openai.api_key = self.api_key
+                self.client = OpenAI(
+                    api_key=self.api_key,
+                    base_url=self.base_url
+                )
+            else:
+                self.client = OpenAI(api_key=self.api_key)
+                
+        elif self.provider == 'Claude':
+            # Claude使用不同的客户端，这里暂时使用OpenAI兼容模式
+            from openai import OpenAI
+            
+            if self.base_url:
+                self.client = OpenAI(
+                    api_key=self.api_key,
+                    base_url=self.base_url
+                )
+            else:
+                self.client = OpenAI(api_key=self.api_key)
         
         # 预定义的写作风格模板
         self.style_templates = {
@@ -129,7 +193,7 @@ class AIContentGenerator:
             # 构建标题生成提示
             prompt = self._build_title_prompt(source_content, config)
             
-            response = openai.ChatCompletion.create(
+            response = self.client.chat.completions.create(
                 model=self.model_name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的内容创作助手，擅长创作吸引人的标题。"},
@@ -177,7 +241,7 @@ class AIContentGenerator:
                 # 构建内容生成提示
                 prompt = self._build_content_prompt(source_data, config)
                 
-                response = openai.ChatCompletion.create(
+                response = self.client.chat.completions.create(
                     model=self.model_name,
                     messages=[
                         {"role": "system", "content": self._get_system_prompt(config)},
@@ -235,7 +299,7 @@ class AIContentGenerator:
             
             prompt = optimization_prompts.get(optimization_type, optimization_prompts["润色"])
             
-            response = openai.ChatCompletion.create(
+            response = self.client.chat.completions.create(
                 model=self.model_name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的内容编辑，擅长优化和改进文本内容。"},
@@ -264,7 +328,7 @@ class AIContentGenerator:
         try:
             prompt = f"请为以下内容生成一个{max_length}字以内的摘要，突出主要观点：\n\n{content}"
             
-            response = openai.ChatCompletion.create(
+            response = self.client.chat.completions.create(
                 model=self.model_name,
                 messages=[
                     {"role": "system", "content": "你是一个专业的内容摘要专家。"},
@@ -394,39 +458,305 @@ class AIContentGenerator:
             return random.choice(mock_titles)
     
     def _generate_mock_content(self, source_data: List[Dict], config: GenerationConfig) -> Dict:
-        """生成模拟内容"""
-        mock_content = f"""随着科技的快速发展，人工智能技术正在深刻改变着我们的生活和工作方式。从智能手机到自动驾驶汽车，从语音助手到智能推荐系统，AI技术的应用已经渗透到社会的各个角落。
-
-在{config.writing_style}的视角下，我们可以看到这一技术革命带来的深远影响。对于{config.target_audience}而言，理解和适应这些变化显得尤为重要。
-
-首先，人工智能在提高效率方面表现出色。通过自动化处理重复性任务，AI技术释放了人力资源，让人们能够专注于更具创造性的工作。这种转变不仅提高了生产力，也为个人职业发展开辟了新的道路。
-
-其次，AI技术在决策支持方面发挥着重要作用。通过分析大量数据，人工智能系统能够识别模式、预测趋势，为企业和个人提供有价值的洞察。这种能力在金融、医疗、教育等领域都有广泛应用。
-
-然而，我们也必须认识到人工智能发展过程中面临的挑战。数据隐私、算法偏见、就业影响等问题需要我们认真对待和解决。只有在技术发展与社会责任之间找到平衡，才能确保AI技术真正造福人类。
-
-展望未来，人工智能技术将继续快速发展。我们需要保持开放的心态，积极学习和适应新技术，同时也要理性看待技术的局限性。通过合理规划和应用，人工智能必将为人类社会带来更多福祉。
-
-总的来说，人工智能技术的发展是一个充满机遇和挑战的过程。我们应该以{config.tone}的态度面对这一变革，既要拥抱技术带来的便利，也要审慎处理可能出现的问题。只有这样，我们才能在智能时代中找到属于自己的位置，实现个人和社会的共同发展。"""
+        """生成高质量模拟内容 - 性能优化版本"""
+        # 🚀 性能优化：快速主题提取
+        start_time = time.time()
+        
+        # 快速分析源数据，提取关键信息
+        main_topics = []
+        
+        # 简化主题提取逻辑，提高速度
+        combined_text = ""
+        for item in source_data[:3]:  # 只分析前3个数据源，提高速度
+            title = item.get('title', '')
+            content = item.get('content', '')[:200]  # 只分析前200字符
+            combined_text += title + " " + content
+        
+        # 快速关键词匹配
+        if any(keyword in combined_text for keyword in ['AI', '人工智能', '智能']):
+            main_topics.append('人工智能')
+        elif any(keyword in combined_text for keyword in ['科技', '技术', '创新']):
+            main_topics.append('科技发展')
+        elif any(keyword in combined_text for keyword in ['数字化', '互联网']):
+            main_topics.append('数字化转型')
+        else:
+            main_topics.append('科技发展')  # 默认主题
+        
+        # 🚀 快速内容生成 - 根据类型选择模板
+        if config.content_type == "新闻报道":
+            mock_content = self._generate_fast_news_content(main_topics[0], config)
+        elif config.content_type == "科技分析":
+            mock_content = self._generate_fast_analysis_content(main_topics[0], config)
+        elif config.content_type == "观点评论":
+            mock_content = self._generate_fast_opinion_content(main_topics[0], config)
+        else:
+            mock_content = self._generate_fast_article_content(main_topics[0], config)
         
         # 根据目标长度调整内容
-        if config.target_length < 500:
-            mock_content = mock_content[:config.target_length]
-        elif config.target_length > 1000:
-            mock_content += "\n\n" + mock_content[:config.target_length-len(mock_content)]
+        target_length = config.target_length
+        current_length = len(mock_content)
         
-        title = self._generate_mock_title(mock_content, config)
+        if current_length > target_length:
+            # 内容过长，智能截取
+            sentences = mock_content.split('。')
+            truncated_content = ""
+            for sentence in sentences:
+                if len(truncated_content + sentence + '。') <= target_length:
+                    truncated_content += sentence + '。'
+                else:
+                    break
+            mock_content = truncated_content
+        elif current_length < target_length * 0.8:
+            # 内容过短，适当扩展
+            expansion = self._generate_content_expansion(main_topics, target_length - current_length)
+            mock_content += "\n\n" + expansion
+        
+        # 生成智能标题
+        title = self._generate_smart_title(main_topics, config)
+        
+        # 🎯 修复字数统计：更准确的中文字数计算
+        word_count = self._calculate_accurate_word_count(mock_content)
+        
+        print(f"📊 字数统计详情: 原始长度={len(mock_content)}, 净字数={word_count}")
         
         return {
             'title': title,
             'content': mock_content,
-            'word_count': len(mock_content),
+            'word_count': word_count,
             'config': config.__dict__,
             'generated_at': datetime.now().isoformat(),
             'source_count': len(source_data),
-            'model': 'mock_generator',
+            'model': 'enhanced_mock_generator',
             'from_cache': False
         }
+    
+    def _generate_news_content(self, topics: List[str], points: List[str], config: GenerationConfig) -> str:
+        """生成新闻报道风格内容"""
+        main_topic = topics[0] if topics else "科技发展"
+        
+        content = f"""【最新报道】{main_topic}领域迎来重要进展
+
+据最新消息，{main_topic}技术在多个应用场景中展现出强劲的发展势头。业内专家表示，这一趋势将对相关行业产生深远影响。
+
+**核心发展动态**
+
+近期，{main_topic}相关技术在以下几个方面取得突破性进展：
+
+1. **技术创新**：核心算法和应用框架不断优化，性能显著提升
+2. **应用拓展**：从传统领域向新兴场景快速扩展
+3. **产业融合**：与传统行业深度结合，催生新的商业模式
+
+**市场反响**
+
+市场对{main_topic}技术的接受度持续提升。相关企业纷纷加大投入，推动技术商业化进程。分析师认为，这一领域将在未来几年内保持高速增长。
+
+**专家观点**
+
+行业专家指出，{main_topic}技术的发展不仅带来了效率提升，也为解决传统难题提供了新思路。同时，相关监管政策的完善也为行业健康发展提供了保障。
+
+**未来展望**
+
+展望未来，{main_topic}技术有望在更多领域发挥重要作用，为经济社会发展注入新动力。"""
+        
+        return content
+    
+    def _generate_analysis_content(self, topics: List[str], points: List[str], config: GenerationConfig) -> str:
+        """生成科技分析风格内容"""
+        main_topic = topics[0] if topics else "科技发展"
+        
+        content = f"""# {main_topic}深度分析：技术演进与未来趋势
+
+## 技术现状分析
+
+当前，{main_topic}技术正处于快速发展阶段。从技术架构来看，核心技术不断成熟，应用生态日趋完善。
+
+### 技术特点
+
+**1. 核心技术优势**
+- 处理能力显著提升，能够应对复杂场景需求
+- 算法优化程度不断提高，效率和准确性并重
+- 技术标准化程度提升，便于大规模应用
+
+**2. 应用场景拓展**
+- 传统行业数字化转型的重要支撑
+- 新兴业务模式的技术基础
+- 跨领域融合应用的催化剂
+
+## 发展趋势预测
+
+### 短期趋势（1-2年）
+- 技术成熟度进一步提升
+- 应用成本持续下降
+- 标准化程度不断提高
+
+### 中长期趋势（3-5年）
+- 技术生态更加完善
+- 应用领域全面拓展
+- 产业价值链重构
+
+## 挑战与机遇
+
+**主要挑战：**
+- 技术复杂性带来的实施难度
+- 人才培养与技术普及的平衡
+- 安全性和可靠性要求不断提高
+
+**发展机遇：**
+- 政策支持力度持续加大
+- 市场需求快速增长
+- 技术创新空间广阔
+
+## 结论与建议
+
+{main_topic}技术的发展前景广阔，但需要在技术创新、应用推广、人才培养等方面协同发力，才能实现可持续发展。"""
+        
+        return content
+    
+    def _generate_opinion_content(self, topics: List[str], points: List[str], config: GenerationConfig) -> str:
+        """生成观点评论风格内容"""
+        main_topic = topics[0] if topics else "科技发展"
+        
+        content = f"""# 关于{main_topic}发展的思考
+
+在当今快速变化的时代，{main_topic}无疑是最受关注的话题之一。作为一个深度观察者，我认为我们需要以更加理性和全面的视角来看待这一现象。
+
+## 发展的必然性
+
+{main_topic}的兴起并非偶然，而是技术进步、市场需求和社会发展共同作用的结果。从历史的角度来看，每一次技术革命都会带来生产方式的根本性变革，而{main_topic}正是这一历史进程的重要组成部分。
+
+## 现实的复杂性
+
+然而，我们也必须认识到，{main_topic}的发展并非一帆风顺。在技术快速迭代的同时，我们也面临着诸多挑战：
+
+**技术层面的挑战**
+- 核心技术的突破需要持续投入
+- 技术标准化和规范化有待完善
+- 跨领域技术融合存在壁垒
+
+**应用层面的考量**
+- 实际应用效果与理论预期存在差距
+- 成本效益比需要进一步优化
+- 用户接受度和适应性有待提升
+
+## 未来的可能性
+
+尽管面临挑战，但我对{main_topic}的未来发展保持乐观态度。关键在于我们如何平衡创新与稳定、效率与安全、发展与规范之间的关系。
+
+我认为，成功的关键在于：
+1. 保持技术创新的持续投入
+2. 建立完善的应用生态系统
+3. 培养相关领域的专业人才
+4. 制定合理的监管政策框架
+
+## 个人观点
+
+总的来说，{main_topic}代表着未来发展的重要方向，但我们需要以更加务实的态度来推进相关工作。既要保持对新技术的开放心态，也要对可能的风险保持清醒认识。
+
+只有这样，我们才能真正把握{main_topic}带来的机遇，为社会发展贡献更大价值。"""
+        
+        return content
+    
+    def _generate_article_content(self, topics: List[str], points: List[str], config: GenerationConfig) -> str:
+        """生成通用文章风格内容"""
+        main_topic = topics[0] if topics else "科技发展"
+        
+        content = f"""# {main_topic}：塑造未来的重要力量
+
+在21世纪的今天，{main_topic}已经成为推动社会进步的重要引擎。从日常生活到商业运营，从科学研究到社会治理，{main_topic}的影响无处不在。
+
+## 发展历程回顾
+
+{main_topic}的发展经历了从概念提出到技术突破，再到广泛应用的完整过程。每一个阶段都标志着人类对技术理解的深化和应用能力的提升。
+
+### 早期探索阶段
+在发展初期，{main_topic}主要停留在理论研究和实验室阶段。研究者们致力于解决基础技术问题，为后续发展奠定了坚实基础。
+
+### 技术突破阶段
+随着关键技术的不断突破，{main_topic}开始从实验室走向实际应用。这一阶段的特点是技术快速迭代，应用场景不断拓展。
+
+### 规模化应用阶段
+目前，{main_topic}正处于规模化应用阶段。技术日趋成熟，成本持续下降，应用领域不断扩大。
+
+## 当前发展状况
+
+### 技术水平
+当前{main_topic}技术已经达到了相当高的水平，在多个关键指标上实现了重要突破。技术的可靠性、稳定性和实用性都有了显著提升。
+
+### 应用领域
+{main_topic}的应用领域正在快速扩展，从传统的核心领域向更多新兴领域渗透。这种跨领域的应用为各行各业带来了新的发展机遇。
+
+### 产业生态
+围绕{main_topic}形成了完整的产业生态系统，包括技术研发、产品制造、应用服务等各个环节。这个生态系统的不断完善为技术的持续发展提供了有力支撑。
+
+## 未来发展趋势
+
+展望未来，{main_topic}的发展将呈现以下几个重要趋势：
+
+**技术持续进步**：核心技术将继续优化升级，性能指标不断提升。
+
+**应用深度融合**：与传统行业的融合将更加深入，催生更多创新应用。
+
+**生态日趋完善**：产业生态系统将更加成熟，协同效应更加明显。
+
+**标准逐步统一**：行业标准和规范将逐步建立和完善。
+
+## 结语
+
+{main_topic}作为当代最重要的技术发展方向之一，其影响将是深远而持久的。我们既要积极拥抱这一技术带来的机遇，也要理性面对发展过程中的挑战。
+
+通过持续的技术创新、合理的应用推广和完善的制度保障，{main_topic}必将为人类社会的进步做出更大贡献。"""
+        
+        return content
+    
+    def _generate_smart_title(self, topics: List[str], config: GenerationConfig) -> str:
+        """生成智能标题"""
+        main_topic = topics[0] if topics else "科技发展"
+        
+        title_templates = {
+            "新闻报道": [
+                f"{main_topic}领域迎来重要突破",
+                f"最新：{main_topic}技术取得新进展",
+                f"{main_topic}应用前景广阔，市场反响热烈"
+            ],
+            "科技分析": [
+                f"{main_topic}深度分析：现状与未来趋势",
+                f"解读{main_topic}：技术演进与应用前景",
+                f"{main_topic}技术发展全景分析"
+            ],
+            "观点评论": [
+                f"关于{main_topic}发展的深度思考",
+                f"{main_topic}：机遇与挑战并存",
+                f"理性看待{main_topic}的发展前景"
+            ],
+            "文章": [
+                f"{main_topic}：塑造未来的重要力量",
+                f"探索{main_topic}的无限可能",
+                f"{main_topic}时代的机遇与变革"
+            ]
+        }
+        
+        templates = title_templates.get(config.content_type, title_templates["文章"])
+        return random.choice(templates)
+    
+    def _generate_content_expansion(self, topics: List[str], target_length: int) -> str:
+        """生成内容扩展"""
+        main_topic = topics[0] if topics else "科技发展"
+        
+        expansions = [
+            f"从全球视角来看，{main_topic}的发展呈现出明显的区域差异和协同效应。发达国家在技术研发方面起步较早，而新兴市场则在应用创新方面展现出独特优势。",
+            f"值得注意的是，{main_topic}的发展不仅仅是技术问题，更涉及到社会、经济、文化等多个层面的深刻变革。",
+            f"在推进{main_topic}发展的过程中，我们需要特别关注技术伦理、数据安全、隐私保护等重要议题。",
+            f"教育和人才培养是{main_topic}可持续发展的关键因素。只有培养出足够的专业人才，才能支撑技术的长期发展。"
+        ]
+        
+        expansion_text = ""
+        for expansion in expansions:
+            if len(expansion_text + expansion) <= target_length:
+                expansion_text += expansion + "\n\n"
+            else:
+                break
+        
+        return expansion_text.strip()
     
     def _mock_optimize_content(self, content: str, optimization_type: str) -> str:
         """模拟内容优化"""
@@ -452,6 +782,232 @@ class AIContentGenerator:
             summary = summary[:max_length-3] + "..."
         
         return summary
+    
+    # 🚀 快速生成方法 - 解决超时问题
+    def _generate_fast_news_content(self, topic: str, config: GenerationConfig) -> str:
+        """快速生成新闻内容"""
+        content = f"""# {topic}领域迎来重要进展
+
+据最新消息，{topic}技术在多个应用场景中展现出强劲的发展势头。业内专家表示，这一趋势将对相关行业产生深远影响。
+
+## 核心发展动态
+
+近期，{topic}相关技术在以下几个方面取得突破性进展：
+
+- **技术创新**：核心算法和应用框架不断优化，性能显著提升
+- **应用拓展**：从传统领域向新兴场景快速扩展  
+- **产业融合**：与传统行业深度结合，催生新的商业模式
+
+## 市场反响
+
+市场对{topic}技术的接受度持续提升。相关企业纷纷加大投入，推动技术商业化进程。分析师认为，这一领域将在未来几年内保持高速增长。
+
+## 专家观点
+
+行业专家指出，{topic}技术的发展不仅带来了效率提升，也为解决传统难题提供了新思路。同时，相关监管政策的完善也为行业健康发展提供了保障。
+
+展望未来，{topic}技术有望在更多领域发挥重要作用，为经济社会发展注入新动力。"""
+        return content
+    
+    def _generate_fast_analysis_content(self, topic: str, config: GenerationConfig) -> str:
+        """快速生成分析内容"""
+        content = f"""# {topic}深度分析：技术演进与未来趋势
+
+## 技术现状分析
+
+当前，{topic}技术正处于快速发展阶段。从技术架构来看，核心技术不断成熟，应用生态日趋完善。
+
+### 技术特点
+
+**核心技术优势**
+- 处理能力显著提升，能够应对复杂场景需求
+- 算法优化程度不断提高，效率和准确性并重
+- 技术标准化程度提升，便于大规模应用
+
+**应用场景拓展**
+- 传统行业数字化转型的重要支撑
+- 新兴业务模式的技术基础
+- 跨领域融合应用的催化剂
+
+## 发展趋势预测
+
+### 短期趋势（1-2年）
+- 技术成熟度进一步提升
+- 应用成本持续下降
+- 标准化程度不断提高
+
+### 中长期趋势（3-5年）
+- 技术生态更加完善
+- 应用领域全面拓展
+- 产业价值链重构
+
+## 挑战与机遇
+
+**主要挑战：**
+- 技术复杂性带来的实施难度
+- 人才培养与技术普及的平衡
+- 安全性和可靠性要求不断提高
+
+**发展机遇：**
+- 政策支持力度持续加大
+- 市场需求快速增长
+- 技术创新空间广阔
+
+{topic}技术的发展前景广阔，但需要在技术创新、应用推广、人才培养等方面协同发力。"""
+        return content
+    
+    def _generate_fast_opinion_content(self, topic: str, config: GenerationConfig) -> str:
+        """快速生成观点内容"""
+        content = f"""# 关于{topic}发展的思考
+
+在当今快速变化的时代，{topic}无疑是最受关注的话题之一。作为一个深度观察者，我认为我们需要以更加理性和全面的视角来看待这一现象。
+
+## 发展的必然性
+
+{topic}的兴起并非偶然，而是技术进步、市场需求和社会发展共同作用的结果。从历史的角度来看，每一次技术革命都会带来生产方式的根本性变革。
+
+## 现实的复杂性
+
+然而，我们也必须认识到，{topic}的发展并非一帆风顺。在技术快速迭代的同时，我们也面临着诸多挑战：
+
+**技术层面的挑战**
+- 核心技术的突破需要持续投入
+- 技术标准化和规范化有待完善
+- 跨领域技术融合存在壁垒
+
+**应用层面的考量**
+- 实际应用效果与理论预期存在差距
+- 成本效益比需要进一步优化
+- 用户接受度和适应性有待提升
+
+## 未来的可能性
+
+尽管面临挑战，但我对{topic}的未来发展保持乐观态度。关键在于我们如何平衡创新与稳定、效率与安全、发展与规范之间的关系。
+
+成功的关键在于：
+1. 保持技术创新的持续投入
+2. 建立完善的应用生态系统
+3. 培养相关领域的专业人才
+4. 制定合理的监管政策框架
+
+总的来说，{topic}代表着未来发展的重要方向，但我们需要以更加务实的态度来推进相关工作。"""
+        return content
+    
+    def _generate_fast_article_content(self, topic: str, config: GenerationConfig) -> str:
+        """快速生成通用文章内容"""
+        content = f"""# {topic}：塑造未来的重要力量
+
+在21世纪的今天，{topic}已经成为推动社会进步的重要引擎。从日常生活到商业运营，从科学研究到社会治理，{topic}的影响无处不在。
+
+## 发展历程回顾
+
+{topic}的发展经历了从概念提出到技术突破，再到广泛应用的完整过程。每一个阶段都标志着人类对技术理解的深化和应用能力的提升。
+
+### 早期探索阶段
+在发展初期，{topic}主要停留在理论研究和实验室阶段。研究者们致力于解决基础技术问题，为后续发展奠定了坚实基础。
+
+### 技术突破阶段
+随着关键技术的不断突破，{topic}开始从实验室走向实际应用。这一阶段的特点是技术快速迭代，应用场景不断拓展。
+
+### 规模化应用阶段
+目前，{topic}正处于规模化应用阶段。技术日趋成熟，成本持续下降，应用领域不断扩大。
+
+## 当前发展状况
+
+### 技术水平
+当前{topic}技术已经达到了相当高的水平，在多个关键指标上实现了重要突破。技术的可靠性、稳定性和实用性都有了显著提升。
+
+### 应用领域
+{topic}的应用领域正在快速扩展，从传统的核心领域向更多新兴领域渗透。这种跨领域的应用为各行各业带来了新的发展机遇。
+
+### 产业生态
+围绕{topic}形成了完整的产业生态系统，包括技术研发、产品制造、应用服务等各个环节。
+
+## 未来发展趋势
+
+展望未来，{topic}的发展将呈现以下几个重要趋势：
+
+**技术持续进步**：核心技术将继续优化升级，性能指标不断提升。
+
+**应用深度融合**：与传统行业的融合将更加深入，催生更多创新应用。
+
+**生态日趋完善**：产业生态系统将更加成熟，协同效应更加明显。
+
+通过持续的技术创新、合理的应用推广和完善的制度保障，{topic}必将为人类社会的进步做出更大贡献。"""
+        return content
+    
+    def _calculate_accurate_word_count(self, content: str) -> int:
+        """计算准确的中文字数"""
+        import re
+        
+        # 1. 移除Markdown标记
+        # 移除标题标记 (# ## ###)
+        content = re.sub(r'^#{1,6}\s+', '', content, flags=re.MULTILINE)
+        
+        # 移除粗体标记 (**text**)
+        content = re.sub(r'\*\*(.*?)\*\*', r'\1', content)
+        
+        # 移除斜体标记 (*text*)
+        content = re.sub(r'\*(.*?)\*', r'\1', content)
+        
+        # 移除链接标记 [text](url)
+        content = re.sub(r'\[([^\]]+)\]\([^\)]+\)', r'\1', content)
+        
+        # 移除代码块标记 ```code```
+        content = re.sub(r'```[^`]*```', '', content, flags=re.DOTALL)
+        
+        # 移除行内代码标记 `code`
+        content = re.sub(r'`([^`]+)`', r'\1', content)
+        
+        # 移除列表标记 (- * +)
+        content = re.sub(r'^[\s]*[-\*\+]\s+', '', content, flags=re.MULTILINE)
+        
+        # 移除数字列表标记 (1. 2. 3.)
+        content = re.sub(r'^[\s]*\d+\.\s+', '', content, flags=re.MULTILINE)
+        
+        # 2. 移除HTML标签
+        content = re.sub(r'<[^>]+>', '', content)
+        
+        # 3. 移除多余的空白字符
+        # 移除多个连续的空格
+        content = re.sub(r'\s+', ' ', content)
+        
+        # 移除行首行尾空格
+        content = content.strip()
+        
+        # 4. 计算实际字数
+        # 对于中文内容，每个字符都算一个字
+        # 对于英文内容，按单词计算
+        
+        # 分离中文字符和英文单词
+        chinese_chars = re.findall(r'[\u4e00-\u9fff]', content)
+        chinese_count = len(chinese_chars)
+        
+        # 移除中文字符后计算英文单词
+        english_content = re.sub(r'[\u4e00-\u9fff]', '', content)
+        english_words = re.findall(r'\b\w+\b', english_content)
+        english_count = len(english_words)
+        
+        # 计算标点符号（中文标点）
+        punctuation_chars = re.findall(r'[，。！？；：""''（）【】《》、]', content)
+        punctuation_count = len(punctuation_chars)
+        
+        # 计算数字
+        numbers = re.findall(r'\d+', content)
+        number_count = sum(len(num) for num in numbers)
+        
+        # 总字数 = 中文字符 + 英文单词 + 中文标点 + 数字字符
+        total_count = chinese_count + english_count + punctuation_count + number_count
+        
+        # 调试信息
+        print(f"🔍 字数统计详情:")
+        print(f"  中文字符: {chinese_count}")
+        print(f"  英文单词: {english_count}")
+        print(f"  中文标点: {punctuation_count}")
+        print(f"  数字字符: {number_count}")
+        print(f"  总字数: {total_count}")
+        
+        return total_count
     
     def _generate_cache_key(self, source_data: List[Dict], config: GenerationConfig) -> str:
         """生成缓存键"""
@@ -513,3 +1069,4 @@ def test_generator():
 
 if __name__ == "__main__":
     test_generator()
+

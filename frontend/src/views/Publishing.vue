@@ -1,28 +1,85 @@
 <template>
   <div class="publishing">
-    <!-- 页面标题 -->
-    <div class="page-header">
-      <p>将生成的内容发布到各大平台</p>
+    <!-- 页面标题 - 紧凑型设计 -->
+    <div class="page-header page-header-compact">
+      <!-- 背景装饰层 -->
+      <div class="header-background">
+        <div class="header-gradient"></div>
+        <div class="header-pattern"></div>
+      </div>
+      
+      <!-- 内容层 -->
+      <div class="header-content header-content-compact">
+        <div class="header-text header-text-compact">
+          <h1 class="header-title header-title-compact">
+            <el-icon class="title-icon title-icon-compact"><Upload /></el-icon>
+            内容发布
+          </h1>
+          <p class="header-subtitle header-subtitle-compact">将生成的内容发布到各大平台，扩大内容影响力</p>
+        </div>
+        
+        <!-- 统计数据卡片 -->
+        <div class="header-stats header-stats-compact">
+          <div class="stat-card stat-card-compact">
+            <div class="stat-icon success">
+              <el-icon><SuccessFilled /></el-icon>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value">{{ totalPublished }}</div>
+              <div class="stat-label">已发布</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-card-compact">
+            <div class="stat-icon warning">
+              <el-icon><Clock /></el-icon>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value">{{ pendingPublish }}</div>
+              <div class="stat-label">待发布</div>
+            </div>
+          </div>
+          
+          <div class="stat-card stat-card-compact">
+            <div class="stat-icon primary">
+              <el-icon><Platform /></el-icon>
+            </div>
+            <div class="stat-content">
+              <div class="stat-value">{{ activePlatforms }}</div>
+              <div class="stat-label">活跃平台</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 发布配置 -->
-    <el-card class="publish-card" shadow="hover">
+    <el-card class="modern-card-compact theme-purple" shadow="hover">
       <template #header>
-        <div class="card-header">
-          <span>发布配置</span>
-          <el-button type="primary" @click="publishContent" :loading="publishing">
-            <el-icon><Upload /></el-icon>
-            {{ publishing ? '发布中...' : '开始发布' }}
-          </el-button>
+        <div class="card-header-compact">
+          <div class="header-left">
+            <div class="header-icon">
+              <el-icon><Setting /></el-icon>
+            </div>
+            <div>
+              <div class="header-title">发布配置</div>
+            </div>
+          </div>
+          <div class="header-actions">
+            <el-button type="primary" @click="publishContent" :loading="publishing" size="large">
+              <el-icon><Upload /></el-icon>
+              {{ publishing ? '发布中...' : '开始发布' }}
+            </el-button>
+          </div>
         </div>
       </template>
 
-      <el-form :model="publishForm" :rules="publishRules" ref="publishFormRef" label-width="120px">
-        <el-form-item label="选择内容" prop="contentId">
+      <el-form :model="publishForm" :rules="publishRules" ref="publishFormRef" label-width="120px" class="publish-form">
+        <el-form-item label="选择内容" prop="contentId" class="content-select-item">
           <el-select 
             v-model="publishForm.contentId" 
             placeholder="请选择要发布的内容" 
-            style="width: 100%"
+            class="content-select-narrow"
             @change="onContentSelect"
           >
             <el-option
@@ -104,9 +161,18 @@
     </el-card>
 
     <!-- 发布进度 -->
-    <el-card v-if="publishing" class="progress-card" shadow="hover">
+    <el-card v-if="publishing" class="modern-card-compact theme-pink" shadow="hover">
       <template #header>
-        <span>发布进度</span>
+        <div class="card-header-compact">
+          <div class="header-left">
+            <div class="header-icon">
+              <el-icon><Loading /></el-icon>
+            </div>
+            <div>
+              <div class="header-title">发布进度</div>
+            </div>
+          </div>
+        </div>
       </template>
       <div class="progress-content">
         <div v-for="platform in publishProgress" :key="platform.name" class="platform-progress">
@@ -151,21 +217,18 @@
     </el-row>
 
     <!-- 发布历史 -->
-    <el-card class="history-card" shadow="hover">
+    <el-card class="modern-card-compact theme-orange" shadow="hover">
       <template #header>
-        <div class="card-header">
-          <span>发布历史</span>
+        <div class="card-header-compact">
+          <div class="header-left">
+            <div class="header-icon">
+              <el-icon><Clock /></el-icon>
+            </div>
+            <div>
+              <div class="header-title">发布历史</div>
+            </div>
+          </div>
           <div class="header-actions">
-            <el-input
-              v-model="searchKeyword"
-              placeholder="搜索发布记录"
-              style="min-width: 200px; flex: 1; max-width: 300px; margin-right: 10px"
-              clearable
-            >
-              <template #prefix>
-                <el-icon><Search /></el-icon>
-              </template>
-            </el-input>
             <el-button @click="refreshHistory">
               <el-icon><Refresh /></el-icon>
               刷新
@@ -396,7 +459,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Upload, Search, Refresh } from '@element-plus/icons-vue'
+import { Upload, Search, Refresh, SuccessFilled, Clock, Platform, Setting, Loading } from '@element-plus/icons-vue'
 import { formatDate, formatNumber } from '@/utils'
 import api from '@/api'
 
@@ -454,6 +517,11 @@ const stats = reactive({
   successRate: 95.2,
   totalPublished: 1248
 })
+
+// 头部统计数据
+const totalPublished = computed(() => stats.totalPublished || 0)
+const pendingPublish = computed(() => availableContents.value.length || 0)
+const activePlatforms = computed(() => availablePlatforms.value.filter(p => p.enabled).length || 0)
 
 // 可用内容
 const availableContents = ref([])
@@ -812,42 +880,460 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* 导入布局增强样式 */
+@import '@/styles/layout-enhancement.css';
+@import '@/styles/card-enhancement.css';
+@import '@/styles/form-enhancement.css';
+@import '@/styles/content-display-enhancement.css';
+@import '@/styles/history-enhancement.css';
+@import '@/styles/animation-enhancement.css';
+
 .publishing {
-  padding: 20px;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  background-color: #fefefe;
+  min-height: 100vh;
+  
+  * {
+    box-sizing: border-box;
+  }
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .publishing {
+    padding: 16px;
+  }
 }
 
 .page-header {
-  margin-bottom: 20px;
+  position: relative;
+  margin-bottom: 24px;
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 160px;
+  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
 }
 
-.page-header h1 {
-  margin: 0 0 8px 0;
-  color: #303133;
-  font-size: 24px;
-  font-weight: 600;
+/* 背景装饰层 */
+.header-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
 }
 
-.page-header p {
-  margin: 0;
-  color: #606266;
-  font-size: 14px;
+.header-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-.publish-card,
-.progress-card,
-.history-card {
-  margin-bottom: 20px;
+.header-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+  opacity: 0.6;
 }
 
-.card-header {
+/* 内容层 */
+.header-content {
+  position: relative;
+  z-index: 1;
+  padding: 30px 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 32px;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
-.header-actions {
+.header-text {
+  flex: 1;
+}
+
+.header-title {
+  margin: 0 0 10px 0;
+  color: white;
+  font-size: 28px;
+  font-weight: 700;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.title-icon {
+  font-size: 32px;
+  animation: bounceIn 0.8s ease-out;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+}
+
+.header-subtitle {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 15px;
+  line-height: 1.5;
+  animation: fadeInUp 0.6s ease-out 0.2s both;
+  opacity: 0.9;
+}
+
+/* 统计数据卡片 */
+.header-stats {
+  display: flex;
+  gap: 16px;
+  animation: fadeInUp 0.6s ease-out 0.4s both;
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 12px;
+  padding: 16px 20px;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transition: all 0.3s ease;
+}
+
+.stat-card:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.stat-icon.success {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+}
+
+.stat-icon.warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: white;
+}
+
+.stat-icon.primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.stat-content {
+  flex: 1;
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: white;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1;
+  font-weight: 500;
+}
+
+/* 动画定义 */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 30px 20px;
+  }
+  
+  .header-title {
+    font-size: 24px;
+  }
+  
+  .title-icon {
+    font-size: 28px;
+  }
+  
+  .header-subtitle {
+    font-size: 14px;
+  }
+  
+  .header-stats {
+    width: 100%;
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .stat-card {
+    width: 100%;
+  }
+  
+  .page-header {
+    min-height: auto;
+  }
+}
+
+/* 现代化卡片样式 - 紧凑优化 */
+.modern-card-compact {
+  margin-bottom: 24px !important;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background-color: white !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #667eea 0%, #764ba2 50%, #667eea 100%);
+    background-size: 200% 100%;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  &:hover {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.04);
+    transform: translateY(-2px);
+    border-color: #d1d5db;
+    
+    &::before {
+      opacity: 1;
+      animation: shimmer 2s linear infinite;
+    }
+  }
+
+  :deep(.el-card__header) {
+    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
+    border-bottom: 1px solid #e5e7eb !important;
+    padding: 18px 24px;
+    color: #0f0f0f !important;
+    min-height: auto;
+  }
+
+  :deep(.el-card__body) {
+    padding: 20px !important;
+    background: white !important;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.card-header-compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 36px;
+  
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    
+    .header-icon {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 7px;
+      box-shadow: 0 2px 6px rgba(102, 126, 234, 0.25);
+      transition: all 0.3s ease;
+      flex-shrink: 0;
+      
+      &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 10px rgba(102, 126, 234, 0.35);
+      }
+    }
+    
+    .header-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f0f0f;
+      letter-spacing: 0.1px;
+      line-height: 1.2;
+    }
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    
+    .search-input {
+      width: 220px;
+      
+      :deep(.el-input__wrapper) {
+        border-radius: 16px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+        padding: 4px 12px;
+        
+        &:hover {
+          box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+        }
+        
+        .el-input__inner {
+          font-size: 13px;
+        }
+      }
+    }
+    
+    .el-button {
+      padding: 5px 12px;
+      font-size: 13px;
+      height: 30px;
+    }
+  }
+}
+
+/* 表单优化 */
+.publish-form {
+  /* 第一个表单项增加上边距 */
+  .content-select-item {
+    margin-top: 20px !important;
+  }
+  
+  /* 选择内容框宽度限制 */
+  .content-select-narrow {
+    width: 50% !important;
+    max-width: 600px !important;
+  }
+}
+
+:deep(.el-form) {
+  .el-form-item {
+    margin-bottom: 18px !important;
+    
+    &:last-child {
+      margin-bottom: 0 !important;
+    }
+  }
+  
+  .el-form-item__label {
+    padding-bottom: 8px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: #374151 !important;
+    line-height: 1.5 !important;
+  }
+  
+  .el-input,
+  .el-select,
+  .el-date-picker {
+    :deep(.el-input__wrapper) {
+      padding: 10px 14px !important;
+      border-radius: 8px !important;
+    }
+  }
+  
+  .el-textarea {
+    :deep(.el-textarea__inner) {
+      padding: 12px 14px !important;
+      border-radius: 8px !important;
+      line-height: 1.6 !important;
+      min-height: 100px !important;
+    }
+  }
+  
+  .el-checkbox {
+    margin-right: 0 !important;
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    transition: all 0.3s ease;
+    
+    &:hover {
+      background-color: #f3f4f6;
+    }
+    
+    :deep(.el-checkbox__label) {
+      font-size: 14px;
+      font-weight: 500;
+      color: #374151;
+      padding-left: 10px;
+    }
+  }
+  
+  .el-radio {
+    margin-right: 20px !important;
+    
+    :deep(.el-radio__label) {
+      font-size: 14px;
+      font-weight: 500;
+      color: #374151;
+    }
+  }
 }
 
 .content-option {
@@ -858,7 +1344,7 @@ onMounted(async () => {
 
 .content-title {
   font-weight: 500;
-  color: #303133;
+  color: var(--theme-text-primary);
   font-size: 14px;
 }
 
@@ -871,13 +1357,14 @@ onMounted(async () => {
 
 .meta-text {
   font-size: 12px;
-  color: #909399;
+  color: var(--theme-text-tertiary);
 }
 
 /* 内容预览卡片样式 */
 .content-preview-card {
   margin-top: 10px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--theme-border-primary);
+  background-color: var(--theme-bg-card);
 }
 
 .preview-header {
@@ -886,7 +1373,7 @@ onMounted(async () => {
 
 .preview-header h4 {
   margin: 0 0 8px 0;
-  color: #303133;
+  color: var(--theme-text-primary);
   font-size: 16px;
   font-weight: 600;
 }
@@ -906,11 +1393,11 @@ onMounted(async () => {
 
 .content-excerpt {
   padding: 12px;
-  background: #f8f9fa;
+  background: var(--theme-bg-secondary);
   border-radius: 6px;
   font-size: 14px;
   line-height: 1.6;
-  color: #606266;
+  color: var(--theme-text-secondary);
   margin-bottom: 10px;
 }
 
@@ -937,7 +1424,7 @@ onMounted(async () => {
   gap: 10px;
   justify-content: flex-end;
   padding-top: 10px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--theme-border-secondary);
 }
 
 /* 完整内容预览对话框样式 */
@@ -949,7 +1436,7 @@ onMounted(async () => {
 .full-content-preview .content-header {
   margin-bottom: 20px;
   padding-bottom: 15px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--theme-border-primary);
 }
 
 .full-content-preview .content-header h2 {
@@ -1002,7 +1489,7 @@ onMounted(async () => {
 .full-content-preview .content-summary {
   margin-bottom: 20px;
   padding: 15px;
-  background: #f8f9fa;
+  background: var(--theme-bg-secondary);
   border-radius: 8px;
 }
 
@@ -1021,9 +1508,217 @@ onMounted(async () => {
   color: #606266;
 }
 
+/* 统计卡片行 */
+.stats-row {
+  margin-bottom: 24px;
+  
+  .stat-card {
+    border-radius: 12px;
+    border: 1px solid #e5e7eb;
+    transition: all 0.3s ease;
+    
+    &:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      transform: translateY(-2px);
+      border-color: #d1d5db;
+    }
+    
+    :deep(.el-statistic__head) {
+      font-size: 13px;
+      font-weight: 600;
+      color: #6b7280;
+      margin-bottom: 8px;
+    }
+    
+    :deep(.el-statistic__content) {
+      font-size: 28px;
+      font-weight: 700;
+      color: #111827;
+    }
+  }
+}
+
+/* 筛选栏 */
+.filter-bar {
+  background: #f9fafb !important;
+  padding: 12px 16px !important;
+  border-radius: 8px !important;
+  margin-bottom: 12px !important;
+  margin-top: -2px !important;
+  border: 1px solid #e5e7eb;
+  
+  :deep(.el-row) {
+    margin-bottom: 0 !important;
+  }
+  
+  :deep(.el-col) {
+    margin-bottom: 0 !important;
+  }
+  
+  :deep(.el-select),
+  :deep(.el-date-editor) {
+    width: 100%;
+  }
+}
+
+/* 分页 */
+.pagination-wrapper {
+  margin-top: 14px;
+  padding: 14px 16px;
+  text-align: center;
+  background: white !important;
+  border-radius: 0 0 12px 12px;
+}
+
+/* 表格优化 */
+:deep(.el-table) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  
+  th {
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    background-color: #f9fafb !important;
+  }
+  
+  td {
+    font-weight: 400;
+    letter-spacing: 0.2px;
+  }
+  
+  .platform-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    
+    .platform-icon {
+      font-size: 16px;
+      color: #667eea;
+    }
+  }
+}
+
+/* 进度内容 */
+.progress-content {
+  padding: 0;
+  
+  .platform-progress {
+    margin-bottom: 16px;
+    padding: 12px;
+    background: #f9fafb;
+    border-radius: 8px;
+    
+    &:last-child {
+      margin-bottom: 0;
+    }
+    
+    .platform-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      
+      .platform-icon {
+        font-size: 18px;
+        color: #667eea;
+      }
+      
+      .platform-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+      }
+    }
+    
+    .progress-text {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+  }
+}
+
+/* 按钮美化 */
+:deep(.el-button--primary) {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  &:hover {
+    background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+  }
+  
+  &:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+  }
+}
+
+:deep(.el-button--success) {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border: none;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+  
+  &:hover {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+  }
+}
+
+:deep(.el-button--danger) {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border: none;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+  
+  &:hover {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4);
+  }
+}
+
 @media (max-width: 768px) {
   .publishing {
-    padding: 10px;
+    padding: 16px;
+  }
+  
+  .header-content {
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+    padding: 20px 16px;
+  }
+  
+  .header-title {
+    font-size: 24px;
+    justify-content: center;
+  }
+  
+  .title-icon {
+    font-size: 28px;
+  }
+  
+  .header-subtitle {
+    font-size: 14px;
+  }
+  
+  .header-stats {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    width: 100%;
+  }
+  
+  .stat-card {
+    min-width: 100px;
+    padding: 12px 16px;
   }
   
   .platform-progress {
@@ -1032,12 +1727,41 @@ onMounted(async () => {
     gap: 10px;
   }
   
-  .header-actions {
-    flex-wrap: wrap;
+  .card-header-compact {
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+    
+    .header-left {
+      justify-content: center;
+    }
+    
+    .header-actions {
+      justify-content: center;
+      flex-wrap: wrap;
+      
+      .search-input {
+        width: 100%;
+        max-width: 280px;
+      }
+    }
   }
   
   .stats-row .el-col {
     margin-bottom: 10px;
+  }
+  
+  .modern-card-compact {
+    margin-bottom: 16px !important;
+    border-radius: 12px;
+    
+    :deep(.el-card__header) {
+      padding: 16px;
+    }
+
+    :deep(.el-card__body) {
+      padding: 16px;
+    }
   }
 }
 </style>

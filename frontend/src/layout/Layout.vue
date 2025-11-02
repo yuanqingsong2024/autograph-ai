@@ -180,10 +180,11 @@ onUnmounted(() => {
 .navbar-container {
   height: 50px;
   position: relative;
-  background: #f0f2f5;
+  background: var(--theme-bg-secondary);
   box-shadow: 0 1px 2px rgba(0, 21, 41, 0.04);
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--theme-border-primary);
   z-index: 998; /* 降低z-index，避免遮挡页面内容 */
+  transition: all 0.3s ease;
 }
 
 .navbar-drag-overlay {
@@ -191,7 +192,7 @@ onUnmounted(() => {
   top: 0;
   left: 0;
   right: 0;
-  height: 50px;
+  height: 60px;
   width: 100vw;
   z-index: 99999;
   -webkit-app-region: drag;
@@ -209,7 +210,7 @@ onUnmounted(() => {
 .app-main {
   flex: 1;
   padding: 20px;
-  background: #f0f2f5;
+  background: var(--theme-bg-primary);
   overflow-y: auto;
   overflow-x: hidden;
   height: auto;
@@ -217,6 +218,7 @@ onUnmounted(() => {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
+  transition: all 0.3s ease;
   
   &::-webkit-scrollbar {
     width: 6px;
@@ -224,16 +226,16 @@ onUnmounted(() => {
   }
   
   &::-webkit-scrollbar-track {
-    background: #f1f1f1;
+    background: var(--theme-bg-secondary);
     border-radius: 3px;
   }
   
   &::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
+    background: var(--theme-border-primary);
     border-radius: 3px;
     
     &:hover {
-      background: #a8a8a8;
+      background: var(--theme-text-tertiary);
     }
   }
 }
@@ -292,9 +294,9 @@ onUnmounted(() => {
 
 .dark {
   .navbar-container {
-    background: #111827;
+    background: var(--theme-bg-secondary);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-    border-bottom-color: #374151;
+    border-bottom-color: var(--theme-border-primary);
   }
   
   .navbar-drag-overlay {
@@ -307,8 +309,8 @@ onUnmounted(() => {
   }
   
   .app-main {
-    background: #111827;
-    color: #f9fafb;
+    background: var(--theme-bg-primary);
+    color: var(--theme-text-primary);
   }
   
   .drawer-bg {

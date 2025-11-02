@@ -9,6 +9,7 @@ const DataCollection = () => import('@/views/DataCollection.vue')
 const AIGeneration = () => import('@/views/AIGeneration.vue')
 const Publishing = () => import('@/views/Publishing.vue')
 const Settings = () => import('@/views/Settings.vue')
+const Messages = () => import('@/views/Messages.vue')
 const UserProfile = () => import('@/views/UserProfile.vue')
 const FileUploadTest = () => import('@/views/FileUploadTest.vue')
 const Login = () => import('@/views/Login.vue')
@@ -78,6 +79,15 @@ const routes = [
         meta: {
           title: '内容发布',
           icon: 'Promotion'
+        }
+      },
+      {
+        path: 'messages',
+        name: 'Messages',
+        component: Messages,
+        meta: {
+          title: '消息中心',
+          icon: 'Bell'
         }
       },
       {

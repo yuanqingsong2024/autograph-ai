@@ -21,9 +21,34 @@ import os
 # 添加项目根目录到路径
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from modules.core.database import (
-    get_generated_content, save_publish_record, get_publish_records
-)
+# 尝试导入数据库模块，优先使用SQLite
+try:
+    from backend.core.sqlite_database import (
+        get_generated_content, save_publish_record, get_publish_records,
+        get_user_platform_configs
+    )
+    print("✅ 使用SQLite数据库")
+    USE_SQLITE = True
+except ImportError:
+    try:
+        from modules.core.database import (
+            get_generated_content, save_publish_record, get_publish_records
+        )
+        print("✅ 使用默认数据库")
+        USE_SQLITE = False
+    except ImportError:
+        print("⚠️ 数据库模块不可用，使用演示模式")
+        USE_SQLITE = False
+        
+        # 定义演示函数
+        def get_generated_content(limit=50):
+            return []
+        
+        def save_publish_record(*args, **kwargs):
+            return True
+        
+        def get_publish_records(limit=50):
+            return []
 from modules.publishing.publisher import (
     MultiPlatformPublisher, PublishConfig, PublishStatus,
     create_publisher
@@ -163,12 +188,45 @@ def load_generated_content():
         content = get_generated_content(limit=50)
         if content:
             df = pd.DataFrame(content)
-            df['generated_at'] = pd.to_datetime(df['created_at'])
+            # 确保必要的列存在
+            if 'created_at' in df.columns:
+                df['generated_at'] = pd.to_datetime(df['created_at'])
+            else:
+                df['generated_at'] = pd.to_datetime('now')
+            
+            # 确保word_count列存在
+            if 'word_count' not in df.columns:
+                df['word_count'] = df['content'].str.len()
+            
+            # 填充缺失的字段
+            df['title'] = df['title'].fillna('未命名内容')
+            df['content'] = df['content'].fillna('')
+            df['word_count'] = df['word_count'].fillna(0)
+            
             return df
         return pd.DataFrame()
     except Exception as e:
         st.error(f"加载内容失败: {e}")
-        return pd.DataFrame()
+        # 返回示例数据用于演示
+        sample_data = {
+            'id': [1, 2, 3],
+            'title': ['AI技术发展趋势分析', '数字化转型实践指南', '未来科技展望'],
+            'content': [
+                '人工智能技术正在快速发展，深度学习、机器学习等技术不断突破，为各行各业带来了前所未有的机遇...',
+                '数字化转型已成为企业发展的必然趋势，通过技术创新和业务模式变革，企业可以提升效率...',
+                '未来科技将呈现多元化发展趋势，量子计算、生物技术、新能源等领域将迎来重大突破...'
+            ],
+            'word_count': [500, 800, 600],
+            'created_at': [
+                datetime.now().isoformat(),
+                (datetime.now() - timedelta(hours=2)).isoformat(),
+                (datetime.now() - timedelta(days=1)).isoformat()
+            ],
+            'status': ['draft', 'draft', 'approved']
+        }
+        df = pd.DataFrame(sample_data)
+        df['generated_at'] = pd.to_datetime(df['created_at'])
+        return df
 
 def display_content_selection(df):
     """显示内容选择界面"""
@@ -251,64 +309,415 @@ def display_content_selection(df):
     # 返回已选择的内容
     return st.session_state.get('selected_content')
 
+def load_configured_platforms():
+    """加载已配置的平台"""
+    try:
+        # 优先尝试从SQLite数据库获取
+        if USE_SQLITE:
+            try:
+                platform_data = get_user_platform_configs(1)  # 用户ID为1
+                platforms = platform_data.get("platforms", {})
+                
+                # 转换为发布页面需要的格式
+                configured_platforms = {}
+                
+                # 平台名称映射
+                platform_name_mapping = {
+                    "wechat": "微信公众号",
+                    "weibo": "新浪微博", 
+                    "zhihu": "知乎",
+                    "toutiao": "今日头条",
+                    "xiaohongshu": "小红书",
+                    "douyin": "抖音",
+                    "bilibili": "哔哩哔哩",
+                    "kuaishou": "快手"
+                }
+                
+                for platform_key, platform_config in platforms.items():
+                    # 只包含已启用且已配置的平台
+                    if (platform_config.get("enabled", False) and 
+                        platform_config.get("configured", False) and
+                        platform_config.get("status") == "已启用"):
+                        
+                        platform_name = platform_name_mapping.get(platform_key, platform_key)
+                        
+                        # 创建账号信息（从配置中提取）
+                        config_data = platform_config.get("config", {})
+                        account_name = config_data.get("account_name", f"{platform_name}账号")
+                        
+                        configured_platforms[platform_name] = [{
+                            'id': platform_key,
+                            'name': account_name,
+                            'status': 'active',
+                            'last_used': platform_config.get("last_updated"),
+                            'platform_key': platform_key,
+                            'config': config_data
+                        }]
+                
+                print(f"从SQLite数据库获取到的平台配置: {configured_platforms}")
+                if configured_platforms:
+                    return configured_platforms
+                    
+            except Exception as e:
+                print(f"SQLite数据库查询失败: {e}")
+        
+        # 尝试从后端API获取平台配置
+        import requests
+        import json
+        
+        api_url = "http://localhost:8000/api/config/configs/platform"
+        
+        # 模拟用户认证（实际应用中应该从session或其他地方获取）
+        headers = {
+            "Authorization": "Bearer demo_token",  # 实际应该是真实的JWT token
+            "Content-Type": "application/json"
+        }
+        
+        try:
+            response = requests.get(api_url, headers=headers, timeout=5)
+            if response.status_code == 200:
+                data = response.json()
+                if data.get("success") and "data" in data:
+                    platform_data = data["data"]
+                    platforms = platform_data.get("platforms", {})
+                    
+                    # 转换为发布页面需要的格式
+                    configured_platforms = {}
+                    
+                    # 平台名称映射
+                    platform_name_mapping = {
+                        "wechat": "微信公众号",
+                        "weibo": "新浪微博", 
+                        "zhihu": "知乎",
+                        "toutiao": "今日头条",
+                        "xiaohongshu": "小红书",
+                        "douyin": "抖音",
+                        "bilibili": "哔哩哔哩",
+                        "kuaishou": "快手"
+                    }
+                    
+                    for platform_key, platform_config in platforms.items():
+                        # 只包含已启用且已配置的平台
+                        if (platform_config.get("enabled", False) and 
+                            platform_config.get("configured", False) and
+                            platform_config.get("status") == "已启用"):
+                            
+                            platform_name = platform_name_mapping.get(platform_key, platform_key)
+                            
+                            # 创建账号信息（从配置中提取）
+                            config_data = platform_config.get("config", {})
+                            account_name = config_data.get("account_name", f"{platform_name}账号")
+                            
+                            configured_platforms[platform_name] = [{
+                                'id': platform_key,
+                                'name': account_name,
+                                'status': 'active',
+                                'last_used': platform_config.get("last_updated"),
+                                'platform_key': platform_key,
+                                'config': config_data
+                            }]
+                    
+                    print(f"从API获取到的平台配置: {configured_platforms}")
+                    return configured_platforms
+            
+        except requests.exceptions.RequestException as e:
+            print(f"API请求失败: {e}")
+        
+        # 如果API调用失败，尝试从本地配置文件获取
+        try:
+            import os
+            config_file = os.path.join(os.path.dirname(__file__), '../../config/platform_config.json')
+            if os.path.exists(config_file):
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    local_config = json.load(f)
+                    return local_config.get("configured_platforms", {})
+        except Exception as e:
+            print(f"读取本地配置失败: {e}")
+        
+        # 最后返回示例配置用于演示
+        print("使用演示配置数据")
+        return get_demo_platform_config()
+            
+    except Exception as e:
+        print(f"获取配置平台失败: {e}")
+        # 返回示例配置用于演示
+        return get_demo_platform_config()
+
+def get_demo_platform_config():
+    """获取演示平台配置"""
+    return {
+        "微信公众号": [{
+            "id": "wechat_demo", 
+            "name": "AI科技公众号", 
+            "status": "active", 
+            "platform_key": "wechat",
+            "last_used": "2024-12-19"
+        }],
+        "新浪微博": [{
+            "id": "weibo_demo", 
+            "name": "AI科技微博", 
+            "status": "active", 
+            "platform_key": "weibo",
+            "last_used": "2024-12-18"
+        }],
+        "知乎": [{
+            "id": "zhihu_demo", 
+            "name": "AI技术专栏", 
+            "status": "active", 
+            "platform_key": "zhihu",
+            "last_used": "2024-12-17"
+        }],
+        "小红书": [{
+            "id": "xiaohongshu_demo", 
+            "name": "AI生活分享", 
+            "status": "active", 
+            "platform_key": "xiaohongshu",
+            "last_used": "2024-12-16"
+        }],
+        "今日头条": [{
+            "id": "toutiao_demo", 
+            "name": "AI资讯头条", 
+            "status": "active", 
+            "platform_key": "toutiao",
+            "last_used": "2024-12-15"
+        }]
+    }
+
 def display_platform_selection():
     """显示平台选择界面"""
     st.markdown('<div class="section-header">🌐 选择发布平台</div>', unsafe_allow_html=True)
     
-    # 平台信息
+    # 获取已配置的平台
+    configured_platforms = load_configured_platforms()
+    
+    if not configured_platforms:
+        st.markdown('<div class="warning-box">⚠️ 暂无已配置的发布平台，请先前往系统配置页面配置平台账号。</div>', unsafe_allow_html=True)
+        
+        # 提供配置链接提示
+        col1, col2 = st.columns([2, 1])
+        with col1:
+            st.info("💡 您可以在系统配置页面配置各个平台的发布账号")
+        with col2:
+            if st.button("🔧 前往配置", type="primary"):
+                st.switch_page("pages/02_系统配置.py")
+        
+        return []
+    
+    # 平台信息（扩展支持更多平台）
     platforms_info = {
         "微信公众号": {
             "icon": "💬",
             "description": "微信公众号文章发布",
-            "features": ["支持富文本", "自动排版", "定时发布"]
+            "features": ["支持富文本", "自动排版", "定时发布"],
+            "color": "#07C160"
         },
-        "微博": {
-            "icon": "🐦",
-            "description": "微博动态发布",
-            "features": ["140字限制", "话题标签", "图片支持"]
+        "新浪微博": {
+            "icon": "🐦", 
+            "description": "新浪微博动态发布",
+            "features": ["140字限制", "话题标签", "图片支持"],
+            "color": "#E6162D"
         },
         "知乎": {
             "icon": "🎓",
             "description": "知乎文章/回答发布",
-            "features": ["专业内容", "长文支持", "互动性强"]
+            "features": ["专业内容", "长文支持", "互动性强"],
+            "color": "#0084FF"
         },
         "今日头条": {
             "icon": "📰",
             "description": "头条号文章发布",
-            "features": ["算法推荐", "收益分成", "多媒体"]
+            "features": ["算法推荐", "收益分成", "多媒体"],
+            "color": "#FF6B35"
         },
         "小红书": {
             "icon": "📕",
             "description": "小红书笔记发布",
-            "features": ["图文并茂", "标签丰富", "种草分享"]
+            "features": ["图文并茂", "标签丰富", "种草分享"],
+            "color": "#FF2442"
+        },
+        "抖音": {
+            "icon": "🎵",
+            "description": "抖音短视频发布",
+            "features": ["短视频", "热门话题", "算法推荐"],
+            "color": "#000000"
+        },
+        "哔哩哔哩": {
+            "icon": "📺",
+            "description": "B站视频/专栏发布",
+            "features": ["视频内容", "弹幕互动", "UP主生态"],
+            "color": "#00A1D6"
+        },
+        "快手": {
+            "icon": "⚡",
+            "description": "快手短视频发布",
+            "features": ["短视频", "直播带货", "社区互动"],
+            "color": "#FF6600"
         }
     }
     
+    st.markdown(f"**📊 已配置平台: {len(configured_platforms)} 个**")
+    
+    # 显示配置状态
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("可用平台", len(configured_platforms))
+    with col2:
+        total_accounts = sum(len(accounts) for accounts in configured_platforms.values())
+        st.metric("总账号数", total_accounts)
+    with col3:
+        active_accounts = sum(
+            len([acc for acc in accounts if acc['status'] == 'active']) 
+            for accounts in configured_platforms.values()
+        )
+        st.metric("活跃账号", active_accounts)
+    
     # 平台选择
     selected_platforms = []
+    selected_accounts = {}
     
-    cols = st.columns(3)
+    st.markdown("---")
+    st.markdown("**🎯 选择发布平台和账号:**")
     
-    for i, (platform, info) in enumerate(platforms_info.items()):
-        with cols[i % 3]:
-            # 创建平台卡片
-            is_selected = st.checkbox(
-                f"{info['icon']} {platform}",
-                key=f"platform_{platform}"
-            )
-            
-            if is_selected:
-                selected_platforms.append(platform)
+    # 使用网格布局显示平台卡片
+    cols_per_row = 2
+    platforms_list = list(configured_platforms.items())
+    
+    for i in range(0, len(platforms_list), cols_per_row):
+        cols = st.columns(cols_per_row)
+        
+        for j, (platform, accounts) in enumerate(platforms_list[i:i+cols_per_row]):
+            with cols[j]:
+                info = platforms_info.get(platform, {
+                    "icon": "🔗",
+                    "description": f"{platform}平台发布",
+                    "features": ["内容发布"],
+                    "color": "#666666"
+                })
                 
-                # 显示平台特性
-                st.caption(info['description'])
-                for feature in info['features']:
-                    st.caption(f"• {feature}")
+                # 创建平台卡片
+                card_color = info.get("color", "#667eea")
+                
+                # 平台卡片HTML
+                card_html = f"""
+                <div style="
+                    background: linear-gradient(135deg, {card_color}22 0%, {card_color}44 100%);
+                    border: 2px solid {card_color};
+                    border-radius: 12px;
+                    padding: 16px;
+                    margin: 8px 0;
+                    text-align: center;
+                    min-height: 120px;
+                ">
+                    <div style="font-size: 2rem; margin-bottom: 8px;">{info['icon']}</div>
+                    <div style="font-weight: bold; font-size: 1.1rem; color: {card_color}; margin-bottom: 4px;">{platform}</div>
+                    <div style="font-size: 0.9rem; color: #666; margin-bottom: 8px;">{info['description']}</div>
+                    <div style="font-size: 0.8rem; color: #888;">账号数: {len(accounts)}</div>
+                </div>
+                """
+                
+                st.markdown(card_html, unsafe_allow_html=True)
+                
+                # 账号选择逻辑
+                if len(accounts) == 1:
+                    # 只有一个账号，直接选择平台
+                    is_selected = st.checkbox(
+                        f"发布到 {platform}",
+                        key=f"platform_{platform}"
+                    )
+                    
+                    if is_selected:
+                        selected_platforms.append(platform)
+                        selected_accounts[platform] = accounts[0]['id']
+                        st.success(f"✅ 使用: {accounts[0]['name']}")
+                
+                else:
+                    # 多个账号，需要选择具体账号
+                    account_options = ["不发布到此平台"] + [f"{acc['name']}" for acc in accounts]
+                    
+                    selected_account_name = st.selectbox(
+                        f"选择账号",
+                        options=account_options,
+                        key=f"account_{platform}"
+                    )
+                    
+                    if selected_account_name != "不发布到此平台":
+                        selected_platforms.append(platform)
+                        # 找到对应的账号ID
+                        for acc in accounts:
+                            if acc['name'] == selected_account_name:
+                                selected_accounts[platform] = acc['id']
+                                break
+                        st.success(f"✅ 已选择: {selected_account_name}")
     
+    # 显示选择结果
     if selected_platforms:
+        st.markdown("---")
         st.success(f"✅ 已选择 {len(selected_platforms)} 个平台: {', '.join(selected_platforms)}")
+        
+        # 显示选择的账号详情
+        with st.expander("📋 发布详情预览", expanded=True):
+            for platform in selected_platforms:
+                account_id = selected_accounts.get(platform)
+                # 找到对应的账号信息
+                account_info = None
+                for acc in configured_platforms[platform]:
+                    if acc['id'] == account_id:
+                        account_info = acc
+                        break
+                
+                if account_info:
+                    col1, col2, col3, col4 = st.columns(4)
+                    with col1:
+                        info = platforms_info.get(platform, {})
+                        st.write(f"{info.get('icon', '🔗')} **{platform}**")
+                    with col2:
+                        st.write(f"账号: {account_info['name']}")
+                    with col3:
+                        status_color = "🟢" if account_info['status'] == 'active' else "🔴"
+                        st.write(f"状态: {status_color} {account_info['status']}")
+                    with col4:
+                        if account_info.get('last_used'):
+                            st.write(f"最后使用: {account_info['last_used'][:10]}")
+                        else:
+                            st.write("最后使用: 未知")
+    else:
+        st.info("💡 请选择至少一个发布平台")
     
-    return selected_platforms
+    return selected_platforms, selected_accounts
+
+def check_platform_config_status():
+    """检查平台配置状态"""
+    try:
+        import requests
+        
+        api_url = "http://localhost:8000/api/config/configs/platform"
+        headers = {
+            "Authorization": "Bearer demo_token",
+            "Content-Type": "application/json"
+        }
+        
+        response = requests.get(api_url, headers=headers, timeout=5)
+        if response.status_code == 200:
+            data = response.json()
+            if data.get("success") and "data" in data:
+                platform_data = data["data"]
+                summary = platform_data.get("summary", {})
+                
+                return {
+                    "total_platforms": summary.get("total_platforms", 0),
+                    "enabled_platforms": summary.get("enabled_platforms", 0),
+                    "configured_platforms": summary.get("configured_platforms", 0),
+                    "status": "success"
+                }
+    except Exception as e:
+        print(f"检查平台配置状态失败: {e}")
+    
+    return {
+        "total_platforms": 8,
+        "enabled_platforms": 3,
+        "configured_platforms": 3,
+        "status": "demo"
+    }
 
 def display_publish_config(selected_content, selected_platforms):
     """显示发布配置界面"""
@@ -317,6 +726,20 @@ def display_publish_config(selected_content, selected_platforms):
     if not selected_content or not selected_platforms:
         st.markdown('<div class="warning-box">⚠️ 请先选择内容和发布平台</div>', unsafe_allow_html=True)
         return None
+    
+    # 显示平台配置状态
+    config_status = check_platform_config_status()
+    
+    if config_status["status"] == "demo":
+        st.markdown('<div class="info-box">💡 当前为演示模式，实际发布需要在系统配置中配置各平台的API密钥</div>', unsafe_allow_html=True)
+    else:
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric("支持平台", config_status["total_platforms"])
+        with col2:
+            st.metric("已配置", config_status["configured_platforms"])
+        with col3:
+            st.metric("已启用", config_status["enabled_platforms"])
     
     # 基本配置
     col1, col2 = st.columns(2)
@@ -419,41 +842,156 @@ def display_publish_config(selected_content, selected_platforms):
     
     platform_configs = {}
     
+    # 平台特定规则和配置
+    platform_rules = {
+        "新浪微博": {
+            "max_length": 140,
+            "supports_images": True,
+            "supports_hashtags": True,
+            "content_type": "短文本"
+        },
+        "微信公众号": {
+            "max_length": 10000,
+            "supports_images": True,
+            "supports_rich_text": True,
+            "content_type": "长文章"
+        },
+        "知乎": {
+            "max_length": 50000,
+            "supports_images": True,
+            "supports_rich_text": True,
+            "content_type": "专业文章"
+        },
+        "小红书": {
+            "max_length": 1000,
+            "supports_images": True,
+            "supports_hashtags": True,
+            "content_type": "图文笔记"
+        },
+        "今日头条": {
+            "max_length": 20000,
+            "supports_images": True,
+            "supports_rich_text": True,
+            "content_type": "资讯文章"
+        },
+        "抖音": {
+            "max_length": 55,
+            "supports_video": True,
+            "supports_hashtags": True,
+            "content_type": "短视频"
+        },
+        "哔哩哔哩": {
+            "max_length": 2000,
+            "supports_video": True,
+            "supports_rich_text": True,
+            "content_type": "视频/专栏"
+        },
+        "快手": {
+            "max_length": 50,
+            "supports_video": True,
+            "supports_hashtags": True,
+            "content_type": "短视频"
+        }
+    }
+    
     for platform in selected_platforms:
-        with st.expander(f"{platform} 配置"):
-            if platform == "微博":
-                # 微博特定配置
-                if len(content) > 140:
-                    st.warning(f"⚠️ 微博内容超过140字限制（当前{len(content)}字），将自动截取")
-                    weibo_content = content[:137] + "..."
-                else:
-                    weibo_content = content
+        rules = platform_rules.get(platform, {})
+        max_length = rules.get("max_length", 10000)
+        content_type = rules.get("content_type", "通用内容")
+        
+        with st.expander(f"{platform} 配置 - {content_type}"):
+            # 内容长度检查
+            current_length = len(content)
+            
+            if current_length > max_length:
+                st.warning(f"⚠️ {platform}内容超过{max_length}字限制（当前{current_length}字）")
                 
-                st.text_area(f"微博内容预览", value=weibo_content, height=100, disabled=True)
+                # 提供内容截取选项
+                truncate_option = st.radio(
+                    f"处理方式",
+                    ["自动截取", "手动编辑", "保持原样"],
+                    key=f"truncate_{platform}"
+                )
+                
+                if truncate_option == "自动截取":
+                    platform_content = content[:max_length-3] + "..."
+                    st.text_area(f"{platform}内容预览", value=platform_content, height=100, disabled=True)
+                elif truncate_option == "手动编辑":
+                    platform_content = st.text_area(
+                        f"编辑{platform}内容",
+                        value=content[:max_length],
+                        max_chars=max_length,
+                        height=150,
+                        key=f"content_{platform}"
+                    )
+                else:
+                    platform_content = content
+                    st.warning("⚠️ 内容可能无法正常发布")
+            else:
+                st.success(f"✅ 内容长度符合{platform}要求（{current_length}/{max_length}字）")
+                platform_content = content
+            
+            # 平台特定设置
+            if platform in ["新浪微博", "小红书", "抖音", "快手"] and rules.get("supports_hashtags"):
+                # 话题标签设置
+                hashtags = st.text_input(
+                    f"{platform}话题标签（用空格分隔）",
+                    placeholder="例如：#人工智能 #科技趋势 #AI发展",
+                    key=f"hashtags_{platform}"
+                )
                 
                 platform_configs[platform] = {
-                    'content': weibo_content,
-                    'max_length': 140
+                    'content': platform_content,
+                    'hashtags': hashtags.split() if hashtags else [],
+                    'max_length': max_length
                 }
             
             elif platform == "小红书":
-                # 小红书特定配置
+                # 小红书特殊配置
                 st.info("💡 小红书建议添加相关图片和丰富的标签")
                 
                 xiaohongshu_tags = st.text_input(
-                    f"小红书专用标签",
+                    f"小红书标签（用逗号分隔）",
                     value=",".join(tags),
                     key=f"tags_{platform}"
                 )
                 
+                # 小红书封面图片要求
+                st.markdown("**📸 封面图片要求**")
+                st.caption("• 建议尺寸：3:4 或 1:1")
+                st.caption("• 图片清晰，主题突出")
+                st.caption("• 避免过多文字")
+                
                 platform_configs[platform] = {
-                    'tags': xiaohongshu_tags.split(',') if xiaohongshu_tags else tags
+                    'content': platform_content,
+                    'tags': xiaohongshu_tags.split(',') if xiaohongshu_tags else tags,
+                    'max_length': max_length
+                }
+            
+            elif platform in ["抖音", "快手", "哔哩哔哩"] and rules.get("supports_video"):
+                # 视频平台配置
+                st.info(f"📹 {platform}主要为视频内容平台，文字内容将作为视频描述")
+                
+                video_title = st.text_input(
+                    f"{platform}视频标题",
+                    value=title,
+                    key=f"video_title_{platform}"
+                )
+                
+                platform_configs[platform] = {
+                    'content': platform_content,
+                    'video_title': video_title,
+                    'content_type': 'video_description',
+                    'max_length': max_length
                 }
             
             else:
                 # 其他平台的通用配置
                 st.info(f"✅ {platform} 使用默认配置")
-                platform_configs[platform] = {}
+                platform_configs[platform] = {
+                    'content': platform_content,
+                    'max_length': max_length
+                }
     
     # 创建发布配置
     config = PublishConfig(
@@ -734,7 +1272,12 @@ def main():
         selected_content = display_content_selection(df)
         
         # 平台选择
-        selected_platforms = display_platform_selection()
+        platform_result = display_platform_selection()
+        if isinstance(platform_result, tuple):
+            selected_platforms, selected_accounts = platform_result
+        else:
+            selected_platforms = platform_result if platform_result else []
+            selected_accounts = {}
         
         # 发布配置
         config_result = display_publish_config(selected_content, selected_platforms)

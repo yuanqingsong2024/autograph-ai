@@ -1,0 +1,231 @@
+/**
+ * 统一的紧凑卡片头部样式
+ * Unified Compact Card Header Styles
+ * 
+ * 用于所有页面的卡片头部，提供一致的紧凑设计
+ */
+
+/* ===== 紧凑卡片样式 ===== */
+.modern-card-compact {
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  background: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.modern-card-compact:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+/* ===== 卡片头部样式 ===== */
+.modern-card-compact .el-card__header {
+  padding: 10px 16px !important;
+  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
+  border-bottom: none !important;
+  min-height: auto !important;
+}
+
+.modern-card-compact .el-card__body {
+  padding: 0 16px 14px 16px !important;
+}
+
+/* ===== 卡片头部内容布局 ===== */
+.card-header-compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+  gap: 12px;
+}
+
+/* 左侧内容 */
+.card-header-compact .header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 图标样式 */
+.card-header-compact .header-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 16px;
+  box-shadow: 0 2px 6px rgba(102, 126, 234, 0.25);
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.card-header-compact .header-icon:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(102, 126, 234, 0.35);
+}
+
+/* 标题样式 */
+.card-header-compact .header-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2937;
+  line-height: 1.2;
+  margin: 0;
+}
+
+/* 副标题样式 */
+.card-header-compact .header-subtitle {
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.3;
+  margin: 2px 0 0 0;
+}
+
+/* 标签样式 */
+.card-header-compact .el-tag {
+  height: 22px;
+  line-height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+/* 右侧操作区 */
+.card-header-compact .header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* 搜索框样式 */
+.card-header-compact .search-input {
+  width: 200px;
+}
+
+.card-header-compact .search-input .el-input__wrapper {
+  border-radius: 16px;
+  padding: 4px 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.card-header-compact .search-input .el-input__inner {
+  font-size: 13px;
+}
+
+/* 按钮样式 */
+.card-header-compact .el-button {
+  height: 32px;
+  padding: 6px 14px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.card-header-compact .el-button--large {
+  height: 36px;
+  padding: 8px 18px;
+  font-size: 14px;
+}
+
+/* ===== 不同颜色主题 ===== */
+
+/* 蓝色主题 - 数据源/采集 */
+.modern-card-compact.theme-blue .el-card__header {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important;
+}
+
+.modern-card-compact.theme-blue .header-icon {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
+}
+
+/* 紫色主题 - 配置/设置 */
+.modern-card-compact.theme-purple .el-card__header {
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%) !important;
+}
+
+.modern-card-compact.theme-purple .header-icon {
+  background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%);
+  box-shadow: 0 2px 6px rgba(168, 85, 247, 0.25);
+}
+
+/* 橙色主题 - 历史/记录 */
+.modern-card-compact.theme-orange .el-card__header {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%) !important;
+}
+
+.modern-card-compact.theme-orange .header-icon {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.25);
+}
+
+/* 绿色主题 - 成功/完成 */
+.modern-card-compact.theme-green .el-card__header {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%) !important;
+}
+
+.modern-card-compact.theme-green .header-icon {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.25);
+}
+
+/* 粉色主题 - 进度/处理中 */
+.modern-card-compact.theme-pink .el-card__header {
+  background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
+}
+
+.modern-card-compact.theme-pink .header-icon {
+  background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+  box-shadow: 0 2px 6px rgba(236, 72, 153, 0.25);
+}
+
+/* ===== 响应式设计 ===== */
+@media (max-width: 768px) {
+  .card-header-compact {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  
+  .card-header-compact .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  
+  .card-header-compact .search-input {
+    width: 100%;
+  }
+  
+  .modern-card-compact .el-card__header {
+    padding: 10px 12px !important;
+  }
+  
+  .modern-card-compact .el-card__body {
+    padding: 0 12px 12px 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .card-header-compact .header-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  
+  .card-header-compact .header-title {
+    font-size: 14px;
+  }
+  
+  .card-header-compact .header-subtitle {
+    font-size: 11px;
+  }
+}

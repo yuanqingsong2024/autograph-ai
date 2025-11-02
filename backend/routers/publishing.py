@@ -502,18 +502,80 @@ async def get_publish_stats_detailed(
 @router.get("/platforms/list", response_model=BaseResponse)
 async def get_supported_platforms():
     """获取支持的发布平台列表"""
-    platforms = [
-        {"key": "wechat", "name": "微信公众号", "description": "发布到微信公众号"},
-        {"key": "weibo", "name": "微博", "description": "发布到新浪微博"},
-        {"key": "zhihu", "name": "知乎", "description": "发布到知乎专栏"},
-        {"key": "toutiao", "name": "今日头条", "description": "发布到今日头条"},
-        {"key": "xiaohongshu", "name": "小红书", "description": "发布到小红书"}
-    ]
-    
-    return BaseResponse(
-        message="获取平台列表成功",
-        data=platforms
-    )
+    try:
+        # 使用SQLite平台配置服务获取平台配置
+        from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
+        
+        platform_service = SQLitePlatformConfigService()
+        config_data = platform_service.get_user_platform_configs(1)
+        
+        # 转换为前端需要的格式
+        platforms = []
+        for platform_key, platform_config in config_data["platforms"].items():
+            platform_info = platform_config.get("platform_info", {})
+            platforms.append({
+                "value": platform_key,
+                "label": platform_info.get("name", platform_key),
+                "icon": "ChatDotRound" if platform_key == "wechat" else 
+                       "Share" if platform_key == "weibo" else
+                       "Reading" if platform_key == "zhihu" else
+                       "Document" if platform_key == "toutiao" else
+                       "Star" if platform_key == "xiaohongshu" else
+                       "VideoPlay" if platform_key == "douyin" else
+                       "VideoPlay" if platform_key == "bilibili" else
+                       "VideoPlay" if platform_key == "kuaishou" else "Platform",
+                "iconClass": f"{platform_key}-icon",
+                "description": f"发布到{platform_info.get('name', platform_key)}",
+                "enabled": platform_config.get("enabled", False),
+                "configured": platform_config.get("configured", False),
+                "status": platform_config.get("status", "未配置")
+            })
+        
+        return BaseResponse(
+            message="获取平台列表成功",
+            data=platforms
+        )
+        
+    except Exception as e:
+        print(f"获取平台列表失败: {e}")
+        # 返回默认平台列表
+        default_platforms = [
+            {
+                "value": "wechat",
+                "label": "微信公众号", 
+                "icon": "ChatDotRound",
+                "iconClass": "wechat-icon",
+                "description": "发布到微信公众号",
+                "enabled": False,
+                "configured": False,
+                "status": "未配置"
+            },
+            {
+                "value": "weibo",
+                "label": "新浪微博", 
+                "icon": "Share",
+                "iconClass": "weibo-icon",
+                "description": "发布到新浪微博",
+                "enabled": False,
+                "configured": False,
+                "status": "未配置"
+            },
+            {
+                "value": "zhihu",
+                "label": "知乎", 
+                "icon": "Reading",
+                "iconClass": "zhihu-icon",
+                "description": "发布到知乎专栏",
+                "enabled": False,
+                "configured": False,
+                "status": "未配置"
+            }
+        ]
+        
+        return BaseResponse(
+            message="获取平台列表成功（默认）",
+            data=default_platforms
+        )
 
 @router.get("/stats/overview", response_model=BaseResponse)
 async def get_publish_stats(

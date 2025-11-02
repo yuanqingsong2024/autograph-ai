@@ -26,27 +26,30 @@ onMounted(() => {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
+  background-color: var(--theme-bg-primary);
+  color: var(--theme-text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* 全局滚动条样式 */
+/* 全局滚动条样式 - 主题适配 */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--el-bg-color-page);
+  background: var(--theme-bg-secondary);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--el-border-color-darker);
+  background: var(--theme-border-primary);
   border-radius: 4px;
   transition: background 0.3s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--el-border-color-dark);
+  background: var(--theme-text-tertiary);
 }
 
 // 全局动画

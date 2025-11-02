@@ -1,0 +1,557 @@
+/**
+ * 平板设备优化样式 - Tablet Optimization Styles
+ * 为发布页面提供平板设备专用的布局和交互优化样式
+ */
+
+/* ===== 平板设备CSS变量 ===== */
+:root {
+  /* 平板设备布局变量 */
+  --tablet-padding: 20px;
+  --tablet-margin: 16px;
+  --tablet-gap: 20px;
+  
+  /* 平板设备组件尺寸 */
+  --tablet-card-min-height: 200px;
+  --tablet-button-height: 40px;
+  --tablet-input-height: 40px;
+  --tablet-touch-target-size: 40px;
+  
+  /* 平板设备字体大小 */
+  --tablet-font-xs: 12px;
+  --tablet-font-sm: 14px;
+  --tablet-font-md: 16px;
+  --tablet-font-lg: 18px;
+  --tablet-font-xl: 20px;
+  --tablet-font-xxl: 24px;
+  
+  /* 平板设备圆角 */
+  --tablet-border-radius: 10px;
+  --tablet-border-radius-lg: 16px;
+  
+  /* 平板设备阴影 */
+  --tablet-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --tablet-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.12);
+  --tablet-shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.16);
+}
+
+/* ===== 平板设备基础样式 ===== */
+@media (min-width: 769px) and (max-width: 1024px) {
+  /* 页面容器平板优化 */
+  .publishing {
+    padding: var(--tablet-padding);
+    max-width: none;
+  }
+  
+  /* 头部区域平板优化 */
+  .publishing-header {
+    padding: var(--tablet-padding);
+    border-radius: var(--tablet-border-radius-lg);
+    margin-bottom: var(--tablet-margin);
+  }
+  
+  .publishing-header-content {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tablet-gap);
+  }
+  
+  .publishing-header-left {
+    flex: 1;
+    text-align: left;
+  }
+  
+  .publishing-header-right {
+    flex: 0 0 auto;
+    min-width: 400px;
+  }
+  
+  .publishing-header-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--tablet-gap);
+  }
+  
+  .publishing-stat-item {
+    padding: 16px;
+    border-radius: var(--tablet-border-radius);
+    min-height: 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  /* 卡片网格平板优化 */
+  .card-grid,
+  .content-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--tablet-gap);
+    padding: var(--tablet-padding);
+  }
+  
+  /* 平台卡片平板优化 */
+  .publishing-platforms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--tablet-gap);
+    padding: var(--tablet-padding);
+  }
+  
+  .publishing-platform-card {
+    min-height: var(--tablet-card-min-height);
+    padding: var(--tablet-padding);
+    border-radius: var(--tablet-border-radius);
+    transition: all 0.3s ease;
+  }
+  
+  .publishing-platform-header {
+    margin-bottom: 16px;
+  }
+  
+  .publishing-platform-icon {
+    font-size: var(--tablet-font-xl);
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .publishing-platform-name {
+    font-size: var(--tablet-font-lg);
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  
+  .publishing-platform-description {
+    font-size: var(--tablet-font-sm);
+    line-height: 1.5;
+    color: var(--text-secondary, #666);
+  }
+  
+  /* 统计卡片平板优化 */
+  .publishing-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--tablet-gap);
+    margin-bottom: var(--tablet-margin);
+  }
+  
+  .publishing-stat-card {
+    min-height: var(--tablet-card-min-height);
+    padding: var(--tablet-padding);
+    border-radius: var(--tablet-border-radius);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  
+  .stat-icon-wrapper {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .stat-icon {
+    font-size: var(--tablet-font-xl);
+  }
+  
+  .stat-number {
+    font-size: var(--tablet-font-xxl);
+    font-weight: bold;
+    margin-bottom: 8px;
+  }
+  
+  .stat-label {
+    font-size: var(--tablet-font-sm);
+    color: var(--text-secondary, #666);
+  }
+  
+  /* 表单平板优化 */
+  .el-form {
+    max-width: none;
+  }
+  
+  .el-form-item {
+    margin-bottom: var(--tablet-margin);
+  }
+  
+  .el-form-item__label {
+    width: 140px !important;
+    font-size: var(--tablet-font-md);
+    font-weight: 500;
+  }
+  
+  .el-form-item__content {
+    margin-left: 140px !important;
+  }
+  
+  /* 输入框平板优化 */
+  .el-input .el-input__inner,
+  .el-select .el-input__inner,
+  .el-textarea .el-textarea__inner {
+    min-height: var(--tablet-input-height);
+    font-size: var(--tablet-font-md);
+    padding: 10px 16px;
+    border-radius: var(--tablet-border-radius);
+  }
+  
+  .el-select .el-input__inner {
+    cursor: pointer;
+  }
+  
+  /* 按钮平板优化 */
+  .el-button {
+    min-height: var(--tablet-button-height);
+    padding: 10px 20px;
+    font-size: var(--tablet-font-md);
+    border-radius: var(--tablet-border-radius);
+    transition: all 0.3s ease;
+  }
+  
+  .el-button--large {
+    min-height: 48px;
+    padding: 14px 28px;
+    font-size: var(--tablet-font-lg);
+  }
+  
+  .el-button--small {
+    min-height: 32px;
+    padding: 6px 16px;
+    font-size: var(--tablet-font-sm);
+  }
+  
+  /* 表格平板优化 */
+  .el-table {
+    border-radius: var(--tablet-border-radius);
+    overflow: hidden;
+  }
+  
+  .el-table .el-table__cell {
+    padding: 12px 16px;
+    font-size: var(--tablet-font-sm);
+  }
+  
+  .el-table .el-table__header .el-table__cell {
+    font-weight: 600;
+    background: var(--bg-secondary, #f8f9fa);
+  }
+  
+  /* 对话框平板优化 */
+  .el-dialog {
+    width: 70% !important;
+    max-width: 600px !important;
+    margin: 8vh auto !important;
+    border-radius: var(--tablet-border-radius-lg);
+    box-shadow: var(--tablet-shadow-lg);
+  }
+  
+  .el-dialog__header {
+    padding: var(--tablet-padding);
+    border-bottom: 1px solid var(--border-color, #ddd);
+  }
+  
+  .el-dialog__title {
+    font-size: var(--tablet-font-lg);
+    font-weight: 600;
+  }
+  
+  .el-dialog__body {
+    padding: var(--tablet-padding);
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  
+  .el-dialog__footer {
+    padding: var(--tablet-padding);
+    border-top: 1px solid var(--border-color, #ddd);
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+  
+  /* 抽屉平板优化 */
+  .el-drawer {
+    width: 60% !important;
+    max-width: 500px !important;
+  }
+  
+  .el-drawer__header {
+    padding: var(--tablet-padding);
+    border-bottom: 1px solid var(--border-color, #ddd);
+  }
+  
+  .el-drawer__body {
+    padding: var(--tablet-padding);
+  }
+  
+  /* 消息提示平板优化 */
+  .el-message {
+    min-width: 300px;
+    padding: 16px 20px;
+    font-size: var(--tablet-font-md);
+    border-radius: var(--tablet-border-radius);
+    box-shadow: var(--tablet-shadow-md);
+  }
+  
+  /* 工具提示平板优化 */
+  .el-tooltip__popper {
+    font-size: var(--tablet-font-sm);
+    padding: 8px 12px;
+    border-radius: var(--tablet-border-radius);
+  }
+}
+
+/* ===== 平板横屏模式优化 ===== */
+@media (min-width: 769px) and (max-width: 1024px) and (orientation: landscape) {
+  /* 横屏时统计卡片使用4列布局 */
+  .publishing-header-stats,
+  .publishing-stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  
+  /* 横屏时平台卡片可以使用3列布局 */
+  .publishing-platforms-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  
+  /* 横屏时头部高度调整 */
+  .publishing-header {
+    min-height: auto;
+  }
+  
+  /* 横屏时对话框调整 */
+  .el-dialog {
+    width: 80% !important;
+    max-width: 800px !important;
+    margin: 5vh auto !important;
+  }
+}
+
+/* ===== 平板竖屏模式优化 ===== */
+@media (min-width: 769px) and (max-width: 1024px) and (orientation: portrait) {
+  /* 竖屏时保持2列布局 */
+  .publishing-header-stats,
+  .publishing-stats-grid,
+  .publishing-platforms-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  /* 竖屏时头部可能需要堆叠 */
+  .publishing-header-content {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .publishing-header-right {
+    min-width: auto;
+    width: 100%;
+  }
+}
+
+/* ===== 平板设备交互优化 ===== */
+.tablet-device {
+  /* 启用悬停效果 */
+  .publishing-platform-card:hover,
+  .publishing-stat-card:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: var(--tablet-shadow-lg);
+  }
+  
+  .el-button:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--tablet-shadow-md);
+  }
+  
+  /* 触摸目标大小确保 */
+  .el-button,
+  .touch-target {
+    min-width: var(--tablet-touch-target-size);
+    min-height: var(--tablet-touch-target-size);
+  }
+  
+  /* 平板设备专用动画 */
+  .publishing-platform-card,
+  .publishing-stat-card,
+  .el-button {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+/* ===== 平板设备手势支持 ===== */
+.tablet-device .gesture-enabled {
+  touch-action: manipulation;
+}
+
+.tablet-device .pinch-zoom-enabled {
+  touch-action: pinch-zoom;
+}
+
+.tablet-device .pan-enabled {
+  touch-action: pan-x pan-y;
+}
+
+/* ===== 平板设备导航优化 ===== */
+.tablet-landscape .sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 100vh;
+  width: 280px;
+  z-index: 1000;
+  background: var(--bg-primary, white);
+  border-right: 1px solid var(--border-color, #ddd);
+  box-shadow: var(--tablet-shadow-md);
+}
+
+.tablet-landscape .main-content {
+  margin-left: 280px;
+}
+
+/* ===== 平板设备性能优化 ===== */
+.tablet-device * {
+  /* 启用硬件加速 */
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
+.tablet-device .publishing-platform-card,
+.tablet-device .publishing-stat-card {
+  /* 优化重绘性能 */
+  will-change: transform, box-shadow;
+}
+
+/* ===== 平板设备可访问性优化 ===== */
+@media (min-width: 769px) and (max-width: 1024px) {
+  /* 焦点指示器 */
+  .el-button:focus,
+  .el-input__inner:focus,
+  .el-select .el-input__inner:focus {
+    outline: 2px solid var(--primary-color, #667eea);
+    outline-offset: 2px;
+  }
+  
+  /* 高对比度模式 */
+  @media (prefers-contrast: high) {
+    .publishing-platform-card,
+    .publishing-stat-card,
+    .el-button {
+      border-width: 2px;
+    }
+  }
+  
+  /* 减少动画偏好 */
+  @media (prefers-reduced-motion: reduce) {
+    .tablet-device .publishing-platform-card,
+    .tablet-device .publishing-stat-card,
+    .tablet-device .el-button {
+      transition: none !important;
+      transform: none !important;
+    }
+    
+    .tablet-device .publishing-platform-card:hover,
+    .tablet-device .publishing-stat-card:hover,
+    .tablet-device .el-button:hover {
+      transform: none !important;
+    }
+  }
+}
+
+/* ===== 平板设备深色模式适配 ===== */
+@media (min-width: 769px) and (max-width: 1024px) and (prefers-color-scheme: dark) {
+  .publishing-platform-card,
+  .publishing-stat-card {
+    background: var(--bg-primary-dark, #1f1f1f);
+    border-color: var(--border-color-dark, #333);
+  }
+  
+  .el-dialog {
+    background: var(--bg-primary-dark, #1f1f1f);
+    border-color: var(--border-color-dark, #333);
+  }
+  
+  .tablet-landscape .sidebar {
+    background: var(--bg-primary-dark, #1f1f1f);
+    border-right-color: var(--border-color-dark, #333);
+  }
+}
+
+/* ===== 工具类 ===== */
+.tablet-only {
+  display: none;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .tablet-only {
+    display: block;
+  }
+  
+  .mobile-only,
+  .desktop-only {
+    display: none;
+  }
+}
+
+/* 平板设备专用间距 */
+.tablet-padding {
+  padding: var(--tablet-padding);
+}
+
+.tablet-margin {
+  margin: var(--tablet-margin);
+}
+
+.tablet-gap {
+  gap: var(--tablet-gap);
+}
+
+/* 平板设备专用尺寸 */
+.tablet-card-height {
+  min-height: var(--tablet-card-min-height);
+}
+
+.tablet-button-height {
+  min-height: var(--tablet-button-height);
+}
+
+.tablet-input-height {
+  min-height: var(--tablet-input-height);
+}
+
+/* 平板设备专用字体 */
+.tablet-font-xs { font-size: var(--tablet-font-xs); }
+.tablet-font-sm { font-size: var(--tablet-font-sm); }
+.tablet-font-md { font-size: var(--tablet-font-md); }
+.tablet-font-lg { font-size: var(--tablet-font-lg); }
+.tablet-font-xl { font-size: var(--tablet-font-xl); }
+.tablet-font-xxl { font-size: var(--tablet-font-xxl); }
+
+/* 平板设备专用圆角 */
+.tablet-rounded {
+  border-radius: var(--tablet-border-radius);
+}
+
+.tablet-rounded-lg {
+  border-radius: var(--tablet-border-radius-lg);
+}
+
+/* 平板设备专用阴影 */
+.tablet-shadow-sm {
+  box-shadow: var(--tablet-shadow-sm);
+}
+
+.tablet-shadow-md {
+  box-shadow: var(--tablet-shadow-md);
+}
+
+.tablet-shadow-lg {
+  box-shadow: var(--tablet-shadow-lg);
+}

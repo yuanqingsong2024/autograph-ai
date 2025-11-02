@@ -4,14 +4,7 @@
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
         <img 
-          v-if="!appStore.sidebar.opened" 
-          src="/logo-mini.svg" 
-          alt="Logo" 
-          class="sidebar-logo-img mini"
-        >
-        <img 
-          v-else 
-          src="/logo.svg" 
+          src="/logo2.png" 
           alt="Autograph.ai" 
           class="sidebar-logo-img"
         >
@@ -113,27 +106,35 @@ const activeMenu = computed(() => {
 <style lang="scss" scoped>
 .sidebar {
   height: 100vh;
-  background: #304156;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
   
   .dark & {
-    background: #1f2937;
+    background: linear-gradient(135deg, rgba(31, 41, 55, 0.95) 0%, rgba(17, 24, 39, 0.95) 100%);
+    box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
   }
 }
 
 .sidebar-logo {
-  height: 50px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #2b3a4b;
-  border-bottom: 1px solid #1f2d3d;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 8px 0;
+  position: relative;
+  z-index: 999;
   
   .dark & {
-    background: #111827;
-    border-bottom-color: #374151;
+    background: linear-gradient(135deg, rgba(55, 70, 95, 0.95) 0%, rgba(40, 50, 70, 0.95) 100%);
+    border-bottom-color: rgba(102, 126, 234, 0.3);
+    box-shadow: 0 2px 20px rgba(102, 126, 234, 0.15);
+    backdrop-filter: blur(10px);
   }
 }
 
@@ -142,21 +143,40 @@ const activeMenu = computed(() => {
   align-items: center;
   text-decoration: none;
   color: #fff;
-  padding: 0 15px;
+  padding: 8px 12px;
   width: 100%;
   justify-content: center;
+  border-radius: 8px;
+  transition: all 0.3s ease;
   
   &:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(102, 126, 234, 0.15);
+    transform: scale(1.02);
+    
+    .dark & {
+      background: rgba(102, 126, 234, 0.2);
+    }
   }
 }
 
 .sidebar-logo-img {
-  height: 32px;
-  width: auto;
+  height: 48px;
+  width: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  filter: brightness(1.1) contrast(1.1);
+  transition: all 0.3s ease;
   
-  &.mini {
-    height: 28px;
+  .dark & {
+    filter: brightness(1.3) contrast(1.2) drop-shadow(0 0 8px rgba(102, 126, 234, 0.3));
+  }
+  
+  .sidebar-logo-link:hover & {
+    filter: brightness(1.2) contrast(1.15);
+    
+    .dark & {
+      filter: brightness(1.4) contrast(1.25) drop-shadow(0 0 12px rgba(102, 126, 234, 0.5));
+    }
   }
 }
 
@@ -181,53 +201,83 @@ const activeMenu = computed(() => {
   background: transparent;
   
   :deep(.el-menu-item) {
-    color: #bfcbd9;
+    color: #4b5563;
     background: transparent;
     border: none;
+    margin: 4px 8px;
+    border-radius: 8px;
     
     &:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+      background: #f3f4f6;
+      color: #111827;
     }
     
     &.is-active {
-      background: #409eff;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: #fff;
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
       
       &::before {
         content: '';
         position: absolute;
         left: 0;
-        top: 0;
-        bottom: 0;
+        top: 50%;
+        transform: translateY(-50%);
         width: 3px;
+        height: 20px;
         background: #fff;
+        border-radius: 0 2px 2px 0;
       }
     }
     
     .el-icon {
       color: inherit;
     }
-  }
-  
-  :deep(.el-sub-menu) {
-    .el-sub-menu__title {
+    
+    .dark & {
       color: #bfcbd9;
-      background: transparent;
-      border: none;
       
       &:hover {
         background: rgba(255, 255, 255, 0.1);
         color: #fff;
       }
       
+      &.is-active {
+        background: #409eff;
+        color: #fff;
+      }
+    }
+  }
+  
+  :deep(.el-sub-menu) {
+    .el-sub-menu__title {
+      color: #4b5563;
+      background: transparent;
+      border: none;
+      margin: 4px 8px;
+      border-radius: 8px;
+      
+      &:hover {
+        background: #f3f4f6;
+        color: #111827;
+      }
+      
       .el-icon {
         color: inherit;
+      }
+      
+      .dark & {
+        color: #bfcbd9;
+        
+        &:hover {
+          background: rgba(255, 255, 255, 0.1);
+          color: #fff;
+        }
       }
     }
     
     .el-menu {
-      background: #263445;
+      background: #f9fafb;
       
       .dark & {
         background: #0f172a;
@@ -237,7 +287,11 @@ const activeMenu = computed(() => {
         padding-left: 50px !important;
         
         &.is-active {
-          background: #409eff;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          
+          .dark & {
+            background: #409eff;
+          }
         }
       }
     }
@@ -271,12 +325,13 @@ const activeMenu = computed(() => {
 
 .sidebar-footer {
   padding: 15px;
-  border-top: 1px solid #1f2d3d;
-  background: #2b3a4b;
+  border-top: 1px solid #e5e7eb;
+  background: #f8f9fa;
   
   .dark & {
-    background: #111827;
-    border-top-color: #374151;
+    background: linear-gradient(135deg, rgba(31, 41, 55, 0.95) 0%, rgba(17, 24, 39, 0.95) 100%);
+    border-top-color: rgba(75, 85, 99, 0.8);
+    backdrop-filter: blur(10px);
   }
 }
 
@@ -284,8 +339,13 @@ const activeMenu = computed(() => {
   text-align: center;
   
   .version {
-    color: #8492a6;
+    color: #6b7280;
     font-size: 12px;
+    font-weight: 500;
+    
+    .dark & {
+      color: #8492a6;
+    }
   }
 }
 

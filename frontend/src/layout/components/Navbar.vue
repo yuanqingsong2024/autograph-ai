@@ -10,6 +10,13 @@
         </el-icon>
       </div>
       
+      <!-- Logo -->
+      <div class="brand-container">
+        <div class="brand-logo">
+          <img src="/logo.png" alt="Logo" class="logo-image" />
+        </div>
+      </div>
+      
       <!-- 面包屑导航 -->
       <el-breadcrumb class="breadcrumb" separator="/">
         <el-breadcrumb-item 
@@ -24,38 +31,56 @@
     
     <!-- 右侧区域 -->
     <div class="navbar-right">
-      <!-- 用户数据统计 -->
+
+      
+      <!-- Stats -->
       <div class="stats-container" style="-webkit-app-region: no-drag;">
-        <el-tooltip content="数据采集数量" placement="bottom">
-          <div class="stat-item">
-            <el-icon><Document /></el-icon>
-            <span>{{ userStats.dataCollectionCount || 0 }}</span>
+        <el-tooltip :content="tooltipConfig.stats.dataCollection" placement="bottom">
+          <div class="stat-item modern-stat">
+            <div class="stat-icon data-collection">
+              <el-icon><Document /></el-icon>
+            </div>
+            <div class="stat-content">
+              <span class="stat-number">{{ formatNumber(userStats.dataCollectionCount || 0) }}</span>
+            </div>
           </div>
         </el-tooltip>
         
-        <el-tooltip content="AI生成数量" placement="bottom">
-          <div class="stat-item">
-            <el-icon><Lightning /></el-icon>
-            <span>{{ userStats.aiGenerationCount || 0 }}</span>
+        <el-tooltip :content="tooltipConfig.stats.aiGeneration" placement="bottom">
+          <div class="stat-item modern-stat">
+            <div class="stat-icon ai-generation">
+              <el-icon><Lightning /></el-icon>
+            </div>
+            <div class="stat-content">
+              <span class="stat-number">{{ formatNumber(userStats.aiGenerationCount || 0) }}</span>
+            </div>
           </div>
         </el-tooltip>
         
-        <el-tooltip content="已发布数量" placement="bottom">
-          <div class="stat-item">
-            <el-icon><Upload /></el-icon>
-            <span>{{ userStats.publishedCount || 0 }}</span>
+        <el-tooltip :content="tooltipConfig.stats.published" placement="bottom">
+          <div class="stat-item modern-stat">
+            <div class="stat-icon published">
+              <el-icon><Upload /></el-icon>
+            </div>
+            <div class="stat-content">
+              <span class="stat-number">{{ formatNumber(userStats.publishedCount || 0) }}</span>
+            </div>
           </div>
         </el-tooltip>
         
-        <el-tooltip content="草稿数量" placement="bottom">
-          <div class="stat-item">
-            <el-icon><EditPen /></el-icon>
-            <span>{{ userStats.draftCount || 0 }}</span>
+        <el-tooltip :content="tooltipConfig.stats.drafts" placement="bottom">
+          <div class="stat-item modern-stat">
+            <div class="stat-icon draft">
+              <el-icon><EditPen /></el-icon>
+            </div>
+            <div class="stat-content">
+              <span class="stat-number">{{ formatNumber(userStats.draftCount || 0) }}</span>
+            </div>
           </div>
         </el-tooltip>
       </div>
       
-      <!-- 通知 -->
+      <!-- Notifications -->
       <el-dropdown class="notification-dropdown" trigger="click" style="-webkit-app-region: no-drag;">
         <div class="notification-container">
           <el-badge :value="notificationCount" :hidden="notificationCount === 0">
@@ -67,11 +92,12 @@
         <template #dropdown>
           <el-dropdown-menu class="notification-menu">
             <div class="notification-header">
-              <span>通知消息</span>
+              <span>通知</span>
               <el-button 
                 type="text" 
                 size="small" 
                 @click="clearAllNotifications"
+                :disabled="notifications.length === 0"
               >
                 清空
               </el-button>
@@ -87,14 +113,15 @@
                 @click="handleNotificationClick(notification)"
               >
                 <div class="notification-content">
-                  <div class="notification-title">{{ notification.title }}</div>
-                  <div class="notification-message">{{ notification.content }}</div>
+                  <div class="notification-title">{{ notification.title || '无标题' }}</div>
+                  <div class="notification-message">{{ notification.content || notification.message || '无内容' }}</div>
                   <div class="notification-time">{{ formatRelativeTime(notification.created_at) }}</div>
                 </div>
                 <el-button 
                   type="text" 
                   size="small" 
                   @click.stop="removeNotification(notification.id)"
+                  :disabled="!notification.id"
                 >
                   <el-icon><Close /></el-icon>
                 </el-button>
@@ -104,8 +131,8 @@
         </template>
       </el-dropdown>
       
-      <!-- 主题切换 -->
-      <el-tooltip content="切换主题" placement="bottom">
+      <!-- Theme Toggle -->
+      <el-tooltip :content="tooltipConfig.actions.themeToggle" placement="bottom">
         <div class="theme-switch" @click="toggleTheme" style="-webkit-app-region: no-drag;">
           <el-icon>
             <Sunny v-if="appStore.isDark" />
@@ -114,8 +141,8 @@
         </div>
       </el-tooltip>
       
-      <!-- 全屏切换 -->
-      <el-tooltip content="全屏" placement="bottom">
+      <!-- Fullscreen Toggle -->
+      <el-tooltip :content="tooltipConfig.actions.fullscreen" placement="bottom">
         <div class="fullscreen-toggle" @click="toggleFullscreen" style="-webkit-app-region: no-drag;">
           <el-icon>
             <FullScreen v-if="!isFullscreen" />
@@ -124,7 +151,7 @@
         </div>
       </el-tooltip>
       
-      <!-- 用户菜单 -->
+      <!-- User Menu -->
       <el-dropdown class="user-dropdown" trigger="click" style="-webkit-app-region: no-drag;">
         <div class="user-container">
           <el-avatar 
@@ -134,37 +161,37 @@
           >
             <el-icon><User /></el-icon>
           </el-avatar>
-          <span class="username">{{ userStore.userInfo.username || '用户' }}</span>
+          <span class="username">{{ userStore.userInfo.username || 'User' }}</span>
           <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item @click="goToProfile">
               <el-icon><User /></el-icon>
-              个人资料
+              Profile
             </el-dropdown-item>
             <el-dropdown-item @click="goToSettings">
               <el-icon><Setting /></el-icon>
-              系统设置
+              Settings
             </el-dropdown-item>
             <el-dropdown-item divided @click="handleLogout">
               <el-icon><SwitchButton /></el-icon>
-              退出登录
+              Logout
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
 
-      <!-- 窗口控制按钮 -->
+      <!-- Window Controls -->
       <div class="window-controls" style="-webkit-app-region: no-drag;">
-        <div class="window-control-btn" @click="minimizeWindow" title="最小化">
+        <div class="window-control-btn" @click="minimizeWindow" :title="tooltipConfig.window.minimize">
           <el-icon><Minus /></el-icon>
         </div>
-        <div class="window-control-btn" @click="toggleMaximize" :title="isMaximized ? '还原' : '最大化'">
+        <div class="window-control-btn" @click="toggleMaximize" :title="isMaximized ? tooltipConfig.window.restore : tooltipConfig.window.maximize">
           <el-icon v-if="!isMaximized"><FullScreen /></el-icon>
           <el-icon v-else><Aim /></el-icon>
         </div>
-        <div class="window-control-btn close-btn" @click="closeWindow" title="关闭">
+        <div class="window-control-btn close-btn" @click="closeWindow" :title="tooltipConfig.window.close">
           <el-icon><Close /></el-icon>
         </div>
       </div>
@@ -180,10 +207,11 @@ import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 import { formatRelativeTime } from '@/utils'
 import api from '@/api'
+import notificationService from '@/services/NotificationService.js'
+import { globalThemeSystemManager } from '@/utils/theme-system.js'
 import {
   Fold,
   Expand,
-  Search,
   Bell,
   Close,
   Sunny,
@@ -200,11 +228,14 @@ import {
   EditPen,
   Minus
 } from '@element-plus/icons-vue'
+import { tooltipConfig } from '@/config/tooltips'
 
 const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
 const userStore = useUserStore()
+
+
 
 // 全屏状态
 const isFullscreen = ref(false)
@@ -220,15 +251,78 @@ const userStats = ref({
   draftCount: 0
 })
 
+
+
+// 格式化数字显示
+const formatNumber = (num) => {
+  if (num >= 1000000) {
+    return (num / 1000000).toFixed(1) + 'M'
+  } else if (num >= 1000) {
+    return (num / 1000).toFixed(1) + 'K'
+  }
+  return num.toString()
+}
+
 // 获取用户统计数据
 const fetchUserStats = async () => {
   try {
     const response = await api.statistics.getUserStats()
-    if (response.data) {
-      userStats.value = response.data
+    
+    // 处理不同的响应格式
+    let statsData = null
+    if (response && response.data) {
+      statsData = response.data
+    } else if (response) {
+      statsData = response
+    }
+    
+    if (statsData) {
+      // 确保所有字段都存在并且是数字
+      userStats.value = {
+        dataCollectionCount: Number(statsData.dataCollectionCount) || 0,
+        aiGenerationCount: Number(statsData.aiGenerationCount) || 0,
+        publishedCount: Number(statsData.publishedCount) || 0,
+        draftCount: Number(statsData.draftCount) || 0
+      }
+      
+      console.log('用户统计数据加载成功:', userStats.value)
+    } else {
+      throw new Error('响应数据格式错误')
     }
   } catch (error) {
     console.error('获取用户统计数据失败:', error)
+    
+    // 尝试从本地存储获取缓存数据
+    const cachedStats = localStorage.getItem('userStats')
+    if (cachedStats) {
+      try {
+        const parsed = JSON.parse(cachedStats)
+        userStats.value = {
+          dataCollectionCount: Number(parsed.dataCollectionCount) || 0,
+          aiGenerationCount: Number(parsed.aiGenerationCount) || 0,
+          publishedCount: Number(parsed.publishedCount) || 0,
+          draftCount: Number(parsed.draftCount) || 0
+        }
+        console.log('使用缓存的统计数据:', userStats.value)
+        return
+      } catch (parseError) {
+        console.error('解析缓存数据失败:', parseError)
+      }
+    }
+    
+    // 最后降级到默认值
+    userStats.value = {
+      dataCollectionCount: 0,
+      aiGenerationCount: 0,
+      publishedCount: 0,
+      draftCount: 0
+    }
+    console.log('使用默认统计数据:', userStats.value)
+  }
+  
+  // 缓存成功获取的数据
+  if (userStats.value && Object.values(userStats.value).some(v => v > 0)) {
+    localStorage.setItem('userStats', JSON.stringify(userStats.value))
   }
 }
 
@@ -241,12 +335,62 @@ const notificationCount = computed(() => notifications.value.length)
 // 获取当前用户的通知消息
 const fetchUserNotifications = async () => {
   try {
+    // 首先尝试从后端获取通知
     const response = await api.notification.getList()
-    if (response.data) {
-      notifications.value = response.data
+    if (response.data && Array.isArray(response.data)) {
+      // 过滤掉无效的通知项
+      const backendNotifications = response.data.filter(notification => 
+        notification && 
+        notification.id && 
+        (notification.title || notification.content || notification.message)
+      )
+      
+      // 合并后端通知和本地通知服务的通知
+      const localNotifications = notificationService.getAllNotifications()
+      
+      // 去重并合并
+      const allNotifications = [...backendNotifications]
+      localNotifications.forEach(localNotif => {
+        if (!allNotifications.find(n => n.id === localNotif.id)) {
+          allNotifications.push({
+            id: localNotif.id,
+            title: localNotif.title,
+            content: localNotif.content,
+            message: localNotif.content, // 兼容字段
+            type: localNotif.type,
+            created_at: localNotif.createdAt,
+            isRead: localNotif.isRead
+          })
+        }
+      })
+      
+      notifications.value = allNotifications
+    } else {
+      // 如果后端获取失败，使用本地通知服务
+      const localNotifications = notificationService.getAllNotifications()
+      notifications.value = localNotifications.map(notif => ({
+        id: notif.id,
+        title: notif.title,
+        content: notif.content,
+        message: notif.content,
+        type: notif.type,
+        created_at: notif.createdAt,
+        isRead: notif.isRead
+      }))
     }
   } catch (error) {
     console.error('获取通知消息失败:', error)
+    // 降级到本地通知服务
+    const localNotifications = notificationService.getAllNotifications()
+    notifications.value = localNotifications.map(notif => ({
+      id: notif.id,
+      title: notif.title,
+      content: notif.content,
+      message: notif.content,
+      type: notif.type,
+      created_at: notif.createdAt,
+      isRead: notif.isRead
+    }))
   }
 }
 
@@ -273,7 +417,9 @@ const toggleSidebar = () => {
 
 // 切换主题
 const toggleTheme = () => {
-  const newTheme = appStore.theme === 'light' ? 'dark' : 'light'
+  const currentTheme = globalThemeSystemManager.getCurrentTheme()
+  const newTheme = currentTheme === 'light' ? 'dark' : 'light'
+  globalThemeSystemManager.switchTheme(newTheme)
   appStore.setTheme(newTheme)
 }
 
@@ -321,45 +467,106 @@ const closeWindow = () => {
 
 // 处理通知点击
 const handleNotificationClick = async (notification) => {
+  if (!notification || !notification.id) {
+    console.warn('无效的通知数据')
+    return
+  }
+  
   // 根据通知类型跳转到相应页面
   switch (notification.type) {
+    case 'data_collection_complete':
+      router.push('/data-collection')
+      break
+    case 'ai_generation_complete':
+      router.push('/ai-generation')
+      break
+    case 'content_publish_complete':
+      router.push('/publishing')
+      break
+    case 'system_error':
+      router.push('/messages')
+      break
     case 'success':
-      router.push('/data-collection/history')
+      router.push('/data-collection')
       break
     case 'info':
-      router.push('/ai-generation/history')
+      router.push('/ai-generation')
       break
     case 'warning':
       router.push('/publishing')
       break
+    default:
+      router.push('/messages')
+      break
   }
   
   // 标记为已读
-  await api.notification.markAsRead(notification.id)
-  
-  // 刷新通知列表
-  fetchUserNotifications()
+  try {
+    // 先在本地标记为已读
+    notificationService.markAsRead(notification.id)
+    
+    // 尝试在后端标记为已读
+    try {
+      await api.notification.markAsRead(notification.id)
+    } catch (apiError) {
+      console.warn('后端标记已读失败，但本地已标记:', apiError)
+    }
+    
+    // 刷新通知列表
+    fetchUserNotifications()
+  } catch (error) {
+    console.error('标记通知为已读失败:', error)
+  }
 }
 
 // 移除单个通知
 const removeNotification = async (id) => {
+  if (!id) {
+    console.warn('通知ID无效，无法删除')
+    return
+  }
+  
   try {
-    await api.notification.delete(id)
+    // 先从本地通知服务删除
+    notificationService.removeNotification(id)
+    
+    // 尝试从后端删除
+    try {
+      await api.notification.delete(id)
+    } catch (apiError) {
+      console.warn('从后端删除通知失败，但本地已删除:', apiError)
+    }
+    
     // 刷新通知列表
     fetchUserNotifications()
+    ElMessage.success('通知已删除')
   } catch (error) {
     console.error('删除通知失败:', error)
+    ElMessage.error('删除通知失败，请稍后重试')
   }
 }
 
 // 清空所有通知
 const clearAllNotifications = async () => {
   try {
-    await api.notification.markAllAsRead()
+    // 先清空本地通知服务
+    notificationService.clearAllNotifications()
+    
+    // 尝试调用清空API
+    try {
+      await api.notification.clearAll()
+    } catch (apiError) {
+      console.warn('清空通知API调用失败，但本地已清空:', apiError)
+    }
+    
     // 刷新通知列表
     fetchUserNotifications()
+    ElMessage.success('通知已清空')
   } catch (error) {
-    console.error('标记所有通知为已读失败:', error)
+    console.error('清空通知失败:', error)
+    // 即使失败，也清空本地显示
+    notifications.value = []
+    ElMessage.warning('通知已本地清空')
   }
 }
 
@@ -379,11 +586,11 @@ const goToSettings = () => {
 const handleLogout = async () => {
   try {
     await ElMessageBox.confirm(
-      '确定要退出登录吗？',
-      '退出确认',
+      'Are you sure you want to logout?',
+      'Confirm Logout',
       {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
+        confirmButtonText: 'Confirm',
+        cancelButtonText: 'Cancel',
         type: 'warning'
       }
     )
@@ -453,8 +660,10 @@ const simulateNotifications = () => {
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', handleFullscreenChange)
+  
   // 获取当前用户的通知消息
   fetchUserNotifications()
+  
   // 获取用户统计数据
   fetchUserStats()
   
@@ -465,10 +674,20 @@ onMounted(() => {
     })
   }
   
-  // 移除通知与统计的定时轮询，改为仅挂载时获取一次
-  // 如需再次刷新可在交互事件中手动调用 fetchUserNotifications / fetchUserStats
+  // 添加通知服务监听器
+  const notificationListener = (action, notification) => {
+    if (action === 'add' || action === 'update' || action === 'remove' || action === 'clear') {
+      // 重新获取通知列表
+      fetchUserNotifications()
+    }
+  }
+  
+  notificationService.addListener(notificationListener)
+  
+  // 清理函数
   onUnmounted(() => {
-    // 无需清理定时器
+    // 清理通知监听器
+    notificationService.removeListener(notificationListener)
   })
 })
 
@@ -479,30 +698,60 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .navbar {
-  height: 50px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
-  background: #f0f2f5;
-  box-shadow: 0 1px 2px rgba(0, 21, 41, 0.04);
-  border-bottom: 1px solid #e4e7ed;
+  padding: 0 24px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
   -webkit-app-region: drag;
   position: relative;
-  z-index: 998; /* 降低z-index，避免遮挡页面内容 */
+  z-index: 998;
+  backdrop-filter: blur(10px);
   
   .dark & {
-    background: #111827;
+    background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
     color: #f9fafb;
-    border-bottom-color: #374151;
+    border-bottom-color: rgba(75, 85, 99, 0.8);
   }
 }
 
 .navbar-left {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
+  flex: 1;
 }
+
+// 品牌区域样式
+.brand-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 8px;
+}
+
+.brand-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  
+  .logo-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+
+
+
 
 .hamburger-container {
   cursor: pointer;
@@ -513,6 +762,11 @@ onUnmounted(() => {
   background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
   border: 1px solid rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(5px);
+  height: 40px;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   
   &:hover {
     background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
@@ -583,74 +837,94 @@ onUnmounted(() => {
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 16px;
 }
 
-.search-container {
-  -webkit-app-region: no-drag;
-  
-  :deep(.el-input) {
-    .el-input__wrapper {
-      background: #f5f7fa;
-      border: 1px solid #e4e7ed;
-      
-      .dark & {
-        background: #374151;
-        border-color: #4b5563;
-      }
-      
-      &:hover {
-        border-color: #c0c4cc;
-      }
-      
-      &.is-focus {
-        border-color: #409eff;
-      }
-    }
-  }
-}
+
 
 .stats-container {
   display: flex;
   align-items: center;
-  margin-right: 15px;
-  gap: 15px;
+  gap: 12px;
+  margin-right: 16px;
 }
 
-.stat-item {
+.stat-item.modern-stat {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: background-color 0.3s;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.6);
+  border: 1px solid rgba(226, 232, 240, 0.4);
+  backdrop-filter: blur(8px);
+  transition: all 0.3s ease;
+  height: 40px;
   
   &:hover {
-    background-color: rgba(0, 0, 0, 0.05);
+    background: rgba(248, 250, 252, 0.9);
+    border-color: rgba(102, 126, 234, 0.3);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     
     .dark & {
-      background-color: rgba(255, 255, 255, 0.1);
+      background: rgba(55, 65, 81, 0.9);
+      border-color: rgba(102, 126, 234, 0.4);
     }
   }
+  
+  .dark & {
+    background: rgba(55, 65, 81, 0.6);
+    border-color: rgba(75, 85, 99, 0.4);
+  }
+}
+
+.stat-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   
   .el-icon {
-    font-size: 16px;
-    color: #5a6169;
-    
-    .dark & {
-      color: #d1d5db;
-    }
+    font-size: 15px;
+    color: white;
   }
   
-  span {
-    font-size: 14px;
-    font-weight: 500;
-    color: #303133;
-    
-    .dark & {
-      color: #f9fafb;
-    }
+  &.data-collection {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  }
+  
+  &.ai-generation {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  }
+  
+  &.published {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  }
+  
+  &.draft {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  }
+}
+
+.stat-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stat-number {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1;
+  
+  .dark & {
+    color: #f1f5f9;
   }
 }
 
@@ -659,19 +933,40 @@ onUnmounted(() => {
 .fullscreen-toggle {
   cursor: pointer;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: all 0.3s ease;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(5px);
+  background: rgba(248, 250, 252, 0.6);
+  border: 1px solid rgba(226, 232, 240, 0.4);
+  backdrop-filter: blur(8px);
+  height: 40px;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   
   &:hover {
-    background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
-    transform: scale(1.05);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    background: rgba(248, 250, 252, 0.9);
+    border-color: rgba(102, 126, 234, 0.3);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     
     .dark & {
-      background: linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%);
+      background: rgba(55, 65, 81, 0.9);
+      border-color: rgba(102, 126, 234, 0.4);
+    }
+  }
+  
+  .dark & {
+    background: rgba(55, 65, 81, 0.6);
+    border-color: rgba(75, 85, 99, 0.4);
+  }
+  
+  .el-icon {
+    font-size: 18px;
+    color: #475569;
+    
+    .dark & {
+      color: #cbd5e1;
     }
   }
 }
@@ -778,17 +1073,29 @@ onUnmounted(() => {
 .user-container {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: background 0.3s;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(248, 250, 252, 0.6);
+  border: 1px solid rgba(226, 232, 240, 0.4);
+  backdrop-filter: blur(8px);
+  transition: all 0.3s ease;
   
   &:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: rgba(248, 250, 252, 0.9);
+    border-color: rgba(102, 126, 234, 0.3);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     
     .dark & {
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(55, 65, 81, 0.9);
+      border-color: rgba(102, 126, 234, 0.4);
     }
+  }
+  
+  .dark & {
+    background: rgba(55, 65, 81, 0.6);
+    border-color: rgba(75, 85, 99, 0.4);
   }
 }
 
@@ -872,17 +1179,24 @@ onUnmounted(() => {
 }
 
 // 响应式设计
+@media (max-width: 1200px) {
+  .stats-container {
+    gap: 8px;
+  }
+}
+
 @media (max-width: 768px) {
   .navbar {
-    padding: 0 15px;
+    padding: 0 16px;
+    height: 56px;
+  }
+  
+  .navbar-left {
+    gap: 16px;
   }
   
   .navbar-right {
-    gap: 10px;
-  }
-  
-  .search-container {
-    display: none;
+    gap: 12px;
   }
   
   .username {
@@ -892,15 +1206,51 @@ onUnmounted(() => {
   .breadcrumb {
     display: none;
   }
+  
+  .stats-container {
+    gap: 6px;
+  }
+  
+  .stat-item.modern-stat {
+    padding: 6px;
+    gap: 6px;
+    
+    .stat-icon {
+      width: 28px;
+      height: 28px;
+      
+      .el-icon {
+        font-size: 14px;
+      }
+    }
+    
+    .stat-number {
+      font-size: 12px;
+    }
+  }
 }
 
 @media (max-width: 480px) {
   .navbar {
-    padding: 0 10px;
+    padding: 0 12px;
+    height: 52px;
+  }
+  
+  .navbar-left {
+    gap: 12px;
   }
   
   .navbar-right {
     gap: 8px;
+  }
+  
+  .stats-container {
+    display: none;
+  }
+  
+  .brand-logo {
+    width: 48px;
+    height: 48px;
   }
 }
 </style>

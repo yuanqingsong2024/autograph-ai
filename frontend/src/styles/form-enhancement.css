@@ -1,0 +1,467 @@
+/**
+ * 表单优化样式
+ * Form Enhancement Style System
+ * 
+ * 用于AI生成和内容发布页面的表单美化
+ */
+
+/* ==================== 表单变量定义 ==================== */
+:root {
+  /* 表单布局 */
+  --form-label-width: 90px;
+  --form-label-width-standard: 120px;
+  --form-item-margin: 20px;
+  --form-padding: 24px;
+  
+  /* 输入框样式 */
+  --input-border-radius: 8px;
+  --input-border-color: #dcdfe6;
+  --input-focus-color: #409eff;
+  --input-focus-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
+  
+  /* 表单分组 */
+  --form-section-margin: 32px;
+  --form-section-padding: 24px;
+  --form-section-border: 1px dashed #e4e7ed;
+}
+
+/* ==================== 紧凑型表单 ==================== */
+.compact-form {
+  padding: var(--form-padding);
+}
+
+/* 表单项间距 */
+.compact-form .el-form-item {
+  margin-bottom: var(--form-item-margin);
+}
+
+.compact-form .el-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 表单标签 */
+.compact-form .el-form-item__label {
+  font-weight: 500;
+  color: var(--text-primary, #303133);
+  line-height: 32px;
+  padding-right: 12px;
+}
+
+/* 必填标记 */
+.compact-form .el-form-item.is-required .el-form-item__label::before {
+  color: #f56c6c;
+  margin-right: 4px;
+}
+
+/* ==================== 输入框优化 ==================== */
+
+/* 基础输入框 */
+.compact-form .el-input,
+.compact-form .el-select,
+.compact-form .el-textarea,
+.compact-form .el-input-number {
+  width: 100%;
+}
+
+.compact-form .el-input__inner,
+.compact-form .el-textarea__inner {
+  border-radius: var(--input-border-radius);
+  border-color: var(--input-border-color);
+  transition: all 0.3s ease;
+  font-size: 14px;
+}
+
+/* 焦点状态 */
+.compact-form .el-input__inner:focus,
+.compact-form .el-textarea__inner:focus,
+.compact-form .el-input__inner:hover,
+.compact-form .el-textarea__inner:hover {
+  border-color: var(--input-focus-color);
+}
+
+.compact-form .el-input.is-focus .el-input__inner,
+.compact-form .el-textarea.is-focus .el-textarea__inner {
+  border-color: var(--input-focus-color);
+  box-shadow: var(--input-focus-shadow);
+}
+
+/* 禁用状态 */
+.compact-form .el-input.is-disabled .el-input__inner,
+.compact-form .el-textarea.is-disabled .el-textarea__inner {
+  background-color: #f5f7fa;
+  cursor: not-allowed;
+}
+
+/* ==================== 选择器优化 ==================== */
+.compact-form .el-select .el-input__inner {
+  cursor: pointer;
+}
+
+.compact-form .el-select .el-input__suffix {
+  transition: transform 0.3s ease;
+}
+
+.compact-form .el-select.is-focus .el-input__suffix {
+  transform: rotate(180deg);
+}
+
+/* 多选标签 */
+.compact-form .el-select .el-tag {
+  margin: 2px 4px 2px 0;
+  border-radius: 6px;
+}
+
+/* ==================== 文本域优化 ==================== */
+.compact-form .el-textarea__inner {
+  padding: 12px 15px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 80px;
+}
+
+.compact-form .el-textarea__inner::placeholder {
+  color: #c0c4cc;
+  font-size: 13px;
+}
+
+/* ==================== 数字输入框优化 ==================== */
+.compact-form .el-input-number {
+  width: 100%;
+}
+
+.compact-form .el-input-number .el-input__inner {
+  text-align: left;
+  padding-left: 15px;
+  padding-right: 50px;
+}
+
+.compact-form .el-input-number__decrease,
+.compact-form .el-input-number__increase {
+  border-radius: 6px;
+  background: #f5f7fa;
+  transition: all 0.3s ease;
+}
+
+.compact-form .el-input-number__decrease:hover,
+.compact-form .el-input-number__increase:hover {
+  background: #409eff;
+  color: white;
+}
+
+/* ==================== 复选框和单选框优化 ==================== */
+.compact-form .el-checkbox,
+.compact-form .el-radio {
+  margin-right: 24px;
+  margin-bottom: 8px;
+}
+
+.compact-form .el-checkbox__label,
+.compact-form .el-radio__label {
+  font-size: 14px;
+  color: var(--text-regular, #606266);
+  padding-left: 8px;
+}
+
+.compact-form .el-checkbox__input.is-checked .el-checkbox__inner,
+.compact-form .el-radio__input.is-checked .el-radio__inner {
+  background-color: #409eff;
+  border-color: #409eff;
+}
+
+/* ==================== 表单分组 ==================== */
+.form-section {
+  margin-bottom: var(--form-section-margin);
+  padding-bottom: var(--form-section-padding);
+  border-bottom: var(--form-section-border);
+}
+
+.form-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.form-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #303133);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #f0f2f5;
+}
+
+.form-section-title .el-icon {
+  font-size: 16px;
+  color: #409eff;
+}
+
+/* ==================== 表单网格布局 ==================== */
+.form-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.form-grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.form-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 992px) {
+  .form-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .form-grid-2,
+  .form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 表单行布局 ==================== */
+.compact-form .el-row {
+  margin-left: -10px;
+  margin-right: -10px;
+}
+
+.compact-form .el-col {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+/* ==================== 表单验证提示 ==================== */
+.compact-form .el-form-item__error {
+  font-size: 12px;
+  line-height: 1.5;
+  padding-top: 4px;
+  color: #f56c6c;
+}
+
+.compact-form .el-form-item.is-error .el-input__inner,
+.compact-form .el-form-item.is-error .el-textarea__inner {
+  border-color: #f56c6c;
+}
+
+.compact-form .el-form-item.is-success .el-input__inner,
+.compact-form .el-form-item.is-success .el-textarea__inner {
+  border-color: #67c23a;
+}
+
+/* ==================== 表单提示信息 ==================== */
+.form-tip {
+  font-size: 12px;
+  color: var(--text-secondary, #909399);
+  line-height: 1.5;
+  margin-top: 4px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.form-tip .el-icon {
+  font-size: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.form-tip.tip-info {
+  color: #409eff;
+}
+
+.form-tip.tip-warning {
+  color: #e6a23c;
+}
+
+.form-tip.tip-success {
+  color: #67c23a;
+}
+
+/* ==================== 表单操作按钮区域 ==================== */
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 24px;
+  margin-top: 24px;
+  border-top: 1px solid #f0f2f5;
+}
+
+@media (max-width: 768px) {
+  .form-actions {
+    flex-direction: column;
+  }
+  
+  .form-actions .el-button {
+    width: 100%;
+  }
+}
+
+/* ==================== 高级选项区域 ==================== */
+.advanced-options {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.advanced-options-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #303133);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.advanced-options-title .el-icon {
+  color: #909399;
+}
+
+.advanced-options .el-checkbox,
+.advanced-options .el-radio {
+  display: block;
+  margin-bottom: 12px;
+}
+
+/* ==================== 表单字段组 ==================== */
+.field-group {
+  background: #fafbfc;
+  border: 1px solid #e4e7ed;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.field-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-regular, #606266);
+  margin-bottom: 12px;
+}
+
+/* ==================== 内联表单 ==================== */
+.inline-form .el-form-item {
+  display: inline-block;
+  margin-right: 16px;
+  margin-bottom: 16px;
+  vertical-align: top;
+}
+
+.inline-form .el-form-item__label {
+  float: none;
+  display: inline-block;
+  width: auto;
+}
+
+.inline-form .el-form-item__content {
+  display: inline-block;
+  vertical-align: top;
+}
+
+/* ==================== 占位符样式 ==================== */
+.compact-form .el-input__inner::placeholder,
+.compact-form .el-textarea__inner::placeholder {
+  color: #c0c4cc;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* ==================== 表单动画 ==================== */
+@keyframes form-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.compact-form .el-form-item {
+  animation: form-fade-in 0.3s ease-out;
+}
+
+.compact-form .el-form-item:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.compact-form .el-form-item:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.compact-form .el-form-item:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.compact-form .el-form-item:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.compact-form .el-form-item:nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+/* ==================== 响应式表单标签 ==================== */
+@media (max-width: 768px) {
+  .compact-form .el-form-item__label {
+    width: 100% !important;
+    text-align: left;
+    padding-bottom: 8px;
+  }
+  
+  .compact-form .el-form-item__content {
+    margin-left: 0 !important;
+  }
+}
+
+/* ==================== 表单加载状态 ==================== */
+.form-loading {
+  position: relative;
+  pointer-events: none;
+}
+
+.form-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+/* ==================== 性能优化 ==================== */
+.compact-form .el-input__inner,
+.compact-form .el-textarea__inner {
+  transform: translateZ(0);
+}
+
+/* ==================== 打印样式 ==================== */
+@media print {
+  .compact-form .el-form-item__label {
+    font-weight: 600;
+  }
+  
+  .form-actions {
+    display: none;
+  }
+  
+  .compact-form .el-input__inner,
+  .compact-form .el-textarea__inner {
+    border: 1px solid #ddd;
+    box-shadow: none;
+  }
+}

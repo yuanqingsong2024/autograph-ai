@@ -1,0 +1,374 @@
+/**
+ * 主题性能优化样式 - Theme Performance Styles
+ * 为主题切换和性能优化提供样式支持
+ */
+
+/* 主题过渡优化 */
+.theme-transitioning {
+  transition: all var(--theme-transition-duration, 300ms) var(--theme-transition-easing, cubic-bezier(0.25, 0.46, 0.45, 0.94));
+}
+
+.theme-transitioning * {
+  transition: inherit;
+}
+
+/* 性能优化类 */
+.theme-performance-optimized {
+  will-change: background-color, color, border-color, box-shadow;
+  transform: translateZ(0); /* 启用硬件加速 */
+}
+
+/* 主题预加载指示器 */
+.theme-preloading {
+  position: relative;
+}
+
+.theme-preloading::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  animation: theme-preload-shimmer 1.5s infinite;
+  pointer-events: none;
+}
+
+@keyframes theme-preload-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* 主题切换性能监控 */
+.theme-performance-monitor {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: monospace;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.theme-performance-monitor.visible {
+  opacity: 1;
+}
+
+.theme-performance-monitor .metric {
+  display: block;
+  margin: 2px 0;
+}
+
+.theme-performance-monitor .metric-label {
+  color: #ccc;
+}
+
+.theme-performance-monitor .metric-value {
+  color: #4CAF50;
+  font-weight: bold;
+}
+
+.theme-performance-monitor .metric-value.warning {
+  color: #FF9800;
+}
+
+.theme-performance-monitor .metric-value.error {
+  color: #F44336;
+}
+
+/* 主题缓存状态指示器 */
+.theme-cache-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--theme-text-secondary, #666);
+}
+
+.theme-cache-indicator .cache-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--theme-success, #4CAF50);
+}
+
+.theme-cache-indicator .cache-dot.miss {
+  background: var(--theme-warning, #FF9800);
+}
+
+.theme-cache-indicator .cache-dot.error {
+  background: var(--theme-error, #F44336);
+}
+
+/* 主题切换按钮性能优化 */
+.theme-switch-container .theme-toggle-btn,
+.theme-switch-container .theme-dropdown-btn {
+  transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  will-change: transform, box-shadow;
+}
+
+.theme-switch-container .theme-toggle-btn:hover,
+.theme-switch-container .theme-dropdown-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.theme-switch-container .theme-toggle-btn:active,
+.theme-switch-container .theme-dropdown-btn:active {
+  transform: translateY(0);
+  transition-duration: 0.1s;
+}
+
+/* 主题切换动画优化 */
+.theme-switch-animation-enter-active,
+.theme-switch-animation-leave-active {
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.theme-switch-animation-enter-from {
+  opacity: 0;
+  transform: scale(0.95) translateY(-10px);
+}
+
+.theme-switch-animation-leave-to {
+  opacity: 0;
+  transform: scale(1.05) translateY(10px);
+}
+
+/* 主题预览卡片性能优化 */
+.theme-card-preview {
+  transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  will-change: transform, box-shadow;
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+.theme-card-preview:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+/* 响应式性能优化 */
+@media (max-width: 768px) {
+  .theme-performance-monitor {
+    display: none; /* 在移动设备上隐藏性能监控 */
+  }
+  
+  .theme-switch-container .theme-toggle-btn:hover,
+  .theme-switch-container .theme-dropdown-btn:hover {
+    transform: none; /* 移动设备上禁用悬停动画 */
+  }
+}
+
+/* 减少动画偏好设置支持 */
+@media (prefers-reduced-motion: reduce) {
+  .theme-transitioning,
+  .theme-transitioning *,
+  .theme-switch-container .theme-toggle-btn,
+  .theme-switch-container .theme-dropdown-btn,
+  .theme-card-preview,
+  .theme-switch-animation-enter-active,
+  .theme-switch-animation-leave-active {
+    transition: none !important;
+    animation: none !important;
+  }
+  
+  .theme-preloading::before {
+    display: none;
+  }
+}
+
+/* 高对比度模式支持 */
+@media (prefers-contrast: high) {
+  .theme-performance-monitor {
+    background: #000;
+    border: 2px solid #fff;
+  }
+  
+  .theme-cache-indicator .cache-dot {
+    border: 1px solid currentColor;
+  }
+}
+
+/* 深色主题性能优化 */
+.theme-dark .theme-performance-monitor {
+  background: rgba(255, 255, 255, 0.9);
+  color: #000;
+}
+
+.theme-dark .theme-performance-monitor .metric-label {
+  color: #666;
+}
+
+/* 浅色主题性能优化 */
+.theme-light .theme-performance-monitor {
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+}
+
+/* 自动主题性能优化 */
+.theme-auto .theme-performance-monitor {
+  background: var(--theme-bg-overlay, rgba(0, 0, 0, 0.8));
+  color: var(--theme-text-primary, #fff);
+}
+
+/* 主题加载状态 */
+.theme-loading {
+  position: relative;
+  overflow: hidden;
+}
+
+.theme-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  animation: theme-loading-sweep 1.5s infinite;
+}
+
+@keyframes theme-loading-sweep {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+/* 主题性能调试工具 */
+.theme-debug-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.theme-debug-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.theme-debug-panel {
+  background: var(--theme-bg-primary, #fff);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+.theme-debug-panel h3 {
+  margin: 0 0 16px 0;
+  color: var(--theme-text-primary, #000);
+}
+
+.theme-debug-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.theme-debug-metric {
+  padding: 12px;
+  background: var(--theme-bg-secondary, #f5f5f5);
+  border-radius: 8px;
+}
+
+.theme-debug-metric-label {
+  font-size: 12px;
+  color: var(--theme-text-secondary, #666);
+  margin-bottom: 4px;
+}
+
+.theme-debug-metric-value {
+  font-size: 18px;
+  font-weight: bold;
+  color: var(--theme-text-primary, #000);
+}
+
+/* 主题性能警告 */
+.theme-performance-warning {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: var(--theme-warning, #FF9800);
+  color: white;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 9998;
+  transform: translateX(100%);
+  transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.theme-performance-warning.visible {
+  transform: translateX(0);
+}
+
+.theme-performance-warning .warning-icon {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+/* 主题切换性能指标 */
+.theme-switch-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--theme-text-tertiary, #999);
+  margin-top: 4px;
+}
+
+.theme-switch-metrics .metric {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.theme-switch-metrics .metric-icon {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.theme-switch-metrics .metric-icon.fast {
+  background: var(--theme-success, #4CAF50);
+}
+
+.theme-switch-metrics .metric-icon.medium {
+  background: var(--theme-warning, #FF9800);
+}
+
+.theme-switch-metrics .metric-icon.slow {
+  background: var(--theme-error, #F44336);
+}

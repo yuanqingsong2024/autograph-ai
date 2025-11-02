@@ -18,6 +18,131 @@ const service = axios.create({
   }
 })
 
+// 🎯 为AI生成创建专用的长超时实例
+const aiService = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  timeout: 120000, // 2分钟超时，适合AI生成
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
+
+// 为AI服务添加相同的拦截器
+aiService.interceptors.request.use(
+  config => {
+    const userStore = useUserStore()
+    const appStore = useAppStore()
+    
+    // 添加token
+    if (userStore.token) {
+      config.headers.Authorization = `Bearer ${userStore.token}`
+    }
+    
+    // 显示加载状态
+    if (config.showLoading !== false) {
+      appStore.setGlobalLoading(true)
+    }
+    
+    // 更新用户最后活跃时间
+    userStore.updateLastActiveTime()
+    
+    return config
+  },
+  error => {
+    const appStore = useAppStore()
+    appStore.setGlobalLoading(false)
+    console.error('AI服务请求错误:', error)
+    return Promise.reject(error)
+  }
+)
+
+aiService.interceptors.response.use(
+  response => {
+    const appStore = useAppStore()
+    appStore.setGlobalLoading(false)
+    
+    const { data } = response
+    
+    // 检查响应状态
+    if (data.success === false) {
+      ElMessage.error(data.message || '请求失败')
+      return Promise.reject(new Error(data.message || '请求失败'))
+    }
+    
+    return data
+  },
+  error => {
+    const appStore = useAppStore()
+    const userStore = useUserStore()
+    appStore.setGlobalLoading(false)
+    
+    let message = '网络错误'
+    let shouldShowMessage = true
+    
+    if (error.response) {
+      const { status, data } = error.response
+      
+      switch (status) {
+        case 401:
+          if (!isLoggingOut && !authErrorShown) {
+            authErrorShown = true
+            isLoggingOut = true
+            
+            message = '登录已过期，请重新登录'
+            ElMessage.error(message)
+            
+            userStore.logout().finally(() => {
+              router.push('/login')
+              setTimeout(() => {
+                isLoggingOut = false
+                authErrorShown = false
+              }, 1000)
+            })
+          }
+          shouldShowMessage = false
+          break
+        case 403:
+          message = '拒绝访问'
+          break
+        case 404:
+          message = '请求的资源不存在'
+          break
+        case 422:
+          if (data?.detail && Array.isArray(data.detail)) {
+            const errorMessages = data.detail.map(err => {
+              if (err.type === 'missing') {
+                return `字段 ${err.loc?.join('.') || '未知'} 缺失`
+              }
+              return err.msg || '验证错误'
+            })
+            message = `数据验证失败: ${errorMessages.join(', ')}`
+          } else if (data?.detail) {
+            message = `数据验证失败: ${data.detail}`
+          } else {
+            message = '数据验证失败'
+          }
+          break
+        case 500:
+          message = '服务器内部错误'
+          break
+        default:
+          message = data?.message || data?.detail || `请求失败 (${status})`
+      }
+    } else if (error.code === 'ECONNABORTED') {
+      message = 'AI生成超时，请稍后重试'
+    } else if (error.message === 'Network Error') {
+      message = '网络连接失败'
+    }
+    
+    if (shouldShowMessage) {
+      ElMessage.error(message)
+    }
+    
+    console.error('AI服务响应错误:', error)
+    return Promise.reject(error)
+  }
+)
+
 // 请求拦截器
 service.interceptors.request.use(
   config => {
@@ -195,6 +320,9 @@ const api = {
     // 标记所有消息为已读
     markAllAsRead: () => service.put('/notifications/read-all'),
     
+    // 清空所有通知
+    clearAll: () => service.delete('/notifications/clear-all'),
+    
     // 删除消息
     delete: (id) => service.delete(`/notifications/${id}`)
   },
@@ -213,16 +341,16 @@ const api = {
     health: () => service.get('/ai-generation/health'),
     
     // 生成标题
-    generateTitle: (params) => service.post('/ai-generation/generate-title', params),
+    generateTitle: (params) => aiService.post('/ai-generation/generate-title', params),
     
-    // 生成内容
-    generateContent: (params) => service.post('/ai-generation/generate-content', params),
+    // 🎯 关键修复：生成内容使用长超时服务
+    generateContent: (params) => aiService.post('/ai-generation/generate-content', params),
     
     // 优化内容
-    optimizeContent: (params) => service.post('/ai-generation/optimize-content', params),
+    optimizeContent: (params) => aiService.post('/ai-generation/optimize-content', params),
     
     // 生成摘要
-    generateSummary: (params) => service.post('/ai-generation/generate-summary', params),
+    generateSummary: (params) => aiService.post('/ai-generation/generate-summary', params),
     
     // 获取生成内容列表
     getList: (params) => service.get('/ai-generation/list', { params }),
@@ -258,10 +386,10 @@ const api = {
     getDetail: (id) => service.get(`/publishing/${id}`),
     
     // 删除发布记录
-    delete: (id) => service.delete(`/publishing/${id}`),
+    delete: (id) => service.delete(`/publishing/delete/${id}`),
     
     // 删除发布记录（别名方法）
-    deleteRecord: (id) => service.delete(`/publishing/${id}`),
+    deleteRecord: (id) => service.delete(`/publishing/delete/${id}`),
     
     // 获取支持的平台
     getPlatforms: () => service.get('/publishing/platforms/list'),
@@ -273,7 +401,7 @@ const api = {
   // 系统配置相关
   config: {
     // 健康检查
-    health: () => service.get('/config/health'),
+    health: () => service.get('/configs/health'),
     
     // 获取配置列表
     getList: (params) => service.get('/configs', { params }),
@@ -285,31 +413,31 @@ const api = {
     save: (params) => service.post('/configs', params),
     
     // 按类型保存配置
-    saveByType: (configType, params) => service.post(`/configs/${configType}`, params),
+    saveByType: (configType, params) => service.post(`/configs/saveByType/${configType}`, params),
     
     // 测试配置
-    test: (configType) => (params) => service.post(`/configs/${configType}/test`, params),
+    test: (configType) => (params) => service.post(`/configs/test/${configType}`, params),
     
     // 删除配置
     delete: (configType) => service.delete(`/configs/${configType}`),
     
     // 获取系统信息
-    getSystemInfo: () => service.get('/config/system-info'),
+    getSystemInfo: () => service.get('/configs/system-info'),
     
     // 获取数据库统计
-    getDbStats: () => service.get('/config/db-stats'),
+    getDbStats: () => service.get('/configs/db-stats'),
     
     // 获取配置类型
-    getTypes: () => service.get('/config/types'),
+    getTypes: () => service.get('/configs/types'),
     
     // 备份配置
-    backup: () => service.post('/config/backup'),
+    backup: () => service.post('/configs/backup'),
     
     // 恢复配置
-    restore: (params) => service.post('/config/restore', params),
+    restore: (params) => service.post('/configs/restore', params),
     
     // 获取版本信息
-    getVersion: () => service.get('/config/version')
+    getVersion: () => service.get('/configs/version')
   },
   
   // 用户相关（如果需要）

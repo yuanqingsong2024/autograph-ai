@@ -1,46 +1,54 @@
 <template>
   <div class="login-container">
     <!-- 窗口控制按钮 -->
-    <div class="window-controls-bar" style="-webkit-app-region: drag; position: fixed; top: 0; left: 0; right: 0; width: 100%; z-index: 9999; display: flex; align-items: center; justify-content: flex-end; height: 40px; padding: 0 10px; background: linear-gradient(135deg, rgba(102, 126, 234, 0.9) 0%, rgba(118, 75, 162, 0.9) 100%); backdrop-filter: blur(10px);">
-      <div class="window-controls" style="-webkit-app-region: no-drag; display: flex; gap: 8px;">
-        <div class="window-control-btn" @click="minimizeWindow" title="最小化" style="min-width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+    <div class="window-controls-bar">
+      <div class="window-controls">
+        <div class="window-control-btn" @click="minimizeWindow" title="最小化">
           <el-icon size="16"><Minus /></el-icon>
         </div>
-        <div class="window-control-btn" @click="toggleMaximize" title="最大化/还原" style="min-width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div class="window-control-btn" @click="toggleMaximize" title="最大化/还原">
           <el-icon size="16" v-if="!isMaximized"><FullScreen /></el-icon>
           <el-icon size="16" v-else><Aim /></el-icon>
         </div>
-        <div class="window-control-btn close-btn" @click="closeWindow" title="关闭" style="min-width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.7) 0%, rgba(118, 75, 162, 0.8) 100%); color: white; border-radius: 8px; cursor: pointer; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div class="window-control-btn close-btn" @click="closeWindow" title="关闭">
           <el-icon size="16"><Close /></el-icon>
         </div>
       </div>
     </div>
     
     <div class="login-wrapper">
-      <!-- 左侧背景 -->
-      <div class="login-bg">
-        <div class="bg-content">
-          <h1 class="app-title">Autograph.ai</h1>
-          <p class="app-subtitle">智能内容创作与发布平台</p>
-          <div class="feature-list">
+      <!-- 左侧品牌展示区域 -->
+      <div class="brand-section">
+        <div class="brand-content">
+          <div class="logo-container">
+            <div class="logo-glow"></div>
+            <div class="logo-ring-outer"></div>
+            <div class="logo-ring-inner"></div>
+            <img src="/Autograph.ai.png?v=2" alt="Autograph.ai" class="app-logo" />
+          </div>
+          <div class="brand-text">
+            <p class="brand-subtitle">智能内容创作与发布平台</p>
+            <p class="brand-description">让创作更简单，让发布更高效</p>
+          </div>
+          <div class="brand-features">
             <div class="feature-item">
-              <el-icon class="feature-icon"><DataAnalysis /></el-icon>
-              <span>智能数据采集</span>
-            </div>
-            <div class="feature-item">
-              <el-icon class="feature-icon"><MagicStick /></el-icon>
-              <span>AI内容生成</span>
+              <el-icon class="feature-icon"><Edit /></el-icon>
+              <span>智能创作</span>
             </div>
             <div class="feature-item">
               <el-icon class="feature-icon"><Share /></el-icon>
-              <span>多平台发布</span>
+              <span>一键发布</span>
+            </div>
+            <div class="feature-item">
+              <el-icon class="feature-icon"><TrendCharts /></el-icon>
+              <span>数据分析</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 右侧登录表单 -->
-      <div class="login-form">
+      <!-- 右侧登录表单区域 -->
+      <div class="login-form-section">
         <div class="form-container">
           <div class="form-header">
             <h2>欢迎回来</h2>
@@ -102,9 +110,6 @@
           </el-form>
 
           <div class="form-footer">
-            <!-- OAuth登录组件 -->
-            <OAuthLogin />
-            
             <p class="register-link">
               还没有账户？
               <el-link type="primary" @click="showRegister">
@@ -199,35 +204,18 @@
   </div>
 </template>
 
-<style scoped>
-.window-control-btn:hover {
-  transform: scale(1.08);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.25) !important;
-  filter: brightness(1.1);
-}
-
-.close-btn:hover {
-  background: linear-gradient(135deg, rgba(231, 76, 60, 1) 0%, rgba(192, 57, 43, 1) 100%) !important;
-  transform: scale(1.08);
-  box-shadow: 0 4px 16px rgba(231, 76, 60, 0.5) !important;
-}
-</style>
-
 <script setup>
 import { ref, reactive, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { DataAnalysis, MagicStick, Share, Platform, ChromeFilled, Minus, FullScreen, Aim, Close } from '@element-plus/icons-vue'
+import { Minus, FullScreen, Aim, Close, Edit, Share, TrendCharts } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
-import { useAppStore } from '@/stores/app'
 import { message } from '@/utils/message'
-import OAuthLogin from '@/layout/components/OAuthLogin.vue'
 import axios from 'axios'
 import { apiConfig } from '@/config/api'
 
 const router = useRouter()
 const userStore = useUserStore()
-const appStore = useAppStore()
 
 // 响应式数据
 const loading = ref(false)
@@ -235,8 +223,6 @@ const forgotLoading = ref(false)
 const registerLoading = ref(false)
 const forgotPasswordVisible = ref(false)
 const registerVisible = ref(false)
-
-// 窗口控制相关
 const isMaximized = ref(false)
 
 // 登录表单
@@ -320,27 +306,20 @@ const handleLogin = async () => {
     
     loading.value = true
     
-    // 调用登录接口
-    const result = await userStore.login({
+    await userStore.login({
       username: loginForm.username,
       password: loginForm.password,
       rememberMe: loginForm.rememberMe
     })
     
-    if (result.success) {
-      console.log('登录成功，准备跳转')
-      // 等待一个tick确保状态更新完成
-      await nextTick()
-      
-      // 跳转到首页或之前访问的页面
-      const redirect = router.currentRoute.value.query.redirect || '/dashboard'
-      console.log('跳转目标:', redirect)
-      
-      // 使用replace而不是push，避免路由守卫干扰
-      // 强制刷新页面以确保状态完全更新
-      window.location.href = redirect
-      console.log('跳转完成')
-    }
+    console.log('登录成功，准备跳转')
+    await nextTick()
+    
+    const redirect = router.currentRoute.value.query.redirect || '/dashboard'
+    console.log('跳转目标:', redirect)
+    
+    window.location.href = redirect
+    console.log('跳转完成')
   } catch (error) {
     console.error('登录错误:', error)
     let errorMessage = '登录失败，请重试'
@@ -359,10 +338,6 @@ const handleLogin = async () => {
   }
 }
 
-const handleSocialLogin = (provider) => {
-  ElMessage.info(`${provider}登录功能开发中...`)
-}
-
 const showForgotPassword = () => {
   forgotPasswordVisible.value = true
   forgotForm.email = ''
@@ -374,7 +349,6 @@ const handleForgotPassword = async () => {
     
     forgotLoading.value = true
     
-    // 模拟发送重置邮件
     await new Promise(resolve => setTimeout(resolve, 2000))
     
     ElMessage.success('重置邮件已发送，请查收')
@@ -408,7 +382,6 @@ const handleRegister = async () => {
     
     registerLoading.value = true
     
-    // 准备请求数据
     const requestData = {
       username: registerForm.username,
       email: registerForm.email,
@@ -420,40 +393,33 @@ const handleRegister = async () => {
     console.log('请求数据:', requestData)
     console.log('请求URL:', apiConfig.auth.register)
     
-    // 调用后端注册API
     const response = await axios.post(apiConfig.auth.register, requestData)
     
     console.log('注册成功响应:', response.data)
-    // 注册成功，显示成功消息
     ElMessage.success('注册成功，请登录')
     
-    // 切换到登录模式
-    isRegisterMode.value = false
+    registerVisible.value = false
     
-    // 清空表单
-    registerForm.value = {
+    Object.assign(registerForm, {
       username: '',
       email: '',
       password: '',
-      confirmPassword: ''
-    }
-    
-    } catch (error) {
+      confirmPassword: '',
+      agreeTerms: false
+    })
+  } catch (error) {
     console.error('注册失败:', error)
     
-    // 处理注册错误
     let errorMessage = '注册失败，请重试'
     if (error.response?.data?.detail) {
       errorMessage = error.response.data.detail
     } else if (error.message) {
       errorMessage = error.message
     }
-    
-    // ElMessage.error(errorMessage) // 移除重复的错误提示，让API拦截器处理
-    } finally {
+  } finally {
     registerLoading.value = false
-    }
-    }
+  }
+}
 
 const showTerms = () => {
   ElMessageBox.alert(
@@ -498,19 +464,16 @@ const closeWindow = () => {
 }
 
 // 生命周期
-onMounted(() => {
-  // 如果已经登录，直接跳转
+onMounted(async () => {
   if (userStore.isLoggedIn) {
     router.push('/dashboard')
   }
   
-  // 设置页面标题
   document.title = 'Autograph.ai - 登录'
   
-  // 监听窗口状态变化
   if (window.electronAPI) {
-    window.electronAPI.onWindowStateChange((isMaximized) => {
-      isMaximized.value = isMaximized
+    window.electronAPI.onWindowStateChange((maximized) => {
+      isMaximized.value = maximized
     })
   }
 })
@@ -524,82 +487,291 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  position: relative;
 }
 
 .login-wrapper {
   width: 100%;
   max-width: 1000px;
+  min-height: 600px;
   background: white;
-  border-radius: 20px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   display: flex;
-  min-height: auto;
-  height: auto;
+  overflow: hidden;
 }
 
-.login-bg {
+/* 左侧品牌展示区域 */
+.brand-section {
   flex: 1;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: 60px 40px;
   color: white;
+  position: relative;
+  overflow: hidden;
 }
 
-.bg-content {
+/* 添加动态背景效果 */
+.brand-section::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+  animation: rotate 20s linear infinite;
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.brand-content {
   text-align: center;
+  position: relative;
+  z-index: 1;
+  animation: fadeInScale 1s ease-out;
 }
 
-.app-title {
-  font-size: 48px;
-  font-weight: 700;
-  margin: 0 0 10px 0;
-  background: linear-gradient(45deg, #fff, #e0e7ff);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
-.app-subtitle {
-  font-size: 18px;
-  margin: 0 0 40px 0;
-  opacity: 0.9;
+.logo-container {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 40px;
 }
 
-.feature-list {
+/* Logo最外层光晕效果 */
+.logo-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 40%, transparent 70%);
+  border-radius: 50%;
+  animation: pulseGlow 5s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.2);
+    opacity: 0.8;
+  }
+}
+
+/* Logo外层旋转光环 */
+.logo-ring-outer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 340px;
+  height: 340px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  border-top-color: rgba(255, 255, 255, 0.6);
+  border-right-color: rgba(255, 255, 255, 0.3);
+  animation: rotateClockwise 10s linear infinite;
+}
+
+@keyframes rotateClockwise {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Logo内层反向旋转光环 */
+.logo-ring-inner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 300px;
+  height: 300px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  border-bottom-color: rgba(255, 255, 255, 0.5);
+  border-left-color: rgba(255, 255, 255, 0.25);
+  animation: rotateCounterClockwise 8s linear infinite;
+}
+
+@keyframes rotateCounterClockwise {
+  from {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+}
+
+.app-logo {
+  width: 260px;
+  height: 260px;
+  transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  filter: drop-shadow(0 15px 40px rgba(0, 0, 0, 0.4));
+  position: relative;
+  z-index: 2;
+  animation: floatLogo 5s ease-in-out infinite;
+}
+
+@keyframes floatLogo {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  25% {
+    transform: translateY(-12px) scale(1.02);
+  }
+  50% {
+    transform: translateY(-18px) scale(1.03);
+  }
+  75% {
+    transform: translateY(-12px) scale(1.02);
+  }
+}
+
+.app-logo:hover {
+  transform: scale(1.12) rotate(8deg);
+  filter: drop-shadow(0 20px 60px rgba(0, 0, 0, 0.5));
+  animation-play-state: paused;
+}
+
+.brand-text {
+  margin-bottom: 36px;
+  animation: fadeInUp 0.8s ease-out 0.3s both;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.brand-subtitle {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 12px 0;
+  line-height: 1.6;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.brand-description {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.85);
+  margin: 0;
+  line-height: 1.6;
+  font-weight: 400;
+}
+
+/* 特性展示 */
+.brand-features {
   display: flex;
-  flex-direction: column;
-  gap: 20px;
+  justify-content: center;
+  gap: 40px;
+  animation: fadeInUp 0.8s ease-out 0.5s both;
 }
 
 .feature-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 15px;
-  font-size: 16px;
-  opacity: 0.9;
+  gap: 10px;
+  color: rgba(255, 255, 255, 0.9);
+  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  cursor: default;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.feature-item:hover {
+  transform: translateY(-8px) scale(1.05);
+  color: white;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .feature-icon {
-  font-size: 24px;
-  background: rgba(255, 255, 255, 0.2);
-  padding: 10px;
-  border-radius: 50%;
+  font-size: 36px;
+  margin-bottom: 4px;
+  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 }
 
-.login-form {
+.feature-item:hover .feature-icon {
+  transform: scale(1.2) rotate(5deg);
+}
+
+.feature-item span {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+/* 右侧登录表单区域 */
+.login-form-section {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: 60px 40px;
+  background: #faf9f7;
+  animation: fadeIn 0.8s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .form-container {
   width: 100%;
   max-width: 400px;
+  animation: slideInRight 0.8s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .form-header {
@@ -609,19 +781,51 @@ onMounted(() => {
 
 .form-header h2 {
   font-size: 32px;
-  font-weight: 600;
-  margin: 0 0 10px 0;
-  color: #303133;
+  font-weight: 700;
+  margin: 0 0 12px 0;
+  color: #2c3e50;
+  letter-spacing: -0.5px;
 }
 
 .form-header p {
-  font-size: 16px;
-  color: #606266;
+  font-size: 15px;
+  color: #7f8c8d;
   margin: 0;
+  font-weight: 400;
 }
 
 .login-form-content {
-  margin-bottom: 30px;
+  margin-bottom: 24px;
+}
+
+/* 美化输入框 */
+.login-form-content :deep(.el-form-item) {
+  margin-bottom: 24px;
+}
+
+.login-form-content :deep(.el-input__wrapper) {
+  background: white;
+  border: 2px solid #e8e6e3;
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s ease;
+}
+
+.login-form-content :deep(.el-input__wrapper:hover) {
+  border-color: #667eea;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+}
+
+.login-form-content :deep(.el-input__wrapper.is-focus) {
+  border-color: #667eea;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+  background: white;
+}
+
+.login-form-content :deep(.el-input__inner) {
+  font-size: 15px;
+  color: #2c3e50;
 }
 
 .form-options {
@@ -631,159 +835,263 @@ onMounted(() => {
   width: 100%;
 }
 
+.form-options :deep(.el-checkbox__label) {
+  color: #5a6c7d;
+  font-size: 14px;
+}
+
+.form-options :deep(.el-link) {
+  font-size: 14px;
+  color: #667eea;
+  font-weight: 500;
+}
+
+.form-options :deep(.el-link:hover) {
+  color: #764ba2;
+}
+
 .login-button {
   width: 100%;
-  height: 50px;
+  height: 52px;
   font-size: 16px;
   font-weight: 600;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 12px;
+  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+  letter-spacing: 0.5px;
+}
+
+.login-button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+  background: linear-gradient(135deg, #7b8ff7 0%, #8b5fb7 100%);
+}
+
+.login-button:active {
+  transform: translateY(-1px);
 }
 
 .form-footer {
   text-align: center;
-}
-
-.social-login {
-  display: flex;
-  gap: 10px;
-  margin: 20px 0;
-}
-
-.social-button {
-  flex: 1;
-  height: 45px;
-  border: 1px solid #dcdfe6;
-  background: white;
-  color: #606266;
-}
-
-.social-button:hover {
-  border-color: #409eff;
-  color: #409eff;
+  margin-top: 32px;
 }
 
 .register-link {
-  margin: 20px 0 0 0;
-  color: #606266;
+  margin: 0;
+  color: #7f8c8d;
   font-size: 14px;
+  line-height: 1.6;
+}
+
+.register-link :deep(.el-link) {
+  color: #667eea;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.register-link :deep(.el-link:hover) {
+  color: #764ba2;
+}
+
+/* 窗口控制栏 */
+.window-controls-bar {
+  -webkit-app-region: drag;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 40px;
+  padding: 0 12px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.window-controls {
+  -webkit-app-region: no-drag;
+  display: flex;
+  gap: 8px;
+}
+
+.window-control-btn {
+  width: 35px;
+  height: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.window-control-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: scale(1.05);
+}
+
+.close-btn:hover {
+  background: #e74c3c !important;
 }
 
 /* 响应式设计 */
-@media (max-width: 768px) {
-  .login-container {
-    padding: 10px;
-  }
-  
+@media (max-width: 968px) {
   .login-wrapper {
     flex-direction: column;
-    max-width: 400px;
-    min-height: auto;
+    max-width: 500px;
   }
   
-  .login-bg {
-    padding: 30px 20px;
+  .brand-section {
+    padding: 60px 30px;
   }
   
-  .app-title {
-    font-size: 36px;
+  .logo-container {
+    margin-bottom: 32px;
   }
   
-  .app-subtitle {
-    font-size: 16px;
+  .logo-glow {
+    width: 300px;
+    height: 300px;
   }
   
-  .feature-list {
-    flex-direction: row;
-    justify-content: center;
-    flex-wrap: wrap;
+  .logo-ring-outer {
+    width: 250px;
+    height: 250px;
   }
   
-  .feature-item {
-    flex-direction: column;
-    text-align: center;
+  .logo-ring-inner {
+    width: 220px;
+    height: 220px;
+  }
+  
+  .app-logo {
+    width: 180px;
+    height: 180px;
+  }
+  
+  .brand-subtitle {
+    font-size: 18px;
+  }
+  
+  .brand-description {
     font-size: 14px;
   }
   
-  .login-form {
-    padding: 30px 20px;
+  .brand-features {
+    gap: 32px;
+  }
+  
+  .feature-icon {
+    font-size: 32px;
+  }
+  
+  .login-form-section {
+    padding: 50px 30px;
   }
   
   .form-header h2 {
     font-size: 28px;
   }
-  
-  .social-login {
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 480px) {
-  .app-title {
+  .login-container {
+    padding: 10px;
+  }
+  
+  .login-wrapper {
+    min-height: auto;
+  }
+  
+  .brand-section {
+    padding: 50px 20px;
+  }
+  
+  .logo-container {
+    margin-bottom: 28px;
+  }
+  
+  .logo-glow {
+    width: 220px;
+    height: 220px;
+  }
+  
+  .logo-ring-outer {
+    width: 180px;
+    height: 180px;
+    border-width: 1.5px;
+  }
+  
+  .logo-ring-inner {
+    width: 160px;
+    height: 160px;
+    border-width: 1.5px;
+  }
+  
+  .app-logo {
+    width: 140px;
+    height: 140px;
+  }
+  
+  .brand-text {
+    margin-bottom: 28px;
+  }
+  
+  .brand-subtitle {
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+  
+  .brand-description {
+    font-size: 13px;
+  }
+  
+  .brand-features {
+    gap: 24px;
+  }
+  
+  .feature-item {
+    padding: 8px;
+  }
+  
+  .feature-icon {
     font-size: 28px;
+  }
+  
+  .feature-item span {
+    font-size: 12px;
+  }
+  
+  .login-form-section {
+    padding: 40px 20px;
+  }
+  
+  .form-container {
+    max-width: 100%;
+  }
+  
+  .form-header {
+    margin-bottom: 32px;
   }
   
   .form-header h2 {
     font-size: 24px;
   }
   
-  .form-options {
-    flex-direction: column;
-    gap: 10px;
-    align-items: flex-start;
+  .form-header p {
+    font-size: 14px;
   }
-}
-
-/* 动画效果 */
-.login-wrapper {
-  animation: slideUp 0.6s ease-out;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
+  
+  .login-button {
+    height: 48px;
+    font-size: 15px;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.feature-item {
-  animation: fadeInLeft 0.8s ease-out;
-  animation-fill-mode: both;
-}
-
-.feature-item:nth-child(1) { animation-delay: 0.2s; }
-.feature-item:nth-child(2) { animation-delay: 0.4s; }
-.feature-item:nth-child(3) { animation-delay: 0.6s; }
-
-@keyframes fadeInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-/* 窗口控制按钮样式 */
-.window-controls-bar {
-  backdrop-filter: blur(10px);
-}
-
-.window-control-btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.9) 0%, rgba(118, 75, 162, 0.95) 100%) !important;
-}
-
-.window-control-btn.close-btn:hover {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.9) 0%, rgba(118, 75, 162, 0.95) 100%) !important;
-}
-
-.window-control-btn:active {
-  transform: scale(0.95);
 }
 </style>

@@ -1,0 +1,630 @@
+/**
+ * 动画效果增强样式
+ * Animation Enhancement Style System
+ * 
+ * 用于AI生成和内容发布页面的动画效果
+ */
+
+/* ==================== 动画变量定义 ==================== */
+:root {
+  /* 动画时长 */
+  --animation-fast: 150ms;
+  --animation-normal: 300ms;
+  --animation-slow: 500ms;
+  
+  /* 缓动函数 */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+/* ==================== 页面淡入动画 ==================== */
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ai-generation,
+.publishing {
+  animation: page-fade-in var(--animation-normal) var(--ease-out);
+}
+
+/* ==================== 卡片错落进入动画 ==================== */
+@keyframes card-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modern-card-compact {
+  animation: card-slide-in var(--animation-normal) var(--ease-out);
+  animation-fill-mode: both;
+}
+
+/* 错落延迟 */
+.modern-card-compact:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.modern-card-compact:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.modern-card-compact:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.modern-card-compact:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.modern-card-compact:nth-child(5) {
+  animation-delay: 0.4s;
+}
+
+.modern-card-compact:nth-child(n+6) {
+  animation-delay: 0.5s;
+}
+
+/* ==================== 内容展开/折叠动画 ==================== */
+@keyframes expand {
+  from {
+    max-height: 0;
+    opacity: 0;
+  }
+  to {
+    max-height: 1000px;
+    opacity: 1;
+  }
+}
+
+@keyframes collapse {
+  from {
+    max-height: 1000px;
+    opacity: 1;
+  }
+  to {
+    max-height: 0;
+    opacity: 0;
+  }
+}
+
+.expand-enter-active {
+  animation: expand var(--animation-normal) var(--ease-out);
+  overflow: hidden;
+}
+
+.expand-leave-active {
+  animation: collapse var(--animation-normal) var(--ease-in);
+  overflow: hidden;
+}
+
+/* ==================== 状态变化提示动画 ==================== */
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+.status-pulse {
+  animation: pulse 1.5s var(--ease-in-out) infinite;
+}
+
+/* ==================== 加载动画 ==================== */
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-rotate {
+  animation: rotate 1.5s linear infinite;
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* ==================== 思考动画（AI生成中） ==================== */
+@keyframes thinking-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.5;
+  }
+}
+
+.thinking-dot {
+  animation: thinking-pulse 1.4s ease-in-out infinite;
+}
+
+.thinking-dot:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.thinking-dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.thinking-dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* ==================== 进度条动画 ==================== */
+@keyframes progress-shine {
+  0% {
+    background-position: -100% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.progress-shine {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: progress-shine 2s linear infinite;
+}
+
+/* ==================== 悬停动画 ==================== */
+.hover-lift {
+  transition: transform var(--animation-fast) var(--ease-out),
+              box-shadow var(--animation-fast) var(--ease-out);
+}
+
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.hover-scale {
+  transition: transform var(--animation-fast) var(--ease-out);
+}
+
+.hover-scale:hover {
+  transform: scale(1.05);
+}
+
+.hover-glow {
+  transition: box-shadow var(--animation-normal) var(--ease-out);
+}
+
+.hover-glow:hover {
+  box-shadow: 0 0 20px rgba(64, 158, 255, 0.4);
+}
+
+/* ==================== 点击动画 ==================== */
+@keyframes click-ripple {
+  0% {
+    transform: scale(0);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+.click-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.click-ripple::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  pointer-events: none;
+}
+
+.click-ripple:active::after {
+  animation: click-ripple 0.6s var(--ease-out);
+}
+
+/* ==================== 淡入淡出动画 ==================== */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in var(--animation-normal) var(--ease-out);
+}
+
+.fade-out {
+  animation: fade-out var(--animation-normal) var(--ease-in);
+}
+
+/* ==================== 滑入滑出动画 ==================== */
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-top {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-bottom {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.slide-in-left {
+  animation: slide-in-left var(--animation-normal) var(--ease-out);
+}
+
+.slide-in-right {
+  animation: slide-in-right var(--animation-normal) var(--ease-out);
+}
+
+.slide-in-top {
+  animation: slide-in-top var(--animation-normal) var(--ease-out);
+}
+
+.slide-in-bottom {
+  animation: slide-in-bottom var(--animation-normal) var(--ease-out);
+}
+
+/* ==================== 缩放动画 ==================== */
+@keyframes scale-in {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes scale-out {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+
+.scale-in {
+  animation: scale-in var(--animation-normal) var(--ease-out);
+}
+
+.scale-out {
+  animation: scale-out var(--animation-normal) var(--ease-in);
+}
+
+/* ==================== 弹跳动画 ==================== */
+@keyframes bounce-in {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.bounce-in {
+  animation: bounce-in 0.6s var(--ease-bounce);
+}
+
+/* ==================== 摇晃动画 ==================== */
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-10px);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(10px);
+  }
+}
+
+.shake {
+  animation: shake 0.6s var(--ease-in-out);
+}
+
+/* ==================== 闪烁动画 ==================== */
+@keyframes blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.blink {
+  animation: blink 1s var(--ease-in-out) infinite;
+}
+
+/* ==================== 渐变背景动画 ==================== */
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.gradient-animated {
+  background-size: 200% 200%;
+  animation: gradient-shift 3s ease infinite;
+}
+
+/* ==================== 骨架屏动画 ==================== */
+@keyframes skeleton-loading {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    #f0f2f5 25%,
+    #e4e7ed 50%,
+    #f0f2f5 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s ease-in-out infinite;
+  border-radius: 4px;
+}
+
+/* ==================== 通知动画 ==================== */
+@keyframes notification-slide-in {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.notification-enter {
+  animation: notification-slide-in var(--animation-normal) var(--ease-out);
+}
+
+/* ==================== 成功标记动画 ==================== */
+@keyframes check-mark {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-mark-animated {
+  stroke-dasharray: 100;
+  animation: check-mark 0.6s var(--ease-out) forwards;
+}
+
+/* ==================== 数字滚动动画 ==================== */
+@keyframes number-count-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.number-count-up {
+  animation: number-count-up 0.8s var(--ease-out);
+}
+
+/* ==================== 性能优化 ==================== */
+
+/* 使用GPU加速 */
+.animated {
+  transform: translateZ(0);
+  will-change: transform, opacity;
+}
+
+/* 减少动画复杂度 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==================== 响应式动画 ==================== */
+@media (max-width: 768px) {
+  /* 移动端减少动画时长 */
+  :root {
+    --animation-fast: 100ms;
+    --animation-normal: 200ms;
+    --animation-slow: 300ms;
+  }
+  
+  /* 移动端禁用部分复杂动画 */
+  .hover-lift:hover {
+    transform: translateY(-2px);
+  }
+  
+  .modern-card-compact {
+    animation-duration: 200ms;
+  }
+}
+
+/* ==================== 打印时禁用动画 ==================== */
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ==================== 工具类 ==================== */
+
+/* 动画延迟 */
+.delay-100 {
+  animation-delay: 0.1s;
+}
+
+.delay-200 {
+  animation-delay: 0.2s;
+}
+
+.delay-300 {
+  animation-delay: 0.3s;
+}
+
+.delay-400 {
+  animation-delay: 0.4s;
+}
+
+.delay-500 {
+  animation-delay: 0.5s;
+}
+
+/* 动画时长 */
+.duration-fast {
+  animation-duration: var(--animation-fast);
+}
+
+.duration-normal {
+  animation-duration: var(--animation-normal);
+}
+
+.duration-slow {
+  animation-duration: var(--animation-slow);
+}
+
+/* 动画填充模式 */
+.fill-forwards {
+  animation-fill-mode: forwards;
+}
+
+.fill-backwards {
+  animation-fill-mode: backwards;
+}
+
+.fill-both {
+  animation-fill-mode: both;
+}
+
+/* 动画播放状态 */
+.paused {
+  animation-play-state: paused;
+}
+
+.running {
+  animation-play-state: running;
+}

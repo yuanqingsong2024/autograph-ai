@@ -1,0 +1,388 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+认证API路由 - 最小版本
+
+提供基本的用户认证功能
+"""
+
+from datetime import datetime, timedelta
+from typing import Optional, Dict, Any
+import jwt
+from jwt import PyJWTError as JWTError
+import hashlib
+import bcrypt
+from fastapi import APIRouter, HTTPException, Header
+from pydantic import BaseModel
+import sys
+import os
+
+# 添加项目根目录到Python路径
+sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
+
+from backend.core.database_config import db_manager
+from backend.models.schemas import BaseResponse
+
+router = APIRouter()
+
+# JWT配置
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24小时
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class UserRegister(BaseModel):
+    username: str
+    email: str
+    password: str
+    confirm_password: str
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    """创建JWT访问令牌"""
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+def hash_password(password: str) -> str:
+    """bcrypt密码哈希"""
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+def verify_password(password: str, hashed: str) -> bool:
+    """验证密码"""
+    try:
+        return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+    except:
+        # 如果bcrypt验证失败，尝试简单哈希（向后兼容）
+        return hashlib.sha256(password.encode()).hexdigest() == hashed
+
+@router.get("/health")
+async def health_check():
+    """健康检查"""
+    return {"status": "ok", "message": "认证服务正常"}
+
+@router.post("/login")
+async def login(user_login: UserLogin):
+    """用户登录"""
+    try:
+        # 查找用户（支持用户名或邮箱登录）
+        user_query = """
+            SELECT id, username, email, password_hash, is_admin, last_login 
+            FROM users 
+            WHERE username = ? OR email = ?
+        """
+        user_result = db_manager.execute_query(user_query, [user_login.username, user_login.username])
+        
+        # 验证用户存在
+        if not user_result:
+            raise HTTPException(status_code=401, detail="用户名或密码错误")
+        
+        user = user_result[0]
+        
+        # 验证密码
+        if not verify_password(user_login.password, user["password_hash"]):
+            raise HTTPException(status_code=401, detail="用户名或密码错误")
+        
+        # 更新最后登录时间
+        update_query = "UPDATE users SET last_login = datetime('now') WHERE id = ?"
+        db_manager.execute_update(update_query, [user["id"]])
+        
+        # 创建JWT令牌
+        token_data = {
+            "sub": str(user["id"]),
+            "username": user["username"],
+            "email": user["email"],
+            "role": "admin" if user["is_admin"] == "true" else "user"
+        }
+        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        access_token = create_access_token(
+            data=token_data, expires_delta=access_token_expires
+        )
+        
+        # 直接返回前端期望的格式
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user": {
+                "id": user["id"],
+                "username": user["username"],
+                "email": user["email"],
+                "role": "admin" if user["is_admin"] == "true" else "user",
+                "permissions": ["read", "write", "admin"] if user["is_admin"] == "true" else ["read", "write"]
+            }
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"登录失败: {str(e)}")
+
+@router.post("/register")
+async def register(user_register: UserRegister):
+    """用户注册"""
+    try:
+        # 验证密码确认
+        if user_register.password != user_register.confirm_password:
+            raise HTTPException(status_code=400, detail="两次输入的密码不一致")
+        
+        # 检查用户名是否已存在
+        check_query = """
+            SELECT id, username, email FROM users 
+            WHERE username = ? OR email = ?
+        """
+        existing_result = db_manager.execute_query(check_query, [user_register.username, user_register.email])
+        
+        if existing_result:
+            existing_user = existing_result[0]
+            if existing_user["username"] == user_register.username:
+                raise HTTPException(status_code=400, detail="用户名已存在")
+            if existing_user["email"] == user_register.email:
+                raise HTTPException(status_code=400, detail="邮箱已被注册")
+        
+        # 创建新用户
+        password_hash = hash_password(user_register.password)
+        
+        # 插入新用户
+        insert_query = """
+            INSERT INTO users (username, email, password_hash, full_name, is_active, is_admin, created_at)
+            VALUES (?, ?, ?, ?, 'true', 'false', datetime('now'))
+        """
+        db_manager.execute_update(insert_query, [
+            user_register.username,
+            user_register.email,
+            password_hash,
+            user_register.username
+        ])
+        
+        # 获取新创建的用户
+        user_query = "SELECT id, username, email, created_at FROM users WHERE username = ?"
+        new_user_result = db_manager.execute_query(user_query, [user_register.username])
+        
+        if not new_user_result:
+            raise HTTPException(status_code=500, detail="用户创建失败")
+        
+        new_user = new_user_result[0]
+        
+        # 创建JWT令牌
+        token_data = {
+            "sub": str(new_user["id"]),
+            "username": new_user["username"],
+            "email": new_user["email"],
+            "role": "user"
+        }
+        access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        access_token = create_access_token(
+            data=token_data, expires_delta=access_token_expires
+        )
+        
+        # 直接返回前端期望的格式
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user": {
+                "id": new_user["id"],
+                "username": new_user["username"],
+                "email": new_user["email"],
+                "role": "user",
+                "permissions": ["read", "write"]
+            }
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"注册失败: {str(e)}")
+
+@router.get("/verify-token")
+async def verify_token(
+    token: Optional[str] = None,
+    authorization: Optional[str] = Header(None)
+):
+    """验证JWT令牌"""
+    # 支持多种token传递方式
+    actual_token = token
+    
+    # 如果没有查询参数token，尝试从Authorization header获取
+    if not actual_token and authorization:
+        if authorization.startswith("Bearer "):
+            actual_token = authorization[7:]  # 移除 "Bearer " 前缀
+        else:
+            actual_token = authorization
+    
+    if not actual_token:
+        raise HTTPException(
+            status_code=422, 
+            detail="缺少token参数，请通过查询参数?token=xxx或Authorization header传递"
+        )
+    
+    try:
+        payload = jwt.decode(actual_token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("sub")
+        
+        if not user_id:
+            raise HTTPException(status_code=401, detail="无效的令牌")
+        
+        # 从数据库获取用户信息
+        user_query = "SELECT id, username, email, is_admin FROM users WHERE id = ?"
+        user_result = db_manager.execute_query(user_query, [int(user_id)])
+        
+        if not user_result:
+            raise HTTPException(status_code=401, detail="用户不存在")
+        
+        user = user_result[0]
+        
+        return BaseResponse(
+            message="令牌验证成功",
+            data={
+                "valid": True,
+                "user": {
+                    "id": user["id"],
+                    "username": user["username"],
+                    "email": user["email"],
+                    "role": "admin" if user["is_admin"] == "true" else "user",
+                    "permissions": ["read", "write", "admin"] if user["is_admin"] == "true" else ["read", "write"]
+                }
+            }
+        )
+        
+    except JWTError:
+        raise HTTPException(status_code=401, detail="无效的令牌")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"令牌验证失败: {str(e)}")
+
+@router.post("/verify-token")
+async def verify_token_post(request: Dict[str, Any]):
+    """验证JWT令牌 - POST方式"""
+    token = request.get("token")
+    
+    if not token:
+        raise HTTPException(status_code=422, detail="缺少token参数")
+    
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("sub")
+        
+        if not user_id:
+            raise HTTPException(status_code=401, detail="无效的令牌")
+        
+        # 从数据库获取用户信息
+        user_query = "SELECT id, username, email, is_admin FROM users WHERE id = ?"
+        user_result = db_manager.execute_query(user_query, [int(user_id)])
+        
+        if not user_result:
+            raise HTTPException(status_code=401, detail="用户不存在")
+        
+        user = user_result[0]
+        
+        return BaseResponse(
+            message="令牌验证成功",
+            data={
+                "valid": True,
+                "user": {
+                    "id": user["id"],
+                    "username": user["username"],
+                    "email": user["email"],
+                    "role": "admin" if user["is_admin"] == "true" else "user",
+                    "permissions": ["read", "write", "admin"] if user["is_admin"] == "true" else ["read", "write"]
+                }
+            }
+        )
+        
+    except JWTError:
+        raise HTTPException(status_code=401, detail="无效的令牌")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"令牌验证失败: {str(e)}")
+
+@router.post("/logout")
+async def logout():
+    """用户登出"""
+    # JWT是无状态的，客户端删除token即可
+    return BaseResponse(
+        message="登出成功",
+        data={"success": True}
+    )
+
+@router.get("/user/profile")
+async def get_user_profile(user_id: int):
+    """获取用户资料"""
+    try:
+        user_query = """
+            SELECT id, username, email, full_name, avatar_url, bio, 
+                   is_admin, created_at, last_login
+            FROM users 
+            WHERE id = ?
+        """
+        user_result = db_manager.execute_query(user_query, [user_id])
+        
+        if not user_result:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        
+        user = user_result[0]
+        
+        return BaseResponse(
+            message="获取用户资料成功",
+            data={
+                "id": user["id"],
+                "username": user["username"],
+                "email": user["email"],
+                "full_name": user["full_name"],
+                "avatar_url": user["avatar_url"],
+                "bio": user["bio"],
+                "role": "admin" if user["is_admin"] == "true" else "user",
+                "created_at": user["created_at"],
+                "last_login": user["last_login"]
+            }
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取用户资料失败: {str(e)}")
+
+@router.get("/user-info")
+async def get_user_info():
+    """获取用户信息 - 前端期望的路径"""
+    try:
+        current_user = get_current_user()
+        
+        # 从数据库获取完整的用户信息
+        user_query = """
+            SELECT id, username, email, full_name, avatar_url, bio, 
+                   is_admin, created_at, last_login
+            FROM users 
+            WHERE id = ?
+        """
+        user_result = db_manager.execute_query(user_query, [current_user["id"]])
+        
+        if not user_result:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        
+        user = user_result[0]
+        
+        return BaseResponse(
+            message="获取用户信息成功",
+            data={
+                "id": user["id"],
+                "username": user["username"],
+                "email": user["email"],
+                "full_name": user["full_name"],
+                "avatar_url": user["avatar_url"],
+                "bio": user["bio"],
+                "role": "admin" if user["is_admin"] == "true" else "user",
+                "permissions": ["read", "write", "admin"] if user["is_admin"] == "true" else ["read", "write"],
+                "created_at": user["created_at"],
+                "last_login": user["last_login"]
+            }
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取用户信息失败: {str(e)}")

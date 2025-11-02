@@ -285,11 +285,13 @@ export const useUserStore = defineStore('user', () => {
       // 处理不同类型的错误
       let errorMessage = '登录失败，请重试'
       if (error.response) {
-        // 服务器返回错误状态码
-        if (error.response.status === 401) {
-          errorMessage = '用户名或密码错误'
-        } else if (error.response.data?.detail) {
+        // 优先使用服务器返回的具体错误信息
+        if (error.response.data?.detail) {
           errorMessage = error.response.data.detail
+        } else if (error.response.data?.message) {
+          errorMessage = error.response.data.message
+        } else if (error.response.status === 401) {
+          errorMessage = '用户名或密码错误'
         }
       } else if (error.request) {
         // 网络错误
@@ -298,8 +300,8 @@ export const useUserStore = defineStore('user', () => {
         errorMessage = error.message
       }
       
-      // ElMessage.error(errorMessage) // 移除重复的错误提示，让调用方处理
-      return { success: false, error: errorMessage }
+      // 抛出错误让调用方处理
+      throw new Error(errorMessage)
     }
   }
   
