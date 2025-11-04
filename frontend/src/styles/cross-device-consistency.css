@@ -445,6 +445,15 @@ body {
     transition-duration: 0.01ms !important;
   }
   
+  /* 登录页面动画例外 */
+  .login-container *,
+  .login-container *::before,
+  .login-container *::after {
+    animation-duration: revert !important;
+    animation-iteration-count: revert !important;
+    transition-duration: revert !important;
+  }
+  
   .enable-hover-effects .publishing-platform-card:hover,
   .enable-hover-effects .publishing-stat-card:hover,
   .enable-hover-effects .el-button:hover {

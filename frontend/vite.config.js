@@ -47,55 +47,53 @@ export default defineConfig({
     //   ext: '.gz',
     //   deleteOriginFile: false
     // }),
-    // PWA 支持
-    VitePWA({
-      registerType: 'autoUpdate',
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              },
-              cacheKeyWillBeUsed: async ({ request }) => {
-                return `${request.url}?${Date.now()}`;
-              }
-            }
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'gstatic-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              }
-            }
-          }
-        ]
-      },
-      manifest: {
-        name: 'Autograph.ai Publishing',
-        short_name: 'Autograph',
-        description: 'AI-powered content publishing platform',
-        theme_color: '#667eea',
-        background_color: '#ffffff',
-        display: 'standalone',
-        icons: [
-          {
-            src: 'logo.png',
-            sizes: '192x192',
-            type: 'image/png'
-          }
-        ]
-      }
-    }),
+    // PWA 支持 - 禁用，因为桌面应用不支持 Service Worker
+    // VitePWA({
+    //   registerType: 'autoUpdate',
+    //   workbox: {
+    //     globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
+    //     maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
+    //     runtimeCaching: [
+    //       {
+    //         urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+    //         handler: 'CacheFirst',
+    //         options: {
+    //           cacheName: 'google-fonts-cache',
+    //           expiration: {
+    //             maxEntries: 10,
+    //             maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
+    //           }
+    //         }
+    //       },
+    //       {
+    //         urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+    //         handler: 'CacheFirst',
+    //         options: {
+    //           cacheName: 'gstatic-fonts-cache',
+    //           expiration: {
+    //             maxEntries: 10,
+    //             maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
+    //           }
+    //         }
+    //       }
+    //     ]
+    //   },
+    //   manifest: {
+    //     name: 'Autograph.ai Publishing',
+    //     short_name: 'Autograph',
+    //     description: 'AI-powered content publishing platform',
+    //     theme_color: '#667eea',
+    //     background_color: '#ffffff',
+    //     display: 'standalone',
+    //     icons: [
+    //       {
+    //         src: 'logo.png',
+    //         sizes: '192x192',
+    //         type: 'image/png'
+    //       }
+    //     ]
+    //   }
+    // }),
     // 构建分析器
     process.env.ANALYZE && visualizer({
       filename: 'dist/stats.html',
@@ -134,64 +132,9 @@ export default defineConfig({
     },
     rollupOptions: {
       output: {
-        manualChunks: (id) => {
-          // 核心框架
-          if (id.includes('vue') || id.includes('pinia') || id.includes('vue-router')) {
-            return 'vendor-core';
-          }
-          // UI 组件库
-          if (id.includes('element-plus')) {
-            return 'ui-components';
-          }
-          // 图表库
-          if (id.includes('echarts') || id.includes('vue-echarts')) {
-            return 'charts';
-          }
-          // 工具库
-          if (id.includes('@vueuse') || id.includes('dayjs') || id.includes('axios')) {
-            return 'utils';
-          }
-          // 设计系统相关
-          if (id.includes('/design-system/') || id.includes('/config/')) {
-            return 'design-system';
-          }
-          // 动画相关
-          if (id.includes('/utils/') && (
-            id.includes('animation') || 
-            id.includes('micro-interactions') || 
-            id.includes('page-animations')
-          )) {
-            return 'animations';
-          }
-          // 主题相关
-          if (id.includes('/utils/') && (
-            id.includes('theme') || 
-            id.includes('brand-consistency')
-          )) {
-            return 'themes';
-          }
-          // 响应式相关
-          if (id.includes('/utils/') && (
-            id.includes('responsive') || 
-            id.includes('mobile') || 
-            id.includes('tablet') || 
-            id.includes('cross-device')
-          )) {
-            return 'responsive';
-          }
-          // 样式文件
-          if (id.includes('.css') || id.includes('.scss')) {
-            return 'styles';
-          }
-          // node_modules 中的其他包
-          if (id.includes('node_modules')) {
-            return 'vendor-libs';
-          }
-        },
-        chunkFileNames: (chunkInfo) => {
-          const facadeModuleId = chunkInfo.facadeModuleId ? chunkInfo.facadeModuleId.split('/').pop() : 'chunk';
-          return `js/[name]-[hash].js`;
-        },
+        // 完全禁用代码分割，避免 Element Plus 循环依赖问题
+        manualChunks: undefined,
+        inlineDynamicImports: true,
         entryFileNames: 'js/[name]-[hash].js',
         assetFileNames: (assetInfo) => {
           const info = assetInfo.name.split('.');

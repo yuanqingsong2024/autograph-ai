@@ -257,7 +257,6 @@
             format="YYYY-MM-DD"
             value-format="YYYY-MM-DD"
             style="width: 100%"
-            :locale="zhCn"
           />
           </el-col>
           
@@ -491,7 +490,6 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import { formatDate, formatNumber } from '@/utils'
 import { message, confirm } from '@/utils/message'
 import { validationRules } from '@/utils/validation'
@@ -1263,12 +1261,41 @@ onMounted(() => {
   max-width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
-  background-color: #fefefe;  /* 乳白色背景 */
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
   min-height: 100vh;
+  position: relative;
+  
+  /* 添加背景装饰 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 400px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    opacity: 0.05;
+    z-index: 0;
+    pointer-events: none;
+  }
+  
+  .dark & {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    
+    &::before {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      opacity: 0.08;
+    }
+  }
   
   /* 确保所有子元素也遵循宽度限制 */
   * {
     box-sizing: border-box;
+  }
+  
+  > * {
+    position: relative;
+    z-index: 1;
   }
 }
 
@@ -1281,15 +1308,45 @@ onMounted(() => {
 
 /* 现代化卡片样式 */
 .modern-card {
-  margin-bottom: 20px;
-  border-radius: 16px;
-  border: 1px solid #e5e7eb;
-  background: white;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-  transition: all 0.3s ease;
+  margin: 0 20px 24px 20px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  position: relative;
+
+  /* 添加顶部装饰条 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+    transition: height 0.3s ease;
+  }
 
   &:hover {
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+    border-color: rgba(102, 126, 234, 0.3);
+    
+    &::before {
+      height: 6px;
+    }
+  }
+  
+  .dark & {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: rgba(71, 85, 105, 0.5);
+    
+    &:hover {
+      border-color: rgba(102, 126, 234, 0.5);
+    }
     transform: translateY(-2px);
   }
 }
@@ -1299,29 +1356,49 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
+  padding: 4px 0;
 
   .header-left {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 18px;
     flex: 1;
 
     .header-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       display: flex;
       align-items: center;
       justify-content: center;
       color: white;
-      font-size: 24px;
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+      font-size: 26px;
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.35);
       flex-shrink: 0;
+      position: relative;
+      transition: all 0.3s ease;
+
+      /* 添加光泽效果 */
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 100%);
+      }
 
       &.animated {
         animation: pulse 2s ease-in-out infinite;
+      }
+      
+      &:hover {
+        transform: scale(1.05) rotate(5deg);
+        box-shadow: 0 12px 32px rgba(102, 126, 234, 0.45);
       }
     }
 
@@ -1330,17 +1407,26 @@ onMounted(() => {
       min-width: 0;
 
       .header-title {
-        margin: 0 0 4px 0;
-        font-size: 18px;
+        margin: 0 0 6px 0;
+        font-size: 19px;
         font-weight: 700;
         color: #1f2937;
+        letter-spacing: -0.02em;
+        
+        .dark & {
+          color: #f1f5f9;
+        }
       }
 
       .header-subtitle {
         margin: 0;
-        font-size: 13px;
+        font-size: 14px;
         color: #6b7280;
-        line-height: 1.4;
+        line-height: 1.5;
+        
+        .dark & {
+          color: #94a3b8;
+        }
       }
     }
   }
@@ -1349,6 +1435,17 @@ onMounted(() => {
     display: flex;
     gap: 12px;
     flex-shrink: 0;
+    
+    .el-button {
+      border-radius: 12px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+      }
+    }
   }
 }
 

@@ -343,18 +343,8 @@
       }
       
       // 执行兼容性检查
-      if (!checkBrowserCompatibility()) {
-        // 如果浏览器不兼容，不加载Vue应用
-      } else {
-        // 动态加载主应用脚本
-        const script = document.createElement('script');
-        script.type = 'module';
-        script.src = '/src/main.js';
-        script.onerror = function() {
-          showErrorPage('应用程序脚本加载失败');
-        };
-        document.head.appendChild(script);
-      }
+      checkBrowserCompatibility();
+      // 注意：Vite 会自动注入打包后的脚本标签，不需要手动加载
       
       // 添加键盘快捷键支持
       document.addEventListener('keydown', function(event) {

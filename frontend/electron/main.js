@@ -154,7 +154,18 @@ function createMainWindow() {
     // mainWindow.webContents.openDevTools() // 关闭开发者工具调试窗口
   } else {
     console.log('Loading production file')
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+    // 修复生产环境路径
+    const indexPath = path.join(__dirname, '..', 'dist', 'index.html')
+    console.log('Index path:', indexPath)
+    mainWindow.loadFile(indexPath).catch(err => {
+      console.error('Failed to load index.html:', err)
+      // 尝试备用路径
+      const altPath = path.join(process.resourcesPath, 'app', 'dist', 'index.html')
+      console.log('Trying alternative path:', altPath)
+      mainWindow.loadFile(altPath).catch(err2 => {
+        console.error('Failed to load from alternative path:', err2)
+      })
+    })
   }
 
   // 窗口准备好后显示

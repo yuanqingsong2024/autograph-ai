@@ -3,17 +3,9 @@
  * 性能优化初始化
  */
 
-import { 
-  resourcePreloader, 
-  lazyLoader, 
-  codeSplitter, 
-  performanceMonitor 
-} from './performance-optimizer.js';
-import { 
-  PRELOAD_CONFIG, 
-  LAZY_LOAD_CONFIG, 
-  MONITORING_CONFIG 
-} from '@/config/performance.js';
+// 延迟导入以避免循环依赖
+let resourcePreloader, lazyLoader, codeSplitter, performanceMonitor;
+let PRELOAD_CONFIG, LAZY_LOAD_CONFIG, MONITORING_CONFIG;
 
 /**
  * 初始化性能优化
@@ -22,6 +14,18 @@ export async function initPerformanceOptimization() {
   console.log('🚀 Initializing performance optimization...');
   
   try {
+    // 动态导入模块以避免循环依赖
+    const performanceOptimizer = await import('./performance-optimizer.js');
+    resourcePreloader = performanceOptimizer.resourcePreloader;
+    lazyLoader = performanceOptimizer.lazyLoader;
+    codeSplitter = performanceOptimizer.codeSplitter;
+    performanceMonitor = performanceOptimizer.performanceMonitor;
+    
+    const performanceConfig = await import('@/config/performance.js');
+    PRELOAD_CONFIG = performanceConfig.PRELOAD_CONFIG;
+    LAZY_LOAD_CONFIG = performanceConfig.LAZY_LOAD_CONFIG;
+    MONITORING_CONFIG = performanceConfig.MONITORING_CONFIG;
+    
     // 1. 预加载关键资源
     await preloadCriticalResources();
     

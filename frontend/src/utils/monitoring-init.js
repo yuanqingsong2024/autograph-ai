@@ -645,9 +645,12 @@ async function initUserFeedback() {
 
 /**
  * 注册 Service Worker
+ * 注意：Service Worker 在 file:// 协议下不工作，仅在 HTTP/HTTPS 下可用
  */
 async function registerServiceWorker() {
-  if ('serviceWorker' in navigator && MONITORING_CONFIG.enabled) {
+  // 禁用 Service Worker，因为桌面应用使用 file:// 协议
+  // Service Worker 只能在 HTTP/HTTPS 协议下工作
+  if (false && 'serviceWorker' in navigator && MONITORING_CONFIG.enabled) {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js');
       console.log('Service Worker registered:', registration);
@@ -860,18 +863,7 @@ export function destroyMonitoring() {
   console.log('Monitoring system destroyed');
 }
 
-// 自动初始化
-if (typeof window !== 'undefined') {
-  // 等待 DOM 加载完成
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      initializeMonitoring();
-    });
-  } else {
-    initializeMonitoring();
-  }
-}
-
+// 不自动初始化，由 main.js 手动调用
 export default {
   initializeMonitoring,
   destroyMonitoring

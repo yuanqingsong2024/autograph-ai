@@ -847,6 +847,15 @@ html, body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  
+  /* 登录页面动画例外 */
+  .login-container *,
+  .login-container *::before,
+  .login-container *::after {
+    animation-duration: revert !important;
+    animation-iteration-count: revert !important;
+    transition-duration: revert !important;
+  }
 }
 
 /* 焦点可见性 */
@@ -1152,4 +1161,117 @@ html, body {
     height: 18px;
     line-height: 18px;
   }
+}
+
+
+/* ==================== 对话框头部渐变优化（亮色主题） ==================== */
+
+/* 对话框整体优化 */
+.el-dialog {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+/* 对话框头部渐变 */
+.el-dialog__header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px 12px 0 0;
+  color: #ffffff;
+  border-bottom: none;
+  padding: 20px 24px;
+}
+
+/* 对话框标题 */
+.el-dialog__title {
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 1.125rem;
+}
+
+/* 对话框关闭按钮 */
+.el-dialog__headerbtn {
+  top: 20px;
+  right: 24px;
+}
+
+.el-dialog__headerbtn .el-dialog__close {
+  color: #ffffff;
+  font-size: 1.25rem;
+  opacity: 0.8;
+  transition: all 0.3s ease;
+}
+
+.el-dialog__headerbtn:hover .el-dialog__close {
+  opacity: 1;
+  transform: rotate(90deg);
+}
+
+/* 对话框主体 */
+.el-dialog__body {
+  padding: 24px;
+}
+
+/* 对话框底部 */
+.el-dialog__footer {
+  border-top: 1px solid #e5e7eb;
+  border-radius: 0 0 12px 12px;
+  padding: 16px 24px;
+}
+
+/* 响应式优化 */
+@media (max-width: 768px) {
+  .el-dialog {
+    border-radius: 8px;
+  }
+  
+  .el-dialog__header {
+    border-radius: 8px 8px 0 0;
+    padding: 16px 20px;
+  }
+  
+  .el-dialog__body {
+    padding: 20px;
+  }
+  
+  .el-dialog__footer {
+    border-radius: 0 0 8px 8px;
+    padding: 12px 20px;
+  }
+}
+
+/* 全屏对话框不使用圆角 */
+.el-dialog.is-fullscreen {
+  border-radius: 0;
+}
+
+.el-dialog.is-fullscreen .el-dialog__header {
+  border-radius: 0;
+}
+
+.el-dialog.is-fullscreen .el-dialog__footer {
+  border-radius: 0;
+}
+
+/* 对话框内容滚动优化 */
+.el-dialog__body {
+  max-height: calc(80vh - 120px);
+  overflow-y: auto;
+}
+
+.el-dialog__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.el-dialog__body::-webkit-scrollbar-track {
+  background: #f3f4f6;
+}
+
+.el-dialog__body::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.el-dialog__body::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
 }

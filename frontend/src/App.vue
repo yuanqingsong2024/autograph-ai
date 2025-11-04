@@ -5,20 +5,23 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
-import { useAppStore } from '@/stores/app'
-import { useUserStore } from '@/stores/user'
+// 完全禁用 store 初始化以避免循环依赖
+// import { onMounted } from 'vue'
+// import { useAppStore } from '@/stores/app'
+// import { useUserStore } from '@/stores/user'
 
-const appStore = useAppStore()
-const userStore = useUserStore()
+// const appStore = useAppStore()
+// const userStore = useUserStore()
 
-onMounted(() => {
-  // 初始化应用
-  appStore.initApp()
+// onMounted(() => {
+//   // 初始化应用
+//   appStore.initApp()
   
-  // 检查用户状态
-  userStore.checkUserStatus()
-})
+//   // 检查用户状态
+//   userStore.checkUserStatus()
+// })
+
+console.log('App.vue loaded - store initialization disabled')
 </script>
 
 <style>
@@ -52,7 +55,7 @@ onMounted(() => {
   background: var(--theme-text-tertiary);
 }
 
-// 全局动画
+/* 全局动画 */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.3s ease;
@@ -77,7 +80,7 @@ onMounted(() => {
   opacity: 0;
 }
 
-// 响应式断点
+/* 响应式断点 */
 @media (max-width: 768px) {
   #app {
     font-size: 14px;

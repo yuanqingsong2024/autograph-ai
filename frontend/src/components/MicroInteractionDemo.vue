@@ -38,7 +38,7 @@
               <el-icon><Star /></el-icon>
             </el-button>
             <el-button circle @click="handleIconClick">
-              <el-icon><Heart /></el-icon>
+              <el-icon><Star /></el-icon>
             </el-button>
             <el-button circle @click="handleIconClick">
               <el-icon><Share /></el-icon>
@@ -344,7 +344,7 @@
 <script>
 import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { 
-  Check, Upload, Warning, Delete, Star, Heart, Share, Download, 
+  Check, Upload, Warning, Delete, Star, Share, Download, 
   View, Edit, User, Message, SuccessFilled, CircleCloseFilled, 
   Loading, Refresh, Setting, DataAnalysis, Calendar, Platform
 } from '@element-plus/icons-vue'
@@ -354,7 +354,7 @@ import { ElMessage } from 'element-plus'
 export default {
   name: 'MicroInteractionDemo',
   components: {
-    Check, Upload, Warning, Delete, Star, Heart, Share, Download,
+    Check, Upload, Warning, Delete, Star, Share, Download,
     View, Edit, User, Message, SuccessFilled, CircleCloseFilled,
     Loading, Refresh, Setting, DataAnalysis, Calendar, Platform
   },
@@ -440,7 +440,7 @@ export default {
     // 图标动画数据
     const bounceIcons = [
       { name: '收藏', component: 'Star', color: '#fadb14' },
-      { name: '喜欢', component: 'Heart', color: '#f5222d' },
+      { name: '喜欢', component: 'Star', color: '#f5222d' },
       { name: '分享', component: 'Share', color: '#1890ff' },
       { name: '下载', component: 'Download', color: '#52c41a' }
     ]

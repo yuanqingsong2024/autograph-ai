@@ -248,4 +248,13 @@ html, body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  
+  /* 登录页面动画例外 - 始终显示动画效果 */
+  .login-container *,
+  .login-container *::before,
+  .login-container *::after {
+    animation-duration: revert !important;
+    animation-iteration-count: revert !important;
+    transition-duration: revert !important;
+  }
 }

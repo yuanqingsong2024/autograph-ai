@@ -213,6 +213,9 @@ import { useUserStore } from '@/stores/user'
 import { message } from '@/utils/message'
 import axios from 'axios'
 import { apiConfig } from '@/config/api'
+import '@/styles/login-animations.css'
+import { debugAnimations } from '@/utils/animation-debug'
+import { initLoginAnimations } from '@/utils/login-animations'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -313,12 +316,17 @@ const handleLogin = async () => {
     })
     
     console.log('登录成功，准备跳转')
+    
+    // 显示成功消息
+    message.success('登录成功！')
+    
     await nextTick()
     
     const redirect = router.currentRoute.value.query.redirect || '/dashboard'
     console.log('跳转目标:', redirect)
     
-    window.location.href = redirect
+    // 使用 router.push 而不是 window.location.href
+    await router.push(redirect)
     console.log('跳转完成')
   } catch (error) {
     console.error('登录错误:', error)
@@ -476,6 +484,17 @@ onMounted(async () => {
       isMaximized.value = maximized
     })
   }
+  
+  // 使用 Web Animations API 启动动画
+  initLoginAnimations()
+  
+  // 在开发环境下延迟调试动画，确保DOM已渲染
+  if (import.meta.env.DEV) {
+    setTimeout(() => {
+      console.log('开始调试登录页面动画...')
+      debugAnimations()
+    }, 2000)
+  }
 })
 </script>
 
@@ -559,7 +578,7 @@ onMounted(async () => {
   margin-bottom: 40px;
 }
 
-/* Logo最外层光晕效果 */
+/* Logo最外层光晕效果 - 增强版 */
 .logo-glow {
   position: absolute;
   top: 50%;
@@ -567,23 +586,43 @@ onMounted(async () => {
   transform: translate(-50%, -50%);
   width: 400px;
   height: 400px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 40%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(102, 126, 234, 0.3) 50%, transparent 70%);
   border-radius: 50%;
-  animation: pulseGlow 5s ease-in-out infinite;
+  animation: pulseGlow 5s ease-in-out infinite, colorShift 8s ease-in-out infinite !important;
+  will-change: transform, opacity;
 }
 
 @keyframes pulseGlow {
-  0%, 100% {
+  0% {
     transform: translate(-50%, -50%) scale(1);
-    opacity: 0.5;
+    opacity: 0.6;
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.2);
-    opacity: 0.8;
+    transform: translate(-50%, -50%) scale(1.3);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.6;
   }
 }
 
-/* Logo外层旋转光环 */
+@keyframes colorShift {
+  0% {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(102, 126, 234, 0.3) 50%, transparent 70%);
+  }
+  33% {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(118, 75, 162, 0.3) 50%, transparent 70%);
+  }
+  66% {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(139, 95, 183, 0.3) 50%, transparent 70%);
+  }
+  100% {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(102, 126, 234, 0.3) 50%, transparent 70%);
+  }
+}
+
+/* Logo外层旋转光环 - 增强版 */
 .logo-ring-outer {
   position: absolute;
   top: 50%;
@@ -591,11 +630,13 @@ onMounted(async () => {
   transform: translate(-50%, -50%);
   width: 340px;
   height: 340px;
-  border: 2px solid transparent;
+  border: 3px solid transparent;
   border-radius: 50%;
-  border-top-color: rgba(255, 255, 255, 0.6);
-  border-right-color: rgba(255, 255, 255, 0.3);
-  animation: rotateClockwise 10s linear infinite;
+  border-top-color: rgba(255, 255, 255, 0.8);
+  border-right-color: rgba(255, 255, 255, 0.5);
+  animation: rotateClockwise 10s linear infinite, ringPulse 3s ease-in-out infinite !important;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+  will-change: transform, border-width, opacity;
 }
 
 @keyframes rotateClockwise {
@@ -607,7 +648,22 @@ onMounted(async () => {
   }
 }
 
-/* Logo内层反向旋转光环 */
+@keyframes ringPulse {
+  0% {
+    border-width: 3px;
+    opacity: 0.8;
+  }
+  50% {
+    border-width: 4px;
+    opacity: 1;
+  }
+  100% {
+    border-width: 3px;
+    opacity: 0.8;
+  }
+}
+
+/* Logo内层反向旋转光环 - 增强版 */
 .logo-ring-inner {
   position: absolute;
   top: 50%;
@@ -615,11 +671,13 @@ onMounted(async () => {
   transform: translate(-50%, -50%);
   width: 300px;
   height: 300px;
-  border: 2px solid transparent;
+  border: 3px solid transparent;
   border-radius: 50%;
-  border-bottom-color: rgba(255, 255, 255, 0.5);
-  border-left-color: rgba(255, 255, 255, 0.25);
-  animation: rotateCounterClockwise 8s linear infinite;
+  border-bottom-color: rgba(255, 255, 255, 0.7);
+  border-left-color: rgba(255, 255, 255, 0.4);
+  animation: rotateCounterClockwise 8s linear infinite, ringPulseInner 4s ease-in-out infinite !important;
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+  will-change: transform, border-width, opacity;
 }
 
 @keyframes rotateCounterClockwise {
@@ -631,34 +689,63 @@ onMounted(async () => {
   }
 }
 
+@keyframes ringPulseInner {
+  0% {
+    border-width: 3px;
+    opacity: 0.7;
+  }
+  50% {
+    border-width: 4px;
+    opacity: 1;
+  }
+  100% {
+    border-width: 3px;
+    opacity: 0.7;
+  }
+}
+
 .app-logo {
   width: 260px;
   height: 260px;
-  transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) !important;
   filter: drop-shadow(0 15px 40px rgba(0, 0, 0, 0.4));
   position: relative;
   z-index: 2;
-  animation: floatLogo 5s ease-in-out infinite;
+  animation: floatLogo 5s ease-in-out infinite, logoGlow 3s ease-in-out infinite alternate !important;
+  border-radius: 50%;
+  will-change: transform, filter;
 }
 
 @keyframes floatLogo {
-  0%, 100% {
-    transform: translateY(0px) scale(1);
+  0% {
+    transform: translateY(0px) scale(1) rotate(0deg);
   }
   25% {
-    transform: translateY(-12px) scale(1.02);
+    transform: translateY(-12px) scale(1.02) rotate(2deg);
   }
   50% {
-    transform: translateY(-18px) scale(1.03);
+    transform: translateY(-18px) scale(1.03) rotate(-2deg);
   }
   75% {
-    transform: translateY(-12px) scale(1.02);
+    transform: translateY(-12px) scale(1.02) rotate(1deg);
+  }
+  100% {
+    transform: translateY(0px) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes logoGlow {
+  0% {
+    filter: drop-shadow(0 15px 40px rgba(0, 0, 0, 0.4)) brightness(1);
+  }
+  100% {
+    filter: drop-shadow(0 20px 50px rgba(255, 255, 255, 0.6)) brightness(1.15);
   }
 }
 
 .app-logo:hover {
-  transform: scale(1.12) rotate(8deg);
-  filter: drop-shadow(0 20px 60px rgba(0, 0, 0, 0.5));
+  transform: scale(1.15) rotate(360deg);
+  filter: drop-shadow(0 25px 70px rgba(255, 255, 255, 0.8)) brightness(1.2);
   animation-play-state: paused;
 }
 
@@ -713,22 +800,60 @@ onMounted(async () => {
   cursor: default;
   padding: 12px;
   border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-item::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s ease, height 0.6s ease;
+}
+
+.feature-item:hover::before {
+  width: 200%;
+  height: 200%;
 }
 
 .feature-item:hover {
-  transform: translateY(-8px) scale(1.05);
+  transform: translateY(-10px) scale(1.08);
   color: white;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
 }
 
 .feature-icon {
   font-size: 36px;
   margin-bottom: 4px;
-  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) !important;
+  position: relative;
+  z-index: 1;
+  animation: iconFloat 3s ease-in-out infinite !important;
+  will-change: transform;
+}
+
+@keyframes iconFloat {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
 }
 
 .feature-item:hover .feature-icon {
-  transform: scale(1.2) rotate(5deg);
+  transform: scale(1.3) rotate(360deg);
+  animation-play-state: paused;
 }
 
 .feature-item span {
@@ -809,18 +934,37 @@ onMounted(async () => {
   border-radius: 12px;
   padding: 12px 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.login-form-content :deep(.el-input__wrapper::before) {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.1), transparent);
+  transition: left 0.6s ease;
 }
 
 .login-form-content :deep(.el-input__wrapper:hover) {
   border-color: #667eea;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  transform: translateY(-2px);
 }
 
 .login-form-content :deep(.el-input__wrapper.is-focus) {
   border-color: #667eea;
-  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.25);
   background: white;
+  transform: translateY(-2px);
+}
+
+.login-form-content :deep(.el-input__wrapper.is-focus::before) {
+  left: 100%;
 }
 
 .login-form-content :deep(.el-input__inner) {
@@ -861,16 +1005,33 @@ onMounted(async () => {
   transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
   letter-spacing: 0.5px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left 0.5s ease;
+}
+
+.login-button:hover::before {
+  left: 100%;
 }
 
 .login-button:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 12px 32px rgba(102, 126, 234, 0.5);
   background: linear-gradient(135deg, #7b8ff7 0%, #8b5fb7 100%);
 }
 
 .login-button:active {
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(0.98);
 }
 
 .form-footer {
@@ -1093,5 +1254,55 @@ onMounted(async () => {
     height: 48px;
     font-size: 15px;
   }
+}
+
+/* ===== 测试：简单的动画效果 ===== */
+/* 如果这个动画能工作，logo会上下浮动 */
+.app-logo {
+  animation: simpleFloat 3s ease-in-out infinite !important;
+}
+
+@keyframes simpleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+/* 光环旋转测试 */
+.logo-ring-outer {
+  animation: simpleRotate 4s linear infinite !important;
+}
+
+@keyframes simpleRotate {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* 强制启用登录页面动画，覆盖全局的 prefers-reduced-motion 设置 */
+@media (prefers-reduced-motion: reduce) {
+  .login-container .logo-glow,
+  .login-container .logo-ring-outer,
+  .login-container .logo-ring-inner,
+  .login-container .app-logo,
+  .login-container .feature-icon,
+  .login-container .brand-content,
+  .login-container .brand-text,
+  .login-container .brand-features,
+  .login-container .form-container {
+    animation: revert !important;
+    transition: revert !important;
+  }
+}
+
+/* 确保动画不被禁用 */
+.login-container * {
+  animation-play-state: running !important;
 }
 </style>

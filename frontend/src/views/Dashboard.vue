@@ -766,11 +766,41 @@ onMounted(async () => {
   max-width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
-  background-color: #fefefe;  /* 乳白色背景 */
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
   min-height: 100vh;
+  position: relative;
+  
+  /* 添加背景装饰 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 400px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    opacity: 0.05;
+    z-index: 0;
+    pointer-events: none;
+  }
+  
+  .dark & {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    
+    &::before {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      opacity: 0.08;
+    }
+  }
   
   * {
     box-sizing: border-box;
+  }
+  
+  > * {
+    position: relative;
+    z-index: 1;
   }
 }
 
@@ -802,22 +832,32 @@ onMounted(async () => {
   gap: 24px;
   margin-bottom: 32px;
   padding: 0 20px;
+  
+  @media (max-width: 1400px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stats-card {
-  background: white;
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: 1px solid #e5e7eb;
-  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   position: relative;
   overflow: hidden;
 
   &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.15);
+    border-color: rgba(102, 126, 234, 0.3);
   }
 
   &::before {
@@ -826,26 +866,81 @@ onMounted(async () => {
     top: 0;
     left: 0;
     right: 0;
-    height: 4px;
+    height: 5px;
     background: var(--card-gradient);
+    transition: height 0.3s ease;
+  }
+  
+  &:hover::before {
+    height: 8px;
+  }
+  
+  /* 添加光泽效果 */
+  &::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  
+  &:hover::after {
+    opacity: 1;
+  }
+  
+  .dark & {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: rgba(71, 85, 105, 0.5);
+    
+    &:hover {
+      border-color: rgba(102, 126, 234, 0.5);
+    }
   }
 
   .card-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
 
     .stats-icon {
-      width: 56px;
-      height: 56px;
-      border-radius: 14px;
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 24px;
+      font-size: 28px;
       color: white;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      position: relative;
+      transition: all 0.3s ease;
+      
+      /* 添加渐变光泽 */
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 100%);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+      
+      .stats-card:hover & {
+        transform: scale(1.1) rotate(5deg);
+        
+        &::before {
+          opacity: 1;
+        }
+      }
     }
 
     .trend-indicator {

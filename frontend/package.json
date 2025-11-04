@@ -75,15 +75,25 @@
   "build": {
     "appId": "com.autograph.ai",
     "productName": "Autograph.ai",
+    "icon": "public/app-logo.png",
     "directories": {
       "output": "dist-electron"
     },
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist",
+        "to": "app/dist",
+        "filter": ["**/*"]
+      }
     ],
     "mac": {
+      "icon": "public/app-logo.png",
       "category": "public.app-category.productivity",
       "target": [
         {
@@ -96,6 +106,7 @@
       ]
     },
     "win": {
+      "icon": "public/app-logo.png",
       "target": [
         {
           "target": "nsis",
@@ -107,6 +118,7 @@
       ]
     },
     "linux": {
+      "icon": "public/app-logo.png",
       "target": [
         {
           "target": "AppImage",

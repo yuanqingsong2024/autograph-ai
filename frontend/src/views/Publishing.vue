@@ -898,6 +898,11 @@ onMounted(async () => {
   background-color: #fefefe;
   min-height: 100vh;
   
+  .dark & {
+    background-color: #0f172a;
+    color: #e2e8f0;
+  }
+  
   * {
     box-sizing: border-box;
   }
