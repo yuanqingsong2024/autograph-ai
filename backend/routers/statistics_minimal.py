@@ -50,7 +50,6 @@ async def get_user_stats(current_user: dict = Depends(get_current_user)):
             if collect_result:
                 user_stats["dataCollectionCount"] = collect_result[0]["count"] or 0
         except Exception as e:
-            print(f"获取数据采集统计失败: {e}")
             user_stats["dataCollectionCount"] = 0
         
         # 获取AI生成统计
@@ -64,7 +63,6 @@ async def get_user_stats(current_user: dict = Depends(get_current_user)):
             if ai_result:
                 user_stats["aiGenerationCount"] = ai_result[0]["count"] or 0
         except Exception as e:
-            print(f"获取AI生成统计失败: {e}")
             user_stats["aiGenerationCount"] = 0
         
         # 获取已发布统计
@@ -78,7 +76,6 @@ async def get_user_stats(current_user: dict = Depends(get_current_user)):
             if published_result:
                 user_stats["publishedCount"] = published_result[0]["count"] or 0
         except Exception as e:
-            print(f"获取已发布统计失败: {e}")
             user_stats["publishedCount"] = 0
         
         # 获取草稿统计
@@ -92,11 +89,7 @@ async def get_user_stats(current_user: dict = Depends(get_current_user)):
             if draft_result:
                 user_stats["draftCount"] = draft_result[0]["count"] or 0
         except Exception as e:
-            print(f"获取草稿统计失败: {e}")
             user_stats["draftCount"] = 0
-        
-        # 记录统计结果
-        print(f"用户统计数据: {user_stats}")
         
         return BaseResponse(
             message="获取用户统计成功",
@@ -104,7 +97,6 @@ async def get_user_stats(current_user: dict = Depends(get_current_user)):
         )
         
     except Exception as e:
-        print(f"获取用户统计异常: {e}")
         # 返回默认值作为降级策略
         return BaseResponse(
             message="获取用户统计成功（降级数据）",

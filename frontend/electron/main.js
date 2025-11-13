@@ -1,24 +1,33 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme } = require('electron')
-const path = require('path')
-const isDev = process.env.NODE_ENV === 'development' || process.argv.includes('--dev')
-const { autoUpdater } = require('electron-updater')
-const windowStateKeeper = require('electron-window-state')
-const OAuthServer = require('./oauth-server')
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  ipcMain,
+  dialog,
+  shell,
+  nativeTheme,
+} = require("electron");
+const path = require("path");
+const isDev =
+  process.env.NODE_ENV === "development" || process.argv.includes("--dev");
+const { autoUpdater } = require("electron-updater");
+const windowStateKeeper = require("electron-window-state");
+const OAuthServer = require("./oauth-server");
 
 // 保持对window对象的全局引用，避免JavaScript垃圾回收时窗口被自动关闭
-let mainWindow
-let splashWindow
-let oauthServer = null
+let mainWindow;
+let splashWindow;
+let oauthServer = null;
 
 // 应用配置
 const APP_CONFIG = {
-  name: 'Autograph.ai',
+  name: "Autograph.ai",
   version: app.getVersion(),
   minWidth: 1200,
   minHeight: 800,
   defaultWidth: 1400,
-  defaultHeight: 900
-}
+  defaultHeight: 900,
+};
 
 // 创建启动画面
 function createSplashWindow() {
@@ -30,9 +39,9 @@ function createSplashWindow() {
     transparent: true,
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
-    }
-  })
+      contextIsolation: true,
+    },
+  });
 
   const splashHtml = `
     <!DOCTYPE html>
@@ -98,28 +107,30 @@ function createSplashWindow() {
       <div class="loading"></div>
     </body>
     </html>
-  `
+  `;
 
-  splashWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(splashHtml)}`)
+  splashWindow.loadURL(
+    `data:text/html;charset=utf-8,${encodeURIComponent(splashHtml)}`,
+  );
 
   // 3秒后关闭启动画面
   setTimeout(() => {
     if (splashWindow) {
-      splashWindow.close()
-      splashWindow = null
+      splashWindow.close();
+      splashWindow = null;
     }
-  }, 3000)
+  }, 3000);
 }
 
 // 创建主窗口
 function createMainWindow() {
-  console.log('Creating main window...')
-  
+  console.log("Creating main window...");
+
   // 恢复窗口状态
-  let mainWindowState = windowStateKeeper({
+  const mainWindowState = windowStateKeeper({
     defaultWidth: APP_CONFIG.defaultWidth,
-    defaultHeight: APP_CONFIG.defaultHeight
-  })
+    defaultHeight: APP_CONFIG.defaultHeight,
+  });
 
   // 创建浏览器窗口
   mainWindow = new BrowserWindow({
@@ -131,738 +142,784 @@ function createMainWindow() {
     minHeight: APP_CONFIG.minHeight,
     show: false, // 初始不显示，等加载完成后再显示
     autoHideMenuBar: true,
-    icon: path.join(__dirname, '../public/icon.png'),
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    icon: path.join(__dirname, "../public/icon.png"),
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
     frame: false,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
       enableRemoteModule: false,
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, "preload.js"),
       webSecurity: !isDev,
-      allowRunningInsecureContent: isDev
-    }
-  })
+      allowRunningInsecureContent: isDev,
+    },
+  });
 
   // 让windowStateKeeper管理窗口
-  mainWindowState.manage(mainWindow)
+  mainWindowState.manage(mainWindow);
 
   // 加载应用
   if (isDev) {
-    console.log('Loading development URL: http://localhost:5173')
-    mainWindow.loadURL('http://localhost:5173')
+    console.log("Loading development URL: http://localhost:5173");
+    mainWindow.loadURL("http://localhost:5173");
     // mainWindow.webContents.openDevTools() // 关闭开发者工具调试窗口
   } else {
-    console.log('Loading production file')
+    console.log("Loading production file");
     // 修复生产环境路径
-    const indexPath = path.join(__dirname, '..', 'dist', 'index.html')
-    console.log('Index path:', indexPath)
-    mainWindow.loadFile(indexPath).catch(err => {
-      console.error('Failed to load index.html:', err)
+    const indexPath = path.join(__dirname, "..", "dist", "index.html");
+    console.log("Index path:", indexPath);
+    mainWindow.loadFile(indexPath).catch((err) => {
+      console.error("Failed to load index.html:", err);
       // 尝试备用路径
-      const altPath = path.join(process.resourcesPath, 'app', 'dist', 'index.html')
-      console.log('Trying alternative path:', altPath)
-      mainWindow.loadFile(altPath).catch(err2 => {
-        console.error('Failed to load from alternative path:', err2)
-      })
-    })
+      const altPath = path.join(
+        process.resourcesPath,
+        "app",
+        "dist",
+        "index.html",
+      );
+      console.log("Trying alternative path:", altPath);
+      mainWindow.loadFile(altPath).catch((err2) => {
+        console.error("Failed to load from alternative path:", err2);
+      });
+    });
   }
 
   // 窗口准备好后显示
-  mainWindow.once('ready-to-show', () => {
-    console.log('Main window ready to show')
-    mainWindow.show()
-    
+  mainWindow.once("ready-to-show", () => {
+    console.log("Main window ready to show");
+    mainWindow.show();
+
     // 聚焦窗口
     if (isDev) {
-      mainWindow.focus()
+      mainWindow.focus();
     }
-  })
+  });
 
   // 当窗口被关闭时触发
-  mainWindow.on('closed', () => {
-    mainWindow = null
-  })
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
 
   // 处理窗口关闭事件
-  mainWindow.on('close', (event) => {
-    if (process.platform === 'darwin') {
+  mainWindow.on("close", (event) => {
+    if (process.platform === "darwin") {
       // macOS上隐藏窗口而不是退出应用
-      event.preventDefault()
-      mainWindow.hide()
+      event.preventDefault();
+      mainWindow.hide();
     }
-  })
+  });
 
   // 处理外部链接
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
-    return { action: 'deny' }
-  })
+    shell.openExternal(url);
+    return { action: "deny" };
+  });
 
   // 阻止导航到外部URL
-  mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
-    const parsedUrl = new URL(navigationUrl)
-    
-    if (parsedUrl.origin !== 'http://localhost:5173' && parsedUrl.origin !== 'file://') {
-      event.preventDefault()
-      shell.openExternal(navigationUrl)
+  mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
+    const parsedUrl = new URL(navigationUrl);
+
+    if (
+      parsedUrl.origin !== "http://localhost:5173" &&
+      parsedUrl.origin !== "file://"
+    ) {
+      event.preventDefault();
+      shell.openExternal(navigationUrl);
     }
-  })
+  });
 
   // 监听窗口状态变化
-  mainWindow.on('maximize', () => {
-    mainWindow.webContents.send('window-state-changed', true)
-  })
+  mainWindow.on("maximize", () => {
+    mainWindow.webContents.send("window-state-changed", true);
+  });
 
-  mainWindow.on('unmaximize', () => {
-    mainWindow.webContents.send('window-state-changed', false)
-  })
+  mainWindow.on("unmaximize", () => {
+    mainWindow.webContents.send("window-state-changed", false);
+  });
 
-  return mainWindow
+  return mainWindow;
 }
 
 // 创建应用菜单
 function createMenu() {
   const template = [
     {
-      label: '文件',
+      label: "文件",
       submenu: [
         {
-          label: '新建项目',
-          accelerator: 'CmdOrCtrl+N',
+          label: "新建项目",
+          accelerator: "CmdOrCtrl+N",
           click: () => {
-            mainWindow.webContents.send('menu-new-project')
-          }
+            mainWindow.webContents.send("menu-new-project");
+          },
         },
         {
-          label: '打开项目',
-          accelerator: 'CmdOrCtrl+O',
+          label: "打开项目",
+          accelerator: "CmdOrCtrl+O",
           click: async () => {
             const result = await dialog.showOpenDialog(mainWindow, {
-              properties: ['openDirectory'],
-              title: '选择项目文件夹'
-            })
-            
+              properties: ["openDirectory"],
+              title: "选择项目文件夹",
+            });
+
             if (!result.canceled && result.filePaths.length > 0) {
-              mainWindow.webContents.send('menu-open-project', result.filePaths[0])
+              mainWindow.webContents.send(
+                "menu-open-project",
+                result.filePaths[0],
+              );
             }
-          }
+          },
         },
-        { type: 'separator' },
+        { type: "separator" },
         {
-          label: '导入数据',
-          accelerator: 'CmdOrCtrl+I',
+          label: "导入数据",
+          accelerator: "CmdOrCtrl+I",
           click: async () => {
             const result = await dialog.showOpenDialog(mainWindow, {
-              properties: ['openFile', 'multiSelections'],
+              properties: ["openFile", "multiSelections"],
               filters: [
-                { name: '数据文件', extensions: ['json', 'csv', 'xlsx'] },
-                { name: '所有文件', extensions: ['*'] }
+                { name: "数据文件", extensions: ["json", "csv", "xlsx"] },
+                { name: "所有文件", extensions: ["*"] },
               ],
-              title: '选择要导入的数据文件'
-            })
-            
+              title: "选择要导入的数据文件",
+            });
+
             if (!result.canceled && result.filePaths.length > 0) {
-              mainWindow.webContents.send('menu-import-data', result.filePaths)
+              mainWindow.webContents.send("menu-import-data", result.filePaths);
             }
-          }
+          },
         },
         {
-          label: '导出数据',
-          accelerator: 'CmdOrCtrl+E',
+          label: "导出数据",
+          accelerator: "CmdOrCtrl+E",
           click: async () => {
             const result = await dialog.showSaveDialog(mainWindow, {
               filters: [
-                { name: 'JSON文件', extensions: ['json'] },
-                { name: 'CSV文件', extensions: ['csv'] },
-                { name: 'Excel文件', extensions: ['xlsx'] }
+                { name: "JSON文件", extensions: ["json"] },
+                { name: "CSV文件", extensions: ["csv"] },
+                { name: "Excel文件", extensions: ["xlsx"] },
               ],
-              title: '导出数据'
-            })
-            
+              title: "导出数据",
+            });
+
             if (!result.canceled) {
-              mainWindow.webContents.send('menu-export-data', result.filePath)
+              mainWindow.webContents.send("menu-export-data", result.filePath);
             }
-          }
+          },
         },
-        { type: 'separator' },
+        { type: "separator" },
         {
-          label: '退出',
-          accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Ctrl+Q',
+          label: "退出",
+          accelerator: process.platform === "darwin" ? "Cmd+Q" : "Ctrl+Q",
           click: () => {
-            app.quit()
-          }
-        }
-      ]
-    },
-    {
-      label: '编辑',
-      submenu: [
-        { label: '撤销', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
-        { label: '重做', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
-        { type: 'separator' },
-        { label: '剪切', accelerator: 'CmdOrCtrl+X', role: 'cut' },
-        { label: '复制', accelerator: 'CmdOrCtrl+C', role: 'copy' },
-        { label: '粘贴', accelerator: 'CmdOrCtrl+V', role: 'paste' },
-        { label: '全选', accelerator: 'CmdOrCtrl+A', role: 'selectall' }
-      ]
-    },
-    {
-      label: '视图',
-      submenu: [
-        { label: '重新加载', accelerator: 'CmdOrCtrl+R', role: 'reload' },
-        { label: '强制重新加载', accelerator: 'CmdOrCtrl+Shift+R', role: 'forceReload' },
-        { label: '切换开发者工具', accelerator: 'F12', role: 'toggleDevTools' },
-        { type: 'separator' },
-        { label: '实际大小', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' },
-        { label: '放大', accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
-        { label: '缩小', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
-        { type: 'separator' },
-        { label: '切换全屏', accelerator: 'F11', role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: '工具',
-      submenu: [
-        {
-          label: '数据采集',
-          accelerator: 'CmdOrCtrl+1',
-          click: () => {
-            mainWindow.webContents.send('menu-navigate', '/data-collection')
-          }
+            app.quit();
+          },
         },
+      ],
+    },
+    {
+      label: "编辑",
+      submenu: [
+        { label: "撤销", accelerator: "CmdOrCtrl+Z", role: "undo" },
+        { label: "重做", accelerator: "Shift+CmdOrCtrl+Z", role: "redo" },
+        { type: "separator" },
+        { label: "剪切", accelerator: "CmdOrCtrl+X", role: "cut" },
+        { label: "复制", accelerator: "CmdOrCtrl+C", role: "copy" },
+        { label: "粘贴", accelerator: "CmdOrCtrl+V", role: "paste" },
+        { label: "全选", accelerator: "CmdOrCtrl+A", role: "selectall" },
+      ],
+    },
+    {
+      label: "视图",
+      submenu: [
+        { label: "重新加载", accelerator: "CmdOrCtrl+R", role: "reload" },
         {
-          label: 'AI生成',
-          accelerator: 'CmdOrCtrl+2',
+          label: "强制重新加载",
+          accelerator: "CmdOrCtrl+Shift+R",
+          role: "forceReload",
+        },
+        { label: "切换开发者工具", accelerator: "F12", role: "toggleDevTools" },
+        { type: "separator" },
+        { label: "实际大小", accelerator: "CmdOrCtrl+0", role: "resetZoom" },
+        { label: "放大", accelerator: "CmdOrCtrl+Plus", role: "zoomIn" },
+        { label: "缩小", accelerator: "CmdOrCtrl+-", role: "zoomOut" },
+        { type: "separator" },
+        { label: "切换全屏", accelerator: "F11", role: "togglefullscreen" },
+      ],
+    },
+    {
+      label: "工具",
+      submenu: [
+        {
+          label: "数据采集",
+          accelerator: "CmdOrCtrl+1",
           click: () => {
-            mainWindow.webContents.send('menu-navigate', '/ai-generation')
-          }
+            mainWindow.webContents.send("menu-navigate", "/data-collection");
+          },
         },
         {
-          label: '内容发布',
-          accelerator: 'CmdOrCtrl+3',
+          label: "AI生成",
+          accelerator: "CmdOrCtrl+2",
           click: () => {
-            mainWindow.webContents.send('menu-navigate', '/publishing')
-          }
+            mainWindow.webContents.send("menu-navigate", "/ai-generation");
+          },
         },
-        { type: 'separator' },
         {
-          label: '系统设置',
-          accelerator: 'CmdOrCtrl+,',
+          label: "内容发布",
+          accelerator: "CmdOrCtrl+3",
           click: () => {
-            mainWindow.webContents.send('menu-navigate', '/settings')
-          }
-        }
-      ]
+            mainWindow.webContents.send("menu-navigate", "/publishing");
+          },
+        },
+        { type: "separator" },
+        {
+          label: "系统设置",
+          accelerator: "CmdOrCtrl+,",
+          click: () => {
+            mainWindow.webContents.send("menu-navigate", "/settings");
+          },
+        },
+      ],
     },
     {
-      label: '窗口',
+      label: "窗口",
       submenu: [
-        { label: '最小化', accelerator: 'CmdOrCtrl+M', role: 'minimize' },
-        { label: '关闭', accelerator: 'CmdOrCtrl+W', role: 'close' }
-      ]
+        { label: "最小化", accelerator: "CmdOrCtrl+M", role: "minimize" },
+        { label: "关闭", accelerator: "CmdOrCtrl+W", role: "close" },
+      ],
     },
     {
-      label: '帮助',
+      label: "帮助",
       submenu: [
         {
-          label: '关于 ' + APP_CONFIG.name,
+          label: "关于 " + APP_CONFIG.name,
           click: () => {
             dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: '关于',
+              type: "info",
+              title: "关于",
               message: APP_CONFIG.name,
-              detail: `版本: ${APP_CONFIG.version}\n\n智能内容创作与发布平台\n\n© 2024 Autograph.ai Team`
-            })
-          }
+              detail: `版本: ${APP_CONFIG.version}\n\n智能内容创作与发布平台\n\n© 2024 Autograph.ai Team`,
+            });
+          },
         },
         {
-          label: '检查更新',
+          label: "检查更新",
           click: () => {
-            autoUpdater.checkForUpdatesAndNotify()
-          }
+            autoUpdater.checkForUpdatesAndNotify();
+          },
         },
-        { type: 'separator' },
+        { type: "separator" },
         {
-          label: '用户手册',
+          label: "用户手册",
           click: () => {
-            mainWindow.webContents.send('menu-navigate', '/help')
-          }
-        },
-        {
-          label: '反馈问题',
-          click: () => {
-            shell.openExternal('https://github.com/autograph-ai/autograph/issues')
-          }
+            mainWindow.webContents.send("menu-navigate", "/help");
+          },
         },
         {
-          label: '官方网站',
+          label: "反馈问题",
           click: () => {
-            shell.openExternal('https://autograph.ai')
-          }
-        }
-      ]
-    }
-  ]
+            shell.openExternal(
+              "https://github.com/autograph-ai/autograph/issues",
+            );
+          },
+        },
+        {
+          label: "官方网站",
+          click: () => {
+            shell.openExternal("https://autograph.ai");
+          },
+        },
+      ],
+    },
+  ];
 
   // macOS特殊处理
-  if (process.platform === 'darwin') {
+  if (process.platform === "darwin") {
     template.unshift({
       label: APP_CONFIG.name,
       submenu: [
-        { label: '关于 ' + APP_CONFIG.name, role: 'about' },
-        { type: 'separator' },
-        { label: '服务', role: 'services', submenu: [] },
-        { type: 'separator' },
-        { label: '隐藏 ' + APP_CONFIG.name, accelerator: 'Command+H', role: 'hide' },
-        { label: '隐藏其他', accelerator: 'Command+Shift+H', role: 'hideothers' },
-        { label: '显示全部', role: 'unhide' },
-        { type: 'separator' },
-        { label: '退出', accelerator: 'Command+Q', click: () => app.quit() }
-      ]
-    })
+        { label: "关于 " + APP_CONFIG.name, role: "about" },
+        { type: "separator" },
+        { label: "服务", role: "services", submenu: [] },
+        { type: "separator" },
+        {
+          label: "隐藏 " + APP_CONFIG.name,
+          accelerator: "Command+H",
+          role: "hide",
+        },
+        {
+          label: "隐藏其他",
+          accelerator: "Command+Shift+H",
+          role: "hideothers",
+        },
+        { label: "显示全部", role: "unhide" },
+        { type: "separator" },
+        { label: "退出", accelerator: "Command+Q", click: () => app.quit() },
+      ],
+    });
 
     // 窗口菜单
     template[5].submenu = [
-      { label: '关闭', accelerator: 'CmdOrCtrl+W', role: 'close' },
-      { label: '最小化', accelerator: 'CmdOrCtrl+M', role: 'minimize' },
-      { label: '缩放', role: 'zoom' },
-      { type: 'separator' },
-      { label: '前置所有窗口', role: 'front' }
-    ]
+      { label: "关闭", accelerator: "CmdOrCtrl+W", role: "close" },
+      { label: "最小化", accelerator: "CmdOrCtrl+M", role: "minimize" },
+      { label: "缩放", role: "zoom" },
+      { type: "separator" },
+      { label: "前置所有窗口", role: "front" },
+    ];
   }
 
-  const menu = Menu.buildFromTemplate(template)
-  Menu.setApplicationMenu(menu)
+  const menu = Menu.buildFromTemplate(template);
+  Menu.setApplicationMenu(menu);
 }
 
 // 应用事件处理
 app.whenReady().then(() => {
-  console.log('Electron app is ready, isDev:', isDev)
-  
+  console.log("Electron app is ready, isDev:", isDev);
+
   // 直接创建主窗口，不使用启动画面
-  createMainWindow()
+  createMainWindow();
   // 隐藏菜单栏
   // createMenu()
 
   // macOS特殊处理
-  app.on('activate', () => {
+  app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow()
+      createMainWindow();
     } else if (mainWindow) {
-      mainWindow.show()
+      mainWindow.show();
     }
-  })
+  });
 
   // 设置应用用户模型ID (Windows)
-  if (process.platform === 'win32') {
-    app.setAppUserModelId(APP_CONFIG.name)
+  if (process.platform === "win32") {
+    app.setAppUserModelId(APP_CONFIG.name);
   }
-})
+});
 
 // 当所有窗口都被关闭时退出应用
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
   }
-})
+});
 
 // 阻止多个实例
-const gotTheLock = app.requestSingleInstanceLock()
+const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
-  app.quit()
+  app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on("second-instance", () => {
     // 当运行第二个实例时，将焦点放在主窗口上
     if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.focus()
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
     }
-  })
+  });
 }
 
 // 安全设置
-app.on('web-contents-created', (event, contents) => {
-  contents.on('new-window', (event, navigationUrl) => {
-    event.preventDefault()
-    shell.openExternal(navigationUrl)
-  })
-})
+app.on("web-contents-created", (event, contents) => {
+  contents.on("new-window", (event, navigationUrl) => {
+    event.preventDefault();
+    shell.openExternal(navigationUrl);
+  });
+});
 
 // IPC事件处理
-ipcMain.handle('app-version', () => {
+ipcMain.handle("app-version", () => {
   try {
-    return app.getVersion()
+    return app.getVersion();
   } catch (error) {
-    console.error('获取应用版本失败:', error)
-    return '未知版本'
+    console.error("获取应用版本失败:", error);
+    return "未知版本";
   }
-})
+});
 
-ipcMain.handle('app-name', () => {
+ipcMain.handle("app-name", () => {
   try {
-    return APP_CONFIG.name
+    return APP_CONFIG.name;
   } catch (error) {
-    console.error('获取应用名称失败:', error)
-    return 'Autograph.ai'
+    console.error("获取应用名称失败:", error);
+    return "Autograph.ai";
   }
-})
+});
 
-ipcMain.handle('platform', () => {
+ipcMain.handle("platform", () => {
   try {
-    return process.platform
+    return process.platform;
   } catch (error) {
-    console.error('获取平台信息失败:', error)
-    return 'unknown'
+    console.error("获取平台信息失败:", error);
+    return "unknown";
   }
-})
+});
 
 // OAuth相关处理器
-ipcMain.handle('start-oauth-server', async () => {
+ipcMain.handle("start-oauth-server", async () => {
   try {
     if (!oauthServer) {
-      oauthServer = new OAuthServer()
-      
+      oauthServer = new OAuthServer();
+
       // 监听OAuth成功事件
-      oauthServer.on('oauth-success', (data) => {
-        console.log('OAuth success:', data)
+      oauthServer.on("oauth-success", (data) => {
+        console.log("OAuth success:", data);
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('oauth-success', data)
+          mainWindow.webContents.send("oauth-success", data);
         }
-      })
-      
+      });
+
       // 监听OAuth错误事件
-      oauthServer.on('oauth-error', (data) => {
-        console.error('OAuth error:', data)
+      oauthServer.on("oauth-error", (data) => {
+        console.error("OAuth error:", data);
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('oauth-error', data)
+          mainWindow.webContents.send("oauth-error", data);
         }
-      })
+      });
     }
-    
-    const port = await oauthServer.start()
-    return { success: true, port }
-  } catch (error) {
-    console.error('Failed to start OAuth server:', error)
-    return { success: false, error: error.message }
-  }
-})
 
-ipcMain.handle('stop-oauth-server', () => {
+    const port = await oauthServer.start();
+    return { success: true, port };
+  } catch (error) {
+    console.error("Failed to start OAuth server:", error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle("stop-oauth-server", () => {
   if (oauthServer) {
-    oauthServer.stop()
-    oauthServer = null
+    oauthServer.stop();
+    oauthServer = null;
   }
-  return { success: true }
-})
+  return { success: true };
+});
 
-ipcMain.handle('get-oauth-callback-url', (event, provider) => {
+ipcMain.handle("get-oauth-callback-url", (event, provider) => {
   if (!oauthServer) {
-    return { success: false, error: 'OAuth server not started' }
+    return { success: false, error: "OAuth server not started" };
   }
-  
-  try {
-    const callbackUrl = oauthServer.getCallbackUrl(provider)
-    return { success: true, callbackUrl }
-  } catch (error) {
-    return { success: false, error: error.message }
-  }
-})
 
-ipcMain.handle('show-message-box', async (event, options) => {
   try {
-    const result = await dialog.showMessageBox(mainWindow, options || {})
-    return result
+    const callbackUrl = oauthServer.getCallbackUrl(provider);
+    return { success: true, callbackUrl };
   } catch (error) {
-    console.error('显示消息框失败:', error)
-    return { canceled: true, response: 0 }
+    return { success: false, error: error.message };
   }
-})
+});
 
-ipcMain.handle('show-open-dialog', async (event, options) => {
+ipcMain.handle("show-message-box", async (event, options) => {
   try {
-    const result = await dialog.showOpenDialog(mainWindow, options || {})
-    return result
+    const result = await dialog.showMessageBox(mainWindow, options || {});
+    return result;
   } catch (error) {
-    console.error('打开文件对话框失败:', error)
-    return { canceled: true, filePaths: [] }
+    console.error("显示消息框失败:", error);
+    return { canceled: true, response: 0 };
   }
-})
+});
 
-ipcMain.handle('show-save-dialog', async (event, options) => {
+ipcMain.handle("show-open-dialog", async (event, options) => {
   try {
-    const result = await dialog.showSaveDialog(mainWindow, options || {})
-    return result
+    const result = await dialog.showOpenDialog(mainWindow, options || {});
+    return result;
   } catch (error) {
-    console.error('保存文件对话框失败:', error)
-    return { canceled: true, filePath: '' }
+    console.error("打开文件对话框失败:", error);
+    return { canceled: true, filePaths: [] };
   }
-})
+});
 
-ipcMain.handle('open-external', async (event, url) => {
-  await shell.openExternal(url)
-})
+ipcMain.handle("show-save-dialog", async (event, options) => {
+  try {
+    const result = await dialog.showSaveDialog(mainWindow, options || {});
+    return result;
+  } catch (error) {
+    console.error("保存文件对话框失败:", error);
+    return { canceled: true, filePath: "" };
+  }
+});
+
+ipcMain.handle("open-external", async (event, url) => {
+  await shell.openExternal(url);
+});
 
 // 处理内部导航请求
-ipcMain.on('navigate', (event, route) => {
+ipcMain.on("navigate", (event, route) => {
   if (mainWindow) {
     // 加载指定路由
     mainWindow.loadURL(
       isDev
         ? `http://localhost:5173${route}`
-        : `file://${path.join(__dirname, '../dist/index.html')}${route}`
-    )
+        : `file://${path.join(__dirname, "../dist/index.html")}${route}`,
+    );
   }
-})
+});
 
-ipcMain.handle('toggle-theme', () => {
-  nativeTheme.themeSource = nativeTheme.shouldUseDarkColors ? 'light' : 'dark'
-  return nativeTheme.shouldUseDarkColors
-})
+ipcMain.handle("toggle-theme", () => {
+  nativeTheme.themeSource = nativeTheme.shouldUseDarkColors ? "light" : "dark";
+  return nativeTheme.shouldUseDarkColors;
+});
 
-ipcMain.handle('get-theme', () => {
-  return nativeTheme.shouldUseDarkColors
-})
+ipcMain.handle("get-theme", () => {
+  return nativeTheme.shouldUseDarkColors;
+});
 
 // 窗口控制IPC处理程序
-ipcMain.handle('minimize-window', () => {
+ipcMain.handle("minimize-window", () => {
   if (mainWindow) {
-    mainWindow.minimize()
+    mainWindow.minimize();
   }
-})
+});
 
-ipcMain.handle('maximize-window', () => {
+ipcMain.handle("maximize-window", () => {
   if (mainWindow) {
-    mainWindow.maximize()
+    mainWindow.maximize();
   }
-})
+});
 
-ipcMain.handle('unmaximize-window', () => {
+ipcMain.handle("unmaximize-window", () => {
   if (mainWindow) {
-    mainWindow.unmaximize()
+    mainWindow.unmaximize();
   }
-})
+});
 
-ipcMain.handle('close-window', () => {
+ipcMain.handle("close-window", () => {
   if (mainWindow) {
-    mainWindow.close()
+    mainWindow.close();
   }
-})
+});
 
-ipcMain.handle('toggle-maximize', () => {
+ipcMain.handle("toggle-maximize", () => {
   if (mainWindow) {
     if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize()
+      mainWindow.unmaximize();
     } else {
-      mainWindow.maximize()
+      mainWindow.maximize();
     }
-    const isMaximized = mainWindow.isMaximized()
-    
-    // 发送窗口状态变化事件
-    mainWindow.webContents.send('window-state-changed', isMaximized)
-    
-    return isMaximized
-  }
-  return false
-})
+    const isMaximized = mainWindow.isMaximized();
 
-ipcMain.handle('is-maximized', () => {
-  return mainWindow ? mainWindow.isMaximized() : false
-})
+    // 发送窗口状态变化事件
+    mainWindow.webContents.send("window-state-changed", isMaximized);
+
+    return isMaximized;
+  }
+  return false;
+});
+
+ipcMain.handle("is-maximized", () => {
+  return mainWindow ? mainWindow.isMaximized() : false;
+});
 
 // 自动更新处理
 if (!isDev) {
-  autoUpdater.checkForUpdatesAndNotify()
-  
-  autoUpdater.on('update-available', () => {
+  autoUpdater.checkForUpdatesAndNotify();
+
+  autoUpdater.on("update-available", () => {
     dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: '更新可用',
-      message: '发现新版本，正在后台下载...',
-      buttons: ['确定']
-    })
-  })
-  
-  autoUpdater.on('update-downloaded', () => {
-    dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: '更新就绪',
-      message: '更新已下载完成，重启应用以应用更新。',
-      buttons: ['立即重启', '稍后']
-    }).then((result) => {
-      if (result.response === 0) {
-        autoUpdater.quitAndInstall()
-      }
-    })
-  })
+      type: "info",
+      title: "更新可用",
+      message: "发现新版本，正在后台下载...",
+      buttons: ["确定"],
+    });
+  });
+
+  autoUpdater.on("update-downloaded", () => {
+    dialog
+      .showMessageBox(mainWindow, {
+        type: "info",
+        title: "更新就绪",
+        message: "更新已下载完成，重启应用以应用更新。",
+        buttons: ["立即重启", "稍后"],
+      })
+      .then((result) => {
+        if (result.response === 0) {
+          autoUpdater.quitAndInstall();
+        }
+      });
+  });
 }
 
 // 文件操作
-ipcMain.handle('read-file', async (event, filePath, options) => {
-  if (!filePath || typeof filePath !== 'string') {
-    console.error('无效的文件路径:', filePath)
-    return ''
+ipcMain.handle("read-file", async (event, filePath, options) => {
+  if (!filePath || typeof filePath !== "string") {
+    console.error("无效的文件路径:", filePath);
+    return "";
   }
-  
-  try {
-    const fs = require('fs').promises
-    const content = await fs.readFile(filePath, options || { encoding: 'utf8' })
-    return content
-  } catch (error) {
-    console.error(`读取文件失败: ${error.message}`)
-    return ''
-  }
-})
 
-ipcMain.handle('write-file', async (event, filePath, data, options) => {
-  if (!filePath || typeof filePath !== 'string') {
-    console.error('无效的文件路径:', filePath)
-    return false
-  }
-  
   try {
-    const fs = require('fs').promises
-    await fs.writeFile(filePath, data || '', options)
-    return true
+    const fs = require("fs").promises;
+    const content = await fs.readFile(
+      filePath,
+      options || { encoding: "utf8" },
+    );
+    return content;
   } catch (error) {
-    console.error(`写入文件失败: ${error.message}`)
-    return false
+    console.error(`读取文件失败: ${error.message}`);
+    return "";
   }
-})
+});
+
+ipcMain.handle("write-file", async (event, filePath, data, options) => {
+  if (!filePath || typeof filePath !== "string") {
+    console.error("无效的文件路径:", filePath);
+    return false;
+  }
+
+  try {
+    const fs = require("fs").promises;
+    await fs.writeFile(filePath, data || "", options);
+    return true;
+  } catch (error) {
+    console.error(`写入文件失败: ${error.message}`);
+    return false;
+  }
+});
 
 // 系统信息
-ipcMain.handle('get-system-info', () => {
+ipcMain.handle("get-system-info", () => {
   try {
-    const os = require('os')
+    const os = require("os");
     // 安全获取CPU信息
-    let cpuInfo = []
+    let cpuInfo = [];
     try {
-      cpuInfo = os.cpus() || []
+      cpuInfo = os.cpus() || [];
     } catch (cpuErr) {
-      console.error('获取CPU信息失败:', cpuErr)
-      cpuInfo = []
+      console.error("获取CPU信息失败:", cpuErr);
+      cpuInfo = [];
     }
-    
+
     // 安全获取用户信息
-    let userInfo = {}
+    let userInfo = {};
     try {
-      const osUserInfo = os.userInfo()
+      const osUserInfo = os.userInfo();
       userInfo = {
-        username: String(osUserInfo.username || 'unknown'),
+        username: String(osUserInfo.username || "unknown"),
         uid: Number(osUserInfo.uid || 0),
         gid: Number(osUserInfo.gid || 0),
-        shell: String(osUserInfo.shell || ''),
-        homedir: String(osUserInfo.homedir || '')
-      }
+        shell: String(osUserInfo.shell || ""),
+        homedir: String(osUserInfo.homedir || ""),
+      };
     } catch (userErr) {
-      console.error('获取用户信息失败:', userErr)
+      console.error("获取用户信息失败:", userErr);
       userInfo = {
-        username: 'unknown',
+        username: "unknown",
         uid: 0,
         gid: 0,
-        shell: '',
-        homedir: ''
-      }
+        shell: "",
+        homedir: "",
+      };
     }
-    
+
     return {
-      platform: String(process.platform || 'unknown'),
-      arch: String(process.arch || 'unknown'),
-      nodeVersion: String(process.version || 'unknown'),
-      electronVersion: String((process.versions && process.versions.electron) || 'unknown'),
-      chromeVersion: String((process.versions && process.versions.chrome) || 'unknown'),
+      platform: String(process.platform || "unknown"),
+      arch: String(process.arch || "unknown"),
+      nodeVersion: String(process.version || "unknown"),
+      electronVersion: String(
+        (process.versions && process.versions.electron) || "unknown",
+      ),
+      chromeVersion: String(
+        (process.versions && process.versions.chrome) || "unknown",
+      ),
       totalMemory: Number(os.totalmem() || 0),
       freeMemory: Number(os.freemem() || 0),
       cpus: Number(cpuInfo.length || 0),
-      cpuModel: String(cpuInfo.length > 0 ? cpuInfo[0].model : 'unknown'),
-      hostname: String(os.hostname() || 'unknown'),
-      userInfo: userInfo
-    }
+      cpuModel: String(cpuInfo.length > 0 ? cpuInfo[0].model : "unknown"),
+      hostname: String(os.hostname() || "unknown"),
+      userInfo: userInfo,
+    };
   } catch (error) {
-    console.error('获取系统信息失败:', error)
+    console.error("获取系统信息失败:", error);
     return {
-      platform: String(process.platform || 'unknown'),
-      arch: String(process.arch || 'unknown'),
-      nodeVersion: String(process.version || 'unknown'),
-      electronVersion: 'unknown',
-      chromeVersion: 'unknown',
+      platform: String(process.platform || "unknown"),
+      arch: String(process.arch || "unknown"),
+      nodeVersion: String(process.version || "unknown"),
+      electronVersion: "unknown",
+      chromeVersion: "unknown",
       totalMemory: 0,
       freeMemory: 0,
       cpus: 0,
-      cpuModel: 'unknown',
-      hostname: 'unknown',
+      cpuModel: "unknown",
+      hostname: "unknown",
       userInfo: {
-        username: 'unknown',
+        username: "unknown",
         uid: 0,
         gid: 0,
-        shell: '',
-        homedir: ''
-      }
-    }
+        shell: "",
+        homedir: "",
+      },
+    };
   }
-})
+});
 
 // 路径操作
-ipcMain.handle('app-path', () => {
+ipcMain.handle("app-path", () => {
   try {
     const path = app.getAppPath();
-    return path ? String(path) : '';
+    return path ? String(path) : "";
   } catch (error) {
-    console.error('获取应用路径失败:', error);
-    return '';
+    console.error("获取应用路径失败:", error);
+    return "";
   }
-})
+});
 
-ipcMain.handle('get-path', (event, name) => {
+ipcMain.handle("get-path", (event, name) => {
   try {
     // 验证参数
-    if (!name || typeof name !== 'string') {
-      console.error('无效的路径名称:', name);
-      return '';
+    if (!name || typeof name !== "string") {
+      console.error("无效的路径名称:", name);
+      return "";
     }
-    
+
     // 验证路径名称是否有效
     const validPathNames = [
-      'home', 'appData', 'userData', 'cache', 'temp', 
-      'exe', 'module', 'desktop', 'documents', 'downloads', 
-      'music', 'pictures', 'videos', 'logs', 'pepperFlashSystemPlugin'
+      "home",
+      "appData",
+      "userData",
+      "cache",
+      "temp",
+      "exe",
+      "module",
+      "desktop",
+      "documents",
+      "downloads",
+      "music",
+      "pictures",
+      "videos",
+      "logs",
+      "pepperFlashSystemPlugin",
     ];
-    
+
     if (!validPathNames.includes(name)) {
-      console.error('未知的路径名称:', name);
-      return '';
+      console.error("未知的路径名称:", name);
+      return "";
     }
-    
+
     const path = app.getPath(name);
-    return path ? String(path) : '';
+    return path ? String(path) : "";
   } catch (error) {
-    console.error('获取路径失败:', error);
-    return '';
+    console.error("获取路径失败:", error);
+    return "";
   }
-})
+});
 
 // 错误处理
-process.on('uncaughtException', (error) => {
-  console.error('Uncaught Exception:', error)
-  dialog.showErrorBox('应用错误', error.message)
-})
+process.on("uncaughtException", (error) => {
+  console.error("Uncaught Exception:", error);
+  dialog.showErrorBox("应用错误", error.message);
+});
 
 // 增强错误处理和日志输出
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('=== Unhandled Promise Rejection ===')
-  console.error('Promise:', promise)
-  console.error('Reason:', reason)
-  console.error('Stack:', reason?.stack || 'No stack trace')
-  console.error('=====================================')
-})
+process.on("unhandledRejection", (reason, promise) => {
+  console.error("=== Unhandled Promise Rejection ===");
+  console.error("Promise:", promise);
+  console.error("Reason:", reason);
+  console.error("Stack:", reason?.stack || "No stack trace");
+  console.error("=====================================");
+});
 
-process.on('uncaughtException', (error) => {
-  console.error('=== Uncaught Exception ===')
-  console.error('Error:', error)
-  console.error('Stack:', error.stack)
-  console.error('==========================')
-})
+process.on("uncaughtException", (error) => {
+  console.error("=== Uncaught Exception ===");
+  console.error("Error:", error);
+  console.error("Stack:", error.stack);
+  console.error("==========================");
+});
 
 // 导出主窗口引用（用于测试）
-module.exports = { mainWindow }
+module.exports = { mainWindow };

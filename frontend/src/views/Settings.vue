@@ -17,7 +17,7 @@
             </el-icon>
             系统设置
           </h1>
-          <p class="page-description header-subtitle-compact">配置AI模型、平台连接和系统参数，打造个性化的智能内容创作环境</p>
+          <p class="page-description header-subtitle-compact">配置AI模型、平台连接和系统参数</p>
         </div>
         <div class="header-stats header-stats-compact">
           <div class="stat-card stat-card-compact">
@@ -107,33 +107,33 @@
               </template>
             </el-menu-item>
             
-            <el-menu-item index="system" class="menu-item-enhanced">
+            <el-menu-item index="data-collection-api" class="menu-item-enhanced">
               <template #title>
                 <div class="menu-item-content">
                   <div class="menu-item-icon-wrapper">
-                    <div class="menu-item-icon system-icon">
-                      ⚙️
+                    <div class="menu-item-icon data-collection-icon">
+                      🔌
                     </div>
                   </div>
                   <div class="menu-item-text">
-                    <span class="menu-title">系统配置</span>
-                    <span class="menu-desc">系统参数和偏好设置</span>
+                    <span class="menu-title">数据采集API</span>
+                    <span class="menu-desc">配置采集服务密钥</span>
                   </div>
                 </div>
               </template>
             </el-menu-item>
             
-            <el-menu-item index="security" class="menu-item-enhanced">
+            <el-menu-item index="system" class="menu-item-enhanced">
               <template #title>
                 <div class="menu-item-content">
                   <div class="menu-item-icon-wrapper">
-                    <div class="menu-item-icon security-icon">
-                      🔒
+                    <div class="menu-item-icon system-icon">
+                      ℹ️
                     </div>
                   </div>
                   <div class="menu-item-text">
-                    <span class="menu-title">安全设置</span>
-                    <span class="menu-desc">安全策略和权限管理</span>
+                    <span class="menu-title">系统信息</span>
+                    <span class="menu-desc">查看系统运行信息</span>
                   </div>
                 </div>
               </template>
@@ -144,600 +144,115 @@
 
       <!-- 右侧内容 -->
       <el-col :span="18">
-        <!-- 系统设置 -->
+        <!-- 系统信息 -->
         <div v-show="activeMenu === 'system'" class="system-config-section">
           <div class="enhanced-header">
             <div class="header-left">
               <div class="ai-header-icon">
-                ⚙️
+                ℹ️
               </div>
               <div class="header-info">
-                <h3 class="header-title">系统配置</h3>
-                <p class="header-subtitle">配置系统参数和偏好设置</p>
+                <h3 class="header-title">系统信息</h3>
+                <p class="header-subtitle">查看系统运行状态和版本信息</p>
               </div>
-            </div>
-            <div class="header-actions">
-              <el-button class="action-btn" type="success" @click="saveSystemConfig" :loading="saving">
-                <el-icon>
-                  <Check />
-                </el-icon>
-                保存配置
-              </el-button>
             </div>
           </div>
 
           <div class="config-sections">
-            <!-- 基本设置 -->
-            <el-card class="modern-card-compact theme-blue" shadow="hover">
-              <template #header>
-                <div class="card-header-compact">
-                  <div class="header-left">
-                    <div class="header-icon">
-                      <el-icon><Setting /></el-icon>
-                    </div>
-                    <div>
-                      <div class="header-title">基本设置</div>
-                    </div>
-                  </div>
-                </div>
-              </template>
-              
-              <el-form label-position="top" :model="systemConfig" ref="systemFormRef">
-                <el-row :gutter="20">
+            <!-- 系统信息卡片 -->
+            <el-card class="config-card" shadow="hover">
+              <el-form label-position="top" :model="systemInfo" @submit.prevent>
+                <el-row :gutter="24">
                   <el-col :span="12">
-                    <el-form-item label="系统名称" class="enhanced-form-item">
+                    <el-form-item label="系统名称">
                       <el-input 
-                        v-model="systemConfig.appName" 
-                        placeholder="请输入系统名称"
-                        prefix-icon="Platform"
-                      />
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="12">
-                    <el-form-item label="系统版本" class="enhanced-form-item">
-                      <el-input 
-                        v-model="systemConfig.version" 
-                        placeholder="系统版本"
-                        prefix-icon="InfoFilled"
+                        v-model="systemInfo.appName" 
+                        placeholder="系统名称"
                         readonly
+                        disabled
+                      />
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="12">
+                    <el-form-item label="前端版本">
+                      <el-input 
+                        v-model="systemInfo.version" 
+                        placeholder="前端版本"
+                        readonly
+                        disabled
+                      />
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+                
+                <el-row :gutter="24">
+                  <el-col :span="12">
+                    <el-form-item label="后端API版本">
+                      <el-input 
+                        v-model="systemInfo.backendVersion" 
+                        placeholder="后端API版本"
+                        readonly
+                        disabled
+                      />
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="12">
+                    <el-form-item label="数据库类型">
+                      <el-input 
+                        v-model="systemInfo.databaseType" 
+                        placeholder="数据库类型"
+                        readonly
+                        disabled
+                      />
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+                
+                <el-row :gutter="24">
+                  <el-col :span="12">
+                    <el-form-item label="运行环境">
+                      <el-input 
+                        v-model="systemInfo.environment" 
+                        placeholder="运行环境"
+                        readonly
+                        disabled
+                      />
+                    </el-form-item>
+                  </el-col>
+                  <el-col :span="12">
+                    <el-form-item label="启动时间">
+                      <el-input 
+                        v-model="systemInfo.startTime" 
+                        placeholder="启动时间"
+                        readonly
+                        disabled
+                      />
+                    </el-form-item>
+                  </el-col>
+                </el-row>
+                
+                <el-row :gutter="24">
+                  <el-col :span="12">
+                    <el-form-item label="运行时长">
+                      <el-input 
+                        v-model="systemInfo.uptime" 
+                        placeholder="运行时长"
+                        readonly
+                        disabled
                       />
                     </el-form-item>
                   </el-col>
                 </el-row>
               </el-form>
             </el-card>
-
-            <!-- 功能设置 -->
-            <el-card class="modern-card-compact theme-purple" shadow="hover">
-              <template #header>
-                <div class="card-header-compact">
-                  <div class="header-left">
-                    <div class="header-icon">
-                      <el-icon><Tools /></el-icon>
-                    </div>
-                    <div>
-                      <div class="header-title">功能设置</div>
-                    </div>
-                  </div>
-                </div>
-              </template>
-              
-              <el-form label-position="top" :model="systemConfig">
-                <div class="feature-toggles-compact">
-                  <div class="toggle-item-compact">
-                    <div class="toggle-info">
-                      <div class="toggle-title">📊 统计分析</div>
-                      <div class="toggle-desc">启用系统使用统计和性能分析</div>
-                    </div>
-                    <el-switch
-                      v-model="systemConfig.enableAnalytics"
-                      active-color="#409eff"
-                      inactive-color="#dcdfe6"
-                    />
-                  </div>
-                  <div class="toggle-item-compact">
-                    <div class="toggle-info">
-                      <div class="toggle-title">🔔 系统通知</div>
-                      <div class="toggle-desc">接收系统状态和重要事件通知</div>
-                    </div>
-                    <el-switch
-                      v-model="systemConfig.enableNotifications"
-                      active-color="#409eff"
-                      inactive-color="#dcdfe6"
-                    />
-                  </div>
-                  <div class="toggle-item-compact">
-                    <div class="toggle-info">
-                      <div class="toggle-title">🔄 自动更新</div>
-                      <div class="toggle-desc">自动检查和安装系统更新</div>
-                    </div>
-                    <el-switch
-                      v-model="systemConfig.enableAutoUpdate"
-                      active-color="#409eff"
-                      inactive-color="#dcdfe6"
-                    />
-                  </div>
-                </div>
-              </el-form>
-            </el-card>
           </div>
         </div>
 
-        <!-- 安全设置 -->
-        <div v-show="activeMenu === 'security'" class="security-config-section">
-          <div class="enhanced-header">
-            <div class="header-left">
-              <div class="ai-header-icon">
-                🔒
-              </div>
-              <div class="header-info">
-                <h3 class="header-title">安全设置</h3>
-                <p class="header-subtitle">配置安全策略和权限管理</p>
-              </div>
-            </div>
-            <div class="header-actions">
-              <el-button class="action-btn" type="success" @click="saveSecurityConfig" :loading="saving">
-                <el-icon>
-                  <Check />
-                </el-icon>
-                保存配置
-              </el-button>
-            </div>
-          </div>
 
-          <div class="config-sections">
-            <!-- 会话安全 -->
-            <el-card class="modern-card-compact theme-blue" shadow="hover">
-              <template #header>
-                <div class="card-header-compact">
-                  <div class="header-left">
-                    <div class="header-icon">
-                      <el-icon><Timer /></el-icon>
-                    </div>
-                    <div>
-                      <div class="header-title">会话安全</div>
-                    </div>
-                  </div>
-                </div>
-              </template>
-              
-              <el-form label-position="top" :model="securityConfig" ref="securityFormRef">
-                <el-row :gutter="20">
-                  <el-col :span="12">
-                    <el-form-item label="会话超时" class="enhanced-form-item">
-                      <div class="number-input-wrapper">
-                        <el-input-number 
-                          v-model="securityConfig.sessionTimeout" 
-                          :min="5" 
-                          :max="1440"
-                          controls-position="right"
-                        />
-                        <span class="input-unit">分钟</span>
-                      </div>
-                      <div class="form-tip">
-                        <el-icon>
-                          <InfoFilled />
-                        </el-icon>
-                        <span>用户无操作后自动退出的时间</span>
-                      </div>
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-              </el-form>
-            </el-card>
-
-            <!-- 密码策略 -->
-            <el-card class="modern-card-compact theme-purple" shadow="hover">
-              <template #header>
-                <div class="card-header-compact">
-                  <div class="header-left">
-                    <div class="header-icon">
-                      <el-icon><Key /></el-icon>
-                    </div>
-                    <div>
-                      <div class="header-title">密码策略</div>
-                    </div>
-                  </div>
-                </div>
-              </template>
-              
-              <el-form label-position="top" :model="securityConfig">
-                <el-row :gutter="20">
-                  <el-col :span="12">
-                    <el-form-item label="密码要求" class="enhanced-form-item">
-                      <div class="password-requirements-compact">
-                        <el-checkbox v-model="securityConfig.requireUppercase">
-                          🔤 包含大写字母
-                        </el-checkbox>
-                        <el-checkbox v-model="securityConfig.requireNumbers">
-                          🔢 包含数字
-                        </el-checkbox>
-                        <el-checkbox v-model="securityConfig.requireSpecialChars">
-                          🔣 包含特殊字符
-                        </el-checkbox>
-                      </div>
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="12">
-                    <el-form-item label="最小长度" class="enhanced-form-item">
-                      <div class="number-input-wrapper">
-                        <el-input-number 
-                          v-model="securityConfig.minPasswordLength" 
-                          :min="6" 
-                          :max="32"
-                          controls-position="right"
-                        />
-                        <span class="input-unit">字符</span>
-                      </div>
-                      <div class="form-tip">
-                        <el-icon>
-                          <InfoFilled />
-                        </el-icon>
-                        <span>密码最少字符数要求</span>
-                      </div>
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-              </el-form>
-            </el-card>
-
-            <!-- 登录安全 -->
-            <el-card class="modern-card-compact theme-red" shadow="hover">
-              <template #header>
-                <div class="card-header-compact">
-                  <div class="header-left">
-                    <div class="header-icon">
-                      <el-icon><Lock /></el-icon>
-                    </div>
-                    <div>
-                      <div class="header-title">登录安全</div>
-                    </div>
-                  </div>
-                </div>
-              </template>
-              
-              <el-form label-position="top" :model="securityConfig">
-                <el-row :gutter="20">
-                  <el-col :span="12">
-                    <el-form-item label="最大尝试次数" class="enhanced-form-item">
-                      <div class="number-input-wrapper">
-                        <el-input-number 
-                          v-model="securityConfig.maxLoginAttempts" 
-                          :min="3" 
-                          :max="10"
-                          controls-position="right"
-                        />
-                        <span class="input-unit">次</span>
-                      </div>
-                      <div class="form-tip">
-                        <el-icon>
-                          <InfoFilled />
-                        </el-icon>
-                        <span>连续登录失败后锁定账户</span>
-                      </div>
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="12">
-                    <el-form-item label="锁定时长" class="enhanced-form-item">
-                      <div class="number-input-wrapper">
-                        <el-input-number 
-                          v-model="securityConfig.lockoutDuration" 
-                          :min="5" 
-                          :max="60"
-                          controls-position="right"
-                        />
-                        <span class="input-unit">分钟</span>
-                      </div>
-                      <div class="form-tip">
-                        <el-icon>
-                          <InfoFilled />
-                        </el-icon>
-                        <span>账户锁定后的解锁时间</span>
-                      </div>
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-              </el-form>
-            </el-card>
-          </div>
-        </div>
 
         <!-- AI模型配置 -->
         <div v-show="activeMenu === 'ai'" class="ai-config-section">
-          <div class="enhanced-header">
-            <div class="header-left">
-              <div class="ai-header-icon">
-                🤖
-              </div>
-              <div class="header-info">
-                <h3 class="header-title">AI模型配置</h3>
-                <p class="header-subtitle">配置多个AI模型，支持智能回退和负载均衡</p>
-              </div>
-            </div>
-            <div class="header-actions">
-              <el-button class="action-btn" type="primary" @click="addAIModel">
-                <el-icon>
-                  <Plus />
-                </el-icon>
-                添加模型
-              </el-button>
-              <el-button class="action-btn" type="success" @click="saveAIModels" :loading="saving">
-                <el-icon>
-                  <Check />
-                </el-icon>
-                保存配置
-              </el-button>
-            </div>
-          </div>
-
-          <!-- 模型列表 -->
-          <div class="models-container" v-if="sortedAIModels && sortedAIModels.length > 0">
-            <div v-for="(model, index) in sortedAIModels" :key="model.id" class="model-card" :class="{ 'default-model': model.is_default }">
-              <div class="model-header-enhanced">
-                <div class="model-title-section">
-                  <div class="model-name-wrapper">
-                    <h4 class="model-name">{{ model.name }}</h4>
-                    <el-tag v-if="model.is_default" type="success" class="default-tag">默认模型</el-tag>
-                  </div>
-                  <div class="model-info">
-                    <span class="provider-name">{{ getProviderName(model.provider) }}</span>
-                    <span class="model-type">{{ model.model_name }}</span>
-                  </div>
-                </div>
-                <div class="model-status-actions">
-                  <div class="status-section">
-                    <el-tag :type="model.enabled ? 'success' : 'info'" class="status-tag">
-                      {{ model.enabled ? '已启用' : '已禁用' }}
-                    </el-tag>
-                  </div>
-                  <div class="actions-section">
-                    <el-button 
-                      class="action-btn" 
-                      type="primary" 
-                      size="small" 
-                      @click="testSingleModel(model.id)"
-                      :loading="testingModels[model.id]"
-                    >
-                      测试
-                    </el-button>
-                    <el-button 
-                      class="action-btn" 
-                      type="info" 
-                      size="small" 
-                      @click="editModel(model.id)"
-                    >
-                      编辑
-                    </el-button>
-                    <el-button 
-                      v-if="!model.is_default" 
-                      class="action-btn" 
-                      type="warning" 
-                      size="small" 
-                      @click="setDefaultModel(model.id)"
-                    >
-                      设为默认
-                    </el-button>
-                    <el-button 
-                      class="action-btn" 
-                      type="danger" 
-                      size="small" 
-                      @click="removeModel(model.id)"
-                    >
-                      删除
-                    </el-button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 空状态 -->
-          <div v-else class="empty-state">
-            <el-empty description="暂无AI模型配置">
-              <el-button type="primary" @click="addAIModel">添加第一个模型</el-button>
-            </el-empty>
-          </div>
-
-          <!-- 模型配置对话框 - 美化版 -->
-          <el-dialog
-            v-model="modelDialogVisible"
-            :title="editingModelIndex === -1 ? '添加AI模型' : '编辑AI模型'"
-            width="750px"
-            :close-on-click-modal="false"
-            class="model-dialog-enhanced"
-          >
-            <el-form
-              ref="modelFormRef"
-              :model="currentModel"
-              :rules="modelRules"
-              label-position="top"
-              class="model-form-enhanced"
-            >
-              <!-- 基本信息 -->
-              <div class="form-section">
-                <div class="section-title">
-                  <span class="title-icon">📝</span>
-                  <span>基本信息</span>
-                </div>
-                <el-row :gutter="20">
-                  <el-col :span="12">
-                    <el-form-item label="模型名称" prop="name">
-                      <el-input 
-                        v-model="currentModel.name" 
-                        placeholder="请输入模型名称"
-                        clearable
-                      />
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="12">
-                    <el-form-item label="AI服务商" prop="provider">
-                      <el-select 
-                        v-model="currentModel.provider" 
-                        placeholder="请选择AI服务商"
-                        @change="onProviderChange"
-                        style="width: 100%"
-                      >
-                        <el-option label="OpenAI" value="openai" />
-                        <el-option label="Azure OpenAI" value="azure" />
-                        <el-option label="百度文心" value="baidu" />
-                        <el-option label="阿里通义" value="alibaba" />
-                        <el-option label="腾讯混元" value="tencent" />
-                        <el-option label="DeepSeek" value="deepseek" />
-                        <el-option label="Claude" value="claude" />
-                      </el-select>
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-              </div>
-
-              <!-- API配置 -->
-              <div class="form-section">
-                <div class="section-title">
-                  <span class="title-icon">🔑</span>
-                  <span>API配置</span>
-                </div>
-                <el-row :gutter="20">
-                  <el-col :span="12">
-                    <el-form-item label="模型" prop="model_name">
-                      <el-select 
-                        v-model="currentModel.model_name" 
-                        placeholder="请选择模型"
-                        style="width: 100%"
-                      >
-                        <el-option 
-                          v-for="model in getAvailableModels(currentModel.provider)"
-                          :key="model.value"
-                          :label="model.label"
-                          :value="model.value"
-                        />
-                      </el-select>
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="12">
-                    <el-form-item label="API密钥" prop="api_key">
-                      <el-input 
-                        v-model="currentModel.api_key" 
-                        type="password" 
-                        placeholder="请输入API密钥"
-                        show-password
-                        clearable
-                      />
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-
-                <el-form-item label="API端点">
-                  <el-input 
-                    v-model="currentModel.api_endpoint" 
-                    placeholder="API端点URL（可选，留空使用默认）"
-                    clearable
-                  />
-                </el-form-item>
-              </div>
-
-              <!-- 高级参数 -->
-              <div class="form-section">
-                <div class="section-title">
-                  <span class="title-icon">⚙️</span>
-                  <span>高级参数</span>
-                </div>
-                <el-row :gutter="20">
-                  <el-col :span="8">
-                    <el-form-item label="最大令牌数">
-                      <el-input-number 
-                        v-model="currentModel.max_tokens" 
-                        :min="1" 
-                        :max="32000"
-                        :step="100"
-                        controls-position="right"
-                        style="width: 100%"
-                      />
-                      <div class="param-hint">控制生成内容的长度</div>
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="8">
-                    <el-form-item label="采样温度">
-                      <el-input-number 
-                        v-model="currentModel.temperature" 
-                        :min="0" 
-                        :max="2"
-                        :step="0.1"
-                        :precision="1"
-                        controls-position="right"
-                        style="width: 100%"
-                      />
-                      <div class="param-hint">控制输出的随机性</div>
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="8">
-                    <el-form-item label="超时时间(秒)">
-                      <el-input-number 
-                        v-model="currentModel.timeout" 
-                        :min="5" 
-                        :max="300"
-                        :step="5"
-                        controls-position="right"
-                        style="width: 100%"
-                      />
-                      <div class="param-hint">API请求超时时间</div>
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-              </div>
-
-              <!-- 模型选项 -->
-              <div class="form-section">
-                <div class="section-title">
-                  <span class="title-icon">🎯</span>
-                  <span>模型选项</span>
-                </div>
-                <el-row :gutter="20">
-                  <el-col :span="12">
-                    <el-form-item>
-                      <el-checkbox v-model="currentModel.enabled">
-                        <span class="checkbox-label">启用此模型</span>
-                      </el-checkbox>
-                      <div class="param-hint">启用后可在生成内容时使用</div>
-                    </el-form-item>
-                  </el-col>
-                  <el-col :span="12">
-                    <el-form-item>
-                      <el-checkbox v-model="currentModel.is_default">
-                        <span class="checkbox-label">设为默认模型</span>
-                      </el-checkbox>
-                      <div class="param-hint">默认模型将优先使用</div>
-                    </el-form-item>
-                  </el-col>
-                </el-row>
-              </div>
-            </el-form>
-
-            <template #footer>
-              <div class="dialog-footer-enhanced">
-                <el-button @click="modelDialogVisible = false" size="large">
-                  取消
-                </el-button>
-                <el-button 
-                  type="primary" 
-                  @click="testCurrentModel" 
-                  :loading="testingCurrentModel"
-                  size="large"
-                >
-                  <el-icon v-if="!testingCurrentModel"><Connection /></el-icon>
-                  测试连接
-                </el-button>
-                <el-button 
-                  type="success" 
-                  @click="saveModel" 
-                  :loading="saving"
-                  size="large"
-                >
-                  <el-icon v-if="!saving"><Check /></el-icon>
-                  保存
-                </el-button>
-              </div>
-            </template>
-          </el-dialog>
+          <AIModelManager />
         </div>
 
         <!-- 平台配置 -->
@@ -832,11 +347,15 @@
               </div>
 
               <div class="platform-config" v-show="expandedPlatforms[platformKey]">
-                <el-form label-position="top" size="small">
+                <el-form label-position="top" size="small" @submit.prevent>
+                  <!-- 假的输入框用于欺骗密码管理器 -->
+                  <input type="password" style="display:none" autocomplete="new-password" />
+                  <input type="text" style="display:none" autocomplete="off" />
+                  
                   <div class="form-fields-grid">
                     <el-form-item 
                       v-for="field in (config.platform_info?.required_fields || [])"
-                      :key="field"
+                      :key="`${field}-${formTimestamp}`"
                       :label="getFieldLabel(config.platform_info, field)"
                       class="form-field-item"
                     >
@@ -845,6 +364,14 @@
                         :type="isPasswordField(field) ? 'password' : 'text'"
                         :placeholder="getFieldPlaceholder(config.platform_info, field)"
                         :show-password="isPasswordField(field)"
+                        :name="`${platformKey}-${field}-${formTimestamp}`"
+                        :id="`input-${platformKey}-${field}-${formTimestamp}`"
+                        autocomplete="new-password"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        data-form-type="other"
+                        data-lpignore="true"
                         @input="updatePlatformStatus(platformKey)"
                       />
                     </el-form-item>
@@ -875,6 +402,11 @@
             </div>
           </div>
         </div>
+
+        <!-- 数据采集API配置 -->
+        <div v-show="activeMenu === 'data-collection-api'" class="data-collection-api-section">
+          <APIConfig />
+        </div>
       </el-col>
     </el-row>
   </div>
@@ -890,6 +422,8 @@ import {
 } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils'
 import api, { service } from '@/api'
+import APIConfig from '@/components/APIConfig.vue'
+import AIModelManager from '@/components/AIModelManager.vue'
 
 // 响应式数据
 const activeMenu = ref('ai')
@@ -1355,22 +889,18 @@ const systemConfig = reactive({
 
 const systemFormRef = ref()
 
-// 安全设置
-const securityConfig = reactive({
-  sessionTimeout: 60,
-  requireUppercase: true,
-  requireNumbers: true,
-  requireSpecialChars: false,
-  minPasswordLength: 8,
-  maxLoginAttempts: 5,
-  lockoutDuration: 15,
-  enableApiRateLimit: true,
-  enableApiLogging: true,
-  enableCors: true,
-  enableEncryption: true
-})
 
-const securityFormRef = ref()
+
+// 系统信息数据模型
+const systemInfo = reactive({
+  appName: 'Autograph.ai',
+  version: '1.0.0',
+  backendVersion: '',
+  databaseType: 'SQLite',
+  environment: 'Production',
+  startTime: '',
+  uptime: ''
+})
 
 // 备份配置
 const backupForm = reactive({
@@ -1407,12 +937,10 @@ const overviewData = reactive({
 // 加载概览数据
 const loadOverviewData = async () => {
   try {
-    console.log('加载配置概览数据')
-    const response = await service.get('/configs/overview')
+    const response = await service.get('/api/configs/overview')
     
     if (response && response.success && response.data) {
       Object.assign(overviewData, response.data)
-      console.log('概览数据加载成功:', overviewData)
     }
   } catch (error) {
     console.error('加载概览数据失败:', error)
@@ -1423,56 +951,42 @@ const loadOverviewData = async () => {
 const loadingStates = reactive({
   ai: false,
   platforms: false,
-  system: false,
-  security: false
+  system: false
 })
 
 // 页面初始化标志
 const pageInitialized = ref(false)
 
+// 用于防止密码管理器的时间戳
+const formTimestamp = ref(Date.now())
+
 // 方法
 const handleMenuSelect = async (key) => {
-  console.log('菜单选择:', key)
   activeMenu.value = key
   
   // 每次切换都重新加载，但使用loadingStates状态防止同时多次调用
   try {
     if (key === 'ai') {
       if (loadingStates.ai) {
-        console.log('AI配置正在加载中，跳过重复请求')
         return
       }
-      console.log('加载AI配置...')
       loadingStates.ai = true
       await loadAIModels()
       loadingStates.ai = false
     } else if (key === 'platforms') {
       if (loadingStates.platforms) {
-        console.log('平台配置正在加载中，跳过重复请求')
         return
       }
-      console.log('加载平台配置...')
       loadingStates.platforms = true
       await loadPlatformConfigs()
       loadingStates.platforms = false
     } else if (key === 'system') {
       if (loadingStates.system) {
-        console.log('系统配置正在加载中，跳过重复请求')
         return
       }
-      console.log('加载系统配置...')
       loadingStates.system = true
-      await loadSystemConfig()
+      await loadSystemInfo()
       loadingStates.system = false
-    } else if (key === 'security') {
-      if (loadingStates.security) {
-        console.log('安全配置正在加载中，跳过重复请求')
-        return
-      }
-      console.log('加载安全配置...')
-      loadingStates.security = true
-      await loadSecurityConfig()
-      loadingStates.security = false
     }
   } catch (error) {
     console.error('菜单点击后加载配置失败:', error)
@@ -1850,12 +1364,8 @@ const saveAIModels = async () => {
     const defaultModel = aiModels.models && aiModels.models.find(m => m.is_default)
     aiModels.default_model_id = defaultModel ? defaultModel.id : null
 
-    console.log('保存AI模型配置:', aiModels)
-
     // 使用统一的AI配置保存接口，支持多模型配置
     const result = await service.post('/configs/ai/models', aiModels)
-    
-    console.log('保存AI模型响应:', result)
     
     if (result && result.success) {
       ElMessage.success('AI模型保存成功')
@@ -1888,7 +1398,6 @@ const testSingleModel = async (modelId) => {
   
   testingModels[modelId] = true
   try {
-    console.log(`开始测试模型: ${modelId}`)
     // 统一走通用测试接口，直接传递当前模型配置
     const response = await service.post('/configs/ai/models/test', {
       id: model.id,
@@ -1904,7 +1413,6 @@ const testSingleModel = async (modelId) => {
       is_default: !!model.is_default,
       priority: model.priority || 1
     })
-    console.log('测试响应:', response)
     
     if (response && response.success) {
       const data = response.data
@@ -1930,10 +1438,7 @@ const testSingleModel = async (modelId) => {
 
 const loadAIModels = async () => {
   try {
-    console.log('开始加载AI模型')
-    const response = await service.get('/configs/ai/models')
-    
-    console.log('AI模型接口返回:', response)
+    const response = await service.get('/api/configs/ai/models')
     
     // 修正返回结构解析：service.get 已返回后端的 data 对象
     if (response && response.success && response.data) {
@@ -1942,10 +1447,7 @@ const loadAIModels = async () => {
       // 确保数据结构正确
       if (configData.models && Array.isArray(configData.models)) {
         Object.assign(aiModels, configData)
-        console.log('AI模型加载成功:', aiModels)
-        console.log('模型列表:', aiModels.models)
       } else {
-        console.log('API返回数据格式不正确，使用默认配置')
         // 初始化默认配置
         aiModels.models = []
         aiModels.default_model_id = null
@@ -1953,7 +1455,6 @@ const loadAIModels = async () => {
         aiModels.fallback_order = []
       }
     } else {
-      console.log('API返回数据格式不正确或为空，使用默认配置')
       // 如果没有数据，确保models数组存在
       aiModels.models = []
       aiModels.default_model_id = null
@@ -2146,7 +1647,6 @@ const savePlatformConfig = async () => {
       
       // 如果没有任何输入，跳过这个平台
       if (!hasAnyInput) {
-        console.log(`⏭️ 跳过平台 ${platformKey}: 没有输入任何配置`)
         return
       }
       
@@ -2188,10 +1688,6 @@ const savePlatformConfig = async () => {
         config: configData,
         platform_info: platformConfig.platform_info
       }
-      
-      console.log(`💾 保存平台 ${platformKey}:`, {
-        enabled: isEnabled,
-        configured: isConfigured,
         status: platformConfig.status
       })
     })
@@ -2201,8 +1697,6 @@ const savePlatformConfig = async () => {
       return
     }
     
-    console.log('📤 保存平台配置:', configsToSave)
-    
     const response = await service.post('/configs/platform', configsToSave)
     
     if (response && response.data) {
@@ -2211,7 +1705,7 @@ const savePlatformConfig = async () => {
       ElMessage.success(`平台配置保存成功: ${savedCount}个平台已配置`)
       
       // 重新加载平台配置，确保状态同步
-      await loadPlatformConfig()
+      await loadPlatformConfigs()
       
       // 更新摘要信息
       updatePlatformSummary()
@@ -2257,8 +1751,6 @@ const testSinglePlatformConnection = async (platformKey) => {
       enabled: true,  // 测试时临时启用
       ...configData
     }
-    
-    console.log(`测试${platformKey}平台连接:`, testConfig)
     
     const response = await service.post(`/configs/platform/${platformKey}/test`, testConfig)
     
@@ -2354,25 +1846,7 @@ const saveSystemConfig = async () => {
   }
 }
 
-const saveSecurityConfig = async () => {
-  saving.value = true
-  try {
-    // 统一使用按类型保存完整对象
-    const result = await api.config.saveByType('security', securityConfig)
-    if (result && result.success) {
-      ElMessage.success('安全设置保存成功')
-      configsLoaded.security = false
-      await loadSecurityConfig()
-    } else {
-      throw new Error(result?.message || '保存失败')
-    }
-  } catch (error) {
-    console.error('保存失败:', error)
-    // ElMessage.error('保存失败，请重试') // 移除重复的错误提示，让API拦截器处理
-  } finally {
-    saving.value = false
-  }
-}
+
 
 const createBackup = async () => {
   backing.value = true
@@ -2449,8 +1923,7 @@ const getBackupTypeLabel = (type) => {
 const configsLoaded = reactive({
   ai: false,
   platform: false,
-  system: false,
-  security: false
+  system: false
 })
 
 // 定义默认菜单
@@ -2459,9 +1932,7 @@ const defaultMenu = ref('ai')
 // 加载AI配置
 const loadAIConfig = async () => {
   try {
-    console.log('开始加载AI配置')
     const aiConfigResponse = await api.config.get('ai')
-    console.log('AI配置接口返回:', aiConfigResponse)
 
     if (aiConfigResponse && aiConfigResponse.data) {
       // 处理新的多AI配置格式
@@ -2662,8 +2133,6 @@ const loadPlatformConfigs = async () => {
       } else {
         updatePlatformSummary()
       }
-      
-      ElMessage.success('平台配置加载成功')
     }
   } catch (error) {
     console.error('加载平台配置失败:', error)
@@ -2756,6 +2225,11 @@ const updatePlatformSummary = () => {
   console.log(`📊 平台摘要更新: 总计${total}, 已配置${configured}, 已启用${enabled}`)
 }
 
+// 处理输入框焦点事件 - 移除readonly属性以允许输入
+const handleInputFocus = (event) => {
+  event.target.removeAttribute('readonly')
+}
+
 // 加载系统设置
 const loadSystemConfig = async () => {
   try {
@@ -2792,39 +2266,32 @@ const loadSystemConfig = async () => {
   }
 }
 
-// 加载安全设置
-const loadSecurityConfig = async () => {
+
+
+// 加载系统信息
+const loadSystemInfo = async () => {
   try {
-    console.log('开始加载安全设置')
-    const securityConfigResponse = await api.config.get('security')
-    if (securityConfigResponse && securityConfigResponse.data) {
-      if (securityConfigResponse.data.config_value) {
-        // 兼容统一配置返回的字符串JSON
-        try {
-          const cfg = JSON.parse(securityConfigResponse.data.config_value)
-          Object.keys(cfg).forEach(key => {
-            const val = cfg[key]
-            if (val !== null && val !== undefined) {
-              securityConfig[key] = val
-            }
-          })
-        } catch (e) {
-          console.error('解析安全设置JSON失败:', e)
-        }
-      } else {
-        // 兼容直接对象返回
-        Object.keys(securityConfigResponse.data).forEach(key => {
-          const val = securityConfigResponse.data[key]
-          if (val !== null && val !== undefined) {
-            securityConfig[key] = val
-          }
-        })
-      }
-      console.log('加载的安全设置:', securityConfig)
+    console.log('开始加载系统信息')
+    const response = await service.get('/api/system/info')
+    
+    if (response && response.success && response.data) {
+      const data = response.data
+      
+      // 更新系统信息
+      if (data.backend_version) systemInfo.backendVersion = data.backend_version
+      if (data.database_type) systemInfo.databaseType = data.database_type
+      if (data.environment) systemInfo.environment = data.environment
+      if (data.start_time) systemInfo.startTime = data.start_time
+      if (data.uptime) systemInfo.uptime = data.uptime
+      
+      console.log('系统信息加载成功:', systemInfo)
+    } else {
+      console.log('系统信息API返回数据格式不正确，使用默认值')
     }
   } catch (error) {
-    console.error('加载安全设置失败:', error)
-    // 静默处理，不弹错误
+    console.error('加载系统信息失败:', error)
+    // 降级策略：使用默认值，不阻塞页面渲染
+    console.log('使用默认系统信息值')
   }
 }
 
@@ -2855,6 +2322,19 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+
+/* 禁用密码管理器的样式 */
+:deep(.el-input__inner) {
+  &::-webkit-credentials-auto-fill-button,
+  &::-webkit-contacts-auto-fill-button {
+    visibility: hidden;
+    display: none !important;
+    pointer-events: none;
+    height: 0;
+    width: 0;
+    margin: 0;
+  }
+}
 
 /* Settings页面整体美化 */
 .settings {
@@ -2909,14 +2389,14 @@ onMounted(() => {
       .page-title {
         font-size: 28px;
         font-weight: 700;
-        margin: 0 0 10px 0;
+        margin: 0 0 8px 0;
         display: flex;
         align-items: center;
         gap: 12px;
         text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         
         .title-icon {
-          font-size: 32px;
+          font-size: 28px;
           color: #fff;
           filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
           animation: rotate 3s linear infinite;
@@ -2924,7 +2404,7 @@ onMounted(() => {
       }
       
       .page-description {
-        font-size: 15px;
+        font-size: 14px;
         opacity: 0.9;
         margin: 0;
         line-height: 1.5;
@@ -3076,38 +2556,53 @@ onMounted(() => {
     }
     
     &.is-active {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-      transform: translateX(4px);
-      box-shadow: 0 8px 30px rgba(102, 126, 234, 0.3);
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.18) 0%, rgba(118, 75, 162, 0.12) 100%);
+      border: 2px solid rgba(102, 126, 234, 0.4);
+      color: #4c3fb1;
+      transform: translateX(0);
+      box-shadow: 0 6px 24px rgba(102, 126, 234, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      position: relative;
       
       &::before {
-        background: rgba(255, 255, 255, 0.3);
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 60%;
+        width: 4px;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-radius: 0 4px 4px 0;
+        box-shadow: 0 0 12px rgba(102, 126, 234, 0.6);
       }
       
       .menu-item-content {
-        .menu-item-icon {
-          background: rgba(255, 255, 255, 0.2);
-          color: white;
-          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        .menu-item-icon-wrapper {
+          .menu-item-icon {
+            transform: scale(1.08);
+            filter: brightness(1.15);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+          }
         }
         
         .menu-item-text {
-          color: white;
-          
           .menu-title {
-            color: white;
+            color: #4c3fb1;
             font-weight: 700;
+            text-shadow: 0 1px 2px rgba(76, 63, 177, 0.15);
           }
           
           .menu-desc {
-            color: rgba(255, 255, 255, 0.85);
+            color: #5b4fc5;
+            font-weight: 600;
           }
         }
         
         .menu-badge {
-          background: rgba(255, 255, 255, 0.2);
-          color: white;
+          background: linear-gradient(135deg, rgba(102, 126, 234, 0.25), rgba(118, 75, 162, 0.2));
+          color: #4c3fb1;
+          font-weight: 700;
+          box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
         }
       }
     }
@@ -3130,7 +2625,7 @@ onMounted(() => {
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: all 0.3s ease;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
           position: relative;
           font-size: 22px;
           line-height: 1;
@@ -3157,6 +2652,7 @@ onMounted(() => {
           box-shadow: 0 2px 8px rgba(255, 71, 87, 0.4);
           border: 2px solid white;
           z-index: 10;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
       }
       
@@ -3180,12 +2676,6 @@ onMounted(() => {
           box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
         }
         
-        &.security-icon {
-          background: linear-gradient(135deg, #fa709a, #fee140);
-          color: white;
-          box-shadow: 0 4px 15px rgba(250, 112, 154, 0.3);
-        }
-        
         &.backup-icon {
           background: linear-gradient(135deg, #a8edea, #fed6e3);
           color: #666;
@@ -3206,7 +2696,7 @@ onMounted(() => {
           color: #2c3e50;
           margin: 0;
           line-height: 1.3;
-          transition: all 0.3s ease;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
         
         .menu-desc {
@@ -3214,7 +2704,7 @@ onMounted(() => {
           color: #7f8c8d;
           line-height: 1.3;
           margin: 0;
-          transition: all 0.3s ease;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
           word-wrap: break-word;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -3239,7 +2729,7 @@ onMounted(() => {
         justify-content: center;
         text-align: center;
         flex-shrink: 0;
-        transition: all 0.3s ease;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         margin-top: 2px;
       }
     }
@@ -3330,31 +2820,89 @@ onMounted(() => {
     
     .action-btn {
       border-radius: 10px;
-      font-weight: 500;
+      font-weight: 600 !important;
       padding: 10px 16px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
       transition: all 0.3s ease;
+      color: #ffffff !important;
+      
+      /* 确保按钮文字清晰可见 */
+      span {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      
+      /* 确保图标也是白色 */
+      .el-icon {
+        color: #ffffff !important;
+      }
       
       &:hover {
         transform: translateY(-1px);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        
+        span {
+          color: #ffffff !important;
+        }
+        
+        .el-icon {
+          color: #ffffff !important;
+        }
       }
       
       &.el-button--success {
         background: linear-gradient(135deg, #52c41a, #73d13d);
         border: none;
+        color: #ffffff !important;
         
         &:hover {
           background: linear-gradient(135deg, #73d13d, #95de64);
+          color: #ffffff !important;
         }
       }
       
       &.el-button--primary {
         background: linear-gradient(135deg, #667eea, #764ba2);
         border: none;
+        color: #ffffff !important;
         
         &:hover {
           background: linear-gradient(135deg, #764ba2, #9c88ff);
+          color: #ffffff !important;
+        }
+      }
+      
+      &.el-button--info {
+        background: linear-gradient(135deg, #909399, #b1b3b8);
+        border: none;
+        color: #ffffff !important;
+        
+        &:hover {
+          background: linear-gradient(135deg, #b1b3b8, #c8c9cc);
+          color: #ffffff !important;
+        }
+      }
+      
+      &.el-button--warning {
+        background: linear-gradient(135deg, #e6a23c, #f0c78a);
+        border: none;
+        color: #ffffff !important;
+        
+        &:hover {
+          background: linear-gradient(135deg, #f0c78a, #f5dab1);
+          color: #ffffff !important;
+        }
+      }
+      
+      &.el-button--danger {
+        background: linear-gradient(135deg, #f56c6c, #f89898);
+        border: none;
+        color: #ffffff !important;
+        
+        &:hover {
+          background: linear-gradient(135deg, #f89898, #fab6b6);
+          color: #ffffff !important;
         }
       }
     }
@@ -3411,11 +2959,34 @@ onMounted(() => {
       border: none;
       border-radius: 12px;
       padding: 12px 24px;
-      font-weight: 600;
+      font-weight: 600 !important;
+      color: #ffffff !important;
+      
+      /* 确保按钮文字清晰可见 */
+      span {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      
+      /* 确保图标也是白色 */
+      .el-icon {
+        color: #ffffff !important;
+      }
       
       &:hover {
         transform: translateY(-2px);
         box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        background: linear-gradient(135deg, #764ba2, #9c88ff);
+        color: #ffffff !important;
+        
+        span {
+          color: #ffffff !important;
+        }
+        
+        .el-icon {
+          color: #ffffff !important;
+        }
       }
     }
   }
@@ -3559,34 +3130,79 @@ onMounted(() => {
       
       .action-btn {
         border-radius: 8px;
-        font-weight: 500;
+        font-weight: 600 !important;
         padding: 6px 12px;
         font-size: 12px;
         transition: all 0.3s ease;
+        color: #ffffff !important;
+        
+        /* 确保按钮文字清晰可见 */
+        span {
+          color: #ffffff !important;
+          font-weight: 600 !important;
+          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* 确保图标也是白色 */
+        .el-icon {
+          color: #ffffff !important;
+        }
         
         &:hover {
           transform: translateY(-1px);
           box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+          
+          span {
+            color: #ffffff !important;
+          }
+          
+          .el-icon {
+            color: #ffffff !important;
+          }
         }
         
         &.el-button--primary {
           background: linear-gradient(135deg, #1890ff, #40a9ff);
           border: none;
+          color: #ffffff !important;
+          
+          &:hover {
+            background: linear-gradient(135deg, #40a9ff, #69c0ff);
+            color: #ffffff !important;
+          }
         }
         
         &.el-button--info {
           background: linear-gradient(135deg, #722ed1, #9254de);
           border: none;
+          color: #ffffff !important;
+          
+          &:hover {
+            background: linear-gradient(135deg, #9254de, #b37feb);
+            color: #ffffff !important;
+          }
         }
         
         &.el-button--warning {
           background: linear-gradient(135deg, #fa8c16, #ffa940);
           border: none;
+          color: #ffffff !important;
+          
+          &:hover {
+            background: linear-gradient(135deg, #ffa940, #ffc069);
+            color: #ffffff !important;
+          }
         }
         
         &.el-button--danger {
           background: linear-gradient(135deg, #ff4d4f, #ff7875);
           border: none;
+          color: #ffffff !important;
+          
+          &:hover {
+            background: linear-gradient(135deg, #ff7875, #ffa39e);
+            color: #ffffff !important;
+          }
         }
       }
     }
@@ -3626,23 +3242,23 @@ onMounted(() => {
       flex: 1;
       
       .page-title {
-        font-size: 32px;
+        font-size: 28px;
         font-weight: 700;
-        margin: 0 0 12px 0;
+        margin: 0 0 8px 0;
         display: flex;
         align-items: flex-start;
-        gap: 16px;
+        gap: 12px;
         text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 
         .title-icon {
-          font-size: 36px;
+          font-size: 28px;
           color: #fff;
           animation: rotate 2s linear infinite;
         }
       }
 
       .page-description {
-        font-size: 18px;
+        font-size: 14px;
         opacity: 0.9;
         margin: 0;
         line-height: 1.5;
@@ -3850,12 +3466,6 @@ onMounted(() => {
           background: linear-gradient(135deg, #43e97b, #38f9d7);
           color: white;
           box-shadow: 0 4px 15px rgba(67, 233, 123, 0.3);
-        }
-        
-        &.security-icon {
-          background: linear-gradient(135deg, #fa709a, #fee140);
-          color: white;
-          box-shadow: 0 4px 15px rgba(250, 112, 154, 0.3);
         }
         
         &.backup-icon {
@@ -4324,16 +3934,38 @@ onMounted(() => {
             .test-connection-btn {
               background: linear-gradient(135deg, #1890ff, #40a9ff);
               border: none;
-              color: white;
+              color: #ffffff !important;
               font-size: 13px;
               padding: 10px 20px;
               border-radius: 8px;
-              font-weight: 600;
+              font-weight: 600 !important;
               box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+              
+              /* 确保按钮文字清晰可见 */
+              span {
+                color: #ffffff !important;
+                font-weight: 600 !important;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+              }
+              
+              /* 确保图标也是白色 */
+              .el-icon {
+                color: #ffffff !important;
+              }
               
               &:hover {
                 transform: translateY(-1px);
                 box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
+                background: linear-gradient(135deg, #40a9ff, #69c0ff);
+                color: #ffffff !important;
+                
+                span {
+                  color: #ffffff !important;
+                }
+                
+                .el-icon {
+                  color: #ffffff !important;
+                }
               }
             }
           }
@@ -4358,9 +3990,131 @@ onMounted(() => {
   }
 }
 
-/* 系统配置和安全配置美化 */
-.system-config-section,
-.security-config-section {
+/* 系统配置 - 简化版 */
+.system-config-section {
+  padding: 0;
+  
+  .config-card {
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid #e5e7eb;
+    padding: 32px;
+    transition: all 0.3s ease;
+    
+    &:hover {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      border-color: #667eea;
+    }
+    
+    .el-form-item {
+      margin-bottom: 24px;
+      
+      .el-form-item__label {
+        font-size: 14px;
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 8px;
+      }
+      
+      .el-input,
+      .el-input-number {
+        width: 100%;
+      }
+    }
+    
+    .form-hint {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    
+    .el-divider {
+      margin: 24px 0;
+    }
+    
+    .toggle-section {
+      .toggle-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px;
+        background: linear-gradient(135deg, #f9fafb, #ffffff);
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+        
+        &:hover {
+          border-color: #667eea;
+          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+        }
+        
+        .toggle-info {
+          flex: 1;
+          
+          .toggle-label {
+            font-size: 15px;
+            font-weight: 600;
+            color: #111827;
+            margin-bottom: 4px;
+          }
+          
+          .toggle-desc {
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.5;
+          }
+        }
+      }
+    }
+  }
+  
+  /* 深色主题优化 */
+  .dark & {
+    .config-card {
+      background: #1f2937;
+      border-color: #374151;
+      
+      &:hover {
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        border-color: #667eea;
+      }
+      
+      .el-form-item__label {
+        color: #e5e7eb;
+      }
+      
+      .form-hint {
+        color: #9ca3af;
+      }
+      
+      .toggle-section {
+        .toggle-item {
+          background: linear-gradient(135deg, #374151, #1f2937);
+          border-color: #4b5563;
+          
+          &:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+          }
+          
+          .toggle-info {
+            .toggle-label {
+              color: #f3f4f6;
+            }
+            
+            .toggle-desc {
+              color: #9ca3af;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/* 旧版样式保留 */
+.system-config-section-old {
   padding: 0;
   
   .config-sections {
@@ -4857,22 +4611,54 @@ onMounted(() => {
         .test-connection-btn {
           background: linear-gradient(135deg, #1890ff, #40a9ff);
           border: none;
-          color: white;
+          color: #ffffff !important;
           font-size: 13px;
           padding: 10px 20px;
           border-radius: 8px;
-          font-weight: 600;
+          font-weight: 600 !important;
           box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+          
+          /* 确保按钮文字清晰可见 */
+          span {
+            color: #ffffff !important;
+            font-weight: 600 !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+          }
+          
+          /* 确保图标也是白色 */
+          .el-icon {
+            color: #ffffff !important;
+          }
           
           &:hover {
             transform: translateY(-1px);
             box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
+            background: linear-gradient(135deg, #40a9ff, #69c0ff);
+            color: #ffffff !important;
+            
+            span {
+              color: #ffffff !important;
+            }
+            
+            .el-icon {
+              color: #ffffff !important;
+            }
           }
           
           &:disabled {
             background: #d9d9d9;
             box-shadow: none;
             transform: none;
+            color: #999999 !important;
+            
+            span {
+              color: #999999 !important;
+              text-shadow: none;
+            }
+            
+            .el-icon {
+              color: #999999 !important;
+            }
           }
         }
       }
@@ -4996,34 +4782,79 @@ onMounted(() => {
             
             .action-btn {
               border-radius: 8px;
-              font-weight: 500;
+              font-weight: 600 !important;
               padding: 6px 12px;
               font-size: 12px;
               transition: all 0.3s ease;
+              color: #ffffff !important;
+              
+              /* 确保按钮文字清晰可见 */
+              span {
+                color: #ffffff !important;
+                font-weight: 600 !important;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+              }
+              
+              /* 确保图标也是白色 */
+              .el-icon {
+                color: #ffffff !important;
+              }
               
               &:hover {
                 transform: translateY(-1px);
                 box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+                
+                span {
+                  color: #ffffff !important;
+                }
+                
+                .el-icon {
+                  color: #ffffff !important;
+                }
               }
               
               &.el-button--primary {
                 background: linear-gradient(135deg, #1890ff, #40a9ff);
                 border: none;
+                color: #ffffff !important;
+                
+                &:hover {
+                  background: linear-gradient(135deg, #40a9ff, #69c0ff);
+                  color: #ffffff !important;
+                }
               }
               
               &.el-button--info {
                 background: linear-gradient(135deg, #722ed1, #9254de);
                 border: none;
+                color: #ffffff !important;
+                
+                &:hover {
+                  background: linear-gradient(135deg, #9254de, #b37feb);
+                  color: #ffffff !important;
+                }
               }
               
               &.el-button--warning {
                 background: linear-gradient(135deg, #fa8c16, #ffa940);
                 border: none;
+                color: #ffffff !important;
+                
+                &:hover {
+                  background: linear-gradient(135deg, #ffa940, #ffc069);
+                  color: #ffffff !important;
+                }
               }
               
               &.el-button--danger {
                 background: linear-gradient(135deg, #ff4d4f, #ff7875);
                 border: none;
+                color: #ffffff !important;
+                
+                &:hover {
+                  background: linear-gradient(135deg, #ff7875, #ffa39e);
+                  color: #ffffff !important;
+                }
               }
             }
           }
@@ -5331,12 +5162,27 @@ onMounted(() => {
   
   .el-button {
     border-radius: 12px;
-    font-weight: 600;
+    font-weight: 600 !important;
     padding: 13px 28px;
     font-size: 15px;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
     overflow: hidden;
+    
+    /* 确保按钮文字清晰可见 */
+    span {
+      font-weight: 600 !important;
+      position: relative;
+      z-index: 1;
+    }
+    
+    /* 确保图标清晰可见 */
+    .el-icon {
+      margin-right: 8px;
+      font-size: 16px;
+      position: relative;
+      z-index: 1;
+    }
     
     /* 添加按钮光泽效果 */
     &::before {
@@ -5348,6 +5194,7 @@ onMounted(() => {
       height: 100%;
       background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
       transition: left 0.5s ease;
+      z-index: 0;
     }
     
     &:hover {
@@ -5366,11 +5213,28 @@ onMounted(() => {
     &.el-button--default {
       background: white;
       border: 2px solid #e2e8f0;
-      color: #4a5568;
+      color: #4a5568 !important;
+      
+      span {
+        color: #4a5568 !important;
+      }
+      
+      .el-icon {
+        color: #4a5568 !important;
+      }
       
       &:hover {
         border-color: #cbd5e0;
         background: #f7fafc;
+        color: #2d3748 !important;
+        
+        span {
+          color: #2d3748 !important;
+        }
+        
+        .el-icon {
+          color: #2d3748 !important;
+        }
       }
     }
     
@@ -5378,10 +5242,29 @@ onMounted(() => {
       background: linear-gradient(135deg, #1890ff 0%, #40a9ff 100%);
       border: none;
       box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+      color: #ffffff !important;
+      
+      span {
+        color: #ffffff !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      
+      .el-icon {
+        color: #ffffff !important;
+      }
       
       &:hover {
         background: linear-gradient(135deg, #40a9ff 0%, #69c0ff 100%);
         box-shadow: 0 6px 20px rgba(24, 144, 255, 0.4);
+        color: #ffffff !important;
+        
+        span {
+          color: #ffffff !important;
+        }
+        
+        .el-icon {
+          color: #ffffff !important;
+        }
       }
     }
     
@@ -5389,16 +5272,30 @@ onMounted(() => {
       background: linear-gradient(135deg, #52c41a 0%, #73d13d 100%);
       border: none;
       box-shadow: 0 4px 12px rgba(82, 196, 26, 0.3);
+      color: #ffffff !important;
+      
+      span {
+        color: #ffffff !important;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+      
+      .el-icon {
+        color: #ffffff !important;
+      }
       
       &:hover {
         background: linear-gradient(135deg, #73d13d 0%, #95de64 100%);
         box-shadow: 0 6px 20px rgba(82, 196, 26, 0.4);
+        color: #ffffff !important;
+        
+        span {
+          color: #ffffff !important;
+        }
+        
+        .el-icon {
+          color: #ffffff !important;
+        }
       }
-    }
-    
-    .el-icon {
-      margin-right: 8px;
-      font-size: 16px;
     }
   }
 }
@@ -5553,4 +5450,150 @@ onMounted(() => {
     border-top: 2px solid rgba(102, 126, 234, 0.08);
   }
 }
+
+/* 优化按钮文字可读性 */
+.el-button {
+  font-weight: 600 !important;
+  letter-spacing: 0.5px !important;
+  
+  /* 确保文字颜色足够清晰 */
+  &.el-button--primary {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15) !important;
+  }
+  
+  &.el-button--info {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15) !important;
+  }
+  
+  &.el-button--success {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15) !important;
+  }
+  
+  &.el-button--warning {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15) !important;
+  }
+  
+  &.el-button--danger {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15) !important;
+  }
+}
+
+/* 特别优化模型卡片中的按钮 */
+.model-card .el-button {
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  
+  &.el-button--primary,
+  &.el-button--info {
+    color: #ffffff !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+  }
+}
+
+/* 优化头部操作按钮 */
+.header-actions .el-button {
+  font-weight: 600 !important;
+  font-size: 15px !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+  padding: 12px 24px !important;
+  
+  .el-icon {
+    font-weight: bold !important;
+  }
+}
 </style>
+
+
+/* 🔥 强力优化按钮文字可读性 - 最高优先级 */
+:deep(.el-button) {
+  font-weight: 700 !important;
+  letter-spacing: 1px !important;
+  
+  /* 强制所有按钮文字为白色并添加多层阴影 */
+  span {
+    color: #ffffff !important;
+    text-shadow: 
+      0 1px 2px rgba(0, 0, 0, 0.8),
+      0 2px 4px rgba(0, 0, 0, 0.6),
+      0 3px 8px rgba(0, 0, 0, 0.4),
+      0 0 2px rgba(0, 0, 0, 1) !important;
+    font-weight: 700 !important;
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+  }
+  
+  /* 图标也要清晰可见 */
+  .el-icon {
+    color: #ffffff !important;
+    filter: 
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))
+      drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)) !important;
+  }
+}
+
+/* 🎯 特别优化头部"添加模型"按钮 */
+.header-actions :deep(.el-button--primary) {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  border: none !important;
+  
+  span {
+    color: #ffffff !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    text-shadow: 
+      0 2px 4px rgba(0, 0, 0, 0.9),
+      0 3px 8px rgba(0, 0, 0, 0.7),
+      0 4px 12px rgba(0, 0, 0, 0.5),
+      0 0 3px rgba(0, 0, 0, 1) !important;
+  }
+  
+  .el-icon {
+    font-size: 18px !important;
+    filter: 
+      drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9))
+      drop-shadow(0 3px 8px rgba(0, 0, 0, 0.7)) !important;
+  }
+}
+
+/* 🎯 特别优化模型卡片中的"编辑"按钮 */
+.model-card :deep(.el-button--info) {
+  span {
+    color: #ffffff !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    text-shadow: 
+      0 2px 4px rgba(0, 0, 0, 0.9),
+      0 3px 8px rgba(0, 0, 0, 0.7),
+      0 4px 12px rgba(0, 0, 0, 0.5),
+      0 0 3px rgba(0, 0, 0, 1) !important;
+  }
+}
+
+/* 🎯 优化所有紫色/蓝色按钮的对比度 */
+:deep(.el-button--primary),
+:deep(.el-button--info) {
+  position: relative !important;
+  
+  &::before {
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    background: rgba(0, 0, 0, 0.15) !important;
+    border-radius: inherit !important;
+    pointer-events: none !important;
+  }
+  
+  span {
+    position: relative !important;
+    z-index: 1 !important;
+  }
+}

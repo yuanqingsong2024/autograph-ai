@@ -1,5 +1,22 @@
 /* 全局样式文件 */
 
+/* 导入统一排版系统 - 最高优先级 */
+@import "./typography-system.css";
+
+/* 导入主题样式文件 */
+@import "./light-theme-text-optimization.css";
+@import "./settings-light-theme.css";
+@import "./dark-theme-global.css";
+@import "./publishing-dark-theme.css";
+@import "./publishing-dark-theme-force.css";
+@import "./dark-theme-text-optimization.css";
+@import "./pages-dark-theme-fix.css";
+@import "./page-header-dark-theme.css";
+@import "./settings-dark-theme.css";
+@import "./sidebar-enhancement.css";
+@import "./quick-action-fab.css";
+@import "./page-layout-fix.css";
+
 /* 重置样式 */
 * {
   box-sizing: border-box;
@@ -1195,16 +1212,39 @@ html, body {
   right: 24px;
 }
 
+/* 美化关闭按钮容器 */
+.el-dialog__headerbtn {
+  width: 36px;
+  height: 36px;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.el-dialog__headerbtn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.05);
+}
+
+/* 美化关闭图标 */
 .el-dialog__headerbtn .el-dialog__close {
   color: #ffffff;
-  font-size: 1.25rem;
-  opacity: 0.8;
-  transition: all 0.3s ease;
+  font-size: 20px;
+  font-weight: 500;
+  opacity: 0.9;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .el-dialog__headerbtn:hover .el-dialog__close {
   opacity: 1;
   transform: rotate(90deg);
+  color: #ffffff;
 }
 
 /* 对话框主体 */

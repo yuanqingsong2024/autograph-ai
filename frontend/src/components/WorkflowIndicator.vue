@@ -7,17 +7,17 @@
         刷新状态
       </el-button>
     </div>
-    
+
     <div class="workflow-steps">
-      <div 
-        v-for="(step, index) in steps" 
+      <div
+        v-for="(step, index) in steps"
         :key="step.id"
         class="workflow-step"
-        :class="{ 
-          'active': step.status === 'active',
-          'completed': step.status === 'completed',
-          'pending': step.status === 'pending',
-          'error': step.status === 'error'
+        :class="{
+          active: step.status === 'active',
+          completed: step.status === 'completed',
+          pending: step.status === 'pending',
+          error: step.status === 'error',
         }"
       >
         <!-- 步骤图标 -->
@@ -33,10 +33,10 @@
           </el-icon>
           <span v-else class="step-number">{{ index + 1 }}</span>
         </div>
-        
+
         <!-- 连接线 -->
         <div v-if="index < steps.length - 1" class="step-connector"></div>
-        
+
         <!-- 步骤内容 -->
         <div class="step-content">
           <div class="step-title">{{ step.title }}</div>
@@ -48,12 +48,12 @@
             最后更新: {{ formatTime(step.lastUpdate) }}
           </div>
         </div>
-        
+
         <!-- 步骤操作 -->
         <div class="step-actions">
-          <el-button 
+          <el-button
             v-if="step.actionButton"
-            size="small" 
+            size="small"
             :type="step.actionButton.type"
             @click="handleStepAction(step)"
           >
@@ -62,7 +62,7 @@
         </div>
       </div>
     </div>
-    
+
     <!-- 整体统计 -->
     <div class="workflow-stats">
       <div class="stat-item">
@@ -86,162 +86,164 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Check, Close, Loading, Refresh } from '@element-plus/icons-vue'
-import { formatDate } from '@/utils'
-import api from '@/api'
+import { ref, reactive, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
+import { Check, Close, Loading, Refresh } from "@element-plus/icons-vue";
+import { formatDate } from "@/utils";
+import api from "@/api";
 
 // 路由实例
-const router = useRouter()
+const router = useRouter();
 
 // 响应式数据
-const loading = ref(false)
-const totalDataCount = ref(0)
-const totalGeneratedContent = ref(0)
-const totalPublishedContent = ref(0)
+const loading = ref(false);
+const totalDataCount = ref(0);
+const totalGeneratedContent = ref(0);
+const totalPublishedContent = ref(0);
 
 // 工作流程步骤
 const steps = reactive([
   {
-    id: 'data_collection',
-    title: '数据采集',
-    description: '收集和整理原始数据',
-    status: 'pending',
+    id: "data_collection",
+    title: "数据采集",
+    description: "收集和整理原始数据",
+    status: "pending",
     count: 0,
     lastUpdate: null,
     actionButton: {
-      text: '去采集',
-      type: 'primary',
-      route: '/data-collection'
-    }
+      text: "去采集",
+      type: "primary",
+      route: "/data-collection",
+    },
   },
   {
-    id: 'ai_generation',
-    title: 'AI内容生成',
-    description: '基于采集数据生成内容',
-    status: 'pending',
+    id: "ai_generation",
+    title: "AI内容生成",
+    description: "基于采集数据生成内容",
+    status: "pending",
     count: 0,
     lastUpdate: null,
     actionButton: {
-      text: '去生成',
-      type: 'success',
-      route: '/ai-generation'
-    }
+      text: "去生成",
+      type: "success",
+      route: "/ai-generation",
+    },
   },
   {
-    id: 'content_publishing',
-    title: '内容发布',
-    description: '将生成的内容发布到各平台',
-    status: 'pending',
+    id: "content_publishing",
+    title: "内容发布",
+    description: "将生成的内容发布到各平台",
+    status: "pending",
     count: 0,
     lastUpdate: null,
     actionButton: {
-      text: '去发布',
-      type: 'warning',
-      route: '/publishing'
-    }
-  }
-])
+      text: "去发布",
+      type: "warning",
+      route: "/publishing",
+    },
+  },
+]);
 
 // 计算属性
 const successRate = computed(() => {
-  if (totalGeneratedContent.value === 0) return 0
-  return Math.round((totalPublishedContent.value / totalGeneratedContent.value) * 100)
-})
+  if (totalGeneratedContent.value === 0) return 0;
+  return Math.round(
+    (totalPublishedContent.value / totalGeneratedContent.value) * 100,
+  );
+});
 
 // 方法
 const refreshWorkflow = async () => {
   try {
-    loading.value = true
-    
+    loading.value = true;
+
     // 获取数据采集统计
     try {
-      const dataResponse = await api.dataCollection.getStats()
-      const dataStats = dataResponse.data || {}
-      
-      steps[0].count = dataStats.totalCount || 0
-      steps[0].lastUpdate = dataStats.lastUpdate
-      steps[0].status = dataStats.totalCount > 0 ? 'completed' : 'pending'
-      
-      totalDataCount.value = dataStats.totalCount || 0
+      const dataResponse = await api.dataCollection.getStats();
+      const dataStats = dataResponse.data || {};
+
+      steps[0].count = dataStats.totalCount || 0;
+      steps[0].lastUpdate = dataStats.lastUpdate;
+      steps[0].status = dataStats.totalCount > 0 ? "completed" : "pending";
+
+      totalDataCount.value = dataStats.totalCount || 0;
     } catch (error) {
-      console.warn('获取数据采集统计失败:', error)
-      steps[0].status = 'error'
+      console.warn("获取数据采集统计失败:", error);
+      steps[0].status = "error";
     }
-    
+
     // 获取AI生成统计
     try {
-      const aiResponse = await api.aiGeneration.getStats()
-      const aiStats = aiResponse.data || {}
-      
-      steps[1].count = aiStats.totalCount || 0
-      steps[1].lastUpdate = aiStats.lastUpdate
-      steps[1].status = aiStats.totalCount > 0 ? 'completed' : 'pending'
-      
-      totalGeneratedContent.value = aiStats.totalCount || 0
+      const aiResponse = await api.aiGeneration.getStats();
+      const aiStats = aiResponse.data || {};
+
+      steps[1].count = aiStats.totalCount || 0;
+      steps[1].lastUpdate = aiStats.lastUpdate;
+      steps[1].status = aiStats.totalCount > 0 ? "completed" : "pending";
+
+      totalGeneratedContent.value = aiStats.totalCount || 0;
     } catch (error) {
-      console.warn('获取AI生成统计失败:', error)
-      steps[1].status = 'error'
+      console.warn("获取AI生成统计失败:", error);
+      steps[1].status = "error";
     }
-    
+
     // 获取发布统计
     try {
-      const publishResponse = await api.publishing.getStats()
-      const publishStats = publishResponse.data || {}
-      
-      steps[2].count = publishStats.totalPublished || 0
-      steps[2].lastUpdate = publishStats.lastUpdate
-      steps[2].status = publishStats.totalPublished > 0 ? 'completed' : 'pending'
-      
-      totalPublishedContent.value = publishStats.totalPublished || 0
+      const publishResponse = await api.publishing.getStats();
+      const publishStats = publishResponse.data || {};
+
+      steps[2].count = publishStats.totalPublished || 0;
+      steps[2].lastUpdate = publishStats.lastUpdate;
+      steps[2].status =
+        publishStats.totalPublished > 0 ? "completed" : "pending";
+
+      totalPublishedContent.value = publishStats.totalPublished || 0;
     } catch (error) {
-      console.warn('获取发布统计失败:', error)
-      steps[2].status = 'error'
+      console.warn("获取发布统计失败:", error);
+      steps[2].status = "error";
     }
-    
-    ElMessage.success('工作流程状态已更新')
-    
+
+    ElMessage.success("工作流程状态已更新");
   } catch (error) {
-    console.error('刷新工作流程失败:', error)
-    ElMessage.error('刷新工作流程失败')
+    console.error("刷新工作流程失败:", error);
+    ElMessage.error("刷新工作流程失败");
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 const handleStepAction = (step) => {
-  console.log('WorkflowIndicator - 点击步骤按钮:', step)
-  console.log('WorkflowIndicator - router对象:', router)
-  
+  console.log("WorkflowIndicator - 点击步骤按钮:", step);
+  console.log("WorkflowIndicator - router对象:", router);
+
   if (step.actionButton?.route) {
-    console.log('WorkflowIndicator - 准备导航到:', step.actionButton.route)
+    console.log("WorkflowIndicator - 准备导航到:", step.actionButton.route);
     try {
-      router.push(step.actionButton.route)
-      console.log('WorkflowIndicator - 导航成功')
+      router.push(step.actionButton.route);
+      console.log("WorkflowIndicator - 导航成功");
     } catch (error) {
-      console.error('WorkflowIndicator - 导航失败:', error)
+      console.error("WorkflowIndicator - 导航失败:", error);
     }
   } else {
-    console.warn('WorkflowIndicator - 没有找到路由信息')
+    console.warn("WorkflowIndicator - 没有找到路由信息");
   }
-}
+};
 
 const formatTime = (timestamp) => {
-  if (!timestamp) return '暂无'
-  return formatDate(timestamp)
-}
+  if (!timestamp) return "暂无";
+  return formatDate(timestamp);
+};
 
 // 生命周期
 onMounted(() => {
-  refreshWorkflow()
-})
+  refreshWorkflow();
+});
 
 // 暴露方法给父组件
 defineExpose({
-  refreshWorkflow
-})
+  refreshWorkflow,
+});
 </script>
 
 <style scoped>
@@ -408,29 +410,29 @@ defineExpose({
   .workflow-indicator {
     padding: 15px;
   }
-  
+
   .workflow-header {
     flex-direction: column;
     gap: 10px;
     align-items: flex-start;
   }
-  
+
   .workflow-step {
     gap: 10px;
   }
-  
+
   .step-icon {
     width: 28px;
     height: 28px;
     font-size: 12px;
   }
-  
+
   .step-connector {
     left: 13px;
     top: 28px;
     height: 35px;
   }
-  
+
   .workflow-stats {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;

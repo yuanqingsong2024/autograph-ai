@@ -1,0 +1,164 @@
+/* Publishing 页面深色主题 - 强制覆盖样式 */
+
+/* 使用更高的优先级选择器 */
+html.dark body .publishing .el-input__wrapper,
+html.dark body .publishing-page .el-input__wrapper,
+html.dark .publishing .el-input__wrapper,
+html.dark .publishing-page .el-input__wrapper {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+  box-shadow: none !important;
+}
+
+html.dark body .publishing .el-input__wrapper:hover,
+html.dark body .publishing-page .el-input__wrapper:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+html.dark body .publishing .el-input__wrapper.is-focus,
+html.dark body .publishing-page .el-input__wrapper.is-focus {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2) !important;
+}
+
+html.dark body .publishing .el-input__inner,
+html.dark body .publishing-page .el-input__inner {
+  color: #f3f4f6 !important;
+}
+
+html.dark body .publishing .el-input__inner::placeholder,
+html.dark body .publishing-page .el-input__inner::placeholder {
+  color: #6b7280 !important;
+}
+
+/* Select 下拉框 */
+html.dark body .publishing .el-select__wrapper,
+html.dark body .publishing-page .el-select__wrapper {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+  box-shadow: none !important;
+}
+
+html.dark body .publishing .el-select__wrapper:hover,
+html.dark body .publishing-page .el-select__wrapper:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+html.dark body .publishing .el-select__wrapper.is-focused,
+html.dark body .publishing-page .el-select__wrapper.is-focused {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2) !important;
+}
+
+/* Textarea */
+html.dark body .publishing .el-textarea__inner,
+html.dark body .publishing-page .el-textarea__inner {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark body .publishing .el-textarea__inner:hover,
+html.dark body .publishing-page .el-textarea__inner:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+html.dark body .publishing .el-textarea__inner:focus,
+html.dark body .publishing-page .el-textarea__inner:focus {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2) !important;
+}
+
+/* 卡片 */
+html.dark body .publishing .el-card,
+html.dark body .publishing-page .el-card {
+  background: #1f2937 !important;
+  border-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+html.dark body .publishing .el-card__header,
+html.dark body .publishing-page .el-card__header {
+  background: rgba(31, 41, 55, 0.5) !important;
+  border-bottom-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+/* 表格 */
+html.dark body .publishing .el-table,
+html.dark body .publishing-page .el-table {
+  background: #1f2937 !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark body .publishing .el-table th.el-table__cell,
+html.dark body .publishing-page .el-table th.el-table__cell {
+  background: #111827 !important;
+  color: #d1d5db !important;
+  border-bottom-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+html.dark body .publishing .el-table tr,
+html.dark body .publishing-page .el-table tr {
+  background: #1f2937 !important;
+}
+
+html.dark body .publishing .el-table tr:hover > td,
+html.dark body .publishing-page .el-table tr:hover > td {
+  background: rgba(31, 41, 55, 0.8) !important;
+}
+
+html.dark body .publishing .el-table td.el-table__cell,
+html.dark body .publishing-page .el-table td.el-table__cell {
+  border-bottom-color: rgba(75, 85, 99, 0.2) !important;
+  color: #e5e7eb !important;
+}
+
+
+/* 按钮深色主题 - 强制覆盖 */
+html.dark body .publishing .el-button,
+html.dark body .publishing-page .el-button {
+  border-color: rgba(75, 85, 99, 0.5) !important;
+}
+
+html.dark body .publishing .el-button--default,
+html.dark body .publishing-page .el-button--default {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark body .publishing .el-button--default:hover,
+html.dark body .publishing-page .el-button--default:hover {
+  background: #4b5563 !important;
+  border-color: #6b7280 !important;
+  color: #f9fafb !important;
+}
+
+html.dark body .publishing .el-button--primary,
+html.dark body .publishing-page .el-button--primary {
+  background: #8b5cf6 !important;
+  border-color: #8b5cf6 !important;
+  color: #ffffff !important;
+}
+
+html.dark body .publishing .el-button--primary:hover,
+html.dark body .publishing-page .el-button--primary:hover {
+  background: #7c3aed !important;
+  border-color: #7c3aed !important;
+}
+
+html.dark body .publishing .el-button .el-icon,
+html.dark body .publishing-page .el-button .el-icon {
+  color: inherit !important;
+}
+
+/* 文本按钮 */
+html.dark body .publishing .el-button--text,
+html.dark body .publishing-page .el-button--text {
+  color: #93c5fd !important;
+}
+
+html.dark body .publishing .el-button--text:hover,
+html.dark body .publishing-page .el-button--text:hover {
+  color: #bfdbfe !important;
+  background: rgba(147, 197, 253, 0.1) !important;
+}

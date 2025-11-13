@@ -3,14 +3,10 @@
     <!-- Logo区域 -->
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
-        <img 
-          src="/logo2.png" 
-          alt="Autograph.ai" 
-          class="sidebar-logo-img"
-        >
+        <img src="/logo2.png" alt="Autograph.ai" class="sidebar-logo-img" />
       </router-link>
     </div>
-    
+
     <!-- 导航菜单 -->
     <el-scrollbar class="sidebar-scrollbar">
       <el-menu
@@ -27,25 +23,25 @@
           <el-icon><Odometer /></el-icon>
           <template #title>仪表盘</template>
         </el-menu-item>
-        
+
         <!-- 数据采集 -->
         <el-menu-item index="/data-collection">
           <el-icon><Collection /></el-icon>
           <template #title>数据采集</template>
         </el-menu-item>
-        
+
         <!-- AI生成 -->
         <el-menu-item index="/ai-generation">
           <el-icon><MagicStick /></el-icon>
           <template #title>AI生成</template>
         </el-menu-item>
-        
+
         <!-- 内容发布 -->
         <el-menu-item index="/publishing">
           <el-icon><Share /></el-icon>
           <template #title>内容发布</template>
         </el-menu-item>
-        
+
         <!-- 系统设置 -->
         <el-menu-item index="/settings">
           <el-icon><Setting /></el-icon>
@@ -53,54 +49,57 @@
         </el-menu-item>
       </el-menu>
     </el-scrollbar>
-    
+
     <!-- 底部信息 -->
     <div v-if="appStore.sidebar.opened" class="sidebar-footer">
       <div class="version-info">
-        <span class="version">v{{ appStore.systemInfo.version }}</span>
+        <div class="version-container">
+          <span class="version-label">Version</span>
+          <span class="version-number">{{ appStore.systemInfo.version }}</span>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { useAppStore } from '@/stores/app'
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+import { useAppStore } from "@/stores/app";
 import {
   Odometer,
   Collection,
   MagicStick,
   Share,
-  Setting
-} from '@element-plus/icons-vue'
+  Setting,
+} from "@element-plus/icons-vue";
 
-const route = useRoute()
-const appStore = useAppStore()
+const route = useRoute();
+const appStore = useAppStore();
 
 // 当前激活的菜单项
 const activeMenu = computed(() => {
-  const { path } = route
-  
+  const { path } = route;
+
   // 处理子路由的情况
-  if (path.startsWith('/data-collection')) {
-    return path
+  if (path.startsWith("/data-collection")) {
+    return path;
   }
-  if (path.startsWith('/ai-generation')) {
-    return path
+  if (path.startsWith("/ai-generation")) {
+    return path;
   }
-  if (path.startsWith('/publishing')) {
-    return path
+  if (path.startsWith("/publishing")) {
+    return path;
   }
-  if (path.startsWith('/settings')) {
-    return path
+  if (path.startsWith("/settings")) {
+    return path;
   }
-  if (path.startsWith('/help')) {
-    return path
+  if (path.startsWith("/help")) {
+    return path;
   }
-  
-  return path
-})
+
+  return path;
+});
 </script>
 
 <style lang="scss" scoped>
@@ -111,9 +110,13 @@ const activeMenu = computed(() => {
   flex-direction: column;
   overflow: hidden;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
-  
+
   .dark & {
-    background: linear-gradient(135deg, rgba(31, 41, 55, 0.95) 0%, rgba(17, 24, 39, 0.95) 100%);
+    background: linear-gradient(
+      135deg,
+      rgba(31, 41, 55, 0.95) 0%,
+      rgba(17, 24, 39, 0.95) 100%
+    );
     box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(10px);
   }
@@ -129,9 +132,13 @@ const activeMenu = computed(() => {
   padding: 8px 0;
   position: relative;
   z-index: 999;
-  
+
   .dark & {
-    background: linear-gradient(135deg, rgba(55, 70, 95, 0.95) 0%, rgba(40, 50, 70, 0.95) 100%);
+    background: linear-gradient(
+      135deg,
+      rgba(55, 70, 95, 0.95) 0%,
+      rgba(40, 50, 70, 0.95) 100%
+    );
     border-bottom-color: rgba(102, 126, 234, 0.3);
     box-shadow: 0 2px 20px rgba(102, 126, 234, 0.15);
     backdrop-filter: blur(10px);
@@ -148,11 +155,11 @@ const activeMenu = computed(() => {
   justify-content: center;
   border-radius: 8px;
   transition: all 0.3s ease;
-  
+
   &:hover {
     background: rgba(102, 126, 234, 0.15);
     transform: scale(1.02);
-    
+
     .dark & {
       background: rgba(102, 126, 234, 0.2);
     }
@@ -166,16 +173,18 @@ const activeMenu = computed(() => {
   object-fit: contain;
   filter: brightness(1.1) contrast(1.1);
   transition: all 0.3s ease;
-  
+
   .dark & {
-    filter: brightness(1.3) contrast(1.2) drop-shadow(0 0 8px rgba(102, 126, 234, 0.3));
+    filter: brightness(1.3) contrast(1.2)
+      drop-shadow(0 0 8px rgba(102, 126, 234, 0.3));
   }
-  
+
   .sidebar-logo-link:hover & {
     filter: brightness(1.2) contrast(1.15);
-    
+
     .dark & {
-      filter: brightness(1.4) contrast(1.25) drop-shadow(0 0 12px rgba(102, 126, 234, 0.5));
+      filter: brightness(1.4) contrast(1.25)
+        drop-shadow(0 0 12px rgba(102, 126, 234, 0.5));
     }
   }
 }
@@ -190,7 +199,7 @@ const activeMenu = computed(() => {
 
 .sidebar-scrollbar {
   flex: 1;
-  
+
   :deep(.el-scrollbar__view) {
     height: 100%;
   }
@@ -199,26 +208,26 @@ const activeMenu = computed(() => {
 .sidebar-menu {
   border: none;
   background: transparent;
-  
+
   :deep(.el-menu-item) {
     color: #4b5563;
     background: transparent;
     border: none;
     margin: 4px 8px;
     border-radius: 8px;
-    
+
     &:hover {
       background: #f3f4f6;
       color: #111827;
     }
-    
+
     &.is-active {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: #fff;
       box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
-      
+
       &::before {
-        content: '';
+        content: "";
         position: absolute;
         left: 0;
         top: 50%;
@@ -229,26 +238,26 @@ const activeMenu = computed(() => {
         border-radius: 0 2px 2px 0;
       }
     }
-    
+
     .el-icon {
       color: inherit;
     }
-    
+
     .dark & {
       color: #bfcbd9;
-      
+
       &:hover {
         background: rgba(255, 255, 255, 0.1);
         color: #fff;
       }
-      
+
       &.is-active {
         background: #409eff;
         color: #fff;
       }
     }
   }
-  
+
   :deep(.el-sub-menu) {
     .el-sub-menu__title {
       color: #4b5563;
@@ -256,39 +265,39 @@ const activeMenu = computed(() => {
       border: none;
       margin: 4px 8px;
       border-radius: 8px;
-      
+
       &:hover {
         background: #f3f4f6;
         color: #111827;
       }
-      
+
       .el-icon {
         color: inherit;
       }
-      
+
       .dark & {
         color: #bfcbd9;
-        
+
         &:hover {
           background: rgba(255, 255, 255, 0.1);
           color: #fff;
         }
       }
     }
-    
+
     .el-menu {
       background: #f9fafb;
-      
+
       .dark & {
         background: #0f172a;
       }
-      
+
       .el-menu-item {
         padding-left: 50px !important;
-        
+
         &.is-active {
           background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          
+
           .dark & {
             background: #409eff;
           }
@@ -296,25 +305,25 @@ const activeMenu = computed(() => {
       }
     }
   }
-  
+
   // 折叠状态样式
   &.el-menu--collapse {
     width: 54px;
-    
+
     :deep(.el-menu-item) {
       padding: 0 !important;
       text-align: center;
-      
+
       .el-tooltip__trigger {
         padding: 0 15px;
       }
     }
-    
+
     :deep(.el-sub-menu) {
       .el-sub-menu__title {
         padding: 0 !important;
         text-align: center;
-        
+
         .el-sub-menu__icon-arrow {
           display: none;
         }
@@ -327,9 +336,13 @@ const activeMenu = computed(() => {
   padding: 15px;
   border-top: 1px solid #e5e7eb;
   background: #f8f9fa;
-  
+
   .dark & {
-    background: linear-gradient(135deg, rgba(31, 41, 55, 0.95) 0%, rgba(17, 24, 39, 0.95) 100%);
+    background: linear-gradient(
+      135deg,
+      rgba(31, 41, 55, 0.95) 0%,
+      rgba(17, 24, 39, 0.95) 100%
+    );
     border-top-color: rgba(75, 85, 99, 0.8);
     backdrop-filter: blur(10px);
   }
@@ -337,12 +350,12 @@ const activeMenu = computed(() => {
 
 .version-info {
   text-align: center;
-  
+
   .version {
     color: #6b7280;
     font-size: 12px;
     font-weight: 500;
-    
+
     .dark & {
       color: #8492a6;
     }

@@ -1,0 +1,509 @@
+/* ==================== 统一的排版系统 ==================== */
+/* 所有页面使用统一的标题和文字样式,使用柔和的颜色 */
+
+/* ==================== 浅色主题 ==================== */
+
+/* 主标题 - 深蓝灰色 */
+:not(.dark) h1 {
+  color: #1e293b;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* 二级标题 - 深灰蓝色 */
+:not(.dark) h2 {
+  color: #334155;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* 三级标题 - 中灰蓝色 */
+:not(.dark) h3 {
+  color: #475569;
+  font-weight: 600;
+}
+
+/* 四级标题 - 中灰色 */
+:not(.dark) h4 {
+  color: #64748b;
+  font-weight: 600;
+}
+
+/* 五级和六级标题 */
+:not(.dark) h5,
+:not(.dark) h6 {
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* 正文文字 - 深灰色 */
+:not(.dark) p,
+:not(.dark) span:not(.el-tag):not(.el-button):not(.el-button *),
+:not(.dark) div:not(.el-button):not([class*="icon"]):not(.el-button *) {
+  color: #475569;
+}
+
+/* 登录页面品牌文字例外 - 保持白色 */
+:not(.dark) .login-container .brand-section p,
+:not(.dark) .login-container .brand-section span {
+  color: #ffffff !important;
+}
+
+/* 确保按钮内的文字不受全局样式影响 */
+:not(.dark) .el-button span,
+:not(.dark) .el-button div,
+:not(.dark) button span,
+:not(.dark) button div {
+  color: inherit;
+}
+
+/* 次要文字 - 中灰色 */
+:not(.dark) .text-secondary,
+:not(.dark) .secondary-text,
+:not(.dark) .description {
+  color: #64748b;
+}
+
+/* 辅助文字 - 浅灰色 */
+:not(.dark) .text-muted,
+:not(.dark) .muted-text,
+:not(.dark) .hint-text {
+  color: #94a3b8;
+}
+
+/* 标签文字 - 中灰蓝色 */
+:not(.dark) label:not(.el-button):not(.el-button *),
+:not(.dark) .el-form-item__label {
+  color: #475569;
+}
+
+/* 卡片标题 - 深灰蓝色 */
+:not(.dark) .el-card__header h3,
+:not(.dark) .card-header h3,
+:not(.dark) .card-title {
+  color: #334155;
+}
+
+/* 统计数字 - 品牌紫色 */
+:not(.dark) .stats-number,
+:not(.dark) .stat-value,
+:not(.dark) .metric-value {
+  color: #6366f1;
+  font-weight: 700;
+}
+
+/* 统计标签 - 中灰色 */
+:not(.dark) .stats-label,
+:not(.dark) .stat-label {
+  color: #64748b;
+}
+
+/* 统计标题 - 深灰蓝色 */
+:not(.dark) .stats-title,
+:not(.dark) .stat-title {
+  color: #475569;
+}
+
+/* 统计详情 - 中灰色 */
+:not(.dark) .stats-detail,
+:not(.dark) .stat-detail {
+  color: #64748b;
+}
+
+
+/* ==================== 深色主题 ==================== */
+
+/* 主标题 - 浅灰白色 */
+html.dark h1 {
+  color: #f1f5f9;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* 二级标题 - 浅灰色 */
+html.dark h2 {
+  color: #e2e8f0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* 三级标题 - 中浅灰色 */
+html.dark h3 {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+/* 四级标题 - 中灰色 */
+html.dark h4 {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+/* 五级和六级标题 */
+html.dark h5,
+html.dark h6 {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+/* 正文文字 - 中浅灰色 */
+html.dark p,
+html.dark span:not(.el-tag):not(.el-button),
+html.dark div:not(.el-button):not([class*="icon"]) {
+  color: #cbd5e1;
+}
+
+/* 次要文字 - 中灰色 */
+html.dark .text-secondary,
+html.dark .secondary-text,
+html.dark .description {
+  color: #94a3b8;
+}
+
+/* 辅助文字 - 深灰色 */
+html.dark .text-muted,
+html.dark .muted-text,
+html.dark .hint-text {
+  color: #64748b;
+}
+
+/* 标签文字 - 中浅灰色 */
+html.dark label,
+html.dark .el-form-item__label {
+  color: #cbd5e1;
+}
+
+/* 卡片标题 - 浅灰色 */
+html.dark .el-card__header h3,
+html.dark .card-header h3,
+html.dark .card-title {
+  color: #e2e8f0;
+}
+
+/* 统计数字 - 品牌紫色(亮色) */
+html.dark .stats-number,
+html.dark .stat-value,
+html.dark .metric-value {
+  color: #818cf8;
+  font-weight: 700;
+}
+
+/* 统计标签 - 中灰色 */
+html.dark .stats-label,
+html.dark .stat-label {
+  color: #94a3b8;
+}
+
+/* 统计标题 - 中浅灰色 */
+html.dark .stats-title,
+html.dark .stat-title {
+  color: #cbd5e1;
+}
+
+/* 统计详情 - 中灰色 */
+html.dark .stats-detail,
+html.dark .stat-detail {
+  color: #94a3b8;
+}
+
+
+/* ==================== 页面标题区域例外 ==================== */
+/* 页面标题区域保持白色文字(因为有渐变背景) */
+
+:not(.dark) .page-header h1,
+:not(.dark) .page-header-compact h1,
+:not(.dark) .page-header .header-title,
+:not(.dark) .page-header-compact .header-title-compact {
+  color: #ffffff !important;
+}
+
+:not(.dark) .page-header p,
+:not(.dark) .page-header-compact p,
+:not(.dark) .page-header .header-subtitle,
+:not(.dark) .page-header-compact .header-subtitle-compact {
+  color: #f0f0f0 !important;
+}
+
+html.dark .page-header h1,
+html.dark .page-header-compact h1,
+html.dark .page-header .header-title,
+html.dark .page-header-compact .header-title-compact {
+  color: #ffffff !important;
+}
+
+html.dark .page-header p,
+html.dark .page-header-compact p,
+html.dark .page-header .header-subtitle,
+html.dark .page-header-compact .header-subtitle-compact {
+  color: #f0f0f0 !important;
+}
+
+
+/* ==================== 链接颜色 ==================== */
+
+/* 浅色主题链接 - 品牌紫色 */
+:not(.dark) a {
+  color: #6366f1;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+:not(.dark) a:hover {
+  color: #4f46e5;
+}
+
+/* 深色主题链接 - 亮紫色 */
+html.dark a {
+  color: #818cf8;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+html.dark a:hover {
+  color: #a5b4fc;
+}
+
+
+/* ==================== 强调和高亮 ==================== */
+
+/* 浅色主题 */
+:not(.dark) strong,
+:not(.dark) b {
+  color: #334155;
+  font-weight: 600;
+}
+
+:not(.dark) em,
+:not(.dark) i {
+  color: #475569;
+}
+
+:not(.dark) mark {
+  background-color: #fef3c7;
+  color: #92400e;
+  padding: 0.125em 0.25em;
+  border-radius: 0.25em;
+}
+
+/* 深色主题 */
+html.dark strong,
+html.dark b {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+html.dark em,
+html.dark i {
+  color: #cbd5e1;
+}
+
+html.dark mark {
+  background-color: #451a03;
+  color: #fef3c7;
+  padding: 0.125em 0.25em;
+  border-radius: 0.25em;
+}
+
+
+/* ==================== 代码和引用 ==================== */
+
+/* 浅色主题 */
+:not(.dark) code {
+  background-color: #f1f5f9;
+  color: #6366f1;
+  padding: 0.125em 0.375em;
+  border-radius: 0.25em;
+  font-size: 0.875em;
+}
+
+:not(.dark) pre {
+  background-color: #f1f5f9;
+  color: #475569;
+  padding: 1em;
+  border-radius: 0.5em;
+  overflow-x: auto;
+}
+
+:not(.dark) blockquote {
+  border-left: 4px solid #6366f1;
+  padding-left: 1em;
+  color: #64748b;
+  font-style: italic;
+}
+
+/* 深色主题 */
+html.dark code {
+  background-color: #1e293b;
+  color: #818cf8;
+  padding: 0.125em 0.375em;
+  border-radius: 0.25em;
+  font-size: 0.875em;
+}
+
+html.dark pre {
+  background-color: #1e293b;
+  color: #cbd5e1;
+  padding: 1em;
+  border-radius: 0.5em;
+  overflow-x: auto;
+}
+
+html.dark blockquote {
+  border-left: 4px solid #818cf8;
+  padding-left: 1em;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+
+/* ==================== 列表样式 ==================== */
+
+/* 浅色主题 */
+:not(.dark) ul,
+:not(.dark) ol {
+  color: #475569;
+}
+
+:not(.dark) li {
+  color: #475569;
+}
+
+/* 深色主题 */
+html.dark ul,
+html.dark ol {
+  color: #cbd5e1;
+}
+
+html.dark li {
+  color: #cbd5e1;
+}
+
+
+/* ==================== 表格文字 ==================== */
+
+/* 浅色主题 */
+:not(.dark) table {
+  color: #475569;
+}
+
+:not(.dark) th {
+  color: #334155;
+  font-weight: 600;
+}
+
+:not(.dark) td {
+  color: #475569;
+}
+
+/* 深色主题 */
+html.dark table {
+  color: #cbd5e1;
+}
+
+html.dark th {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+html.dark td {
+  color: #cbd5e1;
+}
+
+
+/* ==================== 强制覆盖Vue scoped样式 ==================== */
+/* 针对带data-v属性的标题标签 - 最高优先级 */
+
+/* 浅色主题 - 针对所有可能的scoped样式 */
+:not(.dark) h1[data-v-7f773d42],
+:not(.dark) h2[data-v-7f773d42],
+:not(.dark) h3[data-v-7f773d42],
+:not(.dark) h4[data-v-7f773d42],
+:not(.dark) h5[data-v-7f773d42],
+:not(.dark) h6[data-v-7f773d42] {
+  color: #475569 !important;
+}
+
+/* 深色主题 - 针对所有可能的scoped样式 */
+html.dark h1[data-v-7f773d42],
+html.dark h2[data-v-7f773d42],
+html.dark h3[data-v-7f773d42],
+html.dark h4[data-v-7f773d42],
+html.dark h5[data-v-7f773d42],
+html.dark h6[data-v-7f773d42] {
+  color: #cbd5e1 !important;
+}
+
+/* 覆盖任何带有:not()选择器的通用标题样式 */
+:not(.dark) h1:not(.page-header *):not(.page-header-compact *),
+:not(.dark) h2:not(.page-header *):not(.page-header-compact *),
+:not(.dark) h3:not(.page-header *):not(.page-header-compact *),
+:not(.dark) h4:not(.page-header *):not(.page-header-compact *),
+:not(.dark) h5:not(.page-header *):not(.page-header-compact *),
+:not(.dark) h6:not(.page-header *):not(.page-header-compact *) {
+  color: #475569 !important;
+}
+
+html.dark h1:not(.page-header *):not(.page-header-compact *),
+html.dark h2:not(.page-header *):not(.page-header-compact *),
+html.dark h3:not(.page-header *):not(.page-header-compact *),
+html.dark h4:not(.page-header *):not(.page-header-compact *),
+html.dark h5:not(.page-header *):not(.page-header-compact *),
+html.dark h6:not(.page-header *):not(.page-header-compact *) {
+  color: #cbd5e1 !important;
+}
+
+/* 通用强制覆盖 - 针对容器内的标题 */
+:not(.dark) [data-v-7f773d42] h3,
+:not(.dark) .chart-card h3,
+:not(.dark) .trend-card h3,
+:not(.dark) .data-card h3 {
+  color: #475569 !important;
+}
+
+html.dark [data-v-7f773d42] h3,
+html.dark .chart-card h3,
+html.dark .trend-card h3,
+html.dark .data-card h3 {
+  color: #cbd5e1 !important;
+}
+
+/* 最强制的覆盖 - 使用属性选择器和:is()伪类 */
+:not(.dark) *[data-v-7f773d42]:is(h1, h2, h3, h4, h5, h6) {
+  color: #475569 !important;
+}
+
+html.dark *[data-v-7f773d42]:is(h1, h2, h3, h4, h5, h6) {
+  color: #cbd5e1 !important;
+}
+
+/* 针对Dashboard页面的特定卡片 */
+:not(.dark) .dashboard-container h3,
+:not(.dark) .el-card h3 {
+  color: #475569 !important;
+}
+
+html.dark .dashboard-container h3,
+html.dark .el-card h3 {
+  color: #cbd5e1 !important;
+}
+
+/* ==================== 覆盖带有stats-overview排除的通用标题样式 ==================== */
+/* 这个规则用于覆盖任何使用:not(.stats-overview *)的选择器 */
+
+:not(.dark) h1:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+:not(.dark) h2:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+:not(.dark) h3:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+:not(.dark) h4:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+:not(.dark) h5:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+:not(.dark) h6:not(.page-header *):not(.page-header-compact *):not(.stats-overview *) {
+  color: #475569 !important;
+}
+
+html.dark h1:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+html.dark h2:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+html.dark h3:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+html.dark h4:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+html.dark h5:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
+html.dark h6:not(.page-header *):not(.page-header-compact *):not(.stats-overview *) {
+  color: #cbd5e1 !important;
+}

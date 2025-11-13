@@ -16,12 +16,12 @@
 // onMounted(() => {
 //   // 初始化应用
 //   appStore.initApp()
-  
+
 //   // 检查用户状态
 //   userStore.checkUserStatus()
 // })
 
-console.log('App.vue loaded - store initialization disabled')
+console.log("App.vue loaded - store initialization disabled");
 </script>
 
 <style>
@@ -31,7 +31,9 @@ console.log('App.vue loaded - store initialization disabled')
   overflow: hidden;
   background-color: var(--theme-bg-primary);
   color: var(--theme-text-primary);
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 
 /* 全局滚动条样式 - 主题适配 */

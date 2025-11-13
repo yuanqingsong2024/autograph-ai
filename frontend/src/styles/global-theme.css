@@ -109,43 +109,44 @@
 /* ==================== 深色主题 ==================== */
 [data-theme="dark"],
 .theme-dark,
-body.dark-mode {
+body.dark-mode,
+.dark {
   /* 深色主题 - 背景色 */
-  --bg-primary: #0f0f0f;        /* 主背景 - 深黑色 */
-  --bg-secondary: #1a1a1a;      /* 次级背景 */
-  --bg-tertiary: #262626;       /* 三级背景 */
-  --bg-elevated: #1f1f1f;       /* 卡片/浮层背景 */
+  --bg-primary: #0f172a;        /* 主背景 - 深黑色 */
+  --bg-secondary: #1f2937;      /* 次级背景 */
+  --bg-tertiary: #374151;       /* 三级背景 */
+  --bg-elevated: #1f2937;       /* 卡片/浮层背景 */
   --bg-overlay: rgba(0, 0, 0, 0.8);
   
   /* 新主题变量 - 深色背景 */
-  --theme-bg-primary: #0f0f0f;
-  --theme-bg-secondary: #1a1a1a;
-  --theme-bg-tertiary: #262626;
-  --theme-bg-card: #1f1f1f;
+  --theme-bg-primary: #0f172a;
+  --theme-bg-secondary: #1f2937;
+  --theme-bg-tertiary: #374151;
+  --theme-bg-card: #1f2937;
   --theme-bg-overlay: rgba(0, 0, 0, 0.8);
   
   /* 深色主题 - 文字色 (增强对比度) */
-  --text-primary: #ffffff;      /* 主文字 - 纯白 */
-  --text-secondary: #e6e6e6;    /* 次级文字 - 浅白 */
-  --text-tertiary: #cccccc;     /* 三级文字 - 中白 */
-  --text-disabled: #666666;     /* 禁用文字 */
-  --text-inverse: #1a1a1a;      /* 反色文字 */
+  --text-primary: #f3f4f6;      /* 主文字 - 浅白 */
+  --text-secondary: #e5e7eb;    /* 次级文字 - 浅白 */
+  --text-tertiary: #d1d5db;     /* 三级文字 - 中白 */
+  --text-disabled: #9ca3af;     /* 禁用文字 */
+  --text-inverse: #1f2937;      /* 反色文字 */
   
   /* 新主题变量 - 深色文字 */
-  --theme-text-primary: #ffffff;
-  --theme-text-secondary: #e6e6e6;
-  --theme-text-tertiary: #cccccc;
-  --theme-text-disabled: #666666;
-  --theme-text-inverse: #1a1a1a;
+  --theme-text-primary: #f3f4f6;
+  --theme-text-secondary: #e5e7eb;
+  --theme-text-tertiary: #d1d5db;
+  --theme-text-disabled: #9ca3af;
+  --theme-text-inverse: #1f2937;
   
   /* 深色主题 - 边框色 */
-  --border-primary: #434343;
-  --border-secondary: #303030;
+  --border-primary: #374151;
+  --border-secondary: #4b5563;
   --border-focus: #667eea;
   
   /* 新主题变量 - 深色边框 */
-  --theme-border-primary: #434343;
-  --theme-border-secondary: #303030;
+  --theme-border-primary: #374151;
+  --theme-border-secondary: #4b5563;
   
   /* 深色主题 - 渐变 */
   --gradient-card: linear-gradient(135deg, #1e293b 0%, #334155 100%);
@@ -434,142 +435,6 @@ a:hover {
 
 .animate {
   transition-property: all;
-}
-
-/* ==================== AI 生成页面特殊覆盖 ==================== */
-/* 强制 AI 生成页面始终使用浅色主题，不受全局主题影响 */
-
-.ai-generation .el-card,
-[data-theme="dark"] .ai-generation .el-card,
-.theme-dark .ai-generation .el-card,
-body.dark-mode .ai-generation .el-card {
-  background-color: #ffffff !important;
-  border-color: #e5e7eb !important;
-  color: #0f0f0f !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
-}
-
-.ai-generation .el-card__header,
-[data-theme="dark"] .ai-generation .el-card__header,
-.theme-dark .ai-generation .el-card__header,
-body.dark-mode .ai-generation .el-card__header {
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-  background-image: none !important;
-  border-bottom-color: #e5e7eb !important;
-  color: #0f0f0f !important;
-}
-
-.ai-generation .el-card__header *,
-[data-theme="dark"] .ai-generation .el-card__header *,
-.theme-dark .ai-generation .el-card__header *,
-body.dark-mode .ai-generation .el-card__header * {
-  color: #0f0f0f !important;
-}
-
-.ai-generation .el-card__body,
-[data-theme="dark"] .ai-generation .el-card__body,
-.theme-dark .ai-generation .el-card__body,
-body.dark-mode .ai-generation .el-card__body {
-  background-color: #ffffff !important;
-  color: #0f0f0f !important;
-}
-
-.ai-generation .el-table,
-[data-theme="dark"] .ai-generation .el-table,
-.theme-dark .ai-generation .el-table,
-body.dark-mode .ai-generation .el-table {
-  background-color: #ffffff !important;
-  color: #0f0f0f !important;
-  border-color: #e5e7eb !important;
-}
-
-.ai-generation .el-table th,
-[data-theme="dark"] .ai-generation .el-table th,
-.theme-dark .ai-generation .el-table th,
-body.dark-mode .ai-generation .el-table th {
-  background-color: #f9fafb !important;
-  color: #0f0f0f !important;
-  border-color: #e5e7eb !important;
-}
-
-.ai-generation .el-table td,
-[data-theme="dark"] .ai-generation .el-table td,
-.theme-dark .ai-generation .el-table td,
-body.dark-mode .ai-generation .el-table td {
-  background-color: #ffffff !important;
-  color: #0f0f0f !important;
-  border-color: #e5e7eb !important;
-}
-
-.ai-generation .el-table tr,
-[data-theme="dark"] .ai-generation .el-table tr,
-.theme-dark .ai-generation .el-table tr,
-body.dark-mode .ai-generation .el-table tr {
-  background-color: #ffffff !important;
-}
-
-.ai-generation .el-table--striped .el-table__body tr.el-table__row--striped td,
-[data-theme="dark"] .ai-generation .el-table--striped .el-table__body tr.el-table__row--striped td,
-.theme-dark .ai-generation .el-table--striped .el-table__body tr.el-table__row--striped td,
-body.dark-mode .ai-generation .el-table--striped .el-table__body tr.el-table__row--striped td {
-  background-color: #f9fafb !important;
-}
-
-.ai-generation .filter-bar,
-[data-theme="dark"] .ai-generation .filter-bar,
-.theme-dark .ai-generation .filter-bar,
-body.dark-mode .ai-generation .filter-bar {
-  background-color: #ffffff !important;
-}
-
-.ai-generation .pagination-wrapper,
-[data-theme="dark"] .ai-generation .pagination-wrapper,
-.theme-dark .ai-generation .pagination-wrapper,
-body.dark-mode .ai-generation .pagination-wrapper {
-  background-color: #ffffff !important;
-}
-
-.ai-generation .el-input__inner,
-[data-theme="dark"] .ai-generation .el-input__inner,
-.theme-dark .ai-generation .el-input__inner,
-body.dark-mode .ai-generation .el-input__inner {
-  background-color: #ffffff !important;
-  color: #0f0f0f !important;
-  border-color: #d9d9d9 !important;
-}
-
-.ai-generation .el-select .el-input__inner,
-[data-theme="dark"] .ai-generation .el-select .el-input__inner,
-.theme-dark .ai-generation .el-select .el-input__inner,
-body.dark-mode .ai-generation .el-select .el-input__inner {
-  background-color: #ffffff !important;
-  color: #0f0f0f !important;
-}
-
-.ai-generation .el-textarea__inner,
-[data-theme="dark"] .ai-generation .el-textarea__inner,
-.theme-dark .ai-generation .el-textarea__inner,
-body.dark-mode .ai-generation .el-textarea__inner {
-  background-color: #ffffff !important;
-  color: #0f0f0f !important;
-  border-color: #d9d9d9 !important;
-}
-
-/* 确保所有文本元素都是深色 */
-.ai-generation *,
-[data-theme="dark"] .ai-generation *,
-.theme-dark .ai-generation *,
-body.dark-mode .ai-generation * {
-  color: inherit;
-}
-
-.ai-generation,
-[data-theme="dark"] .ai-generation,
-.theme-dark .ai-generation,
-body.dark-mode .ai-generation {
-  background-color: #fefefe !important;
-  color: #0f0f0f !important;
 }
 
 /* ==================== 全局卡片优化 - 移除空白区域 ==================== */

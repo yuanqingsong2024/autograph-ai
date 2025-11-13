@@ -1,16 +1,16 @@
 <template>
-  <div class="app-layout" :class="{ 'mobile': appStore.isMobile }">
+  <div class="app-layout" :class="{ mobile: appStore.isMobile }">
     <!-- 侧边栏 -->
-    <div 
-      class="sidebar-container" 
+    <div
+      class="sidebar-container"
       :class="{
         'hide-sidebar': !appStore.sidebar.opened,
-        'without-animation': appStore.sidebar.withoutAnimation
+        'without-animation': appStore.sidebar.withoutAnimation,
       }"
     >
       <Sidebar />
     </div>
-    
+
     <!-- 主内容区域 -->
     <div class="main-container">
       <!-- 顶部导航 -->
@@ -19,7 +19,7 @@
         <div class="navbar-drag-overlay"></div>
         <Navbar />
       </div>
-      
+
       <!-- 内容区域 -->
       <div class="app-main">
         <router-view v-slot="{ Component, route }">
@@ -31,19 +31,19 @@
         </router-view>
       </div>
     </div>
-    
+
     <!-- 移动端遮罩 -->
-    <div 
-      v-if="appStore.isMobile && appStore.sidebar.opened" 
-      class="drawer-bg" 
+    <div
+      v-if="appStore.isMobile && appStore.sidebar.opened"
+      class="drawer-bg"
       @click="appStore.closeSidebar(false)"
     />
-    
+
     <!-- 全局加载 -->
-    <div 
-      v-if="appStore.globalLoading" 
-      class="global-loading"
+    <div
+      v-if="appStore.globalLoading"
       v-loading="true"
+      class="global-loading"
       element-loading-text="加载中..."
       element-loading-background="rgba(0, 0, 0, 0.8)"
     ></div>
@@ -51,65 +51,65 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue'
-import { useAppStore } from '@/stores/app'
-import { useUserStore } from '@/stores/user'
-import Sidebar from './components/Sidebar.vue'
-import Navbar from './components/Navbar.vue'
+import { computed, onMounted, onUnmounted } from "vue";
+import { useAppStore } from "@/stores/app";
+import { useUserStore } from "@/stores/user";
+import Sidebar from "./components/Sidebar.vue";
+import Navbar from "./components/Navbar.vue";
 
-const appStore = useAppStore()
-const userStore = useUserStore()
+const appStore = useAppStore();
+const userStore = useUserStore();
 
 // 缓存的视图组件
 const cachedViews = computed(() => {
   // 这里可以根据需要配置需要缓存的页面
-  return ['Dashboard', 'DataCollection', 'AiGeneration']
-})
+  return ["Dashboard", "DataCollection", "AiGeneration"];
+});
 
 // 处理窗口大小变化
 const handleResize = () => {
-  const rect = document.body.getBoundingClientRect()
-  const width = rect.width
-  
+  const rect = document.body.getBoundingClientRect();
+  const width = rect.width;
+
   if (width < 768) {
-    appStore.toggleDevice('mobile')
-    appStore.closeSidebar(true)
+    appStore.toggleDevice("mobile");
+    appStore.closeSidebar(true);
   } else if (width < 1024) {
-    appStore.toggleDevice('tablet')
+    appStore.toggleDevice("tablet");
   } else {
-    appStore.toggleDevice('desktop')
+    appStore.toggleDevice("desktop");
   }
-}
+};
 
 // 检查用户状态
 const checkUserStatus = async () => {
   if (userStore.isLoggedIn) {
-    await userStore.checkUserStatus()
+    await userStore.checkUserStatus();
   }
-}
+};
 
 onMounted(() => {
   // 初始化应用
-  appStore.initApp()
-  
+  appStore.initApp();
+
   // 检查用户状态
-  checkUserStatus()
-  
+  checkUserStatus();
+
   // 监听窗口大小变化
-  window.addEventListener('resize', handleResize)
-  
+  window.addEventListener("resize", handleResize);
+
   // 定期检查用户状态（每5分钟）
-  const statusCheckInterval = setInterval(checkUserStatus, 5 * 60 * 1000)
-  
+  const statusCheckInterval = setInterval(checkUserStatus, 5 * 60 * 1000);
+
   // 清理定时器
   onUnmounted(() => {
-    clearInterval(statusCheckInterval)
-  })
-})
+    clearInterval(statusCheckInterval);
+  });
+});
 
 onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
-})
+  window.removeEventListener("resize", handleResize);
+});
 </script>
 
 <style lang="scss" scoped>
@@ -118,7 +118,7 @@ onUnmounted(() => {
   height: 100vh;
   width: 100%;
   display: flex;
-  
+
   &.mobile {
     .sidebar-container {
       position: fixed;
@@ -127,12 +127,12 @@ onUnmounted(() => {
       z-index: 1001;
       height: 100vh;
       transition: transform 0.28s;
-      
+
       &.hide-sidebar {
         transform: translate3d(-210px, 0, 0);
       }
     }
-    
+
     .main-container {
       margin-left: 0;
       width: 100%;
@@ -149,11 +149,11 @@ onUnmounted(() => {
   z-index: 1001;
   overflow: hidden;
   transition: width 0.28s;
-  
+
   &.hide-sidebar {
     width: 54px;
   }
-  
+
   &.without-animation {
     transition: none;
   }
@@ -166,7 +166,9 @@ onUnmounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  transition: margin-left 0.28s, width 0.28s;
+  transition:
+    margin-left 0.28s,
+    width 0.28s;
   width: calc(100% - 210px);
   max-width: 100%;
   overflow: hidden;
@@ -200,7 +202,7 @@ onUnmounted(() => {
   transition: all 0.2s;
   pointer-events: none; /* 修改为none，避免遮挡底层按钮 */
   cursor: move;
-  
+
   &:hover {
     background: rgba(64, 158, 255, 0.4);
     box-shadow: inset 0 0 10px rgba(64, 158, 255, 0.5);
@@ -219,21 +221,21 @@ onUnmounted(() => {
   max-width: 100%;
   box-sizing: border-box;
   transition: all 0.3s ease;
-  
+
   &::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
-  
+
   &::-webkit-scrollbar-track {
     background: var(--theme-bg-secondary);
     border-radius: 3px;
   }
-  
+
   &::-webkit-scrollbar-thumb {
     background: var(--theme-border-primary);
     border-radius: 3px;
-    
+
     &:hover {
       background: var(--theme-text-tertiary);
     }
@@ -291,33 +293,30 @@ onUnmounted(() => {
 
 // 暗色主题
 
-
 .dark {
   .navbar-container {
     background: var(--theme-bg-secondary);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
     border-bottom-color: var(--theme-border-primary);
   }
-  
+
   .navbar-drag-overlay {
     background: rgba(102, 126, 234, 0.25);
-    
+
     &:hover {
       background: rgba(102, 126, 234, 0.45);
       box-shadow: inset 0 0 10px rgba(102, 126, 234, 0.6);
     }
   }
-  
+
   .app-main {
     background: var(--theme-bg-primary);
     color: var(--theme-text-primary);
   }
-  
+
   .drawer-bg {
     background: #000;
     opacity: 0.5;
   }
-  
-
 }
 </style>

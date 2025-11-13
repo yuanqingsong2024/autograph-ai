@@ -17,7 +17,6 @@ from middleware.auth_middleware import get_current_user, get_current_user_option
 security = HTTPBearer()
 
 router = APIRouter(
-    prefix="/notifications",
     tags=["notifications"],
     responses={404: {"description": "Not found"}},
 )

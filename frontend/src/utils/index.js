@@ -1,4 +1,4 @@
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from "element-plus";
 
 /**
  * 格式化日期时间
@@ -6,26 +6,26 @@ import { ElMessage, ElMessageBox } from 'element-plus'
  * @param {string} format - 格式化字符串
  * @returns {string} 格式化后的日期字符串
  */
-export function formatDate(date, format = 'YYYY-MM-DD HH:mm:ss') {
-  if (!date) return ''
-  
-  const d = new Date(date)
-  if (isNaN(d.getTime())) return ''
-  
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hours = String(d.getHours()).padStart(2, '0')
-  const minutes = String(d.getMinutes()).padStart(2, '0')
-  const seconds = String(d.getSeconds()).padStart(2, '0')
-  
+export function formatDate(date, format = "YYYY-MM-DD HH:mm:ss") {
+  if (!date) return "";
+
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  const hours = String(d.getHours()).padStart(2, "0");
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  const seconds = String(d.getSeconds()).padStart(2, "0");
+
   return format
-    .replace('YYYY', year)
-    .replace('MM', month)
-    .replace('DD', day)
-    .replace('HH', hours)
-    .replace('mm', minutes)
-    .replace('ss', seconds)
+    .replace("YYYY", year)
+    .replace("MM", month)
+    .replace("DD", day)
+    .replace("HH", hours)
+    .replace("mm", minutes)
+    .replace("ss", seconds);
 }
 
 /**
@@ -34,35 +34,35 @@ export function formatDate(date, format = 'YYYY-MM-DD HH:mm:ss') {
  * @returns {string} 相对时间字符串
  */
 export function formatRelativeTime(date) {
-  if (!date) return ''
-  
-  const d = new Date(date)
-  if (isNaN(d.getTime())) return ''
-  
-  const now = new Date()
-  const diff = now.getTime() - d.getTime()
-  
-  const minute = 60 * 1000
-  const hour = 60 * minute
-  const day = 24 * hour
-  const week = 7 * day
-  const month = 30 * day
-  const year = 365 * day
-  
+  if (!date) return "";
+
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+
+  const now = new Date();
+  const diff = now.getTime() - d.getTime();
+
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const week = 7 * day;
+  const month = 30 * day;
+  const year = 365 * day;
+
   if (diff < minute) {
-    return '刚刚'
+    return "刚刚";
   } else if (diff < hour) {
-    return `${Math.floor(diff / minute)}分钟前`
+    return `${Math.floor(diff / minute)}分钟前`;
   } else if (diff < day) {
-    return `${Math.floor(diff / hour)}小时前`
+    return `${Math.floor(diff / hour)}小时前`;
   } else if (diff < week) {
-    return `${Math.floor(diff / day)}天前`
+    return `${Math.floor(diff / day)}天前`;
   } else if (diff < month) {
-    return `${Math.floor(diff / week)}周前`
+    return `${Math.floor(diff / week)}周前`;
   } else if (diff < year) {
-    return `${Math.floor(diff / month)}个月前`
+    return `${Math.floor(diff / month)}个月前`;
   } else {
-    return `${Math.floor(diff / year)}年前`
+    return `${Math.floor(diff / year)}年前`;
   }
 }
 
@@ -73,15 +73,15 @@ export function formatRelativeTime(date) {
  * @returns {string} 格式化后的文件大小
  */
 export function formatFileSize(bytes, decimals = 2) {
-  if (bytes === 0) return '0 Bytes'
-  
-  const k = 1024
-  const dm = decimals < 0 ? 0 : decimals
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
-  
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i]
+  if (bytes === 0) return "0 Bytes";
+
+  const k = 1024;
+  const dm = decimals < 0 ? 0 : decimals;
+  const sizes = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
 }
 
 /**
@@ -91,12 +91,12 @@ export function formatFileSize(bytes, decimals = 2) {
  * @returns {string} 格式化后的数字
  */
 export function formatNumber(num, decimals = 0) {
-  if (isNaN(num)) return '0'
-  
-  return Number(num).toLocaleString('zh-CN', {
+  if (isNaN(num)) return "0";
+
+  return Number(num).toLocaleString("zh-CN", {
     minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals
-  })
+    maximumFractionDigits: decimals,
+  });
 }
 
 /**
@@ -106,9 +106,9 @@ export function formatNumber(num, decimals = 0) {
  * @returns {string} 格式化后的百分比
  */
 export function formatPercentage(num, decimals = 1) {
-  if (isNaN(num)) return '0%'
-  
-  return (Number(num) * 100).toFixed(decimals) + '%'
+  if (isNaN(num)) return "0%";
+
+  return (Number(num) * 100).toFixed(decimals) + "%";
 }
 
 /**
@@ -119,21 +119,21 @@ export function formatPercentage(num, decimals = 1) {
  * @returns {Function} 防抖后的函数
  */
 export function debounce(func, wait, immediate = false) {
-  let timeout
-  
+  let timeout;
+
   return function executedFunction(...args) {
     const later = () => {
-      timeout = null
-      if (!immediate) func(...args)
-    }
-    
-    const callNow = immediate && !timeout
-    
-    clearTimeout(timeout)
-    timeout = setTimeout(later, wait)
-    
-    if (callNow) func(...args)
-  }
+      timeout = null;
+      if (!immediate) func(...args);
+    };
+
+    const callNow = immediate && !timeout;
+
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+
+    if (callNow) func(...args);
+  };
 }
 
 /**
@@ -143,15 +143,15 @@ export function debounce(func, wait, immediate = false) {
  * @returns {Function} 节流后的函数
  */
 export function throttle(func, limit) {
-  let inThrottle
-  
-  return function(...args) {
+  let inThrottle;
+
+  return function (...args) {
     if (!inThrottle) {
-      func.apply(this, args)
-      inThrottle = true
-      setTimeout(() => inThrottle = false, limit)
+      func.apply(this, args);
+      inThrottle = true;
+      setTimeout(() => (inThrottle = false), limit);
     }
-  }
+  };
 }
 
 /**
@@ -160,17 +160,17 @@ export function throttle(func, limit) {
  * @returns {any} 拷贝后的对象
  */
 export function deepClone(obj) {
-  if (obj === null || typeof obj !== 'object') return obj
-  if (obj instanceof Date) return new Date(obj.getTime())
-  if (obj instanceof Array) return obj.map(item => deepClone(item))
-  if (typeof obj === 'object') {
-    const clonedObj = {}
+  if (obj === null || typeof obj !== "object") return obj;
+  if (obj instanceof Date) return new Date(obj.getTime());
+  if (obj instanceof Array) return obj.map((item) => deepClone(item));
+  if (typeof obj === "object") {
+    const clonedObj = {};
     for (const key in obj) {
       if (obj.hasOwnProperty(key)) {
-        clonedObj[key] = deepClone(obj[key])
+        clonedObj[key] = deepClone(obj[key]);
       }
     }
-    return clonedObj
+    return clonedObj;
   }
 }
 
@@ -180,12 +180,13 @@ export function deepClone(obj) {
  * @returns {string} 唯一ID
  */
 export function generateId(length = 8) {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-  let result = ''
+  const chars =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let result = "";
   for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length))
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
   }
-  return result
+  return result;
 }
 
 /**
@@ -194,9 +195,9 @@ export function generateId(length = 8) {
  * @returns {string} 扩展名
  */
 export function getFileExtension(filename) {
-  if (!filename) return ''
-  const lastDot = filename.lastIndexOf('.')
-  return lastDot === -1 ? '' : filename.substring(lastDot + 1).toLowerCase()
+  if (!filename) return "";
+  const lastDot = filename.lastIndexOf(".");
+  return lastDot === -1 ? "" : filename.substring(lastDot + 1).toLowerCase();
 }
 
 /**
@@ -205,8 +206,8 @@ export function getFileExtension(filename) {
  * @returns {boolean} 是否有效
  */
 export function isValidEmail(email) {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return emailRegex.test(email)
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
 }
 
 /**
@@ -216,10 +217,10 @@ export function isValidEmail(email) {
  */
 export function isValidUrl(url) {
   try {
-    new URL(url)
-    return true
+    new URL(url);
+    return true;
   } catch {
-    return false
+    return false;
   }
 }
 
@@ -229,10 +230,10 @@ export function isValidUrl(url) {
  * @returns {string} 中文日期字符串
  */
 export function formatChineseDate(date) {
-  if (!date) return ''
-  const d = new Date(date)
-  if (isNaN(d.getTime())) return ''
-  return d.toLocaleString('zh-CN')
+  if (!date) return "";
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString("zh-CN");
 }
 
 /**
@@ -241,7 +242,7 @@ export function formatChineseDate(date) {
  * @returns {string} 简短日期字符串
  */
 export function formatShortDate(date) {
-  return formatDate(date, 'YYYY-MM-DD')
+  return formatDate(date, "YYYY-MM-DD");
 }
 
 /**
@@ -250,7 +251,7 @@ export function formatShortDate(date) {
  * @returns {string} 时间字符串
  */
 export function formatTime(date) {
-  return formatDate(date, 'HH:mm:ss')
+  return formatDate(date, "HH:mm:ss");
 }
 
 /**
@@ -259,44 +260,44 @@ export function formatTime(date) {
  * @returns {string} 图标类名
  */
 export function getFileIcon(filename) {
-  const ext = getFileExtension(filename)
+  const ext = getFileExtension(filename);
   const iconMap = {
     // 图片
-    jpg: 'el-icon-picture',
-    jpeg: 'el-icon-picture',
-    png: 'el-icon-picture',
-    gif: 'el-icon-picture',
-    bmp: 'el-icon-picture',
-    svg: 'el-icon-picture',
-    
+    jpg: "el-icon-picture",
+    jpeg: "el-icon-picture",
+    png: "el-icon-picture",
+    gif: "el-icon-picture",
+    bmp: "el-icon-picture",
+    svg: "el-icon-picture",
+
     // 文档
-    doc: 'el-icon-document',
-    docx: 'el-icon-document',
-    pdf: 'el-icon-document',
-    txt: 'el-icon-document',
-    
+    doc: "el-icon-document",
+    docx: "el-icon-document",
+    pdf: "el-icon-document",
+    txt: "el-icon-document",
+
     // 表格
-    xls: 'el-icon-s-grid',
-    xlsx: 'el-icon-s-grid',
-    csv: 'el-icon-s-grid',
-    
+    xls: "el-icon-s-grid",
+    xlsx: "el-icon-s-grid",
+    csv: "el-icon-s-grid",
+
     // 压缩包
-    zip: 'el-icon-folder-opened',
-    rar: 'el-icon-folder-opened',
-    '7z': 'el-icon-folder-opened',
-    
+    zip: "el-icon-folder-opened",
+    rar: "el-icon-folder-opened",
+    "7z": "el-icon-folder-opened",
+
     // 视频
-    mp4: 'el-icon-video-play',
-    avi: 'el-icon-video-play',
-    mov: 'el-icon-video-play',
-    
+    mp4: "el-icon-video-play",
+    avi: "el-icon-video-play",
+    mov: "el-icon-video-play",
+
     // 音频
-    mp3: 'el-icon-headset',
-    wav: 'el-icon-headset',
-    flac: 'el-icon-headset'
-  }
-  
-  return iconMap[ext] || 'el-icon-document'
+    mp3: "el-icon-headset",
+    wav: "el-icon-headset",
+    flac: "el-icon-headset",
+  };
+
+  return iconMap[ext] || "el-icon-document";
 }
 
 /**
@@ -307,27 +308,27 @@ export function getFileIcon(filename) {
 export async function copyToClipboard(text) {
   try {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(text);
     } else {
       // 降级方案
-      const textArea = document.createElement('textarea')
-      textArea.value = text
-      textArea.style.position = 'fixed'
-      textArea.style.left = '-999999px'
-      textArea.style.top = '-999999px'
-      document.body.appendChild(textArea)
-      textArea.focus()
-      textArea.select()
-      document.execCommand('copy')
-      textArea.remove()
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.position = "fixed";
+      textArea.style.left = "-999999px";
+      textArea.style.top = "-999999px";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      document.execCommand("copy");
+      textArea.remove();
     }
-    
-    ElMessage.success('复制成功')
-    return true
+
+    ElMessage.success("复制成功");
+    return true;
   } catch (error) {
-    console.error('复制失败:', error)
-    ElMessage.error('复制失败')
-    return false
+    console.error("复制失败:", error);
+    ElMessage.error("复制失败");
+    return false;
   }
 }
 
@@ -338,12 +339,14 @@ export async function copyToClipboard(text) {
  * @param {string} type - 类型
  * @returns {Promise<boolean>} 用户选择
  */
-export function confirmDialog(message, title = '确认', type = 'warning') {
+export function confirmDialog(message, title = "确认", type = "warning") {
   return ElMessageBox.confirm(message, title, {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type
-  }).then(() => true).catch(() => false)
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type,
+  })
+    .then(() => true)
+    .catch(() => false);
 }
 
 /**
@@ -352,13 +355,13 @@ export function confirmDialog(message, title = '确认', type = 'warning') {
  * @param {string} filename - 文件名
  */
 export function downloadFile(url, filename) {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename || 'download'
-  link.style.display = 'none'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename || "download";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 /**
@@ -367,8 +370,8 @@ export function downloadFile(url, filename) {
  * @returns {string|null} 参数值
  */
 export function getQueryParam(name) {
-  const urlParams = new URLSearchParams(window.location.search)
-  return urlParams.get(name)
+  const urlParams = new URLSearchParams(window.location.search);
+  return urlParams.get(name);
 }
 
 /**
@@ -376,15 +379,15 @@ export function getQueryParam(name) {
  * @param {Object} params - 参数对象
  */
 export function setQueryParams(params) {
-  const url = new URL(window.location)
-  Object.keys(params).forEach(key => {
+  const url = new URL(window.location);
+  Object.keys(params).forEach((key) => {
     if (params[key] !== null && params[key] !== undefined) {
-      url.searchParams.set(key, params[key])
+      url.searchParams.set(key, params[key]);
     } else {
-      url.searchParams.delete(key)
+      url.searchParams.delete(key);
     }
-  })
-  window.history.replaceState({}, '', url)
+  });
+  window.history.replaceState({}, "", url);
 }
 
 /**
@@ -392,22 +395,22 @@ export function setQueryParams(params) {
  * @param {number} duration - 动画持续时间
  */
 export function scrollToTop(duration = 300) {
-  const start = window.pageYOffset
-  const startTime = performance.now()
-  
+  const start = window.pageYOffset;
+  const startTime = performance.now();
+
   function scroll() {
-    const now = performance.now()
-    const time = Math.min(1, (now - startTime) / duration)
-    const timeFunction = 1 - Math.pow(1 - time, 3) // easeOutCubic
-    
-    window.scroll(0, Math.ceil((1 - timeFunction) * start))
-    
+    const now = performance.now();
+    const time = Math.min(1, (now - startTime) / duration);
+    const timeFunction = 1 - Math.pow(1 - time, 3); // easeOutCubic
+
+    window.scroll(0, Math.ceil((1 - timeFunction) * start));
+
     if (time < 1) {
-      requestAnimationFrame(scroll)
+      requestAnimationFrame(scroll);
     }
   }
-  
-  requestAnimationFrame(scroll)
+
+  requestAnimationFrame(scroll);
 }
 
 /**
@@ -415,7 +418,12 @@ export function scrollToTop(duration = 300) {
  * @returns {string} 十六进制颜色值
  */
 export function getRandomColor() {
-  return '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0')
+  return (
+    "#" +
+    Math.floor(Math.random() * 16777215)
+      .toString(16)
+      .padStart(6, "0")
+  );
 }
 
 /**
@@ -423,7 +431,9 @@ export function getRandomColor() {
  * @returns {boolean} 是否为移动设备
  */
 export function isMobile() {
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent,
+  );
 }
 
 /**
@@ -431,20 +441,22 @@ export function isMobile() {
  * @returns {Object} 浏览器信息
  */
 export function getBrowserInfo() {
-  const ua = navigator.userAgent
+  const ua = navigator.userAgent;
   const browsers = {
     chrome: /Chrome/.test(ua) && /Google Inc/.test(navigator.vendor),
     firefox: /Firefox/.test(ua),
     safari: /Safari/.test(ua) && /Apple Computer/.test(navigator.vendor),
     edge: /Edg/.test(ua),
-    ie: /Trident/.test(ua)
-  }
-  
-  const browser = Object.keys(browsers).find(key => browsers[key]) || 'unknown'
-  
+    ie: /Trident/.test(ua),
+  };
+
+  const browser =
+    Object.keys(browsers).find((key) => browsers[key]) || "unknown";
+
   return {
     name: browser,
-    version: ua.match(new RegExp(browser + '\\/(\\d+\.\\d+)', 'i'))?.[1] || 'unknown',
-    userAgent: ua
-  }
+    version:
+      ua.match(new RegExp(browser + "\\/(\\d+\.\\d+)", "i"))?.[1] || "unknown",
+    userAgent: ua,
+  };
 }

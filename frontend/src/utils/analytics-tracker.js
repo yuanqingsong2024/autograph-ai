@@ -10,15 +10,15 @@ export class AnalyticsTracker {
   constructor(options = {}) {
     this.enabled = options.enabled !== false;
     this.debug = options.debug || false;
-    this.apiEndpoint = options.apiEndpoint || '/api/analytics';
+    this.apiEndpoint = options.apiEndpoint || "/api/analytics";
     this.batchSize = options.batchSize || 10;
     this.flushInterval = options.flushInterval || 30000; // 30 seconds
-    
+
     this.eventQueue = [];
     this.sessionId = this.generateSessionId();
     this.userId = options.userId || null;
     this.deviceInfo = this.getDeviceInfo();
-    
+
     this.init();
   }
 
@@ -31,11 +31,11 @@ export class AnalyticsTracker {
     }
 
     // 开始会话
-    this.trackEvent('session_start', {
+    this.trackEvent("session_start", {
       sessionId: this.sessionId,
       timestamp: Date.now(),
       userAgent: navigator.userAgent,
-      ...this.deviceInfo
+      ...this.deviceInfo,
     });
 
     // 设置定时批量发送
@@ -44,19 +44,19 @@ export class AnalyticsTracker {
     }, this.flushInterval);
 
     // 页面卸载时发送剩余事件
-    window.addEventListener('beforeunload', () => {
+    window.addEventListener("beforeunload", () => {
       this.flush(true);
     });
 
     // 页面可见性变化追踪
-    document.addEventListener('visibilitychange', () => {
-      this.trackEvent('visibility_change', {
+    document.addEventListener("visibilitychange", () => {
+      this.trackEvent("visibility_change", {
         hidden: document.hidden,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
     });
 
-    this.log('Analytics tracker initialized');
+    this.log("Analytics tracker initialized");
   }
 
   /**
@@ -76,12 +76,12 @@ export class AnalyticsTracker {
         timestamp: Date.now(),
         url: window.location.href,
         referrer: document.referrer,
-        ...this.deviceInfo
-      }
+        ...this.deviceInfo,
+      },
     };
 
     this.eventQueue.push(event);
-    this.log('Event tracked:', event);
+    this.log("Event tracked:", event);
 
     // 如果队列满了，立即发送
     if (this.eventQueue.length >= this.batchSize) {
@@ -93,10 +93,10 @@ export class AnalyticsTracker {
    * 追踪页面浏览
    */
   trackPageView(pageName, properties = {}) {
-    this.trackEvent('page_view', {
+    this.trackEvent("page_view", {
       pageName,
       title: document.title,
-      ...properties
+      ...properties,
     });
   }
 
@@ -105,11 +105,11 @@ export class AnalyticsTracker {
    */
   trackInteraction(element, action, properties = {}) {
     const elementInfo = this.getElementInfo(element);
-    
-    this.trackEvent('user_interaction', {
+
+    this.trackEvent("user_interaction", {
       action,
       element: elementInfo,
-      ...properties
+      ...properties,
     });
   }
 
@@ -117,9 +117,9 @@ export class AnalyticsTracker {
    * 追踪表单提交
    */
   trackFormSubmit(formName, formData = {}) {
-    this.trackEvent('form_submit', {
+    this.trackEvent("form_submit", {
       formName,
-      formData: this.sanitizeFormData(formData)
+      formData: this.sanitizeFormData(formData),
     });
   }
 
@@ -127,11 +127,11 @@ export class AnalyticsTracker {
    * 追踪错误
    */
   trackError(error, context = {}) {
-    this.trackEvent('error', {
+    this.trackEvent("error", {
       message: error.message,
       stack: error.stack,
       name: error.name,
-      context
+      context,
     });
   }
 
@@ -139,11 +139,11 @@ export class AnalyticsTracker {
    * 追踪性能指标
    */
   trackPerformance(metrics) {
-    this.trackEvent('performance', {
+    this.trackEvent("performance", {
       metrics: {
         ...metrics,
-        timestamp: Date.now()
-      }
+        timestamp: Date.now(),
+      },
     });
   }
 
@@ -151,10 +151,10 @@ export class AnalyticsTracker {
    * 追踪用户流程
    */
   trackUserFlow(flowName, step, properties = {}) {
-    this.trackEvent('user_flow', {
+    this.trackEvent("user_flow", {
       flowName,
       step,
-      ...properties
+      ...properties,
     });
   }
 
@@ -162,10 +162,10 @@ export class AnalyticsTracker {
    * 追踪功能使用
    */
   trackFeatureUsage(featureName, action, properties = {}) {
-    this.trackEvent('feature_usage', {
+    this.trackEvent("feature_usage", {
       featureName,
       action,
-      ...properties
+      ...properties,
     });
   }
 
@@ -174,14 +174,14 @@ export class AnalyticsTracker {
    */
   setUserId(userId) {
     this.userId = userId;
-    this.trackEvent('user_identified', { userId });
+    this.trackEvent("user_identified", { userId });
   }
 
   /**
    * 设置用户属性
    */
   setUserProperties(properties) {
-    this.trackEvent('user_properties', { properties });
+    this.trackEvent("user_properties", { properties });
   }
 
   /**
@@ -196,11 +196,11 @@ export class AnalyticsTracker {
     this.eventQueue = [];
 
     try {
-      const method = immediate ? 'sendBeacon' : 'fetch';
+      const method = immediate ? "sendBeacon" : "fetch";
       await this.sendEvents(events, method);
       this.log(`Sent ${events.length} events`);
     } catch (error) {
-      console.error('Failed to send analytics events:', error);
+      console.error("Failed to send analytics events:", error);
       // 重新加入队列
       this.eventQueue.unshift(...events);
     }
@@ -209,29 +209,29 @@ export class AnalyticsTracker {
   /**
    * 发送事件到服务器
    */
-  async sendEvents(events, method = 'fetch') {
+  async sendEvents(events, method = "fetch") {
     const payload = {
       events,
       sessionId: this.sessionId,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     };
 
-    if (method === 'sendBeacon' && navigator.sendBeacon) {
+    if (method === "sendBeacon" && navigator.sendBeacon) {
       const success = navigator.sendBeacon(
         this.apiEndpoint,
-        JSON.stringify(payload)
+        JSON.stringify(payload),
       );
-      
+
       if (!success) {
-        throw new Error('sendBeacon failed');
+        throw new Error("sendBeacon failed");
       }
     } else {
       const response = await fetch(this.apiEndpoint, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
@@ -261,7 +261,7 @@ export class AnalyticsTracker {
       platform: navigator.platform,
       cookieEnabled: navigator.cookieEnabled,
       onlineStatus: navigator.onLine,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }
 
@@ -278,7 +278,7 @@ export class AnalyticsTracker {
       id: element.id,
       className: element.className,
       textContent: element.textContent?.substring(0, 100),
-      attributes: this.getElementAttributes(element)
+      attributes: this.getElementAttributes(element),
     };
   }
 
@@ -287,9 +287,15 @@ export class AnalyticsTracker {
    */
   getElementAttributes(element) {
     const attributes = {};
-    const relevantAttrs = ['data-track', 'data-action', 'type', 'name', 'value'];
-    
-    relevantAttrs.forEach(attr => {
+    const relevantAttrs = [
+      "data-track",
+      "data-action",
+      "type",
+      "name",
+      "value",
+    ];
+
+    relevantAttrs.forEach((attr) => {
       if (element.hasAttribute(attr)) {
         attributes[attr] = element.getAttribute(attr);
       }
@@ -303,15 +309,15 @@ export class AnalyticsTracker {
    */
   sanitizeFormData(formData) {
     const sanitized = {};
-    const sensitiveFields = ['password', 'token', 'secret', 'key'];
-    
-    Object.keys(formData).forEach(key => {
-      const isSensitive = sensitiveFields.some(field => 
-        key.toLowerCase().includes(field)
+    const sensitiveFields = ["password", "token", "secret", "key"];
+
+    Object.keys(formData).forEach((key) => {
+      const isSensitive = sensitiveFields.some((field) =>
+        key.toLowerCase().includes(field),
       );
-      
+
       if (isSensitive) {
-        sanitized[key] = '[REDACTED]';
+        sanitized[key] = "[REDACTED]";
       } else {
         sanitized[key] = formData[key];
       }
@@ -325,7 +331,7 @@ export class AnalyticsTracker {
    */
   log(...args) {
     if (this.debug) {
-      console.log('[Analytics]', ...args);
+      console.log("[Analytics]", ...args);
     }
   }
 
@@ -336,10 +342,10 @@ export class AnalyticsTracker {
     if (this.flushTimer) {
       clearInterval(this.flushTimer);
     }
-    
+
     this.flush(true);
     this.enabled = false;
-    this.log('Analytics tracker destroyed');
+    this.log("Analytics tracker destroyed");
   }
 }
 
@@ -347,28 +353,29 @@ export class AnalyticsTracker {
  * 自动追踪装饰器
  */
 export function trackMethod(eventName, getProperties) {
-  return function(target, propertyKey, descriptor) {
+  return function (target, propertyKey, descriptor) {
     const originalMethod = descriptor.value;
-    
-    descriptor.value = function(...args) {
+
+    descriptor.value = function (...args) {
       const result = originalMethod.apply(this, args);
-      
+
       // 获取追踪属性
-      const properties = typeof getProperties === 'function' 
-        ? getProperties.apply(this, args)
-        : getProperties || {};
-      
+      const properties =
+        typeof getProperties === "function"
+          ? getProperties.apply(this, args)
+          : getProperties || {};
+
       // 追踪事件
       if (window.analytics) {
         window.analytics.trackEvent(eventName, {
           method: propertyKey,
-          ...properties
+          ...properties,
         });
       }
-      
+
       return result;
     };
-    
+
     return descriptor;
   };
 }
@@ -377,17 +384,17 @@ export function trackMethod(eventName, getProperties) {
  * 自动追踪点击事件
  */
 export function setupClickTracking() {
-  document.addEventListener('click', (event) => {
+  document.addEventListener("click", (event) => {
     const element = event.target;
-    
+
     // 检查是否有追踪标记
-    if (element.hasAttribute('data-track')) {
-      const trackingData = element.getAttribute('data-track');
-      const action = element.getAttribute('data-action') || 'click';
-      
+    if (element.hasAttribute("data-track")) {
+      const trackingData = element.getAttribute("data-track");
+      const action = element.getAttribute("data-action") || "click";
+
       if (window.analytics) {
         window.analytics.trackInteraction(element, action, {
-          trackingData
+          trackingData,
         });
       }
     }
@@ -398,14 +405,14 @@ export function setupClickTracking() {
  * 自动追踪表单事件
  */
 export function setupFormTracking() {
-  document.addEventListener('submit', (event) => {
+  document.addEventListener("submit", (event) => {
     const form = event.target;
-    
-    if (form.tagName === 'FORM') {
-      const formName = form.name || form.id || 'unnamed_form';
+
+    if (form.tagName === "FORM") {
+      const formName = form.name || form.id || "unnamed_form";
       const formData = new FormData(form);
       const data = Object.fromEntries(formData.entries());
-      
+
       if (window.analytics) {
         window.analytics.trackFormSubmit(formName, data);
       }

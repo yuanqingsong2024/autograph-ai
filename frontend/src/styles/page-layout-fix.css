@@ -1,0 +1,146 @@
+/**
+ * 页面布局修复
+ * 统一所有页面的内容位置和标题区域宽度
+ */
+
+/* ===== Dashboard页面布局修复 ===== */
+/* Dashboard的内容区域有padding: 0 20px,所以给页面头部添加相同的左右内边距 */
+.dashboard .page-header-compact {
+  margin-left: 20px;
+  margin-right: 20px;
+  width: calc(100% - 40px);
+}
+
+/* Dashboard背景色修复 - 移除渐变背景,使用纯色 */
+.dashboard {
+  background: #f5f7fa !important;
+}
+
+.dashboard::before {
+  display: none !important;
+}
+
+/* 深色主题下的Dashboard背景 */
+.dark .dashboard {
+  background: #0f172a !important;
+}
+
+/* ===== AI生成页面布局修复 ===== */
+.ai-generation-container {
+  /* 移除顶部padding,让页面头部与其他页面对齐 */
+  padding: 0 20px 20px 20px !important;
+}
+
+/* 确保主内容区域没有额外的顶部间距 */
+.ai-generation-container .main-content-area {
+  padding-top: 0;
+}
+
+/* ===== 系统设置页面布局修复 ===== */
+.settings {
+  /* 确保没有额外的顶部padding */
+  padding: 0 !important;
+}
+
+/* 设置页面的内容区域 */
+.settings > .el-row {
+  /* 添加左右padding,但不添加顶部padding */
+  padding: 0 20px 20px 20px;
+}
+
+/* 系统设置页面头部宽度调整 */
+.settings .page-header-compact {
+  margin-left: 20px;
+  margin-right: 20px;
+  width: calc(100% - 40px);
+}
+
+/* ===== 响应式调整 ===== */
+@media (max-width: 767px) {
+  /* Dashboard页面头部 */
+  .dashboard .page-header-compact {
+    margin-left: 16px;
+    margin-right: 16px;
+    width: calc(100% - 32px);
+  }
+  
+  /* AI生成页面 */
+  .ai-generation-container {
+    padding: 0 16px 16px 16px !important;
+  }
+  
+  /* 系统设置页面 */
+  .settings > .el-row {
+    padding: 0 16px 16px 16px;
+  }
+  
+  .settings .page-header-compact {
+    margin-left: 16px;
+    margin-right: 16px;
+    width: calc(100% - 32px);
+  }
+}
+
+@media (max-width: 479px) {
+  /* Dashboard页面头部 */
+  .dashboard .page-header-compact {
+    margin-left: 12px;
+    margin-right: 12px;
+    width: calc(100% - 24px);
+  }
+  
+  /* AI生成页面 */
+  .ai-generation-container {
+    padding: 0 12px 12px 12px !important;
+  }
+  
+  /* 系统设置页面 */
+  .settings > .el-row {
+    padding: 0 12px 12px 12px;
+  }
+  
+  .settings .page-header-compact {
+    margin-left: 12px;
+    margin-right: 12px;
+    width: calc(100% - 24px);
+  }
+}
+
+
+/* ===== 深色主题文字颜色优化 ===== */
+/* 优化内容发布页面表单标签文字颜色 */
+.dark .publishing .el-form-item__label,
+.dark .data-collection .el-form-item__label,
+.dark .ai-generation .el-form-item__label,
+.dark .settings .el-form-item__label {
+  color: #e5e7eb !important;
+}
+
+/* 优化卡片标题文字颜色 */
+.dark .publishing .card-header-compact .header-title,
+.dark .data-collection .card-header-compact .header-title,
+.dark .ai-generation .card-header-compact .header-title,
+.dark .settings .card-header-compact .header-title {
+  color: #f3f4f6 !important;
+}
+
+/* 优化普通文本颜色 */
+.dark .publishing,
+.dark .data-collection,
+.dark .ai-generation,
+.dark .settings {
+  color: #e5e7eb !important;
+}
+
+/* 优化checkbox和radio标签文字 */
+.dark .el-checkbox__label,
+.dark .el-radio__label {
+  color: #e5e7eb !important;
+}
+
+/* 优化描述性文字 */
+.dark .form-tip,
+.dark .param-hint,
+.dark .meta-text {
+  color: #d1d5db !important;
+}

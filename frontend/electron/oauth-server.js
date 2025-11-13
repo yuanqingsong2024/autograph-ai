@@ -1,6 +1,6 @@
-const express = require('express')
-const { EventEmitter } = require('events')
-const path = require('path')
+const express = require("express");
+const { EventEmitter } = require("events");
+const path = require("path");
 
 /**
  * OAuth本地服务器
@@ -8,87 +8,87 @@ const path = require('path')
  */
 class OAuthServer extends EventEmitter {
   constructor() {
-    super()
-    this.app = express()
-    this.server = null
-    this.port = null
-    this.setupRoutes()
+    super();
+    this.app = express();
+    this.server = null;
+    this.port = null;
+    this.setupRoutes();
   }
 
   setupRoutes() {
     // 设置静态文件服务
-    this.app.use(express.static(path.join(__dirname, 'oauth-pages')))
+    this.app.use(express.static(path.join(__dirname, "oauth-pages")));
 
     // GitHub OAuth回调
-    this.app.get('/oauth/callback/github', (req, res) => {
-      const { code, state, error, error_description } = req.query
-      
+    this.app.get("/oauth/callback/github", (req, res) => {
+      const { code, state, error, error_description } = req.query;
+
       if (error) {
-        console.error('GitHub OAuth Error:', error, error_description)
-        res.send(this.getErrorPage('GitHub', error_description || error))
-        this.emit('oauth-error', { 
-          provider: 'github', 
-          error, 
-          error_description 
-        })
+        console.error("GitHub OAuth Error:", error, error_description);
+        res.send(this.getErrorPage("GitHub", error_description || error));
+        this.emit("oauth-error", {
+          provider: "github",
+          error,
+          error_description,
+        });
       } else if (code) {
-        console.log('GitHub OAuth Success, code received')
-        res.send(this.getSuccessPage('GitHub'))
-        this.emit('oauth-success', { 
-          provider: 'github', 
-          code, 
-          state 
-        })
+        console.log("GitHub OAuth Success, code received");
+        res.send(this.getSuccessPage("GitHub"));
+        this.emit("oauth-success", {
+          provider: "github",
+          code,
+          state,
+        });
       } else {
-        res.send(this.getErrorPage('GitHub', '未收到授权码'))
-        this.emit('oauth-error', { 
-          provider: 'github', 
-          error: 'no_code', 
-          error_description: '未收到授权码' 
-        })
+        res.send(this.getErrorPage("GitHub", "未收到授权码"));
+        this.emit("oauth-error", {
+          provider: "github",
+          error: "no_code",
+          error_description: "未收到授权码",
+        });
       }
-      
+
       // 延迟关闭服务器，给页面时间显示
-      setTimeout(() => this.stop(), 2000)
-    })
+      setTimeout(() => this.stop(), 2000);
+    });
 
     // Google OAuth回调
-    this.app.get('/oauth/callback/google', (req, res) => {
-      const { code, state, error, error_description } = req.query
-      
+    this.app.get("/oauth/callback/google", (req, res) => {
+      const { code, state, error, error_description } = req.query;
+
       if (error) {
-        console.error('Google OAuth Error:', error, error_description)
-        res.send(this.getErrorPage('Google', error_description || error))
-        this.emit('oauth-error', { 
-          provider: 'google', 
-          error, 
-          error_description 
-        })
+        console.error("Google OAuth Error:", error, error_description);
+        res.send(this.getErrorPage("Google", error_description || error));
+        this.emit("oauth-error", {
+          provider: "google",
+          error,
+          error_description,
+        });
       } else if (code) {
-        console.log('Google OAuth Success, code received')
-        res.send(this.getSuccessPage('Google'))
-        this.emit('oauth-success', { 
-          provider: 'google', 
-          code, 
-          state 
-        })
+        console.log("Google OAuth Success, code received");
+        res.send(this.getSuccessPage("Google"));
+        this.emit("oauth-success", {
+          provider: "google",
+          code,
+          state,
+        });
       } else {
-        res.send(this.getErrorPage('Google', '未收到授权码'))
-        this.emit('oauth-error', { 
-          provider: 'google', 
-          error: 'no_code', 
-          error_description: '未收到授权码' 
-        })
+        res.send(this.getErrorPage("Google", "未收到授权码"));
+        this.emit("oauth-error", {
+          provider: "google",
+          error: "no_code",
+          error_description: "未收到授权码",
+        });
       }
-      
+
       // 延迟关闭服务器，给页面时间显示
-      setTimeout(() => this.stop(), 2000)
-    })
+      setTimeout(() => this.stop(), 2000);
+    });
 
     // 健康检查端点
-    this.app.get('/health', (req, res) => {
-      res.json({ status: 'ok', timestamp: new Date().toISOString() })
-    })
+    this.app.get("/health", (req, res) => {
+      res.json({ status: "ok", timestamp: new Date().toISOString() });
+    });
   }
 
   /**
@@ -98,23 +98,23 @@ class OAuthServer extends EventEmitter {
   start() {
     return new Promise((resolve, reject) => {
       // 使用固定端口3000，避免redirect_uri_mismatch错误
-      const OAUTH_PORT = 3000
-      this.server = this.app.listen(OAUTH_PORT, 'localhost', (err) => {
+      const OAUTH_PORT = 3000;
+      this.server = this.app.listen(OAUTH_PORT, "localhost", (err) => {
         if (err) {
-          reject(err)
-          return
+          reject(err);
+          return;
         }
-        
-        this.port = this.server.address().port
-        console.log(`OAuth callback server started on port ${this.port}`)
-        resolve(this.port)
-      })
-      
-      this.server.on('error', (err) => {
-        console.error('OAuth server error:', err)
-        this.emit('error', err)
-      })
-    })
+
+        this.port = this.server.address().port;
+        console.log(`OAuth callback server started on port ${this.port}`);
+        resolve(this.port);
+      });
+
+      this.server.on("error", (err) => {
+        console.error("OAuth server error:", err);
+        this.emit("error", err);
+      });
+    });
   }
 
   /**
@@ -122,12 +122,12 @@ class OAuthServer extends EventEmitter {
    */
   stop() {
     if (this.server) {
-      console.log('Stopping OAuth callback server')
+      console.log("Stopping OAuth callback server");
       this.server.close(() => {
-        console.log('OAuth callback server stopped')
-      })
-      this.server = null
-      this.port = null
+        console.log("OAuth callback server stopped");
+      });
+      this.server = null;
+      this.port = null;
     }
   }
 
@@ -138,9 +138,9 @@ class OAuthServer extends EventEmitter {
    */
   getCallbackUrl(provider) {
     if (!this.port) {
-      throw new Error('OAuth server not started')
+      throw new Error("OAuth server not started");
     }
-    return `http://localhost:${this.port}/oauth/callback/${provider}`
+    return `http://localhost:${this.port}/oauth/callback/${provider}`;
   }
 
   /**
@@ -202,7 +202,7 @@ class OAuthServer extends EventEmitter {
         }, 2000);
     </script>
 </body>
-</html>`
+</html>`;
   }
 
   /**
@@ -274,8 +274,8 @@ class OAuthServer extends EventEmitter {
         }, 5000);
     </script>
 </body>
-</html>`
+</html>`;
   }
 }
 
-module.exports = OAuthServer
+module.exports = OAuthServer;

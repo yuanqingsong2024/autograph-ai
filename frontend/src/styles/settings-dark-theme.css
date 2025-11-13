@@ -1,0 +1,247 @@
+/* Settings页面深色主题优化 */
+
+/* 修复卡片背景色差 */
+.dark .el-card {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .el-card__header {
+  background-color: #1f2937 !important;
+  border-bottom-color: #374151 !important;
+}
+
+.dark .el-card__body {
+  background-color: #1f2937 !important;
+}
+
+/* 修复系统信息卡片内部表单背景色 */
+.dark .system-config-section .config-card {
+  background: #1f2937 !important;
+}
+
+.dark .system-config-section .config-card .el-card__body {
+  background-color: #1f2937 !important;
+}
+
+.dark .system-config-section .el-form {
+  background-color: transparent !important;
+}
+
+/* 修复config-sections区域背景色 */
+.dark .config-sections {
+  background-color: transparent !important;
+}
+
+.dark .config-sections .section-card {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .config-sections .section-card .el-card__body {
+  background-color: #1f2937 !important;
+}
+
+/* 优化输入框样式 */
+.dark .el-input__inner {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+.dark .el-input__inner:focus {
+  border-color: #667eea !important;
+}
+
+/* 优化数字输入框的上下箭头 */
+.dark .el-input-number .el-input-number__increase,
+.dark .el-input-number .el-input-number__decrease {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #9ca3af !important;
+}
+
+.dark .el-input-number .el-input-number__increase:hover,
+.dark .el-input-number .el-input-number__decrease:hover {
+  background-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+/* 优化选择器 */
+.dark .el-select .el-input__inner {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+/* 优化开关组件 */
+.dark .el-switch__core {
+  background-color: #4b5563 !important;
+  border-color: #4b5563 !important;
+}
+
+.dark .el-switch.is-checked .el-switch__core {
+  background-color: #667eea !important;
+  border-color: #667eea !important;
+}
+
+/* 优化表单项描述文字 */
+.dark .form-item-desc,
+.dark .config-desc,
+.dark .form-tip,
+.dark .param-hint,
+.dark .toggle-desc {
+  color: #9ca3af !important;
+}
+
+/* 优化分割线 */
+.dark .el-divider {
+  border-color: #374151 !important;
+}
+
+/* 优化菜单卡片 */
+.dark .menu-card {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* 优化菜单项 */
+.dark .el-menu {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .el-menu-item {
+  background-color: #1f2937 !important;
+  color: #e5e7eb !important;
+}
+
+.dark .el-menu-item:hover {
+  background: linear-gradient(135deg, #374151 0%, #2d3748 100%) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.15) !important;
+}
+
+.dark .el-menu-item.is-active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.25) 0%, rgba(118, 75, 162, 0.15) 100%) !important;
+  border: 2px solid rgba(102, 126, 234, 0.4) !important;
+  color: #a5b4fc !important;
+  box-shadow: 0 6px 24px rgba(102, 126, 234, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+/* 优化菜单项内容 */
+.dark .menu-item-enhanced.is-active .menu-item-text .menu-title {
+  color: #a5b4fc !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 3px rgba(102, 126, 234, 0.3) !important;
+}
+
+.dark .menu-item-enhanced.is-active .menu-item-text .menu-desc {
+  color: rgba(165, 180, 252, 0.8) !important;
+  font-weight: 500 !important;
+}
+
+.dark .menu-item-enhanced.is-active .menu-item-icon {
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5) !important;
+  filter: brightness(1.2) !important;
+}
+
+.dark .menu-item-enhanced:hover {
+  background: linear-gradient(135deg, #374151 0%, #2d3748 100%) !important;
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2) !important;
+}
+
+/* 优化模型卡片 */
+.dark .model-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .model-card:hover {
+  border-color: #4b5563 !important;
+}
+
+/* 优化平台卡片 */
+.dark .platform-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* 优化对话框 */
+.dark .el-dialog {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .el-dialog__header {
+  background-color: #1f2937 !important;
+  border-bottom-color: #374151 !important;
+}
+
+.dark .el-dialog__body {
+  background-color: #1f2937 !important;
+}
+
+/* 优化复选框 */
+.dark .el-checkbox__label {
+  color: #e5e7eb !important;
+}
+
+.dark .el-checkbox__inner {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* 优化标签 */
+.dark .el-tag {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+/* 优化空状态 */
+.dark .el-empty__description {
+  color: #9ca3af !important;
+}
+
+/* 优化表单区块标题 */
+.dark .section-title {
+  color: #e5e7eb !important;
+}
+
+/* 优化toggle项背景 */
+.dark .toggle-item-compact {
+  background: linear-gradient(135deg, #374151, #1f2937) !important;
+  border-color: #4b5563 !important;
+}
+
+.dark .toggle-item-compact:hover {
+  border-color: #667eea !important;
+}
+
+.dark .toggle-title {
+  color: #e5e7eb !important;
+}
+
+/* 优化模型名称和信息 */
+.dark .model-name,
+.dark .platform-name {
+  color: #e5e7eb !important;
+}
+
+.dark .provider-name,
+.dark .model-type {
+  color: #9ca3af !important;
+}
+
+/* 优化信息项 */
+.dark .info-item {
+  border-bottom-color: #374151 !important;
+}
+
+.dark .info-item .label {
+  color: #9ca3af !important;
+}
+
+.dark .info-item .value {
+  color: #e5e7eb !important;
+}

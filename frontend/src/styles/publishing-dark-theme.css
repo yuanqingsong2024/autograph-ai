@@ -1,0 +1,498 @@
+/* Publishing 页面深色主题优化 - 高优先级 */
+
+/* 页面容器 */
+.dark .publishing,
+.dark .publishing-page,
+.dark [data-page="publishing"] {
+  background: #111827 !important;
+  min-height: 100vh !important;
+}
+
+/* 页面头部 - 使用与其他页面一致的紫色渐变 */
+.dark .publishing .page-header,
+.dark .publishing .page-header-compact {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark .publishing .header-background {
+  background: transparent !important;
+}
+
+.dark .publishing .header-gradient {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+.dark .publishing .header-title {
+  color: #f9fafb !important; /* 更亮的标题 */
+}
+
+.dark .publishing .header-subtitle {
+  color: #d1d5db !important; /* 更清晰的副标题 */
+}
+
+/* 统计卡片 */
+.dark .publishing .stat-card {
+  background: rgba(31, 41, 55, 0.8) !important;
+  border: 1px solid rgba(75, 85, 99, 0.3) !important;
+  backdrop-filter: blur(10px);
+}
+
+.dark .publishing .stat-card:hover {
+  background: rgba(31, 41, 55, 0.95) !important;
+  border-color: rgba(139, 92, 246, 0.5) !important;
+  transform: translateY(-2px);
+}
+
+.dark .publishing .stat-value {
+  color: #f9fafb !important; /* 最亮的数值 */
+}
+
+.dark .publishing .stat-label {
+  color: #d1d5db !important; /* 更清晰的标签 */
+}
+
+/* 卡片样式 - 高优先级 */
+.dark .publishing .el-card,
+.dark .publishing-page .el-card,
+.dark body .publishing .el-card {
+  background: #1f2937 !important;
+  border-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .el-card__header,
+.dark .publishing-page .el-card__header,
+.dark body .publishing .el-card__header {
+  background: rgba(31, 41, 55, 0.5) !important;
+  border-bottom-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .card-header-compact .header-title {
+  color: #f9fafb !important; /* 更亮的卡片标题 */
+}
+
+/* 表单样式 - 高优先级 */
+.dark .publishing .el-form-item__label,
+.dark .publishing-page .el-form-item__label {
+  color: #d1d5db !important;
+}
+
+.dark .publishing .el-input__wrapper,
+.dark .publishing-page .el-input__wrapper,
+.dark body .publishing .el-input__wrapper {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+  box-shadow: none !important;
+}
+
+.dark .publishing .el-input__wrapper:hover,
+.dark .publishing-page .el-input__wrapper:hover,
+.dark body .publishing .el-input__wrapper:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+.dark .publishing .el-input__wrapper.is-focus,
+.dark .publishing-page .el-input__wrapper.is-focus,
+.dark body .publishing .el-input__wrapper.is-focus {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2) !important;
+}
+
+.dark .publishing .el-input__inner,
+.dark .publishing-page .el-input__inner,
+.dark body .publishing .el-input__inner {
+  color: #f9fafb !important; /* 最亮的输入文字 */
+}
+
+.dark .publishing .el-input__inner::placeholder,
+.dark .publishing-page .el-input__inner::placeholder,
+.dark body .publishing .el-input__inner::placeholder {
+  color: #9ca3af !important; /* 更清晰的占位符 */
+}
+
+/* Select 下拉框 */
+.dark .publishing .el-select__wrapper {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+  box-shadow: none !important;
+}
+
+.dark .publishing .el-select__wrapper:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+.dark .publishing .el-select__wrapper.is-focused {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2) !important;
+}
+
+.dark .publishing .el-select__placeholder {
+  color: #9ca3af !important; /* 更清晰的占位符 */
+}
+
+.dark .publishing .el-select__selected-item {
+  color: #f9fafb !important; /* 最亮的选中项 */
+}
+
+/* Textarea */
+.dark .publishing .el-textarea__inner {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+  color: #f9fafb !important; /* 最亮的文本域文字 */
+}
+
+.dark .publishing .el-textarea__inner:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+.dark .publishing .el-textarea__inner:focus {
+  border-color: #8b5cf6 !important;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.2) !important;
+}
+
+.dark .publishing .el-textarea__inner::placeholder {
+  color: #9ca3af !important; /* 更清晰的占位符 */
+}
+
+/* Checkbox */
+.dark .publishing .el-checkbox__label {
+  color: #d1d5db !important;
+}
+
+.dark .publishing .el-checkbox__inner {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+}
+
+.dark .publishing .el-checkbox__input.is-checked .el-checkbox__inner {
+  background: #8b5cf6 !important;
+  border-color: #8b5cf6 !important;
+}
+
+/* Radio */
+.dark .publishing .el-radio__label {
+  color: #d1d5db !important;
+}
+
+.dark .publishing .el-radio__inner {
+  background: #111827 !important;
+  border-color: rgba(75, 85, 99, 0.5) !important;
+}
+
+.dark .publishing .el-radio__input.is-checked .el-radio__inner {
+  background: #8b5cf6 !important;
+  border-color: #8b5cf6 !important;
+}
+
+/* Switch */
+.dark .publishing .el-switch__core {
+  background: #374151 !important;
+  border-color: #374151 !important;
+}
+
+.dark .publishing .el-switch.is-checked .el-switch__core {
+  background: #8b5cf6 !important;
+  border-color: #8b5cf6 !important;
+}
+
+/* 平台选择卡片 */
+.dark .publishing .platform-card {
+  background: #1f2937 !important;
+  border-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .platform-card:hover {
+  border-color: rgba(139, 92, 246, 0.5) !important;
+  background: rgba(31, 41, 55, 0.8) !important;
+}
+
+.dark .publishing .platform-card.selected {
+  border-color: #8b5cf6 !important;
+  background: rgba(139, 92, 246, 0.1) !important;
+}
+
+.dark .publishing .platform-name {
+  color: #f9fafb !important; /* 更亮的平台名称 */
+}
+
+.dark .publishing .platform-desc {
+  color: #d1d5db !important; /* 更清晰的描述 */
+}
+
+/* 发布历史表格 */
+.dark .publishing .el-table {
+  background: #1f2937 !important;
+  color: #e5e7eb !important; /* 清晰的表格文字 */
+}
+
+.dark .publishing .el-table th.el-table__cell {
+  background: #111827 !important;
+  color: #f3f4f6 !important; /* 更亮的表头 */
+  border-bottom-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .el-table tr {
+  background: #1f2937 !important;
+}
+
+.dark .publishing .el-table tr:hover > td {
+  background: rgba(31, 41, 55, 0.8) !important;
+}
+
+.dark .publishing .el-table td.el-table__cell {
+  border-bottom-color: rgba(75, 85, 99, 0.2) !important;
+  color: #e5e7eb !important;
+}
+
+.dark .publishing .el-table__empty-text {
+  color: #d1d5db !important; /* 更清晰的空状态文字 */
+}
+
+/* 标签 */
+.dark .publishing .el-tag {
+  background: rgba(139, 92, 246, 0.1) !important;
+  border-color: rgba(139, 92, 246, 0.3) !important;
+  color: #c4b5fd !important;
+}
+
+.dark .publishing .el-tag.el-tag--success {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border-color: rgba(16, 185, 129, 0.3) !important;
+  color: #6ee7b7 !important;
+}
+
+.dark .publishing .el-tag.el-tag--warning {
+  background: rgba(245, 158, 11, 0.1) !important;
+  border-color: rgba(245, 158, 11, 0.3) !important;
+  color: #fcd34d !important;
+}
+
+.dark .publishing .el-tag.el-tag--danger {
+  background: rgba(239, 68, 68, 0.1) !important;
+  border-color: rgba(239, 68, 68, 0.3) !important;
+  color: #fca5a5 !important;
+}
+
+/* 分页 */
+.dark .publishing .el-pagination {
+  color: #d1d5db !important;
+}
+
+.dark .publishing .el-pagination button {
+  background: #1f2937 !important;
+  color: #d1d5db !important;
+  border-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .el-pagination button:hover:not(:disabled) {
+  color: #8b5cf6 !important;
+}
+
+.dark .publishing .el-pager li {
+  background: #1f2937 !important;
+  color: #d1d5db !important;
+  border-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .el-pager li:hover {
+  color: #8b5cf6 !important;
+}
+
+.dark .publishing .el-pager li.is-active {
+  background: #8b5cf6 !important;
+  color: #ffffff !important;
+}
+
+/* 快速操作面板 - 可展开样式 */
+.dark .publishing .quick-action-panel {
+  background: #1f2937 !important;
+  border-color: rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .quick-action-toggle {
+  background: #8b5cf6 !important;
+  color: #ffffff !important;
+}
+
+.dark .publishing .quick-action-toggle:hover {
+  background: #7c3aed !important;
+}
+
+.dark .publishing .quick-action-item {
+  color: #d1d5db !important;
+}
+
+.dark .publishing .quick-action-item:hover {
+  background: rgba(139, 92, 246, 0.1) !important;
+  color: #c4b5fd !important;
+}
+
+/* 对话框 */
+.dark .publishing .el-dialog {
+  background: #1f2937 !important;
+  border: 1px solid rgba(75, 85, 99, 0.3) !important;
+}
+
+.dark .publishing .el-dialog__title {
+  color: #f3f4f6 !important;
+}
+
+.dark .publishing .el-dialog__body {
+  color: #e5e7eb !important;
+}
+
+/* 按钮 */
+.dark .publishing .el-button {
+  border-color: rgba(75, 85, 99, 0.5) !important;
+}
+
+.dark .publishing .el-button--default {
+  background: #374151 !important;
+  color: #d1d5db !important;
+}
+
+.dark .publishing .el-button--default:hover {
+  background: #4b5563 !important;
+  border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+/* 加载状态 */
+.dark .publishing .el-loading-mask {
+  background: rgba(17, 24, 39, 0.8) !important;
+}
+
+.dark .publishing .el-loading-spinner .path {
+  stroke: #8b5cf6 !important;
+}
+
+.dark .publishing .el-loading-text {
+  color: #d1d5db !important;
+}
+
+/* 空状态 */
+.dark .publishing .el-empty__description {
+  color: #9ca3af !important;
+}
+
+/* 进度条 */
+.dark .publishing .el-progress__text {
+  color: #d1d5db !important;
+}
+
+.dark .publishing .el-progress-bar__outer {
+  background: #374151 !important;
+}
+
+.dark .publishing .el-progress-bar__inner {
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed) !important;
+}
+
+
+/* 按钮深色主题优化 */
+.dark .publishing .el-button {
+  border-color: rgba(75, 85, 99, 0.5) !important;
+}
+
+.dark .publishing .el-button--default {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #f3f4f6 !important;
+}
+
+.dark .publishing .el-button--default:hover {
+  background: #4b5563 !important;
+  border-color: #6b7280 !important;
+  color: #f9fafb !important;
+}
+
+.dark .publishing .el-button--primary {
+  background: #8b5cf6 !important;
+  border-color: #8b5cf6 !important;
+  color: #ffffff !important;
+}
+
+.dark .publishing .el-button--primary:hover {
+  background: #7c3aed !important;
+  border-color: #7c3aed !important;
+}
+
+.dark .publishing .el-button--success {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+}
+
+.dark .publishing .el-button--success:hover {
+  background: #059669 !important;
+  border-color: #059669 !important;
+}
+
+.dark .publishing .el-button--warning {
+  background: #f59e0b !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+.dark .publishing .el-button--warning:hover {
+  background: #d97706 !important;
+  border-color: #d97706 !important;
+}
+
+.dark .publishing .el-button--danger {
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+.dark .publishing .el-button--danger:hover {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+}
+
+.dark .publishing .el-button--info {
+  background: #6b7280 !important;
+  border-color: #6b7280 !important;
+  color: #f3f4f6 !important;
+}
+
+.dark .publishing .el-button--info:hover {
+  background: #4b5563 !important;
+  border-color: #4b5563 !important;
+}
+
+/* 文本按钮 */
+.dark .publishing .el-button--text {
+  color: #93c5fd !important;
+}
+
+.dark .publishing .el-button--text:hover {
+  color: #bfdbfe !important;
+  background: rgba(147, 197, 253, 0.1) !important;
+}
+
+/* 链接按钮 */
+.dark .publishing .el-button.is-link {
+  color: #93c5fd !important;
+}
+
+.dark .publishing .el-button.is-link:hover {
+  color: #bfdbfe !important;
+}
+
+/* 禁用状态 */
+.dark .publishing .el-button.is-disabled,
+.dark .publishing .el-button.is-disabled:hover {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #6b7280 !important;
+}
+
+/* 按钮组 */
+.dark .publishing .el-button-group .el-button {
+  border-color: #4b5563 !important;
+}
+
+/* 图标按钮 */
+.dark .publishing .el-button .el-icon {
+  color: inherit !important;
+}

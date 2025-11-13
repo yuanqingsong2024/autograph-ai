@@ -1,0 +1,611 @@
+/* 深色主题文字颜色优化 - 提升可读性 */
+
+/* ==================== 全局文字颜色优化 ==================== */
+
+/* 主要标题 - 使用更亮的白色 */
+.dark h1, 
+.dark h2, 
+.dark h3, 
+.dark h4, 
+.dark h5, 
+.dark h6 {
+  color: #f9fafb !important; /* 更亮的白色 */
+}
+
+/* 正文文字 - 使用清晰的浅灰色 */
+.dark p, 
+.dark span:not(.el-tag):not(.el-badge__content), 
+.dark div:not(.el-button):not(.el-tag),
+.dark label,
+.dark li {
+  color: #e5e7eb !important; /* 清晰的浅灰色 */
+}
+
+/* 次要文字 - 使用中等灰色 */
+.dark .text-muted,
+.dark .text-secondary,
+.dark .secondary-text,
+.dark .meta-text,
+.dark .description {
+  color: #d1d5db !important; /* 中等灰色,仍然清晰 */
+}
+
+/* 辅助文字 - 使用稍暗的灰色 */
+.dark .text-tertiary,
+.dark .helper-text,
+.dark .hint-text {
+  color: #9ca3af !important;
+}
+
+/* ==================== Element Plus 组件文字优化 ==================== */
+
+/* 表单标签 */
+.dark .el-form-item__label {
+  color: #f3f4f6 !important; /* 明亮的标签 */
+}
+
+/* 输入框文字 */
+.dark .el-input__inner,
+.dark .el-textarea__inner {
+  color: #f9fafb !important; /* 最亮的白色 */
+}
+
+/* 输入框占位符 */
+.dark .el-input__inner::placeholder,
+.dark .el-textarea__inner::placeholder,
+.dark .el-select__placeholder {
+  color: #9ca3af !important; /* 清晰的占位符 */
+}
+
+/* 下拉选项 */
+.dark .el-select-dropdown__item,
+.dark .el-option {
+  color: #e5e7eb !important;
+}
+
+.dark .el-select-dropdown__item.selected {
+  color: #f9fafb !important;
+}
+
+/* 表格文字 */
+.dark .el-table {
+  color: #e5e7eb !important;
+}
+
+.dark .el-table th {
+  color: #f3f4f6 !important; /* 表头更亮 */
+}
+
+.dark .el-table td {
+  color: #e5e7eb !important;
+}
+
+/* 按钮文字 */
+.dark .el-button {
+  color: #e5e7eb !important;
+}
+
+.dark .el-button--primary {
+  color: #ffffff !important;
+}
+
+.dark .el-button--default {
+  color: #f3f4f6 !important;
+}
+
+/* 标签文字 */
+.dark .el-tag {
+  color: #f3f4f6 !important;
+}
+
+/* 对话框文字 */
+.dark .el-dialog__title {
+  color: #f9fafb !important;
+}
+
+.dark .el-dialog__body {
+  color: #e5e7eb !important;
+}
+
+/* 菜单文字 */
+.dark .el-menu-item,
+.dark .el-submenu__title {
+  color: #e5e7eb !important;
+}
+
+.dark .el-menu-item.is-active {
+  color: #f9fafb !important;
+}
+
+/* 分页文字 */
+.dark .el-pagination {
+  color: #e5e7eb !important;
+}
+
+.dark .el-pagination button {
+  color: #e5e7eb !important;
+}
+
+.dark .el-pager li {
+  color: #e5e7eb !important;
+}
+
+.dark .el-pager li.is-active {
+  color: #ffffff !important;
+}
+
+/* 标签页文字 */
+.dark .el-tabs__item {
+  color: #d1d5db !important;
+}
+
+.dark .el-tabs__item.is-active {
+  color: #f9fafb !important;
+}
+
+/* 面包屑文字 */
+.dark .el-breadcrumb__inner {
+  color: #d1d5db !important;
+}
+
+.dark .el-breadcrumb__inner:hover {
+  color: #f3f4f6 !important;
+}
+
+/* 步骤条文字 */
+.dark .el-step__title {
+  color: #e5e7eb !important;
+}
+
+.dark .el-step__description {
+  color: #d1d5db !important;
+}
+
+.dark .el-step__title.is-process,
+.dark .el-step__title.is-finish {
+  color: #f3f4f6 !important;
+}
+
+/* 时间线文字 */
+.dark .el-timeline-item__content {
+  color: #e5e7eb !important;
+}
+
+.dark .el-timeline-item__timestamp {
+  color: #d1d5db !important;
+}
+
+/* 描述列表文字 */
+.dark .el-descriptions-item__label {
+  color: #d1d5db !important;
+}
+
+.dark .el-descriptions-item__content {
+  color: #f3f4f6 !important;
+}
+
+/* 空状态文字 */
+.dark .el-empty__description {
+  color: #d1d5db !important; /* 提升可读性 */
+}
+
+/* 结果页文字 */
+.dark .el-result__title {
+  color: #f9fafb !important;
+}
+
+.dark .el-result__subtitle {
+  color: #d1d5db !important;
+}
+
+/* 警告框文字 */
+.dark .el-alert__title {
+  color: #f3f4f6 !important;
+}
+
+.dark .el-alert__description {
+  color: #e5e7eb !important;
+}
+
+/* 加载文字 */
+.dark .el-loading-text {
+  color: #f3f4f6 !important;
+}
+
+/* 消息提示文字 */
+.dark .el-message {
+  color: #f3f4f6 !important;
+}
+
+/* 通知文字 */
+.dark .el-notification__title {
+  color: #f9fafb !important;
+}
+
+.dark .el-notification__content {
+  color: #e5e7eb !important;
+}
+
+/* ==================== 页面特定组件文字优化 ==================== */
+
+/* 卡片标题 */
+.dark .card-header .header-title,
+.dark .card-header-compact .header-title,
+.dark .el-card__header {
+  color: #f9fafb !important;
+}
+
+/* 统计卡片 */
+.dark .stat-value {
+  color: #f9fafb !important; /* 数值最亮 */
+}
+
+.dark .stat-label {
+  color: #d1d5db !important; /* 标签清晰 */
+}
+
+/* 页面头部 */
+.dark .page-header .header-title,
+.dark .header-title-compact {
+  color: #ffffff !important;
+}
+
+.dark .page-header .header-subtitle,
+.dark .header-subtitle-compact {
+  color: #e5e7eb !important; /* 提升副标题可读性 */
+}
+
+/* 内容预览 */
+.dark .content-title {
+  color: #f3f4f6 !important;
+}
+
+.dark .content-text,
+.dark .content-body {
+  color: #e5e7eb !important;
+}
+
+.dark .content-meta {
+  color: #d1d5db !important;
+}
+
+/* 筛选栏 */
+.dark .filter-bar label,
+.dark .filter-label {
+  color: #f3f4f6 !important;
+}
+
+/* 历史记录 */
+.dark .history-item .title {
+  color: #f3f4f6 !important;
+}
+
+.dark .history-item .time,
+.dark .history-item .meta {
+  color: #d1d5db !important;
+}
+
+/* 数据源卡片 */
+.dark .source-card .source-name {
+  color: #f3f4f6 !important;
+}
+
+.dark .source-card .source-desc {
+  color: #d1d5db !important;
+}
+
+/* 生成进度 */
+.dark .generating-card .progress-text {
+  color: #e5e7eb !important;
+}
+
+.dark .generating-card .progress-status {
+  color: #f3f4f6 !important;
+}
+
+/* ==================== 链接文字优化 ==================== */
+
+.dark a:not(.el-button) {
+  color: #93c5fd !important; /* 更亮的蓝色 */
+}
+
+.dark a:not(.el-button):hover {
+  color: #bfdbfe !important; /* 悬停时更亮 */
+}
+
+.dark .el-link {
+  color: #93c5fd !important;
+}
+
+.dark .el-link:hover {
+  color: #bfdbfe !important;
+}
+
+/* ==================== 特殊状态文字颜色 ==================== */
+
+/* 成功状态 */
+.dark .success,
+.dark .text-success,
+.dark .el-tag--success {
+  color: #86efac !important; /* 明亮的绿色 */
+}
+
+/* 警告状态 */
+.dark .warning,
+.dark .text-warning,
+.dark .el-tag--warning {
+  color: #fcd34d !important; /* 明亮的黄色 */
+}
+
+/* 错误状态 */
+.dark .error,
+.dark .text-error,
+.dark .text-danger,
+.dark .el-tag--danger {
+  color: #fca5a5 !important; /* 明亮的红色 */
+}
+
+/* 信息状态 */
+.dark .info,
+.dark .text-info,
+.dark .el-tag--info {
+  color: #93c5fd !important; /* 明亮的蓝色 */
+}
+
+/* ==================== 代码和技术文字优化 ==================== */
+
+.dark code,
+.dark pre,
+.dark .code-block {
+  color: #f3f4f6 !important;
+}
+
+.dark .code-comment {
+  color: #9ca3af !important;
+}
+
+.dark .code-keyword {
+  color: #c4b5fd !important;
+}
+
+.dark .code-string {
+  color: #86efac !important;
+}
+
+.dark .code-number {
+  color: #fcd34d !important;
+}
+
+/* ==================== 表格特殊优化 ==================== */
+
+/* 表格操作列 */
+.dark .el-table .action-column {
+  color: #e5e7eb !important;
+}
+
+/* 表格状态列 */
+.dark .el-table .status-text {
+  color: #f3f4f6 !important;
+}
+
+/* 表格数值列 */
+.dark .el-table .number-cell {
+  color: #f9fafb !important;
+}
+
+/* ==================== 对话框特殊优化 ==================== */
+
+/* 对话框头部保持白色 */
+.dark .el-dialog__header {
+  color: #ffffff !important;
+}
+
+.dark .el-dialog__title {
+  color: #ffffff !important;
+}
+
+/* 对话框内容 */
+.dark .el-dialog__body h3,
+.dark .el-dialog__body h4 {
+  color: #f3f4f6 !important;
+}
+
+.dark .el-dialog__body p {
+  color: #e5e7eb !important;
+}
+
+/* ==================== 确保所有文字可读 ==================== */
+
+/* 覆盖可能的深色文字 */
+.dark [style*="color: #333"],
+.dark [style*="color: #666"],
+.dark [style*="color: #999"],
+.dark [style*="color: black"],
+.dark [style*="color: #000"] {
+  color: #e5e7eb !important;
+}
+
+/* 确保所有深色背景上的文字都是浅色 */
+.dark [style*="background: #1f2937"] *:not(.el-icon),
+.dark [style*="background: #374151"] *:not(.el-icon),
+.dark [style*="background: #111827"] *:not(.el-icon) {
+  color: #e5e7eb;
+}
+
+/* ==================== 特殊页面文字优化 ==================== */
+
+/* Publishing 页面 */
+.dark .publishing .header-title {
+  color: #f9fafb !important;
+}
+
+.dark .publishing .header-subtitle {
+  color: #e5e7eb !important;
+}
+
+.dark .publishing .stat-value {
+  color: #f9fafb !important;
+}
+
+.dark .publishing .stat-label {
+  color: #d1d5db !important;
+}
+
+/* AI Generation 页面 */
+.dark .ai-generation .header-title {
+  color: #f9fafb !important;
+}
+
+.dark .ai-generation .content-title {
+  color: #f3f4f6 !important;
+}
+
+.dark .ai-generation .content-text {
+  color: #e5e7eb !important;
+}
+
+/* Data Collection 页面 */
+.dark .data-collection .header-title {
+  color: #f9fafb !important;
+}
+
+.dark .data-collection .source-name {
+  color: #f3f4f6 !important;
+}
+
+/* Dashboard 页面 */
+.dark .dashboard .metric-value {
+  color: #f9fafb !important;
+}
+
+.dark .dashboard .metric-label {
+  color: #d1d5db !important;
+}
+
+/* ==================== 确保对比度符合WCAG标准 ==================== */
+
+/* 最小对比度 4.5:1 用于正文文字 */
+.dark .body-text,
+.dark .content-text,
+.dark .description-text {
+  color: #e5e7eb !important; /* 对比度 > 10:1 */
+}
+
+/* 最小对比度 3:1 用于大文字 */
+.dark .large-text,
+.dark .heading-text {
+  color: #f3f4f6 !important; /* 对比度 > 12:1 */
+}
+
+/* ==================== 禁用状态文字 ==================== */
+
+.dark .el-button.is-disabled,
+.dark .el-input.is-disabled .el-input__inner,
+.dark .el-textarea.is-disabled .el-textarea__inner {
+  color: #6b7280 !important; /* 禁用状态仍然可读 */
+}
+
+/* ==================== 选中状态文字 ==================== */
+
+.dark .el-table__row.current-row td,
+.dark .el-menu-item.is-active,
+.dark .el-tabs__item.is-active {
+  color: #f9fafb !important; /* 选中状态最亮 */
+}
+
+
+/* ==================== 按钮文字优化 ==================== */
+
+/* 默认按钮 */
+.dark .el-button--default {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #f3f4f6 !important;
+}
+
+.dark .el-button--default:hover {
+  background: #4b5563 !important;
+  border-color: #6b7280 !important;
+  color: #f9fafb !important;
+}
+
+/* 主要按钮 */
+.dark .el-button--primary {
+  color: #ffffff !important;
+}
+
+/* 成功按钮 */
+.dark .el-button--success {
+  color: #ffffff !important;
+}
+
+/* 警告按钮 */
+.dark .el-button--warning {
+  color: #ffffff !important;
+}
+
+/* 危险按钮 */
+.dark .el-button--danger {
+  color: #ffffff !important;
+}
+
+/* 信息按钮 */
+.dark .el-button--info {
+  background: #6b7280 !important;
+  border-color: #6b7280 !important;
+  color: #f3f4f6 !important;
+}
+
+.dark .el-button--info:hover {
+  background: #4b5563 !important;
+  border-color: #4b5563 !important;
+  color: #f9fafb !important;
+}
+
+/* 文本按钮 */
+.dark .el-button--text {
+  color: #93c5fd !important;
+}
+
+.dark .el-button--text:hover {
+  color: #bfdbfe !important;
+  background: rgba(147, 197, 253, 0.1) !important;
+}
+
+/* 链接按钮 */
+.dark .el-button.is-link {
+  color: #93c5fd !important;
+}
+
+.dark .el-button.is-link:hover {
+  color: #bfdbfe !important;
+}
+
+/* 禁用按钮 */
+.dark .el-button.is-disabled,
+.dark .el-button.is-disabled:hover,
+.dark .el-button.is-disabled:focus {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #6b7280 !important;
+}
+
+/* 按钮图标 */
+.dark .el-button .el-icon {
+  color: inherit !important;
+}
+
+/* 按钮加载状态 */
+.dark .el-button.is-loading {
+  color: #9ca3af !important;
+}
+
+/* 小按钮 */
+.dark .el-button--small {
+  font-size: 13px !important;
+}
+
+/* 大按钮 */
+.dark .el-button--large {
+  font-size: 15px !important;
+}

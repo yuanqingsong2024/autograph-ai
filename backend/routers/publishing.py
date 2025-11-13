@@ -537,7 +537,6 @@ async def get_supported_platforms():
         )
         
     except Exception as e:
-        print(f"获取平台列表失败: {e}")
         # 返回默认平台列表
         default_platforms = [
             {

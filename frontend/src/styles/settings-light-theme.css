@@ -1,0 +1,18 @@
+/* Settings页面浅色主题优化 - 菜单选中文字增强 */
+
+/* 浅色主题下选中菜单项的文字颜色优化 - 只在非深色主题下生效 */
+html:not(.dark) .el-menu-item.is-active.menu-item-enhanced .menu-item-text .menu-title {
+  color: #3730a3 !important;
+  font-weight: 700 !important;
+}
+
+html:not(.dark) .el-menu-item.is-active.menu-item-enhanced .menu-item-text .menu-desc {
+  color: #4338ca !important;
+  font-weight: 600 !important;
+}
+
+/* 增强选中状态的背景对比 - 只在非深色主题下生效 */
+html:not(.dark) .el-menu-item.is-active.menu-item-enhanced {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.15) 100%) !important;
+  border: 2px solid rgba(102, 126, 234, 0.5) !important;
+}

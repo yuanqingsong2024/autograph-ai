@@ -1,16 +1,19 @@
-/* 数据采集、AI生成、内容发布页面深色主题修复 */
+/* 数据采集、AI生成、内容发布、系统设置页面深色主题修复 */
 
 /* ===== 通用页面容器深色主题 ===== */
 .dark .data-collection,
 .dark .ai-generation,
-.dark .publishing {
+.dark .publishing,
+.dark .settings {
   background: #111827 !important;
   color: #e5e7eb !important;
 }
 
 /* ===== 页面头部深色主题 ===== */
 .dark .page-header,
-.dark .page-header-compact {
+.dark .page-header-compact,
+.dark .settings .page-header,
+.dark .settings .page-header-compact {
   background: #1f2937 !important;
   border-bottom-color: #374151 !important;
 }
@@ -18,31 +21,41 @@
 .dark .page-header h1,
 .dark .page-header-compact h1,
 .dark .page-header h2,
-.dark .page-header-compact h2 {
-  color: #f3f4f6 !important;
+.dark .page-header-compact h2,
+.dark .settings .page-header h1,
+.dark .settings .page-header-compact h1 {
+  color: #f9fafb !important; /* 更亮的白色 */
 }
 
 .dark .page-header p,
-.dark .page-header-compact p {
-  color: #9ca3af !important;
+.dark .page-header-compact p,
+.dark .settings .page-header p,
+.dark .settings .page-header-compact p {
+  color: #d1d5db !important; /* 更清晰的灰色 */
 }
 
 /* ===== 统计卡片深色主题 ===== */
 .dark .stat-card,
 .dark .stat-card-compact,
-.dark .stats-card {
+.dark .stats-card,
+.dark .settings .stat-card,
+.dark .settings .stat-card-compact {
   background: #1f2937 !important;
   border-color: #374151 !important;
 }
 
 .dark .stat-card .stat-label,
-.dark .stat-card-compact .stat-label {
-  color: #9ca3af !important;
+.dark .stat-card-compact .stat-label,
+.dark .settings .stat-card .stat-label,
+.dark .settings .stat-card-compact .stat-label {
+  color: #d1d5db !important; /* 更清晰的标签 */
 }
 
 .dark .stat-card .stat-value,
-.dark .stat-card-compact .stat-value {
-  color: #f3f4f6 !important;
+.dark .stat-card-compact .stat-value,
+.dark .settings .stat-card .stat-value,
+.dark .settings .stat-card-compact .stat-value {
+  color: #f9fafb !important; /* 最亮的数值 */
 }
 
 /* ===== 卡片头部深色主题 ===== */
@@ -56,12 +69,12 @@
 .dark .card-header-compact h3,
 .dark .card-header .card-title,
 .dark .card-header-compact .card-title {
-  color: #f3f4f6 !important;
+  color: #f9fafb !important; /* 更亮的标题 */
 }
 
 .dark .card-header p,
 .dark .card-header-compact p {
-  color: #9ca3af !important;
+  color: #d1d5db !important; /* 更清晰的描述 */
 }
 
 /* ===== Element Plus 组件深色主题增强 ===== */
@@ -75,12 +88,12 @@
 .dark .el-card__header {
   background: #1f2937 !important;
   border-bottom-color: #374151 !important;
-  color: #f3f4f6 !important;
+  color: #f9fafb !important; /* 更亮的卡片头部 */
 }
 
 .dark .el-card__body {
   background: #1f2937 !important;
-  color: #e5e7eb !important;
+  color: #e5e7eb !important; /* 清晰的正文 */
 }
 
 /* 输入框 */
@@ -92,11 +105,11 @@
 
 .dark .el-input__inner {
   background: transparent !important;
-  color: #f3f4f6 !important;
+  color: #f9fafb !important; /* 最亮的输入文字 */
 }
 
 .dark .el-input__inner::placeholder {
-  color: #6b7280 !important;
+  color: #9ca3af !important; /* 更清晰的占位符 */
 }
 
 /* 文本域 */
@@ -754,4 +767,167 @@
 
 .dark .el-notification__content {
   color: #e5e7eb !important;
+}
+
+/* ===== Settings页面深色主题增强 ===== */
+
+/* Settings页面统计卡片 - 确保背景色一致 */
+.dark .settings .stat-card,
+.dark .settings .stat-card-compact,
+.dark .settings .header-stats .stat-card,
+.dark .settings .header-stats .stat-card-compact,
+html.dark .settings .stat-card,
+html.dark .settings .stat-card-compact,
+html.dark .settings .header-stats .stat-card,
+html.dark .settings .header-stats .stat-card-compact {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+.dark .settings .stat-card:hover,
+.dark .settings .stat-card-compact:hover,
+.dark .settings .header-stats .stat-card:hover,
+.dark .settings .header-stats .stat-card-compact:hover,
+html.dark .settings .stat-card:hover,
+html.dark .settings .stat-card-compact:hover,
+html.dark .settings .header-stats .stat-card:hover,
+html.dark .settings .header-stats .stat-card-compact:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Settings页面统计图标 */
+.dark .settings .stat-icon,
+.dark .settings .header-stats .stat-icon,
+html.dark .settings .stat-icon,
+html.dark .settings .header-stats .stat-icon {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.dark .settings .stat-icon.primary,
+.dark .settings .header-stats .stat-icon.primary,
+html.dark .settings .stat-icon.primary,
+html.dark .settings .header-stats .stat-icon.primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.dark .settings .stat-icon.success,
+.dark .settings .header-stats .stat-icon.success,
+html.dark .settings .stat-icon.success,
+html.dark .settings .header-stats .stat-icon.success {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.dark .settings .stat-icon.info,
+.dark .settings .header-stats .stat-icon.info,
+html.dark .settings .stat-icon.info,
+html.dark .settings .header-stats .stat-icon.info {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.dark .settings .stat-icon.warning,
+.dark .settings .header-stats .stat-icon.warning,
+html.dark .settings .stat-icon.warning,
+html.dark .settings .header-stats .stat-icon.warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4) !important;
+  color: #ffffff !important;
+}
+
+/* Settings页面统计内容 */
+.dark .settings .stat-content,
+html.dark .settings .stat-content {
+  color: #e5e7eb !important;
+}
+
+.dark .settings .stat-value,
+html.dark .settings .stat-value {
+  color: #f9fafb !important;
+  font-weight: 600;
+}
+
+.dark .settings .stat-label,
+html.dark .settings .stat-label {
+  color: #d1d5db !important;
+}
+
+/* Settings页面头部区域 */
+.dark .settings .header-stats,
+.dark .settings .header-stats-compact,
+html.dark .settings .header-stats,
+html.dark .settings .header-stats-compact {
+  display: flex;
+  gap: 16px;
+}
+
+/* Settings页面卡片 */
+.dark .settings .el-card,
+html.dark .settings .el-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .settings .el-card__header,
+html.dark .settings .el-card__header {
+  background: #1f2937 !important;
+  border-bottom-color: #374151 !important;
+  color: #f9fafb !important;
+}
+
+.dark .settings .el-card__body,
+html.dark .settings .el-card__body {
+  background: #1f2937 !important;
+  color: #e5e7eb !important;
+}
+
+/* Settings页面菜单卡片 */
+.dark .settings .menu-card,
+html.dark .settings .menu-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .settings .menu-card:hover,
+html.dark .settings .menu-card:hover {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* Settings页面配置卡片 */
+.dark .settings .config-card,
+.dark .settings .modern-card,
+.dark .settings .modern-card-compact,
+html.dark .settings .config-card,
+html.dark .settings .modern-card,
+html.dark .settings .modern-card-compact {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* Settings页面模型卡片 */
+.dark .settings .model-card,
+.dark .settings .model-item,
+html.dark .settings .model-card,
+html.dark .settings .model-item {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .settings .model-card:hover,
+.dark .settings .model-item:hover,
+html.dark .settings .model-card:hover,
+html.dark .settings .model-item:hover {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
 }

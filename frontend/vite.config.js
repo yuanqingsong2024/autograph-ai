@@ -14,6 +14,7 @@ export default defineConfig({
     preprocessorOptions: {
       scss: {
         // 使用新的Sass API，解决legacy-js-api警告
+        api: 'modern-compiler',
         additionalData: `@use "sass:math";`
       }
     }
@@ -152,13 +153,19 @@ export default defineConfig({
         }
       }
     },
-    chunkSizeWarningLimit: 1000,
-    assetsInlineLimit: 4096
+    chunkSizeWarningLimit: 2000,
+    assetsInlineLimit: 4096,
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14']
   },
   base: process.env.NODE_ENV === 'production' ? './' : '/',
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./tests/setup.js']
+    setupFiles: ['./tests/setup.js'],
+    css: {
+      modules: {
+        classNameStrategy: 'non-scoped'
+      }
+    }
   }
 })

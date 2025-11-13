@@ -3,24 +3,31 @@
     <!-- 左侧区域 -->
     <div class="navbar-left">
       <!-- 折叠按钮 -->
-      <div class="hamburger-container" @click="toggleSidebar" style="-webkit-app-region: no-drag;">
-        <el-icon class="hamburger" :class="{ 'is-active': appStore.sidebar.opened }">
+      <div
+        class="hamburger-container"
+        style="-webkit-app-region: no-drag"
+        @click="toggleSidebar"
+      >
+        <el-icon
+          class="hamburger"
+          :class="{ 'is-active': appStore.sidebar.opened }"
+        >
           <Fold v-if="appStore.sidebar.opened" />
           <Expand v-else />
         </el-icon>
       </div>
-      
+
       <!-- Logo -->
       <div class="brand-container">
         <div class="brand-logo">
           <img src="/logo.png" alt="Logo" class="logo-image" />
         </div>
       </div>
-      
+
       <!-- 面包屑导航 -->
       <el-breadcrumb class="breadcrumb" separator="/">
-        <el-breadcrumb-item 
-          v-for="item in breadcrumbList" 
+        <el-breadcrumb-item
+          v-for="item in breadcrumbList"
           :key="item.path"
           :to="item.path"
         >
@@ -28,62 +35,81 @@
         </el-breadcrumb-item>
       </el-breadcrumb>
     </div>
-    
+
     <!-- 右侧区域 -->
     <div class="navbar-right">
-
-      
       <!-- Stats -->
-      <div class="stats-container" style="-webkit-app-region: no-drag;">
-        <el-tooltip :content="tooltipConfig.stats.dataCollection" placement="bottom">
+      <div class="stats-container" style="-webkit-app-region: no-drag">
+        <el-tooltip
+          :content="tooltipConfig.stats.dataCollection"
+          placement="bottom"
+        >
           <div class="stat-item modern-stat">
             <div class="stat-icon data-collection">
               <el-icon><Document /></el-icon>
             </div>
             <div class="stat-content">
-              <span class="stat-number">{{ formatNumber(userStats.dataCollectionCount || 0) }}</span>
+              <span class="stat-number">{{
+                formatNumber(userStats.dataCollectionCount || 0)
+              }}</span>
             </div>
           </div>
         </el-tooltip>
-        
-        <el-tooltip :content="tooltipConfig.stats.aiGeneration" placement="bottom">
+
+        <el-tooltip
+          :content="tooltipConfig.stats.aiGeneration"
+          placement="bottom"
+        >
           <div class="stat-item modern-stat">
             <div class="stat-icon ai-generation">
               <el-icon><Lightning /></el-icon>
             </div>
             <div class="stat-content">
-              <span class="stat-number">{{ formatNumber(userStats.aiGenerationCount || 0) }}</span>
+              <span class="stat-number">{{
+                formatNumber(userStats.aiGenerationCount || 0)
+              }}</span>
             </div>
           </div>
         </el-tooltip>
-        
+
         <el-tooltip :content="tooltipConfig.stats.published" placement="bottom">
           <div class="stat-item modern-stat">
             <div class="stat-icon published">
               <el-icon><Upload /></el-icon>
             </div>
             <div class="stat-content">
-              <span class="stat-number">{{ formatNumber(userStats.publishedCount || 0) }}</span>
+              <span class="stat-number">{{
+                formatNumber(userStats.publishedCount || 0)
+              }}</span>
             </div>
           </div>
         </el-tooltip>
-        
+
         <el-tooltip :content="tooltipConfig.stats.drafts" placement="bottom">
           <div class="stat-item modern-stat">
             <div class="stat-icon draft">
               <el-icon><EditPen /></el-icon>
             </div>
             <div class="stat-content">
-              <span class="stat-number">{{ formatNumber(userStats.draftCount || 0) }}</span>
+              <span class="stat-number">{{
+                formatNumber(userStats.draftCount || 0)
+              }}</span>
             </div>
           </div>
         </el-tooltip>
       </div>
-      
+
       <!-- Notifications -->
-      <el-dropdown class="notification-dropdown" trigger="click" style="-webkit-app-region: no-drag;">
+      <el-dropdown
+        class="notification-dropdown"
+        trigger="click"
+        style="-webkit-app-region: no-drag"
+      >
         <div class="notification-container">
-          <el-badge :value="notificationCount" :hidden="notificationCount === 0">
+          <el-badge
+            :value="notificationCount"
+            :hidden="notificationCount === 0"
+          >
             <el-icon class="notification-icon">
               <Bell />
             </el-icon>
@@ -93,11 +119,11 @@
           <el-dropdown-menu class="notification-menu">
             <div class="notification-header">
               <span>通知</span>
-              <el-button 
-                type="text" 
-                size="small" 
-                @click="clearAllNotifications"
+              <el-button
+                type="text"
+                size="small"
                 :disabled="notifications.length === 0"
+                @click="clearAllNotifications"
               >
                 清空
               </el-button>
@@ -106,22 +132,30 @@
               <div v-if="notifications.length === 0" class="no-notifications">
                 暂无通知
               </div>
-              <div 
-                v-for="notification in notifications" 
+              <div
+                v-for="notification in notifications"
                 :key="notification.id"
                 class="notification-item"
                 @click="handleNotificationClick(notification)"
               >
                 <div class="notification-content">
-                  <div class="notification-title">{{ notification.title || '无标题' }}</div>
-                  <div class="notification-message">{{ notification.content || notification.message || '无内容' }}</div>
-                  <div class="notification-time">{{ formatRelativeTime(notification.created_at) }}</div>
+                  <div class="notification-title">
+                    {{ notification.title || "无标题" }}
+                  </div>
+                  <div class="notification-message">
+                    {{
+                      notification.content || notification.message || "无内容"
+                    }}
+                  </div>
+                  <div class="notification-time">
+                    {{ formatRelativeTime(notification.created_at) }}
+                  </div>
                 </div>
-                <el-button 
-                  type="text" 
-                  size="small" 
-                  @click.stop="removeNotification(notification.id)"
+                <el-button
+                  type="text"
+                  size="small"
                   :disabled="!notification.id"
+                  @click.stop="removeNotification(notification.id)"
                 >
                   <el-icon><Close /></el-icon>
                 </el-button>
@@ -130,38 +164,58 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-      
+
       <!-- Theme Toggle -->
-      <el-tooltip :content="tooltipConfig.actions.themeToggle" placement="bottom">
-        <div class="theme-switch" @click="toggleTheme" style="-webkit-app-region: no-drag;">
+      <el-tooltip
+        :content="tooltipConfig.actions.themeToggle"
+        placement="bottom"
+      >
+        <div
+          class="theme-switch"
+          style="-webkit-app-region: no-drag"
+          @click="toggleTheme"
+        >
           <el-icon>
             <Sunny v-if="appStore.isDark" />
             <Moon v-else />
           </el-icon>
         </div>
       </el-tooltip>
-      
+
       <!-- Fullscreen Toggle -->
-      <el-tooltip :content="tooltipConfig.actions.fullscreen" placement="bottom">
-        <div class="fullscreen-toggle" @click="toggleFullscreen" style="-webkit-app-region: no-drag;">
+      <el-tooltip
+        :content="tooltipConfig.actions.fullscreen"
+        placement="bottom"
+      >
+        <div
+          class="fullscreen-toggle"
+          style="-webkit-app-region: no-drag"
+          @click="toggleFullscreen"
+        >
           <el-icon>
             <FullScreen v-if="!isFullscreen" />
             <Aim v-else />
           </el-icon>
         </div>
       </el-tooltip>
-      
+
       <!-- User Menu -->
-      <el-dropdown class="user-dropdown" trigger="click" style="-webkit-app-region: no-drag;">
+      <el-dropdown
+        class="user-dropdown"
+        trigger="click"
+        style="-webkit-app-region: no-drag"
+      >
         <div class="user-container">
-          <el-avatar 
-            :src="userStore.userInfo.avatar" 
+          <el-avatar
+            :src="userStore.userInfo.avatar"
             :size="32"
             class="user-avatar"
           >
             <el-icon><User /></el-icon>
           </el-avatar>
-          <span class="username">{{ userStore.userInfo.username || 'User' }}</span>
+          <span class="username">{{
+            userStore.userInfo.username || "User"
+          }}</span>
           <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
@@ -183,15 +237,31 @@
       </el-dropdown>
 
       <!-- Window Controls -->
-      <div class="window-controls" style="-webkit-app-region: no-drag;">
-        <div class="window-control-btn" @click="minimizeWindow" :title="tooltipConfig.window.minimize">
+      <div class="window-controls" style="-webkit-app-region: no-drag">
+        <div
+          class="window-control-btn"
+          :title="tooltipConfig.window.minimize"
+          @click="minimizeWindow"
+        >
           <el-icon><Minus /></el-icon>
         </div>
-        <div class="window-control-btn" @click="toggleMaximize" :title="isMaximized ? tooltipConfig.window.restore : tooltipConfig.window.maximize">
+        <div
+          class="window-control-btn"
+          :title="
+            isMaximized
+              ? tooltipConfig.window.restore
+              : tooltipConfig.window.maximize
+          "
+          @click="toggleMaximize"
+        >
           <el-icon v-if="!isMaximized"><FullScreen /></el-icon>
           <el-icon v-else><Aim /></el-icon>
         </div>
-        <div class="window-control-btn close-btn" @click="closeWindow" :title="tooltipConfig.window.close">
+        <div
+          class="window-control-btn close-btn"
+          :title="tooltipConfig.window.close"
+          @click="closeWindow"
+        >
           <el-icon><Close /></el-icon>
         </div>
       </div>
@@ -200,15 +270,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { useAppStore } from '@/stores/app'
-import { useUserStore } from '@/stores/user'
-import { formatRelativeTime } from '@/utils'
-import api from '@/api'
-import notificationService from '@/services/NotificationService.js'
-import { globalThemeSystemManager } from '@/utils/theme-system.js'
+import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { useAppStore } from "@/stores/app";
+import { useUserStore } from "@/stores/user";
+import { formatRelativeTime } from "@/utils";
+import api from "@/api";
+import notificationService from "@/services/NotificationService.js";
+import { globalThemeSystemManager } from "@/utils/theme-system.js";
 import {
   Fold,
   Expand,
@@ -226,132 +296,146 @@ import {
   Lightning,
   Upload,
   EditPen,
-  Minus
-} from '@element-plus/icons-vue'
-import { tooltipConfig } from '@/config/tooltips'
+  Minus,
+} from "@element-plus/icons-vue";
+import { tooltipConfig } from "@/config/tooltips";
 
-const route = useRoute()
-const router = useRouter()
-const appStore = useAppStore()
-const userStore = useUserStore()
-
-
+const route = useRoute();
+const router = useRouter();
+const appStore = useAppStore();
+const userStore = useUserStore();
 
 // 全屏状态
-const isFullscreen = ref(false)
+const isFullscreen = ref(false);
 
 // 窗口最大化状态
-const isMaximized = ref(false)
+const isMaximized = ref(false);
 
 // 用户统计数据
 const userStats = ref({
   dataCollectionCount: 0,
   aiGenerationCount: 0,
   publishedCount: 0,
-  draftCount: 0
-})
-
-
+  draftCount: 0,
+});
 
 // 格式化数字显示
 const formatNumber = (num) => {
   if (num >= 1000000) {
-    return (num / 1000000).toFixed(1) + 'M'
+    return (num / 1000000).toFixed(1) + "M";
   } else if (num >= 1000) {
-    return (num / 1000).toFixed(1) + 'K'
+    return (num / 1000).toFixed(1) + "K";
   }
-  return num.toString()
-}
+  return num.toString();
+};
 
 // 获取用户统计数据
 const fetchUserStats = async () => {
   try {
-    const response = await api.statistics.getUserStats()
-    
+    const response = await api.statistics.getUserStats();
+
     // 处理不同的响应格式
-    let statsData = null
+    let statsData = null;
     if (response && response.data) {
-      statsData = response.data
+      statsData = response.data;
     } else if (response) {
-      statsData = response
+      statsData = response;
     }
-    
+
     if (statsData) {
       // 确保所有字段都存在并且是数字
       userStats.value = {
         dataCollectionCount: Number(statsData.dataCollectionCount) || 0,
         aiGenerationCount: Number(statsData.aiGenerationCount) || 0,
         publishedCount: Number(statsData.publishedCount) || 0,
-        draftCount: Number(statsData.draftCount) || 0
-      }
-      
-      console.log('用户统计数据加载成功:', userStats.value)
+        draftCount: Number(statsData.draftCount) || 0,
+      };
+
+      console.log("用户统计数据加载成功:", userStats.value);
     } else {
-      throw new Error('响应数据格式错误')
+      throw new Error("响应数据格式错误");
     }
   } catch (error) {
-    console.error('获取用户统计数据失败:', error)
-    
+    console.error("获取用户统计数据失败:", error);
+
     // 尝试从本地存储获取缓存数据
-    const cachedStats = localStorage.getItem('userStats')
+    const cachedStats = localStorage.getItem("userStats");
     if (cachedStats) {
       try {
-        const parsed = JSON.parse(cachedStats)
+        const parsed = JSON.parse(cachedStats);
         userStats.value = {
           dataCollectionCount: Number(parsed.dataCollectionCount) || 0,
           aiGenerationCount: Number(parsed.aiGenerationCount) || 0,
           publishedCount: Number(parsed.publishedCount) || 0,
-          draftCount: Number(parsed.draftCount) || 0
-        }
-        console.log('使用缓存的统计数据:', userStats.value)
-        return
+          draftCount: Number(parsed.draftCount) || 0,
+        };
+        console.log("使用缓存的统计数据:", userStats.value);
+        return;
       } catch (parseError) {
-        console.error('解析缓存数据失败:', parseError)
+        console.error("解析缓存数据失败:", parseError);
       }
     }
-    
+
     // 最后降级到默认值
     userStats.value = {
       dataCollectionCount: 0,
       aiGenerationCount: 0,
       publishedCount: 0,
-      draftCount: 0
-    }
-    console.log('使用默认统计数据:', userStats.value)
+      draftCount: 0,
+    };
+    console.log("使用默认统计数据:", userStats.value);
   }
-  
+
   // 缓存成功获取的数据
-  if (userStats.value && Object.values(userStats.value).some(v => v > 0)) {
-    localStorage.setItem('userStats', JSON.stringify(userStats.value))
+  if (userStats.value && Object.values(userStats.value).some((v) => v > 0)) {
+    localStorage.setItem("userStats", JSON.stringify(userStats.value));
   }
-}
+};
 
 // 通知列表
-const notifications = ref([])
+const notifications = ref([]);
 
 // 通知数量
-const notificationCount = computed(() => notifications.value.length)
+const notificationCount = computed(() => notifications.value.length);
+
+// 防止重复调用的标志
+let isFetchingNotifications = false;
+let lastFetchTime = 0;
+const FETCH_COOLDOWN = 1000; // 1秒冷却时间
 
 // 获取当前用户的通知消息
 const fetchUserNotifications = async () => {
+  // 防止重复调用
+  const now = Date.now();
+  if (isFetchingNotifications || (now - lastFetchTime < FETCH_COOLDOWN)) {
+    console.log('跳过重复的通知获取请求');
+    return;
+  }
+
+  isFetchingNotifications = true;
+  lastFetchTime = now;
+
   try {
     // 首先尝试从后端获取通知
-    const response = await api.notification.getList()
-    if (response.data && Array.isArray(response.data)) {
+    const response = await api.notification.getList();
+    // 后端返回格式: { data: { items: [...], total: N } }
+    const backendItems = response.data?.items || response.data;
+    if (backendItems && Array.isArray(backendItems)) {
       // 过滤掉无效的通知项
-      const backendNotifications = response.data.filter(notification => 
-        notification && 
-        notification.id && 
-        (notification.title || notification.content || notification.message)
-      )
-      
+      const backendNotifications = backendItems.filter(
+        (notification) =>
+          notification &&
+          notification.id &&
+          (notification.title || notification.content || notification.message),
+      );
+
       // 合并后端通知和本地通知服务的通知
-      const localNotifications = notificationService.getAllNotifications()
-      
+      const localNotifications = notificationService.getAllNotifications();
+
       // 去重并合并
-      const allNotifications = [...backendNotifications]
-      localNotifications.forEach(localNotif => {
-        if (!allNotifications.find(n => n.id === localNotif.id)) {
+      const allNotifications = [...backendNotifications];
+      localNotifications.forEach((localNotif) => {
+        if (!allNotifications.find((n) => n.id === localNotif.id)) {
           allNotifications.push({
             id: localNotif.id,
             title: localNotif.title,
@@ -359,341 +443,312 @@ const fetchUserNotifications = async () => {
             message: localNotif.content, // 兼容字段
             type: localNotif.type,
             created_at: localNotif.createdAt,
-            isRead: localNotif.isRead
-          })
+            isRead: localNotif.isRead,
+          });
         }
-      })
-      
-      notifications.value = allNotifications
+      });
+
+      notifications.value = allNotifications;
     } else {
       // 如果后端获取失败，使用本地通知服务
-      const localNotifications = notificationService.getAllNotifications()
-      notifications.value = localNotifications.map(notif => ({
+      const localNotifications = notificationService.getAllNotifications();
+      notifications.value = localNotifications.map((notif) => ({
         id: notif.id,
         title: notif.title,
         content: notif.content,
         message: notif.content,
         type: notif.type,
         created_at: notif.createdAt,
-        isRead: notif.isRead
-      }))
+        isRead: notif.isRead,
+      }));
     }
   } catch (error) {
-    console.error('获取通知消息失败:', error)
+    console.error("获取通知消息失败:", error);
     // 降级到本地通知服务
-    const localNotifications = notificationService.getAllNotifications()
-    notifications.value = localNotifications.map(notif => ({
+    const localNotifications = notificationService.getAllNotifications();
+    notifications.value = localNotifications.map((notif) => ({
       id: notif.id,
       title: notif.title,
       content: notif.content,
       message: notif.content,
       type: notif.type,
       created_at: notif.createdAt,
-      isRead: notif.isRead
-    }))
+      isRead: notif.isRead,
+    }));
+  } finally {
+    isFetchingNotifications = false;
   }
-}
+};
 
 // 面包屑导航
 const breadcrumbList = computed(() => {
-  const matched = route.matched.filter(item => item.meta && item.meta.title)
-  
+  const matched = route.matched.filter((item) => item.meta && item.meta.title);
+
   // 只显示当前页面名称，不显示项目名称前缀
   if (matched.length > 0) {
-    const currentPage = matched[matched.length - 1]
-    return [{
-      path: currentPage.path,
-      title: currentPage.meta.title
-    }]
+    const currentPage = matched[matched.length - 1];
+    return [
+      {
+        path: currentPage.path,
+        title: currentPage.meta.title,
+      },
+    ];
   }
-  
-  return []
-})
+
+  return [];
+});
 
 // 切换侧边栏
 const toggleSidebar = () => {
-  appStore.toggleSidebar()
-}
+  appStore.toggleSidebar();
+};
 
 // 切换主题
 const toggleTheme = () => {
-  const currentTheme = globalThemeSystemManager.getCurrentTheme()
-  const newTheme = currentTheme === 'light' ? 'dark' : 'light'
-  globalThemeSystemManager.switchTheme(newTheme)
-  appStore.setTheme(newTheme)
-}
+  const currentTheme = globalThemeSystemManager.getCurrentTheme();
+  const newTheme = currentTheme === "light" ? "dark" : "light";
+  globalThemeSystemManager.switchTheme(newTheme);
+  appStore.setTheme(newTheme);
+};
 
 // 切换全屏
 const toggleFullscreen = () => {
   if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen()
-    isFullscreen.value = true
+    document.documentElement.requestFullscreen();
+    isFullscreen.value = true;
   } else {
-    document.exitFullscreen()
-    isFullscreen.value = false
+    document.exitFullscreen();
+    isFullscreen.value = false;
   }
-}
+};
 
 // 监听全屏状态变化
 const handleFullscreenChange = () => {
-  isFullscreen.value = !!document.fullscreenElement
-}
+  isFullscreen.value = !!document.fullscreenElement;
+};
 
 // 窗口控制方法
 const minimizeWindow = () => {
   if (window.electronAPI) {
-    window.electronAPI.minimizeWindow()
+    window.electronAPI.minimizeWindow();
   }
-}
+};
 
 const toggleMaximize = async () => {
   if (window.electronAPI) {
     try {
-      const newMaximizedState = await window.electronAPI.toggleMaximize()
-      isMaximized.value = newMaximizedState
+      const newMaximizedState = await window.electronAPI.toggleMaximize();
+      isMaximized.value = newMaximizedState;
     } catch (error) {
-      console.error('窗口最大化切换失败:', error)
+      console.error("窗口最大化切换失败:", error);
     }
   }
-}
+};
 
 const closeWindow = () => {
   if (window.electronAPI) {
-    window.electronAPI.closeWindow()
+    window.electronAPI.closeWindow();
   }
-}
-
-
+};
 
 // 处理通知点击
 const handleNotificationClick = async (notification) => {
   if (!notification || !notification.id) {
-    console.warn('无效的通知数据')
-    return
+    console.warn("无效的通知数据");
+    return;
   }
-  
+
   // 根据通知类型跳转到相应页面
   switch (notification.type) {
-    case 'data_collection_complete':
-      router.push('/data-collection')
-      break
-    case 'ai_generation_complete':
-      router.push('/ai-generation')
-      break
-    case 'content_publish_complete':
-      router.push('/publishing')
-      break
-    case 'system_error':
-      router.push('/messages')
-      break
-    case 'success':
-      router.push('/data-collection')
-      break
-    case 'info':
-      router.push('/ai-generation')
-      break
-    case 'warning':
-      router.push('/publishing')
-      break
+    case "data_collection_complete":
+      router.push("/data-collection");
+      break;
+    case "ai_generation_complete":
+      router.push("/ai-generation");
+      break;
+    case "content_publish_complete":
+      router.push("/publishing");
+      break;
+    case "system_error":
+      router.push("/messages");
+      break;
+    case "success":
+      router.push("/data-collection");
+      break;
+    case "info":
+      router.push("/ai-generation");
+      break;
+    case "warning":
+      router.push("/publishing");
+      break;
     default:
-      router.push('/messages')
-      break
+      router.push("/messages");
+      break;
   }
-  
+
   // 标记为已读
   try {
     // 先在本地标记为已读
-    notificationService.markAsRead(notification.id)
-    
-    // 尝试在后端标记为已读
-    try {
-      await api.notification.markAsRead(notification.id)
-    } catch (apiError) {
-      console.warn('后端标记已读失败，但本地已标记:', apiError)
+    notificationService.markAsRead(notification.id);
+
+    // 只有后端通知(整数ID)才发送到后端
+    // 本地通知(时间戳ID,大于10位数)只在本地标记
+    if (Number.isInteger(notification.id) && notification.id < 1000000000) {
+      try {
+        await api.notification.markAsRead(notification.id);
+      } catch (apiError) {
+        console.warn("后端标记已读失败，但本地已标记:", apiError);
+      }
     }
-    
+
     // 刷新通知列表
-    fetchUserNotifications()
+    fetchUserNotifications();
   } catch (error) {
-    console.error('标记通知为已读失败:', error)
+    console.error("标记通知为已读失败:", error);
   }
-}
+};
 
 // 移除单个通知
 const removeNotification = async (id) => {
   if (!id) {
-    console.warn('通知ID无效，无法删除')
-    return
+    console.warn("通知ID无效，无法删除");
+    return;
   }
-  
+
   try {
     // 先从本地通知服务删除
-    notificationService.removeNotification(id)
-    
-    // 尝试从后端删除
-    try {
-      await api.notification.delete(id)
-    } catch (apiError) {
-      console.warn('从后端删除通知失败，但本地已删除:', apiError)
+    notificationService.removeNotification(id);
+
+    // 只有后端通知(整数ID)才发送到后端
+    if (Number.isInteger(id) && id < 1000000000) {
+      try {
+        await api.notification.delete(id);
+      } catch (apiError) {
+        console.warn("从后端删除通知失败，但本地已删除:", apiError);
+      }
     }
-    
+
     // 刷新通知列表
-    fetchUserNotifications()
-    ElMessage.success('通知已删除')
+    fetchUserNotifications();
+    ElMessage.success("通知已删除");
   } catch (error) {
-    console.error('删除通知失败:', error)
-    ElMessage.error('删除通知失败，请稍后重试')
+    console.error("删除通知失败:", error);
+    ElMessage.error("删除通知失败，请稍后重试");
   }
-}
+};
 
 // 清空所有通知
 const clearAllNotifications = async () => {
   try {
     // 先清空本地通知服务
-    notificationService.clearAllNotifications()
-    
+    notificationService.clearAllNotifications();
+
     // 尝试调用清空API
     try {
-      await api.notification.clearAll()
+      await api.notification.clearAll();
     } catch (apiError) {
-      console.warn('清空通知API调用失败，但本地已清空:', apiError)
+      console.warn("清空通知API调用失败，但本地已清空:", apiError);
     }
-    
+
     // 刷新通知列表
-    fetchUserNotifications()
-    ElMessage.success('通知已清空')
+    fetchUserNotifications();
+    ElMessage.success("通知已清空");
   } catch (error) {
-    console.error('清空通知失败:', error)
+    console.error("清空通知失败:", error);
     // 即使失败，也清空本地显示
-    notifications.value = []
-    ElMessage.warning('通知已本地清空')
+    notifications.value = [];
+    ElMessage.warning("通知已本地清空");
   }
-}
-
-
+};
 
 // 跳转到个人资料
 const goToProfile = () => {
-  router.push('/profile')
-}
+  router.push("/profile");
+};
 
 // 跳转到设置
 const goToSettings = () => {
-  router.push('/settings')
-}
+  router.push("/settings");
+};
 
 // 退出登录
 const handleLogout = async () => {
   try {
     await ElMessageBox.confirm(
-      'Are you sure you want to logout?',
-      'Confirm Logout',
+      "Are you sure you want to logout?",
+      "Confirm Logout",
       {
-        confirmButtonText: 'Confirm',
-        cancelButtonText: 'Cancel',
-        type: 'warning'
-      }
-    )
-    
+        confirmButtonText: "Confirm",
+        cancelButtonText: "Cancel",
+        type: "warning",
+      },
+    );
+
     // 先执行登出操作
-    await userStore.logout()
-    
+    await userStore.logout();
+
     // 使用 nextTick 确保状态更新完成后再跳转
-    await nextTick()
-    
+    await nextTick();
+
     // 强制跳转到登录页并刷新页面，确保状态完全更新
-    window.location.href = '/login'
+    window.location.href = "/login";
   } catch {
     // 用户取消
   }
-}
+};
 
 // 添加新通知（模拟）
 const addNotification = (notification) => {
   notifications.value.unshift({
     id: Date.now(),
     time: new Date(),
-    ...notification
-  })
-}
+    ...notification,
+  });
+};
 
 // 组件挂载时获取数据
 onMounted(() => {
   // 获取用户通知
-  fetchUserNotifications()
-  
+  fetchUserNotifications();
+
   // 获取用户统计数据（仅在挂载时获取一次，不开启轮询刷新）
-  fetchUserStats()
-  
+  fetchUserStats();
+
   // 监听全屏变化事件
-  document.addEventListener('fullscreenchange', handleFullscreenChange)
-  
-  // 组件卸载时清除事件监听
-  onUnmounted(() => {
-    document.removeEventListener('fullscreenchange', handleFullscreenChange)
-  })
-})
+  document.addEventListener("fullscreenchange", handleFullscreenChange);
 
-// 模拟接收通知
-const simulateNotifications = () => {
-  const mockNotifications = [
-    {
-      title: '系统更新',
-      message: '系统已更新到最新版本',
-      type: 'info'
-    },
-    {
-      title: '任务完成',
-      message: '批量发布任务已完成',
-      type: 'success'
-    }
-  ]
-  
-  // 随机添加通知
-  setInterval(() => {
-    if (Math.random() > 0.8) {
-      const notification = mockNotifications[Math.floor(Math.random() * mockNotifications.length)]
-      addNotification(notification)
-    }
-  }, 30000) // 30秒检查一次
-}
-
-onMounted(() => {
-  document.addEventListener('fullscreenchange', handleFullscreenChange)
-  
-  // 获取当前用户的通知消息
-  fetchUserNotifications()
-  
-  // 获取用户统计数据
-  fetchUserStats()
-  
   // 监听窗口状态变化
   if (window.electronAPI) {
     window.electronAPI.onWindowStateChanged((maximized) => {
-      isMaximized.value = maximized
-    })
+      isMaximized.value = maximized;
+    });
   }
-  
+
   // 添加通知服务监听器
   const notificationListener = (action, notification) => {
-    if (action === 'add' || action === 'update' || action === 'remove' || action === 'clear') {
+    if (
+      action === "add" ||
+      action === "update" ||
+      action === "remove" ||
+      action === "clear"
+    ) {
       // 重新获取通知列表
-      fetchUserNotifications()
+      fetchUserNotifications();
     }
-  }
-  
-  notificationService.addListener(notificationListener)
-  
+  };
+
+  notificationService.addListener(notificationListener);
+
   // 清理函数
   onUnmounted(() => {
     // 清理通知监听器
-    notificationService.removeListener(notificationListener)
-  })
-})
+    notificationService.removeListener(notificationListener);
+  });
+});
 
 onUnmounted(() => {
-  document.removeEventListener('fullscreenchange', handleFullscreenChange)
-})
+  document.removeEventListener("fullscreenchange", handleFullscreenChange);
+});
 </script>
 
 <style lang="scss" scoped>
@@ -710,7 +765,7 @@ onUnmounted(() => {
   position: relative;
   z-index: 998;
   backdrop-filter: blur(10px);
-  
+
   .dark & {
     background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
     color: #f9fafb;
@@ -741,7 +796,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  
+
   .logo-image {
     width: 100%;
     height: 100%;
@@ -749,17 +804,17 @@ onUnmounted(() => {
   }
 }
 
-
-
-
-
 .hamburger-container {
   cursor: pointer;
   padding: 8px;
   border-radius: 8px;
   transition: all 0.3s ease;
   -webkit-app-region: no-drag;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.1) 0%,
+    rgba(118, 75, 162, 0.1) 100%
+  );
   border: 1px solid rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(5px);
   height: 40px;
@@ -767,14 +822,22 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  
+
   &:hover {
-    background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+    background: linear-gradient(
+      135deg,
+      rgba(102, 126, 234, 0.2) 0%,
+      rgba(118, 75, 162, 0.2) 100%
+    );
     transform: scale(1.05);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    
+
     .dark & {
-      background: linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%);
+      background: linear-gradient(
+        135deg,
+        rgba(102, 126, 234, 0.3) 0%,
+        rgba(118, 75, 162, 0.3) 100%
+      );
     }
   }
 }
@@ -783,11 +846,11 @@ onUnmounted(() => {
   font-size: 18px;
   color: #5a6169;
   transition: transform 0.3s;
-  
+
   .dark & {
     color: #d1d5db;
   }
-  
+
   &.is-active {
     transform: rotate(180deg);
   }
@@ -798,12 +861,12 @@ onUnmounted(() => {
     .el-breadcrumb__inner {
       color: #97a8be;
       font-weight: normal;
-      
+
       &:hover {
         color: #409eff;
       }
     }
-    
+
     &:first-child {
       .el-breadcrumb__inner {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -812,7 +875,7 @@ onUnmounted(() => {
         background-clip: text;
         font-weight: 600;
         font-size: 16px;
-        
+
         &:hover {
           background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
           -webkit-background-clip: text;
@@ -821,11 +884,11 @@ onUnmounted(() => {
         }
       }
     }
-    
+
     &:last-child {
       .el-breadcrumb__inner {
         color: #303133;
-        
+
         .dark & {
           color: #f9fafb;
         }
@@ -839,8 +902,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
 }
-
-
 
 .stats-container {
   display: flex;
@@ -861,19 +922,19 @@ onUnmounted(() => {
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
   height: 40px;
-  
+
   &:hover {
     background: rgba(248, 250, 252, 0.9);
     border-color: rgba(102, 126, 234, 0.3);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    
+
     .dark & {
       background: rgba(55, 65, 81, 0.9);
       border-color: rgba(102, 126, 234, 0.4);
     }
   }
-  
+
   .dark & {
     background: rgba(55, 65, 81, 0.6);
     border-color: rgba(75, 85, 99, 0.4);
@@ -888,24 +949,24 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  
+
   .el-icon {
     font-size: 15px;
     color: white;
   }
-  
+
   &.data-collection {
     background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
   }
-  
+
   &.ai-generation {
     background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
   }
-  
+
   &.published {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   }
-  
+
   &.draft {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
   }
@@ -922,7 +983,7 @@ onUnmounted(() => {
   font-weight: 700;
   color: #1e293b;
   line-height: 1;
-  
+
   .dark & {
     color: #f1f5f9;
   }
@@ -943,28 +1004,28 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  
+
   &:hover {
     background: rgba(248, 250, 252, 0.9);
     border-color: rgba(102, 126, 234, 0.3);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    
+
     .dark & {
       background: rgba(55, 65, 81, 0.9);
       border-color: rgba(102, 126, 234, 0.4);
     }
   }
-  
+
   .dark & {
     background: rgba(55, 65, 81, 0.6);
     border-color: rgba(75, 85, 99, 0.4);
   }
-  
+
   .el-icon {
     font-size: 18px;
     color: #475569;
-    
+
     .dark & {
       color: #cbd5e1;
     }
@@ -978,7 +1039,7 @@ onUnmounted(() => {
 .notification-icon {
   font-size: 18px;
   color: #5a6169;
-  
+
   .dark & {
     color: #d1d5db;
   }
@@ -986,7 +1047,7 @@ onUnmounted(() => {
 
 .notification-menu {
   width: 350px;
-  
+
   .notification-header {
     display: flex;
     justify-content: space-between;
@@ -994,18 +1055,18 @@ onUnmounted(() => {
     padding: 12px 16px;
     border-bottom: 1px solid #ebeef5;
     font-weight: 600;
-    
+
     .dark & {
       border-bottom-color: #4b5563;
     }
   }
-  
+
   .no-notifications {
     padding: 40px 20px;
     text-align: center;
     color: #909399;
   }
-  
+
   .notification-item {
     display: flex;
     align-items: flex-start;
@@ -1013,52 +1074,52 @@ onUnmounted(() => {
     border-bottom: 1px solid #f5f7fa;
     cursor: pointer;
     transition: background 0.3s;
-    
+
     &:hover {
       background: #f5f7fa;
-      
+
       .dark & {
         background: #374151;
       }
     }
-    
+
     &:last-child {
       border-bottom: none;
     }
-    
+
     .dark & {
       border-bottom-color: #4b5563;
     }
   }
-  
+
   .notification-content {
     flex: 1;
-    
+
     .notification-title {
       font-weight: 600;
       margin-bottom: 4px;
       color: #303133;
-      
+
       .dark & {
         color: #f9fafb;
       }
     }
-    
+
     .notification-message {
       font-size: 13px;
       color: #606266;
       margin-bottom: 4px;
       line-height: 1.4;
-      
+
       .dark & {
         color: #d1d5db;
       }
     }
-    
+
     .notification-time {
       font-size: 12px;
       color: #909399;
-      
+
       .dark & {
         color: #9ca3af;
       }
@@ -1080,19 +1141,19 @@ onUnmounted(() => {
   border: 1px solid rgba(226, 232, 240, 0.4);
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
-  
+
   &:hover {
     background: rgba(248, 250, 252, 0.9);
     border-color: rgba(102, 126, 234, 0.3);
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    
+
     .dark & {
       background: rgba(55, 65, 81, 0.9);
       border-color: rgba(102, 126, 234, 0.4);
     }
   }
-  
+
   .dark & {
     background: rgba(55, 65, 81, 0.6);
     border-color: rgba(75, 85, 99, 0.4);
@@ -1101,7 +1162,7 @@ onUnmounted(() => {
 
 .user-avatar {
   border: 2px solid #e4e7ed;
-  
+
   .dark & {
     border-color: #4b5563;
   }
@@ -1114,7 +1175,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  
+
   .dark & {
     color: #f9fafb;
   }
@@ -1124,7 +1185,7 @@ onUnmounted(() => {
   font-size: 12px;
   color: #909399;
   transition: transform 0.3s;
-  
+
   .dark & {
     color: #9ca3af;
   }
@@ -1136,7 +1197,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 1px;
   margin-left: 10px;
-  
+
   .dark & {
     background-color: transparent;
   }
@@ -1152,26 +1213,26 @@ onUnmounted(() => {
   transition: background-color 0.2s;
   border: none;
   background-color: transparent;
-  
+
   &:hover {
     background-color: rgba(0, 0, 0, 0.1);
   }
-  
+
   &.close-btn:hover {
     background-color: #e81123;
     color: white;
   }
-  
+
   .el-icon {
     font-size: 16px;
     color: #606266;
   }
-  
+
   .dark & {
     &:hover {
       background-color: rgba(255, 255, 255, 0.1);
     }
-    
+
     .el-icon {
       color: #e5e7eb;
     }
@@ -1190,40 +1251,40 @@ onUnmounted(() => {
     padding: 0 16px;
     height: 56px;
   }
-  
+
   .navbar-left {
     gap: 16px;
   }
-  
+
   .navbar-right {
     gap: 12px;
   }
-  
+
   .username {
     display: none;
   }
-  
+
   .breadcrumb {
     display: none;
   }
-  
+
   .stats-container {
     gap: 6px;
   }
-  
+
   .stat-item.modern-stat {
     padding: 6px;
     gap: 6px;
-    
+
     .stat-icon {
       width: 28px;
       height: 28px;
-      
+
       .el-icon {
         font-size: 14px;
       }
     }
-    
+
     .stat-number {
       font-size: 12px;
     }
@@ -1235,19 +1296,19 @@ onUnmounted(() => {
     padding: 0 12px;
     height: 52px;
   }
-  
+
   .navbar-left {
     gap: 12px;
   }
-  
+
   .navbar-right {
     gap: 8px;
   }
-  
+
   .stats-container {
     display: none;
   }
-  
+
   .brand-logo {
     width: 48px;
     height: 48px;

@@ -6,31 +6,33 @@
         :icon="currentThemeIcon"
         :type="buttonType"
         :size="size"
-        @click="handleSimpleToggle"
         :loading="isTransitioning"
         class="theme-toggle-btn"
+        @click="handleSimpleToggle"
       >
         <span v-if="showLabel">{{ currentThemeLabel }}</span>
       </el-button>
     </div>
-    
+
     <!-- 下拉选择器 -->
     <div v-else-if="mode === 'dropdown'" class="theme-switch-dropdown">
       <el-dropdown
-        @command="handleThemeSelect"
         :disabled="isTransitioning"
         placement="bottom-end"
+        @command="handleThemeSelect"
       >
         <el-button :type="buttonType" :size="size" class="theme-dropdown-btn">
           <el-icon class="theme-icon">
             <component :is="currentThemeIcon" />
           </el-icon>
-          <span v-if="showLabel" class="theme-label">{{ currentThemeLabel }}</span>
+          <span v-if="showLabel" class="theme-label">{{
+            currentThemeLabel
+          }}</span>
           <el-icon class="dropdown-arrow">
             <ArrowDown />
           </el-icon>
         </el-button>
-        
+
         <template #dropdown>
           <el-dropdown-menu class="theme-dropdown-menu">
             <el-dropdown-item
@@ -45,7 +47,10 @@
                   <component :is="theme.icon" />
                 </el-icon>
                 <span class="theme-option-label">{{ theme.label }}</span>
-                <el-icon v-if="theme.value === currentTheme" class="theme-option-check">
+                <el-icon
+                  v-if="theme.value === currentTheme"
+                  class="theme-option-check"
+                >
                   <Check />
                 </el-icon>
               </div>
@@ -54,7 +59,7 @@
         </template>
       </el-dropdown>
     </div>
-    
+
     <!-- 分段控制器 -->
     <div v-else-if="mode === 'segmented'" class="theme-switch-segmented">
       <div class="theme-segmented-control">
@@ -64,7 +69,7 @@
           :class="[
             'theme-segment',
             { 'is-active': theme.value === currentTheme },
-            { 'is-disabled': isTransitioning }
+            { 'is-disabled': isTransitioning },
           ]"
           @click="handleThemeSelect(theme.value)"
         >
@@ -73,15 +78,12 @@
           </el-icon>
           <span v-if="showLabel" class="segment-label">{{ theme.label }}</span>
         </div>
-        
+
         <!-- 滑动指示器 -->
-        <div
-          class="segment-indicator"
-          :style="indicatorStyle"
-        ></div>
+        <div class="segment-indicator" :style="indicatorStyle"></div>
       </div>
     </div>
-    
+
     <!-- 卡片选择器 -->
     <div v-else-if="mode === 'cards'" class="theme-switch-cards">
       <div class="theme-cards-container">
@@ -91,7 +93,7 @@
           :class="[
             'theme-card',
             { 'is-active': theme.value === currentTheme },
-            { 'is-disabled': isTransitioning }
+            { 'is-disabled': isTransitioning },
           ]"
           @click="handleThemeSelect(theme.value)"
         >
@@ -105,22 +107,28 @@
               </div>
             </div>
           </div>
-          
+
           <div class="theme-card-info">
             <el-icon class="theme-card-icon">
               <component :is="theme.icon" />
             </el-icon>
             <span class="theme-card-label">{{ theme.label }}</span>
-            <el-icon v-if="theme.value === currentTheme" class="theme-card-check">
+            <el-icon
+              v-if="theme.value === currentTheme"
+              class="theme-card-check"
+            >
               <Check />
             </el-icon>
           </div>
         </div>
       </div>
     </div>
-    
+
     <!-- 过渡效果指示器 -->
-    <div v-if="isTransitioning && showTransition" class="theme-transition-indicator">
+    <div
+      v-if="isTransitioning && showTransition"
+      class="theme-transition-indicator"
+    >
       <el-icon class="transition-icon">
         <Loading />
       </el-icon>
@@ -130,218 +138,241 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { 
-  Sunny, Moon, Monitor, ArrowDown, Check, Loading 
-} from '@element-plus/icons-vue'
-import { globalThemeSystemManager, THEME_TYPES } from '@/utils/theme-system.js'
-import { ElMessage } from 'element-plus'
+import { ref, computed, onMounted, onUnmounted } from "vue";
+import {
+  Sunny,
+  Moon,
+  Monitor,
+  ArrowDown,
+  Check,
+  Loading,
+} from "@element-plus/icons-vue";
+import { globalThemeSystemManager, THEME_TYPES } from "@/utils/theme-system.js";
+import { ElMessage } from "element-plus";
 
 // Props 定义
 const props = defineProps({
   // 显示模式：simple, dropdown, segmented, cards
   mode: {
     type: String,
-    default: 'dropdown',
-    validator: (value) => ['simple', 'dropdown', 'segmented', 'cards'].includes(value)
+    default: "dropdown",
+    validator: (value) =>
+      ["simple", "dropdown", "segmented", "cards"].includes(value),
   },
-  
+
   // 按钮类型
   buttonType: {
     type: String,
-    default: 'default'
+    default: "default",
   },
-  
+
   // 按钮大小
   size: {
     type: String,
-    default: 'default'
+    default: "default",
   },
-  
+
   // 是否显示标签
   showLabel: {
     type: Boolean,
-    default: true
+    default: true,
   },
-  
+
   // 是否显示过渡效果
   showTransition: {
     type: Boolean,
-    default: false
+    default: false,
   },
-  
+
   // 可用主题列表（如果不提供则使用所有主题）
   themes: {
     type: Array,
-    default: () => null
-  }
-})
+    default: () => null,
+  },
+});
 
 // Emits 定义
-const emit = defineEmits(['theme-change', 'theme-transition-start', 'theme-transition-end'])
+const emit = defineEmits([
+  "theme-change",
+  "theme-transition-start",
+  "theme-transition-end",
+]);
 
 // 响应式数据
-const currentTheme = ref(globalThemeSystemManager.getCurrentTheme())
-const isTransitioning = ref(false)
-const segmentedContainer = ref(null)
-const performanceStats = ref(null)
-    
-    // 主题配置
-    const themeConfigs = {
-      [THEME_TYPES.LIGHT]: {
-        value: THEME_TYPES.LIGHT,
-        label: '浅色',
-        icon: 'Sunny'
-      },
-      [THEME_TYPES.DARK]: {
-        value: THEME_TYPES.DARK,
-        label: '深色',
-        icon: 'Moon'
-      },
-      [THEME_TYPES.AUTO]: {
-        value: THEME_TYPES.AUTO,
-        label: '跟随系统',
-        icon: 'Monitor'
+const currentTheme = ref(globalThemeSystemManager.getCurrentTheme());
+const isTransitioning = ref(false);
+const segmentedContainer = ref(null);
+const performanceStats = ref(null);
+
+// 主题配置
+const themeConfigs = {
+  [THEME_TYPES.LIGHT]: {
+    value: THEME_TYPES.LIGHT,
+    label: "浅色",
+    icon: "Sunny",
+  },
+  [THEME_TYPES.DARK]: {
+    value: THEME_TYPES.DARK,
+    label: "深色",
+    icon: "Moon",
+  },
+  [THEME_TYPES.AUTO]: {
+    value: THEME_TYPES.AUTO,
+    label: "跟随系统",
+    icon: "Monitor",
+  },
+};
+
+// 可用主题列表
+const availableThemes = computed(() => {
+  if (props.themes) {
+    return props.themes.map((theme) => {
+      if (typeof theme === "string") {
+        return (
+          themeConfigs[theme] || { value: theme, label: theme, icon: "Sunny" }
+        );
       }
-    }
-    
-    // 可用主题列表
-    const availableThemes = computed(() => {
-      if (props.themes) {
-        return props.themes.map(theme => {
-          if (typeof theme === 'string') {
-            return themeConfigs[theme] || { value: theme, label: theme, icon: 'Sunny' }
-          }
-          return theme
-        })
-      }
-      
-      return Object.values(themeConfigs)
-    })
-    
-    // 当前主题配置
-    const currentThemeConfig = computed(() => {
-      return availableThemes.value.find(theme => theme.value === currentTheme.value) || availableThemes.value[0]
-    })
-    
-    // 当前主题图标
-    const currentThemeIcon = computed(() => {
-      return currentThemeConfig.value.icon
-    })
-    
-    // 当前主题标签
-    const currentThemeLabel = computed(() => {
-      return currentThemeConfig.value.label
-    })
-    
-    // 分段控制器指示器样式
-    const indicatorStyle = computed(() => {
-      if (props.mode !== 'segmented' || !availableThemes.value.length) {
-        return {}
-      }
-      
-      const activeIndex = availableThemes.value.findIndex(theme => theme.value === currentTheme.value)
-      const width = 100 / availableThemes.value.length
-      const left = activeIndex * width
-      
-      return {
-        width: `${width}%`,
-        left: `${left}%`,
-        transition: isTransitioning.value ? 'none' : 'all 0.3s ease'
-      }
-    })
-    
-    // 主题变化监听器
-    let themeListener = null
-    
-    // 简单切换处理
-    const handleSimpleToggle = () => {
-      if (isTransitioning.value) return
-      
-      const currentIndex = availableThemes.value.findIndex(theme => theme.value === currentTheme.value)
-      const nextIndex = (currentIndex + 1) % availableThemes.value.length
-      const nextTheme = availableThemes.value[nextIndex]
-      
-      handleThemeSelect(nextTheme.value)
-    }
-    
+      return theme;
+    });
+  }
+
+  return Object.values(themeConfigs);
+});
+
+// 当前主题配置
+const currentThemeConfig = computed(() => {
+  return (
+    availableThemes.value.find((theme) => theme.value === currentTheme.value) ||
+    availableThemes.value[0]
+  );
+});
+
+// 当前主题图标
+const currentThemeIcon = computed(() => {
+  return currentThemeConfig.value.icon;
+});
+
+// 当前主题标签
+const currentThemeLabel = computed(() => {
+  return currentThemeConfig.value.label;
+});
+
+// 分段控制器指示器样式
+const indicatorStyle = computed(() => {
+  if (props.mode !== "segmented" || !availableThemes.value.length) {
+    return {};
+  }
+
+  const activeIndex = availableThemes.value.findIndex(
+    (theme) => theme.value === currentTheme.value,
+  );
+  const width = 100 / availableThemes.value.length;
+  const left = activeIndex * width;
+
+  return {
+    width: `${width}%`,
+    left: `${left}%`,
+    transition: isTransitioning.value ? "none" : "all 0.3s ease",
+  };
+});
+
+// 主题变化监听器
+let themeListener = null;
+
+// 简单切换处理
+const handleSimpleToggle = () => {
+  if (isTransitioning.value) return;
+
+  const currentIndex = availableThemes.value.findIndex(
+    (theme) => theme.value === currentTheme.value,
+  );
+  const nextIndex = (currentIndex + 1) % availableThemes.value.length;
+  const nextTheme = availableThemes.value[nextIndex];
+
+  handleThemeSelect(nextTheme.value);
+};
+
 // 主题选择处理
 const handleThemeSelect = async (themeValue) => {
-  if (isTransitioning.value || themeValue === currentTheme.value) return
-  
+  if (isTransitioning.value || themeValue === currentTheme.value) return;
+
   // 开始过渡
-  isTransitioning.value = true
-  emit('theme-transition-start', themeValue)
-  
-  const startTime = performance.now()
-  
+  isTransitioning.value = true;
+  emit("theme-transition-start", themeValue);
+
+  const startTime = performance.now();
+
   try {
     // 切换主题
-    globalThemeSystemManager.switchTheme(themeValue)
-    currentTheme.value = themeValue
-    
+    globalThemeSystemManager.switchTheme(themeValue);
+    currentTheme.value = themeValue;
+
     // 保存到本地存储
-    localStorage.setItem('theme', themeValue)
-    
+    localStorage.setItem("theme", themeValue);
+
     // 发送变化事件
-    emit('theme-change', {
+    emit("theme-change", {
       theme: themeValue,
-      config: globalThemeSystemManager.getThemeConfig(themeValue)
-    })
-    
+      config: globalThemeSystemManager.getThemeConfig(themeValue),
+    });
+
     // 显示成功消息
-    const themeConfig = availableThemes.value.find(t => t.value === themeValue)
+    const themeConfig = availableThemes.value.find(
+      (t) => t.value === themeValue,
+    );
     if (themeConfig) {
-      const switchTime = Math.round(performance.now() - startTime)
-      ElMessage.success(`已切换到${themeConfig.label}主题 (${switchTime}ms)`)
+      const switchTime = Math.round(performance.now() - startTime);
+      ElMessage.success(`已切换到${themeConfig.label}主题 (${switchTime}ms)`);
     }
-    
+
     // 延迟结束过渡状态
     setTimeout(() => {
-      isTransitioning.value = false
-      emit('theme-transition-end', themeValue)
-    }, 300)
-    
+      isTransitioning.value = false;
+      emit("theme-transition-end", themeValue);
+    }, 300);
   } catch (error) {
-    console.error('Theme switch failed:', error)
-    ElMessage.error('主题切换失败，请重试')
-    isTransitioning.value = false
+    console.error("Theme switch failed:", error);
+    ElMessage.error("主题切换失败，请重试");
+    isTransitioning.value = false;
   }
-}
-    
+};
+
 // 设置主题监听器
 const setupThemeListener = () => {
-  themeListener = globalThemeSystemManager.addListener('themeChanged', (event, data) => {
-    currentTheme.value = data.theme
-  })
-}
+  themeListener = globalThemeSystemManager.addListener(
+    "themeChanged",
+    (event, data) => {
+      currentTheme.value = data.theme;
+    },
+  );
+};
 
 // 更新性能统计
 const updatePerformanceStats = () => {
   try {
     // 可以在这里添加性能统计逻辑
-    console.log('Theme performance updated')
+    console.log("Theme performance updated");
   } catch (error) {
-    console.warn('Failed to get performance stats:', error)
+    console.warn("Failed to get performance stats:", error);
   }
-}
+};
 
 // 组件挂载
 onMounted(() => {
-  setupThemeListener()
-  
+  setupThemeListener();
+
   // 同步当前主题状态
-  currentTheme.value = globalThemeSystemManager.getCurrentTheme()
-  
-  console.log('✅ ThemeSwitch 组件初始化成功')
-})
+  currentTheme.value = globalThemeSystemManager.getCurrentTheme();
+
+  console.log("✅ ThemeSwitch 组件初始化成功");
+});
 
 // 组件卸载
 onUnmounted(() => {
   if (themeListener) {
-    globalThemeSystemManager.removeListener('themeChanged', themeListener)
+    globalThemeSystemManager.removeListener("themeChanged", themeListener);
   }
-})
+});
 </script>
 
 <style scoped>
@@ -649,20 +680,20 @@ onUnmounted(() => {
   .theme-cards-container {
     justify-content: center;
   }
-  
+
   .theme-card {
     min-width: 100px;
   }
-  
+
   .theme-card-preview {
     width: 60px;
     height: 45px;
   }
-  
+
   .theme-segmented-control {
     width: 100%;
   }
-  
+
   .theme-segment {
     flex: 1;
     min-width: auto;

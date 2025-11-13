@@ -19,30 +19,30 @@ export class MemoryCache {
    */
   set(key, value, customTTL) {
     const ttl = customTTL || this.ttl;
-    
+
     // 如果缓存已满，删除最旧的条目
     if (this.cache.size >= this.maxSize) {
       const firstKey = this.cache.keys().next().value;
       this.delete(firstKey);
     }
-    
+
     // 清除现有的定时器
     if (this.timers.has(key)) {
       clearTimeout(this.timers.get(key));
     }
-    
+
     // 设置缓存值
     this.cache.set(key, {
       value,
       timestamp: Date.now(),
-      ttl
+      ttl,
     });
-    
+
     // 设置过期定时器
     const timer = setTimeout(() => {
       this.delete(key);
     }, ttl);
-    
+
     this.timers.set(key, timer);
   }
 
@@ -51,17 +51,17 @@ export class MemoryCache {
    */
   get(key) {
     const item = this.cache.get(key);
-    
+
     if (!item) {
       return null;
     }
-    
+
     // 检查是否过期
     if (Date.now() - item.timestamp > item.ttl) {
       this.delete(key);
       return null;
     }
-    
+
     return item.value;
   }
 
@@ -70,7 +70,7 @@ export class MemoryCache {
    */
   delete(key) {
     this.cache.delete(key);
-    
+
     if (this.timers.has(key)) {
       clearTimeout(this.timers.get(key));
       this.timers.delete(key);
@@ -82,11 +82,11 @@ export class MemoryCache {
    */
   clear() {
     this.cache.clear();
-    
+
     for (const timer of this.timers.values()) {
       clearTimeout(timer);
     }
-    
+
     this.timers.clear();
   }
 
@@ -117,7 +117,7 @@ export class MemoryCache {
  */
 export class LocalStorageCache {
   constructor(options = {}) {
-    this.prefix = options.prefix || 'app_cache_';
+    this.prefix = options.prefix || "app_cache_";
     this.ttl = options.ttl || 24 * 60 * 60 * 1000; // 24 hours
     this.maxSize = options.maxSize || 50;
   }
@@ -138,29 +138,29 @@ export class LocalStorageCache {
       const item = {
         value,
         timestamp: Date.now(),
-        ttl
+        ttl,
       };
-      
+
       const storageKey = this._getKey(key);
       localStorage.setItem(storageKey, JSON.stringify(item));
-      
+
       // 清理过期缓存
       this._cleanup();
     } catch (error) {
-      console.warn('LocalStorage cache set failed:', error);
-      
+      console.warn("LocalStorage cache set failed:", error);
+
       // 如果存储空间不足，清理缓存后重试
-      if (error.name === 'QuotaExceededError') {
+      if (error.name === "QuotaExceededError") {
         this.clear();
         try {
           const item = {
             value,
             timestamp: Date.now(),
-            ttl: customTTL || this.ttl
+            ttl: customTTL || this.ttl,
           };
           localStorage.setItem(this._getKey(key), JSON.stringify(item));
         } catch (retryError) {
-          console.error('LocalStorage cache retry failed:', retryError);
+          console.error("LocalStorage cache retry failed:", retryError);
         }
       }
     }
@@ -173,22 +173,22 @@ export class LocalStorageCache {
     try {
       const storageKey = this._getKey(key);
       const itemStr = localStorage.getItem(storageKey);
-      
+
       if (!itemStr) {
         return null;
       }
-      
+
       const item = JSON.parse(itemStr);
-      
+
       // 检查是否过期
       if (Date.now() - item.timestamp > item.ttl) {
         this.delete(key);
         return null;
       }
-      
+
       return item.value;
     } catch (error) {
-      console.warn('LocalStorage cache get failed:', error);
+      console.warn("LocalStorage cache get failed:", error);
       return null;
     }
   }
@@ -201,7 +201,7 @@ export class LocalStorageCache {
       const storageKey = this._getKey(key);
       localStorage.removeItem(storageKey);
     } catch (error) {
-      console.warn('LocalStorage cache delete failed:', error);
+      console.warn("LocalStorage cache delete failed:", error);
     }
   }
 
@@ -211,11 +211,11 @@ export class LocalStorageCache {
   clear() {
     try {
       const keys = this.keys();
-      keys.forEach(key => {
+      keys.forEach((key) => {
         localStorage.removeItem(this._getKey(key));
       });
     } catch (error) {
-      console.warn('LocalStorage cache clear failed:', error);
+      console.warn("LocalStorage cache clear failed:", error);
     }
   }
 
@@ -224,7 +224,7 @@ export class LocalStorageCache {
    */
   keys() {
     const keys = [];
-    
+
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -233,9 +233,9 @@ export class LocalStorageCache {
         }
       }
     } catch (error) {
-      console.warn('LocalStorage keys enumeration failed:', error);
+      console.warn("LocalStorage keys enumeration failed:", error);
     }
-    
+
     return keys;
   }
 
@@ -251,20 +251,22 @@ export class LocalStorageCache {
    */
   _cleanup() {
     const keys = this.keys();
-    
+
     // 如果超过最大数量，删除最旧的条目
     if (keys.length > this.maxSize) {
-      const items = keys.map(key => {
-        const item = this.get(key);
-        return item ? { key, timestamp: item.timestamp || 0 } : null;
-      }).filter(Boolean);
-      
+      const items = keys
+        .map((key) => {
+          const item = this.get(key);
+          return item ? { key, timestamp: item.timestamp || 0 } : null;
+        })
+        .filter(Boolean);
+
       // 按时间戳排序
       items.sort((a, b) => a.timestamp - b.timestamp);
-      
+
       // 删除最旧的条目
       const toDelete = items.slice(0, items.length - this.maxSize);
-      toDelete.forEach(item => this.delete(item.key));
+      toDelete.forEach((item) => this.delete(item.key));
     }
   }
 }
@@ -274,9 +276,9 @@ export class LocalStorageCache {
  */
 export class IndexedDBCache {
   constructor(options = {}) {
-    this.dbName = options.dbName || 'AppCache';
+    this.dbName = options.dbName || "AppCache";
     this.version = options.version || 1;
-    this.storeName = options.storeName || 'cache';
+    this.storeName = options.storeName || "cache";
     this.ttl = options.ttl || 7 * 24 * 60 * 60 * 1000; // 7 days
     this.db = null;
   }
@@ -291,19 +293,21 @@ export class IndexedDBCache {
 
     return new Promise((resolve, reject) => {
       const request = indexedDB.open(this.dbName, this.version);
-      
+
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         this.db = request.result;
         resolve(this.db);
       };
-      
+
       request.onupgradeneeded = (event) => {
         const db = event.target.result;
-        
+
         if (!db.objectStoreNames.contains(this.storeName)) {
-          const store = db.createObjectStore(this.storeName, { keyPath: 'key' });
-          store.createIndex('timestamp', 'timestamp', { unique: false });
+          const store = db.createObjectStore(this.storeName, {
+            keyPath: "key",
+          });
+          store.createIndex("timestamp", "timestamp", { unique: false });
         }
       };
     });
@@ -315,25 +319,25 @@ export class IndexedDBCache {
   async set(key, value, customTTL) {
     try {
       await this.init();
-      
+
       const ttl = customTTL || this.ttl;
       const item = {
         key,
         value,
         timestamp: Date.now(),
-        ttl
+        ttl,
       };
-      
-      const transaction = this.db.transaction([this.storeName], 'readwrite');
+
+      const transaction = this.db.transaction([this.storeName], "readwrite");
       const store = transaction.objectStore(this.storeName);
-      
+
       return new Promise((resolve, reject) => {
         const request = store.put(item);
         request.onsuccess = () => resolve();
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('IndexedDB cache set failed:', error);
+      console.warn("IndexedDB cache set failed:", error);
     }
   }
 
@@ -343,35 +347,35 @@ export class IndexedDBCache {
   async get(key) {
     try {
       await this.init();
-      
-      const transaction = this.db.transaction([this.storeName], 'readonly');
+
+      const transaction = this.db.transaction([this.storeName], "readonly");
       const store = transaction.objectStore(this.storeName);
-      
+
       return new Promise((resolve, reject) => {
         const request = store.get(key);
-        
+
         request.onsuccess = () => {
           const item = request.result;
-          
+
           if (!item) {
             resolve(null);
             return;
           }
-          
+
           // 检查是否过期
           if (Date.now() - item.timestamp > item.ttl) {
             this.delete(key);
             resolve(null);
             return;
           }
-          
+
           resolve(item.value);
         };
-        
+
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('IndexedDB cache get failed:', error);
+      console.warn("IndexedDB cache get failed:", error);
       return null;
     }
   }
@@ -382,17 +386,17 @@ export class IndexedDBCache {
   async delete(key) {
     try {
       await this.init();
-      
-      const transaction = this.db.transaction([this.storeName], 'readwrite');
+
+      const transaction = this.db.transaction([this.storeName], "readwrite");
       const store = transaction.objectStore(this.storeName);
-      
+
       return new Promise((resolve, reject) => {
         const request = store.delete(key);
         request.onsuccess = () => resolve();
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('IndexedDB cache delete failed:', error);
+      console.warn("IndexedDB cache delete failed:", error);
     }
   }
 
@@ -402,17 +406,17 @@ export class IndexedDBCache {
   async clear() {
     try {
       await this.init();
-      
-      const transaction = this.db.transaction([this.storeName], 'readwrite');
+
+      const transaction = this.db.transaction([this.storeName], "readwrite");
       const store = transaction.objectStore(this.storeName);
-      
+
       return new Promise((resolve, reject) => {
         const request = store.clear();
         request.onsuccess = () => resolve();
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('IndexedDB cache clear failed:', error);
+      console.warn("IndexedDB cache clear failed:", error);
     }
   }
 
@@ -422,17 +426,17 @@ export class IndexedDBCache {
   async keys() {
     try {
       await this.init();
-      
-      const transaction = this.db.transaction([this.storeName], 'readonly');
+
+      const transaction = this.db.transaction([this.storeName], "readonly");
       const store = transaction.objectStore(this.storeName);
-      
+
       return new Promise((resolve, reject) => {
         const request = store.getAllKeys();
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
     } catch (error) {
-      console.warn('IndexedDB keys enumeration failed:', error);
+      console.warn("IndexedDB keys enumeration failed:", error);
       return [];
     }
   }
@@ -462,8 +466,8 @@ export class CacheManager {
     this.memory = new MemoryCache(options.memory);
     this.localStorage = new LocalStorageCache(options.localStorage);
     this.indexedDB = new IndexedDBCache(options.indexedDB);
-    
-    this.defaultStrategy = options.defaultStrategy || 'memory';
+
+    this.defaultStrategy = options.defaultStrategy || "memory";
   }
 
   /**
@@ -478,18 +482,18 @@ export class CacheManager {
    */
   async set(key, value, options = {}) {
     const { strategy = this.defaultStrategy, ttl } = options;
-    
+
     switch (strategy) {
-      case 'memory':
+      case "memory":
         this.memory.set(key, value, ttl);
         break;
-      case 'localStorage':
+      case "localStorage":
         this.localStorage.set(key, value, ttl);
         break;
-      case 'indexedDB':
+      case "indexedDB":
         await this.indexedDB.set(key, value, ttl);
         break;
-      case 'all':
+      case "all":
         this.memory.set(key, value, ttl);
         this.localStorage.set(key, value, ttl);
         await this.indexedDB.set(key, value, ttl);
@@ -502,20 +506,20 @@ export class CacheManager {
    */
   async get(key, strategy = this.defaultStrategy) {
     switch (strategy) {
-      case 'memory':
+      case "memory":
         return this.memory.get(key);
-      case 'localStorage':
+      case "localStorage":
         return this.localStorage.get(key);
-      case 'indexedDB':
+      case "indexedDB":
         return await this.indexedDB.get(key);
-      case 'fallback':
+      case "fallback":
         // 按优先级尝试获取
         let value = this.memory.get(key);
         if (value !== null) return value;
-        
+
         value = this.localStorage.get(key);
         if (value !== null) return value;
-        
+
         return await this.indexedDB.get(key);
       default:
         return this.memory.get(key);
@@ -525,18 +529,18 @@ export class CacheManager {
   /**
    * 删除缓存
    */
-  async delete(key, strategy = 'all') {
+  async delete(key, strategy = "all") {
     switch (strategy) {
-      case 'memory':
+      case "memory":
         this.memory.delete(key);
         break;
-      case 'localStorage':
+      case "localStorage":
         this.localStorage.delete(key);
         break;
-      case 'indexedDB':
+      case "indexedDB":
         await this.indexedDB.delete(key);
         break;
-      case 'all':
+      case "all":
         this.memory.delete(key);
         this.localStorage.delete(key);
         await this.indexedDB.delete(key);
@@ -560,16 +564,16 @@ export class CacheManager {
     return {
       memory: {
         size: this.memory.size(),
-        keys: this.memory.keys().length
+        keys: this.memory.keys().length,
       },
       localStorage: {
         size: this.localStorage.keys().length,
-        keys: this.localStorage.keys().length
+        keys: this.localStorage.keys().length,
       },
       indexedDB: {
         size: await this.indexedDB.size(),
-        keys: (await this.indexedDB.keys()).length
-      }
+        keys: (await this.indexedDB.keys()).length,
+      },
     };
   }
 }

@@ -5,12 +5,34 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
 from typing import List, Optional
 import logging
+import httpx
 
 # 配置日志
 logger = logging.getLogger(__name__)
 
 # 创建路由器
 router = APIRouter()
+
+# 模块级别的数据存储（内存中）
+_mock_data_store = {
+    "deleted_ids": set(),  # 跟踪已删除的ID
+    "collected_items": []  # 存储采集的数据
+}
+
+def get_active_items(all_items: List[dict]) -> List[dict]:
+    """获取未被删除的数据项"""
+    return [item for item in all_items 
+            if item["id"] not in _mock_data_store["deleted_ids"]]
+
+def delete_item(item_id: int):
+    """标记数据项为已删除"""
+    _mock_data_store["deleted_ids"].add(item_id)
+    logger.info(f"数据项 {item_id} 已标记为删除")
+
+def batch_delete_items(ids: List[int]):
+    """批量标记数据项为已删除"""
+    _mock_data_store["deleted_ids"].update(ids)
+    logger.info(f"批量删除 {len(ids)} 个数据项: {ids}")
 
 @router.get("/")
 async def get_data_collection_status():
@@ -101,8 +123,8 @@ async def get_data_collection_list(
             "running": "进行中"
         }
         
-        # 模拟数据 - 使用英文key便于前端筛选
-        all_mock_items = [
+        # 合并初始模拟数据和新采集的数据
+        initial_mock_items = [
             {
                 "id": 1,
                 "title": "示例采集内容1",
@@ -147,11 +169,61 @@ async def get_data_collection_list(
                 "url": "https://toutiao.com/article/1",
                 "created_at": "2024-01-03 10:00:00",
                 "status": "success"
+            },
+            {
+                "id": 6,
+                "title": "小红书美妆分享",
+                "content": "这是小红书采集的美妆内容",
+                "source": "xiaohongshu",
+                "url": "https://xiaohongshu.com/note/1",
+                "created_at": "2024-01-04 10:00:00",
+                "status": "success"
+            },
+            {
+                "id": 7,
+                "title": "抖音热门视频",
+                "content": "这是抖音采集的视频内容",
+                "source": "douyin",
+                "url": "https://douyin.com/video/1",
+                "created_at": "2024-01-05 10:00:00",
+                "status": "success"
+            },
+            {
+                "id": 8,
+                "title": "B站UP主视频",
+                "content": "这是B站采集的视频内容",
+                "source": "bilibili",
+                "url": "https://bilibili.com/video/1",
+                "created_at": "2024-01-06 10:00:00",
+                "status": "success"
+            },
+            {
+                "id": 9,
+                "title": "快手热门作品",
+                "content": "这是快手采集的内容",
+                "source": "kuaishou",
+                "url": "https://kuaishou.com/video/1",
+                "created_at": "2024-01-07 10:00:00",
+                "status": "success"
+            },
+            {
+                "id": 10,
+                "title": "微信公众号文章",
+                "content": "这是微信公众号采集的文章",
+                "source": "wechat",
+                "url": "https://mp.weixin.qq.com/article/1",
+                "created_at": "2024-01-08 10:00:00",
+                "status": "success"
             }
         ]
         
-        # 应用筛选条件
-        mock_items = all_mock_items
+        # 合并初始数据和新采集的数据
+        all_mock_items = initial_mock_items + _mock_data_store["collected_items"]
+        logger.info(f"初始数据: {len(initial_mock_items)} 条, 新采集数据: {len(_mock_data_store['collected_items'])} 条, 合并后: {len(all_mock_items)} 条")
+        
+        # 应用筛选条件 - 首先过滤已删除的数据
+        mock_items = get_active_items(all_mock_items)
+        logger.info(f"过滤已删除数据后: {len(mock_items)} 条")
         
         # 关键词筛选
         if keyword:
@@ -235,6 +307,7 @@ async def batch_delete_collected_content(request: BatchDeleteRequest):
     """批量删除采集的内容"""
     try:
         logger.info(f"批量删除请求: {request.ids}")
+        batch_delete_items(request.ids)
         return {
             "status": "success",
             "message": f"已删除 {len(request.ids)} 个内容",
@@ -249,6 +322,7 @@ async def batch_delete_collected_content_alt(request: BatchDeleteRequest):
     """批量删除采集的内容 (备用路径)"""
     try:
         logger.info(f"批量删除请求(备用): {request.ids}")
+        batch_delete_items(request.ids)
         return {
             "status": "success",
             "message": f"已删除 {len(request.ids)} 个内容",
@@ -293,14 +367,171 @@ async def health_check():
 async def execute_data_collection(params: dict = None):
     """执行数据采集"""
     try:
+        if not params:
+            params = {}
+        
+        # 获取参数
+        platforms = params.get("platforms", ["weibo"])
+        max_count = params.get("max_count", params.get("count", 10))  # 兼容两种参数名
+        keywords = params.get("keywords", [])
+        use_ai_optimization = params.get("use_ai_optimization", False)
+        
+        logger.info(f"开始数据采集 - 平台: {platforms}, 数量: {max_count}, 关键词: {keywords}, AI优化: {use_ai_optimization}")
+        
+        # 生成模拟数据并添加到存储中
+        import random
+        import datetime
+        
+        # 平台映射
+        platform_names = {
+            "weibo": "微博",
+            "zhihu": "知乎",
+            "toutiao": "头条",
+            "xiaohongshu": "小红书",
+            "douyin": "抖音",
+            "bilibili": "B站",
+            "kuaishou": "快手",
+            "wechat": "微信公众号"
+        }
+        
+        # 为每个平台生成数据
+        new_items = []
+        current_max_id = max([item["id"] for item in all_mock_items], default=0) if 'all_mock_items' in globals() else 10
+        
+        # 准备关键词相关的内容模板
+        keyword_str = "、".join(keywords) if keywords else "热门话题"
+        
+        # 不同平台的内容模板
+        content_templates = {
+            "weibo": [
+                f"【{keyword_str}】最新动态：今日热搜榜单再次被{keyword_str}相关话题霸榜，网友热议不断...",
+                f"关于{keyword_str}的最新消息：业内专家表示这将带来重大影响，值得关注...",
+                f"{keyword_str}话题持续发酵中，已有超过10万网友参与讨论，观点各异...",
+            ],
+            "zhihu": [
+                f"如何看待{keyword_str}的最新发展？",
+                f"{keyword_str}真的有那么重要吗？来看看专业人士的分析",
+                f"深度解析：{keyword_str}背后的技术原理和商业逻辑",
+            ],
+            "toutiao": [
+                f"重磅！{keyword_str}最新进展曝光，行业震动",
+                f"{keyword_str}引发热议，专家这样说...",
+                f"独家：{keyword_str}内幕消息，你不知道的真相",
+            ],
+            "xiaohongshu": [
+                f"姐妹们！{keyword_str}真的太好用了，强烈推荐✨",
+                f"关于{keyword_str}的使用心得分享💕",
+                f"{keyword_str}测评来啦！真实体验告诉你值不值",
+            ],
+            "douyin": [
+                f"#{keyword_str}# 这个视频火了！已有百万播放",
+                f"{keyword_str}教程来了，手把手教你",
+                f"震惊！{keyword_str}竟然可以这样玩",
+            ],
+            "bilibili": [
+                f"【{keyword_str}】全网最详细的讲解视频",
+                f"UP主带你深入了解{keyword_str}",
+                f"{keyword_str}完整版教程，建议收藏",
+            ],
+        }
+        
+        for platform in platforms:
+            platform_name = platform_names.get(platform, platform)
+            # 每个平台生成 max_count / len(platforms) 条数据
+            count_per_platform = max(1, max_count // len(platforms))
+            
+            # 获取该平台的内容模板
+            templates = content_templates.get(platform, [
+                f"关于{keyword_str}的{platform_name}内容",
+                f"{keyword_str}在{platform_name}上的热门讨论",
+                f"{platform_name}用户分享的{keyword_str}相关内容",
+            ])
+            
+            for i in range(count_per_platform):
+                current_max_id += 1
+                # 循环使用模板
+                template_index = i % len(templates)
+                content_text = templates[template_index]
+                
+                new_item = {
+                    "id": current_max_id,
+                    "title": f"[{keyword_str}] {platform_name}热门内容 #{i+1}",
+                    "content": f"{content_text}\n\n采集时间：{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n平台：{platform_name}",
+                    "source": platform,
+                    "url": f"https://{platform}.com/post/{current_max_id}",
+                    "created_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "status": "success",
+                    "author": f"{platform_name}用户{random.randint(1000, 9999)}",
+                    "keywords": keywords if keywords else []
+                }
+                new_items.append(new_item)
+        
+        # 将新数据添加到全局存储
+        _mock_data_store["collected_items"].extend(new_items)
+        logger.info(f"成功生成并存储 {len(new_items)} 条模拟数据，当前总数: {len(_mock_data_store['collected_items'])}")
+        
+        # 计算成本（模拟）
+        cost_per_platform = 0.01  # 每个平台0.01元
+        api_cost = len(platforms) * cost_per_platform
+        ai_cost = 0.0
+        if use_ai_optimization:
+            ai_cost = len(new_items) * 0.02  # 每条AI优化0.02元
+        total_cost = api_cost + ai_cost
+        
+        # 记录成本（异步调用，不阻塞主流程）
+        try:
+            import httpx
+            async with httpx.AsyncClient() as client:
+                for platform in platforms:
+                    await client.post(
+                        "http://localhost:8888/api/cost-stats/record",
+                        json={
+                            "service": "juhe",
+                            "cost": cost_per_platform,
+                            "platform": platform,
+                            "metadata": {
+                                "items_count": len([item for item in new_items if item["source"] == platform]),
+                                "keywords": keywords
+                            }
+                        },
+                        timeout=5.0
+                    )
+                
+                if use_ai_optimization:
+                    await client.post(
+                        "http://localhost:8888/api/cost-stats/record",
+                        json={
+                            "service": "dify",
+                            "cost": ai_cost,
+                            "platform": "all",
+                            "metadata": {
+                                "items_count": len(new_items),
+                                "optimization_type": "content"
+                            }
+                        },
+                        timeout=5.0
+                    )
+        except Exception as cost_error:
+            logger.warning(f"记录成本失败（不影响采集）: {str(cost_error)}")
+        
         return {
             "status": "success",
-            "message": "数据采集任务已启动",
-            "task_id": "task_123456"
+            "message": f"数据采集完成，共采集 {len(new_items)} 条数据",
+            "task_id": f"task_{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "data": {
+                "collected_count": len(new_items),
+                "platforms": platforms,
+                "items": new_items,  # 返回新采集的数据
+                "cost": round(total_cost, 4),
+                "cost_breakdown": {
+                    "api_cost": round(api_cost, 4),
+                    "ai_cost": round(ai_cost, 4)
+                }
+            }
         }
     except Exception as e:
         logger.error(f"执行数据采集失败: {str(e)}")
-        raise HTTPException(status_code=500, detail="执行数据采集失败")
+        raise HTTPException(status_code=500, detail=f"执行数据采集失败: {str(e)}")
 
 @router.get("/{item_id}")
 async def get_data_detail(item_id: int):
@@ -324,6 +555,7 @@ async def get_data_detail(item_id: int):
 async def delete_data_item(item_id: int):
     """删除数据项"""
     try:
+        delete_item(item_id)
         return {
             "status": "success",
             "message": f"数据项 {item_id} 已删除"

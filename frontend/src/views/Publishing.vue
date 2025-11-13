@@ -1,5 +1,22 @@
 <template>
-  <div class="publishing">
+  <div class="publishing publishing-page" data-page="publishing">
+    <!-- 浮动快速操作触发按钮 -->
+    <el-button 
+      class="quick-action-trigger"
+      type="primary"
+      size="large"
+      circle
+      @click="toggleQuickActions"
+    >
+      <el-icon><Operation /></el-icon>
+    </el-button>
+
+    <!-- 快速操作面板 - 可展开/收起 -->
+    <QuickActionPanel 
+      v-if="showQuickActions"
+      position="fixed" 
+      @action-click="handleQuickAction"
+    />
     <!-- 页面标题 - 紧凑型设计 -->
     <div class="page-header page-header-compact">
       <!-- 背景装饰层 -->
@@ -7,7 +24,7 @@
         <div class="header-gradient"></div>
         <div class="header-pattern"></div>
       </div>
-      
+
       <!-- 内容层 -->
       <div class="header-content header-content-compact">
         <div class="header-text header-text-compact">
@@ -15,9 +32,11 @@
             <el-icon class="title-icon title-icon-compact"><Upload /></el-icon>
             内容发布
           </h1>
-          <p class="header-subtitle header-subtitle-compact">将生成的内容发布到各大平台，扩大内容影响力</p>
+          <p class="header-subtitle header-subtitle-compact">
+            将生成的内容发布到各大平台，扩大内容影响力
+          </p>
         </div>
-        
+
         <!-- 统计数据卡片 -->
         <div class="header-stats header-stats-compact">
           <div class="stat-card stat-card-compact">
@@ -29,7 +48,7 @@
               <div class="stat-label">已发布</div>
             </div>
           </div>
-          
+
           <div class="stat-card stat-card-compact">
             <div class="stat-icon warning">
               <el-icon><Clock /></el-icon>
@@ -39,7 +58,7 @@
               <div class="stat-label">待发布</div>
             </div>
           </div>
-          
+
           <div class="stat-card stat-card-compact">
             <div class="stat-icon primary">
               <el-icon><Platform /></el-icon>
@@ -66,19 +85,34 @@
             </div>
           </div>
           <div class="header-actions">
-            <el-button type="primary" @click="publishContent" :loading="publishing" size="large">
+            <el-button
+              type="primary"
+              :loading="publishing"
+              size="large"
+              @click="publishContent"
+            >
               <el-icon><Upload /></el-icon>
-              {{ publishing ? '发布中...' : '开始发布' }}
+              {{ publishing ? "发布中..." : "开始发布" }}
             </el-button>
           </div>
         </div>
       </template>
 
-      <el-form :model="publishForm" :rules="publishRules" ref="publishFormRef" label-width="120px" class="publish-form">
-        <el-form-item label="选择内容" prop="contentId" class="content-select-item">
-          <el-select 
-            v-model="publishForm.contentId" 
-            placeholder="请选择要发布的内容" 
+      <el-form
+        ref="publishFormRef"
+        :model="publishForm"
+        :rules="publishRules"
+        label-width="120px"
+        class="publish-form"
+      >
+        <el-form-item
+          label="选择内容"
+          prop="contentId"
+          class="content-select-item"
+        >
+          <el-select
+            v-model="publishForm.contentId"
+            placeholder="请选择要发布的内容"
             class="content-select-narrow"
             @change="onContentSelect"
           >
@@ -91,10 +125,16 @@
               <div class="content-option">
                 <div class="content-title">{{ content.title }}</div>
                 <div class="content-meta">
-                  <el-tag size="small" type="info">{{ getContentTypeLabel(content.contentType) }}</el-tag>
-                  <el-tag size="small" type="success">{{ getPlatformLabel(content.platform) }}</el-tag>
+                  <el-tag size="small" type="info">{{
+                    getContentTypeLabel(content.contentType)
+                  }}</el-tag>
+                  <el-tag size="small" type="success">{{
+                    getPlatformLabel(content.platform)
+                  }}</el-tag>
                   <span class="meta-text">{{ content.wordCount }}字</span>
-                  <span class="meta-text">{{ formatDate(content.createdAt) }}</span>
+                  <span class="meta-text">{{
+                    formatDate(content.createdAt)
+                  }}</span>
                 </div>
               </div>
             </el-option>
@@ -104,14 +144,23 @@
         <el-form-item label="发布平台" prop="platforms">
           <el-checkbox-group v-model="publishForm.platforms">
             <el-row :gutter="20">
-              <el-col :span="8" v-for="platform in availablePlatforms" :key="platform.value">
-                <el-checkbox :label="platform.value" :disabled="!platform.enabled">
+              <el-col
+                v-for="platform in availablePlatforms"
+                :key="platform.value"
+                :span="8"
+              >
+                <el-checkbox
+                  :label="platform.value"
+                  :disabled="!platform.enabled"
+                >
                   <div class="platform-option">
                     <el-icon class="platform-icon" :class="platform.iconClass">
                       <component :is="platform.icon" />
                     </el-icon>
                     <span>{{ platform.label }}</span>
-                    <el-tag v-if="!platform.enabled" size="small" type="warning">未配置</el-tag>
+                    <el-tag v-if="!platform.enabled" size="small" type="warning"
+                      >未配置</el-tag
+                    >
                   </div>
                 </el-checkbox>
               </el-col>
@@ -131,20 +180,31 @@
             placeholder="选择发布时间"
             format="YYYY-MM-DD HH:mm:ss"
             value-format="YYYY-MM-DD HH:mm:ss"
-            style="margin-left: 20px; min-width: 200px; max-width: 300px; flex: 1;"
+            style="
+              margin-left: 20px;
+              min-width: 200px;
+              max-width: 300px;
+              flex: 1;
+            "
           />
         </el-form-item>
 
         <el-form-item label="发布选项">
           <el-row :gutter="20">
             <el-col :span="8">
-              <el-checkbox v-model="publishForm.autoOptimize">自动优化内容</el-checkbox>
+              <el-checkbox v-model="publishForm.autoOptimize"
+                >自动优化内容</el-checkbox
+              >
             </el-col>
             <el-col :span="8">
-              <el-checkbox v-model="publishForm.addWatermark">添加水印</el-checkbox>
+              <el-checkbox v-model="publishForm.addWatermark"
+                >添加水印</el-checkbox
+              >
             </el-col>
             <el-col :span="8">
-              <el-checkbox v-model="publishForm.enableComments">开启评论</el-checkbox>
+              <el-checkbox v-model="publishForm.enableComments"
+                >开启评论</el-checkbox
+              >
             </el-col>
           </el-row>
         </el-form-item>
@@ -161,7 +221,11 @@
     </el-card>
 
     <!-- 发布进度 -->
-    <el-card v-if="publishing" class="modern-card-compact theme-pink" shadow="hover">
+    <el-card
+      v-if="publishing"
+      class="modern-card-compact theme-pink"
+      shadow="hover"
+    >
       <template #header>
         <div class="card-header-compact">
           <div class="header-left">
@@ -175,15 +239,19 @@
         </div>
       </template>
       <div class="progress-content">
-        <div v-for="platform in publishProgress" :key="platform.name" class="platform-progress">
+        <div
+          v-for="platform in publishProgress"
+          :key="platform.name"
+          class="platform-progress"
+        >
           <div class="platform-info">
             <el-icon class="platform-icon">
               <component :is="platform.icon" />
             </el-icon>
             <span class="platform-name">{{ platform.label }}</span>
           </div>
-          <el-progress 
-            :percentage="platform.progress" 
+          <el-progress
+            :percentage="platform.progress"
             :status="platform.status"
             :stroke-width="8"
           />
@@ -237,10 +305,24 @@
         </div>
       </template>
 
+      <!-- 批量选择器 -->
+      <BatchSelector
+        v-if="historyData.length > 0"
+        :selected-count="selectedCount"
+        :total-count="filteredHistory.length"
+        :all-items="filteredHistory"
+        @select-all="handleSelectAll"
+        @clear-selection="handleClearSelection"
+      />
+
       <div class="filter-bar">
         <el-row :gutter="20">
           <el-col :span="6">
-            <el-select v-model="historyFilter.platform" placeholder="发布平台" clearable>
+            <el-select
+              v-model="historyFilter.platform"
+              placeholder="发布平台"
+              clearable
+            >
               <el-option label="全部" value="" />
               <el-option
                 v-for="platform in availablePlatforms"
@@ -251,7 +333,11 @@
             </el-select>
           </el-col>
           <el-col :span="6">
-            <el-select v-model="historyFilter.status" placeholder="发布状态" clearable>
+            <el-select
+              v-model="historyFilter.status"
+              placeholder="发布状态"
+              clearable
+            >
               <el-option label="全部" value="" />
               <el-option label="成功" value="success" />
               <el-option label="失败" value="failed" />
@@ -276,8 +362,20 @@
         </el-row>
       </div>
 
-      <el-table :data="filteredHistory" v-loading="historyLoading" stripe>
-        <el-table-column prop="title" label="内容标题" min-width="200" show-overflow-tooltip />
+      <el-table
+        ref="tableRef"
+        v-loading="historyLoading"
+        :data="filteredHistory"
+        stripe
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="55" />
+        <el-table-column
+          prop="title"
+          label="内容标题"
+          min-width="200"
+          show-overflow-tooltip
+        />
         <el-table-column prop="platform" label="发布平台" width="120">
           <template #default="{ row }">
             <div class="platform-cell">
@@ -314,24 +412,31 @@
         </el-table-column>
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" @click="viewPublishDetail(row)">详情</el-button>
-            <el-button 
-              v-if="row.status === 'failed'" 
-              size="small" 
-              type="primary" 
+            <el-button size="small" @click="viewPublishDetail(row)"
+              >详情</el-button
+            >
+            <el-button
+              v-if="row.status === 'failed'"
+              size="small"
+              type="primary"
               @click="retryPublish(row)"
             >
               重试
             </el-button>
-            <el-button 
-              v-if="row.status === 'success'" 
-              size="small" 
-              type="success" 
+            <el-button
+              v-if="row.status === 'success'"
+              size="small"
+              type="success"
               @click="viewOnPlatform(row)"
             >
               查看
             </el-button>
-            <el-button size="small" type="danger" @click="deletePublishRecord(row)">删除</el-button>
+            <el-button
+              size="small"
+              type="danger"
+              @click="deletePublishRecord(row)"
+              >删除</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
@@ -350,56 +455,156 @@
     </el-card>
 
     <!-- 发布详情对话框 -->
-    <el-dialog v-model="detailDialogVisible" title="发布详情" width="70%" top="5vh">
+    <el-dialog
+      v-model="detailDialogVisible"
+      title="发布详情"
+      width="70%"
+      top="5vh"
+    >
       <div v-if="selectedRecord" class="publish-detail">
         <div class="detail-header">
           <h3>{{ selectedRecord.title }}</h3>
           <div class="detail-meta">
-            <el-tag :type="getStatusType(selectedRecord.status)">{{ getStatusLabel(selectedRecord.status) }}</el-tag>
-            <span class="meta-item">平台: {{ getPlatformLabel(selectedRecord.platform) }}</span>
-            <span class="meta-item">时间: {{ formatDate(selectedRecord.publishTime) }}</span>
+            <el-tag :type="getStatusType(selectedRecord.status)">{{
+              getStatusLabel(selectedRecord.status)
+            }}</el-tag>
+            <span class="meta-item"
+              >平台: {{ getPlatformLabel(selectedRecord.platform) }}</span
+            >
+            <span class="meta-item"
+              >时间: {{ formatDate(selectedRecord.publishTime) }}</span
+            >
           </div>
         </div>
-        
-        <div class="detail-content">
-          <el-descriptions title="发布信息" :column="2" border>
-            <el-descriptions-item label="发布平台">{{ getPlatformLabel(selectedRecord.platform) }}</el-descriptions-item>
-            <el-descriptions-item label="发布状态">
-              <el-tag :type="getStatusType(selectedRecord.status)">{{ getStatusLabel(selectedRecord.status) }}</el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="发布时间">{{ formatDate(selectedRecord.publishTime) }}</el-descriptions-item>
-            <el-descriptions-item label="阅读量">{{ selectedRecord.views || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="点赞数">{{ selectedRecord.likes || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="评论数">{{ selectedRecord.comments || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="分享数">{{ selectedRecord.shares || '-' }}</el-descriptions-item>
-          </el-descriptions>
-          
-          <div v-if="selectedRecord.errorMessage" class="error-message">
-            <h4>错误信息:</h4>
-            <el-alert :title="selectedRecord.errorMessage" type="error" show-icon :closable="false" />
-          </div>
-          
-          <div v-if="selectedRecord.platformUrl" class="platform-link">
-            <h4>平台链接:</h4>
-            <el-link :href="selectedRecord.platformUrl" target="_blank" type="primary">
-              {{ selectedRecord.platformUrl }}
-            </el-link>
-          </div>
-        </div>
+
+        <!-- 标签页 -->
+        <el-tabs v-model="activeTab" class="detail-tabs">
+          <!-- 基本信息标签页 -->
+          <el-tab-pane label="基本信息" name="basic">
+            <div class="detail-content">
+              <el-descriptions title="发布信息" :column="2" border>
+                <el-descriptions-item label="发布平台">{{
+                  getPlatformLabel(selectedRecord.platform)
+                }}</el-descriptions-item>
+                <el-descriptions-item label="发布状态">
+                  <el-tag :type="getStatusType(selectedRecord.status)">{{
+                    getStatusLabel(selectedRecord.status)
+                  }}</el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="发布时间">{{
+                  formatDate(selectedRecord.publishTime)
+                }}</el-descriptions-item>
+                <el-descriptions-item label="阅读量">{{
+                  selectedRecord.views || "-"
+                }}</el-descriptions-item>
+                <el-descriptions-item label="点赞数">{{
+                  selectedRecord.likes || "-"
+                }}</el-descriptions-item>
+                <el-descriptions-item label="评论数">{{
+                  selectedRecord.comments || "-"
+                }}</el-descriptions-item>
+                <el-descriptions-item label="分享数">{{
+                  selectedRecord.shares || "-"
+                }}</el-descriptions-item>
+              </el-descriptions>
+
+              <div v-if="selectedRecord.errorMessage" class="error-message">
+                <h4>错误信息:</h4>
+                <el-alert
+                  :title="selectedRecord.errorMessage"
+                  type="error"
+                  show-icon
+                  :closable="false"
+                />
+              </div>
+
+              <div v-if="selectedRecord.platformUrl" class="platform-link">
+                <h4>平台链接:</h4>
+                <el-link
+                  :href="selectedRecord.platformUrl"
+                  target="_blank"
+                  type="primary"
+                >
+                  {{ selectedRecord.platformUrl }}
+                </el-link>
+              </div>
+            </div>
+          </el-tab-pane>
+
+          <!-- 版本历史标签页 -->
+          <el-tab-pane label="版本历史" name="versions">
+            <div class="version-history-tab">
+              <VersionHistory
+                v-if="selectedRecord.contentId"
+                :content-id="selectedRecord.contentId"
+                :readonly="true"
+              />
+              <el-empty
+                v-else
+                description="无内容ID，无法查看版本历史"
+                :image-size="100"
+              />
+            </div>
+          </el-tab-pane>
+
+          <!-- 发布统计标签页 -->
+          <el-tab-pane label="发布统计" name="stats">
+            <div class="stats-tab">
+              <el-row :gutter="20">
+                <el-col :span="12">
+                  <el-statistic
+                    title="总阅读量"
+                    :value="selectedRecord.views || 0"
+                  />
+                </el-col>
+                <el-col :span="12">
+                  <el-statistic
+                    title="总点赞数"
+                    :value="selectedRecord.likes || 0"
+                  />
+                </el-col>
+              </el-row>
+              <el-row :gutter="20" style="margin-top: 20px">
+                <el-col :span="12">
+                  <el-statistic
+                    title="总评论数"
+                    :value="selectedRecord.comments || 0"
+                  />
+                </el-col>
+                <el-col :span="12">
+                  <el-statistic
+                    title="总分享数"
+                    :value="selectedRecord.shares || 0"
+                  />
+                </el-col>
+              </el-row>
+              <el-divider />
+              <div class="engagement-rate">
+                <h4>互动率</h4>
+                <el-progress
+                  :percentage="calculateEngagementRate(selectedRecord)"
+                  :color="
+                    getEngagementColor(calculateEngagementRate(selectedRecord))
+                  "
+                />
+              </div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
       </div>
-      
+
       <template #footer>
         <el-button @click="detailDialogVisible = false">关闭</el-button>
-        <el-button 
-          v-if="selectedRecord?.status === 'failed'" 
-          type="primary" 
+        <el-button
+          v-if="selectedRecord?.status === 'failed'"
+          type="primary"
           @click="retryPublish(selectedRecord)"
         >
           重试发布
         </el-button>
-        <el-button 
-          v-if="selectedRecord?.platformUrl" 
-          type="success" 
+        <el-button
+          v-if="selectedRecord?.platformUrl"
+          type="success"
           @click="viewOnPlatform(selectedRecord)"
         >
           查看原文
@@ -408,10 +613,10 @@
     </el-dialog>
 
     <!-- 完整内容预览对话框 -->
-    <el-dialog 
-      v-model="contentPreviewDialogVisible" 
-      title="完整内容预览" 
-      width="80%" 
+    <el-dialog
+      v-model="contentPreviewDialogVisible"
+      title="完整内容预览"
+      width="80%"
       top="5vh"
       :close-on-click-modal="false"
     >
@@ -419,474 +624,816 @@
         <div class="content-header">
           <h2>{{ fullContentData.title }}</h2>
           <div class="content-meta">
-            <el-tag size="small">{{ getContentTypeLabel(fullContentData.contentType) }}</el-tag>
-            <el-tag size="small" type="success">{{ getPlatformLabel(fullContentData.platform) }}</el-tag>
+            <el-tag size="small">{{
+              getContentTypeLabel(fullContentData.contentType)
+            }}</el-tag>
+            <el-tag size="small" type="success">{{
+              getPlatformLabel(fullContentData.platform)
+            }}</el-tag>
             <span class="meta-item">{{ fullContentData.wordCount }}字</span>
-            <span class="meta-item">质量评分: {{ fullContentData.qualityScore || 'N/A' }}/100</span>
-            <span class="meta-item">{{ formatDate(fullContentData.createdAt) }}</span>
+            <span class="meta-item"
+              >质量评分: {{ fullContentData.qualityScore || "N/A" }}/100</span
+            >
+            <span class="meta-item">{{
+              formatDate(fullContentData.createdAt)
+            }}</span>
           </div>
         </div>
-        
+
         <div class="content-body">
           <div class="content-text" v-html="fullContentData.content"></div>
         </div>
-        
-        <div v-if="fullContentData.tags && fullContentData.tags.length > 0" class="content-tags">
+
+        <div
+          v-if="fullContentData.tags && fullContentData.tags.length > 0"
+          class="content-tags"
+        >
           <h4>标签</h4>
-          <el-tag 
-            v-for="tag in fullContentData.tags" 
-            :key="tag" 
+          <el-tag
+            v-for="tag in fullContentData.tags"
+            :key="tag"
             class="tag-item"
           >
             {{ tag }}
           </el-tag>
         </div>
-        
+
         <div v-if="fullContentData.summary" class="content-summary">
           <h4>摘要</h4>
           <p>{{ fullContentData.summary }}</p>
         </div>
       </div>
-      
+
       <template #footer>
         <el-button @click="contentPreviewDialogVisible = false">关闭</el-button>
         <el-button type="primary" @click="editContent">编辑内容</el-button>
       </template>
     </el-dialog>
+
+    <!-- 批量操作栏 -->
+    <BatchActionBar
+      :selected-count="selectedCount"
+      :actions="batchActions"
+      :executing="batchExecuting"
+      @action="handleBatchAction"
+      @close="handleClearSelection"
+    />
+
+    <!-- 批量操作确认对话框 -->
+    <BatchConfirmDialog
+      v-model:visible="confirmDialogVisible"
+      :title="confirmTitle"
+      :message="confirmMessage"
+      :details="confirmDetails"
+      :confirm-type="confirmType"
+      :show-warning="true"
+      :loading="batchExecuting"
+      @confirm="handleConfirmBatchAction"
+      @cancel="handleCancelBatchAction"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Upload, Search, Refresh, SuccessFilled, Clock, Platform, Setting, Loading } from '@element-plus/icons-vue'
-import { formatDate, formatNumber } from '@/utils'
-import api from '@/api'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import {
+  Upload,
+  Search,
+  Refresh,
+  SuccessFilled,
+  Clock,
+  Platform,
+  Setting,
+  Loading,
+  Delete,
+  Share,
+  Download,
+  Operation,
+} from "@element-plus/icons-vue";
+import { formatDate, formatNumber } from "@/utils";
+import {
+  handleApiError,
+  showSuccess,
+  showWarning,
+} from "@/utils/error-handler";
+import api from "@/api";
+import { useBatchOperations } from "@/composables/useBatchOperations";
+import QuickActionPanel from "@/components/QuickActionPanel/QuickActionPanel.vue";
+import BatchSelector from "@/components/BatchOperations/BatchSelector.vue";
+import BatchActionBar from "@/components/BatchOperations/BatchActionBar.vue";
+import BatchConfirmDialog from "@/components/BatchOperations/BatchConfirmDialog.vue";
+import VersionHistory from "@/components/VersionHistory.vue";
+
+// 批量操作功能
+const {
+  selectedCount,
+  hasSelection,
+  selectItem,
+  toggleItem,
+  selectAll,
+  clearSelection,
+  batchDelete,
+  batchPublish,
+  executing: batchExecuting,
+} = useBatchOperations("publishing");
+
+// 快速操作面板状态
+const showQuickActions = ref(false);
+
+// 切换快速操作面板
+const toggleQuickActions = () => {
+  showQuickActions.value = !showQuickActions.value;
+};
 
 // 响应式数据
-const publishing = ref(false)
-const historyLoading = ref(false)
-const detailDialogVisible = ref(false)
-const selectedRecord = ref(null)
-const searchKeyword = ref('')
-const selectedContentPreview = ref(null) // 选中内容的预览数据
-const contentPreviewDialogVisible = ref(false) // 完整内容预览对话框
-const fullContentData = ref(null) // 完整内容数据
+const publishing = ref(false);
+const historyLoading = ref(false);
+const detailDialogVisible = ref(false);
+const selectedRecord = ref(null);
+const searchKeyword = ref("");
+const selectedContentPreview = ref(null); // 选中内容的预览数据
+const contentPreviewDialogVisible = ref(false); // 完整内容预览对话框
+const fullContentData = ref(null); // 完整内容数据
+const tableRef = ref();
+const selectedItems = ref([]);
+const activeTab = ref("basic"); // 详情对话框的活动标签页
+
+// 批量操作对话框
+const confirmDialogVisible = ref(false);
+const confirmTitle = ref("");
+const confirmMessage = ref("");
+const confirmDetails = ref([]);
+const confirmType = ref("primary");
+const currentBatchAction = ref("");
 
 // 表单数据
 const publishForm = reactive({
-  contentId: '',
+  contentId: "",
   platforms: [],
-  publishType: 'immediate',
-  publishTime: '',
+  publishType: "immediate",
+  publishTime: "",
   autoOptimize: true,
   addWatermark: false,
   enableComments: true,
-  notes: ''
-})
+  notes: "",
+});
 
 // 表单验证规则
 const publishRules = {
-  contentId: [{ required: true, message: '请选择要发布的内容', trigger: 'change' }],
-  platforms: [{ required: true, message: '请选择发布平台', trigger: 'change' }]
-}
+  contentId: [
+    { required: true, message: "请选择要发布的内容", trigger: "change" },
+  ],
+  platforms: [{ required: true, message: "请选择发布平台", trigger: "change" }],
+};
 
-const publishFormRef = ref()
+const publishFormRef = ref();
 
 // 发布进度
-const publishProgress = ref([])
+const publishProgress = ref([]);
 
 // 历史记录筛选
 const historyFilter = reactive({
-  platform: '',
-  status: '',
-  dateRange: null
-})
+  platform: "",
+  status: "",
+  dateRange: null,
+});
 
 // 分页
 const pagination = reactive({
   currentPage: 1,
   pageSize: 10,
-  total: 0
-})
+  total: 0,
+});
 
 // 统计数据
 const stats = reactive({
   todayPublished: 12,
   monthlyPublished: 156,
   successRate: 95.2,
-  totalPublished: 1248
-})
+  totalPublished: 1248,
+});
 
 // 头部统计数据
-const totalPublished = computed(() => stats.totalPublished || 0)
-const pendingPublish = computed(() => availableContents.value.length || 0)
-const activePlatforms = computed(() => availablePlatforms.value.filter(p => p.enabled).length || 0)
+const totalPublished = computed(() => stats.totalPublished || 0);
+const pendingPublish = computed(() => availableContents.value.length || 0);
+const activePlatforms = computed(
+  () => availablePlatforms.value.filter((p) => p.enabled).length || 0,
+);
 
 // 可用内容
-const availableContents = ref([])
+const availableContents = ref([]);
 
 // 可用平台
-const availablePlatforms = ref([])
+const availablePlatforms = ref([]);
 
 // 发布历史数据
-const historyData = ref([])
+const historyData = ref([]);
 
 // 计算属性
 const filteredHistory = computed(() => {
-  let filtered = historyData.value
-  
+  let filtered = historyData.value;
+
   if (searchKeyword.value) {
-    filtered = filtered.filter(item => 
-      item.title.includes(searchKeyword.value)
-    )
+    filtered = filtered.filter((item) =>
+      item.title.includes(searchKeyword.value),
+    );
   }
-  
+
   if (historyFilter.platform) {
-    filtered = filtered.filter(item => item.platform === historyFilter.platform)
+    filtered = filtered.filter(
+      (item) => item.platform === historyFilter.platform,
+    );
   }
-  
+
   if (historyFilter.status) {
-    filtered = filtered.filter(item => item.status === historyFilter.status)
+    filtered = filtered.filter((item) => item.status === historyFilter.status);
   }
-  
+
   if (historyFilter.dateRange && historyFilter.dateRange.length === 2) {
-    const [startDate, endDate] = historyFilter.dateRange
-    filtered = filtered.filter(item => {
-      const itemDate = item.publishTime.split(' ')[0]
-      return itemDate >= startDate && itemDate <= endDate
-    })
+    const [startDate, endDate] = historyFilter.dateRange;
+    filtered = filtered.filter((item) => {
+      const itemDate = item.publishTime.split(" ")[0];
+      return itemDate >= startDate && itemDate <= endDate;
+    });
   }
-  
-  return filtered
-})
+
+  return filtered;
+});
+
+// 批量操作配置
+const batchActions = [
+  {
+    id: "delete",
+    label: "批量删除",
+    icon: Delete,
+    type: "danger",
+    disabled: false,
+  },
+  {
+    id: "retry",
+    label: "批量重试",
+    icon: Refresh,
+    type: "warning",
+  },
+];
 
 // 方法
 const publishContent = async () => {
   try {
-    await publishFormRef.value.validate()
-    
-    publishing.value = true
-    
+    await publishFormRef.value.validate();
+
+    publishing.value = true;
+
     // 初始化发布进度
-    publishProgress.value = publishForm.platforms.map(platform => {
-      const platformInfo = availablePlatforms.value.find(p => p.value === platform)
+    publishProgress.value = publishForm.platforms.map((platform) => {
+      const platformInfo = availablePlatforms.value.find(
+        (p) => p.value === platform,
+      );
       return {
         name: platform,
         label: platformInfo.label,
         icon: platformInfo.icon,
         progress: 0,
-        status: '',
-        message: '准备发布...'
-      }
-    })
-    
+        status: "",
+        message: "准备发布...",
+      };
+    });
+
     // 调用真实的发布API
     try {
       const response = await api.publishing.publish({
         content_id: publishForm.contentId,
-        platforms: publishForm.platforms
-      })
-      
+        platforms: publishForm.platforms,
+      });
+
       // 更新发布进度为成功
-      publishProgress.value.forEach(platform => {
-        platform.progress = 100
-        platform.status = 'success'
-        platform.message = '发布成功'
-      })
-      
-      ElMessage.success('发布成功！')
-      
+      publishProgress.value.forEach((platform) => {
+        platform.progress = 100;
+        platform.status = "success";
+        platform.message = "发布成功";
+      });
+
+      ElMessage.success("发布成功！");
+
       // 刷新发布历史
-      await refreshHistory()
-      
+      await refreshHistory();
     } catch (error) {
-      console.error('发布失败:', error)
-      
       // 更新发布进度为失败
-      publishProgress.value.forEach(platform => {
-        platform.progress = 100
-        platform.status = 'exception'
-        platform.message = '发布失败'
-      })
-      
-      // ElMessage.error('发布失败：' + (error.response?.data?.detail || error.message)) // 移除重复的错误提示，让API拦截器处理
+      publishProgress.value.forEach((platform) => {
+        platform.progress = 100;
+        platform.status = "exception";
+        platform.message = "发布失败";
+      });
+
+      handleApiError(error, "内容发布", publishContent);
     }
-    
   } catch (error) {
-    console.error('表单验证失败:', error)
-    // ElMessage.error('请检查表单输入') // 移除重复的错误提示，让API拦截器处理
+    showWarning("请检查表单输入", [
+      "确保所有必填字段已填写",
+      "检查数据格式是否正确",
+      "查看表单中的错误提示",
+    ]);
   } finally {
-    publishing.value = false
+    publishing.value = false;
     setTimeout(() => {
-      publishProgress.value = []
-    }, 3000)
+      publishProgress.value = [];
+    }, 3000);
   }
-}
+};
 
 const refreshHistory = async () => {
   try {
-    historyLoading.value = true
-    
+    historyLoading.value = true;
+
     const response = await api.publishing.getList({
       page: pagination.currentPage,
-      size: pagination.pageSize
-    })
-    
-    historyData.value = response.data.items || []
-    pagination.total = response.data.total || 0
-    
-    ElMessage.success('历史记录已刷新')
+      size: pagination.pageSize,
+    });
+
+    historyData.value = response.data.items || [];
+    pagination.total = response.data.total || 0;
+
+    ElMessage.success("历史记录已刷新");
   } catch (error) {
-    console.error('刷新历史记录失败:', error)
-    ElMessage.error('刷新失败')
+    handleApiError(error, "刷新历史记录", refreshHistory);
   } finally {
-    historyLoading.value = false
+    historyLoading.value = false;
   }
-}
+};
 
 const filterHistory = () => {
-  pagination.currentPage = 1
-  ElMessage.success('筛选完成')
-}
+  pagination.currentPage = 1;
+  const filterCount = filteredHistory.value.length;
+  showSuccess("筛选完成", [`找到 ${filterCount} 条符合条件的记录`]);
+};
 
 const resetFilter = () => {
-  historyFilter.platform = ''
-  historyFilter.status = ''
-  historyFilter.dateRange = null
-  searchKeyword.value = ''
-  pagination.currentPage = 1
-  ElMessage.success('筛选条件已重置')
-}
+  historyFilter.platform = "";
+  historyFilter.status = "";
+  historyFilter.dateRange = null;
+  searchKeyword.value = "";
+  pagination.currentPage = 1;
+  showSuccess("筛选条件已重置", ["显示所有发布记录"]);
+};
 
 const viewPublishDetail = (record) => {
-  selectedRecord.value = record
-  detailDialogVisible.value = true
-}
+  selectedRecord.value = record;
+  detailDialogVisible.value = true;
+};
 
 const retryPublish = async (record) => {
   try {
-    await ElMessageBox.confirm('确定要重试发布此内容吗？', '确认操作', {
-      type: 'warning'
-    })
-    
+    await ElMessageBox.confirm("确定要重试发布此内容吗？", "确认操作", {
+      type: "warning",
+    });
+
     // 重试发布逻辑
-    publishForm.contentId = record.contentId
-    publishForm.platforms = [record.platform]
-    await publishContent()
+    publishForm.contentId = record.contentId;
+    publishForm.platforms = [record.platform];
+    await publishContent();
   } catch {
     // 用户取消
   }
-}
+};
 
 const viewOnPlatform = (record) => {
   if (record.platformUrl) {
-    window.open(record.platformUrl, '_blank')
+    window.open(record.platformUrl, "_blank");
   } else {
-    ElMessage.warning('暂无平台链接')
+    ElMessage.warning("暂无平台链接");
   }
-}
+};
 
 const deletePublishRecord = async (record) => {
   try {
-    await ElMessageBox.confirm('确定要删除此发布记录吗？', '确认删除', {
-      type: 'warning'
-    })
-    
+    await ElMessageBox.confirm("确定要删除此发布记录吗？", "确认删除", {
+      type: "warning",
+    });
+
     // 调用真实的删除API
-    await api.publishing.deleteRecord(record.id)
-    
+    await api.publishing.deleteRecord(record.id);
+
     // 从本地数据中移除
-    const index = historyData.value.findIndex(item => item.id === record.id)
+    const index = historyData.value.findIndex((item) => item.id === record.id);
     if (index > -1) {
-      historyData.value.splice(index, 1)
-      pagination.total = Math.max(0, pagination.total - 1)
+      historyData.value.splice(index, 1);
+      pagination.total = Math.max(0, pagination.total - 1);
     }
-    
-    ElMessage.success('删除成功')
+
+    ElMessage.success("删除成功");
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除发布记录失败:', error)
-      ElMessage.error('删除失败：' + (error.response?.data?.detail || error.message))
+    if (error !== "cancel") {
+      handleApiError(error, "删除发布记录", () => deletePublishRecord(record));
     }
   }
-}
-
-
-
-
+};
 
 // 辅助方法
 const getPlatformLabel = (value) => {
-  const platform = availablePlatforms.value.find(p => p.value === value)
-  return platform ? platform.label : value
-}
+  const platform = availablePlatforms.value.find((p) => p.value === value);
+  return platform ? platform.label : value;
+};
 
 const getPlatformIcon = (value) => {
-  const platform = availablePlatforms.value.find(p => p.value === value)
-  return platform ? platform.icon : 'Platform'
-}
+  const platform = availablePlatforms.value.find((p) => p.value === value);
+  return platform ? platform.icon : "Platform";
+};
 
 const getContentTypeLabel = (value) => {
   const types = {
-    'article': '文章',
-    'social': '社交媒体',
-    'video': '视频脚本',
-    'product': '产品描述',
-    'news': '新闻',
-    'blog': '博客'
-  }
-  return types[value] || value
-}
+    article: "文章",
+    social: "社交媒体",
+    video: "视频脚本",
+    product: "产品描述",
+    news: "新闻",
+    blog: "博客",
+  };
+  return types[value] || value;
+};
 
 const getStatusType = (status) => {
   switch (status) {
-    case 'success': return 'success'
-    case 'failed': return 'danger'
-    case 'pending': return 'warning'
-    default: return 'info'
+    case "success":
+      return "success";
+    case "failed":
+      return "danger";
+    case "pending":
+      return "warning";
+    default:
+      return "info";
   }
-}
+};
 
 const getStatusLabel = (status) => {
   switch (status) {
-    case 'success': return '成功'
-    case 'failed': return '失败'
-    case 'pending': return '进行中'
-    default: return '未知'
+    case "success":
+      return "成功";
+    case "failed":
+      return "失败";
+    case "pending":
+      return "进行中";
+    default:
+      return "未知";
   }
-}
+};
 
 // 内容选择和预览方法
 const onContentSelect = async (contentId) => {
   if (!contentId) {
-    selectedContentPreview.value = null
-    return
+    selectedContentPreview.value = null;
+    return;
   }
-  
+
   try {
     // 从可用内容中找到选中的内容
-    const content = availableContents.value.find(c => c.id === contentId)
+    const content = availableContents.value.find((c) => c.id === contentId);
     if (content) {
-      selectedContentPreview.value = content
+      selectedContentPreview.value = content;
     }
   } catch (error) {
-    console.error('获取内容预览失败:', error)
-    ElMessage.error('获取内容预览失败')
+    handleApiError(error, "获取内容预览", () => onContentSelect(contentId));
   }
-}
+};
 
 const truncateText = (text, maxLength = 200) => {
-  if (!text) return ''
-  if (text.length <= maxLength) return text
-  return text.substring(0, maxLength) + '...'
-}
+  if (!text) return "";
+  if (text.length <= maxLength) return text;
+  return text.substring(0, maxLength) + "...";
+};
 
 const viewFullContent = async () => {
-  if (!selectedContentPreview.value) return
-  
+  if (!selectedContentPreview.value) return;
+
   try {
     // 获取完整内容数据
-    const response = await api.aiGeneration.getContent(selectedContentPreview.value.id)
-    fullContentData.value = response.data
-    contentPreviewDialogVisible.value = true
+    const response = await api.aiGeneration.getContent(
+      selectedContentPreview.value.id,
+    );
+    fullContentData.value = response.data;
+    contentPreviewDialogVisible.value = true;
   } catch (error) {
-    console.error('获取完整内容失败:', error)
-    ElMessage.error('获取完整内容失败')
+    handleApiError(error, "获取完整内容", () => viewFullContent(contentId));
   }
-}
+};
 
 const editContent = () => {
-  if (!selectedContentPreview.value) return
-  
+  if (!selectedContentPreview.value) return;
+
   // 跳转到AI生成页面进行编辑
   this.$router.push({
-    name: 'AIGeneration',
-    query: { editId: selectedContentPreview.value.id }
-  })
-}
+    name: "AIGeneration",
+    query: { editId: selectedContentPreview.value.id },
+  });
+};
 
 const handleSizeChange = async (size) => {
-  pagination.pageSize = size
-  pagination.currentPage = 1
-  await refreshHistory()
-}
+  pagination.pageSize = size;
+  pagination.currentPage = 1;
+  await refreshHistory();
+};
 
 const handleCurrentChange = async (page) => {
-  pagination.currentPage = page
-  await refreshHistory()
-}
+  pagination.currentPage = page;
+  await refreshHistory();
+};
+
+// 计算互动率
+const calculateEngagementRate = (record) => {
+  if (!record || !record.views || record.views === 0) {
+    return 0;
+  }
+  const engagement =
+    (record.likes || 0) + (record.comments || 0) + (record.shares || 0);
+  return Math.round((engagement / record.views) * 100);
+};
+
+// 获取互动率颜色
+const getEngagementColor = (rate) => {
+  if (rate >= 10) return "#67c23a";
+  if (rate >= 5) return "#e6a23c";
+  return "#f56c6c";
+};
+
+// 快速操作处理
+const handleQuickAction = (actionId) => {
+  // 执行操作后自动收起面板
+  showQuickActions.value = false;
+  
+  if (actionId === "new-publish") {
+    // 可以添加显示发布对话框的逻辑
+    ElMessage.info("快速发布功能");
+  }
+};
+
+// 批量选择处理
+const handleSelectAll = (items) => {
+  tableRef.value?.toggleAllSelection();
+  selectAll(items.map((item) => item.id));
+};
+
+const handleClearSelection = () => {
+  tableRef.value?.clearSelection();
+  clearSelection();
+};
+
+// 表格选择变化处理
+const handleSelectionChange = (selection) => {
+  selectedItems.value = selection;
+  // 同步到批量操作store
+  clearSelection();
+  selection.forEach((item) => {
+    selectItem(item.id);
+  });
+};
+
+// 批量操作处理
+const handleBatchAction = async (actionId) => {
+  if (!hasSelection.value) {
+    ElMessage.warning("请先选择要操作的项目");
+    return;
+  }
+
+  currentBatchAction.value = actionId;
+
+  if (actionId === "delete") {
+    confirmTitle.value = "批量删除确认";
+    confirmMessage.value = `确定要删除选中的 ${selectedCount.value} 条发布记录吗?`;
+    confirmDetails.value = [
+      "此操作不可撤销",
+      "删除后记录将无法恢复",
+      "请确认您的选择",
+    ];
+    confirmType.value = "danger";
+    confirmDialogVisible.value = true;
+  } else if (actionId === "retry") {
+    confirmTitle.value = "批量重试确认";
+    confirmMessage.value = `确定要重试选中的 ${selectedCount.value} 条失败记录吗?`;
+    confirmDetails.value = ["将重新发布失败的内容", "成功的记录不会受影响"];
+    confirmType.value = "warning";
+    confirmDialogVisible.value = true;
+  }
+};
+
+// 确认批量操作
+const handleConfirmBatchAction = async () => {
+  try {
+    if (currentBatchAction.value === "delete") {
+      const result = await batchDelete();
+      if (result.success) {
+        // 从本地数据中移除已删除的项
+        const selectedIds = Array.from(
+          selectedItems.value.map((item) => item.id),
+        );
+        const deletedCount = selectedIds.length;
+        historyData.value = historyData.value.filter(
+          (item) => !selectedIds.includes(item.id),
+        );
+        pagination.total = Math.max(0, pagination.total - deletedCount);
+        handleClearSelection();
+        showSuccess(`批量删除成功`, [`已删除 ${deletedCount} 条发布记录`]);
+      }
+    } else if (currentBatchAction.value === "retry") {
+      await handleBatchRetry();
+    }
+    confirmDialogVisible.value = false;
+  } catch (error) {
+    handleApiError(error, "批量操作");
+  }
+};
+
+// 取消批量操作
+const handleCancelBatchAction = () => {
+  confirmDialogVisible.value = false;
+  currentBatchAction.value = "";
+};
+
+// 批量重试发布
+const handleBatchRetry = async () => {
+  try {
+    ElMessage.info("正在重试发布...");
+
+    // 筛选出失败的记录
+    const failedItems = selectedItems.value.filter(
+      (item) => item.status === "failed",
+    );
+
+    if (failedItems.length === 0) {
+      ElMessage.warning("没有需要重试的失败记录");
+      return;
+    }
+
+    // 调用批量发布API
+    const platforms = failedItems.map((item) => item.platform);
+    const result = await batchPublish(platforms);
+
+    if (result.success) {
+      // 更新本地数据状态
+      const selectedIds = failedItems.map((item) => item.id);
+      historyData.value.forEach((item) => {
+        if (selectedIds.includes(item.id)) {
+          item.status = "pending";
+        }
+      });
+
+      ElMessage.success(`成功重试 ${failedItems.length} 条记录`);
+      handleClearSelection();
+
+      // 刷新数据
+      await refreshHistory();
+    }
+  } catch (error) {
+    handleApiError(error, "批量重试", handleBatchRetry);
+  }
+};
 
 // 生命周期
 onMounted(async () => {
   try {
     // 获取发布统计数据
     try {
-      const statsResponse = await api.publishing.getStats()
-      console.log('发布统计响应:', statsResponse)
-      
+      const statsResponse = await api.publishing.getStats();
+      console.log("发布统计响应:", statsResponse);
+
       if (statsResponse?.data) {
-        stats.todayPublished = statsResponse.data.todayPublished || 0
-        stats.monthlyPublished = statsResponse.data.monthlyPublished || 0
-        stats.successRate = statsResponse.data.successRate || 0
-        stats.totalPublished = statsResponse.data.totalPublished || 0
+        stats.todayPublished = statsResponse.data.todayPublished || 0;
+        stats.monthlyPublished = statsResponse.data.monthlyPublished || 0;
+        stats.successRate = statsResponse.data.successRate || 0;
+        stats.totalPublished = statsResponse.data.totalPublished || 0;
       }
     } catch (error) {
-      console.warn('获取发布统计失败:', error)
+      console.warn("获取发布统计失败:", error);
       // 保持默认值或设为0
-      stats.todayPublished = 0
-      stats.monthlyPublished = 0
-      stats.successRate = 0
-      stats.totalPublished = 0
+      stats.todayPublished = 0;
+      stats.monthlyPublished = 0;
+      stats.successRate = 0;
+      stats.totalPublished = 0;
     }
-    
+
     // 获取可用内容
     try {
-      const contentsResponse = await api.aiGeneration.getList({ page: 1, size: 100 })
-      availableContents.value = contentsResponse.data?.items || []
+      const contentsResponse = await api.aiGeneration.getList({
+        page: 1,
+        size: 100,
+      });
+      availableContents.value = contentsResponse.data?.items || [];
     } catch (error) {
-      console.error('获取可用内容失败:', error)
-      availableContents.value = []
+      console.error("获取可用内容失败:", error);
+      availableContents.value = [];
     }
-    
+
     // 获取可用平台
     try {
-      const platformsResponse = await api.publishing.getPlatforms()
-      availablePlatforms.value = platformsResponse.data || []
+      const platformsResponse = await api.publishing.getPlatforms();
+      availablePlatforms.value = platformsResponse.data || [];
     } catch (error) {
-      console.error('获取可用平台失败:', error)
-      availablePlatforms.value = []
+      console.error("获取可用平台失败:", error);
+      availablePlatforms.value = [];
     }
-    
+
     // 获取发布历史
     try {
       const historyResponse = await api.publishing.getList({
         page: pagination.currentPage,
-        size: pagination.pageSize
-      })
-      historyData.value = historyResponse.data?.items || []
-      pagination.total = historyResponse.data?.total || 0
+        size: pagination.pageSize,
+      });
+      historyData.value = historyResponse.data?.items || [];
+      pagination.total = historyResponse.data?.total || 0;
     } catch (error) {
-      console.error('获取发布历史失败:', error)
-      historyData.value = []
-      pagination.total = 0
+      console.error("获取发布历史失败:", error);
+      historyData.value = [];
+      pagination.total = 0;
     }
-    
   } catch (error) {
-    console.error('初始化数据失败:', error)
-    ElMessage.error('初始化数据失败: ' + (error.response?.data?.message || error.message))
+    handleApiError(error, "初始化数据", loadInitialData);
   }
-})
+});
+
+// Cleanup on component unmount
+onBeforeUnmount(() => {
+  // Stop any ongoing publishing
+  if (publishing.value) {
+    publishing.value = false;
+  }
+  
+  // Clear all reactive data to prevent memory leaks
+  historyData.value = [];
+  availableContents.value = [];
+  availablePlatforms.value = [];
+  selectedRecord.value = null;
+  fullContentData.value = null;
+  selectedItems.value = [];
+  publishProgress.value = [];
+  
+  // Clear form data
+  Object.keys(publishForm).forEach(key => {
+    if (Array.isArray(publishForm[key])) {
+      publishForm[key] = [];
+    } else if (typeof publishForm[key] === 'boolean') {
+      publishForm[key] = false;
+    } else {
+      publishForm[key] = '';
+    }
+  });
+  
+  // Reset flags
+  historyLoading.value = false;
+  
+  // Close dialogs
+  detailDialogVisible.value = false;
+  contentPreviewDialogVisible.value = false;
+  confirmDialogVisible.value = false;
+  
+  // Clear batch operations
+  clearSelection();
+});
 </script>
 
 <style scoped>
 /* 导入布局增强样式 */
-@import '@/styles/layout-enhancement.css';
-@import '@/styles/card-enhancement.css';
-@import '@/styles/form-enhancement.css';
-@import '@/styles/content-display-enhancement.css';
-@import '@/styles/history-enhancement.css';
-@import '@/styles/animation-enhancement.css';
+@import "@/styles/layout-enhancement.css";
+@import "@/styles/card-enhancement.css";
+@import "@/styles/form-enhancement.css";
+@import "@/styles/content-display-enhancement.css";
+@import "@/styles/history-enhancement.css";
+@import "@/styles/animation-enhancement.css";
+
+/* 浮动快速操作触发按钮 */
+.quick-action-trigger {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 56px;
+  height: 56px;
+  z-index: 999;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.quick-action-trigger:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.6);
+}
+
+.quick-action-trigger:active {
+  transform: scale(0.95);
+}
+
+/* 快速操作面板过渡动画 */
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slide-fade-enter-from {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+.slide-fade-leave-to {
+  transform: translateX(100%);
+  opacity: 0;
+}
 
 .publishing {
   padding: 0;
@@ -897,12 +1444,12 @@ onMounted(async () => {
   box-sizing: border-box;
   background-color: #fefefe;
   min-height: 100vh;
-  
+
   .dark & {
     background-color: #0f172a;
     color: #e2e8f0;
   }
-  
+
   * {
     box-sizing: border-box;
   }
@@ -949,9 +1496,17 @@ onMounted(async () => {
   left: 0;
   right: 0;
   bottom: 0;
-  background-image: 
-    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
-    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+  background-image:
+    radial-gradient(
+      circle at 20% 50%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 50%
+    ),
+    radial-gradient(
+      circle at 80% 80%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 50%
+    );
   opacity: 0.6;
 }
 
@@ -986,7 +1541,7 @@ onMounted(async () => {
 .title-icon {
   font-size: 32px;
   animation: bounceIn 0.8s ease-out;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .header-subtitle {
@@ -1105,29 +1660,29 @@ onMounted(async () => {
     align-items: flex-start;
     padding: 30px 20px;
   }
-  
+
   .header-title {
     font-size: 24px;
   }
-  
+
   .title-icon {
     font-size: 28px;
   }
-  
+
   .header-subtitle {
     font-size: 14px;
   }
-  
+
   .header-stats {
     width: 100%;
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .stat-card {
     width: 100%;
   }
-  
+
   .page-header {
     min-height: auto;
   }
@@ -1140,12 +1695,13 @@ onMounted(async () => {
   border: 1px solid #e5e7eb;
   overflow: hidden;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background-color: white !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.06);
   position: relative;
 
   &::before {
-    content: '';
+    content: "";
     position: absolute;
     top: 0;
     left: 0;
@@ -1158,10 +1714,12 @@ onMounted(async () => {
   }
 
   &:hover {
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.04);
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.08),
+      0 4px 8px rgba(0, 0, 0, 0.04);
     transform: translateY(-2px);
     border-color: #d1d5db;
-    
+
     &::before {
       opacity: 1;
       animation: shimmer 2s linear infinite;
@@ -1169,16 +1727,12 @@ onMounted(async () => {
   }
 
   :deep(.el-card__header) {
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
-    border-bottom: 1px solid #e5e7eb !important;
     padding: 18px 24px;
-    color: #0f0f0f !important;
     min-height: auto;
   }
 
   :deep(.el-card__body) {
     padding: 20px !important;
-    background: white !important;
   }
 }
 
@@ -1196,12 +1750,12 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   min-height: 36px;
-  
+
   .header-left {
     display: flex;
     align-items: center;
     gap: 8px;
-    
+
     .header-icon {
       width: 28px;
       height: 28px;
@@ -1215,17 +1769,16 @@ onMounted(async () => {
       box-shadow: 0 2px 6px rgba(102, 126, 234, 0.25);
       transition: all 0.3s ease;
       flex-shrink: 0;
-      
+
       &:hover {
         transform: translateY(-1px);
         box-shadow: 0 3px 10px rgba(102, 126, 234, 0.35);
       }
     }
-    
+
     .header-title {
       font-size: 14px;
       font-weight: 700;
-      color: #0f0f0f;
       letter-spacing: 0.1px;
       line-height: 1.2;
     }
@@ -1235,26 +1788,26 @@ onMounted(async () => {
     display: flex;
     gap: 6px;
     align-items: center;
-    
+
     .search-input {
       width: 220px;
-      
+
       :deep(.el-input__wrapper) {
         border-radius: 16px;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
         transition: all 0.3s ease;
         padding: 4px 12px;
-        
+
         &:hover {
           box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
         }
-        
+
         .el-input__inner {
           font-size: 13px;
         }
       }
     }
-    
+
     .el-button {
       padding: 5px 12px;
       font-size: 13px;
@@ -1269,7 +1822,7 @@ onMounted(async () => {
   .content-select-item {
     margin-top: 20px !important;
   }
-  
+
   /* 选择内容框宽度限制 */
   .content-select-narrow {
     width: 50% !important;
@@ -1280,12 +1833,12 @@ onMounted(async () => {
 :deep(.el-form) {
   .el-form-item {
     margin-bottom: 18px !important;
-    
+
     &:last-child {
       margin-bottom: 0 !important;
     }
   }
-  
+
   .el-form-item__label {
     padding-bottom: 8px !important;
     font-size: 14px !important;
@@ -1293,7 +1846,7 @@ onMounted(async () => {
     color: #374151 !important;
     line-height: 1.5 !important;
   }
-  
+
   .el-input,
   .el-select,
   .el-date-picker {
@@ -1302,7 +1855,7 @@ onMounted(async () => {
       border-radius: 8px !important;
     }
   }
-  
+
   .el-textarea {
     :deep(.el-textarea__inner) {
       padding: 12px 14px !important;
@@ -1311,17 +1864,17 @@ onMounted(async () => {
       min-height: 100px !important;
     }
   }
-  
+
   .el-checkbox {
     margin-right: 0 !important;
     padding: 8px 12px !important;
     border-radius: 8px !important;
     transition: all 0.3s ease;
-    
+
     &:hover {
       background-color: #f3f4f6;
     }
-    
+
     :deep(.el-checkbox__label) {
       font-size: 14px;
       font-weight: 500;
@@ -1329,10 +1882,10 @@ onMounted(async () => {
       padding-left: 10px;
     }
   }
-  
+
   .el-radio {
     margin-right: 20px !important;
-    
+
     :deep(.el-radio__label) {
       font-size: 14px;
       font-weight: 500;
@@ -1516,25 +2069,25 @@ onMounted(async () => {
 /* 统计卡片行 */
 .stats-row {
   margin-bottom: 24px;
-  
+
   .stat-card {
     border-radius: 12px;
     border: 1px solid #e5e7eb;
     transition: all 0.3s ease;
-    
+
     &:hover {
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
       transform: translateY(-2px);
       border-color: #d1d5db;
     }
-    
+
     :deep(.el-statistic__head) {
       font-size: 13px;
       font-weight: 600;
       color: #6b7280;
       margin-bottom: 8px;
     }
-    
+
     :deep(.el-statistic__content) {
       font-size: 28px;
       font-weight: 700;
@@ -1551,15 +2104,15 @@ onMounted(async () => {
   margin-bottom: 12px !important;
   margin-top: -2px !important;
   border: 1px solid #e5e7eb;
-  
+
   :deep(.el-row) {
     margin-bottom: 0 !important;
   }
-  
+
   :deep(.el-col) {
     margin-bottom: 0 !important;
   }
-  
+
   :deep(.el-select),
   :deep(.el-date-editor) {
     width: 100%;
@@ -1571,30 +2124,31 @@ onMounted(async () => {
   margin-top: 14px;
   padding: 14px 16px;
   text-align: center;
-  background: white !important;
   border-radius: 0 0 12px 12px;
 }
 
 /* 表格优化 */
 :deep(.el-table) {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
   th {
     font-weight: 600;
     letter-spacing: 0.3px;
     background-color: #f9fafb !important;
   }
-  
+
   td {
     font-weight: 400;
     letter-spacing: 0.2px;
   }
-  
+
   .platform-cell {
     display: flex;
     align-items: center;
     gap: 8px;
-    
+
     .platform-icon {
       font-size: 16px;
       color: #667eea;
@@ -1605,35 +2159,35 @@ onMounted(async () => {
 /* 进度内容 */
 .progress-content {
   padding: 0;
-  
+
   .platform-progress {
     margin-bottom: 16px;
     padding: 12px;
     background: #f9fafb;
     border-radius: 8px;
-    
+
     &:last-child {
       margin-bottom: 0;
     }
-    
+
     .platform-info {
       display: flex;
       align-items: center;
       gap: 8px;
       margin-bottom: 8px;
-      
+
       .platform-icon {
         font-size: 18px;
         color: #667eea;
       }
-      
+
       .platform-name {
         font-size: 14px;
         font-weight: 600;
         color: #111827;
       }
     }
-    
+
     .progress-text {
       margin-top: 6px;
       font-size: 12px;
@@ -1650,13 +2204,13 @@ onMounted(async () => {
   letter-spacing: 0.5px;
   box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  
+
   &:hover {
     background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
     transform: translateY(-2px);
     box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
   }
-  
+
   &:active {
     transform: translateY(0);
     box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
@@ -1668,7 +2222,7 @@ onMounted(async () => {
   border: none;
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
-  
+
   &:hover {
     background: linear-gradient(135deg, #059669 0%, #047857 100%);
     transform: translateY(-2px);
@@ -1681,7 +2235,7 @@ onMounted(async () => {
   border: none;
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
-  
+
   &:hover {
     background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
     transform: translateY(-2px);
@@ -1689,77 +2243,115 @@ onMounted(async () => {
   }
 }
 
+/* 详情对话框标签页样式 */
+.detail-tabs {
+  margin-top: 20px;
+
+  .version-history-tab {
+    min-height: 400px;
+    max-height: 500px;
+    overflow-y: auto;
+  }
+
+  .stats-tab {
+    padding: 20px;
+
+    .engagement-rate {
+      margin-top: 20px;
+
+      h4 {
+        margin-bottom: 12px;
+        color: #303133;
+        font-size: 14px;
+        font-weight: 600;
+      }
+    }
+  }
+}
+
+.error-message,
+.platform-link {
+  margin-top: 20px;
+
+  h4 {
+    margin-bottom: 10px;
+    color: #303133;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
 @media (max-width: 768px) {
   .publishing {
     padding: 16px;
   }
-  
+
   .header-content {
     flex-direction: column;
     gap: 20px;
     text-align: center;
     padding: 20px 16px;
   }
-  
+
   .header-title {
     font-size: 24px;
     justify-content: center;
   }
-  
+
   .title-icon {
     font-size: 28px;
   }
-  
+
   .header-subtitle {
     font-size: 14px;
   }
-  
+
   .header-stats {
     justify-content: center;
     flex-wrap: wrap;
     gap: 12px;
     width: 100%;
   }
-  
+
   .stat-card {
     min-width: 100px;
     padding: 12px 16px;
   }
-  
+
   .platform-progress {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
   }
-  
+
   .card-header-compact {
     flex-direction: column;
     gap: 12px;
     align-items: stretch;
-    
+
     .header-left {
       justify-content: center;
     }
-    
+
     .header-actions {
       justify-content: center;
       flex-wrap: wrap;
-      
+
       .search-input {
         width: 100%;
         max-width: 280px;
       }
     }
   }
-  
+
   .stats-row .el-col {
     margin-bottom: 10px;
   }
-  
+
   .modern-card-compact {
     margin-bottom: 16px !important;
     border-radius: 12px;
-    
+
     :deep(.el-card__header) {
       padding: 16px;
     }
@@ -1768,5 +2360,15 @@ onMounted(async () => {
       padding: 16px;
     }
   }
+}
+
+/* 深色主题文字颜色优化 */
+.dark .el-form .el-form-item__label {
+  color: #e5e7eb !important;
+}
+
+.dark .platform-option,
+.dark .content-option {
+  color: #e5e7eb !important;
 }
 </style>

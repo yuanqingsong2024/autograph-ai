@@ -502,8 +502,6 @@ async def get_config_overview(current_user: dict = Depends(get_current_user)):
             }
         }
         
-        print(f"📊 配置概览统计: AI模型={enabled_ai_models_count}/{ai_models_count}, 平台={enabled_platforms_count}/{configured_platforms_count}")
-        
         return BaseResponse(
             message="获取配置概览成功",
             data=overview_data,
@@ -511,9 +509,6 @@ async def get_config_overview(current_user: dict = Depends(get_current_user)):
         )
         
     except Exception as e:
-        print(f"获取配置概览异常: {e}")
-        import traceback
-        traceback.print_exc()
         # 返回默认数据，避免前端报错
         return BaseResponse(
             message="获取配置概览成功（默认数据）",
@@ -531,8 +526,6 @@ async def get_config_by_type(
 ):
     """获取指定类型的配置 - 前端期望的路径"""
     try:
-        print(f"=== 获取配置类型: {config_type} ===")
-        
         if config_type == "platform":
             # 使用专门的平台配置服务
             from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
@@ -585,7 +578,6 @@ async def get_config_by_type(
                 )
         
     except Exception as e:
-        print(f"获取配置异常: {e}")
         raise HTTPException(status_code=500, detail=f"获取{config_type}配置失败: {str(e)}")
 
 @router.post("/saveByType/{config_type}")
@@ -596,9 +588,6 @@ async def save_config_by_type(
 ):
     """按类型保存配置 - 前端期望的路径"""
     try:
-        print(f"=== 保存配置类型: {config_type} ===")
-        print(f"配置数据: {request}")
-        
         config_data = request.get("config", request)  # 兼容不同的请求格式
         
         if config_type == "platform":
@@ -671,7 +660,6 @@ async def save_config_by_type(
             )
         
     except Exception as e:
-        print(f"保存配置异常: {e}")
         raise HTTPException(status_code=500, detail=f"保存{config_type}配置失败: {str(e)}")
 
 @router.post("/test/{config_type}")

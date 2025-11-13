@@ -7,11 +7,16 @@
           <h2>正在处理登录信息...</h2>
           <p>请稍候，我们正在验证您的身份</p>
         </div>
-        
+
         <div v-else-if="success" class="success-state">
           <div class="success-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M5 13l4 4L19 7"
+              ></path>
             </svg>
           </div>
           <h2>登录成功！</h2>
@@ -19,11 +24,16 @@
           <p class="redirect-info">{{ countdown }}秒后自动跳转到主页...</p>
           <button class="btn-primary" @click="goToDashboard">立即进入</button>
         </div>
-        
+
         <div v-else class="error-state">
           <div class="error-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              ></path>
             </svg>
           </div>
           <h2>登录失败</h2>
@@ -36,83 +46,82 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { ElMessage } from 'element-plus'
+import { ref, onMounted, computed } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+import { ElMessage } from "element-plus";
 
-const router = useRouter()
-const route = useRoute()
-const authStore = useAuthStore()
+const router = useRouter();
+const route = useRoute();
+const authStore = useAuthStore();
 
-const loading = ref(true)
-const success = ref(false)
-const errorMessage = ref('')
-const countdown = ref(3)
+const loading = ref(true);
+const success = ref(false);
+const errorMessage = ref("");
+const countdown = ref(3);
 
-const userName = computed(() => authStore.userName)
+const userName = computed(() => authStore.userName);
 
 // 处理认证回调
 const handleAuthCallback = async () => {
   try {
     // 从URL参数中获取token
-    const token = route.query.token
-    
+    const token = route.query.token;
+
     if (!token) {
-      throw new Error('未获取到认证令牌')
+      throw new Error("未获取到认证令牌");
     }
-    
+
     // 设置认证信息
-    const result = await authStore.setAuth(token)
-    
+    const result = await authStore.setAuth(token);
+
     if (result) {
-      success.value = true
-      startCountdown()
+      success.value = true;
+      startCountdown();
     } else {
-      throw new Error('认证令牌验证失败')
+      throw new Error("认证令牌验证失败");
     }
-    
   } catch (error) {
-    console.error('认证回调处理失败:', error)
-    errorMessage.value = error.message || '登录过程中发生未知错误'
-    success.value = false
+    console.error("认证回调处理失败:", error);
+    errorMessage.value = error.message || "登录过程中发生未知错误";
+    success.value = false;
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 // 开始倒计时
 const startCountdown = () => {
   const timer = setInterval(() => {
-    countdown.value--
+    countdown.value--;
     if (countdown.value <= 0) {
-      clearInterval(timer)
-      goToDashboard()
+      clearInterval(timer);
+      goToDashboard();
     }
-  }, 1000)
-}
+  }, 1000);
+};
 
 // 跳转到主页
 const goToDashboard = () => {
   // 检查是否在Electron环境中
-    if (window.electronAPI) {
-      // 使用Electron的IPC通信来处理导航
-      window.electronAPI.navigate('/dashboard')
-    } else {
-      // 浏览器环境中使用Vue Router
-      router.push('/dashboard')
-    }
-}
+  if (window.electronAPI) {
+    // 使用Electron的IPC通信来处理导航
+    window.electronAPI.navigate("/dashboard");
+  } else {
+    // 浏览器环境中使用Vue Router
+    router.push("/dashboard");
+  }
+};
 
 // 返回登录页
 const goToLogin = () => {
-  router.push('/login')
-}
+  router.push("/login");
+};
 
 // 组件挂载时处理认证回调
 onMounted(() => {
-  handleAuthCallback()
-})
+  handleAuthCallback();
+});
 </script>
 
 <style scoped>
@@ -158,8 +167,12 @@ onMounted(() => {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .success-icon,
@@ -245,15 +258,15 @@ p {
   .auth-content {
     padding: 32px 24px;
   }
-  
+
   h2 {
     font-size: 20px;
   }
-  
+
   p {
     font-size: 14px;
   }
-  
+
   .btn-primary,
   .btn-secondary {
     width: 100%;

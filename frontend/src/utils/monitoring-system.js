@@ -11,14 +11,14 @@ export class PerformanceTracker {
     this.config = {
       sampleRate: 0.1, // 10% 采样率
       reportInterval: 30000, // 30秒报告间隔
-      endpoint: '/api/monitoring/performance',
-      ...config
+      endpoint: "/api/monitoring/performance",
+      ...config,
     };
-    
+
     this.metrics = new Map();
     this.observers = [];
     this.reportTimer = null;
-    
+
     this.init();
   }
 
@@ -35,7 +35,7 @@ export class PerformanceTracker {
   }
 
   setupPerformanceObservers() {
-    if (!('PerformanceObserver' in window)) {
+    if (!("PerformanceObserver" in window)) {
       return;
     }
 
@@ -44,26 +44,26 @@ export class PerformanceTracker {
       const lcpObserver = new PerformanceObserver((list) => {
         const entries = list.getEntries();
         const lastEntry = entries[entries.length - 1];
-        this.recordMetric('lcp', lastEntry.startTime);
+        this.recordMetric("lcp", lastEntry.startTime);
       });
-      lcpObserver.observe({ entryTypes: ['largest-contentful-paint'] });
+      lcpObserver.observe({ entryTypes: ["largest-contentful-paint"] });
       this.observers.push(lcpObserver);
     } catch (e) {
-      console.warn('LCP observer not supported');
+      console.warn("LCP observer not supported");
     }
 
     // 监控 FID (First Input Delay)
     try {
       const fidObserver = new PerformanceObserver((list) => {
         const entries = list.getEntries();
-        entries.forEach(entry => {
-          this.recordMetric('fid', entry.processingStart - entry.startTime);
+        entries.forEach((entry) => {
+          this.recordMetric("fid", entry.processingStart - entry.startTime);
         });
       });
-      fidObserver.observe({ entryTypes: ['first-input'] });
+      fidObserver.observe({ entryTypes: ["first-input"] });
       this.observers.push(fidObserver);
     } catch (e) {
-      console.warn('FID observer not supported');
+      console.warn("FID observer not supported");
     }
 
     // 监控 CLS (Cumulative Layout Shift)
@@ -71,35 +71,35 @@ export class PerformanceTracker {
       let clsValue = 0;
       const clsObserver = new PerformanceObserver((list) => {
         const entries = list.getEntries();
-        entries.forEach(entry => {
+        entries.forEach((entry) => {
           if (!entry.hadRecentInput) {
             clsValue += entry.value;
-            this.recordMetric('cls', clsValue);
+            this.recordMetric("cls", clsValue);
           }
         });
       });
-      clsObserver.observe({ entryTypes: ['layout-shift'] });
+      clsObserver.observe({ entryTypes: ["layout-shift"] });
       this.observers.push(clsObserver);
     } catch (e) {
-      console.warn('CLS observer not supported');
+      console.warn("CLS observer not supported");
     }
 
     // 监控长任务
     try {
       const longTaskObserver = new PerformanceObserver((list) => {
         const entries = list.getEntries();
-        entries.forEach(entry => {
-          this.recordMetric('longTask', {
+        entries.forEach((entry) => {
+          this.recordMetric("longTask", {
             duration: entry.duration,
             startTime: entry.startTime,
-            name: entry.name
+            name: entry.name,
           });
         });
       });
-      longTaskObserver.observe({ entryTypes: ['longtask'] });
+      longTaskObserver.observe({ entryTypes: ["longtask"] });
       this.observers.push(longTaskObserver);
     } catch (e) {
-      console.warn('Long task observer not supported');
+      console.warn("Long task observer not supported");
     }
   }
 
@@ -115,7 +115,7 @@ export class PerformanceTracker {
       request: timing.responseEnd - timing.requestStart,
       domParse: timing.domContentLoadedEventEnd - timing.domLoading,
       resourceLoad: timing.loadEventEnd - timing.domContentLoadedEventEnd,
-      totalLoad: timing.loadEventEnd - timing.navigationStart
+      totalLoad: timing.loadEventEnd - timing.navigationStart,
     };
 
     Object.entries(navigationMetrics).forEach(([key, value]) => {
@@ -124,14 +124,14 @@ export class PerformanceTracker {
   }
 
   trackResourceTiming() {
-    const resources = performance.getEntriesByType('resource');
+    const resources = performance.getEntriesByType("resource");
     const resourceMetrics = {
       totalResources: resources.length,
       totalSize: 0,
-      byType: {}
+      byType: {},
     };
 
-    resources.forEach(resource => {
+    resources.forEach((resource) => {
       const type = this.getResourceType(resource.name);
       const size = resource.transferSize || 0;
 
@@ -146,29 +146,29 @@ export class PerformanceTracker {
       resourceMetrics.byType[type].duration += resource.duration;
     });
 
-    this.recordMetric('resources', resourceMetrics);
+    this.recordMetric("resources", resourceMetrics);
   }
 
   getResourceType(url) {
-    if (url.match(/\.(js|mjs)$/)) return 'script';
-    if (url.match(/\.css$/)) return 'stylesheet';
-    if (url.match(/\.(png|jpg|jpeg|gif|svg|webp|avif)$/)) return 'image';
-    if (url.match(/\.(woff|woff2|ttf|otf)$/)) return 'font';
-    return 'other';
+    if (url.match(/\.(js|mjs)$/)) return "script";
+    if (url.match(/\.css$/)) return "stylesheet";
+    if (url.match(/\.(png|jpg|jpeg|gif|svg|webp|avif)$/)) return "image";
+    if (url.match(/\.(woff|woff2|ttf|otf)$/)) return "font";
+    return "other";
   }
 
   recordMetric(name, value) {
     const timestamp = Date.now();
-    
+
     if (!this.metrics.has(name)) {
       this.metrics.set(name, []);
     }
-    
+
     this.metrics.get(name).push({
       value,
       timestamp,
       url: window.location.href,
-      userAgent: navigator.userAgent
+      userAgent: navigator.userAgent,
     });
   }
 
@@ -178,7 +178,7 @@ export class PerformanceTracker {
     }, this.config.reportInterval);
 
     // 页面卸载时发送最终报告
-    window.addEventListener('beforeunload', () => {
+    window.addEventListener("beforeunload", () => {
       this.sendReport(true);
     });
   }
@@ -193,45 +193,43 @@ export class PerformanceTracker {
       sessionId: this.getSessionId(),
       url: window.location.href,
       userAgent: navigator.userAgent,
-      metrics: Object.fromEntries(this.metrics)
+      metrics: Object.fromEntries(this.metrics),
     };
 
     try {
       if (isBeacon && navigator.sendBeacon) {
-        navigator.sendBeacon(
-          this.config.endpoint,
-          JSON.stringify(report)
-        );
+        navigator.sendBeacon(this.config.endpoint, JSON.stringify(report));
       } else {
         await fetch(this.config.endpoint, {
-          method: 'POST',
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json'
+            "Content-Type": "application/json",
           },
-          body: JSON.stringify(report)
+          body: JSON.stringify(report),
         });
       }
 
       // 清空已发送的指标
       this.metrics.clear();
     } catch (error) {
-      console.warn('Failed to send performance report:', error);
+      console.warn("Failed to send performance report:", error);
     }
   }
 
   getSessionId() {
-    let sessionId = sessionStorage.getItem('monitoring-session-id');
+    let sessionId = sessionStorage.getItem("monitoring-session-id");
     if (!sessionId) {
-      sessionId = 'session-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      sessionStorage.setItem('monitoring-session-id', sessionId);
+      sessionId =
+        "session-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      sessionStorage.setItem("monitoring-session-id", sessionId);
     }
     return sessionId;
   }
 
   destroy() {
-    this.observers.forEach(observer => observer.disconnect());
+    this.observers.forEach((observer) => observer.disconnect());
     this.observers = [];
-    
+
     if (this.reportTimer) {
       clearInterval(this.reportTimer);
       this.reportTimer = null;
@@ -247,8 +245,8 @@ export class UserBehaviorTracker {
     this.config = {
       sampleRate: 0.2, // 20% 采样率
       reportInterval: 60000, // 60秒报告间隔
-      endpoint: '/api/monitoring/behavior',
-      ...config
+      endpoint: "/api/monitoring/behavior",
+      ...config,
     };
 
     this.events = [];
@@ -257,7 +255,7 @@ export class UserBehaviorTracker {
       pageViews: 0,
       interactions: 0,
       scrollDepth: 0,
-      timeOnPage: 0
+      timeOnPage: 0,
     };
 
     this.init();
@@ -278,31 +276,31 @@ export class UserBehaviorTracker {
 
   trackPageView() {
     this.sessionData.pageViews++;
-    this.recordEvent('pageView', {
+    this.recordEvent("pageView", {
       url: window.location.href,
       title: document.title,
       referrer: document.referrer,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
   }
 
   trackClicks() {
-    document.addEventListener('click', (event) => {
+    document.addEventListener("click", (event) => {
       const target = event.target;
       const elementInfo = {
         tagName: target.tagName,
         className: target.className,
         id: target.id,
-        text: target.textContent?.substring(0, 100) || '',
-        href: target.href || null
+        text: target.textContent?.substring(0, 100) || "",
+        href: target.href || null,
       };
 
       this.sessionData.interactions++;
-      this.recordEvent('click', {
+      this.recordEvent("click", {
         element: elementInfo,
         x: event.clientX,
         y: event.clientY,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
     });
   }
@@ -312,8 +310,10 @@ export class UserBehaviorTracker {
     let scrollTimer = null;
 
     const trackScroll = () => {
-      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-      const documentHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const scrollTop =
+        window.pageYOffset || document.documentElement.scrollTop;
+      const documentHeight =
+        document.documentElement.scrollHeight - window.innerHeight;
       const scrollDepth = Math.round((scrollTop / documentHeight) * 100);
 
       if (scrollDepth > maxScrollDepth) {
@@ -324,41 +324,41 @@ export class UserBehaviorTracker {
       // 防抖处理
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
-        this.recordEvent('scroll', {
+        this.recordEvent("scroll", {
           depth: scrollDepth,
           maxDepth: maxScrollDepth,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         });
       }, 100);
     };
 
-    window.addEventListener('scroll', trackScroll, { passive: true });
+    window.addEventListener("scroll", trackScroll, { passive: true });
   }
 
   trackFormInteractions() {
     // 跟踪表单焦点
-    document.addEventListener('focusin', (event) => {
-      if (event.target.matches('input, textarea, select')) {
-        this.recordEvent('formFocus', {
+    document.addEventListener("focusin", (event) => {
+      if (event.target.matches("input, textarea, select")) {
+        this.recordEvent("formFocus", {
           fieldType: event.target.type || event.target.tagName.toLowerCase(),
           fieldName: event.target.name || event.target.id,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         });
       }
     });
 
     // 跟踪表单提交
-    document.addEventListener('submit', (event) => {
+    document.addEventListener("submit", (event) => {
       const form = event.target;
       const formData = new FormData(form);
       const fields = Array.from(formData.keys());
 
-      this.recordEvent('formSubmit', {
+      this.recordEvent("formSubmit", {
         formId: form.id,
         formClass: form.className,
         fieldCount: fields.length,
         fields: fields,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       });
     });
   }
@@ -366,13 +366,13 @@ export class UserBehaviorTracker {
   trackRouteChanges() {
     // 监听路由变化（适用于 SPA）
     let currentUrl = window.location.href;
-    
+
     const checkUrlChange = () => {
       if (window.location.href !== currentUrl) {
-        this.recordEvent('routeChange', {
+        this.recordEvent("routeChange", {
           from: currentUrl,
           to: window.location.href,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         });
         currentUrl = window.location.href;
         this.trackPageView();
@@ -380,18 +380,18 @@ export class UserBehaviorTracker {
     };
 
     // 监听 popstate 事件
-    window.addEventListener('popstate', checkUrlChange);
+    window.addEventListener("popstate", checkUrlChange);
 
     // 监听 pushState 和 replaceState
     const originalPushState = history.pushState;
     const originalReplaceState = history.replaceState;
 
-    history.pushState = function(...args) {
+    history.pushState = function (...args) {
       originalPushState.apply(history, args);
       setTimeout(checkUrlChange, 0);
     };
 
-    history.replaceState = function(...args) {
+    history.replaceState = function (...args) {
       originalReplaceState.apply(history, args);
       setTimeout(checkUrlChange, 0);
     };
@@ -403,7 +403,7 @@ export class UserBehaviorTracker {
       data,
       sessionId: this.getSessionId(),
       userId: this.getUserId(),
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
 
     // 限制事件数量，避免内存泄漏
@@ -419,7 +419,7 @@ export class UserBehaviorTracker {
     }, this.config.reportInterval);
 
     // 页面卸载时发送最终报告
-    window.addEventListener('beforeunload', () => {
+    window.addEventListener("beforeunload", () => {
       this.updateSessionData();
       this.sendReport(true);
     });
@@ -441,46 +441,45 @@ export class UserBehaviorTracker {
       events: this.events.slice(), // 复制数组
       timestamp: Date.now(),
       url: window.location.href,
-      userAgent: navigator.userAgent
+      userAgent: navigator.userAgent,
     };
 
     try {
       if (isBeacon && navigator.sendBeacon) {
-        navigator.sendBeacon(
-          this.config.endpoint,
-          JSON.stringify(report)
-        );
+        navigator.sendBeacon(this.config.endpoint, JSON.stringify(report));
       } else {
         await fetch(this.config.endpoint, {
-          method: 'POST',
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json'
+            "Content-Type": "application/json",
           },
-          body: JSON.stringify(report)
+          body: JSON.stringify(report),
         });
       }
 
       // 清空已发送的事件
       this.events = [];
     } catch (error) {
-      console.warn('Failed to send behavior report:', error);
+      console.warn("Failed to send behavior report:", error);
     }
   }
 
   getSessionId() {
-    let sessionId = sessionStorage.getItem('behavior-session-id');
+    let sessionId = sessionStorage.getItem("behavior-session-id");
     if (!sessionId) {
-      sessionId = 'session-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      sessionStorage.setItem('behavior-session-id', sessionId);
+      sessionId =
+        "session-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      sessionStorage.setItem("behavior-session-id", sessionId);
     }
     return sessionId;
   }
 
   getUserId() {
-    let userId = localStorage.getItem('user-id');
+    let userId = localStorage.getItem("user-id");
     if (!userId) {
-      userId = 'user-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      localStorage.setItem('user-id', userId);
+      userId =
+        "user-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      localStorage.setItem("user-id", userId);
     }
     return userId;
   }
@@ -492,9 +491,9 @@ export class UserBehaviorTracker {
 export class ErrorTracker {
   constructor(config = {}) {
     this.config = {
-      endpoint: '/api/monitoring/errors',
+      endpoint: "/api/monitoring/errors",
       maxErrors: 50, // 最大错误数量
-      ...config
+      ...config,
     };
 
     this.errors = [];
@@ -509,9 +508,9 @@ export class ErrorTracker {
   }
 
   trackJavaScriptErrors() {
-    window.addEventListener('error', (event) => {
+    window.addEventListener("error", (event) => {
       this.recordError({
-        type: 'javascript',
+        type: "javascript",
         message: event.message,
         filename: event.filename,
         lineno: event.lineno,
@@ -519,42 +518,46 @@ export class ErrorTracker {
         stack: event.error?.stack,
         timestamp: Date.now(),
         url: window.location.href,
-        userAgent: navigator.userAgent
+        userAgent: navigator.userAgent,
       });
     });
   }
 
   trackUnhandledPromiseRejections() {
-    window.addEventListener('unhandledrejection', (event) => {
+    window.addEventListener("unhandledrejection", (event) => {
       this.recordError({
-        type: 'unhandledPromise',
+        type: "unhandledPromise",
         message: event.reason?.message || String(event.reason),
         stack: event.reason?.stack,
         timestamp: Date.now(),
         url: window.location.href,
-        userAgent: navigator.userAgent
+        userAgent: navigator.userAgent,
       });
     });
   }
 
   trackResourceErrors() {
     // 监听资源加载错误
-    window.addEventListener('error', (event) => {
-      if (event.target !== window) {
-        this.recordError({
-          type: 'resource',
-          message: `Failed to load resource: ${event.target.src || event.target.href}`,
-          element: {
-            tagName: event.target.tagName,
-            src: event.target.src,
-            href: event.target.href
-          },
-          timestamp: Date.now(),
-          url: window.location.href,
-          userAgent: navigator.userAgent
-        });
-      }
-    }, true);
+    window.addEventListener(
+      "error",
+      (event) => {
+        if (event.target !== window) {
+          this.recordError({
+            type: "resource",
+            message: `Failed to load resource: ${event.target.src || event.target.href}`,
+            element: {
+              tagName: event.target.tagName,
+              src: event.target.src,
+              href: event.target.href,
+            },
+            timestamp: Date.now(),
+            url: window.location.href,
+            userAgent: navigator.userAgent,
+          });
+        }
+      },
+      true,
+    );
   }
 
   trackNetworkErrors() {
@@ -563,30 +566,30 @@ export class ErrorTracker {
     window.fetch = async (...args) => {
       try {
         const response = await originalFetch(...args);
-        
+
         if (!response.ok) {
           this.recordError({
-            type: 'network',
+            type: "network",
             message: `HTTP ${response.status}: ${response.statusText}`,
             url: args[0],
             status: response.status,
             statusText: response.statusText,
             timestamp: Date.now(),
             requestUrl: window.location.href,
-            userAgent: navigator.userAgent
+            userAgent: navigator.userAgent,
           });
         }
-        
+
         return response;
       } catch (error) {
         this.recordError({
-          type: 'network',
+          type: "network",
           message: error.message,
           url: args[0],
           stack: error.stack,
           timestamp: Date.now(),
           requestUrl: window.location.href,
-          userAgent: navigator.userAgent
+          userAgent: navigator.userAgent,
         });
         throw error;
       }
@@ -596,29 +599,29 @@ export class ErrorTracker {
     const originalXHROpen = XMLHttpRequest.prototype.open;
     const originalXHRSend = XMLHttpRequest.prototype.send;
 
-    XMLHttpRequest.prototype.open = function(method, url, ...args) {
+    XMLHttpRequest.prototype.open = function (method, url, ...args) {
       this._method = method;
       this._url = url;
       return originalXHROpen.call(this, method, url, ...args);
     };
 
-    XMLHttpRequest.prototype.send = function(...args) {
-      this.addEventListener('error', () => {
+    XMLHttpRequest.prototype.send = function (...args) {
+      this.addEventListener("error", () => {
         this.recordError({
-          type: 'network',
+          type: "network",
           message: `XMLHttpRequest failed: ${this._method} ${this._url}`,
           method: this._method,
           url: this._url,
           timestamp: Date.now(),
           requestUrl: window.location.href,
-          userAgent: navigator.userAgent
+          userAgent: navigator.userAgent,
         });
       });
 
-      this.addEventListener('load', () => {
+      this.addEventListener("load", () => {
         if (this.status >= 400) {
           this.recordError({
-            type: 'network',
+            type: "network",
             message: `HTTP ${this.status}: ${this.statusText}`,
             method: this._method,
             url: this._url,
@@ -626,7 +629,7 @@ export class ErrorTracker {
             statusText: this.statusText,
             timestamp: Date.now(),
             requestUrl: window.location.href,
-            userAgent: navigator.userAgent
+            userAgent: navigator.userAgent,
           });
         }
       });
@@ -643,16 +646,18 @@ export class ErrorTracker {
       userId: this.getUserId(),
       viewport: {
         width: window.innerWidth,
-        height: window.innerHeight
+        height: window.innerHeight,
       },
       screen: {
         width: screen.width,
-        height: screen.height
+        height: screen.height,
       },
-      connection: navigator.connection ? {
-        effectiveType: navigator.connection.effectiveType,
-        downlink: navigator.connection.downlink
-      } : null
+      connection: navigator.connection
+        ? {
+            effectiveType: navigator.connection.effectiveType,
+            downlink: navigator.connection.downlink,
+          }
+        : null,
     };
 
     this.errors.push(enrichedError);
@@ -676,11 +681,11 @@ export class ErrorTracker {
       /chunk.*failed/i,
       /loading.*failed/i,
       /network.*error/i,
-      /script.*error/i
+      /script.*error/i,
     ];
 
-    return criticalPatterns.some(pattern => 
-      pattern.test(errorData.message || '')
+    return criticalPatterns.some((pattern) =>
+      pattern.test(errorData.message || ""),
     );
   }
 
@@ -694,18 +699,18 @@ export class ErrorTracker {
   async sendErrorReport(errors) {
     try {
       await fetch(this.config.endpoint, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           errors,
           timestamp: Date.now(),
-          url: window.location.href
-        })
+          url: window.location.href,
+        }),
       });
     } catch (error) {
-      console.warn('Failed to send error report:', error);
+      console.warn("Failed to send error report:", error);
     }
   }
 
@@ -722,19 +727,21 @@ export class ErrorTracker {
   }
 
   getSessionId() {
-    let sessionId = sessionStorage.getItem('error-session-id');
+    let sessionId = sessionStorage.getItem("error-session-id");
     if (!sessionId) {
-      sessionId = 'session-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      sessionStorage.setItem('error-session-id', sessionId);
+      sessionId =
+        "session-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      sessionStorage.setItem("error-session-id", sessionId);
     }
     return sessionId;
   }
 
   getUserId() {
-    let userId = localStorage.getItem('user-id');
+    let userId = localStorage.getItem("user-id");
     if (!userId) {
-      userId = 'user-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      localStorage.setItem('user-id', userId);
+      userId =
+        "user-" + Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      localStorage.setItem("user-id", userId);
     }
     return userId;
   }
@@ -749,5 +756,5 @@ export const errorTracker = new ErrorTracker();
 export default {
   performanceTracker,
   userBehaviorTracker,
-  errorTracker
+  errorTracker,
 };
