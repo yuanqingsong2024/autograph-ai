@@ -291,7 +291,7 @@ const viewVersion = async (version) => {
     const response = await axios.get(
       `/api/versions/detail/${props.contentId}/${version.version}`,
     );
-    
+
     if (response.data) {
       selectedVersion.value = response.data;
       detailDialogVisible.value = true;
@@ -299,7 +299,9 @@ const viewVersion = async (version) => {
       throw new Error("版本详情数据为空");
     }
   } catch (error) {
-    handleApiError(error, `查看版本 ${version.version} 的详情`, () => viewVersion(version));
+    handleApiError(error, `查看版本 ${version.version} 的详情`, () =>
+      viewVersion(version),
+    );
   }
 };
 
@@ -349,7 +351,9 @@ const restoreVersion = async (version) => {
     }
   } catch (error) {
     if (error !== "cancel") {
-      handleApiError(error, `回滚到版本 ${version.version}`, () => restoreVersion(version));
+      handleApiError(error, `回滚到版本 ${version.version}`, () =>
+        restoreVersion(version),
+      );
     }
   }
 };
@@ -413,7 +417,7 @@ onBeforeUnmount(() => {
     abortController.abort();
     abortController = null;
   }
-  
+
   // Clear component references
   versions.value = [];
   selectedVersion.value = null;

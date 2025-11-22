@@ -24,10 +24,6 @@ export const useUserStore = defineStore("user", () => {
           const saved = localStorage.getItem(userKey);
           if (saved) {
             savedUserInfo = JSON.parse(saved);
-            console.log(
-              `从localStorage恢复用户信息，键: ${userKey}`,
-              savedUserInfo,
-            );
           }
         }
       }
@@ -48,53 +44,25 @@ export const useUserStore = defineStore("user", () => {
   const loginTime = ref(Cookies.get("loginTime") || "");
   const lastActiveTime = ref(Date.now());
 
-  console.log("用户store初始化:", {
-    token: token.value,
-    userInfo: userInfo.value,
-    hasToken: !!token.value,
-    hasUserInfo: !!(userInfo.value && userInfo.value.id),
-  });
-
   // 初始化时如果有token，尝试恢复用户状态
   const initializeUser = async () => {
-    console.log("initializeUser 开始执行, token:", token.value);
     if (token.value) {
-      console.log("发现token，开始检查用户状态...");
       const result = await checkUserStatus();
-      console.log("用户状态检查结果:", result);
       return result;
     } else {
-      console.log("没有token，跳过用户状态检查");
       return { success: false, message: "没有token" };
     }
   };
 
   // 同步检查用户状态（不调用API，仅基于本地数据）
   const checkUserStatusSync = () => {
-    console.log(
-      "同步检查用户状态, token:",
-      token.value,
-      "userInfo:",
-      userInfo.value,
-    );
     // 修复：如果有token，认为已登录（不强制要求userInfo.id）
     // 因为登录成功后token会立即设置，但userInfo可能有延迟
     const hasValidToken = !!token.value;
-    const hasUserInfo = !!(userInfo.value && userInfo.value.id);
-
-    console.log("状态检查详情:", {
-      hasValidToken,
-      hasUserInfo,
-      tokenValue: token.value,
-      userInfoId: userInfo.value?.id,
-    });
 
     // 如果有token就认为已登录，userInfo可以后续异步获取
     return hasValidToken;
   };
-
-  // 在store创建后不立即初始化，而是在需要时才初始化
-  console.log("用户store初始化完成");
 
   // 计算属性
   const isLoggedIn = computed(() => !!token.value);
@@ -105,28 +73,21 @@ export const useUserStore = defineStore("user", () => {
 
   // 方法
   const setToken = (newToken) => {
-    console.log("setToken 被调用，新token:", newToken);
     token.value = newToken;
     if (newToken) {
       Cookies.set("token", newToken, { expires: 7 }); // 7天过期
-      console.log("token已保存到cookie");
     } else {
       Cookies.remove("token");
-      console.log("token已从cookie中移除");
     }
-    console.log("当前token状态:", token.value);
   };
 
   const setUserInfo = (info) => {
-    console.log("setUserInfo 被调用，新用户信息:", info);
     userInfo.value = { ...userInfo.value, ...info };
-    console.log("用户信息已更新:", userInfo.value);
 
     // 同时保存到localStorage作为备份，使用用户ID作为键的一部分
     if (info && info.id) {
       const userKey = `userInfo_${info.id}`;
       localStorage.setItem(userKey, JSON.stringify(userInfo.value));
-      console.log(`用户信息已保存到localStorage，键: ${userKey}`);
 
       // 清除其他用户的数据
       clearOtherUsersData(info.id);
@@ -157,7 +118,6 @@ export const useUserStore = defineStore("user", () => {
 
       keysToRemove.forEach((key) => {
         localStorage.removeItem(key);
-        console.log(`已清除其他用户数据: ${key}`);
       });
     } catch (error) {
       console.error("清除其他用户数据失败:", error);
@@ -177,7 +137,6 @@ export const useUserStore = defineStore("user", () => {
     try {
       const userKey = getUserStorageKey(key, userInfo.value.id);
       localStorage.setItem(userKey, JSON.stringify(data));
-      console.log(`用户数据已保存: ${userKey}`);
       return true;
     } catch (error) {
       console.error("保存用户数据失败:", error);
@@ -208,7 +167,6 @@ export const useUserStore = defineStore("user", () => {
         // 清除指定键的数据
         const userKey = getUserStorageKey(key, userInfo.value.id);
         localStorage.removeItem(userKey);
-        console.log(`已清除用户数据: ${userKey}`);
       } else {
         // 清除当前用户的所有数据
         const userId = userInfo.value.id;
@@ -223,7 +181,6 @@ export const useUserStore = defineStore("user", () => {
 
         keysToRemove.forEach((storageKey) => {
           localStorage.removeItem(storageKey);
-          console.log(`已清除用户数据: ${storageKey}`);
         });
       }
     } catch (error) {
@@ -243,11 +200,6 @@ export const useUserStore = defineStore("user", () => {
   // 登录
   const login = async (credentials) => {
     try {
-      console.log("开始登录，凭据:", {
-        username: credentials.username,
-        rememberMe: credentials.rememberMe,
-      });
-
       // 调用后端登录API
       const response = await axios.post(apiConfig.auth.login, {
         username: credentials.username,
@@ -255,11 +207,7 @@ export const useUserStore = defineStore("user", () => {
         remember_me: credentials.rememberMe || false,
       });
 
-      console.log("登录API响应:", response.data);
-
       const { access_token, user } = response.data;
-
-      console.log("准备保存token和用户信息:", { access_token, user });
 
       // 先保存token，再保存用户信息
       setToken(access_token);
@@ -268,23 +216,12 @@ export const useUserStore = defineStore("user", () => {
       if (user && user.id) {
         setUserInfo(user);
       } else {
-        console.error("用户信息缺少必要字段:", user);
         throw new Error("用户信息格式错误");
       }
 
       setLoginTime(new Date().toISOString());
       updateLastActiveTime();
 
-      // 验证登录状态
-      const loginStatus = checkUserStatusSync();
-      console.log("登录后状态验证:", {
-        token: token.value,
-        userInfo: userInfo.value,
-        isLoggedIn: isLoggedIn.value,
-        syncStatus: loginStatus,
-      });
-
-      // ElMessage.success('登录成功') // 移除重复的成功提示，让调用方处理
       return { success: true, data: response.data };
     } catch (error) {
       console.error("登录失败:", error);
@@ -370,15 +307,11 @@ export const useUserStore = defineStore("user", () => {
 
   // 检查用户状态
   const checkUserStatus = async () => {
-    console.log("checkUserStatus 开始执行, token:", token.value);
-
     if (!token.value) {
-      console.log("没有token，返回未登录状态");
       return { success: false, message: "未登录" };
     }
 
     try {
-      console.log("调用后端验证token API...");
       // 调用后端验证token的API
       const response = await axios.get(apiConfig.auth.verifyToken, {
         headers: {
@@ -386,12 +319,9 @@ export const useUserStore = defineStore("user", () => {
         },
       });
 
-      console.log("token验证成功，响应数据:", response.data);
-
       // Token有效，更新用户信息和最后活跃时间
       if (response.data.user) {
         setUserInfo(response.data.user);
-        console.log("用户信息已更新:", response.data.user);
       }
       updateLastActiveTime();
       return { success: true, message: "用户状态正常" };
@@ -403,13 +333,11 @@ export const useUserStore = defineStore("user", () => {
         error.response &&
         (error.response.status === 401 || error.response.status === 403)
       ) {
-        console.log("token无效或过期，执行登出");
         await logout();
         return { success: false, message: "Token已过期或无效" };
       }
 
       // 其他错误，暂时保持登录状态
-      console.log("其他错误，保持登录状态");
       return { success: false, error: error.message };
     }
   };

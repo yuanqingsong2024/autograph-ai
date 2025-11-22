@@ -308,24 +308,57 @@ const activeMenu = computed(() => {
 
   // 折叠状态样式
   &.el-menu--collapse {
-    width: 54px;
+    width: 64px;
 
     :deep(.el-menu-item) {
-      padding: 0 !important;
+      padding: 0 20px !important;
       text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 56px;
+      margin: 6px 4px;
 
       .el-tooltip__trigger {
-        padding: 0 15px;
+        padding: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .el-icon {
+        margin-right: 0 !important;
+        font-size: 22px;
+      }
+
+      &.is-active {
+        width: calc(100% - 8px);
+        margin-left: 4px;
+        margin-right: 4px;
+
+        .el-icon {
+          font-size: 24px;
+        }
       }
     }
 
     :deep(.el-sub-menu) {
       .el-sub-menu__title {
-        padding: 0 !important;
+        padding: 0 20px !important;
         text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 56px;
 
         .el-sub-menu__icon-arrow {
           display: none;
+        }
+
+        .el-icon {
+          margin-right: 0 !important;
+          font-size: 22px;
         }
       }
     }

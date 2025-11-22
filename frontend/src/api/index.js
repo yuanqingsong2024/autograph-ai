@@ -64,9 +64,8 @@ aiService.interceptors.response.use(
 
     const { data } = response;
 
-    // 检查响应状态
+    // 检查响应状态 - 不在这里显示错误消息，让组件自己处理
     if (data.success === false) {
-      ElMessage.error(data.message || "请求失败");
       return Promise.reject(new Error(data.message || "请求失败"));
     }
 
@@ -147,9 +146,8 @@ service.interceptors.response.use(
 
     const { data } = response;
 
-    // 检查响应状态
+    // 检查响应状态 - 不在这里显示错误消息，让组件自己处理
     if (data.success === false) {
-      ElMessage.error(data.message || "请求失败");
       return Promise.reject(new Error(data.message || "请求失败"));
     }
 
@@ -201,7 +199,8 @@ const api = {
     health: () => service.get("/api/data-collection/health"),
 
     // 批量删除
-    batchDelete: (ids) => service.delete("/api/data-collection/batch-delete", { data: { ids } }),
+    batchDelete: (ids) =>
+      service.delete("/api/data-collection/batch-delete", { data: { ids } }),
 
     // 执行数据采集
     collect: (params) => {
@@ -264,7 +263,7 @@ const api = {
 
     // 删除消息
     delete: (id) => service.delete(`/api/notification/${parseInt(id)}`),
-    
+
     // 创建通知(系统内部使用)
     create: (data) => service.post("/api/notification/create", data),
   },
@@ -323,7 +322,8 @@ const api = {
     publish: (params) => service.post("/api/publishing/publish", params),
 
     // 批量发布
-    batchPublish: (params) => service.post("/api/publishing/batch-publish", params),
+    batchPublish: (params) =>
+      service.post("/api/publishing/batch-publish", params),
 
     // 获取发布记录列表
     getList: (params) => service.get("/api/publishing/list", { params }),
@@ -335,7 +335,8 @@ const api = {
     delete: (id) => service.delete(`/api/publishing/delete/${parseInt(id)}`),
 
     // 删除发布记录（别名方法）
-    deleteRecord: (id) => service.delete(`/api/publishing/delete/${parseInt(id)}`),
+    deleteRecord: (id) =>
+      service.delete(`/api/publishing/delete/${parseInt(id)}`),
 
     // 获取支持的平台
     getPlatforms: () => service.get("/api/publishing/platforms/list"),
@@ -391,25 +392,30 @@ const api = {
   // AI模型相关
   aiModels: {
     // 获取所有可用模型
-    getModels: () => service.get("/api/ai/models"),
+    getModels: () => service.get("/api/configs/ai/models"),
 
     // 获取指定模型信息
-    getModelInfo: (modelName) => service.get(`/api/ai/models/${modelName}`),
+    getModelInfo: (modelName) =>
+      service.get(`/api/configs/ai/models/${modelName}`),
 
     // 创建AI模型配置
-    createModel: (params) => service.post("/api/ai/models", params),
+    createModel: (params) => service.post("/api/configs/ai/models", params),
 
     // 更新AI模型配置
-    updateModel: (modelName, params) => service.put(`/api/ai/models/${modelName}`, params),
+    updateModel: (modelName, params) =>
+      service.put(`/api/configs/ai/models/${modelName}`, params),
 
     // 删除AI模型配置
-    deleteModel: (modelName) => service.delete(`/api/ai/models/${modelName}`),
+    deleteModel: (modelName) =>
+      service.delete(`/api/configs/ai/models/${modelName}`),
 
     // 设置默认模型
-    setDefaultModel: (modelName) => service.post(`/api/ai/models/${modelName}/set-default`),
+    setDefaultModel: (modelName) =>
+      service.post(`/api/configs/ai/models/${modelName}/set-default`),
 
     // 测试模型连接
-    testModel: (modelName) => service.post(`/api/ai/models/${modelName}/test`),
+    testModel: (modelName) =>
+      service.post(`/api/configs/ai/models/${modelName}/test`),
 
     // 生成文本
     generateText: (params) => aiService.post("/api/ai/generate", params),
@@ -442,7 +448,8 @@ const api = {
     updateInfo: (params) => service.put("/api/auth/user-info", params),
 
     // 修改密码
-    changePassword: (params) => service.post("/api/auth/change-password", params),
+    changePassword: (params) =>
+      service.post("/api/auth/change-password", params),
 
     // 验证token
     verifyToken: () => service.get("/api/auth/verify-token"),
@@ -472,7 +479,8 @@ const api = {
   // 排序相关
   sort: {
     // 更新排序
-    updateOrder: (module, items) => service.put(`/api/${module}/order`, { items }),
+    updateOrder: (module, items) =>
+      service.put(`/api/${module}/order`, { items }),
 
     // 获取排序
     getOrder: (module) => service.get(`/api/${module}/order`),
@@ -499,10 +507,12 @@ const api = {
     getAlertConfig: () => service.get("/api/cost-stats/alert-config"),
 
     // 更新告警配置
-    updateAlertConfig: (params) => service.post("/api/cost-stats/alert-config", params),
+    updateAlertConfig: (params) =>
+      service.post("/api/cost-stats/alert-config", params),
 
     // 估算成本
-    estimateCost: (params) => service.get("/api/cost-stats/estimate", { params }),
+    estimateCost: (params) =>
+      service.get("/api/cost-stats/estimate", { params }),
 
     // 记录成本（内部使用）
     recordCost: (params) => service.post("/api/cost-stats/record", params),
@@ -541,7 +551,8 @@ const api = {
     getList: (params) => service.get("/api/templates/list", { params }),
 
     // 获取模板详情
-    getDetail: (templateId) => service.get(`/api/templates/detail/${templateId}`),
+    getDetail: (templateId) =>
+      service.get(`/api/templates/detail/${templateId}`),
 
     // 创建模板
     create: (params) => service.post("/api/templates/create", params),
@@ -564,7 +575,8 @@ const api = {
       service.post(`/api/templates/favorite/${templateId}`),
 
     // 获取收藏的模板
-    getFavorites: (params) => service.get("/api/templates/favorites", { params }),
+    getFavorites: (params) =>
+      service.get("/api/templates/favorites", { params }),
 
     // 获取推荐模板
     getFeatured: (limit = 10) =>

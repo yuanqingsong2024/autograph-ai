@@ -2,8 +2,6 @@
 // 完全绕过CSS，直接通过JavaScript控制动画
 
 export function initLoginAnimations() {
-  console.log("🎨 初始化登录页面动画...");
-
   // 等待DOM加载完成
   setTimeout(() => {
     // Logo 浮动动画
@@ -21,9 +19,6 @@ export function initLoginAnimations() {
           easing: "ease-in-out",
         },
       );
-      console.log("✅ Logo 浮动动画已启动");
-    } else {
-      console.warn("⚠️ 未找到 .app-logo 元素");
     }
 
     // 外层光环旋转动画
@@ -40,9 +35,6 @@ export function initLoginAnimations() {
           easing: "linear",
         },
       );
-      console.log("✅ 外层光环旋转动画已启动");
-    } else {
-      console.warn("⚠️ 未找到 .logo-ring-outer 元素");
     }
 
     // 内层光环反向旋转动画
@@ -59,9 +51,6 @@ export function initLoginAnimations() {
           easing: "linear",
         },
       );
-      console.log("✅ 内层光环旋转动画已启动");
-    } else {
-      console.warn("⚠️ 未找到 .logo-ring-inner 元素");
     }
 
     // 光晕脉冲动画
@@ -88,9 +77,6 @@ export function initLoginAnimations() {
           easing: "ease-in-out",
         },
       );
-      console.log("✅ 光晕脉冲动画已启动");
-    } else {
-      console.warn("⚠️ 未找到 .logo-glow 元素");
     }
 
     // 特性图标浮动动画
@@ -111,12 +97,7 @@ export function initLoginAnimations() {
           },
         );
       });
-      console.log(`✅ ${featureIcons.length} 个特性图标浮动动画已启动`);
-    } else {
-      console.warn("⚠️ 未找到 .feature-icon 元素");
     }
-
-    console.log("🎉 所有动画初始化完成！");
   }, 1000);
 }
 
@@ -137,6 +118,4 @@ export function stopLoginAnimations() {
       animations.forEach((anim) => anim.cancel());
     });
   });
-
-  console.log("🛑 所有动画已停止");
 }

@@ -16,6 +16,10 @@
 @import "./sidebar-enhancement.css";
 @import "./quick-action-fab.css";
 @import "./page-layout-fix.css";
+/* 导入导航栏统计区域修复样式 - 防止刷新后变大 */
+@import "./navbar-stats-fix.css";
+/* 导入仪表盘统计卡片布局优化样式 */
+@import "./dashboard-stats-fix.css";
 
 /* 重置样式 */
 * {

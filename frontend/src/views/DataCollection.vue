@@ -4,61 +4,15 @@
     <div class="data-collection-container">
       <!-- 左侧主内容区域 -->
       <div class="main-content-area">
-        <!-- 紧凑型页面标题 -->
-        <div class="page-header page-header-compact">
-          <!-- 背景装饰层 -->
-          <div class="header-background">
-            <div class="header-gradient"></div>
-            <div class="header-pattern"></div>
-          </div>
-
-          <!-- 内容层 -->
-          <div class="header-content header-content-compact">
-            <div class="header-text header-text-compact">
-              <h1 class="header-title header-title-compact">
-                <el-icon class="title-icon title-icon-compact"
-                  ><DataAnalysis
-                /></el-icon>
-                智能数据采集
-              </h1>
-              <p class="header-subtitle header-subtitle-compact">
+        <!-- 页面标题 - 与平台配置样式统一 -->
+        <div class="enhanced-header">
+          <div class="header-left">
+            <div class="ai-header-icon">📊</div>
+            <div class="header-info">
+              <h3 class="header-title">智能数据采集</h3>
+              <p class="header-subtitle">
                 从各大平台采集热门内容和数据，支持多平台同步采集
               </p>
-            </div>
-            <div class="header-stats header-stats-compact">
-              <div class="stat-card stat-card-compact">
-                <div class="stat-icon success">
-                  <el-icon><DataAnalysis /></el-icon>
-                </div>
-                <div class="stat-content">
-                  <div class="stat-value">{{ collectionData.length }}</div>
-                  <div class="stat-label">已采集</div>
-                </div>
-              </div>
-              <div class="stat-card stat-card-compact">
-                <div class="stat-icon primary">
-                  <el-icon><Platform /></el-icon>
-                </div>
-                <div class="stat-content">
-                  <div class="stat-value">
-                    {{ availablePlatforms.length }}
-                  </div>
-                  <div class="stat-label">可用平台</div>
-                </div>
-              </div>
-              <div class="stat-card stat-card-compact">
-                <div class="stat-icon" :class="collecting ? 'warning' : 'info'">
-                  <el-icon
-                    ><VideoPlay v-if="!collecting" /><Loading v-else
-                  /></el-icon>
-                </div>
-                <div class="stat-content">
-                  <div class="stat-value">
-                    {{ collecting ? "进行中" : "就绪" }}
-                  </div>
-                  <div class="stat-label">状态</div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -167,7 +121,7 @@
                     aria-label="自定义采集URL"
                     @blur="validateCustomUrl"
                   />
-                  <div class="url-actions" v-if="collectionForm.customUrl">
+                  <div v-if="collectionForm.customUrl" class="url-actions">
                     <el-button
                       type="primary"
                       size="small"
@@ -177,18 +131,26 @@
                       <el-icon><Link /></el-icon>
                       采集URL
                     </el-button>
-                    <el-button
-                      type="info"
-                      size="small"
-                      @click="clearCustomUrl"
-                    >
+                    <el-button type="info" size="small" @click="clearCustomUrl">
                       <el-icon><Close /></el-icon>
                       清空
                     </el-button>
                   </div>
-                  <div class="form-hint" v-if="urlValidationMessage">
-                    <el-icon :class="urlValidationStatus === 'success' ? 'success-icon' : 'error-icon'">
-                      <component :is="urlValidationStatus === 'success' ? 'SuccessFilled' : 'WarningFilled'" />
+                  <div v-if="urlValidationMessage" class="form-hint">
+                    <el-icon
+                      :class="
+                        urlValidationStatus === 'success'
+                          ? 'success-icon'
+                          : 'error-icon'
+                      "
+                    >
+                      <component
+                        :is="
+                          urlValidationStatus === 'success'
+                            ? 'SuccessFilled'
+                            : 'WarningFilled'
+                        "
+                      />
                     </el-icon>
                     <span>{{ urlValidationMessage }}</span>
                   </div>
@@ -213,13 +175,17 @@
                     <el-option label="API采集" value="api_only">
                       <div class="strategy-option">
                         <span class="option-label">API采集</span>
-                        <span class="option-desc">使用聚合数据API（快速、稳定）</span>
+                        <span class="option-desc"
+                          >使用聚合数据API（快速、稳定）</span
+                        >
                       </div>
                     </el-option>
                     <el-option label="AI智能采集" value="ai_only">
                       <div class="strategy-option">
                         <span class="option-label">AI智能采集</span>
-                        <span class="option-desc">使用Jina Reader（灵活、智能）</span>
+                        <span class="option-desc"
+                          >使用Jina Reader（灵活、智能）</span
+                        >
                       </div>
                     </el-option>
                     <el-option label="混合模式" value="hybrid">
@@ -275,7 +241,6 @@
                 </el-form-item>
               </el-col>
             </el-row>
-          
           </el-form>
         </el-card>
 
@@ -496,11 +461,21 @@
               <template #default="{ row }">
                 <div class="collection-info-enhanced">
                   <div class="info-row">
-                    <el-tag v-if="row.strategy" size="small" type="info" class="info-tag">
+                    <el-tag
+                      v-if="row.strategy"
+                      size="small"
+                      type="info"
+                      class="info-tag"
+                    >
                       <el-icon><Operation /></el-icon>
                       {{ getStrategyLabel(row.strategy) }}
                     </el-tag>
-                    <el-tag v-if="row.ai_optimized" size="small" type="success" class="info-tag ai-tag">
+                    <el-tag
+                      v-if="row.ai_optimized"
+                      size="small"
+                      type="success"
+                      class="info-tag ai-tag"
+                    >
                       <el-icon><MagicStick /></el-icon>
                       AI优化
                     </el-tag>
@@ -515,17 +490,24 @@
 
             <el-table-column label="关键词" width="140" show-overflow-tooltip>
               <template #default="{ row }">
-                <div v-if="row.keywords && row.keywords.length > 0" class="keywords-list-enhanced">
+                <div
+                  v-if="row.keywords && row.keywords.length > 0"
+                  class="keywords-list-enhanced"
+                >
                   <el-tag
-                    v-for="(keyword, index) in row.keywords.slice(0, 3)"
-                    :key="index"
+                    v-for="keyword in row.keywords.slice(0, 3)"
+                    :key="`${row.id}-${keyword}`"
                     size="small"
                     effect="plain"
                     class="keyword-tag-enhanced"
                   >
                     {{ keyword }}
                   </el-tag>
-                  <el-tooltip v-if="row.keywords.length > 3" :content="row.keywords.slice(3).join(', ')" placement="top">
+                  <el-tooltip
+                    v-if="row.keywords.length > 3"
+                    :content="row.keywords.slice(3).join(', ')"
+                    placement="top"
+                  >
                     <span class="more-keywords-enhanced">
                       +{{ row.keywords.length - 3 }}
                     </span>
@@ -660,19 +642,33 @@
               }}</el-descriptions-item>
               <el-descriptions-item label="采集策略" :span="1">
                 <div class="strategy-display">
-                  <el-tag v-if="currentData.strategy" size="default" type="info" effect="dark">
+                  <el-tag
+                    v-if="currentData.strategy"
+                    size="default"
+                    type="info"
+                    effect="dark"
+                  >
                     <el-icon><Operation /></el-icon>
                     {{ getStrategyLabel(currentData.strategy) }}
                   </el-tag>
                   <span v-else>-</span>
-                  <el-tooltip v-if="currentData.strategy" :content="getStrategyDescription(currentData.strategy)" placement="top">
+                  <el-tooltip
+                    v-if="currentData.strategy"
+                    :content="getStrategyDescription(currentData.strategy)"
+                    placement="top"
+                  >
                     <el-icon class="info-icon"><InfoFilled /></el-icon>
                   </el-tooltip>
                 </div>
               </el-descriptions-item>
               <el-descriptions-item label="AI优化状态" :span="1">
                 <div class="ai-status-display">
-                  <el-tag v-if="currentData.ai_optimized" size="default" type="success" effect="dark">
+                  <el-tag
+                    v-if="currentData.ai_optimized"
+                    size="default"
+                    type="success"
+                    effect="dark"
+                  >
                     <el-icon><MagicStick /></el-icon>
                     已优化
                   </el-tag>
@@ -685,7 +681,9 @@
                 <div class="cost-display-enhanced">
                   <span v-if="currentData.cost" class="cost-amount">
                     <el-icon class="cost-icon-large"><Coin /></el-icon>
-                    <span class="cost-number">¥{{ currentData.cost.toFixed(4) }}</span>
+                    <span class="cost-number"
+                      >¥{{ currentData.cost.toFixed(4) }}</span
+                    >
                   </span>
                   <span v-else class="cost-free">
                     <el-icon><Check /></el-icon>
@@ -694,10 +692,13 @@
                 </div>
               </el-descriptions-item>
               <el-descriptions-item label="关键词" :span="2">
-                <div v-if="currentData.keywords && currentData.keywords.length > 0" class="keywords-display-enhanced">
+                <div
+                  v-if="currentData.keywords && currentData.keywords.length > 0"
+                  class="keywords-display-enhanced"
+                >
                   <el-tag
-                    v-for="(keyword, index) in currentData.keywords"
-                    :key="index"
+                    v-for="keyword in currentData.keywords"
+                    :key="`${currentData.id}-${keyword}`"
                     size="default"
                     effect="plain"
                     class="keyword-tag-detail"
@@ -711,7 +712,11 @@
                 </div>
                 <span v-else>-</span>
               </el-descriptions-item>
-              <el-descriptions-item label="内容摘要" :span="2" v-if="currentData.summary">
+              <el-descriptions-item
+                v-if="currentData.summary"
+                label="内容摘要"
+                :span="2"
+              >
                 <div class="summary-display-enhanced">
                   <el-icon class="summary-icon-large"><Document /></el-icon>
                   <div class="summary-content">
@@ -898,10 +903,10 @@
                 <p class="subtitle">发现最新热点，激发创作灵感</p>
               </div>
             </div>
-            <button 
+            <button
               class="close-btn"
-              @click.stop="toggleDrawer"
               aria-label="关闭"
+              @click.stop="toggleDrawer"
             >
               <el-icon><Close /></el-icon>
             </button>
@@ -979,8 +984,8 @@ const loading = ref(false);
 const collectingUrl = ref(false);
 
 // URL验证状态
-const urlValidationStatus = ref('');
-const urlValidationMessage = ref('');
+const urlValidationStatus = ref("");
+const urlValidationMessage = ref("");
 
 // 抽屉状态
 const drawerVisible = ref(false);
@@ -1013,7 +1018,12 @@ const collectionForm = reactive({
 
 // 处理采集数量变化
 const handleCountChange = (value) => {
-  console.log("采集数量变化:", value, "当前collectionForm.count:", collectionForm.count);
+  console.log(
+    "采集数量变化:",
+    value,
+    "当前collectionForm.count:",
+    collectionForm.count,
+  );
   collectionForm.count = value;
   console.log("更新后 collectionForm.count:", collectionForm.count);
 };
@@ -1102,7 +1112,9 @@ const getPlatformLabel = (platformValue) => {
   }
 
   // 如果传入的是字符串，查找对应的平台
-  const platform = availablePlatforms.value.find((p) => p.value === platformValue);
+  const platform = availablePlatforms.value.find(
+    (p) => p.value === platformValue,
+  );
   if (platform) {
     return platform.label;
   }
@@ -1126,7 +1138,7 @@ const getStrategyHint = (strategy) => {
     auto: "系统将根据平台和配置自动选择最优的采集方式",
     api_only: "使用聚合数据API采集，速度快、成本低，适合热门平台",
     ai_only: "使用Jina Reader智能采集，灵活度高，适合自定义URL",
-    hybrid: "结合API和AI采集，平衡速度和灵活性"
+    hybrid: "结合API和AI采集，平衡速度和灵活性",
   };
   return hints[strategy] || "请选择采集策略";
 };
@@ -1137,7 +1149,7 @@ const getStrategyLabel = (strategy) => {
     auto: "自动",
     api_only: "API",
     ai_only: "AI",
-    hybrid: "混合"
+    hybrid: "混合",
   };
   return labels[strategy] || strategy;
 };
@@ -1148,7 +1160,7 @@ const getStrategyDescription = (strategy) => {
     auto: "系统根据平台和配置自动选择最优的采集方式，平衡速度、成本和质量",
     api_only: "使用聚合数据API采集，速度快、成本低，适合热门平台的标准化数据",
     ai_only: "使用Jina Reader智能采集，灵活度高，适合自定义URL和复杂内容提取",
-    hybrid: "结合API和AI采集的优势，先尝试API采集，失败时自动切换到AI采集"
+    hybrid: "结合API和AI采集的优势，先尝试API采集，失败时自动切换到AI采集",
   };
   return descriptions[strategy] || "未知策略";
 };
@@ -1156,26 +1168,27 @@ const getStrategyDescription = (strategy) => {
 // URL验证
 const validateCustomUrl = () => {
   const url = collectionForm.customUrl.trim();
-  
+
   if (!url) {
-    urlValidationStatus.value = '';
-    urlValidationMessage.value = '';
+    urlValidationStatus.value = "";
+    urlValidationMessage.value = "";
     return false;
   }
-  
+
   // 支持多个URL，每行一个
-  const urls = url.split('\n').filter(u => u.trim());
-  const urlPattern = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
-  
-  const invalidUrls = urls.filter(u => !urlPattern.test(u.trim()));
-  
+  const urls = url.split("\n").filter((u) => u.trim());
+  const urlPattern =
+    /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
+
+  const invalidUrls = urls.filter((u) => !urlPattern.test(u.trim()));
+
   if (invalidUrls.length > 0) {
-    urlValidationStatus.value = 'error';
+    urlValidationStatus.value = "error";
     urlValidationMessage.value = `发现 ${invalidUrls.length} 个无效URL，请检查格式`;
     return false;
   }
-  
-  urlValidationStatus.value = 'success';
+
+  urlValidationStatus.value = "success";
   urlValidationMessage.value = `已验证 ${urls.length} 个有效URL`;
   return true;
 };
@@ -1183,31 +1196,31 @@ const validateCustomUrl = () => {
 // 从自定义URL采集
 const collectFromCustomUrl = async () => {
   if (!validateCustomUrl()) {
-    ElMessage.warning('请输入有效的URL');
+    ElMessage.warning("请输入有效的URL");
     return;
   }
-  
+
   collectingUrl.value = true;
-  
+
   try {
-    const urls = collectionForm.customUrl.split('\n').filter(u => u.trim());
-    
-    showSuccess('开始从自定义URL采集', [
+    const urls = collectionForm.customUrl.split("\n").filter((u) => u.trim());
+
+    showSuccess("开始从自定义URL采集", [
       `正在采集 ${urls.length} 个URL`,
-      '使用Jina Reader智能提取内容'
+      "使用Jina Reader智能提取内容",
     ]);
-    
+
     let successCount = 0;
     let failCount = 0;
-    
+
     for (const url of urls) {
       try {
         const response = await api.dataCollection.collectFromUrl({
           url: url.trim(),
-          use_ai_optimization: collectionForm.useAIOptimization
+          use_ai_optimization: collectionForm.useAIOptimization,
         });
-        
-        if (response && response.status === 'success') {
+
+        if (response && response.status === "success") {
           successCount++;
         } else {
           failCount++;
@@ -1217,29 +1230,28 @@ const collectFromCustomUrl = async () => {
         failCount++;
       }
     }
-    
+
     // 刷新列表
     await loadCollectionData();
-    
+
     if (failCount === 0) {
-      showSuccess('URL采集完成', [
+      showSuccess("URL采集完成", [
         `成功采集 ${successCount} 个URL`,
-        '数据已添加到列表中'
+        "数据已添加到列表中",
       ]);
     } else {
-      showWarning('URL采集部分完成', [
+      showWarning("URL采集部分完成", [
         `成功: ${successCount} 个`,
-        `失败: ${failCount} 个`
+        `失败: ${failCount} 个`,
       ]);
     }
-    
+
     // 清空URL输入框
-    collectionForm.customUrl = '';
-    urlValidationStatus.value = '';
-    urlValidationMessage.value = '';
-    
+    collectionForm.customUrl = "";
+    urlValidationStatus.value = "";
+    urlValidationMessage.value = "";
   } catch (error) {
-    handleApiError(error, 'URL采集');
+    handleApiError(error, "URL采集");
   } finally {
     collectingUrl.value = false;
   }
@@ -1247,9 +1259,9 @@ const collectFromCustomUrl = async () => {
 
 // 清空自定义URL
 const clearCustomUrl = () => {
-  collectionForm.customUrl = '';
-  urlValidationStatus.value = '';
-  urlValidationMessage.value = '';
+  collectionForm.customUrl = "";
+  urlValidationStatus.value = "";
+  urlValidationMessage.value = "";
 };
 
 // 获取平台标签类型
@@ -1313,16 +1325,21 @@ const startCollection = async () => {
     console.log("=== 开始数据采集 ===");
     console.log("完整表单数据:", JSON.parse(JSON.stringify(collectionForm)));
     console.log("采集数量:", collectionForm.count);
-    
+
     // 备用方案：直接从DOM读取值
-    const inputElement = document.querySelector('input[type="number"][aria-valuemin="1"][aria-valuemax="100"]');
+    const inputElement = document.querySelector(
+      'input[type="number"][aria-valuemin="1"][aria-valuemax="100"]',
+    );
     const domValue = inputElement ? parseInt(inputElement.value) : null;
     console.log("DOM中的实际值:", domValue);
-    
+
     // 使用DOM值作为最终值（如果存在且有效）
-    const finalCount = (domValue && domValue >= 1 && domValue <= 100) ? domValue : collectionForm.count;
+    const finalCount =
+      domValue && domValue >= 1 && domValue <= 100
+        ? domValue
+        : collectionForm.count;
     console.log("最终使用的采集数量:", finalCount);
-    
+
     await collectionFormRef.value.validate();
 
     collecting.value = true;
@@ -1335,7 +1352,12 @@ const startCollection = async () => {
     let totalCollected = 0;
 
     console.log("开始采集，平台:", platforms, "参数:", collectionForm);
-    console.log("采集数量 collectionForm.count:", collectionForm.count, "类型:", typeof collectionForm.count);
+    console.log(
+      "采集数量 collectionForm.count:",
+      collectionForm.count,
+      "类型:",
+      typeof collectionForm.count,
+    );
     showSuccess("数据采集已启动", [
       `正在从 ${platforms.length} 个平台采集数据`,
     ]);
@@ -1344,12 +1366,12 @@ const startCollection = async () => {
       // 优化：一次调用传所有平台
       // 确保使用当前表单中的count值
       const collectParams = {
-        platforms: platforms,  // 传递所有平台
+        platforms: platforms, // 传递所有平台
         keywords: collectionForm.keywords,
-        max_count: finalCount,  // 使用最终确定的count值
+        max_count: finalCount, // 使用最终确定的count值
         date_range: collectionForm.dateRange || null,
-        strategy: collectionForm.strategy || 'auto',  // 采集策略
-        use_ai_optimization: collectionForm.useAIOptimization || false,  // AI优化
+        strategy: collectionForm.strategy || "auto", // 采集策略
+        use_ai_optimization: collectionForm.useAIOptimization || false, // AI优化
       };
       console.log("最终API参数:", collectParams);
 
@@ -1363,7 +1385,10 @@ const startCollection = async () => {
       const steps = 20;
       for (let step = 0; step < steps; step++) {
         await new Promise((resolve) => setTimeout(resolve, 50));
-        collectionProgress.percentage = Math.min(100, ((step + 1) / steps) * 100);
+        collectionProgress.percentage = Math.min(
+          100,
+          ((step + 1) / steps) * 100,
+        );
         collectionProgress.current = Math.floor(
           (collectionProgress.percentage / 100) * finalCount,
         );
@@ -1624,6 +1649,7 @@ const deleteData = async (row) => {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
         type: "warning",
+        customClass: "data-collection-delete-confirm",
       },
     );
 
@@ -1672,7 +1698,7 @@ const handleBatchDelete = async () => {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
         type: "warning",
-        customClass: "data-collection-delete-confirm",  // 添加自定义类名
+        customClass: "data-collection-delete-confirm", // 添加自定义类名
       },
     );
 
@@ -1680,10 +1706,10 @@ const handleBatchDelete = async () => {
 
     // 调用批量删除API
     const idsToDelete = selectedData.value.map((item) => item.id);
-    
+
     // 使用统一的API模块
     await api.dataCollection.batchDelete(idsToDelete);
-    
+
     const deletedCount = idsToDelete.length;
     showSuccess(`批量删除成功`, [`已删除 ${deletedCount} 条采集数据`]);
     selectedData.value = [];
@@ -1691,7 +1717,9 @@ const handleBatchDelete = async () => {
   } catch (error) {
     if (error !== "cancel") {
       handleApiError(error, "批量删除");
-      ElMessage.error("删除失败: " + (error.response?.data?.message || error.message));
+      ElMessage.error(
+        "删除失败: " + (error.response?.data?.message || error.message),
+      );
     }
   } finally {
     loading.value = false;
@@ -2020,29 +2048,29 @@ onBeforeUnmount(() => {
   if (collecting.value) {
     collecting.value = false;
   }
-  
+
   // Clear all reactive data to prevent memory leaks
   collectionData.value = [];
   selectedData.value = [];
   currentData.value = null;
   previewData.value = null;
-  
+
   // Clear form data
-  Object.keys(collectionForm).forEach(key => {
+  Object.keys(collectionForm).forEach((key) => {
     if (Array.isArray(collectionForm[key])) {
       collectionForm[key] = [];
-    } else if (typeof collectionForm[key] === 'boolean') {
+    } else if (typeof collectionForm[key] === "boolean") {
       collectionForm[key] = false;
-    } else if (typeof collectionForm[key] === 'number') {
+    } else if (typeof collectionForm[key] === "number") {
       collectionForm[key] = 0;
     } else {
-      collectionForm[key] = '';
+      collectionForm[key] = "";
     }
   });
-  
+
   // Reset flags
   loading.value = false;
-  
+
   // Close dialogs
   dataDetailVisible.value = false;
   contentPreviewVisible.value = false;
@@ -2223,11 +2251,57 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 页面头部样式由 page-header-compact.css 提供 */
+/* 页面头部样式 - 与平台配置统一 */
+.enhanced-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  min-height: 70px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 10px;
+  color: white;
+  max-width: 100%;
+  box-sizing: border-box;
 
-/* DataCollection特定的头部增强 */
-.data-collection .page-header-compact {
-  margin-bottom: 20px;
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+
+    .ai-header-icon {
+      font-size: 36px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .header-info {
+      flex: 1;
+      min-width: 0;
+
+      .header-title {
+        margin: 0 0 4px 0;
+        font-size: 18px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #ffffff;
+      }
+
+      .header-subtitle {
+        margin: 0;
+        font-size: 13px;
+        opacity: 1;
+        color: rgba(255, 255, 255, 0.95);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
 }
 
 /* 现代化卡片样式 */
@@ -2373,14 +2447,14 @@ onBeforeUnmount(() => {
       color: #ffffff !important;
       padding: 10px 20px;
       box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-      
+
       /* 确保按钮文字清晰可见 */
       span {
         color: #ffffff !important;
         font-weight: 600 !important;
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
       }
-      
+
       /* 确保图标也是白色 */
       .el-icon {
         color: #ffffff !important;
@@ -2389,26 +2463,34 @@ onBeforeUnmount(() => {
       &:hover {
         transform: translateY(-2px);
         box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
-        background: linear-gradient(135deg, #764ba2 0%, #9c88ff 100%) !important;
-        
+        background: linear-gradient(
+          135deg,
+          #764ba2 0%,
+          #9c88ff 100%
+        ) !important;
+
         span {
           color: #ffffff !important;
         }
-        
+
         .el-icon {
           color: #ffffff !important;
         }
       }
-      
+
       &:active {
         transform: translateY(0);
       }
-      
+
       /* loading状态 */
       &.is-loading {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+        background: linear-gradient(
+          135deg,
+          #667eea 0%,
+          #764ba2 100%
+        ) !important;
         opacity: 0.8;
-        
+
         .el-icon {
           color: #ffffff !important;
         }
@@ -3789,13 +3871,15 @@ onBeforeUnmount(() => {
     }
 
     &::after {
-      content: '';
+      content: "";
       position: absolute;
       inset: -2px;
       border-radius: 50%;
       padding: 2px;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
       -webkit-mask-composite: xor;
       mask-composite: exclude;
       opacity: 0;
@@ -3825,7 +3909,7 @@ onBeforeUnmount(() => {
   left: 0;
   z-index: 1000;
   pointer-events: auto;
-  
+
   .drawer-overlay {
     position: absolute;
     top: 0;
@@ -3835,12 +3919,12 @@ onBeforeUnmount(() => {
     background: rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(8px);
     cursor: pointer;
-    
+
     .dark & {
       background: rgba(0, 0, 0, 0.7);
     }
   }
-  
+
   .drawer-content {
     position: fixed;
     top: 0;
@@ -3855,13 +3939,13 @@ onBeforeUnmount(() => {
     border-left: 1px solid rgba(0, 0, 0, 0.08);
     z-index: 1001;
     overflow: hidden;
-    
+
     .dark & {
       background: #1e293b;
       box-shadow: -8px 0 32px rgba(0, 0, 0, 0.5);
       border-left-color: rgba(255, 255, 255, 0.1);
     }
-    
+
     .drawer-header {
       padding: 20px 24px;
       border-bottom: 1px solid #e5e7eb;
@@ -3871,9 +3955,9 @@ onBeforeUnmount(() => {
       background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
       position: relative;
       flex-shrink: 0;
-      
+
       &::after {
-        content: '';
+        content: "";
         position: absolute;
         bottom: 0;
         left: 0;
@@ -3882,18 +3966,18 @@ onBeforeUnmount(() => {
         background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
         opacity: 0.6;
       }
-      
+
       .dark & {
         background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
         border-bottom-color: #334155;
       }
-      
+
       .header-title-section {
         display: flex;
         align-items: center;
         gap: 12px;
         flex: 1;
-        
+
         .title-icon-wrapper {
           width: 42px;
           height: 42px;
@@ -3904,17 +3988,17 @@ onBeforeUnmount(() => {
           justify-content: center;
           box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
           flex-shrink: 0;
-          
+
           .title-icon {
             font-size: 22px;
             color: white;
           }
         }
-        
+
         .title-text {
           flex: 1;
           min-width: 0;
-          
+
           h3 {
             margin: 0 0 2px 0;
             font-size: 17px;
@@ -3922,12 +4006,12 @@ onBeforeUnmount(() => {
             color: #111827;
             letter-spacing: -0.02em;
             line-height: 1.3;
-            
+
             .dark & {
               color: #f1f5f9;
             }
           }
-          
+
           .subtitle {
             margin: 0;
             font-size: 12px;
@@ -3936,14 +4020,14 @@ onBeforeUnmount(() => {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            
+
             .dark & {
               color: #9ca3af;
             }
           }
         }
       }
-      
+
       .close-btn {
         width: 40px;
         height: 40px;
@@ -3957,28 +4041,28 @@ onBeforeUnmount(() => {
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        
+
         .el-icon {
           font-size: 22px;
           transition: transform 0.2s ease;
         }
-        
+
         &:hover {
           background: rgba(239, 68, 68, 0.1);
           color: #ef4444;
-          
+
           .el-icon {
             transform: rotate(90deg);
           }
         }
-        
+
         &:active {
           transform: scale(0.95);
         }
-        
+
         .dark & {
           color: #9ca3af;
-          
+
           &:hover {
             background: rgba(239, 68, 68, 0.2);
             color: #f87171;
@@ -3986,7 +4070,7 @@ onBeforeUnmount(() => {
         }
       }
     }
-    
+
     .drawer-body {
       flex: 1;
       overflow-y: auto !important;
@@ -3994,70 +4078,70 @@ onBeforeUnmount(() => {
       padding: 20px;
       background: #f8f9fa;
       min-height: 0;
-      
+
       .dark & {
         background: #0f172a;
       }
-      
+
       /* 美化滚动条 */
       &::-webkit-scrollbar {
         width: 10px;
       }
-      
+
       &::-webkit-scrollbar-track {
         background: rgba(0, 0, 0, 0.05);
         border-radius: 5px;
         margin: 8px 0;
-        
+
         .dark & {
           background: rgba(255, 255, 255, 0.05);
         }
       }
-      
+
       &::-webkit-scrollbar-thumb {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         border-radius: 5px;
         border: 2px solid transparent;
         background-clip: padding-box;
         transition: all 0.2s ease;
-        
+
         &:hover {
           background: linear-gradient(135deg, #5b6fd8 0%, #6a4291 100%);
           background-clip: padding-box;
           border: 2px solid transparent;
         }
-        
+
         &:active {
           background: linear-gradient(135deg, #4f5fc6 0%, #5e3a80 100%);
           background-clip: padding-box;
         }
       }
-      
+
       /* 隐藏RecommendationPanel的标题,因为已经在drawer-header显示了 */
       :deep(.recommendation-panel) {
         height: 100%;
-        
+
         .panel-header {
           display: none;
         }
-        
+
         .panel-card {
           box-shadow: none;
           border: none;
           border-radius: 0;
           background: transparent;
           height: 100%;
-          
+
           .el-card__header {
             display: none;
           }
-          
+
           .el-card__body {
             padding: 0;
             height: 100%;
           }
         }
-        
+
         /* 优化筛选区域 */
         .filter-section {
           margin-bottom: 16px;
@@ -4065,20 +4149,20 @@ onBeforeUnmount(() => {
           background: white;
           border-radius: 10px;
           box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-          
+
           .dark & {
             background: #1e293b;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
           }
         }
-        
+
         /* 优化列表容器 */
         .recommendations-list {
           min-height: auto;
           max-height: none;
           overflow: visible;
         }
-        
+
         /* 美化话题卡片 */
         .topic-item {
           padding: 16px;
@@ -4089,28 +4173,28 @@ onBeforeUnmount(() => {
           box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
           cursor: pointer;
           transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-          
+
           .dark & {
             background: #1e293b;
             border-color: #334155;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
           }
-          
+
           &:hover {
             transform: translateX(-4px) translateY(-2px);
             box-shadow: 0 8px 20px rgba(102, 126, 234, 0.2);
             border-color: rgba(102, 126, 234, 0.4);
-            
+
             .dark & {
               box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
             }
           }
-          
+
           &:active {
             transform: translateX(-2px) translateY(-1px);
           }
         }
-        
+
         /* 优化话题标题 */
         .topic-header {
           display: flex;
@@ -4118,7 +4202,7 @@ onBeforeUnmount(() => {
           gap: 8px;
           margin-bottom: 12px;
         }
-        
+
         .topic-title {
           margin: 0;
           font-size: 15px;
@@ -4129,39 +4213,39 @@ onBeforeUnmount(() => {
           align-items: center;
           gap: 8px;
           flex-wrap: wrap;
-          
+
           .dark & {
             color: #f1f5f9;
           }
-          
+
           .el-tag {
             flex-shrink: 0;
           }
         }
-        
+
         /* 优化元数据 */
         .topic-meta {
           display: flex;
           gap: 16px;
           font-size: 12px;
           color: #6b7280;
-          
+
           .dark & {
             color: #9ca3af;
           }
-          
+
           span {
             display: flex;
             align-items: center;
             gap: 4px;
           }
-          
+
           .heat-index {
             color: #ef4444;
             font-weight: 600;
           }
         }
-        
+
         /* 优化描述文字 */
         .topic-description {
           margin: 10px 0;
@@ -4173,48 +4257,48 @@ onBeforeUnmount(() => {
           -webkit-box-orient: vertical;
           overflow: hidden;
           text-overflow: ellipsis;
-          
+
           .dark & {
             color: #d1d5db;
           }
         }
-        
+
         /* 优化标签 */
         .topic-tags {
           margin: 10px 0;
           display: flex;
           gap: 6px;
           flex-wrap: wrap;
-          
+
           .el-tag {
             border-radius: 6px;
             font-size: 12px;
           }
         }
-        
+
         /* 优化操作按钮 */
         .topic-actions {
           margin-top: 12px;
           display: flex;
           gap: 8px;
           flex-wrap: wrap;
-          
+
           .el-button {
             border-radius: 8px;
             font-size: 13px;
             padding: 6px 12px;
-            
+
             &:hover {
               transform: translateY(-1px);
             }
           }
         }
-        
+
         /* 加载更多按钮 */
         .load-more {
           text-align: center;
           padding: 16px 0;
-          
+
           .el-button {
             border-radius: 10px;
             padding: 10px 24px;
@@ -4229,11 +4313,11 @@ onBeforeUnmount(() => {
 .drawer-slide-enter-active,
 .drawer-slide-leave-active {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  
+
   .drawer-overlay {
     transition: opacity 0.3s ease;
   }
-  
+
   .drawer-content {
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
@@ -4244,7 +4328,7 @@ onBeforeUnmount(() => {
   .drawer-overlay {
     opacity: 0;
   }
-  
+
   .drawer-content {
     transform: translateX(100%);
   }
@@ -4257,29 +4341,29 @@ onBeforeUnmount(() => {
     padding: 6px;
     border-radius: 40px 0 0 40px;
     border-right: none;
-    
+
     .toolbar-button {
       width: 40px;
       height: 40px;
-      
+
       .el-icon {
         font-size: 18px;
       }
     }
   }
-  
+
   .drawer-panel .drawer-content {
     width: 100%;
     max-width: 100vw;
-    
+
     .drawer-header {
       padding: 16px;
-      
+
       h3 {
         font-size: 16px;
       }
     }
-    
+
     .drawer-body {
       padding: 16px;
     }
@@ -4292,9 +4376,7 @@ onBeforeUnmount(() => {
     width: 380px;
   }
 }
-
 </style>
-
 
 /* 批量删除确认对话框 - 亮色主题适配（全局样式） */
 <style lang="scss">
@@ -4328,7 +4410,7 @@ onBeforeUnmount(() => {
 
 .dark .data-collection-delete-confirm .el-message-box__header {
   background-color: #1e1e1e !important;
-  border-bottom: none !important;  /* 移除header底部边框 */
+  border-bottom: none !important; /* 移除header底部边框 */
   padding-bottom: 10px !important;
 }
 
@@ -4346,600 +4428,114 @@ onBeforeUnmount(() => {
 }
 </style>
 
-/* 采集策略选项样式 */
-.strategy-option {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  
-  .option-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: #303133;
-  }
-  
-  .option-desc {
-    font-size: 12px;
-    color: #909399;
-    line-height: 1.4;
-  }
-}
-
-.dark .strategy-option {
-  .option-label {
-    color: #e5e7eb;
-  }
-  
-  .option-desc {
-    color: #9ca3af;
-  }
-}
-
-/* 表单提示样式 */
-.form-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: #f0f9ff;
-  border-left: 3px solid #409eff;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #606266;
-  line-height: 1.5;
-  
-  .el-icon {
-    color: #409eff;
-    font-size: 14px;
-    flex-shrink: 0;
-  }
-  
-  span {
-    flex: 1;
-  }
-}
-
-.dark .form-hint {
-  background: rgba(64, 158, 255, 0.1);
-  border-left-color: #409eff;
-  color: #9ca3af;
-}
-
-/* AI优化开关样式优化 */
-:deep(.el-switch) {
-  .el-switch__core {
-    height: 24px;
-    
-    .el-switch__action {
-      width: 20px;
-      height: 20px;
-    }
-  }
-  
-  .el-switch__label {
-    font-size: 13px;
-    font-weight: 500;
-  }
-}
-
-/* URL操作按钮样式 */
-.url-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  
-  .el-button {
-    flex: 1;
-  }
-}
-
-/* URL验证提示样式 */
-.form-hint {
-  .success-icon {
-    color: #67c23a;
-  }
-  
-  .error-icon {
-    color: #f56c6c;
-  }
-}
-
-.dark .form-hint {
-  .success-icon {
-    color: #67c23a;
-  }
-  
-  .error-icon {
-    color: #f56c6c;
-  }
-}
-
-/* 采集信息列样式 */
-.collection-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  
-  .info-tag {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-  
-  .cost-info {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    color: #e6a23c;
-    font-weight: 600;
-    margin-top: 4px;
-    
-    .el-icon {
-      font-size: 14px;
-    }
-  }
-}
-
-.dark .collection-info {
-  .cost-info {
-    color: #f0a020;
-  }
-}
-
-/* 关键词列表样式 */
-.keywords-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-  
-  .keyword-tag {
-    font-size: 12px;
-  }
-  
-  .more-keywords {
-    font-size: 12px;
-    color: #909399;
-    margin-left: 4px;
-  }
-}
-
-.dark .keywords-list {
-  .more-keywords {
-    color: #6b7280;
-  }
-}
-
-/* 详情对话框中的关键词展示 */
-.keywords-display {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  
-  .keyword-tag {
-    font-size: 13px;
-  }
-}
-
-/* 成本展示样式 */
-.cost-display {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #e6a23c;
-  font-weight: 600;
-  font-size: 14px;
-  
-  .el-icon {
-    font-size: 16px;
-  }
-}
-
-.dark .cost-display {
-  color: #f0a020;
-}
-
-/* 摘要展示样式 */
-.summary-display {
-  padding: 12px;
-  background: #f5f7fa;
-  border-radius: 6px;
-  line-height: 1.6;
-}
-
-/* 增强的采集信息样式 */
-.collection-info-enhanced {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 0;
-  
-  .info-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    justify-content: center;
-    align-items: center;
-  }
-  
-  .info-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    padding: 4px 8px;
-    
-    .el-icon {
-      font-size: 13px;
-    }
-    
-    &.ai-tag {
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      border: none;
-      color: white;
-      font-weight: 600;
-      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
-    }
-  }
-  
-  .cost-info-enhanced {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #92400e;
-    box-shadow: 0 2px 6px rgba(245, 158, 11, 0.2);
-    
-    .cost-icon {
-      font-size: 14px;
-      color: #f59e0b;
-    }
-    
-    .cost-value {
-      letter-spacing: 0.02em;
-    }
-  }
-}
-
-.dark .collection-info-enhanced {
-  .info-tag.ai-tag {
-    background: linear-gradient(135deg, #059669 0%, #047857 100%);
-    box-shadow: 0 2px 8px rgba(5, 150, 105, 0.4);
-  }
-  
-  .cost-info-enhanced {
-    background: linear-gradient(135deg, #78350f 0%, #92400e 100%);
-    color: #fde68a;
-    box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
-    
-    .cost-icon {
-      color: #fbbf24;
-    }
-  }
-}
-
-/* 增强的关键词列表样式 */
-.keywords-list-enhanced {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-  justify-content: flex-start;
-  
-  .keyword-tag-enhanced {
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
-    border: 1px solid #a5b4fc;
-    color: #4338ca;
-    font-weight: 500;
-    transition: all 0.2s ease;
-    
-    &:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 2px 6px rgba(99, 102, 241, 0.3);
-    }
-  }
-  
-  .more-keywords-enhanced {
-    font-size: 11px;
-    color: #6366f1;
-    font-weight: 600;
-    padding: 2px 6px;
-    background: #eef2ff;
-    border-radius: 8px;
-    cursor: help;
-    transition: all 0.2s ease;
-    
-    &:hover {
-      background: #e0e7ff;
-      transform: scale(1.05);
-    }
-  }
-}
-
-.dark .keywords-list-enhanced {
-  .keyword-tag-enhanced {
-    background: linear-gradient(135deg, #312e81 0%, #3730a3 100%);
-    border: 1px solid #4f46e5;
-    color: #c7d2fe;
-    
-    &:hover {
-      box-shadow: 0 2px 6px rgba(99, 102, 241, 0.4);
-    }
-  }
-  
-  .more-keywords-enhanced {
-    color: #a5b4fc;
-    background: #1e1b4b;
-    
-    &:hover {
-      background: #312e81;
-    }
-  }
-}
-
-/* 摘要预览样式 */
-.summary-preview {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 6px 8px;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border-radius: 8px;
-  border-left: 3px solid #10b981;
-  
-  .summary-icon {
-    font-size: 14px;
-    color: #059669;
-    margin-top: 2px;
-    flex-shrink: 0;
-  }
-  
-  .summary-text {
-    font-size: 12px;
-    color: #065f46;
-    line-height: 1.5;
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-}
-
-.dark .summary-preview {
-  background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
-  border-left-color: #10b981;
-  
-  .summary-icon {
-    color: #34d399;
-  }
-  
-  .summary-text {
-    color: #d1fae5;
-  }
-}
-
-/* 详情对话框增强样式 */
-.strategy-display {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  
-  .el-tag {
-    font-size: 14px;
-    padding: 6px 12px;
-    
-    .el-icon {
-      font-size: 15px;
-    }
-  }
-  
-  .info-icon {
-    font-size: 16px;
-    color: #6366f1;
-    cursor: help;
-    transition: all 0.2s ease;
-    
-    &:hover {
-      color: #4f46e5;
-      transform: scale(1.1);
-    }
-  }
-}
-
-.dark .strategy-display {
-  .info-icon {
-    color: #818cf8;
-    
-    &:hover {
-      color: #a5b4fc;
-    }
-  }
-}
-
-.ai-status-display {
-  .el-tag {
-    font-size: 14px;
-    padding: 6px 12px;
-    
-    .el-icon {
-      font-size: 15px;
-    }
-  }
-}
-
-.cost-display-enhanced {
-  .cost-amount {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-    border-radius: 12px;
-    font-weight: 700;
-    color: #92400e;
-    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2);
-    
-    .cost-icon-large {
-      font-size: 20px;
-      color: #f59e0b;
-    }
-    
-    .cost-number {
-      font-size: 16px;
-      letter-spacing: 0.02em;
-    }
-  }
-  
-  .cost-free {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-    border-radius: 10px;
-    color: #065f46;
-    font-weight: 600;
-    
-    .el-icon {
-      font-size: 16px;
-      color: #10b981;
-    }
-  }
-}
-
-.dark .cost-display-enhanced {
-  .cost-amount {
-    background: linear-gradient(135deg, #78350f 0%, #92400e 100%);
-    color: #fde68a;
-    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
-    
-    .cost-icon-large {
-      color: #fbbf24;
-    }
-  }
-  
-  .cost-free {
-    background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
-    color: #d1fae5;
-    
-    .el-icon {
-      color: #34d399;
-    }
-  }
-}
-
-.keywords-display-enhanced {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  
-  .keyword-tag-detail {
-    font-size: 13px;
-    padding: 6px 12px;
-    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
-    border: 1px solid #a5b4fc;
-    color: #4338ca;
-    font-weight: 500;
-    transition: all 0.2s ease;
-    
-    .el-icon {
-      font-size: 14px;
-    }
-    
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
-    }
-  }
-  
-  .keywords-count {
-    margin-top: 8px;
-    width: 100%;
-    font-size: 12px;
-    color: #6b7280;
-    font-style: italic;
-  }
-}
-
-.dark .keywords-display-enhanced {
-  .keyword-tag-detail {
-    background: linear-gradient(135deg, #312e81 0%, #3730a3 100%);
-    border: 1px solid #4f46e5;
-    color: #c7d2fe;
-    
-    &:hover {
-      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
-    }
-  }
-  
-  .keywords-count {
-    color: #9ca3af;
-  }
-}
-
-.summary-display-enhanced {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border-radius: 12px;
-  border-left: 4px solid #10b981;
-  
-  .summary-icon-large {
-    font-size: 24px;
-    color: #059669;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-  
-  .summary-content {
-    flex: 1;
-    font-size: 14px;
-    color: #065f46;
-    line-height: 1.8;
-    font-weight: 500;
-  }
-}
-
-.dark .summary-display-enhanced {
-  background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
-  border-left-color: #10b981;
-  
-  .summary-icon-large {
-    color: #34d399;
-  }
-  
-  .summary-content {
-    color: #d1fae5;
-  color: #606266;
-  font-size: 14px;
-}
-
-.dark .summary-display {
-  background: rgba(255, 255, 255, 0.05);
-  color: #9ca3af;
-}
-
-/* 无数据占位符 */
-.no-data {
-  color: #c0c4cc;
-  font-size: 12px;
-}
-
-.dark .no-data {
-  color: #6b7280;
-}
+/* 采集策略选项样式 */ .strategy-option { display: flex; flex-direction: column;
+gap: 4px; .option-label { font-size: 14px; font-weight: 600; color: #303133; }
+.option-desc { font-size: 12px; color: #909399; line-height: 1.4; } } .dark
+.strategy-option { .option-label { color: #e5e7eb; } .option-desc { color:
+#9ca3af; } } /* 表单提示样式 */ .form-hint { display: flex; align-items: center;
+gap: 6px; margin-top: 8px; padding: 8px 12px; background: #f0f9ff; border-left:
+3px solid #409eff; border-radius: 4px; font-size: 12px; color: #606266;
+line-height: 1.5; .el-icon { color: #409eff; font-size: 14px; flex-shrink: 0; }
+span { flex: 1; } } .dark .form-hint { background: rgba(64, 158, 255, 0.1);
+border-left-color: #409eff; color: #9ca3af; } /* AI优化开关样式优化 */
+:deep(.el-switch) { .el-switch__core { height: 24px; .el-switch__action { width:
+20px; height: 20px; } } .el-switch__label { font-size: 13px; font-weight: 500; }
+} /* URL操作按钮样式 */ .url-actions { display: flex; gap: 8px; margin-top: 8px;
+.el-button { flex: 1; } } /* URL验证提示样式 */ .form-hint { .success-icon {
+color: #67c23a; } .error-icon { color: #f56c6c; } } .dark .form-hint {
+.success-icon { color: #67c23a; } .error-icon { color: #f56c6c; } } /*
+采集信息列样式 */ .collection-info { display: flex; flex-direction: column; gap:
+4px; align-items: center; .info-tag { display: flex; align-items: center; gap:
+4px; } .cost-info { display: flex; align-items: center; gap: 4px; font-size:
+12px; color: #e6a23c; font-weight: 600; margin-top: 4px; .el-icon { font-size:
+14px; } } } .dark .collection-info { .cost-info { color: #f0a020; } } /*
+关键词列表样式 */ .keywords-list { display: flex; flex-wrap: wrap; gap: 4px;
+align-items: center; .keyword-tag { font-size: 12px; } .more-keywords {
+font-size: 12px; color: #909399; margin-left: 4px; } } .dark .keywords-list {
+.more-keywords { color: #6b7280; } } /* 详情对话框中的关键词展示 */
+.keywords-display { display: flex; flex-wrap: wrap; gap: 6px; .keyword-tag {
+font-size: 13px; } } /* 成本展示样式 */ .cost-display { display: inline-flex;
+align-items: center; gap: 6px; color: #e6a23c; font-weight: 600; font-size:
+14px; .el-icon { font-size: 16px; } } .dark .cost-display { color: #f0a020; } /*
+摘要展示样式 */ .summary-display { padding: 12px; background: #f5f7fa;
+border-radius: 6px; line-height: 1.6; } /* 增强的采集信息样式 */
+.collection-info-enhanced { display: flex; flex-direction: column; gap: 8px;
+align-items: center; padding: 4px 0; .info-row { display: flex; flex-wrap: wrap;
+gap: 6px; justify-content: center; align-items: center; } .info-tag { display:
+inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 8px;
+.el-icon { font-size: 13px; } &.ai-tag { background: linear-gradient(135deg,
+#10b981 0%, #059669 100%); border: none; color: white; font-weight: 600;
+box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3); } } .cost-info-enhanced {
+display: flex; align-items: center; gap: 4px; padding: 4px 10px; background:
+linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border-radius: 12px;
+font-size: 12px; font-weight: 700; color: #92400e; box-shadow: 0 2px 6px
+rgba(245, 158, 11, 0.2); .cost-icon { font-size: 14px; color: #f59e0b; }
+.cost-value { letter-spacing: 0.02em; } } } .dark .collection-info-enhanced {
+.info-tag.ai-tag { background: linear-gradient(135deg, #059669 0%, #047857
+100%); box-shadow: 0 2px 8px rgba(5, 150, 105, 0.4); } .cost-info-enhanced {
+background: linear-gradient(135deg, #78350f 0%, #92400e 100%); color: #fde68a;
+box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3); .cost-icon { color: #fbbf24; } }
+} /* 增强的关键词列表样式 */ .keywords-list-enhanced { display: flex; flex-wrap:
+wrap; gap: 4px; align-items: center; justify-content: flex-start;
+.keyword-tag-enhanced { font-size: 11px; padding: 2px 8px; border-radius: 10px;
+background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%); border: 1px solid
+#a5b4fc; color: #4338ca; font-weight: 500; transition: all 0.2s ease; &:hover {
+transform: translateY(-1px); box-shadow: 0 2px 6px rgba(99, 102, 241, 0.3); } }
+.more-keywords-enhanced { font-size: 11px; color: #6366f1; font-weight: 600;
+padding: 2px 6px; background: #eef2ff; border-radius: 8px; cursor: help;
+transition: all 0.2s ease; &:hover { background: #e0e7ff; transform:
+scale(1.05); } } } .dark .keywords-list-enhanced { .keyword-tag-enhanced {
+background: linear-gradient(135deg, #312e81 0%, #3730a3 100%); border: 1px solid
+#4f46e5; color: #c7d2fe; &:hover { box-shadow: 0 2px 6px rgba(99, 102, 241,
+0.4); } } .more-keywords-enhanced { color: #a5b4fc; background: #1e1b4b; &:hover
+{ background: #312e81; } } } /* 摘要预览样式 */ .summary-preview { display:
+flex; align-items: flex-start; gap: 6px; padding: 6px 8px; background:
+linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-radius: 8px;
+border-left: 3px solid #10b981; .summary-icon { font-size: 14px; color: #059669;
+margin-top: 2px; flex-shrink: 0; } .summary-text { font-size: 12px; color:
+#065f46; line-height: 1.5; flex: 1; overflow: hidden; text-overflow: ellipsis;
+display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+.dark .summary-preview { background: linear-gradient(135deg, #064e3b 0%, #065f46
+100%); border-left-color: #10b981; .summary-icon { color: #34d399; }
+.summary-text { color: #d1fae5; } } /* 详情对话框增强样式 */ .strategy-display {
+display: flex; align-items: center; gap: 8px; .el-tag { font-size: 14px;
+padding: 6px 12px; .el-icon { font-size: 15px; } } .info-icon { font-size: 16px;
+color: #6366f1; cursor: help; transition: all 0.2s ease; &:hover { color:
+#4f46e5; transform: scale(1.1); } } } .dark .strategy-display { .info-icon {
+color: #818cf8; &:hover { color: #a5b4fc; } } } .ai-status-display { .el-tag {
+font-size: 14px; padding: 6px 12px; .el-icon { font-size: 15px; } } }
+.cost-display-enhanced { .cost-amount { display: inline-flex; align-items:
+center; gap: 8px; padding: 8px 16px; background: linear-gradient(135deg, #fef3c7
+0%, #fde68a 100%); border-radius: 12px; font-weight: 700; color: #92400e;
+box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2); .cost-icon-large { font-size:
+20px; color: #f59e0b; } .cost-number { font-size: 16px; letter-spacing: 0.02em;
+} } .cost-free { display: inline-flex; align-items: center; gap: 6px; padding:
+6px 12px; background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+border-radius: 10px; color: #065f46; font-weight: 600; .el-icon { font-size:
+16px; color: #10b981; } } } .dark .cost-display-enhanced { .cost-amount {
+background: linear-gradient(135deg, #78350f 0%, #92400e 100%); color: #fde68a;
+box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3); .cost-icon-large { color:
+#fbbf24; } } .cost-free { background: linear-gradient(135deg, #064e3b 0%,
+#065f46 100%); color: #d1fae5; .el-icon { color: #34d399; } } }
+.keywords-display-enhanced { display: flex; flex-wrap: wrap; gap: 8px;
+align-items: center; .keyword-tag-detail { font-size: 13px; padding: 6px 12px;
+background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%); border: 1px solid
+#a5b4fc; color: #4338ca; font-weight: 500; transition: all 0.2s ease; .el-icon {
+font-size: 14px; } &:hover { transform: translateY(-2px); box-shadow: 0 4px 12px
+rgba(99, 102, 241, 0.3); } } .keywords-count { margin-top: 8px; width: 100%;
+font-size: 12px; color: #6b7280; font-style: italic; } } .dark
+.keywords-display-enhanced { .keyword-tag-detail { background:
+linear-gradient(135deg, #312e81 0%, #3730a3 100%); border: 1px solid #4f46e5;
+color: #c7d2fe; &:hover { box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); } }
+.keywords-count { color: #9ca3af; } } .summary-display-enhanced { display: flex;
+gap: 12px; padding: 16px; background: linear-gradient(135deg, #f0fdf4 0%,
+#dcfce7 100%); border-radius: 12px; border-left: 4px solid #10b981;
+.summary-icon-large { font-size: 24px; color: #059669; flex-shrink: 0;
+margin-top: 2px; } .summary-content { flex: 1; font-size: 14px; color: #065f46;
+line-height: 1.8; font-weight: 500; } } .dark .summary-display-enhanced {
+background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+border-left-color: #10b981; .summary-icon-large { color: #34d399; }
+.summary-content { color: #d1fae5; color: #606266; font-size: 14px; } .dark
+.summary-display { background: rgba(255, 255, 255, 0.05); color: #9ca3af; } /*
+无数据占位符 */ .no-data { color: #c0c4cc; font-size: 12px; } .dark .no-data {
+color: #6b7280; }

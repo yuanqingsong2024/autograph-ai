@@ -1,0 +1,90 @@
+/* 
+ * Navbar Statistics Fixed Size - 防止刷新后变大
+ * 只针对页面头部(.page-header-compact)内的刷新按钮统计区域
+ * 不影响仪表盘页面的统计卡片
+ */
+
+/* 只针对页面头部紧凑型统计卡片 - 刷新按钮区域 */
+.page-header-compact .header-stats-compact .stat-card-compact {
+  box-sizing: border-box !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+}
+
+/* 页面头部刷新按钮的图标尺寸 */
+.page-header-compact .header-stats-compact .stat-card-compact .stat-icon {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  max-width: 32px !important;
+  max-height: 32px !important;
+  flex-shrink: 0 !important;
+}
+
+/* 页面头部刷新按钮的数值文字 */
+.page-header-compact .header-stats-compact .stat-card-compact .stat-value {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  max-height: 18px !important;
+  overflow: hidden !important;
+  display: inline-block !important;
+}
+
+/* 页面头部刷新按钮的标签文字 */
+.page-header-compact .header-stats-compact .stat-card-compact .stat-label {
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  max-height: 11px !important;
+  overflow: hidden !important;
+}
+
+/* 页面头部刷新按钮的内容区域 */
+.page-header-compact .header-stats-compact .stat-card-compact .stat-content {
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+/* 深色主题下的样式 */
+html.dark .page-header-compact .header-stats-compact .stat-card-compact,
+.dark .page-header-compact .header-stats-compact .stat-card-compact {
+  box-sizing: border-box !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+}
+
+html.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-icon,
+.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-icon {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  max-width: 32px !important;
+  max-height: 32px !important;
+  flex-shrink: 0 !important;
+}
+
+html.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-value,
+.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-value {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  max-height: 18px !important;
+  overflow: hidden !important;
+  display: inline-block !important;
+}
+
+html.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-label,
+.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-label {
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  max-height: 11px !important;
+  overflow: hidden !important;
+}
+
+html.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-content,
+.dark .page-header-compact .header-stats-compact .stat-card-compact .stat-content {
+  gap: 2px !important;
+  min-width: 0 !important;
+}

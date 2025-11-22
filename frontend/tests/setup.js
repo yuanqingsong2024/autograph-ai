@@ -1,16 +1,20 @@
-import { vi } from 'vitest';
-import { config } from '@vue/test-utils';
+import { vi } from "vitest";
+import { config } from "@vue/test-utils";
+
+// Mock CSS imports
+vi.mock("*.css", () => ({}));
+vi.mock("*.scss", () => ({}));
 
 // Mock Element Plus globally
 config.global.stubs = {
   transition: false,
-  'transition-group': false,
+  "transition-group": false,
 };
 
 // Mock window.matchMedia
-Object.defineProperty(window, 'matchMedia', {
+Object.defineProperty(window, "matchMedia", {
   writable: true,
-  value: vi.fn().mockImplementation(query => ({
+  value: vi.fn().mockImplementation((query) => ({
     matches: false,
     media: query,
     onchange: null,

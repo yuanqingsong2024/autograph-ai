@@ -147,12 +147,6 @@ router.beforeEach(async (to, from, next) => {
   // 开始进度条
   NProgress.start();
 
-  console.log("路由守卫执行:", {
-    to: to.path,
-    from: from.path,
-    requiresAuth: to.meta.requiresAuth,
-  });
-
   // 设置页面标题
   if (to.meta.title) {
     document.title = `${to.meta.title} - Autograph.ai`;
@@ -164,28 +158,16 @@ router.beforeEach(async (to, from, next) => {
   if (to.meta.requiresAuth !== false) {
     const userStore = useUserStore();
 
-    console.log("检查登录状态:", {
-      isLoggedIn: userStore.isLoggedIn,
-      token: userStore.token,
-      userInfo: userStore.userInfo,
-    });
-
     // 先进行同步检查
     const syncLoginStatus = userStore.checkUserStatusSync();
-    console.log("同步登录状态检查结果:", syncLoginStatus);
 
     if (!syncLoginStatus) {
-      console.log("同步检查失败，尝试异步恢复状态...");
       // 如果同步检查失败，尝试异步恢复
       try {
         const result = await userStore.initializeUser();
-        console.log("异步初始化结果:", result);
 
         // 异步初始化成功后，直接检查是否有token
-        if (userStore.token) {
-          console.log("异步初始化成功，用户已登录，最终登录状态: true");
-        } else {
-          console.log("异步初始化后仍无token，用户确实未登录，重定向到登录页");
+        if (!userStore.token) {
           next({
             path: "/login",
             query: { redirect: to.fullPath },
@@ -200,11 +182,7 @@ router.beforeEach(async (to, from, next) => {
         });
         return;
       }
-    } else {
-      console.log("同步检查成功，用户已登录，最终登录状态: true");
     }
-
-    console.log("用户已登录，允许访问");
   }
 
   // 如果已登录用户访问登录页，重定向到首页
@@ -212,7 +190,6 @@ router.beforeEach(async (to, from, next) => {
     const userStore = useUserStore();
     // 使用同步检查，避免异步状态问题
     if (userStore.token && userStore.checkUserStatusSync()) {
-      console.log("已登录用户访问登录页，重定向到首页");
       next({ path: "/" });
       return;
     }

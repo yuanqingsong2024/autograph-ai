@@ -82,7 +82,10 @@
           </div>
 
           <!-- 描述 - 紧凑版 -->
-          <p v-if="topic.description" class="topic-description topic-description-compact">
+          <p
+            v-if="topic.description"
+            class="topic-description topic-description-compact"
+          >
             {{ topic.description }}
           </p>
 
@@ -237,8 +240,9 @@ const loadRecommendations = async (refresh = false) => {
     };
 
     let response;
-    const recommendationType = props.type === "trending" ? "热门话题" : "个性化推荐";
-    
+    const recommendationType =
+      props.type === "trending" ? "热门话题" : "个性化推荐";
+
     if (props.type === "trending") {
       response = await recommendationApi.getTrendingTopics(params);
     } else {
@@ -252,8 +256,11 @@ const loadRecommendations = async (refresh = false) => {
       throw new Error(response.message || `获取${recommendationType}失败`);
     }
   } catch (error) {
-    const recommendationType = props.type === "trending" ? "热门话题" : "个性化推荐";
-    handleApiError(error, `加载${recommendationType}`, () => loadRecommendations(refresh));
+    const recommendationType =
+      props.type === "trending" ? "热门话题" : "个性化推荐";
+    handleApiError(error, `加载${recommendationType}`, () =>
+      loadRecommendations(refresh),
+    );
   } finally {
     loading.value = false;
   }
@@ -276,8 +283,9 @@ const loadMore = async () => {
     };
 
     let response;
-    const recommendationType = props.type === "trending" ? "热门话题" : "推荐内容";
-    
+    const recommendationType =
+      props.type === "trending" ? "热门话题" : "推荐内容";
+
     if (props.type === "trending") {
       response = await recommendationApi.getTrendingTopics(params);
     } else {
@@ -291,7 +299,8 @@ const loadMore = async () => {
       throw new Error(response.message || `加载更多${recommendationType}失败`);
     }
   } catch (error) {
-    const recommendationType = props.type === "trending" ? "热门话题" : "推荐内容";
+    const recommendationType =
+      props.type === "trending" ? "热门话题" : "推荐内容";
     handleApiError(error, `加载更多${recommendationType}`, loadMore);
   } finally {
     loading.value = false;
@@ -407,7 +416,9 @@ const handleDismiss = async (topic) => {
 
     showSuccess(`已忽略话题"${topic.title || topic.name}"`);
   } catch (error) {
-    handleApiError(error, `忽略话题"${topic.title || topic.name}"`, () => handleDismiss(topic));
+    handleApiError(error, `忽略话题"${topic.title || topic.name}"`, () =>
+      handleDismiss(topic),
+    );
   }
 };
 
@@ -458,7 +469,7 @@ onBeforeUnmount(() => {
     abortController.abort();
     abortController = null;
   }
-  
+
   // Clear component references
   topics.value = [];
   categories.value = [];

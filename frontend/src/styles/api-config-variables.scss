@@ -1,0 +1,368 @@
+/**
+ * API配置页面样式变量
+ * 定义优化后的间距、颜色、字体等设计规范
+ */
+
+/* ========================================
+   间距系统 (优化后 - 紧凑模式)
+   ======================================== */
+
+// 全局间距
+$page-padding: 16px;        // 减少from 20px
+$section-gap: 20px;         // 减少from 24px
+$card-gap: 16px;            // 减少from 20px
+$element-gap: 12px;         // 减少from 16px
+
+// 组件内边距
+$card-padding: 16px;        // 减少from 20px
+$form-item-margin: 16px;    // 减少from 20px
+$button-padding: 8px 15px;  // 优化按钮内边距
+$input-padding: 1px 11px;   // 优化输入框内边距
+
+// 组件间距
+$header-margin-bottom: 24px;
+$tab-margin-bottom: 20px;
+$section-margin-bottom: 20px;
+
+/* ========================================
+   颜色系统 (Element Plus主题色)
+   ======================================== */
+
+// 主题色
+$primary-color: #409EFF;
+$success-color: #67C23A;
+$warning-color: #E6A23C;
+$danger-color: #F56C6C;
+$info-color: #909399;
+
+// 文本颜色
+$text-primary: #303133;
+$text-regular: #606266;
+$text-secondary: #909399;
+$text-placeholder: #C0C4CC;
+
+// 边框颜色
+$border-base: #DCDFE6;
+$border-light: #E4E7ED;
+$border-lighter: #EBEEF5;
+$border-extra-light: #F2F6FC;
+
+// 背景颜色
+$bg-white: #FFFFFF;
+$bg-light: #F5F7FA;
+$bg-lighter: #FAFAFA;
+$bg-extra-light: #F2F6FC;
+
+// 渐变色
+$gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+$gradient-success: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+$gradient-warning: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+
+/* ========================================
+   字体系统
+   ======================================== */
+
+// 字体大小
+$font-size-extra-large: 20px;
+$font-size-large: 18px;
+$font-size-medium: 16px;
+$font-size-base: 14px;
+$font-size-small: 13px;
+$font-size-extra-small: 12px;
+$font-size-mini: 11px;
+
+// 字体粗细
+$font-weight-light: 300;
+$font-weight-normal: 400;
+$font-weight-medium: 500;
+$font-weight-semibold: 600;
+$font-weight-bold: 700;
+
+// 行高
+$line-height-base: 1.5;
+$line-height-tight: 1.4;
+$line-height-loose: 1.6;
+$line-height-extra-loose: 1.8;
+
+/* ========================================
+   布局尺寸
+   ======================================== */
+
+// 页面头部
+$header-height: 80px;       // 减少from 120px
+$header-padding: 16px;      // 减少from 20px
+
+// 标签页导航
+$tab-nav-height: 48px;
+$tab-item-padding: 12px 20px;
+
+// 服务卡片
+$card-collapsed-height: 100px;
+$card-expanded-height: auto;
+$card-border-radius: 12px;
+$card-border-width: 2px;
+
+// 爬虫表格
+$table-max-height: 400px;
+$table-row-height: 48px;
+$table-header-height: 40px;
+
+// 按钮尺寸
+$button-height-default: 36px;
+$button-height-small: 32px;
+$button-height-mini: 28px;
+
+// 输入框尺寸
+$input-height-default: 36px;
+$input-height-small: 32px;
+$input-height-mini: 28px;
+
+/* ========================================
+   圆角系统
+   ======================================== */
+
+$border-radius-base: 4px;
+$border-radius-small: 2px;
+$border-radius-medium: 6px;
+$border-radius-large: 8px;
+$border-radius-extra-large: 12px;
+$border-radius-circle: 50%;
+
+/* ========================================
+   阴影系统
+   ======================================== */
+
+$box-shadow-light: 0 2px 4px rgba(0, 0, 0, 0.06);
+$box-shadow-base: 0 2px 8px rgba(0, 0, 0, 0.06);
+$box-shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.1);
+$box-shadow-strong: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+// Hover阴影
+$box-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.15);
+$box-shadow-active: 0 2px 4px rgba(0, 0, 0, 0.1);
+
+/* ========================================
+   过渡动画
+   ======================================== */
+
+$transition-fast: 200ms;
+$transition-base: 300ms;
+$transition-slow: 500ms;
+
+$transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+$transition-timing-ease: ease;
+$transition-timing-ease-in-out: ease-in-out;
+
+// 常用过渡
+$transition-all: all $transition-base $transition-timing-function;
+$transition-color: color $transition-fast $transition-timing-function;
+$transition-background: background $transition-base $transition-timing-function;
+$transition-transform: transform $transition-base $transition-timing-function;
+$transition-opacity: opacity $transition-base $transition-timing-function;
+
+/* ========================================
+   Z-index层级
+   ======================================== */
+
+$z-index-base: 1;
+$z-index-dropdown: 1000;
+$z-index-sticky: 1020;
+$z-index-fixed: 1030;
+$z-index-modal-backdrop: 1040;
+$z-index-modal: 1050;
+$z-index-popover: 1060;
+$z-index-tooltip: 1070;
+
+/* ========================================
+   响应式断点
+   ======================================== */
+
+$breakpoint-xs: 480px;
+$breakpoint-sm: 768px;
+$breakpoint-md: 1024px;
+$breakpoint-lg: 1366px;
+$breakpoint-xl: 1600px;
+$breakpoint-xxl: 1920px;
+
+/* ========================================
+   服务卡片特定样式
+   ======================================== */
+
+// 服务图标
+$service-icon-size: 48px;       // 减少from 56px
+$service-icon-size-small: 40px;
+$service-icon-font-size: 24px;  // 减少from 28px
+
+// 服务标题
+$service-title-font-size: 16px; // 减少from 18px
+$service-title-font-weight: $font-weight-semibold;
+
+// 服务描述
+$service-description-font-size: 13px; // 减少from 14px
+$service-description-color: $text-secondary;
+
+/* ========================================
+   表格特定样式
+   ======================================== */
+
+// 平台图标
+$platform-icon-size: 40px;
+$platform-icon-size-small: 36px;
+$platform-icon-size-mini: 32px;
+$platform-icon-font-size: 20px;
+
+// 表格字体
+$table-font-size: 14px;
+$table-font-size-small: 13px;
+$table-font-size-mini: 12px;
+
+/* ========================================
+   深色模式变量 (可选)
+   ======================================== */
+
+// 深色模式文本颜色
+$dark-text-primary: #E5EAF3;
+$dark-text-regular: #CFD3DC;
+$dark-text-secondary: #A3A6AD;
+$dark-text-placeholder: #6C6E72;
+
+// 深色模式背景颜色
+$dark-bg-base: #1D1E1F;
+$dark-bg-light: #2B2C2E;
+$dark-bg-lighter: #38393C;
+$dark-bg-extra-light: #44454A;
+
+// 深色模式边框颜色
+$dark-border-base: #4C4D4F;
+$dark-border-light: #414243;
+$dark-border-lighter: #363738;
+
+/* ========================================
+   工具类 Mixins
+   ======================================== */
+
+// 文本省略
+@mixin text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// 多行文本省略
+@mixin text-ellipsis-multiline($lines: 2) {
+  display: -webkit-box;
+  -webkit-line-clamp: $lines;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Flex居中
+@mixin flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// Flex垂直居中
+@mixin flex-align-center {
+  display: flex;
+  align-items: center;
+}
+
+// Flex水平居中
+@mixin flex-justify-center {
+  display: flex;
+  justify-content: center;
+}
+
+// 清除浮动
+@mixin clearfix {
+  &::after {
+    content: '';
+    display: table;
+    clear: both;
+  }
+}
+
+// 响应式断点
+@mixin respond-to($breakpoint) {
+  @if $breakpoint == 'xs' {
+    @media (max-width: $breakpoint-xs) { @content; }
+  }
+  @else if $breakpoint == 'sm' {
+    @media (min-width: $breakpoint-sm) { @content; }
+  }
+  @else if $breakpoint == 'md' {
+    @media (min-width: $breakpoint-md) { @content; }
+  }
+  @else if $breakpoint == 'lg' {
+    @media (min-width: $breakpoint-lg) { @content; }
+  }
+  @else if $breakpoint == 'xl' {
+    @media (min-width: $breakpoint-xl) { @content; }
+  }
+  @else if $breakpoint == 'xxl' {
+    @media (min-width: $breakpoint-xxl) { @content; }
+  }
+}
+
+// 卡片样式
+@mixin card-style {
+  background: $bg-white;
+  border-radius: $card-border-radius;
+  border: $card-border-width solid $border-light;
+  padding: $card-padding;
+  transition: $transition-all;
+  
+  &:hover {
+    box-shadow: $box-shadow-hover;
+  }
+}
+
+// 按钮样式
+@mixin button-style($color: $primary-color) {
+  padding: $button-padding;
+  border-radius: $border-radius-base;
+  font-size: $font-size-base;
+  font-weight: $font-weight-medium;
+  transition: $transition-all;
+  cursor: pointer;
+  
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: $box-shadow-hover;
+  }
+  
+  &:active {
+    transform: translateY(0);
+  }
+}
+
+/* ========================================
+   导出变量供JavaScript使用
+   ======================================== */
+
+:export {
+  // 颜色
+  primaryColor: $primary-color;
+  successColor: $success-color;
+  warningColor: $warning-color;
+  dangerColor: $danger-color;
+  infoColor: $info-color;
+  
+  // 间距
+  pagePadding: $page-padding;
+  cardGap: $card-gap;
+  elementGap: $element-gap;
+  
+  // 尺寸
+  headerHeight: $header-height;
+  cardBorderRadius: $card-border-radius;
+  
+  // 断点
+  breakpointSm: $breakpoint-sm;
+  breakpointMd: $breakpoint-md;
+  breakpointLg: $breakpoint-lg;
+  breakpointXl: $breakpoint-xl;
+}

@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
     abortController.abort();
     abortController = null;
   }
-  
+
   // Clear component references
   compareResult.value = null;
   error.value = null;

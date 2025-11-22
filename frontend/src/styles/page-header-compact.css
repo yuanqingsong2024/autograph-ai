@@ -569,3 +569,28 @@
     font-size: 14px;
   }
 }
+
+
+/* ===== 深色主题固定尺寸约束 - 防止刷新后变大 ===== */
+.dark .stat-card-compact .stat-value,
+html.dark .stat-card-compact .stat-value,
+.dark .stat-card-compact .stat-number,
+html.dark .stat-card-compact .stat-number {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  /* 不设置固定高度，避免冲突 */
+}
+
+.dark .stat-card-compact .stat-label,
+html.dark .stat-card-compact .stat-label {
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+}
+
+.dark .stat-card-compact .stat-icon,
+html.dark .stat-card-compact .stat-icon {
+  width: 40px !important;
+  height: 40px !important;
+  flex-shrink: 0;
+}

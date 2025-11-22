@@ -1,7 +1,7 @@
 <template>
   <div class="publishing publishing-page" data-page="publishing">
     <!-- 浮动快速操作触发按钮 -->
-    <el-button 
+    <el-button
       class="quick-action-trigger"
       type="primary"
       size="large"
@@ -12,9 +12,9 @@
     </el-button>
 
     <!-- 快速操作面板 - 可展开/收起 -->
-    <QuickActionPanel 
+    <QuickActionPanel
       v-if="showQuickActions"
-      position="fixed" 
+      position="fixed"
       @action-click="handleQuickAction"
     />
     <!-- 页面标题 - 紧凑型设计 -->
@@ -1159,7 +1159,7 @@ const getEngagementColor = (rate) => {
 const handleQuickAction = (actionId) => {
   // 执行操作后自动收起面板
   showQuickActions.value = false;
-  
+
   if (actionId === "new-publish") {
     // 可以添加显示发布对话框的逻辑
     ElMessage.info("快速发布功能");
@@ -1355,7 +1355,7 @@ onBeforeUnmount(() => {
   if (publishing.value) {
     publishing.value = false;
   }
-  
+
   // Clear all reactive data to prevent memory leaks
   historyData.value = [];
   availableContents.value = [];
@@ -1364,26 +1364,26 @@ onBeforeUnmount(() => {
   fullContentData.value = null;
   selectedItems.value = [];
   publishProgress.value = [];
-  
+
   // Clear form data
-  Object.keys(publishForm).forEach(key => {
+  Object.keys(publishForm).forEach((key) => {
     if (Array.isArray(publishForm[key])) {
       publishForm[key] = [];
-    } else if (typeof publishForm[key] === 'boolean') {
+    } else if (typeof publishForm[key] === "boolean") {
       publishForm[key] = false;
     } else {
-      publishForm[key] = '';
+      publishForm[key] = "";
     }
   });
-  
+
   // Reset flags
   historyLoading.value = false;
-  
+
   // Close dialogs
   detailDialogVisible.value = false;
   contentPreviewDialogVisible.value = false;
   confirmDialogVisible.value = false;
-  
+
   // Clear batch operations
   clearSelection();
 });
@@ -1397,6 +1397,8 @@ onBeforeUnmount(() => {
 @import "@/styles/content-display-enhancement.css";
 @import "@/styles/history-enhancement.css";
 @import "@/styles/animation-enhancement.css";
+/* 导入发布表单标签深色主题优化样式 - 专门处理表单标签颜色 */
+@import "@/styles/publishing-form-labels.css";
 
 /* 浮动快速操作触发按钮 */
 .quick-action-trigger {
@@ -1442,7 +1444,7 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   overflow-x: hidden;
   box-sizing: border-box;
-  background-color: #fefefe;
+  background-color: var(--theme-bg-primary);
   min-height: 100vh;
 
   .dark & {
@@ -1519,8 +1521,6 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   gap: 32px;
-  max-width: 1200px;
-  margin: 0 auto;
 }
 
 .header-text {

@@ -3,23 +3,23 @@
  * 在开发环境输出日志，生产环境静默
  */
 
-const isDevelopment = import.meta.env.MODE === 'development';
+const isDevelopment = import.meta.env.MODE === "development";
 
 /**
  * 日志级别
  */
 const LogLevel = {
-  DEBUG: 'debug',
-  INFO: 'info',
-  WARN: 'warn',
-  ERROR: 'error'
+  DEBUG: "debug",
+  INFO: "info",
+  WARN: "warn",
+  ERROR: "error",
 };
 
 /**
  * 日志工具类
  */
 class Logger {
-  constructor(context = '') {
+  constructor(context = "") {
     this.context = context;
   }
 
@@ -28,8 +28,12 @@ class Logger {
    */
   _format(level, message, ...args) {
     const timestamp = new Date().toISOString();
-    const prefix = this.context ? `[${this.context}]` : '';
-    return [`[${timestamp}] ${level.toUpperCase()} ${prefix}`, message, ...args];
+    const prefix = this.context ? `[${this.context}]` : "";
+    return [
+      `[${timestamp}] ${level.toUpperCase()} ${prefix}`,
+      message,
+      ...args,
+    ];
   }
 
   /**
@@ -70,7 +74,9 @@ class Logger {
    * 创建子logger
    */
   child(subContext) {
-    const newContext = this.context ? `${this.context}:${subContext}` : subContext;
+    const newContext = this.context
+      ? `${this.context}:${subContext}`
+      : subContext;
     return new Logger(newContext);
   }
 }
@@ -95,5 +101,5 @@ export default {
   info: (...args) => logger.info(...args),
   warn: (...args) => logger.warn(...args),
   error: (...args) => logger.error(...args),
-  createLogger
+  createLogger,
 };

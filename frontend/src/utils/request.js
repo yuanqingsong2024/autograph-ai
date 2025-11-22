@@ -57,7 +57,10 @@ service.interceptors.response.use(
     // 检查响应状态 - 支持两种格式：success 字段或 code 字段
     // success === false 表示失败
     // code !== 200 表示失败
-    if (data.success === false || (data.code !== undefined && data.code !== 200)) {
+    if (
+      data.success === false ||
+      (data.code !== undefined && data.code !== 200)
+    ) {
       ElMessage.error(data.message || "请求失败");
       return Promise.reject(new Error(data.message || "请求失败"));
     }

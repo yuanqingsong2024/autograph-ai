@@ -937,21 +937,43 @@ onMounted(async () => {
   }
 }
 
-/* 现代化统计卡片 */
+/* 现代化统计卡片 - 优化布局 */
 .stats-overview {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 24px;
   padding: 0 20px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+
+  @media (min-width: 1600px) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  @media (max-width: 1400px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  @media (max-width: 1024px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
 
   @media (max-width: 768px) {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+    padding: 0 16px;
   }
 
   @media (max-width: 480px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0 12px;
   }
 }
 
@@ -959,13 +981,23 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
   border-radius: 16px;
-  padding: 20px;
+  padding: 24px 18px;
+  height: 180px; /* 固定高度，防止刷新后变大 */
+  min-height: 180px;
+  max-height: 180px; /* 确保不会超过固定高度 */
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.8);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 
   &:hover {
     transform: translateY(-4px) scale(1.01);
@@ -976,16 +1008,20 @@ onMounted(async () => {
   &::before {
     content: "";
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
+    top: -1px; /* 向上偏移1px确保完全覆盖顶部边缘 */
+    left: -1px;
+    right: -1px;
+    height: 7px;
     background: var(--card-gradient);
-    transition: height 0.3s ease;
+    transition: all 0.3s ease;
+    border-radius: 17px 17px 0 0; /* 比卡片圆角稍大1px,确保完美贴合 */
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+    z-index: 1;
   }
 
   &:hover::before {
-    height: 4px;
+    height: 9px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   }
 
   /* 添加光泽效果 */
@@ -1020,20 +1056,21 @@ onMounted(async () => {
 
   .card-header {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
     margin-bottom: 16px;
 
     .stats-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 22px;
+      font-size: 26px;
       color: white;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
       position: relative;
       transition: all 0.3s ease;
 
@@ -1065,13 +1102,16 @@ onMounted(async () => {
     }
 
     .trend-indicator {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 4px 8px;
+      gap: 3px;
+      padding: 4px 10px;
       border-radius: 20px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
+      position: absolute;
+      top: 12px;
+      right: 12px;
 
       &.trend-up {
         background: #f0f9ff;
@@ -1118,16 +1158,19 @@ onMounted(async () => {
     }
 
     .status-badge {
-      padding: 8px 18px;
-      border-radius: 24px;
-      font-size: 14px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 11px;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
       transition: all 0.3s ease;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.3px;
+      position: absolute;
+      top: 12px;
+      right: 12px;
 
       &.status-normal {
         background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
@@ -1177,32 +1220,68 @@ onMounted(async () => {
   }
 
   .stats-content {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: 1; /* 占据剩余空间 */
+
     .stats-title {
-      margin: 0 0 6px 0;
-      font-size: 14px;
+      margin: 0;
+      font-size: 13px !important; /* 固定字体大小 */
       font-weight: 600;
       color: #1f2937;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+      height: 18px; /* 固定高度 */
+      line-height: 18px;
     }
 
     .stats-number {
-      margin: 0 0 2px 0;
-      font-size: 28px;
+      margin: 0;
+      font-size: 32px !important; /* 固定字体大小，防止变化 */
       font-weight: 700;
-      line-height: 1;
+      line-height: 1.2;
+      height: 38px; /* 固定高度 */
       color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
     }
 
     .stats-label {
-      margin: 0 0 8px 0;
+      margin: 0;
       color: #6b7280;
-      font-size: 12px;
+      font-size: 11px !important; /* 固定字体大小 */
       font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+      height: 2px; /* 固定高度 */
+      line-height: 16px;
     }
 
     .stats-detail {
-      font-size: 12px;
+      font-size: 11px !important; /* 固定字体大小 */
       color: #4a5568;
       font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+      height: 16px; /* 固定高度 */
+      line-height: 16px;
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
     }
   }
 }
@@ -1767,6 +1846,8 @@ onMounted(async () => {
 
 .dark .stats-number {
   color: #f9fafb !important;
+  font-size: 28px !important;
+  line-height: 1 !important;
 }
 
 .dark .stats-label {
@@ -1780,6 +1861,7 @@ onMounted(async () => {
 
 .dark .stats-card:hover {
   background: rgba(31, 41, 55, 0.95) !important;
+  transform: translateY(-4px) !important;
 }
 
 /* 深色主题 - 趋势指示器优化 */
@@ -1800,7 +1882,11 @@ onMounted(async () => {
 
 /* 深色主题 - 状态徽章优化 */
 .dark .status-badge.status-normal {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.25) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.25) 0%,
+    rgba(5, 150, 105, 0.25) 100%
+  ) !important;
   color: #34d399 !important;
   border-color: rgba(16, 185, 129, 0.4) !important;
 
@@ -1814,7 +1900,11 @@ onMounted(async () => {
 }
 
 .dark .status-badge.status-warning {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.25) 0%, rgba(245, 158, 11, 0.25) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(251, 191, 36, 0.25) 0%,
+    rgba(245, 158, 11, 0.25) 100%
+  ) !important;
   color: #fbbf24 !important;
   border-color: rgba(251, 191, 36, 0.4) !important;
 
@@ -1828,7 +1918,11 @@ onMounted(async () => {
 }
 
 .dark .status-badge.status-error {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.25) 0%, rgba(220, 38, 38, 0.25) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(239, 68, 68, 0.25) 0%,
+    rgba(220, 38, 38, 0.25) 100%
+  ) !important;
   color: #f87171 !important;
   border-color: rgba(239, 68, 68, 0.4) !important;
 
@@ -1843,7 +1937,11 @@ onMounted(async () => {
 
 /* 深色主题 - 横向状态指示器优化 */
 .dark .status-indicator-horizontal.status-normal {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.25) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.25) 0%,
+    rgba(5, 150, 105, 0.25) 100%
+  ) !important;
   color: #34d399 !important;
   border-color: rgba(16, 185, 129, 0.4) !important;
 
@@ -1857,7 +1955,11 @@ onMounted(async () => {
 }
 
 .dark .status-indicator-horizontal.status-warning {
-  background: linear-gradient(135deg, rgba(251, 191, 36, 0.25) 0%, rgba(245, 158, 11, 0.25) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(251, 191, 36, 0.25) 0%,
+    rgba(245, 158, 11, 0.25) 100%
+  ) !important;
   color: #fbbf24 !important;
   border-color: rgba(251, 191, 36, 0.4) !important;
 
@@ -1871,7 +1973,11 @@ onMounted(async () => {
 }
 
 .dark .status-indicator-horizontal.status-error {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.25) 0%, rgba(220, 38, 38, 0.25) 100%) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(239, 68, 68, 0.25) 0%,
+    rgba(220, 38, 38, 0.25) 100%
+  ) !important;
   color: #f87171 !important;
   border-color: rgba(239, 68, 68, 0.4) !important;
 
@@ -1886,10 +1992,13 @@ onMounted(async () => {
 
 /* 深色主题 - 统计图标优化 */
 .dark .stats-icon {
+  width: 48px !important;
+  height: 48px !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
-  
+
   .el-icon {
     filter: brightness(1.2);
+    font-size: 22px !important;
   }
 }
 
@@ -1913,4 +2022,49 @@ onMounted(async () => {
   background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%) !important;
   color: #ffffff !important;
   box-shadow: 0 4px 16px rgba(251, 191, 36, 0.4) !important;
-}</style>
+}
+
+/* 深色主题 - 统计卡片内容区域固定尺寸 */
+.dark .stats-content {
+  .stats-title {
+    font-size: 14px !important;
+    margin: 0 0 6px 0 !important;
+  }
+
+  .stats-number {
+    font-size: 28px !important;
+    margin: 0 0 2px 0 !important;
+    line-height: 1 !important;
+  }
+
+  .stats-label {
+    font-size: 12px !important;
+    margin: 0 0 8px 0 !important;
+  }
+
+  .stats-detail {
+    font-size: 12px !important;
+  }
+}
+
+/* 深色主题 - 卡片头部固定尺寸 */
+.dark .stats-card .card-header {
+  margin-bottom: 16px !important;
+
+  .stats-icon {
+    width: 48px !important;
+    height: 48px !important;
+    font-size: 22px !important;
+  }
+
+  .trend-indicator {
+    padding: 4px 8px !important;
+    font-size: 12px !important;
+  }
+
+  .status-badge {
+    padding: 8px 18px !important;
+    font-size: 14px !important;
+  }
+}
+</style>

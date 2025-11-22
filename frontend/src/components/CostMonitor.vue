@@ -39,9 +39,7 @@
         <div class="stat-value primary">
           ¥{{ formatCost(costData.totalCost) }}
         </div>
-        <div class="stat-detail">
-          {{ costData.totalCalls || 0 }} 次调用
-        </div>
+        <div class="stat-detail">{{ costData.totalCalls || 0 }} 次调用</div>
       </div>
 
       <div class="cost-stat-item">
@@ -71,7 +69,10 @@
           <el-icon class="is-loading"><Loading /></el-icon>
           <p>加载中...</p>
         </div>
-        <div v-else-if="!costTrend || costTrend.length === 0" class="chart-empty">
+        <div
+          v-else-if="!costTrend || costTrend.length === 0"
+          class="chart-empty"
+        >
           <el-icon><TrendCharts /></el-icon>
           <p>暂无趋势数据</p>
         </div>
@@ -225,7 +226,11 @@ const getAlertType = (level) => {
 
 // 渲染趋势图表
 const renderTrendChart = () => {
-  if (!trendChartRef.value || !costTrend.value || costTrend.value.length === 0) {
+  if (
+    !trendChartRef.value ||
+    !costTrend.value ||
+    costTrend.value.length === 0
+  ) {
     return;
   }
 
@@ -292,21 +297,24 @@ const loadCostData = async () => {
       costData.avgCost = summary.average_cost_per_call || 0;
 
       // 更新API统计
-      apiStats.value = Object.entries(by_service || {}).map(([name, stats]) => ({
-        name: getServiceDisplayName(name),
-        calls: stats.calls || 0,
-        cost: stats.cost || 0,
-      }));
+      apiStats.value = Object.entries(by_service || {}).map(
+        ([name, stats]) => ({
+          name: getServiceDisplayName(name),
+          calls: stats.calls || 0,
+          cost: stats.cost || 0,
+        }),
+      );
     }
 
     // 获取成本趋势
     const trendResponse = await api.cost.getTrend({
-      days: timeRange.value === "today" ? 7 : timeRange.value === "week" ? 7 : 30,
+      days:
+        timeRange.value === "today" ? 7 : timeRange.value === "week" ? 7 : 30,
     });
 
     if (trendResponse && trendResponse.data) {
       costTrend.value = trendResponse.data.trend || [];
-      
+
       // 渲染图表
       setTimeout(() => {
         renderTrendChart();
@@ -318,7 +326,7 @@ const loadCostData = async () => {
 
     if (alertsResponse && alertsResponse.data) {
       alerts.value = alertsResponse.data.alerts || [];
-      
+
       // 更新预算使用率
       const config = alertsResponse.data.config || {};
       const threshold =

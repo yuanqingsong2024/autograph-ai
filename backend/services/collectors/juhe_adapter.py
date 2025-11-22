@@ -59,11 +59,11 @@ class JuheAPIAdapter:
         self.base_url = "http://apis.juhe.cn"
         self.session = None
         
-        # API接口映射
+        # API接口映射 - 使用头条新闻API作为测试端点
         self.api_endpoints = {
-            "weibo": "/toutiao/index",
-            "zhihu": "/zhihu/hot",
-            "baidu": "/baidu/hot",
+            "weibo": "/toutiao/index",  # 头条新闻API（用于测试连接）
+            "zhihu": "/toutiao/index",  # 暂时使用头条API
+            "baidu": "/toutiao/index",  # 暂时使用头条API
         }
     
     async def __aenter__(self):
@@ -98,19 +98,40 @@ class JuheAPIAdapter:
         """
         # 添加API密钥
         params["key"] = self.api_key
-        url = f"{self.base_url}{endpoint}"
+        
+        # 根据endpoint选择正确的base_url
+        if endpoint == "/toutiao/index":
+            url = f"http://v.juhe.cn{endpoint}"
+        else:
+            url = f"{self.base_url}{endpoint}"
         
         try:
             logger.info(f"调用聚合数据API: {url}")
             async with self.session.get(url, params=params) as response:
                 data = await response.json()
                 
-                # 检查API响应状态
-                if data.get("error_code") != 0:
+                # 聚合数据API使用两种错误码格式
+                # 1. error_code: 新版API
+                # 2. resultcode: 旧版API (如头条新闻)
+                error_code = data.get("error_code")
+                result_code = data.get("resultcode")
+                
+                # 检查新版API的error_code
+                if error_code is not None and error_code != 0:
                     error_msg = data.get("reason", "未知错误")
-                    logger.error(f"聚合数据API错误: {error_msg}")
+                    logger.error(f"聚合数据API错误 (error_code={error_code}): {error_msg}")
                     raise JuheAPIError(
-                        error_code=data.get("error_code", -1),
+                        error_code=error_code,
+                        message=error_msg,
+                        service="juhe"
+                    )
+                
+                # 检查旧版API的resultcode (200表示成功)
+                if result_code is not None and result_code != "200":
+                    error_msg = data.get("reason", "未知错误")
+                    logger.error(f"聚合数据API错误 (resultcode={result_code}): {error_msg}")
+                    raise JuheAPIError(
+                        error_code=int(result_code) if result_code.isdigit() else -1,
                         message=error_msg,
                         service="juhe"
                     )

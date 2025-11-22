@@ -807,14 +807,16 @@
               <div class="header-left">
                 <el-icon class="header-icon"><Collection /></el-icon>
                 <span class="header-title">内容模板库</span>
-                <el-tag size="small" type="info" effect="plain">快速开始创作</el-tag>
+                <el-tag size="small" type="info" effect="plain"
+                  >快速开始创作</el-tag
+                >
               </div>
               <el-button
                 type="info"
                 text
                 circle
-                @click="close"
                 class="close-btn"
+                @click="close"
               >
                 <el-icon :size="20"><Close /></el-icon>
               </el-button>
@@ -841,14 +843,16 @@
               <div class="header-left">
                 <el-icon class="header-icon"><DocumentAdd /></el-icon>
                 <span class="header-title">创建内容模板</span>
-                <el-tag size="small" type="success" effect="plain">自定义模板</el-tag>
+                <el-tag size="small" type="success" effect="plain"
+                  >自定义模板</el-tag
+                >
               </div>
               <el-button
                 type="info"
                 text
                 circle
-                @click="close"
                 class="close-btn"
+                @click="close"
               >
                 <el-icon :size="20"><Close /></el-icon>
               </el-button>
@@ -953,10 +957,10 @@
                 <p class="subtitle">发现热门主题，激发创作灵感</p>
               </div>
             </div>
-            <button 
+            <button
               class="close-btn"
-              @click.stop="toggleRecommendationDrawer"
               aria-label="关闭"
+              @click.stop="toggleRecommendationDrawer"
             >
               <el-icon><Close /></el-icon>
             </button>
@@ -1062,9 +1066,9 @@ const toggleRecommendationDrawer = () => {
 
 // 滚动到历史记录
 const scrollToHistory = () => {
-  const historyElement = document.querySelector('.generation-history');
+  const historyElement = document.querySelector(".generation-history");
   if (historyElement) {
-    historyElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    historyElement.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 };
 
@@ -2000,26 +2004,26 @@ onBeforeUnmount(() => {
   availableDataSources.value = [];
   generatedContent.value = null;
   selectedContent.value = null;
-  
+
   // Clear form data
-  Object.keys(generateForm).forEach(key => {
+  Object.keys(generateForm).forEach((key) => {
     if (Array.isArray(generateForm[key])) {
       generateForm[key] = [];
-    } else if (typeof generateForm[key] === 'boolean') {
+    } else if (typeof generateForm[key] === "boolean") {
       generateForm[key] = false;
-    } else if (typeof generateForm[key] === 'number') {
+    } else if (typeof generateForm[key] === "number") {
       generateForm[key] = 0;
     } else {
-      generateForm[key] = '';
+      generateForm[key] = "";
     }
   });
-  
+
   // Reset flags
   generating.value = false;
   optimizing.value = false;
   dataSourceLoading.value = false;
   historyLoading.value = false;
-  
+
   // Close dialogs
   templateLibraryVisible.value = false;
   templateEditorVisible.value = false;
@@ -4428,7 +4432,7 @@ body.dark-mode .ai-generation .el-table td {
 }
 
 .drawer-panel .drawer-body :deep(.topic-item::before) {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -4545,29 +4549,29 @@ body.dark-mode .ai-generation .el-table td {
     border-radius: 40px 0 0 40px;
     border-right: none;
   }
-  
+
   .floating-toolbar .toolbar-button {
     width: 40px;
     height: 40px;
   }
-  
+
   .floating-toolbar .toolbar-button .el-icon {
     font-size: 18px;
   }
-  
+
   .drawer-panel .drawer-content {
     width: 100%;
     max-width: 100vw;
   }
-  
+
   .drawer-panel .drawer-header {
     padding: 16px;
   }
-  
+
   .drawer-panel .drawer-header h3 {
     font-size: 16px;
   }
-  
+
   .drawer-panel .drawer-body {
     padding: 16px;
   }

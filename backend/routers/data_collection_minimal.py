@@ -16,7 +16,12 @@ router = APIRouter()
 # 模块级别的数据存储（内存中）
 _mock_data_store = {
     "deleted_ids": set(),  # 跟踪已删除的ID
-    "collected_items": []  # 存储采集的数据
+    "collected_items": [],  # 存储采集的数据
+    "crawler_status": {  # 存储爬虫启用/禁用状态
+        "weibo": True,
+        "zhihu": True,
+        "douyin": False
+    }
 }
 
 def get_active_items(all_items: List[dict]) -> List[dict]:
@@ -614,3 +619,137 @@ async def get_supported_platforms():
     except Exception as e:
         logger.error(f"获取支持平台失败: {str(e)}")
         raise HTTPException(status_code=500, detail="获取支持平台失败")
+
+@router.get("/crawler/statistics")
+async def get_crawler_statistics(
+    platform: Optional[str] = Query(None, description="平台名称，不指定则返回所有平台")
+):
+    """
+    获取爬虫统计信息
+    
+    - **platform**: 平台名称（可选），不指定则返回所有平台统计
+    """
+    try:
+        # 模拟爬虫统计数据 - 使用存储的状态
+        mock_stats = {
+            "weibo": {
+                "platform": "weibo",
+                "enabled": _mock_data_store["crawler_status"].get("weibo", True),
+                "total_requests": 150,
+                "successful_requests": 145,
+                "failed_requests": 5,
+                "success_rate": 96.67,
+                "total_items_collected": 1450,
+                "cache_hits": 45,
+                "cache_misses": 105,
+                "cache_hit_rate": 30.0,
+                "avg_response_time": 1.2,
+                "last_request_time": "2024-01-15 10:30:00",
+                "health_status": "healthy" if _mock_data_store["crawler_status"].get("weibo", True) else "disabled",
+                "last_success_time": "2024-01-15 10:30:00",
+                "last_failure_time": "2024-01-15 09:15:00"
+            },
+            "zhihu": {
+                "platform": "zhihu",
+                "enabled": _mock_data_store["crawler_status"].get("zhihu", True),
+                "total_requests": 120,
+                "successful_requests": 118,
+                "failed_requests": 2,
+                "success_rate": 98.33,
+                "total_items_collected": 1180,
+                "cache_hits": 38,
+                "cache_misses": 82,
+                "cache_hit_rate": 31.67,
+                "avg_response_time": 1.5,
+                "last_request_time": "2024-01-15 10:25:00",
+                "health_status": "healthy" if _mock_data_store["crawler_status"].get("zhihu", True) else "disabled",
+                "last_success_time": "2024-01-15 10:25:00",
+                "last_failure_time": "2024-01-15 08:45:00"
+            },
+            "douyin": {
+                "platform": "douyin",
+                "enabled": _mock_data_store["crawler_status"].get("douyin", False),
+                "total_requests": 80,
+                "successful_requests": 75,
+                "failed_requests": 5,
+                "success_rate": 93.75,
+                "total_items_collected": 750,
+                "cache_hits": 25,
+                "cache_misses": 55,
+                "cache_hit_rate": 31.25,
+                "avg_response_time": 2.1,
+                "last_request_time": "2024-01-15 09:00:00",
+                "health_status": "healthy" if _mock_data_store["crawler_status"].get("douyin", False) else "disabled",
+                "last_success_time": "2024-01-15 09:00:00",
+                "last_failure_time": "2024-01-15 08:30:00"
+            }
+        }
+        
+        if platform:
+            # 返回单个平台统计
+            if platform not in mock_stats:
+                raise HTTPException(status_code=404, detail=f"平台 {platform} 不存在")
+            
+            return {
+                "status": "success",
+                "data": mock_stats[platform]
+            }
+        else:
+            # 返回所有平台统计
+            return {
+                "status": "success",
+                "data": mock_stats
+            }
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取爬虫统计失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取爬虫统计失败: {str(e)}")
+
+@router.post("/crawler/enable/{platform}")
+async def enable_crawler(platform: str):
+    """
+    启用爬虫
+    
+    - **platform**: 平台名称
+    """
+    try:
+        logger.info(f"启用爬虫 - 平台: {platform}")
+        
+        # 更新爬虫状态
+        _mock_data_store["crawler_status"][platform] = True
+        logger.info(f"平台 {platform} 爬虫状态已更新为: 启用")
+        
+        return {
+            "status": "success",
+            "message": f"平台 {platform} 爬虫已启用"
+        }
+        
+    except Exception as e:
+        logger.error(f"启用爬虫失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/crawler/disable/{platform}")
+async def disable_crawler(platform: str):
+    """
+    禁用爬虫
+    
+    - **platform**: 平台名称
+    """
+    try:
+        logger.info(f"禁用爬虫 - 平台: {platform}")
+        
+        # 更新爬虫状态
+        _mock_data_store["crawler_status"][platform] = False
+        logger.info(f"平台 {platform} 爬虫状态已更新为: 禁用")
+        
+        return {
+            "status": "success",
+            "message": f"平台 {platform} 爬虫已禁用"
+        }
+        
+    except Exception as e:
+        logger.error(f"禁用爬虫失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))

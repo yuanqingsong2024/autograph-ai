@@ -1,10 +1,9 @@
 <template>
   <div class="template-library">
     <div class="library-content">
-
       <!-- 顶部操作栏 -->
       <div class="top-actions">
-        <el-button type="primary" @click="showCreateDialog" size="default">
+        <el-button type="primary" size="default" @click="showCreateDialog">
           <el-icon><Plus /></el-icon>
           创建模板
         </el-button>
@@ -361,7 +360,9 @@ const previewTemplate = async (template) => {
       throw new Error("模板详情数据为空");
     }
   } catch (error) {
-    handleApiError(error, `预览模板"${template.name || template.title}"`, () => previewTemplate(template));
+    handleApiError(error, `预览模板"${template.name || template.title}"`, () =>
+      previewTemplate(template),
+    );
   }
 };
 
@@ -407,13 +408,13 @@ onBeforeUnmount(() => {
     abortController.abort();
     abortController = null;
   }
-  
+
   // Clear search timer
   if (searchTimer) {
     clearTimeout(searchTimer);
     searchTimer = null;
   }
-  
+
   // Clear component references
   templates.value = [];
   categories.value = [];

@@ -303,8 +303,26 @@ class JinaReaderAdapter:
         try:
             # 使用一个简单的URL测试
             test_url = "https://example.com"
-            await self.extract_content(test_url)
-            return True
+            jina_url = f"{self.base_url}/{test_url}"
+            
+            async with self.session.get(jina_url) as response:
+                # 200: 成功
+                if response.status == 200:
+                    return True
+                # 402: 余额不足，但API密钥有效
+                elif response.status == 402:
+                    logger.warning("Jina Reader账户余额不足，但API密钥有效")
+                    return True  # 密钥有效，只是余额不足
+                # 401: 认证失败
+                elif response.status == 401:
+                    logger.error("Jina Reader API密钥无效")
+                    return False
+                # 其他错误
+                else:
+                    error_text = await response.text()
+                    logger.error(f"Jina Reader测试失败: {response.status} - {error_text}")
+                    return False
+                    
         except Exception as e:
             logger.error(f"Jina Reader连接测试失败: {str(e)}")
             return False

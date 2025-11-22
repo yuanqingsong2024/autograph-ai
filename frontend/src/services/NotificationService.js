@@ -63,9 +63,9 @@ class NotificationService {
           content: notification.content,
           type: notification.type,
           priority: notification.priority,
-          extra_data: notification.metadata
+          extra_data: notification.metadata,
         });
-        
+
         // 使用后端返回的ID替换临时ID
         if (response.data && response.data.id) {
           notification.id = response.data.id;

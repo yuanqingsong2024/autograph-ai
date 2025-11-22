@@ -27,8 +27,166 @@ from backend.models.schemas import (
     SystemConfigRequest, DatabaseStatsResponse
 )
 from backend.middleware.no_auth_middleware import get_current_user
+import aiohttp
+import asyncio
 
 router = APIRouter()
+
+# AI提供商连接测试函数
+async def test_ai_provider_connection(provider: str, api_key: str, base_url: str = "", model_type: str = "") -> dict:
+    """测试AI提供商连接"""
+    try:
+        timeout = aiohttp.ClientTimeout(total=10)  # 10秒超时
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            if provider == "openai":
+                return await test_openai_connection(session, api_key, base_url)
+            elif provider == "qwen":
+                return await test_qwen_connection(session, api_key)
+            elif provider == "wenxin":
+                return await test_wenxin_connection(session, api_key)
+            elif provider == "deepseek":
+                return await test_deepseek_connection(session, api_key)
+            elif provider == "zhipu":
+                return await test_zhipu_connection(session, api_key)
+            elif provider == "moonshot":
+                return await test_moonshot_connection(session, api_key)
+            else:
+                return {"success": False, "error": f"不支持的提供商: {provider}"}
+    except Exception as e:
+        return {"success": False, "error": f"连接测试异常: {str(e)}"}
+
+async def test_openai_connection(session: aiohttp.ClientSession, api_key: str, base_url: str = "") -> dict:
+    """测试OpenAI连接"""
+    try:
+        url = f"{base_url.rstrip('/')}/v1/models" if base_url else "https://api.openai.com/v1/models"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        async with session.get(url, headers=headers) as response:
+            if response.status == 200:
+                data = await response.json()
+                model_count = len(data.get("data", []))
+                return {"success": True, "details": f"获取到 {model_count} 个可用模型"}
+            elif response.status == 401:
+                return {"success": False, "error": "API密钥无效"}
+            else:
+                return {"success": False, "error": f"HTTP {response.status}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+async def test_qwen_connection(session: aiohttp.ClientSession, api_key: str) -> dict:
+    """测试通义千问连接"""
+    try:
+        url = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        data = {
+            "model": "qwen-turbo",
+            "input": {"messages": [{"role": "user", "content": "test"}]},
+            "parameters": {"max_tokens": 1}
+        }
+        async with session.post(url, headers=headers, json=data) as response:
+            if response.status == 200:
+                return {"success": True, "details": "API响应正常"}
+            elif response.status == 401:
+                return {"success": False, "error": "API密钥无效"}
+            elif response.status == 400:
+                result = await response.json()
+                if "InvalidApiKey" in str(result):
+                    return {"success": False, "error": "API密钥无效"}
+                return {"success": False, "error": f"请求参数错误: {result.get('message', '')}"}
+            else:
+                return {"success": False, "error": f"HTTP {response.status}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+async def test_wenxin_connection(session: aiohttp.ClientSession, api_key: str) -> dict:
+    """测试文心一言连接"""
+    try:
+        # 文心一言需要先获取access_token，这里简化测试
+        url = "https://aip.baidubce.com/oauth/2.0/token"
+        params = {
+            "grant_type": "client_credentials",
+            "client_id": api_key,
+            "client_secret": api_key  # 实际应该是secret_key
+        }
+        async with session.post(url, params=params) as response:
+            if response.status == 200:
+                data = await response.json()
+                if "access_token" in data:
+                    return {"success": True, "details": "API密钥验证成功"}
+                else:
+                    return {"success": False, "error": data.get("error_description", "认证失败")}
+            else:
+                return {"success": False, "error": f"HTTP {response.status}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+async def test_deepseek_connection(session: aiohttp.ClientSession, api_key: str) -> dict:
+    """测试DeepSeek连接"""
+    try:
+        url = "https://api.deepseek.com/v1/models"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        async with session.get(url, headers=headers) as response:
+            if response.status == 200:
+                data = await response.json()
+                model_count = len(data.get("data", []))
+                return {"success": True, "details": f"获取到 {model_count} 个可用模型"}
+            elif response.status == 401:
+                return {"success": False, "error": "API密钥无效"}
+            else:
+                return {"success": False, "error": f"HTTP {response.status}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+async def test_zhipu_connection(session: aiohttp.ClientSession, api_key: str) -> dict:
+    """测试智谱AI连接"""
+    try:
+        url = "https://open.bigmodel.cn/api/paas/v4/models"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        async with session.get(url, headers=headers) as response:
+            if response.status == 200:
+                data = await response.json()
+                if data.get("success"):
+                    model_count = len(data.get("data", []))
+                    return {"success": True, "details": f"获取到 {model_count} 个可用模型"}
+                else:
+                    return {"success": False, "error": data.get("msg", "未知错误")}
+            elif response.status == 401:
+                return {"success": False, "error": "API密钥无效"}
+            else:
+                return {"success": False, "error": f"HTTP {response.status}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+async def test_moonshot_connection(session: aiohttp.ClientSession, api_key: str) -> dict:
+    """测试月之暗面连接"""
+    try:
+        url = "https://api.moonshot.cn/v1/models"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        async with session.get(url, headers=headers) as response:
+            if response.status == 200:
+                data = await response.json()
+                model_count = len(data.get("data", []))
+                return {"success": True, "details": f"获取到 {model_count} 个可用模型"}
+            elif response.status == 401:
+                return {"success": False, "error": "API密钥无效"}
+            else:
+                return {"success": False, "error": f"HTTP {response.status}"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
 
 @router.get("/health", response_model=BaseResponse)
 async def health_check():
@@ -461,14 +619,12 @@ async def get_config_overview(current_user: dict = Depends(get_current_user)):
                 ai_config = json.loads(ai_result[0]['config_value'])
                 if ai_config.get('models') and isinstance(ai_config['models'], list):
                     ai_models_count = len(ai_config['models'])
-                    enabled_ai_models_count = len([m for m in ai_config['models'] if m.get('enabled', True)])
+                    # 使用is_enabled字段，与前端保持一致
+                    enabled_ai_models_count = len([m for m in ai_config['models'] if m.get('is_enabled', True)])
             except:
                 pass
         
-        # 如果没有AI模型配置，默认有1个
-        if ai_models_count == 0:
-            ai_models_count = 1
-            enabled_ai_models_count = 1
+        # 不再设置默认值,显示实际数量
         
         # 获取平台配置数量 - 从数据库实时查询
         platform_query = """
@@ -806,30 +962,68 @@ async def save_ai_models(
     config_data: Dict[str, Any],
     current_user: dict = Depends(get_current_user)
 ):
-    """保存AI模型配置"""
+    """保存AI模型配置（创建或更新单个模型）"""
     try:
         print(f"=== 保存AI模型配置 ===")
         print(f"配置数据: {config_data}")
         
-        # 将配置保存到数据库
-        config_value_json = json.dumps(config_data, ensure_ascii=False)
+        # 先获取现有的模型列表
+        query = """
+        SELECT config_value FROM user_configs 
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        
+        # 解析现有配置
+        if result and result[0]['config_value']:
+            models_config = json.loads(result[0]['config_value'])
+            if not isinstance(models_config, dict) or 'models' not in models_config:
+                # 如果现有数据格式不对，重新初始化
+                models_config = {"models": [], "default_model_id": None}
+        else:
+            models_config = {"models": [], "default_model_id": None}
+        
+        # 检查是创建还是更新
+        model_name = config_data.get('model_name')
+        existing_model_index = None
+        
+        for i, model in enumerate(models_config['models']):
+            if model.get('model_name') == model_name:
+                existing_model_index = i
+                break
+        
+        if existing_model_index is not None:
+            # 更新现有模型
+            models_config['models'][existing_model_index] = config_data
+        else:
+            # 添加新模型
+            models_config['models'].append(config_data)
+        
+        # 如果这是默认模型，更新default_model_id
+        if config_data.get('is_default'):
+            # 取消其他模型的默认状态
+            for model in models_config['models']:
+                if model.get('model_name') != model_name:
+                    model['is_default'] = False
+            models_config['default_model_id'] = model_name
+        
+        # 保存到数据库
+        config_value_json = json.dumps(models_config, ensure_ascii=False)
         
         # 检查配置是否已存在
         check_query = """
         SELECT id FROM user_configs 
         WHERE config_key = 'ai_models' AND user_id = ?
         """
+        check_result = db_manager.execute_query(check_query, [current_user["id"]])
         
-        result = db_manager.execute_query(check_query, [current_user["id"]])
-        
-        if result:
+        if check_result:
             # 更新现有配置
             update_query = """
             UPDATE user_configs 
             SET config_value = ?, updated_at = datetime('now')
             WHERE config_key = 'ai_models' AND user_id = ?
             """
-            
             db_manager.execute_update(update_query, [
                 config_value_json,
                 current_user["id"]
@@ -840,7 +1034,6 @@ async def save_ai_models(
             INSERT INTO user_configs (config_key, config_value, user_id, category, created_at, updated_at)
             VALUES (?, ?, ?, 'ai', datetime('now'), datetime('now'))
             """
-            
             db_manager.execute_update(insert_query, [
                 'ai_models',
                 config_value_json,
@@ -849,7 +1042,7 @@ async def save_ai_models(
         
         return BaseResponse(
             message="AI模型配置保存成功",
-            data={"success": True},
+            data={"success": True, "model": config_data},
             success=True
         )
         
@@ -857,12 +1050,305 @@ async def save_ai_models(
         print(f"保存AI模型配置异常: {e}")
         raise HTTPException(status_code=500, detail=f"保存AI模型配置失败: {str(e)}")
 
+@router.put("/ai/models/{model_name}")
+async def update_ai_model(
+    model_name: str,
+    config_data: Dict[str, Any],
+    current_user: dict = Depends(get_current_user)
+):
+    """更新AI模型配置"""
+    try:
+        print(f"=== 更新AI模型配置: {model_name} ===")
+        
+        # 获取现有的模型列表
+        query = """
+        SELECT config_value FROM user_configs 
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        
+        if not result or not result[0]['config_value']:
+            raise HTTPException(status_code=404, detail="模型配置不存在")
+        
+        models_config = json.loads(result[0]['config_value'])
+        if not isinstance(models_config, dict) or 'models' not in models_config:
+            raise HTTPException(status_code=500, detail="模型配置格式错误")
+        
+        # 查找并更新模型
+        model_found = False
+        for i, model in enumerate(models_config['models']):
+            if model.get('model_name') == model_name:
+                # 合并更新数据（保留未提供的字段）
+                models_config['models'][i].update(config_data)
+                model_found = True
+                
+                # 如果设置为默认，取消其他模型的默认状态
+                if config_data.get('is_default'):
+                    for j, m in enumerate(models_config['models']):
+                        if j != i:
+                            m['is_default'] = False
+                    models_config['default_model_id'] = model_name
+                break
+        
+        if not model_found:
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
+        
+        # 保存到数据库
+        config_value_json = json.dumps(models_config, ensure_ascii=False)
+        update_query = """
+        UPDATE user_configs 
+        SET config_value = ?, updated_at = datetime('now')
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        db_manager.execute_update(update_query, [config_value_json, current_user["id"]])
+        
+        return BaseResponse(
+            message="AI模型配置更新成功",
+            data={"success": True},
+            success=True
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"更新AI模型配置异常: {e}")
+        raise HTTPException(status_code=500, detail=f"更新AI模型配置失败: {str(e)}")
+
+@router.delete("/ai/models/{model_name}")
+async def delete_ai_model(
+    model_name: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """删除AI模型配置"""
+    try:
+        print(f"=== 删除AI模型配置: {model_name} ===")
+        
+        # 获取现有的模型列表
+        query = """
+        SELECT config_value FROM user_configs 
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        
+        if not result or not result[0]['config_value']:
+            raise HTTPException(status_code=404, detail="模型配置不存在")
+        
+        models_config = json.loads(result[0]['config_value'])
+        if not isinstance(models_config, dict) or 'models' not in models_config:
+            raise HTTPException(status_code=500, detail="模型配置格式错误")
+        
+        # 查找并删除模型
+        model_found = False
+        is_default = False
+        for i, model in enumerate(models_config['models']):
+            if model.get('model_name') == model_name:
+                is_default = model.get('is_default', False)
+                if is_default:
+                    raise HTTPException(
+                        status_code=400, 
+                        detail="无法删除默认模型，请先设置其他模型为默认"
+                    )
+                models_config['models'].pop(i)
+                model_found = True
+                break
+        
+        if not model_found:
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
+        
+        # 保存到数据库
+        config_value_json = json.dumps(models_config, ensure_ascii=False)
+        update_query = """
+        UPDATE user_configs 
+        SET config_value = ?, updated_at = datetime('now')
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        db_manager.execute_update(update_query, [config_value_json, current_user["id"]])
+        
+        return BaseResponse(
+            message="AI模型配置删除成功",
+            data={"success": True},
+            success=True
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"删除AI模型配置异常: {e}")
+        raise HTTPException(status_code=500, detail=f"删除AI模型配置失败: {str(e)}")
+
+@router.post("/ai/models/{model_name}/set-default")
+async def set_default_ai_model(
+    model_name: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """设置默认AI模型"""
+    try:
+        print(f"=== 设置默认AI模型: {model_name} ===")
+        
+        # 获取现有的模型列表
+        query = """
+        SELECT config_value FROM user_configs 
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        
+        if not result or not result[0]['config_value']:
+            raise HTTPException(status_code=404, detail="模型配置不存在")
+        
+        models_config = json.loads(result[0]['config_value'])
+        if not isinstance(models_config, dict) or 'models' not in models_config:
+            raise HTTPException(status_code=500, detail="模型配置格式错误")
+        
+        # 查找模型并设置为默认
+        model_found = False
+        for model in models_config['models']:
+            if model.get('model_name') == model_name:
+                model['is_default'] = True
+                model_found = True
+            else:
+                model['is_default'] = False
+        
+        if not model_found:
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
+        
+        models_config['default_model_id'] = model_name
+        
+        # 保存到数据库
+        config_value_json = json.dumps(models_config, ensure_ascii=False)
+        update_query = """
+        UPDATE user_configs 
+        SET config_value = ?, updated_at = datetime('now')
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        db_manager.execute_update(update_query, [config_value_json, current_user["id"]])
+        
+        return BaseResponse(
+            message="默认模型设置成功",
+            data={"success": True, "default_model": model_name},
+            success=True
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"设置默认AI模型异常: {e}")
+        raise HTTPException(status_code=500, detail=f"设置默认AI模型失败: {str(e)}")
+
+@router.post("/ai/models/{model_name}/test")
+async def test_ai_model_by_name(
+    model_name: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """测试指定AI模型连接"""
+    try:
+        print(f"=== 测试AI模型连接: {model_name} ===")
+        
+        # 获取模型配置
+        query = """
+        SELECT config_value FROM user_configs 
+        WHERE config_key = 'ai_models' AND user_id = ?
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        
+        if not result or not result[0]['config_value']:
+            raise HTTPException(status_code=404, detail="模型配置不存在")
+        
+        models_config = json.loads(result[0]['config_value'])
+        if not isinstance(models_config, dict) or 'models' not in models_config:
+            raise HTTPException(status_code=500, detail="模型配置格式错误")
+        
+        # 查找模型
+        model_config = None
+        for model in models_config['models']:
+            if model.get('model_name') == model_name:
+                model_config = model
+                break
+        
+        if not model_config:
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
+        
+        # 真实测试AI模型连接
+        import time
+        start_time = time.time()
+        
+        try:
+            provider = model_config.get('provider', '').lower()
+            api_key = model_config.get('api_key', '')
+            base_url = model_config.get('api_endpoint', '')
+            model_type = model_config.get('model_type', '')
+            
+            if not api_key:
+                return BaseResponse(
+                    message="测试失败：API密钥为空",
+                    data={
+                        "is_available": False,
+                        "model_name": model_name,
+                        "response_time": 0,
+                        "message": "请先配置API密钥"
+                    },
+                    success=False
+                )
+            
+            # 根据不同提供商进行真实API测试
+            test_result = await test_ai_provider_connection(provider, api_key, base_url, model_type)
+            response_time = time.time() - start_time
+            
+            if test_result["success"]:
+                return BaseResponse(
+                    message="连接测试成功",
+                    data={
+                        "is_available": True,
+                        "model_name": model_name,
+                        "response_time": round(response_time, 3),
+                        "message": f"{provider.upper()} API 连接正常，{test_result.get('details', '')}"
+                    },
+                    success=True
+                )
+            else:
+                return BaseResponse(
+                    message="连接测试失败",
+                    data={
+                        "is_available": False,
+                        "model_name": model_name,
+                        "response_time": round(response_time, 3),
+                        "message": f"连接失败: {test_result.get('error', '未知错误')}"
+                    },
+                    success=False
+                )
+        except Exception as e:
+            response_time = time.time() - start_time
+            return BaseResponse(
+                message="测试连接时发生错误",
+                data={
+                    "is_available": False,
+                    "model_name": model_name,
+                    "response_time": round(response_time, 3),
+                    "message": f"测试异常: {str(e)}"
+                },
+                success=False
+            )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"测试AI模型连接异常: {e}")
+        return BaseResponse(
+            message="测试连接时发生错误",
+            data={
+                "is_available": False,
+                "model_name": model_name,
+                "response_time": 0,
+                "message": f"测试失败: {str(e)}"
+            },
+            success=False
+        )
+
 @router.post("/ai/models/test")
 async def test_ai_model(
     model_config: Dict[str, Any],
     current_user: dict = Depends(get_current_user)
 ):
-    """测试AI模型连接"""
+    """测试AI模型连接（使用配置数据）"""
     try:
         print(f"=== 测试AI模型连接 ===")
         print(f"模型配置: {model_config}")
@@ -870,6 +1356,8 @@ async def test_ai_model(
         provider = model_config.get("provider", "")
         api_key = model_config.get("api_key", "")
         model_name = model_config.get("model_name", "")
+        base_url = model_config.get("api_endpoint", "")
+        model_type = model_config.get("model_type", "")
         
         if not provider or not api_key or not model_name:
             return BaseResponse(
@@ -881,36 +1369,44 @@ async def test_ai_model(
                 success=False
             )
         
-        # 模拟测试逻辑（实际项目中应该调用真实的API）
+        # 真实测试AI模型连接
         import time
-        import random
+        start_time = time.time()
         
-        # 模拟网络延迟
-        time.sleep(0.5)
-        
-        # 模拟测试结果
-        success_rate = 0.8  # 80%的成功率
-        is_success = random.random() < success_rate
-        
-        if is_success:
-            response_time = f"{random.randint(200, 800)}ms"
+        try:
+            # 根据不同提供商进行真实API测试
+            test_result = await test_ai_provider_connection(provider.lower(), api_key, base_url, model_type)
+            response_time = time.time() - start_time
+            
+            if test_result["success"]:
+                return BaseResponse(
+                    message="连接测试成功",
+                    data={
+                        "status": "success",
+                        "message": f"{provider} {model_name} 连接正常",
+                        "response_time": f"{int(response_time * 1000)}ms",
+                        "model_info": f"{provider} {model_name}",
+                        "details": test_result.get('details', '')
+                    },
+                    success=True
+                )
+            else:
+                return BaseResponse(
+                    message="连接测试失败",
+                    data={
+                        "status": "error",
+                        "message": f"连接失败: {test_result.get('error', '未知错误')}"
+                    },
+                    success=False
+                )
+        except Exception as e:
+            response_time = time.time() - start_time
             return BaseResponse(
-                message="连接测试成功",
-                data={
-                    "status": "success",
-                    "message": f"{provider} {model_name} 连接正常",
-                    "response_time": response_time,
-                    "model_info": f"{provider} {model_name}",
-                    "token_usage": f"测试消耗 {random.randint(10, 50)} tokens"
-                },
-                success=True
-            )
-        else:
-            return BaseResponse(
-                message="连接测试失败",
+                message="测试连接时发生错误",
                 data={
                     "status": "error",
-                    "message": f"无法连接到 {provider} API，请检查API密钥和网络连接"
+                    "message": f"测试异常: {str(e)}",
+                    "response_time": f"{int(response_time * 1000)}ms"
                 },
                 success=False
             )

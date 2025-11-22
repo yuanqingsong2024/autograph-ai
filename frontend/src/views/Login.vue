@@ -359,19 +359,15 @@ const handleLogin = async () => {
       rememberMe: loginForm.rememberMe,
     });
 
-    console.log("登录成功，准备跳转");
-
     // 显示成功消息
     message.success("登录成功！");
 
     await nextTick();
 
     const redirect = router.currentRoute.value.query.redirect || "/dashboard";
-    console.log("跳转目标:", redirect);
 
     // 使用 router.push 而不是 window.location.href
     await router.push(redirect);
-    console.log("跳转完成");
   } catch (error) {
     console.error("登录错误:", error);
     let errorMessage = "登录失败，请重试";
@@ -441,13 +437,7 @@ const handleRegister = async () => {
       confirm_password: registerForm.confirmPassword,
     };
 
-    console.log("=== 注册请求开始 ===");
-    console.log("请求数据:", requestData);
-    console.log("请求URL:", apiConfig.auth.register);
-
     const response = await axios.post(apiConfig.auth.register, requestData);
-
-    console.log("注册成功响应:", response.data);
     ElMessage.success("注册成功，请登录");
 
     registerVisible.value = false;
@@ -523,14 +513,6 @@ onMounted(async () => {
 
   // 使用 Web Animations API 启动动画
   initLoginAnimations();
-
-  // 在开发环境下延迟调试动画，确保DOM已渲染
-  if (import.meta.env.DEV) {
-    setTimeout(() => {
-      console.log("开始调试登录页面动画...");
-      debugAnimations();
-    }, 2000);
-  }
 });
 </script>
 
@@ -554,6 +536,7 @@ onMounted(async () => {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   display: flex;
   overflow: hidden;
+  margin-top: 40px;
 }
 
 /* 左侧品牌展示区域 */
@@ -913,7 +896,7 @@ onMounted(async () => {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.4);
-  box-shadow: 
+  box-shadow:
     0 10px 30px rgba(0, 0, 0, 0.2),
     0 0 20px rgba(255, 255, 255, 0.3),
     inset 0 0 20px rgba(255, 255, 255, 0.1);
@@ -1176,33 +1159,40 @@ onMounted(async () => {
   left: 0;
   right: 0;
   width: 100%;
-  z-index: 9999;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  height: 40px;
-  padding: 0 12px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  height: 32px;
+  padding: 0 8px;
+  background: transparent;
+  pointer-events: none;
 }
 
 .window-controls {
   -webkit-app-region: no-drag;
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  pointer-events: auto;
 }
 
 .window-control-btn {
-  width: 35px;
-  height: 35px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(102, 126, 234, 0.9);
   color: white;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: all 0.3s ease;
   border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(10px);
+}
+
+.window-control-btn :deep(.el-icon) {
+  font-size: 14px;
 }
 
 .window-control-btn:hover {

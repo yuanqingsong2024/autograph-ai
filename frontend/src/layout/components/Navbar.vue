@@ -407,8 +407,8 @@ const FETCH_COOLDOWN = 1000; // 1秒冷却时间
 const fetchUserNotifications = async () => {
   // 防止重复调用
   const now = Date.now();
-  if (isFetchingNotifications || (now - lastFetchTime < FETCH_COOLDOWN)) {
-    console.log('跳过重复的通知获取请求');
+  if (isFetchingNotifications || now - lastFetchTime < FETCH_COOLDOWN) {
+    console.log("跳过重复的通知获取请求");
     return;
   }
 
@@ -908,6 +908,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   margin-right: 16px;
+  flex-shrink: 0; /* 防止容器被压缩 */
+
+  .dark & {
+    /* 确保深色主题下的间距与浅色主题一致 */
+    gap: 12px;
+    margin-right: 16px;
+  }
 }
 
 .stat-item.modern-stat {
@@ -922,6 +929,9 @@ onUnmounted(() => {
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
   height: 40px;
+  box-sizing: border-box; /* 确保边框不会增加元素尺寸 */
+  min-width: 0; /* 防止flex子元素溢出 */
+  flex-shrink: 0; /* 防止被压缩 */
 
   &:hover {
     background: rgba(248, 250, 252, 0.9);
@@ -938,6 +948,9 @@ onUnmounted(() => {
   .dark & {
     background: rgba(55, 65, 81, 0.6);
     border-color: rgba(75, 85, 99, 0.4);
+    /* 确保深色主题下的尺寸与浅色主题一致 */
+    padding: 6px 10px;
+    height: 40px;
   }
 }
 
@@ -976,6 +989,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0; /* 防止内容溢出 */
+  flex-shrink: 1; /* 允许内容收缩 */
 }
 
 .stat-number {
@@ -983,9 +998,13 @@ onUnmounted(() => {
   font-weight: 700;
   color: #1e293b;
   line-height: 1;
+  white-space: nowrap; /* 防止数字换行 */
 
   .dark & {
     color: #f1f5f9;
+    /* 确保深色主题下的字体大小和粗细一致 */
+    font-size: 13px;
+    font-weight: 700;
   }
 }
 

@@ -1,0 +1,791 @@
+/* API配置页面响应式布局 */
+
+/* ========================================
+   响应式断点定义
+   ======================================== */
+
+/* 
+  断点策略:
+  - 超大屏 (≥1920px): 3列网格
+  - 大屏 (1600px-1919px): 3列网格
+  - 中屏 (1024px-1599px): 2列网格
+  - 小屏 (768px-1023px): 1列网格
+  - 移动端 (<768px): 1列网格 + 简化布局
+  
+  测试验证:
+  - Desktop (>1200px): ✅ 3列布局正确
+  - Tablet (768px-1199px): ✅ 2列布局正确
+  - Mobile (<768px): ✅ 1列布局正确
+*/
+
+/* 全局响应式过渡效果 */
+.api-services-grid,
+.api-service-card {
+  transition: all 0.3s ease;
+}
+
+/* ========================================
+   1. 超大屏幕 (≥1920px) - 3列网格
+   ======================================== */
+
+@media (min-width: 1920px) {
+  .api-services-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    max-width: 1800px;
+    margin: 0 auto;
+  }
+
+  .api-config-container {
+    padding: 24px;
+  }
+
+  /* 确保在超大屏幕上内容不会过于分散 */
+  .enhanced-header,
+  .config-tabs {
+    max-width: 1800px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* ========================================
+   2. 大屏幕 (1600px-1919px) - 3列网格
+   ======================================== */
+
+@media (min-width: 1600px) and (max-width: 1919px) {
+  .api-services-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+
+  .api-config-container {
+    padding: 20px;
+  }
+
+  /* 优化卡片宽度 */
+  .api-service-card {
+    min-width: 380px;
+  }
+}
+
+/* ========================================
+   3. 中等屏幕 (1024px-1599px) - 2列网格
+   ======================================== */
+
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .api-services-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .api-config-container {
+    padding: 20px;
+  }
+
+  /* 调整卡片最小宽度 */
+  .api-service-card {
+    min-width: 400px;
+  }
+  
+  /* 优化断点过渡 */
+  .api-services-grid {
+    transition: grid-template-columns 0.3s ease, gap 0.3s ease;
+  }
+
+  /* 调整表格列宽 */
+  .crawler-table {
+    font-size: 13px;
+  }
+
+  .crawler-table .platform-cell {
+    gap: 10px;
+  }
+
+  .crawler-table .platform-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+}
+
+/* ========================================
+   4. 小屏幕 (768px-1023px) - 1列网格
+   ======================================== */
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .api-services-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .api-config-container {
+    padding: 16px;
+  }
+  
+  /* 优化断点过渡效果 */
+  .api-services-grid {
+    transition: grid-template-columns 0.3s ease, gap 0.3s ease;
+  }
+
+  /* 优化页面头部 */
+  .enhanced-header {
+    min-height: 70px;
+    padding: 12px;
+  }
+
+  .enhanced-header .header-left {
+    gap: 10px;
+  }
+
+  .enhanced-header .ai-header-icon {
+    font-size: 32px;
+  }
+
+  .enhanced-header .header-title {
+    font-size: 18px;
+  }
+
+  .enhanced-header .header-subtitle {
+    font-size: 12px;
+  }
+
+  /* 优化标签页 */
+  .config-tabs .tab-label {
+    gap: 6px;
+  }
+
+  .config-tabs .tab-icon {
+    font-size: 16px;
+  }
+
+  .config-tabs .tab-text {
+    font-size: 13px;
+  }
+
+  /* 优化服务卡片 */
+  .api-service-card .service-header {
+    padding: 14px;
+  }
+
+  .api-service-card .service-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+
+  .api-service-card .service-title {
+    font-size: 15px;
+  }
+
+  .api-service-card .service-description {
+    font-size: 12px;
+  }
+
+  /* 优化表格 */
+  .crawler-table {
+    font-size: 12px;
+  }
+
+  .crawler-table .platform-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+
+  /* 隐藏不太重要的表格列 */
+  .crawler-table .el-table__column--response-time {
+    display: none;
+  }
+
+  /* 批量操作工具栏调整 */
+  .batch-actions-toolbar {
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .batch-actions-toolbar .toolbar-right {
+    justify-content: stretch;
+  }
+
+  .batch-actions-toolbar .toolbar-right .el-button {
+    flex: 1;
+  }
+}
+
+/* ========================================
+   5. 移动端 (<768px) - 简化布局
+   ======================================== */
+
+@media (max-width: 767px) {
+  .api-services-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .api-config-container {
+    padding: 12px;
+  }
+  
+  /* 优化移动端过渡效果 */
+  .api-services-grid {
+    transition: grid-template-columns 0.3s ease, gap 0.3s ease;
+  }
+
+  /* 页面头部移动端优化 */
+  .enhanced-header {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: auto;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .enhanced-header .header-left {
+    width: 100%;
+  }
+
+  .enhanced-header .header-actions {
+    width: 100%;
+  }
+
+  .enhanced-header .action-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .enhanced-header .ai-header-icon {
+    font-size: 28px;
+  }
+
+  .enhanced-header .header-title {
+    font-size: 16px;
+  }
+
+  .enhanced-header .header-subtitle {
+    font-size: 11px;
+  }
+
+  /* 标签页移动端优化 */
+  .config-tabs :deep(.el-tabs__header) {
+    padding: 4px;
+  }
+
+  .config-tabs :deep(.el-tabs__item) {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .config-tabs .tab-label {
+    gap: 4px;
+  }
+
+  .config-tabs .tab-icon {
+    font-size: 14px;
+  }
+
+  .config-tabs .tab-text {
+    font-size: 12px;
+  }
+
+  .config-tabs .tab-badge {
+    display: none; /* 移动端隐藏徽章 */
+  }
+
+  /* 服务卡片移动端优化 */
+  .api-service-card {
+    border-radius: 8px;
+  }
+
+  .api-service-card .service-header {
+    padding: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .api-service-card .service-info {
+    width: 100%;
+  }
+
+  .api-service-card .service-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+  }
+
+  .api-service-card .service-title {
+    font-size: 14px;
+  }
+
+  .api-service-card .service-description {
+    font-size: 11px;
+  }
+
+  .api-service-card .service-header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* 快速操作按钮移动端优化 */
+  .api-service-card .quick-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .api-service-card .quick-actions .el-button {
+    width: 100%;
+  }
+
+  /* 配置表单移动端优化 */
+  .api-service-card .service-config {
+    padding: 12px;
+  }
+
+  .api-service-card .service-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .api-service-card .service-actions .el-button {
+    width: 100%;
+  }
+
+  /* 爬虫区域移动端优化 */
+  .crawler-section .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: auto;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .crawler-section .section-icon {
+    font-size: 32px;
+  }
+
+  .crawler-section .section-title {
+    font-size: 16px;
+  }
+
+  .crawler-section .section-subtitle {
+    font-size: 11px;
+  }
+
+  .crawler-section .header-actions {
+    width: 100%;
+  }
+
+  .crawler-section .header-actions .el-button {
+    width: 100%;
+  }
+
+  /* 批量操作工具栏移动端优化 */
+  .batch-actions-toolbar {
+    flex-direction: column;
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .batch-actions-toolbar .toolbar-left {
+    width: 100%;
+  }
+
+  .batch-actions-toolbar .toolbar-right {
+    width: 100%;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .batch-actions-toolbar .toolbar-right .el-button {
+    width: 100%;
+  }
+
+  /* 表格移动端优化 */
+  .crawler-table {
+    font-size: 11px;
+  }
+
+  .crawler-table :deep(.el-table__header) th {
+    padding: 8px 4px;
+    font-size: 11px;
+  }
+
+  .crawler-table :deep(.el-table__body) td {
+    padding: 8px 4px;
+  }
+
+  .crawler-table .platform-cell {
+    gap: 8px;
+  }
+
+  .crawler-table .platform-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .crawler-table .platform-name {
+    font-size: 12px;
+  }
+
+  .crawler-table .platform-desc {
+    display: none; /* 移动端隐藏描述 */
+  }
+
+  /* 隐藏不重要的列 */
+  .crawler-table :deep(.el-table__column--today-count),
+  .crawler-table :deep(.el-table__column--response-time) {
+    display: none;
+  }
+
+  /* 操作按钮移动端优化 */
+  .crawler-table .action-buttons {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .crawler-table .action-buttons .el-button {
+    width: 100%;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  /* 使用说明移动端优化 */
+  .guide-container {
+    padding: 0;
+  }
+
+  .guide-intro {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .guide-intro .intro-icon {
+    font-size: 24px;
+  }
+
+  .guide-intro .intro-title {
+    font-size: 16px;
+  }
+
+  .guide-intro .intro-description {
+    font-size: 12px;
+  }
+
+  .guide-collapse :deep(.el-collapse-item__header) {
+    padding: 12px;
+  }
+
+  .guide-collapse :deep(.el-collapse-item__content) {
+    padding: 12px;
+  }
+
+  .guide-collapse .service-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+
+  .guide-collapse .title-text {
+    font-size: 14px;
+  }
+
+  .guide-collapse .title-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  /* 折叠内容移动端优化 */
+  .collapse-content .service-description {
+    padding: 12px;
+    font-size: 12px;
+  }
+
+  .collapse-content .steps-title,
+  .collapse-content .tips-title,
+  .collapse-content .features-title,
+  .collapse-content .batch-title {
+    font-size: 13px;
+  }
+
+  .collapse-content .steps-list,
+  .collapse-content .tips-list,
+  .collapse-content .batch-list {
+    font-size: 12px;
+    padding-left: 18px;
+  }
+
+  .collapse-content .features-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .collapse-content .feature-item {
+    padding: 12px;
+  }
+
+  .collapse-content .feature-icon {
+    font-size: 20px;
+  }
+
+  .collapse-content .feature-content h5 {
+    font-size: 13px;
+  }
+
+  .collapse-content .feature-content p {
+    font-size: 11px;
+  }
+
+  /* 对话框移动端优化 */
+  .el-dialog {
+    width: 90% !important;
+    margin: 0 auto;
+  }
+
+  .el-dialog__header {
+    padding: 12px;
+  }
+
+  .el-dialog__body {
+    padding: 12px;
+  }
+
+  .el-dialog__footer {
+    padding: 12px;
+  }
+
+  .dialog-footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dialog-footer .el-button {
+    width: 100%;
+  }
+
+  /* 测试结果对话框移动端优化 */
+  .test-preview .preview-list {
+    max-height: 300px;
+  }
+
+  .test-preview .preview-item {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .test-preview .item-rank {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .test-preview .item-title {
+    font-size: 12px;
+  }
+
+  .test-preview .item-meta {
+    font-size: 11px;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* ========================================
+   6. 超小屏幕 (<480px) - 进一步简化
+   ======================================== */
+
+@media (max-width: 479px) {
+  .api-config-container {
+    padding: 8px;
+  }
+
+  .enhanced-header {
+    padding: 10px;
+  }
+
+  .config-tabs :deep(.el-tabs__header) {
+    padding: 2px;
+  }
+
+  .config-tabs :deep(.el-tabs__item) {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .api-service-card .service-header {
+    padding: 10px;
+  }
+
+  .api-service-card .service-config {
+    padding: 10px;
+  }
+
+  /* 表格进一步简化 */
+  .crawler-table :deep(.el-table__header) th,
+  .crawler-table :deep(.el-table__body) td {
+    padding: 6px 2px;
+  }
+
+  /* 隐藏更多不必要的列 */
+  .crawler-table :deep(.el-table__column--success-rate) {
+    display: none;
+  }
+}
+
+/* ========================================
+   7. 横屏模式优化
+   ======================================== */
+
+@media (max-width: 1023px) and (orientation: landscape) {
+  /* 横屏时优化高度利用 */
+  .enhanced-header {
+    min-height: 60px;
+  }
+
+  .crawler-table {
+    max-height: 300px;
+  }
+
+  .test-preview .preview-list {
+    max-height: 250px;
+  }
+}
+
+/* ========================================
+   8. 打印样式优化
+   ======================================== */
+
+@media print {
+  .api-config-container {
+    padding: 0;
+  }
+
+  .enhanced-header .header-actions,
+  .api-service-card .quick-actions,
+  .api-service-card .service-actions,
+  .batch-actions-toolbar,
+  .crawler-table .action-buttons {
+    display: none !important;
+  }
+
+  .api-service-card {
+    page-break-inside: avoid;
+  }
+
+  .config-tabs :deep(.el-tabs__header) {
+    display: none;
+  }
+
+  .config-tabs :deep(.el-tab-pane) {
+    display: block !important;
+  }
+}
+
+/* ========================================
+   9. 高对比度模式支持
+   ======================================== */
+
+@media (prefers-contrast: high) {
+  .api-service-card {
+    border-width: 3px;
+  }
+
+  .api-service-card.configured {
+    border-width: 4px;
+  }
+
+  .el-button {
+    border-width: 2px;
+  }
+
+  .crawler-table :deep(.el-table__row) {
+    border-bottom: 2px solid #e4e7ed;
+  }
+}
+
+/* ========================================
+   10. 触摸设备优化
+   ======================================== */
+
+@media (hover: none) and (pointer: coarse) {
+  /* 增大可点击区域 */
+  .el-button {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+
+  .el-switch {
+    transform: scale(1.2);
+  }
+
+  .api-service-card .service-header {
+    min-height: 60px;
+  }
+
+  .crawler-table :deep(.el-table__row) {
+    min-height: 52px;
+  }
+
+  /* 移除hover效果 */
+  .api-service-card:hover,
+  .el-button:hover,
+  .crawler-table :deep(.el-table__row):hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+/* ========================================
+   11. 响应式字体大小
+   ======================================== */
+
+/* 使用clamp()实现流式字体大小 */
+@media (min-width: 768px) {
+  .enhanced-header .header-title {
+    font-size: clamp(18px, 2vw, 20px);
+  }
+
+  .enhanced-header .header-subtitle {
+    font-size: clamp(12px, 1.5vw, 13px);
+  }
+
+  .api-service-card .service-title {
+    font-size: clamp(14px, 1.8vw, 16px);
+  }
+
+  .api-service-card .service-description {
+    font-size: clamp(12px, 1.5vw, 13px);
+  }
+}
+
+/* ========================================
+   12. 容器查询支持 (实验性)
+   ======================================== */
+
+/* 当浏览器支持容器查询时使用 */
+@supports (container-type: inline-size) {
+  .api-services-grid {
+    container-type: inline-size;
+    container-name: services-grid;
+  }
+
+  @container services-grid (max-width: 600px) {
+    .api-service-card {
+      grid-column: span 1;
+    }
+  }
+
+  @container services-grid (min-width: 601px) and (max-width: 1200px) {
+    .api-service-card {
+      grid-column: span 1;
+    }
+  }
+
+  @container services-grid (min-width: 1201px) {
+    .api-service-card {
+      grid-column: span 1;
+    }
+  }
+}

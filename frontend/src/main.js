@@ -62,5 +62,3 @@ setTimeout(() => {
     })
     .catch((err) => console.warn("Auth init failed:", err));
 }, 100);
-
-console.log("Autograph.ai v1.0.0 - Minimal Edition");

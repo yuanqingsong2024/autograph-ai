@@ -59,6 +59,7 @@ try:
     from routers import api_config
     from routers import cost_stats
     from routers import monitoring
+    from routers import crawler_monitoring
     from core.database_config import db_manager
     print("✅ 使用相对导入")
 except ImportError:
@@ -83,6 +84,7 @@ except ImportError:
     from backend.routers import api_config
     from backend.routers import cost_stats
     from backend.routers import monitoring
+    from backend.routers import crawler_monitoring
     from backend.core.database_config import db_manager
     print("✅ 使用绝对导入")
 
@@ -144,6 +146,7 @@ app.include_router(batch_operations.router, prefix="/api", tags=["批量操作"]
 app.include_router(api_config.router, prefix="/api/api-config", tags=["API配置"])
 app.include_router(cost_stats.router, prefix="/api/cost-stats", tags=["成本统计"])
 app.include_router(monitoring.router, tags=["系统监控"])  # 监控和健康检查
+app.include_router(crawler_monitoring.router, tags=["爬虫监控"])  # 爬虫监控和告警
 
 # 导入排序路由
 from routers import sort_order

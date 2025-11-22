@@ -55,6 +55,33 @@
   width: calc(100% - 40px);
 }
 
+/* ===== 内容发布页面布局修复 ===== */
+.publishing {
+  /* 确保没有额外的顶部padding */
+  padding: 0 !important;
+}
+
+/* 内容发布页面的卡片区域添加左右padding */
+.publishing > .el-card {
+  margin-left: 20px;
+  margin-right: 20px;
+  width: calc(100% - 40px);
+}
+
+/* 发布统计行需要额外考虑gutter的负边距 */
+.publishing > .stats-row {
+  margin-left: 20px !important;
+  margin-right: 20px !important;
+  width: calc(100% - 40px) !important;
+}
+
+/* 内容发布页面头部宽度调整 */
+.publishing .page-header-compact {
+  margin-left: 20px;
+  margin-right: 20px;
+  width: calc(100% - 40px);
+}
+
 /* ===== 响应式调整 ===== */
 @media (max-width: 767px) {
   /* Dashboard页面头部 */
@@ -75,6 +102,25 @@
   }
   
   .settings .page-header-compact {
+    margin-left: 16px;
+    margin-right: 16px;
+    width: calc(100% - 32px);
+  }
+  
+  /* 内容发布页面 */
+  .publishing > .el-card {
+    margin-left: 16px;
+    margin-right: 16px;
+    width: calc(100% - 32px);
+  }
+  
+  .publishing > .stats-row {
+    margin-left: 16px !important;
+    margin-right: 16px !important;
+    width: calc(100% - 32px) !important;
+  }
+  
+  .publishing .page-header-compact {
     margin-left: 16px;
     margin-right: 16px;
     width: calc(100% - 32px);
@@ -100,6 +146,25 @@
   }
   
   .settings .page-header-compact {
+    margin-left: 12px;
+    margin-right: 12px;
+    width: calc(100% - 24px);
+  }
+  
+  /* 内容发布页面 */
+  .publishing > .el-card {
+    margin-left: 12px;
+    margin-right: 12px;
+    width: calc(100% - 24px);
+  }
+  
+  .publishing > .stats-row {
+    margin-left: 12px !important;
+    margin-right: 12px !important;
+    width: calc(100% - 24px) !important;
+  }
+  
+  .publishing .page-header-compact {
     margin-left: 12px;
     margin-right: 12px;
     width: calc(100% - 24px);

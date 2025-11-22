@@ -1,0 +1,311 @@
+/**
+ * CSS Variables - Design Tokens
+ * 全局CSS变量系统 - 设计令牌
+ * 
+ * 这个文件定义了整个应用的设计系统变量
+ * 包括颜色、字体、间距、阴影、圆角、动画等
+ */
+
+:root {
+  /* ==================== 颜色系统 (Color System) ==================== */
+  
+  /* 主色调 (Primary Colors) */
+  --color-primary: #409eff;
+  --color-primary-light-1: #53a8ff;
+  --color-primary-light-2: #66b1ff;
+  --color-primary-light-3: #79bbff;
+  --color-primary-light-4: #8cc5ff;
+  --color-primary-light-5: #a0cfff;
+  --color-primary-light-6: #b3d8ff;
+  --color-primary-light-7: #c6e2ff;
+  --color-primary-light-8: #d9ecff;
+  --color-primary-light-9: #ecf5ff;
+  --color-primary-dark-1: #337ecc;
+  --color-primary-dark-2: #2d6eb3;
+  
+  /* 成功色 (Success Colors) */
+  --color-success: #67c23a;
+  --color-success-light: #85ce61;
+  --color-success-lighter: #b3e19d;
+  --color-success-dark: #529b2e;
+  
+  /* 警告色 (Warning Colors) */
+  --color-warning: #e6a23c;
+  --color-warning-light: #ebb563;
+  --color-warning-lighter: #f3d19e;
+  --color-warning-dark: #b88230;
+  
+  /* 危险色 (Danger Colors) */
+  --color-danger: #f56c6c;
+  --color-danger-light: #f78989;
+  --color-danger-lighter: #fab6b6;
+  --color-danger-dark: #c45656;
+  
+  /* 信息色 (Info Colors) */
+  --color-info: #909399;
+  --color-info-light: #a6a9ad;
+  --color-info-lighter: #c8c9cc;
+  --color-info-dark: #73767a;
+  
+  /* 中性色 (Neutral Colors) - 浅色主题 */
+  --color-text-primary: #303133;
+  --color-text-regular: #606266;
+  --color-text-secondary: #909399;
+  --color-text-placeholder: #c0c4cc;
+  --color-text-disabled: #c0c4cc;
+  
+  --color-border-base: #dcdfe6;
+  --color-border-light: #e4e7ed;
+  --color-border-lighter: #ebeef5;
+  --color-border-extra-light: #f2f6fc;
+  
+  --color-bg-base: #ffffff;
+  --color-bg-page: #f5f7fa;
+  --color-bg-overlay: #ffffff;
+  
+  /* 渐变色 (Gradients) */
+  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --gradient-success: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  --gradient-warning: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  --gradient-info: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  --gradient-card: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+  --gradient-card-hover: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%);
+  --gradient-secondary: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  
+  /* ==================== 字体系统 (Typography System) ==================== */
+  
+  /* 字体族 (Font Families) */
+  --font-family-base: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+  --font-family-mono: 'Courier New', Courier, monospace;
+  
+  /* 字体大小 (Font Sizes) */
+  --font-size-xs: 10px;
+  --font-size-sm: 12px;
+  --font-size-base: 14px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 18px;
+  --font-size-2xl: 20px;
+  --font-size-3xl: 24px;
+  --font-size-4xl: 32px;
+  --font-size-5xl: 40px;
+  
+  /* 字重 (Font Weights) */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  
+  /* 行高 (Line Heights) */
+  --line-height-none: 1;
+  --line-height-tight: 1.25;
+  --line-height-snug: 1.375;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+  --line-height-loose: 2;
+  
+  /* ==================== 间距系统 (Spacing System) ==================== */
+  
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  
+  /* ==================== 圆角系统 (Border Radius System) ==================== */
+  
+  --radius-none: 0;
+  --radius-sm: 2px;
+  --radius-base: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-full: 9999px;
+  
+  /* ==================== 阴影系统 (Shadow System) ==================== */
+  
+  --shadow-none: none;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-base: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+  
+  /* 特定用途阴影 */
+  --shadow-card: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  --shadow-card-hover: 0 4px 16px 0 rgba(0, 0, 0, 0.15);
+  --shadow-header: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.2);
+  
+  /* ==================== 动画系统 (Animation System) ==================== */
+  
+  /* 过渡时长 (Transition Durations) */
+  --duration-fast: 150ms;
+  --duration-base: 300ms;
+  --duration-slow: 500ms;
+  
+  /* 缓动函数 (Easing Functions) */
+  --ease-linear: linear;
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  
+  /* 过渡组合 (Transition Combinations) */
+  --transition-fast: all var(--duration-fast) var(--ease-in-out);
+  --transition-base: all var(--duration-base) var(--ease-in-out);
+  --transition-slow: all var(--duration-slow) var(--ease-in-out);
+  --transition-all: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* ==================== Z-Index 系统 (Z-Index System) ==================== */
+  
+  --z-index-dropdown: 1000;
+  --z-index-sticky: 1020;
+  --z-index-fixed: 1030;
+  --z-index-modal-backdrop: 1040;
+  --z-index-modal: 1050;
+  --z-index-popover: 1060;
+  --z-index-tooltip: 1070;
+  --z-index-notification: 1080;
+  
+  /* ==================== 断点系统 (Breakpoint System) ==================== */
+  
+  --breakpoint-xs: 480px;
+  --breakpoint-sm: 768px;
+  --breakpoint-md: 992px;
+  --breakpoint-lg: 1200px;
+  --breakpoint-xl: 1920px;
+  
+  /* ==================== 布局系统 (Layout System) ==================== */
+  
+  --container-max-width: 1200px;
+  --sidebar-width: 200px;
+  --sidebar-collapsed-width: 64px;
+  --navbar-height: 60px;
+  --footer-height: 60px;
+  
+  /* ==================== 组件特定变量 (Component-Specific Variables) ==================== */
+  
+  /* 按钮 (Button) */
+  --button-padding-y: 12px;
+  --button-padding-x: 20px;
+  --button-border-radius: var(--radius-base);
+  --button-font-size: var(--font-size-base);
+  
+  /* 输入框 (Input) */
+  --input-height: 40px;
+  --input-padding-y: 10px;
+  --input-padding-x: 15px;
+  --input-border-radius: var(--radius-base);
+  --input-border-color: var(--color-border-base);
+  
+  /* 卡片 (Card) */
+  --card-padding: var(--space-6);
+  --card-border-radius: var(--radius-xl);
+  --card-shadow: var(--shadow-card);
+  --card-shadow-hover: var(--shadow-card-hover);
+  
+  /* 表格 (Table) */
+  --table-border-color: var(--color-border-lighter);
+  --table-header-bg: var(--color-bg-page);
+  --table-row-hover-bg: var(--color-primary-light-9);
+}
+
+/* ==================== 深色主题 (Dark Theme) ==================== */
+
+html.dark,
+.dark {
+  /* 主色调保持不变 */
+  
+  /* 中性色 (Neutral Colors) - 深色主题 */
+  --color-text-primary: #e5eaf3;
+  --color-text-regular: #cfd3dc;
+  --color-text-secondary: #a3a6ad;
+  --color-text-placeholder: #6c6e72;
+  --color-text-disabled: #6c6e72;
+  
+  --color-border-base: #414243;
+  --color-border-light: #4c4d4f;
+  --color-border-lighter: #58595b;
+  --color-border-extra-light: #636466;
+  
+  --color-bg-base: #1d1e1f;
+  --color-bg-page: #141414;
+  --color-bg-overlay: #262727;
+  
+  /* 渐变色 - 深色主题调整 */
+  --gradient-card: linear-gradient(135deg, #1d1e1f 0%, #2d2e2f 100%);
+  --gradient-card-hover: linear-gradient(135deg, #262727 0%, #353637 100%);
+  --gradient-secondary: linear-gradient(135deg, #141414 0%, #1d1e1f 100%);
+  
+  /* 阴影 - 深色主题调整 */
+  --shadow-card: 0 2px 12px 0 rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: 0 4px 16px 0 rgba(0, 0, 0, 0.5);
+  --shadow-header: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.6);
+  
+  /* 表格 - 深色主题 */
+  --table-header-bg: #262727;
+  --table-row-hover-bg: rgba(64, 158, 255, 0.1);
+}
+
+/* ==================== 响应式变量调整 (Responsive Variable Adjustments) ==================== */
+
+@media (max-width: 768px) {
+  :root {
+    /* 移动端字体大小调整 */
+    --font-size-base: 13px;
+    --font-size-lg: 15px;
+    --font-size-xl: 17px;
+    --font-size-2xl: 19px;
+    --font-size-3xl: 22px;
+    --font-size-4xl: 28px;
+    
+    /* 移动端间距调整 */
+    --space-4: 12px;
+    --space-5: 16px;
+    --space-6: 20px;
+    --space-8: 28px;
+    
+    /* 移动端组件调整 */
+    --card-padding: var(--space-4);
+    --navbar-height: 50px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    /* 小屏幕字体大小调整 */
+    --font-size-base: 12px;
+    --font-size-lg: 14px;
+    --font-size-xl: 16px;
+    --font-size-2xl: 18px;
+    --font-size-3xl: 20px;
+    --font-size-4xl: 24px;
+    
+    /* 小屏幕间距调整 */
+    --space-4: 10px;
+    --space-5: 14px;
+    --space-6: 18px;
+    --space-8: 24px;
+    
+    /* 小屏幕组件调整 */
+    --card-padding: var(--space-3);
+  }
+}

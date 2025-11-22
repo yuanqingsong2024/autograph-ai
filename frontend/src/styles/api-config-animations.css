@@ -1,0 +1,602 @@
+/* API配置页面动画和过渡效果 */
+
+/* ========================================
+   1. 标签页切换过渡动画 (300ms)
+   ======================================== */
+
+/* 标签页内容淡入淡出动画 */
+.el-tabs__content {
+  position: relative;
+}
+
+.el-tab-pane {
+  animation: tabFadeIn 300ms ease-in-out;
+}
+
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 标签页切换时的平滑过渡 */
+.config-tabs .el-tabs__item {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.config-tabs .el-tabs__item:hover {
+  transform: translateY(-2px);
+}
+
+.config-tabs .el-tabs__item.is-active {
+  transform: scale(1.02);
+}
+
+/* 标签徽章动画 */
+.tab-badge {
+  animation: badgePulse 2s ease-in-out infinite;
+}
+
+@keyframes badgePulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+/* ========================================
+   2. 卡片展开/折叠动画 (300ms)
+   ======================================== */
+
+/* 服务卡片展开动画 */
+.api-service-card {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.api-service-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* 展开图标旋转动画 */
+.expand-icon {
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.expand-icon.expanded {
+  transform: rotate(180deg);
+}
+
+/* 配置表单展开/折叠动画 */
+.expand-enter-active {
+  animation: expandIn 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.expand-leave-active {
+  animation: expandOut 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes expandIn {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: scaleY(0.8);
+    transform-origin: top;
+  }
+  to {
+    max-height: 1000px;
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes expandOut {
+  from {
+    max-height: 1000px;
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  to {
+    max-height: 0;
+    opacity: 0;
+    transform: scaleY(0.8);
+    transform-origin: top;
+  }
+}
+
+/* 快速操作按钮淡入动画 */
+.quick-actions {
+  animation: fadeInUp 300ms ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========================================
+   3. 表格行hover效果
+   ======================================== */
+
+/* 爬虫表格行hover动画 */
+.el-table__row {
+  transition: all 200ms ease-in-out;
+}
+
+.el-table__row:hover {
+  background-color: #f5f7fa !important;
+  transform: translateX(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* 表格单元格内容动画 */
+.el-table__body-wrapper .el-table__cell {
+  transition: all 200ms ease-in-out;
+}
+
+/* 表格开关动画 */
+.el-switch {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-switch:hover {
+  transform: scale(1.05);
+}
+
+/* 表格操作按钮hover效果 */
+.el-table .el-button {
+  transition: all 200ms ease-in-out;
+}
+
+.el-table .el-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* ========================================
+   4. 加载状态动画
+   ======================================== */
+
+/* 按钮加载动画优化 */
+.el-button.is-loading {
+  position: relative;
+  pointer-events: none;
+}
+
+.el-button.is-loading .el-icon {
+  animation: buttonLoading 1s linear infinite;
+}
+
+@keyframes buttonLoading {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 测试结果加载动画 */
+.test-loading .el-icon {
+  animation: spinPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes spinPulse {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.1);
+  }
+}
+
+/* ========================================
+   5. 输入框焦点动画
+   ======================================== */
+
+/* 输入框焦点时的动画效果 */
+.el-input__wrapper {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2) !important;
+  transform: translateY(-1px);
+}
+
+.el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px #c0c4cc inset, 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+/* ========================================
+   6. 按钮交互动画
+   ======================================== */
+
+/* 按钮通用hover效果 */
+.el-button {
+  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.el-button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width 300ms, height 300ms;
+}
+
+.el-button:active::before {
+  width: 200px;
+  height: 200px;
+}
+
+.el-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.el-button:active {
+  transform: translateY(0);
+}
+
+/* 主要按钮特殊效果 */
+.el-button--primary {
+  background: linear-gradient(135deg, #409eff 0%, #3a8ee6 100%);
+}
+
+.el-button--primary:hover {
+  background: linear-gradient(135deg, #66b1ff 0%, #409eff 100%);
+}
+
+/* 成功按钮特殊效果 */
+.el-button--success {
+  background: linear-gradient(135deg, #67c23a 0%, #5daf34 100%);
+}
+
+.el-button--success:hover {
+  background: linear-gradient(135deg, #85ce61 0%, #67c23a 100%);
+}
+
+/* ========================================
+   7. 卡片状态指示器动画
+   ======================================== */
+
+/* 已配置状态的脉冲动画 */
+.api-service-card.configured {
+  animation: configuredPulse 3s ease-in-out infinite;
+}
+
+@keyframes configuredPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(103, 194, 58, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(103, 194, 58, 0);
+  }
+}
+
+/* 配置状态标签动画 */
+.service-status .el-tag {
+  animation: tagSlideIn 300ms ease-out;
+}
+
+@keyframes tagSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ========================================
+   8. 折叠面板动画
+   ======================================== */
+
+/* 折叠面板展开动画 */
+.el-collapse-item__wrap {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-collapse-item__header {
+  transition: all 200ms ease-in-out;
+}
+
+.el-collapse-item__header:hover {
+  background: #f5f7fa;
+  transform: translateX(4px);
+}
+
+.el-collapse-item__arrow {
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-collapse-item__header.is-active .el-collapse-item__arrow {
+  transform: rotate(90deg);
+}
+
+/* ========================================
+   9. 对话框动画
+   ======================================== */
+
+/* 对话框淡入动画 */
+.el-dialog {
+  animation: dialogFadeIn 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes dialogFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 对话框遮罩动画 */
+.el-overlay {
+  animation: overlayFadeIn 300ms ease-out;
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ========================================
+   10. 消息提示动画
+   ======================================== */
+
+/* Element Plus消息提示增强动画 */
+.el-message {
+  animation: messageBounceIn 400ms cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+@keyframes messageBounceIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-100px) scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(10px) scale(1.05);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ========================================
+   11. 页面头部动画
+   ======================================== */
+
+/* 页面头部渐变背景动画 */
+.enhanced-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background-size: 200% 200%;
+  animation: gradientShift 10s ease infinite;
+}
+
+@keyframes gradientShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* 头部图标动画 */
+.ai-header-icon {
+  animation: iconFloat 3s ease-in-out infinite;
+}
+
+@keyframes iconFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* ========================================
+   12. 统计数据动画
+   ======================================== */
+
+/* 统计数字滚动效果 */
+.summary-item .value {
+  animation: numberRoll 500ms ease-out;
+}
+
+@keyframes numberRoll {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 成功率颜色过渡 */
+.success-rate {
+  transition: color 300ms ease-in-out;
+}
+
+/* ========================================
+   13. 列表项动画
+   ======================================== */
+
+/* 预览列表项依次淡入 */
+.preview-item {
+  animation: listItemFadeIn 300ms ease-out backwards;
+}
+
+.preview-item:nth-child(1) { animation-delay: 0ms; }
+.preview-item:nth-child(2) { animation-delay: 50ms; }
+.preview-item:nth-child(3) { animation-delay: 100ms; }
+.preview-item:nth-child(4) { animation-delay: 150ms; }
+.preview-item:nth-child(5) { animation-delay: 200ms; }
+
+@keyframes listItemFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ========================================
+   14. 特性卡片动画
+   ======================================== */
+
+/* 特性卡片hover效果 */
+.feature-item {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.feature-item:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* 特性图标旋转效果 */
+.feature-icon {
+  transition: transform 300ms ease-in-out;
+}
+
+.feature-item:hover .feature-icon {
+  transform: rotate(10deg) scale(1.1);
+}
+
+/* ========================================
+   15. 性能优化 - 减少重绘
+   ======================================== */
+
+/* 使用transform和opacity进行动画，避免触发重排 */
+.api-service-card,
+.el-table__row,
+.el-button,
+.el-input__wrapper {
+  will-change: transform, opacity;
+}
+
+/* 动画完成后移除will-change */
+.api-service-card:not(:hover),
+.el-table__row:not(:hover),
+.el-button:not(:hover),
+.el-input:not(.is-focus) .el-input__wrapper {
+  will-change: auto;
+}
+
+/* ========================================
+   16. 响应式动画调整
+   ======================================== */
+
+/* 移动端减少动画效果，提升性能 */
+@media (max-width: 768px) {
+  .api-service-card:hover {
+    transform: none;
+  }
+  
+  .el-button:hover {
+    transform: none;
+  }
+  
+  .feature-item:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* 用户偏好：减少动画 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ========================================
+   17. 滚动动画
+   ======================================== */
+
+/* 平滑滚动 */
+.preview-list,
+.guide-collapse {
+  scroll-behavior: smooth;
+}
+
+/* 滚动条样式 */
+.preview-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.preview-list::-webkit-scrollbar-track {
+  background: #f5f7fa;
+  border-radius: 4px;
+}
+
+.preview-list::-webkit-scrollbar-thumb {
+  background: #c0c4cc;
+  border-radius: 4px;
+  transition: background 200ms ease;
+}
+
+.preview-list::-webkit-scrollbar-thumb:hover {
+  background: #909399;
+}
+
+/* ========================================
+   18. 加载骨架屏动画
+   ======================================== */
+
+/* 骨架屏闪烁效果 */
+.skeleton-loading {
+  background: linear-gradient(90deg, #f5f7fa 25%, #e4e7ed 50%, #f5f7fa 75%);
+  background-size: 200% 100%;
+  animation: skeletonLoading 1.5s ease-in-out infinite;
+}
+
+@keyframes skeletonLoading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
