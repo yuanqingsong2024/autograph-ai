@@ -3,23 +3,49 @@
 /* 导入统一排版系统 - 最高优先级 */
 @import "./typography-system.css";
 
+/* 导入统一大圆角系统 - 高优先级 */
+@import "./unified-large-border-radius.css";
+
 /* 导入主题样式文件 */
-@import "./light-theme-text-optimization.css";
 @import "./settings-light-theme.css";
 @import "./dark-theme-global.css";
+@import "./dark-theme-optimization.css";
 @import "./publishing-dark-theme.css";
 @import "./publishing-dark-theme-force.css";
+@import "./dashboard-stats-overview-dark-fix.css";
 @import "./dark-theme-text-optimization.css";
-@import "./pages-dark-theme-fix.css";
 @import "./page-header-dark-theme.css";
-@import "./settings-dark-theme.css";
-@import "./sidebar-enhancement.css";
 @import "./quick-action-fab.css";
-@import "./page-layout-fix.css";
-/* 导入导航栏统计区域修复样式 - 防止刷新后变大 */
-@import "./navbar-stats-fix.css";
-/* 导入仪表盘统计卡片布局优化样式 */
-@import "./dashboard-stats-fix.css";
+
+/* 导入主题过渡样式 - 在主题文件之后加载，确保过渡效果正确应用 */
+/* 需求: 1.2, 1.3 */
+@import "./themes/theme-transition.css";
+
+/* 导入主题切换布局稳定性样式 - 确保主题切换时布局不跳动 */
+@import "./theme-layout-stability.css";
+
+/* 导入组件样式 */
+@import "./components/page-header.css";
+@import "./components/cards.css";
+@import "./components/tables.css";
+@import "./components/content-card-header.css";
+@import "./components/card-header-unified.css";
+@import "./components/settings-config-header.css";
+@import "./components/api-config.css";
+@import "./components/floating-toolbar.css";
+@import "./components/config-error-notification.css";
+@import "./components/glassmorphism.css";
+@import "./components/collection-form-themes.css";
+@import "./components/dark-theme-unified.css";
+
+/* 导入布局样式 */
+@import "./layout/unified-section-spacing.css";
+@import "./layout/page-background.css";
+@import "./layout/unified-page-layout.css";
+
+/* 导入页面样式 */
+@import "./pages/dashboard.css";
+@import "./pages/data-collection-dark-theme.css";
 
 /* 重置样式 */
 * {
@@ -272,19 +298,23 @@ html, body {
 
 /* 圆角 */
 .rounded {
-  border-radius: 4px !important;
+  border-radius: 10px !important;
 }
 
 .rounded-sm {
-  border-radius: 2px !important;
-}
-
-.rounded-lg {
   border-radius: 8px !important;
 }
 
+.rounded-lg {
+  border-radius: 14px !important;
+}
+
 .rounded-xl {
-  border-radius: 12px !important;
+  border-radius: 20px !important;
+}
+
+.rounded-2xl {
+  border-radius: 24px !important;
 }
 
 .rounded-circle {
@@ -754,39 +784,39 @@ html, body {
 
 /* Element Plus 组件样式覆盖 */
 .el-card {
-  border-radius: 8px;
+  border-radius: 20px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
 }
 
 .el-button {
-  border-radius: 6px;
+  border-radius: 12px;
   font-weight: 500;
 }
 
 .el-input__wrapper {
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .el-select .el-input__wrapper {
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .el-table {
-  border-radius: 8px;
+  border-radius: 16px;
   overflow: hidden;
 }
 
 .el-dialog {
-  border-radius: 12px;
+  border-radius: 24px;
 }
 
 .el-message {
-  border-radius: 8px;
+  border-radius: 12px;
   z-index: 100000 !important;
 }
 
 .el-notification {
-  border-radius: 8px;
+  border-radius: 16px;
   z-index: 100000 !important;
 }
 
@@ -836,14 +866,25 @@ html, body {
   }
 }
 
-/* 深色主题支持 */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --el-bg-color: #1a1a1a;
-    --el-text-color-primary: #e5eaf3;
-    --el-text-color-regular: #cfd3dc;
-    --el-border-color: #4c4d4f;
-  }
+/* 深色主题支持 - 仅在应用主题为深色时生效 */
+/* 注意：不再使用 prefers-color-scheme，因为应用有自己的主题切换机制 */
+/* 深色主题变量由 html.dark 或 [data-theme="dark"] 控制 */
+html.dark,
+.dark,
+[data-theme="dark"] {
+  --el-bg-color: #1a1a1a;
+  --el-text-color-primary: #e5eaf3;
+  --el-text-color-regular: #cfd3dc;
+  --el-border-color: #4c4d4f;
+}
+
+/* 浅色主题变量 - 确保在浅色主题下正确显示 */
+html:not(.dark),
+:root:not([data-theme="dark"]) {
+  --el-bg-color: #ffffff;
+  --el-text-color-primary: #303133;
+  --el-text-color-regular: #606266;
+  --el-border-color: #dcdfe6;
 }
 
 /* 高对比度支持 */
@@ -1099,7 +1140,7 @@ html, body {
   min-width: 70px;
   height: 28px;
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: 8px;
   transition: all 0.3s ease;
   display: flex;
   align-items: center;
@@ -1189,7 +1230,7 @@ html, body {
 
 /* 对话框整体优化 */
 .el-dialog {
-  border-radius: 12px;
+  border-radius: 24px;
   overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
 }
@@ -1197,7 +1238,7 @@ html, body {
 /* 对话框头部渐变 */
 .el-dialog__header {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 12px 12px 0 0;
+  border-radius: 24px 24px 0 0;
   color: #ffffff;
   border-bottom: none;
   padding: 20px 24px;
@@ -1225,7 +1266,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
@@ -1259,18 +1300,18 @@ html, body {
 /* 对话框底部 */
 .el-dialog__footer {
   border-top: 1px solid #e5e7eb;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 24px 24px;
   padding: 16px 24px;
 }
 
 /* 响应式优化 */
 @media (max-width: 768px) {
   .el-dialog {
-    border-radius: 8px;
+    border-radius: 20px;
   }
   
   .el-dialog__header {
-    border-radius: 8px 8px 0 0;
+    border-radius: 20px 20px 0 0;
     padding: 16px 20px;
   }
   
@@ -1279,7 +1320,7 @@ html, body {
   }
   
   .el-dialog__footer {
-    border-radius: 0 0 8px 8px;
+    border-radius: 0 0 20px 20px;
     padding: 12px 20px;
   }
 }
@@ -1319,3 +1360,142 @@ html, body {
 .el-dialog__body::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
+
+
+/* ==================== Tooltip 浅色主题修复 ==================== */
+/* 
+ * 修复tooltip在浅色主题下显示深色的问题
+ * Element Plus默认tooltip是深色的，需要在浅色主题下覆盖
+ * 适用于所有区域：API配置、浮动工具栏等
+ */
+
+/* 浅色主题 Tooltip - 默认样式（覆盖 Element Plus 的 dark effect） */
+.el-popper.is-dark,
+.el-tooltip__popper,
+.el-tooltip__popper.is-dark {
+  background-color: #ffffff !important;
+  border: 1px solid #e4e7ed !important;
+  color: #303133 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+  font-size: 12px;
+}
+
+/* 浅色主题 Tooltip 箭头 */
+.el-popper.is-dark .el-popper__arrow::before,
+.el-tooltip__popper .el-popper__arrow::before,
+.el-tooltip__popper.is-dark .el-popper__arrow::before {
+  background-color: #ffffff !important;
+  border-color: #e4e7ed !important;
+}
+
+/* Light Effect Tooltip - 浅色主题 */
+.el-popper.is-light,
+.el-tooltip__popper.is-light {
+  background-color: #ffffff !important;
+  border: 1px solid #e4e7ed !important;
+  color: #303133 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
+.el-popper.is-light .el-popper__arrow::before,
+.el-tooltip__popper.is-light .el-popper__arrow::before {
+  background-color: #ffffff !important;
+  border-color: #e4e7ed !important;
+}
+
+/* API配置区域专用 tooltip 样式 */
+.api-config-tooltip.el-popper,
+.el-popper.api-config-tooltip {
+  background-color: #ffffff !important;
+  border: 1px solid #e4e7ed !important;
+  color: #303133 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+  font-size: 12px;
+  padding: 8px 12px;
+}
+
+.api-config-tooltip .el-popper__arrow::before {
+  background-color: #ffffff !important;
+  border-color: #e4e7ed !important;
+}
+
+/* ==================== 深色主题 Tooltip ==================== */
+
+/* 深色主题 Tooltip - 覆盖默认样式 */
+.dark .el-popper.is-dark,
+.dark .el-tooltip__popper,
+.dark .el-tooltip__popper.is-dark,
+html.dark .el-popper.is-dark,
+html.dark .el-tooltip__popper,
+html.dark .el-tooltip__popper.is-dark,
+[data-theme="dark"] .el-popper.is-dark,
+[data-theme="dark"] .el-tooltip__popper,
+[data-theme="dark"] .el-tooltip__popper.is-dark {
+  background-color: #374151 !important;
+  border: 1px solid #4b5563 !important;
+  color: #f3f4f6 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* 深色主题 Tooltip 箭头 */
+.dark .el-popper.is-dark .el-popper__arrow::before,
+.dark .el-tooltip__popper .el-popper__arrow::before,
+.dark .el-tooltip__popper.is-dark .el-popper__arrow::before,
+html.dark .el-popper.is-dark .el-popper__arrow::before,
+html.dark .el-tooltip__popper .el-popper__arrow::before,
+html.dark .el-tooltip__popper.is-dark .el-popper__arrow::before,
+[data-theme="dark"] .el-popper.is-dark .el-popper__arrow::before,
+[data-theme="dark"] .el-tooltip__popper .el-popper__arrow::before,
+[data-theme="dark"] .el-tooltip__popper.is-dark .el-popper__arrow::before {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* Light Effect Tooltip - 深色主题下也使用深色背景 */
+.dark .el-popper.is-light,
+.dark .el-tooltip__popper.is-light,
+html.dark .el-popper.is-light,
+html.dark .el-tooltip__popper.is-light,
+[data-theme="dark"] .el-popper.is-light,
+[data-theme="dark"] .el-tooltip__popper.is-light {
+  background-color: #374151 !important;
+  border: 1px solid #4b5563 !important;
+  color: #f3f4f6 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark .el-popper.is-light .el-popper__arrow::before,
+.dark .el-tooltip__popper.is-light .el-popper__arrow::before,
+html.dark .el-popper.is-light .el-popper__arrow::before,
+html.dark .el-tooltip__popper.is-light .el-popper__arrow::before,
+[data-theme="dark"] .el-popper.is-light .el-popper__arrow::before,
+[data-theme="dark"] .el-tooltip__popper.is-light .el-popper__arrow::before {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* API配置区域专用 tooltip - 深色主题 */
+.dark .api-config-tooltip.el-popper,
+.dark .el-popper.api-config-tooltip,
+html.dark .api-config-tooltip.el-popper,
+html.dark .el-popper.api-config-tooltip,
+[data-theme="dark"] .api-config-tooltip.el-popper,
+[data-theme="dark"] .el-popper.api-config-tooltip {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #f3f4f6 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark .api-config-tooltip .el-popper__arrow::before,
+html.dark .api-config-tooltip .el-popper__arrow::before,
+[data-theme="dark"] .api-config-tooltip .el-popper__arrow::before {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* ==================== 浮动工具栏样式 - 通过 !important 确保优先级 ==================== */
+/* floating-toolbar.css 已移至文件开头的 @import 区域 */

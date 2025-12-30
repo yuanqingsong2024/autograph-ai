@@ -5013,22 +5013,23 @@ html.dark .el-message-box__btns .el-button--primary:hover {
   color: rgba(255, 255, 255, 0.9) !important;
 }
 
-/* 保持统计卡片的浅色半透明背景 */
+/* 统计卡片使用黑色半透明背景 */
 .dark .publishing .page-header .stat-card,
 .dark .publishing .page-header-compact .stat-card,
 .dark .publishing .page-header .stat-card-compact,
 .dark .publishing .page-header-compact .stat-card-compact {
-  background: rgba(255, 255, 255, 0.15) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
-  backdrop-filter: blur(10px) !important;
+  background: rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
 }
 
 .dark .publishing .page-header .stat-card:hover,
 .dark .publishing .page-header-compact .stat-card:hover,
 .dark .publishing .page-header .stat-card-compact:hover,
 .dark .publishing .page-header-compact .stat-card-compact:hover {
-  background: rgba(255, 255, 255, 0.25) !important;
-  border-color: rgba(255, 255, 255, 0.3) !important;
+  background: rgba(0, 0, 0, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
 }
 
 /* 保持统计卡片内的图标和文字颜色 */
@@ -5118,9 +5119,16 @@ html.dark .el-message-box__btns .el-button--primary:hover {
 /* 强制所有页面级组件使用深色背景 */
 .dark [class*="-page"],
 .dark [class*="-view"],
-.dark [class*="-container"]:not(.page-header):not(.sidebar):not(.navbar) {
+.dark [class*="-container"]:not(.page-header):not(.sidebar):not(.navbar):not(.toolbar-container) {
   background: #0f172a !important;
   background-color: #0f172a !important;
+}
+
+/* 创作中心浮动工具栏保持透明背景 */
+.dark .floating-toolbar,
+.dark .floating-toolbar .toolbar-container {
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 

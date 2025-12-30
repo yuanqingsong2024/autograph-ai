@@ -77,11 +77,19 @@
   color: #475569;
 }
 
-/* 卡片标题 - 深灰蓝色 */
-:not(.dark) .el-card__header h3,
-:not(.dark) .card-header h3,
-:not(.dark) .card-title {
+/* 卡片标题 - 深灰蓝色 (排除 unified-card-header 内的标题) */
+:not(.dark) .el-card__header h3:not(.unified-card-header *):not(.header-title),
+:not(.dark) .card-header h3:not(.unified-card-header *):not(.header-title),
+:not(.dark) .card-title:not(.unified-card-header *):not(.header-title) {
   color: #334155;
+}
+
+/* unified-card-header 内的标题保持白色 (浅色主题) */
+:not(.dark) .unified-card-header h3,
+:not(.dark) .unified-card-header .header-title,
+html:not(.dark) .unified-card-header h3,
+html:not(.dark) .unified-card-header .header-title {
+  color: #ffffff !important;
 }
 
 /* 统计数字 - 品牌紫色 */
@@ -173,11 +181,19 @@ html.dark .el-form-item__label {
   color: #cbd5e1;
 }
 
-/* 卡片标题 - 浅灰色 */
-html.dark .el-card__header h3,
-html.dark .card-header h3,
-html.dark .card-title {
+/* 卡片标题 - 浅灰色 (排除 unified-card-header 内的标题) */
+html.dark .el-card__header h3:not(.unified-card-header *):not(.header-title),
+html.dark .card-header h3:not(.unified-card-header *):not(.header-title),
+html.dark .card-title:not(.unified-card-header *):not(.header-title) {
   color: #e2e8f0;
+}
+
+/* unified-card-header 内的标题保持白色 (深色主题) */
+html.dark .unified-card-header h3,
+html.dark .unified-card-header .header-title,
+.dark .unified-card-header h3,
+.dark .unified-card-header .header-title {
+  color: #ffffff !important;
 }
 
 /* 统计数字 - 品牌紫色(亮色) */
@@ -433,22 +449,22 @@ html.dark h6[data-v-7f773d42] {
   color: #cbd5e1 !important;
 }
 
-/* 覆盖任何带有:not()选择器的通用标题样式 */
-:not(.dark) h1:not(.page-header *):not(.page-header-compact *),
-:not(.dark) h2:not(.page-header *):not(.page-header-compact *),
-:not(.dark) h3:not(.page-header *):not(.page-header-compact *),
-:not(.dark) h4:not(.page-header *):not(.page-header-compact *),
-:not(.dark) h5:not(.page-header *):not(.page-header-compact *),
-:not(.dark) h6:not(.page-header *):not(.page-header-compact *) {
+/* 覆盖任何带有:not()选择器的通用标题样式 (排除 unified-card-header) */
+:not(.dark) h1:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+:not(.dark) h2:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+:not(.dark) h3:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+:not(.dark) h4:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+:not(.dark) h5:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+:not(.dark) h6:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *) {
   color: #475569 !important;
 }
 
-html.dark h1:not(.page-header *):not(.page-header-compact *),
-html.dark h2:not(.page-header *):not(.page-header-compact *),
-html.dark h3:not(.page-header *):not(.page-header-compact *),
-html.dark h4:not(.page-header *):not(.page-header-compact *),
-html.dark h5:not(.page-header *):not(.page-header-compact *),
-html.dark h6:not(.page-header *):not(.page-header-compact *) {
+html.dark h1:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+html.dark h2:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+html.dark h3:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+html.dark h4:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+html.dark h5:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *),
+html.dark h6:not(.page-header *):not(.page-header-compact *):not(.unified-card-header *) {
   color: #cbd5e1 !important;
 }
 
@@ -476,34 +492,34 @@ html.dark *[data-v-7f773d42]:is(h1, h2, h3, h4, h5, h6) {
   color: #cbd5e1 !important;
 }
 
-/* 针对Dashboard页面的特定卡片 */
-:not(.dark) .dashboard-container h3,
-:not(.dark) .el-card h3 {
+/* 针对Dashboard页面的特定卡片 (排除 unified-card-header) */
+:not(.dark) .dashboard-container h3:not(.unified-card-header *):not(.header-title),
+:not(.dark) .el-card h3:not(.unified-card-header *):not(.header-title) {
   color: #475569 !important;
 }
 
-html.dark .dashboard-container h3,
-html.dark .el-card h3 {
+html.dark .dashboard-container h3:not(.unified-card-header *):not(.header-title),
+html.dark .el-card h3:not(.unified-card-header *):not(.header-title) {
   color: #cbd5e1 !important;
 }
 
 /* ==================== 覆盖带有stats-overview排除的通用标题样式 ==================== */
-/* 这个规则用于覆盖任何使用:not(.stats-overview *)的选择器 */
+/* 这个规则用于覆盖任何使用:not(.stats-overview *)的选择器 (排除 unified-card-header) */
 
-:not(.dark) h1:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-:not(.dark) h2:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-:not(.dark) h3:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-:not(.dark) h4:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-:not(.dark) h5:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-:not(.dark) h6:not(.page-header *):not(.page-header-compact *):not(.stats-overview *) {
+:not(.dark) h1:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+:not(.dark) h2:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+:not(.dark) h3:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+:not(.dark) h4:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+:not(.dark) h5:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+:not(.dark) h6:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *) {
   color: #475569 !important;
 }
 
-html.dark h1:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-html.dark h2:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-html.dark h3:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-html.dark h4:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-html.dark h5:not(.page-header *):not(.page-header-compact *):not(.stats-overview *),
-html.dark h6:not(.page-header *):not(.page-header-compact *):not(.stats-overview *) {
+html.dark h1:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+html.dark h2:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+html.dark h3:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+html.dark h4:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+html.dark h5:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *),
+html.dark h6:not(.page-header *):not(.page-header-compact *):not(.stats-overview *):not(.unified-card-header *) {
   color: #cbd5e1 !important;
 }

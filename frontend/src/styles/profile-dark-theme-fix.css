@@ -1,0 +1,84 @@
+/**
+ * 用户资料页面深色主题修复
+ * 修复统计卡片在深色主题下的显示问题
+ */
+
+/* 深色主题下的统计卡片 */
+.dark .statistics-cards .stat-card {
+  background: #1f2937 !important;
+  border: 1px solid #374151 !important;
+}
+
+/* 深色主题下的卡片标签颜色 */
+.dark .statistics-cards .card-label {
+  color: #9ca3af !important;
+}
+
+/* 深色主题下的卡片数值颜色 */
+.dark .statistics-cards .card-value {
+  color: #f3f4f6 !important;
+}
+
+/* 深色主题下的骨架屏 */
+.dark .statistics-cards .stat-card.skeleton {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .statistics-cards .skeleton-icon {
+  background: linear-gradient(90deg, #374151 25%, #4b5563 50%, #374151 75%) !important;
+  background-size: 200% 100%;
+}
+
+.dark .statistics-cards .skeleton-text,
+.dark .statistics-cards .skeleton-value {
+  background: linear-gradient(90deg, #374151 25%, #4b5563 50%, #374151 75%) !important;
+  background-size: 200% 100%;
+}
+
+/* 深色主题下的个人资料标签页 */
+.dark .profile-tabs {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .profile-tabs .el-tabs__header {
+  background: #1f2937 !important;
+}
+
+.dark .profile-tabs .el-tabs__item {
+  color: #9ca3af !important;
+}
+
+.dark .profile-tabs .el-tabs__item.is-active {
+  color: #667eea !important;
+}
+
+.dark .profile-tabs .el-tabs__content {
+  background: #1f2937 !important;
+}
+
+/* 深色主题下的章节标题 */
+.dark .section-title {
+  color: #f3f4f6 !important;
+}
+
+/* 深色主题下的安全卡片 */
+.dark .security-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .security-card .el-card__header {
+  background: #1f2937 !important;
+  border-bottom-color: #374151 !important;
+}
+
+.dark .security-card .card-header-title {
+  color: #f3f4f6 !important;
+}
+
+/* 深色主题下的用户资料页面主容器 */
+.dark .user-profile {
+  background: transparent;
+}

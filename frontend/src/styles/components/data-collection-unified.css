@@ -1,0 +1,568 @@
+/**
+ * Data Collection Unified Styles
+ * 
+ * Consolidates all data collection component styles using CSS variables
+ * for consistent theming and maintainability.
+ * 
+ * Requirements: 10.3 - Unified style management
+ * - Uses scoped styles in components
+ * - CSS variables for theming
+ * - Removes duplicate styles
+ */
+
+/* ============================================================================
+   DESIGN TOKENS - Used throughout data collection module
+   ============================================================================ */
+
+:root {
+  /* Spacing */
+  --dc-spacing-xs: 8px;
+  --dc-spacing-sm: 12px;
+  --dc-spacing-md: 16px;
+  --dc-spacing-lg: 24px;
+  --dc-spacing-xl: 32px;
+
+  /* Border Radius */
+  --dc-radius-sm: 8px;
+  --dc-radius-md: 12px;
+  --dc-radius-lg: 16px;
+
+  /* Shadows */
+  --dc-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --dc-shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+  --dc-shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+
+  /* Light Theme Colors */
+  --dc-bg-primary: #ffffff;
+  --dc-bg-secondary: #f9fafb;
+  --dc-text-primary: #111827;
+  --dc-text-secondary: #6b7280;
+  --dc-border: #e5e7eb;
+  --dc-border-light: #f3f4f6;
+  --dc-icon: #6b7280;
+  --dc-icon-light: #9ca3af;
+}
+
+.dark {
+  /* Dark Theme Colors */
+  --dc-bg-primary: #1f2937;
+  --dc-bg-secondary: #111827;
+  --dc-text-primary: #f3f4f6;
+  --dc-text-secondary: #e5e7eb;
+  --dc-border: #374151;
+  --dc-border-light: #4b5563;
+  --dc-icon: #a5b4fc;
+  --dc-icon-light: #c4b5fd;
+}
+
+/* ============================================================================
+   CARD STYLES - Unified card styling for all data collection components
+   ============================================================================ */
+
+.modern-card {
+  border-radius: var(--dc-radius-md) !important;
+  border: 1px solid var(--dc-border) !important;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.modern-card:hover {
+  box-shadow: var(--dc-shadow-lg);
+}
+
+.dark .modern-card {
+  background: var(--dc-bg-secondary) !important;
+  border-color: var(--dc-border) !important;
+}
+
+/* collection-config 卡片使用特定背景色 */
+.dark .collection-config.modern-card {
+  background: #1e293b !important;
+}
+
+.dark .collection-config.modern-card .el-card__body {
+  background: #1e293b !important;
+  background-color: #1e293b !important;
+}
+
+/* 表单区域背景透明 - 移除遮罩效果 */
+.dark .collection-config.modern-card .el-card__body form,
+.dark .collection-config.modern-card .el-card__body .el-form {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* ============================================================================
+   HEADER STYLES - Unified card header styling
+   ============================================================================ */
+
+.unified-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--dc-spacing-md) var(--dc-spacing-lg);
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+  border-bottom: 1px solid var(--dc-border);
+  gap: var(--dc-spacing-md);
+}
+
+.dark .unified-card-header {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+  border-bottom-color: var(--dc-border);
+}
+
+.unified-card-header.gradient-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.unified-card-header.gradient-cyan {
+  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+  color: white;
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-spacing-sm);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.header-title .el-icon {
+  font-size: 18px;
+}
+
+.header-actions {
+  display: flex;
+  gap: var(--dc-spacing-sm);
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   FORM STYLES - Unified form styling
+   ============================================================================ */
+
+.form-label-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-spacing-sm);
+  width: 100%;
+}
+
+.form-label-wrapper span {
+  flex: 1;
+}
+
+.help-icon {
+  font-size: 14px;
+  color: #909399;
+  cursor: help;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.help-icon:hover {
+  color: #409eff;
+  transform: scale(1.1);
+}
+
+.form-hint {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--dc-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.form-hint .el-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   TABLE STYLES - Unified table styling
+   ============================================================================ */
+
+.collection-table {
+  border-radius: var(--dc-radius-md) !important;
+  overflow: hidden;
+}
+
+.collection-table :deep(.el-table__header) {
+  background-color: var(--dc-bg-secondary);
+}
+
+.collection-table :deep(.el-table__body) {
+  background-color: var(--dc-bg-primary);
+}
+
+.dark .collection-table :deep(.el-table__header) {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.dark .collection-table :deep(.el-table__body) {
+  background-color: var(--dc-bg-secondary);
+}
+
+/* ============================================================================
+   FILTER STYLES - Unified filter styling
+   ============================================================================ */
+
+.filters-enhanced {
+  padding: var(--dc-spacing-md) 0;
+  margin-bottom: var(--dc-spacing-md);
+  border-bottom: 1px solid var(--dc-border);
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: var(--dc-spacing-sm);
+}
+
+.platform-icon {
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.platform-badge {
+  margin-left: auto;
+}
+
+.filter-actions {
+  display: flex;
+  gap: var(--dc-spacing-sm);
+}
+
+/* ============================================================================
+   EMPTY STATE STYLES - Unified empty state styling
+   ============================================================================ */
+
+.empty-state-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  padding: var(--dc-spacing-xl);
+  background: var(--dc-bg-secondary);
+  border-radius: var(--dc-radius-md);
+}
+
+.empty-state-content {
+  text-align: center;
+  max-width: 400px;
+}
+
+.empty-icon {
+  font-size: 64px;
+  color: var(--dc-text-secondary);
+  margin-bottom: var(--dc-spacing-lg);
+  opacity: 0.5;
+}
+
+.empty-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--dc-text-primary);
+  margin-bottom: var(--dc-spacing-sm);
+}
+
+.empty-description {
+  font-size: 14px;
+  color: var(--dc-text-secondary);
+  margin-bottom: var(--dc-spacing-lg);
+  line-height: 1.5;
+}
+
+.empty-actions {
+  display: flex;
+  gap: var(--dc-spacing-md);
+  justify-content: center;
+  margin-bottom: var(--dc-spacing-lg);
+}
+
+.empty-tips {
+  text-align: left;
+  padding: var(--dc-spacing-md);
+  background: var(--dc-bg-primary);
+  border-radius: var(--dc-radius-sm);
+  border-left: 4px solid #667eea;
+}
+
+.empty-tips h4 {
+  margin: 0 0 var(--dc-spacing-md) 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dc-text-primary);
+}
+
+.empty-tips ul {
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.empty-tips li {
+  font-size: 13px;
+  color: var(--dc-text-secondary);
+  line-height: 1.8;
+}
+
+/* ============================================================================
+   BATCH ACTIONS STYLES - Unified batch actions styling
+   ============================================================================ */
+
+.batch-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--dc-spacing-md) var(--dc-spacing-lg);
+  background: var(--dc-bg-secondary);
+  border-radius: var(--dc-radius-sm);
+  border-left: 4px solid #667eea;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.selection-info {
+  font-weight: 500;
+  color: var(--dc-text-primary);
+}
+
+.batch-buttons {
+  display: flex;
+  gap: var(--dc-spacing-sm);
+}
+
+/* ============================================================================
+   PAGINATION STYLES - Unified pagination styling
+   ============================================================================ */
+
+.pagination-wrapper {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--dc-spacing-md) 0;
+}
+
+/* ============================================================================
+   RESPONSIVE STYLES - Mobile and tablet adaptations
+   ============================================================================ */
+
+@media (max-width: 768px) {
+  .unified-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--dc-spacing-sm);
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .header-actions :deep(.el-button) {
+    flex: 1;
+  }
+
+  .filter-actions {
+    width: 100%;
+  }
+
+  .filter-actions :deep(.el-button) {
+    flex: 1;
+  }
+
+  .batch-actions-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--dc-spacing-sm);
+  }
+
+  .batch-buttons {
+    width: 100%;
+  }
+
+  .batch-buttons :deep(.el-button) {
+    flex: 1;
+  }
+
+  .empty-state-container {
+    min-height: 300px;
+    padding: var(--dc-spacing-lg);
+  }
+
+  .empty-actions {
+    flex-direction: column;
+  }
+
+  .empty-actions :deep(.el-button) {
+    width: 100%;
+  }
+}
+
+/* ============================================================================
+   TRANSITION STYLES - Smooth transitions for all interactive elements
+   ============================================================================ */
+
+.transition-all {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-enter-active,
+.slide-leave-active {
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.slide-enter-from {
+  transform: translateX(-20px);
+  opacity: 0;
+}
+
+.slide-leave-to {
+  transform: translateX(20px);
+  opacity: 0;
+}
+
+/* ============================================================================
+   ACCESSIBILITY STYLES - Improved accessibility
+   ============================================================================ */
+
+.help-icon:focus {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+}
+
+.form-label-wrapper:focus-within .help-icon {
+  color: #409eff;
+}
+
+/* ============================================================================
+   DARK THEME OVERRIDES - Additional dark theme specific styles
+   ============================================================================ */
+
+.dark .empty-state-container {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark .empty-tips {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dark .batch-actions-bar {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark .filters-enhanced {
+  border-bottom-color: var(--dc-border);
+}
+
+/* ============================================================================
+   UTILITY CLASSES - Common utility classes
+   ============================================================================ */
+
+.text-center {
+  text-align: center;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.text-left {
+  text-align: left;
+}
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gap-sm {
+  gap: var(--dc-spacing-sm);
+}
+
+.gap-md {
+  gap: var(--dc-spacing-md);
+}
+
+.gap-lg {
+  gap: var(--dc-spacing-lg);
+}
+
+.p-sm {
+  padding: var(--dc-spacing-sm);
+}
+
+.p-md {
+  padding: var(--dc-spacing-md);
+}
+
+.p-lg {
+  padding: var(--dc-spacing-lg);
+}
+
+.m-sm {
+  margin: var(--dc-spacing-sm);
+}
+
+.m-md {
+  margin: var(--dc-spacing-md);
+}
+
+.m-lg {
+  margin: var(--dc-spacing-lg);
+}
+
+.rounded-sm {
+  border-radius: var(--dc-radius-sm);
+}
+
+.rounded-md {
+  border-radius: var(--dc-radius-md);
+}
+
+.rounded-lg {
+  border-radius: var(--dc-radius-lg);
+}
+
+.shadow-sm {
+  box-shadow: var(--dc-shadow-sm);
+}
+
+.shadow-md {
+  box-shadow: var(--dc-shadow-md);
+}
+
+.shadow-lg {
+  box-shadow: var(--dc-shadow-lg);
+}

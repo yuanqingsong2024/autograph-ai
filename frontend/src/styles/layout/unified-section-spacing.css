@@ -1,0 +1,256 @@
+/**
+ * Unified Section Spacing
+ * 统一区域间距样式
+ * 
+ * 使用统一的间距变量系统:
+ * - --spacing-section-gap: 24px (区块间距)
+ * - --spacing-card-gap: 16px (卡片间距)
+ * - --spacing-element-gap: 12px (元素间距)
+ * 
+ * Usage:
+ * - 页面头部: margin-bottom: var(--spacing-card-gap)
+ * - 卡片区域: margin-bottom: var(--spacing-card-gap)
+ * - 统计区域: margin-bottom: var(--spacing-card-gap)
+ * - 图表区域: margin-bottom: var(--spacing-section-gap)
+ * 
+ * Updated: 2024-12 - 使用统一间距变量系统
+ * 
+ * Note on !important usage (Requirements 4.1, 4.2):
+ * This file intentionally uses !important for margin-bottom properties
+ * to ensure consistent spacing across all pages and override any
+ * conflicting component-level styles. This is a design decision for
+ * the unified spacing system. The !important declarations here are
+ * limited to spacing properties only and do not affect other layout
+ * properties like width, padding, or gap.
+ */
+
+:root {
+  /* 兼容性变量 - 映射到统一间距变量 */
+  --section-gap-compact: var(--spacing-card-gap, 16px);
+  --section-gap-mobile: var(--spacing-element-gap, 12px);
+  --section-gap-small: 10px;
+  
+  /* 页面内边距 - 映射到统一容器边距变量 */
+  --page-padding-desktop: var(--container-padding-desktop, 24px);
+  --page-padding-tablet: var(--container-padding-tablet, 20px);
+  --page-padding-mobile: var(--container-padding-mobile, 16px);
+  
+  /* 卡片间距 - 映射到统一间距变量 */
+  --card-gap-compact: var(--spacing-element-gap, 12px);
+  --card-gap-mobile: 10px;
+}
+
+/* ========================================
+   全局区域间距统一 - 使用统一变量
+   ======================================== */
+
+/* 页面头部统一间距 */
+.page-header,
+.page-header-compact {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* 统计卡片区域统一间距 */
+.stats-overview,
+.stats-grid,
+.stats-cards {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* header-stats 不需要底部间距，它在 page-header 内部 */
+.header-stats {
+  margin-bottom: 0 !important;
+}
+
+/* 卡片组件统一间距 */
+.el-card,
+.modern-card,
+.modern-card-compact {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* 图表区域统一间距 */
+.charts-section {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* chart-row 不需要底部间距，它在 charts-section 内部 */
+.chart-row {
+  margin-bottom: 0 !important;
+}
+
+/* 表单区域统一间距 */
+.form-section,
+.config-section {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* 历史记录区域统一间距 */
+.history-section,
+.history-card {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* 成本监控区域统一间距 */
+.cost-monitoring-section {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* 最近活动区域统一间距 */
+.recent-activity-section,
+.content-section {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* ========================================
+   Dashboard 页面间距统一 - 使用统一变量
+   ======================================== */
+
+/* .dashboard-header-wrapper 已被移除，PageHeader 直接作为 .dashboard 的子元素 */
+.dashboard .page-header-compact {
+  margin-bottom: 0 !important;
+}
+
+.dashboard .stats-overview {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+.dashboard .charts-section {
+  margin-bottom: 0 !important;
+}
+
+.dashboard .content-section {
+  margin-bottom: 0 !important;
+}
+
+.dashboard .cost-monitoring-section {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* ========================================
+   Publishing 页面间距统一 - 使用统一变量
+   ======================================== */
+
+.publishing .page-header,
+.publishing .page-header-compact {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+.publishing .modern-card-compact {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+.publishing .stats-grid {
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+}
+
+/* ========================================
+   Settings 页面间距统一
+   ======================================== */
+
+/* Settings 页面使用 flex gap 布局，page-header 不需要底部间距 */
+.settings .page-header,
+.settings .page-header-compact {
+  margin-bottom: 0 !important;
+}
+
+.settings .el-card {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+/* ========================================
+   Data Collection 页面间距统一
+   ======================================== */
+
+.data-collection .page-header-compact {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+.data-collection .el-card {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+/* ========================================
+   AI Generation 页面间距统一
+   ======================================== */
+
+.ai-generation .page-header,
+.ai-generation .page-header-compact {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+.ai-generation .el-card,
+.ai-generation .modern-card-compact {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+/* 当使用flex gap时，移除子元素的margin-bottom */
+.ai-generation .main-content-area {
+  gap: var(--section-gap-compact) !important;
+}
+
+.ai-generation .main-content-area > * {
+  margin-bottom: 0 !important;
+}
+
+/* ========================================
+   User Profile 页面间距统一
+   ======================================== */
+
+.user-profile .page-header-compact {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+.user-profile .el-card {
+  margin-bottom: var(--section-gap-compact) !important;
+}
+
+/* ========================================
+   响应式间距调整 - 使用统一变量
+   ======================================== */
+
+/* 平板端 */
+@media (max-width: 768px) {
+  .page-header,
+  .page-header-compact,
+  .stats-overview,
+  .stats-grid,
+  .el-card,
+  .modern-card,
+  .modern-card-compact,
+  .charts-section,
+  .content-section,
+  .cost-monitoring-section {
+    margin-bottom: var(--spacing-element-gap, 12px) !important;
+  }
+}
+
+/* 移动端 */
+@media (max-width: 480px) {
+  .page-header,
+  .page-header-compact,
+  .stats-overview,
+  .stats-grid,
+  .el-card,
+  .modern-card,
+  .modern-card-compact,
+  .charts-section,
+  .content-section,
+  .cost-monitoring-section {
+    margin-bottom: 10px !important;
+  }
+}
+
+/* ========================================
+   最后一个元素不需要底部间距
+   ======================================== */
+
+.page-content > *:last-child,
+.main-content > *:last-child,
+.dashboard > *:last-child,
+.publishing > *:last-child,
+.settings > *:last-child,
+.data-collection > *:last-child,
+.ai-generation > *:last-child {
+  margin-bottom: 0 !important;
+}

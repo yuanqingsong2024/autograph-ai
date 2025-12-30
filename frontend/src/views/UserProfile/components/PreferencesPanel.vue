@@ -1,0 +1,520 @@
+<template>
+  <div class="profile-form">
+    <!-- 表单头部 -->
+    <div class="form-header">
+      <div class="header-content">
+        <div class="header-text">
+          <h3>偏好设置</h3>
+          <p>个性化您的使用体验，让应用更符合您的使用习惯</p>
+        </div>
+        <div class="header-actions">
+          <el-button @click="resetPreferences" :icon="RefreshLeft">重置默认</el-button>
+          <el-button type="primary" @click="savePreferences" :loading="saving" :icon="Check">
+            保存设置
+          </el-button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 表单内容 -->
+    <div class="form-container">
+      <el-form
+        label-position="top"
+        class="profile-form-content"
+      >
+        <!-- 通知设置卡片 -->
+        <div class="form-card">
+          <div class="card-header">
+            <div class="card-title">
+              <el-icon class="card-icon"><Bell /></el-icon>
+              <h4>通知设置</h4>
+            </div>
+          </div>
+          <div class="card-content">
+            <el-row :gutter="32">
+              <el-col :xs="24" :sm="12" :md="8">
+                <el-form-item label="邮件通知">
+                  <el-switch v-model="localPreferences.notifications.email" size="large" />
+                  <div class="field-hint">接收重要更新和消息通知</div>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12" :md="8">
+                <el-form-item label="应用内通知">
+                  <el-switch v-model="localPreferences.notifications.inApp" size="large" />
+                  <div class="field-hint">在应用内显示实时通知</div>
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
+        </div>
+
+        <!-- 界面设置卡片 -->
+        <div class="form-card">
+          <div class="card-header">
+            <div class="card-title">
+              <el-icon class="card-icon"><Setting /></el-icon>
+              <h4>界面设置</h4>
+            </div>
+          </div>
+          <div class="card-content">
+            <el-row :gutter="32">
+              <el-col :xs="24" :sm="12" :md="8">
+                <el-form-item label="主题模式">
+                  <el-select v-model="localPreferences.theme" placeholder="选择主题" size="large">
+                    <el-option label="浅色主题" value="light" />
+                    <el-option label="深色主题" value="dark" />
+                    <el-option label="跟随系统" value="auto" />
+                  </el-select>
+                  <div class="field-hint">选择浅色或深色主题</div>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12" :md="8">
+                <el-form-item label="界面语言">
+                  <el-select v-model="localPreferences.language" placeholder="选择语言" size="large">
+                    <el-option label="简体中文" value="zh-CN" />
+                    <el-option label="English" value="en-US" />
+                  </el-select>
+                  <div class="field-hint">选择界面显示语言</div>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12" :md="8">
+                <el-form-item label="动画效果">
+                  <el-switch v-model="localPreferences.animationsEnabled" size="large" />
+                  <div class="field-hint">启用或禁用界面动画</div>
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
+        </div>
+      </el-form>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, watch, nextTick } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/stores/user'
+import { useReducedMotion } from '@/composables/useReducedMotion'
+import { 
+  Bell, 
+  Setting, 
+  Message, 
+  ChatDotSquare, 
+  Sunny, 
+  ChatLineSquare, 
+  Grid,
+  Check,
+  RefreshLeft
+} from '@element-plus/icons-vue'
+
+const props = defineProps({
+  preferences: {
+    type: Object,
+    default: () => ({
+      theme: 'light',
+      language: 'zh-CN',
+      animationsEnabled: true,
+      notifications: {
+        email: true,
+        inApp: true
+      }
+    })
+  }
+})
+
+const emit = defineEmits(['update:preferences'])
+const userStore = useUserStore()
+const { setReducedMotion } = useReducedMotion()
+const saving = ref(false)
+
+const localPreferences = ref({
+  theme: props.preferences.theme || 'light',
+  language: props.preferences.language || 'zh-CN',
+  animationsEnabled: props.preferences.animationsEnabled !== false,
+  notifications: {
+    email: props.preferences.notifications?.email !== false,
+    inApp: props.preferences.notifications?.inApp !== false
+  }
+})
+
+watch(() => props.preferences, (newVal) => {
+  localPreferences.value = {
+    theme: newVal.theme || 'light',
+    language: newVal.language || 'zh-CN',
+    animationsEnabled: newVal.animationsEnabled !== false,
+    notifications: {
+      email: newVal.notifications?.email !== false,
+      inApp: newVal.notifications?.inApp !== false
+    }
+  }
+}, { deep: true })
+
+// Apply theme change immediately
+const applyTheme = (theme) => {
+  if (theme === 'auto') {
+    const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)')?.matches || false
+    document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light')
+  } else {
+    document.documentElement.setAttribute('data-theme', theme)
+  }
+}
+
+// Apply language change immediately
+const applyLanguage = (language) => {
+  localStorage.setItem('app-language', language)
+}
+
+// Apply animation preference immediately
+const applyAnimationPreference = (enabled) => {
+  setReducedMotion(!enabled)
+}
+
+const savePreferences = async () => {
+  saving.value = true
+  try {
+    // Apply all preferences
+    applyTheme(localPreferences.value.theme)
+    applyLanguage(localPreferences.value.language)
+    applyAnimationPreference(localPreferences.value.animationsEnabled)
+    
+    // Save to user store
+    userStore.saveUserData('preferences', localPreferences.value)
+    
+    // Emit update
+    emit('update:preferences', localPreferences.value)
+    
+    await nextTick()
+    ElMessage.success('偏好设置已保存')
+  } catch (error) {
+    console.error('保存偏好设置失败:', error)
+    ElMessage.error('保存失败，请重试')
+  } finally {
+    saving.value = false
+  }
+}
+
+const resetPreferences = () => {
+  localPreferences.value = {
+    theme: 'light',
+    language: 'zh-CN',
+    animationsEnabled: true,
+    notifications: {
+      email: true,
+      inApp: true
+    }
+  }
+  ElMessage.info('已重置为默认设置')
+}
+</script>
+
+<style scoped>
+.profile-form {
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* 表单头部样式 */
+.form-header {
+  margin-bottom: 32px;
+  padding: 32px;
+  background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 100%);
+  border-radius: 12px;
+  border: 1px solid #c7d2fe;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.header-text h3 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #4338ca;
+  letter-spacing: -0.5px;
+}
+
+.header-text p {
+  margin: 0;
+  color: #5b21b6;
+  font-size: 16px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* 表单容器样式 */
+.form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.profile-form-content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* 表单卡片样式 */
+.form-card {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.card-header {
+  padding: 24px 32px;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-icon {
+  font-size: 20px;
+  color: #5b21b6;
+}
+
+.card-title h4 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.card-content {
+  padding: 32px;
+}
+
+/* 表单项提示文字 */
+.field-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+/* Element Plus 组件样式覆盖 */
+:deep(.el-form-item__label) {
+  font-weight: 500;
+  color: #374151;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+:deep(.el-input__wrapper) {
+  border-radius: 8px;
+}
+
+:deep(.el-select) {
+  width: 100%;
+}
+
+:deep(.el-switch) {
+  --el-switch-on-color: #5b21b6;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .header-content {
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  
+  .form-header {
+    padding: 24px;
+  }
+  
+  .card-header {
+    padding: 20px 24px;
+  }
+  
+  .card-content {
+    padding: 24px;
+  }
+}
+</style>
+
+
+/* Dark theme optimization - 与编辑资料页面完全一致 */
+[data-theme="dark"] .profile-form {
+  background: transparent;
+}
+
+[data-theme="dark"] .form-header {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%) !important;
+  border: 1px solid rgba(99, 102, 241, 0.3) !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2) !important;
+}
+
+[data-theme="dark"] .header-text h3 {
+  color: #e2e8f0 !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  font-weight: 700 !important;
+}
+
+[data-theme="dark"] .header-text p {
+  color: #cbd5e1 !important;
+  opacity: 0.9;
+}
+
+[data-theme="dark"] .form-card {
+  background: var(--color-gray-800, #1f2937);
+  border-color: var(--color-gray-700, #374151);
+}
+
+[data-theme="dark"] .form-card:hover {
+  background: var(--color-gray-800, #1f2937);
+  border-color: var(--color-gray-600, #4b5563);
+}
+
+[data-theme="dark"] .card-header {
+  background: var(--color-gray-900, #111827);
+  border-bottom-color: var(--color-gray-700, #374151);
+}
+
+[data-theme="dark"] .card-icon {
+  color: var(--color-primary-400, #818cf8);
+}
+
+[data-theme="dark"] .card-title h4 {
+  color: var(--color-gray-100, #f3f4f6);
+}
+
+[data-theme="dark"] .field-hint {
+  color: var(--color-gray-400, #9ca3af);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-form-item__label) {
+  color: var(--color-gray-200, #e5e7eb);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-input__wrapper) {
+  background-color: var(--color-gray-900, #111827);
+  border-color: var(--color-gray-600, #4b5563);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-input__wrapper:hover) {
+  border-color: var(--color-primary-500, #6366f1);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-input__inner) {
+  color: var(--color-gray-100, #f3f4f6);
+  background-color: transparent;
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-textarea__inner) {
+  background-color: var(--color-gray-900, #111827);
+  border-color: var(--color-gray-600, #4b5563);
+  color: var(--color-gray-100, #f3f4f6);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-textarea__inner:hover) {
+  border-color: var(--color-primary-500, #6366f1);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled .el-input__wrapper) {
+  background-color: var(--color-gray-900, #111827);
+  border-color: var(--color-gray-700, #374151);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled .el-input__inner) {
+  color: var(--color-gray-500, #6b7280);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-input__prefix) {
+  color: var(--color-gray-400, #9ca3af);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-select .el-input__wrapper) {
+  background-color: var(--color-gray-900, #111827);
+  border-color: var(--color-gray-600, #4b5563);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-select .el-input__wrapper:hover) {
+  border-color: var(--color-primary-500, #6366f1);
+}
+
+[data-theme="dark"] .profile-form-content :deep(.el-select .el-input__inner) {
+  color: var(--color-gray-100, #f3f4f6);
+}
+
+
+/* 强制深色主题样式 - 更高优先级，与编辑资料页面完全一致 */
+html[data-theme="dark"] .profile-form .form-header,
+[data-theme="dark"] #pane-preferences .form-header,
+[data-theme="dark"] .el-tab-pane .form-header {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%) !important;
+  border: 1px solid rgba(99, 102, 241, 0.3) !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2) !important;
+}
+
+html[data-theme="dark"] .profile-form .header-text h3,
+[data-theme="dark"] #pane-preferences .header-text h3,
+[data-theme="dark"] .el-tab-pane .header-text h3 {
+  color: #e2e8f0 !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  font-weight: 700 !important;
+}
+
+html[data-theme="dark"] .profile-form .header-text p,
+[data-theme="dark"] #pane-preferences .header-text p,
+[data-theme="dark"] .el-tab-pane .header-text p {
+  color: #cbd5e1 !important;
+  opacity: 0.9;
+}
+
+html[data-theme="dark"] .profile-form .header-actions .el-button,
+[data-theme="dark"] #pane-preferences .header-actions .el-button,
+[data-theme="dark"] .el-tab-pane .header-actions .el-button {
+  background-color: rgba(51, 65, 85, 0.8) !important;
+  border-color: rgba(99, 102, 241, 0.5) !important;
+  color: #e2e8f0 !important;
+}
+
+html[data-theme="dark"] .profile-form .header-actions .el-button:hover,
+[data-theme="dark"] #pane-preferences .header-actions .el-button:hover,
+[data-theme="dark"] .el-tab-pane .header-actions .el-button:hover {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(99, 102, 241, 0.7) !important;
+}
+
+html[data-theme="dark"] .profile-form .header-actions .el-button--primary,
+[data-theme="dark"] #pane-preferences .header-actions .el-button--primary,
+[data-theme="dark"] .el-tab-pane .header-actions .el-button--primary {
+  background-color: rgba(99, 102, 241, 0.8) !important;
+  border-color: rgba(99, 102, 241, 0.8) !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .profile-form .header-actions .el-button--primary:hover,
+[data-theme="dark"] #pane-preferences .header-actions .el-button--primary:hover,
+[data-theme="dark"] .el-tab-pane .header-actions .el-button--primary:hover {
+  background-color: rgba(99, 102, 241, 1) !important;
+  border-color: rgba(99, 102, 241, 1) !important;
+}

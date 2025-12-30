@@ -1,0 +1,239 @@
+/**
+ * 容器样式 - Container Styles
+ * 提供页面容器和内容区域的布局样式
+ * 
+ * 使用方式:
+ * <div class="l-container">...</div>
+ * <div class="l-container-fluid">...</div>
+ */
+
+/* ==================== 基础容器 ==================== */
+.l-container {
+  width: 100%;
+  max-width: var(--container-max-width, 1400px);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--container-padding-desktop, 24px);
+  padding-right: var(--container-padding-desktop, 24px);
+}
+
+/* ==================== 流式容器 ==================== */
+.l-container-fluid {
+  width: 100%;
+  padding-left: var(--container-padding-desktop, 24px);
+  padding-right: var(--container-padding-desktop, 24px);
+}
+
+/* ==================== 容器尺寸变体 ==================== */
+.l-container-sm {
+  max-width: 640px;
+}
+
+.l-container-md {
+  max-width: 768px;
+}
+
+.l-container-lg {
+  max-width: 1024px;
+}
+
+.l-container-xl {
+  max-width: 1280px;
+}
+
+.l-container-2xl {
+  max-width: 1536px;
+}
+
+/* ==================== 容器内边距变体 ==================== */
+.l-container-no-padding {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.l-container-padding-sm {
+  padding-left: var(--space-2, 0.5rem);
+  padding-right: var(--space-2, 0.5rem);
+}
+
+.l-container-padding-md {
+  padding-left: var(--space-4, 1rem);
+  padding-right: var(--space-4, 1rem);
+}
+
+.l-container-padding-lg {
+  padding-left: var(--space-6, 1.5rem);
+  padding-right: var(--space-6, 1.5rem);
+}
+
+/* ==================== 页面容器 ==================== */
+.l-page-container {
+  max-width: var(--container-max-width, 1400px);
+  margin: 0 auto;
+  padding: 0 var(--container-padding-desktop, 24px) var(--container-padding-desktop, 24px);
+  background-color: var(--theme-bg-page, #f5f7fa);
+  min-height: calc(100vh - 60px);
+  transition: padding var(--duration-normal, 300ms) var(--easing-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+/* ==================== 内容区域 ==================== */
+.l-content-area {
+  width: 100%;
+  max-width: 100%;
+}
+
+.l-content-narrow {
+  max-width: 800px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.l-content-wide {
+  max-width: 1600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ==================== 分区容器 ==================== */
+.l-section {
+  margin-bottom: var(--spacing-section-gap, 12px);
+}
+
+.l-section:last-child {
+  margin-bottom: 0;
+}
+
+.l-section-compact {
+  margin-bottom: var(--spacing-card-gap, 10px);
+}
+
+.l-section-compact:last-child {
+  margin-bottom: 0;
+}
+
+.l-section-spacious {
+  margin-bottom: var(--space-16, 4rem);
+}
+
+.l-section-spacious:last-child {
+  margin-bottom: 0;
+}
+
+/* ==================== 卡片容器 ==================== */
+.l-card-container {
+  background: var(--theme-bg-primary, white);
+  border-radius: var(--radius-card, 16px);
+  box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.08));
+  overflow: hidden;
+  transition: all var(--duration-normal, 300ms) var(--easing-smooth, cubic-bezier(0.4, 0, 0.2, 1));
+}
+
+.l-card-container:hover {
+  box-shadow: var(--shadow-card-hover, 0 20px 60px rgba(0, 0, 0, 0.15));
+}
+
+/* ==================== 响应式容器 - 平板 ==================== */
+@media (max-width: 1024px) {
+  .l-container,
+  .l-container-fluid {
+    padding-left: var(--container-padding-tablet, 20px);
+    padding-right: var(--container-padding-tablet, 20px);
+  }
+  
+  .l-page-container {
+    padding: 0 var(--container-padding-tablet, 20px) var(--container-padding-tablet, 20px);
+  }
+}
+
+/* ==================== 响应式容器 - 移动端 ==================== */
+@media (max-width: 768px) {
+  .l-container,
+  .l-container-fluid {
+    padding-left: var(--container-padding-mobile, 16px);
+    padding-right: var(--container-padding-mobile, 16px);
+  }
+  
+  .l-page-container {
+    padding: 0 var(--container-padding-mobile, 16px) var(--container-padding-mobile, 16px);
+  }
+  
+  .l-section {
+    margin-bottom: var(--spacing-card-gap, 10px);
+  }
+  
+  .l-content-narrow,
+  .l-content-wide {
+    max-width: 100%;
+  }
+}
+
+/* ==================== 安全区域适配 ==================== */
+.l-container-safe {
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
+.l-container-safe-top {
+  padding-top: calc(var(--container-padding-desktop, 24px) + env(safe-area-inset-top));
+}
+
+.l-container-safe-bottom {
+  padding-bottom: calc(var(--container-padding-desktop, 24px) + env(safe-area-inset-bottom));
+}
+
+/* ==================== 滚动容器 ==================== */
+.l-scroll-container {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.l-scroll-container-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.l-scroll-smooth {
+  scroll-behavior: smooth;
+}
+
+/* ==================== 自定义滚动条 ==================== */
+.l-custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.l-custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--theme-bg-secondary, #f1f1f1);
+  border-radius: 4px;
+}
+
+.l-custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--theme-border-secondary, #c1c1c1);
+  border-radius: 4px;
+  transition: background 0.3s;
+}
+
+.l-custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-border-primary, #a8a8a8);
+}
+
+/* ==================== 打印样式 ==================== */
+@media print {
+  .l-container,
+  .l-container-fluid,
+  .l-page-container {
+    max-width: 100%;
+    padding: 0;
+    background: white;
+  }
+  
+  .l-card-container {
+    box-shadow: none;
+    border: 1px solid #ddd;
+  }
+}

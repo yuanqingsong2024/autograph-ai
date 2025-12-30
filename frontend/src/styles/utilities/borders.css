@@ -1,0 +1,312 @@
+/* ==================== Border Utilities ==================== */
+/* 边框工具类 - 控制边框样式 */
+
+/* 边框 */
+.border {
+  border: 1px solid #dcdfe6 !important;
+}
+
+.border-0 {
+  border: 0 !important;
+}
+
+.border-1 {
+  border-width: 1px !important;
+}
+
+.border-2 {
+  border-width: 2px !important;
+}
+
+.border-3 {
+  border-width: 3px !important;
+}
+
+.border-4 {
+  border-width: 4px !important;
+}
+
+/* 单边边框 */
+.border-top {
+  border-top: 1px solid #dcdfe6 !important;
+}
+
+.border-right {
+  border-right: 1px solid #dcdfe6 !important;
+}
+
+.border-bottom {
+  border-bottom: 1px solid #dcdfe6 !important;
+}
+
+.border-left {
+  border-left: 1px solid #dcdfe6 !important;
+}
+
+/* 移除单边边框 */
+.border-top-0 {
+  border-top: 0 !important;
+}
+
+.border-right-0 {
+  border-right: 0 !important;
+}
+
+.border-bottom-0 {
+  border-bottom: 0 !important;
+}
+
+.border-left-0 {
+  border-left: 0 !important;
+}
+
+/* 边框颜色 - 语义色 */
+.border-primary {
+  border-color: #409eff !important;
+}
+
+.border-success {
+  border-color: #67c23a !important;
+}
+
+.border-warning {
+  border-color: #e6a23c !important;
+}
+
+.border-danger {
+  border-color: #f56c6c !important;
+}
+
+.border-error {
+  border-color: #f56c6c !important;
+}
+
+.border-info {
+  border-color: #909399 !important;
+}
+
+/* 边框颜色 - 中性色 */
+.border-white {
+  border-color: #ffffff !important;
+}
+
+.border-black {
+  border-color: #000000 !important;
+}
+
+.border-light {
+  border-color: #dcdfe6 !important;
+}
+
+.border-lighter {
+  border-color: #e4e7ed !important;
+}
+
+.border-dark {
+  border-color: #303133 !important;
+}
+
+.border-gray {
+  border-color: #909399 !important;
+}
+
+.border-transparent {
+  border-color: transparent !important;
+}
+
+/* 边框样式 */
+.border-solid {
+  border-style: solid !important;
+}
+
+.border-dashed {
+  border-style: dashed !important;
+}
+
+.border-dotted {
+  border-style: dotted !important;
+}
+
+.border-double {
+  border-style: double !important;
+}
+
+.border-none {
+  border-style: none !important;
+}
+
+/* 圆角 */
+.rounded {
+  border-radius: 10px !important;
+}
+
+.rounded-0 {
+  border-radius: 0 !important;
+}
+
+.rounded-sm {
+  border-radius: 8px !important;
+}
+
+.rounded-md {
+  border-radius: 12px !important;
+}
+
+.rounded-lg {
+  border-radius: 14px !important;
+}
+
+.rounded-xl {
+  border-radius: 20px !important;
+}
+
+.rounded-2xl {
+  border-radius: 16px !important;
+}
+
+.rounded-3xl {
+  border-radius: 24px !important;
+}
+
+.rounded-full {
+  border-radius: 9999px !important;
+}
+
+.rounded-circle {
+  border-radius: 50% !important;
+}
+
+/* 单边圆角 */
+.rounded-top {
+  border-top-left-radius: 4px !important;
+  border-top-right-radius: 4px !important;
+}
+
+.rounded-right {
+  border-top-right-radius: 4px !important;
+  border-bottom-right-radius: 4px !important;
+}
+
+.rounded-bottom {
+  border-bottom-left-radius: 4px !important;
+  border-bottom-right-radius: 4px !important;
+}
+
+.rounded-left {
+  border-top-left-radius: 4px !important;
+  border-bottom-left-radius: 4px !important;
+}
+
+/* 单角圆角 */
+.rounded-top-left {
+  border-top-left-radius: 4px !important;
+}
+
+.rounded-top-right {
+  border-top-right-radius: 4px !important;
+}
+
+.rounded-bottom-left {
+  border-bottom-left-radius: 4px !important;
+}
+
+.rounded-bottom-right {
+  border-bottom-right-radius: 4px !important;
+}
+
+/* 大尺寸单边圆角 */
+.rounded-top-lg {
+  border-top-left-radius: 8px !important;
+  border-top-right-radius: 8px !important;
+}
+
+.rounded-right-lg {
+  border-top-right-radius: 8px !important;
+  border-bottom-right-radius: 8px !important;
+}
+
+.rounded-bottom-lg {
+  border-bottom-left-radius: 8px !important;
+  border-bottom-right-radius: 8px !important;
+}
+
+.rounded-left-lg {
+  border-top-left-radius: 8px !important;
+  border-bottom-left-radius: 8px !important;
+}
+
+/* 轮廓 */
+.outline-none {
+  outline: none !important;
+}
+
+.outline {
+  outline: 2px solid #409eff !important;
+  outline-offset: 2px !important;
+}
+
+.outline-primary {
+  outline: 2px solid #409eff !important;
+  outline-offset: 2px !important;
+}
+
+.outline-success {
+  outline: 2px solid #67c23a !important;
+  outline-offset: 2px !important;
+}
+
+.outline-warning {
+  outline: 2px solid #e6a23c !important;
+  outline-offset: 2px !important;
+}
+
+.outline-danger {
+  outline: 2px solid #f56c6c !important;
+  outline-offset: 2px !important;
+}
+
+/* 焦点可见性 */
+.focus-visible {
+  outline: 2px solid #409eff !important;
+  outline-offset: 2px !important;
+}
+
+:focus-visible {
+  outline: 2px solid #409eff;
+  outline-offset: 2px;
+}
+
+/* 分隔线 */
+.divider {
+  border-top: 1px solid #dcdfe6 !important;
+  margin: 1rem 0 !important;
+}
+
+.divider-vertical {
+  border-left: 1px solid #dcdfe6 !important;
+  margin: 0 1rem !important;
+  height: 100%;
+}
+
+/* 高对比度支持 */
+@media (prefers-contrast: high) {
+  .border {
+    border-width: 2px !important;
+  }
+  
+  .border-top {
+    border-top-width: 2px !important;
+  }
+  
+  .border-right {
+    border-right-width: 2px !important;
+  }
+  
+  .border-bottom {
+    border-bottom-width: 2px !important;
+  }
+  
+  .border-left {
+    border-left-width: 2px !important;
+  }
+}

@@ -5,11 +5,32 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 // import viteCompression from 'vite-plugin-compression'
-import { VitePWA } from 'vite-plugin-pwa'
+// import { VitePWA } from 'vite-plugin-pwa'
 import { visualizer } from 'rollup-plugin-visualizer'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // 抑制 CJS 弃用警告
+  cjsInterop: true,
+  // 依赖优化配置
+  optimizeDeps: {
+    // 排除 dist-electron 目录，避免扫描 Electron 打包文件
+    exclude: ['dist-electron'],
+    // 强制预构建这些依赖，解决 ESM 导出问题
+    include: [
+      '@element-plus/icons-vue',
+      'element-plus',
+      'vue',
+      'vue-router',
+      'pinia',
+      'axios',
+      'dayjs',
+      'echarts',
+      'vue-echarts'
+    ],
+    // 强制重新预构建
+    force: false
+  },
   css: {
     preprocessorOptions: {
       scss: {
@@ -40,7 +61,10 @@ export default defineConfig({
     }),
     Components({
       resolvers: [ElementPlusResolver()],
-      dts: true
+      dts: true,
+      // 抑制组件命名冲突警告
+      directoryAsNamespace: true,
+      collapseSamePrefixes: true
     }),
     // 压缩插件暂时禁用以解决兼容性问题
     // viteCompression({
@@ -118,6 +142,10 @@ export default defineConfig({
         target: 'http://localhost:8888',
         changeOrigin: true
       }
+    },
+    fs: {
+      // 排除 dist-electron 目录
+      deny: ['dist-electron']
     }
   },
   build: {
@@ -133,10 +161,44 @@ export default defineConfig({
     },
     rollupOptions: {
       output: {
-        // 完全禁用代码分割，避免 Element Plus 循环依赖问题
-        manualChunks: undefined,
-        inlineDynamicImports: true,
+        // 优化代码分割策略 - 为数据采集模块优化
+        manualChunks: (id) => {
+          // 将 node_modules 分离为 vendor chunk
+          if (id.includes('node_modules')) {
+            // Element Plus 单独打包
+            if (id.includes('element-plus')) {
+              return 'element-plus';
+            }
+            // Vue 核心库单独打包
+            if (id.includes('vue') || id.includes('@vue')) {
+              return 'vue-core';
+            }
+            // 其他第三方库
+            return 'vendor';
+          }
+          
+          // 数据采集模块单独打包
+          if (id.includes('/views/DataCollection/')) {
+            return 'data-collection';
+          }
+          
+          // 设置页面模块单独打包
+          if (id.includes('/views/Settings/')) {
+            return 'settings';
+          }
+          
+          // AI生成模块单独打包
+          if (id.includes('/views/AIGeneration/')) {
+            return 'ai-generation';
+          }
+          
+          // 发布模块单独打包
+          if (id.includes('/views/Publishing/')) {
+            return 'publishing';
+          }
+        },
         entryFileNames: 'js/[name]-[hash].js',
+        chunkFileNames: 'js/[name]-[hash].js',
         assetFileNames: (assetInfo) => {
           const info = assetInfo.name.split('.');
           const ext = info[info.length - 1];

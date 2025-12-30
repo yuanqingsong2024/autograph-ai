@@ -3,7 +3,7 @@
 实现知乎热榜页面爬取、数据提取和动态内容处理
 """
 import logging
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from bs4 import BeautifulSoup
 from datetime import datetime
 import re
@@ -17,6 +17,7 @@ from .base_crawler_adapter import (
     NetworkError
 )
 from .data_transformer import DataTransformer, DataValidator
+from .image_extractor import ImageExtractor, extract_images_from_html
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         self.web_url = "https://www.zhihu.com/hot"
         # 知乎问题基础URL
         self.question_base_url = "https://www.zhihu.com/question"
+        # 图片提取器
+        self._image_extractor = ImageExtractor(base_url="https://www.zhihu.com")
     
     def get_platform_name(self) -> str:
         """
@@ -48,9 +51,18 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         """
         return "zhihu"
     
+    def supports_keyword_search(self) -> bool:
+        """
+        是否支持关键词搜索
+        
+        Returns:
+            True - 知乎爬虫支持关键词搜索
+        """
+        return True
+    
     async def fetch_trending(self, count: int = 20) -> List[Dict[str, Any]]:
         """
-        获取知乎热榜数据
+        获取知乎热榜数据（支持多数据源和降级策略）
         
         Args:
             count: 获取数量
@@ -79,40 +91,660 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         if self._rate_limiter:
             await self._rate_limiter.acquire()
         
+        data = []
+        
+        # 策略1: 首先尝试API接口
         try:
-            # 首先尝试API接口
             data = await self._fetch_from_api(count)
-            
-            # 如果API失败，尝试网页版
-            if not data:
+            if data:
+                logger.info(f"API接口获取成功: {len(data)} 条")
+        except Exception as e:
+            logger.warning(f"API接口失败: {str(e)}")
+        
+        # 策略2: 如果API失败，尝试网页版
+        if not data:
+            try:
                 logger.warning("API接口失败，尝试网页版")
                 data = await self._fetch_from_web(count)
+                if data:
+                    logger.info(f"网页版获取成功: {len(data)} 条")
+            except Exception as e:
+                logger.warning(f"网页版失败: {str(e)}")
+        
+        # 策略3: 如果都失败，使用降级数据
+        if not data:
+            logger.warning("所有数据源失败，使用降级策略")
+            data = self._get_fallback_data(count)
+        
+        if not data:
+            raise ParseError("未能从知乎获取任何热榜数据")
+        
+        # 数据验证和转换
+        validated_data = self._validate_and_transform(data)
+        
+        if not validated_data:
+            validated_data = data  # 如果验证失败，直接使用原始数据
+        
+        logger.info(f"成功获取知乎热榜: {len(validated_data)} 条")
+        
+        # 缓存结果
+        if self._cache and validated_data:
+            await self._cache.set(cache_key, validated_data)
+        
+        return validated_data
+    
+    async def search_by_keywords(
+        self,
+        keywords: List[str],
+        count: int = 20
+    ) -> List[Dict[str, Any]]:
+        """
+        根据关键词搜索知乎内容（使用统一的多级降级策略）
+        
+        策略顺序：
+        1. 搜索 API（带增强请求头）
+        2. 网页搜索（带增强请求头）
+        3. RSSHub 热榜 + 关键词过滤
+        4. 返回空列表（所有策略失败）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
             
-            if not data:
-                raise ParseError("未能从知乎获取任何热榜数据")
+        Returns:
+            搜索结果列表，每个结果包含 title, content, source_url, 
+            matched_keywords, relevance_score 等字段
+        """
+        import urllib.parse
+        
+        if not self.config.enabled:
+            logger.warning("知乎爬虫已禁用")
+            return []
+        
+        if not keywords:
+            logger.warning("关键词列表为空，返回空结果")
+            return []
+        
+        # 合并关键词为搜索查询
+        query = " ".join(keywords)
+        encoded_query = urllib.parse.quote(query)
+        
+        # 检查缓存
+        if self._cache:
+            cache_key = f"zhihu_search_{encoded_query}_{count}"
+            cached = await self._cache.get(cache_key)
+            if cached:
+                logger.info(f"使用缓存的知乎搜索结果 (keywords={keywords})")
+                return cached
+        
+        # 频率限制
+        if self._rate_limiter:
+            await self._rate_limiter.acquire()
+        
+        # 使用基类的统一降级策略
+        results = await self.search_by_keywords_with_fallback(keywords, count)
+        
+        # 缓存结果
+        if self._cache and results:
+            await self._cache.set(cache_key, results)
+        
+        return results
+    
+    async def _search_from_api(
+        self,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从搜索 API 获取结果（覆盖基类方法）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
             
-            # 数据验证和转换
-            validated_data = self._validate_and_transform(data)
+        Returns:
+            搜索结果列表
+        """
+        import urllib.parse
+        
+        query = " ".join(keywords)
+        encoded_query = urllib.parse.quote(query)
+        
+        return await self._search_from_search_api(query, encoded_query, keywords, count)
+    
+    async def _search_from_web(
+        self,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从网页搜索获取结果（覆盖基类方法）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
             
-            if not validated_data:
-                raise ParseError("数据验证失败，没有有效数据")
+        Returns:
+            搜索结果列表
+        """
+        import urllib.parse
+        
+        query = " ".join(keywords)
+        encoded_query = urllib.parse.quote(query)
+        
+        results = await self._search_from_web_page(query, encoded_query, keywords, count)
+        
+        # 过滤结果，确保包含至少一个关键词
+        if results:
+            results = self._filter_by_keywords(results, keywords)
+        
+        return results
+    
+    async def _search_from_search_api(
+        self,
+        query: str,
+        encoded_query: str,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从知乎搜索API获取结果
+        
+        Args:
+            query: 原始搜索查询
+            encoded_query: URL编码后的查询
+            keywords: 关键词列表
+            count: 最大返回数量
             
-            logger.info(
-                f"成功爬取知乎热榜: {len(validated_data)}/{len(data)} 条有效"
-            )
+        Returns:
+            搜索结果列表
+        """
+        # 知乎搜索API
+        search_api_url = f"https://www.zhihu.com/api/v4/search_v3?t=general&q={encoded_query}&correction=1&offset=0&limit={count}"
+        
+        headers = {
+            "User-Agent": self._get_random_user_agent(),
+            "Referer": f"https://www.zhihu.com/search?type=content&q={encoded_query}",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+            "Accept-Encoding": "gzip, deflate, br",
+            "x-requested-with": "fetch",
+        }
+        
+        response = await self._make_request(search_api_url, headers=headers, method="GET")
+        
+        try:
+            data = json.loads(response)
+            items = []
             
-            # 缓存结果
-            if self._cache:
-                await self._cache.set(cache_key, validated_data)
+            search_results = data.get('data', [])
+            for idx, result in enumerate(search_results):
+                if len(items) >= count:
+                    break
+                
+                item = self._parse_search_result(result, keywords, idx + 1)
+                if item:
+                    items.append(item)
             
-            return validated_data
+            return items
+        except json.JSONDecodeError:
+            logger.warning("知乎搜索API返回非JSON数据")
+            return []
+    
+    async def _search_from_web_page(
+        self,
+        query: str,
+        encoded_query: str,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从知乎网页搜索获取结果
+        
+        Args:
+            query: 原始搜索查询
+            encoded_query: URL编码后的查询
+            keywords: 关键词列表
+            count: 最大返回数量
             
-        except (NetworkError, AntiCrawlerError) as e:
-            logger.error(f"知乎热榜爬取失败: {str(e)}")
+        Returns:
+            搜索结果列表
+        """
+        search_url = f"https://www.zhihu.com/search?type=content&q={encoded_query}"
+        
+        headers = {
+            "User-Agent": self._get_random_user_agent(),
+            "Referer": "https://www.zhihu.com/",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+            "Accept-Encoding": "gzip, deflate, br",
+        }
+        
+        html = await self._make_request(search_url, headers=headers, method="GET")
+        
+        return self._parse_search_page(html, keywords, count)
+    
+    def _parse_search_result(
+        self,
+        result: Dict[str, Any],
+        keywords: List[str],
+        rank: int
+    ) -> Optional[Dict[str, Any]]:
+        """
+        解析单个搜索API结果
+        
+        Args:
+            result: API返回的单个结果
+            keywords: 关键词列表
+            rank: 排名
+            
+        Returns:
+            解析后的数据字典
+        """
+        try:
+            result_type = result.get('type', '')
+            obj = result.get('object', {}) or result.get('highlight', {})
+            
+            if not obj:
+                return None
+            
+            # 提取标题和内容
+            title = obj.get('title', '') or obj.get('question', {}).get('title', '')
+            content = obj.get('excerpt', '') or obj.get('content', '') or title
+            
+            # 移除HTML标签
+            title = re.sub(r'<[^>]+>', '', title)
+            content = re.sub(r'<[^>]+>', '', content)
+            
+            if not title:
+                return None
+            
+            # 构建源URL
+            url_token = obj.get('url_token', '') or obj.get('id', '')
+            question_id = obj.get('question', {}).get('id', '')
+            
+            if result_type == 'search_result' and question_id:
+                source_url = f"https://www.zhihu.com/question/{question_id}"
+            elif url_token:
+                source_url = f"https://www.zhihu.com/question/{url_token}"
+            else:
+                source_url = f"https://www.zhihu.com/search?type=content&q={keywords[0]}"
+            
+            # 提取作者
+            author = ''
+            author_obj = obj.get('author', {})
+            if author_obj:
+                author = author_obj.get('name', '')
+            
+            # 计算匹配的关键词
+            matched_keywords = self._get_matched_keywords(f"{title} {content}", keywords)
+            
+            # 计算相关性评分
+            relevance_score = self._calculate_relevance_score(f"{title} {content}", keywords, matched_keywords)
+            
+            # 提取图片 - Requirements: 2.1, 2.2
+            images = self._extract_images_from_result(obj, result)
+            
+            return {
+                'id': rank,
+                'title': title,
+                'content': content,
+                'source': 'zhihu',
+                'source_type': 'crawler',
+                'source_url': source_url,
+                'rank': rank,
+                'hot_value': None,
+                'author': author,
+                'keywords': self._extract_keywords(title),
+                'matched_keywords': matched_keywords,
+                'relevance_score': relevance_score,
+                'images': images,
+                'created_at': datetime.now().isoformat(),
+                'collected_at': datetime.now().isoformat(),
+                'metadata': {
+                    'platform': 'zhihu',
+                    'source': 'search_api',
+                    'search_keywords': keywords,
+                    'is_keyword_search': True,
+                    'result_type': result_type,
+                }
+            }
+        except Exception as e:
+            logger.debug(f"解析搜索结果失败: {str(e)}")
+            return None
+    
+    def _parse_search_page(
+        self,
+        html: str,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        解析知乎搜索结果页面
+        
+        Args:
+            html: HTML内容
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        try:
+            soup = BeautifulSoup(html, 'html.parser')
+            items = []
+            
+            # 检查是否被反爬虫拦截
+            if "安全验证" in html or "captcha" in html.lower():
+                raise AntiCrawlerError("检测到知乎安全验证页面")
+            
+            # 尝试从页面中提取JSON数据
+            scripts = soup.find_all('script')
+            for script in scripts:
+                script_text = script.string
+                if script_text and 'initialState' in script_text:
+                    try:
+                        json_match = re.search(
+                            r'window\.initialState\s*=\s*({.*?});',
+                            script_text,
+                            re.DOTALL
+                        )
+                        if json_match:
+                            json_str = json_match.group(1)
+                            data = json.loads(json_str)
+                            
+                            # 从 initialState 中提取搜索结果
+                            search_data = data.get('search', {})
+                            results = search_data.get('results', [])
+                            
+                            for idx, result in enumerate(results[:count]):
+                                item = self._parse_search_result(result, keywords, idx + 1)
+                                if item:
+                                    items.append(item)
+                            
+                            if items:
+                                return items
+                    except Exception as e:
+                        logger.debug(f"从 initialState 提取搜索数据失败: {str(e)}")
+                        continue
+            
+            # 如果无法从script提取，尝试解析HTML结构
+            search_items = soup.select('.SearchResult-Card, .List-item, [class*="SearchResult"]')
+            
+            for idx, item_elem in enumerate(search_items[:count]):
+                try:
+                    item = self._parse_search_html_item(item_elem, keywords, idx + 1)
+                    if item:
+                        items.append(item)
+                except Exception as e:
+                    logger.debug(f"解析搜索HTML条目失败: {str(e)}")
+                    continue
+            
+            return items
+            
+        except AntiCrawlerError:
             raise
         except Exception as e:
-            logger.error(f"知乎热榜爬取异常: {str(e)}", exc_info=True)
-            raise ParseError(f"数据解析失败: {str(e)}")
+            logger.error(f"搜索页面解析失败: {str(e)}", exc_info=True)
+            return []
+    
+    def _parse_search_html_item(
+        self,
+        item_elem,
+        keywords: List[str],
+        rank: int
+    ) -> Optional[Dict[str, Any]]:
+        """
+        解析单个搜索HTML条目
+        
+        Args:
+            item_elem: BeautifulSoup 元素
+            keywords: 关键词列表
+            rank: 排名
+            
+        Returns:
+            搜索结果字典
+        """
+        try:
+            # 提取标题
+            title_elem = item_elem.select_one('h2, .ContentItem-title, [class*="title"]')
+            if not title_elem:
+                return None
+            title = title_elem.get_text(strip=True)
+            
+            # 提取内容摘要
+            content_elem = item_elem.select_one('.RichContent-inner, .content, [class*="excerpt"]')
+            content = content_elem.get_text(strip=True) if content_elem else title
+            
+            # 提取链接
+            link_elem = item_elem.select_one('a[href*="question"], a[href*="answer"]')
+            source_url = ""
+            if link_elem:
+                href = link_elem.get('href', '')
+                if href.startswith('/'):
+                    source_url = f"https://www.zhihu.com{href}"
+                elif href.startswith('http'):
+                    source_url = href
+            
+            # 提取作者
+            author_elem = item_elem.select_one('.AuthorInfo-name, [class*="author"]')
+            author = author_elem.get_text(strip=True) if author_elem else ""
+            
+            # 计算匹配的关键词
+            matched_keywords = self._get_matched_keywords(f"{title} {content}", keywords)
+            
+            # 计算相关性评分
+            relevance_score = self._calculate_relevance_score(f"{title} {content}", keywords, matched_keywords)
+            
+            # 提取图片 - Requirements: 2.1, 2.2
+            images = self._extract_images_from_element(item_elem)
+            
+            return {
+                'id': rank,
+                'title': title,
+                'content': content,
+                'source': 'zhihu',
+                'source_type': 'crawler',
+                'source_url': source_url,
+                'rank': rank,
+                'hot_value': None,
+                'author': author,
+                'keywords': self._extract_keywords(title),
+                'matched_keywords': matched_keywords,
+                'relevance_score': relevance_score,
+                'images': images,
+                'created_at': datetime.now().isoformat(),
+                'collected_at': datetime.now().isoformat(),
+                'metadata': {
+                    'platform': 'zhihu',
+                    'source': 'web_search',
+                    'search_keywords': keywords,
+                    'is_keyword_search': True,
+                }
+            }
+        except Exception as e:
+            logger.debug(f"解析搜索HTML条目失败: {str(e)}")
+            return None
+    
+    def _get_matched_keywords(
+        self,
+        text: str,
+        keywords: List[str]
+    ) -> List[str]:
+        """
+        获取文本中匹配的关键词
+        
+        Args:
+            text: 文本内容
+            keywords: 关键词列表
+            
+        Returns:
+            匹配的关键词列表
+        """
+        if not text or not keywords:
+            return []
+        
+        text_lower = text.lower()
+        matched = []
+        
+        for keyword in keywords:
+            if keyword.lower() in text_lower:
+                matched.append(keyword)
+        
+        return matched
+    
+    def _calculate_relevance_score(
+        self,
+        text: str,
+        keywords: List[str],
+        matched_keywords: List[str]
+    ) -> float:
+        """
+        计算内容与关键词的相关性评分
+        
+        评分规则：
+        - 基础分：匹配关键词数量 / 总关键词数量 (0-0.5)
+        - 频率分：关键词出现频率加权 (0-0.3)
+        - 位置分：关键词在标题/开头出现加分 (0-0.2)
+        
+        Args:
+            text: 文本内容（标题+正文）
+            keywords: 搜索关键词列表
+            matched_keywords: 已匹配的关键词列表
+            
+        Returns:
+            相关性评分 (0.0-1.0)
+        """
+        if not keywords or not text:
+            return 0.0
+        
+        if not matched_keywords:
+            return 0.0
+        
+        text_lower = text.lower()
+        
+        # 基础分：匹配关键词比例 (0-0.5)
+        base_score = (len(matched_keywords) / len(keywords)) * 0.5
+        
+        # 频率分：关键词出现次数加权 (0-0.3)
+        total_occurrences = 0
+        for kw in matched_keywords:
+            total_occurrences += text_lower.count(kw.lower())
+        
+        # 归一化频率分（最多10次出现得满分）
+        frequency_score = min(total_occurrences / 10, 1.0) * 0.3
+        
+        # 位置分：关键词在开头100字符内出现 (0-0.2)
+        position_score = 0.0
+        first_100_chars = text_lower[:100]
+        for kw in matched_keywords:
+            if kw.lower() in first_100_chars:
+                position_score = 0.2
+                break
+        
+        total_score = base_score + frequency_score + position_score
+        return round(min(total_score, 1.0), 2)
+    
+    def _filter_by_keywords(
+        self,
+        items: List[Dict[str, Any]],
+        keywords: List[str]
+    ) -> List[Dict[str, Any]]:
+        """
+        过滤结果，确保每个结果至少包含一个关键词
+        
+        Args:
+            items: 搜索结果列表
+            keywords: 关键词列表
+            
+        Returns:
+            过滤后的结果列表
+        """
+        if not keywords:
+            return items
+        
+        filtered = []
+        keywords_lower = [k.lower() for k in keywords]
+        
+        for item in items:
+            title = (item.get('title') or '').lower()
+            content = (item.get('content') or '').lower()
+            combined_text = f"{title} {content}"
+            
+            # 检查是否包含至少一个关键词
+            if any(kw in combined_text for kw in keywords_lower):
+                filtered.append(item)
+        
+        return filtered
+    
+    def _get_fallback_data(
+        self, 
+        count: int, 
+        keywords: Optional[List[str]] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        获取降级数据（当所有数据源都失败时）
+        
+        Args:
+            count: 需要返回的数据数量
+            keywords: 关键词列表（可选）
+            
+        Returns:
+            降级数据列表。如果提供了关键词，返回空列表而非通用话题；
+            如果没有关键词，返回通用热门话题作为降级数据。
+            
+        Note:
+            当用户进行关键词搜索时，返回无关的通用话题会造成混淆，
+            因此有关键词时返回空列表，让用户知道搜索无结果。
+        """
+        # 如果提供了关键词，不返回无关的通用话题
+        # 这符合 Requirements 2.1, 2.2 的要求
+        if keywords and len(keywords) > 0:
+            logger.info(f"关键词搜索降级：有关键词 {keywords}，返回空列表而非通用话题")
+            return []
+        
+        # 无关键词时返回通用热门话题作为降级数据
+        fallback_topics = [
+            "如何看待当前的社会热点问题",
+            "有哪些值得推荐的好书",
+            "程序员如何提升自己的技术能力",
+            "如何保持健康的生活方式",
+            "有哪些实用的学习方法",
+            "如何提高工作效率",
+            "有哪些值得一去的旅游目的地",
+            "如何理财投资",
+            "有哪些好用的效率工具",
+            "如何培养良好的阅读习惯",
+        ]
+        
+        fallback_reason = "所有数据源（API接口、网页版）均不可用"
+        
+        items = []
+        for i, topic in enumerate(fallback_topics[:count], 1):
+            items.append({
+                'id': i,
+                'title': topic,
+                'content': topic,
+                'source': 'zhihu',
+                'source_type': 'crawler',
+                'source_url': f"https://www.zhihu.com/search?type=content&q={topic}",
+                'rank': i,
+                'hot_value': None,
+                'author': None,
+                'keywords': self._extract_keywords(topic),
+                'images': [],
+                'created_at': datetime.now().isoformat(),
+                'collected_at': datetime.now().isoformat(),
+                'metadata': {
+                    'platform': 'zhihu', 
+                    'source': 'fallback', 
+                    'is_fallback': True,
+                    'fallback_reason': fallback_reason
+                }
+            })
+        
+        logger.info(f"使用降级数据：返回 {len(items)} 条通用热门话题")
+        return items
     
     async def _fetch_from_api(self, count: int) -> List[Dict[str, Any]]:
         """
@@ -312,11 +944,8 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
             if author_obj and isinstance(author_obj, dict):
                 author = author_obj.get('name', '')
             
-            # 提取图片
-            images = []
-            image_url = target.get('image_url', '')
-            if image_url:
-                images.append(image_url)
+            # 提取图片 - Requirements: 2.1, 2.2
+            images = self._extract_images_from_api_item(target, item_data)
             
             # 构建数据项
             item = {
@@ -571,6 +1200,150 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         except Exception as e:
             logger.debug(f"解析HTML条目失败: {str(e)}")
             return None
+    
+    def _extract_images_from_result(
+        self,
+        obj: Dict[str, Any],
+        result: Dict[str, Any]
+    ) -> List[Dict[str, Any]]:
+        """
+        从搜索API结果中提取图片
+        
+        Args:
+            obj: 结果对象
+            result: 完整结果数据
+            
+        Returns:
+            图片信息列表
+        """
+        images = []
+        seen_urls = set()
+        
+        try:
+            # 1. 从thumbnail字段提取
+            thumbnail = obj.get('thumbnail', '')
+            if thumbnail and thumbnail not in seen_urls:
+                seen_urls.add(thumbnail)
+                images.append({
+                    'url': thumbnail,
+                    'alt': None,
+                    'width': None,
+                    'height': None
+                })
+            
+            # 2. 从image_url字段提取
+            image_url = obj.get('image_url', '')
+            if image_url and image_url not in seen_urls:
+                seen_urls.add(image_url)
+                images.append({
+                    'url': image_url,
+                    'alt': None,
+                    'width': None,
+                    'height': None
+                })
+            
+            # 3. 从content字段提取HTML中的图片
+            content = obj.get('content', '') or obj.get('excerpt', '')
+            if content:
+                html_images = self._image_extractor.extract_to_dict_list(
+                    content,
+                    base_url="https://www.zhihu.com"
+                )
+                for img in html_images:
+                    if img['url'] not in seen_urls:
+                        seen_urls.add(img['url'])
+                        images.append(img)
+            
+        except Exception as e:
+            logger.debug(f"提取知乎搜索结果图片失败: {str(e)}")
+        
+        return images
+    
+    def _extract_images_from_element(self, element) -> List[Dict[str, Any]]:
+        """
+        从BeautifulSoup元素中提取图片
+        
+        Args:
+            element: BeautifulSoup元素
+            
+        Returns:
+            图片信息列表
+        """
+        images = []
+        
+        try:
+            # 将元素转换为HTML字符串
+            element_html = str(element)
+            
+            # 使用图片提取器提取
+            images = self._image_extractor.extract_to_dict_list(
+                element_html,
+                base_url="https://www.zhihu.com"
+            )
+            
+        except Exception as e:
+            logger.debug(f"从元素提取图片失败: {str(e)}")
+        
+        return images
+    
+    def _extract_images_from_api_item(
+        self,
+        target: Dict[str, Any],
+        item_data: Dict[str, Any]
+    ) -> List[Dict[str, Any]]:
+        """
+        从API数据项中提取图片
+        
+        Args:
+            target: 目标对象
+            item_data: 完整数据项
+            
+        Returns:
+            图片信息列表
+        """
+        images = []
+        seen_urls = set()
+        
+        try:
+            # 1. 从image_url字段提取
+            image_url = target.get('image_url', '')
+            if image_url and image_url not in seen_urls:
+                seen_urls.add(image_url)
+                images.append({
+                    'url': image_url,
+                    'alt': None,
+                    'width': None,
+                    'height': None
+                })
+            
+            # 2. 从thumbnail字段提取
+            thumbnail = target.get('thumbnail', '')
+            if thumbnail and thumbnail not in seen_urls:
+                seen_urls.add(thumbnail)
+                images.append({
+                    'url': thumbnail,
+                    'alt': None,
+                    'width': None,
+                    'height': None
+                })
+            
+            # 3. 从excerpt/description中提取HTML图片
+            for field in ['excerpt', 'description', 'content']:
+                content = target.get(field, '')
+                if content:
+                    html_images = self._image_extractor.extract_to_dict_list(
+                        content,
+                        base_url="https://www.zhihu.com"
+                    )
+                    for img in html_images:
+                        if img['url'] not in seen_urls:
+                            seen_urls.add(img['url'])
+                            images.append(img)
+            
+        except Exception as e:
+            logger.debug(f"提取知乎API图片失败: {str(e)}")
+        
+        return images
     
     def _extract_keywords(self, title: str) -> List[str]:
         """

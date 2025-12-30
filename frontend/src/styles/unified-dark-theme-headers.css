@@ -1,0 +1,506 @@
+/**
+ * 统一深色主题页面头部样式
+ * Unified Dark Theme Page Headers
+ * 
+ * 基于数据采集页的深色主题样式标准
+ * 适用于所有使用 .page-header 和 .page-header-compact 的页面
+ */
+
+/* ===================================================================
+ * CSS 变量定义
+ * ================================================================= */
+:root {
+  /* 深色主题头部背景变量 */
+  --dark-header-bg-start: #1e293b;
+  --dark-header-bg-end: #0f172a;
+  --dark-header-shadow: rgba(0, 0, 0, 0.5);
+  
+  /* 深色主题文字颜色变量 */
+  --dark-header-text-primary: #ffffff;
+  --dark-header-text-secondary: rgba(255, 255, 255, 0.95);
+  
+  /* 深色主题装饰颜色变量 */
+  --dark-header-accent-primary: rgba(102, 126, 234, 0.15);
+  --dark-header-accent-secondary: rgba(118, 75, 162, 0.15);
+  --dark-header-accent-border: rgba(102, 126, 234, 0.3);
+  --dark-header-accent-border-hover: rgba(102, 126, 234, 0.5);
+  
+  /* 深色主题统计卡片变量 */
+  --dark-stat-card-bg: rgba(30, 41, 59, 0.6);
+  --dark-stat-card-bg-hover: rgba(30, 41, 59, 0.8);
+  --dark-stat-card-border: rgba(102, 126, 234, 0.3);
+  --dark-stat-card-border-hover: rgba(102, 126, 234, 0.5);
+  --dark-stat-card-shadow: rgba(0, 0, 0, 0.3);
+  --dark-stat-card-shadow-hover: rgba(102, 126, 234, 0.2);
+  
+  /* 过渡效果变量 */
+  --header-transition-duration: 300ms;
+  --header-transition-easing: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ===================================================================
+ * 深色主题页面头部背景统一
+ * ================================================================= */
+
+/* 页面头部容器 - 标准版本 */
+.dark .page-header,
+html.dark .page-header,
+[data-theme="dark"] .page-header,
+body.dark .page-header {
+  background: linear-gradient(135deg, var(--dark-header-bg-start) 0%, var(--dark-header-bg-end) 100%) !important;
+  box-shadow: 0 4px 20px var(--dark-header-shadow) !important;
+  transition: background var(--header-transition-duration) var(--header-transition-easing),
+              box-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 页面头部容器 - 紧凑版本 */
+.dark .page-header-compact,
+html.dark .page-header-compact,
+[data-theme="dark"] .page-header-compact,
+body.dark .page-header-compact {
+  background: linear-gradient(135deg, var(--dark-header-bg-start) 0%, var(--dark-header-bg-end) 100%) !important;
+  box-shadow: 0 4px 20px var(--dark-header-shadow) !important;
+  transition: background var(--header-transition-duration) var(--header-transition-easing),
+              box-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* ===================================================================
+ * 深色主题背景装饰层
+ * ================================================================= */
+
+/* 背景渐变层 */
+.dark .page-header .header-gradient,
+.dark .page-header-compact .header-gradient,
+html.dark .page-header .header-gradient,
+html.dark .page-header-compact .header-gradient,
+[data-theme="dark"] .page-header .header-gradient,
+[data-theme="dark"] .page-header-compact .header-gradient,
+body.dark .page-header .header-gradient,
+body.dark .page-header-compact .header-gradient {
+  background: linear-gradient(135deg, var(--dark-header-bg-start) 0%, var(--dark-header-bg-end) 100%) !important;
+  transition: background var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 背景图案层 */
+.dark .page-header .header-pattern,
+.dark .page-header-compact .header-pattern,
+html.dark .page-header .header-pattern,
+html.dark .page-header-compact .header-pattern,
+[data-theme="dark"] .page-header .header-pattern,
+[data-theme="dark"] .page-header-compact .header-pattern,
+body.dark .page-header .header-pattern,
+body.dark .page-header-compact .header-pattern {
+  background-image: 
+    radial-gradient(circle at 20% 50%, var(--dark-header-accent-primary) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, var(--dark-header-accent-secondary) 0%, transparent 50%) !important;
+  opacity: 0.8 !important;
+  transition: opacity var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* ===================================================================
+ * 深色主题标题和图标增强
+ * ================================================================= */
+
+/* 主标题 - 标准版本 */
+.dark .page-header .header-title,
+html.dark .page-header .header-title,
+[data-theme="dark"] .page-header .header-title,
+body.dark .page-header .header-title {
+  color: var(--dark-header-text-primary) !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  transition: color var(--header-transition-duration) var(--header-transition-easing),
+              text-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 主标题 - 紧凑版本 */
+.dark .page-header-compact .header-title-compact,
+.dark .page-header .header-title-compact,
+html.dark .page-header-compact .header-title-compact,
+html.dark .page-header .header-title-compact,
+[data-theme="dark"] .page-header-compact .header-title-compact,
+[data-theme="dark"] .page-header .header-title-compact,
+body.dark .page-header-compact .header-title-compact,
+body.dark .page-header .header-title-compact {
+  color: var(--dark-header-text-primary) !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  transition: color var(--header-transition-duration) var(--header-transition-easing),
+              text-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 标题图标增强 - 添加发光效果提升可见性 */
+.dark .page-header .title-icon,
+.dark .page-header-compact .title-icon-compact,
+.dark .page-header .title-icon-compact,
+html.dark .page-header .title-icon,
+html.dark .page-header-compact .title-icon-compact,
+html.dark .page-header .title-icon-compact,
+[data-theme="dark"] .page-header .title-icon,
+[data-theme="dark"] .page-header-compact .title-icon-compact,
+[data-theme="dark"] .page-header .title-icon-compact,
+body.dark .page-header .title-icon,
+body.dark .page-header-compact .title-icon-compact,
+body.dark .page-header .title-icon-compact {
+  color: var(--dark-header-text-primary) !important;
+  filter: drop-shadow(0 0 8px rgba(102, 126, 234, 0.6)) 
+          drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
+  transition: color var(--header-transition-duration) var(--header-transition-easing),
+              filter var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 副标题增强 */
+.dark .page-header .header-subtitle,
+.dark .page-header-compact .header-subtitle-compact,
+.dark .page-header .header-subtitle-compact,
+html.dark .page-header .header-subtitle,
+html.dark .page-header-compact .header-subtitle-compact,
+html.dark .page-header .header-subtitle-compact,
+[data-theme="dark"] .page-header .header-subtitle,
+[data-theme="dark"] .page-header-compact .header-subtitle-compact,
+[data-theme="dark"] .page-header .header-subtitle-compact,
+body.dark .page-header .header-subtitle,
+body.dark .page-header-compact .header-subtitle-compact,
+body.dark .page-header .header-subtitle-compact {
+  color: var(--dark-header-text-secondary) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.2) !important;
+  transition: color var(--header-transition-duration) var(--header-transition-easing),
+              text-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* ===================================================================
+ * 深色主题统计卡片优化
+ * ================================================================= */
+
+/* 统计卡片容器 */
+.dark .page-header .stat-card,
+.dark .page-header-compact .stat-card-compact,
+.dark .page-header .stat-card-compact,
+html.dark .page-header .stat-card,
+html.dark .page-header-compact .stat-card-compact,
+html.dark .page-header .stat-card-compact,
+[data-theme="dark"] .page-header .stat-card,
+[data-theme="dark"] .page-header-compact .stat-card-compact,
+[data-theme="dark"] .page-header .stat-card-compact,
+body.dark .page-header .stat-card,
+body.dark .page-header-compact .stat-card-compact,
+body.dark .page-header .stat-card-compact {
+  background: var(--dark-stat-card-bg) !important;
+  border: 1px solid var(--dark-stat-card-border) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: 0 4px 12px var(--dark-stat-card-shadow) !important;
+  transition: background var(--header-transition-duration) var(--header-transition-easing),
+              border-color var(--header-transition-duration) var(--header-transition-easing),
+              box-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 统计卡片悬停效果 */
+.dark .page-header .stat-card:hover,
+.dark .page-header-compact .stat-card-compact:hover,
+.dark .page-header .stat-card-compact:hover,
+html.dark .page-header .stat-card:hover,
+html.dark .page-header-compact .stat-card-compact:hover,
+html.dark .page-header .stat-card-compact:hover,
+[data-theme="dark"] .page-header .stat-card:hover,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover,
+[data-theme="dark"] .page-header .stat-card-compact:hover,
+body.dark .page-header .stat-card:hover,
+body.dark .page-header-compact .stat-card-compact:hover,
+body.dark .page-header .stat-card-compact:hover {
+  background: var(--dark-stat-card-bg-hover) !important;
+  border: 1px solid var(--dark-stat-card-border-hover) !important;
+  box-shadow: 0 8px 24px var(--dark-stat-card-shadow-hover) !important;
+}
+
+/* ===================================================================
+ * 深色主题统计图标增强 - 提升可见性
+ * ================================================================= */
+
+/* 统计图标基础样式 */
+.dark .page-header .stat-icon,
+.dark .page-header-compact .stat-icon,
+html.dark .page-header .stat-icon,
+html.dark .page-header-compact .stat-icon,
+[data-theme="dark"] .page-header .stat-icon,
+[data-theme="dark"] .page-header-compact .stat-icon,
+body.dark .page-header .stat-icon,
+body.dark .page-header-compact .stat-icon {
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.2),
+              0 4px 12px rgba(0, 0, 0, 0.3) !important;
+  transition: transform var(--header-transition-duration) var(--header-transition-easing),
+              box-shadow var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 成功图标 - 绿色发光 */
+.dark .page-header .stat-icon.success,
+.dark .page-header-compact .stat-icon.success,
+html.dark .page-header .stat-icon.success,
+html.dark .page-header-compact .stat-icon.success,
+[data-theme="dark"] .page-header .stat-icon.success,
+[data-theme="dark"] .page-header-compact .stat-icon.success,
+body.dark .page-header .stat-icon.success,
+body.dark .page-header-compact .stat-icon.success {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%) !important;
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.6),
+              0 4px 12px rgba(34, 197, 94, 0.4) !important;
+}
+
+/* 警告图标 - 橙色发光 */
+.dark .page-header .stat-icon.warning,
+.dark .page-header-compact .stat-icon.warning,
+html.dark .page-header .stat-icon.warning,
+html.dark .page-header-compact .stat-icon.warning,
+[data-theme="dark"] .page-header .stat-icon.warning,
+[data-theme="dark"] .page-header-compact .stat-icon.warning,
+body.dark .page-header .stat-icon.warning,
+body.dark .page-header-compact .stat-icon.warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.6),
+              0 4px 12px rgba(245, 158, 11, 0.4) !important;
+}
+
+/* 主要图标 - 蓝色发光 */
+.dark .page-header .stat-icon.primary,
+.dark .page-header-compact .stat-icon.primary,
+html.dark .page-header .stat-icon.primary,
+html.dark .page-header-compact .stat-icon.primary,
+[data-theme="dark"] .page-header .stat-icon.primary,
+[data-theme="dark"] .page-header-compact .stat-icon.primary,
+body.dark .page-header .stat-icon.primary,
+body.dark .page-header-compact .stat-icon.primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.6),
+              0 4px 12px rgba(59, 130, 246, 0.4) !important;
+}
+
+/* 信息图标 - 青色发光 */
+.dark .page-header .stat-icon.info,
+.dark .page-header-compact .stat-icon.info,
+html.dark .page-header .stat-icon.info,
+html.dark .page-header-compact .stat-icon.info,
+[data-theme="dark"] .page-header .stat-icon.info,
+[data-theme="dark"] .page-header-compact .stat-icon.info,
+body.dark .page-header .stat-icon.info,
+body.dark .page-header-compact .stat-icon.info {
+  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%) !important;
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.6),
+              0 4px 12px rgba(6, 182, 212, 0.4) !important;
+}
+
+/* 图标内的 el-icon 增强 */
+.dark .page-header .stat-icon .el-icon,
+.dark .page-header-compact .stat-icon .el-icon,
+html.dark .page-header .stat-icon .el-icon,
+html.dark .page-header-compact .stat-icon .el-icon,
+[data-theme="dark"] .page-header .stat-icon .el-icon,
+[data-theme="dark"] .page-header-compact .stat-icon .el-icon,
+body.dark .page-header .stat-icon .el-icon,
+body.dark .page-header-compact .stat-icon .el-icon {
+  color: #ffffff !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)) !important;
+}
+
+/* ===================================================================
+ * 深色主题统计数值和标签增强
+ * ================================================================= */
+
+/* 统计数值 */
+.dark .page-header .stat-value,
+.dark .page-header-compact .stat-value,
+html.dark .page-header .stat-value,
+html.dark .page-header-compact .stat-value,
+[data-theme="dark"] .page-header .stat-value,
+[data-theme="dark"] .page-header-compact .stat-value,
+body.dark .page-header .stat-value,
+body.dark .page-header-compact .stat-value {
+  color: var(--dark-header-text-primary) !important;
+  font-weight: 700 !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+  transition: color var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* 统计标签 */
+.dark .page-header .stat-label,
+.dark .page-header-compact .stat-label,
+html.dark .page-header .stat-label,
+html.dark .page-header-compact .stat-label,
+[data-theme="dark"] .page-header .stat-label,
+[data-theme="dark"] .page-header-compact .stat-label,
+body.dark .page-header .stat-label,
+body.dark .page-header-compact .stat-label {
+  color: var(--dark-header-text-secondary) !important;
+  font-weight: 500 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+  transition: color var(--header-transition-duration) var(--header-transition-easing);
+}
+
+/* ===================================================================
+ * 深色主题悬停效果增强
+ * ================================================================= */
+
+/* 统计卡片悬停时图标缩放 */
+.dark .page-header .stat-card:hover .stat-icon,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+.dark .page-header .stat-card-compact:hover .stat-icon,
+html.dark .page-header .stat-card:hover .stat-icon,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+html.dark .page-header .stat-card-compact:hover .stat-icon,
+[data-theme="dark"] .page-header .stat-card:hover .stat-icon,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon,
+[data-theme="dark"] .page-header .stat-card-compact:hover .stat-icon,
+body.dark .page-header .stat-card:hover .stat-icon,
+body.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+body.dark .page-header .stat-card-compact:hover .stat-icon {
+  transform: scale(1.1) !important;
+}
+
+/* 成功图标悬停增强 */
+.dark .page-header .stat-card:hover .stat-icon.success,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon.success,
+.dark .page-header .stat-card-compact:hover .stat-icon.success,
+html.dark .page-header .stat-card:hover .stat-icon.success,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon.success,
+html.dark .page-header .stat-card-compact:hover .stat-icon.success,
+[data-theme="dark"] .page-header .stat-card:hover .stat-icon.success,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon.success,
+[data-theme="dark"] .page-header .stat-card-compact:hover .stat-icon.success,
+body.dark .page-header .stat-card:hover .stat-icon.success,
+body.dark .page-header-compact .stat-card-compact:hover .stat-icon.success,
+body.dark .page-header .stat-card-compact:hover .stat-icon.success {
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.8),
+              0 4px 16px rgba(34, 197, 94, 0.5) !important;
+}
+
+/* 警告图标悬停增强 */
+.dark .page-header .stat-card:hover .stat-icon.warning,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon.warning,
+.dark .page-header .stat-card-compact:hover .stat-icon.warning,
+html.dark .page-header .stat-card:hover .stat-icon.warning,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon.warning,
+html.dark .page-header .stat-card-compact:hover .stat-icon.warning,
+[data-theme="dark"] .page-header .stat-card:hover .stat-icon.warning,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon.warning,
+[data-theme="dark"] .page-header .stat-card-compact:hover .stat-icon.warning,
+body.dark .page-header .stat-card:hover .stat-icon.warning,
+body.dark .page-header-compact .stat-card-compact:hover .stat-icon.warning,
+body.dark .page-header .stat-card-compact:hover .stat-icon.warning {
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.8),
+              0 4px 16px rgba(245, 158, 11, 0.5) !important;
+}
+
+/* 主要图标悬停增强 */
+.dark .page-header .stat-card:hover .stat-icon.primary,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon.primary,
+.dark .page-header .stat-card-compact:hover .stat-icon.primary,
+html.dark .page-header .stat-card:hover .stat-icon.primary,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon.primary,
+html.dark .page-header .stat-card-compact:hover .stat-icon.primary,
+[data-theme="dark"] .page-header .stat-card:hover .stat-icon.primary,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon.primary,
+[data-theme="dark"] .page-header .stat-card-compact:hover .stat-icon.primary,
+body.dark .page-header .stat-card:hover .stat-icon.primary,
+body.dark .page-header-compact .stat-card-compact:hover .stat-icon.primary,
+body.dark .page-header .stat-card-compact:hover .stat-icon.primary {
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.8),
+              0 4px 16px rgba(59, 130, 246, 0.5) !important;
+}
+
+/* 信息图标悬停增强 */
+.dark .page-header .stat-card:hover .stat-icon.info,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon.info,
+.dark .page-header .stat-card-compact:hover .stat-icon.info,
+html.dark .page-header .stat-card:hover .stat-icon.info,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon.info,
+html.dark .page-header .stat-card-compact:hover .stat-icon.info,
+[data-theme="dark"] .page-header .stat-card:hover .stat-icon.info,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon.info,
+[data-theme="dark"] .page-header .stat-card-compact:hover .stat-icon.info,
+body.dark .page-header .stat-card:hover .stat-icon.info,
+body.dark .page-header-compact .stat-card-compact:hover .stat-icon.info,
+body.dark .page-header .stat-card-compact:hover .stat-icon.info {
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.8),
+              0 4px 16px rgba(6, 182, 212, 0.5) !important;
+}
+
+/* ===================================================================
+ * 响应式优化
+ * ================================================================= */
+
+/* 移动端适配 */
+@media (max-width: 767px) {
+  .dark .page-header .stat-icon,
+  .dark .page-header-compact .stat-icon,
+  html.dark .page-header .stat-icon,
+  html.dark .page-header-compact .stat-icon,
+  [data-theme="dark"] .page-header .stat-icon,
+  [data-theme="dark"] .page-header-compact .stat-icon,
+  body.dark .page-header .stat-icon,
+  body.dark .page-header-compact .stat-icon {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 18px !important;
+  }
+}
+
+/* ===================================================================
+ * 减少动画模式支持
+ * ================================================================= */
+
+/* 为偏好减少动画的用户禁用变换效果 */
+@media (prefers-reduced-motion: reduce) {
+  .dark .page-header .stat-card:hover .stat-icon,
+  .dark .page-header-compact .stat-card-compact:hover .stat-icon,
+  .dark .page-header .stat-card-compact:hover .stat-icon,
+  html.dark .page-header .stat-card:hover .stat-icon,
+  html.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+  html.dark .page-header .stat-card-compact:hover .stat-icon,
+  [data-theme="dark"] .page-header .stat-card:hover .stat-icon,
+  [data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon,
+  [data-theme="dark"] .page-header .stat-card-compact:hover .stat-icon,
+  body.dark .page-header .stat-card:hover .stat-icon,
+  body.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+  body.dark .page-header .stat-card-compact:hover .stat-icon {
+    transform: none !important;
+  }
+  
+  /* 禁用所有过渡效果 */
+  .dark .page-header,
+  .dark .page-header-compact,
+  .dark .page-header *,
+  .dark .page-header-compact *,
+  html.dark .page-header,
+  html.dark .page-header-compact,
+  html.dark .page-header *,
+  html.dark .page-header-compact *,
+  [data-theme="dark"] .page-header,
+  [data-theme="dark"] .page-header-compact,
+  [data-theme="dark"] .page-header *,
+  [data-theme="dark"] .page-header-compact *,
+  body.dark .page-header,
+  body.dark .page-header-compact,
+  body.dark .page-header *,
+  body.dark .page-header-compact * {
+    transition: none !important;
+  }
+}
+
+/* ===================================================================
+ * 浏览器兼容性后备
+ * ================================================================= */
+
+/* 不支持 backdrop-filter 的浏览器后备 */
+@supports not (backdrop-filter: blur(12px)) {
+  .dark .page-header .stat-card,
+  .dark .page-header-compact .stat-card-compact,
+  .dark .page-header .stat-card-compact,
+  html.dark .page-header .stat-card,
+  html.dark .page-header-compact .stat-card-compact,
+  html.dark .page-header .stat-card-compact,
+  [data-theme="dark"] .page-header .stat-card,
+  [data-theme="dark"] .page-header-compact .stat-card-compact,
+  [data-theme="dark"] .page-header .stat-card-compact,
+  body.dark .page-header .stat-card,
+  body.dark .page-header-compact .stat-card-compact,
+  body.dark .page-header .stat-card-compact {
+    background: rgba(30, 41, 59, 0.9) !important;
+  }
+}

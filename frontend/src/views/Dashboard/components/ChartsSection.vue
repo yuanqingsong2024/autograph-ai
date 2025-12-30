@@ -4,19 +4,23 @@
       <!-- 数据趋势图 -->
       <el-card class="chart-card" shadow="hover">
         <template #header>
-          <div class="card-header">
-            <h3>数据趋势</h3>
-            <el-select
-              :model-value="trendPeriod"
-              size="small"
-              style="width: 120px"
-              class="dark-text-select"
-              @update:model-value="$emit('update:trend-period', $event)"
-            >
-              <el-option label="7天" value="7d" />
-              <el-option label="30天" value="30d" />
-              <el-option label="90天" value="90d" />
-            </el-select>
+          <div class="unified-card-header gradient-info compact">
+            <h3 class="header-title">
+              <el-icon><TrendCharts /></el-icon>
+              数据趋势
+            </h3>
+            <div class="header-actions">
+              <el-select
+                :model-value="trendPeriod"
+                size="small"
+                style="width: 120px"
+                @update:model-value="$emit('update:trend-period', $event)"
+              >
+                <el-option label="7天" value="7d" />
+                <el-option label="30天" value="30d" />
+                <el-option label="90天" value="90d" />
+              </el-select>
+            </div>
           </div>
         </template>
         <div ref="trendChartRef" class="chart-container">
@@ -30,11 +34,16 @@
       <!-- 平台分布图 -->
       <el-card class="chart-card" shadow="hover">
         <template #header>
-          <div class="card-header">
-            <h3>平台分布</h3>
-            <el-tag size="small" type="info"
-              >{{ stats.activePlatforms || 3 }} 个平台</el-tag
-            >
+          <div class="unified-card-header gradient-success compact">
+            <h3 class="header-title">
+              <el-icon><Share /></el-icon>
+              平台分布
+            </h3>
+            <div class="header-actions">
+              <el-tag size="small" type="info"
+                >{{ stats.activePlatforms || 3 }} 个平台</el-tag
+              >
+            </div>
           </div>
         </template>
         <div ref="platformChartRef" class="chart-container">
@@ -60,7 +69,7 @@
  *   @update:trend-period="handlePeriodChange"
  * />
  */
-import { ref, onMounted, nextTick, watch } from "vue";
+import { ref, onMounted, nextTick, watch, computed } from "vue";
 import { TrendCharts, Share } from "@element-plus/icons-vue";
 
 /**
@@ -128,45 +137,53 @@ const renderTrendChart = () => {
   const dataCollectionData = trendData.value;
   const aiGenerationData = trendData.value;
   const publishingData = trendData.value;
+  
+  // 检测是否为深色主题
+  const isDark = document.documentElement.classList.contains('dark');
+  const bgColor = isDark ? '#1e293b' : 'linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%)';
+  const borderColor = isDark ? '#334155' : '#e2e8f0';
+  const gridColor = isDark ? '#334155' : '#e5e7eb';
+  const legendBg = isDark ? '#0f172a' : 'white';
+  const textColor = isDark ? '#e2e8f0' : 'inherit';
 
   const chartHTML = `
-    <div style="height: 340px; padding: 24px; background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);">
-      <div style="display: flex; justify-content: space-between; align-items: end; height: 250px; border-bottom: 3px solid #e2e8f0; padding: 0 15px; position: relative;">
+    <div class="trend-chart-wrapper" style="padding: 20px 20px 16px; background: ${bgColor}; display: flex; flex-direction: column; height: 100%; min-height: 320px;">
+      <div style="display: flex; justify-content: space-between; align-items: end; flex: 1; min-height: 240px; border-bottom: 3px solid ${borderColor}; padding: 0 15px; position: relative;">
         <!-- 网格线 -->
         <div style="position: absolute; top: 0; left: 15px; right: 15px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;">
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
+          <div style="border-top: 1px dashed ${gridColor}; width: 100%;"></div>
+          <div style="border-top: 1px dashed ${gridColor}; width: 100%;"></div>
+          <div style="border-top: 1px dashed ${gridColor}; width: 100%;"></div>
+          <div style="border-top: 1px dashed ${gridColor}; width: 100%;"></div>
         </div>
         
         ${days
           .map(
             (day, index) => `
-          <div style="display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; z-index: 1;">
-            <div style="display: flex; align-items: end; gap: 3px; margin-bottom: 12px;">
-              <div style="width: 12px; background: linear-gradient(180deg, #4facfe 0%, #00f2fe 100%); border-radius: 4px 4px 2px 2px; height: ${dataCollectionData[index]}px; box-shadow: 0 2px 8px rgba(79, 172, 254, 0.3); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(79, 172, 254, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(79, 172, 254, 0.3)'"></div>
-              <div style="width: 12px; background: linear-gradient(180deg, #f093fb 0%, #f5576c 100%); border-radius: 4px 4px 2px 2px; height: ${aiGenerationData[index]}px; box-shadow: 0 2px 8px rgba(240, 147, 251, 0.3); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(240, 147, 251, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(240, 147, 251, 0.3)'"></div>
-              <div style="width: 12px; background: linear-gradient(180deg, #4ecdc4 0%, #44a08d 100%); border-radius: 4px 4px 2px 2px; height: ${publishingData[index]}px; box-shadow: 0 2px 8px rgba(78, 205, 196, 0.3); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(78, 205, 196, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(78, 205, 196, 0.3)'"></div>
+          <div style="display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; z-index: 1; height: 100%; justify-content: flex-end;">
+            <div style="display: flex; align-items: end; gap: 4px; margin-bottom: 16px;">
+              <div style="width: 16px; background: linear-gradient(180deg, #4facfe 0%, #00f2fe 100%); border-radius: 4px 4px 2px 2px; height: ${Math.round(dataCollectionData[index] * 1.8)}px; box-shadow: 0 2px 8px rgba(79, 172, 254, 0.3); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(79, 172, 254, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(79, 172, 254, 0.3)'"></div>
+              <div style="width: 16px; background: linear-gradient(180deg, #f093fb 0%, #f5576c 100%); border-radius: 4px 4px 2px 2px; height: ${Math.round(aiGenerationData[index] * 1.8)}px; box-shadow: 0 2px 8px rgba(240, 147, 251, 0.3); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(240, 147, 251, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(240, 147, 251, 0.3)'"></div>
+              <div style="width: 16px; background: linear-gradient(180deg, #4ecdc4 0%, #44a08d 100%); border-radius: 4px 4px 2px 2px; height: ${Math.round(publishingData[index] * 1.8)}px; box-shadow: 0 2px 8px rgba(78, 205, 196, 0.3); transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(78, 205, 196, 0.5)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(78, 205, 196, 0.3)'"></div>
             </div>
-            <span class="chart-day-label" style="font-size: 13px; font-weight: 600;">${day}</span>
+            <span class="chart-day-label" style="font-size: 13px; font-weight: 600; color: ${textColor};">${day}</span>
           </div>
         `,
           )
           .join("")}
       </div>
-      <div style="display: flex; justify-content: center; gap: 28px; margin-top: 20px; padding: 12px; background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-        <div class="quick-action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; transition: all 0.2s ease; cursor: pointer;" onmouseover="this.style.background='rgba(79, 172, 254, 0.1)'" onmouseout="this.style.background='transparent'">
+      <div style="display: flex; justify-content: center; gap: 24px; margin-top: 12px; padding: 10px 12px; background: ${legendBg}; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,${isDark ? '0.2' : '0.05'}); flex-shrink: 0;">
+        <div class="quick-action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; transition: all 0.2s ease; cursor: pointer;" onmouseover="this.style.background='rgba(79, 172, 254, 0.1)'" onmouseout="this.style.background='transparent'">
           <div style="width: 16px; height: 16px; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); border-radius: 4px; box-shadow: 0 2px 6px rgba(79, 172, 254, 0.3);"></div>
-          <span class="quick-action-text" style="font-size: 13px; font-weight: 600;">数据采集</span>
+          <span class="quick-action-text" style="font-size: 13px; font-weight: 600; color: ${textColor};">数据采集</span>
         </div>
-        <div class="quick-action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; transition: all 0.2s ease; cursor: pointer;" onmouseover="this.style.background='rgba(240, 147, 251, 0.1)'" onmouseout="this.style.background='transparent'">
+        <div class="quick-action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; transition: all 0.2s ease; cursor: pointer;" onmouseover="this.style.background='rgba(240, 147, 251, 0.1)'" onmouseout="this.style.background='transparent'">
           <div style="width: 16px; height: 16px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); border-radius: 4px; box-shadow: 0 2px 6px rgba(240, 147, 251, 0.3);"></div>
-          <span class="quick-action-text" style="font-size: 13px; font-weight: 600;">AI生成</span>
+          <span class="quick-action-text" style="font-size: 13px; font-weight: 600; color: ${textColor};">AI生成</span>
         </div>
-        <div class="quick-action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; transition: all 0.2s ease; cursor: pointer;" onmouseover="this.style.background='rgba(78, 205, 196, 0.1)'" onmouseout="this.style.background='transparent'">
+        <div class="quick-action-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; transition: all 0.2s ease; cursor: pointer;" onmouseover="this.style.background='rgba(78, 205, 196, 0.1)'" onmouseout="this.style.background='transparent'">
           <div style="width: 16px; height: 16px; background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%); border-radius: 4px; box-shadow: 0 2px 6px rgba(78, 205, 196, 0.3);"></div>
-          <span class="quick-action-text" style="font-size: 13px; font-weight: 600;">内容发布</span>
+          <span class="quick-action-text" style="font-size: 13px; font-weight: 600; color: ${textColor};">内容发布</span>
         </div>
       </div>
     </div>
@@ -190,27 +207,34 @@ const renderPlatformChart = () => {
 
   const total = platformData.reduce((sum, item) => sum + item.value, 0);
   let currentAngle = 0;
+  
+  // 检测是否为深色主题
+  const isDark = document.documentElement.classList.contains('dark');
+  const strokeColor = isDark ? '#1e293b' : 'white';
+  const legendBg = isDark ? '#0f172a' : '#f8f9fa';
+  const legendHoverBg = isDark ? '#1e293b' : '#e9ecef';
+  const textColor = isDark ? '#e2e8f0' : 'inherit';
 
   const chartHTML = `
-    <div style="height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
-      <div style="position: relative; width: 240px; height: 240px; margin-bottom: 28px;">
-        <svg width="240" height="240" style="transform: rotate(-90deg); filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.15));">
+    <div class="platform-chart-wrapper" style="height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px;">
+      <div style="position: relative; width: 200px; height: 200px; margin-bottom: 16px;">
+        <svg width="200" height="200" style="transform: rotate(-90deg); filter: drop-shadow(0 6px 12px rgba(0, 0, 0, ${isDark ? '0.3' : '0.15'}));">
           ${platformData
             .map((item) => {
               const percentage = (item.value / total) * 100;
               const angle = (item.value / total) * 360;
-              const x1 = 120 + 95 * Math.cos((currentAngle * Math.PI) / 180);
-              const y1 = 120 + 95 * Math.sin((currentAngle * Math.PI) / 180);
+              const x1 = 100 + 80 * Math.cos((currentAngle * Math.PI) / 180);
+              const y1 = 100 + 80 * Math.sin((currentAngle * Math.PI) / 180);
               const x2 =
-                120 + 95 * Math.cos(((currentAngle + angle) * Math.PI) / 180);
+                100 + 80 * Math.cos(((currentAngle + angle) * Math.PI) / 180);
               const y2 =
-                120 + 95 * Math.sin(((currentAngle + angle) * Math.PI) / 180);
+                100 + 80 * Math.sin(((currentAngle + angle) * Math.PI) / 180);
               const largeArc = angle > 180 ? 1 : 0;
 
-              const path = `M 120 120 L ${x1} ${y1} A 95 95 0 ${largeArc} 1 ${x2} ${y2} Z`;
+              const path = `M 100 100 L ${x1} ${y1} A 80 80 0 ${largeArc} 1 ${x2} ${y2} Z`;
               currentAngle += angle;
 
-              return `<path d="${path}" fill="${item.color}" stroke="white" stroke-width="4" style="transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'"></path>`;
+              return `<path d="${path}" fill="${item.color}" stroke="${strokeColor}" stroke-width="4" style="transition: all 0.3s ease; cursor: pointer;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'"></path>`;
             })
             .join("")}
         </svg>
@@ -219,10 +243,10 @@ const renderPlatformChart = () => {
         ${platformData
           .map(
             (item) => `
-          <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f8f9fa; border-radius: 8px; transition: all 0.2s ease;" onmouseover="this.style.background='#e9ecef'" onmouseout="this.style.background='#f8f9fa'">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: ${legendBg}; border-radius: 8px; transition: all 0.2s ease;" onmouseover="this.style.background='${legendHoverBg}'" onmouseout="this.style.background='${legendBg}'">
             <div style="width: 14px; height: 14px; background: ${item.color}; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.1);"></div>
-            <span class="platform-name" style="font-size: 13px; font-weight: 500;">${item.name}</span>
-            <span class="platform-value" style="font-size: 13px; margin-left: auto; font-weight: 600;">${item.value}%</span>
+            <span class="platform-name" style="font-size: 13px; font-weight: 500; color: ${textColor};">${item.name}</span>
+            <span class="platform-value" style="font-size: 13px; margin-left: auto; font-weight: 600; color: ${textColor};">${item.value}%</span>
           </div>
         `,
           )
@@ -257,67 +281,98 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-/* 图表区域 */
+/* 图表区域 - 内边距由父容器 .dashboard 统一控制 (Requirements 1.4, 2.1) */
 .charts-section {
-  padding: 0 20px;
-  margin-bottom: 32px;
+  padding: 0;
+  margin: 0 !important; /* 间距由父容器统一控制 */
+  margin-bottom: 0 !important;
 
   .chart-row {
     display: grid;
     grid-template-columns: 2fr 1fr;
-    gap: 24px;
+    gap: var(--section-gap, 16px); /* 使用统一间距变量 */
+    margin-bottom: 0 !important; /* 移除下边距 */
+
+    /* 移除所有图表卡片的下边距 - 间距由 grid gap 统一控制 */
+    > .chart-card {
+      margin-bottom: 0 !important;
+    }
   }
 
   .chart-card {
     border-radius: 16px;
     border: 1px solid #e5e7eb;
     overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+
+    &:hover {
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
 
     :deep(.el-card__header) {
-      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-      border-bottom: 1px solid #e2e8f0;
-      padding: 20px 24px;
-
-      .card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-
-        h3 {
-          margin: 0;
-          color: #0f0f0f;
-          font-size: 18px;
-          font-weight: 600;
-        }
-      }
+      padding: 0;
+      border-bottom: 1px solid #f0f0f0;
+      flex-shrink: 0;
     }
 
     :deep(.el-card__body) {
-      padding: 24px;
+      padding: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
     }
 
-    .chart-container {
-      position: relative;
-      height: 300px;
-
-      .chart-placeholder {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        color: #4a4a4a;
-
-        .el-icon {
-          font-size: 48px;
-          margin-bottom: 12px;
-        }
-
-        p {
-          margin: 0;
-          font-size: 14px;
-        }
+    :deep(.el-card__header) {
+      .dark & {
+        border-bottom-color: #334155;
       }
+    }
+
+    .dark & {
+      background: #1e293b;
+      border-color: #334155;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+
+      &:hover {
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      }
+    }
+  }
+
+  .chart-container {
+    position: relative;
+    min-height: 320px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+
+    .chart-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 320px;
+      color: #4a4a4a;
+
+      .el-icon {
+        font-size: 48px;
+        margin-bottom: 12px;
+      }
+
+      p {
+        margin: 0;
+        font-size: 14px;
+      }
+    }
+
+    /* 确保图表内容填满容器 */
+    > div {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
     }
   }
 }
@@ -360,15 +415,16 @@ onMounted(() => {
   }
 }
 
+/* 响应式断点 - 内边距由父容器 .dashboard 统一控制 (Requirements 1.4, 2.3) */
 @media (max-width: 768px) {
   .charts-section {
-    padding: 0 16px;
+    padding: 0;
   }
 }
 
 @media (max-width: 480px) {
   .charts-section {
-    padding: 0 12px;
+    padding: 0;
   }
 }
 </style>

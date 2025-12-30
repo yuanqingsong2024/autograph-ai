@@ -1,33 +1,34 @@
 <template>
   <el-card class="modern-card-compact theme-orange" shadow="hover">
     <template #header>
-      <div class="card-header-compact">
-        <div class="header-left">
-          <div class="header-icon">
-            <el-icon><Clock /></el-icon>
-          </div>
-          <div>
-            <div class="header-title">生成历史</div>
-          </div>
-          <el-tag v-if="historyData.length > 0" type="info" size="small">
-            共 {{ historyData.length }} 条记录
+      <div class="unified-card-header gradient-info">
+        <h3 class="header-title">
+          <el-icon><Clock /></el-icon>
+          生成历史
+          <el-tag v-if="totalCount > 0" type="info" size="small" style="margin-left: 12px;">
+            共 {{ totalCount }} 条记录
           </el-tag>
-        </div>
+        </h3>
         <div class="header-actions">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索历史记录"
-            class="search-input"
-            clearable
-          >
-            <template #prefix>
-              <el-icon><Search /></el-icon>
-            </template>
-          </el-input>
+          <el-button v-if="compact" type="primary" text @click="handleViewAll">
+            查看全部
+            <el-icon><ArrowRight /></el-icon>
+          </el-button>
+          <template v-if="!compact">
+            <el-input
+              v-model="searchKeyword"
+              placeholder="搜索历史记录"
+              class="search-input"
+              clearable
+              style="width: 250px; margin-right: 12px;"
+            >
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+          </template>
           <el-button
             :loading="loading"
-            type="primary"
-            plain
             @click="handleRefresh"
           >
             <el-icon><Refresh /></el-icon>
@@ -37,6 +38,49 @@
       </div>
     </template>
 
+    <!-- 紧凑模式 -->
+    <template v-if="compact">
+      <!-- 紧凑模式空状态 -->
+      <div v-if="!loading && compactData.length === 0" class="compact-empty-state">
+        <el-empty description="暂无生成记录" :image-size="60" />
+      </div>
+
+      <!-- 紧凑模式列表 -->
+      <div v-else class="compact-list-wrapper">
+        <div v-loading="loading" class="compact-items">
+          <div
+            v-for="item in compactData"
+            :key="item.id"
+            class="compact-item"
+            @click="handleView(item)"
+          >
+            <div class="compact-item-left">
+              <el-tag size="small" class="compact-type-tag">
+                {{ getContentTypeLabel(item.contentType) }}
+              </el-tag>
+              <span class="compact-item-title">{{ item.title }}</span>
+            </div>
+            <div class="compact-item-right">
+              <el-tag :type="getScoreType(item.qualityScore)" size="small">
+                {{ item.qualityScore }}分
+              </el-tag>
+              <span class="compact-item-time">{{ formatDate(item.createdAt) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 查看更多按钮 -->
+        <div v-if="hasMoreData" class="compact-footer">
+          <el-button type="primary" text class="view-all-btn" @click="handleViewAll">
+            查看全部 {{ totalCount }} 条记录
+            <el-icon><ArrowRight /></el-icon>
+          </el-button>
+        </div>
+      </div>
+    </template>
+
+    <!-- 完整模式 -->
+    <template v-else>
     <div class="filter-bar">
       <el-row :gutter="20">
         <el-col :span="6">
@@ -203,6 +247,7 @@
         @current-change="handleCurrentChange"
       />
     </div>
+    </template>
   </el-card>
 </template>
 
@@ -221,6 +266,7 @@
  * />
  */
 import { ref, computed } from "vue";
+import { useRouter } from "vue-router";
 import {
   Clock,
   Search,
@@ -228,6 +274,7 @@ import {
   View,
   Edit,
   Delete,
+  ArrowRight,
 } from "@element-plus/icons-vue";
 import { formatDate } from "@/utils";
 
@@ -255,6 +302,26 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  /** 紧凑模式 - 默认显示5条记录 */
+  compact: {
+    type: Boolean,
+    default: false,
+  },
+  /** 紧凑模式下默认显示条数 */
+  compactLimit: {
+    type: Number,
+    default: 5,
+  },
+  /** 查看全部的跳转链接 */
+  viewAllLink: {
+    type: String,
+    default: '/ai-generation',
+  },
+  /** 总记录数 */
+  total: {
+    type: Number,
+    default: 0,
+  },
 });
 
 /**
@@ -271,7 +338,38 @@ const emit = defineEmits({
   regenerate: (content) => true,
   /** 删除内容 */
   delete: (content) => true,
+  /** 查看全部（紧凑模式） */
+  "view-all": () => true,
 });
+
+// 路由实例
+const router = useRouter();
+
+// 总记录数（优先使用props.total，否则使用historyData.length）
+const totalCount = computed(() => {
+  return props.total > 0 ? props.total : props.historyData.length;
+});
+
+// 紧凑模式下显示的数据
+const compactData = computed(() => {
+  if (!props.compact) return props.historyData;
+  return props.historyData.slice(0, props.compactLimit);
+});
+
+// 是否有更多数据（紧凑模式）
+const hasMoreData = computed(() => {
+  return totalCount.value > props.compactLimit;
+});
+
+/**
+ * 处理查看全部（紧凑模式）
+ */
+const handleViewAll = () => {
+  emit("view-all");
+  if (props.viewAllLink) {
+    router.push(props.viewAllLink);
+  }
+};
 
 // 搜索关键词
 const searchKeyword = ref("");
@@ -481,5 +579,118 @@ const getScoreType = (score) => {
   margin-top: 20px;
   display: flex;
   justify-content: center;
+}
+
+/* 紧凑模式样式 */
+.compact-empty-state {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.compact-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compact-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100px;
+}
+
+.compact-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.compact-item:hover {
+  background: var(--el-fill-color-light);
+  border-color: var(--el-border-color);
+  transform: translateX(4px);
+}
+
+.dark .compact-item {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dark .compact-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--el-border-color);
+}
+
+.compact-item-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.compact-type-tag {
+  flex-shrink: 0;
+}
+
+.compact-item-title {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-item-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.compact-item-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.compact-footer {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  text-align: center;
+}
+
+.view-all-btn {
+  font-size: 14px;
+  padding: 8px 16px;
+}
+
+.view-all-btn .el-icon {
+  margin-left: 4px;
+  transition: transform 0.2s ease;
+}
+
+.view-all-btn:hover .el-icon {
+  transform: translateX(4px);
+}
+
+/* 紧凑模式响应式 */
+@media (max-width: 768px) {
+  .compact-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .compact-item-right {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 </style>

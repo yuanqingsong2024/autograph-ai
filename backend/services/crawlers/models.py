@@ -238,6 +238,9 @@ class CollectionResult:
     response_time: float = 0.0
     cached: bool = False
     timestamp: datetime = field(default_factory=datetime.now)
+    # 搜索相关字段 - Requirements: 4.1
+    search_keywords: Optional[List[str]] = None  # 搜索使用的关键词
+    is_keyword_search: bool = False  # 是否为关键词搜索
     
     @property
     def item_count(self) -> int:
@@ -256,4 +259,6 @@ class CollectionResult:
             'response_time': round(self.response_time, 3),
             'cached': self.cached,
             'timestamp': self.timestamp.isoformat(),
+            'search_keywords': self.search_keywords,
+            'is_keyword_search': self.is_keyword_search,
         }

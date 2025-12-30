@@ -24,26 +24,36 @@
     
     <!-- PWA相关 -->
     <meta name="theme-color" content="#f0f2f5" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Autograph.ai" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     
     <!-- 预加载关键资源 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" href="/src/main.js" as="script" />
+    <link rel="preload" href="/Autograph.ai.png?v=2" as="image" />
+    <link rel="preload" href="/logo2.png" as="image" />
     
-    <!-- 字体 -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- 
+      注意：已移除 Google Fonts 依赖，因为在国内访问很慢或无法访问
+      改用系统字体栈，确保页面快速加载
+    -->
     
     <!-- 安全策略 -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; media-src 'self' data: blob: https:; connect-src 'self' http://localhost:8888 ws://localhost:* https://fonts.googleapis.com https://fonts.gstatic.com;" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https: blob:; media-src 'self' data: blob: https:; connect-src 'self' http://localhost:8888 ws://localhost:*;" />
     
     <title>Autograph.ai - 智能内容创作与发布平台</title>
     
     <style>
+      /* 使用系统字体栈，避免外部字体加载阻塞 */
+      :root {
+        --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      
+      body {
+        font-family: var(--font-family-base);
+      }
+      
       /* 加载动画样式 */
       #loading {
         position: fixed;
@@ -78,7 +88,7 @@
         color: #f5f5f0 !important;
         font-size: 20px;
         margin-bottom: 30px;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family: var(--font-family-base);
       }
       
       .loading-spinner {
@@ -127,7 +137,7 @@
         align-items: center;
         justify-content: center;
         z-index: 9998;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family: var(--font-family-base);
       }
       
       .error-icon {
@@ -179,7 +189,7 @@
         align-items: center;
         justify-content: center;
         z-index: 9997;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family: var(--font-family-base);
       }
       
       .noscript-icon {
@@ -280,20 +290,26 @@
       
       // 应用加载完成后隐藏加载动画
       window.addEventListener('load', function() {
-        // 确保Vue应用已经挂载
-        setTimeout(() => {
+        // 使用 requestAnimationFrame 更快检测应用挂载
+        function checkAppMounted() {
           const app = document.getElementById('app');
           if (app && app.children.length > 0) {
             hideLoading();
           } else {
-            // 如果应用没有正确挂载，显示错误页面
-            setTimeout(() => {
-              if (!app || app.children.length === 0) {
-                showErrorPage('应用程序未能正确初始化');
-              }
-            }, 3000);
+            // 继续检查，最多等待 3 秒
+            requestAnimationFrame(checkAppMounted);
           }
-        }, 1000);
+        }
+        // 立即开始检查
+        requestAnimationFrame(checkAppMounted);
+        
+        // 3秒超时保护
+        setTimeout(() => {
+          const app = document.getElementById('app');
+          if (!app || app.children.length === 0) {
+            showErrorPage('应用程序未能正确初始化');
+          }
+        }, 3000);
       });
       
       // 检测网络状态
@@ -306,21 +322,28 @@
       window.addEventListener('online', updateOnlineStatus);
       window.addEventListener('offline', updateOnlineStatus);
       
-      // 性能监控
+      // 性能监控 - 延迟执行确保 loadEventEnd 已设置
       if ('performance' in window) {
         window.addEventListener('load', function() {
-          setTimeout(function() {
+          // 使用 requestIdleCallback 或 setTimeout 延迟获取性能数据
+          const logPerformance = function() {
             const perfData = performance.getEntriesByType('navigation')[0];
-            if (perfData) {
+            if (perfData && perfData.loadEventEnd > 0) {
               console.log('页面加载性能:', {
-                DNS查询: perfData.domainLookupEnd - perfData.domainLookupStart,
-                TCP连接: perfData.connectEnd - perfData.connectStart,
-                请求响应: perfData.responseEnd - perfData.requestStart,
-                DOM解析: perfData.domContentLoadedEventEnd - perfData.responseEnd,
-                总加载时间: perfData.loadEventEnd - perfData.navigationStart
+                DNS查询: Math.round(perfData.domainLookupEnd - perfData.domainLookupStart),
+                TCP连接: Math.round(perfData.connectEnd - perfData.connectStart),
+                请求响应: Math.round(perfData.responseEnd - perfData.requestStart),
+                DOM解析: Math.round(perfData.domContentLoadedEventEnd - perfData.responseEnd),
+                总加载时间: Math.round(perfData.loadEventEnd - perfData.startTime)
               });
             }
-          }, 0);
+          };
+          
+          if ('requestIdleCallback' in window) {
+            requestIdleCallback(logPerformance, { timeout: 2000 });
+          } else {
+            setTimeout(logPerformance, 100);
+          }
         });
       }
       

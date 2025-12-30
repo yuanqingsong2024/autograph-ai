@@ -1,0 +1,273 @@
+/* ==================== Color Utilities ==================== */
+/* 颜色工具类 - 文本颜色和背景颜色 */
+
+/* 文本颜色 - 语义色 */
+.text-primary {
+  color: #409eff !important;
+}
+
+.text-success {
+  color: #67c23a !important;
+}
+
+.text-warning {
+  color: #e6a23c !important;
+}
+
+.text-danger {
+  color: #f56c6c !important;
+}
+
+.text-error {
+  color: #f56c6c !important;
+}
+
+.text-info {
+  color: #909399 !important;
+}
+
+/* 文本颜色 - 中性色 */
+.text-dark {
+  color: #303133 !important;
+}
+
+.text-regular {
+  color: #606266 !important;
+}
+
+.text-secondary {
+  color: #909399 !important;
+}
+
+.text-placeholder {
+  color: #c0c4cc !important;
+}
+
+.text-muted {
+  color: #c0c4cc !important;
+}
+
+.text-light {
+  color: #606266 !important;
+}
+
+.text-white {
+  color: #ffffff !important;
+}
+
+.text-black {
+  color: #000000 !important;
+}
+
+/* 背景颜色 - 语义色 */
+.bg-primary {
+  background-color: #409eff !important;
+}
+
+.bg-success {
+  background-color: #67c23a !important;
+}
+
+.bg-warning {
+  background-color: #e6a23c !important;
+}
+
+.bg-danger {
+  background-color: #f56c6c !important;
+}
+
+.bg-error {
+  background-color: #f56c6c !important;
+}
+
+.bg-info {
+  background-color: #909399 !important;
+}
+
+/* 背景颜色 - 中性色 */
+.bg-white {
+  background-color: #ffffff !important;
+}
+
+.bg-black {
+  background-color: #000000 !important;
+}
+
+.bg-light {
+  background-color: #f5f7fa !important;
+}
+
+.bg-lighter {
+  background-color: #fafafa !important;
+}
+
+.bg-dark {
+  background-color: #303133 !important;
+}
+
+.bg-gray {
+  background-color: #909399 !important;
+}
+
+.bg-transparent {
+  background-color: transparent !important;
+}
+
+/* 背景颜色 - 浅色变体 */
+.bg-primary-light {
+  background-color: #ecf5ff !important;
+}
+
+.bg-success-light {
+  background-color: #f0f9ff !important;
+}
+
+.bg-warning-light {
+  background-color: #fdf6ec !important;
+}
+
+.bg-danger-light {
+  background-color: #fef0f0 !important;
+}
+
+.bg-info-light {
+  background-color: #f4f4f5 !important;
+}
+
+/* 渐变背景 */
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+
+.bg-gradient-success {
+  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%) !important;
+}
+
+.bg-gradient-warning {
+  background: linear-gradient(135deg, #e6a23c 0%, #f0c78a 100%) !important;
+}
+
+.bg-gradient-danger {
+  background: linear-gradient(135deg, #f56c6c 0%, #f89898 100%) !important;
+}
+
+.bg-gradient-info {
+  background: linear-gradient(135deg, #909399 0%, #b1b3b8 100%) !important;
+}
+
+/* 透明度 */
+.opacity-0 {
+  opacity: 0 !important;
+}
+
+.opacity-10 {
+  opacity: 0.1 !important;
+}
+
+.opacity-25 {
+  opacity: 0.25 !important;
+}
+
+.opacity-50 {
+  opacity: 0.5 !important;
+}
+
+.opacity-75 {
+  opacity: 0.75 !important;
+}
+
+.opacity-90 {
+  opacity: 0.9 !important;
+}
+
+.opacity-100 {
+  opacity: 1 !important;
+}
+
+/* 状态颜色 - 用于表单和组件状态 */
+.error {
+  border-color: #f56c6c !important;
+  background-color: #fef0f0 !important;
+}
+
+.success {
+  border-color: #67c23a !important;
+  background-color: #f0f9ff !important;
+}
+
+.warning {
+  border-color: #e6a23c !important;
+  background-color: #fdf6ec !important;
+}
+
+.info {
+  border-color: #909399 !important;
+  background-color: #f4f4f5 !important;
+}
+
+/* 悬停状态颜色 */
+.hover-primary:hover {
+  color: #409eff !important;
+}
+
+.hover-success:hover {
+  color: #67c23a !important;
+}
+
+.hover-warning:hover {
+  color: #e6a23c !important;
+}
+
+.hover-danger:hover {
+  color: #f56c6c !important;
+}
+
+.hover-bg-primary:hover {
+  background-color: #409eff !important;
+}
+
+.hover-bg-light:hover {
+  background-color: #f5f7fa !important;
+}
+
+.hover-bg-white:hover {
+  background-color: #ffffff !important;
+}
+
+/* 深色主题颜色支持 */
+@media (prefers-color-scheme: dark) {
+  .text-dark {
+    color: #e5eaf3 !important;
+  }
+  
+  .text-regular {
+    color: #cfd3dc !important;
+  }
+  
+  .bg-light {
+    background-color: #1a1a1a !important;
+  }
+  
+  .bg-white {
+    background-color: #1d1e1f !important;
+  }
+}
+
+/* 高对比度支持 */
+@media (prefers-contrast: high) {
+  .text-primary {
+    color: #0066cc !important;
+  }
+  
+  .text-success {
+    color: #008000 !important;
+  }
+  
+  .text-warning {
+    color: #cc6600 !important;
+  }
+  
+  .text-danger {
+    color: #cc0000 !important;
+  }
+}

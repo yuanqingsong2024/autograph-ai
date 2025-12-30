@@ -1,0 +1,418 @@
+/**
+ * Unified Page Background System
+ * 统一页面背景样式系统
+ * 
+ * 为所有页面提供一致的背景样式，支持浅色和深色主题
+ * 
+ * 使用方法：
+ * 1. 在页面容器上添加 .page-background 类
+ * 2. 可选：添加 .page-background--with-overlay 获得装饰效果
+ * 3. 可选：添加 .page-background--minimal 获得最小化背景
+ * 
+ * Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 3.1, 3.2
+ */
+
+/* ==================== CSS 变量定义 ==================== */
+:root {
+  /* 浅色主题背景 */
+  --page-bg-light: #faf9f7;
+  --page-bg-light-secondary: #f5f3f0;
+  --page-bg-light-gradient: linear-gradient(135deg, #faf9f7 0%, #f5f3f0 100%);
+  --page-bg-light-overlay: rgba(102, 126, 234, 0.02);
+  
+  /* 深色主题背景 */
+  --page-bg-dark: #0f172a;
+  --page-bg-dark-secondary: #1e293b;
+  --page-bg-dark-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  --page-bg-dark-overlay: rgba(102, 126, 234, 0.05);
+  --page-bg-dark-pattern-opacity: 0.08;
+  
+  /* 过渡效果 */
+  --page-bg-transition-duration: 300ms;
+  --page-bg-transition: 
+    background-color var(--page-bg-transition-duration) ease,
+    background var(--page-bg-transition-duration) ease;
+}
+
+/* ==================== 基础页面背景类 ==================== */
+.page-background {
+  /* 浅色主题默认背景 */
+  background-color: var(--page-bg-light);
+  background: var(--page-bg-light-gradient);
+  
+  /* 过渡动画 */
+  transition: var(--page-bg-transition);
+  
+  /* 确保背景覆盖整个容器 */
+  min-height: 100%;
+  position: relative;
+  
+  /* 性能优化 */
+  will-change: background-color;
+}
+
+/* 带装饰层的背景 */
+.page-background--with-overlay {
+  position: relative;
+}
+
+.page-background--with-overlay::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--page-bg-light-overlay);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 最小化背景（无渐变） */
+.page-background--minimal {
+  background: var(--page-bg-light);
+  background-image: none;
+}
+
+/* ==================== 深色主题背景 ==================== */
+html.dark .page-background,
+.dark .page-background,
+[data-theme="dark"] .page-background {
+  background-color: var(--page-bg-dark);
+  background: var(--page-bg-dark-gradient);
+}
+
+/* 深色主题装饰层 */
+html.dark .page-background--with-overlay::before,
+.dark .page-background--with-overlay::before,
+[data-theme="dark"] .page-background--with-overlay::before {
+  background: var(--page-bg-dark-overlay);
+}
+
+/* 深色主题装饰图案 */
+html.dark .page-background--with-overlay::after,
+.dark .page-background--with-overlay::after,
+[data-theme="dark"] .page-background--with-overlay::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    radial-gradient(circle at 25% 25%, rgba(102, 126, 234, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 75% 75%, rgba(118, 75, 162, 0.08) 0%, transparent 50%);
+  opacity: var(--page-bg-dark-pattern-opacity);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 深色主题最小化背景 */
+html.dark .page-background--minimal,
+.dark .page-background--minimal,
+[data-theme="dark"] .page-background--minimal {
+  background: var(--page-bg-dark);
+  background-image: none;
+}
+
+/* ==================== 页面容器选择器应用 ==================== */
+/* 自动应用到主要页面容器 */
+
+/* 主应用容器 */
+.app-main,
+.main-container {
+  background-color: var(--page-bg-light);
+  background: var(--page-bg-light-gradient);
+  transition: var(--page-bg-transition);
+  min-height: 100vh;
+}
+
+html.dark .app-main,
+html.dark .main-container,
+.dark .app-main,
+.dark .main-container,
+[data-theme="dark"] .app-main,
+[data-theme="dark"] .main-container {
+  background-color: var(--page-bg-dark);
+  background: var(--page-bg-dark-gradient);
+}
+
+/* 各页面容器 */
+.dashboard,
+.settings,
+.publishing,
+.data-collection,
+.user-profile,
+.user-profile-page,
+.ai-generation {
+  background-color: var(--page-bg-light);
+  background: var(--page-bg-light-gradient);
+  transition: var(--page-bg-transition);
+  min-height: 100%;
+}
+
+html.dark .dashboard,
+html.dark .settings,
+html.dark .publishing,
+html.dark .data-collection,
+html.dark .user-profile,
+html.dark .user-profile-page,
+html.dark .ai-generation,
+.dark .dashboard,
+.dark .settings,
+.dark .publishing,
+.dark .data-collection,
+.dark .user-profile,
+.dark .user-profile-page,
+.dark .ai-generation,
+[data-theme="dark"] .dashboard,
+[data-theme="dark"] .settings,
+[data-theme="dark"] .publishing,
+[data-theme="dark"] .data-collection,
+[data-theme="dark"] .user-profile,
+[data-theme="dark"] .user-profile-page,
+[data-theme="dark"] .ai-generation {
+  background-color: var(--page-bg-dark);
+  background: var(--page-bg-dark-gradient);
+}
+
+/* ==================== 确保内容在装饰层之上 ==================== */
+.page-background > *:not(.page-background__decoration) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ==================== 回退样式（不支持CSS变量的浏览器） ==================== */
+@supports not (--css: variables) {
+  .page-background {
+    background-color: #faf9f7;
+  }
+  
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .ai-generation {
+    background-color: #faf9f7;
+  }
+}
+
+
+/* ==================== 无障碍支持 ==================== */
+/* Requirements: 4.2, 4.3, 5.3 */
+
+/* 减少动画偏好 - 禁用背景过渡动画 */
+@media (prefers-reduced-motion: reduce) {
+  .page-background,
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .user-profile-page,
+  .ai-generation {
+    transition: none !important;
+    will-change: auto !important;
+  }
+  
+  .page-background--with-overlay::before,
+  .page-background--with-overlay::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 高对比度模式 - 增强背景对比度 */
+@media (prefers-contrast: high) {
+  :root {
+    /* 浅色主题 - 更纯净的白色背景 */
+    --page-bg-light: #ffffff;
+    --page-bg-light-secondary: #f0f0f0;
+    --page-bg-light-gradient: #ffffff;
+    --page-bg-light-overlay: transparent;
+    
+    /* 深色主题 - 更深的背景 */
+    --page-bg-dark: #000000;
+    --page-bg-dark-secondary: #1a1a1a;
+    --page-bg-dark-gradient: #000000;
+    --page-bg-dark-overlay: transparent;
+  }
+  
+  .page-background,
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .user-profile-page,
+  .ai-generation {
+    background-image: none !important;
+  }
+  
+  /* 禁用装饰效果 */
+  .page-background--with-overlay::before,
+  .page-background--with-overlay::after {
+    display: none !important;
+  }
+}
+
+/* 强制颜色模式（Windows高对比度） */
+@media (forced-colors: active) {
+  .page-background,
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .user-profile-page,
+  .ai-generation {
+    background: Canvas !important;
+    color: CanvasText !important;
+  }
+  
+  .page-background--with-overlay::before,
+  .page-background--with-overlay::after {
+    display: none !important;
+  }
+}
+
+/* ==================== 打印样式 ==================== */
+/* 打印时使用白色背景以节省墨水 */
+@media print {
+  .page-background,
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .user-profile-page,
+  .ai-generation {
+    background: #ffffff !important;
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
+  
+  /* 移除所有装饰效果 */
+  .page-background--with-overlay::before,
+  .page-background--with-overlay::after {
+    display: none !important;
+  }
+}
+
+/* ==================== 响应式样式 ==================== */
+/* 确保所有设备上背景一致 */
+
+/* 移动设备 */
+@media (max-width: 768px) {
+  .page-background,
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .user-profile-page,
+  .ai-generation {
+    /* 保持相同的背景样式 */
+    background-color: var(--page-bg-light);
+    background: var(--page-bg-light-gradient);
+  }
+  
+  html.dark .page-background,
+  html.dark .app-main,
+  html.dark .main-container,
+  html.dark .dashboard,
+  html.dark .settings,
+  html.dark .publishing,
+  html.dark .data-collection,
+  html.dark .user-profile,
+  html.dark .user-profile-page,
+  html.dark .ai-generation,
+  .dark .page-background,
+  .dark .app-main,
+  .dark .main-container,
+  .dark .dashboard,
+  .dark .settings,
+  .dark .publishing,
+  .dark .data-collection,
+  .dark .user-profile,
+  .dark .user-profile-page,
+  .dark .ai-generation,
+  [data-theme="dark"] .page-background,
+  [data-theme="dark"] .app-main,
+  [data-theme="dark"] .main-container,
+  [data-theme="dark"] .dashboard,
+  [data-theme="dark"] .settings,
+  [data-theme="dark"] .publishing,
+  [data-theme="dark"] .data-collection,
+  [data-theme="dark"] .user-profile,
+  [data-theme="dark"] .user-profile-page,
+  [data-theme="dark"] .ai-generation {
+    background-color: var(--page-bg-dark);
+    background: var(--page-bg-dark-gradient);
+  }
+}
+
+/* 平板设备 */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .page-background,
+  .app-main,
+  .main-container,
+  .dashboard,
+  .settings,
+  .publishing,
+  .data-collection,
+  .user-profile,
+  .user-profile-page,
+  .ai-generation {
+    /* 保持相同的背景样式 */
+    background-color: var(--page-bg-light);
+    background: var(--page-bg-light-gradient);
+  }
+  
+  html.dark .page-background,
+  html.dark .app-main,
+  html.dark .main-container,
+  html.dark .dashboard,
+  html.dark .settings,
+  html.dark .publishing,
+  html.dark .data-collection,
+  html.dark .user-profile,
+  html.dark .user-profile-page,
+  html.dark .ai-generation,
+  .dark .page-background,
+  .dark .app-main,
+  .dark .main-container,
+  .dark .dashboard,
+  .dark .settings,
+  .dark .publishing,
+  .dark .data-collection,
+  .dark .user-profile,
+  .dark .user-profile-page,
+  .dark .ai-generation,
+  [data-theme="dark"] .page-background,
+  [data-theme="dark"] .app-main,
+  [data-theme="dark"] .main-container,
+  [data-theme="dark"] .dashboard,
+  [data-theme="dark"] .settings,
+  [data-theme="dark"] .publishing,
+  [data-theme="dark"] .data-collection,
+  [data-theme="dark"] .user-profile,
+  [data-theme="dark"] .user-profile-page,
+  [data-theme="dark"] .ai-generation {
+    background-color: var(--page-bg-dark);
+    background: var(--page-bg-dark-gradient);
+  }
+}

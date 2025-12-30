@@ -1,0 +1,144 @@
+/* Profile Card Header 深色主题超级修复 */
+/* 使用最高优先级确保样式生效 */
+
+/* 超高优先级选择器 - 针对所有可能的情况 */
+html[data-theme="dark"] body .profile-form .form-card .card-header,
+html[data-theme="dark"] body .profile-form .card-header,
+html[data-theme="dark"] body .form-card .card-header,
+html[data-theme="dark"] body .card-header,
+html[data-theme="dark"] .profile-form .form-card .card-header,
+html[data-theme="dark"] .profile-form .card-header,
+html[data-theme="dark"] .form-card .card-header,
+html[data-theme="dark"] .card-header,
+[data-theme="dark"] body .profile-form .form-card .card-header,
+[data-theme="dark"] body .profile-form .card-header,
+[data-theme="dark"] body .form-card .card-header,
+[data-theme="dark"] body .card-header,
+[data-theme="dark"] .profile-form .form-card .card-header,
+[data-theme="dark"] .profile-form .card-header,
+[data-theme="dark"] .form-card .card-header,
+[data-theme="dark"] .card-header,
+body[data-theme="dark"] .card-header,
+.dark-theme .card-header,
+.theme-dark .card-header {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  border-bottom-color: #374151 !important;
+  color: #f3f4f6 !important;
+}
+
+/* 标题文字 */
+html[data-theme="dark"] body .profile-form .form-card .card-title h4,
+html[data-theme="dark"] body .profile-form .card-title h4,
+html[data-theme="dark"] body .form-card .card-title h4,
+html[data-theme="dark"] body .card-title h4,
+html[data-theme="dark"] .profile-form .form-card .card-title h4,
+html[data-theme="dark"] .profile-form .card-title h4,
+html[data-theme="dark"] .form-card .card-title h4,
+html[data-theme="dark"] .card-title h4,
+[data-theme="dark"] body .profile-form .form-card .card-title h4,
+[data-theme="dark"] body .profile-form .card-title h4,
+[data-theme="dark"] body .form-card .card-title h4,
+[data-theme="dark"] body .card-title h4,
+[data-theme="dark"] .profile-form .form-card .card-title h4,
+[data-theme="dark"] .profile-form .card-title h4,
+[data-theme="dark"] .form-card .card-title h4,
+[data-theme="dark"] .card-title h4,
+body[data-theme="dark"] .card-title h4,
+.dark-theme .card-title h4,
+.theme-dark .card-title h4 {
+  color: #f3f4f6 !important;
+}
+
+/* 图标 */
+html[data-theme="dark"] body .profile-form .form-card .card-icon,
+html[data-theme="dark"] body .profile-form .card-icon,
+html[data-theme="dark"] body .form-card .card-icon,
+html[data-theme="dark"] body .card-icon,
+html[data-theme="dark"] .profile-form .form-card .card-icon,
+html[data-theme="dark"] .profile-form .card-icon,
+html[data-theme="dark"] .form-card .card-icon,
+html[data-theme="dark"] .card-icon,
+[data-theme="dark"] body .profile-form .form-card .card-icon,
+[data-theme="dark"] body .profile-form .card-icon,
+[data-theme="dark"] body .form-card .card-icon,
+[data-theme="dark"] body .card-icon,
+[data-theme="dark"] .profile-form .form-card .card-icon,
+[data-theme="dark"] .profile-form .card-icon,
+[data-theme="dark"] .form-card .card-icon,
+[data-theme="dark"] .card-icon,
+body[data-theme="dark"] .card-icon,
+.dark-theme .card-icon,
+.theme-dark .card-icon {
+  color: #818cf8 !important;
+}
+
+/* 卡片容器 */
+html[data-theme="dark"] body .profile-form .form-card,
+html[data-theme="dark"] body .form-card,
+html[data-theme="dark"] .profile-form .form-card,
+html[data-theme="dark"] .form-card,
+[data-theme="dark"] body .profile-form .form-card,
+[data-theme="dark"] body .form-card,
+[data-theme="dark"] .profile-form .form-card,
+[data-theme="dark"] .form-card,
+body[data-theme="dark"] .form-card,
+.dark-theme .form-card,
+.theme-dark .form-card {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* 针对Element Plus Tab Pane */
+html[data-theme="dark"] #pane-edit .card-header,
+html[data-theme="dark"] .el-tab-pane .card-header,
+[data-theme="dark"] #pane-edit .card-header,
+[data-theme="dark"] .el-tab-pane .card-header {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  border-bottom-color: #374151 !important;
+  color: #f3f4f6 !important;
+}
+
+html[data-theme="dark"] #pane-edit .card-title h4,
+html[data-theme="dark"] .el-tab-pane .card-title h4,
+[data-theme="dark"] #pane-edit .card-title h4,
+[data-theme="dark"] .el-tab-pane .card-title h4 {
+  color: #f3f4f6 !important;
+}
+
+html[data-theme="dark"] #pane-edit .card-icon,
+html[data-theme="dark"] .el-tab-pane .card-icon,
+[data-theme="dark"] #pane-edit .card-icon,
+[data-theme="dark"] .el-tab-pane .card-icon {
+  color: #818cf8 !important;
+}
+
+/* 使用属性选择器增加优先级 */
+[data-theme="dark"] div.card-header {
+  background: #111827 !important;
+  border-bottom-color: #374151 !important;
+}
+
+[data-theme="dark"] div.card-title h4 {
+  color: #f3f4f6 !important;
+}
+
+[data-theme="dark"] .card-icon.el-icon {
+  color: #818cf8 !important;
+}
+
+/* 针对Vue scoped样式的穿透 */
+[data-theme="dark"] [data-v-*] .card-header {
+  background: #111827 !important;
+  border-bottom-color: #374151 !important;
+}
+
+[data-theme="dark"] [data-v-*] .card-title h4 {
+  color: #f3f4f6 !important;
+}
+
+[data-theme="dark"] [data-v-*] .card-icon {
+  color: #818cf8 !important;
+}

@@ -1,93 +1,36 @@
 <template>
-  <div class="publishing publishing-page" data-page="publishing">
-    <!-- 浮动快速操作触发按钮 -->
-    <el-button
-      class="quick-action-trigger"
-      type="primary"
-      size="large"
-      circle
-      @click="toggleQuickActions"
-    >
-      <el-icon><Operation /></el-icon>
-    </el-button>
+  <div class="publishing publishing-page page-background" data-page="publishing">
+    <!-- 统一容器包装 - Requirements 6.2, 3.3 -->
+    <div class="publishing-container">
+      <div class="main-content-area">
+        <!-- 需求 8.3: 返回创作中心入口 -->
+        <ReturnToCreationCenter
+          v-if="fromCreationCenter"
+          source-page="publishing"
+          :result-data="{ publishedCount: stats.totalPublished }"
+        />
 
-    <!-- 快速操作面板 -->
-    <QuickActionPanel
-      v-if="showQuickActions"
-      position="fixed"
-      @action-click="handleQuickAction"
-    />
+        <!-- 使用 PageHeader 组件 - Requirements 3.3 -->
+        <PageHeader
+          title="内容发布"
+          subtitle="将生成的内容发布到各大平台，扩大内容影响力"
+          :icon="Upload"
+          :stats="headerStats"
+          :compact="true"
+        />
 
-    <!-- 页面标题 -->
-    <div class="page-header page-header-compact">
-      <div class="header-background">
-        <div class="header-gradient"></div>
-        <div class="header-pattern"></div>
-      </div>
-
-      <div class="header-content header-content-compact">
-        <div class="header-text header-text-compact">
-          <h1 class="header-title header-title-compact">
-            <el-icon class="title-icon title-icon-compact"><Upload /></el-icon>
-            内容发布
-          </h1>
-          <p class="header-subtitle header-subtitle-compact">
-            将生成的内容发布到各大平台，扩大内容影响力
-          </p>
-        </div>
-
-        <!-- 统计数据卡片 -->
-        <div class="header-stats header-stats-compact">
-          <div class="stat-card stat-card-compact">
-            <div class="stat-icon success">
-              <el-icon><SuccessFilled /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ stats.totalPublished }}</div>
-              <div class="stat-label">已发布</div>
-            </div>
-          </div>
-
-          <div class="stat-card stat-card-compact">
-            <div class="stat-icon warning">
-              <el-icon><Clock /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ availableContents.length }}</div>
-              <div class="stat-label">待发布</div>
-            </div>
-          </div>
-
-          <div class="stat-card stat-card-compact">
-            <div class="stat-icon primary">
-              <el-icon><Platform /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ activePlatforms }}</div>
-              <div class="stat-label">活跃平台</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 发布配置 -->
+        <!-- 发布配置 -->
     <el-card class="modern-card-compact theme-purple" shadow="hover">
       <template #header>
-        <div class="card-header-compact">
-          <div class="header-left">
-            <div class="header-icon">
-              <el-icon><Setting /></el-icon>
-            </div>
-            <div>
-              <div class="header-title">发布配置</div>
-            </div>
-          </div>
+        <div class="unified-card-header gradient-purple compact">
+          <h3 class="header-title">
+            <el-icon><Setting /></el-icon>
+            发布配置
+          </h3>
           <div class="header-actions">
             <el-button
               type="primary"
               :loading="publishing"
-              size="large"
               @click="handlePublish"
             >
               <el-icon><Upload /></el-icon>
@@ -130,15 +73,11 @@
       shadow="hover"
     >
       <template #header>
-        <div class="card-header-compact">
-          <div class="header-left">
-            <div class="header-icon">
-              <el-icon><Loading /></el-icon>
-            </div>
-            <div>
-              <div class="header-title">发布进度</div>
-            </div>
-          </div>
+        <div class="unified-card-header gradient-info compact">
+          <h3 class="header-title">
+            <el-icon><Loading /></el-icon>
+            发布进度
+          </h3>
         </div>
       </template>
       <div class="progress-content">
@@ -164,41 +103,53 @@
     </el-card>
 
     <!-- 发布统计 -->
-    <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
-        <el-card class="stat-card" shadow="hover">
-          <el-statistic title="今日发布" :value="stats.todayPublished" />
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="stat-card" shadow="hover">
-          <el-statistic title="本月发布" :value="stats.monthlyPublished" />
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="stat-card" shadow="hover">
-          <el-statistic title="成功率" :value="stats.successRate" suffix="%" />
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="stat-card" shadow="hover">
-          <el-statistic title="总发布量" :value="stats.totalPublished" />
-        </el-card>
-      </el-col>
-    </el-row>
+    <div class="stats-grid">
+      <div class="stat-item-modern">
+        <div class="stat-icon-wrapper gradient-blue">
+          <el-icon><SuccessFilled /></el-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-number">{{ stats.todayPublished }}</div>
+          <div class="stat-title">今日发布</div>
+        </div>
+      </div>
+      <div class="stat-item-modern">
+        <div class="stat-icon-wrapper gradient-purple">
+          <el-icon><Clock /></el-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-number">{{ stats.monthlyPublished }}</div>
+          <div class="stat-title">本月发布</div>
+        </div>
+      </div>
+      <div class="stat-item-modern">
+        <div class="stat-icon-wrapper gradient-green">
+          <el-icon><Platform /></el-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-number">{{ stats.successRate }}%</div>
+          <div class="stat-title">成功率</div>
+        </div>
+      </div>
+      <div class="stat-item-modern">
+        <div class="stat-icon-wrapper gradient-orange">
+          <el-icon><Upload /></el-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-number">{{ stats.totalPublished }}</div>
+          <div class="stat-title">总发布量</div>
+        </div>
+      </div>
+    </div>
 
     <!-- 发布历史 -->
     <el-card class="modern-card-compact theme-orange" shadow="hover">
       <template #header>
-        <div class="card-header-compact">
-          <div class="header-left">
-            <div class="header-icon">
-              <el-icon><Clock /></el-icon>
-            </div>
-            <div>
-              <div class="header-title">发布历史</div>
-            </div>
-          </div>
+        <div class="unified-card-header gradient-warning compact">
+          <h3 class="header-title">
+            <el-icon><Clock /></el-icon>
+            发布历史
+          </h3>
           <div class="header-actions">
             <el-button @click="refreshHistory">
               <el-icon><Refresh /></el-icon>
@@ -362,11 +313,32 @@
       @confirm="handleConfirmBatchAction"
       @cancel="handleCancelBatchAction"
     />
+      </div>
+    </div>
+
+    <!-- 浮动快速操作触发按钮 -->
+    <el-button
+      class="quick-action-trigger"
+      type="primary"
+      size="large"
+      circle
+      @click="toggleQuickActions"
+    >
+      <el-icon><Operation /></el-icon>
+    </el-button>
+
+    <!-- 快速操作面板 -->
+    <QuickActionPanel
+      v-if="showQuickActions"
+      position="fixed"
+      @action-click="handleQuickAction"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   Upload,
@@ -384,14 +356,20 @@ import { handleApiError, showSuccess } from "@/utils/error-handler";
 import api from "@/api";
 import { useBatchOperations } from "@/composables/useBatchOperations";
 import { usePublishing } from "@/composables/usePublishing";
+
+// 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
+import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
 import QuickActionPanel from "@/components/QuickActionPanel/QuickActionPanel.vue";
 import BatchActionBar from "@/components/BatchOperations/BatchActionBar.vue";
 import BatchConfirmDialog from "@/components/BatchOperations/BatchConfirmDialog.vue";
 import VersionHistory from "@/components/VersionHistory.vue";
+import PageHeader from "@/components/PageHeader.vue";
 import PlatformSelector from "./components/PlatformSelector.vue";
 import ContentEditor from "./components/ContentEditor.vue";
 import PublishPreview from "./components/PublishPreview.vue";
 import PublishHistory from "./components/PublishHistory.vue";
+// 需求 8.3: 返回创作中心入口组件
+import ReturnToCreationCenter from "@/components/ReturnToCreationCenter.vue";
 
 // 使用发布逻辑composable
 const {
@@ -422,6 +400,16 @@ const {
   batchDelete,
   executing: batchExecuting,
 } = useBatchOperations("publishing");
+
+// 使用 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
+const workflowStore = useWorkflowStore();
+const route = useRoute();
+
+// 事件订阅取消函数
+let unsubscribePublishingUpdate = null;
+
+// 是否从创作中心跳转过来 - Requirements 2.3, 4.6
+const fromCreationCenter = computed(() => route.query.from === 'creation-center');
 
 // 快速操作面板状态
 const showQuickActions = ref(false);
@@ -478,6 +466,28 @@ const batchActions = [
 const activePlatforms = computed(
   () => availablePlatforms.value.filter((p) => p.enabled).length || 0,
 );
+
+// PageHeader 统计数据 - Requirements 3.3
+const headerStats = computed(() => [
+  {
+    value: stats.totalPublished,
+    label: '已发布',
+    icon: SuccessFilled,
+    type: 'success'
+  },
+  {
+    value: availableContents.value.length,
+    label: '待发布',
+    icon: Clock,
+    type: 'warning'
+  },
+  {
+    value: activePlatforms.value,
+    label: '活跃平台',
+    icon: Platform,
+    type: 'primary'
+  }
+]);
 
 // 切换快速操作面板
 const toggleQuickActions = () => {
@@ -657,23 +667,82 @@ const getStatusLabel = (status) => {
 // 生命周期
 onMounted(async () => {
   await loadInitialData();
+  
+  // Requirements 2.1, 2.2: 订阅数据变更事件，实现与创作中心的数据同步
+  unsubscribePublishingUpdate = workflowStore.subscribeToDataChange(
+    DATA_CHANGE_EVENTS.PUBLISHING_COMPLETE,
+    (event) => {
+      // 当创作中心完成发布时，刷新独立页面的数据
+      console.log('收到发布完成事件:', event);
+      refreshHistory();
+    }
+  );
+  
+  // Requirements 2.3, 4.6: 应用从创作中心传递的导航上下文
+  if (fromCreationCenter.value && workflowStore.hasNavigationContext()) {
+    workflowStore.applyNavigationContext('publishing');
+    
+    // 获取传递的上下文数据
+    const navContext = workflowStore.getNavigationContext();
+    if (navContext.context?.form) {
+      // 应用表单数据
+      Object.assign(publishForm.value, navContext.context.form);
+    }
+    
+    // 显示来源提示
+    ElMessage.info('已从创作中心继承工作上下文');
+  }
 });
 
 onBeforeUnmount(() => {
   cleanup();
   clearSelection();
+  
+  // 取消事件订阅
+  if (unsubscribePublishingUpdate) {
+    unsubscribePublishingUpdate();
+  }
 });
 </script>
 
 <style scoped>
-@import "@/styles/layout-enhancement.css";
-@import "@/styles/card-enhancement.css";
-@import "@/styles/form-enhancement.css";
-@import "@/styles/content-display-enhancement.css";
-@import "@/styles/history-enhancement.css";
-@import "@/styles/animation-enhancement.css";
-@import "@/styles/publishing-form-labels.css";
+/**
+ * Publishing Page Styles
+ * 使用统一页面布局系统 - Requirements 1.2, 6.2
+ * 
+ * 布局结构:
+ * .publishing.page-background
+ * └── .publishing-container (统一容器)
+ *     └── .main-content-area (flex + gap 布局)
+ *         ├── PageHeader
+ *         ├── 发布配置卡片
+ *         ├── 发布进度卡片
+ *         ├── 统计网格
+ *         └── 发布历史卡片
+ */
 
+/* 使用统一的区域间距，与整体布局保持一致 */
+.main-content-area {
+  gap: var(--section-gap, 8px) !important;
+}
+
+/* 移除卡片的下边距，由 gap 统一控制间距 */
+.modern-card-compact {
+  margin-bottom: 0 !important;
+}
+
+/* 移除统计网格的下边距，由 gap 统一控制间距 */
+.stats-grid {
+  margin-bottom: 0 !important;
+}
+
+/* 移除 PageHeader 的下边距，由 gap 统一控制间距 */
+:deep(.page-header),
+:deep(.page-header-compact) {
+  margin-bottom: 0 !important;
+}
+
+/* 快速操作触发按钮 */
 .quick-action-trigger {
   position: fixed;
   right: 24px;
@@ -690,309 +759,175 @@ onBeforeUnmount(() => {
   box-shadow: 0 6px 16px rgba(139, 92, 246, 0.6);
 }
 
+/* 页面根容器 - 背景由 page-background.css 统一管理 */
 .publishing {
-  padding: 0;
   width: 100%;
   max-width: 100%;
-  margin: 0 auto;
   overflow-x: hidden;
   box-sizing: border-box;
-  background-color: var(--theme-bg-primary);
   min-height: 100vh;
+  position: relative;
 }
 
+.publishing * {
+  box-sizing: border-box;
+}
+
+.publishing > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 深色主题文字颜色 */
 .dark .publishing {
-  background-color: #0f172a;
   color: #e2e8f0;
 }
 
-.page-header {
-  position: relative;
-  margin-bottom: 24px;
-  border-radius: 12px;
-  overflow: hidden;
-  min-height: 160px;
-  box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
-}
+/* 统一容器样式 - Requirements 1.1, 1.2, 6.2 */
+/* 容器样式由 unified-page-layout.css 提供 */
+/* .publishing-container 和 .main-content-area 使用统一的 CSS 变量 */
 
-.header-background {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-}
-
-.header-gradient {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.header-pattern {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image:
-    radial-gradient(
-      circle at 20% 50%,
-      rgba(255, 255, 255, 0.1) 0%,
-      transparent 50%
-    ),
-    radial-gradient(
-      circle at 80% 80%,
-      rgba(255, 255, 255, 0.1) 0%,
-      transparent 50%
-    );
-  opacity: 0.6;
-}
-
-.header-content {
-  position: relative;
-  z-index: 1;
-  padding: 30px 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 32px;
-}
-
-.header-text {
-  flex: 1;
-}
-
-.header-title {
-  margin: 0 0 10px 0;
-  color: white;
-  font-size: 28px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  animation: fadeInUp 0.6s ease-out;
-}
-
-.title-icon {
-  font-size: 32px;
-  animation: bounceIn 0.8s ease-out;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
-}
-
-.header-subtitle {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 15px;
-  line-height: 1.5;
-  animation: fadeInUp 0.6s ease-out 0.2s both;
-  opacity: 0.9;
-}
-
-.header-stats {
-  display: flex;
-  gap: 16px;
-  animation: fadeInUp 0.6s ease-out 0.4s both;
-}
-
-.stat-card {
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 12px;
-  padding: 16px 20px;
-  min-width: 120px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  transition: all 0.3s ease;
-}
-
-.stat-card:hover {
-  background: rgba(255, 255, 255, 0.25);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.stat-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  flex-shrink: 0;
-}
-
-.stat-icon.success {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-}
-
-.stat-icon.warning {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  color: white;
-}
-
-.stat-icon.primary {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-}
-
-.stat-content {
-  flex: 1;
-}
-
-.stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: white;
-  line-height: 1;
-  margin-bottom: 4px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.9);
-  line-height: 1;
-  font-weight: 500;
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes bounceIn {
-  0% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.05);
-  }
-  70% {
-    transform: scale(0.9);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
+/* 卡片样式 - 移除 margin，使用 gap 布局 */
 .modern-card-compact {
-  margin-bottom: 24px !important;
   border-radius: 16px;
   border: 1px solid #e5e7eb;
   overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.04),
-    0 1px 2px rgba(0, 0, 0, 0.06);
-  position: relative;
+  /* margin 已移除，由 main-content-area 的 gap 处理间距 */
 }
 
-.modern-card-compact::before {
-  content: "";
+.modern-card-compact :deep(.el-card__header) {
+  padding: 0;
+  border-bottom: none;
+}
+
+.modern-card-compact :deep(.el-card__body) {
+  padding: 24px;
+}
+
+.dark .modern-card-compact {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+/* 统计网格 - 移除 margin，使用 gap 布局 */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  /* margin 已移除，由 main-content-area 的 gap 处理间距 */
+}
+
+.stat-item-modern {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  background: linear-gradient(135deg, #ffffff 0%, #fafbfc 100%);
+  border: 1px solid #e8eaed;
+  border-radius: 14px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-item-modern::before {
+  content: '';
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 50%, #667eea 100%);
-  background-size: 200% 100%;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.03) 0%, rgba(118, 75, 162, 0.03) 100%);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
-.modern-card-compact:hover {
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.08),
-    0 4px 8px rgba(0, 0, 0, 0.04);
-  transform: translateY(-2px);
-  border-color: #d1d5db;
+.stat-item-modern:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.12);
+  border-color: #d1d9e6;
 }
 
-.modern-card-compact:hover::before {
+.stat-item-modern:hover::before {
   opacity: 1;
-  animation: shimmer 2s linear infinite;
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-.card-header-compact {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 36px;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.header-icon {
-  width: 28px;
-  height: 28px;
+.stat-icon-wrapper {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  font-size: 22px;
   color: white;
-  border-radius: 7px;
-  box-shadow: 0 2px 6px rgba(102, 126, 234, 0.25);
-  transition: all 0.3s ease;
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  position: relative;
+  z-index: 1;
 }
 
-.header-title {
-  font-size: 14px;
+.gradient-blue {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.gradient-purple {
+  background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+}
+
+.gradient-green {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.gradient-orange {
+  background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+}
+
+.stat-details {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.stat-number {
+  font-size: 26px;
   font-weight: 700;
-  letter-spacing: 0.1px;
+  color: #1f2937;
   line-height: 1.2;
+  margin-bottom: 4px;
 }
 
-.header-actions {
-  display: flex;
-  gap: 6px;
-  align-items: center;
+.stat-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
 }
 
-.stats-row {
-  margin-bottom: 24px;
+/* 深色主题 */
+.dark .stat-item-modern {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+  border-color: #374151;
 }
 
-.stats-row .stat-card {
-  border-radius: 12px;
-  border: 1px solid #e5e7eb;
-  transition: all 0.3s ease;
+.dark .stat-item-modern::before {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(167, 139, 250, 0.05) 100%);
 }
 
-.stats-row .stat-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transform: translateY(-2px);
-  border-color: #d1d5db;
+.dark .stat-item-modern:hover {
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.2);
+  border-color: #4b5563;
+}
+
+.dark .stat-number {
+  color: #f9fafb;
+}
+
+.dark .stat-title {
+  color: #9ca3af;
 }
 
 .progress-content {
@@ -1098,29 +1033,31 @@ onBeforeUnmount(() => {
   color: #e2e8f0;
 }
 
+/* 响应式布局 - 间距由 unified-page-layout.css 的 CSS 变量控制 */
+@media (max-width: 1200px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 768px) {
-  .publishing {
-    padding: 16px;
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
-
-  .header-content {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 30px 20px;
+  
+  .stat-item-modern {
+    padding: 16px 18px;
   }
-
-  .header-title {
-    font-size: 24px;
+  
+  .stat-icon-wrapper {
+    width: 42px;
+    height: 42px;
+    font-size: 20px;
   }
-
-  .header-stats {
-    width: 100%;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .stat-card {
-    width: 100%;
+  
+  .stat-number {
+    font-size: 22px;
   }
 }
 </style>

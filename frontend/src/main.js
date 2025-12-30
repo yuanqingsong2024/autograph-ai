@@ -7,6 +7,21 @@ import ElementPlus from "element-plus";
 import "element-plus/dist/index.css";
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 
+// 加载错误抑制器 - 处理浏览器扩展错误
+import "./utils/extensionErrorHandler.js";
+import "./utils/serviceErrorSuppressor.js";
+
+// 同步加载样式文件 - 确保在组件渲染前应用
+import "./styles/index.css";
+import "./styles/common.css";
+import "./styles/utilities/unified-transitions.css"; // 统一过渡动画系统 - 0.3s ease过渡
+import "./styles/unified-large-border-radius.css"; // 统一大圆角系统 - 必须在最后加载以覆盖其他样式
+import "./styles/cost-monitor-light-theme-fix.css"; // 成本监控浅色主题修复 - 提高文字可读性
+
+// 初始化过渡系统
+import "./utils/theme-transition-manager.js";
+import "./utils/unified-transitions.js";
+
 const app = createApp(App);
 
 // 注册Element Plus图标
@@ -44,21 +59,10 @@ app.config.errorHandler = (err, vm, info) => {
 // 挂载应用
 app.mount("#app");
 
-// 延迟加载样式和初始化
-setTimeout(() => {
-  // 加载样式
-  import("./styles/critical.css");
-  import("./styles/index.css");
-  import("./styles/common.css");
-  import("./styles/dark-theme-global.css");
-  import("./styles/integrated-components-dark-theme.css");
-  import("./styles/page-header-compact.css");
-
-  // 初始化认证
-  import("./stores/auth")
-    .then(({ useAuthStore }) => {
-      const authStore = useAuthStore();
-      authStore.initAuth();
-    })
-    .catch((err) => console.warn("Auth init failed:", err));
-}, 100);
+// 初始化认证 - 不再延迟
+import("./stores/auth")
+  .then(({ useAuthStore }) => {
+    const authStore = useAuthStore();
+    authStore.initAuth();
+  })
+  .catch((err) => console.warn("Auth init failed:", err));

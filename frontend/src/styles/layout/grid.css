@@ -1,0 +1,174 @@
+/**
+ * 网格系统 - Grid System
+ * 提供灵活的网格布局系统,支持响应式设计
+ * 
+ * 使用方式:
+ * <div class="l-grid l-grid-cols-3">
+ *   <div class="l-grid-item">...</div>
+ * </div>
+ */
+
+/* ==================== 基础网格容器 ==================== */
+.l-grid {
+  display: grid;
+  gap: var(--space-4, 1rem);
+}
+
+/* ==================== 网格列数定义 ==================== */
+.l-grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+.l-grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.l-grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.l-grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.l-grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.l-grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.l-grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+
+/* ==================== 自动填充网格 ==================== */
+.l-grid-auto-fit {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.l-grid-auto-fill {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+/* ==================== 网格间距变体 ==================== */
+.l-grid-gap-0 { gap: 0; }
+.l-grid-gap-1 { gap: var(--space-1, 0.25rem); }
+.l-grid-gap-2 { gap: var(--space-2, 0.5rem); }
+.l-grid-gap-3 { gap: var(--space-3, 0.75rem); }
+.l-grid-gap-4 { gap: var(--space-4, 1rem); }
+.l-grid-gap-5 { gap: var(--space-5, 1.25rem); }
+.l-grid-gap-6 { gap: var(--space-6, 1.5rem); }
+.l-grid-gap-8 { gap: var(--space-8, 2rem); }
+
+/* ==================== 网格项跨度 ==================== */
+.l-grid-span-1 { grid-column: span 1; }
+.l-grid-span-2 { grid-column: span 2; }
+.l-grid-span-3 { grid-column: span 3; }
+.l-grid-span-4 { grid-column: span 4; }
+.l-grid-span-5 { grid-column: span 5; }
+.l-grid-span-6 { grid-column: span 6; }
+.l-grid-span-full { grid-column: 1 / -1; }
+
+/* ==================== 网格行跨度 ==================== */
+.l-grid-row-span-1 { grid-row: span 1; }
+.l-grid-row-span-2 { grid-row: span 2; }
+.l-grid-row-span-3 { grid-row: span 3; }
+.l-grid-row-span-4 { grid-row: span 4; }
+.l-grid-row-span-full { grid-row: 1 / -1; }
+
+/* ==================== 特殊网格布局 ==================== */
+/* 2:1 比例布局 */
+.l-grid-2-1 {
+  grid-template-columns: 2fr 1fr;
+}
+
+/* 1:2 比例布局 */
+.l-grid-1-2 {
+  grid-template-columns: 1fr 2fr;
+}
+
+/* 侧边栏布局 */
+.l-grid-sidebar-left {
+  grid-template-columns: 280px 1fr;
+}
+
+.l-grid-sidebar-right {
+  grid-template-columns: 1fr 280px;
+}
+
+/* ==================== 响应式网格 - 平板 ==================== */
+@media (max-width: 1024px) {
+  .l-grid-cols-4,
+  .l-grid-cols-5,
+  .l-grid-cols-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  
+  .l-grid-2-1,
+  .l-grid-1-2 {
+    grid-template-columns: 1fr;
+  }
+  
+  .l-grid-sidebar-left,
+  .l-grid-sidebar-right {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 响应式网格 - 移动端 ==================== */
+@media (max-width: 768px) {
+  .l-grid-cols-2,
+  .l-grid-cols-3,
+  .l-grid-cols-4,
+  .l-grid-cols-5,
+  .l-grid-cols-6,
+  .l-grid-cols-12 {
+    grid-template-columns: 1fr;
+  }
+  
+  .l-grid-auto-fit,
+  .l-grid-auto-fill {
+    grid-template-columns: 1fr;
+  }
+  
+  /* 移动端减小间距 */
+  .l-grid {
+    gap: var(--space-3, 0.75rem);
+  }
+}
+
+/* ==================== 响应式工具类 ==================== */
+/* 移动端 */
+@media (max-width: 767px) {
+  .l-grid-mobile-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+  .l-grid-mobile-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 平板 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .l-grid-tablet-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l-grid-tablet-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 桌面 */
+@media (min-width: 1024px) {
+  .l-grid-desktop-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .l-grid-desktop-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .l-grid-desktop-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* ==================== 网格对齐 ==================== */
+.l-grid-items-start { align-items: start; }
+.l-grid-items-end { align-items: end; }
+.l-grid-items-center { align-items: center; }
+.l-grid-items-stretch { align-items: stretch; }
+
+.l-grid-justify-start { justify-items: start; }
+.l-grid-justify-end { justify-items: end; }
+.l-grid-justify-center { justify-items: center; }
+.l-grid-justify-stretch { justify-items: stretch; }
+
+.l-grid-content-start { justify-content: start; }
+.l-grid-content-end { justify-content: end; }
+.l-grid-content-center { justify-content: center; }
+.l-grid-content-between { justify-content: space-between; }
+.l-grid-content-around { justify-content: space-around; }
+.l-grid-content-evenly { justify-content: space-evenly; }
+
+/* ==================== 网格流向 ==================== */
+.l-grid-flow-row { grid-auto-flow: row; }
+.l-grid-flow-col { grid-auto-flow: column; }
+.l-grid-flow-dense { grid-auto-flow: dense; }
+
+/* ==================== 网格自动行/列 ==================== */
+.l-grid-auto-rows-auto { grid-auto-rows: auto; }
+.l-grid-auto-rows-min { grid-auto-rows: min-content; }
+.l-grid-auto-rows-max { grid-auto-rows: max-content; }
+.l-grid-auto-rows-fr { grid-auto-rows: 1fr; }
+
+.l-grid-auto-cols-auto { grid-auto-columns: auto; }
+.l-grid-auto-cols-min { grid-auto-columns: min-content; }
+.l-grid-auto-cols-max { grid-auto-columns: max-content; }
+.l-grid-auto-cols-fr { grid-auto-columns: 1fr; }

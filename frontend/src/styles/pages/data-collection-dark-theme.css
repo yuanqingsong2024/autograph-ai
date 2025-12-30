@@ -1,0 +1,2463 @@
+/**
+ * 数据采集页面深色主题样式
+ * Data Collection Page Dark Theme Styles
+ * 
+ * 专门为数据采集页面定制的深色主题样式
+ * 解决组件 scoped 样式导致全局深色主题无法覆盖的问题
+ * 
+ * 选择器说明：
+ * - body.dark: 主题管理器在body上添加的dark类
+ * - html.dark: 兼容html上的dark类
+ * - [data-theme="dark"]: 主题管理器在html上设置的data-theme属性
+ */
+
+/* ==================== 页面容器 ==================== */
+
+body.dark .data-collection,
+html.dark .data-collection,
+[data-theme="dark"] .data-collection {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  min-height: 100vh;
+}
+
+body.dark .data-collection-container,
+html.dark .data-collection-container,
+[data-theme="dark"] .data-collection-container {
+  background: transparent !important;
+}
+
+/* ==================== 采集配置卡片 ==================== */
+
+body.dark .collection-config,
+body.dark .collection-config.modern-card,
+html.dark .collection-config,
+html.dark .collection-config.modern-card,
+[data-theme="dark"] .collection-config,
+[data-theme="dark"] .collection-config.modern-card {
+  background: #1e293b !important;
+  border: 1px solid #334155 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+body.dark .collection-config .el-card__body,
+html.dark .collection-config .el-card__body,
+[data-theme="dark"] .collection-config .el-card__body {
+  background: #1e293b !important;
+  background-color: #1e293b !important;
+}
+
+/* 表单区域背景 - 移除遮罩效果 */
+body.dark .collection-config .el-card__body form,
+body.dark .collection-config .el-card__body .el-form,
+html.dark .collection-config .el-card__body form,
+html.dark .collection-config .el-card__body .el-form,
+[data-theme="dark"] .collection-config .el-card__body form,
+[data-theme="dark"] .collection-config .el-card__body .el-form {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* 表单内所有子元素背景透明 */
+body.dark .collection-config .el-card__body form > *,
+body.dark .collection-config .el-card__body .el-form > *,
+html.dark .collection-config .el-card__body form > *,
+html.dark .collection-config .el-card__body .el-form > *,
+[data-theme="dark"] .collection-config .el-card__body form > *,
+[data-theme="dark"] .collection-config .el-card__body .el-form > * {
+  background: transparent;
+}
+
+/* 配置区块背景透明 */
+body.dark .collection-config .config-section,
+html.dark .collection-config .config-section,
+[data-theme="dark"] .collection-config .config-section {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* 表单项背景透明 */
+body.dark .collection-config .el-form-item,
+html.dark .collection-config .el-form-item,
+[data-theme="dark"] .collection-config .el-form-item {
+  background: transparent !important;
+}
+
+/* 表单项内容区背景透明 */
+body.dark .collection-config .el-form-item__content,
+html.dark .collection-config .el-form-item__content,
+[data-theme="dark"] .collection-config .el-form-item__content {
+  background: transparent !important;
+}
+
+/* 卡片头部渐变 */
+body.dark .collection-config .unified-card-header.gradient-primary,
+html.dark .collection-config .unified-card-header.gradient-primary,
+[data-theme="dark"] .collection-config .unified-card-header.gradient-primary {
+  background: linear-gradient(135deg, #4c51bf 0%, #553c9a 100%) !important;
+}
+
+/* 头部标题 */
+body.dark .collection-config .header-title,
+html.dark .collection-config .header-title,
+[data-theme="dark"] .collection-config .header-title {
+  color: #ffffff !important;
+}
+
+body.dark .collection-config .header-title .el-icon,
+html.dark .collection-config .header-title .el-icon,
+[data-theme="dark"] .collection-config .header-title .el-icon {
+  color: #ffffff !important;
+}
+
+
+/* ==================== 头部按钮样式 - 关键修复 ==================== */
+/* 
+ * 深色主题下卡片头部按钮使用白色背景+紫色文字
+ * 与 card-header-unified.css 保持一致
+ * 确保在渐变背景上有良好的对比度和可读性
+ */
+
+/* 主要按钮 - 开始采集 - 白色背景+紫色文字 */
+body.dark .unified-card-header .el-button--primary,
+html.dark .unified-card-header .el-button--primary,
+[data-theme="dark"] .unified-card-header .el-button--primary,
+body.dark .collection-config .unified-card-header .header-actions .el-button--primary,
+html.dark .collection-config .unified-card-header .header-actions .el-button--primary,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary {
+  background: #ffffff !important;
+  border: 1px solid #ffffff !important;
+  color: #6d28d9 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+body.dark .unified-card-header .el-button--primary span,
+html.dark .unified-card-header .el-button--primary span,
+[data-theme="dark"] .unified-card-header .el-button--primary span,
+body.dark .collection-config .unified-card-header .header-actions .el-button--primary span,
+html.dark .collection-config .unified-card-header .header-actions .el-button--primary span,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary span {
+  color: #6d28d9 !important;
+}
+
+body.dark .unified-card-header .el-button--primary .el-icon,
+html.dark .unified-card-header .el-button--primary .el-icon,
+[data-theme="dark"] .unified-card-header .el-button--primary .el-icon,
+body.dark .collection-config .unified-card-header .header-actions .el-button--primary .el-icon,
+html.dark .collection-config .unified-card-header .header-actions .el-button--primary .el-icon,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary .el-icon {
+  color: #6d28d9 !important;
+}
+
+body.dark .unified-card-header .el-button--primary:hover,
+html.dark .unified-card-header .el-button--primary:hover,
+[data-theme="dark"] .unified-card-header .el-button--primary:hover,
+body.dark .collection-config .unified-card-header .header-actions .el-button--primary:hover,
+html.dark .collection-config .unified-card-header .header-actions .el-button--primary:hover,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary:hover {
+  background: #f8f9ff !important;
+  border-color: #f8f9ff !important;
+  color: #5b21b6 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.dark .unified-card-header .el-button--primary:hover span,
+html.dark .unified-card-header .el-button--primary:hover span,
+[data-theme="dark"] .unified-card-header .el-button--primary:hover span,
+body.dark .collection-config .unified-card-header .header-actions .el-button--primary:hover span,
+html.dark .collection-config .unified-card-header .header-actions .el-button--primary:hover span,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary:hover span {
+  color: #5b21b6 !important;
+}
+
+body.dark .unified-card-header .el-button--primary:hover .el-icon,
+html.dark .unified-card-header .el-button--primary:hover .el-icon,
+[data-theme="dark"] .unified-card-header .el-button--primary:hover .el-icon,
+body.dark .collection-config .unified-card-header .header-actions .el-button--primary:hover .el-icon,
+html.dark .collection-config .unified-card-header .header-actions .el-button--primary:hover .el-icon,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary:hover .el-icon {
+  color: #5b21b6 !important;
+}
+
+body.dark .unified-card-header .el-button--primary.is-loading,
+html.dark .unified-card-header .el-button--primary.is-loading,
+[data-theme="dark"] .unified-card-header .el-button--primary.is-loading {
+  background: #ffffff !important;
+  color: rgba(109, 40, 217, 0.7) !important;
+}
+
+body.dark .unified-card-header .el-button--primary.is-loading span,
+html.dark .unified-card-header .el-button--primary.is-loading span,
+[data-theme="dark"] .unified-card-header .el-button--primary.is-loading span {
+  color: rgba(109, 40, 217, 0.7) !important;
+}
+
+body.dark .unified-card-header .el-button--primary.is-disabled,
+html.dark .unified-card-header .el-button--primary.is-disabled,
+[data-theme="dark"] .unified-card-header .el-button--primary.is-disabled {
+  background: rgba(255, 255, 255, 0.7) !important;
+  color: rgba(109, 40, 217, 0.5) !important;
+  opacity: 0.8;
+}
+
+body.dark .unified-card-header .el-button--primary.is-disabled span,
+html.dark .unified-card-header .el-button--primary.is-disabled span,
+[data-theme="dark"] .unified-card-header .el-button--primary.is-disabled span {
+  color: rgba(109, 40, 217, 0.5) !important;
+}
+
+/* 危险按钮 - 停止采集 - 白色背景+红色文字 */
+body.dark .unified-card-header .el-button--danger,
+html.dark .unified-card-header .el-button--danger,
+[data-theme="dark"] .unified-card-header .el-button--danger,
+body.dark .collection-config .unified-card-header .header-actions .el-button--danger,
+html.dark .collection-config .unified-card-header .header-actions .el-button--danger,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger {
+  background: #ffffff !important;
+  border: 1px solid #ffffff !important;
+  color: #dc2626 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+body.dark .unified-card-header .el-button--danger span,
+html.dark .unified-card-header .el-button--danger span,
+[data-theme="dark"] .unified-card-header .el-button--danger span,
+body.dark .collection-config .unified-card-header .header-actions .el-button--danger span,
+html.dark .collection-config .unified-card-header .header-actions .el-button--danger span,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger span {
+  color: #dc2626 !important;
+}
+
+body.dark .unified-card-header .el-button--danger .el-icon,
+html.dark .unified-card-header .el-button--danger .el-icon,
+[data-theme="dark"] .unified-card-header .el-button--danger .el-icon,
+body.dark .collection-config .unified-card-header .header-actions .el-button--danger .el-icon,
+html.dark .collection-config .unified-card-header .header-actions .el-button--danger .el-icon,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger .el-icon {
+  color: #dc2626 !important;
+}
+
+body.dark .unified-card-header .el-button--danger:hover,
+html.dark .unified-card-header .el-button--danger:hover,
+[data-theme="dark"] .unified-card-header .el-button--danger:hover,
+body.dark .collection-config .unified-card-header .header-actions .el-button--danger:hover,
+html.dark .collection-config .unified-card-header .header-actions .el-button--danger:hover,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger:hover {
+  background: #fef2f2 !important;
+  border-color: #fef2f2 !important;
+  color: #b91c1c !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.dark .unified-card-header .el-button--danger:hover span,
+html.dark .unified-card-header .el-button--danger:hover span,
+[data-theme="dark"] .unified-card-header .el-button--danger:hover span,
+body.dark .collection-config .unified-card-header .header-actions .el-button--danger:hover span,
+html.dark .collection-config .unified-card-header .header-actions .el-button--danger:hover span,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger:hover span {
+  color: #b91c1c !important;
+}
+
+body.dark .unified-card-header .el-button--danger:hover .el-icon,
+html.dark .unified-card-header .el-button--danger:hover .el-icon,
+[data-theme="dark"] .unified-card-header .el-button--danger:hover .el-icon,
+body.dark .collection-config .unified-card-header .header-actions .el-button--danger:hover .el-icon,
+html.dark .collection-config .unified-card-header .header-actions .el-button--danger:hover .el-icon,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger:hover .el-icon {
+  color: #b91c1c !important;
+}
+
+/* ==================== 采集历史卡片头部按钮样式 ==================== */
+/* 
+ * collection-history 卡片使用 gradient-cyan 渐变背景
+ * 按钮同样使用白色背景+深色文字，确保对比度
+ */
+
+/* 采集历史卡片 - 默认按钮（刷新数据）- 白色背景+青色文字 */
+body.dark .collection-history .unified-card-header .header-actions .el-button,
+html.dark .collection-history .unified-card-header .header-actions .el-button,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button {
+  background: #ffffff !important;
+  border: 1px solid #ffffff !important;
+  color: #0891b2 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button span,
+html.dark .collection-history .unified-card-header .header-actions .el-button span,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button span {
+  color: #0891b2 !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button .el-icon,
+html.dark .collection-history .unified-card-header .header-actions .el-button .el-icon,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button .el-icon {
+  color: #0891b2 !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button:hover,
+html.dark .collection-history .unified-card-header .header-actions .el-button:hover,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button:hover {
+  background: #f0fdfa !important;
+  border-color: #f0fdfa !important;
+  color: #0e7490 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button:hover span,
+html.dark .collection-history .unified-card-header .header-actions .el-button:hover span,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button:hover span {
+  color: #0e7490 !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button:hover .el-icon,
+html.dark .collection-history .unified-card-header .header-actions .el-button:hover .el-icon,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button:hover .el-icon {
+  color: #0e7490 !important;
+}
+
+/* 采集历史卡片 - 文字按钮（查看全部）- 白色文字 */
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-text,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-text,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text {
+  background: transparent !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-text span,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-text span,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text span {
+  color: #ffffff !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-text .el-icon,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-text .el-icon,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text .el-icon {
+  color: #ffffff !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  transform: none;
+  box-shadow: none !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover span,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover span,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text:hover span {
+  color: #ffffff !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover .el-icon,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover .el-icon,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text:hover .el-icon {
+  color: #ffffff !important;
+}
+
+/* 采集历史卡片 - 加载状态 */
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-loading,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-loading,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-loading {
+  background: #ffffff !important;
+  color: rgba(8, 145, 178, 0.7) !important;
+}
+
+body.dark .collection-history .unified-card-header .header-actions .el-button.is-loading span,
+html.dark .collection-history .unified-card-header .header-actions .el-button.is-loading span,
+[data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-loading span {
+  color: rgba(8, 145, 178, 0.7) !important;
+}
+
+/* ==================== 区块标题 ==================== */
+
+body.dark .config-section .section-header,
+html.dark .config-section .section-header,
+[data-theme="dark"] .config-section .section-header {
+  border-bottom-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .config-section .section-header span,
+html.dark .config-section .section-header span,
+[data-theme="dark"] .config-section .section-header span {
+  color: #e2e8f0 !important;
+}
+
+body.dark .config-section .section-header .el-icon,
+html.dark .config-section .section-header .el-icon,
+[data-theme="dark"] .config-section .section-header .el-icon {
+  color: #60a5fa !important;
+}
+
+/* ==================== 表单标签 ==================== */
+
+body.dark .form-label,
+body.dark .el-form-item__label,
+html.dark .form-label,
+html.dark .el-form-item__label,
+[data-theme="dark"] .form-label,
+[data-theme="dark"] .el-form-item__label {
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 输入框样式 ==================== */
+
+body.dark .collection-config .el-input__wrapper,
+html.dark .collection-config .el-input__wrapper,
+[data-theme="dark"] .collection-config .el-input__wrapper {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+
+body.dark .collection-config .el-input__wrapper:hover,
+html.dark .collection-config .el-input__wrapper:hover,
+[data-theme="dark"] .collection-config .el-input__wrapper:hover {
+  border-color: #475569 !important;
+}
+
+body.dark .collection-config .el-input__wrapper.is-focus,
+html.dark .collection-config .el-input__wrapper.is-focus,
+[data-theme="dark"] .collection-config .el-input__wrapper.is-focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
+}
+
+body.dark .collection-config .el-input__inner,
+html.dark .collection-config .el-input__inner,
+[data-theme="dark"] .collection-config .el-input__inner {
+  color: #e2e8f0 !important;
+  background: transparent !important;
+}
+
+body.dark .collection-config .el-input__inner::placeholder,
+html.dark .collection-config .el-input__inner::placeholder,
+[data-theme="dark"] .collection-config .el-input__inner::placeholder {
+  color: #64748b !important;
+}
+
+
+/* ==================== 下拉选择框样式 ==================== */
+
+body.dark .collection-config .el-select .el-input__wrapper,
+html.dark .collection-config .el-select .el-input__wrapper,
+[data-theme="dark"] .collection-config .el-select .el-input__wrapper {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+body.dark .el-select-dropdown,
+html.dark .el-select-dropdown,
+[data-theme="dark"] .el-select-dropdown {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+body.dark .el-select-dropdown__item,
+html.dark .el-select-dropdown__item,
+[data-theme="dark"] .el-select-dropdown__item {
+  color: #e2e8f0 !important;
+}
+
+body.dark .el-select-dropdown__item:hover,
+body.dark .el-select-dropdown__item.hover,
+html.dark .el-select-dropdown__item:hover,
+html.dark .el-select-dropdown__item.hover,
+[data-theme="dark"] .el-select-dropdown__item:hover,
+[data-theme="dark"] .el-select-dropdown__item.hover {
+  background: #334155 !important;
+}
+
+body.dark .el-select-dropdown__item.selected,
+html.dark .el-select-dropdown__item.selected,
+[data-theme="dark"] .el-select-dropdown__item.selected {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+}
+
+/* ==================== 分隔线 ==================== */
+
+body.dark .collection-config .el-divider,
+html.dark .collection-config .el-divider,
+[data-theme="dark"] .collection-config .el-divider {
+  border-color: #334155 !important;
+}
+
+body.dark .collection-config .el-divider__text,
+html.dark .collection-config .el-divider__text,
+[data-theme="dark"] .collection-config .el-divider__text {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+/* ==================== 帮助图标 ==================== */
+
+body.dark .help-icon,
+html.dark .help-icon,
+[data-theme="dark"] .help-icon {
+  color: #94a3b8 !important;
+}
+
+body.dark .help-icon:hover,
+html.dark .help-icon:hover,
+[data-theme="dark"] .help-icon:hover {
+  color: #60a5fa !important;
+}
+
+/* ==================== 浮动工具栏按钮 - 关键修复 ==================== */
+
+body.dark .toolbar-button,
+html.dark .toolbar-button,
+[data-theme="dark"] .toolbar-button {
+  background: rgba(30, 41, 59, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+body.dark .toolbar-button:hover,
+html.dark .toolbar-button:hover,
+[data-theme="dark"] .toolbar-button:hover {
+  background: rgba(51, 65, 85, 0.98) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5) !important;
+}
+
+body.dark .toolbar-button__icon,
+html.dark .toolbar-button__icon,
+[data-theme="dark"] .toolbar-button__icon {
+  color: #e2e8f0 !important;
+}
+
+body.dark .toolbar-button:hover .toolbar-button__icon,
+html.dark .toolbar-button:hover .toolbar-button__icon,
+[data-theme="dark"] .toolbar-button:hover .toolbar-button__icon {
+  color: #60a5fa !important;
+}
+
+body.dark .toolbar-button--active,
+html.dark .toolbar-button--active,
+[data-theme="dark"] .toolbar-button--active {
+  background: var(--el-color-primary) !important;
+  border-color: rgba(59, 130, 246, 0.5) !important;
+}
+
+body.dark .toolbar-button--active .toolbar-button__icon,
+html.dark .toolbar-button--active .toolbar-button__icon,
+[data-theme="dark"] .toolbar-button--active .toolbar-button__icon {
+  color: #ffffff !important;
+}
+
+/* ==================== 弹出面板 ==================== */
+
+body.dark .popup-panel,
+html.dark .popup-panel,
+[data-theme="dark"] .popup-panel {
+  background: rgba(30, 41, 59, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+}
+
+body.dark .popup-panel__header,
+html.dark .popup-panel__header,
+[data-theme="dark"] .popup-panel__header {
+  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
+body.dark .popup-panel__title,
+html.dark .popup-panel__title,
+[data-theme="dark"] .popup-panel__title {
+  color: #f1f5f9 !important;
+}
+
+body.dark .popup-panel__close,
+html.dark .popup-panel__close,
+[data-theme="dark"] .popup-panel__close {
+  color: #94a3b8 !important;
+}
+
+body.dark .popup-panel__close:hover,
+html.dark .popup-panel__close:hover,
+[data-theme="dark"] .popup-panel__close:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark .popup-panel__content,
+html.dark .popup-panel__content,
+[data-theme="dark"] .popup-panel__content {
+  color: #e2e8f0 !important;
+}
+
+
+/* ==================== URL采集区域 ==================== */
+
+body.dark .url-collector,
+html.dark .url-collector,
+[data-theme="dark"] .url-collector {
+  background: transparent !important;
+}
+
+body.dark .url-collector .el-textarea__inner,
+html.dark .url-collector .el-textarea__inner,
+[data-theme="dark"] .url-collector .el-textarea__inner {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .url-collector .el-textarea__inner::placeholder,
+html.dark .url-collector .el-textarea__inner::placeholder,
+[data-theme="dark"] .url-collector .el-textarea__inner::placeholder {
+  color: #64748b !important;
+}
+
+/* ==================== 高级选项区域 ==================== */
+
+body.dark .advanced-options,
+html.dark .advanced-options,
+[data-theme="dark"] .advanced-options {
+  background: transparent !important;
+}
+
+body.dark .advanced-options .el-collapse-item__header,
+html.dark .advanced-options .el-collapse-item__header,
+[data-theme="dark"] .advanced-options .el-collapse-item__header {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+body.dark .advanced-options .el-collapse-item__content,
+html.dark .advanced-options .el-collapse-item__content,
+[data-theme="dark"] .advanced-options .el-collapse-item__content {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 平台选择器 ==================== */
+
+body.dark .platform-selector,
+html.dark .platform-selector,
+[data-theme="dark"] .platform-selector {
+  background: transparent !important;
+}
+
+body.dark .platform-tag,
+html.dark .platform-tag,
+[data-theme="dark"] .platform-tag {
+  background: #334155 !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .platform-tag.is-selected,
+html.dark .platform-tag.is-selected,
+[data-theme="dark"] .platform-tag.is-selected {
+  background: rgba(59, 130, 246, 0.2) !important;
+  border-color: #3b82f6 !important;
+  color: #60a5fa !important;
+}
+
+/* ==================== 采集历史 ==================== */
+
+body.dark .collection-history,
+html.dark .collection-history,
+[data-theme="dark"] .collection-history {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+body.dark .collection-history .el-table,
+html.dark .collection-history .el-table,
+[data-theme="dark"] .collection-history .el-table {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .collection-history .el-table th,
+html.dark .collection-history .el-table th,
+[data-theme="dark"] .collection-history .el-table th {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+body.dark .collection-history .el-table td,
+html.dark .collection-history .el-table td,
+[data-theme="dark"] .collection-history .el-table td {
+  border-color: #334155 !important;
+}
+
+body.dark .collection-history .el-table tr:hover > td,
+html.dark .collection-history .el-table tr:hover > td,
+[data-theme="dark"] .collection-history .el-table tr:hover > td {
+  background: rgba(59, 130, 246, 0.1) !important;
+}
+
+/* ==================== 采集进度 ==================== */
+
+body.dark .collection-progress,
+html.dark .collection-progress,
+[data-theme="dark"] .collection-progress {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+body.dark .collection-progress .el-progress__text,
+html.dark .collection-progress .el-progress__text,
+[data-theme="dark"] .collection-progress .el-progress__text {
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 移动端底部弹出层 ==================== */
+
+body.dark .mobile-sheet,
+html.dark .mobile-sheet,
+[data-theme="dark"] .mobile-sheet {
+  background: rgba(30, 41, 59, 0.98) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-bottom: none !important;
+}
+
+body.dark .mobile-sheet__header,
+html.dark .mobile-sheet__header,
+[data-theme="dark"] .mobile-sheet__header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark .mobile-sheet__title,
+html.dark .mobile-sheet__title,
+[data-theme="dark"] .mobile-sheet__title {
+  color: #e5eaf3 !important;
+}
+
+body.dark .mobile-button,
+html.dark .mobile-button,
+[data-theme="dark"] .mobile-button {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .mobile-button:hover,
+html.dark .mobile-button:hover,
+[data-theme="dark"] .mobile-button:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+body.dark .mobile-button__icon,
+html.dark .mobile-button__icon,
+[data-theme="dark"] .mobile-button__icon {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #a3a6ad !important;
+}
+
+body.dark .mobile-button__label,
+html.dark .mobile-button__label,
+[data-theme="dark"] .mobile-button__label {
+  color: #e5eaf3 !important;
+}
+
+/* ==================== Tooltip 样式 ==================== */
+
+body.dark .toolbar-tooltip,
+html.dark .toolbar-tooltip,
+[data-theme="dark"] .toolbar-tooltip {
+  background: rgba(30, 41, 59, 0.95) !important;
+  color: #e5eaf3 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* ==================== 侧边栏深色主题 ==================== */
+
+body.dark .data-collection .sidebar,
+html.dark .data-collection .sidebar,
+[data-theme="dark"] .data-collection .sidebar {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+
+/* ==================== 额外修复 - 头部按钮样式增强 ==================== */
+/* 
+ * 注意：主要按钮样式已在上方"头部按钮样式 - 关键修复"部分定义
+ * 此处仅保留默认按钮的样式覆盖，确保所有按钮类型都有正确的样式
+ */
+
+/* 默认按钮样式 - 白色背景+紫色文字 */
+body.dark .collection-config .unified-card-header .header-actions .el-button--default,
+html.dark .collection-config .unified-card-header .header-actions .el-button--default,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #6d28d9 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+body.dark .collection-config .unified-card-header .header-actions .el-button--default span,
+html.dark .collection-config .unified-card-header .header-actions .el-button--default span,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default span {
+  color: #6d28d9 !important;
+}
+
+body.dark .collection-config .unified-card-header .header-actions .el-button--default .el-icon,
+html.dark .collection-config .unified-card-header .header-actions .el-button--default .el-icon,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default .el-icon {
+  color: #6d28d9 !important;
+}
+
+body.dark .collection-config .unified-card-header .header-actions .el-button--default:hover,
+html.dark .collection-config .unified-card-header .header-actions .el-button--default:hover,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default:hover {
+  background: #f8f9ff !important;
+  border-color: #f8f9ff !important;
+  color: #5b21b6 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+body.dark .collection-config .unified-card-header .header-actions .el-button--default:hover span,
+html.dark .collection-config .unified-card-header .header-actions .el-button--default:hover span,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default:hover span {
+  color: #5b21b6 !important;
+}
+
+body.dark .collection-config .unified-card-header .header-actions .el-button--default:hover .el-icon,
+html.dark .collection-config .unified-card-header .header-actions .el-button--default:hover .el-icon,
+[data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default:hover .el-icon {
+  color: #5b21b6 !important;
+}
+
+/* ==================== el-card 深色主题修复 ==================== */
+
+body.dark .data-collection .el-card,
+html.dark .data-collection .el-card,
+[data-theme="dark"] .data-collection .el-card {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+body.dark .data-collection .el-card__header,
+html.dark .data-collection .el-card__header,
+[data-theme="dark"] .data-collection .el-card__header {
+  background: transparent !important;
+  border-bottom-color: #334155 !important;
+}
+
+body.dark .data-collection .el-card__body,
+html.dark .data-collection .el-card__body,
+[data-theme="dark"] .data-collection .el-card__body {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 采集历史卡片深色主题 ==================== */
+
+body.dark .data-collection .el-card.collection-history-card,
+html.dark .data-collection .el-card.collection-history-card,
+[data-theme="dark"] .data-collection .el-card.collection-history-card {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+/* ==================== 表格深色主题增强 ==================== */
+
+body.dark .data-collection .el-table,
+html.dark .data-collection .el-table,
+[data-theme="dark"] .data-collection .el-table {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  --el-table-bg-color: #1e293b !important;
+  --el-table-tr-bg-color: #1e293b !important;
+  --el-table-header-bg-color: #0f172a !important;
+  --el-table-row-hover-bg-color: rgba(59, 130, 246, 0.1) !important;
+  --el-table-border-color: #334155 !important;
+  --el-table-text-color: #e2e8f0 !important;
+}
+
+body.dark .data-collection .el-table__header-wrapper,
+html.dark .data-collection .el-table__header-wrapper,
+[data-theme="dark"] .data-collection .el-table__header-wrapper {
+  background: #0f172a !important;
+}
+
+body.dark .data-collection .el-table__body-wrapper,
+html.dark .data-collection .el-table__body-wrapper,
+[data-theme="dark"] .data-collection .el-table__body-wrapper {
+  background: #1e293b !important;
+}
+
+body.dark .data-collection .el-table th.el-table__cell,
+html.dark .data-collection .el-table th.el-table__cell,
+[data-theme="dark"] .data-collection .el-table th.el-table__cell {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+body.dark .data-collection .el-table td.el-table__cell,
+html.dark .data-collection .el-table td.el-table__cell,
+[data-theme="dark"] .data-collection .el-table td.el-table__cell {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+body.dark .data-collection .el-table__row:hover > td.el-table__cell,
+html.dark .data-collection .el-table__row:hover > td.el-table__cell,
+[data-theme="dark"] .data-collection .el-table__row:hover > td.el-table__cell {
+  background: rgba(59, 130, 246, 0.1) !important;
+}
+
+/* ==================== 分页器深色主题 ==================== */
+
+body.dark .data-collection .el-pagination,
+html.dark .data-collection .el-pagination,
+[data-theme="dark"] .data-collection .el-pagination {
+  --el-pagination-bg-color: #1e293b !important;
+  --el-pagination-text-color: #e2e8f0 !important;
+  --el-pagination-button-bg-color: #334155 !important;
+  --el-pagination-hover-color: #60a5fa !important;
+}
+
+body.dark .data-collection .el-pagination button,
+html.dark .data-collection .el-pagination button,
+[data-theme="dark"] .data-collection .el-pagination button {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .data-collection .el-pagination .el-pager li,
+html.dark .data-collection .el-pagination .el-pager li,
+[data-theme="dark"] .data-collection .el-pagination .el-pager li {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .data-collection .el-pagination .el-pager li.is-active,
+html.dark .data-collection .el-pagination .el-pager li.is-active,
+[data-theme="dark"] .data-collection .el-pagination .el-pager li.is-active {
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+}
+
+/* ==================== 空状态深色主题 ==================== */
+
+body.dark .data-collection .el-empty,
+html.dark .data-collection .el-empty,
+[data-theme="dark"] .data-collection .el-empty {
+  --el-empty-fill-color-0: #334155 !important;
+  --el-empty-fill-color-1: #475569 !important;
+  --el-empty-fill-color-2: #64748b !important;
+}
+
+body.dark .data-collection .el-empty__description,
+html.dark .data-collection .el-empty__description,
+[data-theme="dark"] .data-collection .el-empty__description {
+  color: #94a3b8 !important;
+}
+
+/* ==================== 标签深色主题 ==================== */
+
+body.dark .data-collection .el-tag,
+html.dark .data-collection .el-tag,
+[data-theme="dark"] .data-collection .el-tag {
+  background: #334155 !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .data-collection .el-tag--success,
+html.dark .data-collection .el-tag--success,
+[data-theme="dark"] .data-collection .el-tag--success {
+  background: rgba(34, 197, 94, 0.2) !important;
+  border-color: rgba(34, 197, 94, 0.4) !important;
+  color: #4ade80 !important;
+}
+
+body.dark .data-collection .el-tag--warning,
+html.dark .data-collection .el-tag--warning,
+[data-theme="dark"] .data-collection .el-tag--warning {
+  background: rgba(251, 191, 36, 0.2) !important;
+  border-color: rgba(251, 191, 36, 0.4) !important;
+  color: #fbbf24 !important;
+}
+
+body.dark .data-collection .el-tag--danger,
+html.dark .data-collection .el-tag--danger,
+[data-theme="dark"] .data-collection .el-tag--danger {
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  color: #f87171 !important;
+}
+
+body.dark .data-collection .el-tag--info,
+html.dark .data-collection .el-tag--info,
+[data-theme="dark"] .data-collection .el-tag--info {
+  background: rgba(148, 163, 184, 0.2) !important;
+  border-color: rgba(148, 163, 184, 0.4) !important;
+  color: #94a3b8 !important;
+}
+
+/* ==================== 按钮深色主题 ==================== */
+
+body.dark .data-collection .el-button--default,
+html.dark .data-collection .el-button--default,
+[data-theme="dark"] .data-collection .el-button--default {
+  background: #334155 !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark .data-collection .el-button--default:hover,
+html.dark .data-collection .el-button--default:hover,
+[data-theme="dark"] .data-collection .el-button--default:hover {
+  background: #475569 !important;
+  border-color: #64748b !important;
+  color: #f1f5f9 !important;
+}
+
+/* ==================== 复选框深色主题 ==================== */
+
+body.dark .data-collection .el-checkbox__inner,
+html.dark .data-collection .el-checkbox__inner,
+[data-theme="dark"] .data-collection .el-checkbox__inner {
+  background: #334155 !important;
+  border-color: #475569 !important;
+}
+
+body.dark .data-collection .el-checkbox__label,
+html.dark .data-collection .el-checkbox__label,
+[data-theme="dark"] .data-collection .el-checkbox__label {
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 开关深色主题 ==================== */
+
+body.dark .data-collection .el-switch__core,
+html.dark .data-collection .el-switch__core,
+[data-theme="dark"] .data-collection .el-switch__core {
+  background: #475569 !important;
+  border-color: #475569 !important;
+}
+
+body.dark .data-collection .el-switch.is-checked .el-switch__core,
+html.dark .data-collection .el-switch.is-checked .el-switch__core,
+[data-theme="dark"] .data-collection .el-switch.is-checked .el-switch__core {
+  background: #3b82f6 !important;
+  border-color: #3b82f6 !important;
+}
+
+/* ==================== 日期选择器深色主题 ==================== */
+
+body.dark .data-collection .el-date-editor .el-input__wrapper,
+html.dark .data-collection .el-date-editor .el-input__wrapper,
+[data-theme="dark"] .data-collection .el-date-editor .el-input__wrapper {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+body.dark .data-collection .el-date-editor .el-input__inner,
+html.dark .data-collection .el-date-editor .el-input__inner,
+[data-theme="dark"] .data-collection .el-date-editor .el-input__inner {
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 加载状态深色主题 ==================== */
+
+body.dark .data-collection .el-loading-mask,
+html.dark .data-collection .el-loading-mask,
+[data-theme="dark"] .data-collection .el-loading-mask {
+  background: rgba(15, 23, 42, 0.9) !important;
+}
+
+body.dark .data-collection .el-loading-text,
+html.dark .data-collection .el-loading-text,
+[data-theme="dark"] .data-collection .el-loading-text {
+  color: #e2e8f0 !important;
+}
+
+
+/* ==================== 基础配置区域深色主题优化 ==================== */
+/* 
+ * 优化红框标记的区域样式，使其与整体深色主题更协调
+ * 包括：基础配置区、URL采集区、操作按钮区
+ */
+
+/* 配置区块标题样式 */
+body.dark .collection-config .config-section .section-header,
+html.dark .collection-config .config-section .section-header,
+[data-theme="dark"] .collection-config .config-section .section-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  color: #f1f5f9 !important;
+  background: transparent !important;
+}
+
+body.dark .collection-config .config-section .section-header span,
+html.dark .collection-config .config-section .section-header span,
+[data-theme="dark"] .collection-config .config-section .section-header span {
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .config-section .section-header .el-icon,
+html.dark .collection-config .config-section .section-header .el-icon,
+[data-theme="dark"] .collection-config .config-section .section-header .el-icon {
+  color: #818cf8 !important;
+}
+
+/* 表单标签样式 */
+body.dark .collection-config .form-label,
+html.dark .collection-config .form-label,
+[data-theme="dark"] .collection-config .form-label {
+  color: #cbd5e1 !important;
+}
+
+body.dark .collection-config .el-form-item__label,
+html.dark .collection-config .el-form-item__label,
+[data-theme="dark"] .collection-config .el-form-item__label {
+  color: #cbd5e1 !important;
+}
+
+/* 输入框深色主题优化 */
+body.dark .collection-config .basic-config .el-input__wrapper,
+html.dark .collection-config .basic-config .el-input__wrapper,
+[data-theme="dark"] .collection-config .basic-config .el-input__wrapper {
+  background: rgba(15, 23, 42, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
+  transition: all 0.3s ease !important;
+}
+
+body.dark .collection-config .basic-config .el-input__wrapper:hover,
+html.dark .collection-config .basic-config .el-input__wrapper:hover,
+[data-theme="dark"] .collection-config .basic-config .el-input__wrapper:hover {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  background: rgba(15, 23, 42, 0.8) !important;
+}
+
+body.dark .collection-config .basic-config .el-input__wrapper.is-focus,
+html.dark .collection-config .basic-config .el-input__wrapper.is-focus,
+[data-theme="dark"] .collection-config .basic-config .el-input__wrapper.is-focus {
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.2) !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+}
+
+body.dark .collection-config .basic-config .el-input__inner,
+html.dark .collection-config .basic-config .el-input__inner,
+[data-theme="dark"] .collection-config .basic-config .el-input__inner {
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .basic-config .el-input__inner::placeholder,
+html.dark .collection-config .basic-config .el-input__inner::placeholder,
+[data-theme="dark"] .collection-config .basic-config .el-input__inner::placeholder {
+  color: #64748b !important;
+}
+
+/* 下拉选择框深色主题优化 */
+body.dark .collection-config .basic-config .el-select .el-input__wrapper,
+html.dark .collection-config .basic-config .el-select .el-input__wrapper,
+[data-theme="dark"] .collection-config .basic-config .el-select .el-input__wrapper {
+  background: rgba(15, 23, 42, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+body.dark .collection-config .basic-config .el-select .el-input__wrapper:hover,
+html.dark .collection-config .basic-config .el-select .el-input__wrapper:hover,
+[data-theme="dark"] .collection-config .basic-config .el-select .el-input__wrapper:hover {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.dark .collection-config .basic-config .el-select .el-input.is-focus .el-input__wrapper,
+html.dark .collection-config .basic-config .el-select .el-input.is-focus .el-input__wrapper,
+[data-theme="dark"] .collection-config .basic-config .el-select .el-input.is-focus .el-input__wrapper {
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.2) !important;
+}
+
+/* 下拉选择框后缀图标 */
+body.dark .collection-config .basic-config .el-select .el-input__suffix,
+html.dark .collection-config .basic-config .el-select .el-input__suffix,
+[data-theme="dark"] .collection-config .basic-config .el-select .el-input__suffix {
+  color: #94a3b8 !important;
+}
+
+/* ==================== URL采集区域深色主题优化 ==================== */
+
+/* URL采集区块标题 */
+body.dark .collection-config .url-collection .section-header,
+body.dark .url-collector .section-header,
+html.dark .collection-config .url-collection .section-header,
+html.dark .url-collector .section-header,
+[data-theme="dark"] .collection-config .url-collection .section-header,
+[data-theme="dark"] .url-collector .section-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark .url-collector .section-header .el-icon,
+html.dark .url-collector .section-header .el-icon,
+[data-theme="dark"] .url-collector .section-header .el-icon {
+  color: #22d3ee !important;
+}
+
+/* 批量输入提示区域 */
+body.dark .url-collector .batch-input-hint,
+html.dark .url-collector .batch-input-hint,
+[data-theme="dark"] .url-collector .batch-input-hint {
+  background: rgba(34, 211, 238, 0.1) !important;
+  border: 1px solid rgba(34, 211, 238, 0.2) !important;
+  color: #67e8f9 !important;
+}
+
+body.dark .url-collector .batch-input-hint .el-icon,
+html.dark .url-collector .batch-input-hint .el-icon,
+[data-theme="dark"] .url-collector .batch-input-hint .el-icon {
+  color: #22d3ee !important;
+}
+
+/* URL文本域 */
+body.dark .url-collector .url-textarea .el-textarea__inner,
+html.dark .url-collector .url-textarea .el-textarea__inner,
+[data-theme="dark"] .url-collector .url-textarea .el-textarea__inner {
+  background: rgba(15, 23, 42, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #f1f5f9 !important;
+  transition: all 0.3s ease !important;
+}
+
+body.dark .url-collector .url-textarea .el-textarea__inner:hover,
+html.dark .url-collector .url-textarea .el-textarea__inner:hover,
+[data-theme="dark"] .url-collector .url-textarea .el-textarea__inner:hover {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.dark .url-collector .url-textarea .el-textarea__inner:focus,
+html.dark .url-collector .url-textarea .el-textarea__inner:focus,
+[data-theme="dark"] .url-collector .url-textarea .el-textarea__inner:focus {
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.15) !important;
+  background: rgba(15, 23, 42, 0.8) !important;
+}
+
+body.dark .url-collector .url-textarea .el-textarea__inner::placeholder,
+html.dark .url-collector .url-textarea .el-textarea__inner::placeholder,
+[data-theme="dark"] .url-collector .url-textarea .el-textarea__inner::placeholder {
+  color: #64748b !important;
+}
+
+/* URL状态栏 */
+body.dark .url-collector .url-status-bar,
+html.dark .url-collector .url-status-bar,
+[data-theme="dark"] .url-collector .url-status-bar {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .url-collector .url-count,
+html.dark .url-collector .url-count,
+[data-theme="dark"] .url-collector .url-count {
+  color: #94a3b8 !important;
+}
+
+body.dark .url-collector .url-count .el-icon,
+html.dark .url-collector .url-count .el-icon,
+[data-theme="dark"] .url-collector .url-count .el-icon {
+  color: #64748b !important;
+}
+
+body.dark .url-collector .valid-count,
+html.dark .url-collector .valid-count,
+[data-theme="dark"] .url-collector .valid-count {
+  color: #4ade80 !important;
+}
+
+/* ==================== 操作按钮区域深色主题优化 ==================== */
+
+/* 操作按钮栏分隔线 */
+body.dark .url-collector .url-actions-bar,
+html.dark .url-collector .url-actions-bar,
+[data-theme="dark"] .url-collector .url-actions-bar {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 主要按钮 - 开始采集 */
+body.dark .url-collector .url-actions-bar .el-button--primary,
+html.dark .url-collector .url-actions-bar .el-button--primary,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--primary {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3) !important;
+  transition: all 0.3s ease !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--primary span,
+html.dark .url-collector .url-actions-bar .el-button--primary span,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--primary span {
+  color: #ffffff !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--primary .el-icon,
+html.dark .url-collector .url-actions-bar .el-button--primary .el-icon,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--primary .el-icon {
+  color: #ffffff !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--primary:hover,
+html.dark .url-collector .url-actions-bar .el-button--primary:hover,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--primary:hover {
+  background: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%) !important;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4) !important;
+  transform: translateY(-1px);
+}
+
+body.dark .url-collector .url-actions-bar .el-button--primary.is-disabled,
+html.dark .url-collector .url-actions-bar .el-button--primary.is-disabled,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--primary.is-disabled {
+  background: rgba(99, 102, 241, 0.3) !important;
+  color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: none !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--primary.is-disabled span,
+html.dark .url-collector .url-actions-bar .el-button--primary.is-disabled span,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--primary.is-disabled span {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
+/* 默认按钮 - 清空 */
+body.dark .url-collector .url-actions-bar .el-button--default,
+html.dark .url-collector .url-actions-bar .el-button--default,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--default {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #e2e8f0 !important;
+  transition: all 0.3s ease !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--default span,
+html.dark .url-collector .url-actions-bar .el-button--default span,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--default span {
+  color: #e2e8f0 !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--default .el-icon,
+html.dark .url-collector .url-actions-bar .el-button--default .el-icon,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--default .el-icon {
+  color: #94a3b8 !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--default:hover,
+html.dark .url-collector .url-actions-bar .el-button--default:hover,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--default:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--default:hover .el-icon,
+html.dark .url-collector .url-actions-bar .el-button--default:hover .el-icon,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--default:hover .el-icon {
+  color: #e2e8f0 !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button--default.is-disabled,
+html.dark .url-collector .url-actions-bar .el-button--default.is-disabled,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button--default.is-disabled {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+/* 文字按钮 - 查看示例 */
+body.dark .url-collector .url-actions-bar .el-button.is-text,
+html.dark .url-collector .url-actions-bar .el-button.is-text,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button.is-text {
+  color: #60a5fa !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button.is-text span,
+html.dark .url-collector .url-actions-bar .el-button.is-text span,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button.is-text span {
+  color: #60a5fa !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button.is-text .el-icon,
+html.dark .url-collector .url-actions-bar .el-button.is-text .el-icon,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button.is-text .el-icon {
+  color: #60a5fa !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button.is-text:hover,
+html.dark .url-collector .url-actions-bar .el-button.is-text:hover,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button.is-text:hover {
+  color: #93c5fd !important;
+  background: rgba(96, 165, 250, 0.1) !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button.is-text:hover span,
+html.dark .url-collector .url-actions-bar .el-button.is-text:hover span,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button.is-text:hover span {
+  color: #93c5fd !important;
+}
+
+body.dark .url-collector .url-actions-bar .el-button.is-text:hover .el-icon,
+html.dark .url-collector .url-actions-bar .el-button.is-text:hover .el-icon,
+[data-theme="dark"] .url-collector .url-actions-bar .el-button.is-text:hover .el-icon {
+  color: #93c5fd !important;
+}
+
+/* ==================== URL示例区域深色主题 ==================== */
+
+body.dark .url-collector .url-examples,
+html.dark .url-collector .url-examples,
+[data-theme="dark"] .url-collector .url-examples {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .url-collector .examples-header,
+html.dark .url-collector .examples-header,
+[data-theme="dark"] .url-collector .examples-header {
+  color: #94a3b8 !important;
+}
+
+body.dark .url-collector .examples-header .el-icon,
+html.dark .url-collector .examples-header .el-icon,
+[data-theme="dark"] .url-collector .examples-header .el-icon {
+  color: #60a5fa !important;
+}
+
+body.dark .url-collector .example-item,
+html.dark .url-collector .example-item,
+[data-theme="dark"] .url-collector .example-item {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .url-collector .example-item:hover,
+html.dark .url-collector .example-item:hover,
+[data-theme="dark"] .url-collector .example-item:hover {
+  background: rgba(99, 102, 241, 0.1) !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+body.dark .url-collector .example-label,
+html.dark .url-collector .example-label,
+[data-theme="dark"] .url-collector .example-label {
+  color: #e2e8f0 !important;
+}
+
+body.dark .url-collector .example-url,
+html.dark .url-collector .example-url,
+[data-theme="dark"] .url-collector .example-url {
+  color: #60a5fa !important;
+}
+
+/* ==================== 已解析URL列表深色主题 ==================== */
+
+body.dark .url-collector .parsed-urls,
+html.dark .url-collector .parsed-urls,
+[data-theme="dark"] .url-collector .parsed-urls {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .url-collector .parsed-header,
+html.dark .url-collector .parsed-header,
+[data-theme="dark"] .url-collector .parsed-header {
+  color: #e2e8f0 !important;
+}
+
+body.dark .url-collector .url-item,
+html.dark .url-collector .url-item,
+[data-theme="dark"] .url-collector .url-item {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .url-collector .url-item:hover,
+html.dark .url-collector .url-item:hover,
+[data-theme="dark"] .url-collector .url-item:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .url-collector .url-item.invalid,
+html.dark .url-collector .url-item.invalid,
+[data-theme="dark"] .url-collector .url-item.invalid {
+  background: rgba(239, 68, 68, 0.1) !important;
+  border-color: rgba(239, 68, 68, 0.2) !important;
+}
+
+body.dark .url-collector .url-text,
+html.dark .url-collector .url-text,
+[data-theme="dark"] .url-collector .url-text {
+  color: #e2e8f0 !important;
+}
+
+/* ==================== 分隔线深色主题优化 ==================== */
+
+body.dark .collection-config .el-divider,
+html.dark .collection-config .el-divider,
+[data-theme="dark"] .collection-config .el-divider {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark .collection-config .el-divider__text,
+html.dark .collection-config .el-divider__text,
+[data-theme="dark"] .collection-config .el-divider__text {
+  background: #1e293b !important;
+  color: #64748b !important;
+}
+
+/* ==================== 高级选项区域深色主题 ==================== */
+
+body.dark .collection-config .advanced-options .el-collapse,
+html.dark .collection-config .advanced-options .el-collapse,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__header,
+html.dark .collection-config .advanced-options .el-collapse-item__header,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__header {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__header:hover,
+html.dark .collection-config .advanced-options .el-collapse-item__header:hover,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__header:hover {
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__wrap,
+html.dark .collection-config .advanced-options .el-collapse-item__wrap,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__wrap {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__content,
+html.dark .collection-config .advanced-options .el-collapse-item__content,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__content {
+  color: #cbd5e1 !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__arrow,
+html.dark .collection-config .advanced-options .el-collapse-item__arrow,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__arrow {
+  color: #94a3b8 !important;
+}
+
+/* ==================== 平台选择器标签深色主题 ==================== */
+
+body.dark .collection-config .el-tag.el-tag--info,
+html.dark .collection-config .el-tag.el-tag--info,
+[data-theme="dark"] .collection-config .el-tag.el-tag--info {
+  background: rgba(99, 102, 241, 0.15) !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+  color: #a5b4fc !important;
+}
+
+body.dark .collection-config .el-tag.el-tag--info .el-tag__close,
+html.dark .collection-config .el-tag.el-tag--info .el-tag__close,
+[data-theme="dark"] .collection-config .el-tag.el-tag--info .el-tag__close {
+  color: #a5b4fc !important;
+}
+
+body.dark .collection-config .el-tag.el-tag--info .el-tag__close:hover,
+html.dark .collection-config .el-tag.el-tag--info .el-tag__close:hover,
+[data-theme="dark"] .collection-config .el-tag.el-tag--info .el-tag__close:hover {
+  background: rgba(99, 102, 241, 0.3) !important;
+  color: #ffffff !important;
+}
+
+
+/* ==================== 精确区域深色主题优化 - 2024-12-13 ==================== */
+/* 
+ * 针对以下三个具体区域的深色主题样式优化：
+ * 1. section.config-section.basic-config - 基础配置区域
+ * 2. url-collection .section-header - URL采集区域标题
+ * 3. url-actions-bar - URL操作按钮栏
+ */
+
+/* ========== 1. 基础配置区域 (basic-config) ========== */
+
+/* 基础配置区域整体背景 */
+body.dark .collection-config .config-section.basic-config,
+html.dark .collection-config .config-section.basic-config,
+[data-theme="dark"] .collection-config .config-section.basic-config {
+  padding: 16px !important;
+  margin: -14px -16px 8px -16px !important;
+  background: rgba(15, 23, 42, 0.4) !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* 基础配置区域标题 */
+body.dark .collection-config .config-section.basic-config .section-header,
+html.dark .collection-config .config-section.basic-config .section-header,
+[data-theme="dark"] .collection-config .config-section.basic-config .section-header {
+  margin-bottom: 16px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid rgba(129, 140, 248, 0.2) !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .config-section.basic-config .section-header span,
+html.dark .collection-config .config-section.basic-config .section-header span,
+[data-theme="dark"] .collection-config .config-section.basic-config .section-header span {
+  color: #f1f5f9 !important;
+  font-weight: 600 !important;
+}
+
+body.dark .collection-config .config-section.basic-config .section-header > .el-icon,
+html.dark .collection-config .config-section.basic-config .section-header > .el-icon,
+[data-theme="dark"] .collection-config .config-section.basic-config .section-header > .el-icon {
+  color: #818cf8 !important;
+}
+
+/* 基础配置区域表单网格 */
+body.dark .collection-config .config-section.basic-config .form-grid-2x2,
+html.dark .collection-config .config-section.basic-config .form-grid-2x2,
+[data-theme="dark"] .collection-config .config-section.basic-config .form-grid-2x2 {
+  gap: 16px 48px !important;
+}
+
+/* 基础配置区域表单标签 */
+body.dark .collection-config .config-section.basic-config .form-label,
+html.dark .collection-config .config-section.basic-config .form-label,
+[data-theme="dark"] .collection-config .config-section.basic-config .form-label {
+  color: #cbd5e1 !important;
+  font-weight: 500 !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-form-item__label,
+html.dark .collection-config .config-section.basic-config .el-form-item__label,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-form-item__label {
+  color: #cbd5e1 !important;
+}
+
+/* 基础配置区域输入框 */
+body.dark .collection-config .config-section.basic-config .el-input__wrapper,
+html.dark .collection-config .config-section.basic-config .el-input__wrapper,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-input__wrapper {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+  transition: all 0.25s ease !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-input__wrapper:hover,
+html.dark .collection-config .config-section.basic-config .el-input__wrapper:hover,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-input__wrapper:hover {
+  border-color: rgba(129, 140, 248, 0.4) !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-input__wrapper.is-focus,
+html.dark .collection-config .config-section.basic-config .el-input__wrapper.is-focus,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-input__wrapper.is-focus {
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+  background: rgba(15, 23, 42, 1) !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-input__inner,
+html.dark .collection-config .config-section.basic-config .el-input__inner,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-input__inner {
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-input__inner::placeholder,
+html.dark .collection-config .config-section.basic-config .el-input__inner::placeholder,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-input__inner::placeholder {
+  color: #64748b !important;
+}
+
+/* 基础配置区域下拉选择框 */
+body.dark .collection-config .config-section.basic-config .el-select .el-input__wrapper,
+html.dark .collection-config .config-section.basic-config .el-select .el-input__wrapper,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-select .el-input__wrapper {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-select .el-input.is-focus .el-input__wrapper,
+html.dark .collection-config .config-section.basic-config .el-select .el-input.is-focus .el-input__wrapper,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-select .el-input.is-focus .el-input__wrapper {
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.15) !important;
+}
+
+body.dark .collection-config .config-section.basic-config .el-select .el-input__suffix,
+html.dark .collection-config .config-section.basic-config .el-select .el-input__suffix,
+[data-theme="dark"] .collection-config .config-section.basic-config .el-select .el-input__suffix {
+  color: #94a3b8 !important;
+}
+
+/* ========== 2. URL采集区域标题 (url-collection .section-header) ========== */
+
+body.dark .collection-config .config-section.url-collection .url-collector .section-header,
+html.dark .collection-config .config-section.url-collection .url-collector .section-header,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .section-header {
+  margin-bottom: 16px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.2) !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .section-header span,
+html.dark .collection-config .config-section.url-collection .url-collector .section-header span,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .section-header span {
+  color: #f1f5f9 !important;
+  font-weight: 600 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .section-header > .el-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .section-header > .el-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .section-header > .el-icon {
+  color: #22d3ee !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .section-header .help-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .section-header .help-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .section-header .help-icon {
+  color: #67e8f9 !important;
+  opacity: 0.7 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .section-header .help-icon:hover,
+html.dark .collection-config .config-section.url-collection .url-collector .section-header .help-icon:hover,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .section-header .help-icon:hover {
+  color: #22d3ee !important;
+  opacity: 1 !important;
+}
+
+/* ========== 3. URL操作按钮栏 (url-actions-bar) ========== */
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar {
+  margin-top: 16px !important;
+  padding: 16px !important;
+  background: rgba(15, 23, 42, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  border-top: none !important;
+}
+
+/* URL操作按钮栏 - 主要按钮（开始采集） */
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
+  border: none !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35) !important;
+  transition: all 0.3s ease !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary span,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary span,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary span {
+  color: #ffffff !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary .el-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary .el-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary .el-icon {
+  color: #ffffff !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary:hover,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary:hover,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary:hover {
+  background: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%) !important;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.45) !important;
+  transform: translateY(-2px) !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary.is-disabled,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary.is-disabled,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary.is-disabled {
+  background: rgba(99, 102, 241, 0.25) !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary.is-disabled span,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary.is-disabled span,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary.is-disabled span {
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* URL操作按钮栏 - 默认按钮（清空） */
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary),
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary),
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #e2e8f0 !important;
+  font-weight: 500 !important;
+  transition: all 0.25s ease !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) span,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) span,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) span {
+  color: #e2e8f0 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) .el-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) .el-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) .el-icon {
+  color: #94a3b8 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover .el-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover .el-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover .el-icon {
+  color: #e2e8f0 !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary).is-disabled,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary).is-disabled,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary).is-disabled {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* URL操作按钮栏 - 文字按钮（查看示例） */
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button {
+  color: #60a5fa !important;
+  font-weight: 500 !important;
+  transition: all 0.25s ease !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button span,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button span,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button span {
+  color: #60a5fa !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button .el-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button .el-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button .el-icon {
+  color: #60a5fa !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover {
+  color: #93c5fd !important;
+  background: rgba(96, 165, 250, 0.1) !important;
+  border-radius: 6px !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover span,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover span,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover span {
+  color: #93c5fd !important;
+}
+
+body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover .el-icon,
+html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover .el-icon,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-right .el-button:hover .el-icon {
+  color: #93c5fd !important;
+}
+
+
+/* ==================== 全面深色主题优化 - 统一间距和样式 ==================== */
+
+/* ========== 统一间距变量 ========== */
+body.dark .collection-config,
+html.dark .collection-config,
+[data-theme="dark"] .collection-config {
+  --section-spacing: 20px;
+  --section-padding: 16px;
+  --section-radius: 8px;
+  --section-bg: rgba(15, 23, 42, 0.4);
+  --section-border: rgba(255, 255, 255, 0.06);
+  --header-border: rgba(129, 140, 248, 0.2);
+  --input-bg: rgba(15, 23, 42, 0.8);
+  --input-border: rgba(255, 255, 255, 0.12);
+  --input-focus-border: #818cf8;
+  --label-color: #cbd5e1;
+  --title-color: #f1f5f9;
+  --icon-color: #818cf8;
+}
+
+/* ========== 卡片内容区域统一间距 ========== */
+body.dark .collection-config .el-card__body,
+html.dark .collection-config .el-card__body,
+[data-theme="dark"] .collection-config .el-card__body {
+  padding: var(--section-spacing) !important;
+}
+
+
+/* ========== URL采集区域整体优化 ========== */
+body.dark .collection-config .config-section.url-collection,
+html.dark .collection-config .config-section.url-collection,
+[data-theme="dark"] .collection-config .config-section.url-collection {
+  padding: var(--section-padding) !important;
+  margin: 0 calc(-1 * var(--section-spacing)) !important;
+  margin-top: 8px !important;
+  background: var(--section-bg) !important;
+  border-radius: var(--section-radius) !important;
+  border: 1px solid var(--section-border) !important;
+}
+
+/* URL采集区域内部间距 */
+body.dark .collection-config .config-section.url-collection .url-collector,
+html.dark .collection-config .config-section.url-collection .url-collector,
+[data-theme="dark"] .collection-config .config-section.url-collection .url-collector {
+  padding: 0 !important;
+}
+
+/* 批量输入提示优化 */
+body.dark .collection-config .url-collector .batch-input-hint,
+html.dark .collection-config .url-collector .batch-input-hint,
+[data-theme="dark"] .collection-config .url-collector .batch-input-hint {
+  background: rgba(34, 211, 238, 0.08) !important;
+  border: 1px solid rgba(34, 211, 238, 0.15) !important;
+  color: #67e8f9 !important;
+  border-radius: 6px !important;
+  padding: 10px 14px !important;
+  margin-bottom: 12px !important;
+}
+
+
+/* ========== URL文本域优化 ========== */
+body.dark .collection-config .url-collector .url-textarea .el-textarea__inner,
+html.dark .collection-config .url-collector .url-textarea .el-textarea__inner,
+[data-theme="dark"] .collection-config .url-collector .url-textarea .el-textarea__inner {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+  color: var(--title-color) !important;
+  border-radius: 8px !important;
+  padding: 12px 14px !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+body.dark .collection-config .url-collector .url-textarea .el-textarea__inner:hover,
+html.dark .collection-config .url-collector .url-textarea .el-textarea__inner:hover,
+[data-theme="dark"] .collection-config .url-collector .url-textarea .el-textarea__inner:hover {
+  border-color: rgba(34, 211, 238, 0.3) !important;
+}
+
+body.dark .collection-config .url-collector .url-textarea .el-textarea__inner:focus,
+html.dark .collection-config .url-collector .url-textarea .el-textarea__inner:focus,
+[data-theme="dark"] .collection-config .url-collector .url-textarea .el-textarea__inner:focus {
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12) !important;
+}
+
+
+/* ========== URL状态栏优化 ========== */
+body.dark .collection-config .url-collector .url-status-bar,
+html.dark .collection-config .url-collector .url-status-bar,
+[data-theme="dark"] .collection-config .url-collector .url-status-bar {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.04) !important;
+  border-radius: 6px !important;
+  padding: 10px 14px !important;
+  margin-top: 10px !important;
+}
+
+/* ========== 高级选项区域优化 ========== */
+body.dark .collection-config .config-section.advanced-options,
+html.dark .collection-config .config-section.advanced-options,
+[data-theme="dark"] .collection-config .config-section.advanced-options {
+  padding: var(--section-padding) !important;
+  margin: 0 calc(-1 * var(--section-spacing)) !important;
+  margin-top: 8px !important;
+  background: var(--section-bg) !important;
+  border-radius: var(--section-radius) !important;
+  border: 1px solid var(--section-border) !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse,
+html.dark .collection-config .advanced-options .el-collapse,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse {
+  border: none !important;
+  background: transparent !important;
+}
+
+
+/* ========== 高级选项折叠面板优化 ========== */
+body.dark .collection-config .advanced-options .el-collapse-item__header,
+html.dark .collection-config .advanced-options .el-collapse-item__header,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__header {
+  background: transparent !important;
+  color: var(--title-color) !important;
+  border: none !important;
+  padding: 12px 0 !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__header:hover,
+html.dark .collection-config .advanced-options .el-collapse-item__header:hover,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__header:hover {
+  color: #ffffff !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__wrap,
+html.dark .collection-config .advanced-options .el-collapse-item__wrap,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__wrap {
+  background: transparent !important;
+  border: none !important;
+}
+
+body.dark .collection-config .advanced-options .el-collapse-item__content,
+html.dark .collection-config .advanced-options .el-collapse-item__content,
+[data-theme="dark"] .collection-config .advanced-options .el-collapse-item__content {
+  padding: 16px 0 8px 0 !important;
+  color: var(--label-color) !important;
+}
+
+
+/* ========== 分隔线统一优化 ========== */
+body.dark .collection-config .el-divider,
+html.dark .collection-config .el-divider,
+[data-theme="dark"] .collection-config .el-divider {
+  margin: var(--section-spacing) 0 !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .collection-config .el-divider--horizontal,
+html.dark .collection-config .el-divider--horizontal,
+[data-theme="dark"] .collection-config .el-divider--horizontal {
+  margin: 16px 0 !important;
+}
+
+body.dark .collection-config .el-divider__text,
+html.dark .collection-config .el-divider__text,
+[data-theme="dark"] .collection-config .el-divider__text {
+  background: #1e293b !important;
+  color: #64748b !important;
+  padding: 0 16px !important;
+  font-size: 12px !important;
+}
+
+/* ========== 所有输入框统一样式 ========== */
+body.dark .collection-config .el-input__wrapper,
+html.dark .collection-config .el-input__wrapper,
+[data-theme="dark"] .collection-config .el-input__wrapper {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 6px !important;
+  transition: all 0.25s ease !important;
+}
+
+
+/* ========== 输入框悬停和聚焦状态 ========== */
+body.dark .collection-config .el-input__wrapper:hover,
+html.dark .collection-config .el-input__wrapper:hover,
+[data-theme="dark"] .collection-config .el-input__wrapper:hover {
+  border-color: rgba(129, 140, 248, 0.35) !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+}
+
+body.dark .collection-config .el-input__wrapper.is-focus,
+html.dark .collection-config .el-input__wrapper.is-focus,
+[data-theme="dark"] .collection-config .el-input__wrapper.is-focus {
+  border-color: var(--input-focus-border) !important;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12), 0 2px 4px rgba(0, 0, 0, 0.08) !important;
+  background: rgba(15, 23, 42, 1) !important;
+}
+
+body.dark .collection-config .el-input__inner,
+html.dark .collection-config .el-input__inner,
+[data-theme="dark"] .collection-config .el-input__inner {
+  color: var(--title-color) !important;
+  font-size: 14px !important;
+}
+
+body.dark .collection-config .el-input__inner::placeholder,
+html.dark .collection-config .el-input__inner::placeholder,
+[data-theme="dark"] .collection-config .el-input__inner::placeholder {
+  color: #64748b !important;
+}
+
+
+/* ========== 下拉选择框统一样式 ========== */
+body.dark .collection-config .el-select .el-input__wrapper,
+html.dark .collection-config .el-select .el-input__wrapper,
+[data-theme="dark"] .collection-config .el-select .el-input__wrapper {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+}
+
+body.dark .collection-config .el-select .el-input.is-focus .el-input__wrapper,
+html.dark .collection-config .el-select .el-input.is-focus .el-input__wrapper,
+[data-theme="dark"] .collection-config .el-select .el-input.is-focus .el-input__wrapper {
+  border-color: var(--input-focus-border) !important;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12) !important;
+}
+
+body.dark .collection-config .el-select .el-input__suffix,
+html.dark .collection-config .el-select .el-input__suffix,
+[data-theme="dark"] .collection-config .el-select .el-input__suffix {
+  color: #94a3b8 !important;
+}
+
+body.dark .collection-config .el-select .el-select__caret,
+html.dark .collection-config .el-select .el-select__caret,
+[data-theme="dark"] .collection-config .el-select .el-select__caret {
+  color: #94a3b8 !important;
+}
+
+
+/* ========== 表单标签统一样式 ========== */
+body.dark .collection-config .el-form-item__label,
+html.dark .collection-config .el-form-item__label,
+[data-theme="dark"] .collection-config .el-form-item__label {
+  color: var(--label-color) !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+  padding-bottom: 6px !important;
+}
+
+body.dark .collection-config .form-label,
+html.dark .collection-config .form-label,
+[data-theme="dark"] .collection-config .form-label {
+  color: var(--label-color) !important;
+  font-weight: 500 !important;
+  font-size: 13px !important;
+}
+
+/* ========== 区块标题统一样式 ========== */
+body.dark .collection-config .section-header,
+html.dark .collection-config .section-header,
+[data-theme="dark"] .collection-config .section-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-bottom: 16px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid var(--header-border) !important;
+  color: var(--title-color) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+
+/* ========== 区块标题图标样式 ========== */
+body.dark .collection-config .section-header > .el-icon,
+html.dark .collection-config .section-header > .el-icon,
+[data-theme="dark"] .collection-config .section-header > .el-icon {
+  color: var(--icon-color) !important;
+  font-size: 16px !important;
+}
+
+body.dark .collection-config .section-header span,
+html.dark .collection-config .section-header span,
+[data-theme="dark"] .collection-config .section-header span {
+  color: var(--title-color) !important;
+}
+
+/* URL采集区域标题使用青色 */
+body.dark .collection-config .url-collection .section-header,
+html.dark .collection-config .url-collection .section-header,
+[data-theme="dark"] .collection-config .url-collection .section-header {
+  border-bottom-color: rgba(34, 211, 238, 0.2) !important;
+}
+
+body.dark .collection-config .url-collection .section-header > .el-icon,
+html.dark .collection-config .url-collection .section-header > .el-icon,
+[data-theme="dark"] .collection-config .url-collection .section-header > .el-icon {
+  color: #22d3ee !important;
+}
+
+/* 高级选项区域标题使用橙色 */
+body.dark .collection-config .advanced-options .section-header,
+html.dark .collection-config .advanced-options .section-header,
+[data-theme="dark"] .collection-config .advanced-options .section-header {
+  border-bottom-color: rgba(251, 146, 60, 0.2) !important;
+}
+
+
+/* ========== 帮助图标统一样式 ========== */
+body.dark .collection-config .help-icon,
+html.dark .collection-config .help-icon,
+[data-theme="dark"] .collection-config .help-icon {
+  color: #64748b !important;
+  font-size: 14px !important;
+  cursor: help !important;
+  transition: all 0.25s ease !important;
+  opacity: 0.7 !important;
+}
+
+body.dark .collection-config .help-icon:hover,
+html.dark .collection-config .help-icon:hover,
+[data-theme="dark"] .collection-config .help-icon:hover {
+  color: #60a5fa !important;
+  opacity: 1 !important;
+}
+
+/* ========== 采集历史卡片优化 ========== */
+body.dark .collection-history.modern-card,
+html.dark .collection-history.modern-card,
+[data-theme="dark"] .collection-history.modern-card {
+  background: #1e293b !important;
+  border: 1px solid #334155 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+body.dark .collection-history .el-card__body,
+html.dark .collection-history .el-card__body,
+[data-theme="dark"] .collection-history .el-card__body {
+  background: #1e293b !important;
+  padding: var(--section-spacing, 20px) !important;
+}
+
+
+/* ========== 采集历史表格优化 ========== */
+body.dark .collection-history .el-table,
+html.dark .collection-history .el-table,
+[data-theme="dark"] .collection-history .el-table {
+  --el-table-bg-color: transparent !important;
+  --el-table-tr-bg-color: transparent !important;
+  --el-table-header-bg-color: rgba(15, 23, 42, 0.6) !important;
+  --el-table-row-hover-bg-color: rgba(99, 102, 241, 0.08) !important;
+  --el-table-border-color: rgba(255, 255, 255, 0.06) !important;
+  --el-table-text-color: #e2e8f0 !important;
+}
+
+body.dark .collection-history .el-table th.el-table__cell,
+html.dark .collection-history .el-table th.el-table__cell,
+[data-theme="dark"] .collection-history .el-table th.el-table__cell {
+  background: rgba(15, 23, 42, 0.6) !important;
+  color: #f1f5f9 !important;
+  font-weight: 600 !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+body.dark .collection-history .el-table td.el-table__cell,
+html.dark .collection-history .el-table td.el-table__cell,
+[data-theme="dark"] .collection-history .el-table td.el-table__cell {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+
+/* ========== 表格操作按钮优化 ========== */
+body.dark .collection-history .el-table .el-button--text,
+html.dark .collection-history .el-table .el-button--text,
+[data-theme="dark"] .collection-history .el-table .el-button--text {
+  color: #60a5fa !important;
+}
+
+body.dark .collection-history .el-table .el-button--text:hover,
+html.dark .collection-history .el-table .el-button--text:hover,
+[data-theme="dark"] .collection-history .el-table .el-button--text:hover {
+  color: #93c5fd !important;
+}
+
+body.dark .collection-history .el-table .el-button--danger.is-text,
+html.dark .collection-history .el-table .el-button--danger.is-text,
+[data-theme="dark"] .collection-history .el-table .el-button--danger.is-text {
+  color: #f87171 !important;
+}
+
+body.dark .collection-history .el-table .el-button--danger.is-text:hover,
+html.dark .collection-history .el-table .el-button--danger.is-text:hover,
+[data-theme="dark"] .collection-history .el-table .el-button--danger.is-text:hover {
+  color: #fca5a5 !important;
+}
+
+/* ========== 空状态优化 ========== */
+body.dark .collection-history .el-empty__description,
+html.dark .collection-history .el-empty__description,
+[data-theme="dark"] .collection-history .el-empty__description {
+  color: #94a3b8 !important;
+}
+
+
+/* ========== 平台选择器标签优化 ========== */
+body.dark .collection-config .el-tag,
+html.dark .collection-config .el-tag,
+[data-theme="dark"] .collection-config .el-tag {
+  background: rgba(99, 102, 241, 0.12) !important;
+  border: 1px solid rgba(99, 102, 241, 0.25) !important;
+  color: #a5b4fc !important;
+  border-radius: 6px !important;
+}
+
+body.dark .collection-config .el-tag .el-tag__close,
+html.dark .collection-config .el-tag .el-tag__close,
+[data-theme="dark"] .collection-config .el-tag .el-tag__close {
+  color: #a5b4fc !important;
+}
+
+body.dark .collection-config .el-tag .el-tag__close:hover,
+html.dark .collection-config .el-tag .el-tag__close:hover,
+[data-theme="dark"] .collection-config .el-tag .el-tag__close:hover {
+  background: rgba(99, 102, 241, 0.3) !important;
+  color: #ffffff !important;
+}
+
+/* ========== 数字输入框优化 ========== */
+body.dark .collection-config input[type="number"],
+html.dark .collection-config input[type="number"],
+[data-theme="dark"] .collection-config input[type="number"] {
+  -moz-appearance: textfield !important;
+}
+
+body.dark .collection-config input[type="number"]::-webkit-outer-spin-button,
+body.dark .collection-config input[type="number"]::-webkit-inner-spin-button,
+html.dark .collection-config input[type="number"]::-webkit-outer-spin-button,
+html.dark .collection-config input[type="number"]::-webkit-inner-spin-button,
+[data-theme="dark"] .collection-config input[type="number"]::-webkit-outer-spin-button,
+[data-theme="dark"] .collection-config input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+}
+
+
+/* ========== 日期选择器优化 ========== */
+body.dark .collection-config .el-date-editor .el-input__wrapper,
+html.dark .collection-config .el-date-editor .el-input__wrapper,
+[data-theme="dark"] .collection-config .el-date-editor .el-input__wrapper {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--input-border) !important;
+}
+
+body.dark .collection-config .el-date-editor .el-input__inner,
+html.dark .collection-config .el-date-editor .el-input__inner,
+[data-theme="dark"] .collection-config .el-date-editor .el-input__inner {
+  color: var(--title-color) !important;
+}
+
+body.dark .collection-config .el-date-editor .el-input__prefix,
+html.dark .collection-config .el-date-editor .el-input__prefix,
+[data-theme="dark"] .collection-config .el-date-editor .el-input__prefix {
+  color: #94a3b8 !important;
+}
+
+/* ========== 开关组件优化 ========== */
+body.dark .collection-config .el-switch__core,
+html.dark .collection-config .el-switch__core,
+[data-theme="dark"] .collection-config .el-switch__core {
+  background: #475569 !important;
+  border-color: #475569 !important;
+}
+
+body.dark .collection-config .el-switch.is-checked .el-switch__core,
+html.dark .collection-config .el-switch.is-checked .el-switch__core,
+[data-theme="dark"] .collection-config .el-switch.is-checked .el-switch__core {
+  background: #6366f1 !important;
+  border-color: #6366f1 !important;
+}
+
+
+/* ========== 复选框优化 ========== */
+body.dark .collection-config .el-checkbox__inner,
+html.dark .collection-config .el-checkbox__inner,
+[data-theme="dark"] .collection-config .el-checkbox__inner {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.dark .collection-config .el-checkbox.is-checked .el-checkbox__inner,
+html.dark .collection-config .el-checkbox.is-checked .el-checkbox__inner,
+[data-theme="dark"] .collection-config .el-checkbox.is-checked .el-checkbox__inner {
+  background: #6366f1 !important;
+  border-color: #6366f1 !important;
+}
+
+body.dark .collection-config .el-checkbox__label,
+html.dark .collection-config .el-checkbox__label,
+[data-theme="dark"] .collection-config .el-checkbox__label {
+  color: var(--label-color) !important;
+}
+
+/* ========== 单选框优化 ========== */
+body.dark .collection-config .el-radio__inner,
+html.dark .collection-config .el-radio__inner,
+[data-theme="dark"] .collection-config .el-radio__inner {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+body.dark .collection-config .el-radio.is-checked .el-radio__inner,
+html.dark .collection-config .el-radio.is-checked .el-radio__inner,
+[data-theme="dark"] .collection-config .el-radio.is-checked .el-radio__inner {
+  background: #6366f1 !important;
+  border-color: #6366f1 !important;
+}
+
+body.dark .collection-config .el-radio__label,
+html.dark .collection-config .el-radio__label,
+[data-theme="dark"] .collection-config .el-radio__label {
+  color: var(--label-color) !important;
+}
+
+
+/* ========== 提示信息优化 ========== */
+body.dark .collection-config .el-form-item__error,
+html.dark .collection-config .el-form-item__error,
+[data-theme="dark"] .collection-config .el-form-item__error {
+  color: #f87171 !important;
+}
+
+body.dark .collection-config .form-hint,
+html.dark .collection-config .form-hint,
+[data-theme="dark"] .collection-config .form-hint {
+  color: #64748b !important;
+  font-size: 12px !important;
+}
+
+/* ========== 加载状态优化 ========== */
+body.dark .collection-config .el-loading-mask,
+html.dark .collection-config .el-loading-mask,
+[data-theme="dark"] .collection-config .el-loading-mask {
+  background: rgba(15, 23, 42, 0.85) !important;
+}
+
+body.dark .collection-config .el-loading-text,
+html.dark .collection-config .el-loading-text,
+[data-theme="dark"] .collection-config .el-loading-text {
+  color: #e2e8f0 !important;
+}
+
+body.dark .collection-config .el-loading-spinner .circular,
+html.dark .collection-config .el-loading-spinner .circular,
+[data-theme="dark"] .collection-config .el-loading-spinner .circular {
+  stroke: #818cf8 !important;
+}

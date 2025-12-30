@@ -1,0 +1,2378 @@
+/**
+ * Page Header Component Styles - Unified
+ * 
+ * Merged from:
+ * - unified-page-headers.css
+ * - page-header-compact.css
+ * - page-header-responsive.css
+ * - page-header-dark-theme.css
+ * - page-header-stats-unified.css
+ * - data-collection-api-header-optimization.css
+ * 
+ * Key classes:
+ * - .page-header, .page-header-compact (header containers)
+ * - .header-title, .header-title-compact (page titles)
+ * - .header-subtitle, .header-subtitle-compact (descriptions)
+ * - .header-stats, .header-stats-compact (statistics containers)
+ * - .stat-card, .stat-card-compact (individual stat cards)
+ * 
+ * Requirements: 4.2, 5.2, 11.2
+ */
+
+/* ===== CSS Variables - Design Tokens ===== */
+:root {
+  /* Page top spacing - 统一页面顶部间距 */
+  --page-top-spacing: 16px;
+  
+  /* Compact header specific variables - 紧凑优化尺寸 */
+  --header-compact-padding-y: 14px;
+  --header-compact-padding-x: 16px;
+  --header-compact-min-height: 80px;
+  --header-compact-max-height: 100px;
+  --header-compact-border-radius: 12px;
+  
+  /* Title styles - 紧凑 */
+  --header-title-size: 22px;
+  --header-title-icon-size: 22px;
+  --header-title-margin-bottom: 4px;
+  --header-title-line-height: 1.2;
+  
+  /* Subtitle styles - 紧凑 */
+  --header-subtitle-size: 14px;
+  --header-subtitle-line-height: 1.3;
+  --header-subtitle-opacity: 0.9;
+  
+  /* Stat card styles - 统一尺寸 (Requirements 2.2) */
+  --header-stat-card-padding: 14px 18px;
+  --header-stat-card-gap: 12px;
+  --header-stat-card-min-width: 100px;
+  --header-stat-icon-size: 36px;
+  --header-stat-value-size: 18px;
+  --header-stat-label-size: 12px;
+  
+  /* Spacing - 紧凑 */
+  --header-content-gap: 20px;
+  --header-icon-gap: 8px;
+}
+
+/* ===== Base Container Styles ===== */
+.page-header-container {
+  width: 100%;
+  margin-bottom: 10px;
+  margin-top: var(--page-top-spacing, 16px);
+  position: relative;
+}
+
+/* Standard page header */
+.page-header,
+.settings-page-header {
+  position: relative;
+  margin-bottom: 10px;
+  margin-top: var(--page-top-spacing, 16px);
+  border-radius: 10px;
+  overflow: visible;
+  min-height: 72px !important;
+  box-shadow: 0 3px 12px rgba(102, 126, 234, 0.2);
+  animation: none !important;
+  transition: none !important;
+  display: flex;
+  align-items: center;
+}
+
+/* Compact page header - Requirements 2.1: border-radius 12px, gradient background */
+.page-header-compact {
+  position: relative;
+  margin-bottom: 10px;
+  margin-top: var(--page-top-spacing, 16px);
+  border-radius: var(--header-compact-border-radius, 12px);
+  overflow: visible;
+  min-height: var(--header-compact-min-height);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  transition: box-shadow 0.25s ease;
+  display: flex;
+  align-items: center;
+}
+
+.page-header-compact:hover {
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2);
+}
+
+/* ===== Background Decoration Layer - Requirements 2.3 ===== */
+.header-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: var(--header-compact-border-radius, 12px);
+  z-index: 0;
+}
+
+.header-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  opacity: 0.1;
+  will-change: transform, opacity;
+}
+
+.header-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  opacity: 0.05;
+  background-image: 
+    repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      rgba(255, 255, 255, 0.03) 10px,
+      rgba(255, 255, 255, 0.03) 20px
+    );
+  will-change: transform, opacity;
+}
+
+.page-header-compact .header-pattern {
+  background-image: 
+    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+  opacity: 0.6;
+}
+
+/* ===== Content Area ===== */
+.page-header-content,
+.header-content,
+.header-content-compact,
+.settings-header-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  animation: headerFadeIn 0.4s ease-out;
+  overflow: hidden;
+  will-change: opacity, transform;
+}
+
+.header-content-compact {
+  padding: var(--header-compact-padding-y) var(--header-compact-padding-x);
+  gap: var(--header-content-gap);
+  min-height: 100%;
+}
+
+/* Light theme background */
+.page-header-content {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+}
+
+/* Text area */
+.header-text,
+.header-text-compact,
+.settings-header-text {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-left: 16px; /* 向右移动标题区域 */
+}
+
+.header-text-compact {
+  min-width: 0;
+  margin-left: 16px; /* 向右移动标题区域 */
+}
+
+/* ===== Title Styles ===== */
+.header-title,
+.header-title-compact,
+.settings-header-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 2px 0;
+  line-height: 1.2;
+  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
+  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  transition: color 300ms ease, text-shadow 300ms ease;
+  will-change: transform, opacity;
+  animation: titleSlideIn 0.5s ease-out 0.1s both;
+}
+
+.header-title-compact {
+  font-size: var(--header-title-size);
+  margin-bottom: var(--header-title-margin-bottom);
+  display: flex;
+  align-items: center;
+  gap: var(--header-icon-gap);
+  line-height: var(--header-title-line-height);
+  margin-top: 0;
+  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
+  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  transition: color 300ms ease, text-shadow 300ms ease;
+}
+
+.page-header-content .header-title,
+.page-header-content .header-subtitle,
+.page-header-content .header-icon {
+  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
+}
+
+.page-header-content .header-subtitle {
+  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
+}
+
+.page-header-content .header-icon {
+  color: var(--header-icon-color, rgba(255, 255, 255, 0.95));
+}
+
+.page-header-content .header-title {
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Title icon */
+.title-icon,
+.title-icon-compact,
+.settings-title-icon {
+  margin-right: 6px;
+  vertical-align: middle;
+  font-size: 18px;
+  color: var(--header-icon-color, rgba(255, 255, 255, 0.95));
+  transition: color 300ms ease;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  animation: iconBounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.1s both;
+}
+
+.title-icon-compact {
+  margin-right: 6px;
+  font-size: var(--header-title-icon-size);
+  flex-shrink: 0;
+  color: var(--header-icon-color, rgba(255, 255, 255, 0.95));
+  transition: color 300ms ease;
+}
+
+/* ===== Subtitle Styles ===== */
+.header-subtitle,
+.header-subtitle-compact,
+.settings-header-subtitle {
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.3;
+  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
+  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  transition: color 300ms ease, text-shadow 300ms ease;
+  will-change: transform, opacity;
+  animation: subtitleFadeIn 0.5s ease-out 0.15s both;
+}
+
+.header-subtitle-compact {
+  font-size: var(--header-subtitle-size);
+  line-height: var(--header-subtitle-line-height);
+  max-width: 500px;
+  opacity: var(--header-subtitle-opacity);
+  margin-top: 0;
+  margin-bottom: 0;
+  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
+  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  transition: color 300ms ease, text-shadow 300ms ease;
+}
+
+.page-header-content .header-subtitle {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* ===== Layout Structure ===== */
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  margin-left: 12px; /* 向右移动标题文字和图标 */
+}
+
+.header-icon {
+  font-size: 32px;
+  line-height: 1;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  will-change: transform, opacity;
+  animation: iconBounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.1s both;
+}
+
+.header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ===== Statistics Area ===== */
+.header-stats,
+.header-stats-compact,
+.settings-header-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  will-change: transform, opacity;
+  animation: statsSlideIn 0.5s ease-out 0.2s both;
+  margin-right: 16px; /* 向右移动统计区域 */
+}
+
+.header-stats-compact {
+  gap: var(--header-stat-card-gap);
+  flex-shrink: 0;
+  align-items: center;
+  height: 100%;
+}
+
+/* ===== Stat Cards ===== */
+.stat-card,
+.stat-card-compact,
+.settings-stat-card {
+  background: rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border-radius: 10px !important;
+  padding: var(--header-stat-card-padding) !important;
+  max-width: 160px !important;
+  min-width: var(--header-stat-card-min-width) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  text-align: center !important;
+  transition: all 0.25s ease !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
+  cursor: pointer;
+}
+
+.stat-card-compact {
+  padding: var(--header-stat-card-padding);
+  min-width: var(--header-stat-card-min-width);
+  gap: 10px;
+  border-radius: 10px;
+}
+
+.stat-card:hover,
+.stat-card-compact:hover,
+.settings-stat-card:hover {
+  background: rgba(255, 255, 255, 0.25) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12) !important;
+}
+
+.stat-card-compact:hover .stat-icon {
+  transform: scale(1.05);
+}
+
+/* ===== Stat Icon Styles - Requirements 2.2: icon size 36px ===== */
+.stat-icon,
+.settings-stat-icon {
+  width: var(--header-stat-icon-size, 36px) !important;
+  height: var(--header-stat-icon-size, 36px) !important;
+  min-width: var(--header-stat-icon-size, 36px) !important;
+  min-height: var(--header-stat-icon-size, 36px) !important;
+  max-width: var(--header-stat-icon-size, 36px) !important;
+  max-height: var(--header-stat-icon-size, 36px) !important;
+  border-radius: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 18px !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  transition: transform 0.25s ease;
+}
+
+/* Stat card compact icon - Requirements 2.2: icon size 36px */
+.stat-card-compact .stat-icon,
+.page-header-compact .stat-card .stat-icon,
+.page-header-compact .stat-card-compact .stat-icon {
+  width: var(--header-stat-icon-size, 36px);
+  height: var(--header-stat-icon-size, 36px);
+  min-width: var(--header-stat-icon-size, 36px);
+  min-height: var(--header-stat-icon-size, 36px);
+  max-width: var(--header-stat-icon-size, 36px);
+  max-height: var(--header-stat-icon-size, 36px);
+  font-size: 18px;
+  border-radius: 8px;
+}
+
+/* Icon color variants */
+.stat-icon.success,
+.settings-stat-icon.success {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.25);
+}
+
+.stat-icon.warning,
+.settings-stat-icon.warning {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.25);
+}
+
+.stat-icon.primary,
+.settings-stat-icon.primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
+}
+
+.stat-icon.info,
+.settings-stat-icon.info {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 6px rgba(6, 182, 212, 0.25);
+}
+
+/* ===== Stat Content ===== */
+.stat-content {
+  flex: 1;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* Stat value - Requirements 2.2: value font-size 18px, Requirements 3.1, 3.2, 4.2 */
+.stat-value,
+.settings-stat-value {
+  font-size: var(--header-stat-value-size, 18px) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  color: var(--stat-value-color, white) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+  transition: color 300ms ease, text-shadow 300ms ease !important;
+}
+
+.stat-card-compact .stat-value,
+.page-header-compact .stat-card .stat-value,
+.page-header-compact .stat-card-compact .stat-value {
+  font-size: var(--header-stat-value-size, 18px);
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--stat-value-color, white);
+  transition: color 300ms ease, text-shadow 300ms ease;
+}
+
+/* Stat label - Requirements 2.2: label font-size 12px, Requirements 3.1, 3.2, 4.2 */
+.stat-label,
+.settings-stat-label {
+  font-size: var(--header-stat-label-size, 12px) !important;
+  line-height: 1.3 !important;
+  margin: 0 !important;
+  color: var(--stat-label-color, rgba(255, 255, 255, 0.9)) !important;
+  font-weight: 500 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+  transition: color 300ms ease, text-shadow 300ms ease !important;
+}
+
+.stat-card-compact .stat-label,
+.page-header-compact .stat-card .stat-label,
+.page-header-compact .stat-card-compact .stat-label {
+  font-size: var(--header-stat-label-size, 12px);
+  color: var(--stat-label-color, rgba(255, 255, 255, 0.85));
+  font-weight: 500;
+  transition: color 300ms ease, text-shadow 300ms ease;
+}
+
+/* ===== Dark Theme Styles ===== */
+.dark .page-header-content,
+[data-theme="dark"] .page-header-content,
+html.dark .page-header-content {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15) !important;
+}
+
+/* Dark theme header - Requirements 2.4: purple gradient */
+html.dark .page-header,
+html.dark .page-header-compact,
+.dark .page-header,
+.dark .page-header-compact,
+[data-theme="dark"] .page-header,
+[data-theme="dark"] .page-header-compact {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  border-radius: var(--header-compact-border-radius, 12px);
+}
+
+html.dark .page-header:hover,
+html.dark .page-header-compact:hover,
+.dark .page-header:hover,
+.dark .page-header-compact:hover,
+[data-theme="dark"] .page-header:hover,
+[data-theme="dark"] .page-header-compact:hover {
+  box-shadow: 0 8px 32px rgba(109, 40, 217, 0.4);
+}
+
+/* Dark theme text colors - Now handled by CSS variables in dark.css
+ * The --header-title-color, --header-subtitle-color, --header-icon-color
+ * variables are defined in themes/dark.css and automatically apply
+ * when the dark theme is active. No need for redundant overrides here.
+ * Requirements: 4.2, 4.3 - Use CSS variables for maintainability
+ */
+
+/* Dark theme stat cards - Requirements 2.4: semi-transparent black backgrounds */
+.dark .stat-card,
+.dark .stat-card-compact,
+.dark .settings-stat-card,
+html.dark .stat-card,
+html.dark .stat-card-compact,
+html.dark .settings-stat-card,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .stat-card-compact,
+[data-theme="dark"] .settings-stat-card,
+body.dark .stat-card,
+body.dark .stat-card-compact,
+.dark .page-header .stat-card,
+.dark .page-header .stat-card-compact,
+.dark .page-header-compact .stat-card,
+.dark .page-header-compact .stat-card-compact,
+html.dark .page-header .stat-card,
+html.dark .page-header .stat-card-compact,
+html.dark .page-header-compact .stat-card,
+html.dark .page-header-compact .stat-card-compact {
+  background: rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+.dark .stat-card:hover,
+.dark .stat-card-compact:hover,
+.dark .settings-stat-card:hover,
+html.dark .stat-card:hover,
+html.dark .stat-card-compact:hover,
+html.dark .settings-stat-card:hover,
+[data-theme="dark"] .stat-card:hover,
+[data-theme="dark"] .stat-card-compact:hover,
+[data-theme="dark"] .settings-stat-card:hover,
+body.dark .stat-card:hover,
+body.dark .stat-card-compact:hover,
+.dark .page-header .stat-card:hover,
+.dark .page-header .stat-card-compact:hover,
+.dark .page-header-compact .stat-card:hover,
+.dark .page-header-compact .stat-card-compact:hover,
+html.dark .page-header .stat-card:hover,
+html.dark .page-header .stat-card-compact:hover,
+html.dark .page-header-compact .stat-card:hover,
+html.dark .page-header-compact .stat-card-compact:hover {
+  background: rgba(0, 0, 0, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+  transform: translateY(-2px) !important;
+}
+
+/* Dark theme stat card icons - 让图标更加凸显 */
+.dark .stat-card .stat-icon,
+.dark .stat-card-compact .stat-icon,
+.dark .settings-stat-card .stat-icon,
+html.dark .stat-card .stat-icon,
+html.dark .stat-card-compact .stat-icon,
+html.dark .settings-stat-card .stat-icon,
+[data-theme="dark"] .stat-card .stat-icon,
+[data-theme="dark"] .stat-card-compact .stat-icon,
+[data-theme="dark"] .settings-stat-card .stat-icon,
+body.dark .stat-card .stat-icon,
+body.dark .stat-card-compact .stat-icon,
+.dark .page-header .stat-card .stat-icon,
+.dark .page-header .stat-card-compact .stat-icon,
+.dark .page-header-compact .stat-card .stat-icon,
+.dark .page-header-compact .stat-card-compact .stat-icon,
+html.dark .page-header .stat-card .stat-icon,
+html.dark .page-header .stat-card-compact .stat-icon,
+html.dark .page-header-compact .stat-card .stat-icon,
+html.dark .page-header-compact .stat-card-compact .stat-icon {
+  filter: brightness(1.3) contrast(1.2) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
+  opacity: 0.95 !important;
+  transition: all 0.3s ease !important;
+}
+
+.dark .stat-card:hover .stat-icon,
+.dark .stat-card-compact:hover .stat-icon,
+.dark .settings-stat-card:hover .stat-icon,
+html.dark .stat-card:hover .stat-icon,
+html.dark .stat-card-compact:hover .stat-icon,
+html.dark .settings-stat-card:hover .stat-icon,
+[data-theme="dark"] .stat-card:hover .stat-icon,
+[data-theme="dark"] .stat-card-compact:hover .stat-icon,
+[data-theme="dark"] .settings-stat-card:hover .stat-icon,
+body.dark .stat-card:hover .stat-icon,
+body.dark .stat-card-compact:hover .stat-icon,
+.dark .page-header .stat-card:hover .stat-icon,
+.dark .page-header .stat-card-compact:hover .stat-icon,
+.dark .page-header-compact .stat-card:hover .stat-icon,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+html.dark .page-header .stat-card:hover .stat-icon,
+html.dark .page-header .stat-card-compact:hover .stat-icon,
+html.dark .page-header-compact .stat-card:hover .stat-icon,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon {
+  filter: brightness(1.5) contrast(1.3) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4)) !important;
+  opacity: 1 !important;
+  transform: scale(1.05) !important;
+}
+
+/* Dark theme stat values and labels - Requirements 3.3, 3.4, 4.2 */
+.dark .stat-value,
+.dark .settings-stat-value,
+html.dark .stat-value,
+html.dark .settings-stat-value,
+[data-theme="dark"] .stat-value,
+[data-theme="dark"] .settings-stat-value,
+.dark .stat-card-compact .stat-value,
+html.dark .stat-card-compact .stat-value,
+[data-theme="dark"] .stat-card-compact .stat-value,
+body.dark .stat-card-compact .stat-value,
+.dark .stat-card-compact .stat-number,
+html.dark .stat-card-compact .stat-number,
+[data-theme="dark"] .stat-card-compact .stat-number,
+body.dark .stat-card-compact .stat-number {
+  color: var(--stat-value-color, rgba(248, 250, 252, 0.95)) !important;
+  font-weight: 700 !important;
+  text-shadow: var(--header-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.2)) !important;
+  font-size: var(--header-stat-value-size) !important;
+  line-height: 1.2 !important;
+  transition: color 300ms ease, text-shadow 300ms ease !important;
+}
+
+.dark .stat-label,
+.dark .settings-stat-label,
+html.dark .stat-label,
+html.dark .settings-stat-label,
+[data-theme="dark"] .stat-label,
+[data-theme="dark"] .settings-stat-label,
+.dark .stat-card-compact .stat-label,
+html.dark .stat-card-compact .stat-label,
+[data-theme="dark"] .stat-card-compact .stat-label,
+body.dark .stat-card-compact .stat-label,
+.dark .page-header-compact .stat-card-compact .stat-label,
+html.dark .page-header-compact .stat-card-compact .stat-label {
+  color: var(--stat-label-color, rgba(226, 232, 240, 0.85)) !important;
+  font-weight: 500 !important;
+  text-shadow: var(--header-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.2)) !important;
+  font-size: var(--header-stat-label-size) !important;
+  line-height: 1.3 !important;
+  transition: color 300ms ease, text-shadow 300ms ease !important;
+}
+
+/* Dark theme stat icons */
+.dark .stat-card-compact .stat-icon,
+html.dark .stat-card-compact .stat-icon,
+[data-theme="dark"] .stat-card-compact .stat-icon,
+body.dark .stat-card-compact .stat-icon {
+  width: var(--header-stat-icon-size) !important;
+  height: var(--header-stat-icon-size) !important;
+  flex-shrink: 0;
+}
+
+/* Dark theme background decorations */
+html.dark .header-gradient {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%);
+}
+
+html.dark .header-pattern {
+  background-image: 
+    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.06) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.06) 0%, transparent 50%);
+  opacity: 0.8;
+}
+
+/* Dark theme icon colors - Now handled by CSS variables in dark.css
+ * The --header-icon-color variable is defined in themes/dark.css
+ * Requirements: 4.2, 4.3 - Use CSS variables for maintainability
+ */
+html.dark .title-icon,
+html.dark .title-icon-compact {
+  color: var(--header-icon-color, rgba(248, 250, 252, 0.95));
+  filter: drop-shadow(0 2px 4px var(--color-shadow-base));
+}
+
+html.dark .stat-icon.success {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.4);
+}
+
+html.dark .stat-icon.warning {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.4);
+}
+
+html.dark .stat-icon.primary {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+}
+
+html.dark .stat-icon.info {
+  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.4);
+}
+
+/* ===== Button Styles ===== */
+.header-actions .el-button,
+.header-actions button {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 300ms ease;
+}
+
+.header-actions .el-button--primary {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: var(--color-white);
+}
+
+.header-actions .el-button--primary:hover {
+  background: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: translateY(-1px);
+}
+
+.header-actions .el-button:not(.el-button--primary) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--color-white);
+}
+
+.header-actions .el-button:not(.el-button--primary):hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* ===== Dark Theme Header Button Styles - Requirements 2.1, 2.2, 2.3, 2.4, 3.2, 3.3, 3.4 ===== */
+
+/* Dark theme header buttons - base styles */
+html.dark .header-actions .el-button,
+html.dark .header-actions button,
+html.dark .page-header-content .el-button,
+html.dark .page-header .header-actions .el-button,
+html.dark .page-header-compact .header-actions .el-button,
+[data-theme="dark"] .header-actions .el-button,
+[data-theme="dark"] .header-actions button,
+[data-theme="dark"] .page-header-content .el-button,
+[data-theme="dark"] .page-header .header-actions .el-button,
+[data-theme="dark"] .page-header-compact .header-actions .el-button,
+.dark .header-actions .el-button,
+.dark .header-actions button,
+.dark .page-header-content .el-button,
+.dark .page-header .header-actions .el-button,
+.dark .page-header-compact .header-actions .el-button {
+  /* Requirements 2.1: semi-transparent white background */
+  background: var(--header-button-bg, rgba(255, 255, 255, 0.15)) !important;
+  /* Requirements 2.4: subtle border */
+  border: 1px solid var(--header-button-border, rgba(255, 255, 255, 0.2)) !important;
+  /* Requirements 2.2: white text color for optimal contrast */
+  color: var(--header-button-text, #ffffff) !important;
+  /* Requirements 3.3: smooth transition effects (300ms ease) */
+  transition: all 300ms ease !important;
+  /* Requirements 3.2: box-shadow for depth perception */
+  box-shadow: var(--header-button-shadow, 0 2px 8px rgba(0, 0, 0, 0.3)) !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+}
+
+/* Dark theme header buttons - hover state */
+html.dark .header-actions .el-button:hover,
+html.dark .header-actions button:hover,
+html.dark .page-header-content .el-button:hover,
+html.dark .page-header .header-actions .el-button:hover,
+html.dark .page-header-compact .header-actions .el-button:hover,
+[data-theme="dark"] .header-actions .el-button:hover,
+[data-theme="dark"] .header-actions button:hover,
+[data-theme="dark"] .page-header-content .el-button:hover,
+[data-theme="dark"] .page-header .header-actions .el-button:hover,
+[data-theme="dark"] .page-header-compact .header-actions .el-button:hover,
+.dark .header-actions .el-button:hover,
+.dark .header-actions button:hover,
+.dark .page-header-content .el-button:hover,
+.dark .page-header .header-actions .el-button:hover,
+.dark .page-header-compact .header-actions .el-button:hover {
+  /* Requirements 2.3: increased background opacity on hover */
+  background: var(--header-button-bg-hover, rgba(255, 255, 255, 0.25)) !important;
+  border-color: var(--header-button-border-hover, rgba(255, 255, 255, 0.3)) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Dark theme header buttons - active/pressed state */
+html.dark .header-actions .el-button:active,
+html.dark .header-actions button:active,
+html.dark .page-header-content .el-button:active,
+html.dark .page-header .header-actions .el-button:active,
+html.dark .page-header-compact .header-actions .el-button:active,
+[data-theme="dark"] .header-actions .el-button:active,
+[data-theme="dark"] .header-actions button:active,
+[data-theme="dark"] .page-header-content .el-button:active,
+[data-theme="dark"] .page-header .header-actions .el-button:active,
+[data-theme="dark"] .page-header-compact .header-actions .el-button:active,
+.dark .header-actions .el-button:active,
+.dark .header-actions button:active,
+.dark .page-header-content .el-button:active,
+.dark .page-header .header-actions .el-button:active,
+.dark .page-header-compact .header-actions .el-button:active {
+  background: var(--header-button-bg-active, rgba(255, 255, 255, 0.3)) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  transform: translateY(0) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Dark theme header buttons - focus state for accessibility */
+html.dark .header-actions .el-button:focus,
+html.dark .header-actions button:focus,
+[data-theme="dark"] .header-actions .el-button:focus,
+[data-theme="dark"] .header-actions button:focus,
+.dark .header-actions .el-button:focus,
+.dark .header-actions button:focus {
+  outline: 2px solid rgba(255, 255, 255, 0.5) !important;
+  outline-offset: 2px !important;
+}
+
+/* Dark theme header button icons - Requirements 3.4: icons inherit correct white color */
+html.dark .header-actions .el-button .el-icon,
+html.dark .header-actions button .el-icon,
+html.dark .page-header-content .el-button .el-icon,
+html.dark .page-header .header-actions .el-button .el-icon,
+html.dark .page-header-compact .header-actions .el-button .el-icon,
+[data-theme="dark"] .header-actions .el-button .el-icon,
+[data-theme="dark"] .header-actions button .el-icon,
+[data-theme="dark"] .page-header-content .el-button .el-icon,
+[data-theme="dark"] .page-header .header-actions .el-button .el-icon,
+[data-theme="dark"] .page-header-compact .header-actions .el-button .el-icon,
+.dark .header-actions .el-button .el-icon,
+.dark .header-actions button .el-icon,
+.dark .page-header-content .el-button .el-icon,
+.dark .page-header .header-actions .el-button .el-icon,
+.dark .page-header-compact .header-actions .el-button .el-icon {
+  color: inherit !important;
+  transition: color 300ms ease !important;
+}
+
+/* Ensure SVG icons inside buttons also inherit color */
+html.dark .header-actions .el-button svg,
+html.dark .header-actions button svg,
+[data-theme="dark"] .header-actions .el-button svg,
+[data-theme="dark"] .header-actions button svg,
+.dark .header-actions .el-button svg,
+.dark .header-actions button svg {
+  fill: currentColor !important;
+  color: inherit !important;
+}
+
+/* Icon hover state - slightly brighter */
+html.dark .header-actions .el-button:hover .el-icon,
+html.dark .header-actions button:hover .el-icon,
+[data-theme="dark"] .header-actions .el-button:hover .el-icon,
+[data-theme="dark"] .header-actions button:hover .el-icon,
+.dark .header-actions .el-button:hover .el-icon,
+.dark .header-actions button:hover .el-icon {
+  color: inherit !important;
+  filter: brightness(1.1) !important;
+}
+
+/* ===== Animations ===== */
+@keyframes headerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes titleSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes subtitleFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes iconBounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-10deg);
+  }
+  50% {
+    transform: scale(1.05) rotate(5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes statsSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes patternFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(5deg);
+  }
+}
+
+.header-background .header-gradient {
+  background-size: 200% 200%;
+  animation: gradientShift 15s ease infinite;
+}
+
+.header-background .header-pattern {
+  animation: patternFloat 8s ease-in-out infinite;
+}
+
+/* ===== Responsive Design ===== */
+
+/* Tablet (768px - 1200px) */
+@media (max-width: 1200px) {
+  .page-header-content,
+  .header-content-compact {
+    padding: 18px 20px;
+  }
+
+  .header-title,
+  .header-title-compact {
+    font-size: 22px;
+  }
+
+  .header-icon {
+    font-size: 42px;
+  }
+}
+
+/* Tablet (768px - 1023px) */
+@media (max-width: 1023px) {
+  :root {
+    --header-compact-padding-y: 20px;
+    --header-compact-padding-x: 16px;
+    --header-title-size: 24px;
+    --header-title-icon-size: 24px;
+    --header-subtitle-size: 13px;
+    --header-stat-card-padding: 12px;
+    --header-stat-card-gap: 12px;
+    --header-stat-card-min-width: 100px;
+    --header-stat-icon-size: 40px;
+    --header-content-gap: 24px;
+  }
+  
+  .header-content-compact {
+    gap: 24px;
+  }
+  
+  .header-stats-compact {
+    flex-wrap: wrap;
+  }
+  
+  .stat-card-compact {
+    min-width: 100px;
+  }
+  
+  .stat-card-compact .stat-value {
+    font-size: 18px;
+  }
+  
+  .stat-card-compact .stat-label {
+    font-size: 11px;
+  }
+}
+
+/* Mobile (< 768px) */
+@media (max-width: 768px) {
+  .page-header-content,
+  .header-content,
+  .header-content-compact,
+  .settings-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 18px;
+    gap: 12px;
+  }
+
+  .header-left {
+    width: 100%;
+    gap: 12px;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .header-title,
+  .header-title-compact,
+  .settings-header-title {
+    font-size: 20px;
+  }
+
+  .header-subtitle,
+  .header-subtitle-compact,
+  .settings-header-subtitle {
+    font-size: 13px;
+  }
+
+  .header-icon {
+    font-size: 36px;
+  }
+  
+  .header-text-compact {
+    width: 100%;
+  }
+  
+  .header-subtitle-compact {
+    max-width: 100%;
+  }
+  
+  .header-stats,
+  .header-stats-compact,
+  .settings-header-stats {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  
+  .stat-card,
+  .stat-card-compact,
+  .settings-stat-card {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    text-align: center;
+    padding: 12px 8px;
+    gap: 8px;
+  }
+  
+  .stat-card-compact .stat-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+  
+  .stat-card-compact .stat-content {
+    align-items: center;
+  }
+  
+  .stat-card-compact .stat-value {
+    font-size: 16px;
+  }
+  
+  .stat-card-compact .stat-label {
+    font-size: 11px;
+  }
+  
+  .page-header,
+  .page-header-compact,
+  .settings-page-header {
+    border-radius: 12px;
+    margin-bottom: 16px;
+    min-height: auto !important;
+  }
+}
+
+/* Small mobile (< 480px) */
+@media (max-width: 480px) {
+  :root {
+    --header-compact-padding-y: 12px;
+    --header-compact-padding-x: 12px;
+    --header-title-size: 20px;
+    --header-title-icon-size: 20px;
+    --header-subtitle-size: 12px;
+  }
+  
+  .page-header-content,
+  .header-content-compact {
+    padding: 14px 16px;
+    border-radius: 8px;
+  }
+
+  .header-title,
+  .header-title-compact {
+    font-size: 18px;
+  }
+
+  .header-subtitle,
+  .header-subtitle-compact {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .header-icon {
+    font-size: 32px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+  
+  .header-stats-compact {
+    gap: 8px;
+  }
+  
+  .stat-card-compact {
+    flex-basis: calc(50% - 4px);
+    min-width: 0;
+  }
+  
+  .stat-card-compact .stat-value {
+    font-size: 14px;
+  }
+  
+  .stat-card-compact .stat-label {
+    font-size: 10px;
+  }
+}
+
+/* Landscape mode optimization */
+@media (max-width: 767px) and (orientation: landscape) {
+  .header-content-compact {
+    flex-direction: row;
+    align-items: center;
+  }
+  
+  .header-stats-compact {
+    width: auto;
+    flex-wrap: nowrap;
+  }
+  
+  .stat-card-compact {
+    flex-direction: row;
+    text-align: left;
+  }
+  
+  .stat-card-compact .stat-content {
+    align-items: flex-start;
+  }
+}
+
+/* Large screens (> 1440px) */
+@media (min-width: 1440px) {
+  :root {
+    --header-compact-padding-y: 28px;
+    --header-compact-padding-x: 32px;
+    --header-title-size: 30px;
+    --header-title-icon-size: 30px;
+    --header-subtitle-size: 15px;
+    --header-stat-card-padding: 18px;
+    --header-stat-card-gap: 20px;
+    --header-stat-card-min-width: 140px;
+    --header-stat-icon-size: 52px;
+    --header-content-gap: 40px;
+  }
+  
+  .stat-card-compact .stat-value {
+    font-size: 22px;
+  }
+  
+  .stat-card-compact .stat-label {
+    font-size: 13px;
+  }
+}
+
+/* Extra large screens (> 1920px) */
+@media (min-width: 1920px) {
+  :root {
+    --header-compact-padding-y: 32px;
+    --header-compact-padding-x: 40px;
+    --header-title-size: 32px;
+    --header-title-icon-size: 32px;
+    --header-subtitle-size: 16px;
+    --header-stat-card-padding: 20px;
+    --header-stat-card-gap: 24px;
+    --header-stat-card-min-width: 160px;
+    --header-stat-icon-size: 56px;
+    --header-content-gap: 48px;
+  }
+  
+  .header-content-compact {
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+  
+  .stat-card-compact .stat-value {
+    font-size: 24px;
+  }
+  
+  .stat-card-compact .stat-label {
+    font-size: 14px;
+  }
+}
+
+/* ===== Accessibility ===== */
+
+/* Focus styles */
+.page-header-content:focus-within {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: 2px;
+}
+
+.page-header-container:focus-visible {
+  outline: 3px solid #667eea;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.stat-card:focus,
+.stat-card-compact:focus {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.stat-card:focus:not(:focus-visible),
+.stat-card-compact:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .page-header-content,
+  .page-header,
+  .page-header-compact {
+    border: 3px solid currentColor;
+    background: #000 !important;
+  }
+
+  .header-title,
+  .header-subtitle,
+  .header-title-compact,
+  .header-subtitle-compact {
+    text-shadow: none !important;
+    color: var(--color-white) !important;
+    font-weight: 700;
+  }
+  
+  .header-icon,
+  .title-icon,
+  .title-icon-compact {
+    filter: none;
+    border: 2px solid currentColor;
+    border-radius: 8px;
+    padding: 4px;
+  }
+  
+  .header-background {
+    display: none;
+  }
+  
+  .stat-card,
+  .stat-card-compact {
+    border: 2px solid rgba(255, 255, 255, 0.5);
+  }
+  
+  html.dark .page-header,
+  html.dark .page-header-compact {
+    border: 2px solid rgba(255, 255, 255, 0.3);
+  }
+  
+  html.dark .stat-card,
+  html.dark .stat-card-compact {
+    border: 2px solid rgba(255, 255, 255, 0.3);
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .page-header-content,
+  .header-title,
+  .header-subtitle,
+  .header-icon,
+  .header-stats,
+  .header-background .header-gradient,
+  .header-background .header-pattern,
+  .page-header,
+  .page-header-compact,
+  .stat-card,
+  .stat-card-compact {
+    animation: none !important;
+    transition: none !important;
+  }
+  
+  .page-header-content {
+    opacity: 1;
+    transform: none;
+  }
+  
+  .header-title,
+  .header-subtitle,
+  .header-icon,
+  .header-stats {
+    opacity: 1;
+    transform: none;
+  }
+  
+  .stat-card-compact:hover {
+    transform: none;
+  }
+  
+  .stat-card-compact:hover .stat-icon {
+    transform: none;
+  }
+  
+  html.dark .page-header,
+  html.dark .page-header-compact,
+  html.dark .stat-card,
+  html.dark .stat-card-compact {
+    transition: none;
+  }
+}
+
+/* Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  background: #667eea;
+  color: white;
+  padding: 8px 16px;
+  text-decoration: none;
+  border-radius: 0 0 4px 0;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  top: 0;
+}
+
+/* ===== Print Styles ===== */
+@media print {
+  .page-header-content,
+  .page-header,
+  .page-header-compact {
+    background: #f5f5f5 !important;
+    box-shadow: none !important;
+    border: 1px solid #ddd;
+    page-break-inside: avoid;
+  }
+
+  .header-title,
+  .header-subtitle,
+  .header-icon,
+  .header-title-compact,
+  .header-subtitle-compact {
+    color: var(--color-black) !important;
+    text-shadow: none !important;
+  }
+  
+  .header-background,
+  .header-gradient,
+  .header-pattern {
+    display: none;
+  }
+  
+  .stat-card,
+  .stat-card-compact {
+    border: 1px solid #ccc;
+    background: #f5f5f5;
+    box-shadow: none;
+  }
+  
+  .stat-card .stat-value,
+  .stat-card .stat-label,
+  .stat-card-compact .stat-value,
+  .stat-card-compact .stat-label {
+    color: var(--color-black);
+  }
+}
+
+/* ===== Performance Optimizations ===== */
+
+/* GPU acceleration */
+.page-header,
+.page-header-compact,
+.stat-card,
+.stat-card-compact {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+.stat-card-compact:hover {
+  transform: translateY(-2px) translateZ(0);
+}
+
+html.dark .page-header,
+html.dark .page-header-compact,
+html.dark .stat-card,
+html.dark .stat-card-compact {
+  transform: translateZ(0);
+  will-change: transform, box-shadow;
+}
+
+/* ===== Browser Compatibility ===== */
+
+/* Flexbox fallback */
+@supports not (display: flex) {
+  .header-content-compact {
+    display: block;
+  }
+  
+  .header-text-compact {
+    margin-bottom: 20px;
+  }
+  
+  .header-stats-compact {
+    display: block;
+  }
+  
+  .stat-card-compact {
+    display: inline-block;
+    margin-right: 16px;
+    margin-bottom: 16px;
+  }
+}
+
+/* Backdrop-filter fallback */
+@supports not (backdrop-filter: blur(10px)) {
+  .stat-card,
+  .stat-card-compact {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}
+
+/* CSS variables fallback */
+.page-header-compact {
+  padding: 24px 20px;
+}
+
+.header-title-compact {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.header-subtitle-compact {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.stat-card-compact {
+  padding: 16px;
+}
+
+/* Safari webkit prefix support */
+.stat-card,
+.stat-card-compact {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.page-header,
+.page-header-compact,
+.stat-card,
+.stat-card-compact {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
+.stat-card-compact:hover {
+  -webkit-transform: translateY(-2px) translateZ(0);
+  transform: translateY(-2px) translateZ(0);
+}
+
+/* ===== Touch Device Optimizations ===== */
+@media (hover: none) and (pointer: coarse) {
+  .stat-card,
+  .stat-card-compact {
+    min-height: 44px;
+    padding: 12px;
+  }
+  
+  .stat-card:hover,
+  .stat-card-compact:hover {
+    transform: none;
+    background: rgba(255, 255, 255, 0.15);
+  }
+  
+  .stat-card:active,
+  .stat-card-compact:active {
+    background: rgba(255, 255, 255, 0.3);
+    transform: scale(0.98);
+  }
+}
+
+@media (pointer: coarse) {
+  .stat-card,
+  .stat-card-compact {
+    min-height: 48px;
+    padding: 14px;
+  }
+  
+  .stat-card:hover,
+  .stat-card-compact:hover {
+    transform: none;
+    background: rgba(255, 255, 255, 0.15);
+  }
+  
+  .stat-card:active,
+  .stat-card-compact:active {
+    background: rgba(255, 255, 255, 0.3);
+    transform: scale(0.98);
+    transition: all 0.1s ease;
+  }
+}
+
+@media (pointer: fine) {
+  .stat-card,
+  .stat-card-compact {
+    min-height: auto;
+  }
+  
+  .stat-card:hover,
+  .stat-card-compact:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* ===== Low Bandwidth Mode ===== */
+@media (prefers-reduced-data: reduce) {
+  .header-pattern {
+    display: none;
+  }
+  
+  .page-header,
+  .page-header-compact {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+  
+  .stat-card,
+  .stat-card-compact {
+    box-shadow: none;
+  }
+}
+
+/* ===== API Config Container Specific Styles ===== */
+.api-config-container {
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+.api-config-container .enhanced-header {
+  width: 100%;
+  max-width: 100%;
+  padding: 20px 24px;
+  margin: 0 0 24px 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  transition: all 0.3s ease;
+}
+
+.dark .api-config-container .enhanced-header {
+  background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.api-config-container .enhanced-header .header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.api-config-container .enhanced-header .ai-header-icon {
+  font-size: 48px;
+  line-height: 1;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.api-config-container .enhanced-header .header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.api-config-container .enhanced-header .header-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
+  margin: 0 0 6px 0;
+  line-height: 1.3;
+  text-shadow: var(--header-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.api-config-container .enhanced-header .header-subtitle {
+  font-size: 14px;
+  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
+  margin: 0;
+  line-height: 1.5;
+  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+}
+
+/* API Config responsive */
+@media (max-width: 1200px) {
+  .api-config-container .enhanced-header {
+    padding: 18px 20px;
+  }
+
+  .api-config-container .enhanced-header .header-title {
+    font-size: 22px;
+  }
+
+  .api-config-container .enhanced-header .ai-header-icon {
+    font-size: 42px;
+  }
+}
+
+@media (max-width: 768px) {
+  .api-config-container .enhanced-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 18px;
+    gap: 12px;
+  }
+
+  .api-config-container .enhanced-header .header-left {
+    width: 100%;
+    gap: 12px;
+  }
+
+  .api-config-container .enhanced-header .header-title {
+    font-size: 20px;
+  }
+
+  .api-config-container .enhanced-header .header-subtitle {
+    font-size: 13px;
+  }
+
+  .api-config-container .enhanced-header .ai-header-icon {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 480px) {
+  .api-config-container .enhanced-header {
+    padding: 14px 16px;
+    border-radius: 8px;
+  }
+
+  .api-config-container .enhanced-header .header-title {
+    font-size: 18px;
+  }
+
+  .api-config-container .enhanced-header .header-subtitle {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .api-config-container .enhanced-header .ai-header-icon {
+    font-size: 32px;
+  }
+}
+
+/* ===== Element Plus Button Type Overrides in Header Context - Dark Theme ===== */
+/* Requirements: 5.1, 5.2, 5.3 - Override Element Plus button styles in header contexts */
+
+/* Default Button (.el-button--default) in header context - dark theme */
+html.dark .header-actions .el-button--default,
+html.dark .page-header .header-actions .el-button--default,
+html.dark .page-header-compact .header-actions .el-button--default,
+html.dark .page-header-content .el-button--default,
+[data-theme="dark"] .header-actions .el-button--default,
+[data-theme="dark"] .page-header .header-actions .el-button--default,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--default,
+[data-theme="dark"] .page-header-content .el-button--default,
+.dark .header-actions .el-button--default,
+.dark .page-header .header-actions .el-button--default,
+.dark .page-header-compact .header-actions .el-button--default,
+.dark .page-header-content .el-button--default {
+  background: var(--header-button-bg, rgba(255, 255, 255, 0.15)) !important;
+  border: 1px solid var(--header-button-border, rgba(255, 255, 255, 0.2)) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  box-shadow: var(--header-button-shadow, 0 2px 8px rgba(0, 0, 0, 0.3)) !important;
+  transition: all 300ms ease !important;
+}
+
+html.dark .header-actions .el-button--default:hover,
+html.dark .page-header .header-actions .el-button--default:hover,
+html.dark .page-header-compact .header-actions .el-button--default:hover,
+html.dark .page-header-content .el-button--default:hover,
+[data-theme="dark"] .header-actions .el-button--default:hover,
+[data-theme="dark"] .page-header .header-actions .el-button--default:hover,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--default:hover,
+[data-theme="dark"] .page-header-content .el-button--default:hover,
+.dark .header-actions .el-button--default:hover,
+.dark .page-header .header-actions .el-button--default:hover,
+.dark .page-header-compact .header-actions .el-button--default:hover,
+.dark .page-header-content .el-button--default:hover {
+  background: var(--header-button-bg-hover, rgba(255, 255, 255, 0.25)) !important;
+  border-color: var(--header-button-border-hover, rgba(255, 255, 255, 0.3)) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+html.dark .header-actions .el-button--default:active,
+html.dark .page-header .header-actions .el-button--default:active,
+html.dark .page-header-compact .header-actions .el-button--default:active,
+html.dark .page-header-content .el-button--default:active,
+[data-theme="dark"] .header-actions .el-button--default:active,
+[data-theme="dark"] .page-header .header-actions .el-button--default:active,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--default:active,
+[data-theme="dark"] .page-header-content .el-button--default:active,
+.dark .header-actions .el-button--default:active,
+.dark .page-header .header-actions .el-button--default:active,
+.dark .page-header-compact .header-actions .el-button--default:active,
+.dark .page-header-content .el-button--default:active {
+  background: var(--header-button-bg-active, rgba(255, 255, 255, 0.3)) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  transform: translateY(0) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Primary Button (.el-button--primary) in header context - dark theme */
+html.dark .header-actions .el-button--primary,
+html.dark .page-header .header-actions .el-button--primary,
+html.dark .page-header-compact .header-actions .el-button--primary,
+html.dark .page-header-content .el-button--primary,
+[data-theme="dark"] .header-actions .el-button--primary,
+[data-theme="dark"] .page-header .header-actions .el-button--primary,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--primary,
+[data-theme="dark"] .page-header-content .el-button--primary,
+.dark .header-actions .el-button--primary,
+.dark .page-header .header-actions .el-button--primary,
+.dark .page-header-compact .header-actions .el-button--primary,
+.dark .page-header-content .el-button--primary {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  transition: all 300ms ease !important;
+}
+
+html.dark .header-actions .el-button--primary:hover,
+html.dark .page-header .header-actions .el-button--primary:hover,
+html.dark .page-header-compact .header-actions .el-button--primary:hover,
+html.dark .page-header-content .el-button--primary:hover,
+[data-theme="dark"] .header-actions .el-button--primary:hover,
+[data-theme="dark"] .page-header .header-actions .el-button--primary:hover,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--primary:hover,
+[data-theme="dark"] .page-header-content .el-button--primary:hover,
+.dark .header-actions .el-button--primary:hover,
+.dark .page-header .header-actions .el-button--primary:hover,
+.dark .page-header-compact .header-actions .el-button--primary:hover,
+.dark .page-header-content .el-button--primary:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+html.dark .header-actions .el-button--primary:active,
+html.dark .page-header .header-actions .el-button--primary:active,
+html.dark .page-header-compact .header-actions .el-button--primary:active,
+html.dark .page-header-content .el-button--primary:active,
+[data-theme="dark"] .header-actions .el-button--primary:active,
+[data-theme="dark"] .page-header .header-actions .el-button--primary:active,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--primary:active,
+[data-theme="dark"] .page-header-content .el-button--primary:active,
+.dark .header-actions .el-button--primary:active,
+.dark .page-header .header-actions .el-button--primary:active,
+.dark .page-header-compact .header-actions .el-button--primary:active,
+.dark .page-header-content .el-button--primary:active {
+  background: rgba(255, 255, 255, 0.35) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+  transform: translateY(0) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Text Button (.el-button.is-text) in header context - dark theme */
+html.dark .header-actions .el-button.is-text,
+html.dark .page-header .header-actions .el-button.is-text,
+html.dark .page-header-compact .header-actions .el-button.is-text,
+html.dark .page-header-content .el-button.is-text,
+[data-theme="dark"] .header-actions .el-button.is-text,
+[data-theme="dark"] .page-header .header-actions .el-button.is-text,
+[data-theme="dark"] .page-header-compact .header-actions .el-button.is-text,
+[data-theme="dark"] .page-header-content .el-button.is-text,
+.dark .header-actions .el-button.is-text,
+.dark .page-header .header-actions .el-button.is-text,
+.dark .page-header-compact .header-actions .el-button.is-text,
+.dark .page-header-content .el-button.is-text {
+  background: transparent !important;
+  border: none !important;
+  color: var(--header-button-text, #ffffff) !important;
+  box-shadow: none !important;
+  transition: all 300ms ease !important;
+}
+
+html.dark .header-actions .el-button.is-text:hover,
+html.dark .page-header .header-actions .el-button.is-text:hover,
+html.dark .page-header-compact .header-actions .el-button.is-text:hover,
+html.dark .page-header-content .el-button.is-text:hover,
+[data-theme="dark"] .header-actions .el-button.is-text:hover,
+[data-theme="dark"] .page-header .header-actions .el-button.is-text:hover,
+[data-theme="dark"] .page-header-compact .header-actions .el-button.is-text:hover,
+[data-theme="dark"] .page-header-content .el-button.is-text:hover,
+.dark .header-actions .el-button.is-text:hover,
+.dark .page-header .header-actions .el-button.is-text:hover,
+.dark .page-header-compact .header-actions .el-button.is-text:hover,
+.dark .page-header-content .el-button.is-text:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: var(--header-button-text, #ffffff) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+html.dark .header-actions .el-button.is-text:active,
+html.dark .page-header .header-actions .el-button.is-text:active,
+html.dark .page-header-compact .header-actions .el-button.is-text:active,
+html.dark .page-header-content .el-button.is-text:active,
+[data-theme="dark"] .header-actions .el-button.is-text:active,
+[data-theme="dark"] .page-header .header-actions .el-button.is-text:active,
+[data-theme="dark"] .page-header-compact .header-actions .el-button.is-text:active,
+[data-theme="dark"] .page-header-content .el-button.is-text:active,
+.dark .header-actions .el-button.is-text:active,
+.dark .page-header .header-actions .el-button.is-text:active,
+.dark .page-header-compact .header-actions .el-button.is-text:active,
+.dark .page-header-content .el-button.is-text:active {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: var(--header-button-text, #ffffff) !important;
+}
+
+/* ===== Disabled Button State in Header Context - Dark Theme ===== */
+/* Requirements: 5.4 - Ensure button disabled states have appropriate dark theme styling */
+
+html.dark .header-actions .el-button.is-disabled,
+html.dark .header-actions .el-button.is-disabled:hover,
+html.dark .header-actions .el-button.is-disabled:focus,
+html.dark .page-header .header-actions .el-button.is-disabled,
+html.dark .page-header .header-actions .el-button.is-disabled:hover,
+html.dark .page-header-compact .header-actions .el-button.is-disabled,
+html.dark .page-header-compact .header-actions .el-button.is-disabled:hover,
+html.dark .page-header-content .el-button.is-disabled,
+html.dark .page-header-content .el-button.is-disabled:hover,
+[data-theme="dark"] .header-actions .el-button.is-disabled,
+[data-theme="dark"] .header-actions .el-button.is-disabled:hover,
+[data-theme="dark"] .header-actions .el-button.is-disabled:focus,
+[data-theme="dark"] .page-header .header-actions .el-button.is-disabled,
+[data-theme="dark"] .page-header .header-actions .el-button.is-disabled:hover,
+[data-theme="dark"] .page-header-compact .header-actions .el-button.is-disabled,
+[data-theme="dark"] .page-header-compact .header-actions .el-button.is-disabled:hover,
+[data-theme="dark"] .page-header-content .el-button.is-disabled,
+[data-theme="dark"] .page-header-content .el-button.is-disabled:hover,
+.dark .header-actions .el-button.is-disabled,
+.dark .header-actions .el-button.is-disabled:hover,
+.dark .header-actions .el-button.is-disabled:focus,
+.dark .page-header .header-actions .el-button.is-disabled,
+.dark .page-header .header-actions .el-button.is-disabled:hover,
+.dark .page-header-compact .header-actions .el-button.is-disabled,
+.dark .page-header-compact .header-actions .el-button.is-disabled:hover,
+.dark .page-header-content .el-button.is-disabled,
+.dark .page-header-content .el-button.is-disabled:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+  transform: none !important;
+  opacity: 0.6 !important;
+}
+
+/* Disabled button icons */
+html.dark .header-actions .el-button.is-disabled .el-icon,
+html.dark .page-header .header-actions .el-button.is-disabled .el-icon,
+html.dark .page-header-compact .header-actions .el-button.is-disabled .el-icon,
+html.dark .page-header-content .el-button.is-disabled .el-icon,
+[data-theme="dark"] .header-actions .el-button.is-disabled .el-icon,
+[data-theme="dark"] .page-header .header-actions .el-button.is-disabled .el-icon,
+[data-theme="dark"] .page-header-compact .header-actions .el-button.is-disabled .el-icon,
+[data-theme="dark"] .page-header-content .el-button.is-disabled .el-icon,
+.dark .header-actions .el-button.is-disabled .el-icon,
+.dark .page-header .header-actions .el-button.is-disabled .el-icon,
+.dark .page-header-compact .header-actions .el-button.is-disabled .el-icon,
+.dark .page-header-content .el-button.is-disabled .el-icon {
+  color: rgba(255, 255, 255, 0.4) !important;
+  opacity: 0.6 !important;
+}
+
+/* Disabled text button specific styles */
+html.dark .header-actions .el-button.is-text.is-disabled,
+html.dark .header-actions .el-button.is-text.is-disabled:hover,
+[data-theme="dark"] .header-actions .el-button.is-text.is-disabled,
+[data-theme="dark"] .header-actions .el-button.is-text.is-disabled:hover,
+.dark .header-actions .el-button.is-text.is-disabled,
+.dark .header-actions .el-button.is-text.is-disabled:hover {
+  background: transparent !important;
+  border: none !important;
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+/* ===== Enhanced Dark Theme Page Header Styles ===== */
+/* Requirements: 5.1, 5.2, 5.3, 5.4, 5.5 - Comprehensive dark theme optimization */
+
+/* 
+ * Requirement 5.1: Page header gradient background (purple to indigo theme)
+ * Enhanced gradient with deeper purple tones for better dark theme integration
+ */
+html.dark .page-header,
+html.dark .page-header-compact,
+html.dark .page-header-content,
+html.dark .settings-page-header,
+[data-theme="dark"] .page-header,
+[data-theme="dark"] .page-header-compact,
+[data-theme="dark"] .page-header-content,
+[data-theme="dark"] .settings-page-header,
+.dark .page-header,
+.dark .page-header-compact,
+.dark .page-header-content,
+.dark .settings-page-header {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 40px rgba(109, 40, 217, 0.15) !important;
+  border: 1px solid rgba(139, 92, 246, 0.2) !important;
+}
+
+/* Enhanced hover effect for page headers */
+html.dark .page-header:hover,
+html.dark .page-header-compact:hover,
+[data-theme="dark"] .page-header:hover,
+[data-theme="dark"] .page-header-compact:hover,
+.dark .page-header:hover,
+.dark .page-header-compact:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 60px rgba(109, 40, 217, 0.25) !important;
+}
+
+/* 
+ * Requirement 5.2: Title color #ffffff with text-shadow for depth
+ * Enhanced title styling with pure white color and depth shadow
+ */
+html.dark .header-title,
+html.dark .header-title-compact,
+html.dark .settings-header-title,
+html.dark .page-header .header-title,
+html.dark .page-header-compact .header-title-compact,
+html.dark .page-header-content .header-title,
+[data-theme="dark"] .header-title,
+[data-theme="dark"] .header-title-compact,
+[data-theme="dark"] .settings-header-title,
+[data-theme="dark"] .page-header .header-title,
+[data-theme="dark"] .page-header-compact .header-title-compact,
+[data-theme="dark"] .page-header-content .header-title,
+.dark .header-title,
+.dark .header-title-compact,
+.dark .settings-header-title,
+.dark .page-header .header-title,
+.dark .page-header-compact .header-title-compact,
+.dark .page-header-content .header-title {
+  color: #ffffff !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 4px 8px rgba(0, 0, 0, 0.2) !important;
+  font-weight: 600 !important;
+}
+
+/* 
+ * Requirement 5.3: Subtitle color rgba(255,255,255,0.85)
+ * Enhanced subtitle styling with proper opacity and shadow
+ */
+html.dark .header-subtitle,
+html.dark .header-subtitle-compact,
+html.dark .settings-header-subtitle,
+html.dark .page-header .header-subtitle,
+html.dark .page-header-compact .header-subtitle-compact,
+html.dark .page-header-content .header-subtitle,
+[data-theme="dark"] .header-subtitle,
+[data-theme="dark"] .header-subtitle-compact,
+[data-theme="dark"] .settings-header-subtitle,
+[data-theme="dark"] .page-header .header-subtitle,
+[data-theme="dark"] .page-header-compact .header-subtitle-compact,
+[data-theme="dark"] .page-header-content .header-subtitle,
+.dark .header-subtitle,
+.dark .header-subtitle-compact,
+.dark .settings-header-subtitle,
+.dark .page-header .header-subtitle,
+.dark .page-header-compact .header-subtitle-compact,
+.dark .page-header-content .header-subtitle {
+  color: rgba(255, 255, 255, 0.85) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Enhanced header icon styling for dark theme */
+html.dark .header-icon,
+html.dark .title-icon,
+html.dark .title-icon-compact,
+html.dark .settings-title-icon,
+html.dark .page-header .header-icon,
+html.dark .page-header-compact .title-icon-compact,
+[data-theme="dark"] .header-icon,
+[data-theme="dark"] .title-icon,
+[data-theme="dark"] .title-icon-compact,
+[data-theme="dark"] .settings-title-icon,
+[data-theme="dark"] .page-header .header-icon,
+[data-theme="dark"] .page-header-compact .title-icon-compact,
+.dark .header-icon,
+.dark .title-icon,
+.dark .title-icon-compact,
+.dark .settings-title-icon,
+.dark .page-header .header-icon,
+.dark .page-header-compact .title-icon-compact {
+  color: #ffffff !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
+}
+
+/* 
+ * Requirement 5.4: Action buttons with semi-transparent white backgrounds with hover effects
+ * Enhanced button styling with glassmorphism effect
+ */
+html.dark .page-header .header-actions .el-button,
+html.dark .page-header-compact .header-actions .el-button,
+html.dark .page-header-content .header-actions .el-button,
+html.dark .settings-page-header .header-actions .el-button,
+[data-theme="dark"] .page-header .header-actions .el-button,
+[data-theme="dark"] .page-header-compact .header-actions .el-button,
+[data-theme="dark"] .page-header-content .header-actions .el-button,
+[data-theme="dark"] .settings-page-header .header-actions .el-button,
+.dark .page-header .header-actions .el-button,
+.dark .page-header-compact .header-actions .el-button,
+.dark .page-header-content .header-actions .el-button,
+.dark .settings-page-header .header-actions .el-button {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  transition: all 300ms ease !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+}
+
+/* Button hover state */
+html.dark .page-header .header-actions .el-button:hover,
+html.dark .page-header-compact .header-actions .el-button:hover,
+html.dark .page-header-content .header-actions .el-button:hover,
+html.dark .settings-page-header .header-actions .el-button:hover,
+[data-theme="dark"] .page-header .header-actions .el-button:hover,
+[data-theme="dark"] .page-header-compact .header-actions .el-button:hover,
+[data-theme="dark"] .page-header-content .header-actions .el-button:hover,
+[data-theme="dark"] .settings-page-header .header-actions .el-button:hover,
+.dark .page-header .header-actions .el-button:hover,
+.dark .page-header-compact .header-actions .el-button:hover,
+.dark .page-header-content .header-actions .el-button:hover,
+.dark .settings-page-header .header-actions .el-button:hover {
+  background: rgba(255, 255, 255, 0.25) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+  transform: translateY(-2px) !important;
+}
+
+/* Button active state */
+html.dark .page-header .header-actions .el-button:active,
+html.dark .page-header-compact .header-actions .el-button:active,
+html.dark .page-header-content .header-actions .el-button:active,
+html.dark .settings-page-header .header-actions .el-button:active,
+[data-theme="dark"] .page-header .header-actions .el-button:active,
+[data-theme="dark"] .page-header-compact .header-actions .el-button:active,
+[data-theme="dark"] .page-header-content .header-actions .el-button:active,
+[data-theme="dark"] .settings-page-header .header-actions .el-button:active,
+.dark .page-header .header-actions .el-button:active,
+.dark .page-header-compact .header-actions .el-button:active,
+.dark .page-header-content .header-actions .el-button:active,
+.dark .settings-page-header .header-actions .el-button:active {
+  background: rgba(255, 255, 255, 0.3) !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+  transform: translateY(0) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Button icon styling */
+html.dark .page-header .header-actions .el-button .el-icon,
+html.dark .page-header-compact .header-actions .el-button .el-icon,
+html.dark .page-header-content .header-actions .el-button .el-icon,
+[data-theme="dark"] .page-header .header-actions .el-button .el-icon,
+[data-theme="dark"] .page-header-compact .header-actions .el-button .el-icon,
+[data-theme="dark"] .page-header-content .header-actions .el-button .el-icon,
+.dark .page-header .header-actions .el-button .el-icon,
+.dark .page-header-compact .header-actions .el-button .el-icon,
+.dark .page-header-content .header-actions .el-button .el-icon {
+  color: #ffffff !important;
+  transition: transform 200ms ease !important;
+}
+
+/* Button icon hover effect */
+html.dark .page-header .header-actions .el-button:hover .el-icon,
+html.dark .page-header-compact .header-actions .el-button:hover .el-icon,
+html.dark .page-header-content .header-actions .el-button:hover .el-icon,
+[data-theme="dark"] .page-header .header-actions .el-button:hover .el-icon,
+[data-theme="dark"] .page-header-compact .header-actions .el-button:hover .el-icon,
+[data-theme="dark"] .page-header-content .header-actions .el-button:hover .el-icon,
+.dark .page-header .header-actions .el-button:hover .el-icon,
+.dark .page-header-compact .header-actions .el-button:hover .el-icon,
+.dark .page-header-content .header-actions .el-button:hover .el-icon {
+  transform: scale(1.1) !important;
+}
+
+/* 
+ * Requirement 5.5: Statistics area glassmorphism effect with backdrop-filter
+ * Enhanced stat cards with glassmorphism styling
+ */
+html.dark .page-header .header-stats,
+html.dark .page-header-compact .header-stats-compact,
+html.dark .page-header-content .header-stats,
+html.dark .settings-page-header .header-stats,
+[data-theme="dark"] .page-header .header-stats,
+[data-theme="dark"] .page-header-compact .header-stats-compact,
+[data-theme="dark"] .page-header-content .header-stats,
+[data-theme="dark"] .settings-page-header .header-stats,
+.dark .page-header .header-stats,
+.dark .page-header-compact .header-stats-compact,
+.dark .page-header-content .header-stats,
+.dark .settings-page-header .header-stats {
+  display: flex !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+}
+
+/* Enhanced stat card glassmorphism effect */
+html.dark .page-header .stat-card,
+html.dark .page-header .stat-card-compact,
+html.dark .page-header-compact .stat-card,
+html.dark .page-header-compact .stat-card-compact,
+html.dark .page-header-content .stat-card,
+html.dark .page-header-content .stat-card-compact,
+html.dark .settings-page-header .stat-card,
+html.dark .settings-stat-card,
+[data-theme="dark"] .page-header .stat-card,
+[data-theme="dark"] .page-header .stat-card-compact,
+[data-theme="dark"] .page-header-compact .stat-card,
+[data-theme="dark"] .page-header-compact .stat-card-compact,
+[data-theme="dark"] .page-header-content .stat-card,
+[data-theme="dark"] .page-header-content .stat-card-compact,
+[data-theme="dark"] .settings-page-header .stat-card,
+[data-theme="dark"] .settings-stat-card,
+.dark .page-header .stat-card,
+.dark .page-header .stat-card-compact,
+.dark .page-header-compact .stat-card,
+.dark .page-header-compact .stat-card-compact,
+.dark .page-header-content .stat-card,
+.dark .page-header-content .stat-card-compact,
+.dark .settings-page-header .stat-card,
+.dark .settings-stat-card {
+  background: rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: blur(12px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 12px !important;
+  box-shadow: 
+    0 4px 16px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.1) !important;
+  transition: all 300ms ease !important;
+}
+
+/* Stat card hover effect */
+html.dark .page-header .stat-card:hover,
+html.dark .page-header .stat-card-compact:hover,
+html.dark .page-header-compact .stat-card:hover,
+html.dark .page-header-compact .stat-card-compact:hover,
+html.dark .page-header-content .stat-card:hover,
+html.dark .page-header-content .stat-card-compact:hover,
+html.dark .settings-page-header .stat-card:hover,
+html.dark .settings-stat-card:hover,
+[data-theme="dark"] .page-header .stat-card:hover,
+[data-theme="dark"] .page-header .stat-card-compact:hover,
+[data-theme="dark"] .page-header-compact .stat-card:hover,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover,
+[data-theme="dark"] .page-header-content .stat-card:hover,
+[data-theme="dark"] .page-header-content .stat-card-compact:hover,
+[data-theme="dark"] .settings-page-header .stat-card:hover,
+[data-theme="dark"] .settings-stat-card:hover,
+.dark .page-header .stat-card:hover,
+.dark .page-header .stat-card-compact:hover,
+.dark .page-header-compact .stat-card:hover,
+.dark .page-header-compact .stat-card-compact:hover,
+.dark .page-header-content .stat-card:hover,
+.dark .page-header-content .stat-card-compact:hover,
+.dark .settings-page-header .stat-card:hover,
+.dark .settings-stat-card:hover {
+  background: rgba(0, 0, 0, 0.45) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 
+    0 8px 24px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 20px rgba(139, 92, 246, 0.15) !important;
+  transform: translateY(-2px) !important;
+}
+
+/* Stat value styling in dark theme */
+html.dark .page-header .stat-value,
+html.dark .page-header-compact .stat-value,
+html.dark .page-header-content .stat-value,
+html.dark .settings-stat-value,
+[data-theme="dark"] .page-header .stat-value,
+[data-theme="dark"] .page-header-compact .stat-value,
+[data-theme="dark"] .page-header-content .stat-value,
+[data-theme="dark"] .settings-stat-value,
+.dark .page-header .stat-value,
+.dark .page-header-compact .stat-value,
+.dark .page-header-content .stat-value,
+.dark .settings-stat-value {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Stat label styling in dark theme */
+html.dark .page-header .stat-label,
+html.dark .page-header-compact .stat-label,
+html.dark .page-header-content .stat-label,
+html.dark .settings-stat-label,
+[data-theme="dark"] .page-header .stat-label,
+[data-theme="dark"] .page-header-compact .stat-label,
+[data-theme="dark"] .page-header-content .stat-label,
+[data-theme="dark"] .settings-stat-label,
+.dark .page-header .stat-label,
+.dark .page-header-compact .stat-label,
+.dark .page-header-content .stat-label,
+.dark .settings-stat-label {
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-weight: 500 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Stat icon enhanced styling */
+html.dark .page-header .stat-icon,
+html.dark .page-header-compact .stat-icon,
+html.dark .page-header-content .stat-icon,
+html.dark .settings-stat-icon,
+[data-theme="dark"] .page-header .stat-icon,
+[data-theme="dark"] .page-header-compact .stat-icon,
+[data-theme="dark"] .page-header-content .stat-icon,
+[data-theme="dark"] .settings-stat-icon,
+.dark .page-header .stat-icon,
+.dark .page-header-compact .stat-icon,
+.dark .page-header-content .stat-icon,
+.dark .settings-stat-icon {
+  filter: brightness(1.2) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
+  transition: all 300ms ease !important;
+}
+
+/* Stat icon hover effect */
+html.dark .page-header .stat-card:hover .stat-icon,
+html.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+html.dark .page-header-content .stat-card:hover .stat-icon,
+[data-theme="dark"] .page-header .stat-card:hover .stat-icon,
+[data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon,
+[data-theme="dark"] .page-header-content .stat-card:hover .stat-icon,
+.dark .page-header .stat-card:hover .stat-icon,
+.dark .page-header-compact .stat-card-compact:hover .stat-icon,
+.dark .page-header-content .stat-card:hover .stat-icon {
+  filter: brightness(1.4) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4)) !important;
+  transform: scale(1.05) !important;
+}
+
+/* Enhanced background decoration for dark theme */
+html.dark .page-header .header-background,
+html.dark .page-header-compact .header-background,
+[data-theme="dark"] .page-header .header-background,
+[data-theme="dark"] .page-header-compact .header-background,
+.dark .page-header .header-background,
+.dark .page-header-compact .header-background {
+  opacity: 1 !important;
+}
+
+html.dark .page-header .header-gradient,
+html.dark .page-header-compact .header-gradient,
+[data-theme="dark"] .page-header .header-gradient,
+[data-theme="dark"] .page-header-compact .header-gradient,
+.dark .page-header .header-gradient,
+.dark .page-header-compact .header-gradient {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+  opacity: 0.15 !important;
+}
+
+html.dark .page-header .header-pattern,
+html.dark .page-header-compact .header-pattern,
+[data-theme="dark"] .page-header .header-pattern,
+[data-theme="dark"] .page-header-compact .header-pattern,
+.dark .page-header .header-pattern,
+.dark .page-header-compact .header-pattern {
+  background-image: 
+    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.06) 0%, transparent 50%),
+    radial-gradient(circle at 50% 20%, rgba(139, 92, 246, 0.1) 0%, transparent 40%) !important;
+  opacity: 0.8 !important;
+}
+
+/* ===== End of Page Header Component Styles ===== */

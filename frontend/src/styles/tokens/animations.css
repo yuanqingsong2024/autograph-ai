@@ -1,0 +1,197 @@
+/**
+ * Animation and Transition Design Tokens
+ * Extracted from existing CSS files
+ * 
+ * Usage: Use these CSS variables for consistent animations
+ * Example: transition: all var(--duration-normal) var(--easing-standard);
+ */
+
+:root {
+  /* ===== Duration Tokens ===== */
+  
+  /* Standard durations */
+  --duration-instant: 0ms;
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 350ms;
+  --duration-slower: 500ms;
+  --duration-slowest: 750ms;
+  
+  /* ===== Easing Functions ===== */
+  
+  /* Standard easings */
+  --easing-linear: linear;
+  --easing-standard: cubic-bezier(0.4, 0.0, 0.2, 1);
+  --easing-decelerate: cubic-bezier(0.0, 0.0, 0.2, 1);
+  --easing-accelerate: cubic-bezier(0.4, 0.0, 1, 1);
+  --easing-sharp: cubic-bezier(0.4, 0.0, 0.6, 1);
+  
+  /* Bounce and elastic */
+  --easing-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --easing-elastic: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+  
+  /* Common CSS easings */
+  --easing-ease: ease;
+  --easing-ease-in: ease-in;
+  --easing-ease-out: ease-out;
+  --easing-ease-in-out: ease-in-out;
+  
+  /* ===== Extracted Durations (for reference) ===== */
+  /* 0.01ms !important - Used 24 times */
+  /* revert !important - Used 6 times */
+  /* 0.3s - Used 2 times */
+  /* 300ms - Used 2 times */
+  /* 200ms - Used 1 times */
+  /* 0.15s - Used 1 times */
+  /* 0.5s - Used 1 times */
+  /* 0.1s - Used 1 times */
+  /* 0.01ms - Used 1 times */
+
+  /* ===== Extracted Easings (for reference) ===== */
+  /* ease - Used 1 times */
+}
+
+/* ===== Common Transition Patterns ===== */
+:root {
+  /* All properties */
+  --transition-all: all var(--duration-normal) var(--easing-standard);
+  --transition-all-fast: all var(--duration-fast) var(--easing-standard);
+  --transition-all-slow: all var(--duration-slow) var(--easing-standard);
+  
+  /* Colors */
+  --transition-colors: color var(--duration-normal) var(--easing-standard),
+                       background-color var(--duration-normal) var(--easing-standard),
+                       border-color var(--duration-normal) var(--easing-standard);
+  
+  /* Transform */
+  --transition-transform: transform var(--duration-normal) var(--easing-standard);
+  --transition-transform-fast: transform var(--duration-fast) var(--easing-standard);
+  
+  /* Opacity */
+  --transition-opacity: opacity var(--duration-normal) var(--easing-standard);
+  --transition-opacity-fast: opacity var(--duration-fast) var(--easing-standard);
+  
+  /* Shadow */
+  --transition-shadow: box-shadow var(--duration-normal) var(--easing-standard);
+}
+
+/* ===== Keyframe Animations ===== */
+
+/* Fade animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Slide animations */
+@keyframes slideInUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInDown {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Scale animations */
+@keyframes scaleIn {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes scaleOut {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Spin animation */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Pulse animation */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Bounce animation */
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+/* Shake animation */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+  20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+/* ===== Reduced Motion Support ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

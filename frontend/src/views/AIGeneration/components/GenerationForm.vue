@@ -1,20 +1,15 @@
 <template>
   <el-card class="modern-card-compact theme-purple" shadow="hover">
     <template #header>
-      <div class="card-header-compact">
-        <div class="header-left">
-          <div class="header-icon">
-            <el-icon><Setting /></el-icon>
-          </div>
-          <div>
-            <div class="header-title">生成配置</div>
-          </div>
-        </div>
+      <div class="unified-card-header gradient-danger compact">
+        <h3 class="header-title">
+          <el-icon><Setting /></el-icon>
+          生成配置
+        </h3>
         <div class="header-actions">
           <el-button
             type="info"
-            plain
-            size="default"
+            size="small"
             @click="handleOpenTemplateLibrary"
           >
             <el-icon><Collection /></el-icon>
@@ -22,8 +17,7 @@
           </el-button>
           <el-button
             type="warning"
-            plain
-            size="default"
+            size="small"
             :disabled="!canSaveTemplate"
             @click="handleSaveTemplate"
           >
@@ -32,8 +26,7 @@
           </el-button>
           <el-button
             type="success"
-            plain
-            size="default"
+            size="small"
             @click="handleOpenTemplateEditor"
           >
             <el-icon><Plus /></el-icon>
@@ -42,7 +35,7 @@
           <el-button
             type="primary"
             :loading="generating"
-            size="large"
+            size="small"
             class="generate-btn"
             @click="handleGenerate"
           >
@@ -338,6 +331,26 @@ defineExpose({
 </script>
 
 <style scoped>
+.modern-card-compact {
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+}
+
+.modern-card-compact :deep(.el-card__header) {
+  padding: 0;
+  border-bottom: none;
+}
+
+.modern-card-compact :deep(.el-card__body) {
+  padding: 24px;
+}
+
+.dark .modern-card-compact {
+  background: #1e293b;
+  border-color: #334155;
+}
+
 .compact-form {
   margin-top: 20px;
 }

@@ -1,0 +1,542 @@
+/**
+ * Unified Transitions - 统一过渡动画
+ * 
+ * 提供全局的0.3s ease过渡、状态变化动画和页面切换动画
+ * 需求: 1.5 (0.3s ease过渡、状态变化动画、页面切换动画)
+ */
+
+/* ===== CSS变量定义 ===== */
+:root {
+  /* 过渡时长 */
+  --transition-duration-instant: 0ms;
+  --transition-duration-fast: 150ms;
+  --transition-duration-normal: 300ms;
+  --transition-duration-slow: 500ms;
+  --transition-duration-slower: 800ms;
+
+  /* 缓动函数 */
+  --transition-timing-linear: linear;
+  --transition-timing-ease: ease;
+  --transition-timing-ease-in: ease-in;
+  --transition-timing-ease-out: ease-out;
+  --transition-timing-ease-in-out: ease-in-out;
+  --transition-timing-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-timing-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --transition-timing-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* ===== 标准过渡类 ===== */
+
+/* 全属性过渡 - 0.3s ease */
+.transition-all {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 快速过渡 - 0.15s ease */
+.transition-fast {
+  transition: all var(--transition-duration-fast) var(--transition-timing-smooth);
+}
+
+/* 缓慢过渡 - 0.5s ease */
+.transition-slow {
+  transition: all var(--transition-duration-slow) var(--transition-timing-smooth);
+}
+
+/* 更缓慢过渡 - 0.8s ease */
+.transition-slower {
+  transition: all var(--transition-duration-slower) var(--transition-timing-smooth);
+}
+
+/* 无过渡 */
+.transition-none {
+  transition: none !important;
+}
+
+/* ===== 特定属性过渡 ===== */
+
+/* 颜色过渡 */
+.transition-colors {
+  transition: background-color var(--transition-duration-normal) var(--transition-timing-smooth),
+              color var(--transition-duration-normal) var(--transition-timing-smooth),
+              border-color var(--transition-duration-normal) var(--transition-timing-smooth),
+              fill var(--transition-duration-normal) var(--transition-timing-smooth),
+              stroke var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 背景色过渡 */
+.transition-bg {
+  transition: background-color var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 文字颜色过渡 */
+.transition-text {
+  transition: color var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 边框过渡 */
+.transition-border {
+  transition: border-color var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 变换过渡 */
+.transition-transform {
+  transition: transform var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 透明度过渡 */
+.transition-opacity {
+  transition: opacity var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 阴影过渡 */
+.transition-shadow {
+  transition: box-shadow var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 尺寸过渡 */
+.transition-size {
+  transition: width var(--transition-duration-normal) var(--transition-timing-smooth),
+              height var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 宽度过渡 */
+.transition-width {
+  transition: width var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* 高度过渡 */
+.transition-height {
+  transition: height var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+/* ===== 状态变化动画 ===== */
+
+/* 悬停状态 */
+.state-hover {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+}
+
+/* 轻微悬停 */
+.state-hover-light {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-hover-light:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* 强烈悬停 */
+.state-hover-strong {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-hover-strong:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+}
+
+/* 活跃状态 */
+.state-active {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-active.is-active {
+  color: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+/* 禁用状态 */
+.state-disabled {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-disabled:disabled,
+.state-disabled.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 加载状态 */
+.state-loading {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-loading.is-loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* 错误状态 */
+.state-error {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-error.is-error {
+  border-color: var(--theme-danger);
+  color: var(--theme-danger);
+}
+
+/* 成功状态 */
+.state-success {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-success.is-success {
+  border-color: var(--theme-success);
+  color: var(--theme-success);
+}
+
+/* 警告状态 */
+.state-warning {
+  transition: all var(--transition-duration-normal) var(--transition-timing-smooth);
+}
+
+.state-warning.is-warning {
+  border-color: var(--theme-warning);
+  color: var(--theme-warning);
+}
+
+/* ===== 页面切换动画 ===== */
+
+/* 页面进入 - 淡入上升 */
+.page-enter-active {
+  animation: pageEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 页面离开 - 淡出下降 */
+.page-leave-active {
+  animation: pageLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes pageLeave {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* 页面淡入 */
+.page-fade-enter-active {
+  animation: pageFadeEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes pageFadeEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 页面淡出 */
+.page-fade-leave-active {
+  animation: pageFadeLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes pageFadeLeave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* 页面滑入(从右) */
+.page-slide-enter-active {
+  animation: pageSlideEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes pageSlideEnter {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 页面滑出(向左) */
+.page-slide-leave-active {
+  animation: pageSlideLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes pageSlideLeave {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+
+/* ===== 组件过渡 ===== */
+
+/* 模态框进入 */
+.modal-enter-active {
+  animation: modalEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 模态框离开 */
+.modal-leave-active {
+  animation: modalLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes modalLeave {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+/* 下拉菜单进入 */
+.dropdown-enter-active {
+  animation: dropdownEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes dropdownEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 下拉菜单离开 */
+.dropdown-leave-active {
+  animation: dropdownLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes dropdownLeave {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* 通知进入 */
+.notification-enter-active {
+  animation: notificationEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes notificationEnter {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 通知离开 */
+.notification-leave-active {
+  animation: notificationLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes notificationLeave {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+}
+
+/* 折叠进入 */
+.collapse-enter-active {
+  animation: collapseEnter var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes collapseEnter {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 1000px;
+  }
+}
+
+/* 折叠离开 */
+.collapse-leave-active {
+  animation: collapseLeave var(--transition-duration-normal) var(--transition-timing-smooth) forwards;
+}
+
+@keyframes collapseLeave {
+  from {
+    opacity: 1;
+    max-height: 1000px;
+  }
+  to {
+    opacity: 0;
+    max-height: 0;
+  }
+}
+
+/* ===== 缓动函数变体 ===== */
+
+/* 线性过渡 */
+.transition-linear {
+  transition: all var(--transition-duration-normal) var(--transition-timing-linear);
+}
+
+/* 缓入 */
+.transition-ease-in {
+  transition: all var(--transition-duration-normal) var(--transition-timing-ease-in);
+}
+
+/* 缓出 */
+.transition-ease-out {
+  transition: all var(--transition-duration-normal) var(--transition-timing-ease-out);
+}
+
+/* 缓入缓出 */
+.transition-ease-in-out {
+  transition: all var(--transition-duration-normal) var(--transition-timing-ease-in-out);
+}
+
+/* 弹跳 */
+.transition-bounce {
+  transition: all var(--transition-duration-normal) var(--transition-timing-bounce);
+}
+
+/* 弹簧 */
+.transition-spring {
+  transition: all var(--transition-duration-normal) var(--transition-timing-spring);
+}
+
+/* ===== 减少动画支持 ===== */
+
+@media (prefers-reduced-motion: reduce) {
+  .transition-all,
+  .transition-fast,
+  .transition-slow,
+  .transition-slower,
+  .transition-colors,
+  .transition-bg,
+  .transition-text,
+  .transition-border,
+  .transition-transform,
+  .transition-opacity,
+  .transition-shadow,
+  .transition-size,
+  .transition-width,
+  .transition-height,
+  .state-hover,
+  .state-hover-light,
+  .state-hover-strong,
+  .state-active,
+  .state-disabled,
+  .state-loading,
+  .state-error,
+  .state-success,
+  .state-warning,
+  .page-enter-active,
+  .page-leave-active,
+  .page-fade-enter-active,
+  .page-fade-leave-active,
+  .page-slide-enter-active,
+  .page-slide-leave-active,
+  .modal-enter-active,
+  .modal-leave-active,
+  .dropdown-enter-active,
+  .dropdown-leave-active,
+  .notification-enter-active,
+  .notification-leave-active,
+  .collapse-enter-active,
+  .collapse-leave-active,
+  .transition-linear,
+  .transition-ease-in,
+  .transition-ease-out,
+  .transition-ease-in-out,
+  .transition-bounce,
+  .transition-spring {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ===== 性能优化 ===== */
+
+/* GPU加速 */
+.gpu-accelerated {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+/* 禁用GPU加速 */
+.no-gpu-acceleration {
+  transform: none;
+  will-change: auto;
+}
+
+/* ===== 响应式过渡 ===== */
+
+/* 移动设备上减少过渡时间 */
+@media (max-width: 768px) {
+  .transition-all,
+  .transition-slow,
+  .transition-slower {
+    transition-duration: var(--transition-duration-fast);
+  }
+}
+
+/* 高刷新率设备上可以使用更长的过渡 */
+@media (min-width: 1920px) {
+  .transition-slow {
+    transition-duration: var(--transition-duration-slower);
+  }
+}

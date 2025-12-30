@@ -1,0 +1,268 @@
+/**
+ * Design Tokens - Colors
+ * 
+ * This file defines all color variables used throughout the application.
+ * Colors are organized into categories: primary, semantic, neutral, background, text, and border.
+ * 
+ * Usage: Reference these variables in component styles using var(--color-name)
+ * Example: color: var(--color-primary-500);
+ * 
+ * Extracted from: variables.css, dark-theme-global.css, profile-design-tokens.css
+ * Date: 2024
+ */
+
+:root {
+  /* ==================== Primary Colors - Brand Colors ==================== */
+  /* Main brand color palette with full range from light to dark */
+  --color-primary-50: #ecf5ff;
+  --color-primary-100: #e0e9ff;
+  --color-primary-200: #c7d6fe;
+  --color-primary-300: #a5b8fc;
+  --color-primary-400: #8b9cf7;
+  --color-primary-500: #667eea;    /* Main primary color */
+  --color-primary-600: #5a67d8;
+  --color-primary-700: #4c63d2;
+  --color-primary-800: #434190;
+  --color-primary-900: #3c366b;
+  
+  /* Legacy primary color (Element Plus default) */
+  --color-primary: #409eff;
+  --color-primary-light-1: #53a8ff;
+  --color-primary-light-2: #66b1ff;
+  --color-primary-light-3: #79bbff;
+  --color-primary-light-4: #8cc5ff;
+  --color-primary-light-5: #a0cfff;
+  --color-primary-light-6: #b3d8ff;
+  --color-primary-light-7: #c6e2ff;
+  --color-primary-light-8: #d9ecff;
+  --color-primary-light-9: #ecf5ff;
+  --color-primary-dark-1: #337ecc;
+  --color-primary-dark-2: #2d6eb3;
+  
+  /* Secondary brand color */
+  --color-secondary-500: #764ba2;
+  
+  /* ==================== Semantic Colors - Functional Colors ==================== */
+  /* Success colors - Green palette */
+  --color-success: #67c23a;
+  --color-success-50: #f0fdf4;
+  --color-success-100: #dcfce7;
+  --color-success-200: #bbf7d0;
+  --color-success-300: #86efac;
+  --color-success-400: #4ade80;
+  --color-success-500: #22c55e;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+  --color-success-800: #166534;
+  --color-success-900: #14532d;
+  --color-success-light: #85ce61;
+  --color-success-lighter: #b3e19d;
+  --color-success-dark: #529b2e;
+  
+  /* Warning colors - Orange/Yellow palette */
+  --color-warning: #e6a23c;
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-300: #fcd34d;
+  --color-warning-400: #fbbf24;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-warning-800: #92400e;
+  --color-warning-900: #78350f;
+  --color-warning-light: #ebb563;
+  --color-warning-lighter: #f3d19e;
+  --color-warning-dark: #b88230;
+  
+  /* Danger/Error colors - Red palette */
+  --color-danger: #f56c6c;
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-200: #fecaca;
+  --color-danger-300: #fca5a5;
+  --color-danger-400: #f87171;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
+  --color-danger-900: #7f1d1d;
+  --color-danger-light: #f78989;
+  --color-danger-lighter: #fab6b6;
+  --color-danger-dark: #c45656;
+  
+  /* Error alias (same as danger) */
+  --color-error: #ef4444;
+  --color-error-500: #ef4444;
+  
+  /* Info colors - Blue/Gray palette */
+  --color-info: #909399;
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-200: #bfdbfe;
+  --color-info-300: #93c5fd;
+  --color-info-400: #60a5fa;
+  --color-info-500: #3b82f6;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+  --color-info-800: #1e40af;
+  --color-info-900: #1e3a8a;
+  --color-info-light: #a6a9ad;
+  --color-info-lighter: #c8c9cc;
+  --color-info-dark: #73767a;
+  
+  /* ==================== Neutral Colors - Gray Scale ==================== */
+  /* Comprehensive gray scale from lightest to darkest */
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  
+  /* ==================== Text Colors ==================== */
+  /* Text color hierarchy for light theme */
+  --color-text-primary: #303133;      /* Main text color */
+  --color-text-regular: #606266;      /* Regular text */
+  --color-text-secondary: #909399;    /* Secondary text */
+  --color-text-placeholder: #c0c4cc;  /* Placeholder text */
+  --color-text-disabled: #c0c4cc;     /* Disabled text */
+  
+  /* ==================== Border Colors ==================== */
+  /* Border color hierarchy for light theme */
+  --color-border-base: #dcdfe6;           /* Base border color */
+  --color-border-light: #e4e7ed;          /* Light border */
+  --color-border-lighter: #ebeef5;        /* Lighter border */
+  --color-border-extra-light: #f2f6fc;    /* Extra light border */
+  
+  /* ==================== Background Colors ==================== */
+  /* Background color hierarchy for light theme */
+  --color-bg-base: #ffffff;           /* Base background (white) */
+  --color-bg-page: #f5f7fa;          /* Page background */
+  --color-bg-overlay: #ffffff;        /* Overlay background */
+  --color-bg-light: #f9fafb;         /* Light background */
+  --color-bg-lighter: #fafafa;       /* Lighter background */
+  
+  /* ==================== Special Purpose Colors ==================== */
+  /* Pure colors */
+  --color-white: #ffffff;
+  --color-black: #000000;
+  
+  /* Transparent */
+  --color-transparent: transparent;
+  
+  /* ==================== Gradient Colors ==================== */
+  /* Pre-defined gradients for common use cases */
+  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --gradient-secondary: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  --gradient-success: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  --gradient-warning: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  --gradient-info: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  --gradient-card: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+  --gradient-card-hover: linear-gradient(135deg, #ffffff 0%, #f5f7fa 100%);
+  --gradient-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.1) 100%);
+  
+  /* ==================== Shadow Colors (RGBA) ==================== */
+  /* Shadow color values for use in box-shadow */
+  --color-shadow-light: rgba(0, 0, 0, 0.05);
+  --color-shadow-base: rgba(0, 0, 0, 0.1);
+  --color-shadow-medium: rgba(0, 0, 0, 0.15);
+  --color-shadow-dark: rgba(0, 0, 0, 0.2);
+  --color-shadow-darker: rgba(0, 0, 0, 0.3);
+  --color-shadow-darkest: rgba(0, 0, 0, 0.4);
+  
+  /* ==================== Overlay Colors (RGBA) ==================== */
+  /* Semi-transparent overlay colors */
+  --color-overlay-light: rgba(255, 255, 255, 0.8);
+  --color-overlay-medium: rgba(255, 255, 255, 0.6);
+  --color-overlay-dark: rgba(0, 0, 0, 0.5);
+  --color-overlay-darker: rgba(0, 0, 0, 0.7);
+  --color-overlay-darkest: rgba(0, 0, 0, 0.9);
+}
+
+/* ==================== Dark Theme Color Overrides ==================== */
+/**
+ * Dark theme color definitions
+ * Applied when html has .dark class or data-theme="dark" attribute
+ */
+html.dark,
+.dark,
+[data-theme="dark"] {
+  /* Primary colors remain the same for consistency */
+  
+  /* Gray scale - inverted for dark theme */
+  --color-gray-50: #1f2937;
+  --color-gray-100: #374151;
+  --color-gray-200: #4b5563;
+  --color-gray-300: #6b7280;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #d1d5db;
+  --color-gray-600: #e5e7eb;
+  --color-gray-700: #f3f4f6;
+  --color-gray-800: #f9fafb;
+  --color-gray-900: #ffffff;
+  
+  /* Text colors - inverted for dark theme */
+  --color-text-primary: #e5eaf3;      /* Light text on dark background */
+  --color-text-regular: #cfd3dc;      /* Regular light text */
+  --color-text-secondary: #a3a6ad;    /* Secondary light text */
+  --color-text-placeholder: #6c6e72;  /* Placeholder light text */
+  --color-text-disabled: #6c6e72;     /* Disabled light text */
+  
+  /* Border colors - adjusted for dark theme */
+  --color-border-base: #414243;           /* Base border for dark theme */
+  --color-border-light: #4c4d4f;          /* Light border for dark theme */
+  --color-border-lighter: #58595b;        /* Lighter border for dark theme */
+  --color-border-extra-light: #636466;    /* Extra light border for dark theme */
+  
+  /* Background colors - dark theme backgrounds */
+  --color-bg-base: #1d1e1f;           /* Base dark background */
+  --color-bg-page: #141414;           /* Page dark background */
+  --color-bg-overlay: #262727;        /* Overlay dark background */
+  --color-bg-light: #1f2937;          /* Light dark background */
+  --color-bg-lighter: #374151;        /* Lighter dark background */
+  
+  /* Gradients - adjusted for dark theme */
+  --gradient-card: linear-gradient(135deg, #1d1e1f 0%, #2d2e2f 100%);
+  --gradient-card-hover: linear-gradient(135deg, #262727 0%, #353637 100%);
+  --gradient-secondary: linear-gradient(135deg, #141414 0%, #1d1e1f 100%);
+  --gradient-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  
+  /* Shadow colors - darker shadows for dark theme */
+  --color-shadow-light: rgba(0, 0, 0, 0.2);
+  --color-shadow-base: rgba(0, 0, 0, 0.3);
+  --color-shadow-medium: rgba(0, 0, 0, 0.4);
+  --color-shadow-dark: rgba(0, 0, 0, 0.5);
+  --color-shadow-darker: rgba(0, 0, 0, 0.6);
+  --color-shadow-darkest: rgba(0, 0, 0, 0.7);
+  
+  /* Overlay colors - adjusted for dark theme */
+  --color-overlay-light: rgba(0, 0, 0, 0.3);
+  --color-overlay-medium: rgba(0, 0, 0, 0.5);
+  --color-overlay-dark: rgba(0, 0, 0, 0.7);
+  --color-overlay-darker: rgba(0, 0, 0, 0.85);
+  --color-overlay-darkest: rgba(15, 23, 42, 0.9);
+}
+
+/* ==================== Color Utility Notes ==================== */
+/**
+ * Color Usage Guidelines:
+ * 
+ * 1. Always use CSS variables instead of hardcoded color values
+ * 2. Use semantic colors (success, warning, danger) for functional UI elements
+ * 3. Use gray scale for neutral UI elements
+ * 4. Use primary colors for brand elements and CTAs
+ * 5. Text colors should follow the hierarchy: primary > regular > secondary > placeholder
+ * 6. Border colors should follow the hierarchy: base > light > lighter > extra-light
+ * 
+ * Examples:
+ * - Button primary: background-color: var(--color-primary-500);
+ * - Success message: color: var(--color-success-600);
+ * - Card border: border-color: var(--color-border-light);
+ * - Page background: background-color: var(--color-bg-page);
+ * - Main text: color: var(--color-text-primary);
+ */

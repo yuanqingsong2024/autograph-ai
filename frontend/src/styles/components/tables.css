@@ -1,0 +1,894 @@
+/**
+ * Table Component Styles
+ * 
+ * Unified table styles for the application, extending Element Plus tables
+ * with custom design tokens and theme support.
+ * 
+ * Usage: These styles automatically apply to all el-table components
+ * Custom classes: .table-striped, .table-bordered, .table-hover, .table-compact
+ */
+
+/* ==================== Base Table Overrides ==================== */
+
+.el-table {
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  transition: var(--transition-all);
+}
+
+/* Table Header */
+.el-table__header-wrapper {
+  background: var(--color-bg-light);
+}
+
+.el-table th.el-table__cell {
+  background: var(--color-bg-light);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 16px 12px;
+  border-bottom: 2px solid var(--color-border-base);
+  transition: var(--transition-colors);
+}
+
+/* Table Body */
+.el-table td.el-table__cell {
+  padding: 14px 12px;
+  color: var(--color-text-regular);
+  border-bottom: 1px solid var(--color-border-lighter);
+  transition: var(--transition-colors);
+}
+
+/* Table Row */
+.el-table__row {
+  transition: var(--transition-colors);
+}
+
+.el-table__row:hover > td {
+  background-color: var(--color-bg-light);
+}
+
+/* ==================== Table Borders ==================== */
+
+.el-table--border {
+  border: 1px solid var(--color-border-base);
+}
+
+.el-table--border .el-table__cell {
+  border-right: 1px solid var(--color-border-lighter);
+}
+
+.el-table--border .el-table__cell:last-child {
+  border-right: none;
+}
+
+/* ==================== Table Striped ==================== */
+
+.el-table--striped .el-table__row:nth-child(even) {
+  background-color: var(--color-bg-light);
+}
+
+.el-table--striped .el-table__row:nth-child(even):hover > td {
+  background-color: var(--color-bg-lighter);
+}
+
+/* Custom striped class */
+.table-striped .el-table__row:nth-child(even) {
+  background-color: var(--color-bg-light);
+}
+
+/* ==================== Table Sizes ==================== */
+
+/* Small Table */
+.el-table--small {
+  font-size: 13px;
+}
+
+.el-table--small th.el-table__cell {
+  padding: 10px 8px;
+}
+
+.el-table--small td.el-table__cell {
+  padding: 8px 8px;
+}
+
+/* Large Table */
+.el-table--large th.el-table__cell {
+  padding: 20px 16px;
+}
+
+.el-table--large td.el-table__cell {
+  padding: 18px 16px;
+}
+
+/* ==================== Table States ==================== */
+
+/* Empty State */
+.el-table__empty-block {
+  padding: 60px 0;
+  background: var(--color-bg-base);
+}
+
+.el-table__empty-text {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+/* Loading State */
+.el-table__loading-wrapper {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="dark"] .el-table__loading-wrapper {
+  background: rgba(29, 30, 31, 0.9);
+}
+
+/* ==================== Table Selection ==================== */
+
+.el-table__row.current-row > td {
+  background-color: var(--color-primary-light-9);
+}
+
+[data-theme="dark"] .el-table__row.current-row > td {
+  background-color: rgba(102, 126, 234, 0.1);
+}
+
+/* Checkbox Column */
+.el-table-column--selection .el-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==================== Table Sorting ==================== */
+
+.el-table__column-filter-trigger {
+  color: var(--color-text-secondary);
+  transition: var(--transition-colors);
+}
+
+.el-table__column-filter-trigger:hover {
+  color: var(--color-primary);
+}
+
+.caret-wrapper {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  height: 14px;
+  width: 24px;
+  vertical-align: middle;
+  cursor: pointer;
+  overflow: initial;
+  position: relative;
+}
+
+.sort-caret {
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  position: absolute;
+  left: 7px;
+}
+
+.sort-caret.ascending {
+  border-bottom-color: var(--color-text-placeholder);
+  top: -5px;
+}
+
+.sort-caret.descending {
+  border-top-color: var(--color-text-placeholder);
+  bottom: -3px;
+}
+
+.ascending .sort-caret.ascending {
+  border-bottom-color: var(--color-primary);
+}
+
+.descending .sort-caret.descending {
+  border-top-color: var(--color-primary);
+}
+
+/* ==================== Table Expansion ==================== */
+
+.el-table__expand-icon {
+  color: var(--color-text-secondary);
+  transition: var(--transition-transform);
+}
+
+.el-table__expand-icon:hover {
+  color: var(--color-primary);
+}
+
+.el-table__expand-icon--expanded {
+  transform: rotate(90deg);
+}
+
+.el-table__expanded-cell {
+  background-color: var(--color-bg-light);
+  padding: 20px;
+}
+
+/* ==================== Table Footer ==================== */
+
+.el-table__footer-wrapper {
+  background: var(--color-bg-light);
+  border-top: 2px solid var(--color-border-base);
+}
+
+.el-table__footer td.el-table__cell {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+/* ==================== Custom Table Variants ==================== */
+
+/* Compact Table */
+.table-compact th.el-table__cell {
+  padding: 8px 10px;
+}
+
+.table-compact td.el-table__cell {
+  padding: 6px 10px;
+}
+
+/* Bordered Table */
+.table-bordered {
+  border: 1px solid var(--color-border-base);
+}
+
+.table-bordered .el-table__cell {
+  border-right: 1px solid var(--color-border-lighter);
+}
+
+.table-bordered .el-table__cell:last-child {
+  border-right: none;
+}
+
+/* Hover Table */
+.table-hover .el-table__row:hover > td {
+  background-color: var(--color-primary-light-9);
+  cursor: pointer;
+}
+
+[data-theme="dark"] .table-hover .el-table__row:hover > td {
+  background-color: rgba(102, 126, 234, 0.1);
+}
+
+/* Card Table */
+.table-card {
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.table-card .el-table__header-wrapper {
+  background: linear-gradient(135deg, var(--color-bg-light) 0%, var(--color-bg-lighter) 100%);
+}
+
+/* ==================== Table Actions ==================== */
+
+.table-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.table-action-btn {
+  padding: 4px 8px;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+  transition: var(--transition-all);
+}
+
+.table-action-btn:hover {
+  transform: translateY(-1px);
+}
+
+/* ==================== Table Status Badges ==================== */
+
+.table-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.table-status-badge--success {
+  background: var(--color-success-50);
+  color: var(--color-success-700);
+}
+
+.table-status-badge--warning {
+  background: var(--color-warning-50);
+  color: var(--color-warning-700);
+}
+
+.table-status-badge--danger {
+  background: var(--color-danger-50);
+  color: var(--color-danger-700);
+}
+
+.table-status-badge--info {
+  background: var(--color-info-50);
+  color: var(--color-info-700);
+}
+
+/* 深色主题状态徽章 - 与统一深色主题变量一致 */
+[data-theme="dark"] .table-status-badge--success {
+  background: rgba(16, 185, 129, 0.25) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+[data-theme="dark"] .table-status-badge--warning {
+  background: rgba(251, 191, 36, 0.25) !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+[data-theme="dark"] .table-status-badge--danger {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+[data-theme="dark"] .table-status-badge--info {
+  background: rgba(59, 130, 246, 0.25) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+/* ==================== Table Pagination ==================== */
+
+.table-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 0;
+  margin-top: 16px;
+}
+
+.table-pagination-info {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+/* ==================== Dark Theme Adjustments ==================== */
+/* Requirements: 6.1, 6.2, 6.3, 6.4, 6.5 */
+
+/* 表格基础背景 - Requirement 6.1 */
+[data-theme="dark"] .el-table {
+  background-color: #1f2937 !important;
+  color: #e5e7eb !important;
+  border-color: #4b5563 !important;
+}
+
+/* 表格头部背景 - Requirement 6.1 */
+[data-theme="dark"] .el-table__header-wrapper {
+  background: #374151 !important;
+}
+
+[data-theme="dark"] .el-table th.el-table__cell {
+  background: #374151 !important;
+  color: #f3f4f6 !important;
+  border-bottom: 2px solid #4b5563 !important;
+  font-weight: 600;
+}
+
+/* 表格单元格 - Requirement 6.4 */
+[data-theme="dark"] .el-table td.el-table__cell {
+  color: #e5e7eb !important;
+  border-bottom: 1px solid #4b5563 !important;
+  background-color: #1f2937 !important;
+}
+
+/* 行悬停效果 - Requirement 6.2 */
+[data-theme="dark"] .el-table__row:hover > td {
+  background-color: #374151 !important;
+}
+
+[data-theme="dark"] .el-table__row:hover > td.el-table__cell {
+  background-color: #374151 !important;
+}
+
+/* 斑马纹样式 - Requirement 6.3 */
+[data-theme="dark"] .el-table--striped .el-table__row:nth-child(even) {
+  background-color: #2d3748 !important;
+}
+
+[data-theme="dark"] .el-table--striped .el-table__row:nth-child(even) > td {
+  background-color: #2d3748 !important;
+}
+
+[data-theme="dark"] .el-table--striped .el-table__row:nth-child(even):hover > td {
+  background-color: #374151 !important;
+}
+
+[data-theme="dark"] .el-table--striped .el-table__row:nth-child(odd) > td {
+  background-color: #1f2937 !important;
+}
+
+/* 自定义斑马纹类 */
+[data-theme="dark"] .table-striped .el-table__row:nth-child(even) {
+  background-color: #2d3748 !important;
+}
+
+[data-theme="dark"] .table-striped .el-table__row:nth-child(even) > td {
+  background-color: #2d3748 !important;
+}
+
+/* 展开行样式 */
+[data-theme="dark"] .el-table__expanded-cell {
+  background-color: #2d3748 !important;
+  border-bottom: 1px solid #4b5563 !important;
+}
+
+/* 表格底部 */
+[data-theme="dark"] .el-table__footer-wrapper {
+  background: #374151 !important;
+  border-top: 2px solid #4b5563 !important;
+}
+
+[data-theme="dark"] .el-table__footer td.el-table__cell {
+  background: #374151 !important;
+  color: #f3f4f6 !important;
+}
+
+/* 卡片表格样式 */
+[data-theme="dark"] .table-card .el-table__header-wrapper {
+  background: linear-gradient(135deg, #374151 0%, #4b5563 100%) !important;
+}
+
+/* 边框表格 - Requirement 6.4 */
+[data-theme="dark"] .el-table--border {
+  border: 1px solid #4b5563 !important;
+}
+
+[data-theme="dark"] .el-table--border .el-table__cell {
+  border-right: 1px solid #4b5563 !important;
+}
+
+[data-theme="dark"] .el-table--border .el-table__cell:last-child {
+  border-right: none !important;
+}
+
+[data-theme="dark"] .table-bordered {
+  border: 1px solid #4b5563 !important;
+}
+
+[data-theme="dark"] .table-bordered .el-table__cell {
+  border-right: 1px solid #4b5563 !important;
+}
+
+/* 空状态文本颜色 - Requirement 6.5 */
+[data-theme="dark"] .el-table__empty-block {
+  background: #1f2937 !important;
+}
+
+[data-theme="dark"] .el-table__empty-text {
+  color: #6b7280 !important;
+  font-size: 14px;
+}
+
+/* 空状态图标 */
+[data-theme="dark"] .el-table__empty-block .el-empty {
+  color: #6b7280 !important;
+}
+
+[data-theme="dark"] .el-table__empty-block .el-empty__description {
+  color: #6b7280 !important;
+}
+
+[data-theme="dark"] .el-table__empty-block .el-empty__image svg {
+  fill: #4b5563 !important;
+}
+
+/* 选中行样式 */
+[data-theme="dark"] .el-table__row.current-row > td {
+  background-color: rgba(102, 126, 234, 0.15) !important;
+}
+
+[data-theme="dark"] .el-table__row.current-row > td.el-table__cell {
+  background-color: rgba(102, 126, 234, 0.15) !important;
+}
+
+/* 悬停表格变体 */
+[data-theme="dark"] .table-hover .el-table__row:hover > td {
+  background-color: rgba(102, 126, 234, 0.1) !important;
+  cursor: pointer;
+}
+
+/* 排序图标 */
+[data-theme="dark"] .sort-caret.ascending {
+  border-bottom-color: #9ca3af !important;
+}
+
+[data-theme="dark"] .sort-caret.descending {
+  border-top-color: #9ca3af !important;
+}
+
+[data-theme="dark"] .ascending .sort-caret.ascending {
+  border-bottom-color: #667eea !important;
+}
+
+[data-theme="dark"] .descending .sort-caret.descending {
+  border-top-color: #667eea !important;
+}
+
+/* 筛选触发器 */
+[data-theme="dark"] .el-table__column-filter-trigger {
+  color: #9ca3af !important;
+}
+
+[data-theme="dark"] .el-table__column-filter-trigger:hover {
+  color: #667eea !important;
+}
+
+/* 展开图标 */
+[data-theme="dark"] .el-table__expand-icon {
+  color: #9ca3af !important;
+}
+
+[data-theme="dark"] .el-table__expand-icon:hover {
+  color: #667eea !important;
+}
+
+/* 表格内链接 */
+[data-theme="dark"] .el-table a {
+  color: #60a5fa !important;
+}
+
+[data-theme="dark"] .el-table a:hover {
+  color: #93c5fd !important;
+}
+
+/* 表格操作按钮 */
+[data-theme="dark"] .table-actions .el-button--text {
+  color: #60a5fa !important;
+}
+
+[data-theme="dark"] .table-actions .el-button--text:hover {
+  color: #93c5fd !important;
+}
+
+[data-theme="dark"] .table-action-btn {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .table-action-btn:hover {
+  background: #4b5563 !important;
+  border-color: #6b7280 !important;
+}
+
+/* ==================== Responsive Adjustments ==================== */
+
+@media (max-width: 768px) {
+  .el-table {
+    font-size: 13px;
+  }
+  
+  .el-table th.el-table__cell {
+    padding: 12px 8px;
+  }
+  
+  .el-table td.el-table__cell {
+    padding: 10px 8px;
+  }
+  
+  .table-actions {
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .table-pagination {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* Hide certain columns on mobile */
+@media (max-width: 576px) {
+  .el-table__column--hidden-sm {
+    display: none;
+  }
+}
+
+/* ==================== Table Scrolling ==================== */
+
+.el-table__body-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-base) transparent;
+}
+
+.el-table__body-wrapper::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.el-table__body-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.el-table__body-wrapper::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-base);
+  border-radius: var(--radius-full);
+}
+
+.el-table__body-wrapper::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-border-light);
+}
+
+/* ==================== Fixed Columns Shadow ==================== */
+
+.el-table__fixed,
+.el-table__fixed-right {
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.12);
+}
+
+/* 固定列阴影 - 深色主题 */
+[data-theme="dark"] .el-table__fixed,
+[data-theme="dark"] .el-table__fixed-right {
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-theme="dark"] .el-table__fixed {
+  background-color: #1f2937 !important;
+}
+
+[data-theme="dark"] .el-table__fixed-right {
+  background-color: #1f2937 !important;
+}
+
+[data-theme="dark"] .el-table__fixed th.el-table__cell,
+[data-theme="dark"] .el-table__fixed-right th.el-table__cell {
+  background: #374151 !important;
+}
+
+[data-theme="dark"] .el-table__fixed td.el-table__cell,
+[data-theme="dark"] .el-table__fixed-right td.el-table__cell {
+  background: #1f2937 !important;
+}
+
+/* 深色主题滚动条 */
+[data-theme="dark"] .el-table__body-wrapper {
+  scrollbar-color: #4b5563 #1f2937 !important;
+}
+
+[data-theme="dark"] .el-table__body-wrapper::-webkit-scrollbar-track {
+  background: #1f2937 !important;
+}
+
+[data-theme="dark"] .el-table__body-wrapper::-webkit-scrollbar-thumb {
+  background-color: #4b5563 !important;
+}
+
+[data-theme="dark"] .el-table__body-wrapper::-webkit-scrollbar-thumb:hover {
+  background-color: #6b7280 !important;
+}
+
+/* ==================== Accessibility ==================== */
+
+.el-table__row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* ==================== Animation Performance ==================== */
+
+.el-table__row {
+  will-change: background-color;
+}
+
+/* Disable animations for reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .el-table,
+  .el-table__row,
+  .el-table__cell,
+  .el-table__expand-icon {
+    transition: none;
+    animation: none;
+  }
+}
+
+
+/* ==================== 列表深色主题样式 ==================== */
+/* Requirements: 6.1, 6.2, 6.3, 6.4, 6.5 */
+
+/* 通用列表容器 */
+[data-theme="dark"] .list-container,
+[data-theme="dark"] .data-list {
+  background: #1f2937 !important;
+  border: 1px solid #4b5563 !important;
+  border-radius: var(--radius-xl, 12px);
+}
+
+/* 列表项 */
+[data-theme="dark"] .list-item,
+[data-theme="dark"] .data-list-item {
+  background: #1f2937 !important;
+  border-bottom: 1px solid #4b5563 !important;
+  color: #e5e7eb !important;
+  transition: background-color 0.2s ease;
+}
+
+[data-theme="dark"] .list-item:last-child,
+[data-theme="dark"] .data-list-item:last-child {
+  border-bottom: none !important;
+}
+
+/* 列表项悬停 - Requirement 6.2 */
+[data-theme="dark"] .list-item:hover,
+[data-theme="dark"] .data-list-item:hover {
+  background: #374151 !important;
+}
+
+/* 列表项激活状态 */
+[data-theme="dark"] .list-item.is-active,
+[data-theme="dark"] .data-list-item.is-active {
+  background: rgba(102, 126, 234, 0.15) !important;
+  border-left: 3px solid #667eea !important;
+}
+
+/* 列表头部 */
+[data-theme="dark"] .list-header,
+[data-theme="dark"] .data-list-header {
+  background: #374151 !important;
+  border-bottom: 2px solid #4b5563 !important;
+  color: #f3f4f6 !important;
+  font-weight: 600;
+}
+
+/* 列表斑马纹 - Requirement 6.3 */
+[data-theme="dark"] .list-striped .list-item:nth-child(even),
+[data-theme="dark"] .data-list-striped .data-list-item:nth-child(even) {
+  background: #2d3748 !important;
+}
+
+[data-theme="dark"] .list-striped .list-item:nth-child(even):hover,
+[data-theme="dark"] .data-list-striped .data-list-item:nth-child(even):hover {
+  background: #374151 !important;
+}
+
+/* 列表空状态 - Requirement 6.5 */
+[data-theme="dark"] .list-empty,
+[data-theme="dark"] .data-list-empty {
+  background: #1f2937 !important;
+  color: #6b7280 !important;
+  text-align: center;
+  padding: 40px 20px;
+}
+
+[data-theme="dark"] .list-empty-icon,
+[data-theme="dark"] .data-list-empty-icon {
+  color: #4b5563 !important;
+}
+
+[data-theme="dark"] .list-empty-text,
+[data-theme="dark"] .data-list-empty-text {
+  color: #6b7280 !important;
+  font-size: 14px;
+}
+
+/* Element Plus 列表组件 */
+[data-theme="dark"] .el-list {
+  background: #1f2937 !important;
+}
+
+[data-theme="dark"] .el-list-item {
+  background: #1f2937 !important;
+  border-bottom: 1px solid #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .el-list-item:hover {
+  background: #374151 !important;
+}
+
+/* 描述列表 */
+[data-theme="dark"] .el-descriptions {
+  background: #1f2937 !important;
+}
+
+[data-theme="dark"] .el-descriptions__header {
+  background: #374151 !important;
+  color: #f3f4f6 !important;
+}
+
+[data-theme="dark"] .el-descriptions__body {
+  background: #1f2937 !important;
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .el-descriptions__label {
+  background: #374151 !important;
+  color: #9ca3af !important;
+  border-color: #4b5563 !important;
+}
+
+[data-theme="dark"] .el-descriptions__content {
+  background: #1f2937 !important;
+  color: #e5e7eb !important;
+  border-color: #4b5563 !important;
+}
+
+[data-theme="dark"] .el-descriptions--bordered .el-descriptions__cell {
+  border-color: #4b5563 !important;
+}
+
+/* 时间线列表 */
+[data-theme="dark"] .el-timeline {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .el-timeline-item__wrapper {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .el-timeline-item__content {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .el-timeline-item__timestamp {
+  color: #9ca3af !important;
+}
+
+[data-theme="dark"] .el-timeline-item__tail {
+  border-left-color: #4b5563 !important;
+}
+
+[data-theme="dark"] .el-timeline-item__node {
+  background: #667eea !important;
+}
+
+/* 虚拟列表 */
+[data-theme="dark"] .virtual-list {
+  background: #1f2937 !important;
+}
+
+[data-theme="dark"] .virtual-list-item {
+  background: #1f2937 !important;
+  border-bottom: 1px solid #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .virtual-list-item:hover {
+  background: #374151 !important;
+}
+
+/* 紧凑列表 */
+[data-theme="dark"] .compact-list .list-item,
+[data-theme="dark"] .compact-list .data-list-item {
+  padding: 8px 12px !important;
+}
+
+/* 分组列表 */
+[data-theme="dark"] .list-group-header {
+  background: #374151 !important;
+  color: #f3f4f6 !important;
+  font-weight: 600;
+  border-bottom: 1px solid #4b5563 !important;
+}
+
+/* 可选择列表 */
+[data-theme="dark"] .list-selectable .list-item.is-selected,
+[data-theme="dark"] .data-list-selectable .data-list-item.is-selected {
+  background: rgba(102, 126, 234, 0.2) !important;
+  border-left: 3px solid #667eea !important;
+}
+
+/* 列表加载状态 */
+[data-theme="dark"] .list-loading,
+[data-theme="dark"] .data-list-loading {
+  background: rgba(31, 41, 55, 0.9) !important;
+  color: #e5e7eb !important;
+}

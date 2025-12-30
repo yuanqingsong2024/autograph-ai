@@ -1,0 +1,82 @@
+<!-- 
+  @deprecated 此文件已弃用
+  原路径: frontend/src/components/APIConfigNew/index-temp.txt
+  弃用原因: 临时文件
+  迁移日期: 2025-12-10
+-->
+
+<template>
+  <div class="api-config-page">
+    <PageHeader />
+    <TabHeader
+      v-model="activeTab"
+      :configured-count="configuredCount"
+      :total-count="services.length"
+      :enabled-count="enabledCrawlersCount"
+      :crawler-count="crawlerPlatforms.length"
+    >
+      <template #services>
+        <div class="services-grid">
+          <ServiceCard
+            v-for="service in services"
+            :key="service.id"
+            :service="service"
+            :is-expanded="expandedServices[service.id]"
+            :testing="testing[service.id]"
+            @toggle="toggleExpand(service.id)"
+            @test="testConnection(service.id)"
+            @edit="expandService(service.id)"
+          >
+            <ConfigForm
+              :service="service"
+              v-model="configs[service.id]"
+              :testing="testing[service.id]"
+              :saving="saving"
+              @test="testConnection(service.id)"
+              @save="saveConfig(service.id)"
+            />
+          </ServiceCard>
+        </div>
+      </template>
+      <template #crawlers>
+        <CrawlerSection :testing-all="testingAllCrawlers" @test-all="testAllCrawlers">
+          <CrawlerTable
+            :crawlers="crawlerPlatforms"
+            :show-batch-actions="true"
+            @toggle="toggleCrawler"
+            @test="testCrawler"
+            @config="showCrawlerConfig"
+            @batch-enable="handleBatchEnable"
+            @batch-disable="handleBatchDisable"
+            @batch-test="handleBatchTest"
+          />
+        </CrawlerSection>
+      </template>
+      <template #guide>
+        <GuidePanel />
+      </template>
+    </TabHeader>
+    <CrawlerConfigDialog
+      v-model="crawlerConfigDialog.visible"
+      :platform-id="crawlerConfigDialog.platformId"
+      :platform-name="crawlerConfigDialog.platformName"
+      :config="crawlerConfigDialog.config"
+      @save="saveCrawlerConfig"
+    />
+    <TestResultDialog
+      v-model="testResultDialog.visible"
+      :platform-name="testResultDialog.platformName"
+      :loading="testResultDialog.loading"
+      :success="testResultDialog.success"
+      :response-time="testResultDialog.responseTime"
+      :items-count="testResultDialog.itemsCount"
+      :items="testResultDialog.items"
+      :error="testResultDialog.error"
+    />
+  </div>
+</template>
+
+<script setup>
+// 此文件为临时文件，已弃用
+// 完整代码请参考新版本
+</script>

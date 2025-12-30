@@ -43,6 +43,7 @@
         <el-tooltip
           :content="tooltipConfig.stats.dataCollection"
           placement="bottom"
+          :effect="appStore.isDark ? 'dark' : 'light'"
         >
           <div class="stat-item modern-stat">
             <div class="stat-icon data-collection">
@@ -59,6 +60,7 @@
         <el-tooltip
           :content="tooltipConfig.stats.aiGeneration"
           placement="bottom"
+          :effect="appStore.isDark ? 'dark' : 'light'"
         >
           <div class="stat-item modern-stat">
             <div class="stat-icon ai-generation">
@@ -72,7 +74,7 @@
           </div>
         </el-tooltip>
 
-        <el-tooltip :content="tooltipConfig.stats.published" placement="bottom">
+        <el-tooltip :content="tooltipConfig.stats.published" placement="bottom" :effect="appStore.isDark ? 'dark' : 'light'">
           <div class="stat-item modern-stat">
             <div class="stat-icon published">
               <el-icon><Upload /></el-icon>
@@ -85,7 +87,7 @@
           </div>
         </el-tooltip>
 
-        <el-tooltip :content="tooltipConfig.stats.drafts" placement="bottom">
+        <el-tooltip :content="tooltipConfig.stats.drafts" placement="bottom" :effect="appStore.isDark ? 'dark' : 'light'">
           <div class="stat-item modern-stat">
             <div class="stat-icon draft">
               <el-icon><EditPen /></el-icon>
@@ -169,6 +171,7 @@
       <el-tooltip
         :content="tooltipConfig.actions.themeToggle"
         placement="bottom"
+        :effect="appStore.isDark ? 'dark' : 'light'"
       >
         <div
           class="theme-switch"
@@ -186,6 +189,7 @@
       <el-tooltip
         :content="tooltipConfig.actions.fullscreen"
         placement="bottom"
+        :effect="appStore.isDark ? 'dark' : 'light'"
       >
         <div
           class="fullscreen-toggle"
@@ -776,26 +780,29 @@ onUnmounted(() => {
 .navbar-left {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   flex: 1;
+  min-width: 0; /* 允许flex子元素收缩 */
 }
 
 // 品牌区域样式
 .brand-container {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-left: 8px;
+  gap: 10px;
+  margin-left: 4px;
+  flex-shrink: 0; /* 防止logo区域被压缩 */
 }
 
 .brand-logo {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  flex-shrink: 0; /* 防止logo被压缩 */
 
   .logo-image {
     width: 100%;
@@ -817,11 +824,12 @@ onUnmounted(() => {
   );
   border: 1px solid rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(5px);
-  height: 40px;
-  width: 40px;
+  height: 36px;
+  width: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0; /* 防止按钮被压缩 */
 
   &:hover {
     background: linear-gradient(
@@ -857,6 +865,9 @@ onUnmounted(() => {
 }
 
 .breadcrumb {
+  flex-shrink: 0; /* 防止面包屑被压缩 */
+  white-space: nowrap; /* 防止文字换行 */
+  
   :deep(.el-breadcrumb__item) {
     .el-breadcrumb__inner {
       color: #97a8be;
@@ -875,6 +886,7 @@ onUnmounted(() => {
         background-clip: text;
         font-weight: 600;
         font-size: 16px;
+        white-space: nowrap; /* 确保标题不换行 */
 
         &:hover {
           background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
@@ -888,6 +900,7 @@ onUnmounted(() => {
     &:last-child {
       .el-breadcrumb__inner {
         color: #303133;
+        white-space: nowrap; /* 确保标题不换行 */
 
         .dark & {
           color: #f9fafb;
@@ -900,35 +913,36 @@ onUnmounted(() => {
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  flex-shrink: 0; /* 防止右侧区域被压缩 */
 }
 
 .stats-container {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-right: 16px;
+  gap: 8px;
+  margin-right: 8px;
   flex-shrink: 0; /* 防止容器被压缩 */
 
   .dark & {
     /* 确保深色主题下的间距与浅色主题一致 */
-    gap: 12px;
-    margin-right: 16px;
+    gap: 8px;
+    margin-right: 8px;
   }
 }
 
 .stat-item.modern-stat {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   cursor: pointer;
-  padding: 6px 10px;
-  border-radius: 10px;
+  padding: 5px 8px;
+  border-radius: 8px;
   background: rgba(248, 250, 252, 0.6);
   border: 1px solid rgba(226, 232, 240, 0.4);
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
-  height: 40px;
+  height: 36px;
   box-sizing: border-box; /* 确保边框不会增加元素尺寸 */
   min-width: 0; /* 防止flex子元素溢出 */
   flex-shrink: 0; /* 防止被压缩 */
@@ -949,23 +963,23 @@ onUnmounted(() => {
     background: rgba(55, 65, 81, 0.6);
     border-color: rgba(75, 85, 99, 0.4);
     /* 确保深色主题下的尺寸与浅色主题一致 */
-    padding: 6px 10px;
-    height: 40px;
+    padding: 5px 8px;
+    height: 36px;
   }
 }
 
 .stat-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 
-  .el-icon {
-    font-size: 15px;
-    color: white;
+  :deep(.el-icon) {
+    font-size: 13px;
+    color: white !important;
   }
 
   &.data-collection {
@@ -1012,17 +1026,18 @@ onUnmounted(() => {
 .theme-switch,
 .fullscreen-toggle {
   cursor: pointer;
-  padding: 8px;
-  border-radius: 10px;
+  padding: 6px;
+  border-radius: 8px;
   transition: all 0.3s ease;
   background: rgba(248, 250, 252, 0.6);
   border: 1px solid rgba(226, 232, 240, 0.4);
   backdrop-filter: blur(8px);
-  height: 40px;
-  width: 40px;
+  height: 36px;
+  width: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0; /* 防止被压缩 */
 
   &:hover {
     background: rgba(248, 250, 252, 0.9);
@@ -1042,7 +1057,7 @@ onUnmounted(() => {
   }
 
   .el-icon {
-    font-size: 18px;
+    font-size: 16px;
     color: #475569;
 
     .dark & {
@@ -1153,13 +1168,14 @@ onUnmounted(() => {
 .user-container {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 10px;
   background: rgba(248, 250, 252, 0.6);
   border: 1px solid rgba(226, 232, 240, 0.4);
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
+  flex-shrink: 0; /* 防止被压缩 */
 
   &:hover {
     background: rgba(248, 250, 252, 0.9);
@@ -1181,6 +1197,7 @@ onUnmounted(() => {
 
 .user-avatar {
   border: 2px solid #e4e7ed;
+  flex-shrink: 0; /* 防止头像被压缩 */
 
   .dark & {
     border-color: #4b5563;
@@ -1259,9 +1276,37 @@ onUnmounted(() => {
 }
 
 // 响应式设计
+@media (max-width: 1400px) {
+  .stats-container {
+    gap: 6px;
+  }
+  
+  .stat-item.modern-stat {
+    padding: 4px 6px;
+    
+    .stat-icon {
+      width: 22px;
+      height: 22px;
+    }
+    
+    .stat-number {
+      font-size: 12px;
+    }
+  }
+}
+
 @media (max-width: 1200px) {
   .stats-container {
-    gap: 8px;
+    gap: 4px;
+  }
+  
+  .navbar-left {
+    gap: 16px;
+  }
+  
+  .brand-logo {
+    width: 40px;
+    height: 40px;
   }
 }
 
@@ -1272,11 +1317,11 @@ onUnmounted(() => {
   }
 
   .navbar-left {
-    gap: 16px;
+    gap: 12px;
   }
 
   .navbar-right {
-    gap: 12px;
+    gap: 8px;
   }
 
   .username {
@@ -1288,24 +1333,24 @@ onUnmounted(() => {
   }
 
   .stats-container {
-    gap: 6px;
+    gap: 4px;
   }
 
   .stat-item.modern-stat {
-    padding: 6px;
-    gap: 6px;
+    padding: 4px;
+    gap: 4px;
 
     .stat-icon {
-      width: 28px;
-      height: 28px;
+      width: 20px;
+      height: 20px;
 
       .el-icon {
-        font-size: 14px;
+        font-size: 12px;
       }
     }
 
     .stat-number {
-      font-size: 12px;
+      font-size: 11px;
     }
   }
 }
@@ -1317,11 +1362,11 @@ onUnmounted(() => {
   }
 
   .navbar-left {
-    gap: 12px;
+    gap: 10px;
   }
 
   .navbar-right {
-    gap: 8px;
+    gap: 6px;
   }
 
   .stats-container {
@@ -1329,8 +1374,8 @@ onUnmounted(() => {
   }
 
   .brand-logo {
-    width: 48px;
-    height: 48px;
+    width: 36px;
+    height: 36px;
   }
 }
 </style>

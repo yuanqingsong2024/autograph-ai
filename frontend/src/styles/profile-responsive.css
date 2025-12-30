@@ -1,0 +1,617 @@
+/**
+ * Profile Page Responsive Design
+ * Implements mobile, tablet, and desktop layouts for the profile page
+ * Requirements: 1.5 - Responsive layout adaptation
+ */
+
+/* ============================================
+   MOBILE LAYOUT (< 640px)
+   ============================================ */
+
+@media (max-width: 640px) {
+  /* Main Container */
+  .user-profile {
+    padding: var(--spacing-3, 12px);
+  }
+
+  /* Profile Tabs */
+  .profile-tabs {
+    padding: var(--spacing-3, 12px);
+    border-radius: var(--border-radius-lg, 8px);
+  }
+
+  .profile-tabs :deep(.el-tabs__header) {
+    margin-bottom: var(--spacing-3, 12px);
+  }
+
+  .profile-tabs :deep(.el-tabs__nav-wrap) {
+    padding: 0;
+  }
+
+  .profile-tabs :deep(.el-tabs__item) {
+    font-size: var(--font-size-sm, 14px);
+    padding: 0 var(--spacing-3, 12px);
+    height: 36px;
+    line-height: 36px;
+  }
+
+  /* Tab Content */
+  .tab-content {
+    padding-top: var(--spacing-3, 12px);
+  }
+
+  /* Section Title */
+  .section-title {
+    font-size: var(--font-size-lg, 18px);
+    margin: var(--spacing-4, 16px) 0 var(--spacing-3, 12px) 0;
+  }
+
+  /* Profile Header - Stack Vertically */
+  .profile-header .header-content {
+    flex-direction: column;
+    text-align: center;
+    padding: var(--spacing-5, 20px) var(--spacing-4, 16px);
+    gap: var(--spacing-4, 16px);
+    min-height: auto;
+  }
+
+  .profile-header .header-background {
+    height: 160px;
+  }
+
+  .profile-header .avatar-section {
+    margin: 0 auto;
+  }
+
+  .profile-header .info-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .profile-header .username {
+    font-size: var(--font-size-2xl, 24px);
+  }
+
+  .profile-header .email {
+    font-size: var(--font-size-sm, 14px);
+    word-break: break-all;
+  }
+
+  .profile-header .stats-section {
+    width: 100%;
+    justify-content: space-around;
+    gap: var(--spacing-2, 8px);
+    padding: var(--spacing-3, 12px) var(--spacing-4, 16px);
+  }
+
+  .profile-header .stat-item {
+    padding: var(--spacing-1, 4px);
+    flex: 1;
+  }
+
+  .profile-header .stat-value {
+    font-size: var(--font-size-lg, 18px);
+  }
+
+  .profile-header .stat-label {
+    font-size: var(--font-size-xs, 12px);
+  }
+
+  /* Statistics Cards - Single Column */
+  .statistics-cards .cards-grid {
+    grid-template-columns: 1fr;
+    gap: var(--spacing-3, 12px);
+  }
+
+  .statistics-cards .stat-card {
+    padding: var(--spacing-4, 16px);
+    gap: var(--spacing-3, 12px);
+  }
+
+  .statistics-cards .card-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+  }
+
+  .statistics-cards .card-value {
+    font-size: var(--font-size-xl, 20px);
+  }
+
+  .statistics-cards .card-label {
+    font-size: var(--font-size-xs, 12px);
+  }
+
+  /* Activity Timeline */
+  .activity-timeline {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .activity-timeline .timeline-item {
+    padding-left: var(--spacing-6, 24px);
+  }
+
+  .activity-timeline .timeline-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+    left: 0;
+  }
+
+  .activity-timeline .timeline-content {
+    padding: var(--spacing-3, 12px);
+  }
+
+  .activity-timeline .activity-title {
+    font-size: var(--font-size-base, 16px);
+  }
+
+  .activity-timeline .activity-description {
+    font-size: var(--font-size-sm, 14px);
+  }
+
+  .activity-timeline .activity-time {
+    font-size: var(--font-size-xs, 12px);
+  }
+
+  /* Profile Form */
+  .profile-form {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .profile-form :deep(.el-form-item) {
+    margin-bottom: var(--spacing-4, 16px);
+  }
+
+  .profile-form :deep(.el-form-item__label) {
+    font-size: var(--font-size-sm, 14px);
+    padding-bottom: var(--spacing-2, 8px);
+  }
+
+  .profile-form :deep(.el-input__inner),
+  .profile-form :deep(.el-textarea__inner) {
+    font-size: var(--font-size-base, 16px);
+  }
+
+  .profile-form .form-actions {
+    flex-direction: column;
+    gap: var(--spacing-2, 8px);
+  }
+
+  .profile-form .form-actions .el-button {
+    width: 100%;
+  }
+
+  /* Password Change Dialog */
+  .password-dialog :deep(.el-dialog) {
+    width: 90%;
+    margin: var(--spacing-4, 16px);
+  }
+
+  .password-dialog :deep(.el-dialog__body) {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .password-dialog :deep(.el-form-item__label) {
+    font-size: var(--font-size-sm, 14px);
+  }
+
+  /* Preferences Panel */
+  .preferences-panel {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .preferences-panel .preference-section {
+    margin-bottom: var(--spacing-4, 16px);
+  }
+
+  .preferences-panel .section-title {
+    font-size: var(--font-size-base, 16px);
+  }
+
+  .preferences-panel :deep(.el-form-item__label) {
+    font-size: var(--font-size-sm, 14px);
+  }
+
+  /* Security Card */
+  .security-card {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .security-card :deep(.el-card__header) {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .security-card :deep(.el-card__body) {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .security-card .el-button {
+    width: 100%;
+  }
+
+  /* Avatar Upload */
+  .avatar-upload .avatar-wrapper {
+    width: 100px;
+    height: 100px;
+  }
+
+  .avatar-upload .upload-overlay {
+    font-size: var(--font-size-xs, 12px);
+  }
+
+  /* Touch Targets - Minimum 44px */
+  .el-button,
+  .el-input,
+  .el-select,
+  .el-switch,
+  .stat-card,
+  .timeline-item {
+    min-height: 44px;
+  }
+
+  /* Adjust font sizes for readability */
+  body {
+    font-size: var(--font-size-base, 16px);
+  }
+
+  h1 {
+    font-size: var(--font-size-2xl, 24px);
+  }
+
+  h2 {
+    font-size: var(--font-size-xl, 20px);
+  }
+
+  h3 {
+    font-size: var(--font-size-lg, 18px);
+  }
+}
+
+/* ============================================
+   TABLET LAYOUT (640px - 1024px)
+   ============================================ */
+
+@media (min-width: 640px) and (max-width: 1024px) {
+  /* Main Container */
+  .user-profile {
+    padding: var(--spacing-5, 20px);
+  }
+
+  /* Profile Tabs */
+  .profile-tabs {
+    padding: var(--spacing-5, 20px);
+  }
+
+  /* Profile Header - Horizontal Layout */
+  .profile-header .header-content {
+    padding: var(--spacing-6, 24px);
+    gap: var(--spacing-5, 20px);
+  }
+
+  .profile-header .stats-section {
+    gap: var(--spacing-4, 16px);
+  }
+
+  /* Statistics Cards - Two Columns */
+  .statistics-cards .cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--spacing-4, 16px);
+  }
+
+  .statistics-cards .stat-card {
+    padding: var(--spacing-5, 20px);
+  }
+
+  /* Activity Timeline */
+  .activity-timeline {
+    padding: var(--spacing-5, 20px);
+  }
+
+  /* Profile Form */
+  .profile-form {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* Preferences Panel */
+  .preferences-panel {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  /* Security Card */
+  .security-card {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* Touch Targets - Optimized for tablets */
+  .el-button {
+    min-height: 40px;
+    padding: var(--spacing-2, 8px) var(--spacing-4, 16px);
+  }
+
+  .stat-card {
+    cursor: pointer;
+    transition: transform var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+  }
+
+  .stat-card:active {
+    transform: scale(0.98);
+  }
+
+  /* Adjust card sizes for better tablet experience */
+  .statistics-cards .card-icon {
+    width: 52px;
+    height: 52px;
+    font-size: 22px;
+  }
+
+  .statistics-cards .card-value {
+    font-size: var(--font-size-2xl, 24px);
+  }
+}
+
+/* ============================================
+   DESKTOP LAYOUT (> 1024px)
+   ============================================ */
+
+@media (min-width: 1024px) {
+  /* Main Container */
+  .user-profile {
+    padding: var(--spacing-6, 24px);
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* Profile Tabs */
+  .profile-tabs {
+    padding: var(--spacing-6, 24px);
+  }
+
+  /* Profile Header - Full Width */
+  .profile-header .header-content {
+    padding: var(--spacing-8, 32px);
+    gap: var(--spacing-6, 24px);
+  }
+
+  /* Statistics Cards - Three Columns */
+  .statistics-cards .cards-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--spacing-4, 16px);
+  }
+
+  /* Activity Timeline - Side by Side with Other Content */
+  .tab-content {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--spacing-6, 24px);
+  }
+
+  /* Profile Form - Centered with Max Width */
+  .profile-form {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  /* Preferences Panel - Centered with Max Width */
+  .preferences-panel {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  /* Security Card - Centered */
+  .security-card {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* Hover Effects for Desktop */
+  .stat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover, 0 20px 60px rgba(0, 0, 0, 0.15));
+  }
+
+  .timeline-item:hover {
+    transform: translateX(4px);
+  }
+}
+
+/* ============================================
+   LARGE DESKTOP (> 1280px)
+   ============================================ */
+
+@media (min-width: 1280px) {
+  /* Statistics Cards - Four Columns */
+  .statistics-cards .cards-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* Maximize screen space usage */
+  .user-profile {
+    max-width: 1600px;
+  }
+}
+
+/* ============================================
+   EXTRA LARGE DESKTOP (> 1536px)
+   ============================================ */
+
+@media (min-width: 1536px) {
+  /* Statistics Cards - Six Columns for very large screens */
+  .statistics-cards .cards-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .user-profile {
+    max-width: 1800px;
+  }
+}
+
+/* ============================================
+   LANDSCAPE MOBILE (< 640px height)
+   ============================================ */
+
+@media (max-height: 640px) and (orientation: landscape) {
+  .profile-header .header-background {
+    height: 120px;
+  }
+
+  .profile-header .header-content {
+    min-height: 120px;
+    padding: var(--spacing-4, 16px);
+  }
+
+  .profile-header .avatar-section {
+    display: none; /* Hide avatar in landscape to save space */
+  }
+
+  .profile-tabs {
+    padding: var(--spacing-3, 12px);
+  }
+}
+
+/* ============================================
+   PRINT STYLES
+   ============================================ */
+
+@media print {
+  .user-profile {
+    padding: 0;
+  }
+
+  .profile-header .header-background {
+    background: #667eea !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .profile-tabs :deep(.el-tabs__header) {
+    display: none;
+  }
+
+  .tab-content {
+    display: block !important;
+  }
+
+  .statistics-cards .cards-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--spacing-3, 12px);
+  }
+
+  .stat-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Hide interactive elements */
+  .el-button,
+  .avatar-upload .upload-overlay,
+  .password-dialog {
+    display: none !important;
+  }
+}
+
+/* ============================================
+   ACCESSIBILITY - HIGH CONTRAST MODE
+   ============================================ */
+
+@media (prefers-contrast: high) {
+  .stat-card {
+    border: 2px solid currentColor;
+  }
+
+  .profile-header .header-background {
+    opacity: 0.9;
+  }
+
+  .card-icon {
+    border: 2px solid white;
+  }
+}
+
+/* ============================================
+   REDUCED MOTION SUPPORT
+   ============================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card,
+  .timeline-item,
+  .profile-header {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .stat-card:hover,
+  .timeline-item:hover {
+    transform: none !important;
+  }
+}
+
+/* ============================================
+   DARK MODE RESPONSIVE ADJUSTMENTS
+   ============================================ */
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] .stat-card {
+    background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+  }
+
+  [data-theme="auto"] .profile-header .header-content {
+    background: linear-gradient(
+      to bottom,
+      rgba(31, 41, 55, 0.3) 0%,
+      rgba(31, 41, 55, 0.95) 60%,
+      rgba(31, 41, 55, 1) 100%
+    );
+  }
+}
+
+/* ============================================
+   UTILITY CLASSES FOR RESPONSIVE VISIBILITY
+   ============================================ */
+
+.mobile-only {
+  display: none;
+}
+
+.tablet-only {
+  display: none;
+}
+
+.desktop-only {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .mobile-only {
+    display: block;
+  }
+  
+  .hide-mobile {
+    display: none !important;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1024px) {
+  .tablet-only {
+    display: block;
+  }
+  
+  .hide-tablet {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .desktop-only {
+    display: block;
+  }
+  
+  .hide-desktop {
+    display: none !important;
+  }
+}

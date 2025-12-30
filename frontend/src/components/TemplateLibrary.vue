@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .template-library {
-  background: #f8fafc;
+  background: var(--color-bg-light);
   min-height: 75vh;
   max-height: 75vh;
   overflow-y: auto;
@@ -511,7 +511,7 @@ onBeforeUnmount(() => {
 
 .template-desc {
   font-size: 13px;
-  color: #374151;
+  color: var(--color-text-regular);
   margin: 0 0 12px 0;
   height: 40px;
   overflow: hidden;

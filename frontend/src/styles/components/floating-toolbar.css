@@ -1,0 +1,81 @@
+/**
+ * 浮动工具栏样式
+ * 
+ * 包含浮动工具栏的tooltip样式，确保在浅色和深色主题下都有正确的显示效果
+ * 
+ * 注意：Element Plus tooltip通过teleport渲染到body，
+ * 主题切换时body会添加dark类，html会添加data-theme="dark"属性
+ * 
+ * 使用方法：在el-tooltip组件上添加 popper-class="floating-toolbar-tooltip"
+ */
+
+/* ==================== 浮动工具栏 Tooltip 样式 ==================== */
+
+/* 
+ * 浅色主题 - 默认样式（非dark模式）
+ * Element Plus tooltip默认是深色的，需要覆盖为浅色
+ * 使用高优先级选择器确保覆盖Element Plus默认样式
+ */
+.el-popper.floating-toolbar-tooltip,
+.floating-toolbar-tooltip.el-popper,
+.floating-toolbar-tooltip.el-popper.is-dark,
+div.floating-toolbar-tooltip {
+  --el-bg-color-overlay: #ffffff;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e4e7ed !important;
+  color: #303133 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1) !important;
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+}
+
+/* 浅色主题箭头 - 所有方向 */
+.el-popper.floating-toolbar-tooltip .el-popper__arrow::before,
+.floating-toolbar-tooltip.el-popper .el-popper__arrow::before,
+.floating-toolbar-tooltip.el-popper.is-dark .el-popper__arrow::before,
+div.floating-toolbar-tooltip .el-popper__arrow::before {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border-color: #e4e7ed !important;
+}
+
+/* 
+ * 深色主题
+ * 当body有dark类或html有data-theme="dark"时应用深色样式
+ * 注意：tooltip是teleport到body的子元素，所以使用body.dark选择器
+ */
+body.dark .el-popper.floating-toolbar-tooltip,
+body.dark .floating-toolbar-tooltip.el-popper,
+body.dark .floating-toolbar-tooltip.el-popper.is-dark,
+body.dark div.floating-toolbar-tooltip,
+body.theme-dark .el-popper.floating-toolbar-tooltip,
+body.theme-dark .floating-toolbar-tooltip.el-popper,
+html[data-theme="dark"] .el-popper.floating-toolbar-tooltip,
+html[data-theme="dark"] .floating-toolbar-tooltip.el-popper,
+html[data-theme="dark"] .floating-toolbar-tooltip.el-popper.is-dark,
+html[data-theme="dark"] div.floating-toolbar-tooltip {
+  --el-bg-color-overlay: #1f2937;
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  border: 1px solid #374151 !important;
+  color: #f9fafb !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* 深色主题箭头 */
+body.dark .el-popper.floating-toolbar-tooltip .el-popper__arrow::before,
+body.dark .floating-toolbar-tooltip.el-popper .el-popper__arrow::before,
+body.dark .floating-toolbar-tooltip.el-popper.is-dark .el-popper__arrow::before,
+body.dark div.floating-toolbar-tooltip .el-popper__arrow::before,
+body.theme-dark .el-popper.floating-toolbar-tooltip .el-popper__arrow::before,
+body.theme-dark .floating-toolbar-tooltip.el-popper .el-popper__arrow::before,
+html[data-theme="dark"] .el-popper.floating-toolbar-tooltip .el-popper__arrow::before,
+html[data-theme="dark"] .floating-toolbar-tooltip.el-popper .el-popper__arrow::before,
+html[data-theme="dark"] .floating-toolbar-tooltip.el-popper.is-dark .el-popper__arrow::before,
+html[data-theme="dark"] div.floating-toolbar-tooltip .el-popper__arrow::before {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}

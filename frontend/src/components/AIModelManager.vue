@@ -1,19 +1,24 @@
 <template>
   <div class="ai-model-manager">
+    <!-- 统一配置头部 -->
+    <div class="settings-config-header">
+      <div class="config-header-left">
+        <div class="config-header-icon">🤖</div>
+        <div class="config-header-info">
+          <h3 class="config-header-title">AI模型配置</h3>
+          <p class="config-header-subtitle">管理AI模型的增删改查、测试连接和默认模型设置</p>
+        </div>
+      </div>
+      <div class="config-header-actions">
+        <el-button type="primary" @click="showAddDialog">
+          <el-icon><Plus /></el-icon>
+          添加模型
+        </el-button>
+      </div>
+    </div>
+
     <!-- 模型列表 -->
     <el-card class="models-card" shadow="hover">
-      <template #header>
-        <div class="card-header">
-          <div class="header-left">
-            <el-icon class="header-icon"><Setting /></el-icon>
-            <span class="header-title">AI模型配置</span>
-          </div>
-          <el-button type="primary" @click="showAddDialog">
-            <el-icon><Plus /></el-icon>
-            添加模型
-          </el-button>
-        </div>
-      </template>
 
       <el-table
         v-loading="loading"
@@ -1018,7 +1023,7 @@ onMounted(() => {
 }
 
 .models-card {
-  margin-bottom: 20px;
+  margin-bottom: 0;
 }
 
 /* 表格样式 - 紧凑优化 */

@@ -1,0 +1,439 @@
+/**
+ * Normalize Styles
+ * 标准化样式 - 确保跨浏览器一致性
+ * 
+ * 基于现代浏览器的标准化样式
+ * 保持浏览器默认样式的同时修复常见不一致问题
+ */
+
+/* ==================== Document ==================== */
+
+/**
+ * 1. 修正所有浏览器中的行高
+ * 2. 防止iOS中方向改变后字体大小调整
+ */
+html {
+  line-height: 1.15; /* 1 */
+  -webkit-text-size-adjust: 100%; /* 2 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ==================== Sections ==================== */
+
+/**
+ * 移除所有浏览器中的默认margin
+ */
+body {
+  margin: 0;
+}
+
+/**
+ * 在Chrome、Firefox和Safari中一致地渲染main元素
+ */
+main {
+  display: block;
+}
+
+/* ==================== Grouping content ==================== */
+
+/**
+ * 1. 在Firefox中添加正确的box sizing
+ * 2. 在Edge和IE中显示overflow
+ */
+hr {
+  box-sizing: content-box; /* 1 */
+  height: 0; /* 1 */
+  overflow: visible; /* 2 */
+  border: 0;
+  border-top: 1px solid var(--color-border-base);
+  margin: var(--space-4) 0;
+}
+
+/**
+ * 1. 修正所有浏览器中字体大小的继承和缩放
+ * 2. 修正所有浏览器中奇怪的em字体大小
+ */
+pre {
+  font-family: var(--font-family-mono); /* 1 */
+  font-size: 1em; /* 2 */
+  overflow: auto;
+  padding: var(--space-4);
+  background-color: var(--color-bg-page);
+  border-radius: var(--radius-base);
+}
+
+/* ==================== Text-level semantics ==================== */
+
+/**
+ * 移除IE 10中活动链接的灰色背景
+ */
+a {
+  background-color: transparent;
+  color: var(--color-primary);
+  text-decoration: none;
+  transition: var(--transition-fast);
+}
+
+a:hover {
+  color: var(--color-primary-light-1);
+}
+
+a:active {
+  color: var(--color-primary-dark-1);
+}
+
+/**
+ * 1. 移除Chrome 57-中的底部边框
+ * 2. 在Chrome、Edge、IE、Opera和Safari中添加正确的文本装饰
+ */
+abbr[title] {
+  border-bottom: none; /* 1 */
+  text-decoration: underline; /* 2 */
+  text-decoration: underline dotted; /* 2 */
+  cursor: help;
+}
+
+/**
+ * 在Chrome、Edge和Safari中添加正确的字重
+ */
+b,
+strong {
+  font-weight: var(--font-weight-bold);
+}
+
+/**
+ * 1. 修正所有浏览器中字体大小的继承和缩放
+ * 2. 修正所有浏览器中奇怪的em字体大小
+ */
+code,
+kbd,
+samp {
+  font-family: var(--font-family-mono); /* 1 */
+  font-size: 0.875em; /* 2 */
+  padding: 2px 6px;
+  background-color: var(--color-bg-page);
+  border-radius: var(--radius-sm);
+}
+
+/**
+ * 在所有浏览器中添加正确的字体大小
+ */
+small {
+  font-size: 80%;
+}
+
+/**
+ * 防止sub和sup元素影响所有浏览器中的行高
+ */
+sub,
+sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+sup {
+  top: -0.5em;
+}
+
+/* ==================== Embedded content ==================== */
+
+/**
+ * 移除IE 10中链接内图像的边框
+ */
+img {
+  border-style: none;
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ==================== Forms ==================== */
+
+/**
+ * 1. 更改所有浏览器中的字体样式
+ * 2. 移除Firefox和Safari中的margin
+ */
+button,
+input,
+optgroup,
+select,
+textarea {
+  font-family: inherit; /* 1 */
+  font-size: 100%; /* 1 */
+  line-height: 1.15; /* 1 */
+  margin: 0; /* 2 */
+}
+
+/**
+ * 在IE中显示overflow
+ * 1. 在Edge中显示overflow
+ */
+button,
+input { /* 1 */
+  overflow: visible;
+}
+
+/**
+ * 移除Edge、Firefox和IE中文本转换的继承
+ * 1. 移除Firefox中文本转换的继承
+ */
+button,
+select { /* 1 */
+  text-transform: none;
+}
+
+/**
+ * 修正iOS和Safari中无法设置可点击类型样式的问题
+ */
+button,
+[type="button"],
+[type="reset"],
+[type="submit"] {
+  -webkit-appearance: button;
+  cursor: pointer;
+}
+
+/**
+ * 移除Firefox中的内边框和内边距
+ */
+button::-moz-focus-inner,
+[type="button"]::-moz-focus-inner,
+[type="reset"]::-moz-focus-inner,
+[type="submit"]::-moz-focus-inner {
+  border-style: none;
+  padding: 0;
+}
+
+/**
+ * 恢复前一个规则未设置的焦点样式
+ */
+button:-moz-focusring,
+[type="button"]:-moz-focusring,
+[type="reset"]:-moz-focusring,
+[type="submit"]:-moz-focusring {
+  outline: 1px dotted ButtonText;
+}
+
+/**
+ * 修正Firefox中的内边距
+ */
+fieldset {
+  padding: 0.35em 0.75em 0.625em;
+  margin: 0 2px;
+  border: 1px solid var(--color-border-base);
+  border-radius: var(--radius-base);
+}
+
+/**
+ * 1. 修正Edge和IE中的文本换行
+ * 2. 修正IE中从fieldset元素继承的颜色
+ * 3. 移除内边距,这样开发者在所有浏览器中将fieldset元素归零时不会被绊倒
+ */
+legend {
+  box-sizing: border-box; /* 1 */
+  color: inherit; /* 2 */
+  display: table; /* 1 */
+  max-width: 100%; /* 1 */
+  padding: 0; /* 3 */
+  white-space: normal; /* 1 */
+}
+
+/**
+ * 在Chrome、Firefox和Opera中添加正确的垂直对齐
+ */
+progress {
+  vertical-align: baseline;
+}
+
+/**
+ * 移除IE 10+中的默认垂直滚动条
+ */
+textarea {
+  overflow: auto;
+  resize: vertical;
+}
+
+/**
+ * 1. 在IE 10中添加正确的box sizing
+ * 2. 移除IE 10中的内边距
+ */
+[type="checkbox"],
+[type="radio"] {
+  box-sizing: border-box; /* 1 */
+  padding: 0; /* 2 */
+}
+
+/**
+ * 修正Chrome中递增和递减按钮的光标样式
+ */
+[type="number"]::-webkit-inner-spin-button,
+[type="number"]::-webkit-outer-spin-button {
+  height: auto;
+}
+
+/**
+ * 1. 修正Chrome和Safari中的奇怪外观
+ * 2. 修正Safari中的outline样式
+ */
+[type="search"] {
+  -webkit-appearance: textfield; /* 1 */
+  outline-offset: -2px; /* 2 */
+}
+
+/**
+ * 移除macOS上Chrome和Safari中的内边距
+ */
+[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+/**
+ * 1. 修正iOS和Safari中无法设置可点击类型样式的问题
+ * 2. 在Safari中将字体属性更改为inherit
+ */
+::-webkit-file-upload-button {
+  -webkit-appearance: button; /* 1 */
+  font: inherit; /* 2 */
+}
+
+/* ==================== Interactive ==================== */
+
+/*
+ * 在Edge、IE 10+和Firefox中添加正确的display
+ */
+details {
+  display: block;
+}
+
+/*
+ * 在所有浏览器中添加正确的display
+ */
+summary {
+  display: list-item;
+  cursor: pointer;
+}
+
+/* ==================== Misc ==================== */
+
+/**
+ * 在IE 10+中添加正确的display
+ */
+template {
+  display: none;
+}
+
+/**
+ * 在IE 10中添加正确的display
+ */
+[hidden] {
+  display: none !important;
+}
+
+/* ==================== Accessibility ==================== */
+
+/**
+ * 改进所有浏览器中的焦点样式
+ */
+:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/**
+ * 仅在键盘导航时显示焦点样式
+ */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/**
+ * 禁用状态样式
+ */
+[disabled],
+.disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/**
+ * 只读状态样式
+ */
+[readonly] {
+  cursor: default;
+}
+
+/* ==================== Print ==================== */
+
+/**
+ * 打印样式优化
+ */
+@media print {
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  a,
+  a:visited {
+    text-decoration: underline;
+  }
+
+  a[href]::after {
+    content: " (" attr(href) ")";
+  }
+
+  abbr[title]::after {
+    content: " (" attr(title) ")";
+  }
+
+  a[href^="#"]::after,
+  a[href^="javascript:"]::after {
+    content: "";
+  }
+
+  pre {
+    white-space: pre-wrap !important;
+  }
+
+  pre,
+  blockquote {
+    border: 1px solid #999;
+    page-break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  img {
+    page-break-inside: avoid;
+  }
+
+  p,
+  h2,
+  h3 {
+    orphans: 3;
+    widows: 3;
+  }
+
+  h2,
+  h3 {
+    page-break-after: avoid;
+  }
+}

@@ -148,6 +148,7 @@ import {
   Loading,
 } from "@element-plus/icons-vue";
 import { globalThemeSystemManager, THEME_TYPES } from "@/utils/theme-system.js";
+import { themePerformanceOptimizer } from "@/utils/theme-performance.js";
 import { ElMessage } from "element-plus";
 
 // Props 定义
@@ -292,17 +293,24 @@ const handleSimpleToggle = () => {
   handleThemeSelect(nextTheme.value);
 };
 
-// 主题选择处理
+// 主题选择处理 - 集成ThemePerformanceOptimizer优化
+// 需求: 1.1, 4.1, 4.4
 const handleThemeSelect = async (themeValue) => {
   if (isTransitioning.value || themeValue === currentTheme.value) return;
 
-  // 开始过渡
+  const startTime = performance.now();
   isTransitioning.value = true;
+  
+  // 发送开始事件
   emit("theme-transition-start", themeValue);
 
-  const startTime = performance.now();
-
   try {
+    // 需求4.1: 在切换前调用prepareTransition，添加will-change属性
+    themePerformanceOptimizer.prepareTransition();
+    
+    // 获取过渡配置以确定清理延迟时间
+    const transitionConfig = themePerformanceOptimizer.getTransitionConfig();
+    
     // 切换主题
     globalThemeSystemManager.switchTheme(themeValue);
     currentTheme.value = themeValue;
@@ -316,24 +324,31 @@ const handleThemeSelect = async (themeValue) => {
       config: globalThemeSystemManager.getThemeConfig(themeValue),
     });
 
-    // 显示成功消息
-    const themeConfig = availableThemes.value.find(
-      (t) => t.value === themeValue,
-    );
-    if (themeConfig) {
-      const switchTime = Math.round(performance.now() - startTime);
-      ElMessage.success(`已切换到${themeConfig.label}主题 (${switchTime}ms)`);
-    }
-
-    // 延迟结束过渡状态
+    // 需求4.4: 在切换后调用cleanupTransition，移除will-change属性
+    // 使用过渡配置中的duration来延迟清理
     setTimeout(() => {
+      themePerformanceOptimizer.cleanupTransition();
       isTransitioning.value = false;
+      
+      // 发送结束事件
       emit("theme-transition-end", themeValue);
-    }, 300);
+      
+      // 显示切换完成消息
+      const themeConfig = availableThemes.value.find(
+        (t) => t.value === themeValue,
+      );
+      if (themeConfig) {
+        const switchTime = Math.round(performance.now() - startTime);
+        ElMessage.success(`已切换到${themeConfig.label}主题 (${switchTime}ms)`);
+      }
+    }, transitionConfig.duration);
+    
   } catch (error) {
     console.error("Theme switch failed:", error);
-    ElMessage.error("主题切换失败，请重试");
+    // 确保清理过渡状态
+    themePerformanceOptimizer.cleanupTransition();
     isTransitioning.value = false;
+    ElMessage.error("主题切换失败，请重试");
   }
 };
 
@@ -357,12 +372,38 @@ const updatePerformanceStats = () => {
   }
 };
 
+// 应用性能降级类
+// 需求4.5: 检测低性能设备，简化或禁用过渡效果
+const applyPerformanceDegradation = () => {
+  const performanceLevel = themePerformanceOptimizer.detectDevicePerformance();
+  const html = document.documentElement;
+  
+  // 移除所有性能相关类
+  html.classList.remove('theme-reduced-motion', 'theme-medium-performance');
+  
+  // 根据性能级别添加相应的类
+  if (performanceLevel === 'low') {
+    html.classList.add('theme-reduced-motion');
+    console.log('🔋 低性能设备检测：已禁用主题过渡动画');
+  } else if (performanceLevel === 'medium') {
+    html.classList.add('theme-medium-performance');
+    console.log('⚡ 中等性能设备检测：已简化主题过渡效果');
+  } else {
+    console.log('🚀 高性能设备检测：启用完整主题过渡效果');
+  }
+  
+  return performanceLevel;
+};
+
 // 组件挂载
 onMounted(() => {
   setupThemeListener();
 
   // 同步当前主题状态
   currentTheme.value = globalThemeSystemManager.getCurrentTheme();
+  
+  // 需求4.5: 检测设备性能并应用降级策略
+  applyPerformanceDegradation();
 
   console.log("✅ ThemeSwitch 组件初始化成功");
 });
@@ -568,11 +609,11 @@ onUnmounted(() => {
 }
 
 .preview-light {
-  background: #ffffff;
+  background: var(--color-white);
 }
 
 .preview-dark {
-  background: #1f2937;
+  background: var(--color-gray-800);
 }
 
 .preview-auto {

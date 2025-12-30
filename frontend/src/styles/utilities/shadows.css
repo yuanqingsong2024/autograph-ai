@@ -1,0 +1,243 @@
+/* ==================== Shadow Utilities ==================== */
+/* 阴影工具类 - 控制盒阴影和文本阴影 */
+
+/* 盒阴影 */
+.shadow-none {
+  box-shadow: none !important;
+}
+
+.shadow-xs {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}
+
+.shadow-sm {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+}
+
+.shadow {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
+.shadow-md {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+}
+
+.shadow-lg {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+}
+
+.shadow-xl {
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18) !important;
+}
+
+.shadow-2xl {
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2) !important;
+}
+
+.shadow-3xl {
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* 内阴影 */
+.shadow-inner {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.06) !important;
+}
+
+.shadow-inner-sm {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}
+
+.shadow-inner-lg {
+  box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* 彩色阴影 */
+.shadow-primary {
+  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.3) !important;
+}
+
+.shadow-success {
+  box-shadow: 0 4px 16px rgba(103, 194, 58, 0.3) !important;
+}
+
+.shadow-warning {
+  box-shadow: 0 4px 16px rgba(230, 162, 60, 0.3) !important;
+}
+
+.shadow-danger {
+  box-shadow: 0 4px 16px rgba(245, 108, 108, 0.3) !important;
+}
+
+.shadow-info {
+  box-shadow: 0 4px 16px rgba(144, 147, 153, 0.3) !important;
+}
+
+/* 悬停阴影 */
+.hover-shadow:hover {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1) !important;
+  transition: box-shadow 0.3s ease !important;
+}
+
+.hover-shadow-sm:hover {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  transition: box-shadow 0.3s ease !important;
+}
+
+.hover-shadow-md:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+  transition: box-shadow 0.3s ease !important;
+}
+
+.hover-shadow-lg:hover {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  transition: box-shadow 0.3s ease !important;
+}
+
+.hover-shadow-xl:hover {
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18) !important;
+  transition: box-shadow 0.3s ease !important;
+}
+
+.hover-shadow-none:hover {
+  box-shadow: none !important;
+  transition: box-shadow 0.3s ease !important;
+}
+
+/* 卡片阴影 - 常用于卡片组件 */
+.card-shadow {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
+.card-shadow-hover {
+  transition: box-shadow 0.3s ease !important;
+}
+
+.card-shadow-hover:hover {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* 浮动阴影 - 用于浮动元素 */
+.float-shadow {
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* 对话框阴影 */
+.dialog-shadow {
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* 下拉阴影 */
+.dropdown-shadow {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* 导航栏阴影 */
+.navbar-shadow {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* 侧边栏阴影 */
+.sidebar-shadow {
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* 底部阴影 */
+.shadow-bottom {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* 顶部阴影 */
+.shadow-top {
+  box-shadow: 0 -4px 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* 左侧阴影 */
+.shadow-left {
+  box-shadow: -4px 0 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* 右侧阴影 */
+.shadow-right {
+  box-shadow: 4px 0 8px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* 文本阴影 */
+.text-shadow-none {
+  text-shadow: none !important;
+}
+
+.text-shadow-sm {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+}
+
+.text-shadow {
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+}
+
+.text-shadow-md {
+  text-shadow: 0 3px 6px rgba(0, 0, 0, 0.15) !important;
+}
+
+.text-shadow-lg {
+  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+.text-shadow-xl {
+  text-shadow: 0 6px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* 发光效果 */
+.glow-primary {
+  box-shadow: 0 0 20px rgba(64, 158, 255, 0.5) !important;
+}
+
+.glow-success {
+  box-shadow: 0 0 20px rgba(103, 194, 58, 0.5) !important;
+}
+
+.glow-warning {
+  box-shadow: 0 0 20px rgba(230, 162, 60, 0.5) !important;
+}
+
+.glow-danger {
+  box-shadow: 0 0 20px rgba(245, 108, 108, 0.5) !important;
+}
+
+/* 深色主题阴影调整 */
+@media (prefers-color-scheme: dark) {
+  .shadow-xs {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+  }
+  
+  .shadow-sm {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+  }
+  
+  .shadow {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4) !important;
+  }
+  
+  .shadow-md {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+  }
+  
+  .shadow-lg {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
+  }
+  
+  .shadow-xl {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7) !important;
+  }
+}
+
+/* 减少动画模式 - 禁用阴影过渡 */
+@media (prefers-reduced-motion: reduce) {
+  .hover-shadow:hover,
+  .hover-shadow-sm:hover,
+  .hover-shadow-md:hover,
+  .hover-shadow-lg:hover,
+  .hover-shadow-xl:hover,
+  .card-shadow-hover:hover {
+    transition: none !important;
+  }
+}

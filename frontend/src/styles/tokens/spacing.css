@@ -1,0 +1,101 @@
+/**
+ * Spacing Tokens
+ * 
+ * 基于8px的间距比例系统
+ * 用于统一管理所有padding和margin值
+ * 
+ * 使用方式:
+ * - padding: var(--space-4);  // 32px
+ * - margin: var(--space-2) var(--space-3);  // 16px 24px
+ */
+
+:root {
+  /* ===== 基础间距比例 (8px基准) ===== */
+  --space-0: 0px;  /* 0.000rem */
+  --space-1: 8px;  /* 0.500rem */
+  --space-2: 16px;  /* 1.000rem */
+  --space-3: 24px;  /* 1.500rem */
+  --space-4: 32px;  /* 2.000rem */
+  --space-5: 40px;  /* 2.500rem */
+  --space-6: 48px;  /* 3.000rem */
+  --space-7: 56px;  /* 3.500rem */
+  --space-8: 64px;  /* 4.000rem */
+  --space-9: 72px;  /* 4.500rem */
+  --space-10: 80px;  /* 5.000rem */
+  --space-11: 88px;  /* 5.500rem */
+  --space-12: 96px;  /* 6.000rem */
+  
+  /* ===== 微小间距 (用于边框、细节调整) ===== */
+  --space-px: 1px;     /* 1px - 最小单位 */
+  --space-0-5: 2px;    /* 2px - 半个基础单位 */
+  --space-1-5: 12px;   /* 12px - 1.5倍基础单位 */
+  --space-2-5: 20px;   /* 20px - 2.5倍基础单位 */
+  
+  /* ===== 超大间距 (用于特殊布局) ===== */
+  --space-16: 128px;   /* 8.000rem */
+  --space-20: 160px;   /* 10.000rem */
+  --space-24: 192px;   /* 12.000rem */
+  --space-32: 256px;   /* 16.000rem */
+  
+  /* ===== 语义化间距别名 ===== */
+  --space-none: var(--space-0);
+  --space-xs: var(--space-1);    /* 8px - 极小间距 */
+  --space-sm: var(--space-2);    /* 16px - 小间距 */
+  --space-md: var(--space-3);    /* 24px - 中等间距 */
+  --space-lg: var(--space-4);    /* 32px - 大间距 */
+  --space-xl: var(--space-6);    /* 48px - 超大间距 */
+  --space-2xl: var(--space-8);   /* 64px - 极大间距 */
+  --space-3xl: var(--space-12);  /* 96px - 超级大间距 */
+  
+  /* ===== 组件特定间距 ===== */
+  --space-card-padding: var(--space-2);        /* 卡片内边距: 16px */
+  --space-card-gap: var(--space-1-5);          /* 卡片间距: 12px */
+  --space-section-gap: var(--space-1-5);       /* 区块间距: 12px */
+  --space-form-item-gap: var(--space-2);       /* 表单项间距: 16px */
+  --space-button-padding-x: var(--space-2);    /* 按钮水平内边距: 16px */
+  --space-button-padding-y: var(--space-1);    /* 按钮垂直内边距: 8px */
+  --space-input-padding: var(--space-1-5);     /* 输入框内边距: 12px */
+  --space-page-padding: var(--space-2);        /* 页面内边距: 16px */
+  --space-container-padding: var(--space-3);   /* 容器内边距: 24px */
+}
+
+/* ===== 现有值映射参考 ===== */
+/*
+以下是从现有CSS文件中提取的间距值及其映射到8px比例系统的建议:
+
+精确映射 (无需调整):
+  0px   -> var(--space-0)
+  8px   -> var(--space-1) 或 var(--space-xs)
+  16px  -> var(--space-2) 或 var(--space-sm)
+  24px  -> var(--space-3) 或 var(--space-md)
+  32px  -> var(--space-4) 或 var(--space-lg)
+  40px  -> var(--space-5)
+  80px  -> var(--space-10)
+
+微小值 (用于边框和细节):
+  1px   -> var(--space-px)
+  2px   -> var(--space-0-5)
+  3-4px -> var(--space-0-5) 或 var(--space-px) (根据上下文)
+
+接近标准值 (建议调整):
+  5-7px   -> var(--space-1) (8px)
+  9-11px  -> var(--space-1) (8px) 或 var(--space-1-5) (12px)
+  12px    -> var(--space-1-5)
+  14-15px -> var(--space-2) (16px)
+  18px    -> var(--space-2) (16px) 或 var(--space-2-5) (20px)
+  20px    -> var(--space-2-5)
+  28-30px -> var(--space-4) (32px)
+  50px    -> var(--space-6) (48px)
+  60px    -> var(--space-7) (56px) 或 var(--space-8) (64px)
+
+特殊大值 (用于特殊布局):
+  140px   -> var(--space-16) (128px) 或 var(--space-20) (160px)
+  280px   -> var(--space-32) (256px)
+
+使用建议:
+1. 优先使用语义化别名 (--space-xs, --space-sm, --space-md 等)
+2. 对于组件内部间距,使用组件特定变量 (--space-card-padding 等)
+3. 对于边框和1-2px的细节,使用 --space-px 或 --space-0-5
+4. 尽量避免使用非标准值,保持8px的倍数关系
+5. 如果必须使用非标准值,在组件级别定义新的语义化变量
+*/

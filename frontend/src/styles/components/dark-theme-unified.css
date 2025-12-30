@@ -1,0 +1,929 @@
+/**
+ * Dark Theme Unified Styles - 统一深色主题样式
+ * 
+ * 本文件定义了深色主题下的统一样式规则，包括：
+ * - 页面容器深色背景样式
+ * - 区块间距统一样式
+ * - 卡片间距统一样式
+ * - 状态指示器样式
+ * 
+ * Requirements: 1.1, 1.3, 2.1, 2.2, 2.3, 2.4, 2.5
+ * 
+ * 设计原则：
+ * 1. 一致性 - 所有页面使用相同的深色主题变量和样式规则
+ * 2. 层次感 - 通过不同深度的背景色创建视觉层次
+ * 3. 可读性 - 确保文本和交互元素在深色背景上清晰可见
+ * 4. 无闪烁 - 主题切换时保持平滑过渡，避免视觉闪烁
+ */
+
+/* ==================== 页面容器深色背景样式 ==================== */
+/* Requirements: 1.1, 1.3 - 页面背景色统一 */
+
+/* 主页面容器 - 统一渐变背景 */
+[data-theme="dark"] .page-container,
+[data-theme="dark"] .main-container,
+[data-theme="dark"] .content-wrapper,
+[data-theme="dark"] .app-main,
+.dark .page-container,
+.dark .main-container,
+.dark .content-wrapper,
+.dark .app-main,
+html.dark .page-container,
+html.dark .main-container,
+html.dark .content-wrapper,
+html.dark .app-main {
+  background: var(--dark-bg-gradient, linear-gradient(135deg, #0f172a 0%, #1e293b 100%)) !important;
+  min-height: 100vh;
+  transition: background var(--page-bg-transition-duration, 300ms) ease;
+}
+
+/* 页面内容区域 */
+[data-theme="dark"] .page-content,
+[data-theme="dark"] .content-area,
+[data-theme="dark"] .main-content,
+.dark .page-content,
+.dark .content-area,
+.dark .main-content,
+html.dark .page-content,
+html.dark .content-area,
+html.dark .main-content {
+  background: transparent !important;
+}
+
+/* 装饰层效果 - 0.05透明度 */
+[data-theme="dark"] .page-container::before,
+[data-theme="dark"] .main-container::before,
+.dark .page-container::before,
+.dark .main-container::before,
+html.dark .page-container::before,
+html.dark .main-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(
+    ellipse at top right,
+    rgba(102, 126, 234, var(--dark-overlay-opacity, 0.05)) 0%,
+    transparent 50%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 确保内容在装饰层之上 */
+[data-theme="dark"] .page-container > *,
+[data-theme="dark"] .main-container > *,
+.dark .page-container > *,
+.dark .main-container > *,
+html.dark .page-container > *,
+html.dark .main-container > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 嵌套容器背景层次 - Requirement 1.4 */
+[data-theme="dark"] .nested-container,
+[data-theme="dark"] .inner-container,
+[data-theme="dark"] .sub-section,
+.dark .nested-container,
+.dark .inner-container,
+.dark .sub-section,
+html.dark .nested-container,
+html.dark .inner-container,
+html.dark .sub-section {
+  background: var(--dark-bg-nested, #374151) !important;
+  border-radius: 12px;
+}
+
+/* ==================== 区块间距统一样式 ==================== */
+/* Requirements: 2.1, 2.2, 2.3, 2.4, 2.5 */
+
+/* 主要区块间距 - 12px */
+[data-theme="dark"] .section-gap,
+[data-theme="dark"] .page-sections,
+[data-theme="dark"] .content-sections,
+.dark .section-gap,
+.dark .page-sections,
+.dark .content-sections,
+html.dark .section-gap,
+html.dark .page-sections,
+html.dark .content-sections {
+  gap: var(--spacing-section, 12px) !important;
+}
+
+/* 页面区块容器 */
+[data-theme="dark"] .page-section,
+[data-theme="dark"] .content-section,
+.dark .page-section,
+.dark .content-section,
+html.dark .page-section,
+html.dark .content-section {
+  margin-bottom: var(--spacing-section, 12px);
+}
+
+/* 最后一个区块不需要底部间距 */
+[data-theme="dark"] .page-section:last-child,
+[data-theme="dark"] .content-section:last-child,
+.dark .page-section:last-child,
+.dark .content-section:last-child,
+html.dark .page-section:last-child,
+html.dark .content-section:last-child {
+  margin-bottom: 0;
+}
+
+/* 页面头部内边距 - 16px-24px */
+[data-theme="dark"] .page-header,
+[data-theme="dark"] .section-header,
+.dark .page-header,
+.dark .section-header,
+html.dark .page-header,
+html.dark .section-header {
+  padding: var(--spacing-page-padding, 16px) calc(var(--spacing-page-padding, 16px) * 1.5);
+}
+
+/* 紧凑型头部 */
+[data-theme="dark"] .page-header.compact,
+[data-theme="dark"] .section-header.compact,
+.dark .page-header.compact,
+.dark .section-header.compact,
+html.dark .page-header.compact,
+html.dark .section-header.compact {
+  padding: var(--spacing-page-padding, 16px);
+}
+
+/* ==================== 卡片间距统一样式 ==================== */
+/* Requirements: 2.2, 2.5 */
+
+/* 卡片网格间距 - 10px */
+[data-theme="dark"] .card-grid,
+[data-theme="dark"] .cards-container,
+[data-theme="dark"] .card-list,
+.dark .card-grid,
+.dark .cards-container,
+.dark .card-list,
+html.dark .card-grid,
+html.dark .cards-container,
+html.dark .card-list {
+  gap: var(--spacing-card, 10px) !important;
+}
+
+/* 卡片内边距 - 16px-20px */
+/* 注意：stats-card 的 card-body 样式由 dashboard.css 单独控制，这里排除 */
+[data-theme="dark"] .el-card__body,
+[data-theme="dark"] .card-content,
+.dark .el-card__body,
+.dark .card-content,
+html.dark .el-card__body,
+html.dark .card-content {
+  padding: var(--spacing-card-padding, 16px) !important;
+}
+
+/* 通用 card-body 样式，但不影响 stats-card */
+[data-theme="dark"] .card-body:not(.stats-card .card-body),
+.dark .card-body:not(.stats-card .card-body),
+html.dark .card-body:not(.stats-card .card-body) {
+  padding: var(--spacing-card-padding, 16px) !important;
+}
+
+/* 卡片头部内边距 */
+[data-theme="dark"] .el-card__header,
+[data-theme="dark"] .card-header,
+.dark .el-card__header,
+.dark .card-header,
+html.dark .el-card__header,
+html.dark .card-header {
+  padding: calc(var(--spacing-card-padding, 16px) * 0.875) var(--spacing-card-padding, 16px) !important;
+}
+
+/* 统计卡片网格 */
+[data-theme="dark"] .stats-grid,
+[data-theme="dark"] .stat-cards,
+[data-theme="dark"] .stats-container,
+.dark .stats-grid,
+.dark .stat-cards,
+.dark .stats-container,
+html.dark .stats-grid,
+html.dark .stat-cards,
+html.dark .stats-container {
+  gap: var(--spacing-card, 10px) !important;
+}
+
+/* ==================== 表单元素间距统一样式 ==================== */
+/* Requirement: 2.3 */
+
+/* 表单项间距 - 8px */
+[data-theme="dark"] .el-form-item,
+[data-theme="dark"] .form-item,
+.dark .el-form-item,
+.dark .form-item,
+html.dark .el-form-item,
+html.dark .form-item {
+  margin-bottom: var(--spacing-element, 8px) !important;
+}
+
+/* 表单组间距 */
+[data-theme="dark"] .form-group,
+[data-theme="dark"] .input-group,
+.dark .form-group,
+.dark .input-group,
+html.dark .form-group,
+html.dark .input-group {
+  gap: var(--spacing-element, 8px) !important;
+}
+
+/* 按钮组间距 */
+[data-theme="dark"] .button-group,
+[data-theme="dark"] .btn-group,
+[data-theme="dark"] .action-buttons,
+.dark .button-group,
+.dark .btn-group,
+.dark .action-buttons,
+html.dark .button-group,
+html.dark .btn-group,
+html.dark .action-buttons {
+  gap: var(--spacing-element, 8px) !important;
+}
+
+/* ==================== 卡片组件深色主题样式 ==================== */
+/* Requirements: 4.1, 4.2, 4.3, 4.4, 4.5 */
+
+/* 卡片基础样式 */
+[data-theme="dark"] .dark-card,
+[data-theme="dark"] .unified-card,
+.dark .dark-card,
+.dark .unified-card,
+html.dark .dark-card,
+html.dark .unified-card {
+  background: var(--dark-bg-card, #1f2937) !important;
+  border: 1px solid var(--dark-border-default, #374151) !important;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+}
+
+/* 卡片头部样式 */
+[data-theme="dark"] .dark-card-header,
+[data-theme="dark"] .unified-card-header,
+.dark .dark-card-header,
+.dark .unified-card-header,
+html.dark .dark-card-header,
+html.dark .unified-card-header {
+  background: var(--dark-bg-card-header, #111827) !important;
+  border-bottom: 1px solid var(--dark-border-default, #374151) !important;
+  padding: var(--spacing-card-padding, 16px);
+}
+
+/* 卡片悬停效果 */
+[data-theme="dark"] .dark-card:hover,
+[data-theme="dark"] .unified-card:hover,
+.dark .dark-card:hover,
+.dark .unified-card:hover,
+html.dark .dark-card:hover,
+html.dark .unified-card:hover {
+  background: var(--dark-bg-hover, #2d3748) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* 卡片标题颜色 */
+[data-theme="dark"] .dark-card-title,
+[data-theme="dark"] .unified-card-title,
+.dark .dark-card-title,
+.dark .unified-card-title,
+html.dark .dark-card-title,
+html.dark .unified-card-title {
+  color: var(--dark-text-primary, #f3f4f6) !important;
+  font-weight: 600;
+}
+
+/* 卡片描述颜色 */
+[data-theme="dark"] .dark-card-description,
+[data-theme="dark"] .unified-card-description,
+.dark .dark-card-description,
+.dark .unified-card-description,
+html.dark .dark-card-description,
+html.dark .unified-card-description {
+  color: var(--dark-text-muted, #9ca3af) !important;
+}
+
+/* ==================== 玻璃态效果样式 ==================== */
+/* Requirements: 5.4, 5.5, 8.5 */
+
+[data-theme="dark"] .glassmorphism,
+[data-theme="dark"] .glass-effect,
+.dark .glassmorphism,
+.dark .glass-effect,
+html.dark .glassmorphism,
+html.dark .glass-effect {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.8)) !important;
+  border: 1px solid var(--dark-glassmorphism-border, rgba(75, 85, 99, 0.5)) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px));
+}
+
+/* 玻璃态卡片 */
+[data-theme="dark"] .glass-card,
+.dark .glass-card,
+html.dark .glass-card {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.8)) !important;
+  border: 1px solid var(--dark-glassmorphism-border, rgba(75, 85, 99, 0.5)) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px));
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+/* ==================== 响应式间距调整 ==================== */
+
+@media (max-width: 768px) {
+  [data-theme="dark"],
+  .dark,
+  html.dark {
+    --spacing-section: 10px;
+    --spacing-card: 8px;
+    --spacing-element: 6px;
+    --spacing-page-padding: 12px;
+    --spacing-card-padding: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  [data-theme="dark"],
+  .dark,
+  html.dark {
+    --spacing-section: 8px;
+    --spacing-card: 6px;
+    --spacing-element: 4px;
+    --spacing-page-padding: 10px;
+    --spacing-card-padding: 10px;
+  }
+}
+
+/* ==================== 状态指示器深色主题样式 ==================== */
+/* Requirements: 9.1, 9.2, 9.3, 9.4, 9.5 */
+
+/* 成功状态 - Requirement 9.1 */
+/* 背景 rgba(16,185,129,0.25) 文本 #34d399 */
+[data-theme="dark"] .status-success,
+[data-theme="dark"] .el-tag--success,
+[data-theme="dark"] .success-indicator,
+[data-theme="dark"] .status-badge.success,
+.dark .status-success,
+.dark .el-tag--success,
+.dark .success-indicator,
+.dark .status-badge.success,
+html.dark .status-success,
+html.dark .el-tag--success,
+html.dark .success-indicator,
+html.dark .status-badge.success {
+  background: rgba(16, 185, 129, 0.25) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.4) !important;
+}
+
+/* 成功状态图标 */
+[data-theme="dark"] .status-success .el-icon,
+[data-theme="dark"] .success-indicator .el-icon,
+.dark .status-success .el-icon,
+.dark .success-indicator .el-icon,
+html.dark .status-success .el-icon,
+html.dark .success-indicator .el-icon {
+  color: #34d399 !important;
+}
+
+/* 警告状态 - Requirement 9.2 */
+/* 背景 rgba(251,191,36,0.25) 文本 #fbbf24 */
+[data-theme="dark"] .status-warning,
+[data-theme="dark"] .el-tag--warning,
+[data-theme="dark"] .warning-indicator,
+[data-theme="dark"] .status-badge.warning,
+.dark .status-warning,
+.dark .el-tag--warning,
+.dark .warning-indicator,
+.dark .status-badge.warning,
+html.dark .status-warning,
+html.dark .el-tag--warning,
+html.dark .warning-indicator,
+html.dark .status-badge.warning {
+  background: rgba(251, 191, 36, 0.25) !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(251, 191, 36, 0.4) !important;
+}
+
+/* 警告状态图标 */
+[data-theme="dark"] .status-warning .el-icon,
+[data-theme="dark"] .warning-indicator .el-icon,
+.dark .status-warning .el-icon,
+.dark .warning-indicator .el-icon,
+html.dark .status-warning .el-icon,
+html.dark .warning-indicator .el-icon {
+  color: #fbbf24 !important;
+}
+
+/* 错误状态 - Requirement 9.3 */
+/* 背景 rgba(239,68,68,0.25) 文本 #f87171 */
+[data-theme="dark"] .status-error,
+[data-theme="dark"] .status-danger,
+[data-theme="dark"] .el-tag--danger,
+[data-theme="dark"] .error-indicator,
+[data-theme="dark"] .danger-indicator,
+[data-theme="dark"] .status-badge.error,
+[data-theme="dark"] .status-badge.danger,
+.dark .status-error,
+.dark .status-danger,
+.dark .el-tag--danger,
+.dark .error-indicator,
+.dark .danger-indicator,
+.dark .status-badge.error,
+.dark .status-badge.danger,
+html.dark .status-error,
+html.dark .status-danger,
+html.dark .el-tag--danger,
+html.dark .error-indicator,
+html.dark .danger-indicator,
+html.dark .status-badge.error,
+html.dark .status-badge.danger {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.4) !important;
+}
+
+/* 错误状态图标 */
+[data-theme="dark"] .status-error .el-icon,
+[data-theme="dark"] .status-danger .el-icon,
+[data-theme="dark"] .error-indicator .el-icon,
+[data-theme="dark"] .danger-indicator .el-icon,
+.dark .status-error .el-icon,
+.dark .status-danger .el-icon,
+.dark .error-indicator .el-icon,
+.dark .danger-indicator .el-icon,
+html.dark .status-error .el-icon,
+html.dark .status-danger .el-icon,
+html.dark .error-indicator .el-icon,
+html.dark .danger-indicator .el-icon {
+  color: #f87171 !important;
+}
+
+/* 信息状态 - Requirement 9.4 */
+/* 背景 rgba(59,130,246,0.25) 文本 #60a5fa */
+[data-theme="dark"] .status-info,
+[data-theme="dark"] .el-tag--info,
+[data-theme="dark"] .info-indicator,
+[data-theme="dark"] .status-badge.info,
+.dark .status-info,
+.dark .el-tag--info,
+.dark .info-indicator,
+.dark .status-badge.info,
+html.dark .status-info,
+html.dark .el-tag--info,
+html.dark .info-indicator,
+html.dark .status-badge.info {
+  background: rgba(59, 130, 246, 0.25) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.4) !important;
+}
+
+/* 信息状态图标 */
+[data-theme="dark"] .status-info .el-icon,
+[data-theme="dark"] .info-indicator .el-icon,
+.dark .status-info .el-icon,
+.dark .info-indicator .el-icon,
+html.dark .status-info .el-icon,
+html.dark .info-indicator .el-icon {
+  color: #60a5fa !important;
+}
+
+/* 默认/普通状态 */
+[data-theme="dark"] .status-default,
+[data-theme="dark"] .el-tag,
+[data-theme="dark"] .status-badge,
+.dark .status-default,
+.dark .el-tag,
+.dark .status-badge,
+html.dark .status-default,
+html.dark .el-tag,
+html.dark .status-badge {
+  background: rgba(107, 114, 128, 0.25) !important;
+  color: #9ca3af !important;
+  border: 1px solid rgba(107, 114, 128, 0.4) !important;
+}
+
+/* 趋势指示器样式 - Requirement 9.5 */
+/* 上升趋势 - 绿色 */
+[data-theme="dark"] .trend-up,
+[data-theme="dark"] .trend-indicator.up,
+[data-theme="dark"] .trend-positive,
+.dark .trend-up,
+.dark .trend-indicator.up,
+.dark .trend-positive,
+html.dark .trend-up,
+html.dark .trend-indicator.up,
+html.dark .trend-positive {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 上升趋势箭头图标 */
+[data-theme="dark"] .trend-up .trend-arrow,
+[data-theme="dark"] .trend-indicator.up .trend-arrow,
+[data-theme="dark"] .trend-positive .trend-arrow,
+.dark .trend-up .trend-arrow,
+.dark .trend-indicator.up .trend-arrow,
+.dark .trend-positive .trend-arrow,
+html.dark .trend-up .trend-arrow,
+html.dark .trend-indicator.up .trend-arrow,
+html.dark .trend-positive .trend-arrow {
+  color: #34d399 !important;
+}
+
+/* 下降趋势 - 红色 */
+[data-theme="dark"] .trend-down,
+[data-theme="dark"] .trend-indicator.down,
+[data-theme="dark"] .trend-negative,
+.dark .trend-down,
+.dark .trend-indicator.down,
+.dark .trend-negative,
+html.dark .trend-down,
+html.dark .trend-indicator.down,
+html.dark .trend-negative {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 下降趋势箭头图标 */
+[data-theme="dark"] .trend-down .trend-arrow,
+[data-theme="dark"] .trend-indicator.down .trend-arrow,
+[data-theme="dark"] .trend-negative .trend-arrow,
+.dark .trend-down .trend-arrow,
+.dark .trend-indicator.down .trend-arrow,
+.dark .trend-negative .trend-arrow,
+html.dark .trend-down .trend-arrow,
+html.dark .trend-indicator.down .trend-arrow,
+html.dark .trend-negative .trend-arrow {
+  color: #f87171 !important;
+}
+
+/* 持平趋势 - 灰色 */
+[data-theme="dark"] .trend-flat,
+[data-theme="dark"] .trend-indicator.flat,
+[data-theme="dark"] .trend-neutral,
+.dark .trend-flat,
+.dark .trend-indicator.flat,
+.dark .trend-neutral,
+html.dark .trend-flat,
+html.dark .trend-indicator.flat,
+html.dark .trend-neutral {
+  background: rgba(107, 114, 128, 0.15) !important;
+  color: #9ca3af !important;
+  border: 1px solid rgba(107, 114, 128, 0.3) !important;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 状态点指示器 */
+[data-theme="dark"] .status-dot,
+.dark .status-dot,
+html.dark .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+[data-theme="dark"] .status-dot.success,
+.dark .status-dot.success,
+html.dark .status-dot.success {
+  background: #34d399 !important;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.5);
+}
+
+[data-theme="dark"] .status-dot.warning,
+.dark .status-dot.warning,
+html.dark .status-dot.warning {
+  background: #fbbf24 !important;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.5);
+}
+
+[data-theme="dark"] .status-dot.error,
+[data-theme="dark"] .status-dot.danger,
+.dark .status-dot.error,
+.dark .status-dot.danger,
+html.dark .status-dot.error,
+html.dark .status-dot.danger {
+  background: #f87171 !important;
+  box-shadow: 0 0 6px rgba(248, 113, 113, 0.5);
+}
+
+[data-theme="dark"] .status-dot.info,
+.dark .status-dot.info,
+html.dark .status-dot.info {
+  background: #60a5fa !important;
+  box-shadow: 0 0 6px rgba(96, 165, 250, 0.5);
+}
+
+/* 进度条状态颜色 */
+[data-theme="dark"] .el-progress--success .el-progress-bar__inner,
+.dark .el-progress--success .el-progress-bar__inner,
+html.dark .el-progress--success .el-progress-bar__inner {
+  background: linear-gradient(90deg, #10b981, #34d399) !important;
+}
+
+[data-theme="dark"] .el-progress--warning .el-progress-bar__inner,
+.dark .el-progress--warning .el-progress-bar__inner,
+html.dark .el-progress--warning .el-progress-bar__inner {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24) !important;
+}
+
+[data-theme="dark"] .el-progress--exception .el-progress-bar__inner,
+.dark .el-progress--exception .el-progress-bar__inner,
+html.dark .el-progress--exception .el-progress-bar__inner {
+  background: linear-gradient(90deg, #ef4444, #f87171) !important;
+}
+
+/* 进度条轨道背景 */
+[data-theme="dark"] .el-progress-bar__outer,
+.dark .el-progress-bar__outer,
+html.dark .el-progress-bar__outer {
+  background: rgba(75, 85, 99, 0.3) !important;
+}
+
+/* 消息提示状态样式 */
+[data-theme="dark"] .el-message--success,
+.dark .el-message--success,
+html.dark .el-message--success {
+  background: rgba(16, 185, 129, 0.15) !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+}
+
+[data-theme="dark"] .el-message--success .el-message__content,
+.dark .el-message--success .el-message__content,
+html.dark .el-message--success .el-message__content {
+  color: #34d399 !important;
+}
+
+[data-theme="dark"] .el-message--warning,
+.dark .el-message--warning,
+html.dark .el-message--warning {
+  background: rgba(251, 191, 36, 0.15) !important;
+  border: 1px solid rgba(251, 191, 36, 0.3) !important;
+}
+
+[data-theme="dark"] .el-message--warning .el-message__content,
+.dark .el-message--warning .el-message__content,
+html.dark .el-message--warning .el-message__content {
+  color: #fbbf24 !important;
+}
+
+[data-theme="dark"] .el-message--error,
+.dark .el-message--error,
+html.dark .el-message--error {
+  background: rgba(239, 68, 68, 0.15) !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+}
+
+[data-theme="dark"] .el-message--error .el-message__content,
+.dark .el-message--error .el-message__content,
+html.dark .el-message--error .el-message__content {
+  color: #f87171 !important;
+}
+
+[data-theme="dark"] .el-message--info,
+.dark .el-message--info,
+html.dark .el-message--info {
+  background: rgba(59, 130, 246, 0.15) !important;
+  border: 1px solid rgba(59, 130, 246, 0.3) !important;
+}
+
+[data-theme="dark"] .el-message--info .el-message__content,
+.dark .el-message--info .el-message__content,
+html.dark .el-message--info .el-message__content {
+  color: #60a5fa !important;
+}
+
+/* Alert 组件状态样式 */
+[data-theme="dark"] .el-alert--success,
+.dark .el-alert--success,
+html.dark .el-alert--success {
+  background: rgba(16, 185, 129, 0.15) !important;
+  border: 1px solid rgba(16, 185, 129, 0.3) !important;
+}
+
+[data-theme="dark"] .el-alert--success .el-alert__title,
+[data-theme="dark"] .el-alert--success .el-alert__description,
+.dark .el-alert--success .el-alert__title,
+.dark .el-alert--success .el-alert__description,
+html.dark .el-alert--success .el-alert__title,
+html.dark .el-alert--success .el-alert__description {
+  color: #34d399 !important;
+}
+
+[data-theme="dark"] .el-alert--warning,
+.dark .el-alert--warning,
+html.dark .el-alert--warning {
+  background: rgba(251, 191, 36, 0.15) !important;
+  border: 1px solid rgba(251, 191, 36, 0.3) !important;
+}
+
+[data-theme="dark"] .el-alert--warning .el-alert__title,
+[data-theme="dark"] .el-alert--warning .el-alert__description,
+.dark .el-alert--warning .el-alert__title,
+.dark .el-alert--warning .el-alert__description,
+html.dark .el-alert--warning .el-alert__title,
+html.dark .el-alert--warning .el-alert__description {
+  color: #fbbf24 !important;
+}
+
+[data-theme="dark"] .el-alert--error,
+.dark .el-alert--error,
+html.dark .el-alert--error {
+  background: rgba(239, 68, 68, 0.15) !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+}
+
+[data-theme="dark"] .el-alert--error .el-alert__title,
+[data-theme="dark"] .el-alert--error .el-alert__description,
+.dark .el-alert--error .el-alert__title,
+.dark .el-alert--error .el-alert__description,
+html.dark .el-alert--error .el-alert__title,
+html.dark .el-alert--error .el-alert__description {
+  color: #f87171 !important;
+}
+
+[data-theme="dark"] .el-alert--info,
+.dark .el-alert--info,
+html.dark .el-alert--info {
+  background: rgba(59, 130, 246, 0.15) !important;
+  border: 1px solid rgba(59, 130, 246, 0.3) !important;
+}
+
+[data-theme="dark"] .el-alert--info .el-alert__title,
+[data-theme="dark"] .el-alert--info .el-alert__description,
+.dark .el-alert--info .el-alert__title,
+.dark .el-alert--info .el-alert__description,
+html.dark .el-alert--info .el-alert__title,
+html.dark .el-alert--info .el-alert__description {
+  color: #60a5fa !important;
+}
+
+/* ==================== 主题切换过渡效果 ==================== */
+/* Requirement: 1.2 - 无闪烁切换 */
+
+.page-container,
+.main-container,
+.content-wrapper,
+.app-main,
+.el-card,
+.card,
+.page-header,
+.section-header,
+.status-success,
+.status-warning,
+.status-error,
+.status-info,
+.trend-up,
+.trend-down,
+.trend-flat,
+.el-tag,
+.el-message,
+.el-alert {
+  transition: 
+    background-color var(--page-bg-transition-duration, 300ms) ease,
+    background var(--page-bg-transition-duration, 300ms) ease,
+    border-color var(--page-bg-transition-duration, 300ms) ease,
+    box-shadow var(--page-bg-transition-duration, 300ms) ease,
+    color var(--page-bg-transition-duration, 300ms) ease;
+}
+
+
+/* ==================== 卡片头部按钮深色主题样式 ==================== */
+/* 针对 cost-monitor-card, activity-card 等卡片头部的按钮 */
+
+/* 通用卡片头部按钮深色主题样式 */
+[data-theme="dark"] .unified-card-header .el-button,
+[data-theme="dark"] .el-card__header .el-button,
+[data-theme="dark"] .header-actions .el-button,
+.dark .unified-card-header .el-button,
+.dark .el-card__header .el-button,
+.dark .header-actions .el-button,
+html.dark .unified-card-header .el-button,
+html.dark .el-card__header .el-button,
+html.dark .header-actions .el-button {
+  background: rgba(51, 65, 85, 0.95) !important;
+  background-color: rgba(51, 65, 85, 0.95) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.4) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .unified-card-header .el-button:hover,
+[data-theme="dark"] .el-card__header .el-button:hover,
+[data-theme="dark"] .header-actions .el-button:hover,
+.dark .unified-card-header .el-button:hover,
+.dark .el-card__header .el-button:hover,
+.dark .header-actions .el-button:hover,
+html.dark .unified-card-header .el-button:hover,
+html.dark .el-card__header .el-button:hover,
+html.dark .header-actions .el-button:hover {
+  background: rgba(71, 85, 105, 1) !important;
+  background-color: rgba(71, 85, 105, 1) !important;
+  color: #60a5fa !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 4px 8px rgba(96, 165, 250, 0.3) !important;
+}
+
+/* 确保按钮内的图标和文字颜色正确 */
+[data-theme="dark"] .unified-card-header .el-button .el-icon,
+[data-theme="dark"] .el-card__header .el-button .el-icon,
+[data-theme="dark"] .header-actions .el-button .el-icon,
+[data-theme="dark"] .unified-card-header .el-button span,
+[data-theme="dark"] .el-card__header .el-button span,
+[data-theme="dark"] .header-actions .el-button span,
+.dark .unified-card-header .el-button .el-icon,
+.dark .el-card__header .el-button .el-icon,
+.dark .header-actions .el-button .el-icon,
+.dark .unified-card-header .el-button span,
+.dark .el-card__header .el-button span,
+.dark .header-actions .el-button span,
+html.dark .unified-card-header .el-button .el-icon,
+html.dark .el-card__header .el-button .el-icon,
+html.dark .header-actions .el-button .el-icon,
+html.dark .unified-card-header .el-button span,
+html.dark .el-card__header .el-button span,
+html.dark .header-actions .el-button span {
+  color: inherit !important;
+}
+
+/* 特定卡片的按钮样式 - cost-monitor-card */
+[data-theme="dark"] .cost-monitor-card .el-button,
+.dark .cost-monitor-card .el-button,
+html.dark .cost-monitor-card .el-button {
+  background: rgba(51, 65, 85, 0.95) !important;
+  background-color: rgba(51, 65, 85, 0.95) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.4) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .cost-monitor-card .el-button:hover,
+.dark .cost-monitor-card .el-button:hover,
+html.dark .cost-monitor-card .el-button:hover {
+  background: rgba(71, 85, 105, 1) !important;
+  background-color: rgba(71, 85, 105, 1) !important;
+  color: #60a5fa !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 4px 8px rgba(96, 165, 250, 0.3) !important;
+}
+
+/* 特定卡片的按钮样式 - activity-card */
+[data-theme="dark"] .activity-card .el-button,
+.dark .activity-card .el-button,
+html.dark .activity-card .el-button {
+  background: rgba(51, 65, 85, 0.95) !important;
+  background-color: rgba(51, 65, 85, 0.95) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.4) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .activity-card .el-button:hover,
+.dark .activity-card .el-button:hover,
+html.dark .activity-card .el-button:hover {
+  background: rgba(71, 85, 105, 1) !important;
+  background-color: rgba(71, 85, 105, 1) !important;
+  color: #60a5fa !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 4px 8px rgba(96, 165, 250, 0.3) !important;
+}
+
+/* 特定卡片的按钮样式 - chart-card */
+[data-theme="dark"] .chart-card .el-button,
+.dark .chart-card .el-button,
+html.dark .chart-card .el-button {
+  background: rgba(51, 65, 85, 0.95) !important;
+  background-color: rgba(51, 65, 85, 0.95) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.4) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .chart-card .el-button:hover,
+.dark .chart-card .el-button:hover,
+html.dark .chart-card .el-button:hover {
+  background: rgba(71, 85, 105, 1) !important;
+  background-color: rgba(71, 85, 105, 1) !important;
+  color: #60a5fa !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 4px 8px rgba(96, 165, 250, 0.3) !important;
+}

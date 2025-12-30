@@ -1,0 +1,500 @@
+/**
+ * Theme Base - 主题基础机制
+ * 
+ * 定义主题切换的基础机制和CSS变量映射
+ * 这个文件建立了主题系统的核心架构
+ */
+
+/* ===== 主题切换基础 ===== */
+
+/* 主题过渡动画 */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: background-color 0.3s ease, 
+              color 0.3s ease, 
+              border-color 0.3s ease,
+              box-shadow 0.3s ease !important;
+}
+
+/* 主题变量映射 - 语义化变量 */
+:root {
+  /* 这些变量将由具体的主题文件(light.css, dark.css)赋值 */
+  
+  /* ===== 文本颜色 ===== */
+  --theme-text-primary: var(--color-text-primary);
+  --theme-text-regular: var(--color-text-regular);
+  --theme-text-secondary: var(--color-text-secondary);
+  --theme-text-placeholder: var(--color-text-placeholder);
+  --theme-text-disabled: var(--color-text-disabled);
+  
+  /* ===== 背景颜色 ===== */
+  --theme-bg-base: var(--color-bg-base);
+  --theme-bg-page: var(--color-bg-page);
+  --theme-bg-overlay: var(--color-bg-overlay);
+  --theme-bg-light: var(--color-bg-light);
+  --theme-bg-lighter: var(--color-bg-lighter);
+  
+  /* ===== 边框颜色 ===== */
+  --theme-border-base: var(--color-border-base);
+  --theme-border-light: var(--color-border-light);
+  --theme-border-lighter: var(--color-border-lighter);
+  --theme-border-extra-light: var(--color-border-extra-light);
+  
+  /* ===== 主色调 ===== */
+  --theme-primary: var(--color-primary);
+  --theme-primary-50: var(--color-primary-50);
+  --theme-primary-100: var(--color-primary-100);
+  --theme-primary-200: var(--color-primary-200);
+  --theme-primary-300: var(--color-primary-300);
+  --theme-primary-400: var(--color-primary-400);
+  --theme-primary-500: var(--color-primary-500);
+  --theme-primary-600: var(--color-primary-600);
+  --theme-primary-700: var(--color-primary-700);
+  --theme-primary-800: var(--color-primary-800);
+  --theme-primary-900: var(--color-primary-900);
+  
+  /* ===== 语义颜色 ===== */
+  --theme-success: var(--color-success);
+  --theme-success-light: var(--color-success-light);
+  --theme-success-lighter: var(--color-success-lighter);
+  --theme-success-dark: var(--color-success-dark);
+  
+  --theme-warning: var(--color-warning);
+  --theme-warning-light: var(--color-warning-light);
+  --theme-warning-lighter: var(--color-warning-lighter);
+  --theme-warning-dark: var(--color-warning-dark);
+  
+  --theme-danger: var(--color-danger);
+  --theme-danger-light: var(--color-danger-light);
+  --theme-danger-lighter: var(--color-danger-lighter);
+  --theme-danger-dark: var(--color-danger-dark);
+  
+  --theme-error: var(--color-error);
+  
+  --theme-info: var(--color-info);
+  --theme-info-light: var(--color-info-light);
+  --theme-info-lighter: var(--color-info-lighter);
+  --theme-info-dark: var(--color-info-dark);
+  
+  /* ===== 灰度色 ===== */
+  --theme-gray-50: var(--color-gray-50);
+  --theme-gray-100: var(--color-gray-100);
+  --theme-gray-200: var(--color-gray-200);
+  --theme-gray-300: var(--color-gray-300);
+  --theme-gray-400: var(--color-gray-400);
+  --theme-gray-500: var(--color-gray-500);
+  --theme-gray-600: var(--color-gray-600);
+  --theme-gray-700: var(--color-gray-700);
+  --theme-gray-800: var(--color-gray-800);
+  --theme-gray-900: var(--color-gray-900);
+  
+  /* ===== 阴影颜色 ===== */
+  --theme-shadow-color-light: var(--color-shadow-light);
+  --theme-shadow-color-base: var(--color-shadow-base);
+  --theme-shadow-color-medium: var(--color-shadow-medium);
+  --theme-shadow-color-dark: var(--color-shadow-dark);
+  --theme-shadow-color-darker: var(--color-shadow-darker);
+  --theme-shadow-color-darkest: var(--color-shadow-darkest);
+  
+  /* ===== 渐变 ===== */
+  --theme-gradient-primary: var(--gradient-primary);
+  --theme-gradient-secondary: var(--gradient-secondary);
+  --theme-gradient-success: var(--gradient-success);
+  --theme-gradient-warning: var(--gradient-warning);
+  --theme-gradient-info: var(--gradient-info);
+  --theme-gradient-card: var(--gradient-card);
+  --theme-gradient-card-hover: var(--gradient-card-hover);
+  --theme-gradient-glass: var(--gradient-glass);
+  
+  /* ===== 覆盖层颜色 ===== */
+  --theme-overlay-light: var(--color-overlay-light);
+  --theme-overlay-medium: var(--color-overlay-medium);
+  --theme-overlay-dark: var(--color-overlay-dark);
+  --theme-overlay-darker: var(--color-overlay-darker);
+  --theme-overlay-darkest: var(--color-overlay-darkest);
+}
+
+/* ===== 主题选择器基础 ===== */
+
+/* 浅色主题选择器 */
+[data-theme="light"] {
+  color-scheme: light;
+  
+  /* 确保浅色主题下的基础样式 */
+  background-color: var(--theme-bg-page);
+  color: var(--theme-text-primary);
+}
+
+/* 深色主题选择器 */
+[data-theme="dark"] {
+  color-scheme: dark;
+  
+  /* 确保深色主题下的基础样式 */
+  background-color: var(--theme-bg-page);
+  color: var(--theme-text-primary);
+}
+
+/* 主题应用到body元素 */
+body {
+  background-color: var(--theme-bg-page);
+  color: var(--theme-text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* ===== 系统主题偏好支持 ===== */
+
+/* 当没有明确设置主题时,遵循系统偏好 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+  }
+}
+
+/* ===== 主题切换辅助类 ===== */
+
+/* 禁用主题过渡(用于初始化) */
+.no-theme-transition,
+.no-theme-transition *,
+.no-theme-transition *::before,
+.no-theme-transition *::after {
+  transition: none !important;
+}
+
+/* 强制主题应用 */
+.theme-light {
+  color-scheme: light;
+}
+
+.theme-dark {
+  color-scheme: dark;
+}
+
+/* ===== 主题感知组件基础样式 ===== */
+
+/* 卡片基础样式 - 主题感知 */
+.theme-card {
+  background-color: var(--theme-bg-base);
+  border: 1px solid var(--theme-border-light);
+  color: var(--theme-text-primary);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+/* 输入框基础样式 - 主题感知 */
+.theme-input {
+  background-color: var(--theme-bg-base);
+  border: 1px solid var(--theme-border-base);
+  color: var(--theme-text-primary);
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.theme-input::placeholder {
+  color: var(--theme-text-placeholder);
+}
+
+.theme-input:focus {
+  border-color: var(--theme-primary);
+  outline: none;
+}
+
+.theme-input:disabled {
+  background-color: var(--theme-bg-lighter);
+  color: var(--theme-text-disabled);
+  cursor: not-allowed;
+}
+
+/* 按钮基础样式 - 主题感知 */
+.theme-button {
+  background-color: var(--theme-bg-base);
+  border: 1px solid var(--theme-border-base);
+  color: var(--theme-text-primary);
+  transition: all 0.3s ease;
+}
+
+.theme-button:hover:not(:disabled) {
+  background-color: var(--theme-bg-light);
+  border-color: var(--theme-primary);
+}
+
+.theme-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 链接基础样式 - 主题感知 */
+.theme-link {
+  color: var(--theme-primary);
+  transition: color 0.3s ease;
+}
+
+.theme-link:hover {
+  color: var(--theme-primary-600);
+}
+
+/* 分隔线 - 主题感知 */
+.theme-divider {
+  border-color: var(--theme-border-light);
+  transition: border-color 0.3s ease;
+}
+
+/* ===== 主题过渡性能优化 ===== */
+
+/* 
+ * 使用 will-change 提示浏览器优化主题切换性能
+ * 仅在主题切换时应用,避免过度使用
+ */
+html.theme-transitioning {
+  will-change: background-color, color;
+}
+
+html.theme-transitioning * {
+  will-change: background-color, color, border-color;
+}
+
+/* 主题切换完成后移除 will-change */
+html:not(.theme-transitioning) {
+  will-change: auto;
+}
+
+html:not(.theme-transitioning) * {
+  will-change: auto;
+}
+
+/* ===== 减少动画偏好支持 ===== */
+
+/* 
+ * 尊重用户的减少动画偏好设置
+ * 当用户启用减少动画时,禁用主题切换动画
+ */
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning,
+  html.theme-transitioning *,
+  html.theme-transitioning *::before,
+  html.theme-transitioning *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ===== 高对比度模式支持 ===== */
+
+/* 
+ * 为需要高对比度的用户提供更强的视觉对比
+ */
+@media (prefers-contrast: high) {
+  :root {
+    --theme-border-base: var(--color-black);
+    --theme-text-primary: var(--color-black);
+  }
+  
+  [data-theme="dark"] {
+    --theme-border-base: var(--color-white);
+    --theme-text-primary: var(--color-white);
+  }
+}
+
+/* ===== 打印样式优化 ===== */
+
+/* 
+ * 打印时强制使用浅色主题,节省墨水
+ */
+@media print {
+  html,
+  [data-theme="dark"] {
+    color-scheme: light;
+    background-color: white !important;
+    color: black !important;
+  }
+  
+  /* 禁用所有过渡动画 */
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* ===== 扩展的全局主题变量 ===== */
+
+:root {
+  /* ===== 页面级别变量 ===== */
+  --page-bg-primary: #ffffff;
+  --page-bg-secondary: #f9fafb;
+  --page-text-primary: #1f2937;
+  --page-text-secondary: #6b7280;
+  --page-text-tertiary: #9ca3af;
+  
+  /* ===== 卡片变量 ===== */
+  --card-bg: #ffffff;
+  --card-border: #e5e7eb;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --card-radius: 12px;
+  --card-padding: 20px;
+  
+  /* ===== 标题变量 ===== */
+  --heading-color: #111827;
+  --heading-font-weight: 600;
+  --heading-line-height: 1.2;
+  
+  /* ===== 链接变量 ===== */
+  --link-color: #667eea;
+  --link-hover-color: #5568d3;
+  --link-active-color: #4c51bf;
+  
+  /* ===== 边框变量 ===== */
+  --border-color: #e5e7eb;
+  --border-color-hover: #d1d5db;
+  --border-color-focus: #667eea;
+  --border-radius-sm: 6px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 12px;
+  --border-radius-xl: 16px;
+  
+  /* ===== 输入框变量 ===== */
+  --input-bg: #ffffff;
+  --input-border: #d1d5db;
+  --input-focus-border: #667eea;
+  --input-text: #1f2937;
+  --input-placeholder: #9ca3af;
+  --input-disabled-bg: #f3f4f6;
+  --input-disabled-text: #9ca3af;
+  
+  /* ===== 按钮变量 ===== */
+  --button-primary-bg: #667eea;
+  --button-primary-hover: #5568d3;
+  --button-primary-active: #4c51bf;
+  --button-primary-text: #ffffff;
+  
+  /* ===== 状态颜色 ===== */
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-error: #ef4444;
+  --status-info: #3b82f6;
+  
+  /* ===== 阴影变量 ===== */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1);
+  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.15);
+  
+  /* ===== 过渡变量 ===== */
+  --transition-fast: 150ms;
+  --transition-base: 300ms;
+  --transition-slow: 500ms;
+  --transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ===== 暗色主题变量覆盖 ===== */
+.dark,
+html.dark,
+[data-theme="dark"] {
+  /* 页面级别 */
+  --page-bg-primary: #0f172a;
+  --page-bg-secondary: #1e293b;
+  --page-text-primary: #f1f5f9;
+  --page-text-secondary: #cbd5e1;
+  --page-text-tertiary: #94a3b8;
+  
+  /* 卡片 */
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.5);
+  
+  /* 标题 */
+  --heading-color: #f1f5f9;
+  
+  /* 链接 */
+  --link-color: #818cf8;
+  --link-hover-color: #a5b4fc;
+  --link-active-color: #6366f1;
+  
+  /* 边框 */
+  --border-color: #334155;
+  --border-color-hover: #475569;
+  --border-color-focus: #818cf8;
+  
+  /* 输入框 */
+  --input-bg: #1e293b;
+  --input-border: #475569;
+  --input-focus-border: #818cf8;
+  --input-text: #f1f5f9;
+  --input-placeholder: #64748b;
+  --input-disabled-bg: #0f172a;
+  --input-disabled-text: #475569;
+  
+  /* 按钮 */
+  --button-primary-bg: #818cf8;
+  --button-primary-hover: #a5b4fc;
+  --button-primary-active: #6366f1;
+  --button-primary-text: #ffffff;
+  
+  /* 状态颜色 - 暗色主题下稍微调亮 */
+  --status-success: #34d399;
+  --status-warning: #fbbf24;
+  --status-error: #f87171;
+  --status-info: #60a5fa;
+  
+  /* 阴影 - 暗色主题下更深 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.6);
+  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.7);
+}
+
+/* ===== 全局应用主题变量 ===== */
+
+/* 标题元素 */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--heading-color);
+  font-weight: var(--heading-font-weight);
+  line-height: var(--heading-line-height);
+}
+
+/* 链接元素 */
+a {
+  color: var(--link-color);
+  transition: color var(--transition-base) var(--transition-timing);
+}
+
+a:hover {
+  color: var(--link-hover-color);
+}
+
+a:active {
+  color: var(--link-active-color);
+}
+
+/* 段落文本 */
+p {
+  color: var(--page-text-primary);
+  line-height: 1.6;
+}
+
+/* 次要文本 */
+.text-secondary {
+  color: var(--page-text-secondary);
+}
+
+.text-tertiary {
+  color: var(--page-text-tertiary);
+}
+
+/* 分隔线 */
+hr {
+  border-color: var(--border-color);
+}

@@ -1,0 +1,82 @@
+/**
+ * Cost Monitor Light Theme Fix
+ * 修复浅色主题下成本监控面板文字可读性问题
+ */
+
+/* 强制覆盖成本统计卡片样式 - 浅色主题 */
+.cost-monitor-card .cost-overview .cost-stat-item .stat-label {
+  color: #1f2937 !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item .stat-value {
+  font-weight: 800 !important;
+  font-size: 28px !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item .stat-value.primary {
+  color: #1e40af !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item .stat-value.success {
+  color: #047857 !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item .stat-value.warning {
+  color: #b45309 !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item .stat-value.danger {
+  color: #b91c1c !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item .stat-detail {
+  color: #374151 !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+/* 卡片背景和边框增强 */
+.cost-monitor-card .cost-overview .cost-stat-item {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+.cost-monitor-card .cost-overview .cost-stat-item:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15) !important;
+  border-color: #94a3b8 !important;
+}
+
+/* 深色主题保持原样 */
+.dark .cost-monitor-card .cost-overview .cost-stat-item .stat-label {
+  color: #cbd5e1 !important;
+}
+
+.dark .cost-monitor-card .cost-overview .cost-stat-item .stat-value.primary {
+  color: #60a5fa !important;
+}
+
+.dark .cost-monitor-card .cost-overview .cost-stat-item .stat-value.success {
+  color: #34d399 !important;
+}
+
+.dark .cost-monitor-card .cost-overview .cost-stat-item .stat-value.warning {
+  color: #fbbf24 !important;
+}
+
+.dark .cost-monitor-card .cost-overview .cost-stat-item .stat-value.danger {
+  color: #f87171 !important;
+}
+
+.dark .cost-monitor-card .cost-overview .cost-stat-item .stat-detail {
+  color: #94a3b8 !important;
+}
+
+.dark .cost-monitor-card .cost-overview .cost-stat-item {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+  border-color: #475569 !important;
+}

@@ -1,0 +1,540 @@
+/**
+ * API Config Component Styles
+ * 数据采集API配置页面专用样式
+ * 支持浅色和深色主题
+ */
+
+/* ============================================
+   CSS CUSTOM PROPERTIES
+   ============================================ */
+
+:root {
+  /* 卡片样式 */
+  --api-card-bg: #ffffff;
+  --api-card-border: #e4e7ed;
+  --api-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  --api-card-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --api-card-radius: 16px;
+  
+  /* 文字颜色 */
+  --api-text-primary: #1f2937;
+  --api-text-secondary: #6b7280;
+  --api-text-muted: #9ca3af;
+  
+  /* 背景色 */
+  --api-bg-light: #f9fafb;
+  --api-bg-hover: #f3f4f6;
+  
+  /* 状态颜色 */
+  --api-success: #10b981;
+  --api-success-bg: #ecfdf5;
+  --api-primary: #6366f1;
+  --api-primary-bg: #eef2ff;
+  
+  /* 输入框 */
+  --api-input-bg: #ffffff;
+  --api-input-border: #d1d5db;
+  --api-input-focus: #6366f1;
+  
+  /* 头部渐变 */
+  --api-header-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* 深色主题变量 */
+html.dark,
+.dark,
+[data-theme="dark"] {
+  --api-card-bg: #1f2937;
+  --api-card-border: #374151;
+  --api-card-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  --api-card-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.4);
+  
+  --api-text-primary: #f9fafb;
+  --api-text-secondary: #d1d5db;
+  --api-text-muted: #9ca3af;
+  
+  --api-bg-light: #111827;
+  --api-bg-hover: #374151;
+  
+  --api-success-bg: rgba(16, 185, 129, 0.1);
+  --api-primary-bg: rgba(99, 102, 241, 0.1);
+  
+  --api-input-bg: #374151;
+  --api-input-border: #4b5563;
+}
+
+/* ============================================
+   CONTAINER
+   ============================================ */
+
+.api-config-container {
+  padding: 12px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* ============================================
+   PAGE HEADER
+   ============================================ */
+
+.api-config-container .settings-config-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--api-header-gradient);
+  border-radius: 12px;
+  margin-bottom: 0;
+  box-shadow: 0 3px 12px rgba(102, 126, 234, 0.2);
+}
+
+.api-config-container .config-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.api-config-container .config-header-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.api-config-container .config-header-title {
+  margin: 0 0 2px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.api-config-container .config-header-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 400;
+}
+
+/* ============================================
+   SERVICES GRID
+   ============================================ */
+
+.api-services-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+  margin-bottom: 0;
+}
+
+@media (max-width: 480px) {
+  .api-services-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+/* ============================================
+   SERVICE CARD
+   ============================================ */
+
+.api-service-card {
+  background: var(--api-card-bg);
+  border: 1px solid var(--api-card-border);
+  border-radius: 10px;
+  box-shadow: var(--api-card-shadow);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.api-service-card:hover {
+  box-shadow: var(--api-card-shadow-hover);
+  transform: translateY(-2px);
+  border-color: var(--api-primary);
+}
+
+/* 已配置状态 */
+.api-service-card.configured {
+  border-left: 4px solid var(--api-success);
+}
+
+.api-service-card.configured:hover {
+  border-left-color: var(--api-success);
+}
+
+/* ============================================
+   SERVICE HEADER
+   ============================================ */
+
+.api-service-card .service-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.api-service-card .service-header:hover {
+  background: var(--api-bg-hover);
+}
+
+.api-service-card .service-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 服务图标 */
+.api-service-card .service-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: white;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* 服务详情 */
+.api-service-card .service-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.api-service-card .service-title {
+  margin: 0 0 2px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--api-text-primary);
+  line-height: 1.3;
+}
+
+.api-service-card .service-description {
+  margin: 0;
+  font-size: 12px;
+  color: var(--api-text-secondary);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右侧区域 */
+.api-service-card .service-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 状态标签 */
+.api-service-card .service-status .el-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  height: auto;
+  border-radius: 12px;
+}
+
+/* 展开图标 */
+.api-service-card .expand-icon {
+  font-size: 16px;
+  color: var(--api-text-muted);
+  transition: transform 0.3s ease;
+}
+
+.api-service-card .expand-icon.expanded {
+  transform: rotate(180deg);
+}
+
+/* ============================================
+   QUICK ACTIONS
+   ============================================ */
+
+.api-service-card .quick-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+
+.api-service-card .quick-actions .el-button {
+  flex: 1;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.api-service-card .quick-actions .el-button:hover {
+  transform: translateY(-1px);
+}
+
+.api-service-card .quick-actions .el-button .el-icon {
+  margin-right: 4px;
+}
+
+/* ============================================
+   SERVICE CONFIG (展开内容)
+   ============================================ */
+
+.api-service-card .service-config {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--api-card-border);
+  background: var(--api-bg-light);
+}
+
+/* ============================================
+   CONFIG FORM
+   ============================================ */
+
+.api-service-card .form-fields {
+  padding-top: 12px;
+}
+
+.api-service-card .form-field-item {
+  margin-bottom: 12px;
+}
+
+.api-service-card .form-field-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 表单标签 */
+.api-service-card .el-form-item__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--api-text-primary) !important;
+  padding-bottom: 4px;
+  line-height: 1.3;
+}
+
+/* 可选字段标识 */
+.api-service-card .form-field-item.optional-field .el-form-item__label::after {
+  content: "（可选）";
+  color: var(--api-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+/* 输入框 */
+.api-service-card .el-input__wrapper {
+  background: var(--api-input-bg) !important;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--api-input-border) inset !important;
+  padding: 2px 10px;
+  transition: all 0.2s ease;
+}
+
+.api-service-card .el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--api-primary) inset !important;
+}
+
+.api-service-card .el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 2px var(--api-primary) inset, 0 0 0 3px rgba(99, 102, 241, 0.1) !important;
+}
+
+.api-service-card .el-input__inner {
+  height: 32px;
+  line-height: 32px;
+  font-size: 13px;
+  color: var(--api-text-primary) !important;
+}
+
+.api-service-card .el-input__inner::placeholder {
+  color: var(--api-text-muted) !important;
+}
+
+/* 字段提示 */
+.api-service-card .field-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--api-text-muted);
+  line-height: 1.4;
+}
+
+/* ============================================
+   SERVICE ACTIONS
+   ============================================ */
+
+.api-service-card .service-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--api-card-border);
+}
+
+.api-service-card .service-actions .el-button {
+  flex: 1;
+  height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+/* ============================================
+   BATCH ACTIONS
+   ============================================ */
+
+.api-config-container .batch-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  background: var(--api-card-bg);
+  border: 1px solid var(--api-card-border);
+  border-radius: 10px;
+}
+
+.api-config-container .batch-actions .el-button {
+  min-width: 120px;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.api-config-container .batch-actions .el-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.api-config-container .batch-actions .el-button--primary {
+  background: var(--api-header-gradient);
+  border: none;
+}
+
+/* ============================================
+   EXPAND ANIMATION
+   ============================================ */
+
+.expand-enter-active,
+.expand-leave-active {
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.expand-enter-from,
+.expand-leave-to {
+  opacity: 0;
+  max-height: 0;
+}
+
+.expand-enter-to,
+.expand-leave-from {
+  opacity: 1;
+  max-height: 500px;
+}
+
+/* ============================================
+   DARK THEME - ELEMENT PLUS OVERRIDES
+   ============================================ */
+
+html.dark .api-service-card .el-tag--success,
+.dark .api-service-card .el-tag--success,
+[data-theme="dark"] .api-service-card .el-tag--success {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #34d399;
+}
+
+html.dark .api-service-card .el-tag--info,
+.dark .api-service-card .el-tag--info,
+[data-theme="dark"] .api-service-card .el-tag--info {
+  background: rgba(156, 163, 175, 0.15);
+  border-color: rgba(156, 163, 175, 0.3);
+  color: #d1d5db;
+}
+
+html.dark .api-service-card .el-button--default,
+.dark .api-service-card .el-button--default,
+[data-theme="dark"] .api-service-card .el-button--default {
+  background: #374151;
+  border-color: #4b5563;
+  color: #e5e7eb;
+}
+
+html.dark .api-service-card .el-button--default:hover,
+.dark .api-service-card .el-button--default:hover,
+[data-theme="dark"] .api-service-card .el-button--default:hover {
+  background: #4b5563;
+  border-color: #6b7280;
+  color: #f9fafb;
+}
+
+html.dark .api-config-container .batch-actions .el-button--default,
+.dark .api-config-container .batch-actions .el-button--default,
+[data-theme="dark"] .api-config-container .batch-actions .el-button--default {
+  background: #374151;
+  border-color: #4b5563;
+  color: #e5e7eb;
+}
+
+/* ============================================
+   RESPONSIVE
+   ============================================ */
+
+@media (max-width: 768px) {
+  .api-config-container {
+    padding: 8px;
+  }
+  
+  .api-config-container .settings-config-header {
+    padding: 12px;
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .api-config-container .config-header-left {
+    flex-direction: column;
+  }
+  
+  .api-config-container .config-header-title {
+    font-size: 16px;
+  }
+  
+  .api-service-card .service-header {
+    padding: 10px 12px;
+  }
+  
+  .api-service-card .service-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  
+  .api-service-card .service-title {
+    font-size: 13px;
+  }
+  
+  .api-service-card .quick-actions {
+    padding: 0 12px 10px;
+  }
+  
+  .api-service-card .service-config {
+    padding: 0 12px 12px;
+  }
+  
+  .api-config-container .batch-actions {
+    flex-direction: column;
+    padding: 12px;
+  }
+  
+  .api-config-container .batch-actions .el-button {
+    width: 100%;
+  }
+}

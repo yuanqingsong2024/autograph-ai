@@ -1,0 +1,442 @@
+/**
+ * Profile Page Final Polish
+ * Additional styling touches for consistency and micro-interactions
+ */
+
+/* Import design tokens */
+@import './profile-design-tokens.css';
+
+/* ===== Consistent Spacing ===== */
+.user-profile {
+  /* Ensure consistent spacing throughout */
+  --profile-spacing-unit: var(--spacing-4, 16px);
+  --profile-section-gap: var(--spacing-6, 24px);
+}
+
+.user-profile > * + * {
+  margin-top: var(--profile-section-gap);
+}
+
+/* ===== Micro-interactions ===== */
+
+/* Button hover effects */
+.el-button {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+.el-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.el-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Card hover lift effect */
+.card-hover-lift {
+  transition: all var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+.card-hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card-hover, 0 20px 60px rgba(0, 0, 0, 0.15));
+}
+
+/* Input focus effects */
+.el-input__inner:focus,
+.el-textarea__inner:focus {
+  border-color: var(--color-primary-500, #667eea);
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+/* Tab hover effects */
+.el-tabs__item {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+.el-tabs__item:hover {
+  color: var(--color-primary-500, #667eea);
+}
+
+/* ===== Smooth Transitions ===== */
+
+/* Tab content transitions */
+.slide-fade-enter-active {
+  transition: all var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+.slide-fade-leave-active {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-in, ease-in);
+}
+
+.slide-fade-enter-from {
+  transform: translateX(20px);
+  opacity: 0;
+}
+
+.slide-fade-leave-to {
+  transform: translateX(-20px);
+  opacity: 0;
+}
+
+/* ===== Focus Indicators ===== */
+
+/* Enhanced focus visibility for accessibility */
+*:focus-visible {
+  outline: 2px solid var(--color-primary-500, #667eea);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-sm, 4px);
+}
+
+/* Remove default outline for mouse users */
+*:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ===== Loading States ===== */
+
+/* Smooth loading transitions */
+.el-loading-mask {
+  transition: opacity var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+/* ===== Scrollbar Styling ===== */
+
+/* Custom scrollbar for better aesthetics */
+.user-profile ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.user-profile ::-webkit-scrollbar-track {
+  background: var(--color-gray-100, #f3f4f6);
+  border-radius: var(--border-radius-full, 50%);
+}
+
+.user-profile ::-webkit-scrollbar-thumb {
+  background: var(--color-gray-300, #d1d5db);
+  border-radius: var(--border-radius-full, 50%);
+  transition: background var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+.user-profile ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-400, #9ca3af);
+}
+
+/* ===== Tooltip Enhancements ===== */
+
+.el-tooltip__popper {
+  font-size: var(--font-size-sm, 14px);
+  padding: var(--spacing-2, 8px) var(--spacing-3, 12px);
+  border-radius: var(--border-radius-lg, 8px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ===== Badge Enhancements ===== */
+
+.el-badge__content {
+  border-radius: var(--border-radius-full, 50%);
+  font-weight: var(--font-weight-semibold, 600);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ===== Card Consistency ===== */
+
+/* Ensure all cards have consistent styling */
+.el-card {
+  border-radius: var(--border-radius-xl, 12px);
+  box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.08));
+  transition: all var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+.el-card:hover {
+  box-shadow: var(--shadow-card-hover, 0 20px 60px rgba(0, 0, 0, 0.15));
+}
+
+.el-card__header {
+  border-bottom: 1px solid var(--color-gray-200, #e5e7eb);
+  padding: var(--spacing-5, 20px) var(--spacing-6, 24px);
+}
+
+.el-card__body {
+  padding: var(--spacing-6, 24px);
+}
+
+/* ===== Typography Consistency ===== */
+
+/* Ensure consistent heading styles */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: var(--line-height-tight, 1.25);
+  color: var(--color-gray-900, #111827);
+}
+
+h1 { font-size: var(--font-size-4xl, 36px); }
+h2 { font-size: var(--font-size-3xl, 30px); }
+h3 { font-size: var(--font-size-2xl, 24px); }
+h4 { font-size: var(--font-size-xl, 20px); }
+h5 { font-size: var(--font-size-lg, 18px); }
+h6 { font-size: var(--font-size-base, 16px); }
+
+/* Body text consistency */
+p {
+  line-height: var(--line-height-normal, 1.5);
+  color: var(--color-gray-700, #374151);
+}
+
+/* ===== Link Styling ===== */
+
+a {
+  color: var(--color-primary-500, #667eea);
+  text-decoration: none;
+  transition: color var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+a:hover {
+  color: var(--color-primary-600, #5a67d8);
+  text-decoration: underline;
+}
+
+/* ===== Form Consistency ===== */
+
+/* Ensure consistent form element styling */
+.el-form-item {
+  margin-bottom: var(--spacing-5, 20px);
+}
+
+.el-form-item__label {
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-gray-700, #374151);
+  line-height: var(--line-height-normal, 1.5);
+}
+
+.el-form-item__error {
+  font-size: var(--font-size-sm, 14px);
+  color: var(--color-error, #ef4444);
+  padding-top: var(--spacing-1, 4px);
+}
+
+/* ===== Animation Polish ===== */
+
+/* Staggered entrance animations */
+.card-enter {
+  animation: fadeInUp var(--duration-slow, 500ms) var(--easing-ease-out, ease-out);
+  animation-fill-mode: both;
+}
+
+.card-enter-stagger-1 {
+  animation: fadeInUp var(--duration-slow, 500ms) var(--easing-ease-out, ease-out) 100ms;
+  animation-fill-mode: both;
+}
+
+.card-enter-stagger-2 {
+  animation: fadeInUp var(--duration-slow, 500ms) var(--easing-ease-out, ease-out) 200ms;
+  animation-fill-mode: both;
+}
+
+.card-enter-stagger-3 {
+  animation: fadeInUp var(--duration-slow, 500ms) var(--easing-ease-out, ease-out) 300ms;
+  animation-fill-mode: both;
+}
+
+.card-enter-stagger-4 {
+  animation: fadeInUp var(--duration-slow, 500ms) var(--easing-ease-out, ease-out) 400ms;
+  animation-fill-mode: both;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Page entrance animation */
+.profile-page-enter {
+  animation: fadeIn var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ===== Pulse Animation for Loading ===== */
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* ===== Shimmer Effect ===== */
+
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(
+    to right,
+    var(--color-gray-100, #f3f4f6) 0%,
+    var(--color-gray-200, #e5e7eb) 20%,
+    var(--color-gray-100, #f3f4f6) 40%,
+    var(--color-gray-100, #f3f4f6) 100%
+  );
+  background-size: 1000px 100%;
+  animation: shimmer 2s linear infinite;
+}
+
+/* ===== Dark Theme Adjustments ===== */
+
+[data-theme="dark"] {
+  /* Card styling for dark theme */
+  .el-card {
+    background: var(--color-gray-800, #1f2937);
+    border-color: var(--color-gray-700, #374151);
+  }
+
+  .el-card__header {
+    border-bottom-color: var(--color-gray-700, #374151);
+    background: var(--color-gray-900, #111827);
+  }
+
+  /* Typography for dark theme */
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--color-gray-100, #f3f4f6);
+  }
+
+  p {
+    color: var(--color-gray-300, #d1d5db);
+  }
+
+  /* Form elements for dark theme */
+  .el-form-item__label {
+    color: var(--color-gray-300, #d1d5db);
+  }
+
+  /* Scrollbar for dark theme */
+  .user-profile ::-webkit-scrollbar-track {
+    background: var(--color-gray-800, #1f2937);
+  }
+
+  .user-profile ::-webkit-scrollbar-thumb {
+    background: var(--color-gray-600, #4b5563);
+  }
+
+  .user-profile ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-gray-500, #6b7280);
+  }
+}
+
+/* ===== Responsive Adjustments ===== */
+
+@media (max-width: 640px) {
+  /* Reduce spacing on mobile */
+  .user-profile {
+    --profile-spacing-unit: var(--spacing-3, 12px);
+    --profile-section-gap: var(--spacing-4, 16px);
+  }
+
+  /* Adjust card padding */
+  .el-card__header {
+    padding: var(--spacing-4, 16px);
+  }
+
+  .el-card__body {
+    padding: var(--spacing-4, 16px);
+  }
+
+  /* Reduce animation delays on mobile */
+  .card-enter,
+  .card-enter-stagger-1,
+  .card-enter-stagger-2,
+  .card-enter-stagger-3,
+  .card-enter-stagger-4 {
+    animation-delay: 0ms !important;
+  }
+}
+
+/* ===== Print Styles ===== */
+
+@media print {
+  /* Hide interactive elements when printing */
+  .el-button,
+  .el-tabs__nav,
+  .load-more {
+    display: none !important;
+  }
+
+  /* Remove shadows and animations */
+  * {
+    box-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Ensure good contrast for printing */
+  .user-profile {
+    background: white !important;
+    color: black !important;
+  }
+}
+
+/* ===== Reduced Motion Support ===== */
+
+@media (prefers-reduced-motion: reduce) {
+  /* Disable all animations */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Remove hover transforms */
+  .card-hover-lift:hover,
+  .el-button:hover:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+/* ===== High Contrast Mode Support ===== */
+
+@media (prefers-contrast: high) {
+  /* Increase border visibility */
+  .el-card,
+  .el-input__inner,
+  .el-textarea__inner {
+    border-width: 2px;
+    border-color: currentColor;
+  }
+
+  /* Ensure focus indicators are visible */
+  *:focus-visible {
+    outline-width: 3px;
+    outline-offset: 3px;
+  }
+}

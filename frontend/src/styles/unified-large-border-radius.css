@@ -1,0 +1,597 @@
+/**
+ * 统一大圆角样式系统
+ * Unified Large Border Radius System
+ * 
+ * 此文件确保所有组件使用统一的大圆角设计
+ * 优先级高于其他样式文件
+ * 
+ * 重要提示: 此文件必须在所有其他样式文件之后加载
+ */
+
+/* ==================== 全局圆角覆盖 ==================== */
+
+/* Element Plus 组件圆角统一 - 使用多重选择器提高优先级 */
+.el-card,
+div.el-card,
+.el-card.is-always-shadow,
+.el-card.is-hover-shadow,
+.el-card.is-never-shadow {
+  border-radius: 20px !important;
+}
+
+.el-card__header,
+.el-card .el-card__header {
+  border-radius: 16px 16px 0 0 !important;
+}
+
+.el-dialog,
+div.el-dialog,
+.el-dialog__wrapper .el-dialog {
+  border-radius: 24px !important;
+}
+
+.el-drawer {
+  border-radius: 24px !important;
+}
+
+.el-message-box {
+  border-radius: 20px !important;
+}
+
+.el-popover {
+  border-radius: 12px !important;
+}
+
+.el-dropdown-menu {
+  border-radius: 12px !important;
+}
+
+.el-select-dropdown {
+  border-radius: 12px !important;
+}
+
+.el-picker-panel {
+  border-radius: 12px !important;
+}
+
+.el-table {
+  border-radius: 16px !important;
+}
+
+.el-pagination {
+  border-radius: 10px !important;
+}
+
+.el-pagination .btn-prev,
+.el-pagination .btn-next,
+.el-pagination .el-pager li {
+  border-radius: 8px !important;
+}
+
+/* 输入框和表单元素 - 增强选择器优先级 */
+.el-input__wrapper,
+.el-input .el-input__wrapper,
+.el-input--default .el-input__wrapper,
+.el-input--small .el-input__wrapper,
+.el-input--large .el-input__wrapper {
+  border-radius: 10px !important;
+}
+
+.el-textarea__inner,
+.el-textarea .el-textarea__inner {
+  border-radius: 12px !important;
+}
+
+.el-select .el-input__wrapper,
+.el-select .el-input .el-input__wrapper {
+  border-radius: 10px !important;
+}
+
+.el-input-number {
+  border-radius: 10px !important;
+}
+
+.el-input-number .el-input__wrapper {
+  border-radius: 10px !important;
+}
+
+.el-date-editor {
+  border-radius: 10px !important;
+}
+
+.el-date-editor .el-input__wrapper {
+  border-radius: 10px !important;
+}
+
+.el-autocomplete .el-input__wrapper {
+  border-radius: 10px !important;
+}
+
+.el-cascader .el-input__wrapper {
+  border-radius: 10px !important;
+}
+
+/* 按钮 - 增强选择器优先级 */
+.el-button,
+button.el-button,
+.el-button--default,
+.el-button--primary,
+.el-button--success,
+.el-button--warning,
+.el-button--danger,
+.el-button--info {
+  border-radius: 12px !important;
+}
+
+.el-button--small,
+button.el-button--small {
+  border-radius: 10px !important;
+}
+
+.el-button--large,
+button.el-button--large {
+  border-radius: 14px !important;
+}
+
+.el-button.is-circle {
+  border-radius: 50% !important;
+}
+
+.el-button.is-round {
+  border-radius: 100px !important;
+}
+
+/* 标签和徽章 */
+.el-tag {
+  border-radius: 8px !important;
+}
+
+.el-badge__content {
+  border-radius: 10px !important;
+}
+
+/* 通知和消息 */
+.el-notification {
+  border-radius: 16px !important;
+}
+
+.el-message {
+  border-radius: 12px !important;
+}
+
+.el-alert {
+  border-radius: 12px !important;
+}
+
+/* 标签页 */
+.el-tabs__item {
+  border-radius: 10px 10px 0 0 !important;
+}
+
+.el-tabs--card > .el-tabs__header .el-tabs__item {
+  border-radius: 10px 10px 0 0 !important;
+}
+
+.el-tabs--border-card {
+  border-radius: 12px !important;
+}
+
+/* 折叠面板 */
+.el-collapse {
+  border-radius: 12px !important;
+}
+
+.el-collapse-item__header {
+  border-radius: 12px !important;
+}
+
+.el-collapse-item__wrap {
+  border-radius: 0 0 12px 12px !important;
+}
+
+/* 进度条 */
+.el-progress-bar__outer {
+  border-radius: 100px !important;
+}
+
+.el-progress-bar__inner {
+  border-radius: 100px !important;
+}
+
+/* 滑块 */
+.el-slider__runway {
+  border-radius: 100px !important;
+}
+
+.el-slider__bar {
+  border-radius: 100px !important;
+}
+
+.el-slider__button {
+  border-radius: 50% !important;
+}
+
+/* 开关 */
+.el-switch__core {
+  border-radius: 100px !important;
+}
+
+/* 单选框和复选框 */
+.el-radio__inner {
+  border-radius: 50% !important;
+}
+
+.el-checkbox__inner {
+  border-radius: 4px !important;
+}
+
+/* 步骤条 */
+.el-step__icon {
+  border-radius: 50% !important;
+}
+
+/* 时间线 */
+.el-timeline-item__node {
+  border-radius: 50% !important;
+}
+
+/* 树形控件 */
+.el-tree {
+  border-radius: 12px !important;
+}
+
+.el-tree-node__content {
+  border-radius: 8px !important;
+}
+
+/* 穿梭框 */
+.el-transfer-panel {
+  border-radius: 12px !important;
+}
+
+/* 日历 */
+.el-calendar {
+  border-radius: 16px !important;
+}
+
+/* 图片 */
+.el-image {
+  border-radius: 12px !important;
+}
+
+.el-avatar {
+  border-radius: 50% !important;
+}
+
+.el-avatar.el-avatar--square {
+  border-radius: 12px !important;
+}
+
+/* 骨架屏 */
+.el-skeleton__item {
+  border-radius: 8px !important;
+}
+
+/* 空状态 */
+.el-empty {
+  border-radius: 16px !important;
+}
+
+/* 结果页 */
+.el-result {
+  border-radius: 16px !important;
+}
+
+/* ==================== 自定义组件圆角 ==================== */
+
+/* 统计卡片 */
+.stat-card,
+.stats-card,
+.dashboard-card {
+  border-radius: 20px !important;
+}
+
+.stat-card .card-header,
+.stats-card .card-header,
+.dashboard-card .card-header {
+  border-radius: 16px !important;
+}
+
+/* 统一卡片头部 - 确保圆角 */
+.unified-card-header,
+div.unified-card-header,
+.el-card__header .unified-card-header {
+  border-radius: 16px 16px 0 0 !important;
+}
+
+/* 图表卡片头部 */
+.chart-card .el-card__header,
+.chart-card .el-card__header .unified-card-header {
+  border-radius: 16px 16px 0 0 !important;
+}
+
+/* 成本监控卡片头部 */
+.cost-monitor-card .el-card__header,
+.cost-monitor-card .el-card__header .unified-card-header {
+  border-radius: 16px 16px 0 0 !important;
+}
+
+/* 页面头部 */
+.page-header,
+.page-header-compact {
+  border-radius: 16px !important;
+}
+
+/* 搜索框 */
+.search-input .el-input__wrapper {
+  border-radius: 20px !important;
+}
+
+/* 过滤器容器 */
+.filter-container {
+  border-radius: 16px !important;
+}
+
+/* 工具栏 */
+.toolbar {
+  border-radius: 12px !important;
+}
+
+/* 内容编辑器 */
+.content-editor {
+  border-radius: 16px !important;
+}
+
+.editor-toolbar {
+  border-radius: 16px 16px 0 0 !important;
+}
+
+.editor-content {
+  border-radius: 0 0 16px 16px !important;
+}
+
+/* 预览面板 */
+.preview-panel {
+  border-radius: 16px !important;
+}
+
+/* 历史记录卡片 */
+.history-card,
+.history-item {
+  border-radius: 14px !important;
+}
+
+/* 平台选择器 */
+.platform-selector {
+  border-radius: 12px !important;
+}
+
+.platform-item {
+  border-radius: 10px !important;
+}
+
+/* 数据收集表单 */
+.collection-form {
+  border-radius: 16px !important;
+}
+
+/* 进度显示 */
+.progress-container {
+  border-radius: 12px !important;
+}
+
+/* 设置面板 */
+.settings-panel {
+  border-radius: 16px !important;
+}
+
+.settings-section {
+  border-radius: 14px !important;
+}
+
+/* 用户资料卡片 */
+.profile-card {
+  border-radius: 20px !important;
+}
+
+.profile-header {
+  border-radius: 20px 20px 0 0 !important;
+}
+
+.profile-avatar {
+  border-radius: 50% !important;
+}
+
+/* 活动时间线 */
+.activity-timeline {
+  border-radius: 16px !important;
+}
+
+.activity-item {
+  border-radius: 12px !important;
+}
+
+/* 图表容器 */
+.chart-container {
+  border-radius: 16px !important;
+}
+
+/* 数据表格容器 */
+.table-container {
+  border-radius: 16px !important;
+}
+
+/* 列表项 */
+.list-item {
+  border-radius: 10px !important;
+}
+
+/* 面包屑 */
+.breadcrumb-item {
+  border-radius: 8px !important;
+}
+
+/* 快速操作按钮 */
+.quick-action-btn {
+  border-radius: 50% !important;
+}
+
+/* 浮动操作按钮 */
+.fab-button {
+  border-radius: 50% !important;
+}
+
+/* 模态框内容区域 */
+.modal-content {
+  border-radius: 20px !important;
+}
+
+.modal-header {
+  border-radius: 20px 20px 0 0 !important;
+}
+
+.modal-footer {
+  border-radius: 0 0 20px 20px !important;
+}
+
+/* 侧边栏 */
+.sidebar {
+  border-radius: 0 16px 16px 0 !important;
+}
+
+.sidebar-menu-item {
+  border-radius: 12px !important;
+}
+
+/* 导航栏 */
+.navbar {
+  border-radius: 0 0 16px 16px !important;
+}
+
+/* 下拉菜单项 */
+.dropdown-item {
+  border-radius: 8px !important;
+}
+
+/* 工具提示 */
+.tooltip {
+  border-radius: 10px !important;
+}
+
+/* 加载遮罩 */
+.loading-mask {
+  border-radius: 16px !important;
+}
+
+/* 上传区域 */
+.upload-area {
+  border-radius: 16px !important;
+}
+
+.upload-dragger {
+  border-radius: 16px !important;
+}
+
+/* 文件列表项 */
+.file-item {
+  border-radius: 10px !important;
+}
+
+/* 颜色选择器 */
+.color-picker {
+  border-radius: 10px !important;
+}
+
+/* 评分组件 */
+.rate-item {
+  border-radius: 4px !important;
+}
+
+/* 分割线容器 */
+.divider-container {
+  border-radius: 12px !important;
+}
+
+/* 代码块 */
+pre,
+code {
+  border-radius: 8px !important;
+}
+
+/* 引用块 */
+blockquote {
+  border-radius: 0 12px 12px 0 !important;
+}
+
+/* ==================== 响应式调整 ==================== */
+
+/* 移动端适配 - 稍微减小圆角 */
+@media (max-width: 768px) {
+  .el-card {
+    border-radius: 16px !important;
+  }
+  
+  .el-dialog {
+    border-radius: 20px !important;
+  }
+  
+  .stat-card,
+  .stats-card,
+  .dashboard-card,
+  .profile-card {
+    border-radius: 16px !important;
+  }
+  
+  .page-header,
+  .page-header-compact {
+    border-radius: 12px !important;
+  }
+}
+
+/* 小屏移动端 - 进一步减小圆角 */
+@media (max-width: 480px) {
+  .el-card {
+    border-radius: 14px !important;
+  }
+  
+  .el-dialog {
+    border-radius: 16px !important;
+  }
+  
+  .stat-card,
+  .stats-card,
+  .dashboard-card,
+  .profile-card {
+    border-radius: 14px !important;
+  }
+  
+  .page-header,
+  .page-header-compact {
+    border-radius: 10px !important;
+  }
+}
+
+/* ==================== 打印样式 ==================== */
+@media print {
+  * {
+    border-radius: 0 !important;
+  }
+}
+
+/* ==================== 无障碍支持 ==================== */
+
+/* 确保圆角不影响焦点可见性 */
+*:focus-visible {
+  outline-offset: 2px;
+}
+
+/* 高对比度模式下保持圆角 */
+@media (prefers-contrast: high) {
+  /* 圆角保持不变,但确保边框可见 */
+  .el-card,
+  .el-dialog,
+  .el-button,
+  .el-input__wrapper {
+    border-width: 2px !important;
+  }
+}

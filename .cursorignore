@@ -1,0 +1,150 @@
+# ===========================================
+# Autograph.ai Cursor 忽略文件
+# 减少 Token 消耗，提升索引效率
+# ===========================================
+
+# ============ 依赖目录 ============
+node_modules/
+**/node_modules/
+.pnpm-store/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+.env.local
+pip-wheel-metadata/
+*.egg-info/
+.eggs/
+
+# ============ 构建产物 ============
+dist/
+build/
+.output/
+.nuxt/
+.next/
+out/
+*.bundle.js
+*.bundle.css
+*.min.js
+*.min.css
+*.map
+
+# ============ 缓存目录 ============
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+.hypothesis/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ============ IDE/编辑器 ============
+.idea/
+.vscode/settings.json
+.vscode/launch.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ============ 日志文件 ============
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============ 锁文件 ============
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+poetry.lock
+Pipfile.lock
+
+# ============ 测试覆盖率 ============
+coverage/
+.nyc_output/
+htmlcov/
+.coverage
+*.lcov
+
+# ============ 数据库文件 ============
+*.db
+*.sqlite
+*.sqlite3
+database/*.db
+
+# ============ 上传/临时文件 ============
+uploads/
+temp/
+tmp/
+*.tmp
+*.temp
+
+# ============ 环境变量（敏感信息）============
+.env
+.env.*
+!.env.example
+
+# ============ Git ============
+.git/
+.gitattributes
+
+# ============ 文档/资源（大文件）============
+docs/images/
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+
+# ============ 媒体文件 ============
+*.mp4
+*.mp3
+*.wav
+*.avi
+*.mov
+*.wmv
+*.flv
+*.webm
+
+# ============ 图片（保留小图标）============
+*.psd
+*.ai
+*.sketch
+# 保留 svg/png/jpg 用于组件参考
+
+# ============ 压缩包 ============
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# ============ 废弃代码 ============
+_deprecated/
+*.bak
+*.backup
+*.old
+
+# ============ 特定项目忽略 ============
+# Kiro specs 历史归档
+.kiro/specs/_archived*/
+
+# 后端测试数据
+backend/tests/fixtures/large_*.json
+
+# 前端性能报告
+frontend/.lighthouseci/
+frontend/lighthouse-reports/

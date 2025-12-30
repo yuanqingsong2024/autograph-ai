@@ -1,9 +1,10 @@
 """
 爬虫适配器基类
 定义统一的爬虫接口，实现异步上下文管理和基础错误处理
+支持统一的多级降级策略：搜索 API → 网页搜索
 """
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass, field
 import aiohttp
 import asyncio
@@ -11,6 +12,7 @@ import logging
 import random
 from datetime import datetime
 import time
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +62,23 @@ class CrawlerConfig:
 
 
 class BaseCrawlerAdapter(ABC):
-    """爬虫适配器基类"""
+    """
+    爬虫适配器基类
+    
+    提供统一的反爬虫能力和多级降级策略：
+    1. 搜索 API（带增强请求头）
+    2. 网页搜索（带增强请求头）
+    """
+    
+    # 共享的 User-Agent 池（所有平台使用）
+    USER_AGENTS = [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+    ]
     
     def __init__(self, config: CrawlerConfig):
         """
@@ -90,9 +108,18 @@ class BaseCrawlerAdapter(ABC):
     
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         """异步上下文管理器出口"""
+        await self.close()
+    
+    async def close(self):
+        """关闭 session 并释放资源"""
         if self.session:
-            await self.session.close()
-            self.session = None
+            try:
+                if not self.session.closed:
+                    await self.session.close()
+            except Exception as e:
+                logger.warning(f"关闭 session 时出错: {str(e)}")
+            finally:
+                self.session = None
     
     @abstractmethod
     async def fetch_trending(self, count: int = 20) -> List[Dict[str, Any]]:
@@ -106,6 +133,73 @@ class BaseCrawlerAdapter(ABC):
             热搜数据列表
         """
         pass
+    
+    async def search_by_keywords(
+        self,
+        keywords: List[str],
+        count: int = 20
+    ) -> List[Dict[str, Any]]:
+        """
+        根据关键词搜索内容（可选实现）
+        
+        默认返回空列表，子类可覆盖实现具体的关键词搜索逻辑。
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表，每个结果包含 title, content, source_url 等字段
+        """
+        return []
+    
+    def supports_keyword_search(self) -> bool:
+        """
+        是否支持关键词搜索
+        
+        默认返回 False，子类如果实现了 search_by_keywords 方法，
+        应覆盖此方法返回 True。
+        
+        Returns:
+            是否支持关键词搜索
+        """
+        return False
+    
+    async def collect(
+        self,
+        keywords: Optional[List[str]] = None,
+        count: int = 20
+    ) -> List[Dict[str, Any]]:
+        """
+        统一采集入口方法
+        
+        根据是否提供关键词决定调用搜索还是热搜：
+        - 如果提供了非空关键词且爬虫支持搜索，调用 search_by_keywords
+        - 否则调用 fetch_trending 获取热搜数据
+        
+        Args:
+            keywords: 关键词列表（可选）
+            count: 最大返回数量
+            
+        Returns:
+            采集结果列表
+        """
+        # 检查是否有有效的关键词
+        has_keywords = keywords and len(keywords) > 0 and any(k.strip() for k in keywords)
+        
+        if has_keywords and self.supports_keyword_search():
+            # 过滤空白关键词
+            valid_keywords = [k.strip() for k in keywords if k.strip()]
+            logger.info(f"{self.get_platform_name()} 使用关键词搜索: {valid_keywords}")
+            return await self.search_by_keywords(valid_keywords, count)
+        else:
+            # 无关键词或不支持搜索，获取热搜数据
+            if has_keywords and not self.supports_keyword_search():
+                logger.warning(
+                    f"{self.get_platform_name()} 不支持关键词搜索，将获取热搜数据"
+                )
+            logger.info(f"{self.get_platform_name()} 获取热搜数据")
+            return await self.fetch_trending(count)
     
     @abstractmethod
     def get_platform_name(self) -> str:
@@ -147,6 +241,184 @@ class BaseCrawlerAdapter(ABC):
             self.config.random_delay_max
         )
         await asyncio.sleep(delay)
+    
+    # ========================================
+    # 统一的反爬虫增强方法
+    # ========================================
+    
+    def _get_enhanced_headers(self, referer: Optional[str] = None) -> Dict[str, str]:
+        """
+        获取增强的请求头（所有平台通用）- Requirements: 2.1, 2.2
+        
+        Args:
+            referer: 引用页面 URL
+            
+        Returns:
+            完整的请求头字典
+        """
+        return {
+            "User-Agent": random.choice(self.USER_AGENTS),
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6",
+            "Accept-Encoding": "gzip, deflate, br",
+            "Connection": "keep-alive",
+            "Upgrade-Insecure-Requests": "1",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "same-origin",
+            "Sec-Fetch-User": "?1",
+            "Referer": referer or self._get_platform_referer(),
+            "Cache-Control": "max-age=0",
+        }
+    
+    def _get_platform_referer(self) -> str:
+        """
+        获取平台对应的 Referer（子类可覆盖）
+        
+        Returns:
+            平台首页 URL
+        """
+        platform_referers = {
+            "weibo": "https://weibo.com/",
+            "zhihu": "https://www.zhihu.com/",
+            "douyin": "https://www.douyin.com/",
+        }
+        return platform_referers.get(self.get_platform_name(), "https://www.google.com/")
+    
+    async def _apply_request_delay(self) -> float:
+        """
+        应用请求延迟（1-3秒随机延迟）
+        
+        Returns:
+            实际延迟时间（秒）
+        """
+        delay = random.uniform(1.0, 3.0)
+        await asyncio.sleep(delay)
+        return delay
+    
+    # ========================================
+    # 统一的策略级联逻辑
+    # ========================================
+    
+    async def search_by_keywords_with_fallback(
+        self,
+        keywords: List[str],
+        count: int = 20
+    ) -> List[Dict[str, Any]]:
+        """
+        根据关键词搜索内容（简化的多级降级策略）
+        
+        策略顺序:
+        1. 搜索 API（带增强请求头）
+        2. 网页搜索（带增强请求头）
+        3. 返回空列表（所有策略失败）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        results = []
+        strategies_tried: List[Tuple[str, str]] = []
+        
+        # Strategy 1: Search API with enhanced headers
+        try:
+            await self._apply_request_delay()
+            results = await self._search_from_api(keywords, count)
+            if results:
+                logger.info(
+                    f"[{self.get_platform_name()}] Strategy 1 (Search API) succeeded: "
+                    f"{len(results)} results"
+                )
+                return results
+            strategies_tried.append(("search_api", "no_results"))
+        except Exception as e:
+            error_info = self._extract_error_info(e)
+            strategies_tried.append(("search_api", error_info))
+            logger.warning(f"[{self.get_platform_name()}] Strategy 1 failed: {error_info}")
+        
+        # Strategy 2: Web search with enhanced headers
+        try:
+            await self._apply_request_delay()
+            results = await self._search_from_web(keywords, count)
+            if results:
+                logger.info(
+                    f"[{self.get_platform_name()}] Strategy 2 (Web Search) succeeded: "
+                    f"{len(results)} results"
+                )
+                return results
+            strategies_tried.append(("web_search", "no_results"))
+        except Exception as e:
+            error_info = self._extract_error_info(e)
+            strategies_tried.append(("web_search", error_info))
+            logger.warning(f"[{self.get_platform_name()}] Strategy 2 failed: {error_info}")
+        
+        # All strategies failed
+        logger.error(
+            f"[{self.get_platform_name()}] All search strategies failed for keywords {keywords}: "
+            f"{strategies_tried}"
+        )
+        return []
+    
+    def _extract_error_info(self, error: Exception) -> str:
+        """
+        从异常中提取错误信息
+        
+        Args:
+            error: 异常对象
+            
+        Returns:
+            格式化的错误信息
+        """
+        http_code = None
+        if hasattr(error, 'status_code'):
+            http_code = error.status_code
+        elif 'HTTP错误' in str(error):
+            match = re.search(r'HTTP错误 \((\d+)\)', str(error))
+            if match:
+                http_code = int(match.group(1))
+        
+        if http_code:
+            return f"HTTP {http_code}: {error}"
+        return str(error)
+    
+    async def _search_from_api(
+        self,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从搜索 API 获取结果（子类实现）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        # 默认实现返回空列表，子类应覆盖此方法
+        return []
+    
+    async def _search_from_web(
+        self,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从网页搜索获取结果（子类实现）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        # 默认实现返回空列表，子类应覆盖此方法
+        return []
     
     async def _make_request(
         self,
@@ -219,6 +491,17 @@ class BaseCrawlerAdapter(ABC):
                             self._health_monitor.record_failure(f"HTTP 429: {url}")
                         raise RateLimitError(f"请求过于频繁 (429): {url}")
                     
+                    # 微博特有的反爬虫状态码 432
+                    if response.status == 432:
+                        self._failure_count += 1
+                        if self._crawler_logger:
+                            self._crawler_logger.log_anti_crawler_detected(
+                                f"HTTP 432 (微博反爬虫): {url}"
+                            )
+                        if self._health_monitor:
+                            self._health_monitor.record_failure(f"HTTP 432: {url}")
+                        raise AntiCrawlerError(f"微博反爬虫检测 (432): {url}")
+                    
                     # 检查其他错误状态码
                     if response.status >= 400:
                         self._failure_count += 1
@@ -234,7 +517,32 @@ class BaseCrawlerAdapter(ABC):
                     if self._health_monitor:
                         self._health_monitor.record_success(response_time)
                     
-                    content = await response.text()
+                    # 读取原始字节数据
+                    raw_content = await response.read()
+                    
+                    # 尝试多种编码解码
+                    content = None
+                    encodings_to_try = ['utf-8', 'gbk', 'gb2312', 'gb18030', 'latin-1']
+                    
+                    # 首先尝试从响应头获取编码
+                    content_type = response.headers.get('Content-Type', '')
+                    if 'charset=' in content_type:
+                        charset = content_type.split('charset=')[-1].split(';')[0].strip()
+                        if charset:
+                            encodings_to_try.insert(0, charset.lower())
+                    
+                    for encoding in encodings_to_try:
+                        try:
+                            content = raw_content.decode(encoding)
+                            break
+                        except (UnicodeDecodeError, LookupError):
+                            continue
+                    
+                    # 如果所有编码都失败，使用 errors='replace' 模式
+                    if content is None:
+                        content = raw_content.decode('utf-8', errors='replace')
+                        logger.warning(f"无法确定编码，使用 UTF-8 替换模式解码: {url}")
+                    
                     return content
                     
             except aiohttp.ClientError as e:

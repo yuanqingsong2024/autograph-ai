@@ -1,0 +1,1002 @@
+/**
+ * Settings Page Styles
+ * 
+ * Consolidated styles for the Settings page, merged from:
+ * - settings-dark-theme.css
+ * - settings-light-theme.css
+ * - settings-header-fix.css
+ * - settings-layout-optimization.css
+ * 
+ * Requirements: 5.4, 11.2
+ * 
+ * Note: Component-level styles (cards, forms, navigation) have been
+ * extracted to components/ directory. This file only contains
+ * Settings page-specific styles and overrides.
+ * 
+ * Page Background: Handled by unified page-background.css
+ * See: frontend/src/styles/layout/page-background.css
+ */
+
+/* ========================================
+   SETTINGS PAGE LAYOUT - 移除所有区域下边距
+   ======================================== */
+
+/* 移除主内容区域的间距 */
+.settings .main-content-area {
+  gap: 0 !important;
+}
+
+/* ========================================
+   SETTINGS PAGE HEADER
+   ======================================== */
+
+/* Settings页面头部样式强制修复 - 防止刷新后变大 */
+/* 使用更高优先级选择器,确保初始加载时就生效 */
+/* 覆盖page-header-compact.css中的动画和变量 */
+.settings .page-header.page-header-compact,
+.settings .page-header-compact,
+.settings .page-header {
+  min-height: 140px !important;
+  max-height: 160px !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin-bottom: 0 !important;
+  border-radius: 16px !important;
+  position: relative !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08) !important;
+  /* 禁用动画,防止刷新时的尺寸变化 */
+  animation: none !important;
+  will-change: auto !important;
+}
+
+.settings .header-content.header-content-compact {
+  padding: 24px 32px !important;
+  position: relative !important;
+  z-index: 1 !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 32px !important;
+  width: 100% !important;
+  min-height: 0 !important;
+}
+
+/* 背景样式强制应用 */
+.settings .page-header-compact .header-background {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 0 !important;
+}
+
+.settings .page-header-compact .header-gradient {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  opacity: 0.9 !important;
+}
+
+.settings .page-header-compact .header-pattern {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background-image: radial-gradient(
+      circle at 20% 50%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 50%
+    ),
+    radial-gradient(
+      circle at 80% 80%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 50%
+    ) !important;
+}
+
+/* 标题区域强制样式 */
+.settings .header-text-compact {
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.settings .header-title-compact {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  color: white !important;
+  margin: 0 0 8px 0 !important;
+  font-weight: 700 !important;
+  font-size: 28px !important;
+  line-height: 1.2 !important;
+}
+
+.settings .title-icon-compact {
+  font-size: 28px !important;
+  color: white !important;
+}
+
+.settings .header-subtitle-compact {
+  color: rgba(255, 255, 255, 0.9) !important;
+  margin: 0 !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+}
+
+/* ========================================
+   SETTINGS PAGE STAT CARDS
+   ======================================== */
+
+/* 统计卡片强制样式 - 防止刷新后变大 */
+/* 覆盖page-header-compact.css中的默认样式 */
+.settings .header-stats-compact,
+.settings .header-stats {
+  display: flex !important;
+  gap: 16px !important;
+  flex-shrink: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.settings .stat-card-compact,
+.settings .stat-card {
+  background: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(10px) !important;
+  border-radius: 14px !important;
+  padding: 20px 24px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 18px !important;
+  min-width: 140px !important;
+  max-width: 180px !important;
+  width: auto !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  transition: all 0.3s ease !important;
+  /* 禁用动画,防止刷新时的尺寸变化 */
+  animation: none !important;
+  animation-delay: 0s !important;
+  will-change: auto !important;
+}
+
+.settings .stat-card-compact:hover,
+.settings .stat-card:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  transform: translateY(-2px) !important;
+}
+
+.settings .stat-card-compact .stat-icon,
+.settings .stat-card .stat-icon {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  min-height: 48px !important;
+  max-width: 48px !important;
+  max-height: 48px !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 24px !important;
+  color: white !important;
+  flex-shrink: 0 !important;
+}
+
+.settings .stat-card-compact .stat-icon.primary,
+.settings .stat-card .stat-icon.primary {
+  background: linear-gradient(135deg, #667eea, #764ba2) !important;
+}
+
+.settings .stat-card-compact .stat-icon.success,
+.settings .stat-card .stat-icon.success {
+  background: linear-gradient(135deg, #52c41a, #389e0d) !important;
+}
+
+.settings .stat-card-compact .stat-icon.info,
+.settings .stat-card .stat-icon.info {
+  background: linear-gradient(135deg, #1890ff, #096dd9) !important;
+}
+
+.settings .stat-card-compact .stat-content,
+.settings .stat-card .stat-content {
+  flex: 1 !important;
+  min-width: 0 !important;
+  max-width: 100px !important;
+}
+
+.settings .stat-card-compact .stat-value,
+.settings .stat-card .stat-value {
+  font-size: 28px !important;
+  font-weight: 700 !important;
+  color: white !important;
+  line-height: 1 !important;
+  margin-bottom: 8px !important;
+}
+
+.settings .stat-card-compact .stat-label,
+.settings .stat-card .stat-label {
+  font-size: 14px !important;
+  color: rgba(255, 255, 255, 0.95) !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  font-weight: 600 !important;
+}
+
+/* ========================================
+   SETTINGS PAGE LAYOUT OPTIMIZATION
+   ======================================== */
+
+/* 设置页面容器优化 - 更紧凑 */
+/* Removed !important from layout properties (Requirements 4.1) */
+.settings-container {
+  max-width: var(--container-max-width, 1400px);
+  margin: 0 auto;
+  padding: var(--spacing-element-gap, 12px) var(--container-padding-mobile, 16px);
+}
+
+.settings-compact {
+  padding: 8px var(--spacing-element-gap, 12px);
+}
+
+/* 左侧菜单优化 */
+.menu-card {
+  position: sticky !important;
+  top: 16px !important;
+}
+
+.menu-header {
+  padding: 0 !important;
+  margin-bottom: 8px !important;
+}
+
+.menu-icon {
+  font-size: 18px !important;
+  margin-right: 8px !important;
+}
+
+.menu-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+.settings-menu {
+  border: none !important;
+}
+
+.menu-item-enhanced {
+  margin-bottom: 6px !important;
+  border-radius: 6px !important;
+  padding: 8px 12px !important;
+}
+
+.menu-item-content {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  padding: 4px 0 !important;
+}
+
+/* 确保 el-menu-item 内部布局正确 */
+.settings-menu .el-menu-item {
+  height: auto !important;
+  line-height: normal !important;
+  padding: 10px 16px !important;
+}
+
+.settings-menu .el-menu-item.menu-item-enhanced {
+  display: flex !important;
+  align-items: center !important;
+}
+
+.menu-item-icon-wrapper {
+  position: relative !important;
+  flex-shrink: 0 !important;
+}
+
+.menu-item-icon {
+  width: 32px !important;
+  height: 32px !important;
+  font-size: 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 6px !important;
+}
+
+.menu-badge-corner {
+  position: absolute !important;
+  top: -6px !important;
+  right: -6px !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  padding: 0 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 20px !important;
+  border-radius: 50% !important;
+  text-align: center !important;
+  background: linear-gradient(135deg, #ff6b6b, #ee5a5a) !important;
+  color: white !important;
+  box-shadow: 0 2px 8px rgba(238, 90, 90, 0.4) !important;
+  border: 2px solid white !important;
+  z-index: 10 !important;
+}
+
+/* 深色主题下角标样式 */
+.dark .menu-badge-corner {
+  border-color: #1f2937 !important;
+  box-shadow: 0 2px 8px rgba(238, 90, 90, 0.5) !important;
+}
+
+.menu-item-text {
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.menu-item-text .menu-item-title {
+  display: block !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  margin-bottom: 2px !important;
+  color: #2c3e50 !important;
+}
+
+.menu-item-text .menu-item-desc {
+  display: block !important;
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+  opacity: 0.7 !important;
+  color: #7f8c8d !important;
+}
+
+/* 右侧内容区域优化 */
+.ai-config-section,
+.platform-config-section,
+.data-collection-api-section,
+.system-config-section {
+  padding: 0 !important;
+}
+
+/* 增强头部优化 */
+.enhanced-header {
+  padding: 16px 20px !important;
+  margin-bottom: var(--spacing-card-gap, 16px) !important;
+  border-radius: 8px !important;
+}
+
+.header-left {
+  gap: 12px !important;
+}
+
+.ai-header-icon {
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 20px !important;
+}
+
+.header-info {
+  flex: 1 !important;
+}
+
+.header-title {
+  font-size: 18px !important;
+  margin-bottom: 4px !important;
+  line-height: 1.3 !important;
+}
+
+.header-subtitle {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+.header-actions {
+  gap: 8px !important;
+}
+
+.action-btn {
+  padding: 8px 16px !important;
+  font-size: 14px !important;
+}
+
+/* 配置区块优化 */
+.config-sections {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+}
+
+.config-card {
+  margin-bottom: 0 !important;
+}
+
+/* 平台概览网格优化 */
+.platform-summary-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: var(--spacing-element-gap, 12px) !important;
+  padding: var(--spacing-element-gap, 12px) 0 !important;
+}
+
+.summary-item {
+  text-align: center !important;
+  padding: 12px !important;
+}
+
+.summary-number {
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  margin-bottom: 4px !important;
+}
+
+.summary-label {
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+}
+
+/* 平台卡片网格优化 */
+.platforms-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+  gap: var(--spacing-card-gap, 16px) !important;
+  margin-top: var(--spacing-card-gap, 16px) !important;
+}
+
+.platform-card {
+  border: 1px solid #e0e0e0 !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  transition: all 0.3s ease !important;
+}
+
+.platform-header {
+  padding: 12px 16px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.platform-info {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.platform-icon {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: white !important;
+  flex-shrink: 0 !important;
+}
+
+.platform-details {
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.platform-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+  line-height: 1.4 !important;
+}
+
+.platform-description {
+  font-size: 12px !important;
+  margin: 4px 0 0 0 !important;
+  line-height: 1.3 !important;
+  opacity: 0.7 !important;
+}
+
+.platform-header-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+.platform-status .el-tag {
+  font-size: 12px !important;
+  padding: 2px 8px !important;
+  height: 22px !important;
+  line-height: 18px !important;
+}
+
+.expand-icon {
+  font-size: 16px !important;
+  transition: transform 0.3s ease !important;
+}
+
+.expand-icon.expanded {
+  transform: rotate(180deg) !important;
+}
+
+/* 平台配置表单优化 */
+.platform-config {
+  padding: 16px !important;
+  border-top: 1px solid #f0f0f0 !important;
+}
+
+.platform-config .el-form {
+  margin: 0 !important;
+}
+
+.form-fields-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important;
+  gap: 12px !important;
+  margin-bottom: 12px !important;
+}
+
+.form-field-item {
+  margin-bottom: 0 !important;
+}
+
+.form-field-item .el-form-item__label {
+  font-size: 13px !important;
+  padding-bottom: 6px !important;
+  line-height: 1.3 !important;
+}
+
+.form-field-item .el-input {
+  font-size: 13px !important;
+}
+
+.form-field-item .el-input__inner {
+  padding: 8px 12px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+}
+
+/* 平台操作按钮优化 */
+.platform-actions {
+  display: flex !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+}
+
+.test-connection-btn {
+  font-size: 13px !important;
+  padding: 6px 14px !important;
+  height: 32px !important;
+}
+
+.platform-switch-container {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 10px 0 0 0 !important;
+  border-top: 1px solid #f5f5f5 !important;
+}
+
+.switch-label {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+/* 区块标题优化 */
+.section-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0 !important;
+}
+
+.section-icon {
+  font-size: 16px !important;
+}
+
+.section-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+}
+
+/* ========================================
+   LIGHT THEME SPECIFIC STYLES
+   ======================================== */
+
+/* 浅色主题下选中菜单项的文字颜色优化 - 只在非深色主题下生效 */
+html:not(.dark) .el-menu-item.is-active.menu-item-enhanced .menu-item-text .menu-item-title {
+  color: #3730a3 !important;
+  font-weight: 700 !important;
+}
+
+html:not(.dark) .el-menu-item.is-active.menu-item-enhanced .menu-item-text .menu-item-desc {
+  color: #4338ca !important;
+  font-weight: 600 !important;
+}
+
+/* 增强选中状态的背景对比 - 只在非深色主题下生效 */
+html:not(.dark) .el-menu-item.is-active.menu-item-enhanced {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.15) 100%) !important;
+  border: 2px solid rgba(102, 126, 234, 0.5) !important;
+}
+
+/* ========================================
+   DARK THEME SPECIFIC STYLES
+   ======================================== */
+
+/* ===== 深色主题统计卡片优化 - 系统设置页面 ===== */
+.dark .settings .stat-card-compact,
+html.dark .settings .stat-card-compact,
+[data-theme="dark"] .settings .stat-card-compact,
+body.dark .settings .stat-card-compact,
+.dark .settings .stat-card,
+html.dark .settings .stat-card,
+[data-theme="dark"] .settings .stat-card,
+body.dark .settings .stat-card {
+  background: rgba(0, 0, 0, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+.dark .settings .stat-card-compact:hover,
+html.dark .settings .stat-card-compact:hover,
+[data-theme="dark"] .settings .stat-card-compact:hover,
+body.dark .settings .stat-card-compact:hover,
+.dark .settings .stat-card:hover,
+html.dark .settings .stat-card:hover,
+[data-theme="dark"] .settings .stat-card:hover,
+body.dark .settings .stat-card:hover {
+  background: rgba(0, 0, 0, 0.6) !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.dark .settings .stat-card-compact .stat-value,
+html.dark .settings .stat-card-compact .stat-value,
+[data-theme="dark"] .settings .stat-card-compact .stat-value,
+body.dark .settings .stat-card-compact .stat-value,
+.dark .settings .stat-card .stat-value,
+html.dark .settings .stat-card .stat-value,
+[data-theme="dark"] .settings .stat-card .stat-value,
+body.dark .settings .stat-card .stat-value {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark .settings .stat-card-compact .stat-label,
+html.dark .settings .stat-card-compact .stat-label,
+[data-theme="dark"] .settings .stat-card-compact .stat-label,
+body.dark .settings .stat-card-compact .stat-label,
+.dark .settings .stat-card .stat-label,
+html.dark .settings .stat-card .stat-label,
+[data-theme="dark"] .settings .stat-card .stat-label,
+body.dark .settings .stat-card .stat-label {
+  color: rgba(255, 255, 255, 0.95) !important;
+  font-weight: 500 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* 修复卡片背景色差 */
+.dark .el-card {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .el-card__header {
+  background-color: #1f2937 !important;
+  border-bottom-color: #374151 !important;
+}
+
+.dark .el-card__body {
+  background-color: #1f2937 !important;
+}
+
+/* 修复系统信息卡片内部表单背景色 */
+.dark .system-config-section .config-card {
+  background: #1f2937 !important;
+}
+
+.dark .system-config-section .config-card .el-card__body {
+  background-color: #1f2937 !important;
+}
+
+.dark .system-config-section .el-form {
+  background-color: transparent !important;
+}
+
+/* 修复config-sections区域背景色 */
+.dark .config-sections {
+  background-color: transparent !important;
+}
+
+.dark .config-sections .section-card {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .config-sections .section-card .el-card__body {
+  background-color: #1f2937 !important;
+}
+
+/* 优化输入框样式 */
+.dark .el-input__inner {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+.dark .el-input__inner:focus {
+  border-color: #667eea !important;
+}
+
+/* 优化数字输入框的上下箭头 */
+.dark .el-input-number .el-input-number__increase,
+.dark .el-input-number .el-input-number__decrease {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #9ca3af !important;
+}
+
+.dark .el-input-number .el-input-number__increase:hover,
+.dark .el-input-number .el-input-number__decrease:hover {
+  background-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+/* 优化选择器 */
+.dark .el-select .el-input__inner {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+/* 优化开关组件 */
+.dark .el-switch__core {
+  background-color: #4b5563 !important;
+  border-color: #4b5563 !important;
+}
+
+.dark .el-switch.is-checked .el-switch__core {
+  background-color: #667eea !important;
+  border-color: #667eea !important;
+}
+
+/* 优化表单项描述文字 */
+.dark .form-item-desc,
+.dark .config-desc,
+.dark .form-tip,
+.dark .param-hint,
+.dark .toggle-desc {
+  color: #9ca3af !important;
+}
+
+/* 优化分割线 */
+.dark .el-divider {
+  border-color: #374151 !important;
+}
+
+/* 优化菜单卡片 */
+.dark .menu-card {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* 优化菜单项 */
+.dark .el-menu {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .el-menu-item {
+  background-color: #1f2937 !important;
+  color: #e5e7eb !important;
+}
+
+.dark .el-menu-item:hover {
+  background: linear-gradient(135deg, #374151 0%, #2d3748 100%) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.15) !important;
+}
+
+.dark .el-menu-item.is-active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.25) 0%, rgba(118, 75, 162, 0.15) 100%) !important;
+  border: 2px solid rgba(102, 126, 234, 0.4) !important;
+  color: #a5b4fc !important;
+  box-shadow: 0 6px 24px rgba(102, 126, 234, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+/* 优化菜单项内容 */
+.dark .menu-item-enhanced.is-active .menu-item-text .menu-item-title {
+  color: #a5b4fc !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 3px rgba(102, 126, 234, 0.3) !important;
+}
+
+.dark .menu-item-enhanced.is-active .menu-item-text .menu-item-desc {
+  color: rgba(165, 180, 252, 0.8) !important;
+  font-weight: 500 !important;
+}
+
+.dark .menu-item-text .menu-item-title {
+  color: #e5e7eb !important;
+}
+
+.dark .menu-item-text .menu-item-desc {
+  color: #9ca3af !important;
+}
+
+.dark .menu-item-enhanced.is-active .menu-item-icon {
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5) !important;
+  filter: brightness(1.2) !important;
+}
+
+.dark .menu-item-enhanced:hover {
+  background: linear-gradient(135deg, #374151 0%, #2d3748 100%) !important;
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2) !important;
+}
+
+/* 优化模型卡片 */
+.dark .model-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .model-card:hover {
+  border-color: #4b5563 !important;
+}
+
+/* 优化平台卡片 */
+.dark .platform-card {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* 优化对话框 */
+.dark .el-dialog {
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+.dark .el-dialog__header {
+  background-color: #1f2937 !important;
+  border-bottom-color: #374151 !important;
+}
+
+.dark .el-dialog__body {
+  background-color: #1f2937 !important;
+}
+
+/* 优化复选框 */
+.dark .el-checkbox__label {
+  color: #e5e7eb !important;
+}
+
+.dark .el-checkbox__inner {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* 优化标签 */
+.dark .el-tag {
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+  color: #e5e7eb !important;
+}
+
+/* 优化空状态 */
+.dark .el-empty__description {
+  color: #9ca3af !important;
+}
+
+/* 优化表单区块标题 */
+.dark .section-title {
+  color: #e5e7eb !important;
+}
+
+/* 优化toggle项背景 */
+.dark .toggle-item-compact {
+  background: linear-gradient(135deg, #374151, #1f2937) !important;
+  border-color: #4b5563 !important;
+}
+
+.dark .toggle-item-compact:hover {
+  border-color: #667eea !important;
+}
+
+.dark .toggle-title {
+  color: #e5e7eb !important;
+}
+
+/* 优化模型名称和信息 */
+.dark .model-name,
+.dark .platform-name {
+  color: #e5e7eb !important;
+}
+
+.dark .provider-name,
+.dark .model-type {
+  color: #9ca3af !important;
+}
+
+/* 优化信息项 */
+.dark .info-item {
+  border-bottom-color: #374151 !important;
+}
+
+.dark .info-item .label {
+  color: #9ca3af !important;
+}
+
+.dark .info-item .value {
+  color: #e5e7eb !important;
+}
+
+/* 深色主题适配 - 平台卡片 */
+[data-theme="dark"] .platform-card {
+  border-color: #3a3a3a !important;
+}
+
+[data-theme="dark"] .platform-config {
+  border-top-color: #3a3a3a !important;
+}
+
+[data-theme="dark"] .platform-switch-container {
+  border-top-color: #3a3a3a !important;
+}
+
+/* ========================================
+   RESPONSIVE DESIGN
+   ======================================== */
+
+/* Responsive - removed !important from layout properties (Requirements 4.1) */
+@media (max-width: 1200px) {
+  .platforms-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+  
+  .platform-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Responsive - removed !important from layout properties (Requirements 4.1) */
+@media (max-width: 768px) {
+  .settings-container {
+    padding: 8px var(--container-padding-mobile, 16px);
+  }
+  
+  .settings .page-header,
+  .settings .page-header-compact {
+    padding: var(--spacing-element-gap, 12px) var(--container-padding-mobile, 16px);
+  }
+  
+  .settings .header-stats,
+  .settings .header-stats-compact {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  
+  .platforms-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .platform-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  
+  .form-fields-grid {
+    grid-template-columns: 1fr;
+  }
+}

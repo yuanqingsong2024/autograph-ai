@@ -1,23 +1,19 @@
 <template>
   <el-card class="modern-card-compact theme-blue" shadow="hover">
     <template #header>
-      <div class="card-header-compact">
-        <div class="header-left">
-          <div class="header-icon">
-            <el-icon><Folder /></el-icon>
-          </div>
-          <div>
-            <div class="header-title">数据源选择</div>
-          </div>
-          <el-tag v-if="modelValue.length > 0" type="success" size="small">
+      <div class="unified-card-header gradient-info compact">
+        <h3 class="header-title">
+          <el-icon><Folder /></el-icon>
+          数据源选择
+          <el-tag v-if="modelValue.length > 0" type="success" size="small" style="margin-left: 12px;">
             已选择 {{ modelValue.length }} 个
           </el-tag>
-        </div>
+        </h3>
         <div class="header-actions">
           <el-button
             :loading="loading"
             type="primary"
-            plain
+            size="small"
             @click="handleRefresh"
           >
             <el-icon><Refresh /></el-icon>
@@ -182,6 +178,26 @@ const truncateText = (text, maxLength) => {
 </script>
 
 <style scoped>
+.modern-card-compact {
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+}
+
+.modern-card-compact :deep(.el-card__header) {
+  padding: 0;
+  border-bottom: none;
+}
+
+.modern-card-compact :deep(.el-card__body) {
+  padding: 24px;
+}
+
+.dark .modern-card-compact {
+  background: #1e293b;
+  border-color: #334155;
+}
+
 .data-source-selector {
   margin-bottom: 20px;
 }

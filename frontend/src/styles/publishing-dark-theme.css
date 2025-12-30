@@ -31,25 +31,32 @@
   color: #d1d5db !important; /* 更清晰的副标题 */
 }
 
-/* 统计卡片 */
-.dark .publishing .stat-card {
-  background: rgba(31, 41, 55, 0.8) !important;
-  border: 1px solid rgba(75, 85, 99, 0.3) !important;
-  backdrop-filter: blur(10px);
+/* 统计卡片 - 使用黑色半透明背景与其他页面保持一致 */
+.dark .publishing .stat-card,
+.dark .publishing .stat-card-compact {
+  background: rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
 }
 
-.dark .publishing .stat-card:hover {
-  background: rgba(31, 41, 55, 0.95) !important;
-  border-color: rgba(139, 92, 246, 0.5) !important;
+.dark .publishing .stat-card:hover,
+.dark .publishing .stat-card-compact:hover {
+  background: rgba(0, 0, 0, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
   transform: translateY(-2px);
 }
 
 .dark .publishing .stat-value {
-  color: #f9fafb !important; /* 最亮的数值 */
+  color: #ffffff !important; /* 白色数值 */
 }
 
 .dark .publishing .stat-label {
-  color: #d1d5db !important; /* 更清晰的标签 */
+  color: rgba(255, 255, 255, 0.7) !important; /* 半透明白色标签 */
+}
+
+.dark .publishing .stat-icon {
+  color: #ffffff !important; /* 白色图标 */
 }
 
 /* 卡片样式 - 高优先级 */

@@ -1,0 +1,189 @@
+/**
+ * Profile Settings Animations
+ * 个人资料设置动画效果
+ */
+
+/* 设置区域淡入动画 */
+.settings-section {
+  animation: fadeInUp var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 错开动画 */
+.card-enter-stagger-1 {
+  animation-delay: 100ms;
+}
+
+.card-enter-stagger-2 {
+  animation-delay: 200ms;
+}
+
+/* 卡片悬停效果 */
+.security-settings-card,
+.preferences-settings-card {
+  transition: all var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+.security-settings-card:hover,
+.preferences-settings-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+/* 设置项悬停动画 */
+.security-item,
+.preference-item {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+.security-item:hover,
+.preference-item:hover {
+  transform: translateX(2px);
+}
+
+/* 图标旋转动画 */
+.header-icon {
+  transition: transform var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+.security-settings-card:hover .header-icon,
+.preferences-settings-card:hover .header-icon {
+  transform: rotate(5deg) scale(1.05);
+}
+
+/* 开关切换动画 */
+.el-switch {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+.el-switch:active {
+  transform: scale(0.95);
+}
+
+/* 按钮悬停动画 */
+.el-button {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+.el-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.el-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* 选择框展开动画 */
+.el-select-dropdown {
+  animation: dropdownSlide var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+}
+
+@keyframes dropdownSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 标签页切换动画 */
+.slide-fade-enter-active {
+  transition: all var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+}
+
+.slide-fade-leave-active {
+  transition: all var(--duration-fast, 150ms) var(--easing-ease-in, ease-in);
+}
+
+.slide-fade-enter-from {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.slide-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+/* 加载骨架动画 */
+@keyframes skeleton-loading {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: calc(200px + 100%) 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-gray-200, #e5e7eb) 0px,
+    var(--color-gray-100, #f3f4f6) 40px,
+    var(--color-gray-200, #e5e7eb) 80px
+  );
+  background-size: 200px 100%;
+  animation: skeleton-loading 1.5s ease-in-out infinite;
+}
+
+/* 深色模式骨架 */
+[data-theme="dark"] .skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-gray-800, #1f2937) 0px,
+    var(--color-gray-700, #374151) 40px,
+    var(--color-gray-800, #1f2937) 80px
+  );
+}
+
+/* 减少动画 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .security-settings-card:hover,
+  .preferences-settings-card:hover,
+  .security-item:hover,
+  .preference-item:hover,
+  .el-button:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* 焦点可见性 */
+.el-button:focus-visible,
+.el-switch:focus-visible,
+.el-select:focus-visible {
+  outline: 2px solid var(--color-primary-500, #667eea);
+  outline-offset: 2px;
+}
+
+/* 平滑滚动 */
+.settings-container {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-container {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,627 @@
+/**
+ * Dark Theme Optimization - 深色主题优化
+ * 
+ * 任务 8: 完善深色主题支持
+ * 
+ * 包含以下优化:
+ * 8.1 优化深色主题颜色 - 统一背景色、文字颜色、边框颜色
+ * 8.2 增强深色主题图标可见性 - 亮色图标、对比度优化、发光效果
+ * 8.3 调整深色主题渐变效果 - 渐变透明度、视觉层次、品牌一致性
+ * 8.4 修复深色主题色差问题 - 卡片头部背景、消除色差、跨浏览器一致性
+ * 
+ * 验证需求:
+ * - Requirements 8.1, 8.2, 8.3, 8.4, 8.5
+ * - Properties 32-36: Dark theme backgrounds, text colors, borders, icons, gradients
+ */
+
+/* ==================== 8.1 优化深色主题颜色 ==================== */
+/* 统一深色背景色、文字颜色、边框颜色 */
+
+[data-theme="dark"],
+html.dark,
+.dark {
+  /* ===== 统一深色背景色 ===== */
+  /* 主背景色 - 深灰色 #1f2937 */
+  --dark-bg-primary: #1f2937;
+  /* 次背景色 - 更深的灰色 #111827 */
+  --dark-bg-secondary: #111827;
+  /* 第三背景色 - 用于卡片头部等 */
+  --dark-bg-tertiary: #0f172a;
+  
+  /* ===== 统一文字颜色 ===== */
+  /* 主文字颜色 - 浅灰色 #f3f4f6 */
+  --dark-text-primary: #f3f4f6;
+  /* 次文字颜色 - 中等灰色 #e5e7eb */
+  --dark-text-secondary: #e5e7eb;
+  /* 第三文字颜色 - 较暗灰色 #d1d5db */
+  --dark-text-tertiary: #d1d5db;
+  
+  /* ===== 统一边框颜色 ===== */
+  /* 主边框色 - 深灰色 #374151 */
+  --dark-border-primary: #374151;
+  /* 次边框色 - 更深的灰色 #4b5563 */
+  --dark-border-secondary: #4b5563;
+  /* 第三边框色 - 用于分隔线 */
+  --dark-border-tertiary: #6b7280;
+}
+
+/* ===== 应用统一的深色背景色 ===== */
+[data-theme="dark"] body,
+html.dark body,
+.dark body {
+  background-color: #0f172a !important;
+  color: #f3f4f6 !important;
+}
+
+/* 页面容器 */
+[data-theme="dark"] .page-container,
+[data-theme="dark"] .content-container,
+[data-theme="dark"] .main-container,
+[data-theme="dark"] .app-container,
+html.dark .page-container,
+html.dark .content-container,
+html.dark .main-container,
+html.dark .app-container,
+.dark .page-container,
+.dark .content-container,
+.dark .main-container,
+.dark .app-container {
+  background-color: #0f172a !important;
+}
+
+/* 卡片组件 - 统一背景色 */
+[data-theme="dark"] .el-card,
+[data-theme="dark"] .card,
+[data-theme="dark"] .stats-card,
+[data-theme="dark"] .modern-card,
+html.dark .el-card,
+html.dark .card,
+html.dark .stats-card,
+html.dark .modern-card,
+.dark .el-card,
+.dark .card,
+.dark .stats-card,
+.dark .modern-card {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  color: #e5e7eb !important;
+  border-color: #374151 !important;
+}
+
+/* 卡片头部 - 统一背景色 */
+[data-theme="dark"] .el-card__header,
+[data-theme="dark"] .card-header,
+[data-theme="dark"] .el-dialog__header,
+html.dark .el-card__header,
+html.dark .card-header,
+html.dark .el-dialog__header,
+.dark .el-card__header,
+.dark .card-header,
+.dark .el-dialog__header {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  border-bottom-color: #374151 !important;
+  color: #f3f4f6 !important;
+}
+
+/* 卡片主体 - 排除 stats-card 的 card-body，由 dashboard.css 单独控制 */
+[data-theme="dark"] .el-card__body,
+[data-theme="dark"] .card-body:not(.stats-card .card-body):not(.stats-overview .card-body),
+html.dark .el-card__body,
+html.dark .card-body:not(.stats-card .card-body):not(.stats-overview .card-body),
+.dark .el-card__body,
+.dark .card-body:not(.stats-card .card-body):not(.stats-overview .card-body) {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  color: #e5e7eb !important;
+}
+
+/* ===== 应用统一的文字颜色 ===== */
+[data-theme="dark"] h1,
+[data-theme="dark"] h2,
+[data-theme="dark"] h3,
+[data-theme="dark"] h4,
+[data-theme="dark"] h5,
+[data-theme="dark"] h6,
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6,
+.dark h1,
+.dark h2,
+.dark h3,
+.dark h4,
+.dark h5,
+.dark h6 {
+  color: #f3f4f6 !important;
+}
+
+[data-theme="dark"] p,
+[data-theme="dark"] span,
+[data-theme="dark"] div,
+[data-theme="dark"] label,
+html.dark p,
+html.dark span,
+html.dark div,
+html.dark label,
+.dark p,
+.dark span,
+.dark div,
+.dark label {
+  color: #e5e7eb;
+}
+
+/* 次要文字 */
+[data-theme="dark"] .text-secondary,
+[data-theme="dark"] .text-muted,
+html.dark .text-secondary,
+html.dark .text-muted,
+.dark .text-secondary,
+.dark .text-muted {
+  color: #d1d5db !important;
+}
+
+/* 禁用文字 */
+[data-theme="dark"] .text-disabled,
+[data-theme="dark"] .disabled,
+html.dark .text-disabled,
+html.dark .disabled,
+.dark .text-disabled,
+.dark .disabled {
+  color: #9ca3af !important;
+}
+
+/* ===== 应用统一的边框颜色 ===== */
+[data-theme="dark"] [class*="border"],
+html.dark [class*="border"],
+.dark [class*="border"] {
+  border-color: #374151 !important;
+}
+
+/* 表单元素边框 */
+[data-theme="dark"] .el-input__wrapper,
+[data-theme="dark"] .el-textarea__inner,
+[data-theme="dark"] .el-select .el-input__wrapper,
+html.dark .el-input__wrapper,
+html.dark .el-textarea__inner,
+html.dark .el-select .el-input__wrapper,
+.dark .el-input__wrapper,
+.dark .el-textarea__inner,
+.dark .el-select .el-input__wrapper {
+  background: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+/* 表单元素悬停状态 */
+[data-theme="dark"] .el-input__wrapper:hover,
+[data-theme="dark"] .el-textarea__inner:hover,
+html.dark .el-input__wrapper:hover,
+html.dark .el-textarea__inner:hover,
+.dark .el-input__wrapper:hover,
+.dark .el-textarea__inner:hover {
+  border-color: #6b7280 !important;
+}
+
+/* 表单元素焦点状态 */
+[data-theme="dark"] .el-input__wrapper.is-focus,
+[data-theme="dark"] .el-input__wrapper:focus-within,
+html.dark .el-input__wrapper.is-focus,
+html.dark .el-input__wrapper:focus-within,
+.dark .el-input__wrapper.is-focus,
+.dark .el-input__wrapper:focus-within {
+  border-color: #60a5fa !important;
+}
+
+/* 分隔线 */
+[data-theme="dark"] .el-divider,
+[data-theme="dark"] hr,
+html.dark .el-divider,
+html.dark hr,
+.dark .el-divider,
+.dark hr {
+  border-color: #374151 !important;
+}
+
+/* ==================== 8.2 增强深色主题图标可见性 ==================== */
+/* 使用亮色图标、优化对比度、添加发光效果 */
+
+/* ===== 亮色图标 - 使用 #a5b4fc 和 #c4b5fd ===== */
+[data-theme="dark"] .el-icon,
+[data-theme="dark"] [class*="icon"],
+[data-theme="dark"] .icon,
+html.dark .el-icon,
+html.dark [class*="icon"],
+html.dark .icon,
+.dark .el-icon,
+.dark [class*="icon"],
+.dark .icon {
+  color: #a5b4fc !important;
+}
+
+/* 统计卡片图标 - 增强可见性 */
+[data-theme="dark"] .stats-icon,
+[data-theme="dark"] .stat-icon,
+[data-theme="dark"] .card-icon,
+html.dark .stats-icon,
+html.dark .stat-icon,
+html.dark .card-icon,
+.dark .stats-icon,
+.dark .stat-icon,
+.dark .card-icon {
+  color: #c4b5fd !important;
+  fill: #c4b5fd !important;
+}
+
+/* 统计卡片图标内的所有元素 */
+[data-theme="dark"] .stats-icon *,
+[data-theme="dark"] .stat-icon *,
+[data-theme="dark"] .card-icon *,
+html.dark .stats-icon *,
+html.dark .stat-icon *,
+html.dark .card-icon *,
+.dark .stats-icon *,
+.dark .stat-icon *,
+.dark .card-icon * {
+  color: #c4b5fd !important;
+  fill: #c4b5fd !important;
+}
+
+/* ===== 图标对比度优化 ===== */
+/* 按钮中的图标 */
+[data-theme="dark"] .el-button .el-icon,
+html.dark .el-button .el-icon,
+.dark .el-button .el-icon {
+  color: inherit !important;
+}
+
+/* 导航栏图标 */
+[data-theme="dark"] .navbar .el-icon,
+[data-theme="dark"] .sidebar .el-icon,
+html.dark .navbar .el-icon,
+html.dark .sidebar .el-icon,
+.dark .navbar .el-icon,
+.dark .sidebar .el-icon {
+  color: #a5b4fc !important;
+}
+
+/* 表格中的图标 */
+[data-theme="dark"] .el-table .el-icon,
+html.dark .el-table .el-icon,
+.dark .el-table .el-icon {
+  color: #a5b4fc !important;
+}
+
+/* ===== 图标发光效果 ===== */
+/* 主要图标发光 */
+[data-theme="dark"] .stats-icon,
+[data-theme="dark"] .stat-icon,
+html.dark .stats-icon,
+html.dark .stat-icon,
+.dark .stats-icon,
+.dark .stat-icon {
+  text-shadow: 0 0 8px rgba(165, 180, 252, 0.4),
+               0 0 16px rgba(165, 180, 252, 0.2);
+  filter: drop-shadow(0 0 8px rgba(165, 180, 252, 0.3));
+}
+
+/* 交互式图标发光 */
+[data-theme="dark"] .icon-interactive,
+[data-theme="dark"] .icon-button,
+html.dark .icon-interactive,
+html.dark .icon-button,
+.dark .icon-interactive,
+.dark .icon-button {
+  transition: all 0.3s ease;
+}
+
+[data-theme="dark"] .icon-interactive:hover,
+[data-theme="dark"] .icon-button:hover,
+html.dark .icon-interactive:hover,
+html.dark .icon-button:hover,
+.dark .icon-interactive:hover,
+.dark .icon-button:hover {
+  color: #e0e7ff !important;
+  text-shadow: 0 0 12px rgba(165, 180, 252, 0.6),
+               0 0 24px rgba(165, 180, 252, 0.3);
+  filter: drop-shadow(0 0 12px rgba(165, 180, 252, 0.5));
+}
+
+/* ==================== 8.3 调整深色主题渐变效果 ==================== */
+/* 优化渐变透明度、增强视觉层次、保持品牌一致性 */
+
+/* ===== 页面头部渐变 ===== */
+[data-theme="dark"] .page-header,
+[data-theme="dark"] .page-header-compact,
+html.dark .page-header,
+html.dark .page-header-compact,
+.dark .page-header,
+.dark .page-header-compact {
+  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== 卡片渐变背景 ===== */
+[data-theme="dark"] .card-gradient,
+[data-theme="dark"] .gradient-card,
+html.dark .card-gradient,
+html.dark .gradient-card,
+.dark .card-gradient,
+.dark .gradient-card {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%) !important;
+}
+
+/* ===== 统计卡片渐变 ===== */
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .stats-card,
+html.dark .stat-card,
+html.dark .stats-card,
+.dark .stat-card,
+.dark .stats-card {
+  background: linear-gradient(135deg, #1f2937 0%, #2d3748 100%) !important;
+}
+
+/* ===== 渐变透明度优化 ===== */
+/* 半透明渐变背景 */
+[data-theme="dark"] .gradient-overlay,
+[data-theme="dark"] .gradient-bg,
+html.dark .gradient-overlay,
+html.dark .gradient-bg,
+.dark .gradient-overlay,
+.dark .gradient-bg {
+  background: linear-gradient(135deg, rgba(31, 41, 55, 0.8) 0%, rgba(17, 24, 39, 0.8) 100%) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* ===== 视觉层次增强 ===== */
+/* 第一层 - 最深 */
+[data-theme="dark"] .layer-1,
+html.dark .layer-1,
+.dark .layer-1 {
+  background-color: #0f172a !important;
+}
+
+/* 第二层 - 深 */
+[data-theme="dark"] .layer-2,
+html.dark .layer-2,
+.dark .layer-2 {
+  background-color: #111827 !important;
+}
+
+/* 第三层 - 中等 */
+[data-theme="dark"] .layer-3,
+html.dark .layer-3,
+.dark .layer-3 {
+  background-color: #1f2937 !important;
+}
+
+/* 第四层 - 浅 */
+[data-theme="dark"] .layer-4,
+html.dark .layer-4,
+.dark .layer-4 {
+  background-color: #2d3748 !important;
+}
+
+/* ===== 品牌一致性 - 保持紫色渐变 ===== */
+[data-theme="dark"] .brand-gradient,
+[data-theme="dark"] .primary-gradient,
+html.dark .brand-gradient,
+html.dark .primary-gradient,
+.dark .brand-gradient,
+.dark .primary-gradient {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+
+/* ==================== 8.4 修复深色主题色差问题 ==================== */
+/* 统一卡片头部背景、消除可见色差、确保跨浏览器一致性 */
+
+/* ===== 统一卡片头部背景 ===== */
+[data-theme="dark"] .el-card__header,
+[data-theme="dark"] .card-header,
+[data-theme="dark"] .panel-header,
+[data-theme="dark"] .section-header,
+html.dark .el-card__header,
+html.dark .card-header,
+html.dark .panel-header,
+html.dark .section-header,
+.dark .el-card__header,
+.dark .card-header,
+.dark .panel-header,
+.dark .section-header {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  background-image: none !important;
+  border-bottom: 1px solid #374151 !important;
+  border-bottom-color: #374151 !important;
+}
+
+/* ===== 消除可见色差 ===== */
+/* 确保所有卡片头部颜色一致 */
+[data-theme="dark"] .el-card__header,
+[data-theme="dark"] .el-dialog__header,
+[data-theme="dark"] .el-drawer__header,
+html.dark .el-card__header,
+html.dark .el-dialog__header,
+html.dark .el-drawer__header,
+.dark .el-card__header,
+.dark .el-dialog__header,
+.dark .el-drawer__header {
+  background: #111827 !important;
+  background-color: #111827 !important;
+}
+
+/* 确保所有卡片主体颜色一致 */
+[data-theme="dark"] .el-card__body,
+[data-theme="dark"] .el-dialog__body,
+[data-theme="dark"] .el-drawer__body,
+html.dark .el-card__body,
+html.dark .el-dialog__body,
+html.dark .el-drawer__body,
+.dark .el-card__body,
+.dark .el-dialog__body,
+.dark .el-drawer__body {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+}
+
+/* ===== 跨浏览器一致性 ===== */
+/* 标准化所有浏览器的深色主题颜色 */
+[data-theme="dark"],
+html.dark,
+.dark {
+  color-scheme: dark;
+}
+
+/* 确保 Firefox 中的颜色一致 */
+[data-theme="dark"] * {
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* 确保 Safari 中的颜色一致 */
+[data-theme="dark"] * {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* 强制所有背景颜色使用 !important 确保一致性 */
+[data-theme="dark"] [style*="background: white"],
+[data-theme="dark"] [style*="background: #fff"],
+[data-theme="dark"] [style*="background: #ffffff"],
+[data-theme="dark"] [style*="background-color: white"],
+[data-theme="dark"] [style*="background-color: #fff"],
+[data-theme="dark"] [style*="background-color: #ffffff"],
+html.dark [style*="background: white"],
+html.dark [style*="background: #fff"],
+html.dark [style*="background: #ffffff"],
+html.dark [style*="background-color: white"],
+html.dark [style*="background-color: #fff"],
+html.dark [style*="background-color: #ffffff"],
+.dark [style*="background: white"],
+.dark [style*="background: #fff"],
+.dark [style*="background: #ffffff"],
+.dark [style*="background-color: white"],
+.dark [style*="background-color: #fff"],
+.dark [style*="background-color: #ffffff"] {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+}
+
+/* 强制所有文字颜色 */
+[data-theme="dark"] [style*="color: #333"],
+[data-theme="dark"] [style*="color: #000"],
+[data-theme="dark"] [style*="color: black"],
+html.dark [style*="color: #333"],
+html.dark [style*="color: #000"],
+html.dark [style*="color: black"],
+.dark [style*="color: #333"],
+.dark [style*="color: #000"],
+.dark [style*="color: black"] {
+  color: #e5e7eb !important;
+}
+
+/* ===== 特定组件的色差修复 ===== */
+/* 表格头部 */
+[data-theme="dark"] .el-table__header,
+[data-theme="dark"] .el-table th,
+html.dark .el-table__header,
+html.dark .el-table th,
+.dark .el-table__header,
+.dark .el-table th {
+  background: #111827 !important;
+  background-color: #111827 !important;
+}
+
+/* 表格行 */
+[data-theme="dark"] .el-table__body,
+[data-theme="dark"] .el-table tr,
+[data-theme="dark"] .el-table td,
+html.dark .el-table__body,
+html.dark .el-table tr,
+html.dark .el-table td,
+.dark .el-table__body,
+.dark .el-table tr,
+.dark .el-table td {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+}
+
+/* 表格斑马纹 */
+[data-theme="dark"] .el-table--striped .el-table__body tr.el-table__row--striped td,
+html.dark .el-table--striped .el-table__body tr.el-table__row--striped td,
+.dark .el-table--striped .el-table__body tr.el-table__row--striped td {
+  background: #2d3748 !important;
+  background-color: #2d3748 !important;
+}
+
+/* 表格悬停 */
+[data-theme="dark"] .el-table__row:hover > td,
+html.dark .el-table__row:hover > td,
+.dark .el-table__row:hover > td {
+  background: #374151 !important;
+  background-color: #374151 !important;
+}
+
+/* 对话框 */
+[data-theme="dark"] .el-dialog,
+html.dark .el-dialog,
+.dark .el-dialog {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+}
+
+/* 下拉菜单 */
+[data-theme="dark"] .el-dropdown-menu,
+[data-theme="dark"] .el-select-dropdown,
+html.dark .el-dropdown-menu,
+html.dark .el-select-dropdown,
+.dark .el-dropdown-menu,
+.dark .el-select-dropdown {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+}
+
+/* ===== 确保所有 Element Plus 组件的一致性 ===== */
+[data-theme="dark"] .el-popper,
+html.dark .el-popper,
+.dark .el-popper {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+[data-theme="dark"] .el-popover,
+html.dark .el-popover,
+.dark .el-popover {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+[data-theme="dark"] .el-message-box,
+html.dark .el-message-box,
+.dark .el-message-box {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  border-color: #374151 !important;
+}
+
+/* ==================== 验证属性 ==================== */
+/* 
+ * Property 32: Dark theme backgrounds
+ * 验证: 所有容器在深色模式下使用 #1f2937 或 #111827
+ * 
+ * Property 33: Dark theme text colors
+ * 验证: 所有文字在深色模式下使用 #e5e7eb 或 #f3f4f6，对比度 >= 4.5:1
+ * 
+ * Property 34: Dark theme borders
+ * 验证: 所有边框在深色模式下使用 #374151 或 #4b5563
+ * 
+ * Property 35: Dark theme icon visibility
+ * 验证: 所有图标在深色模式下使用 #a5b4fc 或 #c4b5fd
+ * 
+ * Property 36: Dark theme gradient opacity
+ * 验证: 所有渐变效果在深色模式下具有适当的透明度
+ */

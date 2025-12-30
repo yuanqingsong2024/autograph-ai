@@ -1,8 +1,8 @@
 <template>
   <el-card class="cost-monitor-card" shadow="hover">
     <template #header>
-      <div class="card-header">
-        <h3>
+      <div class="unified-card-header gradient-primary">
+        <h3 class="header-title">
           <el-icon><Money /></el-icon>
           成本监控
         </h3>
@@ -10,8 +10,8 @@
           <el-select
             v-model="timeRange"
             size="small"
+            class="time-range-select"
             style="width: 120px"
-            class="dark-text-select"
             @change="loadCostData"
           >
             <el-option label="今日" value="today" />
@@ -20,8 +20,7 @@
           </el-select>
           <el-button
             size="small"
-            text
-            class="dark-text-button"
+            class="header-action-button"
             :loading="loading"
             @click="loadCostData"
           >
@@ -382,11 +381,16 @@ onMounted(() => {
   border-radius: 16px;
   border: 1px solid #e5e7eb;
   overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 0.3s ease;
+
+  &:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  }
 
   :deep(.el-card__header) {
-    padding: 20px 24px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    border-bottom: 1px solid #e5e7eb;
+    padding: 0;
+    border-bottom: none;
   }
 
   :deep(.el-card__body) {
@@ -396,37 +400,11 @@ onMounted(() => {
   .dark & {
     background: #1e293b;
     border-color: #334155;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 
-    :deep(.el-card__header) {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-      border-bottom-color: #334155;
+    &:hover {
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
     }
-  }
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  h3 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
-    color: #1f2937;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    .dark & {
-      color: #e2e8f0;
-    }
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 12px;
-    align-items: center;
   }
 }
 
@@ -437,62 +415,92 @@ onMounted(() => {
   margin-bottom: 24px;
 
   .cost-stat-item {
-    padding: 16px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+    padding: 20px;
+    background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
     border-radius: 12px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #d1d5db;
     text-align: center;
     transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 
     &:hover {
       transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+      border-color: #9ca3af;
     }
 
     .dark & {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      border-color: #334155;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border-color: #475569;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+
+      &:hover {
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        border-color: #64748b;
+      }
     }
 
     .stat-label {
       font-size: 13px;
-      color: #64748b;
-      margin-bottom: 8px;
-      font-weight: 500;
+      color: #374151;
+      margin-bottom: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
 
       .dark & {
-        color: #94a3b8;
+        color: #cbd5e1;
       }
     }
 
     .stat-value {
-      font-size: 24px;
-      font-weight: 700;
-      margin-bottom: 4px;
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      line-height: 1.2;
+      background: transparent !important;
 
       &.primary {
-        color: #3b82f6;
+        color: #1e40af;
+
+        .dark & {
+          color: #60a5fa;
+        }
       }
 
       &.success {
-        color: #10b981;
+        color: #047857;
+        background: transparent !important;
+
+        .dark & {
+          color: #34d399;
+        }
       }
 
       &.warning {
-        color: #f59e0b;
+        color: #b45309;
+
+        .dark & {
+          color: #fbbf24;
+        }
       }
 
       &.danger {
-        color: #ef4444;
+        color: #b91c1c;
+
+        .dark & {
+          color: #f87171;
+        }
       }
     }
 
     .stat-detail {
       font-size: 12px;
-      color: #94a3b8;
+      color: #4b5563;
+      font-weight: 600;
 
       .dark & {
-        color: #64748b;
+        color: #94a3b8;
       }
     }
   }
@@ -617,6 +625,50 @@ onMounted(() => {
 
   :deep(.el-alert) {
     border-radius: 8px;
+  }
+}
+
+/* 头部操作按钮和选择器 - 浅色主题 */
+.header-action-button {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #1f2937 !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
+
+  &:hover {
+    background: rgba(255, 255, 255, 1) !important;
+    color: #667eea !important;
+    border-color: #667eea !important;
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
+  }
+
+  :deep(.el-icon) {
+    color: inherit !important;
+  }
+}
+
+.time-range-select {
+  :deep(.el-input__wrapper) {
+    background: rgba(255, 255, 255, 0.95) !important;
+    border: 1px solid rgba(0, 0, 0, 0.1) !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
+
+    .el-input__inner {
+      color: #1f2937 !important;
+      font-weight: 600 !important;
+    }
+
+    .el-input__suffix {
+      .el-icon {
+        color: #1f2937 !important;
+      }
+    }
+  }
+
+  &:hover :deep(.el-input__wrapper) {
+    border-color: #667eea !important;
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
   }
 }
 

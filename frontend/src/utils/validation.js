@@ -3,7 +3,7 @@
  */
 
 // 导入工具函数
-import { isValidEmail, isValidUrl } from "./index";
+import { isValidEmail, isValidUrl } from "./validation/validators";
 
 // 验证规则
 export const validationRules = {

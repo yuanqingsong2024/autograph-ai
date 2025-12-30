@@ -1,0 +1,65 @@
+/**
+ * Border Radius Design Tokens
+ * Extracted from existing CSS files
+ * 
+ * Usage: Use these CSS variables instead of hardcoded radius values
+ * Example: border-radius: var(--radius-md);
+ */
+
+:root {
+  /* ===== Border Radius Tokens ===== */
+  
+  /* No radius */
+  --radius-none: 0;
+  
+  /* Standard radius scale */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  
+  /* Special radius values */
+  --radius-full: 9999px; /* For circular elements */
+  --radius-pill: 100px;  /* For pill-shaped buttons */
+  
+  /* ===== Extracted Radius Values (for reference) ===== */
+  /* 8px - Used 42 times */
+  /* 12px - Used 26 times */
+  /* 4px - Used 23 times */
+  /* 50% - Used 13 times */
+  /* 6px - Used 12 times */
+  /* 8px !important - Used 11 times */
+  /* 12px !important - Used 11 times */
+  /* 10px - Used 8 times */
+  /* 50% !important - Used 7 times */
+  /* 16px !important - Used 6 times */
+}
+
+/* ===== Component-Specific Radius ===== */
+:root {
+  /* Cards */
+  --radius-card: var(--radius-2xl);
+  
+  /* Buttons */
+  --radius-button: var(--radius-md);
+  --radius-button-sm: var(--radius-sm);
+  --radius-button-lg: var(--radius-lg);
+  
+  /* Inputs */
+  --radius-input: var(--radius-sm);
+  
+  /* Modals */
+  --radius-modal: var(--radius-3xl);
+  
+  /* Dropdowns */
+  --radius-dropdown: var(--radius-md);
+  
+  /* Avatars */
+  --radius-avatar: var(--radius-full);
+  
+  /* Badges */
+  --radius-badge: var(--radius-pill);
+}

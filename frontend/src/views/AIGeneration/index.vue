@@ -1,9 +1,16 @@
 <template>
-  <div class="ai-generation">
+  <div class="ai-generation page-background">
     <!-- 主内容区域容器 -->
     <div class="ai-generation-container">
       <!-- 左侧主内容区域 -->
       <div class="main-content-area">
+        <!-- 需求 8.3: 返回创作中心入口 -->
+        <ReturnToCreationCenter
+          v-if="fromCreationCenter"
+          source-page="ai-generation"
+          :result-data="{ generatedCount: historyData.length }"
+        />
+
         <!-- 紧凑型页面标题 -->
         <div class="page-header page-header-compact">
           <!-- 背景装饰层 -->
@@ -262,11 +269,45 @@
         </transition>
       </div>
     </div>
+
+    <!-- 右侧浮动工具栏 -->
+    <div class="floating-toolbar">
+      <el-tooltip content="创作主题" placement="left" popper-class="floating-toolbar-tooltip">
+        <div class="toolbar-button" @click="openTemplateLibrary">
+          <el-icon><Collection /></el-icon>
+        </div>
+      </el-tooltip>
+
+      <el-tooltip content="快速生成" placement="left" popper-class="floating-toolbar-tooltip">
+        <div class="toolbar-button" @click="generateContent">
+          <el-icon><MagicStick /></el-icon>
+        </div>
+      </el-tooltip>
+
+      <el-tooltip content="刷新数据源" placement="left" popper-class="floating-toolbar-tooltip">
+        <div class="toolbar-button" @click="refreshDataSources">
+          <el-icon><Refresh /></el-icon>
+        </div>
+      </el-tooltip>
+
+      <el-tooltip content="历史记录" placement="left" popper-class="floating-toolbar-tooltip">
+        <div class="toolbar-button" @click="refreshHistory">
+          <el-icon><Document /></el-icon>
+        </div>
+      </el-tooltip>
+
+      <el-tooltip content="帮助文档" placement="left" popper-class="floating-toolbar-tooltip">
+        <div class="toolbar-button" @click="showHelp">
+          <el-icon><QuestionFilled /></el-icon>
+        </div>
+      </el-tooltip>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   MagicStick,
@@ -276,6 +317,8 @@ import {
   Collection,
   DocumentAdd,
   Close,
+  Refresh,
+  QuestionFilled,
 } from "@element-plus/icons-vue";
 import { formatDate, downloadFile } from "@/utils";
 import { showSuccess, handleApiError } from "@/utils/error-handler";
@@ -289,9 +332,14 @@ import GenerationHistory from "./components/GenerationHistory.vue";
 import VersionHistory from "@/components/VersionHistory.vue";
 import TemplateLibrary from "@/components/TemplateLibrary.vue";
 import TemplateEditor from "@/components/TemplateEditor.vue";
+// 需求 8.3: 返回创作中心入口组件
+import ReturnToCreationCenter from "@/components/ReturnToCreationCenter.vue";
 
 // 导入composable
 import { useAIGeneration } from "@/composables/useAIGeneration";
+
+// 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
+import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
 
 // 使用composable获取状态和方法
 const {
@@ -314,6 +362,16 @@ const {
   copyContent,
   deleteContent,
 } = useAIGeneration();
+
+// 使用 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
+const workflowStore = useWorkflowStore();
+const route = useRoute();
+
+// 事件订阅取消函数
+let unsubscribeGenerationUpdate = null;
+
+// 是否从创作中心跳转过来 - Requirements 2.3, 4.6
+const fromCreationCenter = computed(() => route.query.from === 'creation-center');
 
 // 对话框状态
 const contentDialogVisible = ref(false);
@@ -491,7 +549,7 @@ const saveAsTemplate = async () => {
   } catch (error) {
     if (error !== "cancel") {
       handleApiError(error, "保存模板");
-      ElMessage.error("保存模板失败: " + (error.message || "未知错误"));
+      ElMessage.error("保存模板失败: " + (error?.message || "未知错误"));
     }
   }
 };
@@ -557,6 +615,13 @@ const handleTemplateCreateSuccess = () => {
 };
 
 /**
+ * 显示帮助文档
+ */
+const showHelp = () => {
+  ElMessage.info("帮助文档功能开发中...");
+};
+
+/**
  * 切换版本历史侧边栏
  */
 const toggleVersionSidebar = () => {
@@ -611,33 +676,70 @@ const getPlatformLabel = (value) => {
 onMounted(() => {
   refreshHistory();
   refreshDataSources();
+  
+  // Requirements 2.1, 2.2: 订阅数据变更事件，实现与创作中心的数据同步
+  unsubscribeGenerationUpdate = workflowStore.subscribeToDataChange(
+    DATA_CHANGE_EVENTS.GENERATION_COMPLETE,
+    (event) => {
+      // 当创作中心完成生成时，刷新独立页面的数据
+      console.log('收到生成完成事件:', event);
+      refreshHistory();
+    }
+  );
+  
+  // Requirements 2.3, 4.6: 应用从创作中心传递的导航上下文
+  if (fromCreationCenter.value && workflowStore.hasNavigationContext()) {
+    workflowStore.applyNavigationContext('ai-generation');
+    
+    // 获取传递的上下文数据
+    const navContext = workflowStore.getNavigationContext();
+    if (navContext.context?.form) {
+      // 应用表单数据
+      Object.assign(generateForm.value, navContext.context.form);
+    }
+    
+    // 显示来源提示
+    ElMessage.info('已从创作中心继承工作上下文');
+  }
 });
 
 onBeforeUnmount(() => {
   // 清理工作已在composable中处理
+  
+  // 取消事件订阅
+  if (unsubscribeGenerationUpdate) {
+    unsubscribeGenerationUpdate();
+  }
 });
 </script>
 
 <style scoped>
-/* 导入全局样式 */
-@import "@/styles/page-header-compact.css";
-@import "@/styles/card-header-compact.css";
+/**
+ * AI Generation Page Styles
+ * 
+ * 布局样式由统一布局系统提供 (unified-page-layout.css)
+ * - .ai-generation-container: 容器样式
+ * - .main-content-area: 主内容区域样式
+ * - .floating-toolbar: 浮动工具栏样式
+ * 
+ * Requirements: 1.1, 1.2, 1.3, 3.1
+ * See: frontend/src/styles/layout/unified-page-layout.css
+ */
 
+/* 页面根容器 - 背景由 page-background.css 统一管理 */
 .ai-generation {
   min-height: 100vh;
-  background: var(--el-bg-color-page);
 }
 
-.ai-generation-container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 20px;
+/* 确保页面头部和各区域使用统一间距（gap已处理） */
+.main-content-area > .page-header,
+.main-content-area > .page-header-compact {
+  margin-bottom: 0 !important;
 }
 
-.main-content-area {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.main-content-area > .el-card,
+.main-content-area > .modern-card-compact {
+  margin-bottom: 0 !important;
 }
 
 /* 内容详情对话框样式 */
@@ -750,4 +852,18 @@ onBeforeUnmount(() => {
 .slide-fade-leave-to .version-sidebar {
   transform: translateX(100%);
 }
+
+/* 
+ * 浮动工具栏样式已移至 unified-page-layout.css
+ * 使用统一的 .floating-toolbar 类
+ * Requirements: 4.1, 4.2, 4.3
+ */
 </style>
+
+<!-- 
+  非scoped样式说明：
+  - 浮动工具栏样式由 unified-page-layout.css 全局提供
+  - 容器和主内容区域样式由 unified-page-layout.css 全局提供
+  - 页面背景样式由 page-background.css 全局提供
+  Requirements: 1.1, 1.2, 1.3, 3.1, 4.1, 4.2, 4.3
+-->

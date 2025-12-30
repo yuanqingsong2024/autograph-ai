@@ -31,9 +31,20 @@ const loadConfigs = () => {
   }
 };
 
+/**
+ * 滚动到指定配置区域
+ * @param {string} section - 区域标识 (juhe, jina, crawler)
+ */
+const scrollToSection = (section) => {
+  if (apiConfigRef.value && apiConfigRef.value.scrollToSection) {
+    apiConfigRef.value.scrollToSection(section);
+  }
+};
+
 // 暴露方法给父组件
 defineExpose({
   loadConfigs,
+  scrollToSection,
 });
 </script>
 

@@ -48,6 +48,111 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
         """
         return "douyin"
     
+    def supports_keyword_search(self) -> bool:
+        """
+        是否支持关键词搜索
+        
+        Returns:
+            True - 抖音爬虫支持关键词搜索（通过 RSSHub 过滤）
+        """
+        return True
+    
+    async def search_by_keywords(
+        self,
+        keywords: List[str],
+        count: int = 20
+    ) -> List[Dict[str, Any]]:
+        """
+        根据关键词搜索抖音内容（使用统一的多级降级策略）
+        
+        由于抖音的动态加载和登录限制，主要依赖 RSSHub 热榜过滤策略。
+        
+        策略顺序：
+        1. 搜索 API（抖音限制较多，通常失败）
+        2. 网页搜索（抖音限制较多，通常失败）
+        3. RSSHub 热榜 + 关键词过滤
+        4. 返回空列表（所有策略失败）
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        if not self.config.enabled:
+            logger.warning("抖音爬虫已禁用")
+            return []
+        
+        if not keywords:
+            logger.warning("关键词列表为空，返回空结果")
+            return []
+        
+        # 检查缓存
+        import urllib.parse
+        query = " ".join(keywords)
+        encoded_query = urllib.parse.quote(query)
+        
+        if self._cache:
+            cache_key = f"douyin_search_{encoded_query}_{count}"
+            cached = await self._cache.get(cache_key)
+            if cached:
+                logger.info(f"使用缓存的抖音搜索结果 (keywords={keywords})")
+                return cached
+        
+        # 频率限制
+        if self._rate_limiter:
+            await self._rate_limiter.acquire()
+        
+        # 使用基类的统一降级策略
+        results = await self.search_by_keywords_with_fallback(keywords, count)
+        
+        # 缓存结果
+        if self._cache and results:
+            await self._cache.set(cache_key, results)
+        
+        return results
+    
+    async def _search_from_api(
+        self,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从搜索 API 获取结果（覆盖基类方法）
+        抖音 API 限制较多，通常返回空结果
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        # 抖音没有公开的搜索 API，返回空列表
+        logger.debug("抖音没有公开的搜索 API，跳过此策略")
+        return []
+    
+    async def _search_from_web(
+        self,
+        keywords: List[str],
+        count: int
+    ) -> List[Dict[str, Any]]:
+        """
+        从网页搜索获取结果（覆盖基类方法）
+        抖音网页搜索需要登录，通常返回空结果
+        
+        Args:
+            keywords: 关键词列表
+            count: 最大返回数量
+            
+        Returns:
+            搜索结果列表
+        """
+        # 抖音网页搜索需要登录，返回空列表
+        logger.debug("抖音网页搜索需要登录，跳过此策略")
+        return []
+    
     async def fetch_trending(self, count: int = 20) -> List[Dict[str, Any]]:
         """
         获取抖音热点数据

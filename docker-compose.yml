@@ -1,0 +1,115 @@
+# Autograph AI - 统一 Docker Compose 配置
+# 包含: MinIO 对象存储
+
+version: '3.8'
+
+services:
+  # ========================================
+  # MinIO 对象存储服务
+  # ========================================
+  minio:
+    image: minio/minio:latest
+    container_name: autograph-minio
+    ports:
+      - "9000:9000"   # API 端口
+      - "9001:9001"   # 控制台端口
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - autograph-network
+    restart: unless-stopped
+
+  # MinIO 初始化服务（创建默认存储桶）
+  minio-init:
+    image: minio/mc:latest
+    container_name: autograph-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      echo 'Setting up MinIO...';
+      /usr/bin/mc alias set myminio http://minio:9000 $${MINIO_ROOT_USER:-minioadmin} $${MINIO_ROOT_PASSWORD:-minioadmin123};
+      /usr/bin/mc mb myminio/autograph-ai --ignore-existing;
+      /usr/bin/mc anonymous set public myminio/autograph-ai/public;
+      echo 'MinIO setup completed!';
+      "
+    networks:
+      - autograph-network
+
+  # ========================================
+  # Browserless Chrome 服务（为 RSSHub 提供浏览器支持）
+  # ========================================
+  browserless:
+    image: browserless/chrome:latest
+    container_name: autograph-browserless
+    ports:
+      - "3000:3000"   # Browserless API 端口
+    environment:
+      MAX_CONCURRENT_SESSIONS: 10
+      CONNECTION_TIMEOUT: 60000
+      MAX_QUEUE_LENGTH: 20
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - autograph-network
+    restart: unless-stopped
+
+  # ========================================
+  # RSSHub RSS 生成服务
+  # ========================================
+  rsshub:
+    image: diygod/rsshub:latest
+    container_name: autograph-rsshub
+    ports:
+      - "1200:1200"   # RSSHub API 端口
+    depends_on:
+      browserless:
+        condition: service_healthy
+    environment:
+      # 基础配置
+      NODE_ENV: production
+      PORT: 1200
+      # 缓存配置
+      CACHE_TYPE: memory
+      CACHE_EXPIRE: 300
+      # 请求配置
+      REQUEST_TIMEOUT: 30000
+      REQUEST_RETRY: 3
+      # Puppeteer 配置 - 使用 browserless 服务
+      PUPPETEER_WS_ENDPOINT: ws://browserless:3000
+      # 访问控制（可选，生产环境建议配置）
+      ACCESS_KEY: ${RSSHUB_ACCESS_KEY:-}
+      # 代理配置（可选）
+      PROXY_URI: ${RSSHUB_PROXY_URI:-}
+    healthcheck:
+      # 使用 node 内置的 http 模块进行健康检查（RSSHub 镜像没有 wget/curl）
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:1200/', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - autograph-network
+    restart: unless-stopped
+
+volumes:
+  minio_data:
+    driver: local
+
+networks:
+  autograph-network:
+    driver: bridge
+    name: autograph-network

@@ -1,0 +1,198 @@
+/**
+ * 统一页面容器样式
+ * 适用于所有主要页面：Dashboard, Publishing, AIGeneration, DataCollection, Settings
+ * 
+ * 用途：
+ * - 统一所有页面的背景渐变
+ * - 统一页面装饰元素
+ * - 统一响应式布局
+ * - 统一暗色主题适配
+ */
+
+:root {
+  /* 页面容器变量 */
+  --page-bg-light: linear-gradient(135deg, #f5f7fa 0%, #e8eef5 100%);
+  --page-bg-dark: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  --page-padding: 20px;
+  --page-padding-mobile: 16px;
+  --page-max-width: 100%;
+  
+  /* 页面装饰背景 */
+  --page-decoration-height: 400px;
+  --page-decoration-opacity-light: 0.05;
+  --page-decoration-opacity-dark: 0.08;
+  --page-decoration-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* ===== 统一页面容器 ===== */
+.page-container {
+  padding: 0;
+  width: 100%;
+  max-width: var(--page-max-width);
+  overflow-x: hidden;
+  box-sizing: border-box;
+  background: var(--page-bg-light);
+  min-height: 100vh;
+  position: relative;
+}
+
+/* 页面装饰背景 - 顶部渐变装饰 */
+.page-container::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--page-decoration-height);
+  background: var(--page-decoration-gradient);
+  opacity: var(--page-decoration-opacity-light);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 页面内容区域 - 确保内容在装饰层之上 */
+.page-container > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 所有子元素使用border-box */
+.page-container * {
+  box-sizing: border-box;
+}
+
+/* ===== 暗色主题 ===== */
+/* Requirements: 1.1, 1.4 - 确保页面容器使用正确的深色背景 */
+.dark .page-container,
+html.dark .page-container,
+[data-theme="dark"] .page-container {
+  background-color: var(--theme-bg-page, #0f172a);
+  background: var(--page-bg-dark);
+  color: var(--theme-text-primary, #e5eaf3);
+  transition: background-color 300ms ease, background 300ms ease, color 300ms ease;
+}
+
+.dark .page-container::before,
+html.dark .page-container::before,
+[data-theme="dark"] .page-container::before {
+  opacity: var(--page-decoration-opacity-dark);
+}
+
+/* 页面容器内的主内容区域 */
+.dark .page-container .main-content,
+.dark .page-container .content-area,
+.dark .page-container .main-content-area,
+html.dark .page-container .main-content,
+html.dark .page-container .content-area,
+html.dark .page-container .main-content-area,
+[data-theme="dark"] .page-container .main-content,
+[data-theme="dark"] .page-container .content-area,
+[data-theme="dark"] .page-container .main-content-area {
+  background-color: transparent;
+  color: var(--theme-text-primary, #e5eaf3);
+}
+
+/* ===== 响应式设计 ===== */
+
+/* 平板设备 */
+@media (max-width: 1024px) {
+  .page-container {
+    padding: 0 var(--page-padding);
+  }
+}
+
+/* 移动设备 */
+@media (max-width: 768px) {
+  .page-container {
+    padding: 0 var(--page-padding-mobile);
+  }
+  
+  :root {
+    --page-decoration-height: 300px;
+  }
+}
+
+/* 小屏移动设备 */
+@media (max-width: 480px) {
+  .page-container {
+    padding: 0 12px;
+  }
+  
+  :root {
+    --page-decoration-height: 250px;
+  }
+}
+
+/* ===== 页面内容区域间距 ===== */
+.page-container > .page-header,
+.page-container > .page-header-compact {
+  margin-top: var(--page-top-spacing, 16px);
+  margin-bottom: 12px;
+}
+
+.page-container > .el-card,
+.page-container > .card,
+.page-container > .modern-card,
+.page-container > .modern-card-compact {
+  margin-bottom: 12px;
+}
+
+.page-container > .el-row {
+  margin-bottom: 12px;
+}
+
+/* 移动端减小间距 */
+@media (max-width: 768px) {
+  .page-container > .page-header,
+  .page-container > .page-header-compact {
+    margin-bottom: 8px;
+  }
+  
+  .page-container > .el-card,
+  .page-container > .card,
+  .page-container > .modern-card,
+  .page-container > .modern-card-compact {
+    margin-bottom: 8px;
+  }
+  
+  .page-container > .el-row {
+    margin-bottom: 8px;
+  }
+}
+
+/* ===== 打印样式 ===== */
+@media print {
+  .page-container {
+    background: white;
+    min-height: auto;
+  }
+  
+  .page-container::before {
+    display: none;
+  }
+}
+
+/* ===== 无障碍支持 ===== */
+@media (prefers-reduced-motion: reduce) {
+  .page-container,
+  .page-container::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 高对比度模式 */
+@media (prefers-contrast: high) {
+  .page-container {
+    background: #ffffff;
+  }
+  
+  .dark .page-container,
+  html.dark .page-container {
+    background: #000000;
+  }
+  
+  .page-container::before {
+    display: none;
+  }
+}

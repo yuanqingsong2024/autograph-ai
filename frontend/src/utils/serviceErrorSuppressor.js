@@ -111,7 +111,23 @@
     const originalWarn = console.warn;
 
     console.error = function (...args) {
-      const message = args.join(" ");
+      let message = "";
+      try {
+        message = args.map(arg => {
+          if (arg === null) return "null";
+          if (arg === undefined) return "undefined";
+          if (typeof arg === "object") {
+            try {
+              return JSON.stringify(arg);
+            } catch (e) {
+              return String(arg);
+            }
+          }
+          return String(arg);
+        }).join(" ");
+      } catch (e) {
+        message = String(args);
+      }
       if (handleError(message, "console.error")) {
         return; // 抑制输出
       }
@@ -119,7 +135,23 @@
     };
 
     console.warn = function (...args) {
-      const message = args.join(" ");
+      let message = "";
+      try {
+        message = args.map(arg => {
+          if (arg === null) return "null";
+          if (arg === undefined) return "undefined";
+          if (typeof arg === "object") {
+            try {
+              return JSON.stringify(arg);
+            } catch (e) {
+              return String(arg);
+            }
+          }
+          return String(arg);
+        }).join(" ");
+      } catch (e) {
+        message = String(args);
+      }
       if (handleError(message, "console.warn")) {
         return; // 抑制输出
       }

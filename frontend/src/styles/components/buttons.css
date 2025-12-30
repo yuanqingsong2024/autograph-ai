@@ -1,0 +1,420 @@
+/**
+ * Button Component Styles
+ * 
+ * Unified button styles for the application, extending Element Plus buttons
+ * with custom design tokens and theme support.
+ * 
+ * Usage: These styles automatically apply to all el-button components
+ * Custom classes: .btn-gradient, .btn-glass, .btn-icon-only
+ */
+
+/* ==================== Base Button Overrides ==================== */
+
+/* Override Element Plus button defaults with design tokens */
+.el-button {
+  border-radius: var(--radius-button);
+  font-weight: 500;
+  transition: var(--transition-all);
+  box-shadow: var(--shadow-button);
+}
+
+.el-button:hover {
+  box-shadow: var(--shadow-button-hover);
+  transform: translateY(-2px);
+}
+
+.el-button:active {
+  transform: translateY(0);
+}
+
+/* ==================== Button Sizes ==================== */
+
+.el-button--small {
+  border-radius: var(--radius-button-sm);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.el-button--large {
+  border-radius: var(--radius-button-lg);
+  padding: 12px 24px;
+  font-size: 16px;
+}
+
+/* ==================== Button Types ==================== */
+
+/* Primary Button */
+.el-button--primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-white);
+}
+
+.el-button--primary:hover,
+.el-button--primary:focus {
+  background: var(--color-primary-light-1);
+  border-color: var(--color-primary-light-1);
+}
+
+.el-button--primary:active {
+  background: var(--color-primary-dark-1);
+  border-color: var(--color-primary-dark-1);
+}
+
+/* Success Button */
+.el-button--success {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-white);
+}
+
+.el-button--success:hover,
+.el-button--success:focus {
+  background: var(--color-success-light);
+  border-color: var(--color-success-light);
+}
+
+.el-button--success:active {
+  background: var(--color-success-dark);
+  border-color: var(--color-success-dark);
+}
+
+/* Warning Button */
+.el-button--warning {
+  background: var(--color-warning);
+  border-color: var(--color-warning);
+  color: var(--color-white);
+}
+
+.el-button--warning:hover,
+.el-button--warning:focus {
+  background: var(--color-warning-light);
+  border-color: var(--color-warning-light);
+}
+
+.el-button--warning:active {
+  background: var(--color-warning-dark);
+  border-color: var(--color-warning-dark);
+}
+
+/* Danger Button */
+.el-button--danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-white);
+}
+
+.el-button--danger:hover,
+.el-button--danger:focus {
+  background: var(--color-danger-light);
+  border-color: var(--color-danger-light);
+}
+
+.el-button--danger:active {
+  background: var(--color-danger-dark);
+  border-color: var(--color-danger-dark);
+}
+
+/* Info Button */
+.el-button--info {
+  background: var(--color-info);
+  border-color: var(--color-info);
+  color: var(--color-white);
+}
+
+.el-button--info:hover,
+.el-button--info:focus {
+  background: var(--color-info-light);
+  border-color: var(--color-info-light);
+}
+
+.el-button--info:active {
+  background: var(--color-info-dark);
+  border-color: var(--color-info-dark);
+}
+
+/* Default Button */
+.el-button--default {
+  background: var(--color-bg-base);
+  border-color: var(--color-border-base);
+  color: var(--color-text-primary);
+}
+
+.el-button--default:hover,
+.el-button--default:focus {
+  background: var(--color-bg-light);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+/* ==================== Button States ==================== */
+
+/* Disabled State */
+.el-button.is-disabled,
+.el-button.is-disabled:hover,
+.el-button.is-disabled:focus {
+  background: var(--color-bg-light);
+  border-color: var(--color-border-lighter);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Loading State */
+.el-button.is-loading {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+/* ==================== Button Variants ==================== */
+
+/* Plain Buttons */
+.el-button.is-plain {
+  background: transparent;
+}
+
+.el-button--primary.is-plain {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.el-button--primary.is-plain:hover {
+  background: var(--color-primary-light-9);
+  color: var(--color-primary);
+}
+
+.el-button--success.is-plain {
+  color: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.el-button--success.is-plain:hover {
+  background: var(--color-success-50);
+  color: var(--color-success);
+}
+
+.el-button--warning.is-plain {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+
+.el-button--warning.is-plain:hover {
+  background: var(--color-warning-50);
+  color: var(--color-warning);
+}
+
+.el-button--danger.is-plain {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.el-button--danger.is-plain:hover {
+  background: var(--color-danger-50);
+  color: var(--color-danger);
+}
+
+/* Text Buttons */
+.el-button.is-text {
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  box-shadow: none;
+}
+
+.el-button.is-text:hover {
+  background: var(--color-bg-light);
+  transform: none;
+  box-shadow: none;
+}
+
+/* Link Buttons */
+.el-button.is-link {
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  padding: 8px 12px;
+  box-shadow: none;
+}
+
+.el-button.is-link:hover {
+  color: var(--color-primary-light-1);
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ==================== Custom Button Styles ==================== */
+
+/* Gradient Button */
+.btn-gradient {
+  background: var(--gradient-primary);
+  border: none;
+  color: var(--color-white);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-gradient::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transition: left var(--duration-slow) var(--easing-standard);
+}
+
+.btn-gradient:hover::before {
+  left: 100%;
+}
+
+.btn-gradient:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+}
+
+/* Glass Button */
+.btn-glass {
+  background: var(--gradient-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--color-text-primary);
+}
+
+.btn-glass:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Icon Only Button */
+.btn-icon-only {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+}
+
+.btn-icon-only.el-button--small {
+  width: 32px;
+  height: 32px;
+}
+
+.btn-icon-only.el-button--large {
+  width: 48px;
+  height: 48px;
+}
+
+/* Pill Button */
+.btn-pill {
+  border-radius: var(--radius-pill);
+}
+
+/* ==================== Button Groups ==================== */
+
+.el-button-group {
+  display: inline-flex;
+  gap: 0;
+}
+
+.el-button-group .el-button {
+  border-radius: 0;
+  margin: 0;
+}
+
+.el-button-group .el-button:first-child {
+  border-top-left-radius: var(--radius-button);
+  border-bottom-left-radius: var(--radius-button);
+}
+
+.el-button-group .el-button:last-child {
+  border-top-right-radius: var(--radius-button);
+  border-bottom-right-radius: var(--radius-button);
+}
+
+.el-button-group .el-button:not(:first-child) {
+  margin-left: -1px;
+}
+
+.el-button-group .el-button:hover,
+.el-button-group .el-button:focus {
+  z-index: 1;
+}
+
+/* ==================== Dark Theme Adjustments ==================== */
+
+[data-theme="dark"] .el-button--default {
+  background: var(--color-bg-overlay);
+  border-color: var(--color-border-base);
+  color: var(--color-text-primary);
+}
+
+[data-theme="dark"] .el-button--default:hover,
+[data-theme="dark"] .el-button--default:focus {
+  background: var(--color-bg-light);
+  border-color: var(--color-primary);
+}
+
+[data-theme="dark"] .el-button.is-text:hover {
+  background: var(--color-bg-overlay);
+}
+
+[data-theme="dark"] .btn-glass {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .btn-glass:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ==================== Responsive Adjustments ==================== */
+
+@media (max-width: 768px) {
+  .el-button {
+    padding: 10px 16px;
+  }
+  
+  .el-button--small {
+    padding: 6px 10px;
+  }
+  
+  .el-button--large {
+    padding: 12px 20px;
+  }
+}
+
+/* ==================== Accessibility ==================== */
+
+.el-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ==================== Animation Performance ==================== */
+
+.el-button {
+  will-change: transform, box-shadow;
+}
+
+/* Disable animations for reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .el-button {
+    transition: none;
+    animation: none;
+  }
+  
+  .el-button:hover {
+    transform: none;
+  }
+  
+  .btn-gradient::before {
+    transition: none;
+  }
+}

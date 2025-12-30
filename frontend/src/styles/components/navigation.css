@@ -1,0 +1,1015 @@
+/**
+ * Navigation Component Styles
+ * 
+ * Unified navigation styles merging:
+ * - sidebar-enhancement.css
+ * - sidebar-menu-optimization.css
+ * - navbar-dark-theme-enhancement.css
+ * 
+ * Key classes:
+ * - .sidebar (sidebar container)
+ * - .sidebar-menu (sidebar menu list)
+ * - .sidebar-menu .el-menu-item (sidebar menu item)
+ * - .navbar (top navigation bar)
+ * - .user-container (user info container)
+ * 
+ * Requirements: 4.5, 5.2
+ */
+
+/* ========================================
+   SIDEBAR COMPONENT STYLES
+   ======================================== */
+
+/* ==================== Light Theme Sidebar ==================== */
+
+/* Sidebar background */
+:not(.dark) .sidebar {
+  background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%) !important;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Logo area */
+:not(.dark) .sidebar-logo {
+  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
+  border-bottom: 1px solid #e5e7eb !important;
+}
+
+/* Menu item default state */
+:not(.dark) .sidebar-menu .el-menu-item {
+  color: var(--color-gray-800) !important;
+  background: transparent !important;
+  margin: 6px 12px !important;
+  border-radius: 12px !important;
+  font-weight: 500 !important;
+  font-size: 14px;
+  letter-spacing: 0.3px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Menu item icons */
+:not(.dark) .sidebar-menu .el-menu-item .el-icon {
+  color: var(--color-gray-600) !important;
+  font-size: 18px !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Menu item hover state */
+:not(.dark) .sidebar-menu .el-menu-item:hover {
+  background: linear-gradient(135deg, var(--color-gray-100) 0%, var(--color-gray-200) 100%) !important;
+  color: var(--color-gray-900) !important;
+  font-weight: 600;
+  transform: translateX(4px) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+:not(.dark) .sidebar-menu .el-menu-item:hover .el-icon {
+  color: var(--color-primary-500) !important;
+  transform: scale(1.1) !important;
+}
+
+/* Menu item active state - gradient purple background */
+:not(.dark) .sidebar-menu .el-menu-item.is-active {
+  background: var(--gradient-primary) !important;
+  color: var(--color-white) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4) !important;
+  transform: translateX(4px) !important;
+  position: relative !important;
+}
+
+/* Active state icon */
+:not(.dark) .sidebar-menu .el-menu-item.is-active .el-icon {
+  color: var(--color-white) !important;
+  transform: scale(1.15) !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2)) !important;
+}
+
+/* Active state left indicator */
+:not(.dark) .sidebar-menu .el-menu-item.is-active::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 4px !important;
+  height: 24px !important;
+  background: #ffffff !important;
+  border-radius: 0 4px 4px 0 !important;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.5) !important;
+}
+
+/* Active state text */
+:not(.dark) .sidebar-menu .el-menu-item.is-active span {
+  color: var(--color-white) !important;
+  text-shadow: 0 1px 2px var(--color-shadow-light) !important;
+}
+
+/* Sub-menu title */
+:not(.dark) .sidebar-menu .el-sub-menu__title {
+  color: var(--color-gray-700) !important;
+  background: transparent !important;
+  margin: 6px 12px !important;
+  border-radius: 12px !important;
+  font-weight: 500 !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+:not(.dark) .sidebar-menu .el-sub-menu__title:hover {
+  background: linear-gradient(135deg, var(--color-gray-100) 0%, var(--color-gray-200) 100%) !important;
+  color: var(--color-gray-900) !important;
+  transform: translateX(4px) !important;
+}
+
+:not(.dark) .sidebar-menu .el-sub-menu__title .el-icon {
+  color: var(--color-gray-500) !important;
+}
+
+:not(.dark) .sidebar-menu .el-sub-menu__title:hover .el-icon {
+  color: var(--color-primary-600) !important;
+}
+
+/* Sub-menu background */
+:not(.dark) .sidebar-menu .el-sub-menu .el-menu {
+  background: #f9fafb !important;
+}
+
+/* Footer info area */
+:not(.dark) .sidebar-footer {
+  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
+  border-top: 1px solid #e5e7eb !important;
+  padding: 16px 15px !important;
+  position: relative !important;
+}
+
+:not(.dark) .sidebar-footer::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 30px !important;
+  height: 2px !important;
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%) !important;
+  border-radius: 1px !important;
+}
+
+:not(.dark) .sidebar-footer .version {
+  color: var(--color-gray-500) !important;
+  font-weight: 500 !important;
+}
+
+/* ==================== Dark Theme Sidebar ==================== */
+/* Requirements: 8.1, 8.2, 8.3, 8.4, 8.5 */
+
+/* Sidebar background - unified dark theme (Requirement 8.1) */
+.dark .sidebar {
+  background: var(--dark-bg-card, #1f2937) !important;
+  border-right: 1px solid var(--dark-border-default, #374151) !important;
+  box-shadow: 2px 0 20px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+}
+
+/* Logo area - dark (Requirement 8.1) */
+.dark .sidebar-logo {
+  background: var(--dark-bg-card-header, #111827) !important;
+  border-bottom: 1px solid var(--dark-border-default, #374151) !important;
+  box-shadow: 0 2px 20px rgba(102, 126, 234, 0.15) !important;
+}
+
+/* Menu item default state - dark (Requirement 8.1) */
+.dark .sidebar-menu .el-menu-item {
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+  background: transparent !important;
+  border: 1px solid transparent;
+  margin: 6px 12px !important;
+  border-radius: 12px !important;
+  font-weight: 500 !important;
+  font-size: 14px;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Menu item icons - dark (Requirement 8.1) */
+.dark .sidebar-menu .el-menu-item .el-icon {
+  color: var(--dark-text-muted, #9ca3af) !important;
+  font-size: 18px !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Menu item hover state - dark (Requirement 8.2) */
+.dark .sidebar-menu .el-menu-item:hover {
+  background: var(--dark-bg-nested, #374151) !important;
+  border-color: var(--dark-border-light, #4b5563);
+  color: var(--dark-text-primary, #f3f4f6) !important;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transform: translateX(4px) !important;
+  box-shadow: 0 2px 12px rgba(102, 126, 234, 0.2) !important;
+}
+
+.dark .sidebar-menu .el-menu-item:hover .el-icon {
+  color: var(--dark-border-focus, #667eea) !important;
+  transform: scale(1.1) !important;
+  filter: drop-shadow(0 2px 4px rgba(102, 126, 234, 0.4));
+}
+
+/* Menu item active state - dark theme with primary color accent (Requirement 8.3) */
+.dark .sidebar-menu .el-menu-item.is-active {
+  background: linear-gradient(
+    135deg,
+    var(--dark-border-focus, #667eea) 0%,
+    rgba(118, 75, 162, 0.9) 100%
+  ) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.5),
+    0 0 20px rgba(118, 75, 162, 0.3) !important;
+  transform: translateX(4px) !important;
+  position: relative !important;
+  border: 1px solid rgba(167, 139, 250, 0.3) !important;
+}
+
+/* Active state icon - dark */
+.dark .sidebar-menu .el-menu-item.is-active .el-icon {
+  color: var(--color-white) !important;
+  transform: scale(1.15) !important;
+  filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.3)) !important;
+}
+
+/* Active state left indicator - dark */
+.dark .sidebar-menu .el-menu-item.is-active::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 4px !important;
+  height: 24px !important;
+  background: linear-gradient(180deg, #a5b4fc 0%, #c4b5fd 100%) !important;
+  border-radius: 0 4px 4px 0 !important;
+  box-shadow: 0 2px 12px rgba(165, 180, 252, 0.8) !important;
+}
+
+/* Active state text - dark */
+.dark .sidebar-menu .el-menu-item.is-active span {
+  color: var(--color-white) !important;
+  text-shadow: 0 2px 4px var(--color-shadow-medium) !important;
+  font-weight: 600 !important;
+}
+
+/* Sub-menu title - dark (Requirement 8.1, 8.2) */
+.dark .sidebar-menu .el-sub-menu__title {
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+  background: transparent !important;
+  margin: 6px 12px !important;
+  border-radius: 12px !important;
+  font-weight: 500 !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.dark .sidebar-menu .el-sub-menu__title:hover {
+  background: var(--dark-bg-nested, #374151) !important;
+  color: var(--dark-text-primary, #f3f4f6) !important;
+  transform: translateX(4px) !important;
+}
+
+.dark .sidebar-menu .el-sub-menu__title .el-icon {
+  color: var(--dark-text-muted, #9ca3af) !important;
+}
+
+.dark .sidebar-menu .el-sub-menu__title:hover .el-icon {
+  color: var(--dark-border-focus, #667eea) !important;
+}
+
+/* Sub-menu background - dark (Requirement 8.1) */
+.dark .sidebar-menu .el-sub-menu .el-menu {
+  background: var(--dark-bg-card-header, #111827) !important;
+}
+
+/* Sub-menu item active state - dark (Requirement 8.3) */
+.dark .sidebar-menu .el-sub-menu .el-menu .el-menu-item.is-active {
+  background: linear-gradient(
+    135deg,
+    var(--dark-border-focus, #667eea) 0%,
+    rgba(118, 75, 162, 0.9) 100%
+  ) !important;
+  color: #ffffff !important;
+}
+
+/* Footer info area - dark (Requirement 8.1) */
+.dark .sidebar-footer {
+  background: var(--dark-bg-card-header, #111827) !important;
+  border-top: 1px solid var(--dark-border-default, #374151) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+  padding: 16px 15px !important;
+  position: relative !important;
+}
+
+.dark .sidebar-footer::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 30px !important;
+  height: 2px !important;
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.8) 0%, rgba(139, 92, 246, 0.8) 100%) !important;
+  border-radius: 1px !important;
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.4) !important;
+}
+
+.dark .sidebar-footer .version {
+  color: var(--color-gray-400) !important;
+  font-weight: 500 !important;
+}
+
+/* ==================== Collapsed State Optimization ==================== */
+
+/* Collapsed state menu items */
+.sidebar-menu.el-menu--collapse .el-menu-item {
+  padding: 0 20px !important;
+  text-align: center !important;
+  justify-content: center !important;
+  display: flex !important;
+  align-items: center !important;
+  height: 56px !important;
+  margin: 6px 4px !important;
+  border-radius: 12px !important;
+}
+
+.sidebar-menu.el-menu--collapse .el-menu-item .el-icon {
+  margin-right: 0 !important;
+  font-size: 22px !important;
+}
+
+/* Collapsed state active item - full background coverage */
+.sidebar-menu.el-menu--collapse .el-menu-item.is-active {
+  width: calc(100% - 8px) !important;
+  margin-left: 4px !important;
+  margin-right: 4px !important;
+}
+
+.sidebar-menu.el-menu--collapse .el-menu-item.is-active::before {
+  display: none !important;
+}
+
+/* Collapsed state - light theme */
+:not(.dark) .sidebar-menu.el-menu--collapse .el-menu-item.is-active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4) !important;
+}
+
+:not(.dark) .sidebar-menu.el-menu--collapse .el-menu-item.is-active .el-icon {
+  color: var(--color-white) !important;
+  font-size: 24px !important;
+}
+
+/* Collapsed state - dark theme (Requirement 8.3) */
+.dark .sidebar-menu.el-menu--collapse .el-menu-item.is-active {
+  background: linear-gradient(
+    135deg,
+    var(--dark-border-focus, #667eea) 0%,
+    rgba(118, 75, 162, 0.9) 100%
+  ) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.5),
+    0 0 20px rgba(118, 75, 162, 0.3) !important;
+  border: 1px solid rgba(167, 139, 250, 0.3) !important;
+}
+
+.dark .sidebar-menu.el-menu--collapse .el-menu-item.is-active .el-icon {
+  color: #ffffff !important;
+  font-size: 24px !important;
+  filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.3)) !important;
+}
+
+/* Collapsed state hover effect */
+:not(.dark) .sidebar-menu.el-menu--collapse .el-menu-item:hover {
+  transform: scale(1.05) !important;
+}
+
+.dark .sidebar-menu.el-menu--collapse .el-menu-item:hover {
+  transform: scale(1.05) !important;
+}
+
+/* Collapsed state tooltips */
+:not(.dark) .el-popper.is-light {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
+:not(.dark) .el-popper.is-light .el-popper__arrow::before {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+}
+
+.dark .el-popper.is-dark {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.95)) !important;
+  border: 1px solid var(--dark-border-default, #374151) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+}
+
+.dark .el-popper.is-dark .el-popper__arrow::before {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.95)) !important;
+  border: 1px solid var(--dark-border-default, #374151) !important;
+}
+
+/* ==================== Animation Effects ==================== */
+
+/* Menu item entrance animation */
+.sidebar-menu .el-menu-item {
+  animation: slideInLeft 0.3s ease-out;
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Active state pulse effect */
+.sidebar-menu .el-menu-item.is-active {
+  animation: pulseGlow 2s ease-in-out infinite, menuItemActivate 0.3s ease-out;
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  }
+  50% {
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.6);
+  }
+}
+
+.dark .sidebar-menu .el-menu-item.is-active {
+  animation: pulseGlowDark 2s ease-in-out infinite, menuItemActivate 0.3s ease-out;
+}
+
+@keyframes pulseGlowDark {
+  0%,
+  100% {
+    box-shadow: 0 4px 16px rgba(99, 102, 241, 0.5),
+      0 0 20px rgba(139, 92, 246, 0.3);
+  }
+  50% {
+    box-shadow: 0 4px 20px rgba(99, 102, 241, 0.7),
+      0 0 30px rgba(139, 92, 246, 0.5);
+  }
+}
+
+@keyframes menuItemActivate {
+  0% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Menu item ripple effect on activation */
+.sidebar-menu .el-menu-item.is-active::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 0 !important;
+  height: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.3) !important;
+  transform: translate(-50%, -50%) !important;
+  animation: ripple 0.6s ease-out !important;
+  pointer-events: none !important;
+}
+
+@keyframes ripple {
+  to {
+    width: 100% !important;
+    height: 100% !important;
+    opacity: 0 !important;
+  }
+}
+
+/* ==================== Scrollbar Styling ==================== */
+
+/* Light theme scrollbar */
+:not(.dark) .sidebar-scrollbar :deep(.el-scrollbar__thumb) {
+  background: rgba(102, 126, 234, 0.3) !important;
+  border-radius: 4px !important;
+}
+
+:not(.dark) .sidebar-scrollbar :deep(.el-scrollbar__thumb):hover {
+  background: rgba(102, 126, 234, 0.5) !important;
+}
+
+/* Dark theme scrollbar (Requirement 8.1) */
+.dark .sidebar-scrollbar :deep(.el-scrollbar__thumb) {
+  background: rgba(102, 126, 234, 0.3) !important;
+  border-radius: 4px !important;
+}
+
+.dark .sidebar-scrollbar :deep(.el-scrollbar__thumb):hover {
+  background: rgba(102, 126, 234, 0.5) !important;
+}
+
+/* ==================== Additional Effects ==================== */
+
+/* Logo hover effect enhancement */
+:not(.dark) .sidebar-logo-link:hover {
+  background: rgba(102, 126, 234, 0.1) !important;
+}
+
+.dark .sidebar-logo-link:hover {
+  background: rgba(102, 126, 234, 0.2) !important;
+}
+
+/* ==================== Version Info Styling ==================== */
+
+/* Light theme version info */
+:not(.dark) .sidebar-footer .version-info {
+  text-align: center !important;
+}
+
+:not(.dark) .sidebar-footer .version-container {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 2px !important;
+}
+
+:not(.dark) .sidebar-footer .version-label {
+  color: #9ca3af !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.8px !important;
+  opacity: 0.8 !important;
+}
+
+:not(.dark) .sidebar-footer .version-number {
+  color: var(--color-gray-700) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace !important;
+  letter-spacing: 0.5px !important;
+  transition: all 0.3s ease !important;
+}
+
+:not(.dark) .sidebar-footer .version-container:hover .version-number {
+  color: #667eea !important;
+  transform: scale(1.05) !important;
+}
+
+:not(.dark) .sidebar-footer .version-container:hover .version-label {
+  color: #667eea !important;
+  opacity: 1 !important;
+}
+
+/* Dark theme version info (Requirement 8.1) */
+.dark .sidebar-footer .version-info {
+  text-align: center !important;
+}
+
+.dark .sidebar-footer .version-container {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 2px !important;
+}
+
+.dark .sidebar-footer .version-label {
+  color: var(--dark-text-disabled, #6b7280) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.8px !important;
+  opacity: 0.8 !important;
+}
+
+.dark .sidebar-footer .version-number {
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace !important;
+  letter-spacing: 0.5px !important;
+  transition: all 0.3s ease !important;
+}
+
+.dark .sidebar-footer .version-container:hover .version-number {
+  color: var(--dark-border-focus, #667eea) !important;
+  transform: scale(1.05) !important;
+  text-shadow: 0 0 8px rgba(102, 126, 234, 0.5) !important;
+}
+
+.dark .sidebar-footer .version-container:hover .version-label {
+  color: var(--dark-border-focus, #667eea) !important;
+  opacity: 1 !important;
+}
+
+/* Collapsed state version info */
+.sidebar.collapsed .sidebar-footer {
+  padding: 12px 8px !important;
+}
+
+.sidebar.collapsed .sidebar-footer .version-label {
+  font-size: 8px !important;
+}
+
+.sidebar.collapsed .sidebar-footer .version-number {
+  font-size: 11px !important;
+}
+
+.sidebar.collapsed .sidebar-footer::before {
+  width: 20px !important;
+}
+
+/* ==================== Special Optimization: Data Collection Menu Item ==================== */
+
+/* Data collection menu item special optimization */
+.sidebar-menu .el-menu-item[index="/data-collection"] {
+  position: relative;
+  color: #111827 !important;
+  font-weight: 500;
+}
+
+.sidebar-menu .el-menu-item[index="/data-collection"]:hover {
+  color: #000000 !important;
+  background: rgba(102, 126, 234, 0.12) !important;
+  font-weight: 600;
+}
+
+/* Dark theme - data collection (Requirement 8.2) */
+.dark .sidebar-menu .el-menu-item[index="/data-collection"] {
+  color: var(--dark-text-primary, #f3f4f6) !important;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.dark .sidebar-menu .el-menu-item[index="/data-collection"]:hover {
+  color: #ffffff !important;
+  background: var(--dark-bg-nested, #374151) !important;
+  font-weight: 600;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ==================== Focus State Optimization ==================== */
+
+/* Keyboard navigation focus state */
+.sidebar-menu .el-menu-item:focus-visible {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+}
+
+.dark .sidebar-menu .el-menu-item:focus-visible {
+  outline-color: #a5b4fc;
+}
+
+/* ========================================
+   NAVBAR COMPONENT STYLES
+   Requirements: 8.4, 8.5
+   ======================================== */
+
+/* ==================== Navbar Base - Dark Theme (Requirement 8.4) ==================== */
+
+.dark .navbar {
+  background: var(--dark-bg-card, #1f2937) !important;
+  border-bottom: 1px solid var(--dark-border-default, #374151) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* ==================== User Container ==================== */
+
+/* User avatar */
+.user-avatar {
+  border: 2px solid #e4e7ed;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.user-avatar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.2) 0%, transparent 60%);
+  pointer-events: none;
+  animation: subtle-pulse 3s ease-in-out infinite;
+}
+
+.user-avatar :deep(.el-icon) {
+  color: white;
+  font-size: 18px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+}
+
+/* Dark theme user avatar (Requirement 8.5) */
+.dark .user-avatar {
+  border-color: var(--dark-border-light, #4b5563);
+  background: linear-gradient(135deg, var(--dark-border-focus, #667eea) 0%, #8b5cf6 100%);
+  box-shadow: 0 2px 12px rgba(102, 126, 234, 0.3);
+}
+
+.dark .user-avatar::before {
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.15) 0%, transparent 60%);
+}
+
+.dark .user-avatar :deep(.el-icon) {
+  color: var(--dark-text-primary, #f3f4f6);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
+}
+
+/* User container - glassmorphism effect (Requirement 8.5) */
+.user-container {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark .user-container {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.8)) !important;
+  border: 1px solid var(--dark-glassmorphism-border, rgba(75, 85, 99, 0.5)) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.dark .user-container:hover {
+  background: var(--dark-bg-hover, #2d3748) !important;
+  border-color: rgba(102, 126, 234, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.15);
+}
+
+/* User avatar hover effect */
+.user-container:hover .user-avatar {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.dark .user-container:hover .user-avatar {
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+}
+
+/* Username (Requirement 8.5) */
+.dark .username {
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* Dropdown icon (Requirement 8.5) */
+.dark .dropdown-icon {
+  color: var(--dark-text-muted, #9ca3af) !important;
+}
+
+/* ==================== Stat Items ==================== */
+
+/* Stat item modern style - glassmorphism effect (Requirement 8.5) */
+.stat-item.modern-stat {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark .stat-item.modern-stat {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.8)) !important;
+  border: 1px solid var(--dark-glassmorphism-border, rgba(75, 85, 99, 0.5)) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.dark .stat-item.modern-stat:hover {
+  background: var(--dark-bg-hover, #2d3748) !important;
+  border-color: rgba(102, 126, 234, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+}
+
+/* ==================== Navbar Controls ==================== */
+
+/* Notification, theme switch, fullscreen buttons - glassmorphism effect (Requirement 8.5) */
+.notification-dropdown,
+.theme-switch,
+.fullscreen-toggle {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark .notification-dropdown,
+.dark .theme-switch,
+.dark .fullscreen-toggle {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.8)) !important;
+  border: 1px solid var(--dark-glassmorphism-border, rgba(75, 85, 99, 0.5)) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.dark .notification-dropdown:hover,
+.dark .theme-switch:hover,
+.dark .fullscreen-toggle:hover {
+  background: var(--dark-bg-hover, #2d3748) !important;
+  border-color: rgba(102, 126, 234, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+}
+
+/* Hamburger menu button - glassmorphism effect (Requirement 8.5) */
+.hamburger-container {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark .hamburger-container {
+  background: var(--dark-glassmorphism-bg, rgba(31, 41, 55, 0.8)) !important;
+  border: 1px solid var(--dark-glassmorphism-border, rgba(75, 85, 99, 0.5)) !important;
+  backdrop-filter: blur(var(--dark-glassmorphism-blur, 10px)) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.dark .hamburger-container:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.4) 0%,
+    rgba(118, 75, 162, 0.4) 100%
+  ) !important;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
+}
+
+/* ==================== Breadcrumb ==================== */
+
+/* Breadcrumb dark theme */
+.dark .breadcrumb :deep(.el-breadcrumb__item:first-child .el-breadcrumb__inner) {
+  background: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.dark .breadcrumb :deep(.el-breadcrumb__item:first-child .el-breadcrumb__inner:hover) {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ==================== Window Controls ==================== */
+
+/* Window control buttons (Requirement 8.4) */
+.dark .window-control-btn {
+  transition: all 0.2s ease;
+}
+
+.dark .window-control-btn:hover {
+  background-color: var(--dark-bg-nested, #374151) !important;
+}
+
+.dark .window-control-btn.close-btn:hover {
+  background-color: var(--dark-status-error-text, #f87171) !important;
+}
+
+.dark .window-control-btn .el-icon {
+  color: var(--dark-text-secondary, #e5e7eb);
+}
+
+/* ==================== Dropdown Menus ==================== */
+
+/* Notification menu (Requirement 8.4) */
+.dark .notification-menu {
+  background: var(--dark-bg-card, #1f2937);
+  border: 1px solid var(--dark-border-default, #374151);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.dark .notification-header {
+  background: var(--dark-bg-card-header, #111827);
+  border-bottom-color: var(--dark-border-default, #374151);
+  color: var(--dark-text-secondary, #e5e7eb);
+}
+
+.dark .no-notifications {
+  color: var(--dark-text-muted, #9ca3af);
+}
+
+/* Dropdown menu (Requirement 8.4) */
+.dark .el-dropdown-menu {
+  background: var(--dark-bg-card, #1f2937);
+  border: 1px solid var(--dark-border-default, #374151);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.dark .el-dropdown-menu__item {
+  color: var(--dark-text-secondary, #e5e7eb);
+}
+
+.dark .el-dropdown-menu__item:hover {
+  background: var(--dark-bg-hover, #2d3748);
+  color: var(--dark-text-primary, #f3f4f6);
+}
+
+.dark .el-dropdown-menu__item .el-icon {
+  color: var(--dark-text-muted, #9ca3af);
+}
+
+/* ==================== Subtle Animations ==================== */
+
+@keyframes subtle-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* ==================== Responsive Design ==================== */
+
+@media (max-width: 768px) {
+  :not(.dark) .sidebar-menu .el-menu-item,
+  .dark .sidebar-menu .el-menu-item {
+    margin: 4px 8px !important;
+    font-size: 13px !important;
+    padding: 10px 12px;
+  }
+
+  :not(.dark) .sidebar-menu .el-menu-item .el-icon,
+  .dark .sidebar-menu .el-menu-item .el-icon {
+    font-size: 16px !important;
+  }
+
+  :not(.dark) .sidebar-footer,
+  .dark .sidebar-footer {
+    padding: 14px 12px !important;
+  }
+
+  :not(.dark) .sidebar-footer .version-label,
+  .dark .sidebar-footer .version-label {
+    font-size: 9px !important;
+  }
+
+  :not(.dark) .sidebar-footer .version-number,
+  .dark .sidebar-footer .version-number {
+    font-size: 12px !important;
+  }
+
+  :not(.dark) .sidebar-footer::before,
+  .dark .sidebar-footer::before {
+    width: 25px !important;
+  }
+}
+
+/* ==================== Accessibility Support ==================== */
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .sidebar-menu .el-menu-item {
+    color: #000000 !important;
+    font-weight: 600;
+  }
+
+  .dark .sidebar-menu .el-menu-item {
+    color: #ffffff !important;
+    font-weight: 600;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .sidebar-menu .el-menu-item.is-active,
+  .dark .sidebar-menu .el-menu-item.is-active {
+    border: 2px solid #667eea;
+  }
+}
+
+/* Reduced motion mode support */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-menu .el-menu-item,
+  .sidebar-menu .el-menu-item .el-icon,
+  .user-container,
+  .user-avatar,
+  .stat-item.modern-stat,
+  .notification-dropdown,
+  .theme-switch,
+  .fullscreen-toggle,
+  .hamburger-container {
+    transition: none;
+    animation: none;
+  }
+
+  .sidebar-menu .el-menu-item.is-active {
+    animation: none;
+  }
+
+  .user-avatar::before {
+    animation: none;
+  }
+}

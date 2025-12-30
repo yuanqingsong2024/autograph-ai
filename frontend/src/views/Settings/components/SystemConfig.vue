@@ -1,11 +1,12 @@
 <template>
   <div class="system-config-component">
-    <div class="enhanced-header">
-      <div class="header-left">
-        <div class="ai-header-icon">ℹ️</div>
-        <div class="header-info">
-          <h3 class="header-title">系统信息</h3>
-          <p class="header-subtitle">查看系统运行状态和版本信息</p>
+    <!-- 统一配置头部 -->
+    <div class="settings-config-header">
+      <div class="config-header-left">
+        <div class="config-header-icon">ℹ️</div>
+        <div class="config-header-info">
+          <h3 class="config-header-title">系统信息</h3>
+          <p class="config-header-subtitle">查看系统运行状态和版本信息</p>
         </div>
       </div>
     </div>
@@ -168,66 +169,12 @@ onMounted(() => {
   width: 100%;
 }
 
-.enhanced-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #f8f9ff, #e8f0ff);
-  border-radius: 12px;
-  border: 1px solid rgba(102, 126, 234, 0.1);
-  margin-bottom: 20px;
-}
-
-.header-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  flex: 1;
-  min-width: 0;
-}
-
-.ai-header-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-  flex-shrink: 0;
-  margin-top: 2px;
-  font-size: 24px;
-}
-
-.header-info {
-  flex: 1;
-  min-width: 0;
-  padding-top: 2px;
-}
-
-.header-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 6px 0;
-  line-height: 1.3;
-}
-
-.header-subtitle {
-  font-size: 14px;
-  color: #7f8c8d;
-  margin: 0;
-  line-height: 1.4;
-}
+/* 使用统一的 settings-config-header 样式 */
 
 .config-sections {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 0;
 }
 
 .config-card {

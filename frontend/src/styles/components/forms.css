@@ -1,0 +1,1105 @@
+/**
+ * Form Component Styles
+ * Unified form styles system
+ * 
+ * Merged from:
+ * - form-enhancement.css (general form enhancements)
+ * - publishing-form-labels.css (publishing form labels)
+ * - profile-form-dark-theme-fix.css (profile form dark theme)
+ * 
+ * Unified class names:
+ * - .form-container (form wrapper)
+ * - .form-item (form field wrapper)
+ * - .form-label (field label)
+ * - .form-input (input field)
+ * - .form-error (error message)
+ * - .form-section (form section grouping)
+ * - .form-actions (form action buttons area)
+ * 
+ * Requirements: 4.3, 5.2, 11.3
+ */
+
+/* ==================== CSS Variables ==================== */
+:root {
+  /* Form Layout */
+  --form-label-width: 90px;
+  --form-label-width-standard: 120px;
+  --form-item-margin: 20px;
+  --form-padding: 24px;
+  
+  /* Input Styles */
+  --input-border-radius: 10px;
+  --input-border-color: #dcdfe6;
+  --input-focus-color: #409eff;
+  --input-focus-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
+  
+  /* Form Sections */
+  --form-section-margin: 32px;
+  --form-section-padding: 24px;
+  --form-section-border: 1px dashed #e4e7ed;
+}
+
+/* ==================== Base Form Styles ==================== */
+.form-container,
+.compact-form {
+  padding: var(--form-padding);
+}
+
+/* Form Items */
+.form-item,
+.compact-form .el-form-item {
+  margin-bottom: var(--form-item-margin);
+}
+
+.form-item:last-child,
+.compact-form .el-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* ==================== Form Labels ==================== */
+.form-label,
+.compact-form .el-form-item__label {
+  font-weight: 500;
+  color: var(--text-primary, #303133);
+  line-height: 32px;
+  padding-right: 12px;
+}
+
+/* Required Field Marker */
+.form-item.is-required .form-label::before,
+.compact-form .el-form-item.is-required .el-form-item__label::before {
+  content: '*';
+  color: #f56c6c;
+  margin-right: 4px;
+}
+
+/* Publishing Form Labels - Light Theme */
+.publishing .el-form-item__label {
+  color: #374151;
+  font-weight: 500;
+}
+
+.publishing .el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label:before {
+  color: #ef4444;
+}
+
+/* ==================== Input Fields ==================== */
+.form-input,
+.compact-form .el-input,
+.compact-form .el-select,
+.compact-form .el-textarea,
+.compact-form .el-input-number {
+  width: 100%;
+}
+
+.form-input input,
+.form-input textarea,
+.compact-form .el-input__inner,
+.compact-form .el-textarea__inner {
+  border-radius: var(--input-border-radius);
+  border-color: var(--input-border-color);
+  transition: all 0.3s ease;
+  font-size: 14px;
+}
+
+/* Focus State */
+.form-input:focus-within input,
+.form-input:focus-within textarea,
+.compact-form .el-input__inner:focus,
+.compact-form .el-textarea__inner:focus,
+.compact-form .el-input__inner:hover,
+.compact-form .el-textarea__inner:hover {
+  border-color: var(--input-focus-color);
+}
+
+.compact-form .el-input.is-focus .el-input__inner,
+.compact-form .el-textarea.is-focus .el-textarea__inner {
+  border-color: var(--input-focus-color);
+  box-shadow: var(--input-focus-shadow);
+}
+
+/* Disabled State */
+.form-input:disabled,
+.compact-form .el-input.is-disabled .el-input__inner,
+.compact-form .el-textarea.is-disabled .el-textarea__inner {
+  background-color: #f5f7fa;
+  cursor: not-allowed;
+}
+
+/* ==================== Select Dropdowns ==================== */
+.compact-form .el-select .el-input__inner {
+  cursor: pointer;
+}
+
+.compact-form .el-select .el-input__suffix {
+  transition: transform 0.3s ease;
+}
+
+.compact-form .el-select.is-focus .el-input__suffix {
+  transform: rotate(180deg);
+}
+
+.compact-form .el-select .el-tag {
+  margin: 2px 4px 2px 0;
+  border-radius: 6px;
+}
+
+/* ==================== Textarea ==================== */
+.compact-form .el-textarea__inner {
+  padding: 12px 15px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 80px;
+}
+
+.compact-form .el-textarea__inner::placeholder {
+  color: #c0c4cc;
+  font-size: 13px;
+}
+
+/* ==================== Number Input ==================== */
+.compact-form .el-input-number {
+  width: 100%;
+}
+
+.compact-form .el-input-number .el-input__inner {
+  text-align: left;
+  padding-left: 15px;
+  padding-right: 50px;
+}
+
+.compact-form .el-input-number__decrease,
+.compact-form .el-input-number__increase {
+  border-radius: 6px;
+  background: #f5f7fa;
+  transition: all 0.3s ease;
+}
+
+.compact-form .el-input-number__decrease:hover,
+.compact-form .el-input-number__increase:hover {
+  background: #409eff;
+  color: white;
+}
+
+/* ==================== Checkboxes and Radio Buttons ==================== */
+.compact-form .el-checkbox,
+.compact-form .el-radio {
+  margin-right: 24px;
+  margin-bottom: 8px;
+}
+
+.compact-form .el-checkbox__label,
+.compact-form .el-radio__label {
+  font-size: 14px;
+  color: var(--text-regular, #606266);
+  padding-left: 8px;
+}
+
+.compact-form .el-checkbox__input.is-checked .el-checkbox__inner,
+.compact-form .el-radio__input.is-checked .el-radio__inner {
+  background-color: #409eff;
+  border-color: #409eff;
+}
+
+/* ==================== Form Sections ==================== */
+.form-section {
+  margin-bottom: var(--form-section-margin);
+  padding-bottom: var(--form-section-padding);
+  border-bottom: var(--form-section-border);
+}
+
+.form-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.form-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #303133);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #f0f2f5;
+}
+
+.form-section-title .el-icon {
+  font-size: 16px;
+  color: #409eff;
+}
+
+/* ==================== Form Grid Layout ==================== */
+.form-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.form-grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.form-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* ==================== Form Validation ==================== */
+.form-error,
+.compact-form .el-form-item__error {
+  font-size: 12px;
+  line-height: 1.5;
+  padding-top: 4px;
+  color: #f56c6c;
+}
+
+.compact-form .el-form-item.is-error .el-input__inner,
+.compact-form .el-form-item.is-error .el-textarea__inner {
+  border-color: #f56c6c;
+}
+
+.compact-form .el-form-item.is-success .el-input__inner,
+.compact-form .el-form-item.is-success .el-textarea__inner {
+  border-color: #67c23a;
+}
+
+/* ==================== Form Tips ==================== */
+.form-tip {
+  font-size: 12px;
+  color: var(--text-secondary, #909399);
+  line-height: 1.5;
+  margin-top: 4px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.form-tip .el-icon {
+  font-size: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.form-tip.tip-info {
+  color: #409eff;
+}
+
+.form-tip.tip-warning {
+  color: #e6a23c;
+}
+
+.form-tip.tip-success {
+  color: #67c23a;
+}
+
+/* ==================== Form Actions ==================== */
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 24px;
+  margin-top: 24px;
+  border-top: 1px solid #f0f2f5;
+}
+
+/* ==================== Advanced Options ==================== */
+.advanced-options {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.advanced-options-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #303133);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.advanced-options-title .el-icon {
+  color: #909399;
+}
+
+.advanced-options .el-checkbox,
+.advanced-options .el-radio {
+  display: block;
+  margin-bottom: 12px;
+}
+
+/* ==================== Field Groups ==================== */
+.field-group {
+  background: #fafbfc;
+  border: 1px solid #e4e7ed;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.field-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-regular, #606266);
+  margin-bottom: 12px;
+}
+
+/* ==================== Inline Forms ==================== */
+.inline-form .el-form-item {
+  display: inline-block;
+  margin-right: 16px;
+  margin-bottom: 16px;
+  vertical-align: top;
+}
+
+.inline-form .el-form-item__label {
+  float: none;
+  display: inline-block;
+  width: auto;
+}
+
+.inline-form .el-form-item__content {
+  display: inline-block;
+  vertical-align: top;
+}
+
+/* ==================== Placeholder Styles ==================== */
+.compact-form .el-input__inner::placeholder,
+.compact-form .el-textarea__inner::placeholder {
+  color: #c0c4cc;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* ==================== Form Animations ==================== */
+@keyframes form-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.compact-form .el-form-item {
+  animation: form-fade-in 0.3s ease-out;
+}
+
+.compact-form .el-form-item:nth-child(1) { animation-delay: 0s; }
+.compact-form .el-form-item:nth-child(2) { animation-delay: 0.05s; }
+.compact-form .el-form-item:nth-child(3) { animation-delay: 0.1s; }
+.compact-form .el-form-item:nth-child(4) { animation-delay: 0.15s; }
+.compact-form .el-form-item:nth-child(5) { animation-delay: 0.2s; }
+
+/* ==================== Form Loading State ==================== */
+.form-loading {
+  position: relative;
+  pointer-events: none;
+}
+
+.form-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+/* ==================== Performance Optimization ==================== */
+.compact-form .el-input__inner,
+.compact-form .el-textarea__inner {
+  transform: translateZ(0);
+}
+
+/* ==================== Responsive Design ==================== */
+@media (max-width: 992px) {
+  .form-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .form-grid-2,
+  .form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  
+  .form-actions {
+    flex-direction: column;
+  }
+  
+  .form-actions .el-button {
+    width: 100%;
+  }
+  
+  .compact-form .el-form-item__label {
+    width: 100% !important;
+    text-align: left;
+    padding-bottom: 8px;
+  }
+  
+  .compact-form .el-form-item__content {
+    margin-left: 0 !important;
+  }
+  
+  .compact-form .el-row {
+    margin-left: -10px;
+    margin-right: -10px;
+  }
+  
+  .compact-form .el-col {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+/* ==================== Print Styles ==================== */
+@media print {
+  .compact-form .el-form-item__label {
+    font-weight: 600;
+  }
+  
+  .form-actions {
+    display: none;
+  }
+  
+  .compact-form .el-input__inner,
+  .compact-form .el-textarea__inner {
+    border: 1px solid #ddd;
+    box-shadow: none;
+  }
+}
+
+/* ==================== Dark Theme - Publishing Forms ==================== */
+[data-theme="dark"] .publishing .el-form-item__label {
+  color: #e5e7eb !important;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .publishing .el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label:before {
+  color: #f87171 !important;
+}
+
+[data-theme="dark"] .publishing .el-form-item__content {
+  color: #d1d5db !important;
+}
+
+[data-theme="dark"] .publishing .el-radio__label,
+[data-theme="dark"] .publishing .el-checkbox__label {
+  color: #d1d5db !important;
+}
+
+[data-theme="dark"] .publishing .el-input__inner,
+[data-theme="dark"] .publishing .el-textarea__inner {
+  color: #e5e7eb !important;
+  background-color: #374151 !important;
+  border-color: #4b5563 !important;
+}
+
+[data-theme="dark"] .publishing .el-input__inner::placeholder,
+[data-theme="dark"] .publishing .el-textarea__inner::placeholder {
+  color: #9ca3af !important;
+}
+
+[data-theme="dark"] .publishing .el-select .el-input__inner {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .publishing .el-date-editor .el-input__inner {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .publishing .el-input.is-disabled .el-input__inner,
+[data-theme="dark"] .publishing .el-textarea.is-disabled .el-textarea__inner {
+  color: #9ca3af !important;
+  background-color: #1f2937 !important;
+}
+
+[data-theme="dark"] .publishing .el-form-item__error {
+  color: #fca5a5 !important;
+}
+
+[data-theme="dark"] .publishing .publish-options-title,
+[data-theme="dark"] .publishing .form-section-title {
+  color: #f3f4f6 !important;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .publishing .el-checkbox-group .el-checkbox__label {
+  color: #d1d5db !important;
+}
+
+[data-theme="dark"] .publishing .el-checkbox-group .el-checkbox.is-checked .el-checkbox__label {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .publishing .el-radio-group .el-radio__label {
+  color: #d1d5db !important;
+}
+
+[data-theme="dark"] .publishing .el-radio-group .el-radio.is-checked .el-radio__label {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .publishing .el-card .el-form-item__label {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .publishing .publish-form-container .el-form-item__label,
+[data-theme="dark"] .publishing .publish-form-container .el-radio__label,
+[data-theme="dark"] .publishing .publish-form-container .el-checkbox__label,
+[data-theme="dark"] .publishing .publish-form-container label {
+  color: #e5e7eb !important;
+}
+
+[data-theme="dark"] .publishing .el-form label,
+[data-theme="dark"] .publishing .el-form .el-form-item__label {
+  color: #e5e7eb !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .publishing .el-form .el-input__inner,
+[data-theme="dark"] .publishing .el-form .el-textarea__inner,
+[data-theme="dark"] .publishing .el-form .el-select,
+[data-theme="dark"] .publishing .el-form .el-radio__label,
+[data-theme="dark"] .publishing .el-form .el-checkbox__label {
+  color: #d1d5db !important;
+}
+
+/* ==================== Dark Theme - Profile Forms ==================== */
+/* ProfileForm - Edit Profile Page */
+[data-theme="dark"] .profile-form .form-header,
+[data-theme="dark"] .form-header,
+html[data-theme="dark"] .profile-form .form-header,
+html[data-theme="dark"] .form-header,
+html[data-theme="dark"] div[class*="form-header"],
+body.theme-dark .form-header,
+body.dark .form-header {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%) !important;
+  border: 1px solid rgba(99, 102, 241, 0.3) !important;
+  backdrop-filter: blur(10px) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2) !important;
+}
+
+[data-theme="dark"] .form-header .header-text h3,
+html[data-theme="dark"] .form-header .header-text h3,
+body.theme-dark .form-header .header-text h3,
+body.dark .form-header .header-text h3 {
+  color: #e2e8f0 !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5) !important;
+  font-weight: 700 !important;
+}
+
+[data-theme="dark"] .form-header .header-text p,
+html[data-theme="dark"] .form-header .header-text p,
+body.theme-dark .form-header .header-text p,
+body.dark .form-header .header-text p {
+  color: #cbd5e1 !important;
+  opacity: 0.9 !important;
+}
+
+[data-theme="dark"] .form-header .header-actions .el-button,
+html[data-theme="dark"] .form-header .header-actions .el-button,
+body.theme-dark .form-header .header-actions .el-button,
+body.dark .form-header .header-actions .el-button {
+  background-color: rgba(51, 65, 85, 0.8) !important;
+  border-color: rgba(99, 102, 241, 0.5) !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .form-header .header-actions .el-button:hover,
+html[data-theme="dark"] .form-header .header-actions .el-button:hover,
+body.theme-dark .form-header .header-actions .el-button:hover,
+body.dark .form-header .header-actions .el-button:hover {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(99, 102, 241, 0.7) !important;
+}
+
+[data-theme="dark"] .form-header .header-actions .el-button--primary,
+html[data-theme="dark"] .form-header .header-actions .el-button--primary,
+body.theme-dark .form-header .header-actions .el-button--primary,
+body.dark .form-header .header-actions .el-button--primary {
+  background-color: rgba(99, 102, 241, 0.8) !important;
+  border-color: rgba(99, 102, 241, 0.8) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .form-header .header-actions .el-button--primary:hover,
+html[data-theme="dark"] .form-header .header-actions .el-button--primary:hover,
+body.theme-dark .form-header .header-actions .el-button--primary:hover,
+body.dark .form-header .header-actions .el-button--primary:hover {
+  background-color: rgba(99, 102, 241, 1) !important;
+  border-color: rgba(99, 102, 241, 1) !important;
+}
+
+/* PreferencesPanel - Preferences Page */
+[data-theme="dark"] .panel-header,
+[data-theme="dark"] div[class*="panel-header"],
+html[data-theme="dark"] .panel-header,
+body.theme-dark .panel-header,
+body.dark .panel-header {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%) !important;
+  border: 1px solid rgba(99, 102, 241, 0.4) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+[data-theme="dark"] .panel-header .header-text h3,
+html[data-theme="dark"] .panel-header .header-text h3,
+body.theme-dark .panel-header .header-text h3,
+body.dark .panel-header .header-text h3 {
+  color: #e2e8f0 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-theme="dark"] .panel-header .header-text p,
+html[data-theme="dark"] .panel-header .header-text p,
+body.theme-dark .panel-header .header-text p,
+body.dark .panel-header .header-text p {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .panel-header .header-actions .el-button,
+html[data-theme="dark"] .panel-header .header-actions .el-button,
+body.theme-dark .panel-header .header-actions .el-button,
+body.dark .panel-header .header-actions .el-button {
+  background-color: rgba(51, 65, 85, 0.8) !important;
+  border-color: rgba(99, 102, 241, 0.5) !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .panel-header .header-actions .el-button:hover,
+html[data-theme="dark"] .panel-header .header-actions .el-button:hover,
+body.theme-dark .panel-header .header-actions .el-button:hover,
+body.dark .panel-header .header-actions .el-button:hover {
+  background-color: rgba(99, 102, 241, 0.2) !important;
+  border-color: rgba(99, 102, 241, 0.7) !important;
+}
+
+[data-theme="dark"] .panel-header .header-actions .el-button--primary,
+html[data-theme="dark"] .panel-header .header-actions .el-button--primary,
+body.theme-dark .panel-header .header-actions .el-button--primary,
+body.dark .panel-header .header-actions .el-button--primary {
+  background-color: rgba(99, 102, 241, 0.8) !important;
+  border-color: rgba(99, 102, 241, 0.8) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .panel-header .header-actions .el-button--primary:hover,
+html[data-theme="dark"] .panel-header .header-actions .el-button--primary:hover,
+body.theme-dark .panel-header .header-actions .el-button--primary:hover,
+body.dark .panel-header .header-actions .el-button--primary:hover {
+  background-color: rgba(99, 102, 241, 1) !important;
+  border-color: rgba(99, 102, 241, 1) !important;
+}
+
+/* Tab Pane Specific Selectors */
+[data-theme="dark"] #pane-edit .form-header,
+[data-theme="dark"] #pane-preferences .panel-header,
+html[data-theme="dark"] #pane-edit .form-header,
+html[data-theme="dark"] #pane-preferences .panel-header,
+body.theme-dark #pane-edit .form-header,
+body.theme-dark #pane-preferences .panel-header,
+body.dark #pane-edit .form-header,
+body.dark #pane-preferences .panel-header {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%) !important;
+  border: 1px solid rgba(99, 102, 241, 0.4) !important;
+  backdrop-filter: blur(10px) !important;
+}
+
+/* ==================== 统一深色主题表单样式 ==================== */
+/* Requirements: 3.1, 3.2, 3.3, 3.4, 3.5 */
+
+/* ===== 表单标签样式 (Requirement 3.1) ===== */
+/* 表单标签颜色和字重优化 */
+[data-theme="dark"] .form-label,
+[data-theme="dark"] .el-form-item__label,
+[data-theme="dark"] .compact-form .el-form-item__label,
+html[data-theme="dark"] .form-label,
+html[data-theme="dark"] .el-form-item__label,
+body.dark .form-label,
+body.dark .el-form-item__label {
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+  font-weight: 500 !important;
+}
+
+/* 表单区块标题 */
+[data-theme="dark"] .form-section-title,
+[data-theme="dark"] .advanced-options-title,
+[data-theme="dark"] .field-group-title,
+html[data-theme="dark"] .form-section-title,
+html[data-theme="dark"] .advanced-options-title,
+html[data-theme="dark"] .field-group-title,
+body.dark .form-section-title,
+body.dark .advanced-options-title,
+body.dark .field-group-title {
+  color: var(--dark-text-primary, #f3f4f6) !important;
+  font-weight: 600 !important;
+  border-bottom-color: var(--dark-border-default, #374151) !important;
+}
+
+/* 表单区块标题图标 */
+[data-theme="dark"] .form-section-title .el-icon,
+[data-theme="dark"] .advanced-options-title .el-icon,
+html[data-theme="dark"] .form-section-title .el-icon,
+html[data-theme="dark"] .advanced-options-title .el-icon,
+body.dark .form-section-title .el-icon,
+body.dark .advanced-options-title .el-icon {
+  color: var(--dark-border-focus, #667eea) !important;
+}
+
+/* ===== 输入框样式 (Requirement 3.2) ===== */
+/* 输入框背景和边框颜色优化 */
+[data-theme="dark"] .form-input input,
+[data-theme="dark"] .form-input textarea,
+[data-theme="dark"] .compact-form .el-input__inner,
+[data-theme="dark"] .compact-form .el-textarea__inner,
+[data-theme="dark"] .el-input__wrapper,
+[data-theme="dark"] .el-textarea__inner,
+html[data-theme="dark"] .form-input input,
+html[data-theme="dark"] .form-input textarea,
+html[data-theme="dark"] .compact-form .el-input__inner,
+html[data-theme="dark"] .compact-form .el-textarea__inner,
+html[data-theme="dark"] .el-input__wrapper,
+html[data-theme="dark"] .el-textarea__inner,
+body.dark .form-input input,
+body.dark .form-input textarea,
+body.dark .compact-form .el-input__inner,
+body.dark .compact-form .el-textarea__inner,
+body.dark .el-input__wrapper,
+body.dark .el-textarea__inner {
+  background: var(--dark-bg-nested, #374151) !important;
+  background-color: var(--dark-bg-nested, #374151) !important;
+  border-color: var(--dark-border-light, #4b5563) !important;
+  color: var(--dark-text-primary, #f3f4f6) !important;
+  box-shadow: none !important;
+}
+
+/* 输入框内部文本 */
+[data-theme="dark"] .el-input__inner,
+html[data-theme="dark"] .el-input__inner,
+body.dark .el-input__inner {
+  background: transparent !important;
+  color: var(--dark-text-primary, #f3f4f6) !important;
+}
+
+/* ===== 输入框焦点状态 (Requirement 3.3) ===== */
+/* 输入框焦点状态样式优化 */
+[data-theme="dark"] .form-input:focus-within input,
+[data-theme="dark"] .form-input:focus-within textarea,
+[data-theme="dark"] .compact-form .el-input.is-focus .el-input__wrapper,
+[data-theme="dark"] .compact-form .el-textarea.is-focus .el-textarea__inner,
+[data-theme="dark"] .el-input.is-focus .el-input__wrapper,
+[data-theme="dark"] .el-textarea.is-focus .el-textarea__inner,
+html[data-theme="dark"] .form-input:focus-within input,
+html[data-theme="dark"] .form-input:focus-within textarea,
+html[data-theme="dark"] .compact-form .el-input.is-focus .el-input__wrapper,
+html[data-theme="dark"] .compact-form .el-textarea.is-focus .el-textarea__inner,
+html[data-theme="dark"] .el-input.is-focus .el-input__wrapper,
+html[data-theme="dark"] .el-textarea.is-focus .el-textarea__inner,
+body.dark .form-input:focus-within input,
+body.dark .form-input:focus-within textarea,
+body.dark .compact-form .el-input.is-focus .el-input__wrapper,
+body.dark .compact-form .el-textarea.is-focus .el-textarea__inner,
+body.dark .el-input.is-focus .el-input__wrapper,
+body.dark .el-textarea.is-focus .el-textarea__inner {
+  border-color: var(--dark-border-focus, #667eea) !important;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2) !important;
+}
+
+/* 输入框悬停状态 */
+[data-theme="dark"] .form-input:hover input,
+[data-theme="dark"] .form-input:hover textarea,
+[data-theme="dark"] .compact-form .el-input__wrapper:hover,
+[data-theme="dark"] .compact-form .el-textarea__inner:hover,
+[data-theme="dark"] .el-input__wrapper:hover,
+[data-theme="dark"] .el-textarea__inner:hover,
+html[data-theme="dark"] .form-input:hover input,
+html[data-theme="dark"] .form-input:hover textarea,
+html[data-theme="dark"] .compact-form .el-input__wrapper:hover,
+html[data-theme="dark"] .compact-form .el-textarea__inner:hover,
+html[data-theme="dark"] .el-input__wrapper:hover,
+html[data-theme="dark"] .el-textarea__inner:hover,
+body.dark .form-input:hover input,
+body.dark .form-input:hover textarea,
+body.dark .compact-form .el-input__wrapper:hover,
+body.dark .compact-form .el-textarea__inner:hover,
+body.dark .el-input__wrapper:hover,
+body.dark .el-textarea__inner:hover {
+  border-color: var(--dark-border-focus, #667eea) !important;
+}
+
+/* ===== 占位符文本颜色 (Requirement 3.4) ===== */
+/* 占位符文本颜色优化 */
+[data-theme="dark"] .form-input input::placeholder,
+[data-theme="dark"] .form-input textarea::placeholder,
+[data-theme="dark"] .compact-form .el-input__inner::placeholder,
+[data-theme="dark"] .compact-form .el-textarea__inner::placeholder,
+[data-theme="dark"] .el-input__inner::placeholder,
+[data-theme="dark"] .el-textarea__inner::placeholder,
+html[data-theme="dark"] .form-input input::placeholder,
+html[data-theme="dark"] .form-input textarea::placeholder,
+html[data-theme="dark"] .compact-form .el-input__inner::placeholder,
+html[data-theme="dark"] .compact-form .el-textarea__inner::placeholder,
+html[data-theme="dark"] .el-input__inner::placeholder,
+html[data-theme="dark"] .el-textarea__inner::placeholder,
+body.dark .form-input input::placeholder,
+body.dark .form-input textarea::placeholder,
+body.dark .compact-form .el-input__inner::placeholder,
+body.dark .compact-form .el-textarea__inner::placeholder,
+body.dark .el-input__inner::placeholder,
+body.dark .el-textarea__inner::placeholder {
+  color: var(--dark-text-muted, #9ca3af) !important;
+}
+
+/* ===== 必填字段标记 (Requirement 3.5) ===== */
+/* 必填字段标记颜色优化 */
+[data-theme="dark"] .form-item.is-required .form-label::before,
+[data-theme="dark"] .compact-form .el-form-item.is-required .el-form-item__label::before,
+[data-theme="dark"] .el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label::before,
+html[data-theme="dark"] .form-item.is-required .form-label::before,
+html[data-theme="dark"] .compact-form .el-form-item.is-required .el-form-item__label::before,
+html[data-theme="dark"] .el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label::before,
+body.dark .form-item.is-required .form-label::before,
+body.dark .compact-form .el-form-item.is-required .el-form-item__label::before,
+body.dark .el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label::before {
+  color: #f87171 !important;
+}
+
+/* ===== 表单验证错误状态 ===== */
+[data-theme="dark"] .form-error,
+[data-theme="dark"] .compact-form .el-form-item__error,
+[data-theme="dark"] .el-form-item__error,
+html[data-theme="dark"] .form-error,
+html[data-theme="dark"] .compact-form .el-form-item__error,
+html[data-theme="dark"] .el-form-item__error,
+body.dark .form-error,
+body.dark .compact-form .el-form-item__error,
+body.dark .el-form-item__error {
+  color: #fca5a5 !important;
+}
+
+[data-theme="dark"] .compact-form .el-form-item.is-error .el-input__wrapper,
+[data-theme="dark"] .compact-form .el-form-item.is-error .el-textarea__inner,
+[data-theme="dark"] .el-form-item.is-error .el-input__wrapper,
+[data-theme="dark"] .el-form-item.is-error .el-textarea__inner,
+html[data-theme="dark"] .compact-form .el-form-item.is-error .el-input__wrapper,
+html[data-theme="dark"] .compact-form .el-form-item.is-error .el-textarea__inner,
+html[data-theme="dark"] .el-form-item.is-error .el-input__wrapper,
+html[data-theme="dark"] .el-form-item.is-error .el-textarea__inner,
+body.dark .compact-form .el-form-item.is-error .el-input__wrapper,
+body.dark .compact-form .el-form-item.is-error .el-textarea__inner,
+body.dark .el-form-item.is-error .el-input__wrapper,
+body.dark .el-form-item.is-error .el-textarea__inner {
+  border-color: #f87171 !important;
+}
+
+/* 表单验证成功状态 */
+[data-theme="dark"] .compact-form .el-form-item.is-success .el-input__wrapper,
+[data-theme="dark"] .compact-form .el-form-item.is-success .el-textarea__inner,
+[data-theme="dark"] .el-form-item.is-success .el-input__wrapper,
+[data-theme="dark"] .el-form-item.is-success .el-textarea__inner,
+html[data-theme="dark"] .compact-form .el-form-item.is-success .el-input__wrapper,
+html[data-theme="dark"] .compact-form .el-form-item.is-success .el-textarea__inner,
+html[data-theme="dark"] .el-form-item.is-success .el-input__wrapper,
+html[data-theme="dark"] .el-form-item.is-success .el-textarea__inner,
+body.dark .compact-form .el-form-item.is-success .el-input__wrapper,
+body.dark .compact-form .el-form-item.is-success .el-textarea__inner,
+body.dark .el-form-item.is-success .el-input__wrapper,
+body.dark .el-form-item.is-success .el-textarea__inner {
+  border-color: #34d399 !important;
+}
+
+/* ===== 表单提示文本 ===== */
+[data-theme="dark"] .form-tip,
+html[data-theme="dark"] .form-tip,
+body.dark .form-tip {
+  color: var(--dark-text-muted, #9ca3af) !important;
+}
+
+[data-theme="dark"] .form-tip.tip-info,
+html[data-theme="dark"] .form-tip.tip-info,
+body.dark .form-tip.tip-info {
+  color: var(--dark-status-info-text, #60a5fa) !important;
+}
+
+[data-theme="dark"] .form-tip.tip-warning,
+html[data-theme="dark"] .form-tip.tip-warning,
+body.dark .form-tip.tip-warning {
+  color: var(--dark-status-warning-text, #fbbf24) !important;
+}
+
+[data-theme="dark"] .form-tip.tip-success,
+html[data-theme="dark"] .form-tip.tip-success,
+body.dark .form-tip.tip-success {
+  color: var(--dark-status-success-text, #34d399) !important;
+}
+
+/* ===== 表单区块和分组 ===== */
+[data-theme="dark"] .form-section,
+html[data-theme="dark"] .form-section,
+body.dark .form-section {
+  border-bottom-color: var(--dark-border-default, #374151) !important;
+}
+
+[data-theme="dark"] .advanced-options,
+html[data-theme="dark"] .advanced-options,
+body.dark .advanced-options {
+  background: var(--dark-bg-card, #1f2937) !important;
+  border: 1px solid var(--dark-border-default, #374151) !important;
+}
+
+[data-theme="dark"] .field-group,
+html[data-theme="dark"] .field-group,
+body.dark .field-group {
+  background: var(--dark-bg-card, #1f2937) !important;
+  border-color: var(--dark-border-default, #374151) !important;
+}
+
+/* ===== 表单操作区域 ===== */
+[data-theme="dark"] .form-actions,
+html[data-theme="dark"] .form-actions,
+body.dark .form-actions {
+  border-top-color: var(--dark-border-default, #374151) !important;
+}
+
+/* ===== 禁用状态 ===== */
+[data-theme="dark"] .form-input:disabled,
+[data-theme="dark"] .compact-form .el-input.is-disabled .el-input__wrapper,
+[data-theme="dark"] .compact-form .el-textarea.is-disabled .el-textarea__inner,
+[data-theme="dark"] .el-input.is-disabled .el-input__wrapper,
+[data-theme="dark"] .el-textarea.is-disabled .el-textarea__inner,
+html[data-theme="dark"] .form-input:disabled,
+html[data-theme="dark"] .compact-form .el-input.is-disabled .el-input__wrapper,
+html[data-theme="dark"] .compact-form .el-textarea.is-disabled .el-textarea__inner,
+html[data-theme="dark"] .el-input.is-disabled .el-input__wrapper,
+html[data-theme="dark"] .el-textarea.is-disabled .el-textarea__inner,
+body.dark .form-input:disabled,
+body.dark .compact-form .el-input.is-disabled .el-input__wrapper,
+body.dark .compact-form .el-textarea.is-disabled .el-textarea__inner,
+body.dark .el-input.is-disabled .el-input__wrapper,
+body.dark .el-textarea.is-disabled .el-textarea__inner {
+  background-color: var(--dark-bg-card, #1f2937) !important;
+  color: var(--dark-text-disabled, #6b7280) !important;
+  cursor: not-allowed !important;
+}
+
+/* ===== 选择器组件 ===== */
+[data-theme="dark"] .compact-form .el-select .el-input__wrapper,
+[data-theme="dark"] .el-select .el-input__wrapper,
+html[data-theme="dark"] .compact-form .el-select .el-input__wrapper,
+html[data-theme="dark"] .el-select .el-input__wrapper,
+body.dark .compact-form .el-select .el-input__wrapper,
+body.dark .el-select .el-input__wrapper {
+  background: var(--dark-bg-nested, #374151) !important;
+  border-color: var(--dark-border-light, #4b5563) !important;
+}
+
+[data-theme="dark"] .compact-form .el-select .el-tag,
+[data-theme="dark"] .el-select .el-tag,
+html[data-theme="dark"] .compact-form .el-select .el-tag,
+html[data-theme="dark"] .el-select .el-tag,
+body.dark .compact-form .el-select .el-tag,
+body.dark .el-select .el-tag {
+  background: var(--dark-bg-hover, #2d3748) !important;
+  border-color: var(--dark-border-default, #374151) !important;
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+}
+
+/* ===== 数字输入框 ===== */
+[data-theme="dark"] .compact-form .el-input-number__decrease,
+[data-theme="dark"] .compact-form .el-input-number__increase,
+[data-theme="dark"] .el-input-number__decrease,
+[data-theme="dark"] .el-input-number__increase,
+html[data-theme="dark"] .compact-form .el-input-number__decrease,
+html[data-theme="dark"] .compact-form .el-input-number__increase,
+html[data-theme="dark"] .el-input-number__decrease,
+html[data-theme="dark"] .el-input-number__increase,
+body.dark .compact-form .el-input-number__decrease,
+body.dark .compact-form .el-input-number__increase,
+body.dark .el-input-number__decrease,
+body.dark .el-input-number__increase {
+  background: var(--dark-bg-nested, #374151) !important;
+  border-color: var(--dark-border-light, #4b5563) !important;
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+}
+
+[data-theme="dark"] .compact-form .el-input-number__decrease:hover,
+[data-theme="dark"] .compact-form .el-input-number__increase:hover,
+[data-theme="dark"] .el-input-number__decrease:hover,
+[data-theme="dark"] .el-input-number__increase:hover,
+html[data-theme="dark"] .compact-form .el-input-number__decrease:hover,
+html[data-theme="dark"] .compact-form .el-input-number__increase:hover,
+html[data-theme="dark"] .el-input-number__decrease:hover,
+html[data-theme="dark"] .el-input-number__increase:hover,
+body.dark .compact-form .el-input-number__decrease:hover,
+body.dark .compact-form .el-input-number__increase:hover,
+body.dark .el-input-number__decrease:hover,
+body.dark .el-input-number__increase:hover {
+  background: var(--dark-border-focus, #667eea) !important;
+  color: white !important;
+}
+
+/* ===== 复选框和单选按钮 ===== */
+[data-theme="dark"] .compact-form .el-checkbox__label,
+[data-theme="dark"] .compact-form .el-radio__label,
+[data-theme="dark"] .el-checkbox__label,
+[data-theme="dark"] .el-radio__label,
+html[data-theme="dark"] .compact-form .el-checkbox__label,
+html[data-theme="dark"] .compact-form .el-radio__label,
+html[data-theme="dark"] .el-checkbox__label,
+html[data-theme="dark"] .el-radio__label,
+body.dark .compact-form .el-checkbox__label,
+body.dark .compact-form .el-radio__label,
+body.dark .el-checkbox__label,
+body.dark .el-radio__label {
+  color: var(--dark-text-secondary, #e5e7eb) !important;
+}
+
+[data-theme="dark"] .compact-form .el-checkbox.is-checked .el-checkbox__label,
+[data-theme="dark"] .compact-form .el-radio.is-checked .el-radio__label,
+[data-theme="dark"] .el-checkbox.is-checked .el-checkbox__label,
+[data-theme="dark"] .el-radio.is-checked .el-radio__label,
+html[data-theme="dark"] .compact-form .el-checkbox.is-checked .el-checkbox__label,
+html[data-theme="dark"] .compact-form .el-radio.is-checked .el-radio__label,
+html[data-theme="dark"] .el-checkbox.is-checked .el-checkbox__label,
+html[data-theme="dark"] .el-radio.is-checked .el-radio__label,
+body.dark .compact-form .el-checkbox.is-checked .el-checkbox__label,
+body.dark .compact-form .el-radio.is-checked .el-radio__label,
+body.dark .el-checkbox.is-checked .el-checkbox__label,
+body.dark .el-radio.is-checked .el-radio__label {
+  color: var(--dark-text-primary, #f3f4f6) !important;
+}
+
+[data-theme="dark"] .compact-form .el-checkbox__input.is-checked .el-checkbox__inner,
+[data-theme="dark"] .compact-form .el-radio__input.is-checked .el-radio__inner,
+[data-theme="dark"] .el-checkbox__input.is-checked .el-checkbox__inner,
+[data-theme="dark"] .el-radio__input.is-checked .el-radio__inner,
+html[data-theme="dark"] .compact-form .el-checkbox__input.is-checked .el-checkbox__inner,
+html[data-theme="dark"] .compact-form .el-radio__input.is-checked .el-radio__inner,
+html[data-theme="dark"] .el-checkbox__input.is-checked .el-checkbox__inner,
+html[data-theme="dark"] .el-radio__input.is-checked .el-radio__inner,
+body.dark .compact-form .el-checkbox__input.is-checked .el-checkbox__inner,
+body.dark .compact-form .el-radio__input.is-checked .el-radio__inner,
+body.dark .el-checkbox__input.is-checked .el-checkbox__inner,
+body.dark .el-radio__input.is-checked .el-radio__inner {
+  background-color: var(--dark-border-focus, #667eea) !important;
+  border-color: var(--dark-border-focus, #667eea) !important;
+}
+
+/* ===== 表单加载状态 ===== */
+[data-theme="dark"] .form-loading::after,
+html[data-theme="dark"] .form-loading::after,
+body.dark .form-loading::after {
+  background: rgba(15, 23, 42, 0.8) !important;
+}

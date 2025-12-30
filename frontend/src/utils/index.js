@@ -21,7 +21,7 @@ export {
 } from "./format";
 
 // 导出验证工具
-export { isValidEmail, isValidUrl } from "./validation";
+export { isValidEmail, isValidUrl } from "./validation/validators";
 
 // 导出辅助函数
 export {

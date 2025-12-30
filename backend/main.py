@@ -1,13 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 import uvicorn
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 import os
+import logging
+from datetime import datetime
 
 # 加载环境变量
 load_dotenv()
@@ -42,7 +45,7 @@ try:
     from routers import config
     from routers import publishing_minimal as publishing
     from routers import ai_generation_minimal as ai_generation
-    from routers import data_collection_minimal as data_collection
+    from routers import data_collection
     from routers import statistics_minimal as statistics
     from routers import notification_minimal as notification
     from routers import auth_minimal as auth
@@ -60,6 +63,7 @@ try:
     from routers import cost_stats
     from routers import monitoring
     from routers import crawler_monitoring
+    from routers import trending
     from core.database_config import db_manager
     print("✅ 使用相对导入")
 except ImportError:
@@ -67,7 +71,7 @@ except ImportError:
     from backend.routers import config
     from backend.routers import publishing_minimal as publishing
     from backend.routers import ai_generation_minimal as ai_generation
-    from backend.routers import data_collection_minimal as data_collection
+    from backend.routers import data_collection
     from backend.routers import statistics_minimal as statistics
     from backend.routers import notification_minimal as notification
     from backend.routers import auth_minimal as auth
@@ -85,19 +89,127 @@ except ImportError:
     from backend.routers import cost_stats
     from backend.routers import monitoring
     from backend.routers import crawler_monitoring
+    from backend.routers import trending
     from backend.core.database_config import db_manager
     print("✅ 使用绝对导入")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """
+    应用生命周期管理
+    
+    启动时：
+    - 测试数据库连接
+    - 初始化并启动热门话题后台调度器
+    
+    关闭时：
+    - 停止后台调度器
+    
+    Requirements: 1.1, 2.1
+    """
+    # 获取日志记录器
+    startup_logger = logging.getLogger(__name__)
+    
     # 启动时测试数据库连接
     if db_manager.test_connection():
         print("✅ 数据库连接正常")
+        startup_logger.info("数据库连接正常")
     else:
         print("❌ 数据库连接失败")
+        startup_logger.error("数据库连接失败")
+    
+    # 初始化热门话题后台调度器
+    scheduler = None
+    rsshub_adapter = None
+    try:
+        # 导入调度器和服务
+        try:
+            from services.background_scheduler import init_scheduler, shutdown_scheduler
+            from services.trending_service import get_trending_service, init_trending_service
+            from services.collectors.rsshub_adapter import RSSHubAdapter
+            from repositories.trending_repository import init_trending_repository
+        except ImportError:
+            from backend.services.background_scheduler import init_scheduler, shutdown_scheduler
+            from backend.services.trending_service import get_trending_service, init_trending_service
+            from backend.services.collectors.rsshub_adapter import RSSHubAdapter
+            from backend.repositories.trending_repository import init_trending_repository
+        
+        # 初始化 TrendingRepository（数据库访问层）
+        trending_repository = init_trending_repository()
+        startup_logger.info("TrendingRepository 初始化完成")
+        
+        # 初始化 RSSHub 适配器
+        rsshub_adapter = RSSHubAdapter()
+        await rsshub_adapter.__aenter__()
+        
+        # 初始化热门话题服务（注入 repository）
+        trending_service = init_trending_service(
+            rsshub_adapter=rsshub_adapter, 
+            repository=trending_repository,
+            cache_ttl=300
+        )
+        
+        # 定义刷新回调函数（使用新的数据库刷新方法）
+        async def refresh_callback():
+            """
+            后台刷新回调函数
+            
+            从 RSSHub 获取数据并更新数据库
+            """
+            startup_logger.info("后台调度器：开始刷新热门话题数据到数据库")
+            result = await trending_service.refresh_topics_from_rsshub()
+            startup_logger.info(
+                f"后台调度器：刷新完成，成功 {len(result.get('success_platforms', []))} 个平台，"
+                f"失败 {len(result.get('failed_platforms', []))} 个平台，"
+                f"保存 {result.get('topics_count', 0)} 条话题"
+            )
+            return result
+        
+        # 获取刷新间隔配置（默认 30 分钟）
+        refresh_interval = int(os.getenv('TRENDING_REFRESH_INTERVAL', '1800'))
+        
+        # 初始化并启动调度器（注入 repository 用于启动时检查数据新鲜度）
+        scheduler = await init_scheduler(
+            refresh_callback=refresh_callback,
+            interval=refresh_interval,
+            auto_start=True,
+            repository=trending_repository
+        )
+        
+        # 关联调度器到服务
+        trending_service.set_scheduler(scheduler)
+        
+        print(f"✅ 热门话题后台调度器已启动（刷新间隔: {refresh_interval}秒）")
+        startup_logger.info(f"热门话题后台调度器已启动，刷新间隔: {refresh_interval}秒")
+        
+    except Exception as e:
+        print(f"⚠️ 热门话题后台调度器启动失败: {str(e)}")
+        startup_logger.warning(f"热门话题后台调度器启动失败: {str(e)}", exc_info=True)
+    
     yield
+    
     # 关闭时的清理工作
-    pass
+    startup_logger.info("应用正在关闭，开始清理资源...")
+    
+    # 停止后台调度器
+    if scheduler:
+        try:
+            await shutdown_scheduler()
+            print("✅ 热门话题后台调度器已停止")
+            startup_logger.info("热门话题后台调度器已停止")
+        except Exception as e:
+            print(f"⚠️ 停止调度器时出错: {str(e)}")
+            startup_logger.error(f"停止调度器时出错: {str(e)}", exc_info=True)
+    
+    # 关闭 RSSHub 适配器
+    if rsshub_adapter:
+        try:
+            await rsshub_adapter.__aexit__(None, None, None)
+            startup_logger.info("RSSHub 适配器已关闭")
+        except Exception as e:
+            startup_logger.error(f"关闭 RSSHub 适配器时出错: {str(e)}", exc_info=True)
+    
+    startup_logger.info("应用清理完成")
 
 # 创建FastAPI应用
 app = FastAPI(
@@ -106,6 +218,223 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+# 获取日志记录器
+error_logger = logging.getLogger(__name__)
+
+# ==================== 全局异常处理器 ====================
+# Validates: Requirements 4.2, 6.4
+
+# 导入自定义异常类
+try:
+    from models.api_response import (
+        ConfigError, 
+        ConfigValidationError, 
+        ServiceError, 
+        DatabaseError,
+        ErrorCode,
+        APIResponse
+    )
+except ImportError:
+    from backend.models.api_response import (
+        ConfigError, 
+        ConfigValidationError, 
+        ServiceError, 
+        DatabaseError,
+        ErrorCode,
+        APIResponse
+    )
+
+
+@app.exception_handler(ConfigError)
+async def config_error_handler(request: Request, exc: ConfigError):
+    """
+    配置错误全局处理器
+    
+    处理所有ConfigError异常，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.error(
+        f"ConfigError: {exc.code.value} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "error_code": exc.code.value,
+            "details": exc.details
+        }
+    )
+    
+    return JSONResponse(
+        status_code=exc.get_http_status(),
+        content=exc.to_dict()
+    )
+
+
+@app.exception_handler(ConfigValidationError)
+async def config_validation_error_handler(request: Request, exc: ConfigValidationError):
+    """
+    配置验证错误全局处理器
+    
+    处理所有ConfigValidationError异常，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.warning(
+        f"ConfigValidationError: {exc.error_code.value} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "error_code": exc.error_code.value,
+            "field": exc.field
+        }
+    )
+    
+    response_data = {
+        "status": "error",
+        "error_code": exc.error_code.value,
+        "message": exc.message,
+        "timestamp": datetime.now().isoformat()
+    }
+    
+    if exc.field:
+        response_data["data"] = {"field": exc.field}
+    
+    return JSONResponse(
+        status_code=exc.get_http_status(),
+        content=response_data
+    )
+
+
+@app.exception_handler(ServiceError)
+async def service_error_handler(request: Request, exc: ServiceError):
+    """
+    服务调用错误全局处理器
+    
+    处理所有ServiceError异常，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.error(
+        f"ServiceError: {exc.service} - {exc.code.value} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "service": exc.service,
+            "error_code": exc.code.value,
+            "details": exc.details
+        }
+    )
+    
+    return JSONResponse(
+        status_code=exc.get_http_status(),
+        content={
+            "status": "error",
+            "error_code": exc.code.value,
+            "message": exc.message,
+            "data": {"service": exc.service},
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+
+@app.exception_handler(DatabaseError)
+async def database_error_handler(request: Request, exc: DatabaseError):
+    """
+    数据库错误全局处理器
+    
+    处理所有DatabaseError异常，返回统一格式的错误响应
+    注意：不向用户暴露数据库操作细节
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.error(
+        f"DatabaseError: {exc.operation} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "operation": exc.operation,
+            "details": exc.details
+        }
+    )
+    
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status": "error",
+            "error_code": ErrorCode.DATABASE_ERROR.value,
+            "message": "数据库操作失败，请稍后重试",
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """
+    HTTP异常全局处理器
+    
+    处理所有HTTPException，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    # 根据状态码映射错误码
+    error_code_map = {
+        400: ErrorCode.INVALID_REQUEST,
+        401: ErrorCode.UNAUTHORIZED,
+        403: ErrorCode.FORBIDDEN,
+        404: ErrorCode.CONFIG_NOT_FOUND,
+        429: ErrorCode.RATE_LIMIT_EXCEEDED,
+        500: ErrorCode.INTERNAL_ERROR,
+        502: ErrorCode.SERVICE_CONNECTION_FAILED,
+        503: ErrorCode.SERVICE_UNAVAILABLE,
+        504: ErrorCode.SERVICE_TIMEOUT,
+    }
+    
+    error_code = error_code_map.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
+    
+    error_logger.warning(
+        f"HTTPException: {exc.status_code} - {exc.detail}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "status_code": exc.status_code
+        }
+    )
+    
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "status": "error",
+            "error_code": error_code.value,
+            "message": exc.detail or ErrorCode.get_user_message(error_code),
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception):
+    """
+    通用异常全局处理器
+    
+    处理所有未捕获的异常，返回统一格式的错误响应
+    注意：不向用户暴露内部错误细节
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.exception(
+        f"Unhandled Exception: {type(exc).__name__} - {str(exc)}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "exception_type": type(exc).__name__
+        }
+    )
+    
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status": "error",
+            "error_code": ErrorCode.INTERNAL_ERROR.value,
+            "message": "服务器内部错误，请稍后重试",
+            "timestamp": datetime.now().isoformat()
+        }
+    )
 
 """
 测试阶段放开跨域限制，允许所有来源访问。
@@ -147,6 +476,7 @@ app.include_router(api_config.router, prefix="/api/api-config", tags=["API配置
 app.include_router(cost_stats.router, prefix="/api/cost-stats", tags=["成本统计"])
 app.include_router(monitoring.router, tags=["系统监控"])  # 监控和健康检查
 app.include_router(crawler_monitoring.router, tags=["爬虫监控"])  # 爬虫监控和告警
+app.include_router(trending.router, prefix="/api", tags=["热门话题"])  # 热门话题 API
 
 # 导入排序路由
 from routers import sort_order

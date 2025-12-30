@@ -1,20 +1,14 @@
-import { vi } from "vitest";
-import { config } from "@vue/test-utils";
+/**
+ * Vitest Setup File
+ * Global test configuration and setup
+ */
 
-// Mock CSS imports
-vi.mock("*.css", () => ({}));
-vi.mock("*.scss", () => ({}));
-
-// Mock Element Plus globally
-config.global.stubs = {
-  transition: false,
-  "transition-group": false,
-};
+import { vi } from 'vitest'
 
 // Mock window.matchMedia
-Object.defineProperty(window, "matchMedia", {
+Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: vi.fn().mockImplementation((query) => ({
+  value: vi.fn().mockImplementation(query => ({
     matches: false,
     media: query,
     onchange: null,
@@ -24,23 +18,44 @@ Object.defineProperty(window, "matchMedia", {
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   })),
-});
+})
 
-// Mock IntersectionObserver
-global.IntersectionObserver = class IntersectionObserver {
-  constructor() {}
-  disconnect() {}
-  observe() {}
-  takeRecords() {
-    return [];
-  }
-  unobserve() {}
-};
+// Mock navigator.onLine
+Object.defineProperty(navigator, 'onLine', {
+  writable: true,
+  value: true,
+})
 
-// Mock ResizeObserver
-global.ResizeObserver = class ResizeObserver {
-  constructor() {}
-  disconnect() {}
-  observe() {}
-  unobserve() {}
-};
+// Mock localStorage
+const localStorageMock = {
+  getItem: vi.fn(),
+  setItem: vi.fn(),
+  removeItem: vi.fn(),
+  clear: vi.fn(),
+}
+global.localStorage = localStorageMock
+
+// Mock sessionStorage with actual storage functionality
+const sessionStorageData = {}
+const sessionStorageMock = {
+  getItem: vi.fn((key) => sessionStorageData[key] || null),
+  setItem: vi.fn((key, value) => {
+    sessionStorageData[key] = String(value)
+  }),
+  removeItem: vi.fn((key) => {
+    delete sessionStorageData[key]
+  }),
+  clear: vi.fn(() => {
+    Object.keys(sessionStorageData).forEach(key => {
+      delete sessionStorageData[key]
+    })
+  }),
+}
+global.sessionStorage = sessionStorageMock
+
+// Suppress console errors in tests
+global.console = {
+  ...console,
+  error: vi.fn(),
+  warn: vi.fn(),
+}

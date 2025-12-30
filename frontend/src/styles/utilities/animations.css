@@ -1,0 +1,657 @@
+/* ==================== Animation Utilities ==================== */
+/* 动画工具类 - 控制过渡、变换和动画 */
+
+/* ==================== 过渡动画 ==================== */
+
+/* 过渡时长 */
+.transition-none {
+  transition: none !important;
+}
+
+.transition-all {
+  transition: all 0.3s ease !important;
+}
+
+.transition-fast {
+  transition: all 0.15s ease !important;
+}
+
+.transition-slow {
+  transition: all 0.5s ease !important;
+}
+
+/* 特定属性过渡 */
+.transition-opacity {
+  transition: opacity 0.3s ease !important;
+}
+
+.transition-transform {
+  transition: transform 0.3s ease !important;
+}
+
+.transition-colors {
+  transition: color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease !important;
+}
+
+.transition-shadow {
+  transition: box-shadow 0.3s ease !important;
+}
+
+/* 缓动函数 */
+.ease-linear {
+  transition-timing-function: linear !important;
+}
+
+.ease-in {
+  transition-timing-function: ease-in !important;
+}
+
+.ease-out {
+  transition-timing-function: ease-out !important;
+}
+
+.ease-in-out {
+  transition-timing-function: ease-in-out !important;
+}
+
+/* ==================== 变换 ==================== */
+
+/* 旋转 */
+.rotate-0 {
+  transform: rotate(0deg) !important;
+}
+
+.rotate-45 {
+  transform: rotate(45deg) !important;
+}
+
+.rotate-90 {
+  transform: rotate(90deg) !important;
+}
+
+.rotate-180 {
+  transform: rotate(180deg) !important;
+}
+
+.rotate-270 {
+  transform: rotate(270deg) !important;
+}
+
+.-rotate-45 {
+  transform: rotate(-45deg) !important;
+}
+
+.-rotate-90 {
+  transform: rotate(-90deg) !important;
+}
+
+.-rotate-180 {
+  transform: rotate(-180deg) !important;
+}
+
+/* 缩放 */
+.scale-0 {
+  transform: scale(0) !important;
+}
+
+.scale-50 {
+  transform: scale(0.5) !important;
+}
+
+.scale-75 {
+  transform: scale(0.75) !important;
+}
+
+.scale-90 {
+  transform: scale(0.9) !important;
+}
+
+.scale-95 {
+  transform: scale(0.95) !important;
+}
+
+.scale-100 {
+  transform: scale(1) !important;
+}
+
+.scale-105 {
+  transform: scale(1.05) !important;
+}
+
+.scale-110 {
+  transform: scale(1.1) !important;
+}
+
+.scale-125 {
+  transform: scale(1.25) !important;
+}
+
+.scale-150 {
+  transform: scale(1.5) !important;
+}
+
+/* 平移 */
+.translate-x-0 {
+  transform: translateX(0) !important;
+}
+
+.translate-y-0 {
+  transform: translateY(0) !important;
+}
+
+.-translate-x-1 {
+  transform: translateX(-0.25rem) !important;
+}
+
+.-translate-y-1 {
+  transform: translateY(-0.25rem) !important;
+}
+
+.translate-x-1 {
+  transform: translateX(0.25rem) !important;
+}
+
+.translate-y-1 {
+  transform: translateY(0.25rem) !important;
+}
+
+/* 悬停变换 */
+.hover-scale:hover {
+  transform: scale(1.05) !important;
+  transition: transform 0.3s ease !important;
+}
+
+.hover-scale-sm:hover {
+  transform: scale(1.02) !important;
+  transition: transform 0.3s ease !important;
+}
+
+.hover-scale-lg:hover {
+  transform: scale(1.1) !important;
+  transition: transform 0.3s ease !important;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px) !important;
+  transition: transform 0.3s ease !important;
+}
+
+.hover-lift-lg:hover {
+  transform: translateY(-4px) !important;
+  transition: transform 0.3s ease !important;
+}
+
+.hover-rotate:hover {
+  transform: rotate(5deg) !important;
+  transition: transform 0.3s ease !important;
+}
+
+/* ==================== 关键帧动画 ==================== */
+
+/* 淡入淡出 */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 滑入滑出 */
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 缩放动画 */
+@keyframes zoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes zoomOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* 脉冲动画 */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes pulseScale {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+/* 弹跳动画 */
+@keyframes bounce {
+  0%, 20%, 53%, 80%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  40%, 43% {
+    transform: translate3d(0, -30px, 0);
+  }
+  70% {
+    transform: translate3d(0, -15px, 0);
+  }
+  90% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+/* 摇晃动画 */
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-10px);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(10px);
+  }
+}
+
+/* 旋转动画 */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 心跳动画 */
+@keyframes heartbeat {
+  0%, 100% {
+    transform: scale(1);
+  }
+  10%, 30% {
+    transform: scale(0.9);
+  }
+  20%, 40%, 60%, 80% {
+    transform: scale(1.1);
+  }
+  50%, 70% {
+    transform: scale(1.05);
+  }
+}
+
+/* 闪烁动画 */
+@keyframes blink {
+  0%, 50%, 100% {
+    opacity: 1;
+  }
+  25%, 75% {
+    opacity: 0;
+  }
+}
+
+/* ==================== 动画类 ==================== */
+
+/* 淡入淡出 */
+.animate-fadeIn {
+  animation: fadeIn 0.5s ease-in-out;
+}
+
+.animate-fadeOut {
+  animation: fadeOut 0.5s ease-in-out;
+}
+
+.animate-fadeInUp {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.animate-fadeInDown {
+  animation: fadeInDown 0.6s ease-out;
+}
+
+/* 滑入 */
+.animate-slideInUp {
+  animation: slideInUp 0.6s ease-out;
+}
+
+.animate-slideInDown {
+  animation: slideInDown 0.6s ease-out;
+}
+
+.animate-slideInLeft {
+  animation: slideInLeft 0.6s ease-out;
+}
+
+.animate-slideInRight {
+  animation: slideInRight 0.6s ease-out;
+}
+
+/* 缩放 */
+.animate-zoomIn {
+  animation: zoomIn 0.5s ease-out;
+}
+
+.animate-zoomOut {
+  animation: zoomOut 0.5s ease-out;
+}
+
+/* 脉冲 */
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-pulseScale {
+  animation: pulseScale 2s ease-in-out infinite;
+}
+
+/* 弹跳 */
+.animate-bounce {
+  animation: bounce 1s infinite;
+}
+
+/* 摇晃 */
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* 旋转 */
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+.animate-spin-slow {
+  animation: spin 3s linear infinite;
+}
+
+.animate-spin-fast {
+  animation: spin 0.5s linear infinite;
+}
+
+/* 心跳 */
+.animate-heartbeat {
+  animation: heartbeat 1.5s ease-in-out infinite;
+}
+
+/* 闪烁 */
+.animate-blink {
+  animation: blink 1s step-start infinite;
+}
+
+/* 动画延迟 */
+.animate-delay-100 {
+  animation-delay: 0.1s;
+}
+
+.animate-delay-200 {
+  animation-delay: 0.2s;
+}
+
+.animate-delay-300 {
+  animation-delay: 0.3s;
+}
+
+.animate-delay-500 {
+  animation-delay: 0.5s;
+}
+
+.animate-delay-1000 {
+  animation-delay: 1s;
+}
+
+/* 动画持续时间 */
+.animate-duration-100 {
+  animation-duration: 0.1s;
+}
+
+.animate-duration-200 {
+  animation-duration: 0.2s;
+}
+
+.animate-duration-300 {
+  animation-duration: 0.3s;
+}
+
+.animate-duration-500 {
+  animation-duration: 0.5s;
+}
+
+.animate-duration-1000 {
+  animation-duration: 1s;
+}
+
+/* 动画迭代 */
+.animate-once {
+  animation-iteration-count: 1;
+}
+
+.animate-infinite {
+  animation-iteration-count: infinite;
+}
+
+/* 动画方向 */
+.animate-normal {
+  animation-direction: normal;
+}
+
+.animate-reverse {
+  animation-direction: reverse;
+}
+
+.animate-alternate {
+  animation-direction: alternate;
+}
+
+/* 动画填充模式 */
+.animate-fill-none {
+  animation-fill-mode: none;
+}
+
+.animate-fill-forwards {
+  animation-fill-mode: forwards;
+}
+
+.animate-fill-backwards {
+  animation-fill-mode: backwards;
+}
+
+.animate-fill-both {
+  animation-fill-mode: both;
+}
+
+/* 动画播放状态 */
+.animate-paused {
+  animation-play-state: paused;
+}
+
+.animate-running {
+  animation-play-state: running;
+}
+
+/* ==================== 光标样式 ==================== */
+
+.cursor-auto {
+  cursor: auto !important;
+}
+
+.cursor-default {
+  cursor: default !important;
+}
+
+.cursor-pointer {
+  cursor: pointer !important;
+}
+
+.cursor-wait {
+  cursor: wait !important;
+}
+
+.cursor-text {
+  cursor: text !important;
+}
+
+.cursor-move {
+  cursor: move !important;
+}
+
+.cursor-help {
+  cursor: help !important;
+}
+
+.cursor-not-allowed {
+  cursor: not-allowed !important;
+}
+
+.cursor-grab {
+  cursor: grab !important;
+}
+
+.cursor-grabbing {
+  cursor: grabbing !important;
+}
+
+/* ==================== 指针事件 ==================== */
+
+.pointer-events-none {
+  pointer-events: none !important;
+}
+
+.pointer-events-auto {
+  pointer-events: auto !important;
+}
+
+.pe-none {
+  pointer-events: none !important;
+}
+
+.pe-auto {
+  pointer-events: auto !important;
+}
+
+/* ==================== 减少动画支持 ==================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  
+  /* 保留必要的过渡 */
+  .transition-required {
+    animation-duration: revert !important;
+    animation-iteration-count: revert !important;
+    transition-duration: revert !important;
+  }
+}
+
+/* ==================== GPU加速 ==================== */
+
+.gpu-accelerated {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+.will-change-transform {
+  will-change: transform;
+}
+
+.will-change-opacity {
+  will-change: opacity;
+}
+
+.will-change-auto {
+  will-change: auto;
+}

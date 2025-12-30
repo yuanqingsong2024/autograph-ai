@@ -4,16 +4,21 @@ import { useUserStore } from "@/stores/user";
 
 // 路由组件
 const Layout = () => import("@/layout/Layout.vue");
-const Dashboard = () => import("@/views/Dashboard.vue");
-const DataCollection = () => import("@/views/DataCollection.vue");
-const AIGeneration = () => import("@/views/AIGeneration.vue");
-const Publishing = () => import("@/views/Publishing.vue");
-const Settings = () => import("@/views/Settings.vue");
+const Dashboard = () => import("@/views/Dashboard/index.vue");
+const CreationCenter = () => import("@/views/CreationCenter/index.vue");
+const ContentLibrary = () => import("@/views/ContentLibrary/index.vue");
+const Settings = () => import("@/views/Settings/index.vue");
 const Messages = () => import("@/views/Messages.vue");
-const UserProfile = () => import("@/views/UserProfile.vue");
+const UserProfile = () => import("@/views/UserProfile/index.vue");
 const FileUploadTest = () => import("@/views/FileUploadTest.vue");
-const Login = () => import("@/views/Login.vue");
+// 登录页使用同步导入，避免刷新时的加载延迟
+import Login from "@/views/Login.vue";
 const AuthSuccess = () => import("@/views/AuthSuccess.vue");
+
+// 独立页面组件（提供完整功能，可直接访问）
+const DataCollection = () => import("@/views/DataCollection/index.vue");
+const AIGeneration = () => import("@/views/AIGeneration/index.vue");
+const Publishing = () => import("@/views/Publishing/index.vue");
 
 const routes = [
   {
@@ -54,6 +59,27 @@ const routes = [
           affix: true,
         },
       },
+      // 创作中心 - 合并数据采集、AI生成、内容发布
+      {
+        path: "creation-center",
+        name: "CreationCenter",
+        component: CreationCenter,
+        meta: {
+          title: "创作中心",
+          icon: "EditPen",
+        },
+      },
+      // 内容库 - 统一管理所有历史内容
+      {
+        path: "content-library",
+        name: "ContentLibrary",
+        component: ContentLibrary,
+        meta: {
+          title: "内容库",
+          icon: "FolderOpened",
+        },
+      },
+      // 独立页面路由（提供完整功能，支持直接访问）
       {
         path: "data-collection",
         name: "DataCollection",
@@ -61,6 +87,7 @@ const routes = [
         meta: {
           title: "数据采集",
           icon: "Collection",
+          hideInMenu: true, // 在菜单中隐藏，创作中心作为主入口
         },
       },
       {
@@ -70,6 +97,7 @@ const routes = [
         meta: {
           title: "AI生成",
           icon: "MagicStick",
+          hideInMenu: true, // 在菜单中隐藏，创作中心作为主入口
         },
       },
       {
@@ -79,6 +107,7 @@ const routes = [
         meta: {
           title: "内容发布",
           icon: "Promotion",
+          hideInMenu: true, // 在菜单中隐藏，创作中心作为主入口
         },
       },
       {
@@ -115,6 +144,7 @@ const routes = [
         meta: {
           title: "文件上传测试",
           icon: "Upload",
+          hideInMenu: true,
         },
       },
     ],

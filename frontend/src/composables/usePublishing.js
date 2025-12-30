@@ -34,7 +34,7 @@
  * } = usePublishing()
  */
 
-import { ref, reactive } from "vue";
+import { ref, reactive, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import api from "@/api";
 import {
@@ -43,7 +43,21 @@ import {
   showWarning,
 } from "@/utils/error-handler";
 
-export function usePublishing() {
+/**
+ * usePublishing - 发布逻辑组合式函数
+ * 
+ * 与创作中心集成：
+ * - 支持通过 syncWithWorkflowStore 选项与 workflow store 同步状态
+ * - 支持通过 preSelectedContentId 预选内容
+ * - 提供 getRecentItems 方法获取最近发布项目（最多5条）
+ * 
+ * @param {Object} options - 配置选项
+ * @param {boolean} options.syncWithWorkflowStore - 是否与 workflow store 同步状态
+ * @param {string} options.preSelectedContentId - 预选的内容ID
+ * @returns {Object} 发布相关的状态和方法
+ */
+export function usePublishing(options = {}) {
+  const { syncWithWorkflowStore = false, preSelectedContentId = null } = options;
   // 响应式状态
   const publishing = ref(false);
   const historyLoading = ref(false);
@@ -368,6 +382,98 @@ export function usePublishing() {
     historyLoading.value = false;
   };
 
+  // ==================== 创作中心集成方法 ====================
+
+  /**
+   * 获取最近发布项目（最多5条）
+   * 用于创作中心的紧凑历史记录显示
+   * @returns {Array} 最近发布项目列表
+   */
+  const getRecentItems = () => {
+    return historyData.value.slice(0, 5);
+  };
+
+  /**
+   * 设置内容选择
+   * 用于从生成标签页传递内容时自动填充
+   * @param {string} contentId - 内容ID
+   */
+  const setContentId = (contentId) => {
+    if (contentId) {
+      publishForm.contentId = contentId;
+    }
+  };
+
+  /**
+   * 检查是否有选中的内容
+   * 用于启用/禁用发布按钮
+   * @returns {boolean} 是否有选中内容
+   */
+  const hasSelectedContent = () => {
+    return !!publishForm.contentId;
+  };
+
+  /**
+   * 获取发布进度（按平台）
+   * @returns {Object} 平台进度映射
+   */
+  const getPlatformProgress = () => {
+    const progressMap = {};
+    publishProgress.value.forEach(p => {
+      progressMap[p.name] = {
+        progress: p.progress,
+        status: p.status,
+        message: p.message
+      };
+    });
+    return progressMap;
+  };
+
+  // 如果有预选的内容ID，设置到表单中
+  if (preSelectedContentId) {
+    publishForm.contentId = preSelectedContentId;
+  }
+
+  // 如果启用了与 workflow store 的同步，设置监听器
+  if (syncWithWorkflowStore) {
+    // 动态导入 workflow store 以避免循环依赖
+    import('@/stores/workflow').then(({ useWorkflowStore }) => {
+      const workflowStore = useWorkflowStore();
+      
+      // 监听发布状态变化，同步到 workflow store
+      watch(publishing, (isPublishing) => {
+        workflowStore.updatePublishingState({ isPublishing });
+      });
+      
+      // 监听发布进度变化，同步到 workflow store
+      watch(publishProgress, (progress) => {
+        const progressMap = {};
+        progress.forEach(p => {
+          progressMap[p.name] = {
+            progress: p.progress,
+            status: p.status,
+            message: p.message
+          };
+        });
+        workflowStore.updatePublishingState({ platformProgress: progressMap });
+      }, { deep: true });
+      
+      // 监听历史数据变化，更新最近项目
+      watch(historyData, (data) => {
+        workflowStore.updatePublishingState({ 
+          recentItems: data.slice(0, 5) 
+        });
+      }, { deep: true });
+      
+      // 监听 workflow store 中的选中生成内容，自动填充内容选择
+      watch(() => workflowStore.selectedGenerationId, (contentId) => {
+        if (contentId) {
+          setContentId(contentId);
+        }
+      }, { immediate: true });
+    });
+  }
+
   return {
     // 状态
     publishForm,
@@ -389,5 +495,11 @@ export function usePublishing() {
     loadInitialData,
     resetForm,
     cleanup,
+    
+    // 创作中心集成方法
+    getRecentItems,
+    setContentId,
+    hasSelectedContent,
+    getPlatformProgress,
   };
 }

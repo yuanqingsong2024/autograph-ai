@@ -1,63 +1,21 @@
 <template>
-  <div class="settings">
-    <!-- 页面标题 - 紧凑型设计 -->
-    <div class="page-header page-header-compact">
-      <!-- 背景装饰层 -->
-      <div class="header-background">
-        <div class="header-gradient"></div>
-        <div class="header-pattern"></div>
-      </div>
+  <div class="settings page-background">
+    <!-- 统一容器包装 - Requirements 6.3, 3.3 -->
+    <div class="settings-container">
+      <div class="main-content-area">
+        <!-- 使用 PageHeader 组件 - Requirements 3.3 -->
+        <PageHeader
+          title="系统设置"
+          subtitle="配置AI模型、平台连接和系统参数"
+          :icon="Setting"
+          :stats="headerStats"
+          :compact="true"
+        />
 
-      <!-- 内容层 -->
-      <div class="header-content header-content-compact">
-        <div class="title-section header-text-compact">
-          <h1 class="page-title header-title-compact">
-            <el-icon class="title-icon title-icon-compact">
-              <Setting />
-            </el-icon>
-            系统设置
-          </h1>
-          <p class="page-description header-subtitle-compact">
-            配置AI模型、平台连接和系统参数
-          </p>
-        </div>
-        <div class="header-stats header-stats-compact">
-          <div class="stat-card stat-card-compact">
-            <div class="stat-icon primary">
-              <el-icon><Setting /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ overviewData.ai_models.enabled }}</div>
-              <div class="stat-label">AI模型</div>
-            </div>
-          </div>
-          <div class="stat-card stat-card-compact">
-            <div class="stat-icon success">
-              <el-icon><Check /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ overviewData.platforms.enabled }}</div>
-              <div class="stat-label">已启用</div>
-            </div>
-          </div>
-          <div class="stat-card stat-card-compact">
-            <div class="stat-icon info">
-              <el-icon><Connection /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">
-                {{ overviewData.platforms.configured }}
-              </div>
-              <div class="stat-label">平台配置</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <el-row :gutter="20">
+        <!-- 需求 8.3: 响应式布局 -->
+        <el-row :gutter="20" class="settings-layout-row">
       <!-- 左侧菜单 -->
-      <el-col :span="6">
+      <el-col :span="6" :xs="24" :sm="24" :md="6" :lg="6">
         <el-card class="menu-card modern-card" shadow="hover">
           <template #header>
             <div class="menu-header">
@@ -74,81 +32,73 @@
             @select="handleMenuSelect"
           >
             <el-menu-item index="ai" class="menu-item-enhanced">
-              <template #title>
-                <div class="menu-item-content">
-                  <div class="menu-item-icon-wrapper">
-                    <div class="menu-item-icon ai-icon">🤖</div>
-                    <div
-                      v-if="overviewData.ai_models.enabled > 0"
-                      class="menu-badge-corner"
-                    >
-                      {{ overviewData.ai_models.enabled }}
-                    </div>
-                  </div>
-                  <div class="menu-item-text">
-                    <span class="menu-title">AI模型</span>
-                    <span class="menu-desc">配置AI模型和API</span>
+              <div class="menu-item-content">
+                <div class="menu-item-icon-wrapper">
+                  <div class="menu-item-icon ai-icon">🤖</div>
+                  <div
+                    v-if="overviewData.ai_models.enabled > 0"
+                    class="menu-badge-corner"
+                  >
+                    {{ overviewData.ai_models.enabled }}
                   </div>
                 </div>
-              </template>
+                <div class="menu-item-text">
+                  <span class="menu-item-title">AI模型</span>
+                  <span class="menu-item-desc">配置AI模型和API</span>
+                </div>
+              </div>
             </el-menu-item>
 
             <el-menu-item index="platforms" class="menu-item-enhanced">
-              <template #title>
-                <div class="menu-item-content">
-                  <div class="menu-item-icon-wrapper">
-                    <div class="menu-item-icon platform-icon">🌐</div>
-                    <div
-                      v-if="overviewData.platforms.enabled > 0"
-                      class="menu-badge-corner"
-                    >
-                      {{ overviewData.platforms.enabled }}
-                    </div>
-                  </div>
-                  <div class="menu-item-text">
-                    <span class="menu-title">平台配置</span>
-                    <span class="menu-desc">管理发布平台连接</span>
+              <div class="menu-item-content">
+                <div class="menu-item-icon-wrapper">
+                  <div class="menu-item-icon platform-icon">🌐</div>
+                  <div
+                    v-if="overviewData.platforms.enabled > 0"
+                    class="menu-badge-corner"
+                  >
+                    {{ overviewData.platforms.enabled }}
                   </div>
                 </div>
-              </template>
+                <div class="menu-item-text">
+                  <span class="menu-item-title">平台配置</span>
+                  <span class="menu-item-desc">管理发布平台连接</span>
+                </div>
+              </div>
             </el-menu-item>
 
             <el-menu-item
               index="data-collection-api"
               class="menu-item-enhanced"
             >
-              <template #title>
-                <div class="menu-item-content">
-                  <div class="menu-item-icon-wrapper">
-                    <div class="menu-item-icon data-collection-icon">🔌</div>
-                  </div>
-                  <div class="menu-item-text">
-                    <span class="menu-title">数据采集API</span>
-                    <span class="menu-desc">配置采集服务密钥</span>
-                  </div>
+              <div class="menu-item-content">
+                <div class="menu-item-icon-wrapper">
+                  <div class="menu-item-icon data-collection-icon">🔌</div>
                 </div>
-              </template>
+                <div class="menu-item-text">
+                  <span class="menu-item-title">数据采集API</span>
+                  <span class="menu-item-desc">配置采集服务密钥</span>
+                </div>
+              </div>
             </el-menu-item>
 
             <el-menu-item index="system" class="menu-item-enhanced">
-              <template #title>
-                <div class="menu-item-content">
-                  <div class="menu-item-icon-wrapper">
-                    <div class="menu-item-icon system-icon">ℹ️</div>
-                  </div>
-                  <div class="menu-item-text">
-                    <span class="menu-title">系统信息</span>
-                    <span class="menu-desc">查看系统运行信息</span>
-                  </div>
+              <div class="menu-item-content">
+                <div class="menu-item-icon-wrapper">
+                  <div class="menu-item-icon system-icon">ℹ️</div>
                 </div>
-              </template>
+                <div class="menu-item-text">
+                  <span class="menu-item-title">系统信息</span>
+                  <span class="menu-item-desc">查看系统运行信息</span>
+                </div>
+              </div>
             </el-menu-item>
           </el-menu>
         </el-card>
       </el-col>
 
       <!-- 右侧内容 -->
-      <el-col :span="18">
+      <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
         <!-- AI模型配置 -->
         <div v-show="activeMenu === 'ai'" class="ai-config-section">
           <Suspense>
@@ -181,14 +131,7 @@
           v-show="activeMenu === 'data-collection-api'"
           class="data-collection-api-section"
         >
-          <Suspense>
-            <template #default>
-              <DataCollectionAPIConfig ref="apiConfigRef" />
-            </template>
-            <template #fallback>
-              <el-skeleton :rows="8" animated />
-            </template>
-          </Suspense>
+          <DataCollectionAPIConfig ref="apiConfigRef" />
         </div>
 
         <!-- 系统信息 -->
@@ -203,7 +146,9 @@
           </Suspense>
         </div>
       </el-col>
-    </el-row>
+        </el-row>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -219,22 +164,39 @@
  * <Settings />
  */
 
-import { ref, onMounted, nextTick, defineAsyncComponent } from "vue";
+import { ref, computed, onMounted, nextTick, defineAsyncComponent, watch } from "vue";
+import { useRoute } from "vue-router";
 import { Setting, Check, Connection, Menu } from "@element-plus/icons-vue";
 import { useSettingsData } from "./composables/useSettingsData";
-// Lazy load heavy configuration components
-const AIModelManager = defineAsyncComponent(
-  () => import("@/components/AIModelManager.vue"),
-);
-const PlatformConfig = defineAsyncComponent(
-  () => import("./components/PlatformConfig.vue"),
-);
-const DataCollectionAPIConfig = defineAsyncComponent(
-  () => import("./components/DataCollectionAPIConfig.vue"),
-);
-const SystemConfig = defineAsyncComponent(
-  () => import("./components/SystemConfig.vue"),
-);
+import PageHeader from "@/components/PageHeader.vue";
+
+// 路由
+const route = useRoute();
+
+// Lazy load all heavy configuration components with prefetch hints
+const DataCollectionAPIConfig = defineAsyncComponent({
+  loader: () => import("./components/DataCollectionAPIConfig.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
+const AIModelManager = defineAsyncComponent({
+  loader: () => import("@/components/AIModelManager.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
+const PlatformConfig = defineAsyncComponent({
+  loader: () => import("./components/PlatformConfig.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
+const SystemConfig = defineAsyncComponent({
+  loader: () => import("./components/SystemConfig.vue"),
+  delay: 200,
+  timeout: 10000,
+});
 
 // 使用composable管理数据
 const { overviewData, loadOverviewData } = useSettingsData();
@@ -242,6 +204,28 @@ const { overviewData, loadOverviewData } = useSettingsData();
 // 响应式数据
 const activeMenu = ref("ai");
 const apiConfigRef = ref(null);
+
+// PageHeader 统计数据 - Requirements 3.3
+const headerStats = computed(() => [
+  {
+    value: overviewData.ai_models.enabled,
+    label: 'AI模型',
+    icon: Setting,
+    type: 'primary'
+  },
+  {
+    value: overviewData.platforms.enabled,
+    label: '已启用',
+    icon: Check,
+    type: 'success'
+  },
+  {
+    value: overviewData.platforms.configured,
+    label: '平台配置',
+    icon: Connection,
+    type: 'info'
+  }
+]);
 
 /**
  * 处理菜单选择
@@ -259,182 +243,106 @@ const handleMenuSelect = async (key) => {
   }
 };
 
+// 处理路由查询参数
+const handleRouteQuery = async () => {
+  const { tab, section } = route.query;
+  
+  // 处理 tab 参数 - 映射到菜单项
+  if (tab) {
+    const tabMenuMap = {
+      'ai': 'ai',
+      'ai-config': 'ai',
+      'platforms': 'platforms',
+      'platform-config': 'platforms',
+      'api-config': 'data-collection-api',
+      'data-collection-api': 'data-collection-api',
+      'system': 'system'
+    };
+    const menuKey = tabMenuMap[tab] || tab;
+    if (['ai', 'platforms', 'data-collection-api', 'system'].includes(menuKey)) {
+      activeMenu.value = menuKey;
+    }
+  }
+  
+  // 处理 section 参数 - 滚动到特定配置区域
+  if (section && activeMenu.value === 'data-collection-api') {
+    await nextTick();
+    // 等待组件加载完成
+    setTimeout(() => {
+      if (apiConfigRef.value && apiConfigRef.value.scrollToSection) {
+        apiConfigRef.value.scrollToSection(section);
+      }
+    }, 300);
+  }
+};
+
+// 监听路由变化
+watch(
+  () => route.query,
+  () => {
+    handleRouteQuery();
+  },
+  { immediate: false }
+);
+
 // 生命周期
 onMounted(() => {
   loadOverviewData();
+  handleRouteQuery();
 });
 </script>
 
 <style scoped>
+/**
+ * Settings Page Styles
+ * 使用统一页面布局系统 - Requirements 3.1, 3.2, 6.3
+ * 
+ * 布局结构:
+ * .settings.page-background
+ * └── .settings-container (统一容器)
+ *     └── .main-content-area (flex + gap 布局)
+ *         ├── PageHeader
+ *         └── el-row (两列布局)
+ *             ├── 左侧菜单
+ *             └── 右侧内容
+ * 
+ * 页面头部样式由 PageHeader 组件和统一 CSS 文件提供
+ * 容器样式由 unified-page-layout.css 提供
+ */
+
 .settings {
-  padding: 20px;
+  /* 页面根容器 - 背景由 page-background.css 统一管理 */
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
   min-height: 100vh;
-}
-
-/* 页面标题样式 */
-.page-header {
   position: relative;
-  overflow: hidden;
-  margin-bottom: 24px;
+
+  * {
+    box-sizing: border-box;
+  }
+
+  > * {
+    position: relative;
+    z-index: 1;
+  }
 }
 
-.page-header-compact {
-  border-radius: 16px;
+/* 统一容器样式 - Requirements 1.1, 1.2, 6.3 */
+/* 容器样式由 unified-page-layout.css 提供 */
+/* .settings-container 和 .main-content-area 使用统一的 CSS 变量 */
+
+/* 内容区域间距 - 与 Dashboard 保持一致 */
+.settings .main-content-area {
+  gap: var(--section-gap, 8px);
 }
 
-.header-background {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-}
+/* PageHeader 样式由 unified-section-spacing.css 统一管理 */
 
-.header-gradient {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  opacity: 0.9;
-}
-
-.header-pattern {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image:
-    radial-gradient(
-      circle at 20% 50%,
-      rgba(255, 255, 255, 0.1) 0%,
-      transparent 50%
-    ),
-    radial-gradient(
-      circle at 80% 80%,
-      rgba(255, 255, 255, 0.1) 0%,
-      transparent 50%
-    );
-}
-
-.header-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 32px;
-}
-
-.header-content-compact {
-  padding: 24px 32px;
-}
-
-.title-section {
-  flex: 1;
-  min-width: 0;
-}
-
-.page-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: white;
-  margin: 0 0 8px 0;
-  font-weight: 700;
-}
-
-.header-title-compact {
-  font-size: 28px;
-}
-
-.title-icon {
-  font-size: 32px;
-}
-
-.title-icon-compact {
-  font-size: 28px;
-}
-
-.page-description {
-  color: rgba(255, 255, 255, 0.9);
-  margin: 0;
-  font-size: 14px;
-}
-
-.header-subtitle-compact {
-  font-size: 14px;
-}
-
-.header-stats {
-  display: flex;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.header-stats-compact {
-  gap: 12px;
-}
-
-.stat-card {
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(10px);
-  border-radius: 12px;
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 120px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.stat-card-compact {
-  padding: 12px 16px;
-  min-width: 100px;
-}
-
-.stat-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  color: white;
-}
-
-.stat-icon.primary {
-  background: linear-gradient(135deg, #667eea, #764ba2);
-}
-
-.stat-icon.success {
-  background: linear-gradient(135deg, #52c41a, #389e0d);
-}
-
-.stat-icon.info {
-  background: linear-gradient(135deg, #1890ff, #096dd9);
-}
-
-.stat-content {
-  flex: 1;
-}
-
-.stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: white;
-  line-height: 1;
-  margin-bottom: 4px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-  line-height: 1;
+/* 深色主题文字颜色 */
+.dark .settings {
+  color: #e2e8f0;
 }
 
 /* 菜单卡片样式 */
@@ -511,17 +419,33 @@ onMounted(() => {
 
 .menu-badge-corner {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  background: #ff4d4f;
+  top: -6px;
+  right: -6px;
+  background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
   color: white;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 10px;
-  min-width: 18px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  border-radius: 50%;
   text-align: center;
-  box-shadow: 0 2px 4px rgba(255, 77, 79, 0.3);
+  box-shadow: 0 2px 8px rgba(238, 90, 90, 0.4);
+  border: 2px solid white;
+  animation: badge-pulse 2s ease-in-out infinite;
+  z-index: 10;
+}
+
+@keyframes badge-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 2px 8px rgba(238, 90, 90, 0.4);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 3px 12px rgba(238, 90, 90, 0.6);
+  }
 }
 
 .menu-item-text {
@@ -529,18 +453,20 @@ onMounted(() => {
   min-width: 0;
 }
 
-.menu-item-text .menu-title {
+.menu-item-text .menu-item-title {
   display: block;
   font-size: 14px;
   font-weight: 600;
   color: #2c3e50;
   margin-bottom: 2px;
+  line-height: 1.4;
 }
 
-.menu-item-text .menu-desc {
+.menu-item-text .menu-item-desc {
   display: block;
   font-size: 12px;
   color: #7f8c8d;
+  line-height: 1.3;
 }
 
 /* 内容区域样式 */
@@ -559,6 +485,118 @@ onMounted(() => {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ==================== 响应式布局 - 需求 8.3, 8.4 ==================== */
+
+/* 布局过渡动画 - 需求 8.4 */
+.settings-layout-row,
+.settings-layout-row .el-col {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 小屏幕（<768px）单列布局 */
+@media (max-width: 767px) {
+  .settings-layout-row {
+    flex-direction: column !important;
+  }
+  
+  .settings-layout-row > .el-col {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  
+  /* 菜单卡片响应式 */
+  .menu-card {
+    margin-bottom: 16px;
+  }
+  
+  .menu-header {
+    font-size: 14px;
+  }
+  
+  .menu-icon {
+    font-size: 16px;
+  }
+  
+  .menu-item-content {
+    gap: 10px;
+  }
+  
+  .menu-item-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  
+  .menu-item-text .menu-item-title {
+    font-size: 13px;
+  }
+  
+  .menu-item-text .menu-item-desc {
+    font-size: 11px;
+  }
+  
+  .menu-badge-corner {
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+    font-size: 10px;
+    top: -4px;
+    right: -4px;
+  }
+  
+  /* 内容区域响应式 */
+  .ai-config-section,
+  .platform-config-section,
+  .data-collection-api-section,
+  .system-config-section {
+    padding: 0;
+  }
+}
+
+/* 平板屏幕（768px - 1024px）优化 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .menu-item-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+  
+  .menu-item-text .menu-item-title {
+    font-size: 13px;
+  }
+  
+  .menu-item-text .menu-item-desc {
+    font-size: 11px;
+  }
+}
+
+/* 大屏幕（>1200px）优化 */
+@media (min-width: 1200px) {
+  .menu-item-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+  }
+  
+  .menu-item-text .menu-item-title {
+    font-size: 15px;
+  }
+  
+  .menu-item-text .menu-item-desc {
+    font-size: 13px;
+  }
+}
+
+/* 减少动画偏好支持 */
+@media (prefers-reduced-motion: reduce) {
+  .settings-layout-row,
+  .settings-layout-row * {
+    transition: none !important;
+    animation: none !important;
   }
 }
 </style>

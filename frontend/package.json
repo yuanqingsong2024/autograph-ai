@@ -4,7 +4,7 @@
   "description": "Autograph.ai 智能内容生成与发布系统 - 前端应用",
   "private": true,
   "scripts": {
-    "dev": "vite",
+    "dev": "cross-env VITE_CJS_IGNORE_WARNING=true vite",
     "build": "vite build",
     "build:optimize": "node scripts/build-optimize.js",
     "build:analyze": "ANALYZE=true vite build",
@@ -78,6 +78,7 @@
     "electron-builder": "^24.9.1",
     "eslint": "^8.49.0",
     "eslint-plugin-vue": "^9.17.0",
+    "fast-check": "^4.4.0",
     "jsdom": "^23.0.1",
     "playwright": "^1.40.1",
     "postcss-nesting": "^13.0.2",

@@ -1,0 +1,467 @@
+/**
+ * Unified Page Layout System
+ * 统一页面布局系统
+ * 
+ * 为所有页面提供一致的布局结构、间距和容器样式
+ * 以AI生成页为参考标准，统一所有页面的布局
+ * 
+ * 设计目标：
+ * 1. 统一布局结构：所有页面采用一致的容器结构和层级关系
+ * 2. 最大化内容宽度：移除max-width限制，减少边距，让内容区域填满可用空间
+ * 3. 紧凑间距：使用12px作为标准间距，减少视觉空白
+ * 4. 消除重复：使用共享CSS变量和组件，避免样式重复定义
+ * 5. 响应式支持：根据屏幕尺寸动态调整边距
+ * 
+ * Requirements: 1.1, 1.2, 1.3, 1.4
+ */
+
+/* ==================== CSS 变量定义 ==================== */
+:root {
+  /* 页面布局核心变量 - 以AI生成页面为参考标准 */
+  --page-top-spacing: 4px;
+  --page-side-spacing: 8px;
+  --section-gap: 8px;
+  --section-gap-compact: 8px;
+  
+  /* 响应式边距变量 - 减少边距增加内容宽度 */
+  --page-spacing-xl: 12px;    /* >1920px */
+  --page-spacing-lg: 10px;    /* 1200-1920px */
+  --page-spacing-md: 8px;     /* 768-1200px */
+  --page-spacing-sm: 6px;     /* <768px */
+  
+  /* 页面头部变量 */
+  --header-compact-padding-y: 14px;
+  --header-compact-padding-x: 16px;
+  --header-compact-padding: var(--header-compact-padding-y) var(--header-compact-padding-x);
+  --header-title-size: 22px;
+  --header-subtitle-size: 14px;
+  --header-stat-card-gap: 12px;
+  --header-stat-card-padding: 14px 18px;
+  --header-stat-icon-size: 36px;
+  --header-stat-value-size: 18px;
+  --header-stat-label-size: 12px;
+  
+  /* 容器变量 */
+  --page-container-max-width: none;
+  --page-container-padding: var(--page-top-spacing) var(--page-side-spacing); /* 统一使用 page-side-spacing 作为左右边距 */
+  
+  /* 主内容区域变量 */
+  --main-content-gap: var(--section-gap);
+  --main-content-direction: column;
+}
+
+/* ==================== 响应式边距调整 ==================== */
+
+/* 超大屏幕 (>1920px) */
+@media (min-width: 1920px) {
+  :root {
+    --page-side-spacing: var(--page-spacing-xl);
+  }
+}
+
+/* 桌面 (1200px-1919px) */
+@media (min-width: 1200px) and (max-width: 1919px) {
+  :root {
+    --page-side-spacing: var(--page-spacing-lg);
+  }
+}
+
+/* 平板 (768px-1199px) */
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root {
+    --page-side-spacing: var(--page-spacing-md);
+  }
+}
+
+/* 移动端 (<768px) */
+@media (max-width: 767px) {
+  :root {
+    --page-side-spacing: var(--page-spacing-sm);
+    --section-gap: var(--page-spacing-sm);
+    --section-gap-compact: var(--page-spacing-sm);
+  }
+}
+
+/* 超小屏幕 (<480px) */
+@media (max-width: 479px) {
+  :root {
+    --page-side-spacing: var(--page-spacing-sm);
+    --section-gap: var(--page-spacing-sm);
+    --header-compact-padding-y: 12px;
+    --header-compact-padding-x: 12px;
+  }
+}
+
+/* ==================== 通用页面容器样式 ==================== */
+
+/* 所有页面容器的统一样式 - 与数据采集页保持一致的左右边距 */
+.dashboard-container,
+.publishing-container,
+.settings-container,
+.data-collection-container,
+.ai-generation-container,
+.user-profile-container,
+.creation-center-container,
+.content-library-container {
+  width: 100%;
+  max-width: var(--page-container-max-width, none);
+  padding: var(--page-container-padding, var(--page-top-spacing) var(--page-side-spacing)); /* 统一左右边距 */
+  box-sizing: border-box;
+}
+
+/* ==================== 主内容区域样式 ==================== */
+
+/* 统一的主内容区域布局 */
+.main-content-area {
+  display: flex;
+  flex-direction: var(--main-content-direction, column);
+  gap: var(--main-content-gap, var(--section-gap));
+  width: 100%;
+}
+
+/* 紧凑型主内容区域 */
+.main-content-area-compact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap-compact, 12px);
+  width: 100%;
+}
+
+/* ==================== 页面根容器样式 ==================== */
+
+/* 确保页面根容器正确设置 */
+.dashboard.page-background,
+.publishing.page-background,
+.settings.page-background,
+.data-collection.page-background,
+.ai-generation.page-background,
+.user-profile.page-background,
+.user-profile-page.page-background,
+.creation-center.page-background,
+.content-library.page-background {
+  min-height: 100vh;
+  position: relative;
+}
+
+/* ==================== 区块间距工具类 ==================== */
+
+/* 标准区块间距 */
+.section-spacing {
+  margin-bottom: var(--section-gap, 12px);
+}
+
+.section-spacing:last-child {
+  margin-bottom: 0;
+}
+
+/* 紧凑区块间距 */
+.section-spacing-compact {
+  margin-bottom: var(--section-gap-compact, 12px);
+}
+
+.section-spacing-compact:last-child {
+  margin-bottom: 0;
+}
+
+/* 使用gap的区块容器 */
+.section-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap, 12px);
+}
+
+.section-container-compact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap-compact, 12px);
+}
+
+/* ==================== 内容区域宽度控制 ==================== */
+
+/* 全宽内容区域（无max-width限制） */
+.content-full-width {
+  width: 100%;
+  max-width: none;
+}
+
+/* 受限宽度内容区域（保留旧版兼容） */
+.content-constrained {
+  width: 100%;
+  max-width: 1400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ==================== 页面头部区域样式 ==================== */
+
+/* 页面头部容器 */
+.page-header-section {
+  width: 100%;
+  margin-bottom: var(--section-gap, 12px);
+}
+
+.page-header-section:last-child {
+  margin-bottom: 0;
+}
+
+/* ==================== 功能组件区域样式 ==================== */
+
+/* 功能组件容器 */
+.feature-section {
+  width: 100%;
+}
+
+/* 多列功能区域 */
+.feature-section-grid {
+  display: grid;
+  gap: var(--section-gap, 12px);
+}
+
+/* 两列布局 */
+.feature-section-grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* 三列布局 */
+.feature-section-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* 响应式网格 */
+@media (max-width: 1199px) {
+  .feature-section-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .feature-section-grid-2,
+  .feature-section-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 深色主题支持 ==================== */
+
+html.dark,
+.dark,
+[data-theme="dark"] {
+  /* 深色主题下保持与浅色主题相同的布局变量 */
+  --page-top-spacing: 4px;
+  --section-gap: 8px;
+  --section-gap-compact: 8px;
+}
+
+/* ==================== 无障碍支持 ==================== */
+
+/* 减少动画偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .main-content-area,
+  .main-content-area-compact,
+  .section-container,
+  .section-container-compact {
+    transition: none !important;
+  }
+}
+
+/* 高对比度模式 */
+@media (prefers-contrast: high) {
+  .dashboard-container,
+  .publishing-container,
+  .settings-container,
+  .data-collection-container,
+  .ai-generation-container,
+  .user-profile-container {
+    border: 2px solid currentColor;
+  }
+}
+
+/* ==================== 打印样式 ==================== */
+
+@media print {
+  .dashboard-container,
+  .publishing-container,
+  .settings-container,
+  .data-collection-container,
+  .ai-generation-container,
+  .user-profile-container {
+    padding: 0;
+    max-width: 100%;
+  }
+  
+  .main-content-area,
+  .main-content-area-compact {
+    gap: 8px;
+  }
+}
+
+/* ==================== 浮动工具栏样式 ==================== */
+/**
+ * 统一浮动工具栏样式
+ * 类似Google Sheets侧边栏设计
+ * 
+ * Requirements: 4.1, 4.2, 4.3
+ */
+
+/* 浮动工具栏CSS变量 */
+:root {
+  /* 工具栏尺寸 */
+  --floating-toolbar-button-size: 48px;
+  --floating-toolbar-button-size-mobile: 40px;
+  --floating-toolbar-icon-size: 20px;
+  --floating-toolbar-icon-size-mobile: 18px;
+  --floating-toolbar-padding: 8px;
+  --floating-toolbar-padding-mobile: 6px;
+  --floating-toolbar-gap: 4px;
+  
+  /* 工具栏颜色 - 浅色主题（玻璃质感） */
+  --floating-toolbar-bg: rgba(255, 255, 255, 0.35);
+  --floating-toolbar-border-color: rgba(229, 231, 235, 0.2);
+  --floating-toolbar-shadow: -4px 0 20px rgba(0, 0, 0, 0.06);
+  --floating-toolbar-shadow-hover: 0 8px 30px rgba(0, 0, 0, 0.1);
+  --floating-toolbar-button-color: #6b7280;
+  --floating-toolbar-button-hover-bg: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --floating-toolbar-button-hover-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  
+  /* 工具栏位置 */
+  --floating-toolbar-right: 0;
+  --floating-toolbar-top: 50%;
+  --floating-toolbar-z-index: 999;
+  --floating-toolbar-border-radius: 50px 0 0 50px;
+  --floating-toolbar-border-radius-mobile: 40px 0 0 40px;
+}
+
+/* 深色主题工具栏变量 */
+html.dark,
+.dark,
+[data-theme="dark"] {
+  --floating-toolbar-bg: #1f2937;
+  --floating-toolbar-border-color: #374151;
+  --floating-toolbar-shadow: -4px 0 20px rgba(0, 0, 0, 0.4);
+  --floating-toolbar-shadow-hover: 0 8px 30px rgba(0, 0, 0, 0.5);
+  --floating-toolbar-button-color: #9ca3af;
+  --floating-toolbar-button-hover-bg: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
+  --floating-toolbar-button-hover-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+}
+
+/* 浮动工具栏基础样式 */
+.floating-toolbar {
+  position: fixed !important;
+  right: var(--floating-toolbar-right);
+  top: var(--floating-toolbar-top);
+  transform: translateY(-50%);
+  background: var(--floating-toolbar-bg);
+  border-radius: var(--floating-toolbar-border-radius);
+  padding: var(--floating-toolbar-padding);
+  box-shadow: var(--floating-toolbar-shadow);
+  z-index: var(--floating-toolbar-z-index);
+  display: flex;
+  flex-direction: column;
+  gap: var(--floating-toolbar-gap);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid var(--floating-toolbar-border-color);
+  border-right: none;
+  pointer-events: auto;
+  /* 玻璃质感效果 */
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+}
+
+/* 工具栏悬停效果 */
+.floating-toolbar:hover {
+  box-shadow: var(--floating-toolbar-shadow-hover);
+}
+
+/* 工具栏按钮样式 */
+.floating-toolbar .toolbar-button {
+  width: var(--floating-toolbar-button-size);
+  height: var(--floating-toolbar-button-size);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  color: var(--floating-toolbar-button-color);
+  background: transparent;
+  position: relative;
+}
+
+/* 工具栏按钮图标 */
+.floating-toolbar .toolbar-button .el-icon {
+  font-size: var(--floating-toolbar-icon-size);
+  transition: all 0.3s ease;
+}
+
+/* 工具栏按钮悬停效果 */
+.floating-toolbar .toolbar-button:hover {
+  background: var(--floating-toolbar-button-hover-bg);
+  color: white;
+  transform: scale(1.1);
+  box-shadow: var(--floating-toolbar-button-hover-shadow);
+}
+
+/* 工具栏按钮悬停时图标放大 */
+.floating-toolbar .toolbar-button:hover .el-icon {
+  transform: scale(1.1);
+}
+
+/* 工具栏按钮点击效果 */
+.floating-toolbar .toolbar-button:active {
+  transform: scale(0.95);
+}
+
+/* 移动端浮动工具栏适配 */
+@media (max-width: 768px) {
+  .floating-toolbar {
+    right: var(--floating-toolbar-right);
+    padding: var(--floating-toolbar-padding-mobile);
+    border-radius: var(--floating-toolbar-border-radius-mobile);
+  }
+
+  .floating-toolbar .toolbar-button {
+    width: var(--floating-toolbar-button-size-mobile);
+    height: var(--floating-toolbar-button-size-mobile);
+  }
+
+  .floating-toolbar .toolbar-button .el-icon {
+    font-size: var(--floating-toolbar-icon-size-mobile);
+  }
+}
+
+/* ==================== CSS变量回退值 ==================== */
+
+/* 确保在变量未定义时仍能正常显示 */
+@supports not (--css: variables) {
+  .dashboard-container,
+  .publishing-container,
+  .settings-container,
+  .data-collection-container,
+  .ai-generation-container,
+  .user-profile-container {
+    padding: 8px 12px; /* 上下8px，左右12px */
+  }
+  
+  .main-content-area,
+  .main-content-area-compact {
+    gap: 12px;
+  }
+  
+  /* 浮动工具栏回退样式 */
+  .floating-toolbar {
+    position: fixed !important;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    background: white;
+    border-radius: 50px 0 0 50px;
+    padding: 8px;
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.15);
+    z-index: 999;
+  }
+  
+  .floating-toolbar .toolbar-button {
+    width: 48px;
+    height: 48px;
+  }
+}

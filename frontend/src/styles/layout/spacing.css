@@ -1,0 +1,295 @@
+/**
+ * 间距工具类 - Spacing Utilities
+ * 提供统一的间距工具类,基于8px间距系统
+ * 
+ * 使用方式:
+ * <div class="l-p-4">...</div>  <!-- padding: 1rem -->
+ * <div class="l-m-4">...</div>  <!-- margin: 1rem -->
+ * <div class="l-mt-2">...</div> <!-- margin-top: 0.5rem -->
+ */
+
+/* ==================== Padding 工具类 ==================== */
+/* 全方向 padding */
+.l-p-0 { padding: 0; }
+.l-p-1 { padding: var(--space-1, 0.25rem); }
+.l-p-2 { padding: var(--space-2, 0.5rem); }
+.l-p-3 { padding: var(--space-3, 0.75rem); }
+.l-p-4 { padding: var(--space-4, 1rem); }
+.l-p-5 { padding: var(--space-5, 1.25rem); }
+.l-p-6 { padding: var(--space-6, 1.5rem); }
+.l-p-8 { padding: var(--space-8, 2rem); }
+.l-p-10 { padding: var(--space-10, 2.5rem); }
+.l-p-12 { padding: var(--space-12, 3rem); }
+.l-p-16 { padding: var(--space-16, 4rem); }
+.l-p-20 { padding: var(--space-20, 5rem); }
+.l-p-24 { padding: var(--space-24, 6rem); }
+
+/* 水平 padding */
+.l-px-0 { padding-left: 0; padding-right: 0; }
+.l-px-1 { padding-left: var(--space-1, 0.25rem); padding-right: var(--space-1, 0.25rem); }
+.l-px-2 { padding-left: var(--space-2, 0.5rem); padding-right: var(--space-2, 0.5rem); }
+.l-px-3 { padding-left: var(--space-3, 0.75rem); padding-right: var(--space-3, 0.75rem); }
+.l-px-4 { padding-left: var(--space-4, 1rem); padding-right: var(--space-4, 1rem); }
+.l-px-5 { padding-left: var(--space-5, 1.25rem); padding-right: var(--space-5, 1.25rem); }
+.l-px-6 { padding-left: var(--space-6, 1.5rem); padding-right: var(--space-6, 1.5rem); }
+.l-px-8 { padding-left: var(--space-8, 2rem); padding-right: var(--space-8, 2rem); }
+
+/* 垂直 padding */
+.l-py-0 { padding-top: 0; padding-bottom: 0; }
+.l-py-1 { padding-top: var(--space-1, 0.25rem); padding-bottom: var(--space-1, 0.25rem); }
+.l-py-2 { padding-top: var(--space-2, 0.5rem); padding-bottom: var(--space-2, 0.5rem); }
+.l-py-3 { padding-top: var(--space-3, 0.75rem); padding-bottom: var(--space-3, 0.75rem); }
+.l-py-4 { padding-top: var(--space-4, 1rem); padding-bottom: var(--space-4, 1rem); }
+.l-py-5 { padding-top: var(--space-5, 1.25rem); padding-bottom: var(--space-5, 1.25rem); }
+.l-py-6 { padding-top: var(--space-6, 1.5rem); padding-bottom: var(--space-6, 1.5rem); }
+.l-py-8 { padding-top: var(--space-8, 2rem); padding-bottom: var(--space-8, 2rem); }
+
+/* 单方向 padding */
+.l-pt-0 { padding-top: 0; }
+.l-pt-1 { padding-top: var(--space-1, 0.25rem); }
+.l-pt-2 { padding-top: var(--space-2, 0.5rem); }
+.l-pt-3 { padding-top: var(--space-3, 0.75rem); }
+.l-pt-4 { padding-top: var(--space-4, 1rem); }
+.l-pt-5 { padding-top: var(--space-5, 1.25rem); }
+.l-pt-6 { padding-top: var(--space-6, 1.5rem); }
+.l-pt-8 { padding-top: var(--space-8, 2rem); }
+
+.l-pr-0 { padding-right: 0; }
+.l-pr-1 { padding-right: var(--space-1, 0.25rem); }
+.l-pr-2 { padding-right: var(--space-2, 0.5rem); }
+.l-pr-3 { padding-right: var(--space-3, 0.75rem); }
+.l-pr-4 { padding-right: var(--space-4, 1rem); }
+.l-pr-5 { padding-right: var(--space-5, 1.25rem); }
+.l-pr-6 { padding-right: var(--space-6, 1.5rem); }
+.l-pr-8 { padding-right: var(--space-8, 2rem); }
+
+.l-pb-0 { padding-bottom: 0; }
+.l-pb-1 { padding-bottom: var(--space-1, 0.25rem); }
+.l-pb-2 { padding-bottom: var(--space-2, 0.5rem); }
+.l-pb-3 { padding-bottom: var(--space-3, 0.75rem); }
+.l-pb-4 { padding-bottom: var(--space-4, 1rem); }
+.l-pb-5 { padding-bottom: var(--space-5, 1.25rem); }
+.l-pb-6 { padding-bottom: var(--space-6, 1.5rem); }
+.l-pb-8 { padding-bottom: var(--space-8, 2rem); }
+
+.l-pl-0 { padding-left: 0; }
+.l-pl-1 { padding-left: var(--space-1, 0.25rem); }
+.l-pl-2 { padding-left: var(--space-2, 0.5rem); }
+.l-pl-3 { padding-left: var(--space-3, 0.75rem); }
+.l-pl-4 { padding-left: var(--space-4, 1rem); }
+.l-pl-5 { padding-left: var(--space-5, 1.25rem); }
+.l-pl-6 { padding-left: var(--space-6, 1.5rem); }
+.l-pl-8 { padding-left: var(--space-8, 2rem); }
+
+/* ==================== Margin 工具类 ==================== */
+/* 全方向 margin */
+.l-m-0 { margin: 0; }
+.l-m-1 { margin: var(--space-1, 0.25rem); }
+.l-m-2 { margin: var(--space-2, 0.5rem); }
+.l-m-3 { margin: var(--space-3, 0.75rem); }
+.l-m-4 { margin: var(--space-4, 1rem); }
+.l-m-5 { margin: var(--space-5, 1.25rem); }
+.l-m-6 { margin: var(--space-6, 1.5rem); }
+.l-m-8 { margin: var(--space-8, 2rem); }
+.l-m-10 { margin: var(--space-10, 2.5rem); }
+.l-m-12 { margin: var(--space-12, 3rem); }
+.l-m-16 { margin: var(--space-16, 4rem); }
+.l-m-20 { margin: var(--space-20, 5rem); }
+.l-m-24 { margin: var(--space-24, 6rem); }
+.l-m-auto { margin: auto; }
+
+/* 水平 margin */
+.l-mx-0 { margin-left: 0; margin-right: 0; }
+.l-mx-1 { margin-left: var(--space-1, 0.25rem); margin-right: var(--space-1, 0.25rem); }
+.l-mx-2 { margin-left: var(--space-2, 0.5rem); margin-right: var(--space-2, 0.5rem); }
+.l-mx-3 { margin-left: var(--space-3, 0.75rem); margin-right: var(--space-3, 0.75rem); }
+.l-mx-4 { margin-left: var(--space-4, 1rem); margin-right: var(--space-4, 1rem); }
+.l-mx-5 { margin-left: var(--space-5, 1.25rem); margin-right: var(--space-5, 1.25rem); }
+.l-mx-6 { margin-left: var(--space-6, 1.5rem); margin-right: var(--space-6, 1.5rem); }
+.l-mx-8 { margin-left: var(--space-8, 2rem); margin-right: var(--space-8, 2rem); }
+.l-mx-auto { margin-left: auto; margin-right: auto; }
+
+/* 垂直 margin */
+.l-my-0 { margin-top: 0; margin-bottom: 0; }
+.l-my-1 { margin-top: var(--space-1, 0.25rem); margin-bottom: var(--space-1, 0.25rem); }
+.l-my-2 { margin-top: var(--space-2, 0.5rem); margin-bottom: var(--space-2, 0.5rem); }
+.l-my-3 { margin-top: var(--space-3, 0.75rem); margin-bottom: var(--space-3, 0.75rem); }
+.l-my-4 { margin-top: var(--space-4, 1rem); margin-bottom: var(--space-4, 1rem); }
+.l-my-5 { margin-top: var(--space-5, 1.25rem); margin-bottom: var(--space-5, 1.25rem); }
+.l-my-6 { margin-top: var(--space-6, 1.5rem); margin-bottom: var(--space-6, 1.5rem); }
+.l-my-8 { margin-top: var(--space-8, 2rem); margin-bottom: var(--space-8, 2rem); }
+.l-my-auto { margin-top: auto; margin-bottom: auto; }
+
+/* 单方向 margin */
+.l-mt-0 { margin-top: 0; }
+.l-mt-1 { margin-top: var(--space-1, 0.25rem); }
+.l-mt-2 { margin-top: var(--space-2, 0.5rem); }
+.l-mt-3 { margin-top: var(--space-3, 0.75rem); }
+.l-mt-4 { margin-top: var(--space-4, 1rem); }
+.l-mt-5 { margin-top: var(--space-5, 1.25rem); }
+.l-mt-6 { margin-top: var(--space-6, 1.5rem); }
+.l-mt-8 { margin-top: var(--space-8, 2rem); }
+.l-mt-auto { margin-top: auto; }
+
+.l-mr-0 { margin-right: 0; }
+.l-mr-1 { margin-right: var(--space-1, 0.25rem); }
+.l-mr-2 { margin-right: var(--space-2, 0.5rem); }
+.l-mr-3 { margin-right: var(--space-3, 0.75rem); }
+.l-mr-4 { margin-right: var(--space-4, 1rem); }
+.l-mr-5 { margin-right: var(--space-5, 1.25rem); }
+.l-mr-6 { margin-right: var(--space-6, 1.5rem); }
+.l-mr-8 { margin-right: var(--space-8, 2rem); }
+.l-mr-auto { margin-right: auto; }
+
+.l-mb-0 { margin-bottom: 0; }
+.l-mb-1 { margin-bottom: var(--space-1, 0.25rem); }
+.l-mb-2 { margin-bottom: var(--space-2, 0.5rem); }
+.l-mb-3 { margin-bottom: var(--space-3, 0.75rem); }
+.l-mb-4 { margin-bottom: var(--space-4, 1rem); }
+.l-mb-5 { margin-bottom: var(--space-5, 1.25rem); }
+.l-mb-6 { margin-bottom: var(--space-6, 1.5rem); }
+.l-mb-8 { margin-bottom: var(--space-8, 2rem); }
+.l-mb-auto { margin-bottom: auto; }
+
+.l-ml-0 { margin-left: 0; }
+.l-ml-1 { margin-left: var(--space-1, 0.25rem); }
+.l-ml-2 { margin-left: var(--space-2, 0.5rem); }
+.l-ml-3 { margin-left: var(--space-3, 0.75rem); }
+.l-ml-4 { margin-left: var(--space-4, 1rem); }
+.l-ml-5 { margin-left: var(--space-5, 1.25rem); }
+.l-ml-6 { margin-left: var(--space-6, 1.5rem); }
+.l-ml-8 { margin-left: var(--space-8, 2rem); }
+.l-ml-auto { margin-left: auto; }
+
+/* ==================== Gap 工具类 ==================== */
+.l-gap-0 { gap: 0; }
+.l-gap-1 { gap: var(--space-1, 0.25rem); }
+.l-gap-2 { gap: var(--space-2, 0.5rem); }
+.l-gap-3 { gap: var(--space-3, 0.75rem); }
+.l-gap-4 { gap: var(--space-4, 1rem); }
+.l-gap-5 { gap: var(--space-5, 1.25rem); }
+.l-gap-6 { gap: var(--space-6, 1.5rem); }
+.l-gap-8 { gap: var(--space-8, 2rem); }
+.l-gap-10 { gap: var(--space-10, 2.5rem); }
+.l-gap-12 { gap: var(--space-12, 3rem); }
+
+/* 水平 gap */
+.l-gap-x-0 { column-gap: 0; }
+.l-gap-x-1 { column-gap: var(--space-1, 0.25rem); }
+.l-gap-x-2 { column-gap: var(--space-2, 0.5rem); }
+.l-gap-x-3 { column-gap: var(--space-3, 0.75rem); }
+.l-gap-x-4 { column-gap: var(--space-4, 1rem); }
+.l-gap-x-5 { column-gap: var(--space-5, 1.25rem); }
+.l-gap-x-6 { column-gap: var(--space-6, 1.5rem); }
+.l-gap-x-8 { column-gap: var(--space-8, 2rem); }
+
+/* 垂直 gap */
+.l-gap-y-0 { row-gap: 0; }
+.l-gap-y-1 { row-gap: var(--space-1, 0.25rem); }
+.l-gap-y-2 { row-gap: var(--space-2, 0.5rem); }
+.l-gap-y-3 { row-gap: var(--space-3, 0.75rem); }
+.l-gap-y-4 { row-gap: var(--space-4, 1rem); }
+.l-gap-y-5 { row-gap: var(--space-5, 1.25rem); }
+.l-gap-y-6 { row-gap: var(--space-6, 1.5rem); }
+.l-gap-y-8 { row-gap: var(--space-8, 2rem); }
+
+/* ==================== 语义化间距工具类 ==================== */
+/* 使用统一的间距变量 */
+.l-spacing-card {
+  margin-bottom: var(--spacing-card-gap, 10px);
+}
+
+.l-spacing-card:last-child {
+  margin-bottom: 0;
+}
+
+.l-spacing-section {
+  margin-bottom: var(--spacing-section-gap, 12px);
+}
+
+.l-spacing-section:last-child {
+  margin-bottom: 0;
+}
+
+.l-spacing-element {
+  margin-bottom: var(--spacing-element-gap, 12px);
+}
+
+.l-spacing-element:last-child {
+  margin-bottom: 0;
+}
+
+.l-spacing-small {
+  margin-bottom: var(--spacing-element-gap, 12px);
+}
+
+.l-spacing-medium {
+  margin-bottom: var(--spacing-card-gap, 10px);
+}
+
+.l-spacing-large {
+  margin-bottom: var(--spacing-section-gap, 12px);
+}
+
+.l-spacing-xlarge {
+  margin-bottom: calc(var(--spacing-section-gap, 12px) * 1.5);
+}
+
+/* Gap 语义化工具类 */
+.l-gap-card {
+  gap: var(--spacing-card-gap, 10px);
+}
+
+.l-gap-section {
+  gap: var(--spacing-section-gap, 12px);
+}
+
+.l-gap-element {
+  gap: var(--spacing-element-gap, 12px);
+}
+
+/* ==================== 响应式间距 - 移动端 ==================== */
+@media (max-width: 768px) {
+  .l-mobile-p-2 { padding: var(--space-2, 0.5rem); }
+  .l-mobile-p-3 { padding: var(--space-3, 0.75rem); }
+  .l-mobile-p-4 { padding: var(--space-4, 1rem); }
+  
+  .l-mobile-m-2 { margin: var(--space-2, 0.5rem); }
+  .l-mobile-m-3 { margin: var(--space-3, 0.75rem); }
+  .l-mobile-m-4 { margin: var(--space-4, 1rem); }
+  
+  .l-mobile-gap-2 { gap: var(--space-2, 0.5rem); }
+  .l-mobile-gap-3 { gap: var(--space-3, 0.75rem); }
+  .l-mobile-gap-4 { gap: var(--space-4, 1rem); }
+}
+
+/* ==================== 响应式间距 - 平板 ==================== */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .l-tablet-p-4 { padding: var(--space-4, 1rem); }
+  .l-tablet-p-5 { padding: var(--space-5, 1.25rem); }
+  .l-tablet-p-6 { padding: var(--space-6, 1.5rem); }
+  
+  .l-tablet-m-4 { margin: var(--space-4, 1rem); }
+  .l-tablet-m-5 { margin: var(--space-5, 1.25rem); }
+  .l-tablet-m-6 { margin: var(--space-6, 1.5rem); }
+  
+  .l-tablet-gap-4 { gap: var(--space-4, 1rem); }
+  .l-tablet-gap-5 { gap: var(--space-5, 1.25rem); }
+  .l-tablet-gap-6 { gap: var(--space-6, 1.5rem); }
+}
+
+/* ==================== 负边距工具类 ==================== */
+.l--m-1 { margin: calc(-1 * var(--space-1, 0.25rem)); }
+.l--m-2 { margin: calc(-1 * var(--space-2, 0.5rem)); }
+.l--m-3 { margin: calc(-1 * var(--space-3, 0.75rem)); }
+.l--m-4 { margin: calc(-1 * var(--space-4, 1rem)); }
+
+.l--mt-1 { margin-top: calc(-1 * var(--space-1, 0.25rem)); }
+.l--mt-2 { margin-top: calc(-1 * var(--space-2, 0.5rem)); }
+.l--mt-3 { margin-top: calc(-1 * var(--space-3, 0.75rem)); }
+.l--mt-4 { margin-top: calc(-1 * var(--space-4, 1rem)); }
+
+.l--ml-1 { margin-left: calc(-1 * var(--space-1, 0.25rem)); }
+.l--ml-2 { margin-left: calc(-1 * var(--space-2, 0.5rem)); }
+.l--ml-3 { margin-left: calc(-1 * var(--space-3, 0.75rem)); }
+.l--ml-4 { margin-left: calc(-1 * var(--space-4, 1rem)); }

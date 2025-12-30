@@ -1,0 +1,98 @@
+/* 登录页面专用样式 - 完全独立,不受全局样式影响 */
+
+/* ===== 登录页面容器 ===== */
+.login-page-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  position: relative;
+}
+
+/* ===== 表单标题 "开始创作" 强制淡蓝色 ===== */
+.login-page-container h2,
+.login-page-container .form-header h2,
+.login-page-container .login-form-section h2,
+.login-page-container .login-form-section .form-header h2 {
+  font-size: 32px !important;
+  font-weight: 700 !important;
+  margin: 0 0 20px 0 !important;
+  color: #5dade2 !important;
+  letter-spacing: 1px !important;
+}
+
+/* ===== 表单副标题 ===== */
+.login-page-container .form-header p,
+.login-page-container .login-form-section .form-header p {
+  font-size: 15px !important;
+  color: #7f8c8d !important;
+  margin: 0 !important;
+  font-weight: 400 !important;
+}
+
+/* ===== 登录按钮样式 - 白色文字 + 20px字间距 ===== */
+.login-page-container .login-button,
+.login-page-container .login-button span,
+.login-page-container .el-button--primary,
+.login-page-container .el-button--primary span {
+  color: #ffffff !important;
+  letter-spacing: 20px !important;
+}
+
+.login-page-container .login-button:hover,
+.login-page-container .login-button:hover span,
+.login-page-container .el-button--primary:hover,
+.login-page-container .el-button--primary:hover span {
+  color: #ffffff !important;
+  letter-spacing: 20px !important;
+}
+
+.login-page-container .login-button:active,
+.login-page-container .login-button:active span,
+.login-page-container .el-button--primary:active,
+.login-page-container .el-button--primary:active span {
+  color: #ffffff !important;
+  letter-spacing: 20px !important;
+}
+
+/* ===== 品牌区域文字颜色 ===== */
+.login-page-container .brand-section .brand-subtitle {
+  color: #f5f5f5 !important;
+}
+
+.login-page-container .brand-section .brand-description {
+  color: #e8e8e8 !important;
+}
+
+.login-page-container .brand-section .feature-item span {
+  color: #f0f0f0 !important;
+}
+
+/* ===== 覆盖所有全局主题样式 (排除h2) ===== */
+.login-page-container p,
+.login-page-container span,
+.login-page-container div,
+.login-page-container label,
+.login-page-container h1,
+.login-page-container h3,
+.login-page-container h4,
+.login-page-container h5,
+.login-page-container h6 {
+  color: inherit !important;
+}
+
+/* ===== 最高优先级: 强制所有h2标题为淡蓝色 ===== */
+.login-page-container .form-container h2,
+.login-page-container .form-container .form-header h2 {
+  color: #5dade2 !important;
+}
+
+/* ===== form-header 整体区域颜色为青蓝色 ===== */
+.login-page-container .form-header,
+.login-page-container .form-header *,
+.login-page-container .login-form-section .form-header,
+.login-page-container .login-form-section .form-header * {
+  color: #5dade2 !important;
+}

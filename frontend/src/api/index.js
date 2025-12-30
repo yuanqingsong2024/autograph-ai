@@ -1,5 +1,4 @@
 import axios from "axios";
-import { ElMessage, ElMessageBox } from "element-plus";
 import { useUserStore } from "@/stores/user";
 import { useAppStore } from "@/stores/app";
 import router from "@/router";
@@ -205,16 +204,27 @@ const api = {
     // 执行数据采集
     collect: (params) => {
       // 转换前端参数格式为后端期望的格式
+      // keywords 支持字符串或数组格式
+      let keywordsArray = [];
+      if (params.keywords) {
+        if (Array.isArray(params.keywords)) {
+          keywordsArray = params.keywords.filter((k) => k && k.trim());
+        } else if (typeof params.keywords === "string") {
+          keywordsArray = params.keywords
+            .split(/[,，\s]+/)
+            .map((k) => k.trim())
+            .filter((k) => k);
+        }
+      }
+
       const backendParams = {
         platforms: params.platforms || ["weibo"], // 支持多平台
-        keywords: params.keywords
-          ? params.keywords
-              .split(",")
-              .map((k) => k.trim())
-              .filter((k) => k)
-          : [], // 将字符串转为数组
-        max_count: params.max_count || params.count || 20, // 支持max_count和count两种参数名
-        date_range: params.date_range || params.dateRange || null, // 支持两种命名格式
+        keywords: keywordsArray,
+        max_count: params.max_count || params.count || 10, // 默认采集10条
+        date_range: params.date_range || params.dateRange || null,
+        source_type: params.source_type || "auto", // 采集方式：api/crawler/ai/auto
+        use_ai_optimization: params.use_ai_optimization || false,
+        strategy: params.strategy || "auto",
       };
       console.log("API层接收参数:", params);
       console.log("API层转换后参数:", backendParams);
@@ -242,6 +252,31 @@ const api = {
 
     // 获取支持的平台
     getPlatforms: () => service.get("/api/data-collection/platforms/list"),
+
+    // 获取采集服务状态
+    getServicesStatus: () => service.get("/api/data-collection/services/status"),
+
+    // 成本预估
+    estimateCost: (params) => service.post("/api/data-collection/cost-estimate", params),
+
+    // 获取用户采集偏好
+    getPreferences: () => service.get("/api/data-collection/preferences"),
+
+    // 保存用户采集偏好
+    savePreferences: (params) => service.post("/api/data-collection/preferences", params),
+
+    // 保留采集结果 - 需求 5.3, 5.4
+    retain: (params) => service.post("/api/data-collection/retain", {
+      session_id: params.sessionId || params.session_id,
+      item_ids: params.itemIds || params.item_ids || null,
+      retain_all: params.retainAll || params.retain_all || false,
+    }),
+
+    // 丢弃临时结果 - 需求 5.5
+    discardTemp: (sessionId) => service.delete(`/api/data-collection/temp/${sessionId}`),
+
+    // 获取临时结果列表
+    getTempResults: (sessionId) => service.get(`/api/data-collection/temp/${sessionId}`),
   },
 
   // 通知消息相关
@@ -540,6 +575,18 @@ const api = {
 
     // 创建版本
     create: (params) => service.post("/api/versions/create", params),
+  },
+
+  // 热门话题相关
+  trending: {
+    // 获取热门话题
+    getTopics: (params) => service.get("/api/trending/topics", { params }),
+
+    // 获取支持的平台
+    getPlatforms: () => service.get("/api/trending/platforms"),
+
+    // 强制刷新
+    refresh: (platform) => service.post("/api/trending/refresh", null, { params: { platform } }),
   },
 
   // 模板系统相关

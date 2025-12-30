@@ -1,0 +1,58 @@
+/**
+ * Shadow Design Tokens
+ * Extracted from existing CSS files
+ * 
+ * Usage: Use these CSS variables instead of hardcoded shadow values
+ * Example: box-shadow: var(--shadow-sm);
+ */
+
+:root {
+  /* ===== Shadow Tokens ===== */
+  
+  /* No shadow */
+  --shadow-none: none;
+  
+  /* ===== Size-based Shadows ===== */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.12);
+  --shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.15);
+  --shadow-2xl: 0 16px 32px rgba(0, 0, 0, 0.18);
+  
+  /* ===== Common Shadow Patterns ===== */
+  
+  /* Card shadows */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.15);
+  
+  /* Dropdown shadows */
+  --shadow-dropdown: 0 4px 12px rgba(0, 0, 0, 0.15);
+  
+  /* Modal shadows */
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.2);
+  
+  /* Button shadows */
+  --shadow-button: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --shadow-button-hover: 0 4px 8px rgba(0, 0, 0, 0.15);
+  
+  /* Inset shadows */
+  --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* ===== Dark Theme Shadow Adjustments ===== */
+[data-theme="dark"] {
+  /* Size-based shadows - darker for dark theme */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 12px 24px rgba(0, 0, 0, 0.5);
+  --shadow-2xl: 0 16px 32px rgba(0, 0, 0, 0.6);
+  
+  /* Pattern shadows */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-card-hover: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-dropdown: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-button: 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-button-hover: 0 4px 8px rgba(0, 0, 0, 0.4);
+}

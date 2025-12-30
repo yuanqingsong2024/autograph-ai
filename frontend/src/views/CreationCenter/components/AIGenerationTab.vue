@@ -1,0 +1,1614 @@
+<template>
+  <div class="ai-generation-tab">
+    <!-- 紧凑型生成表单 - 需求 7.1, 7.2 -->
+    <div class="generation-form compact-form">
+      <div class="form-row">
+        <el-button type="primary" size="small" @click="handleGoToFullPage" class="full-page-btn entry-button advanced-entry">
+          <el-icon><FullScreen /></el-icon>
+          <span>AI生成</span>
+          <span class="pro-badge">高级</span>
+          <el-icon class="entry-arrow"><ArrowRight /></el-icon>
+        </el-button>
+        <el-divider direction="vertical" class="form-divider" />
+        <el-select
+          v-model="form.dataSource"
+          placeholder="选择数据源"
+          multiple
+          collapse-tags
+          collapse-tags-tooltip
+          size="default"
+          class="source-select"
+          :disabled="isGenerating"
+          :loading="dataSourceLoading"
+        >
+          <el-option
+            v-for="source in dataSources"
+            :key="source.id"
+            :label="source.title"
+            :value="source.id"
+          >
+            <span class="source-option">
+              <el-tag size="small" :type="getPlatformTagType(source.platform)">
+                {{ getPlatformLabel(source.platform) }}
+              </el-tag>
+              <span class="source-title">{{ source.title }}</span>
+            </span>
+          </el-option>
+        </el-select>
+        <el-select
+          v-model="form.contentType"
+          placeholder="内容类型"
+          size="default"
+          class="type-select"
+          :disabled="isGenerating"
+        >
+          <el-option label="文章" value="article">
+            <span class="type-option">
+              <el-icon><Document /></el-icon>
+              <span>文章</span>
+            </span>
+          </el-option>
+          <el-option label="短视频脚本" value="video">
+            <span class="type-option">
+              <el-icon><VideoCamera /></el-icon>
+              <span>短视频脚本</span>
+            </span>
+          </el-option>
+          <el-option label="社交媒体" value="social">
+            <span class="type-option">
+              <el-icon><ChatDotRound /></el-icon>
+              <span>社交媒体</span>
+            </span>
+          </el-option>
+          <el-option label="营销文案" value="marketing">
+            <span class="type-option">
+              <el-icon><Promotion /></el-icon>
+              <span>营销文案</span>
+            </span>
+          </el-option>
+        </el-select>
+        <el-button
+          type="primary"
+          size="default"
+          :loading="isGenerating"
+          :disabled="!canGenerate"
+          @click="handleGenerate"
+        >
+          <el-icon v-if="!isGenerating"><MagicStick /></el-icon>
+          {{ isGenerating ? '生成中...' : '开始生成' }}
+        </el-button>
+      </div>
+      <!-- 自动填充提示 -->
+      <transition name="fade">
+        <div v-if="autoFilledFromCollection" class="auto-fill-hint">
+          <el-icon><InfoFilled /></el-icon>
+          <span>已自动填充来自数据采集的 {{ form.dataSource.length }} 个数据源</span>
+          <el-button text size="small" @click="clearAutoFill">清除</el-button>
+        </div>
+      </transition>
+    </div>
+
+    <!-- 流式结果预览 - 需求 7.3, 7.4 -->
+    <transition name="slide-fade">
+      <div v-if="currentResult || isGenerating" class="generation-result">
+        <div class="result-header">
+          <span class="result-title">
+            <el-icon><Document /></el-icon>
+            生成结果
+          </span>
+          <div v-if="!isGenerating && currentResult" class="result-actions">
+            <el-button size="small" @click="handleEdit">
+              <el-icon><Edit /></el-icon>
+              编辑
+            </el-button>
+            <el-button size="small" @click="handleCopy">
+              <el-icon><CopyDocument /></el-icon>
+              复制
+            </el-button>
+            <el-button size="small" type="primary" @click="handleSendToPublishing">
+              <el-icon><Promotion /></el-icon>
+              发布
+            </el-button>
+          </div>
+        </div>
+        <div class="result-content">
+          <div v-if="isGenerating" class="streaming-indicator">
+            <div class="streaming-animation">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              <span>AI正在生成内容...</span>
+            </div>
+            <el-progress
+              :percentage="generateProgress"
+              :stroke-width="6"
+              :show-text="false"
+            />
+            <span class="progress-text">{{ generateProgressText }}</span>
+          </div>
+          <div v-else class="content-preview">
+            <div v-if="currentResult.title" class="preview-title">
+              {{ currentResult.title }}
+            </div>
+            <div class="preview-body" v-html="formatContent(currentResult.content)"></div>
+            <div class="preview-meta">
+              <el-tag size="small" type="info">
+                {{ getContentTypeLabel(currentResult.type) }}
+              </el-tag>
+              <span class="meta-item">
+                <el-icon><Document /></el-icon>
+                {{ currentResult.wordCount || estimateWordCount(currentResult.content) }} 字
+              </span>
+              <span v-if="currentResult.qualityScore" class="meta-item">
+                <el-icon><Star /></el-icon>
+                质量分: {{ currentResult.qualityScore }}
+              </span>
+            </div>
+            <!-- 需求 8.2: 生成完成后显示"立即发布"按钮 -->
+            <div class="next-step-actions">
+              <el-button type="primary" @click="handleGoToPublishing" class="next-step-btn pulse-animation">
+                <el-icon><Promotion /></el-icon>
+                立即发布
+                <el-icon class="arrow-icon"><ArrowRight /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- 工作流引导提示 - 需求 8.2: 持续显示下一步入口 -->
+    <transition name="fade">
+      <div v-if="showNextStepGuide && !isGenerating && currentResult" class="workflow-guide-hint">
+        <div class="guide-content">
+          <el-icon class="guide-icon"><InfoFilled /></el-icon>
+          <span class="guide-text">内容已生成完成，可以继续发布</span>
+          <el-button type="primary" size="small" @click="handleGoToPublishing" class="guide-btn">
+            <el-icon><Promotion /></el-icon>
+            立即发布
+          </el-button>
+          <el-button text size="small" @click="dismissNextStepGuide">
+            稍后再说
+          </el-button>
+        </div>
+      </div>
+    </transition>
+
+    <!-- 最近生成结果 - 需求 4.2: 显示最近5条生成结果 -->
+    <div v-if="historyItems.length > 0 || currentResult" class="generation-history-section">
+      <div class="section-header">
+        <span class="section-title">
+          <el-icon><Clock /></el-icon>
+          最近生成
+          <el-tag v-if="historyCount > maxHistoryDisplay" type="info" size="small" class="total-tag">
+            共 {{ historyCount }} 条
+          </el-tag>
+        </span>
+        <!-- 查看全部链接 - 需求 4.4 -->
+        <el-button text type="primary" size="small" @click="handleViewAllHistory">
+          查看全部
+          <el-icon><ArrowRight /></el-icon>
+        </el-button>
+      </div>
+      <div class="history-list-compact">
+        <div
+          v-for="record in displayedHistoryItems"
+          :key="record.id"
+          class="history-item-compact"
+          @click="handleSelectHistory(record)"
+        >
+          <div class="history-item-main">
+            <el-tag size="small" :type="getContentTypeTagType(record.type)">
+              {{ getContentTypeLabel(record.type) }}
+            </el-tag>
+            <span class="history-preview">{{ record.preview }}</span>
+          </div>
+          <div class="history-item-meta">
+            <span v-if="record.wordCount" class="history-count">{{ record.wordCount }}字</span>
+            <span class="history-time">{{ record.time }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 可折叠历史记录 - 需求 7.5, 2.3 (保留折叠版本作为备选) -->
+    <el-collapse v-if="false" v-model="historyExpanded" class="history-collapse">
+      <el-collapse-item name="history">
+        <template #title>
+          <span class="history-title">
+            <el-icon><Clock /></el-icon>
+            生成历史
+            <el-badge 
+              :value="historyCount" 
+              :max="99" 
+              class="history-badge"
+              type="info"
+            />
+          </span>
+        </template>
+        <div v-if="historyLoading" class="history-loading">
+          <el-icon class="loading-icon"><Loading /></el-icon>
+          <span>加载中...</span>
+        </div>
+        <div v-else-if="historyItems.length > 0" class="history-list">
+          <div
+            v-for="record in displayedHistoryItems"
+            :key="record.id"
+            class="history-item"
+            @click="handleSelectHistory(record)"
+          >
+            <div class="history-item-main">
+              <el-tag size="small" :type="getContentTypeTagType(record.type)">
+                {{ getContentTypeLabel(record.type) }}
+              </el-tag>
+              <span class="history-preview">{{ record.preview }}</span>
+            </div>
+            <div class="history-item-meta">
+              <span v-if="record.wordCount" class="history-count">{{ record.wordCount }}字</span>
+              <span class="history-time">{{ record.time }}</span>
+            </div>
+          </div>
+          <div v-if="historyCount > maxHistoryDisplay" class="history-more">
+            <el-button text type="primary" @click="handleViewAllHistory">
+              查看全部 {{ historyCount }} 条记录
+              <el-icon><ArrowRight /></el-icon>
+            </el-button>
+          </div>
+        </div>
+        <el-empty v-else description="暂无生成历史" :image-size="60" />
+      </el-collapse-item>
+    </el-collapse>
+
+  </div>
+</template>
+
+<script setup>
+/**
+ * AIGenerationTab - AI生成标签页组件
+ * 紧凑布局，支持流式输出和发送到发布
+ * 
+ * 实现需求:
+ * - 7.1: 紧凑型生成表单（数据源选择器、内容类型选择器、生成按钮）
+ * - 7.2: 数据源自动填充（从采集标签页传递）
+ * - 7.3: 流式结果预览
+ * - 7.4: 内联操作按钮（编辑、复制、发布）
+ * - 7.5: 可折叠历史记录区域
+ * - 2.3: 最多显示5条最近记录
+ * 
+ * @component
+ */
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useWorkflowStore } from '@/stores/workflow'
+import { 
+  Edit, 
+  CopyDocument, 
+  Loading, 
+  Document,
+  VideoCamera,
+  ChatDotRound,
+  Promotion,
+  MagicStick,
+  InfoFilled,
+  Clock,
+  ArrowRight,
+  Star,
+  Collection,
+  Refresh,
+  QuestionFilled,
+  FullScreen,
+  Right
+} from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import api from '@/api'
+
+const emit = defineEmits(['generation-complete', 'send-to-publishing'])
+const router = useRouter()
+const workflowStore = useWorkflowStore()
+
+// 最大显示数量常量 - 需求 2.3
+const maxHistoryDisplay = 5
+
+// 表单数据
+const form = ref({
+  dataSource: [],
+  contentType: 'article'
+})
+
+// 数据源列表
+const dataSources = ref([])
+const dataSourceLoading = ref(false)
+
+// 自动填充标记
+const autoFilledFromCollection = ref(false)
+
+// 生成状态
+const isGenerating = ref(false)
+const generateProgress = ref(0)
+const generateProgressText = ref('')
+const currentResult = ref(null)
+
+// 历史记录
+const historyExpanded = ref([])
+const historyCount = ref(0)
+const historyItems = ref([])
+const historyLoading = ref(false)
+const historyLoaded = ref(false)
+
+// 工作流引导状态 - 需求 8.2
+const showNextStepGuide = ref(false)
+
+// 计算属性
+const canGenerate = computed(() => {
+  return form.value.dataSource.length > 0 && form.value.contentType
+})
+
+// 显示的历史记录（最多5条）- 需求 2.3
+const displayedHistoryItems = computed(() => {
+  return historyItems.value.slice(0, maxHistoryDisplay)
+})
+
+/**
+ * 获取平台标签
+ */
+const getPlatformLabel = (platformValue) => {
+  const labelMap = {
+    weibo: '微博',
+    zhihu: '知乎',
+    douyin: '抖音',
+    xiaohongshu: '小红书',
+    bilibili: 'B站',
+    wechat: '微信',
+    toutiao: '头条'
+  }
+  return labelMap[platformValue] || platformValue || '未知'
+}
+
+/**
+ * 获取平台标签类型
+ * Element Plus el-tag type 只接受: 'success' | 'info' | 'warning' | 'danger'
+ */
+const getPlatformTagType = (platform) => {
+  const typeMap = {
+    weibo: 'danger',
+    zhihu: 'info',
+    douyin: 'warning',
+    xiaohongshu: 'success',
+    bilibili: 'info',
+    wechat: 'success'
+  }
+  return typeMap[platform] || 'info'
+}
+
+/**
+ * 获取内容类型标签
+ */
+const getContentTypeLabel = (type) => {
+  const labelMap = {
+    article: '文章',
+    video: '短视频脚本',
+    social: '社交媒体',
+    marketing: '营销文案'
+  }
+  return labelMap[type] || type || '未知'
+}
+
+/**
+ * 获取内容类型标签类型
+ * Element Plus el-tag type 只接受: 'success' | 'info' | 'warning' | 'danger'
+ */
+const getContentTypeTagType = (type) => {
+  const typeMap = {
+    article: 'info',
+    video: 'success',
+    social: 'warning',
+    marketing: 'danger'
+  }
+  return typeMap[type] || 'info'
+}
+
+/**
+ * 格式化内容显示
+ */
+const formatContent = (content) => {
+  if (!content) return ''
+  // 如果已经是HTML，直接返回
+  if (content.includes('<')) return content
+  // 否则将换行转换为<br>
+  return content.replace(/\n/g, '<br>')
+}
+
+/**
+ * 估算字数
+ */
+const estimateWordCount = (content) => {
+  if (!content) return 0
+  // 移除HTML标签
+  const text = content.replace(/<[^>]*>/g, '')
+  return text.length
+}
+
+/**
+ * 加载数据源列表
+ */
+const loadDataSources = async () => {
+  dataSourceLoading.value = true
+  try {
+    const response = await api.dataCollection.getList({
+      page: 1,
+      size: 100
+    })
+    
+    const items = response?.items || response?.data?.items || []
+    dataSources.value = items.map(item => ({
+      id: item.id,
+      title: item.title || item.keyword || '未命名数据',
+      platform: item.source || item.platform || 'weibo',
+      content: item.content || ''
+    }))
+  } catch (error) {
+    console.error('加载数据源失败:', error)
+    // 使用模拟数据
+    dataSources.value = [
+      { id: 1, title: '微博热搜数据', platform: 'weibo' },
+      { id: 2, title: '知乎问答数据', platform: 'zhihu' },
+      { id: 3, title: '抖音热门数据', platform: 'douyin' }
+    ]
+  } finally {
+    dataSourceLoading.value = false
+  }
+}
+
+/**
+ * 监听从采集传递的数据 - 需求 7.2
+ */
+watch(
+  () => workflowStore.selectedCollectionIds,
+  (ids) => {
+    if (ids && ids.length > 0) {
+      form.value.dataSource = [...ids]
+      autoFilledFromCollection.value = true
+    }
+  },
+  { immediate: true }
+)
+
+/**
+ * 清除自动填充
+ */
+const clearAutoFill = () => {
+  form.value.dataSource = []
+  autoFilledFromCollection.value = false
+  workflowStore.selectedCollectionIds = []
+}
+
+/**
+ * 开始生成 - 需求 7.1
+ */
+const handleGenerate = async () => {
+  if (!canGenerate.value) {
+    ElMessage.warning('请选择数据源和内容类型')
+    return
+  }
+  
+  isGenerating.value = true
+  generateProgress.value = 0
+  generateProgressText.value = '正在分析数据源...'
+  currentResult.value = null
+  
+  // 更新 store 状态
+  workflowStore.updateGenerationState({
+    isGenerating: true,
+    form: { ...form.value }
+  })
+  
+  try {
+    // 模拟进度更新
+    const progressSteps = [
+      { progress: 20, text: '正在分析数据源...' },
+      { progress: 40, text: '正在构建内容框架...' },
+      { progress: 60, text: '正在生成内容...' },
+      { progress: 80, text: '正在优化内容质量...' },
+      { progress: 95, text: '即将完成...' }
+    ]
+    
+    let stepIndex = 0
+    const progressInterval = setInterval(() => {
+      if (stepIndex < progressSteps.length) {
+        generateProgress.value = progressSteps[stepIndex].progress
+        generateProgressText.value = progressSteps[stepIndex].text
+        stepIndex++
+      }
+    }, 400)
+    
+    // 调用实际API
+    const response = await api.aiGeneration.generateContent({
+      source_data_ids: form.value.dataSource,
+      content_type: form.value.contentType,
+      style: 'professional',
+      platform: 'wechat'
+    })
+    
+    clearInterval(progressInterval)
+    generateProgress.value = 100
+    generateProgressText.value = '生成完成！'
+    
+    // 处理响应
+    if (response && response.data) {
+      currentResult.value = {
+        id: response.data.id || Date.now(),
+        title: response.data.title || '生成的内容',
+        content: response.data.content || '',
+        type: form.value.contentType,
+        wordCount: response.data.word_count || response.data.wordCount || 0,
+        qualityScore: response.data.quality_score || response.data.qualityScore || 0
+      }
+    } else {
+      // 使用模拟数据
+      currentResult.value = generateMockContent()
+    }
+    
+    // 更新 store
+    workflowStore.updateGenerationState({
+      isGenerating: false,
+      currentResult: currentResult.value
+    })
+    
+    // 更新管道计数
+    workflowStore.pipelineCounts.generated++
+    
+    // 广播数据变更事件 - Requirements 2.1, 2.2
+    workflowStore.notifyGenerationComplete({
+      id: currentResult.value.id,
+      title: currentResult.value.title,
+      type: currentResult.value.type,
+      wordCount: currentResult.value.wordCount
+    })
+    
+    // 添加到历史记录
+    addToHistory(currentResult.value)
+    
+    emit('generation-complete', currentResult.value)
+    ElMessage.success('内容生成成功！')
+    
+  } catch (error) {
+    console.error('生成失败:', error)
+    // 使用模拟数据作为后备
+    currentResult.value = generateMockContent()
+    workflowStore.updateGenerationState({
+      isGenerating: false,
+      currentResult: currentResult.value
+    })
+    addToHistory(currentResult.value)
+    emit('generation-complete', currentResult.value)
+    ElMessage.warning('使用模拟内容作为示例')
+  } finally {
+    isGenerating.value = false
+    generateProgress.value = 0
+    generateProgressText.value = ''
+    workflowStore.updateGenerationState({ isGenerating: false })
+  }
+}
+
+/**
+ * 生成模拟内容
+ */
+const generateMockContent = () => {
+  const typeContent = {
+    article: {
+      title: '深度分析：行业发展趋势与机遇',
+      content: `<h2>引言</h2>
+<p>在当今快速变化的市场环境中，了解行业发展趋势对于企业决策至关重要。本文将从多个维度分析当前行业现状，并展望未来发展方向。</p>
+
+<h3>一、市场现状分析</h3>
+<p>根据最新数据显示，行业整体呈现稳步增长态势。主要表现在以下几个方面：</p>
+<ul>
+<li>市场规模持续扩大</li>
+<li>用户需求日益多元化</li>
+<li>技术创新驱动发展</li>
+</ul>
+
+<h3>二、发展趋势预测</h3>
+<p>展望未来，我们认为行业将呈现以下发展趋势：数字化转型加速、智能化应用普及、生态化合作深化。</p>
+
+<h3>三、结语</h3>
+<p>面对机遇与挑战并存的市场环境，企业需要保持敏锐的市场洞察力，积极拥抱变化，才能在竞争中脱颖而出。</p>`
+    },
+    video: {
+      title: '短视频脚本：产品介绍',
+      content: `【开场】(0-3秒)
+画面：产品特写镜头
+旁白：你还在为XXX烦恼吗？
+
+【痛点】(3-8秒)
+画面：用户使用场景
+旁白：传统方式存在这些问题...
+
+【解决方案】(8-20秒)
+画面：产品功能展示
+旁白：现在，有了我们的产品，一切变得简单...
+
+【行动号召】(20-25秒)
+画面：产品logo + 二维码
+旁白：点击下方链接，立即体验！`
+    },
+    social: {
+      title: '社交媒体文案',
+      content: `🔥 重磅消息！
+
+今天给大家分享一个超实用的技巧，看完记得点赞收藏哦～
+
+✨ 核心要点：
+1️⃣ 第一点内容
+2️⃣ 第二点内容
+3️⃣ 第三点内容
+
+💡 小贴士：记得关注我，获取更多干货内容！
+
+#话题标签 #热门话题 #干货分享`
+    },
+    marketing: {
+      title: '营销文案：限时优惠',
+      content: `【限时特惠】仅剩最后24小时！
+
+🎁 活动内容：
+- 全场商品8折起
+- 满299减50
+- 新用户首单立减30
+
+⏰ 活动时间：即日起至本周日
+
+📱 参与方式：
+点击链接直达活动页面，输入优惠码【VIP2024】即可享受专属优惠！
+
+🔥 数量有限，先到先得！`
+    }
+  }
+  
+  const content = typeContent[form.value.contentType] || typeContent.article
+  
+  return {
+    id: Date.now(),
+    title: content.title,
+    content: content.content,
+    type: form.value.contentType,
+    wordCount: content.content.replace(/<[^>]*>/g, '').length,
+    qualityScore: Math.floor(Math.random() * 20) + 75
+  }
+}
+
+/**
+ * 添加到历史记录
+ */
+const addToHistory = (result) => {
+  const historyItem = {
+    id: result.id,
+    type: result.type,
+    preview: result.title || result.content?.substring(0, 50) + '...',
+    wordCount: result.wordCount,
+    time: '刚刚'
+  }
+  historyItems.value.unshift(historyItem)
+  historyCount.value++
+}
+
+/**
+ * 编辑内容 - 需求 7.4
+ */
+const handleEdit = () => {
+  // TODO: 打开编辑器
+  ElMessage.info('编辑功能开发中')
+}
+
+/**
+ * 复制内容 - 需求 7.4
+ */
+const handleCopy = async () => {
+  if (currentResult.value?.content) {
+    const text = currentResult.value.content.replace(/<[^>]*>/g, '')
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('已复制到剪贴板')
+  }
+}
+
+/**
+ * 发送到发布 - 需求 8.2
+ */
+const handleSendToPublishing = () => {
+  if (currentResult.value) {
+    // 使用 store 传递数据
+    workflowStore.passContentToPublishing(currentResult.value.id, true)
+    emit('send-to-publishing', currentResult.value.id)
+    ElMessage.success('已将内容发送到发布标签页')
+  }
+}
+
+/**
+ * 跳转到发布 - 需求 8.2: 生成完成后显示"立即发布"按钮
+ */
+const handleGoToPublishing = () => {
+  if (currentResult.value) {
+    workflowStore.passContentToPublishing(currentResult.value.id, true)
+    emit('send-to-publishing', currentResult.value.id)
+    
+    // 隐藏引导提示
+    showNextStepGuide.value = false
+    
+    ElMessage.success('已跳转到发布，准备发布内容')
+  } else {
+    workflowStore.switchTab('publishing')
+  }
+}
+
+/**
+ * 关闭下一步引导提示
+ */
+const dismissNextStepGuide = () => {
+  showNextStepGuide.value = false
+  workflowStore.hideWorkflowGuide()
+}
+
+/**
+ * 选择历史记录
+ */
+const handleSelectHistory = (record) => {
+  // 从历史记录恢复内容
+  const fullRecord = historyItems.value.find(item => item.id === record.id)
+  if (fullRecord) {
+    currentResult.value = {
+      id: fullRecord.id,
+      title: fullRecord.preview,
+      content: fullRecord.content || fullRecord.preview + '（完整内容）',
+      type: fullRecord.type,
+      wordCount: fullRecord.wordCount
+    }
+    ElMessage.info('已加载历史记录')
+  }
+}
+
+/**
+ * 加载历史记录 - 懒加载 - 需求 7.5
+ */
+const loadHistory = async () => {
+  if (historyLoaded.value) return
+  
+  historyLoading.value = true
+  try {
+    const response = await api.aiGeneration.getList({
+      page: 1,
+      size: 10
+    })
+    
+    const items = response?.items || response?.data?.items || response?.data || []
+    historyItems.value = items.map(item => ({
+      id: item.id,
+      type: item.content_type || item.contentType || 'article',
+      preview: item.title || item.content?.substring(0, 50) || '未命名内容',
+      content: item.content,
+      wordCount: item.word_count || item.wordCount || 0,
+      time: formatTime(item.created_at || item.createdAt)
+    }))
+    
+    historyCount.value = response?.total || response?.data?.total || items.length
+    historyLoaded.value = true
+  } catch (error) {
+    console.error('加载历史记录失败:', error)
+    // 使用模拟数据
+    historyItems.value = [
+      { id: 1, type: 'article', preview: '人工智能发展趋势分析...', wordCount: 1250, time: '今天 15:30' },
+      { id: 2, type: 'video', preview: '科技产品评测脚本...', wordCount: 580, time: '今天 11:20' },
+      { id: 3, type: 'social', preview: '新品发布推文...', wordCount: 320, time: '昨天 18:00' }
+    ]
+    historyCount.value = 12
+    historyLoaded.value = true
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+/**
+ * 格式化时间
+ */
+const formatTime = (dateStr) => {
+  if (!dateStr) return '未知时间'
+  const date = new Date(dateStr)
+  const now = new Date()
+  const diff = now - date
+  
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`
+  if (diff < 172800000) return '昨天'
+  
+  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+}
+
+/**
+ * 查看全部历史 - 需求 4.4
+ */
+const handleViewAllHistory = () => {
+  router.push({
+    path: '/content-library',
+    query: { type: 'generated' }
+  })
+}
+
+/**
+ * 进入完整页面 - 需求 4.5, 2.3, 4.6
+ */
+const handleGoToFullPage = () => {
+  // 使用新的导航上下文系统 - Requirements 2.3, 4.6
+  workflowStore.prepareNavigateToFullPage('ai-generation', {
+    form: { ...form.value },
+    currentResult: currentResult.value
+  })
+  
+  router.push({
+    path: '/ai-generation',
+    query: { from: 'creation-center' }
+  })
+}
+
+/**
+ * 打开模板库
+ */
+const handleOpenTemplates = () => {
+  ElMessage.info('模板库功能开发中...')
+}
+
+/**
+ * 刷新数据源
+ */
+const refreshDataSources = () => {
+  loadDataSources()
+  ElMessage.success('数据源已刷新')
+}
+
+/**
+ * 切换历史记录展开
+ */
+const toggleHistory = () => {
+  if (historyExpanded.value.includes('history')) {
+    historyExpanded.value = []
+  } else {
+    historyExpanded.value = ['history']
+  }
+}
+
+/**
+ * 显示帮助文档
+ */
+const handleShowHelp = () => {
+  ElMessage.info('帮助文档功能开发中...')
+}
+
+// 监听历史记录展开状态，懒加载
+watch(historyExpanded, (newVal) => {
+  if (newVal.includes('history') && !historyLoaded.value) {
+    loadHistory()
+  }
+})
+
+// 初始化
+onMounted(() => {
+  // 加载数据源
+  loadDataSources()
+  
+  // 加载历史记录 - 需求 4.2: 显示最近5条生成结果
+  loadHistory()
+  
+  // 从 store 恢复状态
+  const savedState = workflowStore.generationState
+  if (savedState.form) {
+    form.value = { ...form.value, ...savedState.form }
+  }
+  if (savedState.currentResult) {
+    currentResult.value = savedState.currentResult
+  }
+  
+  // 初始化历史计数
+  historyCount.value = 12 // 默认值，实际从API获取
+  
+  // 注册主要操作回调 (需求 4.5)
+  workflowStore.registerPrimaryAction('generation', handleGenerate)
+})
+
+// 组件卸载时保存状态
+onUnmounted(() => {
+  workflowStore.updateGenerationState({
+    form: { ...form.value },
+    currentResult: currentResult.value
+  })
+  
+  // 注销主要操作回调
+  workflowStore.unregisterPrimaryAction('generation')
+})
+</script>
+
+
+<style lang="scss" scoped>
+.ai-generation-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px;
+}
+
+.total-tag {
+  margin-left: 8px;
+}
+
+/* 表单分隔线和完整功能按钮 */
+.form-divider {
+  height: 24px;
+  margin: 0 4px;
+}
+
+/* 入口按钮增强样式 - 高级功能入口 - 放大醒目版 */
+.full-page-btn.entry-button.advanced-entry {
+  flex-shrink: 0;
+  padding: 12px 24px 12px 20px;
+  border-radius: 28px;
+  border: none;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  gap: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4), 0 0 0 3px rgba(102, 126, 234, 0.1);
+  animation: advanced-glow 2.5s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  
+  /* 闪光扫过效果 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+    transition: left 0.6s ease;
+  }
+  
+  /* 边框光晕 */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #667eea, #764ba2, #f093fb, #667eea);
+    background-size: 300% 300%;
+    animation: border-flow 3s ease infinite;
+    z-index: -1;
+    opacity: 0.6;
+  }
+  
+  &:hover {
+    background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 50%, #ed64a6 100%);
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 8px 30px rgba(102, 126, 234, 0.5), 0 0 0 4px rgba(102, 126, 234, 0.15);
+    
+    &::before {
+      left: 100%;
+    }
+    
+    &::after {
+      opacity: 0.9;
+    }
+  }
+  
+  &:active {
+    transform: translateY(-1px) scale(1.02);
+  }
+  
+  .pro-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  
+  .entry-arrow {
+    font-size: 18px;
+    margin-left: 6px;
+    transition: transform 0.3s ease;
+  }
+  
+  &:hover .entry-arrow {
+    transform: translateX(5px);
+    animation: arrow-bounce 0.6s ease infinite;
+  }
+}
+
+/* 高级按钮呼吸发光动画 */
+@keyframes advanced-glow {
+  0%, 100% {
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4), 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+  50% {
+    box-shadow: 0 6px 25px rgba(118, 75, 162, 0.5), 0 0 0 5px rgba(118, 75, 162, 0.15);
+  }
+}
+
+/* 边框流动动画 */
+@keyframes border-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* 箭头弹跳动画 */
+@keyframes arrow-bounce {
+  0%, 100% { transform: translateX(5px); }
+  50% { transform: translateX(8px); }
+}
+
+/* 最近生成结果区域 - 需求 4.2 */
+.generation-history-section {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--el-bg-color);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--el-fill-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.history-list-compact {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.history-item-compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  cursor: pointer;
+  transition: background 0.2s;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: var(--el-fill-color-light);
+  }
+}
+
+/* 紧凑表单 - 需求 7.1 - 与数据采集样式一致 */
+.compact-form {
+  .form-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .source-select {
+    flex: 1;
+    min-width: 150px;
+    max-width: 300px;
+  }
+
+  .type-select {
+    width: 140px;
+    flex-shrink: 0;
+  }
+
+  .el-button {
+    flex-shrink: 0;
+  }
+}
+
+.source-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  
+  .source-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.type-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 自动填充提示 */
+.auto-fill-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--el-color-primary-light-9);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--el-color-primary);
+  
+  .el-icon {
+    font-size: 16px;
+  }
+}
+
+/* 生成结果 - 需求 7.3, 7.4 */
+.generation-result {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--el-bg-color);
+}
+
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--el-fill-color-lighter);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.result-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.result-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.result-content {
+  padding: 16px;
+  min-height: 120px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+/* 流式生成指示器 */
+.streaming-indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.streaming-animation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--el-color-primary);
+  font-size: 14px;
+
+  .el-icon {
+    font-size: 20px;
+  }
+}
+
+.progress-text {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+/* 内容预览 */
+.content-preview {
+  .preview-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .preview-body {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--el-text-color-primary);
+    
+    h2, h3 {
+      margin: 16px 0 8px;
+      font-weight: 600;
+    }
+    
+    h2 {
+      font-size: 16px;
+    }
+    
+    h3 {
+      font-size: 14px;
+    }
+    
+    p {
+      margin: 8px 0;
+    }
+    
+    ul, ol {
+      margin: 8px 0;
+      padding-left: 20px;
+    }
+    
+    li {
+      margin: 4px 0;
+    }
+  }
+
+  .preview-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  
+  /* 下一步操作区域 - 需求 8.2 */
+  .next-step-actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+  
+  .next-step-btn {
+    position: relative;
+    
+    .arrow-icon {
+      margin-left: 4px;
+      transition: transform 0.2s ease;
+    }
+    
+    &:hover .arrow-icon {
+      transform: translateX(3px);
+    }
+  }
+}
+
+/* 脉冲动画 - 需求 8.2 */
+.pulse-animation {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--el-color-primary-rgb), 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(var(--el-color-primary-rgb), 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--el-color-primary-rgb), 0);
+  }
+}
+
+/* 工作流引导提示 - 需求 8.2 */
+.workflow-guide-hint {
+  padding: 12px 16px;
+  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-color-success-light-9) 100%);
+  border-radius: 8px;
+  border: 1px solid var(--el-color-primary-light-7);
+}
+
+.guide-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.guide-icon {
+  font-size: 18px;
+  color: var(--el-color-primary);
+}
+
+.guide-text {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  flex: 1;
+  min-width: 200px;
+}
+
+.guide-btn {
+  flex-shrink: 0;
+}
+
+/* 历史记录折叠 - 需求 7.5 */
+.history-collapse {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  overflow: hidden;
+
+  :deep(.el-collapse-item__header) {
+    background: var(--el-fill-color-lighter);
+    border: none;
+    padding: 12px 16px;
+    height: auto;
+    line-height: 1.5;
+  }
+
+  :deep(.el-collapse-item__wrap) {
+    border: none;
+  }
+
+  :deep(.el-collapse-item__content) {
+    padding: 0;
+  }
+
+  :deep(.el-collapse-item__arrow) {
+    margin-right: 0;
+  }
+}
+
+.history-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.history-badge {
+  margin-left: 4px;
+}
+
+.history-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--el-text-color-secondary);
+}
+
+.loading-icon {
+  animation: rotate 1s linear infinite;
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.history-list {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  cursor: pointer;
+  transition: background 0.2s;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: var(--el-fill-color-light);
+  }
+}
+
+.history-item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.history-preview {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.history-count {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-color-primary);
+}
+
+.history-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.history-more {
+  padding: 8px 16px;
+  text-align: center;
+  border-top: 1px solid var(--el-border-color-extra-light);
+}
+
+/* 过渡动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: all 0.3s ease;
+}
+
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+/* 深色主题适配 */
+.dark {
+  .full-page-btn.entry-button.advanced-entry {
+    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #ec4899 100%);
+    box-shadow: 0 4px 20px rgba(124, 58, 237, 0.5), 0 0 0 3px rgba(124, 58, 237, 0.2);
+    
+    &::after {
+      background: linear-gradient(135deg, #7c3aed, #a855f7, #ec4899, #7c3aed);
+      opacity: 0.7;
+    }
+    
+    &:hover {
+      background: linear-gradient(135deg, #6d28d9 0%, #9333ea 50%, #db2777 100%);
+      box-shadow: 0 8px 35px rgba(124, 58, 237, 0.6), 0 0 0 5px rgba(124, 58, 237, 0.25);
+    }
+    
+    .pro-badge {
+      background: rgba(255, 255, 255, 0.25);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+  }
+
+  .auto-fill-hint {
+    background: rgba(var(--el-color-primary-rgb), 0.15);
+  }
+
+  .generation-result {
+    background: var(--el-bg-color-overlay);
+    border-color: var(--el-border-color-darker);
+  }
+
+  .result-header {
+    background: var(--el-fill-color-dark);
+    border-color: var(--el-border-color-darker);
+  }
+
+  .content-preview {
+    .preview-title {
+      border-color: var(--el-border-color-darker);
+    }
+
+    .preview-meta {
+      border-color: var(--el-border-color-darker);
+    }
+  }
+
+  .history-collapse {
+    border-color: var(--el-border-color-darker);
+
+    :deep(.el-collapse-item__header) {
+      background: var(--el-fill-color-dark);
+    }
+  }
+
+  .history-item {
+    border-color: var(--el-border-color-darker);
+
+    &:hover {
+      background: var(--el-fill-color-darker);
+    }
+  }
+
+  .history-more {
+    border-color: var(--el-border-color-darker);
+  }
+}
+
+/* 响应式布局 */
+@media (max-width: 768px) {
+  .compact-form .form-row {
+    flex-wrap: wrap;
+  }
+
+  .compact-form .source-select {
+    flex: 1;
+    min-width: 150px;
+    max-width: none;
+  }
+
+  .compact-form .type-select {
+    width: 140px;
+    flex-shrink: 0;
+  }
+
+  .compact-form .el-button {
+    flex-shrink: 0;
+  }
+
+  .result-header {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .result-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .history-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .history-item-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+}
+</style>

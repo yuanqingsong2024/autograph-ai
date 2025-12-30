@@ -1,16 +1,16 @@
 <template>
   <div class="platform-config-component">
-    <div class="enhanced-header">
-      <div class="header-left">
-        <div class="ai-header-icon">🌐</div>
-        <div class="header-info">
-          <h3 class="header-title">平台配置</h3>
-          <p class="header-subtitle">配置各大内容发布平台的API连接</p>
+    <!-- 统一配置头部 -->
+    <div class="settings-config-header">
+      <div class="config-header-left">
+        <div class="config-header-icon">🌐</div>
+        <div class="config-header-info">
+          <h3 class="config-header-title">平台配置</h3>
+          <p class="config-header-subtitle">配置各大内容发布平台的API连接</p>
         </div>
       </div>
-      <div class="header-actions">
+      <div class="config-header-actions">
         <el-button
-          class="action-btn"
           type="success"
           :loading="saving"
           @click="handleSave"
@@ -23,38 +23,25 @@
       </div>
     </div>
 
-    <!-- 平台摘要 -->
-    <el-card class="section-card" shadow="hover">
-      <template #header>
-        <div class="section-header">
-          <el-icon class="section-icon">
-            <Platform />
-          </el-icon>
-          <span class="section-title">平台概览</span>
-        </div>
-      </template>
-
-      <div class="platform-summary-grid">
-        <div class="summary-item">
-          <div class="summary-number">{{ summary.total }}</div>
-          <div class="summary-label">总平台数</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-number">{{ summary.configured }}</div>
-          <div class="summary-label">已配置</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-number">{{ summary.enabled }}</div>
-          <div class="summary-label">已启用</div>
-        </div>
-        <div class="summary-item">
-          <div class="summary-number">
-            {{ Math.round((summary.enabled / summary.total) * 100) }}%
-          </div>
-          <div class="summary-label">启用率</div>
-        </div>
+    <!-- 紧凑的平台摘要 -->
+    <div class="platform-summary-inline">
+      <div class="summary-item">
+        <span class="summary-number">{{ summary.total }}</span>
+        <span class="summary-label">总平台</span>
       </div>
-    </el-card>
+      <div class="summary-item">
+        <span class="summary-number">{{ summary.configured }}</span>
+        <span class="summary-label">已配置</span>
+      </div>
+      <div class="summary-item success">
+        <span class="summary-number">{{ summary.enabled }}</span>
+        <span class="summary-label">已启用</span>
+      </div>
+      <div class="summary-item">
+        <span class="summary-number">{{ Math.round((summary.enabled / summary.total) * 100) }}%</span>
+        <span class="summary-label">启用率</span>
+      </div>
+    </div>
 
     <!-- 平台配置列表 -->
     <div class="platforms-grid">
@@ -758,245 +745,290 @@ onMounted(() => {
   width: 100%;
 }
 
-.enhanced-header {
+/* 紧凑的内联摘要区域 */
+.platform-summary-inline {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  padding: 20px 24px;
-  background: linear-gradient(135deg, #f8f9ff, #e8f0ff);
-  border-radius: 12px;
-  border: 1px solid rgba(102, 126, 234, 0.1);
-  margin-bottom: 20px;
-}
-
-.header-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  flex: 1;
-  min-width: 0;
-}
-
-.ai-header-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-  flex-shrink: 0;
-  margin-top: 2px;
-  font-size: 24px;
-}
-
-.header-info {
-  flex: 1;
-  min-width: 0;
-  padding-top: 2px;
-}
-
-.header-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #2c3e50;
-  margin: 0 0 6px 0;
-  line-height: 1.3;
-}
-
-.header-subtitle {
-  font-size: 14px;
-  color: #7f8c8d;
-  margin: 0;
-  line-height: 1.4;
-}
-
-.header-actions {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.action-btn {
-  border-radius: 10px;
-  font-weight: 600 !important;
-  padding: 10px 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-  color: #ffffff !important;
-}
-
-.section-card {
-  margin-bottom: 20px;
-  border-radius: 12px;
-}
-
-.section-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.section-icon {
-  font-size: 18px;
-  color: var(--el-color-primary);
-}
-
-.section-title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.platform-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.summary-item {
-  text-align: center;
-  padding: 16px;
-  background: linear-gradient(135deg, #f8f9ff, #e8f0ff);
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 8px 0;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #f8f9ff, #f0f4ff);
   border-radius: 8px;
+  border: 1px solid #e0e6f0;
 }
 
-.summary-number {
-  font-size: 28px;
+.platform-summary-inline .summary-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 4px;
+}
+
+.platform-summary-inline .summary-item.success {
+  background: rgba(82, 196, 26, 0.1);
+}
+
+.platform-summary-inline .summary-item.success .summary-number {
+  color: #52c41a;
+}
+
+.platform-summary-inline .summary-number {
+  font-size: 15px;
   font-weight: 700;
   color: #667eea;
-  margin-bottom: 4px;
 }
 
-.summary-label {
+.platform-summary-inline .summary-label {
   font-size: 12px;
   color: #7f8c8d;
 }
 
+/* 多列网格布局 */
 .platforms-grid {
   display: grid;
-  gap: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
 }
 
+@media (max-width: 1200px) {
+  .platforms-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .platforms-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 紧凑的平台卡片 */
 .platform-card {
-  border: 2px solid #e8e8e8;
-  border-radius: 12px;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
   overflow: hidden;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
+  background: #fff;
+}
+
+.platform-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
 }
 
 .platform-card.enabled {
   border-color: #52c41a;
-  background: linear-gradient(135deg, #f6ffed, #f0f9ff);
+  border-left: 3px solid #52c41a;
 }
 
 .platform-card.configured {
   border-color: #1890ff;
+  border-left: 3px solid #1890ff;
 }
 
 .platform-card.error {
   border-color: #ff4d4f;
+  border-left: 3px solid #ff4d4f;
 }
 
+/* 紧凑的卡片头部 */
 .platform-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 20px;
+  padding: 12px 14px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.8);
-  transition: background 0.3s ease;
+  background: rgba(255, 255, 255, 0.95);
+  transition: background 0.2s ease;
+  min-height: 56px;
 }
 
 .platform-header:hover {
-  background: rgba(248, 249, 255, 0.8);
+  background: rgba(248, 249, 255, 0.95);
 }
 
 .platform-info {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex: 1;
+  min-width: 0;
 }
 
 .platform-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
   font-weight: 600;
-  font-size: 18px;
+  font-size: 14px;
+  flex-shrink: 0;
 }
 
 .platform-details {
   flex: 1;
+  min-width: 0;
 }
 
 .platform-title {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
-  margin: 0 0 4px 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .platform-description {
-  font-size: 12px;
+  font-size: 11px;
   color: #7f8c8d;
-  margin: 0;
+  margin: 2px 0 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .platform-header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.platform-status :deep(.el-tag) {
+  font-size: 11px;
+  padding: 0 6px;
+  height: 20px;
+  line-height: 18px;
 }
 
 .expand-icon {
-  transition: transform 0.3s ease;
+  transition: transform 0.25s ease;
+  font-size: 12px;
+  color: #999;
 }
 
 .expand-icon.expanded {
   transform: rotate(180deg);
 }
 
+/* 展开的配置区域 */
 .platform-config {
-  padding: 20px;
+  padding: 14px;
   background: #fafafa;
   border-top: 1px solid #e8e8e8;
+  animation: slideDown 0.25s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .form-fields-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-  margin-bottom: 16px;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.form-field-item {
+  margin-bottom: 0;
+}
+
+.form-field-item :deep(.el-form-item__label) {
+  font-size: 12px;
+  padding-bottom: 4px;
+}
+
+.form-field-item :deep(.el-input__inner) {
+  font-size: 13px;
 }
 
 .platform-actions {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .test-connection-btn {
   width: 100%;
+  font-size: 12px;
 }
 
 .platform-switch-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px;
+  padding: 10px;
   background: white;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .switch-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+}
+
+/* 暗色主题适配 */
+:root[data-theme="dark"] .platform-card {
+  background: var(--el-bg-color);
+  border-color: var(--el-border-color);
+}
+
+:root[data-theme="dark"] .platform-header {
+  background: var(--el-bg-color);
+}
+
+:root[data-theme="dark"] .platform-header:hover {
+  background: var(--el-fill-color-light);
+}
+
+:root[data-theme="dark"] .platform-config {
+  background: var(--el-fill-color-lighter);
+}
+
+:root[data-theme="dark"] .platform-switch-container {
+  background: var(--el-bg-color);
+}
+
+:root[data-theme="dark"] .platform-summary-inline,
+.dark .platform-summary-inline,
+html.dark .platform-summary-inline {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(51, 65, 85, 0.9));
+  border-color: rgba(71, 85, 105, 0.5);
+}
+
+:root[data-theme="dark"] .platform-summary-inline .summary-item,
+.dark .platform-summary-inline .summary-item,
+html.dark .platform-summary-inline .summary-item {
+  background: rgba(51, 65, 85, 0.6);
+}
+
+:root[data-theme="dark"] .platform-summary-inline .summary-item.success,
+.dark .platform-summary-inline .summary-item.success,
+html.dark .platform-summary-inline .summary-item.success {
+  background: rgba(82, 196, 26, 0.2);
+}
+
+:root[data-theme="dark"] .platform-summary-inline .summary-number,
+.dark .platform-summary-inline .summary-number,
+html.dark .platform-summary-inline .summary-number {
+  color: #818cf8;
+}
+
+:root[data-theme="dark"] .platform-summary-inline .summary-label,
+.dark .platform-summary-inline .summary-label,
+html.dark .platform-summary-inline .summary-label {
+  color: #94a3b8;
 }
 </style>

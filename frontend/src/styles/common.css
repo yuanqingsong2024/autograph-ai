@@ -176,11 +176,12 @@
 .border-none { border: none !important; }
 
 /* 圆角 */
-.rounded { border-radius: 4px !important; }
-.rounded-sm { border-radius: 2px !important; }
-.rounded-md { border-radius: 6px !important; }
-.rounded-lg { border-radius: 8px !important; }
-.rounded-xl { border-radius: 12px !important; }
+.rounded { border-radius: 10px !important; }
+.rounded-sm { border-radius: 8px !important; }
+.rounded-md { border-radius: 12px !important; }
+.rounded-lg { border-radius: 14px !important; }
+.rounded-xl { border-radius: 20px !important; }
+.rounded-2xl { border-radius: 24px !important; }
 .rounded-full { border-radius: 50% !important; }
 
 /* 阴影 */

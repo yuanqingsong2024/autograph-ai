@@ -753,3 +753,196 @@ async def disable_crawler(platform: str):
     except Exception as e:
         logger.error(f"禁用爬虫失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# 服务状态查询接口
+# ============================================================================
+
+# 服务配置信息
+SERVICE_INFO = {
+    "juhe": {
+        "display_name": "聚合数据API",
+        "description": "提供微博、知乎、百度等平台的热搜数据API服务",
+        "supported_platforms": ["weibo", "zhihu", "baidu"],
+        "icon": "api",
+        "color": "#1890ff",
+        "cost_per_call": 0.01
+    },
+    "jina_reader": {
+        "display_name": "Jina Reader",
+        "description": "智能网页内容提取服务，支持任意URL内容采集",
+        "supported_platforms": ["custom_url"],
+        "icon": "read",
+        "color": "#52c41a",
+        "cost_per_call": 0.0
+    },
+    "dify": {
+        "display_name": "Dify AI",
+        "description": "AI智能内容优化服务，提供关键词提取、摘要生成等功能",
+        "supported_platforms": ["ai_optimization"],
+        "icon": "robot",
+        "color": "#722ed1",
+        "cost_per_call": 0.02
+    },
+    "crawler": {
+        "display_name": "爬虫采集",
+        "description": "免费的网页爬虫采集服务，支持微博、知乎、抖音等平台",
+        "supported_platforms": ["weibo", "zhihu", "douyin"],
+        "icon": "bug",
+        "color": "#fa8c16",
+        "cost_per_call": 0.0
+    }
+}
+
+# 模拟服务配置状态（实际应从数据库或环境变量读取）
+_service_config_store = {
+    "juhe": {
+        "configured": False,
+        "enabled": False,
+        "total_calls": 0,
+        "total_cost": 0.0,
+        "last_test_time": None,
+        "last_test_result": None
+    },
+    "jina_reader": {
+        "configured": False,
+        "enabled": False,
+        "total_calls": 0,
+        "total_cost": 0.0,
+        "last_test_time": None,
+        "last_test_result": None
+    },
+    "dify": {
+        "configured": False,
+        "enabled": False,
+        "total_calls": 0,
+        "total_cost": 0.0,
+        "last_test_time": None,
+        "last_test_result": None
+    },
+    "crawler": {
+        "configured": True,  # 爬虫默认可用
+        "enabled": True,
+        "total_calls": 0,
+        "total_cost": 0.0,
+        "last_test_time": None,
+        "last_test_result": None
+    }
+}
+
+
+@router.get("/services/status")
+async def get_services_status():
+    """
+    获取所有采集服务的配置状态
+    
+    返回所有采集服务的配置状态，包括：
+    - 服务名称、显示名称、描述
+    - 是否已配置、是否启用
+    - 调用统计（总调用次数、总成本）
+    - 支持的平台列表
+    
+    需求: 10.1, 10.2
+    """
+    try:
+        import os
+        
+        services_status = []
+        
+        # 检查环境变量来确定服务是否已配置
+        # 1. 聚合数据API状态
+        juhe_info = SERVICE_INFO["juhe"]
+        juhe_api_key = os.getenv('JUHE_API_KEY', '')
+        juhe_configured = bool(juhe_api_key and len(juhe_api_key) > 0)
+        juhe_enabled = os.getenv('JUHE_API_ENABLED', 'false').lower() == 'true'
+        
+        services_status.append({
+            "name": "juhe",
+            "displayName": juhe_info["display_name"],
+            "description": juhe_info["description"],
+            "configured": juhe_configured,
+            "enabled": juhe_configured and juhe_enabled,
+            "lastTestTime": _service_config_store["juhe"]["last_test_time"],
+            "lastTestResult": _service_config_store["juhe"]["last_test_result"],
+            "totalCalls": _service_config_store["juhe"]["total_calls"],
+            "totalCost": _service_config_store["juhe"]["total_cost"],
+            "supportedPlatforms": juhe_info["supported_platforms"],
+            "icon": juhe_info["icon"],
+            "color": juhe_info["color"]
+        })
+        
+        # 2. Jina Reader状态
+        jina_info = SERVICE_INFO["jina_reader"]
+        jina_api_key = os.getenv('JINA_READER_API_KEY', '')
+        # Jina Reader允许空密钥（免费版）
+        jina_configured = True  # Jina Reader可以无密钥使用
+        jina_enabled = os.getenv('JINA_READER_ENABLED', 'false').lower() == 'true' or bool(jina_api_key)
+        
+        services_status.append({
+            "name": "jina_reader",
+            "displayName": jina_info["display_name"],
+            "description": jina_info["description"],
+            "configured": jina_configured,
+            "enabled": jina_enabled,
+            "lastTestTime": _service_config_store["jina_reader"]["last_test_time"],
+            "lastTestResult": _service_config_store["jina_reader"]["last_test_result"],
+            "totalCalls": _service_config_store["jina_reader"]["total_calls"],
+            "totalCost": _service_config_store["jina_reader"]["total_cost"],
+            "supportedPlatforms": jina_info["supported_platforms"],
+            "icon": jina_info["icon"],
+            "color": jina_info["color"]
+        })
+        
+        # 3. Dify AI状态
+        dify_info = SERVICE_INFO["dify"]
+        dify_api_key = os.getenv('DIFY_API_KEY', '')
+        dify_configured = bool(dify_api_key and len(dify_api_key) > 0)
+        dify_enabled = os.getenv('DIFY_ENABLED', 'false').lower() == 'true'
+        
+        services_status.append({
+            "name": "dify",
+            "displayName": dify_info["display_name"],
+            "description": dify_info["description"],
+            "configured": dify_configured,
+            "enabled": dify_configured and dify_enabled,
+            "lastTestTime": _service_config_store["dify"]["last_test_time"],
+            "lastTestResult": _service_config_store["dify"]["last_test_result"],
+            "totalCalls": _service_config_store["dify"]["total_calls"],
+            "totalCost": _service_config_store["dify"]["total_cost"],
+            "supportedPlatforms": dify_info["supported_platforms"],
+            "icon": dify_info["icon"],
+            "color": dify_info["color"]
+        })
+        
+        # 4. 爬虫采集状态
+        crawler_info = SERVICE_INFO["crawler"]
+        crawler_configured = True  # 爬虫默认可用
+        crawler_enabled_count = sum(
+            1 for enabled in _mock_data_store["crawler_status"].values() 
+            if enabled
+        )
+        
+        services_status.append({
+            "name": "crawler",
+            "displayName": crawler_info["display_name"],
+            "description": crawler_info["description"],
+            "configured": crawler_configured,
+            "enabled": crawler_enabled_count > 0,
+            "lastTestTime": _service_config_store["crawler"]["last_test_time"],
+            "lastTestResult": _service_config_store["crawler"]["last_test_result"],
+            "totalCalls": _service_config_store["crawler"]["total_calls"],
+            "totalCost": 0.0,  # 爬虫免费
+            "supportedPlatforms": list(_mock_data_store["crawler_status"].keys()),
+            "icon": crawler_info["icon"],
+            "color": crawler_info["color"]
+        })
+        
+        return {
+            "status": "success",
+            "data": services_status
+        }
+        
+    except Exception as e:
+        logger.error(f"获取服务状态失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取服务状态失败: {str(e)}")

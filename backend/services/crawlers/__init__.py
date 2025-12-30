@@ -22,6 +22,12 @@ from .models import (
     SourceType,
     CrawlerHealthStatus,
 )
+from .image_extractor import (
+    ImageExtractor,
+    ImageInfo,
+    extract_images_from_html,
+    extract_image_urls,
+)
 
 __all__ = [
     # Base classes
@@ -39,6 +45,12 @@ __all__ = [
     'RateLimiter',
     'CacheManager',
     'CacheKey',
+    
+    # Image extraction
+    'ImageExtractor',
+    'ImageInfo',
+    'extract_images_from_html',
+    'extract_image_urls',
     
     # Models
     'CrawlerStatus',

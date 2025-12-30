@@ -248,10 +248,10 @@ defineExpose({
 
 <style scoped>
 .workflow-indicator {
-  background: #fff;
+  background: var(--color-bg-base);
   border-radius: 8px;
   padding: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px var(--color-shadow-base);
 }
 
 .workflow-header {
@@ -265,7 +265,7 @@ defineExpose({
 
 .workflow-header h3 {
   margin: 0;
-  color: #303133;
+  color: var(--color-text-primary);
   font-size: 18px;
   font-weight: 600;
 }
@@ -302,27 +302,27 @@ defineExpose({
 }
 
 .workflow-step.pending .step-icon {
-  background: #f5f7fa;
-  color: #909399;
-  border: 2px solid #e4e7ed;
+  background: var(--color-bg-page);
+  color: var(--color-text-secondary);
+  border: 2px solid var(--color-border-light);
 }
 
 .workflow-step.active .step-icon {
-  background: #e6f7ff;
-  color: #1890ff;
-  border: 2px solid #1890ff;
+  background: var(--color-info-100);
+  color: var(--color-info-500);
+  border: 2px solid var(--color-info-500);
 }
 
 .workflow-step.completed .step-icon {
-  background: #f6ffed;
-  color: #52c41a;
-  border: 2px solid #52c41a;
+  background: var(--color-success-100);
+  color: var(--color-success-600);
+  border: 2px solid var(--color-success-600);
 }
 
 .workflow-step.error .step-icon {
-  background: #fff2f0;
-  color: #ff4d4f;
-  border: 2px solid #ff4d4f;
+  background: var(--color-danger-100);
+  color: var(--color-danger-500);
+  border: 2px solid var(--color-danger-500);
 }
 
 .icon-completed,
@@ -337,12 +337,12 @@ defineExpose({
   top: 32px;
   width: 2px;
   height: 40px;
-  background: #e4e7ed;
+  background: var(--color-border-light);
   z-index: 1;
 }
 
 .workflow-step.completed .step-connector {
-  background: #52c41a;
+  background: var(--color-success-600);
 }
 
 .step-content {
@@ -353,26 +353,26 @@ defineExpose({
 .step-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--color-text-primary);
   margin-bottom: 4px;
 }
 
 .step-description {
   font-size: 14px;
-  color: #606266;
+  color: var(--color-text-regular);
   margin-bottom: 8px;
 }
 
 .step-count {
   font-size: 13px;
-  color: #409eff;
+  color: var(--color-primary);
   font-weight: 500;
   margin-bottom: 4px;
 }
 
 .step-time {
   font-size: 12px;
-  color: #909399;
+  color: var(--color-text-secondary);
 }
 
 .step-actions {
@@ -384,7 +384,7 @@ defineExpose({
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 15px;
   padding: 15px;
-  background: #f8f9fa;
+  background: var(--color-bg-light);
   border-radius: 6px;
 }
 
@@ -395,7 +395,7 @@ defineExpose({
 .stat-label {
   display: block;
   font-size: 12px;
-  color: #909399;
+  color: var(--color-text-secondary);
   margin-bottom: 4px;
 }
 
@@ -403,7 +403,7 @@ defineExpose({
   display: block;
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--color-text-primary);
 }
 
 @media (max-width: 768px) {

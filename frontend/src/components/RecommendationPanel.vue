@@ -2,11 +2,11 @@
   <div class="recommendation-panel">
     <el-card class="panel-card">
       <template #header>
-        <div class="card-header">
-          <span class="title">
+        <div class="unified-card-header gradient-info">
+          <h3 class="header-title">
             <el-icon><TrendCharts /></el-icon>
             {{ title }}
-          </span>
+          </h3>
           <div class="header-actions">
             <el-button
               size="small"

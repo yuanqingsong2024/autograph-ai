@@ -1,0 +1,494 @@
+/**
+ * Typography Tokens - 字体令牌系统
+ * 
+ * 本文件定义了整个应用的字体系统,包括:
+ * - 字体族 (Font Families)
+ * - 字体大小 (Font Sizes)
+ * - 字重 (Font Weights)
+ * - 行高 (Line Heights)
+ * - 字间距 (Letter Spacing)
+ * 
+ * 这些令牌从现有的70+个CSS文件中提取并标准化
+ * 确保整个应用的字体使用一致性
+ */
+
+:root {
+  /* ==================== 字体族 (Font Families) ==================== */
+  
+  /**
+   * 主字体族 - 用于正文和大部分UI元素
+   * 优先使用系统字体以获得最佳性能和本地化支持
+   */
+  --font-family-primary: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 
+    'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 
+    'Microsoft YaHei', '微软雅黑', sans-serif;
+  
+  /**
+   * 基础字体族 - 与primary相同,用于向后兼容
+   */
+  --font-family-base: 'Helvetica Neue', Helvetica, 'PingFang SC', 
+    'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+  
+  /**
+   * 标题字体族 - 用于标题和重要文本
+   */
+  --font-family-heading: -apple-system, BlinkMacSystemFont, 'Segoe UI', 
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 
+    'Helvetica Neue', Helvetica, Arial, sans-serif;
+  
+  /**
+   * 等宽字体族 - 用于代码、数字等需要对齐的内容
+   */
+  --font-family-mono: 'SF Mono', Monaco, Inconsolata, 'Roboto Mono', 
+    SFMono-Regular, Consolas, 'Liberation Mono', Menlo, 
+    'Courier New', Courier, monospace;
+  
+  /**
+   * 代码字体族 - 专门用于代码块
+   */
+  --font-family-code: 'Courier New', Courier, monospace;
+  
+  /* ==================== 字体大小 (Font Sizes) ==================== */
+  
+  /**
+   * 基础字体大小比例系统
+   * 使用像素值确保精确控制,同时提供rem值用于可访问性
+   */
+  
+  /* 超小字体 - 用于辅助信息、标签等 */
+  --font-size-xs: 10px;      /* 0.625rem */
+  --font-size-2xs: 11px;     /* 0.6875rem */
+  
+  /* 小字体 - 用于次要文本、说明等 */
+  --font-size-sm: 12px;      /* 0.75rem */
+  --font-size-13: 13px;      /* 0.8125rem */
+  
+  /* 基础字体 - 用于正文和大部分UI元素 */
+  --font-size-base: 14px;    /* 0.875rem */
+  --font-size-md: 14px;      /* 0.875rem - 与base相同 */
+  --font-size-15: 15px;      /* 0.9375rem */
+  
+  /* 大字体 - 用于强调文本、小标题等 */
+  --font-size-lg: 16px;      /* 1rem */
+  --font-size-17: 17px;      /* 1.0625rem */
+  --font-size-xl: 18px;      /* 1.125rem */
+  --font-size-19: 19px;      /* 1.1875rem */
+  
+  /* 超大字体 - 用于标题、重要数字等 */
+  --font-size-2xl: 20px;     /* 1.25rem */
+  --font-size-22: 22px;      /* 1.375rem */
+  --font-size-3xl: 24px;     /* 1.5rem */
+  --font-size-26: 26px;      /* 1.625rem */
+  --font-size-28: 28px;      /* 1.75rem */
+  --font-size-4xl: 30px;     /* 1.875rem */
+  --font-size-32: 32px;      /* 2rem */
+  
+  /* 巨大字体 - 用于主标题、英雄区域等 */
+  --font-size-5xl: 36px;     /* 2.25rem */
+  --font-size-40: 40px;      /* 2.5rem */
+  --font-size-42: 42px;      /* 2.625rem */
+  --font-size-6xl: 48px;     /* 3rem */
+  --font-size-56: 56px;      /* 3.5rem */
+  --font-size-7xl: 64px;     /* 4rem */
+  --font-size-8xl: 80px;     /* 5rem */
+  
+  /* Rem单位字体大小 - 用于可访问性和响应式设计 */
+  --font-size-rem-xs: 0.75rem;
+  --font-size-rem-sm: 0.875rem;
+  --font-size-rem-base: 1rem;
+  --font-size-rem-lg: 1.125rem;
+  --font-size-rem-xl: 1.25rem;
+  --font-size-rem-2xl: 1.5rem;
+  --font-size-rem-3xl: 1.875rem;
+  --font-size-rem-4xl: 2.25rem;
+  --font-size-rem-5xl: 3rem;
+  
+  /* ==================== 字重 (Font Weights) ==================== */
+  
+  /**
+   * 字重系统 - 从细到粗
+   * 使用数字值确保跨字体的一致性
+   */
+  
+  --font-weight-thin: 100;
+  --font-weight-extralight: 200;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-regular: 400;      /* 与normal相同 */
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+  
+  /* ==================== 行高 (Line Heights) ==================== */
+  
+  /**
+   * 行高系统 - 用于控制文本垂直间距
+   * 使用无单位值确保相对于字体大小的比例
+   */
+  
+  /* 紧凑行高 - 用于标题、按钮等 */
+  --line-height-none: 1;
+  --line-height-tighter: 1.1;
+  --line-height-tight: 1.25;
+  
+  /* 标准行高 - 用于大部分文本 */
+  --line-height-snug: 1.375;
+  --line-height-normal: 1.5;
+  --line-height-base: 1.5;         /* 与normal相同 */
+  
+  /* 宽松行高 - 用于长文本、段落等 */
+  --line-height-relaxed: 1.625;
+  --line-height-loose: 2;
+  
+  /* 特定像素行高 - 用于精确控制 */
+  --line-height-18: 18px;
+  --line-height-20: 20px;
+  --line-height-24: 24px;
+  --line-height-32: 32px;
+  --line-height-36: 36px;
+  
+  /* ==================== 字间距 (Letter Spacing) ==================== */
+  
+  /**
+   * 字间距系统 - 用于微调文本密度
+   * 负值使文本更紧凑,正值使文本更宽松
+   */
+  
+  /* 紧凑字间距 - 用于标题、大字体 */
+  --letter-spacing-tighter: -0.025em;
+  --letter-spacing-tight: -0.02em;
+  --letter-spacing-snug: -0.01em;
+  
+  /* 标准字间距 */
+  --letter-spacing-normal: 0;
+  
+  /* 宽松字间距 - 用于小字体、全大写文本 */
+  --letter-spacing-wide: 0.025em;
+  --letter-spacing-wider: 0.05em;
+  --letter-spacing-widest: 0.1em;
+  
+  /* 像素字间距 - 用于精确控制 */
+  --letter-spacing-px-tight: -0.5px;
+  --letter-spacing-px-normal: 0;
+  --letter-spacing-px-wide: 0.3px;
+  --letter-spacing-px-wider: 0.5px;
+  --letter-spacing-px-widest: 0.8px;
+  
+  /* ==================== 文本转换 (Text Transform) ==================== */
+  
+  /**
+   * 文本转换令牌 - 用于一致的文本样式
+   */
+  --text-transform-none: none;
+  --text-transform-uppercase: uppercase;
+  --text-transform-lowercase: lowercase;
+  --text-transform-capitalize: capitalize;
+  
+  /* ==================== 文本装饰 (Text Decoration) ==================== */
+  
+  /**
+   * 文本装饰令牌
+   */
+  --text-decoration-none: none;
+  --text-decoration-underline: underline;
+  --text-decoration-line-through: line-through;
+  
+  /* ==================== 响应式字体大小 (Responsive Font Sizes) ==================== */
+  
+  /**
+   * 移动端字体大小 - 针对小屏幕优化
+   */
+  --mobile-font-size-xs: 10px;
+  --mobile-font-size-sm: 11px;
+  --mobile-font-size-base: 12px;
+  --mobile-font-size-md: 13px;
+  --mobile-font-size-lg: 14px;
+  --mobile-font-size-xl: 16px;
+  --mobile-font-size-2xl: 18px;
+  --mobile-font-size-3xl: 20px;
+  --mobile-font-size-4xl: 24px;
+  --mobile-font-size-5xl: 28px;
+  
+  /**
+   * 平板端字体大小 - 针对中等屏幕优化
+   */
+  --tablet-font-size-xs: 11px;
+  --tablet-font-size-sm: 12px;
+  --tablet-font-size-base: 13px;
+  --tablet-font-size-md: 14px;
+  --tablet-font-size-lg: 15px;
+  --tablet-font-size-xl: 17px;
+  --tablet-font-size-2xl: 19px;
+  --tablet-font-size-3xl: 22px;
+  --tablet-font-size-4xl: 28px;
+  --tablet-font-size-5xl: 32px;
+  
+  /**
+   * 流式字体大小 - 使用clamp()实现自适应
+   * 在最小值和最大值之间根据视口宽度自动调整
+   */
+  --font-size-fluid-xs: clamp(10px, 1.2vw, 12px);
+  --font-size-fluid-sm: clamp(12px, 1.5vw, 14px);
+  --font-size-fluid-base: clamp(14px, 1.8vw, 16px);
+  --font-size-fluid-lg: clamp(16px, 2vw, 18px);
+  --font-size-fluid-xl: clamp(18px, 2.2vw, 20px);
+  --font-size-fluid-2xl: clamp(20px, 2.5vw, 24px);
+  --font-size-fluid-3xl: clamp(24px, 3vw, 30px);
+  --font-size-fluid-4xl: clamp(30px, 4vw, 36px);
+  
+  /* ==================== 排版比例 (Typography Scale) ==================== */
+  
+  /**
+   * 排版比例系统 - 用于创建和谐的字体大小关系
+   * 基于模块化比例理论
+   */
+  --typography-scale-ratio: 1.25;  /* 大三度比例 */
+  --typography-scale-base: 1rem;
+  
+  /* ==================== 特殊用途字体大小 (Special Purpose Font Sizes) ==================== */
+  
+  /**
+   * 组件特定字体大小
+   */
+  
+  /* 卡片组件 */
+  --card-title-size: var(--font-size-lg);
+  --card-subtitle-size: var(--font-size-sm);
+  --card-text-size: var(--font-size-base);
+  --card-icon-size: 20px;
+  
+  /* 页面头部 */
+  --header-title-size: var(--font-size-3xl);
+  --header-subtitle-size: var(--font-size-base);
+  --header-title-icon-size: 28px;
+  --header-title-line-height: 1.2;
+  --header-subtitle-line-height: 1.5;
+  
+  /* 统计卡片 */
+  --stat-value-size: var(--font-size-4xl);
+  --stat-label-size: var(--font-size-sm);
+  
+  /* 内容区域 */
+  --content-title-size: var(--font-size-2xl);
+  --content-subtitle-size: var(--font-size-base);
+  --content-text-size: var(--font-size-base);
+  --content-line-height: 1.6;
+  
+  /* 按钮 */
+  --button-font-size-sm: var(--font-size-sm);
+  --button-font-size-base: var(--font-size-base);
+  --button-font-size-lg: var(--font-size-lg);
+  
+  /* 输入框 */
+  --input-font-size: var(--font-size-base);
+  --input-placeholder-size: var(--font-size-sm);
+  
+  /* 标签 */
+  --label-font-size: var(--font-size-sm);
+  --label-font-weight: var(--font-weight-medium);
+  
+  /* 提示文本 */
+  --hint-font-size: var(--font-size-xs);
+  --hint-line-height: var(--line-height-normal);
+}
+
+/* ==================== 深色主题字体调整 (Dark Theme Typography) ==================== */
+
+/**
+ * 深色主题下的字体调整
+ * 在深色背景上,字体可能需要稍微调整以保持可读性
+ */
+html.dark,
+.dark,
+[data-theme="dark"] {
+  /* 深色主题下可以稍微增加字重以提高可读性 */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  
+  /* 深色主题下可以稍微增加字间距 */
+  --letter-spacing-normal: 0.01em;
+}
+
+/* ==================== 响应式字体调整 (Responsive Typography) ==================== */
+
+/**
+ * 平板设备 (768px - 1024px)
+ */
+@media (min-width: 768px) and (max-width: 1024px) {
+  :root {
+    --font-size-base: 13px;
+    --font-size-lg: 15px;
+    --font-size-xl: 17px;
+    --font-size-2xl: 19px;
+    --font-size-3xl: 22px;
+    --font-size-4xl: 28px;
+    
+    --header-title-size: var(--font-size-2xl);
+    --stat-value-size: var(--font-size-3xl);
+  }
+}
+
+/**
+ * 移动设备 (< 768px)
+ */
+@media (max-width: 767px) {
+  :root {
+    --font-size-base: 12px;
+    --font-size-lg: 14px;
+    --font-size-xl: 16px;
+    --font-size-2xl: 18px;
+    --font-size-3xl: 20px;
+    --font-size-4xl: 24px;
+    --font-size-5xl: 28px;
+    
+    --header-title-size: var(--font-size-xl);
+    --header-subtitle-size: var(--font-size-sm);
+    --stat-value-size: var(--font-size-2xl);
+    --content-title-size: var(--font-size-lg);
+    
+    /* 移动端行高调整 */
+    --line-height-normal: 1.6;
+    --line-height-relaxed: 1.75;
+  }
+}
+
+/**
+ * 小屏幕移动设备 (< 480px)
+ */
+@media (max-width: 479px) {
+  :root {
+    --font-size-base: 11px;
+    --font-size-lg: 13px;
+    --font-size-xl: 15px;
+    --font-size-2xl: 17px;
+    --font-size-3xl: 19px;
+    --font-size-4xl: 22px;
+    
+    --header-title-size: var(--font-size-lg);
+    --stat-value-size: var(--font-size-xl);
+  }
+}
+
+/* ==================== 打印样式 (Print Styles) ==================== */
+
+/**
+ * 打印时的字体优化
+ */
+@media print {
+  :root {
+    /* 打印时使用衬线字体以提高可读性 */
+    --font-family-primary: Georgia, 'Times New Roman', Times, serif;
+    --font-family-base: Georgia, 'Times New Roman', Times, serif;
+    
+    /* 打印时使用绝对单位 */
+    --font-size-base: 12pt;
+    --font-size-lg: 14pt;
+    --font-size-xl: 16pt;
+    --font-size-2xl: 18pt;
+    --font-size-3xl: 22pt;
+    
+    /* 打印时增加行高以提高可读性 */
+    --line-height-normal: 1.6;
+    --line-height-relaxed: 1.8;
+  }
+}
+
+/* ==================== 可访问性增强 (Accessibility Enhancements) ==================== */
+
+/**
+ * 用户偏好减少动画时的字体调整
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    /* 减少动画时可以稍微增加字重以补偿缺少的视觉反馈 */
+    --font-weight-normal: 450;
+  }
+}
+
+/**
+ * 高对比度模式
+ */
+@media (prefers-contrast: high) {
+  :root {
+    /* 高对比度模式下增加字重 */
+    --font-weight-normal: 500;
+    --font-weight-medium: 600;
+    --font-weight-semibold: 700;
+  }
+}
+
+/* ==================== 工具类 (Utility Classes) ==================== */
+
+/**
+ * 字体族工具类
+ */
+.font-primary { font-family: var(--font-family-primary); }
+.font-heading { font-family: var(--font-family-heading); }
+.font-mono { font-family: var(--font-family-mono); }
+.font-code { font-family: var(--font-family-code); }
+
+/**
+ * 字体大小工具类
+ */
+.text-xs { font-size: var(--font-size-xs); }
+.text-sm { font-size: var(--font-size-sm); }
+.text-base { font-size: var(--font-size-base); }
+.text-lg { font-size: var(--font-size-lg); }
+.text-xl { font-size: var(--font-size-xl); }
+.text-2xl { font-size: var(--font-size-2xl); }
+.text-3xl { font-size: var(--font-size-3xl); }
+.text-4xl { font-size: var(--font-size-4xl); }
+.text-5xl { font-size: var(--font-size-5xl); }
+
+/**
+ * 字重工具类
+ */
+.font-light { font-weight: var(--font-weight-light); }
+.font-normal { font-weight: var(--font-weight-normal); }
+.font-medium { font-weight: var(--font-weight-medium); }
+.font-semibold { font-weight: var(--font-weight-semibold); }
+.font-bold { font-weight: var(--font-weight-bold); }
+.font-extrabold { font-weight: var(--font-weight-extrabold); }
+
+/**
+ * 行高工具类
+ */
+.leading-none { line-height: var(--line-height-none); }
+.leading-tight { line-height: var(--line-height-tight); }
+.leading-snug { line-height: var(--line-height-snug); }
+.leading-normal { line-height: var(--line-height-normal); }
+.leading-relaxed { line-height: var(--line-height-relaxed); }
+.leading-loose { line-height: var(--line-height-loose); }
+
+/**
+ * 字间距工具类
+ */
+.tracking-tighter { letter-spacing: var(--letter-spacing-tighter); }
+.tracking-tight { letter-spacing: var(--letter-spacing-tight); }
+.tracking-normal { letter-spacing: var(--letter-spacing-normal); }
+.tracking-wide { letter-spacing: var(--letter-spacing-wide); }
+.tracking-wider { letter-spacing: var(--letter-spacing-wider); }
+.tracking-widest { letter-spacing: var(--letter-spacing-widest); }
+
+/**
+ * 文本转换工具类
+ */
+.uppercase { text-transform: uppercase; }
+.lowercase { text-transform: lowercase; }
+.capitalize { text-transform: capitalize; }
+.normal-case { text-transform: none; }
+
+/**
+ * 文本装饰工具类
+ */
+.underline { text-decoration: underline; }
+.line-through { text-decoration: line-through; }
+.no-underline { text-decoration: none; }
+
+/**
+ * 字体样式工具类
+ */
+.italic { font-style: italic; }
+.not-italic { font-style: normal; }

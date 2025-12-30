@@ -2,8 +2,8 @@
 // 完全绕过CSS，直接通过JavaScript控制动画
 
 export function initLoginAnimations() {
-  // 等待DOM加载完成
-  setTimeout(() => {
+  // 使用 requestAnimationFrame 替代 setTimeout，更快响应
+  requestAnimationFrame(() => {
     // Logo 浮动动画
     const logo = document.querySelector(".app-logo");
     if (logo) {
@@ -118,4 +118,11 @@ export function stopLoginAnimations() {
       animations.forEach((anim) => anim.cancel());
     });
   });
+}
+
+// 预加载登录页资源
+export function preloadLoginResources() {
+  // 预加载 logo 图片
+  const img = new Image();
+  img.src = '/Autograph.ai.png?v=2';
 }

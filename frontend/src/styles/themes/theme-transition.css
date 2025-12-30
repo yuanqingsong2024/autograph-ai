@@ -1,0 +1,261 @@
+/**
+ * Theme Transition Styles - 主题过渡样式
+ * 
+ * 功能:
+ * - 统一的过渡时长变量（200ms）
+ * - GPU加速过渡效果（transform和opacity）
+ * - 背景色、边框色、文字颜色统一过渡
+ * - 减少动画偏好支持（prefers-reduced-motion）
+ * 
+ * 需求: 1.2, 1.3, 1.5
+ */
+
+/* ==================== 过渡时长变量 ==================== */
+:root {
+  /* 主题切换过渡时长 - 需求1.1: 200ms内完成 */
+  --theme-transition-duration: 200ms;
+  --theme-transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* 过渡属性分组 */
+  --theme-transition-colors: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing);
+  
+  --theme-transition-visual: 
+    box-shadow var(--theme-transition-duration) var(--theme-transition-timing),
+    opacity var(--theme-transition-duration) var(--theme-transition-timing);
+  
+  --theme-transition-all: 
+    var(--theme-transition-colors),
+    var(--theme-transition-visual);
+}
+
+/* ==================== 主题切换过渡类 ==================== */
+/* 
+ * 当主题切换时，此类会被添加到html元素
+ * 需求1.3: 对背景色、边框色和文字颜色应用统一的过渡时长
+ */
+.theme-transitioning {
+  /* 为根元素添加过渡 */
+  transition: var(--theme-transition-colors) !important;
+}
+
+/* 所有子元素继承过渡效果 */
+.theme-transitioning *,
+.theme-transitioning *::before,
+.theme-transitioning *::after {
+  transition: var(--theme-transition-colors) !important;
+}
+
+/* ==================== GPU加速优化 ==================== */
+/* 
+ * 需求1.2: 使用CSS transform和opacity实现GPU加速过渡效果
+ * 为复杂组件启用GPU加速
+ */
+.theme-transitioning .el-card,
+.theme-transitioning .stat-card,
+.theme-transitioning .stats-card,
+.theme-transitioning .page-header,
+.theme-transitioning .page-header-compact,
+.theme-transitioning .charts-section,
+.theme-transitioning .el-table,
+.theme-transitioning .recent-activity,
+.theme-transitioning [class*="chart"] {
+  /* GPU加速层 */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+  
+  /* 包含opacity的过渡以利用GPU */
+  transition: 
+    var(--theme-transition-colors),
+    opacity var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* ==================== will-change优化类 ==================== */
+/* 
+ * 需求4.1: 对复杂组件使用will-change属性预优化
+ * 此类由ThemePerformanceOptimizer动态添加
+ */
+.theme-will-change-optimized {
+  will-change: background-color, border-color, color, transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* ==================== 特定组件过渡优化 ==================== */
+
+/* 统计卡片 - 确保平滑过渡 */
+.theme-transitioning .stat-card,
+.theme-transitioning .stats-card,
+.theme-transitioning .stat-value,
+.theme-transitioning .stat-label,
+.theme-transitioning .stat-icon {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing),
+    box-shadow var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 页面头部 - 渐变背景过渡 */
+.theme-transitioning .page-header,
+.theme-transitioning .page-header-compact {
+  transition: 
+    background var(--theme-transition-duration) var(--theme-transition-timing),
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    box-shadow var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 头部按钮 - 确保文字和背景同步过渡 */
+.theme-transitioning .page-header .el-button,
+.theme-transitioning .page-header-compact .el-button,
+.theme-transitioning .header-actions .el-button {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing),
+    box-shadow var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 卡片组件 */
+.theme-transitioning .el-card,
+.theme-transitioning .el-card__header,
+.theme-transitioning .el-card__body {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing),
+    box-shadow var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 表格组件 */
+.theme-transitioning .el-table,
+.theme-transitioning .el-table th,
+.theme-transitioning .el-table td,
+.theme-transitioning .el-table tr {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 图表区域 */
+.theme-transitioning .charts-section,
+.theme-transitioning [class*="chart"] {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 导航栏和侧边栏 */
+.theme-transitioning .navbar,
+.theme-transitioning .sidebar,
+.theme-transitioning .el-menu,
+.theme-transitioning .el-menu-item {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 表单元素 */
+.theme-transitioning .el-input__wrapper,
+.theme-transitioning .el-input__inner,
+.theme-transitioning .el-textarea__inner,
+.theme-transitioning .el-select .el-input__wrapper {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing),
+    box-shadow var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* 对话框 */
+.theme-transitioning .el-dialog,
+.theme-transitioning .el-dialog__header,
+.theme-transitioning .el-dialog__body,
+.theme-transitioning .el-dialog__footer {
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    border-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* ==================== 减少动画偏好支持 ==================== */
+/* 
+ * 需求1.5: 当用户启用减少动画偏好设置时，跳过过渡动画直接应用新主题
+ */
+@media (prefers-reduced-motion: reduce) {
+  /* 禁用所有主题过渡动画 */
+  .theme-transitioning,
+  .theme-transitioning *,
+  .theme-transitioning *::before,
+  .theme-transitioning *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  
+  /* 禁用will-change优化 */
+  .theme-will-change-optimized {
+    will-change: auto !important;
+    transform: none !important;
+  }
+  
+  /* 重置过渡时长变量 */
+  :root {
+    --theme-transition-duration: 0ms;
+  }
+}
+
+/* ==================== 性能降级支持 ==================== */
+/* 
+ * 需求4.5: 低性能设备简化过渡效果
+ * 通过JavaScript检测后添加此类
+ */
+.theme-reduced-motion {
+  --theme-transition-duration: 0ms;
+}
+
+.theme-reduced-motion .theme-transitioning,
+.theme-reduced-motion .theme-transitioning *,
+.theme-reduced-motion .theme-transitioning *::before,
+.theme-reduced-motion .theme-transitioning *::after {
+  transition: none !important;
+}
+
+/* 中等性能设备 - 简化过渡 */
+.theme-medium-performance {
+  --theme-transition-duration: 150ms;
+}
+
+.theme-medium-performance .theme-transitioning *,
+.theme-medium-performance .theme-transitioning *::before,
+.theme-medium-performance .theme-transitioning *::after {
+  /* 只过渡最基本的颜色属性 */
+  transition: 
+    background-color var(--theme-transition-duration) var(--theme-transition-timing),
+    color var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}
+
+/* ==================== 过渡完成后的清理 ==================== */
+/* 
+ * 需求1.4: 主题切换完成后移除临时过渡样式
+ * 确保不影响后续交互性能
+ */
+
+/* 非过渡状态下，移除GPU加速层以释放资源 */
+:not(.theme-transitioning) .theme-will-change-optimized {
+  will-change: auto;
+  transform: none;
+  backface-visibility: visible;
+}
+
+/* ==================== 滚动条过渡 ==================== */
+/* 滚动条颜色也需要平滑过渡 */
+.theme-transitioning ::-webkit-scrollbar-track,
+.theme-transitioning ::-webkit-scrollbar-thumb {
+  transition: background-color var(--theme-transition-duration) var(--theme-transition-timing) !important;
+}

@@ -1,0 +1,109 @@
+/**
+ * Config Error Notification Styles
+ * API配置错误通知样式
+ * 
+ * Validates: Requirements 6.1, 6.3
+ */
+
+/* 配置错误通知基础样式 */
+.config-error-notification {
+  max-width: 400px;
+}
+
+.config-error-notification .el-notification__content {
+  margin-top: 8px;
+}
+
+/* 暗色主题适配 */
+[data-theme="dark"] .config-error-notification {
+  background-color: var(--el-bg-color-overlay);
+  border-color: var(--el-border-color);
+}
+
+[data-theme="dark"] .config-error-notification .el-notification__title {
+  color: var(--el-text-color-primary);
+}
+
+[data-theme="dark"] .config-error-notification .el-notification__content {
+  color: var(--el-text-color-regular);
+}
+
+/* 错误类型特定样式 */
+.config-error-notification.el-notification--error {
+  border-left: 4px solid var(--el-color-danger);
+}
+
+.config-error-notification.el-notification--warning {
+  border-left: 4px solid var(--el-color-warning);
+}
+
+.config-error-notification.el-notification--success {
+  border-left: 4px solid var(--el-color-success);
+}
+
+.config-error-notification.el-notification--info {
+  border-left: 4px solid var(--el-color-info);
+}
+
+/* 操作建议区域样式 */
+.config-error-notification .actions-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.config-error-notification .actions-section strong {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+}
+
+.config-error-notification .actions-list {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+/* 重试按钮样式 */
+.config-error-notification .retry-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.config-error-notification .retry-section .el-button {
+  width: 100%;
+}
+
+/* 表单错误高亮样式 */
+.config-form-field-error {
+  animation: shake 0.5s ease-in-out;
+}
+
+.config-form-field-error .el-input__wrapper,
+.config-form-field-error .el-select__wrapper {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset !important;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+  20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+/* 错误提示气泡样式 */
+.config-error-tooltip {
+  max-width: 300px;
+}
+
+.config-error-tooltip .el-popper__arrow::before {
+  border-color: var(--el-color-danger);
+}
+
+/* 响应式适配 */
+@media (max-width: 768px) {
+  .config-error-notification {
+    max-width: calc(100vw - 32px);
+    right: 16px !important;
+  }
+}

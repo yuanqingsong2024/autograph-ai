@@ -2,20 +2,21 @@
   <div class="version-history">
     <el-card class="history-card">
       <template #header>
-        <div class="card-header">
-          <span class="title">
+        <div class="unified-card-header gradient-cyan">
+          <h3 class="header-title">
             <el-icon><Clock /></el-icon>
             版本历史
-          </span>
-          <el-button
-            type="primary"
-            size="small"
-            :loading="loading"
-            @click="refreshHistory"
-          >
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
+          </h3>
+          <div class="header-actions">
+            <el-button
+              size="small"
+              :loading="loading"
+              @click="refreshHistory"
+            >
+              <el-icon><Refresh /></el-icon>
+              刷新
+            </el-button>
+          </div>
         </div>
       </template>
 

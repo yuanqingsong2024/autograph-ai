@@ -1,0 +1,407 @@
+/**
+ * Theme Layout Stability - 主题切换布局稳定性
+ * 
+ * 任务 5.1: 检查并修复主题切换时的布局跳动
+ * 
+ * 此文件确保在浅色和深色主题之间切换时，布局属性保持一致。
+ * 深色主题应该只修改视觉属性（颜色、背景、边框、阴影），
+ * 而不应该修改布局属性（padding、margin、width、gap、grid-template-columns）。
+ * 
+ * Requirements: 5.1, 5.3
+ * - WHEN 用户切换主题 THEN 系统 SHALL 保持所有间距值不变
+ * - WHEN 页面刷新后 THEN 系统 SHALL 确保布局与刷新前保持一致
+ * 
+ * Property 5: 主题切换布局稳定性
+ * *对于任意*页面，在浅色主题和深色主题下，所有布局相关属性
+ * （width、padding、margin、gap）的计算值应保持相同
+ */
+
+/* ==================== 布局属性统一 ==================== */
+/* 确保这些布局属性在两个主题下保持一致 */
+
+/* 容器布局 - 使用CSS变量确保一致性 */
+/* 注意: .main-container 不需要左右 padding，由 Layout.vue 的 .app-main 控制 */
+.page-container,
+.content-container,
+.app-container,
+html.dark .page-container,
+html.dark .content-container,
+html.dark .app-container,
+[data-theme="dark"] .page-container,
+[data-theme="dark"] .content-container,
+[data-theme="dark"] .app-container {
+  max-width: var(--container-max-width, 1400px);
+  padding-left: var(--container-padding-desktop, 24px);
+  padding-right: var(--container-padding-desktop, 24px);
+}
+
+/* .main-container 不需要左右 padding */
+.main-container,
+html.dark .main-container,
+[data-theme="dark"] .main-container {
+  max-width: var(--container-max-width, 1400px);
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* 响应式容器边距 - 确保两个主题一致 */
+/* 注意: .main-container 不需要左右 padding */
+@media (max-width: 1024px) {
+  .page-container,
+  .content-container,
+  .app-container,
+  html.dark .page-container,
+  html.dark .content-container,
+  html.dark .app-container,
+  [data-theme="dark"] .page-container,
+  [data-theme="dark"] .content-container,
+  [data-theme="dark"] .app-container {
+    padding-left: var(--container-padding-tablet, 20px);
+    padding-right: var(--container-padding-tablet, 20px);
+  }
+}
+
+@media (max-width: 768px) {
+  .page-container,
+  .content-container,
+  .app-container,
+  html.dark .page-container,
+  html.dark .content-container,
+  html.dark .app-container,
+  [data-theme="dark"] .page-container,
+  [data-theme="dark"] .content-container,
+  [data-theme="dark"] .app-container {
+    padding-left: var(--container-padding-mobile, 16px);
+    padding-right: var(--container-padding-mobile, 16px);
+  }
+}
+
+/* ==================== 增强头部布局统一 ==================== */
+/* 修复 dark-theme-global.css 中的布局差异 */
+
+.enhanced-header,
+html.dark .enhanced-header,
+[data-theme="dark"] .enhanced-header,
+.dark .enhanced-header,
+.dark .settings .enhanced-header,
+.dark [data-v-817427b0] .enhanced-header {
+  padding: 16px 24px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.enhanced-header .header-left,
+html.dark .enhanced-header .header-left,
+[data-theme="dark"] .enhanced-header .header-left,
+.dark .enhanced-header .header-left,
+.dark .settings .enhanced-header .header-left,
+.dark [data-v-817427b0] .enhanced-header .header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.enhanced-header .header-actions,
+html.dark .enhanced-header .header-actions,
+[data-theme="dark"] .enhanced-header .header-actions,
+.dark .enhanced-header .header-actions,
+.dark .settings .enhanced-header .header-actions,
+.dark [data-v-817427b0] .enhanced-header .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 响应式增强头部 - 确保两个主题一致 */
+@media (max-width: 768px) {
+  .enhanced-header,
+  html.dark .enhanced-header,
+  [data-theme="dark"] .enhanced-header,
+  .dark .enhanced-header,
+  .dark .settings .enhanced-header,
+  .dark [data-v-817427b0] .enhanced-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  
+  .enhanced-header .header-actions,
+  html.dark .enhanced-header .header-actions,
+  [data-theme="dark"] .enhanced-header .header-actions,
+  .dark .enhanced-header .header-actions,
+  .dark .settings .enhanced-header .header-actions,
+  .dark [data-v-817427b0] .enhanced-header .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* ==================== 功能开关布局统一 ==================== */
+/* 修复 dark-theme-global.css 中的布局差异 */
+
+.feature-toggles-compact,
+html.dark .feature-toggles-compact,
+[data-theme="dark"] .feature-toggles-compact,
+.dark .feature-toggles-compact,
+.dark [data-v-817427b0] .feature-toggles-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.feature-toggles-compact .toggle-item-compact,
+html.dark .feature-toggles-compact .toggle-item-compact,
+[data-theme="dark"] .feature-toggles-compact .toggle-item-compact,
+.dark .feature-toggles-compact .toggle-item-compact,
+.dark [data-v-817427b0] .toggle-item-compact {
+  padding: 16px 24px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.feature-toggles-compact .toggle-info,
+html.dark .feature-toggles-compact .toggle-info,
+[data-theme="dark"] .feature-toggles-compact .toggle-info,
+.dark .feature-toggles-compact .toggle-info,
+.dark [data-v-817427b0] .toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 响应式功能开关 - 确保两个主题一致 */
+@media (max-width: 768px) {
+  .feature-toggles-compact .toggle-item-compact,
+  html.dark .feature-toggles-compact .toggle-item-compact,
+  [data-theme="dark"] .feature-toggles-compact .toggle-item-compact,
+  .dark .feature-toggles-compact .toggle-item-compact,
+  .dark [data-v-817427b0] .toggle-item-compact {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+
+/* ==================== 统计卡片图标布局统一 ==================== */
+/* 确保图标尺寸在两个主题下一致 */
+
+.stat-icon,
+.stats-icon,
+html.dark .stat-icon,
+html.dark .stats-icon,
+[data-theme="dark"] .stat-icon,
+[data-theme="dark"] .stats-icon,
+.dark .stat-icon,
+.dark .stats-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+/* 响应式统计图标 - 确保两个主题一致 */
+@media (max-width: 768px) {
+  .stat-icon,
+  .stats-icon,
+  html.dark .stat-icon,
+  html.dark .stats-icon,
+  [data-theme="dark"] .stat-icon,
+  [data-theme="dark"] .stats-icon,
+  .dark .stat-icon,
+  .dark .stats-icon {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-icon,
+  .stats-icon,
+  html.dark .stat-icon,
+  html.dark .stats-icon,
+  [data-theme="dark"] .stat-icon,
+  [data-theme="dark"] .stats-icon,
+  .dark .stat-icon,
+  .dark .stats-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ==================== 对话框布局统一 ==================== */
+/* 确保对话框内边距在两个主题下一致 */
+
+.el-dialog__header,
+html.dark .el-dialog__header,
+[data-theme="dark"] .el-dialog__header,
+.dark .el-dialog__header {
+  padding: 20px 24px;
+}
+
+.el-dialog__body,
+html.dark .el-dialog__body,
+[data-theme="dark"] .el-dialog__body,
+.dark .el-dialog__body {
+  padding: 24px;
+}
+
+.el-dialog__footer,
+html.dark .el-dialog__footer,
+[data-theme="dark"] .el-dialog__footer,
+.dark .el-dialog__footer {
+  padding: 16px 24px;
+}
+
+/* 响应式对话框 - 确保两个主题一致 */
+@media (max-width: 768px) {
+  .el-dialog__header,
+  html.dark .el-dialog__header,
+  [data-theme="dark"] .el-dialog__header,
+  .dark .el-dialog__header {
+    padding: 16px 20px;
+  }
+  
+  .el-dialog__body,
+  html.dark .el-dialog__body,
+  [data-theme="dark"] .el-dialog__body,
+  .dark .el-dialog__body {
+    padding: 20px;
+  }
+  
+  .el-dialog__footer,
+  html.dark .el-dialog__footer,
+  [data-theme="dark"] .el-dialog__footer,
+  .dark .el-dialog__footer {
+    padding: 12px 20px;
+  }
+}
+
+/* ==================== 区块间距统一 ==================== */
+/* 确保区块间距在两个主题下一致 */
+
+.section-gap,
+html.dark .section-gap,
+[data-theme="dark"] .section-gap,
+.dark .section-gap {
+  margin-bottom: var(--spacing-section-gap, 12px);
+}
+
+/* stats-overview, charts-section, content-section 使用父容器的 gap 布局控制间距，不需要额外的 margin-bottom */
+.stats-overview,
+html.dark .stats-overview,
+[data-theme="dark"] .stats-overview,
+.dark .stats-overview,
+.charts-section,
+html.dark .charts-section,
+[data-theme="dark"] .charts-section,
+.dark .charts-section,
+.content-section,
+html.dark .content-section,
+[data-theme="dark"] .content-section,
+.dark .content-section {
+  margin-bottom: 0 !important;
+}
+
+/* 移除 content-section 内卡片的下边距 */
+.content-section .status-card,
+.content-section .activity-card,
+html.dark .content-section .status-card,
+html.dark .content-section .activity-card,
+[data-theme="dark"] .content-section .status-card,
+[data-theme="dark"] .content-section .activity-card,
+.dark .content-section .status-card,
+.dark .content-section .activity-card {
+  margin-bottom: 0 !important;
+}
+
+.card-gap,
+html.dark .card-gap,
+[data-theme="dark"] .card-gap,
+.dark .card-gap {
+  margin-bottom: var(--spacing-card-gap, 10px);
+}
+
+/* ==================== 滚动条宽度统一 ==================== */
+/* 确保滚动条宽度在两个主题下一致 */
+
+::-webkit-scrollbar,
+html.dark ::-webkit-scrollbar,
+[data-theme="dark"] ::-webkit-scrollbar,
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.el-dialog__body::-webkit-scrollbar,
+html.dark .el-dialog__body::-webkit-scrollbar,
+[data-theme="dark"] .el-dialog__body::-webkit-scrollbar,
+.dark .el-dialog__body::-webkit-scrollbar {
+  width: 6px;
+}
+
+/* ==================== 版本侧边栏布局统一 ==================== */
+
+.version-sidebar,
+html.dark .version-sidebar,
+[data-theme="dark"] .version-sidebar,
+.dark .version-sidebar {
+  width: 320px;
+}
+
+@media (max-width: 768px) {
+  .version-sidebar,
+  html.dark .version-sidebar,
+  [data-theme="dark"] .version-sidebar,
+  .dark .version-sidebar {
+    width: 100%;
+  }
+}
+
+/* ==================== 推荐面板布局统一 ==================== */
+
+.recommendation-panel .filter-section-compact .el-select,
+html.dark .recommendation-panel .filter-section-compact .el-select,
+[data-theme="dark"] .recommendation-panel .filter-section-compact .el-select,
+.dark .recommendation-panel .filter-section-compact .el-select {
+  width: 100%;
+}
+
+/* ==================== 趋势指示器布局统一 ==================== */
+
+.trend-indicator,
+.trend,
+html.dark .trend-indicator,
+html.dark .trend,
+[data-theme="dark"] .trend-indicator,
+[data-theme="dark"] .trend,
+.dark .trend-indicator,
+.dark .trend {
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+/* ==================== 状态徽章布局统一 ==================== */
+
+.status-badge,
+html.dark .status-badge,
+[data-theme="dark"] .status-badge,
+.dark .status-badge {
+  padding: 8px 16px;
+  border-radius: 20px;
+}
+
+/* ==================== 关闭按钮布局统一 ==================== */
+
+.el-dialog__headerbtn,
+html.dark .el-dialog__headerbtn,
+[data-theme="dark"] .el-dialog__headerbtn,
+.dark .el-dialog__headerbtn {
+  width: 36px;
+  height: 36px;
+  top: 16px;
+  right: 16px;
+}

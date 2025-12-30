@@ -32,7 +32,7 @@
                   show-score
                   text-color="#ff9900"
                 />
-                <span style="margin-left: 8px; color: #909399">
+                <span style="margin-left: 8px; color: var(--color-text-secondary)">
                   ({{ template.rating_count }} 人评价)
                 </span>
               </el-descriptions-item>
@@ -432,7 +432,7 @@ updatePreview();
 }
 
 .description {
-  color: #606266;
+  color: var(--color-text-regular);
   margin-bottom: 20px;
   line-height: 1.6;
 }
@@ -457,7 +457,7 @@ updatePreview();
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--color-text-secondary);
 }
 
 .action-buttons {
@@ -470,7 +470,7 @@ updatePreview();
 .preview-panel {
   position: sticky;
   top: 20px;
-  background: #f5f7fa;
+  background: var(--color-bg-page);
   border-radius: 8px;
   padding: 20px;
   height: calc(100vh - 200px);
@@ -495,11 +495,11 @@ updatePreview();
 
 .preview-content :deep(strong) {
   font-weight: 600;
-  color: #303133;
+  color: var(--color-text-primary);
 }
 
 .preview-content :deep(em) {
   font-style: italic;
-  color: #606266;
+  color: var(--color-text-regular);
 }
 </style>

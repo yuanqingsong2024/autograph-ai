@@ -4,17 +4,21 @@
       <!-- 最近活动 -->
       <el-card class="activity-card" shadow="hover">
         <template #header>
-          <div class="card-header">
-            <h3>最近活动</h3>
-            <el-button
-              size="small"
-              text
-              class="dark-text-button"
-              @click="$emit('refresh')"
-            >
-              <el-icon><Refresh /></el-icon>
-              刷新
-            </el-button>
+          <div class="unified-card-header gradient-info compact">
+            <h3 class="header-title">
+              <el-icon><Clock /></el-icon>
+              最近活动
+            </h3>
+            <div class="header-actions">
+              <el-button
+                size="small"
+                class="header-action-button"
+                @click="$emit('refresh')"
+              >
+                <el-icon><Refresh /></el-icon>
+                刷新
+              </el-button>
+            </div>
           </div>
         </template>
         <div class="activity-list">
@@ -58,11 +62,16 @@
       <!-- 系统状态 -->
       <el-card class="status-card" shadow="hover">
         <template #header>
-          <div class="card-header">
-            <h3>系统状态</h3>
-            <div class="status-indicator-horizontal" :class="systemStatusClass">
-              <el-icon><TrendCharts /></el-icon>
-              <span>{{ systemStatusText }}</span>
+          <div class="unified-card-header gradient-success compact">
+            <h3 class="header-title">
+              <el-icon><Monitor /></el-icon>
+              系统状态
+            </h3>
+            <div class="header-actions">
+              <div class="status-indicator-horizontal" :class="systemStatusClass">
+                <el-icon><TrendCharts /></el-icon>
+                <span>{{ systemStatusText }}</span>
+              </div>
             </div>
           </div>
         </template>
@@ -152,6 +161,7 @@
  *   @refresh="handleRefresh"
  * />
  */
+import { computed } from "vue";
 import {
   Collection,
   MagicStick,
@@ -159,6 +169,8 @@ import {
   TrendCharts,
   Refresh,
   Setting,
+  Monitor,
+  Clock,
 } from "@element-plus/icons-vue";
 
 /**
@@ -289,15 +301,23 @@ const getActivityIconClass = (type) => {
 </script>
 
 <style lang="scss" scoped>
-/* 内容区域 */
+/* 内容区域 - 内边距由父容器 .dashboard 统一控制 (Requirements 1.5, 2.1) */
 .content-section {
-  padding: 0 20px;
-  margin-bottom: 32px;
+  padding: 0;
+  margin: 0 !important; /* 间距由父容器统一控制 */
+  margin-bottom: 0 !important;
 
   .content-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 24px;
+    margin-bottom: 0 !important; /* 移除下边距 */
+
+    /* 移除所有卡片的下边距 - 间距由 grid gap 统一控制 */
+    > .activity-card,
+    > .status-card {
+      margin-bottom: 0 !important;
+    }
   }
 
   .activity-card,
@@ -305,24 +325,11 @@ const getActivityIconClass = (type) => {
     border-radius: 16px;
     border: 1px solid #e5e7eb;
     overflow: hidden;
+    margin-bottom: 0 !important; /* 移除下边距 */
 
     :deep(.el-card__header) {
-      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-      border-bottom: 1px solid #e2e8f0;
-      padding: 20px 24px;
-
-      .card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-
-        h3 {
-          margin: 0;
-          color: #0f0f0f;
-          font-size: 18px;
-          font-weight: 600;
-        }
-      }
+      padding: 0;
+      border-bottom: none;
     }
 
     :deep(.el-card__body) {
@@ -331,17 +338,46 @@ const getActivityIconClass = (type) => {
   }
 }
 
-/* 深色文字按钮 */
-.dark-text-button {
-  color: #0f0f0f !important;
+/* 头部操作按钮 */
+.header-action-button {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #1f2937 !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
   font-weight: 600 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
 
   &:hover {
+    background: rgba(255, 255, 255, 1) !important;
     color: #667eea !important;
-    background-color: #f0f4ff !important;
+    border-color: #667eea !important;
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
   }
 
   :deep(.el-icon) {
+    color: inherit !important;
+  }
+}
+
+/* 深色主题下的头部操作按钮 */
+html.dark .header-action-button,
+.dark .header-action-button {
+  background: rgba(51, 65, 85, 0.95) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.4) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+
+  &:hover {
+    background: rgba(71, 85, 105, 1) !important;
+    color: #60a5fa !important;
+    border-color: #60a5fa !important;
+    box-shadow: 0 4px 8px rgba(96, 165, 250, 0.3) !important;
+  }
+
+  :deep(.el-icon) {
+    color: inherit !important;
+  }
+
+  :deep(span) {
     color: inherit !important;
   }
 }
@@ -350,47 +386,74 @@ const getActivityIconClass = (type) => {
 .status-indicator-horizontal {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 18px;
-  border-radius: 24px;
-  font-size: 14px;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
+  height: 32px;
+  line-height: 1;
+  background: transparent;
+  border: 2px solid transparent;
 
   &.status-normal {
-    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-    color: #065f46;
-    border: 2px solid #6ee7b7;
+    color: #16a34a;
+    border-color: #16a34a;
 
     .el-icon {
-      color: #059669;
+      color: #16a34a;
+    }
+
+    .dark & {
+      color: #34d399;
+      border-color: #34d399;
+
+      .el-icon {
+        color: #34d399;
+      }
     }
   }
 
   &.status-warning {
-    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-    color: #92400e;
-    border: 2px solid #fcd34d;
+    color: #d97706;
+    border-color: #d97706;
 
     .el-icon {
       color: #d97706;
     }
+
+    .dark & {
+      color: #fbbf24;
+      border-color: #fbbf24;
+
+      .el-icon {
+        color: #fbbf24;
+      }
+    }
   }
 
   &.status-error {
-    background: linear-gradient(135deg, #fecaca 0%, #fca5a5 100%);
-    color: #991b1b;
-    border: 2px solid #f87171;
+    color: #dc2626;
+    border-color: #dc2626;
 
     .el-icon {
       color: #dc2626;
+    }
+
+    .dark & {
+      color: #f87171;
+      border-color: #f87171;
+
+      .el-icon {
+        color: #f87171;
+      }
     }
   }
 
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    opacity: 0.8;
   }
 
   span {
@@ -573,15 +636,16 @@ const getActivityIconClass = (type) => {
   }
 }
 
+/* 响应式断点 - 内边距由父容器 .dashboard 统一控制 (Requirements 1.5, 2.3) */
 @media (max-width: 768px) {
   .content-section {
-    padding: 0 16px;
+    padding: 0;
   }
 }
 
 @media (max-width: 480px) {
   .content-section {
-    padding: 0 12px;
+    padding: 0;
   }
 }
 </style>

@@ -35,13 +35,28 @@
  *   refreshDataSources
  * } = useAIGeneration()
  */
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import api from "@/api";
 import { copyToClipboard } from "@/utils";
 import { handleApiError, showSuccess } from "@/utils/error-handler";
 
-export function useAIGeneration() {
+/**
+ * useAIGeneration - AI内容生成逻辑组合式函数
+ * 
+ * 与创作中心集成：
+ * - 支持通过 syncWithWorkflowStore 选项与 workflow store 同步状态
+ * - 支持通过 preSelectedDataIds 预选数据源
+ * - 提供 getRecentItems 方法获取最近生成项目（最多5条）
+ * - 提供 sendToPublishing 方法将生成内容传递到发布标签页
+ * 
+ * @param {Object} options - 配置选项
+ * @param {boolean} options.syncWithWorkflowStore - 是否与 workflow store 同步状态
+ * @param {string[]} options.preSelectedDataIds - 预选的数据源ID列表
+ * @returns {Object} AI生成相关的状态和方法
+ */
+export function useAIGeneration(options = {}) {
+  const { syncWithWorkflowStore = false, preSelectedDataIds = [] } = options;
   // 生成状态
   const generating = ref(false);
   const optimizing = ref(false);
@@ -112,6 +127,10 @@ export function useAIGeneration() {
         }
       } catch (apiError) {
         console.error("API生成失败:", apiError);
+        
+        // 显示友好的错误提示
+        const apiErrorMessage = apiError?.message || apiError?.response?.data?.message || "AI服务暂时不可用";
+        console.warn("使用模拟内容:", apiErrorMessage);
 
         // 提供模拟内容作为后备方案
         const keywords = generateForm.value.keywords
@@ -153,9 +172,13 @@ export function useAIGeneration() {
       }
     } catch (error) {
       console.error("生成内容时发生错误:", error);
-      ElMessage.error(error.message || "内容生成失败，请检查表单填写");
+      const errorMessage = error?.message || "内容生成失败，请检查表单填写";
+      ElMessage.error(errorMessage);
     } finally {
       generating.value = false;
+      generateProgress.value = 0;
+      generateStatus.value = "";
+      generateProgressText.value = "";
     }
   };
 
@@ -437,6 +460,118 @@ export function useAIGeneration() {
     }
   };
 
+  // ==================== 创作中心集成方法 ====================
+
+  /**
+   * 获取最近生成项目（最多5条）
+   * 用于创作中心的紧凑历史记录显示
+   * @returns {Array} 最近生成项目列表
+   */
+  const getRecentItems = () => {
+    return historyData.value.slice(0, 5);
+  };
+
+  /**
+   * 设置数据源选择
+   * 用于从采集标签页传递数据时自动填充
+   * @param {string[]} ids - 数据源ID列表
+   */
+  const setDataSourceIds = (ids) => {
+    if (Array.isArray(ids)) {
+      generateForm.value.sourceDataIds = [...ids];
+    }
+  };
+
+  /**
+   * 检查是否有生成的内容
+   * 用于启用/禁用"发送到发布"按钮
+   * @returns {boolean} 是否有生成内容
+   */
+  const hasGeneratedContent = () => {
+    return generatedContent.value !== null;
+  };
+
+  /**
+   * 获取当前生成内容的ID
+   * @returns {string|null} 生成内容ID
+   */
+  const getCurrentContentId = () => {
+    return generatedContent.value?.id || null;
+  };
+
+  /**
+   * 重置表单到默认状态
+   */
+  const resetForm = () => {
+    generateForm.value = {
+      contentType: "article",
+      writingStyle: "professional",
+      targetPlatform: "wechat",
+      wordCount: 1000,
+      aiModel: "",
+      keywords: "",
+      requirements: "",
+      includeImages: false,
+      includeTags: true,
+      seoOptimized: true,
+      sourceDataIds: [],
+    };
+    generatedContent.value = null;
+  };
+
+  /**
+   * 清理资源
+   * 在组件卸载时调用
+   */
+  const cleanup = () => {
+    // 停止任何正在进行的生成
+    if (generating.value) {
+      generating.value = false;
+    }
+    
+    // 重置进度
+    generateProgress.value = 0;
+    generateStatus.value = "";
+    generateProgressText.value = "";
+  };
+
+  // 如果有预选的数据源ID，设置到表单中
+  if (preSelectedDataIds && preSelectedDataIds.length > 0) {
+    generateForm.value.sourceDataIds = [...preSelectedDataIds];
+  }
+
+  // 如果启用了与 workflow store 的同步，设置监听器
+  if (syncWithWorkflowStore) {
+    // 动态导入 workflow store 以避免循环依赖
+    import('@/stores/workflow').then(({ useWorkflowStore }) => {
+      const workflowStore = useWorkflowStore();
+      
+      // 监听生成状态变化，同步到 workflow store
+      watch(generating, (isGenerating) => {
+        workflowStore.updateGenerationState({ isGenerating });
+      });
+      
+      // 监听生成内容变化，同步到 workflow store
+      watch(generatedContent, (content) => {
+        workflowStore.updateGenerationState({ currentResult: content });
+      }, { deep: true });
+      
+      // 监听历史数据变化，更新最近项目
+      watch(historyData, (data) => {
+        workflowStore.updateGenerationState({ 
+          recentItems: data.slice(0, 5) 
+        });
+      }, { deep: true });
+      
+      // 监听 workflow store 中的选中采集数据，自动填充数据源
+      watch(() => workflowStore.selectedCollectionIds, (ids) => {
+        if (ids && ids.length > 0) {
+          setDataSourceIds(ids);
+        }
+      }, { immediate: true });
+    });
+  }
+
   return {
     // 状态
     generating,
@@ -459,5 +594,13 @@ export function useAIGeneration() {
     saveContent,
     copyContent,
     deleteContent,
+    
+    // 创作中心集成方法
+    getRecentItems,
+    setDataSourceIds,
+    hasGeneratedContent,
+    getCurrentContentId,
+    resetForm,
+    cleanup,
   };
 }

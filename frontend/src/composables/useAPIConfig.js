@@ -1,34 +1,156 @@
 /**
  * useAPIConfig - API配置逻辑组合式函数
  * 
+ * 管理第三方API服务的配置、测试和自动保存功能。
+ * 支持多个服务（聚合数据、Jina Reader、Dify智能体）的配置管理。
+ * 
+ * @module composables/useAPIConfig
  * @returns {Object} API配置相关的状态和方法
- * @returns {Ref<Array>} services - 服务列表
- * @returns {Reactive<Object>} configs - 配置数据
- * @returns {Reactive<Object>} testing - 测试状态
- * @returns {Reactive<Object>} expandedServices - 展开状态
+ * 
+ * @typedef {Object} APIService
+ * @property {string} id - 服务ID (juhe, jina, dify)
+ * @property {string} name - 服务名称
+ * @property {string} description - 服务描述
+ * @property {string} icon - 服务图标emoji
+ * @property {string} color - 主题色
+ * @property {boolean} configured - 是否已配置
+ * @property {Array<string>} required_fields - 必填字段列表
+ * 
+ * @typedef {Object} ServiceConfig
+ * @property {string} [api_key] - API密钥
+ * @property {string} [api_secret] - API密钥（聚合数据）
+ * @property {string} [agent_id] - 智能体ID（Dify）
+ * @property {string} [base_url] - 基础URL
+ * 
+ * @typedef {Object} AutoSaveStatus
+ * @property {boolean} isSaving - 是否正在保存
+ * @property {string|null} error - 错误信息
+ * 
+ * @returns {Ref<Array<APIService>>} services - 服务列表
+ * @returns {Reactive<Object>} configs - 配置数据 {juhe, jina, dify}
+ * @returns {Reactive<Object>} testing - 测试状态 {juhe, jina, dify}
+ * @returns {Reactive<Object>} expandedServices - 展开状态（手风琴模式）
  * @returns {Ref<boolean>} saving - 保存状态
- * @returns {Ref<number>} configuredServicesCount - 已配置服务数量
- * @returns {Function} loadConfigs - 加载配置
- * @returns {Function} saveConfig - 保存单个配置
- * @returns {Function} saveAllConfigs - 保存所有配置
- * @returns {Function} testConnection - 测试连接
- * @returns {Function} toggleServiceExpand - 切换服务展开状态
+ * @returns {Computed<number>} configuredServicesCount - 已配置服务数量
+ * @returns {Reactive<Object>} autoSaveStatus - 自动保存状态
+ * 
+ * @returns {Function} loadConfigs - 加载所有配置
+ *   @async
+ *   @returns {Promise<void>}
+ *   @throws {Error} 加载失败时抛出错误
+ *   @description 从服务器加载所有API配置
+ * 
+ * @returns {Function} saveConfig - 保存单个服务配置
+ *   @async
+ *   @param {string} serviceId - 服务ID
+ *   @returns {Promise<void>}
+ *   @throws {Error} 保存失败时抛出错误
+ *   @description 保存指定服务的配置到服务器
+ * 
+ * @returns {Function} saveAllConfigs - 保存所有已配置的服务
+ *   @async
+ *   @returns {Promise<void>}
+ *   @throws {Error} 保存失败时抛出错误
+ *   @description 批量保存所有已配置的服务
+ * 
+ * @returns {Function} testConnection - 测试API连接
+ *   @async
+ *   @param {string} serviceId - 服务ID
+ *   @returns {Promise<{success: boolean, message: string}>}
+ *   @throws {Error} 测试失败时抛出错误
+ *   @description 测试指定服务的API连接是否正常
+ * 
+ * @returns {Function} toggleServiceExpand - 切换服务展开状态（手风琴模式）
+ *   @param {string} serviceId - 服务ID
+ *   @returns {void}
+ *   @description 在手风琴模式下切换服务的展开/折叠状态
+ * 
  * @returns {Function} isServiceConfigured - 判断服务是否已配置
+ *   @param {string} serviceId - 服务ID
+ *   @returns {boolean} 是否已配置
+ *   @description 检查服务的所有必填字段是否都已填写
+ * 
+ * @returns {Function} updateServiceStatus - 更新服务配置状态
+ *   @param {string} serviceId - 服务ID
+ *   @returns {void}
+ *   @description 根据当前配置更新服务的configured状态
+ * 
+ * @returns {Function} setupAutoSave - 设置自动保存
+ *   @returns {void}
+ *   @description 为所有服务设置自动保存功能
+ * 
+ * @returns {Function} getSaveStatus - 获取保存状态
+ *   @param {string} serviceId - 服务ID
+ *   @returns {AutoSaveStatus} 保存状态对象
+ *   @description 获取指定服务的自动保存状态
+ * 
+ * @returns {Function} saveNow - 立即保存
+ *   @async
+ *   @returns {Promise<void>}
+ *   @description 立即保存所有配置，不等待防抖延迟
  * 
  * @example
- * const {
- *   services,
- *   configs,
- *   loadConfigs,
- *   saveConfig,
- *   testConnection
- * } = useAPIConfig()
+ * // 基本使用
+ * import { useAPIConfig } from '@/composables/useAPIConfig'
+ * 
+ * export default {
+ *   setup() {
+ *     const {
+ *       services,
+ *       configs,
+ *       testing,
+ *       expandedServices,
+ *       loadConfigs,
+ *       saveConfig,
+ *       testConnection,
+ *       toggleServiceExpand,
+ *       setupAutoSave
+ *     } = useAPIConfig()
+ *     
+ *     onMounted(async () => {
+ *       await loadConfigs()
+ *       setupAutoSave()
+ *     })
+ *     
+ *     const handleSave = async (serviceId) => {
+ *       await saveConfig(serviceId)
+ *     }
+ *     
+ *     const handleTest = async (serviceId) => {
+ *       const result = await testConnection(serviceId)
+ *       if (result.success) {
+ *         console.log('连接成功')
+ *       }
+ *     }
+ *     
+ *     return {
+ *       services,
+ *       configs,
+ *       testing,
+ *       expandedServices,
+ *       handleSave,
+ *       handleTest,
+ *       toggleServiceExpand
+ *     }
+ *   }
+ * }
  */
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import service from '@/utils/request'
+import { useAutoSave } from './useAutoSave'
 
 export function useAPIConfig() {
+  // 初始化自动保存
+  const {
+    registerAutoSave,
+    saveNow,
+    getSaveStatus,
+    setPreference,
+    getPreference,
+    onCrossTabSync
+  } = useAutoSave()
+
   // 服务列表
   const services = ref([
     {
@@ -93,6 +215,20 @@ export function useAPIConfig() {
 
   // 保存状态
   const saving = ref(false)
+
+  // 自动保存状态
+  const autoSaveStatus = reactive({
+    juhe: { isSaving: false, error: null },
+    jina: { isSaving: false, error: null },
+    dify: { isSaving: false, error: null }
+  })
+
+  // 自动保存触发函数
+  const autoSaveTriggers = reactive({
+    juhe: null,
+    jina: null,
+    dify: null
+  })
 
   // 计算已配置的服务数量
   const configuredServicesCount = computed(() => {
@@ -261,6 +397,90 @@ export function useAPIConfig() {
   }
 
   /**
+   * 执行自动保存
+   */
+  const performAutoSave = async (serviceId, data) => {
+    try {
+      const configData = {
+        service: serviceId,
+        ...data
+      }
+
+      const response = await service.post('/api/api-config', configData)
+
+      if (response && response.status === 'success') {
+        // 重新加载配置状态
+        await loadConfigs()
+
+        // 更新服务状态
+        const serviceObj = services.value.find(s => s.id === serviceId)
+        if (serviceObj) {
+          serviceObj.configured = isServiceConfigured(serviceId)
+        }
+
+        return true
+      } else {
+        throw new Error(response.message || '配置保存失败')
+      }
+    } catch (error) {
+      console.error(`自动保存配置失败 (${serviceId}):`, error)
+      throw error
+    }
+  }
+
+  /**
+   * 设置自动保存
+   */
+  const setupAutoSave = () => {
+    // 为每个服务设置自动保存
+    services.value.forEach(service => {
+      const serviceId = service.id
+
+      // 注册自动保存
+      autoSaveTriggers[serviceId] = registerAutoSave(
+        `api_config_${serviceId}`,
+        (data) => performAutoSave(serviceId, data),
+        {
+          debounceDelay: 2000,
+          onSaveStart: () => {
+            autoSaveStatus[serviceId].isSaving = true
+            autoSaveStatus[serviceId].error = null
+          },
+          onSaveSuccess: () => {
+            autoSaveStatus[serviceId].isSaving = false
+            autoSaveStatus[serviceId].error = null
+          },
+          onSaveError: (error) => {
+            autoSaveStatus[serviceId].isSaving = false
+            autoSaveStatus[serviceId].error = error.message
+          },
+          onCrossTabUpdate: (value) => {
+            // 从其他标签页接收更新
+            Object.assign(configs[serviceId], value)
+            ElMessage.info(`${service.name} 配置已在其他标签页更新`)
+          }
+        }
+      )
+
+      // 监听配置变化，触发自动保存
+      watch(
+        () => configs[serviceId],
+        (newValue) => {
+          if (autoSaveTriggers[serviceId]) {
+            autoSaveTriggers[serviceId](newValue)
+          }
+        },
+        { deep: true }
+      )
+
+      // 监听跨标签页同步
+      onCrossTabSync(`api_config_${serviceId}`, (value, source) => {
+        Object.assign(configs[serviceId], value)
+      })
+    })
+  }
+
+  /**
    * 保存所有配置
    */
   const saveAllConfigs = async () => {
@@ -300,9 +520,20 @@ export function useAPIConfig() {
     expandedServices[serviceId] = !currentState
   }
 
-  // 组件挂载时加载配置
+  // 组件挂载时加载配置和设置自动保存
   onMounted(() => {
     loadConfigs()
+    setupAutoSave()
+  })
+
+  // 组件卸载时清理
+  onBeforeUnmount(() => {
+    // 清理自动保存
+    Object.values(autoSaveTriggers).forEach(trigger => {
+      if (trigger) {
+        // 清理监听器
+      }
+    })
   })
 
   return {
@@ -312,12 +543,16 @@ export function useAPIConfig() {
     expandedServices,
     saving,
     configuredServicesCount,
+    autoSaveStatus,
     loadConfigs,
     saveConfig,
     saveAllConfigs,
     testConnection,
     toggleServiceExpand,
     isServiceConfigured,
-    updateServiceStatus
+    updateServiceStatus,
+    setupAutoSave,
+    getSaveStatus,
+    saveNow
   }
 }

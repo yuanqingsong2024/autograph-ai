@@ -3,7 +3,7 @@
     <!-- Logo区域 -->
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
-        <img src="/logo2.png" alt="Autograph.ai" class="sidebar-logo-img" />
+        <img :src="logoSrc" alt="Autograph.ai" class="sidebar-logo-img" />
       </router-link>
     </div>
 
@@ -24,22 +24,16 @@
           <template #title>仪表盘</template>
         </el-menu-item>
 
-        <!-- 数据采集 -->
-        <el-menu-item index="/data-collection">
-          <el-icon><Collection /></el-icon>
-          <template #title>数据采集</template>
+        <!-- 创作中心 - 合并数据采集、AI生成、内容发布 -->
+        <el-menu-item index="/creation-center">
+          <el-icon><EditPen /></el-icon>
+          <template #title>创作中心</template>
         </el-menu-item>
 
-        <!-- AI生成 -->
-        <el-menu-item index="/ai-generation">
-          <el-icon><MagicStick /></el-icon>
-          <template #title>AI生成</template>
-        </el-menu-item>
-
-        <!-- 内容发布 -->
-        <el-menu-item index="/publishing">
-          <el-icon><Share /></el-icon>
-          <template #title>内容发布</template>
+        <!-- 内容库 - 统一管理所有历史内容 -->
+        <el-menu-item index="/content-library">
+          <el-icon><FolderOpened /></el-icon>
+          <template #title>内容库</template>
         </el-menu-item>
 
         <!-- 系统设置 -->
@@ -52,11 +46,8 @@
 
     <!-- 底部信息 -->
     <div v-if="appStore.sidebar.opened" class="sidebar-footer">
-      <div class="version-info">
-        <div class="version-container">
-          <span class="version-label">Version</span>
-          <span class="version-number">{{ appStore.systemInfo.version }}</span>
-        </div>
+      <div class="version-badge">
+        <span class="version-text">v{{ appStore.systemInfo.version }}</span>
       </div>
     </div>
   </div>
@@ -68,28 +59,39 @@ import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import {
   Odometer,
-  Collection,
-  MagicStick,
-  Share,
   Setting,
+  EditPen,
+  FolderOpened,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
 const appStore = useAppStore();
+
+// Logo 根据主题切换
+const logoSrc = computed(() => {
+  return appStore.isDark ? '/logo2.png' : '/logo3.png';
+});
 
 // 当前激活的菜单项
 const activeMenu = computed(() => {
   const { path } = route;
 
   // 处理子路由的情况
+  if (path.startsWith("/creation-center")) {
+    return "/creation-center";
+  }
+  if (path.startsWith("/content-library")) {
+    return "/content-library";
+  }
+  // 旧路由重定向到创作中心
   if (path.startsWith("/data-collection")) {
-    return path;
+    return "/creation-center";
   }
   if (path.startsWith("/ai-generation")) {
-    return path;
+    return "/creation-center";
   }
   if (path.startsWith("/publishing")) {
-    return path;
+    return "/creation-center";
   }
   if (path.startsWith("/settings")) {
     return path;
@@ -366,32 +368,64 @@ const activeMenu = computed(() => {
 }
 
 .sidebar-footer {
-  padding: 15px;
-  border-top: 1px solid #e5e7eb;
-  background: #f8f9fa;
+  padding: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-top: 1px solid rgba(226, 232, 240, 0.5);
+  background: transparent;
 
   .dark & {
-    background: linear-gradient(
-      135deg,
-      rgba(31, 41, 55, 0.95) 0%,
-      rgba(17, 24, 39, 0.95) 100%
-    );
-    border-top-color: rgba(75, 85, 99, 0.8);
-    backdrop-filter: blur(10px);
+    border-top-color: rgba(75, 85, 99, 0.3);
   }
 }
 
-.version-info {
-  text-align: center;
+.version-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 16px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border: 1px solid rgba(102, 126, 234, 0.2);
+  border-radius: 20px;
+  backdrop-filter: blur(8px);
+  transition: all 0.3s ease;
+  cursor: default;
 
-  .version {
-    color: #6b7280;
-    font-size: 12px;
-    font-weight: 500;
+  &:hover {
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+    border-color: rgba(102, 126, 234, 0.3);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+  }
 
-    .dark & {
-      color: #8492a6;
+  .dark & {
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+    border-color: rgba(102, 126, 234, 0.3);
+
+    &:hover {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+      border-color: rgba(102, 126, 234, 0.4);
+      box-shadow: 0 2px 12px rgba(102, 126, 234, 0.3);
     }
+  }
+}
+
+.version-text {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-transform: uppercase;
+
+  .dark & {
+    background: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
 }
 

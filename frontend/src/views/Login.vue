@@ -113,10 +113,22 @@
               <el-button
                 type="primary"
                 class="login-button"
-                :loading="loading"
+                :class="{ 'is-logging-in': loading }"
+                :disabled="loading"
                 @click="handleLogin"
               >
-                {{ loading ? "登录中..." : "登录" }}
+                <span class="login-button-content">
+                  <span v-if="loading" class="login-loading-wrapper">
+                    <span class="login-spinner"></span>
+                    <span class="login-text-animated">登录中</span>
+                    <span class="login-dots">
+                      <span class="dot"></span>
+                      <span class="dot"></span>
+                      <span class="dot"></span>
+                    </span>
+                  </span>
+                  <span v-else class="login-text">登录</span>
+                </span>
               </el-button>
             </el-form-item>
           </el-form>
@@ -249,7 +261,6 @@ import { useUserStore } from "@/stores/user";
 import { message } from "@/utils/message";
 import axios from "axios";
 import { apiConfig } from "@/config/api";
-import "@/styles/login-animations.css";
 import { debugAnimations } from "@/utils/animation-debug";
 import { initLoginAnimations } from "@/utils/login-animations";
 
@@ -498,9 +509,11 @@ const closeWindow = () => {
 };
 
 // 生命周期
-onMounted(async () => {
+onMounted(() => {
+  // 快速检查登录状态，已登录则立即跳转
   if (userStore.isLoggedIn) {
     router.push("/dashboard");
+    return;
   }
 
   document.title = "Autograph.ai - 登录";
@@ -511,8 +524,10 @@ onMounted(async () => {
     });
   }
 
-  // 使用 Web Animations API 启动动画
-  initLoginAnimations();
+  // 延迟启动动画，优先渲染页面内容
+  requestAnimationFrame(() => {
+    initLoginAnimations();
+  });
 });
 </script>
 
@@ -552,7 +567,7 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-/* 添加动态背景效果 */
+/* 简化背景效果，减少性能开销 */
 .brand-section::before {
   content: "";
   position: absolute;
@@ -565,33 +580,24 @@ onMounted(async () => {
     rgba(255, 255, 255, 0.1) 0%,
     transparent 70%
   );
-  animation: rotate 20s linear infinite;
-}
-
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  /* 移除持续旋转动画，改为静态背景 */
 }
 
 .brand-content {
   text-align: center;
   position: relative;
   z-index: 1;
-  animation: fadeInScale 1s ease-out;
+  animation: fadeInScale 0.4s ease-out;
 }
 
 @keyframes fadeInScale {
   from {
     opacity: 0;
-    transform: scale(0.9) translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
 }
 
@@ -812,13 +818,14 @@ onMounted(async () => {
 
 .brand-text {
   margin-bottom: 36px;
-  animation: fadeInUp 0.8s ease-out 0.3s both;
+  margin-top: 20px;
+  animation: fadeInUp 0.3s ease-out 0.1s both;
 }
 
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -851,7 +858,7 @@ onMounted(async () => {
   display: flex;
   justify-content: center;
   gap: 40px;
-  animation: fadeInUp 0.8s ease-out 0.5s both;
+  animation: fadeInUp 0.3s ease-out 0.15s both;
 }
 
 .feature-item {
@@ -951,7 +958,7 @@ onMounted(async () => {
   justify-content: center;
   padding: 60px 40px;
   background: #faf9f7;
-  animation: fadeIn 0.8s ease-out;
+  animation: fadeIn 0.3s ease-out;
 }
 
 @keyframes fadeIn {
@@ -966,13 +973,13 @@ onMounted(async () => {
 .form-container {
   width: 100%;
   max-width: 400px;
-  animation: slideInRight 0.8s ease-out;
+  animation: slideInRight 0.3s ease-out;
 }
 
 @keyframes slideInRight {
   from {
     opacity: 0;
-    transform: translateX(30px);
+    transform: translateX(15px);
   }
   to {
     opacity: 1;
@@ -988,16 +995,19 @@ onMounted(async () => {
 .form-header h2 {
   font-size: 32px;
   font-weight: 700;
-  margin: 0 0 12px 0;
-  color: #2c3e50;
-  letter-spacing: -0.5px;
+  margin: 0 0 40px 0;
+  color: #17a2b8 !important;
+  letter-spacing: 18px;
+  text-indent: 18px;
 }
 
 .form-header p {
   font-size: 15px;
-  color: #7f8c8d;
+  color: #17a2b8 !important;
   margin: 0;
   font-weight: 400;
+  letter-spacing: 2px;
+  text-indent: 2px;
 }
 
 .login-form-content {
@@ -1091,7 +1101,8 @@ onMounted(async () => {
   border-radius: 12px;
   transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
-  letter-spacing: 6px;
+  letter-spacing: 24px;
+  text-indent: 24px;
   position: relative;
   overflow: hidden;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
@@ -1127,6 +1138,121 @@ onMounted(async () => {
 
 .login-button:active {
   transform: translateY(-2px) scale(0.98);
+}
+
+/* 登录按钮加载状态样式 */
+.login-button-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.login-text {
+  letter-spacing: 24px;
+  text-indent: 24px;
+}
+
+.login-loading-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.login-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: loginSpin 0.8s linear infinite;
+}
+
+@keyframes loginSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login-text-animated {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  animation: loginTextPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes loginTextPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.login-dots {
+  display: flex;
+  gap: 3px;
+  margin-left: 2px;
+}
+
+.login-dots .dot {
+  width: 4px;
+  height: 4px;
+  background: #ffffff;
+  border-radius: 50%;
+  animation: loginDotBounce 1.4s ease-in-out infinite;
+}
+
+.login-dots .dot:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.login-dots .dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.login-dots .dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes loginDotBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* 登录中按钮状态 */
+.login-button.is-logging-in {
+  background: linear-gradient(135deg, #7b8ff7 0%, #8b5fb7 100%);
+  cursor: wait;
+  letter-spacing: normal;
+  text-indent: 0;
+}
+
+.login-button.is-logging-in::before {
+  animation: loginShimmer 2s linear infinite;
+  left: -100%;
+}
+
+@keyframes loginShimmer {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.login-button.is-logging-in:hover {
+  transform: none;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
 }
 
 .form-footer {
