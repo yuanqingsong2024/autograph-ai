@@ -433,6 +433,10 @@ const api = {
     getModelInfo: (modelName) =>
       service.get(`/api/configs/ai/models/${modelName}`),
 
+    // 获取模型的API密钥（解密后）- 用于编辑时查看已保存的密钥
+    getModelApiKey: (modelName) =>
+      service.get(`/api/configs/ai/models/${modelName}/api-key`),
+
     // 创建AI模型配置
     createModel: (params) => service.post("/api/configs/ai/models", params),
 

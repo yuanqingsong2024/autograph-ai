@@ -6,13 +6,38 @@
  * 
  * Usage: These styles automatically apply to all el-dialog components
  * Custom classes: .modal-card, .modal-fullscreen, .modal-drawer
+ * 
+ * Requirements: 5.1, 5.2, 5.3, 5.4, 5.5 - 弹窗样式统一优化
  */
+
+/* ==================== Design Tokens for Modals ==================== */
+/* Requirements: 5.1 - 创建统一弹窗设计令牌 */
+:root {
+  /* 弹窗圆角 */
+  --modal-border-radius: 16px;
+  
+  /* 弹窗间距 */
+  --modal-header-padding: 24px 24px 16px;
+  --modal-body-padding: 24px;
+  --modal-footer-padding: 16px 24px 24px;
+  --modal-footer-gap: 12px;
+  
+  /* 弹窗阴影 */
+  --modal-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --modal-shadow-hover: 0 30px 60px -15px rgba(0, 0, 0, 0.3);
+  
+  /* 深色主题弹窗颜色 */
+  --modal-dark-bg: #1f2937;
+  --modal-dark-border: #374151;
+  --modal-dark-header-bg: #111827;
+  --modal-dark-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
 
 /* ==================== Base Dialog Overrides ==================== */
 
 .el-dialog {
-  border-radius: var(--radius-modal);
-  box-shadow: var(--shadow-modal);
+  border-radius: var(--modal-border-radius);
+  box-shadow: var(--modal-shadow);
   background: var(--color-bg-base);
   overflow: hidden;
   transition: var(--transition-all);
@@ -27,9 +52,10 @@
 }
 
 /* ==================== Dialog Header ==================== */
+/* Requirements: 5.2 - 优化弹窗头部样式 */
 
 .el-dialog__header {
-  padding: 24px 24px 16px;
+  padding: var(--modal-header-padding);
   background: linear-gradient(135deg, var(--color-bg-light) 0%, var(--color-bg-lighter) 100%);
   border-bottom: 1px solid var(--color-border-lighter);
   margin: 0;
@@ -68,9 +94,10 @@
 }
 
 /* ==================== Dialog Body ==================== */
+/* Requirements: 5.5 - 优化弹窗内表单元素样式 */
 
 .el-dialog__body {
-  padding: 24px;
+  padding: var(--modal-body-padding);
   color: var(--color-text-regular);
   font-size: 14px;
   line-height: 1.6;
@@ -98,14 +125,15 @@
 }
 
 /* ==================== Dialog Footer ==================== */
+/* Requirements: 5.3 - 优化弹窗底部样式，按钮右对齐，间距12px */
 
 .el-dialog__footer {
-  padding: 16px 24px 24px;
+  padding: var(--modal-footer-padding);
   background: var(--color-bg-base);
   border-top: 1px solid var(--color-border-lighter);
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
+  gap: var(--modal-footer-gap);
 }
 
 /* ==================== Dialog Sizes ==================== */

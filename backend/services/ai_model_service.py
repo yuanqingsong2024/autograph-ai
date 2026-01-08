@@ -104,7 +104,12 @@ class AIModelService:
                     raise ValueError(f"缺少必填字段: {field}")
             
             # 2. 验证provider值
-            valid_providers = ['qwen', 'wenxin', 'zhipu', 'openai', 'custom']
+            # 国内主流提供商 + 国际提供商 + 自定义
+            valid_providers = [
+                'qwen', 'wenxin', 'zhipu', 'deepseek', 'moonshot', 'baichuan', 'minimax',  # 国内
+                'openai', 'anthropic', 'google', 'meta', 'mistral', 'cohere',  # 国际
+                'custom'  # 自定义
+            ]
             if config_data['provider'] not in valid_providers:
                 raise ValueError(f"无效的provider值: {config_data['provider']}")
             

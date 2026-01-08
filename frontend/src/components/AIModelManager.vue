@@ -35,7 +35,7 @@
               <el-icon
                 v-if="row.is_default"
                 class="default-icon"
-                color="#67c23a"
+                :style="{ color: 'var(--el-color-success)' }"
                 ><StarFilled
               /></el-icon>
               <span class="model-name-text">{{ row.display_name }}</span>
@@ -132,15 +132,15 @@
       >
     </el-empty>
 
-    <!-- 添加/编辑对话框 -->
+    <!-- 添加/编辑对话框 - 紧凑多列布局 -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="750px"
+      width="680px"
       :close-on-click-modal="false"
       :close-on-press-escape="true"
       class="model-dialog"
-      top="5vh"
+      top="8vh"
       @close="handleDialogClose"
     >
       <el-form
@@ -160,12 +160,25 @@
           autocomplete="new-password"
         />
 
-        <!-- 基本信息 -->
+        <!-- 基本信息 - 2列布局 -->
         <div class="form-section">
-          <div class="section-title">基本信息</div>
-          <el-row :gutter="20">
+          <div class="section-title">
+            基本信息
+            <el-tooltip content="配置AI模型的基本标识信息" placement="top">
+              <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          <el-row :gutter="16">
             <el-col :span="12">
-              <el-form-item label="提供商" prop="provider">
+              <el-form-item prop="provider">
+                <template #label>
+                  <span class="form-label-with-help">
+                    提供商
+                    <el-tooltip content="选择AI服务提供商，不同提供商有不同的API接口和计费方式" placement="top">
+                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </span>
+                </template>
                 <el-select
                   v-model="formData.provider"
                   :disabled="isEdit"
@@ -198,7 +211,15 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="模型名称" prop="model_name">
+              <el-form-item prop="model_name">
+                <template #label>
+                  <span class="form-label-with-help">
+                    模型名称
+                    <el-tooltip content="模型的唯一标识符，用于API调用时识别模型" placement="top">
+                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </span>
+                </template>
                 <el-input
                   v-model="formData.model_name"
                   :disabled="isEdit"
@@ -209,14 +230,57 @@
             </el-col>
           </el-row>
 
-          <!-- 平台信息面板 -->
-          <PlatformInfoPanel
-            v-if="formData.provider"
-            :provider="formData.provider"
-            class="platform-info-wrapper"
-          />
+          <!-- 平台快捷信息条 -->
+          <div v-if="currentPlatformInfo && formData.provider !== 'custom'" class="platform-quick-info">
+            <div class="quick-info-content">
+              <span class="quick-info-desc">{{ currentPlatformInfo.description }}</span>
+            </div>
+            <div class="quick-info-links">
+              <a
+                v-if="currentPlatformInfo.officialWebsite"
+                :href="currentPlatformInfo.officialWebsite"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="quick-link"
+                @click.stop
+              >
+                <el-icon><Link /></el-icon>
+                官网
+              </a>
+              <a
+                v-if="currentPlatformInfo.apiKeyUrl"
+                :href="currentPlatformInfo.apiKeyUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="quick-link primary"
+                @click.stop
+              >
+                <el-icon><Key /></el-icon>
+                获取密钥
+              </a>
+              <a
+                v-if="currentPlatformInfo.documentationUrl"
+                :href="currentPlatformInfo.documentationUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="quick-link"
+                @click.stop
+              >
+                <el-icon><Document /></el-icon>
+                文档
+              </a>
+            </div>
+          </div>
 
-          <el-form-item label="显示名称" prop="display_name">
+          <el-form-item prop="display_name">
+            <template #label>
+              <span class="form-label-with-help">
+                显示名称
+                <el-tooltip content="在界面上显示的友好名称，便于识别和选择" placement="top">
+                  <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                </el-tooltip>
+              </span>
+            </template>
             <el-input
               v-model="formData.display_name"
               placeholder="例如: 通义千问 Turbo"
@@ -242,70 +306,100 @@
           </el-form-item>
         </div>
 
-        <!-- API配置 -->
+        <!-- API配置 - 紧凑排列 -->
         <div class="form-section">
-          <div class="section-title">API配置</div>
-          <el-form-item label="API密钥" prop="api_key">
-            <el-input
-              v-model="formData.api_key"
-              type="password"
-              :placeholder="isEdit ? '留空保持原密钥不变' : '请输入API密钥'"
-              show-password
-              autocomplete="off"
-              readonly
-              @focus="$event.target.removeAttribute('readonly')"
-            >
-              <template v-if="isEdit && !formData.api_key" #append>
-                <el-button
-                  :icon="View"
-                  :loading="loadingApiKey"
-                  title="查看已保存的密钥"
-                  @click="loadSavedApiKey"
+          <div class="section-title">
+            API配置
+            <el-tooltip content="配置与AI服务商通信所需的认证信息" placement="top">
+              <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          
+          <!-- API密钥行 - 文心一言时与Secret密钥并排 -->
+          <el-row :gutter="16">
+            <el-col :span="formData.provider === 'wenxin' ? 12 : 24">
+              <el-form-item prop="api_key">
+                <template #label>
+                  <span class="form-label-with-help">
+                    API密钥
+                    <el-tooltip content="从AI服务商控制台获取的API密钥，用于身份验证" placement="top">
+                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </span>
+                </template>
+                <el-input
+                  v-model="formData.api_key"
+                  type="password"
+                  :placeholder="isEdit ? '留空保持原密钥不变' : '请输入API密钥'"
+                  show-password
+                  autocomplete="off"
+                  readonly
+                  @focus="$event.target.removeAttribute('readonly')"
                 >
-                  查看
-                </el-button>
-              </template>
-            </el-input>
-            <div v-if="isEdit" class="form-hint">
-              <el-icon><InfoFilled /></el-icon>
-              <span
-                >编辑时留空表示保持原密钥不变，点击"查看"按钮可查看已保存的密钥</span
-              >
-            </div>
-          </el-form-item>
-
-          <el-form-item
-            v-if="formData.provider === 'wenxin'"
-            label="Secret密钥"
-            prop="secret_key"
-          >
-            <el-input
-              v-model="formData.secret_key"
-              type="password"
-              :placeholder="isEdit ? '留空保持原密钥不变' : '请输入Secret密钥'"
-              show-password
-              autocomplete="off"
-              readonly
-              @focus="$event.target.removeAttribute('readonly')"
-            >
-              <template v-if="isEdit && !formData.secret_key" #append>
-                <el-button
-                  :icon="View"
-                  :loading="loadingSecretKey"
-                  title="查看已保存的密钥"
-                  @click="loadSavedSecretKey"
+                  <template v-if="isEdit && !formData.api_key" #append>
+                    <el-button
+                      :icon="View"
+                      :loading="loadingApiKey"
+                      title="查看已保存的密钥"
+                      @click="loadSavedApiKey"
+                    >
+                      查看
+                    </el-button>
+                  </template>
+                </el-input>
+              </el-form-item>
+            </el-col>
+            
+            <!-- Secret密钥 - 仅文心一言显示，与API密钥并排 -->
+            <el-col v-if="formData.provider === 'wenxin'" :span="12">
+              <el-form-item prop="secret_key">
+                <template #label>
+                  <span class="form-label-with-help">
+                    Secret密钥
+                    <el-tooltip content="文心一言特有的Secret Key，与API Key配合使用" placement="top">
+                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </span>
+                </template>
+                <el-input
+                  v-model="formData.secret_key"
+                  type="password"
+                  :placeholder="isEdit ? '留空保持原密钥不变' : '请输入Secret密钥'"
+                  show-password
+                  autocomplete="off"
+                  readonly
+                  @focus="$event.target.removeAttribute('readonly')"
                 >
-                  查看
-                </el-button>
-              </template>
-            </el-input>
-            <div v-if="isEdit" class="form-hint">
-              <el-icon><InfoFilled /></el-icon>
-              <span>编辑时留空表示保持原密钥不变</span>
-            </div>
-          </el-form-item>
+                  <template v-if="isEdit && !formData.secret_key" #append>
+                    <el-button
+                      :icon="View"
+                      :loading="loadingSecretKey"
+                      title="查看已保存的密钥"
+                      @click="loadSavedSecretKey"
+                    >
+                      查看
+                    </el-button>
+                  </template>
+                </el-input>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          
+          <!-- 编辑模式提示 - 放在密钥行下方 -->
+          <div v-if="isEdit" class="form-hint api-hint">
+            <el-icon><InfoFilled /></el-icon>
+            <span>编辑时留空表示保持原密钥不变</span>
+          </div>
 
-          <el-form-item label="API端点 (可选)">
+          <el-form-item class="api-endpoint-item">
+            <template #label>
+              <span class="form-label-with-help">
+                API端点 (可选)
+                <el-tooltip content="自定义API端点地址，留空则使用服务商默认端点" placement="top">
+                  <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                </el-tooltip>
+              </span>
+            </template>
             <el-input
               v-model="formData.base_url"
               placeholder="留空使用默认端点"
@@ -314,12 +408,25 @@
           </el-form-item>
         </div>
 
-        <!-- 模型参数 -->
+        <!-- 模型参数 - 2列布局 -->
         <div class="form-section">
-          <div class="section-title">模型参数</div>
-          <el-row :gutter="20">
-            <el-col :span="8">
-              <el-form-item label="模型类型" prop="model_type">
+          <div class="section-title">
+            模型参数
+            <el-tooltip content="调整模型的生成行为和输出限制" placement="top">
+              <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          <el-row :gutter="16">
+            <el-col :span="12">
+              <el-form-item prop="model_type">
+                <template #label>
+                  <span class="form-label-with-help">
+                    模型类型
+                    <el-tooltip content="具体的模型版本，如 qwen-turbo、gpt-4 等" placement="top">
+                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </span>
+                </template>
                 <el-input
                   v-model="formData.model_type"
                   placeholder="例如: qwen-turbo"
@@ -327,59 +434,124 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="最大令牌数">
+            <el-col :span="12">
+              <el-form-item>
+                <template #label>
+                  <span class="form-label-with-help">
+                    最大令牌数
+                    <el-tooltip content="生成内容的最大长度限制，1个中文字约等于2个令牌" placement="top">
+                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </span>
+                </template>
                 <el-input-number
                   v-model="formData.max_tokens"
                   :min="1"
                   :max="8000"
                   :step="100"
                   style="width: 100%"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :span="8">
-              <el-form-item label="温度">
-                <el-input-number
-                  v-model="formData.temperature"
-                  :min="0"
-                  :max="2"
-                  :step="0.1"
-                  :precision="1"
-                  style="width: 100%"
+                  controls-position="right"
                 />
               </el-form-item>
             </el-col>
           </el-row>
-
-          <el-form-item label="成本 (每1K令牌)">
-            <el-input-number
-              v-model="formData.cost_per_1k_tokens"
-              :min="0"
-              :step="0.001"
-              :precision="3"
-              style="width: 100%"
-            />
-          </el-form-item>
         </div>
 
-        <!-- 模型选项 -->
-        <div class="form-section">
-          <div class="section-title">模型选项</div>
-          <el-row :gutter="20">
+        <!-- 高级选项 - 可折叠 -->
+        <div class="form-section advanced-section">
+          <el-collapse v-model="advancedExpanded">
+            <el-collapse-item name="advanced">
+              <template #title>
+                <div class="section-title collapse-title">
+                  <el-icon><Setting /></el-icon>
+                  高级选项
+                  <el-tooltip content="温度、成本配置和平台详细信息" placement="top">
+                    <el-icon class="help-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </div>
+              </template>
+              
+              <!-- 温度和成本配置 - 2列布局 -->
+              <el-row :gutter="16">
+                <el-col :span="12">
+                  <el-form-item>
+                    <template #label>
+                      <span class="form-label-with-help">
+                        温度
+                        <el-tooltip content="控制输出的随机性，0为确定性输出，2为最大随机性。大多数场景使用默认值0.7即可" placement="top">
+                          <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                        </el-tooltip>
+                      </span>
+                    </template>
+                    <el-input-number
+                      v-model="formData.temperature"
+                      :min="0"
+                      :max="2"
+                      :step="0.1"
+                      :precision="1"
+                      style="width: 100%"
+                      controls-position="right"
+                    />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item class="cost-item">
+                    <template #label>
+                      <span class="form-label-with-help">
+                        成本 (每1K令牌)
+                        <el-tooltip content="用于成本估算，设置每1000个令牌的费用（元）" placement="top">
+                          <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                        </el-tooltip>
+                      </span>
+                    </template>
+                    <div class="cost-input-wrapper">
+                      <el-input-number
+                        v-model="formData.cost_per_1k_tokens"
+                        :min="0"
+                        :step="0.001"
+                        :precision="3"
+                        style="width: 100%"
+                        controls-position="right"
+                      />
+                      <span class="cost-unit">元</span>
+                    </div>
+                  </el-form-item>
+                </el-col>
+              </el-row>
+
+              <!-- 平台信息面板 - 紧凑版 -->
+              <PlatformInfoPanel
+                v-if="formData.provider"
+                :provider="formData.provider"
+                :compact="true"
+                class="platform-info-compact"
+              />
+            </el-collapse-item>
+          </el-collapse>
+        </div>
+
+        <!-- 模型选项 - 2列布局 -->
+        <div class="form-section options-section">
+          <div class="section-title">
+            模型选项
+            <el-tooltip content="控制模型的启用状态和默认设置" placement="top">
+              <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          <el-row :gutter="16">
             <el-col :span="12">
-              <el-form-item>
+              <el-tooltip content="禁用后该模型将不会出现在模型选择列表中" placement="top">
                 <el-checkbox v-model="formData.is_enabled">
                   启用此模型
                 </el-checkbox>
-              </el-form-item>
+              </el-tooltip>
             </el-col>
             <el-col :span="12">
-              <el-form-item>
+              <el-tooltip content="设为默认后，新建内容时将自动选择此模型" placement="top">
                 <el-checkbox v-model="formData.is_default">
                   设为默认模型
                 </el-checkbox>
-              </el-form-item>
+              </el-tooltip>
             </el-col>
           </el-row>
         </div>
@@ -387,28 +559,33 @@
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button size="default" @click="handleDialogClose">
-            <el-icon style="margin-right: 4px"><Close /></el-icon>
-            取消
-          </el-button>
-          <el-button
-            type="primary"
-            :loading="testingCurrent"
-            size="default"
-            @click="testCurrentModel"
-          >
-            <el-icon style="margin-right: 4px"><Connection /></el-icon>
-            测试连接
-          </el-button>
-          <el-button
-            type="success"
-            :loading="submitting"
-            size="default"
-            @click="submitForm"
-          >
-            <el-icon style="margin-right: 4px"><Check /></el-icon>
-            确认
-          </el-button>
+          <div class="footer-left">
+            <el-button size="default" @click="handleDialogClose">
+              <el-icon style="margin-right: 4px"><Close /></el-icon>
+              取消
+            </el-button>
+          </div>
+          <div class="footer-right">
+            <el-button
+              type="primary"
+              plain
+              :loading="testingCurrent"
+              size="default"
+              @click="testCurrentModel"
+            >
+              <el-icon style="margin-right: 4px"><Connection /></el-icon>
+              测试连接
+            </el-button>
+            <el-button
+              type="success"
+              :loading="submitting"
+              size="default"
+              @click="submitForm"
+            >
+              <el-icon style="margin-right: 4px"><Check /></el-icon>
+              确认
+            </el-button>
+          </div>
         </div>
       </template>
     </el-dialog>
@@ -433,9 +610,14 @@ import {
   Operation,
   WarningFilled,
   View,
+  QuestionFilled,
+  Link,
+  Key,
+  Document,
 } from "@element-plus/icons-vue";
 import api from "@/api";
 import PlatformInfoPanel from "@/components/PlatformInfoPanel.vue";
+import { getPlatformInfo } from "@/config/platformInfoConfig";
 
 // 响应式数据
 const models = ref([]);
@@ -449,6 +631,7 @@ const testingModels = ref({});
 const formRef = ref(null);
 const loadingApiKey = ref(false);
 const loadingSecretKey = ref(false);
+const advancedExpanded = ref([]); // 高级选项默认折叠
 
 // 表单数据
 const formData = reactive({
@@ -466,9 +649,14 @@ const formData = reactive({
   is_enabled: true,
 });
 
+// 当前平台信息 - 根据选择的提供商动态获取
+const currentPlatformInfo = computed(() => {
+  return getPlatformInfo(formData.provider);
+});
+
 // 表单验证规则 - 使用computed动态生成
 const rules = computed(() => {
-  return {
+  const baseRules = {
     provider: [
       { required: true, message: "请选择AI服务商", trigger: "change" },
     ],
@@ -510,6 +698,27 @@ const rules = computed(() => {
       { min: 1, max: 50, message: "长度在 1 到 50 个字符", trigger: "blur" },
     ],
   };
+
+  // 文心一言需要 secret_key 验证
+  if (formData.provider === 'wenxin') {
+    baseRules.secret_key = [
+      { required: !isEdit.value, message: "请输入Secret密钥", trigger: "blur" },
+      {
+        validator: (rule, value, callback) => {
+          if (!value && isEdit.value) {
+            callback();
+          } else if (value && value.length < 10) {
+            callback(new Error("Secret密钥长度至少10个字符"));
+          } else {
+            callback();
+          }
+        },
+        trigger: "blur",
+      },
+    ];
+  }
+
+  return baseRules;
 });
 
 // 获取提供商标签
@@ -630,9 +839,9 @@ const resetForm = () => {
   }
 };
 
-// 提供商变更处理
+// 提供商变更处理 - 自动填充 model_type, model_name 和 display_name
 const onProviderChange = (provider) => {
-  // 根据提供商设置默认值
+  // 根据提供商设置默认模型类型
   const defaultModels = {
     qwen: "qwen-turbo",
     wenxin: "ernie-bot-turbo",
@@ -649,10 +858,20 @@ const onProviderChange = (provider) => {
     cohere: "command",
   };
 
-  formData.model_type = defaultModels[provider] || "";
+  const defaultModel = defaultModels[provider] || "";
+  
+  // 自动填充 model_type
+  formData.model_type = defaultModel;
 
-  // 自动生成显示名称
+  // 非编辑模式下，自动填充 model_name（如果为空或与之前的默认值相同）
   if (!isEdit.value) {
+    // 检查 model_name 是否为空或是之前提供商的默认值
+    const previousDefaults = Object.values(defaultModels);
+    if (!formData.model_name || previousDefaults.includes(formData.model_name)) {
+      formData.model_name = defaultModel;
+    }
+    
+    // 自动生成显示名称
     autoGenerateDisplayName();
   }
 };
@@ -693,6 +912,11 @@ const submitForm = async () => {
   try {
     await formRef.value.validate();
   } catch (error) {
+    // 验证失败时，滚动到第一个错误字段
+    const firstErrorField = document.querySelector('.el-form-item.is-error');
+    if (firstErrorField) {
+      firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     ElMessage.warning("请完善表单信息");
     return;
   }
@@ -940,26 +1164,21 @@ const loadSavedApiKey = async () => {
 
   loadingApiKey.value = true;
   try {
-    // 从服务器获取完整的模型配置（包括密钥）
-    const res = await api.aiModels.getModels();
-    if (res.success && res.data && res.data.models) {
-      const model = res.data.models.find(
-        (m) => m.model_name === formData.model_name,
-      );
-      if (model && model.api_key) {
-        formData.api_key = model.api_key;
-        ElMessage({
-          message: "已加载保存的API密钥",
-          type: "success",
-          duration: 2000,
-        });
-      } else {
-        ElMessage({
-          message: "未找到已保存的密钥",
-          type: "warning",
-          duration: 2000,
-        });
-      }
+    // 使用专门的 API 端点获取解密后的密钥
+    const res = await api.aiModels.getModelApiKey(formData.model_name);
+    if (res.success && res.data && res.data.api_key) {
+      formData.api_key = res.data.api_key;
+      ElMessage({
+        message: "已加载保存的API密钥",
+        type: "success",
+        duration: 2000,
+      });
+    } else {
+      ElMessage({
+        message: "未找到已保存的密钥",
+        type: "warning",
+        duration: 2000,
+      });
     }
   } catch (error) {
     console.error("加载API密钥失败:", error);
@@ -979,25 +1198,21 @@ const loadSavedSecretKey = async () => {
 
   loadingSecretKey.value = true;
   try {
-    const res = await api.aiModels.getModels();
-    if (res.success && res.data && res.data.models) {
-      const model = res.data.models.find(
-        (m) => m.model_name === formData.model_name,
-      );
-      if (model && model.secret_key) {
-        formData.secret_key = model.secret_key;
-        ElMessage({
-          message: "已加载保存的Secret密钥",
-          type: "success",
-          duration: 2000,
-        });
-      } else {
-        ElMessage({
-          message: "未找到已保存的密钥",
-          type: "warning",
-          duration: 2000,
-        });
-      }
+    // 使用专门的 API 端点获取解密后的密钥
+    const res = await api.aiModels.getModelApiKey(formData.model_name);
+    if (res.success && res.data && res.data.secret_key) {
+      formData.secret_key = res.data.secret_key;
+      ElMessage({
+        message: "已加载保存的Secret密钥",
+        type: "success",
+        duration: 2000,
+      });
+    } else {
+      ElMessage({
+        message: "未找到已保存的密钥",
+        type: "warning",
+        duration: 2000,
+      });
     }
   } catch (error) {
     console.error("加载Secret密钥失败:", error);
@@ -1012,8 +1227,8 @@ const loadSavedSecretKey = async () => {
 };
 
 // 组件挂载时加载数据
-onMounted(() => {
-  loadModels();
+onMounted(async () => {
+  await loadModels();
 });
 </script>
 
@@ -1065,6 +1280,19 @@ onMounted(() => {
   overflow: hidden !important;
 }
 
+/* 操作列单元格允许溢出，避免悬停放大效果被裁剪 */
+.models-card :deep(.el-table__fixed-right) {
+  overflow: visible !important;
+}
+
+.models-card :deep(.el-table__fixed-right .el-table__body td) {
+  overflow: visible !important;
+}
+
+.models-card :deep(.el-table__fixed-right .cell) {
+  overflow: visible !important;
+}
+
 /* 表格操作按钮 - 两排布局 */
 .table-action-buttons {
   display: flex;
@@ -1072,6 +1300,8 @@ onMounted(() => {
   gap: 4px;
   opacity: 0.6;
   transition: opacity 0.3s ease;
+  padding-top: 4px; /* 为悬停放大效果预留空间 */
+  padding-bottom: 4px;
 }
 
 .models-card :deep(.el-table__row:hover) .table-action-buttons {
@@ -1093,7 +1323,7 @@ onMounted(() => {
 
 .table-action-buttons .el-button.is-circle:hover {
   transform: translateY(-2px) scale(1.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--el-box-shadow-light);
 }
 
 .card-header {
@@ -1181,95 +1411,384 @@ onMounted(() => {
 
 .action-buttons .el-button.is-circle:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--el-box-shadow-light);
 }
 
 .empty-state {
   padding: 40px 0;
 }
 
-.model-dialog :deep(.el-dialog__body) {
-  padding: 0; /* 移除padding,让表单自己控制 */
-  background: var(--el-bg-color-page);
-  overflow: hidden; /* 防止弹窗body出现滚动条 */
-  height: 65vh; /* 固定高度 */
-}
-
+/* 弹窗样式 - 紧凑多列布局，支持浅色/暗色主题 */
 .model-dialog :deep(.el-dialog) {
   border-radius: 12px;
-  overflow: visible; /* 允许阴影显示 */
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
-  max-height: 90vh; /* 限制弹窗最大高度 */
+  overflow: visible;
+  box-shadow: var(--el-box-shadow-dark);
+  max-height: 84vh;
   display: flex;
   flex-direction: column;
+  background-color: var(--el-bg-color);
 }
 
+/* 弹窗遮罩层主题适配 */
+.model-dialog :deep(.el-overlay) {
+  background-color: var(--el-overlay-color-lighter);
+}
+
+.model-dialog :deep(.el-dialog__body) {
+  padding: 0;
+  background-color: var(--el-bg-color);
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* 浅色主题下弹窗样式修复 */
 .model-dialog :deep(.el-dialog__header) {
-  flex-shrink: 0; /* 头部不收缩 */
+  flex-shrink: 0;
+  background-color: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding: 16px 24px;
 }
 
 .model-dialog :deep(.el-dialog__footer) {
-  flex-shrink: 0; /* 底部不收缩 */
+  flex-shrink: 0;
+  background-color: var(--el-bg-color);
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 16px 24px;
 }
 
 .model-form {
-  height: 100%; /* 填满整个dialog body */
-  overflow-y: auto;
-  padding: 20px 30px; /* 在表单层级设置padding */
+  padding: 16px 24px;
   box-sizing: border-box;
+  background-color: var(--el-bg-color);
 }
 
-/* 美化滚动条 */
-.model-form::-webkit-scrollbar {
-  width: 8px;
-}
-
-.model-form::-webkit-scrollbar-track {
-  background: var(--el-fill-color-lighter);
+/* 表单提示样式 */
+.form-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  background-color: var(--el-color-info-light-9);
+  border-left: 2px solid var(--el-color-info);
   border-radius: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
 }
 
-.model-form::-webkit-scrollbar-thumb {
-  background: var(--el-color-primary-light-5);
-  border-radius: 4px;
-  transition: background 0.3s ease;
+.form-hint .el-icon {
+  font-size: 13px;
+  color: var(--el-color-info);
+  flex-shrink: 0;
 }
 
-.model-form::-webkit-scrollbar-thumb:hover {
-  background: var(--el-color-primary);
-}
-
-/* Firefox滚动条样式 */
-.model-form {
-  scrollbar-width: thin;
-  scrollbar-color: var(--el-color-primary-light-5) var(--el-fill-color-lighter);
-}
-
+/* 表单分组样式 - 清晰的视觉分隔 */
 .form-section {
-  margin-bottom: 24px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background-color: var(--el-fill-color-lighter);
+  transition: all 0.3s ease;
+}
+
+.form-section:hover {
+  border-color: var(--el-border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .form-section:last-child {
-  border-bottom: none;
   margin-bottom: 0;
-  padding-bottom: 0;
 }
 
+/* 分组标题样式 - 增强视觉层次 */
 .section-title {
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
   margin-bottom: 16px;
-  padding-left: 8px;
+  padding: 8px 12px;
+  padding-left: 12px;
   border-left: 3px solid var(--el-color-primary);
+  background-color: var(--el-bg-color);
+  border-radius: 0 6px 6px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
+/* 高级选项折叠样式 */
+.advanced-section {
+  margin-bottom: 20px;
+  padding: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background-color: var(--el-fill-color-lighter);
+  overflow: hidden;
+}
+
+.advanced-section:hover {
+  border-color: var(--el-border-color);
+}
+
+.advanced-section :deep(.el-collapse) {
+  border: none;
+}
+
+.advanced-section :deep(.el-collapse-item__header) {
+  background-color: transparent;
+  border: none;
+  padding: 12px 16px;
+  height: auto;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.advanced-section :deep(.el-collapse-item__wrap) {
+  border: none;
+  background-color: transparent;
+}
+
+.advanced-section :deep(.el-collapse-item__content) {
+  padding: 0 16px 16px 16px;
+  background-color: transparent;
+}
+
+.advanced-section :deep(.el-collapse-item__arrow) {
+  margin-right: 8px;
+}
+
+.collapse-title {
+  margin-bottom: 0;
+  cursor: pointer;
+  padding: 0;
+  border-left: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.collapse-title .el-icon {
+  font-size: 16px;
+  color: var(--el-color-primary);
+}
+
+/* 平台快捷信息条样式 */
+.platform-quick-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-fill-color-light) 100%);
+  border: 1px solid var(--el-border-color-lighter);
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 6px;
+  transition: all 0.3s ease;
+}
+
+.platform-quick-info:hover {
+  border-color: var(--el-color-primary-light-5);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.1);
+}
+
+.quick-info-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-info-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.quick-info-links {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.quick-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  background-color: var(--el-fill-color-blank);
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.quick-link:hover {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
+.quick-link.primary {
+  color: var(--el-color-white);
+  background-color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.quick-link.primary:hover {
+  background-color: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+}
+
+.quick-link .el-icon {
+  font-size: 12px;
+}
+
+/* 暗色主题 - 平台快捷信息条 */
+.dark .platform-quick-info {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, var(--el-fill-color-dark) 100%);
+  border-color: var(--el-border-color-darker);
+}
+
+.dark .platform-quick-info:hover {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+}
+
+.dark .quick-info-desc {
+  color: var(--el-text-color-secondary);
+}
+
+.dark .quick-link {
+  background-color: var(--el-fill-color-dark);
+  border-color: var(--el-border-color);
+  color: var(--el-text-color-regular);
+}
+
+.dark .quick-link:hover {
+  background-color: rgba(102, 126, 234, 0.15);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary-light-3);
+}
+
+.dark .quick-link.primary {
+  background-color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  color: #ffffff;
+}
+
+.dark .quick-link.primary:hover {
+  background-color: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+}
+
+/* 成本配置样式 */
+.cost-item {
+  margin-bottom: 12px;
+}
+
+.cost-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.cost-input-wrapper .el-input-number {
+  flex: 1;
+}
+
+.cost-unit {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+/* API配置区域紧凑样式 */
+.api-hint {
+  margin-bottom: 12px;
+}
+
+.api-endpoint-item {
+  margin-top: 4px;
+}
+
+/* 平台信息面板紧凑版 - 在高级选项中使用 */
+.platform-info-compact {
+  margin-top: 8px;
+}
+
+/* 确保紧凑面板内的链接可点击 */
+.platform-info-compact :deep(.compact-link) {
+  pointer-events: auto;
+  z-index: 1;
+}
+
+/* 选项区域样式 */
+.options-section {
+  margin-bottom: 0;
+}
+
+.options-section .el-checkbox {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.options-section .el-checkbox:hover {
+  background-color: var(--el-fill-color);
+}
+
+/* 弹窗底部按钮样式 - 一致的位置和间距 */
 .dialog-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
   gap: 10px;
+}
+
+.dialog-footer .el-button {
+  min-width: 100px;
+  height: 36px;
+  font-size: 14px;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+}
+
+.dialog-footer .el-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.dialog-footer .el-button--success {
+  min-width: 90px;
+}
+
+.dialog-footer .el-button--primary.is-plain {
+  min-width: 110px;
 }
 
 /* 表格行悬停效果 */
@@ -1298,20 +1817,43 @@ onMounted(() => {
 
 /* 加载状态优化 */
 :deep(.el-loading-mask) {
-  background-color: rgba(255, 255, 255, 0.8);
+  background-color: var(--el-mask-color);
 }
 
-/* 表单项间距优化 */
+/* 表单项间距优化 - 紧凑布局 */
 .model-form .el-form-item {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+}
+
+.model-form .el-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 表单验证错误样式 - 确保错误信息显示在字段下方 */
+.model-form :deep(.el-form-item.is-error .el-input__wrapper) {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+}
+
+.model-form :deep(.el-form-item__error) {
+  position: relative;
+  padding-top: 4px;
+  font-size: 12px;
+  color: var(--el-color-danger);
+  line-height: 1.4;
+}
+
+/* 错误状态下的输入框动画 */
+.model-form :deep(.el-form-item.is-error .el-input__wrapper) {
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
 
 /* 对话框标题样式 */
-:deep(.el-dialog__header) {
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  padding: 20px 30px;
-}
-
 :deep(.el-dialog__title) {
   font-size: 18px;
   font-weight: 600;
@@ -1335,7 +1877,7 @@ onMounted(() => {
   background-color: var(--el-color-danger-light-9);
   border-color: var(--el-color-danger-light-7);
   transform: scale(1.1);
-  box-shadow: 0 2px 8px rgba(245, 108, 108, 0.3);
+  box-shadow: var(--el-box-shadow-light);
 }
 
 :deep(.el-dialog__headerbtn .el-dialog__close) {
@@ -1347,12 +1889,6 @@ onMounted(() => {
 :deep(.el-dialog__headerbtn:hover .el-dialog__close) {
   color: var(--el-color-danger);
   transform: rotate(90deg);
-}
-
-/* 对话框底部样式 */
-:deep(.el-dialog__footer) {
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding: 15px 30px;
 }
 
 /* 表单提示样式 */
@@ -1383,6 +1919,7 @@ onMounted(() => {
 
 .dark .section-title {
   color: var(--el-text-color-primary);
+  border-left-color: var(--el-color-primary);
 }
 
 .dark :deep(.el-table__row:hover) {
@@ -1390,72 +1927,157 @@ onMounted(() => {
 }
 
 .dark :deep(.el-loading-mask) {
-  background-color: rgba(0, 0, 0, 0.8);
+  background-color: var(--el-mask-color);
+}
+
+/* 暗色主题下弹窗样式 */
+.dark .model-dialog :deep(.el-dialog) {
+  background-color: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-darker);
+}
+
+.dark .model-dialog :deep(.el-dialog__header) {
+  background-color: var(--el-bg-color);
+  border-bottom-color: var(--el-border-color-darker);
+}
+
+.dark .model-dialog :deep(.el-dialog__footer) {
+  background-color: var(--el-bg-color);
+  border-top-color: var(--el-border-color-darker);
+}
+
+.dark .model-form {
+  background-color: var(--el-bg-color);
+}
+
+/* 暗色主题下分组样式 */
+.dark .form-section {
+  background-color: var(--el-fill-color-dark);
+  border-color: var(--el-border-color-darker);
+}
+
+.dark .form-section:hover {
+  border-color: var(--el-border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.dark .section-title {
+  background-color: var(--el-bg-color-overlay);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* 暗色主题下表单提示样式 */
+.dark .form-hint {
+  background-color: var(--el-color-info-dark-2);
+  border-left-color: var(--el-color-info);
 }
 
 /* 暗色主题下的按钮优化 - 增强可见性 */
 .dark .table-action-buttons .el-button.is-circle {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.15);
+  background-color: var(--el-fill-color-light);
+  border-color: var(--el-border-color-light);
 }
 
 .dark .table-action-buttons .el-button.is-circle:hover {
-  background-color: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.3);
+  background-color: var(--el-fill-color);
+  border-color: var(--el-border-color);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--primary {
-  background-color: rgba(64, 158, 255, 0.2);
-  border-color: rgba(64, 158, 255, 0.4);
-  color: #409eff;
+  background-color: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-7);
+  color: var(--el-color-primary);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--primary:hover {
-  background-color: rgba(64, 158, 255, 0.3);
-  border-color: rgba(64, 158, 255, 0.6);
+  background-color: var(--el-color-primary-light-8);
+  border-color: var(--el-color-primary-light-5);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--warning {
-  background-color: rgba(230, 162, 60, 0.2);
-  border-color: rgba(230, 162, 60, 0.4);
-  color: #e6a23c;
+  background-color: var(--el-color-warning-light-9);
+  border-color: var(--el-color-warning-light-7);
+  color: var(--el-color-warning);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--warning:hover {
-  background-color: rgba(230, 162, 60, 0.3);
-  border-color: rgba(230, 162, 60, 0.6);
+  background-color: var(--el-color-warning-light-8);
+  border-color: var(--el-color-warning-light-5);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--danger {
-  background-color: rgba(245, 108, 108, 0.2);
-  border-color: rgba(245, 108, 108, 0.4);
-  color: #f56c6c;
+  background-color: var(--el-color-danger-light-9);
+  border-color: var(--el-color-danger-light-7);
+  color: var(--el-color-danger);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--danger:hover {
-  background-color: rgba(245, 108, 108, 0.3);
-  border-color: rgba(245, 108, 108, 0.6);
+  background-color: var(--el-color-danger-light-8);
+  border-color: var(--el-color-danger-light-5);
 }
 
 /* 暗色主题下按钮图标颜色增强 */
 .dark .table-action-buttons .el-button.is-circle .el-icon {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--el-text-color-regular);
 }
 
 .dark .table-action-buttons .el-button.is-circle:hover .el-icon {
-  color: rgba(255, 255, 255, 1);
+  color: var(--el-text-color-primary);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--primary .el-icon {
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--warning .el-icon {
-  color: #e6a23c;
+  color: var(--el-color-warning);
 }
 
 .dark .table-action-buttons .el-button.is-circle.el-button--danger .el-icon {
-  color: #f56c6c;
+  color: var(--el-color-danger);
+}
+
+/* 暗色主题下表单元素样式 */
+.dark .model-form :deep(.el-input__wrapper) {
+  background-color: var(--el-fill-color-blank);
+  border-color: var(--el-border-color);
+}
+
+.dark .model-form :deep(.el-select .el-input__wrapper) {
+  background-color: var(--el-fill-color-blank);
+}
+
+.dark .model-form :deep(.el-input-number .el-input__wrapper) {
+  background-color: var(--el-fill-color-blank);
+}
+
+.dark .model-form :deep(.el-checkbox__inner) {
+  background-color: var(--el-fill-color-blank);
+  border-color: var(--el-border-color);
+}
+
+.dark .model-form :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+  background-color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+/* 暗色主题下表单验证错误样式 */
+.dark .model-form :deep(.el-form-item.is-error .el-input__wrapper) {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+}
+
+.dark .model-form :deep(.el-form-item__error) {
+  color: var(--el-color-danger);
+}
+
+/* 暗色主题下折叠面板样式 */
+.dark .advanced-section :deep(.el-collapse-item__header) {
+  background-color: transparent;
+  color: var(--el-text-color-primary);
+}
+
+.dark .advanced-section :deep(.el-collapse-item__content) {
+  background-color: transparent;
 }
 
 /* 浅色主题下确保MessageBox使用浅色样式 */
@@ -1489,21 +2111,96 @@ onMounted(() => {
 :deep(.el-message-box__btns .el-button--primary) {
   background-color: var(--el-color-primary) !important;
   border-color: var(--el-color-primary) !important;
-  color: #ffffff !important;
+  color: var(--el-color-white) !important;
 }
 
-/* 平台信息面板样式 */
-.platform-info-wrapper {
-  margin: 16px 0;
+/* 浅色主题下输入框样式 */
+.model-form :deep(.el-input__wrapper) {
+  background-color: var(--el-fill-color-blank);
+  border-color: var(--el-border-color);
+  box-shadow: 0 0 0 1px var(--el-border-color) inset;
 }
 
-/* 确保平台信息面板不影响表单滚动 */
-.platform-info-wrapper :deep(.platform-info-panel) {
-  margin: 0;
+.model-form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+}
+
+.model-form :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+
+.model-form :deep(.el-input__inner) {
+  color: var(--el-text-color-regular);
+}
+
+.model-form :deep(.el-input__inner::placeholder) {
+  color: var(--el-text-color-placeholder);
+}
+
+/* 浅色主题下选择器样式 */
+.model-form :deep(.el-select .el-input__wrapper) {
+  background-color: var(--el-fill-color-blank);
+}
+
+/* 浅色主题下数字输入框样式 */
+.model-form :deep(.el-input-number .el-input__wrapper) {
+  background-color: var(--el-fill-color-blank);
+}
+
+/* 浅色主题下复选框样式 */
+.model-form :deep(.el-checkbox__label) {
+  color: var(--el-text-color-regular);
+}
+
+/* 浅色主题下表单标签样式 */
+.model-form :deep(.el-form-item__label) {
+  color: var(--el-text-color-primary);
+}
+
+/* 帮助图标样式 */
+.help-icon {
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+  cursor: help;
+  margin-left: 4px;
+  transition: color 0.2s ease;
+}
+
+.help-icon:hover {
+  color: var(--el-color-primary);
+}
+
+/* 标签内帮助图标样式 */
+.form-label-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.label-help-icon {
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
+  cursor: help;
+  transition: color 0.2s ease;
+}
+
+.label-help-icon:hover {
+  color: var(--el-color-primary);
+}
+
+/* 分组标题内帮助图标 */
+.section-title .help-icon {
+  font-size: 13px;
+  margin-left: auto;
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
+  .model-dialog :deep(.el-dialog) {
+    width: 95% !important;
+    margin: 0 auto;
+  }
+
   .action-buttons {
     flex-direction: column;
     align-items: stretch;
@@ -1524,8 +2221,40 @@ onMounted(() => {
   }
 
   /* 移动端平台信息面板间距调整 */
-  .platform-info-wrapper {
-    margin: 12px 0;
+  .platform-info-compact {
+    margin-top: 6px;
+  }
+
+  .platform-info-compact :deep(.platform-info-compact-panel) {
+    max-height: 70px;
+  }
+
+  /* 移动端模型参数改为单列 */
+  .model-form .el-row .el-col {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  /* 移动端 footer 按钮布局 */
+  .dialog-footer {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .footer-left,
+  .footer-right {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footer-right {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dialog-footer .el-button {
+    width: 100%;
+    min-width: unset;
   }
 }
 </style>

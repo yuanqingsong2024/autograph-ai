@@ -375,6 +375,7 @@ class TrendingRepository:
             'id': row['source_id'] or str(row['id']),
             'title': row['title'],
             'description': row['description'],
+            'content': row['description'],  # 同时提供 content 字段
             'category': row['category'],
             'platform': row['source'],
             'url': row['source_url'],

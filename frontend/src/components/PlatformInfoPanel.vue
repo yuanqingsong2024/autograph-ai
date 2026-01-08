@@ -1,5 +1,50 @@
 <template>
-  <el-collapse v-if="info" v-model="activeNames" class="platform-info-panel">
+  <!-- 紧凑模式 - 内联布局，限制高度 -->
+  <div v-if="info && compact" class="platform-info-compact-panel">
+    <div class="compact-header">
+      <el-icon class="compact-icon"><InfoFilled /></el-icon>
+      <span class="compact-title">{{ info.name }}</span>
+    </div>
+    <p class="compact-description">{{ info.description }}</p>
+    <div v-if="hasAnyLink" class="compact-links">
+      <a
+        v-if="info.officialWebsite"
+        :href="info.officialWebsite"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="compact-link"
+        @click.stop
+      >
+        <el-icon><Link /></el-icon>
+        <span>官网</span>
+      </a>
+      <a
+        v-if="info.apiKeyUrl"
+        :href="info.apiKeyUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="compact-link primary"
+        @click.stop
+      >
+        <el-icon><Key /></el-icon>
+        <span>获取密钥</span>
+      </a>
+      <a
+        v-if="info.documentationUrl"
+        :href="info.documentationUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="compact-link"
+        @click.stop
+      >
+        <el-icon><Document /></el-icon>
+        <span>文档</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- 标准模式 - 可折叠面板 -->
+  <el-collapse v-else-if="info" v-model="activeNames" class="platform-info-panel">
     <el-collapse-item name="platform-info">
       <template #title>
         <div class="panel-title">
@@ -23,6 +68,7 @@
             target="_blank"
             rel="noopener noreferrer"
             class="info-link"
+            @click.stop
           >
             <el-icon><Link /></el-icon>
             <span>访问官网</span>
@@ -33,6 +79,7 @@
             target="_blank"
             rel="noopener noreferrer"
             class="info-link primary"
+            @click.stop
           >
             <el-icon><Key /></el-icon>
             <span>获取API密钥</span>
@@ -43,6 +90,7 @@
             target="_blank"
             rel="noopener noreferrer"
             class="info-link"
+            @click.stop
           >
             <el-icon><Document /></el-icon>
             <span>查看API文档</span>
@@ -91,6 +139,11 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  // 紧凑模式 - 用于弹窗内的内联显示
+  compact: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 // Collapse panel state - default expanded
@@ -121,6 +174,129 @@ const hasAnyLink = computed(() => {
 </script>
 
 <style scoped>
+/* ==================== 紧凑模式样式 ==================== */
+.platform-info-compact-panel {
+  max-height: 80px;
+  overflow: hidden;
+  padding: 10px 12px;
+  background-color: var(--el-fill-color-light);
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-light);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compact-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.compact-icon {
+  font-size: 14px;
+  color: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.compact-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.compact-description {
+  margin: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.compact-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.compact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--el-text-color-regular);
+  background-color: var(--el-fill-color-blank);
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.compact-link:hover {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
+.compact-link.primary {
+  color: var(--el-color-white);
+  background-color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.compact-link.primary:hover {
+  background-color: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+  color: var(--el-color-white);
+}
+
+.compact-link .el-icon {
+  font-size: 12px;
+}
+
+/* 暗色主题 - 紧凑模式 */
+.dark .platform-info-compact-panel {
+  background-color: #1f2937;
+  border-color: #374151;
+}
+
+.dark .compact-title {
+  color: #f3f4f6;
+}
+
+.dark .compact-description {
+  color: #9ca3af;
+}
+
+.dark .compact-link {
+  background-color: #374151;
+  border-color: #4b5563;
+  color: #e5e7eb;
+}
+
+.dark .compact-link:hover {
+  background-color: rgba(102, 126, 234, 0.15);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary-light-3);
+}
+
+.dark .compact-link.primary {
+  background-color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  color: #ffffff;
+}
+
+.dark .compact-link.primary:hover {
+  background-color: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+}
+
 /* ==================== 基础样式 ==================== */
 .platform-info-panel {
   margin: 16px 0;

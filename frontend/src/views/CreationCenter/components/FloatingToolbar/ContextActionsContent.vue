@@ -40,7 +40,7 @@
  * ContextActionsContent - 上下文操作面板内容组件
  * 
  * 根据当前标签页显示上下文感知的快速操作
- * - 采集标签页: 快速采集、关键词搜索操作 (Requirements 6.1)
+ * - 采集标签页: 快速采集、刷新数据操作 (Requirements 6.1)
  * - 生成标签页: 快速生成、模板库操作 (Requirements 6.2)
  * - 发布标签页: 快速发布、定时发布操作 (Requirements 6.3)
  * - 点击执行对应操作或跳转 (Requirements 6.4)
@@ -54,8 +54,6 @@ import { useWorkflowStore } from '@/stores/workflow'
 import { ElMessage } from 'element-plus'
 import { 
   Collection, 
-  Search, 
-  Link,
   Refresh,
   MagicStick, 
   Document,
@@ -127,17 +125,6 @@ const executeCollectionAction = (actionKey) => {
       }
       tryExecuteAction()
       ElMessage.info('正在启动快速采集...')
-      break
-    case 'keyword-search':
-      // 聚焦到关键词搜索输入框
-      workflowStore.switchTab('collection')
-      // 通过事件通知父组件聚焦搜索框
-      emit('action-click', { key: actionKey, action: 'focus-keyword-input', tab: 'collection' })
-      break
-    case 'url-collect':
-      // 切换到URL采集模式
-      workflowStore.switchTab('collection')
-      emit('action-click', { key: actionKey, action: 'switch-to-url-mode', tab: 'collection' })
       break
     case 'refresh-data':
       // 刷新采集数据
@@ -211,22 +198,6 @@ const collectionActions = [
     icon: Collection, 
     iconClass: 'icon-primary',
     handler: () => executeCollectionAction('quick-collect')
-  },
-  { 
-    key: 'keyword-search', 
-    label: '关键词搜索', 
-    description: '按关键词搜索内容',
-    icon: Search, 
-    iconClass: 'icon-success',
-    handler: () => executeCollectionAction('keyword-search')
-  },
-  { 
-    key: 'url-collect', 
-    label: 'URL采集', 
-    description: '通过链接采集指定内容',
-    icon: Link, 
-    iconClass: 'icon-info',
-    handler: () => executeCollectionAction('url-collect')
   },
   { 
     key: 'refresh-data', 

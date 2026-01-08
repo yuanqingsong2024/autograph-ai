@@ -270,29 +270,17 @@
       </div>
     </div>
 
-    <!-- 右侧浮动工具栏 -->
+    <!-- 右侧浮动工具栏 - Requirements 9.1, 9.2, 9.3: 精简为3个核心按钮 -->
     <div class="floating-toolbar">
-      <el-tooltip content="创作主题" placement="left" popper-class="floating-toolbar-tooltip">
+      <el-tooltip content="模板库" placement="left" popper-class="floating-toolbar-tooltip">
         <div class="toolbar-button" @click="openTemplateLibrary">
           <el-icon><Collection /></el-icon>
         </div>
       </el-tooltip>
 
       <el-tooltip content="快速生成" placement="left" popper-class="floating-toolbar-tooltip">
-        <div class="toolbar-button" @click="generateContent">
+        <div class="toolbar-button toolbar-button--primary" @click="generateContent">
           <el-icon><MagicStick /></el-icon>
-        </div>
-      </el-tooltip>
-
-      <el-tooltip content="刷新数据源" placement="left" popper-class="floating-toolbar-tooltip">
-        <div class="toolbar-button" @click="refreshDataSources">
-          <el-icon><Refresh /></el-icon>
-        </div>
-      </el-tooltip>
-
-      <el-tooltip content="历史记录" placement="left" popper-class="floating-toolbar-tooltip">
-        <div class="toolbar-button" @click="refreshHistory">
-          <el-icon><Document /></el-icon>
         </div>
       </el-tooltip>
 
@@ -854,10 +842,113 @@ onBeforeUnmount(() => {
 }
 
 /* 
- * 浮动工具栏样式已移至 unified-page-layout.css
- * 使用统一的 .floating-toolbar 类
- * Requirements: 4.1, 4.2, 4.3
+ * 浮动工具栏样式
+ * 
+ * Requirements: 9.4 - 统一按钮尺寸（44px）和图标尺寸（20px）
+ * Requirements: 3.1 - 垂直布局固定在右侧
  */
+.floating-toolbar {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 100;
+}
+
+.toolbar-button {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.toolbar-button .el-icon {
+  font-size: 20px;
+  color: var(--el-text-color-regular);
+  transition: color 0.25s ease;
+}
+
+.toolbar-button:hover {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+  transform: translateX(-4px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+}
+
+.toolbar-button:hover .el-icon {
+  color: var(--el-color-primary);
+}
+
+/* 主要操作按钮样式 */
+.toolbar-button--primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
+}
+
+.toolbar-button--primary .el-icon {
+  color: #fff;
+}
+
+.toolbar-button--primary:hover {
+  background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+  transform: translateX(-4px) scale(1.05);
+  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.45);
+}
+
+.toolbar-button--primary:hover .el-icon {
+  color: #fff;
+}
+
+/* 深色主题 */
+.dark .toolbar-button {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: var(--el-border-color-darker);
+}
+
+.dark .toolbar-button:hover {
+  background: rgba(102, 126, 234, 0.15);
+  border-color: rgba(102, 126, 234, 0.4);
+}
+
+.dark .toolbar-button--primary {
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
+}
+
+.dark .toolbar-button--primary:hover {
+  background: linear-gradient(135deg, #6d28d9 0%, #9333ea 100%);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.5);
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .floating-toolbar {
+    right: 16px;
+    bottom: 24px;
+    top: auto;
+    transform: none;
+    flex-direction: row;
+  }
+  
+  .toolbar-button:hover {
+    transform: translateY(-4px);
+  }
+  
+  .toolbar-button--primary:hover {
+    transform: translateY(-4px) scale(1.05);
+  }
+}
 </style>
 
 <!-- 

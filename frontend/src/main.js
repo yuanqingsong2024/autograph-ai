@@ -66,3 +66,15 @@ import("./stores/auth")
     authStore.initAuth();
   })
   .catch((err) => console.warn("Auth init failed:", err));
+
+// 预加载热门话题 - 应用启动后 3 秒内触发
+// Property 3: Preload completes within timeout
+// Requirements: 1.3, 1.4
+setTimeout(() => {
+  import("./stores/hotTopics")
+    .then(({ useHotTopicsStore }) => {
+      const hotTopicsStore = useHotTopicsStore();
+      hotTopicsStore.preload();
+    })
+    .catch((err) => console.warn("Hot topics preload failed:", err));
+}, 3000);

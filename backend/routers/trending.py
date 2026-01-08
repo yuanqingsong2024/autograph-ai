@@ -30,6 +30,8 @@ class TrendingTopic(BaseModel):
     trend: Optional[str] = None
     url: str
     rank: int
+    description: Optional[str] = None  # 话题详细内容/摘要
+    content: Optional[str] = None  # 完整内容（如果有）
 
 
 class TrendingTopicsData(BaseModel):

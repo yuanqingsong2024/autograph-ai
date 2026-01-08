@@ -192,6 +192,7 @@ import HotTopicsContent from './HotTopicsContent.vue'
 // Composable
 import { useFloatingToolbar } from '../../composables/useFloatingToolbar'
 import { useConfigIntegration } from '../../composables/useConfigIntegration'
+import { useHotTopics } from '../../composables/useHotTopics'
 
 // Props
 const props = defineProps({

@@ -471,6 +471,8 @@ class TrendingService:
         """
         title = item.get('title', '')
         url = item.get('source_url', '') or item.get('link', '')
+        # 获取内容/描述
+        content = item.get('content', '') or item.get('description', '')
         
         # 生成唯一 ID
         topic_id = self._generate_topic_id(platform, title, url)
@@ -491,7 +493,9 @@ class TrendingService:
             'heatIndex': heat_index,
             'trend': trend,
             'url': url,
-            'rank': rank
+            'rank': rank,
+            'description': content,  # 添加描述字段
+            'content': content  # 添加内容字段
         }
     
     def _sort_by_heat(self, topics: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

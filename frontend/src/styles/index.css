@@ -37,6 +37,7 @@
 @import "./components/glassmorphism.css";
 @import "./components/collection-form-themes.css";
 @import "./components/dark-theme-unified.css";
+@import "./components/theme-consistency.css";
 
 /* 导入布局样式 */
 @import "./layout/unified-section-spacing.css";

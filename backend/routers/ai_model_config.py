@@ -73,7 +73,12 @@ class AIModelConfigCreate(BaseModel):
     @validator('provider')
     def validate_provider(cls, v):
         """验证提供商"""
-        valid_providers = ['qwen', 'wenxin', 'zhipu', 'openai', 'custom']
+        # 国内主流提供商 + 国际提供商 + 自定义
+        valid_providers = [
+            'qwen', 'wenxin', 'zhipu', 'deepseek', 'moonshot', 'baichuan', 'minimax',  # 国内
+            'openai', 'anthropic', 'google', 'meta', 'mistral', 'cohere',  # 国际
+            'custom'  # 自定义
+        ]
         if v not in valid_providers:
             raise ValueError(f'provider必须是以下之一: {", ".join(valid_providers)}')
         return v

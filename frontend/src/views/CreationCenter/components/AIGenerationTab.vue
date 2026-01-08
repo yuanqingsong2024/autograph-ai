@@ -942,23 +942,30 @@ onUnmounted(() => {
   margin: 0 4px;
 }
 
-/* 入口按钮增强样式 - 高级功能入口 - 放大醒目版 */
+/**
+ * 入口按钮增强样式 - 高级功能入口
+ * 
+ * Requirements: 1.2, 1.5 - 增强"AI生成"高级入口按钮
+ * - 添加箭头移动动画效果
+ * - 优化 hover 状态的视觉反馈
+ * - 统一按钮尺寸 (44px 高度)
+ */
 .full-page-btn.entry-button.advanced-entry {
   flex-shrink: 0;
-  padding: 12px 24px 12px 20px;
-  border-radius: 28px;
+  padding: 10px 20px 10px 16px;
+  border-radius: 22px;
   border: none;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: #fff;
-  font-weight: 700;
-  font-size: 15px;
-  gap: 8px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4), 0 0 0 3px rgba(102, 126, 234, 0.1);
-  animation: advanced-glow 2.5s ease-in-out infinite;
+  font-weight: 600;
+  font-size: 14px;
+  gap: 6px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
   position: relative;
   overflow: hidden;
   min-height: 44px;
+  height: 44px;
   
   /* 闪光扫过效果 */
   &::before {
@@ -968,89 +975,55 @@ onUnmounted(() => {
     left: -100%;
     width: 100%;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
-    transition: left 0.6s ease;
-  }
-  
-  /* 边框光晕 */
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: 30px;
-    background: linear-gradient(135deg, #667eea, #764ba2, #f093fb, #667eea);
-    background-size: 300% 300%;
-    animation: border-flow 3s ease infinite;
-    z-index: -1;
-    opacity: 0.6;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    transition: left 0.5s ease;
   }
   
   &:hover {
-    background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 50%, #ed64a6 100%);
-    transform: translateY(-3px) scale(1.05);
-    box-shadow: 0 8px 30px rgba(102, 126, 234, 0.5), 0 0 0 4px rgba(102, 126, 234, 0.15);
+    background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.45);
     
     &::before {
       left: 100%;
     }
-    
-    &::after {
-      opacity: 0.9;
-    }
   }
   
   &:active {
-    transform: translateY(-1px) scale(1.02);
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
   }
   
   .pro-badge {
     display: inline-flex;
     align-items: center;
-    padding: 3px 10px;
-    margin-left: 6px;
-    font-size: 11px;
-    font-weight: 800;
-    background: rgba(255, 255, 255, 0.3);
-    border-radius: 12px;
-    letter-spacing: 1px;
+    padding: 2px 8px;
+    margin-left: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
-    backdrop-filter: blur(4px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
   }
   
+  /* Requirements: 1.5 - 箭头移动动画效果 */
   .entry-arrow {
-    font-size: 18px;
-    margin-left: 6px;
-    transition: transform 0.3s ease;
+    font-size: 16px;
+    margin-left: 4px;
+    transition: transform 0.25s ease;
   }
   
   &:hover .entry-arrow {
-    transform: translateX(5px);
-    animation: arrow-bounce 0.6s ease infinite;
+    transform: translateX(4px);
+    animation: arrow-bounce 0.5s ease infinite;
   }
 }
 
-/* 高级按钮呼吸发光动画 */
-@keyframes advanced-glow {
-  0%, 100% {
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4), 0 0 0 3px rgba(102, 126, 234, 0.1);
-  }
-  50% {
-    box-shadow: 0 6px 25px rgba(118, 75, 162, 0.5), 0 0 0 5px rgba(118, 75, 162, 0.15);
-  }
-}
-
-/* 边框流动动画 */
-@keyframes border-flow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-/* 箭头弹跳动画 */
+/* 箭头弹跳动画 - Requirements: 1.5 */
 @keyframes arrow-bounce {
-  0%, 100% { transform: translateX(5px); }
-  50% { transform: translateX(8px); }
+  0%, 100% { transform: translateX(4px); }
+  50% { transform: translateX(6px); }
 }
 
 /* 最近生成结果区域 - 需求 4.2 */
@@ -1102,27 +1075,43 @@ onUnmounted(() => {
   }
 }
 
-/* 紧凑表单 - 需求 7.1 - 与数据采集样式一致 */
+/**
+ * 紧凑表单布局
+ * 
+ * Requirements: 1.1 - 优化紧凑型生成表单布局
+ * - 数据源选择器、内容类型选择器和生成按钮的单行布局
+ * - 优化表单元素间距和响应式适配
+ * - 统一按钮高度 (32px for default size)
+ */
 .compact-form {
   .form-row {
     display: flex;
     gap: 12px;
     align-items: center;
+    flex-wrap: nowrap;
   }
 
   .source-select {
     flex: 1;
-    min-width: 150px;
-    max-width: 300px;
+    min-width: 180px;
+    max-width: 320px;
   }
 
   .type-select {
-    width: 140px;
+    width: 150px;
     flex-shrink: 0;
   }
 
   .el-button {
     flex-shrink: 0;
+    height: 32px;
+  }
+  
+  /* 表单分隔线优化 */
+  .form-divider {
+    height: 20px;
+    margin: 0 4px;
+    border-color: var(--el-border-color-lighter);
   }
 }
 
@@ -1500,25 +1489,25 @@ onUnmounted(() => {
   transform: translateY(-20px);
 }
 
-/* 深色主题适配 */
+/**
+ * 深色主题适配
+ * 
+ * Requirements: 6.1 - 主题切换过渡
+ * Requirements: 6.3 - 统一主要操作按钮渐变
+ */
 .dark {
+  /* 高级入口按钮深色主题 */
   .full-page-btn.entry-button.advanced-entry {
-    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #ec4899 100%);
-    box-shadow: 0 4px 20px rgba(124, 58, 237, 0.5), 0 0 0 3px rgba(124, 58, 237, 0.2);
-    
-    &::after {
-      background: linear-gradient(135deg, #7c3aed, #a855f7, #ec4899, #7c3aed);
-      opacity: 0.7;
-    }
+    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+    box-shadow: 0 4px 16px rgba(124, 58, 237, 0.4);
     
     &:hover {
-      background: linear-gradient(135deg, #6d28d9 0%, #9333ea 50%, #db2777 100%);
-      box-shadow: 0 8px 35px rgba(124, 58, 237, 0.6), 0 0 0 5px rgba(124, 58, 237, 0.25);
+      background: linear-gradient(135deg, #6d28d9 0%, #9333ea 100%);
+      box-shadow: 0 6px 24px rgba(124, 58, 237, 0.5);
     }
     
     .pro-badge {
-      background: rgba(255, 255, 255, 0.25);
-      border-color: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.2);
     }
   }
 
@@ -1564,6 +1553,25 @@ onUnmounted(() => {
 
   .history-more {
     border-color: var(--el-border-color-darker);
+  }
+  
+  /* 历史记录区域深色主题 */
+  .generation-history-section {
+    background: var(--el-bg-color-overlay);
+    border-color: var(--el-border-color-darker);
+  }
+  
+  .section-header {
+    background: var(--el-fill-color-dark);
+    border-color: var(--el-border-color-darker);
+  }
+  
+  .history-item-compact {
+    border-color: var(--el-border-color-darker);
+    
+    &:hover {
+      background: var(--el-fill-color-darker);
+    }
   }
 }
 

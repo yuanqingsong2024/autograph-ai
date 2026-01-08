@@ -1,0 +1,237 @@
+/**
+ * Theme Consistency Styles
+ * 
+ * 统一主题一致性样式，确保所有组件遵循相同的设计规范
+ * 
+ * Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 8.1
+ */
+
+/* ==================== 主题切换过渡 ==================== */
+/* Requirements: 6.1 - 300ms 内完成所有子组件的主题变更 */
+
+*,
+*::before,
+*::after {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 0.3s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 排除动画元素，避免干扰 */
+.no-theme-transition,
+.no-theme-transition *,
+[class*="loading"],
+[class*="spinner"],
+[class*="animate"] {
+  transition-property: none !important;
+}
+
+/* ==================== 统一圆角规范 ==================== */
+/* Requirements: 6.2 - 卡片 12px、按钮 8px、输入框 6px */
+
+:root {
+  --radius-card: 12px;
+  --radius-button: 8px;
+  --radius-input: 6px;
+  --radius-modal: 16px;
+  --radius-tag: 4px;
+  --radius-tooltip: 6px;
+}
+
+/* 卡片圆角 */
+.el-card,
+.modern-card,
+.stat-card,
+.content-card {
+  border-radius: var(--radius-card) !important;
+}
+
+/* 按钮圆角 */
+.el-button {
+  border-radius: var(--radius-button) !important;
+}
+
+.el-button--round {
+  border-radius: 20px !important;
+}
+
+/* 输入框圆角 */
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select .el-input__wrapper {
+  border-radius: var(--radius-input) !important;
+}
+
+/* ==================== 统一主要操作按钮渐变 ==================== */
+/* Requirements: 6.3 - linear-gradient(135deg, #667eea to #764ba2) */
+
+.el-button--primary.gradient-btn,
+.primary-gradient-btn,
+.btn-primary-gradient {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  border: none !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35) !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.el-button--primary.gradient-btn:hover,
+.primary-gradient-btn:hover,
+.btn-primary-gradient:hover {
+  background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%) !important;
+  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.45) !important;
+  transform: translateY(-1px);
+}
+
+.el-button--primary.gradient-btn:active,
+.primary-gradient-btn:active,
+.btn-primary-gradient:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3) !important;
+}
+
+/* 深色主题渐变按钮 */
+.dark .el-button--primary.gradient-btn,
+.dark .primary-gradient-btn,
+.dark .btn-primary-gradient {
+  background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%) !important;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4) !important;
+}
+
+.dark .el-button--primary.gradient-btn:hover,
+.dark .primary-gradient-btn:hover,
+.dark .btn-primary-gradient:hover {
+  background: linear-gradient(135deg, #6d28d9 0%, #9333ea 100%) !important;
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.5) !important;
+}
+
+/* ==================== 统一状态标签类型 ==================== */
+/* Requirements: 6.4 - Element Plus tag types: success, info, warning, danger */
+
+/* 确保标签使用正确的类型颜色 */
+.el-tag--success {
+  --el-tag-bg-color: var(--el-color-success-light-9);
+  --el-tag-border-color: var(--el-color-success-light-8);
+  --el-tag-text-color: var(--el-color-success);
+}
+
+.el-tag--info {
+  --el-tag-bg-color: var(--el-color-info-light-9);
+  --el-tag-border-color: var(--el-color-info-light-8);
+  --el-tag-text-color: var(--el-color-info);
+}
+
+.el-tag--warning {
+  --el-tag-bg-color: var(--el-color-warning-light-9);
+  --el-tag-border-color: var(--el-color-warning-light-8);
+  --el-tag-text-color: var(--el-color-warning);
+}
+
+.el-tag--danger {
+  --el-tag-bg-color: var(--el-color-danger-light-9);
+  --el-tag-border-color: var(--el-color-danger-light-8);
+  --el-tag-text-color: var(--el-color-danger);
+}
+
+/* ==================== 统一加载状态指示器 ==================== */
+/* Requirements: 6.5 - 一致的加载动画 */
+
+.loading-spinner,
+.el-loading-spinner {
+  --loading-color: var(--el-color-primary);
+}
+
+@keyframes unified-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.unified-loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: unified-spin 1s linear infinite;
+}
+
+/* 加载状态文本 */
+.loading-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+}
+
+.loading-text .el-icon {
+  animation: unified-spin 1s linear infinite;
+}
+
+/* ==================== PC桌面应用适配 ==================== */
+/* Requirements: 8.1 - 视口超过1440px时增加侧边距 */
+
+@media (min-width: 1440px) {
+  .page-container,
+  .main-content-area {
+    max-width: 1400px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .page-container,
+  .main-content-area {
+    max-width: 1600px;
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+}
+
+/* ==================== 交互元素 Hover 状态 ==================== */
+/* Requirements: 8.4 - 所有交互元素添加 hover 状态 */
+
+/* 通用交互元素 hover */
+.interactive,
+[role="button"],
+.clickable {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.interactive:hover,
+[role="button"]:hover,
+.clickable:hover {
+  opacity: 0.85;
+}
+
+/* 卡片 hover */
+.el-card.hoverable,
+.card-hoverable {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-card.hoverable:hover,
+.card-hoverable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.dark .el-card.hoverable:hover,
+.dark .card-hoverable:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+/* 列表项 hover */
+.list-item-hoverable {
+  transition: background-color 0.2s ease;
+}
+
+.list-item-hoverable:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.dark .list-item-hoverable:hover {
+  background-color: var(--el-fill-color-darker);
+}

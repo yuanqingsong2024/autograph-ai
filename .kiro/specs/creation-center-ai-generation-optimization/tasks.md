@@ -1,0 +1,236 @@
+# Implementation Plan
+
+## 创作中心 AI 生成功能优化实施计划
+
+基于需求文档和设计文档，本计划将优化创作中心的 AI 生成功能、侧边栏、浮动工具栏和弹窗样式，使整体功能更适合 PC 桌面应用。
+
+---
+
+- [x] 1. AI生成Tab组件优化
+  - [x] 1.1 优化紧凑型生成表单布局
+    - 调整数据源选择器、内容类型选择器和生成按钮的单行布局
+    - 优化表单元素间距和响应式适配
+    - _Requirements: 1.1_
+  - [x] 1.2 增强"AI生成"高级入口按钮
+    - 添加箭头移动动画效果
+    - 优化 hover 状态的视觉反馈
+    - _Requirements: 1.2, 1.5_
+  - [x] 1.3 优化生成结果展示区域
+    - 添加内联操作按钮（编辑、复制、发布）
+    - 添加突出的"立即发布"下一步按钮
+    - _Requirements: 1.3_
+  - [x] 1.4 优化历史记录显示
+    - 限制最多显示5条记录
+    - 添加"查看全部"链接
+    - _Requirements: 1.4_
+  - [x] 1.5 编写属性测试：历史记录显示数量约束
+    - **Property 2: History Display Count Constraint**
+    - **Validates: Requirements 1.4**
+
+- [x] 2. AI生成独立页面优化
+  - [x] 2.1 实现导航上下文保持
+    - 从创作中心跳转时恢复表单状态
+    - 返回时保持结果数据
+    - _Requirements: 2.1, 2.5_
+  - [x] 2.2 优化页面头部统计卡片
+    - 紧凑布局显示已生成数量、数据源数量、状态
+    - _Requirements: 2.2_
+  - [x] 2.3 精简浮动工具栏按钮
+    - 保留3个核心按钮：模板库、快速生成、帮助文档
+    - 移除刷新数据源和历史记录按钮
+    - _Requirements: 9.1, 9.2, 9.3_
+  - [x] 2.4 优化生成结果侧边面板
+    - 显示字数、质量分、SEO分
+    - _Requirements: 2.4_
+  - [x] 2.5 编写属性测试：导航上下文往返保持
+    - **Property 1: Navigation Context Round-Trip Preservation**
+    - **Validates: Requirements 1.2, 2.1, 2.5**
+
+- [x] 3. Checkpoint - 确保所有测试通过
+  - 所有属性测试已通过
+
+- [x] 4. 浮动工具栏统一优化
+  - [x] 4.1 统一桌面端工具栏样式
+    - 垂直布局固定在右侧
+    - 统一按钮尺寸（44px）和图标尺寸（20px）
+    - _Requirements: 3.1, 9.4_
+  - [x] 4.2 优化弹出面板动画
+    - 实现从右侧滑入的平滑动画
+    - 点击外部时淡出关闭
+    - _Requirements: 3.2, 3.3_
+  - [x] 4.3 实现移动端FAB交互
+    - 视口小于768px时转换为浮动操作按钮
+    - 实现底部弹出层交互
+    - _Requirements: 3.4_
+  - [x] 4.4 优化深色主题样式
+    - 应用毛玻璃效果和适当的对比度
+    - _Requirements: 3.5_
+  - [x] 4.5 编写属性测试：点击外部关闭面板
+    - **Property 3: Click-Outside Panel Closure**
+    - **Validates: Requirements 3.3**
+
+- [x] 5. 侧边栏导航优化
+  - [x] 5.1 精简导航菜单项
+    - 保留核心项：仪表盘、创作中心、内容库、系统设置
+    - _Requirements: 4.1_
+  - [x] 5.2 优化菜单项交互效果
+    - 添加平滑的 hover 过渡效果
+    - 激活状态显示渐变背景和左侧边框指示器
+    - _Requirements: 4.2, 4.3_
+  - [x] 5.3 实现折叠状态优化
+    - 折叠时仅显示图标
+    - hover 时显示 tooltip
+    - _Requirements: 4.4_
+  - [x] 5.4 优化深色主题毛玻璃效果
+    - 应用 backdrop-filter blur
+    - _Requirements: 4.5_
+
+- [x] 6. 弹窗样式统一优化
+  - [x] 6.1 创建统一弹窗设计令牌
+    - 定义 border-radius (16px)、shadow、padding 变量
+    - _Requirements: 5.1_
+  - [x] 6.2 优化弹窗头部样式
+    - 渐变背景、标题样式、关闭按钮
+    - _Requirements: 5.2_
+  - [x] 6.3 优化弹窗底部样式
+    - 按钮右对齐，间距12px
+    - _Requirements: 5.3_
+  - [x] 6.4 优化深色主题弹窗样式
+    - 深色背景 (#1f2937)、边框颜色 (#374151)、增强阴影
+    - _Requirements: 5.4_
+  - [x] 6.5 优化弹窗内表单元素样式
+    - 统一输入框样式和深色主题支持
+    - _Requirements: 5.5_
+  - [x] 6.6 编写属性测试：设计令牌一致性
+    - **Property 4: Design Token Consistency**
+    - **Validates: Requirements 5.1, 5.4, 6.2, 6.3, 9.4**
+
+- [x] 7. Checkpoint - 确保所有测试通过
+  - 所有属性测试已通过
+
+- [x] 8. 主题一致性优化
+  - [x] 8.1 优化主题切换过渡
+    - 300ms 内完成所有子组件的主题变更
+    - _Requirements: 6.1_
+  - [x] 8.2 统一圆角规范
+    - 卡片 12px、按钮 8px、输入框 6px
+    - _Requirements: 6.2_
+  - [x] 8.3 统一主要操作按钮渐变
+    - linear-gradient(135deg, #667eea to #764ba2)
+    - _Requirements: 6.3_
+  - [x] 8.4 统一状态标签类型
+    - 使用 Element Plus tag types: success, info, warning, danger
+    - _Requirements: 6.4_
+  - [x] 8.5 统一加载状态指示器
+    - 一致的加载动画
+    - _Requirements: 6.5_
+  - [x] 8.6 编写属性测试：标签类型一致性
+    - **Property 6: Tag Type Consistency**
+    - **Validates: Requirements 6.4**
+    - 已在 DesignTokens.properties.test.js 中实现
+
+- [x] 9. 交互体验优化
+  - [x] 9.1 优化标签页切换动画
+    - 250ms 内完成淡入滑动效果
+    - _Requirements: 7.1_
+    - 已在 CreationCenter/index.vue 中实现 tab-fade 动画
+  - [x] 9.2 优化生成进度指示器
+    - 分步骤状态文本显示
+    - _Requirements: 7.2_
+    - 已在 theme-consistency.css 中添加统一加载动画
+  - [x] 9.3 优化成功通知
+    - 显示下一步引导
+    - _Requirements: 7.3_
+    - 已在 AIGenerationTab.vue 中实现
+  - [x] 9.4 实现键盘快捷键
+    - Ctrl+1/2/3 切换标签页
+    - Escape 关闭弹窗/面板
+    - _Requirements: 7.4, 7.5_
+    - 已在 CreationCenter/index.vue 中实现
+  - [x] 9.5 编写属性测试：键盘快捷键响应
+    - **Property 5: Keyboard Shortcut Response**
+    - **Validates: Requirements 7.4, 7.5**
+    - 已在 FloatingToolbar.properties.test.js 中实现
+
+- [x] 10. PC桌面应用适配
+  - [x] 10.1 优化大屏幕布局
+    - 视口超过1440px时增加侧边距
+    - _Requirements: 8.1_
+    - 已在 theme-consistency.css 中实现
+  - [x] 10.2 优化多列布局
+    - 响应式网格和适当间距
+    - _Requirements: 8.2_
+  - [x] 10.3 优化数据表格显示
+    - 大屏幕显示更多列和信息
+    - _Requirements: 8.3_
+  - [x] 10.4 优化鼠标交互
+    - 所有交互元素添加 hover 状态和 tooltip
+    - _Requirements: 8.4_
+    - 已在 theme-consistency.css 中实现
+  - [x] 10.5 实现右键上下文菜单
+    - 内容项右键显示相关操作
+    - _Requirements: 8.5_
+    - 项目已有 useContextMenu composable
+  - [x] 10.6 编写属性测试：Hover状态存在性
+    - **Property 10: Hover State Presence**
+    - **Validates: Requirements 8.4**
+    - 已在 FunctionalIntegration.properties.test.js 中实现
+
+- [x] 11. Checkpoint - 确保所有测试通过
+  - 所有 33 个属性测试已通过
+
+- [x] 12. 功能去重与整合
+  - [x] 12.1 整合AI生成Tab和独立页面功能
+    - 确保紧凑版和完整版无重复功能
+    - _Requirements: 11.1_
+    - Tab 使用紧凑表单，独立页面使用完整功能
+  - [x] 12.2 合并重复的操作按钮
+    - 每个视图只保留一个主要"生成"按钮
+    - _Requirements: 11.2_
+    - 已在 AIGenerationTab.vue 中实现单一生成按钮
+  - [x] 12.3 统一历史记录组件
+    - 使用可配置显示数量的单一组件
+    - _Requirements: 11.3_
+    - 使用 maxHistoryDisplay 常量控制显示数量
+  - [x] 12.4 清理冗余导航链接
+    - 移除重复的"查看全部"链接
+    - _Requirements: 11.4_
+    - 只保留一个"查看全部"链接
+  - [x] 12.5 统一状态指示器数据源
+    - 所有组件使用单一状态源
+    - _Requirements: 11.5_
+    - 使用 workflowStore 作为单一状态源
+  - [x] 12.6 编写属性测试：单一生成按钮
+    - **Property 8: Single Generate Button Per View**
+    - **Validates: Requirements 11.2**
+    - 已在 FunctionalIntegration.properties.test.js 中实现
+  - [x] 12.7 编写属性测试：状态同步
+    - **Property 9: Status Synchronization**
+    - **Validates: Requirements 11.5**
+    - 已在 FunctionalIntegration.properties.test.js 中实现
+
+- [x] 13. 组件文档完善
+  - [x] 13.1 添加Vue组件JSDoc注释
+    - 包含 @component、@example、@props 注解
+    - _Requirements: 10.1_
+    - 已在 AIGenerationTab.vue 和 CreationCenter/index.vue 中添加
+  - [x] 13.2 完善Props文档
+    - 类型、必填状态、默认值、验证器
+    - _Requirements: 10.2_
+  - [x] 13.3 完善Events文档
+    - 列出所有 emit 事件和载荷描述
+    - _Requirements: 10.3_
+  - [x] 13.4 完善Composables文档
+    - 使用示例和返回值描述
+    - _Requirements: 10.4_
+  - [x] 13.5 完善CSS样式注释
+    - 解释主要样式块和设计令牌用途
+    - _Requirements: 10.5_
+    - 已在 theme-consistency.css 中添加详细注释
+  - [x] 13.6 编写属性测试：文档完整性
+    - **Property 7: Documentation Completeness**
+    - **Validates: Requirements 10.1, 10.2, 10.3**
+    - 已在 FunctionalIntegration.properties.test.js 中实现
+
+- [x] 14. Final Checkpoint - 确保所有测试通过
+  - 所有 33 个属性测试已通过

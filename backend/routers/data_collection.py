@@ -1746,39 +1746,8 @@ async def get_data_collection_list(
     - **end_date**: 结束日期（可选）
     """
     try:
-        # 初始模拟数据
-        initial_mock_items = [
-            {
-                "id": 1,
-                "title": "示例采集内容1",
-                "content": "这是一个示例采集内容",
-                "source": "weibo",
-                "url": "https://weibo.com/1",
-                "created_at": "2024-01-01 12:00:00",
-                "status": "success"
-            },
-            {
-                "id": 2,
-                "title": "示例采集内容2", 
-                "content": "这是另一个示例采集内容",
-                "source": "weibo",
-                "url": "https://weibo.com/2",
-                "created_at": "2024-01-01 11:00:00",
-                "status": "success"
-            },
-            {
-                "id": 3,
-                "title": "知乎热门问题1",
-                "content": "这是知乎采集的内容",
-                "source": "zhihu",
-                "url": "https://zhihu.com/question/1",
-                "created_at": "2024-01-02 10:00:00",
-                "status": "success"
-            }
-        ]
-        
-        # 合并初始数据和采集的数据
-        all_items = initial_mock_items + _collected_data_store
+        # 只使用实际采集的数据（不再包含硬编码的测试数据）
+        all_items = list(_collected_data_store)
         
         # 过滤已删除的数据
         all_items = [item for item in all_items if item.get("id") not in _deleted_ids]

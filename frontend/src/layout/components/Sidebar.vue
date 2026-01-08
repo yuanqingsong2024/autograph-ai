@@ -113,14 +113,20 @@ const activeMenu = computed(() => {
   overflow: hidden;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
 
+  /**
+   * 深色主题毛玻璃效果
+   * Requirements: 4.5 - 应用 backdrop-filter blur
+   */
   .dark & {
     background: linear-gradient(
       135deg,
-      rgba(31, 41, 55, 0.95) 0%,
+      rgba(31, 41, 55, 0.92) 0%,
       rgba(17, 24, 39, 0.95) 100%
     );
     box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(10px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
   }
 }
 
@@ -211,23 +217,33 @@ const activeMenu = computed(() => {
   border: none;
   background: transparent;
 
+  /**
+   * 菜单项样式优化
+   * 
+   * Requirements: 4.2 - 添加平滑的 hover 过渡效果
+   * Requirements: 4.3 - 激活状态显示渐变背景和左侧边框指示器
+   */
   :deep(.el-menu-item) {
     color: #4b5563;
     background: transparent;
     border: none;
     margin: 4px 8px;
     border-radius: 8px;
+    position: relative;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
       background: #f3f4f6;
       color: #111827;
+      transform: translateX(2px);
     }
 
     &.is-active {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: #fff;
-      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
 
+      /* Requirements: 4.3 - 左侧边框指示器 */
       &::before {
         content: "";
         position: absolute;
@@ -243,6 +259,11 @@ const activeMenu = computed(() => {
 
     .el-icon {
       color: inherit;
+      transition: transform 0.25s ease;
+    }
+    
+    &:hover .el-icon {
+      transform: scale(1.1);
     }
 
     .dark & {
@@ -254,8 +275,9 @@ const activeMenu = computed(() => {
       }
 
       &.is-active {
-        background: #409eff;
+        background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
         color: #fff;
+        box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
       }
     }
   }

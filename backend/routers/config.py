@@ -905,53 +905,69 @@ async def get_ai_config(current_user: dict = Depends(get_current_user)):
 
 @router.get("/ai/models")
 async def get_ai_models(current_user: dict = Depends(get_current_user)):
-    """获取AI模型列表"""
+    """获取AI模型列表 - 从 ai_model_configs 表读取"""
     try:
-        # 从数据库获取用户的AI模型配置
+        # 从 ai_model_configs 表获取所有模型配置
         query = """
-        SELECT config_value FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
+        SELECT id, model_name, display_name, provider, model_type, base_url,
+               max_tokens, temperature, cost_per_1k_tokens, is_default, 
+               is_enabled, is_available, total_requests, total_tokens, 
+               total_cost, last_used_at, created_at, updated_at
+        FROM ai_model_configs 
+        ORDER BY is_default DESC, created_at ASC
         """
         
-        result = db_manager.execute_query(query, [current_user["id"]])
+        result = db_manager.execute_query(query, [])
         
-        if result and result[0]['config_value']:
-            # 如果用户有自定义配置，返回用户配置
-            user_config = json.loads(result[0]['config_value'])
-            return BaseResponse(
-                message="获取AI模型列表成功",
-                data=user_config,
-                success=True
-            )
-        else:
-            # 如果没有用户配置，返回默认配置
-            default_config = {
-                "models": [
-                    {
-                        "id": "model_default_openai",
-                        "name": "OpenAI GPT-3.5",
-                        "provider": "openai",
-                        "model_name": "gpt-3.5-turbo",
-                        "api_key": "",
-                        "api_endpoint": "https://api.openai.com/v1",
-                        "max_tokens": 2000,
-                        "temperature": 0.7,
-                        "timeout": 30,
-                        "enabled": True,
-                        "is_default": True,
-                        "priority": 1
-                    }
-                ],
-                "default_model_id": "model_default_openai",
-                "enable_fallback": True,
-                "fallback_order": []
-            }
+        if result:
+            # 转换为前端期望的格式
+            models = []
+            default_model = None
             
-            return BaseResponse(
-                message="获取AI模型列表成功（默认配置）",
-                data=default_config,
-                success=True
-            )
+            for row in result:
+                model = {
+                    "id": row['id'],
+                    "model_name": row['model_name'],
+                    "display_name": row['display_name'],
+                    "provider": row['provider'],
+                    "model_type": row['model_type'],
+                    "base_url": row['base_url'],
+                    "max_tokens": row['max_tokens'],
+                    "temperature": row['temperature'],
+                    "cost_per_1k_tokens": row['cost_per_1k_tokens'],
+                    "is_default": bool(row['is_default']),
+                    "is_enabled": bool(row['is_enabled']),
+                    "is_available": bool(row['is_available']),
+                    "total_requests": row['total_requests'],
+                    "total_tokens": row['total_tokens'],
+                    "total_cost": row['total_cost'],
+                    "last_used_at": row['last_used_at'],
+                    "created_at": row['created_at'],
+                    "updated_at": row['updated_at']
+                }
+                models.append(model)
+                
+                if row['is_default']:
+                    default_model = row['model_name']
+            
+            return {
+                "success": True,
+                "data": {
+                    "models": models,
+                    "total": len(models),
+                    "default_model": default_model
+                }
+            }
+        else:
+            # 如果没有配置，返回空列表
+            return {
+                "success": True,
+                "data": {
+                    "models": [],
+                    "total": 0,
+                    "default_model": None
+                }
+            }
         
     except Exception as e:
         print(f"获取AI模型列表异常: {e}")
@@ -962,89 +978,61 @@ async def save_ai_models(
     config_data: Dict[str, Any],
     current_user: dict = Depends(get_current_user)
 ):
-    """保存AI模型配置（创建或更新单个模型）"""
+    """保存AI模型配置（创建新模型）- 使用 ai_model_configs 表"""
     try:
         print(f"=== 保存AI模型配置 ===")
         print(f"配置数据: {config_data}")
         
-        # 先获取现有的模型列表
-        query = """
-        SELECT config_value FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
-        """
-        result = db_manager.execute_query(query, [current_user["id"]])
+        # 从 services 导入加密管理器
+        from backend.services.config_manager import ConfigManager
+        config_manager = ConfigManager()
         
-        # 解析现有配置
-        if result and result[0]['config_value']:
-            models_config = json.loads(result[0]['config_value'])
-            if not isinstance(models_config, dict) or 'models' not in models_config:
-                # 如果现有数据格式不对，重新初始化
-                models_config = {"models": [], "default_model_id": None}
-        else:
-            models_config = {"models": [], "default_model_id": None}
-        
-        # 检查是创建还是更新
+        # 准备插入数据
         model_name = config_data.get('model_name')
-        existing_model_index = None
+        display_name = config_data.get('display_name', model_name)
+        provider = config_data.get('provider', 'openai')
+        api_key = config_data.get('api_key', '')
+        secret_key = config_data.get('secret_key')
+        base_url = config_data.get('base_url') or config_data.get('api_endpoint')
+        model_type = config_data.get('model_type', model_name)
+        max_tokens = config_data.get('max_tokens', 2000)
+        temperature = config_data.get('temperature', 0.7)
+        cost_per_1k_tokens = config_data.get('cost_per_1k_tokens', 0.0)
+        is_default = config_data.get('is_default', False)
+        is_enabled = config_data.get('is_enabled', True)
         
-        for i, model in enumerate(models_config['models']):
-            if model.get('model_name') == model_name:
-                existing_model_index = i
-                break
+        # 加密 API 密钥
+        encrypted_api_key = config_manager.encrypt_api_key(api_key) if api_key else ''
+        encrypted_secret_key = config_manager.encrypt_api_key(secret_key) if secret_key else None
         
-        if existing_model_index is not None:
-            # 更新现有模型
-            models_config['models'][existing_model_index] = config_data
-        else:
-            # 添加新模型
-            models_config['models'].append(config_data)
+        # 如果设置为默认，先清除其他模型的默认状态
+        if is_default:
+            clear_default_query = """
+            UPDATE ai_model_configs SET is_default = 0, updated_at = datetime('now')
+            WHERE is_default = 1
+            """
+            db_manager.execute_update(clear_default_query, [])
         
-        # 如果这是默认模型，更新default_model_id
-        if config_data.get('is_default'):
-            # 取消其他模型的默认状态
-            for model in models_config['models']:
-                if model.get('model_name') != model_name:
-                    model['is_default'] = False
-            models_config['default_model_id'] = model_name
-        
-        # 保存到数据库
-        config_value_json = json.dumps(models_config, ensure_ascii=False)
-        
-        # 检查配置是否已存在
-        check_query = """
-        SELECT id FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
+        # 插入新模型
+        insert_query = """
+        INSERT INTO ai_model_configs (
+            model_name, display_name, provider, api_key, secret_key, base_url,
+            model_type, max_tokens, temperature, cost_per_1k_tokens,
+            is_default, is_enabled, is_available, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))
         """
-        check_result = db_manager.execute_query(check_query, [current_user["id"]])
         
-        if check_result:
-            # 更新现有配置
-            update_query = """
-            UPDATE user_configs 
-            SET config_value = ?, updated_at = datetime('now')
-            WHERE config_key = 'ai_models' AND user_id = ?
-            """
-            db_manager.execute_update(update_query, [
-                config_value_json,
-                current_user["id"]
-            ])
-        else:
-            # 创建新配置
-            insert_query = """
-            INSERT INTO user_configs (config_key, config_value, user_id, category, created_at, updated_at)
-            VALUES (?, ?, ?, 'ai', datetime('now'), datetime('now'))
-            """
-            db_manager.execute_update(insert_query, [
-                'ai_models',
-                config_value_json,
-                current_user["id"]
-            ])
+        db_manager.execute_update(insert_query, [
+            model_name, display_name, provider, encrypted_api_key, encrypted_secret_key,
+            base_url, model_type, max_tokens, temperature, cost_per_1k_tokens,
+            1 if is_default else 0, 1 if is_enabled else 0
+        ])
         
-        return BaseResponse(
-            message="AI模型配置保存成功",
-            data={"success": True, "model": config_data},
-            success=True
-        )
+        return {
+            "success": True,
+            "message": "AI模型配置保存成功",
+            "data": {"model_name": model_name}
+        }
         
     except Exception as e:
         print(f"保存AI模型配置异常: {e}")
@@ -1056,57 +1044,84 @@ async def update_ai_model(
     config_data: Dict[str, Any],
     current_user: dict = Depends(get_current_user)
 ):
-    """更新AI模型配置"""
+    """更新AI模型配置 - 使用 ai_model_configs 表"""
     try:
         print(f"=== 更新AI模型配置: {model_name} ===")
         
-        # 获取现有的模型列表
-        query = """
-        SELECT config_value FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
-        """
-        result = db_manager.execute_query(query, [current_user["id"]])
+        # 检查模型是否存在
+        check_query = "SELECT id FROM ai_model_configs WHERE model_name = ?"
+        result = db_manager.execute_query(check_query, [model_name])
         
-        if not result or not result[0]['config_value']:
-            raise HTTPException(status_code=404, detail="模型配置不存在")
-        
-        models_config = json.loads(result[0]['config_value'])
-        if not isinstance(models_config, dict) or 'models' not in models_config:
-            raise HTTPException(status_code=500, detail="模型配置格式错误")
-        
-        # 查找并更新模型
-        model_found = False
-        for i, model in enumerate(models_config['models']):
-            if model.get('model_name') == model_name:
-                # 合并更新数据（保留未提供的字段）
-                models_config['models'][i].update(config_data)
-                model_found = True
-                
-                # 如果设置为默认，取消其他模型的默认状态
-                if config_data.get('is_default'):
-                    for j, m in enumerate(models_config['models']):
-                        if j != i:
-                            m['is_default'] = False
-                    models_config['default_model_id'] = model_name
-                break
-        
-        if not model_found:
+        if not result:
             raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
         
-        # 保存到数据库
-        config_value_json = json.dumps(models_config, ensure_ascii=False)
-        update_query = """
-        UPDATE user_configs 
-        SET config_value = ?, updated_at = datetime('now')
-        WHERE config_key = 'ai_models' AND user_id = ?
-        """
-        db_manager.execute_update(update_query, [config_value_json, current_user["id"]])
+        # 构建更新字段
+        update_fields = []
+        params = []
         
-        return BaseResponse(
-            message="AI模型配置更新成功",
-            data={"success": True},
-            success=True
-        )
+        if 'display_name' in config_data:
+            update_fields.append("display_name = ?")
+            params.append(config_data['display_name'])
+        
+        if 'base_url' in config_data or 'api_endpoint' in config_data:
+            update_fields.append("base_url = ?")
+            params.append(config_data.get('base_url') or config_data.get('api_endpoint'))
+        
+        if 'max_tokens' in config_data:
+            update_fields.append("max_tokens = ?")
+            params.append(config_data['max_tokens'])
+        
+        if 'temperature' in config_data:
+            update_fields.append("temperature = ?")
+            params.append(config_data['temperature'])
+        
+        if 'cost_per_1k_tokens' in config_data:
+            update_fields.append("cost_per_1k_tokens = ?")
+            params.append(config_data['cost_per_1k_tokens'])
+        
+        if 'is_enabled' in config_data:
+            update_fields.append("is_enabled = ?")
+            params.append(1 if config_data['is_enabled'] else 0)
+        
+        # 处理 API 密钥更新
+        if 'api_key' in config_data and config_data['api_key']:
+            from backend.services.config_manager import ConfigManager
+            config_manager = ConfigManager()
+            encrypted_api_key = config_manager.encrypt_api_key(config_data['api_key'])
+            update_fields.append("api_key = ?")
+            params.append(encrypted_api_key)
+        
+        if 'secret_key' in config_data and config_data['secret_key']:
+            from backend.services.config_manager import ConfigManager
+            config_manager = ConfigManager()
+            encrypted_secret_key = config_manager.encrypt_api_key(config_data['secret_key'])
+            update_fields.append("secret_key = ?")
+            params.append(encrypted_secret_key)
+        
+        # 处理默认模型设置
+        if config_data.get('is_default'):
+            # 先清除其他模型的默认状态
+            clear_default_query = """
+            UPDATE ai_model_configs SET is_default = 0, updated_at = datetime('now')
+            WHERE is_default = 1
+            """
+            db_manager.execute_update(clear_default_query, [])
+            update_fields.append("is_default = 1")
+        
+        if update_fields:
+            update_fields.append("updated_at = datetime('now')")
+            params.append(model_name)
+            
+            update_query = f"""
+            UPDATE ai_model_configs SET {', '.join(update_fields)}
+            WHERE model_name = ?
+            """
+            db_manager.execute_update(update_query, params)
+        
+        return {
+            "success": True,
+            "message": "AI模型配置更新成功"
+        }
         
     except HTTPException:
         raise
@@ -1119,56 +1134,32 @@ async def delete_ai_model(
     model_name: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """删除AI模型配置"""
+    """删除AI模型配置 - 使用 ai_model_configs 表"""
     try:
         print(f"=== 删除AI模型配置: {model_name} ===")
         
-        # 获取现有的模型列表
-        query = """
-        SELECT config_value FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
-        """
-        result = db_manager.execute_query(query, [current_user["id"]])
+        # 检查模型是否存在
+        check_query = "SELECT id, is_default FROM ai_model_configs WHERE model_name = ?"
+        result = db_manager.execute_query(check_query, [model_name])
         
-        if not result or not result[0]['config_value']:
-            raise HTTPException(status_code=404, detail="模型配置不存在")
-        
-        models_config = json.loads(result[0]['config_value'])
-        if not isinstance(models_config, dict) or 'models' not in models_config:
-            raise HTTPException(status_code=500, detail="模型配置格式错误")
-        
-        # 查找并删除模型
-        model_found = False
-        is_default = False
-        for i, model in enumerate(models_config['models']):
-            if model.get('model_name') == model_name:
-                is_default = model.get('is_default', False)
-                if is_default:
-                    raise HTTPException(
-                        status_code=400, 
-                        detail="无法删除默认模型，请先设置其他模型为默认"
-                    )
-                models_config['models'].pop(i)
-                model_found = True
-                break
-        
-        if not model_found:
+        if not result:
             raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
         
-        # 保存到数据库
-        config_value_json = json.dumps(models_config, ensure_ascii=False)
-        update_query = """
-        UPDATE user_configs 
-        SET config_value = ?, updated_at = datetime('now')
-        WHERE config_key = 'ai_models' AND user_id = ?
-        """
-        db_manager.execute_update(update_query, [config_value_json, current_user["id"]])
+        # 检查是否为默认模型
+        if result[0]['is_default']:
+            raise HTTPException(
+                status_code=400, 
+                detail="无法删除默认模型，请先设置其他模型为默认"
+            )
         
-        return BaseResponse(
-            message="AI模型配置删除成功",
-            data={"success": True},
-            success=True
-        )
+        # 删除模型
+        delete_query = "DELETE FROM ai_model_configs WHERE model_name = ?"
+        db_manager.execute_update(delete_query, [model_name])
+        
+        return {
+            "success": True,
+            "message": "AI模型配置删除成功"
+        }
         
     except HTTPException:
         raise
@@ -1181,52 +1172,40 @@ async def set_default_ai_model(
     model_name: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """设置默认AI模型"""
+    """设置默认AI模型 - 使用 ai_model_configs 表"""
     try:
         print(f"=== 设置默认AI模型: {model_name} ===")
         
-        # 获取现有的模型列表
-        query = """
-        SELECT config_value FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
-        """
-        result = db_manager.execute_query(query, [current_user["id"]])
+        # 检查模型是否存在
+        check_query = "SELECT id, is_enabled, is_available FROM ai_model_configs WHERE model_name = ?"
+        result = db_manager.execute_query(check_query, [model_name])
         
-        if not result or not result[0]['config_value']:
-            raise HTTPException(status_code=404, detail="模型配置不存在")
-        
-        models_config = json.loads(result[0]['config_value'])
-        if not isinstance(models_config, dict) or 'models' not in models_config:
-            raise HTTPException(status_code=500, detail="模型配置格式错误")
-        
-        # 查找模型并设置为默认
-        model_found = False
-        for model in models_config['models']:
-            if model.get('model_name') == model_name:
-                model['is_default'] = True
-                model_found = True
-            else:
-                model['is_default'] = False
-        
-        if not model_found:
+        if not result:
             raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
         
-        models_config['default_model_id'] = model_name
+        # 检查模型是否可用
+        if not result[0]['is_enabled'] or not result[0]['is_available']:
+            raise HTTPException(status_code=400, detail="模型不可用，请确保模型已启用且连接正常")
         
-        # 保存到数据库
-        config_value_json = json.dumps(models_config, ensure_ascii=False)
-        update_query = """
-        UPDATE user_configs 
-        SET config_value = ?, updated_at = datetime('now')
-        WHERE config_key = 'ai_models' AND user_id = ?
+        # 清除其他模型的默认状态
+        clear_default_query = """
+        UPDATE ai_model_configs SET is_default = 0, updated_at = datetime('now')
+        WHERE is_default = 1
         """
-        db_manager.execute_update(update_query, [config_value_json, current_user["id"]])
+        db_manager.execute_update(clear_default_query, [])
         
-        return BaseResponse(
-            message="默认模型设置成功",
-            data={"success": True, "default_model": model_name},
-            success=True
-        )
+        # 设置新的默认模型
+        set_default_query = """
+        UPDATE ai_model_configs SET is_default = 1, updated_at = datetime('now')
+        WHERE model_name = ?
+        """
+        db_manager.execute_update(set_default_query, [model_name])
+        
+        return {
+            "success": True,
+            "message": "默认模型设置成功",
+            "data": {"default_model": model_name}
+        }
         
     except HTTPException:
         raise
@@ -1239,33 +1218,27 @@ async def test_ai_model_by_name(
     model_name: str,
     current_user: dict = Depends(get_current_user)
 ):
-    """测试指定AI模型连接"""
+    """测试指定AI模型连接 - 使用 ai_model_configs 表"""
     try:
         print(f"=== 测试AI模型连接: {model_name} ===")
         
-        # 获取模型配置
+        # 从 ai_model_configs 表获取模型配置
         query = """
-        SELECT config_value FROM user_configs 
-        WHERE config_key = 'ai_models' AND user_id = ?
+        SELECT provider, api_key, secret_key, base_url, model_type
+        FROM ai_model_configs WHERE model_name = ?
         """
-        result = db_manager.execute_query(query, [current_user["id"]])
+        result = db_manager.execute_query(query, [model_name])
         
-        if not result or not result[0]['config_value']:
-            raise HTTPException(status_code=404, detail="模型配置不存在")
-        
-        models_config = json.loads(result[0]['config_value'])
-        if not isinstance(models_config, dict) or 'models' not in models_config:
-            raise HTTPException(status_code=500, detail="模型配置格式错误")
-        
-        # 查找模型
-        model_config = None
-        for model in models_config['models']:
-            if model.get('model_name') == model_name:
-                model_config = model
-                break
-        
-        if not model_config:
+        if not result:
             raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
+        
+        model_config = result[0]
+        
+        # 解密 API 密钥
+        from backend.services.config_manager import ConfigManager
+        config_manager = ConfigManager()
+        
+        api_key = config_manager.decrypt_api_key(model_config['api_key']) if model_config['api_key'] else ''
         
         # 真实测试AI模型连接
         import time
@@ -1273,75 +1246,133 @@ async def test_ai_model_by_name(
         
         try:
             provider = model_config.get('provider', '').lower()
-            api_key = model_config.get('api_key', '')
-            base_url = model_config.get('api_endpoint', '')
+            base_url = model_config.get('base_url', '')
             model_type = model_config.get('model_type', '')
             
             if not api_key:
-                return BaseResponse(
-                    message="测试失败：API密钥为空",
-                    data={
+                return {
+                    "success": True,
+                    "data": {
                         "is_available": False,
                         "model_name": model_name,
                         "response_time": 0,
                         "message": "请先配置API密钥"
-                    },
-                    success=False
-                )
+                    }
+                }
             
             # 根据不同提供商进行真实API测试
             test_result = await test_ai_provider_connection(provider, api_key, base_url, model_type)
             response_time = time.time() - start_time
             
+            # 更新模型可用状态
+            update_query = """
+            UPDATE ai_model_configs SET is_available = ?, updated_at = datetime('now')
+            WHERE model_name = ?
+            """
+            db_manager.execute_update(update_query, [1 if test_result["success"] else 0, model_name])
+            
             if test_result["success"]:
-                return BaseResponse(
-                    message="连接测试成功",
-                    data={
+                return {
+                    "success": True,
+                    "data": {
                         "is_available": True,
                         "model_name": model_name,
                         "response_time": round(response_time, 3),
                         "message": f"{provider.upper()} API 连接正常，{test_result.get('details', '')}"
-                    },
-                    success=True
-                )
+                    }
+                }
             else:
-                return BaseResponse(
-                    message="连接测试失败",
-                    data={
+                return {
+                    "success": True,
+                    "data": {
                         "is_available": False,
                         "model_name": model_name,
                         "response_time": round(response_time, 3),
                         "message": f"连接失败: {test_result.get('error', '未知错误')}"
-                    },
-                    success=False
-                )
+                    }
+                }
         except Exception as e:
             response_time = time.time() - start_time
-            return BaseResponse(
-                message="测试连接时发生错误",
-                data={
+            return {
+                "success": True,
+                "data": {
                     "is_available": False,
                     "model_name": model_name,
                     "response_time": round(response_time, 3),
                     "message": f"测试异常: {str(e)}"
-                },
-                success=False
-            )
+                }
+            }
         
     except HTTPException:
         raise
     except Exception as e:
         print(f"测试AI模型连接异常: {e}")
-        return BaseResponse(
-            message="测试连接时发生错误",
-            data={
+        return {
+            "success": False,
+            "data": {
                 "is_available": False,
                 "model_name": model_name,
                 "response_time": 0,
                 "message": f"测试失败: {str(e)}"
-            },
-            success=False
-        )
+            }
+        }
+
+@router.get("/ai/models/{model_name}/api-key")
+async def get_ai_model_api_key(
+    model_name: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """获取AI模型的API密钥（解密后）- 用于编辑时查看已保存的密钥"""
+    try:
+        print(f"=== 获取AI模型API密钥: {model_name} ===")
+        
+        # 从 ai_model_configs 表获取模型配置
+        query = """
+        SELECT api_key, secret_key
+        FROM ai_model_configs WHERE model_name = ?
+        """
+        result = db_manager.execute_query(query, [model_name])
+        
+        if not result:
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
+        
+        model_config = result[0]
+        
+        # 解密 API 密钥
+        from backend.services.config_manager import ConfigManager
+        config_manager = ConfigManager()
+        
+        response_data = {
+            "model_name": model_name,
+            "api_key": None,
+            "secret_key": None
+        }
+        
+        if model_config['api_key']:
+            try:
+                response_data["api_key"] = config_manager.decrypt_api_key(model_config['api_key'])
+            except Exception as e:
+                print(f"解密API密钥失败: {e}")
+                response_data["api_key"] = None
+        
+        if model_config.get('secret_key'):
+            try:
+                response_data["secret_key"] = config_manager.decrypt_api_key(model_config['secret_key'])
+            except Exception as e:
+                print(f"解密Secret密钥失败: {e}")
+                response_data["secret_key"] = None
+        
+        return {
+            "success": True,
+            "data": response_data
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"获取AI模型API密钥异常: {e}")
+        raise HTTPException(status_code=500, detail=f"获取API密钥失败: {str(e)}")
+
 
 @router.post("/ai/models/test")
 async def test_ai_model(

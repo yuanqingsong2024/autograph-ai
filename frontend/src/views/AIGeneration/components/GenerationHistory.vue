@@ -131,106 +131,97 @@
       v-loading="loading"
       :data="paginatedData"
       stripe
-      :table-layout="'auto'"
+      class="history-table"
     >
       <el-table-column
         prop="title"
         label="标题"
-        :min-width="120"
+        min-width="140"
         show-overflow-tooltip
-      />
+      >
+        <template #default="{ row }">
+          <span class="title-text">{{ row.title || '未命名内容' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column
         prop="content"
         label="内容预览"
-        :min-width="200"
+        min-width="220"
         show-overflow-tooltip
       >
         <template #default="{ row }">
           <div class="content-preview-cell">
-            {{ truncateText(row.content?.replace(/<[^>]*>/g, "") || "", 100) }}
+            {{ truncateText(row.content?.replace(/<[^>]*>/g, "") || "", 80) }}
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="contentType" label="类型" width="90">
+      <el-table-column prop="contentType" label="类型" width="100" align="center">
         <template #default="{ row }">
-          <el-tag size="small">{{
-            getContentTypeLabel(row.contentType)
-          }}</el-tag>
+          <el-tag size="small" class="type-tag">
+            {{ getContentTypeLabel(row.contentType) }}
+          </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="platform" label="平台" width="90">
+      <el-table-column prop="platform" label="平台" width="110" align="center">
         <template #default="{ row }">
-          <el-tag size="small" type="success">{{
-            getPlatformLabel(row.platform)
-          }}</el-tag>
+          <el-tag size="small" type="success" class="platform-tag">
+            {{ getPlatformLabel(row.platform) }}
+          </el-tag>
         </template>
       </el-table-column>
       <el-table-column
         prop="wordCount"
         label="字数"
-        width="70"
-        align="center"
-      />
-      <el-table-column
-        prop="qualityScore"
-        label="质量"
-        width="70"
+        width="80"
         align="center"
       >
         <template #default="{ row }">
-          <el-tag :type="getScoreType(row.qualityScore)" size="small">
-            {{ row.qualityScore }}
+          <span class="word-count">{{ row.wordCount || 0 }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column
+        prop="qualityScore"
+        label="质量"
+        width="80"
+        align="center"
+      >
+        <template #default="{ row }">
+          <el-tag :type="getScoreType(row.qualityScore)" size="small" class="score-tag">
+            {{ row.qualityScore || 0 }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createdAt" label="生成时间" width="160">
+      <el-table-column prop="createdAt" label="生成时间" width="160" align="center">
         <template #default="{ row }">
-          {{ formatDate(row.createdAt) }}
+          <div class="time-cell">
+            <el-icon class="time-icon"><Clock /></el-icon>
+            <span class="time-text">{{ formatDateTime(row.createdAt) }}</span>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
+      <el-table-column label="操作" width="160" fixed="right" align="center">
         <template #default="{ row }">
           <div class="action-buttons">
-            <div class="button-row">
-              <el-button
-                type="primary"
-                size="small"
-                class="action-btn"
-                @click="handleView(row)"
-              >
+            <el-tooltip content="查看详情" placement="top">
+              <el-button class="action-btn action-btn--view" circle size="small" @click="handleView(row)">
                 <el-icon><View /></el-icon>
-                查看
               </el-button>
-              <el-button
-                type="success"
-                size="small"
-                class="action-btn"
-                @click="handleEdit(row)"
-              >
+            </el-tooltip>
+            <el-tooltip content="编辑内容" placement="top">
+              <el-button class="action-btn action-btn--edit" circle size="small" @click="handleEdit(row)">
                 <el-icon><Edit /></el-icon>
-                编辑
               </el-button>
-            </div>
-            <div class="button-row">
-              <el-button
-                type="warning"
-                size="small"
-                class="action-btn"
-                @click="handleRegenerate(row)"
-              >
+            </el-tooltip>
+            <el-tooltip content="重新生成" placement="top">
+              <el-button class="action-btn action-btn--regenerate" circle size="small" @click="handleRegenerate(row)">
                 <el-icon><Refresh /></el-icon>
-                重新生成
               </el-button>
-              <el-button
-                type="danger"
-                size="small"
-                class="action-btn"
-                @click="handleDelete(row)"
-              >
+            </el-tooltip>
+            <el-tooltip content="删除" placement="top">
+              <el-button class="action-btn action-btn--delete" circle size="small" @click="handleDelete(row)">
                 <el-icon><Delete /></el-icon>
-                删除
               </el-button>
-            </div>
+            </el-tooltip>
           </div>
         </template>
       </el-table-column>
@@ -277,6 +268,20 @@ import {
   ArrowRight,
 } from "@element-plus/icons-vue";
 import { formatDate } from "@/utils";
+
+/**
+ * 格式化完整日期时间 (YYYY-MM-DD HH:mm)
+ */
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+};
 
 /**
  * Props定义
@@ -538,6 +543,10 @@ const getScoreType = (score) => {
 <style scoped>
 .filter-bar {
   margin-bottom: 20px;
+  padding: 16px 20px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
 }
 
 .filter-bar :deep(.el-select),
@@ -550,35 +559,170 @@ const getScoreType = (score) => {
   margin-right: 12px;
 }
 
-.content-preview-cell {
-  line-height: 1.5;
+/* 表格整体样式 */
+.history-table {
+  border-radius: 12px;
+  overflow: hidden;
 }
 
+:deep(.history-table) {
+  --el-table-border-color: var(--el-border-color-lighter);
+}
+
+:deep(.history-table .el-table__header-wrapper) {
+  border-radius: 12px 12px 0 0;
+}
+
+:deep(.history-table th.el-table__cell) {
+  background: linear-gradient(135deg, var(--el-fill-color-light) 0%, var(--el-fill-color) 100%);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  padding: 14px 12px;
+  border-bottom: 2px solid var(--el-border-color-light);
+}
+
+:deep(.history-table td.el-table__cell) {
+  padding: 16px 12px;
+}
+
+:deep(.history-table .el-table__row) {
+  transition: all 0.2s ease;
+}
+
+:deep(.history-table .el-table__row:hover > td) {
+  background: var(--el-fill-color-lighter) !important;
+}
+
+/* 标题列 */
+.title-text {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+}
+
+/* 内容预览 */
+.content-preview-cell {
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+}
+
+/* 标签样式统一 */
+.type-tag,
+.platform-tag,
+.score-tag {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+/* 字数显示 */
+.word-count {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+/* 时间单元格 - 单行显示 */
+.time-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.time-icon {
+  font-size: 14px;
+  color: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.time-text {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+}
+
+/* 操作按钮 - 圆形图标按钮 */
 .action-buttons {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.button-row {
-  display: flex;
-  gap: 4px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
 }
 
 .action-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  transition: all 0.25s ease;
 }
 
-.action-btn :deep(.el-icon) {
-  margin-right: 2px;
+.action-btn .el-icon {
+  font-size: 14px;
+}
+
+/* 查看按钮 - 蓝色 */
+.action-btn--view {
+  background: rgba(64, 158, 255, 0.1);
+  color: var(--el-color-primary);
+}
+
+.action-btn--view:hover {
+  background: var(--el-color-primary);
+  color: #fff;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.35);
+}
+
+/* 编辑按钮 - 绿色 */
+.action-btn--edit {
+  background: rgba(103, 194, 58, 0.1);
+  color: var(--el-color-success);
+}
+
+.action-btn--edit:hover {
+  background: var(--el-color-success);
+  color: #fff;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.35);
+}
+
+/* 重新生成按钮 - 橙色 */
+.action-btn--regenerate {
+  background: rgba(230, 162, 60, 0.1);
+  color: var(--el-color-warning);
+}
+
+.action-btn--regenerate:hover {
+  background: var(--el-color-warning);
+  color: #fff;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(230, 162, 60, 0.35);
+}
+
+/* 删除按钮 - 红色 */
+.action-btn--delete {
+  background: rgba(245, 108, 108, 0.1);
+  color: var(--el-color-danger);
+}
+
+.action-btn--delete:hover {
+  background: var(--el-color-danger);
+  color: #fff;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.35);
 }
 
 .pagination-wrapper {
-  margin-top: 20px;
+  margin-top: 24px;
+  padding-top: 16px;
   display: flex;
   justify-content: center;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 /* 紧凑模式样式 */
@@ -606,7 +750,7 @@ const getScoreType = (score) => {
   align-items: center;
   padding: 12px 16px;
   background: var(--el-fill-color-lighter);
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.2s ease;
   border: 1px solid transparent;
@@ -624,7 +768,6 @@ const getScoreType = (score) => {
 
 .dark .compact-item:hover {
   background: rgba(255, 255, 255, 0.06);
-  border-color: var(--el-border-color);
 }
 
 .compact-item-left {
@@ -680,7 +823,37 @@ const getScoreType = (score) => {
   transform: translateX(4px);
 }
 
-/* 紧凑模式响应式 */
+/* 暗色主题适配 */
+.dark .filter-bar {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark :deep(.history-table th.el-table__cell) {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+}
+
+.dark .time-cell {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark .action-btn--view {
+  background: rgba(64, 158, 255, 0.15);
+}
+
+.dark .action-btn--edit {
+  background: rgba(103, 194, 58, 0.15);
+}
+
+.dark .action-btn--regenerate {
+  background: rgba(230, 162, 60, 0.15);
+}
+
+.dark .action-btn--delete {
+  background: rgba(245, 108, 108, 0.15);
+}
+
+/* 响应式 */
 @media (max-width: 768px) {
   .compact-item {
     flex-direction: column;
@@ -691,6 +864,15 @@ const getScoreType = (score) => {
   .compact-item-right {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .action-buttons {
+    gap: 6px;
+  }
+
+  .action-btn {
+    width: 28px;
+    height: 28px;
   }
 }
 </style>

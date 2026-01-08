@@ -94,6 +94,7 @@ declare module 'vue' {
     ElUpload: typeof import('element-plus/es')['ElUpload']
     ErrorBoundary: typeof import('./src/components/ErrorBoundary.vue')['default']
     GuidePanel: typeof import('./src/components/APIConfigNew/components/GuidePanel.vue')['default']
+    HotTopicsPanel: typeof import('./src/components/HotTopics/HotTopicsPanel.vue')['default']
     ImageDisplay: typeof import('./src/components/ImageDisplay.vue')['default']
     KeyboardShortcutsShortcutsHelp: typeof import('./src/components/KeyboardShortcuts/ShortcutsHelp.vue')['default']
     MarkdownPreview: typeof import('./src/components/RichTextEditor/MarkdownPreview.vue')['default']
