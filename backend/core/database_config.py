@@ -69,6 +69,16 @@ class UnifiedDatabaseManager:
         self.sqlite_path = self.config.sqlite_path
         # 确保数据库目录存在
         os.makedirs(os.path.dirname(self.sqlite_path), exist_ok=True)
+        
+        # 初始化SQLAlchemy for SQLite
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        
+        sqlite_url = f"sqlite:///{self.sqlite_path}"
+        self.engine = create_engine(
+            sqlite_url, connect_args={"check_same_thread": False}
+        )
+        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
     
     def _init_postgresql(self):
         """初始化PostgreSQL数据库"""
@@ -100,6 +110,12 @@ class UnifiedDatabaseManager:
         # 会话工厂
         self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.pg_engine)
         self.AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.pg_async_engine, class_=AsyncSession)
+    
+    def get_session(self):
+        """获取SQLAlchemy会话 (通用)"""
+        if hasattr(self, 'SessionLocal'):
+            return self.SessionLocal()
+        raise ValueError("数据库会话未初始化")
     
     def get_sqlite_connection(self):
         """获取SQLite连接"""

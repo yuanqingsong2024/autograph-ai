@@ -11,16 +11,16 @@
 export const preloadImage = (url) => {
   return new Promise((resolve, reject) => {
     if (!url) {
-      resolve()
-      return
+      resolve();
+      return;
     }
-    
-    const img = new Image()
-    img.onload = () => resolve()
-    img.onerror = () => reject(new Error(`Failed to preload image: ${url}`))
-    img.src = url
-  })
-}
+
+    const img = new Image();
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error(`Failed to preload image: ${url}`));
+    img.src = url;
+  });
+};
 
 /**
  * Preload multiple images
@@ -28,8 +28,8 @@ export const preloadImage = (url) => {
  * @returns {Promise<void[]>}
  */
 export const preloadImages = (urls) => {
-  return Promise.all(urls.map(url => preloadImage(url)))
-}
+  return Promise.all(urls.map((url) => preloadImage(url)));
+};
 
 /**
  * Preload a font
@@ -39,30 +39,31 @@ export const preloadImages = (urls) => {
  * @returns {Promise<void>}
  */
 export const preloadFont = (fontFamily, url, options = {}) => {
-  const { weight = 'normal', style = 'normal' } = options
-  
+  const { weight = "normal", style = "normal" } = options;
+
   return new Promise((resolve, reject) => {
-    if (!('FontFace' in window)) {
-      resolve() // Browser doesn't support FontFace API
-      return
+    if (!("FontFace" in window)) {
+      resolve(); // Browser doesn't support FontFace API
+      return;
     }
-    
+
     const font = new FontFace(fontFamily, `url(${url})`, {
       weight,
-      style
-    })
-    
-    font.load()
+      style,
+    });
+
+    font
+      .load()
       .then((loadedFont) => {
-        document.fonts.add(loadedFont)
-        resolve()
+        document.fonts.add(loadedFont);
+        resolve();
       })
       .catch((error) => {
-        console.warn(`Failed to preload font ${fontFamily}:`, error)
-        resolve() // Don't reject, just log warning
-      })
-  })
-}
+        console.warn(`Failed to preload font ${fontFamily}:`, error);
+        resolve(); // Don't reject, just log warning
+      });
+  });
+};
 
 /**
  * Preload a CSS file
@@ -71,19 +72,19 @@ export const preloadFont = (fontFamily, url, options = {}) => {
  */
 export const preloadCSS = (href) => {
   return new Promise((resolve, reject) => {
-    const link = document.createElement('link')
-    link.rel = 'preload'
-    link.as = 'style'
-    link.href = href
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "style";
+    link.href = href;
     link.onload = () => {
       // Convert to actual stylesheet
-      link.rel = 'stylesheet'
-      resolve()
-    }
-    link.onerror = () => reject(new Error(`Failed to preload CSS: ${href}`))
-    document.head.appendChild(link)
-  })
-}
+      link.rel = "stylesheet";
+      resolve();
+    };
+    link.onerror = () => reject(new Error(`Failed to preload CSS: ${href}`));
+    document.head.appendChild(link);
+  });
+};
 
 /**
  * Preload a JavaScript module
@@ -92,14 +93,14 @@ export const preloadCSS = (href) => {
  */
 export const preloadScript = (src) => {
   return new Promise((resolve, reject) => {
-    const link = document.createElement('link')
-    link.rel = 'modulepreload'
-    link.href = src
-    link.onload = () => resolve()
-    link.onerror = () => reject(new Error(`Failed to preload script: ${src}`))
-    document.head.appendChild(link)
-  })
-}
+    const link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.href = src;
+    link.onload = () => resolve();
+    link.onerror = () => reject(new Error(`Failed to preload script: ${src}`));
+    document.head.appendChild(link);
+  });
+};
 
 /**
  * Preload critical profile resources
@@ -107,22 +108,22 @@ export const preloadScript = (src) => {
  * @returns {Promise<void>}
  */
 export const preloadProfileResources = async (userInfo) => {
-  const resources = []
-  
+  const resources = [];
+
   // Preload avatar image if available
   if (userInfo?.avatar) {
-    resources.push(preloadImage(userInfo.avatar))
+    resources.push(preloadImage(userInfo.avatar));
   }
-  
+
   // Preload default avatar placeholder
-  resources.push(preloadImage('/logo.svg'))
-  
+  resources.push(preloadImage("/logo.svg"));
+
   try {
-    await Promise.all(resources)
+    await Promise.all(resources);
   } catch (error) {
-    console.warn('Some profile resources failed to preload:', error)
+    console.warn("Some profile resources failed to preload:", error);
   }
-}
+};
 
 /**
  * Reserve space for content to prevent layout shift
@@ -130,22 +131,23 @@ export const preloadProfileResources = async (userInfo) => {
  * @param {Object} dimensions - Dimensions to reserve
  */
 export const reserveSpace = (element, dimensions) => {
-  if (!element) return
-  
-  const { width, height, minHeight } = dimensions
-  
+  if (!element) return;
+
+  const { width, height, minHeight } = dimensions;
+
   if (width) {
-    element.style.width = typeof width === 'number' ? `${width}px` : width
+    element.style.width = typeof width === "number" ? `${width}px` : width;
   }
-  
+
   if (height) {
-    element.style.height = typeof height === 'number' ? `${height}px` : height
+    element.style.height = typeof height === "number" ? `${height}px` : height;
   }
-  
+
   if (minHeight) {
-    element.style.minHeight = typeof minHeight === 'number' ? `${minHeight}px` : minHeight
+    element.style.minHeight =
+      typeof minHeight === "number" ? `${minHeight}px` : minHeight;
   }
-}
+};
 
 /**
  * Get element dimensions for space reservation
@@ -153,18 +155,18 @@ export const reserveSpace = (element, dimensions) => {
  * @returns {Object} Dimensions object
  */
 export const getElementDimensions = (element) => {
-  if (!element) return {}
-  
-  const rect = element.getBoundingClientRect()
-  const computedStyle = window.getComputedStyle(element)
-  
+  if (!element) return {};
+
+  const rect = element.getBoundingClientRect();
+  const computedStyle = window.getComputedStyle(element);
+
   return {
     width: rect.width,
     height: rect.height,
     minHeight: computedStyle.minHeight,
-    minWidth: computedStyle.minWidth
-  }
-}
+    minWidth: computedStyle.minWidth,
+  };
+};
 
 /**
  * Apply aspect ratio to prevent layout shift for images
@@ -172,22 +174,22 @@ export const getElementDimensions = (element) => {
  * @param {number} aspectRatio - Aspect ratio (width / height)
  */
 export const applyAspectRatio = (container, aspectRatio) => {
-  if (!container || !aspectRatio) return
-  
-  container.style.position = 'relative'
-  container.style.paddingBottom = `${(1 / aspectRatio) * 100}%`
-  
+  if (!container || !aspectRatio) return;
+
+  container.style.position = "relative";
+  container.style.paddingBottom = `${(1 / aspectRatio) * 100}%`;
+
   // Make child image absolute positioned
-  const img = container.querySelector('img')
+  const img = container.querySelector("img");
   if (img) {
-    img.style.position = 'absolute'
-    img.style.top = '0'
-    img.style.left = '0'
-    img.style.width = '100%'
-    img.style.height = '100%'
-    img.style.objectFit = 'cover'
+    img.style.position = "absolute";
+    img.style.top = "0";
+    img.style.left = "0";
+    img.style.width = "100%";
+    img.style.height = "100%";
+    img.style.objectFit = "cover";
   }
-}
+};
 
 export default {
   preloadImage,
@@ -198,5 +200,5 @@ export default {
   preloadProfileResources,
   reserveSpace,
   getElementDimensions,
-  applyAspectRatio
-}
+  applyAspectRatio,
+};

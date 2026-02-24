@@ -8,6 +8,8 @@ from datetime import datetime
 
 from services.ai_model_manager import get_model_manager, initialize_model_manager
 from services.ai_adapters.base_adapter import AIModelError
+from backend.services.usage_tracker import get_usage_tracker
+from backend.middleware.auth_middleware import get_current_user_optional
 
 router = APIRouter(prefix="/api/ai", tags=["ai-models"])
 
@@ -268,24 +270,33 @@ async def get_providers():
 
 
 @router.get("/usage/statistics")
-async def get_usage_statistics():
+async def get_usage_statistics(
+    current_user: Optional[dict] = Depends(get_current_user_optional)
+):
     """
     获取AI使用统计
     
     返回token使用量、成本统计等信息
     """
-    # TODO: 实现使用统计功能
-    # 这里返回模拟数据
-    return {
-        "success": True,
-        "data": {
-            "total_requests": 0,
-            "total_tokens": 0,
-            "total_cost": 0.0,
-            "by_model": {},
-            "by_date": []
+    try:
+        user_id = int(current_user['id']) if current_user else 1
+        tracker = get_usage_tracker()
+        
+        # 获取最近30天统计
+        stats = await tracker.get_user_stats(user_id=user_id)
+        
+        return {
+            "success": True,
+            "data": {
+                "total_requests": stats['total']['requests'],
+                "total_tokens": stats['total']['tokens'],
+                "total_cost": stats['total']['cost'],
+                "by_model": {item['model']: item['requests'] for item in stats['by_model']},
+                "by_date": stats['daily']
+            }
         }
-    }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取统计失败: {str(e)}")
 
 
 @router.get("/health")

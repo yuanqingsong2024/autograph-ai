@@ -1,0 +1,81 @@
+"""
+pytest 共享 fixtures
+
+提供测试中常用的 fixtures，如测试客户端、数据库会话等。
+"""
+
+import pytest
+import sys
+import os
+
+# 添加项目根目录到 Python 路径
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture(scope="session")
+def app():
+    """创建 FastAPI 应用实例"""
+    from backend.main import app as fastapi_app
+    return fastapi_app
+
+
+@pytest.fixture(scope="session")
+def client(app):
+    """
+    创建测试客户端
+    
+    使用 session scope 以提高测试效率
+    """
+    return TestClient(app)
+
+
+@pytest.fixture(scope="function")
+def db_session():
+    """
+    创建独立的数据库会话
+    
+    每个测试函数使用独立的会话，测试结束后回滚
+    """
+    from backend.core.database import SessionLocal
+    
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.rollback()
+        session.close()
+
+
+@pytest.fixture
+def sample_user_data():
+    """示例用户数据"""
+    return {
+        "username": "testuser",
+        "email": "test@example.com",
+        "password": "testpassword123"
+    }
+
+
+@pytest.fixture
+def sample_collection_data():
+    """示例数据采集请求"""
+    return {
+        "platforms": ["weibo"],
+        "keywords": ["测试关键词"],
+        "max_count": 10,
+        "source_type": "auto"
+    }
+
+
+@pytest.fixture
+def auth_headers(client, sample_user_data):
+    """
+    获取认证头
+    
+    注意：这是一个简化的实现，实际测试中可能需要模拟登录
+    """
+    # 返回带有测试 token 的 headers
+    # 实际实现中应该通过登录获取真实 token
+    return {"Authorization": "Bearer test_token"}

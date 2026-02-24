@@ -11,7 +11,7 @@
             </el-tag>
           </div>
         </template>
-        
+
         <div class="advanced-options-content">
           <!-- 需求 2.4: AI优化开关移至高级选项 -->
           <!-- 需求 8.2: 响应式布局 - 小屏幕垂直堆叠 -->
@@ -32,7 +32,7 @@
                 </div>
               </el-form-item>
             </el-col>
-            
+
             <el-col :span="12" :xs="24" :sm="12">
               <el-form-item label="采集模式">
                 <el-radio-group v-model="options.mode" @change="handleChange">
@@ -52,7 +52,7 @@
               </el-form-item>
             </el-col>
           </el-row>
-          
+
           <!-- 需求 3.4: 保留日期范围和数据字段选择 -->
           <!-- 需求 8.2: 响应式布局 -->
           <el-row :gutter="16" class="compact-row responsive-row">
@@ -76,10 +76,13 @@
                 </div>
               </el-form-item>
             </el-col>
-            
+
             <el-col :span="12" :xs="24" :sm="12">
               <el-form-item label="数据字段">
-                <el-checkbox-group v-model="options.formats" @change="handleChange">
+                <el-checkbox-group
+                  v-model="options.formats"
+                  @change="handleChange"
+                >
                   <el-checkbox label="title">标题</el-checkbox>
                   <el-checkbox label="content">内容</el-checkbox>
                   <el-checkbox label="author">作者</el-checkbox>
@@ -103,7 +106,7 @@
 <script setup>
 /**
  * AdvancedOptions - 高级选项组件
- * 
+ *
  * 需求 3.1-3.5: 优化后的高级选项
  * - 移除内容类型选择器（当前后端不支持）
  * - 移除质量过滤滑块（当前后端不支持）
@@ -259,7 +262,6 @@ defineExpose({
 });
 </script>
 
-
 <style scoped>
 .advanced-options {
   width: 100%;
@@ -397,7 +399,10 @@ defineExpose({
 }
 
 .dark .advanced-options-collapse :deep(.el-collapse-item__header:hover) {
-  background: var(--advanced-options-header-hover-bg, rgba(255, 255, 255, 0.08));
+  background: var(
+    --advanced-options-header-hover-bg,
+    rgba(255, 255, 255, 0.08)
+  );
 }
 
 /* 深色主题折叠面板内容区 - 需求 6.2 */
@@ -416,9 +421,15 @@ defineExpose({
 
 /* 深色主题徽章样式 - 需求 6.5 */
 .dark .options-badge {
-  background: var(--advanced-options-badge-bg, rgba(96, 165, 250, 0.15)) !important;
+  background: var(
+    --advanced-options-badge-bg,
+    rgba(96, 165, 250, 0.15)
+  ) !important;
   color: var(--advanced-options-badge-text, #60a5fa) !important;
-  border-color: var(--advanced-options-badge-bg, rgba(96, 165, 250, 0.15)) !important;
+  border-color: var(
+    --advanced-options-badge-bg,
+    rgba(96, 165, 250, 0.15)
+  ) !important;
 }
 
 /* 深色主题表单提示 - 需求 6.4: 确保文本可读性 */

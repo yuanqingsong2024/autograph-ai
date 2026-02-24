@@ -43,13 +43,13 @@ import { handleApiError, showSuccess } from "@/utils/error-handler";
 
 /**
  * useAIGeneration - AI内容生成逻辑组合式函数
- * 
+ *
  * 与创作中心集成：
  * - 支持通过 syncWithWorkflowStore 选项与 workflow store 同步状态
  * - 支持通过 preSelectedDataIds 预选数据源
  * - 提供 getRecentItems 方法获取最近生成项目（最多5条）
  * - 提供 sendToPublishing 方法将生成内容传递到发布标签页
- * 
+ *
  * @param {Object} options - 配置选项
  * @param {boolean} options.syncWithWorkflowStore - 是否与 workflow store 同步状态
  * @param {string[]} options.preSelectedDataIds - 预选的数据源ID列表
@@ -127,9 +127,12 @@ export function useAIGeneration(options = {}) {
         }
       } catch (apiError) {
         console.error("API生成失败:", apiError);
-        
+
         // 显示友好的错误提示
-        const apiErrorMessage = apiError?.message || apiError?.response?.data?.message || "AI服务暂时不可用";
+        const apiErrorMessage =
+          apiError?.message ||
+          apiError?.response?.data?.message ||
+          "AI服务暂时不可用";
         console.warn("使用模拟内容:", apiErrorMessage);
 
         // 提供模拟内容作为后备方案
@@ -528,7 +531,7 @@ export function useAIGeneration(options = {}) {
     if (generating.value) {
       generating.value = false;
     }
-    
+
     // 重置进度
     generateProgress.value = 0;
     generateStatus.value = "";
@@ -543,32 +546,44 @@ export function useAIGeneration(options = {}) {
   // 如果启用了与 workflow store 的同步，设置监听器
   if (syncWithWorkflowStore) {
     // 动态导入 workflow store 以避免循环依赖
-    import('@/stores/workflow').then(({ useWorkflowStore }) => {
+    import("@/stores/workflow").then(({ useWorkflowStore }) => {
       const workflowStore = useWorkflowStore();
-      
+
       // 监听生成状态变化，同步到 workflow store
       watch(generating, (isGenerating) => {
         workflowStore.updateGenerationState({ isGenerating });
       });
-      
+
       // 监听生成内容变化，同步到 workflow store
-      watch(generatedContent, (content) => {
-        workflowStore.updateGenerationState({ currentResult: content });
-      }, { deep: true });
-      
+      watch(
+        generatedContent,
+        (content) => {
+          workflowStore.updateGenerationState({ currentResult: content });
+        },
+        { deep: true },
+      );
+
       // 监听历史数据变化，更新最近项目
-      watch(historyData, (data) => {
-        workflowStore.updateGenerationState({ 
-          recentItems: data.slice(0, 5) 
-        });
-      }, { deep: true });
-      
+      watch(
+        historyData,
+        (data) => {
+          workflowStore.updateGenerationState({
+            recentItems: data.slice(0, 5),
+          });
+        },
+        { deep: true },
+      );
+
       // 监听 workflow store 中的选中采集数据，自动填充数据源
-      watch(() => workflowStore.selectedCollectionIds, (ids) => {
-        if (ids && ids.length > 0) {
-          setDataSourceIds(ids);
-        }
-      }, { immediate: true });
+      watch(
+        () => workflowStore.selectedCollectionIds,
+        (ids) => {
+          if (ids && ids.length > 0) {
+            setDataSourceIds(ids);
+          }
+        },
+        { immediate: true },
+      );
     });
   }
 
@@ -594,7 +609,7 @@ export function useAIGeneration(options = {}) {
     saveContent,
     copyContent,
     deleteContent,
-    
+
     // 创作中心集成方法
     getRecentItems,
     setDataSourceIds,

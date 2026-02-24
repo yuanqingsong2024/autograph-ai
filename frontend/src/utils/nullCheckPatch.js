@@ -4,7 +4,6 @@
  */
 
 // 立即执行补丁，不等待DOM加载
-console.log("正在应用空值检查补丁...");
 applyStringPrototypePatch();
 applyGlobalErrorHandler();
 
@@ -42,8 +41,6 @@ function applyStringPrototypePatch() {
     }
     return originalSlice.call(this, start, end);
   };
-
-  console.log("String原型方法已加强，添加了空值检查");
 }
 
 // 添加全局错误处理
@@ -100,8 +97,6 @@ function applyGlobalErrorHandler() {
       }
     };
   }
-
-  console.log("全局错误处理器已设置，包含Chrome扩展错误处理");
 }
 
 // 导出补丁函数，以便可以在其他地方手动调用

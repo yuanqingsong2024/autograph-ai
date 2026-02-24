@@ -44,7 +44,11 @@
   </div>
 
   <!-- 标准模式 - 可折叠面板 -->
-  <el-collapse v-else-if="info" v-model="activeNames" class="platform-info-panel">
+  <el-collapse
+    v-else-if="info"
+    v-model="activeNames"
+    class="platform-info-panel"
+  >
     <el-collapse-item name="platform-info">
       <template #title>
         <div class="panel-title">

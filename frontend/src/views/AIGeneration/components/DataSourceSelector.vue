@@ -5,7 +5,12 @@
         <h3 class="header-title">
           <el-icon><Folder /></el-icon>
           数据源选择
-          <el-tag v-if="modelValue.length > 0" type="success" size="small" style="margin-left: 12px;">
+          <el-tag
+            v-if="modelValue.length > 0"
+            type="success"
+            size="small"
+            style="margin-left: 12px"
+          >
             已选择 {{ modelValue.length }} 个
           </el-tag>
         </h3>

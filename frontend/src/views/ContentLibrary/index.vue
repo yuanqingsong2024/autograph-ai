@@ -24,6 +24,7 @@
           @delete="handleBatchDelete"
           @export="handleBatchExport"
           @move="handleBatchMove"
+          @publish="handleBatchPublish"
           @clear="handleClearSelection"
         />
 
@@ -127,36 +128,45 @@
 /**
  * ContentLibrary - 内容库主页面
  * 统一管理所有采集数据、生成内容和发布记录
- * 
+ *
  * 需求: 3.1, 9.1, 9.2
- * 
+ *
  * @component
  */
-import { computed, onMounted, watch, defineAsyncComponent } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { FolderOpened, Grid, List, Refresh, Edit, Delete, MagicStick, Share } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import PageHeader from '@/components/PageHeader.vue'
-import ContextMenu from '@/components/ContextMenu/ContextMenu.vue'
-import { useContentLibrary } from './composables/useContentLibrary'
-import { useContextMenu } from '@/composables/useContextMenu'
+import { computed, onMounted, watch, defineAsyncComponent } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import {
+  FolderOpened,
+  Grid,
+  List,
+  Refresh,
+  Edit,
+  Delete,
+  MagicStick,
+  Share,
+} from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import PageHeader from "@/components/PageHeader.vue";
+import ContextMenu from "@/components/ContextMenu/ContextMenu.vue";
+import { useContentLibrary } from "./composables/useContentLibrary";
+import { useContextMenu } from "@/composables/useContextMenu";
 
 // 懒加载子组件
-const ContentFilters = defineAsyncComponent(() => 
-  import('./components/ContentFilters.vue')
-)
-const ContentGrid = defineAsyncComponent(() => 
-  import('./components/ContentGrid.vue')
-)
-const ContentTable = defineAsyncComponent(() => 
-  import('./components/ContentTable.vue')
-)
-const BatchActions = defineAsyncComponent(() => 
-  import('./components/BatchActions.vue')
-)
+const ContentFilters = defineAsyncComponent(
+  () => import("./components/ContentFilters.vue"),
+);
+const ContentGrid = defineAsyncComponent(
+  () => import("./components/ContentGrid.vue"),
+);
+const ContentTable = defineAsyncComponent(
+  () => import("./components/ContentTable.vue"),
+);
+const BatchActions = defineAsyncComponent(
+  () => import("./components/BatchActions.vue"),
+);
 
-const route = useRoute()
-const router = useRouter()
+const route = useRoute();
+const router = useRouter();
 
 // 使用内容库 composable (需求 3.1, 3.2, 3.3, 3.4)
 const {
@@ -176,8 +186,8 @@ const {
   clearSelection,
   deleteItems,
   exportItems,
-  refresh
-} = useContentLibrary()
+  refresh,
+} = useContentLibrary();
 
 // 使用右键菜单 composable (需求 4.3)
 const {
@@ -185,89 +195,89 @@ const {
   position: contextMenuPosition,
   targetData: contextMenuTarget,
   show: showContextMenu,
-  hide: hideContextMenu
-} = useContextMenu()
+  hide: hideContextMenu,
+} = useContextMenu();
 
 /**
  * 获取右键菜单项 (需求 4.3)
  */
 const getContextMenuItems = computed(() => {
-  const item = contextMenuTarget.value
-  if (!item) return []
-  
+  const item = contextMenuTarget.value;
+  if (!item) return [];
+
   const menuItems = [
     {
-      key: 'edit',
-      label: '编辑',
+      key: "edit",
+      label: "编辑",
       icon: Edit,
-      handler: () => handleItemAction('edit', item)
-    }
-  ]
-  
+      handler: () => handleItemAction("edit", item),
+    },
+  ];
+
   // 根据类型添加特定操作
-  if (item.type === 'collected') {
+  if (item.type === "collected") {
     menuItems.push({
-      key: 'generate',
-      label: '生成内容',
+      key: "generate",
+      label: "生成内容",
       icon: MagicStick,
-      handler: () => handleItemAction('generate', item)
-    })
+      handler: () => handleItemAction("generate", item),
+    });
   }
-  
-  if (item.type === 'generated') {
+
+  if (item.type === "generated") {
     menuItems.push({
-      key: 'publish',
-      label: '发布',
+      key: "publish",
+      label: "发布",
       icon: Share,
-      handler: () => handleItemAction('publish', item)
-    })
+      handler: () => handleItemAction("publish", item),
+    });
   }
-  
-  menuItems.push({ divider: true })
-  
+
+  menuItems.push({ divider: true });
+
   menuItems.push({
-    key: 'delete',
-    label: '删除',
+    key: "delete",
+    label: "删除",
     icon: Delete,
     danger: true,
-    handler: () => handleItemAction('delete', item)
-  })
-  
-  return menuItems
-})
+    handler: () => handleItemAction("delete", item),
+  });
+
+  return menuItems;
+});
 
 // 页面头部统计
 const headerStats = computed(() => [
   {
-    value: '刷新',
-    label: '更新数据',
+    value: "刷新",
+    label: "更新数据",
     icon: Refresh,
-    type: 'primary',
+    type: "primary",
     clickable: true,
     loading: loading.value,
-    onClick: () => refresh()
-  }
-])
+    onClick: () => refresh(),
+  },
+]);
 
 // 监听路由参数，支持从其他页面跳转时带筛选条件
 watch(
   () => route.query,
   (query) => {
     if (query.type) {
-      setFilters({ type: query.type })
-      loadItems()
+      setFilters({ type: query.type });
+      loadItems();
     }
   },
-  { immediate: true }
-)
+  { immediate: true },
+);
 
 /**
  * 处理筛选变化 (需求 3.2)
  */
 const handleFilterChange = (newFilters) => {
-  setFilters(newFilters)
-  loadItems()
-}
+  setFilters(newFilters);
+  loadItems();
+};
 
 /**
  * 处理选择
@@ -275,19 +285,19 @@ const handleFilterChange = (newFilters) => {
 const handleSelect = (ids) => {
   // 支持数组或单个ID
   if (Array.isArray(ids)) {
-    selectedIds.value = ids
+    selectedIds.value = ids;
   } else {
-    const { id, selected } = ids
-    selectItem(id, selected)
+    const { id, selected } = ids;
+    selectItem(id, selected);
   }
-}
+};
 
 /**
  * 处理清除选择
  */
 const handleClearSelection = () => {
-  clearSelection()
-}
+  clearSelection();
+};
 
 /**
  * 处理内容项点击
@@ -295,69 +305,67 @@ const handleClearSelection = () => {
 const handleItemClick = (item) => {
   // 根据类型跳转到对应的详情或编辑页面
   switch (item.type) {
-    case 'collected':
+    case "collected":
       router.push({
-        path: '/creation-center',
-        query: { tab: 'collection', viewId: item.id }
-      })
-      break
-    case 'generated':
+        path: "/creation-center",
+        query: { tab: "collection", viewId: item.id },
+      });
+      break;
+    case "generated":
       router.push({
-        path: '/creation-center',
-        query: { tab: 'generation', viewId: item.id }
-      })
-      break
-    case 'published':
+        path: "/creation-center",
+        query: { tab: "generation", viewId: item.id },
+      });
+      break;
+    case "published":
       router.push({
-        path: '/creation-center',
-        query: { tab: 'publishing', viewId: item.id }
-      })
-      break
+        path: "/creation-center",
+        query: { tab: "publishing", viewId: item.id },
+      });
+      break;
   }
-}
+};
 
 /**
  * 处理内容项操作
  */
 const handleItemAction = (action, item) => {
   switch (action) {
-    case 'edit':
-      handleItemClick(item)
-      break
-    case 'delete':
-      handleDeleteItem(item)
-      break
-    case 'generate':
+    case "edit":
+      handleItemClick(item);
+      break;
+    case "delete":
+      handleDeleteItem(item);
+      break;
+    case "generate":
       router.push({
-        path: '/creation-center',
-        query: { tab: 'generation', sourceId: item.id }
-      })
-      break
-    case 'publish':
+        path: "/creation-center",
+        query: { tab: "generation", sourceId: item.id },
+      });
+      break;
+    case "publish":
       router.push({
-        path: '/creation-center',
-        query: { tab: 'publishing', contentId: item.id }
-      })
-      break
+        path: "/creation-center",
+        query: { tab: "publishing", contentId: item.id },
+      });
+      break;
   }
-}
+};
 
 /**
  * 处理删除单个项目
  */
 const handleDeleteItem = async (item) => {
   try {
-    await ElMessageBox.confirm(
-      `确定要删除"${item.title}"吗？`,
-      '确认删除',
-      { type: 'warning' }
-    )
-    await deleteItems([item.id])
-    ElMessage.success('删除成功')
+    await ElMessageBox.confirm(`确定要删除"${item.title}"吗？`, "确认删除", {
+      type: "warning",
+    });
+    await deleteItems([item.id]);
+    ElMessage.success("删除成功");
   } catch {
     // 用户取消
   }
-}
+};
 
 /**
  * 处理批量删除 (需求 3.4)
@@ -366,38 +374,49 @@ const handleBatchDelete = async () => {
   try {
     await ElMessageBox.confirm(
       `确定要删除选中的 ${selectedIds.value.length} 条内容吗？`,
-      '确认删除',
-      { type: 'warning' }
-    )
-    await deleteItems(selectedIds.value)
-    clearSelection()
-    ElMessage.success('删除成功')
+      "确认删除",
+      { type: "warning" },
+    );
+    await deleteItems(selectedIds.value);
+    clearSelection();
+    ElMessage.success("删除成功");
   } catch {
     // 用户取消
   }
-}
+};
 
 /**
  * 处理批量导出 (需求 3.4)
  */
 const handleBatchExport = async () => {
   try {
-    await exportItems(selectedIds.value)
-    ElMessage.success('导出成功')
+    await exportItems(selectedIds.value);
+    ElMessage.success("导出成功");
   } catch (err) {
-    ElMessage.error('导出失败: ' + (err.message || '未知错误'))
+    ElMessage.error("导出失败: " + (err.message || "未知错误"));
   }
-}
+};
 
 /**
  * 处理批量移动到生成 (需求 3.4)
  */
 const handleBatchMove = () => {
   router.push({
-    path: '/creation-center',
-    query: { tab: 'generation', sourceIds: selectedIds.value.join(',') }
-  })
-}
+    path: "/creation-center",
+    query: { tab: "generation", sourceIds: selectedIds.value.join(",") },
+  });
+};
+
+/**
+ * 处理批量发布 (需求 3.4)
+ */
+const handleBatchPublish = () => {
+  // 跳转到发布页面，并带上选中的ID
+  router.push({
+    path: "/publishing",
+    query: { contentIds: selectedIds.value.join(",") },
+  });
+};
 
 /**
  * 处理排序变化
@@ -405,45 +424,45 @@ const handleBatchMove = () => {
 const handleSortChange = ({ prop, order }) => {
   setFilters({
     sortBy: prop,
-    sortOrder: order === 'ascending' ? 'asc' : 'desc'
-  })
-  loadItems()
-}
+    sortOrder: order === "ascending" ? "asc" : "desc",
+  });
+  loadItems();
+};
 
 /**
  * 处理页码变化
  */
 const handlePageChange = (page) => {
-  pagination.value.page = page
-  loadItems()
-}
+  pagination.value.page = page;
+  loadItems();
+};
 
 /**
  * 处理每页数量变化
  */
 const handlePageSizeChange = (size) => {
-  pagination.value.pageSize = size
-  pagination.value.page = 1
-  loadItems()
-}
+  pagination.value.pageSize = size;
+  pagination.value.page = 1;
+  loadItems();
+};
 
 /**
  * 跳转到创作中心
  */
 const goToCreationCenter = () => {
-  router.push('/creation-center')
-}
+  router.push("/creation-center");
+};
 
 /**
  * 处理内容项右键菜单 (需求 4.3)
  */
 const handleContentContextMenu = (event, item) => {
-  showContextMenu(event, null, item)
-}
+  showContextMenu(event, null, item);
+};
 
 onMounted(() => {
-  loadItems()
-})
+  loadItems();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -501,7 +520,7 @@ onMounted(() => {
 .view-toggle {
   display: flex;
   gap: 4px;
-  
+
   .el-button {
     padding: 8px 12px;
   }
@@ -535,7 +554,7 @@ onMounted(() => {
     gap: 12px;
     align-items: flex-start;
   }
-  
+
   .pagination-wrapper {
     :deep(.el-pagination) {
       flex-wrap: wrap;

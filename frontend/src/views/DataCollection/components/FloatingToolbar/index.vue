@@ -1,15 +1,11 @@
 <template>
-  <div 
+  <div
+    ref="toolbarContainerRef"
     class="floating-toolbar"
     :class="{ 'floating-toolbar--mobile': isMobile }"
-    ref="toolbarContainerRef"
   >
     <!-- 桌面端工具栏 - Requirements 1.1, 2.1, 3.1 -->
-    <div 
-      v-if="!isMobile" 
-      class="toolbar-container"
-      ref="toolbarRef"
-    >
+    <div v-if="!isMobile" ref="toolbarRef" class="toolbar-container">
       <!-- 热门话题按钮 -->
       <ToolbarButton
         :icon="TrendChartsIcon"
@@ -17,14 +13,14 @@
         :active="activePanel === 'topics'"
         @click="handleButtonClick('topics')"
       />
-      
+
       <!-- 刷新按钮 -->
       <ToolbarButton
         :icon="RefreshIcon"
         label="刷新数据"
         @click="handleRefresh"
       />
-      
+
       <!-- 帮助文档按钮 -->
       <ToolbarButton
         :icon="QuestionFilledIcon"
@@ -32,9 +28,9 @@
         :active="activePanel === 'help'"
         @click="handleButtonClick('help')"
       />
-      
+
       <!-- 弹出面板 -->
-      <div class="panels-container" ref="panelsRef">
+      <div ref="panelsRef" class="panels-container">
         <!-- 热门话题面板 - Requirements 1.1, 1.2, 1.3, 1.4 -->
         <PopupPanel
           :visible="activePanel === 'topics'"
@@ -47,7 +43,7 @@
             @close-panel="closePanel"
           />
         </PopupPanel>
-        
+
         <!-- 帮助文档面板 - Requirements 3.1, 3.2, 3.3 -->
         <PopupPanel
           :visible="activePanel === 'help'"
@@ -55,30 +51,28 @@
           position="left"
           @close="closePanel"
         >
-          <HelpPanel
-            @close-panel="closePanel"
-          />
+          <HelpPanel @close-panel="closePanel" />
         </PopupPanel>
       </div>
     </div>
-    
+
     <!-- 移动端浮动操作按钮 - Requirements 4.1 -->
     <div v-else class="mobile-fab-container">
-      <button 
+      <button
         class="mobile-fab"
         :class="{ 'mobile-fab--active': mobileSheetOpen }"
-        @click="toggleMobileSheet"
         aria-label="打开工具栏"
+        @click="toggleMobileSheet"
       >
         <el-icon :size="24">
           <component :is="mobileSheetOpen ? CloseIcon : MenuIcon" />
         </el-icon>
       </button>
-      
+
       <!-- 移动端底部弹出层 - Requirements 4.2, 4.3 -->
       <Transition name="sheet-slide">
-        <div 
-          v-if="mobileSheetOpen" 
+        <div
+          v-if="mobileSheetOpen"
           class="mobile-sheet-overlay"
           @click.self="closeMobileSheet"
         >
@@ -89,11 +83,11 @@
                 <el-icon :size="20"><Close /></el-icon>
               </button>
             </div>
-            
+
             <div class="mobile-sheet__content">
               <!-- 移动端按钮列表 -->
               <div class="mobile-buttons">
-                <button 
+                <button
                   class="mobile-button"
                   :class="{ 'mobile-button--active': activePanel === 'topics' }"
                   @click="handleMobileButtonClick('topics')"
@@ -103,8 +97,8 @@
                   </div>
                   <span class="mobile-button__label">热门话题</span>
                 </button>
-                
-                <button 
+
+                <button
                   class="mobile-button"
                   :class="{ 'mobile-button--active': activePanel === 'help' }"
                   @click="handleMobileButtonClick('help')"
@@ -115,7 +109,7 @@
                   <span class="mobile-button__label">帮助文档</span>
                 </button>
               </div>
-              
+
               <!-- 移动端面板内容 -->
               <div v-if="activePanel" class="mobile-panel-content">
                 <!-- 热门话题面板 - Requirements 1.1, 1.2, 1.3, 1.4 -->
@@ -141,37 +135,34 @@
 <script setup>
 /**
  * FloatingToolbar - 数据采集页面浮动工具栏主组件
- * 
+ *
  * 垂直渲染工具栏按钮，管理面板可见性状态
  * 处理按钮点击切换面板，支持桌面端和移动端响应式布局
- * 
+ *
  * Requirements: 1.1, 2.1, 3.1, 4.1, 4.2, 4.3
  */
 
-import { ref, watch, onMounted, onUnmounted, shallowRef } from 'vue'
-import { 
-  Setting, 
+import { ref, watch, onMounted, onUnmounted, shallowRef } from "vue";
+import {
+  Setting,
   TrendCharts,
   Refresh,
   QuestionFilled,
   Close,
-  Menu
-} from '@element-plus/icons-vue'
+  Menu,
+} from "@element-plus/icons-vue";
 
 // 子组件
-import ToolbarButton from './ToolbarButton.vue'
-import PopupPanel from './PopupPanel.vue'
-import HotTopicsPanel from './HotTopicsPanel.vue'
-import HelpPanel from './HelpPanel.vue'
+import ToolbarButton from "./ToolbarButton.vue";
+import PopupPanel from "./PopupPanel.vue";
+import HotTopicsPanel from "./HotTopicsPanel.vue";
+import HelpPanel from "./HelpPanel.vue";
 
 // Composable
-import { useDataCollectionToolbar } from '../../composables/useDataCollectionToolbar'
+import { useDataCollectionToolbar } from "../../composables/useDataCollectionToolbar";
 
 // Emits
-const emit = defineEmits([
-  'topic-click',
-  'refresh'
-])
+const emit = defineEmits(["topic-click", "refresh"]);
 
 // 使用浮动工具栏 composable
 const {
@@ -184,28 +175,28 @@ const {
   openMobileSheet,
   closeMobileSheet,
   setPanelRef,
-  setToolbarRef
-} = useDataCollectionToolbar()
+  setToolbarRef,
+} = useDataCollectionToolbar();
 
 // 图标组件引用（使用 shallowRef 避免深度响应式）
-const TrendChartsIcon = shallowRef(TrendCharts)
-const RefreshIcon = shallowRef(Refresh)
-const QuestionFilledIcon = shallowRef(QuestionFilled)
-const CloseIcon = shallowRef(Close)
-const MenuIcon = shallowRef(Menu)
+const TrendChartsIcon = shallowRef(TrendCharts);
+const RefreshIcon = shallowRef(Refresh);
+const QuestionFilledIcon = shallowRef(QuestionFilled);
+const CloseIcon = shallowRef(Close);
+const MenuIcon = shallowRef(Menu);
 
 // DOM 引用
-const toolbarContainerRef = ref(null)
-const toolbarRef = ref(null)
-const panelsRef = ref(null)
+const toolbarContainerRef = ref(null);
+const toolbarRef = ref(null);
+const panelsRef = ref(null);
 
 /**
  * 处理桌面端按钮点击
  * @param {string} panelId - 面板ID
  */
 const handleButtonClick = (panelId) => {
-  togglePanel(panelId)
-}
+  togglePanel(panelId);
+};
 
 /**
  * 处理移动端按钮点击
@@ -213,29 +204,29 @@ const handleButtonClick = (panelId) => {
  */
 const handleMobileButtonClick = (panelId) => {
   if (activePanel.value === panelId) {
-    activePanel.value = null
+    activePanel.value = null;
   } else {
-    activePanel.value = panelId
+    activePanel.value = panelId;
   }
-}
+};
 
 /**
  * 切换移动端底部弹出层
  */
 const toggleMobileSheet = () => {
   if (mobileSheetOpen.value) {
-    closeMobileSheet()
+    closeMobileSheet();
   } else {
-    openMobileSheet()
+    openMobileSheet();
   }
-}
+};
 
 /**
  * 处理刷新
  */
 const handleRefresh = () => {
-  emit('refresh')
-}
+  emit("refresh");
+};
 
 /**
  * 处理话题点击 - Requirements 1.3
@@ -243,79 +234,78 @@ const handleRefresh = () => {
  * @param {Object} topic - 话题对象
  */
 const handleTopicClick = (topic) => {
-  emit('topic-click', topic)
-}
+  emit("topic-click", topic);
+};
 
 /**
  * 处理移动端话题点击 - Requirements 1.3
  * @param {Object} topic - 话题对象
  */
 const handleMobileTopicClick = (topic) => {
-  closeMobileSheet()
-  emit('topic-click', topic)
-}
+  closeMobileSheet();
+  emit("topic-click", topic);
+};
 
 /**
  * 处理点击外部关闭面板
  * @param {MouseEvent} event - 点击事件
  */
 const handleClickOutside = (event) => {
-  if (!isPanelOpen.value) return
-  
-  const target = event.target
-  
+  if (!isPanelOpen.value) return;
+
+  const target = event.target;
+
   // 检查是否点击在工具栏内
   if (toolbarRef.value && toolbarRef.value.contains(target)) {
-    return
+    return;
   }
-  
+
   // 检查是否点击在面板内
   if (panelsRef.value && panelsRef.value.contains(target)) {
-    return
+    return;
   }
-  
+
   // 点击外部，关闭面板
-  closePanel()
-}
+  closePanel();
+};
 
 /**
  * 处理 Escape 键关闭面板
  * @param {KeyboardEvent} event - 键盘事件
  */
 const handleEscapeKey = (event) => {
-  if (event.key === 'Escape') {
+  if (event.key === "Escape") {
     if (mobileSheetOpen.value) {
-      closeMobileSheet()
+      closeMobileSheet();
     } else if (isPanelOpen.value) {
-      closePanel()
+      closePanel();
     }
   }
-}
+};
 
 // 设置引用供 composable 使用
 watch(toolbarRef, (el) => {
-  if (el) setToolbarRef(el)
-})
+  if (el) setToolbarRef(el);
+});
 
 watch(panelsRef, (el) => {
-  if (el) setPanelRef(el)
-})
+  if (el) setPanelRef(el);
+});
 
 // 生命周期
 onMounted(() => {
   // 监听点击外部
-  document.addEventListener('click', handleClickOutside)
-  
+  document.addEventListener("click", handleClickOutside);
+
   // 监听 Escape 键
-  document.addEventListener('keydown', handleEscapeKey)
-})
+  document.addEventListener("keydown", handleEscapeKey);
+});
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  document.removeEventListener('keydown', handleEscapeKey)
-})
+  document.removeEventListener("click", handleClickOutside);
+  document.removeEventListener("keydown", handleEscapeKey);
+});
 </script>
-
 
 <style scoped>
 /**
@@ -340,14 +330,14 @@ onUnmounted(() => {
   right: 24px;
   top: 50%;
   transform: translateY(-50%);
-  
+
   display: flex;
   flex-direction: column;
   gap: 14px;
-  
+
   /* 面板定位参考 */
   z-index: 1000;
-  
+
   /* 背景透明 */
   background: transparent;
 }
@@ -387,39 +377,39 @@ onUnmounted(() => {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  
+
   display: flex;
   align-items: center;
   justify-content: center;
-  
+
   background: var(--el-color-primary, #409eff);
   color: white;
   border: none;
   cursor: pointer;
-  
-  box-shadow: 
+
+  box-shadow:
     0 4px 12px rgba(64, 158, 255, 0.4),
     0 2px 6px rgba(0, 0, 0, 0.1);
-  
+
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .mobile-fab:hover {
   transform: scale(1.05);
-  box-shadow: 
+  box-shadow:
     0 6px 16px rgba(64, 158, 255, 0.5),
     0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
 .mobile-fab--active {
   background: var(--el-color-danger, #f56c6c);
-  box-shadow: 
+  box-shadow:
     0 4px 12px rgba(245, 108, 108, 0.4),
     0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
 .mobile-fab--active:hover {
-  box-shadow: 
+  box-shadow:
     0 6px 16px rgba(245, 108, 108, 0.5),
     0 4px 8px rgba(0, 0, 0, 0.15);
 }

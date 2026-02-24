@@ -2,7 +2,11 @@
   <div class="config-form">
     <el-form label-position="top" size="default" @submit.prevent>
       <!-- 隐藏字段防止密码管理器 -->
-      <input type="password" style="display: none" autocomplete="new-password" />
+      <input
+        type="password"
+        style="display: none"
+        autocomplete="new-password"
+      />
       <input type="text" style="display: none" autocomplete="off" />
 
       <div class="form-fields">
@@ -15,7 +19,7 @@
           <template #label>
             <div class="form-label-wrapper">
               <span>{{ getFieldLabel(field) }}</span>
-              <el-tooltip 
+              <el-tooltip
                 v-if="service.field_hints && service.field_hints[field]"
                 :content="service.field_hints[field]"
                 placement="top"
@@ -41,15 +45,21 @@
               @blur="validateField(field)"
             >
               <template #suffix>
-                <el-icon v-if="fieldValidated[field] && !fieldErrors[field]" class="validation-icon success">
+                <el-icon
+                  v-if="fieldValidated[field] && !fieldErrors[field]"
+                  class="validation-icon success"
+                >
                   <CircleCheck />
                 </el-icon>
-                <el-icon v-if="fieldErrors[field]" class="validation-icon error">
+                <el-icon
+                  v-if="fieldErrors[field]"
+                  class="validation-icon error"
+                >
                   <CircleClose />
                 </el-icon>
               </template>
             </el-input>
-            
+
             <!-- 内联验证反馈 - Requirements 2.4, 3.5 -->
             <transition name="error-slide">
               <div v-if="fieldErrors[field]" class="field-error">
@@ -57,13 +67,21 @@
                 {{ fieldErrors[field] }}
               </div>
             </transition>
-            
+
             <!-- 字段提示和帮助文本 - Requirements 2.4 -->
-            <div v-if="field === 'api_key' && service.configured && !modelValue[field]" class="field-hint success">
+            <div
+              v-if="
+                field === 'api_key' && service.configured && !modelValue[field]
+              "
+              class="field-hint success"
+            >
               <el-icon><CircleCheck /></el-icon>
               API密钥已安全保存，留空表示保持原密钥不变
             </div>
-            <div v-else-if="service.field_hints && service.field_hints[field]" class="field-hint">
+            <div
+              v-else-if="service.field_hints && service.field_hints[field]"
+              class="field-hint"
+            >
               <el-icon><InfoFilled /></el-icon>
               {{ service.field_hints[field] }}
             </div>
@@ -74,13 +92,19 @@
         <el-form-item
           v-for="field in service.optional_fields"
           :key="`${service.id}-${field}-optional`"
-          :class="['form-field', 'optional', { 'has-error': fieldErrors[field] }]"
+          :class="[
+            'form-field',
+            'optional',
+            { 'has-error': fieldErrors[field] },
+          ]"
         >
           <template #label>
             <div class="form-label-wrapper">
               <span>{{ getFieldLabel(field) }}</span>
-              <el-tag type="info" size="small" class="optional-tag">可选</el-tag>
-              <el-tooltip 
+              <el-tag type="info" size="small" class="optional-tag"
+                >可选</el-tag
+              >
+              <el-tooltip
                 v-if="service.field_hints && service.field_hints[field]"
                 :content="service.field_hints[field]"
                 placement="top"
@@ -106,12 +130,19 @@
               @blur="validateField(field)"
             >
               <template #suffix>
-                <el-icon v-if="fieldValidated[field] && !fieldErrors[field] && modelValue[field]" class="validation-icon success">
+                <el-icon
+                  v-if="
+                    fieldValidated[field] &&
+                    !fieldErrors[field] &&
+                    modelValue[field]
+                  "
+                  class="validation-icon success"
+                >
                   <CircleCheck />
                 </el-icon>
               </template>
             </el-input>
-            
+
             <!-- 内联验证反馈 -->
             <transition name="error-slide">
               <div v-if="fieldErrors[field]" class="field-error">
@@ -119,9 +150,12 @@
                 {{ fieldErrors[field] }}
               </div>
             </transition>
-            
+
             <!-- 字段提示和帮助文本 -->
-            <div v-if="service.field_hints && service.field_hints[field]" class="field-hint">
+            <div
+              v-if="service.field_hints && service.field_hints[field]"
+              class="field-hint"
+            >
               <el-icon><InfoFilled /></el-icon>
               {{ service.field_hints[field] }}
             </div>
@@ -139,11 +173,11 @@
           <div v-for="field in allFields" :key="field" class="preview-item">
             <span class="preview-label">{{ getFieldLabel(field) }}:</span>
             <span class="preview-value">
-              {{ maskSensitiveValue(field, modelValue[field]) || '（未设置）' }}
+              {{ maskSensitiveValue(field, modelValue[field]) || "（未设置）" }}
             </span>
-            <el-tag 
-              v-if="isFieldChanged(field)" 
-              type="warning" 
+            <el-tag
+              v-if="isFieldChanged(field)"
+              type="warning"
               size="small"
               class="change-indicator"
             >
@@ -179,143 +213,159 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
-import { Check, Connection, CircleCheck, CircleClose, WarningFilled, InfoFilled, QuestionFilled, View } from '@element-plus/icons-vue'
-import { ElTooltip, ElTag } from 'element-plus'
+import { computed, reactive, ref } from "vue";
+import {
+  Check,
+  Connection,
+  CircleCheck,
+  CircleClose,
+  WarningFilled,
+  InfoFilled,
+  QuestionFilled,
+  View,
+} from "@element-plus/icons-vue";
+import { ElTooltip, ElTag } from "element-plus";
 
 const props = defineProps({
   service: { type: Object, required: true },
   modelValue: { type: Object, required: true },
   testing: { type: Boolean, default: false },
-  saving: { type: Boolean, default: false }
-})
+  saving: { type: Boolean, default: false },
+});
 
-const emit = defineEmits(['update:modelValue', 'test', 'save'])
+const emit = defineEmits(["update:modelValue", "test", "save"]);
 
 // 字段验证状态 - Requirements 2.4, 3.5
-const fieldErrors = reactive({})
-const fieldValidated = reactive({})
+const fieldErrors = reactive({});
+const fieldValidated = reactive({});
 
-const canTest = computed(() => props.service.configured || hasRequiredFields())
+const canTest = computed(() => props.service.configured || hasRequiredFields());
 const canSave = computed(() => {
   // 检查是否有验证错误
-  const hasErrors = Object.values(fieldErrors).some(error => error)
-  if (hasErrors) return false
-  return props.service.configured || hasRequiredFields()
-})
+  const hasErrors = Object.values(fieldErrors).some((error) => error);
+  if (hasErrors) return false;
+  return props.service.configured || hasRequiredFields();
+});
 
 function hasRequiredFields() {
-  if (!props.service.required_fields?.length) return true
-  return props.service.required_fields.every(field => props.modelValue[field])
+  if (!props.service.required_fields?.length) return true;
+  return props.service.required_fields.every(
+    (field) => props.modelValue[field],
+  );
 }
 
 function updateField(field, value) {
-  emit('update:modelValue', { ...props.modelValue, [field]: value })
+  emit("update:modelValue", { ...props.modelValue, [field]: value });
   // 清除该字段的错误
   if (fieldErrors[field]) {
-    delete fieldErrors[field]
+    delete fieldErrors[field];
   }
 }
 
 // 内联验证反馈 - Requirements 2.4, 3.5
 function validateField(field) {
-  const value = props.modelValue[field]
-  const isRequired = props.service.required_fields?.includes(field)
-  
+  const value = props.modelValue[field];
+  const isRequired = props.service.required_fields?.includes(field);
+
   // 标记为已验证
-  fieldValidated[field] = true
-  
+  fieldValidated[field] = true;
+
   // 必填字段验证
   if (isRequired && !value && !props.service.configured) {
-    fieldErrors[field] = '此字段为必填项'
-    return false
+    fieldErrors[field] = "此字段为必填项";
+    return false;
   }
-  
+
   // API密钥格式验证
-  if (field === 'api_key' && value) {
+  if (field === "api_key" && value) {
     if (value.length < 10) {
-      fieldErrors[field] = 'API密钥长度不能少于10个字符'
-      return false
+      fieldErrors[field] = "API密钥长度不能少于10个字符";
+      return false;
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(value)) {
-      fieldErrors[field] = 'API密钥只能包含字母、数字、下划线和连字符'
-      return false
+      fieldErrors[field] = "API密钥只能包含字母、数字、下划线和连字符";
+      return false;
     }
   }
-  
+
   // URL格式验证
-  if (field === 'base_url' && value) {
+  if (field === "base_url" && value) {
     try {
-      new URL(value)
+      new URL(value);
     } catch {
-      fieldErrors[field] = '请输入有效的URL地址'
-      return false
+      fieldErrors[field] = "请输入有效的URL地址";
+      return false;
     }
   }
-  
+
   // 清除错误
   if (fieldErrors[field]) {
-    delete fieldErrors[field]
+    delete fieldErrors[field];
   }
-  return true
+  return true;
 }
 
 function isPasswordField(field) {
-  return field.toLowerCase().includes('key') || 
-         field.toLowerCase().includes('secret') || 
-         field.toLowerCase().includes('password')
+  return (
+    field.toLowerCase().includes("key") ||
+    field.toLowerCase().includes("secret") ||
+    field.toLowerCase().includes("password")
+  );
 }
 
 function getFieldLabel(field) {
   const labels = {
-    api_key: 'API密钥',
-    api_secret: 'API密钥',
-    agent_id: '智能体ID',
-    base_url: 'API基础URL'
-  }
-  return labels[field] || field
+    api_key: "API密钥",
+    api_secret: "API密钥",
+    agent_id: "智能体ID",
+    base_url: "API基础URL",
+  };
+  return labels[field] || field;
 }
 
 function getPlaceholder(field) {
-  if ((field === 'api_key' || field === 'api_secret') && props.service.configured) {
-    return '密钥已安全保存，如需修改请输入新密钥'
+  if (
+    (field === "api_key" || field === "api_secret") &&
+    props.service.configured
+  ) {
+    return "密钥已安全保存，如需修改请输入新密钥";
   }
   const placeholders = {
     api_key: `请输入${props.service.name}的API密钥`,
     api_secret: `请输入${props.service.name}的API密钥`,
-    agent_id: '请输入智能体ID（可选）',
-    base_url: '请输入API基础URL（可选）'
-  }
-  return placeholders[field] || `请输入${field}`
+    agent_id: "请输入智能体ID（可选）",
+    base_url: "请输入API基础URL（可选）",
+  };
+  return placeholders[field] || `请输入${field}`;
 }
 
 // 配置预览相关函数 - Requirements 9.5
 const allFields = computed(() => [
   ...(props.service.required_fields || []),
-  ...(props.service.optional_fields || [])
-])
+  ...(props.service.optional_fields || []),
+]);
 
 const hasChanges = computed(() => {
-  return allFields.value.some(field => props.modelValue[field])
-})
+  return allFields.value.some((field) => props.modelValue[field]);
+});
 
 function maskSensitiveValue(field, value) {
-  if (!value) return ''
+  if (!value) return "";
   if (isPasswordField(field)) {
     // 显示前4个和后4个字符，中间用*代替
-    if (value.length <= 8) return '****'
-    return value.substring(0, 4) + '****' + value.substring(value.length - 4)
+    if (value.length <= 8) return "****";
+    return value.substring(0, 4) + "****" + value.substring(value.length - 4);
   }
-  return value
+  return value;
 }
 
 function isFieldChanged(field) {
   // 如果是新配置，所有填写的字段都是"已修改"
   if (!props.service.configured) {
-    return !!props.modelValue[field]
+    return !!props.modelValue[field];
   }
   // 如果是已配置的服务，只有非空的字段才算修改
-  return !!props.modelValue[field]
+  return !!props.modelValue[field];
 }
 </script>
 
@@ -415,7 +465,9 @@ function isFieldChanged(field) {
 }
 
 .form-field :deep(.el-input.is-focus .el-input__wrapper) {
-  box-shadow: 0 0 0 1px #409eff inset, 0 0 0 3px rgba(64, 158, 255, 0.15);
+  box-shadow:
+    0 0 0 1px #409eff inset,
+    0 0 0 3px rgba(64, 158, 255, 0.15);
 }
 
 /* 错误状态样式 - Requirements 3.5 */
@@ -426,7 +478,9 @@ function isFieldChanged(field) {
 
 .form-field.has-error :deep(.el-input.is-focus .el-input__wrapper),
 .form-field :deep(.el-input.is-error.is-focus .el-input__wrapper) {
-  box-shadow: 0 0 0 1px #f56c6c inset, 0 0 0 3px rgba(245, 108, 108, 0.15);
+  box-shadow:
+    0 0 0 1px #f56c6c inset,
+    0 0 0 3px rgba(245, 108, 108, 0.15);
 }
 
 .form-field :deep(.el-input__inner) {
@@ -523,7 +577,11 @@ function isFieldChanged(field) {
 .config-preview {
   margin-top: 20px;
   padding: 16px;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.03) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.05) 0%,
+    rgba(118, 75, 162, 0.03) 100%
+  );
   border: 1px solid rgba(102, 126, 234, 0.15);
   border-radius: 10px;
 }
@@ -568,7 +626,7 @@ function isFieldChanged(field) {
   flex: 1;
   color: var(--text-secondary, #909399);
   word-break: break-all;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
 }
 
 .change-indicator {
@@ -655,7 +713,9 @@ html.dark .form-field :deep(.el-input__wrapper:hover),
 html.dark .form-field :deep(.el-input.is-focus .el-input__wrapper),
 .dark .form-field :deep(.el-input.is-focus .el-input__wrapper),
 [data-theme="dark"] .form-field :deep(.el-input.is-focus .el-input__wrapper) {
-  box-shadow: 0 0 0 1px #667eea inset, 0 0 0 3px rgba(102, 126, 234, 0.25);
+  box-shadow:
+    0 0 0 1px #667eea inset,
+    0 0 0 3px rgba(102, 126, 234, 0.25);
 }
 
 html.dark .form-field.has-error :deep(.el-input__wrapper),
@@ -717,7 +777,11 @@ html.dark .field-hint.success .el-icon,
 html.dark .config-preview,
 .dark .config-preview,
 [data-theme="dark"] .config-preview {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.08) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.1) 0%,
+    rgba(118, 75, 162, 0.08) 100%
+  );
   border-color: rgba(102, 126, 234, 0.25);
 }
 

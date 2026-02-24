@@ -149,8 +149,8 @@ class TrendingRepository:
             conn = self._get_connection()
             cursor = conn.cursor()
             
-            success_count = 0
             now = datetime.now().isoformat()
+            params_list = []
             
             for topic in topics:
                 try:
@@ -169,29 +169,40 @@ class TrendingRepository:
                     if not source_id:
                         source_id = self._generate_source_id(platform, title, url)
                     
-                    # 使用 INSERT OR REPLACE 实现 upsert
-                    query = """
-                    INSERT OR REPLACE INTO trending_topics (
-                        title, description, category, source, source_url,
-                        source_id, heat_index, rank_position, trend, status,
-                        trending_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
-                    """
-                    
-                    cursor.execute(query, (
+                    params_list.append((
                         title, description, category, platform, url,
                         source_id, heat_index, rank, trend, now, now
                     ))
-                    success_count += 1
                     
                 except Exception as e:
-                    logger.warning(f"插入话题失败: {topic.get('title', 'unknown')}, 错误: {str(e)}")
+                    logger.warning(f"处理话题数据失败: {topic.get('title', 'unknown')}, 错误: {str(e)}")
                     continue
             
-            conn.commit()
+            query = """
+            INSERT OR REPLACE INTO trending_topics (
+                title, description, category, source, source_url,
+                source_id, heat_index, rank_position, trend, status,
+                trending_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+            """
+            
+            if params_list:
+                cursor.executemany(query, params_list)
+                affected = cursor.rowcount
+                # cursor.rowcount for executemany isn't always reliable for exact "upserted" count in sqlite 
+                # depending on driver, but usually returns total changes. 
+                # For INSERT OR REPLACE, it might count deletions + insertions.
+                # simpler to assume success if no exception.
+                # However, for checking sake let's just return len(params_list) as success roughly.
+                success_count = len(params_list) 
+                
+                conn.commit()
+            else:
+                success_count = 0
+            
             conn.close()
             
-            logger.info(f"成功 upsert {success_count}/{len(topics)} 条话题")
+            logger.info(f"成功批量 upsert {success_count} 条话题")
             return success_count
             
         except Exception as e:

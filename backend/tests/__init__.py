@@ -1,1 +1,5 @@
-# Backend tests package
+"""
+Autograph.ai 后端测试模块
+
+这是测试包的初始化文件。
+"""

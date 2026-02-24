@@ -1,289 +1,307 @@
 /**
  * 模板工具函数
- * 
+ *
  * 提供模板筛选、搜索、应用和历史管理等功能
- * 
+ *
  * @module utils/templateUtils
  */
 
-import { SYSTEM_TEMPLATES } from '@/config/systemTemplates'
+import { SYSTEM_TEMPLATES } from "@/config/systemTemplates";
 
 /**
  * 根据分类筛选模板
- * 
+ *
  * @param {Array<Template>} templates - 模板列表
  * @param {string} category - 分类名称，'all' 或空值返回全部
  * @returns {Array<Template>} 筛选后的模板列表
  */
 export const filterTemplatesByCategory = (templates, category) => {
   if (!templates || !Array.isArray(templates)) {
-    return []
+    return [];
   }
-  
-  if (!category || category === 'all') {
-    return templates
+
+  if (!category || category === "all") {
+    return templates;
   }
-  
-  return templates.filter(template => template.category === category)
-}
+
+  return templates.filter((template) => template.category === category);
+};
 
 /**
  * 搜索模板
  * 同时搜索系统模板和用户模板
- * 
+ *
  * @param {Array<Template>} templates - 模板列表（包含系统和用户模板）
  * @param {string} keyword - 搜索关键词
  * @returns {Array<Template>} 匹配的模板列表
  */
 export const searchTemplates = (templates, keyword) => {
   if (!templates || !Array.isArray(templates)) {
-    return []
+    return [];
   }
-  
-  if (!keyword || typeof keyword !== 'string') {
-    return templates
+
+  if (!keyword || typeof keyword !== "string") {
+    return templates;
   }
-  
-  const lowerKeyword = keyword.toLowerCase().trim()
-  
+
+  const lowerKeyword = keyword.toLowerCase().trim();
+
   if (!lowerKeyword) {
-    return templates
+    return templates;
   }
-  
-  return templates.filter(template => {
+
+  return templates.filter((template) => {
     // 搜索名称
     if (template.name && template.name.toLowerCase().includes(lowerKeyword)) {
-      return true
+      return true;
     }
-    
+
     // 搜索描述
-    if (template.description && template.description.toLowerCase().includes(lowerKeyword)) {
-      return true
+    if (
+      template.description &&
+      template.description.toLowerCase().includes(lowerKeyword)
+    ) {
+      return true;
     }
-    
+
     // 搜索标签
     if (template.tags && Array.isArray(template.tags)) {
-      if (template.tags.some(tag => tag.toLowerCase().includes(lowerKeyword))) {
-        return true
+      if (
+        template.tags.some((tag) => tag.toLowerCase().includes(lowerKeyword))
+      ) {
+        return true;
       }
     }
-    
+
     // 搜索分类
-    if (template.category && template.category.toLowerCase().includes(lowerKeyword)) {
-      return true
+    if (
+      template.category &&
+      template.category.toLowerCase().includes(lowerKeyword)
+    ) {
+      return true;
     }
-    
+
     // 搜索适用场景
     if (template.scenarios && Array.isArray(template.scenarios)) {
-      if (template.scenarios.some(s => s.toLowerCase().includes(lowerKeyword))) {
-        return true
+      if (
+        template.scenarios.some((s) => s.toLowerCase().includes(lowerKeyword))
+      ) {
+        return true;
       }
     }
-    
-    return false
-  })
-}
+
+    return false;
+  });
+};
 
 /**
  * 应用模板到表单
- * 
+ *
  * @param {Template} template - 要应用的模板
  * @param {Object} formData - 当前表单数据
  * @param {Object} variables - 模板变量值
  * @returns {Object} 更新后的表单数据
  */
-export const applyTemplateToForm = (template, formData = {}, variables = {}) => {
+export const applyTemplateToForm = (
+  template,
+  formData = {},
+  variables = {},
+) => {
   if (!template) {
-    return formData
+    return formData;
   }
-  
-  const updatedForm = { ...formData }
-  
+
+  const updatedForm = { ...formData };
+
   // 应用内容类型
   if (template.contentType) {
-    updatedForm.contentType = template.contentType
+    updatedForm.contentType = template.contentType;
   }
-  
+
   // 应用写作风格
   if (template.style) {
-    updatedForm.writingStyle = template.style
+    updatedForm.writingStyle = template.style;
   }
-  
+
   // 应用目标平台
   if (template.platform) {
-    updatedForm.targetPlatform = template.platform
+    updatedForm.targetPlatform = template.platform;
   }
-  
+
   // 应用关键词（从标签）
   if (template.tags && Array.isArray(template.tags)) {
-    updatedForm.keywords = template.tags.join(', ')
+    updatedForm.keywords = template.tags.join(", ");
   }
-  
+
   // 构建内容要求
-  const requirementsParts = []
-  
+  const requirementsParts = [];
+
   if (template.description) {
-    requirementsParts.push(`模板说明: ${template.description}`)
+    requirementsParts.push(`模板说明: ${template.description}`);
   }
-  
+
   // 处理模板变量
   if (variables && Object.keys(variables).length > 0) {
     const variablesText = Object.entries(variables)
       .filter(([_, value]) => value) // 过滤空值
       .map(([key, value]) => `${key}: ${value}`)
-      .join('\n')
-    
+      .join("\n");
+
     if (variablesText) {
-      requirementsParts.push(variablesText)
+      requirementsParts.push(variablesText);
     }
   }
-  
+
   // 添加模板内容
   if (template.templateContent) {
-    let content = template.templateContent
-    
+    let content = template.templateContent;
+
     // 替换变量占位符
     if (variables) {
       Object.entries(variables).forEach(([key, value]) => {
-        const placeholder = new RegExp(`\\{\\{${key}\\}\\}`, 'g')
-        content = content.replace(placeholder, value || '')
-      })
+        const placeholder = new RegExp(`\\{\\{${key}\\}\\}`, "g");
+        content = content.replace(placeholder, value || "");
+      });
     }
-    
-    requirementsParts.push(content)
+
+    requirementsParts.push(content);
   }
-  
+
   if (requirementsParts.length > 0) {
-    updatedForm.requirements = requirementsParts.join('\n\n')
+    updatedForm.requirements = requirementsParts.join("\n\n");
   }
-  
-  return updatedForm
-}
+
+  return updatedForm;
+};
 
 /**
  * 更新最近使用的模板列表
- * 
+ *
  * @param {Array<string>} recentIds - 当前最近使用的模板 ID 列表
  * @param {string} templateId - 新使用的模板 ID
  * @param {number} maxCount - 最大保存数量，默认 3
  * @returns {Array<string>} 更新后的最近使用列表
  */
-export const updateRecentTemplates = (recentIds = [], templateId, maxCount = 3) => {
+export const updateRecentTemplates = (
+  recentIds = [],
+  templateId,
+  maxCount = 3,
+) => {
   if (!templateId) {
-    return recentIds
+    return recentIds;
   }
-  
+
   // 移除已存在的相同 ID
-  const filtered = recentIds.filter(id => id !== templateId)
-  
+  const filtered = recentIds.filter((id) => id !== templateId);
+
   // 添加到列表开头
-  const updated = [templateId, ...filtered]
-  
+  const updated = [templateId, ...filtered];
+
   // 限制数量
-  return updated.slice(0, maxCount)
-}
+  return updated.slice(0, maxCount);
+};
 
 /**
  * 合并系统模板和用户模板
- * 
+ *
  * @param {Array<Template>} userTemplates - 用户模板列表
  * @returns {Array<Template>} 合并后的模板列表
  */
 export const mergeTemplates = (userTemplates = []) => {
   // 系统模板在前，用户模板在后
-  return [...SYSTEM_TEMPLATES, ...userTemplates]
-}
+  return [...SYSTEM_TEMPLATES, ...userTemplates];
+};
 
 /**
  * 增加模板使用次数
- * 
+ *
  * @param {Template} template - 模板对象
  * @returns {Template} 更新后的模板对象
  */
 export const incrementUsageCount = (template) => {
   if (!template) {
-    return template
+    return template;
   }
-  
+
   return {
     ...template,
-    usageCount: (template.usageCount || 0) + 1
-  }
-}
+    usageCount: (template.usageCount || 0) + 1,
+  };
+};
 
 /**
  * 检查是否为系统模板
- * 
+ *
  * @param {Template} template - 模板对象
  * @returns {boolean}
  */
 export const isSystemTemplate = (template) => {
-  return template && template.type === 'system'
-}
+  return template && template.type === "system";
+};
 
 /**
  * 验证模板数据完整性
- * 
+ *
  * @param {Template} template - 模板对象
  * @returns {Object} { valid: boolean, missingFields: string[] }
  */
 export const validateTemplateCompleteness = (template) => {
-  const requiredFields = ['id', 'name', 'description', 'category']
-  const missingFields = []
-  
+  const requiredFields = ["id", "name", "description", "category"];
+  const missingFields = [];
+
   if (!template) {
-    return { valid: false, missingFields: requiredFields }
+    return { valid: false, missingFields: requiredFields };
   }
-  
-  requiredFields.forEach(field => {
+
+  requiredFields.forEach((field) => {
     if (!template[field]) {
-      missingFields.push(field)
+      missingFields.push(field);
     }
-  })
-  
+  });
+
   return {
     valid: missingFields.length === 0,
-    missingFields
-  }
-}
+    missingFields,
+  };
+};
 
 /**
  * 按使用次数排序模板
- * 
+ *
  * @param {Array<Template>} templates - 模板列表
  * @param {string} order - 排序方向 'asc' | 'desc'
  * @returns {Array<Template>} 排序后的模板列表
  */
-export const sortTemplatesByUsage = (templates, order = 'desc') => {
+export const sortTemplatesByUsage = (templates, order = "desc") => {
   if (!templates || !Array.isArray(templates)) {
-    return []
+    return [];
   }
-  
+
   return [...templates].sort((a, b) => {
-    const countA = a.usageCount || 0
-    const countB = b.usageCount || 0
-    return order === 'desc' ? countB - countA : countA - countB
-  })
-}
+    const countA = a.usageCount || 0;
+    const countB = b.usageCount || 0;
+    return order === "desc" ? countB - countA : countA - countB;
+  });
+};
 
 /**
  * 按评分排序模板
- * 
+ *
  * @param {Array<Template>} templates - 模板列表
  * @param {string} order - 排序方向 'asc' | 'desc'
  * @returns {Array<Template>} 排序后的模板列表
  */
-export const sortTemplatesByRating = (templates, order = 'desc') => {
+export const sortTemplatesByRating = (templates, order = "desc") => {
   if (!templates || !Array.isArray(templates)) {
-    return []
+    return [];
   }
-  
+
   return [...templates].sort((a, b) => {
-    const ratingA = a.rating || 0
-    const ratingB = b.rating || 0
-    return order === 'desc' ? ratingB - ratingA : ratingA - ratingB
-  })
-}
+    const ratingA = a.rating || 0;
+    const ratingB = b.rating || 0;
+    return order === "desc" ? ratingB - ratingA : ratingA - ratingB;
+  });
+};
 
 export default {
   filterTemplatesByCategory,
@@ -295,5 +313,5 @@ export default {
   isSystemTemplate,
   validateTemplateCompleteness,
   sortTemplatesByUsage,
-  sortTemplatesByRating
-}
+  sortTemplatesByRating,
+};

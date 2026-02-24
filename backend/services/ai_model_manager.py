@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 import logging
 
-from services.ai_adapters.base_adapter import AIModelAdapter, AIModelError
-from services.ai_adapters.qwen_adapter import QwenAdapter
-from services.ai_adapters.wenxin_adapter import WenxinAdapter
+from backend.services.ai_adapters.base_adapter import AIModelAdapter, AIModelError
+from backend.services.ai_adapters.qwen_adapter import QwenAdapter
+from backend.services.ai_adapters.wenxin_adapter import WenxinAdapter
+from backend.services.usage_tracker import get_usage_tracker
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -61,8 +62,8 @@ class AIModelManager:
         """
         try:
             # 导入必要的模块
-            from services.ai_model_service import AIModelConfig
-            from services.config_manager import config_manager
+            from backend.services.ai_model_service import AIModelConfig
+            from backend.services.config_manager import config_manager
             
             # 查询所有启用的模型
             result = await db.execute(
@@ -220,6 +221,7 @@ class AIModelManager:
         model: Optional[str] = None,
         max_tokens: int = 2000,
         temperature: float = 0.7,
+        user_id: Optional[int] = None,
         **kwargs
     ) -> Dict[str, Any]:
         """
@@ -236,12 +238,31 @@ class AIModelManager:
             生成结果
         """
         adapter = self.get_adapter(model)
-        return await adapter.generate_text(
+        result = await adapter.generate_text(
             prompt=prompt,
             max_tokens=max_tokens,
             temperature=temperature,
             **kwargs
         )
+        
+        # 记录使用情况
+        if user_id:
+            try:
+                tracker = get_usage_tracker()
+                await tracker.record_usage(
+                    user_id=user_id,
+                    provider=result.get("provider", "unknown"),
+                    model=result.get("model", model or self.default_model or "unknown"),
+                    request_type="generate_text",
+                    prompt_tokens=result.get("tokens_used", 0) // 2, # 估算
+                    completion_tokens=result.get("tokens_used", 0) // 2, # 估算
+                    cost=result.get("cost", 0.0),
+                    status="success"
+                )
+            except Exception as e:
+                logger.error(f"记录使用情况失败: {str(e)}")
+                
+        return result
     
     async def chat(
         self,
@@ -249,6 +270,7 @@ class AIModelManager:
         model: Optional[str] = None,
         max_tokens: int = 2000,
         temperature: float = 0.7,
+        user_id: Optional[int] = None,
         **kwargs
     ) -> Dict[str, Any]:
         """
@@ -265,12 +287,31 @@ class AIModelManager:
             生成结果
         """
         adapter = self.get_adapter(model)
-        return await adapter.chat(
+        result = await adapter.chat(
             messages=messages,
             max_tokens=max_tokens,
             temperature=temperature,
             **kwargs
         )
+        
+        # 记录使用情况
+        if user_id:
+            try:
+                tracker = get_usage_tracker()
+                await tracker.record_usage(
+                    user_id=user_id,
+                    provider=result.get("provider", "unknown"),
+                    model=result.get("model", model or self.default_model or "unknown"),
+                    request_type="chat",
+                    prompt_tokens=result.get("tokens_used", 0) // 2, # 估算
+                    completion_tokens=result.get("tokens_used", 0) // 2, # 估算
+                    cost=result.get("cost", 0.0),
+                    status="success"
+                )
+            except Exception as e:
+                logger.error(f"记录使用情况失败: {str(e)}")
+                
+        return result
     
     def get_available_models(self) -> List[Dict[str, Any]]:
         """

@@ -1,0 +1,41 @@
+/* Elevation & Shadows System */
+
+:root {
+    /* Shadow Base Colors */
+    --shadow-color-ambient: 220 3% 15%;
+    --shadow-color-direct: 220 40% 2%;
+
+    /* Shadow Strength */
+    --shadow-strength: 1%;
+
+    /* Elevation Levels */
+    --shadow-sm:
+        0 1px 2px hsl(var(--shadow-color-ambient) / calc(var(--shadow-strength) + 9%));
+
+    --shadow-md:
+        0 4px 6px -1px hsl(var(--shadow-color-direct) / calc(var(--shadow-strength) + 9%)),
+        0 2px 4px -1px hsl(var(--shadow-color-ambient) / calc(var(--shadow-strength) + 5%));
+
+    --shadow-lg:
+        0 10px 15px -3px hsl(var(--shadow-color-direct) / calc(var(--shadow-strength) + 9%)),
+        0 4px 6px -2px hsl(var(--shadow-color-ambient) / calc(var(--shadow-strength) + 5%));
+
+    --shadow-xl:
+        0 20px 25px -5px hsl(var(--shadow-color-direct) / calc(var(--shadow-strength) + 9%)),
+        0 10px 10px -5px hsl(var(--shadow-color-ambient) / calc(var(--shadow-strength) + 5%));
+
+    --shadow-2xl:
+        0 25px 50px -12px hsl(var(--shadow-color-direct) / 25%);
+
+    /* Inner Shadows */
+    --shadow-inner: inset 0 2px 4px 0 hsl(var(--shadow-color-direct) / 6%);
+
+    /* Glow Effects (for active states) */
+    --shadow-glow-primary: 0 0 15px var(--color-primary-light);
+}
+
+[data-theme='dark'] {
+    --shadow-strength: 25%;
+    --shadow-color-ambient: 0 0% 0%;
+    --shadow-color-direct: 0 0% 0%;
+}

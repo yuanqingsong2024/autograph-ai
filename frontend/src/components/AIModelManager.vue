@@ -6,7 +6,9 @@
         <div class="config-header-icon">🤖</div>
         <div class="config-header-info">
           <h3 class="config-header-title">AI模型配置</h3>
-          <p class="config-header-subtitle">管理AI模型的增删改查、测试连接和默认模型设置</p>
+          <p class="config-header-subtitle">
+            管理AI模型的增删改查、测试连接和默认模型设置
+          </p>
         </div>
       </div>
       <div class="config-header-actions">
@@ -19,7 +21,6 @@
 
     <!-- 模型列表 -->
     <el-card class="models-card" shadow="hover">
-
       <el-table
         v-loading="loading"
         :data="models"
@@ -174,8 +175,13 @@
                 <template #label>
                   <span class="form-label-with-help">
                     提供商
-                    <el-tooltip content="选择AI服务提供商，不同提供商有不同的API接口和计费方式" placement="top">
-                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    <el-tooltip
+                      content="选择AI服务提供商，不同提供商有不同的API接口和计费方式"
+                      placement="top"
+                    >
+                      <el-icon class="label-help-icon"
+                        ><QuestionFilled
+                      /></el-icon>
                     </el-tooltip>
                   </span>
                 </template>
@@ -215,8 +221,13 @@
                 <template #label>
                   <span class="form-label-with-help">
                     模型名称
-                    <el-tooltip content="模型的唯一标识符，用于API调用时识别模型" placement="top">
-                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    <el-tooltip
+                      content="模型的唯一标识符，用于API调用时识别模型"
+                      placement="top"
+                    >
+                      <el-icon class="label-help-icon"
+                        ><QuestionFilled
+                      /></el-icon>
                     </el-tooltip>
                   </span>
                 </template>
@@ -231,9 +242,14 @@
           </el-row>
 
           <!-- 平台快捷信息条 -->
-          <div v-if="currentPlatformInfo && formData.provider !== 'custom'" class="platform-quick-info">
+          <div
+            v-if="currentPlatformInfo && formData.provider !== 'custom'"
+            class="platform-quick-info"
+          >
             <div class="quick-info-content">
-              <span class="quick-info-desc">{{ currentPlatformInfo.description }}</span>
+              <span class="quick-info-desc">{{
+                currentPlatformInfo.description
+              }}</span>
             </div>
             <div class="quick-info-links">
               <a
@@ -276,7 +292,10 @@
             <template #label>
               <span class="form-label-with-help">
                 显示名称
-                <el-tooltip content="在界面上显示的友好名称，便于识别和选择" placement="top">
+                <el-tooltip
+                  content="在界面上显示的友好名称，便于识别和选择"
+                  placement="top"
+                >
                   <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
                 </el-tooltip>
               </span>
@@ -310,11 +329,14 @@
         <div class="form-section">
           <div class="section-title">
             API配置
-            <el-tooltip content="配置与AI服务商通信所需的认证信息" placement="top">
+            <el-tooltip
+              content="配置与AI服务商通信所需的认证信息"
+              placement="top"
+            >
               <el-icon class="help-icon"><QuestionFilled /></el-icon>
             </el-tooltip>
           </div>
-          
+
           <!-- API密钥行 - 文心一言时与Secret密钥并排 -->
           <el-row :gutter="16">
             <el-col :span="formData.provider === 'wenxin' ? 12 : 24">
@@ -322,8 +344,13 @@
                 <template #label>
                   <span class="form-label-with-help">
                     API密钥
-                    <el-tooltip content="从AI服务商控制台获取的API密钥，用于身份验证" placement="top">
-                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    <el-tooltip
+                      content="从AI服务商控制台获取的API密钥，用于身份验证"
+                      placement="top"
+                    >
+                      <el-icon class="label-help-icon"
+                        ><QuestionFilled
+                      /></el-icon>
                     </el-tooltip>
                   </span>
                 </template>
@@ -349,22 +376,29 @@
                 </el-input>
               </el-form-item>
             </el-col>
-            
+
             <!-- Secret密钥 - 仅文心一言显示，与API密钥并排 -->
             <el-col v-if="formData.provider === 'wenxin'" :span="12">
               <el-form-item prop="secret_key">
                 <template #label>
                   <span class="form-label-with-help">
                     Secret密钥
-                    <el-tooltip content="文心一言特有的Secret Key，与API Key配合使用" placement="top">
-                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    <el-tooltip
+                      content="文心一言特有的Secret Key，与API Key配合使用"
+                      placement="top"
+                    >
+                      <el-icon class="label-help-icon"
+                        ><QuestionFilled
+                      /></el-icon>
                     </el-tooltip>
                   </span>
                 </template>
                 <el-input
                   v-model="formData.secret_key"
                   type="password"
-                  :placeholder="isEdit ? '留空保持原密钥不变' : '请输入Secret密钥'"
+                  :placeholder="
+                    isEdit ? '留空保持原密钥不变' : '请输入Secret密钥'
+                  "
                   show-password
                   autocomplete="off"
                   readonly
@@ -384,7 +418,7 @@
               </el-form-item>
             </el-col>
           </el-row>
-          
+
           <!-- 编辑模式提示 - 放在密钥行下方 -->
           <div v-if="isEdit" class="form-hint api-hint">
             <el-icon><InfoFilled /></el-icon>
@@ -395,7 +429,10 @@
             <template #label>
               <span class="form-label-with-help">
                 API端点 (可选)
-                <el-tooltip content="自定义API端点地址，留空则使用服务商默认端点" placement="top">
+                <el-tooltip
+                  content="自定义API端点地址，留空则使用服务商默认端点"
+                  placement="top"
+                >
                   <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
                 </el-tooltip>
               </span>
@@ -422,8 +459,13 @@
                 <template #label>
                   <span class="form-label-with-help">
                     模型类型
-                    <el-tooltip content="具体的模型版本，如 qwen-turbo、gpt-4 等" placement="top">
-                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    <el-tooltip
+                      content="具体的模型版本，如 qwen-turbo、gpt-4 等"
+                      placement="top"
+                    >
+                      <el-icon class="label-help-icon"
+                        ><QuestionFilled
+                      /></el-icon>
                     </el-tooltip>
                   </span>
                 </template>
@@ -439,8 +481,13 @@
                 <template #label>
                   <span class="form-label-with-help">
                     最大令牌数
-                    <el-tooltip content="生成内容的最大长度限制，1个中文字约等于2个令牌" placement="top">
-                      <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                    <el-tooltip
+                      content="生成内容的最大长度限制，1个中文字约等于2个令牌"
+                      placement="top"
+                    >
+                      <el-icon class="label-help-icon"
+                        ><QuestionFilled
+                      /></el-icon>
                     </el-tooltip>
                   </span>
                 </template>
@@ -465,12 +512,15 @@
                 <div class="section-title collapse-title">
                   <el-icon><Setting /></el-icon>
                   高级选项
-                  <el-tooltip content="温度、成本配置和平台详细信息" placement="top">
+                  <el-tooltip
+                    content="温度、成本配置和平台详细信息"
+                    placement="top"
+                  >
                     <el-icon class="help-icon"><QuestionFilled /></el-icon>
                   </el-tooltip>
                 </div>
               </template>
-              
+
               <!-- 温度和成本配置 - 2列布局 -->
               <el-row :gutter="16">
                 <el-col :span="12">
@@ -478,8 +528,13 @@
                     <template #label>
                       <span class="form-label-with-help">
                         温度
-                        <el-tooltip content="控制输出的随机性，0为确定性输出，2为最大随机性。大多数场景使用默认值0.7即可" placement="top">
-                          <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                        <el-tooltip
+                          content="控制输出的随机性，0为确定性输出，2为最大随机性。大多数场景使用默认值0.7即可"
+                          placement="top"
+                        >
+                          <el-icon class="label-help-icon"
+                            ><QuestionFilled
+                          /></el-icon>
                         </el-tooltip>
                       </span>
                     </template>
@@ -499,8 +554,13 @@
                     <template #label>
                       <span class="form-label-with-help">
                         成本 (每1K令牌)
-                        <el-tooltip content="用于成本估算，设置每1000个令牌的费用（元）" placement="top">
-                          <el-icon class="label-help-icon"><QuestionFilled /></el-icon>
+                        <el-tooltip
+                          content="用于成本估算，设置每1000个令牌的费用（元）"
+                          placement="top"
+                        >
+                          <el-icon class="label-help-icon"
+                            ><QuestionFilled
+                          /></el-icon>
                         </el-tooltip>
                       </span>
                     </template>
@@ -540,14 +600,20 @@
           </div>
           <el-row :gutter="16">
             <el-col :span="12">
-              <el-tooltip content="禁用后该模型将不会出现在模型选择列表中" placement="top">
+              <el-tooltip
+                content="禁用后该模型将不会出现在模型选择列表中"
+                placement="top"
+              >
                 <el-checkbox v-model="formData.is_enabled">
                   启用此模型
                 </el-checkbox>
               </el-tooltip>
             </el-col>
             <el-col :span="12">
-              <el-tooltip content="设为默认后，新建内容时将自动选择此模型" placement="top">
+              <el-tooltip
+                content="设为默认后，新建内容时将自动选择此模型"
+                placement="top"
+              >
                 <el-checkbox v-model="formData.is_default">
                   设为默认模型
                 </el-checkbox>
@@ -700,7 +766,7 @@ const rules = computed(() => {
   };
 
   // 文心一言需要 secret_key 验证
-  if (formData.provider === 'wenxin') {
+  if (formData.provider === "wenxin") {
     baseRules.secret_key = [
       { required: !isEdit.value, message: "请输入Secret密钥", trigger: "blur" },
       {
@@ -859,7 +925,7 @@ const onProviderChange = (provider) => {
   };
 
   const defaultModel = defaultModels[provider] || "";
-  
+
   // 自动填充 model_type
   formData.model_type = defaultModel;
 
@@ -867,10 +933,13 @@ const onProviderChange = (provider) => {
   if (!isEdit.value) {
     // 检查 model_name 是否为空或是之前提供商的默认值
     const previousDefaults = Object.values(defaultModels);
-    if (!formData.model_name || previousDefaults.includes(formData.model_name)) {
+    if (
+      !formData.model_name ||
+      previousDefaults.includes(formData.model_name)
+    ) {
       formData.model_name = defaultModel;
     }
-    
+
     // 自动生成显示名称
     autoGenerateDisplayName();
   }
@@ -913,9 +982,9 @@ const submitForm = async () => {
     await formRef.value.validate();
   } catch (error) {
     // 验证失败时，滚动到第一个错误字段
-    const firstErrorField = document.querySelector('.el-form-item.is-error');
+    const firstErrorField = document.querySelector(".el-form-item.is-error");
     if (firstErrorField) {
-      firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstErrorField.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     ElMessage.warning("请完善表单信息");
     return;
@@ -1583,7 +1652,11 @@ onMounted(async () => {
   gap: 12px;
   padding: 10px 14px;
   margin-bottom: 14px;
-  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-fill-color-light) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-9) 0%,
+    var(--el-fill-color-light) 100%
+  );
   border: 1px solid var(--el-border-color-lighter);
   border-left: 3px solid var(--el-color-primary);
   border-radius: 6px;
@@ -1654,7 +1727,11 @@ onMounted(async () => {
 
 /* 暗色主题 - 平台快捷信息条 */
 .dark .platform-quick-info {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, var(--el-fill-color-dark) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.1) 0%,
+    var(--el-fill-color-dark) 100%
+  );
   border-color: var(--el-border-color-darker);
 }
 
@@ -1848,9 +1925,16 @@ onMounted(async () => {
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
 }
 
 /* 对话框标题样式 */

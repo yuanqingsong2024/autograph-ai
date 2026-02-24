@@ -133,7 +133,6 @@ const systemInfo = reactive({
  */
 const loadSystemInfo = async () => {
   try {
-    console.log("开始加载系统信息");
     const response = await service.get("/api/system/info");
 
     if (response && response.data) {
@@ -146,15 +145,10 @@ const loadSystemInfo = async () => {
       if (data.environment) systemInfo.environment = data.environment;
       if (data.start_time) systemInfo.startTime = data.start_time;
       if (data.uptime) systemInfo.uptime = data.uptime;
-
-      console.log("系统信息加载成功:", systemInfo);
-    } else {
-      console.log("系统信息API返回数据格式不正确，使用默认值");
     }
   } catch (error) {
     console.error("加载系统信息失败:", error);
     // 降级策略：使用默认值，不阻塞页面渲染
-    console.log("使用默认系统信息值");
   }
 };
 

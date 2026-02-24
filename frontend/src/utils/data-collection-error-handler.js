@@ -1,36 +1,36 @@
 /**
  * Data Collection Error Handler
  * 数据采集模块统一错误处理系统
- * 
+ *
  * 提供错误分类、用户友好的错误消息和建议操作
  * Validates: Requirements 7.1
  */
 
-import { ElMessage, ElNotification } from 'element-plus'
-import { logError, LogLevel } from './error-logger'
+import { ElMessage, ElNotification } from "element-plus";
+import { logError, LogLevel } from "./error-logger";
 
 /**
  * 错误类别枚举
  */
 export const ErrorCategory = {
-  NETWORK: 'network',           // 网络错误
-  VALIDATION: 'validation',     // 验证错误
-  BUSINESS: 'business',         // 业务逻辑错误
-  SYSTEM: 'system',             // 系统错误
-  API_CONFIG: 'api_config',     // API配置错误
-  COLLECTION: 'collection',     // 采集错误
-  PERMISSION: 'permission'      // 权限错误
-}
+  NETWORK: "network", // 网络错误
+  VALIDATION: "validation", // 验证错误
+  BUSINESS: "business", // 业务逻辑错误
+  SYSTEM: "system", // 系统错误
+  API_CONFIG: "api_config", // API配置错误
+  COLLECTION: "collection", // 采集错误
+  PERMISSION: "permission", // 权限错误
+};
 
 /**
  * 错误严重程度
  */
 export const ErrorSeverity = {
-  LOW: 'low',
-  MEDIUM: 'medium',
-  HIGH: 'high',
-  CRITICAL: 'critical'
-}
+  LOW: "low",
+  MEDIUM: "medium",
+  HIGH: "high",
+  CRITICAL: "critical",
+};
 
 /**
  * 数据采集错误配置
@@ -41,242 +41,229 @@ const DATA_COLLECTION_ERRORS = {
   NETWORK_TIMEOUT: {
     category: ErrorCategory.NETWORK,
     severity: ErrorSeverity.MEDIUM,
-    title: '网络请求超时',
-    message: '数据采集请求超时，服务器响应时间过长',
+    title: "网络请求超时",
+    message: "数据采集请求超时，服务器响应时间过长",
     actions: [
-      '检查网络连接是否稳定',
-      '尝试减少采集数量',
-      '稍后重试',
-      '如果问题持续，请联系技术支持'
+      "检查网络连接是否稳定",
+      "尝试减少采集数量",
+      "稍后重试",
+      "如果问题持续，请联系技术支持",
     ],
-    retryable: true
+    retryable: true,
   },
 
   NETWORK_OFFLINE: {
     category: ErrorCategory.NETWORK,
     severity: ErrorSeverity.HIGH,
-    title: '网络连接断开',
-    message: '检测到网络连接已断开',
+    title: "网络连接断开",
+    message: "检测到网络连接已断开",
     actions: [
-      '检查网络连接',
-      '确认WiFi或移动数据已开启',
-      '网络恢复后系统将自动重试'
+      "检查网络连接",
+      "确认WiFi或移动数据已开启",
+      "网络恢复后系统将自动重试",
     ],
     retryable: true,
-    autoRetry: true
+    autoRetry: true,
   },
 
   NETWORK_ERROR: {
     category: ErrorCategory.NETWORK,
     severity: ErrorSeverity.MEDIUM,
-    title: '网络请求失败',
-    message: '无法连接到数据采集服务',
+    title: "网络请求失败",
+    message: "无法连接到数据采集服务",
     actions: [
-      '检查网络连接',
-      '确认服务器地址配置正确',
-      '尝试刷新页面',
-      '稍后重试'
+      "检查网络连接",
+      "确认服务器地址配置正确",
+      "尝试刷新页面",
+      "稍后重试",
     ],
-    retryable: true
+    retryable: true,
   },
 
   // API配置错误
   API_NOT_CONFIGURED: {
     category: ErrorCategory.API_CONFIG,
     severity: ErrorSeverity.HIGH,
-    title: 'API未配置',
-    message: '数据采集API尚未配置',
+    title: "API未配置",
+    message: "数据采集API尚未配置",
     actions: [
-      '前往设置页面配置API',
-      '填写必要的API密钥和参数',
-      '测试API连接是否正常',
-      '保存配置后重试'
+      "前往设置页面配置API",
+      "填写必要的API密钥和参数",
+      "测试API连接是否正常",
+      "保存配置后重试",
     ],
     retryable: false,
-    redirectTo: '/settings?tab=data-collection'
+    redirectTo: "/settings?tab=data-collection",
   },
 
   API_KEY_INVALID: {
     category: ErrorCategory.API_CONFIG,
     severity: ErrorSeverity.HIGH,
-    title: 'API密钥无效',
-    message: 'API密钥验证失败或已过期',
+    title: "API密钥无效",
+    message: "API密钥验证失败或已过期",
     actions: [
-      '检查API密钥是否正确',
-      '确认API密钥是否已过期',
-      '重新生成API密钥',
-      '更新配置后重试'
+      "检查API密钥是否正确",
+      "确认API密钥是否已过期",
+      "重新生成API密钥",
+      "更新配置后重试",
     ],
     retryable: false,
-    redirectTo: '/settings?tab=data-collection'
+    redirectTo: "/settings?tab=data-collection",
   },
 
   API_QUOTA_EXCEEDED: {
     category: ErrorCategory.API_CONFIG,
     severity: ErrorSeverity.HIGH,
-    title: 'API配额已用完',
-    message: '数据采集API的配额已达到上限',
+    title: "API配额已用完",
+    message: "数据采集API的配额已达到上限",
     actions: [
-      '等待配额重置（通常在每日或每月初）',
-      '升级API服务套餐',
-      '使用其他数据源',
-      '联系服务提供商增加配额'
+      "等待配额重置（通常在每日或每月初）",
+      "升级API服务套餐",
+      "使用其他数据源",
+      "联系服务提供商增加配额",
     ],
-    retryable: false
+    retryable: false,
   },
 
   API_CONNECTION_FAILED: {
     category: ErrorCategory.API_CONFIG,
     severity: ErrorSeverity.MEDIUM,
-    title: 'API连接失败',
-    message: '无法连接到配置的API服务',
+    title: "API连接失败",
+    message: "无法连接到配置的API服务",
     actions: [
-      '检查API服务地址是否正确',
-      '确认API服务是否可用',
-      '测试API连接',
-      '查看API服务状态页面'
+      "检查API服务地址是否正确",
+      "确认API服务是否可用",
+      "测试API连接",
+      "查看API服务状态页面",
     ],
-    retryable: true
+    retryable: true,
   },
 
   // 采集相关错误
   PLATFORM_NOT_AVAILABLE: {
     category: ErrorCategory.COLLECTION,
     severity: ErrorSeverity.MEDIUM,
-    title: '平台不可用',
-    message: '选择的采集平台当前不可用',
-    actions: [
-      '选择其他可用平台',
-      '稍后重试',
-      '检查平台配置',
-      '查看平台状态'
-    ],
-    retryable: true
+    title: "平台不可用",
+    message: "选择的采集平台当前不可用",
+    actions: ["选择其他可用平台", "稍后重试", "检查平台配置", "查看平台状态"],
+    retryable: true,
   },
 
   COLLECTION_FAILED: {
     category: ErrorCategory.COLLECTION,
     severity: ErrorSeverity.MEDIUM,
-    title: '数据采集失败',
-    message: '从平台采集数据时发生错误',
+    title: "数据采集失败",
+    message: "从平台采集数据时发生错误",
     actions: [
-      '检查关键词是否有效',
-      '尝试减少采集数量',
-      '更换采集平台',
-      '稍后重试'
+      "检查关键词是否有效",
+      "尝试减少采集数量",
+      "更换采集平台",
+      "稍后重试",
     ],
-    retryable: true
+    retryable: true,
   },
 
   NO_DATA_FOUND: {
     category: ErrorCategory.COLLECTION,
     severity: ErrorSeverity.LOW,
-    title: '未找到数据',
-    message: '根据当前条件未找到任何数据',
+    title: "未找到数据",
+    message: "根据当前条件未找到任何数据",
     actions: [
-      '尝试使用不同的关键词',
-      '调整搜索条件',
-      '扩大日期范围',
-      '选择其他平台'
+      "尝试使用不同的关键词",
+      "调整搜索条件",
+      "扩大日期范围",
+      "选择其他平台",
     ],
-    retryable: false
+    retryable: false,
   },
 
   RATE_LIMIT_EXCEEDED: {
     category: ErrorCategory.COLLECTION,
     severity: ErrorSeverity.MEDIUM,
-    title: '请求频率过高',
-    message: '采集请求过于频繁，已被限流',
+    title: "请求频率过高",
+    message: "采集请求过于频繁，已被限流",
     actions: [
-      '等待一段时间后重试',
-      '减少采集频率',
-      '使用批量采集功能',
-      '升级服务套餐'
+      "等待一段时间后重试",
+      "减少采集频率",
+      "使用批量采集功能",
+      "升级服务套餐",
     ],
     retryable: true,
-    retryDelay: 60000 // 60秒后重试
+    retryDelay: 60000, // 60秒后重试
   },
 
   INVALID_KEYWORDS: {
     category: ErrorCategory.VALIDATION,
     severity: ErrorSeverity.LOW,
-    title: '关键词无效',
-    message: '输入的关键词不符合要求',
+    title: "关键词无效",
+    message: "输入的关键词不符合要求",
     actions: [
-      '检查关键词格式',
-      '避免使用特殊字符',
-      '确保关键词长度在限制范围内',
-      '参考关键词输入提示'
+      "检查关键词格式",
+      "避免使用特殊字符",
+      "确保关键词长度在限制范围内",
+      "参考关键词输入提示",
     ],
-    retryable: false
+    retryable: false,
   },
 
   INVALID_PLATFORM_SELECTION: {
     category: ErrorCategory.VALIDATION,
     severity: ErrorSeverity.LOW,
-    title: '平台选择无效',
-    message: '请至少选择一个采集平台',
-    actions: [
-      '选择至少一个平台',
-      '确认平台已启用',
-      '检查平台配置'
-    ],
-    retryable: false
+    title: "平台选择无效",
+    message: "请至少选择一个采集平台",
+    actions: ["选择至少一个平台", "确认平台已启用", "检查平台配置"],
+    retryable: false,
   },
 
   // 权限错误
   PERMISSION_DENIED: {
     category: ErrorCategory.PERMISSION,
     severity: ErrorSeverity.HIGH,
-    title: '权限不足',
-    message: '您没有权限执行此数据采集操作',
-    actions: [
-      '联系管理员申请权限',
-      '确认账户角色',
-      '检查账户状态'
-    ],
-    retryable: false
+    title: "权限不足",
+    message: "您没有权限执行此数据采集操作",
+    actions: ["联系管理员申请权限", "确认账户角色", "检查账户状态"],
+    retryable: false,
   },
 
   // 系统错误
   SYSTEM_ERROR: {
     category: ErrorCategory.SYSTEM,
     severity: ErrorSeverity.CRITICAL,
-    title: '系统错误',
-    message: '数据采集系统发生未预期的错误',
+    title: "系统错误",
+    message: "数据采集系统发生未预期的错误",
     actions: [
-      '刷新页面重试',
-      '清除浏览器缓存',
-      '如果问题持续，请联系技术支持',
-      '提供错误ID以便快速定位问题'
+      "刷新页面重试",
+      "清除浏览器缓存",
+      "如果问题持续，请联系技术支持",
+      "提供错误ID以便快速定位问题",
     ],
-    retryable: true
+    retryable: true,
   },
 
   STORAGE_ERROR: {
     category: ErrorCategory.SYSTEM,
     severity: ErrorSeverity.HIGH,
-    title: '存储错误',
-    message: '保存采集数据时发生错误',
+    title: "存储错误",
+    message: "保存采集数据时发生错误",
     actions: [
-      '检查浏览器存储空间',
-      '清理不必要的数据',
-      '重试保存操作',
-      '联系技术支持'
+      "检查浏览器存储空间",
+      "清理不必要的数据",
+      "重试保存操作",
+      "联系技术支持",
     ],
-    retryable: true
-  }
-}
+    retryable: true,
+  },
+};
 
 /**
  * 数据采集错误处理器类
  */
 export class DataCollectionErrorHandler {
   constructor(options = {}) {
-    this.debug = options.debug || false
-    this.onRetry = options.onRetry || null
-    this.errorLog = []
-    this.maxLogSize = options.maxLogSize || 100
+    this.debug = options.debug || false;
+    this.onRetry = options.onRetry || null;
+    this.errorLog = [];
+    this.maxLogSize = options.maxLogSize || 100;
   }
 
   /**
@@ -288,75 +275,75 @@ export class DataCollectionErrorHandler {
   classifyError(error, context = {}) {
     // 检查是否是网络错误
     if (this.isNetworkError(error)) {
-      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-        return this.getErrorConfig('NETWORK_TIMEOUT')
+      if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
+        return this.getErrorConfig("NETWORK_TIMEOUT");
       }
       if (!navigator.onLine) {
-        return this.getErrorConfig('NETWORK_OFFLINE')
+        return this.getErrorConfig("NETWORK_OFFLINE");
       }
-      return this.getErrorConfig('NETWORK_ERROR')
+      return this.getErrorConfig("NETWORK_ERROR");
     }
 
     // 检查HTTP状态码
     if (error.response) {
-      const status = error.response.status
-      const data = error.response.data
+      const status = error.response.status;
+      const data = error.response.data;
 
       switch (status) {
         case 400:
           // 根据错误消息细分
-          if (data?.code === 'INVALID_KEYWORDS') {
-            return this.getErrorConfig('INVALID_KEYWORDS')
+          if (data?.code === "INVALID_KEYWORDS") {
+            return this.getErrorConfig("INVALID_KEYWORDS");
           }
-          if (data?.code === 'INVALID_PLATFORM') {
-            return this.getErrorConfig('INVALID_PLATFORM_SELECTION')
+          if (data?.code === "INVALID_PLATFORM") {
+            return this.getErrorConfig("INVALID_PLATFORM_SELECTION");
           }
-          return this.getErrorConfig('COLLECTION_FAILED')
+          return this.getErrorConfig("COLLECTION_FAILED");
 
         case 401:
-          return this.getErrorConfig('API_KEY_INVALID')
+          return this.getErrorConfig("API_KEY_INVALID");
 
         case 403:
-          return this.getErrorConfig('PERMISSION_DENIED')
+          return this.getErrorConfig("PERMISSION_DENIED");
 
         case 404:
-          return this.getErrorConfig('NO_DATA_FOUND')
+          return this.getErrorConfig("NO_DATA_FOUND");
 
         case 429:
-          return this.getErrorConfig('RATE_LIMIT_EXCEEDED')
+          return this.getErrorConfig("RATE_LIMIT_EXCEEDED");
 
         case 503:
-          return this.getErrorConfig('PLATFORM_NOT_AVAILABLE')
+          return this.getErrorConfig("PLATFORM_NOT_AVAILABLE");
 
         default:
           if (status >= 500) {
-            return this.getErrorConfig('SYSTEM_ERROR')
+            return this.getErrorConfig("SYSTEM_ERROR");
           }
       }
     }
 
     // 检查业务错误代码
     if (error.code || error.errorCode) {
-      const code = error.code || error.errorCode
+      const code = error.code || error.errorCode;
       if (DATA_COLLECTION_ERRORS[code]) {
-        return this.getErrorConfig(code)
+        return this.getErrorConfig(code);
       }
     }
 
     // 检查错误消息关键词
-    const message = error.message || ''
-    if (message.includes('API') && message.includes('not configured')) {
-      return this.getErrorConfig('API_NOT_CONFIGURED')
+    const message = error.message || "";
+    if (message.includes("API") && message.includes("not configured")) {
+      return this.getErrorConfig("API_NOT_CONFIGURED");
     }
-    if (message.includes('quota') || message.includes('limit')) {
-      return this.getErrorConfig('API_QUOTA_EXCEEDED')
+    if (message.includes("quota") || message.includes("limit")) {
+      return this.getErrorConfig("API_QUOTA_EXCEEDED");
     }
-    if (message.includes('storage') || message.includes('quota')) {
-      return this.getErrorConfig('STORAGE_ERROR')
+    if (message.includes("storage") || message.includes("quota")) {
+      return this.getErrorConfig("STORAGE_ERROR");
     }
 
     // 默认系统错误
-    return this.getErrorConfig('SYSTEM_ERROR')
+    return this.getErrorConfig("SYSTEM_ERROR");
   }
 
   /**
@@ -365,14 +352,14 @@ export class DataCollectionErrorHandler {
    * @returns {Object} 错误配置对象
    */
   getErrorConfig(errorCode) {
-    const config = DATA_COLLECTION_ERRORS[errorCode]
+    const config = DATA_COLLECTION_ERRORS[errorCode];
     if (!config) {
-      return DATA_COLLECTION_ERRORS.SYSTEM_ERROR
+      return DATA_COLLECTION_ERRORS.SYSTEM_ERROR;
     }
     return {
       code: errorCode,
-      ...config
-    }
+      ...config,
+    };
   }
 
   /**
@@ -383,11 +370,11 @@ export class DataCollectionErrorHandler {
   isNetworkError(error) {
     return (
       !error.response &&
-      (error.code === 'ERR_NETWORK' ||
-        error.code === 'ECONNABORTED' ||
-        error.message?.includes('Network Error') ||
-        error.message?.includes('network'))
-    )
+      (error.code === "ERR_NETWORK" ||
+        error.code === "ECONNABORTED" ||
+        error.message?.includes("Network Error") ||
+        error.message?.includes("network"))
+    );
   }
 
   /**
@@ -397,32 +384,32 @@ export class DataCollectionErrorHandler {
    */
   handleError(error, options = {}) {
     const {
-      context = '数据采集',
+      context = "数据采集",
       showNotification = true,
       onRetry = null,
-      silent = false
-    } = options
+      silent = false,
+    } = options;
 
     // 分类错误
-    const errorInfo = this.classifyError(error, { context })
+    const errorInfo = this.classifyError(error, { context });
 
     // 记录错误日志
-    this.logError(error, errorInfo, context)
+    this.logError(error, errorInfo, context);
 
     // 如果是静默模式，不显示通知
     if (silent) {
-      return errorInfo
+      return errorInfo;
     }
 
     // 显示错误通知
     if (showNotification) {
       this.showErrorNotification(errorInfo, {
         context,
-        onRetry: onRetry || this.onRetry
-      })
+        onRetry: onRetry || this.onRetry,
+      });
     }
 
-    return errorInfo
+    return errorInfo;
   }
 
   /**
@@ -431,24 +418,24 @@ export class DataCollectionErrorHandler {
    * @param {Object} options - 显示选项
    */
   showErrorNotification(errorInfo, options = {}) {
-    const { context = '', onRetry = null } = options
+    const { context = "", onRetry = null } = options;
 
     // 构建操作建议HTML
     const actionsHtml = errorInfo.actions
       .map((action, index) => `${index + 1}. ${action}`)
-      .join('<br>')
+      .join("<br>");
 
     // 构建完整消息
-    let fullMessage = errorInfo.message
+    let fullMessage = errorInfo.message;
     if (context) {
-      fullMessage = `${context}失败：${fullMessage}`
+      fullMessage = `${context}失败：${fullMessage}`;
     }
 
     // 添加错误ID（用于技术支持）
-    const errorId = this.generateErrorId()
+    const errorId = this.generateErrorId();
 
     // 根据严重程度选择通知类型
-    const notificationType = this.getNotificationType(errorInfo.severity)
+    const notificationType = this.getNotificationType(errorInfo.severity);
 
     // 显示通知
     ElNotification({
@@ -462,7 +449,9 @@ export class DataCollectionErrorHandler {
             ${actionsHtml}
           </div>
         </div>
-        ${errorInfo.retryable && onRetry ? `
+        ${
+          errorInfo.retryable && onRetry
+            ? `
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #eee;">
             <button 
               class="el-button el-button--primary el-button--small" 
@@ -472,8 +461,12 @@ export class DataCollectionErrorHandler {
               <i class="el-icon-refresh"></i> 重试
             </button>
           </div>
-        ` : ''}
-        ${errorInfo.redirectTo ? `
+        `
+            : ""
+        }
+        ${
+          errorInfo.redirectTo
+            ? `
           <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #eee;">
             <button 
               class="el-button el-button--primary el-button--small" 
@@ -483,27 +476,29 @@ export class DataCollectionErrorHandler {
               <i class="el-icon-setting"></i> 前往配置
             </button>
           </div>
-        ` : ''}
+        `
+            : ""
+        }
         <div style="margin-top: 10px; font-size: 11px; color: #999;">
           错误ID: ${errorId}
         </div>
       `,
       type: notificationType,
       duration: this.getNotificationDuration(errorInfo.severity),
-      position: 'top-right',
-      customClass: 'data-collection-error-notification'
-    })
+      position: "top-right",
+      customClass: "data-collection-error-notification",
+    });
 
     // 设置重试回调
     if (errorInfo.retryable && onRetry) {
       window.__dataCollectionRetry = () => {
         if (errorInfo.retryDelay) {
-          ElMessage.info(`将在 ${errorInfo.retryDelay / 1000} 秒后重试...`)
-          setTimeout(() => onRetry(), errorInfo.retryDelay)
+          ElMessage.info(`将在 ${errorInfo.retryDelay / 1000} 秒后重试...`);
+          setTimeout(() => onRetry(), errorInfo.retryDelay);
         } else {
-          onRetry()
+          onRetry();
         }
-      }
+      };
     }
   }
 
@@ -514,12 +509,12 @@ export class DataCollectionErrorHandler {
    */
   getNotificationType(severity) {
     const typeMap = {
-      [ErrorSeverity.LOW]: 'warning',
-      [ErrorSeverity.MEDIUM]: 'warning',
-      [ErrorSeverity.HIGH]: 'error',
-      [ErrorSeverity.CRITICAL]: 'error'
-    }
-    return typeMap[severity] || 'error'
+      [ErrorSeverity.LOW]: "warning",
+      [ErrorSeverity.MEDIUM]: "warning",
+      [ErrorSeverity.HIGH]: "error",
+      [ErrorSeverity.CRITICAL]: "error",
+    };
+    return typeMap[severity] || "error";
   }
 
   /**
@@ -532,9 +527,9 @@ export class DataCollectionErrorHandler {
       [ErrorSeverity.LOW]: 5000,
       [ErrorSeverity.MEDIUM]: 8000,
       [ErrorSeverity.HIGH]: 10000,
-      [ErrorSeverity.CRITICAL]: 0 // 不自动关闭
-    }
-    return durationMap[severity] || 8000
+      [ErrorSeverity.CRITICAL]: 0, // 不自动关闭
+    };
+    return durationMap[severity] || 8000;
   }
 
   /**
@@ -555,63 +550,65 @@ export class DataCollectionErrorHandler {
         message: originalError.message,
         stack: originalError.stack,
         code: originalError.code,
-        response: originalError.response ? {
-          status: originalError.response.status,
-          data: originalError.response.data
-        } : null
+        response: originalError.response
+          ? {
+              status: originalError.response.status,
+              data: originalError.response.data,
+            }
+          : null,
       },
       userAgent: navigator.userAgent,
-      url: window.location.href
-    }
+      url: window.location.href,
+    };
 
     // 添加到日志
-    this.errorLog.unshift(logEntry)
+    this.errorLog.unshift(logEntry);
 
     // 限制日志大小
     if (this.errorLog.length > this.maxLogSize) {
-      this.errorLog = this.errorLog.slice(0, this.maxLogSize)
+      this.errorLog = this.errorLog.slice(0, this.maxLogSize);
     }
 
     // 调试模式下输出到控制台
     if (this.debug) {
-      console.group(`[DataCollectionError] ${errorInfo.code}`)
-      console.error('Error Info:', errorInfo)
-      console.error('Original Error:', originalError)
-      console.error('Context:', context)
-      console.groupEnd()
+      console.group(`[DataCollectionError] ${errorInfo.code}`);
+      console.error("Error Info:", errorInfo);
+      console.error("Original Error:", originalError);
+      console.error("Context:", context);
+      console.groupEnd();
     }
 
     // 使用全局错误日志系统记录错误
     // 将严重程度映射到日志级别
     const levelMap = {
-      'low': LogLevel.INFO,
-      'medium': LogLevel.WARN,
-      'high': LogLevel.ERROR,
-      'critical': LogLevel.CRITICAL
-    }
-    
+      low: LogLevel.INFO,
+      medium: LogLevel.WARN,
+      high: LogLevel.ERROR,
+      critical: LogLevel.CRITICAL,
+    };
+
     logError(originalError, {
       context: `DataCollection: ${context}`,
-      module: 'data_collection',
+      module: "data_collection",
       level: levelMap[errorInfo.severity] || LogLevel.ERROR,
       category: errorInfo.category,
       metadata: {
         errorCode: errorInfo.code,
         userMessage: errorInfo.message,
         actions: errorInfo.actions,
-        retryable: errorInfo.retryable
-      }
-    })
+        retryable: errorInfo.retryable,
+      },
+    });
 
     // 发送到错误追踪系统（如果存在）
     if (window.errorTracker) {
       window.errorTracker.trackError(originalError, {
-        module: 'data_collection',
+        module: "data_collection",
         context,
         errorCode: errorInfo.code,
         category: errorInfo.category,
-        severity: errorInfo.severity
-      })
+        severity: errorInfo.severity,
+      });
     }
   }
 
@@ -620,9 +617,9 @@ export class DataCollectionErrorHandler {
    * @returns {string} 错误ID
    */
   generateErrorId() {
-    const timestamp = Date.now().toString(36)
-    const random = Math.random().toString(36).substring(2, 8)
-    return `DC-${timestamp}-${random}`.toUpperCase()
+    const timestamp = Date.now().toString(36);
+    const random = Math.random().toString(36).substring(2, 8);
+    return `DC-${timestamp}-${random}`.toUpperCase();
   }
 
   /**
@@ -631,32 +628,36 @@ export class DataCollectionErrorHandler {
    * @returns {Array} 错误日志数组
    */
   getErrorLog(filters = {}) {
-    let logs = [...this.errorLog]
+    let logs = [...this.errorLog];
 
     if (filters.category) {
-      logs = logs.filter(log => log.category === filters.category)
+      logs = logs.filter((log) => log.category === filters.category);
     }
 
     if (filters.severity) {
-      logs = logs.filter(log => log.severity === filters.severity)
+      logs = logs.filter((log) => log.severity === filters.severity);
     }
 
     if (filters.startTime) {
-      logs = logs.filter(log => new Date(log.timestamp) >= new Date(filters.startTime))
+      logs = logs.filter(
+        (log) => new Date(log.timestamp) >= new Date(filters.startTime),
+      );
     }
 
     if (filters.endTime) {
-      logs = logs.filter(log => new Date(log.timestamp) <= new Date(filters.endTime))
+      logs = logs.filter(
+        (log) => new Date(log.timestamp) <= new Date(filters.endTime),
+      );
     }
 
-    return logs
+    return logs;
   }
 
   /**
    * 清除错误日志
    */
   clearErrorLog() {
-    this.errorLog = []
+    this.errorLog = [];
   }
 
   /**
@@ -668,18 +669,20 @@ export class DataCollectionErrorHandler {
       total: this.errorLog.length,
       byCategory: {},
       bySeverity: {},
-      recent: this.errorLog.slice(0, 10)
-    }
+      recent: this.errorLog.slice(0, 10),
+    };
 
-    this.errorLog.forEach(log => {
+    this.errorLog.forEach((log) => {
       // 按类别统计
-      stats.byCategory[log.category] = (stats.byCategory[log.category] || 0) + 1
+      stats.byCategory[log.category] =
+        (stats.byCategory[log.category] || 0) + 1;
 
       // 按严重程度统计
-      stats.bySeverity[log.severity] = (stats.bySeverity[log.severity] || 0) + 1
-    })
+      stats.bySeverity[log.severity] =
+        (stats.bySeverity[log.severity] || 0) + 1;
+    });
 
-    return stats
+    return stats;
   }
 }
 
@@ -687,8 +690,8 @@ export class DataCollectionErrorHandler {
  * 创建默认错误处理器实例
  */
 export const dataCollectionErrorHandler = new DataCollectionErrorHandler({
-  debug: import.meta.env.DEV
-})
+  debug: import.meta.env.DEV,
+});
 
 /**
  * 便捷方法：处理数据采集错误
@@ -696,7 +699,7 @@ export const dataCollectionErrorHandler = new DataCollectionErrorHandler({
  * @param {Object} options - 选项
  */
 export function handleDataCollectionError(error, options = {}) {
-  return dataCollectionErrorHandler.handleError(error, options)
+  return dataCollectionErrorHandler.handleError(error, options);
 }
 
 /**
@@ -705,14 +708,14 @@ export function handleDataCollectionError(error, options = {}) {
  * @param {Object} options - 选项
  */
 export function showDataCollectionSuccess(message, options = {}) {
-  const { duration = 3000, showClose = true } = options
+  const { duration = 3000, showClose = true } = options;
 
   ElMessage({
     message,
-    type: 'success',
+    type: "success",
     duration,
-    showClose
-  })
+    showClose,
+  });
 }
 
 /**
@@ -724,10 +727,10 @@ export function showDataCollectionWarning(message, actions = []) {
   if (actions.length > 0) {
     const actionsHtml = actions
       .map((action, index) => `${index + 1}. ${action}`)
-      .join('<br>')
+      .join("<br>");
 
     ElNotification({
-      title: '注意',
+      title: "注意",
       dangerouslyUseHTMLString: true,
       message: `
         <div style="margin-bottom: 10px;">${message}</div>
@@ -738,17 +741,17 @@ export function showDataCollectionWarning(message, actions = []) {
           </div>
         </div>
       `,
-      type: 'warning',
+      type: "warning",
       duration: 6000,
-      position: 'top-right'
-    })
+      position: "top-right",
+    });
   } else {
     ElMessage({
       message,
-      type: 'warning',
+      type: "warning",
       duration: 4000,
-      showClose: true
-    })
+      showClose: true,
+    });
   }
 }
 
@@ -759,5 +762,5 @@ export default {
   dataCollectionErrorHandler,
   handleDataCollectionError,
   showDataCollectionSuccess,
-  showDataCollectionWarning
-}
+  showDataCollectionWarning,
+};

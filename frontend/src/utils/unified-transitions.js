@@ -1,12 +1,12 @@
 /**
  * Unified Transitions System - 统一过渡动画系统
- * 
+ *
  * 功能:
  * - 0.3s ease 统一过渡
  * - 状态变化动画
  * - 页面切换动画
  * - 性能优化
- * 
+ *
  * 需求: 1.5 (0.3s ease过渡、状态变化动画、页面切换动画)
  */
 
@@ -20,34 +20,34 @@ export const TRANSITION_CONFIG = {
     FAST: 150,
     NORMAL: 300,
     SLOW: 500,
-    SLOWER: 800
+    SLOWER: 800,
   },
 
   // 缓动函数
   EASING: {
-    LINEAR: 'linear',
-    EASE: 'ease',
-    EASE_IN: 'ease-in',
-    EASE_OUT: 'ease-out',
-    EASE_IN_OUT: 'ease-in-out',
-    SMOOTH: 'cubic-bezier(0.4, 0, 0.2, 1)',
-    BOUNCE: 'cubic-bezier(0.68, -0.55, 0.265, 1.55)',
-    SPRING: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-    ELASTIC: 'cubic-bezier(0.175, 0.885, 0.32, 1.275)'
+    LINEAR: "linear",
+    EASE: "ease",
+    EASE_IN: "ease-in",
+    EASE_OUT: "ease-out",
+    EASE_IN_OUT: "ease-in-out",
+    SMOOTH: "cubic-bezier(0.4, 0, 0.2, 1)",
+    BOUNCE: "cubic-bezier(0.68, -0.55, 0.265, 1.55)",
+    SPRING: "cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+    ELASTIC: "cubic-bezier(0.175, 0.885, 0.32, 1.275)",
   },
 
   // 过渡属性
   PROPERTIES: {
-    ALL: 'all',
-    BACKGROUND: 'background-color',
-    COLOR: 'color',
-    BORDER: 'border-color',
-    SHADOW: 'box-shadow',
-    TRANSFORM: 'transform',
-    OPACITY: 'opacity',
-    WIDTH: 'width',
-    HEIGHT: 'height'
-  }
+    ALL: "all",
+    BACKGROUND: "background-color",
+    COLOR: "color",
+    BORDER: "border-color",
+    SHADOW: "box-shadow",
+    TRANSFORM: "transform",
+    OPACITY: "opacity",
+    WIDTH: "width",
+    HEIGHT: "height",
+  },
 };
 
 /**
@@ -76,8 +76,8 @@ export class UnifiedTransitionManager {
       return;
     }
 
-    const style = document.createElement('style');
-    style.id = 'unified-transitions-style';
+    const style = document.createElement("style");
+    style.id = "unified-transitions-style";
     style.textContent = `
       /* ===== 全局过渡基础 ===== */
       
@@ -413,21 +413,21 @@ export class UnifiedTransitionManager {
    * 设置过渡追踪
    */
   setupTransitionTracking() {
-    document.addEventListener('transitionstart', (e) => {
+    document.addEventListener("transitionstart", (e) => {
       const id = this.getElementId(e.target);
       this.activeTransitions.set(id, {
         element: e.target,
         property: e.propertyName,
-        startTime: Date.now()
+        startTime: Date.now(),
       });
     });
 
-    document.addEventListener('transitionend', (e) => {
+    document.addEventListener("transitionend", (e) => {
       const id = this.getElementId(e.target);
       this.activeTransitions.delete(id);
     });
 
-    document.addEventListener('transitioncancel', (e) => {
+    document.addEventListener("transitioncancel", (e) => {
       const id = this.getElementId(e.target);
       this.activeTransitions.delete(id);
     });
@@ -449,11 +449,11 @@ export class UnifiedTransitionManager {
    * @param {string} easing - 缓动函数
    * @returns {string}
    */
-  createTransition(properties = 'all', duration = 300, easing = 'ease') {
+  createTransition(properties = "all", duration = 300, easing = "ease") {
     if (Array.isArray(properties)) {
       return properties
         .map((prop) => `${prop} ${duration}ms ${easing}`)
-        .join(', ');
+        .join(", ");
     }
     return `${properties} ${duration}ms ${easing}`;
   }
@@ -464,12 +464,12 @@ export class UnifiedTransitionManager {
    * @param {string} className - 类名
    * @param {number} duration - 时长
    */
-  applyTransition(element, className = 'transition-standard', duration = 300) {
+  applyTransition(element, className = "transition-standard", duration = 300) {
     element.classList.add(className);
 
     // 如果需要自定义时长,创建内联样式
     if (duration !== 300) {
-      const transition = this.createTransition('all', duration, 'ease');
+      const transition = this.createTransition("all", duration, "ease");
       element.style.transition = transition;
     }
   }
@@ -479,9 +479,9 @@ export class UnifiedTransitionManager {
    * @param {Element} element - 元素
    * @param {string} className - 类名
    */
-  removeTransition(element, className = 'transition-standard') {
+  removeTransition(element, className = "transition-standard") {
     element.classList.remove(className);
-    element.style.transition = '';
+    element.style.transition = "";
   }
 
   /**
@@ -493,20 +493,20 @@ export class UnifiedTransitionManager {
   waitForTransition(element, timeout = 1000) {
     return new Promise((resolve) => {
       const handleTransitionEnd = () => {
-        element.removeEventListener('transitionend', handleTransitionEnd);
-        element.removeEventListener('transitioncancel', handleTransitionEnd);
+        element.removeEventListener("transitionend", handleTransitionEnd);
+        element.removeEventListener("transitioncancel", handleTransitionEnd);
         clearTimeout(timeoutId);
         resolve();
       };
 
       const timeoutId = setTimeout(() => {
-        element.removeEventListener('transitionend', handleTransitionEnd);
-        element.removeEventListener('transitioncancel', handleTransitionEnd);
+        element.removeEventListener("transitionend", handleTransitionEnd);
+        element.removeEventListener("transitioncancel", handleTransitionEnd);
         resolve();
       }, timeout);
 
-      element.addEventListener('transitionend', handleTransitionEnd);
-      element.addEventListener('transitioncancel', handleTransitionEnd);
+      element.addEventListener("transitionend", handleTransitionEnd);
+      element.addEventListener("transitioncancel", handleTransitionEnd);
     });
   }
 

@@ -32,7 +32,9 @@
                   show-score
                   text-color="#ff9900"
                 />
-                <span style="margin-left: 8px; color: var(--color-text-secondary)">
+                <span
+                  style="margin-left: 8px; color: var(--color-text-secondary)"
+                >
                   ({{ template.rating_count }} 人评价)
                 </span>
               </el-descriptions-item>

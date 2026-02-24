@@ -124,5 +124,5 @@ export function stopLoginAnimations() {
 export function preloadLoginResources() {
   // 预加载 logo 图片
   const img = new Image();
-  img.src = '/Autograph.ai.png?v=2';
+  img.src = "/Autograph.ai.png?v=2";
 }

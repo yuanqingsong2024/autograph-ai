@@ -19,7 +19,7 @@
       </div>
 
       <!-- AI模型配置 - Requirements 1.3 -->
-      <div 
+      <div
         class="config-item"
         :class="{ 'has-warning': !configStats.aiModels.hasDefault }"
         @click="navigateToSettings('ai')"
@@ -36,7 +36,10 @@
             <span class="status-label">已启用</span>
           </div>
           <!-- 警告提示文字 - Requirements 7.3 -->
-          <div v-if="!configStats.aiModels.hasDefault" class="config-warning-text">
+          <div
+            v-if="!configStats.aiModels.hasDefault"
+            class="config-warning-text"
+          >
             <el-icon><Warning /></el-icon>
             <span>未设置默认模型，请前往设置</span>
           </div>
@@ -51,7 +54,7 @@
       </div>
 
       <!-- API服务配置 - Requirements 1.3 -->
-      <div 
+      <div
         class="config-item"
         :class="{ 'has-warning': configStats.apiServices.configured === 0 }"
         @click="navigateToSettings('data-collection-api')"
@@ -62,32 +65,51 @@
         <div class="config-info">
           <div class="config-name">采集服务</div>
           <div class="config-status">
-            <span class="status-value">{{ configStats.apiServices.configured }}</span>
+            <span class="status-value">{{
+              configStats.apiServices.configured
+            }}</span>
             <span class="status-separator">/</span>
-            <span class="status-total">{{ configStats.apiServices.total }}</span>
+            <span class="status-total">{{
+              configStats.apiServices.total
+            }}</span>
             <span class="status-label">已配置</span>
           </div>
           <!-- 服务类型标签 -->
-          <div v-if="configStats.apiServices.types && configStats.apiServices.types.length > 0" class="config-tags">
-            <span 
-              v-for="type in configStats.apiServices.types.slice(0, 3)" 
-              :key="type" 
+          <div
+            v-if="
+              configStats.apiServices.types &&
+              configStats.apiServices.types.length > 0
+            "
+            class="config-tags"
+          >
+            <span
+              v-for="type in configStats.apiServices.types.slice(0, 3)"
+              :key="type"
               class="config-tag"
             >
               {{ type }}
             </span>
-            <span v-if="configStats.apiServices.types.length > 3" class="config-tag more-tag">
+            <span
+              v-if="configStats.apiServices.types.length > 3"
+              class="config-tag more-tag"
+            >
               +{{ configStats.apiServices.types.length - 3 }}
             </span>
           </div>
           <!-- 警告提示文字 - Requirements 7.3 -->
-          <div v-if="configStats.apiServices.configured === 0" class="config-warning-text">
+          <div
+            v-if="configStats.apiServices.configured === 0"
+            class="config-warning-text"
+          >
             <el-icon><Warning /></el-icon>
             <span>未配置采集服务，无法进行数据采集</span>
           </div>
         </div>
         <!-- 警告指示器 - Requirements 1.4 -->
-        <div v-if="configStats.apiServices.configured === 0" class="warning-indicator">
+        <div
+          v-if="configStats.apiServices.configured === 0"
+          class="warning-indicator"
+        >
           <el-tooltip content="未配置采集服务" placement="left">
             <el-icon><Warning /></el-icon>
           </el-tooltip>
@@ -96,7 +118,7 @@
       </div>
 
       <!-- 发布平台配置 - Requirements 1.3 -->
-      <div 
+      <div
         class="config-item"
         :class="{ 'has-warning': platformHasWarning }"
         @click="navigateToSettings('platforms')"
@@ -107,38 +129,71 @@
         <div class="config-info">
           <div class="config-name">发布平台</div>
           <div class="config-status">
-            <span class="status-value">{{ configStats.platforms.connected }}</span>
+            <span class="status-value">{{
+              configStats.platforms.connected
+            }}</span>
             <span class="status-separator">/</span>
-            <span class="status-total">{{ configStats.platforms.enabled }}</span>
+            <span class="status-total">{{
+              configStats.platforms.enabled
+            }}</span>
             <span class="status-label">已连接</span>
           </div>
           <!-- 警告提示文字 - Requirements 7.3 -->
-          <div v-if="configStats.platforms.enabled === 0" class="config-warning-text">
+          <div
+            v-if="configStats.platforms.enabled === 0"
+            class="config-warning-text"
+          >
             <el-icon><Warning /></el-icon>
             <span>未启用发布平台，请前往设置</span>
           </div>
-          <div v-else-if="configStats.platforms.connected === 0" class="config-warning-text">
+          <div
+            v-else-if="configStats.platforms.connected === 0"
+            class="config-warning-text"
+          >
             <el-icon><Warning /></el-icon>
             <span>有平台未连接，请完成授权</span>
           </div>
-          <div v-else-if="configStats.platforms.connected < configStats.platforms.enabled" class="config-warning-text warning-partial-text">
+          <div
+            v-else-if="
+              configStats.platforms.connected < configStats.platforms.enabled
+            "
+            class="config-warning-text warning-partial-text"
+          >
             <el-icon><Warning /></el-icon>
-            <span>{{ configStats.platforms.enabled - configStats.platforms.connected }}个平台未连接</span>
+            <span
+              >{{
+                configStats.platforms.enabled - configStats.platforms.connected
+              }}个平台未连接</span
+            >
           </div>
         </div>
         <!-- 警告指示器 - Requirements 1.4 -->
-        <div v-if="configStats.platforms.enabled === 0" class="warning-indicator">
+        <div
+          v-if="configStats.platforms.enabled === 0"
+          class="warning-indicator"
+        >
           <el-tooltip content="未启用发布平台" placement="left">
             <el-icon><Warning /></el-icon>
           </el-tooltip>
         </div>
-        <div v-else-if="configStats.platforms.connected === 0" class="warning-indicator">
+        <div
+          v-else-if="configStats.platforms.connected === 0"
+          class="warning-indicator"
+        >
           <el-tooltip content="有平台未连接，请完成授权" placement="left">
             <el-icon><Warning /></el-icon>
           </el-tooltip>
         </div>
-        <div v-else-if="configStats.platforms.connected < configStats.platforms.enabled" class="warning-indicator warning-partial">
-          <el-tooltip :content="`${configStats.platforms.enabled - configStats.platforms.connected}个平台未连接`" placement="left">
+        <div
+          v-else-if="
+            configStats.platforms.connected < configStats.platforms.enabled
+          "
+          class="warning-indicator warning-partial"
+        >
+          <el-tooltip
+            :content="`${configStats.platforms.enabled - configStats.platforms.connected}个平台未连接`"
+            placement="left"
+          >
             <el-icon><Warning /></el-icon>
           </el-tooltip>
         </div>
@@ -148,14 +203,14 @@
 
     <!-- 刷新按钮 - Requirements 7.4 -->
     <div class="refresh-section">
-      <button 
+      <button
         class="refresh-btn"
         :class="{ 'is-loading': refreshing }"
         :disabled="refreshing"
         @click="handleRefresh"
       >
         <el-icon class="refresh-icon"><Refresh /></el-icon>
-        <span>{{ refreshing ? '刷新中...' : '刷新配置' }}</span>
+        <span>{{ refreshing ? "刷新中..." : "刷新配置" }}</span>
       </button>
     </div>
   </div>
@@ -164,10 +219,10 @@
 <script setup>
 /**
  * ConfigStatsContent - 配置统计面板内容组件 (增强版)
- * 
+ *
  * 显示系统配置状态概览，用于浮动工具栏弹出面板
  * 整合了原 ConfigStatsPanel 的完整功能
- * 
+ *
  * 功能特性:
  * - AI模型数量和启用状态 (Requirements 1.3)
  * - API服务数量和配置状态 (Requirements 1.3)
@@ -176,61 +231,60 @@
  * - 直接跳转到设置页面 (Requirements 7.2)
  * - 问题描述和解决建议 (Requirements 7.3)
  * - 自动刷新配置状态 (Requirements 7.4)
- * 
+ *
  * @component
  */
 
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { 
-  MagicStick, 
-  Connection, 
-  Platform, 
-  ArrowRight, 
+import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import {
+  MagicStick,
+  Connection,
+  Platform,
+  ArrowRight,
   Warning,
   Refresh,
   Loading,
-  CircleCheck
-} from '@element-plus/icons-vue'
-import { useConfigIntegration } from '../../composables/useConfigIntegration'
+  CircleCheck,
+} from "@element-plus/icons-vue";
+import { useConfigIntegration } from "../../composables/useConfigIntegration";
 
-const router = useRouter()
+const router = useRouter();
 
 // 使用配置整合 composable
-const {
-  configStats,
-  loading,
-  loadAllConfigs,
-  refreshConfigs
-} = useConfigIntegration()
+const { configStats, loading, loadAllConfigs, refreshConfigs } =
+  useConfigIntegration();
 
 // 刷新状态
-const refreshing = ref(false)
+const refreshing = ref(false);
 
 /**
  * 计算平台是否有警告 - Requirements 1.4
  */
 const platformHasWarning = computed(() => {
-  return configStats.value.platforms.enabled === 0 || 
-         (configStats.value.platforms.enabled > 0 && configStats.value.platforms.connected === 0)
-})
+  return (
+    configStats.value.platforms.enabled === 0 ||
+    (configStats.value.platforms.enabled > 0 &&
+      configStats.value.platforms.connected === 0)
+  );
+});
 
 /**
  * 计算警告数量 - Requirements 1.4
  * 用于在浮动工具栏按钮上显示徽章
  */
 const warningCount = computed(() => {
-  let count = 0
-  if (!configStats.value.aiModels.hasDefault) count++
-  if (configStats.value.apiServices.configured === 0) count++
-  if (configStats.value.platforms.connected === 0) count++
-  return count
-})
+  let count = 0;
+  if (!configStats.value.aiModels.hasDefault) count++;
+  if (configStats.value.apiServices.configured === 0) count++;
+  if (configStats.value.platforms.connected === 0) count++;
+  return count;
+});
 
 /**
  * 是否有警告 - Requirements 1.4
  */
-const hasWarnings = computed(() => warningCount.value > 0)
+const hasWarnings = computed(() => warningCount.value > 0);
 
 /**
  * 跳转到设置页面 - Requirements 7.2
@@ -238,35 +292,35 @@ const hasWarnings = computed(() => warningCount.value > 0)
  */
 const navigateToSettings = (section) => {
   router.push({
-    path: '/settings',
-    query: { section }
-  })
-}
+    path: "/settings",
+    query: { section },
+  });
+};
 
 /**
  * 刷新配置数据 - Requirements 7.4
  */
 const handleRefresh = async () => {
-  if (refreshing.value) return
-  
-  refreshing.value = true
+  if (refreshing.value) return;
+
+  refreshing.value = true;
   try {
-    await refreshConfigs()
+    await refreshConfigs();
   } finally {
-    refreshing.value = false
+    refreshing.value = false;
   }
-}
+};
 
 // 组件挂载时加载配置
 onMounted(() => {
-  loadAllConfigs()
-})
+  loadAllConfigs();
+});
 
 // 暴露警告数量供父组件使用
 defineExpose({
   warningCount,
-  hasWarnings
-})
+  hasWarnings,
+});
 </script>
 
 <style scoped>
@@ -301,8 +355,12 @@ defineExpose({
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 配置列表 */

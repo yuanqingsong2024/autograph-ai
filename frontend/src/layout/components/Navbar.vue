@@ -74,7 +74,11 @@
           </div>
         </el-tooltip>
 
-        <el-tooltip :content="tooltipConfig.stats.published" placement="bottom" :effect="appStore.isDark ? 'dark' : 'light'">
+        <el-tooltip
+          :content="tooltipConfig.stats.published"
+          placement="bottom"
+          :effect="appStore.isDark ? 'dark' : 'light'"
+        >
           <div class="stat-item modern-stat">
             <div class="stat-icon published">
               <el-icon><Upload /></el-icon>
@@ -87,7 +91,11 @@
           </div>
         </el-tooltip>
 
-        <el-tooltip :content="tooltipConfig.stats.drafts" placement="bottom" :effect="appStore.isDark ? 'dark' : 'light'">
+        <el-tooltip
+          :content="tooltipConfig.stats.drafts"
+          placement="bottom"
+          :effect="appStore.isDark ? 'dark' : 'light'"
+        >
           <div class="stat-item modern-stat">
             <div class="stat-icon draft">
               <el-icon><EditPen /></el-icon>
@@ -163,6 +171,9 @@
                 </el-button>
               </div>
             </el-scrollbar>
+            <div class="notification-footer" @click="viewAllNotifications">
+              查看全部通知
+            </div>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
@@ -555,6 +566,11 @@ const closeWindow = () => {
   }
 };
 
+// 查看全部通知
+const viewAllNotifications = () => {
+  router.push("/messages");
+};
+
 // 处理通知点击
 const handleNotificationClick = async (notification) => {
   if (!notification || !notification.id) {
@@ -565,25 +581,25 @@ const handleNotificationClick = async (notification) => {
   // 根据通知类型跳转到相应页面
   switch (notification.type) {
     case "data_collection_complete":
-      router.push("/data-collection");
+      router.push({ path: "/creation-center", query: { tab: "collection" } });
       break;
     case "ai_generation_complete":
-      router.push("/ai-generation");
+      router.push({ path: "/creation-center", query: { tab: "generation" } });
       break;
     case "content_publish_complete":
-      router.push("/publishing");
+      router.push({ path: "/creation-center", query: { tab: "publishing" } });
       break;
     case "system_error":
       router.push("/messages");
       break;
     case "success":
-      router.push("/data-collection");
+      router.push({ path: "/creation-center", query: { tab: "collection" } });
       break;
     case "info":
-      router.push("/ai-generation");
+      router.push({ path: "/creation-center", query: { tab: "generation" } });
       break;
     case "warning":
-      router.push("/publishing");
+      router.push({ path: "/creation-center", query: { tab: "publishing" } });
       break;
     default:
       router.push("/messages");
@@ -762,18 +778,20 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.06);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  background: var(--bg-glass-default);
+  box-shadow: var(--shadow-sm);
+  border-bottom: 1px solid var(--border-subtle);
   -webkit-app-region: drag;
   position: relative;
   z-index: 998;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 
   .dark & {
-    background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
-    color: #f9fafb;
-    border-bottom-color: rgba(75, 85, 99, 0.8);
+    background: var(--bg-glass-default);
+    color: var(--text-primary);
+    border-bottom-color: var(--border-glass-subtle);
+    box-shadow: var(--shadow-md);
   }
 }
 
@@ -867,7 +885,7 @@ onUnmounted(() => {
 .breadcrumb {
   flex-shrink: 0; /* 防止面包屑被压缩 */
   white-space: nowrap; /* 防止文字换行 */
-  
+
   :deep(.el-breadcrumb__item) {
     .el-breadcrumb__inner {
       color: #97a8be;
@@ -1011,17 +1029,20 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 700;
   color: #1e293b;
+  color: #374151; /* Gray-700 */
   line-height: 1;
-  white-space: nowrap; /* 防止数字换行 */
 
   .dark & {
-    color: #f1f5f9;
-    /* 确保深色主题下的字体大小和粗细一致 */
-    font-size: 13px;
-    font-weight: 700;
+    color: #f3f4f6; /* Gray-100 */
   }
 }
 
+/* 隐藏移动端多余的 pill */
+@media (max-width: 1024px) {
+  .stats-container {
+    display: none;
+  }
+}
 .notification-dropdown,
 .theme-switch,
 .fullscreen-toggle {
@@ -1159,6 +1180,30 @@ onUnmounted(() => {
       }
     }
   }
+
+  .notification-footer {
+    padding: 10px 0;
+    text-align: center;
+    border-top: 1px solid #ebeef5;
+    color: #409eff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.3s;
+    font-weight: 500;
+
+    &:hover {
+      background: #f5f7fa;
+
+      .dark & {
+        background: #374151;
+      }
+    }
+
+    .dark & {
+      border-top-color: #4b5563;
+      color: #60a5fa;
+    }
+  }
 }
 
 .user-dropdown {
@@ -1280,15 +1325,15 @@ onUnmounted(() => {
   .stats-container {
     gap: 6px;
   }
-  
+
   .stat-item.modern-stat {
     padding: 4px 6px;
-    
+
     .stat-icon {
       width: 22px;
       height: 22px;
     }
-    
+
     .stat-number {
       font-size: 12px;
     }
@@ -1299,11 +1344,11 @@ onUnmounted(() => {
   .stats-container {
     gap: 4px;
   }
-  
+
   .navbar-left {
     gap: 16px;
   }
-  
+
   .brand-logo {
     width: 40px;
     height: 40px;

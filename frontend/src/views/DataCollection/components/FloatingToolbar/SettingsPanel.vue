@@ -20,7 +20,10 @@
           :value="platform.value"
         >
           <span class="platform-option">
-            <span class="platform-dot" :style="{ background: platform.color }"></span>
+            <span
+              class="platform-dot"
+              :style="{ background: platform.color }"
+            ></span>
             {{ platform.label }}
           </span>
         </el-option>
@@ -64,7 +67,9 @@
           :value="method.value"
         >
           <span class="method-option">
-            <el-icon :style="{ color: method.color }"><component :is="method.icon" /></el-icon>
+            <el-icon :style="{ color: method.color }"
+              ><component :is="method.icon"
+            /></el-icon>
             <span>{{ method.label }}</span>
           </span>
         </el-option>
@@ -93,92 +98,92 @@
 <script setup>
 /**
  * SettingsPanel - 采集设置面板组件
- * 
+ *
  * 数据采集页面浮动工具栏的采集设置面板
  * - 实现默认平台选择
  * - 实现默认采集数量设置
  * - 实现采集方式偏好设置
  * - 实现"前往完整设置"链接
- * 
+ *
  * Requirements: 2.2, 2.4
  */
 
-import { ref, reactive, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ref, reactive, onMounted, watch } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
 import {
   Setting,
   ArrowRight,
   Connection,
   Monitor,
-  MagicStick
-} from '@element-plus/icons-vue'
-import { useCollectionPreferences } from '@/composables/useCollectionPreferences'
+  MagicStick,
+} from "@element-plus/icons-vue";
+import { useCollectionPreferences } from "@/composables/useCollectionPreferences";
 
 // 自定义图标组件（使用 Element Plus 图标作为替代）
-const Platform = Connection
-const Collection = Monitor
-const Operation = MagicStick
+const Platform = Connection;
+const Collection = Monitor;
+const Operation = MagicStick;
 
-const emit = defineEmits(['update:settings', 'go-to-full-settings', 'close-panel'])
+const emit = defineEmits([
+  "update:settings",
+  "go-to-full-settings",
+  "close-panel",
+]);
 
-const router = useRouter()
+const router = useRouter();
 
 // 使用采集偏好 composable
-const {
-  preferences,
-  savePreference,
-  getPreferenceValue,
-  loadPreferences
-} = useCollectionPreferences()
+const { preferences, savePreference, getPreferenceValue, loadPreferences } =
+  useCollectionPreferences();
 
 // 本地设置状态
 const localSettings = reactive({
-  defaultPlatform: 'weibo',
+  defaultPlatform: "weibo",
   defaultCount: 20,
-  preferredMethod: 'auto'
-})
+  preferredMethod: "auto",
+});
 
 // 平台配置 - 专注于文章内容平台
 const platforms = [
-  { value: 'weibo', label: '微博', color: '#ff8200' },
-  { value: 'zhihu', label: '知乎', color: '#0084ff' },
-  { value: 'baidu', label: '百度', color: '#2932e1' },
-  { value: '36kr', label: '36氪', color: '#0078ff' },
-  { value: 'huxiu', label: '虎嗅', color: '#ff6600' },
-  { value: 'sspai', label: '少数派', color: '#da282a' },
-  { value: 'ithome', label: 'IT之家', color: '#d32f2f' },
-  { value: 'wallstreetcn', label: '华尔街见闻', color: '#1a73e8' },
-  { value: 'cls', label: '财联社', color: '#c41230' }
-]
+  { value: "weibo", label: "微博", color: "#ff8200" },
+  { value: "zhihu", label: "知乎", color: "#0084ff" },
+  { value: "baidu", label: "百度", color: "#2932e1" },
+  { value: "36kr", label: "36氪", color: "#0078ff" },
+  { value: "huxiu", label: "虎嗅", color: "#ff6600" },
+  { value: "sspai", label: "少数派", color: "#da282a" },
+  { value: "ithome", label: "IT之家", color: "#d32f2f" },
+  { value: "wallstreetcn", label: "华尔街见闻", color: "#1a73e8" },
+  { value: "cls", label: "财联社", color: "#c41230" },
+];
 
 // 采集方式选项
 const collectionMethods = [
   {
-    value: 'auto',
-    label: '自动选择',
+    value: "auto",
+    label: "自动选择",
     icon: MagicStick,
-    color: '#52c41a'
+    color: "#52c41a",
   },
   {
-    value: 'api',
-    label: 'API采集',
+    value: "api",
+    label: "API采集",
     icon: Connection,
-    color: '#1890ff'
+    color: "#1890ff",
   },
   {
-    value: 'crawler',
-    label: '爬虫采集',
+    value: "crawler",
+    label: "爬虫采集",
     icon: Monitor,
-    color: '#fa8c16'
+    color: "#fa8c16",
   },
   {
-    value: 'ai',
-    label: 'AI智能采集',
+    value: "ai",
+    label: "AI智能采集",
     icon: MagicStick,
-    color: '#722ed1'
-  }
-]
+    color: "#722ed1",
+  },
+];
 
 /**
  * 处理设置变更 - Requirements 2.3
@@ -188,17 +193,17 @@ const collectionMethods = [
  */
 const handleSettingChange = (key, value) => {
   // 更新本地状态
-  localSettings[key] = value
-  
+  localSettings[key] = value;
+
   // 保存到 LocalStorage
-  saveSettingToStorage(key, value)
-  
+  saveSettingToStorage(key, value);
+
   // 发出事件通知父组件同步到采集表单
-  emit('update:settings', { ...localSettings })
-  
+  emit("update:settings", { ...localSettings });
+
   // 显示保存成功提示
-  ElMessage.success('设置已保存')
-}
+  ElMessage.success("设置已保存");
+};
 
 /**
  * 保存设置到 LocalStorage - Requirements 2.3
@@ -208,67 +213,67 @@ const handleSettingChange = (key, value) => {
 const saveSettingToStorage = (key, value) => {
   // 映射到 useCollectionPreferences 的键名
   const keyMap = {
-    defaultPlatform: 'defaultPlatforms',
-    defaultCount: 'defaultCount',
-    preferredMethod: 'defaultStrategy'
-  }
-  
-  const preferenceKey = keyMap[key]
+    defaultPlatform: "defaultPlatforms",
+    defaultCount: "defaultCount",
+    preferredMethod: "defaultStrategy",
+  };
+
+  const preferenceKey = keyMap[key];
   if (preferenceKey) {
     // 特殊处理：defaultPlatform 需要转换为数组
-    if (key === 'defaultPlatform') {
-      savePreference(preferenceKey, [value])
+    if (key === "defaultPlatform") {
+      savePreference(preferenceKey, [value]);
     } else {
-      savePreference(preferenceKey, value)
+      savePreference(preferenceKey, value);
     }
   }
-}
+};
 
 /**
  * 从 LocalStorage 加载设置
  */
 const loadSettingsFromStorage = () => {
   // 加载偏好设置
-  loadPreferences()
-  
+  loadPreferences();
+
   // 获取默认平台（从数组取第一个）
-  const defaultPlatforms = getPreferenceValue('defaultPlatforms', ['weibo'])
-  localSettings.defaultPlatform = Array.isArray(defaultPlatforms) 
-    ? defaultPlatforms[0] || 'weibo'
-    : defaultPlatforms || 'weibo'
-  
+  const defaultPlatforms = getPreferenceValue("defaultPlatforms", ["weibo"]);
+  localSettings.defaultPlatform = Array.isArray(defaultPlatforms)
+    ? defaultPlatforms[0] || "weibo"
+    : defaultPlatforms || "weibo";
+
   // 获取默认采集数量
-  localSettings.defaultCount = getPreferenceValue('defaultCount', 20)
-  
+  localSettings.defaultCount = getPreferenceValue("defaultCount", 20);
+
   // 获取采集方式偏好
-  localSettings.preferredMethod = getPreferenceValue('defaultStrategy', 'auto')
-}
+  localSettings.preferredMethod = getPreferenceValue("defaultStrategy", "auto");
+};
 
 /**
  * 处理前往完整设置 - Requirements 2.4
  */
 const handleGoToFullSettings = () => {
   // 导航到系统设置页面的数据采集配置区域
-  router.push('/settings?tab=data-collection')
-  
+  router.push("/settings?tab=data-collection");
+
   // 关闭面板
-  emit('close-panel')
-  emit('go-to-full-settings')
-}
+  emit("close-panel");
+  emit("go-to-full-settings");
+};
 
 // 组件挂载时加载设置
 onMounted(() => {
-  loadSettingsFromStorage()
-})
+  loadSettingsFromStorage();
+});
 
 // 监听 preferences 变化，同步更新本地状态
 watch(
   () => preferences,
   () => {
-    loadSettingsFromStorage()
+    loadSettingsFromStorage();
   },
-  { deep: true }
-)
+  { deep: true },
+);
 </script>
 
 <style scoped>

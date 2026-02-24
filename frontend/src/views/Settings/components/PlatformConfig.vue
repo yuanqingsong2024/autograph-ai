@@ -10,11 +10,7 @@
         </div>
       </div>
       <div class="config-header-actions">
-        <el-button
-          type="success"
-          :loading="saving"
-          @click="handleSave"
-        >
+        <el-button type="success" :loading="saving" @click="handleSave">
           <el-icon>
             <Check />
           </el-icon>
@@ -38,7 +34,9 @@
         <span class="summary-label">已启用</span>
       </div>
       <div class="summary-item">
-        <span class="summary-number">{{ Math.round((summary.enabled / summary.total) * 100) }}%</span>
+        <span class="summary-number"
+          >{{ Math.round((summary.enabled / summary.total) * 100) }}%</span
+        >
         <span class="summary-label">启用率</span>
       </div>
     </div>
@@ -1004,7 +1002,11 @@ onMounted(() => {
 :root[data-theme="dark"] .platform-summary-inline,
 .dark .platform-summary-inline,
 html.dark .platform-summary-inline {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(51, 65, 85, 0.9));
+  background: linear-gradient(
+    135deg,
+    rgba(30, 41, 59, 0.95),
+    rgba(51, 65, 85, 0.9)
+  );
   border-color: rgba(71, 85, 105, 0.5);
 }
 

@@ -8,11 +8,7 @@
             版本历史
           </h3>
           <div class="header-actions">
-            <el-button
-              size="small"
-              :loading="loading"
-              @click="refreshHistory"
-            >
+            <el-button size="small" :loading="loading" @click="refreshHistory">
               <el-icon><Refresh /></el-icon>
               刷新
             </el-button>
@@ -434,10 +430,43 @@ defineExpose({
 <style scoped lang="scss">
 .version-history {
   .history-card {
-    .card-header {
+    /* 统一卡片头部样式 */
+    .unified-card-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      padding: 16px 20px;
+      margin: -20px -20px 20px -20px;
+      background: white;
+      border-bottom: 1px solid var(--el-border-color-lighter);
+
+      &.gradient-cyan {
+        background: linear-gradient(
+          135deg,
+          rgba(64, 158, 255, 0.05) 0%,
+          rgba(64, 158, 255, 0.1) 100%
+        );
+      }
+
+      .header-title {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--el-text-color-primary);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+    }
+
+    .card-header {
+      display: none; /* Hide original card-header if it exists, use unified one */
 
       .title {
         display: flex;

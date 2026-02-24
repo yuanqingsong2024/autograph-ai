@@ -3,131 +3,135 @@
  * Implements Requirements 8.5: Animation respects user preferences
  */
 
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from "vue";
 
 export function useReducedMotion() {
-  const prefersReducedMotion = ref(false)
-  const userPreference = ref(null) // null = auto, true = enabled, false = disabled
-  let mediaQuery = null
+  const prefersReducedMotion = ref(false);
+  const userPreference = ref(null); // null = auto, true = enabled, false = disabled
+  let mediaQuery = null;
 
   // Check system preference
   const checkSystemPreference = () => {
-    if (typeof window === 'undefined') return false
-    
-    mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    return mediaQuery.matches
-  }
+    if (typeof window === "undefined") return false;
+
+    mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    return mediaQuery.matches;
+  };
 
   // Load user preference from localStorage
   const loadUserPreference = () => {
     try {
-      const stored = localStorage.getItem('reduce-motion-preference')
+      const stored = localStorage.getItem("reduce-motion-preference");
       if (stored !== null) {
-        userPreference.value = JSON.parse(stored)
+        userPreference.value = JSON.parse(stored);
       }
     } catch (error) {
-      console.error('Failed to load reduced motion preference:', error)
+      console.error("Failed to load reduced motion preference:", error);
     }
-  }
+  };
 
   // Save user preference to localStorage
   const saveUserPreference = (value) => {
     try {
       if (value === null) {
-        localStorage.removeItem('reduce-motion-preference')
+        localStorage.removeItem("reduce-motion-preference");
       } else {
-        localStorage.setItem('reduce-motion-preference', JSON.stringify(value))
+        localStorage.setItem("reduce-motion-preference", JSON.stringify(value));
       }
-      userPreference.value = value
+      userPreference.value = value;
     } catch (error) {
-      console.error('Failed to save reduced motion preference:', error)
+      console.error("Failed to save reduced motion preference:", error);
     }
-  }
+  };
 
   // Update the effective reduced motion state
   const updateReducedMotionState = () => {
     // If user has set a preference, use that
     if (userPreference.value !== null) {
-      prefersReducedMotion.value = userPreference.value
+      prefersReducedMotion.value = userPreference.value;
     } else {
       // Otherwise, use system preference
-      prefersReducedMotion.value = checkSystemPreference()
+      prefersReducedMotion.value = checkSystemPreference();
     }
 
     // Apply to document
-    applyReducedMotion(prefersReducedMotion.value)
-  }
+    applyReducedMotion(prefersReducedMotion.value);
+  };
 
   // Apply reduced motion class to document
   const applyReducedMotion = (enabled) => {
-    if (typeof document === 'undefined') return
+    if (typeof document === "undefined") return;
 
     if (enabled) {
-      document.documentElement.classList.add('reduce-motion')
+      document.documentElement.classList.add("reduce-motion");
     } else {
-      document.documentElement.classList.remove('reduce-motion')
+      document.documentElement.classList.remove("reduce-motion");
     }
-  }
+  };
 
   // Handle system preference changes
   const handleMediaQueryChange = (event) => {
     // Only update if user hasn't set a manual preference
     if (userPreference.value === null) {
-      prefersReducedMotion.value = event.matches
-      applyReducedMotion(event.matches)
+      prefersReducedMotion.value = event.matches;
+      applyReducedMotion(event.matches);
     }
-  }
+  };
 
   // Set reduced motion preference
   const setReducedMotion = (enabled) => {
-    saveUserPreference(enabled)
-    updateReducedMotionState()
-  }
+    saveUserPreference(enabled);
+    updateReducedMotionState();
+  };
 
   // Reset to system preference
   const resetToSystemPreference = () => {
-    saveUserPreference(null)
-    updateReducedMotionState()
-  }
+    saveUserPreference(null);
+    updateReducedMotionState();
+  };
 
   // Check if animations should be disabled
   const shouldDisableAnimations = () => {
-    return prefersReducedMotion.value
-  }
+    return prefersReducedMotion.value;
+  };
 
   // Get animation duration (returns minimal duration if reduced motion is enabled)
   const getAnimationDuration = (normalDuration = 300) => {
-    return prefersReducedMotion.value ? 1 : normalDuration
-  }
+    return prefersReducedMotion.value ? 1 : normalDuration;
+  };
 
   // Get transition style with reduced motion support
-  const getTransitionStyle = (property = 'all', duration = 300, easing = 'ease') => {
-    const actualDuration = getAnimationDuration(duration)
-    return `${property} ${actualDuration}ms ${easing}`
-  }
+  const getTransitionStyle = (
+    property = "all",
+    duration = 300,
+    easing = "ease",
+  ) => {
+    const actualDuration = getAnimationDuration(duration);
+    return `${property} ${actualDuration}ms ${easing}`;
+  };
 
   // Initialize
   onMounted(() => {
-    loadUserPreference()
-    updateReducedMotionState()
+    loadUserPreference();
+    updateReducedMotionState();
 
     // Listen for system preference changes
     if (mediaQuery) {
-      mediaQuery.addEventListener('change', handleMediaQueryChange)
+      mediaQuery.addEventListener("change", handleMediaQueryChange);
     }
-  })
+  });
 
   // Cleanup
   onUnmounted(() => {
     if (mediaQuery) {
-      mediaQuery.removeEventListener('change', handleMediaQueryChange)
+      mediaQuery.removeEventListener("change", handleMediaQueryChange);
     }
-  })
+  });
 
   // Watch for user preference changes
   watch(userPreference, () => {
-    updateReducedMotionState()
-  })
+    updateReducedMotionState();
+  });
 
   return {
     prefersReducedMotion,
@@ -136,16 +140,16 @@ export function useReducedMotion() {
     resetToSystemPreference,
     shouldDisableAnimations,
     getAnimationDuration,
-    getTransitionStyle
-  }
+    getTransitionStyle,
+  };
 }
 
 // Singleton instance for global access
-let globalReducedMotionInstance = null
+let globalReducedMotionInstance = null;
 
 export function useGlobalReducedMotion() {
   if (!globalReducedMotionInstance) {
-    globalReducedMotionInstance = useReducedMotion()
+    globalReducedMotionInstance = useReducedMotion();
   }
-  return globalReducedMotionInstance
+  return globalReducedMotionInstance;
 }

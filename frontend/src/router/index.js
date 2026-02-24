@@ -10,15 +10,12 @@ const ContentLibrary = () => import("@/views/ContentLibrary/index.vue");
 const Settings = () => import("@/views/Settings/index.vue");
 const Messages = () => import("@/views/Messages.vue");
 const UserProfile = () => import("@/views/UserProfile/index.vue");
-const FileUploadTest = () => import("@/views/FileUploadTest.vue");
+
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
 const AuthSuccess = () => import("@/views/AuthSuccess.vue");
 
-// 独立页面组件（提供完整功能，可直接访问）
-const DataCollection = () => import("@/views/DataCollection/index.vue");
-const AIGeneration = () => import("@/views/AIGeneration/index.vue");
-const Publishing = () => import("@/views/Publishing/index.vue");
+// 独立页面组件已整合到创作中心，这些路由现在作为重定向存在
 
 const routes = [
   {
@@ -42,6 +39,16 @@ const routes = [
     },
   },
   {
+    path: "/loading",
+    name: "Loading",
+    component: () => import("@/views/LoadingPage.vue"),
+    meta: {
+      title: "系统加载中",
+      requiresAuth: false,
+      hideInMenu: true,
+    },
+  },
+  {
     path: "/",
     component: Layout,
     redirect: "/dashboard",
@@ -59,6 +66,7 @@ const routes = [
           affix: true,
         },
       },
+
       // 创作中心 - 合并数据采集、AI生成、内容发布
       {
         path: "creation-center",
@@ -83,31 +91,40 @@ const routes = [
       {
         path: "data-collection",
         name: "DataCollection",
-        component: DataCollection,
+        redirect: (to) => ({
+          path: "creation-center",
+          query: { tab: "collection", ...to.query },
+        }),
         meta: {
           title: "数据采集",
           icon: "Collection",
-          hideInMenu: true, // 在菜单中隐藏，创作中心作为主入口
+          hideInMenu: true,
         },
       },
       {
         path: "ai-generation",
         name: "AIGeneration",
-        component: AIGeneration,
+        redirect: (to) => ({
+          path: "creation-center",
+          query: { tab: "generation", ...to.query },
+        }),
         meta: {
           title: "AI生成",
           icon: "MagicStick",
-          hideInMenu: true, // 在菜单中隐藏，创作中心作为主入口
+          hideInMenu: true,
         },
       },
       {
         path: "publishing",
         name: "Publishing",
-        component: Publishing,
+        redirect: (to) => ({
+          path: "creation-center",
+          query: { tab: "publishing", ...to.query },
+        }),
         meta: {
           title: "内容发布",
           icon: "Promotion",
-          hideInMenu: true, // 在菜单中隐藏，创作中心作为主入口
+          hideInMenu: true,
         },
       },
       {
@@ -135,16 +152,6 @@ const routes = [
         meta: {
           title: "个人资料",
           icon: "User",
-        },
-      },
-      {
-        path: "file-upload-test",
-        name: "FileUploadTest",
-        component: FileUploadTest,
-        meta: {
-          title: "文件上传测试",
-          icon: "Upload",
-          hideInMenu: true,
         },
       },
     ],

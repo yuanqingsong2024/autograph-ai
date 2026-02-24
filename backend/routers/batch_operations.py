@@ -9,6 +9,12 @@ from typing import List, Dict, Any, Optional
 from enum import Enum
 import logging
 from datetime import datetime
+from sqlalchemy import select, delete
+from sqlalchemy.orm import Session
+
+from backend.core.database import (
+    get_db, CollectedData, GeneratedContent, PublishRecord
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,11 +78,59 @@ class BatchOperationResponse(BaseModel):
     timestamp: datetime = Field(default_factory=datetime.now)
 
 
+# ==================== 内容类型到数据库模型的映射 ====================
+
+def get_model_for_content_type(content_type: ContentType):
+    """根据内容类型获取对应的数据库模型"""
+    model_map = {
+        ContentType.DATA_COLLECTION: CollectedData,
+        ContentType.AI_GENERATION: GeneratedContent,
+        ContentType.PUBLISHING: PublishRecord,
+    }
+    return model_map.get(content_type)
+
+
 # ==================== 辅助函数 ====================
+
+def validate_ids_sync(db: Session, ids: List[int], content_type: ContentType) -> Dict[str, Any]:
+    """
+    验证ID列表的有效性（同步版本）
+    
+    Args:
+        db: 数据库会话
+        ids: ID列表
+        content_type: 内容类型
+        
+    Returns:
+        验证结果
+    """
+    model = get_model_for_content_type(content_type)
+    if not model:
+        return {
+            "valid_ids": [],
+            "invalid_ids": ids,
+            "valid_count": 0,
+            "invalid_count": len(ids)
+        }
+    
+    # 查询数据库中存在的ID
+    existing_ids = db.query(model.id).filter(model.id.in_(ids)).all()
+    existing_id_set = {row[0] for row in existing_ids}
+    
+    valid_ids = [id for id in ids if id in existing_id_set]
+    invalid_ids = [id for id in ids if id not in existing_id_set]
+    
+    return {
+        "valid_ids": valid_ids,
+        "invalid_ids": invalid_ids,
+        "valid_count": len(valid_ids),
+        "invalid_count": len(invalid_ids)
+    }
+
 
 async def validate_ids(ids: List[int], content_type: ContentType) -> Dict[str, Any]:
     """
-    验证ID列表的有效性
+    验证ID列表的有效性（异步包装）
     
     Args:
         ids: ID列表
@@ -85,16 +139,13 @@ async def validate_ids(ids: List[int], content_type: ContentType) -> Dict[str, A
     Returns:
         验证结果
     """
-    # TODO: 实际实现中应该查询数据库验证ID是否存在
-    valid_ids = ids  # 简化实现,假设所有ID都有效
-    invalid_ids = []
-    
-    return {
-        "valid_ids": valid_ids,
-        "invalid_ids": invalid_ids,
-        "valid_count": len(valid_ids),
-        "invalid_count": len(invalid_ids)
-    }
+    # 使用同步方式获取数据库会话
+    db_gen = get_db()
+    db = next(db_gen)
+    try:
+        return validate_ids_sync(db, ids, content_type)
+    finally:
+        db.close()
 
 
 async def delete_items_by_type(ids: List[int], content_type: ContentType, force: bool = False) -> BatchOperationResult:
@@ -109,23 +160,60 @@ async def delete_items_by_type(ids: List[int], content_type: ContentType, force:
     Returns:
         操作结果
     """
+    model = get_model_for_content_type(content_type)
+    if not model:
+        return BatchOperationResult(
+            success_count=0,
+            failed_count=len(ids),
+            total_count=len(ids),
+            errors=[{"error": f"不支持的内容类型: {content_type}"}]
+        )
+    
     success_count = 0
     failed_count = 0
     errors = []
     
-    for item_id in ids:
-        try:
-            # TODO: 根据content_type调用相应的删除逻辑
-            # 这里是模拟实现
-            logger.info(f"删除 {content_type} 项目: {item_id}")
-            success_count += 1
-        except Exception as e:
-            failed_count += 1
-            errors.append({
-                "id": item_id,
-                "error": str(e)
-            })
-            logger.error(f"删除项目 {item_id} 失败: {str(e)}")
+    # 使用同步方式获取数据库会话
+    db_gen = get_db()
+    db = next(db_gen)
+    
+    try:
+        for item_id in ids:
+            try:
+                # 查找并删除记录
+                item = db.query(model).filter(model.id == item_id).first()
+                if item:
+                    db.delete(item)
+                    success_count += 1
+                    logger.info(f"删除 {content_type} 项目: {item_id}")
+                else:
+                    failed_count += 1
+                    errors.append({
+                        "id": item_id,
+                        "error": "记录不存在"
+                    })
+            except Exception as e:
+                failed_count += 1
+                errors.append({
+                    "id": item_id,
+                    "error": str(e)
+                })
+                logger.error(f"删除项目 {item_id} 失败: {str(e)}")
+        
+        # 提交事务
+        db.commit()
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"批量删除事务失败: {str(e)}")
+        return BatchOperationResult(
+            success_count=0,
+            failed_count=len(ids),
+            total_count=len(ids),
+            errors=[{"error": f"事务失败: {str(e)}"}]
+        )
+    finally:
+        db.close()
     
     return BatchOperationResult(
         success_count=success_count,
@@ -140,7 +228,7 @@ async def publish_items(ids: List[int], platforms: List[str], options: Dict[str,
     批量发布项目
     
     Args:
-        ids: 内容ID列表
+        ids: 内容ID列表（GeneratedContent 的 ID）
         platforms: 平台列表
         options: 发布选项
         
@@ -151,19 +239,64 @@ async def publish_items(ids: List[int], platforms: List[str], options: Dict[str,
     failed_count = 0
     errors = []
     
-    for item_id in ids:
-        try:
-            # TODO: 实际发布逻辑
-            logger.info(f"发布内容 {item_id} 到平台: {platforms}")
-            success_count += 1
-        except Exception as e:
-            failed_count += 1
-            errors.append({
-                "id": item_id,
-                "error": str(e),
-                "platforms": platforms
-            })
-            logger.error(f"发布内容 {item_id} 失败: {str(e)}")
+    # 使用同步方式获取数据库会话
+    db_gen = get_db()
+    db = next(db_gen)
+    
+    try:
+        for item_id in ids:
+            try:
+                # 检查内容是否存在
+                content = db.query(GeneratedContent).filter(GeneratedContent.id == item_id).first()
+                if not content:
+                    failed_count += 1
+                    errors.append({
+                        "id": item_id,
+                        "error": "内容不存在",
+                        "platforms": platforms
+                    })
+                    continue
+                
+                # 为每个平台创建发布记录
+                for platform in platforms:
+                    publish_record = PublishRecord(
+                        user_id=content.user_id,
+                        content_id=item_id,
+                        platform=platform,
+                        status="pending",
+                        created_at=datetime.now()
+                    )
+                    db.add(publish_record)
+                
+                # 更新内容状态为已发布
+                content.status = "published"
+                
+                success_count += 1
+                logger.info(f"发布内容 {item_id} 到平台: {platforms}")
+                
+            except Exception as e:
+                failed_count += 1
+                errors.append({
+                    "id": item_id,
+                    "error": str(e),
+                    "platforms": platforms
+                })
+                logger.error(f"发布内容 {item_id} 失败: {str(e)}")
+        
+        # 提交事务
+        db.commit()
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"批量发布事务失败: {str(e)}")
+        return BatchOperationResult(
+            success_count=0,
+            failed_count=len(ids),
+            total_count=len(ids),
+            errors=[{"error": f"事务失败: {str(e)}"}]
+        )
+    finally:
+        db.close()
     
     return BatchOperationResult(
         success_count=success_count,
@@ -189,22 +322,79 @@ async def update_items(ids: List[int], content_type: ContentType, updates: Dict[
     Returns:
         操作结果
     """
+    model = get_model_for_content_type(content_type)
+    if not model:
+        return BatchOperationResult(
+            success_count=0,
+            failed_count=len(ids),
+            total_count=len(ids),
+            errors=[{"error": f"不支持的内容类型: {content_type}"}]
+        )
+    
+    # 定义允许更新的字段（安全白名单）
+    allowed_fields = {
+        ContentType.DATA_COLLECTION: ['title', 'content', 'keywords', 'status'],
+        ContentType.AI_GENERATION: ['title', 'content', 'summary', 'tags', 'status', 'style'],
+        ContentType.PUBLISHING: ['status', 'platform', 'error_message'],
+    }
+    
+    allowed = allowed_fields.get(content_type, [])
+    safe_updates = {k: v for k, v in updates.items() if k in allowed}
+    
+    if not safe_updates:
+        return BatchOperationResult(
+            success_count=0,
+            failed_count=len(ids),
+            total_count=len(ids),
+            errors=[{"error": "没有有效的更新字段"}]
+        )
+    
     success_count = 0
     failed_count = 0
     errors = []
     
-    for item_id in ids:
-        try:
-            # TODO: 根据content_type调用相应的更新逻辑
-            logger.info(f"更新 {content_type} 项目 {item_id}: {updates}")
-            success_count += 1
-        except Exception as e:
-            failed_count += 1
-            errors.append({
-                "id": item_id,
-                "error": str(e)
-            })
-            logger.error(f"更新项目 {item_id} 失败: {str(e)}")
+    # 使用同步方式获取数据库会话
+    db_gen = get_db()
+    db = next(db_gen)
+    
+    try:
+        for item_id in ids:
+            try:
+                item = db.query(model).filter(model.id == item_id).first()
+                if item:
+                    for key, value in safe_updates.items():
+                        if hasattr(item, key):
+                            setattr(item, key, value)
+                    success_count += 1
+                    logger.info(f"更新 {content_type} 项目 {item_id}: {safe_updates}")
+                else:
+                    failed_count += 1
+                    errors.append({
+                        "id": item_id,
+                        "error": "记录不存在"
+                    })
+            except Exception as e:
+                failed_count += 1
+                errors.append({
+                    "id": item_id,
+                    "error": str(e)
+                })
+                logger.error(f"更新项目 {item_id} 失败: {str(e)}")
+        
+        # 提交事务
+        db.commit()
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"批量更新事务失败: {str(e)}")
+        return BatchOperationResult(
+            success_count=0,
+            failed_count=len(ids),
+            total_count=len(ids),
+            errors=[{"error": f"事务失败: {str(e)}"}]
+        )
+    finally:
+        db.close()
     
     return BatchOperationResult(
         success_count=success_count,

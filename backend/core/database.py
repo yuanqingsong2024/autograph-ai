@@ -52,9 +52,9 @@ async_engine = create_async_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=async_engine, class_=AsyncSession)
 
-# Redis配置（支持用户指定的变量名与默认值）
-# 启用开关：优先 REDIS_ENABLE，其次 REDIS_ENABLED，默认启用
-REDIS_ENABLED = os.getenv('REDIS_ENABLE', os.getenv('REDIS_ENABLED', 'true')).lower() == 'true'
+# Redis配置（已禁用 - 直接从数据库查询）
+# 强制禁用 Redis 缓存，避免连接错误
+REDIS_ENABLED = False  # 原配置: os.getenv('REDIS_ENABLE', os.getenv('REDIS_ENABLED', 'true')).lower() == 'true'
 # 主机与端口
 REDIS_HOST = os.getenv('REDIS_HOST', '101.43.140.188')
 REDIS_PORT = int(os.getenv('REDIS_PORT', '6379'))
@@ -223,42 +223,7 @@ class UserConfig(Base):
     # 关系
     user = relationship("User", back_populates="user_configs")
 
-# 数据库依赖
-def get_db():
-    """获取数据库会话"""
-    from sqlalchemy.ext.asyncio import AsyncSession
-    from sqlalchemy.ext.asyncio import create_async_engine
-    from sqlalchemy.orm import sessionmaker
-    
-    # 获取异步数据库URL
-    async_database_url = os.getenv('DATABASE_URL', 'postgresql://postgres:enNf57zrsrik@101.43.140.188:5432/autograph').replace('postgresql://', 'postgresql+asyncpg://')
-    
-    # 创建异步引擎
-    async_engine = create_async_engine(
-        async_database_url,
-        echo=False,
-        pool_size=10,
-        max_overflow=20,
-        pool_pre_ping=True,
-        pool_recycle=3600
-    )
-    
-    # 创建异步会话
-    AsyncSessionLocal = sessionmaker(
-        class_=AsyncSession,
-        autocommit=False,
-        autoflush=False,
-        bind=async_engine
-    )
-    
-    async def get_async_db():
-        async with AsyncSessionLocal() as db:
-            try:
-                yield db
-            finally:
-                await db.close()
-    
-    return get_async_db()
+# 注意: get_db() 和 get_async_db() 已在第92-106行定义，此处不再重复
 
 @contextmanager
 def get_db_session():

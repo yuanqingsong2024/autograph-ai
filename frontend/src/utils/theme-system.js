@@ -437,30 +437,34 @@ export class ThemeSystemManager {
     root.style.setProperty("--theme-name", theme.name);
   }
 
-  // 更新body类名
+  // 更新body和html类名
   updateBodyClasses(themeName) {
     const body = document.body;
+    const html = document.documentElement;
+    const elements = [body, html];
 
-    // 移除之前的主题类
-    Object.values(THEME_TYPES).forEach((theme) => {
-      body.classList.remove(`theme-${theme}`);
+    elements.forEach((el) => {
+      // 移除之前的主题类
+      Object.values(THEME_TYPES).forEach((theme) => {
+        el.classList.remove(`theme-${theme}`);
+      });
+
+      // 添加当前主题类
+      el.classList.add(`theme-${themeName}`);
+
+      // 添加或移除 dark 类
+      if (themeName === THEME_TYPES.DARK) {
+        el.classList.add("dark");
+      } else {
+        el.classList.remove("dark");
+      }
+
+      // 添加过渡类
+      el.classList.add("theme-transitioning");
     });
 
-    // 添加当前主题类
-    body.classList.add(`theme-${themeName}`);
-
-    // 添加或移除 dark 类
-    if (themeName === THEME_TYPES.DARK) {
-      body.classList.add("dark");
-    } else {
-      body.classList.remove("dark");
-    }
-
-    // 添加过渡类
-    body.classList.add("theme-transitioning");
-
     setTimeout(() => {
-      body.classList.remove("theme-transitioning");
+      elements.forEach((el) => el.classList.remove("theme-transitioning"));
     }, this.transitionDuration);
   }
 

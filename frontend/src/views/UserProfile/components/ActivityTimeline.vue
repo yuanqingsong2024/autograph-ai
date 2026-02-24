@@ -1,45 +1,75 @@
 <template>
   <section class="activity-timeline" role="region" aria-label="活动时间线">
-    <div v-if="loading" class="timeline-loading" role="status" aria-label="正在加载活动记录">
+    <div
+      v-if="loading"
+      class="timeline-loading"
+      role="status"
+      aria-label="正在加载活动记录"
+    >
       <!-- Skeleton with correct dimensions to prevent layout shift -->
-      <div v-for="i in 5" :key="i" class="timeline-skeleton-item" style="min-height: 100px; margin-bottom: 24px;">
-        <div class="skeleton-marker" style="width: 40px; height: 40px; border-radius: 50%;"></div>
-        <div class="skeleton-content" style="flex: 1;">
-          <div class="skeleton-line" style="width: 60%; height: 16px; margin-bottom: 8px;"></div>
-          <div class="skeleton-line" style="width: 40%; height: 14px; margin-bottom: 8px;"></div>
-          <div class="skeleton-line" style="width: 80%; height: 14px;"></div>
+      <div
+        v-for="i in 5"
+        :key="i"
+        class="timeline-skeleton-item"
+        style="min-height: 100px; margin-bottom: 24px"
+      >
+        <div
+          class="skeleton-marker"
+          style="width: 40px; height: 40px; border-radius: 50%"
+        ></div>
+        <div class="skeleton-content" style="flex: 1">
+          <div
+            class="skeleton-line"
+            style="width: 60%; height: 16px; margin-bottom: 8px"
+          ></div>
+          <div
+            class="skeleton-line"
+            style="width: 40%; height: 14px; margin-bottom: 8px"
+          ></div>
+          <div class="skeleton-line" style="width: 80%; height: 14px"></div>
         </div>
       </div>
     </div>
-    
-    <div v-else-if="activities.length === 0" class="empty-state" v-memo="[activities.length]" role="status" aria-label="暂无活动记录">
+
+    <div
+      v-else-if="activities.length === 0"
+      v-memo="[activities.length]"
+      class="empty-state"
+      role="status"
+      aria-label="暂无活动记录"
+    >
       <i class="el-icon-document-copy empty-icon" aria-hidden="true"></i>
       <p class="empty-text">暂无活动记录</p>
     </div>
-    
+
     <!-- Use virtual scrolling for long lists (>20 items) -->
     <div v-else-if="sortedActivities.length > 20" class="timeline-list-virtual">
       <div v-bind="containerProps" class="virtual-container">
         <div v-bind="wrapperProps" class="virtual-wrapper">
-          <div 
-            v-for="{ data: activity, index } in virtualList" 
+          <div
+            v-for="{ data: activity, index } in virtualList"
             :key="activity.id"
+            v-memo="[activity.id, activity.timestamp]"
             class="timeline-item"
             :class="`activity-${activity.type}`"
             @click="handleActivityClick(activity)"
-            v-memo="[activity.id, activity.timestamp]"
           >
             <div class="timeline-marker">
-              <div class="marker-icon" :style="{ background: getActivityColor(activity.type) }">
+              <div
+                class="marker-icon"
+                :style="{ background: getActivityColor(activity.type) }"
+              >
                 <i :class="getActivityIcon(activity.type)"></i>
               </div>
               <div class="marker-line"></div>
             </div>
-            
+
             <div class="timeline-content">
               <div class="activity-header">
                 <h4 class="activity-title">{{ activity.title }}</h4>
-                <span class="activity-time">{{ formatTime(activity.timestamp) }}</span>
+                <span class="activity-time">{{
+                  formatTime(activity.timestamp)
+                }}</span>
               </div>
               <p class="activity-description">{{ activity.description }}</p>
             </div>
@@ -47,46 +77,51 @@
         </div>
       </div>
     </div>
-    
+
     <!-- Regular rendering for short lists -->
     <ol v-else class="timeline-list" role="list" aria-label="活动列表">
-      <li 
-        v-for="(activity, index) in sortedActivities" 
+      <li
+        v-for="(activity, index) in sortedActivities"
         :key="activity.id"
+        v-memo="[activity.id, activity.timestamp]"
         class="timeline-item timeline-item-enter"
         :class="`activity-${activity.type}`"
         :style="{ animationDelay: `${index * 80}ms` }"
-        @click="handleActivityClick(activity)"
-        @keydown.enter="handleActivityClick(activity)"
-        @keydown.space.prevent="handleActivityClick(activity)"
-        v-memo="[activity.id, activity.timestamp]"
         role="listitem"
         tabindex="0"
         :aria-label="`${activity.title}, ${formatTime(activity.timestamp)}`"
+        @click="handleActivityClick(activity)"
+        @keydown.enter="handleActivityClick(activity)"
+        @keydown.space.prevent="handleActivityClick(activity)"
       >
         <div class="timeline-marker" aria-hidden="true">
-          <div class="marker-icon" :style="{ background: getActivityColor(activity.type) }">
+          <div
+            class="marker-icon"
+            :style="{ background: getActivityColor(activity.type) }"
+          >
             <i :class="getActivityIcon(activity.type)"></i>
           </div>
           <div class="marker-line"></div>
         </div>
-        
+
         <div class="timeline-content">
           <div class="activity-header">
             <h4 class="activity-title">{{ activity.title }}</h4>
-            <time class="activity-time" :datetime="activity.timestamp">{{ formatTime(activity.timestamp) }}</time>
+            <time class="activity-time" :datetime="activity.timestamp">{{
+              formatTime(activity.timestamp)
+            }}</time>
           </div>
           <p class="activity-description">{{ activity.description }}</p>
         </div>
       </li>
     </ol>
-    
-    <div v-if="hasMore && !loading" class="load-more" v-memo="[hasMore, loading]">
-      <el-button 
-        @click="$emit('load-more')" 
-        text
-        aria-label="加载更多活动记录"
-      >
+
+    <div
+      v-if="hasMore && !loading"
+      v-memo="[hasMore, loading]"
+      class="load-more"
+    >
+      <el-button text aria-label="加载更多活动记录" @click="$emit('load-more')">
         加载更多
       </el-button>
     </div>
@@ -94,97 +129,97 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useVirtualScroll } from '@/composables/useVirtualScroll'
+import { computed } from "vue";
+import { useVirtualScroll } from "@/composables/useVirtualScroll";
 
 const props = defineProps({
   activities: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   loading: {
     type: Boolean,
-    default: false
+    default: false,
   },
   hasMore: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
-const emit = defineEmits(['activity-click', 'load-more'])
+const emit = defineEmits(["activity-click", "load-more"]);
 
 // Sort activities in reverse chronological order (newest first)
 const sortedActivities = computed(() => {
   return [...props.activities].sort((a, b) => {
-    const timeA = new Date(a.timestamp).getTime()
-    const timeB = new Date(b.timestamp).getTime()
-    
+    const timeA = new Date(a.timestamp).getTime();
+    const timeB = new Date(b.timestamp).getTime();
+
     // Primary sort: by timestamp (newest first)
     if (timeB !== timeA) {
-      return timeB - timeA
+      return timeB - timeA;
     }
-    
+
     // Secondary sort: by ID for stable sorting when timestamps are equal
-    return a.id < b.id ? -1 : 1
-  })
-})
+    return a.id < b.id ? -1 : 1;
+  });
+});
 
 // Virtual scrolling for long lists
 const { virtualList, containerProps, wrapperProps } = useVirtualScroll(
   sortedActivities,
   {
     itemHeight: 100, // Approximate height of each timeline item
-    overscan: 5 // Render 5 extra items above and below viewport
-  }
-)
+    overscan: 5, // Render 5 extra items above and below viewport
+  },
+);
 
 const getActivityIcon = (type) => {
   const icons = {
-    create: 'el-icon-document-add',
-    publish: 'el-icon-upload',
-    collect: 'el-icon-download',
-    update: 'el-icon-edit',
-    delete: 'el-icon-delete',
-    login: 'el-icon-user'
-  }
-  return icons[type] || 'el-icon-info'
-}
+    create: "el-icon-document-add",
+    publish: "el-icon-upload",
+    collect: "el-icon-download",
+    update: "el-icon-edit",
+    delete: "el-icon-delete",
+    login: "el-icon-user",
+  };
+  return icons[type] || "el-icon-info";
+};
 
 const getActivityColor = (type) => {
   const colors = {
-    create: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    publish: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
-    collect: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-    update: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-    delete: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-    login: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)'
-  }
-  return colors[type] || 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)'
-}
+    create: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+    publish: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)",
+    collect: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
+    update: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+    delete: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+    login: "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)",
+  };
+  return colors[type] || "linear-gradient(135deg, #6b7280 0%, #4b5563 100%)";
+};
 
 const formatTime = (timestamp) => {
-  if (!timestamp) return ''
-  
-  const now = new Date()
-  const time = new Date(timestamp)
-  const diff = now - time
-  
-  const minutes = Math.floor(diff / 60000)
-  const hours = Math.floor(diff / 3600000)
-  const days = Math.floor(diff / 86400000)
-  
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes}分钟前`
-  if (hours < 24) return `${hours}小时前`
-  if (days < 7) return `${days}天前`
-  
-  return time.toLocaleDateString('zh-CN')
-}
+  if (!timestamp) return "";
+
+  const now = new Date();
+  const time = new Date(timestamp);
+  const diff = now - time;
+
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return `${minutes}分钟前`;
+  if (hours < 24) return `${hours}小时前`;
+  if (days < 7) return `${days}天前`;
+
+  return time.toLocaleDateString("zh-CN");
+};
 
 const handleActivityClick = (activity) => {
-  emit('activity-click', activity)
-}
+  emit("activity-click", activity);
+};
 </script>
 
 <style scoped>
@@ -366,13 +401,13 @@ const handleActivityClick = (activity) => {
   .activity-timeline {
     padding: var(--spacing-4, 16px);
   }
-  
+
   .marker-icon {
     width: 32px;
     height: 32px;
     font-size: 16px;
   }
-  
+
   .marker-line {
     top: 32px;
   }

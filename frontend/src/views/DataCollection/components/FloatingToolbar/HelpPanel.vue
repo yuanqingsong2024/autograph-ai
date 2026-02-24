@@ -55,13 +55,15 @@
           <div class="faq-item">
             <div class="faq-question">Q: 采集失败怎么办？</div>
             <div class="faq-answer">
-              A: 请检查网络连接，确认API配置正确。可能是目标平台限制，建议稍后重试。
+              A:
+              请检查网络连接，确认API配置正确。可能是目标平台限制，建议稍后重试。
             </div>
           </div>
           <div class="faq-item">
             <div class="faq-question">Q: 采集的数据保存在哪里？</div>
             <div class="faq-answer">
-              A: 采集的数据会保存到内容库中，您可以在"内容库"页面查看、编辑和管理所有采集的内容。
+              A:
+              采集的数据会保存到内容库中，您可以在"内容库"页面查看、编辑和管理所有采集的内容。
             </div>
           </div>
           <div class="faq-item">
@@ -87,30 +89,30 @@
 <script setup>
 /**
  * HelpPanel - 帮助文档面板组件
- * 
+ *
  * 数据采集页面浮动工具栏的帮助文档面板
  */
 
-import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref } from "vue";
+import { ElMessage } from "element-plus";
 import {
   Document,
   TrendCharts,
   QuestionFilled,
-  ChatDotRound
-} from '@element-plus/icons-vue'
+  ChatDotRound,
+} from "@element-plus/icons-vue";
 
-const emit = defineEmits(['close-panel'])
+const emit = defineEmits(["close-panel"]);
 
 // 当前展开的折叠面板
-const activeNames = ref(['usage-guide'])
+const activeNames = ref(["usage-guide"]);
 
 /**
  * 处理问题反馈点击
  */
 const handleFeedback = () => {
-  ElMessage.info('反馈功能开发中，敬请期待')
-}
+  ElMessage.info("反馈功能开发中，敬请期待");
+};
 </script>
 
 <style scoped>

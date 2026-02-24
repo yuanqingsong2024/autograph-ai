@@ -1,14 +1,14 @@
 /**
  * useOfflineErrorHandling - 离线错误处理组合式函数
- * 
+ *
  * 集成离线处理和错误处理，提供统一的网络错误和离线状态管理
- * 
+ *
  * Validates: Requirements 7.2
  */
 
-import { computed, onMounted, onUnmounted } from 'vue'
-import { useOfflineHandler } from '@/utils/offline-handler'
-import { dataCollectionErrorHandler } from '@/utils/data-collection-error-handler'
+import { computed, onMounted, onUnmounted } from "vue";
+import { useOfflineHandler } from "@/utils/offline-handler";
+import { dataCollectionErrorHandler } from "@/utils/data-collection-error-handler";
 
 /**
  * 离线错误处理组合式函数
@@ -24,34 +24,34 @@ export function useOfflineErrorHandling() {
     hasQueuedOperations,
     offlineStats,
     on,
-    off
-  } = useOfflineHandler()
+    off,
+  } = useOfflineHandler();
 
   // 计算属性
   const systemStatus = computed(() => {
     if (isOffline.value) {
       return {
-        status: 'offline',
-        message: '网络离线',
-        severity: 'high',
-        icon: '⚠️'
-      }
+        status: "offline",
+        message: "网络离线",
+        severity: "high",
+        icon: "⚠️",
+      };
     }
     if (hasQueuedOperations.value) {
       return {
-        status: 'syncing',
+        status: "syncing",
         message: `正在同步 ${queueSize.value} 个操作`,
-        severity: 'medium',
-        icon: '🔄'
-      }
+        severity: "medium",
+        icon: "🔄",
+      };
     }
     return {
-      status: 'online',
-      message: '网络正常',
-      severity: 'low',
-      icon: '✓'
-    }
-  })
+      status: "online",
+      message: "网络正常",
+      severity: "low",
+      icon: "✓",
+    };
+  });
 
   /**
    * 处理API错误，考虑离线状态
@@ -61,23 +61,23 @@ export function useOfflineErrorHandling() {
    */
   const handleApiErrorWithOfflineSupport = (error, options = {}) => {
     const {
-      context = '操作',
+      context = "操作",
       showNotification = true,
       queueIfOffline = true,
-      onRetry = null
-    } = options
+      onRetry = null,
+    } = options;
 
     // 如果离线且允许队列化，则将操作加入队列
     if (isOffline.value && queueIfOffline && options.operation) {
-      const { offlineHandler } = require('@/utils/offline-handler')
-      const operationId = offlineHandler.queueOperation(options.operation)
-      
+      const { offlineHandler } = require("@/utils/offline-handler");
+      const operationId = offlineHandler.queueOperation(options.operation);
+
       if (operationId) {
         return {
           queued: true,
           operationId,
-          message: '网络离线，操作已加入队列'
-        }
+          message: "网络离线，操作已加入队列",
+        };
       }
     }
 
@@ -85,9 +85,9 @@ export function useOfflineErrorHandling() {
     return dataCollectionErrorHandler.handleError(error, {
       context,
       showNotification,
-      onRetry
-    })
-  }
+      onRetry,
+    });
+  };
 
   /**
    * 检查网络连接并返回状态
@@ -100,9 +100,9 @@ export function useOfflineErrorHandling() {
       offlineDuration: offlineDuration.value,
       queueSize: queueSize.value,
       hasQueuedOperations: hasQueuedOperations.value,
-      systemStatus: systemStatus.value
-    }
-  }
+      systemStatus: systemStatus.value,
+    };
+  };
 
   /**
    * 获取离线统计信息
@@ -112,42 +112,42 @@ export function useOfflineErrorHandling() {
     return {
       ...offlineStats.value,
       errorLog: dataCollectionErrorHandler.getErrorLog(),
-      errorStats: dataCollectionErrorHandler.getErrorStats()
-    }
-  }
+      errorStats: dataCollectionErrorHandler.getErrorStats(),
+    };
+  };
 
   /**
    * 初始化离线事件监听
    */
   const initializeOfflineListeners = () => {
     // 监听离线事件
-    on('offline', (data) => {
-      console.log('[Offline] Network disconnected', data)
-    })
+    on("offline", (data) => {
+      console.log("[Offline] Network disconnected", data);
+    });
 
     // 监听在线事件
-    on('online', (data) => {
-      console.log('[Online] Network restored', data)
-    })
-  }
+    on("online", (data) => {
+      console.log("[Online] Network restored", data);
+    });
+  };
 
   /**
    * 清理离线事件监听
    */
   const cleanupOfflineListeners = () => {
     // 清理监听器
-    off('offline', null)
-    off('online', null)
-  }
+    off("offline", null);
+    off("online", null);
+  };
 
   // 生命周期钩子
   onMounted(() => {
-    initializeOfflineListeners()
-  })
+    initializeOfflineListeners();
+  });
 
   onUnmounted(() => {
-    cleanupOfflineListeners()
-  })
+    cleanupOfflineListeners();
+  });
 
   return {
     // 状态
@@ -165,8 +165,8 @@ export function useOfflineErrorHandling() {
     checkNetworkStatus,
     getOfflineStats,
     initializeOfflineListeners,
-    cleanupOfflineListeners
-  }
+    cleanupOfflineListeners,
+  };
 }
 
-export default useOfflineErrorHandling
+export default useOfflineErrorHandling;

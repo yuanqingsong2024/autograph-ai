@@ -8,8 +8,13 @@
       @row-contextmenu="handleRowContextMenu"
     >
       <el-table-column type="selection" width="50" />
-      
-      <el-table-column prop="title" label="标题" min-width="200" sortable="custom">
+
+      <el-table-column
+        prop="title"
+        label="标题"
+        min-width="200"
+        sortable="custom"
+      >
         <template #default="{ row }">
           <div class="title-cell" @click="handleItemClick(row)">
             <span class="title-text">{{ row.title }}</span>
@@ -27,17 +32,22 @@
 
       <el-table-column prop="platform" label="平台" width="100">
         <template #default="{ row }">
-          {{ getPlatformLabel(row.platform) || '-' }}
+          {{ getPlatformLabel(row.platform) || "-" }}
         </template>
       </el-table-column>
 
       <el-table-column prop="source" label="来源" width="120">
         <template #default="{ row }">
-          {{ row.source || '-' }}
+          {{ row.source || "-" }}
         </template>
       </el-table-column>
 
-      <el-table-column prop="createdAt" label="创建时间" width="160" sortable="custom">
+      <el-table-column
+        prop="createdAt"
+        label="创建时间"
+        width="160"
+        sortable="custom"
+      >
         <template #default="{ row }">
           {{ formatDate(row.createdAt) }}
         </template>
@@ -53,7 +63,10 @@
 
       <el-table-column label="操作" width="120" fixed="right">
         <template #default="{ row }">
-          <el-dropdown trigger="click" @command="(cmd) => handleAction(cmd, row)">
+          <el-dropdown
+            trigger="click"
+            @command="(cmd) => handleAction(cmd, row)"
+          >
             <el-button type="primary" link>
               操作
               <el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -73,7 +86,9 @@
                 >
                   发布
                 </el-dropdown-item>
-                <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                <el-dropdown-item command="delete" divided
+                  >删除</el-dropdown-item
+                >
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -87,27 +102,33 @@
 /**
  * ContentTable - 内容表格视图组件
  * 以表格形式展示内容列表，支持排序
- * 
+ *
  * @component
  */
-import { ArrowDown } from '@element-plus/icons-vue'
+import { ArrowDown } from "@element-plus/icons-vue";
 
 defineProps({
   items: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   selectedIds: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   loading: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
-const emit = defineEmits(['select', 'sort-change', 'item-click', 'item-action', 'contextmenu'])
+const emit = defineEmits([
+  "select",
+  "sort-change",
+  "item-click",
+  "item-action",
+  "contextmenu",
+]);
 
 /**
  * 获取类型标签类型
@@ -115,111 +136,114 @@ const emit = defineEmits(['select', 'sort-change', 'item-click', 'item-action', 
  */
 const getTypeTagType = (type) => {
   const types = {
-    collected: 'info',
-    generated: 'success',
-    published: 'warning'
-  }
-  return types[type] || 'info'
-}
+    collected: "info",
+    generated: "success",
+    published: "warning",
+  };
+  return types[type] || "info";
+};
 
 /**
  * 获取类型标签
  */
 const getTypeLabel = (type) => {
   const labels = {
-    collected: '采集',
-    generated: '生成',
-    published: '已发布'
-  }
-  return labels[type] || type
-}
+    collected: "采集",
+    generated: "生成",
+    published: "已发布",
+  };
+  return labels[type] || type;
+};
 
 /**
  * 获取平台标签
  */
 const getPlatformLabel = (platform) => {
   const labels = {
-    weibo: '微博',
-    zhihu: '知乎',
-    douyin: '抖音'
-  }
-  return labels[platform] || platform
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    douyin: "抖音",
+  };
+  return labels[platform] || platform;
+};
 
 /**
  * 获取状态标签类型
  */
 const getStatusTagType = (status) => {
   const types = {
-    active: 'success',
-    draft: 'info',
-    archived: 'warning'
-  }
-  return types[status] || 'info'
-}
+    active: "success",
+    draft: "info",
+    archived: "warning",
+  };
+  return types[status] || "info";
+};
 
 /**
  * 获取状态标签
  */
 const getStatusLabel = (status) => {
   const labels = {
-    active: '正常',
-    draft: '草稿',
-    archived: '已归档'
-  }
-  return labels[status] || status || '正常'
-}
+    active: "正常",
+    draft: "草稿",
+    archived: "已归档",
+  };
+  return labels[status] || status || "正常";
+};
 
 /**
  * 格式化日期
  */
 const formatDate = (date) => {
-  if (!date) return '-'
-  const d = new Date(date)
-  return d.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+  if (!date) return "-";
+  const d = new Date(date);
+  return d.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 
 /**
  * 处理选择变化
  */
 const handleSelectionChange = (selection) => {
-  emit('select', selection.map(item => item.id))
-}
+  emit(
+    "select",
+    selection.map((item) => item.id),
+  );
+};
 
 /**
  * 处理排序变化
  */
 const handleSortChange = ({ prop, order }) => {
-  emit('sort-change', { prop, order })
-}
+  emit("sort-change", { prop, order });
+};
 
 /**
  * 处理内容项点击
  */
 const handleItemClick = (item) => {
-  emit('item-click', item)
-}
+  emit("item-click", item);
+};
 
 /**
  * 处理操作
  */
 const handleAction = (action, item) => {
-  emit('item-action', action, item)
-}
+  emit("item-action", action, item);
+};
 
 /**
  * 处理行右键菜单 (需求 4.3)
  */
 const handleRowContextMenu = (row, column, event) => {
-  event.preventDefault()
-  emit('contextmenu', event, row)
-}
+  event.preventDefault();
+  emit("contextmenu", event, row);
+};
 </script>
 
 <style lang="scss" scoped>

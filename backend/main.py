@@ -1,5 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+"""
+Autograph AI 后端服务入口
+
+微信公众号自动发文系统 API
+"""
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,24 +13,34 @@ from fastapi.responses import JSONResponse
 import uvicorn
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
+from pathlib import Path
 import os
+import sys
 import logging
 from datetime import datetime
+
+# =============================================================================
+# 环境初始化
+# =============================================================================
 
 # 加载环境变量
 load_dotenv()
 
-# 添加项目根目录到路径（在导入之前）
-import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# 统一路径处理：确保 backend 目录在 sys.path 中
+BACKEND_DIR = Path(__file__).parent.resolve()
+PROJECT_ROOT = BACKEND_DIR.parent
 
-# 初始化日志系统
-try:
-    from backend.core.logging_config import setup_logging
-    from backend.core.monitoring import get_monitoring_service
-except ImportError:
-    from core.logging_config import setup_logging
-    from core.monitoring import get_monitoring_service
+# 添加路径以支持从项目根目录或 backend 目录运行
+for path in [str(BACKEND_DIR), str(PROJECT_ROOT)]:
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+# =============================================================================
+# 日志和监控初始化
+# =============================================================================
+
+from core.logging_config import setup_logging
+from core.monitoring import get_monitoring_service
 
 setup_logging(
     log_level=os.getenv("LOG_LEVEL", "INFO"),
@@ -36,62 +51,40 @@ setup_logging(
     backup_count=int(os.getenv("LOG_FILE_BACKUP_COUNT", "10"))
 )
 
-# 初始化监控系统
 monitoring_service = get_monitoring_service()
 
-# 导入路由
-try:
-    # 尝试相对导入（在backend目录下运行）
-    from routers import config
-    from routers import publishing_minimal as publishing
-    from routers import ai_generation_minimal as ai_generation
-    from routers import data_collection
-    from routers import statistics_minimal as statistics
-    from routers import notification_minimal as notification
-    from routers import auth_minimal as auth
-    from routers import templates
-    from routers import versions
-    from routers import recommendations
-    from routers import ai_models
-    from routers import ai_model_config
-    from routers import api_keys
-    from routers import usage_stats
-    from routers import content_optimization
-    from routers import content_rewriting
-    from routers import batch_operations
-    from routers import api_config
-    from routers import cost_stats
-    from routers import monitoring
-    from routers import crawler_monitoring
-    from routers import trending
-    from core.database_config import db_manager
-    print("✅ 使用相对导入")
-except ImportError:
-    # 尝试绝对导入（在项目根目录下运行）
-    from backend.routers import config
-    from backend.routers import publishing_minimal as publishing
-    from backend.routers import ai_generation_minimal as ai_generation
-    from backend.routers import data_collection
-    from backend.routers import statistics_minimal as statistics
-    from backend.routers import notification_minimal as notification
-    from backend.routers import auth_minimal as auth
-    from backend.routers import templates
-    from backend.routers import versions
-    from backend.routers import recommendations
-    from backend.routers import ai_models
-    from backend.routers import ai_model_config
-    from backend.routers import api_keys
-    from backend.routers import usage_stats
-    from backend.routers import content_optimization
-    from backend.routers import content_rewriting
-    from backend.routers import batch_operations
-    from backend.routers import api_config
-    from backend.routers import cost_stats
-    from backend.routers import monitoring
-    from backend.routers import crawler_monitoring
-    from backend.routers import trending
-    from backend.core.database_config import db_manager
-    print("✅ 使用绝对导入")
+# =============================================================================
+# 路由导入
+# =============================================================================
+
+from routers import (
+    config,
+    publishing,
+    ai_generation,
+    data_collection,
+    statistics,
+    notification,
+    auth,
+    templates,
+    versions,
+    recommendations,
+    ai_models,
+    api_keys,
+    api_keys,
+    usage_and_cost,
+    content_optimization,
+    content_rewriting,
+    batch_operations,
+    api_config,
+    monitoring,
+    crawler_monitoring,
+    trending,
+    file_storage,
+    sort_order,
+)
+from core.database_config import db_manager
+
+print("✅ 路由模块加载完成")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -134,6 +127,11 @@ async def lifespan(app: FastAPI):
             from backend.services.collectors.rsshub_adapter import RSSHubAdapter
             from backend.repositories.trending_repository import init_trending_repository
         
+        if os.getenv("SKIP_SCHEDULER"):
+            startup_logger.info("Skipping scheduler initialization (SKIP_SCHEDULER is set)")
+            yield
+            return
+
         # 初始化 TrendingRepository（数据库访问层）
         trending_repository = init_trending_repository()
         startup_logger.info("TrendingRepository 初始化完成")
@@ -436,57 +434,78 @@ async def general_exception_handler(request: Request, exc: Exception):
         }
     )
 
-"""
-测试阶段放开跨域限制，允许所有来源访问。
-注意：生产环境请恢复为白名单以确保安全。
-"""
-# 配置CORS（测试阶段）
+# 配置CORS
+# Requirements: 3.1
+environment = os.getenv("ENVIRONMENT", "development").lower()
+# 优先读取 ALLOWED_ORIGINS，如果不存在则读取 CORS_ORIGINS (.env.production 中定义的)
+allowed_origins_str = os.getenv("ALLOWED_ORIGINS", os.getenv("CORS_ORIGINS", ""))
+
+if environment == "production":
+    # 生产环境：必须指定允许的来源，禁止通配符
+    if allowed_origins_str:
+        origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
+    else:
+        # 如果未设置，为了安全起见，仅允许同源或记录警告
+        logging.warning("生产环境未设置 ALLOWED_ORIGINS，CORS 可能会拦截请求")
+        origins = [] 
+else:
+    # 开发/测试环境：如果未指定，默认允许所有
+    if allowed_origins_str:
+        origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
+    else:
+        origins = ["*"]
+
+# 只有在指定了具体 origins 时才允许凭证
+allow_credentials = False if origins == ["*"] else True
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
+    allow_origins=origins,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# 注册路由
-# 重要：前端 axios baseURL="/api"，后端需要配置为实际路径（不含/api）
-# 例如：前端调用 /configs -> 实际请求 /api/configs -> 后端路由 /api/configs
-app.include_router(config.router, prefix="/api/configs", tags=["系统配置"])
-# 添加不带/api前缀的路由别名，兼容直接访问
-app.include_router(config.router, prefix="/configs", tags=["系统配置-兼容路径"])
-app.include_router(publishing.router, prefix="/api/publishing", tags=["内容发布"])
-app.include_router(ai_generation.router, prefix="/api/ai-generation", tags=["AI生成"])
-app.include_router(ai_generation.router, prefix="/api/aiGeneration", tags=["AI生成-前端路径"])
-app.include_router(data_collection.router, prefix="/api/data-collection", tags=["数据采集"])
-app.include_router(statistics.router, prefix="/api/statistics", tags=["用户统计"])
-app.include_router(notification.router, prefix="/api/notification", tags=["通知消息"])
-app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
+# =============================================================================
+# 路由注册
+# =============================================================================
+
+API_PREFIX = "/api"
+
+# 核心业务路由
+app.include_router(config.router, prefix=f"{API_PREFIX}/configs", tags=["系统配置"])
+app.include_router(config.router, prefix="/configs", tags=["系统配置-兼容路径"])  # 兼容直接访问
+app.include_router(publishing.router, prefix=f"{API_PREFIX}/publishing", tags=["内容发布"])
+app.include_router(ai_generation.router, prefix=f"{API_PREFIX}/ai-generation", tags=["AI生成"])
+app.include_router(ai_generation.router, prefix=f"{API_PREFIX}/aiGeneration", tags=["AI生成-前端路径"])  # 前端兼容
+app.include_router(data_collection.router, prefix=f"{API_PREFIX}/data-collection", tags=["数据采集"])
+app.include_router(statistics.router, prefix=f"{API_PREFIX}/statistics", tags=["用户统计"])
+app.include_router(notification.router, prefix=f"{API_PREFIX}/notification", tags=["通知消息"])
+app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["用户认证"])
+
+# 内容管理路由（路由内部已有 /api 前缀）
 app.include_router(templates.router, tags=["内容模板"])
-app.include_router(versions.router, tags=["版本控制"])  # 已有 /api/versions
-app.include_router(recommendations.router, prefix="/api/recommendations", tags=["智能推荐"])
-app.include_router(ai_models.router, tags=["AI模型"])  # 已有 /api/ai
-app.include_router(ai_model_config.router, tags=["AI模型配置"])  # AI模型CRUD配置 /api/ai/models
-app.include_router(api_keys.router, tags=["API密钥"])  # 已有 /api/keys
-app.include_router(usage_stats.router, tags=["使用统计"])  # 已有 /api/usage
-app.include_router(content_optimization.router, tags=["内容优化"])  # 已有 /api/content-optimization
-app.include_router(content_rewriting.router, tags=["内容改写"])  # 已有 /api/content-rewriting
-app.include_router(batch_operations.router, prefix="/api", tags=["批量操作"])  # 已有 /batch
-app.include_router(api_config.router, prefix="/api/api-config", tags=["API配置"])
-app.include_router(cost_stats.router, prefix="/api/cost-stats", tags=["成本统计"])
-app.include_router(monitoring.router, tags=["系统监控"])  # 监控和健康检查
-app.include_router(crawler_monitoring.router, tags=["爬虫监控"])  # 爬虫监控和告警
-app.include_router(trending.router, prefix="/api", tags=["热门话题"])  # 热门话题 API
+app.include_router(versions.router, tags=["版本控制"])
+app.include_router(recommendations.router, prefix=f"{API_PREFIX}/recommendations", tags=["智能推荐"])
+app.include_router(content_optimization.router, tags=["内容优化"])
+app.include_router(content_rewriting.router, tags=["内容改写"])
 
-# 导入排序路由
-from routers import sort_order
+# AI模型和API配置路由（路由内部已有 /api 前缀）
+app.include_router(ai_models.router, tags=["AI模型"])
+app.include_router(api_keys.router, tags=["API密钥"])
+app.include_router(api_config.router, prefix=f"{API_PREFIX}/api-config", tags=["API配置"])
+
+# 统计和监控路由
+app.include_router(usage_and_cost.router, prefix=f"{API_PREFIX}/cost-stats", tags=["成本统计"])
+app.include_router(usage_and_cost.router, prefix=f"{API_PREFIX}/usage", tags=["使用统计"]) # 兼容旧路径
+app.include_router(monitoring.router, tags=["系统监控"])
+app.include_router(crawler_monitoring.router, tags=["爬虫监控"])
+
+# 数据和存储路由
+app.include_router(trending.router, prefix=API_PREFIX, tags=["热门话题"])
+app.include_router(file_storage.router, prefix=API_PREFIX, tags=["文件存储"])
+app.include_router(batch_operations.router, prefix=API_PREFIX, tags=["批量操作"])
 app.include_router(sort_order.router, tags=["排序管理"])
-
-# 其他路由暂时注释掉，等修复后再启用
-# app.include_router(content_stats.router, tags=["内容统计"])
-# app.include_router(unified_config.router, prefix="/api", tags=["统一配置管理"])
-# app.include_router(auth.router, prefix="/api/auth", tags=["用户认证"])
-# app.include_router(file_storage.router, prefix="/api", tags=["文件存储"])
 
 # 健康检查
 @app.get("/api/health")

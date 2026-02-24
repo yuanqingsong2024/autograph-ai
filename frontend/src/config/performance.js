@@ -34,8 +34,6 @@ export const LAZY_LOAD_CONFIG = {
   // 组件懒加载
   components: {
     AnimationSettings: () => import("@/components/AnimationSettings.vue"),
-    MicroInteractionDemo: () => import("@/components/MicroInteractionDemo.vue"),
-    PageAnimationDemo: () => import("@/components/PageAnimationDemo.vue"),
     ThemeSwitch: () => import("@/components/ThemeSwitch.vue"),
   },
 
@@ -72,7 +70,7 @@ export const CODE_SPLITTING_CONFIG = {
   vendors: {
     "vue-core": ["vue", "vue-router", "pinia"],
     "ui-library": ["element-plus"],
-    charts: ["echarts", "vue-echarts"],
+    charts: [],
     "utils-lib": ["@vueuse/core", "dayjs", "axios"],
   },
 };

@@ -16,7 +16,6 @@ import "./styles/index.css";
 import "./styles/common.css";
 import "./styles/utilities/unified-transitions.css"; // 统一过渡动画系统 - 0.3s ease过渡
 import "./styles/unified-large-border-radius.css"; // 统一大圆角系统 - 必须在最后加载以覆盖其他样式
-import "./styles/cost-monitor-light-theme-fix.css"; // 成本监控浅色主题修复 - 提高文字可读性
 
 // 初始化过渡系统
 import "./utils/theme-transition-manager.js";

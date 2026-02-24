@@ -1,8 +1,8 @@
 <template>
-  <article 
+  <article
+    :id="statId"
     class="stat-card stat-card-compact"
     :class="cardClasses"
-    :id="statId"
     :role="clickable ? 'button' : 'article'"
     :aria-label="`${label}: ${displayValue}`"
     :aria-describedby="`${statId}-description`"
@@ -18,19 +18,19 @@
     @keydown.space.prevent="handleKeyboardActivation"
   >
     <!-- 图标区域 -->
-    <div 
-      class="stat-icon" 
-      :class="[iconTypeClass, { 'rotating': loading }]"
+    <div
+      class="stat-icon"
+      :class="[iconTypeClass, { rotating: loading }]"
       aria-hidden="true"
     >
       <el-icon>
         <component :is="icon" />
       </el-icon>
     </div>
-    
+
     <!-- 内容区域 - 仅在有内容时显示 -->
     <div v-if="hasContent" class="stat-content">
-      <div 
+      <div
         v-if="value !== undefined && value !== null && value !== ''"
         class="stat-value"
         role="status"
@@ -39,206 +39,212 @@
       >
         {{ displayValue }}
       </div>
-      <div 
-        v-if="label"
-        class="stat-label"
-        :id="`${statId}-description`"
-      >
+      <div v-if="label" :id="`${statId}-description`" class="stat-label">
         {{ label }}
       </div>
     </div>
-    
+
     <!-- 悬停效果装饰 -->
     <div class="stat-card-shine" aria-hidden="true"></div>
   </article>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 
 const props = defineProps({
   value: {
     type: [String, Number],
-    default: ''
+    default: "",
   },
   label: {
     type: String,
-    default: ''
+    default: "",
   },
   icon: {
     type: [String, Object],
-    required: true
+    required: true,
   },
   type: {
     type: String,
-    default: 'primary',
-    validator: (value) => ['primary', 'success', 'info', 'warning', 'danger'].includes(value)
+    default: "primary",
+    validator: (value) =>
+      ["primary", "success", "info", "warning", "danger"].includes(value),
   },
   animationDelay: {
     type: Number,
-    default: 0
+    default: 0,
   },
   reduceMotion: {
     type: Boolean,
-    default: false
+    default: false,
   },
   statId: {
     type: String,
-    default: () => `stat-${Math.random().toString(36).substr(2, 9)}`
+    default: () => `stat-${Math.random().toString(36).substr(2, 9)}`,
   },
   clickable: {
     type: Boolean,
-    default: false
+    default: false,
   },
   loading: {
     type: Boolean,
-    default: false
+    default: false,
   },
   onClick: {
     type: Function,
-    default: null
-  }
-})
+    default: null,
+  },
+});
 
-const emit = defineEmits(['click'])
+const emit = defineEmits(["click"]);
 
 // 点击事件处理
 const handleClick = () => {
   if (!props.clickable || props.loading) {
-    return
+    return;
   }
-  
+
   if (props.onClick) {
-    props.onClick()
+    props.onClick();
   }
-  emit('click')
-}
+  emit("click");
+};
 
 // 键盘激活处理
 const handleKeyboardActivation = (event) => {
   if (!props.clickable || props.loading) {
-    return
+    return;
   }
-  
+
   // 阻止默认行为，避免触发两次点击
-  event.preventDefault()
-  
+  event.preventDefault();
+
   // 当用户按下Enter或Space键时，触发点击行为
   if (props.onClick) {
-    props.onClick()
+    props.onClick();
   }
-  emit('click')
-  
-  // 提供视觉反馈
-  isHovered.value = true
-  setTimeout(() => {
-    isHovered.value = false
-  }, 200)
-}
+  emit("click");
 
-const isHovered = ref(false)
-const animatedValue = ref(0)
-const isAnimating = ref(false)
+  // 提供视觉反馈
+  isHovered.value = true;
+  setTimeout(() => {
+    isHovered.value = false;
+  }, 200);
+};
+
+const isHovered = ref(false);
+const animatedValue = ref(0);
+const isAnimating = ref(false);
 
 // 使用RAF ID来管理动画，避免内存泄漏
-let rafId = null
+let rafId = null;
 
 // 数字滚动动画 - 优化版本，使用requestAnimationFrame
 const animateValue = (start, end, duration) => {
   // 取消之前的动画
   if (rafId) {
-    cancelAnimationFrame(rafId)
-    rafId = null
+    cancelAnimationFrame(rafId);
+    rafId = null;
   }
 
   if (props.reduceMotion) {
-    animatedValue.value = end
-    return
+    animatedValue.value = end;
+    return;
   }
 
-  isAnimating.value = true
-  const startTime = performance.now()
-  const difference = end - start
+  isAnimating.value = true;
+  const startTime = performance.now();
+  const difference = end - start;
 
   const step = (currentTime) => {
-    const elapsed = currentTime - startTime
-    const progress = Math.min(elapsed / duration, 1)
-    
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+
     // 使用缓动函数使动画更自然
-    const easeOutQuart = 1 - Math.pow(1 - progress, 4)
-    animatedValue.value = Math.floor(start + difference * easeOutQuart)
+    const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+    animatedValue.value = Math.floor(start + difference * easeOutQuart);
 
     if (progress < 1) {
-      rafId = requestAnimationFrame(step)
+      rafId = requestAnimationFrame(step);
     } else {
-      animatedValue.value = end
-      isAnimating.value = false
-      rafId = null
+      animatedValue.value = end;
+      isAnimating.value = false;
+      rafId = null;
     }
-  }
+  };
 
-  rafId = requestAnimationFrame(step)
-}
+  rafId = requestAnimationFrame(step);
+};
 
 // 格式化显示值 - 使用computed缓存计算结果
 const displayValue = computed(() => {
-  const value = typeof props.value === 'number' ? animatedValue.value : props.value
-  
-  if (typeof value === 'number') {
+  const value =
+    typeof props.value === "number" ? animatedValue.value : props.value;
+
+  if (typeof value === "number") {
     // 如果是大数字,添加千位分隔符
     if (value >= 1000) {
-      return value.toLocaleString()
+      return value.toLocaleString();
     }
   }
-  return value
-})
+  return value;
+});
 
 // 使用computed缓存图标类型类名
-const iconTypeClass = computed(() => props.type || 'primary')
+const iconTypeClass = computed(() => props.type || "primary");
 
 // 判断是否有内容 - 0 也是有效值
-const hasContent = computed(() => (props.value !== undefined && props.value !== null && props.value !== '') || props.label)
+const hasContent = computed(
+  () =>
+    (props.value !== undefined && props.value !== null && props.value !== "") ||
+    props.label,
+);
 
 // 使用computed缓存卡片类名
 const cardClasses = computed(() => [
   `stat-card-${iconTypeClass.value}`,
-  { 
-    'stat-card-hover': isHovered.value,
-    'stat-card-clickable': props.clickable,
-    'stat-card-loading': props.loading,
-    'stat-card-icon-only': !hasContent.value
-  }
-])
+  {
+    "stat-card-hover": isHovered.value,
+    "stat-card-clickable": props.clickable,
+    "stat-card-loading": props.loading,
+    "stat-card-icon-only": !hasContent.value,
+  },
+]);
 
 // 监听值变化,触发动画
-watch(() => props.value, (newValue, oldValue) => {
-  if (typeof newValue === 'number' && typeof oldValue === 'number') {
-    animateValue(oldValue, newValue, 800)
-  } else if (typeof newValue === 'number') {
-    animateValue(0, newValue, 800)
-  } else {
-    animatedValue.value = newValue
-  }
-}, { immediate: false })
+watch(
+  () => props.value,
+  (newValue, oldValue) => {
+    if (typeof newValue === "number" && typeof oldValue === "number") {
+      animateValue(oldValue, newValue, 800);
+    } else if (typeof newValue === "number") {
+      animateValue(0, newValue, 800);
+    } else {
+      animatedValue.value = newValue;
+    }
+  },
+  { immediate: false },
+);
 
 // 初始化时的动画
 onMounted(() => {
-  if (typeof props.value === 'number') {
+  if (typeof props.value === "number") {
     setTimeout(() => {
-      animateValue(0, props.value, 1000)
-    }, props.animationDelay)
+      animateValue(0, props.value, 1000);
+    }, props.animationDelay);
   } else {
-    animatedValue.value = props.value
+    animatedValue.value = props.value;
   }
-})
+});
 
 // 清理动画，避免内存泄漏
 onBeforeUnmount(() => {
   if (rafId) {
-    cancelAnimationFrame(rafId)
-    rafId = null
+    cancelAnimationFrame(rafId);
+    rafId = null;
   }
-})
+});
 </script>
 
 <style scoped>
@@ -260,13 +266,17 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
   border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(229, 231, 235, 0.6);
   /* 性能优化：只过渡transform、opacity和box-shadow */
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-              box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s ease,
+    border-color 0.3s ease;
   overflow: hidden;
   cursor: default;
   opacity: 0;
@@ -296,8 +306,9 @@ onBeforeUnmount(() => {
 /* 悬停效果 */
 .stat-card:hover {
   transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.95);
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-  border-color: rgba(0, 0, 0, 0.12);
+  border-color: rgba(79, 70, 229, 0.3);
 }
 
 /* 可点击状态 */
@@ -350,30 +361,35 @@ onBeforeUnmount(() => {
   font-size: 20px;
 }
 
-/* 图标类型样式 */
+/* 图标类型样式 - 使用更鲜艳的渐变 */
 .stat-icon.primary {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
   color: white;
+  box-shadow: 0 4px 10px rgba(79, 172, 254, 0.3);
 }
 
 .stat-icon.success {
-  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
   color: white;
+  box-shadow: 0 4px 10px rgba(78, 205, 196, 0.3);
 }
 
 .stat-icon.info {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%);
   color: white;
+  box-shadow: 0 4px 10px rgba(102, 166, 255, 0.3);
 }
 
 .stat-icon.warning {
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-  color: white;
+  background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+  color: #92400e;
+  box-shadow: 0 4px 10px rgba(252, 182, 159, 0.3);
 }
 
 .stat-icon.danger {
   background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
   color: white;
+  box-shadow: 0 4px 10px rgba(240, 147, 251, 0.3);
 }
 
 /* 悬停时图标旋转效果 */
@@ -414,7 +430,9 @@ onBeforeUnmount(() => {
   line-height: 1.2;
   margin-bottom: 4px;
   /* 性能优化：只过渡color和opacity */
-  transition: color 0.3s ease, opacity 0.3s ease;
+  transition:
+    color 0.3s ease,
+    opacity 0.3s ease;
   /* 性能优化：提示浏览器优化opacity */
   will-change: opacity;
 }
@@ -425,7 +443,7 @@ onBeforeUnmount(() => {
 
 .stat-label {
   font-size: 13px;
-  color: #666;
+  color: #6b7280;
   font-weight: 500;
   /* 性能优化：只过渡color */
   transition: color 0.3s ease;
@@ -437,11 +455,11 @@ onBeforeUnmount(() => {
 
 /* 悬停时文字颜色变化 */
 .stat-card:hover .stat-value {
-  color: #667eea;
+  color: #4facfe;
 }
 
 .stat-card:hover .stat-label {
-  color: #333;
+  color: #374151;
 }
 
 /* 光泽效果 */
@@ -454,7 +472,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     45deg,
     transparent 30%,
-    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.4) 50%,
     transparent 70%
   );
   transform: translateX(-100%);
@@ -471,44 +489,44 @@ onBeforeUnmount(() => {
 
 /* 深色主题适配 */
 .dark .stat-card {
-  background: rgba(30, 30, 30, 0.95);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(71, 85, 105, 0.4);
 }
 
 .dark .stat-card:hover {
-  background: rgba(40, 40, 40, 0.95);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(96, 165, 250, 0.4);
   box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
 }
 
 .dark .stat-card-clickable:hover {
-  background: rgba(45, 45, 45, 0.95);
+  background: rgba(30, 41, 59, 0.95);
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
 }
 
 .dark .stat-card-clickable:active {
-  background: rgba(35, 35, 35, 0.95);
+  background: rgba(15, 23, 42, 0.9);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
 }
 
 .dark .stat-card-loading {
-  background: rgba(30, 30, 30, 0.7);
+  background: rgba(30, 41, 59, 0.5);
 }
 
 .dark .stat-value {
-  color: #e0e0e0;
+  color: #e2e8f0;
 }
 
 .dark .stat-label {
-  color: #999;
+  color: #94a3b8;
 }
 
 .dark .stat-card:hover .stat-value {
-  color: #667eea;
+  color: #60a5fa;
 }
 
 .dark .stat-card:hover .stat-label {
-  color: #ccc;
+  color: #cbd5e1;
 }
 
 /* 响应式设计 */
@@ -517,17 +535,17 @@ onBeforeUnmount(() => {
     padding: 12px;
     gap: 8px;
   }
-  
+
   .stat-icon {
     width: 36px;
     height: 36px;
     font-size: 18px;
   }
-  
+
   .stat-value {
     font-size: 18px;
   }
-  
+
   .stat-label {
     font-size: 11px;
   }
@@ -552,26 +570,26 @@ onBeforeUnmount(() => {
     opacity: 1;
     transition: none;
   }
-  
+
   .stat-icon,
   .stat-value,
   .stat-label,
   .stat-card-shine {
     transition: none;
   }
-  
+
   .stat-card:hover {
     transform: none;
   }
-  
+
   .stat-card:hover .stat-icon {
     transform: none;
   }
-  
+
   .stat-card-shine {
     display: none;
   }
-  
+
   .stat-icon.rotating {
     animation: none;
   }
@@ -648,25 +666,25 @@ onBeforeUnmount(() => {
     border: 2px solid currentColor;
     background: #000 !important;
   }
-  
+
   .stat-value {
     color: #fff !important;
     font-weight: 900;
   }
-  
+
   .stat-label {
     color: #fff !important;
     font-weight: 700;
   }
-  
+
   .stat-icon {
     border: 2px solid currentColor;
   }
-  
+
   .stat-card-shine {
     display: none;
   }
-  
+
   .stat-card:focus {
     outline: 4px solid #fff;
     outline-offset: 2px;

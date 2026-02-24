@@ -30,7 +30,9 @@
           :class="operation.status"
         >
           <span class="item-name">{{ operation.name }}</span>
-          <span class="item-status">{{ getStatusLabel(operation.status) }}</span>
+          <span class="item-status">{{
+            getStatusLabel(operation.status)
+          }}</span>
         </div>
         <div v-if="queueSize > 3" class="queue-more">
           +{{ queueSize - 3 }} 个操作
@@ -43,11 +45,11 @@
       <button
         v-if="hasQueuedOperations"
         class="action-btn retry-btn"
-        @click="handleRetry"
         :disabled="isRetrying"
+        @click="handleRetry"
       >
         <i class="el-icon-refresh"></i>
-        {{ isRetrying ? '重试中...' : '立即重试' }}
+        {{ isRetrying ? "重试中..." : "立即重试" }}
       </button>
       <button
         v-if="hasQueuedOperations"
@@ -62,9 +64,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { useOfflineHandler } from '@/utils/offline-handler'
+import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { useOfflineHandler } from "@/utils/offline-handler";
 
 const {
   isOffline,
@@ -73,10 +75,10 @@ const {
   queueSize,
   hasQueuedOperations,
   retryQueuedOperations,
-  clearQueue
-} = useOfflineHandler()
+  clearQueue,
+} = useOfflineHandler();
 
-const isRetrying = ref(false)
+const isRetrying = ref(false);
 
 /**
  * 格式化离线时长
@@ -84,20 +86,20 @@ const isRetrying = ref(false)
  * @returns {string} 格式化后的时间文本
  */
 const formatDuration = (ms) => {
-  if (!ms) return '0秒'
+  if (!ms) return "0秒";
 
-  const seconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
 
   if (hours > 0) {
-    return `${hours}小时${minutes % 60}分钟`
+    return `${hours}小时${minutes % 60}分钟`;
   } else if (minutes > 0) {
-    return `${minutes}分钟${seconds % 60}秒`
+    return `${minutes}分钟${seconds % 60}秒`;
   } else {
-    return `${seconds}秒`
+    return `${seconds}秒`;
   }
-}
+};
 
 /**
  * 获取操作状态标签
@@ -106,28 +108,28 @@ const formatDuration = (ms) => {
  */
 const getStatusLabel = (status) => {
   const labelMap = {
-    pending: '待处理',
-    retrying: '重试中',
-    success: '成功',
-    failed: '失败',
-    cancelled: '已取消'
-  }
-  return labelMap[status] || status
-}
+    pending: "待处理",
+    retrying: "重试中",
+    success: "成功",
+    failed: "失败",
+    cancelled: "已取消",
+  };
+  return labelMap[status] || status;
+};
 
 /**
  * 处理重试
  */
 const handleRetry = async () => {
   try {
-    isRetrying.value = true
-    await retryQueuedOperations()
+    isRetrying.value = true;
+    await retryQueuedOperations();
   } catch (error) {
-    ElMessage.error('重试失败：' + error.message)
+    ElMessage.error("重试失败：" + error.message);
   } finally {
-    isRetrying.value = false
+    isRetrying.value = false;
   }
-}
+};
 
 /**
  * 处理清空队列
@@ -136,21 +138,21 @@ const handleClear = async () => {
   try {
     await ElMessageBox.confirm(
       `确定要清空 ${queueSize.value} 个待处理的操作吗？`,
-      '清空队列确认',
+      "清空队列确认",
       {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    clearQueue()
-    ElMessage.success('队列已清空')
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      },
+    );
+    clearQueue();
+    ElMessage.success("队列已清空");
   } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('清空队列失败')
+    if (error !== "cancel") {
+      ElMessage.error("清空队列失败");
     }
   }
-}
+};
 </script>
 
 <style scoped>
@@ -203,7 +205,8 @@ const handleClear = async () => {
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -318,7 +321,8 @@ const handleClear = async () => {
 }
 
 @keyframes shimmer {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {

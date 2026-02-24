@@ -53,7 +53,10 @@
       />
 
       <!-- 成本明细 -->
-      <div v-if="costEstimate.breakdown && costEstimate.breakdown.length > 0" class="cost-breakdown">
+      <div
+        v-if="costEstimate.breakdown && costEstimate.breakdown.length > 0"
+        class="cost-breakdown"
+      >
         <div class="breakdown-title">成本明细</div>
         <div class="breakdown-list">
           <div
@@ -62,16 +65,16 @@
             class="breakdown-item"
           >
             <div class="item-info">
-              <span class="item-name">{{ item.display_name || item.service }}</span>
+              <span class="item-name">{{
+                item.display_name || item.service
+              }}</span>
               <span class="item-calls">{{ item.calls }} 次调用</span>
             </div>
             <div class="item-cost" :class="{ 'is-free': item.cost === 0 }">
               <template v-if="item.cost === 0">
                 <el-tag type="success" size="small">免费</el-tag>
               </template>
-              <template v-else>
-                ¥{{ formatCost(item.cost) }}
-              </template>
+              <template v-else> ¥{{ formatCost(item.cost) }} </template>
             </div>
           </div>
         </div>
@@ -98,19 +101,19 @@
 <script setup>
 /**
  * CostEstimator - 成本预估组件
- * 
+ *
  * 功能：
  * - 显示预估总成本和各服务成本明细
  * - 免费采集方式显示"免费"标识
  * - 成本超过阈值显示警告
  * - 参数变化时自动重新计算成本
- * 
+ *
  * 需求: 3.1, 3.2, 3.3, 3.4, 3.5
  */
 
-import { ref, computed, watch, onMounted } from 'vue'
-import { Coin, Refresh, Discount, InfoFilled } from '@element-plus/icons-vue'
-import api from '@/api'
+import { ref, computed, watch, onMounted } from "vue";
+import { Coin, Refresh, Discount, InfoFilled } from "@element-plus/icons-vue";
+import api from "@/api";
 
 /**
  * Props定义
@@ -119,50 +122,50 @@ const props = defineProps({
   /** 选中的平台列表 */
   platforms: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /** 采集数量 */
   count: {
     type: Number,
-    default: 10
+    default: 10,
   },
   /** 采集方式 */
   method: {
     type: String,
-    default: 'auto'
+    default: "auto",
   },
   /** 是否使用AI优化 */
   useAIOptimization: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 成本警告阈值（元） */
   warningThreshold: {
     type: Number,
-    default: 10
+    default: 10,
   },
   /** 是否自动加载 */
   autoLoad: {
     type: Boolean,
-    default: true
-  }
-})
+    default: true,
+  },
+});
 
 /**
  * Emits定义
  */
 const emit = defineEmits({
-  'update': (estimate) => true,
-  'warning': (message) => true
-})
+  update: (estimate) => true,
+  warning: (message) => true,
+});
 
 // 状态
-const loading = ref(false)
-const costEstimate = ref(null)
-const error = ref(null)
+const loading = ref(false);
+const costEstimate = ref(null);
+const error = ref(null);
 
 // 防抖定时器
-let debounceTimer = null
+let debounceTimer = null;
 
 /**
  * 格式化成本显示
@@ -170,51 +173,57 @@ let debounceTimer = null
  * @returns {string} 格式化后的金额
  */
 const formatCost = (cost) => {
-  if (cost === 0) return '0.00'
-  if (cost < 0.01) return '< 0.01'
-  return cost.toFixed(2)
-}
+  if (cost === 0) return "0.00";
+  if (cost < 0.01) return "< 0.01";
+  return cost.toFixed(2);
+};
 
 /**
  * 是否显示成本警告
  */
 const showWarning = computed(() => {
-  if (!costEstimate.value) return false
-  return costEstimate.value.totalCost > props.warningThreshold
-})
+  if (!costEstimate.value) return false;
+  return costEstimate.value.totalCost > props.warningThreshold;
+});
 
 /**
  * 警告消息
  */
 const warningMessage = computed(() => {
-  if (!costEstimate.value) return ''
-  return costEstimate.value.warning || 
+  if (!costEstimate.value) return "";
+  return (
+    costEstimate.value.warning ||
     `预估成本较高（¥${formatCost(costEstimate.value.totalCost)}），请确认是否继续`
-})
+  );
+});
 
 /**
  * 是否显示单价信息
  */
 const showPriceInfo = computed(() => {
-  return costEstimate.value && 
-    !costEstimate.value.isFree && 
+  return (
+    costEstimate.value &&
+    !costEstimate.value.isFree &&
     costEstimate.value.breakdown?.length > 0
-})
+  );
+});
 
 /**
  * 单价说明文本
  */
 const priceInfoText = computed(() => {
-  if (!costEstimate.value?.breakdown) return ''
-  
-  const paidServices = costEstimate.value.breakdown.filter(item => item.unit_price > 0)
-  if (paidServices.length === 0) return ''
-  
-  const priceTexts = paidServices.map(item => 
-    `${item.display_name || item.service}: ¥${item.unit_price}/次`
-  )
-  return priceTexts.join('，')
-})
+  if (!costEstimate.value?.breakdown) return "";
+
+  const paidServices = costEstimate.value.breakdown.filter(
+    (item) => item.unit_price > 0,
+  );
+  if (paidServices.length === 0) return "";
+
+  const priceTexts = paidServices.map(
+    (item) => `${item.display_name || item.service}: ¥${item.unit_price}/次`,
+  );
+  return priceTexts.join("，");
+});
 
 /**
  * 获取成本预估
@@ -222,47 +231,47 @@ const priceInfoText = computed(() => {
 const fetchCostEstimate = async () => {
   // 验证参数
   if (!props.platforms || props.platforms.length === 0) {
-    costEstimate.value = null
-    return
+    costEstimate.value = null;
+    return;
   }
 
-  loading.value = true
-  error.value = null
+  loading.value = true;
+  error.value = null;
 
   try {
     const response = await api.dataCollection.estimateCost({
       platforms: props.platforms,
       count: props.count,
       method: props.method,
-      use_ai_optimization: props.useAIOptimization
-    })
+      use_ai_optimization: props.useAIOptimization,
+    });
 
-    if (response.data?.status === 'success' && response.data?.data) {
-      costEstimate.value = response.data.data
-      emit('update', costEstimate.value)
+    if (response.data?.status === "success" && response.data?.data) {
+      costEstimate.value = response.data.data;
+      emit("update", costEstimate.value);
 
       // 触发警告事件
       if (showWarning.value) {
-        emit('warning', warningMessage.value)
+        emit("warning", warningMessage.value);
       }
     } else {
-      throw new Error(response.data?.message || '获取成本预估失败')
+      throw new Error(response.data?.message || "获取成本预估失败");
     }
   } catch (err) {
-    console.error('获取成本预估失败:', err)
-    error.value = err.message || '获取成本预估失败'
-    costEstimate.value = null
+    console.error("获取成本预估失败:", err);
+    error.value = err.message || "获取成本预估失败";
+    costEstimate.value = null;
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 /**
  * 刷新成本预估
  */
 const refreshEstimate = () => {
-  fetchCostEstimate()
-}
+  fetchCostEstimate();
+};
 
 /**
  * 防抖获取成本预估
@@ -270,12 +279,12 @@ const refreshEstimate = () => {
  */
 const debouncedFetch = () => {
   if (debounceTimer) {
-    clearTimeout(debounceTimer)
+    clearTimeout(debounceTimer);
   }
   debounceTimer = setTimeout(() => {
-    fetchCostEstimate()
-  }, 300)
-}
+    fetchCostEstimate();
+  }, 300);
+};
 
 // 监听参数变化，自动重新计算成本
 // 需求: 3.3
@@ -283,25 +292,25 @@ watch(
   () => [props.platforms, props.count, props.method, props.useAIOptimization],
   () => {
     if (props.autoLoad) {
-      debouncedFetch()
+      debouncedFetch();
     }
   },
-  { deep: true }
-)
+  { deep: true },
+);
 
 // 组件挂载时自动加载
 onMounted(() => {
   if (props.autoLoad && props.platforms.length > 0) {
-    fetchCostEstimate()
+    fetchCostEstimate();
   }
-})
+});
 
 // 暴露方法给父组件
 defineExpose({
   refreshEstimate,
   costEstimate,
-  loading
-})
+  loading,
+});
 </script>
 
 <style scoped>
@@ -350,13 +359,21 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: 16px;
-  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-color-primary-light-8) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-9) 0%,
+    var(--el-color-primary-light-8) 100%
+  );
   border-radius: 10px;
   border: 1px solid var(--el-color-primary-light-7);
 }
 
 .total-cost.is-free {
-  background: linear-gradient(135deg, var(--el-color-success-light-9) 0%, var(--el-color-success-light-8) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-color-success-light-9) 0%,
+    var(--el-color-success-light-8) 100%
+  );
   border-color: var(--el-color-success-light-7);
 }
 
@@ -482,12 +499,20 @@ defineExpose({
 }
 
 .dark .total-cost {
-  background: linear-gradient(135deg, rgba(64, 158, 255, 0.15) 0%, rgba(64, 158, 255, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(64, 158, 255, 0.15) 0%,
+    rgba(64, 158, 255, 0.1) 100%
+  );
   border-color: rgba(64, 158, 255, 0.3);
 }
 
 .dark .total-cost.is-free {
-  background: linear-gradient(135deg, rgba(103, 194, 58, 0.15) 0%, rgba(103, 194, 58, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(103, 194, 58, 0.15) 0%,
+    rgba(103, 194, 58, 0.1) 100%
+  );
   border-color: rgba(103, 194, 58, 0.3);
 }
 
@@ -506,7 +531,7 @@ defineExpose({
     align-items: flex-start;
     gap: 8px;
   }
-  
+
   .cost-value .amount {
     font-size: 24px;
   }

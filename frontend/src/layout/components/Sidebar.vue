@@ -69,7 +69,7 @@ const appStore = useAppStore();
 
 // Logo 根据主题切换
 const logoSrc = computed(() => {
-  return appStore.isDark ? '/logo2.png' : '/logo3.png';
+  return appStore.isDark ? "/logo2.png" : "/logo3.png";
 });
 
 // 当前激活的菜单项
@@ -107,25 +107,25 @@ const activeMenu = computed(() => {
 <style lang="scss" scoped>
 .sidebar {
   height: 100vh;
-  background: #ffffff;
+  /* Light mode glassmorphism */
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
+  border-right: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   /**
    * 深色主题毛玻璃效果
-   * Requirements: 4.5 - 应用 backdrop-filter blur
    */
   .dark & {
-    background: linear-gradient(
-      135deg,
-      rgba(31, 41, 55, 0.92) 0%,
-      rgba(17, 24, 39, 0.95) 100%
-    );
-    box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(15, 23, 42, 0.75);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     border-right: 1px solid rgba(255, 255, 255, 0.05);
   }
 }
@@ -135,21 +135,17 @@ const activeMenu = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f8f9fa;
-  border-bottom: 1px solid #e5e7eb;
+  /* Logo area also gets glass effect, slightly more opaque */
+  background: rgba(255, 255, 255, 0.4);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
   padding: 8px 0;
   position: relative;
   z-index: 999;
+  backdrop-filter: blur(10px);
 
   .dark & {
-    background: linear-gradient(
-      135deg,
-      rgba(55, 70, 95, 0.95) 0%,
-      rgba(40, 50, 70, 0.95) 100%
-    );
-    border-bottom-color: rgba(102, 126, 234, 0.3);
-    box-shadow: 0 2px 20px rgba(102, 126, 234, 0.15);
-    backdrop-filter: blur(10px);
+    background: rgba(30, 41, 59, 0.4);
+    border-bottom-color: rgba(255, 255, 255, 0.05);
   }
 }
 
@@ -161,15 +157,15 @@ const activeMenu = computed(() => {
   padding: 8px 12px;
   width: 100%;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 12px;
   transition: all 0.3s ease;
 
   &:hover {
-    background: rgba(102, 126, 234, 0.15);
+    background: rgba(79, 172, 254, 0.1);
     transform: scale(1.02);
 
     .dark & {
-      background: rgba(102, 126, 234, 0.2);
+      background: rgba(79, 172, 254, 0.15);
     }
   }
 }
@@ -184,7 +180,7 @@ const activeMenu = computed(() => {
 
   .dark & {
     filter: brightness(1.3) contrast(1.2)
-      drop-shadow(0 0 8px rgba(102, 126, 234, 0.3));
+      drop-shadow(0 0 8px rgba(79, 172, 254, 0.3));
   }
 
   .sidebar-logo-link:hover & {
@@ -192,17 +188,9 @@ const activeMenu = computed(() => {
 
     .dark & {
       filter: brightness(1.4) contrast(1.25)
-        drop-shadow(0 0 12px rgba(102, 126, 234, 0.5));
+        drop-shadow(0 0 12px rgba(79, 172, 254, 0.5));
     }
   }
-}
-
-.sidebar-title {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0 0 0 10px;
-  color: #fff;
-  white-space: nowrap;
 }
 
 .sidebar-scrollbar {
@@ -216,115 +204,98 @@ const activeMenu = computed(() => {
 .sidebar-menu {
   border: none;
   background: transparent;
+  padding: 8px;
 
   /**
    * 菜单项样式优化
-   * 
-   * Requirements: 4.2 - 添加平滑的 hover 过渡效果
-   * Requirements: 4.3 - 激活状态显示渐变背景和左侧边框指示器
    */
   :deep(.el-menu-item) {
     color: #4b5563;
     background: transparent;
     border: none;
-    margin: 4px 8px;
-    border-radius: 8px;
+    margin: 4px 0;
+    border-radius: 12px; /* 更圆润的圆角 */
     position: relative;
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    height: 50px;
+    line-height: 50px;
 
     &:hover {
-      background: #f3f4f6;
-      color: #111827;
-      transform: translateX(2px);
+      background: rgba(255, 255, 255, 0.6);
+      color: #000;
+      transform: translateX(4px);
     }
 
     &.is-active {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      /* 更新为 Cyan-Blue 渐变 (#4facfe -> #00f2fe) */
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
       color: #fff;
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
+      box-shadow: 0 8px 16px rgba(79, 172, 254, 0.3);
+      font-weight: 600;
 
-      /* Requirements: 4.3 - 左侧边框指示器 */
+      /* 指示器优化 */
       &::before {
         content: "";
         position: absolute;
         left: 0;
         top: 50%;
         transform: translateY(-50%);
-        width: 3px;
-        height: 20px;
-        background: #fff;
-        border-radius: 0 2px 2px 0;
+        width: 4px;
+        height: 24px;
+        background: rgba(255, 255, 255, 0.8);
+        border-radius: 0 4px 4px 0;
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
       }
     }
 
     .el-icon {
       color: inherit;
-      transition: transform 0.25s ease;
+      transition: transform 0.3s ease;
+      font-size: 20px;
     }
-    
+
     &:hover .el-icon {
-      transform: scale(1.1);
+      transform: scale(1.1) rotate(5deg);
     }
 
     .dark & {
-      color: #bfcbd9;
+      color: #94a3b8;
 
       &:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: #fff;
+        background: rgba(255, 255, 255, 0.05);
+        color: #f1f5f9;
       }
 
       &.is-active {
-        background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+        /* 深色模式下保持同样的渐变，或者稍微调整 */
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
         color: #fff;
-        box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
+        box-shadow: 0 8px 20px rgba(0, 242, 254, 0.25);
       }
     }
   }
 
+  // 子菜单样式适配
   :deep(.el-sub-menu) {
     .el-sub-menu__title {
       color: #4b5563;
       background: transparent;
       border: none;
-      margin: 4px 8px;
-      border-radius: 8px;
+      margin: 4px 0;
+      border-radius: 12px;
+      height: 50px;
+      line-height: 50px;
 
       &:hover {
-        background: #f3f4f6;
-        color: #111827;
-      }
-
-      .el-icon {
-        color: inherit;
+        background: rgba(255, 255, 255, 0.6);
+        color: #000;
       }
 
       .dark & {
-        color: #bfcbd9;
-
+        color: #94a3b8;
         &:hover {
-          background: rgba(255, 255, 255, 0.1);
-          color: #fff;
-        }
-      }
-    }
-
-    .el-menu {
-      background: #f9fafb;
-
-      .dark & {
-        background: #0f172a;
-      }
-
-      .el-menu-item {
-        padding-left: 50px !important;
-
-        &.is-active {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-
-          .dark & {
-            background: #409eff;
-          }
+          background: rgba(255, 255, 255, 0.05);
+          color: #f1f5f9;
         }
       }
     }
@@ -333,72 +304,55 @@ const activeMenu = computed(() => {
   // 折叠状态样式
   &.el-menu--collapse {
     width: 64px;
+    padding: 8px 4px;
 
     :deep(.el-menu-item) {
-      padding: 0 20px !important;
-      text-align: center;
-      display: flex;
-      align-items: center;
+      padding: 0 !important;
       justify-content: center;
-      height: 56px;
-      margin: 6px 4px;
+      margin: 8px 0;
+      width: 100%;
 
       .el-tooltip__trigger {
-        padding: 0;
-        width: 100%;
-        display: flex;
-        align-items: center;
         justify-content: center;
       }
 
       .el-icon {
-        margin-right: 0 !important;
-        font-size: 22px;
+        margin: 0;
       }
 
       &.is-active {
-        width: calc(100% - 8px);
-        margin-left: 4px;
-        margin-right: 4px;
-
-        .el-icon {
-          font-size: 24px;
+        box-shadow: 0 8px 16px rgba(79, 172, 254, 0.4);
+        
+        &::before {
+          display: none; /* 折叠时不显示左侧条 */
         }
       }
     }
 
-    :deep(.el-sub-menu) {
-      .el-sub-menu__title {
-        padding: 0 20px !important;
-        text-align: center;
-        display: flex;
-        align-items: center;
+    :deep(.el-sub-menu__title) {
+        padding: 0 !important;
         justify-content: center;
-        height: 56px;
-
-        .el-sub-menu__icon-arrow {
-          display: none;
-        }
-
+        
         .el-icon {
-          margin-right: 0 !important;
-          font-size: 22px;
+            margin: 0;
         }
-      }
+        .el-sub-menu__icon-arrow {
+            display: none;
+        }
     }
   }
 }
 
 .sidebar-footer {
-  padding: 12px;
+  padding: 16px;
   display: flex;
   justify-content: center;
   align-items: center;
-  border-top: 1px solid rgba(226, 232, 240, 0.5);
   background: transparent;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
 
   .dark & {
-    border-top-color: rgba(75, 85, 99, 0.3);
+    border-top-color: rgba(255, 255, 255, 0.05);
   }
 }
 
@@ -406,69 +360,28 @@ const activeMenu = computed(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 16px;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-  border: 1px solid rgba(102, 126, 234, 0.2);
+  padding: 4px 12px;
+  background: rgba(79, 172, 254, 0.1);
+  border: 1px solid rgba(79, 172, 254, 0.2);
   border-radius: 20px;
-  backdrop-filter: blur(8px);
   transition: all 0.3s ease;
-  cursor: default;
 
   &:hover {
-    background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
-    border-color: rgba(102, 126, 234, 0.3);
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+    background: rgba(79, 172, 254, 0.2);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(79, 172, 254, 0.2);
   }
 
   .dark & {
-    background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
-    border-color: rgba(102, 126, 234, 0.3);
-
-    &:hover {
-      background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
-      border-color: rgba(102, 126, 234, 0.4);
-      box-shadow: 0 2px 12px rgba(102, 126, 234, 0.3);
-    }
+     background: rgba(79, 172, 254, 0.1);
+     border-color: rgba(79, 172, 254, 0.2);
   }
 }
 
 .version-text {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  text-transform: uppercase;
-
-  .dark & {
-    background: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-}
-
-// 响应式设计
-@media (max-width: 768px) {
-  .sidebar {
-    width: 210px;
-  }
-}
-
-// 动画效果
-.sidebar {
-  transition: all 0.3s ease;
-}
-
-.sidebar-logo-link {
-  transition: background 0.3s ease;
-}
-
-:deep(.el-menu-item),
-:deep(.el-sub-menu__title) {
-  transition: all 0.3s ease;
+  color: #4facfe;
 }
 </style>

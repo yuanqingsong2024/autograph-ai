@@ -84,7 +84,10 @@
         </div>
 
         <!-- 标签筛选 - 非 sidebar 模式 -->
-        <div v-if="mode !== 'sidebar' && popularTags.length > 0" class="tag-filter">
+        <div
+          v-if="mode !== 'sidebar' && popularTags.length > 0"
+          class="tag-filter"
+        >
           <el-tag
             v-for="tag in popularTags"
             :key="tag"
@@ -100,7 +103,10 @@
       <!-- 模板列表 -->
       <div v-loading="loading" class="template-list">
         <!-- 网格视图 -->
-        <el-row v-if="viewMode === 'grid' || mode === 'sidebar'" :gutter="mode === 'sidebar' ? 12 : 16">
+        <el-row
+          v-if="viewMode === 'grid' || mode === 'sidebar'"
+          :gutter="mode === 'sidebar' ? 12 : 16"
+        >
           <el-col
             v-for="template in displayedTemplates"
             :key="template.id"
@@ -109,8 +115,8 @@
             :md="mode === 'sidebar' ? 24 : 8"
             :lg="mode === 'sidebar' ? 24 : 6"
           >
-            <el-card 
-              :class="['template-card', { 'compact': mode === 'sidebar' }]" 
+            <el-card
+              :class="['template-card', { compact: mode === 'sidebar' }]"
               shadow="hover"
               @click="handleCardClick(template)"
             >
@@ -121,25 +127,34 @@
                   :src="template.thumbnail"
                   :alt="template.name"
                 />
-                <div v-else class="placeholder-thumbnail" :class="getTemplateGradient(template)">
+                <div
+                  v-else
+                  class="placeholder-thumbnail"
+                  :class="getTemplateGradient(template)"
+                >
                   <el-icon size="48"><Document /></el-icon>
                 </div>
                 <!-- 系统模板标签 -->
-                <div v-if="template.type === 'system'" class="template-badge system-badge">
-                  <el-tag type="success" size="small" effect="dark">系统</el-tag>
+                <div
+                  v-if="template.type === 'system'"
+                  class="template-badge system-badge"
+                >
+                  <el-tag type="success" size="small" effect="dark"
+                    >系统</el-tag
+                  >
                 </div>
                 <div v-else-if="template.is_featured" class="template-badge">
                   <el-tag type="warning" size="small">推荐</el-tag>
                 </div>
               </div>
-              
+
               <div class="template-info">
                 <div class="template-header">
                   <h4 class="template-name">{{ template.name }}</h4>
                   <!-- sidebar 模式的系统标签 -->
-                  <el-tag 
-                    v-if="mode === 'sidebar' && template.type === 'system'" 
-                    type="success" 
+                  <el-tag
+                    v-if="mode === 'sidebar' && template.type === 'system'"
+                    type="success"
                     size="small"
                     effect="plain"
                   >
@@ -171,9 +186,9 @@
                   </el-tag>
                 </div>
                 <div class="template-actions">
-                  <el-button 
-                    v-if="mode !== 'sidebar'" 
-                    size="small" 
+                  <el-button
+                    v-if="mode !== 'sidebar'"
+                    size="small"
                     @click.stop="previewTemplate(template)"
                   >
                     预览
@@ -183,7 +198,7 @@
                     type="primary"
                     @click.stop="handleApplyTemplate(template)"
                   >
-                    {{ mode === 'sidebar' ? '使用' : '使用模板' }}
+                    {{ mode === "sidebar" ? "使用" : "使用模板" }}
                   </el-button>
                 </div>
               </div>
@@ -192,14 +207,14 @@
         </el-row>
 
         <!-- 列表视图 - 仅非 sidebar 模式 -->
-        <el-table v-if="viewMode === 'list' && mode !== 'sidebar'" :data="displayedTemplates" stripe>
+        <el-table
+          v-if="viewMode === 'list' && mode !== 'sidebar'"
+          :data="displayedTemplates"
+          stripe
+        >
           <el-table-column label="类型" width="80">
             <template #default="{ row }">
-              <el-tag 
-                v-if="row.type === 'system'" 
-                type="success" 
-                size="small"
-              >
+              <el-tag v-if="row.type === 'system'" type="success" size="small">
                 系统
               </el-tag>
               <el-tag v-else type="info" size="small">用户</el-tag>
@@ -249,17 +264,21 @@
         </el-table>
 
         <!-- 优化的空状态 -->
-        <div v-if="!loading && displayedTemplates.length === 0" class="empty-state">
+        <div
+          v-if="!loading && displayedTemplates.length === 0"
+          class="empty-state"
+        >
           <div class="empty-icon">
             <el-icon size="64"><Document /></el-icon>
           </div>
           <h3 class="empty-title">
-            {{ filters.search ? '未找到匹配的模板' : '暂无模板' }}
+            {{ filters.search ? "未找到匹配的模板" : "暂无模板" }}
           </h3>
           <p class="empty-desc">
-            {{ filters.search 
-              ? '尝试使用其他关键词搜索，或浏览系统推荐模板' 
-              : '创建您的第一个模板，或使用系统预设模板快速开始' 
+            {{
+              filters.search
+                ? "尝试使用其他关键词搜索，或浏览系统推荐模板"
+                : "创建您的第一个模板，或使用系统预设模板快速开始"
             }}
           </p>
           <div class="empty-actions">
@@ -271,23 +290,31 @@
               创建模板
             </el-button>
           </div>
-          
+
           <!-- 推荐系统模板 -->
-          <div v-if="recommendedTemplates.length > 0" class="recommended-section">
+          <div
+            v-if="recommendedTemplates.length > 0"
+            class="recommended-section"
+          >
             <h4 class="recommended-title">推荐系统模板</h4>
             <div class="recommended-list">
-              <div 
-                v-for="template in recommendedTemplates" 
+              <div
+                v-for="template in recommendedTemplates"
                 :key="template.id"
                 class="recommended-item"
                 @click="handleApplyTemplate(template)"
               >
-                <div class="recommended-icon" :class="getTemplateGradient(template)">
+                <div
+                  class="recommended-icon"
+                  :class="getTemplateGradient(template)"
+                >
                   <el-icon><Document /></el-icon>
                 </div>
                 <div class="recommended-info">
                   <span class="recommended-name">{{ template.name }}</span>
-                  <span class="recommended-category">{{ template.category }}</span>
+                  <span class="recommended-category">{{
+                    template.category
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -296,7 +323,10 @@
       </div>
 
       <!-- 分页 - 仅非 sidebar 模式 -->
-      <div v-if="mode !== 'sidebar' && displayedTemplates.length > 0" class="pagination-wrapper">
+      <div
+        v-if="mode !== 'sidebar' && displayedTemplates.length > 0"
+        class="pagination-wrapper"
+      >
         <el-pagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.pageSize"
@@ -307,7 +337,7 @@
           @size-change="handleFilterChange"
         />
       </div>
-      
+
       <!-- sidebar 模式的更多按钮 -->
       <div v-if="mode === 'sidebar' && hasMoreTemplates" class="more-templates">
         <el-button text type="primary" @click="$emit('open-full-library')">
@@ -349,16 +379,23 @@
 <script setup>
 /**
  * TemplateLibrary - 增强版模板库组件
- * 
+ *
  * 支持三种显示模式：
  * - dialog: 弹窗模式，完整功能
  * - sidebar: 侧边栏模式，紧凑布局
  * - embedded: 内嵌模式，完整功能
- * 
+ *
  * @component
  */
-import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from "vue"
-import { ElMessage } from "element-plus"
+import {
+  ref,
+  reactive,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  watch,
+} from "vue";
+import { ElMessage } from "element-plus";
 import {
   Plus,
   Search,
@@ -368,305 +405,310 @@ import {
   Star,
   View,
   ArrowRight,
-} from "@element-plus/icons-vue"
-import TemplatePreview from "./TemplatePreview.vue"
-import TemplateEditor from "./TemplateEditor.vue"
-import { templateApi } from "@/api/template"
-import { handleApiError, showSuccess } from "@/utils/error-handler"
-import { 
-  SYSTEM_TEMPLATES, 
+} from "@element-plus/icons-vue";
+import TemplatePreview from "./TemplatePreview.vue";
+import TemplateEditor from "./TemplateEditor.vue";
+import { templateApi } from "@/api/template";
+import { handleApiError, showSuccess } from "@/utils/error-handler";
+import {
+  SYSTEM_TEMPLATES,
   TEMPLATE_CATEGORIES,
-  getPopularSystemTemplates 
-} from "@/config/systemTemplates"
-import { 
-  filterTemplatesByCategory, 
-  searchTemplates, 
+  getPopularSystemTemplates,
+} from "@/config/systemTemplates";
+import {
+  filterTemplatesByCategory,
+  searchTemplates,
   mergeTemplates,
   sortTemplatesByUsage,
-  sortTemplatesByRating
-} from "@/utils/templateUtils"
-import { useTemplatePreferences } from "@/composables/useTemplatePreferences"
+  sortTemplatesByRating,
+} from "@/utils/templateUtils";
+import { useTemplatePreferences } from "@/composables/useTemplatePreferences";
 
 // Props
 const props = defineProps({
   /** 显示模式: dialog | sidebar | embedded */
   mode: {
     type: String,
-    default: 'dialog',
-    validator: (value) => ['dialog', 'sidebar', 'embedded'].includes(value)
+    default: "dialog",
+    validator: (value) => ["dialog", "sidebar", "embedded"].includes(value),
   },
   /** 是否显示系统模板 */
   showSystemTemplates: {
     type: Boolean,
-    default: true
+    default: true,
   },
   /** 预选分类 */
   selectedCategory: {
     type: String,
-    default: null
+    default: null,
   },
   /** 最大显示数量（sidebar 模式） */
   maxItems: {
     type: Number,
-    default: 6
-  }
-})
+    default: 6,
+  },
+});
 
 // Emits
-const emit = defineEmits(['apply', 'close', 'open-full-library'])
+const emit = defineEmits(["apply", "close", "open-full-library"]);
 
 // 偏好管理
-const { addToRecent, setLastCategory, getLastCategory } = useTemplatePreferences()
+const { addToRecent, setLastCategory, getLastCategory } =
+  useTemplatePreferences();
 
 // 状态
-const loading = ref(false)
-const userTemplates = ref([])
-const viewMode = ref("grid")
-const selectedTemplate = ref(null)
-const previewDialogVisible = ref(false)
-const createDialogVisible = ref(false)
+const loading = ref(false);
+const userTemplates = ref([]);
+const viewMode = ref("grid");
+const selectedTemplate = ref(null);
+const previewDialogVisible = ref(false);
+const createDialogVisible = ref(false);
 
 // 筛选条件
 const filters = reactive({
   search: "",
-  categoryId: props.selectedCategory || getLastCategory() || 'all',
+  categoryId: props.selectedCategory || getLastCategory() || "all",
   tags: [],
   sortBy: "usage_count",
   sortOrder: "DESC",
-})
+});
 
 // 分页
 const pagination = reactive({
   page: 1,
   pageSize: 12,
   total: 0,
-})
+});
 
 // 热门标签
-const popularTags = ref(["营销", "教程", "新闻", "社交媒体", "产品发布"])
+const popularTags = ref(["营销", "教程", "新闻", "社交媒体", "产品发布"]);
 
 // 计算属性：所有分类
 const allCategories = computed(() => {
-  return TEMPLATE_CATEGORIES
-})
+  return TEMPLATE_CATEGORIES;
+});
 
 // 计算属性：合并后的模板列表
 const allTemplates = computed(() => {
   if (props.showSystemTemplates) {
-    return mergeTemplates(userTemplates.value)
+    return mergeTemplates(userTemplates.value);
   }
-  return userTemplates.value
-})
+  return userTemplates.value;
+});
 
 // 计算属性：筛选和排序后的模板
 const filteredTemplates = computed(() => {
-  let result = allTemplates.value
-  
+  let result = allTemplates.value;
+
   // 分类筛选
-  if (filters.categoryId && filters.categoryId !== 'all') {
-    result = filterTemplatesByCategory(result, filters.categoryId)
+  if (filters.categoryId && filters.categoryId !== "all") {
+    result = filterTemplatesByCategory(result, filters.categoryId);
   }
-  
+
   // 搜索筛选
   if (filters.search) {
-    result = searchTemplates(result, filters.search)
+    result = searchTemplates(result, filters.search);
   }
-  
+
   // 标签筛选
   if (filters.tags.length > 0) {
-    result = result.filter(t => 
-      t.tags && filters.tags.some(tag => t.tags.includes(tag))
-    )
+    result = result.filter(
+      (t) => t.tags && filters.tags.some((tag) => t.tags.includes(tag)),
+    );
   }
-  
+
   // 排序
-  if (filters.sortBy === 'usage_count') {
-    result = sortTemplatesByUsage(result, 'desc')
-  } else if (filters.sortBy === 'rating') {
-    result = sortTemplatesByRating(result, 'desc')
+  if (filters.sortBy === "usage_count") {
+    result = sortTemplatesByUsage(result, "desc");
+  } else if (filters.sortBy === "rating") {
+    result = sortTemplatesByRating(result, "desc");
   }
-  
-  return result
-})
+
+  return result;
+});
 
 // 计算属性：显示的模板（考虑分页和 maxItems）
 const displayedTemplates = computed(() => {
-  if (props.mode === 'sidebar') {
-    return filteredTemplates.value.slice(0, props.maxItems)
+  if (props.mode === "sidebar") {
+    return filteredTemplates.value.slice(0, props.maxItems);
   }
-  
-  const start = (pagination.page - 1) * pagination.pageSize
-  const end = start + pagination.pageSize
-  return filteredTemplates.value.slice(start, end)
-})
+
+  const start = (pagination.page - 1) * pagination.pageSize;
+  const end = start + pagination.pageSize;
+  return filteredTemplates.value.slice(start, end);
+});
 
 // 计算属性：是否有更多模板
 const hasMoreTemplates = computed(() => {
-  return filteredTemplates.value.length > props.maxItems
-})
+  return filteredTemplates.value.length > props.maxItems;
+});
 
 // 计算属性：推荐模板
 const recommendedTemplates = computed(() => {
-  return getPopularSystemTemplates(3)
-})
+  return getPopularSystemTemplates(3);
+});
 
 // 更新分页总数
-watch(filteredTemplates, (newVal) => {
-  pagination.total = newVal.length
-}, { immediate: true })
+watch(
+  filteredTemplates,
+  (newVal) => {
+    pagination.total = newVal.length;
+  },
+  { immediate: true },
+);
 
 // 加载用户模板
 const loadUserTemplates = async () => {
-  loading.value = true
+  loading.value = true;
   try {
     const params = {
       limit: 100,
       offset: 0,
-    }
+    };
 
-    const response = await templateApi.getTemplates(params)
+    const response = await templateApi.getTemplates(params);
     if (response && response.success) {
-      userTemplates.value = (response.data?.templates || []).map(t => ({
+      userTemplates.value = (response.data?.templates || []).map((t) => ({
         ...t,
-        type: 'user',
-        usageCount: t.usage_count || 0
-      }))
+        type: "user",
+        usageCount: t.usage_count || 0,
+      }));
     }
   } catch (error) {
     // API 失败时使用空列表，系统模板仍然可用
-    console.warn('加载用户模板失败，使用系统模板:', error)
-    userTemplates.value = []
+    console.warn("加载用户模板失败，使用系统模板:", error);
+    userTemplates.value = [];
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 // 搜索防抖
-let searchTimer = null
+let searchTimer = null;
 const handleSearch = () => {
-  clearTimeout(searchTimer)
+  clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
-    pagination.page = 1
-  }, 300)
-}
+    pagination.page = 1;
+  }, 300);
+};
 
 // 清除搜索
 const clearSearch = () => {
-  filters.search = ''
-  filters.categoryId = 'all'
-  filters.tags = []
-  pagination.page = 1
-}
+  filters.search = "";
+  filters.categoryId = "all";
+  filters.tags = [];
+  pagination.page = 1;
+};
 
 // 分类变更
 const handleCategoryChange = () => {
-  pagination.page = 1
-  setLastCategory(filters.categoryId)
-}
+  pagination.page = 1;
+  setLastCategory(filters.categoryId);
+};
 
 // 分类点击（sidebar 模式）
 const handleCategoryClick = (categoryId) => {
-  filters.categoryId = filters.categoryId === categoryId ? 'all' : categoryId
-  setLastCategory(filters.categoryId)
-}
+  filters.categoryId = filters.categoryId === categoryId ? "all" : categoryId;
+  setLastCategory(filters.categoryId);
+};
 
 // 筛选变更
 const handleFilterChange = () => {
-  pagination.page = 1
-}
+  pagination.page = 1;
+};
 
 // 切换标签
 const toggleTag = (tag) => {
-  const index = filters.tags.indexOf(tag)
+  const index = filters.tags.indexOf(tag);
   if (index > -1) {
-    filters.tags.splice(index, 1)
+    filters.tags.splice(index, 1);
   } else {
-    filters.tags.push(tag)
+    filters.tags.push(tag);
   }
-  pagination.page = 1
-}
+  pagination.page = 1;
+};
 
 // 卡片点击
 const handleCardClick = (template) => {
-  if (props.mode === 'sidebar') {
-    handleApplyTemplate(template)
+  if (props.mode === "sidebar") {
+    handleApplyTemplate(template);
   }
-}
+};
 
 // 预览模板
 const previewTemplate = async (template) => {
   // 系统模板直接使用本地数据
-  if (template.type === 'system') {
-    selectedTemplate.value = template
-    previewDialogVisible.value = true
-    return
+  if (template.type === "system") {
+    selectedTemplate.value = template;
+    previewDialogVisible.value = true;
+    return;
   }
-  
+
   try {
-    const response = await templateApi.getTemplateDetail(template.id)
+    const response = await templateApi.getTemplateDetail(template.id);
     if (response) {
-      selectedTemplate.value = { ...response, type: 'user' }
-      previewDialogVisible.value = true
+      selectedTemplate.value = { ...response, type: "user" };
+      previewDialogVisible.value = true;
     }
   } catch (error) {
-    handleApiError(error, `预览模板"${template.name}"`)
+    handleApiError(error, `预览模板"${template.name}"`);
   }
-}
+};
 
 // 应用模板
 const handleApplyTemplate = (template) => {
   // 记录使用历史
-  addToRecent(template.id)
-  
+  addToRecent(template.id);
+
   // 触发事件
-  emit("apply", { template, variables: {} })
-  
-  ElMessage.success(`已应用模板：${template.name}`)
-}
+  emit("apply", { template, variables: {} });
+
+  ElMessage.success(`已应用模板：${template.name}`);
+};
 
 // 从预览对话框应用模板
 const handleApplyFromPreview = (template, variables) => {
-  previewDialogVisible.value = false
-  addToRecent(template.id)
-  emit("apply", { template, variables })
-}
+  previewDialogVisible.value = false;
+  addToRecent(template.id);
+  emit("apply", { template, variables });
+};
 
 // 显示创建对话框
 const showCreateDialog = () => {
-  createDialogVisible.value = true
-}
+  createDialogVisible.value = true;
+};
 
 // 创建成功
 const handleCreateSuccess = () => {
-  createDialogVisible.value = false
-  showSuccess("内容模板创建成功")
-  loadUserTemplates()
-}
+  createDialogVisible.value = false;
+  showSuccess("内容模板创建成功");
+  loadUserTemplates();
+};
 
 // 获取模板渐变色
 const getTemplateGradient = (template) => {
   const gradients = {
-    '文章': 'gradient-blue',
-    '社交媒体': 'gradient-pink',
-    '营销': 'gradient-orange',
-    '视频': 'gradient-purple',
-    '新闻': 'gradient-green',
-    '博客': 'gradient-cyan'
-  }
-  return gradients[template.category] || 'gradient-default'
-}
+    文章: "gradient-blue",
+    社交媒体: "gradient-pink",
+    营销: "gradient-orange",
+    视频: "gradient-purple",
+    新闻: "gradient-green",
+    博客: "gradient-cyan",
+  };
+  return gradients[template.category] || "gradient-default";
+};
 
 // 初始化
 onMounted(() => {
-  loadUserTemplates()
-})
+  loadUserTemplates();
+});
 
 onBeforeUnmount(() => {
   if (searchTimer) {
-    clearTimeout(searchTimer)
-    searchTimer = null
+    clearTimeout(searchTimer);
+    searchTimer = null;
   }
-  userTemplates.value = []
-  selectedTemplate.value = null
-})
+  userTemplates.value = [];
+  selectedTemplate.value = null;
+});
 </script>

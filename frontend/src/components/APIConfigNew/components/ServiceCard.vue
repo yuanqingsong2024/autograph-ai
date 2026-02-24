@@ -1,11 +1,11 @@
 <template>
-  <div 
-    class="service-card api-config-service-card" 
-    :class="{ 
-      configured: service.configured, 
+  <div
+    class="service-card api-config-service-card"
+    :class="{
+      configured: service.configured,
       expanded: isExpanded,
       'test-success': lastTestResult === true,
-      'test-failed': lastTestResult === false
+      'test-failed': lastTestResult === false,
     }"
     :data-service-id="service.id"
   >
@@ -19,14 +19,30 @@
           <h4 class="service-name">{{ service.name }}</h4>
           <p class="service-desc">{{ service.description }}</p>
           <!-- 配置时间显示 - Requirements 4.2 -->
-          <p v-if="service.configured && service.configuredAt" class="config-time">
+          <p
+            v-if="service.configured && service.configuredAt"
+            class="config-time"
+          >
             <el-icon><Clock /></el-icon>
             配置于 {{ formatConfigTime(service.configuredAt) }}
           </p>
           <!-- 最后测试时间和结果 - Requirements 4.5 -->
-          <p v-if="service.lastTestTime" class="test-time" :class="{ success: lastTestResult === true, failed: lastTestResult === false }">
+          <p
+            v-if="service.lastTestTime"
+            class="test-time"
+            :class="{
+              success: lastTestResult === true,
+              failed: lastTestResult === false,
+            }"
+          >
             <el-icon><Timer /></el-icon>
-            {{ lastTestResult === true ? '测试通过' : lastTestResult === false ? '测试失败' : '已测试' }}
+            {{
+              lastTestResult === true
+                ? "测试通过"
+                : lastTestResult === false
+                  ? "测试失败"
+                  : "已测试"
+            }}
             · {{ formatConfigTime(service.lastTestTime) }}
           </p>
         </div>
@@ -34,21 +50,25 @@
       <div class="header-actions">
         <!-- 状态标识 - Requirements 4.2, 4.3 -->
         <div class="status-indicators">
-          <el-tag :type="service.configured ? 'success' : 'info'" size="small" class="status-tag">
+          <el-tag
+            :type="service.configured ? 'success' : 'info'"
+            size="small"
+            class="status-tag"
+          >
             <el-icon v-if="service.configured"><CircleCheck /></el-icon>
             <el-icon v-else><Warning /></el-icon>
-            {{ service.configured ? '已配置' : '未配置' }}
+            {{ service.configured ? "已配置" : "未配置" }}
           </el-tag>
           <!-- 测试状态指示器 -->
-          <el-tag 
-            v-if="service.configured && lastTestResult !== null" 
-            :type="lastTestResult ? 'success' : 'danger'" 
-            size="small" 
+          <el-tag
+            v-if="service.configured && lastTestResult !== null"
+            :type="lastTestResult ? 'success' : 'danger'"
+            size="small"
             class="test-status-tag"
           >
             <el-icon v-if="lastTestResult"><Select /></el-icon>
             <el-icon v-else><CloseBold /></el-icon>
-            {{ lastTestResult ? '连接正常' : '连接异常' }}
+            {{ lastTestResult ? "连接正常" : "连接异常" }}
           </el-tag>
         </div>
         <el-icon class="expand-icon" :class="{ rotated: isExpanded }">
@@ -59,15 +79,17 @@
 
     <!-- 快速操作 -->
     <div v-show="!isExpanded" class="quick-actions">
-      <el-tooltip 
-        :content="service.configured ? '测试API连接是否正常' : '请先保存配置后再测试'"
+      <el-tooltip
+        :content="
+          service.configured ? '测试API连接是否正常' : '请先保存配置后再测试'
+        "
         placement="top"
         effect="light"
         :popper-class="'api-config-tooltip'"
       >
-        <el-button 
-          type="primary" 
-          size="small" 
+        <el-button
+          type="primary"
+          size="small"
           :loading="testing"
           :disabled="!service.configured"
           @click.stop="$emit('test')"
@@ -76,7 +98,7 @@
           测试
         </el-button>
       </el-tooltip>
-      <el-tooltip 
+      <el-tooltip
         content="编辑服务配置信息"
         placement="top"
         effect="light"
@@ -99,52 +121,65 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { ArrowDown, Connection, Edit, Clock, Timer, CircleCheck, Warning, Select, CloseBold } from '@element-plus/icons-vue'
-import { ElTooltip } from 'element-plus'
+import { computed } from "vue";
+import {
+  ArrowDown,
+  Connection,
+  Edit,
+  Clock,
+  Timer,
+  CircleCheck,
+  Warning,
+  Select,
+  CloseBold,
+} from "@element-plus/icons-vue";
+import { ElTooltip } from "element-plus";
 
 const props = defineProps({
   service: { type: Object, required: true },
   isExpanded: { type: Boolean, default: false },
-  testing: { type: Boolean, default: false }
-})
+  testing: { type: Boolean, default: false },
+});
 
-defineEmits(['toggle', 'test', 'edit'])
+defineEmits(["toggle", "test", "edit"]);
 
 // 计算最后测试结果 - Requirements 4.5
 const lastTestResult = computed(() => {
-  if (props.service.lastTestResult === undefined || props.service.lastTestResult === null) {
-    return null
+  if (
+    props.service.lastTestResult === undefined ||
+    props.service.lastTestResult === null
+  ) {
+    return null;
   }
-  return props.service.lastTestResult
-})
+  return props.service.lastTestResult;
+});
 
 // 格式化配置时间 - Requirements 4.2
 function formatConfigTime(timeStr) {
-  if (!timeStr) return ''
-  
+  if (!timeStr) return "";
+
   try {
-    const date = new Date(timeStr)
-    const now = new Date()
-    const diffMs = now - date
-    const diffMins = Math.floor(diffMs / 60000)
-    const diffHours = Math.floor(diffMs / 3600000)
-    const diffDays = Math.floor(diffMs / 86400000)
-    
-    if (diffMins < 1) return '刚刚'
-    if (diffMins < 60) return `${diffMins}分钟前`
-    if (diffHours < 24) return `${diffHours}小时前`
-    if (diffDays < 7) return `${diffDays}天前`
-    
+    const date = new Date(timeStr);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "刚刚";
+    if (diffMins < 60) return `${diffMins}分钟前`;
+    if (diffHours < 24) return `${diffHours}小时前`;
+    if (diffDays < 7) return `${diffDays}天前`;
+
     // 超过7天显示具体日期
-    return date.toLocaleDateString('zh-CN', { 
-      month: 'short', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
+    return date.toLocaleDateString("zh-CN", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   } catch {
-    return timeStr
+    return timeStr;
   }
 }
 </script>
@@ -158,8 +193,9 @@ function formatConfigTime(timeStr) {
   border: none;
   outline: none;
   box-shadow: none;
-  transition: box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
-              transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
   position: relative;
   contain: layout style; /* 布局隔离，防止展开动画影响其他卡片 */
@@ -178,7 +214,7 @@ function formatConfigTime(timeStr) {
 }
 
 .service-card.configured::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -190,7 +226,7 @@ function formatConfigTime(timeStr) {
 
 /* 配置成功徽章 */
 .service-card.configured::after {
-  content: '✓';
+  content: "✓";
   position: absolute;
   top: 12px;
   right: 12px;
@@ -253,7 +289,9 @@ function formatConfigTime(timeStr) {
   color: white;
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .service-icon:hover {
@@ -335,13 +373,21 @@ function formatConfigTime(timeStr) {
 }
 
 .test-status-tag.el-tag--success {
-  background: linear-gradient(135deg, rgba(103, 194, 58, 0.15) 0%, rgba(82, 196, 26, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(103, 194, 58, 0.15) 0%,
+    rgba(82, 196, 26, 0.1) 100%
+  );
   border: 1px solid rgba(103, 194, 58, 0.3);
   color: #67c23a;
 }
 
 .test-status-tag.el-tag--danger {
-  background: linear-gradient(135deg, rgba(245, 108, 108, 0.15) 0%, rgba(238, 90, 90, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(245, 108, 108, 0.15) 0%,
+    rgba(238, 90, 90, 0.1) 100%
+  );
   border: 1px solid rgba(245, 108, 108, 0.3);
   color: #f56c6c;
 }
@@ -357,7 +403,7 @@ function formatConfigTime(timeStr) {
 }
 
 .service-card.test-failed.configured::after {
-  content: '!';
+  content: "!";
   background: linear-gradient(135deg, #f56c6c 0%, #ee5a5a 100%);
   box-shadow: 0 2px 8px rgba(245, 108, 108, 0.4);
 }
@@ -460,14 +506,16 @@ function formatConfigTime(timeStr) {
 }
 
 .expand-enter-active {
-  transition: opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1), 
-              transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
 }
 
 .expand-leave-active {
-  transition: opacity 0.22s cubic-bezier(0.4, 0, 1, 1), 
-              transform 0.22s cubic-bezier(0.4, 0, 1, 1);
+  transition:
+    opacity 0.22s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.22s cubic-bezier(0.4, 0, 1, 1);
   overflow: hidden;
 }
 
@@ -504,7 +552,11 @@ html.dark .api-config-service-card.service-card:hover,
 html.dark .api-config-service-card.service-card.configured,
 .dark .api-config-service-card.service-card.configured,
 [data-theme="dark"] .api-config-service-card.service-card.configured {
-  background: linear-gradient(135deg, rgba(82, 196, 26, 0.15) 0%, rgba(56, 158, 13, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(82, 196, 26, 0.15) 0%,
+    rgba(56, 158, 13, 0.1) 100%
+  );
 }
 
 html.dark .service-card.configured::before,
@@ -567,7 +619,11 @@ html.dark .test-time.failed,
 html.dark .test-status-tag.el-tag--success,
 .dark .test-status-tag.el-tag--success,
 [data-theme="dark"] .test-status-tag.el-tag--success {
-  background: linear-gradient(135deg, rgba(103, 194, 58, 0.2) 0%, rgba(82, 196, 26, 0.15) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(103, 194, 58, 0.2) 0%,
+    rgba(82, 196, 26, 0.15) 100%
+  );
   border-color: rgba(103, 194, 58, 0.4);
   color: #86efac;
 }
@@ -575,7 +631,11 @@ html.dark .test-status-tag.el-tag--success,
 html.dark .test-status-tag.el-tag--danger,
 .dark .test-status-tag.el-tag--danger,
 [data-theme="dark"] .test-status-tag.el-tag--danger {
-  background: linear-gradient(135deg, rgba(245, 108, 108, 0.2) 0%, rgba(238, 90, 90, 0.15) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(245, 108, 108, 0.2) 0%,
+    rgba(238, 90, 90, 0.15) 100%
+  );
   border-color: rgba(245, 108, 108, 0.4);
   color: #fca5a5;
 }
@@ -639,12 +699,12 @@ html.dark .quick-actions :deep(.el-button--primary:hover),
   .quick-actions :deep(.el-button) {
     transition: none !important;
   }
-  
+
   .expand-enter-active,
   .expand-leave-active {
     transition: opacity 0.1s ease !important;
   }
-  
+
   .expand-enter-from,
   .expand-leave-to {
     transform: none !important;

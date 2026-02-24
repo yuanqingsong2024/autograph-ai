@@ -1,20 +1,18 @@
 /* 全局样式文件 */
 
 /* 导入统一排版系统 - 最高优先级 */
-@import "./typography-system.css";
+/* 导入统一排版系统 - 最高优先级 */
+/* 导入设计令牌系统 - 必须最先加载 */
+@import "./design-system/index.css";
+
+/* 导入统一排版系统 - 最高优先级 */
 
 /* 导入统一大圆角系统 - 高优先级 */
 @import "./unified-large-border-radius.css";
 
 /* 导入主题样式文件 */
 @import "./settings-light-theme.css";
-@import "./dark-theme-global.css";
-@import "./dark-theme-optimization.css";
-@import "./publishing-dark-theme.css";
-@import "./publishing-dark-theme-force.css";
-@import "./dashboard-stats-overview-dark-fix.css";
-@import "./dark-theme-text-optimization.css";
-@import "./page-header-dark-theme.css";
+@import "./themes/dark-unified.css";
 @import "./quick-action-fab.css";
 
 /* 导入主题过渡样式 - 在主题文件之后加载，确保过渡效果正确应用 */
@@ -53,7 +51,8 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   height: 100%;
@@ -601,6 +600,7 @@ html, body {
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -610,6 +610,7 @@ html, body {
   from {
     opacity: 1;
   }
+
   to {
     opacity: 0;
   }
@@ -620,6 +621,7 @@ html, body {
     opacity: 0;
     transform: translateY(30px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -631,6 +633,7 @@ html, body {
     opacity: 0;
     transform: translateY(-30px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -642,6 +645,7 @@ html, body {
     opacity: 0;
     transform: translateX(-30px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -653,6 +657,7 @@ html, body {
     opacity: 0;
     transform: translateX(30px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -664,6 +669,7 @@ html, body {
     opacity: 0;
     transform: scale(0.8);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -674,24 +680,35 @@ html, body {
   0% {
     transform: scale(1);
   }
+
   50% {
     transform: scale(1.05);
   }
+
   100% {
     transform: scale(1);
   }
 }
 
 @keyframes bounce {
-  0%, 20%, 53%, 80%, 100% {
+
+  0%,
+  20%,
+  53%,
+  80%,
+  100% {
     transform: translate3d(0, 0, 0);
   }
-  40%, 43% {
+
+  40%,
+  43% {
     transform: translate3d(0, -30px, 0);
   }
+
   70% {
     transform: translate3d(0, -15px, 0);
   }
+
   90% {
     transform: translate3d(0, -4px, 0);
   }
@@ -739,9 +756,11 @@ html, body {
   .d-sm-none {
     display: none !important;
   }
+
   .d-sm-block {
     display: block !important;
   }
+
   .d-sm-flex {
     display: flex !important;
   }
@@ -751,9 +770,11 @@ html, body {
   .d-md-none {
     display: none !important;
   }
+
   .d-md-block {
     display: block !important;
   }
+
   .d-md-flex {
     display: flex !important;
   }
@@ -763,9 +784,11 @@ html, body {
   .d-lg-none {
     display: none !important;
   }
+
   .d-lg-block {
     display: block !important;
   }
+
   .d-lg-flex {
     display: flex !important;
   }
@@ -775,9 +798,11 @@ html, body {
   .d-xl-none {
     display: none !important;
   }
+
   .d-xl-block {
     display: block !important;
   }
+
   .d-xl-flex {
     display: flex !important;
   }
@@ -851,16 +876,16 @@ html, body {
   .no-print {
     display: none !important;
   }
-  
+
   .print-only {
     display: block !important;
   }
-  
+
   body {
     background: white !important;
     color: black !important;
   }
-  
+
   .el-card {
     box-shadow: none !important;
     border: 1px solid #ddd !important;
@@ -893,11 +918,11 @@ html:not(.dark),
   .el-button {
     border-width: 2px;
   }
-  
+
   .el-input__wrapper {
     border-width: 2px;
   }
-  
+
   .el-card {
     border-width: 2px;
   }
@@ -910,7 +935,7 @@ html:not(.dark),
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  
+
   /* 登录页面动画例外 */
   .login-container *,
   .login-container *::before,
@@ -1068,24 +1093,24 @@ html:not(.dark),
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .responsive-flex .el-input,
   .responsive-flex .el-select {
     min-width: auto;
     max-width: none;
     width: 100%;
   }
-  
+
   .card-header {
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .header-actions {
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .header-actions .el-input {
     min-width: auto;
     max-width: none;
@@ -1160,15 +1185,16 @@ html:not(.dark),
 
 /* 响应式表格样式 */
 @media (max-width: 1200px) {
+
   .el-table .el-table__header-wrapper,
   .el-table .el-table__body-wrapper {
     overflow-x: auto;
   }
-  
+
   .el-table {
     min-width: 800px;
   }
-  
+
   .el-table-column {
     min-width: 80px !important;
   }
@@ -1179,23 +1205,23 @@ html:not(.dark),
     min-width: 600px;
     font-size: 12px;
   }
-  
+
   .el-table .el-table__cell {
     padding: 8px 4px;
   }
-  
+
   .el-table .el-button {
     padding: 4px 8px;
     font-size: 12px;
   }
-  
+
   .el-table .el-tag {
     font-size: 11px;
     padding: 0 4px;
     height: 20px;
     line-height: 20px;
   }
-  
+
   /* 操作列按钮优化 */
   .el-table .el-table-column[label="操作"] .el-button {
     margin: 1px;
@@ -1208,16 +1234,16 @@ html:not(.dark),
     min-width: 500px;
     font-size: 11px;
   }
-  
+
   .el-table .el-table__cell {
     padding: 6px 2px;
   }
-  
+
   .el-table .el-button {
     padding: 2px 4px;
     font-size: 10px;
   }
-  
+
   .el-table .el-tag {
     font-size: 10px;
     padding: 0 2px;
@@ -1310,16 +1336,16 @@ html:not(.dark),
   .el-dialog {
     border-radius: 20px;
   }
-  
+
   .el-dialog__header {
     border-radius: 20px 20px 0 0;
     padding: 16px 20px;
   }
-  
+
   .el-dialog__body {
     padding: 20px;
   }
-  
+
   .el-dialog__footer {
     border-radius: 0 0 20px 20px;
     padding: 12px 20px;

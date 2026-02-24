@@ -1,8 +1,8 @@
 /**
  * 系统预设模板数据
- * 
+ *
  * 提供 6 个常用的内容创作模板，帮助用户快速开始创作
- * 
+ *
  * @module config/systemTemplates
  */
 
@@ -12,19 +12,19 @@
  */
 export const SYSTEM_TEMPLATES = [
   {
-    id: 'sys-article-professional',
-    name: '专业文章模板',
-    description: '适用于行业分析、深度报道、专业解读等内容创作',
-    type: 'system',
-    contentType: 'article',
-    style: 'professional',
-    platform: 'wechat',
-    category: '文章',
-    tags: ['专业', '深度', '分析', '行业'],
+    id: "sys-article-professional",
+    name: "专业文章模板",
+    description: "适用于行业分析、深度报道、专业解读等内容创作",
+    type: "system",
+    contentType: "article",
+    style: "professional",
+    platform: "wechat",
+    category: "文章",
+    tags: ["专业", "深度", "分析", "行业"],
     usageCount: 1250,
     rating: 4.8,
     thumbnail: null,
-    scenarios: ['行业报告', '市场分析', '技术解读', '趋势预测'],
+    scenarios: ["行业报告", "市场分析", "技术解读", "趋势预测"],
     templateContent: `请根据以下要求生成一篇专业文章：
 
 【主题】{{topic}}
@@ -39,9 +39,27 @@ export const SYSTEM_TEMPLATES = [
 
 写作风格：专业、客观、有深度，适当使用行业术语`,
     variables: [
-      { name: 'topic', label: '文章主题', type: 'text', required: true, defaultValue: '' },
-      { name: 'audience', label: '目标读者', type: 'text', required: false, defaultValue: '行业从业者' },
-      { name: 'keyPoints', label: '核心观点', type: 'text', required: false, defaultValue: '' }
+      {
+        name: "topic",
+        label: "文章主题",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "audience",
+        label: "目标读者",
+        type: "text",
+        required: false,
+        defaultValue: "行业从业者",
+      },
+      {
+        name: "keyPoints",
+        label: "核心观点",
+        type: "text",
+        required: false,
+        defaultValue: "",
+      },
     ],
     exampleContent: `# 2024年人工智能行业发展趋势分析
 
@@ -67,23 +85,23 @@ export const SYSTEM_TEMPLATES = [
 ## 结语
 
 面对AI技术的快速发展，企业需要积极拥抱变化...`,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z'
+    createdAt: "2024-01-01T00:00:00Z",
+    updatedAt: "2024-01-01T00:00:00Z",
   },
   {
-    id: 'sys-social-casual',
-    name: '社交媒体轻松文案',
-    description: '适用于微博、小红书等社交平台的轻松互动内容',
-    type: 'system',
-    contentType: 'social',
-    style: 'casual',
-    platform: 'weibo',
-    category: '社交媒体',
-    tags: ['轻松', '互动', '日常', '分享'],
+    id: "sys-social-casual",
+    name: "社交媒体轻松文案",
+    description: "适用于微博、小红书等社交平台的轻松互动内容",
+    type: "system",
+    contentType: "social",
+    style: "casual",
+    platform: "weibo",
+    category: "社交媒体",
+    tags: ["轻松", "互动", "日常", "分享"],
     usageCount: 2100,
     rating: 4.7,
     thumbnail: null,
-    scenarios: ['日常分享', '产品种草', '生活记录', '互动话题'],
+    scenarios: ["日常分享", "产品种草", "生活记录", "互动话题"],
     templateContent: `请生成一条社交媒体文案：
 
 【内容主题】{{theme}}
@@ -97,9 +115,29 @@ export const SYSTEM_TEMPLATES = [
 4. 结尾可以引导互动（提问、投票等）
 5. 添加3-5个相关话题标签`,
     variables: [
-      { name: 'theme', label: '内容主题', type: 'text', required: true, defaultValue: '' },
-      { name: 'tone', label: '情感基调', type: 'select', required: false, defaultValue: '轻松愉快', options: ['轻松愉快', '温馨感人', '幽默搞笑', '励志正能量'] },
-      { name: 'platform', label: '目标平台', type: 'select', required: false, defaultValue: '微博', options: ['微博', '小红书', '抖音', '微信朋友圈'] }
+      {
+        name: "theme",
+        label: "内容主题",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "tone",
+        label: "情感基调",
+        type: "select",
+        required: false,
+        defaultValue: "轻松愉快",
+        options: ["轻松愉快", "温馨感人", "幽默搞笑", "励志正能量"],
+      },
+      {
+        name: "platform",
+        label: "目标平台",
+        type: "select",
+        required: false,
+        defaultValue: "微博",
+        options: ["微博", "小红书", "抖音", "微信朋友圈"],
+      },
     ],
     exampleContent: `🌟 今天发现了一个超棒的咖啡店！
 
@@ -110,23 +148,23 @@ export const SYSTEM_TEMPLATES = [
 你们平时喜欢去什么样的咖啡店呢？评论区告诉我！
 
 #咖啡探店 #周末好去处 #生活小确幸 #打卡`,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z'
+    createdAt: "2024-01-01T00:00:00Z",
+    updatedAt: "2024-01-01T00:00:00Z",
   },
   {
-    id: 'sys-marketing-creative',
-    name: '创意营销文案',
-    description: '适用于产品推广、活动宣传、品牌营销等场景',
-    type: 'system',
-    contentType: 'marketing',
-    style: 'creative',
-    platform: 'xiaohongshu',
-    category: '营销',
-    tags: ['创意', '营销', '推广', '转化'],
+    id: "sys-marketing-creative",
+    name: "创意营销文案",
+    description: "适用于产品推广、活动宣传、品牌营销等场景",
+    type: "system",
+    contentType: "marketing",
+    style: "creative",
+    platform: "xiaohongshu",
+    category: "营销",
+    tags: ["创意", "营销", "推广", "转化"],
     usageCount: 1800,
     rating: 4.6,
     thumbnail: null,
-    scenarios: ['产品推广', '活动宣传', '品牌故事', '促销活动'],
+    scenarios: ["产品推广", "活动宣传", "品牌故事", "促销活动"],
     templateContent: `请生成一篇创意营销文案：
 
 【产品/活动】{{product}}
@@ -143,10 +181,35 @@ export const SYSTEM_TEMPLATES = [
 
 风格要求：创意新颖、情感共鸣、突出价值`,
     variables: [
-      { name: 'product', label: '产品/活动名称', type: 'text', required: true, defaultValue: '' },
-      { name: 'sellingPoints', label: '核心卖点', type: 'text', required: true, defaultValue: '' },
-      { name: 'targetAudience', label: '目标人群', type: 'text', required: false, defaultValue: '年轻消费者' },
-      { name: 'goal', label: '营销目标', type: 'select', required: false, defaultValue: '提升转化', options: ['提升转化', '品牌曝光', '用户互动', '引流获客'] }
+      {
+        name: "product",
+        label: "产品/活动名称",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "sellingPoints",
+        label: "核心卖点",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "targetAudience",
+        label: "目标人群",
+        type: "text",
+        required: false,
+        defaultValue: "年轻消费者",
+      },
+      {
+        name: "goal",
+        label: "营销目标",
+        type: "select",
+        required: false,
+        defaultValue: "提升转化",
+        options: ["提升转化", "品牌曝光", "用户互动", "引流获客"],
+      },
     ],
     exampleContent: `【限时特惠】还在为熬夜后的暗沉肌肤烦恼？
 
@@ -164,23 +227,23 @@ export const SYSTEM_TEMPLATES = [
 🎁 限时福利：
 前100名下单，买一送一！
 点击链接，立即抢购 👇`,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z'
+    createdAt: "2024-01-01T00:00:00Z",
+    updatedAt: "2024-01-01T00:00:00Z",
   },
   {
-    id: 'sys-video-script',
-    name: '短视频脚本模板',
-    description: '适用于抖音、快手等短视频平台的脚本创作',
-    type: 'system',
-    contentType: 'video',
-    style: 'creative',
-    platform: 'douyin',
-    category: '视频',
-    tags: ['短视频', '脚本', '创意', '抖音'],
+    id: "sys-video-script",
+    name: "短视频脚本模板",
+    description: "适用于抖音、快手等短视频平台的脚本创作",
+    type: "system",
+    contentType: "video",
+    style: "creative",
+    platform: "douyin",
+    category: "视频",
+    tags: ["短视频", "脚本", "创意", "抖音"],
     usageCount: 1650,
     rating: 4.5,
     thumbnail: null,
-    scenarios: ['产品展示', '教程分享', '剧情演绎', '知识科普'],
+    scenarios: ["产品展示", "教程分享", "剧情演绎", "知识科普"],
     templateContent: `请生成一个短视频脚本：
 
 【视频主题】{{topic}}
@@ -200,10 +263,36 @@ export const SYSTEM_TEMPLATES = [
 - 旁白/字幕
 - 背景音乐建议（可选）`,
     variables: [
-      { name: 'topic', label: '视频主题', type: 'text', required: true, defaultValue: '' },
-      { name: 'duration', label: '视频时长', type: 'select', required: false, defaultValue: '30秒', options: ['15秒', '30秒', '60秒', '3分钟'] },
-      { name: 'videoType', label: '视频类型', type: 'select', required: false, defaultValue: '产品展示', options: ['产品展示', '教程分享', '剧情演绎', '知识科普', 'Vlog'] },
-      { name: 'coreMessage', label: '核心信息', type: 'text', required: false, defaultValue: '' }
+      {
+        name: "topic",
+        label: "视频主题",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "duration",
+        label: "视频时长",
+        type: "select",
+        required: false,
+        defaultValue: "30秒",
+        options: ["15秒", "30秒", "60秒", "3分钟"],
+      },
+      {
+        name: "videoType",
+        label: "视频类型",
+        type: "select",
+        required: false,
+        defaultValue: "产品展示",
+        options: ["产品展示", "教程分享", "剧情演绎", "知识科普", "Vlog"],
+      },
+      {
+        name: "coreMessage",
+        label: "核心信息",
+        type: "text",
+        required: false,
+        defaultValue: "",
+      },
     ],
     exampleContent: `【短视频脚本】30秒产品展示
 
@@ -229,23 +318,23 @@ BGM：轻快节奏，音量渐入
 画面：产品logo + 二维码
 字幕：点击下方链接，立即体验！
 BGM：音量渐弱，结束音效`,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z'
+    createdAt: "2024-01-01T00:00:00Z",
+    updatedAt: "2024-01-01T00:00:00Z",
   },
   {
-    id: 'sys-news-formal',
-    name: '新闻稿模板',
-    description: '适用于企业新闻、产品发布、活动报道等正式场合',
-    type: 'system',
-    contentType: 'news',
-    style: 'formal',
-    platform: 'toutiao',
-    category: '新闻',
-    tags: ['新闻', '正式', '发布', '企业'],
+    id: "sys-news-formal",
+    name: "新闻稿模板",
+    description: "适用于企业新闻、产品发布、活动报道等正式场合",
+    type: "system",
+    contentType: "news",
+    style: "formal",
+    platform: "toutiao",
+    category: "新闻",
+    tags: ["新闻", "正式", "发布", "企业"],
     usageCount: 980,
     rating: 4.4,
     thumbnail: null,
-    scenarios: ['企业新闻', '产品发布', '活动报道', '行业动态'],
+    scenarios: ["企业新闻", "产品发布", "活动报道", "行业动态"],
     templateContent: `请生成一篇新闻稿：
 
 【新闻主题】{{headline}}
@@ -266,10 +355,34 @@ BGM：音量渐弱，结束音效`,
 - 数据具体，来源可靠
 - 段落清晰，逻辑严谨`,
     variables: [
-      { name: 'headline', label: '新闻标题', type: 'text', required: true, defaultValue: '' },
-      { name: 'organization', label: '发布主体', type: 'text', required: true, defaultValue: '' },
-      { name: 'event', label: '核心事件', type: 'text', required: true, defaultValue: '' },
-      { name: 'releaseDate', label: '发布时间', type: 'text', required: false, defaultValue: '即日' }
+      {
+        name: "headline",
+        label: "新闻标题",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "organization",
+        label: "发布主体",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "event",
+        label: "核心事件",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "releaseDate",
+        label: "发布时间",
+        type: "text",
+        required: false,
+        defaultValue: "即日",
+      },
     ],
     exampleContent: `XX科技发布新一代AI产品，引领行业智能化升级
 
@@ -286,23 +399,23 @@ XX科技成立于2015年，是国内领先的人工智能技术公司，专注�
 联系人：李某
 电话：xxx-xxxx-xxxx
 邮箱：pr@xx.com`,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z'
+    createdAt: "2024-01-01T00:00:00Z",
+    updatedAt: "2024-01-01T00:00:00Z",
   },
   {
-    id: 'sys-blog-humorous',
-    name: '幽默博客模板',
-    description: '适用于个人博客、生活分享、轻松阅读等内容',
-    type: 'system',
-    contentType: 'blog',
-    style: 'humorous',
-    platform: 'zhihu',
-    category: '博客',
-    tags: ['幽默', '生活', '分享', '轻松'],
+    id: "sys-blog-humorous",
+    name: "幽默博客模板",
+    description: "适用于个人博客、生活分享、轻松阅读等内容",
+    type: "system",
+    contentType: "blog",
+    style: "humorous",
+    platform: "zhihu",
+    category: "博客",
+    tags: ["幽默", "生活", "分享", "轻松"],
     usageCount: 1120,
     rating: 4.6,
     thumbnail: null,
-    scenarios: ['生活感悟', '经验分享', '吐槽日常', '趣味科普'],
+    scenarios: ["生活感悟", "经验分享", "吐槽日常", "趣味科普"],
     templateContent: `请生成一篇幽默风格的博客文章：
 
 【文章主题】{{topic}}
@@ -321,9 +434,27 @@ XX科技成立于2015年，是国内领先的人工智能技术公司，专注�
 - 有梗但不尬
 - 有态度但不偏激`,
     variables: [
-      { name: 'topic', label: '文章主题', type: 'text', required: true, defaultValue: '' },
-      { name: 'angle', label: '写作角度', type: 'text', required: false, defaultValue: '个人经历' },
-      { name: 'readers', label: '目标读者', type: 'text', required: false, defaultValue: '年轻网友' }
+      {
+        name: "topic",
+        label: "文章主题",
+        type: "text",
+        required: true,
+        defaultValue: "",
+      },
+      {
+        name: "angle",
+        label: "写作角度",
+        type: "text",
+        required: false,
+        defaultValue: "个人经历",
+      },
+      {
+        name: "readers",
+        label: "目标读者",
+        type: "text",
+        required: false,
+        defaultValue: "年轻网友",
+      },
     ],
     exampleContent: `# 当代打工人的早起修炼手册（血泪版）
 
@@ -357,60 +488,60 @@ XX科技成立于2015年，是国内领先的人工智能技术公司，专注�
 所以说，早起的秘诀不是意志力，是恐惧啊朋友们！
 
 （本文纯属虚构，如有雷同，说明你也是打工人）`,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z'
-  }
-]
+    createdAt: "2024-01-01T00:00:00Z",
+    updatedAt: "2024-01-01T00:00:00Z",
+  },
+];
 
 /**
  * 模板分类列表
  */
 export const TEMPLATE_CATEGORIES = [
-  { id: 'all', name: '全部', icon: 'Grid' },
-  { id: '文章', name: '文章', icon: 'Document' },
-  { id: '社交媒体', name: '社交媒体', icon: 'ChatDotRound' },
-  { id: '营销', name: '营销', icon: 'Promotion' },
-  { id: '视频', name: '视频', icon: 'VideoCamera' },
-  { id: '新闻', name: '新闻', icon: 'Newspaper' },
-  { id: '博客', name: '博客', icon: 'Edit' }
-]
+  { id: "all", name: "全部", icon: "Grid" },
+  { id: "文章", name: "文章", icon: "Document" },
+  { id: "社交媒体", name: "社交媒体", icon: "ChatDotRound" },
+  { id: "营销", name: "营销", icon: "Promotion" },
+  { id: "视频", name: "视频", icon: "VideoCamera" },
+  { id: "新闻", name: "新闻", icon: "Newspaper" },
+  { id: "博客", name: "博客", icon: "Edit" },
+];
 
 /**
  * 获取系统模板数量
  * @returns {number}
  */
-export const getSystemTemplateCount = () => SYSTEM_TEMPLATES.length
+export const getSystemTemplateCount = () => SYSTEM_TEMPLATES.length;
 
 /**
  * 根据 ID 获取系统模板
- * @param {string} id 
+ * @param {string} id
  * @returns {Template|undefined}
  */
 export const getSystemTemplateById = (id) => {
-  return SYSTEM_TEMPLATES.find(t => t.id === id)
-}
+  return SYSTEM_TEMPLATES.find((t) => t.id === id);
+};
 
 /**
  * 获取热门系统模板（按使用次数排序）
- * @param {number} limit 
+ * @param {number} limit
  * @returns {Array<Template>}
  */
 export const getPopularSystemTemplates = (limit = 3) => {
   return [...SYSTEM_TEMPLATES]
     .sort((a, b) => b.usageCount - a.usageCount)
-    .slice(0, limit)
-}
+    .slice(0, limit);
+};
 
 /**
  * 根据分类获取系统模板
- * @param {string} category 
+ * @param {string} category
  * @returns {Array<Template>}
  */
 export const getSystemTemplatesByCategory = (category) => {
-  if (!category || category === 'all') {
-    return SYSTEM_TEMPLATES
+  if (!category || category === "all") {
+    return SYSTEM_TEMPLATES;
   }
-  return SYSTEM_TEMPLATES.filter(t => t.category === category)
-}
+  return SYSTEM_TEMPLATES.filter((t) => t.category === category);
+};
 
-export default SYSTEM_TEMPLATES
+export default SYSTEM_TEMPLATES;

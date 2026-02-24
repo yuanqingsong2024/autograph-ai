@@ -11,18 +11,18 @@
       <button
         class="toolbar-button"
         :class="{ 'toolbar-button--active': active }"
-        @click="handleClick"
         :aria-label="label"
         :aria-pressed="active"
+        @click="handleClick"
       >
         <component :is="icon" class="toolbar-button__icon" />
-        
+
         <!-- 徽章 -->
         <span
           v-if="badge !== undefined && badge !== null && badge !== ''"
           class="toolbar-button__badge"
         >
-          {{ typeof badge === 'number' && badge > 99 ? '99+' : badge }}
+          {{ typeof badge === "number" && badge > 99 ? "99+" : badge }}
         </span>
       </button>
     </el-tooltip>
@@ -32,50 +32,49 @@
 <script setup>
 /**
  * ToolbarButton - 工具栏圆形按钮组件
- * 
+ *
  * 实现 52px 圆形按钮，支持图标、徽章、悬停和激活状态
  * 全面支持明暗主题
- * 
+ *
  * Requirements: 2.3, 2.4, 9.1, 9.2, 9.5
  */
 
-import { computed } from 'vue'
+import { computed } from "vue";
 
 const props = defineProps({
   /** 按钮图标组件 */
   icon: {
     type: [Object, Function],
-    required: true
+    required: true,
   },
   /** 按钮标签（用于 tooltip 和无障碍） */
   label: {
     type: String,
-    required: true
+    required: true,
   },
   /** 是否处于激活状态 */
   active: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 徽章内容（数字或字符串） */
   badge: {
     type: [Number, String],
-    default: undefined
-  }
-})
+    default: undefined,
+  },
+});
 
-const emit = defineEmits(['click'])
+const emit = defineEmits(["click"]);
 
 // 根据当前主题计算 tooltip 样式类
 const tooltipClass = computed(() => {
-  return 'toolbar-tooltip'
-})
+  return "toolbar-tooltip";
+});
 
 const handleClick = () => {
-  emit('click')
-}
+  emit("click");
+};
 </script>
-
 
 <style scoped>
 /**
@@ -94,12 +93,12 @@ const handleClick = () => {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  
+
   /* 布局 */
   display: flex;
   align-items: center;
   justify-content: center;
-  
+
   /* 亮色主题样式 - Requirements 9.1 */
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
@@ -107,13 +106,13 @@ const handleClick = () => {
   -webkit-backdrop-filter: blur(8px);
   border: none !important;
   outline: none !important;
-  
+
   /* 交互 */
   cursor: pointer;
   position: relative;
-  
+
   /* 主题切换平滑过渡 - Requirements 9.5 */
-  transition: 
+  transition:
     background-color 0.3s ease,
     box-shadow 0.3s ease,
     transform 0.2s ease;
@@ -175,18 +174,18 @@ const handleClick = () => {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  
+
   display: flex;
   align-items: center;
   justify-content: center;
-  
+
   background: var(--el-color-danger);
   color: white;
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
   border-radius: 9px;
-  
+
   box-shadow: 0 2px 6px rgba(245, 108, 108, 0.4);
   transition: transform 0.2s ease;
 }
@@ -221,7 +220,7 @@ const handleClick = () => {
   background: var(--el-color-primary);
   border: none !important;
   outline: none !important;
-  box-shadow: 
+  box-shadow:
     0 4px 16px rgba(64, 158, 255, 0.5),
     0 0 24px rgba(64, 158, 255, 0.2);
 }
@@ -229,7 +228,7 @@ const handleClick = () => {
 :global(.dark) .toolbar-button--active:hover {
   border: none !important;
   outline: none !important;
-  box-shadow: 
+  box-shadow:
     0 6px 20px rgba(64, 158, 255, 0.6),
     0 0 28px rgba(64, 158, 255, 0.25);
 }
@@ -248,7 +247,7 @@ const handleClick = () => {
   .toolbar-button {
     background: rgba(255, 255, 255, 0.98);
   }
-  
+
   :global(.dark) .toolbar-button {
     background: rgba(30, 41, 59, 0.98);
   }
@@ -261,12 +260,12 @@ const handleClick = () => {
     width: 48px;
     height: 48px;
   }
-  
+
   .toolbar-button__icon {
     width: 22px;
     height: 22px;
   }
-  
+
   .toolbar-button__badge {
     min-width: 16px;
     height: 16px;

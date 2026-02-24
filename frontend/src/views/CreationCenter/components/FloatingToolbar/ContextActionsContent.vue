@@ -2,7 +2,9 @@
   <div class="context-actions-content">
     <!-- 当前标签页指示器 -->
     <div class="tab-indicator">
-      <el-icon class="tab-icon"><component :is="currentTabInfo.icon" /></el-icon>
+      <el-icon class="tab-icon"
+        ><component :is="currentTabInfo.icon"
+      /></el-icon>
       <span class="tab-name">{{ currentTabInfo.name }}</span>
     </div>
 
@@ -21,7 +23,9 @@
         </div>
         <div class="action-info">
           <div class="action-name">{{ action.label }}</div>
-          <div v-if="action.description" class="action-desc">{{ action.description }}</div>
+          <div v-if="action.description" class="action-desc">
+            {{ action.description }}
+          </div>
         </div>
         <el-icon class="arrow-icon"><ArrowRight /></el-icon>
       </button>
@@ -38,24 +42,24 @@
 <script setup>
 /**
  * ContextActionsContent - 上下文操作面板内容组件
- * 
+ *
  * 根据当前标签页显示上下文感知的快速操作
  * - 采集标签页: 快速采集、刷新数据操作 (Requirements 6.1)
  * - 生成标签页: 快速生成、模板库操作 (Requirements 6.2)
  * - 发布标签页: 快速发布、定时发布操作 (Requirements 6.3)
  * - 点击执行对应操作或跳转 (Requirements 6.4)
- * 
+ *
  * @component
  */
 
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useWorkflowStore } from '@/stores/workflow'
-import { ElMessage } from 'element-plus'
-import { 
-  Collection, 
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import { useWorkflowStore } from "@/stores/workflow";
+import { ElMessage } from "element-plus";
+import {
+  Collection,
   Refresh,
-  MagicStick, 
+  MagicStick,
   Document,
   EditPen,
   Histogram,
@@ -63,44 +67,47 @@ import {
   Timer,
   Share,
   ArrowRight,
-  InfoFilled
-} from '@element-plus/icons-vue'
+  InfoFilled,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   /** 当前标签页 */
   currentTab: {
     type: String,
-    default: 'collection',
-    validator: (value) => ['collection', 'generation', 'publishing'].includes(value)
-  }
-})
+    default: "collection",
+    validator: (value) =>
+      ["collection", "generation", "publishing"].includes(value),
+  },
+});
 
-const emit = defineEmits(['action-click', 'close-panel'])
+const emit = defineEmits(["action-click", "close-panel"]);
 
-const router = useRouter()
-const workflowStore = useWorkflowStore()
+const router = useRouter();
+const workflowStore = useWorkflowStore();
 
 // 标签页信息
 const tabInfoMap = {
   collection: {
-    name: '数据采集',
+    name: "数据采集",
     icon: Collection,
-    tip: '使用快速操作可以更高效地采集内容'
+    tip: "使用快速操作可以更高效地采集内容",
   },
   generation: {
-    name: 'AI生成',
+    name: "AI生成",
     icon: MagicStick,
-    tip: '选择模板可以快速生成高质量内容'
+    tip: "选择模板可以快速生成高质量内容",
   },
   publishing: {
-    name: '内容发布',
+    name: "内容发布",
     icon: Upload,
-    tip: '支持多平台同时发布，提高效率'
-  }
-}
+    tip: "支持多平台同时发布，提高效率",
+  },
+};
 
 // 当前标签页信息
-const currentTabInfo = computed(() => tabInfoMap[props.currentTab] || tabInfoMap.collection)
+const currentTabInfo = computed(
+  () => tabInfoMap[props.currentTab] || tabInfoMap.collection,
+);
 
 /**
  * 执行采集相关操作 - Requirements 6.1, 6.4
@@ -108,31 +115,34 @@ const currentTabInfo = computed(() => tabInfoMap[props.currentTab] || tabInfoMap
  */
 const executeCollectionAction = (actionKey) => {
   switch (actionKey) {
-    case 'quick-collect':
+    case "quick-collect":
       // 触发快速采集 - 切换到采集标签页并触发主要操作
-      workflowStore.switchTab('collection')
+      workflowStore.switchTab("collection");
       // 使用延迟确保 DataCollectionTab 异步组件完全加载和挂载
       // 异步组件需要更长的时间来加载和注册回调
       const tryExecuteAction = (retries = 5) => {
         setTimeout(() => {
           // 传递 true 参数表示快速采集模式，直接弹出对话框
-          const hasCallback = workflowStore.executePrimaryAction('collection', true)
+          const hasCallback = workflowStore.executePrimaryAction(
+            "collection",
+            true,
+          );
           // 如果回调未注册且还有重试次数，继续重试
           if (!hasCallback && retries > 0) {
-            tryExecuteAction(retries - 1)
+            tryExecuteAction(retries - 1);
           }
-        }, 150)
-      }
-      tryExecuteAction()
-      ElMessage.info('正在启动快速采集...')
-      break
-    case 'refresh-data':
+        }, 150);
+      };
+      tryExecuteAction();
+      ElMessage.info("正在启动快速采集...");
+      break;
+    case "refresh-data":
       // 刷新采集数据
-      workflowStore.refreshPipelineCounts()
-      ElMessage.success('数据已刷新')
-      break
+      workflowStore.refreshPipelineCounts();
+      ElMessage.success("数据已刷新");
+      break;
   }
-}
+};
 
 /**
  * 执行生成相关操作 - Requirements 6.2, 6.4
@@ -140,29 +150,37 @@ const executeCollectionAction = (actionKey) => {
  */
 const executeGenerationAction = (actionKey) => {
   switch (actionKey) {
-    case 'quick-generate':
+    case "quick-generate":
       // 触发快速生成
-      workflowStore.switchTab('generation')
-      workflowStore.executePrimaryAction('generation')
-      ElMessage.info('正在启动AI生成...')
-      break
-    case 'template-library':
+      workflowStore.switchTab("generation");
+      workflowStore.executePrimaryAction("generation");
+      ElMessage.info("正在启动AI生成...");
+      break;
+    case "template-library":
       // 打开模板库
-      workflowStore.switchTab('generation')
-      emit('action-click', { key: actionKey, action: 'open-template-library', tab: 'generation' })
-      break
-    case 'edit-content':
+      workflowStore.switchTab("generation");
+      emit("action-click", {
+        key: actionKey,
+        action: "open-template-library",
+        tab: "generation",
+      });
+      break;
+    case "edit-content":
       // 编辑内容 - 跳转到内容库
-      router.push({ path: '/content-library', query: { type: 'generated' } })
-      break
-    case 'quality-check':
+      router.push({ path: "/content-library", query: { type: "generated" } });
+      break;
+    case "quality-check":
       // 质量检测
-      workflowStore.switchTab('generation')
-      emit('action-click', { key: actionKey, action: 'run-quality-check', tab: 'generation' })
-      ElMessage.info('正在进行质量检测...')
-      break
+      workflowStore.switchTab("generation");
+      emit("action-click", {
+        key: actionKey,
+        action: "run-quality-check",
+        tab: "generation",
+      });
+      ElMessage.info("正在进行质量检测...");
+      break;
   }
-}
+};
 
 /**
  * 执行发布相关操作 - Requirements 6.3, 6.4
@@ -170,138 +188,146 @@ const executeGenerationAction = (actionKey) => {
  */
 const executePublishingAction = (actionKey) => {
   switch (actionKey) {
-    case 'quick-publish':
+    case "quick-publish":
       // 触发快速发布
-      workflowStore.switchTab('publishing')
-      workflowStore.executePrimaryAction('publishing')
-      ElMessage.info('正在准备发布...')
-      break
-    case 'schedule-publish':
+      workflowStore.switchTab("publishing");
+      workflowStore.executePrimaryAction("publishing");
+      ElMessage.info("正在准备发布...");
+      break;
+    case "schedule-publish":
       // 定时发布
-      workflowStore.switchTab('publishing')
-      emit('action-click', { key: actionKey, action: 'open-schedule-dialog', tab: 'publishing' })
-      break
-    case 'multi-platform':
+      workflowStore.switchTab("publishing");
+      emit("action-click", {
+        key: actionKey,
+        action: "open-schedule-dialog",
+        tab: "publishing",
+      });
+      break;
+    case "multi-platform":
       // 多平台发布
-      workflowStore.switchTab('publishing')
-      emit('action-click', { key: actionKey, action: 'open-multi-platform', tab: 'publishing' })
-      break
+      workflowStore.switchTab("publishing");
+      emit("action-click", {
+        key: actionKey,
+        action: "open-multi-platform",
+        tab: "publishing",
+      });
+      break;
   }
-}
+};
 
 // 数据采集标签页操作 - Requirements 6.1
 const collectionActions = [
-  { 
-    key: 'quick-collect', 
-    label: '快速采集', 
-    description: '一键采集热门内容',
-    icon: Collection, 
-    iconClass: 'icon-primary',
-    handler: () => executeCollectionAction('quick-collect')
+  {
+    key: "quick-collect",
+    label: "快速采集",
+    description: "一键采集热门内容",
+    icon: Collection,
+    iconClass: "icon-primary",
+    handler: () => executeCollectionAction("quick-collect"),
   },
-  { 
-    key: 'refresh-data', 
-    label: '刷新数据', 
-    description: '更新已采集的内容',
-    icon: Refresh, 
-    iconClass: 'icon-warning',
-    handler: () => executeCollectionAction('refresh-data')
-  }
-]
+  {
+    key: "refresh-data",
+    label: "刷新数据",
+    description: "更新已采集的内容",
+    icon: Refresh,
+    iconClass: "icon-warning",
+    handler: () => executeCollectionAction("refresh-data"),
+  },
+];
 
 // AI生成标签页操作 - Requirements 6.2
 const generationActions = [
-  { 
-    key: 'quick-generate', 
-    label: '快速生成', 
-    description: '使用默认模板生成内容',
-    icon: MagicStick, 
-    iconClass: 'icon-primary',
-    handler: () => executeGenerationAction('quick-generate')
+  {
+    key: "quick-generate",
+    label: "快速生成",
+    description: "使用默认模板生成内容",
+    icon: MagicStick,
+    iconClass: "icon-primary",
+    handler: () => executeGenerationAction("quick-generate"),
   },
-  { 
-    key: 'template-library', 
-    label: '模板库', 
-    description: '浏览和选择内容模板',
-    icon: Document, 
-    iconClass: 'icon-success',
-    handler: () => executeGenerationAction('template-library')
+  {
+    key: "template-library",
+    label: "模板库",
+    description: "浏览和选择内容模板",
+    icon: Document,
+    iconClass: "icon-success",
+    handler: () => executeGenerationAction("template-library"),
   },
-  { 
-    key: 'edit-content', 
-    label: '编辑内容', 
-    description: '修改已生成的内容',
-    icon: EditPen, 
-    iconClass: 'icon-info',
-    handler: () => executeGenerationAction('edit-content')
+  {
+    key: "edit-content",
+    label: "编辑内容",
+    description: "修改已生成的内容",
+    icon: EditPen,
+    iconClass: "icon-info",
+    handler: () => executeGenerationAction("edit-content"),
   },
-  { 
-    key: 'quality-check', 
-    label: '质量检测', 
-    description: '检查内容质量和SEO',
-    icon: Histogram, 
-    iconClass: 'icon-warning',
-    handler: () => executeGenerationAction('quality-check')
-  }
-]
+  {
+    key: "quality-check",
+    label: "质量检测",
+    description: "检查内容质量和SEO",
+    icon: Histogram,
+    iconClass: "icon-warning",
+    handler: () => executeGenerationAction("quality-check"),
+  },
+];
 
 // 内容发布标签页操作 - Requirements 6.3
 const publishingActions = [
-  { 
-    key: 'quick-publish', 
-    label: '立即发布', 
-    description: '快速发布到选定平台',
-    icon: Upload, 
-    iconClass: 'icon-primary',
-    handler: () => executePublishingAction('quick-publish')
+  {
+    key: "quick-publish",
+    label: "立即发布",
+    description: "快速发布到选定平台",
+    icon: Upload,
+    iconClass: "icon-primary",
+    handler: () => executePublishingAction("quick-publish"),
   },
-  { 
-    key: 'schedule-publish', 
-    label: '定时发布', 
-    description: '设置发布时间',
-    icon: Timer, 
-    iconClass: 'icon-success',
-    handler: () => executePublishingAction('schedule-publish')
+  {
+    key: "schedule-publish",
+    label: "定时发布",
+    description: "设置发布时间",
+    icon: Timer,
+    iconClass: "icon-success",
+    handler: () => executePublishingAction("schedule-publish"),
   },
-  { 
-    key: 'multi-platform', 
-    label: '多平台发布', 
-    description: '同时发布到多个平台',
-    icon: Share, 
-    iconClass: 'icon-info',
-    handler: () => executePublishingAction('multi-platform')
-  }
-]
+  {
+    key: "multi-platform",
+    label: "多平台发布",
+    description: "同时发布到多个平台",
+    icon: Share,
+    iconClass: "icon-info",
+    handler: () => executePublishingAction("multi-platform"),
+  },
+];
 
 // 根据当前标签页获取操作列表
 const currentActions = computed(() => {
   switch (props.currentTab) {
-    case 'collection':
-      return collectionActions
-    case 'generation':
-      return generationActions
-    case 'publishing':
-      return publishingActions
+    case "collection":
+      return collectionActions;
+    case "generation":
+      return generationActions;
+    case "publishing":
+      return publishingActions;
     default:
-      return collectionActions
+      return collectionActions;
   }
-})
+});
 
 /**
  * 处理操作点击 - Requirements 6.4
  * @param {Object} action - 操作项
  */
 const handleActionClick = (action) => {
-  if (action.disabled) return
-  
+  if (action.disabled) return;
+
   // 执行操作处理函数
   if (action.handler) {
-    action.handler()
+    action.handler();
   }
-  
+
   // 关闭面板（可选，根据操作类型决定）
-  emit('close-panel')
-}
+  emit("close-panel");
+};
 </script>
 
 <style scoped>
@@ -323,7 +349,11 @@ const handleActionClick = (action) => {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.1) 0%,
+    rgba(139, 92, 246, 0.1) 100%
+  );
   border-radius: 10px;
   border: 1px solid rgba(99, 102, 241, 0.15);
 }
@@ -463,7 +493,11 @@ const handleActionClick = (action) => {
 /* ==================== 暗色主题 ==================== */
 
 :global(.dark) .tab-indicator {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.15) 0%,
+    rgba(139, 92, 246, 0.15) 100%
+  );
   border-color: rgba(99, 102, 241, 0.25);
 }
 

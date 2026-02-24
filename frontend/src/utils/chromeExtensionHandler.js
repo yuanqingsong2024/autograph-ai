@@ -184,8 +184,6 @@ export function suppressChromeExtensionErrors() {
       }
     }, 1000);
   }
-
-  console.log("Chrome扩展错误抑制器已激活");
 }
 
 // 自动初始化

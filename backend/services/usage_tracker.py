@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import Column, Integer, String, DateTime, Float, Text, func
 from sqlalchemy.ext.declarative import declarative_base
 
-from core.database_config import db_manager
+from backend.core.database_config import db_manager
 
 Base = declarative_base()
 
@@ -219,7 +219,7 @@ class UsageTracker:
                 ],
                 'daily': [
                     {
-                        'date': stat.date.isoformat(),
+                        'date': stat.date if isinstance(stat.date, str) else stat.date.isoformat(),
                         'requests': stat.requests,
                         'tokens': int(stat.tokens),
                         'cost': float(stat.cost)

@@ -5,7 +5,12 @@
         <h3 class="header-title">
           <el-icon><Clock /></el-icon>
           生成历史
-          <el-tag v-if="totalCount > 0" type="info" size="small" style="margin-left: 12px;">
+          <el-tag
+            v-if="totalCount > 0"
+            type="info"
+            size="small"
+            style="margin-left: 12px"
+          >
             共 {{ totalCount }} 条记录
           </el-tag>
         </h3>
@@ -20,17 +25,14 @@
               placeholder="搜索历史记录"
               class="search-input"
               clearable
-              style="width: 250px; margin-right: 12px;"
+              style="width: 250px; margin-right: 12px"
             >
               <template #prefix>
                 <el-icon><Search /></el-icon>
               </template>
             </el-input>
           </template>
-          <el-button
-            :loading="loading"
-            @click="handleRefresh"
-          >
+          <el-button :loading="loading" @click="handleRefresh">
             <el-icon><Refresh /></el-icon>
             刷新
           </el-button>
@@ -41,7 +43,10 @@
     <!-- 紧凑模式 -->
     <template v-if="compact">
       <!-- 紧凑模式空状态 -->
-      <div v-if="!loading && compactData.length === 0" class="compact-empty-state">
+      <div
+        v-if="!loading && compactData.length === 0"
+        class="compact-empty-state"
+      >
         <el-empty description="暂无生成记录" :image-size="60" />
       </div>
 
@@ -64,14 +69,21 @@
               <el-tag :type="getScoreType(item.qualityScore)" size="small">
                 {{ item.qualityScore }}分
               </el-tag>
-              <span class="compact-item-time">{{ formatDate(item.createdAt) }}</span>
+              <span class="compact-item-time">{{
+                formatDate(item.createdAt)
+              }}</span>
             </div>
           </div>
         </div>
 
         <!-- 查看更多按钮 -->
         <div v-if="hasMoreData" class="compact-footer">
-          <el-button type="primary" text class="view-all-btn" @click="handleViewAll">
+          <el-button
+            type="primary"
+            text
+            class="view-all-btn"
+            @click="handleViewAll"
+          >
             查看全部 {{ totalCount }} 条记录
             <el-icon><ArrowRight /></el-icon>
           </el-button>
@@ -81,163 +93,206 @@
 
     <!-- 完整模式 -->
     <template v-else>
-    <div class="filter-bar">
-      <el-row :gutter="20">
-        <el-col :span="6">
-          <el-select
-            v-model="filter.contentType"
-            placeholder="内容类型"
-            clearable
-          >
-            <el-option label="全部" value="" />
-            <el-option
-              v-for="type in contentTypes"
-              :key="type.value"
-              :label="type.label"
-              :value="type.value"
+      <div class="filter-bar">
+        <el-row :gutter="20">
+          <el-col :span="6">
+            <el-select
+              v-model="filter.contentType"
+              placeholder="内容类型"
+              clearable
+            >
+              <el-option label="全部" value="" />
+              <el-option
+                v-for="type in contentTypes"
+                :key="type.value"
+                :label="type.label"
+                :value="type.value"
+              />
+            </el-select>
+          </el-col>
+          <el-col :span="6">
+            <el-select
+              v-model="filter.platform"
+              placeholder="目标平台"
+              clearable
+            >
+              <el-option label="全部" value="" />
+              <el-option
+                v-for="platform in platforms"
+                :key="platform.value"
+                :label="platform.label"
+                :value="platform.value"
+              />
+            </el-select>
+          </el-col>
+          <el-col :span="6">
+            <el-date-picker
+              v-model="filter.dateRange"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
             />
-          </el-select>
-        </el-col>
-        <el-col :span="6">
-          <el-select v-model="filter.platform" placeholder="目标平台" clearable>
-            <el-option label="全部" value="" />
-            <el-option
-              v-for="platform in platforms"
-              :key="platform.value"
-              :label="platform.label"
-              :value="platform.value"
-            />
-          </el-select>
-        </el-col>
-        <el-col :span="6">
-          <el-date-picker
-            v-model="filter.dateRange"
-            type="daterange"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-          />
-        </el-col>
-        <el-col :span="6">
-          <el-button type="primary" @click="handleFilter">筛选</el-button>
-          <el-button @click="handleResetFilter">重置</el-button>
-        </el-col>
-      </el-row>
-    </div>
+          </el-col>
+          <el-col :span="6">
+            <el-button type="primary" @click="handleFilter">筛选</el-button>
+            <el-button @click="handleResetFilter">重置</el-button>
+          </el-col>
+        </el-row>
+      </div>
 
-    <el-table
-      v-loading="loading"
-      :data="paginatedData"
-      stripe
-      class="history-table"
-    >
-      <el-table-column
-        prop="title"
-        label="标题"
-        min-width="140"
-        show-overflow-tooltip
+      <el-table
+        v-loading="loading"
+        :data="paginatedData"
+        stripe
+        class="history-table"
       >
-        <template #default="{ row }">
-          <span class="title-text">{{ row.title || '未命名内容' }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column
-        prop="content"
-        label="内容预览"
-        min-width="220"
-        show-overflow-tooltip
-      >
-        <template #default="{ row }">
-          <div class="content-preview-cell">
-            {{ truncateText(row.content?.replace(/<[^>]*>/g, "") || "", 80) }}
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="contentType" label="类型" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag size="small" class="type-tag">
-            {{ getContentTypeLabel(row.contentType) }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="platform" label="平台" width="110" align="center">
-        <template #default="{ row }">
-          <el-tag size="small" type="success" class="platform-tag">
-            {{ getPlatformLabel(row.platform) }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column
-        prop="wordCount"
-        label="字数"
-        width="80"
-        align="center"
-      >
-        <template #default="{ row }">
-          <span class="word-count">{{ row.wordCount || 0 }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column
-        prop="qualityScore"
-        label="质量"
-        width="80"
-        align="center"
-      >
-        <template #default="{ row }">
-          <el-tag :type="getScoreType(row.qualityScore)" size="small" class="score-tag">
-            {{ row.qualityScore || 0 }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createdAt" label="生成时间" width="160" align="center">
-        <template #default="{ row }">
-          <div class="time-cell">
-            <el-icon class="time-icon"><Clock /></el-icon>
-            <span class="time-text">{{ formatDateTime(row.createdAt) }}</span>
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="160" fixed="right" align="center">
-        <template #default="{ row }">
-          <div class="action-buttons">
-            <el-tooltip content="查看详情" placement="top">
-              <el-button class="action-btn action-btn--view" circle size="small" @click="handleView(row)">
-                <el-icon><View /></el-icon>
-              </el-button>
-            </el-tooltip>
-            <el-tooltip content="编辑内容" placement="top">
-              <el-button class="action-btn action-btn--edit" circle size="small" @click="handleEdit(row)">
-                <el-icon><Edit /></el-icon>
-              </el-button>
-            </el-tooltip>
-            <el-tooltip content="重新生成" placement="top">
-              <el-button class="action-btn action-btn--regenerate" circle size="small" @click="handleRegenerate(row)">
-                <el-icon><Refresh /></el-icon>
-              </el-button>
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top">
-              <el-button class="action-btn action-btn--delete" circle size="small" @click="handleDelete(row)">
-                <el-icon><Delete /></el-icon>
-              </el-button>
-            </el-tooltip>
-          </div>
-        </template>
-      </el-table-column>
-    </el-table>
+        <el-table-column
+          prop="title"
+          label="标题"
+          min-width="140"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            <span class="title-text">{{ row.title || "未命名内容" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="content"
+          label="内容预览"
+          min-width="220"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            <div class="content-preview-cell">
+              {{ truncateText(row.content?.replace(/<[^>]*>/g, "") || "", 80) }}
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="contentType"
+          label="类型"
+          width="100"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag size="small" class="type-tag">
+              {{ getContentTypeLabel(row.contentType) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="platform"
+          label="平台"
+          width="110"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag size="small" type="success" class="platform-tag">
+              {{ getPlatformLabel(row.platform) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="wordCount"
+          label="字数"
+          width="80"
+          align="center"
+        >
+          <template #default="{ row }">
+            <span class="word-count">{{ row.wordCount || 0 }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="qualityScore"
+          label="质量"
+          width="80"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag
+              :type="getScoreType(row.qualityScore)"
+              size="small"
+              class="score-tag"
+            >
+              {{ row.qualityScore || 0 }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="createdAt"
+          label="生成时间"
+          width="160"
+          align="center"
+        >
+          <template #default="{ row }">
+            <div class="time-cell">
+              <el-icon class="time-icon"><Clock /></el-icon>
+              <span class="time-text">{{ formatDateTime(row.createdAt) }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" fixed="right" align="center">
+          <template #default="{ row }">
+            <div class="action-buttons">
+              <el-tooltip content="查看详情" placement="top">
+                <el-button
+                  class="action-btn action-btn--view"
+                  circle
+                  size="small"
+                  @click="handleView(row)"
+                >
+                  <el-icon><View /></el-icon>
+                </el-button>
+              </el-tooltip>
+              <el-tooltip content="编辑内容" placement="top">
+                <el-button
+                  class="action-btn action-btn--edit"
+                  circle
+                  size="small"
+                  @click="handleEdit(row)"
+                >
+                  <el-icon><Edit /></el-icon>
+                </el-button>
+              </el-tooltip>
+              <el-tooltip content="重新生成" placement="top">
+                <el-button
+                  class="action-btn action-btn--regenerate"
+                  circle
+                  size="small"
+                  @click="handleRegenerate(row)"
+                >
+                  <el-icon><Refresh /></el-icon>
+                </el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
+                <el-button
+                  class="action-btn action-btn--delete"
+                  circle
+                  size="small"
+                  @click="handleDelete(row)"
+                >
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </el-tooltip>
+            </div>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <div class="pagination-wrapper">
-      <el-pagination
-        v-model:current-page="pagination.currentPage"
-        v-model:page-size="pagination.pageSize"
-        :page-sizes="[10, 20, 50, 100]"
-        :total="filteredData.length"
-        layout="total, sizes, prev, pager, next, jumper"
-        @size-change="handleSizeChange"
-        @current-change="handleCurrentChange"
-      />
-    </div>
+      <div class="pagination-wrapper">
+        <el-pagination
+          v-model:current-page="pagination.currentPage"
+          v-model:page-size="pagination.pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="filteredData.length"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+      </div>
     </template>
   </el-card>
 </template>
@@ -273,13 +328,13 @@ import { formatDate } from "@/utils";
  * 格式化完整日期时间 (YYYY-MM-DD HH:mm)
  */
 const formatDateTime = (dateStr) => {
-  if (!dateStr) return '-';
+  if (!dateStr) return "-";
   const date = new Date(dateStr);
   const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${year}-${month}-${day} ${hours}:${minutes}`;
 };
 
@@ -320,7 +375,7 @@ const props = defineProps({
   /** 查看全部的跳转链接 */
   viewAllLink: {
     type: String,
-    default: '/ai-generation',
+    default: "/ai-generation",
   },
   /** 总记录数 */
   total: {
@@ -574,7 +629,11 @@ const getScoreType = (score) => {
 }
 
 :deep(.history-table th.el-table__cell) {
-  background: linear-gradient(135deg, var(--el-fill-color-light) 0%, var(--el-fill-color) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-fill-color-light) 0%,
+    var(--el-fill-color) 100%
+  );
   font-weight: 600;
   font-size: 14px;
   color: var(--el-text-color-primary);
@@ -643,7 +702,7 @@ const getScoreType = (score) => {
 .time-text {
   font-size: 13px;
   color: var(--el-text-color-regular);
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+  font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
 }
 
 /* 操作按钮 - 圆形图标按钮 */
@@ -830,7 +889,11 @@ const getScoreType = (score) => {
 }
 
 .dark :deep(.history-table th.el-table__cell) {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
 }
 
 .dark .time-cell {

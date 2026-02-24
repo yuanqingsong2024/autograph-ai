@@ -1,8 +1,13 @@
 <template>
   <div class="crawler-table-container">
     <!-- 批量操作栏 -->
-    <div v-if="showBatchActions && selectedCrawlers.length > 0" class="batch-action-bar">
-      <span class="selected-count">已选择 {{ selectedCrawlers.length }} 项</span>
+    <div
+      v-if="showBatchActions && selectedCrawlers.length > 0"
+      class="batch-action-bar"
+    >
+      <span class="selected-count"
+        >已选择 {{ selectedCrawlers.length }} 项</span
+      >
       <div class="batch-buttons">
         <el-button size="small" type="success" @click="handleBatchEnable">
           <el-icon><Check /></el-icon>
@@ -61,7 +66,9 @@
       <!-- 今日采集列 -->
       <el-table-column label="今日采集" width="100" align="center">
         <template #default="{ row }">
-          <span :style="statValueStyle"> {{ row.stats?.today_count || 0 }} 次 </span>
+          <span :style="statValueStyle">
+            {{ row.stats?.today_count || 0 }} 次
+          </span>
         </template>
       </el-table-column>
 
@@ -121,8 +128,10 @@ const themeState = ref(false);
 
 // 检测是否为暗色主题
 const checkDarkTheme = () => {
-  return document.documentElement.classList.contains('dark') || 
-         document.documentElement.getAttribute('data-theme') === 'dark';
+  return (
+    document.documentElement.classList.contains("dark") ||
+    document.documentElement.getAttribute("data-theme") === "dark"
+  );
 };
 
 const isDarkTheme = computed(() => themeState.value);
@@ -131,15 +140,15 @@ const isDarkTheme = computed(() => themeState.value);
 let observer = null;
 onMounted(() => {
   themeState.value = checkDarkTheme();
-  
+
   // 使用 MutationObserver 监听主题变化
   observer = new MutationObserver(() => {
     themeState.value = checkDarkTheme();
   });
-  
+
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class', 'data-theme']
+    attributeFilter: ["class", "data-theme"],
   });
 });
 
@@ -151,29 +160,29 @@ onUnmounted(() => {
 
 // 统计数值的内联样式 - 确保浅色主题下可见
 const statValueStyle = computed(() => ({
-  fontSize: '14px',
-  fontWeight: '600',
-  color: isDarkTheme.value ? '#e5eaf3' : '#1e293b'
+  fontSize: "14px",
+  fontWeight: "600",
+  color: isDarkTheme.value ? "#e5eaf3" : "#1e293b",
 }));
 
 // 根据成功率获取样式
 const getSuccessRateStyle = (rate) => {
   const baseStyle = {
-    fontSize: '14px',
-    fontWeight: '600'
+    fontSize: "14px",
+    fontWeight: "600",
   };
-  
+
   if (rate === null || rate === undefined) {
-    return { ...baseStyle, color: isDarkTheme.value ? '#e5eaf3' : '#1e293b' };
+    return { ...baseStyle, color: isDarkTheme.value ? "#e5eaf3" : "#1e293b" };
   }
-  
+
   if (rate >= 90) {
-    return { ...baseStyle, color: isDarkTheme.value ? '#4ade80' : '#16a34a' };
+    return { ...baseStyle, color: isDarkTheme.value ? "#4ade80" : "#16a34a" };
   }
   if (rate >= 70) {
-    return { ...baseStyle, color: isDarkTheme.value ? '#fbbf24' : '#d97706' };
+    return { ...baseStyle, color: isDarkTheme.value ? "#fbbf24" : "#d97706" };
   }
-  return { ...baseStyle, color: isDarkTheme.value ? '#f87171' : '#dc2626' };
+  return { ...baseStyle, color: isDarkTheme.value ? "#f87171" : "#dc2626" };
 };
 
 // Props
@@ -190,7 +199,14 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(["toggle", "test", "config", "batch-enable", "batch-disable", "batch-test"]);
+const emit = defineEmits([
+  "toggle",
+  "test",
+  "config",
+  "batch-enable",
+  "batch-disable",
+  "batch-test",
+]);
 
 // Refs
 const tableRef = ref(null);
@@ -198,7 +214,7 @@ const selectedCrawlers = ref([]);
 
 // 处理选择变化
 const handleSelectionChange = (selection) => {
-  selectedCrawlers.value = selection.map(item => item.id);
+  selectedCrawlers.value = selection.map((item) => item.id);
 };
 
 // 批量启用
@@ -301,7 +317,7 @@ const formatResponseTime = (time) => {
     border-radius: 0 !important; // 移除圆角，让它与外层容器边缘重合
     overflow: hidden;
     border: none !important; // 移除边框，使用外层容器的边框
-    
+
     &::before,
     &::after {
       display: none !important;
@@ -342,7 +358,7 @@ const formatResponseTime = (time) => {
     // 固定列样式优化
     :deep(.el-table__fixed-right) {
       box-shadow: -4px 0 8px rgba(0, 0, 0, 0.06);
-      
+
       .el-table__fixed-body-wrapper {
         background: var(--el-bg-color, #ffffff);
       }
@@ -441,7 +457,7 @@ const formatResponseTime = (time) => {
       justify-content: center !important;
       align-items: center !important;
       flex-wrap: nowrap !important;
-      
+
       .action-btn {
         width: 56px !important;
         min-width: 56px !important;
@@ -508,7 +524,7 @@ html:not(.dark),
 
       :deep(.el-table__fixed-right) {
         box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
-        
+
         .el-table__fixed-body-wrapper {
           background: #ffffff;
         }
@@ -578,7 +594,11 @@ html:not(.dark),
 .dark {
   .crawler-table-container {
     .batch-action-bar {
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.15) 0%, rgba(56, 189, 248, 0.1) 100%);
+      background: linear-gradient(
+        135deg,
+        rgba(14, 165, 233, 0.15) 0%,
+        rgba(56, 189, 248, 0.1) 100%
+      );
       border-color: rgba(56, 189, 248, 0.3);
 
       .selected-count {
@@ -614,7 +634,7 @@ html:not(.dark),
 
       :deep(.el-table__fixed-right) {
         box-shadow: -4px 0 8px rgba(0, 0, 0, 0.2);
-        
+
         .el-table__fixed-body-wrapper {
           background: var(--el-bg-color, #1d1e1f);
         }
@@ -635,15 +655,15 @@ html:not(.dark),
       .stat-value,
       .stat-value-dark {
         color: #e5eaf3 !important;
-        
+
         &.success {
           color: #4ade80 !important;
         }
-        
+
         &.warning {
           color: #fbbf24 !important;
         }
-        
+
         &.danger {
           color: #f87171 !important;
         }

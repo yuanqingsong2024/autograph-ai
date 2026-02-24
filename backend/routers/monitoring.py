@@ -11,9 +11,37 @@ import psutil
 import os
 
 from backend.core.monitoring import get_monitoring_service
+from backend.core.database import engine
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def check_database_health() -> tuple[bool, Optional[str]]:
+    """
+    检查数据库连接健康状态
+    
+    Returns:
+        (健康状态, 错误信息)
+    """
+    try:
+        # 使用 SQLAlchemy 引擎执行简单查询
+        with engine.connect() as conn:
+            conn.execute("SELECT 1")
+        return True, None
+    except Exception as e:
+        return False, str(e)
+
+
+def check_redis_health() -> tuple[bool, Optional[str]]:
+    """
+    检查 Redis 连接健康状态
+    
+    Returns:
+        (健康状态, 错误信息)
+    """
+    # Redis 缓存已禁用
+    return False, "Redis 缓存已禁用"
 
 
 @router.get("/api/monitoring/health")
@@ -30,11 +58,11 @@ async def health_check() -> Dict[str, Any]:
         memory = psutil.virtual_memory()
         disk = psutil.disk_usage('/')
         
-        # 检查数据库连接（简单检查）
-        db_healthy = True  # TODO: 实际检查数据库连接
+        # 检查数据库连接
+        db_healthy, db_error = check_database_health()
         
-        # 检查Redis连接（如果启用）
-        redis_healthy = True  # TODO: 实际检查Redis连接
+        # 检查Redis连接
+        redis_healthy, redis_error = check_redis_health()
         
         health_status = {
             "status": "healthy",
@@ -47,12 +75,19 @@ async def health_check() -> Dict[str, Any]:
                 "disk_free_gb": disk.free / (1024 * 1024 * 1024)
             },
             "services": {
-                "database": "healthy" if db_healthy else "unhealthy",
-                "redis": "healthy" if redis_healthy else "unhealthy"
+                "database": {
+                    "status": "healthy" if db_healthy else "unhealthy",
+                    "error": db_error
+                },
+                "redis": {
+                    "status": "disabled",
+                    "enabled": False,
+                    "error": redis_error
+                }
             }
         }
         
-        # 如果任何关键服务不健康，标记为degraded
+        # 如果数据库不健康，标记为 degraded
         if not db_healthy:
             health_status["status"] = "degraded"
         

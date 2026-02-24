@@ -5,7 +5,7 @@
         <h3 class="header-title">
           <el-icon><Setting /></el-icon>
           采集配置
-          <el-tooltip 
+          <el-tooltip
             content="配置采集参数，选择平台、设置关键词过滤、输入自定义URL等"
             placement="top"
             effect="light"
@@ -19,21 +19,30 @@
             <el-button
               :type="buttonType"
               :loading="collecting"
-              :disabled="collecting || buttonState === 'success' || buttonState === 'error'"
+              :disabled="
+                collecting ||
+                buttonState === 'success' ||
+                buttonState === 'error'
+              "
               size="small"
               class="collection-start-button"
-              :class="{ 
+              :class="{
                 'is-collecting': collecting,
                 'is-success': buttonState === 'success',
-                'is-error': buttonState === 'error'
+                'is-error': buttonState === 'error',
               }"
               @click="handleStartCollection"
             >
-              <el-icon v-if="!collecting && buttonState === 'idle'"><VideoPlay /></el-icon>
+              <el-icon v-if="!collecting && buttonState === 'idle'"
+                ><VideoPlay
+              /></el-icon>
               <span class="button-text">{{ collectionButtonText }}</span>
             </el-button>
             <!-- 需求 3.3: 采集进度百分比显示 -->
-            <span v-if="collecting && collectionProgress" class="collection-progress-indicator">
+            <span
+              v-if="collecting && collectionProgress"
+              class="collection-progress-indicator"
+            >
               {{ Math.round(collectionProgress.percentage || 0) }}%
             </span>
           </div>
@@ -50,21 +59,29 @@
       </div>
     </template>
 
-    <el-form ref="formRef" :model="formData" :rules="rules" label-position="top">
+    <el-form
+      ref="formRef"
+      :model="formData"
+      :rules="rules"
+      label-position="top"
+    >
       <!-- 基础配置区 -->
       <section class="config-section basic-config">
         <div class="section-header">
           <el-icon><Setting /></el-icon>
           <span>基础配置</span>
         </div>
-        
+
         <!-- 优化后的布局：平台选择器独立一行，采集方式和其他选项在下方 -->
         <div class="form-layout-optimized">
           <!-- 第一行：采集平台（全宽） -->
           <el-form-item prop="platforms" class="form-item-full">
             <template #label>
               <span class="form-label">选择采集平台</span>
-              <el-tooltip content="点击选择要采集的平台，支持多选" placement="top">
+              <el-tooltip
+                content="点击选择要采集的平台，支持多选"
+                placement="top"
+              >
                 <el-icon class="help-icon"><QuestionFilled /></el-icon>
               </el-tooltip>
             </template>
@@ -76,13 +93,17 @@
                 type="button"
                 class="platform-button"
                 :class="{
-                  'platform-button--selected': isPlatformSelected(platform.value),
-                  'platform-button--disabled': platform.disabled
+                  'platform-button--selected': isPlatformSelected(
+                    platform.value,
+                  ),
+                  'platform-button--disabled': platform.disabled,
                 }"
                 :disabled="platform.disabled"
                 @click="togglePlatform(platform.value)"
               >
-                <span class="platform-emoji">{{ getPlatformEmoji(platform.value) }}</span>
+                <span class="platform-emoji">{{
+                  getPlatformEmoji(platform.value)
+                }}</span>
                 <span class="platform-name">{{ platform.label }}</span>
               </button>
             </div>
@@ -98,17 +119,17 @@
               </div>
               <div class="method-selector-enhanced" @click="openMethodDialog">
                 <div class="method-display">
-                  <el-icon class="method-icon" :style="{ color: getMethodColor(formData.strategy) }">
+                  <el-icon
+                    class="method-icon"
+                    :style="{ color: getMethodColor(formData.strategy) }"
+                  >
                     <component :is="getMethodIcon(formData.strategy)" />
                   </el-icon>
-                  <span class="method-text">{{ getMethodLabel(formData.strategy) }}</span>
+                  <span class="method-text">{{
+                    getMethodLabel(formData.strategy)
+                  }}</span>
                 </div>
-                <el-button 
-                  type="primary" 
-                  link 
-                  size="small" 
-                  class="switch-btn"
-                >
+                <el-button type="primary" link size="small" class="switch-btn">
                   <el-icon><Switch /></el-icon>
                   切换
                 </el-button>
@@ -121,10 +142,10 @@
                 <el-icon class="label-icon"><Search /></el-icon>
                 <span>关键词过滤</span>
               </div>
-              <el-input 
-                v-model="keywordInputValue" 
-                placeholder="多个关键词用逗号分隔" 
-                clearable 
+              <el-input
+                v-model="keywordInputValue"
+                placeholder="多个关键词用逗号分隔"
+                clearable
                 class="keyword-input-enhanced"
                 @change="handleKeywordChange"
               >
@@ -140,10 +161,10 @@
                 <el-icon class="label-icon"><Histogram /></el-icon>
                 <span class="required-mark">采集数量</span>
               </div>
-              <el-input-number 
-                v-model="formData.count" 
-                :min="1" 
-                :max="20" 
+              <el-input-number
+                v-model="formData.count"
+                :min="1"
+                :max="20"
                 :step="5"
                 controls-position="right"
                 class="count-input-enhanced"
@@ -193,7 +214,7 @@
 <script setup>
 /**
  * CollectionForm - 数据采集配置表单组件
- * 
+ *
  * 重构后的布局结构：
  * 1. 基础配置区 - 平台选择、采集数量、关键词、策略
  * 2. URL采集区 - 自定义URL输入和采集
@@ -255,18 +276,18 @@ const props = defineProps({
     type: Object,
     default: () => ({
       percentage: 0,
-      status: 'active',
+      status: "active",
       current: 0,
       total: 0,
-      platform: '',
+      platform: "",
     }),
   },
   /** 采集元数据 - 需求 3.4, 3.5: 用于显示成功/错误状态 */
   collectionMetadata: {
     type: Object,
     default: () => ({
-      errorMessage: '',
-      successMessage: '',
+      errorMessage: "",
+      successMessage: "",
       completedAt: null,
     }),
   },
@@ -301,13 +322,13 @@ const collectingUrl = ref(false);
 const showMethodDialog = ref(false);
 
 // 当前选中的采集方式 - 需求 4.3
-const currentMethod = computed(() => formData.value.strategy || 'auto');
+const currentMethod = computed(() => formData.value.strategy || "auto");
 
 /**
  * 按钮状态 - 需求 3.4, 3.5: 用于显示成功/错误状态
  * 'idle' | 'collecting' | 'success' | 'error'
  */
-const buttonState = ref('idle');
+const buttonState = ref("idle");
 
 /**
  * 采集按钮文字 - 需求 3.1, 3.3
@@ -322,10 +343,10 @@ const collectionButtonText = computed(() => {
     return "采集中...";
   }
   // 需求 3.4, 3.5: 显示成功/错误状态
-  if (buttonState.value === 'success') {
+  if (buttonState.value === "success") {
     return "采集完成 ✓";
   }
-  if (buttonState.value === 'error') {
+  if (buttonState.value === "error") {
     return "采集失败";
   }
   return "开始采集";
@@ -335,45 +356,53 @@ const collectionButtonText = computed(() => {
  * 按钮类型 - 需求 3.4, 3.5: 根据状态改变按钮类型
  */
 const buttonType = computed(() => {
-  if (buttonState.value === 'success') return 'success';
-  if (buttonState.value === 'error') return 'danger';
-  return 'primary';
+  if (buttonState.value === "success") return "success";
+  if (buttonState.value === "error") return "danger";
+  return "primary";
 });
 
 /**
  * 监听采集状态变化 - 需求 3.4, 3.5
  * 采集完成后显示成功/错误状态，然后恢复
  */
-watch(() => props.collecting, (newVal, oldVal) => {
-  // 从采集中变为非采集状态
-  if (oldVal === true && newVal === false) {
-    const progress = props.collectionProgress;
-    const metadata = props.collectionMetadata;
-    
-    // 判断是成功还是失败
-    if (progress?.status === 'exception' || metadata?.errorMessage) {
-      // 需求 3.5: 错误状态
-      buttonState.value = 'error';
-    } else if (progress?.status === 'success' || metadata?.completedAt) {
-      // 需求 3.4: 成功状态
-      buttonState.value = 'success';
+watch(
+  () => props.collecting,
+  (newVal, oldVal) => {
+    // 从采集中变为非采集状态
+    if (oldVal === true && newVal === false) {
+      const progress = props.collectionProgress;
+      const metadata = props.collectionMetadata;
+
+      // 判断是成功还是失败
+      if (progress?.status === "exception" || metadata?.errorMessage) {
+        // 需求 3.5: 错误状态
+        buttonState.value = "error";
+      } else if (progress?.status === "success" || metadata?.completedAt) {
+        // 需求 3.4: 成功状态
+        buttonState.value = "success";
+      }
+
+      // 2秒后恢复为正常状态
+      setTimeout(() => {
+        buttonState.value = "idle";
+      }, 2000);
+    } else if (newVal === true) {
+      // 开始采集时重置状态
+      buttonState.value = "collecting";
     }
-    
-    // 2秒后恢复为正常状态
-    setTimeout(() => {
-      buttonState.value = 'idle';
-    }, 2000);
-  } else if (newVal === true) {
-    // 开始采集时重置状态
-    buttonState.value = 'collecting';
-  }
-});
+  },
+);
 
 // 关键词标签（将字符串转换为数组）
 const keywordTags = computed({
   get: () => {
     const keywords = props.modelValue.keywords || "";
-    return keywords ? keywords.split(",").map((k) => k.trim()).filter(Boolean) : [];
+    return keywords
+      ? keywords
+          .split(",")
+          .map((k) => k.trim())
+          .filter(Boolean)
+      : [];
   },
   set: (value) => {
     const keywords = value.join(", ");
@@ -419,15 +448,15 @@ const isPlatformSelected = (platformValue) => {
 const togglePlatform = (platformValue) => {
   const currentPlatforms = formData.value.platforms || [];
   let newPlatforms;
-  
+
   if (currentPlatforms.includes(platformValue)) {
     // 取消选中
-    newPlatforms = currentPlatforms.filter(p => p !== platformValue);
+    newPlatforms = currentPlatforms.filter((p) => p !== platformValue);
   } else {
     // 选中
     newPlatforms = [...currentPlatforms, platformValue];
   }
-  
+
   handlePlatformsChange(newPlatforms);
 };
 
@@ -441,7 +470,7 @@ const getPlatformEmoji = (platformValue) => {
     weibo: "🔥",
     zhihu: "💡",
     baidu: "🔍",
-    '36kr': "📱",
+    "36kr": "📱",
     huxiu: "🐯",
     sspai: "📲",
     ithome: "💻",
@@ -473,33 +502,33 @@ const keywordSuggestions = ref([
 // 采集方式选项
 const collectionMethods = ref([
   {
-    value: 'auto',
-    label: '自动选择',
-    description: '根据平台自动选择最佳采集方式',
+    value: "auto",
+    label: "自动选择",
+    description: "根据平台自动选择最佳采集方式",
     icon: MagicStick,
-    color: '#52c41a'
+    color: "#52c41a",
   },
   {
-    value: 'api',
-    label: 'API采集',
-    description: '使用聚合数据API，速度快、稳定',
+    value: "api",
+    label: "API采集",
+    description: "使用聚合数据API，速度快、稳定",
     icon: Connection,
-    color: '#1890ff'
+    color: "#1890ff",
   },
   {
-    value: 'crawler',
-    label: '爬虫采集',
-    description: '网页爬虫直接采集，完全免费',
+    value: "crawler",
+    label: "爬虫采集",
+    description: "网页爬虫直接采集，完全免费",
     icon: Monitor,
-    color: '#fa8c16'
+    color: "#fa8c16",
   },
   {
-    value: 'ai',
-    label: 'AI智能采集',
-    description: 'AI智能提取，内容更精准',
+    value: "ai",
+    label: "AI智能采集",
+    description: "AI智能提取，内容更精准",
     icon: MagicStick,
-    color: '#722ed1'
-  }
+    color: "#722ed1",
+  },
 ]);
 
 // 表单数据（使用computed实现v-model）
@@ -507,7 +536,7 @@ const formData = computed({
   get: () => ({
     ...props.modelValue,
     platforms: props.modelValue.platforms || [],
-    strategy: props.modelValue.strategy || 'auto',
+    strategy: props.modelValue.strategy || "auto",
     dateRange: props.modelValue.dateRange || null,
     mode: props.modelValue.mode || "trending",
     formats: props.modelValue.formats || ["title", "content"],
@@ -552,7 +581,7 @@ const rules = {
  * @returns {string} 采集方式
  */
 const getMethodFromStrategy = () => {
-  return formData.value.strategy || 'auto';
+  return formData.value.strategy || "auto";
 };
 
 /**
@@ -562,12 +591,12 @@ const getMethodFromStrategy = () => {
  */
 const getMethodLabel = (method) => {
   const methodMap = {
-    auto: '自动选择',
-    api: 'API采集',
-    crawler: '爬虫采集',
-    ai: 'AI智能采集'
+    auto: "自动选择",
+    api: "API采集",
+    crawler: "爬虫采集",
+    ai: "AI智能采集",
   };
-  return methodMap[method] || '自动选择';
+  return methodMap[method] || "自动选择";
 };
 
 /**
@@ -577,12 +606,12 @@ const getMethodLabel = (method) => {
  */
 const getMethodTagType = (method) => {
   const typeMap = {
-    auto: 'success',
-    api: 'primary',
-    crawler: 'warning',
-    ai: 'info'
+    auto: "success",
+    api: "primary",
+    crawler: "warning",
+    ai: "info",
   };
-  return typeMap[method] || 'success';
+  return typeMap[method] || "success";
 };
 
 /**
@@ -595,7 +624,7 @@ const getMethodIcon = (method) => {
     auto: MagicStick,
     api: Connection,
     crawler: Monitor,
-    ai: MagicStick
+    ai: MagicStick,
   };
   return iconMap[method] || MagicStick;
 };
@@ -607,12 +636,12 @@ const getMethodIcon = (method) => {
  */
 const getMethodColor = (method) => {
   const colorMap = {
-    auto: '#52c41a',
-    api: '#1890ff',
-    crawler: '#fa8c16',
-    ai: '#722ed1'
+    auto: "#52c41a",
+    api: "#1890ff",
+    crawler: "#fa8c16",
+    ai: "#722ed1",
   };
-  return colorMap[method] || '#52c41a';
+  return colorMap[method] || "#52c41a";
 };
 
 /**
@@ -639,9 +668,9 @@ const handleMethodConfirm = (methodData) => {
   // 完整模式：更新采集方式、平台和关键词
   const updateData = {
     ...props.modelValue,
-    strategy: methodData.type
+    strategy: methodData.type,
   };
-  
+
   // 只有完整模式才会返回 platforms 和 keyword
   if (methodData.platforms) {
     updateData.platforms = methodData.platforms;
@@ -649,7 +678,7 @@ const handleMethodConfirm = (methodData) => {
   if (methodData.keyword) {
     updateData.keywords = methodData.keyword;
   }
-  
+
   emit("update:modelValue", updateData);
   showMethodDialog.value = false;
 };
@@ -678,8 +707,7 @@ const handleCountInput = (value) => {
  * 处理URL验证状态变化
  */
 const handleUrlValidationChange = (result) => {
-  // 可以在这里处理验证结果
-  console.log("URL validation:", result);
+  // URL验证结果处理
 };
 
 /**
@@ -730,7 +758,6 @@ defineExpose({
 });
 </script>
 
-
 <style scoped>
 /* 需求 5.1: 白色背景和浅灰色边框 */
 .collection-config {
@@ -758,7 +785,10 @@ defineExpose({
 
 /* 需求 5.1: 优化卡片头部渐变色 */
 .collection-config :deep(.unified-card-header.gradient-primary) {
-  background: var(--collection-form-header-bg, linear-gradient(135deg, #667eea 0%, #764ba2 100%));
+  background: var(
+    --collection-form-header-bg,
+    linear-gradient(135deg, #667eea 0%, #764ba2 100%)
+  );
 }
 
 .dark .collection-config {
@@ -873,7 +903,7 @@ defineExpose({
 
 /* 必填标记 */
 .required-mark::after {
-  content: '*';
+  content: "*";
   color: var(--el-color-danger, #f56c6c);
   margin-left: 2px;
 }
@@ -1005,16 +1035,16 @@ defineExpose({
     flex-wrap: wrap;
     gap: 12px;
   }
-  
+
   .method-card {
     flex: 0 0 100%;
   }
-  
+
   .keyword-card {
     flex: 1 1 calc(60% - 6px);
     max-width: none;
   }
-  
+
   .count-card {
     flex: 0 0 calc(40% - 6px);
   }
@@ -1025,7 +1055,7 @@ defineExpose({
     flex-direction: column;
     gap: 10px;
   }
-  
+
   .method-card,
   .keyword-card,
   .count-card {
@@ -1138,7 +1168,7 @@ defineExpose({
 
 /* 必填标签样式 */
 .required-label::before {
-  content: '*';
+  content: "*";
   color: var(--el-color-danger);
   margin-right: 4px;
 }
@@ -1183,24 +1213,24 @@ defineExpose({
     flex-wrap: wrap !important;
     gap: 16px !important;
   }
-  
+
   .form-item-method {
     flex: 0 0 100% !important;
     width: 100% !important;
     max-width: 100% !important;
   }
-  
+
   .form-item-keyword {
     flex: 1 1 auto !important;
     max-width: none !important;
   }
-  
+
   .form-item-keyword :deep(.el-form-item__content),
   .form-item-keyword :deep(.el-input),
   .form-item-keyword :deep(.el-input__wrapper) {
     max-width: none !important;
   }
-  
+
   .form-item-count {
     flex: 0 0 100px !important;
     width: 100px !important;
@@ -1213,7 +1243,7 @@ defineExpose({
     flex-direction: column !important;
     gap: 12px !important;
   }
-  
+
   .form-item-method,
   .form-item-keyword,
   .form-item-count {
@@ -1221,12 +1251,12 @@ defineExpose({
     width: 100% !important;
     max-width: 100% !important;
   }
-  
+
   .form-item-count :deep(.el-form-item__content) {
     width: 100% !important;
     max-width: 100% !important;
   }
-  
+
   .form-item-count :deep(.el-input) {
     width: 100% !important;
     max-width: 100% !important;
@@ -1274,8 +1304,10 @@ defineExpose({
   -moz-appearance: textfield;
 }
 
-.grid-item.grid-narrow :deep(.el-input input[type="number"]::-webkit-outer-spin-button),
-.grid-item.grid-narrow :deep(.el-input input[type="number"]::-webkit-inner-spin-button) {
+.grid-item.grid-narrow
+  :deep(.el-input input[type="number"]::-webkit-outer-spin-button),
+.grid-item.grid-narrow
+  :deep(.el-input input[type="number"]::-webkit-inner-spin-button) {
   -webkit-appearance: none;
   margin: 0;
 }
@@ -1344,8 +1376,6 @@ defineExpose({
 .platform-name {
   font-size: 12px;
 }
-
-
 
 /* 帮助图标 */
 .help-icon {
@@ -1451,7 +1481,10 @@ defineExpose({
 
 /* 深色主题卡片头部渐变 - 需求 6.1 */
 .dark .collection-config :deep(.unified-card-header.gradient-primary) {
-  background: var(--collection-form-header-bg, linear-gradient(135deg, #4c51bf 0%, #553c9a 100%));
+  background: var(
+    --collection-form-header-bg,
+    linear-gradient(135deg, #4c51bf 0%, #553c9a 100%)
+  );
 }
 
 /* 深色主题头部按钮文字可见性 - 需求 3.1, 3.2, 3.3 */
@@ -1518,7 +1551,8 @@ defineExpose({
 
 /* 采集中脉冲动画 */
 @keyframes collecting-pulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(64, 158, 255, 0.4);
   }
   50% {
@@ -1528,7 +1562,8 @@ defineExpose({
 
 /* 进度指示器发光动画 */
 @keyframes progress-glow {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
@@ -1570,13 +1605,21 @@ defineExpose({
 
 /* 错误抖动动画 */
 @keyframes error-shake {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateX(0);
   }
-  10%, 30%, 50%, 70%, 90% {
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
     transform: translateX(-2px);
   }
-  20%, 40%, 60%, 80% {
+  20%,
+  40%,
+  60%,
+  80% {
     transform: translateX(2px);
   }
 }
@@ -1746,8 +1789,6 @@ defineExpose({
   color: var(--el-text-color-primary);
 }
 
-
-
 /* 深色主题采集方式选项 */
 .dark .method-label {
   color: var(--el-text-color-primary);
@@ -1786,8 +1827,6 @@ defineExpose({
   background: rgba(255, 255, 255, 0.03);
   border-color: rgba(255, 255, 255, 0.08);
 }
-
-
 </style>
 
 <!-- 全局样式，用于下拉框弹出层 -->

@@ -1,29 +1,29 @@
 <template>
   <div>
-    <div 
+    <div
       class="avatar-upload"
+      :class="{ dragging: isDragging }"
+      role="button"
+      tabindex="0"
+      :aria-label="`上传头像，当前头像: ${props.username || '未设置'}`"
       @click="triggerFileInput"
       @dragover.prevent="handleDragOver"
       @dragleave.prevent="handleDragLeave"
       @drop.prevent="handleDrop"
-      :class="{ 'dragging': isDragging }"
-      role="button"
-      tabindex="0"
-      :aria-label="`上传头像，当前头像: ${props.username || '未设置'}`"
       @keydown.enter="triggerFileInput"
       @keydown.space.prevent="triggerFileInput"
     >
       <!-- Current Avatar Display -->
       <div class="avatar-display">
-        <el-avatar 
-          :size="size" 
-          :src="avatarUrl" 
+        <el-avatar
+          :size="size"
+          :src="avatarUrl"
           :alt="`${props.username}的头像`"
           class="enhanced-avatar"
         >
           <span class="avatar-fallback">{{ fallbackText }}</span>
         </el-avatar>
-        
+
         <!-- Upload Overlay -->
         <div class="upload-overlay" aria-hidden="true">
           <el-icon :size="32" class="upload-icon">
@@ -38,28 +38,35 @@
         ref="fileInputRef"
         type="file"
         accept="image/jpeg,image/png,image/gif"
-        @change="handleFileSelect"
         style="display: none"
         aria-label="选择头像文件"
         aria-describedby="avatar-upload-hint"
+        @change="handleFileSelect"
       />
     </div>
-    
+
     <!-- Screen reader hint -->
     <div id="avatar-upload-hint" class="sr-only">
       点击或按回车键上传新头像。支持 JPG、PNG、GIF 格式，最大 5MB。
     </div>
 
     <!-- Validation Error Display -->
-    <div v-if="validationError" class="validation-error" role="alert" aria-live="assertive">
+    <div
+      v-if="validationError"
+      class="validation-error"
+      role="alert"
+      aria-live="assertive"
+    >
       <el-alert
         :title="validationError"
         type="error"
         :closable="true"
-        @close="validationError = ''"
         aria-describedby="validation-error-message"
+        @close="validationError = ''"
       />
-      <span id="validation-error-message" class="sr-only">{{ validationError }}</span>
+      <span id="validation-error-message" class="sr-only">{{
+        validationError
+      }}</span>
     </div>
 
     <!-- Preview Dialog -->
@@ -79,9 +86,9 @@
       <div class="preview-container">
         <!-- 圆形头像预览 -->
         <div class="avatar-preview-wrapper">
-          <el-avatar 
-            v-if="previewUrl" 
-            :src="previewUrl" 
+          <el-avatar
+            v-if="previewUrl"
+            :src="previewUrl"
             :size="200"
             alt="头像预览"
             class="preview-avatar"
@@ -89,18 +96,31 @@
         </div>
 
         <!-- Upload Progress -->
-        <div v-if="uploading" class="upload-progress" role="status" aria-live="polite" :aria-label="`上传进度 ${uploadProgress}%`">
-          <el-progress 
-            :percentage="uploadProgress" 
+        <div
+          v-if="uploading"
+          class="upload-progress"
+          role="status"
+          aria-live="polite"
+          :aria-label="`上传进度 ${uploadProgress}%`"
+        >
+          <el-progress
+            :percentage="uploadProgress"
             :status="uploadProgress === 100 ? 'success' : undefined"
             class="progress-bar-animate"
             :aria-label="`上传进度 ${uploadProgress}%`"
           />
-          <p class="progress-text pulse-animation" aria-live="polite">上传中... {{ uploadProgress }}%</p>
+          <p class="progress-text pulse-animation" aria-live="polite">
+            上传中... {{ uploadProgress }}%
+          </p>
         </div>
 
         <!-- Upload Error -->
-        <div v-if="uploadError" class="upload-error" role="alert" aria-live="assertive">
+        <div
+          v-if="uploadError"
+          class="upload-error"
+          role="alert"
+          aria-live="assertive"
+        >
           <el-alert
             :title="uploadError"
             type="error"
@@ -108,12 +128,12 @@
             :aria-label="`错误: ${uploadError}`"
           />
           <div v-if="retryCount < maxRetries" class="retry-section">
-            <el-button 
-              type="warning" 
+            <el-button
+              type="warning"
               size="small"
-              @click="retryUpload"
               :disabled="uploading"
               class="retry-button"
+              @click="retryUpload"
             >
               <el-icon class="retry-icon"><RefreshRight /></el-icon>
               重试上传 ({{ retryCount }}/{{ maxRetries }})
@@ -123,14 +143,14 @@
       </div>
 
       <template #footer>
-        <el-button @click="cancelPreview" :disabled="uploading">取消</el-button>
-        <el-button 
-          type="primary" 
-          @click="confirmUpload"
+        <el-button :disabled="uploading" @click="cancelPreview">取消</el-button>
+        <el-button
+          type="primary"
           :loading="uploading"
           :disabled="uploading"
+          @click="confirmUpload"
         >
-          {{ uploading ? '上传中...' : '确认上传' }}
+          {{ uploading ? "上传中..." : "确认上传" }}
         </el-button>
       </template>
     </el-dialog>
@@ -138,340 +158,325 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { Upload, RefreshRight, Check } from '@element-plus/icons-vue'
+import { ref, computed, watch } from "vue";
+import { Upload, RefreshRight, Check } from "@element-plus/icons-vue";
 
 const props = defineProps({
   currentAvatar: {
     type: String,
-    default: ''
+    default: "",
   },
   username: {
     type: String,
-    default: ''
+    default: "",
   },
   size: {
     type: Number,
-    default: 120
+    default: 120,
   },
   maxSize: {
     type: Number,
-    default: 5 * 1024 * 1024 // 5MB
+    default: 5 * 1024 * 1024, // 5MB
   },
   acceptedFormats: {
     type: Array,
-    default: () => ['image/jpeg', 'image/png', 'image/gif']
-  }
-})
+    default: () => ["image/jpeg", "image/png", "image/gif"],
+  },
+});
 
-const emit = defineEmits(['upload', 'upload-success', 'upload-error', 'validation-error'])
+const emit = defineEmits([
+  "upload",
+  "upload-success",
+  "upload-error",
+  "validation-error",
+]);
 
-// 监听 currentAvatar prop 变化 - 使用 immediate 选项确保初始加载时也触发
-watch(() => props.currentAvatar, (newAvatar, oldAvatar) => {
-  console.log('🖼️ [AvatarUpload] currentAvatar props 变化:', {
-    old: oldAvatar,
-    new: newAvatar,
-    timestamp: Date.now(),
-    hasTimestamp: newAvatar ? newAvatar.includes('t=') : false
-  })
-  
-  // 如果是新上传的头像（包含时间戳），记录更详细信息
-  if (newAvatar && newAvatar.includes('t=')) {
-    const timestampMatch = newAvatar.match(/[?&]t=(\d+)/)
-    const timestamp = timestampMatch ? timestampMatch[1] : 'unknown'
-    console.log('📸 [AvatarUpload] 检测到新上传的头像:', {
-      url: newAvatar,
-      timestamp: timestamp,
-      timestampDate: timestamp !== 'unknown' ? new Date(parseInt(timestamp)).toISOString() : 'invalid'
-    })
-  }
-}, { immediate: true })
+// 监听 currentAvatar prop 变化
+watch(
+  () => props.currentAvatar,
+  () => {
+    // 头像变化时触发重新渲染
+  },
+  { immediate: true },
+);
 
 // Refs
-const fileInputRef = ref(null)
-const isDragging = ref(false)
-const validationError = ref('')
-const previewDialogVisible = ref(false)
-const previewUrl = ref('')
-const selectedFile = ref(null)
-const uploading = ref(false)
-const uploadProgress = ref(0)
-const uploadError = ref('')
+const fileInputRef = ref(null);
+const isDragging = ref(false);
+const validationError = ref("");
+const previewDialogVisible = ref(false);
+const previewUrl = ref("");
+const selectedFile = ref(null);
+const uploading = ref(false);
+const uploadProgress = ref(0);
+const uploadError = ref("");
 
 // Computed
 const fallbackText = computed(() => {
-  return props.username ? props.username.charAt(0).toUpperCase() : 'U'
-})
+  return props.username ? props.username.charAt(0).toUpperCase() : "U";
+});
 
 // 计算完整的头像 URL - 处理所有 URL 格式并保留缓存破坏时间戳
 const avatarUrl = computed(() => {
   if (!props.currentAvatar) {
-    console.log('🖼️ [AvatarUpload] avatarUrl 计算: 空头像')
-    return ''
+    return "";
   }
-  
-  let finalUrl = ''
-  
-  // 如果已经是完整 URL（包含协议），直接返回并保留所有查询参数
-  if (props.currentAvatar.startsWith('http://') || props.currentAvatar.startsWith('https://')) {
-    finalUrl = props.currentAvatar
-    console.log('🖼️ [AvatarUpload] avatarUrl 计算: 完整 URL', {
-      input: props.currentAvatar,
-      output: finalUrl,
-      hasTimestamp: finalUrl.includes('t=')
-    })
-    return finalUrl
+
+  // 如果已经是完整 URL（包含协议），直接返回
+  if (
+    props.currentAvatar.startsWith("http://") ||
+    props.currentAvatar.startsWith("https://")
+  ) {
+    return props.currentAvatar;
   }
-  
-  // 处理相对路径 - 构建完整 URL 并保留查询参数
-  const path = props.currentAvatar.startsWith('/') ? props.currentAvatar : `/${props.currentAvatar}`
-  
-  // 检查是否已经包含查询参数（包括时间戳）
-  const hasQueryParams = path.includes('?')
-  
-  // 直接使用后端 URL (临时方案,直到 Vite 代理配置生效)
-  finalUrl = `http://localhost:8888${path}`
-  
-  console.log('🖼️ [AvatarUpload] avatarUrl 计算: 相对路径转换', {
-    input: props.currentAvatar,
-    path: path,
-    output: finalUrl,
-    hasQueryParams: hasQueryParams,
-    hasTimestamp: finalUrl.includes('t=')
-  })
-  
-  return finalUrl
-})
+
+  // 处理相对路径 - 构建完整 URL
+  const path = props.currentAvatar.startsWith("/")
+    ? props.currentAvatar
+    : `/${props.currentAvatar}`;
+  return `http://localhost:8888${path}`;
+});
 
 // Methods
 const triggerFileInput = () => {
-  fileInputRef.value?.click()
-}
+  fileInputRef.value?.click();
+};
 
 const handleFileSelect = (event) => {
-  const file = event.target.files?.[0]
+  const file = event.target.files?.[0];
   if (file) {
-    processFile(file)
+    processFile(file);
   }
   // Reset input to allow selecting the same file again
-  event.target.value = ''
-}
+  event.target.value = "";
+};
 
 const handleDragOver = (event) => {
-  isDragging.value = true
-}
+  isDragging.value = true;
+};
 
 const handleDragLeave = (event) => {
-  isDragging.value = false
-}
+  isDragging.value = false;
+};
 
 const handleDrop = (event) => {
-  isDragging.value = false
-  const file = event.dataTransfer?.files?.[0]
+  isDragging.value = false;
+  const file = event.dataTransfer?.files?.[0];
   if (file) {
-    processFile(file)
+    processFile(file);
   }
-}
+};
 
 const processFile = async (file) => {
   // Clear previous error
-  validationError.value = ''
-  
+  validationError.value = "";
+
   // Validate file
-  const validation = validateFile(file)
+  const validation = validateFile(file);
   if (!validation.valid) {
-    validationError.value = validation.error
-    emit('validation-error', validation.error)
-    return
+    validationError.value = validation.error;
+    emit("validation-error", validation.error);
+    return;
   }
-  
+
   try {
     // Import compressImage directly to avoid WebP conversion
-    const { compressImage, blobToFile } = await import('@/utils/imageOptimizer')
-    
+    const { compressImage, blobToFile } = await import(
+      "@/utils/imageOptimizer"
+    );
+
     // Determine output format based on original file type
     // Keep original format if it's supported, otherwise convert to JPEG
-    let outputFormat = file.type
+    let outputFormat = file.type;
     if (!props.acceptedFormats.includes(file.type)) {
-      outputFormat = 'image/jpeg'
+      outputFormat = "image/jpeg";
     }
-    
+
     // Compress image while keeping supported format
     const optimized = await compressImage(file, {
       maxWidth: 800,
       maxHeight: 800,
       quality: 0.85,
       maxSizeKB: 500,
-      outputFormat: outputFormat
-    })
-    
+      outputFormat: outputFormat,
+    });
+
     // Determine file extension
     const extensionMap = {
-      'image/jpeg': '.jpg',
-      'image/jpg': '.jpg',
-      'image/png': '.png',
-      'image/gif': '.gif'
-    }
-    const extension = extensionMap[outputFormat] || '.jpg'
-    
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/png": ".png",
+      "image/gif": ".gif",
+    };
+    const extension = extensionMap[outputFormat] || ".jpg";
+
     // Convert optimized blob to file
     const optimizedFile = blobToFile(
       optimized,
-      file.name.replace(/\.[^/.]+$/, '') + extension
-    )
-    
+      file.name.replace(/\.[^/.]+$/, "") + extension,
+    );
+
     // Store optimization info
     optimizedFile.optimizationInfo = {
       originalSize: file.size,
       optimizedSize: optimized.size,
       compressionRatio: ((1 - optimized.size / file.size) * 100).toFixed(1),
-      format: outputFormat
-    }
-    
-    // Store optimized file
-    selectedFile.value = optimizedFile
-    
-    // Show preview with optimized image
-    showPreview(optimizedFile)
-    
-    // Log optimization results
-    console.log('Image optimization:', {
-      original: `${(file.size / 1024).toFixed(1)}KB`,
-      optimized: `${(optimized.size / 1024).toFixed(1)}KB`,
-      saved: `${optimizedFile.optimizationInfo.compressionRatio}%`,
-      format: outputFormat
-    })
+      format: outputFormat,
+    };
+
+    // 存储优化后的文件
+    selectedFile.value = optimizedFile;
+
+    // 显示预览
+    showPreview(optimizedFile);
   } catch (error) {
-    console.error('Image optimization failed:', error)
+    console.error("Image optimization failed:", error);
     // Fall back to original file if optimization fails
-    selectedFile.value = file
-    showPreview(file)
+    selectedFile.value = file;
+    showPreview(file);
   }
-}
+};
 
 const validateFile = (file) => {
   // Check file type
   if (!props.acceptedFormats.includes(file.type)) {
     return {
       valid: false,
-      error: `不支持的文件格式。请上传 JPG、PNG 或 GIF 格式的图片。`
-    }
+      error: `不支持的文件格式。请上传 JPG、PNG 或 GIF 格式的图片。`,
+    };
   }
-  
+
   // Check file size
   if (file.size > props.maxSize) {
-    const maxSizeMB = (props.maxSize / (1024 * 1024)).toFixed(1)
+    const maxSizeMB = (props.maxSize / (1024 * 1024)).toFixed(1);
     return {
       valid: false,
-      error: `文件大小超过限制。最大允许 ${maxSizeMB}MB。`
-    }
+      error: `文件大小超过限制。最大允许 ${maxSizeMB}MB。`,
+    };
   }
-  
-  return { valid: true }
-}
+
+  return { valid: true };
+};
 
 const showPreview = (file) => {
   // Create preview URL
-  const reader = new FileReader()
+  const reader = new FileReader();
   reader.onload = (e) => {
-    previewUrl.value = e.target.result
-    previewDialogVisible.value = true
-  }
-  reader.readAsDataURL(file)
-}
+    previewUrl.value = e.target.result;
+    previewDialogVisible.value = true;
+  };
+  reader.readAsDataURL(file);
+};
 
 const cancelPreview = () => {
   if (!uploading.value) {
-    previewDialogVisible.value = false
-    previewUrl.value = ''
-    selectedFile.value = null
-    uploadError.value = ''
-    uploadProgress.value = 0
+    previewDialogVisible.value = false;
+    previewUrl.value = "";
+    selectedFile.value = null;
+    uploadError.value = "";
+    uploadProgress.value = 0;
   }
-}
+};
 
-const retryCount = ref(0)
-const maxRetries = ref(3)
+const retryCount = ref(0);
+const maxRetries = ref(3);
 
 const confirmUpload = async () => {
-  if (!selectedFile.value || uploading.value) return
+  if (!selectedFile.value || uploading.value) return;
 
   // Reset upload state
-  uploadError.value = ''
-  uploadProgress.value = 0
-  uploading.value = true
+  uploadError.value = "";
+  uploadProgress.value = 0;
+  uploading.value = true;
 
   try {
     // Emit upload event with file and progress callback
     const result = await new Promise((resolve, reject) => {
-      emit('upload', selectedFile.value, (progress) => {
-        uploadProgress.value = progress
-      }, resolve, reject)
-    })
+      emit(
+        "upload",
+        selectedFile.value,
+        (progress) => {
+          uploadProgress.value = progress;
+        },
+        resolve,
+        reject,
+      );
+    });
 
     // Upload successful
-    emit('upload-success', result)
-    retryCount.value = 0 // Reset retry count on success
-    
+    emit("upload-success", result);
+    retryCount.value = 0; // Reset retry count on success
+
     // Close dialog after a short delay to show 100% progress
     setTimeout(() => {
-      previewDialogVisible.value = false
-      previewUrl.value = ''
-      selectedFile.value = null
-      uploading.value = false
-      uploadProgress.value = 0
-    }, 500)
+      previewDialogVisible.value = false;
+      previewUrl.value = "";
+      selectedFile.value = null;
+      uploading.value = false;
+      uploadProgress.value = 0;
+    }, 500);
   } catch (error) {
     // Upload failed
-    uploading.value = false
-    
+    uploading.value = false;
+
     // Determine error type and message
-    let errorMessage = '上传失败，请重试'
-    let isNetworkError = false
-    
+    let errorMessage = "上传失败，请重试";
+    let isNetworkError = false;
+
     if (error.message) {
-      if (error.message.includes('网络') || error.message.includes('Network') || 
-          error.message.includes('timeout') || error.message.includes('连接')) {
-        errorMessage = '网络连接失败，请检查网络后重试'
-        isNetworkError = true
-      } else if (error.message.includes('大小') || error.message.includes('size')) {
-        errorMessage = '文件大小超过限制'
-      } else if (error.message.includes('格式') || error.message.includes('format') || error.message.includes('type')) {
-        errorMessage = '文件格式不支持'
+      if (
+        error.message.includes("网络") ||
+        error.message.includes("Network") ||
+        error.message.includes("timeout") ||
+        error.message.includes("连接")
+      ) {
+        errorMessage = "网络连接失败，请检查网络后重试";
+        isNetworkError = true;
+      } else if (
+        error.message.includes("大小") ||
+        error.message.includes("size")
+      ) {
+        errorMessage = "文件大小超过限制";
+      } else if (
+        error.message.includes("格式") ||
+        error.message.includes("format") ||
+        error.message.includes("type")
+      ) {
+        errorMessage = "文件格式不支持";
       } else {
-        errorMessage = error.message
+        errorMessage = error.message;
       }
     }
-    
-    uploadError.value = errorMessage
-    emit('upload-error', { ...error, isNetworkError })
+
+    uploadError.value = errorMessage;
+    emit("upload-error", { ...error, isNetworkError });
   }
-}
+};
 
 const retryUpload = () => {
   if (retryCount.value < maxRetries.value) {
-    retryCount.value++
-    uploadError.value = ''
-    confirmUpload()
+    retryCount.value++;
+    uploadError.value = "";
+    confirmUpload();
   } else {
-    uploadError.value = '已达到最大重试次数，请稍后再试'
+    uploadError.value = "已达到最大重试次数，请稍后再试";
   }
-}
+};
 
 const formatFileSize = (bytes) => {
-  if (!bytes) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
-}
+  if (!bytes) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
+};
 
 // Export validation function and retry for testing
 defineExpose({
   validateFile,
   retryUpload,
-  retryCount
-})
+  retryCount,
+});
 </script>
 
 <style scoped>
@@ -481,7 +486,8 @@ defineExpose({
   position: relative;
   display: inline-block;
   cursor: pointer;
-  transition: transform var(--duration-fast, 150ms) var(--easing-ease-out, ease-out);
+  transition: transform var(--duration-fast, 150ms)
+    var(--easing-ease-out, ease-out);
 }
 
 .avatar-upload:hover {
@@ -540,12 +546,17 @@ defineExpose({
   box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
 }
 
-[data-theme="dark"] .avatar-upload:hover .avatar-display :deep(.el-avatar.enhanced-avatar) {
+[data-theme="dark"]
+  .avatar-upload:hover
+  .avatar-display
+  :deep(.el-avatar.enhanced-avatar) {
   box-shadow: 0 6px 16px rgba(124, 58, 237, 0.5);
 }
 
 .avatar-upload.dragging .avatar-display {
-  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4), 0 0 0 4px rgba(102, 126, 234, 0.3);
+  box-shadow:
+    0 8px 24px rgba(102, 126, 234, 0.4),
+    0 0 0 4px rgba(102, 126, 234, 0.3);
 }
 
 /* Upload Overlay */
@@ -563,7 +574,8 @@ defineExpose({
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: opacity var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+  transition: opacity var(--duration-normal, 300ms)
+    var(--easing-ease-out, ease-out);
   border-radius: 50%;
 }
 
@@ -589,7 +601,9 @@ defineExpose({
 }
 
 [data-theme="dark"] .avatar-upload.dragging .avatar-display {
-  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.4), 0 0 0 4px rgba(124, 58, 237, 0.3);
+  box-shadow:
+    0 8px 24px rgba(124, 58, 237, 0.4),
+    0 0 0 4px rgba(124, 58, 237, 0.3);
 }
 
 /* Validation Error */
@@ -616,7 +630,8 @@ defineExpose({
 
 .preview-avatar {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  transition: transform var(--duration-normal, 300ms) var(--easing-ease-out, ease-out);
+  transition: transform var(--duration-normal, 300ms)
+    var(--easing-ease-out, ease-out);
 }
 
 .preview-avatar:hover {

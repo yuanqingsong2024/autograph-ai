@@ -113,18 +113,20 @@
     console.error = function (...args) {
       let message = "";
       try {
-        message = args.map(arg => {
-          if (arg === null) return "null";
-          if (arg === undefined) return "undefined";
-          if (typeof arg === "object") {
-            try {
-              return JSON.stringify(arg);
-            } catch (e) {
-              return String(arg);
+        message = args
+          .map((arg) => {
+            if (arg === null) return "null";
+            if (arg === undefined) return "undefined";
+            if (typeof arg === "object") {
+              try {
+                return JSON.stringify(arg);
+              } catch (e) {
+                return String(arg);
+              }
             }
-          }
-          return String(arg);
-        }).join(" ");
+            return String(arg);
+          })
+          .join(" ");
       } catch (e) {
         message = String(args);
       }
@@ -137,18 +139,20 @@
     console.warn = function (...args) {
       let message = "";
       try {
-        message = args.map(arg => {
-          if (arg === null) return "null";
-          if (arg === undefined) return "undefined";
-          if (typeof arg === "object") {
-            try {
-              return JSON.stringify(arg);
-            } catch (e) {
-              return String(arg);
+        message = args
+          .map((arg) => {
+            if (arg === null) return "null";
+            if (arg === undefined) return "undefined";
+            if (typeof arg === "object") {
+              try {
+                return JSON.stringify(arg);
+              } catch (e) {
+                return String(arg);
+              }
             }
-          }
-          return String(arg);
-        }).join(" ");
+            return String(arg);
+          })
+          .join(" ");
       } catch (e) {
         message = String(args);
       }

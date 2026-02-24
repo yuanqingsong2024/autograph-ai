@@ -17,18 +17,21 @@
             :value="platform.value"
           >
             <span class="platform-option">
-              <span class="platform-dot" :style="{ background: platform.color }"></span>
+              <span
+                class="platform-dot"
+                :style="{ background: platform.color }"
+              ></span>
               {{ platform.label }}
             </span>
           </el-option>
         </el-select>
       </div>
-      <button 
+      <button
         class="refresh-btn"
         :class="{ 'is-loading': loading || isBackgroundRefreshing }"
         :disabled="loading || isBackgroundRefreshing"
-        @click="handleRefresh"
         :title="isBackgroundRefreshing ? '正在后台刷新...' : '刷新'"
+        @click="handleRefresh"
       >
         <el-icon class="refresh-icon"><Refresh /></el-icon>
       </button>
@@ -67,9 +70,13 @@
 
     <!-- 话题列表 -->
     <!-- 后台刷新时显示轻量级指示器（刷新按钮旋转），不阻塞内容显示 -->
-    <div v-else class="topics-list" :class="{ 'is-refreshing': isBackgroundRefreshing }">
-      <div 
-        v-for="(topic, index) in filteredTopics" 
+    <div
+      v-else
+      class="topics-list"
+      :class="{ 'is-refreshing': isBackgroundRefreshing }"
+    >
+      <div
+        v-for="(topic, index) in filteredTopics"
         :key="topic.id"
         class="topic-item"
         @click.stop="handleTopicClick(topic)"
@@ -78,27 +85,34 @@
         <div class="topic-rank" :class="getRankClass(index)">
           {{ index + 1 }}
         </div>
-        
+
         <!-- 话题内容 -->
         <div class="topic-content">
           <div class="topic-title">{{ topic.title }}</div>
           <div class="topic-meta">
             <!-- 平台标签 -->
-            <span class="topic-platform" :style="{ color: getPlatformColor(topic.platform) }">
+            <span
+              class="topic-platform"
+              :style="{ color: getPlatformColor(topic.platform) }"
+            >
               {{ getPlatformLabel(topic.platform) }}
             </span>
             <!-- 热度指数 -->
             <span class="topic-heat">
-              <el-icon v-if="topic.trend === 'up'" class="trend-up"><Top /></el-icon>
-              <el-icon v-else-if="topic.trend === 'down'" class="trend-down"><Bottom /></el-icon>
+              <el-icon v-if="topic.trend === 'up'" class="trend-up"
+                ><Top
+              /></el-icon>
+              <el-icon v-else-if="topic.trend === 'down'" class="trend-down"
+                ><Bottom
+              /></el-icon>
               {{ formatHeat(topic.heatIndex) }}
             </span>
           </div>
         </div>
-        
+
         <!-- 查看详情按钮 -->
         <div class="topic-actions">
-          <button 
+          <button
             v-if="hasContent(topic)"
             class="view-btn"
             title="查看详情"
@@ -106,7 +120,7 @@
           >
             <el-icon><View /></el-icon>
           </button>
-          <a 
+          <a
             v-if="topic.url"
             class="link-btn"
             :href="topic.url"
@@ -119,7 +133,7 @@
         </div>
       </div>
     </div>
-    
+
     <!-- 话题详情弹窗 -->
     <el-dialog
       v-model="detailDialogVisible"
@@ -131,7 +145,10 @@
     >
       <div v-if="currentTopic" class="topic-detail">
         <div class="detail-header">
-          <span class="detail-platform" :style="{ color: getPlatformColor(currentTopic.platform) }">
+          <span
+            class="detail-platform"
+            :style="{ color: getPlatformColor(currentTopic.platform) }"
+          >
             {{ getPlatformLabel(currentTopic.platform) }}
           </span>
           <span class="detail-heat">
@@ -139,7 +156,9 @@
           </span>
         </div>
         <div class="detail-content">
-          {{ currentTopic.description || currentTopic.content || '暂无详细内容' }}
+          {{
+            currentTopic.description || currentTopic.content || "暂无详细内容"
+          }}
         </div>
         <div v-if="currentTopic.url" class="detail-footer">
           <a :href="currentTopic.url" target="_blank" class="detail-link">
@@ -168,35 +187,35 @@
 <script setup>
 /**
  * HotTopicsPanel - 热门话题面板共享组件
- * 
+ *
  * 显示各平台热门话题，可用于浮动工具栏弹出面板
  * - 显示热门话题列表带平台和热度指数
  * - 前3名显示视觉区分的排名
  * - 点击将话题关键词填充到采集表单
  * - 刷新按钮功能
  * - 查看详情功能
- * 
+ *
  * @component
  */
 
-import { ref, computed, onMounted } from 'vue'
-import { 
-  Refresh, 
-  TrendCharts, 
-  Top, 
+import { ref, computed, onMounted } from "vue";
+import {
+  Refresh,
+  TrendCharts,
+  Top,
   Bottom,
   WarningFilled,
   View,
-  Link
-} from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { useHotTopics } from '@/views/CreationCenter/composables/useHotTopics'
-import { useWorkflowStore } from '@/stores/workflow'
+  Link,
+} from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { useHotTopics } from "@/views/CreationCenter/composables/useHotTopics";
+import { useWorkflowStore } from "@/stores/workflow";
 
-const emit = defineEmits(['topic-click', 'close-panel'])
+const emit = defineEmits(["topic-click", "close-panel"]);
 
 // 使用工作流 store
-const workflowStore = useWorkflowStore()
+const workflowStore = useWorkflowStore();
 
 // 使用热门话题 composable
 const {
@@ -206,66 +225,68 @@ const {
   hasTopics,
   isBackgroundRefreshing,
   fetchTopics,
-  refreshTopics
-} = useHotTopics()
+  refreshTopics,
+} = useHotTopics();
 
 // 选中的平台过滤
-const selectedPlatform = ref('')
+const selectedPlatform = ref("");
 
 // 防止重复点击的标志
-const isProcessingClick = ref(false)
+const isProcessingClick = ref(false);
 
 // 话题详情弹窗
-const detailDialogVisible = ref(false)
-const currentTopic = ref(null)
+const detailDialogVisible = ref(false);
+const currentTopic = ref(null);
 
 // 平台配置 - 专注于文章内容平台
 const platforms = [
-  { value: 'weibo', label: '微博', color: '#ff8200' },
-  { value: 'zhihu', label: '知乎', color: '#0084ff' },
-  { value: 'baidu', label: '百度', color: '#2932e1' },
-  { value: '36kr', label: '36氪', color: '#0078ff' },
-  { value: 'huxiu', label: '虎嗅', color: '#ff6600' },
-  { value: 'sspai', label: '少数派', color: '#da282a' },
-  { value: 'ithome', label: 'IT之家', color: '#d32f2f' },
-  { value: 'wallstreetcn', label: '华尔街见闻', color: '#1a73e8' },
-  { value: 'cls', label: '财联社', color: '#c41230' }
-]
+  { value: "weibo", label: "微博", color: "#ff8200" },
+  { value: "zhihu", label: "知乎", color: "#0084ff" },
+  { value: "baidu", label: "百度", color: "#2932e1" },
+  { value: "36kr", label: "36氪", color: "#0078ff" },
+  { value: "huxiu", label: "虎嗅", color: "#ff6600" },
+  { value: "sspai", label: "少数派", color: "#da282a" },
+  { value: "ithome", label: "IT之家", color: "#d32f2f" },
+  { value: "wallstreetcn", label: "华尔街见闻", color: "#1a73e8" },
+  { value: "cls", label: "财联社", color: "#c41230" },
+];
 
 // 过滤后的话题列表
 const filteredTopics = computed(() => {
-  if (!selectedPlatform.value) return topics.value
-  return topics.value.filter(topic => topic.platform === selectedPlatform.value)
-})
+  if (!selectedPlatform.value) return topics.value;
+  return topics.value.filter(
+    (topic) => topic.platform === selectedPlatform.value,
+  );
+});
 
 /**
  * 获取排名样式类 - 前3名视觉区分
  * @param {number} index - 排名索引
  */
 const getRankClass = (index) => {
-  if (index === 0) return 'rank-1'
-  if (index === 1) return 'rank-2'
-  if (index === 2) return 'rank-3'
-  return ''
-}
+  if (index === 0) return "rank-1";
+  if (index === 1) return "rank-2";
+  if (index === 2) return "rank-3";
+  return "";
+};
 
 /**
  * 获取平台标签
  * @param {string} platform - 平台标识
  */
 const getPlatformLabel = (platform) => {
-  const config = platforms.find(p => p.value === platform)
-  return config?.label || platform
-}
+  const config = platforms.find((p) => p.value === platform);
+  return config?.label || platform;
+};
 
 /**
  * 获取平台颜色
  * @param {string} platform - 平台标识
  */
 const getPlatformColor = (platform) => {
-  const config = platforms.find(p => p.value === platform)
-  return config?.color || '#666'
-}
+  const config = platforms.find((p) => p.value === platform);
+  return config?.color || "#666";
+};
 
 /**
  * 格式化热度指数
@@ -273,13 +294,13 @@ const getPlatformColor = (platform) => {
  */
 const formatHeat = (heat) => {
   if (heat >= 10000) {
-    return (heat / 10000).toFixed(1) + '万'
+    return (heat / 10000).toFixed(1) + "万";
   }
   if (heat >= 1000) {
-    return (heat / 1000).toFixed(1) + 'k'
+    return (heat / 1000).toFixed(1) + "k";
   }
-  return heat.toString()
-}
+  return heat.toString();
+};
 
 /**
  * 处理话题点击
@@ -289,66 +310,65 @@ const formatHeat = (heat) => {
 const handleTopicClick = (topic) => {
   // 防止重复点击
   if (isProcessingClick.value) {
-    return
+    return;
   }
-  isProcessingClick.value = true
-  
+  isProcessingClick.value = true;
+
   // 使用 workflow store 设置采集关键词并切换到采集标签页
-  workflowStore.setCollectionKeyword(topic.title, topic.platform)
-  
+  workflowStore.setCollectionKeyword(topic.title, topic.platform);
+
   // 显示提示消息（只在这里显示一次，父组件不再重复显示）
-  ElMessage.success(`已填充关键词: ${topic.title}`)
-  
+  ElMessage.success(`已填充关键词: ${topic.title}`);
+
   // 发出事件通知父组件（不再显示提示，避免重复）
-  emit('topic-click', topic)
-  emit('close-panel')
-  
+  emit("topic-click", topic);
+  emit("close-panel");
+
   // 延迟重置标志，防止快速重复点击
   setTimeout(() => {
-    isProcessingClick.value = false
-  }, 500)
-}
+    isProcessingClick.value = false;
+  }, 500);
+};
 
 /**
  * 处理刷新
  */
 const handleRefresh = async () => {
-  await refreshTopics()
-}
+  await refreshTopics();
+};
 
 /**
  * 检查话题是否有详细内容
  * @param {Object} topic - 话题对象
  */
 const hasContent = (topic) => {
-  return !!(topic.description || topic.content)
-}
+  return !!(topic.description || topic.content);
+};
 
 /**
  * 处理查看详情
  * @param {Object} topic - 话题对象
  */
 const handleViewDetail = (topic) => {
-  currentTopic.value = topic
-  detailDialogVisible.value = true
-}
+  currentTopic.value = topic;
+  detailDialogVisible.value = true;
+};
 
 /**
  * 从详情弹窗使用话题
  */
 const handleUseTopicFromDetail = () => {
   if (currentTopic.value) {
-    handleTopicClick(currentTopic.value)
-    detailDialogVisible.value = false
+    handleTopicClick(currentTopic.value);
+    detailDialogVisible.value = false;
   }
-}
+};
 
 // 组件挂载时获取话题
 onMounted(() => {
-  fetchTopics()
-})
+  fetchTopics();
+});
 </script>
-
 
 <style scoped>
 /**
@@ -434,8 +454,12 @@ onMounted(() => {
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 加载骨架屏 */
@@ -483,8 +507,13 @@ onMounted(() => {
 }
 
 @keyframes skeleton-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 /* 错误状态 */

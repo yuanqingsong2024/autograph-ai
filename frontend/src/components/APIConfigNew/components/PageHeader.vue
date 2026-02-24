@@ -15,7 +15,7 @@
         </h2>
         <p class="page-description">配置第三方API服务密钥和免费爬虫数据源</p>
       </div>
-      
+
       <div class="header-stats">
         <div class="stat-card">
           <div class="stat-icon api-icon">
@@ -45,8 +45,8 @@ defineProps({
   configuredCount: { type: Number, default: 0 },
   totalCount: { type: Number, default: 3 },
   enabledCount: { type: Number, default: 0 },
-  crawlerCount: { type: Number, default: 3 }
-})
+  crawlerCount: { type: Number, default: 3 },
+});
 </script>
 
 <style scoped>
@@ -84,8 +84,16 @@ defineProps({
   right: 0;
   bottom: 0;
   background-image:
-    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
-    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+    radial-gradient(
+      circle at 20% 50%,
+      rgba(255, 255, 255, 0.1) 0%,
+      transparent 50%
+    ),
+    radial-gradient(
+      circle at 80% 80%,
+      rgba(255, 255, 255, 0.08) 0%,
+      transparent 50%
+    );
 }
 
 /* 内容层 */
@@ -163,11 +171,19 @@ defineProps({
 }
 
 .stat-icon.api-icon {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1));
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.3),
+    rgba(255, 255, 255, 0.1)
+  );
 }
 
 .stat-icon.crawler-icon {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1));
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.3),
+    rgba(255, 255, 255, 0.1)
+  );
 }
 
 .stat-content {

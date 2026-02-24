@@ -4,74 +4,75 @@
     <div class="user-profile-container">
       <div class="main-content-area">
         <!-- Profile Header with Avatar and Quick Stats -->
-        <ProfileHeader
-          :user-info="userInfo"
-          :stats="quickStats"
-        />
+        <ProfileHeader :user-info="userInfo" :stats="quickStats" />
 
-    <!-- Main Content Tabs -->
-    <el-tabs v-model="activeTab" class="profile-tabs" @tab-change="handleTabChange">
-      <!-- Overview Tab -->
-      <el-tab-pane label="概览" name="overview">
-        <div class="overview-content">
-          <!-- Statistics Cards -->
-          <StatisticsCards
-            :statistics="statistics"
-            :loading="statisticsLoading"
-          />
+        <!-- Main Content Tabs -->
+        <el-tabs
+          v-model="activeTab"
+          class="profile-tabs"
+          @tab-change="handleTabChange"
+        >
+          <!-- Overview Tab -->
+          <el-tab-pane label="概览" name="overview">
+            <div class="overview-content">
+              <!-- Statistics Cards -->
+              <StatisticsCards
+                :statistics="statistics"
+                :loading="statisticsLoading"
+              />
 
-          <!-- Activity Timeline -->
-          <div class="section-card">
-            <div class="section-header">
-              <h3>最近活动</h3>
-            </div>
-            <ActivityTimeline
-              :activities="activities"
-              :loading="activitiesLoading"
-              :has-more="hasMoreActivities"
-              @activity-click="handleActivityClick"
-              @load-more="loadMoreActivities"
-            />
-          </div>
-        </div>
-      </el-tab-pane>
-
-      <!-- Edit Profile Tab -->
-      <el-tab-pane label="编辑资料" name="edit">
-        <div class="edit-content">
-          <ProfileForm
-            :initial-data="profileFormData"
-            @save="handleProfileSave"
-          />
-        </div>
-      </el-tab-pane>
-
-      <!-- Security Tab -->
-      <el-tab-pane label="安全设置" name="security">
-        <div class="security-content">
-          <el-card class="security-card">
-            <template #header>
-              <div class="card-header">
-                <span>密码管理</span>
+              <!-- Activity Timeline -->
+              <div class="section-card">
+                <div class="section-header">
+                  <h3>最近活动</h3>
+                </div>
+                <ActivityTimeline
+                  :activities="activities"
+                  :loading="activitiesLoading"
+                  :has-more="hasMoreActivities"
+                  @activity-click="handleActivityClick"
+                  @load-more="loadMoreActivities"
+                />
               </div>
-            </template>
-            <el-button type="primary" @click="showPasswordDialog">
-              修改密码
-            </el-button>
-          </el-card>
-        </div>
-      </el-tab-pane>
+            </div>
+          </el-tab-pane>
 
-      <!-- Preferences Tab -->
-      <el-tab-pane label="偏好设置" name="preferences">
-        <div class="preferences-content">
-          <PreferencesPanel
-            :preferences="userPreferences"
-            @update="handlePreferencesUpdate"
-          />
-        </div>
-      </el-tab-pane>
-    </el-tabs>
+          <!-- Edit Profile Tab -->
+          <el-tab-pane label="编辑资料" name="edit">
+            <div class="edit-content">
+              <ProfileForm
+                :initial-data="profileFormData"
+                @save="handleProfileSave"
+              />
+            </div>
+          </el-tab-pane>
+
+          <!-- Security Tab -->
+          <el-tab-pane label="安全设置" name="security">
+            <div class="security-content">
+              <el-card class="security-card">
+                <template #header>
+                  <div class="card-header">
+                    <span>密码管理</span>
+                  </div>
+                </template>
+                <el-button type="primary" @click="showPasswordDialog">
+                  修改密码
+                </el-button>
+              </el-card>
+            </div>
+          </el-tab-pane>
+
+          <!-- Preferences Tab -->
+          <el-tab-pane label="偏好设置" name="preferences">
+            <div class="preferences-content">
+              <PreferencesPanel
+                :preferences="userPreferences"
+                @update="handlePreferencesUpdate"
+              />
+            </div>
+          </el-tab-pane>
+        </el-tabs>
 
         <!-- Password Change Dialog -->
         <PasswordChangeDialog
@@ -84,34 +85,35 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { useUserStore } from '@/stores/user'
+import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
+import { useUserStore } from "@/stores/user";
+import api from "@/api";
 
 // Import components
-import ProfileHeader from './components/ProfileHeader.vue'
-import StatisticsCards from './components/StatisticsCards.vue'
-import ActivityTimeline from './components/ActivityTimeline.vue'
-import ProfileForm from './components/ProfileForm.vue'
-import PreferencesPanel from './components/PreferencesPanel.vue'
-import PasswordChangeDialog from './components/PasswordChangeDialog.vue'
+import ProfileHeader from "./components/ProfileHeader.vue";
+import StatisticsCards from "./components/StatisticsCards.vue";
+import ActivityTimeline from "./components/ActivityTimeline.vue";
+import ProfileForm from "./components/ProfileForm.vue";
+import PreferencesPanel from "./components/PreferencesPanel.vue";
+import PasswordChangeDialog from "./components/PasswordChangeDialog.vue";
 
-const router = useRouter()
-const userStore = useUserStore()
+const router = useRouter();
+const userStore = useUserStore();
 
 // Active tab
-const activeTab = ref('overview')
+const activeTab = ref("overview");
 
 // User info from store
-const userInfo = computed(() => userStore.userInfo)
+const userInfo = computed(() => userStore.userInfo);
 
 // Quick stats for header
 const quickStats = computed(() => ({
   contentCreated: statistics.value.contentCreated,
   contentPublished: statistics.value.contentPublished,
-  dataCollected: statistics.value.dataCollected
-}))
+  dataCollected: statistics.value.dataCollected,
+}));
 
 // Statistics data
 const statistics = ref({
@@ -120,201 +122,183 @@ const statistics = ref({
   dataCollected: 0,
   successRate: 0,
   totalViews: 0,
-  engagement: 0
-})
-const statisticsLoading = ref(false)
+  engagement: 0,
+});
+const statisticsLoading = ref(false);
 
 // Activities data
-const activities = ref([])
-const activitiesLoading = ref(false)
-const hasMoreActivities = ref(false)
-const activitiesPage = ref(1)
+const activities = ref([]);
+const activitiesLoading = ref(false);
+const hasMoreActivities = ref(false);
+const activitiesPage = ref(1);
 
 // Profile form data
 const profileFormData = computed(() => ({
-  username: userInfo.value.username || '',
-  email: userInfo.value.email || '',
-  bio: userInfo.value.bio || '',
-  website: userInfo.value.website || '',
-  location: userInfo.value.location || ''
-}))
+  username: userInfo.value.username || "",
+  email: userInfo.value.email || "",
+  bio: userInfo.value.bio || "",
+  website: userInfo.value.website || "",
+  location: userInfo.value.location || "",
+}));
 
 // User preferences
 const userPreferences = ref({
-  theme: 'auto',
-  language: 'zh-CN',
+  theme: "auto",
+  language: "zh-CN",
   notifications: {
     email: true,
     push: false,
-    inApp: true
+    inApp: true,
   },
   privacy: {
-    profileVisibility: 'public',
-    showActivity: true
+    profileVisibility: "public",
+    showActivity: true,
   },
   display: {
     animationsEnabled: true,
-    compactMode: false
-  }
-})
+    compactMode: false,
+  },
+});
 
 // Password dialog
-const passwordDialogVisible = ref(false)
+const passwordDialogVisible = ref(false);
 
 // Load statistics
 const loadStatistics = async () => {
-  statisticsLoading.value = true
+  statisticsLoading.value = true;
   try {
-    // TODO: Replace with actual API call
-    // const response = await api.getUserStatistics()
-    // statistics.value = response.data
-    
-    // Mock data for now
-    await new Promise(resolve => setTimeout(resolve, 500))
-    statistics.value = {
-      contentCreated: 156,
-      contentPublished: 142,
-      dataCollected: 1234,
-      successRate: 95,
-      totalViews: 45678,
-      engagement: 3456
+    const response = await api.user.getStatistics();
+    if (response.success && response.data) {
+      statistics.value = {
+        contentCreated: response.data.content_created || 0,
+        contentPublished: response.data.content_published || 0,
+        dataCollected: response.data.data_collected || 0,
+        successRate: response.data.success_rate || 0,
+        totalViews: response.data.total_views || 0,
+        engagement: response.data.engagement || 0,
+      };
     }
   } catch (error) {
-    console.error('加载统计数据失败:', error)
-    ElMessage.error('加载统计数据失败')
+    console.error("加载统计数据失败:", error);
+    ElMessage.error("加载统计数据失败");
   } finally {
-    statisticsLoading.value = false
+    statisticsLoading.value = false;
   }
-}
+};
 
 // Load activities
 const loadActivities = async (page = 1) => {
-  activitiesLoading.value = true
+  activitiesLoading.value = true;
   try {
-    // TODO: Replace with actual API call
-    // const response = await api.getUserActivities({ page, limit: 10 })
-    // activities.value = response.data.items
-    // hasMoreActivities.value = response.data.hasMore
-    
-    // Mock data for now
-    await new Promise(resolve => setTimeout(resolve, 500))
-    const mockActivities = [
-      {
-        id: '1',
-        type: 'create',
-        title: '创建了新内容',
-        description: '创建了一篇关于AI技术的文章',
-        timestamp: new Date(Date.now() - 3600000).toISOString()
-      },
-      {
-        id: '2',
-        type: 'publish',
-        title: '发布了内容',
-        description: '将文章发布到微博平台',
-        timestamp: new Date(Date.now() - 7200000).toISOString()
-      },
-      {
-        id: '3',
-        type: 'collect',
-        title: '收集了数据',
-        description: '从知乎收集了热门话题数据',
-        timestamp: new Date(Date.now() - 86400000).toISOString()
+    const response = await api.user.getActivities({ page, page_size: 10 });
+    if (response.success && response.data) {
+      const items = response.data.items || [];
+      // 转换后端数据格式为前端格式
+      const formattedItems = items.map((item) => ({
+        id: item.id,
+        type: item.type,
+        title: item.title,
+        description: item.description,
+        timestamp: item.timestamp,
+        relatedId: item.related_id,
+        relatedType: item.related_type,
+      }));
+
+      if (page === 1) {
+        activities.value = formattedItems;
+      } else {
+        activities.value.push(...formattedItems);
       }
-    ]
-    
-    if (page === 1) {
-      activities.value = mockActivities
-    } else {
-      activities.value.push(...mockActivities)
+      hasMoreActivities.value = response.data.has_more || false;
     }
-    hasMoreActivities.value = page < 3
   } catch (error) {
-    console.error('加载活动记录失败:', error)
-    ElMessage.error('加载活动记录失败')
+    console.error("加载活动记录失败:", error);
+    ElMessage.error("加载活动记录失败");
   } finally {
-    activitiesLoading.value = false
+    activitiesLoading.value = false;
   }
-}
+};
 
 // Load more activities
 const loadMoreActivities = () => {
-  activitiesPage.value++
-  loadActivities(activitiesPage.value)
-}
+  activitiesPage.value++;
+  loadActivities(activitiesPage.value);
+};
 
-// Handle tab change
+// 处理标签切换
 const handleTabChange = (tabName) => {
-  console.log('切换到标签:', tabName)
-  
-  // Load data for specific tabs if needed
-  if (tabName === 'overview' && activities.value.length === 0) {
-    loadActivities()
+  // 加载特定标签的数据
+  if (tabName === "overview" && activities.value.length === 0) {
+    loadActivities();
   }
-}
+};
 
-// Handle activity click
+// 处理活动点击
 const handleActivityClick = (activity) => {
-  console.log('点击活动:', activity)
-  
-  // Navigate to related content if available
+  // 导航到相关内容
   if (activity.relatedId && activity.relatedType) {
-    // TODO: Navigate to related page
-    // router.push({ name: activity.relatedType, params: { id: activity.relatedId } })
+    const routeMap = {
+      content: { path: "/creation-center", query: { tab: "generation" } },
+      collection: { path: "/creation-center", query: { tab: "collection" } },
+      publish: { path: "/creation-center", query: { tab: "publishing" } },
+    };
+    const target = routeMap[activity.relatedType];
+    if (target) {
+      router.push({
+        path: target.path,
+        query: { ...target.query, id: activity.relatedId },
+      });
+    }
   }
-}
+};
 
 // Handle profile save
 const handleProfileSave = async (formData) => {
   try {
-    // TODO: Replace with actual API call
-    // await api.updateUserProfile(formData)
-    
+    await api.user.updateProfile(formData);
     // Update user store
-    await userStore.updateUserInfo(formData)
-    
-    ElMessage.success('个人资料更新成功')
+    await userStore.updateUserInfo(formData);
+    ElMessage.success("个人资料更新成功");
   } catch (error) {
-    console.error('保存个人资料失败:', error)
-    ElMessage.error('保存个人资料失败')
+    console.error("保存个人资料失败:", error);
+    ElMessage.error("保存个人资料失败");
   }
-}
+};
 
 // Handle preferences update
 const handlePreferencesUpdate = async (preferences) => {
   try {
-    // TODO: Replace with actual API call
-    // await api.updateUserPreferences(preferences)
-    
-    userPreferences.value = { ...preferences }
-    
+    await api.user.updatePreferences(preferences);
+    userPreferences.value = { ...preferences };
+
     // Apply theme change immediately
     if (preferences.theme) {
-      document.documentElement.setAttribute('data-theme', preferences.theme)
+      document.documentElement.setAttribute("data-theme", preferences.theme);
     }
-    
-    ElMessage.success('偏好设置已更新')
+
+    ElMessage.success("偏好设置已更新");
   } catch (error) {
-    console.error('更新偏好设置失败:', error)
-    ElMessage.error('更新偏好设置失败')
+    console.error("更新偏好设置失败:", error);
+    ElMessage.error("更新偏好设置失败");
   }
-}
+};
 
 // Show password dialog
 const showPasswordDialog = () => {
-  passwordDialogVisible.value = true
-}
+  passwordDialogVisible.value = true;
+};
 
 // Handle password change success
 const handlePasswordChangeSuccess = () => {
-  passwordDialogVisible.value = false
-  ElMessage.success('密码修改成功')
-}
+  passwordDialogVisible.value = false;
+  ElMessage.success("密码修改成功");
+};
 
 // Initialize on mount
 onMounted(() => {
-  loadStatistics()
-  loadActivities()
-})
+  loadStatistics();
+  loadActivities();
+});
 </script>
 
 <style scoped>

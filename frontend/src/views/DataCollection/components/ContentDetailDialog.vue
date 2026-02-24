@@ -14,7 +14,11 @@
       <el-card class="detail-header-card" shadow="never">
         <div class="detail-header">
           <div class="header-left">
-            <el-tag :type="getPlatformTagType(item.source)" size="large" class="platform-tag-large">
+            <el-tag
+              :type="getPlatformTagType(item.source)"
+              size="large"
+              class="platform-tag-large"
+            >
               {{ getPlatformLabel(item.source) }}
             </el-tag>
             <el-tag :type="getStatusTagType(item.status)" size="large">
@@ -184,31 +188,30 @@
       </el-card>
 
       <!-- 完整内容 - Requirements: 2.2 -->
-      <el-card v-if="item.content || item.full_content" class="detail-section" shadow="never">
+      <el-card
+        v-if="item.content || item.full_content"
+        class="detail-section"
+        shadow="never"
+      >
         <template #header>
           <div class="section-header">
             <el-icon><Document /></el-icon>
             <span>完整内容</span>
-            <el-button
-              type="primary"
-              text
-              size="small"
-              @click="copyContent"
-            >
+            <el-button type="primary" text size="small" @click="copyContent">
               <el-icon><CopyDocument /></el-icon>
               复制内容
             </el-button>
           </div>
         </template>
-        <div class="content-display">{{ item.content || item.full_content }}</div>
+        <div class="content-display">
+          {{ item.content || item.full_content }}
+        </div>
       </el-card>
     </div>
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="handleClose">
-          关闭
-        </el-button>
+        <el-button @click="handleClose"> 关闭 </el-button>
         <el-popconfirm
           title="确定要删除此记录吗？"
           confirm-button-text="确定删除"
@@ -231,15 +234,15 @@
 <script setup>
 /**
  * ContentDetailDialog - 内容详情弹窗组件
- * 
+ *
  * 展示采集内容的完整信息，包括标题、内容、来源链接、采集时间和图片预览
  * 支持发送到AI生成、导出为JSON/TXT、删除等操作
- * 
+ *
  * Requirements: 2.2, 2.3, 2.4, 2.5, 4.1, 4.2, 4.3
  */
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
 import {
   Link,
   TopRight,
@@ -254,10 +257,10 @@ import {
   ArrowDown,
   Tickets,
   ZoomIn,
-  Loading
-} from '@element-plus/icons-vue'
+  Loading,
+} from "@element-plus/icons-vue";
 
-const router = useRouter()
+const router = useRouter();
 
 const props = defineProps({
   /**
@@ -265,73 +268,80 @@ const props = defineProps({
    */
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /**
    * 采集内容项数据
    */
   item: {
     type: Object,
-    default: null
-  }
-})
+    default: null,
+  },
+});
 
-const emit = defineEmits(['update:visible', 'delete', 'visit-source', 'send-to-ai', 'export'])
+const emit = defineEmits([
+  "update:visible",
+  "delete",
+  "visit-source",
+  "send-to-ai",
+  "export",
+]);
 
 // 双向绑定 visible
 const dialogVisible = computed({
   get: () => props.visible,
-  set: (val) => emit('update:visible', val)
-})
+  set: (val) => emit("update:visible", val),
+});
 
 // 弹窗标题
 const dialogTitle = computed(() => {
-  if (!props.item) return '内容详情'
-  return `内容详情 - ${props.item.title?.substring(0, 30) || '未知标题'}${props.item.title?.length > 30 ? '...' : ''}`
-})
+  if (!props.item) return "内容详情";
+  return `内容详情 - ${props.item.title?.substring(0, 30) || "未知标题"}${props.item.title?.length > 30 ? "..." : ""}`;
+});
 
 /**
  * 检查是否有图片 - Requirements: 2.4
  * @returns {boolean}
  */
 const hasImages = computed(() => {
-  if (!props.item) return false
-  const hasFeatured = props.item.featured_image && props.item.featured_image.url
-  const hasOtherImages = props.item.images && props.item.images.length > 0
-  return hasFeatured || hasOtherImages
-})
+  if (!props.item) return false;
+  const hasFeatured =
+    props.item.featured_image && props.item.featured_image.url;
+  const hasOtherImages = props.item.images && props.item.images.length > 0;
+  return hasFeatured || hasOtherImages;
+});
 
 /**
  * 获取图片数量
  * @returns {number}
  */
 const imageCount = computed(() => {
-  if (!props.item) return 0
-  let count = 0
+  if (!props.item) return 0;
+  let count = 0;
   if (props.item.featured_image && props.item.featured_image.url) {
-    count++
+    count++;
   }
   if (props.item.images && props.item.images.length > 0) {
-    count += props.item.images.length
+    count += props.item.images.length;
   }
-  return count
-})
+  return count;
+});
 
 /**
  * 获取所有图片URL列表（用于预览）
  * @returns {string[]}
  */
 const allImageUrls = computed(() => {
-  if (!props.item) return []
-  const urls = []
+  if (!props.item) return [];
+  const urls = [];
   if (props.item.featured_image && props.item.featured_image.url) {
-    urls.push(props.item.featured_image.url)
+    urls.push(props.item.featured_image.url);
   }
   if (props.item.images && props.item.images.length > 0) {
-    urls.push(...props.item.images.map(img => img.url))
+    urls.push(...props.item.images.map((img) => img.url));
   }
-  return urls
-})
+  return urls;
+});
 
 /**
  * 获取平台标签类型
@@ -340,17 +350,17 @@ const allImageUrls = computed(() => {
  */
 const getPlatformTagType = (source) => {
   const typeMap = {
-    weibo: 'danger',
-    zhihu: 'primary',
-    baidu: '',
-    toutiao: 'warning',
-    douyin: 'info',
-    xiaohongshu: 'danger',
-    bilibili: 'primary',
-    kuaishou: 'warning'
-  }
-  return typeMap[source] || 'info'
-}
+    weibo: "danger",
+    zhihu: "primary",
+    baidu: "",
+    toutiao: "warning",
+    douyin: "info",
+    xiaohongshu: "danger",
+    bilibili: "primary",
+    kuaishou: "warning",
+  };
+  return typeMap[source] || "info";
+};
 
 /**
  * 获取平台标签文本
@@ -359,17 +369,17 @@ const getPlatformTagType = (source) => {
  */
 const getPlatformLabel = (source) => {
   const labelMap = {
-    weibo: '微博',
-    zhihu: '知乎',
-    baidu: '百度',
-    toutiao: '今日头条',
-    douyin: '抖音',
-    xiaohongshu: '小红书',
-    bilibili: 'B站',
-    kuaishou: '快手'
-  }
-  return labelMap[source] || source || '未知平台'
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    baidu: "百度",
+    toutiao: "今日头条",
+    douyin: "抖音",
+    xiaohongshu: "小红书",
+    bilibili: "B站",
+    kuaishou: "快手",
+  };
+  return labelMap[source] || source || "未知平台";
+};
 
 /**
  * 获取状态标签类型
@@ -378,13 +388,13 @@ const getPlatformLabel = (source) => {
  */
 const getStatusTagType = (status) => {
   const typeMap = {
-    success: 'success',
-    failed: 'danger',
-    running: 'warning',
-    pending: 'info'
-  }
-  return typeMap[status] || 'info'
-}
+    success: "success",
+    failed: "danger",
+    running: "warning",
+    pending: "info",
+  };
+  return typeMap[status] || "info";
+};
 
 /**
  * 获取状态标签文本
@@ -393,13 +403,13 @@ const getStatusTagType = (status) => {
  */
 const getStatusLabel = (status) => {
   const labelMap = {
-    success: '成功',
-    failed: '失败',
-    running: '进行中',
-    pending: '等待中'
-  }
-  return labelMap[status] || status || '未知'
-}
+    success: "成功",
+    failed: "失败",
+    running: "进行中",
+    pending: "等待中",
+  };
+  return labelMap[status] || status || "未知";
+};
 
 /**
  * 格式化日期
@@ -407,74 +417,74 @@ const getStatusLabel = (status) => {
  * @returns {string}
  */
 const formatDate = (dateStr) => {
-  if (!dateStr) return '-'
+  if (!dateStr) return "-";
   try {
-    const date = new Date(dateStr)
-    return date.toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    })
+    const date = new Date(dateStr);
+    return date.toLocaleString("zh-CN", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
   } catch {
-    return dateStr
+    return dateStr;
   }
-}
+};
 
 /**
  * 访问原文 - Requirements: 2.3
  */
 const handleVisitSource = () => {
   if (props.item?.source_url) {
-    window.open(props.item.source_url, '_blank')
-    emit('visit-source', props.item.source_url)
+    window.open(props.item.source_url, "_blank");
+    emit("visit-source", props.item.source_url);
   }
-}
+};
 
 /**
  * 复制内容
  */
 const copyContent = async () => {
-  const content = props.item?.content || props.item?.full_content
+  const content = props.item?.content || props.item?.full_content;
   if (!content) {
-    ElMessage.warning('没有可复制的内容')
-    return
+    ElMessage.warning("没有可复制的内容");
+    return;
   }
   try {
-    await navigator.clipboard.writeText(content)
-    ElMessage.success('内容已复制到剪贴板')
+    await navigator.clipboard.writeText(content);
+    ElMessage.success("内容已复制到剪贴板");
   } catch {
-    ElMessage.error('复制失败，请手动复制')
+    ElMessage.error("复制失败，请手动复制");
   }
-}
+};
 
 /**
  * 关闭弹窗
  */
 const handleClose = () => {
-  emit('update:visible', false)
-}
+  emit("update:visible", false);
+};
 
 /**
  * 删除记录
  */
 const handleDelete = () => {
   if (props.item) {
-    emit('delete', props.item)
+    emit("delete", props.item);
   }
-}
+};
 
 /**
  * 发送到AI生成 - Requirements: 4.1
  */
 const handleSendToAI = () => {
   if (!props.item) {
-    ElMessage.warning('没有可发送的内容')
-    return
+    ElMessage.warning("没有可发送的内容");
+    return;
   }
-  
+
   // 存储内容到 sessionStorage 以便 AI 生成页面使用
   const contentData = {
     title: props.item.title,
@@ -482,17 +492,17 @@ const handleSendToAI = () => {
     source: props.item.source,
     source_url: props.item.source_url,
     author: props.item.author,
-    images: props.item.images || []
-  }
-  sessionStorage.setItem('ai_generation_source', JSON.stringify(contentData))
-  
-  emit('send-to-ai', props.item)
-  ElMessage.success('正在跳转到AI生成页面...')
-  
+    images: props.item.images || [],
+  };
+  sessionStorage.setItem("ai_generation_source", JSON.stringify(contentData));
+
+  emit("send-to-ai", props.item);
+  ElMessage.success("正在跳转到AI生成页面...");
+
   // 关闭弹窗并跳转
-  handleClose()
-  router.push('/ai-generation')
-}
+  handleClose();
+  router.push("/ai-generation");
+};
 
 /**
  * 导出内容 - Requirements: 4.3
@@ -500,17 +510,19 @@ const handleSendToAI = () => {
  */
 const handleExport = (format) => {
   if (!props.item) {
-    ElMessage.warning('没有可导出的内容')
-    return
+    ElMessage.warning("没有可导出的内容");
+    return;
   }
-  
-  let content = ''
-  let filename = ''
-  let mimeType = ''
-  
-  const safeTitle = (props.item.title || '未命名内容').replace(/[\\/:*?"<>|]/g, '_').substring(0, 50)
-  
-  if (format === 'json') {
+
+  let content = "";
+  let filename = "";
+  let mimeType = "";
+
+  const safeTitle = (props.item.title || "未命名内容")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .substring(0, 50);
+
+  if (format === "json") {
     // 导出为 JSON 格式
     const exportData = {
       title: props.item.title,
@@ -521,73 +533,71 @@ const handleExport = (format) => {
       created_at: props.item.created_at,
       images: props.item.images || [],
       featured_image: props.item.featured_image || null,
-      metadata: props.item.metadata || {}
-    }
-    content = JSON.stringify(exportData, null, 2)
-    filename = `${safeTitle}.json`
-    mimeType = 'application/json'
-  } else if (format === 'txt') {
+      metadata: props.item.metadata || {},
+    };
+    content = JSON.stringify(exportData, null, 2);
+    filename = `${safeTitle}.json`;
+    mimeType = "application/json";
+  } else if (format === "txt") {
     // 导出为 TXT 格式
     const lines = [
-      `标题: ${props.item.title || '无标题'}`,
-      `作者: ${props.item.author || '未知'}`,
+      `标题: ${props.item.title || "无标题"}`,
+      `作者: ${props.item.author || "未知"}`,
       `来源: ${getPlatformLabel(props.item.source)}`,
-      `链接: ${props.item.source_url || '无'}`,
+      `链接: ${props.item.source_url || "无"}`,
       `采集时间: ${formatDate(props.item.created_at)}`,
-      '',
-      '--- 内容 ---',
-      '',
-      props.item.content || props.item.full_content || '无内容'
-    ]
-    
+      "",
+      "--- 内容 ---",
+      "",
+      props.item.content || props.item.full_content || "无内容",
+    ];
+
     // 添加图片信息
     if (props.item.images && props.item.images.length > 0) {
-      lines.push('')
-      lines.push('--- 图片列表 ---')
-      lines.push('')
+      lines.push("");
+      lines.push("--- 图片列表 ---");
+      lines.push("");
       props.item.images.forEach((img, index) => {
-        lines.push(`图片 ${index + 1}: ${img.url}`)
+        lines.push(`图片 ${index + 1}: ${img.url}`);
         if (img.alt) {
-          lines.push(`  描述: ${img.alt}`)
+          lines.push(`  描述: ${img.alt}`);
         }
-      })
+      });
     }
-    
-    content = lines.join('\n')
-    filename = `${safeTitle}.txt`
-    mimeType = 'text/plain'
+
+    content = lines.join("\n");
+    filename = `${safeTitle}.txt`;
+    mimeType = "text/plain";
   }
-  
+
   // 创建下载
   try {
-    const blob = new Blob([content], { type: `${mimeType};charset=utf-8` })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
-    
-    emit('export', { item: props.item, format })
-    ElMessage.success(`已导出为 ${format.toUpperCase()} 格式`)
+    const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    emit("export", { item: props.item, format });
+    ElMessage.success(`已导出为 ${format.toUpperCase()} 格式`);
   } catch (error) {
-    console.error('导出失败:', error)
-    ElMessage.error('导出失败，请重试')
+    console.error("导出失败:", error);
+    ElMessage.error("导出失败，请重试");
   }
-}
+};
 
 /**
  * 图片点击处理 - Requirements: 2.4
  * @param {number} index - 图片索引
  */
 const handleImageClick = (index) => {
-  // el-image 组件会自动处理预览，这里可以添加额外的逻辑
-  console.log('Image clicked at index:', index)
-}
+  // el-image 组件会自动处理预览
+};
 </script>
-
 
 <style scoped>
 .content-detail-dialog {
@@ -685,7 +695,9 @@ const handleImageClick = (index) => {
   overflow: hidden;
   background: var(--el-fill-color-light);
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .image-item:hover {
@@ -842,25 +854,25 @@ const handleImageClick = (index) => {
     flex-direction: column;
     align-items: flex-start;
   }
-  
+
   .action-buttons {
     flex-direction: column;
     width: 100%;
   }
-  
+
   .action-buttons .el-button {
     width: 100%;
   }
-  
+
   .images-grid {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
-  
+
   .image-item.featured {
     grid-column: span 1;
     grid-row: span 1;
   }
-  
+
   .image-item.featured .detail-image {
     height: 150px;
   }

@@ -14,138 +14,138 @@
 
         <!-- 需求 8.3: 响应式布局 -->
         <el-row :gutter="20" class="settings-layout-row">
-      <!-- 左侧菜单 -->
-      <el-col :span="6" :xs="24" :sm="24" :md="6" :lg="6">
-        <el-card class="menu-card modern-card" shadow="hover">
-          <template #header>
-            <div class="menu-header">
-              <el-icon class="menu-icon">
-                <Menu />
-              </el-icon>
-              <span class="menu-title">配置菜单</span>
+          <!-- 左侧菜单 -->
+          <el-col :span="6" :xs="24" :sm="24" :md="6" :lg="6">
+            <el-card class="menu-card modern-card" shadow="hover">
+              <template #header>
+                <div class="menu-header">
+                  <el-icon class="menu-icon">
+                    <Menu />
+                  </el-icon>
+                  <span class="menu-title">配置菜单</span>
+                </div>
+              </template>
+
+              <el-menu
+                v-model:default-active="activeMenu"
+                class="settings-menu"
+                @select="handleMenuSelect"
+              >
+                <el-menu-item index="ai" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon ai-icon">🤖</div>
+                      <div
+                        v-if="overviewData.ai_models.enabled > 0"
+                        class="menu-badge-corner"
+                      >
+                        {{ overviewData.ai_models.enabled }}
+                      </div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">AI模型</span>
+                      <span class="menu-item-desc">配置AI模型和API</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <el-menu-item index="platforms" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon platform-icon">🌐</div>
+                      <div
+                        v-if="overviewData.platforms.enabled > 0"
+                        class="menu-badge-corner"
+                      >
+                        {{ overviewData.platforms.enabled }}
+                      </div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">平台配置</span>
+                      <span class="menu-item-desc">管理发布平台连接</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <el-menu-item
+                  index="data-collection-api"
+                  class="menu-item-enhanced"
+                >
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon data-collection-icon">🔌</div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">数据采集API</span>
+                      <span class="menu-item-desc">配置采集服务密钥</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <el-menu-item index="system" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon system-icon">ℹ️</div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">系统信息</span>
+                      <span class="menu-item-desc">查看系统运行信息</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+              </el-menu>
+            </el-card>
+          </el-col>
+
+          <!-- 右侧内容 -->
+          <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
+            <!-- AI模型配置 -->
+            <div v-show="activeMenu === 'ai'" class="ai-config-section">
+              <Suspense>
+                <template #default>
+                  <AIModelManager />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
             </div>
-          </template>
 
-          <el-menu
-            v-model:default-active="activeMenu"
-            class="settings-menu"
-            @select="handleMenuSelect"
-          >
-            <el-menu-item index="ai" class="menu-item-enhanced">
-              <div class="menu-item-content">
-                <div class="menu-item-icon-wrapper">
-                  <div class="menu-item-icon ai-icon">🤖</div>
-                  <div
-                    v-if="overviewData.ai_models.enabled > 0"
-                    class="menu-badge-corner"
-                  >
-                    {{ overviewData.ai_models.enabled }}
-                  </div>
-                </div>
-                <div class="menu-item-text">
-                  <span class="menu-item-title">AI模型</span>
-                  <span class="menu-item-desc">配置AI模型和API</span>
-                </div>
-              </div>
-            </el-menu-item>
-
-            <el-menu-item index="platforms" class="menu-item-enhanced">
-              <div class="menu-item-content">
-                <div class="menu-item-icon-wrapper">
-                  <div class="menu-item-icon platform-icon">🌐</div>
-                  <div
-                    v-if="overviewData.platforms.enabled > 0"
-                    class="menu-badge-corner"
-                  >
-                    {{ overviewData.platforms.enabled }}
-                  </div>
-                </div>
-                <div class="menu-item-text">
-                  <span class="menu-item-title">平台配置</span>
-                  <span class="menu-item-desc">管理发布平台连接</span>
-                </div>
-              </div>
-            </el-menu-item>
-
-            <el-menu-item
-              index="data-collection-api"
-              class="menu-item-enhanced"
+            <!-- 平台配置 -->
+            <div
+              v-show="activeMenu === 'platforms'"
+              class="platform-config-section"
             >
-              <div class="menu-item-content">
-                <div class="menu-item-icon-wrapper">
-                  <div class="menu-item-icon data-collection-icon">🔌</div>
-                </div>
-                <div class="menu-item-text">
-                  <span class="menu-item-title">数据采集API</span>
-                  <span class="menu-item-desc">配置采集服务密钥</span>
-                </div>
-              </div>
-            </el-menu-item>
+              <Suspense>
+                <template #default>
+                  <PlatformConfig />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
+            </div>
 
-            <el-menu-item index="system" class="menu-item-enhanced">
-              <div class="menu-item-content">
-                <div class="menu-item-icon-wrapper">
-                  <div class="menu-item-icon system-icon">ℹ️</div>
-                </div>
-                <div class="menu-item-text">
-                  <span class="menu-item-title">系统信息</span>
-                  <span class="menu-item-desc">查看系统运行信息</span>
-                </div>
-              </div>
-            </el-menu-item>
-          </el-menu>
-        </el-card>
-      </el-col>
+            <!-- 数据采集API配置 -->
+            <div
+              v-show="activeMenu === 'data-collection-api'"
+              class="data-collection-api-section"
+            >
+              <DataCollectionAPIConfig ref="apiConfigRef" />
+            </div>
 
-      <!-- 右侧内容 -->
-      <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
-        <!-- AI模型配置 -->
-        <div v-show="activeMenu === 'ai'" class="ai-config-section">
-          <Suspense>
-            <template #default>
-              <AIModelManager />
-            </template>
-            <template #fallback>
-              <el-skeleton :rows="8" animated />
-            </template>
-          </Suspense>
-        </div>
-
-        <!-- 平台配置 -->
-        <div
-          v-show="activeMenu === 'platforms'"
-          class="platform-config-section"
-        >
-          <Suspense>
-            <template #default>
-              <PlatformConfig />
-            </template>
-            <template #fallback>
-              <el-skeleton :rows="8" animated />
-            </template>
-          </Suspense>
-        </div>
-
-        <!-- 数据采集API配置 -->
-        <div
-          v-show="activeMenu === 'data-collection-api'"
-          class="data-collection-api-section"
-        >
-          <DataCollectionAPIConfig ref="apiConfigRef" />
-        </div>
-
-        <!-- 系统信息 -->
-        <div v-show="activeMenu === 'system'" class="system-config-section">
-          <Suspense>
-            <template #default>
-              <SystemConfig />
-            </template>
-            <template #fallback>
-              <el-skeleton :rows="8" animated />
-            </template>
-          </Suspense>
-        </div>
-      </el-col>
+            <!-- 系统信息 -->
+            <div v-show="activeMenu === 'system'" class="system-config-section">
+              <Suspense>
+                <template #default>
+                  <SystemConfig />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
+            </div>
+          </el-col>
         </el-row>
       </div>
     </div>
@@ -164,7 +164,14 @@
  * <Settings />
  */
 
-import { ref, computed, onMounted, nextTick, defineAsyncComponent, watch } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  nextTick,
+  defineAsyncComponent,
+  watch,
+} from "vue";
 import { useRoute } from "vue-router";
 import { Setting, Check, Connection, Menu } from "@element-plus/icons-vue";
 import { useSettingsData } from "./composables/useSettingsData";
@@ -209,22 +216,22 @@ const apiConfigRef = ref(null);
 const headerStats = computed(() => [
   {
     value: overviewData.ai_models.enabled,
-    label: 'AI模型',
+    label: "AI模型",
     icon: Setting,
-    type: 'primary'
+    type: "primary",
   },
   {
     value: overviewData.platforms.enabled,
-    label: '已启用',
+    label: "已启用",
     icon: Check,
-    type: 'success'
+    type: "success",
   },
   {
     value: overviewData.platforms.configured,
-    label: '平台配置',
+    label: "平台配置",
     icon: Connection,
-    type: 'info'
-  }
+    type: "info",
+  },
 ]);
 
 /**
@@ -246,26 +253,28 @@ const handleMenuSelect = async (key) => {
 // 处理路由查询参数
 const handleRouteQuery = async () => {
   const { tab, section } = route.query;
-  
+
   // 处理 tab 参数 - 映射到菜单项
   if (tab) {
     const tabMenuMap = {
-      'ai': 'ai',
-      'ai-config': 'ai',
-      'platforms': 'platforms',
-      'platform-config': 'platforms',
-      'api-config': 'data-collection-api',
-      'data-collection-api': 'data-collection-api',
-      'system': 'system'
+      ai: "ai",
+      "ai-config": "ai",
+      platforms: "platforms",
+      "platform-config": "platforms",
+      "api-config": "data-collection-api",
+      "data-collection-api": "data-collection-api",
+      system: "system",
     };
     const menuKey = tabMenuMap[tab] || tab;
-    if (['ai', 'platforms', 'data-collection-api', 'system'].includes(menuKey)) {
+    if (
+      ["ai", "platforms", "data-collection-api", "system"].includes(menuKey)
+    ) {
       activeMenu.value = menuKey;
     }
   }
-  
+
   // 处理 section 参数 - 滚动到特定配置区域
-  if (section && activeMenu.value === 'data-collection-api') {
+  if (section && activeMenu.value === "data-collection-api") {
     await nextTick();
     // 等待组件加载完成
     setTimeout(() => {
@@ -282,7 +291,7 @@ watch(
   () => {
     handleRouteQuery();
   },
-  { immediate: false }
+  { immediate: false },
 );
 
 // 生命周期
@@ -438,7 +447,8 @@ onMounted(() => {
 }
 
 @keyframes badge-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     box-shadow: 0 2px 8px rgba(238, 90, 90, 0.4);
   }
@@ -501,44 +511,44 @@ onMounted(() => {
   .settings-layout-row {
     flex-direction: column !important;
   }
-  
+
   .settings-layout-row > .el-col {
     flex: 0 0 100% !important;
     max-width: 100% !important;
     width: 100% !important;
   }
-  
+
   /* 菜单卡片响应式 */
   .menu-card {
     margin-bottom: 16px;
   }
-  
+
   .menu-header {
     font-size: 14px;
   }
-  
+
   .menu-icon {
     font-size: 16px;
   }
-  
+
   .menu-item-content {
     gap: 10px;
   }
-  
+
   .menu-item-icon {
     width: 32px;
     height: 32px;
     font-size: 16px;
   }
-  
+
   .menu-item-text .menu-item-title {
     font-size: 13px;
   }
-  
+
   .menu-item-text .menu-item-desc {
     font-size: 11px;
   }
-  
+
   .menu-badge-corner {
     width: 18px;
     height: 18px;
@@ -547,7 +557,7 @@ onMounted(() => {
     top: -4px;
     right: -4px;
   }
-  
+
   /* 内容区域响应式 */
   .ai-config-section,
   .platform-config-section,
@@ -564,11 +574,11 @@ onMounted(() => {
     height: 34px;
     font-size: 17px;
   }
-  
+
   .menu-item-text .menu-item-title {
     font-size: 13px;
   }
-  
+
   .menu-item-text .menu-item-desc {
     font-size: 11px;
   }
@@ -581,11 +591,11 @@ onMounted(() => {
     height: 40px;
     font-size: 20px;
   }
-  
+
   .menu-item-text .menu-item-title {
     font-size: 15px;
   }
-  
+
   .menu-item-text .menu-item-desc {
     font-size: 13px;
   }

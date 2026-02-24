@@ -1,7 +1,7 @@
 <template>
   <div class="content-grid">
     <el-skeleton v-if="loading" :rows="3" animated />
-    
+
     <div v-else-if="items.length === 0" class="empty-state">
       <el-empty description="暂无内容" />
     </div>
@@ -25,55 +25,60 @@
 /**
  * ContentGrid - 内容网格视图组件
  * 以卡片网格形式展示内容列表
- * 
+ *
  * @component
  */
-import ContentCard from './ContentCard.vue'
+import ContentCard from "./ContentCard.vue";
 
 defineProps({
   items: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   selectedIds: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   loading: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
-const emit = defineEmits(['select', 'item-click', 'item-action', 'contextmenu'])
+const emit = defineEmits([
+  "select",
+  "item-click",
+  "item-action",
+  "contextmenu",
+]);
 
 /**
  * 处理选择
  */
 const handleSelect = (id, selected) => {
-  emit('select', { id, selected })
-}
+  emit("select", { id, selected });
+};
 
 /**
  * 处理内容项点击
  */
 const handleItemClick = (item) => {
-  emit('item-click', item)
-}
+  emit("item-click", item);
+};
 
 /**
  * 处理内容项操作
  */
 const handleItemAction = (action, item) => {
-  emit('item-action', action, item)
-}
+  emit("item-action", action, item);
+};
 
 /**
  * 处理右键菜单 (需求 4.3)
  */
 const handleContextMenu = (event, item) => {
-  emit('contextmenu', event, item)
-}
+  emit("contextmenu", event, item);
+};
 </script>
 
 <style lang="scss" scoped>

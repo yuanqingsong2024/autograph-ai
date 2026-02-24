@@ -1,30 +1,27 @@
 <template>
-  <div 
-    class="result-item-card" 
+  <div
+    class="result-item-card"
     :class="{ 'is-selected': selected }"
     @click="handleCardClick"
   >
     <!-- 选择框 -->
     <div class="card-checkbox" @click.stop>
-      <el-checkbox 
-        :model-value="selected" 
-        @change="handleSelect"
-      />
+      <el-checkbox :model-value="selected" @change="handleSelect" />
     </div>
 
     <!-- 内容区域 -->
     <div class="card-content">
       <!-- 头部：标题和平台标签 -->
       <div class="card-header">
-        <el-tag 
-          :type="getPlatformTagType(item.source)" 
-          size="small" 
+        <el-tag
+          :type="getPlatformTagType(item.source)"
+          size="small"
           class="platform-tag"
         >
           {{ getPlatformLabel(item.source) }}
         </el-tag>
         <h4 class="card-title" :title="item.title">
-          {{ item.title || '无标题' }}
+          {{ item.title || "无标题" }}
         </h4>
       </div>
 
@@ -49,17 +46,12 @@
 
       <!-- 图片缩略图 - Requirements: 5.6 -->
       <div v-if="showImages && hasImages" class="card-images">
-        <div 
-          v-for="(image, index) in displayImages" 
+        <div
+          v-for="(image, index) in displayImages"
           :key="index"
           class="image-thumbnail"
         >
-          <el-image
-            :src="image.url"
-            fit="cover"
-            lazy
-            class="thumbnail-img"
-          >
+          <el-image :src="image.url" fit="cover" lazy class="thumbnail-img">
             <template #error>
               <div class="image-error">
                 <el-icon><PictureFilled /></el-icon>
@@ -88,12 +80,7 @@
             {{ imageCount }} 张图片
           </span>
         </div>
-        <el-button 
-          type="primary" 
-          text 
-          size="small"
-          @click.stop="handlePreview"
-        >
+        <el-button type="primary" text size="small" @click.stop="handlePreview">
           <el-icon><View /></el-icon>
           查看
         </el-button>
@@ -105,20 +92,20 @@
 <script setup>
 /**
  * ResultItemCard - 采集结果项卡片组件
- * 
+ *
  * 显示单个采集结果的卡片，支持选择和预览
- * 
+ *
  * Requirements: 1.3, 5.2, 5.6
  */
-import { computed } from 'vue'
+import { computed } from "vue";
 import {
   PictureFilled,
   User,
   Clock,
   Picture,
-  View
-} from '@element-plus/icons-vue'
-import KeywordMatchBadge from './KeywordMatchBadge.vue'
+  View,
+} from "@element-plus/icons-vue";
+import KeywordMatchBadge from "./KeywordMatchBadge.vue";
 
 const props = defineProps({
   /**
@@ -126,64 +113,67 @@ const props = defineProps({
    */
   item: {
     type: Object,
-    required: true
+    required: true,
   },
   /**
    * 是否选中
    */
   selected: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /**
    * 是否显示图片缩略图
    */
   showImages: {
     type: Boolean,
-    default: true
+    default: true,
   },
   /**
    * 搜索使用的关键词 - 需求 1.3
    */
   searchKeywords: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /**
    * 是否为降级结果（热门话题） - 需求 1.3
    */
   isFallback: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /**
    * 降级原因 - 需求 1.3
    */
   fallbackReason: {
     type: String,
-    default: ''
+    default: "",
   },
   /**
    * 是否显示相关度评分 - 需求 1.3
    */
   showRelevanceScore: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
-const emit = defineEmits(['select', 'preview'])
+const emit = defineEmits(["select", "preview"]);
 
 // 最大显示图片数量
-const MAX_DISPLAY_IMAGES = 4
+const MAX_DISPLAY_IMAGES = 4;
 
 /**
  * 需求 1.3: 是否显示关键词匹配标签
  * 当有搜索关键词或为降级结果时显示
  */
 const showKeywordBadge = computed(() => {
-  return (props.searchKeywords && props.searchKeywords.length > 0) || props.isFallback
-})
+  return (
+    (props.searchKeywords && props.searchKeywords.length > 0) ||
+    props.isFallback
+  );
+});
 
 /**
  * 需求 1.3: 计算匹配的关键词
@@ -191,18 +181,18 @@ const showKeywordBadge = computed(() => {
  */
 const matchedKeywords = computed(() => {
   if (!props.searchKeywords || props.searchKeywords.length === 0) {
-    return []
+    return [];
   }
-  
-  const title = (props.item.title || '').toLowerCase()
-  const content = (props.item.content || '').toLowerCase()
-  const text = title + ' ' + content
-  
-  return props.searchKeywords.filter(keyword => {
-    if (!keyword) return false
-    return text.includes(keyword.toLowerCase())
-  })
-})
+
+  const title = (props.item.title || "").toLowerCase();
+  const content = (props.item.content || "").toLowerCase();
+  const text = title + " " + content;
+
+  return props.searchKeywords.filter((keyword) => {
+    if (!keyword) return false;
+    return text.includes(keyword.toLowerCase());
+  });
+});
 
 /**
  * 需求 1.3: 计算相关度评分
@@ -210,83 +200,86 @@ const matchedKeywords = computed(() => {
  */
 const relevanceScore = computed(() => {
   if (!props.searchKeywords || props.searchKeywords.length === 0) {
-    return 0
+    return 0;
   }
-  
+
   // 如果是降级结果，相关度为0
   if (props.isFallback) {
-    return 0
+    return 0;
   }
-  
-  const matchCount = matchedKeywords.value.length
-  const totalKeywords = props.searchKeywords.length
-  
+
+  const matchCount = matchedKeywords.value.length;
+  const totalKeywords = props.searchKeywords.length;
+
   // 基础分数：匹配关键词比例
-  let score = matchCount / totalKeywords
-  
+  let score = matchCount / totalKeywords;
+
   // 标题匹配加分
-  const title = (props.item.title || '').toLowerCase()
-  const titleMatches = props.searchKeywords.filter(k => k && title.includes(k.toLowerCase())).length
+  const title = (props.item.title || "").toLowerCase();
+  const titleMatches = props.searchKeywords.filter(
+    (k) => k && title.includes(k.toLowerCase()),
+  ).length;
   if (titleMatches > 0) {
-    score += 0.2 * (titleMatches / totalKeywords)
+    score += 0.2 * (titleMatches / totalKeywords);
   }
-  
+
   // 从元数据中获取相关度评分（如果有）
   if (props.item.metadata?.relevance_score !== undefined) {
-    score = props.item.metadata.relevance_score
+    score = props.item.metadata.relevance_score;
   }
-  
-  return Math.min(1, score)
-})
+
+  return Math.min(1, score);
+});
 
 /**
  * 检查是否有图片
  */
 const hasImages = computed(() => {
-  const hasFeatured = props.item.featured_image && props.item.featured_image.url
-  const hasOtherImages = props.item.images && props.item.images.length > 0
-  return hasFeatured || hasOtherImages
-})
+  const hasFeatured =
+    props.item.featured_image && props.item.featured_image.url;
+  const hasOtherImages = props.item.images && props.item.images.length > 0;
+  return hasFeatured || hasOtherImages;
+});
 
 /**
  * 获取图片总数
  */
 const imageCount = computed(() => {
-  let count = 0
+  let count = 0;
   if (props.item.featured_image && props.item.featured_image.url) {
-    count++
+    count++;
   }
   if (props.item.images && props.item.images.length > 0) {
-    count += props.item.images.length
+    count += props.item.images.length;
   }
-  return count
-})
+  return count;
+});
 
 /**
  * 获取要显示的图片列表（最多4张）
  */
 const displayImages = computed(() => {
-  const images = []
-  
+  const images = [];
+
   // 添加特色图片
   if (props.item.featured_image && props.item.featured_image.url) {
-    images.push(props.item.featured_image)
+    images.push(props.item.featured_image);
   }
-  
+
   // 添加其他图片
   if (props.item.images && props.item.images.length > 0) {
-    images.push(...props.item.images)
+    images.push(...props.item.images);
   }
-  
-  return images.slice(0, MAX_DISPLAY_IMAGES)
-})
+
+  return images.slice(0, MAX_DISPLAY_IMAGES);
+});
 
 /**
  * 获取更多图片数量
  */
 const moreImagesCount = computed(() => {
-  return Math.max(0, imageCount.value - MAX_DISPLAY_IMAGES)
-})
+  return Math.max(0, imageCount.value - MAX_DISPLAY_IMAGES);
+});
 
 /**
  * 获取平台标签类型
@@ -295,17 +288,17 @@ const moreImagesCount = computed(() => {
  */
 const getPlatformTagType = (source) => {
   const typeMap = {
-    weibo: 'danger',
-    zhihu: 'primary',
-    baidu: '',
-    toutiao: 'warning',
-    douyin: 'info',
-    xiaohongshu: 'danger',
-    bilibili: 'primary',
-    kuaishou: 'warning'
-  }
-  return typeMap[source] || 'info'
-}
+    weibo: "danger",
+    zhihu: "primary",
+    baidu: "",
+    toutiao: "warning",
+    douyin: "info",
+    xiaohongshu: "danger",
+    bilibili: "primary",
+    kuaishou: "warning",
+  };
+  return typeMap[source] || "info";
+};
 
 /**
  * 获取平台标签文本
@@ -314,17 +307,17 @@ const getPlatformTagType = (source) => {
  */
 const getPlatformLabel = (source) => {
   const labelMap = {
-    weibo: '微博',
-    zhihu: '知乎',
-    baidu: '百度',
-    toutiao: '今日头条',
-    douyin: '抖音',
-    xiaohongshu: '小红书',
-    bilibili: 'B站',
-    kuaishou: '快手'
-  }
-  return labelMap[source] || source || '未知平台'
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    baidu: "百度",
+    toutiao: "今日头条",
+    douyin: "抖音",
+    xiaohongshu: "小红书",
+    bilibili: "B站",
+    kuaishou: "快手",
+  };
+  return labelMap[source] || source || "未知平台";
+};
 
 /**
  * 获取内容预览（截断到100字符）
@@ -332,11 +325,11 @@ const getPlatformLabel = (source) => {
  * @returns {string}
  */
 const getContentPreview = (content) => {
-  if (!content) return '暂无内容预览'
-  const maxLength = 100
-  if (content.length <= maxLength) return content
-  return content.substring(0, maxLength) + '...'
-}
+  if (!content) return "暂无内容预览";
+  const maxLength = 100;
+  if (content.length <= maxLength) return content;
+  return content.substring(0, maxLength) + "...";
+};
 
 /**
  * 格式化时间
@@ -344,51 +337,51 @@ const getContentPreview = (content) => {
  * @returns {string}
  */
 const formatTime = (dateStr) => {
-  if (!dateStr) return ''
+  if (!dateStr) return "";
   try {
-    const date = new Date(dateStr)
-    const now = new Date()
-    const diff = now - date
-    
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diff = now - date;
+
     // 小于1分钟
-    if (diff < 60000) return '刚刚'
+    if (diff < 60000) return "刚刚";
     // 小于1小时
-    if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`
+    if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
     // 小于24小时
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`
+    if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
     // 小于7天
-    if (diff < 604800000) return `${Math.floor(diff / 86400000)}天前`
-    
+    if (diff < 604800000) return `${Math.floor(diff / 86400000)}天前`;
+
     // 超过7天显示日期
-    return date.toLocaleDateString('zh-CN', {
-      month: '2-digit',
-      day: '2-digit'
-    })
+    return date.toLocaleDateString("zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+    });
   } catch {
-    return dateStr
+    return dateStr;
   }
-}
+};
 
 /**
  * 处理卡片点击（切换选中状态）
  */
 const handleCardClick = () => {
-  emit('select', props.item.id)
-}
+  emit("select", props.item.id);
+};
 
 /**
  * 处理复选框选择
  */
 const handleSelect = () => {
-  emit('select', props.item.id)
-}
+  emit("select", props.item.id);
+};
 
 /**
  * 处理预览点击
  */
 const handlePreview = () => {
-  emit('preview', props.item)
-}
+  emit("preview", props.item);
+};
 </script>
 
 <style scoped>
@@ -565,17 +558,17 @@ const handlePreview = () => {
   .result-item-card {
     padding: 12px;
   }
-  
+
   .card-images {
     flex-wrap: wrap;
   }
-  
+
   .image-thumbnail,
   .more-images {
     width: 50px;
     height: 50px;
   }
-  
+
   .card-footer {
     flex-direction: column;
     align-items: flex-start;

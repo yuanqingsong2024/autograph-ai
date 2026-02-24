@@ -1,18 +1,19 @@
-/**
- * CollectionHistoryFilters - 采集历史筛选器组件
- * 
- * 提取自CollectionHistory的筛选功能，职责单一
- * 
- * @component
- * @example
- * <CollectionHistoryFilters
- *   v-model="filters"
- *   :available-platforms="platforms"
- *   :loading="loading"
- *   @filter-change="handleFilterChange"
- *   @refresh="handleRefresh"
- * />
- */
+/** * CollectionHistoryFilters - 采集历史筛选器组件 * *
+提取自CollectionHistory的筛选功能，职责单一 * * @component * @example *
+<CollectionHistoryFilters
+  *
+  v-model="filters"
+  *
+  :available-platforms="platforms"
+  *
+  :loading="loading"
+  *
+  @filter-change="handleFilterChange"
+  *
+  @refresh="handleRefresh"
+  *
+/>
+*/
 
 <template>
   <div class="filters-enhanced">
@@ -39,9 +40,16 @@
             :value="platform.value"
           >
             <span class="filter-option">
-              <span class="platform-icon" :style="{ color: platform.color }">●</span>
+              <span class="platform-icon" :style="{ color: platform.color }"
+                >●</span
+              >
               <span>{{ platform.label }}</span>
-              <el-tag v-if="platform.badge" :type="platform.badgeType" size="small" class="platform-badge">
+              <el-tag
+                v-if="platform.badge"
+                :type="platform.badgeType"
+                size="small"
+                class="platform-badge"
+              >
                 {{ platform.badge }}
               </el-tag>
             </span>
@@ -132,89 +140,98 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { Grid, Filter, CircleCheck, CircleClose, Loading, Search, Refresh, Delete } from '@element-plus/icons-vue'
+import { ref, computed, watch } from "vue";
+import {
+  Grid,
+  Filter,
+  CircleCheck,
+  CircleClose,
+  Loading,
+  Search,
+  Refresh,
+  Delete,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   modelValue: {
     type: Object,
-    required: true
+    required: true,
   },
   availablePlatforms: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   loading: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
 const emit = defineEmits({
-  'update:modelValue': (value) => true,
-  'filter-change': (filters) => true,
-  'search': (keyword) => true,
-  'refresh': () => true
-})
+  "update:modelValue": (value) => true,
+  "filter-change": (filters) => true,
+  search: (keyword) => true,
+  refresh: () => true,
+});
 
-const searchKeyword = ref('')
+const searchKeyword = ref("");
 
 const localFilters = computed({
   get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
-})
+  set: (value) => emit("update:modelValue", value),
+});
 
 const dateShortcuts = [
   {
-    text: '最近一周',
+    text: "最近一周",
     value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 7)
-      return [start, end]
-    }
+      const end = new Date();
+      const start = new Date();
+      start.setTime(start.getTime() - 3600 * 1000 * 24 * 7);
+      return [start, end];
+    },
   },
   {
-    text: '最近一个月',
+    text: "最近一个月",
     value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 30)
-      return [start, end]
-    }
+      const end = new Date();
+      const start = new Date();
+      start.setTime(start.getTime() - 3600 * 1000 * 24 * 30);
+      return [start, end];
+    },
   },
   {
-    text: '最近三个月',
+    text: "最近三个月",
     value: () => {
-      const end = new Date()
-      const start = new Date()
-      start.setTime(start.getTime() - 3600 * 1000 * 24 * 90)
-      return [start, end]
-    }
-  }
-]
+      const end = new Date();
+      const start = new Date();
+      start.setTime(start.getTime() - 3600 * 1000 * 24 * 90);
+      return [start, end];
+    },
+  },
+];
 
 const handleInstantFilter = () => {
-  emit('filter-change', localFilters.value)
-}
+  emit("filter-change", localFilters.value);
+};
 
 const handleSearch = () => {
-  emit('search', searchKeyword.value)
-}
+  emit("search", searchKeyword.value);
+};
 
 const handleRefresh = () => {
-  emit('refresh')
-}
+  emit("refresh");
+};
 
 const handleResetFilters = () => {
   localFilters.value = {
-    platform: '',
-    status: '',
-    dateRange: null
-  }
-  searchKeyword.value = ''
-  emit('filter-change', localFilters.value)
-}
+    platform: "",
+    status: "",
+    dateRange: null,
+  };
+  searchKeyword.value = "";
+  emit("filter-change", localFilters.value);
+};
 </script>
 
 <style scoped>

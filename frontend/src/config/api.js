@@ -105,6 +105,14 @@ export const apiConfig = {
     info: buildApiPath("/file/info"),
     presignedUrl: buildApiPath("/file/presigned-url"),
   },
+
+  // 统计分析相关接口
+  statistics: {
+    content: buildApiPath("/statistics/content"),
+    growth: buildApiPath("/statistics/growth-stats"),
+    overview: buildApiPath("/statistics/overview"),
+    user: buildApiPath("/statistics/user"),
+  },
 };
 
 // 导出默认配置

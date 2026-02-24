@@ -2,24 +2,24 @@
   <Transition name="panel-slide">
     <div
       v-if="visible"
+      ref="panelRef"
       class="popup-panel"
       :class="[`popup-panel--${position}`]"
-      ref="panelRef"
     >
       <!-- 面板头部 -->
       <div class="popup-panel__header">
         <h3 class="popup-panel__title">{{ title }}</h3>
         <button
           class="popup-panel__close"
-          @click="handleClose"
           aria-label="关闭面板"
+          @click="handleClose"
         >
           <el-icon :size="18">
             <Close />
           </el-icon>
         </button>
       </div>
-      
+
       <!-- 面板内容 -->
       <div class="popup-panel__content">
         <slot></slot>
@@ -31,49 +31,48 @@
 <script setup>
 /**
  * PopupPanel - 弹出面板组件
- * 
+ *
  * 实现玻璃拟态样式的弹出面板，支持明暗主题
  * 面板定位在工具栏左侧，间距 8px
- * 
+ *
  * Requirements: 3.1, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6
  */
 
-import { ref } from 'vue'
-import { Close } from '@element-plus/icons-vue'
+import { ref } from "vue";
+import { Close } from "@element-plus/icons-vue";
 
 const props = defineProps({
   /** 面板是否可见 */
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 面板标题 */
   title: {
     type: String,
-    required: true
+    required: true,
   },
   /** 面板位置：left 用于桌面端，bottom 用于移动端 */
   position: {
     type: String,
-    default: 'left',
-    validator: (value) => ['left', 'bottom'].includes(value)
-  }
-})
+    default: "left",
+    validator: (value) => ["left", "bottom"].includes(value),
+  },
+});
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(["close"]);
 
-const panelRef = ref(null)
+const panelRef = ref(null);
 
 const handleClose = () => {
-  emit('close')
-}
+  emit("close");
+};
 
 // 暴露面板引用供父组件使用
 defineExpose({
-  panelRef
-})
+  panelRef,
+});
 </script>
-
 
 <style scoped>
 /**
@@ -88,26 +87,26 @@ defineExpose({
   width: 290px;
   /* 优化高度：减小最大高度，避免遮挡底部内容 */
   max-height: min(520px, calc(100vh - 180px));
-  
+
   /* 玻璃拟态样式 - 亮色主题 - Requirements 4.3 */
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  
+
   /* 圆角和边框 - Requirements 4.6 */
   border-radius: 16px;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  
+
   /* 阴影 */
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  
+
   /* 布局 */
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  
+
   /* 主题切换过渡 - Requirements 9.5 */
-  transition: 
+  transition:
     background-color 0.3s ease,
     border-color 0.3s ease,
     box-shadow 0.3s ease;
@@ -264,7 +263,7 @@ defineExpose({
   .popup-panel {
     background: rgba(255, 255, 255, 0.98);
   }
-  
+
   :global(.dark) .popup-panel {
     background: rgba(30, 41, 59, 0.98);
   }
@@ -277,11 +276,11 @@ defineExpose({
     width: 100%;
     max-height: 70vh;
   }
-  
+
   .popup-panel__header {
     padding: 14px 16px 10px;
   }
-  
+
   .popup-panel__title {
     font-size: 16px;
   }

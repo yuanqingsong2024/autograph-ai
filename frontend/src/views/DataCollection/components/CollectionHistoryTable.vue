@@ -1,34 +1,37 @@
-/**
- * CollectionHistoryTable - 采集历史数据表格组件
- * 
- * 提取自CollectionHistory的表格显示功能，职责单一
- * 
- * @component
- * @example
- * <CollectionHistoryTable
- *   :data="collectionData"
- *   :loading="loading"
- *   :total="total"
- *   :pagination="pagination"
- *   @view="handleView"
- *   @delete="handleDelete"
- *   @batch-delete="handleBatchDelete"
- *   @page-change="handlePageChange"
- *   @selection-change="handleSelectionChange"
- * >
+/** * CollectionHistoryTable - 采集历史数据表格组件 * *
+提取自CollectionHistory的表格显示功能，职责单一 * * @component * @example *
+<CollectionHistoryTable
+  *
+  :data="collectionData"
+  *
+  :loading="loading"
+  *
+  :total="total"
+  *
+  :pagination="pagination"
+  *
+  @view="handleView"
+  *
+  @delete="handleDelete"
+  *
+  @batch-delete="handleBatchDelete"
+  *
+  @page-change="handlePageChange"
+  *
+  @selection-change="handleSelectionChange"
+  *
+>
  *   <template #image="{ row }">
  *     <slot name="image" :row="row" />
  *   </template>
  * </CollectionHistoryTable>
- */
+*/
 
 <template>
   <div class="collection-history-table">
     <!-- 批量操作栏 -->
     <div v-if="selectedRows.length > 0" class="batch-actions-bar">
-      <span class="selection-info">
-        已选择 {{ selectedRows.length }} 项
-      </span>
+      <span class="selection-info"> 已选择 {{ selectedRows.length }} 项 </span>
       <div class="batch-buttons">
         <el-button type="primary" size="small" @click="handleBatchExport">
           <el-icon><Download /></el-icon>
@@ -52,9 +55,9 @@
       :loading="loading"
       stripe
       highlight-current-row
+      class="collection-table"
       @selection-change="handleSelectionChange"
       @row-click="handleRowClick"
-      class="collection-table"
     >
       <!-- 选择列 -->
       <el-table-column type="selection" width="50" />
@@ -72,11 +75,21 @@
       </el-table-column>
 
       <!-- 标题列 -->
-      <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip>
+      <el-table-column
+        prop="title"
+        label="标题"
+        min-width="200"
+        show-overflow-tooltip
+      >
         <template #default="{ row }">
           <div class="title-cell">
             <span class="title-text">{{ row.title }}</span>
-            <el-tag v-if="row.featured_image" type="success" size="small" class="image-tag">
+            <el-tag
+              v-if="row.featured_image"
+              type="success"
+              size="small"
+              class="image-tag"
+            >
               有图
             </el-tag>
           </div>
@@ -84,10 +97,20 @@
       </el-table-column>
 
       <!-- 作者列 -->
-      <el-table-column prop="author" label="作者" width="120" show-overflow-tooltip />
+      <el-table-column
+        prop="author"
+        label="作者"
+        width="120"
+        show-overflow-tooltip
+      />
 
       <!-- 采集时间列 -->
-      <el-table-column prop="created_at" label="采集时间" width="160" align="center">
+      <el-table-column
+        prop="created_at"
+        label="采集时间"
+        width="160"
+        align="center"
+      >
         <template #default="{ row }">
           {{ formatDate(row.created_at) }}
         </template>
@@ -104,11 +127,21 @@
       <el-table-column label="操作" width="150" align="center" fixed="right">
         <template #default="{ row }">
           <div class="action-buttons">
-            <el-button link type="primary" size="small" @click.stop="handleView(row)">
+            <el-button
+              link
+              type="primary"
+              size="small"
+              @click.stop="handleView(row)"
+            >
               <el-icon><View /></el-icon>
               查看
             </el-button>
-            <el-button link type="danger" size="small" @click.stop="handleDeleteConfirm(row)">
+            <el-button
+              link
+              type="danger"
+              size="small"
+              @click.stop="handleDeleteConfirm(row)"
+            >
               <el-icon><Delete /></el-icon>
               删除
             </el-button>
@@ -133,63 +166,64 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Download, Delete, Close, View } from '@element-plus/icons-vue'
+import { ref, computed } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { Download, Delete, Close, View } from "@element-plus/icons-vue";
 
 const props = defineProps({
   data: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   loading: {
     type: Boolean,
-    default: false
+    default: false,
   },
   total: {
     type: Number,
-    default: 0
+    default: 0,
   },
   pagination: {
     type: Object,
-    required: true
-  }
-})
+    required: true,
+  },
+});
 
 const emit = defineEmits({
-  'view': (row) => true,
-  'delete': (row) => true,
-  'batch-delete': (ids) => true,
-  'page-change': (page) => true,
-  'selection-change': (rows) => true
-})
+  view: (row) => true,
+  delete: (row) => true,
+  "batch-delete": (ids) => true,
+  "page-change": (page) => true,
+  "selection-change": (rows) => true,
+});
 
-const tableRef = ref()
-const selectedRows = ref([])
+const tableRef = ref();
+const selectedRows = ref([]);
 
 const currentPage = computed({
   get: () => props.pagination.currentPage,
-  set: (value) => emit('page-change', { ...props.pagination, currentPage: value })
-})
+  set: (value) =>
+    emit("page-change", { ...props.pagination, currentPage: value }),
+});
 
 const pageSize = computed({
   get: () => props.pagination.pageSize,
-  set: (value) => emit('page-change', { ...props.pagination, pageSize: value })
-})
+  set: (value) => emit("page-change", { ...props.pagination, pageSize: value }),
+});
 
 const getPlatformLabel = (platform) => {
   const labelMap = {
-    weibo: '微博',
-    zhihu: '知乎',
-    baidu: '百度',
-    toutiao: '今日头条',
-    douyin: '抖音',
-    xiaohongshu: '小红书',
-    bilibili: 'B站',
-    kuaishou: '快手'
-  }
-  return labelMap[platform] || platform
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    baidu: "百度",
+    toutiao: "今日头条",
+    douyin: "抖音",
+    xiaohongshu: "小红书",
+    bilibili: "B站",
+    kuaishou: "快手",
+  };
+  return labelMap[platform] || platform;
+};
 
 /**
  * 获取平台标签类型
@@ -197,93 +231,93 @@ const getPlatformLabel = (platform) => {
  */
 const getPlatformTagType = (platform) => {
   const typeMap = {
-    weibo: 'danger',
-    zhihu: 'info',
-    baidu: 'info',
-    toutiao: 'warning',
-    douyin: 'success',
-    xiaohongshu: 'danger',
-    bilibili: 'info',
-    kuaishou: 'warning'
-  }
-  return typeMap[platform] || 'info'
-}
+    weibo: "danger",
+    zhihu: "info",
+    baidu: "info",
+    toutiao: "warning",
+    douyin: "success",
+    xiaohongshu: "danger",
+    bilibili: "info",
+    kuaishou: "warning",
+  };
+  return typeMap[platform] || "info";
+};
 
 const formatDate = (dateString) => {
-  if (!dateString) return '-'
-  const date = new Date(dateString)
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+  if (!dateString) return "-";
+  const date = new Date(dateString);
+  return date.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 
 const handleSelectionChange = (rows) => {
-  selectedRows.value = rows
-  emit('selection-change', rows)
-}
+  selectedRows.value = rows;
+  emit("selection-change", rows);
+};
 
 const handleView = (row) => {
-  emit('view', row)
-}
+  emit("view", row);
+};
 
 const handleDeleteConfirm = async (row) => {
   try {
     await ElMessageBox.confirm(
       `确定要删除数据 "${row.title}" 吗？`,
-      '删除确认',
+      "删除确认",
       {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    emit('delete', row)
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      },
+    );
+    emit("delete", row);
   } catch {
     // 用户取消
   }
-}
+};
 
 const handleBatchDeleteConfirm = async () => {
   try {
     await ElMessageBox.confirm(
       `确定要删除选中的 ${selectedRows.value.length} 项数据吗？`,
-      '批量删除确认',
+      "批量删除确认",
       {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    const ids = selectedRows.value.map(row => row.id)
-    emit('batch-delete', ids)
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      },
+    );
+    const ids = selectedRows.value.map((row) => row.id);
+    emit("batch-delete", ids);
   } catch {
     // 用户取消
   }
-}
+};
 
 const handleBatchExport = () => {
-  ElMessage.info('导出功能开发中...')
-}
+  ElMessage.info("导出功能开发中...");
+};
 
 const handleClearSelection = () => {
-  tableRef.value.clearSelection()
-}
+  tableRef.value.clearSelection();
+};
 
 const handleRowClick = (row) => {
   // 点击行时可以选中
-}
+};
 
 const handlePageChange = (page) => {
-  emit('page-change', { ...props.pagination, currentPage: page })
-}
+  emit("page-change", { ...props.pagination, currentPage: page });
+};
 
 const handlePageSizeChange = (size) => {
-  emit('page-change', { ...props.pagination, pageSize: size, currentPage: 1 })
-}
+  emit("page-change", { ...props.pagination, pageSize: size, currentPage: 1 });
+};
 </script>
 
 <style scoped>

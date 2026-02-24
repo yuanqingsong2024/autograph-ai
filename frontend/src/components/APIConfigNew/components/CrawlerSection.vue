@@ -9,7 +9,6 @@
           <p class="section-subtitle">无需API密钥，免费采集多平台热搜数据</p>
         </div>
       </div>
-
     </div>
 
     <!-- 爬虫表格容器 -->
@@ -21,7 +20,6 @@
 
 <script setup>
 // 组件无需额外 props 和 emits
-
 </script>
 
 <style scoped>
@@ -74,8 +72,6 @@
   opacity: 0.9;
   color: rgba(255, 255, 255, 0.9);
 }
-
-
 
 /* 爬虫表格容器 */
 .crawler-table-wrapper {
@@ -139,7 +135,9 @@ html:not(.dark) .crawler-table-wrapper :deep(.el-table td),
 }
 
 html:not(.dark) .crawler-table-wrapper :deep(.el-table__row:hover > td),
-:root:not([data-theme="dark"]) .crawler-table-wrapper :deep(.el-table__row:hover > td) {
+:root:not([data-theme="dark"])
+  .crawler-table-wrapper
+  :deep(.el-table__row:hover > td) {
   background-color: #f1f5f9 !important;
 }
 

@@ -2,14 +2,16 @@
   <div class="batch-actions">
     <div class="batch-info">
       <span class="selected-count">已选择 {{ selectedCount }} 项</span>
-      <el-button type="primary" link @click="handleClear">
-        取消选择
-      </el-button>
+      <el-button type="primary" link @click="handleClear"> 取消选择 </el-button>
     </div>
     <div class="batch-buttons">
       <el-button @click="handleExport">
         <el-icon><Download /></el-icon>
         导出
+      </el-button>
+      <el-button type="success" @click="handlePublish">
+        <el-icon><Share /></el-icon>
+        批量发布
       </el-button>
       <el-button @click="handleMove">
         <el-icon><MagicStick /></el-icon>
@@ -27,24 +29,25 @@
 /**
  * BatchActions - 批量操作栏组件
  * 显示选中数量和批量操作按钮
- * 
+ *
  * @component
  */
-import { Download, Delete, MagicStick } from '@element-plus/icons-vue'
+import { Download, Delete, MagicStick, Share } from "@element-plus/icons-vue";
 
 defineProps({
   selectedCount: {
     type: Number,
-    default: 0
-  }
-})
+    default: 0,
+  },
+});
 
-const emit = defineEmits(['delete', 'export', 'move', 'clear'])
+const emit = defineEmits(["delete", "export", "move", "clear", "publish"]);
 
-const handleDelete = () => emit('delete')
-const handleExport = () => emit('export')
-const handleMove = () => emit('move')
-const handleClear = () => emit('clear')
+const handleDelete = () => emit("delete");
+const handleExport = () => emit("export");
+const handleMove = () => emit("move");
+const handleClear = () => emit("clear");
+const handlePublish = () => emit("publish");
 </script>
 
 <style lang="scss" scoped>

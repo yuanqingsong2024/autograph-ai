@@ -68,7 +68,10 @@
               系统状态
             </h3>
             <div class="header-actions">
-              <div class="status-indicator-horizontal" :class="systemStatusClass">
+              <div
+                class="status-indicator-horizontal"
+                :class="systemStatusClass"
+              >
                 <el-icon><TrendCharts /></el-icon>
                 <span>{{ systemStatusText }}</span>
               </div>
@@ -323,34 +326,70 @@ const getActivityIconClass = (type) => {
   .activity-card,
   .status-card {
     border-radius: 16px;
-    border: 1px solid #e5e7eb;
     overflow: hidden;
+    backdrop-filter: blur(10px);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    
+    /* === 颜色属性 - 浅色主题 === */
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(229, 231, 235, 0.6);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    
+    &:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      border-color: rgba(79, 70, 229, 0.3);
+    }
+
+    /* === 深色主题 === */
+    .dark & {
+      background: rgba(30, 41, 59, 0.7);
+      border-color: rgba(71, 85, 105, 0.4);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+      
+      &:hover {
+        background: rgba(30, 41, 59, 0.9);
+        border-color: rgba(96, 165, 250, 0.4);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+      }
+    }
+
     margin-bottom: 0 !important; /* 移除下边距 */
 
     :deep(.el-card__header) {
       padding: 0;
-      border-bottom: none;
+      border-bottom: 1px solid rgba(0,0,0,0.05);
+      background: rgba(255, 255, 255, 0.5);
+      
+      .dark & {
+        border-bottom-color: rgba(255,255,255,0.05);
+        background: rgba(30, 41, 59, 0.5);
+      }
     }
 
     :deep(.el-card__body) {
       padding: 24px;
+      background: transparent;
     }
   }
 }
 
 /* 头部操作按钮 */
 .header-action-button {
-  background: rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.6) !important;
+  backdrop-filter: blur(4px);
   color: #1f2937 !important;
   border: 1px solid rgba(0, 0, 0, 0.1) !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
 
   &:hover {
-    background: rgba(255, 255, 255, 1) !important;
+    background: rgba(255, 255, 255, 0.9) !important;
     color: #667eea !important;
     border-color: #667eea !important;
     box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
+    transform: translateY(-1px);
   }
 
   :deep(.el-icon) {
@@ -361,13 +400,13 @@ const getActivityIconClass = (type) => {
 /* 深色主题下的头部操作按钮 */
 html.dark .header-action-button,
 .dark .header-action-button {
-  background: rgba(51, 65, 85, 0.95) !important;
+  background: rgba(51, 65, 85, 0.6) !important;
   color: #f1f5f9 !important;
   border: 1px solid rgba(148, 163, 184, 0.4) !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
 
   &:hover {
-    background: rgba(71, 85, 105, 1) !important;
+    background: rgba(71, 85, 105, 0.9) !important;
     color: #60a5fa !important;
     border-color: #60a5fa !important;
     box-shadow: 0 4px 8px rgba(96, 165, 250, 0.3) !important;
@@ -394,12 +433,18 @@ html.dark .header-action-button,
   transition: all 0.3s ease;
   height: 32px;
   line-height: 1;
-  background: transparent;
-  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid transparent;
+  backdrop-filter: blur(4px);
+
+  .dark & {
+    background: rgba(30, 41, 59, 0.5);
+  }
 
   &.status-normal {
     color: #16a34a;
-    border-color: #16a34a;
+    border-color: rgba(22, 163, 74, 0.2);
+    background: rgba(220, 252, 231, 0.4);
 
     .el-icon {
       color: #16a34a;
@@ -407,7 +452,8 @@ html.dark .header-action-button,
 
     .dark & {
       color: #34d399;
-      border-color: #34d399;
+      border-color: rgba(52, 211, 153, 0.2);
+      background: rgba(6, 95, 70, 0.3);
 
       .el-icon {
         color: #34d399;
@@ -417,7 +463,8 @@ html.dark .header-action-button,
 
   &.status-warning {
     color: #d97706;
-    border-color: #d97706;
+    border-color: rgba(217, 119, 6, 0.2);
+    background: rgba(254, 243, 199, 0.4);
 
     .el-icon {
       color: #d97706;
@@ -425,7 +472,8 @@ html.dark .header-action-button,
 
     .dark & {
       color: #fbbf24;
-      border-color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.2);
+      background: rgba(146, 64, 14, 0.3);
 
       .el-icon {
         color: #fbbf24;
@@ -435,7 +483,8 @@ html.dark .header-action-button,
 
   &.status-error {
     color: #dc2626;
-    border-color: #dc2626;
+    border-color: rgba(220, 38, 38, 0.2);
+    background: rgba(254, 226, 226, 0.4);
 
     .el-icon {
       color: #dc2626;
@@ -443,7 +492,8 @@ html.dark .header-action-button,
 
     .dark & {
       color: #f87171;
-      border-color: #f87171;
+      border-color: rgba(248, 113, 113, 0.2);
+      background: rgba(153, 27, 27, 0.3);
 
       .el-icon {
         color: #f87171;
@@ -453,12 +503,15 @@ html.dark .header-action-button,
 
   &:hover {
     transform: translateY(-1px);
-    opacity: 0.8;
+    opacity: 1;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
   }
 
   span {
     font-weight: 700;
     letter-spacing: 0.3px;
+    position: relative;
+    top: 1px;
   }
 }
 
@@ -471,15 +524,27 @@ html.dark .header-action-button,
     justify-content: center;
     padding: 40px 20px;
     color: #4a4a4a;
+    transition: all 0.3s;
+
+    .dark & {
+      color: #94a3b8;
+    }
 
     .el-icon {
       font-size: 48px;
       margin-bottom: 12px;
+      opacity: 0.5;
     }
 
     p {
       margin: 0;
       font-size: 14px;
+      opacity: 0.8;
+    }
+    
+    &:hover {
+      transform: scale(1.02);
+      .el-icon { opacity: 0.8; color: #667eea; }
     }
   }
 
@@ -487,11 +552,27 @@ html.dark .header-action-button,
     display: flex;
     align-items: flex-start;
     gap: 16px;
-    padding: 16px 0;
-    border-bottom: 1px solid #f3f4f6;
+    padding: 16px 12px;
+    border-radius: 12px;
+    border-bottom: 1px solid transparent; /* 占位预留 */
+    transition: all 0.3s ease;
+    cursor: default;
+    
+    /* 列表项分隔线 */
+    &:not(:last-child) {
+      border-bottom-color: rgba(0,0,0,0.03);
+      .dark & { border-bottom-color: rgba(255,255,255,0.03); }
+    }
 
-    &:last-child {
-      border-bottom: none;
+    &:hover {
+      background: rgba(0,0,0,0.02);
+      transform: translateX(4px);
+      .dark & { background: rgba(255,255,255,0.03); }
+      
+      .activity-icon {
+        transform: scale(1.1) rotate(5deg);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      }
     }
 
     .activity-icon {
@@ -504,6 +585,8 @@ html.dark .header-action-button,
       font-size: 16px;
       color: white;
       flex-shrink: 0;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
 
       &.activity-data_collection {
         background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
@@ -531,6 +614,7 @@ html.dark .header-action-button,
         color: #1f2937;
         font-size: 14px;
         font-weight: 600;
+        .dark & { color: #e2e8f0; }
       }
 
       .activity-desc {
@@ -539,41 +623,47 @@ html.dark .header-action-button,
         font-size: 13px;
         line-height: 1.4;
         font-weight: 500;
+        .dark & { color: #94a3b8; }
       }
 
       .activity-time {
         margin: 0;
-        color: #2d2d2d;
+        color: #9ca3af;
         font-size: 12px;
         font-weight: 500;
       }
     }
 
     .activity-status {
-      padding: 4px 8px;
-      border-radius: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       text-transform: uppercase;
+      letter-spacing: 0.5px;
 
       &.success {
-        background: #f0fdf4;
+        background: rgba(220, 252, 231, 0.5);
         color: #16a34a;
+        .dark & { background: rgba(6, 95, 70, 0.3); color: #34d399; }
       }
 
       &.warning {
-        background: #fffbeb;
+        background: rgba(254, 243, 199, 0.5);
         color: #d97706;
+        .dark & { background: rgba(146, 64, 14, 0.3); color: #fbbf24; }
       }
 
       &.error {
-        background: #fef2f2;
+        background: rgba(254, 226, 226, 0.5);
         color: #dc2626;
+        .dark & { background: rgba(153, 27, 27, 0.3); color: #f87171; }
       }
 
       &.pending {
-        background: #f0f9ff;
-        color: #0ea5e9;
+        background: rgba(224, 242, 254, 0.5);
+        color: #0284c7;
+        .dark & { background: rgba(12, 74, 110, 0.3); color: #38bdf8; }
       }
     }
   }
@@ -585,11 +675,20 @@ html.dark .header-action-button,
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 16px 0;
-    border-bottom: 1px solid #f3f4f6;
-
-    &:last-child {
-      border-bottom: none;
+    padding: 16px 12px;
+    border-radius: 12px;
+    border-bottom: 1px solid transparent;
+    transition: all 0.3s ease;
+    
+    &:not(:last-child) {
+      border-bottom-color: rgba(0,0,0,0.03);
+      .dark & { border-bottom-color: rgba(255,255,255,0.03); }
+    }
+    
+    &:hover {
+      background: rgba(0,0,0,0.02);
+      transform: scale(1.01);
+      .dark & { background: rgba(255,255,255,0.03); }
     }
 
     .status-info {
@@ -598,9 +697,10 @@ html.dark .header-action-button,
       align-items: center;
 
       .status-label {
-        color: #0f0f0f;
+        color: #374151;
         font-size: 14px;
-        font-weight: 500;
+        font-weight: 600;
+        .dark & { color: #cbd5e1; }
       }
 
       .status-value {
@@ -612,19 +712,22 @@ html.dark .header-action-button,
 
         &.online {
           color: #16a34a;
+          .dark & { color: #34d399; }
         }
 
         &.offline {
           color: #dc2626;
+          .dark & { color: #f87171; }
         }
       }
     }
 
     .status-detail {
-      color: #1a1a1a;
+      color: #6b7280;
       font-size: 12px;
       text-align: right;
       font-weight: 500;
+      .dark & { color: #94a3b8; }
     }
   }
 }

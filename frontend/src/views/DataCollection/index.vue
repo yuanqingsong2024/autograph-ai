@@ -35,7 +35,11 @@
 
         <!-- 采集进度 - 增强版，支持采集方式信息显示 -->
         <CollectionProgress
-          :visible="collecting || collectionProgress.status === 'success' || collectionProgress.status === 'exception'"
+          :visible="
+            collecting ||
+            collectionProgress.status === 'success' ||
+            collectionProgress.status === 'exception'
+          "
           :progress="collectionProgress"
           :platform-label="getPlatformLabel(collectionProgress.platform)"
           :duration="collectionMetadata.duration"
@@ -60,7 +64,9 @@
           :results="tempResults"
           :loading="retaining"
           :fallback-warning="searchResultMetadata.fallbackWarning"
-          :keyword-search-supported="searchResultMetadata.keywordSearchSupported"
+          :keyword-search-supported="
+            searchResultMetadata.keywordSearchSupported
+          "
           :search-keywords="searchResultMetadata.searchKeywords"
           :platform-name="searchResultMetadata.platformName"
           @retain="handleRetainSelected"
@@ -132,10 +138,7 @@
     </div>
 
     <!-- 右侧浮动工具栏 - Requirements 1.1, 1.2, 1.3, 1.4, 1.5 -->
-    <FloatingToolbar
-      @topic-click="handleTopicClick"
-      @refresh="refreshData"
-    />
+    <FloatingToolbar @topic-click="handleTopicClick" @refresh="refreshData" />
   </div>
 </template>
 
@@ -146,7 +149,14 @@
  * 使用组件化架构，将大型组件拆分为多个小型、职责单一的子组件
  */
 
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  watch,
+  nextTick,
+} from "vue";
 import { useRoute, onBeforeRouteLeave } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -163,7 +173,8 @@ import {
 // 导入轻量级组件 - 立即加载
 import PageHeader from "@/components/PageHeader.vue";
 
-// 导入composable
+import { availablePlatforms, getPlatformLabel } from "@/config/platforms";
+// 导入 composable
 import { useDataCollection } from "@/composables/useDataCollection";
 import { useCollectionMethod } from "@/composables/useCollectionMethod";
 
@@ -254,21 +265,8 @@ const currentData = ref(null);
 const hasUnsavedResults = computed(() => composableHasUnsavedResults.value);
 
 // 需求 9.2: 是否显示采集结果审核面板
-// 当有临时结果且采集完成时显示
 const showResultPanel = computed(() => {
-  const hasResults = tempResults.value && tempResults.value.length > 0;
-  // [DEBUG] showResultPanel 计算 - 需求 3.1 诊断
-  console.log('[DEBUG] showResultPanel 计算:', {
-    hasResults,
-    tempResults_length: tempResults.value?.length,
-    tempResults_is_array: Array.isArray(tempResults.value),
-    tempResults_value: tempResults.value,
-    collecting: collecting.value,
-    // 检查 tempResults 是否是响应式的
-    tempResults_type: typeof tempResults,
-    tempResults_value_type: typeof tempResults.value
-  });
-  return hasResults;
+  return tempResults.value && tempResults.value.length > 0;
 });
 
 // 监听 tempResults 变化，自动滚动到结果面板
@@ -278,148 +276,29 @@ watch(
   async (newLength, oldLength) => {
     // 只在从 0 变为有值时滚动（即新采集完成时）
     if (newLength > 0 && oldLength === 0) {
-      // 使用 nextTick 确保 DOM 已更新
       await nextTick();
-      // 额外延迟确保面板动画完成
       setTimeout(() => {
-        const resultPanelElement = document.querySelector('.collection-result-panel');
+        const resultPanelElement = document.querySelector(
+          ".collection-result-panel",
+        );
         if (resultPanelElement) {
-          resultPanelElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          console.log('[DEBUG] 自动滚动到采集结果审核面板');
+          resultPanelElement.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
         }
       }, 200);
     }
-  }
+  },
 );
 
 // 是否从创作中心跳转过来 - Requirements 2.3, 4.6
-const fromCreationCenter = computed(() => route.query.from === 'creation-center');
+const fromCreationCenter = computed(
+  () => route.query.from === "creation-center",
+);
 
 // 配置引导对话框状态 - 需求 1.5
 const configGuideVisible = ref(false);
-
-// 可用平台 - 增强版，包含状态指示、颜色和采集方式支持信息
-// 需求 4.3, 14.1, 14.2, 14.3: 标注每个平台支持的采集方式
-// 专注于文章内容平台，移除视频/图片平台（抖音、B站、小红书、快手）
-const availablePlatforms = ref([
-  { 
-    label: "微博", 
-    value: "weibo", 
-    icon: "weibo",
-    color: "#ff8200",
-    available: true,
-    badge: "热门",
-    badgeType: "danger",
-    // 采集方式支持信息
-    supportsApi: true,
-    supportsCrawler: true,
-    supportsAi: true,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "知乎", 
-    value: "zhihu", 
-    icon: "zhihu",
-    color: "#0084ff",
-    available: true,
-    badge: "推荐",
-    badgeType: "primary",
-    supportsApi: true,
-    supportsCrawler: true,
-    supportsAi: true,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "百度", 
-    value: "baidu", 
-    icon: "baidu",
-    color: "#2932e1",
-    available: true,
-    // 百度热搜：RSSHub 不支持，仅 API 和 AI 可用
-    supportsApi: true,
-    supportsCrawler: false,
-    supportsAi: true,
-    recommendedMethod: "api"
-  },
-  { 
-    label: "36氪", 
-    value: "36kr", 
-    icon: "36kr",
-    color: "#0078ff",
-    available: true,
-    badge: "科技",
-    badgeType: "primary",
-    supportsApi: false,
-    supportsCrawler: true,
-    supportsAi: false,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "虎嗅", 
-    value: "huxiu", 
-    icon: "huxiu",
-    color: "#ff6600",
-    available: true,
-    badge: "商业",
-    badgeType: "warning",
-    supportsApi: false,
-    supportsCrawler: true,
-    supportsAi: false,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "少数派", 
-    value: "sspai", 
-    icon: "sspai",
-    color: "#da282a",
-    available: true,
-    badge: "数码",
-    badgeType: "danger",
-    supportsApi: false,
-    supportsCrawler: true,
-    supportsAi: false,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "IT之家", 
-    value: "ithome", 
-    icon: "ithome",
-    color: "#d32f2f",
-    available: true,
-    badge: "科技",
-    badgeType: "danger",
-    supportsApi: false,
-    supportsCrawler: true,
-    supportsAi: false,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "华尔街见闻", 
-    value: "wallstreetcn", 
-    icon: "wallstreetcn",
-    color: "#1a73e8",
-    available: true,
-    badge: "财经",
-    badgeType: "primary",
-    supportsApi: false,
-    supportsCrawler: true,
-    supportsAi: false,
-    recommendedMethod: "crawler"
-  },
-  { 
-    label: "财联社", 
-    value: "cls", 
-    icon: "cls",
-    color: "#c41230",
-    available: true,
-    badge: "财经",
-    badgeType: "danger",
-    supportsApi: false,
-    supportsCrawler: true,
-    supportsAi: false,
-    recommendedMethod: "crawler"
-  },
-]);
 
 // 页面头部统计数据
 const headerStats = computed(() => [
@@ -430,7 +309,7 @@ const headerStats = computed(() => [
     type: "success",
   },
   {
-    value: availablePlatforms.value.length,
+    value: availablePlatforms.length,
     label: "可用平台",
     icon: Folder,
     type: "primary",
@@ -453,37 +332,11 @@ const showRecentCollectionCard = computed(() => {
 // 最近采集项目 - 需求 4.2, 4.3
 // 获取最近5条采集记录用于紧凑卡片显示
 const recentCollectionItems = computed(() => {
-  return collectionData.value.slice(0, 5).map(item => ({
+  return collectionData.value.slice(0, 5).map((item) => ({
     ...item,
-    status: item.status || 'success'
+    status: item.status || "success",
   }));
 });
-
-/**
- * 获取平台标签
- */
-const getPlatformLabel = (platformValue) => {
-  if (!platformValue) return "未知平台";
-
-  const platform = availablePlatforms.value.find(
-    (p) => p.value === platformValue,
-  );
-  if (platform) return platform.label;
-
-  const labelMap = {
-    weibo: "微博",
-    zhihu: "知乎",
-    baidu: "百度",
-    "36kr": "36氪",
-    huxiu: "虎嗅",
-    sspai: "少数派",
-    ithome: "IT之家",
-    wallstreetcn: "华尔街见闻",
-    cls: "财联社",
-  };
-
-  return labelMap[platformValue] || platformValue || "未知平台";
-};
 
 /**
  * 格式化日期
@@ -509,20 +362,21 @@ const handleStartCollection = async () => {
   try {
     // 关键词验证：检查是否输入了关键词
     const keywords = collectionForm.value.keywords;
-    const hasKeywords = keywords && typeof keywords === 'string' && keywords.trim().length > 0;
-    
+    const hasKeywords =
+      keywords && typeof keywords === "string" && keywords.trim().length > 0;
+
     if (!hasKeywords) {
       ElMessage.warning("未输入关键词");
       return;
     }
-    
+
     // 需求 1.5: 检查是否有任何服务已配置
     // 如果所有服务都未配置，显示配置引导对话框
     if (!hasAnyServiceConfigured.value) {
       configGuideVisible.value = true;
       return;
     }
-    
+
     await startCollection();
   } catch (error) {
     console.error("采集失败:", error);
@@ -615,15 +469,17 @@ const handleTopicClick = (topic) => {
   if (topic && topic.title) {
     // 填充关键词到采集表单（使用 keywords 字段，与 useDataCollection composable 一致）
     collectionForm.value.keywords = topic.title;
-    
+
     // 如果话题有平台信息，也设置平台（platforms 是数组）
     if (topic.platform) {
-      const platformExists = availablePlatforms.value.find(p => p.value === topic.platform);
+      const platformExists = availablePlatforms.find(
+        (p) => p.value === topic.platform,
+      );
       if (platformExists && platformExists.available) {
         collectionForm.value.platforms = [topic.platform];
       }
     }
-    
+
     // 显示成功提示
     ElMessage.success(`已填充关键词: ${topic.title}`);
   }
@@ -639,26 +495,29 @@ const handleSettingsChange = (settings) => {
     // 应用默认平台设置（settings.defaultPlatform 是单个值，需要转换为数组）
     if (settings.defaultPlatform) {
       // 检查平台是否可用
-      const platformExists = availablePlatforms.value.find(p => p.value === settings.defaultPlatform);
+      const platformExists = availablePlatforms.find(
+        (p) => p.value === settings.defaultPlatform,
+      );
       if (platformExists && platformExists.available) {
         collectionForm.value.platforms = [settings.defaultPlatform];
       }
     }
     // 应用默认采集数量（确保是有效数字）
-    if (settings.defaultCount && typeof settings.defaultCount === 'number') {
-      collectionForm.value.count = Math.min(Math.max(settings.defaultCount, 1), 100);
+    if (settings.defaultCount && typeof settings.defaultCount === "number") {
+      collectionForm.value.count = Math.min(
+        Math.max(settings.defaultCount, 1),
+        100,
+      );
     }
     // 应用采集方式偏好（strategy 字段与 useDataCollection composable 一致）
     if (settings.preferredMethod) {
       collectionForm.value.strategy = settings.preferredMethod;
     }
-    
+
     // 显示设置已应用的提示
-    ElMessage.success('采集设置已应用');
+    ElMessage.success("采集设置已应用");
   }
 };
-
-
 
 /**
  * 处理搜索
@@ -714,9 +573,9 @@ const handleSendToAI = (item) => {
  */
 const handleViewAllRecent = () => {
   // 滚动到采集历史区域
-  const historyElement = document.querySelector('.collection-history');
+  const historyElement = document.querySelector(".collection-history");
   if (historyElement) {
-    historyElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    historyElement.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 };
 
@@ -726,9 +585,9 @@ const handleViewAllRecent = () => {
  */
 const handleViewTempResults = () => {
   // 滚动到采集结果审核面板
-  const resultPanelElement = document.querySelector('.collection-result-panel');
+  const resultPanelElement = document.querySelector(".collection-result-panel");
   if (resultPanelElement) {
-    resultPanelElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    resultPanelElement.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 };
 
@@ -770,7 +629,7 @@ const handleBeforeUnload = (event) => {
   // 使用 composable 的 checkUnsavedResults 方法检查是否有未保留的结果
   if (checkUnsavedResults()) {
     // 标准的 beforeunload 处理方式
-    const message = '您有未保留的采集结果，确定要离开吗？离开后数据将丢失。';
+    const message = "您有未保留的采集结果，确定要离开吗？离开后数据将丢失。";
     event.preventDefault();
     // 现代浏览器会忽略自定义消息，但仍需设置 returnValue
     event.returnValue = message;
@@ -807,14 +666,14 @@ onBeforeRouteLeave(async (to, from, next) => {
   if (checkUnsavedResults()) {
     try {
       await ElMessageBox.confirm(
-        '您有未保留的采集结果，确定要离开吗？离开后数据将丢失。',
-        '离开确认',
+        "您有未保留的采集结果，确定要离开吗？离开后数据将丢失。",
+        "离开确认",
         {
-          confirmButtonText: '确定离开',
-          cancelButtonText: '留在此页',
-          type: 'warning',
-          customClass: 'unsaved-results-confirm-dialog'
-        }
+          confirmButtonText: "确定离开",
+          cancelButtonText: "留在此页",
+          type: "warning",
+          customClass: "unsaved-results-confirm-dialog",
+        },
       );
       // 用户确认离开，丢弃临时结果（不显示确认对话框，因为已经确认过了）
       await discardAll(false);
@@ -832,51 +691,50 @@ onBeforeRouteLeave(async (to, from, next) => {
 onMounted(async () => {
   // 加载采集数据
   refreshData();
-  
+
   // 需求 5.7: 添加 beforeunload 事件监听器
-  window.addEventListener('beforeunload', handleBeforeUnload);
-  
+  window.addEventListener("beforeunload", handleBeforeUnload);
+
   // 需求 1.5: 初始化采集方式服务状态，用于检查服务配置
   try {
     await initializeCollectionMethod();
   } catch (error) {
     console.warn("初始化采集方式服务状态失败:", error);
   }
-  
+
   // Requirements 2.1, 2.2: 订阅数据变更事件，实现与创作中心的数据同步
   unsubscribeCollectionUpdate = workflowStore.subscribeToDataChange(
     DATA_CHANGE_EVENTS.COLLECTION_COMPLETE,
     (event) => {
       // 当创作中心完成采集时，刷新独立页面的数据
-      console.log('收到采集完成事件:', event);
       refreshData();
-    }
+    },
   );
-  
+
   // Requirements 2.3, 4.6: 应用从创作中心传递的导航上下文
   if (fromCreationCenter.value && workflowStore.hasNavigationContext()) {
-    workflowStore.applyNavigationContext('data-collection');
-    
+    workflowStore.applyNavigationContext("data-collection");
+
     // 获取传递的上下文数据
     const navContext = workflowStore.getNavigationContext();
     if (navContext.context?.form) {
       // 应用表单数据
       Object.assign(collectionForm.value, navContext.context.form);
     }
-    
+
     // 显示来源提示
-    ElMessage.info('已从创作中心继承工作上下文');
+    ElMessage.info("已从创作中心继承工作上下文");
   }
 });
 
 onBeforeUnmount(() => {
   // 需求 5.7: 移除 beforeunload 事件监听器
-  window.removeEventListener('beforeunload', handleBeforeUnload);
-  
+  window.removeEventListener("beforeunload", handleBeforeUnload);
+
   if (collecting.value) {
     stopCollection();
   }
-  
+
   // 取消事件订阅
   if (unsubscribeCollectionUpdate) {
     unsubscribeCollectionUpdate();

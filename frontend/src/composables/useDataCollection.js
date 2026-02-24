@@ -6,7 +6,7 @@
  *
  * @module composables/useDataCollection
  * @returns {Object} 数据采集相关的状态和方法
- * 
+ *
  * @typedef {Object} CollectionForm
  * @property {Array<string>} platforms - 选中的平台列表
  * @property {number} count - 采集数量
@@ -20,14 +20,14 @@
  * @property {Array<string>} contentTypes - 内容类型
  * @property {string} sortBy - 排序方式
  * @property {number} qualityThreshold - 质量阈值
- * 
+ *
  * @typedef {Object} CollectionProgress
  * @property {number} percentage - 进度百分比 (0-100)
  * @property {string} status - 状态 ('active' | 'success' | 'exception')
  * @property {number} current - 当前采集数量
  * @property {number} total - 总采集数量
  * @property {string} platform - 当前采集的平台
- * 
+ *
  * @typedef {Object} CollectionMetadata
  * @property {number|null} startTime - 开始时间戳
  * @property {number|null} endTime - 结束时间戳
@@ -35,7 +35,7 @@
  * @property {string} errorMessage - 错误信息
  * @property {string} successMessage - 成功消息
  * @property {Date|null} completedAt - 完成时间
- * 
+ *
  * @typedef {Object} PlatformProgress
  * @property {string} name - 平台名称
  * @property {string} label - 平台标签
@@ -44,14 +44,14 @@
  * @property {string} status - 状态 ('pending' | 'active' | 'success' | 'exception')
  * @property {number} percentage - 进度百分比
  * @property {number} collected - 已采集数量
- * 
+ *
  * @typedef {Object} SearchResultMetadata
  * @property {Array<string>} searchKeywords - 搜索使用的关键词
  * @property {boolean} isKeywordSearch - 是否为关键词搜索
  * @property {string} noResultsMessage - 无结果时的友好提示
  * @property {number} resultCount - 结果数量
  * @property {boolean} hasResults - 是否有结果
- * 
+ *
  * @returns {Ref<CollectionForm>} collectionForm - 采集表单数据
  * @returns {Ref<boolean>} collecting - 是否正在采集
  * @returns {Ref<boolean>} loading - 是否正在加载数据列表
@@ -64,46 +64,46 @@
  * @returns {Ref<Object>} pagination - 分页信息
  * @returns {Ref<Array>} collectionData - 采集数据列表
  * @returns {Ref<Array>} selectedData - 选中的数据ID列表
- * 
+ *
  * @returns {Function} startCollection - 开始采集
  *   @async
  *   @returns {Promise<void>}
  *   @throws {Error} 采集失败时抛出错误
  *   @description 根据表单配置开始采集，支持离线队列
- * 
+ *
  * @returns {Function} stopCollection - 停止采集
  *   @returns {void}
  *   @description 立即停止正在进行的采集
- * 
+ *
  * @returns {Function} loadCollectionData - 加载采集数据列表
  *   @async
  *   @returns {Promise<void>}
  *   @throws {Error} 加载失败时抛出错误
  *   @description 根据筛选条件和分页加载数据，支持缓存
- * 
+ *
  * @returns {Function} deleteData - 删除单条数据
  *   @async
  *   @param {Object} row - 要删除的数据行
  *   @returns {Promise<void>}
  *   @throws {Error} 删除失败时抛出错误
- * 
+ *
  * @returns {Function} batchDelete - 批量删除数据
  *   @async
  *   @param {Array<number>} ids - 要删除的数据ID列表
  *   @returns {Promise<void>}
  *   @throws {Error} 删除失败时抛出错误
- * 
+ *
  * @returns {Function} collectFromUrl - 从自定义URL采集
  *   @async
  *   @param {Array<string>} urls - URL列表
  *   @returns {Promise<void>}
  *   @throws {Error} 采集失败时抛出错误
  *   @description 使用Jina Reader从自定义URL提取内容
- * 
+ *
  * @example
  * // 基本使用
  * import { useDataCollection } from '@/composables/useDataCollection'
- * 
+ *
  * export default {
  *   setup() {
  *     const {
@@ -116,11 +116,11 @@
  *       deleteData,
  *       batchDelete
  *     } = useDataCollection()
- *     
+ *
  *     onMounted(() => {
  *       loadCollectionData()
  *     })
- *     
+ *
  *     const handleStartCollection = async () => {
  *       try {
  *         await startCollection()
@@ -128,7 +128,7 @@
  *         console.error('采集失败:', error)
  *       }
  *     }
- *     
+ *
  *     return {
  *       collectionForm,
  *       collecting,
@@ -155,15 +155,20 @@ import {
 import notificationService from "@/services/NotificationService";
 import { dataCollectionCache } from "@/utils/data-cache-manager";
 import { offlineHandler, OperationType } from "@/utils/offline-handler";
+import {
+  getPlatformLabel,
+  getPlatformIcon,
+  getPlatformColor,
+} from "@/config/platforms";
 
 /**
  * useDataCollection - 数据采集逻辑组合式函数
- * 
+ *
  * 与创作中心集成：
  * - 支持通过 syncWithWorkflowStore 选项与 workflow store 同步状态
  * - 提供 getRecentItems 方法获取最近采集项目（最多5条）
  * - 提供 sendToGeneration 方法将选中数据传递到AI生成标签页
- * 
+ *
  * @param {Object} options - 配置选项
  * @param {boolean} options.syncWithWorkflowStore - 是否与 workflow store 同步状态
  * @returns {Object} 数据采集相关的状态和方法
@@ -220,9 +225,9 @@ export function useDataCollection(options = {}) {
 
   // 采集方式相关状态 - 需求 6.1, 6.2, 6.3, 6.4
   const methodUsed = ref({
-    primary: null,        // 主要采集方式
-    fallbackUsed: false,  // 是否使用了备用方式
-    perPlatform: {},      // 各平台使用的采集方式
+    primary: null, // 主要采集方式
+    fallbackUsed: false, // 是否使用了备用方式
+    perPlatform: {}, // 各平台使用的采集方式
   });
 
   // 实际成本 - 需求 6.4
@@ -239,31 +244,31 @@ export function useDataCollection(options = {}) {
 
   // 搜索结果元数据 - 需求 1.4, 3.1, 1.2
   const searchResultMetadata = ref({
-    searchKeywords: [],       // 搜索使用的关键词
-    isKeywordSearch: false,   // 是否为关键词搜索
-    noResultsMessage: "",     // 无结果时的友好提示
-    resultCount: 0,           // 结果数量
-    hasResults: true,         // 是否有结果
+    searchKeywords: [], // 搜索使用的关键词
+    isKeywordSearch: false, // 是否为关键词搜索
+    noResultsMessage: "", // 无结果时的友好提示
+    resultCount: 0, // 结果数量
+    hasResults: true, // 是否有结果
     // 需求 1.2: 关键词搜索降级警告
-    keywordSearchSupported: true,  // 是否支持关键词搜索
-    fallbackWarning: "",      // 降级警告信息
-    platformName: "",         // 需求 1.2: 平台名称（用于降级警告显示）
+    keywordSearchSupported: true, // 是否支持关键词搜索
+    fallbackWarning: "", // 降级警告信息
+    platformName: "", // 需求 1.2: 平台名称（用于降级警告显示）
   });
 
   // ==================== 临时结果保留相关状态 - 需求 5.1, 5.3, 5.4, 5.5 ====================
-  
+
   // 当前采集会话ID
   const currentSessionId = ref(null);
-  
+
   // 临时采集结果
   const tempResults = ref([]);
-  
+
   // 是否有未保留的临时结果
   const hasUnsavedResults = ref(false);
-  
+
   // 保留操作加载状态
   const retaining = ref(false);
-  
+
   // 选中的临时结果ID列表
   const selectedTempIds = ref([]);
 
@@ -301,11 +306,13 @@ export function useDataCollection(options = {}) {
             return await _performCollection();
           },
           args: [],
-          maxRetries: 3
+          maxRetries: 3,
         });
 
         if (operationId) {
-          ElMessage.warning("网络离线，采集操作已加入队列，网络恢复后将自动执行");
+          ElMessage.warning(
+            "网络离线，采集操作已加入队列，网络恢复后将自动执行",
+          );
           collecting.value = false;
           return;
         }
@@ -317,14 +324,14 @@ export function useDataCollection(options = {}) {
       collecting.value = false;
       collectionProgress.value.status = "exception";
       error.value = err;
-      
+
       // 记录结束时间
       if (collectionMetadata.value.startTime) {
         collectionMetadata.value.endTime = Date.now();
-        collectionMetadata.value.duration = 
+        collectionMetadata.value.duration =
           collectionMetadata.value.endTime - collectionMetadata.value.startTime;
       }
-      
+
       throw err;
     }
   };
@@ -341,7 +348,7 @@ export function useDataCollection(options = {}) {
     collectionProgress.value.status = "active";
     collectionProgress.value.current = 0;
     collectionProgress.value.total = collectionForm.value.count;
-    
+
     // 记录开始时间
     collectionMetadata.value.startTime = Date.now();
     collectionMetadata.value.endTime = null;
@@ -352,7 +359,7 @@ export function useDataCollection(options = {}) {
 
     // 重置采集方式相关状态 - 需求 6.1, 6.2, 6.3, 6.4
     methodUsed.value = {
-      primary: collectionForm.value.sourceType || 'auto',
+      primary: collectionForm.value.sourceType || "auto",
       fallbackUsed: false,
       perPlatform: {},
     };
@@ -375,12 +382,12 @@ export function useDataCollection(options = {}) {
 
     try {
       // 初始化多平台进度
-      platformProgress.value = platforms.map(platform => ({
+      platformProgress.value = platforms.map((platform) => ({
         name: platform,
         label: getPlatformLabel(platform),
         icon: getPlatformIcon(platform),
         color: getPlatformColor(platform),
-        status: 'pending',
+        status: "pending",
         percentage: 0,
         collected: 0,
       }));
@@ -391,27 +398,33 @@ export function useDataCollection(options = {}) {
 
       try {
         // 将策略映射到采集方式 - 需求 1.4, 9.1
-      const strategyToSourceType = {
-        auto: 'auto',
-        api_only: 'api',
-        ai_only: 'ai',
-        hybrid: 'auto', // 混合模式使用自动选择
-        crawler_only: 'crawler',
-      };
-      const sourceType = collectionForm.value.sourceType || 
-        strategyToSourceType[collectionForm.value.strategy] || 'auto';
+        const strategyToSourceType = {
+          auto: "auto",
+          api_only: "api",
+          ai_only: "ai",
+          hybrid: "auto", // 混合模式使用自动选择
+          crawler_only: "crawler",
+        };
+        const sourceType =
+          collectionForm.value.sourceType ||
+          strategyToSourceType[collectionForm.value.strategy] ||
+          "auto";
 
-      // 确保 keywords 是数组格式
-      let keywordsArray = [];
-      if (collectionForm.value.keywords) {
-        if (Array.isArray(collectionForm.value.keywords)) {
-          keywordsArray = collectionForm.value.keywords.filter(k => k && k.trim());
-        } else if (typeof collectionForm.value.keywords === 'string') {
-          keywordsArray = collectionForm.value.keywords.split(/[,，\s]+/).filter(k => k && k.trim());
+        // 确保 keywords 是数组格式
+        let keywordsArray = [];
+        if (collectionForm.value.keywords) {
+          if (Array.isArray(collectionForm.value.keywords)) {
+            keywordsArray = collectionForm.value.keywords.filter(
+              (k) => k && k.trim(),
+            );
+          } else if (typeof collectionForm.value.keywords === "string") {
+            keywordsArray = collectionForm.value.keywords
+              .split(/[,，\s]+/)
+              .filter((k) => k && k.trim());
+          }
         }
-      }
-      
-      const collectParams = {
+
+        const collectParams = {
           platforms: platforms,
           keywords: keywordsArray,
           max_count: collectionForm.value.count,
@@ -429,49 +442,57 @@ export function useDataCollection(options = {}) {
 
           for (let i = 0; i < platforms.length; i++) {
             const platform = platforms[i];
-            
+
             // 更新当前平台状态
-            platformProgress.value[i].status = 'active';
+            platformProgress.value[i].status = "active";
             collectionProgress.value.platform = platform;
-            
+
             try {
               const singlePlatformParams = {
                 ...collectParams,
                 platforms: [platform],
               };
-              
-              const response = await api.dataCollection.collect(singlePlatformParams);
-              
+
+              const response =
+                await api.dataCollection.collect(singlePlatformParams);
+
               // [DEBUG] 完整响应数据结构 - 需求 3.1 诊断
-              console.log('[DEBUG] 多平台采集 - 完整响应:', {
+              console.log("[DEBUG] 多平台采集 - 完整响应:", {
                 response_type: typeof response,
                 response_keys: response ? Object.keys(response) : [],
                 response_status: response?.status,
                 response_data_type: typeof response?.data,
-                response_data_keys: response?.data ? Object.keys(response.data) : [],
+                response_data_keys: response?.data
+                  ? Object.keys(response.data)
+                  : [],
                 response_data_items_length: response?.data?.items?.length,
                 response_data_is_temp: response?.data?.is_temp,
-                response_data_session_id: response?.data?.session_id
+                response_data_session_id: response?.data?.session_id,
               });
-              
+
               const collected = response.data?.collected_count || 0;
-              
+
               // 更新平台进度
-              platformProgress.value[i].status = 'success';
+              platformProgress.value[i].status = "success";
               platformProgress.value[i].percentage = 100;
               platformProgress.value[i].collected = collected;
-              
+
               totalCollected += collected;
-              
+
               // 更新总进度
-              collectionProgress.value.percentage = ((i + 1) / platforms.length) * 100;
+              collectionProgress.value.percentage =
+                ((i + 1) / platforms.length) * 100;
               collectionProgress.value.current = totalCollected;
 
               // 提取采集方式信息 - 需求 6.1, 6.4
               if (response.data?.method_used) {
                 const methodInfo = response.data.method_used;
-                if (methodInfo.per_platform && methodInfo.per_platform[platform]) {
-                  methodUsed.value.perPlatform[platform] = methodInfo.per_platform[platform];
+                if (
+                  methodInfo.per_platform &&
+                  methodInfo.per_platform[platform]
+                ) {
+                  methodUsed.value.perPlatform[platform] =
+                    methodInfo.per_platform[platform];
                 }
                 if (methodInfo.fallback_used) {
                   methodUsed.value.fallbackUsed = true;
@@ -484,88 +505,107 @@ export function useDataCollection(options = {}) {
               }
 
               // 解析搜索结果元数据 - 需求 1.4, 3.1
-              _parseSearchResultMetadata(response.data, keywordsArray, collected);
+              _parseSearchResultMetadata(
+                response.data,
+                keywordsArray,
+                collected,
+              );
 
               // 累积临时结果 - 需求 5.1, 3.1
               // [DEBUG] 记录响应数据结构 - 需求 3.1 诊断
-              console.log('[DEBUG] 多平台采集响应数据:', {
+              console.log("[DEBUG] 多平台采集响应数据:", {
                 platform,
                 is_temp: response.data?.is_temp,
                 session_id: response.data?.session_id,
                 items_count: response.data?.items?.length,
                 collected_count: response.data?.collected_count,
-                response_data_keys: response.data ? Object.keys(response.data) : []
+                response_data_keys: response.data
+                  ? Object.keys(response.data)
+                  : [],
               });
-              
+
               // 修复: 确保临时结果正确累积
               // 条件1: 后端明确标记为临时结果 (is_temp: true)
               // 条件2: 有实际的采集项目 (items 数组非空)
-              const hasItems = response.data?.items && response.data.items.length > 0;
+              const hasItems =
+                response.data?.items && response.data.items.length > 0;
               if (response.data?.is_temp && hasItems) {
                 allTempItems = allTempItems.concat(response.data.items);
                 // 使用后端返回的 session_id，如果没有则生成一个
-                lastSessionId = response.data.session_id || lastSessionId || Date.now().toString();
+                lastSessionId =
+                  response.data.session_id ||
+                  lastSessionId ||
+                  Date.now().toString();
               } else if (hasItems && !response.data?.is_temp) {
                 // 即使后端没有标记 is_temp，如果有 items 也应该累积
                 // 这是为了兼容可能的后端响应格式变化
-                console.log('[DEBUG] 多平台采集 - 后端未标记 is_temp 但有 items，仍然累积');
+                console.log(
+                  "[DEBUG] 多平台采集 - 后端未标记 is_temp 但有 items，仍然累积",
+                );
                 allTempItems = allTempItems.concat(response.data.items);
-                lastSessionId = response.data.session_id || lastSessionId || Date.now().toString();
+                lastSessionId =
+                  response.data.session_id ||
+                  lastSessionId ||
+                  Date.now().toString();
               }
             } catch (err) {
               // 单个平台失败，继续其他平台
-              platformProgress.value[i].status = 'exception';
+              platformProgress.value[i].status = "exception";
               platformProgress.value[i].percentage = 0;
               console.error(`平台 ${platform} 采集失败:`, err);
-              
+
               // 记录失败原因 - 需求 6.3
               if (!failureReason.value) {
-                failureReason.value = err.response?.data?.message || err.message || "采集失败";
+                failureReason.value =
+                  err.response?.data?.message || err.message || "采集失败";
               }
-              
+
               // 检查是否有备用方式 - 需求 6.3
               if (err.response?.data?.fallback_available) {
-                fallbackMethod.value = err.response.data.fallback_method || 'crawler';
+                fallbackMethod.value =
+                  err.response.data.fallback_method || "crawler";
               }
             }
           }
 
           // 设置累积的临时结果 - 需求 5.1, 3.1
           // [DEBUG] 设置临时结果前 - 需求 3.1 诊断
-          console.log('[DEBUG] 多平台采集 - 设置临时结果前:', {
+          console.log("[DEBUG] 多平台采集 - 设置临时结果前:", {
             allTempItems_length: allTempItems.length,
             lastSessionId,
-            current_tempResults_length: tempResults.value?.length
+            current_tempResults_length: tempResults.value?.length,
           });
-          
+
           // 修复: 只要有累积的临时结果就设置，sessionId 如果没有则生成
           if (allTempItems.length > 0) {
             const sessionId = lastSessionId || Date.now().toString();
             setTempResults(sessionId, allTempItems);
-            
+
             // [DEBUG] 设置临时结果后 - 需求 3.1 诊断
-            console.log('[DEBUG] 多平台采集 - 设置临时结果后:', {
+            console.log("[DEBUG] 多平台采集 - 设置临时结果后:", {
               tempResults_length: tempResults.value?.length,
               hasUnsavedResults: hasUnsavedResults.value,
-              currentSessionId: currentSessionId.value
+              currentSessionId: currentSessionId.value,
             });
           } else {
-            console.log('[DEBUG] 多平台采集 - 无临时结果需要设置');
+            console.log("[DEBUG] 多平台采集 - 无临时结果需要设置");
           }
         } else {
           // 单平台采集
           const response = await api.dataCollection.collect(collectParams);
-          
+
           // [DEBUG] 完整响应数据结构 - 需求 3.1 诊断
-          console.log('[DEBUG] 单平台采集 - 完整响应:', {
+          console.log("[DEBUG] 单平台采集 - 完整响应:", {
             response_type: typeof response,
             response_keys: response ? Object.keys(response) : [],
             response_status: response?.status,
             response_data_type: typeof response?.data,
-            response_data_keys: response?.data ? Object.keys(response.data) : [],
+            response_data_keys: response?.data
+              ? Object.keys(response.data)
+              : [],
             response_data_items_length: response?.data?.items?.length,
             response_data_is_temp: response?.data?.is_temp,
-            response_data_session_id: response?.data?.session_id
+            response_data_session_id: response?.data?.session_id,
           });
 
           // 平滑更新进度条
@@ -580,19 +620,20 @@ export function useDataCollection(options = {}) {
               (collectionProgress.value.percentage / 100) *
                 collectionForm.value.count,
             );
-            
+
             // 更新单平台进度
             if (platformProgress.value.length > 0) {
-              platformProgress.value[0].percentage = collectionProgress.value.percentage;
-              platformProgress.value[0].status = 'active';
+              platformProgress.value[0].percentage =
+                collectionProgress.value.percentage;
+              platformProgress.value[0].status = "active";
             }
           }
 
           totalCollected = response.data?.collected_count || 0;
-          
+
           // 标记单平台完成
           if (platformProgress.value.length > 0) {
-            platformProgress.value[0].status = 'success';
+            platformProgress.value[0].status = "success";
             platformProgress.value[0].percentage = 100;
             platformProgress.value[0].collected = totalCollected;
           }
@@ -600,7 +641,8 @@ export function useDataCollection(options = {}) {
           // 提取采集方式信息 - 需求 6.1, 6.4
           if (response.data?.method_used) {
             const methodInfo = response.data.method_used;
-            methodUsed.value.primary = methodInfo.primary || methodUsed.value.primary;
+            methodUsed.value.primary =
+              methodInfo.primary || methodUsed.value.primary;
             methodUsed.value.fallbackUsed = methodInfo.fallback_used || false;
             methodUsed.value.perPlatform = methodInfo.per_platform || {};
           }
@@ -611,58 +653,69 @@ export function useDataCollection(options = {}) {
           }
 
           // 解析搜索结果元数据 - 需求 1.4, 3.1
-          _parseSearchResultMetadata(response.data, keywordsArray, totalCollected);
+          _parseSearchResultMetadata(
+            response.data,
+            keywordsArray,
+            totalCollected,
+          );
 
           // 设置临时结果 - 需求 5.1, 3.1
           // [DEBUG] 单平台采集响应数据 - 需求 3.1 诊断
-          console.log('[DEBUG] 单平台采集响应数据:', {
+          console.log("[DEBUG] 单平台采集响应数据:", {
             is_temp: response.data?.is_temp,
             session_id: response.data?.session_id,
             items_count: response.data?.items?.length,
             collected_count: response.data?.collected_count,
-            response_data_keys: response.data ? Object.keys(response.data) : []
+            response_data_keys: response.data ? Object.keys(response.data) : [],
           });
-          
+
           // [DEBUG] 设置临时结果前 - 需求 3.1 诊断
-          const hasItems = response.data?.items && response.data.items.length > 0;
-          console.log('[DEBUG] 单平台采集 - 设置临时结果前:', {
+          const hasItems =
+            response.data?.items && response.data.items.length > 0;
+          console.log("[DEBUG] 单平台采集 - 设置临时结果前:", {
             current_tempResults_length: tempResults.value?.length,
             hasItems,
             is_temp: response.data?.is_temp,
-            will_set: hasItems
+            will_set: hasItems,
           });
-          
+
           // 修复: 只要有 items 就设置临时结果
           // 条件放宽: 不再强制要求 is_temp 为 true，因为有 items 就意味着需要用户审核
           if (hasItems) {
             const sessionId = response.data.session_id || Date.now().toString();
             setTempResults(sessionId, response.data.items);
-            
+
             // [DEBUG] 设置临时结果后 - 需求 3.1 诊断
-            console.log('[DEBUG] 单平台采集 - 设置临时结果后:', {
+            console.log("[DEBUG] 单平台采集 - 设置临时结果后:", {
               tempResults_length: tempResults.value?.length,
               hasUnsavedResults: hasUnsavedResults.value,
-              currentSessionId: currentSessionId.value
+              currentSessionId: currentSessionId.value,
             });
           } else {
-            console.log('[DEBUG] 单平台采集 - 无临时结果需要设置 (items 为空)');
+            console.log("[DEBUG] 单平台采集 - 无临时结果需要设置 (items 为空)");
           }
         }
       } catch (err) {
         error.value = err;
-        
+
         // 记录错误信息
-        collectionMetadata.value.errorMessage = 
-          err.response?.data?.message || err.message || "采集过程中发生未知错误";
-        
+        collectionMetadata.value.errorMessage =
+          err.response?.data?.message ||
+          err.message ||
+          "采集过程中发生未知错误";
+
         // 记录失败原因 - 需求 6.3
-        failureReason.value = err.response?.data?.detail || err.response?.data?.message || err.message || "采集过程中发生未知错误";
-        
+        failureReason.value =
+          err.response?.data?.detail ||
+          err.response?.data?.message ||
+          err.message ||
+          "采集过程中发生未知错误";
+
         // 检查是否有备用方式 - 需求 6.3
         if (err.response?.data?.fallback_available) {
-          fallbackMethod.value = err.response.data.fallback_method || 'crawler';
+          fallbackMethod.value = err.response.data.fallback_method || "crawler";
         }
-        
+
         handleApiError(err, "数据采集");
 
         await notificationService.notifySystemError(
@@ -675,7 +728,7 @@ export function useDataCollection(options = {}) {
 
       // 记录结束时间和持续时间
       collectionMetadata.value.endTime = Date.now();
-      collectionMetadata.value.duration = 
+      collectionMetadata.value.duration =
         collectionMetadata.value.endTime - collectionMetadata.value.startTime;
       collectionMetadata.value.completedAt = new Date();
 
@@ -684,16 +737,20 @@ export function useDataCollection(options = {}) {
       collectionProgress.value.status = "success";
       collectionProgress.value.percentage = 100.0;
       collectionProgress.value.current = collectionForm.value.count;
-      
+
       // 需求 2.1: 确保显示的数量与实际采集数量一致
       // 优先使用 tempResults.length（实际采集的项目数），如果没有则使用 totalCollected
-      const actualCollectedCount = tempResults.value.length > 0 ? tempResults.value.length : totalCollected;
-      
-      // 设置成功消息
-      collectionMetadata.value.successMessage = 
-        `成功采集 ${actualCollectedCount} 条数据，用时 ${formatDuration(collectionMetadata.value.duration)}`;
+      const actualCollectedCount =
+        tempResults.value.length > 0
+          ? tempResults.value.length
+          : totalCollected;
 
-      ElMessage.success(`数据采集完成！成功采集 ${actualCollectedCount} 条数据`);
+      // 设置成功消息
+      collectionMetadata.value.successMessage = `成功采集 ${actualCollectedCount} 条数据，用时 ${formatDuration(collectionMetadata.value.duration)}`;
+
+      ElMessage.success(
+        `数据采集完成！成功采集 ${actualCollectedCount} 条数据`,
+      );
 
       // 发送通知
       await notificationService.notifyDataCollectionComplete(
@@ -709,7 +766,7 @@ export function useDataCollection(options = {}) {
       // 使缓存失效并刷新数据列表
       dataCollectionCache.invalidatePattern(/^collection-list-/);
       await loadCollectionData();
-      
+
       // 注意：临时结果的设置需要在组件层面处理
       // 因为后端返回的 session_id 和 items 需要在调用 startCollection 的地方获取
       // 组件可以通过监听 collectionMetadata.completedAt 变化来触发结果审核面板
@@ -717,14 +774,14 @@ export function useDataCollection(options = {}) {
       collecting.value = false;
       collectionProgress.value.status = "exception";
       error.value = err;
-      
+
       // 记录结束时间
       if (collectionMetadata.value.startTime) {
         collectionMetadata.value.endTime = Date.now();
-        collectionMetadata.value.duration = 
+        collectionMetadata.value.duration =
           collectionMetadata.value.endTime - collectionMetadata.value.startTime;
       }
-      
+
       throw err;
     }
   };
@@ -738,33 +795,43 @@ export function useDataCollection(options = {}) {
   const _parseSearchResultMetadata = (responseData, keywords, resultCount) => {
     // 判断是否为关键词搜索
     const isKeywordSearch = keywords && keywords.length > 0;
-    
+
     // 更新搜索结果元数据
     searchResultMetadata.value.searchKeywords = keywords || [];
     searchResultMetadata.value.isKeywordSearch = isKeywordSearch;
     searchResultMetadata.value.resultCount = resultCount;
     searchResultMetadata.value.hasResults = resultCount > 0;
-    
+
     // 从API响应中提取额外的元数据
     if (responseData) {
       // 如果API返回了搜索相关字段，优先使用
       if (responseData.search_keywords !== undefined) {
-        searchResultMetadata.value.searchKeywords = responseData.search_keywords || [];
+        searchResultMetadata.value.searchKeywords =
+          responseData.search_keywords || [];
       }
       if (responseData.is_keyword_search !== undefined) {
-        searchResultMetadata.value.isKeywordSearch = responseData.is_keyword_search;
+        searchResultMetadata.value.isKeywordSearch =
+          responseData.is_keyword_search;
       }
       // 需求 1.2: 提取关键词搜索降级警告信息
       if (responseData.keyword_search_supported !== undefined) {
-        searchResultMetadata.value.keywordSearchSupported = responseData.keyword_search_supported;
+        searchResultMetadata.value.keywordSearchSupported =
+          responseData.keyword_search_supported;
       }
-      if (responseData.fallback_warning !== undefined && responseData.fallback_warning !== null) {
-        searchResultMetadata.value.fallbackWarning = responseData.fallback_warning;
+      if (
+        responseData.fallback_warning !== undefined &&
+        responseData.fallback_warning !== null
+      ) {
+        searchResultMetadata.value.fallbackWarning =
+          responseData.fallback_warning;
         // 需求 1.2: 从降级警告中提取平台名称
         // 警告格式: "平台 {platform} 不支持关键词搜索..."
-        const platformMatch = responseData.fallback_warning.match(/平台\s*(\S+)\s*不支持/);
+        const platformMatch =
+          responseData.fallback_warning.match(/平台\s*(\S+)\s*不支持/);
         if (platformMatch && platformMatch[1]) {
-          searchResultMetadata.value.platformName = _getPlatformDisplayName(platformMatch[1]);
+          searchResultMetadata.value.platformName = _getPlatformDisplayName(
+            platformMatch[1],
+          );
         }
       } else {
         searchResultMetadata.value.fallbackWarning = "";
@@ -772,18 +839,19 @@ export function useDataCollection(options = {}) {
       }
       // 需求 1.2: 如果响应中直接包含平台名称，优先使用
       if (responseData.platform) {
-        searchResultMetadata.value.platformName = _getPlatformDisplayName(responseData.platform);
+        searchResultMetadata.value.platformName = _getPlatformDisplayName(
+          responseData.platform,
+        );
       }
     }
-    
+
     // 生成无结果时的友好提示 - 需求 1.4
     if (!searchResultMetadata.value.hasResults) {
       if (isKeywordSearch) {
-        const keywordStr = keywords.join('、');
-        searchResultMetadata.value.noResultsMessage = 
-          `未找到与关键词"${keywordStr}"相关的内容，请尝试其他关键词或调整搜索条件`;
+        const keywordStr = keywords.join("、");
+        searchResultMetadata.value.noResultsMessage = `未找到与关键词"${keywordStr}"相关的内容，请尝试其他关键词或调整搜索条件`;
       } else {
-        searchResultMetadata.value.noResultsMessage = 
+        searchResultMetadata.value.noResultsMessage =
           "暂无热门话题数据，请稍后重试或尝试其他平台";
       }
     } else {
@@ -797,20 +865,7 @@ export function useDataCollection(options = {}) {
    * @returns {string} 平台显示名称
    */
   const _getPlatformDisplayName = (platformCode) => {
-    const platformNames = {
-      weibo: '微博',
-      zhihu: '知乎',
-      baidu: '百度',
-      '36kr': '36氪',
-      huxiu: '虎嗅',
-      sspai: '少数派',
-      ithome: 'IT之家',
-      wallstreetcn: '华尔街见闻',
-      cls: '财联社',
-      wechat: '微信公众号',
-      douban: '豆瓣'
-    };
-    return platformNames[platformCode] || platformCode;
+    return getPlatformLabel(platformCode);
   };
 
   /**
@@ -843,12 +898,12 @@ export function useDataCollection(options = {}) {
    * @returns {string} 格式化后的时间文本
    */
   const formatDuration = (ms) => {
-    if (!ms) return '0秒';
-    
+    if (!ms) return "0秒";
+
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
     const hours = Math.floor(minutes / 60);
-    
+
     if (hours > 0) {
       return `${hours}小时${minutes % 60}分钟`;
     } else if (minutes > 0) {
@@ -856,63 +911,6 @@ export function useDataCollection(options = {}) {
     } else {
       return `${seconds}秒`;
     }
-  };
-
-  /**
-   * 获取平台标签
-   * @param {string} platformValue - 平台值
-   * @returns {string} 平台标签
-   */
-  const getPlatformLabel = (platformValue) => {
-    const labelMap = {
-      weibo: "微博",
-      zhihu: "知乎",
-      baidu: "百度",
-      toutiao: "今日头条",
-      douyin: "抖音",
-      xiaohongshu: "小红书",
-      bilibili: "B站",
-      kuaishou: "快手",
-    };
-    return labelMap[platformValue] || platformValue || "未知平台";
-  };
-
-  /**
-   * 获取平台图标
-   * @param {string} platformValue - 平台值
-   * @returns {string} 平台图标
-   */
-  const getPlatformIcon = (platformValue) => {
-    const iconMap = {
-      weibo: "🔥",
-      zhihu: "💡",
-      baidu: "🔍",
-      toutiao: "📰",
-      douyin: "🎵",
-      xiaohongshu: "📕",
-      bilibili: "📺",
-      kuaishou: "⚡",
-    };
-    return iconMap[platformValue] || "📱";
-  };
-
-  /**
-   * 获取平台颜色
-   * @param {string} platformValue - 平台值
-   * @returns {string} 平台颜色
-   */
-  const getPlatformColor = (platformValue) => {
-    const colorMap = {
-      weibo: "#ff8200",
-      zhihu: "#0084ff",
-      baidu: "#2932e1",
-      toutiao: "#d9001b",
-      douyin: "#000000",
-      xiaohongshu: "#ff2442",
-      bilibili: "#00a1d6",
-      kuaishou: "#ff6600",
-    };
-    return colorMap[platformValue] || "#667eea";
   };
 
   /**
@@ -963,11 +961,10 @@ export function useDataCollection(options = {}) {
 
       // 生成缓存键
       const cacheKey = `collection-list-${JSON.stringify(params)}`;
-      
+
       // 使用缓存管理器获取数据（缓存优先，后台刷新）
-      const response = await dataCollectionCache.get(
-        cacheKey,
-        () => api.dataCollection.getList(params)
+      const response = await dataCollectionCache.get(cacheKey, () =>
+        api.dataCollection.getList(params),
       );
 
       if (response && response.items) {
@@ -1036,11 +1033,13 @@ export function useDataCollection(options = {}) {
             await loadCollectionData();
           },
           args: [],
-          maxRetries: 3
+          maxRetries: 3,
         });
 
         if (operationId) {
-          ElMessage.warning("网络离线，删除操作已加入队列，网络恢复后将自动执行");
+          ElMessage.warning(
+            "网络离线，删除操作已加入队列，网络恢复后将自动执行",
+          );
           return;
         }
       }
@@ -1048,7 +1047,7 @@ export function useDataCollection(options = {}) {
       // 在线状态：直接执行删除
       await api.dataCollection.delete(row.id);
       ElMessage.success("删除成功");
-      
+
       // 使缓存失效并刷新
       dataCollectionCache.invalidatePattern(/^collection-list-/);
       await loadCollectionData();
@@ -1100,11 +1099,13 @@ export function useDataCollection(options = {}) {
             await loadCollectionData();
           },
           args: [],
-          maxRetries: 3
+          maxRetries: 3,
         });
 
         if (operationId) {
-          ElMessage.warning("网络离线，删除操作已加入队列，网络恢复后将自动执行");
+          ElMessage.warning(
+            "网络离线，删除操作已加入队列，网络恢复后将自动执行",
+          );
           selectedData.value = [];
           loading.value = false;
           return;
@@ -1116,7 +1117,7 @@ export function useDataCollection(options = {}) {
 
       showSuccess("批量删除成功", [`已删除 ${ids.length} 条采集数据`]);
       selectedData.value = [];
-      
+
       // 使缓存失效并刷新
       dataCollectionCache.invalidatePattern(/^collection-list-/);
       await loadCollectionData();
@@ -1220,8 +1221,8 @@ export function useDataCollection(options = {}) {
    * @returns {Array} 选中的数据项列表
    */
   const getSelectedItems = () => {
-    return collectionData.value.filter(item => 
-      selectedData.value.includes(item.id)
+    return collectionData.value.filter((item) =>
+      selectedData.value.includes(item.id),
     );
   };
 
@@ -1254,10 +1255,10 @@ export function useDataCollection(options = {}) {
     if (collecting.value) {
       collecting.value = false;
     }
-    
+
     // 清除选中状态
     selectedData.value = [];
-    
+
     // 重置进度
     collectionProgress.value = {
       percentage: 0,
@@ -1271,25 +1272,33 @@ export function useDataCollection(options = {}) {
   // 如果启用了与 workflow store 的同步，设置监听器
   if (syncWithWorkflowStore) {
     // 动态导入 workflow store 以避免循环依赖
-    import('@/stores/workflow').then(({ useWorkflowStore }) => {
+    import("@/stores/workflow").then(({ useWorkflowStore }) => {
       const workflowStore = useWorkflowStore();
-      
+
       // 监听采集状态变化，同步到 workflow store
       watch(collecting, (isCollecting) => {
         workflowStore.updateCollectionState({ isCollecting });
       });
-      
+
       // 监听选中数据变化，同步到 workflow store
-      watch(selectedData, (ids) => {
-        workflowStore.updateCollectionState({ selectedIds: [...ids] });
-      }, { deep: true });
-      
+      watch(
+        selectedData,
+        (ids) => {
+          workflowStore.updateCollectionState({ selectedIds: [...ids] });
+        },
+        { deep: true },
+      );
+
       // 监听采集数据变化，更新最近项目
-      watch(collectionData, (data) => {
-        workflowStore.updateCollectionState({ 
-          recentItems: data.slice(0, 5) 
-        });
-      }, { deep: true });
+      watch(
+        collectionData,
+        (data) => {
+          workflowStore.updateCollectionState({
+            recentItems: data.slice(0, 5),
+          });
+        },
+        { deep: true },
+      );
     });
   }
 
@@ -1299,11 +1308,11 @@ export function useDataCollection(options = {}) {
    */
   const switchToFallbackMethod = async (method) => {
     if (!method) return;
-    
+
     // 更新采集方式
     collectionForm.value.sourceType = method;
     methodUsed.value.primary = method;
-    
+
     // 重新开始采集
     await startCollection();
   };
@@ -1313,44 +1322,44 @@ export function useDataCollection(options = {}) {
   /**
    * 按相关度排序采集结果
    * 将与关键词匹配度高的结果排在前面
-   * 
+   *
    * @param {Array} items - 采集结果列表
    * @param {string} order - 排序顺序 ('desc' 降序 | 'asc' 升序)
    * @returns {Array} 排序后的结果列表
-   * 
+   *
    * Requirements: 1.4
    */
-  const sortByRelevance = (items, order = 'desc') => {
+  const sortByRelevance = (items, order = "desc") => {
     if (!items || !Array.isArray(items) || items.length === 0) {
       return items;
     }
-    
+
     // 创建副本以避免修改原数组
     const sortedItems = [...items];
-    
+
     sortedItems.sort((a, b) => {
       const scoreA = a.relevance_score ?? 0;
       const scoreB = b.relevance_score ?? 0;
-      
-      if (order === 'desc') {
+
+      if (order === "desc") {
         return scoreB - scoreA;
       } else {
         return scoreA - scoreB;
       }
     });
-    
+
     return sortedItems;
   };
 
   /**
    * 对当前采集数据按相关度排序
    * 直接修改 collectionData 的顺序
-   * 
+   *
    * @param {string} order - 排序顺序 ('desc' 降序 | 'asc' 升序)
-   * 
+   *
    * Requirements: 1.4
    */
-  const sortCollectionDataByRelevance = (order = 'desc') => {
+  const sortCollectionDataByRelevance = (order = "desc") => {
     if (collectionData.value && collectionData.value.length > 0) {
       collectionData.value = sortByRelevance(collectionData.value, order);
     }
@@ -1358,13 +1367,13 @@ export function useDataCollection(options = {}) {
 
   /**
    * 获取按相关度排序后的采集数据（不修改原数据）
-   * 
+   *
    * @param {string} order - 排序顺序 ('desc' 降序 | 'asc' 升序)
    * @returns {Array} 排序后的数据副本
-   * 
+   *
    * Requirements: 1.4
    */
-  const getSortedByRelevance = (order = 'desc') => {
+  const getSortedByRelevance = (order = "desc") => {
     return sortByRelevance(collectionData.value, order);
   };
 
@@ -1373,10 +1382,10 @@ export function useDataCollection(options = {}) {
   /**
    * 保留选中的采集结果
    * 将选中的临时结果转移到正式采集历史表
-   * 
+   *
    * @param {Array<number>} ids - 要保留的项目ID列表
    * @returns {Promise<Object>} 保留结果
-   * 
+   *
    * Requirements: 5.3
    */
   const retainSelected = async (ids) => {
@@ -1402,27 +1411,27 @@ export function useDataCollection(options = {}) {
 
       if (response && response.status === "success") {
         const retainedCount = response.data?.retained_count || 0;
-        
+
         // 从临时结果中移除已保留的项目
         tempResults.value = tempResults.value.filter(
-          item => !ids.includes(item.id)
+          (item) => !ids.includes(item.id),
         );
-        
+
         // 清除选中状态
         selectedTempIds.value = selectedTempIds.value.filter(
-          id => !ids.includes(id)
+          (id) => !ids.includes(id),
         );
-        
+
         // 更新未保存状态
         hasUnsavedResults.value = tempResults.value.length > 0;
-        
+
         // 如果所有临时结果都已保留，清除会话ID
         if (tempResults.value.length === 0) {
           currentSessionId.value = null;
         }
 
         showSuccess("保留成功", [`已保留 ${retainedCount} 条采集数据`]);
-        
+
         // 使缓存失效并刷新采集历史
         dataCollectionCache.invalidatePattern(/^collection-list-/);
         await loadCollectionData();
@@ -1443,9 +1452,9 @@ export function useDataCollection(options = {}) {
   /**
    * 保留全部采集结果
    * 将当前会话的所有临时结果转移到正式采集历史表
-   * 
+   *
    * @returns {Promise<Object>} 保留结果
-   * 
+   *
    * Requirements: 5.4
    */
   const retainAll = async () => {
@@ -1470,7 +1479,7 @@ export function useDataCollection(options = {}) {
 
       if (response && response.status === "success") {
         const retainedCount = response.data?.retained_count || 0;
-        
+
         // 清空临时结果
         tempResults.value = [];
         selectedTempIds.value = [];
@@ -1478,7 +1487,7 @@ export function useDataCollection(options = {}) {
         currentSessionId.value = null;
 
         showSuccess("保留成功", [`已保留全部 ${retainedCount} 条采集数据`]);
-        
+
         // 使缓存失效并刷新采集历史
         dataCollectionCache.invalidatePattern(/^collection-list-/);
         await loadCollectionData();
@@ -1499,10 +1508,10 @@ export function useDataCollection(options = {}) {
   /**
    * 丢弃全部临时结果
    * 删除当前会话的所有临时结果，不保存到采集历史
-   * 
+   *
    * @param {boolean} showConfirm - 是否显示确认对话框
    * @returns {Promise<Object>} 丢弃结果
-   * 
+   *
    * Requirements: 5.5
    */
   const discardAll = async (showConfirm = true) => {
@@ -1527,7 +1536,7 @@ export function useDataCollection(options = {}) {
             cancelButtonText: "取消",
             type: "warning",
             customClass: "data-collection-discard-confirm",
-          }
+          },
         );
       } catch {
         // 用户取消
@@ -1539,11 +1548,14 @@ export function useDataCollection(options = {}) {
     error.value = null;
 
     try {
-      const response = await api.dataCollection.discardTemp(currentSessionId.value);
+      const response = await api.dataCollection.discardTemp(
+        currentSessionId.value,
+      );
 
       if (response && response.status === "success") {
-        const discardedCount = response.data?.discarded_count || tempResults.value.length;
-        
+        const discardedCount =
+          response.data?.discarded_count || tempResults.value.length;
+
         // 清空临时结果
         tempResults.value = [];
         selectedTempIds.value = [];
@@ -1567,7 +1579,7 @@ export function useDataCollection(options = {}) {
 
   /**
    * 切换临时结果的选中状态
-   * 
+   *
    * @param {number} id - 项目ID
    */
   const toggleTempSelection = (id) => {
@@ -1581,12 +1593,12 @@ export function useDataCollection(options = {}) {
 
   /**
    * 全选/取消全选临时结果
-   * 
+   *
    * @param {boolean} selectAll - 是否全选
    */
   const toggleAllTempSelection = (selectAll) => {
     if (selectAll) {
-      selectedTempIds.value = tempResults.value.map(item => item.id);
+      selectedTempIds.value = tempResults.value.map((item) => item.id);
     } else {
       selectedTempIds.value = [];
     }
@@ -1595,9 +1607,9 @@ export function useDataCollection(options = {}) {
   /**
    * 检查是否有未保留的临时结果
    * 用于离开页面时的提示
-   * 
+   *
    * @returns {boolean} 是否有未保留的结果
-   * 
+   *
    * Requirements: 5.7
    */
   const checkUnsavedResults = () => {
@@ -1607,36 +1619,38 @@ export function useDataCollection(options = {}) {
   /**
    * 设置临时采集结果
    * 在采集完成后调用，用于设置临时结果供用户审核
-   * 
+   *
    * @param {string} sessionId - 会话ID
    * @param {Array} items - 采集结果列表
    */
   const setTempResults = (sessionId, items) => {
     // [DEBUG] setTempResults 调用 - 需求 3.1 诊断
-    console.log('[DEBUG] setTempResults 被调用:', {
+    console.log("[DEBUG] setTempResults 被调用:", {
       sessionId,
       items_length: items?.length,
       items_is_array: Array.isArray(items),
-      items_sample: items?.slice(0, 2).map(item => ({ id: item.id, title: item.title?.substring(0, 30) }))
+      items_sample: items
+        ?.slice(0, 2)
+        .map((item) => ({ id: item.id, title: item.title?.substring(0, 30) })),
     });
-    
+
     // 确保 items 是数组
     const safeItems = Array.isArray(items) ? items : [];
-    
+
     currentSessionId.value = sessionId;
     tempResults.value = safeItems;
     hasUnsavedResults.value = safeItems.length > 0;
     selectedTempIds.value = [];
-    
+
     // [DEBUG] setTempResults 完成后状态 - 需求 3.1 诊断
-    console.log('[DEBUG] setTempResults 完成后状态:', {
+    console.log("[DEBUG] setTempResults 完成后状态:", {
       currentSessionId: currentSessionId.value,
       tempResults_length: tempResults.value?.length,
       tempResults_is_array: Array.isArray(tempResults.value),
       hasUnsavedResults: hasUnsavedResults.value,
       // 验证 Vue 响应式
       tempResults_value_type: typeof tempResults.value,
-      tempResults_ref_type: typeof tempResults
+      tempResults_ref_type: typeof tempResults.value,
     });
   };
 
@@ -1665,7 +1679,7 @@ export function useDataCollection(options = {}) {
     pagination,
     collectionData,
     selectedData,
-    
+
     // 采集方式相关状态 - 需求 6.1, 6.2, 6.3, 6.4
     methodUsed,
     actualCost,
@@ -1691,7 +1705,7 @@ export function useDataCollection(options = {}) {
     batchDelete,
     collectFromUrl,
     switchToFallbackMethod,
-    
+
     // 创作中心集成方法
     getRecentItems,
     hasSelectedData,

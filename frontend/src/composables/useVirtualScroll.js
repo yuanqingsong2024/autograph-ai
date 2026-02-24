@@ -30,8 +30,8 @@ import { useVirtualList } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 
 export function useVirtualScroll(list, options = {}) {
-  const { 
-    itemHeight = 50, 
+  const {
+    itemHeight = 50,
     overscan = 5,
     getItemHeight = null,
     enabled = true,
@@ -45,7 +45,7 @@ export function useVirtualScroll(list, options = {}) {
 
   // 动态高度支持
   const itemHeights = ref(new Map());
-  
+
   /**
    * 更新项目高度
    * @param {number} index - 项目索引
@@ -64,7 +64,11 @@ export function useVirtualScroll(list, options = {}) {
    */
   const getHeight = (index) => {
     if (getItemHeight) {
-      return itemHeights.value.get(index) || getItemHeight(list.value[index], index) || itemHeight;
+      return (
+        itemHeights.value.get(index) ||
+        getItemHeight(list.value[index], index) ||
+        itemHeight
+      );
     }
     return itemHeight;
   };
@@ -92,7 +96,7 @@ export function useVirtualScroll(list, options = {}) {
   const stats = computed(() => {
     const total = list.value?.length || 0;
     const visible = effectiveList.value?.length || 0;
-    
+
     return {
       total,
       visible,
@@ -124,8 +128,8 @@ export function useVirtualScroll(list, options = {}) {
    * @param {Object} options - 滚动选项
    */
   const smoothScrollTo = (index, scrollOptions = {}) => {
-    const { behavior = 'smooth', block = 'start' } = scrollOptions;
-    
+    const { behavior = "smooth", block = "start" } = scrollOptions;
+
     if (isEnabled.value) {
       scrollTo(index);
     } else {
@@ -155,16 +159,16 @@ export function useVirtualScroll(list, options = {}) {
     containerProps: isEnabled.value ? containerProps : {},
     wrapperProps: isEnabled.value ? wrapperProps : {},
     scrollTo: smoothScrollTo,
-    
+
     // 状态
     isEnabled,
     stats,
     performanceStats,
-    
+
     // 动态高度支持
     updateItemHeight,
     getHeight,
-    
+
     // 工具方法
     reset,
   };

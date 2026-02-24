@@ -39,7 +39,7 @@
         </div>
       </div>
     </div>
-    
+
     <!-- 浮动工具栏 - 需求 1.4, 2.1, 2.2 -->
     <FloatingToolbar
       :current-tab="currentTab"
@@ -54,123 +54,140 @@
 /**
  * CreationCenter - 创作中心主容器组件
  * 整合数据采集、AI生成、内容发布三个核心功能
- * 
+ *
  * 优化说明 (需求 1.1-1.4):
  * - 移除 PipelineIndicator (与 PageHeader 统计重复)
  * - 移除 QuickActionBar (与标签页内操作重复)
  * - 移除 UnifiedSidebar (改为浮动工具栏)
  * - 添加 FloatingToolbar (浮动工具栏样式)
- * 
+ *
  * @component
  * @example
  * <CreationCenter />
  */
-import { ref, computed, defineAsyncComponent, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { useWorkflowStore } from '@/stores/workflow'
-import { EditPen, Collection, MagicStick, Share } from '@element-plus/icons-vue'
-import PageHeader from '@/components/PageHeader.vue'
-import { useConfigIntegration } from './composables/useConfigIntegration'
+import {
+  ref,
+  computed,
+  defineAsyncComponent,
+  onMounted,
+  onUnmounted,
+  watch,
+} from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useWorkflowStore } from "@/stores/workflow";
+import {
+  EditPen,
+  Collection,
+  MagicStick,
+  Share,
+} from "@element-plus/icons-vue";
+import PageHeader from "@/components/PageHeader.vue";
+import { useConfigIntegration } from "./composables/useConfigIntegration";
 
 // 懒加载子组件
-const TabNavigation = defineAsyncComponent(() => 
-  import('./components/TabNavigation.vue')
-)
+const TabNavigation = defineAsyncComponent(
+  () => import("./components/TabNavigation.vue"),
+);
 // ConfigStatsPanel 已移除 - 功能已整合到 FloatingToolbar 中 (Requirements 1.1)
-const DataCollectionTab = defineAsyncComponent(() => 
-  import('./components/DataCollectionTab.vue')
-)
-const AIGenerationTab = defineAsyncComponent(() => 
-  import('./components/AIGenerationTab.vue')
-)
-const PublishingTab = defineAsyncComponent(() => 
-  import('./components/PublishingTab.vue')
-)
-const FloatingToolbar = defineAsyncComponent(() => 
-  import('./components/FloatingToolbar/index.vue')
-)
+const DataCollectionTab = defineAsyncComponent(
+  () => import("./components/DataCollectionTab.vue"),
+);
+const AIGenerationTab = defineAsyncComponent(
+  () => import("./components/AIGenerationTab.vue"),
+);
+const PublishingTab = defineAsyncComponent(
+  () => import("./components/PublishingTab.vue"),
+);
+const FloatingToolbar = defineAsyncComponent(
+  () => import("./components/FloatingToolbar/index.vue"),
+);
 
-const router = useRouter()
-const route = useRoute()
-const workflowStore = useWorkflowStore()
+const router = useRouter();
+const route = useRoute();
+const workflowStore = useWorkflowStore();
 
 // 使用配置整合 composable
 // configStats 和 configLoading 已移至 FloatingToolbar (Requirements 1.1)
-const {
-  loadAllConfigs,
-  realStats
-} = useConfigIntegration()
+const { loadAllConfigs, realStats } = useConfigIntegration();
 
 // 当前标签页
-const currentTab = computed(() => workflowStore.currentTab)
+const currentTab = computed(() => workflowStore.currentTab);
 
 // 需求 8.4: 高亮的Tab（用于工作流引导）
-const highlightedTab = computed(() => workflowStore.workflowGuide.highlightedTab)
+const highlightedTab = computed(
+  () => workflowStore.workflowGuide.highlightedTab,
+);
 
 // 处理路由查询参数中的 tab 参数（用于从旧路由重定向）
-watch(() => route.query.tab, (tab) => {
-  if (tab && ['collection', 'generation', 'publishing'].includes(tab)) {
-    workflowStore.switchTab(tab)
-    // 清除查询参数，保持 URL 干净
-    router.replace({ path: route.path })
-  }
-}, { immediate: true })
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab && ["collection", "generation", "publishing"].includes(tab)) {
+      if (workflowStore.currentTab !== tab) {
+        workflowStore.switchTab(tab);
+      }
+    } else if (!tab && route.name === "CreationCenter") {
+      // 如果没有 tab 参数，默认选中 collection (或者 store 里的 default)
+      // 但如果我们已经在 store 里有了值，就不用变
+      // 这里是为了处理从 /creation-center 访问的情况，保持默认值
+    }
+  },
+  { immediate: true },
+);
 
 // 标签页配置 - 使用真实数据，没有数据时默认显示 0
 const tabs = computed(() => [
   {
-    key: 'collection',
-    label: '数据采集',
+    key: "collection",
+    label: "数据采集",
     icon: Collection,
-    badge: realStats.value.collected.total ?? 0
+    badge: realStats.value.collected.total ?? 0,
   },
   {
-    key: 'generation',
-    label: 'AI生成',
+    key: "generation",
+    label: "AI生成",
     icon: MagicStick,
-    badge: realStats.value.generated.total ?? 0
+    badge: realStats.value.generated.total ?? 0,
   },
   {
-    key: 'publishing',
-    label: '内容发布',
+    key: "publishing",
+    label: "内容发布",
     icon: Share,
-    badge: realStats.value.published.total ?? 0
-  }
-])
+    badge: realStats.value.published.total ?? 0,
+  },
+]);
 
 // 当前标签页组件
 const currentTabComponent = computed(() => {
   const componentMap = {
     collection: DataCollectionTab,
     generation: AIGenerationTab,
-    publishing: PublishingTab
-  }
-  return componentMap[currentTab.value] || DataCollectionTab
-})
-
-
+    publishing: PublishingTab,
+  };
+  return componentMap[currentTab.value] || DataCollectionTab;
+});
 
 // 页面头部统计 - 使用真实数据，没有数据时默认显示 0
 const headerStats = computed(() => [
   {
     value: realStats.value.collected.total ?? 0,
-    label: '已采集',
+    label: "已采集",
     icon: Collection,
-    type: 'success'
+    type: "success",
   },
   {
     value: realStats.value.generated.total ?? 0,
-    label: '已生成',
+    label: "已生成",
     icon: MagicStick,
-    type: 'primary'
+    type: "primary",
   },
   {
     value: realStats.value.published.total ?? 0,
-    label: '已发布',
+    label: "已发布",
     icon: Share,
-    type: 'warning'
-  }
-])
+    type: "warning",
+  },
+]);
 
 /**
  * 处理标签页切换
@@ -179,73 +196,73 @@ const headerStats = computed(() => [
 const handleTabChange = (tab) => {
   // 如果切换到高亮的Tab，清除高亮状态
   if (tab === workflowStore.workflowGuide.highlightedTab) {
-    workflowStore.hideWorkflowGuide()
+    workflowStore.hideWorkflowGuide();
   }
-  workflowStore.switchTab(tab)
-}
+  workflowStore.switchTab(tab);
+  // 更新 URL 查询参数，保持状态可刷新
+  router.push({ query: { ...route.query, tab: tab } });
+};
 
 /**
  * 处理浮动工具栏操作点击
  */
 const handleToolbarAction = (action) => {
   if (action.handler) {
-    action.handler()
+    action.handler();
   }
-}
+};
 
 /**
  * 处理配置点击 - 跳转到设置页面
  */
 const handleConfigClick = (section) => {
   router.push({
-    path: '/settings',
-    query: { section }
-  })
-}
+    path: "/settings",
+    query: { section },
+  });
+};
 
 /**
  * 处理采集完成
  */
 const handleCollectionComplete = (data) => {
-  workflowStore.refreshPipelineCounts()
-}
+  workflowStore.refreshPipelineCounts();
+};
 
 /**
  * 处理发送到生成
  */
 const handleSendToGeneration = (ids) => {
-  workflowStore.passDataToGeneration(ids)
-  workflowStore.switchTab('generation')
-}
+  workflowStore.passDataToGeneration(ids);
+  workflowStore.switchTab("generation");
+};
 
 /**
  * 处理生成完成
  */
 const handleGenerationComplete = (content) => {
-  workflowStore.refreshPipelineCounts()
-}
+  workflowStore.refreshPipelineCounts();
+};
 
 /**
  * 处理发送到发布
  */
 const handleSendToPublishing = (contentId) => {
-  workflowStore.passContentToPublishing(contentId)
-  workflowStore.switchTab('publishing')
-}
+  workflowStore.passContentToPublishing(contentId);
+  workflowStore.switchTab("publishing");
+};
 
 /**
  * 处理热门话题点击 - 需求 7.3
- * 注意：HotTopicsContent.vue 已经通过 workflowStore.setCollectionKeyword() 
+ * 注意：HotTopicsContent.vue 已经通过 workflowStore.setCollectionKeyword()
  * 完成了关键词填充和标签页切换，这里不需要重复操作
  */
 const handleTopicClick = (topic) => {
   // HotTopicsContent.vue 已经处理了关键词填充、标签页切换和提示消息
-  // 这里只记录日志用于调试
-  console.log('Topic clicked:', topic.title)
-}
+};
 
 // 当前标签页组件引用
-const currentTabRef = ref(null)
+const currentTabRef = ref(null);
 
 /**
  * 键盘快捷键处理 (需求 4.4, 4.5)
@@ -253,43 +270,43 @@ const currentTabRef = ref(null)
 const handleKeydown = (e) => {
   // Ctrl+1/2/3 切换标签页 (需求 4.4)
   if (e.ctrlKey && !e.shiftKey && !e.altKey) {
-    if (e.key === '1') {
-      e.preventDefault()
-      workflowStore.switchTab('collection')
-    } else if (e.key === '2') {
-      e.preventDefault()
-      workflowStore.switchTab('generation')
-    } else if (e.key === '3') {
-      e.preventDefault()
-      workflowStore.switchTab('publishing')
+    if (e.key === "1") {
+      e.preventDefault();
+      workflowStore.switchTab("collection");
+    } else if (e.key === "2") {
+      e.preventDefault();
+      workflowStore.switchTab("generation");
+    } else if (e.key === "3") {
+      e.preventDefault();
+      workflowStore.switchTab("publishing");
     }
   }
-  
+
   // Ctrl+Enter 执行当前标签页的主要操作 (需求 4.5)
-  if (e.ctrlKey && e.key === 'Enter' && !e.shiftKey && !e.altKey) {
-    e.preventDefault()
-    executePrimaryAction()
+  if (e.ctrlKey && e.key === "Enter" && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    executePrimaryAction();
   }
-}
+};
 
 /**
  * 执行当前标签页的主要操作 (需求 4.5)
  */
 const executePrimaryAction = () => {
   // 通过 store 触发主要操作
-  workflowStore.executePrimaryAction(currentTab.value)
-}
+  workflowStore.executePrimaryAction(currentTab.value);
+};
 
 onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
-  workflowStore.refreshPipelineCounts()
+  window.addEventListener("keydown", handleKeydown);
+  workflowStore.refreshPipelineCounts();
   // 加载配置数据
-  loadAllConfigs()
-})
+  loadAllConfigs();
+});
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
-})
+  window.removeEventListener("keydown", handleKeydown);
+});
 </script>
 
 <style lang="scss" scoped>
@@ -324,7 +341,10 @@ onUnmounted(() => {
 .creation-center-container {
   width: 100%;
   max-width: var(--page-container-max-width, none);
-  padding: var(--page-container-padding, var(--page-top-spacing, 4px) var(--page-side-spacing, 8px));
+  padding: var(
+    --page-container-padding,
+    var(--page-top-spacing, 4px) var(--page-side-spacing, 8px)
+  );
   box-sizing: border-box;
 }
 
@@ -343,7 +363,9 @@ onUnmounted(() => {
   padding: 16px;
   min-height: 400px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
   position: relative;
   overflow: visible;
   /* 移除固定的 margin-right，由侧边栏动态控制 */
@@ -360,11 +382,15 @@ html.dark .tab-content,
 
 /* 标签页切换动画 - 需求 1.2 带过渡效果 */
 .tab-fade-enter-active {
-  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.25s ease-out;
 }
 
 .tab-fade-leave-active {
-  transition: opacity 0.2s ease-in, transform 0.2s ease-in;
+  transition:
+    opacity 0.2s ease-in,
+    transform 0.2s ease-in;
 }
 
 .tab-fade-enter-from {

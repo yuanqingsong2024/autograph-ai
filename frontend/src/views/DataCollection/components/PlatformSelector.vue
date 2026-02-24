@@ -19,32 +19,66 @@
         :disabled="platform.disabled"
       >
         <span class="platform-option-simple">
-          <span class="platform-logo" :style="{ backgroundColor: getPlatformBgColor(platform.value) }">
-            <span class="platform-logo-text" :style="{ color: getPlatformColor(platform.value) }">{{ getPlatformInitial(platform.value) }}</span>
+          <span
+            class="platform-logo"
+            :style="{ backgroundColor: getPlatformBgColor(platform.value) }"
+          >
+            <span
+              class="platform-logo-text"
+              :style="{ color: getPlatformColor(platform.value) }"
+              >{{ getPlatformInitial(platform.value) }}</span
+            >
           </span>
           <span class="platform-label">{{ platform.label }}</span>
           <span v-if="platform.supportsApi" class="method-tag api">API</span>
-          <span v-if="platform.supportsCrawler" class="method-tag crawler">爬虫</span>
+          <span v-if="platform.supportsCrawler" class="method-tag crawler"
+            >爬虫</span
+          >
           <span v-if="platform.supportsAi" class="method-tag ai">AI</span>
-          <el-tag v-if="platform.badge" size="small" :type="platform.badgeType || 'info'" class="platform-badge">{{ platform.badge }}</el-tag>
-          <el-icon v-if="isSelected(platform.value)" class="selected-check-icon"><Check /></el-icon>
+          <el-tag
+            v-if="platform.badge"
+            size="small"
+            :type="platform.badgeType || 'info'"
+            class="platform-badge"
+            >{{ platform.badge }}</el-tag
+          >
+          <el-icon v-if="isSelected(platform.value)" class="selected-check-icon"
+            ><Check
+          /></el-icon>
         </span>
       </el-option>
     </el-select>
-    
+
     <!-- 已选数量显示 - 仅在 showQuickActions 为 true 时显示 -->
     <div v-if="showQuickActions" class="selection-info">
-      <div class="selection-count" :class="{ 'has-selection': selectedCount > 0 }">
+      <div
+        class="selection-count"
+        :class="{ 'has-selection': selectedCount > 0 }"
+      >
         <el-icon><Check /></el-icon>
-        <span>已选择 <strong>{{ selectedCount }}</strong> 个平台</span>
+        <span
+          >已选择 <strong>{{ selectedCount }}</strong> 个平台</span
+        >
       </div>
       <div class="quick-actions">
-        <el-link type="primary" :underline="false" :disabled="selectedCount === availableCount" @click="onSelectAll">全选</el-link>
+        <el-link
+          type="primary"
+          :underline="false"
+          :disabled="selectedCount === availableCount"
+          @click="onSelectAll"
+          >全选</el-link
+        >
         <el-divider direction="vertical" />
-        <el-link type="danger" :underline="false" :disabled="selectedCount === 0" @click="onClearAll">清空</el-link>
+        <el-link
+          type="danger"
+          :underline="false"
+          :disabled="selectedCount === 0"
+          @click="onClearAll"
+          >清空</el-link
+        >
       </div>
     </div>
-    
+
     <!-- 已选平台标签 -->
     <div v-if="showSelectedTags && selectedCount > 0" class="selected-tags">
       <el-tag
@@ -60,7 +94,7 @@
         {{ platform.label }}
       </el-tag>
     </div>
-    
+
     <!-- 兼容性警告 - 需求 4.4 -->
     <div v-if="compatibilityWarning" class="compatibility-warning">
       <el-alert
@@ -72,14 +106,25 @@
         <template #default>
           <div class="warning-content">
             <p>{{ compatibilityWarning.message }}</p>
-            <div v-if="compatibilityWarning.suggestions && compatibilityWarning.suggestions.length > 0" class="suggestions">
+            <div
+              v-if="
+                compatibilityWarning.suggestions &&
+                compatibilityWarning.suggestions.length > 0
+              "
+              class="suggestions"
+            >
               <span class="suggestion-label">建议：</span>
-              <span 
-                v-for="(suggestion, index) in compatibilityWarning.suggestions" 
+              <span
+                v-for="(suggestion, index) in compatibilityWarning.suggestions"
                 :key="index"
                 class="suggestion-item"
               >
-                {{ suggestion }}{{ index < compatibilityWarning.suggestions.length - 1 ? '、' : '' }}
+                {{ suggestion
+                }}{{
+                  index < compatibilityWarning.suggestions.length - 1
+                    ? "、"
+                    : ""
+                }}
               </span>
             </div>
           </div>
@@ -92,7 +137,7 @@
 <script setup>
 /**
  * PlatformSelector - 平台选择器组件
- * 
+ *
  * 优化功能：
  * - 增加已选数量显示
  * - 优化多选界面样式
@@ -174,7 +219,7 @@ const props = defineProps({
   /** 当前选择的采集方式（用于兼容性检查）- 需求 4.4 */
   selectedMethod: {
     type: String,
-    default: 'auto',
+    default: "auto",
   },
 });
 
@@ -196,8 +241,9 @@ const selectedCount = computed(() => (props.modelValue || []).length);
 /**
  * 可用平台数量
  */
-const availableCount = computed(() => 
-  props.platforms.filter((p) => !p.disabled && p.available !== false).length
+const availableCount = computed(
+  () =>
+    props.platforms.filter((p) => !p.disabled && p.available !== false).length,
 );
 
 /**
@@ -215,58 +261,68 @@ const selectedPlatformObjects = computed(() => {
  * 检查选中的平台与采集方式是否兼容
  */
 const compatibilityWarning = computed(() => {
-  if (props.selectedMethod === 'auto' || !props.modelValue.length) {
+  if (props.selectedMethod === "auto" || !props.modelValue.length) {
     return null;
   }
-  
+
   const incompatiblePlatforms = [];
   const suggestions = [];
-  
+
   for (const platform of selectedPlatformObjects.value) {
     let isCompatible = true;
-    
+
     switch (props.selectedMethod) {
-      case 'api':
+      case "api":
         isCompatible = platform.supportsApi !== false;
         break;
-      case 'crawler':
+      case "crawler":
         isCompatible = platform.supportsCrawler !== false;
         break;
-      case 'ai':
+      case "ai":
         isCompatible = platform.supportsAi !== false;
         break;
     }
-    
+
     if (!isCompatible) {
       incompatiblePlatforms.push(platform);
-      
+
       // 生成建议
       const platformSuggestions = [];
-      if (platform.supportsApi) platformSuggestions.push('API采集');
-      if (platform.supportsCrawler) platformSuggestions.push('爬虫采集');
-      if (platform.supportsAi) platformSuggestions.push('AI智能采集');
-      
-      if (platformSuggestions.length > 0 && !suggestions.includes(`${platform.label}可使用${platformSuggestions.join('或')}`)) {
-        suggestions.push(`${platform.label}可使用${platformSuggestions.join('或')}`);
+      if (platform.supportsApi) platformSuggestions.push("API采集");
+      if (platform.supportsCrawler) platformSuggestions.push("爬虫采集");
+      if (platform.supportsAi) platformSuggestions.push("AI智能采集");
+
+      if (
+        platformSuggestions.length > 0 &&
+        !suggestions.includes(
+          `${platform.label}可使用${platformSuggestions.join("或")}`,
+        )
+      ) {
+        suggestions.push(
+          `${platform.label}可使用${platformSuggestions.join("或")}`,
+        );
       }
     }
   }
-  
+
   if (incompatiblePlatforms.length === 0) {
     return null;
   }
-  
+
   const methodNames = {
-    api: 'API采集',
-    crawler: '爬虫采集',
-    ai: 'AI智能采集'
+    api: "API采集",
+    crawler: "爬虫采集",
+    ai: "AI智能采集",
   };
-  
+
   return {
-    title: '采集方式兼容性警告',
-    message: `以下平台不支持${methodNames[props.selectedMethod] || props.selectedMethod}：${incompatiblePlatforms.map(p => p.label).join('、')}`,
-    suggestions: suggestions.length > 0 ? suggestions : ['切换到"自动选择"模式以获得最佳兼容性'],
-    incompatiblePlatforms: incompatiblePlatforms.map(p => p.value)
+    title: "采集方式兼容性警告",
+    message: `以下平台不支持${methodNames[props.selectedMethod] || props.selectedMethod}：${incompatiblePlatforms.map((p) => p.label).join("、")}`,
+    suggestions:
+      suggestions.length > 0
+        ? suggestions
+        : ['切换到"自动选择"模式以获得最佳兼容性'],
+    incompatiblePlatforms: incompatiblePlatforms.map((p) => p.value),
   };
 });
 
@@ -345,17 +401,17 @@ const getPlatformTagType = (platform) => {
  */
 const getPlatformBgColor = (platformValue) => {
   const bgMap = {
-    weibo: '#fff3e6',
-    zhihu: '#e6f4ff',
-    baidu: '#e8e9ff',
-    '36kr': '#e6f0ff',
-    huxiu: '#fff2e6',
-    sspai: '#ffe6e6',
-    ithome: '#ffe6e6',
-    wallstreetcn: '#e6f0ff',
-    cls: '#ffe6e8',
+    weibo: "#fff3e6",
+    zhihu: "#e6f4ff",
+    baidu: "#e8e9ff",
+    "36kr": "#e6f0ff",
+    huxiu: "#fff2e6",
+    sspai: "#ffe6e6",
+    ithome: "#ffe6e6",
+    wallstreetcn: "#e6f0ff",
+    cls: "#ffe6e8",
   };
-  return bgMap[platformValue] || '#f5f5f5';
+  return bgMap[platformValue] || "#f5f5f5";
 };
 
 /**
@@ -365,17 +421,17 @@ const getPlatformBgColor = (platformValue) => {
  */
 const getPlatformColor = (platformValue) => {
   const colorMap = {
-    weibo: '#ff6b00',
-    zhihu: '#0066ff',
-    baidu: '#2932e1',
-    '36kr': '#0078ff',
-    huxiu: '#ff6600',
-    sspai: '#da282a',
-    ithome: '#d32f2f',
-    wallstreetcn: '#1a73e8',
-    cls: '#c41230',
+    weibo: "#ff6b00",
+    zhihu: "#0066ff",
+    baidu: "#2932e1",
+    "36kr": "#0078ff",
+    huxiu: "#ff6600",
+    sspai: "#da282a",
+    ithome: "#d32f2f",
+    wallstreetcn: "#1a73e8",
+    cls: "#c41230",
   };
-  return colorMap[platformValue] || '#667eea';
+  return colorMap[platformValue] || "#667eea";
 };
 
 /**
@@ -388,7 +444,7 @@ const getPlatformEmoji = (platformValue) => {
     weibo: "🔥",
     zhihu: "💡",
     baidu: "🔍",
-    '36kr': "📱",
+    "36kr": "📱",
     huxiu: "🐯",
     sspai: "📲",
     ithome: "💻",
@@ -408,7 +464,7 @@ const getPlatformInitial = (platformValue) => {
     weibo: "微",
     zhihu: "知",
     baidu: "百",
-    '36kr': "36",
+    "36kr": "36",
     huxiu: "虎",
     sspai: "少",
     ithome: "IT",
@@ -427,7 +483,6 @@ defineExpose({
   compatibilityWarning,
 });
 </script>
-
 
 <style scoped>
 .platform-selector-wrapper {
@@ -476,8 +531,6 @@ defineExpose({
 .status-icon.available {
   color: var(--el-color-success);
 }
-
-
 
 .platform-badge {
   margin-left: 4px;
@@ -570,8 +623,6 @@ defineExpose({
 .quick-actions .el-divider {
   margin: 0 4px;
 }
-
-
 
 /* 已选标签区域 */
 .selected-tags {
@@ -749,11 +800,15 @@ defineExpose({
   border-left: 3px solid var(--el-color-primary);
 }
 
-.platform-selector-popper .el-select-dropdown__item.is-selected .platform-option-simple {
+.platform-selector-popper
+  .el-select-dropdown__item.is-selected
+  .platform-option-simple {
   font-weight: 600;
 }
 
-.platform-selector-popper .el-select-dropdown__item.is-selected .platform-label {
+.platform-selector-popper
+  .el-select-dropdown__item.is-selected
+  .platform-label {
   color: var(--el-color-primary) !important;
   font-weight: 600;
 }

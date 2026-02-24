@@ -8,17 +8,21 @@
       <template #header>
         <div class="card-header-enhanced">
           <div class="header-left">
-            <div 
-              class="header-icon" 
-              :class="{ 
-                'animated': progress.status === 'active',
-                'success': progress.status === 'success',
-                'error': progress.status === 'exception'
+            <div
+              class="header-icon"
+              :class="{
+                animated: progress.status === 'active',
+                success: progress.status === 'success',
+                error: progress.status === 'exception',
               }"
             >
               <el-icon v-if="progress.status === 'active'"><Loading /></el-icon>
-              <el-icon v-else-if="progress.status === 'success'"><SuccessFilled /></el-icon>
-              <el-icon v-else-if="progress.status === 'exception'"><CircleCloseFilled /></el-icon>
+              <el-icon v-else-if="progress.status === 'success'"
+                ><SuccessFilled
+              /></el-icon>
+              <el-icon v-else-if="progress.status === 'exception'"
+                ><CircleCloseFilled
+              /></el-icon>
             </div>
             <div class="header-info">
               <h3 class="header-title">{{ statusTitle }}</h3>
@@ -27,16 +31,22 @@
           </div>
           <div class="header-right">
             <!-- 采集方式标签 - 需求 6.1 -->
-            <el-tag 
-              v-if="methodUsed && methodUsed.primary" 
+            <el-tag
+              v-if="methodUsed && methodUsed.primary"
               :type="getMethodTagType(methodUsed.primary)"
               size="small"
               class="method-tag"
             >
-              <el-icon><component :is="getMethodIcon(methodUsed.primary)" /></el-icon>
+              <el-icon
+                ><component :is="getMethodIcon(methodUsed.primary)"
+              /></el-icon>
               {{ getMethodLabel(methodUsed.primary) }}
             </el-tag>
-            <el-tag v-if="duration && progress.status === 'success'" type="success" size="small">
+            <el-tag
+              v-if="duration && progress.status === 'success'"
+              type="success"
+              size="small"
+            >
               <el-icon><Timer /></el-icon>
               {{ formatDuration(duration) }}
             </el-tag>
@@ -46,7 +56,10 @@
 
       <div class="progress-content-enhanced">
         <!-- 需求 6.1: 实时采集进度显示 - 已采集数量/目标数量 -->
-        <div class="realtime-progress-display" v-if="progress.status === 'active'">
+        <div
+          v-if="progress.status === 'active'"
+          class="realtime-progress-display"
+        >
           <div class="progress-counter">
             <span class="counter-current">{{ animatedCurrent }}</span>
             <span class="counter-separator">/</span>
@@ -64,7 +77,7 @@
           class="main-progress"
           :class="{ 'progress-success': progress.status === 'success' }"
         />
-        
+
         <!-- 进度信息 -->
         <div class="progress-info-enhanced">
           <div class="progress-stat">
@@ -82,7 +95,9 @@
           <div v-if="methodUsed && methodUsed.primary" class="progress-stat">
             <span class="stat-label">采集方式</span>
             <span class="stat-value method-value">
-              <el-icon><component :is="getMethodIcon(methodUsed.primary)" /></el-icon>
+              <el-icon
+                ><component :is="getMethodIcon(methodUsed.primary)"
+              /></el-icon>
               {{ getMethodLabel(methodUsed.primary) }}
             </span>
           </div>
@@ -99,30 +114,50 @@
         <div v-if="platformProgress.length > 1" class="multi-platform-progress">
           <div class="platform-progress-header">
             <h4>各平台进度</h4>
-            <span class="platform-count">{{ completedPlatforms }} / {{ platformProgress.length }} 完成</span>
+            <span class="platform-count"
+              >{{ completedPlatforms }} /
+              {{ platformProgress.length }} 完成</span
+            >
           </div>
-          <transition-group name="platform-list" tag="div" class="platform-list">
+          <transition-group
+            name="platform-list"
+            tag="div"
+            class="platform-list"
+          >
             <div
               v-for="platform in platformProgress"
               :key="platform.name"
               class="platform-item"
-              :class="{ 
-                'active': platform.status === 'active',
-                'completed': platform.status === 'success',
-                'failed': platform.status === 'exception'
+              :class="{
+                active: platform.status === 'active',
+                completed: platform.status === 'success',
+                failed: platform.status === 'exception',
               }"
               :style="getPlatformItemStyle(platform)"
             >
               <div class="platform-info">
-                <div class="platform-icon" :style="{ background: platform.color }">
+                <div
+                  class="platform-icon"
+                  :style="{ background: platform.color }"
+                >
                   <span>{{ platform.icon }}</span>
                 </div>
                 <div class="platform-details">
                   <span class="platform-name">{{ platform.label }}</span>
-                  <span class="platform-status" :style="{ color: platform.status === 'active' ? platform.color : undefined }">
+                  <span
+                    class="platform-status"
+                    :style="{
+                      color:
+                        platform.status === 'active'
+                          ? platform.color
+                          : undefined,
+                    }"
+                  >
                     <template v-if="platform.status === 'active'">
                       <el-icon class="is-loading"><Loading /></el-icon>
-                      采集中 ({{ platform.collected || 0 }}/{{ Math.ceil(progress.total / platformProgress.length) }})
+                      采集中 ({{ platform.collected || 0 }}/{{
+                        Math.ceil(progress.total / platformProgress.length)
+                      }})
                     </template>
                     <template v-else-if="platform.status === 'success'">
                       <el-icon><SuccessFilled /></el-icon>
@@ -139,7 +174,10 @@
                   </span>
                 </div>
               </div>
-              <div class="platform-progress-bar" :style="getPlatformProgressStyle(platform)">
+              <div
+                class="platform-progress-bar"
+                :style="getPlatformProgressStyle(platform)"
+              >
                 <el-progress
                   :percentage="platform.percentage"
                   :status="getProgressStatus(platform.status)"
@@ -156,29 +194,35 @@
         <div v-if="hasMethodProgress" class="method-progress-section">
           <div class="method-progress-header">
             <h4>各采集方式进度</h4>
-            <span class="method-count">{{ completedMethods }} / {{ totalMethods }} 完成</span>
+            <span class="method-count"
+              >{{ completedMethods }} / {{ totalMethods }} 完成</span
+            >
           </div>
           <div class="method-progress-list">
             <div
               v-for="method in methodProgressList"
               :key="method.type"
               class="method-progress-item"
-              :class="{ 
-                'active': method.status === 'active',
-                'completed': method.status === 'success',
-                'failed': method.status === 'exception'
+              :class="{
+                active: method.status === 'active',
+                completed: method.status === 'success',
+                failed: method.status === 'exception',
               }"
             >
               <div class="method-info">
                 <div class="method-icon" :class="method.type">
-                  <el-icon><component :is="getMethodIcon(method.type)" /></el-icon>
+                  <el-icon
+                    ><component :is="getMethodIcon(method.type)"
+                  /></el-icon>
                 </div>
                 <div class="method-details">
-                  <span class="method-name">{{ getMethodLabel(method.type) }}</span>
+                  <span class="method-name">{{
+                    getMethodLabel(method.type)
+                  }}</span>
                   <span class="method-status">
                     <template v-if="method.status === 'active'">
                       <el-icon class="is-loading"><Loading /></el-icon>
-                      采集中 ({{ method.platforms?.join(', ') || '' }})
+                      采集中 ({{ method.platforms?.join(", ") || "" }})
                     </template>
                     <template v-else-if="method.status === 'success'">
                       <el-icon><SuccessFilled /></el-icon>
@@ -188,9 +232,7 @@
                       <el-icon><CircleCloseFilled /></el-icon>
                       失败
                     </template>
-                    <template v-else>
-                      等待中
-                    </template>
+                    <template v-else> 等待中 </template>
                   </span>
                 </div>
               </div>
@@ -208,7 +250,10 @@
 
         <!-- 错误信息和重试/备用方式切换 - 需求 6.3 -->
         <!-- 需求 6.4: 错误信息和重试/备用方式切换 -->
-        <div v-if="progress.status === 'exception' && errorMessage" class="error-section">
+        <div
+          v-if="progress.status === 'exception' && errorMessage"
+          class="error-section"
+        >
           <el-alert
             :title="errorMessage"
             type="error"
@@ -220,29 +265,35 @@
                 <p v-if="failureReason" class="failure-reason">
                   <strong>失败原因：</strong>{{ failureReason }}
                 </p>
-                
+
                 <!-- 需求 6.4: 显示各平台失败详情 -->
-                <div v-if="failedPlatformsList.length > 0" class="failed-platforms-section">
+                <div
+                  v-if="failedPlatformsList.length > 0"
+                  class="failed-platforms-section"
+                >
                   <div class="failed-platforms-header">
                     <el-icon><Warning /></el-icon>
                     <span>以下平台采集失败：</span>
                   </div>
                   <div class="failed-platforms-list">
-                    <div 
-                      v-for="platform in failedPlatformsList" 
+                    <div
+                      v-for="platform in failedPlatformsList"
                       :key="platform.name"
                       class="failed-platform-item"
                     >
-                      <div class="platform-icon-small" :style="{ background: platform.color }">
+                      <div
+                        class="platform-icon-small"
+                        :style="{ background: platform.color }"
+                      >
                         <span>{{ platform.icon }}</span>
                       </div>
                       <span class="platform-name">{{ platform.label }}</span>
-                      <el-button 
-                        type="primary" 
-                        size="small" 
+                      <el-button
+                        type="primary"
+                        size="small"
                         link
-                        @click="handleRetryPlatform(platform.name)"
                         :loading="retryingPlatform === platform.name"
+                        @click="handleRetryPlatform(platform.name)"
                       >
                         <el-icon><RefreshRight /></el-icon>
                         重试
@@ -250,32 +301,29 @@
                     </div>
                   </div>
                 </div>
-                
+
                 <div class="error-actions">
-                  <el-button 
-                    type="primary" 
-                    size="small" 
-                    @click="handleRetry"
+                  <el-button
+                    type="primary"
+                    size="small"
                     :loading="retrying"
+                    @click="handleRetry"
                   >
                     <el-icon><RefreshRight /></el-icon>
                     重试全部
                   </el-button>
                   <!-- 备用方式切换按钮 - 需求 6.3 -->
-                  <el-button 
+                  <el-button
                     v-if="hasFallbackMethod"
-                    type="warning" 
-                    size="small" 
-                    @click="handleSwitchToFallback"
+                    type="warning"
+                    size="small"
                     :loading="switchingMethod"
+                    @click="handleSwitchToFallback"
                   >
                     <el-icon><Switch /></el-icon>
                     切换到{{ getFallbackMethodLabel() }}
                   </el-button>
-                  <el-button 
-                    size="small" 
-                    @click="handleCancel"
-                  >
+                  <el-button size="small" @click="handleCancel">
                     取消
                   </el-button>
                 </div>
@@ -283,9 +331,12 @@
             </template>
           </el-alert>
         </div>
-        
+
         <!-- 需求 6.4: 部分平台失败时的警告提示（在成功状态下显示） -->
-        <div v-if="progress.status === 'success' && failedPlatformsList.length > 0" class="partial-failure-section">
+        <div
+          v-if="progress.status === 'success' && failedPlatformsList.length > 0"
+          class="partial-failure-section"
+        >
           <el-alert
             title="部分平台采集失败"
             type="warning"
@@ -295,24 +346,29 @@
             <template #default>
               <div class="partial-failure-details">
                 <p class="partial-failure-message">
-                  以下 {{ failedPlatformsList.length }} 个平台采集失败，您可以选择重试：
+                  以下
+                  {{ failedPlatformsList.length }}
+                  个平台采集失败，您可以选择重试：
                 </p>
                 <div class="failed-platforms-list compact">
-                  <div 
-                    v-for="platform in failedPlatformsList" 
+                  <div
+                    v-for="platform in failedPlatformsList"
                     :key="platform.name"
                     class="failed-platform-item"
                   >
-                    <div class="platform-icon-small" :style="{ background: platform.color }">
+                    <div
+                      class="platform-icon-small"
+                      :style="{ background: platform.color }"
+                    >
                       <span>{{ platform.icon }}</span>
                     </div>
                     <span class="platform-name">{{ platform.label }}</span>
-                    <el-button 
-                      type="warning" 
-                      size="small" 
+                    <el-button
+                      type="warning"
+                      size="small"
                       link
-                      @click="handleRetryPlatform(platform.name)"
                       :loading="retryingPlatform === platform.name"
+                      @click="handleRetryPlatform(platform.name)"
                     >
                       <el-icon><RefreshRight /></el-icon>
                       重试
@@ -320,11 +376,11 @@
                   </div>
                 </div>
                 <div class="partial-failure-actions">
-                  <el-button 
-                    type="warning" 
-                    size="small" 
-                    @click="handleRetryFailed"
+                  <el-button
+                    type="warning"
+                    size="small"
                     :loading="retrying"
+                    @click="handleRetryFailed"
                   >
                     <el-icon><RefreshRight /></el-icon>
                     重试失败的平台
@@ -353,7 +409,9 @@
                         <el-icon><Document /></el-icon>
                       </div>
                       <div class="stat-content">
-                        <span class="stat-number">{{ collectionStats.total }}</span>
+                        <span class="stat-number">{{
+                          collectionStats.total
+                        }}</span>
                         <span class="stat-label">总采集数</span>
                       </div>
                     </div>
@@ -362,16 +420,23 @@
                         <el-icon><SuccessFilled /></el-icon>
                       </div>
                       <div class="stat-content">
-                        <span class="stat-number">{{ collectionStats.success }}</span>
+                        <span class="stat-number">{{
+                          collectionStats.success
+                        }}</span>
                         <span class="stat-label">成功</span>
                       </div>
                     </div>
-                    <div class="stat-card failed" v-if="collectionStats.failed > 0">
+                    <div
+                      v-if="collectionStats.failed > 0"
+                      class="stat-card failed"
+                    >
                       <div class="stat-icon">
                         <el-icon><CircleCloseFilled /></el-icon>
                       </div>
                       <div class="stat-content">
-                        <span class="stat-number">{{ collectionStats.failed }}</span>
+                        <span class="stat-number">{{
+                          collectionStats.failed
+                        }}</span>
                         <span class="stat-label">失败</span>
                       </div>
                     </div>
@@ -380,7 +445,9 @@
                         <el-icon><Timer /></el-icon>
                       </div>
                       <div class="stat-content">
-                        <span class="stat-number">{{ formatDuration(duration) }}</span>
+                        <span class="stat-number">{{
+                          formatDuration(duration)
+                        }}</span>
                         <span class="stat-label">耗时</span>
                       </div>
                     </div>
@@ -392,44 +459,66 @@
                   <div class="summary-item">
                     <span class="summary-label">采集方式</span>
                     <span class="summary-value">
-                      <el-icon><component :is="getMethodIcon(methodUsed?.primary || 'auto')" /></el-icon>
-                      {{ getMethodLabel(methodUsed?.primary || 'auto') }}
+                      <el-icon
+                        ><component
+                          :is="getMethodIcon(methodUsed?.primary || 'auto')"
+                      /></el-icon>
+                      {{ getMethodLabel(methodUsed?.primary || "auto") }}
                     </span>
                   </div>
                   <div class="summary-item">
                     <span class="summary-label">采集数量</span>
                     <span class="summary-value">{{ progress.current }} 条</span>
                   </div>
-                  <div v-if="actualCost !== null && actualCost !== undefined" class="summary-item">
+                  <div
+                    v-if="actualCost !== null && actualCost !== undefined"
+                    class="summary-item"
+                  >
                     <span class="summary-label">实际成本</span>
-                    <span class="summary-value" :class="{ 'free': actualCost === 0 }">
-                      {{ actualCost === 0 ? '免费' : `¥${actualCost.toFixed(2)}` }}
+                    <span
+                      class="summary-value"
+                      :class="{ free: actualCost === 0 }"
+                    >
+                      {{
+                        actualCost === 0 ? "免费" : `¥${actualCost.toFixed(2)}`
+                      }}
                     </span>
                   </div>
                   <div class="summary-item">
                     <span class="summary-label">完成时间</span>
-                    <span class="summary-value">{{ formatTime(completedAt) }}</span>
+                    <span class="summary-value">{{
+                      formatTime(completedAt)
+                    }}</span>
                   </div>
                 </div>
                 <!-- 各平台使用的采集方式明细 -->
-                <div v-if="methodUsed?.perPlatform && Object.keys(methodUsed.perPlatform).length > 0" class="platform-method-details">
+                <div
+                  v-if="
+                    methodUsed?.perPlatform &&
+                    Object.keys(methodUsed.perPlatform).length > 0
+                  "
+                  class="platform-method-details"
+                >
                   <div class="details-header">各平台采集方式</div>
                   <div class="platform-method-list">
-                    <el-tag 
-                      v-for="(method, platform) in methodUsed.perPlatform" 
+                    <el-tag
+                      v-for="(method, platform) in methodUsed.perPlatform"
                       :key="platform"
                       size="small"
                       :type="getMethodTagType(method)"
                       class="platform-method-tag"
                     >
-                      {{ getPlatformLabel(platform) }}: {{ getMethodLabel(method) }}
+                      {{ getPlatformLabel(platform) }}:
+                      {{ getMethodLabel(method) }}
                     </el-tag>
                   </div>
                 </div>
                 <!-- 方式切换提示 -->
                 <div v-if="methodUsed?.fallbackUsed" class="fallback-notice">
                   <el-icon><Warning /></el-icon>
-                  <span>采集过程中发生了方式切换，部分数据使用了备用采集方式</span>
+                  <span
+                    >采集过程中发生了方式切换，部分数据使用了备用采集方式</span
+                  >
                 </div>
               </div>
             </template>
@@ -459,18 +548,18 @@
                 </div>
                 <!-- 需求 6.5: 空结果操作按钮 -->
                 <div class="no-results-actions">
-                  <el-button 
-                    type="primary" 
-                    size="small" 
-                    @click="handleRetry"
+                  <el-button
+                    type="primary"
+                    size="small"
                     :loading="retrying"
+                    @click="handleRetry"
                   >
                     <el-icon><RefreshRight /></el-icon>
                     重新采集
                   </el-button>
-                  <el-button 
-                    type="warning" 
-                    size="small" 
+                  <el-button
+                    type="warning"
+                    size="small"
                     @click="handleViewTrending"
                   >
                     <el-icon><TrendCharts /></el-icon>
@@ -480,7 +569,7 @@
               </div>
             </template>
           </el-alert>
-          
+
           <!-- 需求 6.5: 采集结果为空时的友好提示（非关键词搜索） -->
           <el-alert
             v-if="showEmptyResultsPrompt"
@@ -501,19 +590,16 @@
                   <li>平台接口限制</li>
                 </ul>
                 <div class="empty-results-actions">
-                  <el-button 
-                    type="primary" 
-                    size="small" 
-                    @click="handleRetry"
+                  <el-button
+                    type="primary"
+                    size="small"
                     :loading="retrying"
+                    @click="handleRetry"
                   >
                     <el-icon><RefreshRight /></el-icon>
                     重新采集
                   </el-button>
-                  <el-button 
-                    size="small" 
-                    @click="handleChangePlatform"
-                  >
+                  <el-button size="small" @click="handleChangePlatform">
                     <el-icon><Switch /></el-icon>
                     更换平台
                   </el-button>
@@ -552,7 +638,7 @@
 <script setup>
 /**
  * CollectionProgress - 数据采集进度显示组件
- * 
+ *
  * 增强功能:
  * - 实时进度更新
  * - 平滑动画效果
@@ -585,9 +671,9 @@
  */
 
 import { ref, computed, watch } from "vue";
-import { 
-  Loading, 
-  SuccessFilled, 
+import {
+  Loading,
+  SuccessFilled,
   CircleCloseFilled,
   Timer,
   RefreshRight,
@@ -599,7 +685,7 @@ import {
   Operation,
   Clock,
   Document,
-  TrendCharts
+  TrendCharts,
 } from "@element-plus/icons-vue";
 
 /**
@@ -653,7 +739,7 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
-  /** 
+  /**
    * 使用的采集方式信息 - 需求 6.1, 6.4
    * @type {{ primary: string, fallbackUsed: boolean, perPlatform: Object }}
    */
@@ -676,7 +762,7 @@ const props = defineProps({
     type: String,
     default: null,
   },
-  /** 
+  /**
    * 各采集方式的进度数据 - 需求 6.2
    * @type {Array<{ type: string, status: string, percentage: number, collected: number, platforms: string[] }>}
    */
@@ -693,7 +779,7 @@ const props = defineProps({
     default: () => ({
       searchKeywords: [],
       isKeywordSearch: false,
-      noResultsMessage: '',
+      noResultsMessage: "",
       resultCount: 0,
       hasResults: true,
     }),
@@ -703,22 +789,30 @@ const props = defineProps({
 /**
  * Emits定义
  */
-const emit = defineEmits(['retry', 'cancel', 'switch-method', 'retry-platform', 'retry-failed', 'view-trending', 'change-platform']);
+const emit = defineEmits([
+  "retry",
+  "cancel",
+  "switch-method",
+  "retry-platform",
+  "retry-failed",
+  "view-trending",
+  "change-platform",
+]);
 
 /**
  * 状态
  */
 const animatedPercentage = ref(0);
-const animatedCurrent = ref(0);  // 需求 6.1: 动画化的当前采集数量
+const animatedCurrent = ref(0); // 需求 6.1: 动画化的当前采集数量
 const retrying = ref(false);
 const switchingMethod = ref(false);
-const retryingPlatform = ref(null);  // 需求 6.4: 正在重试的单个平台
+const retryingPlatform = ref(null); // 需求 6.4: 正在重试的单个平台
 
 /**
  * 计算属性 - 已完成平台数
  */
 const completedPlatforms = computed(() => {
-  return props.platformProgress.filter(p => p.status === 'success').length;
+  return props.platformProgress.filter((p) => p.status === "success").length;
 });
 
 /**
@@ -727,23 +821,27 @@ const completedPlatforms = computed(() => {
  */
 const collectionStats = computed(() => {
   const total = props.progress.current || 0;
-  const failedPlatforms = props.platformProgress.filter(p => p.status === 'exception').length;
-  const successPlatforms = props.platformProgress.filter(p => p.status === 'success').length;
-  
+  const failedPlatforms = props.platformProgress.filter(
+    (p) => p.status === "exception",
+  ).length;
+  const successPlatforms = props.platformProgress.filter(
+    (p) => p.status === "success",
+  ).length;
+
   // 计算失败的采集数量（基于失败平台的比例估算）
   const totalPlatforms = props.platformProgress.length || 1;
   const failedRatio = failedPlatforms / totalPlatforms;
   const estimatedFailed = Math.round(props.progress.total * failedRatio);
-  
+
   return {
     total: total,
-    success: total,  // 成功采集的数量就是当前采集到的数量
+    success: total, // 成功采集的数量就是当前采集到的数量
     failed: estimatedFailed,
     platforms: {
       total: totalPlatforms,
       success: successPlatforms,
-      failed: failedPlatforms
-    }
+      failed: failedPlatforms,
+    },
   };
 });
 
@@ -752,14 +850,14 @@ const collectionStats = computed(() => {
  */
 const statusTitle = computed(() => {
   switch (props.progress.status) {
-    case 'active':
-      return '采集进度';
-    case 'success':
-      return '采集完成';
-    case 'exception':
-      return '采集失败';
+    case "active":
+      return "采集进度";
+    case "success":
+      return "采集完成";
+    case "exception":
+      return "采集失败";
     default:
-      return '采集进度';
+      return "采集进度";
   }
 });
 
@@ -767,15 +865,17 @@ const statusTitle = computed(() => {
  * 计算属性 - 状态副标题（增强版，包含采集方式信息）
  */
 const statusSubtitle = computed(() => {
-  const methodLabel = props.methodUsed?.primary ? getMethodLabel(props.methodUsed.primary) : '';
-  const methodSuffix = methodLabel ? ` (${methodLabel})` : '';
-  
+  const methodLabel = props.methodUsed?.primary
+    ? getMethodLabel(props.methodUsed.primary)
+    : "";
+  const methodSuffix = methodLabel ? ` (${methodLabel})` : "";
+
   switch (props.progress.status) {
-    case 'active':
+    case "active":
       return `正在从 ${props.platformLabel} 采集数据${methodSuffix}`;
-    case 'success':
+    case "success":
       return `成功从 ${props.platformLabel} 采集 ${props.progress.current} 条数据${methodSuffix}`;
-    case 'exception':
+    case "exception":
       return `从 ${props.platformLabel} 采集数据时出错${methodSuffix}`;
     default:
       return `正在从 ${props.platformLabel} 采集数据${methodSuffix}`;
@@ -800,7 +900,7 @@ const methodProgressList = computed(() => {
  * 计算属性 - 已完成的采集方式数量
  */
 const completedMethods = computed(() => {
-  return methodProgressList.value.filter(m => m.status === 'success').length;
+  return methodProgressList.value.filter((m) => m.status === "success").length;
 });
 
 /**
@@ -821,7 +921,7 @@ const hasFallbackMethod = computed(() => {
  * 需求 6.4: 计算属性 - 失败的平台列表
  */
 const failedPlatformsList = computed(() => {
-  return props.platformProgress.filter(p => p.status === 'exception');
+  return props.platformProgress.filter((p) => p.status === "exception");
 });
 
 /**
@@ -831,7 +931,7 @@ const failedPlatformsList = computed(() => {
 const showNoResultsPrompt = computed(() => {
   const metadata = props.searchResultMetadata;
   return (
-    props.progress.status === 'success' &&
+    props.progress.status === "success" &&
     metadata?.isKeywordSearch &&
     !metadata?.hasResults &&
     props.progress.current === 0
@@ -845,7 +945,7 @@ const showNoResultsPrompt = computed(() => {
 const showEmptyResultsPrompt = computed(() => {
   const metadata = props.searchResultMetadata;
   return (
-    props.progress.status === 'success' &&
+    props.progress.status === "success" &&
     !metadata?.isKeywordSearch &&
     props.progress.current === 0
   );
@@ -861,9 +961,9 @@ const noResultsMessage = computed(() => {
   }
   const keywords = metadata?.searchKeywords || [];
   if (keywords.length > 0) {
-    return `未找到与关键词"${keywords.join('、')}"相关的内容，请尝试其他关键词或调整搜索条件`;
+    return `未找到与关键词"${keywords.join("、")}"相关的内容，请尝试其他关键词或调整搜索条件`;
   }
-  return '未找到相关内容，请尝试其他关键词';
+  return "未找到相关内容，请尝试其他关键词";
 });
 
 /**
@@ -873,7 +973,7 @@ const noResultsMessage = computed(() => {
 const showFallbackWarning = computed(() => {
   const metadata = props.searchResultMetadata;
   return (
-    props.progress.status === 'success' &&
+    props.progress.status === "success" &&
     props.methodUsed?.fallbackUsed &&
     metadata?.isKeywordSearch &&
     props.progress.current > 0
@@ -887,7 +987,7 @@ const fallbackReasonText = computed(() => {
   if (props.failureReason) {
     return props.failureReason;
   }
-  return '关键词搜索服务暂时不可用，已自动切换为热门话题模式';
+  return "关键词搜索服务暂时不可用，已自动切换为热门话题模式";
 });
 
 /**
@@ -895,7 +995,7 @@ const fallbackReasonText = computed(() => {
  * 当状态为success时，强制显示100%
  */
 const displayPercentage = computed(() => {
-  if (props.progress.status === 'success') {
+  if (props.progress.status === "success") {
     return 100;
   }
   return animatedPercentage.value;
@@ -909,11 +1009,11 @@ watch(
   () => [props.progress.percentage, props.progress.status],
   ([newVal, status]) => {
     // 如果状态是成功，立即设置为100%
-    if (status === 'success') {
+    if (status === "success") {
       animatedPercentage.value = 100;
       return;
     }
-    
+
     // 使用requestAnimationFrame实现平滑过渡
     const animate = () => {
       const diff = newVal - animatedPercentage.value;
@@ -926,7 +1026,7 @@ watch(
     };
     animate();
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 /**
@@ -937,11 +1037,11 @@ watch(
   () => [props.progress.current, props.progress.status],
   ([newVal, status]) => {
     // 如果状态是成功，立即设置为最终值
-    if (status === 'success') {
+    if (status === "success") {
       animatedCurrent.value = newVal;
       return;
     }
-    
+
     // 使用requestAnimationFrame实现平滑过渡
     const animateCount = () => {
       const diff = newVal - animatedCurrent.value;
@@ -955,7 +1055,7 @@ watch(
     };
     animateCount();
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 /**
@@ -966,7 +1066,7 @@ watch(
  */
 const getProgressStatus = (status) => {
   // el-progress 只接受 'success', 'exception', 'warning' 或 undefined
-  const validStatuses = ['success', 'exception', 'warning'];
+  const validStatuses = ["success", "exception", "warning"];
   if (validStatuses.includes(status)) {
     return status;
   }
@@ -1000,12 +1100,12 @@ const formatProgressText = (percentage) => {
  * @returns {string} 格式化后的时间文本
  */
 const formatDuration = (ms) => {
-  if (!ms) return '0秒';
-  
+  if (!ms) return "0秒";
+
   const seconds = Math.floor(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
-  
+
   if (hours > 0) {
     return `${hours}小时${minutes % 60}分钟`;
   } else if (minutes > 0) {
@@ -1021,13 +1121,13 @@ const formatDuration = (ms) => {
  * @returns {string} 格式化后的时间文本
  */
 const formatTime = (date) => {
-  if (!date) return '';
-  
+  if (!date) return "";
+
   const d = new Date(date);
-  const hours = String(d.getHours()).padStart(2, '0');
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const seconds = String(d.getSeconds()).padStart(2, '0');
-  
+  const hours = String(d.getHours()).padStart(2, "0");
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  const seconds = String(d.getSeconds()).padStart(2, "0");
+
   return `${hours}:${minutes}:${seconds}`;
 };
 
@@ -1036,7 +1136,7 @@ const formatTime = (date) => {
  */
 const handleRetry = () => {
   retrying.value = true;
-  emit('retry');
+  emit("retry");
   setTimeout(() => {
     retrying.value = false;
   }, 1000);
@@ -1046,7 +1146,7 @@ const handleRetry = () => {
  * 处理取消
  */
 const handleCancel = () => {
-  emit('cancel');
+  emit("cancel");
 };
 
 /**
@@ -1055,7 +1155,7 @@ const handleCancel = () => {
  */
 const handleRetryPlatform = (platformName) => {
   retryingPlatform.value = platformName;
-  emit('retry-platform', platformName);
+  emit("retry-platform", platformName);
   setTimeout(() => {
     retryingPlatform.value = null;
   }, 1000);
@@ -1066,8 +1166,8 @@ const handleRetryPlatform = (platformName) => {
  */
 const handleRetryFailed = () => {
   retrying.value = true;
-  const failedPlatforms = failedPlatformsList.value.map(p => p.name);
-  emit('retry-failed', failedPlatforms);
+  const failedPlatforms = failedPlatformsList.value.map((p) => p.name);
+  emit("retry-failed", failedPlatforms);
   setTimeout(() => {
     retrying.value = false;
   }, 1000);
@@ -1077,14 +1177,14 @@ const handleRetryFailed = () => {
  * 需求 6.5: 处理查看热门话题
  */
 const handleViewTrending = () => {
-  emit('view-trending');
+  emit("view-trending");
 };
 
 /**
  * 需求 6.5: 处理更换平台
  */
 const handleChangePlatform = () => {
-  emit('change-platform');
+  emit("change-platform");
 };
 
 /**
@@ -1092,9 +1192,9 @@ const handleChangePlatform = () => {
  */
 const handleSwitchToFallback = () => {
   if (!props.fallbackMethod) return;
-  
+
   switchingMethod.value = true;
-  emit('switch-method', props.fallbackMethod);
+  emit("switch-method", props.fallbackMethod);
   setTimeout(() => {
     switchingMethod.value = false;
   }, 1000);
@@ -1115,14 +1215,14 @@ const getFallbackMethodLabel = () => {
  */
 const getMethodLabel = (method) => {
   const labelMap = {
-    'api': 'API采集',
-    'crawler': '爬虫采集',
-    'ai': 'AI智能采集',
-    'auto': '自动选择',
-    'juhe': '聚合数据',
-    'jina_reader': 'Jina Reader',
+    api: "API采集",
+    crawler: "爬虫采集",
+    ai: "AI智能采集",
+    auto: "自动选择",
+    juhe: "聚合数据",
+    jina_reader: "Jina Reader",
   };
-  return labelMap[method] || method || '未知方式';
+  return labelMap[method] || method || "未知方式";
 };
 
 /**
@@ -1132,12 +1232,12 @@ const getMethodLabel = (method) => {
  */
 const getMethodIcon = (method) => {
   const iconMap = {
-    'api': Connection,
-    'crawler': Monitor,
-    'ai': MagicStick,
-    'auto': Operation,
-    'juhe': Connection,
-    'jina_reader': MagicStick,
+    api: Connection,
+    crawler: Monitor,
+    ai: MagicStick,
+    auto: Operation,
+    juhe: Connection,
+    jina_reader: MagicStick,
   };
   return iconMap[method] || Operation;
 };
@@ -1150,14 +1250,14 @@ const getMethodIcon = (method) => {
  */
 const getMethodTagType = (method) => {
   const typeMap = {
-    'api': 'info',
-    'crawler': 'success',
-    'ai': 'warning',
-    'auto': 'info',
-    'juhe': 'info',
-    'jina_reader': 'warning',
+    api: "info",
+    crawler: "success",
+    ai: "warning",
+    auto: "info",
+    juhe: "info",
+    jina_reader: "warning",
   };
-  return typeMap[method] || 'info';
+  return typeMap[method] || "info";
 };
 
 /**
@@ -1187,20 +1287,20 @@ const getPlatformLabel = (platform) => {
  */
 const getPlatformItemStyle = (platform) => {
   if (!platform.color) return {};
-  
+
   const baseStyle = {};
-  
-  if (platform.status === 'active') {
+
+  if (platform.status === "active") {
     // 活动状态：使用平台颜色作为边框和淡色背景
     baseStyle.borderColor = platform.color;
     baseStyle.backgroundColor = `${platform.color}10`; // 10% 透明度
     baseStyle.boxShadow = `0 2px 12px ${platform.color}30`; // 30% 透明度阴影
-  } else if (platform.status === 'success') {
+  } else if (platform.status === "success") {
     // 成功状态：保持绿色但添加平台颜色点缀
     baseStyle.borderLeftColor = platform.color;
-    baseStyle.borderLeftWidth = '4px';
+    baseStyle.borderLeftWidth = "4px";
   }
-  
+
   return baseStyle;
 };
 
@@ -1211,9 +1311,9 @@ const getPlatformItemStyle = (platform) => {
  */
 const getPlatformProgressStyle = (platform) => {
   if (!platform.color) return {};
-  
+
   return {
-    '--platform-progress-color': platform.color,
+    "--platform-progress-color": platform.color,
   };
 };
 </script>
@@ -1305,7 +1405,8 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes pulse-glow {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4);
   }
   50% {
@@ -1356,7 +1457,8 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes progress-pulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
   }
   50% {
@@ -1368,7 +1470,7 @@ const getPlatformProgressStyle = (platform) => {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', monospace;
+  font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Code", monospace;
 }
 
 .counter-current {
@@ -1416,7 +1518,8 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes dark-progress-pulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 4px 16px rgba(76, 81, 191, 0.4);
   }
   50% {
@@ -1433,7 +1536,7 @@ const getPlatformProgressStyle = (platform) => {
   display: flex;
   align-items: baseline;
   gap: 2px;
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', monospace;
+  font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Code", monospace;
 }
 
 .count-animated {
@@ -1556,7 +1659,8 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
@@ -1573,9 +1677,16 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-10px); }
-  75% { transform: translateX(10px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-10px);
+  }
+  75% {
+    transform: translateX(10px);
+  }
 }
 
 .error-actions {
@@ -1896,7 +2007,7 @@ const getPlatformProgressStyle = (platform) => {
   .stats-row {
     flex-direction: column;
   }
-  
+
   .stat-card {
     min-width: 100%;
   }
@@ -2276,7 +2387,8 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes bounce {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0);
   }
   50% {
@@ -2334,7 +2446,8 @@ const getPlatformProgressStyle = (platform) => {
 }
 
 @keyframes platform-pulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
   }
   50% {
@@ -2382,25 +2495,25 @@ const getPlatformProgressStyle = (platform) => {
     flex-direction: column;
     gap: 16px;
   }
-  
+
   .progress-stat {
     flex-direction: row;
     justify-content: space-between;
     width: 100%;
   }
-  
+
   .error-actions {
     flex-direction: column;
   }
-  
+
   .error-actions .el-button {
     width: 100%;
   }
-  
+
   .multi-platform-progress {
     padding: 12px;
   }
-  
+
   .platform-progress-header {
     flex-direction: column;
     align-items: flex-start;

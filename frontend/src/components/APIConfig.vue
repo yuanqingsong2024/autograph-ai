@@ -5,14 +5,14 @@
 <script setup>
 /**
  * APIConfig - API配置组件入口
- * 
+ *
  * 此组件作为包装器，导出重构后的 APIConfigNew 组件
  * 保持向后兼容性，同时使用新的组件架构
  */
-import { ref } from 'vue'
-import APIConfigNew from './APIConfigNew/index.vue'
+import { ref } from "vue";
+import APIConfigNew from "./APIConfigNew/index.vue";
 
-const apiConfigNewRef = ref(null)
+const apiConfigNewRef = ref(null);
 
 /**
  * 加载配置
@@ -20,9 +20,9 @@ const apiConfigNewRef = ref(null)
  */
 const loadConfigs = () => {
   if (apiConfigNewRef.value && apiConfigNewRef.value.loadConfigs) {
-    apiConfigNewRef.value.loadConfigs()
+    apiConfigNewRef.value.loadConfigs();
   }
-}
+};
 
 /**
  * 加载爬虫统计
@@ -30,9 +30,9 @@ const loadConfigs = () => {
  */
 const loadCrawlerStats = () => {
   if (apiConfigNewRef.value && apiConfigNewRef.value.loadCrawlerStats) {
-    apiConfigNewRef.value.loadCrawlerStats()
+    apiConfigNewRef.value.loadCrawlerStats();
   }
-}
+};
 
 /**
  * 滚动到指定配置区域
@@ -40,14 +40,14 @@ const loadCrawlerStats = () => {
  */
 const scrollToSection = (section) => {
   if (apiConfigNewRef.value && apiConfigNewRef.value.scrollToSection) {
-    apiConfigNewRef.value.scrollToSection(section)
+    apiConfigNewRef.value.scrollToSection(section);
   }
-}
+};
 
 // 暴露方法给父组件
 defineExpose({
   loadConfigs,
   loadCrawlerStats,
-  scrollToSection
-})
+  scrollToSection,
+});
 </script>

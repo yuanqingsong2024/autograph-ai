@@ -1,0 +1,59 @@
+/* Glassmorphism System */
+
+:root {
+    /* Blurs API */
+    --blur-sm: 4px;
+    --blur-md: 8px;
+    --blur-lg: 16px;
+    --blur-xl: 24px;
+    --blur-2xl: 40px;
+
+    /* Glass Surface Configuration */
+    --glass-opacity-light: 0.7;
+    --glass-opacity-dark: 0.6;
+    --glass-saturation: 180%;
+
+    /* Light Theme Glass */
+    --bg-glass-subtle: rgba(255, 255, 255, 0.4);
+    --bg-glass-default: rgba(255, 255, 255, 0.7);
+    --bg-glass-strong: rgba(255, 255, 255, 0.85);
+
+    --border-glass-subtle: rgba(255, 255, 255, 0.2);
+    --border-glass-default: rgba(255, 255, 255, 0.5);
+
+    --shadow-glass: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+}
+
+[data-theme='dark'] {
+    /* Dark Theme Glass */
+    --bg-glass-subtle: rgba(15, 23, 42, 0.4);
+    --bg-glass-default: rgba(15, 23, 42, 0.6);
+    --bg-glass-strong: rgba(15, 23, 42, 0.8);
+
+    --border-glass-subtle: rgba(255, 255, 255, 0.05);
+    --border-glass-default: rgba(255, 255, 255, 0.1);
+
+    --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Glass Utility Classes */
+.glass-panel {
+    background: var(--bg-glass-default);
+    backdrop-filter: blur(var(--blur-md)) saturate(var(--glass-saturation));
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(var(--glass-saturation));
+    border: 1px solid var(--border-glass-default);
+}
+
+.glass-panel-subtle {
+    background: var(--bg-glass-subtle);
+    backdrop-filter: blur(var(--blur-sm));
+    -webkit-backdrop-filter: blur(var(--blur-sm));
+    border: 1px solid var(--border-glass-subtle);
+}
+
+.glass-panel-strong {
+    background: var(--bg-glass-strong);
+    backdrop-filter: blur(var(--blur-lg));
+    -webkit-backdrop-filter: blur(var(--blur-lg));
+    border: 1px solid var(--border-glass-default);
+}

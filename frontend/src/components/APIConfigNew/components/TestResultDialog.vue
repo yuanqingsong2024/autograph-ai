@@ -40,8 +40,16 @@
             <div class="item-content">
               <div class="item-title">{{ item.title }}</div>
               <div class="item-meta">
-                <span v-if="item.hot_value" class="hot-value">🔥 {{ item.hot_value }}</span>
-                <a v-if="item.url" :href="item.url" target="_blank" class="item-link">查看详情</a>
+                <span v-if="item.hot_value" class="hot-value"
+                  >🔥 {{ item.hot_value }}</span
+                >
+                <a
+                  v-if="item.url"
+                  :href="item.url"
+                  target="_blank"
+                  class="item-link"
+                  >查看详情</a
+                >
               </div>
             </div>
           </div>
@@ -61,7 +69,7 @@
           </div>
         </div>
       </div>
-      
+
       <!-- 详细错误信息和建议操作 - Requirements 2.5, 7.1 -->
       <div class="error-details">
         <div class="detail-section">
@@ -70,17 +78,21 @@
             可能的原因
           </h4>
           <ul class="detail-list">
-            <li v-for="(reason, index) in getPossibleReasons()" :key="index">{{ reason }}</li>
+            <li v-for="(reason, index) in getPossibleReasons()" :key="index">
+              {{ reason }}
+            </li>
           </ul>
         </div>
-        
+
         <div class="detail-section">
           <h4 class="detail-title">
             <el-icon><Tools /></el-icon>
             建议操作
           </h4>
           <ul class="detail-list suggestions">
-            <li v-for="(suggestion, index) in getSuggestions()" :key="index">{{ suggestion }}</li>
+            <li v-for="(suggestion, index) in getSuggestions()" :key="index">
+              {{ suggestion }}
+            </li>
           </ul>
         </div>
       </div>
@@ -93,107 +105,139 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { Loading, QuestionFilled, Tools } from '@element-plus/icons-vue'
+import { computed } from "vue";
+import { Loading, QuestionFilled, Tools } from "@element-plus/icons-vue";
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  platformName: { type: String, default: '' },
+  platformName: { type: String, default: "" },
   loading: { type: Boolean, default: false },
   success: { type: Boolean, default: false },
   responseTime: { type: Number, default: 0 },
   itemsCount: { type: Number, default: 0 },
   items: { type: Array, default: () => [] },
-  error: { type: String, default: '' }
-})
+  error: { type: String, default: "" },
+});
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(["update:modelValue"]);
 
 const visible = computed({
   get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
+  set: (val) => emit("update:modelValue", val),
+});
 
 // 详细错误信息展示 - Requirements 2.5, 7.1
 function getPossibleReasons() {
-  const error = props.error.toLowerCase()
-  const reasons = []
-  
-  if (error.includes('api') || error.includes('key') || error.includes('密钥')) {
-    reasons.push('API密钥可能无效或已过期')
-    reasons.push('API密钥格式不正确')
+  const error = props.error.toLowerCase();
+  const reasons = [];
+
+  if (
+    error.includes("api") ||
+    error.includes("key") ||
+    error.includes("密钥")
+  ) {
+    reasons.push("API密钥可能无效或已过期");
+    reasons.push("API密钥格式不正确");
   }
-  
-  if (error.includes('network') || error.includes('timeout') || error.includes('连接')) {
-    reasons.push('网络连接不稳定或超时')
-    reasons.push('API服务器可能暂时不可用')
+
+  if (
+    error.includes("network") ||
+    error.includes("timeout") ||
+    error.includes("连接")
+  ) {
+    reasons.push("网络连接不稳定或超时");
+    reasons.push("API服务器可能暂时不可用");
   }
-  
-  if (error.includes('401') || error.includes('403') || error.includes('unauthorized')) {
-    reasons.push('API密钥权限不足')
-    reasons.push('账户可能已被限制访问')
+
+  if (
+    error.includes("401") ||
+    error.includes("403") ||
+    error.includes("unauthorized")
+  ) {
+    reasons.push("API密钥权限不足");
+    reasons.push("账户可能已被限制访问");
   }
-  
-  if (error.includes('429') || error.includes('rate limit') || error.includes('限流')) {
-    reasons.push('API调用频率超过限制')
-    reasons.push('账户配额已用完')
+
+  if (
+    error.includes("429") ||
+    error.includes("rate limit") ||
+    error.includes("限流")
+  ) {
+    reasons.push("API调用频率超过限制");
+    reasons.push("账户配额已用完");
   }
-  
-  if (error.includes('500') || error.includes('502') || error.includes('503')) {
-    reasons.push('API服务器内部错误')
-    reasons.push('服务正在维护中')
+
+  if (error.includes("500") || error.includes("502") || error.includes("503")) {
+    reasons.push("API服务器内部错误");
+    reasons.push("服务正在维护中");
   }
-  
+
   if (reasons.length === 0) {
-    reasons.push('API配置可能不正确')
-    reasons.push('服务暂时不可用')
+    reasons.push("API配置可能不正确");
+    reasons.push("服务暂时不可用");
   }
-  
-  return reasons
+
+  return reasons;
 }
 
 function getSuggestions() {
-  const error = props.error.toLowerCase()
-  const suggestions = []
-  
-  if (error.includes('api') || error.includes('key') || error.includes('密钥')) {
-    suggestions.push('检查API密钥是否正确复制，注意不要有多余的空格')
-    suggestions.push('前往服务商官网确认密钥是否有效')
-    suggestions.push('尝试重新生成API密钥')
+  const error = props.error.toLowerCase();
+  const suggestions = [];
+
+  if (
+    error.includes("api") ||
+    error.includes("key") ||
+    error.includes("密钥")
+  ) {
+    suggestions.push("检查API密钥是否正确复制，注意不要有多余的空格");
+    suggestions.push("前往服务商官网确认密钥是否有效");
+    suggestions.push("尝试重新生成API密钥");
   }
-  
-  if (error.includes('network') || error.includes('timeout') || error.includes('连接')) {
-    suggestions.push('检查网络连接是否正常')
-    suggestions.push('稍后重试，或联系网络管理员')
-    suggestions.push('尝试使用VPN或代理服务')
+
+  if (
+    error.includes("network") ||
+    error.includes("timeout") ||
+    error.includes("连接")
+  ) {
+    suggestions.push("检查网络连接是否正常");
+    suggestions.push("稍后重试，或联系网络管理员");
+    suggestions.push("尝试使用VPN或代理服务");
   }
-  
-  if (error.includes('401') || error.includes('403') || error.includes('unauthorized')) {
-    suggestions.push('确认API密钥具有所需的访问权限')
-    suggestions.push('检查账户是否已激活相关服务')
-    suggestions.push('联系服务商客服确认账户状态')
+
+  if (
+    error.includes("401") ||
+    error.includes("403") ||
+    error.includes("unauthorized")
+  ) {
+    suggestions.push("确认API密钥具有所需的访问权限");
+    suggestions.push("检查账户是否已激活相关服务");
+    suggestions.push("联系服务商客服确认账户状态");
   }
-  
-  if (error.includes('429') || error.includes('rate limit') || error.includes('限流')) {
-    suggestions.push('等待一段时间后再试')
-    suggestions.push('考虑升级到更高配额的套餐')
-    suggestions.push('优化API调用频率')
+
+  if (
+    error.includes("429") ||
+    error.includes("rate limit") ||
+    error.includes("限流")
+  ) {
+    suggestions.push("等待一段时间后再试");
+    suggestions.push("考虑升级到更高配额的套餐");
+    suggestions.push("优化API调用频率");
   }
-  
-  if (error.includes('500') || error.includes('502') || error.includes('503')) {
-    suggestions.push('稍后重试，服务可能正在恢复')
-    suggestions.push('查看服务商状态页面了解维护信息')
-    suggestions.push('如果问题持续，联系服务商技术支持')
+
+  if (error.includes("500") || error.includes("502") || error.includes("503")) {
+    suggestions.push("稍后重试，服务可能正在恢复");
+    suggestions.push("查看服务商状态页面了解维护信息");
+    suggestions.push("如果问题持续，联系服务商技术支持");
   }
-  
+
   if (suggestions.length === 0) {
-    suggestions.push('仔细检查所有配置项是否正确')
-    suggestions.push('查看服务商文档确认配置方法')
-    suggestions.push('尝试使用服务商提供的测试工具验证')
-    suggestions.push('如果问题持续，请联系技术支持')
+    suggestions.push("仔细检查所有配置项是否正确");
+    suggestions.push("查看服务商文档确认配置方法");
+    suggestions.push("尝试使用服务商提供的测试工具验证");
+    suggestions.push("如果问题持续，请联系技术支持");
   }
-  
-  return suggestions
+
+  return suggestions;
 }
 </script>
 
@@ -501,7 +545,7 @@ function getSuggestions() {
 }
 
 .detail-list li::before {
-  content: '•';
+  content: "•";
   position: absolute;
   left: 0;
   color: #909399;
@@ -509,7 +553,7 @@ function getSuggestions() {
 }
 
 .detail-list.suggestions li::before {
-  content: '→';
+  content: "→";
   color: #409eff;
 }
 
@@ -547,7 +591,11 @@ html.dark .test-loading p,
 html.dark .success-header,
 .dark .success-header,
 [data-theme="dark"] .success-header {
-  background: linear-gradient(135deg, rgba(103, 194, 58, 0.15) 0%, rgba(82, 196, 26, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(103, 194, 58, 0.15) 0%,
+    rgba(82, 196, 26, 0.1) 100%
+  );
   border-color: rgba(103, 194, 58, 0.3);
 }
 
@@ -597,7 +645,11 @@ html.dark .item-title,
 html.dark .error-header,
 .dark .error-header,
 [data-theme="dark"] .error-header {
-  background: linear-gradient(135deg, rgba(245, 108, 108, 0.15) 0%, rgba(245, 108, 108, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(245, 108, 108, 0.15) 0%,
+    rgba(245, 108, 108, 0.1) 100%
+  );
 }
 
 html.dark .error-message,

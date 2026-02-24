@@ -4,14 +4,19 @@
     <div class="guide-header">
       <div class="header-icon">📖</div>
       <div class="header-content">
-        <h3 class="header-title">数据采集服务配置指南 <span class="header-subtitle">· 本系统支持多种数据采集方式，包括付费API服务和免费爬虫</span></h3>
+        <h3 class="header-title">
+          数据采集服务配置指南
+          <span class="header-subtitle"
+            >· 本系统支持多种数据采集方式，包括付费API服务和免费爬虫</span
+          >
+        </h3>
       </div>
     </div>
 
     <!-- 标签栏 -->
     <div class="guide-tab-bar">
-      <div 
-        v-for="tab in guideData" 
+      <div
+        v-for="tab in guideData"
         :key="tab.id"
         v-memo="[activeTab === tab.id]"
         class="guide-tab"
@@ -20,7 +25,9 @@
       >
         <span class="tab-icon">{{ tab.icon }}</span>
         <span class="tab-name">{{ tab.name }}</span>
-        <span class="tab-badge" :class="`badge-${tab.badgeType}`">{{ tab.badge }}</span>
+        <span class="tab-badge" :class="`badge-${tab.badgeType}`">{{
+          tab.badge
+        }}</span>
       </div>
     </div>
 
@@ -36,13 +43,25 @@
         <div class="guide-steps">
           <h4>📋 配置步骤</h4>
           <ol class="steps-list">
-            <li v-for="(step, index) in currentService.steps" :key="index" class="step-item">
+            <li
+              v-for="(step, index) in currentService.steps"
+              :key="index"
+              class="step-item"
+            >
               <template v-if="step.link">
-                访问 <a :href="step.link.url" target="_blank" class="step-link" rel="noopener noreferrer">
+                访问
+                <a
+                  :href="step.link.url"
+                  target="_blank"
+                  class="step-link"
+                  rel="noopener noreferrer"
+                >
                   {{ step.link.text }}
                   <span class="external-icon">↗</span>
                 </a>
-                <template v-if="step.text !== '注册账号'">{{ step.text }}</template>
+                <template v-if="step.text !== '注册账号'">{{
+                  step.text
+                }}</template>
               </template>
               <template v-else>
                 {{ step.text }}
@@ -53,17 +72,25 @@
 
         <!-- 使用提示 -->
         <div class="guide-tips" :class="{ warning: currentService.warnings }">
-          <h4>{{ currentService.warnings ? '⚠️ 注意事项' : '💡 使用提示' }}</h4>
+          <h4>{{ currentService.warnings ? "⚠️ 注意事项" : "💡 使用提示" }}</h4>
           <ul>
-            <li v-for="(tip, index) in (currentService.warnings || currentService.tips)" :key="index">
-              {{ typeof tip === 'string' ? tip : tip.text }}
+            <li
+              v-for="(tip, index) in currentService.warnings ||
+              currentService.tips"
+              :key="index"
+            >
+              {{ typeof tip === "string" ? tip : tip.text }}
             </li>
           </ul>
         </div>
 
         <!-- 免费爬虫特性网格 -->
         <div v-if="currentService.features" class="features-grid">
-          <div v-for="(feature, index) in currentService.features" :key="index" class="feature-item">
+          <div
+            v-for="(feature, index) in currentService.features"
+            :key="index"
+            class="feature-item"
+          >
             <span class="feature-icon">{{ feature.icon }}</span>
             <div class="feature-content">
               <h5>{{ feature.title }}</h5>
@@ -77,16 +104,16 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed } from "vue";
 
 /**
  * GuidePanel 组件 - 数据采集服务配置指南
- * 
+ *
  * 功能：
  * - 顶部标签页切换布局，展示4个服务的配置指南
  * - 支持明暗主题切换
  * - 平滑的内容切换动画
- * 
+ *
  * 性能优化：
  * - 使用 v-memo 优化标签渲染
  * - GPU 加速的过渡动画（translate3d）
@@ -97,126 +124,133 @@ import { ref, computed } from 'vue'
 // 标签页数据结构
 const guideData = [
   {
-    id: 'juhe',
-    name: '聚合数据',
-    icon: '📊',
-    badge: '付费API',
-    badgeType: 'paid',
-    description: '聚合数据是国内领先的基础数据服务商，提供微博、知乎、百度等多个平台的热搜数据API接口。数据更新及时，接口稳定可靠，适合对数据质量要求较高的场景。',
+    id: "juhe",
+    name: "聚合数据",
+    icon: "📊",
+    badge: "付费API",
+    badgeType: "paid",
+    description:
+      "聚合数据是国内领先的基础数据服务商，提供微博、知乎、百度等多个平台的热搜数据API接口。数据更新及时，接口稳定可靠，适合对数据质量要求较高的场景。",
     steps: [
-      { text: '注册账号', link: { url: 'https://www.juhe.cn/', text: '聚合数据官网' } },
-      { text: '在控制台申请相应的数据接口（如微博热搜、知乎热榜等）' },
-      { text: '获取API Key并复制' },
+      {
+        text: "注册账号",
+        link: { url: "https://www.juhe.cn/", text: "聚合数据官网" },
+      },
+      { text: "在控制台申请相应的数据接口（如微博热搜、知乎热榜等）" },
+      { text: "获取API Key并复制" },
       { text: '在"API服务"标签页中找到聚合数据卡片，填入API Key' },
       { text: '点击"测试连接"验证配置是否正确' },
-      { text: '测试成功后点击"保存配置"' }
+      { text: '测试成功后点击"保存配置"' },
     ],
     tips: [
-      { text: '新注册用户通常有免费试用额度' },
-      { text: '注意查看API调用次数限制，避免超额' },
-      { text: '建议定期检查账户余额，确保服务正常' }
-    ]
+      { text: "新注册用户通常有免费试用额度" },
+      { text: "注意查看API调用次数限制，避免超额" },
+      { text: "建议定期检查账户余额，确保服务正常" },
+    ],
   },
   {
-    id: 'jina',
-    name: 'Jina Reader',
-    icon: '🤖',
-    badge: '免费可用',
-    badgeType: 'free',
-    description: 'Jina Reader是一款AI驱动的网页内容提取服务，能够智能解析任意URL的网页内容，提取正文、标题、图片等关键信息。支持免费版和付费版两种模式。',
+    id: "jina",
+    name: "Jina Reader",
+    icon: "🤖",
+    badge: "免费可用",
+    badgeType: "free",
+    description:
+      "Jina Reader是一款AI驱动的网页内容提取服务，能够智能解析任意URL的网页内容，提取正文、标题、图片等关键信息。支持免费版和付费版两种模式。",
     steps: [
       { text: '在"API服务"标签页中找到Jina Reader卡片' },
-      { text: 'API密钥字段留空（不填写）' },
+      { text: "API密钥字段留空（不填写）" },
       { text: '点击"保存配置"即可使用免费版' },
-      { text: '免费版每天可使用20次，适合个人用户' }
+      { text: "免费版每天可使用20次，适合个人用户" },
     ],
     tips: [
-      { text: '免费版适合测试和小规模使用' },
-      { text: '付费版提供更高的配额和更快的响应速度' },
-      { text: '支持解析各种复杂网页结构' }
-    ]
+      { text: "免费版适合测试和小规模使用" },
+      { text: "付费版提供更高的配额和更快的响应速度" },
+      { text: "支持解析各种复杂网页结构" },
+    ],
   },
   {
-    id: 'dify',
-    name: 'Dify智能体',
-    icon: '✨',
-    badge: 'AI增强',
-    badgeType: 'ai',
-    description: 'Dify是一个开源的LLM应用开发平台，支持创建各种AI智能体。在本系统中，可用于内容优化、关键词提取、摘要生成等AI增强功能。',
+    id: "dify",
+    name: "Dify智能体",
+    icon: "✨",
+    badge: "AI增强",
+    badgeType: "ai",
+    description:
+      "Dify是一个开源的LLM应用开发平台，支持创建各种AI智能体。在本系统中，可用于内容优化、关键词提取、摘要生成等AI增强功能。",
     steps: [
-      { text: '注册账号', link: { url: 'https://dify.ai/', text: 'Dify官网' } },
-      { text: '创建一个新的智能体应用' },
-      { text: '在应用设置中获取API Key' },
-      { text: '（可选）复制智能体ID，用于指定特定智能体' },
+      { text: "注册账号", link: { url: "https://dify.ai/", text: "Dify官网" } },
+      { text: "创建一个新的智能体应用" },
+      { text: "在应用设置中获取API Key" },
+      { text: "（可选）复制智能体ID，用于指定特定智能体" },
       { text: '在"API服务"标签页中填入API Key和智能体ID' },
-      { text: '点击"测试连接"验证配置' }
+      { text: '点击"测试连接"验证配置' },
     ],
     tips: [
-      { text: '智能体ID为可选项，不填写则使用默认智能体' },
-      { text: '可以创建多个智能体用于不同的内容处理场景' },
-      { text: '注意查看API调用费用，合理控制使用量' }
-    ]
+      { text: "智能体ID为可选项，不填写则使用默认智能体" },
+      { text: "可以创建多个智能体用于不同的内容处理场景" },
+      { text: "注意查看API调用费用，合理控制使用量" },
+    ],
   },
   {
-    id: 'crawlers',
-    name: '免费爬虫服务',
-    icon: '🕷️',
-    badge: '完全免费',
-    badgeType: 'crawler',
-    description: '免费爬虫是本系统内置的数据采集功能，无需任何API密钥即可使用。支持微博、知乎、抖音等主流平台的热搜数据采集，完全免费且实时更新。',
+    id: "crawlers",
+    name: "免费爬虫服务",
+    icon: "🕷️",
+    badge: "完全免费",
+    badgeType: "crawler",
+    description:
+      "免费爬虫是本系统内置的数据采集功能，无需任何API密钥即可使用。支持微博、知乎、抖音等主流平台的热搜数据采集，完全免费且实时更新。",
     steps: [
-      { text: '无需配置，开箱即用' },
+      { text: "无需配置，开箱即用" },
       { text: '在数据采集页面选择"免费爬虫"作为数据源' },
-      { text: '选择目标平台（微博、知乎、抖音等）' },
-      { text: '点击"开始采集"即可获取数据' }
+      { text: "选择目标平台（微博、知乎、抖音等）" },
+      { text: '点击"开始采集"即可获取数据' },
     ],
     features: [
       {
-        icon: '🆓',
-        title: '完全免费',
-        description: '无需注册账号或申请API密钥'
+        icon: "🆓",
+        title: "完全免费",
+        description: "无需注册账号或申请API密钥",
       },
       {
-        icon: '⚡',
-        title: '实时数据',
-        description: '直接从平台网站采集最新数据'
+        icon: "⚡",
+        title: "实时数据",
+        description: "直接从平台网站采集最新数据",
       },
       {
-        icon: '🛡️',
-        title: '智能限流',
-        description: '自动控制请求频率'
+        icon: "🛡️",
+        title: "智能限流",
+        description: "自动控制请求频率",
       },
       {
-        icon: '💾',
-        title: '自动缓存',
-        description: '5分钟缓存机制'
-      }
+        icon: "💾",
+        title: "自动缓存",
+        description: "5分钟缓存机制",
+      },
     ],
     warnings: [
-      '爬虫可能受目标网站反爬虫机制影响',
-      '建议将爬虫作为付费API的备用方案',
-      '请遵守目标网站的使用条款'
-    ]
-  }
-]
+      "爬虫可能受目标网站反爬虫机制影响",
+      "建议将爬虫作为付费API的备用方案",
+      "请遵守目标网站的使用条款",
+    ],
+  },
+];
 
 // 当前选中的标签，默认为第一个
-const activeTab = ref('juhe')
+const activeTab = ref("juhe");
 
 // 当前服务数据 - 使用缓存优化性能
 const currentService = computed(() => {
-  const service = guideData.find(item => item.id === activeTab.value)
+  const service = guideData.find((item) => item.id === activeTab.value);
   // 防御性编程：确保始终返回有效服务
-  return service || guideData[0]
-})
+  return service || guideData[0];
+});
 
 // 切换标签方法 - 添加验证确保tabId有效
 const switchTab = (tabId) => {
   // 验证tabId是否存在于guideData中
-  if (guideData.some(item => item.id === tabId)) {
-    activeTab.value = tabId
+  if (guideData.some((item) => item.id === tabId)) {
+    activeTab.value = tabId;
   }
-}
+};
 </script>
 
 <style scoped>
@@ -294,7 +328,9 @@ const switchTab = (tabId) => {
   background: transparent;
   border-radius: 8px;
   cursor: pointer;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
   border-bottom: 2px solid transparent;
   will-change: background-color, border-color;
 }
@@ -373,11 +409,15 @@ const switchTab = (tabId) => {
 }
 
 .fade-enter-active {
-  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .fade-leave-active {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 1, 1), transform 0.3s cubic-bezier(0.4, 0, 1, 1);
+  transition:
+    opacity 0.3s cubic-bezier(0.4, 0, 1, 1),
+    transform 0.3s cubic-bezier(0.4, 0, 1, 1);
 }
 
 .fade-enter-from {
@@ -495,7 +535,9 @@ const switchTab = (tabId) => {
   padding: 16px;
   background: var(--bg-light, #f5f7fa);
   border-radius: 10px;
-  transition: background-color 0.3s ease, transform 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    transform 0.3s ease;
   will-change: transform;
 }
 
@@ -526,7 +568,11 @@ const switchTab = (tabId) => {
 html.dark .guide-header,
 .dark .guide-header,
 [data-theme="dark"] .guide-header {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.15) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.2) 0%,
+    rgba(118, 75, 162, 0.15) 100%
+  );
   border-color: rgba(102, 126, 234, 0.3);
 }
 

@@ -9,13 +9,13 @@ from sqlalchemy import select, update, delete, and_
 from sqlalchemy.exc import IntegrityError
 import logging
 
-from core.database import Base
+from backend.core.database import Base
 from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Float
-from services.config_manager import ConfigManager
-from services.ai_model_manager import AIModelManager
-from services.ai_adapters.base_adapter import AIModelError
-from services.ai_adapters.qwen_adapter import QwenAdapter
-from services.ai_adapters.wenxin_adapter import WenxinAdapter
+from backend.services.config_manager import ConfigManager
+from backend.services.ai_model_manager import AIModelManager
+from backend.services.ai_adapters.base_adapter import AIModelError
+from backend.services.ai_adapters.qwen_adapter import QwenAdapter
+from backend.services.ai_adapters.wenxin_adapter import WenxinAdapter
 
 logger = logging.getLogger(__name__)
 

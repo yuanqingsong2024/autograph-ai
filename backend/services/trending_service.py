@@ -1,3 +1,4 @@
+
 """
 热门话题服务
 从数据库读取热门话题，后台任务从 RSSHub 更新数据库
@@ -8,9 +9,12 @@ Feature: hot-topics-database-cache
 import asyncio
 import logging
 import hashlib
+import json
 from typing import List, Dict, Any, Optional, TYPE_CHECKING
 from datetime import datetime, timedelta
 from dataclasses import dataclass, field
+
+# Redis 缓存已禁用，直接从数据库查询
 
 if TYPE_CHECKING:
     from backend.repositories.trending_repository import TrendingRepository
@@ -46,14 +50,14 @@ class TrendingService:
     核心功能：
     - 从数据库读取话题（毫秒级响应）
     - 后台刷新数据库（从 RSSHub 获取）
-    - 内存缓存作为二级缓存（可选）
     - 平台过滤
     - 降级处理
     """
     
     # 支持的平台列表
+    # 注意: baidu 已从列表中移除，因为 RSSHub 不支持该路由
     SUPPORTED_PLATFORMS = [
-        'weibo', 'zhihu', 'baidu', '36kr', 
+        'weibo', 'zhihu', '36kr', 
         'huxiu', 'sspai', 'ithome', 'wallstreetcn', 'cls'
     ]
     
@@ -72,15 +76,14 @@ class TrendingService:
         Args:
             rsshub_adapter: RSSHub 适配器实例
             repository: TrendingRepository 数据库仓库实例
-            cache_ttl: 内存缓存过期时间（秒），默认 5 分钟
+            cache_ttl: 已废弃，保留参数兼容性
         """
         self.rsshub = rsshub_adapter
         self.repository = repository
         self.cache_ttl = cache_ttl
-        self._cache: Dict[str, Dict[str, Any]] = {}
         self._scheduler = None  # 后台调度器引用
         
-        logger.info(f"TrendingService 初始化完成，缓存 TTL: {cache_ttl}秒")
+        logger.info("TrendingService 初始化完成，使用数据库作为主存储")
     
     def set_rsshub_adapter(self, adapter):
         """设置 RSSHub 适配器"""
@@ -265,28 +268,13 @@ class TrendingService:
                         'isStale': is_stale
                     }
                 
-                # 数据库为空，尝试从内存缓存获取
-                logger.info("数据库无数据，尝试内存缓存")
+                # 数据库为空
+                logger.info("数据库无数据，尝试从 RSSHub 获取")
                 
             except Exception as e:
                 logger.error(f"从数据库读取失败: {str(e)}")
-                # 降级到内存缓存
         
-        # 降级：从内存缓存获取
         cache_key = self._get_cache_key(platform)
-        
-        # 检查缓存（非强制刷新时）
-        if not force_refresh:
-            cached = self._get_from_cache(cache_key)
-            if cached:
-                logger.debug(f"从内存缓存返回热门话题: {cache_key}")
-                topics = cached['topics'][:limit]
-                return {
-                    'topics': topics,
-                    'lastUpdated': cached['lastUpdated'],
-                    'source': 'cache',
-                    'isStale': False
-                }
         
         # 如果没有数据库和缓存，尝试直接从 RSSHub 获取（兼容旧逻辑）
         if self.rsshub:
@@ -318,9 +306,13 @@ class TrendingService:
             
             if fetch_result.is_all_failed:
                 # 全部失败：尝试返回过期缓存
-                cached = self._get_from_cache(cache_key, ignore_ttl=True)
+                # 注意：Redis中的数据因为TTL机制，可能已自动删除，
+                # 但如果还没删我们仍尝试获取（ignore_ttl对于Redis来说意味着我们可能需要另一个持久key，
+                # 但这里简化为只要Redis里有就返回，或者我们可以设置较长的TTL）
+                # 这里我们假设Redis key存在即有效，或者Redis已过期则返回None
+                cached = await self._get_from_cache(cache_key)
                 if cached:
-                    logger.info("所有平台获取失败，返回过期缓存数据")
+                    logger.info("所有平台获取失败，返回可能过期的缓存数据")
                     return {
                         'topics': cached['topics'][:limit],
                         'lastUpdated': cached['lastUpdated'],
@@ -344,7 +336,7 @@ class TrendingService:
             topics = fetch_result.topics[:limit]
             
             # 更新缓存
-            self._save_to_cache(cache_key, {
+            await self._save_to_cache(cache_key, {
                 'topics': fetch_result.topics,
                 'lastUpdated': last_updated
             })
@@ -362,7 +354,7 @@ class TrendingService:
             last_updated = datetime.now().isoformat()
             
             # 更新缓存
-            self._save_to_cache(cache_key, {
+            await self._save_to_cache(cache_key, {
                 'topics': topics,
                 'lastUpdated': last_updated
             })
@@ -378,9 +370,9 @@ class TrendingService:
             logger.error(f"从 RSSHub 获取热门话题失败: {str(e)}")
             
             # 降级处理：尝试返回缓存数据
-            cached = self._get_from_cache(cache_key, ignore_ttl=True)
+            cached = await self._get_from_cache(cache_key)
             if cached:
-                logger.info("RSSHub 不可用，返回过期缓存数据")
+                logger.info("RSSHub 不可用，返回缓存数据")
                 return {
                     'topics': cached['topics'][:limit],
                     'lastUpdated': cached['lastUpdated'],
@@ -535,99 +527,48 @@ class TrendingService:
         """生成缓存键"""
         return f"trending:{platform or 'all'}"
     
-    def _get_from_cache(
+    async def _get_from_cache(
         self,
-        key: str,
-        ignore_ttl: bool = False
+        key: str
     ) -> Optional[Dict[str, Any]]:
         """
-        从缓存获取数据
-        
-        Args:
-            key: 缓存键
-            ignore_ttl: 是否忽略 TTL 检查
-            
-        Returns:
-            缓存数据或 None
-        """
-        if key not in self._cache:
-            return None
-        
-        cached = self._cache[key]
-        
-        if not ignore_ttl:
-            # 检查是否过期
-            cached_time = datetime.fromisoformat(cached['lastUpdated'])
-            if datetime.now() - cached_time > timedelta(seconds=self.cache_ttl):
-                return None
-        
-        return cached
-    
-    def _save_to_cache(self, key: str, data: Dict[str, Any]):
-        """
-        保存到缓存
-        
-        **Feature: hot-topics-preload-optimization, Property 1: Cache consistency after fetch**
-        确保缓存数据格式正确，包含必需字段。
-        
-        Args:
-            key: 缓存键
-            data: 缓存数据，必须包含 'topics' 和 'lastUpdated' 字段
-        """
-        # 验证缓存数据格式
-        if 'topics' not in data:
-            logger.error(f"缓存数据缺少 'topics' 字段: {key}")
-            return
-        if 'lastUpdated' not in data:
-            logger.error(f"缓存数据缺少 'lastUpdated' 字段: {key}")
-            return
-        
-        # 确保 topics 是列表
-        if not isinstance(data['topics'], list):
-            logger.error(f"缓存数据 'topics' 必须是列表: {key}")
-            return
-        
-        self._cache[key] = data
-        logger.debug(f"缓存已更新: {key}, 话题数: {len(data['topics'])}")
-    
-    def get_cache_info(self, key: str) -> Optional[Dict[str, Any]]:
-        """
-        获取缓存信息（用于调试和测试）
-        
-        **Feature: hot-topics-preload-optimization, Property 1: Cache consistency after fetch**
+        缓存功能已禁用，始终返回 None
         
         Args:
             key: 缓存键
             
         Returns:
-            缓存信息字典，包含：
-            - exists: 缓存是否存在
-            - is_valid: 缓存是否有效（未过期）
-            - ttl_remaining: 剩余 TTL（秒）
-            - topic_count: 话题数量
-            - last_updated: 最后更新时间
+            始终返回 None
         """
-        if key not in self._cache:
-            return {
-                'exists': False,
-                'is_valid': False,
-                'ttl_remaining': 0,
-                'topic_count': 0,
-                'last_updated': None
-            }
+        # Redis 缓存已禁用
+        return None
+    
+    async def _save_to_cache(self, key: str, data: Dict[str, Any]):
+        """
+        缓存功能已禁用，不执行任何操作
         
-        cached = self._cache[key]
-        cached_time = datetime.fromisoformat(cached['lastUpdated'])
-        elapsed = (datetime.now() - cached_time).total_seconds()
-        ttl_remaining = max(0, self.cache_ttl - elapsed)
-        is_valid = ttl_remaining > 0
+        Args:
+            key: 缓存键
+            data: 缓存数据
+        """
+        # Redis 缓存已禁用，不执行保存操作
+        pass
+    
+    async def get_cache_info(self, key: str) -> Optional[Dict[str, Any]]:
+        """
+        缓存功能已禁用，返回禁用状态
         
+        Args:
+            key: 缓存键
+            
+        Returns:
+            缓存信息字典（显示禁用状态）
+        """
         return {
-            'exists': True,
-            'is_valid': is_valid,
-            'ttl_remaining': ttl_remaining,
-            'topic_count': len(cached.get('topics', [])),
-            'last_updated': cached['lastUpdated']
+            'exists': False,
+            'is_valid': False,
+            'disabled': True,
+            'message': 'Redis 缓存已禁用'
         }
     
     async def refresh_topics_from_rsshub(self) -> Dict[str, Any]:
@@ -689,13 +630,6 @@ class TrendingService:
             except Exception as e:
                 logger.error(f"保存到数据库失败: {str(e)}")
         
-        # 同时更新内存缓存
-        cache_key = self._get_cache_key(None)
-        self._save_to_cache(cache_key, {
-            'topics': fetch_result.topics,
-            'lastUpdated': fetch_result.fetch_time.isoformat()
-        })
-        
         return {
             'success_platforms': fetch_result.success_platforms,
             'failed_platforms': fetch_result.failed_platforms,
@@ -703,21 +637,15 @@ class TrendingService:
             'duration': duration
         }
     
-    def clear_cache(self, platform: Optional[str] = None):
+    async def clear_cache(self, platform: Optional[str] = None):
         """
-        清除缓存
+        缓存功能已禁用，不执行任何操作
         
         Args:
             platform: 指定平台，None 表示清除所有
         """
-        if platform:
-            key = self._get_cache_key(platform)
-            if key in self._cache:
-                del self._cache[key]
-        else:
-            self._cache.clear()
-        
-        logger.info(f"缓存已清除: {platform or 'all'}")
+        # Redis 缓存已禁用
+        logger.debug(f"缓存清除请求已忽略（Redis 已禁用）: {platform or 'all'}")
     
     def get_supported_platforms(self) -> List[str]:
         """获取支持的平台列表"""

@@ -1,0 +1,104 @@
+/* Core Color System - HSL Based for Dynamic Theming */
+
+:root {
+    /* Brand Colors */
+    --hue-primary: 220;
+    --sat-primary: 100%;
+    --lig-primary: 50%;
+
+    --color-primary: hsl(var(--hue-primary) var(--sat-primary) var(--lig-primary));
+    --color-primary-light: hsl(var(--hue-primary) var(--sat-primary) 60%);
+    --color-primary-dark: hsl(var(--hue-primary) var(--sat-primary) 40%);
+    --color-primary-subtle: hsl(var(--hue-primary) 70% 96%);
+
+    /* Functional Colors */
+    --hue-success: 142;
+    --color-success: hsl(var(--hue-success) 70% 45%);
+    --color-success-subtle: hsl(var(--hue-success) 70% 96%);
+
+    --hue-warning: 38;
+    --color-warning: hsl(var(--hue-warning) 90% 55%);
+    --color-warning-subtle: hsl(var(--hue-warning) 90% 96%);
+
+    --hue-danger: 0;
+    --color-danger: hsl(var(--hue-danger) 80% 55%);
+    --color-danger-subtle: hsl(var(--hue-danger) 80% 96%);
+
+    /* Neutrals */
+    --hue-neutral: 215;
+    --color-neutral-50: hsl(var(--hue-neutral) 20% 98%);
+    --color-neutral-100: hsl(var(--hue-neutral) 20% 95%);
+    --color-neutral-200: hsl(var(--hue-neutral) 15% 90%);
+    --color-neutral-300: hsl(var(--hue-neutral) 10% 80%);
+    --color-neutral-400: hsl(var(--hue-neutral) 8% 65%);
+    --color-neutral-500: hsl(var(--hue-neutral) 6% 50%);
+    --color-neutral-600: hsl(var(--hue-neutral) 8% 35%);
+    --color-neutral-700: hsl(var(--hue-neutral) 10% 25%);
+    --color-neutral-800: hsl(var(--hue-neutral) 15% 15%);
+    --color-neutral-900: hsl(var(--hue-neutral) 20% 10%);
+
+    /* Semantic Backgrounds */
+    --bg-app: var(--color-neutral-50);
+    --bg-surface: #ffffff;
+    --bg-surface-raised: #ffffff;
+    --bg-surface-overlay: #ffffff;
+
+    /* Semantic Text */
+    --text-primary: var(--color-neutral-900);
+    --text-secondary: var(--color-neutral-600);
+    --text-tertiary: var(--color-neutral-400);
+
+    /* Semantic Borders */
+    --border-subtle: var(--color-neutral-200);
+    --border-default: var(--color-neutral-300);
+    --border-strong: var(--color-neutral-400);
+
+    /* ==================== Compatibility Layer ==================== */
+    /* Mapping legacy variables to new system for backward compatibility */
+
+    /* Primary */
+    --color-primary-500: var(--color-primary);
+    --color-primary-light-9: var(--color-primary-subtle);
+
+    /* Semantic */
+    --color-info: var(--color-neutral-500);
+    --color-error: var(--color-danger);
+
+    /* Text */
+    --color-text-primary: var(--text-primary);
+    --color-text-regular: var(--text-secondary);
+    --color-text-secondary: var(--text-tertiary);
+    --color-text-placeholder: var(--color-neutral-400);
+
+    /* Backgrounds */
+    --color-bg-page: var(--bg-app);
+    --color-bg-base: var(--bg-surface);
+    --color-white: #ffffff;
+}
+
+/* Dark Theme Overrides */
+[data-theme='dark'] {
+    --color-primary-subtle: hsl(var(--hue-primary) 30% 15%);
+
+    --color-success: hsl(var(--hue-success) 60% 45%);
+    --color-success-subtle: hsl(var(--hue-success) 30% 15%);
+
+    --color-warning: hsl(var(--hue-warning) 80% 50%);
+    --color-warning-subtle: hsl(var(--hue-warning) 30% 15%);
+
+    --color-danger: hsl(var(--hue-danger) 70% 55%);
+    --color-danger-subtle: hsl(var(--hue-danger) 30% 15%);
+
+    --bg-app: var(--color-neutral-900);
+    --bg-surface: var(--color-neutral-800);
+    --bg-surface-raised: hsl(var(--hue-neutral) 15% 18%);
+    --bg-surface-overlay: hsl(var(--hue-neutral) 15% 22%);
+
+    --text-primary: var(--color-neutral-50);
+    --text-secondary: var(--color-neutral-300);
+    --text-tertiary: var(--color-neutral-500);
+
+    --border-subtle: var(--color-neutral-800);
+    --border-default: var(--color-neutral-700);
+    --border-strong: var(--color-neutral-600);
+}

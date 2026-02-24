@@ -1,7 +1,7 @@
 /**
  * Auto-Save Manager
  * 自动保存和数据持久化管理器
- * 
+ *
  * 功能:
  * 1. 自动保存 - 2秒不活动后自动保存
  * 2. 偏好设置持久化 - localStorage持久化
@@ -10,30 +10,30 @@
  * 5. 保存重试机制 - 自动重试失败的保存，指数退避策略
  */
 
-import { LocalStorageCache } from './cache-manager'
+import { LocalStorageCache } from "./cache-manager";
 
 /**
  * 自动保存管理器
  */
 export class AutoSaveManager {
   constructor(options = {}) {
-    this.debounceDelay = options.debounceDelay || 2000 // 2秒不活动后保存
-    this.maxRetries = options.maxRetries || 3
-    this.retryDelay = options.retryDelay || 1000 // 初始重试延迟
-    this.backoffMultiplier = options.backoffMultiplier || 2 // 指数退避倍数
-    this.storagePrefix = options.storagePrefix || 'autosave_'
-    this.persistenceKey = options.persistenceKey || 'autosave_data'
-    
-    this.debounceTimers = new Map()
-    this.retryQueues = new Map()
-    this.saveCallbacks = new Map()
-    this.cache = new LocalStorageCache({ prefix: this.storagePrefix })
-    this.broadcastChannel = null
-    this.saveStatus = new Map() // 保存状态跟踪
-    this.failedSaves = new Map() // 失败的保存记录
-    
+    this.debounceDelay = options.debounceDelay || 2000; // 2秒不活动后保存
+    this.maxRetries = options.maxRetries || 3;
+    this.retryDelay = options.retryDelay || 1000; // 初始重试延迟
+    this.backoffMultiplier = options.backoffMultiplier || 2; // 指数退避倍数
+    this.storagePrefix = options.storagePrefix || "autosave_";
+    this.persistenceKey = options.persistenceKey || "autosave_data";
+
+    this.debounceTimers = new Map();
+    this.retryQueues = new Map();
+    this.saveCallbacks = new Map();
+    this.cache = new LocalStorageCache({ prefix: this.storagePrefix });
+    this.broadcastChannel = null;
+    this.saveStatus = new Map(); // 保存状态跟踪
+    this.failedSaves = new Map(); // 失败的保存记录
+
     // 初始化BroadcastChannel用于跨标签页同步
-    this._initBroadcastChannel()
+    this._initBroadcastChannel();
   }
 
   /**
@@ -41,18 +41,21 @@ export class AutoSaveManager {
    */
   _initBroadcastChannel() {
     try {
-      if (typeof BroadcastChannel !== 'undefined') {
-        this.broadcastChannel = new BroadcastChannel('autosave_channel')
+      if (typeof BroadcastChannel !== "undefined") {
+        this.broadcastChannel = new BroadcastChannel("autosave_channel");
         this.broadcastChannel.onmessage = (event) => {
-          this._handleCrossTabMessage(event.data)
-        }
+          this._handleCrossTabMessage(event.data);
+        };
       }
     } catch (error) {
-      console.warn('BroadcastChannel not available, using localStorage events:', error)
+      console.warn(
+        "BroadcastChannel not available, using localStorage events:",
+        error,
+      );
       // 降级到localStorage事件
-      window.addEventListener('storage', (event) => {
-        this._handleStorageEvent(event)
-      })
+      window.addEventListener("storage", (event) => {
+        this._handleStorageEvent(event);
+      });
     }
   }
 
@@ -60,11 +63,11 @@ export class AutoSaveManager {
    * 处理跨标签页消息
    */
   _handleCrossTabMessage(data) {
-    if (data.type === 'autosave_update') {
+    if (data.type === "autosave_update") {
       // 触发更新回调
-      const callback = this.saveCallbacks.get(data.key)
+      const callback = this.saveCallbacks.get(data.key);
       if (callback && callback.onCrossTabUpdate) {
-        callback.onCrossTabUpdate(data.value)
+        callback.onCrossTabUpdate(data.value);
       }
     }
   }
@@ -74,14 +77,14 @@ export class AutoSaveManager {
    */
   _handleStorageEvent(event) {
     if (event.key && event.key.startsWith(this.storagePrefix)) {
-      const key = event.key.substring(this.storagePrefix.length)
-      const callback = this.saveCallbacks.get(key)
+      const key = event.key.substring(this.storagePrefix.length);
+      const callback = this.saveCallbacks.get(key);
       if (callback && callback.onCrossTabUpdate) {
         try {
-          const value = JSON.parse(event.newValue)
-          callback.onCrossTabUpdate(value)
+          const value = JSON.parse(event.newValue);
+          callback.onCrossTabUpdate(value);
         } catch (error) {
-          console.error('Failed to parse cross-tab update:', error)
+          console.error("Failed to parse cross-tab update:", error);
         }
       }
     }
@@ -94,13 +97,13 @@ export class AutoSaveManager {
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
-          type: 'autosave_update',
+          type: "autosave_update",
           key,
           value,
-          timestamp: Date.now()
-        })
+          timestamp: Date.now(),
+        });
       } catch (error) {
-        console.warn('Failed to broadcast update:', error)
+        console.warn("Failed to broadcast update:", error);
       }
     }
   }
@@ -117,7 +120,7 @@ export class AutoSaveManager {
    * @param {number} options.debounceDelay - 防抖延迟（毫秒）
    */
   registerAutoSave(key, saveFunction, options = {}) {
-    const debounceDelay = options.debounceDelay || this.debounceDelay
+    const debounceDelay = options.debounceDelay || this.debounceDelay;
 
     // 保存回调
     this.saveCallbacks.set(key, {
@@ -125,21 +128,21 @@ export class AutoSaveManager {
       onSaveStart: options.onSaveStart,
       onSaveSuccess: options.onSaveSuccess,
       onSaveError: options.onSaveError,
-      onCrossTabUpdate: options.onCrossTabUpdate
-    })
+      onCrossTabUpdate: options.onCrossTabUpdate,
+    });
 
     // 初始化保存状态
     this.saveStatus.set(key, {
       isSaving: false,
       lastSaveTime: null,
       lastSaveSuccess: false,
-      errorCount: 0
-    })
+      errorCount: 0,
+    });
 
     // 返回触发自动保存的函数
     return (data) => {
-      this._triggerAutoSave(key, data, debounceDelay)
-    }
+      this._triggerAutoSave(key, data, debounceDelay);
+    };
   }
 
   /**
@@ -148,74 +151,74 @@ export class AutoSaveManager {
   _triggerAutoSave(key, data, debounceDelay) {
     // 清除现有的防抖计时器
     if (this.debounceTimers.has(key)) {
-      clearTimeout(this.debounceTimers.get(key))
+      clearTimeout(this.debounceTimers.get(key));
     }
 
     // 设置新的防抖计时器
     const timer = setTimeout(async () => {
-      await this._performSave(key, data)
-    }, debounceDelay)
+      await this._performSave(key, data);
+    }, debounceDelay);
 
-    this.debounceTimers.set(key, timer)
+    this.debounceTimers.set(key, timer);
   }
 
   /**
    * 执行保存
    */
   async _performSave(key, data) {
-    const callback = this.saveCallbacks.get(key)
-    if (!callback) return
+    const callback = this.saveCallbacks.get(key);
+    if (!callback) return;
 
-    const status = this.saveStatus.get(key)
-    status.isSaving = true
+    const status = this.saveStatus.get(key);
+    status.isSaving = true;
 
     // 触发保存开始回调
     if (callback.onSaveStart) {
-      callback.onSaveStart()
+      callback.onSaveStart();
     }
 
     try {
       // 执行保存函数
-      await callback.saveFunction(data)
+      await callback.saveFunction(data);
 
       // 保存成功
-      status.lastSaveTime = Date.now()
-      status.lastSaveSuccess = true
-      status.errorCount = 0
+      status.lastSaveTime = Date.now();
+      status.lastSaveSuccess = true;
+      status.errorCount = 0;
 
       // 清除失败记录
-      this.failedSaves.delete(key)
+      this.failedSaves.delete(key);
 
       // 触发保存成功回调
       if (callback.onSaveSuccess) {
-        callback.onSaveSuccess()
+        callback.onSaveSuccess();
       }
 
       // 广播跨标签页更新
-      this._broadcastUpdate(key, data)
+      this._broadcastUpdate(key, data);
     } catch (error) {
-      console.error(`Auto-save failed for key: ${key}`, error)
+      console.error(`Auto-save failed for key: ${key}`, error);
 
-      status.errorCount++
-      status.lastSaveSuccess = false
+      status.errorCount++;
+      status.lastSaveSuccess = false;
 
       // 记录失败的保存
       this.failedSaves.set(key, {
         data,
         error,
         timestamp: Date.now(),
-        retryCount: 0
-      })
+        retryCount: 0,
+      });
 
       // 触发保存失败回调
       if (callback.onSaveError) {
-        callback.onSaveError(error)
+        callback.onSaveError(error);
       }
 
       // 启动重试机制
-      this._scheduleRetry(key, data)
+      this._scheduleRetry(key, data);
     } finally {
-      status.isSaving = false
+      status.isSaving = false;
     }
   }
 
@@ -223,30 +226,33 @@ export class AutoSaveManager {
    * 调度重试
    */
   _scheduleRetry(key, data) {
-    const failedSave = this.failedSaves.get(key)
-    if (!failedSave) return
+    const failedSave = this.failedSaves.get(key);
+    if (!failedSave) return;
 
     if (failedSave.retryCount >= this.maxRetries) {
-      console.error(`Max retries reached for key: ${key}`)
-      return
+      console.error(`Max retries reached for key: ${key}`);
+      return;
     }
 
     // 计算重试延迟（指数退避）
-    const delay = this.retryDelay * Math.pow(this.backoffMultiplier, failedSave.retryCount)
+    const delay =
+      this.retryDelay * Math.pow(this.backoffMultiplier, failedSave.retryCount);
 
     // 清除现有的重试计时器
     if (this.retryQueues.has(key)) {
-      clearTimeout(this.retryQueues.get(key))
+      clearTimeout(this.retryQueues.get(key));
     }
 
     // 设置新的重试计时器
     const timer = setTimeout(async () => {
-      failedSave.retryCount++
-      console.log(`Retrying save for key: ${key} (attempt ${failedSave.retryCount}/${this.maxRetries})`)
-      await this._performSave(key, data)
-    }, delay)
+      failedSave.retryCount++;
+      console.log(
+        `Retrying save for key: ${key} (attempt ${failedSave.retryCount}/${this.maxRetries})`,
+      );
+      await this._performSave(key, data);
+    }, delay);
 
-    this.retryQueues.set(key, timer)
+    this.retryQueues.set(key, timer);
   }
 
   /**
@@ -255,26 +261,26 @@ export class AutoSaveManager {
   async saveNow(key, data) {
     // 清除防抖计时器
     if (this.debounceTimers.has(key)) {
-      clearTimeout(this.debounceTimers.get(key))
-      this.debounceTimers.delete(key)
+      clearTimeout(this.debounceTimers.get(key));
+      this.debounceTimers.delete(key);
     }
 
     // 执行保存
-    await this._performSave(key, data)
+    await this._performSave(key, data);
   }
 
   /**
    * 获取保存状态
    */
   getSaveStatus(key) {
-    return this.saveStatus.get(key) || null
+    return this.saveStatus.get(key) || null;
   }
 
   /**
    * 获取所有保存状态
    */
   getAllSaveStatus() {
-    return Object.fromEntries(this.saveStatus)
+    return Object.fromEntries(this.saveStatus);
   }
 
   /**
@@ -283,25 +289,25 @@ export class AutoSaveManager {
   destroy() {
     // 清除所有防抖计时器
     for (const timer of this.debounceTimers.values()) {
-      clearTimeout(timer)
+      clearTimeout(timer);
     }
-    this.debounceTimers.clear()
+    this.debounceTimers.clear();
 
     // 清除所有重试计时器
     for (const timer of this.retryQueues.values()) {
-      clearTimeout(timer)
+      clearTimeout(timer);
     }
-    this.retryQueues.clear()
+    this.retryQueues.clear();
 
     // 关闭BroadcastChannel
     if (this.broadcastChannel) {
-      this.broadcastChannel.close()
+      this.broadcastChannel.close();
     }
 
     // 清除回调
-    this.saveCallbacks.clear()
-    this.saveStatus.clear()
-    this.failedSaves.clear()
+    this.saveCallbacks.clear();
+    this.saveStatus.clear();
+    this.failedSaves.clear();
   }
 }
 
@@ -310,22 +316,22 @@ export class AutoSaveManager {
  */
 export class PreferencePersistenceManager {
   constructor(options = {}) {
-    this.storagePrefix = options.storagePrefix || 'preference_'
-    this.cache = new LocalStorageCache({ prefix: this.storagePrefix })
-    this.preferences = new Map()
-    this.changeCallbacks = new Map()
+    this.storagePrefix = options.storagePrefix || "preference_";
+    this.cache = new LocalStorageCache({ prefix: this.storagePrefix });
+    this.preferences = new Map();
+    this.changeCallbacks = new Map();
   }
 
   /**
    * 设置偏好
    */
   setPreference(key, value) {
-    this.preferences.set(key, value)
-    this.cache.set(key, value)
+    this.preferences.set(key, value);
+    this.cache.set(key, value);
 
     // 触发变更回调
-    const callbacks = this.changeCallbacks.get(key) || []
-    callbacks.forEach(callback => callback(value))
+    const callbacks = this.changeCallbacks.get(key) || [];
+    callbacks.forEach((callback) => callback(value));
   }
 
   /**
@@ -334,30 +340,30 @@ export class PreferencePersistenceManager {
   getPreference(key, defaultValue = null) {
     // 先从内存获取
     if (this.preferences.has(key)) {
-      return this.preferences.get(key)
+      return this.preferences.get(key);
     }
 
     // 从localStorage获取
-    const value = this.cache.get(key)
+    const value = this.cache.get(key);
     if (value !== null) {
-      this.preferences.set(key, value)
-      return value
+      this.preferences.set(key, value);
+      return value;
     }
 
-    return defaultValue
+    return defaultValue;
   }
 
   /**
    * 加载所有偏好
    */
   loadAllPreferences() {
-    const keys = this.cache.keys()
-    keys.forEach(key => {
-      const value = this.cache.get(key)
+    const keys = this.cache.keys();
+    keys.forEach((key) => {
+      const value = this.cache.get(key);
       if (value !== null) {
-        this.preferences.set(key, value)
+        this.preferences.set(key, value);
       }
-    })
+    });
   }
 
   /**
@@ -365,34 +371,34 @@ export class PreferencePersistenceManager {
    */
   onPreferenceChange(key, callback) {
     if (!this.changeCallbacks.has(key)) {
-      this.changeCallbacks.set(key, [])
+      this.changeCallbacks.set(key, []);
     }
-    this.changeCallbacks.get(key).push(callback)
+    this.changeCallbacks.get(key).push(callback);
 
     // 返回取消监听函数
     return () => {
-      const callbacks = this.changeCallbacks.get(key)
-      const index = callbacks.indexOf(callback)
+      const callbacks = this.changeCallbacks.get(key);
+      const index = callbacks.indexOf(callback);
       if (index > -1) {
-        callbacks.splice(index, 1)
+        callbacks.splice(index, 1);
       }
-    }
+    };
   }
 
   /**
    * 删除偏好
    */
   deletePreference(key) {
-    this.preferences.delete(key)
-    this.cache.delete(key)
+    this.preferences.delete(key);
+    this.cache.delete(key);
   }
 
   /**
    * 清空所有偏好
    */
   clearAllPreferences() {
-    this.preferences.clear()
-    this.cache.clear()
+    this.preferences.clear();
+    this.cache.clear();
   }
 }
 
@@ -401,10 +407,10 @@ export class PreferencePersistenceManager {
  */
 export class FormDataRecoveryManager {
   constructor(options = {}) {
-    this.storagePrefix = options.storagePrefix || 'form_recovery_'
-    this.cache = new LocalStorageCache({ prefix: this.storagePrefix })
-    this.formData = new Map()
-    this.recoveryCallbacks = new Map()
+    this.storagePrefix = options.storagePrefix || "form_recovery_";
+    this.cache = new LocalStorageCache({ prefix: this.storagePrefix });
+    this.formData = new Map();
+    this.recoveryCallbacks = new Map();
   }
 
   /**
@@ -413,9 +419,9 @@ export class FormDataRecoveryManager {
   saveFormData(formId, data) {
     this.formData.set(formId, {
       data,
-      timestamp: Date.now()
-    })
-    this.cache.set(formId, data)
+      timestamp: Date.now(),
+    });
+    this.cache.set(formId, data);
   }
 
   /**
@@ -424,43 +430,43 @@ export class FormDataRecoveryManager {
   recoverFormData(formId) {
     // 先从内存获取
     if (this.formData.has(formId)) {
-      return this.formData.get(formId).data
+      return this.formData.get(formId).data;
     }
 
     // 从localStorage获取
-    const data = this.cache.get(formId)
+    const data = this.cache.get(formId);
     if (data !== null) {
       this.formData.set(formId, {
         data,
-        timestamp: Date.now()
-      })
-      return data
+        timestamp: Date.now(),
+      });
+      return data;
     }
 
-    return null
+    return null;
   }
 
   /**
    * 检查是否有未保存的数据
    */
   hasUnsavedData(formId) {
-    return this.formData.has(formId) || this.cache.has(formId)
+    return this.formData.has(formId) || this.cache.has(formId);
   }
 
   /**
    * 清除表单数据
    */
   clearFormData(formId) {
-    this.formData.delete(formId)
-    this.cache.delete(formId)
+    this.formData.delete(formId);
+    this.cache.delete(formId);
   }
 
   /**
    * 清除所有表单数据
    */
   clearAllFormData() {
-    this.formData.clear()
-    this.cache.clear()
+    this.formData.clear();
+    this.cache.clear();
   }
 
   /**
@@ -468,26 +474,26 @@ export class FormDataRecoveryManager {
    */
   onFormRecovery(formId, callback) {
     if (!this.recoveryCallbacks.has(formId)) {
-      this.recoveryCallbacks.set(formId, [])
+      this.recoveryCallbacks.set(formId, []);
     }
-    this.recoveryCallbacks.get(formId).push(callback)
+    this.recoveryCallbacks.get(formId).push(callback);
 
     // 返回取消注册函数
     return () => {
-      const callbacks = this.recoveryCallbacks.get(formId)
-      const index = callbacks.indexOf(callback)
+      const callbacks = this.recoveryCallbacks.get(formId);
+      const index = callbacks.indexOf(callback);
       if (index > -1) {
-        callbacks.splice(index, 1)
+        callbacks.splice(index, 1);
       }
-    }
+    };
   }
 
   /**
    * 触发恢复回调
    */
   triggerRecovery(formId, data) {
-    const callbacks = this.recoveryCallbacks.get(formId) || []
-    callbacks.forEach(callback => callback(data))
+    const callbacks = this.recoveryCallbacks.get(formId) || [];
+    callbacks.forEach((callback) => callback(data));
   }
 
   /**
@@ -495,18 +501,18 @@ export class FormDataRecoveryManager {
    */
   setupBeforeUnloadSave(formId, getFormDataFn) {
     const handleBeforeUnload = () => {
-      const data = getFormDataFn()
+      const data = getFormDataFn();
       if (data) {
-        this.saveFormData(formId, data)
+        this.saveFormData(formId, data);
       }
-    }
+    };
 
-    window.addEventListener('beforeunload', handleBeforeUnload)
+    window.addEventListener("beforeunload", handleBeforeUnload);
 
     // 返回移除监听器的函数
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-    }
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
   }
 }
 
@@ -515,12 +521,13 @@ export class FormDataRecoveryManager {
  */
 export class CrossTabSyncManager {
   constructor(options = {}) {
-    this.channelName = options.channelName || 'app_sync_channel'
-    this.broadcastChannel = null
-    this.syncCallbacks = new Map()
-    this.conflictResolver = options.conflictResolver || this._defaultConflictResolver
+    this.channelName = options.channelName || "app_sync_channel";
+    this.broadcastChannel = null;
+    this.syncCallbacks = new Map();
+    this.conflictResolver =
+      options.conflictResolver || this._defaultConflictResolver;
 
-    this._initBroadcastChannel()
+    this._initBroadcastChannel();
   }
 
   /**
@@ -528,14 +535,14 @@ export class CrossTabSyncManager {
    */
   _initBroadcastChannel() {
     try {
-      if (typeof BroadcastChannel !== 'undefined') {
-        this.broadcastChannel = new BroadcastChannel(this.channelName)
+      if (typeof BroadcastChannel !== "undefined") {
+        this.broadcastChannel = new BroadcastChannel(this.channelName);
         this.broadcastChannel.onmessage = (event) => {
-          this._handleMessage(event.data)
-        }
+          this._handleMessage(event.data);
+        };
       }
     } catch (error) {
-      console.warn('BroadcastChannel not available:', error)
+      console.warn("BroadcastChannel not available:", error);
     }
   }
 
@@ -543,10 +550,10 @@ export class CrossTabSyncManager {
    * 处理消息
    */
   _handleMessage(data) {
-    if (data.type === 'sync_update') {
-      const callback = this.syncCallbacks.get(data.key)
+    if (data.type === "sync_update") {
+      const callback = this.syncCallbacks.get(data.key);
       if (callback) {
-        callback(data.value, data.source)
+        callback(data.value, data.source);
       }
     }
   }
@@ -558,14 +565,14 @@ export class CrossTabSyncManager {
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
-          type: 'sync_update',
+          type: "sync_update",
           key,
           value,
           source: window.location.href,
-          timestamp: Date.now()
-        })
+          timestamp: Date.now(),
+        });
       } catch (error) {
-        console.warn('Failed to broadcast update:', error)
+        console.warn("Failed to broadcast update:", error);
       }
     }
   }
@@ -574,26 +581,26 @@ export class CrossTabSyncManager {
    * 注册同步回调
    */
   onSync(key, callback) {
-    this.syncCallbacks.set(key, callback)
+    this.syncCallbacks.set(key, callback);
 
     // 返回取消注册函数
     return () => {
-      this.syncCallbacks.delete(key)
-    }
+      this.syncCallbacks.delete(key);
+    };
   }
 
   /**
    * 默认冲突解决策略（最后写入获胜）
    */
   _defaultConflictResolver(local, remote) {
-    return remote.timestamp > local.timestamp ? remote.value : local.value
+    return remote.timestamp > local.timestamp ? remote.value : local.value;
   }
 
   /**
    * 设置自定义冲突解决策略
    */
   setConflictResolver(resolver) {
-    this.conflictResolver = resolver
+    this.conflictResolver = resolver;
   }
 
   /**
@@ -601,9 +608,9 @@ export class CrossTabSyncManager {
    */
   destroy() {
     if (this.broadcastChannel) {
-      this.broadcastChannel.close()
+      this.broadcastChannel.close();
     }
-    this.syncCallbacks.clear()
+    this.syncCallbacks.clear();
   }
 }
 
@@ -612,19 +619,19 @@ export class CrossTabSyncManager {
  */
 export class PersistenceManager {
   constructor(options = {}) {
-    this.autoSave = new AutoSaveManager(options.autoSave)
-    this.preferences = new PreferencePersistenceManager(options.preferences)
-    this.formRecovery = new FormDataRecoveryManager(options.formRecovery)
-    this.crossTabSync = new CrossTabSyncManager(options.crossTabSync)
+    this.autoSave = new AutoSaveManager(options.autoSave);
+    this.preferences = new PreferencePersistenceManager(options.preferences);
+    this.formRecovery = new FormDataRecoveryManager(options.formRecovery);
+    this.crossTabSync = new CrossTabSyncManager(options.crossTabSync);
   }
 
   /**
    * 销毁所有管理器
    */
   destroy() {
-    this.autoSave.destroy()
-    this.crossTabSync.destroy()
+    this.autoSave.destroy();
+    this.crossTabSync.destroy();
   }
 }
 
-export default PersistenceManager
+export default PersistenceManager;

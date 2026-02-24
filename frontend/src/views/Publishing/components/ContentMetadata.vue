@@ -1,9 +1,9 @@
 <template>
   <div class="content-metadata">
-    <el-form 
+    <el-form
       ref="formRef"
-      :model="formData" 
-      :rules="rules" 
+      :model="formData"
+      :rules="rules"
       label-width="80px"
       label-position="top"
     >
@@ -80,19 +80,28 @@
             :on-success="handleCoverSuccess"
             :on-error="handleCoverError"
           >
-            <img v-if="formData.coverImage" :src="formData.coverImage" class="cover-image" />
+            <img
+              v-if="formData.coverImage"
+              :src="formData.coverImage"
+              class="cover-image"
+            />
             <el-icon v-else class="cover-uploader-icon"><Plus /></el-icon>
           </el-upload>
-          <div class="cover-actions" v-if="formData.coverImage">
+          <div v-if="formData.coverImage" class="cover-actions">
             <el-button size="small" @click="handlePreviewCover">预览</el-button>
-            <el-button size="small" type="danger" @click="handleRemoveCover">删除</el-button>
+            <el-button size="small" type="danger" @click="handleRemoveCover"
+              >删除</el-button
+            >
           </div>
         </div>
       </el-form-item>
 
       <!-- 发布时间 -->
       <el-form-item label="发布时间" prop="publishTime">
-        <el-radio-group v-model="publishTimeType" @change="handlePublishTimeTypeChange">
+        <el-radio-group
+          v-model="publishTimeType"
+          @change="handlePublishTimeTypeChange"
+        >
           <el-radio label="now">立即发布</el-radio>
           <el-radio label="schedule">定时发布</el-radio>
         </el-radio-group>
@@ -109,7 +118,10 @@
 
       <!-- 可见性 -->
       <el-form-item label="可见性" prop="visibility">
-        <el-radio-group v-model="formData.visibility" @change="handleVisibilityChange">
+        <el-radio-group
+          v-model="formData.visibility"
+          @change="handleVisibilityChange"
+        >
           <el-radio label="public">公开</el-radio>
           <el-radio label="private">私密</el-radio>
           <el-radio label="friends">仅好友</el-radio>
@@ -154,176 +166,183 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { ref, reactive, watch } from "vue";
+import { ElMessage } from "element-plus";
+import { Plus } from "@element-plus/icons-vue";
 
 const props = defineProps({
   modelValue: {
     type: Object,
-    default: () => ({})
+    default: () => ({}),
   },
   uploadUrl: {
     type: String,
-    default: '/api/upload'
+    default: "/api/upload",
   },
   suggestedTags: {
     type: Array,
-    default: () => ['科技', '生活', '美食', '旅游', '娱乐', '教育']
+    default: () => ["科技", "生活", "美食", "旅游", "娱乐", "教育"],
   },
   categories: {
     type: Array,
     default: () => [
-      { label: '科技', value: 'tech' },
-      { label: '生活', value: 'life' },
-      { label: '美食', value: 'food' },
-      { label: '旅游', value: 'travel' },
-      { label: '娱乐', value: 'entertainment' },
-      { label: '教育', value: 'education' }
-    ]
-  }
-})
+      { label: "科技", value: "tech" },
+      { label: "生活", value: "life" },
+      { label: "美食", value: "food" },
+      { label: "旅游", value: "travel" },
+      { label: "娱乐", value: "entertainment" },
+      { label: "教育", value: "education" },
+    ],
+  },
+});
 
-const emit = defineEmits(['update:modelValue', 'change'])
+const emit = defineEmits(["update:modelValue", "change"]);
 
-const formRef = ref()
-const publishTimeType = ref('now')
-const showPreview = ref(false)
+const formRef = ref();
+const publishTimeType = ref("now");
+const showPreview = ref(false);
 
 const formData = reactive({
-  title: '',
-  summary: '',
+  title: "",
+  summary: "",
   tags: [],
-  category: '',
-  coverImage: '',
+  category: "",
+  coverImage: "",
   publishTime: null,
-  visibility: 'public',
+  visibility: "public",
   allowComments: true,
   isOriginal: true,
-  sourceUrl: '',
-  ...props.modelValue
-})
+  sourceUrl: "",
+  ...props.modelValue,
+});
 
 // 表单验证规则
 const rules = {
   title: [
-    { required: true, message: '请输入标题', trigger: 'blur' },
-    { min: 2, max: 100, message: '标题长度在 2 到 100 个字符', trigger: 'blur' }
+    { required: true, message: "请输入标题", trigger: "blur" },
+    {
+      min: 2,
+      max: 100,
+      message: "标题长度在 2 到 100 个字符",
+      trigger: "blur",
+    },
   ],
   summary: [
-    { max: 200, message: '摘要长度不能超过 200 个字符', trigger: 'blur' }
+    { max: 200, message: "摘要长度不能超过 200 个字符", trigger: "blur" },
   ],
-  category: [
-    { required: true, message: '请选择分类', trigger: 'change' }
-  ]
-}
+  category: [{ required: true, message: "请选择分类", trigger: "change" }],
+};
 
 // 监听表单数据变化
-watch(formData, (newValue) => {
-  emit('update:modelValue', { ...newValue })
-  emit('change', { ...newValue })
-}, { deep: true })
+watch(
+  formData,
+  (newValue) => {
+    emit("update:modelValue", { ...newValue });
+    emit("change", { ...newValue });
+  },
+  { deep: true },
+);
 
 // 方法
 const handleTitleInput = () => {
   // 可以添加标题输入的额外逻辑
-}
+};
 
 const handleSummaryInput = () => {
   // 可以添加摘要输入的额外逻辑
-}
+};
 
 const handleTagsChange = () => {
   // 限制标签数量
   if (formData.tags.length > 5) {
-    formData.tags = formData.tags.slice(0, 5)
-    ElMessage.warning('最多只能添加5个标签')
+    formData.tags = formData.tags.slice(0, 5);
+    ElMessage.warning("最多只能添加5个标签");
   }
-}
+};
 
 const handleCategoryChange = () => {
   // 分类变化时的逻辑
-}
+};
 
 const beforeCoverUpload = (file) => {
-  const isImage = file.type.startsWith('image/')
-  const isLt2M = file.size / 1024 / 1024 < 2
+  const isImage = file.type.startsWith("image/");
+  const isLt2M = file.size / 1024 / 1024 < 2;
 
   if (!isImage) {
-    ElMessage.error('只能上传图片文件!')
-    return false
+    ElMessage.error("只能上传图片文件!");
+    return false;
   }
   if (!isLt2M) {
-    ElMessage.error('图片大小不能超过 2MB!')
-    return false
+    ElMessage.error("图片大小不能超过 2MB!");
+    return false;
   }
-  return true
-}
+  return true;
+};
 
 const handleCoverSuccess = (response, file) => {
-  formData.coverImage = URL.createObjectURL(file.raw)
-  ElMessage.success('封面上传成功')
-}
+  formData.coverImage = URL.createObjectURL(file.raw);
+  ElMessage.success("封面上传成功");
+};
 
 const handleCoverError = () => {
-  ElMessage.error('封面上传失败')
-}
+  ElMessage.error("封面上传失败");
+};
 
 const handlePreviewCover = () => {
-  showPreview.value = true
-}
+  showPreview.value = true;
+};
 
 const handleRemoveCover = () => {
-  formData.coverImage = ''
-  ElMessage.success('封面已删除')
-}
+  formData.coverImage = "";
+  ElMessage.success("封面已删除");
+};
 
 const handlePublishTimeTypeChange = () => {
-  if (publishTimeType.value === 'now') {
-    formData.publishTime = null
+  if (publishTimeType.value === "now") {
+    formData.publishTime = null;
   }
-}
+};
 
 const handlePublishTimeChange = () => {
   // 发布时间变化时的逻辑
-}
+};
 
 const handleVisibilityChange = () => {
   // 可见性变化时的逻辑
-}
+};
 
 const handleCommentsChange = () => {
   // 评论设置变化时的逻辑
-}
+};
 
 const handleOriginalChange = () => {
   if (formData.isOriginal) {
-    formData.sourceUrl = ''
+    formData.sourceUrl = "";
   }
-}
+};
 
 const handleSourceUrlInput = () => {
   // 来源链接输入的逻辑
-}
+};
 
 const disabledDate = (time) => {
   // 不能选择过去的日期
-  return time.getTime() < Date.now() - 8.64e7
-}
+  return time.getTime() < Date.now() - 8.64e7;
+};
 
 // 暴露验证方法
 const validate = async () => {
   try {
-    await formRef.value.validate()
-    return true
+    await formRef.value.validate();
+    return true;
   } catch (error) {
-    return false
+    return false;
   }
-}
+};
 
 defineExpose({
-  validate
-})
+  validate,
+});
 </script>
 
 <style scoped>

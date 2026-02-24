@@ -1,16 +1,15 @@
-/**
- * CollectionHistoryEmpty - 采集历史空状态组件
- * 
- * 提取自CollectionHistory的空状态显示功能
- * 
- * @component
- * @example
- * <CollectionHistoryEmpty
- *   :has-filters="hasFilters"
- *   @clear-filters="handleClearFilters"
- *   @start-collection="handleStartCollection"
- * />
- */
+/** * CollectionHistoryEmpty - 采集历史空状态组件 * *
+提取自CollectionHistory的空状态显示功能 * * @component * @example *
+<CollectionHistoryEmpty
+  *
+  :has-filters="hasFilters"
+  *
+  @clear-filters="handleClearFilters"
+  *
+  @start-collection="handleStartCollection"
+  *
+/>
+*/
 
 <template>
   <div class="empty-state-container">
@@ -21,27 +20,23 @@
       </div>
 
       <h3 class="empty-title">
-        {{ hasFilters ? '没有找到匹配的数据' : '暂无采集数据' }}
+        {{ hasFilters ? "没有找到匹配的数据" : "暂无采集数据" }}
       </h3>
 
       <p class="empty-description">
-        {{ hasFilters ? '尝试调整筛选条件或搜索关键词' : '开始采集数据以查看历史记录' }}
+        {{
+          hasFilters
+            ? "尝试调整筛选条件或搜索关键词"
+            : "开始采集数据以查看历史记录"
+        }}
       </p>
 
       <div class="empty-actions">
-        <el-button
-          v-if="hasFilters"
-          type="primary"
-          @click="handleClearFilters"
-        >
+        <el-button v-if="hasFilters" type="primary" @click="handleClearFilters">
           <el-icon><Delete /></el-icon>
           清除筛选条件
         </el-button>
-        <el-button
-          v-else
-          type="primary"
-          @click="handleStartCollection"
-        >
+        <el-button v-else type="primary" @click="handleStartCollection">
           <el-icon><VideoPlay /></el-icon>
           开始采集
         </el-button>
@@ -65,32 +60,38 @@
 </template>
 
 <script setup>
-import { Search, Folder, Delete, VideoPlay, QuestionFilled } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import {
+  Search,
+  Folder,
+  Delete,
+  VideoPlay,
+  QuestionFilled,
+} from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
 
 const props = defineProps({
   hasFilters: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
 const emit = defineEmits({
-  'clear-filters': () => true,
-  'start-collection': () => true
-})
+  "clear-filters": () => true,
+  "start-collection": () => true,
+});
 
 const handleClearFilters = () => {
-  emit('clear-filters')
-}
+  emit("clear-filters");
+};
 
 const handleStartCollection = () => {
-  emit('start-collection')
-}
+  emit("start-collection");
+};
 
 const handleViewGuide = () => {
-  ElMessage.info('帮助文档功能开发中...')
-}
+  ElMessage.info("帮助文档功能开发中...");
+};
 </script>
 
 <style scoped>

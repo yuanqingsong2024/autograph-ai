@@ -176,22 +176,22 @@ export default defineConfig({
             // 其他第三方库
             return 'vendor';
           }
-          
+
           // 数据采集模块单独打包
           if (id.includes('/views/DataCollection/')) {
             return 'data-collection';
           }
-          
+
           // 设置页面模块单独打包
           if (id.includes('/views/Settings/')) {
             return 'settings';
           }
-          
+
           // AI生成模块单独打包
           if (id.includes('/views/AIGeneration/')) {
             return 'ai-generation';
           }
-          
+
           // 发布模块单独打包
           if (id.includes('/views/Publishing/')) {
             return 'publishing';
@@ -220,14 +220,5 @@ export default defineConfig({
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14']
   },
   base: process.env.NODE_ENV === 'production' ? './' : '/',
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./tests/setup.js'],
-    css: {
-      modules: {
-        classNameStrategy: 'non-scoped'
-      }
-    }
-  }
+
 })

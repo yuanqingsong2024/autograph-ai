@@ -7,14 +7,19 @@
           <p>更新您的个人信息和联系方式，让其他人更好地了解您</p>
         </div>
         <div class="header-actions">
-          <el-button @click="resetForm" :icon="RefreshLeft">重置</el-button>
-          <el-button type="primary" @click="handleSubmit" :loading="saving" :icon="Check">
+          <el-button :icon="RefreshLeft" @click="resetForm">重置</el-button>
+          <el-button
+            type="primary"
+            :loading="saving"
+            :icon="Check"
+            @click="handleSubmit"
+          >
             保存更改
           </el-button>
         </div>
       </div>
     </div>
-    
+
     <div class="form-container">
       <el-form
         ref="formRef"
@@ -76,209 +81,215 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { useUserStore } from '@/stores/user'
-import { 
-  User, 
-  Message, 
-  InfoFilled, 
-  Check, 
-  RefreshLeft 
-} from '@element-plus/icons-vue'
+import { ref, reactive, computed, watch, onMounted } from "vue";
+import { ElMessage } from "element-plus";
+import { useUserStore } from "@/stores/user";
+import {
+  User,
+  Message,
+  InfoFilled,
+  Check,
+  RefreshLeft,
+} from "@element-plus/icons-vue";
 
-const userStore = useUserStore()
-const formRef = ref(null)
-const saving = ref(false)
+const userStore = useUserStore();
+const formRef = ref(null);
+const saving = ref(false);
 
 // Props
 const props = defineProps({
   initialData: {
     type: Object,
     default: () => ({
-      username: '',
-      email: '',
-      bio: ''
-    })
-  }
-})
+      username: "",
+      email: "",
+      bio: "",
+    }),
+  },
+});
 
 // Emit
-const emit = defineEmits(['update:success', 'update:error'])
+const emit = defineEmits(["update:success", "update:error"]);
 
 // Form data
 const formData = reactive({
-  username: '',
-  email: '',
-  bio: ''
-})
+  username: "",
+  email: "",
+  bio: "",
+});
 
 // Original data for change detection
 const originalData = reactive({
-  username: '',
-  email: '',
-  bio: ''
-})
+  username: "",
+  email: "",
+  bio: "",
+});
 
 // Validation rules
 const rules = {
   username: [
     {
       required: true,
-      message: '请输入用户名',
-      trigger: 'blur'
+      message: "请输入用户名",
+      trigger: "blur",
     },
     {
       min: 2,
       max: 50,
-      message: '用户名长度应在 2 到 50 个字符之间',
-      trigger: 'blur'
+      message: "用户名长度应在 2 到 50 个字符之间",
+      trigger: "blur",
     },
     {
       pattern: /^[a-zA-Z0-9_\u4e00-\u9fa5]+$/,
-      message: '用户名只能包含字母、数字、下划线和中文',
-      trigger: 'blur'
-    }
+      message: "用户名只能包含字母、数字、下划线和中文",
+      trigger: "blur",
+    },
   ],
   bio: [
     {
       max: 200,
-      message: '个人简介不能超过 200 个字符',
-      trigger: 'blur'
-    }
-  ]
-}
+      message: "个人简介不能超过 200 个字符",
+      trigger: "blur",
+    },
+  ],
+};
 
 // Computed: Check if form has changes
 const hasChanges = computed(() => {
   return (
     formData.username !== originalData.username ||
     formData.bio !== originalData.bio
-  )
-})
+  );
+});
 
 // Initialize form data
 const initializeForm = () => {
-  const userData = props.initialData || userStore.userInfo
-  
-  formData.username = userData.username || ''
-  formData.email = userData.email || ''
-  formData.bio = userData.bio || ''
-  
-  // Store original data
-  originalData.username = formData.username
-  originalData.email = formData.email
-  originalData.bio = formData.bio
-}
+  const userData = props.initialData || userStore.userInfo;
 
-const submitting = ref(false)
-const apiErrors = ref({})
+  formData.username = userData.username || "";
+  formData.email = userData.email || "";
+  formData.bio = userData.bio || "";
+
+  // Store original data
+  originalData.username = formData.username;
+  originalData.email = formData.email;
+  originalData.bio = formData.bio;
+};
+
+const submitting = ref(false);
+const apiErrors = ref({});
 
 // Handle form submission
 const handleSubmit = async () => {
-  if (!formRef.value) return
-  
+  if (!formRef.value) return;
+
   if (submitting.value) {
-    ElMessage.warning('正在保存中，请稍候...')
-    return
+    ElMessage.warning("正在保存中，请稍候...");
+    return;
   }
-  
+
   try {
-    apiErrors.value = {}
-    await formRef.value.validate()
-    
+    apiErrors.value = {};
+    await formRef.value.validate();
+
     if (!hasChanges.value) {
-      ElMessage.info('没有需要保存的更改')
-      return
+      ElMessage.info("没有需要保存的更改");
+      return;
     }
-    
-    saving.value = true
-    submitting.value = true
-    
-    const updateData = {}
+
+    saving.value = true;
+    submitting.value = true;
+
+    const updateData = {};
     if (formData.username !== originalData.username) {
-      updateData.username = formData.username
+      updateData.username = formData.username;
     }
     if (formData.bio !== originalData.bio) {
-      updateData.bio = formData.bio
+      updateData.bio = formData.bio;
     }
-    
-    const result = await userStore.updateUserInfo(updateData)
-    
+
+    const result = await userStore.updateUserInfo(updateData);
+
     if (result.success) {
-      originalData.username = formData.username
-      originalData.bio = formData.bio
-      
-      ElMessage.success('个人资料更新成功')
-      emit('update:success', result.data)
+      originalData.username = formData.username;
+      originalData.bio = formData.bio;
+
+      ElMessage.success("个人资料更新成功");
+      emit("update:success", result.data);
     } else {
-      throw new Error(result.error || '更新失败')
+      throw new Error(result.error || "更新失败");
     }
   } catch (error) {
-    console.error('保存个人资料失败:', error)
-    
+    console.error("保存个人资料失败:", error);
+
     if (error.errors) {
-      return
+      return;
     }
-    
+
     if (error.response?.data?.errors) {
-      apiErrors.value = error.response.data.errors
-      const firstError = Object.values(apiErrors.value)[0]
+      apiErrors.value = error.response.data.errors;
+      const firstError = Object.values(apiErrors.value)[0];
       if (firstError) {
-        ElMessage.error(Array.isArray(firstError) ? firstError[0] : firstError)
+        ElMessage.error(Array.isArray(firstError) ? firstError[0] : firstError);
       }
     } else {
-      let errorMsg = '保存失败，请重试'
-      
+      let errorMsg = "保存失败，请重试";
+
       if (error.message) {
-        if (error.message.includes('网络') || error.message.includes('Network')) {
-          errorMsg = '网络连接失败，请检查网络后重试'
-        } else if (error.message.includes('超时') || error.message.includes('timeout')) {
-          errorMsg = '请求超时，请重试'
+        if (
+          error.message.includes("网络") ||
+          error.message.includes("Network")
+        ) {
+          errorMsg = "网络连接失败，请检查网络后重试";
+        } else if (
+          error.message.includes("超时") ||
+          error.message.includes("timeout")
+        ) {
+          errorMsg = "请求超时，请重试";
         } else {
-          errorMsg = error.message
+          errorMsg = error.message;
         }
       }
-      
-      ElMessage.error(errorMsg)
+
+      ElMessage.error(errorMsg);
     }
-    
-    emit('update:error', error)
+
+    emit("update:error", error);
   } finally {
-    saving.value = false
-    submitting.value = false
+    saving.value = false;
+    submitting.value = false;
   }
-}
+};
 
 // Reset form
 const resetForm = () => {
-  formData.username = originalData.username
-  formData.email = originalData.email
-  formData.bio = originalData.bio
-  formRef.value?.clearValidate()
-  ElMessage.info('已重置表单')
-}
+  formData.username = originalData.username;
+  formData.email = originalData.email;
+  formData.bio = originalData.bio;
+  formRef.value?.clearValidate();
+  ElMessage.info("已重置表单");
+};
 
 // Watch for prop changes
 watch(
   () => props.initialData,
   () => {
-    initializeForm()
+    initializeForm();
   },
-  { deep: true }
-)
+  { deep: true },
+);
 
 // Initialize on mount
 onMounted(() => {
-  initializeForm()
-})
+  initializeForm();
+});
 
 // Expose methods for parent component
 defineExpose({
   validate: () => formRef.value?.validate(),
   resetFields: () => formRef.value?.resetFields(),
-  hasChanges: () => hasChanges.value
-})
+  hasChanges: () => hasChanges.value,
+});
 </script>
 
 <style scoped>
@@ -292,7 +303,11 @@ defineExpose({
 .form-header {
   margin-bottom: var(--spacing-8, 32px);
   padding: var(--spacing-8, 32px);
-  background: linear-gradient(135deg, var(--color-primary-50, #f0f4ff) 0%, var(--color-primary-100, #e0e7ff) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--color-primary-50, #f0f4ff) 0%,
+    var(--color-primary-100, #e0e7ff) 100%
+  );
   border-radius: var(--border-radius-xl, 12px);
   border: 1px solid var(--color-primary-200, #c7d2fe);
 }
@@ -334,13 +349,17 @@ defineExpose({
   background: white;
   border-radius: var(--border-radius-xl, 12px);
   border: 1px solid var(--color-border-light, #e5e7eb);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
   overflow: hidden;
   transition: all 0.3s ease;
 }
 
 .form-card:hover {
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  box-shadow:
+    0 10px 15px -3px rgba(0, 0, 0, 0.1),
+    0 4px 6px -2px rgba(0, 0, 0, 0.05);
   transform: translateY(-2px);
 }
 
@@ -421,15 +440,15 @@ defineExpose({
     flex-direction: column;
     align-items: stretch;
   }
-  
+
   .header-actions {
     justify-content: flex-end;
   }
-  
+
   .card-content {
     padding: var(--spacing-6, 24px);
   }
-  
+
   .form-header {
     padding: var(--spacing-6, 24px);
   }
@@ -464,151 +483,75 @@ html[data-theme="dark"] .card-content,
 }
 </style>
 
-
-/* ===== 深色主题全面优化 ===== */
-
-/* 页面背景 */
-[data-theme="dark"] .profile-form {
-  background: transparent;
-}
-
-/* 顶部Header区域 */
-html[data-theme="dark"] .profile-form .form-header,
-[data-theme="dark"] .profile-form .form-header,
-[data-theme="dark"] #pane-edit .form-header,
-[data-theme="dark"] .el-tab-pane .form-header {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%) !important;
-  border: 1px solid rgba(99, 102, 241, 0.3) !important;
-  backdrop-filter: blur(10px);
-}
-
-html[data-theme="dark"] .profile-form .header-text h3,
-[data-theme="dark"] .header-text h3,
-[data-theme="dark"] #pane-edit .header-text h3,
-[data-theme="dark"] .el-tab-pane .header-text h3 {
-  color: #e2e8f0 !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-
-html[data-theme="dark"] .profile-form .header-text p,
-[data-theme="dark"] .header-text p,
-[data-theme="dark"] #pane-edit .header-text p,
-[data-theme="dark"] .el-tab-pane .header-text p {
-  color: #cbd5e1 !important;
-}
-
-/* Header按钮 */
-html[data-theme="dark"] .profile-form .header-actions .el-button,
-[data-theme="dark"] .header-actions .el-button,
-[data-theme="dark"] #pane-edit .header-actions .el-button,
-[data-theme="dark"] .el-tab-pane .header-actions .el-button {
-  background-color: rgba(51, 65, 85, 0.8) !important;
-  border-color: rgba(99, 102, 241, 0.5) !important;
-  color: #e2e8f0 !important;
-}
-
+/* ===== 深色主题全面优化 ===== */ /* 页面背景 */ [data-theme="dark"]
+.profile-form { background: transparent; } /* 顶部Header区域 */
+html[data-theme="dark"] .profile-form .form-header, [data-theme="dark"]
+.profile-form .form-header, [data-theme="dark"] #pane-edit .form-header,
+[data-theme="dark"] .el-tab-pane .form-header { background:
+linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(51, 65, 85, 0.9) 100%)
+!important; border: 1px solid rgba(99, 102, 241, 0.3) !important;
+backdrop-filter: blur(10px); } html[data-theme="dark"] .profile-form
+.header-text h3, [data-theme="dark"] .header-text h3, [data-theme="dark"]
+#pane-edit .header-text h3, [data-theme="dark"] .el-tab-pane .header-text h3 {
+color: #e2e8f0 !important; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+html[data-theme="dark"] .profile-form .header-text p, [data-theme="dark"]
+.header-text p, [data-theme="dark"] #pane-edit .header-text p,
+[data-theme="dark"] .el-tab-pane .header-text p { color: #cbd5e1 !important; }
+/* Header按钮 */ html[data-theme="dark"] .profile-form .header-actions
+.el-button, [data-theme="dark"] .header-actions .el-button, [data-theme="dark"]
+#pane-edit .header-actions .el-button, [data-theme="dark"] .el-tab-pane
+.header-actions .el-button { background-color: rgba(51, 65, 85, 0.8) !important;
+border-color: rgba(99, 102, 241, 0.5) !important; color: #e2e8f0 !important; }
 html[data-theme="dark"] .profile-form .header-actions .el-button:hover,
-[data-theme="dark"] .header-actions .el-button:hover,
-[data-theme="dark"] #pane-edit .header-actions .el-button:hover,
-[data-theme="dark"] .el-tab-pane .header-actions .el-button:hover {
-  background-color: rgba(99, 102, 241, 0.2) !important;
-  border-color: rgba(99, 102, 241, 0.7) !important;
-}
-
+[data-theme="dark"] .header-actions .el-button:hover, [data-theme="dark"]
+#pane-edit .header-actions .el-button:hover, [data-theme="dark"] .el-tab-pane
+.header-actions .el-button:hover { background-color: rgba(99, 102, 241, 0.2)
+!important; border-color: rgba(99, 102, 241, 0.7) !important; }
 html[data-theme="dark"] .profile-form .header-actions .el-button--primary,
-[data-theme="dark"] .header-actions .el-button--primary,
-[data-theme="dark"] #pane-edit .header-actions .el-button--primary,
-[data-theme="dark"] .el-tab-pane .header-actions .el-button--primary {
-  background-color: rgba(99, 102, 241, 0.8) !important;
-  border-color: rgba(99, 102, 241, 0.8) !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="dark"] .profile-form .header-actions .el-button--primary:hover,
-[data-theme="dark"] .header-actions .el-button--primary:hover,
-[data-theme="dark"] #pane-edit .header-actions .el-button--primary:hover,
-[data-theme="dark"] .el-tab-pane .header-actions .el-button--primary:hover {
-  background-color: rgba(99, 102, 241, 1) !important;
-  border-color: rgba(99, 102, 241, 1) !important;
-}
-
-/* 表单卡片背景 */
-html[data-theme="dark"] .profile-form .form-card,
-html[data-theme="dark"] .form-card,
-[data-theme="dark"] .profile-form .form-card,
-[data-theme="dark"] .form-card,
-[data-theme="dark"] #pane-edit .form-card,
-[data-theme="dark"] .el-tab-pane .form-card {
-  background: #1f2937 !important;
-  background-color: #1f2937 !important;
-  border-color: #374151 !important;
-}
-
-html[data-theme="dark"] .profile-form .form-card:hover,
-html[data-theme="dark"] .form-card:hover,
-[data-theme="dark"] .profile-form .form-card:hover,
-[data-theme="dark"] .form-card:hover {
-  background: #1f2937 !important;
-  border-color: #4b5563 !important;
-}
-
-/* 提示文字 */
-html[data-theme="dark"] .field-hint,
-[data-theme="dark"] .field-hint {
-  color: #9ca3af !important;
-}
-
-/* 表单标签 */
+[data-theme="dark"] .header-actions .el-button--primary, [data-theme="dark"]
+#pane-edit .header-actions .el-button--primary, [data-theme="dark"] .el-tab-pane
+.header-actions .el-button--primary { background-color: rgba(99, 102, 241, 0.8)
+!important; border-color: rgba(99, 102, 241, 0.8) !important; color: #ffffff
+!important; } html[data-theme="dark"] .profile-form .header-actions
+.el-button--primary:hover, [data-theme="dark"] .header-actions
+.el-button--primary:hover, [data-theme="dark"] #pane-edit .header-actions
+.el-button--primary:hover, [data-theme="dark"] .el-tab-pane .header-actions
+.el-button--primary:hover { background-color: rgba(99, 102, 241, 1) !important;
+border-color: rgba(99, 102, 241, 1) !important; } /* 表单卡片背景 */
+html[data-theme="dark"] .profile-form .form-card, html[data-theme="dark"]
+.form-card, [data-theme="dark"] .profile-form .form-card, [data-theme="dark"]
+.form-card, [data-theme="dark"] #pane-edit .form-card, [data-theme="dark"]
+.el-tab-pane .form-card { background: #1f2937 !important; background-color:
+#1f2937 !important; border-color: #374151 !important; } html[data-theme="dark"]
+.profile-form .form-card:hover, html[data-theme="dark"] .form-card:hover,
+[data-theme="dark"] .profile-form .form-card:hover, [data-theme="dark"]
+.form-card:hover { background: #1f2937 !important; border-color: #4b5563
+!important; } /* 提示文字 */ html[data-theme="dark"] .field-hint,
+[data-theme="dark"] .field-hint { color: #9ca3af !important; } /* 表单标签 */
 html[data-theme="dark"] .profile-form-content :deep(.el-form-item__label),
-[data-theme="dark"] .profile-form-content :deep(.el-form-item__label) {
-  color: #e5e7eb !important;
-}
-
-/* 输入框 */
-html[data-theme="dark"] .profile-form-content :deep(.el-input__wrapper),
-[data-theme="dark"] .profile-form-content :deep(.el-input__wrapper) {
-  background-color: #111827 !important;
-  border-color: #4b5563 !important;
-}
-
-html[data-theme="dark"] .profile-form-content :deep(.el-input__wrapper:hover),
-[data-theme="dark"] .profile-form-content :deep(.el-input__wrapper:hover) {
-  border-color: #6366f1 !important;
-}
-
+[data-theme="dark"] .profile-form-content :deep(.el-form-item__label) { color:
+#e5e7eb !important; } /* 输入框 */ html[data-theme="dark"] .profile-form-content
+:deep(.el-input__wrapper), [data-theme="dark"] .profile-form-content
+:deep(.el-input__wrapper) { background-color: #111827 !important; border-color:
+#4b5563 !important; } html[data-theme="dark"] .profile-form-content
+:deep(.el-input__wrapper:hover), [data-theme="dark"] .profile-form-content
+:deep(.el-input__wrapper:hover) { border-color: #6366f1 !important; }
 html[data-theme="dark"] .profile-form-content :deep(.el-input__inner),
-[data-theme="dark"] .profile-form-content :deep(.el-input__inner) {
-  color: #f3f4f6 !important;
-  background-color: transparent !important;
-}
-
-/* 文本域 */
+[data-theme="dark"] .profile-form-content :deep(.el-input__inner) { color:
+#f3f4f6 !important; background-color: transparent !important; } /* 文本域 */
 html[data-theme="dark"] .profile-form-content :deep(.el-textarea__inner),
 [data-theme="dark"] .profile-form-content :deep(.el-textarea__inner) {
-  background-color: #111827 !important;
-  border-color: #4b5563 !important;
-  color: #f3f4f6 !important;
-}
-
-html[data-theme="dark"] .profile-form-content :deep(.el-textarea__inner:hover),
-[data-theme="dark"] .profile-form-content :deep(.el-textarea__inner:hover) {
-  border-color: #6366f1 !important;
-}
-
-/* 禁用状态输入框 */
-html[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled .el-input__wrapper),
-[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled .el-input__wrapper) {
-  background-color: #111827 !important;
-  border-color: #374151 !important;
-}
-
-html[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled .el-input__inner),
-[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled .el-input__inner) {
-  color: #6b7280 !important;
-}
-
-/* 输入框前缀图标 */
-html[data-theme="dark"] .profile-form-content :deep(.el-input__prefix),
-[data-theme="dark"] .profile-form-content :deep(.el-input__prefix) {
-  color: #9ca3af !important;
-}
+background-color: #111827 !important; border-color: #4b5563 !important; color:
+#f3f4f6 !important; } html[data-theme="dark"] .profile-form-content
+:deep(.el-textarea__inner:hover), [data-theme="dark"] .profile-form-content
+:deep(.el-textarea__inner:hover) { border-color: #6366f1 !important; } /*
+禁用状态输入框 */ html[data-theme="dark"] .profile-form-content
+:deep(.el-input.is-disabled .el-input__wrapper), [data-theme="dark"]
+.profile-form-content :deep(.el-input.is-disabled .el-input__wrapper) {
+background-color: #111827 !important; border-color: #374151 !important; }
+html[data-theme="dark"] .profile-form-content :deep(.el-input.is-disabled
+.el-input__inner), [data-theme="dark"] .profile-form-content
+:deep(.el-input.is-disabled .el-input__inner) { color: #6b7280 !important; } /*
+输入框前缀图标 */ html[data-theme="dark"] .profile-form-content
+:deep(.el-input__prefix), [data-theme="dark"] .profile-form-content
+:deep(.el-input__prefix) { color: #9ca3af !important; }

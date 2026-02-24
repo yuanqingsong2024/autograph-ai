@@ -1,12 +1,12 @@
 /**
  * Theme Transition Manager - 主题过渡管理器
- * 
+ *
  * 功能:
  * - 平滑的主题切换过渡
  * - 无闪烁切换
  * - 视觉一致性保证
  * - 性能优化
- * 
+ *
  * 需求: 1.4 (平滑的主题过渡、保持视觉一致性、无闪烁切换)
  */
 
@@ -19,7 +19,7 @@ export class ThemeTransitionManager {
       transitionDuration: 300, // 过渡时长(ms)
       enableFlash: false, // 是否启用闪烁防护
       preloadTheme: true, // 是否预加载主题
-      ...options
+      ...options,
     };
 
     this.isTransitioning = false;
@@ -47,8 +47,8 @@ export class ThemeTransitionManager {
       return;
     }
 
-    const style = document.createElement('style');
-    style.id = 'theme-transition-style';
+    const style = document.createElement("style");
+    style.id = "theme-transition-style";
     style.textContent = `
       /* 主题过渡基础 */
       html.theme-transitioning {
@@ -107,8 +107,8 @@ export class ThemeTransitionManager {
     }
 
     // 预加载所有主题的CSS变量
-    this.preloadTheme('light');
-    this.preloadTheme('dark');
+    this.preloadTheme("light");
+    this.preloadTheme("dark");
   }
 
   /**
@@ -121,9 +121,9 @@ export class ThemeTransitionManager {
     }
 
     // 创建隐藏的元素来预加载主题
-    const preloadElement = document.createElement('div');
-    preloadElement.style.display = 'none';
-    preloadElement.setAttribute('data-theme', theme);
+    const preloadElement = document.createElement("div");
+    preloadElement.style.display = "none";
+    preloadElement.setAttribute("data-theme", theme);
     document.body.appendChild(preloadElement);
 
     // 获取计算后的样式以触发CSS加载
@@ -144,7 +144,7 @@ export class ThemeTransitionManager {
    */
   async switchTheme(newTheme, applyThemeFn) {
     if (this.isTransitioning) {
-      console.warn('Theme transition already in progress');
+      console.warn("Theme transition already in progress");
       return;
     }
 
@@ -162,7 +162,7 @@ export class ThemeTransitionManager {
       }
 
       // 2. 添加过渡类
-      html.classList.add('theme-transitioning');
+      html.classList.add("theme-transitioning");
 
       // 3. 应用新主题
       await applyThemeFn(newTheme);
@@ -172,15 +172,15 @@ export class ThemeTransitionManager {
       await this.waitForTransition();
 
       // 5. 移除过渡类
-      html.classList.remove('theme-transitioning');
+      html.classList.remove("theme-transitioning");
 
       // 6. 通知监听器
-      this.notifyListeners('theme-switched', { theme: newTheme });
+      this.notifyListeners("theme-switched", { theme: newTheme });
 
       return newTheme;
     } catch (error) {
-      console.error('Theme switch failed:', error);
-      html.classList.remove('theme-transitioning');
+      console.error("Theme switch failed:", error);
+      html.classList.remove("theme-transitioning");
       throw error;
     } finally {
       this.isTransitioning = false;
@@ -204,16 +204,16 @@ export class ThemeTransitionManager {
    */
   switchThemeImmediate(newTheme, applyThemeFn) {
     const html = document.documentElement;
-    html.classList.add('no-theme-transition');
+    html.classList.add("no-theme-transition");
 
     try {
       applyThemeFn(newTheme);
       this.currentTheme = newTheme;
-      this.notifyListeners('theme-switched', { theme: newTheme });
+      this.notifyListeners("theme-switched", { theme: newTheme });
     } finally {
       // 使用 requestAnimationFrame 确保样式已应用
       requestAnimationFrame(() => {
-        html.classList.remove('no-theme-transition');
+        html.classList.remove("no-theme-transition");
       });
     }
   }
@@ -228,7 +228,7 @@ export class ThemeTransitionManager {
     const html = document.documentElement;
 
     // 添加防闪烁类
-    html.classList.add('no-theme-transition');
+    html.classList.add("no-theme-transition");
 
     // 获取保存的主题
     const savedTheme = getThemeFn();
@@ -241,7 +241,7 @@ export class ThemeTransitionManager {
 
     // 移除防闪烁类
     requestAnimationFrame(() => {
-      html.classList.remove('no-theme-transition');
+      html.classList.remove("no-theme-transition");
     });
   }
 
@@ -273,7 +273,7 @@ export class ThemeTransitionManager {
       try {
         callback(event, data);
       } catch (error) {
-        console.error('Listener error:', error);
+        console.error("Listener error:", error);
       }
     });
   }
@@ -318,7 +318,7 @@ export class ThemeTransitionManager {
 export const themeTransitionManager = new ThemeTransitionManager({
   transitionDuration: 300,
   enableFlash: true,
-  preloadTheme: true
+  preloadTheme: true,
 });
 
 /**

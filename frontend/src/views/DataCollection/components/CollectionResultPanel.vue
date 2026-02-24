@@ -1,19 +1,23 @@
 <template>
-  <el-card v-if="visible" class="collection-result-panel modern-card" shadow="hover">
+  <el-card
+    v-if="visible"
+    class="collection-result-panel modern-card"
+    shadow="hover"
+  >
     <template #header>
       <div class="unified-card-header gradient-green">
         <h3 class="header-title">
           <el-icon><DocumentChecked /></el-icon>
           采集结果审核
-          <el-tag type="success" size="small" style="margin-left: 12px;">
+          <el-tag type="success" size="small" style="margin-left: 12px">
             共 {{ results.length }} 条待审核
           </el-tag>
         </h3>
         <div class="header-actions">
-          <el-button 
+          <el-button
             v-if="selectedIds.length > 0"
-            type="primary" 
-            text 
+            type="primary"
+            text
             @click="clearSelection"
           >
             取消选择
@@ -31,7 +35,7 @@
       <div class="fallback-warning-body">
         <div class="warning-platform-info">
           <el-tag type="danger" size="small" effect="dark">
-            {{ platformName || '当前平台' }}
+            {{ platformName || "当前平台" }}
           </el-tag>
           <span class="warning-reason">{{ fallbackReason }}</span>
         </div>
@@ -42,7 +46,10 @@
         </div>
         <div class="warning-suggestion">
           <el-icon><Promotion /></el-icon>
-          <span>建议尝试：<strong>微博、知乎、百度</strong> 等支持关键词搜索的平台。</span>
+          <span
+            >建议尝试：<strong>微博、知乎、百度</strong>
+            等支持关键词搜索的平台。</span
+          >
         </div>
       </div>
     </div>
@@ -61,8 +68,8 @@
     <template v-else>
       <!-- 全选操作栏 -->
       <div class="select-all-bar">
-        <el-checkbox 
-          v-model="isAllSelected" 
+        <el-checkbox
+          v-model="isAllSelected"
           :indeterminate="isIndeterminate"
           @change="handleSelectAll"
         >
@@ -98,8 +105,8 @@
           </span>
         </div>
         <div class="action-right">
-          <el-button 
-            type="danger" 
+          <el-button
+            type="danger"
             plain
             :disabled="loading"
             @click="handleDiscardAll"
@@ -107,8 +114,8 @@
             <el-icon><Delete /></el-icon>
             丢弃全部
           </el-button>
-          <el-button 
-            type="success" 
+          <el-button
+            type="success"
             plain
             :disabled="selectedIds.length === 0 || loading"
             @click="handleRetainSelected"
@@ -116,7 +123,7 @@
             <el-icon><Check /></el-icon>
             保留选中 ({{ selectedIds.length }})
           </el-button>
-          <el-button 
+          <el-button
             type="primary"
             :disabled="results.length === 0 || loading"
             @click="handleRetainAll"
@@ -133,13 +140,13 @@
 <script setup>
 /**
  * CollectionResultPanel - 采集结果审核面板组件
- * 
+ *
  * 用于展示临时采集结果，支持选择性保留或丢弃
- * 
+ *
  * Requirements: 1.2, 5.1, 5.2, 5.3, 5.4, 5.5
  */
-import { ref, computed, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, computed, watch } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
   DocumentChecked,
   InfoFilled,
@@ -148,9 +155,9 @@ import {
   Check,
   CircleCheck,
   WarningFilled,
-  Promotion
-} from '@element-plus/icons-vue'
-import ResultItemCard from './ResultItemCard.vue'
+  Promotion,
+} from "@element-plus/icons-vue";
+import ResultItemCard from "./ResultItemCard.vue";
 
 const props = defineProps({
   /**
@@ -158,106 +165,116 @@ const props = defineProps({
    */
   results: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /**
    * 加载状态
    */
   loading: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /**
    * 是否显示面板
    */
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /**
    * 关键词搜索降级警告信息 - 需求 1.2
    */
   fallbackWarning: {
     type: String,
-    default: ''
+    default: "",
   },
   /**
    * 是否支持关键词搜索 - 需求 1.2
    */
   keywordSearchSupported: {
     type: Boolean,
-    default: true
+    default: true,
   },
   /**
    * 搜索使用的关键词 - 需求 1.3
    */
   searchKeywords: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /**
    * 平台名称 - 需求 1.2
    */
   platformName: {
     type: String,
-    default: ''
-  }
-})
+    default: "",
+  },
+});
 
 const emit = defineEmits([
-  'retain',      // 保留选中项
-  'retain-all',  // 保留全部
-  'discard',     // 丢弃全部
-  'preview'      // 预览单项
-])
+  "retain", // 保留选中项
+  "retain-all", // 保留全部
+  "discard", // 丢弃全部
+  "preview", // 预览单项
+]);
 
 // 选中的项目ID列表
-const selectedIds = ref([])
+const selectedIds = ref([]);
 
 // 需求 1.2: 降级警告标题
 const fallbackWarningTitle = computed(() => {
   if (!props.keywordSearchSupported) {
-    return '当前平台不支持关键词搜索'
+    return "当前平台不支持关键词搜索";
   }
-  return '关键词搜索结果降级'
-})
+  return "关键词搜索结果降级";
+});
 
 // 需求 1.2: 降级原因
 const fallbackReason = computed(() => {
   if (!props.keywordSearchSupported) {
-    return '不支持关键词搜索'
+    return "不支持关键词搜索";
   }
-  return '搜索结果已降级'
-})
+  return "搜索结果已降级";
+});
 
 // 计算是否全选
 const isAllSelected = computed({
   get: () => {
-    return props.results.length > 0 && selectedIds.value.length === props.results.length
+    return (
+      props.results.length > 0 &&
+      selectedIds.value.length === props.results.length
+    );
   },
   set: (val) => {
     if (val) {
-      selectedIds.value = props.results.map(item => item.id)
+      selectedIds.value = props.results.map((item) => item.id);
     } else {
-      selectedIds.value = []
+      selectedIds.value = [];
     }
-  }
-})
+  },
+});
 
 // 计算是否部分选中（用于显示不确定状态）
 const isIndeterminate = computed(() => {
-  return selectedIds.value.length > 0 && selectedIds.value.length < props.results.length
-})
+  return (
+    selectedIds.value.length > 0 &&
+    selectedIds.value.length < props.results.length
+  );
+});
 
 // 监听结果变化，重置选择状态
-watch(() => props.results, (newResults) => {
-  // 默认全选所有结果
-  if (newResults && newResults.length > 0) {
-    selectedIds.value = newResults.map(item => item.id)
-  } else {
-    selectedIds.value = []
-  }
-}, { immediate: true })
+watch(
+  () => props.results,
+  (newResults) => {
+    // 默认全选所有结果
+    if (newResults && newResults.length > 0) {
+      selectedIds.value = newResults.map((item) => item.id);
+    } else {
+      selectedIds.value = [];
+    }
+  },
+  { immediate: true },
+);
 
 /**
  * 处理全选/取消全选
@@ -265,50 +282,50 @@ watch(() => props.results, (newResults) => {
  */
 const handleSelectAll = (val) => {
   if (val) {
-    selectedIds.value = props.results.map(item => item.id)
+    selectedIds.value = props.results.map((item) => item.id);
   } else {
-    selectedIds.value = []
+    selectedIds.value = [];
   }
-}
+};
 
 /**
  * 处理单项选择
  * @param {number} id - 项目ID
  */
 const handleItemSelect = (id) => {
-  const index = selectedIds.value.indexOf(id)
+  const index = selectedIds.value.indexOf(id);
   if (index > -1) {
-    selectedIds.value.splice(index, 1)
+    selectedIds.value.splice(index, 1);
   } else {
-    selectedIds.value.push(id)
+    selectedIds.value.push(id);
   }
-}
+};
 
 /**
  * 清除选择
  */
 const clearSelection = () => {
-  selectedIds.value = []
-}
+  selectedIds.value = [];
+};
 
 /**
  * 处理预览
  * @param {Object} item - 要预览的项目
  */
 const handlePreview = (item) => {
-  emit('preview', item)
-}
+  emit("preview", item);
+};
 
 /**
  * 保留选中项 - Requirements: 5.3
  */
 const handleRetainSelected = () => {
   if (selectedIds.value.length === 0) {
-    ElMessage.warning('请先选择要保留的内容')
-    return
+    ElMessage.warning("请先选择要保留的内容");
+    return;
   }
-  emit('retain', [...selectedIds.value])
-}
+  emit("retain", [...selectedIds.value]);
+};
 
 /**
  * 保留全部 - Requirements: 5.4
@@ -317,18 +334,18 @@ const handleRetainAll = async () => {
   try {
     await ElMessageBox.confirm(
       `确定要保留全部 ${props.results.length} 条采集结果吗？`,
-      '保留确认',
+      "保留确认",
       {
-        confirmButtonText: '确定保留',
-        cancelButtonText: '取消',
-        type: 'info'
-      }
-    )
-    emit('retain-all')
+        confirmButtonText: "确定保留",
+        cancelButtonText: "取消",
+        type: "info",
+      },
+    );
+    emit("retain-all");
   } catch {
     // 用户取消
   }
-}
+};
 
 /**
  * 丢弃全部 - Requirements: 5.5
@@ -337,25 +354,25 @@ const handleDiscardAll = async () => {
   try {
     await ElMessageBox.confirm(
       `确定要丢弃全部 ${props.results.length} 条采集结果吗？此操作不可撤销。`,
-      '丢弃确认',
+      "丢弃确认",
       {
-        confirmButtonText: '确定丢弃',
-        cancelButtonText: '取消',
-        type: 'warning',
-        confirmButtonClass: 'el-button--danger'
-      }
-    )
-    emit('discard')
+        confirmButtonText: "确定丢弃",
+        cancelButtonText: "取消",
+        type: "warning",
+        confirmButtonClass: "el-button--danger",
+      },
+    );
+    emit("discard");
   } catch {
     // 用户取消
   }
-}
+};
 
 // 暴露方法供父组件调用
 defineExpose({
   selectedIds,
-  clearSelection
-})
+  clearSelection,
+});
 </script>
 
 <style scoped>
@@ -541,7 +558,11 @@ defineExpose({
 /* 暗色主题适配 - 降级警告 */
 :deep(.dark) .fallback-warning-prominent,
 .dark .fallback-warning-prominent {
-  background: linear-gradient(135deg, rgba(245, 108, 108, 0.15) 0%, rgba(245, 108, 108, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(245, 108, 108, 0.15) 0%,
+    rgba(245, 108, 108, 0.1) 100%
+  );
   border-color: rgba(245, 108, 108, 0.6);
 }
 
@@ -602,12 +623,12 @@ defineExpose({
     gap: 8px;
     align-items: flex-start;
   }
-  
+
   .action-bar {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .action-right {
     width: 100%;
     flex-wrap: wrap;

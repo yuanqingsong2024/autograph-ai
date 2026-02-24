@@ -73,50 +73,57 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { Check, InfoFilled } from '@element-plus/icons-vue'
+import { ref, computed, watch } from "vue";
+import { Check, InfoFilled } from "@element-plus/icons-vue";
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  platformId: { type: String, default: '' },
-  platformName: { type: String, default: '' },
-  config: { type: Object, default: () => ({ rate_limit: 10, cache_ttl: 300 }) }
-})
+  platformId: { type: String, default: "" },
+  platformName: { type: String, default: "" },
+  config: { type: Object, default: () => ({ rate_limit: 10, cache_ttl: 300 }) },
+});
 
-const emit = defineEmits(['update:modelValue', 'save'])
+const emit = defineEmits(["update:modelValue", "save"]);
 
 const visible = computed({
   get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
+  set: (val) => emit("update:modelValue", val),
+});
 
-const localConfig = ref({ ...props.config })
+const localConfig = ref({ ...props.config });
 
-watch(() => props.config, (newConfig) => {
-  localConfig.value = { ...newConfig }
-}, { deep: true })
+watch(
+  () => props.config,
+  (newConfig) => {
+    localConfig.value = { ...newConfig };
+  },
+  { deep: true },
+);
 
-watch(() => props.modelValue, (newVal) => {
-  if (newVal) {
-    localConfig.value = { ...props.config }
-  }
-})
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    if (newVal) {
+      localConfig.value = { ...props.config };
+    }
+  },
+);
 
 function applyPreset(preset) {
   const presets = {
     conservative: { rate_limit: 5, cache_ttl: 600 },
     balanced: { rate_limit: 10, cache_ttl: 300 },
-    aggressive: { rate_limit: 30, cache_ttl: 60 }
-  }
-  localConfig.value = { ...presets[preset] }
+    aggressive: { rate_limit: 30, cache_ttl: 60 },
+  };
+  localConfig.value = { ...presets[preset] };
 }
 
 function handleSave() {
-  emit('save', {
+  emit("save", {
     platformId: props.platformId,
-    config: { ...localConfig.value }
-  })
-  visible.value = false
+    config: { ...localConfig.value },
+  });
+  visible.value = false;
 }
 </script>
 

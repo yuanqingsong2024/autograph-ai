@@ -6,10 +6,7 @@
   >
     <!-- 选择框 -->
     <div class="card-checkbox" @click.stop>
-      <el-checkbox
-        :model-value="selected"
-        @change="handleSelect"
-      />
+      <el-checkbox :model-value="selected" @change="handleSelect" />
     </div>
 
     <!-- 缩略图 -->
@@ -82,10 +79,10 @@
 /**
  * ContentCard - 内容卡片组件
  * 显示单个内容项的缩略图、标题、类型和操作
- * 
+ *
  * @component
  */
-import { ref } from 'vue'
+import { ref } from "vue";
 import {
   MoreFilled,
   Edit,
@@ -94,24 +91,24 @@ import {
   Share,
   Collection,
   Document,
-  Promotion
-} from '@element-plus/icons-vue'
+  Promotion,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   item: {
     type: Object,
-    required: true
+    required: true,
   },
   selected: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
-const emit = defineEmits(['select', 'click', 'action', 'contextmenu'])
+const emit = defineEmits(["select", "click", "action", "contextmenu"]);
 
 // 图片加载失败时的回退
-const imageError = ref(false)
+const imageError = ref(false);
 
 /**
  * 获取类型图标
@@ -120,10 +117,10 @@ const getTypeIcon = (type) => {
   const icons = {
     collected: Collection,
     generated: Document,
-    published: Promotion
-  }
-  return icons[type] || Document
-}
+    published: Promotion,
+  };
+  return icons[type] || Document;
+};
 
 /**
  * 获取类型标签类型
@@ -131,85 +128,85 @@ const getTypeIcon = (type) => {
  */
 const getTypeTagType = (type) => {
   const types = {
-    collected: 'info',
-    generated: 'success',
-    published: 'warning'
-  }
-  return types[type] || 'info'
-}
+    collected: "info",
+    generated: "success",
+    published: "warning",
+  };
+  return types[type] || "info";
+};
 
 /**
  * 获取类型标签
  */
 const getTypeLabel = (type) => {
   const labels = {
-    collected: '采集',
-    generated: '生成',
-    published: '已发布'
-  }
-  return labels[type] || type
-}
+    collected: "采集",
+    generated: "生成",
+    published: "已发布",
+  };
+  return labels[type] || type;
+};
 
 /**
  * 获取平台标签
  */
 const getPlatformLabel = (platform) => {
   const labels = {
-    weibo: '微博',
-    zhihu: '知乎',
-    douyin: '抖音'
-  }
-  return labels[platform] || platform
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    douyin: "抖音",
+  };
+  return labels[platform] || platform;
+};
 
 /**
  * 格式化日期
  */
 const formatDate = (date) => {
-  if (!date) return ''
-  const d = new Date(date)
-  return d.toLocaleDateString('zh-CN', {
-    month: 'short',
-    day: 'numeric'
-  })
-}
+  if (!date) return "";
+  const d = new Date(date);
+  return d.toLocaleDateString("zh-CN", {
+    month: "short",
+    day: "numeric",
+  });
+};
 
 /**
  * 处理图片加载错误
  */
 const handleImageError = () => {
-  imageError.value = true
-}
+  imageError.value = true;
+};
 
 /**
  * 处理选择
  */
 const handleSelect = (val) => {
-  emit('select', props.item.id, val)
-}
+  emit("select", props.item.id, val);
+};
 
 /**
  * 处理点击
  */
 const handleClick = () => {
-  emit('click', props.item)
-}
+  emit("click", props.item);
+};
 
 /**
  * 处理操作
  */
 const handleAction = (action) => {
-  emit('action', action, props.item)
-}
+  emit("action", action, props.item);
+};
 
 /**
  * 处理右键菜单 (需求 4.3)
  */
 const handleContextMenu = (event) => {
-  event.preventDefault()
-  event.stopPropagation()
-  emit('contextmenu', event, props.item)
-}
+  event.preventDefault();
+  event.stopPropagation();
+  emit("contextmenu", event, props.item);
+};
 </script>
 
 <style lang="scss" scoped>

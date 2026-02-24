@@ -1,5 +1,8 @@
 <template>
-  <div class="publishing publishing-page page-background" data-page="publishing">
+  <div
+    class="publishing publishing-page page-background"
+    data-page="publishing"
+  >
     <!-- 统一容器包装 - Requirements 6.2, 3.3 -->
     <div class="publishing-container">
       <div class="main-content-area">
@@ -20,299 +23,299 @@
         />
 
         <!-- 发布配置 -->
-    <el-card class="modern-card-compact theme-purple" shadow="hover">
-      <template #header>
-        <div class="unified-card-header gradient-purple compact">
-          <h3 class="header-title">
-            <el-icon><Setting /></el-icon>
-            发布配置
-          </h3>
-          <div class="header-actions">
-            <el-button
-              type="primary"
-              :loading="publishing"
-              @click="handlePublish"
-            >
-              <el-icon><Upload /></el-icon>
-              {{ publishing ? "发布中..." : "开始发布" }}
-            </el-button>
-          </div>
-        </div>
-      </template>
-
-      <el-form
-        ref="publishFormRef"
-        :model="publishForm"
-        :rules="publishRules"
-        label-width="120px"
-        class="publish-form"
-      >
-        <ContentEditor
-          v-model:content-id="publishForm.contentId"
-          v-model:publish-type="publishForm.publishType"
-          v-model:publish-time="publishForm.publishTime"
-          v-model:auto-optimize="publishForm.autoOptimize"
-          v-model:add-watermark="publishForm.addWatermark"
-          v-model:enable-comments="publishForm.enableComments"
-          v-model:notes="publishForm.notes"
-          :available-contents="availableContents"
-          @content-select="onContentSelect"
-        />
-
-        <PlatformSelector
-          v-model="publishForm.platforms"
-          :platforms="availablePlatforms"
-        />
-      </el-form>
-    </el-card>
-
-    <!-- 发布进度 -->
-    <el-card
-      v-if="publishing"
-      class="modern-card-compact theme-pink"
-      shadow="hover"
-    >
-      <template #header>
-        <div class="unified-card-header gradient-info compact">
-          <h3 class="header-title">
-            <el-icon><Loading /></el-icon>
-            发布进度
-          </h3>
-        </div>
-      </template>
-      <div class="progress-content">
-        <div
-          v-for="platform in publishProgress"
-          :key="platform.name"
-          class="platform-progress"
-        >
-          <div class="platform-info">
-            <el-icon class="platform-icon">
-              <component :is="platform.icon" />
-            </el-icon>
-            <span class="platform-name">{{ platform.label }}</span>
-          </div>
-          <el-progress
-            :percentage="platform.progress"
-            :status="platform.status"
-            :stroke-width="8"
-          />
-          <span class="progress-text">{{ platform.message }}</span>
-        </div>
-      </div>
-    </el-card>
-
-    <!-- 发布统计 -->
-    <div class="stats-grid">
-      <div class="stat-item-modern">
-        <div class="stat-icon-wrapper gradient-blue">
-          <el-icon><SuccessFilled /></el-icon>
-        </div>
-        <div class="stat-details">
-          <div class="stat-number">{{ stats.todayPublished }}</div>
-          <div class="stat-title">今日发布</div>
-        </div>
-      </div>
-      <div class="stat-item-modern">
-        <div class="stat-icon-wrapper gradient-purple">
-          <el-icon><Clock /></el-icon>
-        </div>
-        <div class="stat-details">
-          <div class="stat-number">{{ stats.monthlyPublished }}</div>
-          <div class="stat-title">本月发布</div>
-        </div>
-      </div>
-      <div class="stat-item-modern">
-        <div class="stat-icon-wrapper gradient-green">
-          <el-icon><Platform /></el-icon>
-        </div>
-        <div class="stat-details">
-          <div class="stat-number">{{ stats.successRate }}%</div>
-          <div class="stat-title">成功率</div>
-        </div>
-      </div>
-      <div class="stat-item-modern">
-        <div class="stat-icon-wrapper gradient-orange">
-          <el-icon><Upload /></el-icon>
-        </div>
-        <div class="stat-details">
-          <div class="stat-number">{{ stats.totalPublished }}</div>
-          <div class="stat-title">总发布量</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 发布历史 -->
-    <el-card class="modern-card-compact theme-orange" shadow="hover">
-      <template #header>
-        <div class="unified-card-header gradient-warning compact">
-          <h3 class="header-title">
-            <el-icon><Clock /></el-icon>
-            发布历史
-          </h3>
-          <div class="header-actions">
-            <el-button @click="refreshHistory">
-              <el-icon><Refresh /></el-icon>
-              刷新
-            </el-button>
-          </div>
-        </div>
-      </template>
-
-      <PublishHistory
-        :history-data="historyData"
-        :loading="historyLoading"
-        :platforms="availablePlatforms"
-        :selected-count="selectedCount"
-        @refresh="refreshHistory"
-        @view-detail="viewPublishDetail"
-        @retry="retryPublish"
-        @delete="deletePublishRecord"
-        @view-platform="viewOnPlatform"
-        @selection-change="handleSelectionChange"
-        @select-all="handleSelectAll"
-        @clear-selection="handleClearSelection"
-        @page-change="handlePageChange"
-      />
-    </el-card>
-
-    <!-- 发布详情对话框 -->
-    <el-dialog
-      v-model="detailDialogVisible"
-      title="发布详情"
-      width="70%"
-      top="5vh"
-    >
-      <div v-if="selectedRecord" class="publish-detail">
-        <div class="detail-header">
-          <h3>{{ selectedRecord.title }}</h3>
-          <div class="detail-meta">
-            <el-tag :type="getStatusType(selectedRecord.status)">
-              {{ getStatusLabel(selectedRecord.status) }}
-            </el-tag>
-            <span class="meta-item">
-              平台: {{ getPlatformLabel(selectedRecord.platform) }}
-            </span>
-            <span class="meta-item">
-              时间: {{ formatDate(selectedRecord.publishTime) }}
-            </span>
-          </div>
-        </div>
-
-        <el-tabs v-model="activeTab" class="detail-tabs">
-          <el-tab-pane label="基本信息" name="basic">
-            <div class="detail-content">
-              <el-descriptions title="发布信息" :column="2" border>
-                <el-descriptions-item label="发布平台">
-                  {{ getPlatformLabel(selectedRecord.platform) }}
-                </el-descriptions-item>
-                <el-descriptions-item label="发布状态">
-                  <el-tag :type="getStatusType(selectedRecord.status)">
-                    {{ getStatusLabel(selectedRecord.status) }}
-                  </el-tag>
-                </el-descriptions-item>
-                <el-descriptions-item label="发布时间">
-                  {{ formatDate(selectedRecord.publishTime) }}
-                </el-descriptions-item>
-                <el-descriptions-item label="阅读量">
-                  {{ selectedRecord.views || "-" }}
-                </el-descriptions-item>
-                <el-descriptions-item label="点赞数">
-                  {{ selectedRecord.likes || "-" }}
-                </el-descriptions-item>
-                <el-descriptions-item label="评论数">
-                  {{ selectedRecord.comments || "-" }}
-                </el-descriptions-item>
-              </el-descriptions>
-
-              <div v-if="selectedRecord.errorMessage" class="error-message">
-                <h4>错误信息:</h4>
-                <el-alert
-                  :title="selectedRecord.errorMessage"
-                  type="error"
-                  show-icon
-                  :closable="false"
-                />
-              </div>
-
-              <div v-if="selectedRecord.platformUrl" class="platform-link">
-                <h4>平台链接:</h4>
-                <el-link
-                  :href="selectedRecord.platformUrl"
-                  target="_blank"
+        <el-card class="modern-card-compact theme-purple" shadow="hover">
+          <template #header>
+            <div class="unified-card-header gradient-purple compact">
+              <h3 class="header-title">
+                <el-icon><Setting /></el-icon>
+                发布配置
+              </h3>
+              <div class="header-actions">
+                <el-button
                   type="primary"
+                  :loading="publishing"
+                  @click="handlePublish"
                 >
-                  {{ selectedRecord.platformUrl }}
-                </el-link>
+                  <el-icon><Upload /></el-icon>
+                  {{ publishing ? "发布中..." : "开始发布" }}
+                </el-button>
               </div>
             </div>
-          </el-tab-pane>
+          </template>
 
-          <el-tab-pane label="版本历史" name="versions">
-            <div class="version-history-tab">
-              <VersionHistory
-                v-if="selectedRecord.contentId"
-                :content-id="selectedRecord.contentId"
-                :readonly="true"
-              />
-              <el-empty
-                v-else
-                description="无内容ID，无法查看版本历史"
-                :image-size="100"
-              />
+          <el-form
+            ref="publishFormRef"
+            :model="publishForm"
+            :rules="publishRules"
+            label-width="120px"
+            class="publish-form"
+          >
+            <ContentEditor
+              v-model:content-id="publishForm.contentId"
+              v-model:publish-type="publishForm.publishType"
+              v-model:publish-time="publishForm.publishTime"
+              v-model:auto-optimize="publishForm.autoOptimize"
+              v-model:add-watermark="publishForm.addWatermark"
+              v-model:enable-comments="publishForm.enableComments"
+              v-model:notes="publishForm.notes"
+              :available-contents="availableContents"
+              @content-select="onContentSelect"
+            />
+
+            <PlatformSelector
+              v-model="publishForm.platforms"
+              :platforms="availablePlatforms"
+            />
+          </el-form>
+        </el-card>
+
+        <!-- 发布进度 -->
+        <el-card
+          v-if="publishing"
+          class="modern-card-compact theme-pink"
+          shadow="hover"
+        >
+          <template #header>
+            <div class="unified-card-header gradient-info compact">
+              <h3 class="header-title">
+                <el-icon><Loading /></el-icon>
+                发布进度
+              </h3>
             </div>
-          </el-tab-pane>
-        </el-tabs>
-      </div>
+          </template>
+          <div class="progress-content">
+            <div
+              v-for="platform in publishProgress"
+              :key="platform.name"
+              class="platform-progress"
+            >
+              <div class="platform-info">
+                <el-icon class="platform-icon">
+                  <component :is="platform.icon" />
+                </el-icon>
+                <span class="platform-name">{{ platform.label }}</span>
+              </div>
+              <el-progress
+                :percentage="platform.progress"
+                :status="platform.status"
+                :stroke-width="8"
+              />
+              <span class="progress-text">{{ platform.message }}</span>
+            </div>
+          </div>
+        </el-card>
 
-      <template #footer>
-        <el-button @click="detailDialogVisible = false">关闭</el-button>
-        <el-button
-          v-if="selectedRecord?.status === 'failed'"
-          type="primary"
-          @click="retryPublish(selectedRecord)"
+        <!-- 发布统计 -->
+        <div class="stats-grid">
+          <div class="stat-item-modern">
+            <div class="stat-icon-wrapper gradient-blue">
+              <el-icon><SuccessFilled /></el-icon>
+            </div>
+            <div class="stat-details">
+              <div class="stat-number">{{ stats.todayPublished }}</div>
+              <div class="stat-title">今日发布</div>
+            </div>
+          </div>
+          <div class="stat-item-modern">
+            <div class="stat-icon-wrapper gradient-purple">
+              <el-icon><Clock /></el-icon>
+            </div>
+            <div class="stat-details">
+              <div class="stat-number">{{ stats.monthlyPublished }}</div>
+              <div class="stat-title">本月发布</div>
+            </div>
+          </div>
+          <div class="stat-item-modern">
+            <div class="stat-icon-wrapper gradient-green">
+              <el-icon><Platform /></el-icon>
+            </div>
+            <div class="stat-details">
+              <div class="stat-number">{{ stats.successRate }}%</div>
+              <div class="stat-title">成功率</div>
+            </div>
+          </div>
+          <div class="stat-item-modern">
+            <div class="stat-icon-wrapper gradient-orange">
+              <el-icon><Upload /></el-icon>
+            </div>
+            <div class="stat-details">
+              <div class="stat-number">{{ stats.totalPublished }}</div>
+              <div class="stat-title">总发布量</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 发布历史 -->
+        <el-card class="modern-card-compact theme-orange" shadow="hover">
+          <template #header>
+            <div class="unified-card-header gradient-warning compact">
+              <h3 class="header-title">
+                <el-icon><Clock /></el-icon>
+                发布历史
+              </h3>
+              <div class="header-actions">
+                <el-button @click="refreshHistory">
+                  <el-icon><Refresh /></el-icon>
+                  刷新
+                </el-button>
+              </div>
+            </div>
+          </template>
+
+          <PublishHistory
+            :history-data="historyData"
+            :loading="historyLoading"
+            :platforms="availablePlatforms"
+            :selected-count="selectedCount"
+            @refresh="refreshHistory"
+            @view-detail="viewPublishDetail"
+            @retry="retryPublish"
+            @delete="deletePublishRecord"
+            @view-platform="viewOnPlatform"
+            @selection-change="handleSelectionChange"
+            @select-all="handleSelectAll"
+            @clear-selection="handleClearSelection"
+            @page-change="handlePageChange"
+          />
+        </el-card>
+
+        <!-- 发布详情对话框 -->
+        <el-dialog
+          v-model="detailDialogVisible"
+          title="发布详情"
+          width="70%"
+          top="5vh"
         >
-          重试发布
-        </el-button>
-        <el-button
-          v-if="selectedRecord?.platformUrl"
-          type="success"
-          @click="viewOnPlatform(selectedRecord)"
-        >
-          查看原文
-        </el-button>
-      </template>
-    </el-dialog>
+          <div v-if="selectedRecord" class="publish-detail">
+            <div class="detail-header">
+              <h3>{{ selectedRecord.title }}</h3>
+              <div class="detail-meta">
+                <el-tag :type="getStatusType(selectedRecord.status)">
+                  {{ getStatusLabel(selectedRecord.status) }}
+                </el-tag>
+                <span class="meta-item">
+                  平台: {{ getPlatformLabel(selectedRecord.platform) }}
+                </span>
+                <span class="meta-item">
+                  时间: {{ formatDate(selectedRecord.publishTime) }}
+                </span>
+              </div>
+            </div>
 
-    <!-- 内容预览对话框 -->
-    <PublishPreview
-      v-model:visible="contentPreviewDialogVisible"
-      :content="fullContentData"
-      @close="contentPreviewDialogVisible = false"
-      @edit="editContent"
-    />
+            <el-tabs v-model="activeTab" class="detail-tabs">
+              <el-tab-pane label="基本信息" name="basic">
+                <div class="detail-content">
+                  <el-descriptions title="发布信息" :column="2" border>
+                    <el-descriptions-item label="发布平台">
+                      {{ getPlatformLabel(selectedRecord.platform) }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="发布状态">
+                      <el-tag :type="getStatusType(selectedRecord.status)">
+                        {{ getStatusLabel(selectedRecord.status) }}
+                      </el-tag>
+                    </el-descriptions-item>
+                    <el-descriptions-item label="发布时间">
+                      {{ formatDate(selectedRecord.publishTime) }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="阅读量">
+                      {{ selectedRecord.views || "-" }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="点赞数">
+                      {{ selectedRecord.likes || "-" }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="评论数">
+                      {{ selectedRecord.comments || "-" }}
+                    </el-descriptions-item>
+                  </el-descriptions>
 
-    <!-- 批量操作栏 -->
-    <BatchActionBar
-      :selected-count="selectedCount"
-      :actions="batchActions"
-      :executing="batchExecuting"
-      @action="handleBatchAction"
-      @close="handleClearSelection"
-    />
+                  <div v-if="selectedRecord.errorMessage" class="error-message">
+                    <h4>错误信息:</h4>
+                    <el-alert
+                      :title="selectedRecord.errorMessage"
+                      type="error"
+                      show-icon
+                      :closable="false"
+                    />
+                  </div>
 
-    <!-- 批量操作确认对话框 -->
-    <BatchConfirmDialog
-      v-model:visible="confirmDialogVisible"
-      :title="confirmTitle"
-      :message="confirmMessage"
-      :details="confirmDetails"
-      :confirm-type="confirmType"
-      :show-warning="true"
-      :loading="batchExecuting"
-      @confirm="handleConfirmBatchAction"
-      @cancel="handleCancelBatchAction"
-    />
+                  <div v-if="selectedRecord.platformUrl" class="platform-link">
+                    <h4>平台链接:</h4>
+                    <el-link
+                      :href="selectedRecord.platformUrl"
+                      target="_blank"
+                      type="primary"
+                    >
+                      {{ selectedRecord.platformUrl }}
+                    </el-link>
+                  </div>
+                </div>
+              </el-tab-pane>
+
+              <el-tab-pane label="版本历史" name="versions">
+                <div class="version-history-tab">
+                  <VersionHistory
+                    v-if="selectedRecord.contentId"
+                    :content-id="selectedRecord.contentId"
+                    :readonly="true"
+                  />
+                  <el-empty
+                    v-else
+                    description="无内容ID，无法查看版本历史"
+                    :image-size="100"
+                  />
+                </div>
+              </el-tab-pane>
+            </el-tabs>
+          </div>
+
+          <template #footer>
+            <el-button @click="detailDialogVisible = false">关闭</el-button>
+            <el-button
+              v-if="selectedRecord?.status === 'failed'"
+              type="primary"
+              @click="retryPublish(selectedRecord)"
+            >
+              重试发布
+            </el-button>
+            <el-button
+              v-if="selectedRecord?.platformUrl"
+              type="success"
+              @click="viewOnPlatform(selectedRecord)"
+            >
+              查看原文
+            </el-button>
+          </template>
+        </el-dialog>
+
+        <!-- 内容预览对话框 -->
+        <PublishPreview
+          v-model:visible="contentPreviewDialogVisible"
+          :content="fullContentData"
+          @close="contentPreviewDialogVisible = false"
+          @edit="editContent"
+        />
+
+        <!-- 批量操作栏 -->
+        <BatchActionBar
+          :selected-count="selectedCount"
+          :actions="batchActions"
+          :executing="batchExecuting"
+          @action="handleBatchAction"
+          @close="handleClearSelection"
+        />
+
+        <!-- 批量操作确认对话框 -->
+        <BatchConfirmDialog
+          v-model:visible="confirmDialogVisible"
+          :title="confirmTitle"
+          :message="confirmMessage"
+          :details="confirmDetails"
+          :confirm-type="confirmType"
+          :show-warning="true"
+          :loading="batchExecuting"
+          @confirm="handleConfirmBatchAction"
+          @cancel="handleCancelBatchAction"
+        />
       </div>
     </div>
 
@@ -409,7 +412,9 @@ const route = useRoute();
 let unsubscribePublishingUpdate = null;
 
 // 是否从创作中心跳转过来 - Requirements 2.3, 4.6
-const fromCreationCenter = computed(() => route.query.from === 'creation-center');
+const fromCreationCenter = computed(
+  () => route.query.from === "creation-center",
+);
 
 // 快速操作面板状态
 const showQuickActions = ref(false);
@@ -471,22 +476,22 @@ const activePlatforms = computed(
 const headerStats = computed(() => [
   {
     value: stats.totalPublished,
-    label: '已发布',
+    label: "已发布",
     icon: SuccessFilled,
-    type: 'success'
+    type: "success",
   },
   {
     value: availableContents.value.length,
-    label: '待发布',
+    label: "待发布",
     icon: Clock,
-    type: 'warning'
+    type: "warning",
   },
   {
     value: activePlatforms.value,
-    label: '活跃平台',
+    label: "活跃平台",
     icon: Platform,
-    type: 'primary'
-  }
+    type: "primary",
+  },
 ]);
 
 // 切换快速操作面板
@@ -667,37 +672,36 @@ const getStatusLabel = (status) => {
 // 生命周期
 onMounted(async () => {
   await loadInitialData();
-  
+
   // Requirements 2.1, 2.2: 订阅数据变更事件，实现与创作中心的数据同步
   unsubscribePublishingUpdate = workflowStore.subscribeToDataChange(
     DATA_CHANGE_EVENTS.PUBLISHING_COMPLETE,
     (event) => {
       // 当创作中心完成发布时，刷新独立页面的数据
-      console.log('收到发布完成事件:', event);
       refreshHistory();
-    }
+    },
   );
-  
+
   // Requirements 2.3, 4.6: 应用从创作中心传递的导航上下文
   if (fromCreationCenter.value && workflowStore.hasNavigationContext()) {
-    workflowStore.applyNavigationContext('publishing');
-    
+    workflowStore.applyNavigationContext("publishing");
+
     // 获取传递的上下文数据
     const navContext = workflowStore.getNavigationContext();
     if (navContext.context?.form) {
       // 应用表单数据
       Object.assign(publishForm.value, navContext.context.form);
     }
-    
+
     // 显示来源提示
-    ElMessage.info('已从创作中心继承工作上下文');
+    ElMessage.info("已从创作中心继承工作上下文");
   }
 });
 
 onBeforeUnmount(() => {
   cleanup();
   clearSelection();
-  
+
   // 取消事件订阅
   if (unsubscribePublishingUpdate) {
     unsubscribePublishingUpdate();
@@ -832,13 +836,17 @@ onBeforeUnmount(() => {
 }
 
 .stat-item-modern::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.03) 0%, rgba(118, 75, 162, 0.03) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.03) 0%,
+    rgba(118, 75, 162, 0.03) 100%
+  );
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -914,7 +922,11 @@ onBeforeUnmount(() => {
 }
 
 .dark .stat-item-modern::before {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(167, 139, 250, 0.05) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.05) 0%,
+    rgba(167, 139, 250, 0.05) 100%
+  );
 }
 
 .dark .stat-item-modern:hover {
@@ -1045,17 +1057,17 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
     gap: 8px;
   }
-  
+
   .stat-item-modern {
     padding: 16px 18px;
   }
-  
+
   .stat-icon-wrapper {
     width: 42px;
     height: 42px;
     font-size: 20px;
   }
-  
+
   .stat-number {
     font-size: 22px;
   }

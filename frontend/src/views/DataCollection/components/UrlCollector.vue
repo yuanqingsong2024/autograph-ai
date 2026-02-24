@@ -3,7 +3,7 @@
     <div class="section-header">
       <el-icon><Link /></el-icon>
       <span>URL采集</span>
-      <el-tooltip 
+      <el-tooltip
         content="输入要采集的网页URL，支持批量输入，每行一个URL"
         placement="top"
       >
@@ -17,9 +17,11 @@
         <!-- 批量输入提示 - 需求 7.1, 7.2 -->
         <div class="batch-input-hint">
           <el-icon><InfoFilled /></el-icon>
-          <span>支持批量输入：每行一个URL，或使用换行符、逗号、分号分隔多个URL</span>
+          <span
+            >支持批量输入：每行一个URL，或使用换行符、逗号、分号分隔多个URL</span
+          >
         </div>
-        
+
         <el-input
           ref="inputRef"
           v-model="urlInput"
@@ -32,20 +34,31 @@
           @input="handleInput"
           @blur="validateUrls"
         />
-        
+
         <!-- URL计数和验证状态 -->
         <div class="url-status-bar">
           <div class="url-count">
             <el-icon><Document /></el-icon>
             <span>{{ urlCount }} 个URL</span>
-            <span v-if="validUrlCount !== urlCount && urlCount > 0" class="valid-count">
+            <span
+              v-if="validUrlCount !== urlCount && urlCount > 0"
+              class="valid-count"
+            >
               （{{ validUrlCount }} 个有效）
             </span>
           </div>
-          
-          <div v-if="validationMessage" class="validation-status" :class="validationStatus">
+
+          <div
+            v-if="validationMessage"
+            class="validation-status"
+            :class="validationStatus"
+          >
             <el-icon>
-              <component :is="validationStatus === 'success' ? SuccessFilled : WarningFilled" />
+              <component
+                :is="
+                  validationStatus === 'success' ? SuccessFilled : WarningFilled
+                "
+              />
             </el-icon>
             <span>{{ validationMessage }}</span>
           </div>
@@ -62,30 +75,24 @@
             @click="handleCollect"
           >
             <el-icon><VideoPlay /></el-icon>
-            {{ collecting ? '采集中...' : '开始采集' }}
+            {{ collecting ? "采集中..." : "开始采集" }}
           </el-button>
-          
-          <el-button
-            :disabled="!urlInput"
-            @click="clearUrls"
-          >
+
+          <el-button :disabled="!urlInput" @click="clearUrls">
             <el-icon><Delete /></el-icon>
             清空
           </el-button>
         </div>
-        
+
         <div class="actions-right">
-          <el-button
-            text
-            @click="showExamples = !showExamples"
-          >
+          <el-button text @click="showExamples = !showExamples">
             <el-icon><InfoFilled /></el-icon>
-            {{ showExamples ? '收起示例' : '查看示例' }}
+            {{ showExamples ? "收起示例" : "查看示例" }}
           </el-button>
         </div>
       </div>
     </div>
-    
+
     <!-- URL示例 - 折叠面板 -->
     <el-collapse-transition>
       <div v-if="showExamples" class="url-examples">
@@ -94,8 +101,8 @@
           <span>支持的URL格式示例</span>
         </div>
         <div class="example-list">
-          <div 
-            v-for="(example, index) in urlExamples" 
+          <div
+            v-for="(example, index) in urlExamples"
             :key="index"
             class="example-item"
             @click="addExample(example.url)"
@@ -118,8 +125,8 @@
         </el-button>
       </div>
       <div class="url-list">
-        <div 
-          v-for="(url, index) in parsedUrls" 
+        <div
+          v-for="(url, index) in parsedUrls"
           :key="index"
           class="url-item"
           :class="{ invalid: !url.valid }"
@@ -134,12 +141,7 @@
               {{ getUrlValidationError(url.url) }}
             </span>
           </div>
-          <el-button 
-            type="danger" 
-            link 
-            size="small"
-            @click="removeUrl(index)"
-          >
+          <el-button type="danger" link size="small" @click="removeUrl(index)">
             <el-icon><Close /></el-icon>
           </el-button>
         </div>
@@ -151,7 +153,7 @@
 <script setup>
 /**
  * UrlCollector - URL采集组件
- * 
+ *
  * 功能：
  * - 支持多URL输入（每行一个）
  * - 实时URL格式验证
@@ -182,10 +184,10 @@ import {
   WarningFilled,
   Plus,
 } from "@element-plus/icons-vue";
-import { 
-  isValidUrl, 
-  parseUrlsFromInput, 
-  getUrlValidationError 
+import {
+  isValidUrl,
+  parseUrlsFromInput,
+  getUrlValidationError,
 } from "@/utils/url-parser";
 
 /**
@@ -253,9 +255,9 @@ const urlExamples = [
 // 解析后的URL列表 - 需求 7.2
 const parsedUrls = computed(() => {
   if (!urlInput.value) return [];
-  
+
   const urls = parseUrlsFromInput(urlInput.value);
-  
+
   return urls.map((url) => ({
     url,
     valid: isValidUrl(url),
@@ -266,8 +268,8 @@ const parsedUrls = computed(() => {
 const urlCount = computed(() => parsedUrls.value.length);
 
 // 有效URL计数
-const validUrlCount = computed(() => 
-  parsedUrls.value.filter((u) => u.valid).length
+const validUrlCount = computed(
+  () => parsedUrls.value.filter((u) => u.valid).length,
 );
 
 // 是否有有效URL
@@ -286,12 +288,12 @@ const handleInput = () => {
 // getUrlValidationError 函数从 @/utils/url-parser 导入
 const validationErrors = computed(() => {
   if (!urlInput.value) return [];
-  
+
   return parsedUrls.value
-    .filter(u => !u.valid)
-    .map(u => ({
+    .filter((u) => !u.valid)
+    .map((u) => ({
       url: u.url,
-      error: getUrlValidationError(u.url)
+      error: getUrlValidationError(u.url),
     }));
 });
 
@@ -319,7 +321,10 @@ const validateUrls = () => {
   if (urls.length > props.maxUrls) {
     validationStatus.value = "error";
     validationMessage.value = `最多支持 ${props.maxUrls} 个URL，当前 ${urls.length} 个`;
-    emitValidationChange(false, urls.filter((u) => u.valid).map((u) => u.url));
+    emitValidationChange(
+      false,
+      urls.filter((u) => u.valid).map((u) => u.url),
+    );
     return;
   }
 
@@ -332,13 +337,19 @@ const validateUrls = () => {
     } else {
       validationMessage.value = `发现 ${invalidUrls.length} 个无效URL`;
     }
-    emitValidationChange(false, urls.filter((u) => u.valid).map((u) => u.url));
+    emitValidationChange(
+      false,
+      urls.filter((u) => u.valid).map((u) => u.url),
+    );
     return;
   }
 
   validationStatus.value = "success";
   validationMessage.value = `已验证 ${urls.length} 个有效URL`;
-  emitValidationChange(true, urls.map((u) => u.url));
+  emitValidationChange(
+    true,
+    urls.map((u) => u.url),
+  );
 };
 
 /**
@@ -390,10 +401,8 @@ const addExample = (url) => {
  * 处理采集
  */
 const handleCollect = () => {
-  const validUrls = parsedUrls.value
-    .filter((u) => u.valid)
-    .map((u) => u.url);
-  
+  const validUrls = parsedUrls.value.filter((u) => u.valid).map((u) => u.url);
+
   if (validUrls.length > 0) {
     emit("collect", validUrls);
   }
@@ -413,7 +422,6 @@ defineExpose({
   clearUrls,
 });
 </script>
-
 
 <style scoped>
 .url-collector {
@@ -476,7 +484,7 @@ defineExpose({
 }
 
 .url-textarea :deep(.el-textarea__inner) {
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
   font-size: 13px;
   line-height: 1.6;
   border-radius: 8px;
@@ -764,21 +772,21 @@ defineExpose({
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .actions-left {
     width: 100%;
     justify-content: center;
   }
-  
+
   .actions-left .el-button {
     flex: 1;
   }
-  
+
   .actions-right {
     width: 100%;
     justify-content: center;
   }
-  
+
   .example-list {
     grid-template-columns: 1fr;
   }

@@ -16,7 +16,7 @@
           class="method-card"
           :class="{
             'is-selected': selectedMethod === method.type,
-            'is-disabled': !isMethodAvailable(method.type)
+            'is-disabled': !isMethodAvailable(method.type),
           }"
           @click="selectMethod(method.type)"
           @mouseenter="hoveredMethod = method.type"
@@ -24,7 +24,13 @@
         >
           <!-- 方式图标和标题 -->
           <div class="method-header">
-            <div class="method-icon" :style="{ backgroundColor: method.color + '20', color: method.color }">
+            <div
+              class="method-icon"
+              :style="{
+                backgroundColor: method.color + '20',
+                color: method.color,
+              }"
+            >
               <el-icon :size="20">
                 <component :is="method.icon" />
               </el-icon>
@@ -42,11 +48,7 @@
               >
                 未配置
               </el-tag>
-              <el-tag
-                v-else-if="method.isFree"
-                type="success"
-                size="small"
-              >
+              <el-tag v-else-if="method.isFree" type="success" size="small">
                 免费
               </el-tag>
               <el-tag
@@ -66,25 +68,39 @@
           <div v-if="getServiceStats(method.type)" class="service-stats">
             <div class="stats-row">
               <span class="stats-label">调用次数</span>
-              <span class="stats-value">{{ formatNumber(getServiceStats(method.type).totalCalls) }}</span>
+              <span class="stats-value">{{
+                formatNumber(getServiceStats(method.type).totalCalls)
+              }}</span>
             </div>
             <div v-if="!method.isFree" class="stats-row">
               <span class="stats-label">累计成本</span>
-              <span class="stats-value">{{ formatCost(getServiceStats(method.type).totalCost) }}</span>
+              <span class="stats-value">{{
+                formatCost(getServiceStats(method.type).totalCost)
+              }}</span>
             </div>
             <!-- 配额信息 - 需求: 8.2 -->
-            <div v-if="getServiceStats(method.type).hasQuota" class="stats-row quota-row">
+            <div
+              v-if="getServiceStats(method.type).hasQuota"
+              class="stats-row quota-row"
+            >
               <span class="stats-label">配额使用</span>
               <div class="quota-info">
                 <el-progress
                   :percentage="getQuotaPercentage(method.type)"
                   :stroke-width="6"
-                  :color="getQuotaPercentage(method.type) >= 80 ? '#f56c6c' : getQuotaPercentage(method.type) >= 60 ? '#e6a23c' : '#67c23a'"
+                  :color="
+                    getQuotaPercentage(method.type) >= 80
+                      ? '#f56c6c'
+                      : getQuotaPercentage(method.type) >= 60
+                        ? '#e6a23c'
+                        : '#67c23a'
+                  "
                   :show-text="false"
                   class="quota-progress"
                 />
                 <span class="quota-text">
-                  {{ formatNumber(getServiceStats(method.type).quotaUsed) }} / {{ formatNumber(getServiceStats(method.type).quotaLimit) }}
+                  {{ formatNumber(getServiceStats(method.type).quotaUsed) }} /
+                  {{ formatNumber(getServiceStats(method.type).quotaLimit) }}
                 </span>
               </div>
             </div>
@@ -93,7 +109,10 @@
           <!-- 配额警告 - 需求: 8.3 -->
           <div v-if="isQuotaLow(method.type)" class="quota-warning">
             <el-icon><WarningFilled /></el-icon>
-            <span>配额即将用尽，剩余 {{ getServiceStats(method.type).quotaRemaining }} 次</span>
+            <span
+              >配额即将用尽，剩余
+              {{ getServiceStats(method.type).quotaRemaining }} 次</span
+            >
           </div>
 
           <!-- 配额用尽提示 - 需求: 8.4 -->
@@ -115,7 +134,7 @@
               size="small"
               @click.stop="handleQuotaExhausted(method.type)"
             >
-              <el-icon style="margin-right: 4px;"><WarningFilled /></el-icon>
+              <el-icon style="margin-right: 4px"><WarningFilled /></el-icon>
               充值配额
             </el-button>
             <el-button
@@ -124,7 +143,7 @@
               size="small"
               @click.stop="goToConfig(method.type)"
             >
-              <el-icon style="margin-right: 4px;"><Setting /></el-icon>
+              <el-icon style="margin-right: 4px"><Setting /></el-icon>
               前往配置
             </el-button>
           </div>
@@ -133,7 +152,10 @@
 
       <!-- 方式详情展示（悬停时显示） -->
       <transition name="fade">
-        <div v-if="hoveredMethod && methodDetails[hoveredMethod]" class="method-details-panel">
+        <div
+          v-if="hoveredMethod && methodDetails[hoveredMethod]"
+          class="method-details-panel"
+        >
           <h5 class="details-title">
             <el-icon><InfoFilled /></el-icon>
             {{ getMethodTitle(hoveredMethod) }} - 详细特点
@@ -163,13 +185,18 @@
             </div>
             <div class="detail-item">
               <span class="detail-label">成本</span>
-              <span class="detail-text" :class="methodDetails[hoveredMethod].costClass">
+              <span
+                class="detail-text"
+                :class="methodDetails[hoveredMethod].costClass"
+              >
                 {{ methodDetails[hoveredMethod].costText }}
               </span>
             </div>
             <div class="detail-item">
               <span class="detail-label">适用平台</span>
-              <span class="detail-text">{{ methodDetails[hoveredMethod].platforms }}</span>
+              <span class="detail-text">{{
+                methodDetails[hoveredMethod].platforms
+              }}</span>
             </div>
           </div>
         </div>
@@ -182,12 +209,18 @@
           <span v-if="selectedMethod" class="platform-count-badge">
             支持 {{ supportedPlatformCount }} 个平台
           </span>
-          <el-tooltip content="选择要采集数据的平台（支持多选），平台列表根据采集方式自动过滤" placement="top">
+          <el-tooltip
+            content="选择要采集数据的平台（支持多选），平台列表根据采集方式自动过滤"
+            placement="top"
+          >
             <el-icon class="help-icon"><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
         <div class="platform-options">
-          <el-checkbox-group v-model="selectedPlatformList" class="platform-checkbox-group">
+          <el-checkbox-group
+            v-model="selectedPlatformList"
+            class="platform-checkbox-group"
+          >
             <el-checkbox-button
               v-for="platform in filteredPlatforms"
               :key="platform.value"
@@ -204,9 +237,16 @@
           <el-icon><WarningFilled /></el-icon>
           <span>请至少选择一个平台</span>
         </div>
-        <div v-if="selectedMethod && supportedPlatformCount < allPlatforms.length" class="platform-method-hint">
+        <div
+          v-if="selectedMethod && supportedPlatformCount < allPlatforms.length"
+          class="platform-method-hint"
+        >
           <el-icon><InfoFilled /></el-icon>
-          <span>{{ getMethodTitle(selectedMethod) }}支持 {{ supportedPlatformCount }} 个平台，切换采集方式可获得更多平台选择</span>
+          <span
+            >{{ getMethodTitle(selectedMethod) }}支持
+            {{ supportedPlatformCount }}
+            个平台，切换采集方式可获得更多平台选择</span
+          >
         </div>
       </div>
 
@@ -214,7 +254,10 @@
       <div v-if="showKeywordInput" class="keyword-input-section">
         <div class="keyword-input-header">
           <span class="keyword-input-title">输入关键词</span>
-          <el-tooltip content="输入要采集的关键词，多个关键词用逗号分隔" placement="top">
+          <el-tooltip
+            content="输入要采集的关键词，多个关键词用逗号分隔"
+            placement="top"
+          >
             <el-icon class="help-icon"><QuestionFilled /></el-icon>
           </el-tooltip>
         </div>
@@ -237,9 +280,7 @@
       <!-- 记住选择选项 - 仅完整模式显示 -->
       <div v-if="showRememberChoice" class="remember-choice">
         <div class="remember-choice-left">
-          <el-checkbox v-model="rememberChoice">
-            记住我的选择
-          </el-checkbox>
+          <el-checkbox v-model="rememberChoice"> 记住我的选择 </el-checkbox>
           <el-tooltip content="下次采集时将自动使用此方式" placement="top">
             <el-icon class="help-icon"><QuestionFilled /></el-icon>
           </el-tooltip>
@@ -293,19 +334,19 @@
 <script setup>
 /**
  * CollectionMethodDialog - 采集方式选择对话框组件
- * 
+ *
  * 功能：
  * - 显示三种采集方式（API采集、爬虫采集、AI智能采集）
  * - 根据服务配置状态禁用未配置的选项
  * - 提供"记住我的选择"复选框
  * - 悬停显示各方式的详细特点
- * 
+ *
  * 需求: 1.1, 1.2, 1.3, 4.1, 4.2
  */
 
-import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ref, computed, watch } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
 import {
   Check,
   InfoFilled,
@@ -317,8 +358,8 @@ import {
   WarningFilled,
   CircleCloseFilled,
   Search,
-  Setting
-} from '@element-plus/icons-vue'
+  Setting,
+} from "@element-plus/icons-vue";
 
 /**
  * Props定义
@@ -327,32 +368,32 @@ const props = defineProps({
   /** 对话框可见性 */
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 服务状态列表 */
   serviceStatus: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /** 已选平台 */
   selectedPlatforms: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /** 采集数量 */
   collectionCount: {
     type: Number,
-    default: 20
+    default: 20,
   },
   /** 默认选中的方式 */
   defaultMethod: {
     type: String,
-    default: null
+    default: null,
   },
   /** 初始关键词 */
   initialKeyword: {
     type: String,
-    default: ''
+    default: "",
   },
   /**
    * 对话框显示模式
@@ -362,28 +403,28 @@ const props = defineProps({
    */
   mode: {
     type: String,
-    default: 'full',
-    validator: (value) => ['simple', 'full'].includes(value)
-  }
-})
+    default: "full",
+    validator: (value) => ["simple", "full"].includes(value),
+  },
+});
 
 /**
  * Emits定义
  */
 const emit = defineEmits({
-  'update:visible': (visible) => typeof visible === 'boolean',
-  'confirm': (method) => true,
-  'cancel': () => true,
-  'preference-cleared': () => true
-})
+  "update:visible": (visible) => typeof visible === "boolean",
+  confirm: (method) => true,
+  cancel: () => true,
+  "preference-cleared": () => true,
+});
 
-const router = useRouter()
+const router = useRouter();
 
 // 对话框可见性
 const dialogVisible = computed({
   get: () => props.visible,
-  set: (val) => emit('update:visible', val)
-})
+  set: (val) => emit("update:visible", val),
+});
 
 /**
  * 模式相关计算属性
@@ -391,123 +432,127 @@ const dialogVisible = computed({
  */
 
 /** 是否为简化模式 */
-const isSimpleMode = computed(() => props.mode === 'simple')
+const isSimpleMode = computed(() => props.mode === "simple");
 
 /** 是否显示平台选择区域 - 仅完整模式显示 */
-const showPlatformSelection = computed(() => !isSimpleMode.value)
+const showPlatformSelection = computed(() => !isSimpleMode.value);
 
 /** 是否显示关键词输入区域 - 仅完整模式显示 */
-const showKeywordInput = computed(() => !isSimpleMode.value)
+const showKeywordInput = computed(() => !isSimpleMode.value);
 
 /** 是否显示记住选择区域 - 仅完整模式显示 */
-const showRememberChoice = computed(() => !isSimpleMode.value)
+const showRememberChoice = computed(() => !isSimpleMode.value);
 
 /**
  * 对话框宽度 - 根据模式调整
  * 需求: 1.1 - 简化模式使用较小宽度(680px)，完整模式保持现有宽度(780px)
  */
-const dialogWidth = computed(() => isSimpleMode.value ? '680px' : '780px')
+const dialogWidth = computed(() => (isSimpleMode.value ? "680px" : "780px"));
 
 /**
  * 确认按钮文案 - 根据模式调整
  * 需求: 3.3 - 简化模式显示"确认选择"，完整模式显示"确认采集"
  */
-const confirmButtonText = computed(() => isSimpleMode.value ? '确认选择' : '确认采集')
+const confirmButtonText = computed(() =>
+  isSimpleMode.value ? "确认选择" : "确认采集",
+);
 
 // 选中的采集方式
-const selectedMethod = ref(null)
+const selectedMethod = ref(null);
 
 // 悬停的方式
-const hoveredMethod = ref(null)
+const hoveredMethod = ref(null);
 
 // 记住选择
-const rememberChoice = ref(false)
+const rememberChoice = ref(false);
 
 // 关键词输入
-const keywordInput = ref('')
+const keywordInput = ref("");
 
 // 采集方式配置
 const collectionMethods = [
   {
-    type: 'api',
-    title: 'API采集',
-    subtitle: '聚合数据API',
-    description: '使用聚合数据API快速获取热搜数据，速度快、数据稳定，适合批量采集。',
+    type: "api",
+    title: "API采集",
+    subtitle: "聚合数据API",
+    description:
+      "使用聚合数据API快速获取热搜数据，速度快、数据稳定，适合批量采集。",
     icon: Connection,
-    color: '#1890ff',
-    serviceName: 'juhe',
+    color: "#1890ff",
+    serviceName: "juhe",
     isRecommended: true,
     isFree: false,
     // 配额信息（如果有配额限制）
     hasQuota: true,
-    quotaLimit: 10000  // 每月配额限制
+    quotaLimit: 10000, // 每月配额限制
   },
   {
-    type: 'crawler',
-    title: '爬虫采集',
-    subtitle: '网页爬虫',
-    description: '使用网页爬虫直接采集平台数据，完全免费，支持更多平台。',
+    type: "crawler",
+    title: "爬虫采集",
+    subtitle: "网页爬虫",
+    description: "使用网页爬虫直接采集平台数据，完全免费，支持更多平台。",
     icon: Monitor,
-    color: '#fa8c16',
-    serviceName: 'crawler',
+    color: "#fa8c16",
+    serviceName: "crawler",
     isRecommended: false,
     isFree: true,
-    hasQuota: false
+    hasQuota: false,
   },
   {
-    type: 'ai',
-    title: 'AI智能采集',
-    subtitle: 'Jina Reader',
-    description: '使用AI智能提取网页内容，支持任意URL，内容提取更精准。',
+    type: "ai",
+    title: "AI智能采集",
+    subtitle: "Jina Reader",
+    description: "使用AI智能提取网页内容，支持任意URL，内容提取更精准。",
     icon: MagicStick,
-    color: '#52c41a',
-    serviceName: 'jina_reader',
+    color: "#52c41a",
+    serviceName: "jina_reader",
     isRecommended: false,
     isFree: true,
-    hasQuota: false
-  }
-]
+    hasQuota: false,
+  },
+];
 
 // 方式详情（悬停时显示）
 const methodDetails = {
   api: {
     speed: 5,
     stability: 5,
-    costText: '约0.01元/次',
-    costClass: 'cost-low',
-    platforms: '微博、知乎、百度（3个平台）'
+    costText: "约0.01元/次",
+    costClass: "cost-low",
+    platforms: "微博、知乎、百度（3个平台）",
   },
   crawler: {
     speed: 3,
     stability: 3,
-    costText: '免费',
-    costClass: 'cost-free',
-    platforms: '微博、知乎、36氪、虎嗅、少数派、IT之家、华尔街见闻、财联社（8个平台）'
+    costText: "免费",
+    costClass: "cost-free",
+    platforms:
+      "微博、知乎、36氪、虎嗅、少数派、IT之家、华尔街见闻、财联社（8个平台）",
   },
   ai: {
     speed: 4,
     stability: 4,
-    costText: '免费',
-    costClass: 'cost-free',
-    platforms: '微博、知乎、百度（3个平台）'
-  }
-}
+    costText: "免费",
+    costClass: "cost-free",
+    platforms: "微博、知乎、百度（3个平台）",
+  },
+};
 
 // 所有平台列表 - 专注于文章内容平台
 const allPlatforms = [
-  { value: 'weibo', label: '微博', icon: '🔥' },
-  { value: 'zhihu', label: '知乎', icon: '💡' },
-  { value: 'baidu', label: '百度', icon: '🔍' },
-  { value: '36kr', label: '36氪', icon: '📱' },
-  { value: 'huxiu', label: '虎嗅', icon: '🐯' },
-  { value: 'sspai', label: '少数派', icon: '📲' },
-  { value: 'ithome', label: 'IT之家', icon: '💻' },
-  { value: 'wallstreetcn', label: '华尔街见闻', icon: '📈' },
-  { value: 'cls', label: '财联社', icon: '💹' }
-]
+  { value: "weibo", label: "微博", icon: "🔥" },
+  { value: "zhihu", label: "知乎", icon: "💡" },
+  { value: "baidu", label: "百度", icon: "🔍" },
+  { value: "36kr", label: "36氪", icon: "📱" },
+  { value: "huxiu", label: "虎嗅", icon: "🐯" },
+  { value: "sspai", label: "少数派", icon: "📲" },
+  { value: "ithome", label: "IT之家", icon: "💻" },
+  { value: "wallstreetcn", label: "华尔街见闻", icon: "📈" },
+  { value: "cls", label: "财联社", icon: "💹" },
+];
 
 // 选中的平台列表
-const selectedPlatformList = ref([])
+const selectedPlatformList = ref([]);
 
 // 各采集方式支持的平台 - 专注于文章内容平台
 // 注意：需要与后端 RSSHub 支持的平台保持同步
@@ -515,10 +560,19 @@ const selectedPlatformList = ref([])
 // API (聚合数据) 支持：weibo, zhihu, baidu
 // AI (Jina Reader) 支持：weibo, zhihu, baidu
 const methodPlatformSupport = {
-  api: ['weibo', 'zhihu', 'baidu'],
-  crawler: ['weibo', 'zhihu', '36kr', 'huxiu', 'sspai', 'ithome', 'wallstreetcn', 'cls'],
-  ai: ['weibo', 'zhihu', 'baidu']
-}
+  api: ["weibo", "zhihu", "baidu"],
+  crawler: [
+    "weibo",
+    "zhihu",
+    "36kr",
+    "huxiu",
+    "sspai",
+    "ithome",
+    "wallstreetcn",
+    "cls",
+  ],
+  ai: ["weibo", "zhihu", "baidu"],
+};
 
 /**
  * 根据选中的采集方式过滤可用平台列表
@@ -526,19 +580,19 @@ const methodPlatformSupport = {
  */
 const filteredPlatforms = computed(() => {
   if (!selectedMethod.value) {
-    return allPlatforms
+    return allPlatforms;
   }
-  const supportedPlatforms = methodPlatformSupport[selectedMethod.value] || []
-  return allPlatforms.filter(p => supportedPlatforms.includes(p.value))
-})
+  const supportedPlatforms = methodPlatformSupport[selectedMethod.value] || [];
+  return allPlatforms.filter((p) => supportedPlatforms.includes(p.value));
+});
 
 /**
  * 获取当前采集方式支持的平台数量
  */
 const supportedPlatformCount = computed(() => {
-  if (!selectedMethod.value) return allPlatforms.length
-  return methodPlatformSupport[selectedMethod.value]?.length || 0
-})
+  if (!selectedMethod.value) return allPlatforms.length;
+  return methodPlatformSupport[selectedMethod.value]?.length || 0;
+});
 
 /**
  * 检查平台是否可用（根据选中的采集方式）
@@ -546,10 +600,10 @@ const supportedPlatformCount = computed(() => {
  * @returns {boolean} 是否可用
  */
 const isPlatformAvailable = (platformValue) => {
-  if (!selectedMethod.value) return true
-  const supportedPlatforms = methodPlatformSupport[selectedMethod.value] || []
-  return supportedPlatforms.includes(platformValue)
-}
+  if (!selectedMethod.value) return true;
+  const supportedPlatforms = methodPlatformSupport[selectedMethod.value] || [];
+  return supportedPlatforms.includes(platformValue);
+};
 
 /**
  * 检查采集方式是否可用
@@ -557,19 +611,21 @@ const isPlatformAvailable = (platformValue) => {
  * @returns {boolean} 是否可用
  */
 const isMethodAvailable = (methodType) => {
-  const method = collectionMethods.find(m => m.type === methodType)
-  if (!method) return false
-  
-  const service = props.serviceStatus.find(s => s.name === method.serviceName)
-  if (!service?.configured) return false
-  
+  const method = collectionMethods.find((m) => m.type === methodType);
+  if (!method) return false;
+
+  const service = props.serviceStatus.find(
+    (s) => s.name === method.serviceName,
+  );
+  if (!service?.configured) return false;
+
   // 需求: 8.4 - 配额用尽时禁用该采集方式
   if (method.hasQuota && isQuotaExhausted(methodType)) {
-    return false
+    return false;
   }
-  
-  return true
-}
+
+  return true;
+};
 
 /**
  * 获取服务统计信息
@@ -578,22 +634,26 @@ const isMethodAvailable = (methodType) => {
  * @returns {Object} 统计信息
  */
 const getServiceStats = (methodType) => {
-  const method = collectionMethods.find(m => m.type === methodType)
-  if (!method) return null
-  
-  const service = props.serviceStatus.find(s => s.name === method.serviceName)
-  if (!service) return null
-  
+  const method = collectionMethods.find((m) => m.type === methodType);
+  if (!method) return null;
+
+  const service = props.serviceStatus.find(
+    (s) => s.name === method.serviceName,
+  );
+  if (!service) return null;
+
   return {
     totalCalls: service.totalCalls || 0,
     totalCost: service.totalCost || 0,
     // 配额信息
     quotaLimit: method.quotaLimit || null,
     quotaUsed: service.totalCalls || 0,
-    quotaRemaining: method.quotaLimit ? Math.max(0, method.quotaLimit - (service.totalCalls || 0)) : null,
-    hasQuota: method.hasQuota || false
-  }
-}
+    quotaRemaining: method.quotaLimit
+      ? Math.max(0, method.quotaLimit - (service.totalCalls || 0))
+      : null,
+    hasQuota: method.hasQuota || false,
+  };
+};
 
 /**
  * 获取配额使用百分比
@@ -602,10 +662,10 @@ const getServiceStats = (methodType) => {
  * @returns {number} 使用百分比 (0-100)
  */
 const getQuotaPercentage = (methodType) => {
-  const stats = getServiceStats(methodType)
-  if (!stats || !stats.hasQuota || !stats.quotaLimit) return 0
-  return Math.min(100, Math.round((stats.quotaUsed / stats.quotaLimit) * 100))
-}
+  const stats = getServiceStats(methodType);
+  if (!stats || !stats.hasQuota || !stats.quotaLimit) return 0;
+  return Math.min(100, Math.round((stats.quotaUsed / stats.quotaLimit) * 100));
+};
 
 /**
  * 检查配额是否即将用尽（低于20%）
@@ -614,11 +674,11 @@ const getQuotaPercentage = (methodType) => {
  * @returns {boolean} 是否即将用尽
  */
 const isQuotaLow = (methodType) => {
-  const stats = getServiceStats(methodType)
-  if (!stats || !stats.hasQuota || !stats.quotaLimit) return false
-  const remainingPercentage = (stats.quotaRemaining / stats.quotaLimit) * 100
-  return remainingPercentage > 0 && remainingPercentage <= 20
-}
+  const stats = getServiceStats(methodType);
+  if (!stats || !stats.hasQuota || !stats.quotaLimit) return false;
+  const remainingPercentage = (stats.quotaRemaining / stats.quotaLimit) * 100;
+  return remainingPercentage > 0 && remainingPercentage <= 20;
+};
 
 /**
  * 检查配额是否已用尽
@@ -627,10 +687,10 @@ const isQuotaLow = (methodType) => {
  * @returns {boolean} 是否已用尽
  */
 const isQuotaExhausted = (methodType) => {
-  const stats = getServiceStats(methodType)
-  if (!stats || !stats.hasQuota || !stats.quotaLimit) return false
-  return stats.quotaRemaining <= 0
-}
+  const stats = getServiceStats(methodType);
+  if (!stats || !stats.hasQuota || !stats.quotaLimit) return false;
+  return stats.quotaRemaining <= 0;
+};
 
 /**
  * 格式化数字显示
@@ -639,13 +699,13 @@ const isQuotaExhausted = (methodType) => {
  */
 const formatNumber = (num) => {
   if (num >= 10000) {
-    return (num / 10000).toFixed(1) + '万'
+    return (num / 10000).toFixed(1) + "万";
   }
   if (num >= 1000) {
-    return (num / 1000).toFixed(1) + 'k'
+    return (num / 1000).toFixed(1) + "k";
   }
-  return num.toString()
-}
+  return num.toString();
+};
 
 /**
  * 格式化成本显示
@@ -653,16 +713,16 @@ const formatNumber = (num) => {
  * @returns {string} 格式化后的字符串
  */
 const formatCost = (cost) => {
-  if (cost === 0) return '免费'
-  return '¥' + cost.toFixed(2)
-}
+  if (cost === 0) return "免费";
+  return "¥" + cost.toFixed(2);
+};
 
 /**
  * 检查是否有任何服务已配置
  */
 const hasAnyServiceConfigured = computed(() => {
-  return collectionMethods.some(method => isMethodAvailable(method.type))
-})
+  return collectionMethods.some((method) => isMethodAvailable(method.type));
+});
 
 /**
  * 检查是否有存储的偏好设置
@@ -670,16 +730,16 @@ const hasAnyServiceConfigured = computed(() => {
  */
 const hasStoredPreference = computed(() => {
   try {
-    const stored = localStorage.getItem('collection_method_preference')
+    const stored = localStorage.getItem("collection_method_preference");
     if (stored) {
-      const preference = JSON.parse(stored)
-      return preference && preference.rememberChoice === true
+      const preference = JSON.parse(stored);
+      return preference && preference.rememberChoice === true;
     }
   } catch (e) {
     // 忽略解析错误
   }
-  return false
-})
+  return false;
+});
 
 /**
  * 获取方式标题
@@ -687,9 +747,9 @@ const hasStoredPreference = computed(() => {
  * @returns {string} 标题
  */
 const getMethodTitle = (methodType) => {
-  const method = collectionMethods.find(m => m.type === methodType)
-  return method?.title || ''
-}
+  const method = collectionMethods.find((m) => m.type === methodType);
+  return method?.title || "";
+};
 
 /**
  * 选择采集方式
@@ -697,9 +757,9 @@ const getMethodTitle = (methodType) => {
  */
 const selectMethod = (methodType) => {
   if (isMethodAvailable(methodType)) {
-    selectedMethod.value = methodType
+    selectedMethod.value = methodType;
   }
-}
+};
 
 /**
  * 前往配置页面
@@ -707,26 +767,26 @@ const selectMethod = (methodType) => {
  * @param {string} methodType - 采集方式类型
  */
 const goToConfig = (methodType) => {
-  dialogVisible.value = false
-  
+  dialogVisible.value = false;
+
   // 根据采集方式类型跳转到对应的配置区域
   const configSectionMap = {
-    api: 'juhe',      // API采集 -> 聚合数据配置
-    crawler: 'crawler', // 爬虫采集 -> 爬虫配置
-    ai: 'jina'        // AI智能采集 -> Jina Reader配置
-  }
-  
-  const section = configSectionMap[methodType] || 'api-config'
-  router.push(`/settings?tab=api-config&section=${section}`)
-}
+    api: "juhe", // API采集 -> 聚合数据配置
+    crawler: "crawler", // 爬虫采集 -> 爬虫配置
+    ai: "jina", // AI智能采集 -> Jina Reader配置
+  };
+
+  const section = configSectionMap[methodType] || "api-config";
+  router.push(`/settings?tab=api-config&section=${section}`);
+};
 
 /**
  * 前往设置页面
  */
 const goToSettings = () => {
-  dialogVisible.value = false
-  router.push('/settings?tab=api-config')
-}
+  dialogVisible.value = false;
+  router.push("/settings?tab=api-config");
+};
 
 /**
  * 处理配额用尽
@@ -734,15 +794,15 @@ const goToSettings = () => {
  * @param {string} methodType - 采集方式类型
  */
 const handleQuotaExhausted = (methodType) => {
-  const method = collectionMethods.find(m => m.type === methodType)
-  if (!method) return
-  
+  const method = collectionMethods.find((m) => m.type === methodType);
+  if (!method) return;
+
   // 显示提示信息
   ElMessage.warning({
     message: `${method.title}配额已用尽，请前往服务商官网充值或等待下月配额重置`,
-    duration: 5000
-  })
-}
+    duration: 5000,
+  });
+};
 
 /**
  * 清除偏好设置
@@ -751,21 +811,23 @@ const handleQuotaExhausted = (methodType) => {
 const handleClearPreference = () => {
   try {
     // 清除本地存储
-    localStorage.removeItem('collection_method_preference')
-    
+    localStorage.removeItem("collection_method_preference");
+
     // 重置UI状态
-    rememberChoice.value = false
-    
+    rememberChoice.value = false;
+
     // 自动选择第一个可用的方式
-    const firstAvailable = collectionMethods.find(m => isMethodAvailable(m.type))
-    selectedMethod.value = firstAvailable?.type || null
-    
+    const firstAvailable = collectionMethods.find((m) =>
+      isMethodAvailable(m.type),
+    );
+    selectedMethod.value = firstAvailable?.type || null;
+
     // 触发事件通知父组件
-    emit('preference-cleared')
+    emit("preference-cleared");
   } catch (e) {
-    console.warn('清除偏好失败:', e)
+    console.warn("清除偏好失败:", e);
   }
-}
+};
 
 /**
  * 处理确认
@@ -775,68 +837,71 @@ const handleClearPreference = () => {
  */
 const handleConfirm = () => {
   if (!selectedMethod.value || !isMethodAvailable(selectedMethod.value)) {
-    ElMessage.warning('请选择一个可用的采集方式')
-    return
+    ElMessage.warning("请选择一个可用的采集方式");
+    return;
   }
-  
+
   // 简化模式：只返回采集方式类型
   if (isSimpleMode.value) {
-    emit('confirm', {
-      type: selectedMethod.value
-    })
-    dialogVisible.value = false
-    return
+    emit("confirm", {
+      type: selectedMethod.value,
+    });
+    dialogVisible.value = false;
+    return;
   }
-  
+
   // 完整模式：验证平台和关键词
   if (selectedPlatformList.value.length === 0) {
-    ElMessage.warning('请至少选择一个采集平台')
-    return
+    ElMessage.warning("请至少选择一个采集平台");
+    return;
   }
-  
+
   // 验证关键词
   if (!keywordInput.value || !keywordInput.value.trim()) {
-    ElMessage.warning('请输入采集关键词')
-    return
+    ElMessage.warning("请输入采集关键词");
+    return;
   }
-  
+
   // 如果勾选了"记住我的选择"，保存偏好到本地存储
   if (rememberChoice.value) {
     try {
       const preferenceData = {
         defaultMethod: selectedMethod.value,
         rememberChoice: true,
-        savedAt: new Date().toISOString()
-      }
-      localStorage.setItem('collection_method_preference', JSON.stringify(preferenceData))
+        savedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(
+        "collection_method_preference",
+        JSON.stringify(preferenceData),
+      );
     } catch (e) {
-      console.warn('保存偏好到本地存储失败:', e)
+      console.warn("保存偏好到本地存储失败:", e);
     }
   }
-  
-  emit('confirm', {
+
+  emit("confirm", {
     type: selectedMethod.value,
     platforms: selectedPlatformList.value,
     keyword: keywordInput.value.trim(),
-    rememberChoice: rememberChoice.value
-  })
-  dialogVisible.value = false
-}
+    rememberChoice: rememberChoice.value,
+  });
+  dialogVisible.value = false;
+};
 
 /**
  * 处理取消
  */
 const handleCancel = () => {
-  emit('cancel')
-  dialogVisible.value = false
-}
+  emit("cancel");
+  dialogVisible.value = false;
+};
 
 /**
  * 处理关闭
  */
 const handleClose = () => {
-  emit('cancel')
-}
+  emit("cancel");
+};
 
 /**
  * 从本地存储加载偏好设置
@@ -845,83 +910,99 @@ const handleClose = () => {
  */
 const loadLocalPreference = () => {
   try {
-    const stored = localStorage.getItem('collection_method_preference')
+    const stored = localStorage.getItem("collection_method_preference");
     if (stored) {
-      const preference = JSON.parse(stored)
+      const preference = JSON.parse(stored);
       // 验证偏好数据有效性
       if (preference && preference.defaultMethod && preference.rememberChoice) {
-        return preference
+        return preference;
       }
     }
   } catch (e) {
-    console.warn('加载本地偏好失败:', e)
+    console.warn("加载本地偏好失败:", e);
   }
-  return null
-}
+  return null;
+};
 
 // 监听visible变化，重置状态
-watch(() => props.visible, (newVal) => {
-  if (newVal) {
-    // 需求: 5.3 - 打开对话框时加载保存的偏好，预选上次选择的采集方式
-    const localPreference = loadLocalPreference()
-    
-    // 优先使用props传入的defaultMethod，其次使用本地存储的偏好
-    if (props.defaultMethod && isMethodAvailable(props.defaultMethod)) {
-      selectedMethod.value = props.defaultMethod
-      // 如果有本地偏好且记住选择，设置rememberChoice
-      if (localPreference?.rememberChoice) {
-        rememberChoice.value = true
+watch(
+  () => props.visible,
+  (newVal) => {
+    if (newVal) {
+      // 需求: 5.3 - 打开对话框时加载保存的偏好，预选上次选择的采集方式
+      const localPreference = loadLocalPreference();
+
+      // 优先使用props传入的defaultMethod，其次使用本地存储的偏好
+      if (props.defaultMethod && isMethodAvailable(props.defaultMethod)) {
+        selectedMethod.value = props.defaultMethod;
+        // 如果有本地偏好且记住选择，设置rememberChoice
+        if (localPreference?.rememberChoice) {
+          rememberChoice.value = true;
+        }
+      } else if (
+        localPreference?.defaultMethod &&
+        isMethodAvailable(localPreference.defaultMethod)
+      ) {
+        // 使用本地存储的偏好
+        selectedMethod.value = localPreference.defaultMethod;
+        rememberChoice.value = localPreference.rememberChoice || false;
+      } else {
+        // 自动选择第一个可用的方式
+        const firstAvailable = collectionMethods.find((m) =>
+          isMethodAvailable(m.type),
+        );
+        selectedMethod.value = firstAvailable?.type || null;
+        rememberChoice.value = false;
       }
-    } else if (localPreference?.defaultMethod && isMethodAvailable(localPreference.defaultMethod)) {
-      // 使用本地存储的偏好
-      selectedMethod.value = localPreference.defaultMethod
-      rememberChoice.value = localPreference.rememberChoice || false
-    } else {
-      // 自动选择第一个可用的方式
-      const firstAvailable = collectionMethods.find(m => isMethodAvailable(m.type))
-      selectedMethod.value = firstAvailable?.type || null
-      rememberChoice.value = false
+      hoveredMethod.value = null;
+
+      // 初始化平台选择 - 使用props传入的平台或默认选择微博
+      if (props.selectedPlatforms && props.selectedPlatforms.length > 0) {
+        selectedPlatformList.value = [...props.selectedPlatforms];
+      } else {
+        selectedPlatformList.value = ["weibo"];
+      }
+
+      // 初始化关键词 - 使用props传入的关键词
+      keywordInput.value = props.initialKeyword || "";
     }
-    hoveredMethod.value = null
-    
-    // 初始化平台选择 - 使用props传入的平台或默认选择微博
-    if (props.selectedPlatforms && props.selectedPlatforms.length > 0) {
-      selectedPlatformList.value = [...props.selectedPlatforms]
-    } else {
-      selectedPlatformList.value = ['weibo']
-    }
-    
-    // 初始化关键词 - 使用props传入的关键词
-    keywordInput.value = props.initialKeyword || ''
-  }
-})
+  },
+);
 
 // 监听采集方式变化，过滤不支持的平台
 watch(selectedMethod, (newMethod) => {
   if (newMethod) {
-    const supportedPlatforms = methodPlatformSupport[newMethod] || []
+    const supportedPlatforms = methodPlatformSupport[newMethod] || [];
     // 过滤掉不支持的平台
-    selectedPlatformList.value = selectedPlatformList.value.filter(p => supportedPlatforms.includes(p))
+    selectedPlatformList.value = selectedPlatformList.value.filter((p) =>
+      supportedPlatforms.includes(p),
+    );
     // 如果过滤后为空，默认选择第一个支持的平台
-    if (selectedPlatformList.value.length === 0 && supportedPlatforms.length > 0) {
-      selectedPlatformList.value = [supportedPlatforms[0]]
+    if (
+      selectedPlatformList.value.length === 0 &&
+      supportedPlatforms.length > 0
+    ) {
+      selectedPlatformList.value = [supportedPlatforms[0]];
     }
   }
-})
+});
 
 // 暴露方法给父组件
 defineExpose({
   selectedMethod,
-  rememberChoice
-})
+  rememberChoice,
+});
 </script>
-
 
 <style scoped>
 .collection-method-dialog :deep(.el-dialog__header) {
   padding: 16px 20px;
   border-bottom: 1px solid var(--el-border-color-lighter);
-  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-bg-color) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-9) 0%,
+    var(--el-bg-color) 100%
+  );
 }
 
 .collection-method-dialog :deep(.el-dialog__title) {
@@ -998,7 +1079,11 @@ defineExpose({
 
 .method-card.is-selected {
   border-color: var(--el-color-primary);
-  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-bg-color) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-9) 0%,
+    var(--el-bg-color) 100%
+  );
   box-shadow: 0 4px 16px rgba(64, 158, 255, 0.15);
 }
 
@@ -1147,7 +1232,11 @@ defineExpose({
 /* 方式详情面板 */
 .method-details-panel {
   padding: 10px 12px;
-  background: linear-gradient(135deg, var(--el-fill-color-light) 0%, var(--el-bg-color) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--el-fill-color-light) 0%,
+    var(--el-bg-color) 100%
+  );
   border-radius: 8px;
   border: 1px solid var(--el-border-color-lighter);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -1262,14 +1351,16 @@ defineExpose({
   font-size: 12px;
 }
 
-.platform-checkbox-group :deep(.el-checkbox-button.is-checked .el-checkbox-button__inner) {
+.platform-checkbox-group
+  :deep(.el-checkbox-button.is-checked .el-checkbox-button__inner) {
   background: var(--el-color-primary);
   border-color: var(--el-color-primary);
   color: #fff;
   box-shadow: 0 2px 6px rgba(64, 158, 255, 0.3);
 }
 
-.platform-checkbox-group :deep(.el-checkbox-button.is-disabled .el-checkbox-button__inner) {
+.platform-checkbox-group
+  :deep(.el-checkbox-button.is-disabled .el-checkbox-button__inner) {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1488,7 +1579,11 @@ defineExpose({
 
 /* 深色主题适配 */
 .dark .collection-method-dialog :deep(.el-dialog__header) {
-  background: linear-gradient(135deg, rgba(64, 158, 255, 0.1) 0%, var(--el-bg-color-overlay) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(64, 158, 255, 0.1) 0%,
+    var(--el-bg-color-overlay) 100%
+  );
 }
 
 .dark .collection-method-dialog :deep(.el-dialog__headerbtn) {
@@ -1513,7 +1608,11 @@ defineExpose({
 }
 
 .dark .method-card.is-selected {
-  background: linear-gradient(135deg, rgba(64, 158, 255, 0.15) 0%, var(--el-bg-color-overlay) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(64, 158, 255, 0.15) 0%,
+    var(--el-bg-color-overlay) 100%
+  );
   border-color: var(--el-color-primary);
 }
 
@@ -1658,11 +1757,11 @@ defineExpose({
   .method-options {
     grid-template-columns: 1fr;
   }
-  
+
   .method-card {
     min-height: auto;
   }
-  
+
   .details-grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1678,11 +1777,11 @@ defineExpose({
   .collection-method-dialog :deep(.el-dialog__body) {
     padding: 16px;
   }
-  
+
   .method-card {
     padding: 16px;
   }
-  
+
   .dialog-footer .el-button {
     min-width: 80px;
   }

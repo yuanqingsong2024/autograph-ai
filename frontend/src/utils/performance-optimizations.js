@@ -1,12 +1,12 @@
 /**
  * Performance Optimization Utilities
- * 
+ *
  * 提供防抖、节流和其他性能优化工具函数
  * 用于优化数据采集模块的交互响应性能
  */
 
-import { useDebounceFn, useThrottleFn } from '@vueuse/core';
-import { ref, watch, nextTick } from 'vue';
+import { useDebounceFn, useThrottleFn } from "@vueuse/core";
+import { ref, watch, nextTick } from "vue";
 
 /**
  * 创建防抖搜索处理器
@@ -60,7 +60,7 @@ export function createBatchedUpdate(updateFn) {
 
   return (...args) => {
     updates.push(args);
-    
+
     if (!pending) {
       pending = true;
       nextTick(() => {
@@ -91,28 +91,25 @@ export function createSmartDebounce(fn, options = {}) {
   let lastTime = 0;
   let timer = null;
 
-  return function(...args) {
+  return function (...args) {
     const now = Date.now();
     const timeSinceLastCall = now - lastTime;
-    
+
     // 计算当前延迟
     if (timeSinceLastCall < 200) {
       count++;
     } else {
       count = 0;
     }
-    
-    const delay = Math.min(
-      maxDelay,
-      minDelay + (count * 50)
-    );
-    
+
+    const delay = Math.min(maxDelay, minDelay + count * 50);
+
     lastTime = now;
-    
+
     if (timer) {
       clearTimeout(timer);
     }
-    
+
     timer = setTimeout(() => {
       fn.apply(this, args);
       count = 0;
@@ -145,26 +142,26 @@ export function createOptimizedUpdate(targetRef, updateFn) {
  */
 export function createRequestDeduplicator(requestFn, ttl = 1000) {
   const cache = new Map();
-  
-  return async function(...args) {
+
+  return async function (...args) {
     const key = JSON.stringify(args);
     const cached = cache.get(key);
-    
+
     if (cached && Date.now() - cached.timestamp < ttl) {
       return cached.promise;
     }
-    
+
     const promise = requestFn.apply(this, args);
     cache.set(key, {
       promise,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
-    
+
     // 清理过期缓存
     setTimeout(() => {
       cache.delete(key);
     }, ttl);
-    
+
     return promise;
   };
 }
@@ -182,11 +179,11 @@ export function createStateMerger(delay = 16) {
 
   const add = (key, value) => {
     updates.value[key] = value;
-    
+
     if (timer) {
       clearTimeout(timer);
     }
-    
+
     timer = setTimeout(() => {
       if (callback) {
         callback({ ...updates.value });
@@ -212,7 +209,7 @@ export function createStateMerger(delay = 16) {
   return {
     add,
     flush,
-    onFlush
+    onFlush,
   };
 }
 
@@ -227,7 +224,7 @@ export function createStateMerger(delay = 16) {
 export function watchDebounced(source, callback, options = {}) {
   const { delay = 300, ...watchOptions } = options;
   const debouncedCallback = useDebounceFn(callback, delay);
-  
+
   return watch(source, debouncedCallback, watchOptions);
 }
 
@@ -242,7 +239,7 @@ export function watchDebounced(source, callback, options = {}) {
 export function watchThrottled(source, callback, options = {}) {
   const { delay = 100, ...watchOptions } = options;
   const throttledCallback = useThrottleFn(callback, delay);
-  
+
   return watch(source, throttledCallback, watchOptions);
 }
 
@@ -254,20 +251,23 @@ export function watchThrottled(source, callback, options = {}) {
  * @returns {Function} 包装后的函数
  */
 export function createPerformanceMonitor(fn, name) {
-  return async function(...args) {
+  return async function (...args) {
     const start = performance.now();
     try {
       const result = await fn.apply(this, args);
       const duration = performance.now() - start;
-      
+
       if (duration > 100) {
         console.warn(`[Performance] ${name} took ${duration.toFixed(2)}ms`);
       }
-      
+
       return result;
     } catch (error) {
       const duration = performance.now() - start;
-      console.error(`[Performance] ${name} failed after ${duration.toFixed(2)}ms`, error);
+      console.error(
+        `[Performance] ${name} failed after ${duration.toFixed(2)}ms`,
+        error,
+      );
       throw error;
     }
   };
@@ -282,18 +282,18 @@ export function createPerformanceMonitor(fn, name) {
 export function createRenderOptimizer(updateFn) {
   let rafId = null;
   let pending = false;
-  
-  return function(...args) {
+
+  return function (...args) {
     if (pending) {
       return;
     }
-    
+
     pending = true;
-    
+
     if (rafId) {
       cancelAnimationFrame(rafId);
     }
-    
+
     rafId = requestAnimationFrame(() => {
       updateFn.apply(this, args);
       pending = false;

@@ -42,57 +42,58 @@
 <script setup>
 /**
  * SkeletonLoader - 骨架屏加载组件
- * 
+ *
  * 用于图片和内容加载时的占位显示
  * 提供多种预设样式和自定义选项
  */
 
-import { computed } from 'vue';
+import { computed } from "vue";
 
 const props = defineProps({
   // 骨架屏类型
   type: {
     type: String,
-    default: 'image',
-    validator: (value) => ['image', 'text', 'card', 'list-item', 'custom'].includes(value)
+    default: "image",
+    validator: (value) =>
+      ["image", "text", "card", "list-item", "custom"].includes(value),
   },
-  
+
   // 是否显示动画
   animated: {
     type: Boolean,
-    default: true
+    default: true,
   },
-  
+
   // 图片宽度
   width: {
     type: [String, Number],
-    default: '100%'
+    default: "100%",
   },
-  
+
   // 图片高度
   height: {
     type: [String, Number],
-    default: '200px'
+    default: "200px",
   },
-  
+
   // 文本行数
   rows: {
     type: Number,
-    default: 3
+    default: 3,
   },
-  
+
   // 圆角
   borderRadius: {
     type: String,
-    default: '8px'
-  }
+    default: "8px",
+  },
 });
 
 // 图片样式
 const imageStyle = computed(() => ({
-  width: typeof props.width === 'number' ? `${props.width}px` : props.width,
-  height: typeof props.height === 'number' ? `${props.height}px` : props.height,
-  borderRadius: props.borderRadius
+  width: typeof props.width === "number" ? `${props.width}px` : props.width,
+  height: typeof props.height === "number" ? `${props.height}px` : props.height,
+  borderRadius: props.borderRadius,
 }));
 
 // 文本行样式

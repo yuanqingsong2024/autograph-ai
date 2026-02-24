@@ -1,5 +1,5 @@
 <template>
-  <el-card class="cost-monitor-card" shadow="hover">
+  <el-card class="cost-monitor-card" shadow="none">
     <template #header>
       <div class="unified-card-header gradient-primary">
         <h3 class="header-title">
@@ -10,7 +10,7 @@
           <el-select
             v-model="timeRange"
             size="small"
-            class="time-range-select"
+            class="glass-input"
             style="width: 120px"
             @change="loadCostData"
           >
@@ -20,7 +20,7 @@
           </el-select>
           <el-button
             size="small"
-            class="header-action-button"
+            class="glass-button"
             :loading="loading"
             @click="loadCostData"
           >
@@ -63,17 +63,25 @@
     <!-- 成本趋势图 -->
     <div class="cost-trend-section">
       <h4>成本趋势</h4>
-      <div ref="trendChartRef" class="trend-chart">
+      <div class="trend-chart-container">
+        <!-- 加载状态 -->
         <div v-if="loading" class="chart-loading">
           <el-icon class="is-loading"><Loading /></el-icon>
           <p>加载中...</p>
         </div>
+
+        <!-- 空状态 -->
         <div
           v-else-if="!costTrend || costTrend.length === 0"
           class="chart-empty"
         >
           <el-icon><TrendCharts /></el-icon>
           <p>暂无趋势数据</p>
+        </div>
+
+        <!-- 图表容器 -->
+        <div v-else class="trend-chart-content">
+          <v-chart class="chart" :option="trendOption" autoresize />
         </div>
       </div>
     </div>
@@ -104,6 +112,7 @@
             :percentage="getServicePercentage(service.cost)"
             :color="getProgressColor(service.cost)"
             :show-text="false"
+            :stroke-width="6"
           />
         </div>
       </div>
@@ -130,7 +139,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, watch } from "vue";
+import { ref, reactive, onMounted, watch, computed } from "vue";
 import { ElMessage } from "element-plus";
 import {
   Money,
@@ -141,6 +150,25 @@ import {
   Loading,
 } from "@element-plus/icons-vue";
 import api from "@/api";
+
+// ECharts
+import { use, graphic } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+import { BarChart } from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+} from "echarts/components";
+import VChart from "vue-echarts";
+
+use([
+  CanvasRenderer,
+  BarChart,
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+]);
 
 // Props
 const props = defineProps({
@@ -157,7 +185,6 @@ const props = defineProps({
 // 响应式数据
 const loading = ref(false);
 const timeRange = ref("today");
-const trendChartRef = ref(null);
 
 // 成本数据
 const costData = reactive({
@@ -208,9 +235,9 @@ const getServicePercentage = (cost) => {
 // 获取进度条颜色
 const getProgressColor = (cost) => {
   const percentage = getServicePercentage(cost);
-  if (percentage >= 50) return "#f56c6c";
-  if (percentage >= 30) return "#e6a23c";
-  return "#67c23a";
+  if (percentage >= 50) return "#ef4444"; // var(--error)
+  if (percentage >= 30) return "#f59e0b"; // var(--warning)
+  return "#10b981"; // var(--success)
 };
 
 // 获取告警类型
@@ -223,59 +250,80 @@ const getAlertType = (level) => {
   return typeMap[level] || "info";
 };
 
-// 渲染趋势图表
-const renderTrendChart = () => {
-  if (
-    !trendChartRef.value ||
-    !costTrend.value ||
-    costTrend.value.length === 0
-  ) {
-    return;
-  }
+// ECharts 趋势图配置
+const trendOption = computed(() => {
+  const isDark = document.documentElement.classList.contains("dark");
+  const textColor = isDark ? "#e2e8f0" : "#374151";
+  const axisColor = isDark ? "#475569" : "#cbd5e1";
 
-  const maxCost = Math.max(...costTrend.value.map((d) => d.cost), 1);
-  const chartHeight = 180;
-
-  const chartHTML = `
-    <div style="height: ${chartHeight + 60}px; padding: 16px; background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);">
-      <div style="display: flex; justify-content: space-between; align-items: end; height: ${chartHeight}px; border-bottom: 2px solid #e2e8f0; padding: 0 10px; position: relative;">
-        <!-- 网格线 -->
-        <div style="position: absolute; top: 0; left: 10px; right: 10px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;">
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
-          <div style="border-top: 1px dashed #e5e7eb; width: 100%;"></div>
-        </div>
-        
-        ${costTrend.value
-          .map((item, index) => {
-            const height = (item.cost / maxCost) * (chartHeight - 20);
-            const date = new Date(item.date);
-            const label = `${date.getMonth() + 1}/${date.getDate()}`;
-            return `
-          <div style="display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; z-index: 1;">
-            <div 
-              style="width: 20px; background: linear-gradient(180deg, #f093fb 0%, #f5576c 100%); border-radius: 4px 4px 2px 2px; height: ${height}px; box-shadow: 0 2px 8px rgba(240, 147, 251, 0.3); transition: all 0.3s ease; cursor: pointer;" 
-              onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 4px 12px rgba(240, 147, 251, 0.5)'; this.nextElementSibling.style.display='block'" 
-              onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(240, 147, 251, 0.3)'; this.nextElementSibling.style.display='none'"
-            ></div>
-            <div style="display: none; position: absolute; bottom: 100%; background: rgba(0,0,0,0.8); color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; margin-bottom: 8px;">
-              ¥${item.cost.toFixed(4)}<br>${item.calls} 次
-            </div>
-            <span style="font-size: 11px; font-weight: 600; margin-top: 8px;">${label}</span>
-          </div>
+  return {
+    backgroundColor: "transparent",
+    tooltip: {
+      trigger: "axis",
+      backgroundColor: isDark ? "#1e293b" : "#ffffff",
+      borderColor: isDark ? "#334155" : "#e2e8f0",
+      textStyle: { color: textColor },
+      formatter: (params) => {
+        const item = params[0];
+        const dataItem = costTrend.value[item.dataIndex];
+        return `
+          <div style="font-weight:bold;margin-bottom:4px;">${item.name}</div>
+          <div>成本: ¥${item.value}</div>
+          <div style="font-size:12px;opacity:0.8">调用: ${dataItem?.calls || 0}次</div>
         `;
-          })
-          .join("")}
-      </div>
-      <div style="text-align: center; margin-top: 12px; font-size: 12px; color: #64748b;">
-        <span style="font-weight: 600;">总计: ¥${costData.totalCost.toFixed(4)}</span>
-        <span style="margin-left: 16px;">平均: ¥${costData.avgCost.toFixed(4)}/次</span>
-      </div>
-    </div>
-  `;
-
-  trendChartRef.value.innerHTML = chartHTML;
-};
+      }
+    },
+    grid: {
+      left: "3%",
+      right: "4%",
+      bottom: "3%",
+      top: "15%",
+      containLabel: true,
+    },
+    xAxis: {
+      type: "category",
+      data: costTrend.value.map(item => {
+        const date = new Date(item.date);
+        return `${date.getMonth() + 1}/${date.getDate()}`;
+      }),
+      axisLine: { lineStyle: { color: axisColor } },
+      axisLabel: { color: textColor },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: "value",
+      splitLine: { 
+        lineStyle: { 
+          type: "dashed",
+          color: axisColor,
+          opacity: 0.3 
+        } 
+      },
+      axisLabel: { color: textColor },
+    },
+    series: [{
+      name: "成本",
+      type: "bar",
+      barWidth: "40%",
+      data: costTrend.value.map(item => item.cost),
+      itemStyle: {
+        borderRadius: [4, 4, 0, 0],
+        color: new graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: "#f59e0b" },
+          { offset: 1, color: "#fcd34d" }
+        ])
+      },
+      emphasis: {
+        itemStyle: {
+          color: new graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: "#d97706" },
+            { offset: 1, color: "#fbbf24" }
+          ])
+        }
+      }
+    }]
+  };
+});
 
 // 加载成本数据
 const loadCostData = async () => {
@@ -313,11 +361,6 @@ const loadCostData = async () => {
 
     if (trendResponse && trendResponse.data) {
       costTrend.value = trendResponse.data.trend || [];
-
-      // 渲染图表
-      setTimeout(() => {
-        renderTrendChart();
-      }, 100);
     }
 
     // 获取告警
@@ -379,32 +422,61 @@ onMounted(() => {
 <style lang="scss" scoped>
 .cost-monitor-card {
   border-radius: 16px;
-  border: 1px solid #e5e7eb;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: box-shadow 0.3s ease;
+  backdrop-filter: blur(10px);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid rgba(229, 231, 235, 0.6);
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
 
   &:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border-color: rgba(79, 70, 229, 0.3);
   }
 
   :deep(.el-card__header) {
     padding: 0;
-    border-bottom: none;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    background: rgba(255, 255, 255, 0.5);
   }
 
   :deep(.el-card__body) {
     padding: 24px;
+    background: transparent;
   }
 
+  /* 深色模式适配 */
   .dark & {
-    background: #1e293b;
-    border-color: #334155;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    background: rgba(30, 41, 59, 0.7);
+    border-color: rgba(71, 85, 105, 0.4);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+
+    :deep(.el-card__header) {
+      border-bottom-color: rgba(255, 255, 255, 0.05);
+      background: rgba(30, 41, 59, 0.5);
+    }
 
     &:hover {
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(96, 165, 250, 0.4);
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
     }
+  }
+}
+
+/* 内部玻璃面板样式 */
+.cost-stat-item,
+.trend-chart-container,
+.api-stat-item {
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(0, 0, 0, 0.03);
+  
+  .dark & {
+    background: rgba(0, 0, 0, 0.2);
+    border-color: rgba(255, 255, 255, 0.05);
   }
 }
 
@@ -416,41 +488,25 @@ onMounted(() => {
 
   .cost-stat-item {
     padding: 20px;
-    background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
     border-radius: 12px;
-    border: 1px solid #d1d5db;
     text-align: center;
     transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 
     &:hover {
       transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-      border-color: #9ca3af;
-    }
-
-    .dark & {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-      border-color: #475569;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-
-      &:hover {
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-        border-color: #64748b;
-      }
+      background: rgba(255, 255, 255, 0.6);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      .dark & { background: rgba(255, 255, 255, 0.05); }
     }
 
     .stat-label {
       font-size: 13px;
-      color: #374151;
+      color: #6b7280;
       margin-bottom: 10px;
       font-weight: 700;
       letter-spacing: 0.5px;
       text-transform: uppercase;
-
-      .dark & {
-        color: #cbd5e1;
-      }
+      .dark & { color: #94a3b8; }
     }
 
     .stat-value {
@@ -460,48 +516,16 @@ onMounted(() => {
       line-height: 1.2;
       background: transparent !important;
 
-      &.primary {
-        color: #1e40af;
-
-        .dark & {
-          color: #60a5fa;
-        }
-      }
-
-      &.success {
-        color: #047857;
-        background: transparent !important;
-
-        .dark & {
-          color: #34d399;
-        }
-      }
-
-      &.warning {
-        color: #b45309;
-
-        .dark & {
-          color: #fbbf24;
-        }
-      }
-
-      &.danger {
-        color: #b91c1c;
-
-        .dark & {
-          color: #f87171;
-        }
-      }
+      &.primary { color: #3b82f6; .dark & { color: #60a5fa; } }
+      &.success { color: #10b981; .dark & { color: #34d399; } }
+      &.warning { color: #f59e0b; .dark & { color: #fbbf24; } }
+      &.danger { color: #ef4444; .dark & { color: #f87171; } }
     }
 
     .stat-detail {
       font-size: 12px;
-      color: #4b5563;
+      color: #9ca3af;
       font-weight: 600;
-
-      .dark & {
-        color: #94a3b8;
-      }
     }
   }
 }
@@ -523,41 +547,41 @@ onMounted(() => {
     display: flex;
     align-items: center;
     gap: 6px;
-
-    .dark & {
-      color: #e2e8f0;
-    }
+    .dark & { color: #e2e8f0; }
   }
 }
 
-.trend-chart {
+.trend-chart-container {
   min-height: 240px;
   border-radius: 12px;
   overflow: hidden;
-  background: #f8f9fa;
+  position: relative;
+  padding: 16px;
+}
 
-  .dark & {
-    background: #0f172a;
+.trend-chart-content, .chart {
+  width: 100%;
+  height: 240px;
+}
+
+.chart-loading,
+.chart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 240px;
+  color: #9ca3af;
+
+  .el-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    opacity: 0.5;
   }
 
-  .chart-loading,
-  .chart-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 240px;
-    color: #94a3b8;
-
-    .el-icon {
-      font-size: 48px;
-      margin-bottom: 12px;
-    }
-
-    p {
-      margin: 0;
-      font-size: 14px;
-    }
+  p {
+    margin: 0;
+    font-size: 14px;
   }
 }
 
@@ -568,13 +592,13 @@ onMounted(() => {
 
   .api-stat-item {
     padding: 12px 16px;
-    background: #f8f9fa;
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    transition: all 0.2s ease;
 
-    .dark & {
-      background: #0f172a;
-      border-color: #334155;
+    &:hover {
+      background: rgba(255, 255, 255, 0.6);
+      transform: translateX(4px);
+      .dark & { background: rgba(255, 255, 255, 0.05); }
     }
 
     .api-info {
@@ -587,10 +611,7 @@ onMounted(() => {
         font-size: 14px;
         font-weight: 600;
         color: #374151;
-
-        .dark & {
-          color: #e2e8f0;
-        }
+        .dark & { color: #e2e8f0; }
       }
 
       .api-metrics {
@@ -602,11 +623,8 @@ onMounted(() => {
           display: flex;
           align-items: center;
           gap: 4px;
-          color: #64748b;
-
-          .dark & {
-            color: #94a3b8;
-          }
+          color: #6b7280;
+          .dark & { color: #94a3b8; }
 
           &.cost {
             color: #f59e0b;
@@ -628,64 +646,47 @@ onMounted(() => {
   }
 }
 
-/* 头部操作按钮和选择器 - 浅色主题 */
-.header-action-button {
-  background: rgba(255, 255, 255, 0.95) !important;
-  color: #1f2937 !important;
-  border: 1px solid rgba(0, 0, 0, 0.1) !important;
-  font-weight: 600 !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
-
-  &:hover {
-    background: rgba(255, 255, 255, 1) !important;
-    color: #667eea !important;
-    border-color: #667eea !important;
-    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
-  }
-
-  :deep(.el-icon) {
-    color: inherit !important;
+/* 玻璃拟态输入框和按钮 */
+.glass-input {
+  :deep(.el-input__wrapper) {
+    background: rgba(255, 255, 255, 0.5) !important;
+    backdrop-filter: blur(8px);
+    box-shadow: none !important;
+    border: 1px solid rgba(0, 0, 0, 0.1) !important;
+    
+    .dark & {
+      background: rgba(0, 0, 0, 0.3) !important;
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
   }
 }
 
-.time-range-select {
-  :deep(.el-input__wrapper) {
-    background: rgba(255, 255, 255, 0.95) !important;
-    border: 1px solid rgba(0, 0, 0, 0.1) !important;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
-
-    .el-input__inner {
-      color: #1f2937 !important;
-      font-weight: 600 !important;
-    }
-
-    .el-input__suffix {
-      .el-icon {
-        color: #1f2937 !important;
-      }
-    }
+.glass-button {
+  background: rgba(255, 255, 255, 0.5) !important;
+  backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: #374151 !important;
+  
+  .dark & {
+     background: rgba(0, 0, 0, 0.3) !important;
+     border-color: rgba(255, 255, 255, 0.1) !important;
+     color: #e2e8f0 !important;
   }
 
-  &:hover :deep(.el-input__wrapper) {
-    border-color: #667eea !important;
-    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
+  &:hover {
+    background: rgba(255, 255, 255, 0.8) !important;
+    border-color: #3b82f6 !important;
+    color: #3b82f6 !important;
+    .dark & {
+      background: rgba(59, 130, 246, 0.2) !important;
+      color: #60a5fa !important;
+    }
   }
 }
 
 @media (max-width: 768px) {
   .cost-overview {
     grid-template-columns: 1fr;
-  }
-
-  .card-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-
-    .header-actions {
-      width: 100%;
-      justify-content: space-between;
-    }
   }
 }
 </style>

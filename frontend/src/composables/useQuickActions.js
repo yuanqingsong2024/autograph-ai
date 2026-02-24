@@ -19,21 +19,24 @@ export function useQuickActions() {
       label: "新建内容",
       icon: "Plus",
       tooltip: "创建新的内容",
-      action: () => router.push("/ai-generation"),
+      action: () =>
+        router.push({ path: "/creation-center", query: { tab: "generation" } }),
     },
     {
       id: "data-collection",
       label: "数据采集",
       icon: "Collection",
       tooltip: "采集新数据",
-      action: () => router.push("/data-collection"),
+      action: () =>
+        router.push({ path: "/creation-center", query: { tab: "collection" } }),
     },
     {
       id: "publish",
       label: "发布内容",
       icon: "Share",
       tooltip: "发布内容到平台",
-      action: () => router.push("/publishing"),
+      action: () =>
+        router.push({ path: "/creation-center", query: { tab: "publishing" } }),
     },
     {
       id: "batch-delete",

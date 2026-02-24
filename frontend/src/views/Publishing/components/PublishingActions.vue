@@ -3,77 +3,61 @@
     <!-- 主要操作按钮 -->
     <div class="primary-actions">
       <el-button-group>
-        <el-button 
-          type="primary" 
+        <el-button
+          type="primary"
           :loading="publishing"
           :disabled="!canPublish"
-          @click="handlePublish"
           :icon="Promotion"
+          @click="handlePublish"
         >
           {{ publishButtonText }}
         </el-button>
-        <el-dropdown 
-          @command="handleDropdownCommand"
-          :disabled="publishing"
-        >
+        <el-dropdown :disabled="publishing" @command="handleDropdownCommand">
           <el-button type="primary" :icon="ArrowDown" />
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="publish-now">立即发布</el-dropdown-item>
+              <el-dropdown-item command="publish-now"
+                >立即发布</el-dropdown-item
+              >
               <el-dropdown-item command="schedule">定时发布</el-dropdown-item>
               <el-dropdown-item command="draft">保存草稿</el-dropdown-item>
-              <el-dropdown-item command="preview" divided>预览</el-dropdown-item>
+              <el-dropdown-item command="preview" divided
+                >预览</el-dropdown-item
+              >
             </el-dropdown-menu>
           </template>
         </el-dropdown>
       </el-button-group>
-      
-      <el-button 
-        :loading="saving"
-        @click="handleSaveDraft"
-        :icon="DocumentAdd"
-      >
+
+      <el-button :loading="saving" :icon="DocumentAdd" @click="handleSaveDraft">
         保存草稿
       </el-button>
-      
-      <el-button 
-        @click="handlePreview"
-        :icon="View"
-      >
-        预览
-      </el-button>
+
+      <el-button :icon="View" @click="handlePreview"> 预览 </el-button>
     </div>
 
     <!-- 次要操作按钮 -->
     <div class="secondary-actions">
-      <el-button 
-        size="small" 
-        @click="handleReset"
+      <el-button
+        size="small"
         :icon="RefreshLeft"
         :disabled="publishing || saving"
+        @click="handleReset"
       >
         重置
       </el-button>
-      
-      <el-button 
-        size="small" 
-        @click="handleImport"
-        :icon="Upload"
-      >
+
+      <el-button size="small" :icon="Upload" @click="handleImport">
         导入
       </el-button>
-      
-      <el-button 
-        size="small" 
-        @click="handleExport"
-        :icon="Download"
-      >
+
+      <el-button size="small" :icon="Download" @click="handleExport">
         导出
       </el-button>
     </div>
 
     <!-- 发布状态指示器 -->
-    <div class="status-indicator" v-if="showStatus">
+    <div v-if="showStatus" class="status-indicator">
       <div class="status-item" :class="statusClass">
         <el-icon class="status-icon">
           <Loading v-if="publishing" />
@@ -87,11 +71,7 @@
     </div>
 
     <!-- 定时发布对话框 -->
-    <el-dialog 
-      v-model="showScheduleDialog" 
-      title="定时发布"
-      width="500px"
-    >
+    <el-dialog v-model="showScheduleDialog" title="定时发布" width="500px">
       <el-form :model="scheduleForm" label-width="80px">
         <el-form-item label="发布时间">
           <el-date-picker
@@ -106,7 +86,7 @@
         <el-form-item label="重复发布">
           <el-switch v-model="scheduleForm.repeat" />
         </el-form-item>
-        <el-form-item label="重复频率" v-if="scheduleForm.repeat">
+        <el-form-item v-if="scheduleForm.repeat" label="重复频率">
           <el-select v-model="scheduleForm.frequency" placeholder="选择频率">
             <el-option label="每天" value="daily" />
             <el-option label="每周" value="weekly" />
@@ -123,8 +103,8 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, computed } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Promotion,
   ArrowDown,
@@ -137,182 +117,183 @@ import {
   CircleCheck,
   CircleClose,
   Clock,
-  Edit
-} from '@element-plus/icons-vue'
+  Edit,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   // 是否可以发布
   canPublish: {
     type: Boolean,
-    default: false
+    default: false,
   },
   // 发布状态
   publishStatus: {
     type: String,
-    default: 'idle', // idle, publishing, success, error, scheduled
-    validator: (value) => ['idle', 'publishing', 'success', 'error', 'scheduled'].includes(value)
+    default: "idle", // idle, publishing, success, error, scheduled
+    validator: (value) =>
+      ["idle", "publishing", "success", "error", "scheduled"].includes(value),
   },
   // 是否显示状态
   showStatus: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
 const emit = defineEmits([
-  'publish',
-  'save-draft',
-  'preview',
-  'reset',
-  'import',
-  'export',
-  'schedule'
-])
+  "publish",
+  "save-draft",
+  "preview",
+  "reset",
+  "import",
+  "export",
+  "schedule",
+]);
 
-const publishing = ref(false)
-const saving = ref(false)
-const showScheduleDialog = ref(false)
+const publishing = ref(false);
+const saving = ref(false);
+const showScheduleDialog = ref(false);
 
 const scheduleForm = ref({
   publishTime: null,
   repeat: false,
-  frequency: 'daily'
-})
+  frequency: "daily",
+});
 
 // 计算属性
 const publishButtonText = computed(() => {
-  if (publishing.value) return '发布中...'
-  if (props.publishStatus === 'scheduled') return '已定时'
-  return '发布'
-})
+  if (publishing.value) return "发布中...";
+  if (props.publishStatus === "scheduled") return "已定时";
+  return "发布";
+});
 
 const statusClass = computed(() => {
   return {
-    'status-publishing': props.publishStatus === 'publishing',
-    'status-success': props.publishStatus === 'success',
-    'status-error': props.publishStatus === 'error',
-    'status-scheduled': props.publishStatus === 'scheduled'
-  }
-})
+    "status-publishing": props.publishStatus === "publishing",
+    "status-success": props.publishStatus === "success",
+    "status-error": props.publishStatus === "error",
+    "status-scheduled": props.publishStatus === "scheduled",
+  };
+});
 
 const statusText = computed(() => {
   const statusMap = {
-    idle: '准备就绪',
-    publishing: '发布中...',
-    success: '发布成功',
-    error: '发布失败',
-    scheduled: '已定时发布'
-  }
-  return statusMap[props.publishStatus] || '未知状态'
-})
+    idle: "准备就绪",
+    publishing: "发布中...",
+    success: "发布成功",
+    error: "发布失败",
+    scheduled: "已定时发布",
+  };
+  return statusMap[props.publishStatus] || "未知状态";
+});
 
 // 方法
 const handlePublish = async () => {
   if (!props.canPublish) {
-    ElMessage.warning('请完善发布内容')
-    return
+    ElMessage.warning("请完善发布内容");
+    return;
   }
-  
+
   try {
-    publishing.value = true
-    emit('publish')
+    publishing.value = true;
+    emit("publish");
   } catch (error) {
-    ElMessage.error('发布失败：' + error.message)
+    ElMessage.error("发布失败：" + error.message);
   } finally {
-    publishing.value = false
+    publishing.value = false;
   }
-}
+};
 
 const handleDropdownCommand = (command) => {
   switch (command) {
-    case 'publish-now':
-      handlePublish()
-      break
-    case 'schedule':
-      showScheduleDialog.value = true
-      break
-    case 'draft':
-      handleSaveDraft()
-      break
-    case 'preview':
-      handlePreview()
-      break
+    case "publish-now":
+      handlePublish();
+      break;
+    case "schedule":
+      showScheduleDialog.value = true;
+      break;
+    case "draft":
+      handleSaveDraft();
+      break;
+    case "preview":
+      handlePreview();
+      break;
   }
-}
+};
 
 const handleSaveDraft = async () => {
   try {
-    saving.value = true
-    emit('save-draft')
-    ElMessage.success('草稿保存成功')
+    saving.value = true;
+    emit("save-draft");
+    ElMessage.success("草稿保存成功");
   } catch (error) {
-    ElMessage.error('保存失败：' + error.message)
+    ElMessage.error("保存失败：" + error.message);
   } finally {
-    saving.value = false
+    saving.value = false;
   }
-}
+};
 
 const handlePreview = () => {
-  emit('preview')
-}
+  emit("preview");
+};
 
 const handleReset = async () => {
   try {
     await ElMessageBox.confirm(
-      '确定要重置所有内容吗？此操作不可恢复。',
-      '确认重置',
+      "确定要重置所有内容吗？此操作不可恢复。",
+      "确认重置",
       {
-        type: 'warning',
-        confirmButtonText: '确定',
-        cancelButtonText: '取消'
-      }
-    )
-    emit('reset')
-    ElMessage.success('已重置')
+        type: "warning",
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+      },
+    );
+    emit("reset");
+    ElMessage.success("已重置");
   } catch (error) {
     // 用户取消
   }
-}
+};
 
 const handleImport = () => {
-  emit('import')
-}
+  emit("import");
+};
 
 const handleExport = () => {
-  emit('export')
-}
+  emit("export");
+};
 
 const confirmSchedule = () => {
   if (!scheduleForm.value.publishTime) {
-    ElMessage.warning('请选择发布时间')
-    return
+    ElMessage.warning("请选择发布时间");
+    return;
   }
-  
-  emit('schedule', scheduleForm.value)
-  showScheduleDialog.value = false
-  ElMessage.success('定时发布设置成功')
-}
+
+  emit("schedule", scheduleForm.value);
+  showScheduleDialog.value = false;
+  ElMessage.success("定时发布设置成功");
+};
 
 // 日期选择器限制
 const disabledDate = (time) => {
   // 不能选择过去的日期
-  return time.getTime() < Date.now() - 8.64e7
-}
+  return time.getTime() < Date.now() - 8.64e7;
+};
 
 const disabledHours = () => {
-  const hours = []
-  const now = new Date()
-  const selectedDate = scheduleForm.value.publishTime
-  
+  const hours = [];
+  const now = new Date();
+  const selectedDate = scheduleForm.value.publishTime;
+
   if (selectedDate && selectedDate.toDateString() === now.toDateString()) {
     // 如果是今天，禁用已过去的小时
     for (let i = 0; i < now.getHours(); i++) {
-      hours.push(i)
+      hours.push(i);
     }
   }
-  
-  return hours
-}
+
+  return hours;
+};
 </script>
 
 <style scoped>
@@ -386,7 +367,7 @@ const disabledHours = () => {
   .primary-actions {
     flex-wrap: wrap;
   }
-  
+
   .secondary-actions {
     flex-wrap: wrap;
   }

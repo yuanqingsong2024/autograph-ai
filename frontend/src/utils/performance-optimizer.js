@@ -291,16 +291,6 @@ export class LazyLoader {
             /* @vite-ignore */ "@/components/AnimationSettings.vue"
           );
           break;
-        case "MicroInteractionDemo":
-          module = await import(
-            /* @vite-ignore */ "@/components/MicroInteractionDemo.vue"
-          );
-          break;
-        case "PageAnimationDemo":
-          module = await import(
-            /* @vite-ignore */ "@/components/PageAnimationDemo.vue"
-          );
-          break;
         case "WorkflowIndicator":
           module = await import(
             /* @vite-ignore */ "@/components/WorkflowIndicator.vue"
@@ -316,11 +306,11 @@ export class LazyLoader {
             /* @vite-ignore */ "@/components/ErrorBoundary.vue"
           );
           break;
-        case "MonitoringDashboard":
-          module = await import(
-            /* @vite-ignore */ "@/components/MonitoringDashboard.vue"
-          );
-          break;
+        // case "MonitoringDashboard":
+        //   module = await import(
+        //     /* @vite-ignore */ "@/components/MonitoringDashboard.vue"
+        //   );
+        //   break;
         default:
           console.warn(`Unknown component: ${componentName}`);
           return;

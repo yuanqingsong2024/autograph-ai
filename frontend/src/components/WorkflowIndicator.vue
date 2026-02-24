@@ -114,7 +114,7 @@ const steps = reactive([
     actionButton: {
       text: "去采集",
       type: "primary",
-      route: "/data-collection",
+      route: { path: "/creation-center", query: { tab: "collection" } },
     },
   },
   {
@@ -127,7 +127,7 @@ const steps = reactive([
     actionButton: {
       text: "去生成",
       type: "success",
-      route: "/ai-generation",
+      route: { path: "/creation-center", query: { tab: "generation" } },
     },
   },
   {
@@ -140,7 +140,7 @@ const steps = reactive([
     actionButton: {
       text: "去发布",
       type: "warning",
-      route: "/publishing",
+      route: { path: "/creation-center", query: { tab: "publishing" } },
     },
   },
 ]);

@@ -4,8 +4,9 @@
 导出所有数据模型和响应格式类
 """
 
-from backend.models.schemas import *
-from backend.models.api_response import (
+# 使用相对导入
+from .schemas import *
+from .api_response import (
     APIResponse,
     PaginatedResponse,
     ErrorCode,
@@ -20,3 +21,4 @@ __all__ = [
     "ConfigValidationError",
     "ConfigError"
 ]
+

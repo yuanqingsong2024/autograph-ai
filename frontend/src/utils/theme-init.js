@@ -29,8 +29,6 @@ export function initializeTheme() {
       });
       document.dispatchEvent(customEvent);
     });
-
-    console.log("✅ 主题系统初始化成功");
   } catch (error) {
     console.error("❌ 主题系统初始化失败:", error);
   }

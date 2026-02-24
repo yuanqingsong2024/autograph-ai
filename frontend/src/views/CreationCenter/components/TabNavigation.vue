@@ -5,11 +5,11 @@
         v-for="tab in tabs"
         :key="tab.key"
         :class="[
-          'tab-item', 
-          { 
+          'tab-item',
+          {
             active: activeTab === tab.key,
-            highlighted: highlightedTab === tab.key && activeTab !== tab.key
-          }
+            highlighted: highlightedTab === tab.key && activeTab !== tab.key,
+          },
         ]"
         :aria-selected="activeTab === tab.key"
         role="tab"
@@ -26,7 +26,10 @@
           class="tab-badge"
         />
         <!-- 需求 8.4: 高亮提示指示器 -->
-        <span v-if="highlightedTab === tab.key && activeTab !== tab.key" class="highlight-indicator">
+        <span
+          v-if="highlightedTab === tab.key && activeTab !== tab.key"
+          class="highlight-indicator"
+        >
           <span class="highlight-dot"></span>
         </span>
       </button>
@@ -38,37 +41,37 @@
 /**
  * TabNavigation - 标签页导航组件
  * 支持键盘快捷键 Ctrl+1/2/3
- * 
+ *
  * @component
  */
 const props = defineProps({
   activeTab: {
     type: String,
-    required: true
+    required: true,
   },
   tabs: {
     type: Array,
-    required: true
+    required: true,
   },
   showBadges: {
     type: Boolean,
-    default: true
+    default: true,
   },
   // 需求 8.4: 高亮的Tab（用于工作流引导）
   highlightedTab: {
     type: String,
-    default: null
-  }
-})
+    default: null,
+  },
+});
 
-const emit = defineEmits(['tab-change'])
+const emit = defineEmits(["tab-change"]);
 
 /**
  * 处理标签页点击
  */
 const handleTabClick = (tabKey) => {
-  emit('tab-change', tabKey)
-}
+  emit("tab-change", tabKey);
+};
 </script>
 
 <style lang="scss" scoped>
@@ -109,7 +112,7 @@ const handleTabClick = (tabKey) => {
 
   &:hover {
     background: var(--el-fill-color-light);
-    
+
     .dark & {
       background: rgba(255, 255, 255, 0.08);
     }
@@ -141,17 +144,17 @@ const handleTabClick = (tabKey) => {
       font-weight: 600;
     }
   }
-  
+
   // 需求 8.4: 高亮状态样式（工作流引导）
   &.highlighted {
     background: var(--el-color-primary-light-9);
     border: 2px solid var(--el-color-primary);
     animation: tab-highlight-pulse 2s infinite;
-    
+
     .tab-icon {
       color: var(--el-color-primary);
     }
-    
+
     .tab-label {
       color: var(--el-color-primary);
       font-weight: 600;
@@ -189,7 +192,8 @@ const handleTabClick = (tabKey) => {
 }
 
 @keyframes dot-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     opacity: 1;
   }
@@ -228,7 +232,6 @@ const handleTabClick = (tabKey) => {
   .tab-label {
     font-size: 13px;
   }
-
 }
 
 @media (max-width: 768px) {

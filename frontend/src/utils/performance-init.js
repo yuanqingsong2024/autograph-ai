@@ -115,16 +115,13 @@ function preloadLikelyRoutes() {
   switch (currentRoute) {
     case "/":
     case "/dashboard":
-      likelyRoutes = ["Publishing", "DataCollection"];
+      likelyRoutes = ["CreationCenter", "ContentLibrary"];
       break;
-    case "/data-collection":
-      likelyRoutes = ["AIGeneration"];
+    case "/creation-center":
+      likelyRoutes = ["ContentLibrary"];
       break;
-    case "/ai-generation":
-      likelyRoutes = ["Publishing"];
-      break;
-    case "/publishing":
-      likelyRoutes = ["Dashboard"];
+    case "/content-library":
+      likelyRoutes = ["CreationCenter"];
       break;
     default:
       likelyRoutes = ["Dashboard"];

@@ -1,6 +1,6 @@
 /**
  * Image Loader Utilities
- * 
+ *
  * 提供图片预加载、懒加载和优化功能
  * 用于优化数据采集模块的图片加载性能
  */
@@ -62,12 +62,10 @@ export class ImagePreloader {
 
     if (priority) {
       // 优先加载，立即开始
-      return Promise.allSettled(
-        urls.map(url => this.preload(url, options))
-      );
+      return Promise.allSettled(urls.map((url) => this.preload(url, options)));
     } else {
       // 添加到队列
-      urls.forEach(url => {
+      urls.forEach((url) => {
         if (!this.loaded.has(url) && !this.loading.has(url)) {
           this.queue.push({ url, options });
         }
@@ -88,10 +86,10 @@ export class ImagePreloader {
   _loadImage(url, options = {}) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      
+
       // 设置超时
       const timeoutId = setTimeout(() => {
-        img.src = '';
+        img.src = "";
         reject(new Error(`Image load timeout: ${url}`));
       }, this.timeout);
 
@@ -144,7 +142,7 @@ export class ImagePreloader {
    */
   async _waitForBatch(urls) {
     const results = await Promise.allSettled(
-      urls.map(url => this._waitForLoad(url))
+      urls.map((url) => this._waitForLoad(url)),
     );
     return results;
   }
@@ -179,7 +177,7 @@ export class ImagePreloader {
       loaded: this.loaded.size,
       loading: this.loading.size,
       failed: this.failed.size,
-      queued: this.queue.length
+      queued: this.queue.length,
     };
   }
 }
@@ -190,11 +188,11 @@ export class ImagePreloader {
 export class LazyLoadObserver {
   constructor(options = {}) {
     this.options = {
-      rootMargin: options.rootMargin || '50px',
+      rootMargin: options.rootMargin || "50px",
       threshold: options.threshold || 0.01,
-      ...options
+      ...options,
     };
-    
+
     this.observer = null;
     this.elements = new Map();
     this.loaded = new Set();
@@ -206,16 +204,13 @@ export class LazyLoadObserver {
   init() {
     if (this.observer) return;
 
-    this.observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            this._loadElement(entry.target);
-          }
-        });
-      },
-      this.options
-    );
+    this.observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          this._loadElement(entry.target);
+        }
+      });
+    }, this.options);
   }
 
   /**
@@ -257,7 +252,7 @@ export class LazyLoadObserver {
         this.loaded.add(element);
         this.unobserve(element);
       } catch (error) {
-        console.error('Lazy load failed:', error);
+        console.error("Lazy load failed:", error);
       }
     }
   }
@@ -286,24 +281,24 @@ export const ImageOptimizer = {
    * @returns {string} 优化后的URL
    */
   getResponsiveUrl(url, options = {}) {
-    const { width, quality = 80, format = 'webp' } = options;
-    
+    const { width, quality = 80, format = "webp" } = options;
+
     // 如果URL包含查询参数，添加优化参数
-    const separator = url.includes('?') ? '&' : '?';
+    const separator = url.includes("?") ? "&" : "?";
     let optimizedUrl = url;
-    
+
     if (width) {
       optimizedUrl += `${separator}w=${width}`;
     }
-    
+
     if (quality) {
       optimizedUrl += `&q=${quality}`;
     }
-    
+
     if (format) {
       optimizedUrl += `&f=${format}`;
     }
-    
+
     return optimizedUrl;
   },
 
@@ -315,11 +310,11 @@ export const ImageOptimizer = {
    */
   generateSrcset(url, widths = [320, 640, 960, 1280, 1920]) {
     return widths
-      .map(width => {
+      .map((width) => {
         const optimizedUrl = this.getResponsiveUrl(url, { width });
         return `${optimizedUrl} ${width}w`;
       })
-      .join(', ');
+      .join(", ");
   },
 
   /**
@@ -341,7 +336,8 @@ export const ImageOptimizer = {
         this._webpSupport = false;
         resolve(false);
       };
-      img.src = 'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';
+      img.src =
+        "data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";
     });
   },
 
@@ -351,8 +347,8 @@ export const ImageOptimizer = {
    */
   async getBestFormat() {
     const supportsWebP = await this.supportsWebP();
-    return supportsWebP ? 'webp' : 'jpg';
-  }
+    return supportsWebP ? "webp" : "jpg";
+  },
 };
 
 /**
@@ -361,15 +357,15 @@ export const ImageOptimizer = {
 export const globalImagePreloader = new ImagePreloader({
   maxConcurrent: 3,
   timeout: 10000,
-  retries: 2
+  retries: 2,
 });
 
 /**
  * 全局懒加载观察器实例
  */
 export const globalLazyLoader = new LazyLoadObserver({
-  rootMargin: '100px',
-  threshold: 0.01
+  rootMargin: "100px",
+  threshold: 0.01,
 });
 
 /**
@@ -408,5 +404,5 @@ export default {
   globalLazyLoader,
   preloadCriticalImages,
   preloadVisibleImages,
-  setupLazyLoad
+  setupLazyLoad,
 };

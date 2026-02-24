@@ -1,12 +1,12 @@
 /**
  * DataCacheManager - 智能数据缓存管理器
- * 
+ *
  * 为数据采集模块提供智能缓存功能:
  * - 缓存优先加载策略
  * - 后台数据刷新
  * - 自动过期管理
  * - 内存优化
- * 
+ *
  * @example
  * const cacheManager = new DataCacheManager({ ttl: 5000 });
  * const data = await cacheManager.get('collection-list', fetchDataFn);
@@ -26,7 +26,7 @@ export class DataCacheManager {
     this.maxSize = options.maxSize || 100;
     this.enableBackgroundRefresh = options.enableBackgroundRefresh !== false;
     this.refreshCallbacks = new Map();
-    
+
     // 统计信息
     this.stats = {
       hits: 0,
@@ -46,40 +46,41 @@ export class DataCacheManager {
   async get(key, fetchFn, options = {}) {
     const cached = this.cache.get(key);
     const now = Date.now();
-    
+
     // 缓存命中且未过期
     if (cached && now - cached.timestamp < this.ttl) {
       this.stats.hits++;
-      
+
       // 如果启用后台刷新且接近过期，触发后台刷新
       if (this.enableBackgroundRefresh) {
         const timeLeft = this.ttl - (now - cached.timestamp);
-        if (timeLeft < this.ttl * 0.2) { // 剩余时间少于20%时刷新
+        if (timeLeft < this.ttl * 0.2) {
+          // 剩余时间少于20%时刷新
           this._backgroundRefresh(key, fetchFn);
         }
       }
-      
+
       return cached.data;
     }
-    
+
     // 缓存未命中或已过期
     this.stats.misses++;
-    
+
     // 如果有正在进行的请求，等待该请求
     if (cached && cached.pending) {
       return cached.pending;
     }
-    
+
     // 发起新请求
     const promise = this._fetchAndCache(key, fetchFn, options);
-    
+
     // 存储pending状态
     this.cache.set(key, {
       data: cached?.data, // 保留旧数据
       timestamp: cached?.timestamp || 0,
       pending: promise,
     });
-    
+
     return promise;
   }
 
@@ -90,19 +91,19 @@ export class DataCacheManager {
   async _fetchAndCache(key, fetchFn, options = {}) {
     try {
       const data = await fetchFn();
-      
+
       // 检查缓存大小，必要时清理
       if (this.cache.size >= this.maxSize) {
         this._evictOldest();
       }
-      
+
       // 存储到缓存
       this.cache.set(key, {
         data,
         timestamp: Date.now(),
         pending: null,
       });
-      
+
       return data;
     } catch (error) {
       // 请求失败，移除pending状态
@@ -123,18 +124,21 @@ export class DataCacheManager {
     if (this.refreshCallbacks.has(key)) {
       return;
     }
-    
+
     this.stats.refreshes++;
-    
+
     const refreshPromise = this._fetchAndCache(key, fetchFn)
       .then(() => {
         this.refreshCallbacks.delete(key);
       })
       .catch((error) => {
-        console.warn(`[DataCacheManager] Background refresh failed for ${key}:`, error);
+        console.warn(
+          `[DataCacheManager] Background refresh failed for ${key}:`,
+          error,
+        );
         this.refreshCallbacks.delete(key);
       });
-    
+
     this.refreshCallbacks.set(key, refreshPromise);
   }
 
@@ -145,14 +149,14 @@ export class DataCacheManager {
   _evictOldest() {
     let oldestKey = null;
     let oldestTime = Infinity;
-    
+
     for (const [key, value] of this.cache.entries()) {
       if (value.timestamp < oldestTime) {
         oldestTime = value.timestamp;
         oldestKey = key;
       }
     }
-    
+
     if (oldestKey) {
       this.cache.delete(oldestKey);
       this.stats.evictions++;
@@ -169,7 +173,7 @@ export class DataCacheManager {
     if (this.cache.size >= this.maxSize && !this.cache.has(key)) {
       this._evictOldest();
     }
-    
+
     this.cache.set(key, {
       data,
       timestamp: Date.now(),
@@ -185,7 +189,7 @@ export class DataCacheManager {
   has(key) {
     const cached = this.cache.get(key);
     if (!cached) return false;
-    
+
     const now = Date.now();
     return now - cached.timestamp < this.ttl;
   }
@@ -212,10 +216,8 @@ export class DataCacheManager {
    * @param {RegExp|string} pattern - 匹配模式
    */
   invalidatePattern(pattern) {
-    const regex = typeof pattern === 'string' 
-      ? new RegExp(pattern) 
-      : pattern;
-    
+    const regex = typeof pattern === "string" ? new RegExp(pattern) : pattern;
+
     for (const key of this.cache.keys()) {
       if (regex.test(key)) {
         this.invalidate(key);
@@ -233,7 +235,7 @@ export class DataCacheManager {
     if (this.has(key)) {
       return;
     }
-    
+
     // 后台预加载
     this._fetchAndCache(key, fetchFn).catch((error) => {
       console.warn(`[DataCacheManager] Prefetch failed for ${key}:`, error);
@@ -245,10 +247,10 @@ export class DataCacheManager {
    * @param {Array<{key: string, fetchFn: Function}>} items - 预加载项
    */
   async prefetchBatch(items) {
-    const promises = items.map(({ key, fetchFn }) => 
-      this.prefetch(key, fetchFn)
+    const promises = items.map(({ key, fetchFn }) =>
+      this.prefetch(key, fetchFn),
     );
-    
+
     await Promise.allSettled(promises);
   }
 
@@ -257,10 +259,14 @@ export class DataCacheManager {
    * @returns {Object} 统计信息
    */
   getStats() {
-    const hitRate = this.stats.hits + this.stats.misses > 0
-      ? (this.stats.hits / (this.stats.hits + this.stats.misses) * 100).toFixed(2)
-      : 0;
-    
+    const hitRate =
+      this.stats.hits + this.stats.misses > 0
+        ? (
+            (this.stats.hits / (this.stats.hits + this.stats.misses)) *
+            100
+          ).toFixed(2)
+        : 0;
+
     return {
       ...this.stats,
       hitRate: `${hitRate}%`,
@@ -287,15 +293,15 @@ export class DataCacheManager {
   cleanup() {
     const now = Date.now();
     const keysToDelete = [];
-    
+
     for (const [key, value] of this.cache.entries()) {
       if (now - value.timestamp >= this.ttl) {
         keysToDelete.push(key);
       }
     }
-    
-    keysToDelete.forEach(key => this.cache.delete(key));
-    
+
+    keysToDelete.forEach((key) => this.cache.delete(key));
+
     return keysToDelete.length;
   }
 
@@ -307,11 +313,13 @@ export class DataCacheManager {
     if (this.cleanupTimer) {
       clearInterval(this.cleanupTimer);
     }
-    
+
     this.cleanupTimer = setInterval(() => {
       const cleaned = this.cleanup();
       if (cleaned > 0) {
-        console.log(`[DataCacheManager] Cleaned ${cleaned} expired cache entries`);
+        console.log(
+          `[DataCacheManager] Cleaned ${cleaned} expired cache entries`,
+        );
       }
     }, interval);
   }

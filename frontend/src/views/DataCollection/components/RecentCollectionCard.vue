@@ -5,21 +5,33 @@
         <h3 class="header-title">
           <el-icon><Clock /></el-icon>
           最近采集
-          <el-tag v-if="hasTempResults && tempResultsCount > 0" type="warning" size="small" style="margin-left: 12px;">
+          <el-tag
+            v-if="hasTempResults && tempResultsCount > 0"
+            type="warning"
+            size="small"
+            style="margin-left: 12px"
+          >
             {{ tempResultsCount }} 条待审核
           </el-tag>
-          <el-tag v-else-if="displayTotalCount > 0" type="info" size="small" style="margin-left: 12px;">
+          <el-tag
+            v-else-if="displayTotalCount > 0"
+            type="info"
+            size="small"
+            style="margin-left: 12px"
+          >
             {{ displayTotalCount }} 条记录
           </el-tag>
         </h3>
         <div class="header-actions">
-          <el-button 
-            v-if="showViewAllButton" 
-            type="primary" 
-            text 
+          <el-button
+            v-if="showViewAllButton"
+            type="primary"
+            text
             @click="handleViewAll"
           >
-            {{ hasTempResults && tempResultsCount > 0 ? '查看待审核' : '查看全部' }}
+            {{
+              hasTempResults && tempResultsCount > 0 ? "查看待审核" : "查看全部"
+            }}
             <el-icon><ArrowRight /></el-icon>
           </el-button>
         </div>
@@ -37,7 +49,9 @@
         <el-icon><FolderOpened /></el-icon>
       </div>
       <h4 class="empty-title">还没有采集记录</h4>
-      <p class="empty-description">开始您的第一次数据采集，探索各大平台的热门内容</p>
+      <p class="empty-description">
+        开始您的第一次数据采集，探索各大平台的热门内容
+      </p>
       <el-button type="primary" @click="$emit('start-collection')">
         <el-icon><VideoPlay /></el-icon>
         开始采集
@@ -58,12 +72,15 @@
         <!-- 左侧：平台图标和标题 -->
         <div class="item-main">
           <div class="item-platform">
-            <span class="platform-icon" :style="{ color: getPlatformColor(item.source) }">
+            <span
+              class="platform-icon"
+              :style="{ color: getPlatformColor(item.source) }"
+            >
               {{ getPlatformIcon(item.source) }}
             </span>
-            <el-tag 
-              :type="getPlatformTagType(item.source)" 
-              size="small" 
+            <el-tag
+              :type="getPlatformTagType(item.source)"
+              size="small"
               class="platform-tag"
             >
               {{ getPlatformLabel(item.source) }}
@@ -77,7 +94,10 @@
         <!-- 右侧：时间、状态、操作 -->
         <div class="item-meta">
           <!-- 采集时间 -->
-          <el-tooltip :content="formatFullDate(item.created_at)" placement="top">
+          <el-tooltip
+            :content="formatFullDate(item.created_at)"
+            placement="top"
+          >
             <span class="item-time">
               <el-icon class="time-icon"><Clock /></el-icon>
               {{ formatRelativeTime(item.created_at) }}
@@ -85,8 +105,8 @@
           </el-tooltip>
 
           <!-- 状态标签 -->
-          <el-tag 
-            :type="getStatusTagType(item.status)" 
+          <el-tag
+            :type="getStatusTagType(item.status)"
             size="small"
             class="status-tag"
           >
@@ -97,30 +117,30 @@
           <transition name="fade">
             <div v-if="hoveredItemId === item.id" class="quick-actions">
               <el-tooltip content="查看详情" placement="top">
-                <el-button 
-                  type="primary" 
-                  size="small" 
-                  circle 
+                <el-button
+                  type="primary"
+                  size="small"
+                  circle
                   @click.stop="handleView(item)"
                 >
                   <el-icon><View /></el-icon>
                 </el-button>
               </el-tooltip>
               <el-tooltip content="发送到AI生成" placement="top">
-                <el-button 
-                  type="success" 
-                  size="small" 
-                  circle 
+                <el-button
+                  type="success"
+                  size="small"
+                  circle
                   @click.stop="handleSendToAI(item)"
                 >
                   <el-icon><MagicStick /></el-icon>
                 </el-button>
               </el-tooltip>
               <el-tooltip content="删除" placement="top">
-                <el-button 
-                  type="danger" 
-                  size="small" 
-                  circle 
+                <el-button
+                  type="danger"
+                  size="small"
+                  circle
                   @click.stop="handleDelete(item)"
                 >
                   <el-icon><Delete /></el-icon>
@@ -133,7 +153,12 @@
 
       <!-- 查看全部按钮 - 需求 2.3, 4.3 -->
       <div v-if="showViewAllButton" class="view-all-footer">
-        <el-button type="primary" text class="view-all-btn" @click="handleViewAll">
+        <el-button
+          type="primary"
+          text
+          class="view-all-btn"
+          @click="handleViewAll"
+        >
           {{ viewAllButtonText }}
           <el-icon><ArrowRight /></el-icon>
         </el-button>
@@ -143,258 +168,264 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { 
-  Clock, 
-  ArrowRight, 
-  FolderOpened, 
-  VideoPlay, 
-  View, 
-  MagicStick, 
-  Delete 
-} from '@element-plus/icons-vue'
+import { ref, computed } from "vue";
+import {
+  Clock,
+  ArrowRight,
+  FolderOpened,
+  VideoPlay,
+  View,
+  MagicStick,
+  Delete,
+} from "@element-plus/icons-vue";
 
 /**
  * RecentCollectionCard - 最近采集卡片组件
- * 
+ *
  * 紧凑的卡片式布局，用于显示最近的采集记录。
  * 每条记录显示：平台图标、标题、时间、状态、操作按钮
  * 支持悬停高亮和快捷操作
- * 
+ *
  * Requirements: 4.1, 4.2, 4.3, 4.4, 4.5
  */
 const props = defineProps({
   /** 采集记录列表 */
   items: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /** 最大显示数量，默认5 */
   maxItems: {
     type: Number,
-    default: 5
+    default: 5,
   },
   /** 加载状态 */
   loading: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 总记录数量（用于显示完整的总数） - 需求 2.3 */
   totalCount: {
     type: Number,
-    default: 0
+    default: 0,
   },
   /** 临时采集结果数量 - 需求 2.3: 当有临时结果时优先显示此数量 */
   tempResultsCount: {
     type: Number,
-    default: 0
+    default: 0,
   },
   /** 是否有临时结果待审核 - 需求 2.3: 用于显示"查看全部"按钮跳转到结果面板 */
   hasTempResults: {
     type: Boolean,
-    default: false
-  }
-})
+    default: false,
+  },
+});
 
-const emit = defineEmits(['view', 'delete', 'send-to-ai', 'view-all', 'start-collection', 'view-temp-results'])
+const emit = defineEmits([
+  "view",
+  "delete",
+  "send-to-ai",
+  "view-all",
+  "start-collection",
+  "view-temp-results",
+]);
 
 // 当前悬停的项目ID
-const hoveredItemId = ref(null)
+const hoveredItemId = ref(null);
 
 // 显示的项目（限制数量）
 const displayedItems = computed(() => {
-  return props.items.slice(0, props.maxItems)
-})
+  return props.items.slice(0, props.maxItems);
+});
 
 // 显示的总数量 - 需求 2.3
 // 优先使用临时结果数量（如果有），否则使用传入的 totalCount，最后使用 items.length
 const displayTotalCount = computed(() => {
   // 需求 2.3: 当有临时结果时，显示 tempResultsCount 而非 pagination.total
   if (props.hasTempResults && props.tempResultsCount > 0) {
-    return props.tempResultsCount
+    return props.tempResultsCount;
   }
-  return props.totalCount > 0 ? props.totalCount : props.items.length
-})
+  return props.totalCount > 0 ? props.totalCount : props.items.length;
+});
 
 // 是否显示"查看全部"按钮 - 需求 2.3, 4.3
 // 当总数量大于最大显示数量时显示，或者有临时结果待审核时显示
 const showViewAllButton = computed(() => {
   // 需求 2.3: 有临时结果时显示"查看全部"按钮，跳转到结果面板
   if (props.hasTempResults && props.tempResultsCount > 0) {
-    return true
+    return true;
   }
-  return displayTotalCount.value > props.maxItems
-})
+  return displayTotalCount.value > props.maxItems;
+});
 
 // 查看全部按钮的文本 - 需求 2.3
 const viewAllButtonText = computed(() => {
   if (props.hasTempResults && props.tempResultsCount > 0) {
-    return `查看待审核结果 (${props.tempResultsCount} 条)`
+    return `查看待审核结果 (${props.tempResultsCount} 条)`;
   }
-  return `查看全部 ${displayTotalCount.value} 条记录`
-})
+  return `查看全部 ${displayTotalCount.value} 条记录`;
+});
 
 /**
  * 获取平台标签
  */
 const getPlatformLabel = (platformValue) => {
   const labelMap = {
-    weibo: '微博',
-    zhihu: '知乎',
-    baidu: '百度',
-    toutiao: '今日头条',
-    douyin: '抖音',
-    xiaohongshu: '小红书',
-    bilibili: 'B站',
-    kuaishou: '快手'
-  }
-  return labelMap[platformValue] || platformValue || '未知平台'
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    baidu: "百度",
+    toutiao: "今日头条",
+    douyin: "抖音",
+    xiaohongshu: "小红书",
+    bilibili: "B站",
+    kuaishou: "快手",
+  };
+  return labelMap[platformValue] || platformValue || "未知平台";
+};
 
 /**
  * 获取平台图标
  */
 const getPlatformIcon = (platformValue) => {
   const iconMap = {
-    weibo: '🔥',
-    zhihu: '💡',
-    baidu: '🔍',
-    toutiao: '📰',
-    douyin: '🎵',
-    xiaohongshu: '📕',
-    bilibili: '📺',
-    kuaishou: '⚡'
-  }
-  return iconMap[platformValue] || '📱'
-}
+    weibo: "🔥",
+    zhihu: "💡",
+    baidu: "🔍",
+    toutiao: "📰",
+    douyin: "🎵",
+    xiaohongshu: "📕",
+    bilibili: "📺",
+    kuaishou: "⚡",
+  };
+  return iconMap[platformValue] || "📱";
+};
 
 /**
  * 获取平台颜色
  */
 const getPlatformColor = (platformValue) => {
   const colorMap = {
-    weibo: '#ff8200',
-    zhihu: '#0084ff',
-    baidu: '#2932e1',
-    toutiao: '#d9001b',
-    douyin: '#000000',
-    xiaohongshu: '#ff2442',
-    bilibili: '#00a1d6',
-    kuaishou: '#ff6600'
-  }
-  return colorMap[platformValue] || '#667eea'
-}
+    weibo: "#ff8200",
+    zhihu: "#0084ff",
+    baidu: "#2932e1",
+    toutiao: "#d9001b",
+    douyin: "#000000",
+    xiaohongshu: "#ff2442",
+    bilibili: "#00a1d6",
+    kuaishou: "#ff6600",
+  };
+  return colorMap[platformValue] || "#667eea";
+};
 
 /**
  * 获取平台标签类型
  */
 const getPlatformTagType = (platform) => {
   const typeMap = {
-    weibo: 'warning',
-    zhihu: 'primary',
-    baidu: '',
-    toutiao: 'danger',
-    douyin: 'info',
-    xiaohongshu: 'danger',
-    bilibili: 'primary',
-    kuaishou: 'warning'
-  }
-  return typeMap[platform] || 'info'
-}
+    weibo: "warning",
+    zhihu: "primary",
+    baidu: "",
+    toutiao: "danger",
+    douyin: "info",
+    xiaohongshu: "danger",
+    bilibili: "primary",
+    kuaishou: "warning",
+  };
+  return typeMap[platform] || "info";
+};
 
 /**
  * 获取状态标签类型
  */
 const getStatusTagType = (status) => {
   const typeMap = {
-    success: 'success',
-    failed: 'danger',
-    running: 'warning'
-  }
-  return typeMap[status] || 'info'
-}
+    success: "success",
+    failed: "danger",
+    running: "warning",
+  };
+  return typeMap[status] || "info";
+};
 
 /**
  * 获取状态标签文本
  */
 const getStatusLabel = (status) => {
   const labelMap = {
-    success: '成功',
-    failed: '失败',
-    running: '进行中'
-  }
-  return labelMap[status] || status || '未知'
-}
+    success: "成功",
+    failed: "失败",
+    running: "进行中",
+  };
+  return labelMap[status] || status || "未知";
+};
 
 /**
  * 截断标题
  */
 const truncateTitle = (title, maxLength = 30) => {
-  if (!title) return '无标题'
-  if (title.length <= maxLength) return title
-  return title.substring(0, maxLength) + '...'
-}
+  if (!title) return "无标题";
+  if (title.length <= maxLength) return title;
+  return title.substring(0, maxLength) + "...";
+};
 
 /**
  * 格式化相对时间
  */
 const formatRelativeTime = (dateStr) => {
-  if (!dateStr) return '未知时间'
-  
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now - date
-  const diffSec = Math.floor(diffMs / 1000)
-  const diffMin = Math.floor(diffSec / 60)
-  const diffHour = Math.floor(diffMin / 60)
-  const diffDay = Math.floor(diffHour / 24)
-  
-  if (diffSec < 60) return '刚刚'
-  if (diffMin < 60) return `${diffMin}分钟前`
-  if (diffHour < 24) return `${diffHour}小时前`
-  if (diffDay < 7) return `${diffDay}天前`
-  
-  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
-}
+  if (!dateStr) return "未知时间";
+
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffMs = now - date;
+  const diffSec = Math.floor(diffMs / 1000);
+  const diffMin = Math.floor(diffSec / 60);
+  const diffHour = Math.floor(diffMin / 60);
+  const diffDay = Math.floor(diffHour / 24);
+
+  if (diffSec < 60) return "刚刚";
+  if (diffMin < 60) return `${diffMin}分钟前`;
+  if (diffHour < 24) return `${diffHour}小时前`;
+  if (diffDay < 7) return `${diffDay}天前`;
+
+  return date.toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
+};
 
 /**
  * 格式化完整日期
  */
 const formatFullDate = (dateStr) => {
-  if (!dateStr) return '未知时间'
-  const date = new Date(dateStr)
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+  if (!dateStr) return "未知时间";
+  const date = new Date(dateStr);
+  return date.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 
 // 事件处理
 const handleView = (item) => {
-  emit('view', item)
-}
+  emit("view", item);
+};
 
 const handleDelete = (item) => {
-  emit('delete', item)
-}
+  emit("delete", item);
+};
 
 const handleSendToAI = (item) => {
-  emit('send-to-ai', item)
-}
+  emit("send-to-ai", item);
+};
 
 const handleViewAll = () => {
   // 需求 2.3: 有临时结果时跳转到结果面板，否则跳转到历史列表
   if (props.hasTempResults && props.tempResultsCount > 0) {
-    emit('view-temp-results')
+    emit("view-temp-results");
   } else {
-    emit('view-all')
+    emit("view-all");
   }
-}
+};
 </script>
-
 
 <style scoped>
 .recent-collection-card {
@@ -575,13 +606,13 @@ const handleViewAll = () => {
   .compact-card-item {
     background: var(--el-fill-color-darker);
   }
-  
+
   .compact-card-item:hover,
   .compact-card-item.is-hovered {
     background: var(--el-fill-color-dark);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   }
-  
+
   .empty-icon {
     color: var(--el-text-color-placeholder);
   }
@@ -595,13 +626,13 @@ const handleViewAll = () => {
     gap: 8px;
     padding: 12px;
   }
-  
+
   .item-meta {
     width: 100%;
     justify-content: space-between;
     margin-left: 0;
   }
-  
+
   .quick-actions {
     margin-left: auto;
   }

@@ -4,13 +4,13 @@
       <template #header>
         <div class="card-header">
           <h3>发布状态</h3>
-          <el-button 
-            v-if="hasHistory" 
-            size="small" 
-            text 
+          <el-button
+            v-if="hasHistory"
+            size="small"
+            text
             @click="showHistory = !showHistory"
           >
-            {{ showHistory ? '隐藏历史' : '查看历史' }}
+            {{ showHistory ? "隐藏历史" : "查看历史" }}
           </el-button>
         </div>
       </template>
@@ -28,17 +28,17 @@
             </el-icon>
             <span class="status-label">{{ statusLabel }}</span>
           </div>
-          
-          <div class="status-meta" v-if="lastPublishTime">
+
+          <div v-if="lastPublishTime" class="status-meta">
             <span class="meta-label">最后发布：</span>
             <span class="meta-value">{{ formatTime(lastPublishTime) }}</span>
           </div>
         </div>
 
         <!-- 进度条 -->
-        <div class="progress-section" v-if="currentStatus === 'publishing'">
-          <el-progress 
-            :percentage="progress" 
+        <div v-if="currentStatus === 'publishing'" class="progress-section">
+          <el-progress
+            :percentage="progress"
             :status="progressStatus"
             :stroke-width="8"
           />
@@ -46,11 +46,11 @@
         </div>
 
         <!-- 平台状态 -->
-        <div class="platform-status" v-if="platforms.length > 0">
+        <div v-if="platforms.length > 0" class="platform-status">
           <h4>平台发布状态</h4>
           <div class="platform-list">
-            <div 
-              v-for="platform in platforms" 
+            <div
+              v-for="platform in platforms"
               :key="platform.id"
               class="platform-item"
               :class="`platform-${platform.status}`"
@@ -62,10 +62,7 @@
                 <span class="platform-name">{{ platform.name }}</span>
               </div>
               <div class="platform-status-badge">
-                <el-tag 
-                  :type="getStatusType(platform.status)" 
-                  size="small"
-                >
+                <el-tag :type="getStatusType(platform.status)" size="small">
                   {{ getStatusText(platform.status) }}
                 </el-tag>
               </div>
@@ -86,7 +83,7 @@
 
       <!-- 历史记录 -->
       <el-collapse-transition>
-        <div class="history-section" v-show="showHistory">
+        <div v-show="showHistory" class="history-section">
           <el-divider />
           <h4>发布历史</h4>
           <el-timeline>
@@ -100,8 +97,8 @@
               <div class="history-item">
                 <div class="history-title">{{ item.title }}</div>
                 <div class="history-platforms">
-                  <el-tag 
-                    v-for="platform in item.platforms" 
+                  <el-tag
+                    v-for="platform in item.platforms"
                     :key="platform"
                     size="small"
                     class="platform-tag"
@@ -119,7 +116,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed } from "vue";
 import {
   Loading,
   CircleCheck,
@@ -128,126 +125,127 @@ import {
   Document,
   Platform,
   ChatDotRound,
-  VideoPlay
-} from '@element-plus/icons-vue'
-import { formatDate } from '@/utils/format/date'
+  VideoPlay,
+} from "@element-plus/icons-vue";
+import { formatDate } from "@/utils/format/date";
 
 const props = defineProps({
   // 当前状态
   currentStatus: {
     type: String,
-    default: 'idle',
-    validator: (value) => ['idle', 'publishing', 'success', 'failed', 'scheduled'].includes(value)
+    default: "idle",
+    validator: (value) =>
+      ["idle", "publishing", "success", "failed", "scheduled"].includes(value),
   },
   // 进度
   progress: {
     type: Number,
-    default: 0
+    default: 0,
   },
   // 进度文本
   progressText: {
     type: String,
-    default: ''
+    default: "",
   },
   // 最后发布时间
   lastPublishTime: {
     type: [Date, String, Number],
-    default: null
+    default: null,
   },
   // 平台列表
   platforms: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   // 错误信息
   errorMessage: {
     type: String,
-    default: ''
+    default: "",
   },
   // 历史记录
   history: {
     type: Array,
-    default: () => []
-  }
-})
+    default: () => [],
+  },
+});
 
-const showHistory = ref(false)
+const showHistory = ref(false);
 
 // 计算属性
 const statusLabel = computed(() => {
   const labels = {
-    idle: '待发布',
-    publishing: '发布中',
-    success: '发布成功',
-    failed: '发布失败',
-    scheduled: '已定时'
-  }
-  return labels[props.currentStatus] || '未知'
-})
+    idle: "待发布",
+    publishing: "发布中",
+    success: "发布成功",
+    failed: "发布失败",
+    scheduled: "已定时",
+  };
+  return labels[props.currentStatus] || "未知";
+});
 
 const progressStatus = computed(() => {
-  if (props.progress === 100) return 'success'
-  if (props.currentStatus === 'failed') return 'exception'
-  return undefined
-})
+  if (props.progress === 100) return "success";
+  if (props.currentStatus === "failed") return "exception";
+  return undefined;
+});
 
 const hasHistory = computed(() => {
-  return props.history && props.history.length > 0
-})
+  return props.history && props.history.length > 0;
+});
 
 // 方法
 const formatTime = (time) => {
-  if (!time) return '-'
-  return formatDate(time, 'YYYY-MM-DD HH:mm:ss')
-}
+  if (!time) return "-";
+  return formatDate(time, "YYYY-MM-DD HH:mm:ss");
+};
 
 const getPlatformIcon = (type) => {
   const icons = {
     weibo: ChatDotRound,
     wechat: ChatDotRound,
     douyin: VideoPlay,
-    default: Platform
-  }
-  return icons[type] || icons.default
-}
+    default: Platform,
+  };
+  return icons[type] || icons.default;
+};
 
 const getStatusType = (status) => {
   const types = {
-    success: 'success',
-    failed: 'danger',
-    publishing: 'warning',
-    pending: 'info'
-  }
-  return types[status] || 'info'
-}
+    success: "success",
+    failed: "danger",
+    publishing: "warning",
+    pending: "info",
+  };
+  return types[status] || "info";
+};
 
 const getStatusText = (status) => {
   const texts = {
-    success: '成功',
-    failed: '失败',
-    publishing: '发布中',
-    pending: '待发布'
-  }
-  return texts[status] || '未知'
-}
+    success: "成功",
+    failed: "失败",
+    publishing: "发布中",
+    pending: "待发布",
+  };
+  return texts[status] || "未知";
+};
 
 const getTimelineType = (status) => {
   const types = {
-    success: 'success',
-    failed: 'danger',
-    publishing: 'warning'
-  }
-  return types[status] || 'primary'
-}
+    success: "success",
+    failed: "danger",
+    publishing: "warning",
+  };
+  return types[status] || "primary";
+};
 
 const getTimelineIcon = (status) => {
   const icons = {
     success: CircleCheck,
     failed: CircleClose,
-    publishing: Loading
-  }
-  return icons[status] || Document
-}
+    publishing: Loading,
+  };
+  return icons[status] || Document;
+};
 </script>
 
 <style scoped>

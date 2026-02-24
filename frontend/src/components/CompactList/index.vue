@@ -6,7 +6,12 @@
         <slot name="header-title">
           <span class="header-title">{{ title }}</span>
         </slot>
-        <el-tag v-if="showTotal && totalCount > 0" type="info" size="small" class="total-tag">
+        <el-tag
+          v-if="showTotal && totalCount > 0"
+          type="info"
+          size="small"
+          class="total-tag"
+        >
           共 {{ totalCount }} 条记录
         </el-tag>
       </div>
@@ -75,9 +80,9 @@
 <script setup>
 /**
  * CompactList - 紧凑列表组件
- * 
+ *
  * 默认显示5条记录，支持"查看更多"功能
- * 
+ *
  * @component
  * @example
  * <CompactList
@@ -93,9 +98,9 @@
  *   </template>
  * </CompactList>
  */
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { ArrowRight, ArrowDown } from '@element-plus/icons-vue'
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import { ArrowRight, ArrowDown } from "@element-plus/icons-vue";
 
 /**
  * Props定义
@@ -104,157 +109,157 @@ const props = defineProps({
   /** 数据列表 */
   data: {
     type: Array,
-    default: () => []
+    default: () => [],
   },
   /** 默认显示条数 */
   defaultLimit: {
     type: Number,
-    default: 5
+    default: 5,
   },
   /** 是否显示总数量 */
   showTotal: {
     type: Boolean,
-    default: true
+    default: true,
   },
   /** 总记录数（用于显示"共X条记录"） */
   totalCount: {
     type: Number,
-    default: 0
+    default: 0,
   },
   /** 查看全部的跳转链接 */
   viewAllLink: {
     type: String,
-    default: ''
+    default: "",
   },
   /** 查看全部的文本 */
   viewAllText: {
     type: String,
-    default: '查看全部'
+    default: "查看全部",
   },
   /** 查看更多的文本 */
   viewMoreText: {
     type: String,
-    default: '查看更多'
+    default: "查看更多",
   },
   /** 是否显示头部 */
   showHeader: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 列表标题 */
   title: {
     type: String,
-    default: ''
+    default: "",
   },
   /** 空状态文本 */
   emptyText: {
     type: String,
-    default: '暂无数据'
+    default: "暂无数据",
   },
   /** 是否显示查看更多按钮 */
   showViewMore: {
     type: Boolean,
-    default: true
+    default: true,
   },
   /** 数据项的唯一键字段 */
   itemKey: {
     type: String,
-    default: 'id'
+    default: "id",
   },
   /** 数据项的标题字段 */
   itemTitleField: {
     type: String,
-    default: 'title'
+    default: "title",
   },
   /** 数据项的时间字段 */
   itemTimeField: {
     type: String,
-    default: 'created_at'
-  }
-})
+    default: "created_at",
+  },
+});
 
 /**
  * Emits定义
  */
 const emit = defineEmits({
   /** 点击查看全部 */
-  'view-all': () => true,
+  "view-all": () => true,
   /** 点击查看更多 */
-  'view-more': () => true,
+  "view-more": () => true,
   /** 点击列表项 */
-  'item-click': (item) => true
-})
+  "item-click": (item) => true,
+});
 
-const router = useRouter()
+const router = useRouter();
 
 /**
  * 计算显示的数据（截取前N条）
  */
 const displayData = computed(() => {
-  return props.data.slice(0, props.defaultLimit)
-})
+  return props.data.slice(0, props.defaultLimit);
+});
 
 /**
  * 是否有更多数据
  */
 const hasMore = computed(() => {
   // 优先使用 totalCount，如果没有则使用 data.length
-  const total = props.totalCount > 0 ? props.totalCount : props.data.length
-  return total > props.defaultLimit
-})
+  const total = props.totalCount > 0 ? props.totalCount : props.data.length;
+  return total > props.defaultLimit;
+});
 
 /**
  * 获取列表项的唯一键
  */
 const getItemKey = (item, index) => {
-  return item[props.itemKey] || index
-}
+  return item[props.itemKey] || index;
+};
 
 /**
  * 获取列表项标题
  */
 const getItemTitle = (item) => {
-  return item[props.itemTitleField] || ''
-}
+  return item[props.itemTitleField] || "";
+};
 
 /**
  * 获取列表项时间
  */
 const getItemTime = (item) => {
-  return item[props.itemTimeField] || ''
-}
+  return item[props.itemTimeField] || "";
+};
 
 /**
  * 处理查看全部
  */
 const handleViewAll = () => {
-  emit('view-all')
+  emit("view-all");
   if (props.viewAllLink) {
-    router.push(props.viewAllLink)
+    router.push(props.viewAllLink);
   }
-}
+};
 
 /**
  * 处理查看更多
  */
 const handleViewMore = () => {
-  emit('view-more')
-}
+  emit("view-more");
+};
 
 /**
  * 处理列表项点击
  */
 const handleItemClick = (item) => {
-  emit('item-click', item)
-}
+  emit("item-click", item);
+};
 
 /**
  * 暴露给父组件的方法和属性
  */
 defineExpose({
   displayData,
-  hasMore
-})
+  hasMore,
+});
 </script>
 
 <style scoped>

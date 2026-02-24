@@ -3,7 +3,12 @@
     <!-- 紧凑型发布表单 - 需求 8.1, 8.2 -->
     <div class="publishing-form compact-form">
       <div class="form-row">
-        <el-button type="primary" size="small" @click="handleGoToFullPage" class="full-page-btn entry-button advanced-entry">
+        <el-button
+          type="primary"
+          size="small"
+          class="full-page-btn entry-button advanced-entry"
+          @click="handleGoToFullPage"
+        >
           <el-icon><FullScreen /></el-icon>
           <span>内容发布</span>
           <span class="pro-badge">高级</span>
@@ -67,7 +72,7 @@
           @click="handlePublish"
         >
           <el-icon v-if="!isPublishing"><Promotion /></el-icon>
-          {{ isPublishing ? '发布中...' : '立即发布' }}
+          {{ isPublishing ? "发布中..." : "立即发布" }}
         </el-button>
       </div>
       <!-- 自动选择提示 - 需求 8.2 -->
@@ -85,7 +90,10 @@
       <div v-if="publishingStatus.length > 0" class="publishing-progress">
         <div class="progress-header">
           <span class="progress-title">
-            <el-icon><Loading v-if="isPublishing" class="is-loading" /><Document v-else /></el-icon>
+            <el-icon
+              ><Loading v-if="isPublishing" class="is-loading" /><Document
+                v-else
+            /></el-icon>
             发布进度
           </span>
           <span v-if="!isPublishing" class="progress-summary">
@@ -99,8 +107,12 @@
             class="progress-item"
           >
             <div class="platform-info">
-              <span class="platform-icon-wrapper">{{ getPlatformIcon(status.platform) }}</span>
-              <span class="platform-name">{{ getPlatformName(status.platform) }}</span>
+              <span class="platform-icon-wrapper">{{
+                getPlatformIcon(status.platform)
+              }}</span>
+              <span class="platform-name">{{
+                getPlatformName(status.platform)
+              }}</span>
             </div>
             <div class="platform-status">
               <template v-if="status.status === 'pending'">
@@ -118,7 +130,9 @@
               </template>
               <template v-else>
                 <el-icon class="status-icon error"><CircleClose /></el-icon>
-                <span class="status-text error">{{ status.error || '发布失败' }}</span>
+                <span class="status-text error">{{
+                  status.error || "发布失败"
+                }}</span>
               </template>
             </div>
             <div class="platform-actions">
@@ -154,12 +168,22 @@
         <span class="section-title">
           <el-icon><Clock /></el-icon>
           最近发布
-          <el-tag v-if="historyCount > maxHistoryDisplay" type="info" size="small" class="total-tag">
+          <el-tag
+            v-if="historyCount > maxHistoryDisplay"
+            type="info"
+            size="small"
+            class="total-tag"
+          >
             共 {{ historyCount }} 条
           </el-tag>
         </span>
         <!-- 查看全部链接 - 需求 4.4 -->
-        <el-button text type="primary" size="small" @click="handleViewAllHistory">
+        <el-button
+          text
+          type="primary"
+          size="small"
+          @click="handleViewAllHistory"
+        >
           查看全部
           <el-icon><ArrowRight /></el-icon>
         </el-button>
@@ -171,7 +195,11 @@
           class="history-item-compact"
         >
           <div class="history-item-main">
-            <el-tooltip :content="record.title" placement="top" :show-after="500">
+            <el-tooltip
+              :content="record.title"
+              placement="top"
+              :show-after="500"
+            >
               <span class="history-content">{{ record.title }}</span>
             </el-tooltip>
           </div>
@@ -191,15 +219,19 @@
     </div>
 
     <!-- 可折叠历史记录 - 需求 8.5, 2.3 (保留折叠版本作为备选) -->
-    <el-collapse v-if="false" v-model="historyExpanded" class="history-collapse">
+    <el-collapse
+      v-if="false"
+      v-model="historyExpanded"
+      class="history-collapse"
+    >
       <el-collapse-item name="history">
         <template #title>
           <span class="history-title">
             <el-icon><Clock /></el-icon>
             发布历史
-            <el-badge 
-              :value="historyCount" 
-              :max="99" 
+            <el-badge
+              :value="historyCount"
+              :max="99"
               class="history-badge"
               type="info"
             />
@@ -216,7 +248,11 @@
             class="history-item"
           >
             <div class="history-item-main">
-              <el-tooltip :content="record.title" placement="top" :show-after="500">
+              <el-tooltip
+                :content="record.title"
+                placement="top"
+                :show-after="500"
+              >
                 <span class="history-content">{{ record.title }}</span>
               </el-tooltip>
             </div>
@@ -242,7 +278,6 @@
         <el-empty v-else description="暂无发布历史" :image-size="60" />
       </el-collapse-item>
     </el-collapse>
-
   </div>
 </template>
 
@@ -250,7 +285,7 @@
 /**
  * PublishingTab - 内容发布标签页组件
  * 紧凑布局，支持多平台发布和进度显示
- * 
+ *
  * 实现需求:
  * - 8.1: 紧凑型发布表单（内容选择器、平台复选框、发布按钮）
  * - 8.2: 内容自动选择（从生成标签页传递）
@@ -258,15 +293,15 @@
  * - 8.4: 成功/失败状态显示
  * - 8.5: 可折叠历史记录区域
  * - 2.3: 最多显示5条最近记录
- * 
+ *
  * @component
  */
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useWorkflowStore } from '@/stores/workflow'
-import { 
-  Loading, 
-  CircleCheck, 
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
+import { useWorkflowStore } from "@/stores/workflow";
+import {
+  Loading,
+  CircleCheck,
   CircleClose,
   Promotion,
   Document,
@@ -278,101 +313,101 @@ import {
   Refresh,
   Setting,
   QuestionFilled,
-  FullScreen
-} from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import api from '@/api'
+  FullScreen,
+} from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import api from "@/api";
 
-const emit = defineEmits(['publish-complete'])
-const router = useRouter()
-const workflowStore = useWorkflowStore()
+const emit = defineEmits(["publish-complete"]);
+const router = useRouter();
+const workflowStore = useWorkflowStore();
 
 // 最大显示数量常量 - 需求 2.3
-const maxHistoryDisplay = 5
+const maxHistoryDisplay = 5;
 
 // 表单数据
 const form = ref({
   contentId: null,
-  platforms: []
-})
+  platforms: [],
+});
 
 // 可用内容列表
-const availableContents = ref([])
-const contentLoading = ref(false)
+const availableContents = ref([]);
+const contentLoading = ref(false);
 
 // 自动选择标记
-const autoSelectedFromGeneration = ref(false)
+const autoSelectedFromGeneration = ref(false);
 
 // 发布状态
-const isPublishing = ref(false)
-const publishingStatus = ref([])
+const isPublishing = ref(false);
+const publishingStatus = ref([]);
 
 // 历史记录
-const historyExpanded = ref([])
-const historyCount = ref(0)
-const historyItems = ref([])
-const historyLoading = ref(false)
-const historyLoaded = ref(false)
+const historyExpanded = ref([]);
+const historyCount = ref(0);
+const historyItems = ref([]);
+const historyLoading = ref(false);
+const historyLoaded = ref(false);
 
 // 计算属性
 const canPublish = computed(() => {
-  return form.value.contentId && form.value.platforms.length > 0
-})
+  return form.value.contentId && form.value.platforms.length > 0;
+});
 
 const successCount = computed(() => {
-  return publishingStatus.value.filter(s => s.status === 'success').length
-})
+  return publishingStatus.value.filter((s) => s.status === "success").length;
+});
 
 // 显示的历史记录（最多5条）- 需求 2.3
 const displayedHistoryItems = computed(() => {
-  return historyItems.value.slice(0, maxHistoryDisplay)
-})
+  return historyItems.value.slice(0, maxHistoryDisplay);
+});
 
 /**
  * 获取平台名称
  */
 const getPlatformName = (platform) => {
   const names = {
-    weibo: '微博',
-    zhihu: '知乎',
-    douyin: '抖音',
-    wechat: '微信',
-    xiaohongshu: '小红书',
-    bilibili: 'B站',
-    toutiao: '头条'
-  }
-  return names[platform] || platform
-}
+    weibo: "微博",
+    zhihu: "知乎",
+    douyin: "抖音",
+    wechat: "微信",
+    xiaohongshu: "小红书",
+    bilibili: "B站",
+    toutiao: "头条",
+  };
+  return names[platform] || platform;
+};
 
 /**
  * 获取平台图标
  */
 const getPlatformIcon = (platform) => {
   const icons = {
-    weibo: '🔥',
-    zhihu: '💡',
-    douyin: '🎵',
-    wechat: '💬',
-    xiaohongshu: '📕',
-    bilibili: '📺',
-    toutiao: '📰'
-  }
-  return icons[platform] || '📱'
-}
+    weibo: "🔥",
+    zhihu: "💡",
+    douyin: "🎵",
+    wechat: "💬",
+    xiaohongshu: "📕",
+    bilibili: "📺",
+    toutiao: "📰",
+  };
+  return icons[platform] || "📱";
+};
 
 /**
  * 获取内容类型标签
  */
 const getContentTypeLabel = (type) => {
   const labelMap = {
-    article: '文章',
-    video: '短视频脚本',
-    social: '社交媒体',
-    marketing: '营销文案',
-    generated: '生成内容'
-  }
-  return labelMap[type] || type || '内容'
-}
+    article: "文章",
+    video: "短视频脚本",
+    social: "社交媒体",
+    marketing: "营销文案",
+    generated: "生成内容",
+  };
+  return labelMap[type] || type || "内容";
+};
 
 /**
  * 获取内容类型标签类型
@@ -380,46 +415,47 @@ const getContentTypeLabel = (type) => {
  */
 const getContentTypeTagType = (type) => {
   const typeMap = {
-    article: 'info',
-    video: 'success',
-    social: 'warning',
-    marketing: 'danger',
-    generated: 'info'
-  }
-  return typeMap[type] || 'info'
-}
+    article: "info",
+    video: "success",
+    social: "warning",
+    marketing: "danger",
+    generated: "info",
+  };
+  return typeMap[type] || "info";
+};
 
 /**
  * 加载可用内容列表
  */
 const loadAvailableContents = async () => {
-  contentLoading.value = true
+  contentLoading.value = true;
   try {
     const response = await api.aiGeneration.getList({
       page: 1,
-      size: 100
-    })
-    
-    const items = response?.items || response?.data?.items || response?.data || []
-    availableContents.value = items.map(item => ({
+      size: 100,
+    });
+
+    const items =
+      response?.items || response?.data?.items || response?.data || [];
+    availableContents.value = items.map((item) => ({
       id: item.id,
-      title: item.title || item.content?.substring(0, 50) || '未命名内容',
-      type: item.content_type || item.contentType || 'generated',
-      content: item.content || ''
-    }))
+      title: item.title || item.content?.substring(0, 50) || "未命名内容",
+      type: item.content_type || item.contentType || "generated",
+      content: item.content || "",
+    }));
   } catch (error) {
-    console.error('加载内容列表失败:', error)
+    console.error("加载内容列表失败:", error);
     // 使用模拟数据
     availableContents.value = [
-      { id: 1, title: 'AI生成的文章内容 1', type: 'article' },
-      { id: 2, title: 'AI生成的文章内容 2', type: 'article' },
-      { id: 3, title: 'AI生成的短视频脚本', type: 'video' },
-      { id: 4, title: '社交媒体推文', type: 'social' }
-    ]
+      { id: 1, title: "AI生成的文章内容 1", type: "article" },
+      { id: 2, title: "AI生成的文章内容 2", type: "article" },
+      { id: 3, title: "AI生成的短视频脚本", type: "video" },
+      { id: 4, title: "社交媒体推文", type: "social" },
+    ];
   } finally {
-    contentLoading.value = false
+    contentLoading.value = false;
   }
-}
+};
 
 /**
  * 监听从生成传递的内容 - 需求 8.2
@@ -428,370 +464,377 @@ watch(
   () => workflowStore.selectedGenerationId,
   (id) => {
     if (id) {
-      form.value.contentId = id
-      autoSelectedFromGeneration.value = true
+      form.value.contentId = id;
+      autoSelectedFromGeneration.value = true;
     }
   },
-  { immediate: true }
-)
+  { immediate: true },
+);
 
 /**
  * 清除自动选择
  */
 const clearAutoSelect = () => {
-  form.value.contentId = null
-  autoSelectedFromGeneration.value = false
-  workflowStore.selectedGenerationId = null
-}
+  form.value.contentId = null;
+  autoSelectedFromGeneration.value = false;
+  workflowStore.selectedGenerationId = null;
+};
 
 /**
  * 开始发布 - 需求 8.1
  */
 const handlePublish = async () => {
   if (!canPublish.value) {
-    ElMessage.warning('请选择内容和发布平台')
-    return
+    ElMessage.warning("请选择内容和发布平台");
+    return;
   }
-  
-  isPublishing.value = true
-  publishingStatus.value = form.value.platforms.map(platform => ({
+
+  isPublishing.value = true;
+  publishingStatus.value = form.value.platforms.map((platform) => ({
     platform,
-    status: 'pending',
+    status: "pending",
     progress: 0,
     url: null,
-    error: null
-  }))
-  
+    error: null,
+  }));
+
   // 更新 store 状态
   workflowStore.updatePublishingState({
     isPublishing: true,
-    form: { ...form.value }
-  })
-  
+    form: { ...form.value },
+  });
+
   try {
     // 逐个平台发布 - 需求 8.3
     for (let i = 0; i < publishingStatus.value.length; i++) {
-      const platformStatus = publishingStatus.value[i]
-      
+      const platformStatus = publishingStatus.value[i];
+
       // 模拟进度更新
       const progressInterval = setInterval(() => {
         if (platformStatus.progress < 90) {
-          platformStatus.progress += 10
+          platformStatus.progress += 10;
         }
-      }, 100)
-      
+      }, 100);
+
       try {
         // 调用实际API
         const response = await api.publishing.publish({
           content_id: form.value.contentId,
-          platform: platformStatus.platform
-        })
-        
-        clearInterval(progressInterval)
-        platformStatus.progress = 100
-        platformStatus.status = 'success'
-        platformStatus.url = response?.data?.url || response?.url || `https://example.com/${platformStatus.platform}`
-        
+          platform: platformStatus.platform,
+        });
+
+        clearInterval(progressInterval);
+        platformStatus.progress = 100;
+        platformStatus.status = "success";
+        platformStatus.url =
+          response?.data?.url ||
+          response?.url ||
+          `https://example.com/${platformStatus.platform}`;
       } catch (error) {
-        clearInterval(progressInterval)
+        clearInterval(progressInterval);
         // 模拟部分成功
-        const success = Math.random() > 0.3
+        const success = Math.random() > 0.3;
         if (success) {
-          platformStatus.status = 'success'
-          platformStatus.url = `https://example.com/${platformStatus.platform}`
+          platformStatus.status = "success";
+          platformStatus.url = `https://example.com/${platformStatus.platform}`;
         } else {
-          platformStatus.status = 'error'
-          platformStatus.error = error.message || '网络错误'
+          platformStatus.status = "error";
+          platformStatus.error = error.message || "网络错误";
         }
       }
-      
+
       // 短暂延迟，让用户看到进度
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    
+
     // 更新 store
     workflowStore.updatePublishingState({
       isPublishing: false,
       platformProgress: publishingStatus.value.reduce((acc, s) => {
-        acc[s.platform] = s
-        return acc
-      }, {})
-    })
-    
+        acc[s.platform] = s;
+        return acc;
+      }, {}),
+    });
+
     // 更新管道计数
-    const successfulCount = publishingStatus.value.filter(s => s.status === 'success').length
-    workflowStore.pipelineCounts.published += successfulCount
-    
+    const successfulCount = publishingStatus.value.filter(
+      (s) => s.status === "success",
+    ).length;
+    workflowStore.pipelineCounts.published += successfulCount;
+
     // 广播数据变更事件 - Requirements 2.1, 2.2
     workflowStore.notifyPublishingComplete({
       contentId: form.value.contentId,
       platforms: form.value.platforms,
       successCount: successfulCount,
-      results: publishingStatus.value
-    })
-    
+      results: publishingStatus.value,
+    });
+
     // 添加到历史记录
-    addToHistory()
-    
+    addToHistory();
+
     // 显示结果消息 - 需求 8.4
     if (successfulCount === publishingStatus.value.length) {
-      ElMessage.success('全部发布成功')
+      ElMessage.success("全部发布成功");
     } else if (successfulCount > 0) {
-      ElMessage.warning(`${successfulCount}/${publishingStatus.value.length} 个平台发布成功`)
+      ElMessage.warning(
+        `${successfulCount}/${publishingStatus.value.length} 个平台发布成功`,
+      );
     } else {
-      ElMessage.error('发布失败')
+      ElMessage.error("发布失败");
     }
-    
-    emit('publish-complete', {
+
+    emit("publish-complete", {
       contentId: form.value.contentId,
-      results: publishingStatus.value
-    })
-    
+      results: publishingStatus.value,
+    });
   } catch (error) {
-    console.error('发布失败:', error)
-    ElMessage.error('发布失败: ' + (error.message || '未知错误'))
+    console.error("发布失败:", error);
+    ElMessage.error("发布失败: " + (error.message || "未知错误"));
   } finally {
-    isPublishing.value = false
-    workflowStore.updatePublishingState({ isPublishing: false })
+    isPublishing.value = false;
+    workflowStore.updatePublishingState({ isPublishing: false });
   }
-}
+};
 
 /**
  * 重试发布单个平台
  */
 const handleRetry = async (platform) => {
-  const statusItem = publishingStatus.value.find(s => s.platform === platform)
-  if (!statusItem) return
-  
-  statusItem.status = 'pending'
-  statusItem.progress = 0
-  statusItem.error = null
-  
+  const statusItem = publishingStatus.value.find(
+    (s) => s.platform === platform,
+  );
+  if (!statusItem) return;
+
+  statusItem.status = "pending";
+  statusItem.progress = 0;
+  statusItem.error = null;
+
   try {
     const progressInterval = setInterval(() => {
       if (statusItem.progress < 90) {
-        statusItem.progress += 10
+        statusItem.progress += 10;
       }
-    }, 100)
-    
+    }, 100);
+
     await api.publishing.publish({
       content_id: form.value.contentId,
-      platform: platform
-    })
-    
-    clearInterval(progressInterval)
-    statusItem.progress = 100
-    statusItem.status = 'success'
-    statusItem.url = `https://example.com/${platform}`
-    
-    ElMessage.success(`${getPlatformName(platform)} 发布成功`)
-    workflowStore.pipelineCounts.published++
-    
+      platform: platform,
+    });
+
+    clearInterval(progressInterval);
+    statusItem.progress = 100;
+    statusItem.status = "success";
+    statusItem.url = `https://example.com/${platform}`;
+
+    ElMessage.success(`${getPlatformName(platform)} 发布成功`);
+    workflowStore.pipelineCounts.published++;
   } catch (error) {
     // 模拟重试成功
-    const success = Math.random() > 0.2
+    const success = Math.random() > 0.2;
     if (success) {
-      statusItem.status = 'success'
-      statusItem.url = `https://example.com/${platform}`
-      ElMessage.success(`${getPlatformName(platform)} 发布成功`)
-      workflowStore.pipelineCounts.published++
+      statusItem.status = "success";
+      statusItem.url = `https://example.com/${platform}`;
+      ElMessage.success(`${getPlatformName(platform)} 发布成功`);
+      workflowStore.pipelineCounts.published++;
     } else {
-      statusItem.status = 'error'
-      statusItem.error = '重试失败'
-      ElMessage.error(`${getPlatformName(platform)} 重试失败`)
+      statusItem.status = "error";
+      statusItem.error = "重试失败";
+      ElMessage.error(`${getPlatformName(platform)} 重试失败`);
     }
   }
-}
+};
 
 /**
  * 添加到历史记录
  */
 const addToHistory = () => {
-  const selectedContent = availableContents.value.find(c => c.id === form.value.contentId)
+  const selectedContent = availableContents.value.find(
+    (c) => c.id === form.value.contentId,
+  );
   const historyItem = {
     id: Date.now(),
-    title: selectedContent?.title || '未命名内容',
-    platforms: publishingStatus.value.map(s => ({
+    title: selectedContent?.title || "未命名内容",
+    platforms: publishingStatus.value.map((s) => ({
       name: s.platform,
-      success: s.status === 'success'
+      success: s.status === "success",
     })),
-    time: '刚刚'
-  }
-  historyItems.value.unshift(historyItem)
-  historyCount.value++
-}
+    time: "刚刚",
+  };
+  historyItems.value.unshift(historyItem);
+  historyCount.value++;
+};
 
 /**
  * 加载历史记录 - 懒加载 - 需求 8.5
  */
 const loadHistory = async () => {
-  if (historyLoaded.value) return
-  
-  historyLoading.value = true
+  if (historyLoaded.value) return;
+
+  historyLoading.value = true;
   try {
     const response = await api.publishing.getList({
       page: 1,
-      size: 10
-    })
-    
-    const items = response?.items || response?.data?.items || response?.data || []
-    historyItems.value = items.map(item => ({
+      size: 10,
+    });
+
+    const items =
+      response?.items || response?.data?.items || response?.data || [];
+    historyItems.value = items.map((item) => ({
       id: item.id,
-      title: item.title || item.content?.substring(0, 30) || '未命名内容',
-      platforms: (item.platforms || []).map(p => ({
-        name: typeof p === 'string' ? p : p.name,
-        success: typeof p === 'string' ? true : p.success !== false
+      title: item.title || item.content?.substring(0, 30) || "未命名内容",
+      platforms: (item.platforms || []).map((p) => ({
+        name: typeof p === "string" ? p : p.name,
+        success: typeof p === "string" ? true : p.success !== false,
       })),
-      time: formatTime(item.created_at || item.createdAt || item.publishedAt)
-    }))
-    
-    historyCount.value = response?.total || response?.data?.total || items.length
-    historyLoaded.value = true
+      time: formatTime(item.created_at || item.createdAt || item.publishedAt),
+    }));
+
+    historyCount.value =
+      response?.total || response?.data?.total || items.length;
+    historyLoaded.value = true;
   } catch (error) {
-    console.error('加载历史记录失败:', error)
+    console.error("加载历史记录失败:", error);
     // 使用模拟数据
     historyItems.value = [
       {
         id: 1,
-        title: '人工智能发展趋势',
+        title: "人工智能发展趋势",
         platforms: [
-          { name: 'weibo', success: true },
-          { name: 'zhihu', success: true }
+          { name: "weibo", success: true },
+          { name: "zhihu", success: true },
         ],
-        time: '今天 16:00'
+        time: "今天 16:00",
       },
       {
         id: 2,
-        title: '科技产品评测',
+        title: "科技产品评测",
         platforms: [
-          { name: 'douyin', success: true },
-          { name: 'weibo', success: false }
+          { name: "douyin", success: true },
+          { name: "weibo", success: false },
         ],
-        time: '今天 12:30'
+        time: "今天 12:30",
       },
       {
         id: 3,
-        title: '新品发布推文',
-        platforms: [
-          { name: 'wechat', success: true }
-        ],
-        time: '昨天 18:00'
-      }
-    ]
-    historyCount.value = 8
-    historyLoaded.value = true
+        title: "新品发布推文",
+        platforms: [{ name: "wechat", success: true }],
+        time: "昨天 18:00",
+      },
+    ];
+    historyCount.value = 8;
+    historyLoaded.value = true;
   } finally {
-    historyLoading.value = false
+    historyLoading.value = false;
   }
-}
+};
 
 /**
  * 格式化时间
  */
 const formatTime = (dateStr) => {
-  if (!dateStr) return '未知时间'
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now - date
-  
-  if (diff < 60000) return '刚刚'
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`
-  if (diff < 172800000) return '昨天'
-  
-  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
-}
+  if (!dateStr) return "未知时间";
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diff = now - date;
+
+  if (diff < 60000) return "刚刚";
+  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
+  if (diff < 172800000) return "昨天";
+
+  return date.toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
+};
 
 /**
  * 查看全部历史 - 需求 4.4
  */
 const handleViewAllHistory = () => {
   router.push({
-    path: '/content-library',
-    query: { type: 'published' }
-  })
-}
+    path: "/content-library",
+    query: { type: "published" },
+  });
+};
 
 /**
  * 进入完整页面 - 需求 4.5, 2.3, 4.6
  */
 const handleGoToFullPage = () => {
   // 使用新的导航上下文系统 - Requirements 2.3, 4.6
-  workflowStore.prepareNavigateToFullPage('publishing', {
+  workflowStore.prepareNavigateToFullPage("publishing", {
     form: { ...form.value },
-    publishingStatus: publishingStatus.value
-  })
-  
+    publishingStatus: publishingStatus.value,
+  });
+
   router.push({
-    path: '/publishing',
-    query: { from: 'creation-center' }
-  })
-}
+    path: "/publishing",
+    query: { from: "creation-center" },
+  });
+};
 
 /**
  * 刷新内容列表
  */
 const refreshContents = () => {
-  loadAvailableContents()
-  ElMessage.success('内容列表已刷新')
-}
+  loadAvailableContents();
+  ElMessage.success("内容列表已刷新");
+};
 
 /**
  * 打开发布设置
  */
 const handleOpenSettings = () => {
   router.push({
-    path: '/settings',
-    query: { section: 'platforms' }
-  })
-}
+    path: "/settings",
+    query: { section: "platforms" },
+  });
+};
 
 /**
  * 显示帮助文档
  */
 const handleShowHelp = () => {
-  ElMessage.info('帮助文档功能开发中...')
-}
+  ElMessage.info("帮助文档功能开发中...");
+};
 
 // 监听历史记录展开状态，懒加载
 watch(historyExpanded, (newVal) => {
-  if (newVal.includes('history') && !historyLoaded.value) {
-    loadHistory()
+  if (newVal.includes("history") && !historyLoaded.value) {
+    loadHistory();
   }
-})
+});
 
 // 初始化
 onMounted(() => {
   // 加载可用内容
-  loadAvailableContents()
-  
+  loadAvailableContents();
+
   // 加载历史记录 - 需求 4.3: 显示最近5条发布记录
-  loadHistory()
-  
+  loadHistory();
+
   // 从 store 恢复状态
-  const savedState = workflowStore.publishingState
+  const savedState = workflowStore.publishingState;
   if (savedState.form) {
-    form.value = { ...form.value, ...savedState.form }
+    form.value = { ...form.value, ...savedState.form };
   }
-  
+
   // 初始化历史计数
-  historyCount.value = 8 // 默认值，实际从API获取
-  
+  historyCount.value = 8; // 默认值，实际从API获取
+
   // 注册主要操作回调 (需求 4.5)
-  workflowStore.registerPrimaryAction('publishing', handlePublish)
-})
+  workflowStore.registerPrimaryAction("publishing", handlePublish);
+});
 
 // 组件卸载时保存状态
 onUnmounted(() => {
   workflowStore.updatePublishingState({
-    form: { ...form.value }
-  })
-  
-  // 注销主要操作回调
-  workflowStore.unregisterPrimaryAction('publishing')
-})
-</script>
+    form: { ...form.value },
+  });
 
+  // 注销主要操作回调
+  workflowStore.unregisterPrimaryAction("publishing");
+});
+</script>
 
 <style lang="scss" scoped>
 .publishing-tab {
@@ -823,27 +866,34 @@ onUnmounted(() => {
   font-size: 15px;
   gap: 8px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4), 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow:
+    0 4px 15px rgba(102, 126, 234, 0.4),
+    0 0 0 3px rgba(102, 126, 234, 0.1);
   animation: advanced-glow 2.5s ease-in-out infinite;
   position: relative;
   overflow: hidden;
   min-height: 44px;
-  
+
   /* 闪光扫过效果 */
   &::before {
-    content: '';
+    content: "";
     position: absolute;
     top: 0;
     left: -100%;
     width: 100%;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.35),
+      transparent
+    );
     transition: left 0.6s ease;
   }
-  
+
   /* 边框光晕 */
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: -2px;
     border-radius: 30px;
@@ -853,25 +903,27 @@ onUnmounted(() => {
     z-index: -1;
     opacity: 0.6;
   }
-  
+
   &:hover {
     background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 50%, #ed64a6 100%);
     transform: translateY(-3px) scale(1.05);
-    box-shadow: 0 8px 30px rgba(102, 126, 234, 0.5), 0 0 0 4px rgba(102, 126, 234, 0.15);
-    
+    box-shadow:
+      0 8px 30px rgba(102, 126, 234, 0.5),
+      0 0 0 4px rgba(102, 126, 234, 0.15);
+
     &::before {
       left: 100%;
     }
-    
+
     &::after {
       opacity: 0.9;
     }
   }
-  
+
   &:active {
     transform: translateY(-1px) scale(1.02);
   }
-  
+
   .pro-badge {
     display: inline-flex;
     align-items: center;
@@ -886,13 +938,13 @@ onUnmounted(() => {
     backdrop-filter: blur(4px);
     border: 1px solid rgba(255, 255, 255, 0.2);
   }
-  
+
   .entry-arrow {
     font-size: 18px;
     margin-left: 6px;
     transition: transform 0.3s ease;
   }
-  
+
   &:hover .entry-arrow {
     transform: translateX(5px);
     animation: arrow-bounce 0.6s ease infinite;
@@ -901,25 +953,41 @@ onUnmounted(() => {
 
 /* 高级按钮呼吸发光动画 */
 @keyframes advanced-glow {
-  0%, 100% {
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4), 0 0 0 3px rgba(102, 126, 234, 0.1);
+  0%,
+  100% {
+    box-shadow:
+      0 4px 15px rgba(102, 126, 234, 0.4),
+      0 0 0 3px rgba(102, 126, 234, 0.1);
   }
   50% {
-    box-shadow: 0 6px 25px rgba(118, 75, 162, 0.5), 0 0 0 5px rgba(118, 75, 162, 0.15);
+    box-shadow:
+      0 6px 25px rgba(118, 75, 162, 0.5),
+      0 0 0 5px rgba(118, 75, 162, 0.15);
   }
 }
 
 /* 边框流动动画 */
 @keyframes border-flow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
 /* 箭头弹跳动画 */
 @keyframes arrow-bounce {
-  0%, 100% { transform: translateX(5px); }
-  50% { transform: translateX(8px); }
+  0%,
+  100% {
+    transform: translateX(5px);
+  }
+  50% {
+    transform: translateX(8px);
+  }
 }
 
 /* 最近发布记录区域 - 需求 4.3 */
@@ -983,12 +1051,12 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     flex-shrink: 0;
-    
+
     :deep(.el-checkbox-group) {
       display: flex;
       gap: 8px;
     }
-    
+
     :deep(.el-checkbox) {
       margin-right: 0;
     }
@@ -1003,7 +1071,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  
+
   .content-title {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1032,7 +1100,7 @@ onUnmounted(() => {
   border-radius: 6px;
   font-size: 13px;
   color: var(--el-color-success);
-  
+
   .el-icon {
     font-size: 16px;
   }
@@ -1207,8 +1275,12 @@ onUnmounted(() => {
 }
 
 @keyframes rotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .history-list {
@@ -1263,7 +1335,9 @@ onUnmounted(() => {
 /* 过渡动画 */
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
 }
 
 .fade-enter-from,
@@ -1287,18 +1361,27 @@ onUnmounted(() => {
 .dark {
   .full-page-btn.entry-button.advanced-entry {
     background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #ec4899 100%);
-    box-shadow: 0 4px 20px rgba(124, 58, 237, 0.5), 0 0 0 3px rgba(124, 58, 237, 0.2);
-    
+    box-shadow:
+      0 4px 20px rgba(124, 58, 237, 0.5),
+      0 0 0 3px rgba(124, 58, 237, 0.2);
+
     &::after {
       background: linear-gradient(135deg, #7c3aed, #a855f7, #ec4899, #7c3aed);
       opacity: 0.7;
     }
-    
+
     &:hover {
-      background: linear-gradient(135deg, #6d28d9 0%, #9333ea 50%, #db2777 100%);
-      box-shadow: 0 8px 35px rgba(124, 58, 237, 0.6), 0 0 0 5px rgba(124, 58, 237, 0.25);
+      background: linear-gradient(
+        135deg,
+        #6d28d9 0%,
+        #9333ea 50%,
+        #db2777 100%
+      );
+      box-shadow:
+        0 8px 35px rgba(124, 58, 237, 0.6),
+        0 0 0 5px rgba(124, 58, 237, 0.25);
     }
-    
+
     .pro-badge {
       background: rgba(255, 255, 255, 0.25);
       border-color: rgba(255, 255, 255, 0.3);
@@ -1354,7 +1437,7 @@ onUnmounted(() => {
 
   .compact-form .platform-checkboxes {
     flex-shrink: 0;
-    
+
     :deep(.el-checkbox-group) {
       flex-wrap: wrap;
     }
@@ -1393,6 +1476,5 @@ onUnmounted(() => {
     width: 100%;
     flex-wrap: wrap;
   }
-
 }
 </style>

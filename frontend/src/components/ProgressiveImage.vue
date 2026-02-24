@@ -50,7 +50,7 @@
 <script setup>
 /**
  * ProgressiveImage - 渐进式图片加载组件
- * 
+ *
  * 特性:
  * - 骨架屏占位
  * - 懒加载支持
@@ -59,91 +59,91 @@
  * - 渐进式加载动画
  */
 
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
-import { PictureFilled } from '@element-plus/icons-vue';
-import SkeletonLoader from './SkeletonLoader.vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { PictureFilled } from "@element-plus/icons-vue";
+import SkeletonLoader from "./SkeletonLoader.vue";
 
 const props = defineProps({
   // 图片源
   src: {
     type: String,
-    required: true
+    required: true,
   },
-  
+
   // 低质量占位图（可选）
   placeholder: {
     type: String,
-    default: ''
+    default: "",
   },
-  
+
   // 替代文本
   alt: {
     type: String,
-    default: ''
+    default: "",
   },
-  
+
   // 宽度
   width: {
     type: [String, Number],
-    default: '100%'
+    default: "100%",
   },
-  
+
   // 高度
   height: {
     type: [String, Number],
-    default: 'auto'
+    default: "auto",
   },
-  
+
   // 圆角
   borderRadius: {
     type: String,
-    default: '8px'
+    default: "8px",
   },
-  
+
   // 是否懒加载
   lazy: {
     type: Boolean,
-    default: true
+    default: true,
   },
-  
+
   // 懒加载阈值（像素）
   threshold: {
     type: Number,
-    default: 100
+    default: 100,
   },
-  
+
   // 是否可重试
   retryable: {
     type: Boolean,
-    default: true
+    default: true,
   },
-  
+
   // 最大重试次数
   maxRetries: {
     type: Number,
-    default: 3
+    default: 3,
   },
-  
+
   // 是否显示加载进度
   showProgress: {
     type: Boolean,
-    default: false
+    default: false,
   },
-  
+
   // 错误提示文本
   errorText: {
     type: String,
-    default: '图片加载失败'
+    default: "图片加载失败",
   },
-  
+
   // 自定义图片类名
   imageClass: {
     type: String,
-    default: ''
-  }
+    default: "",
+  },
 });
 
-const emit = defineEmits(['load', 'error', 'retry']);
+const emit = defineEmits(["load", "error", "retry"]);
 
 // 状态
 const isLoaded = ref(false);
@@ -163,9 +163,9 @@ const currentSrc = computed(() => {
 
 // 图片样式
 const imageStyle = computed(() => ({
-  width: typeof props.width === 'number' ? `${props.width}px` : props.width,
-  height: typeof props.height === 'number' ? `${props.height}px` : props.height,
-  borderRadius: props.borderRadius
+  width: typeof props.width === "number" ? `${props.width}px` : props.width,
+  height: typeof props.height === "number" ? `${props.height}px` : props.height,
+  borderRadius: props.borderRadius,
 }));
 
 /**
@@ -173,7 +173,7 @@ const imageStyle = computed(() => ({
  */
 const loadImage = () => {
   if (!props.src) return;
-  
+
   // 模拟加载进度
   if (props.showProgress) {
     const progressInterval = setInterval(() => {
@@ -181,23 +181,23 @@ const loadImage = () => {
         loadProgress.value += 10;
       }
     }, 100);
-    
+
     // 清理定时器
     const cleanup = () => clearInterval(progressInterval);
     setTimeout(cleanup, 1000);
   }
-  
+
   // 创建新图片对象预加载
   const img = new Image();
   img.src = props.src;
-  
+
   img.onload = () => {
     isLoaded.value = true;
     hasError.value = false;
     loadProgress.value = 100;
-    emit('load', img);
+    emit("load", img);
   };
-  
+
   img.onerror = () => {
     handleError();
   };
@@ -210,7 +210,7 @@ const handleLoad = () => {
   isLoaded.value = true;
   hasError.value = false;
   loadProgress.value = 100;
-  emit('load', imageRef.value);
+  emit("load", imageRef.value);
 };
 
 /**
@@ -219,13 +219,16 @@ const handleLoad = () => {
 const handleError = () => {
   if (retryCount.value < props.maxRetries) {
     // 自动重试
-    setTimeout(() => {
-      retry();
-    }, 1000 * (retryCount.value + 1)); // 指数退避
+    setTimeout(
+      () => {
+        retry();
+      },
+      1000 * (retryCount.value + 1),
+    ); // 指数退避
   } else {
     hasError.value = true;
     isLoaded.value = false;
-    emit('error', new Error('Image load failed'));
+    emit("error", new Error("Image load failed"));
   }
 };
 
@@ -237,7 +240,7 @@ const retry = () => {
   hasError.value = false;
   isLoaded.value = false;
   loadProgress.value = 0;
-  emit('retry', retryCount.value);
+  emit("retry", retryCount.value);
   loadImage();
 };
 
@@ -246,7 +249,7 @@ const retry = () => {
  */
 const setupLazyLoad = () => {
   if (!props.lazy || !imageRef.value) return;
-  
+
   observer.value = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
@@ -257,26 +260,29 @@ const setupLazyLoad = () => {
       });
     },
     {
-      rootMargin: `${props.threshold}px`
-    }
+      rootMargin: `${props.threshold}px`,
+    },
   );
-  
+
   observer.value.observe(imageRef.value);
 };
 
 // 监听src变化
-watch(() => props.src, () => {
-  isLoaded.value = false;
-  hasError.value = false;
-  retryCount.value = 0;
-  loadProgress.value = 0;
-  
-  if (props.lazy) {
-    setupLazyLoad();
-  } else {
-    loadImage();
-  }
-});
+watch(
+  () => props.src,
+  () => {
+    isLoaded.value = false;
+    hasError.value = false;
+    retryCount.value = 0;
+    loadProgress.value = 0;
+
+    if (props.lazy) {
+      setupLazyLoad();
+    } else {
+      loadImage();
+    }
+  },
+);
 
 // 生命周期
 onMounted(() => {

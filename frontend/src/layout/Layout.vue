@@ -213,7 +213,10 @@ onUnmounted(() => {
   flex: 1;
   padding: 6px 0; /* 减少上下 padding，优化内容区域间距 */
   /* 使用统一的页面背景色，与 page-background.css 保持一致 */
-  background: var(--page-bg-light-gradient, linear-gradient(135deg, #faf9f7 0%, #f5f3f0 100%));
+  background: var(
+    --page-bg-light-gradient,
+    linear-gradient(135deg, #faf9f7 0%, #f5f3f0 100%)
+  );
   background-color: var(--page-bg-light, #faf9f7);
   overflow-y: auto;
   overflow-x: hidden;
@@ -313,7 +316,10 @@ onUnmounted(() => {
 
   .app-main {
     /* 深色主题使用统一的页面背景色 */
-    background: var(--page-bg-dark-gradient, linear-gradient(135deg, #0f172a 0%, #1e293b 100%));
+    background: var(
+      --page-bg-dark-gradient,
+      linear-gradient(135deg, #0f172a 0%, #1e293b 100%)
+    );
     background-color: var(--page-bg-dark, #0f172a);
     color: var(--theme-text-primary);
   }

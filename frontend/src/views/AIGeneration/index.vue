@@ -272,19 +272,34 @@
 
     <!-- 右侧浮动工具栏 - Requirements 9.1, 9.2, 9.3: 精简为3个核心按钮 -->
     <div class="floating-toolbar">
-      <el-tooltip content="模板库" placement="left" popper-class="floating-toolbar-tooltip">
+      <el-tooltip
+        content="模板库"
+        placement="left"
+        popper-class="floating-toolbar-tooltip"
+      >
         <div class="toolbar-button" @click="openTemplateLibrary">
           <el-icon><Collection /></el-icon>
         </div>
       </el-tooltip>
 
-      <el-tooltip content="快速生成" placement="left" popper-class="floating-toolbar-tooltip">
-        <div class="toolbar-button toolbar-button--primary" @click="generateContent">
+      <el-tooltip
+        content="快速生成"
+        placement="left"
+        popper-class="floating-toolbar-tooltip"
+      >
+        <div
+          class="toolbar-button toolbar-button--primary"
+          @click="generateContent"
+        >
           <el-icon><MagicStick /></el-icon>
         </div>
       </el-tooltip>
 
-      <el-tooltip content="帮助文档" placement="left" popper-class="floating-toolbar-tooltip">
+      <el-tooltip
+        content="帮助文档"
+        placement="left"
+        popper-class="floating-toolbar-tooltip"
+      >
         <div class="toolbar-button" @click="showHelp">
           <el-icon><QuestionFilled /></el-icon>
         </div>
@@ -359,7 +374,9 @@ const route = useRoute();
 let unsubscribeGenerationUpdate = null;
 
 // 是否从创作中心跳转过来 - Requirements 2.3, 4.6
-const fromCreationCenter = computed(() => route.query.from === 'creation-center');
+const fromCreationCenter = computed(
+  () => route.query.from === "creation-center",
+);
 
 // 对话框状态
 const contentDialogVisible = ref(false);
@@ -664,36 +681,36 @@ const getPlatformLabel = (value) => {
 onMounted(() => {
   refreshHistory();
   refreshDataSources();
-  
+
   // Requirements 2.1, 2.2: 订阅数据变更事件，实现与创作中心的数据同步
   unsubscribeGenerationUpdate = workflowStore.subscribeToDataChange(
     DATA_CHANGE_EVENTS.GENERATION_COMPLETE,
     (event) => {
       // 当创作中心完成生成时，刷新独立页面的数据
-      console.log('收到生成完成事件:', event);
+      console.log("收到生成完成事件:", event);
       refreshHistory();
-    }
+    },
   );
-  
+
   // Requirements 2.3, 4.6: 应用从创作中心传递的导航上下文
   if (fromCreationCenter.value && workflowStore.hasNavigationContext()) {
-    workflowStore.applyNavigationContext('ai-generation');
-    
+    workflowStore.applyNavigationContext("ai-generation");
+
     // 获取传递的上下文数据
     const navContext = workflowStore.getNavigationContext();
     if (navContext.context?.form) {
       // 应用表单数据
       Object.assign(generateForm.value, navContext.context.form);
     }
-    
+
     // 显示来源提示
-    ElMessage.info('已从创作中心继承工作上下文');
+    ElMessage.info("已从创作中心继承工作上下文");
   }
 });
 
 onBeforeUnmount(() => {
   // 清理工作已在composable中处理
-  
+
   // 取消事件订阅
   if (unsubscribeGenerationUpdate) {
     unsubscribeGenerationUpdate();
@@ -940,11 +957,11 @@ onBeforeUnmount(() => {
     transform: none;
     flex-direction: row;
   }
-  
+
   .toolbar-button:hover {
     transform: translateY(-4px);
   }
-  
+
   .toolbar-button--primary:hover {
     transform: translateY(-4px) scale(1.05);
   }

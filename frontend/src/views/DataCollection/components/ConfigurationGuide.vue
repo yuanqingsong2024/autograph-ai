@@ -19,17 +19,21 @@
 
       <!-- 服务状态列表 -->
       <div class="service-list">
-        <div 
-          class="service-item" 
-          v-for="service in displayServices" 
+        <div
+          v-for="service in displayServices"
           :key="service.name"
+          class="service-item"
           :class="{ 'service-configured': service.configured }"
         >
-          <div 
-            class="service-icon" 
-            :style="{ 
-              backgroundColor: service.configured ? service.color + '20' : 'var(--el-fill-color-light)', 
-              color: service.configured ? service.color : 'var(--el-text-color-secondary)' 
+          <div
+            class="service-icon"
+            :style="{
+              backgroundColor: service.configured
+                ? service.color + '20'
+                : 'var(--el-fill-color-light)',
+              color: service.configured
+                ? service.color
+                : 'var(--el-text-color-secondary)',
             }"
           >
             <el-icon :size="20">
@@ -40,22 +44,27 @@
             <span class="service-name">{{ service.displayName }}</span>
             <span class="service-desc">{{ service.description }}</span>
           </div>
-          <el-tag 
-            :type="service.configured ? 'success' : 'info'" 
+          <el-tag
+            :type="service.configured ? 'success' : 'info'"
             size="small"
             effect="light"
           >
-            <el-icon v-if="service.configured" class="status-icon"><CircleCheckFilled /></el-icon>
+            <el-icon v-if="service.configured" class="status-icon"
+              ><CircleCheckFilled
+            /></el-icon>
             <el-icon v-else class="status-icon"><CircleCloseFilled /></el-icon>
-            {{ service.configured ? '已配置' : '未配置' }}
+            {{ service.configured ? "已配置" : "未配置" }}
           </el-tag>
         </div>
       </div>
 
       <!-- 配置统计 -->
-      <div class="config-summary" v-if="configuredCount > 0">
+      <div v-if="configuredCount > 0" class="config-summary">
         <el-icon><SuccessFilled /></el-icon>
-        <span>已配置 {{ configuredCount }} 个服务，还需配置 {{ unconfiguredCount }} 个服务</span>
+        <span
+          >已配置 {{ configuredCount }} 个服务，还需配置
+          {{ unconfiguredCount }} 个服务</span
+        >
       </div>
 
       <!-- 引导提示 -->
@@ -80,20 +89,20 @@
 <script setup>
 /**
  * ConfigurationGuide - 配置引导提示组件
- * 
+ *
  * 当所有采集服务均未配置时显示此引导提示，
  * 引导用户前往设置页面配置API密钥。
- * 
+ *
  * 需求: 1.4 - WHEN 用户未配置任何API密钥 THEN Data_Collection_System SHALL 显示配置引导提示并阻止采集操作
- * 
+ *
  * 功能:
  * - 显示各服务配置状态（已配置/未配置）
  * - 提供跳转到设置页面的快捷入口
  * - 支持从父组件传入服务状态数据
  */
 
-import { computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, watch } from "vue";
+import { useRouter } from "vue-router";
 import {
   WarningFilled,
   InfoFilled,
@@ -103,8 +112,8 @@ import {
   MagicStick,
   CircleCheckFilled,
   CircleCloseFilled,
-  SuccessFilled
-} from '@element-plus/icons-vue'
+  SuccessFilled,
+} from "@element-plus/icons-vue";
 
 /**
  * Props定义
@@ -113,66 +122,66 @@ const props = defineProps({
   /** 对话框可见性 */
   visible: {
     type: Boolean,
-    default: false
+    default: false,
   },
   /** 服务状态列表（从父组件传入） */
   serviceStatus: {
     type: Array,
-    default: () => []
-  }
-})
+    default: () => [],
+  },
+});
 
 /**
  * Emits定义
  */
 const emit = defineEmits({
-  'update:visible': (visible) => typeof visible === 'boolean',
-  'close': () => true,
-  'go-to-settings': () => true
-})
+  "update:visible": (visible) => typeof visible === "boolean",
+  close: () => true,
+  "go-to-settings": () => true,
+});
 
-const router = useRouter()
+const router = useRouter();
 
 // 对话框可见性
 const dialogVisible = computed({
   get: () => props.visible,
-  set: (val) => emit('update:visible', val)
-})
+  set: (val) => emit("update:visible", val),
+});
 
 // 默认服务列表配置
 const defaultServices = [
   {
-    name: 'juhe',
-    displayName: '聚合数据 API',
-    description: '快速稳定的热搜数据采集',
+    name: "juhe",
+    displayName: "聚合数据 API",
+    description: "快速稳定的热搜数据采集",
     icon: Connection,
-    color: '#1890ff',
-    configured: false
+    color: "#1890ff",
+    configured: false,
   },
   {
-    name: 'crawler',
-    displayName: '爬虫采集',
-    description: '免费的网页爬虫采集',
+    name: "crawler",
+    displayName: "爬虫采集",
+    description: "免费的网页爬虫采集",
     icon: Monitor,
-    color: '#fa8c16',
-    configured: false
+    color: "#fa8c16",
+    configured: false,
   },
   {
-    name: 'jina_reader',
-    displayName: 'Jina Reader',
-    description: 'AI智能内容提取',
+    name: "jina_reader",
+    displayName: "Jina Reader",
+    description: "AI智能内容提取",
     icon: MagicStick,
-    color: '#52c41a',
-    configured: false
-  }
-]
+    color: "#52c41a",
+    configured: false,
+  },
+];
 
 // 图标映射
 const iconMap = {
-  'Connection': Connection,
-  'Monitor': Monitor,
-  'MagicStick': MagicStick
-}
+  Connection: Connection,
+  Monitor: Monitor,
+  MagicStick: MagicStick,
+};
 
 /**
  * 合并服务状态和默认配置
@@ -181,53 +190,55 @@ const iconMap = {
 const displayServices = computed(() => {
   if (props.serviceStatus && props.serviceStatus.length > 0) {
     // 使用传入的服务状态，合并图标配置
-    return props.serviceStatus.map(service => {
-      const defaultService = defaultServices.find(s => s.name === service.name)
+    return props.serviceStatus.map((service) => {
+      const defaultService = defaultServices.find(
+        (s) => s.name === service.name,
+      );
       return {
         ...service,
         icon: defaultService?.icon || Connection,
-        color: service.color || defaultService?.color || '#1890ff'
-      }
-    })
+        color: service.color || defaultService?.color || "#1890ff",
+      };
+    });
   }
-  return defaultServices
-})
+  return defaultServices;
+});
 
 /**
  * 已配置服务数量
  */
 const configuredCount = computed(() => {
-  return displayServices.value.filter(s => s.configured).length
-})
+  return displayServices.value.filter((s) => s.configured).length;
+});
 
 /**
  * 未配置服务数量
  */
 const unconfiguredCount = computed(() => {
-  return displayServices.value.filter(s => !s.configured).length
-})
+  return displayServices.value.filter((s) => !s.configured).length;
+});
 
 /**
  * 前往设置页面
  */
 const goToSettings = () => {
-  dialogVisible.value = false
-  emit('go-to-settings')
-  router.push('/settings?tab=api-config')
-}
+  dialogVisible.value = false;
+  emit("go-to-settings");
+  router.push("/settings?tab=api-config");
+};
 
 /**
  * 处理关闭
  */
 const handleClose = () => {
-  emit('close')
-  dialogVisible.value = false
-}
+  emit("close");
+  dialogVisible.value = false;
+};
 
 // 暴露方法给父组件
 defineExpose({
-  goToSettings
-})
+  goToSettings,
+});
 </script>
 
 <style scoped>

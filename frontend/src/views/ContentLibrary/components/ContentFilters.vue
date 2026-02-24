@@ -67,66 +67,66 @@
 /**
  * ContentFilters - 内容筛选器组件
  * 支持类型、平台、日期范围和搜索筛选
- * 
+ *
  * @component
  */
-import { ref, watch } from 'vue'
-import { Search, RefreshRight } from '@element-plus/icons-vue'
-import { useDebounceFn } from '@vueuse/core'
+import { ref, watch } from "vue";
+import { Search, RefreshRight } from "@element-plus/icons-vue";
+import { useDebounceFn } from "@vueuse/core";
 
 const props = defineProps({
   filters: {
     type: Object,
     default: () => ({
-      type: 'all',
-      platform: '',
+      type: "all",
+      platform: "",
       dateRange: null,
-      search: ''
-    })
-  }
-})
+      search: "",
+    }),
+  },
+});
 
-const emit = defineEmits(['update:filters', 'filter-change'])
+const emit = defineEmits(["update:filters", "filter-change"]);
 
 // 本地筛选状态
-const localFilters = ref({ ...props.filters })
+const localFilters = ref({ ...props.filters });
 
 // 监听外部筛选变化
 watch(
   () => props.filters,
   (newFilters) => {
-    localFilters.value = { ...newFilters }
+    localFilters.value = { ...newFilters };
   },
-  { deep: true }
-)
+  { deep: true },
+);
 
 /**
  * 处理筛选变化
  */
 const handleFilterChange = () => {
-  emit('update:filters', { ...localFilters.value })
-  emit('filter-change', { ...localFilters.value })
-}
+  emit("update:filters", { ...localFilters.value });
+  emit("filter-change", { ...localFilters.value });
+};
 
 /**
  * 处理搜索输入（防抖）
  */
 const handleSearchInput = useDebounceFn(() => {
-  handleFilterChange()
-}, 300)
+  handleFilterChange();
+}, 300);
 
 /**
  * 重置筛选
  */
 const handleReset = () => {
   localFilters.value = {
-    type: 'all',
-    platform: '',
+    type: "all",
+    platform: "",
     dateRange: null,
-    search: ''
-  }
-  handleFilterChange()
-}
+    search: "",
+  };
+  handleFilterChange();
+};
 </script>
 
 <style lang="scss" scoped>

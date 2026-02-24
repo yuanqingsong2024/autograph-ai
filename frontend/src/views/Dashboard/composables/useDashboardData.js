@@ -104,12 +104,9 @@ export function useDashboardData() {
           type: type || "info",
           duration: duration,
         });
-      } else {
-        console.log(`[${type.toUpperCase()}] ${message}`);
       }
     } catch (error) {
       console.warn("显示消息失败:", error);
-      console.log(`[${type.toUpperCase()}] ${message}`);
     }
   };
 
@@ -152,17 +149,6 @@ export function useDashboardData() {
           // 安全地更新统计数据
           safeUpdateStats(stats, realStats);
           stats.pendingPublish = Math.floor(Math.random() * 10);
-
-          console.log("统计数据加载完成:", stats);
-
-          // 检查是否使用了模拟数据，但不显示消息避免ElMessage错误
-          if (
-            stats.totalCollectedData > 500 &&
-            stats.totalGeneratedContent > 200
-          ) {
-            console.log("当前显示演示数据，实际使用时将显示真实统计");
-          }
-
           return; // 成功获取数据，直接返回
         }
       } catch (apiError) {
@@ -174,7 +160,6 @@ export function useDashboardData() {
         const fallbackStats = DashboardStatsService.getFallbackStats();
         safeUpdateStats(stats, fallbackStats);
         stats.pendingPublish = Math.floor(Math.random() * 10);
-        console.log("使用降级统计数据:", stats);
       } catch (fallbackError) {
         console.error("使用降级数据失败:", fallbackError);
 
@@ -189,7 +174,6 @@ export function useDashboardData() {
           stats.contentGrowth = 8;
           stats.publishGrowth = 12;
           stats.pendingPublish = 5;
-          console.log("使用手动设置的基本数据:", stats);
         } catch (manualError) {
           console.error("手动设置数据也失败:", manualError);
         }

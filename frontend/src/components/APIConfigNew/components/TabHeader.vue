@@ -6,10 +6,10 @@
         <div class="tab-label">
           <span class="tab-icon">📊</span>
           <span class="tab-text">API服务</span>
-          <el-badge 
-            :value="`${configuredCount}/${totalCount}`" 
+          <el-badge
+            :value="`${configuredCount}/${totalCount}`"
             class="tab-badge"
-            :type="configuredCount === totalCount ? 'success' : 'info'" 
+            :type="configuredCount === totalCount ? 'success' : 'info'"
           />
         </div>
       </template>
@@ -22,10 +22,10 @@
         <div class="tab-label">
           <span class="tab-icon">🕷️</span>
           <span class="tab-text">免费爬虫</span>
-          <el-badge 
-            :value="`${enabledCount}/${crawlerCount}`" 
+          <el-badge
+            :value="`${enabledCount}/${crawlerCount}`"
             class="tab-badge"
-            :type="enabledCount === crawlerCount ? 'success' : 'info'" 
+            :type="enabledCount === crawlerCount ? 'success' : 'info'"
           />
         </div>
       </template>
@@ -46,22 +46,22 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed } from "vue";
 
 const props = defineProps({
-  modelValue: { type: String, default: 'services' },
+  modelValue: { type: String, default: "services" },
   configuredCount: { type: Number, default: 0 },
   totalCount: { type: Number, default: 0 },
   enabledCount: { type: Number, default: 0 },
-  crawlerCount: { type: Number, default: 0 }
-})
+  crawlerCount: { type: Number, default: 0 },
+});
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(["update:modelValue"]);
 
 const activeTab = computed({
   get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
+  set: (val) => emit("update:modelValue", val),
+});
 </script>
 
 <style scoped>
@@ -209,7 +209,11 @@ html.dark .config-tabs :deep(.el-tabs__item),
 html.dark .config-tabs :deep(.el-tabs__item:hover),
 .dark .config-tabs :deep(.el-tabs__item:hover),
 [data-theme="dark"] .config-tabs :deep(.el-tabs__item:hover) {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.1) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(102, 126, 234, 0.15) 0%,
+    rgba(118, 75, 162, 0.1) 100%
+  );
   color: #a5b4fc;
 }
 

@@ -12,9 +12,14 @@ from fastapi import APIRouter, Query, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional, Any
 
-from ..services.trending_service import get_trending_service, TrendingService
-from ..services.collectors.rsshub_adapter import RSSHubAdapter
-from ..services.background_scheduler import get_scheduler
+try:
+    from backend.services.trending_service import get_trending_service, TrendingService
+    from backend.services.collectors.rsshub_adapter import RSSHubAdapter
+    from backend.services.background_scheduler import get_scheduler
+except ImportError:
+    from services.trending_service import get_trending_service, TrendingService
+    from services.collectors.rsshub_adapter import RSSHubAdapter
+    from services.background_scheduler import get_scheduler
 
 logger = logging.getLogger(__name__)
 

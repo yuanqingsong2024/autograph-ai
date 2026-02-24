@@ -254,29 +254,35 @@ const api = {
     getPlatforms: () => service.get("/api/data-collection/platforms/list"),
 
     // 获取采集服务状态
-    getServicesStatus: () => service.get("/api/data-collection/services/status"),
+    getServicesStatus: () =>
+      service.get("/api/data-collection/services/status"),
 
     // 成本预估
-    estimateCost: (params) => service.post("/api/data-collection/cost-estimate", params),
+    estimateCost: (params) =>
+      service.post("/api/data-collection/cost-estimate", params),
 
     // 获取用户采集偏好
     getPreferences: () => service.get("/api/data-collection/preferences"),
 
     // 保存用户采集偏好
-    savePreferences: (params) => service.post("/api/data-collection/preferences", params),
+    savePreferences: (params) =>
+      service.post("/api/data-collection/preferences", params),
 
     // 保留采集结果 - 需求 5.3, 5.4
-    retain: (params) => service.post("/api/data-collection/retain", {
-      session_id: params.sessionId || params.session_id,
-      item_ids: params.itemIds || params.item_ids || null,
-      retain_all: params.retainAll || params.retain_all || false,
-    }),
+    retain: (params) =>
+      service.post("/api/data-collection/retain", {
+        session_id: params.sessionId || params.session_id,
+        item_ids: params.itemIds || params.item_ids || null,
+        retain_all: params.retainAll || params.retain_all || false,
+      }),
 
     // 丢弃临时结果 - 需求 5.5
-    discardTemp: (sessionId) => service.delete(`/api/data-collection/temp/${sessionId}`),
+    discardTemp: (sessionId) =>
+      service.delete(`/api/data-collection/temp/${sessionId}`),
 
     // 获取临时结果列表
-    getTempResults: (sessionId) => service.get(`/api/data-collection/temp/${sessionId}`),
+    getTempResults: (sessionId) =>
+      service.get(`/api/data-collection/temp/${sessionId}`),
   },
 
   // 通知消息相关
@@ -472,7 +478,7 @@ const api = {
     healthCheck: () => service.get("/api/ai/health"),
   },
 
-  // 用户相关（如果需要）
+  // 用户相关
   user: {
     // 登录
     login: (params) => service.post("/api/auth/login", params),
@@ -492,6 +498,43 @@ const api = {
 
     // 验证token
     verifyToken: () => service.get("/api/auth/verify-token"),
+
+    // ===== 用户资料 API (对应 user_profile.py) =====
+
+    // 获取用户完整资料
+    getProfile: () => service.get("/api/user/profile"),
+
+    // 更新用户资料
+    updateProfile: (params) => service.put("/api/user/profile", params),
+
+    // 获取用户统计数据
+    getStatistics: () => service.get("/api/user/statistics"),
+
+    // 获取用户活动记录
+    getActivities: (params) => service.get("/api/user/activities", { params }),
+
+    // 获取用户偏好设置
+    getPreferences: () => service.get("/api/user/preferences"),
+
+    // 更新用户偏好设置
+    updatePreferences: (params) => service.put("/api/user/preferences", params),
+
+    // 上传头像
+    uploadAvatar: (file, onProgress) => {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      return service.post("/api/user/avatar", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+        onUploadProgress: (progressEvent) => {
+          if (onProgress && progressEvent.total) {
+            const progress = Math.round(
+              (progressEvent.loaded * 100) / progressEvent.total,
+            );
+            onProgress(progress);
+          }
+        },
+      });
+    },
   },
 
   // 批量操作相关
@@ -590,7 +633,8 @@ const api = {
     getPlatforms: () => service.get("/api/trending/platforms"),
 
     // 强制刷新
-    refresh: (platform) => service.post("/api/trending/refresh", null, { params: { platform } }),
+    refresh: (platform) =>
+      service.post("/api/trending/refresh", null, { params: { platform } }),
   },
 
   // 模板系统相关

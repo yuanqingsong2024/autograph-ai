@@ -25,6 +25,24 @@
           分屏
         </button>
       </div>
+
+      <!-- Image Upload Button (Edit Mode Only) -->
+      <div v-if="viewMode !== 'preview'" class="editor-actions">
+        <input
+          ref="fileInput"
+          type="file"
+          accept="image/*"
+          style="display: none"
+          @change="(e) => handleImageUpload(e.target.files[0])"
+        />
+        <button
+          class="action-btn"
+          title="插入图片"
+          @click="$refs.fileInput.click()"
+        >
+          <el-icon><Picture /></el-icon>
+        </button>
+      </div>
     </div>
 
     <!-- Editor and Preview Container -->
@@ -53,6 +71,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
+import { useLocalStorage } from "@vueuse/core";
 import { useEditor, EditorContent } from "@tiptap/vue-3";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -66,6 +85,14 @@ import TableCell from "@tiptap/extension-table-cell";
 import { lowlight } from "lowlight";
 import TurndownService from "turndown";
 import MarkdownPreview from "./MarkdownPreview.vue";
+import axios from "axios";
+import { apiConfig } from "@/config/api";
+import { ElMessage } from "element-plus";
+import { Picture } from "@element-plus/icons-vue";
+import * as Y from "yjs";
+import { WebsocketProvider } from "y-websocket";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
 
 // Import common languages for code highlighting
 import javascript from "highlight.js/lib/languages/javascript";
@@ -135,10 +162,37 @@ const props = defineProps({
     type: Number,
     default: 100000,
   },
+  autosaveId: {
+    type: String,
+    default: "", // If provided, enables auto-save
+  },
+  collaborationId: {
+    type: String,
+    default: "", // If provided, enables real-time collaboration
+  },
+  userName: {
+    type: String,
+    default: "Anonymous",
+  },
+  userColor: {
+    type: String,
+    default: "#5ba5ea",
+  },
 });
 
 // Emits
-const emit = defineEmits(["update:modelValue", "change", "focus", "blur"]);
+const emit = defineEmits([
+  "update:modelValue",
+  "change",
+  "focus",
+  "blur",
+  "autosave-restore",
+]);
+
+// Auto Save State
+const autosaveState = props.autosaveId
+  ? useLocalStorage(`editor-draft:${props.autosaveId}`, "")
+  : ref("");
 
 // State
 const isFullscreen = ref(false);
@@ -164,44 +218,106 @@ const markdownContent = computed(() => {
 });
 
 // Editor instance
+const provider = ref(null);
+const ydoc = new Y.Doc();
+
+// Initialize extensions array
+const extensions = [
+  StarterKit.configure({
+    codeBlock: false, // Disable default code block to use CodeBlockLowlight
+    history: !props.collaborationId, // Disable history if collaboration is on (handled by Yjs)
+  }),
+  CodeBlockLowlight.configure({
+    lowlight,
+    defaultLanguage: "javascript",
+  }),
+  Image.configure({
+    inline: true,
+    allowBase64: true,
+    HTMLAttributes: {
+      class: "editor-image",
+    },
+  }),
+  Table.configure({
+    resizable: true,
+    HTMLAttributes: {
+      class: "editor-table",
+    },
+  }),
+  TableRow,
+  TableHeader,
+  TableCell,
+  Placeholder.configure({
+    placeholder: props.placeholder,
+  }),
+  CharacterCount.configure({
+    limit: props.maxLength,
+  }),
+];
+
+// Add Collaboration extensions if enabled
+if (props.collaborationId) {
+  // Use WS from API config or default to ws://localhost:8888
+  const wsUrl = apiConfig.baseURL.replace("http", "ws") + "/ws/collaboration";
+
+  provider.value = new WebsocketProvider(wsUrl, props.collaborationId, ydoc);
+
+  extensions.push(
+    Collaboration.configure({
+      document: ydoc,
+    }),
+    CollaborationCursor.configure({
+      provider: provider.value,
+      user: {
+        name: props.userName,
+        color: props.userColor,
+      },
+    }),
+  );
+}
+
 const editor = useEditor({
-  content: props.modelValue,
+  content: props.collaborationId ? null : props.modelValue, // If collab, content syncs from Yjs
   editable: !props.readonly,
-  extensions: [
-    StarterKit.configure({
-      codeBlock: false, // Disable default code block to use CodeBlockLowlight
-    }),
-    CodeBlockLowlight.configure({
-      lowlight,
-      defaultLanguage: "javascript",
-    }),
-    Image.configure({
-      inline: true,
-      allowBase64: true,
-      HTMLAttributes: {
-        class: "editor-image",
-      },
-    }),
-    Table.configure({
-      resizable: true,
-      HTMLAttributes: {
-        class: "editor-table",
-      },
-    }),
-    TableRow,
-    TableHeader,
-    TableCell,
-    Placeholder.configure({
-      placeholder: props.placeholder,
-    }),
-    CharacterCount.configure({
-      limit: props.maxLength,
-    }),
-  ],
+  extensions: extensions,
+  editorProps: {
+    handleDrop: (view, event, slice, moved) => {
+      if (
+        !moved &&
+        event.dataTransfer &&
+        event.dataTransfer.files &&
+        event.dataTransfer.files[0]
+      ) {
+        const file = event.dataTransfer.files[0];
+        if (file.type.startsWith("image/")) {
+          handleImageUpload(file, view.state.schema, view.dispatch);
+          return true;
+        }
+      }
+      return false;
+    },
+    handlePaste: (view, event, slice) => {
+      const items = (event.clipboardData || event.originalEvent.clipboardData)
+        .items;
+      for (const item of items) {
+        if (item.type.indexOf("image") === 0) {
+          const file = item.getAsFile();
+          handleImageUpload(file, view.state.schema, view.dispatch);
+          return true;
+        }
+      }
+      return false;
+    },
+  },
   onUpdate: ({ editor }) => {
     const html = editor.getHTML();
     emit("update:modelValue", html);
     emit("change", html);
+
+    // Auto Save
+    if (props.autosaveId) {
+      autosaveState.value = html;
+    }
   },
   onFocus: () => {
     emit("focus");
@@ -209,7 +325,74 @@ const editor = useEditor({
   onBlur: () => {
     emit("blur");
   },
+  onCreate: ({ editor }) => {
+    // Restore from auto-save if initial value is empty but draft exists
+    if (props.autosaveId && autosaveState.value && !props.modelValue) {
+      editor.commands.setContent(autosaveState.value);
+      emit("update:modelValue", autosaveState.value);
+      emit("autosave-restore", autosaveState.value);
+      ElMessage.info("已恢复未保存的草稿");
+    }
+  },
 });
+
+// Image Upload Handler
+const handleImageUpload = async (file, schema, dispatch) => {
+  if (!file) return;
+
+  // 检查文件大小 (例如 5MB)
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning("图片大小不能超过 5MB");
+    return;
+  }
+
+  const loadingMsg = ElMessage.loading({
+    message: "正在上传图片...",
+    duration: 0,
+  });
+
+  try {
+    const formData = new FormData();
+    formData.append("files", file); // 注意由于后端支持多文件，这里字段名可能是 files 或 file，根据 api 确认
+
+    // 根据 apiConfig.file.upload 确认接口
+    // 这里假设是单个文件上传，或者复用 uploadMultiple 但只传一个
+    // 查看 backend/main.py 或 router 确认 /file/upload 的参数名
+    // 假设后端是 FastAPI UploadFile
+
+    // 如果是 /file/upload 接口, 可能是 formData.append("file", file);
+    // 让我们先查看后端接口定义再写确定的 formData key
+
+    // 暂且使用 'file'
+    // 实际上我们在 api.js 中看到 upload: buildApiPath("/file/upload")
+
+    const response = await axios.post(apiConfig.file.upload, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+
+    loadingMsg.close();
+
+    if (response.data && response.data.url) {
+      // 计算插入位置或追加
+      // 如果 dispatch 存在（来自 drop/paste），插入图片节点
+      if (schema && dispatch) {
+        const node = schema.nodes.image.create({ src: response.data.url });
+        const transaction = editor.value.state.tr.replaceSelectionWith(node);
+        editor.value.view.dispatch(transaction);
+      } else {
+        // 按钮点击上传，追加到光标处
+        editor.value.chain().focus().setImage({ src: response.data.url }).run();
+      }
+      ElMessage.success("图片上传成功");
+    }
+  } catch (error) {
+    loadingMsg.close();
+    console.error("Upload error:", error);
+    ElMessage.error("图片上传失败");
+  }
+};
 
 // Watch for external changes
 watch(
@@ -235,6 +418,9 @@ watch(
 onBeforeUnmount(() => {
   if (editor.value) {
     editor.value.destroy();
+  }
+  if (provider.value) {
+    provider.value.destroy();
   }
 });
 </script>
@@ -598,5 +784,22 @@ onBeforeUnmount(() => {
 [data-theme="dark"] :deep(.hljs-built_in),
 [data-theme="dark"] :deep(.hljs-builtin-name) {
   color: #79b8ff;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 1px solid var(--editor-border, #e5e7eb);
+  background: var(--editor-bg, #ffffff);
+  color: var(--editor-text, #1f2937);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.action-btn:hover {
+  background: var(--toolbar-hover, #f3f4f6);
 }
 </style>

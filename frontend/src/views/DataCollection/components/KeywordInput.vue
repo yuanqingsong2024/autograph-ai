@@ -1,6 +1,6 @@
 <template>
   <div class="keyword-input-wrapper">
-    <div 
+    <div
       class="keyword-tags-container"
       :class="{ 'is-focused': isFocused, 'has-tags': keywords.length > 0 }"
       @click="focusInput"
@@ -16,11 +16,13 @@
           :class="{ 'is-suggested': isSuggestedKeyword(keyword) }"
           @close="removeKeyword(index)"
         >
-          <el-icon v-if="isSuggestedKeyword(keyword)" class="tag-icon"><Star /></el-icon>
+          <el-icon v-if="isSuggestedKeyword(keyword)" class="tag-icon"
+            ><Star
+          /></el-icon>
           {{ keyword }}
         </el-tag>
       </transition-group>
-      
+
       <!-- 输入框 -->
       <el-input
         ref="inputRef"
@@ -39,22 +41,31 @@
         @blur="handleBlur"
       />
     </div>
-    
+
     <!-- 验证提示 -->
     <transition name="fade">
-      <div v-if="validationMessage" class="validation-message" :class="validationStatus">
+      <div
+        v-if="validationMessage"
+        class="validation-message"
+        :class="validationStatus"
+      >
         <el-icon>
-          <component :is="validationStatus === 'success' ? SuccessFilled : WarningFilled" />
+          <component
+            :is="validationStatus === 'success' ? SuccessFilled : WarningFilled"
+          />
         </el-icon>
         <span>{{ validationMessage }}</span>
       </div>
     </transition>
-    
+
     <!-- 关键词建议面板 -->
     <transition name="dropdown-fade">
       <div v-if="showSuggestions" class="suggestions-panel">
         <!-- 搜索匹配建议 -->
-        <div v-if="inputValue && filteredSuggestions.length > 0" class="suggestions-section">
+        <div
+          v-if="inputValue && filteredSuggestions.length > 0"
+          class="suggestions-section"
+        >
           <div class="suggestions-header">
             <el-icon><Search /></el-icon>
             <span>匹配建议</span>
@@ -69,13 +80,19 @@
               @mouseenter="activeSuggestionIndex = index"
             >
               <el-icon><Plus /></el-icon>
-              <span class="suggestion-text" v-html="highlightMatch(suggestion)"></span>
+              <span
+                class="suggestion-text"
+                v-html="highlightMatch(suggestion)"
+              ></span>
             </div>
           </div>
         </div>
-        
+
         <!-- 常用关键词分类 -->
-        <div v-if="!inputValue || filteredSuggestions.length === 0" class="suggestions-section">
+        <div
+          v-if="!inputValue || filteredSuggestions.length === 0"
+          class="suggestions-section"
+        >
           <div class="suggestions-header">
             <el-icon><Promotion /></el-icon>
             <span>常用关键词</span>
@@ -83,7 +100,7 @@
               {{ totalSuggestionsCount }} 个
             </el-tag>
           </div>
-          
+
           <!-- 分类标签页 -->
           <div class="category-tabs">
             <div
@@ -97,7 +114,7 @@
               <span>{{ category.label }}</span>
             </div>
           </div>
-          
+
           <!-- 分类关键词列表 -->
           <div class="category-keywords">
             <div
@@ -112,22 +129,22 @@
             </div>
           </div>
         </div>
-        
+
         <!-- 快速操作 -->
         <div class="quick-actions">
-          <el-button 
-            size="small" 
-            text 
+          <el-button
+            size="small"
+            text
             type="primary"
             @click="addPopularKeywords"
           >
             <el-icon><TrendCharts /></el-icon>
             添加热门
           </el-button>
-          <el-button 
+          <el-button
             v-if="keywords.length > 0"
-            size="small" 
-            text 
+            size="small"
+            text
             type="danger"
             @click="clearAllKeywords"
           >
@@ -137,11 +154,14 @@
         </div>
       </div>
     </transition>
-    
+
     <!-- 帮助提示 -->
     <div class="keyword-hint">
       <el-icon><InfoFilled /></el-icon>
-      <span>按 Enter 或 Tab 添加关键词，↑↓ 选择建议，最多 {{ maxKeywords }} 个</span>
+      <span
+        >按 Enter 或 Tab 添加关键词，↑↓ 选择建议，最多
+        {{ maxKeywords }} 个</span
+      >
       <span v-if="keywords.length > 0" class="keyword-count">
         ({{ keywords.length }}/{{ maxKeywords }})
       </span>
@@ -152,7 +172,7 @@
 <script setup>
 /**
  * KeywordInput - 关键词标签输入组件
- * 
+ *
  * 优化功能：
  * 1. 改进标签式输入交互 - 支持键盘导航、动画效果
  * 2. 增加常用关键词建议 - 分类展示、快速添加
@@ -272,7 +292,16 @@ const keywordCategories = [
     name: "tech",
     label: "科技",
     icon: Goods,
-    keywords: ["科技", "AI", "人工智能", "数码", "互联网", "5G", "芯片", "新能源"],
+    keywords: [
+      "科技",
+      "AI",
+      "人工智能",
+      "数码",
+      "互联网",
+      "5G",
+      "芯片",
+      "新能源",
+    ],
   },
   {
     name: "entertainment",
@@ -333,17 +362,21 @@ const totalSuggestionsCount = computed(() => allSuggestions.value.length);
 
 // 当前分类的关键词
 const activeCategoryKeywords = computed(() => {
-  const category = keywordCategories.find((c) => c.name === activeCategory.value);
+  const category = keywordCategories.find(
+    (c) => c.name === activeCategory.value,
+  );
   return category ? category.keywords : [];
 });
 
 // 过滤后的建议列表（基于输入匹配）
 const filteredSuggestions = computed(() => {
   if (!inputValue.value) return [];
-  
+
   const input = inputValue.value.toLowerCase();
   return allSuggestions.value
-    .filter((s) => s.toLowerCase().includes(input) && !keywords.value.includes(s))
+    .filter(
+      (s) => s.toLowerCase().includes(input) && !keywords.value.includes(s),
+    )
     .slice(0, 8);
 });
 
@@ -381,12 +414,12 @@ const highlightMatch = (text) => {
  */
 const validateKeyword = (keyword) => {
   const trimmed = keyword.trim();
-  
+
   // 空值检查
   if (!trimmed) {
     return { valid: false, message: "" };
   }
-  
+
   // 长度检查
   if (trimmed.length < props.minLength) {
     return {
@@ -394,19 +427,19 @@ const validateKeyword = (keyword) => {
       message: `关键词长度不能少于 ${props.minLength} 个字符`,
     };
   }
-  
+
   if (trimmed.length > props.maxLength) {
     return {
       valid: false,
       message: `关键词长度不能超过 ${props.maxLength} 个字符`,
     };
   }
-  
+
   // 重复检查
   if (!props.allowDuplicates && keywords.value.includes(trimmed)) {
     return { valid: false, message: "关键词已存在" };
   }
-  
+
   // 数量检查
   if (keywords.value.length >= props.maxKeywords) {
     return {
@@ -414,13 +447,13 @@ const validateKeyword = (keyword) => {
       message: `最多只能添加 ${props.maxKeywords} 个关键词`,
     };
   }
-  
+
   // 特殊字符检查
   const invalidChars = /[<>{}[\]\\\/]/;
   if (invalidChars.test(trimmed)) {
     return { valid: false, message: "关键词包含非法字符" };
   }
-  
+
   return { valid: true, message: "关键词有效" };
 };
 
@@ -429,21 +462,24 @@ const validateKeyword = (keyword) => {
  */
 const addKeyword = () => {
   // 如果有选中的建议，使用建议
-  if (activeSuggestionIndex.value >= 0 && filteredSuggestions.value.length > 0) {
+  if (
+    activeSuggestionIndex.value >= 0 &&
+    filteredSuggestions.value.length > 0
+  ) {
     selectSuggestion(filteredSuggestions.value[activeSuggestionIndex.value]);
     return;
   }
-  
+
   const keyword = inputValue.value.trim();
-  
+
   if (!keyword) {
     validationMessage.value = "";
     validationStatus.value = "";
     return;
   }
-  
+
   const validation = validateKeyword(keyword);
-  
+
   if (validation.valid) {
     keywords.value = [...keywords.value, keyword];
     inputValue.value = "";
@@ -454,7 +490,7 @@ const addKeyword = () => {
   } else {
     validationMessage.value = validation.message;
     validationStatus.value = "error";
-    
+
     // 3秒后清除错误提示
     setTimeout(() => {
       if (validationStatus.value === "error") {
@@ -473,7 +509,7 @@ const removeKeyword = (index) => {
   const removed = keywords.value[index];
   keywords.value = keywords.value.filter((_, i) => i !== index);
   emit("remove", removed);
-  
+
   // 聚焦输入框
   nextTick(() => {
     inputRef.value?.focus();
@@ -513,7 +549,7 @@ const handleBackspace = () => {
 const handleInput = () => {
   showSuggestions.value = true;
   activeSuggestionIndex.value = -1;
-  
+
   // 清除之前的验证消息
   if (validationStatus.value === "error") {
     validationMessage.value = "";
@@ -551,13 +587,13 @@ const handleBlur = () => {
  */
 const navigateSuggestion = (direction) => {
   if (filteredSuggestions.value.length === 0) return;
-  
+
   const maxIndex = filteredSuggestions.value.length - 1;
   let newIndex = activeSuggestionIndex.value + direction;
-  
+
   if (newIndex < 0) newIndex = maxIndex;
   if (newIndex > maxIndex) newIndex = 0;
-  
+
   activeSuggestionIndex.value = newIndex;
 };
 
@@ -575,13 +611,13 @@ const closeSuggestions = () => {
  */
 const selectSuggestion = (suggestion) => {
   const validation = validateKeyword(suggestion);
-  
+
   if (validation.valid) {
     keywords.value = [...keywords.value, suggestion];
     inputValue.value = "";
     activeSuggestionIndex.value = -1;
     emit("add", suggestion);
-    
+
     // 保持焦点
     nextTick(() => {
       inputRef.value?.focus();
@@ -595,15 +631,16 @@ const selectSuggestion = (suggestion) => {
  * 添加热门关键词
  */
 const addPopularKeywords = () => {
-  const hotKeywords = keywordCategories.find((c) => c.name === "hot")?.keywords || [];
+  const hotKeywords =
+    keywordCategories.find((c) => c.name === "hot")?.keywords || [];
   const available = hotKeywords.filter((k) => !keywords.value.includes(k));
   const toAdd = available.slice(0, props.maxKeywords - keywords.value.length);
-  
+
   if (toAdd.length === 0) {
     ElMessage.info("热门关键词已全部添加或已达上限");
     return;
   }
-  
+
   keywords.value = [...keywords.value, ...toAdd];
   toAdd.forEach((k) => emit("add", k));
   ElMessage.success(`已添加 ${toAdd.length} 个热门关键词`);
@@ -617,7 +654,7 @@ const clearAllKeywords = () => {
   keywords.value = [];
   removed.forEach((k) => emit("remove", k));
   ElMessage.success("已清空所有关键词");
-  
+
   nextTick(() => {
     inputRef.value?.focus();
   });
@@ -643,7 +680,6 @@ defineExpose({
   addKeyword,
 });
 </script>
-
 
 <style scoped>
 .keyword-input-wrapper {
@@ -701,7 +737,11 @@ defineExpose({
 }
 
 .keyword-tag.is-suggested {
-  background: linear-gradient(135deg, var(--el-color-success-light-7), var(--el-color-success-light-5));
+  background: linear-gradient(
+    135deg,
+    var(--el-color-success-light-7),
+    var(--el-color-success-light-5)
+  );
   border-color: var(--el-color-success-light-3);
 }
 

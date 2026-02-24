@@ -1,0 +1,30 @@
+/* Design System Entry Point */
+
+@import "./colors.css";
+@import "./typography.css";
+@import "./shadows.css";
+@import "./glass.css";
+
+/* Reset / Base Overrides */
+:root {
+    color-scheme: light dark;
+}
+
+*,
+*::before,
+*::after {
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--border-default);
+}
+
+a {
+    color: inherit;
+    text-decoration: inherit;
+}
+
+/* Base Transition for Theme Switching */
+body {
+    transition: background-color 0.3s ease, color 0.3s ease;
+    background-color: var(--bg-app);
+}

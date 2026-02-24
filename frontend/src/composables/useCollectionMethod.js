@@ -51,9 +51,9 @@
  * 需求: 7.1, 7.2, 7.3
  */
 
-import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
-import api from '@/api'
+import { ref, computed } from "vue";
+import { ElMessage } from "element-plus";
+import api from "@/api";
 
 /**
  * useCollectionMethod - 采集方式管理组合式函数
@@ -67,67 +67,67 @@ export function useCollectionMethod() {
    * 服务状态列表
    * @type {Ref<Array<ServiceStatus>>}
    */
-  const serviceStatus = ref([])
+  const serviceStatus = ref([]);
 
   /**
    * 选中的采集方式
    * @type {Ref<string>}
    */
-  const selectedMethod = ref('auto')
+  const selectedMethod = ref("auto");
 
   /**
    * 成本预估结果
    * @type {Ref<CostEstimate|null>}
    */
-  const costEstimate = ref(null)
+  const costEstimate = ref(null);
 
   /**
    * 用户偏好设置
    * @type {Ref<CollectionPreference|null>}
    */
-  const preference = ref(null)
+  const preference = ref(null);
 
   /**
    * 加载状态
    * @type {Ref<boolean>}
    */
-  const loading = ref(false)
+  const loading = ref(false);
 
   /**
    * 服务状态加载中
    * @type {Ref<boolean>}
    */
-  const loadingServiceStatus = ref(false)
+  const loadingServiceStatus = ref(false);
 
   /**
    * 成本预估加载中
    * @type {Ref<boolean>}
    */
-  const loadingCostEstimate = ref(false)
+  const loadingCostEstimate = ref(false);
 
   /**
    * 偏好加载中
    * @type {Ref<boolean>}
    */
-  const loadingPreference = ref(false)
+  const loadingPreference = ref(false);
 
   /**
    * 连接测试中的服务名称
    * @type {Ref<string|null>}
    */
-  const testingService = ref(null)
+  const testingService = ref(null);
 
   /**
    * 测试结果缓存
    * @type {Ref<Object<string, TestResult>>}
    */
-  const testResults = ref({})
+  const testResults = ref({});
 
   /**
    * 错误信息
    * @type {Ref<Error|null>}
    */
-  const error = ref(null)
+  const error = ref(null);
 
   // ==================== 计算属性 ====================
 
@@ -135,15 +135,15 @@ export function useCollectionMethod() {
    * 是否有任何服务已配置
    */
   const hasAnyServiceConfigured = computed(() => {
-    return serviceStatus.value.some(service => service.configured)
-  })
+    return serviceStatus.value.some((service) => service.configured);
+  });
 
   /**
    * 已配置的服务数量
    */
   const configuredServicesCount = computed(() => {
-    return serviceStatus.value.filter(service => service.configured).length
-  })
+    return serviceStatus.value.filter((service) => service.configured).length;
+  });
 
   /**
    * 获取指定类型的服务状态
@@ -152,13 +152,13 @@ export function useCollectionMethod() {
    */
   const getServiceByMethod = (methodType) => {
     const methodServiceMap = {
-      'api': 'juhe',
-      'crawler': 'crawler',
-      'ai': 'jina_reader'
-    }
-    const serviceName = methodServiceMap[methodType]
-    return serviceStatus.value.find(s => s.name === serviceName)
-  }
+      api: "juhe",
+      crawler: "crawler",
+      ai: "jina_reader",
+    };
+    const serviceName = methodServiceMap[methodType];
+    return serviceStatus.value.find((s) => s.name === serviceName);
+  };
 
   /**
    * 检查采集方式是否可用
@@ -166,9 +166,9 @@ export function useCollectionMethod() {
    * @returns {boolean}
    */
   const isMethodAvailable = (methodType) => {
-    const service = getServiceByMethod(methodType)
-    return service?.configured === true
-  }
+    const service = getServiceByMethod(methodType);
+    return service?.configured === true;
+  };
 
   // ==================== 服务状态加载方法 ====================
 
@@ -181,77 +181,87 @@ export function useCollectionMethod() {
    * @throws {Error} 加载失败时抛出错误
    */
   const loadServiceStatus = async () => {
-    loadingServiceStatus.value = true
-    error.value = null
+    loadingServiceStatus.value = true;
+    error.value = null;
 
     // 默认服务状态（爬虫默认可用）
     const defaultServiceStatus = [
       {
-        name: 'juhe',
-        displayName: '聚合数据API',
-        description: '使用聚合数据API快速获取热搜数据',
+        name: "juhe",
+        displayName: "聚合数据API",
+        description: "使用聚合数据API快速获取热搜数据",
         configured: false,
         enabled: false,
         lastTestTime: null,
         lastTestResult: null,
         totalCalls: 0,
         totalCost: 0,
-        supportedPlatforms: ['weibo', 'zhihu', 'baidu'],
-        icon: 'Connection',
-        color: '#1890ff'
+        supportedPlatforms: ["weibo", "zhihu", "baidu"],
+        icon: "Connection",
+        color: "#1890ff",
       },
       {
-        name: 'crawler',
-        displayName: '网页爬虫',
-        description: '使用网页爬虫直接采集平台数据，完全免费',
-        configured: true,  // 爬虫默认可用
+        name: "crawler",
+        displayName: "网页爬虫",
+        description: "使用网页爬虫直接采集平台数据，完全免费",
+        configured: true, // 爬虫默认可用
         enabled: true,
         lastTestTime: null,
         lastTestResult: null,
         totalCalls: 0,
         totalCost: 0,
-        supportedPlatforms: ['weibo', 'zhihu', 'baidu', '36kr', 'huxiu', 'sspai', 'ithome', 'wallstreetcn', 'cls'],
-        icon: 'Monitor',
-        color: '#fa8c16'
+        supportedPlatforms: [
+          "weibo",
+          "zhihu",
+          "baidu",
+          "36kr",
+          "huxiu",
+          "sspai",
+          "ithome",
+          "wallstreetcn",
+          "cls",
+        ],
+        icon: "Monitor",
+        color: "#fa8c16",
       },
       {
-        name: 'jina_reader',
-        displayName: 'Jina Reader',
-        description: '使用AI智能提取网页内容',
+        name: "jina_reader",
+        displayName: "Jina Reader",
+        description: "使用AI智能提取网页内容",
         configured: false,
         enabled: false,
         lastTestTime: null,
         lastTestResult: null,
         totalCalls: 0,
         totalCost: 0,
-        supportedPlatforms: ['weibo', 'zhihu', 'baidu'],
-        icon: 'MagicStick',
-        color: '#52c41a'
-      }
-    ]
+        supportedPlatforms: ["weibo", "zhihu", "baidu"],
+        icon: "MagicStick",
+        color: "#52c41a",
+      },
+    ];
 
     try {
-      const response = await api.dataCollection.getServicesStatus()
+      const response = await api.dataCollection.getServicesStatus();
 
-      if (response.status === 'success' && response.data) {
-        serviceStatus.value = response.data
-        return response.data
+      if (response.status === "success" && response.data) {
+        serviceStatus.value = response.data;
+        return response.data;
       } else {
         // API 返回失败，使用默认状态
-        console.warn('获取服务状态失败，使用默认状态')
-        serviceStatus.value = defaultServiceStatus
-        return defaultServiceStatus
+        console.warn("获取服务状态失败，使用默认状态");
+        serviceStatus.value = defaultServiceStatus;
+        return defaultServiceStatus;
       }
     } catch (err) {
-      console.error('加载服务状态失败:', err)
-      error.value = err
+      console.error("加载服务状态失败:", err);
+      error.value = err;
       // API 调用失败，使用默认状态（爬虫默认可用）
-      serviceStatus.value = defaultServiceStatus
-      return defaultServiceStatus
+      serviceStatus.value = defaultServiceStatus;
+      return defaultServiceStatus;
     } finally {
-      loadingServiceStatus.value = false
+      loadingServiceStatus.value = false;
     }
-  }
+  };
 
   // ==================== 成本预估方法 ====================
 
@@ -269,32 +279,32 @@ export function useCollectionMethod() {
    * @throws {Error} 预估失败时抛出错误
    */
   const estimateCost = async (params) => {
-    loadingCostEstimate.value = true
-    error.value = null
+    loadingCostEstimate.value = true;
+    error.value = null;
 
     try {
       const response = await api.dataCollection.estimateCost({
         platforms: params.platforms || [],
         count: params.count || 10,
-        method: params.method || 'auto',
-        use_ai_optimization: params.useAIOptimization || false
-      })
+        method: params.method || "auto",
+        use_ai_optimization: params.useAIOptimization || false,
+      });
 
-      if (response.status === 'success' && response.data) {
-        costEstimate.value = response.data
-        return response.data
+      if (response.status === "success" && response.data) {
+        costEstimate.value = response.data;
+        return response.data;
       } else {
-        throw new Error(response.message || '成本预估失败')
+        throw new Error(response.message || "成本预估失败");
       }
     } catch (err) {
-      console.error('成本预估失败:', err)
-      error.value = err
-      costEstimate.value = null
-      throw err
+      console.error("成本预估失败:", err);
+      error.value = err;
+      costEstimate.value = null;
+      throw err;
     } finally {
-      loadingCostEstimate.value = false
+      loadingCostEstimate.value = false;
     }
-  }
+  };
 
   // ==================== 偏好设置方法 ====================
 
@@ -304,22 +314,22 @@ export function useCollectionMethod() {
    */
   const loadLocalPreference = () => {
     try {
-      const stored = localStorage.getItem('collection_method_preference')
+      const stored = localStorage.getItem("collection_method_preference");
       if (stored) {
-        const pref = JSON.parse(stored)
+        const pref = JSON.parse(stored);
         if (pref && pref.defaultMethod) {
           return {
             defaultMethod: pref.defaultMethod,
             rememberChoice: pref.rememberChoice !== false,
-            costWarningThreshold: pref.costWarningThreshold || 10.0
-          }
+            costWarningThreshold: pref.costWarningThreshold || 10.0,
+          };
         }
       }
     } catch (e) {
-      console.warn('加载本地偏好失败:', e)
+      console.warn("加载本地偏好失败:", e);
     }
-    return null
-  }
+    return null;
+  };
 
   /**
    * 加载用户偏好设置
@@ -330,68 +340,76 @@ export function useCollectionMethod() {
    * @throws {Error} 加载失败时抛出错误
    */
   const loadPreference = async () => {
-    loadingPreference.value = true
-    error.value = null
+    loadingPreference.value = true;
+    error.value = null;
 
     // 默认偏好
     const defaultPreference = {
-      defaultMethod: 'auto',
+      defaultMethod: "auto",
       rememberChoice: true,
-      costWarningThreshold: 10.0
-    }
+      costWarningThreshold: 10.0,
+    };
 
     try {
-      const response = await api.dataCollection.getPreferences()
+      const response = await api.dataCollection.getPreferences();
 
-      if (response.status === 'success' && response.data) {
+      if (response.status === "success" && response.data) {
         preference.value = {
-          defaultMethod: response.data.default_method || response.data.defaultMethod || 'auto',
-          rememberChoice: response.data.remember_choice !== false && response.data.rememberChoice !== false,
-          costWarningThreshold: response.data.cost_warning_threshold || response.data.costWarningThreshold || 10.0
-        }
+          defaultMethod:
+            response.data.default_method ||
+            response.data.defaultMethod ||
+            "auto",
+          rememberChoice:
+            response.data.remember_choice !== false &&
+            response.data.rememberChoice !== false,
+          costWarningThreshold:
+            response.data.cost_warning_threshold ||
+            response.data.costWarningThreshold ||
+            10.0,
+        };
 
         // 需求: 5.3 - 如果有保存的默认方式且记住选择，更新选中状态
         if (preference.value.defaultMethod && preference.value.rememberChoice) {
-          selectedMethod.value = preference.value.defaultMethod
+          selectedMethod.value = preference.value.defaultMethod;
         }
 
-        return preference.value
+        return preference.value;
       } else {
         // 尝试从本地存储加载
-        const localPref = loadLocalPreference()
+        const localPref = loadLocalPreference();
         if (localPref && localPref.rememberChoice) {
-          preference.value = localPref
+          preference.value = localPref;
           if (localPref.defaultMethod) {
-            selectedMethod.value = localPref.defaultMethod
+            selectedMethod.value = localPref.defaultMethod;
           }
-          return localPref
+          return localPref;
         }
-        
+
         // 返回默认偏好
-        preference.value = defaultPreference
-        return preference.value
+        preference.value = defaultPreference;
+        return preference.value;
       }
     } catch (err) {
-      console.error('从后端加载偏好设置失败:', err)
-      error.value = err
-      
+      console.error("从后端加载偏好设置失败:", err);
+      error.value = err;
+
       // 需求: 5.3 - 后端失败时尝试从本地存储加载
-      const localPref = loadLocalPreference()
+      const localPref = loadLocalPreference();
       if (localPref && localPref.rememberChoice) {
-        preference.value = localPref
+        preference.value = localPref;
         if (localPref.defaultMethod) {
-          selectedMethod.value = localPref.defaultMethod
+          selectedMethod.value = localPref.defaultMethod;
         }
-        return localPref
+        return localPref;
       }
-      
+
       // 返回默认偏好
-      preference.value = defaultPreference
-      return preference.value
+      preference.value = defaultPreference;
+      return preference.value;
     } finally {
-      loadingPreference.value = false
+      loadingPreference.value = false;
     }
-  }
+  };
 
   /**
    * 保存用户偏好设置
@@ -406,21 +424,24 @@ export function useCollectionMethod() {
    * @throws {Error} 保存失败时抛出错误
    */
   const savePreference = async (params) => {
-    loadingPreference.value = true
-    error.value = null
+    loadingPreference.value = true;
+    error.value = null;
 
     const preferenceData = {
       defaultMethod: params.defaultMethod || selectedMethod.value,
       rememberChoice: params.rememberChoice !== false,
       costWarningThreshold: params.costWarningThreshold || 10.0,
-      savedAt: new Date().toISOString()
-    }
+      savedAt: new Date().toISOString(),
+    };
 
     // 需求: 5.2 - 先保存到本地存储（即使后端失败也能保留偏好）
     try {
-      localStorage.setItem('collection_method_preference', JSON.stringify(preferenceData))
+      localStorage.setItem(
+        "collection_method_preference",
+        JSON.stringify(preferenceData),
+      );
     } catch (e) {
-      console.warn('保存到本地存储失败:', e)
+      console.warn("保存到本地存储失败:", e);
     }
 
     try {
@@ -428,28 +449,28 @@ export function useCollectionMethod() {
       const response = await api.dataCollection.savePreferences({
         default_method: preferenceData.defaultMethod,
         remember_choice: preferenceData.rememberChoice,
-        cost_warning_threshold: preferenceData.costWarningThreshold
-      })
+        cost_warning_threshold: preferenceData.costWarningThreshold,
+      });
 
-      if (response.status === 'success') {
+      if (response.status === "success") {
         // 更新本地偏好状态
-        preference.value = preferenceData
+        preference.value = preferenceData;
 
-        return response.data
+        return response.data;
       } else {
-        throw new Error(response.message || '保存偏好失败')
+        throw new Error(response.message || "保存偏好失败");
       }
     } catch (err) {
-      console.error('保存偏好设置到后端失败:', err)
-      error.value = err
+      console.error("保存偏好设置到后端失败:", err);
+      error.value = err;
       // 即使后端失败，本地存储已保存，不抛出错误
       // 更新本地偏好状态
-      preference.value = preferenceData
-      console.warn('偏好已保存到本地存储，但后端保存失败')
+      preference.value = preferenceData;
+      console.warn("偏好已保存到本地存储，但后端保存失败");
     } finally {
-      loadingPreference.value = false
+      loadingPreference.value = false;
     }
-  }
+  };
 
   /**
    * 清除用户偏好设置（重置为默认）
@@ -459,43 +480,43 @@ export function useCollectionMethod() {
    * @returns {Promise<void>}
    */
   const clearPreference = async () => {
-    loadingPreference.value = true
-    error.value = null
+    loadingPreference.value = true;
+    error.value = null;
 
     // 需求: 5.4 - 先清除本地存储
     try {
-      localStorage.removeItem('collection_method_preference')
+      localStorage.removeItem("collection_method_preference");
     } catch (e) {
-      console.warn('清除本地存储失败:', e)
+      console.warn("清除本地存储失败:", e);
     }
 
     try {
       // 尝试从服务器重置偏好
       try {
         await api.dataCollection.savePreferences({
-          default_method: 'auto',
+          default_method: "auto",
           remember_choice: false,
-          cost_warning_threshold: 10.0
-        })
+          cost_warning_threshold: 10.0,
+        });
       } catch (e) {
-        console.warn('服务器重置偏好失败:', e)
+        console.warn("服务器重置偏好失败:", e);
       }
 
       // 重置本地状态
       preference.value = {
-        defaultMethod: 'auto',
+        defaultMethod: "auto",
         rememberChoice: false,
-        costWarningThreshold: 10.0
-      }
-      selectedMethod.value = 'auto'
+        costWarningThreshold: 10.0,
+      };
+      selectedMethod.value = "auto";
     } catch (err) {
-      console.error('清除偏好设置失败:', err)
-      error.value = err
-      throw err
+      console.error("清除偏好设置失败:", err);
+      error.value = err;
+      throw err;
     } finally {
-      loadingPreference.value = false
+      loadingPreference.value = false;
     }
-  }
+  };
 
   // ==================== 连接测试方法 ====================
 
@@ -509,61 +530,69 @@ export function useCollectionMethod() {
    * @throws {Error} 测试失败时抛出错误
    */
   const testService = async (serviceName) => {
-    testingService.value = serviceName
-    testResults.value[serviceName] = null
-    error.value = null
+    testingService.value = serviceName;
+    testResults.value[serviceName] = null;
+    error.value = null;
 
     try {
-      const response = await api.dataCollection.health()
+      const response = await api.dataCollection.health();
 
-      if (response.status === 'success' && response.data?.services) {
-        const serviceHealth = response.data.services.find(s => s.name === serviceName)
+      if (response.status === "success" && response.data?.services) {
+        const serviceHealth = response.data.services.find(
+          (s) => s.name === serviceName,
+        );
 
         if (serviceHealth) {
           const result = {
             success: serviceHealth.connected,
-            message: serviceHealth.connected ? '连接成功' : (serviceHealth.error || '连接失败'),
-            responseTime: serviceHealth.response_time_ms
-          }
+            message: serviceHealth.connected
+              ? "连接成功"
+              : serviceHealth.error || "连接失败",
+            responseTime: serviceHealth.response_time_ms,
+          };
 
-          testResults.value[serviceName] = result
+          testResults.value[serviceName] = result;
 
           if (serviceHealth.connected) {
-            ElMessage.success(`${serviceHealth.display_name || serviceName} 连接成功`)
+            ElMessage.success(
+              `${serviceHealth.display_name || serviceName} 连接成功`,
+            );
           } else {
-            ElMessage.error(`${serviceHealth.display_name || serviceName} 连接失败: ${serviceHealth.error || '未知错误'}`)
+            ElMessage.error(
+              `${serviceHealth.display_name || serviceName} 连接失败: ${serviceHealth.error || "未知错误"}`,
+            );
           }
 
-          return result
+          return result;
         } else {
-          throw new Error(`未找到服务 ${serviceName} 的测试结果`)
+          throw new Error(`未找到服务 ${serviceName} 的测试结果`);
         }
       } else {
-        throw new Error(response.message || '健康检查失败')
+        throw new Error(response.message || "健康检查失败");
       }
     } catch (err) {
-      console.error('测试连接失败:', err)
-      error.value = err
+      console.error("测试连接失败:", err);
+      error.value = err;
 
       const result = {
         success: false,
-        message: err.message || '测试失败',
-        responseTime: null
-      }
+        message: err.message || "测试失败",
+        responseTime: null,
+      };
 
-      testResults.value[serviceName] = result
-      ElMessage.error(`测试连接失败: ${err.message}`)
+      testResults.value[serviceName] = result;
+      ElMessage.error(`测试连接失败: ${err.message}`);
 
-      return result
+      return result;
     } finally {
-      testingService.value = null
+      testingService.value = null;
 
       // 5秒后清除测试结果
       setTimeout(() => {
-        testResults.value[serviceName] = null
-      }, 5000)
+        testResults.value[serviceName] = null;
+      }, 5000);
     }
-  }
+  };
 
   /**
    * 测试所有服务连接
@@ -572,36 +601,38 @@ export function useCollectionMethod() {
    * @returns {Promise<Object<string, TestResult>>}
    */
   const testAllServices = async () => {
-    loading.value = true
-    error.value = null
+    loading.value = true;
+    error.value = null;
 
     try {
-      const response = await api.dataCollection.health()
+      const response = await api.dataCollection.health();
 
-      if (response.status === 'success' && response.data?.services) {
-        const results = {}
+      if (response.status === "success" && response.data?.services) {
+        const results = {};
 
         for (const serviceHealth of response.data.services) {
           results[serviceHealth.name] = {
             success: serviceHealth.connected,
-            message: serviceHealth.connected ? '连接成功' : (serviceHealth.error || '连接失败'),
-            responseTime: serviceHealth.response_time_ms
-          }
+            message: serviceHealth.connected
+              ? "连接成功"
+              : serviceHealth.error || "连接失败",
+            responseTime: serviceHealth.response_time_ms,
+          };
         }
 
-        testResults.value = results
-        return results
+        testResults.value = results;
+        return results;
       } else {
-        throw new Error(response.message || '健康检查失败')
+        throw new Error(response.message || "健康检查失败");
       }
     } catch (err) {
-      console.error('测试所有服务失败:', err)
-      error.value = err
-      throw err
+      console.error("测试所有服务失败:", err);
+      error.value = err;
+      throw err;
     } finally {
-      loading.value = false
+      loading.value = false;
     }
-  }
+  };
 
   // ==================== 辅助方法 ====================
 
@@ -612,22 +643,19 @@ export function useCollectionMethod() {
    * @returns {Promise<void>}
    */
   const initialize = async () => {
-    loading.value = true
-    error.value = null
+    loading.value = true;
+    error.value = null;
 
     try {
       // 并行加载服务状态和偏好设置
-      await Promise.all([
-        loadServiceStatus(),
-        loadPreference()
-      ])
+      await Promise.all([loadServiceStatus(), loadPreference()]);
     } catch (err) {
-      console.error('初始化失败:', err)
-      error.value = err
+      console.error("初始化失败:", err);
+      error.value = err;
     } finally {
-      loading.value = false
+      loading.value = false;
     }
-  }
+  };
 
   /**
    * 刷新所有数据
@@ -636,8 +664,8 @@ export function useCollectionMethod() {
    * @returns {Promise<void>}
    */
   const refresh = async () => {
-    await initialize()
-  }
+    await initialize();
+  };
 
   /**
    * 选择采集方式
@@ -646,18 +674,18 @@ export function useCollectionMethod() {
    * @param {boolean} remember - 是否记住选择
    */
   const selectMethod = (method, remember = false) => {
-    selectedMethod.value = method
+    selectedMethod.value = method;
 
     if (remember) {
       savePreference({
         defaultMethod: method,
         rememberChoice: true,
-        costWarningThreshold: preference.value?.costWarningThreshold || 10.0
-      }).catch(err => {
-        console.warn('保存偏好失败:', err)
-      })
+        costWarningThreshold: preference.value?.costWarningThreshold || 10.0,
+      }).catch((err) => {
+        console.warn("保存偏好失败:", err);
+      });
     }
-  }
+  };
 
   /**
    * 获取服务显示名称
@@ -666,20 +694,20 @@ export function useCollectionMethod() {
    * @returns {string}
    */
   const getServiceDisplayName = (serviceName) => {
-    const service = serviceStatus.value.find(s => s.name === serviceName)
-    return service?.displayName || serviceName
-  }
+    const service = serviceStatus.value.find((s) => s.name === serviceName);
+    return service?.displayName || serviceName;
+  };
 
   /**
    * 清理资源
    */
   const cleanup = () => {
-    serviceStatus.value = []
-    costEstimate.value = null
-    preference.value = null
-    testResults.value = {}
-    error.value = null
-  }
+    serviceStatus.value = [];
+    costEstimate.value = null;
+    preference.value = null;
+    testResults.value = {};
+    error.value = null;
+  };
 
   // ==================== 返回值 ====================
 
@@ -715,8 +743,8 @@ export function useCollectionMethod() {
     getServiceByMethod,
     isMethodAvailable,
     getServiceDisplayName,
-    cleanup
-  }
+    cleanup,
+  };
 }
 
-export default useCollectionMethod
+export default useCollectionMethod;
