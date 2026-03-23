@@ -1,6 +1,8 @@
 import { ref, reactive, computed } from "vue";
 import { service } from "@/api";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useCrawlerConfig");
 
 /**
  * Crawler Configuration Composable
@@ -121,7 +123,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         }
       }
     } catch (error) {
-      console.error("加载爬虫统计失败:", error);
+      log.error("加载爬虫统计失败:", error);
     }
   }
 
@@ -272,7 +274,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
             if (platform) platform.enabled = true;
           }
         } catch (e) {
-          console.error(`启用${platformId}失败:`, e);
+          log.error(`启用${platformId}失败:`, e);
         }
       }
       ElMessage.success(`成功启用 ${successCount} 个爬虫`);
@@ -307,7 +309,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
             if (platform) platform.enabled = false;
           }
         } catch (e) {
-          console.error(`禁用${platformId}失败:`, e);
+          log.error(`禁用${platformId}失败:`, e);
         }
       }
       ElMessage.success(`成功禁用 ${successCount} 个爬虫`);
@@ -341,7 +343,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
           );
           if (response?.status === "success") successCount++;
         } catch (e) {
-          console.error(`测试${platformId}失败:`, e);
+          log.error(`测试${platformId}失败:`, e);
         }
       }
       loadingMessage.close();

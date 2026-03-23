@@ -81,6 +81,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("ProfileForm");
 import { ref, reactive, computed, watch, onMounted } from "vue";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
@@ -220,7 +222,7 @@ const handleSubmit = async () => {
       throw new Error(result.error || "更新失败");
     }
   } catch (error) {
-    console.error("保存个人资料失败:", error);
+    log.error("保存个人资料失败:", error);
 
     if (error.errors) {
       return;

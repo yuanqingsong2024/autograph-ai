@@ -21,14 +21,15 @@ import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
 from backend.core.database_config import db_manager
+from backend.core.settings import settings
 from backend.models.schemas import BaseResponse
 
 router = APIRouter()
 
-# JWT配置
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24小时
+# JWT 配置 — 统一从 settings 获取
+SECRET_KEY = settings.jwt_secret_key
+ALGORITHM = settings.jwt_algorithm
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.jwt_access_token_expire_minutes
 
 class UserLogin(BaseModel):
     username: str
@@ -59,7 +60,7 @@ def verify_password(password: str, hashed: str) -> bool:
     """验证密码"""
     try:
         return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
-    except:
+    except Exception:
         # 如果bcrypt验证失败，尝试简单哈希（向后兼容）
         return hashlib.sha256(password.encode()).hexdigest() == hashed
 

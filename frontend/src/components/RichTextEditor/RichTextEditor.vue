@@ -70,6 +70,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("RichTextEditor");
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useLocalStorage } from "@vueuse/core";
 import { useEditor, EditorContent } from "@tiptap/vue-3";
@@ -212,7 +214,7 @@ const markdownContent = computed(() => {
   try {
     return turndownService.turndown(html);
   } catch (error) {
-    console.error("HTML to Markdown conversion error:", error);
+    log.error("HTML to Markdown conversion error:", error);
     return html;
   }
 });
@@ -389,7 +391,7 @@ const handleImageUpload = async (file, schema, dispatch) => {
     }
   } catch (error) {
     loadingMsg.close();
-    console.error("Upload error:", error);
+    log.error("Upload error:", error);
     ElMessage.error("图片上传失败");
   }
 };

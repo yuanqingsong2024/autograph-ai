@@ -86,6 +86,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("WorkflowIndicator");
 import { ref, reactive, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -169,7 +171,7 @@ const refreshWorkflow = async () => {
 
       totalDataCount.value = dataStats.totalCount || 0;
     } catch (error) {
-      console.warn("获取数据采集统计失败:", error);
+      log.warn("获取数据采集统计失败:", error);
       steps[0].status = "error";
     }
 
@@ -184,7 +186,7 @@ const refreshWorkflow = async () => {
 
       totalGeneratedContent.value = aiStats.totalCount || 0;
     } catch (error) {
-      console.warn("获取AI生成统计失败:", error);
+      log.warn("获取AI生成统计失败:", error);
       steps[1].status = "error";
     }
 
@@ -200,13 +202,13 @@ const refreshWorkflow = async () => {
 
       totalPublishedContent.value = publishStats.totalPublished || 0;
     } catch (error) {
-      console.warn("获取发布统计失败:", error);
+      log.warn("获取发布统计失败:", error);
       steps[2].status = "error";
     }
 
     ElMessage.success("工作流程状态已更新");
   } catch (error) {
-    console.error("刷新工作流程失败:", error);
+    log.error("刷新工作流程失败:", error);
     ElMessage.error("刷新工作流程失败");
   } finally {
     loading.value = false;
@@ -214,19 +216,19 @@ const refreshWorkflow = async () => {
 };
 
 const handleStepAction = (step) => {
-  console.log("WorkflowIndicator - 点击步骤按钮:", step);
-  console.log("WorkflowIndicator - router对象:", router);
+  log.debug("WorkflowIndicator - 点击步骤按钮:", step);
+  log.debug("WorkflowIndicator - router对象:", router);
 
   if (step.actionButton?.route) {
-    console.log("WorkflowIndicator - 准备导航到:", step.actionButton.route);
+    log.debug("WorkflowIndicator - 准备导航到:", step.actionButton.route);
     try {
       router.push(step.actionButton.route);
-      console.log("WorkflowIndicator - 导航成功");
+      log.debug("WorkflowIndicator - 导航成功");
     } catch (error) {
-      console.error("WorkflowIndicator - 导航失败:", error);
+      log.error("WorkflowIndicator - 导航失败:", error);
     }
   } else {
-    console.warn("WorkflowIndicator - 没有找到路由信息");
+    log.warn("WorkflowIndicator - 没有找到路由信息");
   }
 };
 

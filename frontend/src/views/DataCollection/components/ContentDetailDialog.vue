@@ -240,6 +240,8 @@
  *
  * Requirements: 2.2, 2.3, 2.4, 2.5, 4.1, 4.2, 4.3
  */
+import { createLogger } from "@/utils/logger";
+const log = createLogger("ContentDetailDialog");
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -585,7 +587,7 @@ const handleExport = (format) => {
     emit("export", { item: props.item, format });
     ElMessage.success(`已导出为 ${format.toUpperCase()} 格式`);
   } catch (error) {
-    console.error("导出失败:", error);
+    log.error("导出失败:", error);
     ElMessage.error("导出失败，请重试");
   }
 };

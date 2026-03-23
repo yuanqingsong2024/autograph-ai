@@ -509,7 +509,7 @@
                   currentDetailItem.keywords &&
                   currentDetailItem.keywords.length > 0
                 "
-                label="关键词"
+                label="采集关键词"
                 :span="2"
               >
                 <div class="keywords-display">
@@ -522,6 +522,27 @@
                   >
                     {{ keyword }}
                   </el-tag>
+                </div>
+              </el-descriptions-item>
+              
+              <el-descriptions-item label="素材标签" :span="2">
+                <div class="keywords-display" style="align-items: center;">
+                  <template v-if="currentDetailItem.tags && currentDetailItem.tags.length > 0">
+                    <el-tag
+                      v-for="tag in currentDetailItem.tags"
+                      :key="tag"
+                      size="small"
+                      type="success"
+                      class="keyword-tag"
+                    >
+                      <el-icon><CollectionTag /></el-icon>
+                      {{ tag }}
+                    </el-tag>
+                  </template>
+                  <span v-else class="no-data" style="margin-right: 8px;">无标签</span>
+                  <el-button size="small" type="primary" link @click="openEditTagsDialog(currentDetailItem)">
+                    <el-icon><Edit /></el-icon> 编辑标签
+                  </el-button>
                 </div>
               </el-descriptions-item>
               <el-descriptions-item
@@ -993,11 +1014,45 @@
           </template>
         </el-table-column>
 
-        <!-- 9. 操作列 -->
-        <!-- 9. 操作列 -->
+        <!-- 9. 素材标签列 -->
+        <el-table-column label="素材标签" :min-width="120">
+          <template #default="{ row }">
+            <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+              <template v-if="row.tags && row.tags.length > 0">
+                <el-tag
+                  v-for="tag in row.tags.slice(0, 2)"
+                  :key="tag"
+                  size="small"
+                  type="success"
+                >
+                  {{ tag }}
+                </el-tag>
+                <el-tag v-if="row.tags.length > 2" size="small" type="info">
+                  +{{ row.tags.length - 2 }}
+                </el-tag>
+              </template>
+              <span v-else class="no-data" style="font-size: 12px">-</span>
+            </div>
+          </template>
+        </el-table-column>
+
+        <!-- 10. 操作列 -->
         <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
             <div class="action-buttons">
+              <el-tooltip content="编辑标签" placement="top">
+                <el-button
+                  class="action-btn"
+                  circle
+                  size="small"
+                  type="success"
+                  plain
+                  @click.stop="openEditTagsDialog(row)"
+                >
+                  <el-icon><CollectionTag /></el-icon>
+                </el-button>
+              </el-tooltip>
+              
               <el-tooltip content="查看详情" placement="top">
                 <el-button
                   class="action-btn action-btn--view"
@@ -1023,6 +1078,43 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 编辑标签对话框 -->
+      <el-dialog
+        v-model="editTagsDialogVisible"
+        title="编辑素材标签"
+        width="400px"
+        :close-on-click-modal="false"
+      >
+        <div style="margin-bottom: 16px;">
+          对素材 <strong>{{ tagEditItem?.title || '' }}</strong> 打标签，方便后续检索管理。
+        </div>
+        <el-select
+          v-model="editingTags"
+          multiple
+          filterable
+          allow-create
+          default-first-option
+          placeholder="选择或输入标签按回车创建"
+          style="width: 100%"
+        >
+          <!-- 这里可以配置常用标签库选项，当前使用自创输入 -->
+          <el-option
+            v-for="item in commonTags"
+            :key="item"
+            :label="item"
+            :value="item"
+          />
+        </el-select>
+        <template #footer>
+          <div class="dialog-footer">
+            <el-button @click="editTagsDialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="savingTags" @click="saveTags">
+              保存
+            </el-button>
+          </div>
+        </template>
+      </el-dialog>
 
       <!-- 分页 -->
       <div class="pagination">
@@ -1063,6 +1155,8 @@
  * />
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("CollectionHistory");
 import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDebounceFn } from "@vueuse/core";
@@ -1102,8 +1196,11 @@ import {
   Connection,
   Monitor,
   Cpu,
+  CollectionTag,
+  Edit,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { dataCollection as dataCollectionApi } from "@/api/modules/dataCollection";
 // 导入关键词匹配标签组件 - Requirements: 5.1, 1.2, 1.3
 import KeywordMatchBadge from "./KeywordMatchBadge.vue";
 import {
@@ -1284,6 +1381,43 @@ const sortState = ref({
   prop: "",
   order: "",
 });
+
+// 编辑标签对话框状态
+const editTagsDialogVisible = ref(false);
+const tagEditItem = ref(null);
+const editingTags = ref([]);
+const savingTags = ref(false);
+const commonTags = ref(["爆款", "干货", "灵感", "数据", "教程", "设计库"]);
+
+// 打开编辑标签
+const openEditTagsDialog = (row) => {
+  tagEditItem.value = row;
+  editingTags.value = row.tags ? [...row.tags] : [];
+  editTagsDialogVisible.value = true;
+};
+
+// 保存标签
+const saveTags = async () => {
+  if (!tagEditItem.value) return;
+  savingTags.value = true;
+  try {
+    await dataCollectionApi.updateTags(tagEditItem.value.id, editingTags.value);
+    ElMessage.success("标签更新成功");
+    // 更新本地数据
+    tagEditItem.value.tags = [...editingTags.value];
+    
+    // 如果当前打开了详情框且正是这个数据项，同步更新以保证响应性
+    if (currentDetailItem.value && currentDetailItem.value.id === tagEditItem.value.id) {
+       currentDetailItem.value.tags = [...editingTags.value];
+    }
+
+    editTagsDialogVisible.value = false;
+  } catch (error) {
+    ElMessage.error("标签更新失败: " + (error.message || "未知错误"));
+  } finally {
+    savingTags.value = false;
+  }
+};
 
 // 详情对话框
 const detailDialogVisible = ref(false);
@@ -1915,7 +2049,7 @@ const copyContent = async (content) => {
     await navigator.clipboard.writeText(text);
     ElMessage.success("内容已复制到剪贴板");
   } catch (error) {
-    console.error("复制失败:", error);
+    log.error("复制失败:", error);
     ElMessage.error("复制失败，请手动复制");
   }
 };
@@ -2096,7 +2230,7 @@ const handleBatchExport = async () => {
 
     ElMessage.success(`成功导出 ${selectedItems.value.length} 条记录`);
   } catch (error) {
-    console.error("导出失败:", error);
+    log.error("导出失败:", error);
     ElMessage.error("导出失败：" + error.message);
   } finally {
     batchExporting.value = false;
@@ -2142,7 +2276,7 @@ const handleBatchSendToAI = async () => {
       },
     });
   } catch (error) {
-    console.error("发送到AI生成失败:", error);
+    log.error("发送到AI生成失败:", error);
     ElMessage.error("发送失败：" + error.message);
   } finally {
     batchSendingToAI.value = false;

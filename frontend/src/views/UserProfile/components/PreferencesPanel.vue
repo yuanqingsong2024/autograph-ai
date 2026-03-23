@@ -113,6 +113,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("PreferencesPanel");
 import { ref, watch, nextTick } from "vue";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
@@ -216,7 +218,7 @@ const savePreferences = async () => {
     await nextTick();
     ElMessage.success("偏好设置已保存");
   } catch (error) {
-    console.error("保存偏好设置失败:", error);
+    log.error("保存偏好设置失败:", error);
     ElMessage.error("保存失败，请重试");
   } finally {
     saving.value = false;

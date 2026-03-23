@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from services.content_optimizer import get_content_optimizer
 
-router = APIRouter(prefix="/api/content-optimization", tags=["content-optimization"])
+router = APIRouter(prefix="/api/v1/content-optimization", tags=["content-optimization"])
 
 
 # Pydantic 模型

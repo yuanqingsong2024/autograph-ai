@@ -7,7 +7,7 @@ from typing import Dict, Any
 import logging
 
 from backend.models.schemas import BaseResponse
-from backend.middleware.no_auth_middleware import get_current_user
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 

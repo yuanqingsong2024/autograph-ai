@@ -23,10 +23,10 @@ let oauthServer = null;
 const APP_CONFIG = {
   name: "Autograph.ai",
   version: app.getVersion(),
-  minWidth: 1200,
-  minHeight: 800,
-  defaultWidth: 1400,
-  defaultHeight: 900,
+  minWidth: 1000,
+  minHeight: 650,
+  defaultWidth: 1100,
+  defaultHeight: 700,
 };
 
 // 创建启动画面
@@ -132,12 +132,13 @@ function createMainWindow() {
     defaultHeight: APP_CONFIG.defaultHeight,
   });
 
+  // 始终默认窗口化，不恢复最大化状态
+  mainWindowState.isMaximized = false;
+
   // 创建浏览器窗口
   mainWindow = new BrowserWindow({
-    x: mainWindowState.x,
-    y: mainWindowState.y,
-    width: mainWindowState.width,
-    height: mainWindowState.height,
+    width: APP_CONFIG.defaultWidth, // 强制使用默认宽度，不使用记忆的内容
+    height: APP_CONFIG.defaultHeight, // 强制使用默认高度，不使用记忆的内容
     minWidth: APP_CONFIG.minWidth,
     minHeight: APP_CONFIG.minHeight,
     show: false, // 初始不显示，等加载完成后再显示
@@ -155,14 +156,14 @@ function createMainWindow() {
     },
   });
 
-  // 让windowStateKeeper管理窗口
-  mainWindowState.manage(mainWindow);
+  // 禁用 windowStateKeeper 管理窗口，防止它在加载后强制最大化
+  // mainWindowState.manage(mainWindow);
 
   // 加载应用
   if (isDev) {
     console.log("Loading development URL: http://localhost:5173");
     mainWindow.loadURL("http://localhost:5173");
-    // mainWindow.webContents.openDevTools() // 关闭开发者工具调试窗口
+    // mainWindow.webContents.openDevTools() // 开启开发者工具调试窗口
   } else {
     console.log("Loading production file");
     // 修复生产环境路径
@@ -188,6 +189,15 @@ function createMainWindow() {
   mainWindow.once("ready-to-show", () => {
     console.log("Main window ready to show");
     mainWindow.show();
+
+    // 强制取消最大化
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    }
+
+    // 强制设置大小
+    mainWindow.setSize(APP_CONFIG.defaultWidth, APP_CONFIG.defaultHeight);
+    mainWindow.center();
 
     // 聚焦窗口
     if (isDev) {
@@ -471,6 +481,27 @@ function createMenu() {
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
 }
+
+// 证书验证错误处理（修复 "unknown certificate verification error"）
+// 开发环境下信任本地自签名证书，生产环境保持严格验证
+app.on(
+  "certificate-error",
+  (event, webContents, url, error, certificate, callback) => {
+    const isLocalhost =
+      url.startsWith("https://localhost") ||
+      url.startsWith("https://127.0.0.1");
+    if (isDev || isLocalhost) {
+      // 开发环境或本地地址：信任证书，防止白屏/请求失败
+      event.preventDefault();
+      callback(true);
+      console.warn(`[Certificate] 信任本地证书: ${url}`);
+    } else {
+      // 生产环境：保持严格验证
+      callback(false);
+      console.error(`[Certificate] 证书验证失败: ${url} - ${error}`);
+    }
+  },
+);
 
 // 应用事件处理
 app.whenReady().then(() => {

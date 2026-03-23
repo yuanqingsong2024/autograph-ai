@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="theme-switch-container">
     <!-- 简单切换按钮 -->
     <div v-if="mode === 'simple'" class="theme-switch-simple">
@@ -138,6 +138,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("ThemeSwitch");
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import {
   Sunny,
@@ -147,8 +149,8 @@ import {
   Check,
   Loading,
 } from "@element-plus/icons-vue";
-import { globalThemeSystemManager, THEME_TYPES } from "@/utils/theme-system.js";
-import { themePerformanceOptimizer } from "@/utils/theme-performance.js";
+import { globalThemeSystemManager, THEME_TYPES } from "@/utils/theme-system";
+import { themePerformanceOptimizer } from "@/utils/theme-performance";
 import { ElMessage } from "element-plus";
 
 // Props 定义
@@ -343,7 +345,7 @@ const handleThemeSelect = async (themeValue) => {
       }
     }, transitionConfig.duration);
   } catch (error) {
-    console.error("Theme switch failed:", error);
+    log.error("Theme switch failed:", error);
     // 确保清理过渡状态
     themePerformanceOptimizer.cleanupTransition();
     isTransitioning.value = false;
@@ -365,9 +367,9 @@ const setupThemeListener = () => {
 const updatePerformanceStats = () => {
   try {
     // 可以在这里添加性能统计逻辑
-    console.log("Theme performance updated");
+    log.debug("Theme performance updated");
   } catch (error) {
-    console.warn("Failed to get performance stats:", error);
+    log.warn("Failed to get performance stats:", error);
   }
 };
 
@@ -383,12 +385,12 @@ const applyPerformanceDegradation = () => {
   // 根据性能级别添加相应的类
   if (performanceLevel === "low") {
     html.classList.add("theme-reduced-motion");
-    console.log("🔋 低性能设备检测：已禁用主题过渡动画");
+    log.debug("🔋 低性能设备检测：已禁用主题过渡动画");
   } else if (performanceLevel === "medium") {
     html.classList.add("theme-medium-performance");
-    console.log("⚡ 中等性能设备检测：已简化主题过渡效果");
+    log.debug("⚡ 中等性能设备检测：已简化主题过渡效果");
   } else {
-    console.log("🚀 高性能设备检测：启用完整主题过渡效果");
+    log.debug("🚀 高性能设备检测：启用完整主题过渡效果");
   }
 
   return performanceLevel;
@@ -404,7 +406,7 @@ onMounted(() => {
   // 需求4.5: 检测设备性能并应用降级策略
   applyPerformanceDegradation();
 
-  console.log("✅ ThemeSwitch 组件初始化成功");
+  log.debug("✅ ThemeSwitch 组件初始化成功");
 });
 
 // 组件卸载

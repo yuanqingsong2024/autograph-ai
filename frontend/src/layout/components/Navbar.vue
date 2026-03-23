@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="navbar">
     <!-- 左侧区域 -->
     <div class="navbar-left">
@@ -252,11 +252,11 @@
       </el-dropdown>
 
       <!-- Window Controls -->
-      <div class="window-controls" style="-webkit-app-region: no-drag">
+      <div class="window-controls">
         <div
           class="window-control-btn"
           :title="tooltipConfig.window.minimize"
-          @click="minimizeWindow"
+          @click.stop="minimizeWindow"
         >
           <el-icon><Minus /></el-icon>
         </div>
@@ -267,7 +267,7 @@
               ? tooltipConfig.window.restore
               : tooltipConfig.window.maximize
           "
-          @click="toggleMaximize"
+          @click.stop="toggleMaximize"
         >
           <el-icon v-if="!isMaximized"><FullScreen /></el-icon>
           <el-icon v-else><Aim /></el-icon>
@@ -275,7 +275,7 @@
         <div
           class="window-control-btn close-btn"
           :title="tooltipConfig.window.close"
-          @click="closeWindow"
+          @click.stop="closeWindow"
         >
           <el-icon><Close /></el-icon>
         </div>
@@ -285,6 +285,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("Navbar");
 import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -292,8 +294,8 @@ import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
 import { formatRelativeTime } from "@/utils";
 import api from "@/api";
-import notificationService from "@/services/NotificationService.js";
-import { globalThemeSystemManager } from "@/utils/theme-system.js";
+import notificationService from "@/services/NotificationService";
+import { globalThemeSystemManager } from "@/utils/theme-system";
 import {
   Fold,
   Expand,
@@ -366,12 +368,12 @@ const fetchUserStats = async () => {
         draftCount: Number(statsData.draftCount) || 0,
       };
 
-      console.log("用户统计数据加载成功:", userStats.value);
+      log.debug("用户统计数据加载成功:", userStats.value);
     } else {
       throw new Error("响应数据格式错误");
     }
   } catch (error) {
-    console.error("获取用户统计数据失败:", error);
+    log.error("获取用户统计数据失败:", error);
 
     // 尝试从本地存储获取缓存数据
     const cachedStats = localStorage.getItem("userStats");
@@ -384,10 +386,10 @@ const fetchUserStats = async () => {
           publishedCount: Number(parsed.publishedCount) || 0,
           draftCount: Number(parsed.draftCount) || 0,
         };
-        console.log("使用缓存的统计数据:", userStats.value);
+        log.debug("使用缓存的统计数据:", userStats.value);
         return;
       } catch (parseError) {
-        console.error("解析缓存数据失败:", parseError);
+        log.error("解析缓存数据失败:", parseError);
       }
     }
 
@@ -398,7 +400,7 @@ const fetchUserStats = async () => {
       publishedCount: 0,
       draftCount: 0,
     };
-    console.log("使用默认统计数据:", userStats.value);
+    log.debug("使用默认统计数据:", userStats.value);
   }
 
   // 缓存成功获取的数据
@@ -423,7 +425,7 @@ const fetchUserNotifications = async () => {
   // 防止重复调用
   const now = Date.now();
   if (isFetchingNotifications || now - lastFetchTime < FETCH_COOLDOWN) {
-    console.log("跳过重复的通知获取请求");
+    log.debug("跳过重复的通知获取请求");
     return;
   }
 
@@ -478,7 +480,7 @@ const fetchUserNotifications = async () => {
       }));
     }
   } catch (error) {
-    console.error("获取通知消息失败:", error);
+    log.error("获取通知消息失败:", error);
     // 降级到本地通知服务
     const localNotifications = notificationService.getAllNotifications();
     notifications.value = localNotifications.map((notif) => ({
@@ -544,25 +546,41 @@ const handleFullscreenChange = () => {
 
 // 窗口控制方法
 const minimizeWindow = () => {
+  log.info("【操作】点击了最小化按钮", {
+    hasElectronAPI: !!window.electronAPI,
+  });
+  console.log("Minimize clicked, electronAPI:", !!window.electronAPI);
   if (window.electronAPI) {
     window.electronAPI.minimizeWindow();
+  } else {
+    ElMessage.error("未找到 electronAPI，可能是环境未正确加载");
   }
 };
 
 const toggleMaximize = async () => {
+  log.info("【操作】点击了最大化/还原按钮", {
+    hasElectronAPI: !!window.electronAPI,
+  });
+  console.log("Maximize clicked, electronAPI:", !!window.electronAPI);
   if (window.electronAPI) {
     try {
       const newMaximizedState = await window.electronAPI.toggleMaximize();
       isMaximized.value = newMaximizedState;
     } catch (error) {
-      console.error("窗口最大化切换失败:", error);
+      log.error("窗口最大化切换失败:", error);
     }
+  } else {
+    ElMessage.error("未找到 electronAPI，可能是环境未正确加载");
   }
 };
 
 const closeWindow = () => {
+  log.info("【操作】点击了关闭按钮", { hasElectronAPI: !!window.electronAPI });
+  console.log("Close clicked, electronAPI:", !!window.electronAPI);
   if (window.electronAPI) {
     window.electronAPI.closeWindow();
+  } else {
+    ElMessage.error("未找到 electronAPI，可能是环境未正确加载");
   }
 };
 
@@ -574,7 +592,7 @@ const viewAllNotifications = () => {
 // 处理通知点击
 const handleNotificationClick = async (notification) => {
   if (!notification || !notification.id) {
-    console.warn("无效的通知数据");
+    log.warn("无效的通知数据");
     return;
   }
 
@@ -617,21 +635,21 @@ const handleNotificationClick = async (notification) => {
       try {
         await api.notification.markAsRead(notification.id);
       } catch (apiError) {
-        console.warn("后端标记已读失败，但本地已标记:", apiError);
+        log.warn("后端标记已读失败，但本地已标记:", apiError);
       }
     }
 
     // 刷新通知列表
     fetchUserNotifications();
   } catch (error) {
-    console.error("标记通知为已读失败:", error);
+    log.error("标记通知为已读失败:", error);
   }
 };
 
 // 移除单个通知
 const removeNotification = async (id) => {
   if (!id) {
-    console.warn("通知ID无效，无法删除");
+    log.warn("通知ID无效，无法删除");
     return;
   }
 
@@ -644,7 +662,7 @@ const removeNotification = async (id) => {
       try {
         await api.notification.delete(id);
       } catch (apiError) {
-        console.warn("从后端删除通知失败，但本地已删除:", apiError);
+        log.warn("从后端删除通知失败，但本地已删除:", apiError);
       }
     }
 
@@ -652,7 +670,7 @@ const removeNotification = async (id) => {
     fetchUserNotifications();
     ElMessage.success("通知已删除");
   } catch (error) {
-    console.error("删除通知失败:", error);
+    log.error("删除通知失败:", error);
     ElMessage.error("删除通知失败，请稍后重试");
   }
 };
@@ -667,14 +685,14 @@ const clearAllNotifications = async () => {
     try {
       await api.notification.clearAll();
     } catch (apiError) {
-      console.warn("清空通知API调用失败，但本地已清空:", apiError);
+      log.warn("清空通知API调用失败，但本地已清空:", apiError);
     }
 
     // 刷新通知列表
     fetchUserNotifications();
     ElMessage.success("通知已清空");
   } catch (error) {
-    console.error("清空通知失败:", error);
+    log.error("清空通知失败:", error);
     // 即使失败，也清空本地显示
     notifications.value = [];
     ElMessage.warning("通知已本地清空");
@@ -933,6 +951,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   flex-shrink: 0; /* 防止右侧区域被压缩 */
+  padding-right: 140px; /* 为绝对定位的窗口控制按钮留出空间 */
 }
 
 .stats-container {
@@ -1274,10 +1293,14 @@ onUnmounted(() => {
 
 // 窗口控制按钮样式
 .window-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
   display: flex;
   align-items: center;
-  gap: 1px;
-  margin-left: 10px;
+  z-index: 9999; /* 确保在最顶层 */
+  -webkit-app-region: no-drag !important;
 
   .dark & {
     background-color: transparent;
@@ -1289,11 +1312,13 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   width: 46px;
-  height: 32px;
+  height: 100%; /* 充满整个导航栏高度 */
   cursor: pointer;
   transition: background-color 0.2s;
   border: none;
   background-color: transparent;
+  -webkit-app-region: no-drag !important;
+  pointer-events: auto !important;
 
   &:hover {
     background-color: rgba(0, 0, 0, 0.1);

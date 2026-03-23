@@ -57,6 +57,7 @@ monitoring_service = get_monitoring_service()
 # 路由导入
 # =============================================================================
 
+logger = logging.getLogger(__name__)
 from routers import (
     config,
     publishing,
@@ -69,7 +70,7 @@ from routers import (
     versions,
     recommendations,
     ai_models,
-    api_keys,
+    ai_providers,   # 新：供应商分层配置
     api_keys,
     usage_and_cost,
     content_optimization,
@@ -81,10 +82,13 @@ from routers import (
     trending,
     file_storage,
     sort_order,
+    crawler_management,
+    temp_results,
+    workflows,
 )
 from core.database_config import db_manager
 
-print("✅ 路由模块加载完成")
+logger.info("✅ 路由模块加载完成")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -105,10 +109,10 @@ async def lifespan(app: FastAPI):
     
     # 启动时测试数据库连接
     if db_manager.test_connection():
-        print("✅ 数据库连接正常")
+        logger.info("✅ 数据库连接正常")
         startup_logger.info("数据库连接正常")
     else:
-        print("❌ 数据库连接失败")
+        logger.error("❌ 数据库连接失败")
         startup_logger.error("数据库连接失败")
     
     # 初始化热门话题后台调度器
@@ -177,11 +181,11 @@ async def lifespan(app: FastAPI):
         # 关联调度器到服务
         trending_service.set_scheduler(scheduler)
         
-        print(f"✅ 热门话题后台调度器已启动（刷新间隔: {refresh_interval}秒）")
+        logger.info(f"✅ 热门话题后台调度器已启动（刷新间隔: {refresh_interval}秒）")
         startup_logger.info(f"热门话题后台调度器已启动，刷新间隔: {refresh_interval}秒")
         
     except Exception as e:
-        print(f"⚠️ 热门话题后台调度器启动失败: {str(e)}")
+        logger.error(f"⚠️ 热门话题后台调度器启动失败: {str(e)}")
         startup_logger.warning(f"热门话题后台调度器启动失败: {str(e)}", exc_info=True)
     
     yield
@@ -193,10 +197,10 @@ async def lifespan(app: FastAPI):
     if scheduler:
         try:
             await shutdown_scheduler()
-            print("✅ 热门话题后台调度器已停止")
+            logger.info("✅ 热门话题后台调度器已停止")
             startup_logger.info("热门话题后台调度器已停止")
         except Exception as e:
-            print(f"⚠️ 停止调度器时出错: {str(e)}")
+            logger.warning(f"⚠️ 停止调度器时出错: {str(e)}")
             startup_logger.error(f"停止调度器时出错: {str(e)}", exc_info=True)
     
     # 关闭 RSSHub 适配器
@@ -467,18 +471,57 @@ app.add_middleware(
 )
 
 # =============================================================================
+# API 限流中间件
+# =============================================================================
+
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+
+# 默认 60 次/分钟/IP，可通过环境变量覆盖
+_rate_limit = os.getenv("RATE_LIMIT", "60/minute")
+limiter = Limiter(key_func=get_remote_address, default_limits=[_rate_limit])
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# =============================================================================
 # 路由注册
 # =============================================================================
 
-API_PREFIX = "/api"
+API_PREFIX = "/api/v1"
+
+# 兼容中间件：将旧版 /api/* 请求重定向到 /api/v1/*
+# 当前端更新 baseURL 后可移除
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import RedirectResponse
+
+
+class APIVersionCompatMiddleware(BaseHTTPMiddleware):
+    """
+    向后兼容中间件 — 将 /api/xxx 请求 307 重定向到 /api/v1/xxx
+
+    前端完成 baseURL 迁移后可安全移除此中间件
+    """
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+        # 匹配旧路径 /api/xxx（排除 /api/v1/*）
+        if path.startswith("/api/") and not path.startswith("/api/v1/"):
+            new_path = "/api/v1/" + path[5:]  # 去掉 /api/ 加上 /api/v1/
+            query = str(request.url.query)
+            new_url = new_path + ("?" + query if query else "")
+            return RedirectResponse(url=new_url, status_code=307)
+        return await call_next(request)
+
+
+app.add_middleware(APIVersionCompatMiddleware)
 
 # 核心业务路由
 app.include_router(config.router, prefix=f"{API_PREFIX}/configs", tags=["系统配置"])
-app.include_router(config.router, prefix="/configs", tags=["系统配置-兼容路径"])  # 兼容直接访问
 app.include_router(publishing.router, prefix=f"{API_PREFIX}/publishing", tags=["内容发布"])
 app.include_router(ai_generation.router, prefix=f"{API_PREFIX}/ai-generation", tags=["AI生成"])
-app.include_router(ai_generation.router, prefix=f"{API_PREFIX}/aiGeneration", tags=["AI生成-前端路径"])  # 前端兼容
 app.include_router(data_collection.router, prefix=f"{API_PREFIX}/data-collection", tags=["数据采集"])
+app.include_router(crawler_management.router, prefix=f"{API_PREFIX}/data-collection", tags=["爬虫管理"])
+app.include_router(temp_results.router, prefix=f"{API_PREFIX}/data-collection", tags=["临时结果"])
 app.include_router(statistics.router, prefix=f"{API_PREFIX}/statistics", tags=["用户统计"])
 app.include_router(notification.router, prefix=f"{API_PREFIX}/notification", tags=["通知消息"])
 app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["用户认证"])
@@ -492,12 +535,12 @@ app.include_router(content_rewriting.router, tags=["内容改写"])
 
 # AI模型和API配置路由（路由内部已有 /api 前缀）
 app.include_router(ai_models.router, tags=["AI模型"])
+app.include_router(ai_providers.router, tags=["AI供应商配置"])  # 新：供应商分层配置
 app.include_router(api_keys.router, tags=["API密钥"])
 app.include_router(api_config.router, prefix=f"{API_PREFIX}/api-config", tags=["API配置"])
 
 # 统计和监控路由
 app.include_router(usage_and_cost.router, prefix=f"{API_PREFIX}/cost-stats", tags=["成本统计"])
-app.include_router(usage_and_cost.router, prefix=f"{API_PREFIX}/usage", tags=["使用统计"]) # 兼容旧路径
 app.include_router(monitoring.router, tags=["系统监控"])
 app.include_router(crawler_monitoring.router, tags=["爬虫监控"])
 
@@ -507,10 +550,32 @@ app.include_router(file_storage.router, prefix=API_PREFIX, tags=["文件存储"]
 app.include_router(batch_operations.router, prefix=API_PREFIX, tags=["批量操作"])
 app.include_router(sort_order.router, tags=["排序管理"])
 
-# 健康检查
+# 工作流引擎路由
+app.include_router(workflows.router, prefix=API_PREFIX, tags=["工作流管理"])
+
+# 健康检查（轻量级，用于负载均衡器探针）
+_app_start_time = datetime.now()
+
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok", "message": "Autograph AI API is running"}
+    """轻量级健康检查 — 供负载均衡器/K8s 探针使用"""
+    # DB 连通性快速检测
+    db_ok = False
+    try:
+        db_ok = db_manager.test_connection()
+    except Exception:
+        pass
+
+    uptime_seconds = (datetime.now() - _app_start_time).total_seconds()
+    status = "ok" if db_ok else "degraded"
+
+    return {
+        "status": status,
+        "version": "1.0.0",
+        "uptime_seconds": round(uptime_seconds),
+        "database": "connected" if db_ok else "disconnected",
+        "message": "Autograph AI API is running",
+    }
 
 # 系统信息
 @app.get("/api/system/info")
@@ -522,7 +587,7 @@ async def get_system_info():
     # 获取数据库类型
     try:
         db_type = db_manager.db_type if hasattr(db_manager, 'db_type') else 'SQLite'
-    except:
+    except Exception:
         db_type = 'SQLite'
     
     # 获取运行环境
@@ -589,7 +654,7 @@ if __name__ == "__main__":
         },
     }
     
-    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting Autograph AI Backend Server...")
+    logger.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting Autograph AI Backend Server...")
     uvicorn.run(
         "main:app",
         host="0.0.0.0",

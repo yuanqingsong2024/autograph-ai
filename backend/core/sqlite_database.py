@@ -21,6 +21,9 @@ sys.path.append(str(project_root))
 # 导入统一数据库配置
 from backend.core.database_config import db_manager, get_database_info
 
+import logging
+logger = logging.getLogger(__name__)
+
 class SQLiteDatabase:
     """SQLite数据库操作类"""
     
@@ -123,7 +126,7 @@ def get_user_platform_configs(user_id: int) -> Dict[str, Any]:
         }
         
     except Exception as e:
-        print(f"获取用户平台配置失败: {e}")
+        logger.error(f"获取用户平台配置失败: {e}")
         return {"platforms": {}, "summary": {}}
 
 def get_generated_content(user_id: int = 1, limit: int = 50) -> List[Dict]:
@@ -152,7 +155,7 @@ def get_generated_content(user_id: int = 1, limit: int = 50) -> List[Dict]:
         return contents
         
     except Exception as e:
-        print(f"获取生成内容失败: {e}")
+        logger.error(f"获取生成内容失败: {e}")
         return []
 
 def save_publish_record(content_id: int, platform: str, platform_post_id: str = '', 
@@ -179,7 +182,7 @@ def save_publish_record(content_id: int, platform: str, platform_post_id: str = 
         return True
         
     except Exception as e:
-        print(f"保存发布记录失败: {e}")
+        logger.error(f"保存发布记录失败: {e}")
         return False
 
 def get_publish_records(user_id: int = 1, limit: int = 50) -> List[Dict]:
@@ -198,7 +201,7 @@ def get_publish_records(user_id: int = 1, limit: int = 50) -> List[Dict]:
         return records
         
     except Exception as e:
-        print(f"获取发布记录失败: {e}")
+        logger.error(f"获取发布记录失败: {e}")
         return []
 
 def test_database_connection():
@@ -211,33 +214,33 @@ def test_database_connection():
         result = db.execute_query("SELECT COUNT(*) as count FROM generated_contents")
         content_count = result[0]['count'] if result else 0
         
-        print(f"✅ 数据库连接成功")
-        print(f"📊 配置数量: {config_count}")
-        print(f"📊 内容数量: {content_count}")
+        logger.info(f"✅ 数据库连接成功")
+        logger.info(f"📊 配置数量: {config_count}")
+        logger.info(f"📊 内容数量: {content_count}")
         
         return True
         
     except Exception as e:
-        print(f"❌ 数据库连接失败: {e}")
+        logger.error(f"❌ 数据库连接失败: {e}")
         return False
 
 if __name__ == "__main__":
     # 测试数据库功能
-    print("🧪 测试SQLite数据库功能...")
+    logger.info("🧪 测试SQLite数据库功能...")
     
     if test_database_connection():
-        print("\n📊 测试平台配置查询...")
+        logger.info("\n📊 测试平台配置查询...")
         configs = get_user_platform_configs(1)
-        print(f"平台配置摘要: {configs['summary']}")
+        logger.info(f"平台配置摘要: {configs['summary']}")
         
-        print("\n📝 测试内容查询...")
+        logger.info("\n📝 测试内容查询...")
         contents = get_generated_content(1, 3)
-        print(f"找到 {len(contents)} 篇内容")
+        logger.info(f"找到 {len(contents)} 篇内容")
         
-        print("\n📚 测试发布记录查询...")
+        logger.info("\n📚 测试发布记录查询...")
         records = get_publish_records(1, 5)
-        print(f"找到 {len(records)} 条发布记录")
+        logger.info(f"找到 {len(records)} 条发布记录")
         
-        print("\n🎉 所有测试通过!")
+        logger.info("\n🎉 所有测试通过!")
     else:
-        print("\n❌ 数据库测试失败")
+        logger.error("\n❌ 数据库测试失败")

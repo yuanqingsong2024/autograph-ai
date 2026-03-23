@@ -46,6 +46,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("AuthSuccess");
 import { ref, onMounted, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
@@ -82,7 +84,7 @@ const handleAuthCallback = async () => {
       throw new Error("认证令牌验证失败");
     }
   } catch (error) {
-    console.error("认证回调处理失败:", error);
+    log.error("认证回调处理失败:", error);
     errorMessage.value = error.message || "登录过程中发生未知错误";
     success.value = false;
   } finally {

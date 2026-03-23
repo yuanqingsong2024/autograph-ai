@@ -66,6 +66,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("ProfileHeader");
 import { computed, nextTick, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
@@ -179,7 +181,7 @@ const handleUploadSuccess = (data) => {
 };
 
 const handleUploadError = (error) => {
-  console.error("头像上传失败:", error);
+  log.error("头像上传失败:", error);
 };
 
 const handleValidationError = (error) => {

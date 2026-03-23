@@ -5,12 +5,10 @@ import asyncio
 from typing import List, Dict, Any
 try:
     import dashscope
-    from dashscope import Generation
+    from dashscope import Generation, ImageSynthesis
     DASHSCOPE_AVAILABLE = True
 except ImportError:
     DASHSCOPE_AVAILABLE = False
-    print("⚠️  dashscope 未安装，通义千问功能将不可用")
-    print("   安装命令: pip install dashscope")
 
 from .base_adapter import (
     AIModelAdapter,
@@ -19,6 +17,12 @@ from .base_adapter import (
     ModelNotFoundError,
     RateLimitError
 )
+
+import logging
+logger = logging.getLogger(__name__)
+
+if not DASHSCOPE_AVAILABLE:
+    logger.warning("dashscope 未安装，通义千问功能将不可用。安装命令: pip install dashscope")
 
 
 class QwenAdapter(AIModelAdapter):
@@ -49,6 +53,12 @@ class QwenAdapter(AIModelAdapter):
             "description": "支持超长文本，最大30K tokens",
             "max_tokens": 30000,
             "cost_per_1k_tokens": 0.02
+        },
+        "wanx-v1": {
+            "display_name": "通义万相-V1",
+            "description": "阿里云通义万相生图模型",
+            "max_tokens": 0,
+            "cost_per_1k_tokens": 0.0
         }
     }
     
@@ -169,7 +179,47 @@ class QwenAdapter(AIModelAdapter):
             if "dashscope" in str(e).lower():
                 raise APIKeyError(f"API调用失败: {str(e)}")
             raise
-    
+            
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024*1024",
+        n: int = 1,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        生成图片
+        """
+        try:
+            # 兼容 OpenAI 的 1024x1024，转换成阿里云格式 1024*1024
+            dashscope_size = size.replace("x", "*")
+            
+            # 使用 ImageSynthesis 异步调用
+            response = await asyncio.to_thread(
+                ImageSynthesis.call,
+                model="wanx-v1",
+                prompt=prompt,
+                n=n,
+                size=dashscope_size,
+                **kwargs
+            )
+            
+            if response.status_code != 200:
+                self._handle_error(response)
+                
+            results = response.output.get("results", [])
+            images = [{"url": res.get("url")} for res in results if "url" in res]
+            
+            return {
+                "success": True,
+                "data": images,
+                "provider": "qwen",
+                "model": "wanx-v1",
+            }
+        except Exception as e:
+            logger.error(f"千问生图调用异常: {str(e)}")
+            raise
+
     def get_model_info(self) -> Dict[str, Any]:
         """
         获取模型信息
@@ -202,7 +252,7 @@ class QwenAdapter(AIModelAdapter):
             return response.get('content') is not None
         
         except Exception as e:
-            print(f"连接测试失败: {str(e)}")
+            logger.error(f"连接测试失败: {str(e)}")
             return False
     
     def _handle_error(self, response):

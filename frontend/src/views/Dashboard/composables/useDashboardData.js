@@ -1,4 +1,4 @@
-/**
+﻿/**
  * useDashboardData - 仪表板数据管理组合式函数
  *
  * 提供仪表板数据获取、刷新和管理功能
@@ -25,7 +25,9 @@
  */
 import { ref, reactive, onMounted, onUnmounted } from "vue";
 import { ElMessage } from "element-plus";
-import { DashboardStatsService } from "@/services/dashboard-stats-service.js";
+import { DashboardStatsService } from "@/services/dashboard-stats-service";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useDashboardData");
 
 export function useDashboardData() {
   // 响应式数据
@@ -106,7 +108,7 @@ export function useDashboardData() {
         });
       }
     } catch (error) {
-      console.warn("显示消息失败:", error);
+      log.warn("显示消息失败:", error);
     }
   };
 
@@ -118,7 +120,7 @@ export function useDashboardData() {
   const safeUpdateStats = (target, source) => {
     try {
       if (!target || !source || typeof source !== "object") {
-        console.warn("safeUpdateStats: 无效的参数");
+        log.warn("safeUpdateStats: 无效的参数");
         return;
       }
 
@@ -129,7 +131,7 @@ export function useDashboardData() {
         }
       }
     } catch (error) {
-      console.error("安全更新统计数据失败:", error);
+      log.error("安全更新统计数据失败:", error);
     }
   };
 
@@ -152,7 +154,7 @@ export function useDashboardData() {
           return; // 成功获取数据，直接返回
         }
       } catch (apiError) {
-        console.warn("API获取统计数据失败:", apiError);
+        log.warn("API获取统计数据失败:", apiError);
       }
 
       // 第二层：使用降级数据
@@ -161,7 +163,7 @@ export function useDashboardData() {
         safeUpdateStats(stats, fallbackStats);
         stats.pendingPublish = Math.floor(Math.random() * 10);
       } catch (fallbackError) {
-        console.error("使用降级数据失败:", fallbackError);
+        log.error("使用降级数据失败:", fallbackError);
 
         // 第三层：手动设置基本数据
         try {
@@ -175,11 +177,11 @@ export function useDashboardData() {
           stats.publishGrowth = 12;
           stats.pendingPublish = 5;
         } catch (manualError) {
-          console.error("手动设置数据也失败:", manualError);
+          log.error("手动设置数据也失败:", manualError);
         }
       }
     } catch (error) {
-      console.error("loadStats整体执行失败:", error);
+      log.error("loadStats整体执行失败:", error);
     } finally {
       loading.value = false;
     }
@@ -197,7 +199,7 @@ export function useDashboardData() {
       // 使用安全的消息显示函数
       safeShowMessage("success", "活动数据已刷新", 3000);
     } catch (error) {
-      console.error("刷新活动失败:", error);
+      log.error("刷新活动失败:", error);
       // 使用安全的消息显示函数
       safeShowMessage("error", "刷新活动失败", 5000);
     }

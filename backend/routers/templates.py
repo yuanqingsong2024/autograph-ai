@@ -10,7 +10,7 @@ import json
 from services.template_service import TemplateService
 from core.database_config import db_manager
 
-router = APIRouter(prefix="/api/templates")
+router = APIRouter(prefix="/api/v1/templates")
 
 # 模板服务
 template_service = TemplateService(db_manager)

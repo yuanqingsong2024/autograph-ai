@@ -193,19 +193,18 @@ onUnmounted(() => {
   position: fixed;
   top: 0;
   left: 0;
-  right: 0;
+  right: 150px; /* 留出右侧空间给窗口控制按钮，避免遮挡 */
   height: 60px;
-  width: 100vw;
-  z-index: 99999;
+  width: calc(100vw - 150px);
+  z-index: 997; /* 降低z-index，确保低于右侧控制按钮 */
   -webkit-app-region: drag;
-  background: rgba(64, 158, 255, 0.2);
+  background: rgba(64, 158, 255, 0); /* 开发调试时可以设为0.2查看区域 */
   transition: all 0.2s;
-  pointer-events: none; /* 修改为none，避免遮挡底层按钮 */
+  pointer-events: auto; /* 必须是auto才能拖拽，但要在右侧留白 */
   cursor: move;
 
   &:hover {
-    background: rgba(64, 158, 255, 0.4);
-    box-shadow: inset 0 0 10px rgba(64, 158, 255, 0.5);
+    background: rgba(64, 158, 255, 0.05);
   }
 }
 

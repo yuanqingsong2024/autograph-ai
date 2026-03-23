@@ -12,6 +12,9 @@ import logging
 from backend.services.ai_adapters.base_adapter import AIModelAdapter, AIModelError
 from backend.services.ai_adapters.qwen_adapter import QwenAdapter
 from backend.services.ai_adapters.wenxin_adapter import WenxinAdapter
+from backend.services.ai_adapters.openai_adapter import OpenAIAdapter
+from backend.services.ai_adapters.anthropic_adapter import AnthropicAdapter
+from backend.services.ai_adapters.adapter_factory import AdapterFactory
 from backend.services.usage_tracker import get_usage_tracker
 
 load_dotenv()
@@ -56,65 +59,97 @@ class AIModelManager:
     async def _load_from_database(self, db: AsyncSession):
         """
         从数据库加载模型配置
-        
-        Args:
-            db: 数据库会话
+
+        加载策略：
+          1. 优先从新 ai_providers + ai_provider_models 表加载（供应商分层架构）
+          2. 若新表无数据，则回退到旧 ai_model_configs 表
         """
         try:
-            # 导入必要的模块
-            from backend.services.ai_model_service import AIModelConfig
             from backend.services.config_manager import config_manager
-            
-            # 查询所有启用的模型
+
+            # ── 尝试从新供应商表加载 ──────────────────────────────────────
+            try:
+                from backend.services.ai_provider_service import AIProviderService, AIProvider, AIProviderModel
+                provider_service = AIProviderService(db=db, config_manager=config_manager)
+                provider_data_list = await provider_service.get_enabled_providers_with_models()
+
+                if provider_data_list:
+                    for pdata in provider_data_list:
+                        for mdata in pdata["models"]:
+                            try:
+                                adapter = AdapterFactory.create(
+                                    provider_key=pdata["provider_key"],
+                                    api_key=pdata["api_key"],
+                                    model_id=mdata["model_id"],
+                                    base_url=pdata.get("base_url"),
+                                    secret_key=pdata.get("secret_key"),
+                                )
+                                # adapter_name = "provider_key/model_id" 格式，便于唯一标识
+                                adapter_name = f"{pdata['provider_key']}/{mdata['model_id']}"
+                                await self.register_adapter(adapter_name, adapter, skip_test=True)
+                                logger.info("✅ 已加载模型: %s (%s)", mdata["display_name"], adapter_name)
+
+                                if mdata.get("is_default") and not self.default_model:
+                                    self.default_model = adapter_name
+                                    logger.info("✅ 默认模型: %s", adapter_name)
+                            except Exception as e:
+                                logger.error("⚠️  加载模型 %s/%s 失败: %s", pdata["provider_key"], mdata["model_id"], e)
+
+                    # 若没有明确的默认模型，取第一个
+                    if not self.default_model and self.adapters:
+                        self.default_model = list(self.adapters.keys())[0]
+                        logger.info("✅ 默认模型（自动选取）: %s", self.default_model)
+
+                    logger.info("✅ 从新供应商表加载完成，共 %d 个适配器", len(self.adapters))
+                    return
+
+            except Exception as e:
+                logger.warning("⚠️  从新供应商表加载失败，将尝试旧表: %s", e)
+
+            # ── 回退：从旧 ai_model_configs 表加载 ───────────────────────
+            from backend.services.ai_model_service import AIModelConfig
             result = await db.execute(
                 select(AIModelConfig)
                 .where(AIModelConfig.is_enabled == True)
                 .order_by(AIModelConfig.is_default.desc())
             )
             models = result.scalars().all()
-            
+
             if not models:
                 logger.warning("数据库中没有启用的AI模型配置")
                 return
-            
-            # 加载每个模型
+
             for model in models:
                 try:
-                    # 解密API密钥
                     api_key = config_manager.decrypt_api_key(model.api_key)
-                    secret_key = None
-                    if model.secret_key:
-                        secret_key = config_manager.decrypt_api_key(model.secret_key)
-                    
-                    # 创建适配器
-                    adapter = None
-                    if model.provider == 'qwen':
-                        adapter = QwenAdapter(api_key, model.model_type)
-                    elif model.provider == 'wenxin':
-                        if secret_key:
-                            adapter = WenxinAdapter(api_key, secret_key, model.model_type)
-                    
-                    # 注册适配器
-                    if adapter:
-                        await self.register_adapter(model.model_name, adapter)
-                        logger.info(f"✅ 已加载模型: {model.display_name} ({model.model_name})")
-                        
-                        # 设置默认模型
-                        if model.is_default:
-                            self.default_model = model.model_name
-                            logger.info(f"✅ 默认模型: {model.model_name}")
-                
+                    secret_key = (
+                        config_manager.decrypt_api_key(model.secret_key)
+                        if model.secret_key else None
+                    )
+                    adapter = AdapterFactory.create(
+                        provider_key=model.provider,
+                        api_key=api_key,
+                        model_id=model.model_type,
+                        base_url=model.base_url,
+                        secret_key=secret_key,
+                    )
+                    await self.register_adapter(model.model_name, adapter, skip_test=True)
+                    logger.info("✅ 已加载模型(旧表): %s (%s)", model.display_name, model.model_name)
+
+                    if model.is_default:
+                        self.default_model = model.model_name
+                        logger.info("✅ 默认模型: %s", model.model_name)
                 except Exception as e:
-                    logger.error(f"⚠️  加载模型 {model.model_name} 失败: {str(e)}")
-            
-            # 如果没有设置默认模型，使用第一个可用的
+                    logger.error("⚠️  加载模型 %s 失败: %s", model.model_name, e)
+
             if not self.default_model and self.adapters:
                 self.default_model = list(self.adapters.keys())[0]
-                logger.info(f"✅ 默认模型: {self.default_model}")
-        
+                logger.info("✅ 默认模型（自动选取）: %s", self.default_model)
+
         except Exception as e:
-            logger.error(f"从数据库加载模型配置失败: {str(e)}")
+            logger.error("从数据库加载模型配置失败: %s", e)
             raise
+
     
     async def _load_from_env(self):
         """从环境变量加载模型配置"""
@@ -264,6 +299,56 @@ class AIModelManager:
                 
         return result
     
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        quality: str = "standard",
+        n: int = 1,
+        model: Optional[str] = None,
+        user_id: Optional[int] = None,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        生成图片
+        
+        Args:
+            prompt: 图片描述提示词
+            size: 图片尺寸
+            quality: 图片质量
+            n: 生成数量
+            model: 模型名称
+            user_id: 用户ID，用于记录使用情况
+            **kwargs: 其他参数
+        """
+        adapter = self.get_adapter(model)
+        result = await adapter.generate_image(
+            prompt=prompt,
+            size=size,
+            quality=quality,
+            n=n,
+            **kwargs
+        )
+        
+        # 记录使用情况
+        if user_id:
+            try:
+                tracker = get_usage_tracker()
+                await tracker.record_usage(
+                    user_id=user_id,
+                    provider=result.get("provider", "unknown"),
+                    model=result.get("model", model or self.default_model or "unknown"),
+                    request_type="generate_image",
+                    prompt_tokens=0,
+                    completion_tokens=n, # 以张数计算
+                    cost=result.get("cost", 0.0), # 如果适配器计算了成本
+                    status="success"
+                )
+            except Exception as e:
+                logger.error(f"记录图片生成使用情况失败: {str(e)}")
+                
+        return result
+    
     async def chat(
         self,
         messages: List[Dict[str, str]],
@@ -387,7 +472,7 @@ class AIModelManager:
             adapter = self.get_adapter(model)
             return await adapter.test_connection()
         except Exception as e:
-            print(f"模型测试失败: {str(e)}")
+            logger.error(f"模型测试失败: {str(e)}")
             return False
 
 

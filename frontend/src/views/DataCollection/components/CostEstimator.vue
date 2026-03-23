@@ -111,6 +111,8 @@
  * 需求: 3.1, 3.2, 3.3, 3.4, 3.5
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("CostEstimator");
 import { ref, computed, watch, onMounted } from "vue";
 import { Coin, Refresh, Discount, InfoFilled } from "@element-plus/icons-vue";
 import api from "@/api";
@@ -258,7 +260,7 @@ const fetchCostEstimate = async () => {
       throw new Error(response.data?.message || "获取成本预估失败");
     }
   } catch (err) {
-    console.error("获取成本预估失败:", err);
+    log.error("获取成本预估失败:", err);
     error.value = err.message || "获取成本预估失败";
     costEstimate.value = null;
   } finally {

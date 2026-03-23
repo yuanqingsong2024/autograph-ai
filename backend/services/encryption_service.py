@@ -8,6 +8,9 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from typing import Optional
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 class EncryptionService:
     """加密服务类"""
@@ -24,9 +27,9 @@ class EncryptionService:
         if not self.master_key:
             # 如果没有主密钥，生成一个新的
             self.master_key = Fernet.generate_key().decode()
-            print("⚠️  未找到加密主密钥，已生成新密钥")
-            print(f"   请将以下密钥添加到 .env 文件：")
-            print(f"   ENCRYPTION_MASTER_KEY={self.master_key}")
+            logger.warning("⚠️  未找到加密主密钥，已生成新密钥")
+            logger.info(f"   请将以下密钥添加到 .env 文件：")
+            logger.info(f"   ENCRYPTION_MASTER_KEY={self.master_key}")
         
         # 使用 PBKDF2HMAC 从主密钥派生加密密钥
         kdf = PBKDF2HMAC(
@@ -75,7 +78,7 @@ class EncryptionService:
             decrypted = self.cipher.decrypt(encrypted)
             return decrypted.decode()
         except Exception as e:
-            print(f"解密失败: {str(e)}")
+            logger.error(f"解密失败: {str(e)}")
             return ""
     
     def encrypt_dict(self, data: dict, keys_to_encrypt: list) -> dict:

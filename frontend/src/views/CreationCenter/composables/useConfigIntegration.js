@@ -11,6 +11,8 @@
 
 import { ref, computed } from "vue";
 import api from "@/api";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useConfigIntegration");
 
 export function useConfigIntegration() {
   // ==================== AI模型相关 ====================
@@ -32,7 +34,7 @@ export function useConfigIntegration() {
         aiModels.value = [];
       }
     } catch (error) {
-      console.error("加载AI模型失败:", error);
+      log.error("加载AI模型失败:", error);
       aiModelsError.value = error.message || "加载失败";
       aiModels.value = [];
     } finally {
@@ -87,7 +89,7 @@ export function useConfigIntegration() {
         apiServices.value = getDefaultAPIServices();
       }
     } catch (error) {
-      console.error("加载API服务配置失败:", error);
+      log.error("加载API服务配置失败:", error);
       apiServicesError.value = error.message || "加载失败";
       // 使用默认服务列表
       apiServices.value = getDefaultAPIServices();
@@ -214,7 +216,7 @@ export function useConfigIntegration() {
         platforms.value = getDefaultPlatforms();
       }
     } catch (error) {
-      console.error("加载平台配置失败:", error);
+      log.error("加载平台配置失败:", error);
       platformsError.value = error.message || "加载失败";
       platforms.value = getDefaultPlatforms();
     } finally {
@@ -333,7 +335,7 @@ export function useConfigIntegration() {
         realStats.value.published.successRate = data.successRate || 0;
       }
     } catch (error) {
-      console.error("加载统计数据失败:", error);
+      log.error("加载统计数据失败:", error);
     } finally {
       statsLoading.value = false;
     }

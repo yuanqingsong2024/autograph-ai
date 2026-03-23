@@ -12,7 +12,7 @@ from backend.models.schemas import (
     BaseResponse, UserConfigCreate, UserConfigResponse, UserConfigList,
     SystemConfigRequest
 )
-from backend.middleware.no_auth_middleware import get_current_user
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -260,7 +260,7 @@ async def get_config_overview(current_user: dict = Depends(get_current_user)):
                     ai_models_count = len(ai_config['models'])
                     # 使用is_enabled字段，与前端保持一致
                     enabled_ai_models_count = len([m for m in ai_config['models'] if m.get('is_enabled', True)])
-            except:
+            except Exception:
                 pass
         
         # 获取平台配置数量 - 从数据库实时查询
@@ -280,7 +280,7 @@ async def get_config_overview(current_user: dict = Depends(get_current_user)):
                     configured_platforms_count += 1
                 if config_data.get('enabled', False):
                     enabled_platforms_count += 1
-            except:
+            except Exception:
                 pass
         
         overview_data = {

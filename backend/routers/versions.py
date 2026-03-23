@@ -9,7 +9,7 @@ from datetime import datetime
 from core.database_config import db_manager
 from services.version_service import VersionService
 
-router = APIRouter(prefix="/api/versions", tags=["versions"])
+router = APIRouter(prefix="/api/v1/versions", tags=["versions"])
 
 
 # Pydantic 模型

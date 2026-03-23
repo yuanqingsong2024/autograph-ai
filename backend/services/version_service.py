@@ -133,7 +133,7 @@ class VersionService:
             if version.get('changed_fields'):
                 try:
                     version['changed_fields'] = json.loads(version['changed_fields'])
-                except:
+                except Exception:
                     version['changed_fields'] = []
         
         return versions
@@ -175,7 +175,7 @@ class VersionService:
         if version_data.get('changed_fields'):
             try:
                 version_data['changed_fields'] = json.loads(version_data['changed_fields'])
-            except:
+            except Exception:
                 version_data['changed_fields'] = []
         
         return version_data

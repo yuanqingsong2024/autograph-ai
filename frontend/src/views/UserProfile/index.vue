@@ -85,6 +85,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("UserProfile");
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -179,7 +181,7 @@ const loadStatistics = async () => {
       };
     }
   } catch (error) {
-    console.error("加载统计数据失败:", error);
+    log.error("加载统计数据失败:", error);
     ElMessage.error("加载统计数据失败");
   } finally {
     statisticsLoading.value = false;
@@ -212,7 +214,7 @@ const loadActivities = async (page = 1) => {
       hasMoreActivities.value = response.data.has_more || false;
     }
   } catch (error) {
-    console.error("加载活动记录失败:", error);
+    log.error("加载活动记录失败:", error);
     ElMessage.error("加载活动记录失败");
   } finally {
     activitiesLoading.value = false;
@@ -260,7 +262,7 @@ const handleProfileSave = async (formData) => {
     await userStore.updateUserInfo(formData);
     ElMessage.success("个人资料更新成功");
   } catch (error) {
-    console.error("保存个人资料失败:", error);
+    log.error("保存个人资料失败:", error);
     ElMessage.error("保存个人资料失败");
   }
 };
@@ -278,7 +280,7 @@ const handlePreferencesUpdate = async (preferences) => {
 
     ElMessage.success("偏好设置已更新");
   } catch (error) {
-    console.error("更新偏好设置失败:", error);
+    log.error("更新偏好设置失败:", error);
     ElMessage.error("更新偏好设置失败");
   }
 };

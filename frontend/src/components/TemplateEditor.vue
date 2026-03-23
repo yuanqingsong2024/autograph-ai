@@ -227,6 +227,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("TemplateEditor");
 import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Plus } from "@element-plus/icons-vue";
@@ -276,7 +278,7 @@ const loadCategories = async () => {
       categories.value = response.data;
     }
   } catch (error) {
-    console.error("加载分类失败:", error);
+    log.error("加载分类失败:", error);
   }
 };
 
@@ -380,7 +382,7 @@ const extractVariables = async () => {
     }
   } catch (error) {
     ElMessage.error("提取变量失败");
-    console.error("提取变量失败:", error);
+    log.error("提取变量失败:", error);
   }
 };
 
@@ -426,7 +428,7 @@ const handleSubmit = async () => {
   } catch (error) {
     if (error !== false) {
       ElMessage.error("创建模板失败");
-      console.error("创建模板失败:", error);
+      log.error("创建模板失败:", error);
     }
   } finally {
     submitting.value = false;

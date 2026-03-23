@@ -16,6 +16,8 @@ from backend.services.ai_model_manager import AIModelManager
 from backend.services.ai_adapters.base_adapter import AIModelError
 from backend.services.ai_adapters.qwen_adapter import QwenAdapter
 from backend.services.ai_adapters.wenxin_adapter import WenxinAdapter
+from backend.services.ai_adapters.openai_adapter import OpenAIAdapter
+from backend.services.ai_adapters.anthropic_adapter import AnthropicAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +126,8 @@ class AIModelService:
                 provider=config_data['provider'],
                 api_key=config_data['api_key'],
                 secret_key=config_data.get('secret_key'),
-                model_type=config_data['model_type']
+                model_type=config_data['model_type'],
+                base_url=config_data.get('base_url')
             )
             
             # 5. 如果设置为默认，更新其他模型的默认状态
@@ -293,7 +296,8 @@ class AIModelService:
                     provider=model.provider,
                     api_key=test_api_key,
                     secret_key=test_secret_key,
-                    model_type=model.model_type
+                    model_type=model.model_type,
+                    base_url=update_fields.get('base_url', model.base_url)
                 )
                 update_fields['is_available'] = is_available
             
@@ -470,7 +474,8 @@ class AIModelService:
                 provider=model.provider,
                 api_key=api_key,
                 secret_key=secret_key,
-                model_type=model.model_type
+                model_type=model.model_type,
+                base_url=model.base_url
             )
             end_time = datetime.utcnow()
             response_time = (end_time - start_time).total_seconds()
@@ -517,7 +522,8 @@ class AIModelService:
         provider: str,
         api_key: str,
         secret_key: Optional[str],
-        model_type: str
+        model_type: str,
+        base_url: Optional[str] = None
     ) -> bool:
         """
         内部测试模型连接方法
@@ -541,6 +547,10 @@ class AIModelService:
                 if not secret_key:
                     return False
                 adapter = WenxinAdapter(api_key, secret_key, model_type)
+            elif provider in ['openai', 'deepseek', 'moonshot', 'baichuan', 'minimax', 'mistral', 'google', 'custom']:
+                adapter = OpenAIAdapter(api_key, model_type, base_url=base_url)
+            elif provider == 'anthropic':
+                adapter = AnthropicAdapter(api_key, model_type, base_url=base_url)
             # 可以添加更多provider支持
             else:
                 logger.warning(f"不支持的provider: {provider}")
@@ -578,6 +588,10 @@ class AIModelService:
             elif model.provider == 'wenxin':
                 if secret_key:
                     adapter = WenxinAdapter(api_key, secret_key, model.model_type)
+            elif model.provider in ['openai', 'deepseek', 'moonshot', 'baichuan', 'minimax', 'mistral', 'google', 'custom']:
+                adapter = OpenAIAdapter(api_key, model.model_type, base_url=model.base_url)
+            elif model.provider == 'anthropic':
+                adapter = AnthropicAdapter(api_key, model.model_type, base_url=model.base_url)
             
             if adapter:
                 await self.model_manager.register_adapter(model.model_name, adapter)

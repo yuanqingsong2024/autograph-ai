@@ -7,7 +7,7 @@ from typing import Optional
 
 from services.content_rewriter import get_content_rewriter
 
-router = APIRouter(prefix="/api/content-rewriting", tags=["content-rewriting"])
+router = APIRouter(prefix="/api/v1/content-rewriting", tags=["content-rewriting"])
 
 
 # Pydantic 模型

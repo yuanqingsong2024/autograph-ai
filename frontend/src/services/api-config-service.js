@@ -9,6 +9,8 @@
 
 import { service } from "@/api";
 import { ElMessage } from "element-plus";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("api-config-service");
 
 /**
  * API配置服务
@@ -30,7 +32,7 @@ const APIConfigService = {
       const response = await service.get("/api/api-config");
       return response?.data || [];
     } catch (error) {
-      console.error("加载API配置失败:", error);
+      log.error("加载API配置失败:", error);
       throw error;
     }
   },
@@ -51,7 +53,7 @@ const APIConfigService = {
       const response = await service.get(`/api/api-config/${serviceId}`);
       return response?.data || {};
     } catch (error) {
-      console.error(`获取${serviceId}配置失败:`, error);
+      log.error(`获取${serviceId}配置失败:`, error);
       throw error;
     }
   },
@@ -80,7 +82,7 @@ const APIConfigService = {
       const response = await service.post("/api/api-config", params);
       return response;
     } catch (error) {
-      console.error(`保存${params.service}配置失败:`, error);
+      log.error(`保存${params.service}配置失败:`, error);
       throw error;
     }
   },
@@ -96,7 +98,7 @@ const APIConfigService = {
    * @example
    * const result = await APIConfigService.testConnection('juhe')
    * if (result.valid) {
-   *   console.log('连接成功')
+   *   log.debug('连接成功')
    * }
    */
   async testConnection(serviceId) {
@@ -104,7 +106,7 @@ const APIConfigService = {
       const response = await service.post(`/api/api-config/test/${serviceId}`);
       return response?.data || {};
     } catch (error) {
-      console.error(`测试${serviceId}连接失败:`, error);
+      log.error(`测试${serviceId}连接失败:`, error);
       throw error;
     }
   },
@@ -125,7 +127,7 @@ const APIConfigService = {
       const response = await service.delete(`/api/api-config/${serviceId}`);
       return response;
     } catch (error) {
-      console.error(`删除${serviceId}配置失败:`, error);
+      log.error(`删除${serviceId}配置失败:`, error);
       throw error;
     }
   },
@@ -152,7 +154,7 @@ const APIConfigService = {
       );
       return response?.data || {};
     } catch (error) {
-      console.error(`验证${serviceId}配置失败:`, error);
+      log.error(`验证${serviceId}配置失败:`, error);
       throw error;
     }
   },
@@ -177,7 +179,7 @@ const APIConfigService = {
       );
       return response?.data || [];
     } catch (error) {
-      console.error(`获取${serviceId}配置历史失败:`, error);
+      log.error(`获取${serviceId}配置历史失败:`, error);
       throw error;
     }
   },
@@ -202,7 +204,7 @@ const APIConfigService = {
       );
       return response;
     } catch (error) {
-      console.error(`恢复${serviceId}配置失败:`, error);
+      log.error(`恢复${serviceId}配置失败:`, error);
       throw error;
     }
   },
@@ -223,7 +225,7 @@ const APIConfigService = {
       const response = await service.get(`/api/api-config/${serviceId}/stats`);
       return response?.data || {};
     } catch (error) {
-      console.error(`获取${serviceId}使用统计失败:`, error);
+      log.error(`获取${serviceId}使用统计失败:`, error);
       throw error;
     }
   },
@@ -243,7 +245,7 @@ const APIConfigService = {
       const response = await service.post("/api/api-config/test-all");
       return response?.data || {};
     } catch (error) {
-      console.error("批量测试配置失败:", error);
+      log.error("批量测试配置失败:", error);
       throw error;
     }
   },

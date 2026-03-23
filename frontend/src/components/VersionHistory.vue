@@ -223,9 +223,9 @@ import {
   Document,
   User,
 } from "@element-plus/icons-vue";
-import axios from "axios";
 import VersionCompare from "./VersionCompare.vue";
 import { handleApiError, showSuccess } from "@/utils/error-handler";
+import api from "@/api";
 
 const props = defineProps({
   contentId: {
@@ -255,19 +255,28 @@ const compareVersionTo = ref(null);
 const fetchVersionHistory = async () => {
   loading.value = true;
   try {
-    const offset = (currentPage.value - 1) * limit.value;
-    const response = await axios.get(
-      `/api/versions/history/${props.contentId}`,
-      {
-        params: { limit: limit.value, offset },
-      },
-    );
+    const response = await api.ai.getVersions(props.contentId);
 
-    if (response.data.success) {
-      versions.value = response.data.data.versions;
-      total.value = response.data.data.total;
+    if (response && response.success) {
+      // 适配后端新结构 (直接返回 Version 列表)
+      const data = response.data || [];
+      versions.value = data.map((v, index) => ({
+        version: v.version_name || `版本 ${data.length - index}`,
+        created_at: v.saved_at,
+        created_by: "当前用户", // 如果有 user 信息可以填充
+        title: v.title,
+        content: v.content_preview || v.content,
+        change_summary: v.summary,
+        is_current: index === 0, // 假设最新的就是当前的，可以根据实际情况调整
+        is_auto_save: v.is_auto_save,
+        change_type: v.is_auto_save ? "auto_saved" : "edited",
+        word_count: 0,
+        // 保存全量数据以供回滚时使用
+        rawData: v
+      }));
+      total.value = data.length;
     } else {
-      throw new Error(response.data.message || "获取版本历史失败");
+      throw new Error(response?.message || "获取版本历史失败");
     }
   } catch (error) {
     handleApiError(error, "获取内容版本历史", fetchVersionHistory);
@@ -284,22 +293,13 @@ const refreshHistory = () => {
 
 // 查看版本详情
 const viewVersion = async (version) => {
-  try {
-    const response = await axios.get(
-      `/api/versions/detail/${props.contentId}/${version.version}`,
-    );
-
-    if (response.data) {
-      selectedVersion.value = response.data;
-      detailDialogVisible.value = true;
-    } else {
-      throw new Error("版本详情数据为空");
-    }
-  } catch (error) {
-    handleApiError(error, `查看版本 ${version.version} 的详情`, () =>
-      viewVersion(version),
-    );
-  }
+  selectedVersion.value = {
+    ...version,
+    // 如果想要详细信息，由于新接口已经给出来，如果有只返回 preview 的情况还需单独发请求拿 detail。
+    // 这里暂时直接取回来的 content (preview)。正式环境如果很长应考虑详情接口。
+    content: version.rawData?.content || version.content
+  };
+  detailDialogVisible.value = true;
 };
 
 // 对比版本
@@ -321,34 +321,23 @@ const emit = defineEmits(["restored"]);
 const restoreVersion = async (version) => {
   try {
     await ElMessageBox.confirm(
-      `确定要回滚到版本 ${version.version} 吗？此操作将创建一个新版本。`,
-      "确认版本回滚",
+      `确定要将内容恢复到版本 ${version.version} 吗？\n恢复后请记得点击编辑器上的【保存为新版本】。`,
+      "确认内容恢复",
       {
-        confirmButtonText: "确定回滚",
+        confirmButtonText: "确定恢复",
         cancelButtonText: "取消",
         type: "warning",
       },
     );
 
-    const response = await axios.post("/api/versions/restore", {
-      content_id: props.contentId,
-      version: version.version,
-    });
-
-    if (response.data && response.data.success) {
-      showSuccess(`版本 ${version.version} 回滚成功`);
-      await fetchVersionHistory();
-
-      // 发出恢复事件，传递恢复的版本数据
-      if (response.data.data) {
-        emit("restored", response.data.data);
-      }
-    } else {
-      throw new Error(response.data?.message || "版本回滚失败");
-    }
+    // 发出恢复事件，传递恢复的版本数据给父组件 (AIGeneration/index.vue)
+    // 父组件将会更新 `generatedContent` 或者当前选中的内容对象
+    emit("restored", version.rawData || version);
+    showSuccess(`已成功加载版本 ${version.version} 的数据`);
+    
   } catch (error) {
     if (error !== "cancel") {
-      handleApiError(error, `回滚到版本 ${version.version}`, () =>
+      handleApiError(error, `恢复到版本 ${version.version}`, () =>
         restoreVersion(version),
       );
     }

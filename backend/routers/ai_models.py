@@ -11,7 +11,7 @@ from services.ai_adapters.base_adapter import AIModelError
 from backend.services.usage_tracker import get_usage_tracker
 from backend.middleware.auth_middleware import get_current_user_optional
 
-router = APIRouter(prefix="/api/ai", tags=["ai-models"])
+router = APIRouter(prefix="/api/v1/ai", tags=["ai-models"])
 
 
 # Pydantic 模型

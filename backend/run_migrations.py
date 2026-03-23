@@ -3,6 +3,9 @@
 import sqlite3
 import os
 
+import logging
+logger = logging.getLogger(__name__)
+
 def run_migrations():
     db_path = "autograph.db"
     migrations = [
@@ -20,10 +23,10 @@ def run_migrations():
     try:
         for migration_file in migrations:
             if not os.path.exists(migration_file):
-                print(f"⚠️  迁移文件不存在: {migration_file}")
+                logger.warning(f"⚠️  迁移文件不存在: {migration_file}")
                 continue
                 
-            print(f"📝 执行迁移: {migration_file}")
+            logger.info(f"📝 执行迁移: {migration_file}")
             
             try:
                 # 读取迁移文件
@@ -33,16 +36,16 @@ def run_migrations():
                 # 执行迁移
                 cursor.executescript(migration_sql)
                 conn.commit()
-                print(f"✅ 迁移成功: {migration_file}")
+                logger.info(f"✅ 迁移成功: {migration_file}")
                 
             except Exception as e:
-                print(f"❌ 迁移失败: {migration_file}")
-                print(f"   错误: {e}")
+                logger.error(f"❌ 迁移失败: {migration_file}")
+                logger.info(f"   错误: {e}")
                 # 继续执行下一个迁移
                 conn.rollback()
         
         # 检查关键表
-        print("\n📊 检查数据库表:")
+        logger.info("\n📊 检查数据库表:")
         cursor.execute("""
             SELECT name FROM sqlite_master 
             WHERE type='table' 
@@ -52,10 +55,10 @@ def run_migrations():
         for table in tables:
             cursor.execute(f"SELECT COUNT(*) FROM {table[0]}")
             count = cursor.fetchone()[0]
-            print(f"  - {table[0]}: {count} 条记录")
+            logger.info(f"  - {table[0]}: {count} 条记录")
         
     except Exception as e:
-        print(f"❌ 错误: {e}")
+        logger.error(f"❌ 错误: {e}")
         conn.rollback()
     finally:
         conn.close()

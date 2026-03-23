@@ -19,6 +19,9 @@ from sqlalchemy.sql import func
 import redis
 from contextlib import contextmanager, asynccontextmanager
 
+import logging
+logger = logging.getLogger(__name__)
+
 # 加载环境变量（确保脚本或子模块直接导入也能获取 .env 配置）
 load_dotenv()
 
@@ -26,8 +29,13 @@ load_dotenv()
 DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/autograph')
 ASYNC_DATABASE_URL = DATABASE_URL.replace('postgresql://', 'postgresql+asyncpg://')
 
-# SQLAlchemy配置
-Base = declarative_base()
+# 从统一模型文件导入所有 ORM 模型（消除重复定义）
+from backend.models.db_models import (
+    Base,
+    User, Notification, CollectedData, GeneratedContent,
+    PublishRecord, UserConfig, SystemSettings, PlatformSettings,
+    SecuritySettings, BackupRecords, DatabaseSettings,
+)
 
 # 创建PostgreSQL引擎
 engine = create_engine(
@@ -62,7 +70,7 @@ REDIS_PORT = int(os.getenv('REDIS_PORT', '6379'))
 REDIS_DB = int(os.getenv('REDIS_DB_NAME', os.getenv('REDIS_DB', '12')))
 # 用户与密码
 REDIS_USERNAME = os.getenv('REDIS_USER', os.getenv('REDIS_USERNAME', ''))
-REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', 'QingYuan2025.')
+REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
 
 # Redis连接（根据开关启用，连接失败不阻塞服务）
 if REDIS_ENABLED:
@@ -105,125 +113,6 @@ async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
     finally:
         await async_session.close()
 
-# 数据模型定义
-class User(Base):
-    """用户模型"""
-    __tablename__ = 'users'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    username = Column(String(50), unique=True, nullable=False)
-    email = Column(String(100), unique=True, nullable=True)
-    password_hash = Column(String(255), nullable=False)
-    full_name = Column(String(100), nullable=True)
-    avatar_url = Column(String(255), nullable=True)
-    is_active = Column(String(10), default='true')
-    is_admin = Column(String(10), default='false')
-    github_id = Column(String(50), nullable=True)
-    google_id = Column(String(50), nullable=True)
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
-    last_login = Column(DateTime, nullable=True)
-    
-    # 关系
-    collected_data = relationship("CollectedData", back_populates="user")
-    generated_content = relationship("GeneratedContent", back_populates="user")
-    publish_records = relationship("PublishRecord", back_populates="user")
-    user_configs = relationship("UserConfig", back_populates="user")
-    notifications = relationship("Notification", back_populates="user")
-
-class Notification(Base):
-    """通知消息模型"""
-    __tablename__ = 'notifications'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    title = Column(String(200), nullable=False)
-    content = Column(Text, nullable=False)
-    type = Column(String(50), default='info')  # info, success, warning, error
-    is_read = Column(String(10), default='false')
-    created_at = Column(DateTime, default=func.now())
-    
-    # 关系
-    user = relationship("User", back_populates="notifications")
-
-class CollectedData(Base):
-    """采集数据模型"""
-    __tablename__ = 'collected_data'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    code = Column(String(50), unique=True, nullable=False)  # 添加编码字段
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    title = Column(String(500), nullable=False)
-    content = Column(Text)
-    platform = Column(String(50))
-    url = Column(String(1000))
-    engagement = Column(Integer, default=0)
-    keywords = Column(Text)
-    status = Column(String(20), default='success')  # 添加状态字段
-    collected_at = Column(DateTime, default=func.now())
-    created_at = Column(DateTime, default=func.now())
-    
-    # 关系
-    user = relationship("User", back_populates="collected_data")
-
-class GeneratedContent(Base):
-    """生成内容模型"""
-    __tablename__ = 'generated_content'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    title = Column(String(500), nullable=False)
-    content = Column(Text, nullable=False)
-    summary = Column(Text)
-    tags = Column(Text)
-    platform = Column(String(50))
-    content_type = Column(String(50))
-    style = Column(String(50))
-    status = Column(String(20), default='draft')
-    source_data_ids = Column(Text)
-    word_count = Column(Integer, default=0)
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
-    
-    # 关系
-    user = relationship("User", back_populates="generated_content")
-    publish_records = relationship("PublishRecord", back_populates="content")
-
-class PublishRecord(Base):
-    """发布记录模型"""
-    __tablename__ = 'publish_records'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    content_id = Column(Integer, ForeignKey('generated_content.id'))
-    platform = Column(String(50))
-    platform_post_id = Column(String(100))
-    status = Column(String(20), default='pending')
-    publish_time = Column(DateTime)
-    response_data = Column(Text)
-    error_message = Column(Text)
-    created_at = Column(DateTime, default=func.now())
-    
-    # 关系
-    user = relationship("User", back_populates="publish_records")
-    content = relationship("GeneratedContent", back_populates="publish_records")
-
-class UserConfig(Base):
-    """用户配置模型"""
-    __tablename__ = 'user_config'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    config_key = Column(String(100), nullable=False)
-    config_value = Column(Text)
-    description = Column(Text)
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
-    
-    # 关系
-    user = relationship("User", back_populates="user_configs")
-
-# 注意: get_db() 和 get_async_db() 已在第92-106行定义，此处不再重复
 
 @contextmanager
 def get_db_session():
@@ -239,80 +128,13 @@ def init_database():
     try:
         # 创建所有表
         Base.metadata.create_all(bind=engine)
-        print(f"✅ PostgreSQL数据库初始化成功")
-        print(f"📍 数据库连接: {DATABASE_URL}")
+        logger.info(f"✅ PostgreSQL数据库初始化成功")
+        logger.info(f"📍 数据库连接: {DATABASE_URL}")
         return True
     except Exception as e:
-        print(f"❌ PostgreSQL数据库初始化失败: {e}")
+        logger.error(f"❌ PostgreSQL数据库初始化失败: {e}")
         return False
 
-# 系统设置表模型
-class SystemSettings(Base):
-    __tablename__ = "system_settings"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    setting_key = Column(String(100), unique=True, nullable=False, index=True)
-    setting_value = Column(Text)
-    setting_type = Column(String(50), default="string")
-    description = Column(Text)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-# 平台设置表模型
-class PlatformSettings(Base):
-    __tablename__ = "platform_settings"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    platform_name = Column(String(50), nullable=False)
-    setting_key = Column(String(100), nullable=False)
-    setting_value = Column(Text)
-    is_encrypted = Column(Boolean, default=False)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
-    __table_args__ = (UniqueConstraint('platform_name', 'setting_key', name='_platform_setting_uc'),)
-
-# 安全设置表模型
-class SecuritySettings(Base):
-    __tablename__ = "security_settings"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    setting_key = Column(String(100), unique=True, nullable=False, index=True)
-    setting_value = Column(Text)
-    setting_type = Column(String(50), default="string")
-    is_sensitive = Column(Boolean, default=False)
-    description = Column(Text)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-# 备份记录表模型
-class BackupRecords(Base):
-    __tablename__ = "backup_records"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    backup_type = Column(String(50), nullable=False)
-    backup_path = Column(Text)
-    file_size = Column(BigInteger)
-    status = Column(String(20), default="pending")
-    error_message = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    completed_at = Column(DateTime)
-
-# 数据库设置表模型
-class DatabaseSettings(Base):
-    __tablename__ = "database_settings"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    setting_key = Column(String(100), unique=True, nullable=False, index=True)
-    setting_value = Column(Text)
-    setting_type = Column(String(50), default="string")
-    description = Column(Text)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 # 缓存操作
 def cache_content(key: str, content: Any, expire_seconds: int = 3600) -> bool:

@@ -329,16 +329,20 @@ const getActivityIconClass = (type) => {
     overflow: hidden;
     backdrop-filter: blur(10px);
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    
+
     /* === 颜色属性 - 浅色主题 === */
     background: rgba(255, 255, 255, 0.8);
     border: 1px solid rgba(229, 231, 235, 0.6);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-    
+    box-shadow:
+      0 4px 6px -1px rgba(0, 0, 0, 0.05),
+      0 2px 4px -1px rgba(0, 0, 0, 0.03);
+
     &:hover {
       transform: translateY(-2px);
       background: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      box-shadow:
+        0 20px 25px -5px rgba(0, 0, 0, 0.1),
+        0 10px 10px -5px rgba(0, 0, 0, 0.04);
       border-color: rgba(79, 70, 229, 0.3);
     }
 
@@ -347,7 +351,7 @@ const getActivityIconClass = (type) => {
       background: rgba(30, 41, 59, 0.7);
       border-color: rgba(71, 85, 105, 0.4);
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-      
+
       &:hover {
         background: rgba(30, 41, 59, 0.9);
         border-color: rgba(96, 165, 250, 0.4);
@@ -359,11 +363,11 @@ const getActivityIconClass = (type) => {
 
     :deep(.el-card__header) {
       padding: 0;
-      border-bottom: 1px solid rgba(0,0,0,0.05);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
       background: rgba(255, 255, 255, 0.5);
-      
+
       .dark & {
-        border-bottom-color: rgba(255,255,255,0.05);
+        border-bottom-color: rgba(255, 255, 255, 0.05);
         background: rgba(30, 41, 59, 0.5);
       }
     }
@@ -504,7 +508,7 @@ html.dark .header-action-button,
   &:hover {
     transform: translateY(-1px);
     opacity: 1;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
   }
 
   span {
@@ -541,10 +545,13 @@ html.dark .header-action-button,
       font-size: 14px;
       opacity: 0.8;
     }
-    
+
     &:hover {
       transform: scale(1.02);
-      .el-icon { opacity: 0.8; color: #667eea; }
+      .el-icon {
+        opacity: 0.8;
+        color: #667eea;
+      }
     }
   }
 
@@ -557,21 +564,25 @@ html.dark .header-action-button,
     border-bottom: 1px solid transparent; /* 占位预留 */
     transition: all 0.3s ease;
     cursor: default;
-    
+
     /* 列表项分隔线 */
     &:not(:last-child) {
-      border-bottom-color: rgba(0,0,0,0.03);
-      .dark & { border-bottom-color: rgba(255,255,255,0.03); }
+      border-bottom-color: rgba(0, 0, 0, 0.03);
+      .dark & {
+        border-bottom-color: rgba(255, 255, 255, 0.03);
+      }
     }
 
     &:hover {
-      background: rgba(0,0,0,0.02);
+      background: rgba(0, 0, 0, 0.02);
       transform: translateX(4px);
-      .dark & { background: rgba(255,255,255,0.03); }
-      
+      .dark & {
+        background: rgba(255, 255, 255, 0.03);
+      }
+
       .activity-icon {
         transform: scale(1.1) rotate(5deg);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
       }
     }
 
@@ -586,7 +597,7 @@ html.dark .header-action-button,
       color: white;
       flex-shrink: 0;
       transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 
       &.activity-data_collection {
         background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
@@ -614,7 +625,9 @@ html.dark .header-action-button,
         color: #1f2937;
         font-size: 14px;
         font-weight: 600;
-        .dark & { color: #e2e8f0; }
+        .dark & {
+          color: #e2e8f0;
+        }
       }
 
       .activity-desc {
@@ -623,7 +636,9 @@ html.dark .header-action-button,
         font-size: 13px;
         line-height: 1.4;
         font-weight: 500;
-        .dark & { color: #94a3b8; }
+        .dark & {
+          color: #94a3b8;
+        }
       }
 
       .activity-time {
@@ -645,25 +660,37 @@ html.dark .header-action-button,
       &.success {
         background: rgba(220, 252, 231, 0.5);
         color: #16a34a;
-        .dark & { background: rgba(6, 95, 70, 0.3); color: #34d399; }
+        .dark & {
+          background: rgba(6, 95, 70, 0.3);
+          color: #34d399;
+        }
       }
 
       &.warning {
         background: rgba(254, 243, 199, 0.5);
         color: #d97706;
-        .dark & { background: rgba(146, 64, 14, 0.3); color: #fbbf24; }
+        .dark & {
+          background: rgba(146, 64, 14, 0.3);
+          color: #fbbf24;
+        }
       }
 
       &.error {
         background: rgba(254, 226, 226, 0.5);
         color: #dc2626;
-        .dark & { background: rgba(153, 27, 27, 0.3); color: #f87171; }
+        .dark & {
+          background: rgba(153, 27, 27, 0.3);
+          color: #f87171;
+        }
       }
 
       &.pending {
         background: rgba(224, 242, 254, 0.5);
         color: #0284c7;
-        .dark & { background: rgba(12, 74, 110, 0.3); color: #38bdf8; }
+        .dark & {
+          background: rgba(12, 74, 110, 0.3);
+          color: #38bdf8;
+        }
       }
     }
   }
@@ -679,16 +706,20 @@ html.dark .header-action-button,
     border-radius: 12px;
     border-bottom: 1px solid transparent;
     transition: all 0.3s ease;
-    
+
     &:not(:last-child) {
-      border-bottom-color: rgba(0,0,0,0.03);
-      .dark & { border-bottom-color: rgba(255,255,255,0.03); }
+      border-bottom-color: rgba(0, 0, 0, 0.03);
+      .dark & {
+        border-bottom-color: rgba(255, 255, 255, 0.03);
+      }
     }
-    
+
     &:hover {
-      background: rgba(0,0,0,0.02);
+      background: rgba(0, 0, 0, 0.02);
       transform: scale(1.01);
-      .dark & { background: rgba(255,255,255,0.03); }
+      .dark & {
+        background: rgba(255, 255, 255, 0.03);
+      }
     }
 
     .status-info {
@@ -700,7 +731,9 @@ html.dark .header-action-button,
         color: #374151;
         font-size: 14px;
         font-weight: 600;
-        .dark & { color: #cbd5e1; }
+        .dark & {
+          color: #cbd5e1;
+        }
       }
 
       .status-value {
@@ -712,12 +745,16 @@ html.dark .header-action-button,
 
         &.online {
           color: #16a34a;
-          .dark & { color: #34d399; }
+          .dark & {
+            color: #34d399;
+          }
         }
 
         &.offline {
           color: #dc2626;
-          .dark & { color: #f87171; }
+          .dark & {
+            color: #f87171;
+          }
         }
       }
     }
@@ -727,7 +764,9 @@ html.dark .header-action-button,
       font-size: 12px;
       text-align: right;
       font-weight: 500;
-      .dark & { color: #94a3b8; }
+      .dark & {
+        color: #94a3b8;
+      }
     }
   }
 }

@@ -1,3 +1,6 @@
+import { createLogger } from "@/utils/logger";
+const log = createLogger("dashboard-stats-service");
+
 // Dashboard实际统计数据服务
 export class DashboardStatsService {
   // 获取实际统计数据
@@ -28,13 +31,13 @@ export class DashboardStatsService {
 
       // 如果所有数据都是0，使用有意义的模拟数据
       if (this.isAllZero(validatedStats)) {
-        console.log("所有统计数据为0，使用模拟数据提升用户体验");
+        log.debug("所有统计数据为0，使用模拟数据提升用户体验");
         return this.getFallbackStats();
       }
 
       return validatedStats;
     } catch (error) {
-      console.error("获取实际统计数据失败:", error);
+      log.error("获取实际统计数据失败:", error);
       return this.getFallbackStats();
     }
   }
@@ -85,7 +88,7 @@ export class DashboardStatsService {
       if (!response.ok) throw new Error("数据采集统计获取失败");
       return response.json();
     } catch (error) {
-      console.warn("数据采集统计API调用失败:", error);
+      log.warn("数据采集统计API调用失败:", error);
       throw error;
     }
   }
@@ -97,7 +100,7 @@ export class DashboardStatsService {
       if (!response.ok) throw new Error("AI生成统计获取失败");
       return response.json();
     } catch (error) {
-      console.warn("AI生成统计API调用失败:", error);
+      log.warn("AI生成统计API调用失败:", error);
       throw error;
     }
   }
@@ -109,7 +112,7 @@ export class DashboardStatsService {
       if (!response.ok) throw new Error("发布统计获取失败");
       return response.json();
     } catch (error) {
-      console.warn("发布统计API调用失败:", error);
+      log.warn("发布统计API调用失败:", error);
       throw error;
     }
   }
@@ -129,7 +132,7 @@ export class DashboardStatsService {
         },
       };
     } catch (error) {
-      console.warn("平台统计API调用失败:", error);
+      log.warn("平台统计API调用失败:", error);
       throw error;
     }
   }
@@ -161,7 +164,7 @@ export class DashboardStatsService {
         }
       }
     } catch (error) {
-      console.warn(`提取数值失败 (${key}):`, error);
+      log.warn(`提取数值失败 (${key}):`, error);
     }
 
     return defaultValue;
@@ -186,7 +189,7 @@ export class DashboardStatsService {
         }
       }
     } catch (error) {
-      console.warn("计算增长率失败:", error);
+      log.warn("计算增长率失败:", error);
     }
 
     // 返回安全的随机增长率
@@ -221,7 +224,7 @@ export class DashboardStatsService {
       }
       return number.toString();
     } catch (error) {
-      console.warn("格式化数字失败:", error);
+      log.warn("格式化数字失败:", error);
       return "0";
     }
   }
@@ -233,7 +236,7 @@ export class DashboardStatsService {
       if (isNaN(number)) return "0.0%";
       return number.toFixed(1) + "%";
     } catch (error) {
-      console.warn("格式化百分比失败:", error);
+      log.warn("格式化百分比失败:", error);
       return "0.0%";
     }
   }
@@ -249,7 +252,7 @@ export class DashboardStatsService {
         avgSuccessRate: stats.publishSuccessRate || 0,
       };
     } catch (error) {
-      console.error("获取今日摘要失败:", error);
+      log.error("获取今日摘要失败:", error);
       return {
         newData: Math.floor(Math.random() * 30) + 10,
         newContent: Math.floor(Math.random() * 15) + 5,

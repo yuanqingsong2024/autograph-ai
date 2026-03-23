@@ -37,7 +37,7 @@ def get_storage_manager():
     return _storage_manager
 
 
-@router.get("/api/storage/health")
+@router.get("/api/v1/storage/health")
 async def get_storage_health(
     force_check: bool = Query(False, description="是否强制刷新健康检查（绕过缓存）")
 ) -> Dict[str, Any]:
@@ -106,7 +106,7 @@ async def get_storage_health(
         }
 
 
-@router.get("/api/storage/stats")
+@router.get("/api/v1/storage/stats")
 async def get_storage_stats() -> Dict[str, Any]:
     """
     获取存储使用统计信息
@@ -163,7 +163,7 @@ async def get_storage_stats() -> Dict[str, Any]:
         }
 
 
-@router.get("/api/storage/info")
+@router.get("/api/v1/storage/info")
 async def get_storage_info() -> Dict[str, Any]:
     """
     获取存储配置信息
@@ -233,7 +233,7 @@ async def get_storage_info() -> Dict[str, Any]:
         }
 
 
-@router.post("/api/storage/health/refresh")
+@router.post("/api/v1/storage/health/refresh")
 async def refresh_storage_health() -> Dict[str, Any]:
     """
     强制刷新存储健康状态
@@ -285,7 +285,7 @@ async def refresh_storage_health() -> Dict[str, Any]:
         }
 
 
-@router.get("/api/storage/cache-info")
+@router.get("/api/v1/storage/cache-info")
 async def get_cache_info() -> Dict[str, Any]:
     """
     获取健康检查缓存信息
@@ -341,7 +341,7 @@ async def get_cache_info() -> Dict[str, Any]:
         }
 
 
-@router.get("/api/storage/files")
+@router.get("/api/v1/storage/files")
 async def list_storage_files(
     prefix: str = Query("", description="文件路径前缀过滤"),
     limit: int = Query(100, description="返回数量限制", ge=1, le=1000)

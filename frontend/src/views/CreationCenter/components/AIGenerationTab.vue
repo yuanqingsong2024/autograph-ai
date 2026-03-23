@@ -140,10 +140,9 @@
             <div v-if="currentResult.title" class="preview-title">
               {{ currentResult.title }}
             </div>
-            <div
-              class="preview-body"
-              v-html="formatContent(currentResult.content)"
-            ></div>
+            <div class="preview-body">
+              <RichTextEditor v-model="currentResult.content" :read-only="true" />
+            </div>
             <div class="preview-meta">
               <el-tag size="small" type="info">
                 {{ getContentTypeLabel(currentResult.type) }}
@@ -326,6 +325,8 @@
  *
  * @component
  */
+import { createLogger } from "@/utils/logger";
+const log = createLogger("AIGenerationTab");
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
@@ -350,6 +351,7 @@ import {
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import api from "@/api";
+import RichTextEditor from "@/components/RichTextEditor.vue";
 
 const emit = defineEmits(["generation-complete", "send-to-publishing"]);
 const router = useRouter();
@@ -496,7 +498,7 @@ const loadDataSources = async () => {
       content: item.content || "",
     }));
   } catch (error) {
-    console.error("加载数据源失败:", error);
+    log.error("加载数据源失败:", error);
     // 使用模拟数据
     dataSources.value = [
       { id: 1, title: "微博热搜数据", platform: "weibo" },
@@ -621,7 +623,7 @@ const handleGenerate = async () => {
     emit("generation-complete", currentResult.value);
     ElMessage.success("内容生成成功！");
   } catch (error) {
-    console.error("生成失败:", error);
+    log.error("生成失败:", error);
     // 使用模拟数据作为后备
     currentResult.value = generateMockContent();
     workflowStore.updateGenerationState({
@@ -843,7 +845,7 @@ const loadHistory = async () => {
       response?.total || response?.data?.total || items.length;
     historyLoaded.value = true;
   } catch (error) {
-    console.error("加载历史记录失败:", error);
+    log.error("加载历史记录失败:", error);
     // 使用模拟数据
     historyItems.value = [
       {

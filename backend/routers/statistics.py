@@ -17,7 +17,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
 from backend.core.database_config import db_manager
 from backend.models.schemas import BaseResponse
-from backend.middleware.no_auth_middleware import get_current_user
+from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter()
 
@@ -133,7 +133,7 @@ async def get_overview_stats():
                     "total_words": data["total_words"] or 0,
                     "published": data["published_count"] or 0
                 }
-        except:
+        except Exception:
             overview_stats["content_generation"] = {"total": 0, "total_words": 0, "published": 0}
         
         # 获取发布统计
@@ -154,7 +154,7 @@ async def get_overview_stats():
                     "successful": data["successful"] or 0,
                     "failed": data["failed"] or 0
                 }
-        except:
+        except Exception:
             overview_stats["publishing"] = {"total": 0, "successful": 0, "failed": 0}
         
         # 获取数据采集统计
@@ -175,7 +175,7 @@ async def get_overview_stats():
                     "completed": data["completed"] or 0,
                     "processing": data["processing"] or 0
                 }
-        except:
+        except Exception:
             overview_stats["data_collection"] = {"total": 0, "completed": 0, "processing": 0}
         
         return BaseResponse(
@@ -230,7 +230,7 @@ async def get_growth_stats():
                     "week_count": week_count,
                     "month_count": month_count
                 }
-        except:
+        except Exception:
             growth_stats["content_generation"] = {
                 "week_growth": 0,
                 "month_growth": 0,
@@ -268,7 +268,7 @@ async def get_growth_stats():
                     "week_count": week_count,
                     "month_count": month_count
                 }
-        except:
+        except Exception:
             growth_stats["publishing"] = {
                 "week_growth": 0,
                 "month_growth": 0,
@@ -306,7 +306,7 @@ async def get_growth_stats():
                     "week_count": week_count,
                     "month_count": month_count
                 }
-        except:
+        except Exception:
             growth_stats["data_collection"] = {
                 "week_growth": 0,
                 "month_growth": 0,
@@ -354,7 +354,7 @@ async def get_content_stats():
                     "published_count": data["published_count"] or 0,
                     "draft_count": data["draft_count"] or 0
                 }
-        except:
+        except Exception:
             content_stats["basic"] = {
                 "total_content": 0,
                 "total_words": 0,
@@ -382,7 +382,7 @@ async def get_content_stats():
                     "count": row["count"],
                     "words": row["words"] or 0
                 }
-        except:
+        except Exception:
             content_stats["by_type"] = {}
         
         # 按平台统计
@@ -401,7 +401,7 @@ async def get_content_stats():
             content_stats["by_platform"] = {}
             for row in platform_result:
                 content_stats["by_platform"][row["platform"]] = row["count"]
-        except:
+        except Exception:
             content_stats["by_platform"] = {}
         
         # 最近7天的内容创建趋势
@@ -425,7 +425,7 @@ async def get_content_stats():
                     "count": row["count"],
                     "words": row["words"] or 0
                 })
-        except:
+        except Exception:
             content_stats["trend"] = []
         
         # 质量评分统计
@@ -456,7 +456,7 @@ async def get_content_stats():
                     "medium_quality": 0,
                     "low_quality": 0
                 }
-        except:
+        except Exception:
             content_stats["quality"] = {
                 "avg_quality": 0,
                 "high_quality": 0,

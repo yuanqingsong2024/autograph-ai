@@ -48,6 +48,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("ErrorBoundary");
 import { ref, reactive, onErrorCaptured, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { errorTracker } from "@/utils/monitoring-system";
@@ -87,7 +89,7 @@ const router = useRouter();
 
 // 错误捕获
 onErrorCaptured((error, instance, info) => {
-  console.error("Error caught by boundary:", error);
+  log.error("Error caught by boundary:", error);
 
   // 记录错误信息
   errorInfo.type = "Vue Component Error";

@@ -200,9 +200,7 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+<script setup lang="ts">
 import {
   Bell,
   Check,
@@ -216,257 +214,33 @@ import {
   Calendar,
   Setting,
 } from "@element-plus/icons-vue";
+import { useMessages } from "./Messages/useMessages";
 
-// 响应式数据
-const loading = ref(false);
-const activeFilter = ref("all");
-const searchKeyword = ref("");
-const currentPage = ref(1);
-const pageSize = ref(10);
-
-// 消息数据
-const messages = ref([]);
-
-// 计算属性
-const totalMessages = computed(() => messages.value.length);
-const unreadCount = computed(
-  () => messages.value.filter((m) => !m.isRead).length,
-);
-const todayMessages = computed(() => {
-  const today = new Date().toDateString();
-  return messages.value.filter(
-    (m) => new Date(m.createdAt).toDateString() === today,
-  ).length;
-});
-const systemMessages = computed(
-  () => messages.value.filter((m) => m.type === "system").length,
-);
-
-const filteredMessages = computed(() => {
-  let filtered = messages.value;
-
-  // 按类型筛选
-  if (activeFilter.value !== "all") {
-    if (activeFilter.value === "unread") {
-      filtered = filtered.filter((m) => !m.isRead);
-    } else {
-      filtered = filtered.filter((m) => m.type === activeFilter.value);
-    }
-  }
-
-  // 按关键词搜索
-  if (searchKeyword.value) {
-    const keyword = searchKeyword.value.toLowerCase();
-    filtered = filtered.filter(
-      (m) =>
-        m.title.toLowerCase().includes(keyword) ||
-        m.content.toLowerCase().includes(keyword),
-    );
-  }
-
-  return filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-});
-
-const paginatedMessages = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value;
-  const end = start + pageSize.value;
-  return filteredMessages.value.slice(start, end);
-});
-
-// 方法
-const loadMessages = async () => {
-  try {
-    loading.value = true;
-
-    // 这里应该调用实际的API
-    // const response = await api.messages.getList()
-    // messages.value = response.data
-
-    // 暂时使用本地存储的消息
-    const savedMessages = localStorage.getItem("dashboard_messages");
-    if (savedMessages) {
-      messages.value = JSON.parse(savedMessages);
-    } else {
-      messages.value = [];
-    }
-  } catch (error) {
-    console.error("加载消息失败:", error);
-    ElMessage.error("加载消息失败");
-  } finally {
-    loading.value = false;
-  }
-};
-
-const generateSampleMessages = () => {
-  const sampleMessages = [
-    {
-      id: Date.now() + 1,
-      type: "system",
-      title: "系统启动成功",
-      content: "Autograph.ai 系统已成功启动，所有服务运行正常。",
-      source: "系统监控",
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: Date.now() + 2,
-      type: "success",
-      title: "数据采集完成",
-      content: "成功采集了50条新的内容数据，数据质量良好。",
-      source: "数据采集",
-      isRead: false,
-      createdAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-    },
-    {
-      id: Date.now() + 3,
-      type: "task",
-      title: "AI内容生成中",
-      content: "正在使用AI模型生成3篇文章，预计完成时间5分钟。",
-      source: "AI生成",
-      isRead: true,
-      createdAt: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-    },
-    {
-      id: Date.now() + 4,
-      type: "success",
-      title: "内容发布成功",
-      content: "文章《AI技术发展趋势》已成功发布到微博平台。",
-      source: "内容发布",
-      isRead: false,
-      createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    },
-    {
-      id: Date.now() + 5,
-      type: "error",
-      title: "平台连接失败",
-      content: "微信平台API连接超时，请检查网络连接或API配置。",
-      source: "平台配置",
-      isRead: false,
-      createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-    },
-  ];
-
-  messages.value = sampleMessages;
-  saveMessages();
-  ElMessage.success("已生成示例消息");
-};
-
-const saveMessages = () => {
-  localStorage.setItem("dashboard_messages", JSON.stringify(messages.value));
-};
-
-const refreshMessages = () => {
-  loadMessages();
-  ElMessage.success("消息已刷新");
-};
-
-const markAsRead = (message) => {
-  if (!message.isRead) {
-    message.isRead = true;
-    saveMessages();
-    ElMessage.success("已标记为已读");
-  }
-};
-
-const markAllAsRead = async () => {
-  try {
-    await ElMessageBox.confirm("确定要将所有消息标记为已读吗？", "确认操作");
-
-    messages.value.forEach((message) => {
-      message.isRead = true;
-    });
-
-    saveMessages();
-    ElMessage.success("所有消息已标记为已读");
-  } catch {
-    // 用户取消
-  }
-};
-
-const deleteMessage = async (message) => {
-  try {
-    await ElMessageBox.confirm("确定要删除这条消息吗？", "确认删除");
-
-    // 确保 ID 是数字类型进行比较
-    const messageId =
-      typeof message.id === "string" ? parseInt(message.id) : message.id;
-    const index = messages.value.findIndex((m) => {
-      const mId = typeof m.id === "string" ? parseInt(m.id) : m.id;
-      return mId === messageId;
-    });
-
-    if (index > -1) {
-      messages.value.splice(index, 1);
-      saveMessages();
-      ElMessage.success("消息已删除");
-    } else {
-      ElMessage.warning("未找到要删除的消息");
-    }
-  } catch {
-    // 用户取消
-  }
-};
-
-const filterMessages = () => {
-  currentPage.value = 1;
-};
-
-const searchMessages = () => {
-  currentPage.value = 1;
-};
-
-const handlePageChange = (page) => {
-  currentPage.value = page;
-};
-
-// 工具方法
-const formatRelativeTime = (dateString) => {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diff = now - date;
-  const minutes = Math.floor(diff / 60000);
-  const hours = Math.floor(diff / 3600000);
-  const days = Math.floor(diff / 86400000);
-
-  if (days > 0) return `${days}天前`;
-  if (hours > 0) return `${hours}小时前`;
-  if (minutes > 0) return `${minutes}分钟前`;
-  return "刚刚";
-};
-
-const getMessageIconClass = (type) => {
-  const classMap = {
-    system: "icon-system",
-    task: "icon-task",
-    error: "icon-error",
-    success: "icon-success",
-  };
-  return classMap[type] || "icon-default";
-};
-
-const getMessageTagType = (type) => {
-  const typeMap = {
-    system: "info",
-    task: "warning",
-    error: "danger",
-    success: "success",
-  };
-  return typeMap[type] || "info";
-};
-
-const getMessageTypeText = (type) => {
-  const textMap = {
-    system: "系统",
-    task: "任务",
-    error: "错误",
-    success: "成功",
-  };
-  return textMap[type] || "未知";
-};
-
-onMounted(() => {
-  loadMessages();
-});
+const {
+  loading,
+  activeFilter,
+  searchKeyword,
+  currentPage,
+  pageSize,
+  totalMessages,
+  unreadCount,
+  todayMessages,
+  systemMessages,
+  filteredMessages,
+  paginatedMessages,
+  refreshMessages,
+  markAsRead,
+  markAllAsRead,
+  deleteMessage,
+  generateSampleMessages,
+  filterMessages,
+  searchMessages,
+  handlePageChange,
+  formatRelativeTime,
+  getMessageIconClass,
+  getMessageTagType,
+  getMessageTypeText,
+} = useMessages();
 </script>
 
 <style lang="scss" scoped>

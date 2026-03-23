@@ -171,6 +171,8 @@
  * <PlatformConfig />
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("PlatformConfig");
 import { ref, reactive, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Check, Platform, ArrowDown } from "@element-plus/icons-vue";
@@ -530,7 +532,7 @@ const handleSave = async () => {
       await loadPlatformConfigs();
     }
   } catch (error) {
-    console.error("保存平台配置失败:", error);
+    log.error("保存平台配置失败:", error);
     ElMessage.error(
       "保存平台配置失败: " + (error.response?.data?.detail || error.message),
     );
@@ -599,7 +601,7 @@ const testConnection = async (platformKey) => {
   } catch (error) {
     const platformName =
       platformConfigs[platformKey]?.platform_info?.name || platformKey;
-    console.error(`${platformKey}平台连接测试失败:`, error);
+    log.error(`${platformKey}平台连接测试失败:`, error);
     ElMessage.error(
       `${platformName}: 连接测试失败 - ${error.response?.data?.detail || error.message}`,
     );
@@ -727,7 +729,7 @@ const loadPlatformConfigs = async () => {
       }
     }
   } catch (error) {
-    console.error("加载平台配置失败:", error);
+    log.error("加载平台配置失败:", error);
     ElMessage.error("加载配置失败，请刷新页面重试");
   }
 };

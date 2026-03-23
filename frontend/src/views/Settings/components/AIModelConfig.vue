@@ -1,28 +1,23 @@
 <template>
   <div class="ai-model-config">
-    <AIModelManager />
+    <AIProviderConfig />
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 /**
- * AIModelConfig - AI模型配置组件
+ * AIModelConfig - AI 模型配置入口
  *
- * @component
- * @description 管理AI模型的增删改查功能，包括模型配置、测试和默认模型设置
- *
- * @example
- * <AIModelConfig />
+ * 已升级为供应商分层架构（参考 Cherry Studio）：
+ *  - 供应商层：管理 API Key / base_url
+ *  - 模型层：启用/禁用，设置默认
  */
-
-import AIModelManager from "@/components/AIModelManager.vue";
-
-// 该组件作为Settings页面的子组件，封装AI模型管理功能
-// 所有的业务逻辑都在AIModelManager组件中实现
+import AIProviderConfig from "./AIProviderConfig.vue";
 </script>
 
 <style scoped>
 .ai-model-config {
   width: 100%;
+  height: 100%;
 }
 </style>

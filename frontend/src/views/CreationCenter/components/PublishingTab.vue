@@ -296,6 +296,8 @@
  *
  * @component
  */
+import { createLogger } from "@/utils/logger";
+const log = createLogger("PublishingTab");
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
@@ -444,7 +446,7 @@ const loadAvailableContents = async () => {
       content: item.content || "",
     }));
   } catch (error) {
-    console.error("加载内容列表失败:", error);
+    log.error("加载内容列表失败:", error);
     // 使用模拟数据
     availableContents.value = [
       { id: 1, title: "AI生成的文章内容 1", type: "article" },
@@ -589,7 +591,7 @@ const handlePublish = async () => {
       results: publishingStatus.value,
     });
   } catch (error) {
-    console.error("发布失败:", error);
+    log.error("发布失败:", error);
     ElMessage.error("发布失败: " + (error.message || "未知错误"));
   } finally {
     isPublishing.value = false;
@@ -694,7 +696,7 @@ const loadHistory = async () => {
       response?.total || response?.data?.total || items.length;
     historyLoaded.value = true;
   } catch (error) {
-    console.error("加载历史记录失败:", error);
+    log.error("加载历史记录失败:", error);
     // 使用模拟数据
     historyItems.value = [
       {

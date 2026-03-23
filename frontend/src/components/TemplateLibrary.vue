@@ -387,6 +387,8 @@
  *
  * @component
  */
+import { createLogger } from "@/utils/logger";
+const log = createLogger("TemplateLibrary");
 import {
   ref,
   reactive,
@@ -576,7 +578,7 @@ const loadUserTemplates = async () => {
     }
   } catch (error) {
     // API 失败时使用空列表，系统模板仍然可用
-    console.warn("加载用户模板失败，使用系统模板:", error);
+    log.warn("加载用户模板失败，使用系统模板:", error);
     userTemplates.value = [];
   } finally {
     loading.value = false;

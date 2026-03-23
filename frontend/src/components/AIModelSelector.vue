@@ -204,7 +204,7 @@ export default {
         }
       } catch (error) {
         this.$message.error("加载模型列表失败");
-        console.error(error);
+        log.error(error);
       } finally {
         this.loading = false;
       }
@@ -229,7 +229,7 @@ export default {
           this.currentModelInfo = response.data;
         }
       } catch (error) {
-        console.error("加载模型信息失败:", error);
+        log.error("加载模型信息失败:", error);
         // 失败时使用本地数据
         const localModel = this.models.find(
           (m) => this.getModelKey(m) === this.selectedModel,

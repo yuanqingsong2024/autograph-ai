@@ -466,12 +466,12 @@ def get_alert_notifier_manager() -> AlertNotifierManager:
 
 def console_notification_handler(alert: Alert):
     """控制台通知处理器"""
-    print(f"\n{'='*60}")
-    print(f"[{alert.alert_level.value.upper()}] {alert.title}")
-    print(f"平台: {alert.platform}")
-    print(f"时间: {alert.timestamp}")
-    print(f"消息: {alert.message}")
-    print(f"{'='*60}\n")
+    logger.info(f"\n{'='*60}")
+    logger.info(f"[{alert.alert_level.value.upper()}] {alert.title}")
+    logger.info(f"平台: {alert.platform}")
+    logger.info(f"时间: {alert.timestamp}")
+    logger.info(f"消息: {alert.message}")
+    logger.info(f"{'='*60}\n")
 
 
 async def log_notification_handler(alert: Alert):

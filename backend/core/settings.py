@@ -8,7 +8,7 @@
 
 使用方法:
     from core.settings import settings
-    print(settings.database_type)
+    logger.info(settings.database_type)
 """
 
 import os
@@ -16,6 +16,9 @@ from functools import lru_cache
 from typing import Optional, List
 from pydantic_settings import BaseSettings
 from pydantic import Field, field_validator
+
+import logging
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -94,6 +97,19 @@ class Settings(BaseSettings):
     minio_secure: bool = Field(default=False, description="是否使用HTTPS")
     
     # =========================================================================
+    # JWT 认证配置
+    # =========================================================================
+    
+    jwt_secret_key: str = Field(
+        default="dev-only-insecure-key-change-me",
+        description="JWT 签名密钥，生产环境必须通过 JWT_SECRET_KEY 环境变量配置"
+    )
+    jwt_algorithm: str = Field(default="HS256", description="JWT 签名算法")
+    jwt_access_token_expire_minutes: int = Field(
+        default=1440, description="JWT 访问令牌过期时间（分钟），默认 24 小时"
+    )
+    
+    # =========================================================================
     # 加密配置
     # =========================================================================
     
@@ -131,6 +147,24 @@ class Settings(BaseSettings):
         v = v.lower()
         if v not in valid_types:
             raise ValueError(f"数据库类型必须是 {valid_types} 之一")
+        return v
+    
+    @field_validator('jwt_secret_key')
+    @classmethod
+    def validate_jwt_secret_key(cls, v: str) -> str:
+        """校验 JWT 密钥安全性"""
+        insecure_defaults = [
+            'dev-only-insecure-key-change-me',
+            'your-secret-key-here',
+            'your_production_jwt_secret_key_here',
+        ]
+        if v in insecure_defaults:
+            import warnings
+            warnings.warn(
+                "⚠️ JWT_SECRET_KEY 使用了不安全的默认值，"
+                "生产环境请务必通过环境变量设置强密钥！",
+                stacklevel=2,
+            )
         return v
     
     # =========================================================================
@@ -192,11 +226,11 @@ settings = get_settings()
 
 if __name__ == "__main__":
     # 测试配置
-    print("🧪 测试配置管理模块...")
-    print(f"  应用名称: {settings.app_name}")
-    print(f"  环境: {settings.environment}")
-    print(f"  数据库类型: {settings.database_type}")
-    print(f"  日志级别: {settings.log_level}")
-    print(f"  Redis启用: {settings.redis_enabled}")
-    print(f"  CORS来源: {settings.cors_origins_list}")
-    print("✅ 配置加载成功")
+    logger.info("🧪 测试配置管理模块...")
+    logger.info(f"  应用名称: {settings.app_name}")
+    logger.info(f"  环境: {settings.environment}")
+    logger.info(f"  数据库类型: {settings.database_type}")
+    logger.info(f"  日志级别: {settings.log_level}")
+    logger.info(f"  Redis启用: {settings.redis_enabled}")
+    logger.info(f"  CORS来源: {settings.cors_origins_list}")
+    logger.info("✅ 配置加载成功")

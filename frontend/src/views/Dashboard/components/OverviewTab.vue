@@ -1,42 +1,31 @@
 <template>
   <div class="overview-tab">
     <div class="main-content-area">
-      <!-- 使用 PageHeader 组件 -->
-      <PageHeader
-        title="仪表盘"
-        :subtitle="`欢迎回来！这里是您的数据概览和系统状态 · 最后更新: ${formatDate(new Date())}`"
-        :icon="TrendCharts"
-        :stats="headerStats"
-        :compact="true"
-        class="stagger-enter"
-        style="--stagger-index: 0"
-      />
-
       <!-- 美化的统计卡片 -->
       <StatsCards
         :stats="stats"
         :loading="loading"
-        @navigate="handleNavigate"
         class="stagger-enter"
         style="--stagger-index: 1"
+        @navigate="handleNavigate"
       />
 
       <!-- 数据图表区域 -->
       <ChartsSection
         :stats="stats"
         :trend-period="trendPeriod"
-        @update:trend-period="trendPeriod = $event"
         class="stagger-enter"
         style="--stagger-index: 2"
+        @update:trend-period="trendPeriod = $event"
       />
 
       <!-- 最近活动和系统状态 -->
       <RecentActivity
         :activities="recentActivities"
         :system-status="systemStatus"
-        @refresh="refreshActivities"
         class="stagger-enter"
         style="--stagger-index: 3"
+        @refresh="refreshActivities"
       />
 
       <!-- 成本监控面板 - 使用Suspense包裹异步组件 -->
@@ -55,6 +44,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("OverviewTab");
 import { ref, computed, defineAsyncComponent } from "vue";
 import { useRouter } from "vue-router";
 import { formatDate } from "@/utils";
@@ -62,8 +53,7 @@ import { useDashboardData } from "../composables/useDashboardData";
 import StatsCards from "../components/StatsCards.vue";
 import ChartsSection from "../components/ChartsSection.vue";
 import RecentActivity from "../components/RecentActivity.vue";
-import PageHeader from "@/components/PageHeader.vue";
-import { TrendCharts, Refresh } from "@element-plus/icons-vue";
+import { Refresh } from "@element-plus/icons-vue";
 
 // Lazy load heavy components
 const CostMonitor = defineAsyncComponent(
@@ -85,24 +75,13 @@ const {
 // 趋势周期
 const trendPeriod = ref("7d");
 
-// PageHeader 统计数据
-const headerStats = computed(() => [
-  {
-    value: "刷新",
-    label: "更新数据",
-    icon: Refresh,
-    type: "primary",
-    clickable: true,
-    loading: loading.value,
-    onClick: loadStats,
-  },
-]);
+// PageHeader 统计数据已移到外部
 
 const handleNavigate = (route) => {
   try {
     router.push(`/${route}`);
   } catch (error) {
-    console.error("导航失败:", error);
+    log.error("导航失败:", error);
   }
 };
 </script>

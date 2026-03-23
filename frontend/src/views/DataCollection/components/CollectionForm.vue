@@ -232,6 +232,8 @@
  * />
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("CollectionForm");
 import { ref, computed, watch } from "vue";
 import { ElMessage } from "element-plus";
 import {
@@ -725,7 +727,7 @@ const handleStartCollection = async () => {
     await formRef.value.validate();
     emit("start-collection");
   } catch (error) {
-    console.error("表单验证失败:", error);
+    log.error("表单验证失败:", error);
   }
 };
 

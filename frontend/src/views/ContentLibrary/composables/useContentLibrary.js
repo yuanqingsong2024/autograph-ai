@@ -8,6 +8,8 @@
  */
 import { ref, computed, watch } from "vue";
 import api from "@/api";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useContentLibrary");
 
 // localStorage key for view mode persistence
 const VIEW_MODE_STORAGE_KEY = "contentLibraryViewMode";
@@ -232,7 +234,7 @@ export function useContentLibrary() {
       items.value = filteredItems.slice(start, end);
       pagination.value.total = filteredItems.length;
     } catch (err) {
-      console.error("Failed to load items:", err);
+      log.error("Failed to load items:", err);
       error.value = err.message || "加载失败";
       // 使用模拟数据作为后备
       items.value = generateMockItems(pagination.value.pageSize);
@@ -356,7 +358,7 @@ export function useContentLibrary() {
     if (collectedIds.length > 0) {
       deletePromises.push(
         api.dataCollection.batchDelete(collectedIds).catch((err) => {
-          console.error("Failed to delete collected items:", err);
+          log.error("Failed to delete collected items:", err);
         }),
       );
     }
@@ -366,7 +368,7 @@ export function useContentLibrary() {
         Promise.all(
           generatedIds.map((id) =>
             api.aiGeneration.delete(id).catch((err) => {
-              console.error(`Failed to delete generated item ${id}:`, err);
+              log.error(`Failed to delete generated item ${id}:`, err);
             }),
           ),
         ),
@@ -378,7 +380,7 @@ export function useContentLibrary() {
         Promise.all(
           publishedIds.map((id) =>
             api.publishing.delete(id).catch((err) => {
-              console.error(`Failed to delete published item ${id}:`, err);
+              log.error(`Failed to delete published item ${id}:`, err);
             }),
           ),
         ),
@@ -454,7 +456,7 @@ export function useContentLibrary() {
 
       return normalizeItems([response.data || response], type)[0];
     } catch (err) {
-      console.error("Failed to get item detail:", err);
+      log.error("Failed to get item detail:", err);
       throw err;
     }
   };

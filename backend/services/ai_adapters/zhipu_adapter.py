@@ -8,8 +8,8 @@ try:
     ZHIPU_AVAILABLE = True
 except ImportError:
     ZHIPU_AVAILABLE = False
-    print("⚠️  zhipuai 未安装，智谱AI功能将不可用")
-    print("   安装命令: pip install zhipuai")
+    logger.warning("⚠️  zhipuai 未安装，智谱AI功能将不可用")
+    logger.info("   安装命令: pip install zhipuai")
 
 from .base_adapter import (
     AIModelAdapter,
@@ -20,6 +20,9 @@ from .base_adapter import (
 )
 
 
+
+import logging
+logger = logging.getLogger(__name__)
 class ZhipuAdapter(AIModelAdapter):
     """智谱AI适配器"""
     
@@ -54,6 +57,12 @@ class ZhipuAdapter(AIModelAdapter):
             "description": "经济实用，适合日常使用",
             "max_tokens": 128000,
             "cost_per_1k_tokens": 0.0005
+        },
+        "cogview-3-plus": {
+            "display_name": "CogView-3-Plus",
+            "description": "智谱AI新一代生图模型",
+            "max_tokens": 0,
+            "cost_per_1k_tokens": 0.0
         }
     }
     
@@ -137,7 +146,48 @@ class ZhipuAdapter(AIModelAdapter):
                 raise RateLimitError(f"请求频率限制: {str(e)}")
             else:
                 raise APIKeyError(f"API调用失败: {str(e)}")
-    
+                
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        n: int = 1,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        生成图片
+        """
+        try:
+            # 调用智谱AI生图 API
+            response = await asyncio.to_thread(
+                self.client.images.generate,
+                model="cogview-3-plus",
+                prompt=prompt,
+                n=n,
+                # 智谱CogView可能不支持某些分辨率，前端传过来的尺寸可能需要进一步映射，暂且透传
+                **kwargs
+            )
+            
+            # 提取结果
+            images = [{"url": img.url} for img in response.data]
+            
+            return {
+                "success": True,
+                "data": images,
+                "provider": "zhipu",
+                "model": "cogview-3-plus",
+            }
+            
+        except Exception as e:
+            error_msg = str(e).lower()
+            if "api key" in error_msg or "unauthorized" in error_msg:
+                raise APIKeyError(f"API密钥无效: {str(e)}")
+            elif "quota" in error_msg or "limit" in error_msg:
+                raise QuotaExceededError(f"配额超限: {str(e)}")
+            else:
+                logger.error(f"智谱生图调用异常: {str(e)}")
+                raise
+                
     def get_model_info(self) -> Dict[str, Any]:
         """
         获取模型信息
@@ -170,7 +220,7 @@ class ZhipuAdapter(AIModelAdapter):
             return response.get('content') is not None
         
         except Exception as e:
-            print(f"连接测试失败: {str(e)}")
+            logger.error(f"连接测试失败: {str(e)}")
             return False
     
     @classmethod

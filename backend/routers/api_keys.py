@@ -2,12 +2,15 @@
 API密钥管理路由
 """
 from fastapi import APIRouter, HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from typing import Optional, List
 
 from services.api_key_manager import get_api_key_manager
+from backend.middleware.auth_middleware import get_current_user
 
-router = APIRouter(prefix="/api/keys", tags=["api-keys"])
+router = APIRouter(prefix="/api/v1/keys", tags=["api-keys"])
+security = HTTPBearer()
 
 
 # Pydantic 模型
@@ -24,15 +27,12 @@ class SetDefaultKeyRequest(BaseModel):
 
 
 # 依赖注入
-def get_current_user_id() -> int:
-    # 临时返回固定用户ID（实际应该从JWT token获取）
-    return 1
-
+# 认证依赖通过 JWT Token 获取当前用户，已移除硬编码 user_id=1 的安全漏洞
 
 @router.post("/save")
 async def save_api_key(
     request: SaveAPIKeyRequest,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     保存API密钥
@@ -47,7 +47,7 @@ async def save_api_key(
         manager = get_api_key_manager()
         
         result = await manager.save_api_key(
-            user_id=user_id,
+            user_id=current_user["id"],
             provider=request.provider,
             key_name=request.key_name,
             api_key=request.api_key,
@@ -67,7 +67,7 @@ async def save_api_key(
 @router.get("/list")
 async def list_api_keys(
     provider: Optional[str] = None,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     获取用户的API密钥列表
@@ -78,7 +78,7 @@ async def list_api_keys(
         manager = get_api_key_manager()
         
         keys = await manager.list_api_keys(
-            user_id=user_id,
+            user_id=current_user["id"],
             provider=provider
         )
         
@@ -96,7 +96,7 @@ async def list_api_keys(
 @router.get("/{key_id}")
 async def get_api_key(
     key_id: int,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     获取指定的API密钥详情（不返回实际密钥值）
@@ -107,8 +107,7 @@ async def get_api_key(
         manager = get_api_key_manager()
         
         # 获取密钥信息（不包含实际密钥）
-        keys = await manager.list_api_keys(user_id=user_id)
-        key_info = next((k for k in keys if k['id'] == key_id), None)
+        keys = await manager.list_api_keys(user_id=current_user["id"])
         
         if not key_info:
             raise HTTPException(status_code=404, detail="密钥不存在")
@@ -126,7 +125,7 @@ async def get_api_key(
 @router.delete("/{key_id}")
 async def delete_api_key(
     key_id: int,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     删除API密钥
@@ -137,7 +136,7 @@ async def delete_api_key(
         manager = get_api_key_manager()
         
         success = await manager.delete_api_key(
-            user_id=user_id,
+            user_id=current_user["id"],
             key_id=key_id
         )
         
@@ -157,7 +156,7 @@ async def delete_api_key(
 @router.post("/set-default")
 async def set_default_key(
     request: SetDefaultKeyRequest,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     设置默认密钥
@@ -168,7 +167,7 @@ async def set_default_key(
         manager = get_api_key_manager()
         
         success = await manager.set_default_key(
-            user_id=user_id,
+            user_id=current_user["id"],
             key_id=request.key_id
         )
         

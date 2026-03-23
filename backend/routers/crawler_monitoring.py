@@ -18,7 +18,7 @@ from services.crawlers.log_query_service import (
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/crawler-monitoring", tags=["crawler-monitoring"])
+router = APIRouter(prefix="/api/v1/crawler-monitoring", tags=["crawler-monitoring"])
 
 
 @router.get("/health")

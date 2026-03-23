@@ -344,6 +344,8 @@
  * 需求: 1.1, 1.2, 1.3, 4.1, 4.2
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("CollectionMethodDialog");
 import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -825,7 +827,7 @@ const handleClearPreference = () => {
     // 触发事件通知父组件
     emit("preference-cleared");
   } catch (e) {
-    console.warn("清除偏好失败:", e);
+    log.warn("清除偏好失败:", e);
   }
 };
 
@@ -875,7 +877,7 @@ const handleConfirm = () => {
         JSON.stringify(preferenceData),
       );
     } catch (e) {
-      console.warn("保存偏好到本地存储失败:", e);
+      log.warn("保存偏好到本地存储失败:", e);
     }
   }
 
@@ -919,7 +921,7 @@ const loadLocalPreference = () => {
       }
     }
   } catch (e) {
-    console.warn("加载本地偏好失败:", e);
+    log.warn("加载本地偏好失败:", e);
   }
   return null;
 };

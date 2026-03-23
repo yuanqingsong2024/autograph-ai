@@ -70,6 +70,37 @@ class AIModelAdapter(ABC):
         pass
     
     @abstractmethod
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        quality: str = "standard",
+        n: int = 1,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        生成图片
+        
+        Args:
+            prompt: 图片描述提示词
+            size: 图片尺寸 (如 "1024x1024")
+            quality: 图片质量 ("standard" 或 "hd")
+            n: 生成数量
+            **kwargs: 其他参数
+            
+        Returns:
+            {
+                "data": [
+                    {"url": "...", "revised_prompt": "..."}
+                ],
+                "model": "dall-e-3",
+                "provider": "openai",
+                "timestamp": "2024-01-01T00:00:00"
+            }
+        """
+        pass
+    
+    @abstractmethod
     def get_model_info(self) -> Dict[str, Any]:
         """
         获取模型信息

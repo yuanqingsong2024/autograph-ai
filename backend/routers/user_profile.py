@@ -30,11 +30,12 @@ from backend.services.storage.exceptions import StorageException
 # 配置日志
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/user")
+router = APIRouter(prefix="/api/v1/user")
 
-# JWT配置
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
-ALGORITHM = "HS256"
+# JWT 配置 — 统一从 settings 获取
+from backend.core.settings import settings
+SECRET_KEY = settings.jwt_secret_key
+ALGORITHM = settings.jwt_algorithm
 
 # 文件上传配置
 ALLOWED_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp'}
@@ -340,7 +341,7 @@ async def update_profile(
         """
         try:
             db_manager.execute_update(activity_query, [current_user['id']])
-        except:
+        except Exception:
             pass
         
         return {
@@ -458,7 +459,7 @@ async def get_user_activities(
                 activities_query, 
                 [user_id, page_size, offset]
             )
-        except:
+        except Exception:
             # 如果活动表不存在，返回空列表
             activities_result = []
         
@@ -467,7 +468,7 @@ async def get_user_activities(
         try:
             count_result = db_manager.execute_query(count_query, [user_id])
             total = count_result[0]['count'] if count_result else 0
-        except:
+        except Exception:
             total = 0
         
         # 格式化活动数据
@@ -529,7 +530,7 @@ async def change_password(
         try:
             if not bcrypt.checkpw(password_data.current_password.encode('utf-8'), current_hash.encode('utf-8')):
                 raise HTTPException(status_code=400, detail="当前密码错误")
-        except:
+        except Exception:
             # 如果bcrypt验证失败，尝试简单哈希（向后兼容）
             if hashlib.sha256(password_data.current_password.encode()).hexdigest() != current_hash:
                 raise HTTPException(status_code=400, detail="当前密码错误")
@@ -552,7 +553,7 @@ async def change_password(
         """
         try:
             db_manager.execute_update(activity_query, [current_user['id']])
-        except:
+        except Exception:
             pass
         
         return {
@@ -588,7 +589,7 @@ async def update_preferences(
         if prefs_result and prefs_result[0].get('preferences'):
             try:
                 current_prefs = json.loads(prefs_result[0]['preferences'])
-            except:
+            except Exception:
                 current_prefs = {}
         
         # 更新偏好设置
@@ -640,7 +641,7 @@ async def get_preferences(
         if prefs_result and prefs_result[0].get('preferences'):
             try:
                 preferences = json.loads(prefs_result[0]['preferences'])
-            except:
+            except Exception:
                 preferences = {}
         
         # 设置默认值

@@ -1,6 +1,8 @@
 import { ref, reactive, computed } from "vue";
 import { service } from "@/api";
 import { ElMessage } from "element-plus";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useServiceConfig");
 
 /**
  * Service Configuration Composable
@@ -109,14 +111,14 @@ export function useServiceConfig() {
                     configs[item.service].base_url = detail.data.base_url;
                 }
               } catch (e) {
-                console.error(`获取${item.service}详细配置失败:`, e);
+                log.error(`获取${item.service}详细配置失败:`, e);
               }
             }
           }
         }
       }
     } catch (error) {
-      console.error("加载API配置失败:", error);
+      log.error("加载API配置失败:", error);
       ElMessage.error("加载API配置失败");
     }
   }

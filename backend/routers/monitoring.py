@@ -17,6 +17,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _check_minio_health() -> dict:
+    """检查 MinIO 存储连通性"""
+    try:
+        from backend.core.minio_client import get_minio_client
+        client = get_minio_client()
+        if client and client.client:
+            # 尝试列出桶（极轻量操作）
+            list(client.client.list_buckets())
+            return {"status": "healthy", "error": None}
+        return {"status": "disabled", "error": "MinIO 客户端未初始化"}
+    except Exception as e:
+        return {"status": "unhealthy", "error": str(e)}
+
 def check_database_health() -> tuple[bool, Optional[str]]:
     """
     检查数据库连接健康状态
@@ -44,7 +57,7 @@ def check_redis_health() -> tuple[bool, Optional[str]]:
     return False, "Redis 缓存已禁用"
 
 
-@router.get("/api/monitoring/health")
+@router.get("/api/v1/monitoring/health")
 async def health_check() -> Dict[str, Any]:
     """
     健康检查接口
@@ -83,7 +96,8 @@ async def health_check() -> Dict[str, Any]:
                     "status": "disabled",
                     "enabled": False,
                     "error": redis_error
-                }
+                },
+                "minio": _check_minio_health()
             }
         }
         
@@ -102,7 +116,7 @@ async def health_check() -> Dict[str, Any]:
         }
 
 
-@router.get("/api/monitoring/metrics")
+@router.get("/api/v1/monitoring/metrics")
 async def get_metrics(
     service: Optional[str] = Query(None, description="服务名称过滤")
 ) -> Dict[str, Any]:
@@ -133,7 +147,7 @@ async def get_metrics(
         }
 
 
-@router.get("/api/monitoring/cost-summary")
+@router.get("/api/v1/monitoring/cost-summary")
 async def get_cost_summary(
     period: str = Query("month", description="时间周期: day 或 month")
 ) -> Dict[str, Any]:
@@ -164,7 +178,7 @@ async def get_cost_summary(
         }
 
 
-@router.get("/api/monitoring/alerts")
+@router.get("/api/v1/monitoring/alerts")
 async def get_alerts(
     limit: int = Query(10, description="返回数量限制", ge=1, le=100)
 ) -> Dict[str, Any]:
@@ -196,7 +210,7 @@ async def get_alerts(
         }
 
 
-@router.get("/api/monitoring/system-info")
+@router.get("/api/v1/monitoring/system-info")
 async def get_system_info() -> Dict[str, Any]:
     """
     获取系统信息
@@ -262,7 +276,7 @@ async def get_system_info() -> Dict[str, Any]:
         }
 
 
-@router.post("/api/monitoring/reset-metrics")
+@router.post("/api/v1/monitoring/reset-metrics")
 async def reset_metrics(
     period: str = Query("day", description="重置周期: day 或 month")
 ) -> Dict[str, Any]:

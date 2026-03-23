@@ -179,6 +179,8 @@
  *   @save-template="handleSaveTemplate"
  * />
  */
+import { createLogger } from "@/utils/logger";
+const log = createLogger("GenerationForm");
 import { ref, computed } from "vue";
 import {
   Setting,
@@ -297,7 +299,7 @@ const handleGenerate = async () => {
     await formRef.value.validate();
     emit("generate");
   } catch (error) {
-    console.error("表单验证失败:", error);
+    log.error("表单验证失败:", error);
   }
 };
 

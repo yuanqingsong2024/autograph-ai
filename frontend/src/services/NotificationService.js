@@ -5,6 +5,8 @@
 
 import api from "@/api";
 import { ElMessage } from "element-plus";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("NotificationService");
 
 // 通知类型常量
 export const NotificationTypes = {
@@ -72,7 +74,7 @@ class NotificationService {
         }
       }
     } catch (error) {
-      console.warn("发送通知到后端失败，使用本地存储:", error);
+      log.warn("发送通知到后端失败，使用本地存储:", error);
       // 如果后端失败,保留临时ID,但这个通知只能在本地操作
     }
 
@@ -340,7 +342,7 @@ class NotificationService {
       try {
         callback(action, notification, this.notifications);
       } catch (error) {
-        console.error("通知监听器执行失败:", error);
+        log.error("通知监听器执行失败:", error);
       }
     });
   }
@@ -352,7 +354,7 @@ class NotificationService {
     try {
       localStorage.setItem("notifications", JSON.stringify(this.notifications));
     } catch (error) {
-      console.error("保存通知到本地存储失败:", error);
+      log.error("保存通知到本地存储失败:", error);
     }
   }
 
@@ -366,7 +368,7 @@ class NotificationService {
         this.notifications = JSON.parse(stored);
       }
     } catch (error) {
-      console.error("从本地存储加载通知失败:", error);
+      log.error("从本地存储加载通知失败:", error);
       this.notifications = [];
     }
   }

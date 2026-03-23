@@ -41,6 +41,8 @@
 
 import api from "@/api";
 import { ElMessage } from "element-plus";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("data-collection-service");
 
 /**
  * 数据采集服务
@@ -109,7 +111,7 @@ const DataCollectionService = {
         throw new Error("采集数量应在1-100之间");
       }
 
-      console.log("[DataCollectionService] 开始采集:", {
+      log.debug("[DataCollectionService] 开始采集:", {
         platforms: params.platforms,
         keywords: params.keywords,
         count: params.max_count,
@@ -117,14 +119,14 @@ const DataCollectionService = {
 
       const response = await api.dataCollection.collect(params);
 
-      console.log("[DataCollectionService] 采集完成:", {
+      log.debug("[DataCollectionService] 采集完成:", {
         collected: response?.data?.collected_count,
         time: response?.data?.response_time,
       });
 
       return response;
     } catch (error) {
-      console.error("[DataCollectionService] 采集失败:", error);
+      log.error("[DataCollectionService] 采集失败:", error);
       throw error;
     }
   },
@@ -155,7 +157,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.getList(params);
       return response;
     } catch (error) {
-      console.error("获取采集数据列表失败:", error);
+      log.error("获取采集数据列表失败:", error);
       throw error;
     }
   },
@@ -176,7 +178,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.getDetail(id);
       return response;
     } catch (error) {
-      console.error(`获取数据详情失败 (ID: ${id}):`, error);
+      log.error(`获取数据详情失败 (ID: ${id}):`, error);
       throw error;
     }
   },
@@ -197,7 +199,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.delete(id);
       return response;
     } catch (error) {
-      console.error(`删除数据失败 (ID: ${id}):`, error);
+      log.error(`删除数据失败 (ID: ${id}):`, error);
       throw error;
     }
   },
@@ -218,7 +220,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.batchDelete(ids);
       return response;
     } catch (error) {
-      console.error(`批量删除数据失败 (IDs: ${ids.join(", ")}):`, error);
+      log.error(`批量删除数据失败 (IDs: ${ids.join(", ")}):`, error);
       throw error;
     }
   },
@@ -244,7 +246,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.collectFromUrl(params);
       return response;
     } catch (error) {
-      console.error(`从URL采集失败 (URL: ${params.url}):`, error);
+      log.error(`从URL采集失败 (URL: ${params.url}):`, error);
       throw error;
     }
   },
@@ -264,7 +266,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.getPlatforms();
       return response;
     } catch (error) {
-      console.error("获取平台列表失败:", error);
+      log.error("获取平台列表失败:", error);
       throw error;
     }
   },
@@ -284,7 +286,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.health();
       return response;
     } catch (error) {
-      console.error("数据采集服务健康检查失败:", error);
+      log.error("数据采集服务健康检查失败:", error);
       throw error;
     }
   },
@@ -305,7 +307,7 @@ const DataCollectionService = {
       const response = await api.dataCollection.download(id);
       return response;
     } catch (error) {
-      console.error(`下载数据失败 (ID: ${id}):`, error);
+      log.error(`下载数据失败 (ID: ${id}):`, error);
       throw error;
     }
   },

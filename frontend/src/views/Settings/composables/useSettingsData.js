@@ -18,6 +18,8 @@
 
 import { ref, reactive } from "vue";
 import { service } from "@/api";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useSettingsData");
 
 export function useSettingsData() {
   // 加载状态
@@ -42,7 +44,7 @@ export function useSettingsData() {
         Object.assign(overviewData, response.data);
       }
     } catch (error) {
-      console.error("加载概览数据失败:", error);
+      log.error("加载概览数据失败:", error);
     } finally {
       loading.value = false;
     }

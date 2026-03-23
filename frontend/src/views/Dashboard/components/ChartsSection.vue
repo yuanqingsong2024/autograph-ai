@@ -193,7 +193,7 @@ const trendOption = computed(() => {
     grid: {
       left: "3%",
       right: "4%",
-      bottom: "10%",
+      bottom: "15%",
       top: "10%",
       containLabel: true,
     },
@@ -411,12 +411,16 @@ const platformOption = computed(() => {
     /* === 颜色属性 - 浅色主题 === */
     background: rgba(255, 255, 255, 0.8);
     border: 1px solid rgba(229, 231, 235, 0.6);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    box-shadow:
+      0 4px 6px -1px rgba(0, 0, 0, 0.05),
+      0 2px 4px -1px rgba(0, 0, 0, 0.03);
 
     &:hover {
       transform: translateY(-2px);
       background: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      box-shadow:
+        0 20px 25px -5px rgba(0, 0, 0, 0.1),
+        0 10px 10px -5px rgba(0, 0, 0, 0.04);
       border-color: rgba(79, 70, 229, 0.3);
     }
 

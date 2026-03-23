@@ -5,6 +5,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("App");
 import { onMounted } from "vue";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
@@ -20,7 +22,7 @@ onMounted(() => {
   userStore.checkUserStatus();
 });
 
-console.log("App.vue loaded - store initialized");
+log.debug("App.vue loaded - store initialized");
 </script>
 
 <style>

@@ -139,6 +139,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("CostMonitor");
 import { ref, reactive, onMounted, watch, computed } from "vue";
 import { ElMessage } from "element-plus";
 import {
@@ -271,7 +273,7 @@ const trendOption = computed(() => {
           <div>成本: ¥${item.value}</div>
           <div style="font-size:12px;opacity:0.8">调用: ${dataItem?.calls || 0}次</div>
         `;
-      }
+      },
     },
     grid: {
       left: "3%",
@@ -282,7 +284,7 @@ const trendOption = computed(() => {
     },
     xAxis: {
       type: "category",
-      data: costTrend.value.map(item => {
+      data: costTrend.value.map((item) => {
         const date = new Date(item.date);
         return `${date.getMonth() + 1}/${date.getDate()}`;
       }),
@@ -292,36 +294,38 @@ const trendOption = computed(() => {
     },
     yAxis: {
       type: "value",
-      splitLine: { 
-        lineStyle: { 
+      splitLine: {
+        lineStyle: {
           type: "dashed",
           color: axisColor,
-          opacity: 0.3 
-        } 
+          opacity: 0.3,
+        },
       },
       axisLabel: { color: textColor },
     },
-    series: [{
-      name: "成本",
-      type: "bar",
-      barWidth: "40%",
-      data: costTrend.value.map(item => item.cost),
-      itemStyle: {
-        borderRadius: [4, 4, 0, 0],
-        color: new graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: "#f59e0b" },
-          { offset: 1, color: "#fcd34d" }
-        ])
-      },
-      emphasis: {
+    series: [
+      {
+        name: "成本",
+        type: "bar",
+        barWidth: "40%",
+        data: costTrend.value.map((item) => item.cost),
         itemStyle: {
+          borderRadius: [4, 4, 0, 0],
           color: new graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: "#d97706" },
-            { offset: 1, color: "#fbbf24" }
-          ])
-        }
-      }
-    }]
+            { offset: 0, color: "#f59e0b" },
+            { offset: 1, color: "#fcd34d" },
+          ]),
+        },
+        emphasis: {
+          itemStyle: {
+            color: new graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: "#d97706" },
+              { offset: 1, color: "#fbbf24" },
+            ]),
+          },
+        },
+      },
+    ],
   };
 });
 
@@ -384,7 +388,7 @@ const loadCostData = async () => {
       }
     }
   } catch (error) {
-    console.error("加载成本数据失败:", error);
+    log.error("加载成本数据失败:", error);
     ElMessage.error("加载成本数据失败");
   } finally {
     loading.value = false;
@@ -427,12 +431,16 @@ onMounted(() => {
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   border: 1px solid rgba(229, 231, 235, 0.6);
   background: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 2px 4px -1px rgba(0, 0, 0, 0.03);
 
   &:hover {
     transform: translateY(-2px);
     background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    box-shadow:
+      0 20px 25px -5px rgba(0, 0, 0, 0.1),
+      0 10px 10px -5px rgba(0, 0, 0, 0.04);
     border-color: rgba(79, 70, 229, 0.3);
   }
 
@@ -473,7 +481,7 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.4);
   backdrop-filter: blur(4px);
   border: 1px solid rgba(0, 0, 0, 0.03);
-  
+
   .dark & {
     background: rgba(0, 0, 0, 0.2);
     border-color: rgba(255, 255, 255, 0.05);
@@ -496,7 +504,9 @@ onMounted(() => {
       transform: translateY(-2px);
       background: rgba(255, 255, 255, 0.6);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-      .dark & { background: rgba(255, 255, 255, 0.05); }
+      .dark & {
+        background: rgba(255, 255, 255, 0.05);
+      }
     }
 
     .stat-label {
@@ -506,7 +516,9 @@ onMounted(() => {
       font-weight: 700;
       letter-spacing: 0.5px;
       text-transform: uppercase;
-      .dark & { color: #94a3b8; }
+      .dark & {
+        color: #94a3b8;
+      }
     }
 
     .stat-value {
@@ -516,10 +528,30 @@ onMounted(() => {
       line-height: 1.2;
       background: transparent !important;
 
-      &.primary { color: #3b82f6; .dark & { color: #60a5fa; } }
-      &.success { color: #10b981; .dark & { color: #34d399; } }
-      &.warning { color: #f59e0b; .dark & { color: #fbbf24; } }
-      &.danger { color: #ef4444; .dark & { color: #f87171; } }
+      &.primary {
+        color: #3b82f6;
+        .dark & {
+          color: #60a5fa;
+        }
+      }
+      &.success {
+        color: #10b981;
+        .dark & {
+          color: #34d399;
+        }
+      }
+      &.warning {
+        color: #f59e0b;
+        .dark & {
+          color: #fbbf24;
+        }
+      }
+      &.danger {
+        color: #ef4444;
+        .dark & {
+          color: #f87171;
+        }
+      }
     }
 
     .stat-detail {
@@ -547,7 +579,9 @@ onMounted(() => {
     display: flex;
     align-items: center;
     gap: 6px;
-    .dark & { color: #e2e8f0; }
+    .dark & {
+      color: #e2e8f0;
+    }
   }
 }
 
@@ -559,7 +593,8 @@ onMounted(() => {
   padding: 16px;
 }
 
-.trend-chart-content, .chart {
+.trend-chart-content,
+.chart {
   width: 100%;
   height: 240px;
 }
@@ -598,7 +633,9 @@ onMounted(() => {
     &:hover {
       background: rgba(255, 255, 255, 0.6);
       transform: translateX(4px);
-      .dark & { background: rgba(255, 255, 255, 0.05); }
+      .dark & {
+        background: rgba(255, 255, 255, 0.05);
+      }
     }
 
     .api-info {
@@ -611,7 +648,9 @@ onMounted(() => {
         font-size: 14px;
         font-weight: 600;
         color: #374151;
-        .dark & { color: #e2e8f0; }
+        .dark & {
+          color: #e2e8f0;
+        }
       }
 
       .api-metrics {
@@ -624,7 +663,9 @@ onMounted(() => {
           align-items: center;
           gap: 4px;
           color: #6b7280;
-          .dark & { color: #94a3b8; }
+          .dark & {
+            color: #94a3b8;
+          }
 
           &.cost {
             color: #f59e0b;
@@ -653,7 +694,7 @@ onMounted(() => {
     backdrop-filter: blur(8px);
     box-shadow: none !important;
     border: 1px solid rgba(0, 0, 0, 0.1) !important;
-    
+
     .dark & {
       background: rgba(0, 0, 0, 0.3) !important;
       border-color: rgba(255, 255, 255, 0.1) !important;
@@ -666,11 +707,11 @@ onMounted(() => {
   backdrop-filter: blur(8px) !important;
   border: 1px solid rgba(0, 0, 0, 0.1) !important;
   color: #374151 !important;
-  
+
   .dark & {
-     background: rgba(0, 0, 0, 0.3) !important;
-     border-color: rgba(255, 255, 255, 0.1) !important;
-     color: #e2e8f0 !important;
+    background: rgba(0, 0, 0, 0.3) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #e2e8f0 !important;
   }
 
   &:hover {

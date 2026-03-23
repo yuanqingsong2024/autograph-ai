@@ -99,6 +99,7 @@ class CollectedData(Base):
     url = Column(String(1000))
     engagement = Column(Integer, default=0)
     keywords = Column(Text)
+    tags = Column(Text)
     status = Column(String(20), default='success')
     collected_at = Column(DateTime, default=func.now())
     created_at = Column(DateTime, default=func.now())
@@ -127,6 +128,25 @@ class GeneratedContent(Base):
     
     user = relationship("User", back_populates="generated_content")
     publish_records = relationship("PublishRecord", back_populates="content")
+    versions = relationship("DocumentVersion", back_populates="content", cascade="all, delete-orphan", order_by="desc(DocumentVersion.saved_at)")
+
+
+class DocumentVersion(Base):
+    """文章版本和草稿记录模型"""
+    __tablename__ = 'document_versions'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    content_id = Column(Integer, ForeignKey('generated_content.id'), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    version_name = Column(String(100))
+    content = Column(Text, nullable=False)
+    title = Column(String(500))
+    summary = Column(Text)
+    saved_at = Column(DateTime, default=func.now())
+    is_auto_save = Column(Boolean, default=False)
+    
+    content_ref = relationship("GeneratedContent", back_populates="versions")
+    user = relationship("User")
 
 
 class PublishRecord(Base):
@@ -226,6 +246,48 @@ class BackupRecords(Base):
 
 
 # =============================================================================
+# 工作流相关模型
+# =============================================================================
+
+class Workflow(Base):
+    """工作流定义模型"""
+    __tablename__ = 'workflows'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    name = Column(String(200), nullable=False)
+    description = Column(Text)
+    dag_config = Column(Text)  # JSON: {nodes: [...], edges: [...]}
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # 关系
+    user = relationship("User")
+    runs = relationship("WorkflowRun", back_populates="workflow", cascade="all, delete-orphan")
+
+
+class WorkflowRun(Base):
+    """工作流执行记录模型"""
+    __tablename__ = 'workflow_runs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    workflow_id = Column(Integer, ForeignKey('workflows.id'), nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    status = Column(String(20), default='pending')  # pending/running/success/failed/cancelled
+    current_node = Column(String(100))
+    results = Column(Text)   # JSON: 各节点执行结果
+    error = Column(Text)
+    started_at = Column(DateTime)
+    completed_at = Column(DateTime)
+    created_at = Column(DateTime, default=func.now())
+
+    # 关系
+    workflow = relationship("Workflow", back_populates="runs")
+    user = relationship("User")
+
+
+# =============================================================================
 # 导出
 # =============================================================================
 
@@ -242,4 +304,7 @@ __all__ = [
     "SecuritySettings",
     "DatabaseSettings",
     "BackupRecords",
+    "DocumentVersion",
+    "Workflow",
+    "WorkflowRun",
 ]

@@ -90,6 +90,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("APIConfigNew");
 import {
   ref,
   onMounted,
@@ -226,12 +228,12 @@ onMounted(async () => {
   try {
     await loadConfigs();
   } catch (e) {
-    console.error("加载配置失败:", e);
+    log.error("加载配置失败:", e);
   }
   try {
     await loadCrawlerStats();
   } catch (e) {
-    console.error("加载爬虫统计失败:", e);
+    log.error("加载爬虫统计失败:", e);
   }
   startStatsAutoRefresh();
   setInterval(() => dataCacheManager.clearExpired(), 60000);

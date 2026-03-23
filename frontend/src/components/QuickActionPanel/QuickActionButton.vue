@@ -35,6 +35,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("QuickActionButton");
 import { ref, computed, onMounted } from "vue";
 import * as ElementPlusIcons from "@element-plus/icons-vue";
 
@@ -136,7 +138,7 @@ function handleClick() {
   setTimeout(() => {
     const duration = Date.now() - startTime;
     if (duration > 500) {
-      console.warn(`操作 ${props.action.id} 响应时间: ${duration}ms`);
+      log.warn(`操作 ${props.action.id} 响应时间: ${duration}ms`);
     }
   }, 0);
 

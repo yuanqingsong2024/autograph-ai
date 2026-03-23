@@ -10,7 +10,7 @@ from datetime import datetime
 
 from backend.core.database_config import db_manager
 from backend.models.schemas import BaseResponse
-from backend.middleware.no_auth_middleware import get_current_user
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -301,7 +301,7 @@ async def save_ai_models(
     """保存AI模型配置（创建新模型）- 使用 ai_model_configs 表"""
     try:
         logger.info(f"=== 保存AI模型配置 ===")
-        print(f"配置数据: {config_data}")
+        logger.info(f"配置数据: {config_data}")
         
         # 从 services 导入加密管理器
         from backend.services.config_manager import ConfigManager

@@ -183,6 +183,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("RecommendationPanel");
 import { ref, reactive, onMounted, onBeforeUnmount, computed } from "vue";
 import { ElMessage } from "element-plus";
 import {
@@ -332,7 +334,7 @@ const handleTopicClick = (topic) => {
         recommendation_id: topic.recommendation_id,
         action: "click",
       })
-      .catch((err) => console.error("记录反馈失败:", err));
+      .catch((err) => log.error("记录反馈失败:", err));
   }
 };
 
@@ -393,7 +395,7 @@ const recordUsage = async (topic, usageType) => {
     }
   } catch (error) {
     // 静默失败，不影响用户体验
-    console.error("记录使用失败:", error);
+    log.error("记录使用失败:", error);
   }
 };
 

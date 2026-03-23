@@ -1,14 +1,16 @@
-<template>
+﻿<template>
   <div ref="previewRef" class="markdown-preview">
     <div class="preview-content" v-html="renderedHtml"></div>
   </div>
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("MarkdownPreview");
 import { ref, computed, watch, onMounted } from "vue";
 import MarkdownIt from "markdown-it";
 import DOMPurify from "dompurify";
-import hljs from "highlight.js";
+import hljs from "highlight";
 
 // Props
 const props = defineProps({
@@ -96,7 +98,7 @@ const renderedHtml = computed(() => {
       ],
     });
   } catch (error) {
-    console.error("Markdown rendering error:", error);
+    log.error("Markdown rendering error:", error);
     return "<p>渲染错误</p>";
   }
 });

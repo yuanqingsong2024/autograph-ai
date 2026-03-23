@@ -11,6 +11,9 @@ from services.seo_analyzer import get_seo_analyzer
 from services.ai_model_manager import get_model_manager
 from core.database_config import db_manager
 
+import logging
+logger = logging.getLogger(__name__)
+
 Base = declarative_base()
 
 
@@ -191,7 +194,7 @@ class ContentOptimizer:
         try:
             Base.metadata.create_all(self.db_manager.engine)
         except Exception as e:
-            print(f"创建优化历史表失败: {str(e)}")
+            logger.error(f"创建优化历史表失败: {str(e)}")
     
     async def analyze_content(
         self,

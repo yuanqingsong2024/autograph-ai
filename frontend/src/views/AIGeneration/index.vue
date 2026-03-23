@@ -69,6 +69,9 @@
             </div>
           </div>
         </div>
+        
+        <el-tabs v-model="activeTab" class="ai-generation-tabs">
+          <el-tab-pane label="📝 文本/长文生成" name="text">
 
         <!-- 数据源选择组件 -->
         <DataSourceSelector
@@ -121,6 +124,13 @@
           @delete="deleteContent"
         />
 
+        </el-tab-pane>
+        
+        <el-tab-pane label="🖼️ 图片扩展生成" name="image">
+          <ImageGenerationPanel />
+        </el-tab-pane>
+        </el-tabs>
+
         <!-- 内容详情对话框 -->
         <el-dialog
           v-model="contentDialogVisible"
@@ -151,7 +161,8 @@
             </div>
 
             <div class="detail-content">
-              <div v-html="selectedContent.content"></div>
+              <!-- 这里我们将只读模式稍微开放一下或者只在新建时读写 -->
+              <RichTextEditor v-model="selectedContent.content" :read-only="false" />
             </div>
 
             <div v-if="selectedContent.tags" class="detail-tags">
@@ -167,13 +178,21 @@
           </div>
 
           <template #footer>
-            <el-button @click="contentDialogVisible = false">关闭</el-button>
-            <el-button type="primary" @click="copyContent(selectedContent)"
-              >复制内容</el-button
-            >
-            <el-button type="success" @click="downloadContent(selectedContent)"
-              >下载</el-button
-            >
+            <div style="display: flex; justify-content: space-between; width: 100%;">
+              <div>
+                <el-button type="info" plain @click="openVersionHistoryDialog">
+                  <el-icon><Refresh /></el-icon> 版本历史
+                </el-button>
+                <el-button type="warning" plain @click="saveCurrentAsVersion">
+                  <el-icon><DocumentAdd /></el-icon> 保存为新版本
+                </el-button>
+              </div>
+              <div>
+                <el-button @click="contentDialogVisible = false">关闭</el-button>
+                <el-button type="primary" @click="copyContent(selectedContent)">复制内容</el-button>
+                <el-button type="success" @click="downloadContent(selectedContent)">下载</el-button>
+              </div>
+            </div>
           </template>
         </el-dialog>
 
@@ -309,6 +328,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("AIGeneration");
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -335,14 +356,18 @@ import GenerationHistory from "./components/GenerationHistory.vue";
 import VersionHistory from "@/components/VersionHistory.vue";
 import TemplateLibrary from "@/components/TemplateLibrary.vue";
 import TemplateEditor from "@/components/TemplateEditor.vue";
-// 需求 8.3: 返回创作中心入口组件
 import ReturnToCreationCenter from "@/components/ReturnToCreationCenter.vue";
+import ImageGenerationPanel from "./components/ImageGenerationPanel.vue";
+import RichTextEditor from "@/components/RichTextEditor.vue";
 
 // 导入composable
 import { useAIGeneration } from "@/composables/useAIGeneration";
 
 // 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
 import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
+
+// Active Tab
+const activeTab = ref('text');
 
 // 使用composable获取状态和方法
 const {
@@ -484,6 +509,54 @@ const downloadContent = (content) => {
 const openTemplateLibrary = () => {
   templateLibraryVisible.value = true;
   showSuccess("模板库已打开", ["选择合适的模板快速开始创作"]);
+};
+
+/**
+ * 打开版本历史对话框
+ */
+const openVersionHistoryDialog = () => {
+  if (!selectedContent.value || !selectedContent.value.id) return;
+  currentContentId.value = selectedContent.value.id;
+  versionSidebarVisible.value = true;
+};
+
+/**
+ * 将当前编辑内容保存为新版本
+ */
+const saveCurrentAsVersion = async () => {
+  if (!selectedContent.value || !selectedContent.value.id) return;
+  
+  try {
+    const { value: versionName } = await ElMessageBox.prompt(
+      "请为当前版本输入名称",
+      "保存版本",
+      {
+        confirmButtonText: "保存",
+        cancelButtonText: "取消",
+        inputValue: `手动保存 - ${formatDate(new Date())}`,
+        inputValidator: (val) => !!val.trim() || "版本名称不能为空",
+      }
+    );
+    
+    // 调用 API
+    const res = await api.ai.saveVersion(selectedContent.value.id, {
+      content: selectedContent.value.content,
+      title: selectedContent.value.title,
+      summary: selectedContent.value.summary || '',
+      version_name: versionName,
+      is_auto_save: false
+    });
+    
+    if (res && res.success) {
+      ElMessage.success("版本保存成功");
+    } else {
+      throw new Error(res?.message || "无有效返回");
+    }
+  } catch(e) {
+    if (e !== 'cancel') {
+      ElMessage.error(e.message || "存储版本时出错");
+    }
+  }
 };
 
 /**
@@ -647,17 +720,12 @@ const closeVersionSidebar = () => {
  * 版本恢复处理
  */
 const handleVersionRestored = (restoredData) => {
-  if (restoredData) {
-    generatedContent.value = {
-      title: restoredData.title || "",
-      content: restoredData.content || "",
-      wordCount: restoredData.word_count || 0,
-      qualityScore: restoredData.quality_score || 0,
-      seoScore: restoredData.seo_score || 0,
-      tags: restoredData.tags || [],
-    };
-
-    ElMessage.success("版本已恢复到编辑器");
+  if (restoredData && selectedContent.value) {
+    selectedContent.value.title = restoredData.title || selectedContent.value.title;
+    selectedContent.value.content = restoredData.content || selectedContent.value.content;
+    
+    ElMessage.success("内容已恢复到所选版本，请记住另存新版本或原样保存");
+    closeVersionSidebar();
   }
 };
 
@@ -687,7 +755,7 @@ onMounted(() => {
     DATA_CHANGE_EVENTS.GENERATION_COMPLETE,
     (event) => {
       // 当创作中心完成生成时，刷新独立页面的数据
-      console.log("收到生成完成事件:", event);
+      log.debug("收到生成完成事件:", event);
       refreshHistory();
     },
   );

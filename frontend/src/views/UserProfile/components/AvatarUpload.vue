@@ -158,6 +158,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("AvatarUpload");
 import { ref, computed, watch } from "vue";
 import { Upload, RefreshRight, Check } from "@element-plus/icons-vue";
 
@@ -330,7 +332,7 @@ const processFile = async (file) => {
     // 显示预览
     showPreview(optimizedFile);
   } catch (error) {
-    console.error("Image optimization failed:", error);
+    log.error("Image optimization failed:", error);
     // Fall back to original file if optimization fails
     selectedFile.value = file;
     showPreview(file);

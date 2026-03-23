@@ -26,7 +26,9 @@
       </div>
 
       <div class="content-body">
-        <div class="content-text" v-html="content.content"></div>
+        <div class="content-text">
+          <RichTextEditor v-model="content.content" :read-only="true" />
+        </div>
       </div>
 
       <div v-if="content.tags && content.tags.length > 0" class="content-tags">
@@ -63,6 +65,7 @@
  * />
  */
 import { formatDate } from "@/utils";
+import RichTextEditor from "@/components/RichTextEditor.vue";
 
 /**
  * @typedef {Object} Content
@@ -176,12 +179,8 @@ const getPlatformLabel = (value) => {
 
 .content-text {
   font-size: 14px;
-  line-height: 1.8;
+  /* 移除原有直接修饰 v-html 内容的样式，让 RichTextEditor 接管 */
   color: #303133;
-}
-
-.dark .content-text {
-  color: #e2e8f0;
 }
 
 .content-text :deep(h1),

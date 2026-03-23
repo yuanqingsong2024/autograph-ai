@@ -464,14 +464,14 @@ def get_all_platforms() -> Dict[str, Any]:
 
 if __name__ == "__main__":
     # 测试SQLite平台配置服务
-    print("🧪 测试SQLite平台配置服务...")
+    logger.info("🧪 测试SQLite平台配置服务...")
     
     service = SQLitePlatformConfigService()
     
     # 测试获取平台配置
     configs = service.get_user_platform_configs(1)
-    print(f"✅ 平台配置查询成功")
-    print(f"📊 配置摘要: {configs['summary']}")
+    logger.info(f"✅ 平台配置查询成功")
+    logger.info(f"📊 配置摘要: {configs['summary']}")
     
     # 显示已启用的平台
     enabled_platforms = []
@@ -480,6 +480,6 @@ if __name__ == "__main__":
             platform_name = config.get("platform_info", {}).get("name", platform_key)
             enabled_platforms.append(platform_name)
     
-    print(f"🌐 已启用平台: {', '.join(enabled_platforms)}")
+    logger.info(f"🌐 已启用平台: {', '.join(enabled_platforms)}")
     
-    print("🎉 SQLite平台配置服务测试完成！")
+    logger.info("🎉 SQLite平台配置服务测试完成！")

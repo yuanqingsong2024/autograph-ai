@@ -159,6 +159,8 @@
  * 需求: 2.1, 2.2, 2.3, 2.4, 2.5
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("APIServiceStatus");
 import { ref, watch, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -288,7 +290,7 @@ const loadServicesStatus = async () => {
       emit("update:services", internalServices.value);
     }
   } catch (error) {
-    console.error("加载服务状态失败:", error);
+    log.error("加载服务状态失败:", error);
     ElMessage.error("加载服务状态失败");
   } finally {
     internalLoading.value = false;
@@ -333,7 +335,7 @@ const handleTestConnection = async (service) => {
       }
     }
   } catch (error) {
-    console.error("测试连接失败:", error);
+    log.error("测试连接失败:", error);
     testResults.value[service.name] = {
       success: false,
       message: error.message || "测试失败",

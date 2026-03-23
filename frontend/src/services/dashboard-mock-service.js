@@ -1,4 +1,4 @@
-// Dashboard数据模拟服务
+﻿// Dashboard数据模拟服务
 // 当后端API不可用时，提供模拟数据
 
 export class DashboardMockService {
@@ -137,5 +137,5 @@ export class DashboardMockService {
 }
 
 // 使用示例:
-// import { DashboardMockService } from './dashboard-mock-service.js'
+// import { DashboardMockService } from './dashboard-mock-service'
 // const mockData = DashboardMockService.getDataCollectionStats()

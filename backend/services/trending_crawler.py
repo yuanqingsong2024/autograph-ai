@@ -10,6 +10,9 @@ import json
 import re
 from bs4 import BeautifulSoup
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 class TrendingCrawler:
     """热点话题爬虫"""
@@ -227,7 +230,7 @@ class TrendingCrawler:
                 saved_count += 1
             
             except Exception as e:
-                print(f"保存话题失败: {topic.get('title', 'unknown')} - {str(e)}")
+                logger.error(f"保存话题失败: {topic.get('title', 'unknown')} - {str(e)}")
                 continue
         
         return saved_count
@@ -297,5 +300,5 @@ async def scheduled_update_trending(db_manager):
     """
     async with TrendingCrawler(db_manager) as crawler:
         results = await crawler.update_all_trending()
-        print(f"热点话题更新完成: {results}")
+        logger.info(f"热点话题更新完成: {results}")
         return results

@@ -184,10 +184,9 @@
           <el-tabs v-model="activeTab">
             <el-tab-pane label="标题" name="title">
               <div class="preview-content">
-                <div
-                  v-if="previewTitle"
-                  v-html="formatPreview(previewTitle)"
-                ></div>
+                <div v-if="previewTitle">
+                  <RichTextEditor v-model="previewTitle" :read-only="true" />
+                </div>
                 <el-empty
                   v-else
                   description="请填写变量查看预览"
@@ -197,10 +196,9 @@
             </el-tab-pane>
             <el-tab-pane label="内容" name="content">
               <div class="preview-content">
-                <div
-                  v-if="previewContent"
-                  v-html="formatPreview(previewContent)"
-                ></div>
+                <div v-if="previewContent">
+                  <RichTextEditor v-model="previewContent" :read-only="true" />
+                </div>
                 <el-empty
                   v-else
                   description="请填写变量查看预览"
@@ -214,10 +212,9 @@
               name="summary"
             >
               <div class="preview-content">
-                <div
-                  v-if="previewSummary"
-                  v-html="formatPreview(previewSummary)"
-                ></div>
+                <div v-if="previewSummary">
+                  <RichTextEditor v-model="previewSummary" :read-only="true" />
+                </div>
                 <el-empty
                   v-else
                   description="请填写变量查看预览"
@@ -233,10 +230,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch } from "vue";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("TemplatePreview");
+import { reactive, computed, watch, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Link } from "@element-plus/icons-vue";
 import { templateApi } from "@/api/template";
+import RichTextEditor from "@/components/RichTextEditor.vue";
 
 const props = defineProps({
   template: {
@@ -322,7 +322,7 @@ const updatePreview = async () => {
       );
     }
   } catch (error) {
-    console.error("预览渲染失败:", error);
+    log.error("预览渲染失败:", error);
   }
 };
 
@@ -371,14 +371,8 @@ const renderTemplate = (template, variables) => {
   return result;
 };
 
-// 格式化预览内容（保留换行和基本格式）
-const formatPreview = (text) => {
-  return text
-    .replace(/\n/g, "<br>")
-    .replace(/#{1,6}\s+(.+)/g, "<strong>$1</strong>")
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>");
-};
+// 注释掉 formatPreview，由于 RichTextEditor 能够处理基本的换行与格式
+// const formatPreview = (text) => { ... }
 
 // 监听变量变化，更新预览
 watch(
@@ -406,7 +400,7 @@ const handleApply = async () => {
     if (error !== false) {
       // 不是表单验证错误
       ElMessage.error("应用模板失败");
-      console.error("应用模板失败:", error);
+      log.error("应用模板失败:", error);
     }
   } finally {
     applying.value = false;
@@ -488,20 +482,6 @@ updatePreview();
 .preview-content {
   background: white;
   border-radius: 4px;
-  padding: 20px;
   min-height: 300px;
-  line-height: 1.8;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-}
-
-.preview-content :deep(strong) {
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
-.preview-content :deep(em) {
-  font-style: italic;
-  color: var(--color-text-regular);
 }
 </style>

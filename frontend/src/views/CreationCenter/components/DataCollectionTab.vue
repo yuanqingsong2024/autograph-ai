@@ -349,6 +349,8 @@
  *
  * @component
  */
+import { createLogger } from "@/utils/logger";
+const log = createLogger("DataCollectionTab");
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -811,7 +813,7 @@ const startCollection = async () => {
 
     ElMessage.success(`采集完成！成功采集 ${count} 条数据`);
   } catch (error) {
-    console.error("采集失败:", error);
+    log.error("采集失败:", error);
     // 显示详细的错误信息
     const errorMsg =
       error.response?.data?.detail ||
@@ -952,7 +954,7 @@ const handleRetainItem = async (item) => {
     // 显示成功通知 - Requirements 2.2
     ElMessage.success("内容已保留到内容库");
   } catch (error) {
-    console.error("保留失败:", error);
+    log.error("保留失败:", error);
     // 显示错误通知 - Requirements 2.3
     const errorMsg =
       error.response?.data?.detail ||
@@ -1055,7 +1057,7 @@ const loadHistory = async () => {
       response?.total || response?.data?.total || items.length;
     historyLoaded.value = true;
   } catch (error) {
-    console.error("加载历史记录失败:", error);
+    log.error("加载历史记录失败:", error);
     // 加载失败时显示空状态
     historyItems.value = [];
     historyCount.value = 0;
@@ -1180,7 +1182,7 @@ onMounted(async () => {
     const response = await api.dataCollection.getList({ page: 1, size: 1 });
     historyCount.value = response?.total || response?.data?.total || 0;
   } catch (e) {
-    console.warn("获取历史记录数量失败:", e);
+    log.warn("获取历史记录数量失败:", e);
     historyCount.value = 0;
   }
 
@@ -1201,7 +1203,7 @@ onMounted(async () => {
       }
     }
   } catch (e) {
-    console.warn("初始化采集方式服务失败:", e);
+    log.warn("初始化采集方式服务失败:", e);
   }
 });
 

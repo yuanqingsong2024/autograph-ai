@@ -322,7 +322,7 @@ const activeMenu = computed(() => {
 
       &.is-active {
         box-shadow: 0 8px 16px rgba(79, 172, 254, 0.4);
-        
+
         &::before {
           display: none; /* 折叠时不显示左侧条 */
         }
@@ -330,15 +330,15 @@ const activeMenu = computed(() => {
     }
 
     :deep(.el-sub-menu__title) {
-        padding: 0 !important;
-        justify-content: center;
-        
-        .el-icon {
-            margin: 0;
-        }
-        .el-sub-menu__icon-arrow {
-            display: none;
-        }
+      padding: 0 !important;
+      justify-content: center;
+
+      .el-icon {
+        margin: 0;
+      }
+      .el-sub-menu__icon-arrow {
+        display: none;
+      }
     }
   }
 }
@@ -373,8 +373,8 @@ const activeMenu = computed(() => {
   }
 
   .dark & {
-     background: rgba(79, 172, 254, 0.1);
-     border-color: rgba(79, 172, 254, 0.2);
+    background: rgba(79, 172, 254, 0.1);
+    border-color: rgba(79, 172, 254, 0.2);
   }
 }
 

@@ -149,6 +149,8 @@
  * 使用组件化架构，将大型组件拆分为多个小型、职责单一的子组件
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("DataCollection");
 import {
   ref,
   computed,
@@ -379,7 +381,7 @@ const handleStartCollection = async () => {
 
     await startCollection();
   } catch (error) {
-    console.error("采集失败:", error);
+    log.error("采集失败:", error);
   }
 };
 
@@ -390,7 +392,7 @@ const handleCollectFromUrl = async (urls) => {
   try {
     await collectFromUrl(urls);
   } catch (error) {
-    console.error("URL采集失败:", error);
+    log.error("URL采集失败:", error);
   }
 };
 
@@ -401,7 +403,7 @@ const handleSwitchMethod = async (method) => {
   try {
     await switchToFallbackMethod(method);
   } catch (error) {
-    console.error("切换采集方式失败:", error);
+    log.error("切换采集方式失败:", error);
   }
 };
 
@@ -417,7 +419,7 @@ const handleRetainSelected = async (ids) => {
       await loadCollectionData();
     }
   } catch (error) {
-    console.error("保留选中结果失败:", error);
+    log.error("保留选中结果失败:", error);
   }
 };
 
@@ -432,7 +434,7 @@ const handleRetainAll = async () => {
       await loadCollectionData();
     }
   } catch (error) {
-    console.error("保留全部结果失败:", error);
+    log.error("保留全部结果失败:", error);
   }
 };
 
@@ -447,7 +449,7 @@ const handleDiscardAll = async () => {
       ElMessage.info(`已丢弃 ${result.discardedCount} 条采集结果`);
     }
   } catch (error) {
-    console.error("丢弃结果失败:", error);
+    log.error("丢弃结果失败:", error);
   }
 };
 
@@ -610,7 +612,7 @@ const handlePageChange = (newPagination) => {
  * 图片错误处理
  */
 const handleImageError = (event) => {
-  console.warn("图片加载失败:", event);
+  log.warn("图片加载失败:", event);
 };
 
 /**
@@ -699,7 +701,7 @@ onMounted(async () => {
   try {
     await initializeCollectionMethod();
   } catch (error) {
-    console.warn("初始化采集方式服务状态失败:", error);
+    log.warn("初始化采集方式服务状态失败:", error);
   }
 
   // Requirements 2.1, 2.2: 订阅数据变更事件，实现与创作中心的数据同步

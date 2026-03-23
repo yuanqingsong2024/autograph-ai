@@ -14,6 +14,9 @@ from typing import Dict, Any, List, Optional, Union
 from datetime import datetime
 from dotenv import load_dotenv
 
+import logging
+logger = logging.getLogger(__name__)
+
 # 加载环境变量
 load_dotenv()
 
@@ -24,7 +27,7 @@ DATABASE_TYPE = os.getenv('DATABASE_TYPE', 'sqlite').lower()
 SQLITE_DATABASE_FILE = Path(__file__).parent.parent.parent / "database" / "autograph_ai.db"
 
 # PostgreSQL配置
-POSTGRESQL_DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://postgres:enNf57zrsrik@101.43.140.188:5432/autograph')
+POSTGRESQL_DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/autograph')
 POSTGRESQL_ASYNC_DATABASE_URL = POSTGRESQL_DATABASE_URL.replace('postgresql://', 'postgresql+asyncpg://')
 
 class DatabaseConfig:
@@ -36,11 +39,11 @@ class DatabaseConfig:
         self.postgresql_url = POSTGRESQL_DATABASE_URL
         self.postgresql_async_url = POSTGRESQL_ASYNC_DATABASE_URL
         
-        print(f"🗄️ 数据库类型: {self.db_type.upper()}")
+        logger.info(f"🗄️ 数据库类型: {self.db_type.upper()}")
         if self.db_type == 'sqlite':
-            print(f"📁 SQLite数据库路径: {self.sqlite_path}")
+            logger.info(f"📁 SQLite数据库路径: {self.sqlite_path}")
         else:
-            print(f"🐘 PostgreSQL数据库URL: {self.postgresql_url}")
+            logger.info(f"🐘 PostgreSQL数据库URL: {self.postgresql_url}")
     
     def get_database_info(self) -> Dict[str, Any]:
         """获取当前数据库配置信息"""
@@ -242,7 +245,7 @@ class UnifiedDatabaseManager:
                 result = self.execute_query("SELECT 1 as test")
                 return len(result) > 0
         except Exception as e:
-            print(f"❌ 数据库连接测试失败: {e}")
+            logger.error(f"❌ 数据库连接测试失败: {e}")
             return False
 
 # 全局数据库管理器实例
@@ -274,27 +277,27 @@ def get_database_info() -> Dict[str, Any]:
 
 if __name__ == "__main__":
     # 测试数据库配置
-    print("🧪 测试统一数据库配置...")
+    logger.info("🧪 测试统一数据库配置...")
     
     # 显示配置信息
     info = get_database_info()
-    print(f"📊 数据库配置: {json.dumps(info, indent=2, ensure_ascii=False)}")
+    logger.info(f"📊 数据库配置: {json.dumps(info, indent=2, ensure_ascii=False)}")
     
     # 测试连接
     if test_database_connection():
-        print("✅ 数据库连接测试成功")
+        logger.info("✅ 数据库连接测试成功")
         
         # 测试基本查询
         try:
             if info['is_sqlite']:
                 result = execute_query("SELECT name FROM sqlite_master WHERE type='table'")
-                print(f"📋 SQLite表数量: {len(result)}")
+                logger.info(f"📋 SQLite表数量: {len(result)}")
             else:
                 result = execute_query("SELECT tablename FROM pg_tables WHERE schemaname='public'")
-                print(f"📋 PostgreSQL表数量: {len(result)}")
+                logger.info(f"📋 PostgreSQL表数量: {len(result)}")
         except Exception as e:
-            print(f"⚠️ 查询表信息失败: {e}")
+            logger.error(f"⚠️ 查询表信息失败: {e}")
     else:
-        print("❌ 数据库连接测试失败")
+        logger.error("❌ 数据库连接测试失败")
     
-    print("🎉 数据库配置测试完成")
+    logger.info("🎉 数据库配置测试完成")

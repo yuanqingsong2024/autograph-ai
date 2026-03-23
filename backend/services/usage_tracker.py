@@ -8,6 +8,9 @@ from sqlalchemy.ext.declarative import declarative_base
 
 from backend.core.database_config import db_manager
 
+import logging
+logger = logging.getLogger(__name__)
+
 Base = declarative_base()
 
 
@@ -58,7 +61,7 @@ class UsageTracker:
         try:
             Base.metadata.create_all(self.db_manager.engine)
         except Exception as e:
-            print(f"创建使用统计表失败: {str(e)}")
+            logger.error(f"创建使用统计表失败: {str(e)}")
     
     async def record_usage(
         self,

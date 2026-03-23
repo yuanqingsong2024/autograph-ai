@@ -22,6 +22,7 @@ from backend.models.api_response import (
     ConfigValidationError,
     ConfigError
 )
+from backend.middleware.auth_middleware import get_current_user_optional
 
 logger = logging.getLogger(__name__)
 
@@ -185,7 +186,8 @@ async def get_supported_services():
 @router.get("/{service}")
 async def get_api_config(
     service: str,
-    config_manager: ConfigManager = Depends(get_config_manager)
+    config_manager: ConfigManager = Depends(get_config_manager),
+    current_user: dict = Depends(get_current_user_optional)
 ):
     """
     获取指定服务的API配置
@@ -200,14 +202,9 @@ async def get_api_config(
                 error_code=ErrorCode.SERVICE_NOT_FOUND
             ).to_dict()
         
-        # 获取当前用户ID
+        # 获取当前用户ID（可选认证，未登录时 user_id 为 None）
         user_id = None
-        try:
-            from backend.middleware.no_auth_middleware import get_current_user
-            default_user = get_current_user()
-            user_id = default_user.get("id")
-        except:
-            pass
+        # 注意: 该端点使用 get_current_user_optional，未登录不会报错
         
         config = await config_manager.get_api_config(service, user_id=user_id)
         
@@ -248,7 +245,8 @@ async def get_api_config(
 @router.post("")
 async def save_api_config(
     request: APIConfigRequest,
-    config_manager: ConfigManager = Depends(get_config_manager)
+    config_manager: ConfigManager = Depends(get_config_manager),
+    current_user: dict = Depends(get_current_user_optional)
 ):
     """
     保存API配置
@@ -261,13 +259,7 @@ async def save_api_config(
     """
     try:
         # 获取当前用户ID
-        user_id = None
-        try:
-            from backend.middleware.no_auth_middleware import get_current_user
-            default_user = get_current_user()
-            user_id = default_user.get("id")
-        except:
-            pass
+        user_id = current_user.get("id") if current_user else None
         
         if not user_id:
             return APIResponse.error(
@@ -374,7 +366,8 @@ async def test_api_config(
 @router.post("/test/{service}")
 async def test_saved_api_config(
     service: str,
-    config_manager: ConfigManager = Depends(get_config_manager)
+    config_manager: ConfigManager = Depends(get_config_manager),
+    current_user: dict = Depends(get_current_user_optional)
 ):
     """
     测试已保存的API配置（使用数据库中的真实密钥）
@@ -393,13 +386,7 @@ async def test_saved_api_config(
             ).to_dict()
         
         # 获取当前用户ID
-        user_id = None
-        try:
-            from backend.middleware.no_auth_middleware import get_current_user
-            default_user = get_current_user()
-            user_id = default_user.get("id")
-        except:
-            pass
+        user_id = current_user.get("id") if current_user else None
         
         if not user_id:
             return APIResponse.error(
@@ -498,18 +485,13 @@ async def delete_api_config(
 
 @router.get("")
 async def list_api_configs(
-    config_manager: ConfigManager = Depends(get_config_manager)
+    config_manager: ConfigManager = Depends(get_config_manager),
+    current_user: dict = Depends(get_current_user_optional)
 ):
     """获取所有API配置状态"""
     try:
         # 获取当前用户ID
-        user_id = None
-        try:
-            from backend.middleware.no_auth_middleware import get_current_user
-            default_user = get_current_user()
-            user_id = default_user.get("id")
-        except:
-            pass
+        user_id = current_user.get("id") if current_user else None
         
         services = ["juhe", "jina", "dify"]
         configs = []

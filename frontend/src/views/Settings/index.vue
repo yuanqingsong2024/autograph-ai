@@ -6,7 +6,7 @@
         <!-- 使用 PageHeader 组件 - Requirements 3.3 -->
         <PageHeader
           title="系统设置"
-          subtitle="配置AI模型、平台连接和系统参数"
+          subtitle="配置大模型供应商、平台连接和系统参数"
           :icon="Setting"
           :stats="headerStats"
           :compact="true"
@@ -43,8 +43,8 @@
                       </div>
                     </div>
                     <div class="menu-item-text">
-                      <span class="menu-item-title">AI模型</span>
-                      <span class="menu-item-desc">配置AI模型和API</span>
+                      <span class="menu-item-title">模型供应商</span>
+                      <span class="menu-item-desc">配置AI大模型及API Key</span>
                     </div>
                   </div>
                 </el-menu-item>
@@ -99,11 +99,11 @@
 
           <!-- 右侧内容 -->
           <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
-            <!-- AI模型配置 -->
+            <!-- 模型供应商配置 -->
             <div v-show="activeMenu === 'ai'" class="ai-config-section">
               <Suspense>
                 <template #default>
-                  <AIModelManager />
+                  <AIProviderConfig />
                 </template>
                 <template #fallback>
                   <el-skeleton :rows="8" animated />
@@ -187,8 +187,8 @@ const DataCollectionAPIConfig = defineAsyncComponent({
   timeout: 10000,
 });
 
-const AIModelManager = defineAsyncComponent({
-  loader: () => import("@/components/AIModelManager.vue"),
+const AIProviderConfig = defineAsyncComponent({
+  loader: () => import("./components/AIProviderConfig.vue"),
   delay: 200,
   timeout: 10000,
 });
@@ -216,7 +216,7 @@ const apiConfigRef = ref(null);
 const headerStats = computed(() => [
   {
     value: overviewData.ai_models.enabled,
-    label: "AI模型",
+    label: "模型供应商",
     icon: Setting,
     type: "primary",
   },
@@ -477,6 +477,13 @@ onMounted(() => {
   font-size: 12px;
   color: #7f8c8d;
   line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 /* 内容区域样式 */

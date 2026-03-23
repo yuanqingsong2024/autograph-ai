@@ -238,6 +238,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("MonitoringDashboard");
 import { ref, reactive, onMounted, onUnmounted, nextTick } from "vue";
 import * as echarts from "echarts";
 import { PERFORMANCE_CONFIG } from "@/config/monitoring";
@@ -464,7 +466,7 @@ const loadData = async () => {
     errorData.value = generateMockErrorData();
     behaviorData.value = generateMockBehaviorData();
   } catch (error) {
-    console.error("Failed to load monitoring data:", error);
+    log.error("Failed to load monitoring data:", error);
   } finally {
     loading.value = false;
   }

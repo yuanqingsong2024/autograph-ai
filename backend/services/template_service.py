@@ -128,7 +128,7 @@ class TemplateService:
         if template.get('variables'):
             try:
                 template['variables'] = json.loads(template['variables'])
-            except:
+            except Exception:
                 template['variables'] = []
         
         return template

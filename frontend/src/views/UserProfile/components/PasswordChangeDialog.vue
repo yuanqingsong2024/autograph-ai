@@ -105,6 +105,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("PasswordChangeDialog");
 import { ref, reactive, watch, nextTick } from "vue";
 import { useFocusTrap } from "@/composables/useKeyboardNavigation";
 
@@ -257,7 +259,7 @@ const handleSubmit = async () => {
       newPassword: formData.newPassword,
     });
   } catch (error) {
-    console.error("表单验证失败:", error);
+    log.error("表单验证失败:", error);
     // Validation errors are already shown inline by el-form
   }
 };

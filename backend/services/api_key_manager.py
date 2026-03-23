@@ -10,6 +10,9 @@ from sqlalchemy.ext.declarative import declarative_base
 from core.database_config import db_manager
 from services.encryption_service import get_encryption_service
 
+import logging
+logger = logging.getLogger(__name__)
+
 Base = declarative_base()
 
 
@@ -44,7 +47,7 @@ class APIKeyManager:
             # 创建表（如果不存在）
             Base.metadata.create_all(self.db_manager.engine)
         except Exception as e:
-            print(f"创建API密钥表失败: {str(e)}")
+            logger.error(f"创建API密钥表失败: {str(e)}")
     
     async def save_api_key(
         self,

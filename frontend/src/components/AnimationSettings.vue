@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="animation-settings">
     <div class="settings-header">
       <h3>动画设置</h3>
@@ -123,10 +123,12 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("AnimationSettings");
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { ElMessage } from "element-plus";
 import { Warning, Star, RefreshLeft } from "@element-plus/icons-vue";
-import { globalAnimationConfig, animate } from "@/config/animation.js";
+import { globalAnimationConfig, animate } from "@/config/animation";
 
 // 响应式数据
 const animationEnabled = ref(globalAnimationConfig.enabled);
@@ -189,7 +191,7 @@ const previewAnimation = async (animationType) => {
   try {
     await animate.create(previewElement.value, animationType);
   } catch (error) {
-    console.warn("Preview animation failed:", error);
+    log.warn("Preview animation failed:", error);
   }
 };
 

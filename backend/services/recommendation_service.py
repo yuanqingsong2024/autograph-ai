@@ -345,7 +345,7 @@ class RecommendationService:
                 if topic.get(field):
                     try:
                         topic[field] = json.loads(topic[field])
-                    except:
+                    except Exception:
                         topic[field] = []
             
             # 添加推荐分数和理由
@@ -392,7 +392,7 @@ class RecommendationService:
                 if topic.get(field):
                     try:
                         topic[field] = json.loads(topic[field])
-                    except:
+                    except Exception:
                         topic[field] = []
             
             topic['score'] = topic['heat_index'] * 0.9  # 稍微降低推荐话题的分数
@@ -436,7 +436,7 @@ class RecommendationService:
                 if topic.get(field):
                     try:
                         topic[field] = json.loads(topic[field])
-                    except:
+                    except Exception:
                         topic[field] = []
         
         return topics
@@ -504,7 +504,7 @@ class RecommendationService:
                 if profile.get(field):
                     try:
                         profile[field] = json.loads(profile[field])
-                    except:
+                    except Exception:
                         profile[field] = {}
             
             return profile

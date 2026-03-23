@@ -20,7 +20,9 @@
         </div>
         <h3 class="card-title">数据采集</h3>
         <div class="stats-value">
-          <span class="number">{{ formatNumber(animatedStats.totalCollectedData) }}</span>
+          <span class="number">{{
+            formatNumber(animatedStats.totalCollectedData)
+          }}</span>
           <span class="unit">条记录</span>
         </div>
         <div class="stats-detail">
@@ -49,7 +51,9 @@
         </div>
         <h3 class="card-title">AI生成</h3>
         <div class="stats-value">
-          <span class="number">{{ formatNumber(animatedStats.totalGeneratedContent) }}</span>
+          <span class="number">{{
+            formatNumber(animatedStats.totalGeneratedContent)
+          }}</span>
           <span class="unit">篇内容</span>
         </div>
         <div class="stats-detail">
@@ -78,7 +82,9 @@
         </div>
         <h3 class="card-title">内容发布</h3>
         <div class="stats-value">
-          <span class="number">{{ formatNumber(animatedStats.totalPublishedContent) }}</span>
+          <span class="number">{{
+            formatNumber(animatedStats.totalPublishedContent)
+          }}</span>
           <span class="unit">次发布</span>
         </div>
         <div class="stats-detail">
@@ -101,7 +107,9 @@
         </div>
         <h3 class="card-title">系统状态</h3>
         <div class="stats-value">
-          <span class="number">{{ formatPercentage(animatedStats.successRate / 100) }}</span>
+          <span class="number">{{
+            formatPercentage(animatedStats.successRate / 100)
+          }}</span>
           <span class="unit">整体成功率</span>
         </div>
         <div class="stats-detail">
@@ -187,18 +195,36 @@ const animatedStats = reactive({
 });
 
 // 初始化动画Hooks
-const totalCollectedAnim = useNumberAnimation(0, props.stats.totalCollectedData);
+const totalCollectedAnim = useNumberAnimation(
+  0,
+  props.stats.totalCollectedData,
+);
 const todayDataAnim = useNumberAnimation(0, props.stats.todayDataCollection);
-const totalGeneratedAnim = useNumberAnimation(0, props.stats.totalGeneratedContent);
-const totalPublishedAnim = useNumberAnimation(0, props.stats.totalPublishedContent);
+const totalGeneratedAnim = useNumberAnimation(
+  0,
+  props.stats.totalGeneratedContent,
+);
+const totalPublishedAnim = useNumberAnimation(
+  0,
+  props.stats.totalPublishedContent,
+);
 const successRateAnim = useNumberAnimation(0, props.stats.successRate || 98.5);
 
 // 监听动画值更新到 reactive 对象
-watch(totalCollectedAnim.currentVal, (v) => animatedStats.totalCollectedData = v);
-watch(todayDataAnim.currentVal, (v) => animatedStats.todayDataCollection = v);
-watch(totalGeneratedAnim.currentVal, (v) => animatedStats.totalGeneratedContent = v);
-watch(totalPublishedAnim.currentVal, (v) => animatedStats.totalPublishedContent = v);
-watch(successRateAnim.currentVal, (v) => animatedStats.successRate = v);
+watch(
+  totalCollectedAnim.currentVal,
+  (v) => (animatedStats.totalCollectedData = v),
+);
+watch(todayDataAnim.currentVal, (v) => (animatedStats.todayDataCollection = v));
+watch(
+  totalGeneratedAnim.currentVal,
+  (v) => (animatedStats.totalGeneratedContent = v),
+);
+watch(
+  totalPublishedAnim.currentVal,
+  (v) => (animatedStats.totalPublishedContent = v),
+);
+watch(successRateAnim.currentVal, (v) => (animatedStats.successRate = v));
 
 // 监听props变化更新目标值 (useNumberAnimation内部已处理watch逻辑，这里无需手动更新，除非需要重启)
 
@@ -241,7 +267,7 @@ const getStatusClass = (status) => {
   display: grid;
   /* 使用CSS变量定义网格布局 - 主题无关 */
   grid-template-columns: var(--stats-grid-columns, repeat(4, 1fr));
-  gap: var(--stats-gap, 16px);
+  gap: var(--stats-gap, 12px);
   padding: 0;
   margin: 0 !important;
 }
@@ -257,10 +283,10 @@ const getStatusClass = (status) => {
    ============================================================================ */
 .stats-card {
   /* === 布局属性 - 主题无关，使用CSS变量 === */
-  padding: var(--stats-card-padding, 16px);
-  border-radius: var(--stats-card-border-radius, 16px);
+  padding: var(--stats-card-padding, 12px 16px);
+  border-radius: var(--stats-card-border-radius, 12px);
   height: 100%;
-  min-height: var(--stats-card-min-height, 180px); /* 稍微增加高度 */
+  min-height: var(--stats-card-min-height, 140px); /* 稍微增加高度 */
   display: flex;
   flex-direction: column;
   position: relative;
@@ -271,7 +297,9 @@ const getStatusClass = (status) => {
   /* === 颜色属性 - 浅色主题默认值 === */
   background: var(--stats-card-bg, rgba(255, 255, 255, 0.8));
   border: 1px solid var(--stats-card-border, rgba(229, 231, 235, 0.6));
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 2px 4px -1px rgba(0, 0, 0, 0.03);
 
   /* === 过渡效果 === */
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
@@ -279,9 +307,11 @@ const getStatusClass = (status) => {
   &:hover {
     transform: translateY(-5px) scale(1.02);
     background: var(--stats-card-bg-hover, rgba(255, 255, 255, 0.95));
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    box-shadow:
+      0 20px 25px -5px rgba(0, 0, 0, 0.1),
+      0 10px 10px -5px rgba(0, 0, 0, 0.04);
     border-color: var(--stats-card-border-hover, rgba(79, 70, 229, 0.3));
-    
+
     /* Hover时不显示彩条，而是整个卡片微发光 */
     &::before {
       opacity: 0.8;
@@ -301,7 +331,7 @@ const getStatusClass = (status) => {
     transition: all 0.3s ease;
     z-index: 1;
   }
-  
+
   /* 添加微光效果 */
   &::after {
     content: "";
@@ -310,12 +340,16 @@ const getStatusClass = (status) => {
     left: 0;
     right: 0;
     bottom: 0;
-    background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 60%);
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.4) 0%,
+      rgba(255, 255, 255, 0) 60%
+    );
     opacity: 0;
     transition: opacity 0.3s ease;
     pointer-events: none;
   }
-  
+
   &:hover::after {
     opacity: 1;
   }
@@ -326,9 +360,13 @@ const getStatusClass = (status) => {
     --stats-card-bg-hover: rgba(30, 41, 59, 0.9);
     --stats-card-border: rgba(71, 85, 105, 0.4);
     --stats-card-border-hover: rgba(96, 165, 250, 0.4);
-    
+
     &::after {
-      background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 40%);
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.05) 0%,
+        rgba(255, 255, 255, 0) 40%
+      );
     }
   }
 
@@ -346,7 +384,7 @@ const getStatusClass = (status) => {
     font-size: 11px;
     font-weight: 700;
     z-index: 10;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 
     .el-icon {
       font-size: 11px;
@@ -370,8 +408,8 @@ const getStatusClass = (status) => {
 
     /* === 深色主题 - 仅修改颜色变量 === */
     .dark & {
-      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-      
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
       &.trend-up {
         --trend-up-bg: rgba(6, 95, 70, 0.5);
         --trend-up-color: #34d399;
@@ -401,7 +439,7 @@ const getStatusClass = (status) => {
     align-items: center;
     gap: 4px;
     z-index: 10;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 
     /* === 颜色属性 - 浅色主题 === */
     &.status-normal {
@@ -439,8 +477,8 @@ const getStatusClass = (status) => {
 
     /* === 深色主题 - 仅修改颜色变量 === */
     .dark & {
-      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-      
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+
       &.status-normal {
         --status-normal-bg: rgba(6, 95, 70, 0.5);
         --status-normal-color: #34d399;
@@ -465,9 +503,9 @@ const getStatusClass = (status) => {
     justify-content: center !important;
     flex: 1 !important;
     text-align: center;
-    padding: var(--stats-card-body-padding, 8px 20px 20px 20px) !important;
+    padding: var(--stats-card-body-padding, 4px 12px 12px 12px) !important;
     min-height: 0;
-    margin-top: 24px; /* 为顶部徽章留出空间 */
+    margin-top: 16px; /* 为顶部徽章留出空间 */
     z-index: 2;
   }
 
@@ -477,20 +515,20 @@ const getStatusClass = (status) => {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: var(--stats-card-icon-margin-bottom, 16px);
-    height: var(--stats-icon-size, 52px) !important;
-    min-height: var(--stats-icon-size, 52px) !important;
-    max-height: var(--stats-icon-size, 52px) !important;
+    margin-bottom: var(--stats-card-icon-margin-bottom, 12px);
+    height: var(--stats-icon-size, 44px) !important;
+    min-height: var(--stats-icon-size, 44px) !important;
+    max-height: var(--stats-icon-size, 44px) !important;
     flex-shrink: 0 !important;
   }
 
   .stats-icon {
     /* === 布局属性 - 主题无关，使用CSS变量 === */
-    width: var(--stats-icon-size, 52px) !important;
-    height: var(--stats-icon-size, 52px) !important;
-    min-width: var(--stats-icon-size, 52px) !important;
-    min-height: var(--stats-icon-size, 52px) !important;
-    border-radius: var(--stats-icon-border-radius, 14px);
+    width: var(--stats-icon-size, 44px) !important;
+    height: var(--stats-icon-size, 44px) !important;
+    min-width: var(--stats-icon-size, 44px) !important;
+    min-height: var(--stats-icon-size, 44px) !important;
+    border-radius: var(--stats-icon-border-radius, 12px);
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -516,8 +554,8 @@ const getStatusClass = (status) => {
   /* 卡片标题 */
   .card-title {
     /* === 布局属性 - 主题无关 === */
-    margin: 0 0 var(--stats-card-title-margin-bottom, 8px) 0;
-    font-size: 15px;
+    margin: 0 0 var(--stats-card-title-margin-bottom, 4px) 0;
+    font-size: 14px;
     font-weight: 600;
     line-height: 1.3;
     opacity: 0.9;
@@ -536,28 +574,28 @@ const getStatusClass = (status) => {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    margin-bottom: var(--stats-card-value-margin-bottom, 12px);
+    gap: 2px;
+    margin-bottom: var(--stats-card-value-margin-bottom, 8px);
 
     .number {
       /* === 布局属性 === */
-      font-size: 36px;
-      font-weight: 800;
+      font-size: 28px;
+      font-weight: 700;
       line-height: 1;
       letter-spacing: -1px;
-      
+
       /* === 颜色属性 === */
       background: var(--card-gradient);
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      
+
       /* 降级处理 */
       color: var(--stats-value-number-color, #111827);
 
       .dark & {
         --stats-value-number-color: #f8fafc;
-        text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
       }
     }
 
@@ -578,9 +616,9 @@ const getStatusClass = (status) => {
   /* 详情区域 */
   .stats-detail {
     /* === 布局属性 - 主题无关 === */
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
-    padding-top: 12px;
+    padding-top: 8px;
     margin-top: auto;
     width: 100%;
 
@@ -598,26 +636,34 @@ const getStatusClass = (status) => {
 /* 统一卡片渐变色方案 - 与 ChartsSection 保持一致 */
 .stats-card:nth-child(1) {
   --card-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  .stats-icon { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+  .stats-icon {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  }
 }
 
 .stats-card:nth-child(2) {
   --card-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-  .stats-icon { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+  .stats-icon {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  }
 }
 
 .stats-card:nth-child(3) {
   --card-gradient: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
-  .stats-icon { background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%); }
+  .stats-icon {
+    background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
+  }
 }
 
 .stats-card:nth-child(4) {
   /* 使用更现代的橙黄色系，替代旧的浅色系 */
   --card-gradient: linear-gradient(135deg, #fad961 0%, #f76b1c 100%);
-  .stats-icon { 
-    background: linear-gradient(135deg, #fad961 0%, #f76b1c 100%); 
-    color: white; 
-    .el-icon { color: white; }
+  .stats-icon {
+    background: linear-gradient(135deg, #fad961 0%, #f76b1c 100%);
+    color: white;
+    .el-icon {
+      color: white;
+    }
   }
 }
 
@@ -642,7 +688,7 @@ const getStatusClass = (status) => {
     flex-direction: row;
     align-items: center;
     padding: 16px;
-    
+
     /* 移动端取消 hover 动效 */
     &:hover {
       transform: none;

@@ -35,5 +35,5 @@ async def collaboration_endpoint(websocket: WebSocket, room_name: str):
         # 尝试优雅关闭
         try:
             await websocket.close()
-        except:
+        except Exception:
             pass

@@ -113,6 +113,8 @@
  * <SystemConfig />
  */
 
+import { createLogger } from "@/utils/logger";
+const log = createLogger("SystemConfig");
 import { reactive, onMounted } from "vue";
 import { service } from "@/api";
 
@@ -147,7 +149,7 @@ const loadSystemInfo = async () => {
       if (data.uptime) systemInfo.uptime = data.uptime;
     }
   } catch (error) {
-    console.error("加载系统信息失败:", error);
+    log.error("加载系统信息失败:", error);
     // 降级策略：使用默认值，不阻塞页面渲染
   }
 };

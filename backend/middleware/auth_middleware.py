@@ -5,23 +5,15 @@
 
 from fastapi import HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
+from backend.core.database_config import db_manager
+from backend.core.settings import settings
 from typing import Optional
 import jwt
 from jwt import PyJWTError as JWTError
-import os
-import sys
 
-# 添加路径以正确导入
-sys.path.append(os.path.join(os.path.dirname(__file__), '../'))
-sys.path.append(os.path.join(os.path.dirname(__file__), '../../modules'))
-
-from backend.core.database import get_async_db, User
-
-# JWT配置
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-here")
-ALGORITHM = "HS256"
+# JWT 配置 — 统一从 settings 获取
+SECRET_KEY = settings.jwt_secret_key
+ALGORITHM = settings.jwt_algorithm
 
 security = HTTPBearer()
 
@@ -29,7 +21,7 @@ class AuthMiddleware:
     """认证中间件类"""
     
     @staticmethod
-    async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: AsyncSession = Depends(get_async_db)):
+    async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
         """
         获取当前用户信息（必须登录）
         如果未登录或token无效，统一返回"未登录，请先登录"错误
@@ -46,19 +38,21 @@ class AuthMiddleware:
             if user_id is None:
                 raise HTTPException(status_code=401, detail="请先登录")
             
-            # 从数据库中获取用户信息 - 修复SQL注入漏洞
-            result = await db.execute(text("SELECT * FROM users WHERE id = :user_id"), {"user_id": int(user_id)})
-            user = result.fetchone()
+            # 使用统一数据库管理器查询用户信息
+            user_query = "SELECT id, username, email, is_admin FROM users WHERE id = ?"
+            user_result = db_manager.execute_query(user_query, [int(user_id)])
             
-            if user is None:
+            if not user_result:
                 raise HTTPException(status_code=401, detail="请先登录")
                 
+            user = user_result[0]
+            
             return {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "role": "admin" if user.is_admin == "true" else "user",
-                "permissions": ["read", "write", "admin"] if user.is_admin == "true" else ["read", "write"]
+                "id": user["id"],
+                "username": user["username"],
+                "email": user["email"],
+                "role": "admin" if user["is_admin"] == "true" else "user",
+                "permissions": ["read", "write", "admin"] if user["is_admin"] == "true" else ["read", "write"]
             }
         except JWTError:
             raise HTTPException(status_code=401, detail="请先登录")
@@ -66,13 +60,13 @@ class AuthMiddleware:
             raise HTTPException(status_code=401, detail="请先登录")
     
     @staticmethod
-    async def get_current_user_optional(credentials: HTTPAuthorizationCredentials = Depends(security), db: AsyncSession = Depends(get_async_db)) -> Optional[dict]:
+    async def get_current_user_optional(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Optional[dict]:
         """
         可选的用户认证
         如果未登录返回None而不抛出异常，适用于可选登录的接口
         """
         try:
-            return await AuthMiddleware.get_current_user(credentials, db)
+            return await AuthMiddleware.get_current_user(credentials)
         except HTTPException:
             return None
 

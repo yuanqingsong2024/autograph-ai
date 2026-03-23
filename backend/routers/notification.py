@@ -18,7 +18,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 
 from backend.core.database_config import db_manager
 from backend.models.schemas import BaseResponse
-from backend.middleware.no_auth_middleware import get_current_user
+from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter()
 

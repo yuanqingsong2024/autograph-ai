@@ -92,7 +92,9 @@
               <el-tag type="success" size="small">{{ platformLabel }}</el-tag>
             </div>
           </div>
-          <div class="content-body" v-html="content.content"></div>
+          <div class="content-body">
+            <RichTextEditor v-model="content.content" :read-only="false" />
+          </div>
           <div
             v-if="content.tags && content.tags.length > 0"
             class="content-tags"
@@ -184,6 +186,7 @@ import {
   Star,
   TrendCharts,
 } from "@element-plus/icons-vue";
+import RichTextEditor from '@/components/RichTextEditor.vue';
 
 /**
  * Props定义
@@ -362,36 +365,11 @@ const handleToggleVersion = () => {
 }
 
 .content-body {
-  line-height: 1.8;
-  color: var(--el-text-color-regular);
-  font-size: 15px;
+  margin-top: 16px;
+  /* 移除原本给 v-html 的默认样式，让 RichTextEditor 内置样式生效 */
 }
 
-.content-body :deep(h2) {
-  margin: 24px 0 16px 0;
-  font-size: 20px;
-  font-weight: 600;
-}
 
-.content-body :deep(h3) {
-  margin: 20px 0 12px 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.content-body :deep(p) {
-  margin: 12px 0;
-}
-
-.content-body :deep(ul),
-.content-body :deep(ol) {
-  margin: 12px 0;
-  padding-left: 24px;
-}
-
-.content-body :deep(li) {
-  margin: 8px 0;
-}
 
 .content-tags {
   margin-top: 24px;

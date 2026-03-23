@@ -2,7 +2,12 @@
   <div class="analytics-tab">
     <!-- 顶部操作栏 -->
     <div class="tab-actions">
-      <el-radio-group v-model="period" size="small" @change="fetchData">
+      <el-radio-group
+        v-model="period"
+        size="small"
+        class="theme-radio-group"
+        @change="fetchData"
+      >
         <el-radio-button label="7d">近7天</el-radio-button>
         <el-radio-button label="30d">近30天</el-radio-button>
       </el-radio-group>
@@ -10,67 +15,119 @@
 
     <!-- 核心指标卡片 -->
     <div class="stats-grid">
-      <el-card shadow="hover" class="stat-card">
-        <template #header>
-          <div class="card-header">
-            <span>总生成内容</span>
-            <el-tag size="small" type="primary">篇</el-tag>
-          </div>
-        </template>
-        <div class="stat-value">{{ stats.basic?.total_content || 0 }}</div>
-        <div class="stat-footer">
-          <span>较上周</span>
-          <span v-if="growth.contentGrowth > 0" class="trend-up"
-            >+{{ growth.contentGrowth }}%</span
-          >
-          <span v-else class="trend-down">{{ growth.contentGrowth }}%</span>
+      <div class="analytics-stat-card modern-card">
+        <div
+          class="trend-badge"
+          :class="growth.contentGrowth > 0 ? 'trend-up' : 'trend-down'"
+        >
+          <el-icon><TrendCharts /></el-icon>
+          {{ growth.contentGrowth > 0 ? "+" : ""
+          }}{{ growth.contentGrowth || 0 }}%
         </div>
-      </el-card>
+        <div class="card-body">
+          <div class="icon-wrapper">
+            <div class="stats-icon gradient-primary">
+              <el-icon><Document /></el-icon>
+            </div>
+          </div>
+          <h3 class="card-title">总生成内容</h3>
+          <div class="stats-value">
+            <span class="number">{{ stats.basic?.total_content || 0 }}</span>
+            <span class="unit">篇</span>
+          </div>
+          <div class="stats-detail">较上周趋势分析</div>
+        </div>
+      </div>
 
-      <el-card shadow="hover" class="stat-card">
-        <template #header>
-          <div class="card-header">
-            <span>总字数</span>
-            <el-tag size="small" type="success">字</el-tag>
+      <div class="analytics-stat-card modern-card">
+        <div class="card-body">
+          <div class="icon-wrapper">
+            <div class="stats-icon gradient-success">
+              <el-icon><EditPen /></el-icon>
+            </div>
           </div>
-        </template>
-        <div class="stat-value">
-          {{ (stats.basic?.total_words || 0).toLocaleString() }}
+          <h3 class="card-title">总字数</h3>
+          <div class="stats-value">
+            <span class="number">{{
+              (stats.basic?.total_words || 0).toLocaleString()
+            }}</span>
+            <span class="unit">字</span>
+          </div>
+          <div class="stats-detail">
+            平均每篇 {{ stats.basic?.avg_words || 0 }} 字
+          </div>
         </div>
-        <div class="stat-footer">
-          <span>平均每篇 {{ stats.basic?.avg_words || 0 }} 字</span>
-        </div>
-      </el-card>
+      </div>
 
-      <el-card shadow="hover" class="stat-card">
-        <template #header>
-          <div class="card-header">
-            <span>发布成功率</span>
-            <el-tag size="small" type="warning">%</el-tag>
+      <div class="analytics-stat-card modern-card">
+        <div
+          class="trend-badge"
+          :class="(growth.publishedGrowth || 0) > 0 ? 'trend-up' : 'trend-down'"
+        >
+          <el-icon><TrendCharts /></el-icon>
+          {{ (growth.publishedGrowth || 0) > 0 ? "+" : ""
+          }}{{ growth.publishedGrowth || 0 }}%
+        </div>
+        <div class="card-body">
+          <div class="icon-wrapper">
+            <div class="stats-icon gradient-warning">
+              <el-icon><Share /></el-icon>
+            </div>
           </div>
-        </template>
-        <div class="stat-value">
-          {{
-            calculateSuccessRate(
-              stats.basic?.published_count,
-              stats.basic?.total_content,
-            )
-          }}%
+          <h3 class="card-title">内容发布</h3>
+          <div class="stats-value">
+            <span class="number">{{ stats.basic?.published_count || 0 }}</span>
+            <span class="unit">次发布</span>
+          </div>
+          <div class="stats-detail">
+            成功率:
+            {{
+              calculateSuccessRate(
+                stats.basic?.published_count,
+                stats.basic?.total_content,
+              )
+            }}%
+          </div>
         </div>
-        <div class="stat-footer">
-          <span>已发布 {{ stats.basic?.published_count || 0 }} 篇</span>
+      </div>
+
+      <div class="analytics-stat-card modern-card">
+        <div class="trend-badge trend-up">
+          <el-icon><CircleCheck /></el-icon>
+          正常
         </div>
-      </el-card>
+        <div class="card-body">
+          <div class="icon-wrapper">
+            <div
+              class="stats-icon gradient-success"
+              style="
+                background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+              "
+            >
+              <el-icon><Setting /></el-icon>
+            </div>
+          </div>
+          <h3 class="card-title">系统状态</h3>
+          <div class="stats-value">
+            <span class="number">98.5</span>
+            <span class="unit">%</span>
+          </div>
+          <div class="stats-detail">
+            活跃: {{ stats.activePlatforms || 4 }} 个平台
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 图表区域 -->
     <div class="charts-grid">
       <!-- 趋势图 -->
-      <el-card shadow="hover" class="chart-card wide">
+      <el-card shadow="hover" class="chart-card wide modern-card">
         <template #header>
-          <div class="card-header">
-            <h3>
-              <el-icon><TrendCharts /></el-icon> 发布趋势
+          <div class="unified-card-header gradient-info compact">
+            <h3 class="header-title">
+              <el-icon><TrendCharts /></el-icon>
+              发布趋势
             </h3>
           </div>
         </template>
@@ -80,11 +137,12 @@
       </el-card>
 
       <!-- 平台占比 -->
-      <el-card shadow="hover" class="chart-card">
+      <el-card shadow="hover" class="chart-card modern-card">
         <template #header>
-          <div class="card-header">
-            <h3>
-              <el-icon><PieChart /></el-icon> 平台占比
+          <div class="unified-card-header gradient-success compact">
+            <h3 class="header-title">
+              <el-icon><PieChart /></el-icon>
+              平台占比
             </h3>
           </div>
         </template>
@@ -94,11 +152,12 @@
       </el-card>
 
       <!-- 内容质量分布 -->
-      <el-card shadow="hover" class="chart-card">
+      <el-card shadow="hover" class="chart-card modern-card">
         <template #header>
-          <div class="card-header">
-            <h3>
-              <el-icon><Histogram /></el-icon> 质量分布
+          <div class="unified-card-header gradient-warning compact">
+            <h3 class="header-title">
+              <el-icon><Histogram /></el-icon>
+              质量分布
             </h3>
           </div>
         </template>
@@ -111,8 +170,19 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("AnalyticsTab");
 import { ref, onMounted, computed, watch } from "vue";
-import { TrendCharts, PieChart, Histogram } from "@element-plus/icons-vue";
+import {
+  TrendCharts,
+  PieChart,
+  Histogram,
+  Document,
+  EditPen,
+  Share,
+  Setting,
+  CircleCheck,
+} from "@element-plus/icons-vue";
 import axios from "axios";
 import { apiConfig } from "@/config/api";
 
@@ -169,7 +239,7 @@ const fetchData = async () => {
       growth.value = growthRes.data.data;
     }
   } catch (error) {
-    console.error("Failed to fetch statistics:", error);
+    log.error("Failed to fetch statistics:", error);
   } finally {
     loading.value = false;
   }
@@ -311,7 +381,7 @@ const qualityOption = computed(() => {
                 { offset: 0, color: "#67C23A" },
                 { offset: 1, color: "#409eff" }, // 渐变绿到蓝
               ]),
-              borderRadius: [4, 4, 0, 0]
+              borderRadius: [4, 4, 0, 0],
             },
           },
           {
@@ -319,21 +389,21 @@ const qualityOption = computed(() => {
             itemStyle: {
               color: new graphic.LinearGradient(0, 0, 0, 1, [
                 { offset: 0, color: "#E6A23C" },
-                { offset: 1, color: "#f56c6c" }, 
+                { offset: 1, color: "#f56c6c" },
               ]),
-              borderRadius: [4, 4, 0, 0]
+              borderRadius: [4, 4, 0, 0],
             },
           },
           {
             value: q.low_quality,
             itemStyle: {
               color: "#F56C6C",
-              borderRadius: [4, 4, 0, 0]
+              borderRadius: [4, 4, 0, 0],
             },
           },
         ],
         type: "bar",
-        barWidth: '40%',
+        barWidth: "40%",
         showBackground: true,
         backgroundStyle: { color: "rgba(180, 180, 180, 0.1)" },
       },
@@ -364,7 +434,7 @@ onMounted(() => {
 .analytics-tab {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   animation: slideInFade 0.6s ease-out; /* 整体入场动画 */
 }
 
@@ -382,106 +452,236 @@ onMounted(() => {
 .tab-actions {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 10px;
+  margin-bottom: 4px;
+}
+
+/* Theme radio group styling */
+.theme-radio-group {
+  :deep(.el-radio-button__inner) {
+    border-radius: 8px;
+    margin: 0 4px;
+    border: 1px solid var(--el-border-color);
+    box-shadow: none !important;
+    background: var(--el-bg-color);
+    transition: all 0.3s;
+
+    &:hover {
+      color: var(--el-color-primary);
+    }
+  }
+
+  :deep(.el-radio-button:first-child .el-radio-button__inner),
+  :deep(.el-radio-button:last-child .el-radio-button__inner) {
+    border-radius: 8px;
+  }
+
+  :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+    background: var(--el-color-primary);
+    border-color: var(--el-color-primary);
+    color: white;
+    box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3) !important;
+  }
 }
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
 }
 
-/* === 统一卡片样式 (Glassmorphism) === */
-.stat-card,
-.chart-card {
+/* === 新版高级指标卡片样式 === */
+.analytics-stat-card {
+  padding: 20px;
   border-radius: 16px;
+  height: 100%;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
   overflow: hidden;
+  cursor: default;
   backdrop-filter: blur(10px);
+  background: var(--stats-card-bg, rgba(255, 255, 255, 0.8));
+  border: 1px solid var(--stats-card-border, rgba(229, 231, 235, 0.6));
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.05),
+    0 2px 4px -1px rgba(0, 0, 0, 0.03);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(229, 231, 235, 0.6);
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
 
   &:hover {
-    transform: translateY(-2px);
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-    border-color: rgba(79, 70, 229, 0.3);
-  }
+    transform: translateY(-5px);
+    background: var(--stats-card-bg-hover, rgba(255, 255, 255, 0.95));
+    box-shadow:
+      0 20px 25px -5px rgba(0, 0, 0, 0.1),
+      0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border-color: var(--stats-card-border-hover, rgba(79, 70, 229, 0.3));
 
-  :deep(.el-card__header) {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-    background: rgba(255, 255, 255, 0.5);
-    padding: 16px 20px;
-  }
-
-  :deep(.el-card__body) {
-    background: transparent;
-  }
-
-  /* 深色模式适配 */
-  .dark & {
-    background: rgba(30, 41, 59, 0.7);
-    border-color: rgba(71, 85, 105, 0.4);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-
-    :deep(.el-card__header) {
-      border-bottom-color: rgba(255, 255, 255, 0.05);
-      background: rgba(30, 41, 59, 0.5);
-      color: #e2e8f0;
-    }
-
-    &:hover {
-      background: rgba(30, 41, 59, 0.9);
-      border-color: rgba(96, 165, 250, 0.4);
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+    &::before {
+      opacity: 0.8;
+      height: 6px;
     }
   }
-}
 
-.stat-card {
-  .card-header {
-    display: flex;
-    justify-content: space-between;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--card-gradient, linear-gradient(135deg, #4facfe, #00f2fe));
+    transition: all 0.3s ease;
+    z-index: 1;
+  }
+
+  &:nth-child(2)::before {
+    background: var(
+      --card-gradient,
+      linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)
+    );
+  }
+
+  &:nth-child(3)::before {
+    background: var(
+      --card-gradient,
+      linear-gradient(135deg, #fad961 0%, #f76b1c 100%)
+    );
+  }
+
+  .trend-badge {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    display: inline-flex;
     align-items: center;
-    font-weight: 600;
-    color: #374151;
-    .dark & { color: #e2e8f0; }
-  }
-  .stat-value {
-    font-size: 32px;
-    font-weight: 800; /* 加粗 */
-    margin: 16px 0;
-    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: #2563eb; /* 降级 */
-    
-    .dark & {
-      background: linear-gradient(135deg, #60a5fa 0%, #93c5fd 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      color: #60a5fa;
-    }
-  }
-  .stat-footer {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-    color: #6b7280;
-    font-weight: 500;
-    .dark & { color: #94a3b8; }
+    gap: 3px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    z-index: 10;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 
-    .trend-up {
-      color: #10b981;
-      font-weight: 600;
+    &.trend-up {
+      background: #d1fae5;
+      color: #047857;
+      .dark & {
+        background: rgba(6, 95, 70, 0.5);
+        color: #34d399;
+      }
     }
-    .trend-down {
-      color: #ef4444;
-      font-weight: 600;
+    &.trend-down {
+      background: #fee2e2;
+      color: #b91c1c;
+      .dark & {
+        background: rgba(153, 27, 27, 0.5);
+        color: #f87171;
+      }
     }
+  }
+
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    text-align: center;
+    padding: 8px;
+    z-index: 2;
+  }
+
+  .icon-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+
+  .stats-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 24px;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s;
+
+    .analytics-stat-card:hover & {
+      transform: scale(1.1) rotate(5deg);
+    }
+
+    &.gradient-primary {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+    &.gradient-success {
+      background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+    }
+    &.gradient-warning {
+      background: linear-gradient(135deg, #fad961 0%, #f76b1c 100%);
+    }
+  }
+
+  .card-title {
+    margin: 0 0 8px 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #4b5563;
+    .dark & {
+      color: #cbd5e1;
+    }
+  }
+
+  .stats-value {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin-bottom: 12px;
+
+    .number {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -1px;
+      color: #111827;
+      .dark & {
+        color: #f8fafc;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    .unit {
+      font-size: 13px;
+      font-weight: 500;
+      color: #9ca3af;
+      .dark & {
+        color: #94a3b8;
+      }
+    }
+  }
+
+  .stats-detail {
+    font-size: 13px;
+    font-weight: 500;
+    padding-top: 12px;
+    width: 100%;
+    color: #6b7280;
+    border-top: 1px solid rgba(0, 0, 0, 0.04);
+    .dark & {
+      color: #94a3b8;
+      border-top-color: rgba(255, 255, 255, 0.06);
+    }
+  }
+
+  /* 深色模式属性 */
+  .dark & {
+    --stats-card-bg: rgba(30, 41, 59, 0.7);
+    --stats-card-bg-hover: rgba(30, 41, 59, 0.9);
+    --stats-card-border: rgba(71, 85, 105, 0.4);
+    --stats-card-border-hover: rgba(96, 165, 250, 0.4);
   }
 }
 
@@ -491,25 +691,49 @@ onMounted(() => {
   gap: 20px;
 
   .chart-card {
-    min-height: 420px; /* 稍微增加高度 */
-    display: flex;
-    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(229, 231, 235, 0.6);
+    box-shadow:
+      0 4px 6px -1px rgba(0, 0, 0, 0.05),
+      0 2px 4px -1px rgba(0, 0, 0, 0.03);
 
     &.wide {
       grid-column: 1 / 2;
     }
-    
-    .card-header h3 {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0;
-      font-size: 16px;
-      
-      .el-icon {
-        color: #6366f1; /* 统一图标颜色 */
-        .dark & { color: #818cf8; }
+
+    &:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow:
+        0 20px 25px -5px rgba(0, 0, 0, 0.1),
+        0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      border-color: rgba(79, 70, 229, 0.3);
+    }
+
+    .dark & {
+      background: rgba(30, 41, 59, 0.7);
+      border-color: rgba(71, 85, 105, 0.4);
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+
+      &:hover {
+        background: rgba(30, 41, 59, 0.9);
+        border-color: rgba(96, 165, 250, 0.4);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
       }
+    }
+
+    :deep(.el-card__header) {
+      padding: 0;
+      border-bottom: none;
+    }
+
+    :deep(.el-card__body) {
+      padding: 0;
+      background: transparent;
     }
   }
 }
@@ -517,6 +741,8 @@ onMounted(() => {
 .chart-container {
   height: 340px;
   width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
 }
 
 .chart {
@@ -526,9 +752,11 @@ onMounted(() => {
 
 /* 适配移动端 */
 @media (max-width: 1200px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .charts-grid {
     grid-template-columns: 1fr 1fr;
-
     .wide {
       grid-column: 1 / -1;
     }

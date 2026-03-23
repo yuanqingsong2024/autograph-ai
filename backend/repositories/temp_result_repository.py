@@ -18,6 +18,9 @@ from pathlib import Path
 
 from backend.core.database_config import db_manager
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 class TempResultRepository:
     """临时采集结果数据访问层"""
@@ -409,7 +412,7 @@ class TempResultRepository:
             deleted_count = cursor.rowcount
             
             if deleted_count > 0:
-                print(f"🧹 已清理 {deleted_count} 条过期的临时采集结果")
+                logger.info(f"🧹 已清理 {deleted_count} 条过期的临时采集结果")
             
             return deleted_count
             

@@ -15,6 +15,9 @@ from .base_adapter import (
 )
 
 
+
+import logging
+logger = logging.getLogger(__name__)
 class WenxinAdapter(AIModelAdapter):
     """文心一言适配器"""
     
@@ -47,6 +50,13 @@ class WenxinAdapter(AIModelAdapter):
             "endpoint": "ernie_speed",
             "max_tokens": 7168,
             "cost_per_1k_tokens": 0.004
+        },
+        "Stable-Diffusion-XL": {
+            "display_name": "Stable-Diffusion-XL",
+            "description": "百度千帆提供的文字生图模型",
+            "endpoint": "sd_xl",
+            "max_tokens": 0,
+            "cost_per_1k_tokens": 0.0
         }
     }
     
@@ -187,7 +197,65 @@ class WenxinAdapter(AIModelAdapter):
             if "wenxin" in str(e).lower() or "ernie" in str(e).lower():
                 raise APIKeyError(f"API调用失败: {str(e)}")
             raise
-    
+            
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        n: int = 1,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        生成图片
+        """
+        try:
+            # 获取访问令牌
+            access_token = await self._get_access_token()
+            
+            # 使用文心的 SD-XL API 端点
+            url = f"{self.BASE_URL}/rpc/2.0/ai_custom/v1/wenxinworkshop/text2image/sd_xl"
+            params = {"access_token": access_token}
+            
+            # 兼容 OpenAI 的 size，支持 1024x1024
+            
+            payload = {
+                "prompt": prompt,
+                "size": size,
+                "n": n,
+                **kwargs
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.post(url, params=params, json=payload) as response:
+                    if response.status != 200:
+                        raise APIKeyError(f"API请求失败: HTTP {response.status}")
+                        
+                    data = await response.json()
+                    
+                    if "error_code" in data:
+                        self._handle_error(data)
+                        
+                    images = []
+                    results = data.get("data", [])
+                    for res in results:
+                        if "b64_image" in res:
+                            # 前端直接支持 base64 或者带前缀使用
+                            b64 = f"data:image/png;base64,{res['b64_image']}"
+                            images.append({"url": b64, "b64_json": res['b64_image']})
+                            
+                    return {
+                        "success": True,
+                        "data": images,
+                        "provider": "wenxin",
+                        "model": "Stable-Diffusion-XL",
+                    }
+                    
+        except aiohttp.ClientError as e:
+            raise APIKeyError(f"网络请求失败: {str(e)}")
+        except Exception as e:
+            logger.error(f"文心生图调用异常: {str(e)}")
+            raise
+
     def get_model_info(self) -> Dict[str, Any]:
         """
         获取模型信息
@@ -223,7 +291,7 @@ class WenxinAdapter(AIModelAdapter):
             return response.get('content') is not None
         
         except Exception as e:
-            print(f"连接测试失败: {str(e)}")
+            logger.error(f"连接测试失败: {str(e)}")
             return False
     
     def _handle_error(self, data: Dict[str, Any]):

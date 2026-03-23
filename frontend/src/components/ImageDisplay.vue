@@ -136,6 +136,8 @@
 </template>
 
 <script setup>
+import { createLogger } from "@/utils/logger";
+const log = createLogger("ImageDisplay");
 import { computed, ref, nextTick } from "vue";
 import { ElMessage } from "element-plus";
 import { Picture, Loading, Refresh } from "@element-plus/icons-vue";
@@ -328,7 +330,7 @@ const handleImageError = (event) => {
     const currentRetries = retryCount.value.get(url) || 0;
     retryCount.value.set(url, currentRetries + 1);
 
-    console.warn(`图片加载失败 (重试${currentRetries}次):`, url);
+    log.warn(`图片加载失败 (重试${currentRetries}次):`, url);
   }
 
   emit("imageError", event);
@@ -384,7 +386,7 @@ const retryLoad = async (event) => {
         ElMessage.error("图片重新加载失败，请检查网络连接");
       }
     } catch (error) {
-      console.error("重试加载图片时出错:", error);
+      log.error("重试加载图片时出错:", error);
       ElMessage.error("重试加载图片时出错");
     }
   }
