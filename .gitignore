@@ -44,6 +44,8 @@ data/
 # Logs
 *.log
 logs/
+backend_startup*.log
+backend_diff.txt
 
 # IDE
 .vscode/
@@ -87,6 +89,9 @@ config/api_keys.yaml
 # Cache
 .cache/
 .pytest_cache/
+.ruff_cache/
+*.pyc
+__pycache__/
 
 # Coverage reports
 htmlcov/
