@@ -58,7 +58,7 @@ monitoring_service = get_monitoring_service()
 # =============================================================================
 
 logger = logging.getLogger(__name__)
-from routers import (
+from backend.routers import (
     config,
     publishing,
     ai_generation,
@@ -85,7 +85,11 @@ from routers import (
     crawler_management,
     temp_results,
     workflows,
+    ws,
+    collaboration,  # 协同编辑
 )
+# Phase 6: Open API 网关
+from backend.routers import open_api
 from core.database_config import db_manager
 
 logger.info("✅ 路由模块加载完成")
@@ -115,6 +119,20 @@ async def lifespan(app: FastAPI):
         logger.error("❌ 数据库连接失败")
         startup_logger.error("数据库连接失败")
     
+    # 启动 Redis 监听器供 WebSocket 广播
+    import asyncio
+    try:
+        from core.settings import settings
+        if settings.redis_enabled:
+            try:
+                from services.ws_manager import manager
+            except ImportError:
+                from backend.services.ws_manager import manager
+            asyncio.create_task(manager.start_redis_listener())
+            startup_logger.info("✅ Redis PubSub WS 监听器已启动")
+    except Exception as e:
+        logger.error(f"⚠️ 无法启动 Redis WS 监听器: {e}")
+
     # 初始化热门话题后台调度器
     scheduler = None
     rsshub_adapter = None
@@ -474,13 +492,14 @@ app.add_middleware(
 # API 限流中间件
 # =============================================================================
 
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-# 默认 60 次/分钟/IP，可通过环境变量覆盖
-_rate_limit = os.getenv("RATE_LIMIT", "60/minute")
-limiter = Limiter(key_func=get_remote_address, default_limits=[_rate_limit])
+try:
+    from core.limiter import limiter
+except ImportError:
+    from backend.core.limiter import limiter
+
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -504,6 +523,11 @@ class APIVersionCompatMiddleware(BaseHTTPMiddleware):
     """
     async def dispatch(self, request, call_next):
         path = request.url.path
+        passthrough_paths = {"/api/health", "/api/system/info"}
+
+        if path in passthrough_paths:
+            return await call_next(request)
+
         # 匹配旧路径 /api/xxx（排除 /api/v1/*）
         if path.startswith("/api/") and not path.startswith("/api/v1/"):
             new_path = "/api/v1/" + path[5:]  # 去掉 /api/ 加上 /api/v1/
@@ -552,6 +576,15 @@ app.include_router(sort_order.router, tags=["排序管理"])
 
 # 工作流引擎路由
 app.include_router(workflows.router, prefix=API_PREFIX, tags=["工作流管理"])
+
+# WebSocket 全局路由
+app.include_router(ws.router, tags=["WebSockets"])
+
+# 协同编辑路由
+app.include_router(collaboration.router, tags=["协同编辑"])
+
+# Open API 网关 (Phase 6)
+app.include_router(open_api.router, prefix=f"{API_PREFIX}/open/v1", tags=["Open API"])
 
 # 健康检查（轻量级，用于负载均衡器探针）
 _app_start_time = datetime.now()
@@ -654,12 +687,13 @@ if __name__ == "__main__":
         },
     }
     
-    logger.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting Autograph AI Backend Server...")
+    from backend.core.settings import settings
+    logger.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting {settings.app_name} Backend Server on {settings.host}:{settings.port}...")
     uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=8888,
-        reload=True,
-        log_level="info",
+        "backend.main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug or os.getenv("RELOAD", "true").lower() == "true",
+        log_level=settings.log_level.lower(),
         log_config=log_config
     )
