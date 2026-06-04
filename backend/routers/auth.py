@@ -12,7 +12,7 @@ import jwt
 from jwt import PyJWTError as JWTError
 import hashlib
 import bcrypt
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Header, Depends
 from pydantic import BaseModel
 import sys
 import os
@@ -63,6 +63,33 @@ def verify_password(password: str, hashed: str) -> bool:
     except Exception:
         # 如果bcrypt验证失败，尝试简单哈希（向后兼容）
         return hashlib.sha256(password.encode()).hexdigest() == hashed
+
+
+def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
+    """从 Authorization 请求头解析当前用户"""
+    if not authorization:
+        raise HTTPException(status_code=401, detail="未提供认证令牌")
+
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="无效的认证令牌格式")
+
+    token = authorization[7:]
+
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("sub")
+
+        if not user_id:
+            raise HTTPException(status_code=401, detail="无效的令牌")
+
+        return {
+            "id": int(user_id),
+            "username": payload.get("username"),
+            "email": payload.get("email"),
+            "role": payload.get("role", "user"),
+        }
+    except JWTError:
+        raise HTTPException(status_code=401, detail="无效的令牌")
 
 @router.get("/health")
 async def health_check():
@@ -348,11 +375,9 @@ async def get_user_profile(user_id: int):
         raise HTTPException(status_code=500, detail=f"获取用户资料失败: {str(e)}")
 
 @router.get("/user-info")
-async def get_user_info():
+async def get_user_info(current_user: dict = Depends(get_current_user)):
     """获取用户信息 - 前端期望的路径"""
     try:
-        current_user = get_current_user()
-        
         # 从数据库获取完整的用户信息
         user_query = """
             SELECT id, username, email, full_name, avatar_url, bio, 
