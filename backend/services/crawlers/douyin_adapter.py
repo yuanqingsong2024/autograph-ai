@@ -691,8 +691,8 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
         # 移除话题标签符号
         cleaned = re.sub(r'[#＃]', '', title)
         
-        # 移除常见标点符号
-        cleaned = re.sub(r'[，。！？、；：""''（）《》【】\s]+', ' ', cleaned)
+        # 移除常见标点符号（使用Unicode转义避免语法警告）
+        cleaned = re.sub(r'[，。！？、；：\u201c\u201d\u2018\u2019（）《》【】\s]+', ' ', cleaned)
         
         # 分词（简单按空格分）
         words = cleaned.split()

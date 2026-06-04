@@ -1358,8 +1358,8 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         # 简单的关键词提取：去除标点符号，按空格分词
         keywords = []
         
-        # 移除常见标点符号
-        cleaned = re.sub(r'[，。！？、；：""''（）《》【】\s]+', ' ', title)
+        # 移除常见标点符号（使用Unicode转义避免语法警告）
+        cleaned = re.sub(r'[，。！？、；：\u201c\u201d\u2018\u2019（）《》【】\s]+', ' ', title)
         
         # 分词（简单按空格分）
         words = cleaned.split()
