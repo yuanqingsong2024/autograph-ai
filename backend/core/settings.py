@@ -151,20 +151,52 @@ class Settings(BaseSettings):
     
     @field_validator('jwt_secret_key')
     @classmethod
-    def validate_jwt_secret_key(cls, v: str) -> str:
-        """校验 JWT 密钥安全性"""
+    def validate_jwt_secret_key(cls, v: str, info) -> str:
+        """校验 JWT 密钥安全性
+        
+        开发环境: 发出警告但允许使用默认值
+        生产环境: 强制要求设置强密钥，否则抛出异常
+        """
         insecure_defaults = [
             'dev-only-insecure-key-change-me',
             'your-secret-key-here',
             'your_production_jwt_secret_key_here',
         ]
+        
+        # 检查是否使用了不安全的默认值
         if v in insecure_defaults:
+            # 获取环境配置（如果可用）
+            environment = info.data.get('environment', 'development') if info and hasattr(info, 'data') else 'development'
+            
+            if environment == 'production':
+                # 生产环境强制要求设置强密钥
+                raise ValueError(
+                    "🚨 生产环境禁止使用默认 JWT_SECRET_KEY！\n"
+                    "请通过环境变量设置强密钥:\n"
+                    "  export JWT_SECRET_KEY='your-strong-random-key-here'\n"
+                    "生成强密钥示例:\n"
+                    "  python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+                )
+            else:
+                # 开发环境仅发出警告
+                import warnings
+                warnings.warn(
+                    "⚠️ JWT_SECRET_KEY 使用了不安全的默认值！\n"
+                    "生产环境部署前请务必通过环境变量设置强密钥:\n"
+                    "  export JWT_SECRET_KEY='your-strong-random-key-here'\n"
+                    "生成强密钥: python -c 'import secrets; print(secrets.token_urlsafe(32))'",
+                    stacklevel=2,
+                )
+        
+        # 检查密钥强度（生产环境）
+        environment = info.data.get('environment', 'development') if info and hasattr(info, 'data') else 'development'
+        if environment == 'production' and len(v) < 32:
             import warnings
             warnings.warn(
-                "⚠️ JWT_SECRET_KEY 使用了不安全的默认值，"
-                "生产环境请务必通过环境变量设置强密钥！",
+                f"⚠️ JWT_SECRET_KEY 长度仅为 {len(v)} 字符，建议至少 32 字符以确保安全性",
                 stacklevel=2,
             )
+        
         return v
     
     # =========================================================================
