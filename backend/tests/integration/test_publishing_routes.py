@@ -231,3 +231,165 @@ class TestPublishingRoutesIntegration:
         assert body["data"]["content_generation"]["total"] == 20
         assert body["data"]["content_generation"]["total_words"] == 5600
         assert body["data"]["data_collection"]["completed"] == 24
+
+    @pytest.mark.asyncio
+    async def test_publish_missing_required_params(self, client):
+        """测试单平台发布缺少必要参数"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 1}
+
+        app.dependency_overrides[publishing.get_current_user] = override_current_user
+
+        response = await http_client.post("/api/publishing/publish", json={"content_id": 1})
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "缺少必要参数"
+
+    @pytest.mark.asyncio
+    async def test_publish_content_not_found(self, client, monkeypatch):
+        """测试单平台发布时内容不存在"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 1}
+
+        app.dependency_overrides[publishing.get_current_user] = override_current_user
+        monkeypatch.setattr(publishing.db_manager, "execute_query", lambda query, params: [])
+
+        response = await http_client.post(
+            "/api/publishing/publish",
+            json={"content_id": 999, "platform": "wechat"},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "内容不存在"
+
+    @pytest.mark.asyncio
+    async def test_publish_blocked_by_approval_status(self, client, monkeypatch):
+        """测试未审批内容被阻止发布"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 2}
+
+        def mock_execute_query(query, params):
+            if "FROM generated_content" in query:
+                return [{
+                    "title": "待审核文章",
+                    "content": "正文内容",
+                    "approval_status": "pending",
+                }]
+            return []
+
+        app.dependency_overrides[publishing.get_current_user] = override_current_user
+        monkeypatch.setattr(publishing.db_manager, "execute_query", mock_execute_query)
+
+        response = await http_client.post(
+            "/api/publishing/publish",
+            json={"content_id": 10, "platform": "wechat"},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["data"]["status"] == "blocked"
+        assert body["data"]["error"] == "Pending Review"
+
+    @pytest.mark.asyncio
+    async def test_publish_success_in_record_mode(self, client, monkeypatch):
+        """测试发布在记录模式下成功返回"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 3}
+
+        def mock_execute_query(query, params):
+            if "FROM generated_content" in query:
+                return [{
+                    "title": "已审批文章",
+                    "content": "正文内容",
+                    "approval_status": "approved",
+                }]
+            return []
+
+        class MockContentFilter:
+            def check_content(self, text):
+                return True, []
+
+        def mock_get_content_filter():
+            return MockContentFilter()
+
+        app.dependency_overrides[publishing.get_current_user] = override_current_user
+        monkeypatch.setattr(publishing.db_manager, "execute_query", mock_execute_query)
+        monkeypatch.setattr(publishing.db_manager, "execute_update", lambda query, params: 1)
+        monkeypatch.setattr("backend.services.content_filter.get_content_filter", mock_get_content_filter)
+
+        response = await http_client.post(
+            "/api/publishing/publish",
+            json={"content_id": 11, "platform": "wechat"},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["message"] == "发布成功"
+        assert body["data"]["status"] == "success"
+        assert body["data"]["content_id"] == 11
+        assert body["data"]["platform"] == "wechat"
+
+    @pytest.mark.asyncio
+    async def test_batch_publish_missing_required_params(self, client):
+        """测试批量发布缺少必要参数"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 4}
+
+        app.dependency_overrides[publishing.get_current_user] = override_current_user
+
+        response = await http_client.post("/api/publishing/batch-publish", json={"content_id": 1})
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "缺少必要参数"
+
+    @pytest.mark.asyncio
+    async def test_batch_publish_blocked_by_approval_status(self, client, monkeypatch):
+        """测试批量发布被审批状态阻止"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 5}
+
+        def mock_execute_query(query, params):
+            if "FROM generated_content" in query:
+                return [{
+                    "title": "待审批批量文章",
+                    "content": "正文内容",
+                    "approval_status": "draft",
+                }]
+            return []
+
+        app.dependency_overrides[publishing.get_current_user] = override_current_user
+        monkeypatch.setattr(publishing.db_manager, "execute_query", mock_execute_query)
+
+        response = await http_client.post(
+            "/api/publishing/batch-publish",
+            json={"content_id": 22, "platforms": ["wechat", "xiaohongshu"]},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 403
+        assert response.json()["detail"] == "文章尚未通过审批，无法执行批量发布"
