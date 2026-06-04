@@ -63,6 +63,78 @@ class MockCrawlerStatus:
         }
 
 
+class MockValidationResult:
+    """数据校验结果 mock"""
+
+    def __init__(self, fixed_data=None):
+        self.fixed_data = fixed_data
+
+
+class MockValidator:
+    """数据校验器 mock"""
+
+    def __init__(self, fixed_items=None, summary=None):
+        self._fixed_items = fixed_items or []
+        self._summary = summary or {"valid": 0, "invalid": 0, "fixed": 0}
+
+    def validate_batch(self, items, auto_fix=True):
+        if self._fixed_items:
+            return [MockValidationResult(item) for item in self._fixed_items]
+        return [MockValidationResult() for _ in items]
+
+    def get_validation_summary(self, validation_results):
+        return self._summary
+
+
+class MockTempRepo:
+    """临时结果仓库 mock"""
+
+    def __init__(self, session_id="session-test-001"):
+        self._session_id = session_id
+
+    def generate_session_id(self):
+        return self._session_id
+
+    def create(self, temp_data, user_id, session_id):
+        return {
+            "id": 1,
+            "title": temp_data["title"],
+            "content": temp_data["content"],
+            "source": temp_data["source"],
+            "session_id": session_id,
+            "user_id": user_id,
+            "metadata": temp_data["metadata"],
+        }
+
+
+class MockCollectionResult:
+    """采集结果 mock"""
+
+    def __init__(
+        self,
+        success,
+        items=None,
+        metadata=None,
+        cost=0.0,
+        strategy_used="auto",
+        errors=None,
+        search_keywords=None,
+        is_keyword_search=False,
+        keyword_search_supported=True,
+        fallback_warning=None,
+    ):
+        self.success = success
+        self.items = items or []
+        self.metadata = metadata or {}
+        self.cost = cost
+        self.strategy_used = strategy_used
+        self.errors = errors or []
+        self.search_keywords = search_keywords or []
+        self.is_keyword_search = is_keyword_search
+        self.keyword_search_supported = keyword_search_supported
+        self.fallback_warning = fallback_warning
+
+
 @pytest.fixture
 async def client():
     """创建带依赖覆写的数据采集测试应用"""
@@ -282,3 +354,214 @@ class TestDataCollectionRoutesIntegration:
         body = response.json()
         assert body["status"] == "success"
         assert body["data"] == mock_stats
+
+    @pytest.mark.asyncio
+    async def test_collect_data_success(self, client, monkeypatch):
+        """测试主采集接口成功路径"""
+        http_client, app = client
+
+        async def override_collector_manager():
+            collector = MockCollector()
+
+            async def collect(**kwargs):
+                return MockCollectionResult(
+                    success=True,
+                    items=[
+                        {
+                            "title": "微博热搜1",
+                            "content": "内容1",
+                            "platform": "weibo",
+                            "url": "https://example.com/1",
+                            "author": "author1",
+                        }
+                    ],
+                    metadata={
+                        "method_used": {
+                            "primary": "api",
+                            "fallback_used": False,
+                            "per_platform": {"weibo": "api"},
+                        }
+                    },
+                    cost=0.12,
+                    strategy_used="auto",
+                    errors=[],
+                    search_keywords=["AI"],
+                    is_keyword_search=True,
+                    keyword_search_supported=True,
+                    fallback_warning=None,
+                )
+
+            collector.collect = collect
+            return collector
+
+        async def override_validator():
+            return MockValidator(
+                fixed_items=[
+                    {
+                        "title": "微博热搜1",
+                        "content": "内容1",
+                        "platform": "weibo",
+                        "url": "https://example.com/1",
+                        "author": "author1",
+                    }
+                ],
+                summary={"valid": 1, "invalid": 0, "fixed": 0},
+            )
+
+        async def override_current_user():
+            return {"id": 88, "username": "tester"}
+
+        app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
+        app.dependency_overrides[data_collection.get_data_validator] = override_validator
+        app.dependency_overrides[data_collection.get_current_user] = override_current_user
+        monkeypatch.setattr(data_collection, "get_temp_result_repository", lambda: MockTempRepo())
+
+        response = await http_client.post(
+            "/api/data-collection/collect",
+            json={
+                "platforms": ["weibo"],
+                "keywords": ["AI"],
+                "max_count": 5,
+                "use_ai_optimization": False,
+                "strategy": "auto",
+                "source_type": "api",
+            },
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "success"
+        assert body["data"]["session_id"] == "session-test-001"
+        assert body["data"]["is_temp"] is True
+        assert body["data"]["collected_count"] == 1
+        assert body["data"]["cost"] == 0.12
+        assert body["data"]["method_used"]["primary"] == "api"
+        assert body["data"]["validation"]["valid"] == 1
+        assert body["data"]["items"][0]["title"] == "微博热搜1"
+
+    @pytest.mark.asyncio
+    async def test_collect_data_invalid_source_type(self, client):
+        """测试非法 source_type 返回400"""
+        http_client, app = client
+
+        async def override_collector_manager():
+            return MockCollector()
+
+        async def override_validator():
+            return MockValidator()
+
+        async def override_current_user():
+            return {"id": 1}
+
+        app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
+        app.dependency_overrides[data_collection.get_data_validator] = override_validator
+        app.dependency_overrides[data_collection.get_current_user] = override_current_user
+
+        response = await http_client.post(
+            "/api/data-collection/collect",
+            json={
+                "platforms": ["weibo"],
+                "keywords": [],
+                "max_count": 5,
+                "use_ai_optimization": False,
+                "strategy": "auto",
+                "source_type": "invalid-source",
+            },
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 400
+        detail = response.json()["detail"]
+        assert detail["error_code"] == "INVALID_SOURCE_TYPE"
+        assert "valid_types" in detail
+
+    @pytest.mark.asyncio
+    async def test_collect_from_url_success(self, client):
+        """测试 URL 采集成功路径"""
+        http_client, app = client
+
+        async def override_collector_manager():
+            collector = MockCollector()
+
+            async def collect_from_url(**kwargs):
+                return MockCollectionResult(
+                    success=True,
+                    items=[
+                        {"title": "URL文章", "content": "正文", "source": "custom_url"}
+                    ],
+                    cost=0.03,
+                    strategy_used="url",
+                )
+
+            collector.collect_from_url = collect_from_url
+            return collector
+
+        async def override_validator():
+            return MockValidator(
+                fixed_items=[
+                    {"title": "URL文章", "content": "正文", "source": "custom_url"}
+                ]
+            )
+
+        app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
+        app.dependency_overrides[data_collection.get_data_validator] = override_validator
+
+        response = await http_client.post(
+            "/api/data-collection/collect-url",
+            json={
+                "url": "https://example.com/article",
+                "use_ai_optimization": False,
+            },
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "success"
+        assert body["data"]["cost"] == 0.03
+        assert body["data"]["strategy_used"] == "url"
+        assert body["data"]["items"][0]["title"] == "URL文章"
+
+    @pytest.mark.asyncio
+    async def test_collect_from_url_failure(self, client):
+        """测试 URL 采集失败路径"""
+        http_client, app = client
+
+        async def override_collector_manager():
+            collector = MockCollector()
+
+            async def collect_from_url(**kwargs):
+                return MockCollectionResult(
+                    success=False,
+                    items=[],
+                    errors=["URL不可访问"],
+                )
+
+            collector.collect_from_url = collect_from_url
+            return collector
+
+        async def override_validator():
+            return MockValidator()
+
+        app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
+        app.dependency_overrides[data_collection.get_data_validator] = override_validator
+
+        response = await http_client.post(
+            "/api/data-collection/collect-url",
+            json={
+                "url": "https://example.com/bad",
+                "use_ai_optimization": True,
+            },
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "error"
+        assert body["message"] == "URL采集失败"
+        assert body["data"]["errors"] == ["URL不可访问"]
