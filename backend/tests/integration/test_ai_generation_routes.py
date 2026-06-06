@@ -45,6 +45,13 @@ class MockModelManager:
             "model": model or self.default_model,
         }
 
+    async def chat(self, messages, model=None, max_tokens=800, temperature=0.7, user_id=None):
+        return {
+            "content": "cinematic lighting, ultra detailed, 8k, masterpiece",
+            "provider": "mock_provider",
+            "model": model or self.default_model,
+        }
+
     def get_available_models(self):
         return [
             {"name": "mock-model", "provider": "mock_provider"},
@@ -480,3 +487,124 @@ class TestAIGenerationRoutesIntegration:
         assert body["message"] == "文章已被打回"
         assert len(updates) == 1
         assert updates[0][1] == [56]
+
+    @pytest.mark.asyncio
+    async def test_get_content_detail_success(self, client, monkeypatch):
+        """测试获取内容详情成功"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 51}
+
+        monkeypatch.setattr(
+            ai_generation.db_manager,
+            "execute_query",
+            lambda query, params: [{
+                "id": 77,
+                "title": "详情标题",
+                "content": "完整正文内容",
+                "content_type": "article",
+                "word_count": 1234,
+                "status": "completed",
+                "tags": "article,wechat,professional",
+                "created_at": "2026-06-04 12:00:00",
+                "updated_at": "2026-06-04 12:10:00",
+            }],
+        )
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.get("/api/ai-generation/content/77")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["data"]["id"] == 77
+        assert body["data"]["title"] == "详情标题"
+        assert body["data"]["word_count"] == 1234
+
+    @pytest.mark.asyncio
+    async def test_get_content_detail_not_found(self, client, monkeypatch):
+        """测试获取不存在内容详情"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 52}
+
+        monkeypatch.setattr(ai_generation.db_manager, "execute_query", lambda query, params: [])
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.get("/api/ai-generation/content/999")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "内容不存在"
+
+    @pytest.mark.asyncio
+    async def test_optimize_prompt_success(self, client, monkeypatch):
+        """测试优化提示词成功"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 61}
+
+        monkeypatch.setattr(ai_generation, "get_model_manager", lambda: MockModelManager())
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.post(
+            "/api/ai-generation/prompt/optimize",
+            json={"original_prompt": "一辆红色跑车停在海边", "model": "mock-model"},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["data"]["original_prompt"] == "一辆红色跑车停在海边"
+        assert "cinematic lighting" in body["data"]["optimized_prompt"]
+        assert body["data"]["provider"] == "mock_provider"
+
+    @pytest.mark.asyncio
+    async def test_optimize_prompt_missing_original_prompt(self, client):
+        """测试优化提示词缺少原始提示词"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 62}
+
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.post("/api/ai-generation/prompt/optimize", json={})
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "原始提示词不能为空"
+
+    @pytest.mark.asyncio
+    async def test_optimize_prompt_model_failure(self, client, monkeypatch):
+        """测试优化提示词时模型调用失败"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 63}
+
+        class FailingChatModelManager(MockModelManager):
+            async def chat(self, messages, model=None, max_tokens=800, temperature=0.7, user_id=None):
+                raise RuntimeError("mock chat failed")
+
+        monkeypatch.setattr(ai_generation, "get_model_manager", lambda: FailingChatModelManager())
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.post(
+            "/api/ai-generation/prompt/optimize",
+            json={"original_prompt": "未来城市夜景"},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 502
+        assert "优化失败" in response.json()["detail"]
