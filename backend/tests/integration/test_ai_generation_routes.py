@@ -294,3 +294,189 @@ class TestAIGenerationRoutesIntegration:
 
         assert response.status_code == 503
         assert "暂无可用的AI模型" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_delete_content_not_found(self, client, monkeypatch):
+        """测试删除不存在的生成内容"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 31}
+
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+        monkeypatch.setattr(ai_generation.db_manager, "execute_query", lambda query, params: [])
+
+        response = await http_client.delete("/api/ai-generation/content/999")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == "内容不存在"
+
+    @pytest.mark.asyncio
+    async def test_save_content_version_success(self, client, monkeypatch):
+        """测试保存内容版本成功"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 32, "role": "editor"}
+
+        def mock_execute_query(query, params):
+            if "SELECT id FROM generated_content" in query:
+                return [{"id": 12}]
+            return []
+
+        updates = []
+
+        def mock_execute_update(query, params):
+            updates.append((query, params))
+            return 1
+
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+        monkeypatch.setattr(ai_generation.db_manager, "execute_query", mock_execute_query)
+        monkeypatch.setattr(ai_generation.db_manager, "execute_update", mock_execute_update)
+
+        response = await http_client.post(
+            "/api/ai-generation/content/12/versions",
+            json={
+                "content": "这是新的版本内容",
+                "title": "新标题",
+                "summary": "摘要",
+                "version_name": "手动保存版本",
+                "is_auto_save": False,
+            },
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["data"]["version_name"] == "手动保存版本"
+        assert len(updates) == 2
+        assert "INSERT INTO document_versions" in updates[0][0]
+        assert "UPDATE generated_content SET content = ?" in updates[1][0]
+        assert updates[1][1][2] == "pending_review"
+
+    @pytest.mark.asyncio
+    async def test_get_content_versions_success(self, client, monkeypatch):
+        """测试获取内容历史版本成功"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 33}
+
+        def mock_execute_query(query, params):
+            if "SELECT id FROM generated_content" in query:
+                return [{"id": 8}]
+            if "FROM document_versions" in query:
+                return [
+                    {
+                        "id": 101,
+                        "version_name": "版本1",
+                        "content": "A" * 120,
+                        "title": "标题1",
+                        "summary": "摘要1",
+                        "saved_at": "2026-06-04 12:00:00",
+                        "is_auto_save": 0,
+                    },
+                    {
+                        "id": 102,
+                        "version_name": "自动保存",
+                        "content": "短内容",
+                        "title": "标题2",
+                        "summary": "摘要2",
+                        "saved_at": "2026-06-04 12:05:00",
+                        "is_auto_save": 1,
+                    },
+                ]
+            return []
+
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+        monkeypatch.setattr(ai_generation.db_manager, "execute_query", mock_execute_query)
+
+        response = await http_client.get("/api/ai-generation/content/8/versions")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert len(body["data"]) == 2
+        assert body["data"][0]["version_name"] == "版本1"
+        assert body["data"][0]["content_preview"].endswith("...")
+        assert body["data"][1]["is_auto_save"] is True
+
+    @pytest.mark.asyncio
+    async def test_get_pending_approvals_success(self, client, monkeypatch):
+        """测试获取待审批列表成功"""
+        http_client, app = client
+
+        async def override_current_admin_user():
+            return {"id": 40, "role": "admin", "tenant_id": 7}
+
+        monkeypatch.setattr(
+            ai_generation.db_manager,
+            "execute_query",
+            lambda query, params: [
+                {"id": 1, "title": "待审批文章A", "approval_status": "pending_review", "tenant_id": 7},
+                {"id": 2, "title": "待审批文章B", "approval_status": "pending_review", "tenant_id": 7},
+            ],
+        )
+        app.dependency_overrides[ai_generation.get_current_admin_user] = override_current_admin_user
+
+        response = await http_client.get("/api/ai-generation/pending_approvals")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert len(body["data"]) == 2
+        assert body["message"] == "获取待审批列表成功"
+
+    @pytest.mark.asyncio
+    async def test_approve_content_success(self, client, monkeypatch):
+        """测试审批通过成功"""
+        http_client, app = client
+
+        async def override_current_admin_user():
+            return {"id": 41, "role": "admin"}
+
+        updates = []
+        monkeypatch.setattr(ai_generation.db_manager, "execute_update", lambda query, params: updates.append((query, params)) or 1)
+        app.dependency_overrides[ai_generation.get_current_admin_user] = override_current_admin_user
+
+        response = await http_client.post("/api/ai-generation/content/55/approve")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["message"] == "审批通过"
+        assert len(updates) == 1
+        assert updates[0][1] == [55]
+
+    @pytest.mark.asyncio
+    async def test_reject_content_success(self, client, monkeypatch):
+        """测试驳回成功"""
+        http_client, app = client
+
+        async def override_current_admin_user():
+            return {"id": 42, "role": "admin"}
+
+        updates = []
+        monkeypatch.setattr(ai_generation.db_manager, "execute_update", lambda query, params: updates.append((query, params)) or 1)
+        app.dependency_overrides[ai_generation.get_current_admin_user] = override_current_admin_user
+
+        response = await http_client.post("/api/ai-generation/content/56/reject")
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["message"] == "文章已被打回"
+        assert len(updates) == 1
+        assert updates[0][1] == [56]
