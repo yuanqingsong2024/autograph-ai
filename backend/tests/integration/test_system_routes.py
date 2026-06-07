@@ -51,6 +51,14 @@ class TestSystemRoutesIntegration:
     """系统级路由集成测试"""
 
     @pytest.mark.asyncio
+    async def test_root_endpoint_success(self, client):
+        """测试根路径接口"""
+        response = await client.get("/")
+
+        assert response.status_code == 200
+        assert response.json() == {"message": "Welcome to Autograph AI API"}
+
+    @pytest.mark.asyncio
     async def test_health_check_when_database_connected(self, client, monkeypatch):
         """测试数据库正常时健康检查接口"""
         monkeypatch.setattr(main.db_manager, "test_connection", lambda: True)
@@ -105,3 +113,27 @@ class TestSystemRoutesIntegration:
         assert info_response.status_code == 200
         assert "location" not in health_response.headers
         assert "location" not in info_response.headers
+
+    @pytest.mark.asyncio
+    async def test_old_api_path_redirects_to_v1(self, client):
+        """测试旧版 API 路径会被重定向到 /api/v1"""
+        response = await client.get("/api/auth/health")
+
+        assert response.status_code == 307
+        assert response.headers["location"] == "/api/v1/auth/health"
+
+    @pytest.mark.asyncio
+    async def test_old_api_path_preserves_query_string(self, client):
+        """测试旧版 API 路径重定向时保留查询参数"""
+        response = await client.get("/api/publishing/list?page=2&size=10")
+
+        assert response.status_code == 307
+        assert response.headers["location"] == "/api/v1/publishing/list?page=2&size=10"
+
+    @pytest.mark.asyncio
+    async def test_v1_path_is_not_redirected_again(self, client):
+        """测试 /api/v1/* 路径不会被再次重定向"""
+        response = await client.get("/api/v1/non-existent-endpoint")
+
+        assert response.status_code == 404
+        assert "location" not in response.headers
