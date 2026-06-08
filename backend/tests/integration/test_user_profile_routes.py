@@ -41,7 +41,7 @@ class TestUserProfileRoutesIntegration:
         # Mock 数据库查询
         def mock_execute_query(query, params=None):
             # 获取用户资料
-            if "SELECT * FROM users" in query:
+            if "FROM users" in query and "WHERE id = ?" in query:
                 return [{
                     "id": 1,
                     "username": "testuser",
@@ -49,12 +49,23 @@ class TestUserProfileRoutesIntegration:
                     "bio": "测试简介",
                     "full_name": "测试用户",
                     "avatar_url": "https://example.com/avatar.jpg",
+                    "is_admin": "false",
                     "created_at": datetime(2025, 1, 1),
                     "updated_at": datetime(2025, 1, 2)
                 }]
             
+            # 更新资料时检查用户名/邮箱是否重复
+            elif "SELECT id FROM users WHERE username = ? AND id != ?" in query:
+                return []
+            elif "SELECT id FROM users WHERE email = ? AND id != ?" in query:
+                return []
+
             # 获取用户统计
-            elif "COUNT" in query and "FROM ai_contents" in query:
+            elif "COUNT(*) as count FROM generated_content" in query:
+                return [{"count": 10}]
+            elif "COUNT(*) as count FROM publish_records" in query:
+                return [{"count": 4}]
+            elif "COUNT(*) as count FROM collected_data" in query:
                 return [{"count": 10}]
             
             # 获取用户偏好
@@ -111,15 +122,13 @@ class TestUserProfileRoutesIntegration:
     async def test_get_profile_success(self, test_client):
         """测试获取用户资料成功"""
         response = await test_client.get("/api/v1/user/profile")
-        # 路由可能不存在或返回404，跳过此测试
-        if response.status_code == 404:
-            pytest.skip("Profile endpoint not implemented")
         assert response.status_code == 200
         
         data = response.json()
-        assert data["username"] == "testuser"
-        assert data["email"] == "test@example.com"
-        assert "avatar_url" in data
+        assert data["success"] is True
+        assert data["data"]["username"] == "testuser"
+        assert data["data"]["email"] == "test@example.com"
+        assert "avatar" in data["data"]
     
     @pytest.mark.asyncio
     async def test_update_profile_success(self, test_client):
@@ -134,13 +143,11 @@ class TestUserProfileRoutesIntegration:
             "/api/v1/user/profile",
             json=request_data
         )
-        # 路由可能不存在或返回404，跳过此测试
-        if response.status_code == 404:
-            pytest.skip("Update profile endpoint not implemented")
         assert response.status_code == 200
         
         data = response.json()
-        assert data["status"] == "success" or data.get("success") is True
+        assert data["success"] is True
+        assert data["data"]["username"] == "testuser"
     
     @pytest.mark.asyncio
     async def test_upload_avatar_success(self, test_client):
