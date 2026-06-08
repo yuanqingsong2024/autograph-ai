@@ -6,6 +6,21 @@ AI生成路由集成测试
 覆盖低耦合查询接口、模型列表接口以及受控的内容生成成功/失败路径。
 """
 
+import sys
+from unittest.mock import MagicMock
+
+# Mock limiter 以避免 Redis 依赖 - 必须在导入 ai_generation 之前执行
+class MockLimiter:
+    """Mock 限流器，始终返回成功"""
+    def limit(self, *args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# 在 backend.core.limiter 被导入之前就注入 mock
+sys.modules['backend.core.limiter'] = type(sys)('backend.core.limiter')
+sys.modules['backend.core.limiter'].limiter = MockLimiter()
+
 from fastapi import FastAPI
 import httpx
 import pytest
