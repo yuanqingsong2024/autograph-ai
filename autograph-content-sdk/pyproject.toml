@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autograph-content"
+version = "0.1.0"
+description = "轻量、解耦的内容处理工具集 — SEO 分析、改写优化、敏感词检测"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Autograph Team", email = "team@autograph.ai"},
+]
+keywords = [
+    "content", "seo", "rewrite", "nlp", "ai",
+    "openai", "qwen", "content-optimization",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Text Processing",
+    "Topic :: Internet :: WWW/HTTP",
+]
+
+dependencies = [
+    # jieba 用于中文分词（关键词提取）
+    "jieba>=0.42",
+]
+
+[project.optional-dependencies]
+openai = ["openai>=1.10"]
+qianfan = ["qianfan>=0.3"]
+all = [
+    "openai>=1.10",
+    "qianfan>=0.3",
+]
+
+[project.urls]
+Homepage = "https://github.com/your-repo/Autograph.ai/tree/master/autograph_content_sdk"
+Repository = "https://github.com/your-repo/Autograph.ai"
+Issues = "https://github.com/your-repo/Autograph.ai/issues"
+
+[tool.setuptools.packages.find]
+include = ["autograph_content_sdk*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
