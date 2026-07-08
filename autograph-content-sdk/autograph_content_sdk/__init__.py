@@ -27,6 +27,7 @@ from autograph_content_sdk.analyzers.stats import ContentStatsCalculator
 # Processors (need AI adapter injection)
 from autograph_content_sdk.processors.optimizer import ContentOptimizer
 from autograph_content_sdk.processors.rewriter import ContentRewriter
+from autograph_content_sdk.processors.generator import ContentGenerator
 
 # Adapters
 from autograph_content_sdk.adapters.base import AIModelAdapter
@@ -67,6 +68,7 @@ __all__ = [
     # Processors
     "ContentOptimizer",
     "ContentRewriter",
+    "ContentGenerator",
 
     # Adapters
     "AIModelAdapter",

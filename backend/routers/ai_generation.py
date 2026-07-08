@@ -20,6 +20,7 @@ from backend.models.schemas import BaseResponse
 from backend.middleware.auth_middleware import get_current_user
 from backend.services.ai_model_manager import get_model_manager
 from backend.services.usage_tracker import get_usage_tracker
+from backend.services.content_generator import get_content_generator
 
 import logging
 import uuid
@@ -46,77 +47,6 @@ async def health_check():
         "models_loaded": models_count,
         "default_model": default_model
     }
-
-
-def _build_prompt(
-    content_type: str,
-    style: str,
-    platform: str,
-    title: str,
-    additional_requirements: str = "",
-    source_content: str = ""
-) -> str:
-    """根据参数构建中文 Prompt"""
-
-    style_descriptions = {
-        "professional": "专业正式、逻辑清晰、数据驱动",
-        "casual": "轻松随意、口语化、亲切自然",
-        "creative": "创意文艺、富有想象力、文笔优美",
-        "technical": "技术专业、严谨准确、术语规范",
-        "marketing": "营销推广、吸引眼球、引导转化",
-        "news": "新闻报道、客观中立、信息密集"
-    }
-
-    platform_guidelines = {
-        "wechat": "微信公众号文章，适合深度阅读，段落分明，配合小标题，字数1500-3000字",
-        "weibo": "微博动态，简洁有力，140字以内核心观点，可附带话题标签",
-        "zhihu": "知乎回答/文章，逻辑严密，引用数据，专业深度，字数1000-2000字",
-        "xiaohongshu": "小红书笔记，生活化语气，emoji点缀，分点列举，配合关键词标签",
-        "toutiao": "今日头条文章，标题吸引点击，内容通俗易懂，字数800-1500字",
-        "douyin": "抖音文案/脚本，短小精悍，节奏感强，适合口播",
-        "bilibili": "B站专栏/视频脚本，年轻化表达，互动感强",
-    }
-
-    content_type_desc = {
-        "article": "长篇深度文章",
-        "post": "社交媒体短动态",
-        "title": "吸引人的标题（生成5-10个备选）",
-        "summary": "内容摘要/概述",
-        "ad": "营销广告文案",
-        "email": "邮件内容",
-        "script": "视频脚本/演讲稿"
-    }
-
-    style_desc = style_descriptions.get(style, "专业正式")
-    platform_guide = platform_guidelines.get(platform, "通用平台，适当控制篇幅")
-    type_desc = content_type_desc.get(content_type, "文章")
-
-    prompt_parts = [
-        f"你是一位资深的中文内容创作专家。请根据以下要求创作内容：",
-        f"",
-        f"【内容类型】{type_desc}",
-        f"【写作风格】{style_desc}",
-        f"【目标平台】{platform_guide}",
-        f"【标题/主题】{title}",
-    ]
-
-    if additional_requirements:
-        prompt_parts.append(f"【额外要求】{additional_requirements}")
-
-    if source_content:
-        truncated = source_content[:3000] if len(source_content) > 3000 else source_content
-        prompt_parts.append(f"【参考素材】请基于以下素材进行创作（可以改写、扩展、提炼观点）：\n{truncated}")
-
-    prompt_parts.extend([
-        "",
-        "【输出要求】",
-        "1. 直接输出正文内容，使用 HTML 格式（h2/h3/p/ul/li/em/strong 标签）",
-        "2. 内容原创，不要出现「本文由AI生成」等提示",
-        "3. 确保内容有价值、有深度、有可读性",
-        "4. 适当使用小标题分段，提升阅读体验",
-    ])
-
-    return "\n".join(prompt_parts)
 
 
 @router.post("/generate")
@@ -174,38 +104,39 @@ async def generate_content(
             except Exception as src_err:
                 logger.warning(f"获取源数据失败: {src_err}")
 
-        # 构建 Prompt
-        prompt = _build_prompt(
-            content_type=content_type,
-            style=style,
-            platform=platform,
-            title=title,
-            additional_requirements=additional_requirements,
-            source_content=source_content
-        )
+        # 调用内容生成服务（薄壳：prompt 构建与 AI 调用委托 SDK）
+        generator = get_content_generator()
 
-        # 调用真实 AI 模型
-        model_manager = get_model_manager()
-
-        if not model_manager.adapters:
+        if not generator.has_available_model():
             raise HTTPException(
                 status_code=503,
                 detail="暂无可用的AI模型，请先在设置中配置AI模型API密钥"
             )
 
         try:
-            result = await model_manager.generate_text(
-                prompt=prompt,
+            result = await generator.generate(
+                content_type=content_type,
+                style=style,
+                platform=platform,
+                title=title,
+                additional_requirements=additional_requirements,
+                source_content=source_content,
                 model=model_name,
                 max_tokens=max_tokens,
                 temperature=temperature,
-                user_id=current_user["id"]
+                user_id=current_user["id"],
             )
         except Exception as ai_err:
             logger.error(f"AI模型调用失败: {ai_err}")
             raise HTTPException(
                 status_code=502,
                 detail=f"AI模型调用失败: {str(ai_err)}"
+            )
+
+        if not result.get("success"):
+            raise HTTPException(
+                status_code=502,
+                detail=f"AI模型调用失败: {result.get('error', '未知错误')}"
             )
 
         # 提取生成结果
@@ -215,7 +146,7 @@ async def generate_content(
         output_tokens = result.get("output_tokens", 0)
         cost = result.get("cost", 0.0)
         provider = result.get("provider", "unknown")
-        model_used = result.get("model", model_name or model_manager.default_model or "unknown")
+        model_used = result.get("model") or model_name or "unknown"
 
         # 计算字数（去除HTML标签）
         import re
@@ -790,15 +721,8 @@ async def optimize_image_prompt(
 
 @router.get("/config/styles")
 async def get_writing_styles():
-    """获取写作风格列表"""
-    styles = [
-        {"value": "professional", "label": "专业正式", "description": "适合商务和正式场合"},
-        {"value": "casual", "label": "轻松随意", "description": "适合日常交流和社交媒体"},
-        {"value": "creative", "label": "创意文艺", "description": "适合创意写作和文艺表达"},
-        {"value": "technical", "label": "技术专业", "description": "适合技术文档和专业说明"},
-        {"value": "marketing", "label": "营销推广", "description": "适合产品推广和营销文案"},
-        {"value": "news", "label": "新闻报道", "description": "适合新闻资讯和客观报道"}
-    ]
+    """获取写作风格列表（单一来源：SDK ContentGenerator）"""
+    styles = get_content_generator().get_styles()
 
     return BaseResponse(
         message="获取写作风格成功",
@@ -808,16 +732,8 @@ async def get_writing_styles():
 
 @router.get("/config/types")
 async def get_content_types():
-    """获取内容类型列表"""
-    types = [
-        {"value": "article", "label": "文章", "description": "长篇文章和深度内容"},
-        {"value": "post", "label": "动态", "description": "社交媒体动态和短文"},
-        {"value": "title", "label": "标题", "description": "吸引人的标题和题目"},
-        {"value": "summary", "label": "摘要", "description": "内容摘要和概述"},
-        {"value": "ad", "label": "广告文案", "description": "营销广告和推广文案"},
-        {"value": "email", "label": "邮件", "description": "邮件内容和通知"},
-        {"value": "script", "label": "脚本", "description": "视频脚本和演讲稿"}
-    ]
+    """获取内容类型列表（单一来源：SDK ContentGenerator）"""
+    types = get_content_generator().get_content_types()
 
     return BaseResponse(
         message="获取内容类型成功",

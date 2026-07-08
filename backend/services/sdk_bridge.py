@@ -38,13 +38,18 @@ class ModelManagerAIAdapter:
         temperature: float = 0.7,
         **kwargs: Any,
     ) -> Dict[str, Any]:
-        # 延迟 import：把对 ai_model_manager（及其可选适配器依赖）的加载
-        # 推迟到真正需要生成文本时，保持模块本身在最小依赖下可被 import。
-        from services.ai_model_manager import get_model_manager
-
-        manager = self._model_manager or get_model_manager()
+        # 惰性获取 manager：仅在未注入时才 import ai_model_manager，
+        # 避免其（可选 AI 适配器）导入链在缺包时报错或产生副作用，
+        # 也让注入 manager 的测试/定制场景完全绕开该依赖。
+        manager = self._model_manager
+        if manager is None:
+            from services.ai_model_manager import get_model_manager
+            manager = get_model_manager()
+        # 透传 kwargs（如 model=、user_id=）给后端 AIModelManager；
+        # optimizer/rewriter 不传额外 kwargs，行为不受影响。
         return await manager.generate_text(
             prompt=prompt,
             max_tokens=max_tokens,
             temperature=temperature,
+            **kwargs,
         )

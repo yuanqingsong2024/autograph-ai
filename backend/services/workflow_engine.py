@@ -225,9 +225,9 @@ class NodeExecutor:
         model_manager = get_model_manager()
         model_id = params.get("model_id") or model_manager.default_model
 
-        result = await model_manager.generate(
-            model_id=model_id,
+        result = await model_manager.generate_text(
             prompt=prompt,
+            model=model_id,
             max_tokens=params.get("max_tokens", 2000)
         )
 

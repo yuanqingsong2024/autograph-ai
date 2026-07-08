@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 from autograph_content_sdk import (
     ContentOptimizer,
     ContentRewriter,
+    ContentGenerator,
     ContentAnalyzer,
     ReadabilityAnalyzer,
     SentimentAnalyzer,
@@ -193,6 +194,103 @@ class TestAdapterFactory:
                 api_key="test-key",
                 model_id="ERNIE-Bot-turbo",
             )
+
+
+class TestContentGenerator:
+    """测试内容生成服务"""
+
+    def test_get_styles_and_content_types_shape(self):
+        styles = ContentGenerator.get_styles()
+        assert len(styles) == 6
+        assert all(set(s.keys()) == {"value", "label", "description"} for s in styles)
+        assert styles[0]["value"] == "professional"
+
+        types = ContentGenerator.get_content_types()
+        assert len(types) == 7
+        assert all(set(t.keys()) == {"value", "label", "description"} for t in types)
+        assert types[0]["value"] == "article"
+
+    def test_build_prompt_contains_all_dimensions(self):
+        gen = ContentGenerator(FakeAdapter())
+        prompt = gen.build_prompt(
+            content_type="article",
+            style="casual",
+            platform="xiaohongshu",
+            title="测试标题",
+            additional_requirements="要求A",
+            source_content="参考素材" * 500,
+        )
+        assert "【内容类型】" in prompt
+        assert "【写作风格】" in prompt
+        assert "【目标平台】" in prompt
+        assert "测试标题" in prompt
+        assert "要求A" in prompt
+        assert "参考素材" in prompt
+
+    def test_build_prompt_truncates_long_source_content(self):
+        gen = ContentGenerator(FakeAdapter())
+        long_source = "x" * 5000
+        prompt = gen.build_prompt(
+            content_type="article", style="professional",
+            platform="wechat", title="t", source_content=long_source,
+        )
+        # 截断到 3000 字
+        assert prompt.count("x") <= 3000
+
+    def test_build_prompt_uses_fallback_for_unknown_values(self):
+        gen = ContentGenerator(FakeAdapter())
+        prompt = gen.build_prompt(
+            content_type="unknown_type", style="unknown_style",
+            platform="unknown_platform", title="t",
+        )
+        assert "通用平台" in prompt  # 平台兜底
+        assert "专业正式" in prompt or "文章" in prompt  # 风格/类型兜底
+
+    @pytest.mark.asyncio
+    async def test_generate_success_returns_all_fields(self):
+        gen = ContentGenerator(FakeAdapter())
+        result = await gen.generate(
+            content_type="article", style="professional",
+            platform="wechat", title="测试",
+        )
+        assert result["success"] is True
+        for key in ("content", "tokens_used", "input_tokens", "output_tokens",
+                    "cost", "provider", "model"):
+            assert key in result
+        assert result["model"] == "test-model"
+        assert result["provider"] == "test"
+
+    @pytest.mark.asyncio
+    async def test_generate_forwards_adapter_kwargs(self):
+        """model= / user_id= 等通过 **adapter_kwargs 透传给适配器"""
+        received = {}
+
+        class CapturingAdapter:
+            async def generate_text(self, prompt, max_tokens=2000, temperature=0.7, **kwargs):
+                received.update(kwargs)
+                return {"content": "ok", "model": "m", "provider": "p"}
+
+        gen = ContentGenerator(CapturingAdapter())
+        result = await gen.generate(
+            content_type="article", style="professional", platform="wechat",
+            title="t", model="qwen-turbo", user_id=42,
+        )
+        assert result["success"] is True
+        assert received["model"] == "qwen-turbo"
+        assert received["user_id"] == 42
+
+    @pytest.mark.asyncio
+    async def test_generate_handles_adapter_failure(self):
+        class FailingAdapter:
+            async def generate_text(self, prompt, max_tokens=2000, temperature=0.7, **kwargs):
+                raise RuntimeError("boom")
+
+        gen = ContentGenerator(FailingAdapter())
+        result = await gen.generate(
+            content_type="article", style="professional", platform="wechat", title="t",
+        )
+        assert result["success"] is False
+        assert "boom" in result["error"]
 
 
 if __name__ == "__main__":
