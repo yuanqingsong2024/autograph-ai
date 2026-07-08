@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 
-from backend.services.content_analyzer import ContentStatsCalculator
+from autograph_content_sdk import ContentStatsCalculator
 
 
 class ContentRepository:

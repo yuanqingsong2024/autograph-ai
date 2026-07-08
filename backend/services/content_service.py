@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
 from database.models.content import GeneratedContent
-from backend.services.content_analyzer import ContentStatsCalculator
+from autograph_content_sdk import ContentStatsCalculator
 from backend.models.schemas import (
     ContentStatsResponse, 
     ContentSaveRequest, 
