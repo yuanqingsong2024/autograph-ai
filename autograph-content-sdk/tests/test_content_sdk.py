@@ -13,6 +13,7 @@ from autograph_content_sdk import (
     ReadabilityAnalyzer,
     SentimentAnalyzer,
     SensitiveWordDetector,
+    DEFAULT_SENSITIVE_RULES,
     SEOAnalyzer,
     ContentStatsCalculator,
 )
@@ -30,6 +31,21 @@ class FakeAdapter:
             "model": "test-model",
             "provider": "test",
             "cost": 0.01,
+        }
+
+    async def chat(self, messages, max_tokens=2000, temperature=0.7, **kwargs):
+        # 模拟 AI 返回（带多余空白，测试 strip）
+        return {
+            "content": "  cinematic lighting, ultra detailed, 8k, masterpiece  ",
+            "model": "test-model",
+            "provider": "test",
+        }
+
+    async def generate_image(self, prompt, size="1024x1024", quality="standard", n=1, **kwargs):
+        return {
+            "data": [{"url": f"https://example.com/img?p={prompt[:10]}", "b64_json": None}],
+            "model": "test-image-model",
+            "provider": "test",
         }
 
     def get_model_info(self):
@@ -70,6 +86,7 @@ class TestAnalyzers:
         assert "sentiment" in result
 
     def test_sensitive_detector(self):
+        """词列表模式（原有逻辑，向后兼容）"""
         detector = SensitiveWordDetector()
         result = detector.detect("这是一段安全的内容")
         assert not result["has_sensitive"]
@@ -77,6 +94,63 @@ class TestAnalyzers:
         detector.add_words(["敏感词"])
         result = detector.detect("这里有个敏感词")
         assert result["has_sensitive"]
+
+    def test_sensitive_detector_regex_mode(self):
+        """正则模式（从 backend content_filter.py 迁入）"""
+        # 默认启用正则模式，使用 DEFAULT_SENSITIVE_RULES
+        detector = SensitiveWordDetector()
+
+        # 测试色情关键词
+        result = detector.detect("这是一个约炮网站")
+        assert result["has_sensitive"]
+        assert "约炮" in result["words"]
+
+        # 测试赌博关键词
+        result = detector.detect("来澳门赌场玩一把")
+        assert result["has_sensitive"]
+        assert "澳门赌场" in result["words"]
+
+        # 测试 AI 幻觉
+        result = detector.detect("作为AI语言模型，我无法提供")
+        assert result["has_sensitive"]
+        assert "作为AI语言模型" in result["words"]
+
+        # 测试安全内容
+        result = detector.detect("今天天气很好，适合出去散步")
+        assert not result["has_sensitive"]
+
+    def test_sensitive_detector_regex_custom_rules(self):
+        """自定义正则规则"""
+        detector = SensitiveWordDetector(rules=[r"测试敏感\d+词"])
+
+        result = detector.detect("这段包含测试敏感123词")
+        assert result["has_sensitive"]
+        assert "测试敏感123词" in result["words"]
+
+    def test_sensitive_detector_disable_regex(self):
+        """禁用正则模式（纯词列表）"""
+        detector = SensitiveWordDetector(rules=[])
+
+        # 不含词列表中的词，应该安全
+        result = detector.detect("约炮是违法的")
+        assert not result["has_sensitive"]
+
+        # 含词列表中的词
+        detector.add_words(["色情"])
+        result = detector.detect("这是一段色情内容")
+        assert result["has_sensitive"]
+
+    def test_sensitive_detector_filter_content(self):
+        """filter_content 双模式替换"""
+        detector = SensitiveWordDetector(
+            sensitive_words=["敏感词"],
+            rules=[r"约炮|嫖娼"],
+        )
+
+        filtered = detector.filter_content("这是一段敏感词和约炮内容")
+        assert "***" in filtered
+        assert "敏感词" not in filtered
+        assert "约炮" not in filtered
 
 
 class TestSEOAnalyzer:
@@ -291,6 +365,103 @@ class TestContentGenerator:
         )
         assert result["success"] is False
         assert "boom" in result["error"]
+
+    # ------------------------------------------------------------------
+    # optimize_image_prompt
+    # ------------------------------------------------------------------
+    @pytest.mark.asyncio
+    async def test_optimize_image_prompt_success_strips_whitespace(self):
+        gen = ContentGenerator(FakeAdapter())
+        result = await gen.optimize_image_prompt("a sunset")
+        assert result["success"] is True
+        assert result["optimized_prompt"] == "cinematic lighting, ultra detailed, 8k, masterpiece"
+        # strip 验证：原始返回值两侧有空格
+        assert "  " not in result["optimized_prompt"]
+        assert result["provider"] == "test"
+        assert result["model"] == "test-model"
+
+    @pytest.mark.asyncio
+    async def test_optimize_image_prompt_forwards_model_and_user_id(self):
+        received = {}
+
+        class CapturingAdapter:
+            async def chat(self, messages, max_tokens=2000, temperature=0.7, **kwargs):
+                received.update(kwargs)
+                return {"content": "ok", "model": "m", "provider": "p"}
+
+        gen = ContentGenerator(CapturingAdapter())
+        result = await gen.optimize_image_prompt(
+            "test", model="qwen-turbo", user_id=99,
+        )
+        assert result["success"] is True
+        assert received["model"] == "qwen-turbo"
+        assert received["user_id"] == 99
+
+    @pytest.mark.asyncio
+    async def test_optimize_image_prompt_chat_failure_returns_error(self):
+        class FailingChatAdapter:
+            async def chat(self, messages, max_tokens=2000, temperature=0.7, **kwargs):
+                raise RuntimeError("chat failed")
+
+        gen = ContentGenerator(FailingChatAdapter())
+        result = await gen.optimize_image_prompt("test")
+        assert result["success"] is False
+        assert "chat failed" in result["error"]
+
+    @pytest.mark.asyncio
+    async def test_optimize_image_prompt_adapter_not_chatcapable(self):
+        # 只有 generate_text 但没有 chat 的适配器
+        class TextOnlyAdapter:
+            async def generate_text(self, prompt, **kwargs):
+                return {"content": "ok", "model": "m", "provider": "p"}
+
+        gen = ContentGenerator(TextOnlyAdapter())
+        result = await gen.optimize_image_prompt("test")
+        assert result["success"] is False
+        assert "不支持 chat 方法" in result["error"]
+
+    # ------------------------------------------------------------------
+    # generate_image
+    # ------------------------------------------------------------------
+    @pytest.mark.asyncio
+    async def test_generate_image_passes_through_adapter_result(self):
+        gen = ContentGenerator(FakeAdapter())
+        result = await gen.generate_image(
+            prompt="a cat",
+            size="512x512",
+            quality="hd",
+            n=2,
+        )
+        # SDK generate_image 纯透传，不改字段
+        assert "data" in result
+        assert result["model"] == "test-image-model"
+        assert result["provider"] == "test"
+        assert len(result["data"]) == 1
+        assert "url" in result["data"][0]
+
+    @pytest.mark.asyncio
+    async def test_generate_image_forwards_model_and_user_id(self):
+        received = {}
+
+        class CapturingImageAdapter:
+            async def generate_image(self, prompt, size="1024x1024", quality="standard", n=1, **kwargs):
+                received.update(kwargs)
+                return {"data": [], "model": "m", "provider": "p"}
+
+        gen = ContentGenerator(CapturingImageAdapter())
+        await gen.generate_image("test", model="dall-e-3", user_id=7)
+        assert received["model"] == "dall-e-3"
+        assert received["user_id"] == 7
+
+    @pytest.mark.asyncio
+    async def test_generate_image_adapter_not_imagecapable_raises(self):
+        class TextOnlyAdapter:
+            async def generate_text(self, prompt, **kwargs):
+                return {"content": "ok", "model": "m", "provider": "p"}
+
+        gen = ContentGenerator(TextOnlyAdapter())
+        with pytest.raises(TypeError, match="不支持 generate_image 方法"):
+            await gen.generate_image("test")
 
 
 if __name__ == "__main__":

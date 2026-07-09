@@ -12,7 +12,7 @@ from autograph_content_sdk.exceptions import (
     RateLimitError,
     AnalysisError,
 )
-from autograph_content_sdk.protocols import AIAdapter, HistoryCallback, HistorySink
+from autograph_content_sdk.protocols import AIAdapter, ChatCapable, ImageCapable, HistoryCallback, HistorySink
 
 # Analyzers (pure, zero external deps beyond jieba)
 from autograph_content_sdk.analyzers.content import ContentAnalyzer
@@ -21,7 +21,10 @@ from autograph_content_sdk.analyzers.seo_scorer import SEOScorer
 from autograph_content_sdk.analyzers.seo import SEOAnalyzer
 from autograph_content_sdk.analyzers.readability import ReadabilityAnalyzer
 from autograph_content_sdk.analyzers.sentiment import SentimentAnalyzer
-from autograph_content_sdk.analyzers.sensitive import SensitiveWordDetector
+from autograph_content_sdk.analyzers.sensitive import (
+    DEFAULT_SENSITIVE_RULES,
+    SensitiveWordDetector,
+)
 from autograph_content_sdk.analyzers.stats import ContentStatsCalculator
 
 # Processors (need AI adapter injection)
@@ -52,6 +55,8 @@ __all__ = [
 
     # Protocols
     "AIAdapter",
+    "ChatCapable",
+    "ImageCapable",
     "HistoryCallback",
     "HistorySink",
 
@@ -63,6 +68,7 @@ __all__ = [
     "ReadabilityAnalyzer",
     "SentimentAnalyzer",
     "SensitiveWordDetector",
+    "DEFAULT_SENSITIVE_RULES",
     "ContentStatsCalculator",
 
     # Processors
