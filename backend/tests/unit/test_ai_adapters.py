@@ -75,11 +75,13 @@ class TestAIModelAdapter:
 # ==================== OpenAI 适配器测试 ====================
 
 class TestOpenAIAdapter:
-    """测试 OpenAI 适配器"""
-    
+    """测试 OpenAI 适配器（openai 与 pytest-mock 为可选依赖，缺包时整组跳过）"""
+
     @pytest.fixture
     def openai_adapter(self):
         """创建 OpenAI 适配器实例"""
+        pytest.importorskip("openai")
+        pytest.importorskip("pytest_mock")  # 用例依赖 mocker fixture
         from backend.services.ai_adapters.openai_adapter import OpenAIAdapter
         return OpenAIAdapter(api_key="test_api_key", model="gpt-3.5-turbo")
     
@@ -259,18 +261,19 @@ class TestOpenAIAdapter:
 # ==================== 智谱 AI 适配器测试 ====================
 
 class TestZhipuAdapter:
-    """测试智谱 AI 适配器"""
-    
+    """测试智谱 AI 适配器（zhipuai 为可选依赖，缺包时整组跳过）"""
+
     @pytest.fixture
     def zhipu_adapter(self):
         """创建智谱 AI 适配器实例"""
+        pytest.importorskip("zhipuai")
         from backend.services.ai_adapters.zhipu_adapter import ZhipuAdapter
         return ZhipuAdapter(api_key="test_api_key", model="glm-4")
-    
+
     def test_get_model_info(self, zhipu_adapter):
         """测试智谱 AI 模型信息"""
         info = zhipu_adapter.get_model_info()
-        
+
         assert info["provider"] == "zhipu"
         assert "glm" in info["model"]
 
@@ -334,16 +337,17 @@ class TestAdapterFactory:
             )
     
     def test_create_zhipu_adapter(self):
-        """测试创建智谱 AI 适配器"""
+        """测试创建智谱 AI 适配器（zhipuai 为可选依赖，缺包时跳过）"""
+        pytest.importorskip("zhipuai")
         from backend.services.ai_adapters.adapter_factory import AdapterFactory
         from backend.services.ai_adapters.zhipu_adapter import ZhipuAdapter
-        
+
         adapter = AdapterFactory.create(
             provider_key="zhipu",
             api_key="test_key",
             model_id="glm-4"
         )
-        
+
         assert isinstance(adapter, ZhipuAdapter)
     
     def test_create_deepseek_adapter(self):

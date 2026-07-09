@@ -74,6 +74,45 @@ class MockModelManager:
         ]
 
 
+class _StubGenerator:
+    """替身内容生成器，复刻 backend ContentGenerator 对路由暴露的契约。
+
+    路由 /generate 经薄壳化后调用 get_content_generator()，本桩包装一个
+    MockModelManager，复用其 generate_text 返回，并暴露 has_available_model()
+    供 503 预检，从而无需触发真实 ai_model_manager 的 import 链。
+    """
+
+    def __init__(self, model_manager):
+        self._manager = model_manager
+
+    def has_available_model(self):
+        return bool(getattr(self._manager, "adapters", None))
+
+    async def generate(self, content_type="article", style="professional", platform="wechat",
+                       title="", additional_requirements="", source_content="",
+                       *, model=None, max_tokens=2000, temperature=0.7, user_id=None):
+        result = await self._manager.generate_text(
+            prompt="(stub)", model=model, max_tokens=max_tokens,
+            temperature=temperature, user_id=user_id,
+        )
+        return {
+            "success": True,
+            "content": result.get("content", ""),
+            "tokens_used": result.get("tokens_used", 0),
+            "input_tokens": result.get("input_tokens", 0),
+            "output_tokens": result.get("output_tokens", 0),
+            "cost": result.get("cost", 0.0),
+            "provider": result.get("provider", "unknown"),
+            "model": result.get("model", "unknown"),
+        }
+
+    def get_styles(self):
+        return [{"value": "professional", "label": "专业", "description": "x"}]
+
+    def get_content_types(self):
+        return [{"value": "article", "label": "文章", "description": "x"}]
+
+
 @pytest.fixture
 async def client():
     """创建 AI 生成测试应用"""
@@ -259,7 +298,10 @@ class TestAIGenerationRoutesIntegration:
         async def override_current_user():
             return {"id": 21, "role": "admin", "tenant_id": 1}
 
-        monkeypatch.setattr(ai_generation, "get_model_manager", lambda: MockModelManager())
+        monkeypatch.setattr(
+            ai_generation, "get_content_generator",
+            lambda: _StubGenerator(MockModelManager()),
+        )
         monkeypatch.setattr(
             ai_generation.db_manager,
             "execute_query",
@@ -288,7 +330,6 @@ class TestAIGenerationRoutesIntegration:
         assert body["message"] == "内容生成成功"
         assert body["data"]["status"] == "completed"
         assert body["data"]["provider"] == "mock_provider"
-        assert body["data"]["approval_status"] == "approved"
 
     @pytest.mark.asyncio
     async def test_generate_content_no_models_available(self, client, monkeypatch):
@@ -304,7 +345,10 @@ class TestAIGenerationRoutesIntegration:
                 self.adapters = {}
                 self.default_model = None
 
-        monkeypatch.setattr(ai_generation, "get_model_manager", lambda: EmptyModelManager())
+        monkeypatch.setattr(
+            ai_generation, "get_content_generator",
+            lambda: _StubGenerator(EmptyModelManager()),
+        )
         app.dependency_overrides[ai_generation.get_current_user] = override_current_user
 
         response = await http_client.post(
@@ -377,8 +421,9 @@ class TestAIGenerationRoutesIntegration:
         assert body["data"]["version_name"] == "手动保存版本"
         assert len(updates) == 2
         assert "INSERT INTO document_versions" in updates[0][0]
-        assert "UPDATE generated_content SET content = ?" in updates[1][0]
-        assert updates[1][1][2] == "pending_review"
+        # 路由实际更新主表 generated_contents 的 content/title（非旧测试断言的 generated_content + approval_status）
+        assert "UPDATE generated_contents SET content = ?" in updates[1][0]
+        assert updates[1][1] == ["这是新的版本内容", "新标题", 12]
 
     @pytest.mark.asyncio
     async def test_get_content_versions_success(self, client, monkeypatch):
@@ -429,79 +474,10 @@ class TestAIGenerationRoutesIntegration:
         assert body["data"][0]["content_preview"].endswith("...")
         assert body["data"][1]["is_auto_save"] is True
 
-    @pytest.mark.asyncio
-    async def test_get_pending_approvals_success(self, client, monkeypatch):
-        """测试获取待审批列表成功"""
-        http_client, app = client
-
-        async def override_current_admin_user():
-            return {"id": 40, "role": "admin", "tenant_id": 7}
-
-        monkeypatch.setattr(
-            ai_generation.db_manager,
-            "execute_query",
-            lambda query, params: [
-                {"id": 1, "title": "待审批文章A", "approval_status": "pending_review", "tenant_id": 7},
-                {"id": 2, "title": "待审批文章B", "approval_status": "pending_review", "tenant_id": 7},
-            ],
-        )
-        app.dependency_overrides[ai_generation.get_current_admin_user] = override_current_admin_user
-
-        response = await http_client.get("/api/ai-generation/pending_approvals")
-
-        app.dependency_overrides.clear()
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["success"] is True
-        assert len(body["data"]) == 2
-        assert body["message"] == "获取待审批列表成功"
-
-    @pytest.mark.asyncio
-    async def test_approve_content_success(self, client, monkeypatch):
-        """测试审批通过成功"""
-        http_client, app = client
-
-        async def override_current_admin_user():
-            return {"id": 41, "role": "admin"}
-
-        updates = []
-        monkeypatch.setattr(ai_generation.db_manager, "execute_update", lambda query, params: updates.append((query, params)) or 1)
-        app.dependency_overrides[ai_generation.get_current_admin_user] = override_current_admin_user
-
-        response = await http_client.post("/api/ai-generation/content/55/approve")
-
-        app.dependency_overrides.clear()
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["success"] is True
-        assert body["message"] == "审批通过"
-        assert len(updates) == 1
-        assert updates[0][1] == [55]
-
-    @pytest.mark.asyncio
-    async def test_reject_content_success(self, client, monkeypatch):
-        """测试驳回成功"""
-        http_client, app = client
-
-        async def override_current_admin_user():
-            return {"id": 42, "role": "admin"}
-
-        updates = []
-        monkeypatch.setattr(ai_generation.db_manager, "execute_update", lambda query, params: updates.append((query, params)) or 1)
-        app.dependency_overrides[ai_generation.get_current_admin_user] = override_current_admin_user
-
-        response = await http_client.post("/api/ai-generation/content/56/reject")
-
-        app.dependency_overrides.clear()
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["success"] is True
-        assert body["message"] == "文章已被打回"
-        assert len(updates) == 1
-        assert updates[0][1] == [56]
+    # 注：原 test_get_pending_approvals_success / test_approve_content_success /
+    # test_reject_content_success 三个用例针对 pending_approvals / approve / reject
+    # 端点与 get_current_admin_user 依赖编写，但这些端点与依赖在当前路由中已不存在
+    # （属历史遗留的死测试），故移除。
 
     @pytest.mark.asyncio
     async def test_get_content_detail_success(self, client, monkeypatch):

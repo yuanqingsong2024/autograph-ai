@@ -2,7 +2,11 @@
 智谱AI（GLM）适配器
 """
 import asyncio
+import logging
 from typing import List, Dict, Any, Optional
+
+logger = logging.getLogger(__name__)
+
 try:
     from zhipuai import ZhipuAI
     ZHIPU_AVAILABLE = True
@@ -21,8 +25,6 @@ from .base_adapter import (
 
 
 
-import logging
-logger = logging.getLogger(__name__)
 class ZhipuAdapter(AIModelAdapter):
     """智谱AI适配器"""
     
