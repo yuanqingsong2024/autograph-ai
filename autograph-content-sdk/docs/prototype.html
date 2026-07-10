@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SEO内容工作室 — 交互原型</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/element-plus@2.6.0/dist/index.css">
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/element-plus@2.6.0/dist/index.full.js"></script>
+  <script src="https://unpkg.com/@element-plus/icons-vue@2.3.1/dist/index.iife.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: "PingFang SC", "Microsoft YaHei", "Inter", sans-serif; }
+    body { background: #F5F7FA; }
+
+    /* Score animations */
+    @keyframes countUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .score-animate { animation: countUp 0.6s ease-out forwards; }
+
+    /* Stagger animation */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .stagger-item {
+      opacity: 0;
+      animation: fadeSlideIn 0.4s ease-out forwards;
+    }
+    .stagger-item:nth-child(1) { animation-delay: 0.05s; }
+    .stagger-item:nth-child(2) { animation-delay: 0.10s; }
+    .stagger-item:nth-child(3) { animation-delay: 0.15s; }
+    .stagger-item:nth-child(4) { animation-delay: 0.20s; }
+    .stagger-item:nth-child(5) { animation-delay: 0.25s; }
+    .stagger-item:nth-child(6) { animation-delay: 0.30s; }
+
+    /* Progress bar */
+    @keyframes progressGrow {
+      from { width: 0; }
+    }
+    .progress-animate { animation: progressGrow 0.8s ease-out forwards; }
+
+    /* Sidebar active */
+    .sidebar-item.active { background: #ECF5FF; color: #409EFF; border-right: 3px solid #409EFF; }
+    .sidebar-item:hover:not(.active) { background: #F5F7FA; }
+
+    /* Page transitions */
+    .page-enter-active, .page-leave-active { transition: opacity 0.25s, transform 0.25s; }
+    .page-enter-from { opacity: 0; transform: translateX(12px); }
+    .page-leave-to { opacity: 0; transform: translateX(-12px); }
+
+    /* Card hover */
+    .card-hover { transition: box-shadow 0.2s, transform 0.2s; }
+    .card-hover:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.1); transform: translateY(-2px); }
+
+    /* Button ripple */
+    .btn-primary { position: relative; overflow: hidden; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    /* Skeleton shimmer */
+    @keyframes shimmer {
+      0% { background-position: -468px 0; }
+      100% { background-position: 468px 0; }
+    }
+    .skeleton {
+      background: linear-gradient(to right, #f0f0f0 8%, #e0e0e0 18%, #f0f0f0 33%);
+      background-size: 800px 104px;
+      animation: shimmer 1.5s infinite linear;
+      border-radius: 4px;
+    }
+
+    /* Score grade colors */
+    .grade-a { background: #67C23A; }
+    .grade-b { background: #409EFF; }
+    .grade-c { background: #E6A23C; }
+    .grade-d { background: #F56C6C; }
+    .grade-f { background: #909399; }
+
+    /* Tab indicator */
+    .optimize-tabs .el-radio-button__inner {
+      border-radius: 0;
+      border-left: none;
+    }
+    .optimize-tabs .el-radio-button:first-child .el-radio-button__inner {
+      border-radius: 20px 0 0 20px;
+      border-left: 1px solid #dcdfe6;
+    }
+    .optimize-tabs .el-radio-button:last-child .el-radio-button__inner {
+      border-radius: 0 20px 20px 0;
+    }
+    .optimize-tabs .el-radio-button__original-radio:checked + .el-radio-button__inner {
+      background-color: #409EFF;
+      border-color: #409EFF;
+    }
+
+    /* Diff view */
+    .diff-added { background: #f0f9eb; border-left: 3px solid #67C23A; }
+    .diff-removed { background: #fef0f0; border-left: 3px solid #F56C6C; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+
+    /* Toast */
+    .el-message { top: 80px !important; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    const { createApp, ref, computed, onMounted, nextTick } = Vue;
+    const { ElMessage } = ElementPlus;
+
+    const App = {
+      setup() {
+        const currentPage = ref('dashboard');
+        const isLoading = ref(false);
+        const isOptimizing = ref(false);
+        const hasAnalyzed = ref(false);
+        const hasOptimized = ref(false);
+
+        // Form data
+        const articleTitle = ref('');
+        const keywords = ref('Python教程, 编程入门, Python学习');
+        const articleContent = ref('');
+        const optimizeType = ref('comprehensive');
+        const aiModel = ref('qwen-turbo');
+
+        // Analysis results
+        const analysisResult = ref(null);
+        const optimizationResult = ref(null);
+
+        // History
+        const historyList = ref([
+          { id: 1, title: 'SEO优化完整指南', beforeScore: 72, afterScore: 91, model: 'qwen-turbo', time: '刚刚', status: 'success' },
+          { id: 2, title: 'Python编程入门教程', beforeScore: 65, afterScore: 78, model: 'gpt-4', time: '10分钟前', status: 'success' },
+          { id: 3, title: '外贸独立站运营策略', beforeScore: 80, afterScore: 88, model: 'qwen-turbo', time: '昨天', status: 'success' },
+          { id: 4, title: '内容营销完全手册', beforeScore: 70, afterScore: 85, model: 'claude-3', time: '3天前', status: 'success' },
+        ]);
+
+        // Stats
+        const stats = ref({
+          todayAnalysis: 12,
+          todayOptimize: 5,
+          remainingQuota: 45,
+          avgScore: 82,
+        });
+
+        // Navigation
+        const navItems = [
+          { id: 'dashboard', label: '首页', icon: 'DataAnalysis' },
+          { id: 'analyze', label: '文章分析', icon: 'Document' },
+          { id: 'optimize', label: 'AI优化', icon: 'MagicStick' },
+          { id: 'history', label: '历史记录', icon: 'Clock' },
+          { id: 'settings', label: '设置', icon: 'Setting' },
+        ];
+
+        const navigate = (page) => {
+          currentPage.value = page;
+          hasAnalyzed.value = false;
+          hasOptimized.value = false;
+          analysisResult.value = null;
+          optimizationResult.value = null;
+        };
+
+        // Analyze
+        const runAnalysis = async () => {
+          if (!articleTitle.value || !articleContent.value) {
+            ElMessage.warning('请填写标题和内容');
+            return;
+          }
+          isLoading.value = true;
+          await new Promise(r => setTimeout(r, 1500));
+
+          const contentLen = articleContent.value.length;
+          const kwList = keywords.value.split(',').map(k => k.trim());
+          const kwCount = kwList.length;
+
+          analysisResult.value = {
+            overall: 78,
+            grade: 'B',
+            titleScore: 85,
+            keywordScore: 72,
+            structureScore: 68,
+            readabilityScore: 82,
+            suggestions: [
+              { type: 'keyword', priority: 'critical', message: '关键词 "Python教程" 密度过低（0.3%），建议提升至 1-3%', action: '调整关键词' },
+              { type: 'title', priority: 'high', message: '标题长度偏短（22字符），建议 30-60 字符', action: '优化标题' },
+              { type: 'structure', priority: 'high', message: '建议增加 2 个子标题（H2）以改善内容结构', action: '优化结构' },
+              { type: 'readability', priority: 'medium', message: '平均句长适中（18词），可读性良好', action: '' },
+              { type: 'content', priority: 'medium', message: '内容长度充足（500字），符合 SEO 要求', action: '' },
+            ]
+          };
+
+          hasAnalyzed.value = true;
+          isLoading.value = false;
+          ElMessage.success('分析完成！');
+        };
+
+        // Optimize
+        const runOptimize = async () => {
+          if (!articleContent.value) {
+            ElMessage.warning('请先输入内容');
+            return;
+          }
+          isOptimizing.value = true;
+          await new Promise(r => setTimeout(r, 2500));
+
+          optimizationResult.value = {
+            beforeScore: analysisResult.value?.overall || 78,
+            afterScore: 91,
+            improvement: 91 - (analysisResult.value?.overall || 78),
+            content: "# " + articleTitle.value + "\n\n**Python 编程入门完全指南（2026最新）**\n\nPython 是一种被广泛应用于 Web 开发、数据科学、人工智能等领域的**高级编程语言**。它语法简洁、易于学习，特别适合编程初学者入门。\n\n## 为什么选择 Python？\n\n1. **易于学习**：Python 的语法设计非常直观，代码可读性高。\n2. **应用广泛**：从网站开发到数据分析，从机器学习到自动化运维，Python 都能胜任。\n3. **生态丰富**：拥有庞大的第三方库生态，几乎所有领域都有成熟的解决方案。\n\n## Python 基础入门\n\n### 1. 安装 Python\n\n首先，访问 Python 官方网站（python.org）下载并安装最新版本的 Python。安装过程中请勾选\"Add Python to PATH\"选项。\n\n### 2. 第一个程序\n\n    print(\"Hello, World!\")\n\n这段代码会在控制台输出 \"Hello, World!\"，这是大多数程序员学习的第一个程序。\n\n## 总结\n\nPython 是一门值得学习的编程语言，无论你是想从事编程工作，还是只想自动化日常任务，Python 都能为你提供强大的支持。现在就开始你的 Python 学习之旅吧！",
+            improvements: [
+              '关键词密度从 0.3% 提升至 1.8%，符合 SEO 最佳实践',
+              '添加 2 个 H2 子标题，增强内容结构和可读性',
+              '增加代码示例，提升内容实用价值和用户停留时间',
+              '优化段落长度，平均句长控制在 18 词以内',
+            ]
+          };
+
+          hasOptimized.value = true;
+          isOptimizing.value = false;
+          ElMessage.success('AI 优化完成！');
+        };
+
+        // Go to optimize from analyze
+        const goToOptimize = () => {
+          currentPage.value = 'optimize';
+        };
+
+        const getGradeClass = (score) => {
+          if (score >= 90) return 'grade-a';
+          if (score >= 80) return 'grade-b';
+          if (score >= 70) return 'grade-c';
+          if (score >= 60) return 'grade-d';
+          return 'grade-f';
+        };
+
+        const getGradeLabel = (score) => {
+          if (score >= 90) return 'A';
+          if (score >= 80) return 'B';
+          if (score >= 70) return 'C';
+          if (score >= 60) return 'D';
+          return 'F';
+        };
+
+        const getPriorityIcon = (priority) => {
+          if (priority === 'critical') return '🔴';
+          if (priority === 'high') return '🟡';
+          if (priority === 'medium') return '🟢';
+          return '🔵';
+        };
+
+        const getPriorityColor = (priority) => {
+          if (priority === 'critical') return '#F56C6C';
+          if (priority === 'high') return '#E6A23C';
+          if (priority === 'medium') return '#67C23A';
+          return '#909399';
+        };
+
+        return {
+          currentPage, isLoading, isOptimizing, hasAnalyzed, hasOptimized,
+          articleTitle, keywords, articleContent, optimizeType, aiModel,
+          analysisResult, optimizationResult, historyList, stats,
+          navItems, navigate, runAnalysis, runOptimize, goToOptimize,
+          getGradeClass, getGradeLabel, getPriorityIcon, getPriorityColor,
+        };
+      },
+
+      template: `
+        <div class="min-h-screen flex">
+          <!-- Sidebar -->
+          <aside class="w-56 bg-white border-r border-gray-200 flex flex-col shrink-0">
+            <!-- Logo -->
+            <div class="h-14 flex items-center px-4 border-b border-gray-100">
+              <div class="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center mr-3">
+                <span class="text-white font-bold text-sm">S</span>
+              </div>
+              <span class="font-semibold text-gray-800 text-sm">SEO内容工作室</span>
+            </div>
+
+            <!-- Nav -->
+            <nav class="flex-1 py-4">
+              <div
+                v-for="item in navItems"
+                :key="item.id"
+                @click="navigate(item.id)"
+                :class="['sidebar-item', 'flex items-center px-4 py-2.5 cursor-pointer text-sm transition-colors', currentPage === item.id ? 'active' : 'text-gray-600']"
+              >
+                <el-icon class="mr-3"><component :is="item.icon" /></el-icon>
+                {{ item.label }}
+              </div>
+            </nav>
+
+            <!-- Quota -->
+            <div class="p-4 border-t border-gray-100">
+              <div class="text-xs text-gray-400 mb-1">本月剩余优化次数</div>
+              <div class="flex items-center">
+                <div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-blue-500 rounded-full" style="width: 75%"></div>
+                </div>
+                <span class="ml-2 text-xs text-gray-600 font-medium">{{ stats.remainingQuota }}</span>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main -->
+          <main class="flex-1 flex flex-col min-w-0">
+            <!-- Topbar -->
+            <header class="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-6 shrink-0">
+              <div class="text-sm text-gray-500">
+                <span v-if="currentPage === 'dashboard'">首页</span>
+                <span v-else-if="currentPage === 'analyze'">文章 SEO 分析</span>
+                <span v-else-if="currentPage === 'optimize'">AI 内容优化</span>
+                <span v-else-if="currentPage === 'history'">优化历史</span>
+                <span v-else-if="currentPage === 'settings'">系统设置</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <el-button text circle><el-icon><QuestionFilled /></el-icon></el-button>
+                <el-button text circle><el-icon><Setting /></el-icon></el-button>
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center">
+                  <span class="text-white text-xs font-medium">李</span>
+                </div>
+              </div>
+            </header>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-auto p-6">
+              <!-- ==================== DASHBOARD ==================== -->
+              <div v-if="currentPage === 'dashboard'">
+                <div class="mb-6">
+                  <h1 class="text-xl font-semibold text-gray-800">欢迎回来，李先生</h1>
+                  <p class="text-sm text-gray-400 mt-1">以下是你今天的 SEO 优化概览</p>
+                </div>
+
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-4 gap-4 mb-6">
+                  <div v-for="(card, i) in [
+                    { label: '今日分析', value: stats.todayAnalysis, unit: '次', color: 'blue' },
+                    { label: '今日优化', value: stats.todayOptimize, unit: '次', color: 'green' },
+                    { label: '剩余额度', value: stats.remainingQuota, unit: '次', color: 'orange' },
+                    { label: '平均评分', value: stats.avgScore, unit: '分', color: 'purple' }
+                  ]" :key="i" class="stagger-item bg-white rounded-xl p-4 card-hover border border-gray-100">
+                    <div class="text-xs text-gray-400 mb-2">{{ card.label }}</div>
+                    <div class="flex items-end gap-1">
+                      <span class="text-2xl font-bold" :class="{
+                        'text-blue-600': card.color === 'blue',
+                        'text-green-600': card.color === 'green',
+                        'text-orange-500': card.color === 'orange',
+                        'text-purple-600': card.color === 'purple'
+                      }">{{ card.value }}</span>
+                      <span class="text-xs text-gray-400 mb-1">{{ card.unit }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="bg-white rounded-xl p-5 border border-gray-100 mb-6">
+                  <h3 class="text-sm font-medium text-gray-700 mb-4">快捷操作</h3>
+                  <div class="flex gap-3">
+                    <el-button type="primary" size="large" @click="navigate('analyze')" class="btn-primary">
+                      <el-icon class="mr-1"><Document /></el-icon>
+                      新建分析
+                    </el-button>
+                    <el-button type="default" size="large" @click="navigate('optimize')">
+                      <el-icon class="mr-1"><MagicStick /></el-icon>
+                      AI 优化
+                    </el-button>
+                  </div>
+                </div>
+
+                <!-- Recent History -->
+                <div class="bg-white rounded-xl p-5 border border-gray-100">
+                  <h3 class="text-sm font-medium text-gray-700 mb-4">最近操作</h3>
+                  <div class="space-y-3">
+                    <div v-for="item in historyList.slice(0, 3)" :key="item.id"
+                         class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
+                      <div class="flex items-center">
+                        <div class="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center mr-3">
+                          <el-icon class="text-blue-500"><Document /></el-icon>
+                        </div>
+                        <div>
+                          <div class="text-sm font-medium text-gray-700">{{ item.title }}</div>
+                          <div class="text-xs text-gray-400">{{ item.time }}</div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <div class="text-xs">
+                          <span class="text-gray-400">{{ item.beforeScore }}</span>
+                          <span class="text-gray-300 mx-0.5">→</span>
+                          <span class="text-green-600 font-medium">{{ item.afterScore }}</span>
+                        </div>
+                        <el-button size="small" text @click="navigate('optimize')">重新优化</el-button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ==================== ANALYZE ==================== -->
+              <div v-else-if="currentPage === 'analyze'">
+                <div class="grid grid-cols-2 gap-6">
+                  <!-- Input Panel -->
+                  <div class="bg-white rounded-xl p-6 border border-gray-100">
+                    <h3 class="text-sm font-medium text-gray-700 mb-4 flex items-center">
+                      <el-icon class="mr-1 text-blue-500"><EditPen /></el-icon>
+                      文章信息
+                    </h3>
+
+                    <div class="space-y-4">
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-1.5">文章标题</label>
+                        <el-input v-model="articleTitle" placeholder="例如：Python 编程入门完全指南（2026最新）" size="large" />
+                      </div>
+
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-1.5">SEO 关键词（用逗号分隔）</label>
+                        <el-input v-model="keywords" placeholder="例如：Python教程, 编程入门" size="large" />
+                      </div>
+
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-1.5 flex justify-between">
+                          <span>文章内容</span>
+                          <span class="text-gray-400">{{ articleContent.length }} 字</span>
+                        </label>
+                        <el-input
+                          v-model="articleContent"
+                          type="textarea"
+                          :rows="10"
+                          placeholder="粘贴或输入文章内容..."
+                          resize="none"
+                        />
+                      </div>
+
+                      <el-button type="primary" size="large" class="w-full btn-primary" @click="runAnalysis" :loading="isLoading">
+                        <el-icon class="mr-1"><Search /></el-icon>
+                        {{ isLoading ? '分析中...' : '开始 SEO 分析' }}
+                      </el-button>
+                    </div>
+                  </div>
+
+                  <!-- Result Panel -->
+                  <div class="space-y-4">
+                    <!-- Skeleton -->
+                    <div v-if="isLoading" class="bg-white rounded-xl p-6 border border-gray-100">
+                      <div class="space-y-4">
+                        <div class="skeleton h-20 w-full"></div>
+                        <div class="skeleton h-40 w-full"></div>
+                        <div class="skeleton h-32 w-full"></div>
+                      </div>
+                    </div>
+
+                    <!-- Analysis Result -->
+                    <div v-else-if="hasAnalyzed && analysisResult" class="bg-white rounded-xl p-6 border border-gray-100">
+                      <h3 class="text-sm font-medium text-gray-700 mb-4 flex items-center">
+                        <el-icon class="mr-1 text-green-500"><SuccessFilled /></el-icon>
+                        SEO 分析结果
+                      </h3>
+
+                      <!-- Score Cards -->
+                      <div class="grid grid-cols-4 gap-3 mb-5">
+                        <div v-for="(item, i) in [
+                          { label: '综合评分', value: analysisResult.overall, isMain: true },
+                          { label: '标题优化', value: analysisResult.titleScore },
+                          { label: '关键词密度', value: analysisResult.keywordScore },
+                          { label: '内容结构', value: analysisResult.structureScore },
+                        ]" :key="i" class="stagger-item text-center p-3 rounded-lg border"
+                             :class="item.isMain ? 'border-blue-200 bg-blue-50' : 'border-gray-100'">
+                          <div class="text-xs text-gray-400 mb-1">{{ item.label }}</div>
+                          <div class="text-xl font-bold score-animate" :class="item.isMain ? 'text-blue-600' : 'text-gray-700'">
+                            {{ item.value }}
+                          </div>
+                          <div v-if="item.isMain" class="text-xs mt-0.5" :class="'grade-' + getGradeLabel(item.value).toLowerCase() + ' inline-block px-2 py-0.5 rounded text-white'">
+                            {{ getGradeLabel(item.value) }} 级
+                          </div>
+                          <div v-else class="w-full h-1 bg-gray-100 rounded-full mt-2 overflow-hidden">
+                            <div class="h-full rounded-full progress-animate" :class="getGradeClass(item.value)" :style="'width:' + item.value + '%'"></div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Suggestions -->
+                      <div class="border-t border-gray-100 pt-4">
+                        <h4 class="text-xs font-medium text-gray-500 mb-3">优化建议</h4>
+                        <div class="space-y-2">
+                          <div v-for="(s, i) in analysisResult.suggestions" :key="i"
+                               class="stagger-item flex items-start p-3 rounded-lg text-sm"
+                               :style="'background:' + getPriorityColor(s.priority) + '11'">
+                            <span class="mr-2 shrink-0">{{ getPriorityIcon(s.priority) }}</span>
+                            <div>
+                              <div class="text-gray-700">{{ s.message }}</div>
+                              <div v-if="s.action" class="text-xs text-gray-400 mt-0.5">{{ s.action }}</div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Actions -->
+                      <div class="border-t border-gray-100 pt-4 mt-4 flex gap-3">
+                        <el-button type="primary" @click="goToOptimize">
+                          <el-icon class="mr-1"><MagicStick /></el-icon>
+                          AI 一键优化
+                        </el-button>
+                        <el-button>
+                          <el-icon class="mr-1"><CopyDocument /></el-icon>
+                          复制报告
+                        </el-button>
+                      </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div v-else class="bg-white rounded-xl p-12 border border-gray-100 text-center">
+                      <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <el-icon class="text-2xl text-gray-300"><DataAnalysis /></el-icon>
+                      </div>
+                      <h4 class="text-sm font-medium text-gray-500 mb-1">暂无分析结果</h4>
+                      <p class="text-xs text-gray-400">输入文章信息，点击"开始 SEO 分析"</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ==================== OPTIMIZE ==================== -->
+              <div v-else-if="currentPage === 'optimize'">
+                <div class="grid grid-cols-2 gap-6">
+                  <!-- Input Panel -->
+                  <div class="bg-white rounded-xl p-6 border border-gray-100">
+                    <h3 class="text-sm font-medium text-gray-700 mb-4 flex items-center">
+                      <el-icon class="mr-1 text-blue-500"><EditPen /></el-icon>
+                      内容输入
+                    </h3>
+
+                    <div class="space-y-4">
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-1.5">文章内容</label>
+                        <el-input v-model="articleContent" type="textarea" :rows="8" placeholder="输入或粘贴需要优化的内容..." resize="none" />
+                      </div>
+
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-2">优化类型</label>
+                        <el-radio-group v-model="optimizeType" size="large" class="optimize-tabs">
+                          <el-radio-button value="seo">SEO 优化</el-radio-button>
+                          <el-radio-button value="readability">可读性优化</el-radio-button>
+                          <el-radio-button value="comprehensive">综合优化</el-radio-button>
+                        </el-radio-group>
+                      </div>
+
+                      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div>
+                          <div class="text-xs text-gray-400">AI 模型</div>
+                          <div class="text-sm font-medium text-gray-700">通义千问 Turbo</div>
+                        </div>
+                        <div class="text-right">
+                          <div class="text-xs text-gray-400">预计消耗</div>
+                          <div class="text-xs text-green-600">~500 tokens (约 ¥0.001)</div>
+                        </div>
+                      </div>
+
+                      <el-button type="primary" size="large" class="w-full btn-primary" @click="runOptimize" :loading="isOptimizing">
+                        <el-icon class="mr-1"><MagicStick /></el-icon>
+                        {{ isOptimizing ? 'AI 优化中...' : '开始 AI 优化' }}
+                      </el-button>
+                    </div>
+                  </div>
+
+                  <!-- Result Panel -->
+                  <div class="space-y-4">
+                    <!-- Optimizing Skeleton -->
+                    <div v-if="isOptimizing" class="bg-white rounded-xl p-6 border border-gray-100">
+                      <div class="text-center py-8">
+                        <el-icon class="text-4xl text-blue-400 animate-spin mb-4"><Loading /></el-icon>
+                        <h4 class="text-sm font-medium text-gray-600 mb-1">AI 正在优化中...</h4>
+                        <p class="text-xs text-gray-400">预计 5-10 秒，请稍候</p>
+                      </div>
+                    </div>
+
+                    <!-- Optimization Result -->
+                    <div v-else-if="hasOptimized && optimizationResult" class="space-y-4">
+                      <!-- Score Comparison -->
+                      <div class="bg-white rounded-xl p-5 border border-gray-100">
+                        <h3 class="text-sm font-medium text-gray-700 mb-4">优化效果对比</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                          <div class="text-center p-4 rounded-lg border border-gray-100 bg-gray-50">
+                            <div class="text-xs text-gray-400 mb-2">优化前</div>
+                            <div class="text-3xl font-bold text-gray-400">{{ optimizationResult.beforeScore }}</div>
+                            <div class="text-xs text-gray-400 mt-1">{{ getGradeLabel(optimizationResult.beforeScore) }} 级</div>
+                          </div>
+                          <div class="text-center p-4 rounded-lg border border-blue-200 bg-blue-50">
+                            <div class="text-xs text-gray-400 mb-2">优化后</div>
+                            <div class="text-3xl font-bold text-blue-600 score-animate">{{ optimizationResult.afterScore }}</div>
+                            <div class="text-xs text-green-600 mt-1 flex items-center justify-center gap-1">
+                              ↑{{ optimizationResult.improvement }} 分
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Optimized Content -->
+                      <div class="bg-white rounded-xl p-5 border border-gray-100">
+                        <h3 class="text-sm font-medium text-gray-700 mb-3">优化后内容</h3>
+                        <div class="bg-gray-50 rounded-lg p-4 text-sm text-gray-700 whitespace-pre-wrap max-h-80 overflow-y-auto">
+                          {{ optimizationResult.content }}
+                        </div>
+                      </div>
+
+                      <!-- Improvements -->
+                      <div class="bg-white rounded-xl p-5 border border-gray-100">
+                        <h3 class="text-sm font-medium text-gray-700 mb-3">改进说明</h3>
+                        <div class="space-y-2">
+                          <div v-for="(imp, i) in optimizationResult.improvements" :key="i"
+                               class="flex items-center text-sm text-gray-600">
+                            <el-icon class="text-green-500 mr-2"><SuccessFilled /></el-icon>
+                            {{ imp }}
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Actions -->
+                      <div class="flex gap-3">
+                        <el-button type="primary">
+                          <el-icon class="mr-1"><FolderOpened /></el-icon>
+                          保存到历史
+                        </el-button>
+                        <el-button>
+                          <el-icon class="mr-1"><CopyDocument /></el-icon>
+                          复制内容
+                        </el-button>
+                        <el-button @click="runOptimize">
+                          <el-icon class="mr-1"><RefreshRight /></el-icon>
+                          重新优化
+                        </el-button>
+                      </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div v-else class="bg-white rounded-xl p-12 border border-gray-100 text-center">
+                      <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <el-icon class="text-2xl text-gray-300"><MagicStick /></el-icon>
+                      </div>
+                      <h4 class="text-sm font-medium text-gray-500 mb-1">暂无优化结果</h4>
+                      <p class="text-xs text-gray-400">输入内容，选择优化类型，点击"开始 AI 优化"</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ==================== HISTORY ==================== -->
+              <div v-else-if="currentPage === 'history'">
+                <div class="bg-white rounded-xl border border-gray-100">
+                  <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+                    <h3 class="text-sm font-medium text-gray-700">优化历史</h3>
+                    <div class="flex gap-2">
+                      <el-select placeholder="筛选" size="small" style="width: 120px">
+                        <el-option label="全部" value="" />
+                        <el-option label="今天" value="today" />
+                        <el-option label="本周" value="week" />
+                        <el-option label="本月" value="month" />
+                      </el-select>
+                      <el-button size="small">
+                        <el-icon class="mr-1"><Download /></el-icon>
+                        导出 Excel
+                      </el-button>
+                    </div>
+                  </div>
+                  <el-table :data="historyList" stripe style="width: 100%">
+                    <el-table-column prop="title" label="标题" min-width="200" />
+                    <el-table-column label="评分变化" width="180">
+                      <template #default="{ row }">
+                        <span class="text-gray-400">{{ row.beforeScore }}</span>
+                        <span class="text-gray-300 mx-1">→</span>
+                        <span class="text-green-600 font-medium">{{ row.afterScore }}</span>
+                        <span class="text-green-500 text-xs ml-1">+{{ row.afterScore - row.beforeScore }}</span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="model" label="模型" width="120">
+                      <template #default="{ row }">
+                        <el-tag size="small" type="info">{{ row.model }}</el-tag>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="time" label="时间" width="100" />
+                    <el-table-column label="操作" width="140">
+                      <template #default>
+                        <el-button size="small" text type="primary">查看</el-button>
+                        <el-button size="small" text>重新优化</el-button>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                </div>
+              </div>
+
+              <!-- ==================== SETTINGS ==================== -->
+              <div v-else-if="currentPage === 'settings'">
+                <div class="max-w-2xl space-y-6">
+                  <!-- API Config -->
+                  <div class="bg-white rounded-xl p-6 border border-gray-100">
+                    <h3 class="text-sm font-medium text-gray-700 mb-4">AI API 配置</h3>
+                    <div class="space-y-4">
+                      <div class="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                        <div>
+                          <div class="text-xs text-gray-400">当前套餐</div>
+                          <div class="text-sm font-medium text-gray-700">个人版</div>
+                        </div>
+                        <div class="text-right">
+                          <div class="text-xs text-gray-400">剩余次数</div>
+                          <div class="text-sm font-medium text-blue-600">{{ stats.remainingQuota }} 次优化</div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-1.5">通义千问 API Key</label>
+                        <el-input placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" size="large">
+                          <template #suffix>
+                            <el-button text type="success" size="small">已连接 ✓</el-button>
+                          </template>
+                        </el-input>
+                      </div>
+
+                      <div>
+                        <label class="block text-xs text-gray-500 mb-1.5">备用 API（OpenAI）</label>
+                        <el-input placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" size="large" />
+                      </div>
+
+                      <el-button type="primary">保存配置</el-button>
+                    </div>
+                  </div>
+
+                  <!-- Plans -->
+                  <div class="bg-white rounded-xl p-6 border border-gray-100">
+                    <h3 class="text-sm font-medium text-gray-700 mb-4">套餐选择</h3>
+                    <div class="grid grid-cols-3 gap-4">
+                      <div v-for="(plan, i) in [
+                        { name: '免费版', price: '¥0', features: ['5次分析/天', '1次优化/天', '基础分析'], current: false },
+                        { name: '个人版', price: '¥99/月', features: ['50次分析/天', '30次优化/月', 'AI优化', '历史记录'], current: true },
+                        { name: '团队版', price: '¥299/月', features: ['不限量分析', '不限量优化', 'API接入', '优先支持'], current: false },
+                      ]" :key="i" class="rounded-xl p-4 border-2 cursor-pointer transition-all"
+                           :class="plan.current ? 'border-blue-500 bg-blue-50' : 'border-gray-100 hover:border-gray-200'">
+                        <div class="text-sm font-medium text-gray-700 mb-1">{{ plan.name }}</div>
+                        <div class="text-xl font-bold mb-3" :class="plan.current ? 'text-blue-600' : 'text-gray-800'">{{ plan.price }}</div>
+                        <div class="space-y-1">
+                          <div v-for="f in plan.features" :key="f" class="text-xs text-gray-500 flex items-center">
+                            <el-icon class="text-green-500 mr-1 text-xs"><Check /></el-icon>
+                            {{ f }}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      `
+    };
+
+    const app = createApp(App);
+    for (const [name, component] of Object.entries(ElementPlusIconsVue)) {
+      app.component(name, component);
+    }
+    app.use(ElementPlus);
+    app.mount('#app');
+  </script>
+</body>
+</html>
