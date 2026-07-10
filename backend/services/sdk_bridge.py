@@ -53,3 +53,43 @@ class ModelManagerAIAdapter:
             temperature=temperature,
             **kwargs,
         )
+
+    async def chat(
+        self,
+        messages,
+        max_tokens: int = 2000,
+        temperature: float = 0.7,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        """多轮对话（ChatCapable 协议）"""
+        manager = self._model_manager
+        if manager is None:
+            from services.ai_model_manager import get_model_manager
+            manager = get_model_manager()
+        return await manager.chat(
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **kwargs,
+        )
+
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        quality: str = "standard",
+        n: int = 1,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        """图片生成（ImageCapable 协议）"""
+        manager = self._model_manager
+        if manager is None:
+            from services.ai_model_manager import get_model_manager
+            manager = get_model_manager()
+        return await manager.generate_image(
+            prompt=prompt,
+            size=size,
+            quality=quality,
+            n=n,
+            **kwargs,
+        )

@@ -211,8 +211,8 @@ async def generate_content(
 async def process_generate_image_task(task_id: str, prompt: str, size: str, quality: str, n: int, model_name: str, user_id: int):
     """后台执行图片生成任务"""
     try:
-        model_manager = get_model_manager()
-        result = await model_manager.generate_image(
+        generator = get_content_generator()
+        result = await generator.generate_image(
             prompt=prompt,
             size=size,
             quality=quality,
@@ -220,13 +220,13 @@ async def process_generate_image_task(task_id: str, prompt: str, size: str, qual
             model=model_name,
             user_id=user_id
         )
-        
+
         _ai_tasks_store[task_id] = {
             "status": "completed",
             "result": {
                 "images": result.get("data", []),
                 "provider": result.get("provider", "unknown"),
-                "model": result.get("model", model_name or model_manager.default_model or "unknown")
+                "model": result.get("model", model_name or generator.default_model or "unknown")
             }
         }
     except Exception as e:
@@ -258,8 +258,8 @@ async def generate_image_async_endpoint(
         n = request.get("n", 1)
         model_name = request.get("model", None)
         
-        model_manager = get_model_manager()
-        if not model_manager.adapters:
+        generator = get_content_generator()
+        if not generator.has_available_model():
             raise HTTPException(
                 status_code=503,
                 detail="暂无可用的AI模型，请先在设置中配置AI模型API密钥"
@@ -326,15 +326,15 @@ async def generate_image_endpoint(
         n = request.get("n", 1)
         model_name = request.get("model", None)
         
-        model_manager = get_model_manager()
-        if not model_manager.adapters:
+        generator = get_content_generator()
+        if not generator.has_available_model():
             raise HTTPException(
                 status_code=503,
                 detail="暂无可用的AI模型，请先在设置中配置AI模型API密钥"
             )
             
         try:
-            result = await model_manager.generate_image(
+            result = await generator.generate_image(
                 prompt=prompt,
                 size=size,
                 quality=quality,
@@ -356,7 +356,7 @@ async def generate_image_endpoint(
             data={
                 "images": result.get("data", []),
                 "provider": result.get("provider", "unknown"),
-                "model": result.get("model", model_name or model_manager.default_model or "unknown")
+                "model": result.get("model", model_name or generator.default_model or "unknown")
             }
         )
         
@@ -664,47 +664,37 @@ async def optimize_image_prompt(
             raise HTTPException(status_code=400, detail="原始提示词不能为空")
             
         model_name = request.get("model", None)
-        model_manager = get_model_manager()
+        generator = get_content_generator()
         
-        if not model_manager.adapters:
+        if not generator.has_available_model():
             raise HTTPException(
                 status_code=503,
                 detail="暂无可用的AI模型，请先配置API密钥"
             )
             
-        # 针对系统生图特化的系统提示词
-        sys_prompt = (
-            "你是一个专业的Midjourney/Stable Diffusion等AI绘画提示词（Prompt）优化专家。"
-            "请将用户输入的简短意图或中文描述，扩写为一段高质量、细节丰富、结构合理的英文绘画提示词（Prompt）。"
-            "要求：\n"
-            "1. 包含主体描述、环境背景、光影细节、镜头视角、艺术风格（例如：8k resolution, highly detailed, masterpieces, cinematic lighting, conceptual art 等）。\n"
-            "2. **直接且仅** 输出扩写后的英文提示词，不要输出任何额外的解释和问候语。"
-        )
-        
-        messages = [
-            {"role": "system", "content": sys_prompt},
-            {"role": "user", "content": f"需要优化的提示词目标：\n{original_prompt}"}
-        ]
-        
         try:
-            result = await model_manager.chat(
-                messages=messages,
+            result = await generator.optimize_image_prompt(
+                original_prompt,
                 model=model_name,
-                max_tokens=800,
-                temperature=0.7,
                 user_id=current_user["id"]
             )
-            optimized_prompt = result.get("content", "").strip()
+            if not result["success"]:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"优化失败: {result.get('error', 'unknown error')}"
+                )
             
             return BaseResponse(
                 message="提示词优化成功",
                 data={
                     "original_prompt": original_prompt,
-                    "optimized_prompt": optimized_prompt,
+                    "optimized_prompt": result["optimized_prompt"],
                     "provider": result.get("provider", "unknown"),
                     "model": result.get("model", "unknown")
                 }
             )
+        except HTTPException:
+            raise
         except Exception as ai_err:
             logger.error(f"优化提示词调用失败: {ai_err}")
             raise HTTPException(

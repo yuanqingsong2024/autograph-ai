@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from autograph_content_sdk.protocols import AIAdapter
+from autograph_content_sdk.protocols import AIAdapter, ChatCapable, ImageCapable
 
 __all__ = ["ContentGenerator"]
 
@@ -216,3 +216,109 @@ class ContentGenerator:
                 "success": False,
                 "error": str(e),
             }
+
+    # ------------------------------------------------------------------
+    # 生图提示词优化（单一来源：从 backend routers/ai_generation.py 迁入）
+    # ------------------------------------------------------------------
+
+    _IMAGE_PROMPT_OPTIMIZER_SYS: str = (
+        "你是一个专业的Midjourney/Stable Diffusion等AI绘画提示词（Prompt）优化专家。"
+        "请将用户输入的简短意图或中文描述，扩写为一段高质量、细节丰富、结构合理的英文绘画提示词（Prompt）。"
+        "要求：\n"
+        "1. 包含主体描述、环境背景、光影细节、镜头视角、艺术风格（例如：8k resolution, highly detailed, masterpieces, cinematic lighting, conceptual art 等）。\n"
+        "2. **直接且仅** 输出扩写后的英文提示词，不要输出任何额外的解释和问候语。"
+    )
+
+    async def optimize_image_prompt(
+        self,
+        original_prompt: str,
+        *,
+        max_tokens: int = 800,
+        temperature: float = 0.7,
+        **adapter_kwargs: Any,
+    ) -> Dict[str, Any]:
+        """
+        一键优化生图提示词。
+
+        将用户输入的简短意图或中文描述，扩写为高质量的英文绘画提示词。
+
+        adapter_kwargs 透传给 AIAdapter.chat（如后端的 model=、user_id=）。
+
+        Returns:
+            {
+                "success": True,
+                "optimized_prompt": "cinematic lighting, ultra detailed, ...",
+                "provider": "...",
+                "model": "..."
+            }
+            失败时返回 {"success": False, "error": "..."}.
+        """
+        if not isinstance(self.ai_adapter, ChatCapable):
+            return {
+                "success": False,
+                "error": (
+                    f"AI 适配器 {type(self.ai_adapter).__name__} 不支持 chat 方法"
+                    "（需实现 autograph_content_sdk.protocols.ChatCapable）"
+                ),
+            }
+
+        messages = [
+            {"role": "system", "content": self._IMAGE_PROMPT_OPTIMIZER_SYS},
+            {"role": "user", "content": f"需要优化的提示词目标：\n{original_prompt}"},
+        ]
+
+        try:
+            result = await self.ai_adapter.chat(
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                **adapter_kwargs,
+            )
+            return {
+                "success": True,
+                "optimized_prompt": result.get("content", "").strip(),
+                "provider": result.get("provider", "unknown"),
+                "model": result.get("model", "unknown"),
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+            }
+
+    # ------------------------------------------------------------------
+    # 图片生成（纯透传，不归一化返回结构——三家 adapter 返回字段不一致，
+    # 归一化会破坏前端契约。各 adapter 原始返回什么，SDK 透传什么。）
+    # ------------------------------------------------------------------
+
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        quality: str = "standard",
+        n: int = 1,
+        **adapter_kwargs: Any,
+    ) -> Dict[str, Any]:
+        """
+        生成图片。
+
+        adapter_kwargs 透传给 AIAdapter.generate_image（如后端的 model=、user_id=）。
+
+        Returns:
+            adapter 原始返回 Dict（至少含 data/provider/model）。
+            后端 ModelManagerAIAdapter 透传 AIModelManager.generate_image 的结果，
+            即 {"data": [{"url": ..., ...}], "model": "...", "provider": "..."}。
+        """
+        if not isinstance(self.ai_adapter, ImageCapable):
+            raise TypeError(
+                f"AI 适配器 {type(self.ai_adapter).__name__} 不支持 generate_image 方法"
+                "（需实现 autograph_content_sdk.protocols.ImageCapable）"
+            )
+
+        return await self.ai_adapter.generate_image(
+            prompt=prompt,
+            size=size,
+            quality=quality,
+            n=n,
+            **adapter_kwargs,
+        )

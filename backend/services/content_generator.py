@@ -28,6 +28,16 @@ class ContentGenerator:
 
         return bool(get_model_manager().adapters)
 
+    @property
+    def default_model(self) -> Optional[str]:
+        """获取默认模型名称（用于图片生成响应的 model 字段兜底）。
+
+        惰性 import，同上。
+        """
+        from services.ai_model_manager import get_model_manager
+
+        return get_model_manager().default_model
+
     async def generate(
         self,
         content_type: str = "article",
@@ -52,6 +62,40 @@ class ContentGenerator:
             source_content=source_content,
             max_tokens=max_tokens,
             temperature=temperature,
+            model=model,
+            user_id=user_id,
+        )
+
+    async def optimize_image_prompt(
+        self,
+        original_prompt: str,
+        *,
+        model: Optional[str] = None,
+        user_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """一键优化生图提示词"""
+        return await self._sdk.optimize_image_prompt(
+            original_prompt,
+            model=model,
+            user_id=user_id,
+        )
+
+    async def generate_image(
+        self,
+        prompt: str,
+        size: str = "1024x1024",
+        quality: str = "standard",
+        n: int = 1,
+        *,
+        model: Optional[str] = None,
+        user_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """生成图片"""
+        return await self._sdk.generate_image(
+            prompt=prompt,
+            size=size,
+            quality=quality,
+            n=n,
             model=model,
             user_id=user_id,
         )

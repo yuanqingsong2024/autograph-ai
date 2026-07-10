@@ -24,7 +24,10 @@ def _stub_manager_module(monkeypatch, adapters):
     """用 sys.modules 桩替换 services.ai_model_manager，
     让 has_available_model 的惰性 import 取到桩，绕开真实 zhipu/dashscope 依赖。"""
     mod = types.ModuleType("services.ai_model_manager")
-    mod.get_model_manager = lambda: types.SimpleNamespace(adapters=adapters)
+    mod.get_model_manager = lambda: types.SimpleNamespace(
+        adapters=adapters,
+        default_model="stub-default",
+    )
     monkeypatch.setitem(sys.modules, "services.ai_model_manager", mod)
 
 
@@ -38,6 +41,7 @@ class FakeManager:
 
     async def generate_text(self, prompt, model=None, max_tokens=2000, temperature=0.7, **kwargs):
         self.last_call = {
+            "method": "generate_text",
             "prompt": prompt,
             "model": model,
             "max_tokens": max_tokens,
@@ -50,6 +54,37 @@ class FakeManager:
             "input_tokens": 64,
             "output_tokens": 64,
             "cost": 0.12,
+            "provider": "fake_provider",
+            "model": model or self.default_model,
+        }
+
+    async def chat(self, messages, model=None, max_tokens=2000, temperature=0.7, **kwargs):
+        self.last_call = {
+            "method": "chat",
+            "messages": messages,
+            "model": model,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "kwargs": kwargs,
+        }
+        return {
+            "content": "  cinematic lighting, ultra detailed  ",
+            "provider": "fake_provider",
+            "model": model or self.default_model,
+        }
+
+    async def generate_image(self, prompt, size="1024x1024", quality="standard", n=1, model=None, **kwargs):
+        self.last_call = {
+            "method": "generate_image",
+            "prompt": prompt,
+            "size": size,
+            "quality": quality,
+            "n": n,
+            "model": model,
+            "kwargs": kwargs,
+        }
+        return {
+            "data": [{"url": f"https://example.com/{prompt[:8]}"}],
             "provider": "fake_provider",
             "model": model or self.default_model,
         }
@@ -138,3 +173,60 @@ class TestContentGeneratorShell:
         a = get_content_generator()
         b = get_content_generator()
         assert a is b
+
+    # ------------------------------------------------------------------
+    # optimize_image_prompt 委托
+    # ------------------------------------------------------------------
+    @pytest.mark.asyncio
+    async def test_optimize_image_prompt_delegates_to_sdk(self):
+        manager = FakeManager()
+        shell = self._shell(manager)
+
+        result = await shell.optimize_image_prompt(
+            original_prompt="a sunset",
+            model="qwen-turbo",
+            user_id=42,
+        )
+
+        assert manager.last_call["method"] == "chat"
+        assert manager.last_call["model"] == "qwen-turbo"
+        assert manager.last_call["kwargs"]["user_id"] == 42
+        # 路由只取 optimized_prompt 字段
+        assert "optimized_prompt" in result
+        assert result["optimized_prompt"] == "cinematic lighting, ultra detailed"
+        assert result["provider"] == "fake_provider"
+
+    # ------------------------------------------------------------------
+    # generate_image 委托
+    # ------------------------------------------------------------------
+    @pytest.mark.asyncio
+    async def test_generate_image_delegates_and_passes_through(self):
+        manager = FakeManager()
+        shell = self._shell(manager)
+
+        result = await shell.generate_image(
+            prompt="a cat",
+            size="512x512",
+            quality="hd",
+            n=2,
+            model="dall-e-3",
+            user_id=7,
+        )
+
+        assert manager.last_call["method"] == "generate_image"
+        assert manager.last_call["prompt"] == "a cat"
+        assert manager.last_call["size"] == "512x512"
+        assert manager.last_call["quality"] == "hd"
+        assert manager.last_call["n"] == 2
+        assert manager.last_call["model"] == "dall-e-3"
+        assert manager.last_call["kwargs"]["user_id"] == 7
+        # generate_image 纯透传，data 字段原样保留
+        assert result["data"] == [{"url": "https://example.com/a cat"}]
+        assert result["provider"] == "fake_provider"
+
+    def test_default_model_from_manager(self, monkeypatch):
+        """default_model 属性惰性取 manager.default_model（经 stub 验证路径正确）"""
+        _stub_manager_module(monkeypatch, adapters={"m": object()})
+        shell = ContentGenerator()
+        # stub SimpleNamespace.default_model = "stub-default"
+        assert shell.default_model == "stub-default"

@@ -88,6 +88,10 @@ class _StubGenerator:
     def has_available_model(self):
         return bool(getattr(self._manager, "adapters", None))
 
+    @property
+    def default_model(self):
+        return getattr(self._manager, "default_model", None)
+
     async def generate(self, content_type="article", style="professional", platform="wechat",
                        title="", additional_requirements="", source_content="",
                        *, model=None, max_tokens=2000, temperature=0.7, user_id=None):
@@ -105,6 +109,29 @@ class _StubGenerator:
             "provider": result.get("provider", "unknown"),
             "model": result.get("model", "unknown"),
         }
+
+    async def optimize_image_prompt(self, original_prompt, *, model=None, user_id=None):
+        result = await self._manager.chat(
+            messages=[
+                {"role": "system", "content": "..."},
+                {"role": "user", "content": f"需要优化的提示词目标：\n{original_prompt}"}
+            ],
+            model=model, max_tokens=800, temperature=0.7, user_id=user_id,
+        )
+        return {
+            "success": True,
+            "optimized_prompt": result.get("content", "").strip(),
+            "provider": result.get("provider", "unknown"),
+            "model": result.get("model", "unknown"),
+        }
+
+    async def generate_image(self, prompt, size="1024x1024", quality="standard", n=1,
+                            *, model=None, user_id=None):
+        result = await self._manager.generate_image(
+            prompt=prompt, size=size, quality=quality, n=n,
+            model=model, user_id=user_id,
+        )
+        return result  # 透传
 
     def get_styles(self):
         return [{"value": "professional", "label": "专业", "description": "x"}]
@@ -541,7 +568,8 @@ class TestAIGenerationRoutesIntegration:
         async def override_current_user():
             return {"id": 61}
 
-        monkeypatch.setattr(ai_generation, "get_model_manager", lambda: MockModelManager())
+        stub_gen = _StubGenerator(MockModelManager())
+        monkeypatch.setattr(ai_generation, "get_content_generator", lambda: stub_gen)
         app.dependency_overrides[ai_generation.get_current_user] = override_current_user
 
         response = await http_client.post(
@@ -577,17 +605,23 @@ class TestAIGenerationRoutesIntegration:
 
     @pytest.mark.asyncio
     async def test_optimize_prompt_model_failure(self, client, monkeypatch):
-        """测试优化提示词时模型调用失败"""
+        """测试优化提示词时模型调用失败（SDK 返回 success=False）"""
         http_client, app = client
 
         async def override_current_user():
             return {"id": 63}
 
-        class FailingChatModelManager(MockModelManager):
-            async def chat(self, messages, model=None, max_tokens=800, temperature=0.7, user_id=None):
-                raise RuntimeError("mock chat failed")
+        class FailingStubGenerator:
+            def has_available_model(self):
+                return True
 
-        monkeypatch.setattr(ai_generation, "get_model_manager", lambda: FailingChatModelManager())
+            async def optimize_image_prompt(self, original_prompt, *, model=None, user_id=None):
+                return {"success": False, "error": "mock chat failed"}
+
+        monkeypatch.setattr(
+            ai_generation, "get_content_generator",
+            lambda: FailingStubGenerator()
+        )
         app.dependency_overrides[ai_generation.get_current_user] = override_current_user
 
         response = await http_client.post(
@@ -599,3 +633,75 @@ class TestAIGenerationRoutesIntegration:
 
         assert response.status_code == 502
         assert "优化失败" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_generate_image_success(self, client, monkeypatch):
+        """测试图片生成成功"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 71}
+
+        class ImageStubGenerator:
+            def has_available_model(self):
+                return True
+
+            @property
+            def default_model(self):
+                return "mock-image-model"
+
+            async def generate_image(self, prompt, size, quality, n, *, model=None, user_id=None):
+                return {
+                    "data": [{"url": f"https://example.com/{prompt[:10]}"}],
+                    "provider": "mock_provider",
+                    "model": model or self.default_model,
+                }
+
+        monkeypatch.setattr(
+            ai_generation, "get_content_generator",
+            lambda: ImageStubGenerator()
+        )
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.post(
+            "/api/ai-generation/generate-image",
+            json={"prompt": "一只可爱的猫", "size": "512x512", "n": 1},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["data"]["provider"] == "mock_provider"
+        assert body["data"]["model"] == "mock-image-model"
+        assert len(body["data"]["images"]) == 1
+        assert "url" in body["data"]["images"][0]
+
+    @pytest.mark.asyncio
+    async def test_generate_image_no_models(self, client, monkeypatch):
+        """测试图片生成无可用模型返回 503"""
+        http_client, app = client
+
+        async def override_current_user():
+            return {"id": 72}
+
+        class NoModelStubGenerator:
+            def has_available_model(self):
+                return False
+
+        monkeypatch.setattr(
+            ai_generation, "get_content_generator",
+            lambda: NoModelStubGenerator()
+        )
+        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
+
+        response = await http_client.post(
+            "/api/ai-generation/generate-image",
+            json={"prompt": "一只可爱的猫"},
+        )
+
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 503
+        assert "暂无可用的AI模型" in response.json()["detail"]
