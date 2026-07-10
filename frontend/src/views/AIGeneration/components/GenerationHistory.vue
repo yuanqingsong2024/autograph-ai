@@ -143,8 +143,17 @@
         </el-row>
       </div>
 
+      <!-- 骨架屏加载态 -->
+      <SkeletonTable
+        v-if="loading && paginatedData.length === 0"
+        :rows="5"
+        :columns="7"
+        show-header
+        :column-widths="['20%', '30%', '10%', '10%', '8%', '8%', '14%']"
+      />
+
       <el-table
-        v-loading="loading"
+        v-if="!loading && paginatedData.length > 0"
         :data="paginatedData"
         stripe
         class="history-table"
@@ -300,6 +309,11 @@
 <script setup>
 /**
  * GenerationHistory - AI内容生成历史记录组件
+ * 
+ * 优化内容：
+ * - 使用骨架屏替代 loading
+ * - 添加表格行 Stagger 动画
+ * - 为按钮添加涟漪效果
  *
  * @component
  * @example
@@ -311,7 +325,7 @@
  *   @delete="handleDelete"
  * />
  */
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, nextTick, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   Clock,
@@ -323,6 +337,10 @@ import {
   ArrowRight,
 } from "@element-plus/icons-vue";
 import { formatDate } from "@/utils";
+// 导入优化组件和 Hooks
+import SkeletonTable from '@/components/SkeletonTable.vue';
+import { applyStaggerAnimation } from '@/composables/useStaggerAnimation';
+import { useRipple } from '@/composables/useRipple';
 
 /**
  * 格式化完整日期时间 (YYYY-MM-DD HH:mm)
@@ -593,6 +611,59 @@ const getScoreType = (score) => {
   if (score >= 70) return "warning";
   return "danger";
 };
+
+// ==================== 交互动效优化 ====================
+
+// 使用涟漪效果
+const { addRipple } = useRipple();
+
+/**
+ * 应用 Stagger 动画到表格行
+ */
+const applyTableStaggerAnimation = () => {
+  nextTick(() => {
+    if (paginatedData.value.length > 0 && !props.compact) {
+      // 为表格行添加错峰动画
+      applyStaggerAnimation('.history-table .el-table__row', {
+        type: 'fade',
+        delay: 0.03,
+        maxItems: 15,
+      });
+    }
+  });
+};
+
+/**
+ * 为按钮添加涟漪效果
+ */
+const applyRippleEffects = () => {
+  nextTick(() => {
+    // 为所有按钮添加涟漪效果
+    const buttons = document.querySelectorAll('.modern-card-compact .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
+};
+
+// 组件挂载时应用优化
+onMounted(() => {
+  applyTableStaggerAnimation();
+  applyRippleEffects();
+});
+
+// 监听数据变化，重新应用动画
+watch(
+  () => paginatedData.value,
+  () => {
+    applyTableStaggerAnimation();
+  },
+  { deep: false }
+);
+
 </script>
 
 <style scoped>

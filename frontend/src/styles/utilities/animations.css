@@ -655,3 +655,261 @@
 .will-change-auto {
   will-change: auto;
 }
+
+/* ==================== 列表 Stagger 动画（新增）==================== */
+
+/* Stagger 淡入动画 */
+@keyframes staggerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Stagger 滑入动画（从左） */
+@keyframes staggerSlideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Stagger 滑入动画（从右） */
+@keyframes staggerSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Stagger 缩放淡入 */
+@keyframes staggerScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 应用 Stagger 动画的基础类 */
+.stagger-item {
+  animation: staggerFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.stagger-item-slide-left {
+  animation: staggerSlideInLeft 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.stagger-item-slide-right {
+  animation: staggerSlideInRight 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.stagger-item-scale {
+  animation: staggerScaleIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+/* 延迟递增类（支持最多 20 个项目的错峰动画） */
+.stagger-delay-1 { animation-delay: 0.05s; }
+.stagger-delay-2 { animation-delay: 0.10s; }
+.stagger-delay-3 { animation-delay: 0.15s; }
+.stagger-delay-4 { animation-delay: 0.20s; }
+.stagger-delay-5 { animation-delay: 0.25s; }
+.stagger-delay-6 { animation-delay: 0.30s; }
+.stagger-delay-7 { animation-delay: 0.35s; }
+.stagger-delay-8 { animation-delay: 0.40s; }
+.stagger-delay-9 { animation-delay: 0.45s; }
+.stagger-delay-10 { animation-delay: 0.50s; }
+.stagger-delay-11 { animation-delay: 0.55s; }
+.stagger-delay-12 { animation-delay: 0.60s; }
+.stagger-delay-13 { animation-delay: 0.65s; }
+.stagger-delay-14 { animation-delay: 0.70s; }
+.stagger-delay-15 { animation-delay: 0.75s; }
+.stagger-delay-16 { animation-delay: 0.80s; }
+.stagger-delay-17 { animation-delay: 0.85s; }
+.stagger-delay-18 { animation-delay: 0.90s; }
+.stagger-delay-19 { animation-delay: 0.95s; }
+.stagger-delay-20 { animation-delay: 1.00s; }
+
+/* ==================== 骨架屏动画（新增）==================== */
+
+/* 闪烁加载动画 */
+@keyframes shimmer {
+  0% {
+    background-position: -468px 0;
+  }
+  100% {
+    background-position: 468px 0;
+  }
+}
+
+/* 脉冲加载动画 */
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 骨架屏闪烁效果 */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base, #f0f0f0) 0%,
+    var(--skeleton-highlight, #e0e0e0) 20%,
+    var(--skeleton-base, #f0f0f0) 40%,
+    var(--skeleton-base, #f0f0f0) 100%
+  );
+  background-size: 800px 104px;
+  animation: shimmer 1.5s infinite linear;
+}
+
+/* 深色主题下的骨架屏颜色 */
+html.dark .shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base-dark, #2d3748) 0%,
+    var(--skeleton-highlight-dark, #4a5568) 20%,
+    var(--skeleton-base-dark, #2d3748) 40%,
+    var(--skeleton-base-dark, #2d3748) 100%
+  );
+  background-size: 800px 104px;
+}
+
+/* 骨架屏脉冲效果 */
+.skeleton-pulse {
+  animation: skeletonPulse 1.5s ease-in-out infinite;
+}
+
+/* ==================== 按钮涟漪效果（新增）==================== */
+
+/* 涟漪动画 */
+@keyframes ripple {
+  from {
+    opacity: 0.6;
+    transform: scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+/* 涟漪元素样式 */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+  animation: ripple 0.6s ease-out;
+}
+
+/* 涟漪容器（按钮需要添加此类） */
+.ripple-container {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 深色主题的涟漪 */
+html.dark .ripple {
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ==================== 工作流引导动画（新增）==================== */
+
+/* 呼吸灯动画 */
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.05);
+  }
+}
+
+/* 流动边框动画 */
+@keyframes flowingBorder {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* 工作流高亮效果 */
+.workflow-highlight {
+  position: relative;
+}
+
+.workflow-highlight::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--el-color-primary);
+  border-radius: inherit;
+  animation: pulseGlow 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* 流动边框效果 */
+.flowing-border {
+  background: linear-gradient(
+    90deg,
+    var(--el-color-primary) 0%,
+    var(--el-color-primary-light-3) 50%,
+    var(--el-color-primary) 100%
+  );
+  background-size: 200% 100%;
+  animation: flowingBorder 3s ease-in-out infinite;
+}
+
+/* ==================== 性能优化：动效降级 ==================== */
+
+/* 尊重用户的动效偏好设置 */
+@media (prefers-reduced-motion: reduce) {
+  .stagger-item,
+  .stagger-item-slide-left,
+  .stagger-item-slide-right,
+  .stagger-item-scale {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+  
+  .shimmer,
+  .skeleton-pulse {
+    animation: none !important;
+  }
+  
+  .ripple {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  
+  .workflow-highlight::after,
+  .flowing-border {
+    animation: none !important;
+  }
+}

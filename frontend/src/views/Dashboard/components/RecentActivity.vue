@@ -155,6 +155,10 @@
 <script setup>
 /**
  * RecentActivity - 最近活动列表组件
+ * 
+ * 优化内容：
+ * - 为活动列表项添加 Stagger 渐入动画
+ * - 为刷新按钮添加涟漪效果
  *
  * @component
  * @example
@@ -164,7 +168,7 @@
  *   @refresh="handleRefresh"
  * />
  */
-import { computed } from "vue";
+import { computed, onMounted, nextTick, watch } from "vue";
 import {
   Collection,
   MagicStick,
@@ -175,6 +179,8 @@ import {
   Monitor,
   Clock,
 } from "@element-plus/icons-vue";
+import { applyStaggerAnimation } from '@/composables/useStaggerAnimation';
+import { useRipple } from '@/composables/useRipple';
 
 /**
  * Props定义
@@ -301,6 +307,50 @@ const systemStatusText = computed(() => {
 const getActivityIconClass = (type) => {
   return `activity-${type}`;
 };
+
+// ==================== 交互动效优化 ====================
+
+// 使用涟漪效果
+const { addRipple } = useRipple();
+
+/**
+ * 应用活动列表动画
+ */
+const applyActivityAnimations = () => {
+  nextTick(() => {
+    if (props.activities.length > 0) {
+      // 为活动项添加 Stagger 动画
+      applyStaggerAnimation('.activity-item', {
+        type: 'fade',
+        delay: 0.04,
+        maxItems: 10,
+      });
+    }
+
+    // 为按钮添加涟漪效果
+    const buttons = document.querySelectorAll('.activity-card .el-button, .status-card .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
+};
+
+// 组件挂载时应用优化
+onMounted(() => {
+  applyActivityAnimations();
+});
+
+// 监听活动数据变化
+watch(
+  () => props.activities,
+  () => {
+    applyActivityAnimations();
+  },
+  { deep: false }
+);
 </script>
 
 <style lang="scss" scoped>
@@ -789,5 +839,13 @@ html.dark .header-action-button,
   .content-section {
     padding: 0;
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

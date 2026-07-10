@@ -163,7 +163,10 @@
     </transition>
 
     <!-- 最近发布记录 - 需求 4.3: 显示最近5条发布记录 -->
-    <div v-if="historyItems.length > 0" class="publishing-history-section">
+    <div
+      v-if="historyItems.length > 0 || historyLoading"
+      class="publishing-history-section"
+    >
       <div class="section-header">
         <span class="section-title">
           <el-icon><Clock /></el-icon>
@@ -189,32 +192,43 @@
         </el-button>
       </div>
       <div class="history-list-compact">
-        <div
-          v-for="record in displayedHistoryItems"
-          :key="record.id"
-          class="history-item-compact"
-        >
-          <div class="history-item-main">
-            <el-tooltip
-              :content="record.title"
-              placement="top"
-              :show-after="500"
-            >
-              <span class="history-content">{{ record.title }}</span>
-            </el-tooltip>
+        <!-- 骨架屏：加载中且暂无数据 -->
+        <template v-if="historyLoading && historyItems.length === 0">
+          <SkeletonCard
+            v-for="i in 5"
+            :key="`history-skeleton-${i}`"
+            :lines="2"
+            :show-header="false"
+          />
+        </template>
+        <template v-else>
+          <div
+            v-for="record in displayedHistoryItems"
+            :key="record.id"
+            class="history-item-compact"
+          >
+            <div class="history-item-main">
+              <el-tooltip
+                :content="record.title"
+                placement="top"
+                :show-after="500"
+              >
+                <span class="history-content">{{ record.title }}</span>
+              </el-tooltip>
+            </div>
+            <div class="history-platforms">
+              <el-tag
+                v-for="platform in record.platforms"
+                :key="platform.name"
+                size="small"
+                :type="platform.success ? 'success' : 'danger'"
+              >
+                {{ getPlatformName(platform.name) }}
+              </el-tag>
+            </div>
+            <span class="history-time">{{ record.time }}</span>
           </div>
-          <div class="history-platforms">
-            <el-tag
-              v-for="platform in record.platforms"
-              :key="platform.name"
-              size="small"
-              :type="platform.success ? 'success' : 'danger'"
-            >
-              {{ getPlatformName(platform.name) }}
-            </el-tag>
-          </div>
-          <span class="history-time">{{ record.time }}</span>
-        </div>
+        </template>
       </div>
     </div>
 
@@ -285,6 +299,9 @@
 /**
  * PublishingTab - 内容发布标签页组件
  * 紧凑布局，支持多平台发布和进度显示
+ * 
+ * 优化内容：
+ * - 为所有按钮添加涟漪点击效果
  *
  * 实现需求:
  * - 8.1: 紧凑型发布表单（内容选择器、平台复选框、发布按钮）
@@ -298,7 +315,7 @@
  */
 import { createLogger } from "@/utils/logger";
 const log = createLogger("PublishingTab");
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
 import {
@@ -319,6 +336,9 @@ import {
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import api from "@/api";
+import { useRipple } from "@/composables/useRipple";
+import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
+import SkeletonCard from "@/components/SkeletonCard.vue";
 
 const emit = defineEmits(["publish-complete"]);
 const router = useRouter();
@@ -728,6 +748,14 @@ const loadHistory = async () => {
     historyLoaded.value = true;
   } finally {
     historyLoading.value = false;
+    // 列表项 Stagger 渐入动画
+    nextTick(() => {
+      applyStaggerAnimation('.publishing-tab .history-item-compact', {
+        type: 'fade',
+        delay: 0.04,
+        maxItems: 5,
+      });
+    });
   }
 };
 
@@ -825,6 +853,18 @@ onMounted(() => {
 
   // 注册主要操作回调 (需求 4.5)
   workflowStore.registerPrimaryAction("publishing", handlePublish);
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.publishing-tab .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 
 // 组件卸载时保存状态
@@ -1478,5 +1518,13 @@ onUnmounted(() => {
     width: 100%;
     flex-wrap: wrap;
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

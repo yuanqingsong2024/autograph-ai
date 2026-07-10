@@ -281,15 +281,19 @@
 <script setup lang="ts">
 /**
  * AIProviderConfig - AI 供应商分层配置组件
+ * 
+ * 优化内容：
+ * - 为所有按钮添加涟漪点击效果
  *
  * 参考 Cherry Studio 的供应商+模型两级配置交互设计：
  *  - 左栏：供应商列表（含启用开关）
  *  - 右栏：API Key 编辑 + 模型列表（含启用/默认开关）
  */
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAIProviders, type ProviderModel } from '../composables/useAIProviders'
+import { useRipple } from '@/composables/useRipple'
 
 const {
   providers,
@@ -395,7 +399,21 @@ function formatContext(tokens: number): string {
 
 // ── 初始化 ────────────────────────────────────────────────────────────────────
 
-onMounted(fetchProviders)
+onMounted(() => {
+  fetchProviders()
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple()
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.ai-provider-config .el-button')
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container')
+        button.addEventListener('click', addRipple)
+      }
+    })
+  })
+})
 </script>
 
 <style scoped>
@@ -704,5 +722,13 @@ onMounted(fetchProviders)
   margin-left: 8px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

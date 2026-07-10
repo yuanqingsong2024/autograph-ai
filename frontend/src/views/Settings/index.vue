@@ -155,6 +155,10 @@
 <script setup>
 /**
  * Settings - 系统设置主容器组件
+ * 
+ * 优化内容：
+ * - 为所有按钮添加涟漪点击效果
+ * - 为菜单项添加悬停动画
  *
  * @component
  * @description 系统设置页面的主容器，协调各个配置子组件
@@ -176,6 +180,7 @@ import { useRoute } from "vue-router";
 import { Setting, Check, Connection, Menu } from "@element-plus/icons-vue";
 import { useSettingsData } from "./composables/useSettingsData";
 import PageHeader from "@/components/PageHeader.vue";
+import { useRipple } from "@/composables/useRipple";
 
 // 路由
 const route = useRoute();
@@ -298,6 +303,18 @@ watch(
 onMounted(() => {
   loadOverviewData();
   handleRouteQuery();
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.settings .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 </script>
 
@@ -615,5 +632,13 @@ onMounted(() => {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

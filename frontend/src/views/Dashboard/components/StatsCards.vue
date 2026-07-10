@@ -1,10 +1,17 @@
 <template>
   <div class="stats-overview">
-    <!-- 数据采集卡片 -->
-    <div
-      class="stats-card modern-card"
-      @click="$emit('navigate', 'data-collection')"
-    >
+    <!-- 骨架屏加载态 -->
+    <template v-if="loading">
+      <SkeletonCard v-for="i in 4" :key="i" class="stats-card-skeleton" />
+    </template>
+
+    <!-- 实际卡片内容 -->
+    <template v-else>
+      <!-- 数据采集卡片 -->
+      <div
+        class="stats-card modern-card ripple-container"
+        @click="$emit('navigate', 'data-collection')"
+      >
       <div class="trend-badge" :class="getTrendClass(stats.dataGrowth)">
         <el-icon>
           <ArrowUp v-if="stats.dataGrowth >= 0" />
@@ -33,7 +40,7 @@
 
     <!-- AI生成卡片 -->
     <div
-      class="stats-card modern-card"
+      class="stats-card modern-card ripple-container"
       @click="$emit('navigate', 'ai-generation')"
     >
       <div class="trend-badge" :class="getTrendClass(stats.contentGrowth)">
@@ -64,7 +71,7 @@
 
     <!-- 内容发布卡片 -->
     <div
-      class="stats-card modern-card"
+      class="stats-card modern-card ripple-container"
       @click="$emit('navigate', 'publishing')"
     >
       <div class="trend-badge" :class="getTrendClass(stats.publishGrowth)">
@@ -94,7 +101,7 @@
     </div>
 
     <!-- 系统状态卡片 -->
-    <div class="stats-card modern-card" @click="$emit('navigate', 'settings')">
+    <div class="stats-card modern-card ripple-container" @click="$emit('navigate', 'settings')">
       <div class="status-badge" :class="getStatusClass('normal')">
         <el-icon><CircleCheck /></el-icon>
         <span>正常</span>
@@ -117,12 +124,18 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
 <script setup>
 /**
  * StatsCards - 仪表板统计卡片组件
+ * 
+ * 优化内容：
+ * - 使用骨架屏替代空白加载态
+ * - 为卡片添加涟漪点击效果
+ * - 卡片使用 Stagger 动画（通过 CSS 类实现）
  *
  * @component
  * @example
@@ -132,7 +145,7 @@
  *   @navigate="handleNavigate"
  * />
  */
-import { reactive, watch } from "vue";
+import { reactive, watch, onMounted, nextTick } from "vue";
 import { formatNumber as rawFormatNumber, formatPercentage } from "@/utils";
 import {
   Collection,
@@ -143,6 +156,10 @@ import {
   CircleCheck,
 } from "@element-plus/icons-vue";
 import { useNumberAnimation } from "@/composables/useNumberAnimation";
+// 导入优化组件和 Hooks
+import SkeletonCard from '@/components/SkeletonCard.vue';
+import { useRipple } from '@/composables/useRipple';
+import { applyStaggerAnimation } from '@/composables/useStaggerAnimation';
 
 // 数值格式化 - 对动画产生的浮点数取整
 const formatNumber = (val) => rawFormatNumber(Math.round(val));
@@ -256,6 +273,48 @@ const getStatusClass = (status) => {
       return "status-unknown";
   }
 };
+
+// ==================== 交互动效优化 ====================
+
+// 使用涟漪效果
+const { addRipple } = useRipple();
+
+/**
+ * 应用卡片动画效果
+ */
+const applyCardAnimations = () => {
+  nextTick(() => {
+    // 为卡片添加 Stagger 动画
+    applyStaggerAnimation('.stats-card', {
+      type: 'scale',
+      delay: 0.05,
+      maxItems: 4,
+    });
+
+    // 为卡片添加涟漪效果
+    const cards = document.querySelectorAll('.stats-card.ripple-container');
+    cards.forEach(card => {
+      card.addEventListener('click', addRipple);
+    });
+  });
+};
+
+// 组件挂载时应用优化
+onMounted(() => {
+  if (!props.loading) {
+    applyCardAnimations();
+  }
+});
+
+// 监听 loading 状态变化
+watch(
+  () => props.loading,
+  (newVal) => {
+    if (!newVal) {
+      applyCardAnimations();
+    }
+  }
+);
 </script>
 
 <style lang="scss" scoped>
@@ -761,6 +820,26 @@ const getStatusClass = (status) => {
     .stats-detail {
       display: none; /* 移动端隐藏详情，保持简洁 */
     }
+  }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 卡片涟漪效果容器 */
+.stats-card.ripple-container {
+  position: relative;
+  overflow: hidden;
+}
+
+/* 骨架屏卡片样式 */
+.stats-card-skeleton {
+  height: 200px;
+  border-radius: 16px;
+}
+
+@media (max-width: 768px) {
+  .stats-card-skeleton {
+    height: 120px;
   }
 }
 </style>

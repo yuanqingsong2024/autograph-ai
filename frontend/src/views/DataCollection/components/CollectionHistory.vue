@@ -839,46 +839,14 @@
         </div>
       </div>
 
-      <!-- 骨架屏加载效果 - Requirements: 5.5 -->
-      <div v-if="loading && data.length === 0" class="table-skeleton">
-        <div class="skeleton-header">
-          <div class="skeleton-cell checkbox"></div>
-          <div class="skeleton-cell time"></div>
-          <div class="skeleton-cell platform"></div>
-          <div class="skeleton-cell title"></div>
-          <div class="skeleton-cell content"></div>
-          <div class="skeleton-cell keywords"></div>
-          <div class="skeleton-cell status"></div>
-          <div class="skeleton-cell actions"></div>
-        </div>
-        <div v-for="i in 5" :key="i" class="skeleton-row">
-          <div class="skeleton-cell checkbox">
-            <div class="skeleton-box small"></div>
-          </div>
-          <div class="skeleton-cell time">
-            <div class="skeleton-box medium"></div>
-          </div>
-          <div class="skeleton-cell platform">
-            <div class="skeleton-box tag"></div>
-          </div>
-          <div class="skeleton-cell title">
-            <div class="skeleton-box large"></div>
-          </div>
-          <div class="skeleton-cell content">
-            <div class="skeleton-box xlarge"></div>
-          </div>
-          <div class="skeleton-cell keywords">
-            <div class="skeleton-box tag"></div>
-          </div>
-          <div class="skeleton-cell status">
-            <div class="skeleton-box tag"></div>
-          </div>
-          <div class="skeleton-cell actions">
-            <div class="skeleton-box button"></div>
-            <div class="skeleton-box button"></div>
-          </div>
-        </div>
-      </div>
+      <!-- 骨架屏加载效果 - Requirements: 5.5 - 优化为组件化骨架屏 -->
+      <SkeletonTable
+        v-if="loading && data.length === 0"
+        :rows="5"
+        :columns="8"
+        show-header
+        :column-widths="['5%', '10%', '8%', '20%', '25%', '12%', '10%', '10%']"
+      />
 
       <!-- 数据表格 - 列顺序优化: 选择框、时间、平台、标题、内容预览、关键词匹配、状态、操作 -->
       <!-- Requirements: 5.1, 5.4 - 支持点击表头排序 -->
@@ -1157,7 +1125,7 @@
 
 import { createLogger } from "@/utils/logger";
 const log = createLogger("CollectionHistory");
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { useDebounceFn } from "@vueuse/core";
 import {
@@ -1207,6 +1175,10 @@ import {
   availablePlatforms as globalPlatforms,
   getPlatformLabel,
 } from "@/config/platforms";
+// 导入优化组件和 Hooks
+import SkeletonTable from '@/components/SkeletonTable.vue';
+import { applyStaggerAnimation } from '@/composables/useStaggerAnimation';
+import { useRipple } from '@/composables/useRipple';
 
 /**
  * Props定义
@@ -2495,6 +2467,59 @@ const getHighlightedContent = (item) => {
 
   return highlightKeywords(content, keywords);
 };
+
+// ==================== 交互动效优化 ====================
+
+// 使用涟漪效果
+const { addRipple } = useRipple();
+
+/**
+ * 应用 Stagger 动画到表格行
+ */
+const applyTableStaggerAnimation = () => {
+  nextTick(() => {
+    if (props.data.length > 0 && !props.compact) {
+      // 为表格行添加错峰动画
+      applyStaggerAnimation('.el-table__row', {
+        type: 'fade',
+        delay: 0.03,
+        maxItems: 15,
+      });
+    }
+  });
+};
+
+/**
+ * 为按钮添加涟漪效果
+ */
+const applyRippleEffects = () => {
+  nextTick(() => {
+    // 为所有按钮添加涟漪效果
+    const buttons = document.querySelectorAll('.collection-history .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
+};
+
+// 组件挂载时应用优化
+onMounted(() => {
+  applyTableStaggerAnimation();
+  applyRippleEffects();
+});
+
+// 监听数据变化，重新应用动画
+watch(
+  () => props.data,
+  () => {
+    applyTableStaggerAnimation();
+  },
+  { deep: false }
+);
+
 </script>
 
 <style scoped>

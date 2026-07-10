@@ -362,6 +362,7 @@ import RichTextEditor from "@/components/RichTextEditor.vue";
 
 // 导入composable
 import { useAIGeneration } from "@/composables/useAIGeneration";
+import { useRipple } from "@/composables/useRipple";
 
 // 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
 import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
@@ -774,6 +775,16 @@ onMounted(() => {
     // 显示来源提示
     ElMessage.info("已从创作中心继承工作上下文");
   }
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  const buttons = document.querySelectorAll('.ai-generation-container .el-button');
+  buttons.forEach(button => {
+    if (!button.classList.contains('ripple-container')) {
+      button.classList.add('ripple-container');
+      button.addEventListener('click', addRipple);
+    }
+  });
 });
 
 onBeforeUnmount(() => {
@@ -1033,6 +1044,19 @@ onBeforeUnmount(() => {
   .toolbar-button--primary:hover {
     transform: translateY(-4px) scale(1.05);
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>
 

@@ -31,12 +31,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { TrendCharts, Sunny, Connection, Timer } from "@element-plus/icons-vue";
 import { formatDate } from "@/utils";
+import { useRipple } from "@/composables/useRipple";
 
 const activeTab = ref("overview");
 const currentTime = ref(new Date());
@@ -46,6 +47,18 @@ onMounted(() => {
   timer = setInterval(() => {
     currentTime.value = new Date();
   }, 60000); // 每分钟更新一次
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.dashboard .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 onUnmounted(() => {
   if (timer) clearInterval(timer);
@@ -146,5 +159,13 @@ const headerStats = computed(() => [
 .fade-slide-leave-to {
   opacity: 0;
   transform: translateX(-10px);
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

@@ -133,7 +133,18 @@
         </el-row>
       </div>
 
+      <!-- 骨架屏 -->
+      <SkeletonTable
+        v-if="loading && historyData.length === 0"
+        :rows="8"
+        :columns="7"
+        show-header
+        :column-widths="['5%', '25%', '15%', '10%', '15%', '10%', '20%']"
+      />
+
+      <!-- 表格 -->
       <el-table
+        v-if="!loading || historyData.length > 0"
         ref="tableRef"
         v-loading="loading"
         :data="filteredHistory"
@@ -286,6 +297,11 @@
 <script setup>
 /**
  * PublishHistory - 发布历史组件
+ * 
+ * 优化内容：
+ * - 使用骨架屏替代空白加载态
+ * - 为历史记录项添加 Stagger 渐入动画
+ * - 为所有按钮添加涟漪效果
  *
  * @component
  * @example
@@ -300,7 +316,7 @@
  *   @view-platform="handleViewPlatform"
  * />
  */
-import { ref, computed } from "vue";
+import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import {
   ArrowRight,
@@ -313,6 +329,9 @@ import {
 } from "@element-plus/icons-vue";
 import { formatDate, formatNumber } from "@/utils";
 import BatchSelector from "@/components/BatchOperations/BatchSelector.vue";
+import SkeletonTable from "@/components/SkeletonTable.vue";
+import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
+import { useRipple } from "@/composables/useRipple";
 
 /**
  * @typedef {Object} HistoryRecord
@@ -544,6 +563,51 @@ const getPlatformTagType = (platform) => {
   };
   return typeMap[platform] || "info";
 };
+
+// ==================== 交互动效优化 ====================
+
+// 使用涟漪效果
+const { addRipple } = useRipple();
+
+/**
+ * 应用动画效果
+ */
+const applyAnimations = () => {
+  nextTick(() => {
+    if (!props.loading && props.historyData.length > 0) {
+      // 为表格行添加 Stagger 动画
+      applyStaggerAnimation('.history-table .el-table__row', {
+        type: 'fade',
+        delay: 0.03,
+        maxItems: 15,
+      });
+    }
+
+    // 为按钮添加涟漪效果
+    const buttons = document.querySelectorAll('.publish-history .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
+};
+
+// 组件挂载时应用优化
+onMounted(() => {
+  applyAnimations();
+});
+
+// 监听数据变化
+watch(
+  () => [props.loading, props.historyData.length],
+  () => {
+    if (!props.loading) {
+      applyAnimations();
+    }
+  }
+);
 </script>
 
 <style scoped>
@@ -814,5 +878,13 @@ const getPlatformTagType = (platform) => {
   display: flex;
   justify-content: center;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

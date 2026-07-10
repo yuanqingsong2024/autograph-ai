@@ -277,9 +277,14 @@
             />
           </span>
         </template>
-        <div v-if="historyLoading" class="history-loading">
-          <el-icon class="loading-icon"><Loading /></el-icon>
-          <span>加载中...</span>
+        <!-- 骨架屏：加载中 -->
+        <div v-if="historyLoading" class="history-list">
+          <SkeletonCard
+            v-for="i in 5"
+            :key="`history-skeleton-${i}`"
+            :lines="2"
+            :show-header="false"
+          />
         </div>
         <div v-else-if="historyItems.length > 0" class="history-list">
           <div
@@ -337,6 +342,9 @@
 /**
  * DataCollectionTab - 数据采集标签页组件
  * 紧凑布局，支持快速采集和发送到生成
+ * 
+ * 优化内容：
+ * - 为所有按钮添加涟漪点击效果
  *
  * 实现需求:
  * - 6.1: 紧凑型采集表单（平台选择器、关键词输入、开始/停止按钮）
@@ -351,7 +359,7 @@
  */
 import { createLogger } from "@/utils/logger";
 const log = createLogger("DataCollectionTab");
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -379,6 +387,9 @@ import { useCollectionMethod } from "@/composables/useCollectionMethod";
 import CollectionMethodDialog from "@/views/DataCollection/components/CollectionMethodDialog.vue";
 import ContentDetailDialog from "@/views/DataCollection/components/ContentDetailDialog.vue";
 import api from "@/api";
+import { useRipple } from "@/composables/useRipple";
+import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
+import SkeletonCard from "@/components/SkeletonCard.vue";
 
 const emit = defineEmits(["collection-complete", "send-to-generation"]);
 const router = useRouter();
@@ -778,6 +789,15 @@ const startCollection = async () => {
     // 更新历史计数
     historyCount.value++;
 
+    // 采集结果列表项 Stagger 渐入动画
+    nextTick(() => {
+      applyStaggerAnimation('.data-collection-tab .result-item', {
+        type: 'fade',
+        delay: 0.04,
+        maxItems: 5,
+      });
+    });
+
     // 采集完成后刷新历史记录列表
     historyLoaded.value = false;
     if (historyExpanded.value.includes("history")) {
@@ -1064,6 +1084,14 @@ const loadHistory = async () => {
     historyLoaded.value = true;
   } finally {
     historyLoading.value = false;
+    // 历史列表项 Stagger 渐入动画
+    nextTick(() => {
+      applyStaggerAnimation('.data-collection-tab .history-item', {
+        type: 'fade',
+        delay: 0.04,
+        maxItems: 15,
+      });
+    });
   }
 };
 
@@ -1205,6 +1233,18 @@ onMounted(async () => {
   } catch (e) {
     log.warn("初始化采集方式服务失败:", e);
   }
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.data-collection-tab .el-button, .data-collection-tab .platform-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 
 // 组件卸载时保存状态
@@ -2075,5 +2115,14 @@ onUnmounted(() => {
     width: 100%;
     justify-content: space-between;
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container,
+.platform-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

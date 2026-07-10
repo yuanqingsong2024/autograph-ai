@@ -47,6 +47,7 @@
               <el-tooltip content="网格视图" placement="top">
                 <el-button
                   :type="viewMode === 'grid' ? 'primary' : 'default'"
+                  class="ripple-container"
                   @click="setViewMode('grid')"
                 >
                   <el-icon><Grid /></el-icon>
@@ -55,6 +56,7 @@
               <el-tooltip content="表格视图" placement="top">
                 <el-button
                   :type="viewMode === 'table' ? 'primary' : 'default'"
+                  class="ripple-container"
                   @click="setViewMode('table')"
                 >
                   <el-icon><List /></el-icon>
@@ -91,7 +93,7 @@
           <!-- 空状态 -->
           <div v-if="!loading && items.length === 0" class="empty-state">
             <el-empty description="暂无内容">
-              <el-button type="primary" @click="goToCreationCenter">
+              <el-button type="primary" class="ripple-container" @click="goToCreationCenter">
                 去创作中心
               </el-button>
             </el-empty>
@@ -130,11 +132,15 @@
  * 统一管理所有采集数据、生成内容和发布记录
  *
  * 需求: 3.1, 9.1, 9.2
+ * 
+ * 优化内容：
+ * - 添加按钮涟漪效果
+ * - 子组件已优化骨架屏和 Stagger 动画
  *
  * @component
  */
-import { computed, onMounted, watch, defineAsyncComponent } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onMounted, watch, defineAsyncComponent } from "vue"
+import { useRoute, useRouter } from "vue-router"
 import {
   FolderOpened,
   Grid,
@@ -144,12 +150,13 @@ import {
   Delete,
   MagicStick,
   Share,
-} from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
-import PageHeader from "@/components/PageHeader.vue";
-import ContextMenu from "@/components/ContextMenu/ContextMenu.vue";
-import { useContentLibrary } from "./composables/useContentLibrary";
-import { useContextMenu } from "@/composables/useContextMenu";
+} from "@element-plus/icons-vue"
+import { ElMessage, ElMessageBox } from "element-plus"
+import PageHeader from "@/components/PageHeader.vue"
+import ContextMenu from "@/components/ContextMenu/ContextMenu.vue"
+import { useContentLibrary } from "./composables/useContentLibrary"
+import { useContextMenu } from "@/composables/useContextMenu"
+import { useRipple } from "@/composables/useRipple"
 
 // 懒加载子组件
 const ContentFilters = defineAsyncComponent(
@@ -196,7 +203,19 @@ const {
   targetData: contextMenuTarget,
   show: showContextMenu,
   hide: hideContextMenu,
-} = useContextMenu();
+} = useContextMenu()
+
+// 使用涟漪效果
+const { addRipple } = useRipple()
+
+// 页面挂载时为按钮添加涟漪效果
+onMounted(() => {
+  // 为所有按钮添加涟漪容器类和点击事件
+  const buttons = document.querySelectorAll('.ripple-container')
+  buttons.forEach(button => {
+    button.addEventListener('click', addRipple)
+  })
+})
 
 /**
  * 获取右键菜单项 (需求 4.3)

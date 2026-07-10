@@ -160,6 +160,9 @@
 <script setup>
 /**
  * PlatformConfig - 平台配置组件
+ * 
+ * 优化内容：
+ * - 为所有按钮添加涟漪点击效果
  *
  * @component
  * @description 管理各大内容发布平台的API连接配置
@@ -173,10 +176,11 @@
 
 import { createLogger } from "@/utils/logger";
 const log = createLogger("PlatformConfig");
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { Check, Platform, ArrowDown } from "@element-plus/icons-vue";
 import { service } from "@/api";
+import { useRipple } from "@/composables/useRipple";
 
 // 响应式数据
 const saving = ref(false);
@@ -737,6 +741,18 @@ const loadPlatformConfigs = async () => {
 // 生命周期
 onMounted(() => {
   loadPlatformConfigs();
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.platform-config-component .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 </script>
 
@@ -1034,5 +1050,13 @@ html.dark .platform-summary-inline .summary-number {
 .dark .platform-summary-inline .summary-label,
 html.dark .platform-summary-inline .summary-label {
   color: #94a3b8;
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

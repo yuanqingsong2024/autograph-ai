@@ -1,11 +1,20 @@
 <template>
   <div class="content-table">
+    <!-- 骨架屏加载态 -->
+    <SkeletonTable
+      v-if="loading"
+      :rows="5"
+      :columns="7"
+      show-header
+    />
+    
     <el-table
+      v-else
       :data="items"
-      :loading="loading"
       @selection-change="handleSelectionChange"
       @sort-change="handleSortChange"
       @row-contextmenu="handleRowContextMenu"
+      row-class-name="table-row-stagger"
     >
       <el-table-column type="selection" width="50" />
 
@@ -102,12 +111,19 @@
 /**
  * ContentTable - 内容表格视图组件
  * 以表格形式展示内容列表，支持排序
+ * 
+ * 优化内容：
+ * - 使用骨架屏替代 loading 属性
+ * - 添加表格行的 Stagger 动画
  *
  * @component
  */
-import { ArrowDown } from "@element-plus/icons-vue";
+import { onMounted, nextTick, toRef } from 'vue'
+import { ArrowDown } from "@element-plus/icons-vue"
+import SkeletonTable from '@/components/SkeletonTable.vue'
+import { applyStaggerAnimation } from '@/composables/useStaggerAnimation'
 
-defineProps({
+const props = defineProps({
   items: {
     type: Array,
     default: () => [],
@@ -120,7 +136,7 @@ defineProps({
     type: Boolean,
     default: false,
   },
-});
+})
 
 const emit = defineEmits([
   "select",
@@ -128,7 +144,21 @@ const emit = defineEmits([
   "item-click",
   "item-action",
   "contextmenu",
-]);
+])
+
+// 应用 Stagger 动画到表格行
+onMounted(() => {
+  nextTick(() => {
+    // 当数据加载完成后，为表格行添加动画
+    if (props.items.length > 0) {
+      applyStaggerAnimation('.el-table__row', {
+        type: 'fade',
+        delay: 0.03,
+        maxItems: 15,
+      })
+    }
+  })
+})
 
 /**
  * 获取类型标签类型
@@ -241,15 +271,26 @@ const handleAction = (action, item) => {
  * 处理行右键菜单 (需求 4.3)
  */
 const handleRowContextMenu = (row, column, event) => {
-  event.preventDefault();
-  emit("contextmenu", event, row);
-};
+  event.preventDefault()
+  emit("contextmenu", event, row)
+}
 </script>
 
 <style lang="scss" scoped>
 .content-table {
   :deep(.el-table) {
     --el-table-border-color: var(--el-border-color-lighter);
+  }
+  
+  /* 表格行动画样式 */
+  :deep(.el-table__row) {
+    opacity: 0;
+    transform: translateY(10px);
+    
+    &.stagger-item {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 

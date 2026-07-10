@@ -183,6 +183,9 @@ import { useCollectionMethod } from "@/composables/useCollectionMethod";
 // 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
 import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
 
+// 导入优化 Hooks
+import { useRipple } from '@/composables/useRipple';
+
 // 直接导入子组件 - 确保组件正常加载
 import CollectionForm from "./components/CollectionForm.vue";
 import CollectionProgress from "./components/CollectionProgress.vue";
@@ -727,7 +730,28 @@ onMounted(async () => {
     // 显示来源提示
     ElMessage.info("已从创作中心继承工作上下文");
   }
+
+  // 交互动效优化：为按钮添加涟漪效果
+  applyRippleEffects();
 });
+
+// 使用涟漪效果
+const { addRipple } = useRipple();
+
+/**
+ * 为页面中的所有按钮添加涟漪效果
+ */
+const applyRippleEffects = () => {
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.data-collection .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
+};
 
 onBeforeUnmount(() => {
   // 需求 5.7: 移除 beforeunload 事件监听器

@@ -72,6 +72,7 @@ import {
   onMounted,
   onUnmounted,
   watch,
+  nextTick,
 } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
@@ -83,6 +84,7 @@ import {
 } from "@element-plus/icons-vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useConfigIntegration } from "./composables/useConfigIntegration";
+import { useRipple } from "@/composables/useRipple";
 
 // 懒加载子组件
 const TabNavigation = defineAsyncComponent(
@@ -302,6 +304,18 @@ onMounted(() => {
   workflowStore.refreshPipelineCounts();
   // 加载配置数据
   loadAllConfigs();
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.creation-center .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 
 onUnmounted(() => {
@@ -458,5 +472,13 @@ html.dark .tab-content,
   .tab-fade-leave-active {
     transition: none;
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>

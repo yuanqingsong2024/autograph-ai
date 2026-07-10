@@ -340,7 +340,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -359,6 +359,7 @@ import { handleApiError, showSuccess } from "@/utils/error-handler";
 import api from "@/api";
 import { useBatchOperations } from "@/composables/useBatchOperations";
 import { usePublishing } from "@/composables/usePublishing";
+import { useRipple } from "@/composables/useRipple";
 
 // 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
 import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
@@ -696,6 +697,18 @@ onMounted(async () => {
     // 显示来源提示
     ElMessage.info("已从创作中心继承工作上下文");
   }
+
+  // 应用涟漪效果到所有按钮
+  const { addRipple } = useRipple();
+  nextTick(() => {
+    const buttons = document.querySelectorAll('.publishing .el-button');
+    buttons.forEach(button => {
+      if (!button.classList.contains('ripple-container')) {
+        button.classList.add('ripple-container');
+        button.addEventListener('click', addRipple);
+      }
+    });
+  });
 });
 
 onBeforeUnmount(() => {
@@ -1071,5 +1084,13 @@ onBeforeUnmount(() => {
   .stat-number {
     font-size: 22px;
   }
+}
+
+/* ==================== 交互动效优化 ==================== */
+
+/* 按钮涟漪效果容器 */
+.el-button.ripple-container {
+  position: relative;
+  overflow: hidden;
 }
 </style>
