@@ -224,6 +224,34 @@ class TestContentGeneratorShell:
         assert result["data"] == [{"url": "https://example.com/a cat"}]
         assert result["provider"] == "fake_provider"
 
+    # ------------------------------------------------------------------
+    # generate_text（裸 prompt）委托
+    # ------------------------------------------------------------------
+    @pytest.mark.asyncio
+    async def test_generate_text_delegates_and_passes_through(self):
+        manager = FakeManager()
+        shell = self._shell(manager)
+
+        result = await shell.generate_text(
+            prompt="写一段产品文案",
+            model="qwen-turbo",
+            max_tokens=800,
+            temperature=0.3,
+            user_id=9,
+        )
+
+        # 桥接应把全部参数透传到后端 manager.generate_text
+        assert manager.last_call["method"] == "generate_text"
+        assert manager.last_call["prompt"] == "写一段产品文案"
+        assert manager.last_call["model"] == "qwen-turbo"
+        assert manager.last_call["max_tokens"] == 800
+        assert manager.last_call["temperature"] == 0.3
+        assert manager.last_call["kwargs"]["user_id"] == 9
+        # 裸 prompt 纯透传 adapter 原始返回（含 content，无 success 包装）
+        assert result["content"] == "<h2>标题</h2><p>正文</p>"
+        assert result["model"] == "qwen-turbo"
+        assert result["provider"] == "fake_provider"
+
     def test_default_model_from_manager(self, monkeypatch):
         """default_model 属性惰性取 manager.default_model（经 stub 验证路径正确）"""
         _stub_manager_module(monkeypatch, adapters={"m": object()})

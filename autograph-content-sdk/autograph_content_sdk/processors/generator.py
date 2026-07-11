@@ -218,6 +218,34 @@ class ContentGenerator:
             }
 
     # ------------------------------------------------------------------
+    # 裸 prompt 文本生成（透传 AIAdapter.generate_text）
+    # ------------------------------------------------------------------
+
+    async def generate_text(
+        self,
+        prompt: str,
+        max_tokens: int = 2000,
+        temperature: float = 0.7,
+        **adapter_kwargs: Any,
+    ) -> Dict[str, Any]:
+        """裸 prompt 文本生成。
+
+        与 generate()（结构化内容生成，内部构建提示词）不同，本方法直接把
+        prompt 透传给 AIAdapter.generate_text，适用于工作流等只需"执行一段
+        提示词"的场景。adapter_kwargs 透传给 AIAdapter（如后端的 model=、
+        user_id=），由具体适配器决定是否使用。
+
+        Returns:
+            adapter 原始返回 Dict（至少含 content/model/provider）。
+        """
+        return await self.ai_adapter.generate_text(
+            prompt=prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **adapter_kwargs,
+        )
+
+    # ------------------------------------------------------------------
     # 生图提示词优化（单一来源：从 backend routers/ai_generation.py 迁入）
     # ------------------------------------------------------------------
 

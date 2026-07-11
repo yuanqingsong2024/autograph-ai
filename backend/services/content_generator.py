@@ -66,6 +66,28 @@ class ContentGenerator:
             user_id=user_id,
         )
 
+    async def generate_text(
+        self,
+        prompt: str,
+        *,
+        model: Optional[str] = None,
+        max_tokens: int = 2000,
+        temperature: float = 0.7,
+        user_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """裸 prompt 文本生成（工作流等"只执行一段提示词"的场景使用）。
+
+        与 generate()（结构化内容生成）不同，不构建提示词，直接转调 SDK
+        的 generate_text 透传给 AIAdapter。
+        """
+        return await self._sdk.generate_text(
+            prompt=prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            model=model,
+            user_id=user_id,
+        )
+
     async def optimize_image_prompt(
         self,
         original_prompt: str,

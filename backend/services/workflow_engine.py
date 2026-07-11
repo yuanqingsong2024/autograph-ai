@@ -201,10 +201,7 @@ class NodeExecutor:
 
     async def _exec_ai_generate(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """AI 文本生成节点"""
-        try:
-            from services.ai_model_manager import get_model_manager
-        except ImportError:
-            from backend.services.ai_model_manager import get_model_manager
+        from services.content_generator import get_content_generator
 
         params = node.params
         # 从上游节点获取内容，或使用 params 中的 prompt
@@ -222,10 +219,10 @@ class NodeExecutor:
                 ])
                 prompt = f"{prompt}\n\n参考素材:\n{reference}"
 
-        model_manager = get_model_manager()
-        model_id = params.get("model_id") or model_manager.default_model
+        generator = get_content_generator()
+        model_id = params.get("model_id") or generator.default_model
 
-        result = await model_manager.generate_text(
+        result = await generator.generate_text(
             prompt=prompt,
             model=model_id,
             max_tokens=params.get("max_tokens", 2000)
@@ -238,10 +235,7 @@ class NodeExecutor:
 
     async def _exec_ai_image(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """AI 图片生成节点"""
-        try:
-            from services.ai_model_manager import get_model_manager
-        except ImportError:
-            from backend.services.ai_model_manager import get_model_manager
+        from services.content_generator import get_content_generator
 
         params = node.params
         prompt = params.get("prompt", "")
@@ -253,17 +247,28 @@ class NodeExecutor:
             if isinstance(upstream, dict) and "generated_text" in upstream:
                 prompt = prompt or upstream["generated_text"][:200]
 
-        model_manager = get_model_manager()
-        model_id = params.get("model_id") or "dall-e-3"
+        generator = get_content_generator()
+        # 用 default_model 兜底：原代码硬编码 "dall-e-3" 且因 model_id= 关键字
+        # 不匹配签名而从未生效（始终落到默认适配器），改走薄壳后用 default_model
+        # 保持"未指定模型时用默认适配器"的实际行为。
+        model_id = params.get("model_id") or generator.default_model
 
-        result = await model_manager.generate_image(
-            model_id=model_id,
+        result = await generator.generate_image(
             prompt=prompt,
+            model=model_id,
             size=params.get("size", "1024x1024")
         )
 
+        # generate_image 返回 {"data": [{"url": ...}, ...], ...}，
+        # 原代码误取 result.get("url") 永远为空，这里按真实结构取首张 URL。
+        image_url = ""
+        if isinstance(result, dict):
+            data = result.get("data") or []
+            if data and isinstance(data, list):
+                image_url = data[0].get("url", "") or ""
+
         return {
-            "image_url": result.get("url", "") if isinstance(result, dict) else "",
+            "image_url": image_url,
             "model_used": model_id
         }
 
