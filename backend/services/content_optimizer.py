@@ -266,6 +266,24 @@ class ContentOptimizer:
                 'cost': history.cost,
                 'created_at': history.created_at.isoformat()
             }
+    async def delete_history(
+        self,
+        user_id: int,
+        history_id: int
+    ) -> bool:
+        """删除指定历史记录（仅允许删除当前用户自己的记录）"""
+        with self.db_manager.get_session() as session:
+            history = session.query(OptimizationHistoryModel).filter(
+                OptimizationHistoryModel.id == history_id,
+                OptimizationHistoryModel.user_id == user_id
+            ).first()
+
+            if not history:
+                return False
+
+            session.delete(history)
+            session.commit()
+            return True
 
 
 # 全局实例
