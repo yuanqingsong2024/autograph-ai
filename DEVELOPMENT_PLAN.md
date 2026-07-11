@@ -8,7 +8,7 @@
 >
 > 当本文件与上述文档冲突时，以本文件为准。各文档保留作为细节参考。
 
-**最近更新**：2026-07-10
+**最近更新**：2026-07-11
 **当前分支**：`feat/content-sdk-decouple`
 
 ---
@@ -19,14 +19,14 @@
 
 | 优先级 | 主线 | 状态 | 文档 |
 |:---:|------|------|------|
-| P0 | SDK 解耦重构 | 🟢 基本完成 | REFACTORING_PLAN.md |
+| P0 | SDK 解耦重构 | 🟢 完成 | REFACTORING_PLAN.md |
 | P0 | 产品方向选型 | 🟢 已决策（SEO SaaS） | PRODUCT_DIRECTION_ANALYSIS.md |
 | P1 | SEO SaaS MVP | ⚪ 待启动（2 周计划） | docs/MVP_TECHNICAL_PLAN.md |
 | P2 | 前端交互动效优化 | 🟢 已完成 | frontend/OPTIMIZATION_*.md |
 
 ---
 
-## 二、主线一：SDK 解耦重构（P0，🟢 基本完成）
+## 二、主线一：SDK 解耦重构（P0，🟢 完成）
 
 ### 目标
 把 `backend/services/content_optimizer.py` / `content_rewriter.py` / `content_generator.py` / `content_analyzer.py` 等内容处理模块，从全栈 FastAPI 后端解耦成**独立可安装的 Python 库**。
@@ -58,19 +58,26 @@ SDK **发行目录用连字符** `autograph-content-sdk/`，**导入包用下划
 - `ImageCapable`（可选）：`generate_image` —— 文生图，由后端 `ModelManagerAIAdapter` 桥接
 
 ### 后端薄壳化进度
-后端逐链路改为"薄壳"：路由 → backend service（薄壳）→ SDK。
+后端逐链路改为"薄壳"：路由 -> backend service（薄壳）-> SDK。
 
 | 链路 | 状态 | 提交 |
 |------|------|------|
 | 内容分析 / SEO 分析 | ✅ | `0accc404` |
 | 内容生成 `/generate` | ✅ | `42aee5c4` |
 | 敏感词过滤 `content_filter` | ✅ | `80fdccd8` |
-| 图片生成 / 提示词优化 | ✅ | `1f1a50b8`（本次） |
-| 内容改写 `/rewrite` | 🟡 薄壳已建，待全链路验收 | — |
+| 图片生成 / 提示词优化 | ✅ | `1f1a50b8` |
+| 内容改写 `/rewrite` | ✅ 已验收（6 测试通过） | - |
+| 工作流 AI 节点 | ✅ | `0687153d` |
+
+### 关于 `model_manager` 残留调用
+并非所有 `model_manager` 直调都该清理。分类如下：
+- **合理保留**：`ai_models.py`（模型 init/health/CRUD）、`ai_generation.py` 的健康检查与模型列表端点 -- 属"模型基础设施"职责，SDK 内容处理层不管
+- **薄壳内部桥接**（合理）：`content_generator.py` 的 `has_available_model`/`default_model` 探测
+- **已收口**：`workflow_engine.py` 的 AI 文本/图片节点（原直调，现走 `ContentGenerator` 薄壳）
 
 ### 待办
-- [ ] 改写链路（`/rewrite`）端到端验收
-- [ ] backend 端移除残留的 `model_manager` 直接调用点
+- [x] 改写链路（`/rewrite`）端到端验收
+- [x] backend 内容生成链路 `model_manager` 直接调用收口（workflow_engine）
 - [ ] SDK 打包发布到内网源 / PyPI（可选）
 
 ---
@@ -145,11 +152,11 @@ Day 14 → 收集反馈迭代
 
 ---
 
-## 六、当前状态快照（2026-07-10）
+## 六、当前状态快照（2026-07-11）
 
 ### 代码健康
 - SDK 测试：33/33 通过
-- backend 测试：198 passed / 9 skipped；4 个失败为预存问题（MinIO 远端连不上 / 发布审批 / 文件统计），与 SDK 改动无关
+- backend 测试：205 passed / 9 skipped；4 个失败为预存问题（MinIO 远端连不上 / 发布审批 / 文件统计），与 SDK 改动无关
 - 前端新增 composable 在项目 tsconfig 下类型检查无报错
 
 ### 已知预存问题（非本次范围）
@@ -161,6 +168,6 @@ Day 14 → 收集反馈迭代
 
 ## 七、下一步建议
 
-1. **收尾 SDK 解耦**：完成 `/rewrite` 端到端验收，清理 backend 残留的 `model_manager` 直接调用
+1. ~~收尾 SDK 解耦~~ ✅ 已完成（`/rewrite` 验收 + workflow 收口）
 2. **启动 SaaS MVP**：按 2 周计划推进，第一周后端路由 + 前端页面，第二周部署上线
 3. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实
