@@ -29,4 +29,13 @@ export const seo = {
 
   // SEO 按次配额 + token/cost 配额快照
   getQuota: () => service.get("/api/content-optimization/quota"),
+
+  // ===== 管理员端点 =====
+  // 列出所有用户及其 SEO 配额（分页）
+  adminListUsers: (params: any) =>
+    service.get("/api/content-optimization/admin/users", { params }),
+
+  // 设置指定用户套餐
+  adminSetUserPlan: (userId: any, params: any) =>
+    service.put(`/api/content-optimization/admin/users/${parseInt(userId)}/plan`, params),
 };

@@ -250,6 +250,53 @@ class QuotaManager:
 
         return self.get_quota_status(user_id)
 
+    def list_all_quota_status(self) -> List[Dict]:
+        """列出所有用户的 SEO 配额状态（供管理员查看）。
+
+        返回 [{user_id, plan, is_active, within_limit, daily, monthly,
+               last_daily_reset_at, last_monthly_reset_at}, ...]。
+        会顺带按需重置已过期的日/月计数器。
+        """
+        with self.db_manager.get_session() as session:
+            quotas = session.query(SEOQuotaModel).order_by(
+                SEOQuotaModel.user_id
+            ).all()
+
+            results: List[Dict] = []
+            for quota in quotas:
+                if self._reset_if_needed(quota):
+                    session.commit()
+                    session.refresh(quota)
+
+                daily_remaining = self._remaining(
+                    quota.daily_optimize_used, quota.daily_optimize_limit
+                )
+                monthly_remaining = self._remaining(
+                    quota.monthly_optimize_used, quota.monthly_optimize_limit
+                )
+                within_limit = quota.is_active and daily_remaining > 0 and monthly_remaining > 0
+
+                results.append({
+                    "user_id": quota.user_id,
+                    "plan": quota.plan,
+                    "is_active": quota.is_active,
+                    "within_limit": within_limit,
+                    "daily": {
+                        "used": quota.daily_optimize_used,
+                        "limit": quota.daily_optimize_limit,
+                        "remaining": daily_remaining,
+                    },
+                    "monthly": {
+                        "used": quota.monthly_optimize_used,
+                        "limit": quota.monthly_optimize_limit,
+                        "remaining": monthly_remaining,
+                    },
+                    "last_daily_reset_at": quota.last_daily_reset_at.isoformat() if quota.last_daily_reset_at else None,
+                    "last_monthly_reset_at": quota.last_monthly_reset_at.isoformat() if quota.last_monthly_reset_at else None,
+                })
+
+            return results
+
 
 _quota_manager: Optional[QuotaManager] = None
 

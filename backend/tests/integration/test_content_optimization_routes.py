@@ -295,3 +295,180 @@ class TestContentOptimizationRoutesIntegration:
         data = response.json()
         assert data["status"] == "healthy"
         assert data["service"] == "content-optimization"
+
+
+class TestSEOQuotaAdminRoutesIntegration:
+    """管理员 SEO 套餐管理端点测试"""
+
+    @pytest.fixture
+    def admin_client(self, monkeypatch):
+        """管理员视角客户端：require_admin 放行，db_manager + quota_manager mock"""
+        app = FastAPI()
+        app.include_router(content_optimization.router)
+
+        # mock db_manager.execute_query 返回用户列表 + count
+        users_rows = [
+            {
+                "id": 1,
+                "username": "alice",
+                "email": "alice@example.com",
+                "is_admin": "true",
+                "is_active": "true",
+                "created_at": __import__("datetime").datetime(2026, 1, 1),
+            },
+            {
+                "id": 2,
+                "username": "bob",
+                "email": "bob@example.com",
+                "is_admin": "false",
+                "is_active": "true",
+                "created_at": __import__("datetime").datetime(2026, 1, 2),
+            },
+        ]
+
+        class MockDBManager:
+            def execute_query(self, query, params=None):
+                q_lower = query.lower()
+                if "count(*)" in q_lower:
+                    return [{"cnt": 2}]
+                if "limit" in q_lower and "offset" in q_lower:
+                    return users_rows[params[1]:params[1] + params[0]] if params else users_rows
+                if "where id" in q_lower and "users" in q_lower:
+                    # admin_set_user_plan 校验目标用户存在
+                    return [{"id": params[0]}] if params and params[0] in (1, 2) else []
+                return users_rows
+
+        class MockQuotaManager:
+            def list_all_quota_status(self):
+                return [
+                    {
+                        "user_id": 1,
+                        "plan": "team",
+                        "is_active": True,
+                        "within_limit": True,
+                        "daily": {"used": 5, "limit": 100, "remaining": 95},
+                        "monthly": {"used": 20, "limit": 300, "remaining": 280},
+                        "last_daily_reset_at": None,
+                        "last_monthly_reset_at": None,
+                    },
+                    {
+                        "user_id": 2,
+                        "plan": "free",
+                        "is_active": True,
+                        "within_limit": True,
+                        "daily": {"used": 0, "limit": 1, "remaining": 1},
+                        "monthly": {"used": 0, "limit": 1, "remaining": 1},
+                        "last_daily_reset_at": None,
+                        "last_monthly_reset_at": None,
+                    },
+                ]
+
+            def set_plan(self, user_id, plan, is_active=True):
+                return {
+                    "plan": plan,
+                    "is_active": is_active,
+                    "within_limit": True,
+                    "daily": {"used": 0, "limit": 100, "remaining": 100} if plan != "free" else {"used": 0, "limit": 1, "remaining": 1},
+                    "monthly": {"used": 0, "limit": 300, "remaining": 300} if plan != "free" else {"used": 0, "limit": 1, "remaining": 1},
+                    "last_daily_reset_at": None,
+                    "last_monthly_reset_at": None,
+                }
+
+        # 管理员视角：require_admin 直接放行（返回 admin 用户）
+        async def mock_admin_user():
+            return {
+                "id": 1,
+                "username": "alice",
+                "email": "alice@example.com",
+                "role": "admin",
+                "permissions": ["read", "write", "admin"],
+            }
+
+        monkeypatch.setattr(content_optimization, "db_manager", MockDBManager())
+        monkeypatch.setattr(content_optimization, "get_quota_manager", lambda: MockQuotaManager())
+        app.dependency_overrides[content_optimization.require_admin] = mock_admin_user
+
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+        )
+
+    @pytest.fixture
+    def non_admin_client(self, monkeypatch):
+        """非管理员视角：require_admin 抛 403"""
+        app = FastAPI()
+        app.include_router(content_optimization.router)
+
+        from fastapi import HTTPException
+
+        async def mock_require_admin_denied():
+            raise HTTPException(status_code=403, detail="需要管理员权限")
+
+        monkeypatch.setattr(content_optimization, "get_quota_manager", lambda: type("Q", (), {"list_all_quota_status": lambda self: []})())
+        app.dependency_overrides[content_optimization.require_admin] = mock_require_admin_denied
+
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+        )
+
+    @pytest.mark.asyncio
+    async def test_admin_list_users_success(self, admin_client):
+        """管理员可获取用户配额列表"""
+        async with admin_client as client:
+            response = await client.get("/api/v1/content-optimization/admin/users?limit=10&offset=0")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert data["data"]["total"] == 2
+        users = data["data"]["users"]
+        assert len(users) == 2
+        assert users[0]["username"] == "alice"
+        assert users[0]["seo_quota"]["plan"] == "team"
+        assert users[1]["username"] == "bob"
+        assert users[1]["seo_quota"]["plan"] == "free"
+
+    @pytest.mark.asyncio
+    async def test_admin_list_users_forbidden(self, non_admin_client):
+        """非管理员访问 admin 列表返回 403"""
+        async with non_admin_client as client:
+            response = await client.get("/api/v1/content-optimization/admin/users")
+        assert response.status_code == 403
+        assert "需要管理员权限" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_admin_set_plan_success(self, admin_client):
+        """管理员成功设置用户套餐"""
+        async with admin_client as client:
+            response = await client.put(
+                "/api/v1/content-optimization/admin/users/2/plan",
+                json={"plan": "personal", "is_active": True},
+            )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert data["message"] == "套餐更新成功"
+        assert data["data"]["user_id"] == 2
+        assert data["data"]["seo_quota"]["plan"] == "personal"
+
+    @pytest.mark.asyncio
+    async def test_admin_set_plan_invalid_plan(self, admin_client):
+        """非法 plan 值返回 400"""
+        async with admin_client as client:
+            response = await client.put(
+                "/api/v1/content-optimization/admin/users/2/plan",
+                json={"plan": "enterprise", "is_active": True},
+            )
+        assert response.status_code == 400
+        assert "非法套餐" in response.json()["detail"]
+
+    @pytest.mark.asyncio
+    async def test_admin_set_plan_forbidden(self, non_admin_client):
+        """非管理员设置套餐返回 403"""
+        async with non_admin_client as client:
+            response = await client.put(
+                "/api/v1/content-optimization/admin/users/2/plan",
+                json={"plan": "personal", "is_active": True},
+            )
+        assert response.status_code == 403
+        assert "需要管理员权限" in response.json()["detail"]

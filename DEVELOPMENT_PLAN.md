@@ -134,6 +134,7 @@ Day 14 → 收集反馈迭代
 - [x] 后端 SEO 路由首切片（复用 `content-optimization`，已补真实认证 / optimize / history / quota / delete）
 - [x] 前端 SEOAnalyze / SEOOptimize 页面 + Pinia store（`stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，已接 6 个后端接口，复用骨架屏 + stagger 动效）
 - [x] 配额系统（MVP 已落地按次配额 `seo_quota` 服务自建表）
+- [x] 后台套餐管理（admin `require_admin` 守卫 + `list_all_quota_status` + 2 个 admin 端点 + Settings 页 admin 专属 tab，5 个新测试通过）
 - [ ] 部署 + 域名
 
 > 详细路由/前端代码设计见 `autograph-content-sdk/docs/MVP_TECHNICAL_PLAN.md`。

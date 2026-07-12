@@ -70,6 +70,18 @@ class AuthMiddleware:
         except HTTPException:
             return None
 
+    @staticmethod
+    async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+        """
+        管理员权限守卫 — 当前用户必须是 admin 角色，否则 403。
+        用法：current_user: dict = Depends(require_admin)
+        """
+        if current_user.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="需要管理员权限")
+        return current_user
+
+
 # 导出便捷的依赖函数
 get_current_user = AuthMiddleware.get_current_user
 get_current_user_optional = AuthMiddleware.get_current_user_optional
+require_admin = AuthMiddleware.require_admin

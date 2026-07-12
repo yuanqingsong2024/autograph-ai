@@ -82,6 +82,22 @@
                   </div>
                 </el-menu-item>
 
+                <el-menu-item
+                  v-if="userStore.isAdmin"
+                  index="seo-quota"
+                  class="menu-item-enhanced"
+                >
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon system-icon">🛡️</div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">SEO 套餐管理</span>
+                      <span class="menu-item-desc">管理用户 SEO 配额</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
                 <el-menu-item index="system" class="menu-item-enhanced">
                   <div class="menu-item-content">
                     <div class="menu-item-icon-wrapper">
@@ -134,6 +150,21 @@
               <DataCollectionAPIConfig ref="apiConfigRef" />
             </div>
 
+            <!-- SEO 套餐管理（管理员） -->
+            <div
+              v-show="activeMenu === 'seo-quota'"
+              class="seo-quota-config-section"
+            >
+              <Suspense>
+                <template #default>
+                  <SEOQuotaAdmin />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
+            </div>
+
             <!-- 系统信息 -->
             <div v-show="activeMenu === 'system'" class="system-config-section">
               <Suspense>
@@ -179,6 +210,7 @@ import {
 import { useRoute } from "vue-router";
 import { Setting, Check, Connection, Menu } from "@element-plus/icons-vue";
 import { useSettingsData } from "./composables/useSettingsData";
+import { useUserStore } from "@/stores/user";
 import PageHeader from "@/components/PageHeader.vue";
 import { useRipple } from "@/composables/useRipple";
 
@@ -210,8 +242,15 @@ const SystemConfig = defineAsyncComponent({
   timeout: 10000,
 });
 
+const SEOQuotaAdmin = defineAsyncComponent({
+  loader: () => import("./components/SEOQuotaAdmin.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
 // 使用composable管理数据
 const { overviewData, loadOverviewData } = useSettingsData();
+const userStore = useUserStore();
 
 // 响应式数据
 const activeMenu = ref("ai");
@@ -269,10 +308,11 @@ const handleRouteQuery = async () => {
       "api-config": "data-collection-api",
       "data-collection-api": "data-collection-api",
       system: "system",
+      "seo-quota": "seo-quota",
     };
     const menuKey = tabMenuMap[tab] || tab;
     if (
-      ["ai", "platforms", "data-collection-api", "system"].includes(menuKey)
+      ["ai", "platforms", "data-collection-api", "system", "seo-quota"].includes(menuKey)
     ) {
       activeMenu.value = menuKey;
     }
