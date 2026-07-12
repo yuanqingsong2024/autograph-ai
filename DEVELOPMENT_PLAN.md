@@ -132,7 +132,7 @@ Day 14 → 收集反馈迭代
 ### 待办
 - [ ] 数据库迁移：新增 `seo_quotas` / `seo_optimization_records` / `seo_keywords`
 - [x] 后端 SEO 路由首切片（复用 `content-optimization`，已补真实认证 / optimize / history / quota / delete）
-- [ ] 前端 SEOAnalyze / SEOOptimize 页面 + Pinia store
+- [x] 前端 SEOAnalyze / SEOOptimize 页面 + Pinia store（`stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，已接 6 个后端接口，复用骨架屏 + stagger 动效）
 - [x] 配额系统（MVP 已落地按次配额 `seo_quota` 服务自建表）
 - [ ] 部署 + 域名
 
@@ -158,11 +158,14 @@ Day 14 → 收集反馈迭代
 - SDK 测试：33/33 通过
 - backend 测试：205 passed / 9 skipped；4 个失败为预存问题（MinIO 远端连不上 / 发布审批 / 文件统计），与 SDK 改动无关
 - 本轮新增后端 SEO 首切片测试：`test_seo_quota.py` + `test_content_optimization_routes.py`，连同相邻回归共 36/36 通过
-- 前端新增 composable 在项目 tsconfig 下类型检查无报错
+- 前端 SEO 切片：`api/modules/seo.ts` + `stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，vue-tsc 类型检查无新增报错（仅预存 `useDataCollection.ts` / `usePublishing.ts` 报错）
+- 前端 SEO 切片：`api/modules/seo.ts` + `stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，vue-tsc 类型检查无新增报错（仅预存 `useDataCollection.ts` / `usePublishing.ts` 报错）
+- 前端构建已恢复：修复 `RichTextEditor.vue` 的 `BubbleMenu` 导入（`@tiptap/vue-3` v3.10.1 将其移至 `@tiptap/vue-3/menus` 子路径），`npm run build` ✓ built in 9.07s，SEO chunks 正常产出
 
 ### 已知预存问题（非本次范围）
 - backend 缺可选依赖：`playwright_stealth` / `bs4` / `feedparser`，导致 5 个测试模块收集失败
 - `useDataCollection.ts` / `usePublishing.ts` 存在预存类型错误
+- ~~`RichTextEditor.vue` 的 `BubbleMenu` 导入导致 `npm run build` 失败~~ ✅ 已修复（改用 `@tiptap/vue-3/menus` 子路径）
 - 工作区有未纳入版本控制的杂项：`deploy.sh/.bat`、`status.*`、`stop.*`、`DEPLOY.md`、`.zcode/`
 
 ---
@@ -170,5 +173,7 @@ Day 14 → 收集反馈迭代
 ## 七、下一步建议
 
 1. ~~收尾 SDK 解耦~~ ✅ 已完成（`/rewrite` 验收 + workflow 收口）
-2. **继续 SaaS MVP**：进入前端页面（SEOAnalyze / SEOOptimize）或补后台套餐管理入口
-3. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实
+2. ~~前端 SEO 页面~~ ✅ 已完成（SEOAnalyze / SEOOptimize + Pinia store，已接 6 个后端接口）
+3. ~~修复 `RichTextEditor.vue` tiptap 导入~~ ✅ 已完成（`@tiptap/vue-3/menus` 子路径，`npm run build` 通过）
+4. **继续 SaaS MVP**：部署上线（Vercel + Railway，~¥90/月）+ 域名，或补后台套餐管理入口
+5. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实

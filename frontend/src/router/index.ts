@@ -13,6 +13,8 @@ const Settings = () => import("@/views/Settings/index.vue");
 const Messages = () => import("@/views/Messages.vue");
 const UserProfile = () => import("@/views/UserProfile/index.vue");
 const Workflows = () => import("@/views/Workflows/index.vue");
+const SeoAnalyze = () => import("@/views/SEO/Analyze.vue");
+const SeoOptimize = () => import("@/views/SEO/Optimize.vue");
 
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
@@ -88,6 +90,26 @@ const routes = [
         meta: {
           title: "内容库",
           icon: "FolderOpened",
+        },
+      },
+      // SEO 分析
+      {
+        path: "seo/analyze",
+        name: "SeoAnalyze",
+        component: SeoAnalyze,
+        meta: {
+          title: "SEO 分析",
+          icon: "Search",
+        },
+      },
+      // SEO 优化
+      {
+        path: "seo/optimize",
+        name: "SeoOptimize",
+        component: SeoOptimize,
+        meta: {
+          title: "SEO 优化",
+          icon: "MagicStick",
         },
       },
       // 独立页面路由（提供完整功能，支持直接访问）

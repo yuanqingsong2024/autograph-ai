@@ -25,6 +25,7 @@ import {
   trending,
   file,
 } from "./modules/system";
+import { seo } from "./modules/seo";
 
 // 基础设施（供外部直接使用 service 实例的场景）
 import { service, request } from "./client";
@@ -45,6 +46,7 @@ const api = {
   cost,
   statistics,
   trending,
+  seo,
 };
 
 export default api;

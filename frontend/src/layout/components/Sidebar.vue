@@ -36,6 +36,18 @@
           <template #title>内容库</template>
         </el-menu-item>
 
+        <!-- SEO 分析 -->
+        <el-menu-item index="/seo/analyze">
+          <el-icon><Search /></el-icon>
+          <template #title>SEO 分析</template>
+        </el-menu-item>
+
+        <!-- SEO 优化 -->
+        <el-menu-item index="/seo/optimize">
+          <el-icon><MagicStick /></el-icon>
+          <template #title>SEO 优化</template>
+        </el-menu-item>
+
         <!-- 系统设置 -->
         <el-menu-item index="/settings">
           <el-icon><Setting /></el-icon>
@@ -62,6 +74,8 @@ import {
   Setting,
   EditPen,
   FolderOpened,
+  Search,
+  MagicStick,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
@@ -82,6 +96,12 @@ const activeMenu = computed(() => {
   }
   if (path.startsWith("/content-library")) {
     return "/content-library";
+  }
+  if (path.startsWith("/seo/analyze")) {
+    return "/seo/analyze";
+  }
+  if (path.startsWith("/seo/optimize")) {
+    return "/seo/optimize";
   }
   // 旧路由重定向到创作中心
   if (path.startsWith("/data-collection")) {
