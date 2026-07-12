@@ -159,7 +159,6 @@ Day 14 → 收集反馈迭代
 - backend 测试：205 passed / 9 skipped；4 个失败为预存问题（MinIO 远端连不上 / 发布审批 / 文件统计），与 SDK 改动无关
 - 本轮新增后端 SEO 首切片测试：`test_seo_quota.py` + `test_content_optimization_routes.py`，连同相邻回归共 36/36 通过
 - 前端 SEO 切片：`api/modules/seo.ts` + `stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，vue-tsc 类型检查无新增报错（仅预存 `useDataCollection.ts` / `usePublishing.ts` 报错）
-- 前端 SEO 切片：`api/modules/seo.ts` + `stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，vue-tsc 类型检查无新增报错（仅预存 `useDataCollection.ts` / `usePublishing.ts` 报错）
 - 前端构建已恢复：修复 `RichTextEditor.vue` 的 `BubbleMenu` 导入（`@tiptap/vue-3` v3.10.1 将其移至 `@tiptap/vue-3/menus` 子路径），`npm run build` ✓ built in 9.07s，SEO chunks 正常产出
 
 ### 已知预存问题（非本次范围）
