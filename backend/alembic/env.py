@@ -11,22 +11,33 @@ from pathlib import Path
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 
-# 确保 backend 目录在 sys.path 中
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+# alembic/  →  backend/  →  repo root
+REPO_DIR = Path(__file__).resolve().parent.parent.parent
+BACKEND_DIR = REPO_DIR / "backend"
+if str(REPO_DIR) not in sys.path:
+    sys.path.insert(0, str(REPO_DIR))
 
 # 加载环境变量
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(REPO_DIR / ".env")
 
 # 导入 ORM 模型的 Base（Alembic 需要 metadata 来做 autogenerate）
 from models.db_models import Base
 
+# 导入所有服务模型，触发其 Base 注册，使 autogenerate 能看到全部表
+# ai_provider_service 使用 backend.core.database.Base (same as models.db_models)
+from services.ai_provider_service import AIProvider, AIProviderModel  # noqa: F401
+from services.ai_model_service import AIModelConfig  # noqa: F401
+# 服务本地 Base 的模型（各自有独立的 declarative_base）
+from services.api_key_manager import APIKeyModel  # noqa: F401
+from services.usage_tracker import UsageRecordModel, QuotaModel  # noqa: F401
+from services.content_optimizer import OptimizationHistoryModel  # noqa: F401
+from services.seo_quota import SEOQuotaModel  # noqa: F401
+
 config = context.config
 
-# 数据库 URL — 使用项目 SQLite 路径（与 database_config 一致）
-_db_file = BACKEND_DIR.parent / "database" / "autograph_ai.db"
+# 数据库 URL — 与 database_config.py 的 SQLITE_DATABASE_FILE 保持一致
+_db_file = REPO_DIR / "database" / "autograph_ai.db"
 DB_PATH = f"sqlite:///{_db_file}"
 config.set_main_option("sqlalchemy.url", DB_PATH)
 
