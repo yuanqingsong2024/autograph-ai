@@ -689,8 +689,13 @@ if __name__ == "__main__":
     
     from backend.core.settings import settings
     logger.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting {settings.app_name} Backend Server on {settings.host}:{settings.port}...")
+    # Railway 从 repo root 部署（工作目录 = repo root），本地从 backend/ 部署。
+    # 检测是否在 backend/ 子目录中，自动选择正确的导入路径。
+    import os as _os
+    _is_railway = _os.path.exists("../backend")  # repo root 有 backend/ 子目录说明是 Railway
+    _app_path = "main:app" if _is_railway else "backend.main:app"
     uvicorn.run(
-        "backend.main:app",
+        _app_path,
         host=settings.host,
         port=settings.port,
         reload=settings.debug or os.getenv("RELOAD", "true").lower() == "true",
