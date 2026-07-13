@@ -125,17 +125,17 @@ Vue 3 SPA ──HTTP──► FastAPI（薄壳路由）──► autograph_conte
 ```
 Day 4  → 后端 4 路由完成（analyze/optimize/history/quota）
 Day 7  → 前端页面完成（SEOAnalyze / SEOOptimize），可本地测试
-Day 11 → 部署上线（Vercel + Railway，~¥90/月）
+Day 11 → 部署上线（Vercel + Railway，~$10/月）
 Day 14 → 收集反馈迭代
 ```
 
 ### 待办
-- [ ] 数据库迁移：新增 `seo_quotas` / `seo_optimization_records` / `seo_keywords`
+- [x] 数据库迁移（alembic 统一 `initial_schema.py` 含 25 表，清理 4 个服务的 `_ensure_table_exists`）
 - [x] 后端 SEO 路由首切片（复用 `content-optimization`，已补真实认证 / optimize / history / quota / delete）
-- [x] 前端 SEOAnalyze / SEOOptimize 页面 + Pinia store（`stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，已接 6 个后端接口，复用骨架屏 + stagger 动效）
+- [x] 前端 SEOAnalyze / SEOOptimize 页面 + Pinia store
 - [x] 配额系统（MVP 已落地按次配额 `seo_quota` 服务自建表）
-- [x] 后台套餐管理（admin `require_admin` 守卫 + `list_all_quota_status` + 2 个 admin 端点 + Settings 页 admin 专属 tab，5 个新测试通过）
-- [ ] 部署 + 域名
+- [x] 后台套餐管理（admin `require_admin` 守卫 + `list_all_quota_status` + 2 个 admin 端点 + Settings 页 admin 专属 tab）
+- [x] 部署配置（Vercel 前端 + Railway 后端 + PostgreSQL，见 `docs/DEPLOYMENT.md`）
 
 > 详细路由/前端代码设计见 `autograph-content-sdk/docs/MVP_TECHNICAL_PLAN.md`。
 
@@ -184,5 +184,5 @@ Day 14 → 收集反馈迭代
 2. ~~前端 SEO 页面~~ ✅ 已完成（SEOAnalyze / SEOOptimize + Pinia store，已接 6 个后端接口）
 3. ~~修复 `RichTextEditor.vue` tiptap 导入~~ ✅ 已完成（`@tiptap/vue-3/menus` 子路径，`npm run build` 通过）
 4. ~~统一 Alembic 迁移~~ ✅ 已完成（单次 `initial_schema` 含 25 表，清理 4 个 `_ensure_table_exists`，现有 DB stamp 成功）
-5. **继续 SaaS MVP**：部署上线（Vercel + Railway，~¥90/月）+ 域名，或补支付集成
+5. **SaaS MVP 部署上线**：按 `docs/DEPLOYMENT.md` 部署 Vercel + Railway + PostgreSQL（~$10/月）
 6. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实
