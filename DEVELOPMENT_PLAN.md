@@ -8,7 +8,7 @@
 >
 > 当本文件与上述文档冲突时，以本文件为准。各文档保留作为细节参考。
 
-**最近更新**：2026-07-11
+**最近更新**：2026-07-13
 **当前分支**：`feat/content-sdk-decouple`
 
 ---
@@ -153,14 +153,22 @@ Day 14 → 收集反馈迭代
 
 ---
 
-## 六、当前状态快照（2026-07-11）
+## 六、当前状态快照（2026-07-13）
 
 ### 代码健康
 - SDK 测试：33/33 通过
-- backend 测试：205 passed / 9 skipped；4 个失败为预存问题（MinIO 远端连不上 / 发布审批 / 文件统计），与 SDK 改动无关
-- 本轮新增后端 SEO 首切片测试：`test_seo_quota.py` + `test_content_optimization_routes.py`，连同相邻回归共 36/36 通过
+- backend 测试：200 passed / 9 skipped；4 个失败为预存问题（MinIO 远端连不上 / 发布审批 / 文件统计），与 SDK 改动无关
+- 本轮新增后端 SEO 首切片测试：`test_seo_quota.py` + `test_content_optimization_routes.py`，连同相邻回归共 35/35 通过
 - 前端 SEO 切片：`api/modules/seo.ts` + `stores/seo.ts` + `views/SEO/Analyze.vue` + `views/SEO/Optimize.vue`，vue-tsc 类型检查无新增报错（仅预存 `useDataCollection.ts` / `usePublishing.ts` 报错）
 - 前端构建已恢复：修复 `RichTextEditor.vue` 的 `BubbleMenu` 导入（`@tiptap/vue-3` v3.10.1 将其移至 `@tiptap/vue-3/menus` 子路径），`npm run build` ✓ built in 9.07s，SEO chunks 正常产出
+
+### Alembic 迁移统一化（本次完成）
+将 backend 分散的 4 个服务自建表（`ai_provider_service`、`ai_model_service`、`api_key_manager`、`usage_tracker`、`content_optimizer`、`seo_quota`）统一为 Alembic 管理：
+- 新建 `backend/alembic/versions/initial_schema.py`：单次 `create_all` 包含全部 25 张表
+- 删除旧 4 个 revision 文件（`2024_*.py`）
+- `env.py` 导入全部服务模型，触发其 Base 注册以支持 autogenerate diff
+- 现有 DB 执行 `alembic stamp initial_schema` 标记到新版本
+- 清理了 4 个服务的 `_ensure_table_exists` 调用（统一由 Alembic 接管）
 
 ### 已知预存问题（非本次范围）
 - backend 缺可选依赖：`playwright_stealth` / `bs4` / `feedparser`，导致 5 个测试模块收集失败
@@ -175,5 +183,6 @@ Day 14 → 收集反馈迭代
 1. ~~收尾 SDK 解耦~~ ✅ 已完成（`/rewrite` 验收 + workflow 收口）
 2. ~~前端 SEO 页面~~ ✅ 已完成（SEOAnalyze / SEOOptimize + Pinia store，已接 6 个后端接口）
 3. ~~修复 `RichTextEditor.vue` tiptap 导入~~ ✅ 已完成（`@tiptap/vue-3/menus` 子路径，`npm run build` 通过）
-4. **继续 SaaS MVP**：部署上线（Vercel + Railway，~¥90/月）+ 域名，或补后台套餐管理入口
-5. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实
+4. ~~统一 Alembic 迁移~~ ✅ 已完成（单次 `initial_schema` 含 25 表，清理 4 个 `_ensure_table_exists`，现有 DB stamp 成功）
+5. **继续 SaaS MVP**：部署上线（Vercel + Railway，~¥90/月）+ 域名，或补支付集成
+6. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实
