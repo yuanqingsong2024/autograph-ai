@@ -4,7 +4,7 @@ SEO 配额服务
 为 SEO SaaS MVP 提供按次配额（而非 token/cost 配额）。
 采用与 content_optimizer / usage_tracker 一致的服务自建表模式：
 - 本地 declarative Base
-- __init__ 中 _ensure_table_exists()
+- 表结构统一由 alembic/versions/initial_schema.py 建表管理
 - 全局单例 get_quota_manager()
 """
 from __future__ import annotations
@@ -62,14 +62,6 @@ class QuotaManager:
 
     def __init__(self):
         self.db_manager = db_manager
-        self._ensure_table_exists()
-
-    def _ensure_table_exists(self) -> None:
-        """确保配额表存在"""
-        try:
-            Base.metadata.create_all(self.db_manager.engine)
-        except Exception as e:
-            logger.error(f"创建 SEO 配额表失败: {str(e)}")
 
     def _default_limits(self, plan: str) -> Dict[str, int]:
         return self.PLAN_LIMITS.get(plan, self.PLAN_LIMITS["free"])

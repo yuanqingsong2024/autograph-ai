@@ -60,14 +60,6 @@ class ContentOptimizer:
         self._adapter = ModelManagerAIAdapter()
         self._sdk = SDKContentOptimizer(ai_adapter=self._adapter)
         self.db_manager = db_manager
-        self._ensure_table_exists()
-
-    def _ensure_table_exists(self):
-        """确保数据表存在"""
-        try:
-            Base.metadata.create_all(self.db_manager.engine)
-        except Exception as e:
-            logger.error(f"创建优化历史表失败: {str(e)}")
 
     async def analyze_content(
         self,

@@ -39,16 +39,7 @@ class APIKeyManager:
     def __init__(self):
         self.db_manager = db_manager
         self.encryption_service = get_encryption_service()
-        self._ensure_table_exists()
-    
-    def _ensure_table_exists(self):
-        """确保数据表存在"""
-        try:
-            # 创建表（如果不存在）
-            Base.metadata.create_all(self.db_manager.engine)
-        except Exception as e:
-            logger.error(f"创建API密钥表失败: {str(e)}")
-    
+
     async def save_api_key(
         self,
         user_id: int,

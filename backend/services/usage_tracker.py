@@ -54,15 +54,7 @@ class UsageTracker:
     
     def __init__(self):
         self.db_manager = db_manager
-        self._ensure_tables_exist()
-    
-    def _ensure_tables_exist(self):
-        """确保数据表存在"""
-        try:
-            Base.metadata.create_all(self.db_manager.engine)
-        except Exception as e:
-            logger.error(f"创建使用统计表失败: {str(e)}")
-    
+
     async def record_usage(
         self,
         user_id: int,
