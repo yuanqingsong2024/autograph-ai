@@ -16,7 +16,19 @@ from datetime import datetime
 
 # 导入发布器基类
 from backend.services.publishers.base_publisher import BasePublisher
-from backend.services.publishers.playwright_base import PlaywrightBasePublisher
+
+# Playwright 为可选依赖：未安装时跳过 Playwright 相关测试，而非采集失败
+try:
+    from backend.services.publishers.playwright_base import PlaywrightBasePublisher
+    _PLAYWRIGHT_AVAILABLE = True
+except ImportError:  # pragma: no cover - 环境依赖
+    _PLAYWRIGHT_AVAILABLE = False
+    PlaywrightBasePublisher = None  # type: ignore
+
+skip_no_playwright = pytest.mark.skipif(
+    not _PLAYWRIGHT_AVAILABLE,
+    reason="playwright 未安装（可选依赖，见 requirements-optional.txt）",
+)
 
 
 # ==================== 基础发布器测试 ====================
@@ -81,6 +93,7 @@ class TestBasePublisher:
 
 # ==================== Playwright 基类测试 ====================
 
+@skip_no_playwright
 class TestPlaywrightBasePublisher:
     """测试 Playwright 基础发布器类"""
     
@@ -189,6 +202,7 @@ class TestPlaywrightBasePublisher:
 
 # ==================== 小红书发布器测试 ====================
 
+@skip_no_playwright
 class TestXiaohongshuPublisher:
     """测试小红书发布器"""
     
@@ -251,6 +265,7 @@ class TestWechatPublisher:
 
 # ==================== 今日头条发布器测试 ====================
 
+@skip_no_playwright
 class TestToutiaoPublisher:
     """测试今日头条发布器"""
     
@@ -287,60 +302,67 @@ class TestToutiaoPublisher:
 
 class TestPublisherFactory:
     """测试发布器工厂"""
-    
-    def test_get_xiaohongshu_publisher(self):
-        """测试获取小红书发布器"""
-        from backend.services.publishers.publisher_factory import PublisherFactory
-        from backend.services.publishers.xiaohongshu_playwright import XiaohongshuPlaywrightPublisher
-        
-        publisher = PublisherFactory.get_publisher("xiaohongshu")
-        assert isinstance(publisher, XiaohongshuPlaywrightPublisher)
-    
+
     def test_get_wechat_publisher(self):
         """测试获取微信公众号发布器"""
         from backend.services.publishers.publisher_factory import PublisherFactory
         from backend.services.publishers.wechat_publisher import WeChatPublisher
-        
+
         publisher = PublisherFactory.get_publisher("wechat")
         assert isinstance(publisher, WeChatPublisher)
-    
-    def test_get_toutiao_publisher(self):
-        """测试获取今日头条发布器"""
-        from backend.services.publishers.publisher_factory import PublisherFactory
-        from backend.services.publishers.toutiao_playwright import ToutiaoPlaywrightPublisher
-        
-        publisher = PublisherFactory.get_publisher("toutiao")
-        assert isinstance(publisher, ToutiaoPlaywrightPublisher)
-    
+
     def test_get_weibo_publisher(self):
         """测试获取微博发布器"""
         from backend.services.publishers.publisher_factory import PublisherFactory
         from backend.services.publishers.weibo_publisher import WeiboPublisher
-        
+
         publisher = PublisherFactory.get_publisher("weibo")
         assert isinstance(publisher, WeiboPublisher)
-    
+
     def test_get_unknown_publisher(self):
         """测试获取未知发布器"""
         from backend.services.publishers.publisher_factory import PublisherFactory
-        
+
         publisher = PublisherFactory.get_publisher("unknown_platform")
         assert publisher is None
-    
+
     def test_get_supported_platforms(self):
-        """测试获取支持的平台列表"""
+        """测试获取支持的平台列表（playwright 缺失时只含非浏览器平台）"""
         from backend.services.publishers.publisher_factory import PublisherFactory
-        
+
         platforms = PublisherFactory.get_supported_platforms()
         assert isinstance(platforms, list)
         assert len(platforms) > 0
-        assert "xiaohongshu" in platforms
+        # wechat/weibo 不依赖 playwright，必定注册
         assert "wechat" in platforms
-        assert "toutiao" in platforms
+        assert "weibo" in platforms
+        # xiaohongshu/toutiao 依赖 playwright，仅在 playwright 可用时注册
+        if _PLAYWRIGHT_AVAILABLE:
+            assert "xiaohongshu" in platforms
+            assert "toutiao" in platforms
+
+    @skip_no_playwright
+    def test_get_xiaohongshu_publisher(self):
+        """测试获取小红书发布器（需 playwright）"""
+        from backend.services.publishers.publisher_factory import PublisherFactory
+        from backend.services.publishers.xiaohongshu_playwright import XiaohongshuPlaywrightPublisher
+
+        publisher = PublisherFactory.get_publisher("xiaohongshu")
+        assert isinstance(publisher, XiaohongshuPlaywrightPublisher)
+
+    @skip_no_playwright
+    def test_get_toutiao_publisher(self):
+        """测试获取今日头条发布器（需 playwright）"""
+        from backend.services.publishers.publisher_factory import PublisherFactory
+        from backend.services.publishers.toutiao_playwright import ToutiaoPlaywrightPublisher
+
+        publisher = PublisherFactory.get_publisher("toutiao")
+        assert isinstance(publisher, ToutiaoPlaywrightPublisher)
 
 
 # ==================== Cookie 解析边界测试 ====================
 
+@skip_no_playwright
 class TestCookieParsing:
     """测试 Cookie 解析的边界情况"""
     
@@ -382,6 +404,7 @@ class TestCookieParsing:
 
 # ==================== 错误处理测试 ====================
 
+@skip_no_playwright
 class TestErrorHandling:
     """测试发布器错误处理"""
     

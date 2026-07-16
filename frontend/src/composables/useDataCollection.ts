@@ -148,12 +148,12 @@ import { useDebounceFn, useThrottleFn } from "@vueuse/core";
 import { ElMessage, ElMessageBox } from "element-plus";
 import api from "@/api";
 import {
-import { createLogger } from "@/utils/logger";
-const log = createLogger("useDataCollection");
   showSuccess,
   showWarning,
   handleApiError,
 } from "@/utils/error-handler";
+import { createLogger } from "@/utils/logger";
+const log = createLogger("useDataCollection");
 import notificationService from "@/services/NotificationService";
 import { dataCollectionCache } from "@/utils/data-cache-manager";
 import { offlineHandler, OperationType } from "@/utils/offline-handler";
@@ -549,8 +549,11 @@ export function useDataCollection(options = {}) {
           if (allTempItems.length > 0) {
             const sessionId = lastSessionId || Date.now().toString();
             setTempResults(sessionId, allTempItems);
+          }
+        } else {
+          // 单平台采集
+          const response = await api.dataCollection.collect(collectParams);
 
-          } else {
           // 平滑更新进度条
           const steps = 20;
           for (let step = 0; step < steps; step++) {
@@ -603,15 +606,357 @@ export function useDataCollection(options = {}) {
           );
 
           // 设置临时结果 - 需求 5.1, 3.1
-          const hasItems =
-            response.data?.items && response.data.items.length > 0;
           // 修复: 只要有 items 就设置临时结果
           // 条件放宽: 不再强制要求 is_temp 为 true，因为有 items 就意味着需要用户审核
+          const hasItems =
+            response.data?.items && response.data.items.length > 0;
           if (hasItems) {
-            const sessionId = response.data.session_id || Date.now().toString();
+            const sessionId =
+              response.data.session_id || Date.now().toString();
             setTempResults(sessionId, response.data.items);
+          }
+        }
+      } catch (err) {
+        error.value = err;
 
-          } else {
+        // 记录错误信息
+        collectionMetadata.value.errorMessage =
+          err.response?.data?.message ||
+          err.message ||
+          "采集过程中发生未知错误";
+
+        // 记录失败原因 - 需求 6.3
+        failureReason.value =
+          err.response?.data?.detail ||
+          err.response?.data?.message ||
+          err.message ||
+          "采集过程中发生未知错误";
+
+        // 检查是否有备用方式 - 需求 6.3
+        if (err.response?.data?.fallback_available) {
+          fallbackMethod.value = err.response.data.fallback_method || "crawler";
+        }
+
+        handleApiError(err, "数据采集");
+
+        await notificationService.notifySystemError(
+          `数据采集失败: ${err.message}`,
+          "数据采集",
+          { platforms, error: err.message },
+        );
+        throw err;
+      }
+
+      // 记录结束时间和持续时间
+      collectionMetadata.value.endTime = Date.now();
+      collectionMetadata.value.duration =
+        collectionMetadata.value.endTime - collectionMetadata.value.startTime;
+      collectionMetadata.value.completedAt = new Date();
+
+      // 采集完成
+      collecting.value = false;
+      collectionProgress.value.status = "success";
+      collectionProgress.value.percentage = 100.0;
+      collectionProgress.value.current = collectionForm.value.count;
+
+      // 需求 2.1: 确保显示的数量与实际采集数量一致
+      // 优先使用 tempResults.length（实际采集的项目数），如果没有则使用 totalCollected
+      const actualCollectedCount =
+        tempResults.value.length > 0
+          ? tempResults.value.length
+          : totalCollected;
+
+      // 设置成功消息
+      collectionMetadata.value.successMessage = `成功采集 ${actualCollectedCount} 条数据，用时 ${formatDuration(collectionMetadata.value.duration)}`;
+
+      ElMessage.success(
+        `数据采集完成！成功采集 ${actualCollectedCount} 条数据`,
+      );
+
+      // 发送通知
+      await notificationService.notifyDataCollectionComplete(
+        actualCollectedCount,
+        platforms.join(", "),
+        {
+          platforms: platforms,
+          keywords: collectionForm.value.keywords,
+          mode: collectionForm.value.mode,
+        },
+      );
+
+      // 使缓存失效并刷新数据列表
+      dataCollectionCache.invalidatePattern(/^collection-list-/);
+      await loadCollectionData();
+
+      // 注意：临时结果的设置需要在组件层面处理
+      // 因为后端返回的 session_id 和 items 需要在调用 startCollection 的地方获取
+      // 组件可以通过监听 collectionMetadata.completedAt 变化来触发结果审核面板
+    } catch (err) {
+      collecting.value = false;
+      collectionProgress.value.status = "exception";
+      error.value = err;
+
+      // 记录结束时间
+      if (collectionMetadata.value.startTime) {
+        collectionMetadata.value.endTime = Date.now();
+        collectionMetadata.value.duration =
+          collectionMetadata.value.endTime - collectionMetadata.value.startTime;
+      }
+
+      throw err;
+    }
+  };
+
+  /**
+   * 解析搜索结果元数据 - 需求 1.4, 3.1, 1.2
+   * @param {Object} responseData - API响应数据
+   * @param {Array<string>} keywords - 搜索关键词
+   * @param {number} resultCount - 结果数量
+   */
+  const _parseSearchResultMetadata = (responseData, keywords, resultCount) => {
+    // 判断是否为关键词搜索
+    const isKeywordSearch = keywords && keywords.length > 0;
+
+    // 更新搜索结果元数据
+    searchResultMetadata.value.searchKeywords = keywords || [];
+    searchResultMetadata.value.isKeywordSearch = isKeywordSearch;
+    searchResultMetadata.value.resultCount = resultCount;
+    searchResultMetadata.value.hasResults = resultCount > 0;
+
+    // 从API响应中提取额外的元数据
+    if (responseData) {
+      // 如果API返回了搜索相关字段，优先使用
+      if (responseData.search_keywords !== undefined) {
+        searchResultMetadata.value.searchKeywords =
+          responseData.search_keywords || [];
+      }
+      if (responseData.is_keyword_search !== undefined) {
+        searchResultMetadata.value.isKeywordSearch =
+          responseData.is_keyword_search;
+      }
+      // 需求 1.2: 提取关键词搜索降级警告信息
+      if (responseData.keyword_search_supported !== undefined) {
+        searchResultMetadata.value.keywordSearchSupported =
+          responseData.keyword_search_supported;
+      }
+      if (
+        responseData.fallback_warning !== undefined &&
+        responseData.fallback_warning !== null
+      ) {
+        searchResultMetadata.value.fallbackWarning =
+          responseData.fallback_warning;
+        // 需求 1.2: 从降级警告中提取平台名称
+        // 警告格式: "平台 {platform} 不支持关键词搜索..."
+        const platformMatch =
+          responseData.fallback_warning.match(/平台\s*(\S+)\s*不支持/);
+        if (platformMatch && platformMatch[1]) {
+          searchResultMetadata.value.platformName = _getPlatformDisplayName(
+            platformMatch[1],
+          );
+        }
+      } else {
+        searchResultMetadata.value.fallbackWarning = "";
+        searchResultMetadata.value.platformName = "";
+      }
+      // 需求 1.2: 如果响应中直接包含平台名称，优先使用
+      if (responseData.platform) {
+        searchResultMetadata.value.platformName = _getPlatformDisplayName(
+          responseData.platform,
+        );
+      }
+    }
+
+    // 生成无结果时的友好提示 - 需求 1.4
+    if (!searchResultMetadata.value.hasResults) {
+      if (isKeywordSearch) {
+        const keywordStr = keywords.join("、");
+        searchResultMetadata.value.noResultsMessage = `未找到与关键词"${keywordStr}"相关的内容，请尝试其他关键词或调整搜索条件`;
+      } else {
+        searchResultMetadata.value.noResultsMessage =
+          "暂无热门话题数据，请稍后重试或尝试其他平台";
+      }
+    } else {
+      searchResultMetadata.value.noResultsMessage = "";
+    }
+  };
+
+  /**
+   * 获取平台显示名称 - 需求 1.2
+   * @param {string} platformCode - 平台代码
+   * @returns {string} 平台显示名称
+   */
+  const _getPlatformDisplayName = (platformCode) => {
+    return getPlatformLabel(platformCode);
+  };
+
+  /**
+   * 获取无结果提示信息 - 需求 1.4
+   * @returns {string} 无结果提示信息
+   */
+  const getNoResultsMessage = () => {
+    return searchResultMetadata.value.noResultsMessage;
+  };
+
+  /**
+   * 检查是否为关键词搜索 - 需求 3.1
+   * @returns {boolean} 是否为关键词搜索
+   */
+  const isKeywordSearchResult = () => {
+    return searchResultMetadata.value.isKeywordSearch;
+  };
+
+  /**
+   * 获取搜索使用的关键词 - 需求 3.1
+   * @returns {Array<string>} 关键词列表
+   */
+  const getSearchKeywords = () => {
+    return searchResultMetadata.value.searchKeywords;
+  };
+
+  /**
+   * 格式化持续时间
+   * @param {number} ms - 毫秒数
+   * @returns {string} 格式化后的时间文本
+   */
+  const formatDuration = (ms) => {
+    if (!ms) return "0秒";
+
+    const seconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+
+    if (hours > 0) {
+      return `${hours}小时${minutes % 60}分钟`;
+    } else if (minutes > 0) {
+      return `${minutes}分钟${seconds % 60}秒`;
+    } else {
+      return `${seconds}秒`;
+    }
+  };
+
+  /**
+   * 停止采集
+   */
+  const stopCollection = () => {
+    collecting.value = false;
+    collectionProgress.value.status = "exception";
+    collectionProgress.value.percentage = 0;
+    collectionProgress.value.current = 0;
+    ElMessage.warning("采集已停止");
+  };
+
+  /**
+   * 加载采集数据 - 内部实现（带缓存）
+   * @returns {Promise<void>}
+   */
+  const _loadCollectionData = async () => {
+    loading.value = true;
+    error.value = null;
+
+    try {
+      const params = {
+        page: pagination.value.currentPage,
+        size: pagination.value.pageSize,
+      };
+
+      // 添加筛选条件
+      if (filters.value.platform) {
+        params.source = filters.value.platform;
+      }
+
+      if (filters.value.status) {
+        params.status = filters.value.status;
+      }
+
+      // 添加日期筛选
+      if (filters.value.dateRange && filters.value.dateRange.length === 2) {
+        const startDate = new Date(filters.value.dateRange[0]);
+        const endDate = new Date(filters.value.dateRange[1]);
+
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+
+        params.start_date = startDate.toISOString();
+        params.end_date = endDate.toISOString();
+      }
+
+      // 生成缓存键
+      const cacheKey = `collection-list-${JSON.stringify(params)}`;
+
+      // 使用缓存管理器获取数据（缓存优先，后台刷新）
+      const response = await dataCollectionCache.get(cacheKey, () =>
+        api.dataCollection.getList(params),
+      );
+
+      if (response && response.items) {
+        collectionData.value = response.items || [];
+        pagination.value.total = response.total || 0;
+
+        if (collectionData.value.length === 0) {
+          ElMessage.info("暂无采集数据，请先进行数据采集");
+        }
+      } else if (response && response.data) {
+        collectionData.value = response.data.items || [];
+        pagination.value.total = response.data.total || 0;
+
+        if (collectionData.value.length === 0) {
+          ElMessage.info("暂无采集数据，请先进行数据采集");
+        }
+      } else {
+        console.warn("响应数据结构不符合预期:", response);
+        collectionData.value = [];
+        pagination.value.total = 0;
+        ElMessage.warning("数据格式异常，请联系管理员");
+      }
+    } catch (err) {
+      error.value = err;
+      handleApiError(err, "刷新数据", loadCollectionData);
+      collectionData.value = [];
+      pagination.value.total = 0;
+    } finally {
+      loading.value = false;
+    }
+  };
+
+  /**
+   * 加载采集数据 - 防抖版本 (300ms)
+   * 用于搜索和筛选场景，避免频繁请求
+   */
+  const loadCollectionData = useDebounceFn(_loadCollectionData, 300);
+
+  /**
+   * 删除数据
+   * @param {Object} row - 要删除的数据行
+   * @returns {Promise<void>}
+   */
+  const deleteData = async (row) => {
+    try {
+      await ElMessageBox.confirm(
+        `确定要删除数据 "${row.title}" 吗？`,
+        "删除确认",
+        {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning",
+          customClass: "data-collection-delete-confirm",
+        },
+      );
+
+      // 检查网络连接
+      if (!navigator.onLine) {
+        // 离线状态：将删除操作加入队列
+        const operationId = offlineHandler.queueOperation({
+          type: OperationType.API_CALL,
+          name: `删除数据 - ${row.title}`,
+          fn: async () => {
+            await api.dataCollection.delete(row.id);
+            dataCollectionCache.invalidatePattern(/^collection-list-/);
+            await loadCollectionData();
+          },
+          args: [],
+          maxRetries: 3,
+        });
+
         if (operationId) {
           ElMessage.warning(
             "网络离线，删除操作已加入队列，网络恢复后将自动执行",

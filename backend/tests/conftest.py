@@ -8,8 +8,14 @@ import pytest
 import sys
 import os
 
-# 添加项目根目录到 Python 路径
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# 添加项目根目录与 backend 目录到 Python 路径
+# - BACKEND_DIR：使 `from core.xxx` / `from services.xxx` 可解析
+# - PROJECT_ROOT：使 `from backend.xxx` 命名空间包可解析（backend/ 无 __init__.py）
+_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_PROJECT_ROOT = os.path.dirname(_BACKEND_DIR)
+for _p in (_BACKEND_DIR, _PROJECT_ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from fastapi.testclient import TestClient
 

@@ -319,8 +319,11 @@ class TestBucketManagement:
             mock_instance.make_bucket.return_value = None
             
             client = MinIOClient()
+            # __init__ 已调用一次 _ensure_bucket_exists，此处重置 mock 以隔离断言
+            mock_instance.make_bucket.reset_mock()
+
             client._ensure_bucket_exists()
-            
+
             # 验证make_bucket被调用
             mock_instance.make_bucket.assert_called_once()
     

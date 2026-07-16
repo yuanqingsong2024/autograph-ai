@@ -6,7 +6,7 @@
 import os
 import io
 import uuid
-from typing import List, Optional
+from typing import Dict, List, Optional
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import StreamingResponse
@@ -369,27 +369,44 @@ async def get_file_stats(
     current_user: dict = Depends(get_current_user)
 ):
     """
-    获取文件信息
-    
-    Args:
-        object_name: 对象名称（文件路径）
-        
+    获取文件统计信息
+
+    聚合对象存储中的文件数量、总大小及按内容类型分组的统计。
+
     Returns:
-        文件信息
+        文件统计：total_count、total_size、type_stats
     """
     try:
-        # 获取文件信息
-        info_result = minio_client.get_file_info(object_name)
-        
-        if not info_result.get("success"):
-            raise HTTPException(status_code=404, detail=f"文件不存在或获取信息失败: {info_result.get('error')}")
-        
+        list_result = minio_client.list_files(prefix="", max_keys=10000)
+
+        if not list_result.get("success"):
+            raise HTTPException(
+                status_code=500,
+                detail=f"获取文件统计失败: {list_result.get('error')}",
+            )
+
+        files = list_result.get("files", []) or []
+        total_count = len(files)
+        total_size = sum(int(f.get("size", 0) or 0) for f in files)
+
+        # 按内容类型主类（text/image/...）分组统计
+        type_stats: Dict[str, Dict[str, int]] = {}
+        for f in files:
+            ctype = (f.get("content_type") or "unknown").split("/")[0]
+            bucket = type_stats.setdefault(ctype, {"count": 0, "size": 0})
+            bucket["count"] += 1
+            bucket["size"] += int(f.get("size", 0) or 0)
+
         return BaseResponse(
-            message="获取文件信息成功",
-            data=info_result
+            message="获取文件统计成功",
+            data={
+                "total_count": total_count,
+                "total_size": total_size,
+                "type_stats": type_stats,
+            },
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取文件信息失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取文件统计失败: {str(e)}")

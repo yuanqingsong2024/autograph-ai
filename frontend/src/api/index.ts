@@ -31,6 +31,7 @@ import { seo } from "./modules/seo";
 import { service, request } from "./client";
 
 // 聚合 API 对象 — 保持与旧版完全一致的 api.xxx.yyy() 调用方式
+// 响应体：所有业务 endpoint 通过 client.ts 拦截器返回 {success, message, data}
 const api = {
   dataCollection,
   aiGeneration,
