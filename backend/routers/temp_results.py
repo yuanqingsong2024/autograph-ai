@@ -57,19 +57,12 @@ except ImportError:
     from backend.core.database_config import db_manager
 
 
-def _get_user_id_from_request() -> int:
-    """
-    获取当前用户ID
-    
-    注意：在实际应用中，这应该从认证中间件获取
-    这里暂时返回默认用户ID 1
-    """
-    # TODO: 从认证中间件获取真实用户ID
-    return 1
 
 
 @router.get("/preferences")
-async def get_collection_preferences():
+async def get_collection_preferences(
+    current_user: dict = Depends(get_current_user)
+):
     """
     获取用户采集偏好设置
     
@@ -83,7 +76,7 @@ async def get_collection_preferences():
     需求: 15.3, 15.4
     """
     try:
-        user_id = _get_user_id_from_request()
+        user_id = current_user.get("id", 1)
         
         # 查询用户偏好
         query = """
@@ -123,7 +116,10 @@ async def get_collection_preferences():
 
 
 @router.post("/preferences")
-async def save_collection_preferences(request: CollectionPreferenceRequest):
+async def save_collection_preferences(
+    request: CollectionPreferenceRequest,
+    current_user: dict = Depends(get_current_user)
+):
     """
     保存用户采集偏好设置
     
@@ -135,7 +131,7 @@ async def save_collection_preferences(request: CollectionPreferenceRequest):
     需求: 15.1, 15.3
     """
     try:
-        user_id = _get_user_id_from_request()
+        user_id = current_user.get("id", 1)
         
         # 验证 default_method 参数
         valid_methods = ["api", "crawler", "ai", "auto"]
@@ -201,7 +197,9 @@ async def save_collection_preferences(request: CollectionPreferenceRequest):
 
 
 @router.delete("/preferences")
-async def delete_collection_preferences():
+async def delete_collection_preferences(
+    current_user: dict = Depends(get_current_user)
+):
     """
     删除用户采集偏好设置（重置为默认）
     
@@ -210,7 +208,7 @@ async def delete_collection_preferences():
     需求: 5.4 (提供"重新选择"按钮清除保存的偏好)
     """
     try:
-        user_id = _get_user_id_from_request()
+        user_id = current_user.get("id", 1)
         
         # 删除偏好记录
         delete_query = """
@@ -241,6 +239,7 @@ async def delete_collection_preferences():
 
 @router.get("/list")
 async def get_data_collection_list(
+    current_user: dict = Depends(get_current_user),
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(20, ge=1, le=100, description="每页数量"),
     keyword: Optional[str] = Query("", description="搜索关键词"),
@@ -408,14 +407,17 @@ async def check_api_configuration(
 # ============================================================================
 
 @router.delete("/{item_id}")
-async def delete_data_item(item_id: int):
+async def delete_data_item(
+    item_id: int,
+    current_user: dict = Depends(get_current_user)
+):
     """
     删除数据项
     
     - **item_id**: 数据项ID
     """
     try:
-        user_id = _get_user_id_from_request()
+        user_id = current_user.get("id", 1)
         query = "DELETE FROM collected_data WHERE id = %s AND user_id = %s"
         rows_affected = db_manager.execute_update(query, (item_id, user_id))
         
@@ -440,14 +442,17 @@ class BatchDeleteRequest(BaseModel):
 
 
 @router.delete("/batch-delete")
-async def batch_delete_data_items(request: BatchDeleteRequest):
+async def batch_delete_data_items(
+    request: BatchDeleteRequest,
+    current_user: dict = Depends(get_current_user)
+):
     """
     批量删除数据项
     
     - **ids**: 要删除的数据项ID列表
     """
     try:
-        user_id = _get_user_id_from_request()
+        user_id = current_user.get("id", 1)
         if not request.ids:
             return {
                 "status": "success",
@@ -662,7 +667,11 @@ class UpdateTagsRequest(BaseModel):
 
 
 @router.put("/{item_id}/tags")
-async def update_data_item_tags(item_id: int, request: UpdateTagsRequest):
+async def update_data_item_tags(
+    item_id: int,
+    request: UpdateTagsRequest,
+    current_user: dict = Depends(get_current_user)
+):
     """
     更新某条采集记录的标签
     
@@ -670,7 +679,7 @@ async def update_data_item_tags(item_id: int, request: UpdateTagsRequest):
     - **tags**: 更新后的标签数组
     """
     try:
-        user_id = _get_user_id_from_request()
+        user_id = current_user.get("id", 1)
         
         # 将 list 保存为 JSON 字符串
         tags_json = json.dumps(request.tags, ensure_ascii=False)

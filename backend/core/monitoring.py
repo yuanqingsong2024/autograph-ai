@@ -200,9 +200,8 @@ class MonitoringService:
             logger.error(f"发送告警通知失败: {str(e)}")
     
     async def _send_email_alert(self, alert: CostAlert) -> None:
-        """发送邮件告警"""
-        # TODO: 实现邮件发送逻辑
-        logger.info(f"邮件告警: {alert.message}")
+        """发送邮件告警 - 降级为仅记录日志"""
+        logger.info(f"邮件告警 (已降级为日志): {alert.message}")
     
     async def _send_webhook_alert(self, alert: CostAlert) -> None:
         """发送Webhook告警"""

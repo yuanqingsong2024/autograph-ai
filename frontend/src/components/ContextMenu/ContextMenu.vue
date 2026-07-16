@@ -89,9 +89,9 @@ function handleItemClick(item) {
 }
 
 function handleItemHover(item, index) {
-  // 处理子菜单显示逻辑(可扩展)
+  // 子菜单需要：1) 渲染嵌套子菜单 DOM  2) 计算位置防溢出  3) 悬停延时防误触  4) 嵌套状态管理
   if (item.children) {
-    // TODO: 显示子菜单
+    // TODO: 显示子菜单（需独立子组件或递归渲染 + 位置计算 + 延时触发）
   }
 }
 

@@ -152,13 +152,13 @@ export function useBatchOperations(contentType = "data_collection") {
           contentType,
           result: response.result,
         },
+        // 批量删除不可逆，undo 需要后端支持软删除或回收站机制
         undo: async () => {
-          // TODO: 实现撤销逻辑
-          ElMessage.info("撤销批量删除功能开发中");
+          ElMessage.info("批量删除不可撤销：需后端支持软删除/回收站机制");
         },
+        // 批量删除不支持 redo
         redo: async () => {
-          // TODO: 实现重做逻辑
-          ElMessage.info("重做批量删除功能开发中");
+          ElMessage.info("该操作不支持重做，请重新执行批量删除");
         },
       });
 
@@ -258,13 +258,12 @@ export function useBatchOperations(contentType = "data_collection") {
           platforms,
           result: response.result,
         },
+        // 批量发布撤销：需后端支持取消已提交的任务
         undo: async () => {
-          // TODO: 实现撤销逻辑(取消发布)
-          ElMessage.info("撤销批量发布功能开发中");
+          ElMessage.info("批量发布撤销需后端支持任务取消机制");
         },
         redo: async () => {
-          // TODO: 实现重做逻辑
-          ElMessage.info("重做批量发布功能开发中");
+          ElMessage.info("该操作不支持重做，请重新执行批量发布");
         },
       });
 

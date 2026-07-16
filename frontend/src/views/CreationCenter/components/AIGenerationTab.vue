@@ -764,8 +764,15 @@ const addToHistory = (result) => {
  * 编辑内容 - 需求 7.4
  */
 const handleEdit = () => {
-  // TODO: 打开编辑器
-  ElMessage.info("编辑功能开发中");
+  // 复用全页导航上下文，将当前结果带入编辑器
+  workflowStore.prepareNavigateToFullPage("ai-generation", {
+    form: { ...form.value },
+    currentResult: currentResult.value,
+  });
+  router.push({
+    path: "/ai-generation",
+    query: { from: "creation-center", mode: "edit" },
+  });
 };
 
 /**
