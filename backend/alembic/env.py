@@ -36,10 +36,29 @@ from services.seo_quota import SEOQuotaModel  # noqa: F401
 
 config = context.config
 
-# 数据库 URL — 与 database_config.py 的 SQLITE_DATABASE_FILE 保持一致
-_db_file = REPO_DIR / "database" / "autograph_ai.db"
-DB_PATH = f"sqlite:///{_db_file}"
-config.set_main_option("sqlalchemy.url", DB_PATH)
+# ── 数据库 URL 决策逻辑 ─────────────────────────────────────────────────────
+# 优先级：命令行 --postgres > 环境变量 DATABASE_URL > DATABASE_TYPE > 默认 SQLite
+# Railway 生产使用 DATABASE_URL（由 PostgreSQL add-on 自动注入），
+# 开发环境默认 SQLite，DATABASE_TYPE=postgresql 时回退到本地 PostgreSQL。
+_db_type = os.getenv("DATABASE_TYPE", "sqlite").lower()
+_db_url = os.getenv("DATABASE_URL", "").strip()
+
+if _db_url:
+    # 显式指定了 DATABASE_URL（Railway 生产路径）
+    DB_URL = _db_url
+elif _db_type == "postgresql":
+    _pg_host = os.getenv("PG_HOST", "localhost")
+    _pg_port = os.getenv("PG_PORT", "5432")
+    _pg_user = os.getenv("PG_USER", "postgres")
+    _pg_pass = os.getenv("PG_PASSWORD", "postgres")
+    _pg_db = os.getenv("PG_DATABASE", "autograph")
+    DB_URL = f"postgresql://{_pg_user}:{_pg_pass}@{_pg_host}:{_pg_port}/{_pg_db}"
+else:
+    # 默认 SQLite（开发环境）
+    _db_file = REPO_DIR / "database" / "autograph_ai.db"
+    DB_URL = f"sqlite:///{_db_file}"
+
+config.set_main_option("sqlalchemy.url", DB_URL)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

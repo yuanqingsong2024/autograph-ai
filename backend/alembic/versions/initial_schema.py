@@ -21,7 +21,6 @@ Create Date: 2026-07-13
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import sqlite
 
 revision = "initial_schema"
 down_revision = None
@@ -30,25 +29,22 @@ depends_on = None
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Helpers — every Column MUST have a name for PostgreSQL compatibility
 # ---------------------------------------------------------------------------
 
-def _bool_col(default=False):
-    """SQLite-compatible boolean column using Integer(0/1)."""
-    return sa.Column(sa.Integer, default=1 if default else 0, nullable=False)
+def _dt_col(name: str, default="now", nullable=False):
+    """DateTime column with name, defaulting to CURRENT_TIMESTAMP."""
+    return sa.Column(name, sa.DateTime, default=sa.text("CURRENT_TIMESTAMP"), nullable=nullable)
 
 
-def _datetime_col(default="now", nullable=False):
-    """DateTime column defaulting to CURRENT_TIMESTAMP."""
-    return sa.Column(
-        sa.DateTime,
-        default=sa.text("CURRENT_TIMESTAMP"),
-        nullable=nullable,
-    )
+def _text_col(name: str, nullable=True, default=None):
+    """Text column with name."""
+    return sa.Column(name, sa.Text, nullable=nullable, default=default)
 
 
-def _text_col(nullable=True, default=None):
-    return sa.Column(sa.Text, nullable=nullable, default=default)
+def _bool_col(name: str, default=False):
+    """Boolean column (Integer 0/1) with name."""
+    return sa.Column(name, sa.Integer, default=1 if default else 0, nullable=False)
 
 
 # ---------------------------------------------------------------------------
@@ -68,8 +64,8 @@ def _create_users():
         sa.Column("is_admin", sa.String(10), default="false"),
         sa.Column("github_id", sa.String(50), nullable=True),
         sa.Column("google_id", sa.String(50), nullable=True),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
         sa.Column("last_login", sa.DateTime, nullable=True),
     )
 
@@ -80,10 +76,10 @@ def _create_user_config():
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("config_key", sa.String(100), nullable=False),
-        _text_col(),
-        _text_col(),
-        _datetime_col(),
-        _datetime_col(),
+        _text_col("config_value"),
+        _text_col("description"),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
 
 
@@ -93,10 +89,10 @@ def _create_notifications():
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("title", sa.String(200), nullable=False),
-        _text_col(nullable=False),
+        _text_col("content", nullable=False),
         sa.Column("type", sa.String(50), default="info"),
         sa.Column("is_read", sa.String(10), default="false"),
-        _datetime_col(),
+        _dt_col("created_at"),
     )
 
 
@@ -111,15 +107,15 @@ def _create_collected_data():
         sa.Column("code", sa.String(50), nullable=False, unique=True),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("title", sa.String(500), nullable=False),
-        _text_col(),
+        _text_col("content"),
         sa.Column("platform", sa.String(50), nullable=True),
         sa.Column("url", sa.String(1000), nullable=True),
         sa.Column("engagement", sa.Integer, default=0),
         sa.Column("keywords", sa.Text, nullable=True),
         sa.Column("tags", sa.Text, nullable=True),
         sa.Column("status", sa.String(20), default="success"),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
 
 
@@ -129,8 +125,8 @@ def _create_generated_content():
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("title", sa.String(500), nullable=False),
-        _text_col(nullable=False),
-        _text_col(),
+        _text_col("content", nullable=False),
+        _text_col("summary"),
         sa.Column("tags", sa.Text, nullable=True),
         sa.Column("platform", sa.String(50), nullable=True),
         sa.Column("content_type", sa.String(50), nullable=True),
@@ -138,8 +134,8 @@ def _create_generated_content():
         sa.Column("status", sa.String(20), default="draft"),
         sa.Column("source_data_ids", sa.Text, nullable=True),
         sa.Column("word_count", sa.Integer, default=0),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
 
 
@@ -150,11 +146,11 @@ def _create_document_versions():
         sa.Column("content_id", sa.Integer, sa.ForeignKey("generated_content.id"), nullable=False),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("version_name", sa.String(100), nullable=True),
-        _text_col(nullable=False),
+        _text_col("content", nullable=False),
         sa.Column("title", sa.String(500), nullable=True),
-        _text_col(),
-        _datetime_col(),
-        _bool_col(default=False),
+        _text_col("changelog"),
+        _dt_col("created_at"),
+        _bool_col("is_published", default=False),
     )
     op.create_index("ix_document_versions_content_id", "document_versions", ["content_id"])
 
@@ -169,9 +165,9 @@ def _create_publish_records():
         sa.Column("platform_post_id", sa.String(100), nullable=True),
         sa.Column("status", sa.String(20), default="pending"),
         sa.Column("publish_time", sa.DateTime, nullable=True),
-        _text_col(),
-        _text_col(),
-        _datetime_col(),
+        _text_col("error_message"),
+        _text_col("metadata"),
+        _dt_col("created_at"),
     )
 
 
@@ -184,12 +180,12 @@ def _create_system_settings():
         "system_settings",
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("setting_key", sa.String(100), nullable=False, unique=True),
-        _text_col(),
+        _text_col("setting_value"),
         sa.Column("setting_type", sa.String(50), default="string"),
-        _text_col(),
-        _bool_col(default=True),
-        _datetime_col(),
-        _datetime_col(),
+        _text_col("description"),
+        _bool_col("is_active", default=True),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
     op.create_index("ix_system_settings_key", "system_settings", ["setting_key"])
 
@@ -200,11 +196,11 @@ def _create_platform_settings():
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("platform_name", sa.String(50), nullable=False),
         sa.Column("setting_key", sa.String(100), nullable=False),
-        _text_col(),
-        _bool_col(default=False),
-        _bool_col(default=True),
-        _datetime_col(),
-        _datetime_col(),
+        _text_col("config_value"),
+        _bool_col("is_active", default=False),
+        _bool_col("is_required", default=True),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
     op.create_index("ix_platform_settings_platform_name", "platform_settings", ["platform_name"])
 
@@ -214,13 +210,13 @@ def _create_security_settings():
         "security_settings",
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("setting_key", sa.String(100), nullable=False, unique=True),
-        _text_col(),
+        _text_col("setting_value"),
         sa.Column("setting_type", sa.String(50), default="string"),
-        _bool_col(default=False),
-        _text_col(),
-        _bool_col(default=True),
-        _datetime_col(),
-        _datetime_col(),
+        _bool_col("is_active", default=False),
+        _text_col("description"),
+        _bool_col("is_visible", default=True),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
 
 
@@ -229,12 +225,12 @@ def _create_database_settings():
         "database_settings",
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("setting_key", sa.String(100), nullable=False, unique=True),
-        _text_col(),
+        _text_col("setting_value"),
         sa.Column("setting_type", sa.String(50), default="string"),
-        _text_col(),
-        _bool_col(default=True),
-        _datetime_col(),
-        _datetime_col(),
+        _text_col("description"),
+        _bool_col("is_active", default=True),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
 
 
@@ -243,11 +239,11 @@ def _create_backup_records():
         "backup_records",
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("backup_type", sa.String(50), nullable=False),
-        _text_col(),
+        _text_col("file_path"),
         sa.Column("file_size", sa.BigInteger, nullable=True),
         sa.Column("status", sa.String(20), default="pending"),
-        _text_col(),
-        _datetime_col(),
+        _text_col("error_message"),
+        _dt_col("created_at"),
         sa.Column("completed_at", sa.DateTime, nullable=True),
     )
 
@@ -262,11 +258,11 @@ def _create_workflows():
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("name", sa.String(200), nullable=False),
-        _text_col(),
+        _text_col("description"),
         sa.Column("dag_config", sa.Text, nullable=True),  # JSON
-        _bool_col(default=True),
-        _datetime_col(),
-        _datetime_col(),
+        _bool_col("is_active", default=True),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
 
 
@@ -278,11 +274,11 @@ def _create_workflow_runs():
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("status", sa.String(20), default="pending"),
         sa.Column("current_node", sa.String(100), nullable=True),
-        _text_col(),
-        _text_col(),
+        _text_col("result"),
+        _text_col("error_message"),
         sa.Column("started_at", sa.DateTime, nullable=True),
         sa.Column("completed_at", sa.DateTime, nullable=True),
-        _datetime_col(),
+        _dt_col("created_at"),
     )
 
 
@@ -296,17 +292,17 @@ def _create_ai_providers():
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("provider_key", sa.String(50), nullable=False, unique=True),
         sa.Column("display_name", sa.String(100), nullable=False),
-        _text_col(),
-        _text_col(),
+        _text_col("description"),
+        _text_col("capabilities"),
         sa.Column("base_url", sa.String(500), nullable=True),
         sa.Column("icon_url", sa.String(500), nullable=True),
         sa.Column("website", sa.String(500), nullable=True),
         sa.Column("docs_url", sa.String(500), nullable=True),
-        _bool_col(default=True),
-        _bool_col(default=True),
+        _bool_col("is_active", default=True),
+        _bool_col("is_visible", default=True),
         sa.Column("sort_order", sa.Integer, default=0, nullable=False),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
     op.create_index("ix_ai_providers_key", "ai_providers", ["provider_key"])
 
@@ -325,12 +321,12 @@ def _create_ai_provider_models():
         sa.Column("input_price", sa.Float, default=0.0),
         sa.Column("output_price", sa.Float, default=0.0),
         sa.Column("default_temperature", sa.Float, default=0.7),
-        _bool_col(default=True),
-        _bool_col(default=False),
-        _bool_col(default=True),
+        _bool_col("is_active", default=True),
+        _bool_col("is_deprecated", default=False),
+        _bool_col("supports_function_calling", default=True),
         sa.Column("sort_order", sa.Integer, default=0, nullable=False),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
     op.create_index("ix_ai_provider_models_provider_id", "ai_provider_models", ["provider_id"])
 
@@ -342,22 +338,22 @@ def _create_ai_model_configs():
         sa.Column("model_name", sa.String(100), nullable=False, unique=True),
         sa.Column("display_name", sa.String(200), nullable=False),
         sa.Column("provider", sa.String(50), nullable=False),
-        _text_col(),
-        _text_col(),
+        _text_col("api_key"),
+        _text_col("description"),
         sa.Column("base_url", sa.String(500), nullable=True),
         sa.Column("model_type", sa.String(50), nullable=False),
         sa.Column("max_tokens", sa.Integer, default=2000),
         sa.Column("temperature", sa.Float, default=0.7),
         sa.Column("cost_per_1k_tokens", sa.Float, default=0.0),
-        _bool_col(default=False),
-        _bool_col(default=True),
-        _bool_col(default=True),
+        _bool_col("is_active", default=False),
+        _bool_col("supports_streaming", default=True),
+        _bool_col("is_default", default=True),
         sa.Column("total_requests", sa.Integer, default=0),
         sa.Column("total_tokens", sa.Integer, default=0),
         sa.Column("total_cost", sa.Float, default=0.0),
         sa.Column("last_used_at", sa.DateTime, nullable=True),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
     op.create_index("ix_ai_model_configs_model_name", "ai_model_configs", ["model_name"])
     op.create_index("ix_ai_model_configs_provider", "ai_model_configs", ["provider"])
@@ -374,12 +370,12 @@ def _create_api_keys():
         sa.Column("user_id", sa.Integer, nullable=False),
         sa.Column("provider", sa.String(50), nullable=False),
         sa.Column("key_name", sa.String(100), nullable=False),
-        _text_col(),
-        _text_col(),
-        _bool_col(default=True),
-        _bool_col(default=False),
-        _datetime_col(),
-        _datetime_col(),
+        _text_col("api_key"),
+        _text_col("description"),
+        _bool_col("is_active", default=True),
+        _bool_col("is_verified", default=False),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
         sa.Column("last_used_at", sa.DateTime, nullable=True),
     )
     op.create_index("ix_api_keys_user_id", "api_keys", ["user_id"])
@@ -399,8 +395,8 @@ def _create_ai_usage_records():
         sa.Column("cost", sa.Float, default=0.0),
         sa.Column("duration_ms", sa.Integer, default=0),
         sa.Column("status", sa.String(20), default="success"),
-        _text_col(),
-        _datetime_col(),
+        _text_col("metadata"),
+        _dt_col("created_at"),
     )
     op.create_index("ix_ai_usage_records_user_id", "ai_usage_records", ["user_id"])
     op.create_index("ix_ai_usage_records_provider", "ai_usage_records", ["provider"])
@@ -418,8 +414,8 @@ def _create_ai_quotas():
         sa.Column("monthly_cost_limit", sa.Float, default=300.0),
         sa.Column("alert_threshold", sa.Float, default=0.8),
         sa.Column("is_active", sa.Integer, default=1),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
     )
     op.create_index("ix_ai_quotas_user_id", "ai_quotas", ["user_id"])
 
@@ -430,8 +426,8 @@ def _create_optimization_history():
         sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
         sa.Column("user_id", sa.Integer, nullable=False),
         sa.Column("content_id", sa.Integer, nullable=True),
-        _text_col(),
-        _text_col(),
+        _text_col("before_content"),
+        _text_col("after_content"),
         sa.Column("optimization_type", sa.String(50), nullable=False),
         sa.Column("before_score", sa.Integer, default=0),
         sa.Column("before_seo_score", sa.Integer, default=0),
@@ -443,7 +439,7 @@ def _create_optimization_history():
         sa.Column("model_used", sa.String(100), nullable=True),
         sa.Column("tokens_used", sa.Integer, default=0),
         sa.Column("cost", sa.Float, default=0.0),
-        _datetime_col(),
+        _dt_col("created_at"),
     )
     op.create_index("ix_optimization_history_user_id", "optimization_history", ["user_id"])
 
@@ -458,11 +454,11 @@ def _create_seo_quota():
         sa.Column("daily_optimize_used", sa.Integer, nullable=False, default=0),
         sa.Column("monthly_optimize_limit", sa.Integer, nullable=False, default=1),
         sa.Column("monthly_optimize_used", sa.Integer, nullable=False, default=0),
-        _datetime_col(),
-        _datetime_col(),
-        _bool_col(default=True),
-        _datetime_col(),
-        _datetime_col(),
+        _dt_col("created_at"),
+        _dt_col("updated_at"),
+        _bool_col("is_active", default=True),
+        _dt_col("last_reset_at"),
+        _dt_col("monthly_reset_at"),
     )
     op.create_index("ix_seo_quota_user_id", "seo_quota", ["user_id"])
 
@@ -475,22 +471,22 @@ def _create_sql_only_tables():
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS data_collection_api_configs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL,
             service_name VARCHAR(50) NOT NULL,
             api_key TEXT,
             api_secret TEXT,
             agent_id VARCHAR(200),
             base_url VARCHAR(500),
-            enabled BOOLEAN DEFAULT 1,
+            enabled BOOLEAN DEFAULT true,
             rate_limit INTEGER DEFAULT 60,
             monthly_quota INTEGER DEFAULT 10000,
             cost_per_call REAL DEFAULT 0.0,
             total_calls INTEGER DEFAULT 0,
             total_cost REAL DEFAULT 0.0,
-            last_call_at DATETIME,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            last_call_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(user_id, service_name),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
@@ -504,13 +500,13 @@ def _create_sql_only_tables():
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS user_collection_preferences (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL UNIQUE,
             default_method VARCHAR(20) DEFAULT 'auto',
-            remember_choice BOOLEAN DEFAULT 1,
+            remember_choice BOOLEAN DEFAULT true,
             cost_warning_threshold REAL DEFAULT 10.0,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
         """
@@ -523,7 +519,7 @@ def _create_sql_only_tables():
     op.execute(
         """
         CREATE TABLE IF NOT EXISTS temp_collection_results (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             session_id VARCHAR(36) NOT NULL,
             user_id INTEGER NOT NULL,
             title TEXT NOT NULL,
@@ -534,8 +530,8 @@ def _create_sql_only_tables():
             images TEXT,
             featured_image TEXT,
             metadata TEXT,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            expires_at DATETIME,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
         """
@@ -577,8 +573,6 @@ def upgrade():
 
 
 def downgrade():
-    # SQLite doesn't support DROP TABLE IF EXISTS ordering concerns for FKs,
-    # but we drop in reverse dependency order.
     op.execute("DROP TABLE IF EXISTS temp_collection_results")
     op.execute("DROP TABLE IF EXISTS user_collection_preferences")
     op.execute("DROP TABLE IF EXISTS data_collection_api_configs")

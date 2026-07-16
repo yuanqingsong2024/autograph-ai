@@ -2,6 +2,7 @@
 
 > 本项目采用 **Vercel（前端）+ Railway（后端）** 架构部署。
 > 预估成本：**$10/月**（Vercel Hobby $0 + Railway Starter $5 + PostgreSQL $5）
+> 前置工具：**Railway CLI**（执行数据库迁移必需）：`npm install -g @railway/cli`
 
 ---
 
@@ -88,17 +89,37 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 > **至少配置一个**，否则 AI 功能（内容生成/优化/分析）无法使用。
 
-### 步骤 5：运行数据库迁移
+### 步骤 5：运行数据库迁移（重要！首次部署必须执行）
 
-Railway 部署完成后，执行一次 Alembic 迁移（创建所有表）：
+Railway 部署完成后，必须执行一次 Alembic 迁移来创建所有数据库表：
 
-1. 在 Railway 项目中，点击 **Deployments** → 最新部署 → **Logs**
-2. 打开 Railway 提供的 **Shell**（或通过 `railway run` CLI）：
+**方式 A：通过 Railway 控制台 Shell（推荐）**
+
+1. Railway 项目 → **Deployments** → 等待最新部署状态变为 `SUCCESSFUL`
+2. 点击该部署 → **Runtime Logs** 面板右上角 → **Shell**
+3. 在 Shell 中执行：
    ```bash
    cd backend && alembic upgrade head
    ```
+   预期输出：`Running migration xxx_initial_schema ... done`
 
-或者在 Railway 的 **Start Command** 中追加迁移命令（不推荐，每次启动都会执行）。
+**方式 B：通过 Railway CLI**
+
+```bash
+# 安装 Railway CLI
+npm install -g @railway/cli
+
+# 登录
+railway login
+
+# 关联项目（首次需要）
+railway link
+
+# 在 Railway 环境中运行迁移
+railway run alembic upgrade head
+```
+
+> ⚠️ **如果不执行此步骤**，数据库将没有表，所有 API 请求都会返回 500 错误。
 
 ### 步骤 6：验证后端
 
@@ -238,7 +259,43 @@ ALLOWED_ORIGINS=https://your-custom-domain.com
 
 ---
 
-## 相关文件
+## 部署检查清单（上线前必查）
+
+> 按以下顺序逐项核对，全部 ✅ 后方可宣布上线就绪。
+
+### Railway 后端
+
+- [ ] `ENVIRONMENT=production`
+- [ ] `DATABASE_TYPE=postgresql`
+- [ ] `DATABASE_URL` 已由 Railway PostgreSQL add-on 自动注入（无需手动填写）
+- [ ] `JWT_SECRET_KEY` / `SECRET_KEY` / `ENCRYPTION_MASTER_KEY` 已生成并填入（长度 ≥ 32 位）
+- [ ] `ALLOWED_ORIGINS` 已填入 Vercel 域名（首次部署后补填）
+- [ ] `DEBUG=false`
+- [ ] `LOG_LEVEL=INFO`
+- [ ] `LOG_FILE_ENABLED=false`
+- [ ] `MINIO_ENABLED=false`
+- [ ] `REDIS_ENABLE=false`
+- [ ] `SKIP_SCHEDULER=true`
+- [ ] 至少一个 `*_API_KEY` 已配置（DASHSCOPE_API_KEY 等）
+- [ ] **alembic upgrade head 已执行**（首次部署最关键步骤）
+
+### Vercel 前端
+
+- [ ] Root Directory = `frontend`
+- [ ] Build Command = `npm install --legacy-peer-deps && npm run build`
+- [ ] Output Directory = `dist`
+- [ ] `VITE_API_BASE_URL` 已填入 Railway 后端域名
+- [ ] 首次部署后已将 Vercel 域名回填到 Railway `ALLOWED_ORIGINS`
+
+### 验证测试
+
+- [ ] `https://<railway>.up.railway.app/docs` Swagger 可访问
+- [ ] `https://<railway>.up.railway.app/api/health` 返回 200
+- [ ] 前端注册/登录流程正常（JWT 认证链路验证）
+- [ ] AI 内容生成功能正常（至少一个 provider 可用）
+- [ ] CORS 无报错（浏览器控制台 clean）
+
+### 相关文件
 
 | 文件 | 用途 |
 |------|------|

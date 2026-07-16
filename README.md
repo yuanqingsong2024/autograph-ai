@@ -1,454 +1,222 @@
 # 🤖 Autograph.ai
 
-> 智能内容创作与多平台发布系统 - 个人版
+> AI 内容创作 + SEO 优化 + 多平台发布系统（SEO SaaS 方向）
 
-一个基于 AI 的智能内容创作平台，支持自动化信息采集、AI 内容生成和多平台发布。专为个人创作者和小团队设计，让内容创作变得更加高效和智能。
+一个基于 AI 的智能内容创作平台，支持 SEO 关键词研究、AI 内容生成与优化、多平台发布。面向独立博主和内容营销团队设计。
 
 ## ✨ 核心功能
 
-### 📊 智能数据采集
-- **多平台信息收集**：支持微博、知乎、百度、今日头条等主流平台
-- **关键词智能筛选**：基于关键词、热度、时间等条件精准采集
-- **实时数据更新**：获取最新热点和趋势信息
-- **数据清洗整理**：自动去重、格式化和分类
+### 📊 SEO 关键词研究
+- 关键词挖掘与竞争度分析
+- 搜索趋势追踪与热点发现
+- 内容策略建议
 
 ### 🧠 AI 内容生成
-- **多模型支持**：集成 OpenAI GPT-4、Claude-3 等先进 AI 模型
-- **多样化内容类型**：文章、社交媒体帖子、产品描述等
-- **个性化写作风格**：专业、轻松、幽默等多种语调
-- **智能内容优化**：自动调整长度、语言和结构
+- **多模型支持**：Claude、文心一言、智谱 AI、OpenAI GPT 系列
+- **SEO 优化内容**：根据目标关键词生成搜索引擎友好的文章
+- **内容改写与优化**：一键优化现有内容质量
+- **批量生成**：支持批量内容生产
 
 ### 📤 多平台发布
-- **一键多平台发布**：同时发布到微信公众号、微博、知乎等
-- **平台适配优化**：自动适配不同平台的格式要求
-- **定时发布**：支持预约发布和批量管理
-- **发布状态跟踪**：实时监控发布结果和状态
+- **多平台支持**：微信公众号、微博、知乎、小红书等
+- **格式自动适配**：不同平台内容格式自动转换
+- **发布历史追踪**：完整的发布记录与状态监控
 
 ### ⚙️ 智能管理后台
-- **可视化数据面板**：直观展示采集、生成和发布数据
-- **配置管理**：API 密钥、平台账号、系统参数统一管理
-- **历史记录**：完整的操作历史和数据备份
-- **性能监控**：系统状态和性能指标实时监控
+- **配额管理**：用户额度追踪与限制
+- **API 密钥管理**：多 AI 模型密钥统一管理（加密存储）
+- **系统配置**：灵活的系统参数配置
 
 ## 🔧 技术架构
 
 ### 核心技术栈
 
-- **前端框架**：Vue 3 (Composition API + TypeScript) + Electron 桌面端
-- **后端框架**：FastAPI (Python 3.9+) - 高性能异步 API
-- **数据库**：PostgreSQL（生产环境）/ SQLite（开发环境）
-- **AI 集成**：通义千问、文心一言、智谱AI、OpenAI GPT-4
-- **数据采集**：聚合数据 API、Jina Reader、自研爬虫适配器
-- **存储服务**：MinIO 对象存储（头像/文件）
+| 层级 | 技术选型 | 说明 |
+|---|---|---|
+| 前端 | Vue 3 + TypeScript + Vite | Composition API + Pinia + Tiptap 富文本 |
+| 后端 | FastAPI (Python 3.12) | 异步 API + SQLAlchemy 2.0 + Alembic |
+| 数据库 | PostgreSQL（生产）/ SQLite（开发）| 通过 `DATABASE_TYPE` 切换 |
+| AI 集成 | DashScope / OpenAI / ZhipuAI / Ernie | 统一 SDK 抽象层 |
+| 数据采集 | 自研爬虫 + Jina Reader + 聚合数据 API | |
+| 对象存储 | MinIO（可选）/ Railway 内置 PostgreSQL | |
+| 部署 | Vercel（前端）+ Railway（后端 + PostgreSQL）| ~$10/月 |
 
 ### 系统架构
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│                    Electron 桌面应用                          │
-│  ┌──────────────────────────────────────────────────────┐    │
-│  │              Vue 3 + TypeScript 前端                  │    │
-│  │  Dashboard | 创作中心 | 内容库 | 设置 | 用户中心      │    │
-│  └───────────────────────┬──────────────────────────────┘    │
-└──────────────────────────┼───────────────────────────────────┘
-                           │ HTTP/REST API
-┌──────────────────────────┴───────────────────────────────────┐
-│                    FastAPI 后端 (/api/v1/)                    │
-│                                                              │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐          │
-│  │  数据采集    │  │  AI 生成    │  │  内容发布    │          │
-│  │  (爬虫/API) │──│  (多模型)   │──│  (多平台)   │          │
-│  └─────────────┘  └─────────────┘  └─────────────┘          │
-│                                                              │
-│  JWT 认证 | 速率限制 | 统一异常处理 | 后台调度器             │
-└──────────────────────────┬───────────────────────────────────┘
-                           │
-              ┌────────────┴────────────┐
-              │  PostgreSQL / SQLite    │
-              │  + MinIO 对象存储       │
-              └─────────────────────────┘
+                         用户浏览器
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────┐
+│   Vercel（前端）                              Vue 3 SPA │
+│   *.vercel.app                                 axios 直连│
+└────────────────────────┬────────────────────────────────┘
+                         │ HTTP / Authorization: Bearer
+                         ▼
+┌─────────────────────────────────────────────────────────┐
+│   Railway（后端）                 FastAPI + uvicorn      │
+│   *.up.railway.app       JWT 认证 / 速率限制 / Alembic  │
+│   ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
+│  │  SEO 路由     │  │  AI 内容路由  │  │  发布路由    │  │
+│  │  /api/seo/*   │──│  /api/ai/*   │──│  /api/pub/*  │  │
+│  └──────────────┘  └──────────────┘  └──────────────┘  │
+│   Railway PostgreSQL add-on  │  MinIO（可选）│  Redis（可选）│
+└─────────────────────────────────────────────────────────┘
 ```
 
 ### 项目结构
 
 ```
-Autograph.ai/
-├── app.py                  # Streamlit主应用
-├── modules/                # 核心功能模块
-│   ├── data_collector.py   # 数据采集
-│   ├── ai_generator.py     # AI内容生成
-│   ├── publisher.py        # 多平台发布
-│   └── database.py         # 数据库操作
-├── config/                 # 配置文件
-│   ├── settings.py         # 系统配置
-│   └── platforms.json      # 平台配置
-├── data/                   # 数据存储
-│   └── migrations/         # 数据库迁移文件
-├── utils/                  # 工具函数
-│   ├── helpers.py          # 通用工具
-│   └── validators.py       # 数据验证
-└── requirements.txt        # 依赖包列表
+autograph.ai/
+├── backend/                    # FastAPI 后端
+│   ├── main.py                 # 应用入口（启动命令: uvicorn main:app）
+│   ├── alembic/                # 数据库迁移（Alembic）
+│   │   └── versions/           # 迁移脚本（25 张表，一次性 initial_schema）
+│   ├── routers/                # API 路由
+│   │   ├── seo.py              # SEO 关键词/内容路由
+│   │   ├── ai_content.py       # AI 生成路由
+│   │   ├── auth.py             # 注册/登录/配额路由
+│   │   ├── publish.py          # 发布管理路由
+│   │   └── health.py           # 健康检查
+│   ├── services/               # 业务逻辑层
+│   │   ├── seo_analyzer.py     # SEO 分析服务
+│   │   ├── ai_generators/      # AI 模型适配器（Claude/文心/智谱/OpenAI）
+│   │   ├── collectors/         # 数据采集器（微博/知乎/抖音/通用）
+│   │   ├── publishers/         # 多平台发布器（公众号/微博/小红书等）
+│   │   └── workflow_engine.py  # 工作流引擎
+│   ├── core/                   # 核心模块
+│   │   ├── database.py         # 数据库连接（SQLAlchemy 2.0）
+│   │   ├── security.py         # JWT 认证 + API Key 加密
+│   │   ├── limiter.py          # 速率限制（slowapi）
+│   │   └── config.py           # 配置管理（pydantic-settings）
+│   └── tests/                  # pytest 测试
+│       └── unit/               # 单元测试（274 通过，32 跳过）
+│
+├── frontend/                   # Vue 3 前端
+│   ├── src/
+│   │   ├── views/              # 页面视图
+│   │   │   ├── Dashboard/      # 仪表盘
+│   │   │   ├── CreationCenter/ # 创作中心（AI 生成/改写）
+│   │   │   ├── SEOContent/     # SEO 内容管理
+│   │   │   └── Settings/       # 系统配置
+│   │   ├── components/         # 可复用组件
+│   │   ├── composables/        # 组合式函数（Pinia store 替代方案）
+│   │   ├── api/                # API 调用封装
+│   │   └── stores/             # Pinia 状态管理
+│   └── package.json
+│
+├── autograph-content-sdk/      # Python SDK（已解耦，可独立发布）
+│   ├── pyproject.toml          # Poetry 包配置
+│   └── src/...                 # 独立发布单元
+│
+├── .github/workflows/ci.yml    # CI 配置（pytest + vue-tsc）
+├── railway.json                # Railway 部署配置
+├── Procfile                    # Railway 启动命令
+├── docs/
+│   └── DEPLOYMENT.md           # 生产部署指南（Vercel + Railway）
+└── DEVELOPMENT_PLAN.md         # 开发规划（单一规划真相源）
 ```
 
 ## 🚀 快速开始
 
 ### 环境要求
 
-- **Python**: 3.9 或更高版本
-- **PostgreSQL**: 12 或更高版本
-- **Redis**: 6.0 或更高版本（可选，用于缓存）
+- **Python**: 3.12（后端）
+- **Node.js**: 18+（前端）
+- **Docker Desktop**: 仅本地开发需要（MinIO / RSSHub / Browserless 可选）
 
-### 方法一：一键启动（推荐）
+### 一键部署（本地开发，推荐）
 
-1. **下载项目**
-   ```bash
-   git clone https://github.com/your-repo/Autograph.ai.git
-   cd Autograph.ai
-   ```
+**macOS / Linux：**
+```bash
+chmod +x deploy.sh && ./deploy.sh
+```
 
-2. **配置数据库**
-   
-   **安装 PostgreSQL**：
-   - Windows: 下载并安装 [PostgreSQL](https://www.postgresql.org/download/windows/)
-   - macOS: `brew install postgresql`
-   - Linux: `sudo apt-get install postgresql postgresql-contrib`
-   
-   **创建数据库**：
-   ```sql
-   -- 连接到 PostgreSQL
-   psql -U postgres
-   
-   -- 创建数据库
-   CREATE DATABASE autograph;
-   
-   -- 创建用户（可选）
-   CREATE USER autograph_user WITH PASSWORD 'your_password';
-   GRANT ALL PRIVILEGES ON DATABASE autograph TO autograph_user;
-   ```
+**Windows：**
+```cmd
+deploy.bat
+```
 
-3. **配置环境变量**
-   ```bash
-   # 复制环境变量模板
-   cp .env.template .env
-   
-   # 编辑 .env 文件，配置数据库连接
-   # PG_HOST=localhost
-   # PG_PORT=5432
-   # PG_DATABASE=autograph
-   # PG_USER=postgres
-   # PG_PASSWORD=your_password
-   ```
+脚本自动完成：环境检查 → 安装依赖 → 初始化数据库 → 构建前端 → 启动后端 + 前端。
 
-4. **运行启动脚本**
-   - 双击 `start.bat` 文件
-   - 或在命令行中运行：`start.bat`
+### 手动启动
 
-3. **首次配置**
-   - 应用启动后，访问 "系统配置" 页面
-   - 配置 OpenAI API 密钥（必需）
-   - 配置 Redis 缓存（可选，提升性能）
-   - 配置平台发布 API（可选）
+**后端：**
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate    # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8888
+```
 
-### 方法二：手动安装
+**前端（新窗口）：**
+```bash
+cd frontend
+npm install --legacy-peer-deps
+npm run dev
+```
 
-1. **安装 Python 依赖**
-   ```bash
-   pip install -r requirements.txt
-   ```
+### 验证启动成功
 
-2. **配置环境变量**
-   ```bash
-   # 复制环境变量模板
-   cp .env.template .env
-   
-   # 编辑 .env 文件，添加数据库连接信息和 API 密钥
-   ```
+| 服务 | 地址 | 说明 |
+|---|---|---|
+| 前端 | http://localhost:4173 | Vite preview（生产构建）|
+| 前端开发服务器 | http://localhost:5173 | Vite dev（热更新）|
+| 后端 API | http://localhost:8888 | FastAPI |
+| API 文档 | http://localhost:8888/docs | Swagger 文档 |
+| 健康检查 | http://localhost:8888/api/health | 返回 200 即正常 |
 
-3. **运行数据库迁移**
-   ```bash
-   # 初始化数据库表结构
-   python -c "from utils.database import init_db; init_db()"
-   
-   # 或者使用 Alembic 进行迁移（如果有迁移文件）
-   # alembic upgrade head
-   ```
+### 数据库初始化
 
-4. **启动应用**
-   ```bash
-   streamlit run app.py
-   ```
+首次启动后端时，Alembic 自动执行迁移（如使用 SQLite）：
+```bash
+cd backend && alembic upgrade head
+```
 
-详细安装步骤请查看 [INSTALL.md](INSTALL.md)
+## 🌐 生产部署
 
-### 系统要求
-- **操作系统**：Windows 10/11
-- **Python**：3.9 或更高版本
-- **内存**：推荐 4GB+
-- **存储**：至少 2GB 可用空间
-- **网络**：稳定的互联网连接
+生产环境使用 **Vercel（前端）+ Railway（后端 + PostgreSQL）** 架构，预估成本 **$10/月**。
 
-## 📱 使用指南
+详细部署步骤见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
-### 1. 数据采集
+## 🧪 测试
 
-1. 进入 "数据采集" 页面
-2. 设置采集参数：
-   - **关键词**：输入感兴趣的话题
-   - **平台选择**：选择要采集的平台
-   - **数量限制**：设置采集条数
-   - **筛选条件**：设置热度、时间等过滤条件
-3. 点击 "开始采集" 并等待完成
-4. 查看采集结果并保存到数据库
+```bash
+# 后端测试（274 个测试用例）
+cd /Volumes/software/new-code/autograph.ai
+python -m pytest backend/tests/ -v
 
-### 2. AI 内容生成
+# 前端类型检查
+cd frontend && npx vue-tsc --noEmit
+```
 
-1. 进入 "AI生成" 页面
-2. 选择数据源（已采集的数据）
-3. 配置生成参数：
-   - **内容类型**：文章、帖子、总结等
-   - **写作风格**：专业、轻松、幽默等
-   - **目标长度**：短文、中篇、长文
-   - **目标受众**：大众、专业人士、学生等
-4. 点击 "开始生成" 并等待 AI 处理
-5. 预览和编辑生成的内容
-6. 保存满意的内容
-
-### 3. 内容发布
-
-1. 进入 "内容发布" 页面
-2. 选择要发布的内容
-3. 选择发布平台
-4. 配置发布参数：
-   - **标题优化**：编辑发布标题
-   - **标签设置**：添加相关标签
-   - **发布时间**：立即发布或定时发布
-   - **平台特定设置**：针对不同平台的特殊配置
-5. 预览发布内容
-6. 执行发布并查看结果
-
-### 4. 系统管理
-
-在 "系统配置" 页面可以：
-- 配置 API 密钥和平台账号
-- 调整系统参数和性能设置
-- 管理数据库和查看统计信息
-- 查看系统日志和运行状态
-- 导出数据和备份配置
-
-## 🔑 API 配置指南
-
-### OpenAI API（推荐）
-
-1. 访问 [OpenAI Platform](https://platform.openai.com/api-keys)
-2. 注册账号并创建 API 密钥
-3. 在系统配置中输入密钥
-4. 推荐模型：`gpt-3.5-turbo`（性价比高）或 `gpt-4`（质量更好）
-
-### Claude API（可选）
-
-1. 访问 [Anthropic Console](https://console.anthropic.com/)
-2. 申请 API 访问权限
-3. 获取 API 密钥并配置
-4. 推荐模型：`claude-3-sonnet`
-
-### 平台发布 API（可选）
-
-#### 微信公众号
-- 登录 [微信公众平台](https://mp.weixin.qq.com/)
-- 在开发者中心获取 AppID 和 AppSecret
-
-#### 微博开放平台
-- 访问 [微博开放平台](https://open.weibo.com/)
-- 创建应用获取 App Key 和 App Secret
-
-#### 知乎开放平台
-- 申请 [知乎开放平台](https://open.zhihu.com/) 权限
-- 获取 Client ID 和 Client Secret
-
-### Redis 缓存配置（可选）
-
-#### 本地 Redis 安装
-1. **Windows**: 下载 [Redis for Windows](https://github.com/microsoftarchive/redis/releases)
-2. **使用 Docker**: `docker run -d -p 6379:6379 redis:alpine`
-3. **云服务**: 使用阿里云、腾讯云等 Redis 服务
-
-#### 配置说明
-- Redis 是可选组件，不影响核心功能
-- 启用后可显著提升系统响应速度
-- 减少重复的 AI API 调用，节省成本
-- 在系统配置页面可查看缓存状态
-
-## ✨ 功能亮点
-
-### 🎯 智能化程度高
-- **AI 驱动**：基于 GPT/Claude 等先进模型
-- **自动化流程**：从数据采集到内容发布全自动
-- **智能推荐**：根据历史数据优化内容策略
-
-### 🚀 操作简单
-- **可视化界面**：直观的 Web 操作界面
-- **一键启动**：简化的安装和配置流程
-- **实时反馈**：操作进度和结果实时显示
-- **智能缓存**：Redis 缓存提升响应速度
-
-### 🔧 高度可定制
-- **多样化配置**：支持多种内容类型和风格
-- **平台适配**：针对不同平台优化发布策略
-- **参数调节**：细粒度的生成参数控制
-
-### 📊 数据驱动
-- **采集统计**：详细的数据采集分析
-- **发布追踪**：多平台发布效果监控
-- **历史记录**：完整的操作历史管理
-
-## ⚠️ 注意事项
-
-### 隐私与安全
-- 所有数据存储在 PostgreSQL 数据库
-- API 密钥加密存储，不会上传到服务器
-- 建议定期备份重要数据
-
-### 使用限制
-- 需要稳定的网络连接访问 AI API
-- 部分平台发布功能需要相应的 API 权限
-- AI 生成内容建议人工审核后发布
-
-### 成本考虑
-- OpenAI API 按使用量计费
-- 建议合理设置生成参数控制成本
-- 可使用 Mock 模式进行功能测试
+> ⚠️ 前端 `vue-tsc` 当前有约 2547 个预存 strict 模式类型错误（来自历史债务），已纳入 M2/M3 迭代处理，不阻断开发和 CI 构建。
 
 ## 🗺️ 开发路线图
 
-### v1.0 当前版本
-- ✅ 基础数据采集功能
-- ✅ AI 内容生成
-- ✅ 多平台发布框架
-- ✅ 系统配置管理
+| 版本 | 状态 | 内容 |
+|---|---|---|
+| v0.9 | ✅ 完成 | SDK 解耦 + SEO SaaS MVP 代码切片 |
+| v1.0 | 📋 规划中 | SEO SaaS MVP 正式上线（Vercel + Railway）|
+| v2.0 | 📋 规划中 | 多用户支持、团队协作、自动化工作流 |
 
-### v1.1 计划功能
-- 🔄 增强数据采集源
-- 🔄 优化 AI 生成质量
-- 🔄 添加更多发布平台
-- 🔄 改进用户界面
+当前开发进度详见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
-### v2.0 未来规划
-- 📋 多用户支持
-- 📋 云端部署版本
-- 📋 高级数据分析
-- 📋 自动化工作流
+## 📂 相关文档
 
-## 🛠️ 技术架构升级
-
-### 核心技术栈
-- **Streamlit**: 快速 Web 应用开发框架
-- **Python 3.9+**: 主要开发语言
-- **PostgreSQL**: 企业级关系型数据库
-- **OpenAI/Claude APIs**: AI 内容生成
-
-### 主要依赖
-- **Pandas & NumPy**: 数据处理和分析
-- **Requests & BeautifulSoup4**: 网络请求和网页解析
-- **SQLAlchemy**: 数据库 ORM
-- **Redis**: 缓存和会话管理（可选）
-- **python-dotenv**: 环境变量管理
-
-### 系统架构优化
-```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   数据采集模块   │───▶│   AI生成模块    │───▶│   发布管理模块   │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-         │                       │                       │
-         ▼                       ▼                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      PostgreSQL 数据库                         │
-└─────────────────────────────────────────────────────────────────┘
-         ▲                       ▲                       ▲
-         │                       │                       │
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   配置管理模块   │    │   统计分析模块   │    │   系统监控模块   │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-                                │
-                                ▼
-                    ┌─────────────────┐
-                    │   Redis 缓存    │
-                    │   (可选组件)     │
-                    └─────────────────┘
-```
-
-## 🚀 快速体验
-
-想要立即体验 Autograph.ai 的强大功能？
-
-1. **克隆项目**: `git clone https://github.com/your-repo/Autograph.ai.git`
-2. **运行启动脚本**: 双击 `start.bat` 或运行 `start.bat`
-3. **配置 API**: 在系统配置页面添加 OpenAI API 密钥
-4. **开始创作**: 从数据采集开始，体验 AI 驱动的内容创作流程
-
-让 AI 成为你的内容创作助手，开启智能化内容生产新时代！
-
-## 🤝 贡献指南
-
-我们欢迎所有形式的贡献！
-
-### 如何贡献
-1. Fork 本项目
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-### 开发规范
-- 遵循 PEP 8 Python 代码规范
-- 添加适当的注释和文档
-
-
-### 问题反馈
-- 使用 GitHub Issues 报告 Bug
-- 详细描述问题复现步骤
-- 提供系统环境信息
-
-## 📄 许可证
-
-本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
-
-## 🔧 故障排除
-
-### 常见问题
-
-1. **依赖安装失败**
-   - 确保 Python 版本 >= 3.9
-   - 尝试使用虚拟环境：`python -m venv venv`
-
-2. **API 调用失败**
-   - 检查 API 密钥是否正确配置
-   - 确认网络连接正常
-   - 查看 API 配额是否充足
-
-3. **数据库连接错误**
-   - 确保 PostgreSQL 服务正在运行
-   - 检查 `.env` 文件中的数据库连接参数
-   - 验证数据库用户权限
-   - 测试连接：`psql -h localhost -U your_user -d autograph`
-
-4. **数据库迁移失败**
-   - 检查数据库是否已创建
-   - 确认用户有创建表的权限
-   - 查看错误日志获取详细信息
-
-5. **页面加载缓慢**
-   - 清理浏览器缓存
-   - 重启应用程序
-   - 检查数据库查询性能
-
-## 📞 技术支持
-
-- **文档**: 查看项目 Wiki 和 Issues
-- **社区**: 加入讨论组交流经验
-- **邮箱**: 发送邮件至 support@autograph.ai
+| 文档 | 用途 |
+|---|---|
+| `DEVELOPMENT_PLAN.md` | 开发规划总览（单一规划真相源）|
+| `ITERATION_PLAN.md` | 迭代执行追踪（2 周里程碑）|
+| `docs/DEPLOYMENT.md` | Vercel + Railway 生产部署指南 |
+| `docs/roadmap/implementation-tasks.md` | 12 个月功能路线图（远期参考）|
+| `autograph-content-sdk/REFACTORING_PLAN.md` | SDK 解耦重构记录 |
 
 ---
 
-⭐ 如果这个项目对你有帮助，请给我们一个 Star！
+⭐ **提示**：首次部署完成后，请访问系统配置页面配置 AI API 密钥（至少一个），才能正常使用内容生成功能。
 
-📝 **最后更新**: 2024年12月
+---
+
+📝 **最后更新**：2026-07-16
