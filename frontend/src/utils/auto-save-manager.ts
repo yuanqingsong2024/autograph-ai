@@ -12,11 +12,63 @@
 
 import { LocalStorageCache } from "./cache-manager";
 
+/** 保存回调集合 */
+interface SaveCallback {
+  saveFunction: (data: unknown) => Promise<void> | void;
+  onSaveStart?: () => void;
+  onSaveSuccess?: () => void;
+  onSaveError?: (error: unknown) => void;
+  onCrossTabUpdate?: (value: unknown) => void;
+}
+
+/** 单个 key 的保存状态 */
+interface SaveStatus {
+  isSaving: boolean;
+  lastSaveTime: number | null;
+  lastSaveSuccess: boolean;
+  errorCount: number;
+}
+
+/** 失败保存记录 */
+interface FailedSave {
+  data: unknown;
+  error: unknown;
+  timestamp: number;
+  retryCount: number;
+}
+
+/** AutoSaveManager 构造选项 */
+interface AutoSaveManagerOptions {
+  debounceDelay?: number;
+  maxRetries?: number;
+  retryDelay?: number;
+  backoffMultiplier?: number;
+  storagePrefix?: string;
+  persistenceKey?: string;
+}
+
 /**
  * 自动保存管理器
  */
 export class AutoSaveManager {
-  constructor(options = {}) {
+  // 配置项
+  debounceDelay: number;
+  maxRetries: number;
+  retryDelay: number;
+  backoffMultiplier: number;
+  storagePrefix: string;
+  persistenceKey: string;
+
+  // 运行时状态
+  debounceTimers: Map<string, ReturnType<typeof setTimeout>>;
+  retryQueues: Map<string, ReturnType<typeof setTimeout>>;
+  saveCallbacks: Map<string, SaveCallback>;
+  cache: LocalStorageCache;
+  broadcastChannel: BroadcastChannel | null;
+  saveStatus: Map<string, SaveStatus>;
+  failedSaves: Map<string, FailedSave>;
+
+  constructor(options: AutoSaveManagerOptions = {}) {
     this.debounceDelay = options.debounceDelay || 2000; // 2秒不活动后保存
     this.maxRetries = options.maxRetries || 3;
     this.retryDelay = options.retryDelay || 1000; // 初始重试延迟
@@ -311,11 +363,21 @@ export class AutoSaveManager {
   }
 }
 
+/** PreferencePersistenceManager 构造选项 */
+interface PreferencePersistenceOptions {
+  storagePrefix?: string;
+}
+
 /**
  * 偏好设置持久化管理器
  */
 export class PreferencePersistenceManager {
-  constructor(options = {}) {
+  storagePrefix: string;
+  cache: LocalStorageCache;
+  preferences: Map<string, unknown>;
+  changeCallbacks: Map<string, Array<(value: unknown) => void>>;
+
+  constructor(options: PreferencePersistenceOptions = {}) {
     this.storagePrefix = options.storagePrefix || "preference_";
     this.cache = new LocalStorageCache({ prefix: this.storagePrefix });
     this.preferences = new Map();
@@ -402,11 +464,27 @@ export class PreferencePersistenceManager {
   }
 }
 
+/** 表单恢复数据条目 */
+interface FormRecoveryEntry {
+  data: unknown;
+  timestamp: number;
+}
+
+/** FormDataRecoveryManager 构造选项 */
+interface FormDataRecoveryOptions {
+  storagePrefix?: string;
+}
+
 /**
  * 表单数据恢复管理器
  */
 export class FormDataRecoveryManager {
-  constructor(options = {}) {
+  storagePrefix: string;
+  cache: LocalStorageCache;
+  formData: Map<string, FormRecoveryEntry>;
+  recoveryCallbacks: Map<string, Array<(data: unknown) => void>>;
+
+  constructor(options: FormDataRecoveryOptions = {}) {
     this.storagePrefix = options.storagePrefix || "form_recovery_";
     this.cache = new LocalStorageCache({ prefix: this.storagePrefix });
     this.formData = new Map();
@@ -516,11 +594,28 @@ export class FormDataRecoveryManager {
   }
 }
 
+/** 冲突解决函数类型：本地值 vs 远程值，返回胜出值 */
+type ConflictResolver = (
+  local: { timestamp: number; value: unknown },
+  remote: { timestamp: number; value: unknown },
+) => unknown;
+
+/** CrossTabSyncManager 构造选项 */
+interface CrossTabSyncOptions {
+  channelName?: string;
+  conflictResolver?: ConflictResolver;
+}
+
 /**
  * 跨标签页同步管理器
  */
 export class CrossTabSyncManager {
-  constructor(options = {}) {
+  channelName: string;
+  broadcastChannel: BroadcastChannel | null;
+  syncCallbacks: Map<string, (value: unknown, source: string) => void>;
+  conflictResolver: ConflictResolver;
+
+  constructor(options: CrossTabSyncOptions = {}) {
     this.channelName = options.channelName || "app_sync_channel";
     this.broadcastChannel = null;
     this.syncCallbacks = new Map();
@@ -614,11 +709,24 @@ export class CrossTabSyncManager {
   }
 }
 
+/** PersistenceManager 构造选项（透传给各子管理器） */
+interface PersistenceManagerOptions {
+  autoSave?: AutoSaveManagerOptions;
+  preferences?: PreferencePersistenceOptions;
+  formRecovery?: FormDataRecoveryOptions;
+  crossTabSync?: CrossTabSyncOptions;
+}
+
 /**
  * 统一的持久化管理器
  */
 export class PersistenceManager {
-  constructor(options = {}) {
+  autoSave: AutoSaveManager;
+  preferences: PreferencePersistenceManager;
+  formRecovery: FormDataRecoveryManager;
+  crossTabSync: CrossTabSyncManager;
+
+  constructor(options: PersistenceManagerOptions = {}) {
     this.autoSave = new AutoSaveManager(options.autoSave);
     this.preferences = new PreferencePersistenceManager(options.preferences);
     this.formRecovery = new FormDataRecoveryManager(options.formRecovery);

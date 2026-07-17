@@ -258,8 +258,32 @@ const DATA_COLLECTION_ERRORS = {
 /**
  * 数据采集错误处理器类
  */
+/** 单条错误日志记录 */
+interface ErrorLogEntry {
+  error: unknown;
+  errorInfo: Record<string, unknown>;
+  context: string;
+  timestamp: string;
+}
+
+/** DataCollectionErrorHandler 构造选项 */
+interface DataCollectionErrorHandlerOptions {
+  debug?: boolean;
+  onRetry?: (() => void) | null;
+  maxLogSize?: number;
+}
+
 export class DataCollectionErrorHandler {
-  constructor(options = {}) {
+  /** 是否开启调试输出 */
+  debug: boolean;
+  /** 全局重试回调（点击"重试"时调用） */
+  onRetry: (() => void) | null;
+  /** 错误日志（最新在前，超出 maxLogSize 截断） */
+  errorLog: ErrorLogEntry[];
+  /** 错误日志最大条数 */
+  maxLogSize: number;
+
+  constructor(options: DataCollectionErrorHandlerOptions = {}) {
     this.debug = options.debug || false;
     this.onRetry = options.onRetry || null;
     this.errorLog = [];

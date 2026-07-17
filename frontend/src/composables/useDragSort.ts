@@ -4,24 +4,45 @@
  */
 
 import { ref, onUnmounted } from "vue";
+import type Sortable from "sortablejs";
 
-export function useDragSort(options = {}) {
-  const sortableInstance = ref(null);
+/** useDragSort 配置选项（透传给 Sortable 的部分字段） */
+interface UseDragSortOptions {
+  animation?: number;
+  handle?: string;
+  ghostClass?: string;
+  chosenClass?: string;
+  dragClass?: string;
+  onStart?: (evt: Sortable.SortableEvent) => void;
+  onEnd?: (evt: Sortable.SortableEvent) => void;
+  onMove?: (
+    evt: Sortable.MoveEvent,
+    originalEvent: DragEvent,
+  ) => boolean | -1;
+  [key: string]: unknown;
+}
+
+export function useDragSort(options: UseDragSortOptions = {}) {
+  const sortableInstance = ref<Sortable | null>(null);
   const isDragging = ref(false);
 
   /**
    * 初始化拖拽排序
-   * @param {HTMLElement} el - 容器元素
-   * @param {Array} items - 列表项
-   * @param {Function} onSort - 排序回调函数
+   * @param el - 容器元素
+   * @param items - 列表项
+   * @param onSort - 排序回调函数
    */
-  const initSortable = async (el, items, onSort) => {
+  const initSortable = async (
+    el: HTMLElement | null,
+    items: unknown[],
+    onSort: (oldIndex: number, newIndex: number, evt: Sortable.SortableEvent) => void,
+  ) => {
     if (!el) return;
 
     // 动态导入 Sortable.js
-    const Sortable = (await import("sortablejs")).default;
+    const SortableCtor = (await import("sortablejs")).default;
 
-    sortableInstance.value = new Sortable(el, {
+    sortableInstance.value = new SortableCtor(el, {
       animation: options.animation || 150,
       handle: options.handle || ".drag-handle",
       ghostClass: options.ghostClass || "sortable-ghost",
@@ -31,17 +52,17 @@ export function useDragSort(options = {}) {
       fallbackOnBody: true,
       swapThreshold: 0.65,
 
-      onStart: (evt) => {
+      onStart: (evt: Sortable.SortableEvent) => {
         isDragging.value = true;
         if (options.onStart) {
           options.onStart(evt);
         }
       },
 
-      onEnd: (evt) => {
+      onEnd: (evt: Sortable.SortableEvent) => {
         isDragging.value = false;
 
-        if (evt.oldIndex !== evt.newIndex) {
+        if (evt.oldIndex !== null && evt.newIndex !== null && evt.oldIndex !== evt.newIndex) {
           onSort(evt.oldIndex, evt.newIndex, evt);
         }
 
@@ -50,14 +71,12 @@ export function useDragSort(options = {}) {
         }
       },
 
-      onMove: (evt) => {
+      onMove: (evt: Sortable.MoveEvent, originalEvent: DragEvent) => {
         if (options.onMove) {
-          return options.onMove(evt);
+          return options.onMove(evt, originalEvent);
         }
         return true;
       },
-
-      ...options,
     });
   };
 
@@ -73,21 +92,21 @@ export function useDragSort(options = {}) {
 
   /**
    * 更新拖拽排序选项
-   * @param {Object} newOptions - 新选项
+   * @param newOptions - 新选项
    */
-  const updateOptions = (newOptions) => {
+  const updateOptions = (newOptions: Record<string, unknown>) => {
     if (sortableInstance.value) {
       Object.keys(newOptions).forEach((key) => {
-        sortableInstance.value.option(key, newOptions[key]);
+        sortableInstance.value!.option(key, newOptions[key] as never);
       });
     }
   };
 
   /**
    * 启用/禁用拖拽
-   * @param {Boolean} enabled - 是否启用
+   * @param enabled - 是否启用
    */
-  const setEnabled = (enabled) => {
+  const setEnabled = (enabled: boolean) => {
     if (sortableInstance.value) {
       sortableInstance.value.option("disabled", !enabled);
     }
