@@ -3,19 +3,22 @@
  * 性能增强工具 - 确保所有功能操作流畅，无明显卡顿
  */
 
+/** 任意函数类型（供 debounce/throttle 等通用工具复用） */
+type AnyFn = (...args: any[]) => any;
+
 /**
  * 防抖函数 - 延迟执行，避免频繁触发
  */
-export function debounce(func, wait = 300, immediate = false) {
-  let timeout;
-  return function executedFunction(...args) {
+export function debounce(func: AnyFn, wait = 300, immediate = false) {
+  let timeout: ReturnType<typeof setTimeout> | null = null;
+  return function executedFunction(this: unknown, ...args: any[]) {
     const context = this;
     const later = () => {
       timeout = null;
       if (!immediate) func.apply(context, args);
     };
     const callNow = immediate && !timeout;
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
     timeout = setTimeout(later, wait);
     if (callNow) func.apply(context, args);
   };
@@ -24,9 +27,9 @@ export function debounce(func, wait = 300, immediate = false) {
 /**
  * 节流函数 - 限制执行频率
  */
-export function throttle(func, limit = 300) {
-  let inThrottle;
-  return function executedFunction(...args) {
+export function throttle(func: AnyFn, limit = 300) {
+  let inThrottle = false;
+  return function executedFunction(this: unknown, ...args: any[]) {
     const context = this;
     if (!inThrottle) {
       func.apply(context, args);
@@ -39,9 +42,9 @@ export function throttle(func, limit = 300) {
 /**
  * 请求动画帧节流 - 使用 RAF 优化动画性能
  */
-export function rafThrottle(func) {
-  let rafId = null;
-  return function executedFunction(...args) {
+export function rafThrottle(func: AnyFn) {
+  let rafId: number | null = null;
+  return function executedFunction(this: unknown, ...args: any[]) {
     const context = this;
     if (rafId === null) {
       rafId = requestAnimationFrame(() => {
@@ -55,7 +58,7 @@ export function rafThrottle(func) {
 /**
  * 空闲时执行 - 利用浏览器空闲时间执行任务
  */
-export function runWhenIdle(callback, options = {}) {
+export function runWhenIdle(callback: () => void, options: IdleRequestOptions = {}) {
   if ("requestIdleCallback" in window) {
     return requestIdleCallback(callback, options);
   }
@@ -67,12 +70,15 @@ export function runWhenIdle(callback, options = {}) {
  * 批量更新管理器 - 合并多个更新操作
  */
 export class BatchUpdateManager {
+  pendingUpdates: Map<unknown, () => void>;
+  rafId: number | null;
+
   constructor() {
     this.pendingUpdates = new Map();
     this.rafId = null;
   }
 
-  schedule(key, updateFn) {
+  schedule(key: unknown, updateFn: () => void) {
     this.pendingUpdates.set(key, updateFn);
 
     if (!this.rafId) {
@@ -105,17 +111,28 @@ export class BatchUpdateManager {
   }
 }
 
+/** VirtualScrollHelper 构造选项 */
+interface VirtualScrollHelperOptions {
+  itemHeight?: number;
+  buffer?: number;
+  containerHeight?: number;
+}
+
 /**
  * 虚拟滚动助手 - 优化大列表渲染
  */
 export class VirtualScrollHelper {
-  constructor(options = {}) {
+  itemHeight: number;
+  buffer: number;
+  containerHeight: number;
+
+  constructor(options: VirtualScrollHelperOptions = {}) {
     this.itemHeight = options.itemHeight || 50;
     this.buffer = options.buffer || 5;
     this.containerHeight = options.containerHeight || 600;
   }
 
-  getVisibleRange(scrollTop, totalItems) {
+  getVisibleRange(scrollTop: number, totalItems: number) {
     const startIndex = Math.max(
       0,
       Math.floor(scrollTop / this.itemHeight) - this.buffer,
@@ -133,16 +150,27 @@ export class VirtualScrollHelper {
     };
   }
 
-  getTotalHeight(totalItems) {
+  getTotalHeight(totalItems: number) {
     return totalItems * this.itemHeight;
   }
+}
+
+/** ImageLazyLoader 构造选项 */
+interface ImageLazyLoaderOptions {
+  rootMargin?: string;
+  threshold?: number;
 }
 
 /**
  * 图片懒加载优化器
  */
 export class ImageLazyLoader {
-  constructor(options = {}) {
+  rootMargin: string;
+  threshold: number;
+  loadedImages: WeakSet<Element>;
+  observer: IntersectionObserver | null;
+
+  constructor(options: ImageLazyLoaderOptions = {}) {
     this.rootMargin = options.rootMargin || "50px";
     this.threshold = options.threshold || 0.01;
     this.loadedImages = new WeakSet();
@@ -168,7 +196,7 @@ export class ImageLazyLoader {
     }
   }
 
-  observe(img) {
+  observe(img: Element | null) {
     if (this.observer && img) {
       this.observer.observe(img);
     } else {
@@ -177,7 +205,7 @@ export class ImageLazyLoader {
     }
   }
 
-  loadImage(img) {
+  loadImage(img: any) {
     const src = img.dataset.src || img.dataset.lazySrc;
     if (src && !this.loadedImages.has(img)) {
       img.src = src;
@@ -197,17 +225,34 @@ export class ImageLazyLoader {
   }
 }
 
+/** 缓存条目 */
+interface CacheItem {
+  value: unknown;
+  timestamp: number;
+  maxAge: number;
+}
+
+/** DataCacheManager 构造选项 */
+interface DataCacheManagerOptions {
+  maxAge?: number;
+  maxSize?: number;
+}
+
 /**
  * 数据缓存管理器 - 减少重复请求
  */
 export class DataCacheManager {
-  constructor(options = {}) {
+  maxAge: number;
+  maxSize: number;
+  cache: Map<unknown, CacheItem>;
+
+  constructor(options: DataCacheManagerOptions = {}) {
     this.maxAge = options.maxAge || 5 * 60 * 1000; // 5分钟
     this.maxSize = options.maxSize || 100;
     this.cache = new Map();
   }
 
-  set(key, value, maxAge = this.maxAge) {
+  set(key: unknown, value: unknown, maxAge = this.maxAge) {
     // 如果缓存已满，删除最旧的项
     if (this.cache.size >= this.maxSize) {
       const firstKey = this.cache.keys().next().value;
@@ -221,7 +266,7 @@ export class DataCacheManager {
     });
   }
 
-  get(key) {
+  get(key: unknown) {
     const item = this.cache.get(key);
     if (!item) return null;
 
@@ -234,7 +279,7 @@ export class DataCacheManager {
     return item.value;
   }
 
-  has(key) {
+  has(key: unknown) {
     return this.get(key) !== null;
   }
 
@@ -242,7 +287,7 @@ export class DataCacheManager {
     this.cache.clear();
   }
 
-  delete(key) {
+  delete(key: unknown) {
     this.cache.delete(key);
   }
 
@@ -261,12 +306,15 @@ export class DataCacheManager {
  * 组件加载优化器
  */
 export class ComponentLoadOptimizer {
+  loadingComponents: Map<string, Promise<unknown>>;
+  loadedComponents: Set<string>;
+
   constructor() {
     this.loadingComponents = new Map();
     this.loadedComponents = new Set();
   }
 
-  async loadComponent(componentName, loader) {
+  async loadComponent(componentName: string, loader: () => Promise<unknown>) {
     // 如果已加载，直接返回
     if (this.loadedComponents.has(componentName)) {
       return;
@@ -294,22 +342,36 @@ export class ComponentLoadOptimizer {
   }
 }
 
+/** 滚动处理器条目 */
+interface ScrollHandlerEntry {
+  handler: (...args: any[]) => void;
+  element: Window | HTMLElement;
+}
+
+/** ScrollPerformanceOptimizer 构造选项 */
+interface ScrollPerformanceOptimizerOptions {
+  throttleDelay?: number;
+}
+
 /**
  * 滚动性能优化器
  */
 export class ScrollPerformanceOptimizer {
-  constructor(options = {}) {
+  throttleDelay: number;
+  handlers: Map<unknown, ScrollHandlerEntry>;
+
+  constructor(options: ScrollPerformanceOptimizerOptions = {}) {
     this.throttleDelay = options.throttleDelay || 16; // ~60fps
     this.handlers = new Map();
   }
 
-  addScrollHandler(key, handler, element = window) {
+  addScrollHandler(key: unknown, handler: (...args: any[]) => void, element: Window | HTMLElement = window) {
     const throttledHandler = rafThrottle(handler);
     this.handlers.set(key, { handler: throttledHandler, element });
     element.addEventListener("scroll", throttledHandler, { passive: true });
   }
 
-  removeScrollHandler(key) {
+  removeScrollHandler(key: unknown) {
     const item = this.handlers.get(key);
     if (item) {
       item.element.removeEventListener("scroll", item.handler);
@@ -324,22 +386,30 @@ export class ScrollPerformanceOptimizer {
   }
 }
 
+/** FormInputOptimizer 构造选项 */
+interface FormInputOptimizerOptions {
+  debounceDelay?: number;
+}
+
 /**
  * 表单输入优化器
  */
 export class FormInputOptimizer {
-  constructor(options = {}) {
+  debounceDelay: number;
+  handlers: Map<unknown, (...args: any[]) => void>;
+
+  constructor(options: FormInputOptimizerOptions = {}) {
     this.debounceDelay = options.debounceDelay || 300;
     this.handlers = new Map();
   }
 
-  addInputHandler(key, handler, delay = this.debounceDelay) {
+  addInputHandler(key: unknown, handler: (...args: any[]) => void, delay = this.debounceDelay) {
     const debouncedHandler = debounce(handler, delay);
     this.handlers.set(key, debouncedHandler);
     return debouncedHandler;
   }
 
-  removeInputHandler(key) {
+  removeInputHandler(key: unknown) {
     this.handlers.delete(key);
   }
 
@@ -352,6 +422,11 @@ export class FormInputOptimizer {
  * 动画性能监控器
  */
 export class AnimationPerformanceMonitor {
+  frameCount: number;
+  lastTime: number;
+  fps: number;
+  monitoring: boolean;
+
   constructor() {
     this.frameCount = 0;
     this.lastTime = performance.now();
@@ -399,11 +474,13 @@ export class AnimationPerformanceMonitor {
  * 内存优化助手
  */
 export class MemoryOptimizer {
+  cleanupTasks: Array<() => void>;
+
   constructor() {
     this.cleanupTasks = [];
   }
 
-  registerCleanup(task) {
+  registerCleanup(task: () => void) {
     this.cleanupTasks.push(task);
   }
 

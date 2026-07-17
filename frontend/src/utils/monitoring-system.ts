@@ -3,11 +3,31 @@
  * 综合监控系统
  */
 
+/** PerformanceTracker 配置 */
+interface PerformanceTrackerConfig {
+  sampleRate?: number;
+  reportInterval?: number;
+  endpoint?: string;
+}
+
+/** 单条性能指标 */
+interface PerformanceMetric {
+  value: unknown;
+  timestamp: number;
+  url: string;
+  userAgent: string;
+}
+
 /**
  * 性能监控器
  */
 export class PerformanceTracker {
-  constructor(config = {}) {
+  config: Required<PerformanceTrackerConfig>;
+  metrics: Map<string, PerformanceMetric[]>;
+  observers: PerformanceObserver[];
+  reportTimer: ReturnType<typeof setInterval> | null;
+
+  constructor(config: PerformanceTrackerConfig = {}) {
     this.config = {
       sampleRate: 0.1, // 10% 采样率
       reportInterval: 30000, // 30秒报告间隔
@@ -149,7 +169,7 @@ export class PerformanceTracker {
     this.recordMetric("resources", resourceMetrics);
   }
 
-  getResourceType(url) {
+  getResourceType(url: string) {
     if (url.match(/\.(js|mjs)$/)) return "script";
     if (url.match(/\.css$/)) return "stylesheet";
     if (url.match(/\.(png|jpg|jpeg|gif|svg|webp|avif)$/)) return "image";
@@ -157,7 +177,7 @@ export class PerformanceTracker {
     return "other";
   }
 
-  recordMetric(name, value) {
+  recordMetric(name: string, value: unknown) {
     const timestamp = Date.now();
 
     if (!this.metrics.has(name)) {
@@ -240,8 +260,37 @@ export class PerformanceTracker {
 /**
  * 用户行为分析器
  */
+/** UserBehaviorTracker 配置 */
+interface UserBehaviorTrackerConfig {
+  sampleRate?: number;
+  reportInterval?: number;
+  endpoint?: string;
+}
+
+/** 单条用户行为事件 */
+interface BehaviorEvent {
+  type: string;
+  data: unknown;
+  sessionId: string;
+  userId: string;
+  timestamp: number;
+}
+
+/** 会话数据 */
+interface SessionData {
+  startTime: number;
+  pageViews: number;
+  interactions: number;
+  scrollDepth: number;
+  timeOnPage: number;
+}
+
 export class UserBehaviorTracker {
-  constructor(config = {}) {
+  config: Required<UserBehaviorTrackerConfig>;
+  events: BehaviorEvent[];
+  sessionData: SessionData;
+
+  constructor(config: UserBehaviorTrackerConfig = {}) {
     this.config = {
       sampleRate: 0.2, // 20% 采样率
       reportInterval: 60000, // 60秒报告间隔
@@ -397,7 +446,7 @@ export class UserBehaviorTracker {
     };
   }
 
-  recordEvent(type, data) {
+  recordEvent(type: string, data: unknown) {
     this.events.push({
       type,
       data,
@@ -488,8 +537,17 @@ export class UserBehaviorTracker {
 /**
  * 错误追踪器
  */
+/** ErrorTracker 配置 */
+interface ErrorTrackerConfig {
+  endpoint?: string;
+  maxErrors?: number;
+}
+
 export class ErrorTracker {
-  constructor(config = {}) {
+  config: Required<ErrorTrackerConfig>;
+  errors: unknown[];
+
+  constructor(config: ErrorTrackerConfig = {}) {
     this.config = {
       endpoint: "/api/monitoring/errors",
       maxErrors: 50, // 最大错误数量
@@ -638,7 +696,7 @@ export class ErrorTracker {
     }.bind(this);
   }
 
-  recordError(errorData) {
+  recordError(errorData: Record<string, unknown>) {
     // 添加额外的上下文信息
     const enrichedError = {
       ...errorData,
@@ -676,7 +734,7 @@ export class ErrorTracker {
     this.debouncedSendErrors();
   }
 
-  isCriticalError(errorData) {
+  isCriticalError(errorData: Record<string, unknown>) {
     const criticalPatterns = [
       /chunk.*failed/i,
       /loading.*failed/i,
@@ -696,7 +754,7 @@ export class ErrorTracker {
     }
   }, 5000);
 
-  async sendErrorReport(errors) {
+  async sendErrorReport(errors: unknown[]) {
     try {
       await fetch(this.config.endpoint, {
         method: "POST",
@@ -714,14 +772,14 @@ export class ErrorTracker {
     }
   }
 
-  debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
+  debounce(func: (...args: any[]) => void, wait: number) {
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    return function executedFunction(...args: any[]) {
       const later = () => {
-        clearTimeout(timeout);
+        if (timeout) clearTimeout(timeout);
         func(...args);
       };
-      clearTimeout(timeout);
+      if (timeout) clearTimeout(timeout);
       timeout = setTimeout(later, wait);
     };
   }

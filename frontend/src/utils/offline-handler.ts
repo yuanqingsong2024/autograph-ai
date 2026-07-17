@@ -11,7 +11,7 @@
  * Validates: Requirements 7.2
  */
 
-import { ref, computed } from "vue";
+import { ref, computed, type Ref } from "vue";
 import { ElMessage, ElNotification } from "element-plus";
 
 /**
@@ -35,11 +35,64 @@ export const OperationType = {
   COLLECTION_START: "collection_start", // 采集开始
 };
 
+/** 队列操作项 */
+export interface QueueItem {
+  id: string;
+  type: string;
+  name: string;
+  fn: (...args: any[]) => Promise<any>;
+  args: any[];
+  retries: number;
+  maxRetries: number;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  error: unknown | null;
+  result: any;
+}
+
+/** OfflineHandler 构造选项 */
+export interface OfflineHandlerOptions {
+  maxQueueSize?: number;
+  autoRetry?: boolean;
+  maxRetries?: number;
+  retryDelay?: number;
+  maxRetryDelay?: number;
+}
+
+/** 离线统计信息 */
+interface OfflineStats {
+  totalQueued: number;
+  totalSucceeded: number;
+  totalFailed: number;
+  totalRetried: number;
+}
+
 /**
  * 离线处理器类
  */
 export class OfflineHandler {
-  constructor(options = {}) {
+  // 离线状态
+  isOffline: Ref<boolean>;
+  offlineStartTime: Ref<number | null>;
+  offlineDuration: Ref<number>;
+
+  // 操作队列
+  operationQueue: Ref<QueueItem[]>;
+  maxQueueSize: number;
+  autoRetry: boolean;
+  maxRetries: number;
+  retryDelay: number;
+  maxRetryDelay: number;
+
+  // 监听器
+  listeners: Map<string, Array<(data?: any) => void>>;
+  retryTimers: Map<string, ReturnType<typeof setTimeout>>;
+
+  // 统计信息
+  stats: Ref<OfflineStats>;
+
+  constructor(options: OfflineHandlerOptions = {}) {
     // 离线状态
     this.isOffline = ref(!navigator.onLine);
     this.offlineStartTime = ref(null);
@@ -151,7 +204,7 @@ export class OfflineHandler {
    * 显示在线通知
    * @param {number} offlineDuration - 离线时长（毫秒）
    */
-  showOnlineNotification(offlineDuration) {
+  showOnlineNotification(offlineDuration: number) {
     const minutes = Math.floor(offlineDuration / 60000);
     const seconds = Math.floor((offlineDuration % 60000) / 1000);
 
@@ -178,7 +231,7 @@ export class OfflineHandler {
    * @param {Object} operation - 操作对象
    * @returns {string} 操作ID
    */
-  queueOperation(operation) {
+  queueOperation(operation: { type?: string; name?: string; fn: (...args: any[]) => Promise<any>; args?: any[]; maxRetries?: number }) {
     // 检查队列大小
     if (this.operationQueue.value.length >= this.maxQueueSize) {
       ElMessage.error(`操作队列已满（最多${this.maxQueueSize}个操作）`);
@@ -225,7 +278,7 @@ export class OfflineHandler {
    * 执行单个操作
    * @param {string} operationId - 操作ID
    */
-  async executeOperation(operationId) {
+  async executeOperation(operationId: string) {
     const queueItem = this.operationQueue.value.find(
       (item) => item.id === operationId,
     );
@@ -320,7 +373,7 @@ export class OfflineHandler {
    * 取消操作
    * @param {string} operationId - 操作ID
    */
-  cancelOperation(operationId) {
+  cancelOperation(operationId: string) {
     const queueItem = this.operationQueue.value.find(
       (item) => item.id === operationId,
     );
@@ -355,7 +408,7 @@ export class OfflineHandler {
    * @param {Object} filters - 过滤条件
    * @returns {Array} 操作数组
    */
-  getQueuedOperations(filters = {}) {
+  getQueuedOperations(filters: { status?: string; type?: string } = {}) {
     let operations = [...this.operationQueue.value];
 
     if (filters.status) {
@@ -384,7 +437,7 @@ export class OfflineHandler {
    * @param {string} event - 事件名称
    * @param {Function} callback - 回调函数
    */
-  on(event, callback) {
+  on(event: string, callback: (data?: any) => void) {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, []);
     }
@@ -396,7 +449,7 @@ export class OfflineHandler {
    * @param {string} event - 事件名称
    * @param {Function} callback - 回调函数
    */
-  off(event, callback) {
+  off(event: string, callback: (data?: any) => void) {
     if (!this.listeners.has(event)) return;
 
     const callbacks = this.listeners.get(event);
@@ -411,7 +464,7 @@ export class OfflineHandler {
    * @param {string} event - 事件名称
    * @param {*} data - 事件数据
    */
-  emit(event, data) {
+  emit(event: string, data?: any) {
     if (!this.listeners.has(event)) return;
 
     this.listeners.get(event).forEach((callback) => {

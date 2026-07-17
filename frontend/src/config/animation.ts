@@ -28,6 +28,19 @@ export const EASING_FUNCTIONS = {
 
 // 动画配置类
 export class AnimationConfig {
+  enabled: boolean;
+  duration: typeof ANIMATION_DURATION;
+  easing: typeof EASING_FUNCTIONS;
+  reducedMotion: boolean;
+  performanceMode: boolean;
+  animationQuality: "high" | "medium" | "low";
+  performanceMetrics: {
+    frameDrops: number;
+    averageFPS: number;
+    lastFrameTime: number;
+  };
+  activeAnimations: Set<string>;
+
   constructor() {
     this.enabled = this.loadUserPreference("animationEnabled", true);
     this.duration = { ...ANIMATION_DURATION };
@@ -69,7 +82,7 @@ export class AnimationConfig {
   }
 
   // 加载用户偏好设置
-  loadUserPreference(key, defaultValue) {
+  loadUserPreference(key: string, defaultValue: unknown) {
     try {
       const stored = localStorage.getItem(`animation_${key}`);
       return stored !== null ? JSON.parse(stored) : defaultValue;
@@ -79,7 +92,7 @@ export class AnimationConfig {
   }
 
   // 保存用户偏好设置
-  saveUserPreference(key, value) {
+  saveUserPreference(key: string, value: unknown) {
     try {
       localStorage.setItem(`animation_${key}`, JSON.stringify(value));
     } catch {
@@ -171,7 +184,7 @@ export class AnimationConfig {
   }
 
   // 获取动画持续时间
-  getDuration(type = "NORMAL") {
+  getDuration(type: keyof typeof ANIMATION_DURATION = "NORMAL") {
     if (!this.enabled || this.reducedMotion) {
       return 1; // 1ms，几乎无动画
     }
@@ -179,12 +192,12 @@ export class AnimationConfig {
   }
 
   // 获取缓动函数
-  getEasing(type = "SMOOTH") {
+  getEasing(type: keyof typeof EASING_FUNCTIONS = "SMOOTH") {
     return this.easing[type] || this.easing.SMOOTH;
   }
 
   // 创建过渡样式
-  createTransition(properties = "all", duration = "NORMAL", easing = "SMOOTH") {
+  createTransition(properties: string | string[] = "all", duration: keyof typeof ANIMATION_DURATION = "NORMAL", easing: keyof typeof EASING_FUNCTIONS = "SMOOTH") {
     const durationMs = this.getDuration(duration);
     const easingFunc = this.getEasing(easing);
 
@@ -198,14 +211,14 @@ export class AnimationConfig {
   }
 
   // 启用/禁用动画
-  setEnabled(enabled) {
+  setEnabled(enabled: boolean) {
     this.enabled = enabled;
     this.saveUserPreference("animationEnabled", enabled);
     this.updateAnimationSettings();
   }
 
   // 设置动画质量
-  setAnimationQuality(quality) {
+  setAnimationQuality(quality: "high" | "medium" | "low") {
     if (["low", "medium", "high"].includes(quality)) {
       this.animationQuality = quality;
       this.saveUserPreference("animationQuality", quality);
@@ -214,7 +227,7 @@ export class AnimationConfig {
   }
 
   // 设置性能模式
-  setPerformanceMode(enabled) {
+  setPerformanceMode(enabled: boolean) {
     this.performanceMode = enabled;
     this.saveUserPreference("performanceMode", enabled);
 
@@ -227,7 +240,7 @@ export class AnimationConfig {
   }
 
   // 注册活跃动画
-  registerAnimation(animationId) {
+  registerAnimation(animationId: string) {
     this.activeAnimations.add(animationId);
 
     // 如果活跃动画过多，启用性能模式
@@ -237,7 +250,7 @@ export class AnimationConfig {
   }
 
   // 注销动画
-  unregisterAnimation(animationId) {
+  unregisterAnimation(animationId: string) {
     this.activeAnimations.delete(animationId);
   }
 
@@ -430,7 +443,7 @@ export const ANIMATION_PRESETS = {
 // 动画工具函数
 export const AnimationUtils = {
   // 创建错开动画
-  createStaggeredAnimation(elements, animation, staggerDelay = 100) {
+  createStaggeredAnimation(elements: Element[], animation: (el: Element, index: number) => void, staggerDelay = 100) {
     elements.forEach((element, index) => {
       setTimeout(() => {
         element.classList.add(animation);
@@ -439,7 +452,7 @@ export const AnimationUtils = {
   },
 
   // 数字计数动画
-  animateNumber(element, start, end, duration = 2000, easing = "easeOutQuart") {
+  animateNumber(element: HTMLElement, start: number, end: number, duration = 2000, easing = "easeOutQuart") {
     const startTime = performance.now();
     const change = end - start;
 
@@ -471,7 +484,7 @@ export const AnimationUtils = {
   },
 
   // 创建波纹效果
-  createRippleEffect(element, event) {
+  createRippleEffect(element: HTMLElement, event: MouseEvent) {
     const rect = element.getBoundingClientRect();
     const size = Math.max(rect.width, rect.height);
     const x = event.clientX - rect.left - size / 2;
@@ -499,7 +512,7 @@ export const AnimationUtils = {
   },
 
   // 平滑滚动到元素
-  scrollToElement(element, offset = 0, duration = 500) {
+  scrollToElement(element: HTMLElement, offset = 0, duration = 500) {
     const targetPosition = element.offsetTop - offset;
     const startPosition = window.pageYOffset;
     const distance = targetPosition - startPosition;
@@ -529,15 +542,16 @@ export const AnimationUtils = {
 
 // 动画管理器类
 export class AnimationManager {
-  constructor(config) {
+  config: AnimationConfig;
+  runningAnimations: Map<string, Animation>;
+
+  constructor(config: AnimationConfig) {
     this.config = config;
     this.runningAnimations = new Map();
-    this.animationQueue = [];
-    this.isProcessingQueue = false;
   }
 
   // 创建动画
-  createAnimation(element, keyframes, options = {}) {
+  createAnimation(element: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options: KeyframeAnimationOptions = {}) {
     const animationId = `anim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
     // 应用配置 - 先展开options，然后覆盖duration和easing为转换后的值
@@ -577,7 +591,7 @@ export class AnimationManager {
   }
 
   // 批量动画
-  createBatchAnimation(animations, options = {}) {
+  createBatchAnimation(animations: Array<{ element: Element; keyframes: Keyframe[] | PropertyIndexedKeyframes | null; options?: KeyframeAnimationOptions }>, options: { stagger?: number; concurrent?: boolean } = {}) {
     const { stagger = 0, concurrent = false } = options;
 
     if (concurrent) {
@@ -652,7 +666,7 @@ if (typeof window !== "undefined") {
 // 便捷的动画函数
 export const animate = {
   // 快速创建动画
-  create: (element, preset, options = {}) => {
+  create: (element: Element, preset: string, options: KeyframeAnimationOptions = {}) => {
     const presetConfig = ANIMATION_PRESETS[preset];
     if (!presetConfig) {
       log.warn(`Animation preset "${preset}" not found`);
@@ -667,22 +681,22 @@ export const animate = {
   },
 
   // 批量动画
-  batch: (animations, options = {}) => {
+  batch: (animations: Array<{ element: Element; keyframes: Keyframe[] | PropertyIndexedKeyframes | null; options?: KeyframeAnimationOptions }>, options: { stagger?: number; concurrent?: boolean } = {}) => {
     return globalAnimationManager.createBatchAnimation(animations, options);
   },
 
   // 数字计数
-  countUp: (element, start, end, duration) => {
+  countUp: (element: HTMLElement, start: number, end: number, duration?: number) => {
     return AnimationUtils.animateNumber(element, start, end, duration);
   },
 
   // 波纹效果
-  ripple: (element, event) => {
+  ripple: (element: HTMLElement, event: MouseEvent) => {
     return AnimationUtils.createRippleEffect(element, event);
   },
 
   // 平滑滚动
-  scrollTo: (element, offset, duration) => {
+  scrollTo: (element: HTMLElement, offset?: number, duration?: number) => {
     return AnimationUtils.scrollToElement(element, offset, duration);
   },
 };
