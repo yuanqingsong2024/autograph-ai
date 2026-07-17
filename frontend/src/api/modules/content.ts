@@ -4,15 +4,41 @@
 import { service } from "../client";
 
 interface ListParams { page?: number; size?: number; query?: string }
-interface CreateParams { title: string; content: string; platform?: string; schedule_time?: string }
 interface TemplateParams { page?: number; size?: number; category?: string }
+
+/** 发布单平台参数（对应后端 /api/publishing/publish） */
+export interface PublishParams { content_id: string; platform: string }
+
+/** 批量发布参数（对应后端 /api/publishing/batch-publish） */
+export interface BatchPublishParams { items: PublishParams[] }
+
+/** 发布记录详情 */
+export interface PublishRecord {
+  id: number;
+  content_id: string;
+  platform: string;
+  title: string;
+  status: string;
+  url?: string;
+  error_message?: string;
+  published_at?: string;
+  created_at: string;
+}
+
+/** 发布统计数据 */
+export interface PublishStats {
+  todayPublished: number;
+  monthlyPublished: number;
+  successRate: number;
+  totalPublished: number;
+}
 
 export const publishing = {
   health: () => service.get("/api/publishing/health"),
 
-  publish: (params: CreateParams) => service.post("/api/publishing/publish", params),
+  publish: (params: PublishParams) => service.post("/api/publishing/publish", params),
 
-  batchPublish: (params: { items: CreateParams[] }) =>
+  batchPublish: (params: BatchPublishParams) =>
     service.post("/api/publishing/batch-publish", params),
 
   getList: (params: ListParams) => service.get("/api/publishing/list", { params }),

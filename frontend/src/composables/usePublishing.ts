@@ -3,47 +3,63 @@
  *
  * 提供发布相关的状态管理和业务逻辑，包括：
  * - 发布表单管理
- * - 发布进度跟踪
+ * - 发布进度跟踪（按平台逐个发布）
  * - 历史记录管理
- * - 草稿保存
  * - 统计数据
  *
- * @returns {Object} 发布相关的状态和方法
- * @returns {Object} publishForm - 发布表单数据
- * @returns {Ref<boolean>} publishing - 是否正在发布
- * @returns {Ref<Array>} publishProgress - 发布进度列表
- * @returns {Ref<Array>} historyData - 历史记录数据
- * @returns {Ref<boolean>} historyLoading - 历史记录加载状态
- * @returns {Ref<Array>} availableContents - 可用内容列表
- * @returns {Ref<Array>} availablePlatforms - 可用平台列表
- * @returns {Object} stats - 统计数据
- * @returns {Object} pagination - 分页信息
- * @returns {Function} publishContent - 发布内容
- * @returns {Function} refreshHistory - 刷新历史记录
- * @returns {Function} retryPublish - 重试发布
- * @returns {Function} deleteRecord - 删除记录
- * @returns {Function} saveDraft - 保存草稿
- * @returns {Function} loadInitialData - 加载初始数据
+ * @returns publishForm - 发布表单数据
+ * @returns publishing - 是否正在发布
+ * @returns publishProgress - 发布进度列表
+ * @returns historyData - 历史记录数据
+ * @returns historyLoading - 历史记录加载状态
+ * @returns availableContents - 可用内容列表
+ * @returns availablePlatforms - 可用平台列表
+ * @returns stats - 统计数据
+ * @returns pagination - 分页信息
+ * @returns publishContent - 发布内容
+ * @returns refreshHistory - 刷新历史记录
+ * @returns retryPublish - 重试发布
+ * @returns deleteRecord - 删除记录
+ * @returns loadInitialData - 加载初始数据
+ * @returns resetForm - 重置表单
  *
  * @example
  * const {
  *   publishForm,
  *   publishing,
  *   publishContent,
- *   refreshHistory
+ *   refreshHistory,
  * } = usePublishing()
  */
 
 import { ref, reactive, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import api from "@/api";
+import type { PublishRecord } from "@/api/modules/content";
 import {
   handleApiError,
-  showSuccess,
   showWarning,
 } from "@/utils/error-handler";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("usePublishing");
+
+// 选项接口
+export interface UsePublishingOptions {
+  /** 是否与 workflow store 同步状态 */
+  syncWithWorkflowStore?: boolean;
+  /** 预选的内容ID */
+  preSelectedContentId?: string | null;
+}
+
+/** 发布进度项类型 */
+export interface PublishProgressItem {
+  name: string;
+  label: string;
+  icon: string;
+  progress: number;
+  status: string;
+  message: string;
+}
 
 /**
  * usePublishing - 发布逻辑组合式函数
@@ -53,26 +69,24 @@ const log = createLogger("usePublishing");
  * - 支持通过 preSelectedContentId 预选内容
  * - 提供 getRecentItems 方法获取最近发布项目（最多5条）
  *
- * @param {Object} options - 配置选项
- * @param {boolean} options.syncWithWorkflowStore - 是否与 workflow store 同步状态
- * @param {string} options.preSelectedContentId - 预选的内容ID
+ * @param {UsePublishingOptions} options - 配置选项
  * @returns {Object} 发布相关的状态和方法
  */
-export function usePublishing(options = {}) {
+export function usePublishing(options: UsePublishingOptions = {}) {
   const { syncWithWorkflowStore = false, preSelectedContentId = null } =
     options;
   // 响应式状态
   const publishing = ref(false);
   const historyLoading = ref(false);
-  const publishProgress = ref([]);
-  const historyData = ref([]);
-  const availableContents = ref([]);
-  const availablePlatforms = ref([]);
+  const publishProgress = ref<PublishProgressItem[]>([]);
+  const historyData = ref<any[]>([]);
+  const availableContents = ref<any[]>([]);
+  const availablePlatforms = ref<any[]>([]);
 
   // 表单数据
   const publishForm = reactive({
     contentId: "",
-    platforms: [],
+    platforms: [] as string[],
     publishType: "immediate",
     publishTime: "",
     autoOptimize: true,
@@ -98,10 +112,15 @@ export function usePublishing(options = {}) {
 
   /**
    * 发布内容
-   * @param {Object} formRef - 表单引用
-   * @returns {Promise<void>}
+   *
+   * 按平台逐个调用单平台发布接口；单平台失败只标记该平台进度并继续，
+   * 不弹阻塞对话框（避免多平台时连开 N 个弹窗）。全部完成后：
+   * - 有成功的：静默刷新历史 + 重置表单 + 汇总 toast
+   * - 全部失败：保留表单（便于用户从历史里逐条重试）+ 汇总警告
+   *
+   * @param formRef - 表单引用（可选，用于发布前校验）
    */
-  const publishContent = async (formRef) => {
+  const publishContent = async (formRef?: any) => {
     try {
       if (formRef) {
         await formRef.validate();
@@ -124,42 +143,55 @@ export function usePublishing(options = {}) {
         };
       });
 
-      // 调用发布API
-      try {
-        const response = await api.publishing.publish({
-          content_id: publishForm.contentId,
-          platforms: publishForm.platforms,
-          publish_type: publishForm.publishType,
-          publish_time: publishForm.publishTime,
-          auto_optimize: publishForm.autoOptimize,
-          add_watermark: publishForm.addWatermark,
-          enable_comments: publishForm.enableComments,
-          notes: publishForm.notes,
-        });
+      // 按平台逐个发布（后端单平台接口）
+      let successCount = 0;
+      let failedCount = 0;
+      for (const platform of publishForm.platforms) {
+        const platformProgress = publishProgress.value.find((p) => p.name === platform);
+        if (platformProgress) platformProgress.progress = 50;
 
-        // 更新发布进度为成功
-        publishProgress.value.forEach((platform) => {
-          platform.progress = 100;
-          platform.status = "success";
-          platform.message = "发布成功";
-        });
+        try {
+          await api.publishing.publish({
+            content_id: publishForm.contentId,
+            platform,
+          });
 
-        ElMessage.success("发布成功！");
+          if (platformProgress) {
+            platformProgress.progress = 100;
+            platformProgress.status = "success";
+            platformProgress.message = "发布成功";
+          }
+          successCount++;
+        } catch (error) {
+          // 单平台失败：仅标记该平台，继续下一个；重试入口见历史记录 retryPublish
+          if (platformProgress) {
+            platformProgress.progress = 100;
+            platformProgress.status = "exception";
+            platformProgress.message = "发布失败";
+          }
+          log.error(`发布到 ${platform} 失败:`, error);
+          failedCount++;
+        }
+      }
 
-        // 刷新历史记录
-        await refreshHistory();
-
-        // 重置表单
+      const total = publishForm.platforms.length;
+      // 收尾：有成功的才刷新历史 + 重置表单
+      if (successCount > 0) {
+        await refreshHistory(true);
         resetForm();
-      } catch (error) {
-        // 更新发布进度为失败
-        publishProgress.value.forEach((platform) => {
-          platform.progress = 100;
-          platform.status = "exception";
-          platform.message = "发布失败";
-        });
-
-        handleApiError(error, "内容发布", publishContent);
+        if (failedCount === 0) {
+          ElMessage.success(`已成功发布到全部 ${total} 个平台`);
+        } else {
+          showWarning("部分平台发布失败", [
+            `成功 ${successCount}/${total}`,
+            "失败的平台可在历史记录中重试",
+          ]);
+        }
+      } else {
+        showWarning("发布失败", [
+          `全部 ${total} 个平台均发布失败`,
+          "请在历史记录中查看错误并重试",
+        ]);
       }
     } catch (error) {
       showWarning("请检查表单输入", [
@@ -178,9 +210,9 @@ export function usePublishing(options = {}) {
 
   /**
    * 刷新历史记录
-   * @returns {Promise<void>}
+   * @param silent - 静默刷新（不弹"已刷新"toast），发布收尾调用时传 true 避免刷屏
    */
-  const refreshHistory = async () => {
+  const refreshHistory = async (silent = false) => {
     try {
       historyLoading.value = true;
 
@@ -192,9 +224,11 @@ export function usePublishing(options = {}) {
       historyData.value = response.data?.items || [];
       pagination.total = response.data?.total || 0;
 
-      ElMessage.success("历史记录已刷新");
+      if (!silent) {
+        ElMessage.success("历史记录已刷新");
+      }
     } catch (error) {
-      handleApiError(error, "刷新历史记录", refreshHistory);
+        handleApiError(error, "刷新历史记录", () => refreshHistory(silent));
     } finally {
       historyLoading.value = false;
     }
@@ -202,17 +236,16 @@ export function usePublishing(options = {}) {
 
   /**
    * 重试发布
-   * @param {Object} record - 发布记录
-   * @returns {Promise<void>}
+   * @param record - 发布记录
    */
-  const retryPublish = async (record) => {
+  const retryPublish = async (record: Pick<PublishRecord, "content_id" | "platform">) => {
     try {
       await ElMessageBox.confirm("确定要重试发布此内容吗？", "确认操作", {
         type: "warning",
       });
 
       // 设置表单数据
-      publishForm.contentId = record.contentId;
+      publishForm.contentId = record.content_id;
       publishForm.platforms = [record.platform];
 
       // 执行发布
@@ -226,17 +259,17 @@ export function usePublishing(options = {}) {
 
   /**
    * 删除发布记录
-   * @param {Object} record - 发布记录
-   * @returns {Promise<boolean>}
+   * @param record - 发布记录
+   * @returns 是否删除成功
    */
-  const deleteRecord = async (record) => {
+  const deleteRecord = async (record: PublishRecord) => {
     try {
       await ElMessageBox.confirm("确定要删除此发布记录吗？", "确认删除", {
         type: "warning",
       });
 
-      // 调用删除API
-      await api.publishing.deleteRecord(record.id);
+      // 调用删除API（后端按数字 id 删除，API 层做 parseInt，这里统一转字符串）
+      await api.publishing.deleteRecord(String(record.id));
 
       // 从本地数据中移除
       const index = historyData.value.findIndex(
@@ -251,32 +284,12 @@ export function usePublishing(options = {}) {
       return true;
     } catch (error) {
       if (error !== "cancel") {
-        handleApiError(error, "删除发布记录", () => deleteRecord(record));
+        // onRetry 不关心返回值，丢弃 deleteRecord 的 boolean 以匹配回调签名
+        handleApiError(error, "删除发布记录", () => {
+          void deleteRecord(record);
+        });
       }
       return false;
-    }
-  };
-
-  /**
-   * 保存草稿
-   * @returns {Promise<void>}
-   */
-  const saveDraft = async () => {
-    try {
-      const response = await api.publishing.saveDraft({
-        content_id: publishForm.contentId,
-        platforms: publishForm.platforms,
-        publish_type: publishForm.publishType,
-        publish_time: publishForm.publishTime,
-        auto_optimize: publishForm.autoOptimize,
-        add_watermark: publishForm.addWatermark,
-        enable_comments: publishForm.enableComments,
-        notes: publishForm.notes,
-      });
-
-      showSuccess("草稿已保存", ["可以稍后继续编辑"]);
-    } catch (error) {
-      handleApiError(error, "保存草稿", saveDraft);
     }
   };
 
@@ -390,18 +403,18 @@ export function usePublishing(options = {}) {
   /**
    * 获取最近发布项目（最多5条）
    * 用于创作中心的紧凑历史记录显示
-   * @returns {Array} 最近发布项目列表
+   * @returns 最近发布项目列表
    */
-  const getRecentItems = () => {
+  const getRecentItems = (): PublishRecord[] => {
     return historyData.value.slice(0, 5);
   };
 
   /**
    * 设置内容选择
    * 用于从生成标签页传递内容时自动填充
-   * @param {string} contentId - 内容ID
+   * @param contentId - 内容ID
    */
-  const setContentId = (contentId) => {
+  const setContentId = (contentId: string) => {
     if (contentId) {
       publishForm.contentId = contentId;
     }
@@ -410,18 +423,25 @@ export function usePublishing(options = {}) {
   /**
    * 检查是否有选中的内容
    * 用于启用/禁用发布按钮
-   * @returns {boolean} 是否有选中内容
+   * @returns 是否有选中内容
    */
-  const hasSelectedContent = () => {
+  const hasSelectedContent = (): boolean => {
     return !!publishForm.contentId;
+  };
+
+  /** 单平台进度的快照（用于同步到 workflow store） */
+  type PlatformProgressSnapshot = {
+    progress: number;
+    status: string;
+    message: string;
   };
 
   /**
    * 获取发布进度（按平台）
-   * @returns {Object} 平台进度映射
+   * @returns 平台进度映射
    */
-  const getPlatformProgress = () => {
-    const progressMap = {};
+  const getPlatformProgress = (): Record<string, PlatformProgressSnapshot> => {
+    const progressMap: Record<string, PlatformProgressSnapshot> = {};
     publishProgress.value.forEach((p) => {
       progressMap[p.name] = {
         progress: p.progress,
@@ -452,7 +472,7 @@ export function usePublishing(options = {}) {
       watch(
         publishProgress,
         (progress) => {
-          const progressMap = {};
+          const progressMap: Record<string, PlatformProgressSnapshot> = {};
           progress.forEach((p) => {
             progressMap[p.name] = {
               progress: p.progress,
@@ -508,7 +528,6 @@ export function usePublishing(options = {}) {
     refreshHistory,
     retryPublish,
     deleteRecord,
-    saveDraft,
     loadInitialData,
     resetForm,
     cleanup,

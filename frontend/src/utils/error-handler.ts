@@ -343,7 +343,7 @@ export function showSuccess(message, options = {}) {
  * @param {string} message - 警告消息
  * @param {Array} actions - 操作建议
  */
-export function showWarning(message, actions = []) {
+export function showWarning(message: string, actions: string[] = []) {
   if (actions.length > 0) {
     const actionsHtml = actions
       .map((action, index) => `${index + 1}. ${action}`)
@@ -398,13 +398,22 @@ export function showConfirm(message, options = {}) {
 
 /**
  * 处理API错误的通用方法
- * @param {Error} error - 错误对象
- * @param {string} context - 操作上下文
- * @param {Function} onRetry - 重试回调
+ * @param error - 错误对象
+ * @param context - 操作上下文
+ * @param onRetry - 重试回调（点击"重试"时调用）
  */
-export function handleApiError(error, context, onRetry = null) {
+export function handleApiError(
+  error: unknown,
+  context: string,
+  onRetry: (() => void | Promise<void>) | null = null,
+) {
   // 如果是取消操作，不显示错误
-  if (error === "cancel" || error.message === "cancel") {
+  if (error === "cancel") {
+    return;
+  }
+  const errMsg =
+    error instanceof Error ? error.message : String(error ?? "");
+  if (errMsg === "cancel") {
     return;
   }
 
