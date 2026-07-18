@@ -9,10 +9,10 @@
  * @param {boolean} immediate - 是否立即执行
  * @returns {Function} 防抖后的函数
  */
-export function debounce(func, wait = 300, immediate = false) {
-  let timeout;
+export function debounce(func: (...args: any[]) => any, wait = 300, immediate = false) {
+  let timeout: ReturnType<typeof setTimeout> | null = null;
 
-  return function executedFunction(...args) {
+  return function executedFunction(this: unknown, ...args: any[]) {
     const context = this;
 
     const later = () => {
@@ -21,8 +21,7 @@ export function debounce(func, wait = 300, immediate = false) {
     };
 
     const callNow = immediate && !timeout;
-
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
     timeout = setTimeout(later, wait);
 
     if (callNow) func.apply(context, args);
@@ -31,14 +30,14 @@ export function debounce(func, wait = 300, immediate = false) {
 
 /**
  * 节流函数
- * @param {Function} func - 要节流的函数
- * @param {number} limit - 时间限制(毫秒)
- * @returns {Function} 节流后的函数
+ * @param func - 要节流的函数
+ * @param limit - 时间限制(毫秒)
+ * @returns 节流后的函数
  */
-export function throttle(func, limit = 300) {
-  let inThrottle;
+export function throttle(func: (...args: any[]) => any, limit = 300) {
+  let inThrottle = false;
 
-  return function executedFunction(...args) {
+  return function executedFunction(this: unknown, ...args: any[]) {
     const context = this;
 
     if (!inThrottle) {
@@ -51,11 +50,11 @@ export function throttle(func, limit = 300) {
 
 /**
  * 延迟加载函数
- * @param {Function} loader - 加载函数
- * @param {number} delay - 延迟时间(毫秒)
- * @returns {Promise} 加载结果
+ * @param loader - 加载函数
+ * @param delay - 延迟时间(毫秒)
+ * @returns 加载结果
  */
-export function lazyLoad(loader, delay = 0) {
+export function lazyLoad(loader: () => Promise<unknown>, delay = 0) {
   return new Promise((resolve) => {
     setTimeout(async () => {
       const result = await loader();
@@ -71,7 +70,7 @@ export function lazyLoad(loader, delay = 0) {
  * @param {number} delay - 批次间延迟(毫秒)
  * @returns {Promise<Array>} 所有请求结果
  */
-export async function batchRequests(requests, batchSize = 3, delay = 100) {
+export async function batchRequests(requests: Array<() => Promise<unknown>>, batchSize = 3, delay = 100) {
   const results = [];
 
   for (let i = 0; i < requests.length; i += batchSize) {
@@ -92,8 +91,25 @@ export async function batchRequests(requests, batchSize = 3, delay = 100) {
  * 智能刷新管理器
  * 根据页面可见性和用户活动自动调整刷新频率
  */
+/** SmartRefreshManager 构造选项 */
+interface SmartRefreshManagerOptions {
+  normalInterval?: number;
+  slowInterval?: number;
+  fastInterval?: number;
+  callback?: () => void;
+}
+
 export class SmartRefreshManager {
-  constructor(options = {}) {
+  normalInterval: number;
+  slowInterval: number;
+  fastInterval: number;
+  callback: () => void;
+  timer: ReturnType<typeof setInterval> | null;
+  currentInterval: number;
+  isPageVisible: boolean;
+  lastActivityTime: number;
+
+  constructor(options: SmartRefreshManagerOptions = {}) {
     this.normalInterval = options.normalInterval || 30000; // 正常刷新间隔(30秒)
     this.slowInterval = options.slowInterval || 60000; // 慢速刷新间隔(60秒)
     this.fastInterval = options.fastInterval || 15000; // 快速刷新间隔(15秒)
@@ -180,9 +196,23 @@ export class SmartRefreshManager {
 /**
  * 数据缓存管理器
  */
+/** DataCacheManager 构造选项 */
+interface DataCacheManagerOptions {
+  ttl?: number;
+}
+
+/** 缓存条目 */
+interface CacheDataItem {
+  data: unknown;
+  timestamp: number;
+}
+
 export class DataCacheManager {
-  constructor(options = {}) {
-    this.ttl = options.ttl || 5000; // 缓存有效期(5秒)
+  ttl: number;
+  cache: Map<string, CacheDataItem>;
+
+  constructor(options: DataCacheManagerOptions = {}) {
+    this.ttl = options.ttl || 5000;
     this.cache = new Map();
   }
 
@@ -191,7 +221,7 @@ export class DataCacheManager {
    * @param {string} key - 缓存键
    * @returns {*} 缓存的数据,如果过期或不存在则返回null
    */
-  get(key) {
+  get(key: string) {
     const item = this.cache.get(key);
 
     if (!item) return null;
@@ -210,7 +240,7 @@ export class DataCacheManager {
    * @param {string} key - 缓存键
    * @param {*} data - 要缓存的数据
    */
-  set(key, data) {
+  set(key: string, data: unknown) {
     this.cache.set(key, {
       data,
       timestamp: Date.now(),
@@ -221,7 +251,7 @@ export class DataCacheManager {
    * 清除指定缓存
    * @param {string} key - 缓存键
    */
-  clear(key) {
+  clear(key?: string) {
     if (key) {
       this.cache.delete(key);
     } else {
@@ -246,8 +276,24 @@ export class DataCacheManager {
  * 请求队列管理器
  * 避免同时发起过多请求
  */
+/** RequestQueueManager 构造选项 */
+interface RequestQueueManagerOptions {
+  maxConcurrent?: number;
+}
+
+/** 队列请求项 */
+interface QueueRequestItem {
+  requestFn: () => unknown;
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
+}
+
 export class RequestQueueManager {
-  constructor(options = {}) {
+  maxConcurrent: number;
+  queue: QueueRequestItem[];
+  running: number;
+
+  constructor(options: RequestQueueManagerOptions = {}) {
     this.maxConcurrent = options.maxConcurrent || 3;
     this.queue = [];
     this.running = 0;
@@ -258,7 +304,7 @@ export class RequestQueueManager {
    * @param {Function} requestFn - 请求函数
    * @returns {Promise} 请求结果
    */
-  add(requestFn) {
+  add(requestFn: () => unknown) {
     return new Promise((resolve, reject) => {
       this.queue.push({
         requestFn,
@@ -306,7 +352,17 @@ export class RequestQueueManager {
 /**
  * 性能监控工具
  */
+/** 性能度量记录 */
+interface PerformanceMeasure {
+  name: string;
+  duration: number;
+  timestamp: number;
+}
+
 export class PerformanceMonitor {
+  marks: Map<string, number>;
+  measures: PerformanceMeasure[];
+
   constructor() {
     this.marks = new Map();
     this.measures = [];
@@ -316,7 +372,7 @@ export class PerformanceMonitor {
    * 标记时间点
    * @param {string} name - 标记名称
    */
-  mark(name) {
+  mark(name: string) {
     this.marks.set(name, performance.now());
   }
 
@@ -327,7 +383,7 @@ export class PerformanceMonitor {
    * @param {string} endMark - 结束标记
    * @returns {number} 时间差(毫秒)
    */
-  measure(name, startMark, endMark) {
+  measure(name: string, startMark: string, endMark?: string) {
     const startTime = this.marks.get(startMark);
     const endTime = this.marks.get(endMark);
 
@@ -363,7 +419,7 @@ export class PerformanceMonitor {
    * @param {string} name - 操作名称
    * @param {number} duration - 持续时间
    */
-  log(name, duration) {
+  log(name: string, duration: number) {
     if (duration > 1000) {
       console.warn(
         `⚠️ Performance warning: ${name} took ${duration.toFixed(2)}ms`,
@@ -405,7 +461,7 @@ export function getVirtualScrollData(
  * @param {HTMLElement} container - 容器元素
  * @param {string} selector - 图片选择器
  */
-export function setupLazyImages(container, selector = "img[data-src]") {
+export function setupLazyImages(container: ParentNode = document, selector = "img[data-src]") {
   if ("IntersectionObserver" in window) {
     const imageObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -431,7 +487,7 @@ export function setupLazyImages(container, selector = "img[data-src]") {
  * @param {Object} data - 数据对象
  * @param {Array} keysToKeep - 要保留的键
  */
-export function cleanupUnusedData(data, keysToKeep = []) {
+export function cleanupUnusedData(data: Record<string, unknown>, keysToKeep: string[] = []) {
   const allKeys = Object.keys(data);
   allKeys.forEach((key) => {
     if (!keysToKeep.includes(key)) {
@@ -445,7 +501,7 @@ export function cleanupUnusedData(data, keysToKeep = []) {
  * @param {PerformanceMonitor} monitor - 性能监控器
  * @returns {Object} 性能报告
  */
-export function generatePerformanceReport(monitor) {
+export function generatePerformanceReport(monitor: PerformanceMonitor) {
   const measures = monitor.getMeasures();
 
   if (measures.length === 0) {

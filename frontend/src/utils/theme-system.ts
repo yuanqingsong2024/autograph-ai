@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 主题系统管理工具 - Theme System Manager
  * 为发布页面提供完整的主题配置和切换功能
  */
@@ -15,8 +15,18 @@ export const THEME_TYPES = {
   AUTO: "auto",
 };
 
+interface ThemeConfig {
+  name: string;
+  displayName: string;
+  colors: Record<string, string>;
+  gradients: Record<string, string>;
+  shadows: Record<string, string>;
+}
+
+type ThemeListener = (event: string, data: unknown) => void;
+
 // 浅色主题配置
-export const LIGHT_THEME = {
+export const LIGHT_THEME: ThemeConfig = {
   name: "light",
   displayName: "浅色主题",
 
@@ -112,7 +122,7 @@ export const LIGHT_THEME = {
 };
 
 // 深色主题配置
-export const DARK_THEME = {
+export const DARK_THEME: ThemeConfig = {
   name: "dark",
   displayName: "深色主题",
 
@@ -152,7 +162,7 @@ export const DARK_THEME = {
     errorDark: "#b91c1c",
 
     info: "#3b82f6",
-    infoHover: "#60a5fa",
+    infoHover: "#60a9fa",
     infoActive: "#2563eb",
     infoLight: "#1e3a8a",
     infoDark: "#1d4ed8",
@@ -192,7 +202,7 @@ export const DARK_THEME = {
     success: "linear-gradient(135deg, #10b981 0%, #34d399 100%)",
     warning: "linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)",
     error: "linear-gradient(135deg, #ef4444 0%, #f87171 100%)",
-    info: "linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%)",
+    info: "linear-gradient(135deg, #3b82f6 0%, #60a9fa 100%)",
     background: "linear-gradient(135deg, #111827 0%, #1f2937 100%)",
   },
 
@@ -209,6 +219,14 @@ export const DARK_THEME = {
 
 // 主题系统管理器
 export class ThemeSystemManager {
+  currentTheme: string;
+  systemPreference: string;
+  themes: Map<string, ThemeConfig>;
+  listeners: Set<ThemeListener>;
+  transitionDuration: number;
+  isTransitioning: boolean;
+  performanceOptimizer: typeof themePerformanceOptimizer;
+
   constructor() {
     this.currentTheme = THEME_TYPES.LIGHT;
     this.systemPreference = this.getSystemPreference();
@@ -242,7 +260,7 @@ export class ThemeSystemManager {
   }
 
   // 获取系统主题偏好
-  getSystemPreference() {
+  getSystemPreference(): string {
     if (typeof window === "undefined") return THEME_TYPES.LIGHT;
 
     return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -263,7 +281,7 @@ export class ThemeSystemManager {
   }
 
   // 保存主题偏好
-  saveThemePreference(theme) {
+  saveThemePreference(theme: string) {
     try {
       localStorage.setItem("theme-preference", theme);
     } catch (error) {
@@ -277,7 +295,7 @@ export class ThemeSystemManager {
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
-    const handleChange = (e) => {
+    const handleChange = (e: MediaQueryListEvent) => {
       this.systemPreference = e.matches ? THEME_TYPES.DARK : THEME_TYPES.LIGHT;
 
       // 如果当前是自动模式，应用系统主题
@@ -324,7 +342,7 @@ export class ThemeSystemManager {
   }
 
   // 获取有效主题
-  getEffectiveTheme() {
+  getEffectiveTheme(): string {
     if (this.currentTheme === THEME_TYPES.AUTO) {
       return this.systemPreference;
     }
@@ -332,7 +350,7 @@ export class ThemeSystemManager {
   }
 
   // 应用主题
-  async applyTheme(themeName) {
+  async applyTheme(themeName: string) {
     const theme = this.themes.get(themeName);
     if (!theme) {
       console.warn(`Theme "${themeName}" not found`);
@@ -343,11 +361,9 @@ export class ThemeSystemManager {
 
     try {
       // 使用性能优化器应用主题
-      await this.performanceOptimizer.applyTheme(themeName, {
-        transition: true,
-        duration: this.transitionDuration,
-        critical: [".publishing-header", ".platform-card", ".stat-card"],
-      });
+      // 注：performanceOptimizer.applyTheme 当前签名仅接受 themeName；
+      // 过渡/时长/critical 由下方 setupThemeTransition + applyCSSVariables 单独处理
+      await this.performanceOptimizer.applyTheme(themeName);
 
       // 设置主题切换过渡
       this.setupThemeTransition();
@@ -386,7 +402,7 @@ export class ThemeSystemManager {
   }
 
   // 降级主题应用方法
-  applyThemeFallback(theme, themeName) {
+  applyThemeFallback(theme: ThemeConfig, themeName: string) {
     // 设置主题切换过渡
     this.setupThemeTransition();
 
@@ -415,7 +431,7 @@ export class ThemeSystemManager {
   }
 
   // 应用CSS变量
-  applyCSSVariables(theme) {
+  applyCSSVariables(theme: ThemeConfig) {
     const root = document.documentElement;
 
     // 应用颜色变量
@@ -438,7 +454,7 @@ export class ThemeSystemManager {
   }
 
   // 更新body和html类名
-  updateBodyClasses(themeName) {
+  updateBodyClasses(themeName: string) {
     const body = document.body;
     const html = document.documentElement;
     const elements = [body, html];
@@ -469,9 +485,11 @@ export class ThemeSystemManager {
   }
 
   // 更新meta标签
-  updateMetaTags(theme) {
+  updateMetaTags(theme: ThemeConfig) {
     // 更新主题色meta标签
-    let themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    let themeColorMeta = document.querySelector(
+      'meta[name="theme-color"]',
+    ) as HTMLMetaElement | null;
     if (!themeColorMeta) {
       themeColorMeta = document.createElement("meta");
       themeColorMeta.name = "theme-color";
@@ -482,7 +500,7 @@ export class ThemeSystemManager {
     // 更新状态栏样式
     let statusBarMeta = document.querySelector(
       'meta[name="apple-mobile-web-app-status-bar-style"]',
-    );
+    ) as HTMLMetaElement | null;
     if (!statusBarMeta) {
       statusBarMeta = document.createElement("meta");
       statusBarMeta.name = "apple-mobile-web-app-status-bar-style";
@@ -493,7 +511,7 @@ export class ThemeSystemManager {
   }
 
   // 切换主题
-  switchTheme(themeName) {
+  switchTheme(themeName: string) {
     if (!Object.values(THEME_TYPES).includes(themeName)) {
       console.warn(`Invalid theme: ${themeName}`);
       return;
@@ -520,54 +538,54 @@ export class ThemeSystemManager {
   }
 
   // 获取当前主题
-  getCurrentTheme() {
+  getCurrentTheme(): string {
     return this.currentTheme;
   }
 
   // 获取有效主题名称
-  getEffectiveThemeName() {
+  getEffectiveThemeName(): string {
     return this.getEffectiveTheme();
   }
 
   // 获取主题配置
-  getThemeConfig(themeName = null) {
+  getThemeConfig(themeName: string | null = null): ThemeConfig | undefined {
     const theme = themeName || this.getEffectiveTheme();
     return this.themes.get(theme);
   }
 
   // 获取所有可用主题
-  getAvailableThemes() {
+  getAvailableThemes(): string[] {
     return Array.from(this.themes.keys());
   }
 
   // 是否为深色主题
-  isDarkTheme() {
+  isDarkTheme(): boolean {
     return this.getEffectiveTheme() === THEME_TYPES.DARK;
   }
 
   // 是否为浅色主题
-  isLightTheme() {
+  isLightTheme(): boolean {
     return this.getEffectiveTheme() === THEME_TYPES.LIGHT;
   }
 
   // 是否为自动模式
-  isAutoMode() {
+  isAutoMode(): boolean {
     return this.currentTheme === THEME_TYPES.AUTO;
   }
 
   // 添加主题变化监听器
-  addListener(callback) {
+  addListener(callback: ThemeListener): () => boolean {
     this.listeners.add(callback);
     return () => this.listeners.delete(callback);
   }
 
   // 移除监听器
-  removeListener(callback) {
+  removeListener(callback: ThemeListener) {
     this.listeners.delete(callback);
   }
 
   // 通知监听器
-  notifyListeners(event, data) {
+  notifyListeners(event: string, data: unknown) {
     this.listeners.forEach((callback) => {
       try {
         callback(event, data);
@@ -578,26 +596,26 @@ export class ThemeSystemManager {
   }
 
   // 设置过渡时长
-  setTransitionDuration(duration) {
+  setTransitionDuration(duration: number) {
     this.transitionDuration = Math.max(0, Math.min(1000, duration));
   }
 
   // 获取过渡时长
-  getTransitionDuration() {
+  getTransitionDuration(): number {
     return this.transitionDuration;
   }
 
   // 注册自定义主题
-  registerTheme(name, config) {
+  registerTheme(name: string, config: Partial<ThemeConfig>) {
     this.themes.set(name, {
       name,
       displayName: config.displayName || name,
       ...config,
-    });
+    } as ThemeConfig);
   }
 
   // 注销主题
-  unregisterTheme(name) {
+  unregisterTheme(name: string) {
     if (name === THEME_TYPES.LIGHT || name === THEME_TYPES.DARK) {
       console.warn("Cannot unregister built-in themes");
       return;
@@ -606,9 +624,10 @@ export class ThemeSystemManager {
   }
 
   // 预加载主题
-  async preloadTheme(themeName) {
+  async preloadTheme(themeName: string) {
     try {
-      await themePerformanceUtils.preloadTheme(themeName);
+      // 注：themePerformanceUtils.preloadTheme 当前为空实现（无参），themeName 仅用于日志
+      await themePerformanceUtils.preloadTheme();
     } catch (error) {
       console.warn(`Failed to preload theme ${themeName}:`, error);
     }
@@ -654,13 +673,14 @@ export const globalThemeSystemManager = new ThemeSystemManager();
 // 便捷函数
 export const themeUtils = {
   // 主题切换
-  switchTheme: (theme) => globalThemeSystemManager.switchTheme(theme),
+  switchTheme: (theme: string) => globalThemeSystemManager.switchTheme(theme),
   switchToNext: () => globalThemeSystemManager.switchToNextTheme(),
 
   // 主题查询
   getCurrentTheme: () => globalThemeSystemManager.getCurrentTheme(),
   getEffectiveTheme: () => globalThemeSystemManager.getEffectiveThemeName(),
-  getThemeConfig: (theme) => globalThemeSystemManager.getThemeConfig(theme),
+  getThemeConfig: (theme: string | null) =>
+    globalThemeSystemManager.getThemeConfig(theme),
   getAvailableThemes: () => globalThemeSystemManager.getAvailableThemes(),
 
   // 主题状态
@@ -669,19 +689,21 @@ export const themeUtils = {
   isAuto: () => globalThemeSystemManager.isAutoMode(),
 
   // 监听器管理
-  addListener: (callback) => globalThemeSystemManager.addListener(callback),
-  removeListener: (callback) =>
+  addListener: (callback: ThemeListener) =>
+    globalThemeSystemManager.addListener(callback),
+  removeListener: (callback: ThemeListener) =>
     globalThemeSystemManager.removeListener(callback),
 
   // 配置管理
-  setTransitionDuration: (duration) =>
+  setTransitionDuration: (duration: number) =>
     globalThemeSystemManager.setTransitionDuration(duration),
-  registerTheme: (name, config) =>
+  registerTheme: (name: string, config: Partial<ThemeConfig>) =>
     globalThemeSystemManager.registerTheme(name, config),
-  unregisterTheme: (name) => globalThemeSystemManager.unregisterTheme(name),
+  unregisterTheme: (name: string) =>
+    globalThemeSystemManager.unregisterTheme(name),
 
   // 性能优化功能
-  preloadTheme: (theme) => globalThemeSystemManager.preloadTheme(theme),
+  preloadTheme: (theme: string) => globalThemeSystemManager.preloadTheme(theme),
   getPerformanceReport: () => globalThemeSystemManager.getPerformanceReport(),
   clearThemeCache: () => globalThemeSystemManager.clearThemeCache(),
   getCacheStats: () => globalThemeSystemManager.getCacheStats(),

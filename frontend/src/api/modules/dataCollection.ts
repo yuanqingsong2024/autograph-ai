@@ -3,6 +3,26 @@
  */
 import { service } from "../client";
 
+/** collect API 响应 */
+interface CollectResponse {
+  collected_count?: number;
+  items?: unknown[];
+  is_temp?: boolean;
+  session_id?: string;
+  method_used?: {
+    primary?: string;
+    fallback_used?: boolean;
+    per_platform?: Record<string, string>;
+  };
+  cost?: number;
+  search_keywords?: string[];
+  is_keyword_search?: boolean;
+  keyword_search_supported?: boolean;
+  fallback_warning?: string;
+  platform?: string;
+  [key: string]: unknown;
+}
+
 export const dataCollection = {
   health: () => service.get("/api/data-collection/health"),
 
@@ -14,12 +34,12 @@ export const dataCollection = {
     platforms?: string[];
     max_count?: number;
     count?: number;
-    date_range?: string | null;
-    dateRange?: string | null;
+    date_range?: string | string[] | null;
+    dateRange?: string | string[] | null;
     source_type?: string;
     use_ai_optimization?: boolean;
     strategy?: string;
-  }) => {
+  }): Promise<CollectResponse> => {
     let keywordsArray: string[] = [];
     if (params.keywords) {
       if (Array.isArray(params.keywords)) {
@@ -40,7 +60,7 @@ export const dataCollection = {
       use_ai_optimization: params.use_ai_optimization || false,
       strategy: params.strategy || "auto",
     };
-    return service.post("/api/data-collection/collect", backendParams);
+    return service.post("/api/data-collection/collect", backendParams) as Promise<CollectResponse>;
   },
 
   getList: (params: { page?: number; size?: number; query?: string }) =>
@@ -55,7 +75,7 @@ export const dataCollection = {
       responseType: "blob" as const,
     }),
 
-  collectFromUrl: (params: { url: string; source_type?: string }) =>
+  collectFromUrl: (params: { url: string; source_type?: string; use_ai_optimization?: boolean }) =>
     service.post("/api/data-collection/custom-url", params),
 
   getPlatforms: () => service.get("/api/data-collection/platforms/list"),
@@ -74,17 +94,17 @@ export const dataCollection = {
     item_ids?: number[] | null;
     retainAll?: boolean;
     retain_all?: boolean;
-  }) =>
+  }): Promise<{ status?: string; data?: { retained_count?: number }; message?: string }> =>
     service.post("/api/data-collection/retain", {
       session_id: params.sessionId || params.session_id,
-      item_ids: params.itemIds || params.item_ids || null,
+      item_ids: params.item_ids || null,
       retain_all: params.retainAll || params.retain_all || false,
     }),
 
-  discardTemp: (sessionId: string) =>
+  discardTemp: (sessionId: string): Promise<{ status?: string; data?: { discarded_count?: number }; message?: string }> =>
     service.delete(`/api/data-collection/temp/${sessionId}`),
 
-  getTempResults: (sessionId: string) =>
+  getTempResults: (sessionId: string): Promise<{ items?: unknown[]; status?: string; message?: string }> =>
     service.get(`/api/data-collection/temp/${sessionId}`),
 
   updateTags: (id: string, tags: string[] | string) =>

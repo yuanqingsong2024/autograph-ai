@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 微交互动画工具 - Micro Interaction Animations
  * 为发布页面提供细致的微交互动画效果
  */
@@ -6,11 +6,27 @@
 import {
   globalAnimationConfig,
   globalAnimationManager,
-  animate,
+  ANIMATION_DURATION,
+  EASING_FUNCTIONS,
 } from "@/config/animation";
+import type { DirectiveBinding } from "vue";
+
+interface MicroAnimationDef {
+  duration: keyof typeof ANIMATION_DURATION;
+  easing: keyof typeof EASING_FUNCTIONS;
+  keyframes: Keyframe[];
+  iterationCount?: number;
+  direction?: string;
+}
+
+interface SetupHoverOptions {
+  hoverAnimation?: string;
+  clickAnimation?: string;
+  enableRipple?: boolean;
+}
 
 // 微交互动画配置
-const MICRO_ANIMATION_CONFIG = {
+const MICRO_ANIMATION_CONFIG: Record<string, MicroAnimationDef> = {
   // 按钮点击动画
   BUTTON_CLICK: {
     duration: "FAST",
@@ -200,6 +216,10 @@ const MICRO_ANIMATION_CONFIG = {
 
 // 微交互管理器
 export class MicroInteractionManager {
+  activeInteractions: Map<string, Promise<unknown>>;
+  hoverStates: WeakMap<HTMLElement, { isHovering: boolean }>;
+  clickStates: WeakMap<HTMLElement, boolean>;
+
   constructor() {
     this.activeInteractions = new Map();
     this.hoverStates = new WeakMap();
@@ -231,8 +251,8 @@ export class MicroInteractionManager {
   }
 
   // 全局点击事件处理
-  handleGlobalClick(event) {
-    const element = event.target;
+  handleGlobalClick(event: MouseEvent) {
+    const element = event.target as HTMLElement;
 
     // 按钮点击动画
     if (this.isButton(element)) {
@@ -251,22 +271,23 @@ export class MicroInteractionManager {
   }
 
   // 全局键盘事件处理
-  handleGlobalKeydown(event) {
+  handleGlobalKeydown(event: KeyboardEvent) {
+    const target = event.target as HTMLElement;
     // Enter 键触发点击动画
-    if (event.key === "Enter" && this.isInteractiveElement(event.target)) {
-      this.animateButtonClick(event.target);
+    if (event.key === "Enter" && this.isInteractiveElement(target)) {
+      this.animateButtonClick(target);
     }
 
     // 空格键触发点击动画
-    if (event.key === " " && this.isButton(event.target)) {
+    if (event.key === " " && this.isButton(target)) {
       event.preventDefault();
-      this.animateButtonClick(event.target);
+      this.animateButtonClick(target);
     }
   }
 
   // 全局聚焦事件处理
-  handleGlobalFocusIn(event) {
-    const element = event.target;
+  handleGlobalFocusIn(event: FocusEvent) {
+    const element = event.target as HTMLElement;
 
     if (this.isInput(element)) {
       this.animateInputFocus(element);
@@ -274,8 +295,8 @@ export class MicroInteractionManager {
   }
 
   // 全局失焦事件处理
-  handleGlobalFocusOut(event) {
-    const element = event.target;
+  handleGlobalFocusOut(event: FocusEvent) {
+    const element = event.target as HTMLElement;
 
     if (this.isInput(element)) {
       this.animateInputBlur(element);
@@ -283,7 +304,7 @@ export class MicroInteractionManager {
   }
 
   // 判断是否为按钮
-  isButton(element) {
+  isButton(element: HTMLElement) {
     return (
       element.tagName === "BUTTON" ||
       element.classList.contains("el-button") ||
@@ -293,7 +314,7 @@ export class MicroInteractionManager {
   }
 
   // 判断是否为卡片
-  isCard(element) {
+  isCard(element: HTMLElement) {
     return (
       element.classList.contains("el-card") ||
       element.classList.contains("card") ||
@@ -303,7 +324,7 @@ export class MicroInteractionManager {
   }
 
   // 判断是否为输入框
-  isInput(element) {
+  isInput(element: HTMLElement) {
     return (
       element.tagName === "INPUT" ||
       element.tagName === "TEXTAREA" ||
@@ -313,14 +334,14 @@ export class MicroInteractionManager {
   }
 
   // 判断是否为交互元素
-  isInteractiveElement(element) {
+  isInteractiveElement(element: HTMLElement) {
     return (
       this.isButton(element) || element.tagName === "A" || element.tabIndex >= 0
     );
   }
 
   // 判断是否应该显示波纹效果
-  shouldShowRipple(element) {
+  shouldShowRipple(element: HTMLElement) {
     return (
       this.isButton(element) &&
       !element.classList.contains("no-ripple") &&
@@ -329,7 +350,7 @@ export class MicroInteractionManager {
   }
 
   // 按钮点击动画
-  async animateButtonClick(element, event = null) {
+  async animateButtonClick(element: HTMLElement, event: MouseEvent | null = null) {
     if (!globalAnimationConfig.enabled) return;
 
     const interactionId = `click_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -364,7 +385,7 @@ export class MicroInteractionManager {
   }
 
   // 按钮悬停动画
-  async animateButtonHover(element, isEntering = true) {
+  async animateButtonHover(element: HTMLElement, isEntering: boolean = true) {
     if (!globalAnimationConfig.enabled) return;
 
     try {
@@ -387,7 +408,7 @@ export class MicroInteractionManager {
   }
 
   // 卡片点击动画
-  async animateCardClick(element) {
+  async animateCardClick(element: HTMLElement) {
     if (!globalAnimationConfig.enabled) return;
 
     try {
@@ -410,7 +431,7 @@ export class MicroInteractionManager {
   }
 
   // 卡片悬停动画
-  async animateCardHover(element, isEntering = true) {
+  async animateCardHover(element: HTMLElement, isEntering: boolean = true) {
     if (!globalAnimationConfig.enabled) return;
 
     try {
@@ -433,7 +454,7 @@ export class MicroInteractionManager {
   }
 
   // 输入框聚焦动画
-  async animateInputFocus(element) {
+  async animateInputFocus(element: HTMLElement) {
     if (!globalAnimationConfig.enabled) return;
 
     try {
@@ -456,7 +477,7 @@ export class MicroInteractionManager {
   }
 
   // 输入框失焦动画
-  async animateInputBlur(element) {
+  async animateInputBlur(element: HTMLElement) {
     if (!globalAnimationConfig.enabled) return;
 
     try {
@@ -479,7 +500,7 @@ export class MicroInteractionManager {
   }
 
   // 创建波纹效果
-  createRippleEffect(element, event) {
+  createRippleEffect(element: HTMLElement, event: MouseEvent | null) {
     if (!globalAnimationConfig.enabled) return;
 
     const rect = element.getBoundingClientRect();
@@ -536,7 +557,7 @@ export class MicroInteractionManager {
   }
 
   // 图标动画
-  async animateIcon(element, animationType = "BOUNCE") {
+  async animateIcon(element: HTMLElement, animationType: string = "BOUNCE") {
     if (!globalAnimationConfig.enabled) return;
 
     const config = MICRO_ANIMATION_CONFIG[`ICON_${animationType}`];
@@ -554,10 +575,10 @@ export class MicroInteractionManager {
   }
 
   // 状态变化动画
-  async animateStatusChange(element, status = "default") {
+  async animateStatusChange(element: HTMLElement, status: string = "default") {
     if (!globalAnimationConfig.enabled) return;
 
-    let config;
+    let config: MicroAnimationDef;
     switch (status) {
       case "success":
         config = MICRO_ANIMATION_CONFIG.SUCCESS_BOUNCE;
@@ -576,7 +597,8 @@ export class MicroInteractionManager {
       await globalAnimationManager.createAnimation(element, config.keyframes, {
         duration: globalAnimationConfig.getDuration(config.duration),
         easing: globalAnimationConfig.getEasing(config.easing),
-        iterationCount: config.iterationCount || 1,
+        // KeyframeAnimationOptions 的字段名为 iterations（非 iterationCount）
+        iterations: config.iterationCount || 1,
         fill: "forwards",
       });
     } catch (error) {
@@ -585,7 +607,7 @@ export class MicroInteractionManager {
   }
 
   // 加载动画
-  startLoadingAnimation(element) {
+  startLoadingAnimation(element: HTMLElement) {
     if (!globalAnimationConfig.enabled) return;
 
     const animationId = `loading_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -600,7 +622,7 @@ export class MicroInteractionManager {
         easing: globalAnimationConfig.getEasing(
           MICRO_ANIMATION_CONFIG.LOADING_PULSE.easing,
         ),
-        iterationCount: Infinity,
+        iterations: Infinity,
         direction: "alternate",
       },
     );
@@ -610,16 +632,17 @@ export class MicroInteractionManager {
   }
 
   // 停止加载动画
-  stopLoadingAnimation(animationId) {
+  stopLoadingAnimation(animationId: string) {
     const animation = this.activeInteractions.get(animationId);
     if (animation) {
-      animation.cancel();
+      // createAnimation 返回 Promise（无 cancel 句柄），此处仅清理引用；
+      // 动画本身由 finish/cancel 事件在 animation.ts 内部收尾
       this.activeInteractions.delete(animationId);
     }
   }
 
   // 设置元素悬停监听器
-  setupHoverListeners(element, options = {}) {
+  setupHoverListeners(element: HTMLElement, options: SetupHoverOptions = {}) {
     const {
       hoverAnimation = "BUTTON_HOVER",
       clickAnimation = "BUTTON_CLICK",
@@ -655,19 +678,17 @@ export class MicroInteractionManager {
   }
 
   // 批量设置微交互
-  setupBatchMicroInteractions(selector, options = {}) {
+  setupBatchMicroInteractions(selector: string, options: SetupHoverOptions = {}) {
     const elements = document.querySelectorAll(selector);
     elements.forEach((element) => {
-      this.setupHoverListeners(element, options);
+      this.setupHoverListeners(element as HTMLElement, options);
     });
   }
 
   // 销毁管理器
   destroy() {
-    // 停止所有活跃的交互动画
-    this.activeInteractions.forEach((animation) => {
-      animation.cancel();
-    });
+    // createAnimation 返回 Promise，无法在此处真正取消；
+    // 动画由 animation.ts 的 finish/cancel 事件内部收尾，这里仅清空引用
     this.activeInteractions.clear();
 
     // 清理状态
@@ -682,11 +703,11 @@ export const globalMicroInteractionManager = new MicroInteractionManager();
 // 便捷的微交互函数
 export const microInteractions = {
   // 按钮动画
-  buttonClick: (element, event) => {
+  buttonClick: (element: HTMLElement, event: MouseEvent | null) => {
     return globalMicroInteractionManager.animateButtonClick(element, event);
   },
 
-  buttonHover: (element, isEntering = true) => {
+  buttonHover: (element: HTMLElement, isEntering: boolean = true) => {
     return globalMicroInteractionManager.animateButtonHover(
       element,
       isEntering,
@@ -694,50 +715,50 @@ export const microInteractions = {
   },
 
   // 卡片动画
-  cardClick: (element) => {
+  cardClick: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateCardClick(element);
   },
 
-  cardHover: (element, isEntering = true) => {
+  cardHover: (element: HTMLElement, isEntering: boolean = true) => {
     return globalMicroInteractionManager.animateCardHover(element, isEntering);
   },
 
   // 输入框动画
-  inputFocus: (element) => {
+  inputFocus: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateInputFocus(element);
   },
 
-  inputBlur: (element) => {
+  inputBlur: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateInputBlur(element);
   },
 
   // 波纹效果
-  ripple: (element, event) => {
+  ripple: (element: HTMLElement, event: MouseEvent | null) => {
     return globalMicroInteractionManager.createRippleEffect(element, event);
   },
 
   // 图标动画
-  iconBounce: (element) => {
+  iconBounce: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateIcon(element, "BOUNCE");
   },
 
-  iconSpin: (element) => {
+  iconSpin: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateIcon(element, "SPIN");
   },
 
   // 状态动画
-  statusSuccess: (element) => {
+  statusSuccess: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateStatusChange(
       element,
       "success",
     );
   },
 
-  statusError: (element) => {
+  statusError: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateStatusChange(element, "error");
   },
 
-  statusWarning: (element) => {
+  statusWarning: (element: HTMLElement) => {
     return globalMicroInteractionManager.animateStatusChange(
       element,
       "warning",
@@ -745,16 +766,16 @@ export const microInteractions = {
   },
 
   // 加载动画
-  startLoading: (element) => {
+  startLoading: (element: HTMLElement) => {
     return globalMicroInteractionManager.startLoadingAnimation(element);
   },
 
-  stopLoading: (animationId) => {
+  stopLoading: (animationId: string) => {
     return globalMicroInteractionManager.stopLoadingAnimation(animationId);
   },
 
   // 批量设置
-  setupBatch: (selector, options) => {
+  setupBatch: (selector: string, options: SetupHoverOptions) => {
     return globalMicroInteractionManager.setupBatchMicroInteractions(
       selector,
       options,
@@ -775,7 +796,7 @@ export function useMicroInteractions() {
 export const microInteractionDirectives = {
   // v-micro-click 指令
   "micro-click": {
-    mounted(el, binding) {
+    mounted(el: HTMLElement, binding: DirectiveBinding<string>) {
       const animationType = binding.value || "BUTTON_CLICK";
       el.addEventListener("click", (event) => {
         if (animationType === "BUTTON_CLICK") {
@@ -789,7 +810,7 @@ export const microInteractionDirectives = {
 
   // v-micro-hover 指令
   "micro-hover": {
-    mounted(el, binding) {
+    mounted(el: HTMLElement, binding: DirectiveBinding<string>) {
       const animationType = binding.value || "BUTTON_HOVER";
 
       el.addEventListener("mouseenter", () => {
@@ -812,7 +833,7 @@ export const microInteractionDirectives = {
 
   // v-micro-ripple 指令
   "micro-ripple": {
-    mounted(el) {
+    mounted(el: HTMLElement) {
       el.addEventListener("click", (event) => {
         microInteractions.ripple(el, event);
       });
