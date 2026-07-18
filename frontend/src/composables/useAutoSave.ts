@@ -23,11 +23,37 @@ import {
   CrossTabSyncManager,
 } from "@/utils/auto-save-manager";
 
+/** 保存状态条目 */
+interface SaveStatusEntry {
+  isSaving: boolean;
+  error: string | null;
+  lastSaveTime?: number;
+}
+
+/** 失败保存条目 */
+interface FailedSaveEntry {
+  error: string;
+  timestamp: number;
+}
+
+/** 跨标签页更新条目 */
+interface CrossTabUpdateEntry {
+  value: unknown;
+  timestamp: number;
+  source: string;
+}
+
+/** registerAutoSave 透传选项 */
+interface RegisterAutoSavePassthroughOptions {
+  onCrossTabUpdate?: (value: unknown) => void;
+  debounceDelay?: number;
+}
+
 // 全局实例
-let globalAutoSaveManager = null;
-let globalPreferenceManager = null;
-let globalFormRecoveryManager = null;
-let globalCrossTabSyncManager = null;
+let globalAutoSaveManager: AutoSaveManager | null = null;
+let globalPreferenceManager: PreferencePersistenceManager | null = null;
+let globalFormRecoveryManager: FormDataRecoveryManager | null = null;
+let globalCrossTabSyncManager: CrossTabSyncManager | null = null;
 
 /**
  * 初始化全局管理器
@@ -67,15 +93,19 @@ export function useAutoSave() {
   initializeGlobalManagers();
 
   // 本地状态
-  const saveStatuses = reactive({});
-  const failedSaves = reactive({});
-  const crossTabUpdates = reactive({});
+  const saveStatuses = reactive<Record<string, SaveStatusEntry>>({});
+  const failedSaves = reactive<Record<string, FailedSaveEntry>>({});
+  const crossTabUpdates = reactive<Record<string, CrossTabUpdateEntry>>({});
 
   /**
    * 注册自动保存
    */
-  const registerAutoSave = (key, saveFunction, options = {}) => {
-    const autoSaveFn = globalAutoSaveManager.registerAutoSave(
+  const registerAutoSave = (
+    key: string,
+    saveFunction: (data: unknown) => Promise<void> | void,
+    options: RegisterAutoSavePassthroughOptions = {},
+  ) => {
+    const autoSaveFn = globalAutoSaveManager!.registerAutoSave(
       key,
       saveFunction,
       {
@@ -92,14 +122,15 @@ export function useAutoSave() {
             delete failedSaves[key];
           }
         },
-        onSaveError: (error) => {
-          saveStatuses[key] = { isSaving: false, error: error.message };
+        onSaveError: (error: unknown) => {
+          const msg = (error as Error)?.message || String(error);
+          saveStatuses[key] = { isSaving: false, error: msg };
           failedSaves[key] = {
-            error: error.message,
+            error: msg,
             timestamp: Date.now(),
           };
         },
-        onCrossTabUpdate: (value) => {
+        onCrossTabUpdate: (value: unknown) => {
           crossTabUpdates[key] = {
             value,
             timestamp: Date.now(),
@@ -119,14 +150,14 @@ export function useAutoSave() {
   /**
    * 立即保存
    */
-  const saveNow = async (key, data) => {
-    await globalAutoSaveManager.saveNow(key, data);
+  const saveNow = async (key: string, data: unknown) => {
+    await globalAutoSaveManager!.saveNow(key, data);
   };
 
   /**
    * 获取保存状态
    */
-  const getSaveStatus = (key) => {
+  const getSaveStatus = (key: string) => {
     return saveStatuses[key] || { isSaving: false, error: null };
   };
 
@@ -140,71 +171,77 @@ export function useAutoSave() {
   /**
    * 设置偏好
    */
-  const setPreference = (key, value) => {
-    globalPreferenceManager.setPreference(key, value);
+  const setPreference = (key: string, value: unknown) => {
+    globalPreferenceManager!.setPreference(key, value);
   };
 
   /**
    * 获取偏好
    */
-  const getPreference = (key, defaultValue = null) => {
-    return globalPreferenceManager.getPreference(key, defaultValue);
+  const getPreference = (key: string, defaultValue: unknown = null) => {
+    return globalPreferenceManager!.getPreference(key, defaultValue);
   };
 
   /**
    * 加载所有偏好
    */
   const loadAllPreferences = () => {
-    globalPreferenceManager.loadAllPreferences();
+    globalPreferenceManager!.loadAllPreferences();
   };
 
   /**
    * 监听偏好变更
    */
-  const onPreferenceChange = (key, callback) => {
-    return globalPreferenceManager.onPreferenceChange(key, callback);
+  const onPreferenceChange = (
+    key: string,
+    callback: (value: unknown) => void,
+  ) => {
+    return globalPreferenceManager!.onPreferenceChange(key, callback);
   };
 
   /**
    * 删除偏好
    */
-  const deletePreference = (key) => {
-    globalPreferenceManager.deletePreference(key);
+  const deletePreference = (key: string) => {
+    globalPreferenceManager!.deletePreference(key);
   };
 
   /**
    * 保存表单数据
    */
-  const saveFormData = (formId, data) => {
-    globalFormRecoveryManager.saveFormData(formId, data);
+  const saveFormData = (formId: string, data: unknown) => {
+    globalFormRecoveryManager!.saveFormData(formId, data);
   };
 
   /**
    * 恢复表单数据
    */
-  const recoverFormData = (formId) => {
-    return globalFormRecoveryManager.recoverFormData(formId);
+  const recoverFormData = (formId: string) => {
+    return globalFormRecoveryManager!.recoverFormData(formId);
   };
 
   /**
    * 检查是否有未保存的数据
    */
-  const hasUnsavedData = (formId) => {
-    return globalFormRecoveryManager.hasUnsavedData(formId);
+  const hasUnsavedData = (formId: string) => {
+    return globalFormRecoveryManager!.hasUnsavedData(formId);
   };
 
   /**
    * 清除表单数据
    */
-  const clearFormData = (formId) => {
-    globalFormRecoveryManager.clearFormData(formId);
+  const clearFormData = (formId: string) => {
+    globalFormRecoveryManager!.clearFormData(formId);
   };
 
   /**
    * 设置页面卸载前保存
    */
-  const setupBeforeUnloadSave = (formId, getFormDataFn) => {
-    return globalFormRecoveryManager.setupBeforeUnloadSave(
+  const setupBeforeUnloadSave = (
+    formId: string,
+    getFormDataFn: () => unknown,
+  ) => {
+    return globalFormRecoveryManager!.setupBeforeUnloadSave(
       formId,
       getFormDataFn,
     );
@@ -213,30 +250,33 @@ export function useAutoSave() {
   /**
    * 注册表单恢复回调
    */
-  const onFormRecovery = (formId, callback) => {
-    return globalFormRecoveryManager.onFormRecovery(formId, callback);
+  const onFormRecovery = (formId: string, callback: (data: unknown) => void) => {
+    return globalFormRecoveryManager!.onFormRecovery(formId, callback);
   };
 
   /**
    * 广播跨标签页更新
    */
-  const broadcastCrossTabUpdate = (key, value) => {
-    globalCrossTabSyncManager.broadcastUpdate(key, value);
+  const broadcastCrossTabUpdate = (key: string, value: unknown) => {
+    globalCrossTabSyncManager!.broadcastUpdate(key, value);
   };
 
   /**
    * 监听跨标签页同步
    */
-  const onCrossTabSync = (key, callback) => {
-    return globalCrossTabSyncManager.onSync(key, callback);
+  const onCrossTabSync = (
+    key: string,
+    callback: (value: unknown, source: string) => void,
+  ) => {
+    return globalCrossTabSyncManager!.onSync(key, callback);
   };
 
   /**
    * 清理资源
    */
   const cleanup = () => {
-    globalAutoSaveManager.destroy();
-    globalCrossTabSyncManager.destroy();
+    globalAutoSaveManager!.destroy();
+    globalCrossTabSyncManager!.destroy();
   };
 
   // 组件卸载时清理

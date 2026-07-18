@@ -3,6 +3,8 @@
  * 专门处理浏览器扩展引起的各种错误
  */
 
+type ConsoleLevel = "info" | "warn" | "error" | "debug" | "log";
+
 // 扩展错误模式列表
 const EXTENSION_ERROR_PATTERNS = [
   /Service "undefined" not found/,
@@ -30,17 +32,19 @@ const EXTENSION_ERROR_PATTERNS = [
 ];
 
 // 检查是否为扩展错误
-function isExtensionError(error) {
+function isExtensionError(error: unknown): boolean {
   if (!error) return false;
 
   const errorMessage =
-    typeof error === "string" ? error : error.message || error.toString();
+    typeof error === "string"
+      ? error
+      : (error as { message?: string })?.message || String(error);
 
   return EXTENSION_ERROR_PATTERNS.some((pattern) => pattern.test(errorMessage));
 }
 
 // 安全的错误日志记录
-function safeLog(level, message, ...args) {
+function safeLog(level: ConsoleLevel, message: string, ...args: unknown[]) {
   try {
     const safeArgs = args.map((arg) => {
       if (arg === null) return "null";
@@ -55,7 +59,8 @@ function safeLog(level, message, ...args) {
       return String(arg);
     });
 
-    console[level](`[ExtensionErrorHandler] ${message}`, ...safeArgs);
+    const fn = (console as unknown as Record<ConsoleLevel, (...a: unknown[]) => void>)[level];
+    fn(`[ExtensionErrorHandler] ${message}`, ...safeArgs);
   } catch (e) {
     // 如果连日志记录都失败了，就静默处理
   }
@@ -63,6 +68,10 @@ function safeLog(level, message, ...args) {
 
 // 扩展错误处理器类
 class ExtensionErrorHandler {
+  isActive: boolean;
+  errorCount: number;
+  suppressedErrors: Set<string>;
+
   constructor() {
     this.isActive = false;
     this.errorCount = 0;
@@ -88,18 +97,25 @@ class ExtensionErrorHandler {
     // 拦截所有可能的错误源
     const originalAddEventListener = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (
-      type,
-      listener,
-      options,
+      this: EventTarget,
+      type: string,
+      listener: EventListenerOrEventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
     ) {
       if (type === "error" && listener) {
-        const wrappedListener = function (event) {
-          if (extensionErrorHandler.handleError(event.error || event.message)) {
+        const original = listener as EventListener;
+        const wrappedListener: EventListener = function (this: EventTarget, event: Event) {
+          const errEvent = event as ErrorEvent;
+          if (
+            extensionErrorHandler.handleError(
+              errEvent.error || errEvent.message,
+            )
+          ) {
             event.preventDefault();
             event.stopPropagation();
             return false;
           }
-          return listener.call(this, event);
+          return original.call(this, event);
         };
         return originalAddEventListener.call(
           this,
@@ -115,31 +131,51 @@ class ExtensionErrorHandler {
     const originalSetTimeout = window.setTimeout;
     const originalSetInterval = window.setInterval;
 
-    window.setTimeout = function (callback, delay, ...args) {
-      const wrappedCallback = function () {
+    window.setTimeout = function (
+      this: unknown,
+      callback: (...args: unknown[]) => unknown,
+      delay?: number,
+      ...args: unknown[]
+    ) {
+      const wrappedCallback = function (...cbArgs: unknown[]) {
         try {
-          return callback.apply(this, arguments);
+          return callback.apply(null, cbArgs);
         } catch (error) {
           if (!extensionErrorHandler.handleError(error)) {
             throw error;
           }
         }
       };
-      return originalSetTimeout.call(this, wrappedCallback, delay, ...args);
-    };
+      return originalSetTimeout.call(
+        window,
+        wrappedCallback,
+        delay,
+        ...args,
+      );
+    } as typeof window.setTimeout;
 
-    window.setInterval = function (callback, delay, ...args) {
-      const wrappedCallback = function () {
+    window.setInterval = function (
+      this: unknown,
+      callback: (...args: unknown[]) => unknown,
+      delay?: number,
+      ...args: unknown[]
+    ) {
+      const wrappedCallback = function (...cbArgs: unknown[]) {
         try {
-          return callback.apply(this, arguments);
+          return callback.apply(null, cbArgs);
         } catch (error) {
           if (!extensionErrorHandler.handleError(error)) {
             throw error;
           }
         }
       };
-      return originalSetInterval.call(this, wrappedCallback, delay, ...args);
-    };
+      return originalSetInterval.call(
+        window,
+        wrappedCallback,
+        delay,
+        ...args,
+      );
+    } as typeof window.setInterval;
   }
 
   // 设置全局错误处理器
@@ -175,7 +211,12 @@ class ExtensionErrorHandler {
 
     // 重写Promise.prototype.catch来拦截扩展错误
     const originalCatch = Promise.prototype.catch;
-    Promise.prototype.catch = function (onRejected) {
+    Promise.prototype.catch = function (
+      this: Promise<unknown>,
+      onRejected?:
+        | ((reason: unknown) => unknown | PromiseLike<unknown>)
+        | null,
+    ) {
       return originalCatch.call(this, (reason) => {
         if (extensionErrorHandler.handleError(reason)) {
           // 扩展错误已被处理，返回一个resolved promise
@@ -190,11 +231,19 @@ class ExtensionErrorHandler {
     };
 
     // 处理Vue错误（如果存在Vue实例）
-    if (window.Vue || (typeof app !== "undefined" && app.config)) {
-      const vueApp = window.Vue || app;
+    const w = window as Window & {
+      Vue?: { config?: Record<string, unknown> };
+      app?: { config?: Record<string, unknown> };
+    };
+    const globalApp = w.app;
+    if (w.Vue || (globalApp && globalApp.config)) {
+      const vueApp = w.Vue || globalApp!;
       if (vueApp.config) {
-        const originalErrorHandler = vueApp.config.errorHandler;
-        vueApp.config.errorHandler = (err, vm, info) => {
+        const config = vueApp.config as {
+          errorHandler?: (err: unknown, vm: unknown, info: unknown) => void;
+        };
+        const originalErrorHandler = config.errorHandler;
+        config.errorHandler = (err: unknown, vm: unknown, info: unknown) => {
           if (!this.handleError(err)) {
             // 如果不是扩展错误，调用原始处理器
             if (originalErrorHandler) {
@@ -250,14 +299,15 @@ class ExtensionErrorHandler {
   }
 
   // 获取嵌套对象
-  getNestedObject(obj, path) {
-    return path.split(".").reduce((current, key) => {
-      return current && current[key] !== undefined ? current[key] : null;
+  getNestedObject(obj: unknown, path: string): unknown {
+    return path.split(".").reduce<unknown>((current, key) => {
+      const c = current as Record<string, unknown> | null;
+      return c && c[key] !== undefined ? c[key] : null;
     }, obj);
   }
 
   // 处理错误
-  handleError(error) {
+  handleError(error: unknown): boolean {
     if (!error) return false;
 
     const errorKey = this.getErrorKey(error);
@@ -283,7 +333,7 @@ class ExtensionErrorHandler {
   }
 
   // 处理控制台消息
-  handleConsoleMessage(level, args) {
+  handleConsoleMessage(level: ConsoleLevel, args: unknown[]): boolean {
     const message = args
       .map((arg) => {
         if (arg === null) return "null";
@@ -320,9 +370,11 @@ class ExtensionErrorHandler {
   }
 
   // 生成错误键用于去重
-  getErrorKey(error) {
+  getErrorKey(error: unknown): string {
     const message =
-      typeof error === "string" ? error : error.message || error.toString();
+      typeof error === "string"
+        ? error
+        : (error as { message?: string })?.message || String(error);
 
     // 生成简短的错误键
     return message.substring(0, 100);
@@ -354,7 +406,8 @@ export { ExtensionErrorHandler, isExtensionError };
 
 // 在开发环境下提供调试信息
 if (process.env.NODE_ENV === "development") {
-  window.extensionErrorHandler = extensionErrorHandler;
+  (window as Window & { extensionErrorHandler?: ExtensionErrorHandler }).extensionErrorHandler =
+    extensionErrorHandler;
 
   // 每30秒报告一次统计信息（如果有错误的话）
   setInterval(() => {

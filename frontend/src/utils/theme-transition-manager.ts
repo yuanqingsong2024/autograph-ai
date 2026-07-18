@@ -10,11 +10,31 @@
  * 需求: 1.4 (平滑的主题过渡、保持视觉一致性、无闪烁切换)
  */
 
+/** ThemeTransitionManager 构造选项 */
+interface ThemeTransitionOptions {
+  transitionDuration?: number;
+  enableFlash?: boolean;
+  preloadTheme?: boolean;
+}
+
+/** 主题事件监听回调 */
+type ThemeTransitionListener = (
+  event: string,
+  data: Record<string, unknown>,
+) => void;
+
 /**
  * 主题过渡管理器类
  */
 export class ThemeTransitionManager {
-  constructor(options = {}) {
+  options: Required<ThemeTransitionOptions>;
+  isTransitioning: boolean;
+  currentTheme: string | null;
+  transitionStyle: HTMLStyleElement | null;
+  preloadedThemes: Map<string, boolean>;
+  listeners: Set<ThemeTransitionListener>;
+
+  constructor(options: ThemeTransitionOptions = {}) {
     this.options = {
       transitionDuration: 300, // 过渡时长(ms)
       enableFlash: false, // 是否启用闪烁防护
@@ -115,7 +135,7 @@ export class ThemeTransitionManager {
    * 预加载主题
    * @param {string} theme - 主题名称
    */
-  preloadTheme(theme) {
+  preloadTheme(theme: string) {
     if (this.preloadedThemes.has(theme)) {
       return;
     }
@@ -142,7 +162,10 @@ export class ThemeTransitionManager {
    * @param {Function} applyThemeFn - 应用主题的函数
    * @returns {Promise}
    */
-  async switchTheme(newTheme, applyThemeFn) {
+  async switchTheme(
+    newTheme: string,
+    applyThemeFn: (theme: string) => Promise<void> | void,
+  ) {
     if (this.isTransitioning) {
       console.warn("Theme transition already in progress");
       return;
@@ -191,7 +214,7 @@ export class ThemeTransitionManager {
    * 等待过渡完成
    * @returns {Promise}
    */
-  waitForTransition() {
+  waitForTransition(): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(resolve, this.options.transitionDuration);
     });
@@ -202,7 +225,10 @@ export class ThemeTransitionManager {
    * @param {string} newTheme - 新主题
    * @param {Function} applyThemeFn - 应用主题的函数
    */
-  switchThemeImmediate(newTheme, applyThemeFn) {
+  switchThemeImmediate(
+    newTheme: string,
+    applyThemeFn: (theme: string) => void,
+  ) {
     const html = document.documentElement;
     html.classList.add("no-theme-transition");
 
@@ -224,7 +250,10 @@ export class ThemeTransitionManager {
    * @param {Function} getThemeFn - 获取主题的函数
    * @param {Function} applyThemeFn - 应用主题的函数
    */
-  preventFlash(getThemeFn, applyThemeFn) {
+  preventFlash(
+    getThemeFn: () => string | null,
+    applyThemeFn: (theme: string) => void,
+  ) {
     const html = document.documentElement;
 
     // 添加防闪烁类
@@ -250,7 +279,7 @@ export class ThemeTransitionManager {
    * @param {Function} callback - 回调函数
    * @returns {Function} 取消监听的函数
    */
-  addListener(callback) {
+  addListener(callback: ThemeTransitionListener) {
     this.listeners.add(callback);
     return () => this.removeListener(callback);
   }
@@ -259,7 +288,7 @@ export class ThemeTransitionManager {
    * 移除监听器
    * @param {Function} callback - 回调函数
    */
-  removeListener(callback) {
+  removeListener(callback: ThemeTransitionListener) {
     this.listeners.delete(callback);
   }
 
@@ -268,7 +297,7 @@ export class ThemeTransitionManager {
    * @param {string} event - 事件名称
    * @param {Object} data - 事件数据
    */
-  notifyListeners(event, data) {
+  notifyListeners(event: string, data: Record<string, unknown>) {
     this.listeners.forEach((callback) => {
       try {
         callback(event, data);
@@ -290,7 +319,7 @@ export class ThemeTransitionManager {
    * 设置过渡时长
    * @param {number} duration - 时长(ms)
    */
-  setTransitionDuration(duration) {
+  setTransitionDuration(duration: number) {
     this.options.transitionDuration = Math.max(0, Math.min(1000, duration));
     this.createTransitionStyle(); // 重新创建样式
   }
@@ -324,19 +353,25 @@ export const themeTransitionManager = new ThemeTransitionManager({
 /**
  * 便捷函数
  */
-export const switchTheme = (theme, applyFn) =>
-  themeTransitionManager.switchTheme(theme, applyFn);
+export const switchTheme = (
+  theme: string,
+  applyFn: (theme: string) => Promise<void> | void,
+) => themeTransitionManager.switchTheme(theme, applyFn);
 
-export const switchThemeImmediate = (theme, applyFn) =>
-  themeTransitionManager.switchThemeImmediate(theme, applyFn);
+export const switchThemeImmediate = (
+  theme: string,
+  applyFn: (theme: string) => void,
+) => themeTransitionManager.switchThemeImmediate(theme, applyFn);
 
-export const preventFlash = (getFn, applyFn) =>
-  themeTransitionManager.preventFlash(getFn, applyFn);
+export const preventFlash = (
+  getFn: () => string | null,
+  applyFn: (theme: string) => void,
+) => themeTransitionManager.preventFlash(getFn, applyFn);
 
-export const addThemeTransitionListener = (callback) =>
+export const addThemeTransitionListener = (callback: ThemeTransitionListener) =>
   themeTransitionManager.addListener(callback);
 
-export const removeThemeTransitionListener = (callback) =>
+export const removeThemeTransitionListener = (callback: ThemeTransitionListener) =>
   themeTransitionManager.removeListener(callback);
 
 export default themeTransitionManager;

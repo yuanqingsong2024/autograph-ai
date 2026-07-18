@@ -57,6 +57,89 @@ import api from "@/api";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useCollectionMethod");
 
+// ==================== 类型定义 ====================
+
+/** 后端统一响应结构（运行时由拦截器解包为该形状） */
+interface ApiResponse<T = unknown> {
+  status: string;
+  data?: T;
+  message?: string;
+}
+
+/** 服务状态 */
+interface ServiceStatus {
+  name: string;
+  displayName: string;
+  description: string;
+  configured: boolean;
+  enabled: boolean;
+  lastTestTime: string | null;
+  lastTestResult: boolean | null;
+  totalCalls: number;
+  totalCost: number;
+  supportedPlatforms: string[];
+  icon: string;
+  color: string;
+}
+
+/** 成本预估 */
+interface CostEstimate {
+  totalCost: number;
+  currency: string;
+  breakdown: unknown[];
+  isFree: boolean;
+  warning: string | null;
+}
+
+/** 采集偏好 */
+interface CollectionPreference {
+  defaultMethod: string;
+  rememberChoice: boolean;
+  costWarningThreshold: number;
+  savedAt?: string;
+}
+
+/** 偏好后端结构（snake_case） */
+interface PreferenceBackendData {
+  default_method?: string;
+  defaultMethod?: string;
+  remember_choice?: boolean;
+  rememberChoice?: boolean;
+  cost_warning_threshold?: number;
+  costWarningThreshold?: number;
+}
+
+/** 测试结果 */
+interface TestResult {
+  success: boolean;
+  message: string;
+  responseTime: number | null;
+}
+
+/** 健康检查中的单个服务条目 */
+interface ServiceHealth {
+  name: string;
+  connected: boolean;
+  error?: string;
+  response_time_ms: number | null;
+  display_name?: string;
+}
+
+/** 成本预估参数 */
+interface EstimateCostParams {
+  platforms?: string[];
+  count?: number;
+  method?: string;
+  useAIOptimization?: boolean;
+}
+
+/** 保存偏好参数 */
+interface SavePreferenceParams {
+  defaultMethod?: string;
+  rememberChoice?: boolean;
+  costWarningThreshold?: number;
+}
+
 /**
  * useCollectionMethod - 采集方式管理组合式函数
  *
@@ -69,7 +152,7 @@ export function useCollectionMethod() {
    * 服务状态列表
    * @type {Ref<Array<ServiceStatus>>}
    */
-  const serviceStatus = ref([]);
+  const serviceStatus = ref<ServiceStatus[]>([]);
 
   /**
    * 选中的采集方式
@@ -81,13 +164,13 @@ export function useCollectionMethod() {
    * 成本预估结果
    * @type {Ref<CostEstimate|null>}
    */
-  const costEstimate = ref(null);
+  const costEstimate = ref<CostEstimate | null>(null);
 
   /**
    * 用户偏好设置
    * @type {Ref<CollectionPreference|null>}
    */
-  const preference = ref(null);
+  const preference = ref<CollectionPreference | null>(null);
 
   /**
    * 加载状态
@@ -117,19 +200,19 @@ export function useCollectionMethod() {
    * 连接测试中的服务名称
    * @type {Ref<string|null>}
    */
-  const testingService = ref(null);
+  const testingService = ref<string | null>(null);
 
   /**
    * 测试结果缓存
    * @type {Ref<Object<string, TestResult>>}
    */
-  const testResults = ref({});
+  const testResults = ref<Record<string, TestResult | null>>({});
 
   /**
    * 错误信息
    * @type {Ref<Error|null>}
    */
-  const error = ref(null);
+  const error = ref<unknown | null>(null);
 
   // ==================== 计算属性 ====================
 
@@ -152,8 +235,8 @@ export function useCollectionMethod() {
    * @param {string} methodType - 采集方式类型 (api/crawler/ai)
    * @returns {ServiceStatus|undefined}
    */
-  const getServiceByMethod = (methodType) => {
-    const methodServiceMap = {
+  const getServiceByMethod = (methodType: string): ServiceStatus | undefined => {
+    const methodServiceMap: Record<string, string> = {
       api: "juhe",
       crawler: "crawler",
       ai: "jina_reader",
@@ -167,7 +250,7 @@ export function useCollectionMethod() {
    * @param {string} methodType - 采集方式类型
    * @returns {boolean}
    */
-  const isMethodAvailable = (methodType) => {
+  const isMethodAvailable = (methodType: string): boolean => {
     const service = getServiceByMethod(methodType);
     return service?.configured === true;
   };
@@ -187,7 +270,7 @@ export function useCollectionMethod() {
     error.value = null;
 
     // 默认服务状态（爬虫默认可用）
-    const defaultServiceStatus = [
+    const defaultServiceStatus: ServiceStatus[] = [
       {
         name: "juhe",
         displayName: "聚合数据API",
@@ -243,7 +326,9 @@ export function useCollectionMethod() {
     ];
 
     try {
-      const response = await api.dataCollection.getServicesStatus();
+      const response = (await api.dataCollection.getServicesStatus()) as unknown as ApiResponse<
+        ServiceStatus[]
+      >;
 
       if (response.status === "success" && response.data) {
         serviceStatus.value = response.data;
@@ -280,17 +365,19 @@ export function useCollectionMethod() {
    * @returns {Promise<CostEstimate>}
    * @throws {Error} 预估失败时抛出错误
    */
-  const estimateCost = async (params) => {
+  const estimateCost = async (params: EstimateCostParams) => {
     loadingCostEstimate.value = true;
     error.value = null;
 
     try {
-      const response = await api.dataCollection.estimateCost({
+      const response = (await api.dataCollection.estimateCost({
         platforms: params.platforms || [],
         count: params.count || 10,
         method: params.method || "auto",
         use_ai_optimization: params.useAIOptimization || false,
-      });
+      } as unknown as Parameters<
+        typeof api.dataCollection.estimateCost
+      >[0])) as unknown as ApiResponse<CostEstimate>;
 
       if (response.status === "success" && response.data) {
         costEstimate.value = response.data;
@@ -314,11 +401,11 @@ export function useCollectionMethod() {
    * 从本地存储加载偏好设置
    * @returns {Object|null} 偏好设置对象或null
    */
-  const loadLocalPreference = () => {
+  const loadLocalPreference = (): CollectionPreference | null => {
     try {
       const stored = localStorage.getItem("collection_method_preference");
       if (stored) {
-        const pref = JSON.parse(stored);
+        const pref = JSON.parse(stored) as Partial<CollectionPreference>;
         if (pref && pref.defaultMethod) {
           return {
             defaultMethod: pref.defaultMethod,
@@ -346,36 +433,34 @@ export function useCollectionMethod() {
     error.value = null;
 
     // 默认偏好
-    const defaultPreference = {
+    const defaultPreference: CollectionPreference = {
       defaultMethod: "auto",
       rememberChoice: true,
       costWarningThreshold: 10.0,
     };
 
     try {
-      const response = await api.dataCollection.getPreferences();
+      const response = (await api.dataCollection.getPreferences()) as unknown as ApiResponse<
+        PreferenceBackendData
+      >;
 
       if (response.status === "success" && response.data) {
-        preference.value = {
-          defaultMethod:
-            response.data.default_method ||
-            response.data.defaultMethod ||
-            "auto",
+        const d = response.data;
+        const pref: CollectionPreference = {
+          defaultMethod: d.default_method || d.defaultMethod || "auto",
           rememberChoice:
-            response.data.remember_choice !== false &&
-            response.data.rememberChoice !== false,
+            d.remember_choice !== false && d.rememberChoice !== false,
           costWarningThreshold:
-            response.data.cost_warning_threshold ||
-            response.data.costWarningThreshold ||
-            10.0,
+            d.cost_warning_threshold || d.costWarningThreshold || 10.0,
         };
+        preference.value = pref;
 
         // 需求: 5.3 - 如果有保存的默认方式且记住选择，更新选中状态
-        if (preference.value.defaultMethod && preference.value.rememberChoice) {
-          selectedMethod.value = preference.value.defaultMethod;
+        if (pref.defaultMethod && pref.rememberChoice) {
+          selectedMethod.value = pref.defaultMethod;
         }
 
-        return preference.value;
+        return pref;
       } else {
         // 尝试从本地存储加载
         const localPref = loadLocalPreference();
@@ -425,11 +510,11 @@ export function useCollectionMethod() {
    * @returns {Promise<void>}
    * @throws {Error} 保存失败时抛出错误
    */
-  const savePreference = async (params) => {
+  const savePreference = async (params: SavePreferenceParams) => {
     loadingPreference.value = true;
     error.value = null;
 
-    const preferenceData = {
+    const preferenceData: CollectionPreference = {
       defaultMethod: params.defaultMethod || selectedMethod.value,
       rememberChoice: params.rememberChoice !== false,
       costWarningThreshold: params.costWarningThreshold || 10.0,
@@ -448,11 +533,13 @@ export function useCollectionMethod() {
 
     try {
       // 需求: 5.1 - 保存到后端
-      const response = await api.dataCollection.savePreferences({
+      const response = (await api.dataCollection.savePreferences({
         default_method: preferenceData.defaultMethod,
         remember_choice: preferenceData.rememberChoice,
         cost_warning_threshold: preferenceData.costWarningThreshold,
-      });
+      } as unknown as Parameters<
+        typeof api.dataCollection.savePreferences
+      >[0])) as unknown as ApiResponse<unknown>;
 
       if (response.status === "success") {
         // 更新本地偏好状态
@@ -499,7 +586,7 @@ export function useCollectionMethod() {
           default_method: "auto",
           remember_choice: false,
           cost_warning_threshold: 10.0,
-        });
+        } as unknown as Parameters<typeof api.dataCollection.savePreferences>[0]);
       } catch (e) {
         log.warn("服务器重置偏好失败:", e);
       }
@@ -531,13 +618,15 @@ export function useCollectionMethod() {
    * @returns {Promise<TestResult>}
    * @throws {Error} 测试失败时抛出错误
    */
-  const testService = async (serviceName) => {
+  const testService = async (serviceName: string): Promise<TestResult> => {
     testingService.value = serviceName;
     testResults.value[serviceName] = null;
     error.value = null;
 
     try {
-      const response = await api.dataCollection.health();
+      const response = (await api.dataCollection.health()) as unknown as ApiResponse<{
+        services: ServiceHealth[];
+      }>;
 
       if (response.status === "success" && response.data?.services) {
         const serviceHealth = response.data.services.find(
@@ -545,7 +634,7 @@ export function useCollectionMethod() {
         );
 
         if (serviceHealth) {
-          const result = {
+          const result: TestResult = {
             success: serviceHealth.connected,
             message: serviceHealth.connected
               ? "连接成功"
@@ -575,15 +664,16 @@ export function useCollectionMethod() {
     } catch (err) {
       log.error("测试连接失败:", err);
       error.value = err;
+      const errMsg = (err as Error)?.message || "测试失败";
 
-      const result = {
+      const result: TestResult = {
         success: false,
-        message: err.message || "测试失败",
+        message: errMsg,
         responseTime: null,
       };
 
       testResults.value[serviceName] = result;
-      ElMessage.error(`测试连接失败: ${err.message}`);
+      ElMessage.error(`测试连接失败: ${errMsg}`);
 
       return result;
     } finally {
@@ -607,10 +697,12 @@ export function useCollectionMethod() {
     error.value = null;
 
     try {
-      const response = await api.dataCollection.health();
+      const response = (await api.dataCollection.health()) as unknown as ApiResponse<{
+        services: ServiceHealth[];
+      }>;
 
       if (response.status === "success" && response.data?.services) {
-        const results = {};
+        const results: Record<string, TestResult> = {};
 
         for (const serviceHealth of response.data.services) {
           results[serviceHealth.name] = {
@@ -675,7 +767,7 @@ export function useCollectionMethod() {
    * @param {string} method - 采集方式
    * @param {boolean} remember - 是否记住选择
    */
-  const selectMethod = (method, remember = false) => {
+  const selectMethod = (method: string, remember = false) => {
     selectedMethod.value = method;
 
     if (remember) {
@@ -695,7 +787,7 @@ export function useCollectionMethod() {
    * @param {string} serviceName - 服务名称
    * @returns {string}
    */
-  const getServiceDisplayName = (serviceName) => {
+  const getServiceDisplayName = (serviceName: string): string => {
     const service = serviceStatus.value.find((s) => s.name === serviceName);
     return service?.displayName || serviceName;
   };
