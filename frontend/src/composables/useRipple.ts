@@ -25,7 +25,21 @@
 
 import { ref } from 'vue'
 
-export function useRipple(options = {}) {
+export interface RippleOptions {
+  color?: string
+  duration?: number
+  enabled?: boolean
+  respectMotionPreference?: boolean
+}
+
+declare module 'vue' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface HTMLElement {
+    _rippleHandler?: (event: MouseEvent) => void
+  }
+}
+
+export function useRipple(options: RippleOptions = {}) {
   const {
     // 涟漪颜色
     color = 'rgba(255, 255, 255, 0.6)',
@@ -55,13 +69,13 @@ export function useRipple(options = {}) {
    * @param {MouseEvent} event - 鼠标点击事件
    * @param {HTMLElement} target - 目标元素（可选，默认使用 event.currentTarget）
    */
-  const createRipple = (event, target = null) => {
+  const createRipple = (event: MouseEvent, target: HTMLElement | null = null): void => {
     // 检查是否应该显示涟漪
     if (!enabled || isMotionReduced.value) {
       return
     }
 
-    const button = target || event.currentTarget
+    const button = target || (event.currentTarget as HTMLElement)
     
     if (!button) return
 
@@ -110,7 +124,7 @@ export function useRipple(options = {}) {
    * 移除所有涟漪效果
    * @param {HTMLElement} element - 目标元素
    */
-  const removeRipple = (element) => {
+  const removeRipple = (element: HTMLElement | null): void => {
     if (!element) return
     
     const ripples = element.querySelectorAll('.ripple')
@@ -121,7 +135,7 @@ export function useRipple(options = {}) {
    * 为元素添加涟漪容器类
    * @param {HTMLElement} element - 目标元素
    */
-  const addRippleContainer = (element) => {
+  const addRippleContainer = (element: HTMLElement | null): void => {
     if (!element) return
     
     if (!element.classList.contains('ripple-container')) {
@@ -133,7 +147,7 @@ export function useRipple(options = {}) {
    * Vue 指令形式的涟漪效果
    */
   const rippleDirective = {
-    mounted(el, binding) {
+    mounted(el: HTMLElement, binding: { value?: Partial<RippleOptions> }) {
       // 添加涟漪容器类
       addRippleContainer(el)
       
@@ -142,19 +156,20 @@ export function useRipple(options = {}) {
       const customDuration = binding.value?.duration || duration
       
       // 绑定点击事件
-      const handleClick = (event) => {
+      const handleClick = (event: MouseEvent) => {
         createRipple(event, el)
       }
       
-      el._rippleHandler = handleClick
+      ;(el as HTMLElement & { _rippleHandler?: (event: MouseEvent) => void })._rippleHandler = handleClick
       el.addEventListener('click', handleClick)
     },
     
-    unmounted(el) {
+    unmounted(el: HTMLElement) {
+      const elEx = el as HTMLElement & { _rippleHandler?: (event: MouseEvent) => void }
       // 清理事件监听
-      if (el._rippleHandler) {
-        el.removeEventListener('click', el._rippleHandler)
-        delete el._rippleHandler
+      if (elEx._rippleHandler) {
+        el.removeEventListener('click', elEx._rippleHandler)
+        delete elEx._rippleHandler
       }
       
       // 移除所有涟漪
@@ -190,17 +205,18 @@ export function useAutoRipple(selector = 'button, .el-button') {
       mutations.forEach((mutation) => {
         mutation.addedNodes.forEach((node) => {
           if (node.nodeType === 1) { // Element node
+            const el = node as HTMLElement
             // 检查节点本身是否是按钮
-            if (node.matches && node.matches(selector)) {
-              addRippleContainer(node)
-              node.addEventListener('click', addRipple)
+            if (el.matches && el.matches(selector)) {
+              addRippleContainer(el)
+              el.addEventListener('click', (e) => addRipple(e as MouseEvent))
             }
             
             // 检查子节点中的按钮
-            const buttons = node.querySelectorAll?.(selector)
-            buttons?.forEach(button => {
-              addRippleContainer(button)
-              button.addEventListener('click', addRipple)
+            const buttons = (el as Element).querySelectorAll?.(selector)
+            buttons?.forEach((button) => {
+              addRippleContainer(button as HTMLElement)
+              button.addEventListener('click', (e) => addRipple(e as MouseEvent))
             })
           }
         })
@@ -214,9 +230,9 @@ export function useAutoRipple(selector = 'button, .el-button') {
     
     // 为现有按钮添加涟漪效果
     const existingButtons = document.querySelectorAll(selector)
-    existingButtons.forEach(button => {
-      addRippleContainer(button)
-      button.addEventListener('click', addRipple)
+    existingButtons.forEach((button) => {
+      addRippleContainer(button as HTMLElement)
+      button.addEventListener('click', (e) => addRipple(e as MouseEvent))
     })
   }
 }

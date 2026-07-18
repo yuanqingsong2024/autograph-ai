@@ -29,7 +29,7 @@ export function getBrowserInfo() {
   };
 
   const browser =
-    Object.keys(browsers).find((key) => browsers[key]) || "unknown";
+    Object.keys(browsers).find((key) => browsers[key as keyof typeof browsers]) || "unknown";
 
   return {
     name: browser,
@@ -44,7 +44,7 @@ export function getBrowserInfo() {
  * @param {string} text - 要复制的文本
  * @returns {Promise<boolean>} 是否成功
  */
-export async function copyToClipboard(text) {
+export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
@@ -78,7 +78,7 @@ export async function copyToClipboard(text) {
  * @param {string} type - 类型
  * @returns {Promise<boolean>} 用户选择
  */
-export function confirmDialog(message, title = "确认", type = "warning") {
+export function confirmDialog(message: string, title = "确认", type: "success" | "warning" | "error" | "info" = "warning"): Promise<boolean> {
   return ElMessageBox.confirm(message, title, {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
@@ -93,7 +93,7 @@ export function confirmDialog(message, title = "确认", type = "warning") {
  * @param {string} name - 参数名
  * @returns {string|null} 参数值
  */
-export function getQueryParam(name) {
+export function getQueryParam(name: string): string | null {
   const urlParams = new URLSearchParams(window.location.search);
   return urlParams.get(name);
 }
@@ -102,11 +102,11 @@ export function getQueryParam(name) {
  * 设置查询参数
  * @param {Object} params - 参数对象
  */
-export function setQueryParams(params) {
-  const url = new URL(window.location);
+export function setQueryParams(params: Record<string, string | number | null | undefined>) {
+  const url = new URL(window.location.href);
   Object.keys(params).forEach((key) => {
     if (params[key] !== null && params[key] !== undefined) {
-      url.searchParams.set(key, params[key]);
+      url.searchParams.set(key, String(params[key]));
     } else {
       url.searchParams.delete(key);
     }

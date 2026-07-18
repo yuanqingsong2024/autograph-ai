@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { InternalAxiosRequestConfig } from "axios";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
 import { useAppStore } from "@/stores/app";
@@ -8,6 +8,11 @@ import { showFriendlyError } from "@/utils/error-handler";
 // 全局认证状态管理
 let isLoggingOut = false;
 let authErrorShown = false;
+
+// 扩展 axios config 类型，添加 showLoading
+interface CustomAxiosConfig extends InternalAxiosRequestConfig {
+  showLoading?: boolean;
+}
 
 // 创建axios实例
 const service = axios.create({
@@ -20,7 +25,7 @@ const service = axios.create({
 
 // 请求拦截器
 service.interceptors.request.use(
-  (config) => {
+  (config: CustomAxiosConfig) => {
     const userStore = useUserStore();
     const appStore = useAppStore();
 
@@ -114,7 +119,7 @@ service.interceptors.response.use(
 );
 
 // 导出request函数，支持对象配置方式
-export default function request(config) {
+export default function request(config: CustomAxiosConfig) {
   return service(config);
 }
 

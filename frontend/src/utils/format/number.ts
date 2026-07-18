@@ -9,7 +9,7 @@
  * @param {number} decimals - 小数位数
  * @returns {string} 格式化后的文件大小
  */
-export function formatFileSize(bytes, decimals = 2) {
+export function formatFileSize(bytes: number, decimals = 2): string {
   if (bytes === 0) return "0 Bytes";
 
   const k = 1024;
@@ -27,7 +27,7 @@ export function formatFileSize(bytes, decimals = 2) {
  * @param {number} decimals - 小数位数
  * @returns {string} 格式化后的数字
  */
-export function formatNumber(num, decimals = 0) {
+export function formatNumber(num: number, decimals = 0): string {
   if (isNaN(num)) return "0";
 
   return Number(num).toLocaleString("zh-CN", {
@@ -42,7 +42,7 @@ export function formatNumber(num, decimals = 0) {
  * @param {number} decimals - 小数位数
  * @returns {string} 格式化后的百分比
  */
-export function formatPercentage(num, decimals = 1) {
+export function formatPercentage(num: number, decimals = 1): string {
   if (isNaN(num)) return "0%";
 
   return (Number(num) * 100).toFixed(decimals) + "%";

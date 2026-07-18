@@ -482,7 +482,7 @@ export function usePublishing(options: UsePublishingOptions = {}) {
           });
           workflowStore.updatePublishingState({
             platformProgress: progressMap,
-          });
+          } as unknown as Record<string, unknown>);
         },
         { deep: true },
       );
@@ -493,7 +493,7 @@ export function usePublishing(options: UsePublishingOptions = {}) {
         (data) => {
           workflowStore.updatePublishingState({
             recentItems: data.slice(0, 5),
-          });
+          } as unknown as Record<string, unknown>);
         },
         { deep: true },
       );
@@ -503,7 +503,7 @@ export function usePublishing(options: UsePublishingOptions = {}) {
         () => workflowStore.selectedGenerationId,
         (contentId) => {
           if (contentId) {
-            setContentId(contentId);
+            setContentId(String(contentId));
           }
         },
         { immediate: true },

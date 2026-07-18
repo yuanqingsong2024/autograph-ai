@@ -9,11 +9,11 @@ const log = createLogger("useReducedMotion");
 
 export function useReducedMotion() {
   const prefersReducedMotion = ref(false);
-  const userPreference = ref(null); // null = auto, true = enabled, false = disabled
-  let mediaQuery = null;
+  const userPreference = ref<boolean | null>(null); // null = auto, true = enabled, false = disabled
+  let mediaQuery: MediaQueryList | null = null;
 
   // Check system preference
-  const checkSystemPreference = () => {
+  const checkSystemPreference = (): boolean => {
     if (typeof window === "undefined") return false;
 
     mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -21,7 +21,7 @@ export function useReducedMotion() {
   };
 
   // Load user preference from localStorage
-  const loadUserPreference = () => {
+  const loadUserPreference = (): void => {
     try {
       const stored = localStorage.getItem("reduce-motion-preference");
       if (stored !== null) {
@@ -33,7 +33,7 @@ export function useReducedMotion() {
   };
 
   // Save user preference to localStorage
-  const saveUserPreference = (value) => {
+  const saveUserPreference = (value: boolean | null): void => {
     try {
       if (value === null) {
         localStorage.removeItem("reduce-motion-preference");
@@ -47,7 +47,7 @@ export function useReducedMotion() {
   };
 
   // Update the effective reduced motion state
-  const updateReducedMotionState = () => {
+  const updateReducedMotionState = (): void => {
     // If user has set a preference, use that
     if (userPreference.value !== null) {
       prefersReducedMotion.value = userPreference.value;
@@ -61,7 +61,7 @@ export function useReducedMotion() {
   };
 
   // Apply reduced motion class to document
-  const applyReducedMotion = (enabled) => {
+  const applyReducedMotion = (enabled: boolean): void => {
     if (typeof document === "undefined") return;
 
     if (enabled) {
@@ -72,7 +72,7 @@ export function useReducedMotion() {
   };
 
   // Handle system preference changes
-  const handleMediaQueryChange = (event) => {
+  const handleMediaQueryChange = (event: MediaQueryListEvent): void => {
     // Only update if user hasn't set a manual preference
     if (userPreference.value === null) {
       prefersReducedMotion.value = event.matches;
@@ -81,24 +81,24 @@ export function useReducedMotion() {
   };
 
   // Set reduced motion preference
-  const setReducedMotion = (enabled) => {
+  const setReducedMotion = (enabled: boolean): void => {
     saveUserPreference(enabled);
     updateReducedMotionState();
   };
 
   // Reset to system preference
-  const resetToSystemPreference = () => {
+  const resetToSystemPreference = (): void => {
     saveUserPreference(null);
     updateReducedMotionState();
   };
 
   // Check if animations should be disabled
-  const shouldDisableAnimations = () => {
+  const shouldDisableAnimations = (): boolean => {
     return prefersReducedMotion.value;
   };
 
   // Get animation duration (returns minimal duration if reduced motion is enabled)
-  const getAnimationDuration = (normalDuration = 300) => {
+  const getAnimationDuration = (normalDuration = 300): number => {
     return prefersReducedMotion.value ? 1 : normalDuration;
   };
 
@@ -107,7 +107,7 @@ export function useReducedMotion() {
     property = "all",
     duration = 300,
     easing = "ease",
-  ) => {
+  ): string => {
     const actualDuration = getAnimationDuration(duration);
     return `${property} ${actualDuration}ms ${easing}`;
   };
@@ -147,7 +147,7 @@ export function useReducedMotion() {
 }
 
 // Singleton instance for global access
-let globalReducedMotionInstance = null;
+let globalReducedMotionInstance: ReturnType<typeof useReducedMotion> | null = null;
 
 export function useGlobalReducedMotion() {
   if (!globalReducedMotionInstance) {

@@ -36,11 +36,11 @@ const MAX_RECENT_COUNT = 3;
  * @param {*} defaultValue
  * @returns {*}
  */
-const loadFromStorage = (key, defaultValue) => {
+const loadFromStorage = <T>(key: string, defaultValue: T): T => {
   try {
     const stored = localStorage.getItem(key);
     if (stored) {
-      return JSON.parse(stored);
+      return JSON.parse(stored) as T;
     }
   } catch (error) {
     log.warn(`Failed to load ${key} from localStorage:`, error);
@@ -53,7 +53,7 @@ const loadFromStorage = (key, defaultValue) => {
  * @param {string} key
  * @param {*} value
  */
-const saveToStorage = (key, value) => {
+const saveToStorage = (key: string, value: unknown): void => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
@@ -68,10 +68,10 @@ const saveToStorage = (key, value) => {
  */
 export function useTemplatePreferences() {
   // 最近使用的模板 ID 列表
-  const recentTemplateIds = ref([]);
+  const recentTemplateIds = ref<string[]>([]);
 
   // 面板展开状态
-  const panelStates = ref({ ...DEFAULT_PANEL_STATES });
+  const panelStates = ref<Record<"templates" | "help" | "history", boolean>>({ ...DEFAULT_PANEL_STATES });
 
   // 帮助文档是否已读
   const helpDocRead = ref(false);
@@ -105,7 +105,7 @@ export function useTemplatePreferences() {
    * 添加到最近使用
    * @param {string} templateId
    */
-  const addToRecent = (templateId) => {
+  const addToRecent = (templateId: string): void => {
     if (!templateId) return;
 
     recentTemplateIds.value = updateRecentTemplates(
@@ -138,8 +138,11 @@ export function useTemplatePreferences() {
    * @param {string} panelName - 面板名称 (templates | help | history)
    * @param {boolean} expanded - 是否展开
    */
-  const setPanelState = (panelName, expanded) => {
-    if (panelStates.value.hasOwnProperty(panelName)) {
+  const setPanelState = (
+    panelName: "templates" | "help" | "history",
+    expanded: boolean,
+  ): void => {
+    if (panelName in panelStates.value) {
       panelStates.value[panelName] = expanded;
       saveToStorage(STORAGE_KEYS.PANEL_STATES, panelStates.value);
     }
@@ -149,8 +152,10 @@ export function useTemplatePreferences() {
    * 切换面板展开状态
    * @param {string} panelName
    */
-  const togglePanelState = (panelName) => {
-    if (panelStates.value.hasOwnProperty(panelName)) {
+  const togglePanelState = (
+    panelName: "templates" | "help" | "history",
+  ): void => {
+    if (panelName in panelStates.value) {
       panelStates.value[panelName] = !panelStates.value[panelName];
       saveToStorage(STORAGE_KEYS.PANEL_STATES, panelStates.value);
     }
@@ -161,7 +166,9 @@ export function useTemplatePreferences() {
    * @param {string} panelName
    * @returns {boolean}
    */
-  const getPanelState = (panelName) => {
+  const getPanelState = (
+    panelName: "templates" | "help" | "history",
+  ): boolean => {
     return panelStates.value[panelName] ?? false;
   };
 
@@ -193,7 +200,7 @@ export function useTemplatePreferences() {
    * 设置上次使用的分类
    * @param {string} category
    */
-  const setLastCategory = (category) => {
+  const setLastCategory = (category: string): void => {
     lastCategory.value = category;
     saveToStorage(STORAGE_KEYS.LAST_CATEGORY, category);
   };
@@ -223,7 +230,14 @@ export function useTemplatePreferences() {
    * 导入偏好设置
    * @param {Object} preferences
    */
-  const importPreferences = (preferences) => {
+  interface TemplatePreferences {
+    recentTemplateIds?: string[];
+    panelStates?: Partial<Record<"templates" | "help" | "history", boolean>>;
+    helpDocRead?: boolean;
+    lastCategory?: string;
+  }
+
+  const importPreferences = (preferences: TemplatePreferences): void => {
     if (!preferences) return;
 
     if (Array.isArray(preferences.recentTemplateIds)) {

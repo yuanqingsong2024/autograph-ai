@@ -321,7 +321,9 @@ export class RequestQueueManager {
     }
 
     this.running++;
-    const { requestFn, resolve, reject } = this.queue.shift();
+    const item = this.queue.shift();
+    if (!item) return;
+    const { requestFn, resolve, reject } = item;
 
     try {
       const result = await requestFn();
@@ -385,6 +387,7 @@ export class PerformanceMonitor {
    */
   measure(name: string, startMark: string, endMark?: string) {
     const startTime = this.marks.get(startMark);
+    if (endMark === undefined) return 0;
     const endTime = this.marks.get(endMark);
 
     if (startTime === undefined || endTime === undefined) {
@@ -441,10 +444,10 @@ export class PerformanceMonitor {
  * @returns {Object} 虚拟滚动数据
  */
 export function getVirtualScrollData(
-  items,
-  visibleCount,
-  scrollTop,
-  itemHeight,
+  items: unknown[],
+  visibleCount: number,
+  scrollTop: number,
+  itemHeight: number,
 ) {
   const startIndex = Math.floor(scrollTop / itemHeight);
   const endIndex = Math.min(startIndex + visibleCount + 1, items.length);
@@ -466,8 +469,8 @@ export function setupLazyImages(container: ParentNode = document, selector = "im
     const imageObserver = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          const img = entry.target;
-          img.src = img.dataset.src;
+          const img = entry.target as HTMLImageElement;
+          img.src = img.dataset.src as string;
           img.removeAttribute("data-src");
           imageObserver.unobserve(img);
         }

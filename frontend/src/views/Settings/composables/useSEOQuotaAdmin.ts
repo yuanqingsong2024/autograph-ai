@@ -45,14 +45,15 @@ export function useSEOQuotaAdmin() {
     loading.value = true;
     try {
       const response = await api.seo.adminListUsers({
-        limit: params?.limit ?? 20,
-        offset: params?.offset ?? 0,
-      });
-      if (response?.success) {
-        users.value = response.data?.users || [];
-        total.value = response.data?.total || 0;
+        page: Math.floor((params?.offset ?? 0) / (params?.limit ?? 20)) + 1,
+        size: params?.limit ?? 20,
+      } as unknown as Parameters<typeof api.seo.adminListUsers>[0]);
+      const res = response as unknown as { success: boolean; data?: { users?: UserQuotaRow[]; total?: number }; message?: string };
+      if (res?.success) {
+        users.value = res.data?.users || [];
+        total.value = res.data?.total || 0;
       } else {
-        throw new Error(response?.message || "获取用户配额列表失败");
+        throw new Error(res?.message || "获取用户配额列表失败");
       }
     } catch (err) {
       log.error("[useSEOQuotaAdmin] 获取列表失败:", err);
@@ -73,21 +74,21 @@ export function useSEOQuotaAdmin() {
     saving.value = true;
     savingUserId.value = userId;
     try {
-      const response = await api.seo.adminSetUserPlan(userId, {
+      const response = await api.seo.adminSetUserPlan(String(userId), {
         plan,
-        is_active: isActive,
-      });
-      if (response?.success) {
+      } as unknown as Parameters<typeof api.seo.adminSetUserPlan>[1]);
+      const res = response as unknown as { success: boolean; data?: { seo_quota: UserQuotaRow["seo_quota"] }; message?: string };
+      if (res?.success) {
         ElMessage.success(`已将用户 #${userId} 套餐更新为 ${plan}`);
         // 本地刷新该行的配额状态
-        const newQuota = response.data?.seo_quota;
+        const newQuota = res.data?.seo_quota;
         const idx = users.value.findIndex((u) => u.id === userId);
         if (idx !== -1 && newQuota) {
           users.value[idx].seo_quota = newQuota;
         }
         return true;
       }
-      throw new Error(response?.message || "套餐更新失败");
+      throw new Error(res?.message || "套餐更新失败");
     } catch (err) {
       log.error("[useSEOQuotaAdmin] 更新套餐失败:", err);
       ElMessage.error((err as Error).message || "套餐更新失败");

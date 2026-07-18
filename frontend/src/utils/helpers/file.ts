@@ -7,7 +7,7 @@
  * @param {string} filename - 文件名
  * @returns {string} 扩展名
  */
-export function getFileExtension(filename) {
+export function getFileExtension(filename: string): string {
   if (!filename) return "";
   const lastDot = filename.lastIndexOf(".");
   return lastDot === -1 ? "" : filename.substring(lastDot + 1).toLowerCase();
@@ -18,7 +18,7 @@ export function getFileExtension(filename) {
  * @param {string} filename - 文件名
  * @returns {string} 图标类名
  */
-export function getFileIcon(filename) {
+export function getFileIcon(filename: string): string {
   const ext = getFileExtension(filename);
   const iconMap = {
     // 图片
@@ -56,7 +56,7 @@ export function getFileIcon(filename) {
     flac: "el-icon-headset",
   };
 
-  return iconMap[ext] || "el-icon-document";
+  return iconMap[ext as keyof typeof iconMap] || "el-icon-document";
 }
 
 /**
@@ -64,7 +64,7 @@ export function getFileIcon(filename) {
  * @param {string} url - 文件URL
  * @param {string} filename - 文件名
  */
-export function downloadFile(url, filename) {
+export function downloadFile(url: string, filename?: string): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename || "download";

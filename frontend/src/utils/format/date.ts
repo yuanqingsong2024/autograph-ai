@@ -9,7 +9,7 @@
  * @param {string} format - 格式化字符串
  * @returns {string} 格式化后的日期字符串
  */
-export function formatDate(date, format = "YYYY-MM-DD HH:mm:ss") {
+export function formatDate(date: Date | string | number, format = "YYYY-MM-DD HH:mm:ss"): string {
   if (!date) return "";
 
   const d = new Date(date);
@@ -23,7 +23,7 @@ export function formatDate(date, format = "YYYY-MM-DD HH:mm:ss") {
   const seconds = String(d.getSeconds()).padStart(2, "0");
 
   return format
-    .replace("YYYY", year)
+    .replace("YYYY", String(year))
     .replace("MM", month)
     .replace("DD", day)
     .replace("HH", hours)
@@ -36,7 +36,7 @@ export function formatDate(date, format = "YYYY-MM-DD HH:mm:ss") {
  * @param {Date|string|number} date - 日期
  * @returns {string} 相对时间字符串
  */
-export function formatRelativeTime(date) {
+export function formatRelativeTime(date: Date | string | number): string {
   if (!date) return "";
 
   const d = new Date(date);
@@ -74,7 +74,7 @@ export function formatRelativeTime(date) {
  * @param {Date|string|number} date - 日期
  * @returns {string} 中文日期字符串
  */
-export function formatChineseDate(date) {
+export function formatChineseDate(date: Date | string | number): string {
   if (!date) return "";
   const d = new Date(date);
   if (isNaN(d.getTime())) return "";
@@ -86,7 +86,7 @@ export function formatChineseDate(date) {
  * @param {Date|string|number} date - 日期
  * @returns {string} 简短日期字符串
  */
-export function formatShortDate(date) {
+export function formatShortDate(date: Date | string | number): string {
   return formatDate(date, "YYYY-MM-DD");
 }
 
@@ -95,7 +95,7 @@ export function formatShortDate(date) {
  * @param {Date|string|number} date - 日期
  * @returns {string} 时间字符串
  */
-export function formatTime(date) {
+export function formatTime(date: Date | string | number): string {
   return formatDate(date, "HH:mm:ss");
 }
 

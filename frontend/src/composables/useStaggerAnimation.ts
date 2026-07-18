@@ -30,7 +30,20 @@
 
 import { ref, watch, computed } from 'vue'
 
-export function useStaggerAnimation(items, options = {}) {
+interface StaggerAnimationOptions {
+  type?: 'fade' | 'slide-left' | 'slide-right' | 'scale';
+  delay?: number;
+  maxItems?: number;
+  enabled?: boolean;
+  respectMotionPreference?: boolean;
+  duration?: number;
+  easing?: string;
+}
+
+export function useStaggerAnimation(
+  items: { value?: unknown[] },
+  options: StaggerAnimationOptions = {},
+) {
   const {
     // 动画类型：fade / slide-left / slide-right / scale
     type = 'fade',
@@ -58,7 +71,7 @@ export function useStaggerAnimation(items, options = {}) {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     isMotionReduced.value = mediaQuery.matches
     
-    mediaQuery.addEventListener('change', (e) => {
+    mediaQuery.addEventListener('change', (e: MediaQueryListEvent) => {
       isMotionReduced.value = e.matches
     })
   }
@@ -73,12 +86,12 @@ export function useStaggerAnimation(items, options = {}) {
    * @param {number} index - 项目索引
    * @returns {string|Array} 动画类名
    */
-  const getStaggerClass = (index) => {
+  const getStaggerClass = (index: number): string[] => {
     if (!isEnabled.value) {
       return []
     }
 
-    const classes = []
+    const classes: string[] = []
     
     // 基础动画类
     switch (type) {
@@ -112,7 +125,7 @@ export function useStaggerAnimation(items, options = {}) {
    * @param {number} index - 项目索引
    * @returns {Object} 样式对象
    */
-  const getStaggerStyle = (index) => {
+  const getStaggerStyle = (index: number): Record<string, string> => {
     if (!isEnabled.value) {
       return {}
     }
@@ -139,14 +152,14 @@ export function useStaggerAnimation(items, options = {}) {
   /**
    * 重置动画状态
    */
-  const resetAnimation = () => {
+  const resetAnimation = (): void => {
     animated.value = false
   }
 
   /**
    * 触发动画
    */
-  const triggerAnimation = () => {
+  const triggerAnimation = (): void => {
     animated.value = true
   }
 
@@ -155,7 +168,7 @@ export function useStaggerAnimation(items, options = {}) {
     () => items.value?.length,
     (newLength, oldLength) => {
       // 只在列表从空到非空，或长度增加时触发
-      if (newLength > 0 && (oldLength === 0 || oldLength === undefined)) {
+      if (newLength !== undefined && newLength > 0 && (oldLength === 0 || oldLength === undefined)) {
         resetAnimation()
         // 使用 nextTick 确保 DOM 已更新
         setTimeout(() => {
@@ -190,7 +203,10 @@ export function useStaggerAnimation(items, options = {}) {
  * @example
  * applyStaggerAnimation('.content-item', { type: 'slide-left', delay: 0.05 })
  */
-export function applyStaggerAnimation(selector, options = {}) {
+export function applyStaggerAnimation(
+  selector: string,
+  options: Partial<StaggerAnimationOptions> = {},
+) {
   const {
     type = 'fade',
     delay = 0.05,
@@ -223,7 +239,7 @@ export function applyStaggerAnimation(selector, options = {}) {
       el.classList.add(`stagger-delay-${delayIndex}`)
     } else {
       // 超过 maxItems 的使用行内样式
-      el.style.animationDelay = `${Math.min(index * delay, 1)}s`
+      (el as HTMLElement).style.animationDelay = `${Math.min(index * delay, 1)}s`
     }
   })
 }

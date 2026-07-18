@@ -9,10 +9,10 @@ import { ref, watch, onMounted } from "vue";
  */
 export function useNumberAnimation(startVal = 0, endVal = 0, duration = 1500) {
   const currentVal = ref(startVal);
-  let startTime = null;
-  let animationFrameId = null;
+  let startTime: number | null = null;
+  let animationFrameId: number | null = null;
 
-  const animate = (timestamp) => {
+  const animate = (timestamp: number): void => {
     if (!startTime) startTime = timestamp;
     const progress = timestamp - startTime;
     const percentage = Math.min(progress / duration, 1);
@@ -29,7 +29,7 @@ export function useNumberAnimation(startVal = 0, endVal = 0, duration = 1500) {
     }
   };
 
-  const play = () => {
+  const play = (): void => {
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     startTime = null;
     animationFrameId = requestAnimationFrame(animate);

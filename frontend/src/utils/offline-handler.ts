@@ -437,11 +437,11 @@ export class OfflineHandler {
    * @param {string} event - 事件名称
    * @param {Function} callback - 回调函数
    */
-  on(event: string, callback: (data?: any) => void) {
+  on(event: string, callback: (data?: unknown) => void) {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, []);
     }
-    this.listeners.get(event).push(callback);
+    this.listeners.get(event)!.push(callback);
   }
 
   /**
@@ -449,10 +449,9 @@ export class OfflineHandler {
    * @param {string} event - 事件名称
    * @param {Function} callback - 回调函数
    */
-  off(event: string, callback: (data?: any) => void) {
-    if (!this.listeners.has(event)) return;
-
+  off(event: string, callback: (data?: unknown) => void) {
     const callbacks = this.listeners.get(event);
+    if (!callbacks) return;
     const index = callbacks.indexOf(callback);
     if (index > -1) {
       callbacks.splice(index, 1);
@@ -467,7 +466,7 @@ export class OfflineHandler {
   emit(event: string, data?: any) {
     if (!this.listeners.has(event)) return;
 
-    this.listeners.get(event).forEach((callback) => {
+    this.listeners.get(event)!.forEach((callback) => {
       try {
         callback(data);
       } catch (error) {
@@ -536,17 +535,17 @@ export function useOfflineHandler() {
     offlineStats,
 
     // 方法
-    queueOperation: (operation) => offlineHandler.queueOperation(operation),
-    executeOperation: (operationId) =>
+    queueOperation: (operation: { type?: string; name?: string; fn: (...args: unknown[]) => Promise<unknown>; args?: unknown[]; maxRetries?: number }) => offlineHandler.queueOperation(operation),
+    executeOperation: (operationId: string) =>
       offlineHandler.executeOperation(operationId),
     retryQueuedOperations: () => offlineHandler.retryQueuedOperations(),
-    cancelOperation: (operationId) =>
+    cancelOperation: (operationId: string) =>
       offlineHandler.cancelOperation(operationId),
     clearQueue: () => offlineHandler.clearQueue(),
-    getQueuedOperations: (filters) =>
+    getQueuedOperations: (filters?: { status?: string; type?: string }) =>
       offlineHandler.getQueuedOperations(filters),
-    on: (event, callback) => offlineHandler.on(event, callback),
-    off: (event, callback) => offlineHandler.off(event, callback),
+    on: (event: string, callback: (data?: unknown) => void) => offlineHandler.on(event, callback),
+    off: (event: string, callback: (data?: unknown) => void) => offlineHandler.off(event, callback),
     getStats: () => offlineHandler.getStats(),
     resetStats: () => offlineHandler.resetStats(),
   };

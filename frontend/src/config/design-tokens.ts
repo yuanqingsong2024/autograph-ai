@@ -252,10 +252,13 @@ export const ComponentTokens = {
 };
 
 // 工具函数：将设计令牌转换为CSS变量
-export function generateCSSVariables(tokens, prefix = "--") {
-  const variables = {};
+export function generateCSSVariables(
+  tokens: Record<string, unknown>,
+  prefix = "--",
+) {
+  const variables: Record<string, unknown> = {};
 
-  function processObject(obj, path = "") {
+  function processObject(obj: Record<string, unknown>, path = "") {
     Object.entries(obj).forEach(([key, value]) => {
       const currentPath = path ? `${path}-${key}` : key;
 
@@ -264,7 +267,7 @@ export function generateCSSVariables(tokens, prefix = "--") {
         value !== null &&
         !Array.isArray(value)
       ) {
-        processObject(value, currentPath);
+        processObject(value as Record<string, unknown>, currentPath);
       } else {
         const variableName = `${prefix}${currentPath}`;
         variables[variableName] = Array.isArray(value)
@@ -279,24 +282,24 @@ export function generateCSSVariables(tokens, prefix = "--") {
 }
 
 // 工具函数：应用CSS变量到根元素
-export function applyCSSVariables(variables) {
+export function applyCSSVariables(variables: Record<string, unknown>) {
   const root = document.documentElement;
 
   Object.entries(variables).forEach(([name, value]) => {
-    root.style.setProperty(name, value);
+    root.style.setProperty(name, String(value));
   });
 }
 
 // 工具函数：获取平台颜色
-export function getPlatformColor(platform) {
+export function getPlatformColor(platform: string) {
   return (
-    DesignTokens.colors.platforms[platform] || DesignTokens.colors.primary[500]
+    DesignTokens.colors.platforms[platform as keyof typeof DesignTokens.colors.platforms] || DesignTokens.colors.primary[500]
   );
 }
 
 // 工具函数：获取平台渐变
-export function getPlatformGradient(platform) {
-  return Gradients.platforms[platform] || Gradients.primary;
+export function getPlatformGradient(platform: string) {
+  return Gradients.platforms[platform as keyof typeof Gradients.platforms] || Gradients.primary;
 }
 
 // 导出默认配置

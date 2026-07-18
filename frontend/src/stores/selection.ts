@@ -112,7 +112,7 @@ export const useSelectionStore = defineStore("selection", () => {
             );
         }
 
-        operationHistory.value.push({ ...operation, timestamp: Date.now() });
+        operationHistory.value.push({ ...operation, timestamp: Date.now() } as Operation);
 
         if (operationHistory.value.length > maxHistorySize.value) {
             operationHistory.value.shift();

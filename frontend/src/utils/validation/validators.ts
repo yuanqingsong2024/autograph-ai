@@ -8,7 +8,7 @@
  * @param {string} email - 邮箱地址
  * @returns {boolean} 是否有效
  */
-export function isValidEmail(email) {
+export function isValidEmail(email: string): boolean {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
 }
@@ -18,7 +18,7 @@ export function isValidEmail(email) {
  * @param {string} url - URL地址
  * @returns {boolean} 是否有效
  */
-export function isValidUrl(url) {
+export function isValidUrl(url: string): boolean {
   try {
     new URL(url);
     return true;
@@ -32,7 +32,7 @@ export function isValidUrl(url) {
  * @param {string} phone - 手机号
  * @returns {boolean} 是否有效
  */
-export function isValidPhone(phone) {
+export function isValidPhone(phone: string): boolean {
   const phonePattern = /^1[3-9]\d{9}$/;
   return phonePattern.test(phone);
 }
@@ -42,7 +42,7 @@ export function isValidPhone(phone) {
  * @param {string} password - 密码
  * @returns {Object} 验证结果 {valid: boolean, message: string}
  */
-export function validatePasswordStrength(password) {
+export function validatePasswordStrength(password: string): { valid: boolean; message: string } {
   if (!password) {
     return { valid: false, message: "密码不能为空" };
   }

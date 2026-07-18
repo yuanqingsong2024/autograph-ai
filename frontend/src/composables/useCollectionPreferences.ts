@@ -60,19 +60,21 @@ export function useCollectionPreferences() {
   } = useAutoSave();
 
   // 本地偏好缓存
-  const preferences = reactive({ ...DEFAULT_PREFERENCES });
+  const preferences = reactive<Record<string, unknown>>(
+    DEFAULT_PREFERENCES as Record<string, unknown>,
+  );
 
   /**
    * 加载所有偏好
    */
-  const loadPreferences = () => {
+  const loadPreferences = (): void => {
     loadAllPreferences();
 
     // 从存储中加载每个偏好
     Object.keys(DEFAULT_PREFERENCES).forEach((key) => {
       const value = getPreference(`collection_${key}`);
       if (value !== null) {
-        preferences[key] = value;
+        (preferences as Record<string, unknown>)[key] = value;
       }
     });
   };
@@ -80,25 +82,25 @@ export function useCollectionPreferences() {
   /**
    * 保存单个偏好
    */
-  const savePreference = (key, value) => {
-    preferences[key] = value;
+  const savePreference = (key: string, value: unknown): void => {
+    (preferences as Record<string, unknown>)[key] = value;
     setPreference(`collection_${key}`, value);
   };
 
   /**
    * 获取偏好
    */
-  const getPreferenceValue = (key, defaultValue = null) => {
+  const getPreferenceValue = (key: string, defaultValue: unknown = null): unknown => {
     if (key in preferences) {
       return preferences[key];
     }
-    return defaultValue !== null ? defaultValue : DEFAULT_PREFERENCES[key];
+    return defaultValue !== null ? defaultValue : DEFAULT_PREFERENCES[key as keyof typeof DEFAULT_PREFERENCES];
   };
 
   /**
    * 批量保存偏好
    */
-  const savePreferences = (updates) => {
+  const savePreferences = (updates: Record<string, unknown>): void => {
     Object.entries(updates).forEach(([key, value]) => {
       savePreference(key, value);
     });
@@ -107,9 +109,9 @@ export function useCollectionPreferences() {
   /**
    * 重置为默认偏好
    */
-  const resetPreferences = () => {
+  const resetPreferences = (): void => {
     Object.entries(DEFAULT_PREFERENCES).forEach(([key, value]) => {
-      preferences[key] = value;
+      (preferences as Record<string, unknown>)[key] = value;
       setPreference(`collection_${key}`, value);
     });
   };
@@ -117,8 +119,8 @@ export function useCollectionPreferences() {
   /**
    * 监听偏好变更
    */
-  const watchPreference = (key, callback) => {
-    return onPreferenceChange(`collection_${key}`, callback);
+  const watchPreference = (key: string, callback: (value: unknown) => void): void => {
+    onPreferenceChange(`collection_${key}`, callback);
   };
 
   /**
@@ -144,7 +146,7 @@ export function useCollectionPreferences() {
   /**
    * 保存采集表单偏好
    */
-  const saveFormPreferences = (formData) => {
+  const saveFormPreferences = (formData: Record<string, unknown>): void => {
     savePreferences({
       defaultPlatforms: formData.platforms,
       defaultCount: formData.count,
@@ -173,7 +175,7 @@ export function useCollectionPreferences() {
   /**
    * 保存UI偏好
    */
-  const saveUIPreferences = (uiPrefs) => {
+  const saveUIPreferences = (uiPrefs: Record<string, unknown>): void => {
     savePreferences(uiPrefs);
   };
 
@@ -191,7 +193,7 @@ export function useCollectionPreferences() {
   /**
    * 保存历史记录偏好
    */
-  const saveHistoryPreferences = (historyPrefs) => {
+  const saveHistoryPreferences = (historyPrefs: Record<string, unknown>): void => {
     savePreferences({
       historyPageSize: historyPrefs.pageSize,
       historyDefaultSort: historyPrefs.defaultSort,
@@ -202,8 +204,8 @@ export function useCollectionPreferences() {
   /**
    * 切换UI状态偏好
    */
-  const toggleUIPreference = (key) => {
-    const newValue = !preferences[key];
+  const toggleUIPreference = (key: string): boolean => {
+    const newValue = !((preferences as Record<string, unknown>)[key] as boolean);
     savePreference(key, newValue);
     return newValue;
   };

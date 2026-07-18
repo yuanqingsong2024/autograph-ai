@@ -14,7 +14,7 @@ const urlPattern =
  * @param {string} url - URL字符串
  * @returns {boolean} 是否有效
  */
-export const isValidUrl = (url) => {
+export const isValidUrl = (url: unknown): boolean => {
   if (!url || typeof url !== "string") return false;
   const trimmed = url.trim();
   return urlPattern.test(trimmed);
@@ -27,7 +27,7 @@ export const isValidUrl = (url) => {
  * @param {string} input - 输入字符串
  * @returns {string[]} 解析后的URL数组（去重）
  */
-export const parseUrlsFromInput = (input) => {
+export const parseUrlsFromInput = (input: unknown): string[] => {
   if (!input || typeof input !== "string") return [];
 
   // 支持多种分隔符：换行符、回车符、逗号、分号
@@ -56,7 +56,7 @@ export const parseUrlsFromInput = (input) => {
  * @param {string} url - URL字符串
  * @returns {string} 错误描述，空字符串表示无错误
  */
-export const getUrlValidationError = (url) => {
+export const getUrlValidationError = (url: unknown): string => {
   if (!url || typeof url !== "string") return "URL不能为空";
 
   const trimmed = url.trim();
@@ -92,7 +92,7 @@ export const getUrlValidationError = (url) => {
  * @param {string} input - 输入字符串
  * @returns {Array<{url: string, valid: boolean, error?: string}>} 解析结果
  */
-export const parseAndValidateUrls = (input) => {
+export const parseAndValidateUrls = (input: unknown) => {
   const urls = parseUrlsFromInput(input);
 
   return urls.map((url) => {

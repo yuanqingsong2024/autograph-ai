@@ -229,7 +229,7 @@ export const customValidators = {
       return;
     }
 
-    if (!isValidUrl(value)) {
+    if (!isValidUrl(value as string)) {
       callback(new Error("请输入有效的URL地址"));
     } else {
       callback();
@@ -243,7 +243,7 @@ export const customValidators = {
       return;
     }
 
-    if (!isValidPhone(value)) {
+    if (!isValidPhone(value as string)) {
       callback(new Error("请输入有效的手机号"));
     } else {
       callback();
@@ -257,7 +257,7 @@ export const customValidators = {
       return;
     }
 
-    if (!isValidEmail(value)) {
+    if (!isValidEmail(value as string)) {
       callback(new Error("请输入有效的邮箱地址"));
     } else {
       callback();

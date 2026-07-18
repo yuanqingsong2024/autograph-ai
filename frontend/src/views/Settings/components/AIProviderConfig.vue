@@ -409,7 +409,7 @@ onMounted(() => {
     buttons.forEach(button => {
       if (!button.classList.contains('ripple-container')) {
         button.classList.add('ripple-container')
-        button.addEventListener('click', addRipple)
+        button.addEventListener('click', addRipple as EventListener)
       }
     })
   })

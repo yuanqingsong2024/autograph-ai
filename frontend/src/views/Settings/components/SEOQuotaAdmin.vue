@@ -70,7 +70,7 @@
                 :placeholder="row.seo_quota?.plan || 'free'"
                 size="small"
                 style="width: 180px"
-                @change="(val) => onPlanSelect(row.id, val)"
+                @change="(val: unknown) => onPlanSelect(row.id, val as string)"
               >
                 <el-option
                   v-for="opt in planOptions"

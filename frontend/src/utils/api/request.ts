@@ -30,7 +30,7 @@ service.interceptors.request.use(
     }
 
     // 显示加载状态
-    if (config.showLoading !== false) {
+    if ((config as unknown as Record<string, unknown>).showLoading !== false) {
       appStore.setGlobalLoading(true);
     }
 
@@ -114,8 +114,8 @@ service.interceptors.response.use(
 );
 
 // 导出request函数，支持对象配置方式
-export default function request(config) {
-  return service(config);
+export default function request(config: unknown) {
+  return service(config as unknown as Parameters<typeof service>[0]);
 }
 
 // 同时导出service实例

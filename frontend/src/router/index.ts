@@ -1,5 +1,7 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteLocationNormalized } from "vue-router";
+// @ts-ignore nprogress 无类型声明
 import NProgress from "nprogress";
+import "nprogress/nprogress.css";
 import { useUserStore } from "@/stores/user";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("router");
@@ -116,7 +118,7 @@ const routes = [
       {
         path: "data-collection",
         name: "DataCollection",
-        redirect: (to) => ({
+        redirect: (to: RouteLocationNormalized) => ({
           path: "creation-center",
           query: { tab: "collection", ...to.query },
         }),
@@ -129,7 +131,7 @@ const routes = [
       {
         path: "ai-generation",
         name: "AIGeneration",
-        redirect: (to) => ({
+        redirect: (to: RouteLocationNormalized) => ({
           path: "creation-center",
           query: { tab: "generation", ...to.query },
         }),
@@ -142,7 +144,7 @@ const routes = [
       {
         path: "publishing",
         name: "Publishing",
-        redirect: (to) => ({
+        redirect: (to: RouteLocationNormalized) => ({
           path: "creation-center",
           query: { tab: "publishing", ...to.query },
         }),
@@ -203,7 +205,7 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
+  routes: routes as unknown as readonly import("vue-router").RouteRecordRaw[],
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
       return savedPosition;

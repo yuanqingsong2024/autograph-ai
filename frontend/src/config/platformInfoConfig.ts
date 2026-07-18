@@ -217,8 +217,8 @@ export const platformInfoConfig = {
  * @param {string} provider - Provider identifier
  * @returns {PlatformInfo|null} Platform information or null if not found
  */
-export function getPlatformInfo(provider) {
-  return platformInfoConfig[provider] || null;
+export function getPlatformInfo(provider: string) {
+  return platformInfoConfig[provider as keyof typeof platformInfoConfig] || null;
 }
 
 /**
@@ -247,6 +247,6 @@ export function getAllProviders() {
  * @param {string} provider - Provider identifier
  * @returns {boolean} True if provider exists
  */
-export function hasProvider(provider) {
+export function hasProvider(provider: string): boolean {
   return provider in platformInfoConfig;
 }

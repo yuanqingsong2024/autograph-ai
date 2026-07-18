@@ -128,13 +128,13 @@ export const availablePlatforms = [
  * @param {string} platformValue - 平台值的标识符
  * @returns {string} 平台显示名称
  */
-export const getPlatformLabel = (platformValue) => {
+export const getPlatformLabel = (platformValue: string): string => {
   if (!platformValue) return "未知平台";
 
   const platform = availablePlatforms.find((p) => p.value === platformValue);
   if (platform) return platform.label;
 
-  const labelMap = {
+  const labelMap: Record<string, string> = {
     weibo: "微博",
     zhihu: "知乎",
     baidu: "百度",
@@ -154,7 +154,7 @@ export const getPlatformLabel = (platformValue) => {
  * @param {string} platformValue
  * @returns {string} color hex
  */
-export const getPlatformColor = (platformValue) => {
+export const getPlatformColor = (platformValue: string): string => {
   const platform = availablePlatforms.find((p) => p.value === platformValue);
   return platform ? platform.color : "#909399";
 };
@@ -164,7 +164,7 @@ export const getPlatformColor = (platformValue) => {
  * @param {string} platformValue
  * @returns {string} icon name
  */
-export const getPlatformIcon = (platformValue) => {
+export const getPlatformIcon = (platformValue: string): string => {
   const platform = availablePlatforms.find((p) => p.value === platformValue);
   return platform ? platform.icon : "document";
 };

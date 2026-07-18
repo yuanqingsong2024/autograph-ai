@@ -8,8 +8,8 @@ import { ref, onMounted, onUnmounted } from "vue";
 export function useContextMenu() {
   const visible = ref(false);
   const position = ref({ x: 0, y: 0 });
-  const targetElement = ref(null);
-  const targetData = ref(null);
+  const targetElement = ref<HTMLElement | null>(null);
+  const targetData = ref<unknown>(null);
 
   /**
    * 显示右键菜单
@@ -17,7 +17,7 @@ export function useContextMenu() {
    * @param {HTMLElement} target - 目标元素
    * @param {any} data - 关联数据
    */
-  const show = (event, target = null, data = null) => {
+  const show = (event: MouseEvent, target: HTMLElement | null = null, data: unknown = null) => {
     event.preventDefault();
     event.stopPropagation();
 
@@ -70,7 +70,7 @@ export function useContextMenu() {
   /**
    * 点击其他地方关闭菜单
    */
-  const handleClickOutside = (event) => {
+  const handleClickOutside = (event: MouseEvent) => {
     if (visible.value) {
       hide();
     }
@@ -79,7 +79,7 @@ export function useContextMenu() {
   /**
    * ESC键关闭菜单
    */
-  const handleEscape = (event) => {
+  const handleEscape = (event: KeyboardEvent) => {
     if (event.key === "Escape" && visible.value) {
       hide();
     }

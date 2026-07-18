@@ -517,7 +517,7 @@ export const getSystemTemplateCount = () => SYSTEM_TEMPLATES.length;
  * @param {string} id
  * @returns {Template|undefined}
  */
-export const getSystemTemplateById = (id) => {
+export const getSystemTemplateById = (id: string) => {
   return SYSTEM_TEMPLATES.find((t) => t.id === id);
 };
 
@@ -537,7 +537,7 @@ export const getPopularSystemTemplates = (limit = 3) => {
  * @param {string} category
  * @returns {Array<Template>}
  */
-export const getSystemTemplatesByCategory = (category) => {
+export const getSystemTemplatesByCategory = (category: string) => {
   if (!category || category === "all") {
     return SYSTEM_TEMPLATES;
   }

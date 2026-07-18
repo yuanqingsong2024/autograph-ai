@@ -118,16 +118,17 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
         error.value = null;
 
         try {
-            const response = await api.trending.getTopics({
-                platform,
+            const rawResponse = await api.trending.getTopics({
+                platform: platform || undefined,
                 limit,
-                forceRefresh,
             });
+            type ApiResp = { status: string; data: { topics: unknown[]; source?: string; warning?: string }; message?: string };
+            const response = rawResponse as unknown as ApiResp;
 
             if (response?.status === "success" && response?.data?.topics) {
-                topics.value = response.data.topics;
+                topics.value = response.data.topics as typeof topics.value;
                 lastFetchTime.value = Date.now();
-                dataSource.value = response.data.source || "rsshub";
+                dataSource.value = (response.data.source || "rsshub") as DataSource;
                 saveToCache(topics.value);
 
                 if (response.data.warning) {

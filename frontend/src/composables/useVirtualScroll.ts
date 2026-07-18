@@ -29,7 +29,18 @@
 import { useVirtualList } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 
-export function useVirtualScroll(list, options = {}) {
+interface UseVirtualScrollOptions<T> {
+  itemHeight?: number;
+  overscan?: number;
+  getItemHeight?: (item: T, index: number) => number | undefined | null;
+  enabled?: boolean;
+  threshold?: number;
+}
+
+export function useVirtualScroll<T>(
+  list: { value?: T[] },
+  options: UseVirtualScrollOptions<T> = {},
+) {
   const {
     itemHeight = 50,
     overscan = 5,
@@ -44,14 +55,14 @@ export function useVirtualScroll(list, options = {}) {
   });
 
   // 动态高度支持
-  const itemHeights = ref(new Map());
+  const itemHeights = ref(new Map<number, number>());
 
   /**
    * 更新项目高度
    * @param {number} index - 项目索引
    * @param {number} height - 项目高度
    */
-  const updateItemHeight = (index, height) => {
+  const updateItemHeight = (index: number, height: number): void => {
     if (getItemHeight) {
       itemHeights.value.set(index, height);
     }
@@ -62,11 +73,12 @@ export function useVirtualScroll(list, options = {}) {
    * @param {number} index - 项目索引
    * @returns {number} 项目高度
    */
-  const getHeight = (index) => {
+  const getHeight = (index: number): number => {
     if (getItemHeight) {
+      const item = list.value?.[index];
       return (
         itemHeights.value.get(index) ||
-        getItemHeight(list.value[index], index) ||
+        (item !== undefined ? getItemHeight(item, index) : undefined) ||
         itemHeight
       );
     }
@@ -79,7 +91,7 @@ export function useVirtualScroll(list, options = {}) {
     containerProps,
     wrapperProps,
     scrollTo,
-  } = useVirtualList(list, {
+  } = useVirtualList(list.value ?? [], {
     itemHeight: getItemHeight ? getHeight : itemHeight,
     overscan,
   });
@@ -87,7 +99,7 @@ export function useVirtualScroll(list, options = {}) {
   // 如果虚拟滚动未启用，返回完整列表
   const effectiveList = computed(() => {
     if (!isEnabled.value) {
-      return list.value.map((data, index) => ({ data, index }));
+      return list.value?.map((data: T, index: number) => ({ data, index })) || [];
     }
     return virtualList.value;
   });
@@ -125,9 +137,9 @@ export function useVirtualScroll(list, options = {}) {
   /**
    * 滚动到指定项目（带平滑动画）
    * @param {number} index - 目标索引
-   * @param {Object} options - 滚动选项
+   * @param {Object} scrollOptions - 滚动选项
    */
-  const smoothScrollTo = (index, scrollOptions = {}) => {
+  const smoothScrollTo = (index: number, scrollOptions: { behavior?: ScrollBehavior; block?: ScrollLogicalPosition } = {}): void => {
     const { behavior = "smooth", block = "start" } = scrollOptions;
 
     if (isEnabled.value) {
@@ -144,7 +156,7 @@ export function useVirtualScroll(list, options = {}) {
   /**
    * 重置虚拟滚动状态
    */
-  const reset = () => {
+  const reset = (): void => {
     itemHeights.value.clear();
     performanceStats.value = {
       renderTime: 0,

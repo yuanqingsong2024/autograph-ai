@@ -62,8 +62,10 @@ export function useDragSort(options: UseDragSortOptions = {}) {
       onEnd: (evt: Sortable.SortableEvent) => {
         isDragging.value = false;
 
-        if (evt.oldIndex !== null && evt.newIndex !== null && evt.oldIndex !== evt.newIndex) {
-          onSort(evt.oldIndex, evt.newIndex, evt);
+        const oldIdx = evt.oldIndex ?? 0;
+        const newIdx = evt.newIndex ?? 0;
+        if (oldIdx !== newIdx) {
+          onSort(oldIdx, newIdx, evt);
         }
 
         if (options.onEnd) {
@@ -71,9 +73,9 @@ export function useDragSort(options: UseDragSortOptions = {}) {
         }
       },
 
-      onMove: (evt: Sortable.MoveEvent, originalEvent: DragEvent) => {
+      onMove: (evt: Sortable.MoveEvent, originalEvent: Event) => {
         if (options.onMove) {
-          return options.onMove(evt, originalEvent);
+          return options.onMove(evt, originalEvent as unknown as DragEvent);
         }
         return true;
       },
@@ -94,10 +96,16 @@ export function useDragSort(options: UseDragSortOptions = {}) {
    * 更新拖拽排序选项
    * @param newOptions - 新选项
    */
-  const updateOptions = (newOptions: Record<string, unknown>) => {
+  const updateOptions = (newOptions: Partial<{
+    animation: number;
+    group: string | { name: string; pull: boolean; put: boolean };
+    sort: boolean;
+    disabled: boolean;
+    dataIdAttr: string;
+  }>) => {
     if (sortableInstance.value) {
-      Object.keys(newOptions).forEach((key) => {
-        sortableInstance.value!.option(key, newOptions[key] as never);
+      (Object.keys(newOptions) as Array<keyof typeof newOptions>).forEach((key) => {
+        sortableInstance.value!.option(key, newOptions[key]);
       });
     }
   };

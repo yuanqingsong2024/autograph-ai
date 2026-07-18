@@ -25,10 +25,22 @@ interface TabSnapshot {
   timestamp: number;
 }
 
+interface CollectionItem {
+  id: number;
+  title: string;
+  platform?: string;
+  source?: string;
+  status?: string;
+  created_at?: string;
+  relevance_score?: number;
+  [key: string]: unknown;
+}
+
 interface CollectionState {
   isCollecting: boolean;
   lastCollectedAt: string | null;
   selectedIds: Array<string | number>;
+  recentItems?: CollectionItem[];
   form: {
     keyword: string;
     platform: string;

@@ -497,9 +497,10 @@ export class MemoryOptimizer {
 
   // 检查内存使用情况
   checkMemoryUsage() {
-    if (performance.memory) {
+    const perf = performance as Performance & { memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number } };
+    if (perf.memory) {
       const { usedJSHeapSize, totalJSHeapSize, jsHeapSizeLimit } =
-        performance.memory;
+        perf.memory;
       const usageRatio = usedJSHeapSize / jsHeapSizeLimit;
 
       return {

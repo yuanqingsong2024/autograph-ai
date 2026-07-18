@@ -2,6 +2,7 @@ import { ref, computed, ComputedRef } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
 import { saveQuickActions, loadQuickActions } from "@/utils/workflow-storage";
+import type { QuickActionItem } from "@/utils/workflow-storage";
 import { ElMessage } from "element-plus";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useQuickActions");
@@ -15,6 +16,9 @@ interface QuickAction {
 /** 保存的快速操作（不含函数） */
 interface SavedAction {
   id: string;
+  label?: string;
+  icon?: string;
+  tooltip?: string;
   [key: string]: unknown;
 }
 
@@ -131,16 +135,22 @@ export function useQuickActions() {
 
     if (savedConfig.actions && savedConfig.actions.length > 0) {
       // 使用保存的配置,但需要恢复 action 函数
-      actions.value = savedConfig.actions.map((savedAction: SavedAction) => {
-        const defaultAction = DEFAULT_ACTIONS.find(
-          (a) => a.id === savedAction.id,
-        );
-        return {
-          ...savedAction,
-          action: defaultAction?.action || (() => {}),
-          disabled: defaultAction?.disabled,
-        };
-      });
+      const defaultActionIds = DEFAULT_ACTIONS.map((a) => a.id);
+      const savedActions = savedConfig.actions as unknown as SavedAction[];
+      actions.value = (
+        savedActions.map((savedAction: SavedAction) => {
+          const idx = defaultActionIds.indexOf(savedAction.id);
+          const defaultAction = idx >= 0 ? DEFAULT_ACTIONS[idx] : undefined;
+          return {
+            id: savedAction.id,
+            label: (savedAction.label as string) || savedAction.id,
+            icon: (savedAction.icon as string) || "Setting",
+            tooltip: (savedAction.tooltip as string) || "",
+            action: defaultAction?.action || (() => {}),
+            disabled: defaultAction?.disabled || false,
+          };
+        }) as unknown as QuickAction[]
+      );
     } else {
       // 使用默认配置
       actions.value = [...DEFAULT_ACTIONS];
@@ -258,7 +268,7 @@ export function useQuickActions() {
    */
   function saveActions() {
     const position = workflowStore.quickActionPosition;
-    saveQuickActions(actions.value, position);
+    saveQuickActions(actions.value as unknown as QuickActionItem[], position);
   }
 
   /**

@@ -6,7 +6,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8888";
 
 // 构建API路径的辅助函数
-const buildApiPath = (path) => {
+const buildApiPath = (path: string) => {
   if (import.meta.env.DEV) {
     // 开发环境：直接使用/api路径，由Vite代理处理
     return `/api${path}`;
@@ -79,13 +79,13 @@ export const apiConfig = {
 
   // 配置相关接口
   config: {
-    get: (type) => buildApiPath(`/configs/${type}`),
-    save: (type, data) => buildApiPath(`/configs/${type}`),
-    test: (type, data) => buildApiPath(`/configs/${type}/test`),
-    delete: (type, key) => buildApiPath(`/configs/${type}/${key}`),
+    get: (type: string) => buildApiPath(`/configs/${type}`),
+    save: (type: string, data: unknown) => buildApiPath(`/configs/${type}`),
+    test: (type: string, data: unknown) => buildApiPath(`/configs/${type}/test`),
+    delete: (type: string, key: string) => buildApiPath(`/configs/${type}/${key}`),
     getAll: buildApiPath("/configs"),
     backup: buildApiPath("/configs/backup"),
-    restore: (backupId) => buildApiPath(`/configs/restore/${backupId}`),
+    restore: (backupId: string) => buildApiPath(`/configs/restore/${backupId}`),
   },
 
   // 系统相关接口
@@ -119,7 +119,7 @@ export const apiConfig = {
 export default apiConfig;
 
 // 便捷方法：获取完整的API地址
-export const getApiUrl = (path) => {
+export const getApiUrl = (path: string) => {
   // 如果path已经是完整URL，直接返回
   if (path.startsWith("http://") || path.startsWith("https://")) {
     return path;

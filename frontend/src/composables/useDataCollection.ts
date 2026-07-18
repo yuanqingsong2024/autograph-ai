@@ -175,6 +175,9 @@ export interface CollectionItem {
   [key: string]: unknown;
 }
 
+/** 采集数据列表项别名 */
+export type CollectionData = CollectionItem;
+
 /** 采集表单 */
 export interface CollectionForm {
   platforms: string[];
@@ -493,9 +496,7 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
         collected: 0,
       }));
 
-      showSuccess("数据采集已启动", [
-        `正在从 ${platforms.length} 个平台采集数据`,
-      ]);
+      showSuccess(`数据采集已启动，正在从 ${platforms.length} 个平台采集数据`);
 
       try {
         // 将策略映射到采集方式 - 需求 1.4, 9.1
@@ -989,10 +990,10 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
       // 使用缓存管理器获取数据（缓存优先，后台刷新）
       const response = await dataCollectionCache.get(cacheKey, () =>
         api.dataCollection.getList(params),
-      );
+      ) as { items?: CollectionData[]; total?: number } | null;
 
       if (response && response.items) {
-        collectionData.value = response.items || [];
+        collectionData.value = response.items;
         pagination.value.total = response.total || 0;
 
         if (collectionData.value.length === 0) {
@@ -1132,7 +1133,7 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
       // 在线状态：直接执行批量删除
       await api.dataCollection.batchDelete(ids);
 
-      showSuccess("批量删除成功", [`已删除 ${ids.length} 条采集数据`]);
+      showSuccess(`批量删除成功，已删除 ${ids.length} 条采集数据`);
       selectedData.value = [];
 
       // 使缓存失效并刷新
@@ -1161,10 +1162,7 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
     error.value = null;
 
     try {
-      showSuccess("开始从自定义URL采集", [
-        `正在采集 ${urls.length} 个URL`,
-        "使用Jina Reader智能提取内容",
-      ]);
+      showSuccess(`开始从自定义URL采集，正在采集 ${urls.length} 个URL，使用Jina Reader智能提取内容`);
 
       let successCount = 0;
       let failCount = 0;
@@ -1192,10 +1190,7 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
       await loadCollectionData();
 
       if (failCount === 0) {
-        showSuccess("URL采集完成", [
-          `成功采集 ${successCount} 个URL`,
-          "数据已添加到列表中",
-        ]);
+        showSuccess(`URL采集完成，成功采集 ${successCount} 个URL，数据已添加到列表中`);
       } else {
         showWarning("URL采集部分完成", [
           `成功: ${successCount} 个`,
@@ -1447,7 +1442,7 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
           currentSessionId.value = null;
         }
 
-        showSuccess("保留成功", [`已保留 ${retainedCount} 条采集数据`]);
+        showSuccess(`保留成功，已保留 ${retainedCount} 条采集数据`);
 
         // 使缓存失效并刷新采集历史
         dataCollectionCache.invalidatePattern(/^collection-list-/);
@@ -1503,7 +1498,7 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
         hasUnsavedResults.value = false;
         currentSessionId.value = null;
 
-        showSuccess("保留成功", [`已保留全部 ${retainedCount} 条采集数据`]);
+        showSuccess(`保留成功，已保留全部 ${retainedCount} 条采集数据`);
 
         // 使缓存失效并刷新采集历史
         dataCollectionCache.invalidatePattern(/^collection-list-/);
