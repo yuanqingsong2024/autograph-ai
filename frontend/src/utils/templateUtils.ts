@@ -8,14 +8,30 @@
 
 import { SYSTEM_TEMPLATES } from "@/config/systemTemplates";
 
-/**
- * 根据分类筛选模板
- *
- * @param {Array<Template>} templates - 模板列表
- * @param {string} category - 分类名称，'all' 或空值返回全部
- * @returns {Array<Template>} 筛选后的模板列表
- */
-export const filterTemplatesByCategory = (templates, category) => {
+/** 模板对象 */
+interface Template {
+  id?: string;
+  name?: string;
+  description?: string;
+  category?: string;
+  tags?: string[];
+  scenarios?: string[];
+  type?: string;
+  usageCount?: number;
+  rating?: number;
+  contentType?: string;
+  style?: string;
+  platform?: string;
+  templateContent?: string;
+}
+
+/** 表单数据 */
+type FormData = Record<string, unknown>;
+
+/** 模板变量 */
+type TemplateVariables = Record<string, string>;
+
+export const filterTemplatesByCategory = (templates: Template[], category: string): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }
@@ -35,7 +51,7 @@ export const filterTemplatesByCategory = (templates, category) => {
  * @param {string} keyword - 搜索关键词
  * @returns {Array<Template>} 匹配的模板列表
  */
-export const searchTemplates = (templates, keyword) => {
+export const searchTemplates = (templates: Template[], keyword: string): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }
@@ -67,7 +83,7 @@ export const searchTemplates = (templates, keyword) => {
     // 搜索标签
     if (template.tags && Array.isArray(template.tags)) {
       if (
-        template.tags.some((tag) => tag.toLowerCase().includes(lowerKeyword))
+        template.tags.some((tag: string) => tag.toLowerCase().includes(lowerKeyword))
       ) {
         return true;
       }
@@ -84,7 +100,7 @@ export const searchTemplates = (templates, keyword) => {
     // 搜索适用场景
     if (template.scenarios && Array.isArray(template.scenarios)) {
       if (
-        template.scenarios.some((s) => s.toLowerCase().includes(lowerKeyword))
+        template.scenarios.some((s: string) => s.toLowerCase().includes(lowerKeyword))
       ) {
         return true;
       }
@@ -103,10 +119,10 @@ export const searchTemplates = (templates, keyword) => {
  * @returns {Object} 更新后的表单数据
  */
 export const applyTemplateToForm = (
-  template,
-  formData = {},
-  variables = {},
-) => {
+  template: Template,
+  formData: FormData = {},
+  variables: TemplateVariables = {},
+): FormData => {
   if (!template) {
     return formData;
   }
@@ -183,10 +199,10 @@ export const applyTemplateToForm = (
  * @returns {Array<string>} 更新后的最近使用列表
  */
 export const updateRecentTemplates = (
-  recentIds = [],
-  templateId,
+  recentIds: string[] = [],
+  templateId: string,
   maxCount = 3,
-) => {
+): string[] => {
   if (!templateId) {
     return recentIds;
   }
@@ -207,7 +223,7 @@ export const updateRecentTemplates = (
  * @param {Array<Template>} userTemplates - 用户模板列表
  * @returns {Array<Template>} 合并后的模板列表
  */
-export const mergeTemplates = (userTemplates = []) => {
+export const mergeTemplates = (userTemplates: Template[] = []): Template[] => {
   // 系统模板在前，用户模板在后
   return [...SYSTEM_TEMPLATES, ...userTemplates];
 };
@@ -218,7 +234,7 @@ export const mergeTemplates = (userTemplates = []) => {
  * @param {Template} template - 模板对象
  * @returns {Template} 更新后的模板对象
  */
-export const incrementUsageCount = (template) => {
+export const incrementUsageCount = (template: Template): Template => {
   if (!template) {
     return template;
   }
@@ -235,7 +251,7 @@ export const incrementUsageCount = (template) => {
  * @param {Template} template - 模板对象
  * @returns {boolean}
  */
-export const isSystemTemplate = (template) => {
+export const isSystemTemplate = (template: Template): boolean => {
   return template && template.type === "system";
 };
 
@@ -245,16 +261,16 @@ export const isSystemTemplate = (template) => {
  * @param {Template} template - 模板对象
  * @returns {Object} { valid: boolean, missingFields: string[] }
  */
-export const validateTemplateCompleteness = (template) => {
+export const validateTemplateCompleteness = (template: Template): { valid: boolean; missingFields: string[] } => {
   const requiredFields = ["id", "name", "description", "category"];
-  const missingFields = [];
+  const missingFields: string[] = [];
 
   if (!template) {
     return { valid: false, missingFields: requiredFields };
   }
 
   requiredFields.forEach((field) => {
-    if (!template[field]) {
+    if (!(template as Record<string, unknown>)[field]) {
       missingFields.push(field);
     }
   });
@@ -272,7 +288,7 @@ export const validateTemplateCompleteness = (template) => {
  * @param {string} order - 排序方向 'asc' | 'desc'
  * @returns {Array<Template>} 排序后的模板列表
  */
-export const sortTemplatesByUsage = (templates, order = "desc") => {
+export const sortTemplatesByUsage = (templates: Template[], order: "asc" | "desc" = "desc"): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }
@@ -291,7 +307,7 @@ export const sortTemplatesByUsage = (templates, order = "desc") => {
  * @param {string} order - 排序方向 'asc' | 'desc'
  * @returns {Array<Template>} 排序后的模板列表
  */
-export const sortTemplatesByRating = (templates, order = "desc") => {
+export const sortTemplatesByRating = (templates: Template[], order: "asc" | "desc" = "desc"): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }

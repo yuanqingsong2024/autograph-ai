@@ -140,8 +140,11 @@ export class AnimationConfig {
     this.updateAnimationSettings();
 
     // 通知用户
-    if (typeof window !== "undefined" && window.ElMessage) {
-      window.ElMessage.info("检测到性能较低，已自动启用性能模式");
+    if (typeof window !== "undefined") {
+      const w = window as Window & { ElMessage?: { info: (msg: string) => void } };
+      if (w.ElMessage) {
+        w.ElMessage.info("检测到性能较低，已自动启用性能模式");
+      }
     }
   }
 
@@ -184,7 +187,7 @@ export class AnimationConfig {
   }
 
   // 获取动画持续时间
-  getDuration(type: keyof typeof ANIMATION_DURATION = "NORMAL") {
+  getDuration(type: keyof typeof ANIMATION_DURATION = "NORMAL"): number {
     if (!this.enabled || this.reducedMotion) {
       return 1; // 1ms，几乎无动画
     }
@@ -192,7 +195,7 @@ export class AnimationConfig {
   }
 
   // 获取缓动函数
-  getEasing(type: keyof typeof EASING_FUNCTIONS = "SMOOTH") {
+  getEasing(type: keyof typeof EASING_FUNCTIONS = "SMOOTH"): string {
     return this.easing[type] || this.easing.SMOOTH;
   }
 
@@ -446,7 +449,7 @@ export const AnimationUtils = {
   createStaggeredAnimation(elements: Element[], animation: (el: Element, index: number) => void, staggerDelay = 100) {
     elements.forEach((element, index) => {
       setTimeout(() => {
-        element.classList.add(animation);
+        animation(element, index);
       }, index * staggerDelay);
     });
   },
@@ -456,29 +459,29 @@ export const AnimationUtils = {
     const startTime = performance.now();
     const change = end - start;
 
-    const easingFunctions = {
-      easeOutQuart: (t) => 1 - --t * t * t * t,
-      easeInOutCubic: (t) =>
+    const easingFunctions: Record<string, (t: number) => number> = {
+      easeOutQuart: (t: number) => 1 - --t * t * t * t,
+      easeInOutCubic: (t: number) =>
         t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1,
-      linear: (t) => t,
+      linear: (t: number) => t,
     };
 
     const easingFunc = easingFunctions[easing] || easingFunctions.easeOutQuart;
 
-    function updateNumber(currentTime) {
+    const updateNumber = (currentTime: number) => {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const easedProgress = easingFunc(progress);
       const currentValue = start + change * easedProgress;
 
-      element.textContent = Math.round(currentValue);
+      element.textContent = String(Math.round(currentValue));
 
       if (progress < 1) {
         requestAnimationFrame(updateNumber);
       } else {
-        element.textContent = end;
+        element.textContent = String(end);
       }
-    }
+    };
 
     requestAnimationFrame(updateNumber);
   },
@@ -516,9 +519,9 @@ export const AnimationUtils = {
     const targetPosition = element.offsetTop - offset;
     const startPosition = window.pageYOffset;
     const distance = targetPosition - startPosition;
-    let startTime = null;
+    let startTime: number | null = null;
 
-    function animation(currentTime) {
+    const animation = (currentTime: DOMHighResTimeStamp) => {
       if (startTime === null) startTime = currentTime;
       const timeElapsed = currentTime - startTime;
       const progress = Math.min(timeElapsed / duration, 1);
@@ -534,7 +537,7 @@ export const AnimationUtils = {
       if (timeElapsed < duration) {
         requestAnimationFrame(animation);
       }
-    }
+    };
 
     requestAnimationFrame(animation);
   },
@@ -558,8 +561,8 @@ export class AnimationManager {
     const finalOptions = {
       fill: "forwards",
       ...options,
-      duration: this.config.getDuration(options.duration || "NORMAL"),
-      easing: this.config.getEasing(options.easing || "SMOOTH"),
+      duration: this.config.getDuration((options.duration || "NORMAL") as "NORMAL"),
+      easing: this.config.getEasing((options.easing || "SMOOTH") as "SMOOTH"),
     };
 
     // 如果动画被禁用，返回一个立即完成的Promise
@@ -571,11 +574,11 @@ export class AnimationManager {
     this.config.registerAnimation(animationId);
 
     // 创建Web Animation
-    const animation = element.animate(keyframes, finalOptions);
+    const animation = element.animate(keyframes, finalOptions as unknown as KeyframeAnimationOptions);
     this.runningAnimations.set(animationId, animation);
 
     // 返回Promise
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       animation.addEventListener("finish", () => {
         this.config.unregisterAnimation(animationId);
         this.runningAnimations.delete(animationId);
@@ -667,16 +670,17 @@ if (typeof window !== "undefined") {
 export const animate = {
   // 快速创建动画
   create: (element: Element, preset: string, options: KeyframeAnimationOptions = {}) => {
-    const presetConfig = ANIMATION_PRESETS[preset];
-    if (!presetConfig) {
+    const presetConfig = (ANIMATION_PRESETS as Record<string, { keyframes?: unknown; duration?: unknown; easing?: unknown }>)[preset];
+    if (!presetConfig || typeof presetConfig !== "object") {
       log.warn(`Animation preset "${preset}" not found`);
       return Promise.resolve();
     }
 
+    const { keyframes, ...presetOptions } = presetConfig;
     return globalAnimationManager.createAnimation(
       element,
-      presetConfig.keyframes,
-      { ...presetConfig, ...options },
+      keyframes as Keyframe[],
+      { ...presetOptions, ...options } as KeyframeAnimationOptions,
     );
   },
 

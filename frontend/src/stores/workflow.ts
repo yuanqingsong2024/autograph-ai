@@ -90,6 +90,11 @@ interface NavigationContext {
 
 interface QuickAction {
   id: string;
+  label?: string;
+  icon?: string;
+  tooltip?: string;
+  action?: (() => void | Promise<void>);
+  disabled?: boolean;
   [key: string]: unknown;
 }
 

@@ -51,7 +51,7 @@ export const useSeoStore = defineStore("seo", () => {
     loadingQuota.value = true;
     error.value = null;
     try {
-      const response = await api.seo.getQuota();
+      const response = await api.seo.getQuota() as unknown as { success: boolean; data?: unknown; message?: string };
       if (response?.success) {
         quota.value = response.data;
       } else {
@@ -85,7 +85,7 @@ export const useSeoStore = defineStore("seo", () => {
         content: params.content,
         title: params.title || "",
         keywords: params.keywords || [],
-      });
+      } as unknown as Parameters<typeof api.seo.analyze>[0]) as unknown as { success: boolean; data?: unknown; message?: string };
       if (response?.success) {
         analyzeResult.value = response.data;
         return true;
@@ -119,19 +119,20 @@ export const useSeoStore = defineStore("seo", () => {
       const response = await api.seo.optimize({
         content: params.content,
         optimization_type: params.optimization_type || "comprehensive",
-      });
-      if (response?.success && response.data?.success) {
+      } as unknown as Parameters<typeof api.seo.optimize>[0]) as unknown as { success: boolean; data?: unknown; message?: string };
+      if (response?.success && (response.data as { success?: boolean })?.success) {
         optimizeResult.value = response.data;
         // 优化成功后刷新配额显示（后端已扣减）
         fetchQuota();
         return true;
       }
       // 业务层失败但 HTTP 200
-      throw new Error(response?.data?.error || response?.message || "内容优化失败");
-    } catch (err: any) {
+      throw new Error((response?.data as { error?: string })?.error || response?.message || "内容优化失败");
+    } catch (err: unknown) {
       log.error("[SeoStore] 优化失败:", err);
       // 403 配额不足：axios 抛出的 error 带 response.status
-      const status = err?.response?.status || err?.status;
+      const errObj = err as { response?: { status?: number }; status?: number };
+      const status = errObj?.response?.status || errObj?.status;
       if (status === 403) {
         ElMessage.warning("SEO 优化配额不足，请升级套餐或等待配额重置");
         fetchQuota();
@@ -153,9 +154,9 @@ export const useSeoStore = defineStore("seo", () => {
     error.value = null;
     try {
       const response = await api.seo.getHistory({
-        limit: params?.limit ?? 20,
-        offset: params?.offset ?? 0,
-      });
+        limit: String(params?.limit ?? 20),
+        offset: String(params?.offset ?? 0),
+      } as unknown as Parameters<typeof api.seo.getHistory>[0]) as unknown as { success: boolean; data?: { histories?: unknown[]; total?: number }; message?: string };
       if (response?.success) {
         history.value = response.data?.histories || [];
         historyTotal.value = response.data?.total || 0;
@@ -174,10 +175,10 @@ export const useSeoStore = defineStore("seo", () => {
   /**
    * 获取历史详情（用于弹窗展示）
    */
-  async function fetchHistoryDetail(id: number): Promise<any | null> {
+  async function fetchHistoryDetail(id: number): Promise<unknown | null> {
     loadingDetail.value = true;
     try {
-      const response = await api.seo.getHistoryDetail(id);
+      const response = await api.seo.getHistoryDetail(String(id)) as unknown as { success: boolean; data?: unknown; message?: string };
       if (response?.success) {
         historyDetail.value = response.data;
         return response.data;
@@ -207,11 +208,11 @@ export const useSeoStore = defineStore("seo", () => {
       return false;
     }
     try {
-      const response = await api.seo.deleteHistory(id);
+      const response = await api.seo.deleteHistory(String(id)) as unknown as { success: boolean; message?: string };
       if (response?.success) {
         ElMessage.success("删除成功");
         // 从本地列表中移除，避免重新请求
-        history.value = history.value.filter((h) => h.id !== id);
+        history.value = history.value.filter((h) => (h as { id?: number }).id !== id);
         historyTotal.value = Math.max(0, historyTotal.value - 1);
         return true;
       }

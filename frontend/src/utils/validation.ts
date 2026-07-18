@@ -87,8 +87,18 @@ export const validationRules: Record<string, ValidatorRule> = {
   },
 };
 
+// 基础验证规则接口
+interface BaseRules {
+  required: (message?: string) => FormItemRule;
+  requiredSelect: (message?: string) => FormItemRule;
+  email: FormItemRule;
+  minLength: (min: number, message?: string) => FormItemRule;
+  maxLength: (max: number, message?: string) => FormItemRule;
+  pattern: (pattern: RegExp, message: string) => FormItemRule;
+}
+
 // 基础验证规则
-export const baseRules: Record<string, unknown> = {
+export const baseRules: BaseRules = {
   required: (message = "此项为必填项"): FormItemRule => ({
     required: true,
     message,

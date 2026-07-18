@@ -10,10 +10,14 @@
  * @param {boolean} immediate - 是否立即执行
  * @returns {Function} 防抖后的函数
  */
-export function debounce(func, wait, immediate = false) {
-  let timeout;
+export function debounce<T extends (...args: unknown[]) => unknown>(
+  func: T,
+  wait: number,
+  immediate = false,
+): (...args: Parameters<T>) => void {
+  let timeout: ReturnType<typeof setTimeout> | null;
 
-  return function executedFunction(...args) {
+  return function executedFunction(...args: Parameters<T>) {
     const later = () => {
       timeout = null;
       if (!immediate) func(...args);
@@ -21,7 +25,7 @@ export function debounce(func, wait, immediate = false) {
 
     const callNow = immediate && !timeout;
 
-    clearTimeout(timeout);
+    if (timeout) clearTimeout(timeout);
     timeout = setTimeout(later, wait);
 
     if (callNow) func(...args);
@@ -34,10 +38,13 @@ export function debounce(func, wait, immediate = false) {
  * @param {number} limit - 限制时间
  * @returns {Function} 节流后的函数
  */
-export function throttle(func, limit) {
-  let inThrottle;
+export function throttle<T extends (...args: unknown[]) => unknown>(
+  func: T,
+  limit: number,
+): (...args: Parameters<T>) => void {
+  let inThrottle = false;
 
-  return function (...args) {
+  return function (this: unknown, ...args: Parameters<T>) {
     if (!inThrottle) {
       func.apply(this, args);
       inThrottle = true;
@@ -51,19 +58,23 @@ export function throttle(func, limit) {
  * @param {any} obj - 要拷贝的对象
  * @returns {any} 拷贝后的对象
  */
-export function deepClone(obj) {
+export function deepClone<T>(obj: T): T {
   if (obj === null || typeof obj !== "object") return obj;
-  if (obj instanceof Date) return new Date(obj.getTime());
-  if (obj instanceof Array) return obj.map((item) => deepClone(item));
-  if (typeof obj === "object") {
-    const clonedObj = {};
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key)) {
-        clonedObj[key] = deepClone(obj[key]);
-      }
-    }
-    return clonedObj;
+  if (obj instanceof Date) return new Date(obj.getTime()) as T;
+  if (obj instanceof Array) return obj.map((item) => deepClone(item)) as T;
+  if (obj instanceof Set) return new Set([...obj].map((item) => deepClone(item))) as T;
+  if (obj instanceof Map) {
+    const cloned = new Map();
+    obj.forEach((value, key) => cloned.set(key, deepClone(value)));
+    return cloned as T;
   }
+  const clonedObj = {} as T;
+  for (const key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      (clonedObj as Record<string, unknown>)[key as string] = deepClone((obj as Record<string, unknown>)[key]);
+    }
+  }
+  return clonedObj;
 }
 
 /**

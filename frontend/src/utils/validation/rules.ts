@@ -4,9 +4,57 @@
  */
 
 import { isValidEmail, isValidUrl, isValidPhone } from "./validators";
+import type { FormItemRule } from "element-plus";
+
+type ValidatorCallback = (error?: Error) => void;
+type ValidatorFn = (rule: unknown, value: unknown, callback: ValidatorCallback) => void;
+
+interface BaseRules {
+  required: (message?: string) => Pick<FormItemRule, "required" | "message" | "trigger">;
+  requiredSelect: (message?: string) => Pick<FormItemRule, "required" | "message" | "trigger">;
+  email: Pick<FormItemRule, "type" | "message" | "trigger">;
+  minLength: (min: number, message?: string) => Pick<FormItemRule, "min" | "message" | "trigger">;
+  maxLength: (max: number, message?: string) => Pick<FormItemRule, "max" | "message" | "trigger">;
+  pattern: (pattern: RegExp, message?: string) => Pick<FormItemRule, "pattern" | "message" | "trigger">;
+}
+
+interface CommonValidators {
+  passwordStrength: ValidatorFn;
+  url: ValidatorFn;
+  phone: ValidatorFn;
+  email: ValidatorFn;
+}
+
+interface CommonRules {
+  username: unknown[];
+  email: unknown[];
+  password: unknown[];
+  confirmPassword: (passwordField?: string) => unknown[];
+  apiKey: unknown[];
+  keywords: unknown[];
+  requirements: unknown[];
+  count: unknown[];
+  wordCount: unknown[];
+}
+
+interface PlatformRules {
+  platforms: unknown[];
+  contentType: unknown[];
+  writingStyle: unknown[];
+  targetPlatform: unknown[];
+  provider: unknown[];
+  defaultModel: unknown[];
+  databaseType: unknown[];
+  contentId: unknown[];
+}
+
+interface ConfirmPasswordRule {
+  validator: ValidatorFn;
+  trigger: string;
+}
 
 // 基础验证规则
-export const baseRules = {
+export const baseRules: BaseRules = {
   required: (message = "此项为必填项") => ({
     required: true,
     message,

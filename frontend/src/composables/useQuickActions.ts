@@ -1,10 +1,22 @@
-import { ref, computed } from "vue";
+import { ref, computed, ComputedRef } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
 import { saveQuickActions, loadQuickActions } from "@/utils/workflow-storage";
 import { ElMessage } from "element-plus";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useQuickActions");
+
+/** 快速操作接口（与 store/workflow.ts QuickAction 兼容） */
+interface QuickAction {
+  id: string;
+  [key: string]: unknown;
+}
+
+/** 保存的快速操作（不含函数） */
+interface SavedAction {
+  id: string;
+  [key: string]: unknown;
+}
 
 /**
  * 快速操作 Composable
@@ -14,7 +26,7 @@ export function useQuickActions() {
   const router = useRouter();
   const workflowStore = useWorkflowStore();
 
-  // 默认快速操作列表
+  // 默认快速操作列表（使用 as unknown as 桥接 index signature 兼容性）
   const DEFAULT_ACTIONS = [
     {
       id: "new-content",
@@ -102,10 +114,10 @@ export function useQuickActions() {
         ElMessage.info("帮助文档");
       },
     },
-  ];
+  ] as unknown as QuickAction[];
 
   // 当前快速操作列表
-  const actions = ref([]);
+  const actions = ref<QuickAction[]>([]);
 
   // 是否正在执行操作
   const executing = ref(false);
@@ -119,7 +131,7 @@ export function useQuickActions() {
 
     if (savedConfig.actions && savedConfig.actions.length > 0) {
       // 使用保存的配置,但需要恢复 action 函数
-      actions.value = savedConfig.actions.map((savedAction) => {
+      actions.value = savedConfig.actions.map((savedAction: SavedAction) => {
         const defaultAction = DEFAULT_ACTIONS.find(
           (a) => a.id === savedAction.id,
         );
@@ -135,7 +147,7 @@ export function useQuickActions() {
     }
 
     // 更新 store
-    workflowStore.setQuickActions(actions.value);
+    workflowStore.setQuickActions(actions.value as unknown as QuickAction[]);
     workflowStore.setQuickActionPosition(savedConfig.position || "fixed");
   }
 
@@ -143,8 +155,8 @@ export function useQuickActions() {
    * 执行快速操作
    * @param {string} actionId - 操作ID
    */
-  async function executeAction(actionId) {
-    const action = actions.value.find((a) => a.id === actionId);
+  async function executeAction(actionId: string) {
+    const action = actions.value.find((a: QuickAction) => a.id === actionId);
 
     if (!action) {
       log.error(`未找到操作: ${actionId}`);
@@ -152,11 +164,12 @@ export function useQuickActions() {
     }
 
     // 检查是否禁用
+    const disabledValue = action.disabled;
     if (
-      action.disabled &&
-      (typeof action.disabled === "boolean"
-        ? action.disabled
-        : action.disabled.value)
+      disabledValue &&
+      (typeof disabledValue === "boolean"
+        ? disabledValue
+        : (disabledValue as ComputedRef<boolean>).value)
     ) {
       return;
     }
@@ -167,7 +180,7 @@ export function useQuickActions() {
       const startTime = Date.now();
 
       // 执行操作
-      await action.action();
+      await (action.action as (...args: unknown[]) => unknown)();
 
       const duration = Date.now() - startTime;
 
@@ -185,22 +198,22 @@ export function useQuickActions() {
 
   /**
    * 添加自定义操作
-   * @param {Object} action - 操作对象
+   * @param {QuickAction} action - 操作对象
    */
-  function addAction(action) {
+  function addAction(action: QuickAction) {
     if (!action.id || !action.label || !action.action) {
       log.error("无效的操作对象");
       return false;
     }
 
     // 检查是否已存在
-    if (actions.value.find((a) => a.id === action.id)) {
+    if (actions.value.find((a: QuickAction) => a.id === action.id)) {
       log.warn(`操作已存在: ${action.id}`);
       return false;
     }
 
     actions.value.push(action);
-    workflowStore.addQuickAction(action);
+    workflowStore.addQuickAction(action as unknown as QuickAction);
     saveActions();
 
     return true;
@@ -210,8 +223,8 @@ export function useQuickActions() {
    * 移除操作
    * @param {string} actionId - 操作ID
    */
-  function removeAction(actionId) {
-    const index = actions.value.findIndex((a) => a.id === actionId);
+  function removeAction(actionId: string) {
+    const index = actions.value.findIndex((a: QuickAction) => a.id === actionId);
 
     if (index === -1) {
       return false;
@@ -226,15 +239,17 @@ export function useQuickActions() {
 
   /**
    * 更新操作顺序
-   * @param {Array} newOrder - 新的操作顺序(ID数组)
+   * @param {string[]} newOrder - 新的操作顺序(ID数组)
    */
-  function reorderActions(newOrder) {
-    const reordered = newOrder
-      .map((id) => actions.value.find((a) => a.id === id))
-      .filter(Boolean);
+  function reorderActions(newOrder: string[]) {
+    const reordered = (
+      newOrder
+        .map((id: string) => actions.value.find((a: QuickAction) => a.id === id))
+        .filter(Boolean) as QuickAction[]
+    );
 
     actions.value = reordered;
-    workflowStore.setQuickActions(reordered);
+    workflowStore.setQuickActions(reordered as unknown as QuickAction[]);
     saveActions();
   }
 
@@ -251,7 +266,7 @@ export function useQuickActions() {
    */
   function resetToDefault() {
     actions.value = [...DEFAULT_ACTIONS];
-    workflowStore.setQuickActions(actions.value);
+    workflowStore.setQuickActions(actions.value as unknown as QuickAction[]);
     saveActions();
     ElMessage.success("已重置为默认配置");
   }
