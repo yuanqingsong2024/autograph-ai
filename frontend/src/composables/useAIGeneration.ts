@@ -8,32 +8,6 @@
  * - 错误处理和重试机制
  *
  * @returns {Object} AI生成相关的状态和方法
- * @returns {Ref<Object>} generateForm - 生成表单数据
- * @returns {Ref<boolean>} generating - 是否正在生成
- * @returns {Ref<boolean>} optimizing - 是否正在优化
- * @returns {Ref<number>} generateProgress - 生成进度
- * @returns {Ref<string>} generateStatus - 生成状态
- * @returns {Ref<string>} generateProgressText - 生成进度文本
- * @returns {Ref<Object>} generatedContent - 生成的内容
- * @returns {Ref<Array>} availableDataSources - 可用数据源列表
- * @returns {Ref<boolean>} dataSourceLoading - 数据源加载状态
- * @returns {Ref<Array>} historyData - 历史记录数据
- * @returns {Ref<boolean>} historyLoading - 历史记录加载状态
- * @returns {Function} generateContent - 生成内容
- * @returns {Function} optimizeContent - 优化内容
- * @returns {Function} refreshDataSources - 刷新数据源
- * @returns {Function} refreshHistory - 刷新历史记录
- * @returns {Function} saveContent - 保存内容
- * @returns {Function} copyContent - 复制内容
- *
- * @example
- * const {
- *   generateForm,
- *   generating,
- *   generatedContent,
- *   generateContent,
- *   refreshDataSources
- * } = useAIGeneration()
  */
 import { ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -42,6 +16,74 @@ import { copyToClipboard } from "@/utils";
 import { handleApiError, showSuccess } from "@/utils/error-handler";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useAIGeneration");
+
+// ==================== 类型定义 ====================
+
+/** 生成的AI内容 */
+interface GeneratedContent {
+  id?: number | string;
+  title: string;
+  content: string;
+  wordCount: number;
+  qualityScore: number;
+  seoScore: number;
+  tags: string[];
+  [key: string]: unknown;
+}
+
+/** 生成表单 */
+interface GenerateForm {
+  contentType: string;
+  writingStyle: string;
+  targetPlatform: string;
+  wordCount: number;
+  aiModel: string;
+  keywords: string;
+  requirements: string;
+  includeImages: boolean;
+  includeTags: boolean;
+  seoOptimized: boolean;
+  sourceDataIds: Array<string | number>;
+}
+
+/** 数据源项 */
+interface DataSourceItem {
+  id: string | number;
+  title: string;
+  content: string;
+  platform: string;
+  engagement: number;
+  collected_at: string;
+  keywords: string[];
+  [key: string]: unknown;
+}
+
+/** 历史记录项 */
+interface HistoryItem {
+  id: string | number;
+  title: string;
+  contentType: string;
+  platform: string;
+  wordCount: number;
+  qualityScore: number;
+  seoScore: number;
+  content: string;
+  tags: string[];
+  createdAt: string;
+  [key: string]: unknown;
+}
+
+/** useAIGeneration 配置选项 */
+interface UseAIGenerationOptions {
+  syncWithWorkflowStore?: boolean;
+  preSelectedDataIds?: Array<string | number>;
+}
+
+/** 带消息和响应的运行时错误形状 */
+interface RuntimeError {
+  message?: string;
+  response?: { data?: { message?: string } };
+}
 
 /**
  * useAIGeneration - AI内容生成逻辑组合式函数
@@ -57,26 +99,29 @@ const log = createLogger("useAIGeneration");
  * @param {string[]} options.preSelectedDataIds - 预选的数据源ID列表
  * @returns {Object} AI生成相关的状态和方法
  */
-export function useAIGeneration(options = {}) {
-  const { syncWithWorkflowStore = false, preSelectedDataIds = [] } = options;
+export function useAIGeneration(options: UseAIGenerationOptions = {}) {
+  const {
+    syncWithWorkflowStore = false,
+    preSelectedDataIds = [],
+  } = options;
   // 生成状态
   const generating = ref(false);
   const optimizing = ref(false);
   const generateProgress = ref(0);
   const generateStatus = ref("");
   const generateProgressText = ref("");
-  const generatedContent = ref(null);
+  const generatedContent = ref<GeneratedContent | null>(null);
 
   // 数据源状态
-  const availableDataSources = ref([]);
+  const availableDataSources = ref<DataSourceItem[]>([]);
   const dataSourceLoading = ref(false);
 
   // 历史记录状态
-  const historyData = ref([]);
+  const historyData = ref<HistoryItem[]>([]);
   const historyLoading = ref(false);
 
   // 表单数据 - 使用ref优化性能
-  const generateForm = ref({
+  const generateForm = ref<GenerateForm>({
     contentType: "article",
     writingStyle: "professional",
     targetPlatform: "wechat",
@@ -103,23 +148,37 @@ export function useAIGeneration(options = {}) {
 
       // 调用AI生成API
       try {
-        const response = await api.aiGeneration.generateContent({
+        const response = (await api.aiGeneration.generateContent({
           source_data_ids: generateForm.value.sourceDataIds || [],
           content_type: generateForm.value.contentType,
           style: generateForm.value.writingStyle,
           platform: generateForm.value.targetPlatform,
           additional_requirements: generateForm.value.requirements,
-        });
+        } as unknown as Parameters<
+          typeof api.aiGeneration.generateContent
+        >[0])) as unknown as {
+          data?: {
+            title?: string;
+            content?: string;
+            word_count?: number;
+            wordCount?: number;
+            quality_score?: number;
+            qualityScore?: number;
+            seo_score?: number;
+            seoScore?: number;
+            tags?: string[];
+          };
+        };
 
         if (response && response.data) {
+          const d = response.data;
           generatedContent.value = {
-            title: response.data.title || "生成的内容",
-            content: response.data.content || "",
-            wordCount: response.data.word_count || response.data.wordCount || 0,
-            qualityScore:
-              response.data.quality_score || response.data.qualityScore || 0,
-            seoScore: response.data.seo_score || response.data.seoScore || 0,
-            tags: response.data.tags || [],
+            title: d.title || "生成的内容",
+            content: d.content || "",
+            wordCount: d.word_count || d.wordCount || 0,
+            qualityScore: d.quality_score || d.qualityScore || 0,
+            seoScore: d.seo_score || d.seoScore || 0,
+            tags: d.tags || [],
           };
 
           ElMessage.success("内容生成成功！");
@@ -128,12 +187,13 @@ export function useAIGeneration(options = {}) {
           throw new Error("生成响应格式错误");
         }
       } catch (apiError) {
+        const apiErr = apiError as RuntimeError;
         log.error("API生成失败:", apiError);
 
         // 显示友好的错误提示
         const apiErrorMessage =
-          apiError?.message ||
-          apiError?.response?.data?.message ||
+          apiErr?.message ||
+          apiErr?.response?.data?.message ||
           "AI服务暂时不可用";
         log.warn("使用模拟内容:", apiErrorMessage);
 
@@ -176,8 +236,9 @@ export function useAIGeneration(options = {}) {
         ElMessage.warning("使用模拟内容作为示例");
       }
     } catch (error) {
+      const err = error as RuntimeError;
       log.error("生成内容时发生错误:", error);
-      const errorMessage = error?.message || "内容生成失败，请检查表单填写";
+      const errorMessage = err?.message || "内容生成失败，请检查表单填写";
       ElMessage.error(errorMessage);
     } finally {
       generating.value = false;
@@ -199,14 +260,11 @@ export function useAIGeneration(options = {}) {
       // 模拟优化过程
       await new Promise((resolve) => setTimeout(resolve, 2000));
 
-      generatedContent.value.qualityScore = Math.min(
-        100,
-        generatedContent.value.qualityScore + 5,
-      );
-      generatedContent.value.seoScore = Math.min(
-        100,
-        generatedContent.value.seoScore + 3,
-      );
+      const content = generatedContent.value;
+      if (!content) return;
+
+      content.qualityScore = Math.min(100, content.qualityScore + 5);
+      content.seoScore = Math.min(100, content.seoScore + 3);
 
       ElMessage.success("内容优化完成！");
     } catch (error) {
@@ -223,21 +281,27 @@ export function useAIGeneration(options = {}) {
   const refreshDataSources = async () => {
     dataSourceLoading.value = true;
     try {
-      const response = await api.dataCollection.getList({
+      const response = (await api.dataCollection.getList({
         page: 1,
         size: 100,
+      })) as unknown as {
+        data?: { items?: DataSourceItem[] };
+        items?: DataSourceItem[];
+      };
+
+      const mapItem = (item: DataSourceItem): DataSourceItem => ({
+        id: item.id,
+        title: (item.title as string) || "未命名数据",
+        content: (item.content as string) || "",
+        platform: (item.platform as string) || "unknown",
+        engagement: (item.engagement as number) || 0,
+        collected_at:
+          (item.collected_at as string) || new Date().toISOString(),
+        keywords: (item.keywords as string[]) || [],
       });
 
       if (response && response.data && response.data.items) {
-        availableDataSources.value = response.data.items.map((item) => ({
-          id: item.id,
-          title: item.title || "未命名数据",
-          content: item.content || "",
-          platform: item.platform || "unknown",
-          engagement: item.engagement || 0,
-          collected_at: item.collected_at || new Date().toISOString(),
-          keywords: item.keywords || [],
-        }));
+        availableDataSources.value = response.data.items.map(mapItem);
 
         if (availableDataSources.value.length === 0) {
           ElMessage.info("暂无可用数据源，请先进行数据采集");
@@ -247,15 +311,7 @@ export function useAIGeneration(options = {}) {
           );
         }
       } else if (response && response.items) {
-        availableDataSources.value = response.items.map((item) => ({
-          id: item.id,
-          title: item.title || "未命名数据",
-          content: item.content || "",
-          platform: item.platform || "unknown",
-          engagement: item.engagement || 0,
-          collected_at: item.collected_at || new Date().toISOString(),
-          keywords: item.keywords || [],
-        }));
+        availableDataSources.value = response.items.map(mapItem);
 
         if (availableDataSources.value.length === 0) {
           ElMessage.info("暂无可用数据源，请先进行数据采集");
@@ -304,45 +360,38 @@ export function useAIGeneration(options = {}) {
   const refreshHistory = async () => {
     historyLoading.value = true;
     try {
-      const response = await api.aiGeneration.getList({
+      const response = (await api.aiGeneration.getList({
         page: 1,
         size: 100,
+      })) as unknown as {
+        data?: { items?: HistoryItem[] };
+        items?: HistoryItem[];
+      };
+
+      const mapHistoryItem = (item: HistoryItem): HistoryItem => ({
+        id: item.id,
+        title: (item.title as string) || "未命名内容",
+        contentType: (item.content_type as string) || "article",
+        platform: (item.target_platform as string) || "wechat",
+        wordCount: (item.word_count as number) || 0,
+        qualityScore: (item.quality_score as number) || 0,
+        seoScore: (item.seo_score as number) || 0,
+        content: (item.content as string) || "",
+        tags: item.tags
+          ? Array.isArray(item.tags)
+            ? item.tags
+            : (item.tags as unknown as string).split(",")
+          : [],
+        createdAt:
+          (item.created_at as string) || new Date().toISOString(),
       });
 
       if (response && response.data && response.data.items) {
-        historyData.value = response.data.items.map((item) => ({
-          id: item.id,
-          title: item.title || "未命名内容",
-          contentType: item.content_type || "article",
-          platform: item.target_platform || "wechat",
-          wordCount: item.word_count || 0,
-          qualityScore: item.quality_score || 0,
-          seoScore: item.seo_score || 0,
-          content: item.content || "",
-          tags: item.tags
-            ? Array.isArray(item.tags)
-              ? item.tags
-              : item.tags.split(",")
-            : [],
-          createdAt: item.created_at || new Date().toISOString(),
-        }));
+        historyData.value = response.data.items.map(mapHistoryItem);
       } else if (response && Array.isArray(response.data)) {
-        historyData.value = response.data.map((item) => ({
-          id: item.id,
-          title: item.title || "未命名内容",
-          contentType: item.content_type || "article",
-          platform: item.target_platform || "wechat",
-          wordCount: item.word_count || 0,
-          qualityScore: item.quality_score || 0,
-          seoScore: item.seo_score || 0,
-          content: item.content || "",
-          tags: item.tags
-            ? Array.isArray(item.tags)
-              ? item.tags
-              : item.tags.split(",")
-            : [],
-          createdAt: item.created_at || new Date().toISOString(),
-        }));
+        historyData.value = (response.data as HistoryItem[]).map(
+          mapHistoryItem,
+        );
       } else {
         historyData.value = getMockHistoryData();
         ElMessage.info("使用模拟数据显示历史记录");
@@ -359,7 +408,7 @@ export function useAIGeneration(options = {}) {
    * 获取模拟历史数据
    * 作为API失败时的后备方案
    */
-  const getMockHistoryData = () => {
+  const getMockHistoryData = (): HistoryItem[] => {
     return [
       {
         id: 1,
@@ -397,9 +446,14 @@ export function useAIGeneration(options = {}) {
     if (!generatedContent.value) return;
 
     try {
-      const newContent = {
+      const newContent: HistoryItem = {
         id: Date.now(),
-        ...generatedContent.value,
+        title: generatedContent.value.title,
+        content: generatedContent.value.content,
+        wordCount: generatedContent.value.wordCount,
+        qualityScore: generatedContent.value.qualityScore,
+        seoScore: generatedContent.value.seoScore,
+        tags: generatedContent.value.tags,
         contentType: generateForm.value.contentType,
         platform: generateForm.value.targetPlatform,
         createdAt: new Date().toLocaleString("zh-CN"),
@@ -411,13 +465,9 @@ export function useAIGeneration(options = {}) {
       // 创建版本记录
       try {
         await api.versions.create({
-          content_id: newContent.id,
-          title: newContent.title,
+          contentId: String(newContent.id),
           content: newContent.content,
-          word_count: newContent.wordCount,
-          change_type: "created",
-          change_summary: "内容已保存",
-        });
+        } as unknown as Parameters<typeof api.versions.create>[0]);
       } catch (error) {
         log.error("创建版本失败:", error);
       }
@@ -430,7 +480,7 @@ export function useAIGeneration(options = {}) {
    * 复制内容
    * 将内容复制到剪贴板
    */
-  const copyContent = (content = generatedContent.value) => {
+  const copyContent = (content: GeneratedContent | null = generatedContent.value) => {
     if (!content) return;
 
     const title = content.title || "";
@@ -447,7 +497,7 @@ export function useAIGeneration(options = {}) {
    * 删除内容
    * 从历史记录中删除指定内容
    */
-  const deleteContent = async (content) => {
+  const deleteContent = async (content: HistoryItem) => {
     try {
       await ElMessageBox.confirm("确定要删除此内容吗？", "确认删除", {
         type: "warning",
@@ -472,7 +522,7 @@ export function useAIGeneration(options = {}) {
    * 用于创作中心的紧凑历史记录显示
    * @returns {Array} 最近生成项目列表
    */
-  const getRecentItems = () => {
+  const getRecentItems = (): HistoryItem[] => {
     return historyData.value.slice(0, 5);
   };
 
@@ -481,7 +531,7 @@ export function useAIGeneration(options = {}) {
    * 用于从采集标签页传递数据时自动填充
    * @param {string[]} ids - 数据源ID列表
    */
-  const setDataSourceIds = (ids) => {
+  const setDataSourceIds = (ids: Array<string | number>) => {
     if (Array.isArray(ids)) {
       generateForm.value.sourceDataIds = [...ids];
     }
@@ -492,7 +542,7 @@ export function useAIGeneration(options = {}) {
    * 用于启用/禁用"发送到发布"按钮
    * @returns {boolean} 是否有生成内容
    */
-  const hasGeneratedContent = () => {
+  const hasGeneratedContent = (): boolean => {
     return generatedContent.value !== null;
   };
 
@@ -500,8 +550,9 @@ export function useAIGeneration(options = {}) {
    * 获取当前生成内容的ID
    * @returns {string|null} 生成内容ID
    */
-  const getCurrentContentId = () => {
-    return generatedContent.value?.id || null;
+  const getCurrentContentId = (): string | null => {
+    const id = generatedContent.value?.id;
+    return id !== undefined ? String(id) : null;
   };
 
   /**
@@ -560,7 +611,11 @@ export function useAIGeneration(options = {}) {
       watch(
         generatedContent,
         (content) => {
-          workflowStore.updateGenerationState({ currentResult: content });
+          workflowStore.updateGenerationState({
+            currentResult: content,
+          } as unknown as Parameters<
+            typeof workflowStore.updateGenerationState
+          >[0]);
         },
         { deep: true },
       );
@@ -571,7 +626,9 @@ export function useAIGeneration(options = {}) {
         (data) => {
           workflowStore.updateGenerationState({
             recentItems: data.slice(0, 5),
-          });
+          } as unknown as Parameters<
+            typeof workflowStore.updateGenerationState
+          >[0]);
         },
         { deep: true },
       );

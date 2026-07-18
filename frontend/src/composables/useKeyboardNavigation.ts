@@ -3,34 +3,67 @@
  * Provides utilities for accessible keyboard interactions
  */
 
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, type Ref } from "vue";
 
-export function useKeyboardNavigation(options = {}) {
+// ==================== 类型定义 ====================
+
+/** 可聚焦元素 */
+type FocusableElement = HTMLElement;
+
+/** useKeyboardNavigation 配置选项 */
+interface KeyboardNavigationOptions {
+  enableShortcuts?: boolean;
+  trapFocus?: boolean;
+  container?: HTMLElement | null;
+  onEscape?: () => void;
+  onSave?: () => void;
+  onEdit?: () => void;
+}
+
+/** useFocusTrap 配置选项 */
+interface FocusTrapOptions {
+  autoFocus?: boolean;
+  returnFocus?: boolean;
+  onEscape?: () => void;
+}
+
+/** 容器引用（可能是 ref 或直接元素） */
+interface ContainerRefLike {
+  value?: { querySelectorAll?: (selector: string) => NodeListOf<Element> } | null;
+}
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "textarea:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
+export function useKeyboardNavigation(
+  options: KeyboardNavigationOptions = {},
+) {
   const {
     enableShortcuts = true,
     trapFocus = false,
     container = null,
   } = options;
 
-  const focusableElements = ref([]);
+  const focusableElements = ref<FocusableElement[]>([]);
   const currentFocusIndex = ref(-1);
 
   /**
    * Get all focusable elements within a container
    */
-  const getFocusableElements = (containerEl) => {
+  const getFocusableElements = (
+    containerEl: HTMLElement | null,
+  ): FocusableElement[] => {
     if (!containerEl) return [];
 
-    const selector = [
-      "a[href]",
-      "button:not([disabled])",
-      "textarea:not([disabled])",
-      "input:not([disabled])",
-      "select:not([disabled])",
-      '[tabindex]:not([tabindex="-1"])',
-    ].join(", ");
-
-    return Array.from(containerEl.querySelectorAll(selector)).filter((el) => {
+    return Array.from(
+      containerEl.querySelectorAll<FocusableElement>(FOCUSABLE_SELECTOR),
+    ).filter((el) => {
       // Filter out hidden elements
       return (
         el.offsetParent !== null &&
@@ -42,7 +75,7 @@ export function useKeyboardNavigation(options = {}) {
   /**
    * Focus trap for dialogs and modals
    */
-  const handleFocusTrap = (event) => {
+  const handleFocusTrap = (event: KeyboardEvent): void => {
     if (!trapFocus || !container) return;
 
     const elements = getFocusableElements(container);
@@ -81,13 +114,15 @@ export function useKeyboardNavigation(options = {}) {
   /**
    * Navigate through focusable elements with arrow keys
    */
-  const handleArrowNavigation = (event) => {
+  const handleArrowNavigation = (event: KeyboardEvent): void => {
     if (!enableShortcuts) return;
 
     const elements = getFocusableElements(container || document.body);
     if (elements.length === 0) return;
 
-    const currentIndex = elements.indexOf(document.activeElement);
+    const currentIndex = elements.indexOf(
+      document.activeElement as HTMLElement,
+    );
 
     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
       event.preventDefault();
@@ -104,7 +139,7 @@ export function useKeyboardNavigation(options = {}) {
   /**
    * Handle keyboard shortcuts
    */
-  const handleKeyboardShortcuts = (event) => {
+  const handleKeyboardShortcuts = (event: KeyboardEvent): void => {
     if (!enableShortcuts) return;
 
     // Ctrl/Cmd + S to save
@@ -127,7 +162,7 @@ export function useKeyboardNavigation(options = {}) {
   /**
    * Main keyboard event handler
    */
-  const handleKeyDown = (event) => {
+  const handleKeyDown = (event: KeyboardEvent): void => {
     handleFocusTrap(event);
     handleArrowNavigation(event);
     handleKeyboardShortcuts(event);
@@ -136,7 +171,7 @@ export function useKeyboardNavigation(options = {}) {
   /**
    * Focus first focusable element
    */
-  const focusFirst = () => {
+  const focusFirst = (): void => {
     const elements = getFocusableElements(container || document.body);
     if (elements.length > 0) {
       elements[0].focus();
@@ -146,7 +181,7 @@ export function useKeyboardNavigation(options = {}) {
   /**
    * Focus last focusable element
    */
-  const focusLast = () => {
+  const focusLast = (): void => {
     const elements = getFocusableElements(container || document.body);
     if (elements.length > 0) {
       elements[elements.length - 1].focus();
@@ -183,63 +218,54 @@ export function useKeyboardNavigation(options = {}) {
 /**
  * Focus trap composable for dialogs
  */
-export function useFocusTrap(containerRef, options = {}) {
+export function useFocusTrap(
+  containerRef: ContainerRefLike | Ref<HTMLElement | null>,
+  options: FocusTrapOptions = {},
+) {
   const { autoFocus = true, returnFocus = true } = options;
-  const previousActiveElement = ref(null);
+  const previousActiveElement = ref<HTMLElement | null>(null);
 
-  const activate = () => {
+  const resolveContainer = (): HTMLElement | null => {
+    const refValue = (
+      containerRef as ContainerRefLike
+    ).value as HTMLElement | null | undefined;
+    return refValue ?? null;
+  };
+
+  const activate = (): void => {
     // Store current focus
-    previousActiveElement.value = document.activeElement;
+    previousActiveElement.value = document.activeElement as HTMLElement;
 
     // Focus first element in container
-    if (
-      autoFocus &&
-      containerRef.value &&
-      containerRef.value.querySelectorAll
-    ) {
-      const focusableElements = [
-        "a[href]",
-        "button:not([disabled])",
-        "textarea:not([disabled])",
-        "input:not([disabled])",
-        "select:not([disabled])",
-        '[tabindex]:not([tabindex="-1"])',
-      ].join(", ");
-
-      const elements = containerRef.value.querySelectorAll(focusableElements);
+    const containerEl = resolveContainer();
+    if (autoFocus && containerEl && containerEl.querySelectorAll) {
+      const elements =
+        containerEl.querySelectorAll<FocusableElement>(FOCUSABLE_SELECTOR);
       if (elements.length > 0) {
         elements[0].focus();
       }
     }
   };
 
-  const deactivate = () => {
+  const deactivate = (): void => {
     // Return focus to previous element
     if (returnFocus && previousActiveElement.value) {
       previousActiveElement.value.focus();
     }
   };
 
-  const handleKeyDown = (event) => {
-    if (!containerRef.value || !containerRef.value.querySelectorAll) return;
+  const handleKeyDown = (event: KeyboardEvent): void => {
+    const containerEl = resolveContainer();
+    if (!containerEl || !containerEl.querySelectorAll) return;
 
-    const focusableElements = Array.from(
-      containerRef.value.querySelectorAll(
-        [
-          "a[href]",
-          "button:not([disabled])",
-          "textarea:not([disabled])",
-          "input:not([disabled])",
-          "select:not([disabled])",
-          '[tabindex]:not([tabindex="-1"])',
-        ].join(", "),
-      ),
+    const focusableEls = Array.from(
+      containerEl.querySelectorAll<FocusableElement>(FOCUSABLE_SELECTOR),
     ).filter((el) => el.offsetParent !== null);
 
-    if (focusableElements.length === 0) return;
+    if (focusableEls.length === 0) return;
 
-    const firstElement = focusableElements[0];
-    const lastElement = focusableElements[focusableElements.length - 1];
+    const firstElement = focusableEls[0];
+    const lastElement = focusableEls[focusableEls.length - 1];
 
     if (event.key === "Tab") {
       if (event.shiftKey) {

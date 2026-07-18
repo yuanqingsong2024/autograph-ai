@@ -1,10 +1,89 @@
 import { ref, reactive, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import type { FormInstance, FormItemRule } from "element-plus";
 import api from "@/api";
 import { getPlatformInfo } from "@/config/platformInfoConfig";
 import { createLogger } from "@/utils/logger";
 
 const log = createLogger("AIModelManager");
+
+// ==================== 类型定义 ====================
+
+/** 模型数据 */
+interface AIModel {
+  model_name: string;
+  display_name: string;
+  provider: string;
+  api_key?: string;
+  secret_key?: string;
+  base_url?: string;
+  model_type: string;
+  max_tokens: number;
+  temperature: number;
+  cost_per_1k_tokens: number;
+  is_default: boolean;
+  is_enabled: boolean;
+  [key: string]: unknown;
+}
+
+/** 模型表单数据 */
+interface ModelFormData {
+  model_name: string;
+  display_name: string;
+  provider: string;
+  api_key: string;
+  secret_key: string;
+  base_url: string;
+  model_type: string;
+  max_tokens: number;
+  temperature: number;
+  cost_per_1k_tokens: number;
+  is_default: boolean;
+  is_enabled: boolean;
+}
+
+/** 运行时（拦截器解包后）的统一响应形状 */
+interface ApiResponse<T = unknown> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  [key: string]: unknown;
+}
+
+/** 测试连接返回的 data 形状 */
+interface TestModelData {
+  is_available?: boolean;
+  response_time?: number;
+  message?: string;
+  [key: string]: unknown;
+}
+
+/** 模型列表 data 形状 */
+interface ModelListData {
+  models?: AIModel[];
+  [key: string]: unknown;
+}
+
+/** API Key data 形状 */
+interface ApiKeyData {
+  api_key?: string;
+  secret_key?: string;
+  [key: string]: unknown;
+}
+
+/** 服务商标签字典 */
+type ProviderLabels = Record<string, string>;
+
+/** 带有 HTTP 响应的 Error（运行时常见 axios 错误形状） */
+interface HttpError extends Error {
+  response?: {
+    data?: { message?: string };
+    [key: string]: unknown;
+  };
+}
+
+/** Element Plus 表单校验回调 */
+type FormValidatorCallback = (error?: Error) => void;
 
 /**
  * AI 模型管理 Composable
@@ -12,21 +91,21 @@ const log = createLogger("AIModelManager");
  */
 export function useAIModelManager() {
   // ==================== 响应式数据 ====================
-  const models = ref([]);
+  const models = ref<AIModel[]>([]);
   const loading = ref(false);
   const dialogVisible = ref(false);
   const dialogTitle = ref("添加AI模型");
   const isEdit = ref(false);
   const submitting = ref(false);
   const testingCurrent = ref(false);
-  const testingModels = ref({});
-  const formRef = ref(null);
+  const testingModels = ref<Record<string, boolean>>({});
+  const formRef = ref<FormInstance | null>(null);
   const loadingApiKey = ref(false);
   const loadingSecretKey = ref(false);
-  const advancedExpanded = ref([]);
+  const advancedExpanded = ref<string[]>([]);
 
   // 表单数据
-  const formData = reactive({
+  const formData = reactive<ModelFormData>({
     model_name: "",
     display_name: "",
     provider: "qwen",
@@ -47,8 +126,8 @@ export function useAIModelManager() {
     return getPlatformInfo(formData.provider);
   });
 
-  const rules = computed(() => {
-    const baseRules = {
+  const rules = computed<Record<string, FormItemRule[]>>(() => {
+    const baseRules: Record<string, FormItemRule[]> = {
       provider: [
         { required: true, message: "请选择AI服务商", trigger: "change" },
       ],
@@ -81,7 +160,11 @@ export function useAIModelManager() {
           min: 10,
           message: "API密钥长度至少10个字符",
           trigger: "blur",
-          validator: (rule, value, callback) => {
+          validator: (
+            _rule: unknown,
+            value: string,
+            callback: FormValidatorCallback,
+          ) => {
             if (!value && isEdit.value) {
               callback();
             } else if (value && value.length < 10) {
@@ -106,7 +189,11 @@ export function useAIModelManager() {
           trigger: "blur",
         },
         {
-          validator: (rule, value, callback) => {
+          validator: (
+            _rule: unknown,
+            value: string,
+            callback: FormValidatorCallback,
+          ) => {
             if (!value && isEdit.value) {
               callback();
             } else if (value && value.length < 10) {
@@ -125,8 +212,8 @@ export function useAIModelManager() {
 
   // ==================== 工具函数 ====================
 
-  const getProviderLabel = (provider) => {
-    const labels = {
+  const getProviderLabel = (provider: string): string => {
+    const labels: ProviderLabels = {
       qwen: "通义千问",
       wenxin: "文心一言",
       zhipu: "智谱AI",
@@ -146,8 +233,8 @@ export function useAIModelManager() {
     return labels[provider] || provider;
   };
 
-  const getProviderTagType = (provider) => {
-    const types = {
+  const getProviderTagType = (provider: string): string => {
+    const types: ProviderLabels = {
       qwen: "primary",
       wenxin: "success",
       zhipu: "warning",
@@ -164,11 +251,11 @@ export function useAIModelManager() {
 
   // ==================== CRUD 操作 ====================
 
-  const loadModels = async () => {
+  const loadModels = async (): Promise<void> => {
     loading.value = true;
     try {
       log.debug("开始加载模型列表...");
-      const res = await api.aiModels.getModels();
+      const res = (await api.aiModels.getModels()) as unknown as ApiResponse<ModelListData>;
       log.debug("API返回数据:", res);
       if (res.success && res.data && res.data.models) {
         models.value = res.data.models;
@@ -177,10 +264,11 @@ export function useAIModelManager() {
         log.warn("API返回数据格式不正确:", res);
       }
     } catch (error) {
+      const err = error as HttpError;
       log.error("加载模型列表失败:", error);
       ElMessage({
         message:
-          error.response?.data?.message || error.message || "加载模型列表失败",
+          err.response?.data?.message || err.message || "加载模型列表失败",
         type: "error",
         duration: 5000,
         showClose: true,
@@ -198,7 +286,7 @@ export function useAIModelManager() {
     dialogVisible.value = true;
   };
 
-  const editModel = (model) => {
+  const editModel = (model: AIModel): void => {
     isEdit.value = true;
     dialogTitle.value = "编辑AI模型";
     Object.assign(formData, {
@@ -218,7 +306,7 @@ export function useAIModelManager() {
     dialogVisible.value = true;
   };
 
-  const resetForm = () => {
+  const resetForm = (): void => {
     Object.assign(formData, {
       model_name: "",
       display_name: "",
@@ -240,8 +328,8 @@ export function useAIModelManager() {
 
   // ==================== 提供商变更处理 ====================
 
-  const onProviderChange = (provider) => {
-    const defaultModels = {
+  const onProviderChange = (provider: string): void => {
+    const defaultModels: ProviderLabels = {
       qwen: "qwen-turbo",
       wenxin: "ernie-bot-turbo",
       zhipu: "glm-4",
@@ -272,9 +360,9 @@ export function useAIModelManager() {
     }
   };
 
-  const autoGenerateDisplayName = () => {
+  const autoGenerateDisplayName = (): void => {
     if (!formData.provider || !formData.model_type) return;
-    const providerNames = {
+    const providerNames: ProviderLabels = {
       qwen: "通义千问",
       wenxin: "文心一言",
       zhipu: "智谱AI",
@@ -297,7 +385,7 @@ export function useAIModelManager() {
 
   // ==================== 提交/删除/设置默认 ====================
 
-  const submitForm = async () => {
+  const submitForm = async (): Promise<void> => {
     if (!formRef.value) return;
     try {
       await formRef.value.validate();
@@ -312,15 +400,18 @@ export function useAIModelManager() {
 
     submitting.value = true;
     try {
-      const submitData = { ...formData };
+      const submitData: Partial<ModelFormData> = { ...formData };
       if (isEdit.value && !submitData.api_key) delete submitData.api_key;
       if (isEdit.value && !submitData.secret_key) delete submitData.secret_key;
 
       if (isEdit.value) {
-        await api.aiModels.updateModel(formData.model_name, submitData);
+        await api.aiModels.updateModel(
+          formData.model_name,
+          submitData as Record<string, unknown>,
+        );
         ElMessage({ message: "模型更新成功", type: "success", duration: 3000 });
       } else {
-        await api.aiModels.createModel(submitData);
+        await api.aiModels.createModel(submitData as Record<string, unknown>);
         ElMessage({ message: "模型添加成功", type: "success", duration: 3000 });
       }
 
@@ -328,9 +419,10 @@ export function useAIModelManager() {
       dialogVisible.value = false;
       await loadModels();
     } catch (error) {
+      const err = error as HttpError;
       log.error("保存模型失败:", error);
       ElMessage({
-        message: error.response?.data?.message || error.message || "操作失败",
+        message: err.response?.data?.message || err.message || "操作失败",
         type: "error",
         duration: 5000,
         showClose: true,
@@ -339,7 +431,7 @@ export function useAIModelManager() {
     }
   };
 
-  const deleteModel = async (model) => {
+  const deleteModel = async (model: AIModel): Promise<void> => {
     if (model.is_default) {
       ElMessage({
         message: "无法删除默认模型，请先设置其他模型为默认",
@@ -364,9 +456,10 @@ export function useAIModelManager() {
       await loadModels();
     } catch (error) {
       if (error !== "cancel") {
+        const err = error as HttpError;
         log.error("删除模型失败:", error);
         ElMessage({
-          message: error.response?.data?.message || error.message || "删除失败",
+          message: err.response?.data?.message || err.message || "删除失败",
           type: "error",
           duration: 5000,
           showClose: true,
@@ -375,7 +468,7 @@ export function useAIModelManager() {
     }
   };
 
-  const setDefault = async (modelName) => {
+  const setDefault = async (modelName: string): Promise<void> => {
     try {
       await api.aiModels.setDefaultModel(modelName);
       ElMessage({
@@ -385,9 +478,10 @@ export function useAIModelManager() {
       });
       await loadModels();
     } catch (error) {
+      const err = error as HttpError;
       log.error("设置默认模型失败:", error);
       ElMessage({
-        message: error.response?.data?.message || error.message || "设置失败",
+        message: err.response?.data?.message || err.message || "设置失败",
         type: "error",
         duration: 5000,
         showClose: true,
@@ -397,10 +491,10 @@ export function useAIModelManager() {
 
   // ==================== 连接测试 ====================
 
-  const testModel = async (modelName) => {
+  const testModel = async (modelName: string): Promise<void> => {
     testingModels.value[modelName] = true;
     try {
-      const res = await api.aiModels.testModel(modelName);
+      const res = (await api.aiModels.testModel(modelName)) as unknown as ApiResponse<TestModelData>;
       if (res.success && res.data && res.data.is_available) {
         ElMessage({
           message: `连接测试成功 (响应时间: ${res.data.response_time?.toFixed(2) || "未知"}s)`,
@@ -416,9 +510,10 @@ export function useAIModelManager() {
         });
       }
     } catch (error) {
+      const err = error as HttpError;
       log.error("测试连接失败:", error);
       ElMessage({
-        message: error.response?.data?.message || error.message || "测试失败",
+        message: err.response?.data?.message || err.message || "测试失败",
         type: "error",
         duration: 5000,
         showClose: true,
@@ -428,7 +523,7 @@ export function useAIModelManager() {
     }
   };
 
-  const handleDialogClose = () => {
+  const handleDialogClose = (): void => {
     if (submitting.value || testingCurrent.value) {
       ElMessage({
         message: "操作进行中,请稍候...",
@@ -441,7 +536,7 @@ export function useAIModelManager() {
     resetForm();
   };
 
-  const testCurrentModel = async () => {
+  const testCurrentModel = async (): Promise<void> => {
     if (!formRef.value) return;
     try {
       await formRef.value.validate();
@@ -465,7 +560,7 @@ export function useAIModelManager() {
         testingCurrent.value = false;
         return;
       }
-      const res = await api.aiModels.testModel(formData.model_name);
+      const res = (await api.aiModels.testModel(formData.model_name)) as unknown as ApiResponse<TestModelData>;
       if (res.success && res.data && res.data.is_available) {
         ElMessage({
           message: `连接测试成功 (响应时间: ${res.data.response_time?.toFixed(2) || "未知"}s)`,
@@ -481,9 +576,10 @@ export function useAIModelManager() {
         });
       }
     } catch (error) {
+      const err = error as HttpError;
       log.error("测试连接失败:", error);
       ElMessage({
-        message: error.response?.data?.message || error.message || "测试失败",
+        message: err.response?.data?.message || err.message || "测试失败",
         type: "error",
         duration: 5000,
         showClose: true,
@@ -495,11 +591,11 @@ export function useAIModelManager() {
 
   // ==================== 密钥加载 ====================
 
-  const loadSavedApiKey = async () => {
+  const loadSavedApiKey = async (): Promise<void> => {
     if (!isEdit.value || !formData.model_name) return;
     loadingApiKey.value = true;
     try {
-      const res = await api.aiModels.getModelApiKey(formData.model_name);
+      const res = (await api.aiModels.getModelApiKey(formData.model_name)) as unknown as ApiResponse<ApiKeyData>;
       if (res.success && res.data && res.data.api_key) {
         formData.api_key = res.data.api_key;
         ElMessage({
@@ -522,11 +618,11 @@ export function useAIModelManager() {
     }
   };
 
-  const loadSavedSecretKey = async () => {
+  const loadSavedSecretKey = async (): Promise<void> => {
     if (!isEdit.value || !formData.model_name) return;
     loadingSecretKey.value = true;
     try {
-      const res = await api.aiModels.getModelApiKey(formData.model_name);
+      const res = (await api.aiModels.getModelApiKey(formData.model_name)) as unknown as ApiResponse<ApiKeyData>;
       if (res.success && res.data && res.data.secret_key) {
         formData.secret_key = res.data.secret_key;
         ElMessage({

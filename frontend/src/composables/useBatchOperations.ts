@@ -5,6 +5,45 @@ import api from "@/api";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useBatchOperations");
 
+// ==================== 类型定义 ====================
+
+/** 批量操作结果 */
+interface BatchResult {
+  success_count: number;
+  failed_count: number;
+  [key: string]: unknown;
+}
+
+/** 批量操作响应（运行时由拦截器解包为该形状） */
+interface BatchResponse {
+  result: BatchResult;
+}
+
+/** batchDelete 选项 */
+interface BatchDeleteOptions {
+  force?: boolean;
+}
+
+/** batchPublish 选项 */
+interface BatchPublishOptions {
+  scheduleTime?: string | null;
+  publishOptions?: Record<string, unknown>;
+}
+
+/** validateOperation 结果 */
+interface ValidateResult {
+  valid: boolean;
+  message?: string;
+}
+
+/** 操作结果（成功/失败/取消统一形态） */
+interface OperationOutcome {
+  success: boolean;
+  cancelled?: boolean;
+  result?: BatchResult;
+  error?: string;
+}
+
 /**
  * 批量操作 Composable
  * 提供批量选择、批量删除、批量发布等功能
@@ -56,7 +95,7 @@ export function useBatchOperations(contentType = "data_collection") {
    * 选中项目
    * @param {string|number} id - 项目ID
    */
-  function selectItem(id) {
+  function selectItem(id: string | number) {
     workflowStore.selectItem(id);
   }
 
@@ -64,7 +103,7 @@ export function useBatchOperations(contentType = "data_collection") {
    * 取消选中项目
    * @param {string|number} id - 项目ID
    */
-  function deselectItem(id) {
+  function deselectItem(id: string | number) {
     workflowStore.deselectItem(id);
   }
 
@@ -72,7 +111,7 @@ export function useBatchOperations(contentType = "data_collection") {
    * 切换项目选中状态
    * @param {string|number} id - 项目ID
    */
-  function toggleItem(id) {
+  function toggleItem(id: string | number) {
     workflowStore.toggleItem(id);
   }
 
@@ -80,7 +119,7 @@ export function useBatchOperations(contentType = "data_collection") {
    * 全选
    * @param {Array} items - 项目列表
    */
-  function selectAll(items) {
+  function selectAll(items: Array<{ id: string | number } | string | number>) {
     workflowStore.selectAll(items);
     ElMessage.success(`已选中 ${items.length} 项`);
   }
@@ -97,7 +136,9 @@ export function useBatchOperations(contentType = "data_collection") {
    * @param {Object} options - 选项
    * @returns {Promise<Object>} 操作结果
    */
-  async function batchDelete(options = {}) {
+  async function batchDelete(
+    options: BatchDeleteOptions = {},
+  ): Promise<OperationOutcome> {
     if (!hasSelection.value) {
       ElMessage.warning("请先选择要删除的项目");
       return { success: false, cancelled: true };
@@ -130,11 +171,11 @@ export function useBatchOperations(contentType = "data_collection") {
       const startTime = Date.now();
 
       // 调用批量删除API
-      const response = await api.batch.delete({
-        ids: ids.map((id) => parseInt(id)),
+      const response = (await api.batch.delete({
+        ids: ids.map((id) => Number(id)),
         content_type: contentType,
         force: options.force || false,
-      });
+      } as unknown as Parameters<typeof api.batch.delete>[0])) as unknown as BatchResponse;
 
       const duration = Date.now() - startTime;
 
@@ -179,12 +220,13 @@ export function useBatchOperations(contentType = "data_collection") {
         result: response.result,
       };
     } catch (error) {
+      const err = error as Error;
       log.error("批量删除失败:", error);
-      ElMessage.error(`批量删除失败: ${error.message || "未知错误"}`);
+      ElMessage.error(`批量删除失败: ${err.message || "未知错误"}`);
 
       return {
         success: false,
-        error: error.message,
+        error: err.message,
       };
     } finally {
       executing.value = false;
@@ -198,7 +240,10 @@ export function useBatchOperations(contentType = "data_collection") {
    * @param {Object} options - 发布选项
    * @returns {Promise<Object>} 操作结果
    */
-  async function batchPublish(platforms, options = {}) {
+  async function batchPublish(
+    platforms: string[],
+    options: BatchPublishOptions = {},
+  ): Promise<OperationOutcome> {
     if (!hasSelection.value) {
       ElMessage.warning("请先选择要发布的内容");
       return { success: false, cancelled: true };
@@ -235,12 +280,12 @@ export function useBatchOperations(contentType = "data_collection") {
       const startTime = Date.now();
 
       // 调用批量发布API
-      const response = await api.batch.publish({
-        ids: ids.map((id) => parseInt(id)),
+      const response = (await api.batch.publish({
+        ids: ids.map((id) => Number(id)),
         platforms,
         schedule_time: options.scheduleTime || null,
         options: options.publishOptions || {},
-      });
+      } as unknown as Parameters<typeof api.batch.publish>[0])) as unknown as BatchResponse;
 
       const duration = Date.now() - startTime;
 
@@ -286,12 +331,13 @@ export function useBatchOperations(contentType = "data_collection") {
         result: response.result,
       };
     } catch (error) {
+      const err = error as Error;
       log.error("批量发布失败:", error);
-      ElMessage.error(`批量发布失败: ${error.message || "未知错误"}`);
+      ElMessage.error(`批量发布失败: ${err.message || "未知错误"}`);
 
       return {
         success: false,
-        error: error.message,
+        error: err.message,
       };
     } finally {
       executing.value = false;
@@ -304,7 +350,9 @@ export function useBatchOperations(contentType = "data_collection") {
    * @param {Object} updates - 更新字段
    * @returns {Promise<Object>} 操作结果
    */
-  async function batchUpdate(updates) {
+  async function batchUpdate(
+    updates: Record<string, unknown>,
+  ): Promise<OperationOutcome> {
     if (!hasSelection.value) {
       ElMessage.warning("请先选择要更新的项目");
       return { success: false, cancelled: true };
@@ -316,11 +364,11 @@ export function useBatchOperations(contentType = "data_collection") {
     executing.value = true;
 
     try {
-      const response = await api.batch.update({
-        ids: ids.map((id) => parseInt(id)),
+      const response = (await api.batch.update({
+        ids: ids.map((id) => Number(id)),
         content_type: contentType,
         updates,
-      });
+      } as unknown as Parameters<typeof api.batch.update>[0])) as unknown as BatchResponse;
 
       // 记录操作历史
       workflowStore.recordOperation({
@@ -343,12 +391,13 @@ export function useBatchOperations(contentType = "data_collection") {
         result: response.result,
       };
     } catch (error) {
+      const err = error as Error;
       log.error("批量更新失败:", error);
-      ElMessage.error(`批量更新失败: ${error.message || "未知错误"}`);
+      ElMessage.error(`批量更新失败: ${err.message || "未知错误"}`);
 
       return {
         success: false,
-        error: error.message,
+        error: err.message,
       };
     } finally {
       executing.value = false;
@@ -360,7 +409,9 @@ export function useBatchOperations(contentType = "data_collection") {
    * @param {string} operation - 操作类型
    * @returns {Promise<Object>} 验证结果
    */
-  async function validateOperation(operation) {
+  async function validateOperation(
+    operation: string,
+  ): Promise<ValidateResult> {
     if (!hasSelection.value) {
       return {
         valid: false,
@@ -369,18 +420,19 @@ export function useBatchOperations(contentType = "data_collection") {
     }
 
     try {
-      const response = await api.batch.validate({
-        ids: selectedList.value.map((id) => parseInt(id)),
+      const response = (await api.batch.validate({
+        ids: selectedList.value.map((id) => Number(id)),
         content_type: contentType,
         operation,
-      });
+      } as unknown as Parameters<typeof api.batch.validate>[0])) as unknown as ValidateResult;
 
       return response;
     } catch (error) {
+      const err = error as Error;
       log.error("验证批量操作失败:", error);
       return {
         valid: false,
-        message: error.message,
+        message: err.message,
       };
     }
   }

@@ -36,7 +36,7 @@ export const ErrorSeverity = {
  * 数据采集错误配置
  * 每个错误类型包含：标题、消息、建议操作、严重程度
  */
-const DATA_COLLECTION_ERRORS = {
+const DATA_COLLECTION_ERRORS: Record<string, ErrorConfig> = {
   // 网络相关错误
   NETWORK_TIMEOUT: {
     category: ErrorCategory.NETWORK,
@@ -260,10 +260,80 @@ const DATA_COLLECTION_ERRORS = {
  */
 /** 单条错误日志记录 */
 interface ErrorLogEntry {
-  error: unknown;
-  errorInfo: Record<string, unknown>;
-  context: string;
   timestamp: string;
+  context: string;
+  errorCode: string;
+  category: string;
+  severity: string;
+  message: string;
+  originalError: {
+    message?: string;
+    stack?: string;
+    code?: string;
+    response: { status: number; data: unknown } | null;
+  };
+  userAgent: string;
+  url: string;
+}
+
+/** 错误配置（DATA_COLLECTION_ERRORS 单项） */
+interface ErrorConfig {
+  category: string;
+  severity: string;
+  title: string;
+  message: string;
+  actions: string[];
+  retryable: boolean;
+  autoRetry?: boolean;
+  redirectTo?: string;
+  retryDelay?: number;
+}
+
+/** 带错误代码的错误信息（getErrorConfig 返回） */
+interface ErrorInfo extends ErrorConfig {
+  code: string;
+}
+
+/** 原始错误（axios 错误形状） */
+interface RawError {
+  message?: string;
+  code?: string;
+  errorCode?: string;
+  stack?: string;
+  response?: { status: number; data?: { code?: string } };
+}
+
+/** classifyError 上下文 */
+interface ClassifyContext {
+  context?: string;
+}
+
+/** handleError 选项 */
+interface HandleErrorOptions {
+  context?: string;
+  showNotification?: boolean;
+  onRetry?: (() => void) | null;
+  silent?: boolean;
+}
+
+/** showErrorNotification 选项 */
+interface ShowErrorOptions {
+  context?: string;
+  onRetry?: (() => void) | null;
+}
+
+/** getErrorLog 过滤条件 */
+interface ErrorLogFilters {
+  category?: string;
+  severity?: string;
+  startTime?: string;
+  endTime?: string;
+}
+
+/** showDataCollectionSuccess 选项 */
+interface ShowSuccessOptions {
+  duration?: number;
+  showClose?: boolean;
 }
 
 /** DataCollectionErrorHandler 构造选项 */
@@ -296,7 +366,7 @@ export class DataCollectionErrorHandler {
    * @param {Object} context - 错误上下文
    * @returns {Object} 分类后的错误信息
    */
-  classifyError(error, context = {}) {
+  classifyError(error: RawError, context: ClassifyContext = {}): ErrorInfo {
     // 检查是否是网络错误
     if (this.isNetworkError(error)) {
       if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
@@ -347,10 +417,10 @@ export class DataCollectionErrorHandler {
     }
 
     // 检查业务错误代码
-    if (error.code || error.errorCode) {
-      const code = error.code || error.errorCode;
-      if (DATA_COLLECTION_ERRORS[code]) {
-        return this.getErrorConfig(code);
+    const bizCode = error.code || error.errorCode;
+    if (bizCode) {
+      if (DATA_COLLECTION_ERRORS[bizCode]) {
+        return this.getErrorConfig(bizCode);
       }
     }
 
@@ -375,10 +445,10 @@ export class DataCollectionErrorHandler {
    * @param {string} errorCode - 错误代码
    * @returns {Object} 错误配置对象
    */
-  getErrorConfig(errorCode) {
+  getErrorConfig(errorCode: string): ErrorInfo {
     const config = DATA_COLLECTION_ERRORS[errorCode];
     if (!config) {
-      return DATA_COLLECTION_ERRORS.SYSTEM_ERROR;
+      return { code: "SYSTEM_ERROR", ...DATA_COLLECTION_ERRORS.SYSTEM_ERROR };
     }
     return {
       code: errorCode,
@@ -391,13 +461,13 @@ export class DataCollectionErrorHandler {
    * @param {Error} error - 错误对象
    * @returns {boolean}
    */
-  isNetworkError(error) {
-    return (
+  isNetworkError(error: RawError): boolean {
+    return Boolean(
       !error.response &&
-      (error.code === "ERR_NETWORK" ||
-        error.code === "ECONNABORTED" ||
-        error.message?.includes("Network Error") ||
-        error.message?.includes("network"))
+        (error.code === "ERR_NETWORK" ||
+          error.code === "ECONNABORTED" ||
+          error.message?.includes("Network Error") ||
+          error.message?.includes("network")),
     );
   }
 
@@ -406,7 +476,7 @@ export class DataCollectionErrorHandler {
    * @param {Error} error - 原始错误
    * @param {Object} options - 处理选项
    */
-  handleError(error, options = {}) {
+  handleError(error: RawError, options: HandleErrorOptions = {}): ErrorInfo {
     const {
       context = "数据采集",
       showNotification = true,
@@ -441,7 +511,7 @@ export class DataCollectionErrorHandler {
    * @param {Object} errorInfo - 错误信息
    * @param {Object} options - 显示选项
    */
-  showErrorNotification(errorInfo, options = {}) {
+  showErrorNotification(errorInfo: ErrorInfo, options: ShowErrorOptions = {}) {
     const { context = "", onRetry = null } = options;
 
     // 构建操作建议HTML
@@ -463,7 +533,7 @@ export class DataCollectionErrorHandler {
 
     // 显示通知
     ElNotification({
-      title: errorInfo.title,
+      title: errorInfo.title as string,
       dangerouslyUseHTMLString: true,
       message: `
         <div style="margin-bottom: 10px;">${fullMessage}</div>
@@ -515,14 +585,15 @@ export class DataCollectionErrorHandler {
 
     // 设置重试回调
     if (errorInfo.retryable && onRetry) {
-      window.__dataCollectionRetry = () => {
-        if (errorInfo.retryDelay) {
-          ElMessage.info(`将在 ${errorInfo.retryDelay / 1000} 秒后重试...`);
-          setTimeout(() => onRetry(), errorInfo.retryDelay);
-        } else {
-          onRetry();
-        }
-      };
+      (window as Window & { __dataCollectionRetry?: () => void }).__dataCollectionRetry =
+        () => {
+          if (errorInfo.retryDelay) {
+            ElMessage.info(`将在 ${errorInfo.retryDelay / 1000} 秒后重试...`);
+            setTimeout(() => onRetry(), errorInfo.retryDelay);
+          } else {
+            onRetry();
+          }
+        };
     }
   }
 
@@ -531,8 +602,8 @@ export class DataCollectionErrorHandler {
    * @param {string} severity - 严重程度
    * @returns {string} Element Plus通知类型
    */
-  getNotificationType(severity) {
-    const typeMap = {
+  getNotificationType(severity: string): "warning" | "error" {
+    const typeMap: Record<string, "warning" | "error"> = {
       [ErrorSeverity.LOW]: "warning",
       [ErrorSeverity.MEDIUM]: "warning",
       [ErrorSeverity.HIGH]: "error",
@@ -546,8 +617,8 @@ export class DataCollectionErrorHandler {
    * @param {string} severity - 严重程度
    * @returns {number} 显示时长（毫秒）
    */
-  getNotificationDuration(severity) {
-    const durationMap = {
+  getNotificationDuration(severity: string): number {
+    const durationMap: Record<string, number> = {
       [ErrorSeverity.LOW]: 5000,
       [ErrorSeverity.MEDIUM]: 8000,
       [ErrorSeverity.HIGH]: 10000,
@@ -562,8 +633,12 @@ export class DataCollectionErrorHandler {
    * @param {Object} errorInfo - 分类后的错误信息
    * @param {string} context - 错误上下文
    */
-  logError(originalError, errorInfo, context) {
-    const logEntry = {
+  logError(
+    originalError: RawError,
+    errorInfo: ErrorInfo,
+    context: string,
+  ) {
+    const logEntry: ErrorLogEntry = {
       timestamp: new Date().toISOString(),
       context,
       errorCode: errorInfo.code,
@@ -604,7 +679,7 @@ export class DataCollectionErrorHandler {
 
     // 使用全局错误日志系统记录错误
     // 将严重程度映射到日志级别
-    const levelMap = {
+    const levelMap: Record<string, (typeof LogLevel)[keyof typeof LogLevel]> = {
       low: LogLevel.INFO,
       medium: LogLevel.WARN,
       high: LogLevel.ERROR,
@@ -625,8 +700,11 @@ export class DataCollectionErrorHandler {
     });
 
     // 发送到错误追踪系统（如果存在）
-    if (window.errorTracker) {
-      window.errorTracker.trackError(originalError, {
+    const w = window as Window & {
+      errorTracker?: { trackError: (err: unknown, meta: unknown) => void };
+    };
+    if (w.errorTracker) {
+      w.errorTracker.trackError(originalError, {
         module: "data_collection",
         context,
         errorCode: errorInfo.code,
@@ -651,7 +729,7 @@ export class DataCollectionErrorHandler {
    * @param {Object} filters - 过滤条件
    * @returns {Array} 错误日志数组
    */
-  getErrorLog(filters = {}) {
+  getErrorLog(filters: ErrorLogFilters = {}): ErrorLogEntry[] {
     let logs = [...this.errorLog];
 
     if (filters.category) {
@@ -664,13 +742,13 @@ export class DataCollectionErrorHandler {
 
     if (filters.startTime) {
       logs = logs.filter(
-        (log) => new Date(log.timestamp) >= new Date(filters.startTime),
+        (log) => new Date(log.timestamp) >= new Date(filters.startTime!),
       );
     }
 
     if (filters.endTime) {
       logs = logs.filter(
-        (log) => new Date(log.timestamp) <= new Date(filters.endTime),
+        (log) => new Date(log.timestamp) <= new Date(filters.endTime!),
       );
     }
 
@@ -689,7 +767,12 @@ export class DataCollectionErrorHandler {
    * @returns {Object} 错误统计信息
    */
   getErrorStats() {
-    const stats = {
+    const stats: {
+      total: number;
+      byCategory: Record<string, number>;
+      bySeverity: Record<string, number>;
+      recent: ErrorLogEntry[];
+    } = {
       total: this.errorLog.length,
       byCategory: {},
       bySeverity: {},
@@ -722,7 +805,10 @@ export const dataCollectionErrorHandler = new DataCollectionErrorHandler({
  * @param {Error} error - 错误对象
  * @param {Object} options - 选项
  */
-export function handleDataCollectionError(error, options = {}) {
+export function handleDataCollectionError(
+  error: RawError,
+  options: HandleErrorOptions = {},
+): ErrorInfo {
   return dataCollectionErrorHandler.handleError(error, options);
 }
 
@@ -731,7 +817,10 @@ export function handleDataCollectionError(error, options = {}) {
  * @param {string} message - 成功消息
  * @param {Object} options - 选项
  */
-export function showDataCollectionSuccess(message, options = {}) {
+export function showDataCollectionSuccess(
+  message: string,
+  options: ShowSuccessOptions = {},
+) {
   const { duration = 3000, showClose = true } = options;
 
   ElMessage({
@@ -747,7 +836,7 @@ export function showDataCollectionSuccess(message, options = {}) {
  * @param {string} message - 警告消息
  * @param {Array} actions - 建议操作
  */
-export function showDataCollectionWarning(message, actions = []) {
+export function showDataCollectionWarning(message: string, actions: string[] = []) {
   if (actions.length > 0) {
     const actionsHtml = actions
       .map((action, index) => `${index + 1}. ${action}`)

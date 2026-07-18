@@ -3,11 +3,32 @@
  * 针对 "Service undefined not found" 错误的强化版本
  */
 
+// ==================== 类型定义 ====================
+
+/** 包含 message/stack 的错误形状 */
+interface ErrorLike {
+  message?: string;
+  stack?: string;
+  toString?: () => string;
+}
+
+/** 扩展 window 以缓存抑制器调试接口 */
+declare global {
+  interface Window {
+    serviceErrorSuppressor?: {
+      getSuppressedCount: () => number;
+      getSuppressedErrors: () => string[];
+      isServiceError: (error: unknown) => boolean;
+      reset: () => void;
+    };
+  }
+}
+
 (function () {
   "use strict";
 
   // 专门针对服务错误的模式
-  const SERVICE_ERROR_PATTERNS = [
+  const SERVICE_ERROR_PATTERNS: RegExp[] = [
     /Service "undefined" not found/,
     /Service \"undefined\" not found/,
     /Service 'undefined' not found/,
@@ -35,10 +56,10 @@
   ];
 
   let suppressedCount = 0;
-  const suppressedErrors = new Set();
+  const suppressedErrors = new Set<string>();
 
   // 检查是否为服务错误
-  function isServiceError(error) {
+  function isServiceError(error: unknown): boolean {
     if (!error) return false;
 
     let errorMessage = "";
@@ -47,8 +68,9 @@
     if (typeof error === "string") {
       errorMessage = error;
     } else if (error && typeof error === "object") {
-      errorMessage = error.message || error.toString();
-      stackTrace = error.stack || "";
+      const err = error as ErrorLike;
+      errorMessage = err.message || (err.toString ? err.toString() : "");
+      stackTrace = err.stack || "";
     } else {
       errorMessage = String(error);
     }
@@ -65,9 +87,9 @@
   }
 
   // 安全日志
-  function safeLog(message, ...args) {
+  function safeLog(message: string, ...args: unknown[]): void {
     try {
-      if (window.console && window.console.debug) {
+      if (window.console && typeof window.console.debug === "function") {
         console.debug("[ServiceErrorSuppressor]", message, ...args);
       }
     } catch (e) {
@@ -76,16 +98,16 @@
   }
 
   // 生成错误键用于去重
-  function getErrorKey(error) {
+  function getErrorKey(error: unknown): string {
     const message =
       typeof error === "string"
         ? error
-        : (error && error.message) || String(error);
-    return message.substring(0, 50); // 取前50个字符作为键
+        : (error && (error as ErrorLike).message) || String(error);
+    return String(message).substring(0, 50); // 取前50个字符作为键
   }
 
   // 处理错误的通用函数
-  function handleError(error, source = "unknown") {
+  function handleError(error: unknown, source = "unknown"): boolean {
     if (isServiceError(error)) {
       const errorKey = getErrorKey(error);
 
@@ -110,7 +132,7 @@
     const originalError = console.error;
     const originalWarn = console.warn;
 
-    console.error = function (...args) {
+    console.error = function (...args: unknown[]) {
       let message = "";
       try {
         message = args
@@ -136,7 +158,7 @@
       originalError.apply(console, args);
     };
 
-    console.warn = function (...args) {
+    console.warn = function (...args: unknown[]) {
       let message = "";
       try {
         message = args
@@ -167,7 +189,8 @@
   window.addEventListener(
     "error",
     function (event) {
-      const error = event.error || event.message;
+      const errEvt = event as ErrorEvent;
+      const error = errEvt.error || errEvt.message;
       if (handleError(error, "window.error")) {
         event.preventDefault();
         event.stopPropagation();
@@ -182,7 +205,8 @@
   window.addEventListener(
     "unhandledrejection",
     function (event) {
-      if (handleError(event.reason, "unhandledrejection")) {
+      const rejEvt = event as PromiseRejectionEvent;
+      if (handleError(rejEvt.reason, "unhandledrejection")) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -195,8 +219,13 @@
   // 4. 重写Promise.prototype.catch
   if (window.Promise && Promise.prototype.catch) {
     const originalCatch = Promise.prototype.catch;
-    Promise.prototype.catch = function (onRejected) {
-      return originalCatch.call(this, function (reason) {
+    Promise.prototype.catch = function (
+      this: Promise<unknown>,
+      onRejected?:
+        | ((reason: unknown) => unknown | PromiseLike<unknown>)
+        | null,
+    ) {
+      return originalCatch.call(this, function (reason: unknown) {
         if (handleError(reason, "promise.catch")) {
           return Promise.resolve(); // 返回resolved promise
         }
@@ -212,43 +241,58 @@
   // 5. 重写Promise构造函数
   if (window.Promise) {
     const OriginalPromise = window.Promise;
-    window.Promise = function (executor) {
+    const NewPromise = function (executor: (
+      resolve: (value?: unknown) => void,
+      reject: (reason?: unknown) => void,
+    ) => void) {
       return new OriginalPromise(function (resolve, reject) {
         try {
-          executor(resolve, function (reason) {
+          executor(resolve, function (reason: unknown) {
             if (handleError(reason, "promise.constructor")) {
-              resolve(); // 转换为resolved
+              (resolve as (value?: unknown) => void)(); // 转换为resolved
             } else {
               reject(reason);
             }
           });
         } catch (error) {
           if (handleError(error, "promise.executor")) {
-            resolve(); // 转换为resolved
+            (resolve as (value?: unknown) => void)(); // 转换为resolved
           } else {
             reject(error);
           }
         }
       });
-    };
+    } as unknown as PromiseConstructor;
 
     // 复制静态方法
-    Object.setPrototypeOf(window.Promise, OriginalPromise);
+    Object.setPrototypeOf(NewPromise, OriginalPromise);
     Object.getOwnPropertyNames(OriginalPromise).forEach((name) => {
       if (name !== "length" && name !== "name" && name !== "prototype") {
-        window.Promise[name] = OriginalPromise[name];
+        (NewPromise as unknown as Record<string, unknown>)[name] = (
+          OriginalPromise as unknown as Record<string, unknown>
+        )[name];
       }
     });
-    window.Promise.prototype = OriginalPromise.prototype;
+    window.Promise = NewPromise;
   }
 
   // 6. 拦截setTimeout和setInterval中的错误
   if (window.setTimeout) {
     const originalSetTimeout = window.setTimeout;
-    window.setTimeout = function (callback, delay, ...args) {
-      const wrappedCallback = function () {
+    window.setTimeout = function (
+      this: unknown,
+      handler: TimerHandler,
+      timeout?: number,
+      ...args: unknown[]
+    ): ReturnType<typeof setTimeout> {
+      const wrappedHandler: TimerHandler = function (this: unknown) {
         try {
-          return callback.apply(this, arguments);
+          if (typeof handler === "function") {
+            return (handler as (...a: unknown[]) => void).apply(
+              this,
+              arguments as unknown as unknown[],
+            );
+          }
         } catch (error) {
           if (handleError(error, "setTimeout")) {
             return; // 抑制错误
@@ -256,16 +300,32 @@
           throw error;
         }
       };
-      return originalSetTimeout.call(this, wrappedCallback, delay, ...args);
-    };
+      return (
+        originalSetTimeout as unknown as (
+          handler: TimerHandler,
+          timeout?: number,
+          ...args: unknown[]
+        ) => ReturnType<typeof setTimeout>
+      ).call(this, wrappedHandler, timeout, ...args);
+    } as unknown as typeof window.setTimeout;
   }
 
   if (window.setInterval) {
     const originalSetInterval = window.setInterval;
-    window.setInterval = function (callback, delay, ...args) {
-      const wrappedCallback = function () {
+    window.setInterval = function (
+      this: unknown,
+      handler: TimerHandler,
+      timeout?: number,
+      ...args: unknown[]
+    ): ReturnType<typeof setInterval> {
+      const wrappedHandler: TimerHandler = function (this: unknown) {
         try {
-          return callback.apply(this, arguments);
+          if (typeof handler === "function") {
+            return (handler as (...a: unknown[]) => void).apply(
+              this,
+              arguments as unknown as unknown[],
+            );
+          }
         } catch (error) {
           if (handleError(error, "setInterval")) {
             return; // 抑制错误
@@ -273,20 +333,27 @@
           throw error;
         }
       };
-      return originalSetInterval.call(this, wrappedCallback, delay, ...args);
-    };
+      return (
+        originalSetInterval as unknown as (
+          handler: TimerHandler,
+          timeout?: number,
+          ...args: unknown[]
+        ) => ReturnType<typeof setInterval>
+      ).call(this, wrappedHandler, timeout, ...args);
+    } as unknown as typeof window.setInterval;
   }
 
   // 7. 拦截事件监听器中的错误
   if (window.EventTarget && EventTarget.prototype.addEventListener) {
     const originalAddEventListener = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (
-      type,
-      listener,
-      options,
+      this: EventTarget,
+      type: string,
+      listener: EventListenerOrEventListenerObject | null,
+      options?: boolean | AddEventListenerOptions,
     ) {
       if (typeof listener === "function") {
-        const wrappedListener = function (event) {
+        const wrappedListener = function (this: EventTarget, event: Event) {
           try {
             return listener.call(this, event);
           } catch (error) {
@@ -309,7 +376,7 @@
 
   // 8. 特殊处理：直接拦截可能的扩展脚本执行
   const originalEval = window.eval;
-  window.eval = function (code) {
+  window.eval = function (this: unknown, code: string): unknown {
     try {
       return originalEval.call(this, code);
     } catch (error) {
@@ -325,14 +392,16 @@
     const observer = new MutationObserver(function (mutations) {
       mutations.forEach(function (mutation) {
         mutation.addedNodes.forEach(function (node) {
-          if (node.nodeType === 1 && node.tagName === "SCRIPT") {
-            const src = node.src || "";
+          const el = node as HTMLScriptElement;
+          if (el.nodeType === 1 && el.tagName === "SCRIPT") {
+            const src = el.src || "";
             if (src.includes("content_scripts") || src.includes("extension")) {
               safeLog("检测到扩展脚本，已标记监控:", src);
 
               // 为脚本添加错误处理
-              node.addEventListener("error", function (event) {
-                handleError(event.error || event.message, "script.error");
+              el.addEventListener("error", function (event) {
+                const errEvt = event as ErrorEvent;
+                handleError(errEvt.error || errEvt.message, "script.error");
                 event.preventDefault();
               });
             }

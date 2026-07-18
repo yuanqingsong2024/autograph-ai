@@ -2,30 +2,80 @@ import { defineStore } from "pinia";
 import { ref, computed, nextTick } from "vue";
 import Cookies from "js-cookie";
 import { ElMessage } from "element-plus";
-import axios from "axios";
+import axios, { type AxiosError } from "axios";
 import { apiConfig } from "@/config/api";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("user");
+
+// ==================== 类型定义 ====================
+
+/** 用户角色 */
+type UserRole = "admin" | "user" | string;
+
+/** 用户信息 */
+interface UserInfo {
+  id: string | number | null;
+  username: string;
+  email: string;
+  avatar: string;
+  role: UserRole;
+  permissions: string[];
+  [key: string]: unknown;
+}
+
+/** 登录凭据 */
+interface LoginCredentials {
+  username: string;
+  password: string;
+  rememberMe?: boolean;
+  [key: string]: unknown;
+}
+
+/** 修改密码数据 */
+interface PasswordData {
+  currentPassword: string;
+  newPassword: string;
+  [key: string]: unknown;
+}
+
+/** 操作结果 */
+interface OperationResult<T = unknown> {
+  success: boolean;
+  message?: string;
+  error?: string;
+  data?: T;
+  [key: string]: unknown;
+}
+
+/** 带 HTTP 响应的错误（axios 错误形状） */
+interface HttpError {
+  response?: {
+    data?: { detail?: string; message?: string; success?: boolean };
+    status?: number;
+  };
+  request?: unknown;
+  message: string;
+}
 
 export const useUserStore = defineStore("user", () => {
   // 状态
   const token = ref(Cookies.get("token") || "");
 
   // 尝试从localStorage恢复用户信息（需要先有token才能确定用户ID）
-  let savedUserInfo = {};
+  let savedUserInfo: Partial<UserInfo> = {};
   if (token.value) {
     try {
       // 先尝试解析token获取用户ID（简单解析，不验证签名）
       const tokenParts = token.value.split(".");
       if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1]));
+        const payload = JSON.parse(atob(tokenParts[1])) as { sub?: string };
         const userId = payload.sub;
 
         if (userId) {
           const userKey = `userInfo_${userId}`;
           const saved = localStorage.getItem(userKey);
           if (saved) {
-            savedUserInfo = JSON.parse(saved);
+            savedUserInfo = JSON.parse(saved) as Partial<UserInfo>;
           }
         }
       }
@@ -34,7 +84,7 @@ export const useUserStore = defineStore("user", () => {
     }
   }
 
-  const userInfo = ref({
+  const userInfo = ref<UserInfo>({
     id: savedUserInfo.id || null,
     username: savedUserInfo.username || "",
     email: savedUserInfo.email || "",
@@ -47,7 +97,7 @@ export const useUserStore = defineStore("user", () => {
   const lastActiveTime = ref(Date.now());
 
   // 初始化时如果有token，尝试恢复用户状态
-  const initializeUser = async () => {
+  const initializeUser = async (): Promise<OperationResult> => {
     if (token.value) {
       const result = await checkUserStatus();
       return result;
@@ -57,7 +107,7 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 同步检查用户状态（不调用API，仅基于本地数据）
-  const checkUserStatusSync = () => {
+  const checkUserStatusSync = (): boolean => {
     // 修复：如果有token，认为已登录（不强制要求userInfo.id）
     // 因为登录成功后token会立即设置，但userInfo可能有延迟
     const hasValidToken = !!token.value;
@@ -69,12 +119,12 @@ export const useUserStore = defineStore("user", () => {
   // 计算属性
   const isLoggedIn = computed(() => !!token.value);
   const isAdmin = computed(() => userInfo.value.role === "admin");
-  const hasPermission = computed(() => (permission) => {
+  const hasPermission = computed(() => (permission: string): boolean => {
     return userInfo.value.permissions.includes(permission);
   });
 
   // 方法
-  const setToken = (newToken) => {
+  const setToken = (newToken: string): void => {
     token.value = newToken;
     if (newToken) {
       Cookies.set("token", newToken, { expires: 7 }); // 7天过期
@@ -83,7 +133,7 @@ export const useUserStore = defineStore("user", () => {
     }
   };
 
-  const setUserInfo = (info) => {
+  const setUserInfo = (info: Partial<UserInfo>): void => {
     userInfo.value = { ...userInfo.value, ...info };
 
     // 同时保存到localStorage作为备份，使用用户ID作为键的一部分
@@ -97,9 +147,9 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 清除其他用户的localStorage数据
-  const clearOtherUsersData = (currentUserId) => {
+  const clearOtherUsersData = (currentUserId: string | number): void => {
     try {
-      const keysToRemove = [];
+      const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (
@@ -127,13 +177,16 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 获取用户专属的localStorage键
-  const getUserStorageKey = (key, userId = null) => {
+  const getUserStorageKey = (
+    key: string,
+    userId: string | number | null = null,
+  ): string => {
     const id = userId || userInfo.value?.id;
     return id ? `${key}_${id}` : key;
   };
 
   // 保存用户专属数据到localStorage
-  const saveUserData = (key, data) => {
+  const saveUserData = (key: string, data: unknown): boolean => {
     if (!userInfo.value?.id) return false;
 
     try {
@@ -147,7 +200,7 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 获取用户专属数据
-  const getUserData = (key) => {
+  const getUserData = (key: string): unknown => {
     if (!userInfo.value?.id) return null;
 
     try {
@@ -161,7 +214,7 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 清除用户专属数据
-  const clearUserData = (key = null) => {
+  const clearUserData = (key: string | null = null): void => {
     if (!userInfo.value?.id) return;
 
     try {
@@ -172,7 +225,7 @@ export const useUserStore = defineStore("user", () => {
       } else {
         // 清除当前用户的所有数据
         const userId = userInfo.value.id;
-        const keysToRemove = [];
+        const keysToRemove: string[] = [];
 
         for (let i = 0; i < localStorage.length; i++) {
           const storageKey = localStorage.key(i);
@@ -190,17 +243,17 @@ export const useUserStore = defineStore("user", () => {
     }
   };
 
-  const setLoginTime = (time) => {
+  const setLoginTime = (time: string): void => {
     loginTime.value = time;
     Cookies.set("loginTime", time, { expires: 7 });
   };
 
-  const updateLastActiveTime = () => {
+  const updateLastActiveTime = (): void => {
     lastActiveTime.value = Date.now();
   };
 
   // 登录
-  const login = async (credentials) => {
+  const login = async (credentials: LoginCredentials): Promise<OperationResult> => {
     try {
       // 调用后端登录API
       const response = await axios.post(apiConfig.auth.login, {
@@ -209,7 +262,10 @@ export const useUserStore = defineStore("user", () => {
         remember_me: credentials.rememberMe || false,
       });
 
-      const { access_token, user } = response.data;
+      const { access_token, user } = response.data as {
+        access_token: string;
+        user?: UserInfo;
+      };
 
       // 先保存token，再保存用户信息
       setToken(access_token);
@@ -227,6 +283,7 @@ export const useUserStore = defineStore("user", () => {
       return { success: true, data: response.data };
     } catch (error) {
       log.error("登录失败:", error);
+      const err = error as HttpError;
 
       // 登录失败时清除可能的部分状态
       setToken("");
@@ -241,20 +298,20 @@ export const useUserStore = defineStore("user", () => {
 
       // 处理不同类型的错误
       let errorMessage = "登录失败，请重试";
-      if (error.response) {
+      if (err.response) {
         // 优先使用服务器返回的具体错误信息
-        if (error.response.data?.detail) {
-          errorMessage = error.response.data.detail;
-        } else if (error.response.data?.message) {
-          errorMessage = error.response.data.message;
-        } else if (error.response.status === 401) {
+        if (err.response.data?.detail) {
+          errorMessage = err.response.data.detail;
+        } else if (err.response.data?.message) {
+          errorMessage = err.response.data.message;
+        } else if (err.response.status === 401) {
           errorMessage = "用户名或密码错误";
         }
-      } else if (error.request) {
+      } else if (err.request) {
         // 网络错误
         errorMessage = "网络连接失败，请检查网络设置";
-      } else if (error.message) {
-        errorMessage = error.message;
+      } else if (err.message) {
+        errorMessage = err.message;
       }
 
       // 抛出错误让调用方处理
@@ -263,7 +320,7 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 登出
-  const logout = async () => {
+  const logout = async (): Promise<OperationResult> => {
     try {
       // 这里可以调用登出API
       // await api.logout()
@@ -289,6 +346,7 @@ export const useUserStore = defineStore("user", () => {
       ElMessage.success("已退出登录");
       return { success: true };
     } catch (error) {
+      const err = error as HttpError;
       log.error("登出失败:", error);
       // 即使API调用失败，也要清除本地数据
       if (userInfo.value?.id) {
@@ -303,12 +361,12 @@ export const useUserStore = defineStore("user", () => {
         role: "user",
         permissions: [],
       });
-      return { success: false, error: error.message };
+      return { success: false, error: err.message };
     }
   };
 
   // 检查用户状态
-  const checkUserStatus = async () => {
+  const checkUserStatus = async (): Promise<OperationResult> => {
     if (!token.value) {
       return { success: false, message: "未登录" };
     }
@@ -321,31 +379,36 @@ export const useUserStore = defineStore("user", () => {
         },
       });
 
+      const data = response.data as { user?: UserInfo };
+
       // Token有效，更新用户信息和最后活跃时间
-      if (response.data.user) {
-        setUserInfo(response.data.user);
+      if (data.user) {
+        setUserInfo(data.user);
       }
       updateLastActiveTime();
       return { success: true, message: "用户状态正常" };
     } catch (error) {
+      const err = error as HttpError;
       log.error("检查用户状态失败:", error);
 
       // 如果token无效或过期，清除登录状态
       if (
-        error.response &&
-        (error.response.status === 401 || error.response.status === 403)
+        err.response &&
+        (err.response.status === 401 || err.response.status === 403)
       ) {
         await logout();
         return { success: false, message: "Token已过期或无效" };
       }
 
       // 其他错误，暂时保持登录状态
-      return { success: false, error: error.message };
+      return { success: false, error: err.message };
     }
   };
 
   // 更新用户信息
-  const updateUserInfo = async (newInfo) => {
+  const updateUserInfo = async (
+    newInfo: Partial<UserInfo>,
+  ): Promise<OperationResult> => {
     try {
       // 这里应该调用更新用户信息的API
       // const response = await api.updateUserInfo(newInfo)
@@ -355,14 +418,17 @@ export const useUserStore = defineStore("user", () => {
       ElMessage.success("用户信息更新成功");
       return { success: true, data: userInfo.value };
     } catch (error) {
+      const err = error as HttpError;
       log.error("更新用户信息失败:", error);
       ElMessage.error("更新用户信息失败");
-      return { success: false, error: error.message };
+      return { success: false, error: err.message };
     }
   };
 
   // 修改密码
-  const changePassword = async (passwordData) => {
+  const changePassword = async (
+    passwordData: PasswordData,
+  ): Promise<OperationResult> => {
     try {
       // 调用修改密码的API
       const response = await axios.post(
@@ -378,23 +444,25 @@ export const useUserStore = defineStore("user", () => {
         },
       );
 
-      if (response.data && response.data.success) {
+      const data = response.data as { success?: boolean; message?: string };
+      if (data && data.success) {
         ElMessage.success("密码修改成功");
         return { success: true };
       } else {
-        throw new Error(response.data?.message || "修改密码失败");
+        throw new Error(data?.message || "修改密码失败");
       }
     } catch (error) {
+      const err = error as HttpError;
       log.error("修改密码失败:", error);
       const errorMsg =
-        error.response?.data?.detail || error.message || "修改密码失败";
+        err.response?.data?.detail || err.message || "修改密码失败";
       ElMessage.error(errorMsg);
       return { success: false, error: errorMsg };
     }
   };
 
   // 重置用户状态
-  const resetUser = () => {
+  const resetUser = (): void => {
     setToken("");
     setUserInfo({
       id: null,
@@ -409,7 +477,7 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 获取用户统计信息
-  const getUserStats = async () => {
+  const getUserStats = async (): Promise<OperationResult> => {
     try {
       // 这里应该调用获取用户统计的API
       // const response = await api.getUserStats()
@@ -426,8 +494,9 @@ export const useUserStore = defineStore("user", () => {
 
       return { success: true, data: mockStats };
     } catch (error) {
+      const err = error as HttpError;
       log.error("获取用户统计失败:", error);
-      return { success: false, error: error.message };
+      return { success: false, error: err.message };
     }
   };
 
