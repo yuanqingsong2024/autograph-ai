@@ -99,7 +99,11 @@ export const GridConfig = {
 
 // 网格系统类
 export class GridSystem {
-  constructor(config = GridConfig) {
+  // 字段声明
+  private config: typeof GridConfig;
+  private currentBreakpoint: string;
+
+  constructor(config: typeof GridConfig = GridConfig) {
     this.config = config;
     this.currentBreakpoint = this.getCurrentBreakpoint();
     this.init();
@@ -112,7 +116,7 @@ export class GridSystem {
   }
 
   // 获取当前断点
-  getCurrentBreakpoint() {
+  getCurrentBreakpoint(): string {
     const width = window.innerWidth;
 
     if (width < parseInt(this.config.breakpoints.sm)) return "xs";
@@ -151,7 +155,7 @@ export class GridSystem {
   }
 
   // 生成容器CSS
-  generateContainerCSS() {
+  generateContainerCSS(): string {
     let css = `
       .grid-container {
         width: 100%;
@@ -164,10 +168,10 @@ export class GridSystem {
       ([breakpoint, maxWidth]) => {
         if (breakpoint !== "xs") {
           css += `
-          @media (min-width: ${this.config.breakpoints[breakpoint]}) {
+          @media (min-width: ${this.config.breakpoints[breakpoint as keyof typeof this.config.breakpoints]}) {
             .grid-container {
               max-width: ${maxWidth};
-              padding: 0 ${this.config.container.padding[breakpoint]};
+              padding: 0 ${this.config.container.padding[breakpoint as keyof typeof this.config.container.padding]};
             }
           }
         `;
@@ -179,7 +183,7 @@ export class GridSystem {
   }
 
   // 生成基础网格CSS
-  generateGridCSS() {
+  generateGridCSS(): string {
     let css = `
       .grid {
         display: grid;
@@ -229,7 +233,7 @@ export class GridSystem {
   }
 
   // 生成响应式CSS
-  generateResponsiveCSS() {
+  generateResponsiveCSS(): string {
     let css = "";
 
     // 平台网格响应式
@@ -238,16 +242,17 @@ export class GridSystem {
         const mediaQuery =
           breakpoint === "xs"
             ? ""
-            : `@media (min-width: ${this.config.breakpoints[breakpoint]})`;
+            : `@media (min-width: ${this.config.breakpoints[breakpoint as keyof typeof this.config.breakpoints]})`;
 
         if (mediaQuery) {
           css += `${mediaQuery} {`;
         }
 
         if (config.columns === "auto-fill") {
+          const minWidth = (config as { minWidth: string }).minWidth;
           css += `
           .platform-grid {
-            grid-template-columns: repeat(auto-fill, minmax(${config.minWidth}, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(${minWidth}, 1fr));
             gap: ${config.gap};
           }
         `;
@@ -272,7 +277,7 @@ export class GridSystem {
         const mediaQuery =
           breakpoint === "xs"
             ? ""
-            : `@media (min-width: ${this.config.breakpoints[breakpoint]})`;
+            : `@media (min-width: ${this.config.breakpoints[breakpoint as keyof typeof this.config.breakpoints]})`;
 
         if (mediaQuery) {
           css += `${mediaQuery} {`;
@@ -297,7 +302,7 @@ export class GridSystem {
         const mediaQuery =
           breakpoint === "xs"
             ? ""
-            : `@media (min-width: ${this.config.breakpoints[breakpoint]})`;
+            : `@media (min-width: ${this.config.breakpoints[breakpoint as keyof typeof this.config.breakpoints]})`;
 
         if (mediaQuery) {
           css += `${mediaQuery} {`;
@@ -329,29 +334,30 @@ export class GridSystem {
   }
 
   // 防抖函数
-  debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
+  debounce(func: (...args: unknown[]) => void, wait: number): (...args: unknown[]) => void {
+    let timeout: ReturnType<typeof setTimeout> | null;
+    return function executedFunction(...args: unknown[]) {
       const later = () => {
-        clearTimeout(timeout);
+        timeout = null;
         func(...args);
       };
-      clearTimeout(timeout);
+      clearTimeout(timeout!);
       timeout = setTimeout(later, wait);
     };
   }
 
   // 获取当前断点配置
-  getCurrentConfig(configType) {
-    const config = this.config[configType];
-    if (config && config.responsive) {
-      return config.responsive[this.currentBreakpoint] || config.responsive.xs;
+  getCurrentConfig<T = unknown>(configType: string): T | undefined {
+    const config = this.config[configType as keyof typeof this.config] as Record<string, unknown> | undefined;
+    if (config && typeof config === "object" && "responsive" in config) {
+      const resp = config.responsive as Record<string, T>;
+      return resp[this.currentBreakpoint as keyof typeof resp] || resp.xs;
     }
-    return config;
+    return config as T | undefined;
   }
 
   // 创建自定义网格
-  createCustomGrid(columns, gap = this.config.defaults.gap) {
+  createCustomGrid(columns: number | string, gap: number | string = this.config.defaults.gap) {
     return {
       display: "grid",
       gridTemplateColumns:
@@ -361,18 +367,18 @@ export class GridSystem {
   }
 
   // 创建响应式网格配置
-  createResponsiveGrid(configs) {
-    const styles = {};
+  createResponsiveGrid(configs: Record<string, { columns: number | string; gap?: string | number }>) {
+    const styles: Record<string, string | Record<string, string | number>> = {};
 
     Object.entries(configs).forEach(([breakpoint, config]) => {
       if (breakpoint === "xs") {
-        styles.gridTemplateColumns =
+        (styles as Record<string, string | number>).gridTemplateColumns =
           typeof config.columns === "number"
             ? `repeat(${config.columns}, 1fr)`
             : config.columns;
-        styles.gap = config.gap || this.config.defaults.gap;
+        (styles as Record<string, string | number>).gap = config.gap || this.config.defaults.gap;
       } else {
-        const mediaQuery = `@media (min-width: ${this.config.breakpoints[breakpoint]})`;
+        const mediaQuery = `@media (min-width: ${this.config.breakpoints[breakpoint as keyof typeof this.config.breakpoints]})`;
         styles[mediaQuery] = {
           gridTemplateColumns:
             typeof config.columns === "number"
@@ -390,25 +396,25 @@ export class GridSystem {
 // 网格工具函数
 export const GridUtils = {
   // 计算网格项跨度
-  calculateSpan(totalColumns, itemsPerRow) {
+  calculateSpan(totalColumns: number, itemsPerRow: number): number {
     return Math.floor(totalColumns / itemsPerRow);
   },
 
   // 获取最优列数
-  getOptimalColumns(containerWidth, minItemWidth, gap = 16) {
+  getOptimalColumns(containerWidth: number, minItemWidth: number, gap: number = 16): number {
     return Math.floor((containerWidth + gap) / (minItemWidth + gap));
   },
 
   // 创建网格项样式
-  createGridItem(span = 1, start = null) {
-    const styles = {
+  createGridItem(span: number = 1, start: number | null = null) {
+    const styles: Record<string, string> = {
       gridColumn: start ? `${start} / span ${span}` : `span ${span}`,
     };
     return styles;
   },
 
   // 创建网格区域
-  createGridArea(rowStart, colStart, rowEnd, colEnd) {
+  createGridArea(rowStart: number, colStart: number, rowEnd: number, colEnd: number) {
     return {
       gridArea: `${rowStart} / ${colStart} / ${rowEnd} / ${colEnd}`,
     };

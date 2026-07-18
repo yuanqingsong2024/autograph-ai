@@ -12,7 +12,32 @@
  * const data = await cacheManager.get('collection-list', fetchDataFn);
  */
 
+interface CacheEntry<T = unknown> {
+  data: T | null;
+  timestamp: number;
+  pending: Promise<T> | null;
+}
+
+interface DataCacheManagerOptions {
+  ttl?: number;
+  maxSize?: number;
+  enableBackgroundRefresh?: boolean;
+}
+
+interface GetOptions {
+  ttl?: number;
+}
+
 export class DataCacheManager {
+  // 字段声明
+  private cache: Map<string, CacheEntry>;
+  private ttl: number;
+  private maxSize: number;
+  private enableBackgroundRefresh: boolean;
+  private refreshCallbacks: Map<string, Promise<unknown>>;
+  private stats: { hits: number; misses: number; refreshes: number; evictions: number };
+  private cleanupTimer: ReturnType<typeof setInterval> | null;
+
   /**
    * 创建缓存管理器实例
    * @param {Object} options - 配置选项
@@ -20,7 +45,7 @@ export class DataCacheManager {
    * @param {number} options.maxSize - 最大缓存条目数，默认100
    * @param {boolean} options.enableBackgroundRefresh - 是否启用后台刷新，默认true
    */
-  constructor(options = {}) {
+  constructor(options: DataCacheManagerOptions = {}) {
     this.cache = new Map();
     this.ttl = options.ttl || 5000; // 默认5秒
     this.maxSize = options.maxSize || 100;
@@ -34,6 +59,8 @@ export class DataCacheManager {
       refreshes: 0,
       evictions: 0,
     };
+
+    this.cleanupTimer = null;
   }
 
   /**
@@ -43,7 +70,7 @@ export class DataCacheManager {
    * @param {Object} options - 选项
    * @returns {Promise<any>} 缓存或新获取的数据
    */
-  async get(key, fetchFn, options = {}) {
+  async get<T = unknown>(key: string, fetchFn: () => Promise<T>, options: GetOptions = {}): Promise<T> {
     const cached = this.cache.get(key);
     const now = Date.now();
 
@@ -60,7 +87,7 @@ export class DataCacheManager {
         }
       }
 
-      return cached.data;
+      return cached.data as T;
     }
 
     // 缓存未命中或已过期
@@ -68,7 +95,7 @@ export class DataCacheManager {
 
     // 如果有正在进行的请求，等待该请求
     if (cached && cached.pending) {
-      return cached.pending;
+      return cached.pending as Promise<T>;
     }
 
     // 发起新请求
@@ -76,7 +103,7 @@ export class DataCacheManager {
 
     // 存储pending状态
     this.cache.set(key, {
-      data: cached?.data, // 保留旧数据
+      data: cached?.data || null,
       timestamp: cached?.timestamp || 0,
       pending: promise,
     });
@@ -88,7 +115,7 @@ export class DataCacheManager {
    * 获取数据并缓存
    * @private
    */
-  async _fetchAndCache(key, fetchFn, options = {}) {
+  async _fetchAndCache<T = unknown>(key: string, fetchFn: () => Promise<T>, options: GetOptions = {}): Promise<T> {
     try {
       const data = await fetchFn();
 
@@ -119,7 +146,7 @@ export class DataCacheManager {
    * 后台刷新缓存
    * @private
    */
-  _backgroundRefresh(key, fetchFn) {
+  _backgroundRefresh<T = unknown>(key: string, fetchFn: () => Promise<T>) {
     // 避免重复刷新
     if (this.refreshCallbacks.has(key)) {
       return;
@@ -147,7 +174,7 @@ export class DataCacheManager {
    * @private
    */
   _evictOldest() {
-    let oldestKey = null;
+    let oldestKey: string | null = null;
     let oldestTime = Infinity;
 
     for (const [key, value] of this.cache.entries()) {
@@ -168,7 +195,7 @@ export class DataCacheManager {
    * @param {string} key - 缓存键
    * @param {any} data - 数据
    */
-  set(key, data) {
+  set<T = unknown>(key: string, data: T) {
     // 检查缓存大小
     if (this.cache.size >= this.maxSize && !this.cache.has(key)) {
       this._evictOldest();
@@ -186,7 +213,7 @@ export class DataCacheManager {
    * @param {string} key - 缓存键
    * @returns {boolean} 是否有效
    */
-  has(key) {
+  has(key: string): boolean {
     const cached = this.cache.get(key);
     if (!cached) return false;
 
@@ -198,7 +225,7 @@ export class DataCacheManager {
    * 使缓存失效
    * @param {string} key - 缓存键
    */
-  invalidate(key) {
+  invalidate(key: string) {
     this.cache.delete(key);
     this.refreshCallbacks.delete(key);
   }
@@ -215,7 +242,7 @@ export class DataCacheManager {
    * 使匹配模式的缓存失效
    * @param {RegExp|string} pattern - 匹配模式
    */
-  invalidatePattern(pattern) {
+  invalidatePattern(pattern: RegExp | string) {
     const regex = typeof pattern === "string" ? new RegExp(pattern) : pattern;
 
     for (const key of this.cache.keys()) {
@@ -230,7 +257,7 @@ export class DataCacheManager {
    * @param {string} key - 缓存键
    * @param {Function} fetchFn - 数据获取函数
    */
-  async prefetch(key, fetchFn) {
+  async prefetch<T = unknown>(key: string, fetchFn: () => Promise<T>) {
     // 如果已有有效缓存，跳过
     if (this.has(key)) {
       return;
@@ -246,7 +273,7 @@ export class DataCacheManager {
    * 批量预加载
    * @param {Array<{key: string, fetchFn: Function}>} items - 预加载项
    */
-  async prefetchBatch(items) {
+  async prefetchBatch(items: Array<{ key: string; fetchFn: () => Promise<unknown> }>) {
     const promises = items.map(({ key, fetchFn }) =>
       this.prefetch(key, fetchFn),
     );
@@ -258,14 +285,14 @@ export class DataCacheManager {
    * 获取缓存统计信息
    * @returns {Object} 统计信息
    */
-  getStats() {
+  getStats(): { hits: number; misses: number; refreshes: number; evictions: number; hitRate: string; size: number; maxSize: number } {
     const hitRate =
       this.stats.hits + this.stats.misses > 0
         ? (
             (this.stats.hits / (this.stats.hits + this.stats.misses)) *
             100
           ).toFixed(2)
-        : 0;
+        : "0.00";
 
     return {
       ...this.stats,
@@ -290,9 +317,9 @@ export class DataCacheManager {
   /**
    * 清理过期缓存
    */
-  cleanup() {
+  cleanup(): number {
     const now = Date.now();
-    const keysToDelete = [];
+    const keysToDelete: string[] = [];
 
     for (const [key, value] of this.cache.entries()) {
       if (now - value.timestamp >= this.ttl) {
@@ -309,7 +336,7 @@ export class DataCacheManager {
    * 启动自动清理
    * @param {number} interval - 清理间隔(ms)，默认60000ms (1分钟)
    */
-  startAutoCleanup(interval = 60000) {
+  startAutoCleanup(interval: number = 60000) {
     if (this.cleanupTimer) {
       clearInterval(this.cleanupTimer);
     }
