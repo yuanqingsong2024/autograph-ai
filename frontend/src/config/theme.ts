@@ -255,6 +255,9 @@ export const BREAKPOINTS = {
 
 // 主题配置类
 export class ThemeConfig {
+  currentTheme: string;
+  customColors: Record<string, string>;
+
   constructor() {
     this.currentTheme = "light";
     this.customColors = {};
@@ -262,14 +265,14 @@ export class ThemeConfig {
   }
 
   // 初始化主题
-  init() {
+  init(): void {
     this.detectSystemTheme();
     this.applyTheme(this.currentTheme);
     this.setupThemeListener();
   }
 
   // 检测系统主题
-  detectSystemTheme() {
+  detectSystemTheme(): void {
     const prefersDark = window.matchMedia(
       "(prefers-color-scheme: dark)",
     ).matches;
@@ -277,7 +280,7 @@ export class ThemeConfig {
   }
 
   // 设置主题监听器
-  setupThemeListener() {
+  setupThemeListener(): void {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     mediaQuery.addEventListener("change", (e) => {
       this.currentTheme = e.matches ? "dark" : "light";
@@ -286,7 +289,7 @@ export class ThemeConfig {
   }
 
   // 应用主题
-  applyTheme(theme) {
+  applyTheme(theme: string): void {
     const root = document.documentElement;
 
     if (theme === "dark") {
@@ -304,7 +307,7 @@ export class ThemeConfig {
   }
 
   // 应用浅色主题
-  applyLightTheme(root) {
+  applyLightTheme(root: HTMLElement): void {
     root.style.setProperty("--text-primary", THEME_COLORS.gray[900]);
     root.style.setProperty("--text-secondary", THEME_COLORS.gray[600]);
     root.style.setProperty("--text-tertiary", THEME_COLORS.gray[500]);
@@ -319,7 +322,7 @@ export class ThemeConfig {
   }
 
   // 应用深色主题
-  applyDarkTheme(root) {
+  applyDarkTheme(root: HTMLElement): void {
     root.style.setProperty("--text-primary", THEME_COLORS.gray[50]);
     root.style.setProperty("--text-secondary", THEME_COLORS.gray[300]);
     root.style.setProperty("--text-tertiary", THEME_COLORS.gray[400]);
@@ -344,7 +347,7 @@ export class ThemeConfig {
   }
 
   // 切换主题
-  toggleTheme() {
+  toggleTheme(): void {
     this.currentTheme = this.currentTheme === "light" ? "dark" : "light";
     this.applyTheme(this.currentTheme);
 
@@ -353,7 +356,7 @@ export class ThemeConfig {
   }
 
   // 设置主题
-  setTheme(theme) {
+  setTheme(theme: string): void {
     if (["light", "dark"].includes(theme)) {
       this.currentTheme = theme;
       this.applyTheme(theme);
@@ -362,39 +365,48 @@ export class ThemeConfig {
   }
 
   // 获取当前主题
-  getCurrentTheme() {
+  getCurrentTheme(): string {
     return this.currentTheme;
   }
 
   // 自定义颜色
-  setCustomColor(name, value) {
+  setCustomColor(name: string, value: string): void {
     this.customColors[name] = value;
     document.documentElement.style.setProperty(`--custom-${name}`, value);
   }
 
   // 获取平台颜色
-  getPlatformColor(platform) {
-    return PLATFORM_COLORS[platform] || THEME_COLORS.primary[500];
+  getPlatformColor(platform: string): string {
+    return (
+      (PLATFORM_COLORS as Record<string, string>)[platform] ||
+      THEME_COLORS.primary[500]
+    );
   }
 
   // 获取平台渐变
-  getPlatformGradient(platform) {
-    return GRADIENTS.platform[platform] || GRADIENTS.primary;
+  getPlatformGradient(platform: string): string {
+    return (
+      (GRADIENTS.platform as Record<string, string>)[platform] ||
+      GRADIENTS.primary
+    );
   }
 
   // 获取平台阴影
-  getPlatformShadow(platform, type = "glow") {
+  getPlatformShadow(platform: string, type = "glow"): string {
     if (type === "glow") {
-      return SHADOWS.platformGlow[platform] || SHADOWS.glow;
+      return (
+        (SHADOWS.platformGlow as Record<string, string>)[platform] ||
+        SHADOWS.glow
+      );
     }
-    return SHADOWS.platform;
+    return SHADOWS.platform as string;
   }
 }
 
 // 主题工具函数
 export const ThemeUtils = {
   // 生成颜色变体
-  generateColorVariants(baseColor) {
+  generateColorVariants(baseColor: string): Record<number, string> {
     // 这里可以实现颜色变体生成逻辑
     // 简化版本，实际项目中可以使用 color 库
     return {
@@ -412,7 +424,7 @@ export const ThemeUtils = {
   },
 
   // 获取对比色
-  getContrastColor(backgroundColor) {
+  getContrastColor(backgroundColor: string): string {
     // 简化版本的对比色计算
     const hex = backgroundColor.replace("#", "");
     const r = parseInt(hex.substr(0, 2), 16);
@@ -424,14 +436,18 @@ export const ThemeUtils = {
   },
 
   // 创建CSS变量映射
-  createCSSVariables(config) {
-    const variables = {};
+  createCSSVariables(
+    config: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const variables: Record<string, unknown> = {};
 
     Object.entries(config).forEach(([key, value]) => {
-      if (typeof value === "object") {
-        Object.entries(value).forEach(([subKey, subValue]) => {
-          variables[`--${key}-${subKey}`] = subValue;
-        });
+      if (typeof value === "object" && value !== null) {
+        Object.entries(value as Record<string, unknown>).forEach(
+          ([subKey, subValue]) => {
+            variables[`--${key}-${subKey}`] = subValue;
+          },
+        );
       } else {
         variables[`--${key}`] = value;
       }

@@ -13,12 +13,20 @@ const LogLevel = {
   INFO: "info",
   WARN: "warn",
   ERROR: "error",
-};
+} as const;
+
+/** 日志级别值 */
+type LogLevelValue = (typeof LogLevel)[keyof typeof LogLevel];
+
+/** 格式化后的日志参数 */
+type LogArgs = [string, ...unknown[]];
 
 /**
  * 日志工具类
  */
 class Logger {
+  context: string;
+
   constructor(context = "") {
     this.context = context;
   }
@@ -26,7 +34,11 @@ class Logger {
   /**
    * 格式化日志消息
    */
-  _format(level, message, ...args) {
+  _format(
+    level: LogLevelValue,
+    message: unknown,
+    ...args: unknown[]
+  ): LogArgs {
     const timestamp = new Date().toISOString();
     const prefix = this.context ? `[${this.context}]` : "";
     return [
@@ -39,7 +51,7 @@ class Logger {
   /**
    * Debug级别日志
    */
-  debug(message, ...args) {
+  debug(message: unknown, ...args: unknown[]): void {
     if (isDevelopment) {
       console.log(...this._format(LogLevel.DEBUG, message, ...args));
     }
@@ -48,7 +60,7 @@ class Logger {
   /**
    * Info级别日志
    */
-  info(message, ...args) {
+  info(message: unknown, ...args: unknown[]): void {
     if (isDevelopment) {
       console.info(...this._format(LogLevel.INFO, message, ...args));
     }
@@ -57,7 +69,7 @@ class Logger {
   /**
    * Warning级别日志
    */
-  warn(message, ...args) {
+  warn(message: unknown, ...args: unknown[]): void {
     if (isDevelopment) {
       console.warn(...this._format(LogLevel.WARN, message, ...args));
     }
@@ -66,14 +78,14 @@ class Logger {
   /**
    * Error级别日志 - 生产环境也会记录
    */
-  error(message, ...args) {
+  error(message: unknown, ...args: unknown[]): void {
     console.error(...this._format(LogLevel.ERROR, message, ...args));
   }
 
   /**
    * 创建子logger
    */
-  child(subContext) {
+  child(subContext: string): Logger {
     const newContext = this.context
       ? `${this.context}:${subContext}`
       : subContext;
@@ -89,7 +101,7 @@ export const logger = new Logger();
 /**
  * 创建带上下文的logger
  */
-export function createLogger(context) {
+export function createLogger(context: string): Logger {
   return new Logger(context);
 }
 
@@ -97,9 +109,9 @@ export function createLogger(context) {
  * 便捷方法
  */
 export default {
-  debug: (...args) => logger.debug(...args),
-  info: (...args) => logger.info(...args),
-  warn: (...args) => logger.warn(...args),
-  error: (...args) => logger.error(...args),
+  debug: (...args: [unknown, ...unknown[]]) => logger.debug(...args),
+  info: (...args: [unknown, ...unknown[]]) => logger.info(...args),
+  warn: (...args: [unknown, ...unknown[]]) => logger.warn(...args),
+  error: (...args: [unknown, ...unknown[]]) => logger.error(...args),
   createLogger,
 };

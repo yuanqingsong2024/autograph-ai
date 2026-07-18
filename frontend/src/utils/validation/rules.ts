@@ -25,19 +25,19 @@ export const baseRules = {
     trigger: "blur",
   },
 
-  minLength: (min, message) => ({
+  minLength: (min: number, message?: string) => ({
     min,
     message: message || `长度不能少于${min}个字符`,
     trigger: "blur",
   }),
 
-  maxLength: (max, message) => ({
+  maxLength: (max: number, message?: string) => ({
     max,
     message: message || `长度不能超过${max}个字符`,
     trigger: "blur",
   }),
 
-  pattern: (pattern, message) => ({
+  pattern: (pattern: RegExp, message?: string) => ({
     pattern,
     message,
     trigger: "blur",
@@ -70,7 +70,7 @@ export const commonRules = {
   confirmPassword: (passwordField = "password") => [
     baseRules.required("请确认密码"),
     {
-      validator: (rule, value, callback) => {
+      validator: (rule: unknown, value: unknown, callback: (error?: Error) => void) => {
         if (value !== passwordField) {
           callback(new Error("两次输入的密码不一致"));
         } else {
@@ -154,17 +154,18 @@ export const platformRules = {
 // 自定义验证器
 export const customValidators = {
   // 密码强度验证
-  passwordStrength: (rule, value, callback) => {
+  passwordStrength: (rule: unknown, value: unknown, callback: (error?: Error) => void) => {
     if (!value) {
       callback();
       return;
     }
 
-    const hasLetter = /[a-zA-Z]/.test(value);
-    const hasNumber = /\d/.test(value);
-    const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(value);
+    const str = value as string;
+    const hasLetter = /[a-zA-Z]/.test(str);
+    const hasNumber = /\d/.test(str);
+    const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(str);
 
-    if (value.length < 8) {
+    if (str.length < 8) {
       callback(new Error("密码至少8个字符"));
     } else if (!hasLetter || !hasNumber) {
       callback(new Error("密码必须包含字母和数字"));
@@ -174,7 +175,7 @@ export const customValidators = {
   },
 
   // URL验证
-  url: (rule, value, callback) => {
+  url: (rule: unknown, value: unknown, callback: (error?: Error) => void) => {
     if (!value) {
       callback();
       return;
@@ -188,7 +189,7 @@ export const customValidators = {
   },
 
   // 手机号验证
-  phone: (rule, value, callback) => {
+  phone: (rule: unknown, value: unknown, callback: (error?: Error) => void) => {
     if (!value) {
       callback();
       return;
@@ -202,7 +203,7 @@ export const customValidators = {
   },
 
   // 邮箱验证
-  email: (rule, value, callback) => {
+  email: (rule: unknown, value: unknown, callback: (error?: Error) => void) => {
     if (!value) {
       callback();
       return;

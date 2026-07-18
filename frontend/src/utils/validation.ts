@@ -4,19 +4,35 @@
 
 // 导入工具函数
 import { isValidEmail, isValidUrl } from "./validation/validators";
+import type { FormItemRule } from "element-plus";
+
+/** Element Plus 表单校验回调 */
+type FormValidatorCallback = (error?: Error) => void;
+
+/** 表单校验器函数签名 */
+type FormValidator = (
+  rule: unknown,
+  value: string,
+  callback: FormValidatorCallback,
+) => void;
+
+/** 自定义校验规则项 */
+interface ValidatorRule extends FormItemRule {
+  validator: FormValidator;
+}
 
 // 验证规则
-export const validationRules = {
+export const validationRules: Record<string, ValidatorRule> = {
   // 必填验证
   required: {
     required: true,
     message: "此字段为必填项",
     trigger: "blur",
-  },
+  } as ValidatorRule,
 
   // 邮箱验证
   email: {
-    validator: (rule, value, callback) => {
+    validator: (_rule: unknown, value: string, callback: FormValidatorCallback) => {
       if (!value) {
         callback();
       } else if (!isValidEmail(value)) {
@@ -30,7 +46,7 @@ export const validationRules = {
 
   // URL验证
   url: {
-    validator: (rule, value, callback) => {
+    validator: (_rule: unknown, value: string, callback: FormValidatorCallback) => {
       if (!value) {
         callback();
       } else if (!isValidUrl(value)) {
@@ -44,7 +60,7 @@ export const validationRules = {
 
   // 手机号验证
   phone: {
-    validator: (rule, value, callback) => {
+    validator: (_rule: unknown, value: string, callback: FormValidatorCallback) => {
       if (!value) {
         callback();
       } else if (!/^1[3-9]\d{9}$/.test(value)) {
@@ -58,7 +74,7 @@ export const validationRules = {
 
   // 密码验证
   password: {
-    validator: (rule, value, callback) => {
+    validator: (_rule: unknown, value: string, callback: FormValidatorCallback) => {
       if (!value) {
         callback();
       } else if (value.length < 6) {
@@ -72,14 +88,14 @@ export const validationRules = {
 };
 
 // 基础验证规则
-export const baseRules = {
-  required: (message = "此项为必填项") => ({
+export const baseRules: Record<string, unknown> = {
+  required: (message = "此项为必填项"): FormItemRule => ({
     required: true,
     message,
     trigger: "blur",
   }),
 
-  requiredSelect: (message = "请选择") => ({
+  requiredSelect: (message = "请选择"): FormItemRule => ({
     required: true,
     message,
     trigger: "change",
@@ -91,19 +107,19 @@ export const baseRules = {
     trigger: "blur",
   },
 
-  minLength: (min, message) => ({
+  minLength: (min: number, message?: string): FormItemRule => ({
     min,
     message: message || `长度不能少于${min}个字符`,
     trigger: "blur",
   }),
 
-  maxLength: (max, message) => ({
+  maxLength: (max: number, message?: string): FormItemRule => ({
     max,
     message: message || `长度不能超过${max}个字符`,
     trigger: "blur",
   }),
 
-  pattern: (pattern, message) => ({
+  pattern: (pattern: RegExp, message: string): FormItemRule => ({
     pattern,
     message,
     trigger: "blur",
@@ -111,7 +127,7 @@ export const baseRules = {
 };
 
 // 常用组合验证规则
-export const commonRules = {
+export const commonRules: Record<string, unknown> = {
   // 用户名验证
   username: [
     baseRules.required("请输入用户名"),
@@ -133,10 +149,14 @@ export const commonRules = {
   ],
 
   // 确认密码验证
-  confirmPassword: (passwordField = "password") => [
+  confirmPassword: (passwordField = "password"): FormItemRule[] => [
     baseRules.required("请确认密码"),
     {
-      validator: (rule, value, callback) => {
+      validator: (
+        _rule: unknown,
+        value: string,
+        callback: FormValidatorCallback,
+      ) => {
         if (value !== passwordField) {
           callback(new Error("两次输入的密码不一致"));
         } else {
@@ -191,36 +211,40 @@ export const commonRules = {
 };
 
 // 平台相关验证规则
-export const platformRules = {
+export const platformRules: Record<string, FormItemRule[]> = {
   // 选择平台
-  platforms: [baseRules.requiredSelect("请选择平台")],
+  platforms: [baseRules.requiredSelect("请选择平台") as FormItemRule],
 
   // 内容类型
-  contentType: [baseRules.requiredSelect("请选择内容类型")],
+  contentType: [baseRules.requiredSelect("请选择内容类型") as FormItemRule],
 
   // 写作风格
-  writingStyle: [baseRules.requiredSelect("请选择写作风格")],
+  writingStyle: [baseRules.requiredSelect("请选择写作风格") as FormItemRule],
 
   // 目标平台
-  targetPlatform: [baseRules.requiredSelect("请选择目标平台")],
+  targetPlatform: [baseRules.requiredSelect("请选择目标平台") as FormItemRule],
 
   // AI服务商
-  provider: [baseRules.requiredSelect("请选择AI服务商")],
+  provider: [baseRules.requiredSelect("请选择AI服务商") as FormItemRule],
 
   // 默认模型
-  defaultModel: [baseRules.requiredSelect("请选择默认模型")],
+  defaultModel: [baseRules.requiredSelect("请选择默认模型") as FormItemRule],
 
   // 数据库类型
-  databaseType: [baseRules.requiredSelect("请选择数据库类型")],
+  databaseType: [baseRules.requiredSelect("请选择数据库类型") as FormItemRule],
 
   // 内容ID
-  contentId: [baseRules.requiredSelect("请选择要发布的内容")],
+  contentId: [baseRules.requiredSelect("请选择要发布的内容") as FormItemRule],
 };
 
 // 自定义验证器
-export const customValidators = {
+export const customValidators: Record<string, FormValidator> = {
   // 密码强度验证
-  passwordStrength: (rule, value, callback) => {
+  passwordStrength: (
+    _rule: unknown,
+    value: string,
+    callback: FormValidatorCallback,
+  ) => {
     if (!value) {
       callback();
       return;
@@ -234,13 +258,15 @@ export const customValidators = {
       callback(new Error("密码至少8个字符"));
     } else if (!hasLetter || !hasNumber) {
       callback(new Error("密码必须包含字母和数字"));
+    } else if (!hasSpecial) {
+      callback(new Error("密码必须包含特殊字符"));
     } else {
       callback();
     }
   },
 
   // URL验证
-  url: (rule, value, callback) => {
+  url: (_rule: unknown, value: string, callback: FormValidatorCallback) => {
     if (!value) {
       callback();
       return;
@@ -255,7 +281,7 @@ export const customValidators = {
   },
 
   // 手机号验证
-  phone: (rule, value, callback) => {
+  phone: (_rule: unknown, value: string, callback: FormValidatorCallback) => {
     if (!value) {
       callback();
       return;

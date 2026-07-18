@@ -50,20 +50,30 @@ export const TRANSITION_CONFIG = {
   },
 };
 
+/** 过渡记录 */
+interface TransitionRecord {
+  element: EventTarget;
+  property: string;
+  startTime: number;
+}
+
 /**
  * 统一过渡管理器
  */
 export class UnifiedTransitionManager {
+  /** 样式元素 */
+  private transitionStyle: HTMLStyleElement | null = null;
+  /** 活跃过渡记录 */
+  private activeTransitions = new Map<string, TransitionRecord>();
+
   constructor() {
-    this.transitionStyle = null;
-    this.activeTransitions = new Map();
     this.init();
   }
 
   /**
    * 初始化
    */
-  init() {
+  init(): void {
     this.createGlobalTransitionStyles();
     this.setupTransitionTracking();
   }
@@ -71,7 +81,7 @@ export class UnifiedTransitionManager {
   /**
    * 创建全局过渡样式
    */
-  createGlobalTransitionStyles() {
+  createGlobalTransitionStyles(): void {
     if (this.transitionStyle) {
       return;
     }
@@ -412,8 +422,9 @@ export class UnifiedTransitionManager {
   /**
    * 设置过渡追踪
    */
-  setupTransitionTracking() {
+  setupTransitionTracking(): void {
     document.addEventListener("transitionstart", (e) => {
+      if (!e.target) return;
       const id = this.getElementId(e.target);
       this.activeTransitions.set(id, {
         element: e.target,
@@ -423,11 +434,13 @@ export class UnifiedTransitionManager {
     });
 
     document.addEventListener("transitionend", (e) => {
+      if (!e.target) return;
       const id = this.getElementId(e.target);
       this.activeTransitions.delete(id);
     });
 
     document.addEventListener("transitioncancel", (e) => {
+      if (!e.target) return;
       const id = this.getElementId(e.target);
       this.activeTransitions.delete(id);
     });
@@ -438,18 +451,23 @@ export class UnifiedTransitionManager {
    * @param {Element} element - 元素
    * @returns {string}
    */
-  getElementId(element) {
-    return element.id || `element_${Math.random().toString(36).substr(2, 9)}`;
+  getElementId(element: EventTarget | null): string {
+    const el = element as Element | null;
+    return (el && el.id) || `element_${Math.random().toString(36).substr(2, 9)}`;
   }
 
   /**
    * 创建过渡字符串
-   * @param {string|Array} properties - 属性
+   * @param {string|string[]} properties - 属性
    * @param {number} duration - 时长
    * @param {string} easing - 缓动函数
    * @returns {string}
    */
-  createTransition(properties = "all", duration = 300, easing = "ease") {
+  createTransition(
+    properties: string | string[] = "all",
+    duration = 300,
+    easing = "ease",
+  ): string {
     if (Array.isArray(properties)) {
       return properties
         .map((prop) => `${prop} ${duration}ms ${easing}`)
@@ -460,11 +478,15 @@ export class UnifiedTransitionManager {
 
   /**
    * 应用过渡到元素
-   * @param {Element} element - 元素
+   * @param {HTMLElement} element - 元素
    * @param {string} className - 类名
    * @param {number} duration - 时长
    */
-  applyTransition(element, className = "transition-standard", duration = 300) {
+  applyTransition(
+    element: HTMLElement,
+    className = "transition-standard",
+    duration = 300,
+  ): void {
     element.classList.add(className);
 
     // 如果需要自定义时长,创建内联样式
@@ -476,22 +498,22 @@ export class UnifiedTransitionManager {
 
   /**
    * 移除过渡
-   * @param {Element} element - 元素
+   * @param {HTMLElement} element - 元素
    * @param {string} className - 类名
    */
-  removeTransition(element, className = "transition-standard") {
+  removeTransition(element: HTMLElement, className = "transition-standard"): void {
     element.classList.remove(className);
     element.style.transition = "";
   }
 
   /**
    * 等待过渡完成
-   * @param {Element} element - 元素
+   * @param {HTMLElement} element - 元素
    * @param {number} timeout - 超时时间
-   * @returns {Promise}
+   * @returns {Promise<void>}
    */
-  waitForTransition(element, timeout = 1000) {
-    return new Promise((resolve) => {
+  waitForTransition(element: HTMLElement, timeout = 1000): Promise<void> {
+    return new Promise<void>((resolve) => {
       const handleTransitionEnd = () => {
         element.removeEventListener("transitionend", handleTransitionEnd);
         element.removeEventListener("transitioncancel", handleTransitionEnd);
@@ -514,15 +536,15 @@ export class UnifiedTransitionManager {
    * 获取活跃过渡数量
    * @returns {number}
    */
-  getActiveTransitionCount() {
+  getActiveTransitionCount(): number {
     return this.activeTransitions.size;
   }
 
   /**
    * 获取所有活跃过渡
-   * @returns {Array}
+   * @returns {TransitionRecord[]}
    */
-  getActiveTransitions() {
+  getActiveTransitions(): TransitionRecord[] {
     return Array.from(this.activeTransitions.values());
   }
 }
@@ -535,16 +557,24 @@ export const unifiedTransitionManager = new UnifiedTransitionManager();
 /**
  * 便捷函数
  */
-export const createTransition = (properties, duration, easing) =>
+export const createTransition = (
+  properties: string | string[],
+  duration?: number,
+  easing?: string,
+) =>
   unifiedTransitionManager.createTransition(properties, duration, easing);
 
-export const applyTransition = (element, className, duration) =>
+export const applyTransition = (
+  element: HTMLElement,
+  className?: string,
+  duration?: number,
+) =>
   unifiedTransitionManager.applyTransition(element, className, duration);
 
-export const removeTransition = (element, className) =>
+export const removeTransition = (element: HTMLElement, className?: string) =>
   unifiedTransitionManager.removeTransition(element, className);
 
-export const waitForTransition = (element, timeout) =>
+export const waitForTransition = (element: HTMLElement, timeout?: number) =>
   unifiedTransitionManager.waitForTransition(element, timeout);
 
 export const getActiveTransitionCount = () =>

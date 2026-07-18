@@ -5,6 +5,82 @@
 
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 
+// ==================== 类型定义 ====================
+
+/** HTTP 状态码映射 */
+type HttpStatus = 400 | 401 | 403 | 404 | 422 | 500 | 502 | 503 | 504;
+
+/** 错误代码 */
+type ErrorCode = "ECONNABORTED" | "NETWORK_ERROR" | "ERR_NETWORK" | "ERR_TIMEOUT";
+
+/** 错误消息配置 */
+interface ErrorMessageConfig {
+  title: string;
+  message: string;
+  actions: string[];
+  type: string;
+  duration: number;
+}
+
+/** HTTP 错误（axios 形状） */
+interface HttpErrorLike {
+  response?: {
+    status?: number;
+    data?: { detail?: string; message?: string };
+  };
+  code?: string;
+  message?: string;
+}
+
+/** showFriendlyError 选项 */
+interface FriendlyErrorOptions {
+  context?: string;
+  showActions?: boolean;
+  onRetry?: (() => void) | null;
+}
+
+/** showSuccess 选项 */
+interface ShowSuccessOptions {
+  duration?: number;
+  showClose?: boolean;
+}
+
+/** ElNotification 选项 */
+interface ElNotificationOptions {
+  title?: string;
+  message?: string;
+  type?: string;
+  duration?: number;
+  position?: string;
+  dangerouslyUseHTMLString?: boolean;
+  [key: string]: unknown;
+}
+
+/** ElMessage 选项 */
+interface ElMessageOptions {
+  message?: string;
+  type?: string;
+  duration?: number;
+  showClose?: boolean;
+  [key: string]: unknown;
+}
+
+/** showConfirm 选项 */
+interface ShowConfirmOptions {
+  title?: string;
+  confirmButtonText?: string;
+  cancelButtonText?: string;
+  type?: string;
+  dangerouslyUseHTMLString?: boolean;
+}
+
+/** 全局扩展 window */
+declare global {
+  interface Window {
+    retryLastOperation?: () => void;
+  }
+}
+
 /**
  * 错误类型映射 - 提供友好的错误消息和操作建议
  */
@@ -201,8 +277,8 @@ const ERROR_MESSAGES = {
 /**
  * 根据HTTP状态码获取错误类型
  */
-function getErrorTypeByStatus(status) {
-  const statusMap = {
+function getErrorTypeByStatus(status: number): string {
+  const statusMap: Record<number, string> = {
     400: "VALIDATION_ERROR",
     401: "AUTH_EXPIRED",
     403: "PERMISSION_DENIED",
@@ -219,8 +295,8 @@ function getErrorTypeByStatus(status) {
 /**
  * 根据错误代码获取错误类型
  */
-function getErrorTypeByCode(code) {
-  const codeMap = {
+function getErrorTypeByCode(code: string): string | null {
+  const codeMap: Record<string, string> = {
     ECONNABORTED: "TIMEOUT_ERROR",
     NETWORK_ERROR: "NETWORK_ERROR",
     ERR_NETWORK: "NETWORK_ERROR",
@@ -237,34 +313,41 @@ function getErrorTypeByCode(code) {
  * @param {boolean} options.showActions - 是否显示操作建议
  * @param {Function} options.onRetry - 重试回调函数
  */
-export function showFriendlyError(error, options = {}) {
+export function showFriendlyError(
+  error: unknown,
+  options: FriendlyErrorOptions = {},
+) {
   const { context = "", showActions = true, onRetry = null } = options;
 
   // 确定错误类型
   let errorType = "BUSINESS_ERROR";
-  let customMessage = null;
+  let customMessage: string | null = null;
 
-  if (error.response) {
+  const err = error as HttpErrorLike;
+
+  if (err.response) {
     // HTTP错误
-    const { status, data } = error.response;
-    errorType = getErrorTypeByStatus(status);
-    customMessage = data?.detail || data?.message;
-  } else if (error.code) {
+    const status = err.response.status;
+    const data = err.response.data;
+    errorType = getErrorTypeByStatus(status ?? 0);
+    customMessage = (data?.detail || data?.message) as string | null;
+  } else if (err.code) {
     // 网络错误
-    errorType = getErrorTypeByCode(error.code) || "NETWORK_ERROR";
-  } else if (error.message) {
+    errorType = getErrorTypeByCode(err.code) || "NETWORK_ERROR";
+  } else if (err.message) {
     // 自定义错误
-    if (error.message.includes("timeout")) {
+    if (err.message.includes("timeout")) {
       errorType = "TIMEOUT_ERROR";
-    } else if (error.message.includes("network")) {
+    } else if (err.message.includes("network")) {
       errorType = "NETWORK_ERROR";
     }
-    customMessage = error.message;
+    customMessage = err.message;
   }
 
   // 获取错误配置
   const errorConfig =
-    ERROR_MESSAGES[errorType] || ERROR_MESSAGES.BUSINESS_ERROR;
+    (ERROR_MESSAGES as Record<string, ErrorMessageConfig>)[errorType] ||
+    ERROR_MESSAGES.BUSINESS_ERROR;
 
   // 构建完整的错误消息
   let fullMessage = errorConfig.message;
@@ -279,10 +362,10 @@ export function showFriendlyError(error, options = {}) {
   if (showActions && errorConfig.actions && errorConfig.actions.length > 0) {
     // 使用通知显示，包含操作建议
     const actionsHtml = errorConfig.actions
-      .map((action, index) => `${index + 1}. ${action}`)
+      .map((action: string, index: number) => `${index + 1}. ${action}`)
       .join("<br>");
 
-    ElNotification({
+    (ElNotification as unknown as (opts: ElNotificationOptions) => void)({
       title: errorConfig.title,
       dangerouslyUseHTMLString: true,
       message: `
@@ -306,7 +389,7 @@ export function showFriendlyError(error, options = {}) {
     }
   } else {
     // 简单的消息提示
-    ElMessage({
+    (ElMessage as unknown as (opts: ElMessageOptions) => void)({
       message: fullMessage,
       type: errorConfig.type,
       duration: errorConfig.duration,
@@ -327,7 +410,10 @@ export function showFriendlyError(error, options = {}) {
  * @param {string} message - 成功消息
  * @param {Object} options - 配置选项
  */
-export function showSuccess(message, options = {}) {
+export function showSuccess(
+  message: string,
+  options: ShowSuccessOptions = {},
+) {
   const { duration = 3000, showClose = true } = options;
 
   ElMessage({
@@ -346,7 +432,7 @@ export function showSuccess(message, options = {}) {
 export function showWarning(message: string, actions: string[] = []) {
   if (actions.length > 0) {
     const actionsHtml = actions
-      .map((action, index) => `${index + 1}. ${action}`)
+      .map((action: string, index: number) => `${index + 1}. ${action}`)
       .join("<br>");
 
     ElNotification({
@@ -366,7 +452,7 @@ export function showWarning(message: string, actions: string[] = []) {
       position: "top-right",
     });
   } else {
-    ElMessage({
+    (ElMessage as unknown as (opts: ElMessageOptions) => void)({
       message,
       type: "warning",
       duration: 4000,
@@ -380,7 +466,10 @@ export function showWarning(message: string, actions: string[] = []) {
  * @param {string} message - 确认消息
  * @param {Object} options - 配置选项
  */
-export function showConfirm(message, options = {}) {
+export function showConfirm(
+  message: string,
+  options: ShowConfirmOptions = {},
+) {
   const {
     title = "确认操作",
     confirmButtonText = "确定",
@@ -388,7 +477,11 @@ export function showConfirm(message, options = {}) {
     type = "warning",
   } = options;
 
-  return ElMessageBox.confirm(message, title, {
+  return (ElMessageBox.confirm as unknown as (
+    message: string,
+    title: string,
+    options: ShowConfirmOptions,
+  ) => Promise<unknown>)(message, title, {
     confirmButtonText,
     cancelButtonText,
     type,
@@ -429,12 +522,17 @@ export function handleApiError(
  * @param {Function} fn - 异步函数
  * @param {string} context - 操作上下文
  */
-export function withErrorHandling(fn, context) {
-  return async (...args) => {
+export function withErrorHandling(
+  fn: (...args: unknown[]) => unknown,
+  context: string,
+) {
+  return async (...args: unknown[]): Promise<unknown> => {
     try {
       return await fn(...args);
     } catch (error) {
-      handleApiError(error, context, () => fn(...args));
+      handleApiError(error, context, () => {
+        void fn(...args);
+      });
       throw error;
     }
   };
@@ -444,7 +542,7 @@ export function withErrorHandling(fn, context) {
  * 表单验证错误处理
  * @param {Object} errors - 验证错误对象
  */
-export function handleValidationErrors(errors) {
+export function handleValidationErrors(errors: Record<string, string[]>) {
   if (!errors || Object.keys(errors).length === 0) {
     return;
   }
