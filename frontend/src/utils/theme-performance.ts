@@ -41,15 +41,17 @@ const TRANSITION_STYLE_ID = "theme-performance-transition-style";
 const WILL_CHANGE_CLASS = "theme-will-change-optimized";
 
 class ThemeCacheManager {
+  cache: Map<string, unknown>;
+
   constructor() {
     this.cache = new Map();
   }
 
-  get(key) {
+  get(key: string) {
     return this.cache.get(key);
   }
 
-  set(key, value) {
+  set(key: string, value: unknown) {
     this.cache.set(key, value);
   }
 
@@ -58,7 +60,15 @@ class ThemeCacheManager {
   }
 }
 
+type PerformanceLevel = "high" | "medium" | "low";
+
 class ThemePerformanceOptimizer {
+  cacheManager: ThemeCacheManager;
+  metrics: Map<string, number>;
+  isTransitioning: boolean;
+  devicePerformance: PerformanceLevel | null;
+  willChangeElements: Set<HTMLElement>;
+
   constructor() {
     this.cacheManager = new ThemeCacheManager();
     this.metrics = new Map();
@@ -134,7 +144,7 @@ class ThemePerformanceOptimizer {
    * 需求: 4.5
    * @returns {'high' | 'medium' | 'low'} 性能级别
    */
-  detectDevicePerformance() {
+  detectDevicePerformance(): PerformanceLevel {
     // 如果已经检测过，返回缓存结果
     if (this.devicePerformance) {
       return this.devicePerformance;
@@ -153,10 +163,13 @@ class ThemePerformanceOptimizer {
     }
 
     // 2. 检测设备内存 (如果可用)
-    if (navigator.deviceMemory) {
-      if (navigator.deviceMemory >= 8) {
+    const deviceMemory = (navigator as Navigator & {
+      deviceMemory?: number;
+    }).deviceMemory;
+    if (deviceMemory) {
+      if (deviceMemory >= 8) {
         score += 3;
-      } else if (navigator.deviceMemory >= 4) {
+      } else if (deviceMemory >= 4) {
         score += 2;
       } else {
         score += 1;
@@ -185,8 +198,11 @@ class ThemePerformanceOptimizer {
     }
 
     // 5. 检测连接类型 (如果可用)
-    if (navigator.connection) {
-      const effectiveType = navigator.connection.effectiveType;
+    const connection = (navigator as Navigator & {
+      connection?: { effectiveType: string };
+    }).connection;
+    if (connection) {
+      const effectiveType = connection.effectiveType;
       if (effectiveType === "4g") {
         score += 1;
       } else if (effectiveType === "2g" || effectiveType === "slow-2g") {
@@ -195,15 +211,17 @@ class ThemePerformanceOptimizer {
     }
 
     // 根据分数确定性能级别
+    let level: PerformanceLevel;
     if (score >= 7) {
-      this.devicePerformance = "high";
+      level = "high";
     } else if (score >= 4) {
-      this.devicePerformance = "medium";
+      level = "medium";
     } else {
-      this.devicePerformance = "low";
+      level = "low";
     }
+    this.devicePerformance = level;
 
-    return this.devicePerformance;
+    return level;
   }
 
   /**
@@ -211,7 +229,7 @@ class ThemePerformanceOptimizer {
    * 需求: 4.3
    * @param {Record<string, string>} variables - CSS变量键值对
    */
-  batchUpdateCSSVariables(variables) {
+  batchUpdateCSSVariables(variables: Record<string, string>) {
     if (!variables || typeof variables !== "object") {
       return;
     }
@@ -223,7 +241,7 @@ class ThemePerformanceOptimizer {
     requestAnimationFrame(() => {
       // 批量设置CSS变量
       Object.entries(variables).forEach(([key, value]) => {
-        root.style.setProperty(key, value);
+        root.style.setProperty(key, value ?? null);
       });
 
       this.metrics.set("batchUpdateTime", performance.now() - startTime);
@@ -269,7 +287,7 @@ class ThemePerformanceOptimizer {
    * @param {string} theme - 主题名称
    * @returns {Promise<Object>} 切换结果
    */
-  async executeTransition(theme) {
+  async executeTransition(theme: string) {
     const startTime = performance.now();
 
     // 准备过渡
@@ -289,7 +307,9 @@ class ThemePerformanceOptimizer {
     return result;
   }
 
-  async applyTheme(themeName) {
+  async applyTheme(
+    themeName: string,
+  ): Promise<{ name: string; variables: Record<string, string>; css: string }> {
     return { name: themeName, variables: {}, css: "" };
   }
 
@@ -326,7 +346,7 @@ class ThemePerformanceOptimizer {
 
     config.willChangeTargets.forEach((selector) => {
       try {
-        const elements = document.querySelectorAll(selector);
+        const elements = document.querySelectorAll<HTMLElement>(selector);
         elements.forEach((el) => {
           el.style.willChange = willChangeValue;
           el.classList.add(WILL_CHANGE_CLASS);
@@ -415,17 +435,17 @@ class ThemePerformanceOptimizer {
     }
   }
 
-  debounce(func, wait) {
-    let timeout;
-    return function (...args) {
-      clearTimeout(timeout);
+  debounce(func: (...args: unknown[]) => void, wait: number) {
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    return function (...args: unknown[]) {
+      if (timeout) clearTimeout(timeout);
       timeout = setTimeout(() => func(...args), wait);
     };
   }
 
-  throttle(func, limit) {
-    let inThrottle;
-    return function (...args) {
+  throttle(func: (...args: unknown[]) => void, limit: number) {
+    let inThrottle = false;
+    return function (this: unknown, ...args: unknown[]) {
       if (!inThrottle) {
         func.apply(this, args);
         inThrottle = true;
@@ -439,13 +459,14 @@ export const themePerformanceOptimizer = new ThemePerformanceOptimizer();
 
 export const themePerformanceUtils = {
   // 主题应用
-  applyTheme: (themeName) => themePerformanceOptimizer.applyTheme(themeName),
+  applyTheme: (themeName: string) =>
+    themePerformanceOptimizer.applyTheme(themeName),
   preloadTheme: () => Promise.resolve(),
 
   // 过渡管理
   prepareTransition: () => themePerformanceOptimizer.prepareTransition(),
   cleanupTransition: () => themePerformanceOptimizer.cleanupTransition(),
-  executeTransition: (theme) =>
+  executeTransition: (theme: string) =>
     themePerformanceOptimizer.executeTransition(theme),
 
   // 性能检测
@@ -456,7 +477,7 @@ export const themePerformanceUtils = {
     themePerformanceOptimizer.resetPerformanceCache(),
 
   // CSS变量批量更新
-  batchUpdateCSSVariables: (variables) =>
+  batchUpdateCSSVariables: (variables: Record<string, string>) =>
     themePerformanceOptimizer.batchUpdateCSSVariables(variables),
 
   // 报告和缓存
@@ -481,7 +502,7 @@ export function useThemePerformance() {
     cleanupTransition: () => themePerformanceOptimizer.cleanupTransition(),
     detectDevicePerformance: () =>
       themePerformanceOptimizer.detectDevicePerformance(),
-    batchUpdateCSSVariables: (variables) =>
+    batchUpdateCSSVariables: (variables: Record<string, string>) =>
       themePerformanceOptimizer.batchUpdateCSSVariables(variables),
   };
 }

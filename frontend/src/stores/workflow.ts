@@ -17,6 +17,82 @@ export const DATA_CHANGE_EVENTS = _DATA_CHANGE_EVENTS;
 const WORKFLOW_STORAGE_KEY = "autograph_workflow_state";
 const WORKFLOW_EXPIRY_HOURS = 24;
 
+// ==================== 类型定义 ====================
+type TabName = "collection" | "generation" | "publishing";
+
+interface TabSnapshot {
+  scrollTop: number;
+  timestamp: number;
+}
+
+interface CollectionState {
+  isCollecting: boolean;
+  lastCollectedAt: string | null;
+  selectedIds: Array<string | number>;
+  form: {
+    keyword: string;
+    platform: string;
+    [key: string]: unknown;
+  };
+}
+
+interface GenerationState {
+  isGenerating: boolean;
+  lastGeneratedAt: string | null;
+  form: Record<string, unknown>;
+}
+
+interface PublishingState {
+  isPublishing: boolean;
+  lastPublishedAt: string | null;
+  form: Record<string, unknown>;
+}
+
+interface WorkflowContext {
+  lastCompletedStep: TabName | null;
+  pendingData: unknown[];
+  sourcePageContext: Record<string, { savedAt: number; [key: string]: unknown }>;
+  collection: {
+    selectedPlatforms: string[];
+    keywords: string[];
+    lastCollectedIds: Array<string | number>;
+    collectedCount: number;
+  };
+  generation: {
+    sourceDataIds: Array<string | number>;
+    contentType: string;
+    generatedContentId: string | number | null;
+    generatedCount: number;
+  };
+  publishing: {
+    contentId: string | number | null;
+    selectedPlatforms: string[];
+    publishedCount: number;
+  };
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+interface WorkflowGuide {
+  showNextStepHint: boolean;
+  nextStep: TabName | null;
+  completedSteps: TabName[];
+  highlightedTab: TabName | null;
+}
+
+interface NavigationContext {
+  from: string | null;
+  fromTab: TabName | null;
+  context: Record<string, unknown>;
+  showBackHint: boolean;
+  navigatedAt: number | null;
+}
+
+interface QuickAction {
+  id: string;
+  [key: string]: unknown;
+}
+
 /**
  * Workflow Store - 工作流状态管理（门面层）
  *
@@ -30,7 +106,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   const eventBusStore = useEventBusStore();
 
   // ==================== 创作中心状态 ====================
-  const currentTab = ref("collection");
+  const currentTab = ref<TabName>("collection");
 
   const pipelineCounts = ref({
     collection: 0,
@@ -38,10 +114,10 @@ export const useWorkflowStore = defineStore("workflow", () => {
     publishing: 0,
   });
 
-  const selectedCollectionIds = ref([]);
-  const selectedGenerationId = ref(null);
+  const selectedCollectionIds = ref<Array<string | number>>([]);
+  const selectedGenerationId = ref<string | number | null>(null);
 
-  const collectionState = ref({
+  const collectionState = ref<CollectionState>({
     isCollecting: false,
     lastCollectedAt: null,
     selectedIds: [],
@@ -51,26 +127,26 @@ export const useWorkflowStore = defineStore("workflow", () => {
     },
   });
 
-  const generationState = ref({
+  const generationState = ref<GenerationState>({
     isGenerating: false,
     lastGeneratedAt: null,
     form: {},
   });
 
-  const publishingState = ref({
+  const publishingState = ref<PublishingState>({
     isPublishing: false,
     lastPublishedAt: null,
     form: {},
   });
 
-  const tabStateSnapshots = ref({
+  const tabStateSnapshots = ref<Record<TabName, TabSnapshot | null>>({
     collection: null,
     generation: null,
     publishing: null,
   });
 
   // ==================== 工作流上下文状态 ====================
-  const workflowContext = ref({
+  const workflowContext = ref<WorkflowContext>({
     lastCompletedStep: null,
     pendingData: [],
     sourcePageContext: {},
@@ -96,7 +172,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   });
 
   // 工作流引导状态
-  const workflowGuide = ref({
+  const workflowGuide = ref<WorkflowGuide>({
     showNextStepHint: false,
     nextStep: null,
     completedSteps: [],
@@ -104,7 +180,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   });
 
   // 导航上下文
-  const navigationContext = ref({
+  const navigationContext = ref<NavigationContext>({
     from: null,
     fromTab: null,
     context: {},
@@ -113,8 +189,8 @@ export const useWorkflowStore = defineStore("workflow", () => {
   });
 
   // 快速操作
-  const quickActions = ref([]);
-  const quickActionPosition = ref("bottom-right");
+  const quickActions = ref<QuickAction[]>([]);
+  const quickActionPosition = ref<string>("bottom-right");
 
   // ==================== Getters - 创作中心 ====================
 
@@ -186,7 +262,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
 
   // ==================== Actions - 创作中心 ====================
 
-  function switchTab(tab) {
+  function switchTab(tab: TabName) {
     if (!["collection", "generation", "publishing"].includes(tab)) return;
     if (tab === currentTab.value) return;
 
@@ -212,14 +288,14 @@ export const useWorkflowStore = defineStore("workflow", () => {
     });
   }
 
-  function switchTabByIndex(tabIndex) {
-    const tabs = ["collection", "generation", "publishing"];
+  function switchTabByIndex(tabIndex: number) {
+    const tabs: TabName[] = ["collection", "generation", "publishing"];
     if (tabIndex >= 1 && tabIndex <= tabs.length) {
       switchTab(tabs[tabIndex - 1]);
     }
   }
 
-  function passDataToGeneration(ids, autoSwitch = true) {
+  function passDataToGeneration(ids: Array<string | number>, autoSwitch = true) {
     selectedCollectionIds.value = ids;
     generationState.value.form = {
       ...generationState.value.form,
@@ -230,7 +306,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     }
   }
 
-  function passContentToPublishing(contentId, autoSwitch = true) {
+  function passContentToPublishing(contentId: string | number, autoSwitch = true) {
     selectedGenerationId.value = contentId;
     publishingState.value.form = {
       ...publishingState.value.form,
@@ -262,15 +338,15 @@ export const useWorkflowStore = defineStore("workflow", () => {
     }
   }
 
-  function updateCollectionState(state) {
+  function updateCollectionState(state: Partial<CollectionState>) {
     collectionState.value = { ...collectionState.value, ...state };
   }
 
-  function updateGenerationState(state) {
+  function updateGenerationState(state: Partial<GenerationState>) {
     generationState.value = { ...generationState.value, ...state };
   }
 
-  function updatePublishingState(state) {
+  function updatePublishingState(state: Partial<PublishingState>) {
     publishingState.value = { ...publishingState.value, ...state };
   }
 
@@ -279,7 +355,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     selectedGenerationId.value = null;
   }
 
-  function setCollectionKeyword(keyword, platform = null) {
+  function setCollectionKeyword(keyword: string, platform: string | null = null) {
     collectionState.value.form.keyword = keyword;
     if (platform) {
       collectionState.value.form.platform = platform;
@@ -288,29 +364,29 @@ export const useWorkflowStore = defineStore("workflow", () => {
   }
 
   // 主要操作回调函数
-  const primaryActionCallbacks = ref({
+  const primaryActionCallbacks = ref<Record<TabName, (() => void) | null>>({
     collection: null,
     generation: null,
     publishing: null,
   });
 
-  function registerPrimaryAction(tab, callback) {
+  function registerPrimaryAction(tab: TabName, callback: () => void) {
     if (["collection", "generation", "publishing"].includes(tab)) {
       primaryActionCallbacks.value[tab] = callback;
     }
   }
 
-  function unregisterPrimaryAction(tab) {
+  function unregisterPrimaryAction(tab: TabName) {
     if (["collection", "generation", "publishing"].includes(tab)) {
       primaryActionCallbacks.value[tab] = null;
     }
   }
 
-  function executePrimaryAction(tab = null, ...args) {
+  function executePrimaryAction(tab: TabName | null = null, ...args: unknown[]) {
     const targetTab = tab || currentTab.value;
     const callback = primaryActionCallbacks.value[targetTab];
     if (callback && typeof callback === "function") {
-      callback(...args);
+      (callback as (...a: unknown[]) => void)(...args);
       return true;
     } else {
       log.warn(`No primary action registered for tab: ${targetTab}`);
@@ -320,7 +396,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
 
   // ==================== Actions - 工作流上下文管理 ====================
 
-  function savePageContext(page, context) {
+  function savePageContext(page: string, context: Record<string, unknown>) {
     if (!page || typeof context !== "object") {
       log.warn("savePageContext: Invalid parameters");
       return;
@@ -333,12 +409,12 @@ export const useWorkflowStore = defineStore("workflow", () => {
     persistWorkflowState();
   }
 
-  function getPageContext(page) {
+  function getPageContext(page: string) {
     if (!page) return null;
     return workflowContext.value.sourcePageContext[page] || null;
   }
 
-  function clearPageContext(page = null) {
+  function clearPageContext(page: string | null = null) {
     if (page) {
       delete workflowContext.value.sourcePageContext[page];
     } else {
@@ -348,8 +424,8 @@ export const useWorkflowStore = defineStore("workflow", () => {
     persistWorkflowState();
   }
 
-  function markStepCompleted(step) {
-    const validSteps = ["collection", "generation", "publishing"];
+  function markStepCompleted(step: TabName) {
+    const validSteps: TabName[] = ["collection", "generation", "publishing"];
     if (!validSteps.includes(step)) {
       log.warn("markStepCompleted: Invalid step");
       return;
@@ -359,7 +435,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     if (!workflowGuide.value.completedSteps.includes(step)) {
       workflowGuide.value.completedSteps.push(step);
     }
-    const nextStepMap = {
+    const nextStepMap: Record<TabName, TabName | null> = {
       collection: "generation",
       generation: "publishing",
       publishing: null,
@@ -412,7 +488,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     }
   }
 
-  function updateCollectionContext(context) {
+  function updateCollectionContext(context: Partial<WorkflowContext["collection"]>) {
     workflowContext.value.collection = {
       ...workflowContext.value.collection,
       ...context,
@@ -421,7 +497,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     persistWorkflowState();
   }
 
-  function updateGenerationContext(context) {
+  function updateGenerationContext(context: Partial<WorkflowContext["generation"]>) {
     workflowContext.value.generation = {
       ...workflowContext.value.generation,
       ...context,
@@ -430,7 +506,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     persistWorkflowState();
   }
 
-  function updatePublishingContext(context) {
+  function updatePublishingContext(context: Partial<WorkflowContext["publishing"]>) {
     workflowContext.value.publishing = {
       ...workflowContext.value.publishing,
       ...context,
@@ -444,7 +520,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     workflowGuide.value.highlightedTab = null;
   }
 
-  function showWorkflowGuide(nextStep) {
+  function showWorkflowGuide(nextStep: TabName) {
     if (["collection", "generation", "publishing"].includes(nextStep)) {
       workflowGuide.value.showNextStepHint = true;
       workflowGuide.value.nextStep = nextStep;
@@ -454,7 +530,10 @@ export const useWorkflowStore = defineStore("workflow", () => {
 
   // ==================== Actions - 事件通知（委托 eventBusStore） ====================
 
-  function notifyCollectionComplete(result) {
+  function notifyCollectionComplete(result: {
+    ids?: Array<string | number>;
+    count?: number;
+  }) {
     eventBusStore.broadcastDataChange(
       DATA_CHANGE_EVENTS.COLLECTION_COMPLETE,
       result,
@@ -468,14 +547,16 @@ export const useWorkflowStore = defineStore("workflow", () => {
     markStepCompleted("collection");
   }
 
-  function notifyCollectionUpdate(data) {
+  function notifyCollectionUpdate(data: unknown) {
     eventBusStore.broadcastDataChange(
       DATA_CHANGE_EVENTS.COLLECTION_UPDATE,
       data,
     );
   }
 
-  function notifyGenerationComplete(result) {
+  function notifyGenerationComplete(result: {
+    id?: string | number | null;
+  }) {
     eventBusStore.broadcastDataChange(
       DATA_CHANGE_EVENTS.GENERATION_COMPLETE,
       result,
@@ -488,14 +569,14 @@ export const useWorkflowStore = defineStore("workflow", () => {
     markStepCompleted("generation");
   }
 
-  function notifyGenerationUpdate(data) {
+  function notifyGenerationUpdate(data: unknown) {
     eventBusStore.broadcastDataChange(
       DATA_CHANGE_EVENTS.GENERATION_UPDATE,
       data,
     );
   }
 
-  function notifyPublishingComplete(result) {
+  function notifyPublishingComplete(result: { successCount?: number }) {
     eventBusStore.broadcastDataChange(
       DATA_CHANGE_EVENTS.PUBLISHING_COMPLETE,
       result,
@@ -508,7 +589,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     markStepCompleted("publishing");
   }
 
-  function notifyPublishingUpdate(data) {
+  function notifyPublishingUpdate(data: unknown) {
     eventBusStore.broadcastDataChange(
       DATA_CHANGE_EVENTS.PUBLISHING_UPDATE,
       data,
@@ -517,7 +598,12 @@ export const useWorkflowStore = defineStore("workflow", () => {
 
   // ==================== Actions - 导航上下文 ====================
 
-  function setNavigationContext(params) {
+  function setNavigationContext(params: {
+    from?: string | null;
+    fromTab?: TabName | null;
+    context?: Record<string, unknown>;
+    showBackHint?: boolean;
+  }) {
     navigationContext.value = {
       from: params.from || null,
       fromTab: params.fromTab || null,
@@ -555,7 +641,10 @@ export const useWorkflowStore = defineStore("workflow", () => {
     );
   }
 
-  function prepareNavigateToFullPage(targetPage, context = {}) {
+  function prepareNavigateToFullPage(
+    targetPage: string,
+    context: Record<string, unknown> = {},
+  ) {
     setNavigationContext({
       from: "creation-center",
       fromTab: currentTab.value,
@@ -571,7 +660,10 @@ export const useWorkflowStore = defineStore("workflow", () => {
     });
   }
 
-  function prepareReturnToCreationCenter(sourcePage, result = {}) {
+  function prepareReturnToCreationCenter(
+    sourcePage: string,
+    result: Record<string, unknown> = {},
+  ) {
     setNavigationContext({
       from: sourcePage,
       fromTab: null,
@@ -580,34 +672,42 @@ export const useWorkflowStore = defineStore("workflow", () => {
     });
   }
 
-  function applyNavigationContext(targetPage) {
+  function applyNavigationContext(targetPage: string) {
     const navContext = getNavigationContext();
     if (!navContext.from) return;
-    const context = navContext.context || {};
-    if (targetPage === "data-collection" && context.form) {
-      updateCollectionState({ form: context.form });
-    } else if (targetPage === "ai-generation" && context.form) {
-      updateGenerationState({ form: context.form });
-    } else if (targetPage === "publishing" && context.form) {
-      updatePublishingState({ form: context.form });
+    const context = (navContext.context || {}) as Record<string, any>;
+    const form = context.form;
+    if (targetPage === "data-collection" && form) {
+      updateCollectionState({ form });
+    } else if (targetPage === "ai-generation" && form) {
+      updateGenerationState({ form });
+    } else if (targetPage === "publishing" && form) {
+      updatePublishingState({ form });
     }
-    if (context.workflowState) {
-      if (context.workflowState.collectionState) {
+    const workflowState = context.workflowState as
+      | {
+          collectionState?: Partial<CollectionState>;
+          generationState?: Partial<GenerationState>;
+          publishingState?: Partial<PublishingState>;
+        }
+      | undefined;
+    if (workflowState) {
+      if (workflowState.collectionState) {
         collectionState.value = {
           ...collectionState.value,
-          ...context.workflowState.collectionState,
+          ...workflowState.collectionState,
         };
       }
-      if (context.workflowState.generationState) {
+      if (workflowState.generationState) {
         generationState.value = {
           ...generationState.value,
-          ...context.workflowState.generationState,
+          ...workflowState.generationState,
         };
       }
-      if (context.workflowState.publishingState) {
+      if (workflowState.publishingState) {
         publishingState.value = {
           ...publishingState.value,
-          ...context.workflowState.publishingState,
+          ...workflowState.publishingState,
         };
       }
     }
@@ -615,24 +715,24 @@ export const useWorkflowStore = defineStore("workflow", () => {
 
   // ==================== Actions - 快速操作 ====================
 
-  function setQuickActions(actions) {
+  function setQuickActions(actions: QuickAction[]) {
     quickActions.value = actions;
   }
 
-  function addQuickAction(action) {
+  function addQuickAction(action: QuickAction) {
     quickActions.value.push(action);
   }
 
-  function removeQuickAction(actionId) {
+  function removeQuickAction(actionId: string) {
     const index = quickActions.value.findIndex(
-      (a) => a.id === actionId || a === actionId,
+      (a) => a.id === actionId || a.id === actionId,
     );
     if (index > -1) {
       quickActions.value.splice(index, 1);
     }
   }
 
-  function setQuickActionPosition(position) {
+  function setQuickActionPosition(position: string) {
     quickActionPosition.value = position;
   }
 

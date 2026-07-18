@@ -47,6 +47,24 @@ interface AutoSaveManagerOptions {
   persistenceKey?: string;
 }
 
+/** 跨标签页消息 */
+interface CrossTabMessage {
+  type: string;
+  key: string;
+  value?: unknown;
+  source?: string;
+  timestamp?: number;
+}
+
+/** registerAutoSave 选项 */
+interface RegisterAutoSaveOptions {
+  onSaveStart?: () => void;
+  onSaveSuccess?: () => void;
+  onSaveError?: (error: unknown) => void;
+  onCrossTabUpdate?: (value: unknown) => void;
+  debounceDelay?: number;
+}
+
 /**
  * 自动保存管理器
  */
@@ -114,7 +132,7 @@ export class AutoSaveManager {
   /**
    * 处理跨标签页消息
    */
-  _handleCrossTabMessage(data) {
+  _handleCrossTabMessage(data: CrossTabMessage) {
     if (data.type === "autosave_update") {
       // 触发更新回调
       const callback = this.saveCallbacks.get(data.key);
@@ -127,13 +145,13 @@ export class AutoSaveManager {
   /**
    * 处理localStorage事件（跨标签页同步降级方案）
    */
-  _handleStorageEvent(event) {
+  _handleStorageEvent(event: StorageEvent) {
     if (event.key && event.key.startsWith(this.storagePrefix)) {
       const key = event.key.substring(this.storagePrefix.length);
       const callback = this.saveCallbacks.get(key);
       if (callback && callback.onCrossTabUpdate) {
         try {
-          const value = JSON.parse(event.newValue);
+          const value = JSON.parse(event.newValue || "null");
           callback.onCrossTabUpdate(value);
         } catch (error) {
           console.error("Failed to parse cross-tab update:", error);
@@ -145,7 +163,7 @@ export class AutoSaveManager {
   /**
    * 广播跨标签页更新
    */
-  _broadcastUpdate(key, value) {
+  _broadcastUpdate(key: string, value: unknown) {
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -171,7 +189,11 @@ export class AutoSaveManager {
    * @param {Function} options.onCrossTabUpdate - 跨标签页更新回调
    * @param {number} options.debounceDelay - 防抖延迟（毫秒）
    */
-  registerAutoSave(key, saveFunction, options = {}) {
+  registerAutoSave(
+    key: string,
+    saveFunction: (data: unknown) => Promise<void> | void,
+    options: RegisterAutoSaveOptions = {},
+  ) {
     const debounceDelay = options.debounceDelay || this.debounceDelay;
 
     // 保存回调
@@ -192,7 +214,7 @@ export class AutoSaveManager {
     });
 
     // 返回触发自动保存的函数
-    return (data) => {
+    return (data: unknown) => {
       this._triggerAutoSave(key, data, debounceDelay);
     };
   }
@@ -200,10 +222,10 @@ export class AutoSaveManager {
   /**
    * 触发自动保存
    */
-  _triggerAutoSave(key, data, debounceDelay) {
+  _triggerAutoSave(key: string, data: unknown, debounceDelay: number) {
     // 清除现有的防抖计时器
     if (this.debounceTimers.has(key)) {
-      clearTimeout(this.debounceTimers.get(key));
+      clearTimeout(this.debounceTimers.get(key)!);
     }
 
     // 设置新的防抖计时器
@@ -217,11 +239,12 @@ export class AutoSaveManager {
   /**
    * 执行保存
    */
-  async _performSave(key, data) {
+  async _performSave(key: string, data: unknown) {
     const callback = this.saveCallbacks.get(key);
     if (!callback) return;
 
     const status = this.saveStatus.get(key);
+    if (!status) return;
     status.isSaving = true;
 
     // 触发保存开始回调
@@ -277,7 +300,7 @@ export class AutoSaveManager {
   /**
    * 调度重试
    */
-  _scheduleRetry(key, data) {
+  _scheduleRetry(key: string, data: unknown) {
     const failedSave = this.failedSaves.get(key);
     if (!failedSave) return;
 
@@ -292,7 +315,7 @@ export class AutoSaveManager {
 
     // 清除现有的重试计时器
     if (this.retryQueues.has(key)) {
-      clearTimeout(this.retryQueues.get(key));
+      clearTimeout(this.retryQueues.get(key)!);
     }
 
     // 设置新的重试计时器
@@ -310,10 +333,10 @@ export class AutoSaveManager {
   /**
    * 立即保存（不等待防抖）
    */
-  async saveNow(key, data) {
+  async saveNow(key: string, data: unknown) {
     // 清除防抖计时器
     if (this.debounceTimers.has(key)) {
-      clearTimeout(this.debounceTimers.get(key));
+      clearTimeout(this.debounceTimers.get(key)!);
       this.debounceTimers.delete(key);
     }
 
@@ -324,7 +347,7 @@ export class AutoSaveManager {
   /**
    * 获取保存状态
    */
-  getSaveStatus(key) {
+  getSaveStatus(key: string): SaveStatus | null {
     return this.saveStatus.get(key) || null;
   }
 
@@ -387,7 +410,7 @@ export class PreferencePersistenceManager {
   /**
    * 设置偏好
    */
-  setPreference(key, value) {
+  setPreference(key: string, value: unknown) {
     this.preferences.set(key, value);
     this.cache.set(key, value);
 
@@ -399,7 +422,7 @@ export class PreferencePersistenceManager {
   /**
    * 获取偏好
    */
-  getPreference(key, defaultValue = null) {
+  getPreference(key: string, defaultValue: unknown = null) {
     // 先从内存获取
     if (this.preferences.has(key)) {
       return this.preferences.get(key);
@@ -431,15 +454,16 @@ export class PreferencePersistenceManager {
   /**
    * 监听偏好变更
    */
-  onPreferenceChange(key, callback) {
+  onPreferenceChange(key: string, callback: (value: unknown) => void) {
     if (!this.changeCallbacks.has(key)) {
       this.changeCallbacks.set(key, []);
     }
-    this.changeCallbacks.get(key).push(callback);
+    this.changeCallbacks.get(key)!.push(callback);
 
     // 返回取消监听函数
     return () => {
       const callbacks = this.changeCallbacks.get(key);
+      if (!callbacks) return;
       const index = callbacks.indexOf(callback);
       if (index > -1) {
         callbacks.splice(index, 1);
@@ -450,7 +474,7 @@ export class PreferencePersistenceManager {
   /**
    * 删除偏好
    */
-  deletePreference(key) {
+  deletePreference(key: string) {
     this.preferences.delete(key);
     this.cache.delete(key);
   }
@@ -494,7 +518,7 @@ export class FormDataRecoveryManager {
   /**
    * 保存表单数据
    */
-  saveFormData(formId, data) {
+  saveFormData(formId: string, data: unknown) {
     this.formData.set(formId, {
       data,
       timestamp: Date.now(),
@@ -505,10 +529,10 @@ export class FormDataRecoveryManager {
   /**
    * 恢复表单数据
    */
-  recoverFormData(formId) {
+  recoverFormData(formId: string): unknown {
     // 先从内存获取
     if (this.formData.has(formId)) {
-      return this.formData.get(formId).data;
+      return this.formData.get(formId)!.data;
     }
 
     // 从localStorage获取
@@ -527,14 +551,14 @@ export class FormDataRecoveryManager {
   /**
    * 检查是否有未保存的数据
    */
-  hasUnsavedData(formId) {
+  hasUnsavedData(formId: string) {
     return this.formData.has(formId) || this.cache.has(formId);
   }
 
   /**
    * 清除表单数据
    */
-  clearFormData(formId) {
+  clearFormData(formId: string) {
     this.formData.delete(formId);
     this.cache.delete(formId);
   }
@@ -550,15 +574,16 @@ export class FormDataRecoveryManager {
   /**
    * 注册恢复回调
    */
-  onFormRecovery(formId, callback) {
+  onFormRecovery(formId: string, callback: (data: unknown) => void) {
     if (!this.recoveryCallbacks.has(formId)) {
       this.recoveryCallbacks.set(formId, []);
     }
-    this.recoveryCallbacks.get(formId).push(callback);
+    this.recoveryCallbacks.get(formId)!.push(callback);
 
     // 返回取消注册函数
     return () => {
       const callbacks = this.recoveryCallbacks.get(formId);
+      if (!callbacks) return;
       const index = callbacks.indexOf(callback);
       if (index > -1) {
         callbacks.splice(index, 1);
@@ -569,7 +594,7 @@ export class FormDataRecoveryManager {
   /**
    * 触发恢复回调
    */
-  triggerRecovery(formId, data) {
+  triggerRecovery(formId: string, data: unknown) {
     const callbacks = this.recoveryCallbacks.get(formId) || [];
     callbacks.forEach((callback) => callback(data));
   }
@@ -577,7 +602,10 @@ export class FormDataRecoveryManager {
   /**
    * 在页面卸载前保存数据
    */
-  setupBeforeUnloadSave(formId, getFormDataFn) {
+  setupBeforeUnloadSave(
+    formId: string,
+    getFormDataFn: () => unknown,
+  ) {
     const handleBeforeUnload = () => {
       const data = getFormDataFn();
       if (data) {
@@ -644,11 +672,11 @@ export class CrossTabSyncManager {
   /**
    * 处理消息
    */
-  _handleMessage(data) {
+  _handleMessage(data: CrossTabMessage) {
     if (data.type === "sync_update") {
       const callback = this.syncCallbacks.get(data.key);
       if (callback) {
-        callback(data.value, data.source);
+        callback(data.value, data.source || "");
       }
     }
   }
@@ -656,7 +684,7 @@ export class CrossTabSyncManager {
   /**
    * 广播更新
    */
-  broadcastUpdate(key, value) {
+  broadcastUpdate(key: string, value: unknown) {
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -675,7 +703,10 @@ export class CrossTabSyncManager {
   /**
    * 注册同步回调
    */
-  onSync(key, callback) {
+  onSync(
+    key: string,
+    callback: (value: unknown, source: string) => void,
+  ) {
     this.syncCallbacks.set(key, callback);
 
     // 返回取消注册函数
@@ -687,14 +718,17 @@ export class CrossTabSyncManager {
   /**
    * 默认冲突解决策略（最后写入获胜）
    */
-  _defaultConflictResolver(local, remote) {
+  _defaultConflictResolver(
+    local: { timestamp: number; value: unknown },
+    remote: { timestamp: number; value: unknown },
+  ): unknown {
     return remote.timestamp > local.timestamp ? remote.value : local.value;
   }
 
   /**
    * 设置自定义冲突解决策略
    */
-  setConflictResolver(resolver) {
+  setConflictResolver(resolver: ConflictResolver) {
     this.conflictResolver = resolver;
   }
 

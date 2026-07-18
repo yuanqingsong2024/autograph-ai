@@ -18,6 +18,13 @@ interface PerformanceMetric {
   userAgent: string;
 }
 
+/** CLS 条目（lib.dom 中 LayoutShift 的最小子集，兼容旧版 TS） */
+interface LayoutShiftEntry {
+  readonly hadRecentInput: boolean;
+  readonly value: number;
+  readonly startTime: number;
+}
+
 /**
  * 性能监控器
  */
@@ -75,7 +82,7 @@ export class PerformanceTracker {
     // 监控 FID (First Input Delay)
     try {
       const fidObserver = new PerformanceObserver((list) => {
-        const entries = list.getEntries();
+        const entries = list.getEntries() as PerformanceEventTiming[];
         entries.forEach((entry) => {
           this.recordMetric("fid", entry.processingStart - entry.startTime);
         });
@@ -90,7 +97,7 @@ export class PerformanceTracker {
     try {
       let clsValue = 0;
       const clsObserver = new PerformanceObserver((list) => {
-        const entries = list.getEntries();
+        const entries = list.getEntries() as unknown as LayoutShiftEntry[];
         entries.forEach((entry) => {
           if (!entry.hadRecentInput) {
             clsValue += entry.value;
@@ -144,22 +151,36 @@ export class PerformanceTracker {
   }
 
   trackResourceTiming() {
-    const resources = performance.getEntriesByType("resource");
-    const resourceMetrics = {
+    const resources = performance.getEntriesByType(
+      "resource",
+    ) as PerformanceResourceTiming[];
+    type ResourceType = "script" | "stylesheet" | "image" | "font" | "other";
+    interface ResourceStat {
+      count: number;
+      size: number;
+      duration: number;
+    }
+    const resourceMetrics: {
+      totalResources: number;
+      totalSize: number;
+      byType: Record<ResourceType, ResourceStat>;
+    } = {
       totalResources: resources.length,
       totalSize: 0,
-      byType: {},
+      byType: {
+        script: { count: 0, size: 0, duration: 0 },
+        stylesheet: { count: 0, size: 0, duration: 0 },
+        image: { count: 0, size: 0, duration: 0 },
+        font: { count: 0, size: 0, duration: 0 },
+        other: { count: 0, size: 0, duration: 0 },
+      },
     };
 
     resources.forEach((resource) => {
-      const type = this.getResourceType(resource.name);
+      const type = this.getResourceType(resource.name) as ResourceType;
       const size = resource.transferSize || 0;
 
       resourceMetrics.totalSize += size;
-
-      if (!resourceMetrics.byType[type]) {
-        resourceMetrics.byType[type] = { count: 0, size: 0, duration: 0 };
-      }
 
       resourceMetrics.byType[type].count++;
       resourceMetrics.byType[type].size += size;
@@ -169,7 +190,7 @@ export class PerformanceTracker {
     this.recordMetric("resources", resourceMetrics);
   }
 
-  getResourceType(url: string) {
+  getResourceType(url: string): string {
     if (url.match(/\.(js|mjs)$/)) return "script";
     if (url.match(/\.css$/)) return "stylesheet";
     if (url.match(/\.(png|jpg|jpeg|gif|svg|webp|avif)$/)) return "image";
@@ -184,7 +205,7 @@ export class PerformanceTracker {
       this.metrics.set(name, []);
     }
 
-    this.metrics.get(name).push({
+    this.metrics.get(name)!.push({
       value,
       timestamp,
       url: window.location.href,
@@ -335,13 +356,14 @@ export class UserBehaviorTracker {
 
   trackClicks() {
     document.addEventListener("click", (event) => {
-      const target = event.target;
+      const target = event.target as Element | null;
+      if (!target) return;
       const elementInfo = {
         tagName: target.tagName,
         className: target.className,
         id: target.id,
         text: target.textContent?.substring(0, 100) || "",
-        href: target.href || null,
+        href: (target as HTMLAnchorElement).href || null,
       };
 
       this.sessionData.interactions++;
@@ -356,7 +378,7 @@ export class UserBehaviorTracker {
 
   trackScrolling() {
     let maxScrollDepth = 0;
-    let scrollTimer = null;
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
     const trackScroll = () => {
       const scrollTop =
@@ -371,7 +393,7 @@ export class UserBehaviorTracker {
       }
 
       // 防抖处理
-      clearTimeout(scrollTimer);
+      if (scrollTimer) clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
         this.recordEvent("scroll", {
           depth: scrollDepth,
@@ -387,18 +409,19 @@ export class UserBehaviorTracker {
   trackFormInteractions() {
     // 跟踪表单焦点
     document.addEventListener("focusin", (event) => {
-      if (event.target.matches("input, textarea, select")) {
-        this.recordEvent("formFocus", {
-          fieldType: event.target.type || event.target.tagName.toLowerCase(),
-          fieldName: event.target.name || event.target.id,
-          timestamp: Date.now(),
-        });
-      }
+      const target = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+      if (!target || !target.matches("input, textarea, select")) return;
+      this.recordEvent("formFocus", {
+        fieldType: target.type || target.tagName.toLowerCase(),
+        fieldName: target.name || target.id,
+        timestamp: Date.now(),
+      });
     });
 
     // 跟踪表单提交
     document.addEventListener("submit", (event) => {
-      const form = event.target;
+      const form = event.target as HTMLFormElement | null;
+      if (!form) return;
       const formData = new FormData(form);
       const fields = Array.from(formData.keys());
 
@@ -599,14 +622,15 @@ export class ErrorTracker {
     window.addEventListener(
       "error",
       (event) => {
-        if (event.target !== window) {
+        const target = event.target as Element | null;
+        if (target && target !== (window as unknown as Element)) {
           this.recordError({
             type: "resource",
-            message: `Failed to load resource: ${event.target.src || event.target.href}`,
+            message: `Failed to load resource: ${(target as HTMLImageElement).src || (target as HTMLLinkElement).href}`,
             element: {
-              tagName: event.target.tagName,
-              src: event.target.src,
-              href: event.target.href,
+              tagName: target.tagName,
+              src: (target as HTMLImageElement).src,
+              href: (target as HTMLLinkElement).href,
             },
             timestamp: Date.now(),
             url: window.location.href,
@@ -621,15 +645,17 @@ export class ErrorTracker {
   trackNetworkErrors() {
     // 拦截 fetch 请求
     const originalFetch = window.fetch;
-    window.fetch = async (...args) => {
+    const self = this;
+    window.fetch = async function (...args: Parameters<typeof fetch>) {
       try {
         const response = await originalFetch(...args);
+        const requestUrl = String(args[0]);
 
         if (!response.ok) {
-          this.recordError({
+          self.recordError({
             type: "network",
             message: `HTTP ${response.status}: ${response.statusText}`,
-            url: args[0],
+            url: requestUrl,
             status: response.status,
             statusText: response.statusText,
             timestamp: Date.now(),
@@ -640,11 +666,12 @@ export class ErrorTracker {
 
         return response;
       } catch (error) {
-        this.recordError({
+        const err = error as Error;
+        self.recordError({
           type: "network",
-          message: error.message,
-          url: args[0],
-          stack: error.stack,
+          message: err.message,
+          url: String(args[0]),
+          stack: err.stack,
           timestamp: Date.now(),
           requestUrl: window.location.href,
           userAgent: navigator.userAgent,
@@ -657,15 +684,34 @@ export class ErrorTracker {
     const originalXHROpen = XMLHttpRequest.prototype.open;
     const originalXHRSend = XMLHttpRequest.prototype.send;
 
-    XMLHttpRequest.prototype.open = function (method, url, ...args) {
+    type TrackedXHR = XMLHttpRequest & { _method?: string; _url?: string };
+
+    XMLHttpRequest.prototype.open = function (
+      this: TrackedXHR,
+      method: string,
+      url: string | URL,
+      async?: boolean,
+      username?: string | null,
+      password?: string | null,
+    ) {
       this._method = method;
-      this._url = url;
-      return originalXHROpen.call(this, method, url, ...args);
+      this._url = String(url);
+      return originalXHROpen.call(
+        this,
+        method,
+        url,
+        async as boolean,
+        username,
+        password,
+      );
     };
 
-    XMLHttpRequest.prototype.send = function (...args) {
+    XMLHttpRequest.prototype.send = function (
+      this: TrackedXHR,
+      ...args: unknown[]
+    ) {
       this.addEventListener("error", () => {
-        this.recordError({
+        self.recordError({
           type: "network",
           message: `XMLHttpRequest failed: ${this._method} ${this._url}`,
           method: this._method,
@@ -678,7 +724,7 @@ export class ErrorTracker {
 
       this.addEventListener("load", () => {
         if (this.status >= 400) {
-          this.recordError({
+          self.recordError({
             type: "network",
             message: `HTTP ${this.status}: ${this.statusText}`,
             method: this._method,
@@ -692,8 +738,8 @@ export class ErrorTracker {
         }
       });
 
-      return originalXHRSend.call(this, ...args);
-    }.bind(this);
+      return originalXHRSend.call(this, ...(args as [body?: Document | XMLHttpRequestBodyInit]));
+    };
   }
 
   recordError(errorData: Record<string, unknown>) {
@@ -710,10 +756,18 @@ export class ErrorTracker {
         width: screen.width,
         height: screen.height,
       },
-      connection: navigator.connection
+      connection: (navigator as Navigator & {
+        connection?: { effectiveType: string; downlink: number };
+      }).connection
         ? {
-            effectiveType: navigator.connection.effectiveType,
-            downlink: navigator.connection.downlink,
+            effectiveType: (
+              navigator as unknown as {
+                connection: { effectiveType: string };
+              }
+            ).connection.effectiveType,
+            downlink: (
+              navigator as unknown as { connection: { downlink: number } })
+              .connection.downlink,
           }
         : null,
     };
@@ -742,9 +796,8 @@ export class ErrorTracker {
       /script.*error/i,
     ];
 
-    return criticalPatterns.some((pattern) =>
-      pattern.test(errorData.message || ""),
-    );
+    const message = String(errorData.message || "");
+    return criticalPatterns.some((pattern) => pattern.test(message));
   }
 
   debouncedSendErrors = this.debounce(() => {
