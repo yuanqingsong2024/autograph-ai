@@ -65,18 +65,20 @@
 
 ---
 
-## M3：TODO 债务清理 + 文档对齐（第 5–6 周） 🔄 进行中
+## M3：TODO 债务清理 + 文档对齐（第 5–6 周） ✅ 已完成
 
 **目标**：清高价值 TODO，收敛文档到单一真相源。
 
 ### 任务
-- [x] `temp_results.py:67` 接入认证中间件真实用户 ID ✅（已实现）
-- [x] `useBatchOperations.ts` 撤销/重做实现 ✅（已实现）
+- [x] `temp_results.py:67` 接入认证中间件真实用户 ID ✅
+- [x] `useBatchOperations.ts` 撤销/重做实现 ✅
 - [x] `monitoring.py:204` 邮件告警 ✅（已降级为日志告警）
-- [x] `AIGenerationTab.vue:767` 打开编辑器 ✅（已实现）
-- [x] `ContextMenu.vue:94` 子菜单 ✅（已实现，含悬停延时 + 位置计算）
-- [x] README.md 更新 ✅ 已完成
-- [x] DEVELOPMENT_PLAN.md 快照更新 ✅（M1/M2/M3 进度已更新）
+- [x] `AIGenerationTab.vue:767` 打开编辑器 ✅
+- [x] `ContextMenu.vue:94` 子菜单 ✅（含悬停延时 + 位置计算 + 嵌套渲染）
+- [x] `test_auth.py` 重写 ✅（22 个测试，100% 通过）
+- [x] `limiter.py` TODO 注释清理 ✅（改为 Note 说明）
+- [x] README.md 更新 ✅
+- [x] DEVELOPMENT_PLAN.md 快照更新 ✅
 - [x] 未跟踪文件决策 ✅（无游离文件）
 - [x] roadmap 文档加"远期参考"头注 ✅
 
