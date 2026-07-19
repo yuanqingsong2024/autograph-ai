@@ -89,20 +89,20 @@
 
 ---
 
-## M4：部署就绪 checklist（不实际部署）（第 7–8 周） 🔄 部分完成
+## M4：部署就绪 checklist（不实际部署）（第 7–8 周） ✅ 已完成
 
 **目标**：产出可照做的部署手册 + 本地 dry-run 验证。
 
 ### 任务
 - [x] 完善 `docs/DEPLOYMENT.md` ✅
 - [x] 校对 `.env.production.example` ✅
-- [x] Alembic 迁移脚本验证 ✅（生成 25+1 张表）
-- [ ] 本地 Docker PostgreSQL dry-run（OrbStack 未运行，待启动后验证）
+- [x] Alembic 迁移脚本验证 ✅（生成 26 张表）
+- [x] 本地 Docker PostgreSQL dry-run ✅（26 表创建成功）
 - [x] 前端生产构建验证 ✅（npm run build 通过）
 
 ### 验收
 - [x] DEPLOYMENT.md 可被新人照做完成部署 ✅
-- [ ] 本地 PG dry-run 建表成功
+- [x] 本地 PG dry-run 建表成功 ✅（26 表，alembic_version = initial_schema）
 - [x] 生产构建无报错 ✅
 
 ---
