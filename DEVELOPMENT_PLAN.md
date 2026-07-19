@@ -153,7 +153,23 @@ Day 14 → 收集反馈迭代
 
 ---
 
-## 六、当前状态快照（2026-07-13）
+## 六、当前状态快照（2026-07-19）
+
+### 里程碑进度
+- **M1（阻断修复 + 可运行基线）**：✅ 已完成
+  - `uvicorn main:app` 启动成功，`/api/health` 200
+  - `pytest --collect-only` 0 error（307 测试可采集）
+  - `useDataCollection.ts` / `usePublishing.ts` parse 级错误清零
+- **M2（测试补齐 + CI 转绿）**：✅ 已完成
+  - CI 在 PR 上自动运行且通过（274 passed, 32 skipped, 2 xfailed）
+  - vue-tsc 0 error（2635→0 预存 strict 类型债全部清零）
+- **M3（TODO 债务清理 + 文档对齐）**：🔄 进行中
+  - ContextMenu.vue 子菜单功能 ✅ 已实现
+  - roadmap 文档头注 ✅ 已添加
+  - test_auth.py 重写待处理
+- **M4（部署就绪 checklist）**：🔄 部分完成
+  - DEPLOYMENT.md ✅ 完成
+  - 本地 PG dry-run 待验证
 
 ### 代码健康
 - SDK 测试：33/33 通过
@@ -172,17 +188,19 @@ Day 14 → 收集反馈迭代
 
 ### 已知预存问题（非本次范围）
 - backend 缺可选依赖：`playwright_stealth` / `bs4` / `feedparser`，导致 5 个测试模块收集失败
-- `useDataCollection.ts` / `usePublishing.ts` 存在预存类型错误
-- ~~`RichTextEditor.vue` 的 `BubbleMenu` 导入导致 `npm run build` 失败~~ ✅ 已修复（改用 `@tiptap/vue-3/menus` 子路径）
-- 工作区有未纳入版本控制的杂项：`deploy.sh/.bat`、`status.*`、`stop.*`、`DEPLOY.md`、`.zcode/`
+- ~~`useDataCollection.ts` / `usePublishing.ts` 存在预存类型错误~~ ✅ 已清零（M2 完成）
+- ~~`RichTextEditor.vue` 的 `BubbleMenu` 导入导致 `npm run build` 失败~~ ✅ 已修复
+- 工作区杂项已清理（`deploy.sh/.bat`、`status.*`、`stop.*`、`DEPLOY.md`、`.zcode/`）
 
 ---
 
 ## 七、下一步建议
 
-1. ~~收尾 SDK 解耦~~ ✅ 已完成（`/rewrite` 验收 + workflow 收口）
-2. ~~前端 SEO 页面~~ ✅ 已完成（SEOAnalyze / SEOOptimize + Pinia store，已接 6 个后端接口）
-3. ~~修复 `RichTextEditor.vue` tiptap 导入~~ ✅ 已完成（`@tiptap/vue-3/menus` 子路径，`npm run build` 通过）
-4. ~~统一 Alembic 迁移~~ ✅ 已完成（单次 `initial_schema` 含 25 表，清理 4 个 `_ensure_table_exists`，现有 DB stamp 成功）
-5. **SaaS MVP 部署上线**：按 `docs/DEPLOYMENT.md` 部署 Vercel + Railway + PostgreSQL（~$10/月）
-6. **可选**：补齐 backend 缺失的可选依赖，修复预存测试失败，把测试基线做实
+1. ~~收尾 SDK 解耦~~ ✅ 已完成
+2. ~~前端 SEO 页面~~ ✅ 已完成
+3. ~~修复 `RichTextEditor.vue` tiptap 导入~~ ✅ 已完成
+4. ~~统一 Alembic 迁移~~ ✅ 已完成
+5. ~~M2 类型债清理~~ ✅ 已完成（2635→0）
+6. **M3 TODO 清理**：完成 test_auth.py 重写
+7. **M4 本地 PG dry-run**：Docker PostgreSQL 建表验证
+8. **SaaS MVP 部署上线**：按 `docs/DEPLOYMENT.md` 部署 Vercel + Railway + PostgreSQL（~$10/月）
