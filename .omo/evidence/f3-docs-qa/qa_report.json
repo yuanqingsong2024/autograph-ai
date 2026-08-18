@@ -1,0 +1,62 @@
+{
+  "task": "F3 文档表面 QA（重做）",
+  "verdict": "confirmed",
+  "timestamp": "2026-08-11T02:10:00Z",
+  "rendered_docs": [
+    {
+      "source": "docs/README.md",
+      "html": "README.html",
+      "title": "Autograph.ai 项目文档",
+      "http_200": true,
+      "h1_nonempty": true,
+      "no_replacement_char": true,
+      "table_count": 0,
+      "code_block_count": 0,
+      "mermaid_block_count": 0,
+      "console_errors": 0
+    },
+    {
+      "source": "docs/architecture/geo-trusted-closed-loop-design.md",
+      "html": "architecture/geo-trusted-closed-loop-design.html",
+      "title": "可信 GEO 闭环详细设计",
+      "http_200": true,
+      "h1_nonempty": true,
+      "no_replacement_char": true,
+      "table_count": 25,
+      "code_block_count": 9,
+      "mermaid_block_count": 1,
+      "console_errors": 0
+    },
+    {
+      "source": "docs/roadmap/geo-trusted-closed-loop-development-tasks.md",
+      "html": "roadmap/geo-trusted-closed-loop-development-tasks.html",
+      "title": "可信 GEO 闭环开发任务",
+      "http_200": true,
+      "h1_nonempty": true,
+      "no_replacement_char": true,
+      "table_count": 1,
+      "code_block_count": 1,
+      "mermaid_block_count": 0,
+      "console_errors": 0
+    }
+  ],
+  "interlinks_verified": [
+    "README.html -> architecture/geo-trusted-closed-loop-design.html",
+    "architecture/geo-trusted-closed-loop-design.html -> roadmap/geo-trusted-closed-loop-development-tasks.html",
+    "roadmap/geo-trusted-closed-loop-development-tasks.html -> README.html"
+  ],
+  "screenshots": [
+    "README_1440x900.png",
+    "README_390x844.png",
+    "architecture_geo-trusted-closed-loop-design_1440x900.png",
+    "architecture_geo-trusted-closed-loop-design_390x844.png",
+    "roadmap_geo-trusted-closed-loop-development-tasks_1440x900.png",
+    "roadmap_geo-trusted-closed-loop-development-tasks_390x844.png"
+  ],
+  "cleanup": {
+    "http_server_pid": "13764",
+    "port_8765": "released",
+    "temp_render_dir": "/var/folders/gc/_7p7q3810hs24w_m6b0pz9000000gn/T/opencode/f3_render"
+  },
+  "notes": "使用项目已有 markdown-it@14.1.0 渲染，按 docs 镜像路径输出 HTML，相对 .md 链接重写为 .html。三份文档均 HTTP 200、主标题非空、无替换字符、表格/代码块/mermaid 可见、无 console error。"
+}

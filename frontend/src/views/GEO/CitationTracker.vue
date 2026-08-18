@@ -1,0 +1,753 @@
+<template>
+  <div class="citation-tracker">
+    <!-- 页面标题 -->
+    <div class="page-header">
+      <h1>AI 引用追踪</h1>
+      <p class="page-desc">追踪内容在各大 AI 平台（豆包、ChatGPT、Claude 等）中的引用情况</p>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid" v-if="stats">
+      <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats.total_tracks }}</span>
+          <span class="stat-label">追踪总数</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats.cited_tracks }}</span>
+          <span class="stat-label">已被引用</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📈</div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats.citation_rate }}%</span>
+          <span class="stat-label">引用率</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🔍</div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats.platform_stats?.length || 0 }}</span>
+          <span class="stat-label">监测平台</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 标签页 -->
+    <el-tabs v-model="activeTab" class="main-tabs">
+      <!-- 引用检测 -->
+      <el-tab-pane label="引用检测" name="check">
+        <div class="check-section">
+          <el-card class="input-card">
+            <template #header>
+              <div class="card-header">
+                <span>输入内容进行引用检测</span>
+              </div>
+            </template>
+            
+            <el-form :model="checkForm" label-width="100px">
+              <el-form-item label="内容标题">
+                <el-input v-model="checkForm.title" placeholder="输入内容标题" />
+              </el-form-item>
+              <el-form-item label="内容正文">
+                <el-input
+                  v-model="checkForm.content"
+                  type="textarea"
+                  :rows="8"
+                  placeholder="输入要检测的内容正文..."
+                />
+              </el-form-item>
+              <el-form-item label="选择平台">
+                <el-select
+                  v-model="checkForm.platform"
+                  placeholder="全部平台（推荐）"
+                  clearable
+                  style="width: 200px"
+                >
+                  <el-option label="全部平台" value="" />
+                  <el-option
+                    v-for="p in platforms"
+                    :key="p.id"
+                    :label="p.name"
+                    :value="p.id"
+                  />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="自定义关键词">
+                <el-select
+                  v-model="checkForm.keywords"
+                  multiple
+                  filterable
+                  allow-create
+                  default-first-option
+                  placeholder="输入关键词后按回车添加"
+                  style="width: 100%"
+                />
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" @click="handleCheck" :loading="checking">
+                  {{ checking ? '检测中...' : '开始检测' }}
+                </el-button>
+              </el-form-item>
+            </el-form>
+          </el-card>
+
+          <!-- 检测结果 -->
+          <el-card v-if="checkResults.length > 0" class="results-card">
+            <template #header>
+              <div class="card-header">
+                <span>检测结果</span>
+                <el-tag v-if="summary" type="success">
+                  发现 {{ summary.total_citations }} 处引用
+                </el-tag>
+              </div>
+            </template>
+            
+            <div class="results-summary" v-if="summary">
+              <p>追踪平台: <strong>{{ summary.total_tracked }}</strong> 个</p>
+              <p>已被引用: <strong>{{ summary.total_citations }}</strong> 个平台</p>
+              <p>引用率: <strong>{{ summary.citation_rate }}%</strong></p>
+            </div>
+
+            <el-table :data="checkResults" stripe class="results-table">
+              <el-table-column prop="platform_name" label="平台" width="120">
+                <template #default="{ row }">
+                  <el-tag :type="row.was_cited ? 'success' : 'info'">
+                    {{ row.platform_name }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="was_cited" label="状态" width="100">
+                <template #default="{ row }">
+                  <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
+                    {{ row.was_cited ? '已引用' : '未引用' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="citation_position" label="位置" width="80">
+                <template #default="{ row }">
+                  {{ row.citation_position || '-' }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="citation_relevance" label="相关性" width="100">
+                <template #default="{ row }">
+                  <el-progress
+                    v-if="row.citation_relevance"
+                    :percentage="Math.round(row.citation_relevance * 100)"
+                    :color="getProgressColor(row.citation_relevance)"
+                  />
+                  <span v-else>-</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="citation_snippet" label="引用片段" min-width="200">
+                <template #default="{ row }">
+                  <div v-if="row.citation_snippet" class="snippet-text">
+                    {{ row.citation_snippet }}
+                  </div>
+                  <span v-else class="text-muted">-</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="scanned_at" label="检测时间" width="160">
+                <template #default="{ row }">
+                  {{ formatTime(row.scanned_at) }}
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-card>
+        </div>
+      </el-tab-pane>
+
+      <!-- 追踪任务 -->
+      <el-tab-pane label="追踪任务" name="tracks">
+        <div class="tracks-section">
+          <!-- 筛选和操作 -->
+          <div class="tracks-toolbar">
+            <el-form inline>
+              <el-form-item label="状态">
+                <el-select v-model="trackFilter.status" placeholder="全部" clearable style="width: 120px">
+                  <el-option label="已引用" value="cited" />
+                  <el-option label="未引用" value="not_cited" />
+                  <el-option label="扫描中" value="scanned" />
+                  <el-option label="错误" value="error" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="平台">
+                <el-select v-model="trackFilter.platform" placeholder="全部" clearable style="width: 150px">
+                  <el-option
+                    v-for="p in platforms"
+                    :key="p.id"
+                    :label="p.name"
+                    :value="p.id"
+                  />
+                </el-select>
+              </el-form-item>
+              <el-form-item>
+                <el-button @click="loadTracks">筛选</el-button>
+                <el-button @click="resetFilter">重置</el-button>
+              </el-form-item>
+            </el-form>
+          </div>
+
+          <!-- 追踪列表 -->
+          <el-table :data="tracks" v-loading="loadingTracks" stripe>
+            <el-table-column prop="content_title" label="内容标题" min-width="200" show-overflow-tooltip />
+            <el-table-column prop="platform_name" label="平台" width="120">
+              <template #default="{ row }">
+                <el-tag>{{ row.platform_name }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="citation_status" label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="getStatusType(row.citation_status)">
+                  {{ getStatusText(row.citation_status) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="citation_count" label="引用次数" width="100">
+              <template #default="{ row }">
+                {{ row.citation_count || 0 }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="last_cited_at" label="最近引用" width="160">
+              <template #default="{ row }">
+                {{ formatTime(row.last_cited_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="last_scan_at" label="最近扫描" width="160">
+              <template #default="{ row }">
+                {{ formatTime(row.last_scan_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="180" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" link @click="viewTrackDetail(row)">
+                  详情
+                </el-button>
+                <el-button size="small" type="warning" link @click="rescanTrack(row)">
+                  重新扫描
+                </el-button>
+                <el-button size="small" type="danger" link @click="deleteTrack(row)">
+                  删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <!-- 分页 -->
+          <div class="pagination-wrapper">
+            <el-pagination
+              v-model:current-page="trackFilter.page"
+              :page-size="trackFilter.page_size"
+              :total="tracksTotal"
+              layout="total, prev, pager, next"
+              @current-change="loadTracks"
+            />
+          </div>
+        </div>
+      </el-tab-pane>
+
+      <!-- 平台统计 -->
+      <el-tab-pane label="平台统计" name="stats">
+        <div class="stats-section">
+          <el-row :gutter="20">
+            <el-col :span="12">
+              <el-card>
+                <template #header>
+                  <span>各平台引用情况</span>
+                </template>
+                <div v-if="stats?.platform_stats" class="platform-stats">
+                  <div
+                    v-for="ps in stats.platform_stats"
+                    :key="ps.platform"
+                    class="platform-stat-item"
+                  >
+                    <div class="platform-stat-header">
+                      <span class="platform-name">{{ ps.platform_name }}</span>
+                      <span class="platform-rate">{{ ps.rate }}%</span>
+                    </div>
+                    <el-progress
+                      :percentage="ps.rate"
+                      :color="getProgressColor(ps.rate / 100)"
+                      :show-text="false"
+                    />
+                    <div class="platform-stat-detail">
+                      已引用 {{ ps.cited }} / 总追踪 {{ ps.total }}
+                    </div>
+                  </div>
+                </div>
+              </el-card>
+            </el-col>
+            <el-col :span="12">
+              <el-card>
+                <template #header>
+                  <span>最近引用</span>
+                </template>
+                <el-timeline v-if="stats?.recent_citations?.length">
+                  <el-timeline-item
+                    v-for="citation in stats.recent_citations"
+                    :key="citation.id"
+                    :timestamp="formatTime(citation.last_cited_at)"
+                    placement="top"
+                  >
+                    <el-card class="citation-item">
+                      <h4>{{ citation.content_title }}</h4>
+                      <p>
+                        <el-tag size="small">{{ citation.platform_name }}</el-tag>
+                      </p>
+                    </el-card>
+                  </el-timeline-item>
+                </el-timeline>
+                <el-empty v-else description="暂无引用记录" />
+              </el-card>
+            </el-col>
+          </el-row>
+        </div>
+      </el-tab-pane>
+    </el-tabs>
+
+    <!-- 追踪详情对话框 -->
+    <el-dialog v-model="detailDialogVisible" title="追踪详情" width="800px">
+      <div v-if="selectedTrack" class="track-detail">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="内容标题">{{ selectedTrack.content_title }}</el-descriptions-item>
+          <el-descriptions-item label="监测平台">
+            <el-tag>{{ selectedTrack.platform_name }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="引用状态">
+            <el-tag :type="getStatusType(selectedTrack.citation_status)">
+              {{ getStatusText(selectedTrack.citation_status) }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="累计引用次数">
+            {{ selectedTrack.citation_count || 0 }}
+          </el-descriptions-item>
+          <el-descriptions-item label="首次引用时间">
+            {{ formatTime(selectedTrack.first_cited_at) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="最近引用时间">
+            {{ formatTime(selectedTrack.last_cited_at) }}
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <h4 style="margin-top: 20px">引用片段</h4>
+        <el-card v-if="selectedTrack.citation_snippet" class="snippet-card">
+          {{ selectedTrack.citation_snippet }}
+        </el-card>
+        <el-empty v-else description="暂无引用片段" />
+
+        <h4 style="margin-top: 20px">历史记录</h4>
+        <el-table :data="trackHistory" stripe size="small">
+          <el-table-column prop="scanned_at" label="扫描时间" width="160">
+            <template #default="{ row }">
+              {{ formatTime(row.scanned_at) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="was_cited" label="结果" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
+                {{ row.was_cited ? '已引用' : '未引用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="citation_position" label="位置" width="80" />
+          <el-table-column prop="search_query" label="搜索词" min-width="150" />
+        </el-table>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  checkCitation,
+  getCitationPlatforms,
+  getCitationTracks,
+  getCitationTrackDetail,
+  rescanCitationTrack,
+  deleteCitationTrack,
+  getCitationStats,
+  createCitationTrack,
+} from '@/api/modules/citationTracker'
+import type { AIPlatform, CitationTrack, CitationHistory } from '@/api/modules/citationTracker'
+
+// 状态
+const activeTab = ref('check')
+const checking = ref(false)
+const loadingTracks = ref(false)
+const detailDialogVisible = ref(false)
+
+// 表单
+const checkForm = reactive({
+  title: '',
+  content: '',
+  platform: '',
+  keywords: [] as string[],
+})
+
+// 数据
+const platforms = ref<AIPlatform[]>([])
+const checkResults = ref<any[]>([])
+const summary = ref<any>(null)
+const tracks = ref<CitationTrack[]>([])
+const tracksTotal = ref(0)
+const stats = ref<any>(null)
+const selectedTrack = ref<any>(null)
+const trackHistory = ref<CitationHistory[]>([])
+
+// 筛选
+const trackFilter = reactive({
+  page: 1,
+  page_size: 20,
+  status: '',
+  platform: '',
+})
+
+// 加载平台列表
+async function loadPlatforms() {
+  try {
+    const res = await getCitationPlatforms()
+    if (res.data?.platforms) {
+      platforms.value = res.data.platforms
+    }
+  } catch (error) {
+    console.error('加载平台列表失败:', error)
+  }
+}
+
+// 加载统计数据
+async function loadStats() {
+  try {
+    const res = await getCitationStats()
+    if (res.data) {
+      stats.value = res.data
+    }
+  } catch (error) {
+    console.error('加载统计失败:', error)
+  }
+}
+
+// 加载追踪列表
+async function loadTracks() {
+  loadingTracks.value = true
+  try {
+    const res = await getCitationTracks({
+      page: trackFilter.page,
+      page_size: trackFilter.page_size,
+      status: trackFilter.status || undefined,
+      platform: trackFilter.platform || undefined,
+    })
+    if (res.data) {
+      tracks.value = res.data.tracks || []
+      tracksTotal.value = res.data.total || 0
+    }
+  } catch (error) {
+    console.error('加载追踪列表失败:', error)
+  } finally {
+    loadingTracks.value = false
+  }
+}
+
+// 重置筛选
+function resetFilter() {
+  trackFilter.status = ''
+  trackFilter.platform = ''
+  trackFilter.page = 1
+  loadTracks()
+}
+
+// 检测引用
+async function handleCheck() {
+  if (!checkForm.content) {
+    ElMessage.warning('请输入内容正文')
+    return
+  }
+
+  checking.value = true
+  try {
+    const res = await checkCitation({
+      title: checkForm.title,
+      content: checkForm.content,
+      platform: checkForm.platform || undefined,
+      keywords: checkForm.keywords.length > 0 ? checkForm.keywords : undefined,
+    })
+
+    if (res.data) {
+      if (checkForm.platform) {
+        // 单平台检测
+        checkResults.value = [res.data]
+        summary.value = {
+          total_tracked: 1,
+          total_citations: res.data.was_cited ? 1 : 0,
+          citation_rate: res.data.was_cited ? 100 : 0,
+        }
+      } else {
+        // 全平台检测
+        checkResults.value = res.data.results || []
+        summary.value = res.data.summary
+      }
+      ElMessage.success('检测完成')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '检测失败')
+  } finally {
+    checking.value = false
+  }
+}
+
+// 查看详情
+async function viewTrackDetail(track: CitationTrack) {
+  try {
+    const res = await getCitationTrackDetail(track.id)
+    if (res.data) {
+      selectedTrack.value = res.data.track
+      trackHistory.value = res.data.history || []
+      detailDialogVisible.value = true
+    }
+  } catch (error) {
+    ElMessage.error('加载详情失败')
+  }
+}
+
+// 重新扫描
+async function rescanTrack(track: CitationTrack) {
+  try {
+    await ElMessageBox.confirm('确定要重新扫描吗？', '确认', {
+      type: 'warning',
+    })
+    const res = await rescanCitationTrack(track.id)
+    if (res.data) {
+      ElMessage.success(res.data.was_cited ? '发现引用！' : '未发现引用')
+      loadTracks()
+      loadStats()
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error('扫描失败')
+    }
+  }
+}
+
+// 删除追踪
+async function deleteTrack(track: CitationTrack) {
+  try {
+    await ElMessageBox.confirm('确定要删除此追踪任务吗？', '确认', {
+      type: 'warning',
+    })
+    await deleteCitationTrack(track.id)
+    ElMessage.success('删除成功')
+    loadTracks()
+    loadStats()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error('删除失败')
+    }
+  }
+}
+
+// 工具函数
+function getStatusType(status: string): string {
+  const map: Record<string, string> = {
+    cited: 'success',
+    not_cited: 'info',
+    pending: 'warning',
+    scanned: '',
+    error: 'danger',
+  }
+  return map[status] || ''
+}
+
+function getStatusText(status: string): string {
+  const map: Record<string, string> = {
+    cited: '已引用',
+    not_cited: '未引用',
+    pending: '待扫描',
+    scanned: '已扫描',
+    error: '错误',
+  }
+  return map[status] || status
+}
+
+function getProgressColor(value: number): string {
+  if (value >= 0.7) return '#67c23a'
+  if (value >= 0.4) return '#e6a23c'
+  return '#909399'
+}
+
+function formatTime(time: string | undefined): string {
+  if (!time) return '-'
+  return new Date(time).toLocaleString('zh-CN')
+}
+
+// 初始化
+onMounted(() => {
+  loadPlatforms()
+  loadStats()
+  loadTracks()
+})
+</script>
+
+<style scoped>
+.citation-tracker {
+  padding: 20px;
+}
+
+.page-header {
+  margin-bottom: 20px;
+}
+
+.page-header h1 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.page-desc {
+  color: #909399;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.stat-icon {
+  font-size: 32px;
+  margin-right: 16px;
+}
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #909399;
+}
+
+.main-tabs {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.input-card,
+.results-card {
+  margin-bottom: 20px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.results-summary {
+  background: #f5f7fa;
+  padding: 16px;
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+
+.results-summary p {
+  margin: 4px 0;
+}
+
+.results-table {
+  margin-top: 16px;
+}
+
+.snippet-text {
+  max-height: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: #606266;
+}
+
+.text-muted {
+  color: #c0c4cc;
+}
+
+.tracks-toolbar {
+  margin-bottom: 16px;
+}
+
+.pagination-wrapper {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.platform-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.platform-stat-item {
+  padding: 8px 0;
+}
+
+.platform-stat-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.platform-name {
+  font-weight: 500;
+}
+
+.platform-rate {
+  color: #67c23a;
+  font-weight: bold;
+}
+
+.platform-stat-detail {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+}
+
+.citation-item h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+}
+
+.snippet-card {
+  background: #f5f7fa;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  max-height: 150px;
+  overflow: auto;
+}
+
+.track-detail {
+  padding: 10px 0;
+}
+</style>

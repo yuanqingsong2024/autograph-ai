@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20260813T162812505Z-41970-22d284315012",
+  "runId": "20260813T162812505Z-41970-22d284315012",
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": [
+      {
+        "code": "baseline_partial",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline capture had enumeration or snapshot errors",
+        "affectsCompletion": false
+      }
+    ]
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": "dbe9f52efa032191801e80051f4279eb5c2e2c22",
+  "diffHash": "160b1092adb25789a0db9d929a84d16e4bc0859d92e11a1a3ed26587c92a05f4",
+  "rulesVersion": "unavailable",
+  "sessionHash": "46b9653f9384333557fd25e5527891c61fafeaecd3b0b957b59402f9cc2ef5f9",
+  "reportRef": ".mimosa/reports/task-review-sess_fe9a5b53-3f03-4a36-a1b2-62f4fc6485c7-20260813T162812505Z-41970-22d284315012.json",
+  "events": [],
+  "observedFindingIds": [],
+  "verifiedFiles": [
+    {
+      "file": "src/api/client.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/stores/geo.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/api/modules/geo.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/stores/rankTracking.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-08-13T16:28:12.780Z"
+}

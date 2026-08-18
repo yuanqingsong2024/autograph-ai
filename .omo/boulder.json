@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "active_work_id": "geo-trusted-closed-loop-docs",
+  "works": {
+    "geo-trusted-closed-loop-docs": {
+      "work_id": "geo-trusted-closed-loop-docs",
+      "active_plan": ".omo/plans/geo-trusted-closed-loop.md",
+      "plan_name": "geo-trusted-closed-loop",
+      "session_ids": ["codex:current-session"],
+      "status": "completed",
+      "worktree_path": null
+    }
+  }
+}

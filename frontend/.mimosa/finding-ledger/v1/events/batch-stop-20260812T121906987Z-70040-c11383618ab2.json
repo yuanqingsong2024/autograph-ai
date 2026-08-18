@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20260812T121906987Z-70040-c11383618ab2",
+  "runId": "20260812T121906987Z-70040-c11383618ab2",
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": [
+      {
+        "code": "baseline_partial",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline capture had enumeration or snapshot errors",
+        "affectsCompletion": false
+      }
+    ]
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": "dbe9f52efa032191801e80051f4279eb5c2e2c22",
+  "diffHash": "4187fc966164d36857bfe199225a79a3877ecf2cd88d64d144c8160eddd8bf69",
+  "rulesVersion": "unavailable",
+  "sessionHash": "46b9653f9384333557fd25e5527891c61fafeaecd3b0b957b59402f9cc2ef5f9",
+  "reportRef": ".mimosa/reports/task-review-sess_fe9a5b53-3f03-4a36-a1b2-62f4fc6485c7-20260812T121906987Z-70040-c11383618ab2.json",
+  "events": [],
+  "observedFindingIds": [],
+  "verifiedFiles": [
+    {
+      "file": "src/api/modules/seoApiConfig.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/api/modules/technicalSeo.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/api/modules/rankTracking.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/api/modules/aiSearchSimulator.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/api/modules/citationTracker.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/api/modules/geo.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-08-12T12:19:07.294Z"
+}

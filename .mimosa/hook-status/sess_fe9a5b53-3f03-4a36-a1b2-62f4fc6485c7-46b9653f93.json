@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-08-13T16:21:55.855Z",
+  "sessionId": "sess_fe9a5b53-3f03-4a36-a1b2-62f4fc6485c7",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "frontend/src/api/modules/geo.ts",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 5,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}

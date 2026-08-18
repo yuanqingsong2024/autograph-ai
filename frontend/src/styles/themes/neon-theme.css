@@ -1,0 +1,503 @@
+/**
+ * ============================================================================
+ * Autograph.ai — 「深空霓虹 / Deep-Space Neon」 设计令牌 (Single Source of Truth)
+ * ============================================================================
+ *
+ * 这是全站 UI 的「未来科技感」视觉体系唯一令牌来源。
+ * 通过 CSS 变量覆盖，在最后加载以覆盖历史样式（tokens/colors.css、
+ * design-system/、themes/dark-unified.css 等），实现渐进式重构、可快速回退。
+ *
+ * 设计基调：
+ *   - 深空蓝黑（非纯黑）作为暗色主主题背景
+ *   - 霓虹青 #00f0ff 作为主交互色 / 激活态 / 辉光
+ *   - 品牌紫 #7b61ff 作为品牌渐变副色
+ *   - 玻璃拟态 (backdrop-blur) + 1px 半透明霓虹描边 + hover 辉光
+ *
+ * 使用方式：在所有组件中统一引用 var(--neon-xxx) / var(--el-color-primary) 等
+ * ============================================================================
+ */
+
+:root {
+  /* ==================== 品牌核心色 ==================== */
+  /* 霓虹青 —— 主交互色 / 激活态 / 辉光 */
+  --neon-primary: #00f0ff;
+  --neon-primary-rgb: 0, 240, 255;
+  --neon-primary-light: #5ef7ff;
+  --neon-primary-dark: #00c2d1;
+  --neon-primary-dim: rgba(0, 240, 255, 0.12);
+
+  /* 品牌紫 —— 品牌渐变副色 */
+  --neon-secondary: #7b61ff;
+  --neon-secondary-rgb: 123, 97, 255;
+  --neon-secondary-light: #a78bfa;
+  --neon-secondary-dark: #5b3df0;
+  --neon-secondary-dim: rgba(123, 97, 255, 0.12);
+
+  /* 品牌主渐变（青→紫），用于 Logo / 标题 / 激活态 */
+  --neon-gradient: linear-gradient(135deg, #00f0ff 0%, #7b61ff 100%);
+  --neon-gradient-soft: linear-gradient(135deg, rgba(0, 240, 255, 0.15) 0%, rgba(123, 97, 255, 0.15) 100%);
+  --neon-gradient-line: linear-gradient(90deg, #00f0ff 0%, #7b61ff 50%, #00f0ff 100%);
+
+  /* ==================== 深空背景色阶（暗色主题） ==================== */
+  --space-bg-deep: #05070f;     /* 最深层（页面最底） */
+  --space-bg-base: #0a0e1a;     /* 页面主背景 */
+  --space-bg-elev: #0f1526;     /* 抬升层（卡片底） */
+  --space-bg-panel: #141b30;    /* 面板层 */
+  --space-bg-hover: #1a2340;    /* hover 层 */
+  --space-bg-active: #1f2b4d;   /* active 层 */
+
+  /* 深空文字色阶 */
+  --space-text-primary: #e8edf7;
+  --space-text-regular: #b8c0d4;
+  --space-text-secondary: #7f8aa3;
+  --space-text-placeholder: #4a5468;
+  --space-text-disabled: #3a4254;
+
+  /* 深空边框色阶（带霓虹微光） */
+  --space-border-base: rgba(0, 240, 255, 0.10);
+  --space-border-light: rgba(0, 240, 255, 0.06);
+  --space-border-strong: rgba(0, 240, 255, 0.22);
+  --space-border-neutral: rgba(255, 255, 255, 0.06);
+
+  /* ==================== 玻璃拟态 ==================== */
+  --glass-bg-dark: rgba(15, 21, 38, 0.72);
+  --glass-bg-dark-strong: rgba(10, 14, 26, 0.88);
+  --glass-bg-light: rgba(255, 255, 255, 0.72);
+  --glass-bg-light-strong: rgba(255, 255, 255, 0.88);
+  --glass-blur: 18px;
+
+  /* ==================== 辉光阴影令牌 ==================== */
+  --glow-primary: 0 0 20px rgba(0, 240, 255, 0.35), 0 0 40px rgba(0, 240, 255, 0.12);
+  --glow-primary-soft: 0 0 12px rgba(0, 240, 255, 0.22);
+  --glow-primary-strong: 0 0 30px rgba(0, 240, 255, 0.5), 0 0 60px rgba(0, 240, 255, 0.2);
+  --glow-secondary: 0 0 20px rgba(123, 97, 255, 0.35), 0 0 40px rgba(123, 97, 255, 0.12);
+  --glow-text: 0 0 8px rgba(0, 240, 255, 0.6);
+  --glow-card-hover: 0 8px 32px rgba(0, 240, 255, 0.14), 0 0 0 1px rgba(0, 240, 255, 0.25);
+
+  /* ==================== 覆盖历史品牌主色（向后兼容） ==================== */
+  /* 将旧的紫蓝主色系映射到新霓虹色，旧引用 var(--color-primary-500) 处自动跟随 */
+  --color-primary-50: #e6fbff;
+  --color-primary-100: #b3f5ff;
+  --color-primary-200: #80efff;
+  --color-primary-300: #4de8ff;
+  --color-primary-400: #1ae3ff;
+  --color-primary-500: #00f0ff;    /* 主色 → 霓虹青 */
+  --color-primary-600: #00c2d1;
+  --color-primary-700: #0095a3;
+  --color-primary-800: #026874;
+  --color-primary-900: #033b45;
+
+  --color-primary: #00f0ff;        /* legacy EP 蓝 → 霓虹青 */
+  --color-primary-light-1: #1af3ff;
+  --color-primary-light-2: #33f5ff;
+  --color-primary-light-3: #4df7ff;
+  --color-primary-light-4: #66f8ff;
+  --color-primary-light-5: #80faff;
+  --color-primary-light-6: #99fbff;
+  --color-primary-light-7: #b3fcff;
+  --color-primary-light-8: #ccfdff;
+  --color-primary-light-9: #e6feff;
+  --color-primary-dark-1: #00c2d1;
+  --color-primary-dark-2: #00a3b3;
+
+  --color-secondary-500: #7b61ff;  /* 辅助紫 → 品牌紫 */
+
+  /* 历史主渐变 → 新青紫渐变 */
+  --gradient-primary: linear-gradient(135deg, #00f0ff 0%, #7b61ff 100%);
+  --gradient-info: linear-gradient(135deg, #00f0ff 0%, #5ef7ff 100%);
+
+  /* ==================== Element Plus 全局换肤（浅色默认值） ==================== */
+  --el-color-primary: #00c2d1;     /* 浅色下用稍深的青，保证对比度 */
+  --el-color-primary-rgb: 0, 194, 209;
+  --el-color-primary-light-3: #4dd8e6;
+  --el-color-primary-light-5: #80e5ef;
+  --el-color-primary-light-7: #b3f1f7;
+  --el-color-primary-light-8: #ccf6fa;
+  --el-color-primary-light-9: #e6fbfc;
+  --el-color-primary-dark-2: #0095a3;
+
+  /* 等宽数字字体 —— 突出数据感 */
+  --font-mono-number: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Courier New', monospace;
+
+  /* 科技感网格背景纹理（暗色） */
+  --bg-grid-dark:
+    radial-gradient(circle at 1px 1px, rgba(0, 240, 255, 0.06) 1px, transparent 0);
+  --bg-grid-light:
+    radial-gradient(circle at 1px 1px, rgba(123, 97, 255, 0.05) 1px, transparent 0);
+}
+
+/* ============================================================================
+ * 暗色主题 —— 深空霓虹主场
+ * ==========================================================================*/
+html.dark,
+.dark,
+[data-theme="dark"] {
+  /* Element Plus 暗色换肤 */
+  --el-color-primary: #00f0ff;
+  --el-color-primary-rgb: 0, 240, 255;
+  --el-color-primary-light-3: #33d9e6;
+  --el-color-primary-light-5: #1fb8cc;
+  --el-color-primary-light-7: #0d8299;
+  --el-color-primary-light-8: #085c73;
+  --el-color-primary-light-9: #043b4d;
+  --el-color-primary-dark-2: #5ef7ff;
+
+  /* EP 暗色背景 / 文字 / 边框 → 深空色系 */
+  --el-bg-color: #141b30;
+  --el-bg-color-page: #0a0e1a;
+  --el-bg-color-overlay: #1a2340;
+  --el-text-color-primary: #e8edf7;
+  --el-text-color-regular: #b8c0d4;
+  --el-text-color-secondary: #7f8aa3;
+  --el-text-color-placeholder: #4a5468;
+  --el-text-color-disabled: #3a4254;
+  --el-border-color: rgba(0, 240, 255, 0.12);
+  --el-border-color-light: rgba(0, 240, 255, 0.08);
+  --el-border-color-lighter: rgba(0, 240, 255, 0.05);
+  --el-border-color-extra-light: rgba(0, 240, 255, 0.03);
+  --el-fill-color: #1a2340;
+  --el-fill-color-light: #141b30;
+  --el-fill-color-lighter: #0f1526;
+  --el-fill-color-blank: #0f1526;
+  --el-mask-color: rgba(5, 7, 15, 0.7);
+
+  /* 历史变量映射到深空色阶（向后兼容旧引用） */
+  --color-bg-base: #0f1526;
+  --color-bg-page: #0a0e1a;
+  --color-bg-overlay: #1a2340;
+  --color-bg-light: #141b30;
+  --color-bg-lighter: #1a2340;
+
+  --color-text-primary: #e8edf7;
+  --color-text-regular: #b8c0d4;
+  --color-text-secondary: #7f8aa3;
+  --color-text-placeholder: #4a5468;
+  --color-text-disabled: #3a4254;
+
+  --color-border-base: rgba(0, 240, 255, 0.12);
+  --color-border-light: rgba(0, 240, 255, 0.08);
+  --color-border-lighter: rgba(0, 240, 255, 0.05);
+  --color-border-extra-light: rgba(0, 240, 255, 0.03);
+
+  /* 卡片渐变 → 深空玻璃 */
+  --gradient-card: linear-gradient(135deg, #0f1526 0%, #141b30 100%);
+  --gradient-card-hover: linear-gradient(135deg, #141b30 0%, #1a2340 100%);
+  --gradient-glass: linear-gradient(135deg, rgba(0, 240, 255, 0.06) 0%, rgba(123, 97, 255, 0.04) 100%);
+}
+
+/* ============================================================================
+ * 深色主题下的 Element Plus 组件细节覆盖
+ * ==========================================================================*/
+
+/* 主按钮 —— 深色文字保证对比 + hover 辉光 */
+.dark .el-button--primary,
+html.dark .el-button--primary,
+[data-theme="dark"] .el-button--primary {
+  --el-button-text-color: #05070f;
+  --el-button-hover-text-color: #05070f;
+  color: #05070f;
+  font-weight: 600;
+  transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+.dark .el-button--primary:hover,
+html.dark .el-button--primary:hover,
+[data-theme="dark"] .el-button--primary:hover {
+  box-shadow: var(--glow-primary);
+  transform: translateY(-1px);
+}
+
+/* 输入框 —— 深空底 + 聚焦霓虹描边 */
+.dark .el-input__wrapper,
+html.dark .el-input__wrapper,
+[data-theme="dark"] .el-input__wrapper {
+  background-color: #0f1526;
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.12) inset;
+  transition: box-shadow 0.3s ease;
+}
+.dark .el-input__wrapper.is-focus,
+html.dark .el-input__wrapper.is-focus,
+[data-theme="dark"] .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--neon-primary) inset, var(--glow-primary-soft);
+}
+
+/* 表格 —— 深空底 + hover 霓虹高亮 */
+.dark .el-table,
+html.dark .el-table,
+[data-theme="dark"] .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: #141b30;
+  --el-table-header-text-color: #b8c0d4;
+  --el-table-text-color: #b8c0d4;
+  --el-table-border-color: rgba(0, 240, 255, 0.08);
+  --el-table-row-hover-bg-color: rgba(0, 240, 255, 0.06);
+}
+
+/* 卡片 —— 深空玻璃拟态 */
+.dark .el-card,
+html.dark .el-card,
+[data-theme="dark"] .el-card {
+  background: var(--glass-bg-dark);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--space-border-base);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.3s ease;
+}
+.dark .el-card:hover,
+html.dark .el-card:hover,
+[data-theme="dark"] .el-card:hover {
+  border-color: var(--space-border-strong);
+  box-shadow: var(--glow-card-hover);
+}
+
+/* 对话框 —— 深空玻璃 + 霓虹渐变头部 */
+.dark .el-dialog,
+html.dark .el-dialog,
+[data-theme="dark"] .el-dialog {
+  background: var(--glass-bg-dark-strong);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--space-border-base);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 240, 255, 0.08);
+}
+.dark .el-dialog__header,
+html.dark .el-dialog__header,
+[data-theme="dark"] .el-dialog__header {
+  background: var(--neon-gradient);
+}
+.dark .el-dialog__footer,
+html.dark .el-dialog__footer,
+[data-theme="dark"] .el-dialog__footer {
+  border-top: 1px solid var(--space-border-light);
+}
+
+/* Tabs 激活态 —— 霓虹青光 */
+.dark .el-tabs__item.is-active,
+html.dark .el-tabs__item.is-active,
+[data-theme="dark"] .el-tabs__item.is-active {
+  color: var(--neon-primary);
+  text-shadow: var(--glow-text);
+}
+.dark .el-tabs__active-bar,
+html.dark .el-tabs__active-bar,
+[data-theme="dark"] .el-tabs__active-bar {
+  background: var(--neon-gradient);
+  box-shadow: var(--glow-primary-soft);
+}
+
+/* 进度条 —— 青紫渐变 */
+.dark .el-progress-bar__inner,
+html.dark .el-progress-bar__inner,
+[data-theme="dark"] .el-progress-bar__inner {
+  background: var(--neon-gradient);
+}
+
+/* 链接 */
+.dark .el-link--primary,
+html.dark .el-link--primary,
+[data-theme="dark"] .el-link--primary {
+  --el-link-text-color: var(--neon-primary);
+}
+
+/* ============================================================================
+ * 浅色主题下的科技感微调（保留乳白底，融入青紫）
+ * ==========================================================================*/
+html:not(.dark):not([data-theme="dark"]) .el-button--primary,
+:root:not(.dark):not([data-theme="dark"]) .el-button--primary {
+  --el-button-text-color: #ffffff;
+  --el-button-hover-text-color: #ffffff;
+  transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+html:not(.dark):not([data-theme="dark"]) .el-button--primary:hover,
+:root:not(.dark):not([data-theme="dark"]) .el-button--primary:hover {
+  box-shadow: 0 0 16px rgba(0, 194, 209, 0.4);
+  transform: translateY(-1px);
+}
+html:not(.dark):not([data-theme="dark"]) .el-tabs__item.is-active,
+:root:not(.dark):not([data-theme="dark"]) .el-tabs__item.is-active {
+  color: #00c2d1;
+}
+html:not(.dark):not([data-theme="dark"]) .el-tabs__active-bar,
+:root:not(.dark):not([data-theme="dark"]) .el-tabs__active-bar {
+  background: linear-gradient(90deg, #00c2d1, #7b61ff);
+}
+html:not(.dark):not([data-theme="dark"]) .el-dialog__header,
+:root:not(.dark):not([data-theme="dark"]) .el-dialog__header {
+  background: var(--neon-gradient);
+}
+
+/* ============================================================================
+ * 通用科技感工具类
+ * ==========================================================================*/
+
+/* 霓虹渐变文字 */
+.neon-text {
+  background: var(--neon-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* 发光文字（暗色下） */
+.dark .neon-glow-text,
+html.dark .neon-glow-text,
+[data-theme="dark"] .neon-glow-text {
+  color: var(--neon-primary);
+  text-shadow: var(--glow-text);
+}
+
+/* 等宽数字 */
+.mono-number {
+  font-family: var(--font-mono-number);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* 霓虹描边卡片 */
+.neon-border-card {
+  border: 1px solid var(--space-border-base);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+.neon-border-card:hover {
+  border-color: var(--space-border-strong);
+  box-shadow: var(--glow-card-hover);
+}
+
+/* 科技感网格背景层（供布局使用） */
+.tech-grid-bg {
+  background-image: var(--bg-grid-dark);
+  background-size: 28px 28px;
+}
+html:not(.dark) .tech-grid-bg,
+:root:not([data-theme="dark"]) .tech-grid-bg {
+  background-image: var(--bg-grid-light);
+}
+
+/* ============================================================================
+ * 全局旧品牌色 → 「深空霓虹」重映射（兜底覆盖，统一 40+ 文件的散落旧色）
+ * ==========================================================================*/
+
+/* 统一卡片头部：主色渐变 → 青紫霓虹 */
+.unified-card-header,
+.unified-card-header.gradient-primary {
+  background: linear-gradient(135deg, #00c2d1 0%, #7b61ff 100%);
+}
+.dark .unified-card-header,
+html.dark .unified-card-header,
+[data-theme="dark"] .unified-card-header,
+.dark .unified-card-header.gradient-primary,
+html.dark .unified-card-header.gradient-primary,
+[data-theme="dark"] .unified-card-header.gradient-primary {
+  background: linear-gradient(135deg, #0d8299 0%, #5b3df0 100%);
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.12);
+}
+
+/* 信息色渐变 → 霓虹青 */
+.unified-card-header.gradient-info {
+  background: linear-gradient(135deg, #00f0ff 0%, #00c2d1 100%);
+}
+
+/* 卡片头部内按钮文字色 */
+.unified-card-header .header-actions .el-button,
+.unified-card-header .header-actions .el-button--primary,
+.unified-card-header .header-actions button:not(.el-button) {
+  color: #00a3b3;
+}
+.unified-card-header .header-actions .el-button:hover,
+.unified-card-header .header-actions .el-button--primary:hover,
+.unified-card-header .header-actions button:not(.el-button):hover {
+  color: #00808f;
+}
+
+/* 骨架屏 —— 深空 shimmer */
+.dark .el-skeleton,
+html.dark .el-skeleton,
+[data-theme="dark"] .el-skeleton {
+  --el-skeleton-color: #1a2340;
+  --el-skeleton-to-color: #141b30;
+}
+
+/* 全局滚动条（深色） */
+.dark ::-webkit-scrollbar-thumb,
+html.dark ::-webkit-scrollbar-thumb,
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.18);
+}
+.dark ::-webkit-scrollbar-thumb:hover,
+html.dark ::-webkit-scrollbar-thumb:hover,
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 240, 255, 0.32);
+}
+.dark ::-webkit-scrollbar-track,
+html.dark ::-webkit-scrollbar-track,
+[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: rgba(10, 14, 26, 0.4);
+}
+
+/* focus-visible 焦点环 → 霓虹青 */
+.focus-visible {
+  outline: 2px solid var(--neon-primary);
+  outline-offset: 2px;
+}
+
+/* 跳转链接 */
+.skip-link {
+  background: var(--neon-primary);
+  color: #05070f;
+}
+
+/* ============================================================================
+ * PageHeader 页面头部横幅 → 深空霓虹
+ * ==========================================================================*/
+
+/* 浅色：青紫渐变 */
+.page-header-compact,
+.page-header,
+.header-gradient {
+  background: linear-gradient(135deg, #00c2d1 0%, #7b61ff 100%) !important;
+}
+
+/* 深色：深空底 + 青紫极光渐变 */
+html.dark .page-header-compact,
+html.dark .page-header,
+html.dark .header-gradient,
+.dark .page-header-compact,
+.dark .page-header,
+.dark .header-gradient,
+[data-theme="dark"] .page-header-compact,
+[data-theme="dark"] .page-header,
+[data-theme="dark"] .header-gradient {
+  background:
+    radial-gradient(ellipse 60% 120% at 15% 0%, rgba(0, 240, 255, 0.22), transparent 55%),
+    radial-gradient(ellipse 55% 120% at 85% 100%, rgba(123, 97, 255, 0.22), transparent 55%),
+    linear-gradient(135deg, #0d1526 0%, #131b33 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 240, 255, 0.12),
+    0 8px 32px rgba(0, 0, 0, 0.35),
+    0 0 40px rgba(0, 240, 255, 0.06);
+}
+
+/* 深色下头部标题加发光 */
+html.dark .page-header .header-title,
+.dark .page-header .header-title,
+[data-theme="dark"] .page-header .header-title {
+  text-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+}
+
+/* 头部统计卡深色玻璃化 */
+html.dark .header-stats .stat-card,
+.dark .header-stats .stat-card,
+[data-theme="dark"] .header-stats .stat-card {
+  background: rgba(10, 14, 26, 0.45) !important;
+  border: 1px solid rgba(0, 240, 255, 0.16) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+html.dark .header-stats .stat-card:hover,
+.dark .header-stats .stat-card:hover,
+[data-theme="dark"] .header-stats .stat-card:hover {
+  border-color: rgba(0, 240, 255, 0.35) !important;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.18) !important;
+}

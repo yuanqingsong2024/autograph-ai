@@ -1,0 +1,863 @@
+"""
+可信 GEO 闭环 ORM 模型
+
+严格遵循设计第 6 节全部表定义：
+- 所有实体使用整数 id 主键，直接保存 user_id
+- 不可变表（Revision/Snapshot/Result/Evidence/AssetVersion/AuditLog）无 updated_at
+- 可变表含 created_at/updated_at
+- JSON 顶层含 schema_version
+- 内容哈希统一使用 SHA-256 十六进制小写
+- FK 删除策略为 restrict
+
+复用现有 backend/models/db_models 的 Base 实例。
+"""
+
+from datetime import datetime, timezone
+from typing import Optional, List
+
+from sqlalchemy import (
+    Column, Integer, String, Text, DateTime, ForeignKey, Boolean,
+    UniqueConstraint, Index, CheckConstraint, BigInteger, JSON
+)
+from sqlalchemy.orm import relationship
+
+from backend.models.db_models import Base
+
+
+# =============================================================================
+# 共享常量（机器可检验契约 — 设计第 13 节）
+# =============================================================================
+
+# 枚举值 — 设计 6.1-6.5
+ENTRY_TYPES = (
+    "brand_fact", "product", "service", "case",
+    "qualification", "prohibited_claim", "competitor",
+)
+REVIEW_STATUSES = ("draft", "pending_review", "approved", "rejected", "expired")
+CAMPAIGN_STATUSES = ("draft", "active", "paused", "completed")
+KNOWLEDGE_BASE_STATUSES = ("active", "archived")
+QUESTION_SET_STATUSES = ("draft", "frozen", "archived")
+SOURCE_TYPES = ("model_api", "manual_import", "browser_automation", "generic_web_search")
+SAMPLING_RUN_STATUSES = (
+    "queued", "running", "succeeded", "partial_failed",
+    "failed", "cancelled", "needs_user_action",
+)
+SAMPLING_RESULT_STATUSES = ("succeeded", "failed", "cancelled", "needs_user_action", "unparseable")
+SAMPLING_PURPOSE = ("baseline", "retest", "ad_hoc")
+EVIDENCE_TYPES = (
+    "raw_response", "screenshot", "import_file",
+    "provider_receipt", "source_file",
+)
+GENERATION_TYPES = ("article", "faq", "product_comparison", "video_script")
+GENERATION_JOB_STATUSES = (
+    "queued", "running", "succeeded", "failed", "cancelled", "needs_user_action",
+)
+ASSET_STATUSES = ("draft", "pending_review", "approved", "published", "monitoring")
+ASSET_VERSION_APPROVAL_STATUSES = ("draft", "pending_review", "approved", "rejected")
+PUBLICATION_STATUSES = (
+    "queued", "publishing", "published", "failed",
+    "awaiting_manual_confirmation", "recorded_only",
+)
+MONITORING_SCHEDULE_STATUSES = ("active", "paused", "completed")
+SOURCE_TYPE_CATEGORIES = ("url", "file", "manual_record")
+BROWSER_CREDENTIAL_TOS_CHECKLIST_KEYS = (
+    "tos_accepted", "data_retention_agreed", "allowlist_confirmed",
+    "rate_limit_configured", "abuse_policy_acknowledged",
+)
+
+# 设计第 6 节规定的表名
+GEO_TRUSTED_TABLES = {
+    "geo_campaigns", "geo_brand_profiles", "geo_knowledge_bases",
+    "geo_knowledge_entries", "geo_knowledge_revisions", "geo_knowledge_sources",
+    "geo_knowledge_revision_sources", "geo_knowledge_snapshots",
+    "geo_question_sets", "geo_questions", "geo_sampling_runs",
+    "geo_sampling_results", "geo_evidence_attachments",
+    "geo_generation_jobs", "geo_content_assets", "geo_asset_versions",
+    "geo_publication_executions", "geo_monitoring_schedules",
+    "geo_audit_logs", "geo_browser_credentials",
+}
+
+# 设计第 13 节规定的五个指标
+METRIC_NAMES = (
+    "mention_rate", "first_recommend_rate", "average_rank",
+    "citation_rate", "fact_accuracy",
+)
+
+
+# =============================================================================
+# 6.2 聚合与品牌表
+# =============================================================================
+
+class GEOCampaign(Base):
+    """GEO 活动 — 五项功能共享的聚合根"""
+    __tablename__ = "geo_campaigns"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    brand_profile_id = Column(Integer, ForeignKey("geo_brand_profiles.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    name = Column(String(200), nullable=False)
+    status = Column(String(20), nullable=False, default="draft")  # draft/active/paused/completed
+    locale = Column(String(16), nullable=False)
+    target_markets = Column(JSON, nullable=True)  # {"schema_version": 1, "region_codes": [...]}
+    settings = Column(JSON, nullable=True)  # {"schema_version": 1, "feature_flags": {...}}
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_campaign_user_name"),
+        Index("ix_campaign_user_status", "user_id", "status"),
+        Index("ix_campaign_user_updated", "user_id", "updated_at"),
+        CheckConstraint("status IN ('draft', 'active', 'paused', 'completed')", name="ck_campaign_status"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    brand_profile = relationship("GEOBrandProfile", back_populates="campaign", uselist=False)
+    knowledge_bases = relationship("GEOKnowledgeBase", back_populates="campaign", cascade="all, delete-orphan")
+    question_sets = relationship("GEOQuestionSet", back_populates="campaign", cascade="all, delete-orphan")
+    sampling_runs = relationship("GEOSamplingRun", back_populates="campaign", cascade="all, delete-orphan")
+    assets = relationship("GEOContentAsset", back_populates="campaign", cascade="all, delete-orphan")
+    monitoring_schedules = relationship("GEOMonitoringSchedule", back_populates="campaign", cascade="all, delete-orphan")
+
+
+class GEOBrandProfile(Base):
+    """品牌 Profile — Campaign 唯一绑定的品牌身份"""
+    __tablename__ = "geo_brand_profiles"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    canonical_name = Column(String(200), nullable=False)
+    website_url = Column(String(1000), nullable=True)
+    locale = Column(String(16), nullable=False)
+    aliases = Column(JSON, nullable=True)  # {"schema_version": 1, "aliases": [...]}
+    industry = Column(String(200), nullable=True)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "canonical_name", "locale", name="uq_brand_profile_user_name_locale"),
+        Index("ix_brand_profile_user_updated", "user_id", "updated_at"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign", back_populates="brand_profile", uselist=False)
+    knowledge_bases = relationship("GEOKnowledgeBase", back_populates="brand_profile", cascade="all, delete-orphan")
+    question_sets = relationship("GEOQuestionSet", back_populates="brand_profile", cascade="all, delete-orphan")
+
+
+# =============================================================================
+# 6.3 知识域实体
+# =============================================================================
+
+class GEOKnowledgeBase(Base):
+    """知识库 — 品牌知识容器"""
+    __tablename__ = "geo_knowledge_bases"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    brand_profile_id = Column(Integer, ForeignKey("geo_brand_profiles.id", ondelete="RESTRICT"), nullable=False)
+    name = Column(String(200), nullable=False)
+    locale = Column(String(16), nullable=False)
+    status = Column(String(20), nullable=False, default="active")  # active/archived
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "campaign_id", "locale", "status", name="uq_knowledge_base_user_campaign_locale_status"),
+        Index("ix_knowledge_base_user_brand", "user_id", "brand_profile_id"),
+        Index("ix_knowledge_base_user_updated", "user_id", "updated_at"),
+        CheckConstraint("status IN ('active', 'archived')", name="ck_knowledge_base_status"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign", back_populates="knowledge_bases")
+    brand_profile = relationship("GEOBrandProfile", back_populates="knowledge_bases")
+    entries = relationship("GEOKnowledgeEntry", back_populates="knowledge_base", cascade="all, delete-orphan")
+    sources = relationship("GEOKnowledgeSource", back_populates="knowledge_base", cascade="all, delete-orphan")
+    snapshots = relationship("GEOKnowledgeSnapshot", back_populates="knowledge_base", cascade="all, delete-orphan")
+
+
+class GEOKnowledgeEntry(Base):
+    """知识条目 — 七类事实的可编辑逻辑容器"""
+    __tablename__ = "geo_knowledge_entries"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    knowledge_base_id = Column(Integer, ForeignKey("geo_knowledge_bases.id", ondelete="RESTRICT"), nullable=False)
+    entry_key = Column(String(160), nullable=False)
+    entry_type = Column(String(32), nullable=False)
+    title = Column(String(300), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "knowledge_base_id", "entry_key", name="uq_knowledge_entry_key"),
+        Index("ix_knowledge_entry_type", "user_id", "knowledge_base_id", "entry_type", "is_active"),
+        CheckConstraint(
+            "entry_type IN ('brand_fact', 'product', 'service', 'case', "
+            "'qualification', 'prohibited_claim', 'competitor')",
+            name="ck_knowledge_entry_type",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    knowledge_base = relationship("GEOKnowledgeBase", back_populates="entries")
+    revisions = relationship("GEOKnowledgeRevision", back_populates="entry", cascade="all, delete-orphan")
+
+
+class GEOKnowledgeRevision(Base):
+    """知识修订 — 不可变事实内容"""
+    __tablename__ = "geo_knowledge_revisions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    entry_id = Column(Integer, ForeignKey("geo_knowledge_entries.id", ondelete="RESTRICT"), nullable=False, index=True)
+    revision_no = Column(Integer, nullable=False)
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=False)
+    review_status = Column(String(24), nullable=False, default="draft")
+    valid_from = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    submitted_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    review_reason = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # 无 updated_at — 不可变
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "entry_id", "revision_no", name="uq_revision_no"),
+        UniqueConstraint("user_id", "entry_id", "content_hash", name="uq_revision_content_hash"),
+        Index("ix_revision_status_expires", "user_id", "review_status", "expires_at"),
+        Index("ix_revision_entry_created", "user_id", "entry_id", "created_at"),
+        CheckConstraint(
+            "review_status IN ('draft', 'pending_review', 'approved', 'rejected', 'expired')",
+            name="ck_revision_review_status",
+        ),
+        CheckConstraint(
+            "expires_at IS NULL OR (valid_from IS NOT NULL AND expires_at > valid_from)",
+            name="ck_revision_valid_range",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    entry = relationship("GEOKnowledgeEntry", back_populates="revisions")
+    created_by_user = relationship("User", foreign_keys=[created_by])
+    sources = relationship("GEOKnowledgeRevisionSource", back_populates="revision", cascade="all, delete-orphan")
+
+
+class GEOKnowledgeSource(Base):
+    """知识来源 — 来源记录"""
+    __tablename__ = "geo_knowledge_sources"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    knowledge_base_id = Column(Integer, ForeignKey("geo_knowledge_bases.id", ondelete="RESTRICT"), nullable=False)
+    source_type = Column(String(24), nullable=False)  # url/file/manual_record
+    title = Column(String(500), nullable=False)
+    publisher = Column(String(300), nullable=True)
+    source_url = Column(String(1000), nullable=True)
+    attachment_id = Column(Integer, ForeignKey("geo_evidence_attachments.id", ondelete="SET NULL"), nullable=True)
+    content_hash = Column(String(64), nullable=False)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    retrieved_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    metadata_json = Column(JSON, nullable=True)  # {"schema_version": 1, "mime": "...", "language": "..."}
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "knowledge_base_id", "content_hash", name="uq_source_content_hash"),
+        Index("ix_source_user_base_type", "user_id", "knowledge_base_id", "source_type"),
+        CheckConstraint(
+            "source_type IN ('url', 'file', 'manual_record')",
+            name="ck_source_source_type",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    knowledge_base = relationship("GEOKnowledgeBase", back_populates="sources")
+    revisions = relationship("GEOKnowledgeRevisionSource", back_populates="source", cascade="all, delete-orphan")
+
+
+class GEOKnowledgeRevisionSource(Base):
+    """修订-来源关联表"""
+    __tablename__ = "geo_knowledge_revision_sources"
+
+    revision_id = Column(Integer, ForeignKey("geo_knowledge_revisions.id", ondelete="RESTRICT"), primary_key=True, nullable=False)
+    source_id = Column(Integer, ForeignKey("geo_knowledge_sources.id", ondelete="RESTRICT"), primary_key=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        Index("ix_revsrc_user_source", "user_id", "source_id"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    revision = relationship("GEOKnowledgeRevision", back_populates="sources")
+    source = relationship("GEOKnowledgeSource", back_populates="revisions")
+
+
+class GEOKnowledgeSnapshot(Base):
+    """知识快照 — 创建后不可变"""
+    __tablename__ = "geo_knowledge_snapshots"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    knowledge_base_id = Column(Integer, ForeignKey("geo_knowledge_bases.id", ondelete="RESTRICT"), nullable=False)
+    snapshot_hash = Column(String(64), nullable=False)
+    member_count = Column(Integer, nullable=False)
+    member_manifest = Column(JSON, nullable=False)  # {"schema_version": 1, "members": [...]}
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # 无 updated_at — 不可变
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "campaign_id", "snapshot_hash", name="uq_snapshot_hash"),
+        Index("ix_snapshot_user_campaign_created", "user_id", "campaign_id", "created_at"),
+        CheckConstraint("member_count > 0", name="ck_snapshot_member_count"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign")
+    knowledge_base = relationship("GEOKnowledgeBase", back_populates="snapshots")
+    created_by_user = relationship("User", foreign_keys=[created_by])
+
+
+# =============================================================================
+# 6.4 采样域实体
+# =============================================================================
+
+class GEOQuestionSet(Base):
+    """问题集 — 版本化容器"""
+    __tablename__ = "geo_question_sets"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    brand_profile_id = Column(Integer, ForeignKey("geo_brand_profiles.id", ondelete="RESTRICT"), nullable=False)
+    name = Column(String(200), nullable=False)
+    locale = Column(String(16), nullable=False)
+    version = Column(Integer, nullable=False)
+    status = Column(String(16), nullable=False, default="draft")
+    set_hash = Column(String(64), nullable=True)  # frozen 时非空
+    frozen_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    frozen_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "campaign_id", "version", name="uq_question_set_version"),
+        UniqueConstraint("user_id", "campaign_id", "set_hash", name="uq_question_set_hash"),
+        Index("ix_question_set_user_campaign_status", "user_id", "campaign_id", "status"),
+        CheckConstraint(
+            "status IN ('draft', 'frozen', 'archived')",
+            name="ck_question_set_status",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign", back_populates="question_sets")
+    brand_profile = relationship("GEOBrandProfile", back_populates="question_sets")
+    questions = relationship("GEOQuestion", back_populates="question_set", cascade="all, delete-orphan")
+    sampling_runs = relationship("GEOSamplingRun", back_populates="question_set")
+
+
+class GEOQuestion(Base):
+    """问题 — 单个问题"""
+    __tablename__ = "geo_questions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    question_set_id = Column(Integer, ForeignKey("geo_question_sets.id", ondelete="RESTRICT"), nullable=False)
+    position = Column(Integer, nullable=False)
+    question_text = Column(Text, nullable=False)
+    question_hash = Column(String(64), nullable=False)
+    locale = Column(String(16), nullable=False)
+    intent = Column(String(64), nullable=False)
+    target_entity = Column(String(200), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "question_set_id", "position", name="uq_question_position"),
+        UniqueConstraint("user_id", "question_set_id", "question_hash", name="uq_question_hash"),
+        Index("ix_question_user_set_active", "user_id", "question_set_id", "is_active"),
+        CheckConstraint("position > 0", name="ck_question_position"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    question_set = relationship("GEOQuestionSet", back_populates="questions")
+
+
+class GEOSamplingRun(Base):
+    """采样运行 — 持久化采样执行"""
+    __tablename__ = "geo_sampling_runs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    question_set_id = Column(Integer, ForeignKey("geo_question_sets.id", ondelete="RESTRICT"), nullable=False)
+    question_set_version = Column(Integer, nullable=False)
+    set_hash = Column(String(64), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    provider = Column(String(100), nullable=True)
+    platform = Column(String(100), nullable=True)
+    model = Column(String(100), nullable=True)
+    sample_label = Column(String(64), nullable=False)
+    purpose = Column(String(16), nullable=False, default="ad_hoc")
+    status = Column(String(32), nullable=False, default="queued")
+    window_start = Column(DateTime(timezone=True), nullable=False)
+    window_end = Column(DateTime(timezone=True), nullable=False)
+    config_hash = Column(String(64), nullable=False)
+    request_hash = Column(String(64), nullable=False)
+    config_snapshot = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
+    import_batch_id = Column(String(64), nullable=True, unique=True)
+    operator_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    import_attachment_id = Column(Integer, ForeignKey("geo_evidence_attachments.id", ondelete="SET NULL"), nullable=True)
+    total_count = Column(Integer, nullable=False, default=0)
+    succeeded_count = Column(Integer, nullable=False, default=0)
+    failed_count = Column(Integer, nullable=False, default=0)
+    error_code = Column(String(64), nullable=True)
+    error_summary = Column(Text, nullable=True)
+    lease_owner = Column(String(100), nullable=True)
+    lease_expires_at = Column(DateTime(timezone=True), nullable=True)
+    attempt_count = Column(Integer, nullable=False, default=0)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_hash", name="uq_sampling_run_request_hash"),
+        Index("ix_sampling_run_user_status_created", "user_id", "status", "created_at"),
+        Index("ix_sampling_run_campaign_purpose_window", "user_id", "campaign_id", "purpose", "window_end"),
+        Index("ix_sampling_run_lease", "status", "lease_expires_at"),
+        CheckConstraint(
+            "source_type IN ('model_api', 'manual_import', 'browser_automation', 'generic_web_search')",
+            name="ck_sampling_run_source_type",
+        ),
+        CheckConstraint(
+            "purpose IN ('baseline', 'retest', 'ad_hoc')",
+            name="ck_sampling_run_purpose",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'partial_failed', 'failed', 'cancelled', 'needs_user_action')",
+            name="ck_sampling_run_status",
+        ),
+        CheckConstraint("window_end > window_start", name="ck_sampling_run_window"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign", back_populates="sampling_runs")
+    question_set = relationship("GEOQuestionSet", back_populates="sampling_runs")
+    results = relationship("GEOSamplingResult", back_populates="run", cascade="all, delete-orphan")
+
+
+class GEOSamplingResult(Base):
+    """采样结果 — 不可变，每个问题一条"""
+    __tablename__ = "geo_sampling_results"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="RESTRICT"), nullable=False)
+    question_id = Column(Integer, ForeignKey("geo_questions.id", ondelete="RESTRICT"), nullable=False)
+    source_type = Column(String(32), nullable=False)
+    provider = Column(String(100), nullable=True)
+    platform = Column(String(100), nullable=True)
+    model = Column(String(100), nullable=True)
+    status = Column(String(24), nullable=False)
+    answer_text = Column(Text, nullable=True)
+    answer_hash = Column(String(64), nullable=True)
+    brand_mentioned = Column(Boolean, nullable=True)
+    brand_rank = Column(Integer, nullable=True)
+    has_parseable_citation = Column(Boolean, nullable=True)
+    verified_fact_correct = Column(Integer, nullable=False, default=0)
+    verified_fact_total = Column(Integer, nullable=False, default=0)
+    parser_version = Column(String(64), nullable=False)
+    raw_metadata = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
+    error_code = Column(String(64), nullable=True)
+    error_summary = Column(Text, nullable=True)
+    sampled_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # 无 updated_at — 不可变
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "run_id", "question_id", name="uq_sampling_result_run_question"),
+        Index("ix_sampling_result_user_run_status", "user_id", "run_id", "status"),
+        Index("ix_sampling_result_user_question", "user_id", "question_id", "sampled_at"),
+        Index("ix_sampling_result_user_source", "user_id", "source_type", "platform", "model"),
+        CheckConstraint(
+            "status IN ('succeeded', 'failed', 'cancelled', 'needs_user_action', 'unparseable')",
+            name="ck_sampling_result_status",
+        ),
+        CheckConstraint("brand_rank IS NULL OR brand_rank > 0", name="ck_sampling_result_rank"),
+        CheckConstraint("verified_fact_correct >= 0 AND verified_fact_total >= 0 AND verified_fact_correct <= verified_fact_total", name="ck_sampling_result_fact"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    run = relationship("GEOSamplingRun", back_populates="results")
+    question = relationship("GEOQuestion")
+    evidence = relationship("GEOEvidenceAttachment", back_populates="result", cascade="all, delete-orphan")
+
+
+class GEOEvidenceAttachment(Base):
+    """证据附件 — 不可变，受控存储"""
+    __tablename__ = "geo_evidence_attachments"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="RESTRICT"), nullable=False)
+    result_id = Column(Integer, ForeignKey("geo_sampling_results.id", ondelete="SET NULL"), nullable=True)
+    evidence_type = Column(String(32), nullable=False)
+    storage_key = Column(String(500), nullable=False)
+    content_hash = Column(String(64), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    mime_type = Column(String(100), nullable=False)
+    encryption_key_ref = Column(String(200), nullable=True)
+    retention_until = Column(DateTime(timezone=True), nullable=False)
+    metadata_json = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # 无 updated_at — 不可变
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "storage_key", name="uq_evidence_storage_key"),
+        UniqueConstraint("user_id", "content_hash", "evidence_type", "run_id", name="uq_evidence_content_hash_type_run"),
+        Index("ix_evidence_user_run", "user_id", "run_id"),
+        Index("ix_evidence_user_result", "user_id", "result_id"),
+        Index("ix_evidence_retention", "retention_until"),
+        CheckConstraint(
+            "evidence_type IN ('raw_response', 'screenshot', 'import_file', 'provider_receipt', 'source_file')",
+            name="ck_evidence_type",
+        ),
+        CheckConstraint("size_bytes > 0", name="ck_evidence_size"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    run = relationship("GEOSamplingRun", foreign_keys=[run_id])
+    result = relationship("GEOSamplingResult", back_populates="evidence")
+    created_by_user = relationship("User", foreign_keys=[created_by])
+
+
+# =============================================================================
+# 6.5 生成、资产、发布与监测
+# =============================================================================
+
+class GEOGenerationJob(Base):
+    """生成任务 — 持久化编排"""
+    __tablename__ = "geo_generation_jobs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    knowledge_snapshot_id = Column(Integer, ForeignKey("geo_knowledge_snapshots.id", ondelete="RESTRICT"), nullable=False)
+    question_set_id = Column(Integer, ForeignKey("geo_question_sets.id", ondelete="RESTRICT"), nullable=False)
+    question_ids = Column(JSON, nullable=False)  # 有序 ID 数组，仅用于展示
+    generation_type = Column(String(32), nullable=False)
+    input_params = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
+    request_hash = Column(String(64), nullable=False)
+    status = Column(String(32), nullable=False, default="queued")
+    quality_report = Column(JSON, nullable=True)  # {"schema_version": 1, "gates": {...}}
+    asset_id = Column(Integer, ForeignKey("geo_content_assets.id", ondelete="SET NULL"), nullable=True)
+    asset_version_id = Column(Integer, ForeignKey("geo_asset_versions.id", ondelete="SET NULL"), nullable=True)
+    error_code = Column(String(64), nullable=True)
+    error_summary = Column(Text, nullable=True)
+    lease_owner = Column(String(100), nullable=True)
+    lease_expires_at = Column(DateTime(timezone=True), nullable=True)
+    attempt_count = Column(Integer, nullable=False, default=0)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_hash", name="uq_generation_job_request_hash"),
+        Index("ix_generation_job_user_campaign_status", "user_id", "campaign_id", "status"),
+        Index("ix_generation_job_lease", "status", "lease_expires_at"),
+        CheckConstraint(
+            "generation_type IN ('article', 'faq', 'product_comparison', 'video_script')",
+            name="ck_generation_type",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'needs_user_action')",
+            name="ck_generation_job_status",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign")
+    knowledge_snapshot = relationship("GEOKnowledgeSnapshot")
+    question_set = relationship("GEOQuestionSet")
+
+
+class GEOContentAsset(Base):
+    """内容资产 — 复用并收敛状态"""
+    __tablename__ = "geo_content_assets"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    title = Column(String(500), nullable=False)
+    status = Column(String(20), nullable=False, default="draft")
+    current_version_id = Column(Integer, ForeignKey("geo_asset_versions.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "campaign_id", "title", name="uq_asset_title"),
+        Index("ix_asset_user_campaign_status", "user_id", "campaign_id", "status"),
+        Index("ix_asset_user_updated", "user_id", "updated_at"),
+        CheckConstraint(
+            "status IN ('draft', 'pending_review', 'approved', 'published', 'monitoring')",
+            name="ck_asset_status",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign", back_populates="assets")
+    versions = relationship("GEOAssetVersion", back_populates="asset", cascade="all, delete-orphan",
+                            foreign_keys="GEOAssetVersion.asset_id")
+    current_version = relationship("GEOAssetVersion", foreign_keys=[current_version_id], post_update=True)
+
+
+class GEOAssetVersion(Base):
+    """资产版本 — 不可变"""
+    __tablename__ = "geo_asset_versions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    asset_id = Column(Integer, ForeignKey("geo_content_assets.id", ondelete="RESTRICT"), nullable=False)
+    knowledge_snapshot_id = Column(Integer, ForeignKey("geo_knowledge_snapshots.id", ondelete="SET NULL"), nullable=True)
+    generation_job_id = Column(Integer, ForeignKey("geo_generation_jobs.id", ondelete="SET NULL"), nullable=True)
+    version = Column(Integer, nullable=False)
+    title = Column(String(500), nullable=False)
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=False)
+    knowledge_snapshot_hash = Column(String(64), nullable=True)
+    question_ids = Column(JSON, nullable=True)  # 有序 ID 数组
+    quality_report = Column(JSON, nullable=True)  # {"schema_version": 1, "gates": {...}}
+    approval_status = Column(String(24), nullable=False, default="draft")
+    approved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    review_reason = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # 无 updated_at — 批准后不可变
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "asset_id", "version", name="uq_asset_version_no"),
+        UniqueConstraint("user_id", "asset_id", "content_hash", name="uq_asset_version_hash"),
+        Index("ix_asset_version_user_asset_approval", "user_id", "asset_id", "approval_status"),
+        CheckConstraint(
+            "approval_status IN ('draft', 'pending_review', 'approved', 'rejected')",
+            name="ck_asset_version_approval_status",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    asset = relationship("GEOContentAsset", back_populates="versions", foreign_keys=[asset_id])
+    knowledge_snapshot = relationship("GEOKnowledgeSnapshot")
+    generation_job = relationship("GEOGenerationJob", foreign_keys=[generation_job_id])
+
+
+class GEOPublicationExecution(Base):
+    """发布执行 — 真实发布状态"""
+    __tablename__ = "geo_publication_executions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    asset_version_id = Column(Integer, ForeignKey("geo_asset_versions.id", ondelete="RESTRICT"), nullable=False)
+    channel = Column(String(100), nullable=False)
+    status = Column(String(32), nullable=False, default="queued")
+    idempotency_key = Column(String(64), nullable=False)
+    request_hash = Column(String(64), nullable=False)
+    platform_post_id = Column(String(200), nullable=True)
+    publish_url = Column(String(1000), nullable=True)
+    provider_receipt_hash = Column(String(64), nullable=True)
+    attempt_count = Column(Integer, nullable=False, default=0)
+    next_attempt_at = Column(DateTime(timezone=True), nullable=True)
+    lease_owner = Column(String(100), nullable=True)
+    lease_expires_at = Column(DateTime(timezone=True), nullable=True)
+    error_code = Column(String(64), nullable=True)
+    error_summary = Column(Text, nullable=True)
+    receipt_metadata = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_publication_idempotency"),
+        Index("ix_publication_user_status_retry", "user_id", "status", "next_attempt_at"),
+        Index("ix_publication_user_asset_version", "user_id", "asset_version_id"),
+        CheckConstraint(
+            "status IN ('queued', 'publishing', 'published', 'failed', "
+            "'awaiting_manual_confirmation', 'recorded_only')",
+            name="ck_publication_status",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign")
+    asset_version = relationship("GEOAssetVersion")
+
+
+class GEOMonitoringSchedule(Base):
+    """监测计划 — 调度配置"""
+    __tablename__ = "geo_monitoring_schedules"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    asset_version_id = Column(Integer, ForeignKey("geo_asset_versions.id", ondelete="RESTRICT"), nullable=False)
+    baseline_run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="RESTRICT"), nullable=False)
+    question_set_id = Column(Integer, ForeignKey("geo_question_sets.id", ondelete="RESTRICT"), nullable=False)
+    source_types = Column(JSON, nullable=False)  # 有序数组
+    interval_rule = Column(String(100), nullable=False)
+    timezone = Column(String(64), nullable=False)
+    next_run_at = Column(DateTime(timezone=True), nullable=True)
+    last_run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="SET NULL"), nullable=True)
+    status = Column(String(20), nullable=False, default="active")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "asset_version_id", "baseline_run_id", name="uq_monitoring_schedule_unique"),
+        Index("ix_monitoring_schedule_status_next_run", "status", "next_run_at"),
+        Index("ix_monitoring_schedule_user_campaign_status", "user_id", "campaign_id", "status"),
+        CheckConstraint(
+            "status IN ('active', 'paused', 'completed')",
+            name="ck_monitoring_schedule_status",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    campaign = relationship("GEOCampaign", back_populates="monitoring_schedules")
+    asset_version = relationship("GEOAssetVersion")
+    baseline_run = relationship("GEOSamplingRun", foreign_keys=[baseline_run_id])
+    question_set = relationship("GEOQuestionSet")
+    last_run = relationship("GEOSamplingRun", foreign_keys=[last_run_id])
+
+
+class GEOAuditLog(Base):
+    """审计日志 — 不可变业务审计"""
+    __tablename__ = "geo_audit_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    action = Column(String(64), nullable=False)
+    resource_type = Column(String(64), nullable=False)
+    resource_id = Column(Integer, nullable=False)
+    request_id = Column(String(64), nullable=False)
+    result = Column(String(20), nullable=False)  # success/failure
+    audit_metadata = Column("metadata", JSON, nullable=True)  # {"schema_version": 1, ...}
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # 无 updated_at — 不可变
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_id", "action", "resource_type", "resource_id", name="uq_audit_log_unique"),
+        Index("ix_audit_log_user_resource", "user_id", "resource_type", "resource_id", "created_at"),
+        Index("ix_audit_log_user_actor", "user_id", "actor_user_id", "created_at"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    actor_user = relationship("User", foreign_keys=[actor_user_id])
+
+
+class GEOBrowserCredential(Base):
+    """浏览器凭据配置 — 加密存储"""
+    __tablename__ = "geo_browser_credentials"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    platform = Column(String(100), nullable=False)
+    credential_ref = Column(String(200), nullable=False, unique=True)
+    ciphertext = Column(Text, nullable=False)
+    key_version = Column(String(32), nullable=False)
+    credential_metadata = Column("metadata", JSON, nullable=True)  # {"schema_version": 1, "configured": true, "enabled": false, ...}
+    tos_checklist = Column(JSON, nullable=True)  # {"schema_version": 1, "tos_accepted": true, ...}
+    is_global_enabled = Column(Boolean, nullable=False, default=False)
+    is_user_enabled = Column(Boolean, nullable=False, default=False)
+    last_verified_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "platform", name="uq_browser_credential_user_platform"),
+        Index("ix_browser_credential_enabled", "is_global_enabled", "is_user_enabled"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+
+
+# =============================================================================
+# 导出
+# =============================================================================
+
+__all__ = [
+    "GEO_TRUSTED_TABLES",
+    "ENTRY_TYPES",
+    "REVIEW_STATUSES",
+    "CAMPAIGN_STATUSES",
+    "KNOWLEDGE_BASE_STATUSES",
+    "QUESTION_SET_STATUSES",
+    "SOURCE_TYPES",
+    "SAMPLING_RUN_STATUSES",
+    "SAMPLING_RESULT_STATUSES",
+    "SAMPLING_PURPOSE",
+    "EVIDENCE_TYPES",
+    "GENERATION_TYPES",
+    "GENERATION_JOB_STATUSES",
+    "ASSET_STATUSES",
+    "ASSET_VERSION_APPROVAL_STATUSES",
+    "PUBLICATION_STATUSES",
+    "MONITORING_SCHEDULE_STATUSES",
+    "SOURCE_TYPE_CATEGORIES",
+    "BROWSER_CREDENTIAL_TOS_CHECKLIST_KEYS",
+    "METRIC_NAMES",
+    "GEOCampaign",
+    "GEOBrandProfile",
+    "GEOKnowledgeBase",
+    "GEOKnowledgeEntry",
+    "GEOKnowledgeRevision",
+    "GEOKnowledgeSource",
+    "GEOKnowledgeRevisionSource",
+    "GEOKnowledgeSnapshot",
+    "GEOQuestionSet",
+    "GEOQuestion",
+    "GEOSamplingRun",
+    "GEOSamplingResult",
+    "GEOEvidenceAttachment",
+    "GEOGenerationJob",
+    "GEOContentAsset",
+    "GEOAssetVersion",
+    "GEOPublicationExecution",
+    "GEOMonitoringSchedule",
+    "GEOAuditLog",
+    "GEOBrowserCredential",
+]

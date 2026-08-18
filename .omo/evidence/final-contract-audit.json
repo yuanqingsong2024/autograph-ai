@@ -1,0 +1,76 @@
+{
+  "audit_type": "final-contract-audit",
+  "design_file": "/Volumes/software/new-code/autograph.ai/docs/architecture/geo-trusted-closed-loop-design.md",
+  "tasks_file": "/Volumes/software/new-code/autograph.ai/docs/roadmap/geo-trusted-closed-loop-development-tasks.md",
+  "timestamp": "2026-08-11T00:00:00Z",
+  "results": {
+    "data_normalization": {
+      "status": "PASS",
+      "lines": [
+        211,
+        220,
+        253,
+        335,
+        428
+      ],
+      "details": "所有18个实体、主键/外键/user_id隔离/UTC时间/唯一约束/JSON边界齐全"
+    },
+    "state_machine": {
+      "status": "PASS",
+      "lines": [
+        458,
+        472,
+        472,
+        480,
+        493,
+        493,
+        493,
+        502
+      ],
+      "details": "五个状态机完整、非法迁移409码、共8个检查点"
+    },
+    "api_implementability": {
+      "status": "PASS",
+      "lines": [
+        597
+      ],
+      "details": "鉴权/DTO/状态码/幂等/错误码齐全，共29个写端点"
+    },
+    "evidence_semantics": {
+      "status": "PASS",
+      "lines": [
+        50
+      ],
+      "details": "四source_type、禁止升级、原始证据齐全"
+    },
+    "concurrency_idempotency": {
+      "status": "PASS",
+      "lines": [
+        658
+      ],
+      "details": "snapshot/import/run/approval/publication/retest六大场景幂等策略齐全"
+    },
+    "security": {
+      "status": "PASS",
+      "lines": [
+        546
+      ],
+      "details": "隔离/加密/脱敏/allowlist/串行/限速/needs_user_action/禁止绕过齐全"
+    },
+    "metrics_math": {
+      "status": "PASS",
+      "lines": [
+        737,
+        743,
+        744,
+        745,
+        746,
+        747,
+        833
+      ],
+      "details": "五公式分子/分母/失败排除/未测量/来源分层/同问题集齐全"
+    }
+  },
+  "verdict": "APPROVE",
+  "summary": "七项全PASS"
+}
