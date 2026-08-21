@@ -76,12 +76,19 @@ class UnifiedDatabaseManager:
         # 初始化SQLAlchemy for SQLite
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
         
         sqlite_url = f"sqlite:///{self.sqlite_path}"
+        async_url = f"sqlite+aiosqlite:///{self.sqlite_path}"
+        
         self.engine = create_engine(
             sqlite_url, connect_args={"check_same_thread": False}
         )
+        self.async_engine = create_async_engine(
+            async_url, connect_args={"check_same_thread": False}
+        )
         self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+        self.AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.async_engine, class_=AsyncSession)
     
     def _init_postgresql(self):
         """初始化PostgreSQL数据库"""
@@ -90,8 +97,8 @@ class UnifiedDatabaseManager:
         from sqlalchemy.orm import sessionmaker
         from sqlalchemy.ext.asyncio import AsyncSession
         
-        # 同步引擎
-        self.pg_engine = create_engine(
+        # 同步引擎 - 统一命名为 engine
+        self.engine = create_engine(
             self.config.postgresql_url,
             echo=False,
             pool_size=10,
@@ -100,8 +107,8 @@ class UnifiedDatabaseManager:
             pool_recycle=3600
         )
         
-        # 异步引擎
-        self.pg_async_engine = create_async_engine(
+        # 异步引擎 - 统一命名为 async_engine
+        self.async_engine = create_async_engine(
             self.config.postgresql_async_url,
             echo=False,
             pool_size=10,
@@ -110,9 +117,9 @@ class UnifiedDatabaseManager:
             pool_recycle=3600
         )
         
-        # 会话工厂
-        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.pg_engine)
-        self.AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.pg_async_engine, class_=AsyncSession)
+        # 会话工厂 - 统一使用 self.engine 和 self.async_engine
+        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+        self.AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.async_engine, class_=AsyncSession)
     
     def get_session(self):
         """获取SQLAlchemy会话 (通用)"""
