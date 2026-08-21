@@ -1,18 +1,17 @@
 """
 爬虫数据模型
 定义爬虫配置、状态和采集数据的数据结构
+
+注意：CollectionResult 已统一到 collector_types.py
 """
+
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from enum import Enum
 
-
-class SourceType(str, Enum):
-    """数据源类型"""
-    API = "api"
-    CRAWLER = "crawler"
-    MIXED = "mixed"
+# 从统一类型定义导入 SourceType
+from backend.services.collector_types import SourceType
 
 
 class CrawlerHealthStatus(str, Enum):
@@ -227,38 +226,4 @@ class PlatformConfig:
         )
 
 
-@dataclass
-class CollectionResult:
-    """采集结果"""
-    platform: str
-    source_type: SourceType
-    success: bool
-    items: List[CollectedItem] = field(default_factory=list)
-    error_message: Optional[str] = None
-    response_time: float = 0.0
-    cached: bool = False
-    timestamp: datetime = field(default_factory=datetime.now)
-    # 搜索相关字段 - Requirements: 4.1
-    search_keywords: Optional[List[str]] = None  # 搜索使用的关键词
-    is_keyword_search: bool = False  # 是否为关键词搜索
-    
-    @property
-    def item_count(self) -> int:
-        """获取采集的数据数量"""
-        return len(self.items)
-    
-    def to_dict(self) -> Dict[str, Any]:
-        """转换为字典"""
-        return {
-            'platform': self.platform,
-            'source_type': self.source_type.value,
-            'success': self.success,
-            'items': [item.to_dict() for item in self.items],
-            'item_count': self.item_count,
-            'error_message': self.error_message,
-            'response_time': round(self.response_time, 3),
-            'cached': self.cached,
-            'timestamp': self.timestamp.isoformat(),
-            'search_keywords': self.search_keywords,
-            'is_keyword_search': self.is_keyword_search,
-        }
+# CollectionResult 已统一到 backend.services.collector_types.CollectionResult

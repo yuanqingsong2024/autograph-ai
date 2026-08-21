@@ -28,7 +28,6 @@ def test_collector_cost_tracker_accumulates_and_resets_stats():
 def test_collection_result_preserves_optional_search_metadata():
     result = CollectionResult(
         success=True,
-        collected_count=1,
         items=[{"title": "demo"}],
         cost=0.0,
         strategy_used=CollectorStrategy.API_ONLY.value,
@@ -39,6 +38,7 @@ def test_collection_result_preserves_optional_search_metadata():
     assert result.strategy_used == "api_only"
     assert result.search_keywords == ["demo"]
     assert result.is_keyword_search is True
+    assert result.collected_count == 1  # now a property
 
 
 def test_config_validator_registry_keeps_service_alias_behavior():
