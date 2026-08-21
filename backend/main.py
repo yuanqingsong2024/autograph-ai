@@ -91,13 +91,13 @@ from backend.routers import (
 # Phase 6: Open API 网关
 from backend.routers import open_api
 # 未注册路由（按需启用）
-# 注意：website_audit.py 依赖不存在的 WebsiteAuditReport 模型，暂不注册
 from backend.routers import (
     geo,
     geo_promotion,
     keyword_research,
     technical_seo,
     citation_tracker,
+    website_audit,
 )
 from core.database_config import db_manager
 
@@ -596,12 +596,12 @@ app.include_router(collaboration.router, tags=["协同编辑"])
 app.include_router(open_api.router, prefix=f"{API_PREFIX}/open/v1", tags=["Open API"])
 
 # SEO/GEO 相关路由（之前未注册）
-# 注意：website_audit.py 依赖不存在的 WebsiteAuditReport 模型，暂不注册
 app.include_router(keyword_research.router, tags=["关键词研究"])
 app.include_router(technical_seo.router, tags=["Technical SEO"])
 app.include_router(citation_tracker.router, tags=["AI 引用追踪"])
 app.include_router(geo.router, tags=["GEO"])
 app.include_router(geo_promotion.router, tags=["GEO Promotion"])
+app.include_router(website_audit.router, tags=["Website Audit"])
 
 # 健康检查（轻量级，用于负载均衡器探针）
 _app_start_time = datetime.now()

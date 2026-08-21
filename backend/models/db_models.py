@@ -613,6 +613,54 @@ class SEOQuotaModel(Base):
 
 
 # =============================================================================
+# 网站审计模型
+# =============================================================================
+
+class WebsiteAuditReport(Base):
+    """网站审计报告模型"""
+    __tablename__ = 'website_audit_reports'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    url = Column(String(500), nullable=False)
+    domain = Column(String(255), nullable=False, index=True)
+    status = Column(String(32), nullable=False, default='pending')  # pending, running, completed, failed
+    total_pages = Column(Integer, default=0)
+    analyzed_pages = Column(Integer, default=0)
+    seo_score_avg = Column(Float, nullable=True)
+    geo_score_avg = Column(Float, nullable=True)
+    issues_critical = Column(Integer, default=0)
+    issues_warning = Column(Integer, default=0)
+    issues_suggestion = Column(Integer, default=0)
+    report_data = Column(Text, nullable=True)  # JSON 格式的报告数据
+    error_message = Column(Text, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class AuditPage(Base):
+    """审计页面模型"""
+    __tablename__ = 'audit_pages'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    report_id = Column(Integer, ForeignKey('website_audit_reports.id'), nullable=False, index=True)
+    url = Column(String(500), nullable=False)
+    status = Column(String(32), nullable=False, default='pending')  # pending, analyzed, failed
+    http_status = Column(String(16), nullable=True)
+    title = Column(String(255), nullable=True)
+    seo_score = Column(Float, nullable=True)
+    geo_score = Column(Float, nullable=True)
+    word_count = Column(Integer, default=0)
+    issues = Column(Text, nullable=True)  # JSON 格式的问题列表
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    report = relationship("WebsiteAuditReport", backref="pages")
+
+
+# =============================================================================
 # 导出
 # =============================================================================
 
@@ -646,4 +694,6 @@ __all__ = [
     "APIKeyModel",
     "OptimizationHistoryModel",
     "SEOQuotaModel",
+    "WebsiteAuditReport",
+    "AuditPage",
 ]
