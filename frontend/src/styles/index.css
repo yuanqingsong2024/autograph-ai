@@ -1,25 +1,23 @@
 /* 全局样式文件 */
 
-/* 导入统一排版系统 - 最高优先级 */
-/* 导入统一排版系统 - 最高优先级 */
-/* 导入设计令牌系统 - 必须最先加载 */
+/* ==================== 导入顺序 ==================== */
+
+/* 1. 设计系统 - 基础令牌 + 语义变量 + HSL 动态主题 */
 @import "./design-system/index.css";
 
-/* 导入统一排版系统 - 最高优先级 */
+/* 2. Element Plus 变量映射 - 统一 UI 库与主题契约 */
+@import "./themes/element-plus-overrides.css";
 
-/* 导入统一大圆角系统 - 高优先级 */
+/* 3. 统一大圆角系统 - 高优先级 */
 @import "./unified-large-border-radius.css";
 
-/* 导入主题样式文件 */
+/* 4. 主题样式文件 */
 @import "./settings-light-theme.css";
 @import "./themes/dark-unified.css";
 @import "./quick-action-fab.css";
 
-/* 导入主题过渡样式 - 在主题文件之后加载，确保过渡效果正确应用 */
-/* 需求: 1.2, 1.3 */
+/* 5. 主题过渡和布局稳定性 */
 @import "./themes/theme-transition.css";
-
-/* 导入主题切换布局稳定性样式 - 确保主题切换时布局不跳动 */
 @import "./theme-layout-stability.css";
 
 /* 导入组件样式 */

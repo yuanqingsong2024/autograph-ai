@@ -1,0 +1,126 @@
+/**
+ * Element Plus Variable Overrides
+ *
+ * Maps Element Plus --el-* variables to our semantic theme contract.
+ * This ensures Element Plus components use our theme colors consistently.
+ *
+ * Import this AFTER design-system/index.css and BEFORE page-level overrides.
+ */
+
+/* ==================== Semantic → Element Plus Mapping ==================== */
+
+:root {
+  /* Text colors */
+  --el-text-color-primary: var(--color-text-primary);
+  --el-text-color-regular: var(--color-text-regular);
+  --el-text-color-secondary: var(--color-text-secondary);
+  --el-text-color-placeholder: var(--color-text-placeholder);
+  --el-text-color-disabled: var(--color-text-disabled, var(--color-text-placeholder));
+
+  /* Background colors */
+  --el-bg-color: var(--color-bg-base);
+  --el-bg-color-page: var(--color-bg-page);
+  --el-bg-color-overlay: var(--color-bg-overlay);
+
+  /* Border colors */
+  --el-border-color: var(--color-border-base);
+  --el-border-color-light: var(--color-border-light);
+  --el-border-color-lighter: var(--color-border-lighter);
+  --el-border-color-extra-light: var(--color-border-extra-light);
+  --el-border-color-dark: var(--color-neutral-600, #4b5563);
+  --el-border-color-darker: var(--color-neutral-700, #374151);
+
+  /* Brand / Primary */
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-1: var(--color-primary-light-1, #53a8ff);
+  --el-color-primary-light-2: var(--color-primary-light-2, #66b1ff);
+  --el-color-primary-light-3: var(--color-primary-light-3, #79bbff);
+  --el-color-primary-light-4: var(--color-primary-light-4, #8cc5ff);
+  --el-color-primary-light-5: var(--color-primary-light-5, #a0cfff);
+  --el-color-primary-light-6: var(--color-primary-light-6, #b3d8ff);
+  --el-color-primary-light-7: var(--color-primary-light-7, #c6e2ff);
+  --el-color-primary-light-8: var(--color-primary-light-8, #d9ecff);
+  --el-color-primary-light-9: var(--color-primary-light-9, #ecf5ff);
+  --el-color-primary-dark-1: var(--color-primary-dark-1, #337ecc);
+  --el-color-primary-dark-2: var(--color-primary-dark-2, #2d6eb3);
+
+  /* Functional colors */
+  --el-color-success: var(--color-success);
+  --el-color-success-light: var(--color-success-light, #85ce61);
+  --el-color-success-lighter: var(--color-success-lighter, #b3e19d);
+  --el-color-success-dark: var(--color-success-dark, #529b2e);
+
+  --el-color-warning: var(--color-warning);
+  --el-color-warning-light: var(--color-warning-light, #ebb563);
+  --el-color-warning-lighter: var(--color-warning-lighter, #f3d19e);
+  --el-color-warning-dark: var(--color-warning-dark, #b88230);
+
+  --el-color-danger: var(--color-danger);
+  --el-color-danger-light: var(--color-danger-light, #f78989);
+  --el-color-danger-lighter: var(--color-danger-lighter, #fab6b6);
+  --el-color-danger-dark: var(--color-danger-dark, #c45656);
+
+  --el-color-info: var(--color-info);
+  --el-color-info-light: var(--color-info-light, #a6a9ad);
+  --el-color-info-lighter: var(--color-info-lighter, #c8c9cc);
+  --el-color-info-dark: var(--color-info-dark, #73767a);
+
+  /* Fill colors */
+  --el-fill-color: var(--color-bg-light);
+  --el-fill-color-light: var(--color-bg-lighter);
+  --el-fill-color-lighter: var(--color-border-extra-light);
+  --el-fill-color-blank: var(--color-bg-base);
+
+  /* Box shadow */
+  --el-box-shadow: var(--color-shadow-base);
+  --el-box-shadow-light: var(--color-shadow-light);
+  --el-box-shadow-lighter: var(--color-shadow-light);
+  --el-box-shadow-dark: var(--color-shadow-dark);
+
+  /* Other */
+  --el-mask-color: rgba(255, 255, 255, 0.7);
+  --el-mask-color-extra-light: rgba(255, 255, 255, 0.9);
+  --el-border-radius: 4px;
+  --el-border-radius-small: 2px;
+  --el-border-radius-round: 50%;
+  --el-border-radius-circle: 50%;
+}
+
+/* Dark theme Element Plus overrides */
+html.dark,
+body.dark,
+[data-theme="dark"] {
+  /* Text colors */
+  --el-text-color-primary: var(--color-text-primary);
+  --el-text-color-regular: var(--color-text-regular);
+  --el-text-color-secondary: var(--color-text-secondary);
+  --el-text-color-placeholder: var(--color-text-placeholder);
+  --el-text-color-disabled: var(--color-text-disabled);
+
+  /* Background colors */
+  --el-bg-color: var(--color-bg-base);
+  --el-bg-color-page: var(--color-bg-page);
+  --el-bg-color-overlay: var(--color-bg-overlay);
+
+  /* Border colors */
+  --el-border-color: var(--color-border-base);
+  --el-border-color-light: var(--color-border-light);
+  --el-border-color-lighter: var(--color-border-lighter);
+  --el-border-color-extra-light: var(--color-border-extra-light);
+
+  /* Fill colors - darker in dark mode */
+  --el-fill-color: var(--color-bg-light);
+  --el-fill-color-light: var(--color-bg-lighter);
+  --el-fill-color-lighter: var(--color-border-extra-light);
+  --el-fill-color-blank: var(--color-bg-base);
+
+  /* Box shadow - darker in dark mode */
+  --el-box-shadow: var(--color-shadow-base);
+  --el-box-shadow-light: var(--color-shadow-light);
+  --el-box-shadow-lighter: var(--color-shadow-light);
+  --el-box-shadow-dark: var(--color-shadow-dark);
+
+  /* Mask */
+  --el-mask-color: rgba(0, 0, 0, 0.7);
+  --el-mask-color-extra-light: rgba(0, 0, 0, 0.5);
+}
