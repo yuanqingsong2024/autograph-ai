@@ -1,0 +1,552 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+内容发布API路由
+
+提供发布相关API接口，认证统一使用 JWT Depends
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import List, Optional, Dict, Any
+import sys
+import os
+from datetime import datetime
+
+# 添加项目根目录到Python路径
+sys.path.append(os.path.join(os.path.dirname(__file__), "../../"))
+
+from backend.core.database_config import db_manager
+from backend.models.schemas import BaseResponse
+from backend.middleware.auth_middleware import get_current_user
+
+import logging
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+@router.get("/health")
+async def health_check():
+    """健康检查"""
+    return {"status": "ok", "message": "发布服务正常"}
+
+
+@router.get("/platforms")
+@router.get("/getPlatforms")  # 前端期望的路径
+@router.get("/platforms/list")  # 前端API配置中的路径
+async def get_platforms(current_user: dict = Depends(get_current_user)):
+    """获取可用平台列表"""
+    try:
+        from backend.services.sqlite_platform_config_service import (
+            SQLitePlatformConfigService,
+        )
+
+        platform_service = SQLitePlatformConfigService()
+        config_data = platform_service.get_user_platform_configs(current_user["id"])
+
+        # 转换为前端期望的格式
+        platforms = []
+        for platform_key, config in config_data["platforms"].items():
+            if config.get("configured", False):
+                platforms.append(
+                    {
+                        "value": platform_key,
+                        "label": config["platform_info"]["name"],
+                        "enabled": config.get("enabled", False),
+                        "configured": True,
+                        "status": "已启用"
+                        if config.get("enabled", False)
+                        else "已禁用",
+                    }
+                )
+
+        return BaseResponse(message="获取平台列表成功", data=platforms)
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取平台列表失败: {str(e)}")
+
+
+@router.post("/publish")
+async def publish_content(
+    request: Dict[str, Any], current_user: dict = Depends(get_current_user)
+):
+    """发布内容到单个平台"""
+    try:
+        content_id = request.get("content_id")
+        platform = request.get("platform")
+
+        if not content_id or not platform:
+            raise HTTPException(status_code=400, detail="缺少必要参数")
+
+        # 获取内容信息
+        content_query = "SELECT title, content FROM generated_contents WHERE id = ?"
+        content_result = db_manager.execute_query(content_query, [content_id])
+
+        if not content_result:
+            raise HTTPException(status_code=404, detail="内容不存在")
+
+        content_data = content_result[0]
+
+        # 敏感词过滤检查（发布前强制执行）
+        try:
+            from backend.services.content_filter import get_content_filter
+            content_filter = get_content_filter()
+            full_text = f"{content_data.get('title', '')} {content_data.get('content', '')}"
+            is_safe, matched_words = content_filter.check_content(full_text)
+            if not is_safe:
+                return BaseResponse(
+                    message=f"内容安全检查未通过，包含敏感词: {', '.join(matched_words[:5])}",
+                    data={
+                        "content_id": content_id,
+                        "platform": platform,
+                        "status": "blocked",
+                        "matched_words": matched_words
+                    }
+                )
+        except ImportError:
+            logger.warning("内容过滤模块未找到，跳过安全检查")
+        except Exception as filter_err:
+            logger.warning(f"内容安全检查异常: {filter_err}")
+
+        # 尝试调用真实发布 Adapter
+        publish_status = "success"
+        error_message = None
+        platform_post_id = None
+        publish_url = None
+        try:
+            from backend.services.publishers.publisher_factory import PublisherFactory
+            from backend.services.sqlite_platform_config_service import (
+                SQLitePlatformConfigService,
+            )
+
+            platform_service = SQLitePlatformConfigService()
+            platform_configs = platform_service.get_user_platform_configs(
+                current_user["id"]
+            )
+            platform_config = platform_configs.get("platforms", {}).get(platform, {})
+
+            if platform_config.get("configured") and platform_config.get("enabled"):
+                publisher = PublisherFactory.get_publisher(platform)
+                if publisher:
+                    result = await publisher.publish(
+                        content_data=content_data, platform_config=platform_config
+                    )
+                    publish_status = "success" if result.get("success") else "failed"
+                    error_message = result.get("error")
+                    platform_post_id = result.get("post_id")
+                    publish_url = result.get("url")
+                else:
+                    logger.warning(f"平台 {platform} 暂无发布 Adapter，记录为成功")
+            else:
+                logger.warning(f"平台 {platform} 未配置或未启用")
+
+        except ImportError:
+            # Publisher 模块尚未完全部署，降级为记录模式
+            logger.warning("发布 Publisher 模块未找到，使用记录模式")
+        except Exception as pub_err:
+            publish_status = "failed"
+            error_message = str(pub_err)
+            logger.error(f"发布到 {platform} 失败: {pub_err}")
+
+        # 保存发布记录
+        insert_query = """
+            INSERT INTO publish_records 
+            (user_id, content_id, platform, title, status, error_message, published_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+        """
+
+        db_manager.execute_update(
+            insert_query,
+            [
+                current_user["id"],
+                content_id,
+                platform,
+                content_data["title"],
+                publish_status,
+                error_message,
+            ],
+        )
+
+        if publish_status == "failed":
+            return BaseResponse(
+                message=f"发布失败: {error_message}",
+                data={
+                    "content_id": content_id,
+                    "platform": platform,
+                    "status": "failed",
+                    "error": error_message,
+                },
+            )
+
+        return BaseResponse(
+            message="发布成功",
+            data={
+                "content_id": content_id,
+                "platform": platform,
+                "status": "success",
+                "post_id": platform_post_id,
+                "url": publish_url,
+            },
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"发布失败: {str(e)}")
+
+
+@router.post("/batchPublish")
+@router.post("/batch-publish")
+async def batch_publish_content(
+    request: Dict[str, Any], current_user: dict = Depends(get_current_user)
+):
+    """批量发布内容到多个平台"""
+    try:
+        content_id = request.get("content_id")
+        platforms = request.get("platforms", [])
+
+        if not content_id or not platforms:
+            raise HTTPException(status_code=400, detail="缺少必要参数")
+
+        # 获取内容信息
+        content_query = "SELECT title, content FROM generated_contents WHERE id = ?"
+        content_result = db_manager.execute_query(content_query, [content_id])
+
+        if not content_result:
+            raise HTTPException(status_code=404, detail="内容不存在")
+
+        content_data = content_result[0]
+
+        # 尝试获取平台配置
+        platform_configs = {}
+        try:
+            from backend.services.sqlite_platform_config_service import (
+                SQLitePlatformConfigService,
+            )
+
+            platform_service = SQLitePlatformConfigService()
+            all_configs = platform_service.get_user_platform_configs(current_user["id"])
+            platform_configs = all_configs.get("platforms", {})
+        except Exception as cfg_err:
+            logger.warning(f"获取平台配置失败: {cfg_err}")
+
+        # 批量发布（逐平台执行）
+        results = []
+        for platform in platforms:
+            publish_status = "success"
+            error_message = None
+            platform_post_id = None
+            publish_url = None
+
+            try:
+                from backend.services.publishers.publisher_factory import (
+                    PublisherFactory,
+                )
+
+                platform_config = platform_configs.get(platform, {})
+
+                if platform_config.get("configured") and platform_config.get("enabled"):
+                    publisher = PublisherFactory.get_publisher(platform)
+                    if publisher:
+                        result = await publisher.publish(
+                            content_data=content_data, platform_config=platform_config
+                        )
+                        publish_status = (
+                            "success" if result.get("success") else "failed"
+                        )
+                        error_message = result.get("error")
+                        platform_post_id = result.get("post_id")
+                        publish_url = result.get("url")
+
+            except ImportError:
+                logger.warning("发布 Publisher 模块未找到，使用记录模式")
+            except Exception as pub_err:
+                publish_status = "failed"
+                error_message = str(pub_err)
+                logger.error(f"发布到 {platform} 失败: {pub_err}")
+
+            # 保存发布记录
+            try:
+                insert_query = """
+                    INSERT INTO publish_records 
+                    (user_id, content_id, platform, title, status, error_message, published_at, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+                """
+                db_manager.execute_update(
+                    insert_query,
+                    [
+                        current_user["id"],
+                        content_id,
+                        platform,
+                        content_data["title"],
+                        publish_status,
+                        error_message,
+                    ],
+                )
+            except Exception as db_err:
+                logger.error(f"保存发布记录失败: {db_err}")
+
+            results.append(
+                {
+                    "platform": platform,
+                    "status": publish_status,
+                    "post_id": platform_post_id,
+                    "url": publish_url,
+                    "error": error_message,
+                }
+            )
+
+        return BaseResponse(
+            message="批量发布完成", data={"content_id": content_id, "results": results}
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"批量发布失败: {str(e)}")
+
+
+@router.get("/list")
+@router.get("/getList")  # 前端期望的路径
+async def get_publish_list(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+):
+    """获取发布记录列表"""
+    try:
+        # 计算偏移量
+        offset = (page - 1) * size
+
+        # 获取总数
+        count_query = "SELECT COUNT(*) as count FROM publish_records WHERE user_id = ?"
+        count_result = db_manager.execute_query(count_query, [current_user["id"]])
+        total = count_result[0]["count"] if count_result else 0
+
+        # 获取发布记录
+        list_query = """
+            SELECT id, content_id, platform, title, status, published_at, 
+                   error_message, created_at
+            FROM publish_records 
+            WHERE user_id = ?
+            ORDER BY created_at DESC 
+            LIMIT ? OFFSET ?
+        """
+
+        records = db_manager.execute_query(
+            list_query, [current_user["id"], size, offset]
+        )
+
+        # 转换为前端期望的格式
+        items = []
+        for record in records:
+            items.append(
+                {
+                    "id": record["id"],
+                    "content_id": record["content_id"],
+                    "title": record["title"],
+                    "platform": record["platform"],
+                    "status": record["status"],
+                    "published_time": record["published_at"],
+                    "publish_url": None,  # 暂时为空，后续可从 platform_post_id 生成
+                    "error_message": record["error_message"],
+                    "created_at": record["created_at"],
+                }
+            )
+
+        return BaseResponse(
+            message="获取发布记录成功",
+            data={"items": items, "total": total, "page": page, "size": size},
+        )
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取发布记录失败: {str(e)}")
+
+
+@router.delete("/record/{record_id}")
+async def delete_publish_record(
+    record_id: int, current_user: dict = Depends(get_current_user)
+):
+    """删除发布记录"""
+    try:
+        # 检查记录是否存在且属于当前用户
+        check_query = "SELECT id FROM publish_records WHERE id = ? AND user_id = ?"
+        check_result = db_manager.execute_query(
+            check_query, [record_id, current_user["id"]]
+        )
+
+        if not check_result:
+            raise HTTPException(status_code=404, detail="发布记录不存在")
+
+        # 删除记录
+        delete_query = "DELETE FROM publish_records WHERE id = ? AND user_id = ?"
+        db_manager.execute_update(delete_query, [record_id, current_user["id"]])
+
+        return BaseResponse(message="删除成功", data={"id": record_id})
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
+
+
+@router.get("/stats")
+@router.get("/getStats")  # 前端期望的路径
+async def get_publish_stats(current_user: dict = Depends(get_current_user)):
+    """获取发布统计（真实数据）"""
+    try:
+        # 获取发布统计
+        stats_query = """
+            SELECT 
+                COUNT(*) as total_published,
+                COUNT(CASE WHEN status = 'success' THEN 1 END) as successful,
+                COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed
+            FROM publish_records 
+            WHERE user_id = ?
+        """
+
+        stats_result = db_manager.execute_query(stats_query, [current_user["id"]])
+        stats = (
+            stats_result[0]
+            if stats_result
+            else {"total_published": 0, "successful": 0, "failed": 0}
+        )
+
+        total = stats["total_published"] or 0
+        successful = stats["successful"] or 0
+        failed = stats["failed"] or 0
+        success_rate = round((successful / total * 100), 1) if total > 0 else 0
+
+        # 获取各平台统计
+        platform_query = """
+            SELECT platform, 
+                   COUNT(*) as published,
+                   COUNT(CASE WHEN status = 'success' THEN 1 END) as success_count
+            FROM publish_records 
+            WHERE user_id = ?
+            GROUP BY platform
+            ORDER BY published DESC
+        """
+        platform_result = db_manager.execute_query(platform_query, [current_user["id"]])
+        platforms = []
+        for row in platform_result or []:
+            p_total = row["published"] or 0
+            p_success = row["success_count"] or 0
+            platforms.append(
+                {
+                    "name": row["platform"],
+                    "published": p_total,
+                    "success_rate": round(p_success / p_total * 100, 1)
+                    if p_total > 0
+                    else 0,
+                }
+            )
+
+        return BaseResponse(
+            message="获取发布统计成功",
+            data={
+                "totalPublished": total,
+                "total": total,
+                "successful": successful,
+                "failed": failed,
+                "successRate": success_rate,
+                "success_rate": success_rate,
+                "platforms": platforms,
+            },
+        )
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取发布统计失败: {str(e)}")
+
+
+@router.get("/stats/overview")
+async def get_publish_stats_overview(current_user: dict = Depends(get_current_user)):
+    """获取发布统计概览"""
+    try:
+        # 获取发布统计
+        publish_query = """
+            SELECT 
+                COUNT(*) as total_published,
+                COUNT(CASE WHEN status = 'success' THEN 1 END) as successful,
+                COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed
+            FROM publish_records 
+            WHERE user_id = ?
+        """
+
+        publish_result = db_manager.execute_query(publish_query, [current_user["id"]])
+        publish_stats = (
+            publish_result[0]
+            if publish_result
+            else {"total_published": 0, "successful": 0, "failed": 0}
+        )
+
+        # 获取内容生成统计
+        try:
+            content_query = """
+                SELECT 
+                    COUNT(*) as total_generated,
+                    SUM(word_count) as total_words,
+                    COUNT(CASE WHEN status = 'published' THEN 1 END) as published_count
+                FROM generated_contents 
+                WHERE user_id = ?
+            """
+            content_result = db_manager.execute_query(
+                content_query, [current_user["id"]]
+            )
+            content_stats = (
+                content_result[0]
+                if content_result
+                else {"total_generated": 0, "total_words": 0, "published_count": 0}
+            )
+        except Exception:
+            content_stats = {
+                "total_generated": 0,
+                "total_words": 0,
+                "published_count": 0,
+            }
+
+        # 获取数据采集统计
+        try:
+            collect_query = """
+                SELECT 
+                    COUNT(*) as total_collected,
+                    COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
+                    COUNT(CASE WHEN status = 'processing' THEN 1 END) as processing
+                FROM collected_data 
+                WHERE user_id = ?
+            """
+            collect_result = db_manager.execute_query(
+                collect_query, [current_user["id"]]
+            )
+            collect_stats = (
+                collect_result[0]
+                if collect_result
+                else {"total_collected": 0, "completed": 0, "processing": 0}
+            )
+        except Exception:
+            collect_stats = {"total_collected": 0, "completed": 0, "processing": 0}
+
+        return BaseResponse(
+            message="获取发布统计概览成功",
+            data={
+                "publishing": {
+                    "total": publish_stats["total_published"] or 0,
+                    "successful": publish_stats["successful"] or 0,
+                    "failed": publish_stats["failed"] or 0,
+                },
+                "content_generation": {
+                    "total": content_stats["total_generated"] or 0,
+                    "total_words": content_stats["total_words"] or 0,
+                    "published": content_stats["published_count"] or 0,
+                },
+                "data_collection": {
+                    "total": collect_stats["total_collected"] or 0,
+                    "completed": collect_stats["completed"] or 0,
+                    "processing": collect_stats["processing"] or 0,
+                },
+            },
+        )
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取发布统计概览失败: {str(e)}")

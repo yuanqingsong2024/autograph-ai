@@ -16,7 +16,7 @@
 body.dark .data-collection,
 html.dark .data-collection,
 [data-theme="dark"] .data-collection {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  background: linear-gradient(135deg, var(--dc-bg-darker, var(--dc-bg-darker, #0f172a)) 0%, var(--dc-bg-dark, var(--dc-bg-dark, #1e293b)) 100%) !important;
   min-height: 100vh;
 }
 
@@ -34,16 +34,16 @@ html.dark .collection-config,
 html.dark .collection-config.modern-card,
 [data-theme="dark"] .collection-config,
 [data-theme="dark"] .collection-config.modern-card {
-  background: #1e293b !important;
-  border: 1px solid #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border: 1px solid var(--dc-border-dark, #334155) !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
 }
 
 body.dark .collection-config .el-card__body,
 html.dark .collection-config .el-card__body,
 [data-theme="dark"] .collection-config .el-card__body {
-  background: #1e293b !important;
-  background-color: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  background-color: var(--dc-bg-dark, #1e293b) !important;
 }
 
 /* 表单区域背景 - 移除遮罩效果 */
@@ -383,7 +383,7 @@ html.dark .collection-history .unified-card-header .header-actions .el-button.is
 body.dark .config-section .section-header,
 html.dark .config-section .section-header,
 [data-theme="dark"] .config-section .section-header {
-  border-bottom-color: #334155 !important;
+  border-bottom-color: var(--dc-border-dark, #334155) !important;
   color: #e2e8f0 !important;
 }
 
@@ -415,8 +415,8 @@ html.dark .el-form-item__label,
 body.dark .collection-config .el-input__wrapper,
 html.dark .collection-config .el-input__wrapper,
 [data-theme="dark"] .collection-config .el-input__wrapper {
-  background: #0f172a !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
   box-shadow: none !important;
 }
 
@@ -452,15 +452,15 @@ html.dark .collection-config .el-input__inner::placeholder,
 body.dark .collection-config .el-select .el-input__wrapper,
 html.dark .collection-config .el-select .el-input__wrapper,
 [data-theme="dark"] .collection-config .el-select .el-input__wrapper {
-  background: #0f172a !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .el-select-dropdown,
 html.dark .el-select-dropdown,
 [data-theme="dark"] .el-select-dropdown {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .el-select-dropdown__item,
@@ -475,7 +475,7 @@ html.dark .el-select-dropdown__item:hover,
 html.dark .el-select-dropdown__item.hover,
 [data-theme="dark"] .el-select-dropdown__item:hover,
 [data-theme="dark"] .el-select-dropdown__item.hover {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .el-select-dropdown__item.selected,
@@ -490,13 +490,13 @@ html.dark .el-select-dropdown__item.selected,
 body.dark .collection-config .el-divider,
 html.dark .collection-config .el-divider,
 [data-theme="dark"] .collection-config .el-divider {
-  border-color: #334155 !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .collection-config .el-divider__text,
 html.dark .collection-config .el-divider__text,
 [data-theme="dark"] .collection-config .el-divider__text {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   color: #94a3b8 !important;
 }
 
@@ -611,8 +611,8 @@ html.dark .url-collector,
 body.dark .url-collector .el-textarea__inner,
 html.dark .url-collector .el-textarea__inner,
 [data-theme="dark"] .url-collector .el-textarea__inner {
-  background: #0f172a !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
   color: #e2e8f0 !important;
 }
 
@@ -635,7 +635,7 @@ html.dark .advanced-options .el-collapse-item__header,
 [data-theme="dark"] .advanced-options .el-collapse-item__header {
   background: transparent !important;
   color: #e2e8f0 !important;
-  border-color: #334155 !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .advanced-options .el-collapse-item__content,
@@ -656,7 +656,7 @@ html.dark .platform-selector,
 body.dark .platform-tag,
 html.dark .platform-tag,
 [data-theme="dark"] .platform-tag {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
@@ -674,8 +674,8 @@ html.dark .platform-tag.is-selected,
 body.dark .collection-history,
 html.dark .collection-history,
 [data-theme="dark"] .collection-history {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .collection-history .el-table,
@@ -688,15 +688,15 @@ html.dark .collection-history .el-table,
 body.dark .collection-history .el-table th,
 html.dark .collection-history .el-table th,
 [data-theme="dark"] .collection-history .el-table th {
-  background: #0f172a !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
   color: #e2e8f0 !important;
-  border-color: #334155 !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .collection-history .el-table td,
 html.dark .collection-history .el-table td,
 [data-theme="dark"] .collection-history .el-table td {
-  border-color: #334155 !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .collection-history .el-table tr:hover > td,
@@ -710,8 +710,8 @@ html.dark .collection-history .el-table tr:hover > td,
 body.dark .collection-progress,
 html.dark .collection-progress,
 [data-theme="dark"] .collection-progress {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .collection-progress .el-progress__text,
@@ -785,8 +785,8 @@ html.dark .toolbar-tooltip,
 body.dark .data-collection .sidebar,
 html.dark .data-collection .sidebar,
 [data-theme="dark"] .data-collection .sidebar {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 
@@ -846,21 +846,21 @@ html.dark .collection-config .unified-card-header .header-actions .el-button--de
 body.dark .data-collection .el-card,
 html.dark .data-collection .el-card,
 [data-theme="dark"] .data-collection .el-card {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .data-collection .el-card__header,
 html.dark .data-collection .el-card__header,
 [data-theme="dark"] .data-collection .el-card__header {
   background: transparent !important;
-  border-bottom-color: #334155 !important;
+  border-bottom-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .data-collection .el-card__body,
 html.dark .data-collection .el-card__body,
 [data-theme="dark"] .data-collection .el-card__body {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   color: #e2e8f0 !important;
 }
 
@@ -869,8 +869,8 @@ html.dark .data-collection .el-card__body,
 body.dark .data-collection .el-card.collection-history-card,
 html.dark .data-collection .el-card.collection-history-card,
 [data-theme="dark"] .data-collection .el-card.collection-history-card {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 /* ==================== 表格深色主题增强 ==================== */
@@ -878,42 +878,42 @@ html.dark .data-collection .el-card.collection-history-card,
 body.dark .data-collection .el-table,
 html.dark .data-collection .el-table,
 [data-theme="dark"] .data-collection .el-table {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   color: #e2e8f0 !important;
-  --el-table-bg-color: #1e293b !important;
-  --el-table-tr-bg-color: #1e293b !important;
-  --el-table-header-bg-color: #0f172a !important;
+  --el-table-bg-color: var(--dc-bg-dark, #1e293b) !important;
+  --el-table-tr-bg-color: var(--dc-bg-dark, #1e293b) !important;
+  --el-table-header-bg-color: var(--dc-bg-darker, #0f172a) !important;
   --el-table-row-hover-bg-color: rgba(59, 130, 246, 0.1) !important;
-  --el-table-border-color: #334155 !important;
+  --el-table-border-color: var(--dc-border-dark, #334155) !important;
   --el-table-text-color: #e2e8f0 !important;
 }
 
 body.dark .data-collection .el-table__header-wrapper,
 html.dark .data-collection .el-table__header-wrapper,
 [data-theme="dark"] .data-collection .el-table__header-wrapper {
-  background: #0f172a !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
 }
 
 body.dark .data-collection .el-table__body-wrapper,
 html.dark .data-collection .el-table__body-wrapper,
 [data-theme="dark"] .data-collection .el-table__body-wrapper {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
 }
 
 body.dark .data-collection .el-table th.el-table__cell,
 html.dark .data-collection .el-table th.el-table__cell,
 [data-theme="dark"] .data-collection .el-table th.el-table__cell {
-  background: #0f172a !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
   color: #e2e8f0 !important;
-  border-color: #334155 !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .data-collection .el-table td.el-table__cell,
 html.dark .data-collection .el-table td.el-table__cell,
 [data-theme="dark"] .data-collection .el-table td.el-table__cell {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   color: #e2e8f0 !important;
-  border-color: #334155 !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .data-collection .el-table__row:hover > td.el-table__cell,
@@ -927,23 +927,23 @@ html.dark .data-collection .el-table__row:hover > td.el-table__cell,
 body.dark .data-collection .el-pagination,
 html.dark .data-collection .el-pagination,
 [data-theme="dark"] .data-collection .el-pagination {
-  --el-pagination-bg-color: #1e293b !important;
+  --el-pagination-bg-color: var(--dc-bg-dark, #1e293b) !important;
   --el-pagination-text-color: #e2e8f0 !important;
-  --el-pagination-button-bg-color: #334155 !important;
+  --el-pagination-button-bg-color: var(--dc-border-dark, #334155) !important;
   --el-pagination-hover-color: #60a5fa !important;
 }
 
 body.dark .data-collection .el-pagination button,
 html.dark .data-collection .el-pagination button,
 [data-theme="dark"] .data-collection .el-pagination button {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
   color: #e2e8f0 !important;
 }
 
 body.dark .data-collection .el-pagination .el-pager li,
 html.dark .data-collection .el-pagination .el-pager li,
 [data-theme="dark"] .data-collection .el-pagination .el-pager li {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
   color: #e2e8f0 !important;
 }
 
@@ -959,7 +959,7 @@ html.dark .data-collection .el-pagination .el-pager li.is-active,
 body.dark .data-collection .el-empty,
 html.dark .data-collection .el-empty,
 [data-theme="dark"] .data-collection .el-empty {
-  --el-empty-fill-color-0: #334155 !important;
+  --el-empty-fill-color-0: var(--dc-border-dark, #334155) !important;
   --el-empty-fill-color-1: #475569 !important;
   --el-empty-fill-color-2: #64748b !important;
 }
@@ -975,7 +975,7 @@ html.dark .data-collection .el-empty__description,
 body.dark .data-collection .el-tag,
 html.dark .data-collection .el-tag,
 [data-theme="dark"] .data-collection .el-tag {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
@@ -1017,7 +1017,7 @@ html.dark .data-collection .el-tag--info,
 body.dark .data-collection .el-button--default,
 html.dark .data-collection .el-button--default,
 [data-theme="dark"] .data-collection .el-button--default {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
@@ -1035,7 +1035,7 @@ html.dark .data-collection .el-button--default:hover,
 body.dark .data-collection .el-checkbox__inner,
 html.dark .data-collection .el-checkbox__inner,
 [data-theme="dark"] .data-collection .el-checkbox__inner {
-  background: #334155 !important;
+  background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
 }
 
@@ -1066,8 +1066,8 @@ html.dark .data-collection .el-switch.is-checked .el-switch__core,
 body.dark .data-collection .el-date-editor .el-input__wrapper,
 html.dark .data-collection .el-date-editor .el-input__wrapper,
 [data-theme="dark"] .data-collection .el-date-editor .el-input__wrapper {
-  background: #0f172a !important;
-  border-color: #334155 !important;
+  background: var(--dc-bg-darker, #0f172a) !important;
+  border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .data-collection .el-date-editor .el-input__inner,
@@ -1521,7 +1521,7 @@ html.dark .collection-config .el-divider,
 body.dark .collection-config .el-divider__text,
 html.dark .collection-config .el-divider__text,
 [data-theme="dark"] .collection-config .el-divider__text {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   color: #64748b !important;
 }
 
@@ -2066,7 +2066,7 @@ html.dark .collection-config .el-divider--horizontal,
 body.dark .collection-config .el-divider__text,
 html.dark .collection-config .el-divider__text,
 [data-theme="dark"] .collection-config .el-divider__text {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   color: #64748b !important;
   padding: 0 16px !important;
   font-size: 12px !important;
@@ -2233,15 +2233,15 @@ html.dark .collection-config .help-icon:hover,
 body.dark .collection-history.modern-card,
 html.dark .collection-history.modern-card,
 [data-theme="dark"] .collection-history.modern-card {
-  background: #1e293b !important;
-  border: 1px solid #334155 !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
+  border: 1px solid var(--dc-border-dark, #334155) !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
 }
 
 body.dark .collection-history .el-card__body,
 html.dark .collection-history .el-card__body,
 [data-theme="dark"] .collection-history .el-card__body {
-  background: #1e293b !important;
+  background: var(--dc-bg-dark, #1e293b) !important;
   padding: var(--section-spacing, 20px) !important;
 }
 

@@ -440,32 +440,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
     },
   },
 
-  // 安全的eval（仅用于配置文件解析）
+  // 安全的eval（仅用于配置文件解析，已禁用动态执行）
   safeEval: (code, context = {}) => {
-    try {
-      // 创建安全的执行环境
-      const safeContext = {
-        console: {
-          log: console.log,
-          warn: console.warn,
-          error: console.error,
-        },
-        JSON,
-        Math,
-        Date,
-        ...context,
-      };
-
-      // 使用Function构造函数而不是eval
-      const func = new Function(
-        ...Object.keys(safeContext),
-        `return (${code})`,
-      );
-      return func(...Object.values(safeContext));
-    } catch (error) {
-      console.error("Safe eval error:", error);
-      return null;
-    }
+    // 禁用动态代码执行以满足安全要求
+    // 如需此功能，请在主进程中实现
+    console.warn('safeEval 已禁用');
+    return null;
   },
 
   // 工具函数

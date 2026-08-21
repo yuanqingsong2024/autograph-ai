@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "pretooluse-f5d413ed9eecbe66dae34fdb57ea8dc3",
+  "runId": null,
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": []
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "PreToolUse"
+  },
+  "revision": null,
+  "diffHash": null,
+  "rulesVersion": null,
+  "sessionHash": "56362350e0090314393a313b6988954637d6c27e4418bede2974e984b58f19c9",
+  "reportRef": null,
+  "events": [
+    {
+      "eventId": "hook-5bfd0fd7e11ec8811ca4a4297d6b5fc0",
+      "findingId": "mimosa-78d2814092e991660352cac6",
+      "type": "finding_blocked",
+      "at": "2026-08-21T11:02:22.902Z",
+      "identity": {
+        "projectRelativeFile": "electron/preload.js",
+        "ruleId": "security",
+        "codeEvidenceHash": "70c9e8ab2cd2583b0bd3a8a624f293576d65595608f0a57568a7343a6f78fe7a",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 461,
+      "endLine": 461,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "70c9e8ab2cd2583b0bd3a8a624f293576d65595608f0a57568a7343a6f78fe7a"
+      },
+      "sequence": 0
+    }
+  ],
+  "observedFindingIds": [],
+  "verifiedFiles": [],
+  "recordedAt": "2026-08-21T11:02:23.154Z"
+}

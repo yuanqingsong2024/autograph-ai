@@ -137,6 +137,11 @@
   --theme-shadow-heavy: var(--color-shadow-dark);
 
   --theme-gradient-glass: var(--glass-background);
+
+  /* Data collection dark theme compatibility */
+  --dc-bg-dark: #1e293b;
+  --dc-bg-darker: #0f172a;
+  --dc-border-dark: #334155;
 }
 
 /* Canonical dark-theme selector block. Theme switching still owns the

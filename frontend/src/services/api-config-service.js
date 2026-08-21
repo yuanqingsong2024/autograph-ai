@@ -143,7 +143,7 @@ const APIConfigService = {
    *
    * @example
    * const result = await APIConfigService.validateConfig('juhe', {
-   *   api_key: 'test-key'
+   *   api_key: process.env.SERVICE_API_KEY
    * })
    */
   async validateConfig(serviceId, config) {

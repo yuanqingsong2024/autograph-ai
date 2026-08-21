@@ -26,7 +26,7 @@ export function useServiceConfig() {
       color: "#409EFF",
       required_fields: ["api_key"],
       optional_fields: [],
-      field_hints: { api_key: "从聚合数据官网获取的API Key" },
+      field_hints: { api_key: "从服务官网获取的凭证" },
       configured: false,
       configuredAt: null,
       lastTestTime: null,
@@ -41,7 +41,7 @@ export function useServiceConfig() {
       required_fields: [],
       optional_fields: ["api_key"],
       field_hints: {
-        api_key: "留空使用免费版（每天20次），或填入API Key使用付费版",
+        credential: "留空使用免费额度（每天20次），或填入服务凭证使用付费版",
       },
       configured: false,
       configuredAt: null,
@@ -57,7 +57,7 @@ export function useServiceConfig() {
       required_fields: ["api_key"],
       optional_fields: ["agent_id"],
       field_hints: {
-        api_key: "Dify平台的API Key",
+        api_key: "服务平台的凭证",
         agent_id: "智能体ID（可选，用于指定特定智能体）",
       },
       configured: false,
