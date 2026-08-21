@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-08-21T09:52:52.783Z",
+  "sessionId": "sess_f64f1911-bd75-4dd6-a1e4-671d25956931",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "/Volumes/software/new-code/autograph.ai/frontend/src/styles/themes/dark-unified.css",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 4,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}

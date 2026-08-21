@@ -1,0 +1,28 @@
+/**
+ * Dark Theme Entry Point
+ *
+ * Consolidated dark theme styles organized by concern.
+ * This file aggregates all dark theme partials.
+ *
+ * Load order:
+ *   1. variables - semantic variable overrides
+ *   2. element-plus - UI library overrides
+ *   3. components - general component styles
+ *   4. pages - page-specific overrides
+ *   5. accessibility - a11y, reduced motion, print styles
+ */
+
+/* ==================== 1. Dark Theme Variables ==================== */
+@import "./variables.css";
+
+/* ==================== 2. Element Plus Dark Overrides ==================== */
+@import "./element-plus.css";
+
+/* ==================== 3. Component Styles ==================== */
+@import "./components.css";
+
+/* ==================== 4. Page Styles ==================== */
+@import "./pages.css";
+
+/* ==================== 5. Accessibility ==================== */
+@import "./accessibility.css";

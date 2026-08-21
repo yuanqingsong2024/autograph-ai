@@ -1,0 +1,171 @@
+
+/**
+ * Dark Theme - Page Styles
+ *
+ * Page-specific dark theme overrides.
+ * Includes: Dashboard, Publishing, AI Generation, Data Collection, Settings
+ *
+ * Part of: themes/dark/index.css
+ */
+
+/* ==================== Dashboard Stats Icon Styles ==================== */
+html.dark .stat-icon.primary {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+}
+
+/* 统计图标 - 信息类型 */
+html.dark .stat-icon.info {
+    background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+    box-shadow: 0 4px 12px rgba(8, 145, 178, 0.4);
+}
+
+/* ==================== 操作按钮区域 ==================== */
+
+/* 头部操作按钮 */
+html.dark .header-actions button,
+html.dark .header-actions .el-button {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--color-white);
+}
+
+html.dark .header-actions button:hover,
+html.dark .header-actions .el-button:hover {
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ==================== 面包屑导航 ==================== */
+
+html.dark .page-header .el-breadcrumb,
+html.dark .page-header-compact .el-breadcrumb {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+html.dark .page-header .el-breadcrumb__item,
+html.dark .page-header-compact .el-breadcrumb__item {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+html.dark .page-header .el-breadcrumb__separator,
+html.dark .page-header-compact .el-breadcrumb__separator {
+    color: rgba(255, 255, 255, 0.6);
+}
+
+/* ==================== 标签和徽章 ==================== */
+
+html.dark .page-header .el-tag,
+html.dark .page-header-compact .el-tag {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--color-white);
+}
+
+html.dark .page-header .el-badge,
+html.dark .page-header-compact .el-badge {
+    color: var(--color-white);
+}
+
+/* ==================== 响应式优化 ==================== */
+
+/* 移动设备 */
+@media (max-width: 767px) {
+
+    html.dark .page-header,
+    html.dark .page-header-compact {
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    html.dark .stat-card,
+    html.dark .stat-card-compact {
+        background: rgba(255, 255, 255, 0.12);
+    }
+}
+
+/* ==================== 可访问性支持 ==================== */
+
+/* 高对比度模式 */
+@media (prefers-contrast: high) {
+
+    html.dark .page-header,
+    html.dark .page-header-compact {
+        border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    html.dark .stat-card,
+    html.dark .stat-card-compact {
+        border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+}
+
+/* 焦点样式 */
+html.dark .stat-card:focus,
+html.dark .stat-card-compact:focus {
+    outline: 2px solid rgba(255, 255, 255, 0.8);
+    outline-offset: 2px;
+}
+
+/* ==================== 特定页面覆盖 ==================== */
+
+/* Dashboard页面 */
+html.dark .dashboard .page-header,
+html.dark .dashboard .page-header-compact {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+html.dark .dashboard .header-gradient {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+/* Publishing页面 - 保持原有的紫色渐变 */
+html.dark .publishing .page-header,
+html.dark .publishing .page-header-compact,
+html.dark .publishing-page .page-header,
+html.dark .publishing-page .page-header-compact {
+    background: linear-gradient(135deg, var(--color-primary-500) 0%, #764ba2 100%) !important;
+}
+
+html.dark .publishing .header-gradient,
+html.dark .publishing-page .header-gradient {
+    background: linear-gradient(135deg, var(--color-primary-500) 0%, #764ba2 100%) !important;
+}
+
+/* AI Generation页面 */
+html.dark .ai-generation .page-header,
+html.dark .ai-generation .page-header-compact,
+html.dark .ai-generation-container .page-header,
+html.dark .ai-generation-container .page-header-compact {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+html.dark .ai-generation .header-gradient,
+html.dark .ai-generation-container .header-gradient {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+/* Data Collection页面 */
+html.dark .data-collection .page-header,
+html.dark .data-collection .page-header-compact,
+html.dark .data-collection-container .page-header,
+html.dark .data-collection-container .page-header-compact {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+html.dark .data-collection .header-gradient,
+html.dark .data-collection-container .header-gradient {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+/* Settings页面 */
+html.dark .settings .page-header,
+html.dark .settings .page-header-compact {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+html.dark .settings .header-gradient {
+    background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+}
+
+/* ==================== 动画效果 ==================== */
+

@@ -1,0 +1,198 @@
+/**
+ * Dark Theme - Accessibility Styles
+ *
+ * Dark theme styles for accessibility features.
+ * Includes: Reduced motion, High contrast, Focus styles, Print styles
+ *
+ * Part of: themes/dark/index.css
+ */
+
+/* ==================== Reduced Motion ==================== */
+@media (prefers-reduced-motion: reduce) {
+
+    html.dark .page-header,
+    html.dark .page-header-compact,
+    html.dark .stat-card,
+    html.dark .stat-card-compact {
+        transition: none;
+    }
+}
+
+/* ==================== 性能优化 ==================== */
+
+/* GPU加速 */
+html.dark .page-header,
+html.dark .page-header-compact,
+html.dark .stat-card,
+html.dark .stat-card-compact {
+    transform: translateZ(0);
+    will-change: transform, box-shadow;
+}
+
+/* ==================== Dashboard Stats Overview Dark Fix ==================== */
+/* Original: dashboard-stats-overview-dark-fix.css */
+
+/* Dashboard 页面 stats-overview 区域深色主题修复 */
+
+/* stats-overview 容器 - 深色主题背景 */
+/* 使用 .dashboard 作为父选择器，确保只影响仪表盘页面的 stats-overview 区域 */
+.dark .dashboard .stats-overview,
+html.dark .dashboard .stats-overview,
+[data-theme="dark"] .dashboard .stats-overview,
+body.dark .dashboard .stats-overview {
+  background: transparent !important; /* 使用透明背景，让页面背景透出 */
+}
+
+/* stats-overview 区域内的统计卡片 - 深色主题 */
+/* 使用 .dashboard 作为父选择器，确保只影响仪表盘页面的 stats-overview 区域 */
+.dark .dashboard .stats-overview .stats-card,
+html.dark .dashboard .stats-overview .stats-card,
+[data-theme="dark"] .dashboard .stats-overview .stats-card,
+body.dark .dashboard .stats-overview .stats-card,
+.dark .dashboard .stats-overview .stats-card.modern-card,
+html.dark .dashboard .stats-overview .stats-card.modern-card,
+[data-theme="dark"] .dashboard .stats-overview .stats-card.modern-card,
+body.dark .dashboard .stats-overview .stats-card.modern-card {
+  background: rgba(30, 41, 59, 0.95) !important; /* 深灰色半透明背景 */
+  border-color: rgba(71, 85, 105, 0.5) !important; /* 深灰色边框 */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark .dashboard .stats-overview .stats-card:hover,
+html.dark .dashboard .stats-overview .stats-card:hover,
+[data-theme="dark"] .dashboard .stats-overview .stats-card:hover,
+body.dark .dashboard .stats-overview .stats-card:hover,
+.dark .dashboard .stats-overview .stats-card.modern-card:hover,
+html.dark .dashboard .stats-overview .stats-card.modern-card:hover,
+[data-theme="dark"] .dashboard .stats-overview .stats-card.modern-card:hover,
+body.dark .dashboard .stats-overview .stats-card.modern-card:hover {
+  background: rgba(30, 41, 59, 1) !important; /* 悬停时变为不透明 */
+  border-color: rgba(102, 126, 234, 0.5) !important; /* 悬停时边框变为紫色 */
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+  transform: translateY(-4px) scale(1.01) !important;
+}
+
+/* stats-overview 区域内的文字颜色 - 深色主题 */
+.dark .dashboard .stats-overview .stats-title,
+html.dark .dashboard .stats-overview .stats-title,
+[data-theme="dark"] .dashboard .stats-overview .stats-title,
+body.dark .dashboard .stats-overview .stats-title {
+  color: #e2e8f0 !important; /* 亮灰色标题 */
+}
+
+.dark .dashboard .stats-overview .stats-number,
+html.dark .dashboard .stats-overview .stats-number,
+[data-theme="dark"] .dashboard .stats-overview .stats-number,
+body.dark .dashboard .stats-overview .stats-number {
+  color: #f1f5f9 !important; /* 更亮的数值 */
+}
+
+.dark .dashboard .stats-overview .stats-label,
+html.dark .dashboard .stats-overview .stats-label,
+[data-theme="dark"] .dashboard .stats-overview .stats-label,
+body.dark .dashboard .stats-overview .stats-label {
+  color: #94a3b8 !important; /* 中灰色标签 */
+}
+
+.dark .dashboard .stats-overview .stats-detail,
+html.dark .dashboard .stats-overview .stats-detail,
+[data-theme="dark"] .dashboard .stats-overview .stats-detail,
+body.dark .dashboard .stats-overview .stats-detail {
+  color: #cbd5e1 !important; /* 浅灰色详情 */
+  border-top-color: rgba(255, 255, 255, 0.1) !important; /* 深色主题下的分隔线 */
+  padding-top: 6px !important; /* 与浅色主题保持一致的间距 */
+  margin-top: 0 !important; /* 深色主题间距 */
+}
+
+/* 趋势指示器 - 深色主题优化 */
+.dark .dashboard .stats-overview .trend-indicator.trend-up,
+html.dark .dashboard .stats-overview .trend-indicator.trend-up,
+[data-theme="dark"] .dashboard .stats-overview .trend-indicator.trend-up,
+body.dark .dashboard .stats-overview .trend-indicator.trend-up {
+  background: rgba(14, 165, 233, 0.2) !important;
+  color: #38bdf8 !important;
+}
+
+.dark .dashboard .stats-overview .trend-indicator.trend-down,
+html.dark .dashboard .stats-overview .trend-indicator.trend-down,
+[data-theme="dark"] .dashboard .stats-overview .trend-indicator.trend-down,
+body.dark .dashboard .stats-overview .trend-indicator.trend-down {
+  background: rgba(239, 68, 68, 0.2) !important;
+  color: #f87171 !important;
+}
+
+.dark .dashboard .stats-overview .trend-indicator.trend-neutral,
+html.dark .dashboard .stats-overview .trend-indicator.trend-neutral,
+[data-theme="dark"] .dashboard .stats-overview .trend-indicator.trend-neutral,
+body.dark .dashboard .stats-overview .trend-indicator.trend-neutral {
+  background: rgba(148, 163, 184, 0.2) !important;
+  color: #cbd5e1 !important;
+}
+
+/* 状态徽章 - 深色主题优化 */
+.dark .dashboard .stats-overview .status-badge,
+html.dark .dashboard .stats-overview .status-badge,
+[data-theme="dark"] .dashboard .stats-overview .status-badge,
+body.dark .dashboard .stats-overview .status-badge {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  border-radius: 10px !important;
+  gap: 3px !important;
+}
+
+.dark .dashboard .stats-overview .status-badge .el-icon,
+html.dark .dashboard .stats-overview .status-badge .el-icon,
+[data-theme="dark"] .dashboard .stats-overview .status-badge .el-icon,
+body.dark .dashboard .stats-overview .status-badge .el-icon {
+  font-size: 11px !important;
+  width: 11px !important;
+  height: 11px !important;
+}
+
+.dark .dashboard .stats-overview .status-badge.status-normal,
+html.dark .dashboard .stats-overview .status-badge.status-normal,
+[data-theme="dark"] .dashboard .stats-overview .status-badge.status-normal,
+body.dark .dashboard .stats-overview .status-badge.status-normal {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(5, 150, 105, 0.3) 100%) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(16, 185, 129, 0.5) !important;
+}
+
+.dark .dashboard .stats-overview .status-badge.status-normal .el-icon,
+html.dark .dashboard .stats-overview .status-badge.status-normal .el-icon,
+[data-theme="dark"] .dashboard .stats-overview .status-badge.status-normal .el-icon,
+body.dark .dashboard .stats-overview .status-badge.status-normal .el-icon {
+  color: var(--color-success-500) !important;
+}
+
+.dark .dashboard .stats-overview .status-badge.status-warning,
+html.dark .dashboard .stats-overview .status-badge.status-warning,
+[data-theme="dark"] .dashboard .stats-overview .status-badge.status-warning,
+body.dark .dashboard .stats-overview .status-badge.status-warning {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3) 0%, rgba(217, 119, 6, 0.3) 100%) !important;
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+}
+
+.dark .dashboard .stats-overview .status-badge.status-warning .el-icon,
+html.dark .dashboard .stats-overview .status-badge.status-warning .el-icon,
+[data-theme="dark"] .dashboard .stats-overview .status-badge.status-warning .el-icon,
+body.dark .dashboard .stats-overview .status-badge.status-warning .el-icon {
+  color: var(--color-warning-500) !important;
+}
+
+.dark .dashboard .stats-overview .status-badge.status-error,
+html.dark .dashboard .stats-overview .status-badge.status-error,
+[data-theme="dark"] .dashboard .stats-overview .status-badge.status-error,
+body.dark .dashboard .stats-overview .status-badge.status-error {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.3) 0%, rgba(220, 38, 38, 0.3) 100%) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+}
+
+.dark .dashboard .stats-overview .status-badge.status-error .el-icon,
+html.dark .dashboard .stats-overview .status-badge.status-error .el-icon,
+[data-theme="dark"] .dashboard .stats-overview .status-badge.status-error .el-icon,
+body.dark .dashboard .stats-overview .status-badge.status-error .el-icon {
+  color: var(--color-danger-500) !important;
+}

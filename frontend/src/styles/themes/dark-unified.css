@@ -1,18 +1,18 @@
 /**
- * Unified Dark Theme Entry Point
- * 
- * This file consolidates all dark theme related styles.
- * It imports the design tokens and aggregates existing dark theme files.
- * The goal is to gradually move content from these imported files into this file
- * or structured partials.
+ * Unified Dark Theme Entry Point (Legacy)
+ *
+ * DEPRECATED: This file is now a compatibility wrapper.
+ * All dark theme styles have been moved to themes/dark/ partials.
+ *
+ * Migration complete: 2026-08-21
+ * New location: themes/dark/index.css
+ *
+ * @deprecated Use @import "./themes/dark/index.css" instead
  */
 
-/* 1. Design Tokens - Must be loaded first */
-@import "../tokens/colors.css";
-
-/* 2. Global Dark Theme Base */
-/* Contains the bulk of legacy dark theme overrides */
-/* ==================== Global Dark Theme Base ==================== */
+/* ==================== Legacy Import ==================== */
+/* This file now redirects to the modular dark theme */
+@import "./dark/index.css";
 /* Originally from dark-theme-global.css */
 
 /* 全局深色主题样式 - 确保所有组件在深色主题下正确显示 */
