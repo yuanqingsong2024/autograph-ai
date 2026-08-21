@@ -17,7 +17,11 @@ except ImportError:
     from repositories.base import BaseRepository
 
 # 从 db_models 导入 ORM 模型
-from backend.models.db_models import CompetitorProfile
+from backend.models.db_models import (
+    CompetitorProfile,
+    ComparisonRecord,
+    ContentGapRecord,
+)
 
 
 class CompetitorAnalysisRepository:
@@ -195,24 +199,6 @@ class CompetitorAnalysisRepository:
         Returns:
             比较记录 ID
         """
-        from backend.models.db_models import Base
-        from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Float
-        from sqlalchemy.orm import relationship
-        from sqlalchemy.sql import func
-        
-        # 动态创建或使用现有模型
-        class ComparisonRecord(Base):
-            __tablename__ = 'competitor_comparison_records'
-            
-            id = Column(Integer, primary_key=True, autoincrement=True)
-            user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-            target_domain = Column(String(500), nullable=False)
-            competitor_domains = Column(Text)  # JSON
-            comparison_data = Column(Text)  # JSON
-            seo_gap = Column(Float, default=0)
-            geo_gap = Column(Float, default=0)
-            created_at = Column(DateTime, default=func.now())
-        
         record = ComparisonRecord(
             user_id=user_id,
             target_domain=target_domain,
@@ -233,23 +219,6 @@ class CompetitorAnalysisRepository:
         limit: int = 20
     ) -> List[Dict[str, Any]]:
         """获取比较历史"""
-        # 动态创建模型
-        from backend.models.db_models import Base
-        from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Float
-        from sqlalchemy.sql import func
-        
-        class ComparisonRecord(Base):
-            __tablename__ = 'competitor_comparison_records'
-            
-            id = Column(Integer, primary_key=True, autoincrement=True)
-            user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-            target_domain = Column(String(500), nullable=False)
-            competitor_domains = Column(Text)
-            comparison_data = Column(Text)
-            seo_gap = Column(Float, default=0)
-            geo_gap = Column(Float, default=0)
-            created_at = Column(DateTime, default=func.now())
-        
         query = self.db.query(ComparisonRecord).filter(
             ComparisonRecord.user_id == user_id
         )
@@ -298,21 +267,6 @@ class CompetitorAnalysisRepository:
         Returns:
             差距分析记录 ID
         """
-        from backend.models.db_models import Base
-        from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
-        from sqlalchemy.sql import func
-        
-        class ContentGapRecord(Base):
-            __tablename__ = 'content_gap_records'
-            
-            id = Column(Integer, primary_key=True, autoincrement=True)
-            user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-            target_domain = Column(String(500), nullable=False)
-            competitor_domains = Column(Text)  # JSON
-            gap_keywords = Column(Text)  # JSON
-            priority_gaps = Column(Text)  # JSON
-            created_at = Column(DateTime, default=func.now())
-        
         record = ContentGapRecord(
             user_id=user_id,
             target_domain=target_domain,
@@ -332,21 +286,6 @@ class CompetitorAnalysisRepository:
         limit: int = 20
     ) -> List[Dict[str, Any]]:
         """获取内容差距历史"""
-        from backend.models.db_models import Base
-        from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
-        from sqlalchemy.sql import func
-        
-        class ContentGapRecord(Base):
-            __tablename__ = 'content_gap_records'
-            
-            id = Column(Integer, primary_key=True, autoincrement=True)
-            user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-            target_domain = Column(String(500), nullable=False)
-            competitor_domains = Column(Text)
-            gap_keywords = Column(Text)
-            priority_gaps = Column(Text)
-            created_at = Column(DateTime, default=func.now())
-        
         query = self.db.query(ContentGapRecord).filter(
             ContentGapRecord.user_id == user_id
         )
@@ -400,35 +339,4 @@ class CompetitorAnalysisRepository:
             "total_competitors": total,
             "avg_seo_score": float(avg_seo) if avg_seo else 0,
             "avg_geo_score": float(avg_geo) if avg_geo else 0
-        }
-
-
-class CompetitorProfile:
-    """竞争对手档案模型（简化版）"""
-    
-    def __init__(self, **kwargs):
-        self.id = kwargs.get("id")
-        self.user_id = kwargs.get("user_id")
-        self.domain = kwargs.get("domain", "")
-        self.seo_score = kwargs.get("seo_score", 0)
-        self.geo_score = kwargs.get("geo_score", 0)
-        self.backlink_count = kwargs.get("backlink_count", 0)
-        self.domain_authority = kwargs.get("domain_authority", 0)
-        self.notes = kwargs.get("notes")
-        self.first_analyzed_at = kwargs.get("first_analyzed_at")
-        self.last_analyzed_at = kwargs.get("last_analyzed_at")
-    
-    def to_dict(self) -> Dict[str, Any]:
-        """转换为字典"""
-        return {
-            "id": self.id,
-            "user_id": self.user_id,
-            "domain": self.domain,
-            "seo_score": self.seo_score,
-            "geo_score": self.geo_score,
-            "backlink_count": self.backlink_count,
-            "domain_authority": self.domain_authority,
-            "notes": self.notes,
-            "first_analyzed_at": self.first_analyzed_at.isoformat() if self.first_analyzed_at else None,
-            "last_analyzed_at": self.last_analyzed_at.isoformat() if self.last_analyzed_at else None
         }

@@ -327,67 +327,67 @@ html:not(.theme-transitioning) * {
 
 :root {
   /* ===== 页面级别变量 ===== */
-  --page-bg-primary: #ffffff;
-  --page-bg-secondary: #f9fafb;
-  --page-text-primary: #1f2937;
-  --page-text-secondary: #6b7280;
-  --page-text-tertiary: #9ca3af;
+  --page-bg-primary: var(--color-bg-page);
+  --page-bg-secondary: var(--color-bg-lighter);
+  --page-text-primary: var(--color-text-primary);
+  --page-text-secondary: var(--color-text-regular);
+  --page-text-tertiary: var(--color-text-secondary);
   
   /* ===== 卡片变量 ===== */
-  --card-bg: #ffffff;
-  --card-border: #e5e7eb;
-  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --card-bg: var(--color-bg-base);
+  --card-border: var(--color-border-light);
+  --card-shadow: 0 1px 3px var(--color-shadow-light);
+  --card-shadow-hover: 0 4px 12px var(--color-shadow-medium);
   --card-radius: 12px;
   --card-padding: 20px;
   
   /* ===== 标题变量 ===== */
-  --heading-color: #111827;
+  --heading-color: var(--color-text-primary);
   --heading-font-weight: 600;
   --heading-line-height: 1.2;
   
   /* ===== 链接变量 ===== */
-  --link-color: #667eea;
-  --link-hover-color: #5568d3;
-  --link-active-color: #4c51bf;
+  --link-color: var(--color-primary-500);
+  --link-hover-color: var(--color-primary-600);
+  --link-active-color: var(--color-primary-700);
   
   /* ===== 边框变量 ===== */
-  --border-color: #e5e7eb;
-  --border-color-hover: #d1d5db;
-  --border-color-focus: #667eea;
+  --border-color: var(--color-border-light);
+  --border-color-hover: var(--color-border-base);
+  --border-color-focus: var(--color-primary-500);
   --border-radius-sm: 6px;
   --border-radius-md: 8px;
   --border-radius-lg: 12px;
   --border-radius-xl: 16px;
   
   /* ===== 输入框变量 ===== */
-  --input-bg: #ffffff;
-  --input-border: #d1d5db;
-  --input-focus-border: #667eea;
-  --input-text: #1f2937;
-  --input-placeholder: #9ca3af;
-  --input-disabled-bg: #f3f4f6;
-  --input-disabled-text: #9ca3af;
+  --input-bg: var(--color-bg-base);
+  --input-border: var(--color-border-base);
+  --input-focus-border: var(--color-primary-500);
+  --input-text: var(--color-text-primary);
+  --input-placeholder: var(--color-text-placeholder);
+  --input-disabled-bg: var(--color-bg-lighter);
+  --input-disabled-text: var(--color-text-disabled);
   
   /* ===== 按钮变量 ===== */
-  --button-primary-bg: #667eea;
-  --button-primary-hover: #5568d3;
-  --button-primary-active: #4c51bf;
-  --button-primary-text: #ffffff;
+  --button-primary-bg: var(--color-primary-500);
+  --button-primary-hover: var(--color-primary-600);
+  --button-primary-active: var(--color-primary-700);
+  --button-primary-text: var(--color-white);
   
   /* ===== 状态颜色 ===== */
-  --status-success: #10b981;
-  --status-warning: #f59e0b;
-  --status-error: #ef4444;
-  --status-info: #3b82f6;
+  --status-success: var(--color-success-500);
+  --status-warning: var(--color-warning-500);
+  --status-error: var(--color-danger-500);
+  --status-info: var(--color-info-500);
   
   /* ===== 阴影变量 ===== */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
-  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1);
-  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.15);
+  --shadow-xs: 0 1px 2px var(--color-shadow-light);
+  --shadow-sm: 0 1px 3px var(--color-shadow-base);
+  --shadow-md: 0 4px 6px var(--color-shadow-medium);
+  --shadow-lg: 0 10px 15px var(--color-shadow-medium);
+  --shadow-xl: 0 20px 25px var(--color-shadow-dark);
+  --shadow-2xl: 0 25px 50px var(--color-shadow-darker);
   
   /* ===== 过渡变量 ===== */
   --transition-fast: 150ms;
@@ -396,65 +396,8 @@ html:not(.theme-transitioning) * {
   --transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ===== 暗色主题变量覆盖 ===== */
-.dark,
-html.dark,
-[data-theme="dark"] {
-  /* 页面级别 */
-  --page-bg-primary: #0f172a;
-  --page-bg-secondary: #1e293b;
-  --page-text-primary: #f1f5f9;
-  --page-text-secondary: #cbd5e1;
-  --page-text-tertiary: #94a3b8;
-  
-  /* 卡片 */
-  --card-bg: #1e293b;
-  --card-border: #334155;
-  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.5);
-  
-  /* 标题 */
-  --heading-color: #f1f5f9;
-  
-  /* 链接 */
-  --link-color: #818cf8;
-  --link-hover-color: #a5b4fc;
-  --link-active-color: #6366f1;
-  
-  /* 边框 */
-  --border-color: #334155;
-  --border-color-hover: #475569;
-  --border-color-focus: #818cf8;
-  
-  /* 输入框 */
-  --input-bg: #1e293b;
-  --input-border: #475569;
-  --input-focus-border: #818cf8;
-  --input-text: #f1f5f9;
-  --input-placeholder: #64748b;
-  --input-disabled-bg: #0f172a;
-  --input-disabled-text: #475569;
-  
-  /* 按钮 */
-  --button-primary-bg: #818cf8;
-  --button-primary-hover: #a5b4fc;
-  --button-primary-active: #6366f1;
-  --button-primary-text: #ffffff;
-  
-  /* 状态颜色 - 暗色主题下稍微调亮 */
-  --status-success: #34d399;
-  --status-warning: #fbbf24;
-  --status-error: #f87171;
-  --status-info: #60a5fa;
-  
-  /* 阴影 - 暗色主题下更深 */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.6);
-  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.7);
-}
+/* ===== 暗色主题使用设计系统变量（由 tokens/colors.css 自动切换） ===== */
+/* 暗色主题下，以上 var(--color-*) 变量会自动切换到暗色值 */
 
 /* ===== 全局应用主题变量 ===== */
 

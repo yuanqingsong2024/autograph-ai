@@ -637,19 +637,19 @@ html.dark .status-dot.info {
 [data-theme="dark"] .el-progress--success .el-progress-bar__inner,
 .dark .el-progress--success .el-progress-bar__inner,
 html.dark .el-progress--success .el-progress-bar__inner {
-  background: linear-gradient(90deg, #10b981, #34d399) !important;
+  background: linear-gradient(90deg, var(--color-success-500), #34d399) !important;
 }
 
 [data-theme="dark"] .el-progress--warning .el-progress-bar__inner,
 .dark .el-progress--warning .el-progress-bar__inner,
 html.dark .el-progress--warning .el-progress-bar__inner {
-  background: linear-gradient(90deg, #f59e0b, #fbbf24) !important;
+  background: linear-gradient(90deg, var(--color-warning-500), #fbbf24) !important;
 }
 
 [data-theme="dark"] .el-progress--exception .el-progress-bar__inner,
 .dark .el-progress--exception .el-progress-bar__inner,
 html.dark .el-progress--exception .el-progress-bar__inner {
-  background: linear-gradient(90deg, #ef4444, #f87171) !important;
+  background: linear-gradient(90deg, var(--color-danger-500), #f87171) !important;
 }
 
 /* 进度条轨道背景 */

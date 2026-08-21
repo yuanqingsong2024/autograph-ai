@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-08-21T00:16:35.664Z",
+  "sessionId": "sess_757be6b8-ae43-4816-8f22-cd355b4ef3ad",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "services/collector_manager.py",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 5,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}

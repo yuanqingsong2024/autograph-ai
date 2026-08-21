@@ -1,0 +1,165 @@
+/**
+ * Semantic Theme Contract
+ *
+ * This file is the stable consumption API for theme-aware styles. The
+ * existing --color-* and --theme-* names remain available as compatibility
+ * aliases so this contract can be adopted incrementally.
+ */
+
+:root {
+  /* Surfaces */
+  --surface-page: var(--color-bg-page);
+  --surface-card: var(--color-bg-base);
+  --surface-elevated: var(--color-bg-overlay);
+
+  /* Text hierarchy */
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-regular);
+  --text-tertiary: var(--color-text-secondary);
+
+  /* Borders */
+  --border-default: var(--color-border-default, var(--color-border-base));
+  --border-subtle: var(--color-border-subtle, var(--color-border-lighter));
+
+  /* Actions and statuses */
+  --action-primary: var(--color-primary-500);
+  --status-success: var(--color-success-500, var(--color-success));
+  --status-warning: var(--color-warning-500, var(--color-warning));
+  --status-danger: var(--color-danger-500, var(--color-danger));
+
+  /* Elevation and translucent surfaces */
+  --shadow-card: var(--shadow-md, var(--color-shadow-base));
+  --glass-background: var(--gradient-glass, var(--bg-glass-default));
+
+  /* Compatibility aliases for the existing theme variable vocabulary */
+  --theme-bg-page: var(--surface-page);
+  --theme-bg-base: var(--surface-card);
+  --theme-bg-overlay: var(--surface-elevated);
+  --theme-bg-light: var(--color-bg-light, var(--surface-page));
+  --theme-bg-lighter: var(--color-bg-lighter, var(--surface-card));
+  --theme-bg-primary: var(--color-bg-base);
+  --theme-bg-secondary: var(--color-bg-page);
+  --theme-bg-tertiary: var(--color-border-lighter);
+  --theme-bg-card: var(--color-bg-base);
+
+  /* Compatibility aliases still consumed by inactive legacy theme styles. */
+  --theme-button-default-bg: var(--color-bg-base);
+  --theme-button-default-border: var(--color-border-base);
+  --theme-button-default-hover: var(--color-bg-light);
+  --theme-button-default-text: var(--color-text-regular);
+  --theme-button-primary-bg: var(--color-primary);
+  --theme-button-primary-hover: var(--color-primary-600);
+  --theme-button-primary-text: var(--color-white);
+
+  --theme-card-bg: var(--color-bg-base);
+  --theme-card-border: var(--color-border-lighter);
+  --theme-card-header-bg: var(--color-bg-page);
+  --theme-card-header-border: var(--color-border-lighter);
+
+  --theme-dialog-bg: var(--color-bg-base);
+  --theme-dialog-border: var(--color-border-lighter);
+  --theme-dialog-header-bg: var(--color-bg-page);
+
+  --theme-disabled-bg: var(--color-bg-page);
+  --theme-disabled-text: var(--color-text-disabled, var(--color-text-placeholder));
+  --theme-hover-bg: var(--color-bg-page);
+
+  --theme-input-bg: var(--color-bg-base);
+  --theme-input-border: var(--color-border-base);
+  --theme-input-border-focus: var(--color-primary);
+  --theme-input-border-hover: var(--color-text-placeholder);
+  --theme-input-placeholder: var(--color-text-placeholder);
+  --theme-input-text: var(--color-text-regular);
+
+  --theme-menu-active-bg: var(--color-primary-subtle);
+  --theme-menu-active-border: var(--color-primary);
+  --theme-menu-active-desc: var(--color-text-secondary);
+  --theme-menu-active-text: var(--color-primary);
+
+  --theme-page-header-gradient: var(--gradient-primary);
+  --theme-primary-600: var(--color-primary-600);
+
+  --theme-scrollbar-thumb: var(--color-text-placeholder);
+  --theme-scrollbar-thumb-hover: var(--color-text-secondary);
+  --theme-scrollbar-track: var(--color-bg-page);
+
+  --theme-sidebar-bg: var(--color-bg-base);
+  --theme-sidebar-item-active: var(--color-primary);
+  --theme-sidebar-item-hover: var(--color-primary-subtle);
+  --theme-sidebar-text: var(--color-text-primary);
+  --theme-sidebar-text-hover: var(--color-primary);
+
+  --theme-stat-card-header-bg: var(--color-bg-overlay);
+  --theme-stat-card-header-border: var(--color-border-subtle);
+  --theme-stat-card-header-label: var(--color-text-secondary);
+  --theme-stat-card-header-shadow: var(--shadow-sm);
+  --theme-stat-card-header-value: var(--color-primary-500);
+
+  --theme-table-bg: var(--color-bg-base);
+  --theme-table-header-bg: var(--color-bg-page);
+  --theme-table-row-hover: var(--color-bg-page);
+  --theme-table-stripe: var(--color-bg-light);
+
+  --theme-tag-bg: var(--color-primary-subtle);
+  --theme-tag-border: var(--color-primary-600);
+  --theme-tag-text: var(--color-primary-500);
+
+  --theme-text-content: var(--color-text-primary);
+  --theme-text-disabled: var(--color-text-disabled, var(--color-text-placeholder));
+  --theme-text-emphasis: var(--color-primary-600);
+  --theme-text-heading: var(--color-text-primary);
+  --theme-text-helper: var(--color-text-secondary);
+  --theme-text-placeholder: var(--color-text-placeholder);
+  --theme-text-subtitle: var(--color-text-secondary);
+
+  --theme-text-primary: var(--text-primary);
+  --theme-text-regular: var(--text-secondary);
+  --theme-text-secondary: var(--text-tertiary);
+  --theme-text-tertiary: var(--text-tertiary);
+
+  --theme-border-base: var(--border-default);
+  --theme-border-default: var(--border-default);
+  --theme-border-light: var(--border-subtle);
+  --theme-border-lighter: var(--border-subtle);
+  --theme-border-primary: var(--border-default);
+  --theme-border-secondary: var(--border-subtle);
+
+  --theme-primary: var(--action-primary);
+  --theme-primary-500: var(--action-primary);
+  --theme-success: var(--status-success);
+  --theme-warning: var(--status-warning);
+  --theme-danger: var(--status-danger);
+  --theme-error: var(--status-danger);
+
+  --theme-shadow-md: var(--shadow-card);
+  --theme-shadow-light: var(--color-shadow-light);
+  --theme-shadow-medium: var(--color-shadow-medium);
+  --theme-shadow-heavy: var(--color-shadow-dark);
+
+  --theme-gradient-glass: var(--glass-background);
+}
+
+/* Canonical dark-theme selector block. Theme switching still owns the
+ * selector state; this contract only follows the existing state. */
+html.dark,
+body.dark,
+[data-theme="dark"] {
+  --surface-page: var(--color-bg-page);
+  --surface-card: var(--color-bg-base);
+  --surface-elevated: var(--color-bg-overlay);
+
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-regular);
+  --text-tertiary: var(--color-text-secondary);
+
+  --border-default: var(--color-border-default, var(--color-border-base));
+  --border-subtle: var(--color-border-subtle, var(--color-border-lighter));
+
+  --action-primary: var(--color-primary-500);
+  --status-success: var(--color-success-500, var(--color-success));
+  --status-warning: var(--color-warning-500, var(--color-warning));
+  --status-danger: var(--color-danger-500, var(--color-danger));
+
+  --shadow-card: var(--shadow-md, var(--color-shadow-base));
+  --glass-background: var(--gradient-glass, var(--bg-glass-default));
+}

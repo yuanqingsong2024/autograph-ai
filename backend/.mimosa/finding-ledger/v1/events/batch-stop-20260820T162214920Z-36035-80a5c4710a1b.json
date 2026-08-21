@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20260820T162214920Z-36035-80a5c4710a1b",
+  "runId": "20260820T162214920Z-36035-80a5c4710a1b",
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": []
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": "c6b2da3b0a673fc2a72c9eaac0d588bf1b652657",
+  "diffHash": "2ecfab551b094aecf6171ab523dac2c864463014ab86c79b5637d0420f1507fb",
+  "rulesVersion": "unavailable",
+  "sessionHash": "ec860537f69f83fef991031957e840dff214f97c5c7004f4a733055ffd21d2ba",
+  "reportRef": ".mimosa/reports/task-review-sess_757be6b8-ae43-4816-8f22-cd355b4ef3ad-20260820T162214920Z-36035-80a5c4710a1b.json",
+  "events": [],
+  "observedFindingIds": [],
+  "verifiedFiles": [
+    {
+      "file": "alembic/env.py",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-08-20T16:22:15.178Z"
+}

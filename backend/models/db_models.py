@@ -12,7 +12,7 @@ ORM 模型定义
 from datetime import datetime
 from sqlalchemy import (
     Column, Integer, String, Text, DateTime, ForeignKey,
-    Boolean, BigInteger, UniqueConstraint
+    Boolean, BigInteger, Float, UniqueConstraint
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
@@ -128,7 +128,7 @@ class GeneratedContent(Base):
     
     user = relationship("User", back_populates="generated_content")
     publish_records = relationship("PublishRecord", back_populates="content")
-    versions = relationship("DocumentVersion", back_populates="content", cascade="all, delete-orphan", order_by="desc(DocumentVersion.saved_at)")
+    versions = relationship("DocumentVersion", back_populates="content_ref", cascade="all, delete-orphan", order_by="desc(DocumentVersion.saved_at)")
 
 
 class DocumentVersion(Base):
@@ -288,6 +288,331 @@ class WorkflowRun(Base):
 
 
 # =============================================================================
+# 关键词研究与竞争分析模型
+# =============================================================================
+
+class SavedKeyword(Base):
+    """用户保存的关键词。"""
+    __tablename__ = "saved_keywords"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    project_id = Column(Integer, nullable=True, index=True)
+    keyword = Column(String(255), nullable=False, index=True)
+    search_volume = Column(Integer, nullable=True)
+    difficulty = Column(Float, nullable=True)
+    cpc = Column(Float, nullable=True)
+    competition = Column(Float, nullable=True)
+    intent = Column(String(50), nullable=True, index=True)
+    tags = Column(Text, nullable=True)
+    location_code = Column(String(32), nullable=True)
+    location_name = Column(String(128), nullable=True)
+    language_code = Column(String(16), nullable=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+    def to_dict(self):
+        """返回与关键词仓库兼容的字典表示。"""
+        import json
+
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "project_id": self.project_id,
+            "keyword": self.keyword,
+            "search_volume": self.search_volume,
+            "difficulty": self.difficulty,
+            "cpc": self.cpc,
+            "competition": self.competition,
+            "intent": self.intent,
+            "tags": json.loads(self.tags) if self.tags else [],
+            "location_code": self.location_code,
+            "location_name": self.location_name,
+            "language_code": self.language_code,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class CitationTrack(Base):
+    """AI 引用追踪任务。"""
+    __tablename__ = "citation_tracks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    content_title = Column(String(500), nullable=False)
+    content_url = Column(String(1000), nullable=True)
+    content_hash = Column(String(128), nullable=True, index=True)
+    tracking_keywords = Column(Text, nullable=True)
+    platform = Column(String(64), nullable=False, index=True)
+    platform_name = Column(String(128), nullable=True)
+    citation_status = Column(String(32), nullable=False, default="pending", index=True)
+    citation_url = Column(String(1000), nullable=True)
+    citation_snippet = Column(Text, nullable=True)
+    citation_position = Column(Integer, nullable=True)
+    citation_relevance = Column(Float, nullable=True)
+    citation_count = Column(Integer, nullable=False, default=0)
+    first_cited_at = Column(DateTime, nullable=True)
+    last_cited_at = Column(DateTime, nullable=True, index=True)
+    last_scan_at = Column(DateTime, nullable=True)
+    scan_error = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True, index=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class CitationHistory(Base):
+    """AI 引用扫描历史。"""
+    __tablename__ = "citation_history"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    citation_track_id = Column(Integer, ForeignKey("citation_tracks.id"), nullable=False, index=True)
+    was_cited = Column(Boolean, nullable=False, default=False)
+    citation_url = Column(String(1000), nullable=True)
+    citation_snippet = Column(Text, nullable=True)
+    citation_position = Column(Integer, nullable=True)
+    citation_relevance = Column(Float, nullable=True)
+    search_query = Column(String(500), nullable=True)
+    platform = Column(String(64), nullable=True)
+    error_message = Column(Text, nullable=True)
+    scanned_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class CompetitorProfile(Base):
+    """竞争对手档案模型。"""
+    __tablename__ = "competitor_profiles"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    domain = Column(String(500), nullable=False, index=True)
+    seo_score = Column(Float, default=0)
+    geo_score = Column(Float, default=0)
+    backlink_count = Column(Integer, default=0)
+    domain_authority = Column(Float, default=0)
+    notes = Column(Text, nullable=True)
+    first_analyzed_at = Column(DateTime, nullable=True)
+    last_analyzed_at = Column(DateTime, nullable=True, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "domain": self.domain,
+            "seo_score": self.seo_score,
+            "geo_score": self.geo_score,
+            "backlink_count": self.backlink_count,
+            "domain_authority": self.domain_authority,
+            "notes": self.notes,
+            "first_analyzed_at": self.first_analyzed_at.isoformat() if self.first_analyzed_at else None,
+            "last_analyzed_at": self.last_analyzed_at.isoformat() if self.last_analyzed_at else None,
+        }
+
+
+class ComparisonRecord(Base):
+    """竞争对手比较历史。"""
+    __tablename__ = "competitor_comparison_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    target_domain = Column(String(500), nullable=False)
+    competitor_domains = Column(Text)
+    comparison_data = Column(Text)
+    seo_gap = Column(Float, default=0)
+    geo_gap = Column(Float, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+class ContentGapRecord(Base):
+    """竞争对手内容差距历史。"""
+    __tablename__ = "content_gap_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    target_domain = Column(String(500), nullable=False)
+    competitor_domains = Column(Text)
+    gap_keywords = Column(Text)
+    priority_gaps = Column(Text)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+class AIProvider(Base):
+    """AI 供应商模型。"""
+    __tablename__ = "ai_providers"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    provider_key = Column(String(50), unique=True, nullable=False, index=True)
+    display_name = Column(String(100), nullable=False)
+    api_key = Column(Text, nullable=False, default="")
+    secret_key = Column(Text, nullable=True)
+    base_url = Column(String(500), nullable=True)
+    icon_url = Column(String(500), nullable=True)
+    website = Column(String(500), nullable=True)
+    docs_url = Column(String(500), nullable=True)
+    is_enabled = Column(Boolean, nullable=False, default=True)
+    is_builtin = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    models = relationship(
+        "AIProviderModel",
+        back_populates="provider",
+        cascade="all, delete-orphan",
+        order_by="AIProviderModel.sort_order",
+    )
+
+
+class AIProviderModel(Base):
+    """AI 供应商下的模型元数据。"""
+    __tablename__ = "ai_provider_models"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    provider_id = Column(
+        Integer,
+        ForeignKey("ai_providers.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    model_id = Column(String(100), nullable=False)
+    display_name = Column(String(200), nullable=False)
+    group_name = Column(String(50), nullable=True)
+    capabilities = Column(Text, default='["chat"]')
+    context_length = Column(Integer, default=4096)
+    max_output = Column(Integer, default=2048)
+    input_price = Column(Float, default=0.0)
+    output_price = Column(Float, default=0.0)
+    default_temperature = Column(Float, default=0.7)
+    is_enabled = Column(Boolean, nullable=False, default=True)
+    is_default = Column(Boolean, nullable=False, default=False)
+    is_builtin = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    provider = relationship("AIProvider", back_populates="models")
+
+
+class AIModelConfig(Base):
+    """兼容旧配置中心的 AI 模型配置。"""
+    __tablename__ = "ai_model_configs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    model_name = Column(String(100), unique=True, nullable=False, index=True)
+    display_name = Column(String(200), nullable=False)
+    provider = Column(String(50), nullable=False, index=True)
+    api_key = Column(Text, nullable=False)
+    secret_key = Column(Text, nullable=True)
+    base_url = Column(String(500), nullable=True)
+    model_type = Column(String(50), nullable=False)
+    max_tokens = Column(Integer, default=2000)
+    temperature = Column(Float, default=0.7)
+    cost_per_1k_tokens = Column(Float, default=0.0)
+    is_default = Column(Boolean, default=False, index=True)
+    is_enabled = Column(Boolean, default=True, index=True)
+    is_available = Column(Boolean, default=True)
+    total_requests = Column(Integer, default=0)
+    total_tokens = Column(Integer, default=0)
+    total_cost = Column(Float, default=0.0)
+    last_used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# =============================================================================
+# 服务层模型（原散落在 services/ 中，统一归集于此）
+# =============================================================================
+
+class UsageRecordModel(Base):
+    """AI 使用记录数据模型"""
+    __tablename__ = 'ai_usage_records'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    provider = Column(String(50), nullable=False, index=True)
+    model = Column(String(100), nullable=False)
+    request_type = Column(String(50), nullable=False)
+    prompt_tokens = Column(Integer, default=0)
+    completion_tokens = Column(Integer, default=0)
+    total_tokens = Column(Integer, default=0)
+    cost = Column(Float, default=0.0)
+    duration_ms = Column(Integer, default=0)
+    status = Column(String(20), default='success')
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class QuotaModel(Base):
+    """AI 配额管理数据模型"""
+    __tablename__ = 'ai_quotas'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, unique=True, index=True)
+    daily_limit = Column(Integer, default=10000)
+    monthly_limit = Column(Integer, default=300000)
+    daily_cost_limit = Column(Float, default=10.0)
+    monthly_cost_limit = Column(Float, default=300.0)
+    alert_threshold = Column(Float, default=0.8)
+    is_active = Column(Integer, default=1)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class APIKeyModel(Base):
+    """API 密钥数据模型"""
+    __tablename__ = 'api_keys'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    provider = Column(String(50), nullable=False)
+    key_name = Column(String(100), nullable=False)
+    encrypted_api_key = Column(Text, nullable=False)
+    encrypted_secret_key = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True)
+    is_default = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    last_used_at = Column(DateTime, nullable=True)
+
+
+class OptimizationHistoryModel(Base):
+    """内容优化历史数据模型"""
+    __tablename__ = 'optimization_history'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    content_id = Column(Integer, nullable=True)
+    original_content = Column(Text, nullable=False)
+    optimized_content = Column(Text, nullable=False)
+    optimization_type = Column(String(50), nullable=False)
+    before_score = Column(Integer, default=0)
+    before_seo_score = Column(Integer, default=0)
+    before_readability_score = Column(Integer, default=0)
+    after_score = Column(Integer, default=0)
+    after_seo_score = Column(Integer, default=0)
+    after_readability_score = Column(Integer, default=0)
+    improvement_score = Column(Integer, default=0)
+    model_used = Column(String(100), nullable=True)
+    tokens_used = Column(Integer, default=0)
+    cost = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+class SEOQuotaModel(Base):
+    """SEO 按次配额数据模型"""
+    __tablename__ = "seo_quota"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, unique=True, index=True)
+    plan = Column(String(32), nullable=False, default="free")
+    daily_optimize_limit = Column(Integer, nullable=False, default=1)
+    daily_optimize_used = Column(Integer, nullable=False, default=0)
+    monthly_optimize_limit = Column(Integer, nullable=False, default=1)
+    monthly_optimize_used = Column(Integer, nullable=False, default=0)
+    last_daily_reset_at = Column(DateTime, default=datetime.now)
+    last_monthly_reset_at = Column(DateTime, default=datetime.now)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+# =============================================================================
 # 导出
 # =============================================================================
 
@@ -307,4 +632,18 @@ __all__ = [
     "DocumentVersion",
     "Workflow",
     "WorkflowRun",
+    "SavedKeyword",
+    "CitationTrack",
+    "CitationHistory",
+    "CompetitorProfile",
+    "AIProvider",
+    "AIProviderModel",
+    "AIModelConfig",
+    "ComparisonRecord",
+    "ContentGapRecord",
+    "UsageRecordModel",
+    "QuotaModel",
+    "APIKeyModel",
+    "OptimizationHistoryModel",
+    "SEOQuotaModel",
 ]

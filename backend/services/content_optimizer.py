@@ -14,41 +14,16 @@
 from typing import Dict, List, Optional
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Float, Text
-from sqlalchemy.ext.declarative import declarative_base
 
 from autograph_content_sdk import ContentOptimizer as SDKContentOptimizer
 
-from services.sdk_bridge import ModelManagerAIAdapter
-from core.database_config import db_manager
+from backend.services.sdk_bridge import ModelManagerAIAdapter
+from backend.core.database_config import db_manager
 
 import logging
+from backend.models.db_models import Base, OptimizationHistoryModel
+
 logger = logging.getLogger(__name__)
-
-Base = declarative_base()
-
-
-class OptimizationHistoryModel(Base):
-    """优化历史数据模型"""
-    __tablename__ = 'optimization_history'
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True)
-    content_id = Column(Integer, nullable=True)
-    original_content = Column(Text, nullable=False)
-    optimized_content = Column(Text, nullable=False)
-    optimization_type = Column(String(50), nullable=False)
-    before_score = Column(Integer, default=0)
-    before_seo_score = Column(Integer, default=0)
-    before_readability_score = Column(Integer, default=0)
-    after_score = Column(Integer, default=0)
-    after_seo_score = Column(Integer, default=0)
-    after_readability_score = Column(Integer, default=0)
-    improvement_score = Column(Integer, default=0)
-    model_used = Column(String(100), nullable=True)
-    tokens_used = Column(Integer, default=0)
-    cost = Column(Float, default=0.0)
-    created_at = Column(DateTime, default=datetime.now)
-
 
 class ContentOptimizer:
     """内容优化服务（SDK 薄壳）"""
@@ -277,10 +252,8 @@ class ContentOptimizer:
             session.commit()
             return True
 
-
 # 全局实例
 _content_optimizer: Optional[ContentOptimizer] = None
-
 
 def get_content_optimizer() -> ContentOptimizer:
     """获取全局内容优化器实例"""

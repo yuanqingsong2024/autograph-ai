@@ -1,0 +1,704 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Autograph AI 后端服务入口
+
+微信公众号自动发文系统 API
+"""
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+import uvicorn
+from contextlib import asynccontextmanager
+from dotenv import load_dotenv
+from pathlib import Path
+import os
+import sys
+import logging
+from datetime import datetime
+
+# =============================================================================
+# 环境初始化
+# =============================================================================
+
+# 加载环境变量
+load_dotenv()
+
+# 统一路径处理：确保 backend 目录在 sys.path 中
+BACKEND_DIR = Path(__file__).parent.resolve()
+PROJECT_ROOT = BACKEND_DIR.parent
+
+# 添加路径以支持从项目根目录或 backend 目录运行
+for path in [str(BACKEND_DIR), str(PROJECT_ROOT)]:
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+# =============================================================================
+# 日志和监控初始化
+# =============================================================================
+
+from core.logging_config import setup_logging
+from core.monitoring import get_monitoring_service
+
+setup_logging(
+    log_level=os.getenv("LOG_LEVEL", "INFO"),
+    log_file_path=os.getenv("LOG_FILE_PATH", "./logs/autograph.log"),
+    log_file_enabled=os.getenv("LOG_FILE_ENABLED", "true").lower() == "true",
+    log_json_format=os.getenv("LOG_JSON_FORMAT", "false").lower() == "true",
+    max_file_size=int(os.getenv("LOG_FILE_MAX_SIZE", "100")),
+    backup_count=int(os.getenv("LOG_FILE_BACKUP_COUNT", "10"))
+)
+
+monitoring_service = get_monitoring_service()
+
+# =============================================================================
+# 路由导入
+# =============================================================================
+
+logger = logging.getLogger(__name__)
+from backend.routers import (
+    config,
+    publishing,
+    ai_generation,
+    data_collection,
+    statistics,
+    notification,
+    auth,
+    templates,
+    versions,
+    recommendations,
+    ai_models,
+    ai_providers,   # 新：供应商分层配置
+    api_keys,
+    usage_and_cost,
+    content_optimization,
+    content_rewriting,
+    batch_operations,
+    api_config,
+    monitoring,
+    crawler_monitoring,
+    trending,
+    file_storage,
+    sort_order,
+    crawler_management,
+    temp_results,
+    workflows,
+    ws,
+    collaboration,  # 协同编辑
+)
+# Phase 6: Open API 网关
+from backend.routers import open_api
+from core.database_config import db_manager
+
+logger.info("✅ 路由模块加载完成")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    应用生命周期管理
+    
+    启动时：
+    - 测试数据库连接
+    - 初始化并启动热门话题后台调度器
+    
+    关闭时：
+    - 停止后台调度器
+    
+    Requirements: 1.1, 2.1
+    """
+    # 获取日志记录器
+    startup_logger = logging.getLogger(__name__)
+    
+    # 启动时测试数据库连接
+    if db_manager.test_connection():
+        logger.info("✅ 数据库连接正常")
+        startup_logger.info("数据库连接正常")
+    else:
+        logger.error("❌ 数据库连接失败")
+        startup_logger.error("数据库连接失败")
+    
+    # 启动 Redis 监听器供 WebSocket 广播
+    import asyncio
+    try:
+        from core.settings import settings
+        if settings.redis_enabled:
+            try:
+                from services.ws_manager import manager
+            except ImportError:
+                from backend.services.ws_manager import manager
+            asyncio.create_task(manager.start_redis_listener())
+            startup_logger.info("✅ Redis PubSub WS 监听器已启动")
+    except Exception as e:
+        logger.error(f"⚠️ 无法启动 Redis WS 监听器: {e}")
+
+    # 初始化热门话题后台调度器
+    scheduler = None
+    rsshub_adapter = None
+    try:
+        # 导入调度器和服务
+        try:
+            from services.background_scheduler import init_scheduler, shutdown_scheduler
+            from services.trending_service import get_trending_service, init_trending_service
+            from services.collectors.rsshub_adapter import RSSHubAdapter
+            from repositories.trending_repository import init_trending_repository
+        except ImportError:
+            from backend.services.background_scheduler import init_scheduler, shutdown_scheduler
+            from backend.services.trending_service import get_trending_service, init_trending_service
+            from backend.services.collectors.rsshub_adapter import RSSHubAdapter
+            from backend.repositories.trending_repository import init_trending_repository
+        
+        if os.getenv("SKIP_SCHEDULER"):
+            startup_logger.info("Skipping scheduler initialization (SKIP_SCHEDULER is set)")
+            yield
+            return
+
+        # 初始化 TrendingRepository（数据库访问层）
+        trending_repository = init_trending_repository()
+        startup_logger.info("TrendingRepository 初始化完成")
+        
+        # 初始化 RSSHub 适配器
+        rsshub_adapter = RSSHubAdapter()
+        await rsshub_adapter.__aenter__()
+        
+        # 初始化热门话题服务（注入 repository）
+        trending_service = init_trending_service(
+            rsshub_adapter=rsshub_adapter, 
+            repository=trending_repository,
+            cache_ttl=300
+        )
+        
+        # 定义刷新回调函数（使用新的数据库刷新方法）
+        async def refresh_callback():
+            """
+            后台刷新回调函数
+            
+            从 RSSHub 获取数据并更新数据库
+            """
+            startup_logger.info("后台调度器：开始刷新热门话题数据到数据库")
+            result = await trending_service.refresh_topics_from_rsshub()
+            startup_logger.info(
+                f"后台调度器：刷新完成，成功 {len(result.get('success_platforms', []))} 个平台，"
+                f"失败 {len(result.get('failed_platforms', []))} 个平台，"
+                f"保存 {result.get('topics_count', 0)} 条话题"
+            )
+            return result
+        
+        # 获取刷新间隔配置（默认 30 分钟）
+        refresh_interval = int(os.getenv('TRENDING_REFRESH_INTERVAL', '1800'))
+        
+        # 初始化并启动调度器（注入 repository 用于启动时检查数据新鲜度）
+        scheduler = await init_scheduler(
+            refresh_callback=refresh_callback,
+            interval=refresh_interval,
+            auto_start=True,
+            repository=trending_repository
+        )
+        
+        # 关联调度器到服务
+        trending_service.set_scheduler(scheduler)
+        
+        logger.info(f"✅ 热门话题后台调度器已启动（刷新间隔: {refresh_interval}秒）")
+        startup_logger.info(f"热门话题后台调度器已启动，刷新间隔: {refresh_interval}秒")
+        
+    except Exception as e:
+        logger.error(f"⚠️ 热门话题后台调度器启动失败: {str(e)}")
+        startup_logger.warning(f"热门话题后台调度器启动失败: {str(e)}", exc_info=True)
+    
+    yield
+    
+    # 关闭时的清理工作
+    startup_logger.info("应用正在关闭，开始清理资源...")
+    
+    # 停止后台调度器
+    if scheduler:
+        try:
+            await shutdown_scheduler()
+            logger.info("✅ 热门话题后台调度器已停止")
+            startup_logger.info("热门话题后台调度器已停止")
+        except Exception as e:
+            logger.warning(f"⚠️ 停止调度器时出错: {str(e)}")
+            startup_logger.error(f"停止调度器时出错: {str(e)}", exc_info=True)
+    
+    # 关闭 RSSHub 适配器
+    if rsshub_adapter:
+        try:
+            await rsshub_adapter.__aexit__(None, None, None)
+            startup_logger.info("RSSHub 适配器已关闭")
+        except Exception as e:
+            startup_logger.error(f"关闭 RSSHub 适配器时出错: {str(e)}", exc_info=True)
+    
+    startup_logger.info("应用清理完成")
+
+# 创建FastAPI应用
+app = FastAPI(
+    title="Autograph AI API",
+    description="微信公众号自动发文系统 API",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# 获取日志记录器
+error_logger = logging.getLogger(__name__)
+
+# ==================== 全局异常处理器 ====================
+# Validates: Requirements 4.2, 6.4
+
+# 导入自定义异常类
+try:
+    from models.api_response import (
+        ConfigError, 
+        ConfigValidationError, 
+        ServiceError, 
+        DatabaseError,
+        ErrorCode,
+        APIResponse
+    )
+except ImportError:
+    from backend.models.api_response import (
+        ConfigError, 
+        ConfigValidationError, 
+        ServiceError, 
+        DatabaseError,
+        ErrorCode,
+        APIResponse
+    )
+
+
+@app.exception_handler(ConfigError)
+async def config_error_handler(request: Request, exc: ConfigError):
+    """
+    配置错误全局处理器
+    
+    处理所有ConfigError异常，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.error(
+        f"ConfigError: {exc.code.value} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "error_code": exc.code.value,
+            "details": exc.details
+        }
+    )
+    
+    return JSONResponse(
+        status_code=exc.get_http_status(),
+        content=exc.to_dict()
+    )
+
+
+@app.exception_handler(ConfigValidationError)
+async def config_validation_error_handler(request: Request, exc: ConfigValidationError):
+    """
+    配置验证错误全局处理器
+    
+    处理所有ConfigValidationError异常，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.warning(
+        f"ConfigValidationError: {exc.error_code.value} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "error_code": exc.error_code.value,
+            "field": exc.field
+        }
+    )
+    
+    response_data = {
+        "status": "error",
+        "error_code": exc.error_code.value,
+        "message": exc.message,
+        "timestamp": datetime.now().isoformat()
+    }
+    
+    if exc.field:
+        response_data["data"] = {"field": exc.field}
+    
+    return JSONResponse(
+        status_code=exc.get_http_status(),
+        content=response_data
+    )
+
+
+@app.exception_handler(ServiceError)
+async def service_error_handler(request: Request, exc: ServiceError):
+    """
+    服务调用错误全局处理器
+    
+    处理所有ServiceError异常，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.error(
+        f"ServiceError: {exc.service} - {exc.code.value} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "service": exc.service,
+            "error_code": exc.code.value,
+            "details": exc.details
+        }
+    )
+    
+    return JSONResponse(
+        status_code=exc.get_http_status(),
+        content={
+            "status": "error",
+            "error_code": exc.code.value,
+            "message": exc.message,
+            "data": {"service": exc.service},
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+
+@app.exception_handler(DatabaseError)
+async def database_error_handler(request: Request, exc: DatabaseError):
+    """
+    数据库错误全局处理器
+    
+    处理所有DatabaseError异常，返回统一格式的错误响应
+    注意：不向用户暴露数据库操作细节
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.error(
+        f"DatabaseError: {exc.operation} - {exc.message}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "operation": exc.operation,
+            "details": exc.details
+        }
+    )
+    
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status": "error",
+            "error_code": ErrorCode.DATABASE_ERROR.value,
+            "message": "数据库操作失败，请稍后重试",
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """
+    HTTP异常全局处理器
+    
+    处理所有HTTPException，返回统一格式的错误响应
+    Validates: Requirements 4.2, 6.4
+    """
+    # 根据状态码映射错误码
+    error_code_map = {
+        400: ErrorCode.INVALID_REQUEST,
+        401: ErrorCode.UNAUTHORIZED,
+        403: ErrorCode.FORBIDDEN,
+        404: ErrorCode.CONFIG_NOT_FOUND,
+        429: ErrorCode.RATE_LIMIT_EXCEEDED,
+        500: ErrorCode.INTERNAL_ERROR,
+        502: ErrorCode.SERVICE_CONNECTION_FAILED,
+        503: ErrorCode.SERVICE_UNAVAILABLE,
+        504: ErrorCode.SERVICE_TIMEOUT,
+    }
+    
+    error_code = error_code_map.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
+    
+    error_logger.warning(
+        f"HTTPException: {exc.status_code} - {exc.detail}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "status_code": exc.status_code
+        }
+    )
+    
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "status": "error",
+            "error_code": error_code.value,
+            "message": exc.detail or ErrorCode.get_user_message(error_code),
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception):
+    """
+    通用异常全局处理器
+    
+    处理所有未捕获的异常，返回统一格式的错误响应
+    注意：不向用户暴露内部错误细节
+    Validates: Requirements 4.2, 6.4
+    """
+    error_logger.exception(
+        f"Unhandled Exception: {type(exc).__name__} - {str(exc)}",
+        extra={
+            "path": request.url.path,
+            "method": request.method,
+            "exception_type": type(exc).__name__
+        }
+    )
+    
+    return JSONResponse(
+        status_code=500,
+        content={
+            "status": "error",
+            "error_code": ErrorCode.INTERNAL_ERROR.value,
+            "message": "服务器内部错误，请稍后重试",
+            "timestamp": datetime.now().isoformat()
+        }
+    )
+
+# 配置CORS
+# Requirements: 3.1
+environment = os.getenv("ENVIRONMENT", "development").lower()
+# 优先读取 ALLOWED_ORIGINS，如果不存在则读取 CORS_ORIGINS (.env.production 中定义的)
+allowed_origins_str = os.getenv("ALLOWED_ORIGINS", os.getenv("CORS_ORIGINS", ""))
+
+if environment == "production":
+    # 生产环境：必须指定允许的来源，禁止通配符
+    if allowed_origins_str:
+        origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
+    else:
+        # 如果未设置，为了安全起见，仅允许同源或记录警告
+        logging.warning("生产环境未设置 ALLOWED_ORIGINS，CORS 可能会拦截请求")
+        origins = [] 
+else:
+    # 开发/测试环境：如果未指定，默认允许所有
+    if allowed_origins_str:
+        origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
+    else:
+        origins = ["*"]
+
+# 只有在指定了具体 origins 时才允许凭证
+allow_credentials = False if origins == ["*"] else True
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=allow_credentials,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# =============================================================================
+# API 限流中间件
+# =============================================================================
+
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+
+try:
+    from core.limiter import limiter
+except ImportError:
+    from backend.core.limiter import limiter
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# =============================================================================
+# 路由注册
+# =============================================================================
+
+API_PREFIX = "/api/v1"
+
+# 兼容中间件：将旧版 /api/* 请求重定向到 /api/v1/*
+# 当前端更新 baseURL 后可移除
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import RedirectResponse
+
+
+class APIVersionCompatMiddleware(BaseHTTPMiddleware):
+    """
+    向后兼容中间件 — 将 /api/xxx 请求 307 重定向到 /api/v1/xxx
+
+    前端完成 baseURL 迁移后可安全移除此中间件
+    """
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+        passthrough_paths = {"/api/health", "/api/system/info"}
+
+        if path in passthrough_paths:
+            return await call_next(request)
+
+        # 匹配旧路径 /api/xxx（排除 /api/v1/*）
+        if path.startswith("/api/") and not path.startswith("/api/v1/"):
+            new_path = "/api/v1/" + path[5:]  # 去掉 /api/ 加上 /api/v1/
+            query = str(request.url.query)
+            new_url = new_path + ("?" + query if query else "")
+            return RedirectResponse(url=new_url, status_code=307)
+        return await call_next(request)
+
+
+app.add_middleware(APIVersionCompatMiddleware)
+
+# 核心业务路由
+app.include_router(config.router, prefix=f"{API_PREFIX}/configs", tags=["系统配置"])
+app.include_router(publishing.router, prefix=f"{API_PREFIX}/publishing", tags=["内容发布"])
+app.include_router(ai_generation.router, prefix=f"{API_PREFIX}/ai-generation", tags=["AI生成"])
+app.include_router(data_collection.router, prefix=f"{API_PREFIX}/data-collection", tags=["数据采集"])
+app.include_router(crawler_management.router, prefix=f"{API_PREFIX}/data-collection", tags=["爬虫管理"])
+app.include_router(temp_results.router, prefix=f"{API_PREFIX}/data-collection", tags=["临时结果"])
+app.include_router(statistics.router, prefix=f"{API_PREFIX}/statistics", tags=["用户统计"])
+app.include_router(notification.router, prefix=f"{API_PREFIX}/notification", tags=["通知消息"])
+app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["用户认证"])
+
+# 内容管理路由（路由内部已有 /api 前缀）
+app.include_router(templates.router, tags=["内容模板"])
+app.include_router(versions.router, tags=["版本控制"])
+app.include_router(recommendations.router, prefix=f"{API_PREFIX}/recommendations", tags=["智能推荐"])
+app.include_router(content_optimization.router, tags=["内容优化"])
+app.include_router(content_rewriting.router, tags=["内容改写"])
+
+# AI模型和API配置路由（路由内部已有 /api 前缀）
+app.include_router(ai_models.router, tags=["AI模型"])
+app.include_router(ai_providers.router, tags=["AI供应商配置"])  # 新：供应商分层配置
+app.include_router(api_keys.router, tags=["API密钥"])
+app.include_router(api_config.router, prefix=f"{API_PREFIX}/api-config", tags=["API配置"])
+
+# 统计和监控路由
+app.include_router(usage_and_cost.router, prefix=f"{API_PREFIX}/cost-stats", tags=["成本统计"])
+app.include_router(monitoring.router, tags=["系统监控"])
+app.include_router(crawler_monitoring.router, tags=["爬虫监控"])
+
+# 数据和存储路由
+app.include_router(trending.router, prefix=API_PREFIX, tags=["热门话题"])
+app.include_router(file_storage.router, prefix=API_PREFIX, tags=["文件存储"])
+app.include_router(batch_operations.router, prefix=API_PREFIX, tags=["批量操作"])
+app.include_router(sort_order.router, tags=["排序管理"])
+
+# 工作流引擎路由
+app.include_router(workflows.router, prefix=API_PREFIX, tags=["工作流管理"])
+
+# WebSocket 全局路由
+app.include_router(ws.router, tags=["WebSockets"])
+
+# 协同编辑路由
+app.include_router(collaboration.router, tags=["协同编辑"])
+
+# Open API 网关 (Phase 6)
+app.include_router(open_api.router, prefix=f"{API_PREFIX}/open/v1", tags=["Open API"])
+
+# 健康检查（轻量级，用于负载均衡器探针）
+_app_start_time = datetime.now()
+
+@app.get("/api/health")
+async def health_check():
+    """轻量级健康检查 — 供负载均衡器/K8s 探针使用"""
+    # DB 连通性快速检测
+    db_ok = False
+    try:
+        db_ok = db_manager.test_connection()
+    except Exception:
+        pass
+
+    uptime_seconds = (datetime.now() - _app_start_time).total_seconds()
+    status = "ok" if db_ok else "degraded"
+
+    return {
+        "status": status,
+        "version": "1.0.0",
+        "uptime_seconds": round(uptime_seconds),
+        "database": "connected" if db_ok else "disconnected",
+        "message": "Autograph AI API is running",
+    }
+
+# 系统信息
+@app.get("/api/system/info")
+async def get_system_info():
+    """获取系统信息"""
+    import platform
+    from datetime import datetime, timedelta
+    
+    # 获取数据库类型
+    try:
+        db_type = db_manager.db_type if hasattr(db_manager, 'db_type') else 'SQLite'
+    except Exception:
+        db_type = 'SQLite'
+    
+    # 获取运行环境
+    environment = os.getenv('ENVIRONMENT', 'Production')
+    
+    # 计算启动时间和运行时长（简化版本）
+    start_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    uptime = '运行中'
+    
+    return {
+        "success": True,
+        "data": {
+            "backend_version": "1.0.0",
+            "database_type": db_type,
+            "environment": environment,
+            "start_time": start_time,
+            "uptime": uptime,
+            "python_version": platform.python_version(),
+            "platform": platform.system()
+        }
+    }
+
+# 根路径
+@app.get("/")
+async def root():
+    return {"message": "Welcome to Autograph AI API"}
+
+if __name__ == "__main__":
+    import logging
+    from datetime import datetime
+    
+    # 配置日志格式，添加时间戳
+    log_config = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "formatters": {
+            "default": {
+                "()": "uvicorn.logging.DefaultFormatter",
+                "fmt": "%(asctime)s - %(levelprefix)s %(message)s",
+                "datefmt": "%Y-%m-%d %H:%M:%S",
+            },
+            "access": {
+                "()": "uvicorn.logging.AccessFormatter",
+                "fmt": '%(asctime)s - %(levelprefix)s %(client_addr)s - "%(request_line)s" %(status_code)s',
+                "datefmt": "%Y-%m-%d %H:%M:%S",
+            },
+        },
+        "handlers": {
+            "default": {
+                "formatter": "default",
+                "class": "logging.StreamHandler",
+                "stream": "ext://sys.stderr",
+            },
+            "access": {
+                "formatter": "access",
+                "class": "logging.StreamHandler",
+                "stream": "ext://sys.stdout",
+            },
+        },
+        "loggers": {
+            "uvicorn": {"handlers": ["default"], "level": "INFO", "propagate": False},
+            "uvicorn.error": {"level": "INFO"},
+            "uvicorn.access": {"handlers": ["access"], "level": "INFO", "propagate": False},
+        },
+    }
+    
+    from backend.core.settings import settings
+    logger.info(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting {settings.app_name} Backend Server on {settings.host}:{settings.port}...")
+    # Railway 从 repo root 部署（工作目录 = repo root），本地从 backend/ 部署。
+    # 检测是否在 backend/ 子目录中，自动选择正确的导入路径。
+    import os as _os
+    _is_railway = _os.path.exists("../backend")  # repo root 有 backend/ 子目录说明是 Railway
+    _app_path = "main:app" if _is_railway else "backend.main:app"
+    uvicorn.run(
+        _app_path,
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug or os.getenv("RELOAD", "true").lower() == "true",
+        log_level=settings.log_level.lower(),
+        log_config=log_config
+    )

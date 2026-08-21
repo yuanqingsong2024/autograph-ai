@@ -86,27 +86,12 @@
               </el-tooltip>
             </template>
             <!-- 按钮组样式的平台多选器 -->
-            <div class="platform-button-group">
-              <button
-                v-for="platform in availablePlatforms"
-                :key="platform.value"
-                type="button"
-                class="platform-button"
-                :class="{
-                  'platform-button--selected': isPlatformSelected(
-                    platform.value,
-                  ),
-                  'platform-button--disabled': platform.disabled,
-                }"
-                :disabled="platform.disabled"
-                @click="togglePlatform(platform.value)"
-              >
-                <span class="platform-emoji">{{
-                  getPlatformEmoji(platform.value)
-                }}</span>
-                <span class="platform-name">{{ platform.label }}</span>
-              </button>
-            </div>
+            <PlatformButtonGroup
+              :platforms="availablePlatforms"
+              :model-value="formData.platforms"
+              :disabled="false"
+              @update:model-value="handlePlatformsChange($event)"
+            />
           </el-form-item>
 
           <!-- 第二行：采集方式 | 关键词过滤 | 采集数量 - 美化版布局 -->
@@ -236,6 +221,7 @@ import { createLogger } from "@/utils/logger";
 const log = createLogger("CollectionForm");
 import { ref, computed, watch } from "vue";
 import { ElMessage } from "element-plus";
+import PlatformButtonGroup from "@/components/PlatformButtonGroup.vue";
 import {
   Setting,
   VideoPlay,
@@ -432,54 +418,6 @@ const handleKeywordChange = (value) => {
  */
 const handlePlatformsChange = (platforms) => {
   emit("update:modelValue", { ...props.modelValue, platforms });
-};
-
-/**
- * 检查平台是否被选中
- * @param {string} platformValue - 平台值
- * @returns {boolean} 是否选中
- */
-const isPlatformSelected = (platformValue) => {
-  return (formData.value.platforms || []).includes(platformValue);
-};
-
-/**
- * 切换平台选中状态
- * @param {string} platformValue - 平台值
- */
-const togglePlatform = (platformValue) => {
-  const currentPlatforms = formData.value.platforms || [];
-  let newPlatforms;
-
-  if (currentPlatforms.includes(platformValue)) {
-    // 取消选中
-    newPlatforms = currentPlatforms.filter((p) => p !== platformValue);
-  } else {
-    // 选中
-    newPlatforms = [...currentPlatforms, platformValue];
-  }
-
-  handlePlatformsChange(newPlatforms);
-};
-
-/**
- * 获取平台emoji图标
- * @param {string} platformValue - 平台值
- * @returns {string} emoji图标
- */
-const getPlatformEmoji = (platformValue) => {
-  const emojiMap = {
-    weibo: "🔥",
-    zhihu: "💡",
-    baidu: "🔍",
-    "36kr": "📱",
-    huxiu: "🐯",
-    sspai: "📲",
-    ithome: "💻",
-    wallstreetcn: "📈",
-    cls: "💹",
-  };
-  return emojiMap[platformValue] || "🌐";
 };
 
 // 关键词建议

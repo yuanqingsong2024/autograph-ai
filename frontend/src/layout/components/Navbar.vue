@@ -853,12 +853,8 @@ onUnmounted(() => {
   border-radius: 8px;
   transition: all 0.3s ease;
   -webkit-app-region: no-drag;
-  background: linear-gradient(
-    135deg,
-    rgba(102, 126, 234, 0.1) 0%,
-    rgba(118, 75, 162, 0.1) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--gradient-glass);
+  border: 1px solid var(--color-overlay-medium);
   backdrop-filter: blur(5px);
   height: 36px;
   width: 36px;
@@ -868,31 +864,19 @@ onUnmounted(() => {
   flex-shrink: 0; /* 防止按钮被压缩 */
 
   &:hover {
-    background: linear-gradient(
-      135deg,
-      rgba(102, 126, 234, 0.2) 0%,
-      rgba(118, 75, 162, 0.2) 100%
-    );
+    background: var(--gradient-glass);
     transform: scale(1.05);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-
-    .dark & {
-      background: linear-gradient(
-        135deg,
-        rgba(102, 126, 234, 0.3) 0%,
-        rgba(118, 75, 162, 0.3) 100%
-      );
-    }
+    box-shadow: 0 2px 8px var(--color-shadow-base);
   }
 }
 
 .hamburger {
   font-size: 18px;
-  color: #5a6169;
+  color: var(--color-text-secondary);
   transition: transform 0.3s;
 
   .dark & {
-    color: #d1d5db;
+    color: var(--color-border-base);
   }
 
   &.is-active {
@@ -906,17 +890,17 @@ onUnmounted(() => {
 
   :deep(.el-breadcrumb__item) {
     .el-breadcrumb__inner {
-      color: #97a8be;
+      color: var(--color-text-placeholder);
       font-weight: normal;
 
       &:hover {
-        color: #409eff;
+        color: var(--color-primary-500);
       }
     }
 
     &:first-child {
       .el-breadcrumb__inner {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--gradient-primary);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
@@ -925,7 +909,7 @@ onUnmounted(() => {
         white-space: nowrap; /* 确保标题不换行 */
 
         &:hover {
-          background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+          background: var(--gradient-primary);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
@@ -935,11 +919,11 @@ onUnmounted(() => {
 
     &:last-child {
       .el-breadcrumb__inner {
-        color: #303133;
+        color: var(--color-text-primary);
         white-space: nowrap; /* 确保标题不换行 */
 
         .dark & {
-          color: #f9fafb;
+          color: var(--color-bg-light);
         }
       }
     }
@@ -975,8 +959,8 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 5px 8px;
   border-radius: 8px;
-  background: rgba(248, 250, 252, 0.6);
-  border: 1px solid rgba(226, 232, 240, 0.4);
+  background: var(--color-overlay-medium);
+  border: 1px solid var(--color-border-lighter);
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
   height: 36px;
@@ -985,20 +969,20 @@ onUnmounted(() => {
   flex-shrink: 0; /* 防止被压缩 */
 
   &:hover {
-    background: rgba(248, 250, 252, 0.9);
-    border-color: rgba(102, 126, 234, 0.3);
+    background: var(--color-overlay-light);
+    border-color: var(--color-primary-300);
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 12px var(--color-shadow-light);
 
     .dark & {
-      background: rgba(55, 65, 81, 0.9);
-      border-color: rgba(102, 126, 234, 0.4);
+      background: var(--color-bg-overlay);
+      border-color: var(--color-primary-400);
     }
   }
 
   .dark & {
-    background: rgba(55, 65, 81, 0.6);
-    border-color: rgba(75, 85, 99, 0.4);
+    background: var(--color-bg-overlay);
+    border-color: var(--color-border-base);
     /* 确保深色主题下的尺寸与浅色主题一致 */
     padding: 5px 8px;
     height: 36px;
@@ -1014,25 +998,25 @@ onUnmounted(() => {
   justify-content: center;
   flex-shrink: 0;
 
-  :deep(.el-icon) {
+    :deep(.el-icon) {
     font-size: 13px;
-    color: white !important;
+    color: var(--color-white) !important;
   }
 
   &.data-collection {
-    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    background: var(--gradient-info);
   }
 
   &.ai-generation {
-    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    background: var(--gradient-primary);
   }
 
   &.published {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    background: var(--gradient-success);
   }
 
   &.draft {
-    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    background: var(--gradient-warning);
   }
 }
 
@@ -1047,13 +1031,8 @@ onUnmounted(() => {
 .stat-number {
   font-size: 13px;
   font-weight: 700;
-  color: #1e293b;
-  color: #374151; /* Gray-700 */
+  color: var(--color-text-primary);
   line-height: 1;
-
-  .dark & {
-    color: #f3f4f6; /* Gray-100 */
-  }
 }
 
 /* 隐藏移动端多余的 pill */
@@ -1069,8 +1048,8 @@ onUnmounted(() => {
   padding: 6px;
   border-radius: 8px;
   transition: all 0.3s ease;
-  background: rgba(248, 250, 252, 0.6);
-  border: 1px solid rgba(226, 232, 240, 0.4);
+  background: var(--color-overlay-medium);
+  border: 1px solid var(--color-border-lighter);
   backdrop-filter: blur(8px);
   height: 36px;
   width: 36px;
@@ -1080,29 +1059,15 @@ onUnmounted(() => {
   flex-shrink: 0; /* 防止被压缩 */
 
   &:hover {
-    background: rgba(248, 250, 252, 0.9);
-    border-color: rgba(102, 126, 234, 0.3);
+    background: var(--color-overlay-light);
+    border-color: var(--color-primary-300);
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-
-    .dark & {
-      background: rgba(55, 65, 81, 0.9);
-      border-color: rgba(102, 126, 234, 0.4);
-    }
-  }
-
-  .dark & {
-    background: rgba(55, 65, 81, 0.6);
-    border-color: rgba(75, 85, 99, 0.4);
+    box-shadow: 0 4px 12px var(--color-shadow-light);
   }
 
   .el-icon {
     font-size: 16px;
-    color: #475569;
-
-    .dark & {
-      color: #cbd5e1;
-    }
+    color: var(--color-text-regular);
   }
 }
 
@@ -1112,10 +1077,10 @@ onUnmounted(() => {
 
 .notification-icon {
   font-size: 18px;
-  color: #5a6169;
+  color: var(--color-text-secondary);
 
   .dark & {
-    color: #d1d5db;
+    color: var(--color-border-base);
   }
 }
 
@@ -1127,33 +1092,33 @@ onUnmounted(() => {
     justify-content: space-between;
     align-items: center;
     padding: 12px 16px;
-    border-bottom: 1px solid #ebeef5;
+    border-bottom: 1px solid var(--color-border-lighter);
     font-weight: 600;
 
     .dark & {
-      border-bottom-color: #4b5563;
+      border-bottom-color: var(--color-gray-600);
     }
   }
 
   .no-notifications {
     padding: 40px 20px;
     text-align: center;
-    color: #909399;
+    color: var(--color-text-secondary);
   }
 
   .notification-item {
     display: flex;
     align-items: flex-start;
     padding: 12px 16px;
-    border-bottom: 1px solid #f5f7fa;
+    border-bottom: 1px solid var(--color-bg-page);
     cursor: pointer;
     transition: background 0.3s;
 
     &:hover {
-      background: #f5f7fa;
+      background: var(--color-bg-page);
 
       .dark & {
-        background: #374151;
+        background: var(--color-gray-700);
       }
     }
 
@@ -1162,7 +1127,7 @@ onUnmounted(() => {
     }
 
     .dark & {
-      border-bottom-color: #4b5563;
+      border-bottom-color: var(--color-gray-600);
     }
   }
 
@@ -1172,30 +1137,30 @@ onUnmounted(() => {
     .notification-title {
       font-weight: 600;
       margin-bottom: 4px;
-      color: #303133;
+      color: var(--color-text-primary);
 
       .dark & {
-        color: #f9fafb;
+        color: var(--color-bg-light);
       }
     }
 
     .notification-message {
       font-size: 13px;
-      color: #606266;
+      color: var(--color-text-regular);
       margin-bottom: 4px;
       line-height: 1.4;
 
       .dark & {
-        color: #d1d5db;
+        color: var(--color-border-base);
       }
     }
 
     .notification-time {
       font-size: 12px;
-      color: #909399;
+      color: var(--color-text-secondary);
 
       .dark & {
-        color: #9ca3af;
+        color: var(--color-text-placeholder);
       }
     }
   }
@@ -1203,24 +1168,24 @@ onUnmounted(() => {
   .notification-footer {
     padding: 10px 0;
     text-align: center;
-    border-top: 1px solid #ebeef5;
-    color: #409eff;
+    border-top: 1px solid var(--color-border-lighter);
+    color: var(--color-primary-500);
     font-size: 13px;
     cursor: pointer;
     transition: background 0.3s;
     font-weight: 500;
 
     &:hover {
-      background: #f5f7fa;
+      background: var(--color-bg-page);
 
       .dark & {
-        background: #374151;
+        background: var(--color-gray-700);
       }
     }
 
     .dark & {
-      border-top-color: #4b5563;
-      color: #60a5fa;
+      border-top-color: var(--color-gray-600);
+      color: var(--color-info-400);
     }
   }
 }
@@ -1235,59 +1200,59 @@ onUnmounted(() => {
   gap: 8px;
   padding: 4px 10px;
   border-radius: 10px;
-  background: rgba(248, 250, 252, 0.6);
-  border: 1px solid rgba(226, 232, 240, 0.4);
+  background: var(--color-overlay-medium);
+  border: 1px solid var(--color-border-lighter);
   backdrop-filter: blur(8px);
   transition: all 0.3s ease;
   flex-shrink: 0; /* 防止被压缩 */
 
   &:hover {
-    background: rgba(248, 250, 252, 0.9);
-    border-color: rgba(102, 126, 234, 0.3);
+    background: var(--color-overlay-light);
+    border-color: var(--color-primary-300);
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 12px var(--color-shadow-light);
 
     .dark & {
-      background: rgba(55, 65, 81, 0.9);
-      border-color: rgba(102, 126, 234, 0.4);
+      background: var(--color-bg-overlay);
+      border-color: var(--color-primary-400);
     }
   }
 
   .dark & {
-    background: rgba(55, 65, 81, 0.6);
-    border-color: rgba(75, 85, 99, 0.4);
+    background: var(--color-bg-overlay);
+    border-color: var(--color-border-base);
   }
 }
 
 .user-avatar {
-  border: 2px solid #e4e7ed;
+  border: 2px solid var(--color-border-light);
   flex-shrink: 0; /* 防止头像被压缩 */
 
   .dark & {
-    border-color: #4b5563;
+    border-color: var(--color-gray-600);
   }
 }
 
 .username {
   font-size: 14px;
-  color: #303133;
+  color: var(--color-text-primary);
   max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 
   .dark & {
-    color: #f9fafb;
+    color: var(--color-bg-light);
   }
 }
 
 .dropdown-icon {
   font-size: 12px;
-  color: #909399;
+  color: var(--color-text-secondary);
   transition: transform 0.3s;
 
   .dark & {
-    color: #9ca3af;
+    color: var(--color-text-placeholder);
   }
 }
 
@@ -1321,26 +1286,26 @@ onUnmounted(() => {
   pointer-events: auto !important;
 
   &:hover {
-    background-color: rgba(0, 0, 0, 0.1);
+    background-color: var(--color-shadow-base);
   }
 
   &.close-btn:hover {
-    background-color: #e81123;
-    color: white;
+    background-color: var(--el-color-danger);
+    color: var(--color-white);
   }
 
   .el-icon {
     font-size: 16px;
-    color: #606266;
+    color: var(--color-text-regular);
   }
 
   .dark & {
     &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
+      background-color: color-mix(in srgb, var(--color-white) 10%, transparent);
     }
 
     .el-icon {
-      color: #e5e7eb;
+      color: var(--color-gray-200);
     }
   }
 }

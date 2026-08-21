@@ -1,0 +1,563 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+ORM 模型定义
+
+包含所有 SQLAlchemy ORM 模型定义，从 core.database 分离以提高可维护性。
+
+使用方法:
+    from models.db_models import User, GeneratedContent, ...
+"""
+
+from datetime import datetime
+from sqlalchemy import (
+    Column, Integer, String, Text, DateTime, ForeignKey,
+    Boolean, BigInteger, Float, UniqueConstraint
+)
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+
+# 基类
+Base = declarative_base()
+
+
+# =============================================================================
+# 用户相关模型
+# =============================================================================
+
+class User(Base):
+    """用户模型"""
+    __tablename__ = 'users'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(50), unique=True, nullable=False)
+    email = Column(String(100), unique=True, nullable=True)
+    password_hash = Column(String(255), nullable=False)
+    full_name = Column(String(100), nullable=True)
+    avatar_url = Column(String(255), nullable=True)
+    is_active = Column(String(10), default='true')
+    is_admin = Column(String(10), default='false')
+    github_id = Column(String(50), nullable=True)
+    google_id = Column(String(50), nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    last_login = Column(DateTime, nullable=True)
+    
+    # 关系
+    collected_data = relationship("CollectedData", back_populates="user")
+    generated_content = relationship("GeneratedContent", back_populates="user")
+    publish_records = relationship("PublishRecord", back_populates="user")
+    user_configs = relationship("UserConfig", back_populates="user")
+    notifications = relationship("Notification", back_populates="user")
+
+
+class UserConfig(Base):
+    """用户配置模型"""
+    __tablename__ = 'user_config'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    config_key = Column(String(100), nullable=False)
+    config_value = Column(Text)
+    description = Column(Text)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    
+    user = relationship("User", back_populates="user_configs")
+
+
+class Notification(Base):
+    """通知消息模型"""
+    __tablename__ = 'notifications'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(200), nullable=False)
+    content = Column(Text, nullable=False)
+    type = Column(String(50), default='info')  # info, success, warning, error
+    is_read = Column(String(10), default='false')
+    created_at = Column(DateTime, default=func.now())
+    
+    user = relationship("User", back_populates="notifications")
+
+
+# =============================================================================
+# 内容相关模型
+# =============================================================================
+
+class CollectedData(Base):
+    """采集数据模型"""
+    __tablename__ = 'collected_data'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    code = Column(String(50), unique=True, nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(500), nullable=False)
+    content = Column(Text)
+    platform = Column(String(50))
+    url = Column(String(1000))
+    engagement = Column(Integer, default=0)
+    keywords = Column(Text)
+    tags = Column(Text)
+    status = Column(String(20), default='success')
+    collected_at = Column(DateTime, default=func.now())
+    created_at = Column(DateTime, default=func.now())
+    
+    user = relationship("User", back_populates="collected_data")
+
+
+class GeneratedContent(Base):
+    """生成内容模型"""
+    __tablename__ = 'generated_content'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(500), nullable=False)
+    content = Column(Text, nullable=False)
+    summary = Column(Text)
+    tags = Column(Text)
+    platform = Column(String(50))
+    content_type = Column(String(50))
+    style = Column(String(50))
+    status = Column(String(20), default='draft')
+    source_data_ids = Column(Text)
+    word_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+    
+    user = relationship("User", back_populates="generated_content")
+    publish_records = relationship("PublishRecord", back_populates="content")
+    versions = relationship("DocumentVersion", back_populates="content_ref", cascade="all, delete-orphan", order_by="desc(DocumentVersion.saved_at)")
+
+
+class DocumentVersion(Base):
+    """文章版本和草稿记录模型"""
+    __tablename__ = 'document_versions'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    content_id = Column(Integer, ForeignKey('generated_content.id'), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    version_name = Column(String(100))
+    content = Column(Text, nullable=False)
+    title = Column(String(500))
+    summary = Column(Text)
+    saved_at = Column(DateTime, default=func.now())
+    is_auto_save = Column(Boolean, default=False)
+    
+    content_ref = relationship("GeneratedContent", back_populates="versions")
+    user = relationship("User")
+
+
+class PublishRecord(Base):
+    """发布记录模型"""
+    __tablename__ = 'publish_records'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    content_id = Column(Integer, ForeignKey('generated_content.id'))
+    platform = Column(String(50))
+    platform_post_id = Column(String(100))
+    status = Column(String(20), default='pending')
+    publish_time = Column(DateTime)
+    response_data = Column(Text)
+    error_message = Column(Text)
+    created_at = Column(DateTime, default=func.now())
+    
+    user = relationship("User", back_populates="publish_records")
+    content = relationship("GeneratedContent", back_populates="publish_records")
+
+
+# =============================================================================
+# 系统设置相关模型
+# =============================================================================
+
+class SystemSettings(Base):
+    """系统设置表模型"""
+    __tablename__ = "system_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), unique=True, nullable=False, index=True)
+    setting_value = Column(Text)
+    setting_type = Column(String(50), default="string")
+    description = Column(Text)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PlatformSettings(Base):
+    """平台设置表模型"""
+    __tablename__ = "platform_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    platform_name = Column(String(50), nullable=False)
+    setting_key = Column(String(100), nullable=False)
+    setting_value = Column(Text)
+    is_encrypted = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    __table_args__ = (UniqueConstraint('platform_name', 'setting_key', name='_platform_setting_uc'),)
+
+
+class SecuritySettings(Base):
+    """安全设置表模型"""
+    __tablename__ = "security_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), unique=True, nullable=False, index=True)
+    setting_value = Column(Text)
+    setting_type = Column(String(50), default="string")
+    is_sensitive = Column(Boolean, default=False)
+    description = Column(Text)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DatabaseSettings(Base):
+    """数据库设置表模型"""
+    __tablename__ = "database_settings"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), unique=True, nullable=False, index=True)
+    setting_value = Column(Text)
+    setting_type = Column(String(50), default="string")
+    description = Column(Text)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class BackupRecords(Base):
+    """备份记录表模型"""
+    __tablename__ = "backup_records"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    backup_type = Column(String(50), nullable=False)
+    backup_path = Column(Text)
+    file_size = Column(BigInteger)
+    status = Column(String(20), default="pending")
+    error_message = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    completed_at = Column(DateTime)
+
+
+# =============================================================================
+# 工作流相关模型
+# =============================================================================
+
+class Workflow(Base):
+    """工作流定义模型"""
+    __tablename__ = 'workflows'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    name = Column(String(200), nullable=False)
+    description = Column(Text)
+    dag_config = Column(Text)  # JSON: {nodes: [...], edges: [...]}
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # 关系
+    user = relationship("User")
+    runs = relationship("WorkflowRun", back_populates="workflow", cascade="all, delete-orphan")
+
+
+class WorkflowRun(Base):
+    """工作流执行记录模型"""
+    __tablename__ = 'workflow_runs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    workflow_id = Column(Integer, ForeignKey('workflows.id'), nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    status = Column(String(20), default='pending')  # pending/running/success/failed/cancelled
+    current_node = Column(String(100))
+    results = Column(Text)   # JSON: 各节点执行结果
+    error = Column(Text)
+    started_at = Column(DateTime)
+    completed_at = Column(DateTime)
+    created_at = Column(DateTime, default=func.now())
+
+    # 关系
+    workflow = relationship("Workflow", back_populates="runs")
+    user = relationship("User")
+
+
+# =============================================================================
+# 关键词研究与竞争分析模型
+# =============================================================================
+
+class SavedKeyword(Base):
+    """用户保存的关键词。"""
+    __tablename__ = "saved_keywords"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    project_id = Column(Integer, nullable=True, index=True)
+    keyword = Column(String(255), nullable=False, index=True)
+    search_volume = Column(Integer, nullable=True)
+    difficulty = Column(Float, nullable=True)
+    cpc = Column(Float, nullable=True)
+    competition = Column(Float, nullable=True)
+    intent = Column(String(50), nullable=True, index=True)
+    tags = Column(Text, nullable=True)
+    location_code = Column(String(32), nullable=True)
+    location_name = Column(String(128), nullable=True)
+    language_code = Column(String(16), nullable=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+    def to_dict(self):
+        """返回与关键词仓库兼容的字典表示。"""
+        import json
+
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "project_id": self.project_id,
+            "keyword": self.keyword,
+            "search_volume": self.search_volume,
+            "difficulty": self.difficulty,
+            "cpc": self.cpc,
+            "competition": self.competition,
+            "intent": self.intent,
+            "tags": json.loads(self.tags) if self.tags else [],
+            "location_code": self.location_code,
+            "location_name": self.location_name,
+            "language_code": self.language_code,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class CitationTrack(Base):
+    """AI 引用追踪任务。"""
+    __tablename__ = "citation_tracks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    content_title = Column(String(500), nullable=False)
+    content_url = Column(String(1000), nullable=True)
+    content_hash = Column(String(128), nullable=True, index=True)
+    tracking_keywords = Column(Text, nullable=True)
+    platform = Column(String(64), nullable=False, index=True)
+    platform_name = Column(String(128), nullable=True)
+    citation_status = Column(String(32), nullable=False, default="pending", index=True)
+    citation_url = Column(String(1000), nullable=True)
+    citation_snippet = Column(Text, nullable=True)
+    citation_position = Column(Integer, nullable=True)
+    citation_relevance = Column(Float, nullable=True)
+    citation_count = Column(Integer, nullable=False, default=0)
+    first_cited_at = Column(DateTime, nullable=True)
+    last_cited_at = Column(DateTime, nullable=True, index=True)
+    last_scan_at = Column(DateTime, nullable=True)
+    scan_error = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True, index=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class CitationHistory(Base):
+    """AI 引用扫描历史。"""
+    __tablename__ = "citation_history"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    citation_track_id = Column(Integer, ForeignKey("citation_tracks.id"), nullable=False, index=True)
+    was_cited = Column(Boolean, nullable=False, default=False)
+    citation_url = Column(String(1000), nullable=True)
+    citation_snippet = Column(Text, nullable=True)
+    citation_position = Column(Integer, nullable=True)
+    citation_relevance = Column(Float, nullable=True)
+    search_query = Column(String(500), nullable=True)
+    platform = Column(String(64), nullable=True)
+    error_message = Column(Text, nullable=True)
+    scanned_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class CompetitorProfile(Base):
+    """竞争对手档案模型。"""
+    __tablename__ = "competitor_profiles"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    domain = Column(String(500), nullable=False, index=True)
+    seo_score = Column(Float, default=0)
+    geo_score = Column(Float, default=0)
+    backlink_count = Column(Integer, default=0)
+    domain_authority = Column(Float, default=0)
+    notes = Column(Text, nullable=True)
+    first_analyzed_at = Column(DateTime, nullable=True)
+    last_analyzed_at = Column(DateTime, nullable=True, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "domain": self.domain,
+            "seo_score": self.seo_score,
+            "geo_score": self.geo_score,
+            "backlink_count": self.backlink_count,
+            "domain_authority": self.domain_authority,
+            "notes": self.notes,
+            "first_analyzed_at": self.first_analyzed_at.isoformat() if self.first_analyzed_at else None,
+            "last_analyzed_at": self.last_analyzed_at.isoformat() if self.last_analyzed_at else None,
+        }
+
+
+class ComparisonRecord(Base):
+    """竞争对手比较历史。"""
+    __tablename__ = "competitor_comparison_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    target_domain = Column(String(500), nullable=False)
+    competitor_domains = Column(Text)
+    comparison_data = Column(Text)
+    seo_gap = Column(Float, default=0)
+    geo_gap = Column(Float, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+class ContentGapRecord(Base):
+    """竞争对手内容差距历史。"""
+    __tablename__ = "content_gap_records"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    target_domain = Column(String(500), nullable=False)
+    competitor_domains = Column(Text)
+    gap_keywords = Column(Text)
+    priority_gaps = Column(Text)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+# =============================================================================
+# 服务层模型（原散落在 services/ 中，统一归集于此）
+# =============================================================================
+
+class UsageRecordModel(Base):
+    """AI 使用记录数据模型"""
+    __tablename__ = 'ai_usage_records'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    provider = Column(String(50), nullable=False, index=True)
+    model = Column(String(100), nullable=False)
+    request_type = Column(String(50), nullable=False)
+    prompt_tokens = Column(Integer, default=0)
+    completion_tokens = Column(Integer, default=0)
+    total_tokens = Column(Integer, default=0)
+    cost = Column(Float, default=0.0)
+    duration_ms = Column(Integer, default=0)
+    status = Column(String(20), default='success')
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class QuotaModel(Base):
+    """AI 配额管理数据模型"""
+    __tablename__ = 'ai_quotas'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, unique=True, index=True)
+    daily_limit = Column(Integer, default=10000)
+    monthly_limit = Column(Integer, default=300000)
+    daily_cost_limit = Column(Float, default=10.0)
+    monthly_cost_limit = Column(Float, default=300.0)
+    alert_threshold = Column(Float, default=0.8)
+    is_active = Column(Integer, default=1)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class APIKeyModel(Base):
+    """API 密钥数据模型"""
+    __tablename__ = 'api_keys'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    provider = Column(String(50), nullable=False)
+    key_name = Column(String(100), nullable=False)
+    encrypted_api_key = Column(Text, nullable=False)
+    encrypted_secret_key = Column(Text, nullable=True)
+    is_active = Column(Boolean, default=True)
+    is_default = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    last_used_at = Column(DateTime, nullable=True)
+
+
+class OptimizationHistoryModel(Base):
+    """内容优化历史数据模型"""
+    __tablename__ = 'optimization_history'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    content_id = Column(Integer, nullable=True)
+    original_content = Column(Text, nullable=False)
+    optimized_content = Column(Text, nullable=False)
+    optimization_type = Column(String(50), nullable=False)
+    before_score = Column(Integer, default=0)
+    before_seo_score = Column(Integer, default=0)
+    before_readability_score = Column(Integer, default=0)
+    after_score = Column(Integer, default=0)
+    after_seo_score = Column(Integer, default=0)
+    after_readability_score = Column(Integer, default=0)
+    improvement_score = Column(Integer, default=0)
+    model_used = Column(String(100), nullable=True)
+    tokens_used = Column(Integer, default=0)
+    cost = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+class SEOQuotaModel(Base):
+    """SEO 按次配额数据模型"""
+    __tablename__ = "seo_quota"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, unique=True, index=True)
+    plan = Column(String(32), nullable=False, default="free")
+    daily_optimize_limit = Column(Integer, nullable=False, default=1)
+    daily_optimize_used = Column(Integer, nullable=False, default=0)
+    monthly_optimize_limit = Column(Integer, nullable=False, default=1)
+    monthly_optimize_used = Column(Integer, nullable=False, default=0)
+    last_daily_reset_at = Column(DateTime, default=datetime.now)
+    last_monthly_reset_at = Column(DateTime, default=datetime.now)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+# =============================================================================
+# 导出
+# =============================================================================
+
+__all__ = [
+    "Base",
+    "User",
+    "UserConfig",
+    "Notification",
+    "CollectedData",
+    "GeneratedContent",
+    "PublishRecord",
+    "SystemSettings",
+    "PlatformSettings",
+    "SecuritySettings",
+    "DatabaseSettings",
+    "BackupRecords",
+    "DocumentVersion",
+    "Workflow",
+    "WorkflowRun",
+    "SavedKeyword",
+    "CitationTrack",
+    "CitationHistory",
+    "CompetitorProfile",
+    "ComparisonRecord",
+    "ContentGapRecord",
+    "UsageRecordModel",
+    "QuotaModel",
+    "APIKeyModel",
+    "OptimizationHistoryModel",
+    "SEOQuotaModel",
+]

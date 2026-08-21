@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20260820T231449067Z-34281-1d458d3ce8e0",
+  "runId": "20260820T231449067Z-34281-1d458d3ce8e0",
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": []
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": "c6b2da3b0a673fc2a72c9eaac0d588bf1b652657",
+  "diffHash": "b15e938ff0107ab56ab91dbb49fcf7890d729dcbd059a8b62f46596cb62857d0",
+  "rulesVersion": "unavailable",
+  "sessionHash": "ec860537f69f83fef991031957e840dff214f97c5c7004f4a733055ffd21d2ba",
+  "reportRef": ".mimosa/reports/task-review-sess_757be6b8-ae43-4816-8f22-cd355b4ef3ad-20260820T231449067Z-34281-1d458d3ce8e0.json",
+  "events": [],
+  "observedFindingIds": [
+    "mimosa-7eaeec73941688b6f12d1380",
+    "mimosa-afc462c25fb8574392f4c372",
+    "mimosa-66b4180b4dda4308604e3c60",
+    "mimosa-771c62709f8e589d3316ea24"
+  ],
+  "verifiedFiles": [
+    {
+      "file": "backend/services/ai_provider_service.py",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "backend/alembic/env.py",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-08-20T23:14:49.664Z"
+}

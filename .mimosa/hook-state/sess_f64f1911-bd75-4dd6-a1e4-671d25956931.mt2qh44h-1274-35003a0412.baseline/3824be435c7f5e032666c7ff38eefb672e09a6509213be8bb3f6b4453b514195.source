@@ -1,0 +1,541 @@
+"""
+DAG 工作流引擎
+
+负责解析用户定义的 DAG 工作流配置，按拓扑序逐节点执行。
+支持节点类型：collect / ai_generate / ai_image / filter / save / publish
+
+使用 FastAPI BackgroundTasks + Redis 状态广播实现异步执行。
+"""
+
+import json
+import asyncio
+import logging
+from datetime import datetime
+from typing import Dict, List, Any, Optional
+from collections import defaultdict, deque
+from dataclasses import dataclass, field
+
+logger = logging.getLogger(__name__)
+
+
+# =============================================================================
+# 数据结构
+# =============================================================================
+
+@dataclass
+class NodeConfig:
+    """DAG 节点配置"""
+    id: str
+    type: str               # collect / ai_generate / ai_image / filter / save / publish
+    label: str = ""
+    params: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class EdgeConfig:
+    """DAG 边配置"""
+    source: str
+    target: str
+
+
+@dataclass
+class DAGConfig:
+    """DAG 完整配置"""
+    nodes: List[NodeConfig]
+    edges: List[EdgeConfig]
+
+
+@dataclass
+class NodeResult:
+    """单个节点的执行结果"""
+    node_id: str
+    status: str  # success / failed / skipped
+    output: Any = None
+    error: Optional[str] = None
+    duration_ms: float = 0
+
+
+# =============================================================================
+# DAG 解析器
+# =============================================================================
+
+class DAGParser:
+    """将 JSON 配置解析为可执行的拓扑序列"""
+
+    @staticmethod
+    def parse(config_json: str) -> DAGConfig:
+        """
+        解析 JSON 字符串为 DAGConfig
+
+        Args:
+            config_json: {"nodes": [...], "edges": [...]} 格式的 JSON
+
+        Returns:
+            DAGConfig 实例
+
+        Raises:
+            ValueError: 配置格式错误
+        """
+        try:
+            config = json.loads(config_json)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"DAG 配置 JSON 解析失败: {e}")
+
+        nodes = [
+            NodeConfig(
+                id=n["id"],
+                type=n["type"],
+                label=n.get("label", ""),
+                params=n.get("params", {})
+            )
+            for n in config.get("nodes", [])
+        ]
+
+        edges = [
+            EdgeConfig(source=e["source"], target=e["target"])
+            for e in config.get("edges", [])
+        ]
+
+        if not nodes:
+            raise ValueError("DAG 至少需要一个节点")
+
+        return DAGConfig(nodes=nodes, edges=edges)
+
+    @staticmethod
+    def topological_sort(dag: DAGConfig) -> List[str]:
+        """
+        对 DAG 做 Kahn 拓扑排序，返回节点 ID 执行顺序
+
+        Raises:
+            ValueError: 存在环依赖
+        """
+        in_degree: Dict[str, int] = {n.id: 0 for n in dag.nodes}
+        adjacency: Dict[str, List[str]] = defaultdict(list)
+
+        for edge in dag.edges:
+            adjacency[edge.source].append(edge.target)
+            in_degree[edge.target] = in_degree.get(edge.target, 0) + 1
+
+        queue = deque([nid for nid, deg in in_degree.items() if deg == 0])
+        order: List[str] = []
+
+        while queue:
+            current = queue.popleft()
+            order.append(current)
+            for neighbor in adjacency[current]:
+                in_degree[neighbor] -= 1
+                if in_degree[neighbor] == 0:
+                    queue.append(neighbor)
+
+        if len(order) != len(dag.nodes):
+            raise ValueError("DAG 配置中存在环依赖，无法执行")
+
+        return order
+
+
+# =============================================================================
+# 节点执行器
+# =============================================================================
+
+class NodeExecutor:
+    """
+    节点执行器 — 根据节点类型调用对应后端服务
+
+    每个 handler 接收 (node_config, context) 并返回执行输出，
+    context 是前序节点的输出合集，允许后续节点引用上游结果。
+    """
+
+    def __init__(self):
+        self._handlers = {
+            "collect": self._exec_collect,
+            "ai_generate": self._exec_ai_generate,
+            "ai_image": self._exec_ai_image,
+            "filter": self._exec_filter,
+            "save": self._exec_save,
+            "publish": self._exec_publish,
+        }
+
+    async def execute(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """
+        执行单个节点
+
+        Args:
+            node: 节点配置
+            context: 上下文（前序节点的输出映射）
+
+        Returns:
+            节点执行输出
+        """
+        handler = self._handlers.get(node.type)
+        if not handler:
+            raise ValueError(f"不支持的节点类型: {node.type}")
+
+        logger.info(f"[WorkflowEngine] 执行节点 [{node.id}] 类型={node.type}")
+        return await handler(node, context)
+
+    # ---- 以下为各节点类型的具体实现 ----
+
+    async def _exec_collect(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """数据采集节点"""
+        try:
+            from services.collector_manager import CollectorManager
+        except ImportError:
+            from backend.services.collector_manager import CollectorManager
+
+        params = node.params
+        platforms = params.get("platforms", ["weibo"])
+        keywords = params.get("keywords", [])
+        max_count = params.get("max_count", 10)
+
+        collector = CollectorManager()
+        results = await collector.collect(
+            platforms=platforms,
+            keywords=keywords,
+            max_count=max_count
+        )
+
+        return {
+            "collected_count": len(results) if results else 0,
+            "items": results or []
+        }
+
+    async def _exec_ai_generate(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """AI 文本生成节点"""
+        from services.content_generator import get_content_generator
+
+        params = node.params
+        # 从上游节点获取内容，或使用 params 中的 prompt
+        source_node = params.get("source_node")
+        prompt = params.get("prompt", "")
+
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            # 如果上游是采集节点，拼接内容作为参考素材
+            if isinstance(upstream, dict) and "items" in upstream:
+                items = upstream["items"]
+                reference = "\n---\n".join([
+                    f"标题: {item.get('title', '')}\n内容: {item.get('content', '')}"
+                    for item in items[:5]
+                ])
+                prompt = f"{prompt}\n\n参考素材:\n{reference}"
+
+        generator = get_content_generator()
+        model_id = params.get("model_id") or generator.default_model
+
+        result = await generator.generate_text(
+            prompt=prompt,
+            model=model_id,
+            max_tokens=params.get("max_tokens", 2000)
+        )
+
+        return {
+            "generated_text": result.get("content", "") if isinstance(result, dict) else str(result),
+            "model_used": model_id
+        }
+
+    async def _exec_ai_image(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """AI 图片生成节点"""
+        from services.content_generator import get_content_generator
+
+        params = node.params
+        prompt = params.get("prompt", "")
+
+        # 支持从上游文本节点提取关键词作为图片 prompt
+        source_node = params.get("source_node")
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            if isinstance(upstream, dict) and "generated_text" in upstream:
+                prompt = prompt or upstream["generated_text"][:200]
+
+        generator = get_content_generator()
+        # 用 default_model 兜底：原代码硬编码 "dall-e-3" 且因 model_id= 关键字
+        # 不匹配签名而从未生效（始终落到默认适配器），改走薄壳后用 default_model
+        # 保持"未指定模型时用默认适配器"的实际行为。
+        model_id = params.get("model_id") or generator.default_model
+
+        result = await generator.generate_image(
+            prompt=prompt,
+            model=model_id,
+            size=params.get("size", "1024x1024")
+        )
+
+        # generate_image 返回 {"data": [{"url": ...}, ...], ...}，
+        # 原代码误取 result.get("url") 永远为空，这里按真实结构取首张 URL。
+        image_url = ""
+        if isinstance(result, dict):
+            data = result.get("data") or []
+            if data and isinstance(data, list):
+                image_url = data[0].get("url", "") or ""
+
+        return {
+            "image_url": image_url,
+            "model_used": model_id
+        }
+
+    async def _exec_filter(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """过滤节点 — 根据条件筛选上游数据"""
+        params = node.params
+        source_node = params.get("source_node")
+
+        if not source_node or source_node not in context:
+            return {"items": [], "filtered_count": 0}
+
+        upstream = context[source_node]
+        items = upstream.get("items", []) if isinstance(upstream, dict) else []
+
+        min_length = params.get("min_content_length", 0)
+        keyword_filter = params.get("must_contain", "")
+
+        filtered = []
+        for item in items:
+            content = item.get("content", "")
+            if len(content) < min_length:
+                continue
+            if keyword_filter and keyword_filter.lower() not in content.lower():
+                continue
+            filtered.append(item)
+
+        return {
+            "items": filtered,
+            "filtered_count": len(filtered),
+            "original_count": len(items)
+        }
+
+    async def _exec_save(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """保存到素材库节点"""
+        try:
+            from core.database_config import db_manager
+        except ImportError:
+            from backend.core.database_config import db_manager
+
+        params = node.params
+        source_node = params.get("source_node")
+
+        if not source_node or source_node not in context:
+            return {"saved_count": 0}
+
+        upstream = context[source_node]
+        items = []
+
+        # 兼容不同上游输出格式
+        if isinstance(upstream, dict):
+            if "items" in upstream:
+                items = upstream["items"]
+            elif "generated_text" in upstream:
+                items = [{"title": "AI 生成内容", "content": upstream["generated_text"]}]
+
+        saved_count = 0
+        tags = params.get("tags", [])
+        tags_json = json.dumps(tags, ensure_ascii=False) if tags else None
+
+        for item in items:
+            try:
+                import uuid
+                code = f"WF-{int(datetime.now().timestamp())}-{uuid.uuid4().hex[:6]}"
+                query = """
+                INSERT INTO collected_data (
+                    user_id, code, title, content, platform, url,
+                    keywords, tags, status, collected_at, created_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """
+                db_manager.execute_query(query, (
+                    params.get("user_id", 1),
+                    code,
+                    item.get("title", ""),
+                    item.get("content", ""),
+                    item.get("source", "workflow"),
+                    item.get("source_url", ""),
+                    json.dumps(item.get("keywords", []), ensure_ascii=False),
+                    tags_json,
+                    "success",
+                    datetime.now(),
+                    datetime.now()
+                ))
+                saved_count += 1
+            except Exception as e:
+                logger.error(f"保存素材失败: {e}")
+
+        return {"saved_count": saved_count}
+
+    async def _exec_publish(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """发布节点（占位 — 调用 PublishRecord 逻辑）"""
+        params = node.params
+        platforms = params.get("platforms", [])
+
+        # 当前仅创建发布记录，实际发布功能由 publishing 模块完成
+        return {
+            "status": "queued",
+            "platforms": platforms,
+            "message": f"已创建发布任务到 {len(platforms)} 个平台"
+        }
+
+
+# =============================================================================
+# 工作流引擎
+# =============================================================================
+
+class WorkflowEngine:
+    """
+    工作流引擎 — 解析 DAG 并按拓扑序执行
+
+    使用方式:
+        engine = WorkflowEngine()
+        results = await engine.run(dag_config_json, user_id, run_id)
+    """
+
+    def __init__(self):
+        self._parser = DAGParser()
+        self._executor = NodeExecutor()
+
+    async def run(
+        self,
+        dag_config_json: str,
+        user_id: int,
+        run_id: int,
+        on_node_start: Optional[callable] = None,
+        on_node_complete: Optional[callable] = None,
+    ) -> Dict[str, NodeResult]:
+        """
+        执行整个工作流
+
+        Args:
+            dag_config_json: DAG JSON 配置
+            user_id: 执行用户 ID
+            run_id: 执行记录 ID
+            on_node_start: 节点开始回调 (node_id, node_type)
+            on_node_complete: 节点完成回调 (node_id, result)
+
+        Returns:
+            各节点执行结果的映射 {node_id: NodeResult}
+        """
+        # 1. 解析 DAG
+        dag = self._parser.parse(dag_config_json)
+        execution_order = self._parser.topological_sort(dag)
+        node_map = {n.id: n for n in dag.nodes}
+
+        logger.info(f"[WorkflowEngine] 工作流 run_id={run_id} 开始，共 {len(execution_order)} 个节点")
+
+        # 2. 按拓扑序执行
+        context: Dict[str, Any] = {}  # 存储各节点输出，供下游引用
+        results: Dict[str, NodeResult] = {}
+
+        for node_id in execution_order:
+            node = node_map[node_id]
+
+            # 注入 user_id 到 params
+            node.params["user_id"] = user_id
+
+            if on_node_start:
+                await on_node_start(node_id, node.type)
+
+            start_time = datetime.now()
+            try:
+                output = await self._executor.execute(node, context)
+                duration = (datetime.now() - start_time).total_seconds() * 1000
+
+                context[node_id] = output
+                result = NodeResult(
+                    node_id=node_id,
+                    status="success",
+                    output=output,
+                    duration_ms=duration
+                )
+            except Exception as e:
+                duration = (datetime.now() - start_time).total_seconds() * 1000
+                logger.error(f"[WorkflowEngine] 节点 {node_id} 执行失败: {e}")
+                result = NodeResult(
+                    node_id=node_id,
+                    status="failed",
+                    error=str(e),
+                    duration_ms=duration
+                )
+                # 失败后终止整个工作流
+                results[node_id] = result
+                if on_node_complete:
+                    await on_node_complete(node_id, result)
+                break
+
+            results[node_id] = result
+            if on_node_complete:
+                await on_node_complete(node_id, result)
+
+        logger.info(f"[WorkflowEngine] 工作流 run_id={run_id} 完成，成功 {sum(1 for r in results.values() if r.status == 'success')} / {len(results)} 节点")
+        return results
+
+    @staticmethod
+    def get_available_node_types() -> List[Dict[str, Any]]:
+        """获取可用的节点类型列表"""
+        return [
+            {
+                "type": "collect",
+                "label": "数据采集",
+                "icon": "Collection",
+                "color": "#409EFF",
+                "description": "从指定平台采集内容数据",
+                "params_schema": {
+                    "platforms": {"type": "array", "label": "目标平台", "required": True},
+                    "keywords": {"type": "array", "label": "关键词"},
+                    "max_count": {"type": "number", "label": "最大采集数", "default": 10}
+                }
+            },
+            {
+                "type": "ai_generate",
+                "label": "AI 文本生成",
+                "icon": "MagicStick",
+                "color": "#E6A23C",
+                "description": "使用 AI 模型生成或改写文本内容",
+                "params_schema": {
+                    "prompt": {"type": "string", "label": "提示词"},
+                    "model_id": {"type": "string", "label": "模型"},
+                    "source_node": {"type": "string", "label": "上游节点 ID"},
+                    "max_tokens": {"type": "number", "label": "最大 Token 数", "default": 2000}
+                }
+            },
+            {
+                "type": "ai_image",
+                "label": "AI 图片生成",
+                "icon": "Picture",
+                "color": "#F56C6C",
+                "description": "使用 AI 模型生成图片",
+                "params_schema": {
+                    "prompt": {"type": "string", "label": "图片提示词"},
+                    "model_id": {"type": "string", "label": "模型", "default": "dall-e-3"},
+                    "size": {"type": "string", "label": "尺寸", "default": "1024x1024"},
+                    "source_node": {"type": "string", "label": "上游节点 ID"}
+                }
+            },
+            {
+                "type": "filter",
+                "label": "数据过滤",
+                "icon": "Filter",
+                "color": "#67C23A",
+                "description": "根据规则过滤上游数据",
+                "params_schema": {
+                    "source_node": {"type": "string", "label": "上游节点 ID", "required": True},
+                    "min_content_length": {"type": "number", "label": "最小内容长度", "default": 0},
+                    "must_contain": {"type": "string", "label": "必须包含关键词"}
+                }
+            },
+            {
+                "type": "save",
+                "label": "保存素材库",
+                "icon": "FolderAdd",
+                "color": "#909399",
+                "description": "将结果保存到素材库",
+                "params_schema": {
+                    "source_node": {"type": "string", "label": "上游节点 ID", "required": True},
+                    "tags": {"type": "array", "label": "自动标签"}
+                }
+            },
+            {
+                "type": "publish",
+                "label": "发布",
+                "icon": "Promotion",
+                "color": "#B37FEB",
+                "description": "将内容发布到指定平台",
+                "params_schema": {
+                    "platforms": {"type": "array", "label": "目标平台", "required": True},
+                    "source_node": {"type": "string", "label": "上游节点 ID"}
+                }
+            },
+        ]

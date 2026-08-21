@@ -28,26 +28,11 @@
         </el-button>
         <el-divider direction="vertical" class="form-divider" />
         <!-- 平台按钮组 - 9个文章内容平台 -->
-        <div
-          class="platform-button-group"
-          :class="{ 'is-disabled': isCollecting }"
-        >
-          <button
-            v-for="platform in availablePlatforms"
-            :key="platform.value"
-            type="button"
-            class="platform-button"
-            :class="{
-              'platform-button--selected': isPlatformSelected(platform.value),
-              'platform-button--disabled': isCollecting,
-            }"
-            :disabled="isCollecting"
-            @click="togglePlatform(platform.value)"
-          >
-            <span class="platform-emoji">{{ platform.emoji }}</span>
-            <span class="platform-name">{{ platform.label }}</span>
-          </button>
-        </div>
+        <PlatformButtonGroup
+          :platforms="availablePlatforms"
+          v-model="form.platforms"
+          :disabled="isCollecting"
+        />
         <el-input
           v-model="form.keyword"
           placeholder="输入关键词"
@@ -359,8 +344,9 @@
  */
 import { createLogger } from "@/utils/logger";
 const log = createLogger("DataCollectionTab");
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
+import PlatformButtonGroup from "@/components/PlatformButtonGroup.vue";
 import { ElMessage } from "element-plus";
 import {
   Search,
@@ -538,33 +524,6 @@ const getPlatformTagType = (platform) => {
     bilibili: "info",
   };
   return typeMap[platform] || "info";
-};
-
-/**
- * 检查平台是否被选中
- * @param {string} platformValue - 平台值
- * @returns {boolean} 是否选中
- */
-const isPlatformSelected = (platformValue) => {
-  return (form.value.platforms || []).includes(platformValue);
-};
-
-/**
- * 切换平台选中状态
- * @param {string} platformValue - 平台值
- */
-const togglePlatform = (platformValue) => {
-  if (isCollecting.value) return;
-
-  const currentPlatforms = form.value.platforms || [];
-
-  if (currentPlatforms.includes(platformValue)) {
-    // 取消选中
-    form.value.platforms = currentPlatforms.filter((p) => p !== platformValue);
-  } else {
-    // 选中
-    form.value.platforms = [...currentPlatforms, platformValue];
-  }
 };
 
 /**

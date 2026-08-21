@@ -383,382 +383,14 @@
         </template>
       </el-dialog>
 
-      <!-- 详情查看对话框 - 增强版 -->
-      <el-dialog
-        v-model="detailDialogVisible"
-        :title="detailDialogTitle"
-        width="70%"
-        destroy-on-close
-        append-to-body
-        align-center
-        class="detail-dialog"
-      >
-        <div v-if="currentDetailItem" class="detail-content">
-          <!-- 头部信息卡片 -->
-          <el-card class="detail-header-card" shadow="never">
-            <div class="detail-header">
-              <div class="header-left">
-                <el-tag
-                  :type="getPlatformTagType(currentDetailItem.source)"
-                  size="large"
-                  class="platform-tag-large"
-                >
-                  {{ getPlatformLabel(currentDetailItem.source) }}
-                </el-tag>
-                <el-tag
-                  :type="getStatusTagType(currentDetailItem.status)"
-                  size="large"
-                >
-                  {{ getStatusLabel(currentDetailItem.status) }}
-                </el-tag>
-              </div>
-              <div class="header-right">
-                <el-button
-                  type="primary"
-                  :icon="Download"
-                  @click="exportSingleItem(currentDetailItem)"
-                >
-                  导出
-                </el-button>
-                <el-button
-                  v-if="currentDetailItem.source_url"
-                  type="success"
-                  @click="openSourceUrl(currentDetailItem.source_url)"
-                >
-                  <el-icon><Link /></el-icon>
-                  访问原文
-                </el-button>
-              </div>
-            </div>
-          </el-card>
-
-          <!-- 基本信息 -->
-          <el-card class="detail-section" shadow="never">
-            <template #header>
-              <div class="section-header">
-                <el-icon><InfoFilled /></el-icon>
-                <span>基本信息</span>
-              </div>
-            </template>
-            <el-descriptions :column="2" border>
-              <el-descriptions-item label="标题" :span="2">
-                <div class="detail-title">{{ currentDetailItem.title }}</div>
-              </el-descriptions-item>
-              <el-descriptions-item label="作者">
-                {{ currentDetailItem.author || "-" }}
-              </el-descriptions-item>
-              <el-descriptions-item label="采集时间">
-                {{ formatDate(currentDetailItem.created_at) }}
-              </el-descriptions-item>
-              <el-descriptions-item label="来源链接" :span="2">
-                <el-link
-                  v-if="currentDetailItem.source_url"
-                  :href="currentDetailItem.source_url"
-                  target="_blank"
-                  type="primary"
-                  :underline="false"
-                >
-                  {{ currentDetailItem.source_url }}
-                  <el-icon><TopRight /></el-icon>
-                </el-link>
-                <span v-else>-</span>
-              </el-descriptions-item>
-            </el-descriptions>
-          </el-card>
-
-          <!-- 元数据 -->
-          <el-card
-            v-if="hasMetadata(currentDetailItem)"
-            class="detail-section"
-            shadow="never"
-          >
-            <template #header>
-              <div class="section-header">
-                <el-icon><DataAnalysis /></el-icon>
-                <span>元数据</span>
-              </div>
-            </template>
-            <el-descriptions :column="2" border>
-              <el-descriptions-item
-                v-if="currentDetailItem.strategy"
-                label="采集策略"
-              >
-                <el-tag type="info" size="small">
-                  {{ getStrategyLabel(currentDetailItem.strategy) }}
-                </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item
-                v-if="currentDetailItem.ai_optimized"
-                label="AI优化"
-              >
-                <el-tag type="success" size="small">
-                  <el-icon><MagicStick /></el-icon>
-                  已启用
-                </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item
-                v-if="currentDetailItem.cost"
-                label="采集成本"
-              >
-                <span class="cost-value"
-                  >¥{{ currentDetailItem.cost.toFixed(4) }}</span
-                >
-              </el-descriptions-item>
-              <el-descriptions-item
-                v-if="
-                  currentDetailItem.keywords &&
-                  currentDetailItem.keywords.length > 0
-                "
-                label="采集关键词"
-                :span="2"
-              >
-                <div class="keywords-display">
-                  <el-tag
-                    v-for="keyword in currentDetailItem.keywords"
-                    :key="keyword"
-                    size="small"
-                    effect="plain"
-                    class="keyword-tag"
-                  >
-                    {{ keyword }}
-                  </el-tag>
-                </div>
-              </el-descriptions-item>
-              
-              <el-descriptions-item label="素材标签" :span="2">
-                <div class="keywords-display" style="align-items: center;">
-                  <template v-if="currentDetailItem.tags && currentDetailItem.tags.length > 0">
-                    <el-tag
-                      v-for="tag in currentDetailItem.tags"
-                      :key="tag"
-                      size="small"
-                      type="success"
-                      class="keyword-tag"
-                    >
-                      <el-icon><CollectionTag /></el-icon>
-                      {{ tag }}
-                    </el-tag>
-                  </template>
-                  <span v-else class="no-data" style="margin-right: 8px;">无标签</span>
-                  <el-button size="small" type="primary" link @click="openEditTagsDialog(currentDetailItem)">
-                    <el-icon><Edit /></el-icon> 编辑标签
-                  </el-button>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item
-                v-if="currentDetailItem.summary"
-                label="摘要"
-                :span="2"
-              >
-                <div class="summary-display">
-                  {{ currentDetailItem.summary }}
-                </div>
-              </el-descriptions-item>
-            </el-descriptions>
-          </el-card>
-
-          <!-- 关键词匹配信息 - Requirements: 3.2, 3.3 -->
-          <el-card
-            v-if="hasKeywordMatchInfo(currentDetailItem)"
-            class="detail-section"
-            shadow="never"
-          >
-            <template #header>
-              <div class="section-header">
-                <el-icon><Search /></el-icon>
-                <span>关键词匹配</span>
-                <el-tag
-                  v-if="currentDetailItem.relevance_score"
-                  size="small"
-                  :type="getRelevanceTagType(currentDetailItem.relevance_score)"
-                  class="relevance-score-tag"
-                >
-                  相关度:
-                  {{ formatRelevanceScore(currentDetailItem.relevance_score) }}
-                </el-tag>
-              </div>
-            </template>
-            <div class="keyword-match-content">
-              <!-- 匹配的关键词 -->
-              <div
-                v-if="getMatchedKeywords(currentDetailItem).length > 0"
-                class="matched-keywords-section"
-              >
-                <div class="match-label">匹配的关键词：</div>
-                <div class="matched-keywords-list">
-                  <el-tag
-                    v-for="keyword in getMatchedKeywords(currentDetailItem)"
-                    :key="keyword"
-                    type="success"
-                    size="small"
-                    effect="light"
-                    class="matched-keyword-tag"
-                  >
-                    <el-icon><CircleCheck /></el-icon>
-                    {{ keyword }}
-                  </el-tag>
-                </div>
-              </div>
-              <!-- 未匹配的关键词 -->
-              <div
-                v-if="getUnmatchedKeywords(currentDetailItem).length > 0"
-                class="unmatched-keywords-section"
-              >
-                <div class="match-label">未匹配的关键词：</div>
-                <div class="unmatched-keywords-list">
-                  <el-tag
-                    v-for="keyword in getUnmatchedKeywords(currentDetailItem)"
-                    :key="keyword"
-                    type="info"
-                    size="small"
-                    effect="plain"
-                    class="unmatched-keyword-tag"
-                  >
-                    {{ keyword }}
-                  </el-tag>
-                </div>
-              </div>
-              <!-- 降级警告 -->
-              <el-alert
-                v-if="isFallbackMethod(currentDetailItem)"
-                type="warning"
-                :closable="false"
-                show-icon
-                class="fallback-alert"
-              >
-                <template #title>
-                  <span>⚠️ 降级采集提示</span>
-                </template>
-                <template #default>
-                  <p>当前显示的是热门话题，非关键词搜索结果。</p>
-                  <p
-                    v-if="
-                      currentDetailItem.fallback_reason ||
-                      currentDetailItem.metadata?.fallback_reason
-                    "
-                  >
-                    原因:
-                    {{
-                      currentDetailItem.fallback_reason ||
-                      currentDetailItem.metadata?.fallback_reason
-                    }}
-                  </p>
-                </template>
-              </el-alert>
-            </div>
-          </el-card>
-
-          <!-- 图片预览 -->
-          <el-card
-            v-if="hasDetailImages(currentDetailItem)"
-            class="detail-section"
-            shadow="never"
-          >
-            <template #header>
-              <div class="section-header">
-                <el-icon><Picture /></el-icon>
-                <span>图片预览</span>
-                <el-tag size="small" type="info" class="image-count">
-                  {{ getImageCount(currentDetailItem) }} 张
-                </el-tag>
-              </div>
-            </template>
-            <div class="images-grid">
-              <!-- 特色图片 -->
-              <div
-                v-if="
-                  currentDetailItem.featured_image &&
-                  currentDetailItem.featured_image.url
-                "
-                class="image-item featured"
-              >
-                <el-image
-                  :src="currentDetailItem.featured_image.url"
-                  :preview-src-list="getAllImageUrls(currentDetailItem)"
-                  fit="cover"
-                  class="detail-image"
-                  lazy
-                >
-                  <template #error>
-                    <div class="image-error">
-                      <el-icon><PictureFilled /></el-icon>
-                      <span>加载失败</span>
-                    </div>
-                  </template>
-                </el-image>
-                <div class="image-label">特色图片</div>
-              </div>
-              <!-- 其他图片 -->
-              <div
-                v-for="(image, index) in currentDetailItem.images"
-                :key="index"
-                class="image-item"
-              >
-                <el-image
-                  :src="image.url"
-                  :preview-src-list="getAllImageUrls(currentDetailItem)"
-                  :initial-index="
-                    index + (currentDetailItem.featured_image ? 1 : 0)
-                  "
-                  fit="cover"
-                  class="detail-image"
-                  lazy
-                >
-                  <template #error>
-                    <div class="image-error">
-                      <el-icon><PictureFilled /></el-icon>
-                      <span>加载失败</span>
-                    </div>
-                  </template>
-                </el-image>
-                <div v-if="image.alt" class="image-label">{{ image.alt }}</div>
-              </div>
-            </div>
-          </el-card>
-
-          <!-- 完整内容 -->
-          <el-card
-            v-if="currentDetailItem.content || currentDetailItem.full_content"
-            class="detail-section"
-            shadow="never"
-          >
-            <template #header>
-              <div class="section-header">
-                <el-icon><Document /></el-icon>
-                <span>完整内容</span>
-                <el-button
-                  type="primary"
-                  text
-                  size="small"
-                  @click="
-                    copyContent(
-                      currentDetailItem.content ||
-                        currentDetailItem.full_content,
-                    )
-                  "
-                >
-                  <el-icon><CopyDocument /></el-icon>
-                  复制内容
-                </el-button>
-              </div>
-            </template>
-            <div
-              class="content-display"
-              v-html="getHighlightedContent(currentDetailItem)"
-            ></div>
-          </el-card>
-        </div>
-
-        <template #footer>
-          <div class="dialog-footer">
-            <el-button @click="detailDialogVisible = false"> 关闭 </el-button>
-            <el-button type="danger" @click="deleteFromDetail">
-              <el-icon><Delete /></el-icon>
-              删除此记录
-            </el-button>
-          </div>
-        </template>
-      </el-dialog>
+      <!-- 详情查看对话框 - 已提取为独立组件 -->
+      <CollectionHistoryDetail
+        :visible="detailDialogVisible"
+        :item="currentDetailItem"
+        @update:visible="detailDialogVisible = $event"
+        @delete="handleDeleteFromDetail"
+        @edit-tags="handleEditTagsFromDetail"
+      />
 
       <!-- 空状态 -->
       <div v-if="!loading && data.length === 0" class="empty-state">
@@ -1171,6 +803,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { dataCollection as dataCollectionApi } from "@/api/modules/dataCollection";
 // 导入关键词匹配标签组件 - Requirements: 5.1, 1.2, 1.3
 import KeywordMatchBadge from "./KeywordMatchBadge.vue";
+import CollectionHistoryDetail from "./CollectionHistoryDetail.vue";
 import {
   availablePlatforms as globalPlatforms,
   getPlatformLabel,
@@ -1395,12 +1028,6 @@ const saveTags = async () => {
 const detailDialogVisible = ref(false);
 const currentDetailItem = ref(null);
 
-// 详情对话框标题
-const detailDialogTitle = computed(() => {
-  if (!currentDetailItem.value) return "详情";
-  return `📖 ${currentDetailItem.value.title || "内容详情"}`;
-});
-
 // 本地筛选条件（使用computed实现双向绑定）
 const localFilters = computed({
   get: () => props.filters,
@@ -1504,19 +1131,6 @@ const getStatusLabel = (status) => {
     pending: "待处理",
   };
   return labelMap[status] || status;
-};
-
-/**
- * 获取采集策略标签
- */
-const getStrategyLabel = (strategy) => {
-  const labels = {
-    auto: "自动",
-    api_only: "API",
-    ai_only: "AI",
-    hybrid: "混合",
-  };
-  return labels[strategy] || strategy;
 };
 
 /**
@@ -1958,29 +1572,6 @@ const scrollToCurrentRow = () => {
 };
 
 /**
- * 检查是否有元数据
- */
-const hasMetadata = (item) => {
-  return (
-    item.strategy ||
-    item.ai_optimized ||
-    item.cost ||
-    (item.keywords && item.keywords.length > 0) ||
-    item.summary
-  );
-};
-
-/**
- * 检查是否有详情图片
- */
-const hasDetailImages = (item) => {
-  return (
-    (item.featured_image && item.featured_image.url) ||
-    (item.images && item.images.length > 0)
-  );
-};
-
-/**
  * 获取图片数量
  */
 const getImageCount = (item) => {
@@ -1991,93 +1582,28 @@ const getImageCount = (item) => {
 };
 
 /**
- * 获取所有图片URL
- */
-const getAllImageUrls = (item) => {
-  const urls = [];
-  if (item.featured_image && item.featured_image.url) {
-    urls.push(item.featured_image.url);
-  }
-  if (item.images && item.images.length > 0) {
-    urls.push(...item.images.map((img) => img.url));
-  }
-  return urls;
-};
-
-/**
- * 打开源链接
- */
-const openSourceUrl = (url) => {
-  window.open(url, "_blank");
-};
-
-/**
- * 复制内容
- */
-const copyContent = async (content) => {
-  try {
-    // 移除HTML标签
-    const text = content.replace(/<[^>]*>/g, "");
-    await navigator.clipboard.writeText(text);
-    ElMessage.success("内容已复制到剪贴板");
-  } catch (error) {
-    log.error("复制失败:", error);
-    ElMessage.error("复制失败，请手动复制");
-  }
-};
-
-/**
- * 导出单个项目
- */
-const exportSingleItem = (item) => {
-  const exportData = [
-    {
-      平台: getPlatformLabel(item.source),
-      标题: item.title,
-      内容: item.content || "",
-      作者: item.author || "",
-      链接: item.source_url || "",
-      关键词: item.keywords ? item.keywords.join(", ") : "",
-      采集时间: formatDate(item.created_at),
-      状态: getStatusLabel(item.status),
-    },
-  ];
-
-  const headers = Object.keys(exportData[0]);
-  const csvContent = [
-    headers.join(","),
-    headers
-      .map((header) => {
-        const value = exportData[0][header] || "";
-        return `"${String(value).replace(/"/g, '""')}"`;
-      })
-      .join(","),
-  ].join("\n");
-
-  const BOM = "\uFEFF";
-  const blob = new Blob([BOM + csvContent], {
-    type: "text/csv;charset=utf-8;",
-  });
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  link.setAttribute("href", url);
-  link.setAttribute("download", `${item.title}_${new Date().getTime()}.csv`);
-  link.style.visibility = "hidden";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-
-  ElMessage.success("导出成功");
-};
-
-/**
  * 从详情页删除
  */
 const deleteFromDetail = () => {
   if (currentDetailItem.value) {
     detailDialogVisible.value = false;
     handleDelete(currentDetailItem.value);
+  }
+};
+
+/**
+ * 从详情组件删除事件处理
+ */
+const handleDeleteFromDetail = (item) => {
+  deleteFromDetail();
+};
+
+/**
+ * 从详情组件编辑标签事件处理
+ */
+const handleEditTagsFromDetail = (item) => {
+  if (item) {
+    openEditTagsDialog(item);
   }
 };
 
@@ -2331,33 +1857,6 @@ const loadExample = (type) => {
 // ==================== 关键词匹配相关方法 - Requirements: 3.2, 3.3 ====================
 
 /**
- * 检查是否有关键词匹配信息
- * @param {Object} item - 数据项
- * @returns {boolean} 是否有关键词匹配信息
- */
-const hasKeywordMatchInfo = (item) => {
-  if (!item) return false;
-
-  // 检查是否有匹配的关键词
-  const hasMatchedKeywords =
-    item.matched_keywords && item.matched_keywords.length > 0;
-
-  // 检查是否有搜索关键词
-  const hasSearchKeywords = item.keywords && item.keywords.length > 0;
-
-  // 检查是否有相关性评分
-  const hasRelevanceScore =
-    item.relevance_score !== undefined && item.relevance_score !== null;
-
-  // 检查是否为降级数据
-  const isFallback = isFallbackMethod(item);
-
-  return (
-    hasMatchedKeywords || hasSearchKeywords || hasRelevanceScore || isFallback
-  );
-};
-
-/**
  * 获取匹配的关键词
  * @param {Object} item - 数据项
  * @returns {Array<string>} 匹配的关键词列表
@@ -2382,90 +1881,6 @@ const getMatchedKeywords = (item) => {
   }
 
   return [];
-};
-
-/**
- * 获取未匹配的关键词
- * @param {Object} item - 数据项
- * @returns {Array<string>} 未匹配的关键词列表
- */
-const getUnmatchedKeywords = (item) => {
-  if (!item || !item.keywords || item.keywords.length === 0) return [];
-
-  const matchedKeywords = getMatchedKeywords(item);
-  const matchedSet = new Set(matchedKeywords.map((k) => k.toLowerCase()));
-
-  return item.keywords.filter(
-    (keyword) => !matchedSet.has(keyword.toLowerCase()),
-  );
-};
-
-/**
- * 获取相关性评分标签类型
- * @param {number} score - 相关性评分 (0-1)
- * @returns {string} Element Plus tag type
- */
-const getRelevanceTagType = (score) => {
-  if (score >= 0.8) return "success";
-  if (score >= 0.5) return "warning";
-  return "info";
-};
-
-/**
- * 格式化相关性评分
- * @param {number} score - 相关性评分 (0-1)
- * @returns {string} 格式化后的评分文本
- */
-const formatRelevanceScore = (score) => {
-  if (score === undefined || score === null) return "-";
-  return `${Math.round(score * 100)}%`;
-};
-
-/**
- * 高亮内容中的关键词
- * @param {string} content - 原始内容
- * @param {Array<string>} keywords - 要高亮的关键词
- * @returns {string} 高亮后的HTML内容
- */
-const highlightKeywords = (content, keywords) => {
-  if (!content || !keywords || keywords.length === 0) return content;
-
-  let highlightedContent = content;
-
-  // 对每个关键词进行高亮处理
-  keywords.forEach((keyword) => {
-    if (!keyword) return;
-
-    // 转义正则表达式特殊字符
-    const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-    // 创建不区分大小写的正则表达式
-    const regex = new RegExp(`(${escapedKeyword})`, "gi");
-
-    // 替换为高亮的HTML
-    highlightedContent = highlightedContent.replace(
-      regex,
-      '<span class="keyword-highlight">$1</span>',
-    );
-  });
-
-  return highlightedContent;
-};
-
-/**
- * 获取高亮后的内容
- * @param {Object} item - 数据项
- * @returns {string} 高亮后的HTML内容
- */
-const getHighlightedContent = (item) => {
-  if (!item) return "";
-
-  const content = item.content || item.full_content || "";
-  const keywords = getMatchedKeywords(item);
-
-  if (keywords.length === 0) return content;
-
-  return highlightKeywords(content, keywords);
 };
 
 // ==================== 交互动效优化 ====================

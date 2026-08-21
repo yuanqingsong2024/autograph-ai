@@ -124,69 +124,13 @@
             tag="div"
             class="platform-list"
           >
-            <div
+            <ProgressPlatformItem
               v-for="platform in platformProgress"
               :key="platform.name"
-              class="platform-item"
-              :class="{
-                active: platform.status === 'active',
-                completed: platform.status === 'success',
-                failed: platform.status === 'exception',
-              }"
-              :style="getPlatformItemStyle(platform)"
-            >
-              <div class="platform-info">
-                <div
-                  class="platform-icon"
-                  :style="{ background: platform.color }"
-                >
-                  <span>{{ platform.icon }}</span>
-                </div>
-                <div class="platform-details">
-                  <span class="platform-name">{{ platform.label }}</span>
-                  <span
-                    class="platform-status"
-                    :style="{
-                      color:
-                        platform.status === 'active'
-                          ? platform.color
-                          : undefined,
-                    }"
-                  >
-                    <template v-if="platform.status === 'active'">
-                      <el-icon class="is-loading"><Loading /></el-icon>
-                      采集中 ({{ platform.collected || 0 }}/{{
-                        Math.ceil(progress.total / platformProgress.length)
-                      }})
-                    </template>
-                    <template v-else-if="platform.status === 'success'">
-                      <el-icon><SuccessFilled /></el-icon>
-                      已完成 ({{ platform.collected }})
-                    </template>
-                    <template v-else-if="platform.status === 'exception'">
-                      <el-icon><CircleCloseFilled /></el-icon>
-                      失败
-                    </template>
-                    <template v-else>
-                      <el-icon><Clock /></el-icon>
-                      等待中
-                    </template>
-                  </span>
-                </div>
-              </div>
-              <div
-                class="platform-progress-bar"
-                :style="getPlatformProgressStyle(platform)"
-              >
-                <el-progress
-                  :percentage="platform.percentage"
-                  :status="getProgressStatus(platform.status)"
-                  :show-text="false"
-                  :stroke-width="8"
-                  :color="platform.color"
-                />
-              </div>
-            </div>
+              :platform="platform"
+              :total="progress.total"
+              :platform-count="platformProgress.length"
+            />
           </transition-group>
         </div>
 
@@ -671,6 +615,7 @@
  */
 
 import { ref, computed, watch } from "vue";
+import ProgressPlatformItem from "./ProgressPlatformItem.vue";
 import {
   Loading,
   SuccessFilled,
@@ -1279,43 +1224,6 @@ const getPlatformLabel = (platform) => {
   return labelMap[platform] || platform || "未知平台";
 };
 
-/**
- * 需求 6.2: 获取平台项目的动态样式
- * 使用平台特定颜色作为边框和背景色
- * @param {Object} platform - 平台进度对象
- * @returns {Object} CSS样式对象
- */
-const getPlatformItemStyle = (platform) => {
-  if (!platform.color) return {};
-
-  const baseStyle = {};
-
-  if (platform.status === "active") {
-    // 活动状态：使用平台颜色作为边框和淡色背景
-    baseStyle.borderColor = platform.color;
-    baseStyle.backgroundColor = `${platform.color}10`; // 10% 透明度
-    baseStyle.boxShadow = `0 2px 12px ${platform.color}30`; // 30% 透明度阴影
-  } else if (platform.status === "success") {
-    // 成功状态：保持绿色但添加平台颜色点缀
-    baseStyle.borderLeftColor = platform.color;
-    baseStyle.borderLeftWidth = "4px";
-  }
-
-  return baseStyle;
-};
-
-/**
- * 需求 6.2: 获取平台进度条的动态样式
- * @param {Object} platform - 平台进度对象
- * @returns {Object} CSS样式对象
- */
-const getPlatformProgressStyle = (platform) => {
-  if (!platform.color) return {};
-
-  return {
-    "--platform-progress-color": platform.color,
-  };
-};
 </script>
 
 <style scoped>

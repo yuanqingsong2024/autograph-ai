@@ -138,6 +138,10 @@
   --color-border-light: #e4e7ed;          /* Light border */
   --color-border-lighter: #ebeef5;        /* Lighter border */
   --color-border-extra-light: #f2f6fc;    /* Extra light border */
+
+  /* Compatibility aliases consumed by the semantic theme contract */
+  --color-border-default: var(--color-border-base);
+  --color-border-subtle: var(--color-border-lighter);
   
   /* ==================== Background Colors ==================== */
   /* Background color hierarchy for light theme */

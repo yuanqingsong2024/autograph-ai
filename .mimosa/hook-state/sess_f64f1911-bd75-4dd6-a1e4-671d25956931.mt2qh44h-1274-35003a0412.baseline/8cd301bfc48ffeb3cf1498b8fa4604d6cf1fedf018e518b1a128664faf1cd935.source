@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "autograph-seo": {
+      "url": "http://localhost:8000/mcp/sse",
+      "headers": {
+        "Authorization": "Bearer <your-jwt-token>"
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 /* Design System Entry Point */
 
 @import "./colors.css";
+@import "../theme-contract.css";
 @import "./typography.css";
 @import "./shadows.css";
 @import "./glass.css";

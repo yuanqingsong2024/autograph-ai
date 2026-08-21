@@ -59,7 +59,7 @@ body {
   font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f5f7fa;
+  background-color: var(--el-bg-color-page, #f5f7fa);
 }
 
 #app {
@@ -73,18 +73,18 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: var(--el-border-color-extra-light, #f1f1f1);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
+  background: var(--el-border-color-lighter, #c1c1c1);
   border-radius: 4px;
   transition: background 0.3s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
+  background: var(--el-border-color-light, #a8a8a8);
 }
 
 /* 通用工具类 */
@@ -189,91 +189,91 @@ body {
   flex: none !important;
 }
 
-/* 文本颜色 */
+/* 文本颜色 - 使用CSS变量实现主题感知 */
 .text-primary {
-  color: #409eff !important;
+  color: var(--el-color-primary, #409eff) !important;
 }
 
 .text-success {
-  color: #67c23a !important;
+  color: var(--el-color-success, #67c23a) !important;
 }
 
 .text-warning {
-  color: #e6a23c !important;
+  color: var(--el-color-warning, #e6a23c) !important;
 }
 
 .text-danger {
-  color: #f56c6c !important;
+  color: var(--el-color-danger, #f56c6c) !important;
 }
 
 .text-info {
-  color: #909399 !important;
+  color: var(--el-color-info, #909399) !important;
 }
 
 .text-muted {
-  color: #c0c4cc !important;
+  color: var(--el-text-color-placeholder, #c0c4cc) !important;
 }
 
 .text-dark {
-  color: #303133 !important;
+  color: var(--el-text-color-primary, #303133) !important;
 }
 
 .text-light {
-  color: #606266 !important;
+  color: var(--el-text-color-regular, #606266) !important;
 }
 
-/* 背景颜色 */
+/* 背景颜色 - 使用CSS变量实现主题感知 */
 .bg-primary {
-  background-color: #409eff !important;
+  background-color: var(--el-color-primary, #409eff) !important;
 }
 
 .bg-success {
-  background-color: #67c23a !important;
+  background-color: var(--el-color-success, #67c23a) !important;
 }
 
 .bg-warning {
-  background-color: #e6a23c !important;
+  background-color: var(--el-color-warning, #e6a23c) !important;
 }
 
 .bg-danger {
-  background-color: #f56c6c !important;
+  background-color: var(--el-color-danger, #f56c6c) !important;
 }
 
 .bg-info {
-  background-color: #909399 !important;
+  background-color: var(--el-color-info, #909399) !important;
 }
 
 .bg-light {
-  background-color: #f5f7fa !important;
+  background-color: var(--el-bg-color-page, #f5f7fa) !important;
 }
 
 .bg-dark {
-  background-color: #303133 !important;
+  background-color: var(--el-text-color-primary, #303133) !important;
 }
 
 .bg-white {
-  background-color: #ffffff !important;
+  background-color: var(--el-color-white, #ffffff) !important;
 }
 
-/* 边框 */
+/* 边框 - 使用CSS变量实现主题感知 */
 .border {
-  border: 1px solid #dcdfe6 !important;
+  border: 1px solid var(--el-border-color-base, #dcdfe6) !important;
 }
 
 .border-top {
-  border-top: 1px solid #dcdfe6 !important;
+  border-top: 1px solid var(--el-border-color-base, #dcdfe6) !important;
 }
 
 .border-right {
-  border-right: 1px solid #dcdfe6 !important;
+  border-right: 1px solid var(--el-border-color-base, #dcdfe6) !important;
 }
 
 .border-bottom {
-  border-bottom: 1px solid #dcdfe6 !important;
+  border-bottom: 1px solid var(--el-border-color-base, #dcdfe6) !important;
 }
 
 .border-left {
-  border-left: 1px solid #dcdfe6 !important;
+  border-left: 1px solid var(--el-border-color-base, #dcdfe6) !important;
 }
 
 .border-0 {
@@ -281,19 +281,19 @@ body {
 }
 
 .border-primary {
-  border-color: #409eff !important;
+  border-color: var(--el-color-primary, #409eff) !important;
 }
 
 .border-success {
-  border-color: #67c23a !important;
+  border-color: var(--el-color-success, #67c23a) !important;
 }
 
 .border-warning {
-  border-color: #e6a23c !important;
+  border-color: var(--el-color-warning, #e6a23c) !important;
 }
 
 .border-danger {
-  border-color: #f56c6c !important;
+  border-color: var(--el-color-danger, #f56c6c) !important;
 }
 
 /* 圆角 */
@@ -811,7 +811,7 @@ body {
 /* Element Plus 组件样式覆盖 */
 .el-card {
   border-radius: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--el-box-shadow-light, 0 2px 12px rgba(0, 0, 0, 0.1));
 }
 
 .el-button {
@@ -895,22 +895,23 @@ body {
 /* 深色主题支持 - 仅在应用主题为深色时生效 */
 /* 注意：不再使用 prefers-color-scheme，因为应用有自己的主题切换机制 */
 /* 深色主题变量由 html.dark 或 [data-theme="dark"] 控制 */
+/* 使用 tokens/colors.css 定义的设计变量，保证与主题系统单一来源 */
 html.dark,
 .dark,
 [data-theme="dark"] {
-  --el-bg-color: #1a1a1a;
-  --el-text-color-primary: #e5eaf3;
-  --el-text-color-regular: #cfd3dc;
-  --el-border-color: #4c4d4f;
+  --el-bg-color: var(--color-bg-base);
+  --el-text-color-primary: var(--color-text-primary);
+  --el-text-color-regular: var(--color-text-regular);
+  --el-border-color: var(--color-border-base);
 }
 
 /* 浅色主题变量 - 确保在浅色主题下正确显示 */
 html:not(.dark),
 :root:not([data-theme="dark"]) {
-  --el-bg-color: #ffffff;
-  --el-text-color-primary: #303133;
-  --el-text-color-regular: #606266;
-  --el-border-color: #dcdfe6;
+  --el-bg-color: var(--color-bg-base);
+  --el-text-color-primary: var(--color-text-primary);
+  --el-text-color-regular: var(--color-text-regular);
+  --el-border-color: var(--color-border-base);
 }
 
 /* 高对比度支持 */
@@ -1004,26 +1005,26 @@ html:not(.dark),
 
 /* 错误状态 */
 .error {
-  border-color: #f56c6c !important;
-  background-color: #fef0f0 !important;
+  border-color: var(--el-color-danger, #f56c6c) !important;
+  background-color: var(--el-color-danger-light-9, #fef0f0) !important;
 }
 
 /* 成功状态 */
 .success {
-  border-color: #67c23a !important;
-  background-color: #f0f9ff !important;
+  border-color: var(--el-color-success, #67c23a) !important;
+  background-color: var(--el-color-success-light-9, #f0f9ff) !important;
 }
 
 /* 警告状态 */
 .warning {
-  border-color: #e6a23c !important;
-  background-color: #fdf6ec !important;
+  border-color: var(--el-color-warning, #e6a23c) !important;
+  background-color: var(--el-color-warning-light-9, #fdf6ec) !important;
 }
 
 /* 信息状态 */
 .info {
-  border-color: #909399 !important;
-  background-color: #f4f4f5 !important;
+  border-color: var(--el-color-info, #909399) !important;
+  background-color: var(--el-color-info-light-9, #f4f4f5) !important;
 }
 
 /* 增强自适应布局样式 */
@@ -1176,7 +1177,7 @@ html:not(.dark),
 
 .action-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--el-box-shadow-light, 0 2px 8px rgba(0, 0, 0, 0.15));
 }
 
 .action-btn .el-icon {
@@ -1259,7 +1260,7 @@ html:not(.dark),
 .el-dialog {
   border-radius: 24px;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--el-box-shadow, 0 20px 60px rgba(0, 0, 0, 0.15));
 }
 
 /* 对话框头部渐变 */
@@ -1326,7 +1327,7 @@ html:not(.dark),
 
 /* 对话框底部 */
 .el-dialog__footer {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--el-border-color-light, #e5e7eb);
   border-radius: 0 0 24px 24px;
   padding: 16px 24px;
 }

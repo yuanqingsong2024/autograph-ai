@@ -162,75 +162,15 @@
       </div>
     </transition>
 
-    <!-- 最近发布记录 - 需求 4.3: 显示最近5条发布记录 -->
-    <div
-      v-if="historyItems.length > 0 || historyLoading"
-      class="publishing-history-section"
-    >
-      <div class="section-header">
-        <span class="section-title">
-          <el-icon><Clock /></el-icon>
-          最近发布
-          <el-tag
-            v-if="historyCount > maxHistoryDisplay"
-            type="info"
-            size="small"
-            class="total-tag"
-          >
-            共 {{ historyCount }} 条
-          </el-tag>
-        </span>
-        <!-- 查看全部链接 - 需求 4.4 -->
-        <el-button
-          text
-          type="primary"
-          size="small"
-          @click="handleViewAllHistory"
-        >
-          查看全部
-          <el-icon><ArrowRight /></el-icon>
-        </el-button>
-      </div>
-      <div class="history-list-compact">
-        <!-- 骨架屏：加载中且暂无数据 -->
-        <template v-if="historyLoading && historyItems.length === 0">
-          <SkeletonCard
-            v-for="i in 5"
-            :key="`history-skeleton-${i}`"
-            :lines="2"
-            :show-header="false"
-          />
-        </template>
-        <template v-else>
-          <div
-            v-for="record in displayedHistoryItems"
-            :key="record.id"
-            class="history-item-compact"
-          >
-            <div class="history-item-main">
-              <el-tooltip
-                :content="record.title"
-                placement="top"
-                :show-after="500"
-              >
-                <span class="history-content">{{ record.title }}</span>
-              </el-tooltip>
-            </div>
-            <div class="history-platforms">
-              <el-tag
-                v-for="platform in record.platforms"
-                :key="platform.name"
-                size="small"
-                :type="platform.success ? 'success' : 'danger'"
-              >
-                {{ getPlatformName(platform.name) }}
-              </el-tag>
-            </div>
-            <span class="history-time">{{ record.time }}</span>
-          </div>
-        </template>
-      </div>
-    </div>
+    <!-- 最近发布记录 - 已提取为独立展示组件 -->
+    <PublishingHistoryList
+      :items="displayedHistoryItems"
+      :total="historyCount"
+      :max-display="maxHistoryDisplay"
+      :loading="historyLoading"
+      :platform-name="getPlatformName"
+      @view-all="handleViewAllHistory"
+    />
 
     <!-- 可折叠历史记录 - 需求 8.5, 2.3 (保留折叠版本作为备选) -->
     <el-collapse
@@ -338,7 +278,7 @@ import { ElMessage } from "element-plus";
 import api from "@/api";
 import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
-import SkeletonCard from "@/components/SkeletonCard.vue";
+import PublishingHistoryList from "./PublishingHistoryList.vue";
 
 const emit = defineEmits(["publish-complete"]);
 const router = useRouter();

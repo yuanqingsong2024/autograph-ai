@@ -100,13 +100,13 @@ html.dark .collection-config .unified-card-header.gradient-primary,
 body.dark .collection-config .header-title,
 html.dark .collection-config .header-title,
 [data-theme="dark"] .collection-config .header-title {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-config .header-title .el-icon,
 html.dark .collection-config .header-title .el-icon,
 [data-theme="dark"] .collection-config .header-title .el-icon {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 
@@ -124,8 +124,8 @@ html.dark .unified-card-header .el-button--primary,
 body.dark .collection-config .unified-card-header .header-actions .el-button--primary,
 html.dark .collection-config .unified-card-header .header-actions .el-button--primary,
 [data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--primary {
-  background: #ffffff !important;
-  border: 1px solid #ffffff !important;
+  background: var(--color-white) !important;
+  border: 1px solid var(--color-white) !important;
   color: #6d28d9 !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
@@ -183,7 +183,7 @@ html.dark .collection-config .unified-card-header .header-actions .el-button--pr
 body.dark .unified-card-header .el-button--primary.is-loading,
 html.dark .unified-card-header .el-button--primary.is-loading,
 [data-theme="dark"] .unified-card-header .el-button--primary.is-loading {
-  background: #ffffff !important;
+  background: var(--color-white) !important;
   color: rgba(109, 40, 217, 0.7) !important;
 }
 
@@ -214,8 +214,8 @@ html.dark .unified-card-header .el-button--danger,
 body.dark .collection-config .unified-card-header .header-actions .el-button--danger,
 html.dark .collection-config .unified-card-header .header-actions .el-button--danger,
 [data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--danger {
-  background: #ffffff !important;
-  border: 1px solid #ffffff !important;
+  background: var(--color-white) !important;
+  border: 1px solid var(--color-white) !important;
   color: #dc2626 !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
@@ -280,8 +280,8 @@ html.dark .collection-config .unified-card-header .header-actions .el-button--da
 body.dark .collection-history .unified-card-header .header-actions .el-button,
 html.dark .collection-history .unified-card-header .header-actions .el-button,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button {
-  background: #ffffff !important;
-  border: 1px solid #ffffff !important;
+  background: var(--color-white) !important;
+  border: 1px solid var(--color-white) !important;
   color: #0891b2 !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
@@ -327,27 +327,27 @@ html.dark .collection-history .unified-card-header .header-actions .el-button.is
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text {
   background: transparent !important;
   border: none !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
   box-shadow: none !important;
 }
 
 body.dark .collection-history .unified-card-header .header-actions .el-button.is-text span,
 html.dark .collection-history .unified-card-header .header-actions .el-button.is-text span,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text span {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-history .unified-card-header .header-actions .el-button.is-text .el-icon,
 html.dark .collection-history .unified-card-header .header-actions .el-button.is-text .el-icon,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text .el-icon {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover,
 html.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text:hover {
   background: rgba(255, 255, 255, 0.1) !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
   transform: none;
   box-shadow: none !important;
 }
@@ -355,20 +355,20 @@ html.dark .collection-history .unified-card-header .header-actions .el-button.is
 body.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover span,
 html.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover span,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text:hover span {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover .el-icon,
 html.dark .collection-history .unified-card-header .header-actions .el-button.is-text:hover .el-icon,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-text:hover .el-icon {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 /* 采集历史卡片 - 加载状态 */
 body.dark .collection-history .unified-card-header .header-actions .el-button.is-loading,
 html.dark .collection-history .unified-card-header .header-actions .el-button.is-loading,
 [data-theme="dark"] .collection-history .unified-card-header .header-actions .el-button.is-loading {
-  background: #ffffff !important;
+  background: var(--color-white) !important;
   color: rgba(8, 145, 178, 0.7) !important;
 }
 
@@ -554,7 +554,7 @@ html.dark .toolbar-button--active,
 body.dark .toolbar-button--active .toolbar-button__icon,
 html.dark .toolbar-button--active .toolbar-button__icon,
 [data-theme="dark"] .toolbar-button--active .toolbar-button__icon {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 /* ==================== 弹出面板 ==================== */
@@ -800,8 +800,8 @@ html.dark .data-collection .sidebar,
 body.dark .collection-config .unified-card-header .header-actions .el-button--default,
 html.dark .collection-config .unified-card-header .header-actions .el-button--default,
 [data-theme="dark"] .collection-config .unified-card-header .header-actions .el-button--default {
-  background: #ffffff !important;
-  border-color: #ffffff !important;
+  background: var(--color-white) !important;
+  border-color: var(--color-white) !important;
   color: #6d28d9 !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
@@ -951,7 +951,7 @@ body.dark .data-collection .el-pagination .el-pager li.is-active,
 html.dark .data-collection .el-pagination .el-pager li.is-active,
 [data-theme="dark"] .data-collection .el-pagination .el-pager li.is-active {
   background: #3b82f6 !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 /* ==================== 空状态深色主题 ==================== */
@@ -1301,7 +1301,7 @@ html.dark .url-collector .url-actions-bar .el-button--primary,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--primary {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
   border: none !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3) !important;
   transition: all 0.3s ease !important;
 }
@@ -1309,13 +1309,13 @@ html.dark .url-collector .url-actions-bar .el-button--primary,
 body.dark .url-collector .url-actions-bar .el-button--primary span,
 html.dark .url-collector .url-actions-bar .el-button--primary span,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--primary span {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .url-collector .url-actions-bar .el-button--primary .el-icon,
 html.dark .url-collector .url-actions-bar .el-button--primary .el-icon,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--primary .el-icon {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .url-collector .url-actions-bar .el-button--primary:hover,
@@ -1586,7 +1586,7 @@ body.dark .collection-config .el-tag.el-tag--info .el-tag__close:hover,
 html.dark .collection-config .el-tag.el-tag--info .el-tag__close:hover,
 [data-theme="dark"] .collection-config .el-tag.el-tag--info .el-tag__close:hover {
   background: rgba(99, 102, 241, 0.3) !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 
@@ -1770,7 +1770,7 @@ html.dark .collection-config .config-section.url-collection .url-collector .url-
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
   border: none !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
   font-weight: 600 !important;
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35) !important;
   transition: all 0.3s ease !important;
@@ -1779,13 +1779,13 @@ html.dark .collection-config .config-section.url-collection .url-collector .url-
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary span,
 html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary span,
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary span {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary .el-icon,
 html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary .el-icon,
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary .el-icon {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .el-button--primary:hover,
@@ -2031,7 +2031,7 @@ html.dark .collection-config .advanced-options .el-collapse-item__header,
 body.dark .collection-config .advanced-options .el-collapse-item__header:hover,
 html.dark .collection-config .advanced-options .el-collapse-item__header:hover,
 [data-theme="dark"] .collection-config .advanced-options .el-collapse-item__header:hover {
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 body.dark .collection-config .advanced-options .el-collapse-item__wrap,
@@ -2329,7 +2329,7 @@ body.dark .collection-config .el-tag .el-tag__close:hover,
 html.dark .collection-config .el-tag .el-tag__close:hover,
 [data-theme="dark"] .collection-config .el-tag .el-tag__close:hover {
   background: rgba(99, 102, 241, 0.3) !important;
-  color: #ffffff !important;
+  color: var(--color-white) !important;
 }
 
 /* ========== 数字输入框优化 ========== */

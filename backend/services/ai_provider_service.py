@@ -13,84 +13,12 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete, text
 
-from backend.core.database import Base
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Float, ForeignKey
-from sqlalchemy.orm import relationship
+from backend.models.db_models import AIProvider, AIProviderModel
 
 from backend.services.config_manager import ConfigManager
 from backend.services.ai_adapters.adapter_factory import AdapterFactory
 
 logger = logging.getLogger(__name__)
-
-
-# =============================================================================
-# ORM 模型
-# =============================================================================
-
-class AIProvider(Base):
-    """AI 供应商表"""
-    __tablename__ = "ai_providers"
-
-    id           = Column(Integer, primary_key=True, autoincrement=True)
-    provider_key = Column(String(50), unique=True, nullable=False, index=True)
-    display_name = Column(String(100), nullable=False)
-
-    # API 配置（供应商级别统一存储，加密）
-    api_key      = Column(Text, nullable=False, default="")
-    secret_key   = Column(Text, nullable=True)
-    base_url     = Column(String(500), nullable=True)
-
-    # 元数据
-    icon_url     = Column(String(500), nullable=True)
-    website      = Column(String(500), nullable=True)
-    docs_url     = Column(String(500), nullable=True)
-
-    # 状态
-    is_enabled   = Column(Boolean, nullable=False, default=True)
-    is_builtin   = Column(Boolean, nullable=False, default=True)
-    sort_order   = Column(Integer, nullable=False, default=0)
-
-    created_at   = Column(DateTime, default=datetime.utcnow)
-    updated_at   = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    models       = relationship(
-        "AIProviderModel",
-        back_populates="provider",
-        cascade="all, delete-orphan",
-        order_by="AIProviderModel.sort_order"
-    )
-
-
-class AIProviderModel(Base):
-    """AI 供应商模型表"""
-    __tablename__ = "ai_provider_models"
-
-    id                  = Column(Integer, primary_key=True, autoincrement=True)
-    provider_id         = Column(Integer, ForeignKey("ai_providers.id", ondelete="CASCADE"), nullable=False, index=True)
-
-    # 模型标识
-    model_id            = Column(String(100), nullable=False)
-    display_name        = Column(String(200), nullable=False)
-    group_name          = Column(String(50), nullable=True)
-
-    # 能力与参数
-    capabilities        = Column(Text, default='["chat"]')
-    context_length      = Column(Integer, default=4096)
-    max_output          = Column(Integer, default=2048)
-    input_price         = Column(Float, default=0.0)   # USD/1M tokens
-    output_price        = Column(Float, default=0.0)
-    default_temperature = Column(Float, default=0.7)
-
-    # 状态
-    is_enabled          = Column(Boolean, nullable=False, default=True)
-    is_default          = Column(Boolean, nullable=False, default=False)
-    is_builtin          = Column(Boolean, nullable=False, default=True)
-    sort_order          = Column(Integer, nullable=False, default=0)
-
-    created_at          = Column(DateTime, default=datetime.utcnow)
-    updated_at          = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    provider            = relationship("AIProvider", back_populates="models")
 
 
 # =============================================================================

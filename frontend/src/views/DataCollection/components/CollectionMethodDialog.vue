@@ -10,144 +10,23 @@
     <div class="dialog-content">
       <!-- 采集方式选项 -->
       <div class="method-options">
-        <div
+        <CollectionMethodOptionCard
           v-for="method in collectionMethods"
           :key="method.type"
-          class="method-card"
-          :class="{
-            'is-selected': selectedMethod === method.type,
-            'is-disabled': !isMethodAvailable(method.type),
-          }"
-          @click="selectMethod(method.type)"
-          @mouseenter="hoveredMethod = method.type"
-          @mouseleave="hoveredMethod = null"
-        >
-          <!-- 方式图标和标题 -->
-          <div class="method-header">
-            <div
-              class="method-icon"
-              :style="{
-                backgroundColor: method.color + '20',
-                color: method.color,
-              }"
-            >
-              <el-icon :size="20">
-                <component :is="method.icon" />
-              </el-icon>
-            </div>
-            <div class="method-info">
-              <h4 class="method-title">{{ method.title }}</h4>
-              <span class="method-subtitle">{{ method.subtitle }}</span>
-            </div>
-            <!-- 状态标签 -->
-            <div class="method-status">
-              <el-tag
-                v-if="!isMethodAvailable(method.type)"
-                type="info"
-                size="small"
-              >
-                未配置
-              </el-tag>
-              <el-tag v-else-if="method.isFree" type="success" size="small">
-                免费
-              </el-tag>
-              <el-tag
-                v-else-if="method.isRecommended"
-                type="primary"
-                size="small"
-              >
-                推荐
-              </el-tag>
-            </div>
-          </div>
-
-          <!-- 简要说明 -->
-          <p class="method-description">{{ method.description }}</p>
-
-          <!-- 服务统计信息 - 需求: 8.1, 8.2 -->
-          <div v-if="getServiceStats(method.type)" class="service-stats">
-            <div class="stats-row">
-              <span class="stats-label">调用次数</span>
-              <span class="stats-value">{{
-                formatNumber(getServiceStats(method.type).totalCalls)
-              }}</span>
-            </div>
-            <div v-if="!method.isFree" class="stats-row">
-              <span class="stats-label">累计成本</span>
-              <span class="stats-value">{{
-                formatCost(getServiceStats(method.type).totalCost)
-              }}</span>
-            </div>
-            <!-- 配额信息 - 需求: 8.2 -->
-            <div
-              v-if="getServiceStats(method.type).hasQuota"
-              class="stats-row quota-row"
-            >
-              <span class="stats-label">配额使用</span>
-              <div class="quota-info">
-                <el-progress
-                  :percentage="getQuotaPercentage(method.type)"
-                  :stroke-width="6"
-                  :color="
-                    getQuotaPercentage(method.type) >= 80
-                      ? '#f56c6c'
-                      : getQuotaPercentage(method.type) >= 60
-                        ? '#e6a23c'
-                        : '#67c23a'
-                  "
-                  :show-text="false"
-                  class="quota-progress"
-                />
-                <span class="quota-text">
-                  {{ formatNumber(getServiceStats(method.type).quotaUsed) }} /
-                  {{ formatNumber(getServiceStats(method.type).quotaLimit) }}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 配额警告 - 需求: 8.3 -->
-          <div v-if="isQuotaLow(method.type)" class="quota-warning">
-            <el-icon><WarningFilled /></el-icon>
-            <span
-              >配额即将用尽，剩余
-              {{ getServiceStats(method.type).quotaRemaining }} 次</span
-            >
-          </div>
-
-          <!-- 配额用尽提示 - 需求: 8.4 -->
-          <div v-if="isQuotaExhausted(method.type)" class="quota-exhausted">
-            <el-icon><CircleCloseFilled /></el-icon>
-            <span>配额已用尽，请充值或等待配额重置</span>
-          </div>
-
-          <!-- 选中指示器 -->
-          <div v-if="selectedMethod === method.type" class="selected-indicator">
-            <el-icon><Check /></el-icon>
-          </div>
-
-          <!-- 配置按钮 - 底部显示，不遮挡内容 -->
-          <div v-if="!isMethodAvailable(method.type)" class="disabled-overlay">
-            <el-button
-              v-if="isQuotaExhausted(method.type)"
-              type="warning"
-              size="small"
-              @click.stop="handleQuotaExhausted(method.type)"
-            >
-              <el-icon style="margin-right: 4px"><WarningFilled /></el-icon>
-              充值配额
-            </el-button>
-            <el-button
-              v-else
-              type="primary"
-              size="small"
-              @click.stop="goToConfig(method.type)"
-            >
-              <el-icon style="margin-right: 4px"><Setting /></el-icon>
-              前往配置
-            </el-button>
-          </div>
-        </div>
+          :method="method"
+          :selected="selectedMethod === method.type"
+          :available="isMethodAvailable(method.type)"
+          :service-stats="getServiceStats(method.type)"
+          :quota-percentage="getQuotaPercentage(method.type)"
+          :quota-low="isQuotaLow(method.type)"
+          :quota-exhausted="isQuotaExhausted(method.type)"
+          :format-number="formatNumber"
+          :format-cost="formatCost"
+          @select="selectMethod"
+          @hover="hoveredMethod = $event"
+          @quota-exhausted="handleQuotaExhausted"
+          @configure="goToConfig"
+        />
       </div>
 
       <!-- 方式详情展示（悬停时显示） -->
@@ -349,8 +228,8 @@ const log = createLogger("CollectionMethodDialog");
 import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
+import CollectionMethodOptionCard from "./CollectionMethodOptionCard.vue";
 import {
-  Check,
   InfoFilled,
   QuestionFilled,
   Connection,
@@ -358,9 +237,7 @@ import {
   MagicStick,
   RefreshRight,
   WarningFilled,
-  CircleCloseFilled,
   Search,
-  Setting,
 } from "@element-plus/icons-vue";
 
 /**
@@ -1060,177 +937,6 @@ defineExpose({
   gap: 10px;
 }
 
-.method-card {
-  position: relative;
-  padding: 10px;
-  border: 2px solid var(--el-border-color);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: var(--el-bg-color);
-  display: flex;
-  flex-direction: column;
-  min-height: auto;
-}
-
-.method-card:hover:not(.is-disabled) {
-  border-color: var(--el-color-primary-light-3);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  transform: translateY(-4px);
-}
-
-.method-card.is-selected {
-  border-color: var(--el-color-primary);
-  background: linear-gradient(
-    135deg,
-    var(--el-color-primary-light-9) 0%,
-    var(--el-bg-color) 100%
-  );
-  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.15);
-}
-
-.method-card.is-disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.method-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-
-.method-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-}
-
-.method-icon .el-icon {
-  font-size: 16px !important;
-}
-
-.method-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.method-title {
-  margin: 0 0 1px 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.method-subtitle {
-  font-size: 10px;
-  color: var(--el-text-color-secondary);
-}
-
-.method-status {
-  flex-shrink: 0;
-}
-
-.method-status :deep(.el-tag) {
-  border-radius: 4px;
-  padding: 0 6px;
-  height: 18px;
-  line-height: 16px;
-  font-size: 10px;
-}
-
-.method-description {
-  margin: 0;
-  font-size: 10px;
-  color: var(--el-text-color-secondary);
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* 选中指示器 */
-.selected-indicator {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--el-color-primary);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.4);
-  animation: scaleIn 0.2s ease-out;
-}
-
-@keyframes scaleIn {
-  from {
-    transform: scale(0);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* 配置按钮区域 - 不再使用遮罩，改为底部按钮 */
-.disabled-overlay {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--el-border-color-lighter);
-  display: flex;
-  justify-content: center;
-}
-
-.disabled-overlay .el-button {
-  font-weight: 500;
-  font-size: 11px;
-  padding: 4px 12px;
-  height: 24px;
-  border-radius: 4px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  border: 1px solid var(--el-color-primary-light-5);
-}
-
-.disabled-overlay .el-button:hover {
-  background: var(--el-color-primary-light-8);
-  color: var(--el-color-primary);
-}
-
-.disabled-overlay .el-button--warning {
-  background: var(--el-color-warning-light-9);
-  color: var(--el-color-warning);
-  border-color: var(--el-color-warning-light-5);
-}
-
-.disabled-overlay .el-button--warning:hover {
-  background: var(--el-color-warning-light-8);
-}
-
-.dark .disabled-overlay {
-  border-top-color: var(--el-border-color-darker);
-}
-
-.dark .disabled-overlay .el-button {
-  background: rgba(64, 158, 255, 0.1);
-}
-
-.dark .disabled-overlay .el-button--warning {
-  background: rgba(230, 162, 60, 0.1);
-}
-
 /* 方式详情面板 */
 .method-details-panel {
   padding: 10px 12px;
@@ -1598,24 +1304,6 @@ defineExpose({
 
 .dark .collection-method-dialog :deep(.el-dialog__headerbtn .el-dialog__close) {
   color: var(--el-text-color-secondary);
-}
-
-.dark .method-card {
-  background: var(--el-bg-color-overlay);
-  border-color: var(--el-border-color-darker);
-}
-
-.dark .method-card:hover:not(.is-disabled) {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-
-.dark .method-card.is-selected {
-  background: linear-gradient(
-    135deg,
-    rgba(64, 158, 255, 0.15) 0%,
-    var(--el-bg-color-overlay) 100%
-  );
-  border-color: var(--el-color-primary);
 }
 
 .dark .method-details-panel {

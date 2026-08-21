@@ -4,50 +4,13 @@ AI使用统计和成本追踪服务
 from typing import Dict, List, Optional
 from datetime import datetime, timedelta
 from sqlalchemy import Column, Integer, String, DateTime, Float, Text, func
-from sqlalchemy.ext.declarative import declarative_base
 
 from backend.core.database_config import db_manager
 
 import logging
+from backend.models.db_models import Base, UsageRecordModel, QuotaModel
+
 logger = logging.getLogger(__name__)
-
-Base = declarative_base()
-
-
-class UsageRecordModel(Base):
-    """使用记录数据模型"""
-    __tablename__ = 'ai_usage_records'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True)
-    provider = Column(String(50), nullable=False, index=True)
-    model = Column(String(100), nullable=False)
-    request_type = Column(String(50), nullable=False)  # generate, chat, optimize等
-    prompt_tokens = Column(Integer, default=0)
-    completion_tokens = Column(Integer, default=0)
-    total_tokens = Column(Integer, default=0)
-    cost = Column(Float, default=0.0)  # 成本（人民币）
-    duration_ms = Column(Integer, default=0)  # 请求耗时（毫秒）
-    status = Column(String(20), default='success')  # success, error
-    error_message = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.now, index=True)
-
-
-class QuotaModel(Base):
-    """配额管理数据模型"""
-    __tablename__ = 'ai_quotas'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, unique=True, index=True)
-    daily_limit = Column(Integer, default=10000)  # 每日token限制
-    monthly_limit = Column(Integer, default=300000)  # 每月token限制
-    daily_cost_limit = Column(Float, default=10.0)  # 每日成本限制（元）
-    monthly_cost_limit = Column(Float, default=300.0)  # 每月成本限制（元）
-    alert_threshold = Column(Float, default=0.8)  # 预警阈值（80%）
-    is_active = Column(Integer, default=1)  # 是否启用配额限制
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
-
 
 class UsageTracker:
     """使用统计追踪器"""
@@ -386,10 +349,8 @@ class UsageTracker:
                 'is_active': bool(quota.is_active)
             }
 
-
 # 全局实例
 _usage_tracker: Optional[UsageTracker] = None
-
 
 def get_usage_tracker() -> UsageTracker:
     """获取全局使用统计追踪器实例"""

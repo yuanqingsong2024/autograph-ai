@@ -40,6 +40,7 @@
 }
 
 /* ===== Dark Theme Shadow Adjustments ===== */
+html.dark,
 [data-theme="dark"] {
   /* Size-based shadows - darker for dark theme */
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);

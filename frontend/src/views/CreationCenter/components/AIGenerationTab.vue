@@ -202,68 +202,18 @@
       </div>
     </transition>
 
-    <!-- 最近生成结果 - 需求 4.2: 显示最近5条生成结果 -->
-    <div
-      v-if="historyItems.length > 0 || currentResult || historyLoading"
-      class="generation-history-section"
-    >
-      <div class="section-header">
-        <span class="section-title">
-          <el-icon><Clock /></el-icon>
-          最近生成
-          <el-tag
-            v-if="historyCount > maxHistoryDisplay"
-            type="info"
-            size="small"
-            class="total-tag"
-          >
-            共 {{ historyCount }} 条
-          </el-tag>
-        </span>
-        <!-- 查看全部链接 - 需求 4.4 -->
-        <el-button
-          text
-          type="primary"
-          size="small"
-          @click="handleViewAllHistory"
-        >
-          查看全部
-          <el-icon><ArrowRight /></el-icon>
-        </el-button>
-      </div>
-      <div class="history-list-compact">
-        <!-- 骨架屏：加载中且暂无数据 -->
-        <template v-if="historyLoading && historyItems.length === 0">
-          <SkeletonCard
-            v-for="i in 5"
-            :key="`history-skeleton-${i}`"
-            :lines="2"
-            :show-header="false"
-          />
-        </template>
-        <template v-else>
-          <div
-            v-for="record in displayedHistoryItems"
-            :key="record.id"
-            class="history-item-compact"
-            @click="handleSelectHistory(record)"
-          >
-            <div class="history-item-main">
-              <el-tag size="small" :type="getContentTypeTagType(record.type)">
-                {{ getContentTypeLabel(record.type) }}
-              </el-tag>
-              <span class="history-preview">{{ record.preview }}</span>
-            </div>
-            <div class="history-item-meta">
-              <span v-if="record.wordCount" class="history-count"
-                >{{ record.wordCount }}字</span
-              >
-              <span class="history-time">{{ record.time }}</span>
-            </div>
-          </div>
-        </template>
-      </div>
-    </div>
+    <!-- 最近生成结果 - 已提取为独立展示组件 -->
+    <AIGenerationHistoryList
+      :items="displayedHistoryItems"
+      :total="historyCount"
+      :max-display="maxHistoryDisplay"
+      :loading="historyLoading"
+      :has-current-result="Boolean(currentResult)"
+      :content-type-label="getContentTypeLabel"
+      :content-type-tag-type="getContentTypeTagType"
+      @select="handleSelectHistory"
+      @view-all="handleViewAllHistory"
+    />
 
     <!-- 可折叠历史记录 - 需求 7.5, 2.3 (保留折叠版本作为备选) -->
     <el-collapse
@@ -368,7 +318,7 @@ import api from "@/api";
 import RichTextEditor from "@/components/RichTextEditor.vue";
 import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
-import SkeletonCard from "@/components/SkeletonCard.vue";
+import AIGenerationHistoryList from "./AIGenerationHistoryList.vue";
 
 const emit = defineEmits(["generation-complete", "send-to-publishing"]);
 const router = useRouter();

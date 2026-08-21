@@ -9,8 +9,7 @@ from sqlalchemy import select, update, delete, and_
 from sqlalchemy.exc import IntegrityError
 import logging
 
-from backend.core.database import Base
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Float
+from backend.models.db_models import AIModelConfig
 from backend.services.config_manager import ConfigManager
 from backend.services.ai_model_manager import AIModelManager
 from backend.services.ai_adapters.base_adapter import AIModelError
@@ -20,47 +19,6 @@ from backend.services.ai_adapters.openai_adapter import OpenAIAdapter
 from backend.services.ai_adapters.anthropic_adapter import AnthropicAdapter
 
 logger = logging.getLogger(__name__)
-
-
-# AI模型配置数据模型
-class AIModelConfig(Base):
-    """AI模型配置表"""
-    __tablename__ = 'ai_model_configs'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    
-    # 模型标识
-    model_name = Column(String(100), unique=True, nullable=False, index=True)
-    display_name = Column(String(200), nullable=False)
-    provider = Column(String(50), nullable=False, index=True)
-    
-    # API配置
-    api_key = Column(Text, nullable=False)
-    secret_key = Column(Text, nullable=True)
-    base_url = Column(String(500), nullable=True)
-    
-    # 模型参数
-    model_type = Column(String(50), nullable=False)
-    max_tokens = Column(Integer, default=2000)
-    temperature = Column(Float, default=0.7)
-    
-    # 成本配置
-    cost_per_1k_tokens = Column(Float, default=0.0)
-    
-    # 状态管理
-    is_default = Column(Boolean, default=False, index=True)
-    is_enabled = Column(Boolean, default=True, index=True)
-    is_available = Column(Boolean, default=True)
-    
-    # 使用统计
-    total_requests = Column(Integer, default=0)
-    total_tokens = Column(Integer, default=0)
-    total_cost = Column(Float, default=0.0)
-    last_used_at = Column(DateTime, nullable=True)
-    
-    # 系统字段
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class AIModelService:

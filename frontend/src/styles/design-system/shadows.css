@@ -34,7 +34,8 @@
     --shadow-glow-primary: 0 0 15px var(--color-primary-light);
 }
 
-[data-theme='dark'] {
+html.dark,
+[data-theme="dark"] {
     --shadow-strength: 25%;
     --shadow-color-ambient: 0 0% 0%;
     --shadow-color-direct: 0 0% 0%;

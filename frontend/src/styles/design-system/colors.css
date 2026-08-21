@@ -43,14 +43,7 @@
     --bg-surface-raised: #ffffff;
     --bg-surface-overlay: #ffffff;
 
-    /* Semantic Text */
-    --text-primary: var(--color-neutral-900);
-    --text-secondary: var(--color-neutral-600);
-    --text-tertiary: var(--color-neutral-400);
-
-    /* Semantic Borders */
-    --border-subtle: var(--color-neutral-200);
-    --border-default: var(--color-neutral-300);
+    /* Semantic text and border names are owned by theme-contract.css. */
     --border-strong: var(--color-neutral-400);
 
     /* ==================== Compatibility Layer ==================== */
@@ -64,20 +57,30 @@
     --color-info: var(--color-neutral-500);
     --color-error: var(--color-danger);
 
-    /* Text */
-    --color-text-primary: var(--text-primary);
-    --color-text-regular: var(--text-secondary);
-    --color-text-secondary: var(--text-tertiary);
+    /* Text compatibility sources (semantic aliases are defined by theme-contract.css) */
+    --color-text-primary: var(--color-neutral-900);
+    --color-text-regular: var(--color-neutral-600);
+    --color-text-secondary: var(--color-neutral-400);
     --color-text-placeholder: var(--color-neutral-400);
 
-    /* Backgrounds */
+    /* Background compatibility sources */
     --color-bg-page: var(--bg-app);
     --color-bg-base: var(--bg-surface);
+    --color-bg-overlay: var(--bg-surface-overlay);
+    --color-bg-light: var(--color-neutral-50);
+    --color-bg-lighter: var(--color-neutral-100);
     --color-white: #ffffff;
+
+    /* Border compatibility sources */
+    --color-border-base: var(--color-neutral-300);
+    --color-border-light: var(--color-neutral-200);
+    --color-border-lighter: var(--color-neutral-100);
 }
 
 /* Dark Theme Overrides */
-[data-theme='dark'] {
+html.dark,
+body.dark,
+[data-theme="dark"] {
     --color-primary-subtle: hsl(var(--hue-primary) 30% 15%);
 
     --color-success: hsl(var(--hue-success) 60% 45%);
@@ -94,11 +97,5 @@
     --bg-surface-raised: hsl(var(--hue-neutral) 15% 18%);
     --bg-surface-overlay: hsl(var(--hue-neutral) 15% 22%);
 
-    --text-primary: var(--color-neutral-50);
-    --text-secondary: var(--color-neutral-300);
-    --text-tertiary: var(--color-neutral-500);
-
-    --border-subtle: var(--color-neutral-800);
-    --border-default: var(--color-neutral-700);
     --border-strong: var(--color-neutral-600);
 }

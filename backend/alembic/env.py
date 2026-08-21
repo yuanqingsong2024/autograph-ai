@@ -22,17 +22,22 @@ from dotenv import load_dotenv
 load_dotenv(REPO_DIR / ".env")
 
 # 导入 ORM 模型的 Base（Alembic 需要 metadata 来做 autogenerate）
-from models.db_models import Base
+from backend.models.db_models import Base
 
 # 导入所有服务模型，触发其 Base 注册，使 autogenerate 能看到全部表
-# ai_provider_service 使用 backend.core.database.Base (same as models.db_models)
-from services.ai_provider_service import AIProvider, AIProviderModel  # noqa: F401
-from services.ai_model_service import AIModelConfig  # noqa: F401
-# 服务本地 Base 的模型（各自有独立的 declarative_base）
-from services.api_key_manager import APIKeyModel  # noqa: F401
-from services.usage_tracker import UsageRecordModel, QuotaModel  # noqa: F401
-from services.content_optimizer import OptimizationHistoryModel  # noqa: F401
-from services.seo_quota import SEOQuotaModel  # noqa: F401
+# 注意：必须使用 backend. 前缀完整路径，与项目其余代码保持一致；
+# 若混用短路径(services.ai_provider_service)会产生两个模块对象，
+# 同一 Base 上重复注册相同表名的模型，导致 mapper 初始化失败。
+from backend.services.ai_provider_service import AIProvider, AIProviderModel  # noqa: F401
+from backend.services.ai_model_service import AIModelConfig  # noqa: F401
+# 以下模型已统一归集到 models.db_models，直接从 db_models 导入触发注册
+from backend.models.db_models import (  # noqa: F401
+    APIKeyModel,
+    UsageRecordModel,
+    QuotaModel,
+    OptimizationHistoryModel,
+    SEOQuotaModel,
+)
 
 config = context.config
 

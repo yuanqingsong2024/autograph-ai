@@ -5,10 +5,12 @@
 """
 import asyncio
 from typing import List, Dict, Any, Optional, Type
-from dataclasses import dataclass, field
-from enum import Enum
 import logging
 from datetime import datetime
+
+from backend.services.collector_types import CollectorStrategy, CollectionResult
+from backend.services.collector_cost import CollectorCostTracker
+from backend.services.collector_registry import CrawlerAdapterRegistry
 
 from backend.services.collectors.juhe_adapter import JuheAPIAdapter, JuheAPIError
 from backend.services.collectors.jina_adapter import JinaReaderAdapter, JinaReaderError
@@ -30,34 +32,26 @@ from backend.services.collection_data_processor import CollectionDataProcessor
 logger = logging.getLogger(__name__)
 
 
-class CollectorStrategy(Enum):
-    """采集策略"""
-    API_ONLY = "api_only"  # 仅使用API
-    AI_ONLY = "ai_only"  # 仅使用AI采集
-    HYBRID = "hybrid"  # 混合模式
-    AUTO = "auto"  # 自动选择
-
-
-@dataclass
-class CollectionResult:
-    """采集结果"""
-    success: bool
-    collected_count: int
-    items: List[Dict[str, Any]]
-    cost: float
-    strategy_used: str
-    errors: List[str] = field(default_factory=list)
-    metadata: Dict[str, Any] = field(default_factory=dict)
-    # 搜索相关字段 - Requirements: 4.1
-    search_keywords: Optional[List[str]] = None  # 搜索使用的关键词
-    is_keyword_search: bool = False  # 是否为关键词搜索
-    # 关键词搜索降级警告字段 - Requirements: 1.2
-    keyword_search_supported: bool = True  # 是否支持关键词搜索
-    fallback_warning: Optional[str] = None  # 降级警告信息
-
-
 class CollectorManager:
     """采集管理器 - 支持API和爬虫适配器的统一管理"""
+
+    @property
+    def total_cost(self) -> float:
+        """兼容旧调用点，返回成本追踪器中的累计成本。"""
+        return self._cost_tracker.total_cost
+
+    @total_cost.setter
+    def total_cost(self, value: float) -> None:
+        self._cost_tracker.total_cost = float(value or 0)
+
+    @property
+    def call_stats(self) -> Dict[str, int]:
+        """兼容旧调用点，返回成本追踪器中的调用统计。"""
+        return self._cost_tracker.call_stats
+
+    @call_stats.setter
+    def call_stats(self, value: Dict[str, int]) -> None:
+        self._cost_tracker.call_stats = value
     
     def __init__(self, config_manager: ConfigManager, user_id: Optional[int] = None):
         """
@@ -75,11 +69,11 @@ class CollectorManager:
         self.jina_adapter = None
         self.dify_adapter = None
         
-        # 爬虫适配器注册表 {platform_name: adapter_instance}
-        self.crawler_adapters: Dict[str, BaseCrawlerAdapter] = {}
-        
-        # 爬虫状态跟踪 {platform_name: CrawlerStatus}
-        self.crawler_status: Dict[str, CrawlerStatus] = {}
+        # 爬虫适配器注册表与状态跟踪
+        self._crawler_registry = CrawlerAdapterRegistry()
+        # 保留字典属性兼容路由层和旧调用点
+        self.crawler_adapters: Dict[str, BaseCrawlerAdapter] = self._crawler_registry.adapters
+        self.crawler_status: Dict[str, CrawlerStatus] = self._crawler_registry.statuses
         
         # 共享的爬虫组件
         self.rate_limiter: Optional[RateLimiter] = None
@@ -92,14 +86,7 @@ class CollectorManager:
         self.rsshub_adapter: Optional[RSSHubAdapter] = None
         
         # 成本追踪
-        self.total_cost = 0.0
-        self.call_stats = {
-            "juhe": 0,
-            "jina": 0,
-            "dify": 0,
-            "crawler": 0,
-            "rsshub": 0
-        }
+        self._cost_tracker = CollectorCostTracker()
     
     async def initialize(self, user_id: Optional[int] = None):
         """
@@ -233,13 +220,11 @@ class CollectorManager:
             await adapter.__aenter__()
             
             # 注册到管理器
-            self.crawler_adapters[platform] = adapter
-            
-            # 初始化状态
-            self.crawler_status[platform] = CrawlerStatus(
+            status = CrawlerStatus(
                 platform=platform,
-                enabled=config.enabled
+                enabled=config.enabled,
             )
+            self._crawler_registry.register(platform, adapter, status)
             
             logger.info(f"爬虫适配器注册成功: {platform}")
             
@@ -265,9 +250,7 @@ class CollectorManager:
             except Exception as e:
                 logger.warning(f"关闭爬虫适配器失败 {platform}: {str(e)}")
             
-            del self.crawler_adapters[platform]
-            if platform in self.crawler_status:
-                del self.crawler_status[platform]
+            self._crawler_registry.remove(platform)
             
             logger.info(f"爬虫适配器已注销: {platform}")
     

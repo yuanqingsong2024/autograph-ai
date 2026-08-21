@@ -17,7 +17,6 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship, Session
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.sql import func
-import redis
 from contextlib import contextmanager, asynccontextmanager
 
 import logging
@@ -83,42 +82,6 @@ else:
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 AsyncSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=async_engine, class_=AsyncSession)
 
-# Redis配置（已禁用 - 直接从数据库查询）
-# 强制禁用 Redis 缓存，避免连接错误
-REDIS_ENABLED = False  # 原配置: os.getenv('REDIS_ENABLE', os.getenv('REDIS_ENABLED', 'true')).lower() == 'true'
-# 主机与端口
-REDIS_HOST = os.getenv('REDIS_HOST', '101.43.140.188')
-REDIS_PORT = int(os.getenv('REDIS_PORT', '6379'))
-# 数据库编号：优先 REDIS_DB_NAME，其次 REDIS_DB，默认 12
-REDIS_DB = int(os.getenv('REDIS_DB_NAME', os.getenv('REDIS_DB', '12')))
-# 用户与密码
-REDIS_USERNAME = os.getenv('REDIS_USER', os.getenv('REDIS_USERNAME', ''))
-REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
-
-# Redis连接（根据开关启用，连接失败不阻塞服务）
-if REDIS_ENABLED:
-    try:
-        # username 为空字符串时改为 None，避免 Redis ACL 误用
-        username_arg = REDIS_USERNAME if REDIS_USERNAME else None
-        redis_client = redis.Redis(
-            host=REDIS_HOST,
-            port=REDIS_PORT,
-            db=REDIS_DB,
-            username=username_arg,
-            password=REDIS_PASSWORD if REDIS_PASSWORD else None,
-            decode_responses=True,
-            socket_timeout=5,
-            socket_connect_timeout=5
-        )
-        redis_client.ping()
-        REDIS_AVAILABLE = True
-    except (redis.ConnectionError, redis.TimeoutError, Exception):
-        redis_client = None
-        REDIS_AVAILABLE = False
-else:
-    redis_client = None
-    REDIS_AVAILABLE = False
-
 # 数据库依赖项
 def get_db():
     """获取数据库会话"""
@@ -156,33 +119,6 @@ def init_database():
         return True
     except Exception as e:
         logger.error(f"❌ PostgreSQL数据库初始化失败: {e}")
-        return False
-
-
-# 缓存操作
-def cache_content(key: str, content: Any, expire_seconds: int = 3600) -> bool:
-    """缓存内容"""
-    if not REDIS_AVAILABLE:
-        return False
-    try:
-        redis_client.setex(key, expire_seconds, json.dumps(content, ensure_ascii=False))
-        return True
-    except Exception:
-        return False
-
-def get_cached_content(key: str) -> Any:
-    """获取缓存内容"""
-    if not REDIS_AVAILABLE:
-        return None
-    try:
-        content = redis_client.get(key)
-        return json.loads(content) if content else None
-    except Exception:
-        return None
-
-def delete_cache(key: str) -> bool:
-    """删除缓存"""
-    if not REDIS_AVAILABLE:
         return False
     try:
         redis_client.delete(key)

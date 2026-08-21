@@ -18,7 +18,7 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent.parent
 sys.path.append(str(project_root))
 
-from backend.core.sqlite_database import SQLiteDatabase
+from backend.core.database_config import db_manager
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,6 @@ class SQLitePlatformConfigService:
     """SQLite平台配置服务类"""
     
     def __init__(self):
-        self.db = SQLiteDatabase()
         self.supported_platforms = {
             "wechat": {
                 "name": "微信公众号",
@@ -170,7 +169,7 @@ class SQLitePlatformConfigService:
                 ORDER BY config_key
             """
             
-            configs = self.db.execute_query(query, (user_id,))
+            configs = db_manager.execute_query(query, (user_id,))
             
             # 构建配置对象
             platform_configs = {}
@@ -233,7 +232,7 @@ class SQLitePlatformConfigService:
                 SELECT id FROM user_configs 
                 WHERE user_id = ? AND config_key = ?
             """
-            existing_configs = self.db.execute_query(check_query, (user_id, config_key))
+            existing_configs = db_manager.execute_query(check_query, (user_id, config_key))
             
             if existing_configs:
                 # 更新现有配置
@@ -244,7 +243,7 @@ class SQLitePlatformConfigService:
                         updated_at = CURRENT_TIMESTAMP
                     WHERE user_id = ? AND config_key = ?
                 """
-                self.db.execute_update(update_query, (config_value, user_id, config_key))
+                db_manager.execute_update(update_query, (config_value, user_id, config_key))
                 action = "updated"
             else:
                 # 创建新配置
@@ -253,7 +252,7 @@ class SQLitePlatformConfigService:
                     (user_id, config_key, config_value, category, created_at, updated_at)
                     VALUES (?, ?, ?, 'platform', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """
-                self.db.execute_update(insert_query, (user_id, config_key, config_value))
+                db_manager.execute_update(insert_query, (user_id, config_key, config_value))
                 action = "created"
             
             return {
@@ -276,7 +275,7 @@ class SQLitePlatformConfigService:
                 DELETE FROM user_configs 
                 WHERE user_id = ? AND config_key = ?
             """
-            affected_rows = self.db.execute_update(delete_query, (user_id, config_key))
+            affected_rows = db_manager.execute_update(delete_query, (user_id, config_key))
             
             return affected_rows > 0
             

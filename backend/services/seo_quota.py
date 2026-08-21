@@ -13,34 +13,13 @@ from datetime import datetime
 from typing import Dict, Optional, Tuple
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String
-from sqlalchemy.ext.declarative import declarative_base
 
-from core.database_config import db_manager
+from backend.core.database_config import db_manager
 
 import logging
+from backend.models.db_models import Base, SEOQuotaModel
 
 logger = logging.getLogger(__name__)
-
-Base = declarative_base()
-
-
-class SEOQuotaModel(Base):
-    """SEO 按次配额模型"""
-    __tablename__ = "seo_quota"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, unique=True, index=True)
-    plan = Column(String(32), nullable=False, default="free")
-    daily_optimize_limit = Column(Integer, nullable=False, default=1)
-    daily_optimize_used = Column(Integer, nullable=False, default=0)
-    monthly_optimize_limit = Column(Integer, nullable=False, default=1)
-    monthly_optimize_used = Column(Integer, nullable=False, default=0)
-    last_daily_reset_at = Column(DateTime, default=datetime.now)
-    last_monthly_reset_at = Column(DateTime, default=datetime.now)
-    is_active = Column(Boolean, nullable=False, default=True)
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
-
 
 class QuotaManager:
     """SEO 配额管理器（按次）"""
@@ -289,9 +268,7 @@ class QuotaManager:
 
             return results
 
-
 _quota_manager: Optional[QuotaManager] = None
-
 
 def get_quota_manager() -> QuotaManager:
     """获取 SEO 配额服务单例"""

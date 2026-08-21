@@ -5,33 +5,14 @@ import os
 from typing import Dict, Optional, List
 from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, Text
-from sqlalchemy.ext.declarative import declarative_base
 
-from core.database_config import db_manager
-from services.encryption_service import get_encryption_service
+from backend.core.database_config import db_manager
+from backend.services.encryption_service import get_encryption_service
 
 import logging
+from backend.models.db_models import Base, APIKeyModel
+
 logger = logging.getLogger(__name__)
-
-Base = declarative_base()
-
-
-class APIKeyModel(Base):
-    """API密钥数据模型"""
-    __tablename__ = 'api_keys'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=False, index=True)
-    provider = Column(String(50), nullable=False)  # qwen, wenxin, zhipu等
-    key_name = Column(String(100), nullable=False)  # 密钥名称
-    encrypted_api_key = Column(Text, nullable=False)  # 加密的API密钥
-    encrypted_secret_key = Column(Text, nullable=True)  # 加密的Secret密钥（文心一言需要）
-    is_active = Column(Boolean, default=True)  # 是否启用
-    is_default = Column(Boolean, default=False)  # 是否为默认密钥
-    created_at = Column(DateTime, default=datetime.now)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
-    last_used_at = Column(DateTime, nullable=True)  # 最后使用时间
-
 
 class APIKeyManager:
     """API密钥管理器"""
@@ -285,10 +266,8 @@ class APIKeyManager:
         
         return result
 
-
 # 全局实例
 _api_key_manager: Optional[APIKeyManager] = None
-
 
 def get_api_key_manager() -> APIKeyManager:
     """获取全局API密钥管理器实例"""
