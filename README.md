@@ -1,8 +1,8 @@
 # 🤖 Autograph.ai
 
-> AI 内容创作 + SEO 优化 + 多平台发布系统（SEO SaaS 方向）
+> AI 内容创作 + SEO/GEO 优化 + 多平台发布系统（SEO SaaS 方向）
 
-一个基于 AI 的智能内容创作平台，支持 SEO 关键词研究、AI 内容生成与优化、多平台发布。面向独立博主和内容营销团队设计。
+一个基于 AI 的智能内容创作平台，支持 SEO 关键词研究、GEO（生成式引擎优化）、AI 内容生成与优化、多平台发布。面向独立博主和内容营销团队设计。
 
 ## ✨ 核心功能
 
@@ -11,11 +11,26 @@
 - 搜索趋势追踪与热点发现
 - 内容策略建议
 
+### 🎯 GEO 生成式引擎优化
+- **E-E-A-T 评估**：经验、专业性、权威性、可信度分析
+- **结构化数据生成**：自动生成 JSON-LD Schema（Article/FAQ/HowTo）
+- **主题集群分析**：语义覆盖度评估与缺口识别
+- **权威性评分**：数据来源权威等级评估
+- **时效性检测**：内容数据过期预警
+- **语义关键词分析**：AI 搜索引擎友好度优化
+- **多媒体适配**：图片 Alt、视频结构分析
+- **竞品对比分析**：GEO 得分横向对比
+
 ### 🧠 AI 内容生成
 - **多模型支持**：Claude、文心一言、智谱 AI、OpenAI GPT 系列
 - **SEO 优化内容**：根据目标关键词生成搜索引擎友好的文章
 - **内容改写与优化**：一键优化现有内容质量
 - **批量生成**：支持批量内容生产
+
+### 🔍 网站审计
+- 页面级审计与报告生成
+- 技术 SEO 问题检测
+- 批量网站健康检查
 
 ### 📤 多平台发布
 - **多平台支持**：微信公众号、微博、知乎、小红书等
@@ -35,7 +50,7 @@
 |---|---|---|
 | 前端 | Vue 3 + TypeScript + Vite | Composition API + Pinia + Tiptap 富文本 |
 | 后端 | FastAPI (Python 3.12) | 异步 API + SQLAlchemy 2.0 + Alembic |
-| 数据库 | PostgreSQL（生产）/ SQLite（开发）| 通过 `DATABASE_TYPE` 切换 |
+| 数据库 | PostgreSQL（生产）/ SQLite（开发）| 统一数据库连接池 |
 | AI 集成 | DashScope / OpenAI / ZhipuAI / Ernie | 统一 SDK 抽象层 |
 | 数据采集 | 自研爬虫 + Jina Reader + 聚合数据 API | |
 | 对象存储 | MinIO（可选）/ Railway 内置 PostgreSQL | |
@@ -71,7 +86,7 @@ autograph.ai/
 ├── backend/                    # FastAPI 后端
 │   ├── main.py                 # 应用入口（启动命令: uvicorn main:app）
 │   ├── alembic/                # 数据库迁移（Alembic）
-│   │   └── versions/           # 迁移脚本（25 张表，一次性 initial_schema）
+│   │   └── versions/           # 迁移脚本（26 张表，一次性 initial_schema）
 │   ├── routers/                # API 路由
 │   │   ├── seo.py              # SEO 关键词/内容路由
 │   │   ├── ai_content.py       # AI 生成路由
@@ -82,15 +97,15 @@ autograph.ai/
 │   │   ├── seo_analyzer.py     # SEO 分析服务
 │   │   ├── ai_generators/      # AI 模型适配器（Claude/文心/智谱/OpenAI）
 │   │   ├── collectors/         # 数据采集器（微博/知乎/抖音/通用）
-│   │   ├── publishers/         # 多平台发布器（公众号/微博/小红书等）
+│   │   ├── publishers/          # 多平台发布器（公众号/微博/小红书等）
 │   │   └── workflow_engine.py  # 工作流引擎
 │   ├── core/                   # 核心模块
-│   │   ├── database.py         # 数据库连接（SQLAlchemy 2.0）
+│   │   ├── database.py         # 数据库连接（统一连接池）
 │   │   ├── security.py         # JWT 认证 + API Key 加密
 │   │   ├── limiter.py          # 速率限制（slowapi）
 │   │   └── config.py           # 配置管理（pydantic-settings）
 │   └── tests/                  # pytest 测试
-│       └── unit/               # 单元测试（274 通过，32 跳过）
+│       └── unit/               # 单元测试（368 passed）
 │
 ├── frontend/                   # Vue 3 前端
 │   ├── src/
@@ -103,17 +118,26 @@ autograph.ai/
 │   │   ├── composables/        # 组合式函数（Pinia store 替代方案）
 │   │   ├── api/                # API 调用封装
 │   │   └── stores/             # Pinia 状态管理
+│   ├── styles/                 # 样式系统
+│   │   ├── dark-unified.css    # 暗色主题核心
+│   │   └── *.module.css        # CSS 模块化拆分
 │   └── package.json
 │
 ├── autograph-content-sdk/      # Python SDK（已解耦，可独立发布）
 │   ├── pyproject.toml          # Poetry 包配置
-│   └── src/...                 # 独立发布单元
+│   ├── src/
+│   │   ├── analyzers/         # 分析器（SEO/GEO/E-E-A-T/Schema/主题集群）
+│   │   ├── processors/         # 处理器（优化/改写/生成）
+│   │   └── adapters/           # AI 适配器
+│   └── tests/                  # SDK 测试（33 passed）
+│
+├── docs/
+│   ├── DEPLOYMENT.md           # 生产部署指南
+│   └── GEO功能增强开发文档.md   # GEO 功能详细设计
 │
 ├── .github/workflows/ci.yml    # CI 配置（pytest + vue-tsc）
 ├── railway.json                # Railway 部署配置
 ├── Procfile                    # Railway 启动命令
-├── docs/
-│   └── DEPLOYMENT.md           # 生产部署指南（Vercel + Railway）
 └── DEVELOPMENT_PLAN.md         # 开发规划（单一规划真相源）
 ```
 
@@ -183,23 +207,24 @@ cd backend && alembic upgrade head
 ## 🧪 测试
 
 ```bash
-# 后端测试（274 个测试用例）
+# 后端测试（368 个测试用例）
 cd /Volumes/software/new-code/autograph.ai
 python -m pytest backend/tests/ -v
 
 # 前端类型检查
 cd frontend && npx vue-tsc --noEmit
-```
 
-> ⚠️ 前端 `vue-tsc` 当前有约 2547 个预存 strict 模式类型错误（来自历史债务），已纳入 M2/M3 迭代处理，不阻断开发和 CI 构建。
+# SDK 测试（33 个测试用例）
+cd autograph-content-sdk && python -m pytest tests/ -v
+```
 
 ## 🗺️ 开发路线图
 
 | 版本 | 状态 | 内容 |
 |---|---|---|
 | v0.9 | ✅ 完成 | SDK 解耦 + SEO SaaS MVP 代码切片 |
-| v1.0 | 📋 规划中 | SEO SaaS MVP 正式上线（Vercel + Railway）|
-| v2.0 | 📋 规划中 | 多用户支持、团队协作、自动化工作流 |
+| v1.0 | ✅ 完成 | GEO 功能增强（E-E-A-T/Schema/主题集群/权威性/时效性） |
+| v2.0 | 📋 规划中 | 网站审计 + 多用户支持 + 团队协作 |
 
 当前开发进度详见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
@@ -210,6 +235,7 @@ cd frontend && npx vue-tsc --noEmit
 | `DEVELOPMENT_PLAN.md` | 开发规划总览（单一规划真相源）|
 | `ITERATION_PLAN.md` | 迭代执行追踪（2 周里程碑）|
 | `docs/DEPLOYMENT.md` | Vercel + Railway 生产部署指南 |
+| `docs/GEO功能增强开发文档.md` | GEO 功能详细设计文档 |
 | `docs/roadmap/implementation-tasks.md` | 12 个月功能路线图（远期参考）|
 | `autograph-content-sdk/REFACTORING_PLAN.md` | SDK 解耦重构记录 |
 
@@ -219,4 +245,4 @@ cd frontend && npx vue-tsc --noEmit
 
 ---
 
-📝 **最后更新**：2026-07-16
+📝 **最后更新**：2026-08-22
