@@ -248,57 +248,18 @@
     </div>
 
     <!-- 可折叠历史记录区域 - 需求 6.4, 2.3 -->
-    <el-collapse v-model="historyExpanded" class="history-collapse">
-      <el-collapse-item name="history">
-        <template #title>
-          <span class="history-title">
-            <el-icon><Clock /></el-icon>
-            采集历史
-            <el-badge
-              :value="historyCount"
-              :max="99"
-              class="history-badge"
-              type="info"
-            />
-          </span>
-        </template>
-        <!-- 骨架屏：加载中 -->
-        <div v-if="historyLoading" class="history-list">
-          <SkeletonCard
-            v-for="i in 5"
-            :key="`history-skeleton-${i}`"
-            :lines="2"
-            :show-header="false"
-          />
-        </div>
-        <div v-else-if="historyItems.length > 0" class="history-list">
-          <div
-            v-for="record in displayedHistoryItems"
-            :key="record.id"
-            class="history-item"
-            @click="handleHistoryItemClick(record)"
-          >
-            <div class="history-item-main">
-              <el-tag size="small" :type="getPlatformTagType(record.platform)">
-                {{ getPlatformLabel(record.platform) }}
-              </el-tag>
-              <span class="history-keyword">{{ record.keyword }}</span>
-            </div>
-            <div class="history-item-meta">
-              <span class="history-count">{{ record.count }}条</span>
-              <span class="history-time">{{ record.time }}</span>
-            </div>
-          </div>
-          <div v-if="historyCount > maxHistoryDisplay" class="history-more">
-            <el-button text type="primary" @click="handleViewAllHistory">
-              查看全部 {{ historyCount }} 条记录
-              <el-icon><ArrowRight /></el-icon>
-            </el-button>
-          </div>
-        </div>
-        <el-empty v-else description="暂无采集历史" :image-size="60" />
-      </el-collapse-item>
-    </el-collapse>
+    <CollectionHistoryPanel
+      v-model:expanded="historyExpanded"
+      :history-loading="historyLoading"
+      :history-items="historyItems"
+      :displayed-history-items="displayedHistoryItems"
+      :history-count="historyCount"
+      :max-history-display="maxHistoryDisplay"
+      :get-platform-tag-type="getPlatformTagType"
+      :get-platform-label="getPlatformLabel"
+      @select="handleHistoryItemClick"
+      @view-all="handleViewAllHistory"
+    />
 
     <!-- 采集方式选择对话框 - 需求 4.2 -->
     <!-- 使用简化模式 mode="simple"，只显示采集方式选择卡片和详细特点面板 -->
@@ -376,6 +337,7 @@ import api from "@/api";
 import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import SkeletonCard from "@/components/SkeletonCard.vue";
+import CollectionHistoryPanel from "./CollectionHistoryPanel.vue";
 
 const emit = defineEmits(["collection-complete", "send-to-generation"]);
 const router = useRouter();
