@@ -172,66 +172,6 @@
       @view-all="handleViewAllHistory"
     />
 
-    <!-- 可折叠历史记录 - 需求 8.5, 2.3 (保留折叠版本作为备选) -->
-    <el-collapse
-      v-if="false"
-      v-model="historyExpanded"
-      class="history-collapse"
-    >
-      <el-collapse-item name="history">
-        <template #title>
-          <span class="history-title">
-            <el-icon><Clock /></el-icon>
-            发布历史
-            <el-badge
-              :value="historyCount"
-              :max="99"
-              class="history-badge"
-              type="info"
-            />
-          </span>
-        </template>
-        <div v-if="historyLoading" class="history-loading">
-          <el-icon class="loading-icon"><Loading /></el-icon>
-          <span>加载中...</span>
-        </div>
-        <div v-else-if="historyItems.length > 0" class="history-list">
-          <div
-            v-for="record in displayedHistoryItems"
-            :key="record.id"
-            class="history-item"
-          >
-            <div class="history-item-main">
-              <el-tooltip
-                :content="record.title"
-                placement="top"
-                :show-after="500"
-              >
-                <span class="history-content">{{ record.title }}</span>
-              </el-tooltip>
-            </div>
-            <div class="history-platforms">
-              <el-tag
-                v-for="platform in record.platforms"
-                :key="platform.name"
-                size="small"
-                :type="platform.success ? 'success' : 'danger'"
-              >
-                {{ getPlatformName(platform.name) }}
-              </el-tag>
-            </div>
-            <span class="history-time">{{ record.time }}</span>
-          </div>
-          <div v-if="historyCount > maxHistoryDisplay" class="history-more">
-            <el-button text type="primary" @click="handleViewAllHistory">
-              查看全部 {{ historyCount }} 条记录
-              <el-icon><ArrowRight /></el-icon>
-            </el-button>
-          </div>
-        </div>
-        <el-empty v-else description="暂无发布历史" :image-size="60" />
-      </el-collapse-item>
-    </el-collapse>
   </div>
 </template>
 
@@ -265,7 +205,6 @@ import {
   Promotion,
   Document,
   InfoFilled,
-  Clock,
   ArrowRight,
   Link,
   RefreshRight,
@@ -305,7 +244,6 @@ const isPublishing = ref(false);
 const publishingStatus = ref([]);
 
 // 历史记录
-const historyExpanded = ref([]);
 const historyCount = ref(0);
 const historyItems = ref([]);
 const historyLoading = ref(false);
@@ -759,20 +697,6 @@ const handleOpenSettings = () => {
     query: { section: "platforms" },
   });
 };
-
-/**
- * 显示帮助文档
- */
-const handleShowHelp = () => {
-  ElMessage.info("帮助文档功能开发中...");
-};
-
-// 监听历史记录展开状态，懒加载
-watch(historyExpanded, (newVal) => {
-  if (newVal.includes("history") && !historyLoaded.value) {
-    loadHistory();
-  }
-});
 
 // 初始化
 onMounted(() => {

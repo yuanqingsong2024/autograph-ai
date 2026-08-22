@@ -215,59 +215,6 @@
       @view-all="handleViewAllHistory"
     />
 
-    <!-- 可折叠历史记录 - 需求 7.5, 2.3 (保留折叠版本作为备选) -->
-    <el-collapse
-      v-if="false"
-      v-model="historyExpanded"
-      class="history-collapse"
-    >
-      <el-collapse-item name="history">
-        <template #title>
-          <span class="history-title">
-            <el-icon><Clock /></el-icon>
-            生成历史
-            <el-badge
-              :value="historyCount"
-              :max="99"
-              class="history-badge"
-              type="info"
-            />
-          </span>
-        </template>
-        <div v-if="historyLoading" class="history-loading">
-          <el-icon class="loading-icon"><Loading /></el-icon>
-          <span>加载中...</span>
-        </div>
-        <div v-else-if="historyItems.length > 0" class="history-list">
-          <div
-            v-for="record in displayedHistoryItems"
-            :key="record.id"
-            class="history-item"
-            @click="handleSelectHistory(record)"
-          >
-            <div class="history-item-main">
-              <el-tag size="small" :type="getContentTypeTagType(record.type)">
-                {{ getContentTypeLabel(record.type) }}
-              </el-tag>
-              <span class="history-preview">{{ record.preview }}</span>
-            </div>
-            <div class="history-item-meta">
-              <span v-if="record.wordCount" class="history-count"
-                >{{ record.wordCount }}字</span
-              >
-              <span class="history-time">{{ record.time }}</span>
-            </div>
-          </div>
-          <div v-if="historyCount > maxHistoryDisplay" class="history-more">
-            <el-button text type="primary" @click="handleViewAllHistory">
-              查看全部 {{ historyCount }} 条记录
-              <el-icon><ArrowRight /></el-icon>
-            </el-button>
-          </div>
-        </div>
-        <el-empty v-else description="暂无生成历史" :image-size="60" />
-      </el-collapse-item>
-    </el-collapse>
   </div>
 </template>
 
@@ -291,7 +238,7 @@
  */
 import { createLogger } from "@/utils/logger";
 const log = createLogger("AIGenerationTab");
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
 import {
@@ -304,7 +251,6 @@ import {
   Promotion,
   MagicStick,
   InfoFilled,
-  Clock,
   ArrowRight,
   Star,
   Collection,
@@ -347,7 +293,6 @@ const generateProgressText = ref("");
 const currentResult = ref(null);
 
 // 历史记录
-const historyExpanded = ref([]);
 const historyCount = ref(0);
 const historyItems = ref([]);
 const historyLoading = ref(false);
@@ -916,31 +861,6 @@ const refreshDataSources = () => {
   loadDataSources();
   ElMessage.success("数据源已刷新");
 };
-
-/**
- * 切换历史记录展开
- */
-const toggleHistory = () => {
-  if (historyExpanded.value.includes("history")) {
-    historyExpanded.value = [];
-  } else {
-    historyExpanded.value = ["history"];
-  }
-};
-
-/**
- * 显示帮助文档
- */
-const handleShowHelp = () => {
-  ElMessage.info("帮助文档功能开发中...");
-};
-
-// 监听历史记录展开状态，懒加载
-watch(historyExpanded, (newVal) => {
-  if (newVal.includes("history") && !historyLoaded.value) {
-    loadHistory();
-  }
-});
 
 // 初始化
 onMounted(() => {
