@@ -120,35 +120,7 @@
           <!-- 优化结果 -->
           <div v-else class="result-grid">
             <!-- 得分对比卡片 -->
-            <el-card class="score-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">得分提升</span>
-                </div>
-              </template>
-              <div class="score-comparison">
-                <div class="score-before">
-                  <div class="score-label">优化前</div>
-                  <div class="score-value">{{ result.original_score }}</div>
-                  <div class="score-grade" :class="gradeClass(result.original_score)">
-                    {{ gradeLabel(result.original_score) }}
-                  </div>
-                </div>
-                <div class="score-arrow">
-                  <el-icon><Right /></el-icon>
-                </div>
-                <div class="score-after">
-                  <div class="score-label">优化后</div>
-                  <div class="score-value improvement">
-                    {{ result.optimized_score }}
-                    <span class="improvement-badge">+{{ result.improvement }}</span>
-                  </div>
-                  <div class="score-grade" :class="gradeClass(result.optimized_score)">
-                    {{ gradeLabel(result.optimized_score) }}
-                  </div>
-                </div>
-              </div>
-            </el-card>
+            <GEOScoreComparisonCard :result="result" />
 
             <!-- AI 优化内容 -->
             <el-card
@@ -669,8 +641,9 @@
 import { ref, computed } from "vue";
 import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
-import { geo, type GEOOptimizationResult, type GEOAIOptimizationResult, type EnhancementResult } from "@/api/modules/geo";
+import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
+import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
 
 const geoStore = useGeoStore();
 
@@ -761,24 +734,6 @@ const copyAnalysis = async () => {
     await navigator.clipboard.writeText(text);
     ElMessage.success("分析报告已复制到剪贴板");
   }
-};
-
-// 等级标签
-const gradeLabel = (score: number) => {
-  if (score >= 90) return "A";
-  if (score >= 80) return "B";
-  if (score >= 70) return "C";
-  if (score >= 60) return "D";
-  return "F";
-};
-
-// 等级样式
-const gradeClass = (score: number) => {
-  if (score >= 90) return "grade-a";
-  if (score >= 80) return "grade-b";
-  if (score >= 70) return "grade-c";
-  if (score >= 60) return "grade-d";
-  return "grade-f";
 };
 
 // 优先级类型
