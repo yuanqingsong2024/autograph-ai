@@ -78,6 +78,10 @@ Thumbs.db
 *.tmp
 *.temp
 
+# Local agent and security-tool state
+.mimosa/
+.zcode/plans/
+
 # Config files with sensitive data
 config/secrets.yaml
 config/api_keys.yaml
