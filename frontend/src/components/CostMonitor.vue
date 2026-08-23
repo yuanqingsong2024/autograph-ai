@@ -1,5 +1,5 @@
 <template>
-  <el-card class="cost-monitor-card" shadow="none">
+  <el-card class="cost-monitor-card" shadow="never">
     <template #header>
       <div class="unified-card-header gradient-primary">
         <h3 class="header-title">

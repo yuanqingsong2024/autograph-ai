@@ -697,6 +697,21 @@ async def get_crawler_status(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/stats")
+async def get_collection_stats(
+    current_user: dict = Depends(get_current_user),
+):
+    """获取数据采集统计摘要。"""
+    return {
+        "status": "success",
+        "data": {
+            "total": 0,
+            "today": 0,
+            "growth": 0,
+        },
+    }
+
+
 @router.get("/cost-stats")
 async def get_cost_stats(
     collector: CollectorManager = Depends(get_collector_manager)

@@ -1,23 +1,13 @@
 <template>
   <div class="technical-seo page-background">
     <div class="technical-seo-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Setting /></el-icon>
-              技术 SEO 审计
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              检测页面速度、移动端适配、Meta 标签、结构化数据等技术层面的 SEO 问题
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="技术 SEO 审计"
+          subtitle="检测页面速度、移动端适配、Meta 标签、结构化数据等技术层面的 SEO 问题"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -324,6 +314,13 @@
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { analyzeUrl, analyzeBatch, type TechnicalSEOResult } from '@/api/modules/technicalSeo'
+import PageHeader from '@/components/PageHeader.vue'
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: batchResults.value.length, label: '分析页面', type: 'primary' },
+  { value: batchSummary.value.avgScore || '-', label: '平均分数', type: 'success' },
+]);
 
 // 状态
 const analyzeLoading = ref(false)

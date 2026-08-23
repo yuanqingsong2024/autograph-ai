@@ -1,23 +1,13 @@
 <template>
   <div class="keyword-research page-background">
     <div class="keyword-research-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Search /></el-icon>
-              关键词研究
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              挖掘关键词机会，分析竞争难度，发现内容缺口
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="关键词研究"
+          subtitle="挖掘关键词机会，分析竞争难度，发现内容缺口"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -298,7 +288,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, DataAnalysis, Collection } from '@element-plus/icons-vue'
 import {
@@ -309,6 +299,13 @@ import {
   getDifficultyLabel,
   getDifficultyColor
 } from '@/api/modules/keywordResearch'
+import PageHeader from '@/components/PageHeader.vue'
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: result.expansion?.total_count || '-', label: '关键词总数', type: 'primary' },
+  { value: result.expansion?.long_tail?.length || '-', label: '长尾词', type: 'success' },
+]);
 
 // 表单数据
 const form = reactive({

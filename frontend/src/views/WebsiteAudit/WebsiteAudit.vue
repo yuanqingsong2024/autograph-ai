@@ -1,23 +1,13 @@
 <template>
   <div class="website-audit page-background">
     <div class="website-audit-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Link /></el-icon>
-              网站审计
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              输入网站 URL，自动发现页面并进行 SEO/GEO 全站分析
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="网站审计"
+          subtitle="输入网站 URL，自动发现页面并进行 SEO/GEO 全站分析"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -436,6 +426,13 @@ import { Search, Link, Cpu, Document, CircleCheck, Refresh } from '@element-plus
 import { websiteAudit, type AuditStatus, type AuditReport, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
 import SkeletonGrid from '@/components/SkeletonGrid.vue';
 import ReportExport from '@/components/ReportExport/ReportExport.vue';
+import PageHeader from '@/components/PageHeader.vue';
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: currentAudit.value?.seo_score_avg?.toFixed(1) || '-', label: 'SEO 均分', type: 'success' },
+  { value: currentAudit.value?.geo_score_avg?.toFixed(1) || '-', label: 'GEO 均分', type: 'primary' },
+]);
 
 const formRef = ref();
 const loading = ref(false);

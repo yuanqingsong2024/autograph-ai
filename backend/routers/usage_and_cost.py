@@ -106,24 +106,30 @@ async def get_cost_summary(
             start = now.replace(hour=0, minute=0, second=0, microsecond=0)
             end = now
             
-        stats = await tracker.get_user_stats(
-            user_id=user_id,
-            start_date=start,
-            end_date=end
-        )
-        
-        total_cost = stats['total']['cost']
-        total_calls = stats['total']['requests']
-        
-        # 转换 by_provider 数据为 service_stats
-        service_stats = {}
-        for item in stats['by_provider']:
-            provider = item['provider']
-            service_stats[provider] = {
-                "calls": item['requests'],
-                "cost": item['cost']
-            }
+        try:
+            stats = await tracker.get_user_stats(
+                user_id=user_id,
+                start_date=start,
+                end_date=end
+            )
             
+            total_cost = stats['total']['cost']
+            total_calls = stats['total']['requests']
+            
+            # 转换 by_provider 数据为 service_stats
+            service_stats = {}
+            for item in stats['by_provider']:
+                provider = item['provider']
+                service_stats[provider] = {
+                    "calls": item['requests'],
+                    "cost": item['cost']
+                }
+        except Exception as e:
+            logger.warning(f"UsageTracker 查询失败，使用零数据: {e}")
+            total_cost = 0
+            total_calls = 0
+            service_stats = {}
+        
         platform_stats = {} 
         
         return {

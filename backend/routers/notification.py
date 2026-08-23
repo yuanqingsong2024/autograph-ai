@@ -56,8 +56,8 @@ async def get_notification_list(
         
         # 获取通知列表
         list_query = f"""
-            SELECT id, title, content, type, is_read, priority, 
-                   created_at, updated_at, extra_data
+            SELECT id, title, content, type, is_read, 
+                   created_at
             FROM notifications 
             WHERE {where_clause}
             ORDER BY created_at DESC 
@@ -69,18 +69,15 @@ async def get_notification_list(
         # 转换为前端期望的格式
         items = []
         for notification in notifications:
-            extra_data = json.loads(notification["extra_data"]) if notification["extra_data"] else {}
-            
             items.append({
                 "id": notification["id"],
                 "title": notification["title"],
                 "content": notification["content"],
                 "type": notification["type"],
-                "is_read": bool(notification["is_read"]),
-                "priority": notification["priority"],
+                "is_read": bool(notification["is_read"]) if notification["is_read"] else False,
                 "created_at": notification["created_at"],
-                "updated_at": notification["updated_at"],
-                "extra_data": extra_data
+                "updated_at": notification["created_at"],
+                "extra_data": {}
             })
         
         return BaseResponse(

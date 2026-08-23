@@ -50,7 +50,7 @@ export const sort = {
 
 export const cost = {
   getSummary: (params: { start_date?: string; end_date?: string }) =>
-    service.get("/api/cost-stats/summary", { params }),
+    service.get("/cost-stats/summary", { params }),
   getTrend: (params: { start_date?: string; end_date?: string; granularity?: string }) =>
     service.get("/api/cost-stats/trend", { params }),
   getReport: (params: { start_date: string; end_date: string; format?: string }) =>
@@ -67,13 +67,13 @@ export const cost = {
 };
 
 export const statistics = {
-  getUserStats: () => service.get("/api/statistics/user"),
+  getUserStats: () => service.get("/statistics/user"),
   getGrowthStats: () => service.get("/api/statistics/growth"),
 };
 
 export const trending = {
   getTopics: (params: { platform?: string; limit?: number }) =>
-    service.get("/api/trending/topics", { params }),
+    service.get("/trending/topics", { params }),
   getPlatforms: () => service.get("/api/trending/platforms"),
   refresh: (platform: string) =>
     service.post("/api/trending/refresh", null, { params: { platform } }),

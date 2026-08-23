@@ -1,23 +1,13 @@
 <template>
   <div class="geo-optimize page-background">
     <div class="geo-optimize-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><MagicStick /></el-icon>
-              GEO 内容优化
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              基于 GEO 分析的智能优化建议，支持本地分析和 AI 辅助优化
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="GEO 内容优化"
+          subtitle="基于 GEO 分析的智能优化建议，支持本地分析和 AI 辅助优化"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -644,8 +634,15 @@ import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
+import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: geoStore.platforms.length, label: '支持平台', type: 'primary' },
+  { value: result.value?.optimized_score || '-', label: '优化后得分', type: 'success' },
+]);
 
 // 表单数据
 const form = ref({

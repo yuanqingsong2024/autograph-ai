@@ -1,23 +1,13 @@
 <template>
   <div class="geo-analyze page-background">
     <div class="geo-analyze-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Cpu /></el-icon>
-              GEO 内容分析
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              评估内容在 AI 搜索/对话平台（豆包、ChatGPT、Claude 等）中的引用潜力
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="GEO 内容分析"
+          subtitle="评估内容在 AI 搜索/对话平台（豆包、ChatGPT、Claude 等）中的引用潜力"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -268,8 +258,15 @@ import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import ReportCard from "./components/ReportCard.vue";
+import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: geoStore.platforms.length, label: '支持平台', type: 'primary' },
+  { value: result.value?.score || '-', label: 'GEO 得分', type: 'success' },
+]);
 
 // 安全的结果引用（避免模板中 null 检查）
 const result = computed(() => geoStore.analyzeResult!);

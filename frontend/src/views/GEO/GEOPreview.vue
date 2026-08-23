@@ -1,23 +1,13 @@
 <template>
   <div class="geo-preview page-background">
     <div class="geo-preview-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Monitor /></el-icon>
-              多平台预览
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              模拟内容在各大 AI 平台的展示效果，对比适配度
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="多平台预览"
+          subtitle="模拟内容在各大 AI 平台的展示效果，对比适配度"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -209,8 +199,15 @@ import { Monitor } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
+import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: availablePlatforms.value.length, label: '支持平台', type: 'primary' },
+  { value: wordCount.value, label: '字数', type: 'info' },
+]);
 
 const form = ref({
   title: "",

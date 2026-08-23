@@ -1,23 +1,13 @@
 <template>
   <div class="seo-optimize page-background">
     <div class="seo-optimize-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><MagicStick /></el-icon>
-              SEO 内容优化
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              AI 驱动的内容优化，提升 SEO 与可读性，自动记录历史与配额
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="SEO 内容优化"
+          subtitle="AI 驱动的内容优化，提升 SEO 与可读性，自动记录历史与配额"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <div class="optimize-layout">
@@ -332,10 +322,17 @@ import {
 } from "@element-plus/icons-vue";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import SkeletonTable from "@/components/SkeletonTable.vue";
+import PageHeader from "@/components/PageHeader.vue";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import { useSeoStore } from "@/stores/seo";
 
 const seoStore = useSeoStore();
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: seoStore.quota?.daily_remaining ?? '-', label: '今日剩余', type: 'success' },
+  { value: planLabel.value, label: '当前套餐', type: 'primary' },
+]);
 
 const form = reactive({
   content: "",

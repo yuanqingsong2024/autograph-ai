@@ -11,64 +11,13 @@
           :result-data="{ generatedCount: historyData.length }"
         />
 
-        <!-- 紧凑型页面标题 -->
-        <div class="page-header page-header-compact">
-          <!-- 背景装饰层 -->
-          <div class="header-background">
-            <div class="header-gradient"></div>
-            <div class="header-pattern"></div>
-          </div>
-
-          <!-- 内容层 -->
-          <div class="header-content header-content-compact">
-            <div class="header-text header-text-compact">
-              <h1 class="header-title header-title-compact">
-                <el-icon class="title-icon title-icon-compact"
-                  ><MagicStick
-                /></el-icon>
-                AI智能内容生成
-              </h1>
-              <p class="header-subtitle header-subtitle-compact">
-                基于先进的AI技术，快速生成高质量、个性化的内容
-              </p>
-            </div>
-            <div class="header-stats header-stats-compact">
-              <div class="stat-card stat-card-compact">
-                <div class="stat-icon success">
-                  <el-icon><Document /></el-icon>
-                </div>
-                <div class="stat-content">
-                  <div class="stat-value">{{ historyData.length }}</div>
-                  <div class="stat-label">已生成</div>
-                </div>
-              </div>
-              <div class="stat-card stat-card-compact">
-                <div class="stat-icon primary">
-                  <el-icon><Folder /></el-icon>
-                </div>
-                <div class="stat-content">
-                  <div class="stat-value">
-                    {{ availableDataSources.length }}
-                  </div>
-                  <div class="stat-label">数据源</div>
-                </div>
-              </div>
-              <div class="stat-card stat-card-compact">
-                <div class="stat-icon" :class="generating ? 'warning' : 'info'">
-                  <el-icon
-                    ><MagicStick v-if="!generating" /><Loading v-else
-                  /></el-icon>
-                </div>
-                <div class="stat-content">
-                  <div class="stat-value">
-                    {{ generating ? "生成中" : "就绪" }}
-                  </div>
-                  <div class="stat-label">状态</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <!-- 统一页面头部 -->
+        <PageHeader
+          title="AI智能内容生成"
+          subtitle="基于先进的AI技术，快速生成高质量、个性化的内容"
+          :stats="headerStats"
+          :compact="true"
+        />
         
         <el-tabs v-model="activeTab" class="ai-generation-tabs">
           <el-tab-pane label="📝 文本/长文生成" name="text">
@@ -363,9 +312,16 @@ import RichTextEditor from "@/components/RichTextEditor.vue";
 // 导入composable
 import { useAIGeneration } from "@/composables/useAIGeneration";
 import { useRipple } from "@/composables/useRipple";
+import PageHeader from "@/components/PageHeader.vue";
 
 // 导入 workflow store - Requirements 2.1, 2.2, 2.3, 4.6
 import { useWorkflowStore, DATA_CHANGE_EVENTS } from "@/stores/workflow";
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: historyData.value?.length || 0, label: '生成记录', type: 'primary' },
+  { value: availableDataSources.value?.length || 0, label: '数据源', type: 'success' },
+]);
 
 // Active Tab
 const activeTab = ref('text');

@@ -468,7 +468,7 @@ async def get_generation_stats(
                 COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
                 COUNT(CASE WHEN status = 'draft' THEN 1 END) as drafts,
                 SUM(word_count) as total_words
-            FROM generated_contents 
+            FROM generated_content 
             WHERE user_id = ?
         """
 
@@ -487,7 +487,7 @@ async def get_generation_stats(
         # 今日生成数
         today_query = """
             SELECT COUNT(*) as today_count 
-            FROM generated_contents 
+            FROM generated_content 
             WHERE user_id = ? AND date(created_at) = date('now')
         """
         today_result = db_manager.execute_query(today_query, [current_user["id"]])

@@ -1,3 +1,4 @@
+import { service } from "@/api/client";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("dashboard-stats-service");
 
@@ -84,9 +85,7 @@ export class DashboardStatsService {
   // 获取数据采集统计
   static async getDataCollectionStats() {
     try {
-      const response = await fetch("/api/data-collection/stats");
-      if (!response.ok) throw new Error("数据采集统计获取失败");
-      return response.json();
+      return await service.get("/data-collection/stats");
     } catch (error) {
       log.warn("数据采集统计API调用失败:", error);
       throw error;
@@ -96,9 +95,7 @@ export class DashboardStatsService {
   // 获取AI生成统计
   static async getAiGenerationStats() {
     try {
-      const response = await fetch("/api/ai-generation/stats");
-      if (!response.ok) throw new Error("AI生成统计获取失败");
-      return response.json();
+      return await service.get("/ai-generation/stats");
     } catch (error) {
       log.warn("AI生成统计API调用失败:", error);
       throw error;
@@ -108,9 +105,7 @@ export class DashboardStatsService {
   // 获取发布统计
   static async getPublishingStats() {
     try {
-      const response = await fetch("/api/publishing/stats");
-      if (!response.ok) throw new Error("发布统计获取失败");
-      return response.json();
+      return await service.get("/publishing/stats");
     } catch (error) {
       log.warn("发布统计API调用失败:", error);
       throw error;
@@ -120,9 +115,7 @@ export class DashboardStatsService {
   // 获取平台统计
   static async getPlatformStats() {
     try {
-      const response = await fetch("/api/configs/overview");
-      if (!response.ok) throw new Error("平台统计获取失败");
-      const result = await response.json();
+      const result = await service.get("/configs/overview");
       // 转换数据格式以匹配原有逻辑
       return {
         data: {

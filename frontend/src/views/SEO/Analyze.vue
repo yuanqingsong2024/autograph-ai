@@ -1,23 +1,13 @@
 <template>
   <div class="seo-analyze page-background">
     <div class="seo-analyze-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Search /></el-icon>
-              SEO 内容分析
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              综合评估内容的 SEO、可读性、情感与敏感词，获取优化建议
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="SEO 内容分析"
+          subtitle="综合评估内容的 SEO、可读性、情感与敏感词，获取优化建议"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 输入表单 -->
@@ -293,12 +283,19 @@
 
 <script setup>
 import { ref, computed, reactive, toRef } from "vue";
-import { Search, WarningFilled, CircleCheckFilled, InfoFilled } from "@element-plus/icons-vue";
+import { WarningFilled, CircleCheckFilled, InfoFilled } from "@element-plus/icons-vue";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
+import PageHeader from "@/components/PageHeader.vue";
 import { useStaggerAnimation } from "@/composables/useStaggerAnimation";
 import { useSeoStore } from "@/stores/seo";
 
 const seoStore = useSeoStore();
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: seoStore.analyzeResult?.seo?.score || '-', label: 'SEO 得分', type: 'info' },
+  { value: seoStore.analyzeResult?.readability?.score || '-', label: '可读性', type: 'primary' },
+]);
 
 const form = reactive({
   content: "",

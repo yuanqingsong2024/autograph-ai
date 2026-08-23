@@ -1,9 +1,6 @@
 <template>
   <div class="future-login-root">
-    <div class="future-bg" :style="{ backgroundImage: `url(${bgImage})` }">
-      <div class="tech-grid"></div>
-      <div class="tech-glow"></div>
-    </div>
+    <div class="future-bg"></div>
 
     <!-- Window Controls -->
     <div class="window-controls">
@@ -30,19 +27,19 @@
             <div class="logo-ring"></div>
           </div>
 
-          <!-- Enriched Content: Feature Badges -->
+          <!-- Feature Badges -->
           <div class="brand-features">
             <div class="feature-tag">
               <div class="tag-dot"></div>
-              <span>智能创作</span>
+              <span>GEO/SEO 优化</span>
             </div>
             <div class="feature-tag">
               <div class="tag-dot"></div>
-              <span>数据洞察</span>
+              <span>AI 内容生成</span>
             </div>
             <div class="feature-tag">
               <div class="tag-dot"></div>
-              <span>自动发布</span>
+              <span>网站审计</span>
             </div>
           </div>
         </div>
@@ -54,7 +51,7 @@
             <span>System Online</span>
           </div>
           <div class="status-item">
-            <span>v2.4.0 (Stable)</span>
+            <span>v1.0.0</span>
           </div>
         </div>
 
@@ -66,7 +63,7 @@
       <div class="interface-right">
         <div class="auth-header">
           <h2>欢迎回来</h2>
-          <p>请输入您的凭证以访问工作区</p>
+          <p>登录以访问 GEO/SEO 内容优化平台</p>
         </div>
 
         <el-form
@@ -256,7 +253,7 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Login");
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -269,7 +266,6 @@ import {
   Message,
 } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
-import bgImage from "@/assets/login-bg-creative.png";
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -279,6 +275,15 @@ const registerVisible = ref(false);
 const isMaximized = ref(false);
 const forgotLoading = ref(false);
 const registerLoading = ref(false);
+
+// 登录页首屏 LCP 优化：页面挂载后立即预加载 Logo
+onMounted(() => {
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "image";
+  link.href = "/Autograph.ai.png?v=2";
+  document.head.appendChild(link);
+});
 
 const loginFormRef = ref(null);
 const registerFormRef = ref(null);
@@ -397,8 +402,6 @@ const showPrivacy = () => {};
 </script>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-
 .future-login-root {
   /* THEME VARIABLES - LIGHT FUTURE */
   --f-bg: #e0e7ff;
@@ -413,7 +416,7 @@ const showPrivacy = () => {};
   width: 100vw !important;
   height: 100vh !important;
   overflow: hidden !important;
-  font-family: "Inter", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -426,78 +429,23 @@ const showPrivacy = () => {};
 .future-bg {
   position: absolute;
   inset: 0;
-  background-color: #1e293b;
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
+  background: url('/login-bg.png') center/cover no-repeat;
   z-index: 0;
   overflow: hidden;
 }
 
-/* Dynamic Circuit Overlay */
+/* Geometric Pattern Overlay */
 .tech-grid {
-  position: absolute;
-  inset: -50%;
-  width: 200%;
-  height: 200%;
-  background-image:
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 60%,
-      rgba(37, 99, 235, 0.05) 61%,
-      transparent 62%
-    ),
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 50%,
-      rgba(37, 99, 235, 0.05) 51%,
-      transparent 52%
-    );
-  background-size: 100% 100%;
-  animation: pulse-ring 15s linear infinite;
-  pointer-events: none;
+  display: none;
 }
 
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.2);
-    opacity: 0;
-  }
-}
-
+/* Ambient Glow Effects */
 .tech-glow {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 60vw;
-  height: 60vw;
-  background: radial-gradient(
-    circle,
-    rgba(59, 130, 246, 0.15) 0%,
-    transparent 60%
-  );
-  animation: breathe 8s ease-in-out infinite;
-  pointer-events: none;
+  display: none;
 }
 
-@keyframes breathe {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0.5;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.1);
-    opacity: 0.8;
-  }
+.tech-glow-2 {
+  display: none;
 }
 
 /* Interface Container */
@@ -688,7 +636,7 @@ const showPrivacy = () => {};
 .status-item {
   font-size: 12px;
   color: #94a3b8; /* Light text */
-  font-family: "Inter", monospace;
+  font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
   display: flex;
   align-items: center;
   gap: 6px;

@@ -31,8 +31,6 @@
 </script>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap");
-
 .loader-root-custom {
   position: fixed;
   inset: 0;
@@ -42,7 +40,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Inter", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   z-index: 9999;
 }
 

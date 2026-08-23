@@ -45,7 +45,7 @@ export const user = {
 
 export const notification = {
   getList: (params: { page?: number; size?: number; read?: boolean }) =>
-    service.get("/api/notification/list", { params }),
+    service.get("/notification/list", { params }),
   getDetail: (id: string) =>
     service.get(`/api/notification/${parseInt(id, 10)}`),
   markAsRead: (id: string) =>

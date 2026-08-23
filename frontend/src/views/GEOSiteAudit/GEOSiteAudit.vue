@@ -1,23 +1,13 @@
 <template>
   <div class="geo-site-audit page-background">
     <div class="geo-site-audit-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><Cpu /></el-icon>
-              GEO 网站审计
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              系统化分析网站 GEO 表现，发现优化机会，对比竞品差距
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="GEO 网站审计"
+          subtitle="系统化分析网站 GEO 表现，发现优化机会，对比竞品差距"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -350,7 +340,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Cpu, Search, Link, DataLine, Document, Warning } from '@element-plus/icons-vue'
 import {
@@ -360,6 +350,12 @@ import {
   getPriorityLabel,
   getPriorityColor
 } from '@/api/modules/geoAudit'
+import PageHeader from '@/components/PageHeader.vue'
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: auditResult.value?.summary?.overall_geo_score || '-', label: 'GEO 得分', type: 'success' },
+]);
 
 // 表单数据
 const auditForm = reactive({

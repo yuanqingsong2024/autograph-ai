@@ -1,23 +1,13 @@
 <template>
   <div class="brand-monitor page-background">
     <div class="brand-monitor-container">
-      <!-- 页面标题 -->
-      <div class="page-header page-header-compact">
-        <div class="header-background">
-          <div class="header-gradient"></div>
-          <div class="header-pattern"></div>
-        </div>
-        <div class="header-content header-content-compact">
-          <div class="header-text header-text-compact">
-            <h1 class="header-title header-title-compact">
-              <el-icon class="title-icon title-icon-compact"><TrendCharts /></el-icon>
-              品牌监控
-            </h1>
-            <p class="header-subtitle header-subtitle-compact">
-              追踪品牌在各大 AI 平台中的提及情况，分析舆情趋势
-            </p>
-          </div>
-        </div>
+      <div class="main-content-area">
+        <PageHeader
+          title="品牌监控"
+          subtitle="追踪品牌在各大 AI 平台中的提及情况，分析舆情趋势"
+          :stats="headerStats"
+          :compact="true"
+        />
       </div>
 
       <!-- 主内容区域 -->
@@ -229,8 +219,15 @@ import { ref, computed, onMounted } from "vue";
 import { TrendCharts, Plus, Monitor, CircleCheck, Warning } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
+import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
+
+// 页面头部统计
+const headerStats = computed(() => [
+  { value: geoStore.monitoredBrands.length, label: '监控品牌', type: 'primary' },
+  { value: totalMentions, label: '总提及', type: 'success' },
+]);
 
 const selectedBrand = ref<string>("");
 const filterPlatform = ref("");
