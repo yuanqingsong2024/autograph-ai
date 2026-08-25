@@ -133,7 +133,6 @@ const warningMessage = computed(() => {
 const providerColors: Record<string, string> = {
   'openai': '#10a37f',
   'anthropic': '#d97706',
-  'claude': '#2563eb',
   'claude': '#7c3aed',
   'google': '#ea4335',
   'azure': '#0078d4',
