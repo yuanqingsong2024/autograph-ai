@@ -45,6 +45,41 @@ export interface ProcessResult {
   adapted?: Record<string, string>
 }
 
+// SEO/GEO 导入相关接口
+export interface SEOImportData {
+  keywords: string[]
+  seo_score?: number
+  suggestions: string[]
+  optimized_content?: string
+  meta_description?: string
+  meta_keywords?: string[]
+  title_tag?: string
+  headings?: Record<string, any>
+}
+
+export interface GEOImportData {
+  entities: { name: string; type: string; mentions: number }[]
+  score?: number
+  citation_suggestions: string[]
+  eeat_score?: {
+    experience: number
+    expertise: number
+    authoritativeness: number
+    trustworthiness: number
+  }
+  structure_score?: Record<string, number>
+  platform_recommendations?: Record<string, any>
+}
+
+export interface ImportHistoryItem {
+  id: number
+  type: 'seo' | 'geo'
+  title: string
+  date: string
+  keywords_count?: number
+  entities_count?: number
+}
+
 /**
  * 获取审核模式列表
  */
@@ -93,4 +128,60 @@ export function processContent(data: {
   forbidden_words?: string[]
 }) {
   return request.post<ProcessResult>('/workspace/process', data)
+}
+
+// ============================================================================
+// SEO/GEO 导入相关接口
+// ============================================================================
+
+/**
+ * 获取最新的 SEO 分析结果
+ */
+export function getLatestSeoAnalysis() {
+  return request.get<SEOImportData>('/workspace/import/seo/latest')
+}
+
+/**
+ * 根据 ID 获取 SEO 分析结果
+ */
+export function getSeoAnalysisById(analysisId: number) {
+  return request.get<SEOImportData>(`/workspace/import/seo/${analysisId}`)
+}
+
+/**
+ * 获取最新的 GEO 分析结果
+ */
+export function getLatestGeoAnalysis() {
+  return request.get<GEOImportData>('/workspace/import/geo/latest')
+}
+
+/**
+ * 根据 ID 获取 GEO 分析结果
+ */
+export function getGeoAnalysisById(analysisId: number) {
+  return request.get<GEOImportData>(`/workspace/import/geo/${analysisId}`)
+}
+
+/**
+ * 合并 SEO 和 GEO 数据生成优化内容
+ */
+export function mergeSeoGeoContent(data: {
+  seo_data?: SEOImportData
+  geo_data?: GEOImportData
+  original_content?: string
+}) {
+  return request.post<{
+    merged_content: string
+    title: string
+    keywords: string[]
+    suggestions: string[]
+    metadata: Record<string, any>
+  }>('/workspace/import/merge', data)
+}
+
+/**
+ * 获取导入历史记录
+ */
+export function getImportHistory(limit: number = 10) {
+  return request.get<{ history: ImportHistoryItem[] }>('/workspace/import/history', { params: { limit } })
 }
