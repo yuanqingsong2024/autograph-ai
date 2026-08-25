@@ -18,6 +18,8 @@ const Workflows = () => import("@/views/Workflows/index.vue");
 const SeoAnalyze = () => import("@/views/SEO/Analyze.vue");
 const SeoOptimize = () => import("@/views/SEO/Optimize.vue");
 const Workspace = () => import("@/views/Workspace/index.vue");
+const GeoAnalyze = () => import("@/views/GEO/GEOAnalyze.vue");
+const GeoOptimize = () => import("@/views/GEO/GEOOptimize.vue");
 
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
@@ -123,6 +125,26 @@ const routes = [
         meta: {
           title: "SEO 优化",
           icon: "MagicStick",
+        },
+      },
+      // GEO 分析
+      {
+        path: "geo/analyze",
+        name: "GeoAnalyze",
+        component: GeoAnalyze,
+        meta: {
+          title: "GEO 分析",
+          icon: "Monitor",
+        },
+      },
+      // GEO 优化
+      {
+        path: "geo/optimize",
+        name: "GeoOptimize",
+        component: GeoOptimize,
+        meta: {
+          title: "GEO 优化",
+          icon: "DataLine",
         },
       },
       // 独立页面路由（提供完整功能，支持直接访问）

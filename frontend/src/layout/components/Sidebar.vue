@@ -30,6 +30,12 @@
           <template #title>创作中心</template>
         </el-menu-item>
 
+        <!-- 内容工作台 -->
+        <el-menu-item index="/workspace">
+          <el-icon><Aim /></el-icon>
+          <template #title>内容工作台</template>
+        </el-menu-item>
+
         <!-- 内容库 - 统一管理所有历史内容 -->
         <el-menu-item index="/content-library">
           <el-icon><FolderOpened /></el-icon>
@@ -46,6 +52,18 @@
         <el-menu-item index="/seo/optimize">
           <el-icon><MagicStick /></el-icon>
           <template #title>SEO 优化</template>
+        </el-menu-item>
+
+        <!-- GEO 分析 -->
+        <el-menu-item index="/geo/analyze">
+          <el-icon><Monitor /></el-icon>
+          <template #title>GEO 分析</template>
+        </el-menu-item>
+
+        <!-- GEO 优化 -->
+        <el-menu-item index="/geo/optimize">
+          <el-icon><DataLine /></el-icon>
+          <template #title>GEO 优化</template>
         </el-menu-item>
 
         <!-- 系统设置 -->
@@ -76,6 +94,9 @@ import {
   FolderOpened,
   Search,
   MagicStick,
+  Monitor,
+  DataLine,
+  Aim,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
@@ -94,6 +115,9 @@ const activeMenu = computed(() => {
   if (path.startsWith("/creation-center")) {
     return "/creation-center";
   }
+  if (path.startsWith("/workspace")) {
+    return "/workspace";
+  }
   if (path.startsWith("/content-library")) {
     return "/content-library";
   }
@@ -102,6 +126,12 @@ const activeMenu = computed(() => {
   }
   if (path.startsWith("/seo/optimize")) {
     return "/seo/optimize";
+  }
+  if (path.startsWith("/geo/analyze")) {
+    return "/geo/analyze";
+  }
+  if (path.startsWith("/geo/optimize")) {
+    return "/geo/optimize";
   }
   // 旧路由重定向到创作中心
   if (path.startsWith("/data-collection")) {
