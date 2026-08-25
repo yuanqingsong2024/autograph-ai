@@ -1,0 +1,679 @@
+<template>
+  <div class="workspace page-background">
+    <div class="workspace-container">
+      <div class="main-content-area">
+        <!-- 页面头部 -->
+        <PageHeader
+          title="内容工作台"
+          subtitle="一站式内容生成、审核与发布"
+          :icon="Target"
+          :stats="headerStats"
+          :compact="true"
+        />
+
+        <!-- 来源选择标签 -->
+        <div class="source-tabs">
+          <div
+            v-for="tab in sourceTabs"
+            :key="tab.value"
+            class="source-tab"
+            :class="{ active: currentSource === tab.value }"
+            @click="currentSource = tab.value"
+          >
+            <el-icon class="tab-icon"><component :is="tab.icon" /></el-icon>
+            <span class="tab-label">{{ tab.label }}</span>
+            <span class="tab-desc">{{ tab.desc }}</span>
+          </div>
+        </div>
+
+        <!-- 主内容区域 -->
+        <div class="workspace-main">
+          <!-- 左侧：输入区域 -->
+          <div class="input-section">
+            <el-card class="input-card">
+              <template #header>
+                <div class="card-header">
+                  <span>内容输入</span>
+                  <el-tag v-if="currentSource !== 'manual'" size="small" type="info">
+                    {{ getSourceLabel(currentSource) }}
+                  </el-tag>
+                </div>
+              </template>
+
+              <!-- 手动输入 -->
+              <div v-if="currentSource === 'manual'" class="manual-input">
+                <el-input
+                  v-model="contentForm.title"
+                  placeholder="输入标题（可选）"
+                  clearable
+                  class="title-input"
+                />
+                <el-input
+                  v-model="contentForm.content"
+                  type="textarea"
+                  :rows="12"
+                  placeholder="输入正文内容..."
+                  resize="vertical"
+                />
+                <div class="input-hint">
+                  支持粘贴或输入要处理的内容文本
+                </div>
+              </div>
+
+              <!-- 文件上传 -->
+              <div v-else-if="currentSource === 'file'" class="file-upload">
+                <el-upload
+                  drag
+                  :action="uploadUrl"
+                  :headers="uploadHeaders"
+                  :on-success="handleUploadSuccess"
+                  :on-error="handleUploadError"
+                  accept=".txt,.md,.docx,.pdf"
+                  multiple
+                >
+                  <el-icon class="upload-icon"><UploadFilled /></el-icon>
+                  <div class="upload-text">
+                    拖拽文件到此处，或<em>点击上传</em>
+                  </div>
+                  <template #tip>
+                    <div class="upload-tip">
+                      支持 TXT、Markdown、DOCX、PDF 格式
+                    </div>
+                  </template>
+                </el-upload>
+              </div>
+
+              <!-- SEO 导入 -->
+              <div v-else-if="currentSource === 'seo'" class="seo-import">
+                <el-empty description="从 SEO 分析页面导入" :image-size="80">
+                  <template #image>
+                    <div class="import-illustration">
+                      <el-icon><DataLine /></el-icon>
+                    </div>
+                  </template>
+                  <el-button type="primary" @click="importFromSeo">
+                    从 SEO 分析导入
+                  </el-button>
+                </el-empty>
+                <div v-if="seoData" class="imported-data">
+                  <el-descriptions :column="1" border size="small">
+                    <el-descriptions-item label="关键词">
+                      {{ seoData.keywords?.join(', ') || '-' }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="SEO 评分">
+                      {{ seoData.seoScore || '-' }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="优化建议">
+                      {{ seoData.suggestions?.slice(0, 2).join('；') || '-' }}
+                    </el-descriptions-item>
+                  </el-descriptions>
+                </div>
+              </div>
+
+              <!-- GEO 导入 -->
+              <div v-else-if="currentSource === 'geo'" class="geo-import">
+                <el-empty description="从 GEO 分析页面导入" :image-size="80">
+                  <template #image>
+                    <div class="import-illustration">
+                      <el-icon><Monitor /></el-icon>
+                    </div>
+                  </template>
+                  <el-button type="primary" @click="importFromGeo">
+                    从 GEO 分析导入
+                  </el-button>
+                </el-empty>
+                <div v-if="geoData" class="imported-data">
+                  <el-descriptions :column="1" border size="small">
+                    <el-descriptions-item label="实体信息">
+                      {{ geoData.entities?.length || 0 }} 个
+                    </el-descriptions-item>
+                    <el-descriptions-item label="GEO 评分">
+                      {{ geoData.score || '-' }}
+                    </el-descriptions-item>
+                    <el-descriptions-item label="引用建议">
+                      {{ geoData.citationSuggestions?.slice(0, 2).join('；') || '-' }}
+                    </el-descriptions-item>
+                  </el-descriptions>
+                </div>
+              </div>
+            </el-card>
+          </div>
+
+          <!-- 右侧：配置区域 -->
+          <div class="config-section">
+            <!-- 品牌选择 -->
+            <BrandSelector v-model="selectedBrand" />
+
+            <!-- 平台选择 -->
+            <PlatformSelector v-model="selectedPlatforms" />
+
+            <!-- 审核模式 -->
+            <AuditModeSelector v-model="auditMode" />
+
+            <!-- 操作按钮 -->
+            <div class="action-buttons">
+              <el-button type="primary" size="large" :loading="processing" @click="handleProcess">
+                <el-icon><MagicStick /></el-icon>
+                开始处理
+              </el-button>
+              <el-button size="large" @click="handleReset">
+                <el-icon><RefreshLeft /></el-icon>
+                重置
+              </el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 处理结果区域 -->
+        <div v-if="result" class="result-section">
+          <el-card class="result-card">
+            <template #header>
+              <div class="card-header">
+                <span>处理结果</span>
+                <el-tag :type="result.status === 'success' ? 'success' : 'warning'" size="small">
+                  {{ result.status === 'success' ? '已完成' : '待处理' }}
+                </el-tag>
+              </div>
+            </template>
+
+            <!-- AI 审核结果 -->
+            <div v-if="result.audit" class="audit-result">
+              <div class="audit-score">
+                <el-progress
+                  type="circle"
+                  :percentage="result.audit.score"
+                  :color="getScoreColor(result.audit.score)"
+                  :width="100"
+                >
+                  <template #default>
+                    <span class="score-value">{{ result.audit.score }}</span>
+                    <span class="score-label">风险分</span>
+                  </template>
+                </el-progress>
+              </div>
+
+              <div class="audit-issues">
+                <div
+                  v-for="issue in result.audit.issues"
+                  :key="issue.id"
+                  class="issue-item"
+                  :class="`priority-${issue.priority}`"
+                >
+                  <el-icon :class="getIssueIcon(issue.priority)">
+                    <component :is="getIssueIcon(issue.priority)" />
+                  </el-icon>
+                  <span class="issue-text">{{ issue.message }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 平台适配预览 -->
+            <div v-if="result.adapted" class="adapted-preview">
+              <el-tabs>
+                <el-tab-pane
+                  v-for="platform in selectedPlatforms"
+                  :key="platform"
+                  :label="getPlatformLabel(platform)"
+                  :name="platform"
+                >
+                  <div class="preview-content">
+                    <pre>{{ result.adapted[platform] }}</pre>
+                  </div>
+                </el-tab-pane>
+              </el-tabs>
+            </div>
+          </el-card>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * Workspace - 内容工作台主页面
+ * 
+ * 功能：
+ * - 多来源内容输入（手动/文件/SEO导入/GEO导入）
+ * - 品牌选择
+ * - 平台选择
+ * - AI 审核模式
+ * - 处理结果展示
+ */
+import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
+import {
+  EditPen,
+  UploadFilled,
+  DataLine,
+  Monitor,
+  MagicStick,
+  RefreshLeft,
+  Warning,
+  CircleCheck,
+  InfoFilled
+} from '@element-plus/icons-vue'
+import PageHeader from '@/components/PageHeader.vue'
+import BrandSelector from './components/BrandSelector.vue'
+import PlatformSelector from './components/PlatformSelector.vue'
+import AuditModeSelector from './components/AuditModeSelector.vue'
+
+// 来源选项
+const sourceTabs = [
+  { value: 'manual', label: '手动输入', desc: '直接输入内容', icon: 'EditPen' },
+  { value: 'file', label: '文件上传', desc: '支持多种格式', icon: 'Upload' },
+  { value: 'seo', label: 'SEO 导入', desc: '从分析结果导入', icon: 'DataLine' },
+  { value: 'geo', label: 'GEO 导入', desc: '从分析结果导入', icon: 'Monitor' }
+]
+
+// 当前来源
+const currentSource = ref('manual')
+
+// 内容表单
+const contentForm = reactive({
+  title: '',
+  content: ''
+})
+
+// 选中的品牌
+const selectedBrand = ref<number | null>(null)
+
+// 选中的平台
+const selectedPlatforms = ref<string[]>([])
+
+// 审核模式
+const auditMode = ref<'strict' | 'standard' | 'lenient'>('standard')
+
+// 处理状态
+const processing = ref(false)
+
+// 处理结果
+const result = ref<any>(null)
+
+// SEO 导入数据
+const seoData = ref<any>(null)
+
+// GEO 导入数据
+const geoData = ref<any>(null)
+
+// 上传配置
+const uploadUrl = '/api/v1/workspace/upload'
+const uploadHeaders = {}
+
+// 头部统计
+const headerStats = computed(() => [
+  { value: '4', label: '来源类型', type: 'primary' },
+  { value: '3', label: '支持平台', type: 'success' },
+  { value: '3', label: '审核模式', type: 'warning' }
+])
+
+// 获取来源标签
+function getSourceLabel(source: string): string {
+  const labels: Record<string, string> = {
+    manual: '手动输入',
+    file: '文件上传',
+    seo: 'SEO 导入',
+    geo: 'GEO 导入'
+  }
+  return labels[source] || source
+}
+
+// 获取平台标签
+function getPlatformLabel(platform: string): string {
+  const labels: Record<string, string> = {
+    weibo: '微博',
+    zhihu: '知乎',
+    xiaohongshu: '小红书',
+    douyin: '抖音',
+    wechat: '微信公众号'
+  }
+  return labels[platform] || platform
+}
+
+// 获取分数颜色
+function getScoreColor(score: number): string {
+  if (score >= 80) return '#67c23a'
+  if (score >= 60) return '#e6a23c'
+  return '#f56c6c'
+}
+
+// 获取问题图标
+function getIssueIcon(priority: string) {
+  const icons: Record<string, any> = {
+    high: Warning,
+    medium: InfoFilled,
+    low: CircleCheck
+  }
+  return icons[priority] || InfoFilled
+}
+
+// 文件上传成功
+function handleUploadSuccess(response: any) {
+  contentForm.content = response.data?.content || ''
+  ElMessage.success('文件上传成功')
+}
+
+// 文件上传失败
+function handleUploadError(error: any) {
+  ElMessage.error('文件上传失败：' + (error.message || '未知错误'))
+}
+
+// 从 SEO 导入
+function importFromSeo() {
+  ElMessage.info('从 SEO 分析页面导入（需先完成分析）')
+  // TODO: 实现从 SEO 分析页面导入
+}
+
+// 从 GEO 导入
+function importFromGeo() {
+  ElMessage.info('从 GEO 分析页面导入（需先完成分析）')
+  // TODO: 实现从 GEO 分析页面导入
+}
+
+// 处理内容
+async function handleProcess() {
+  if (!contentForm.content.trim()) {
+    ElMessage.warning('请输入内容')
+    return
+  }
+  if (selectedPlatforms.value.length === 0) {
+    ElMessage.warning('请选择至少一个发布平台')
+    return
+  }
+
+  processing.value = true
+  try {
+    // TODO: 调用后端 API
+    result.value = {
+      status: 'success',
+      audit: {
+        score: 85,
+        issues: [
+          { id: 1, priority: 'low', message: '内容质量良好' }
+        ]
+      },
+      adapted: {
+        weibo: '# 微博适配内容\n这是一条微博...',
+        zhihu: '# 知乎适配内容\n这是一篇知乎回答...'
+      }
+    }
+    ElMessage.success('处理完成')
+  } catch (error) {
+    ElMessage.error('处理失败')
+  } finally {
+    processing.value = false
+  }
+}
+
+// 重置
+function handleReset() {
+  contentForm.title = ''
+  contentForm.content = ''
+  selectedBrand.value = null
+  selectedPlatforms.value = []
+  auditMode.value = 'standard'
+  result.value = null
+  seoData.value = null
+  geoData.value = null
+}
+</script>
+
+<style scoped lang="scss">
+.workspace {
+  min-height: 100vh;
+  padding: var(--page-padding, 12px);
+}
+
+.workspace-container {
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.main-content-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap, 12px);
+}
+
+/* 来源选择标签 */
+.source-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.source-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+
+  &:hover {
+    border-color: var(--el-color-primary-light-7);
+    transform: translateY(-2px);
+  }
+
+  &.active {
+    border-color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+}
+
+.tab-icon {
+  font-size: 28px;
+  color: var(--el-color-primary);
+  margin-bottom: 8px;
+}
+
+.tab-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  margin-bottom: 4px;
+}
+
+.tab-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+/* 主内容区域 */
+.workspace-main {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  gap: 20px;
+}
+
+.input-section,
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+}
+
+/* 手动输入 */
+.manual-input {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.title-input {
+  margin-bottom: 8px;
+}
+
+.input-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  text-align: center;
+}
+
+/* 文件上传 */
+.file-upload {
+  padding: 20px;
+}
+
+.upload-icon {
+  font-size: 48px;
+  color: var(--el-color-primary);
+  margin-bottom: 12px;
+}
+
+.upload-text {
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+
+  em {
+    color: var(--el-color-primary);
+    font-style: normal;
+  }
+}
+
+.upload-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 8px;
+}
+
+/* 导入区域 */
+.import-illustration {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--el-color-primary-light-9);
+  border-radius: 50%;
+
+  .el-icon {
+    font-size: 32px;
+    color: var(--el-color-primary);
+  }
+}
+
+.imported-data {
+  margin-top: 16px;
+}
+
+/* 操作按钮 */
+.action-buttons {
+  display: flex;
+  gap: 12px;
+
+  .el-button {
+    flex: 1;
+  }
+}
+
+/* 结果区域 */
+.result-section {
+  margin-top: 20px;
+}
+
+.audit-result {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.audit-score {
+  flex-shrink: 0;
+}
+
+.score-value {
+  font-size: 24px;
+  font-weight: 700;
+  display: block;
+}
+
+.score-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.audit-issues {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.issue-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+
+  &.priority-high {
+    background: var(--el-color-danger-light-9);
+    color: var(--el-color-danger);
+  }
+
+  &.priority-medium {
+    background: var(--el-color-warning-light-9);
+    color: var(--el-color-warning);
+  }
+
+  &.priority-low {
+    background: var(--el-color-success-light-9);
+    color: var(--el-color-success);
+  }
+}
+
+.adapted-preview {
+  margin-top: 16px;
+}
+
+.preview-content {
+  max-height: 400px;
+  overflow-y: auto;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+  padding: 16px;
+
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+  }
+}
+
+/* 响应式 */
+@media (max-width: 1200px) {
+  .workspace-main {
+    grid-template-columns: 1fr;
+  }
+
+  .source-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .source-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .audit-result {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+</style>

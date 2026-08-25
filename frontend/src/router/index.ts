@@ -17,6 +17,7 @@ const UserProfile = () => import("@/views/UserProfile/index.vue");
 const Workflows = () => import("@/views/Workflows/index.vue");
 const SeoAnalyze = () => import("@/views/SEO/Analyze.vue");
 const SeoOptimize = () => import("@/views/SEO/Optimize.vue");
+const Workspace = () => import("@/views/Workspace/index.vue");
 
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
@@ -92,6 +93,16 @@ const routes = [
         meta: {
           title: "内容库",
           icon: "FolderOpened",
+        },
+      },
+      // 内容工作台 - 核心功能入口
+      {
+        path: "workspace",
+        name: "Workspace",
+        component: Workspace,
+        meta: {
+          title: "内容工作台",
+          icon: "Target",
         },
       },
       // SEO 分析
