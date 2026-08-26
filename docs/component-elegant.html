@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autograph.ai - 优雅组件设计系统</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --primary: #4a90d9;
+      --primary-light: #6ba5e7;
+      --primary-dark: #3a7bc8;
+      --success: #52c97d;
+      --warning: #f5a623;
+      --danger: #e05c5c;
+      --bg: #f7f8fa;
+      --white: #ffffff;
+      --text: #2d3748;
+      --text-secondary: #6b7280;
+      --text-muted: #9ca3af;
+      --border: #e8ecf0;
+      --shadow: 0 2px 8px rgba(74, 144, 217, 0.08);
+      --shadow-hover: 0 4px 16px rgba(74, 144, 217, 0.15);
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 40px;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 40px 0 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--border);
+    }
+    
+    h3 {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 24px 0 12px;
+    }
+    
+    .card {
+      background: var(--white);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    
+    /* 颜色系统 */
+    .color-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .color-item {
+      width: 140px;
+    }
+    
+    .color-swatch {
+      height: 70px;
+      border-radius: 14px;
+      margin-bottom: 10px;
+    }
+    
+    .color-name {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    
+    .color-hex {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'SF Mono', monospace;
+    }
+    
+    /* 按钮系统 */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      box-shadow: 0 4px 12px rgba(74, 144, 217, 0.25);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(74, 144, 217, 0.35);
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #3dbd6e, var(--success));
+      color: white;
+      box-shadow: 0 4px 12px rgba(82, 201, 125, 0.25);
+    }
+    
+    .btn-warning {
+      background: linear-gradient(135deg, #e09520, var(--warning));
+      color: white;
+      box-shadow: 0 4px 12px rgba(245, 166, 35, 0.25);
+    }
+    
+    .btn-danger {
+      background: linear-gradient(135deg, #d45c5c, var(--danger));
+      color: white;
+      box-shadow: 0 4px 12px rgba(224, 92, 92, 0.25);
+    }
+    
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid var(--primary);
+      color: var(--primary);
+    }
+    
+    .btn-outline:hover {
+      background: rgba(74, 144, 217, 0.05);
+    }
+    
+    .btn-text {
+      background: transparent;
+      color: var(--primary);
+      padding: 8px 16px;
+    }
+    
+    .btn-sm { padding: 6px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-lg { padding: 12px 24px; font-size: 16px; border-radius: 12px; }
+    .btn-icon { padding: 10px; border-radius: 10px; }
+    
+    /* 标签系统 */
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    
+    .tag-blue { background: #e8f4fd; color: var(--primary); }
+    .tag-green { background: #e8f7ed; color: #3dbd6e; }
+    .tag-orange { background: #fef5e8; color: #d4880c; }
+    .tag-red { background: #fdeaea; color: #d45c5c; }
+    .tag-gray { background: #f3f4f6; color: var(--text-secondary); }
+    
+    /* 指标卡片 */
+    .metric-row {
+      display: flex;
+      gap: 20px;
+    }
+    
+    .metric-card {
+      flex: 1;
+      min-width: 180px;
+      background: var(--white);
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+    
+    .metric-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-hover);
+    }
+    
+    .metric-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      margin: 0 auto 14px;
+    }
+    
+    .icon-blue { background: linear-gradient(135deg, #e8f4fd, #d4e9fc); }
+    .icon-green { background: linear-gradient(135deg, #e8f7ed, #d4f5e3); }
+    .icon-orange { background: linear-gradient(135deg, #fef5e8, #fdecd4); }
+    .icon-red { background: linear-gradient(135deg, #fdeaea, #fad4d4); }
+    
+    .metric-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    
+    .metric-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    
+    .metric-trend {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-top: 10px;
+      display: inline-block;
+    }
+    
+    .trend-up { background: #e8f7ed; color: #3dbd6e; }
+    .trend-down { background: #fdeaea; color: #d45c5c; }
+    
+    /* 进度条 */
+    .progress-row {
+      margin-bottom: 18px;
+    }
+    
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    
+    .progress-bar {
+      height: 10px;
+      background: var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      border-radius: 12px;
+      transition: width 0.6s ease;
+    }
+    
+    .fill-blue { background: linear-gradient(90deg, var(--primary), var(--primary-light)); }
+    .fill-green { background: linear-gradient(90deg, #3dbd6e, var(--success)); }
+    .fill-orange { background: linear-gradient(90deg, #e09520, var(--warning)); }
+    .fill-red { background: linear-gradient(90deg, #d45c5c, var(--danger)); }
+    
+    /* 输入框 */
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    
+    .input-group {
+      flex: 1;
+      min-width: 200px;
+    }
+    
+    .input-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+    
+    .input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      transition: all 0.25s ease;
+    }
+    
+    .input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.1);
+    }
+    
+    .input::placeholder {
+      color: var(--text-muted);
+    }
+    
+    /* 表格 */
+    .table-wrapper {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    
+    .table th {
+      background: #f9fafb;
+      padding: 14px 18px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--border);
+    }
+    
+    .table td {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    
+    .table tbody tr {
+      transition: background 0.2s ease;
+    }
+    
+    .table tbody tr:hover {
+      background: #f9fafb;
+    }
+    
+    /* 头像 */
+    .avatar-row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    
+    .avatar {
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      color: white;
+    }
+    
+    .avatar-lg { width: 56px; height: 56px; font-size: 22px; }
+    .avatar-md { width: 44px; height: 44px; font-size: 16px; }
+    .avatar-sm { width: 32px; height: 32px; font-size: 12px; }
+    
+    /* 评分环 */
+    .score-ring-row {
+      display: flex;
+      gap: 32px;
+    }
+    
+    .score-ring {
+      position: relative;
+      width: 100px;
+      height: 100px;
+    }
+    
+    .score-ring svg {
+      transform: rotate(-90deg);
+    }
+    
+    .score-ring circle {
+      fill: none;
+      stroke-width: 8;
+    }
+    
+    .score-ring .bg { stroke: var(--border); }
+    
+    .score-ring .fill {
+      stroke-linecap: round;
+    }
+    
+    .score-ring .value {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 24px;
+      font-weight: 700;
+    }
+    
+    /* 提示框 */
+    .alert-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .alert {
+      flex: 1;
+      min-width: 280px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 13px;
+    }
+    
+    .alert-info { background: #e8f4fd; color: var(--primary); }
+    .alert-success { background: #e8f7ed; color: #3dbd6e; }
+    .alert-warning { background: #fef5e8; color: #d4880c; }
+    .alert-danger { background: #fdeaea; color: #d45c5c; }
+    
+    .alert-icon { font-size: 18px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎨 Autograph 优雅组件设计系统</h1>
+    <p style="color: var(--text-muted);">圆润优雅 · 柔和配色 · 专业图标</p>
+    
+    <!-- 颜色系统 -->
+    <h2>🎨 颜色系统</h2>
+    <div class="card">
+      <h3>主色</h3>
+      <div class="color-grid">
+        <div class="color-item">
+          <div class="color-swatch" style="background: #4a90d9;"></div>
+          <div class="color-name">Primary</div>
+          <div class="color-hex">#4a90d9</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #3a7bc8;"></div>
+          <div class="color-name">Primary Dark</div>
+          <div class="color-hex">#3a7bc8</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #6ba5e7;"></div>
+          <div class="color-name">Primary Light</div>
+          <div class="color-hex">#6ba5e7</div>
+        </div>
+      </div>
+      
+      <h3>功能色</h3>
+      <div class="color-grid">
+        <div class="color-item">
+          <div class="color-swatch" style="background: #52c97d;"></div>
+          <div class="color-name">Success</div>
+          <div class="color-hex">#52c97d</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #f5a623;"></div>
+          <div class="color-name">Warning</div>
+          <div class="color-hex">#f5a623</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #e05c5c;"></div>
+          <div class="color-name">Danger</div>
+          <div class="color-hex">#e05c5c</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 按钮系统 -->
+    <h2>🔘 按钮系统</h2>
+    <div class="card">
+      <h3>主要按钮</h3>
+      <div class="btn-row">
+        <button class="btn btn-primary">主要按钮</button>
+        <button class="btn btn-success">成功按钮</button>
+        <button class="btn btn-warning">警告按钮</button>
+        <button class="btn btn-danger">危险按钮</button>
+        <button class="btn btn-outline">描边按钮</button>
+        <button class="btn btn-text">文字按钮</button>
+      </div>
+      
+      <h3>按钮尺寸</h3>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm">小按钮</button>
+        <button class="btn btn-primary">默认按钮</button>
+        <button class="btn btn-primary btn-lg">大按钮</button>
+      </div>
+    </div>
+    
+    <!-- 标签系统 -->
+    <h2>🏷️ 标签系统</h2>
+    <div class="card">
+      <div class="tag-row">
+        <span class="tag tag-blue">主要标签</span>
+        <span class="tag tag-green">成功标签</span>
+        <span class="tag tag-orange">警告标签</span>
+        <span class="tag tag-red">危险标签</span>
+        <span class="tag tag-gray">灰色标签</span>
+      </div>
+    </div>
+    
+    <!-- 指标卡片 -->
+    <h2>📊 指标卡片</h2>
+    <div class="card">
+      <div class="metric-row">
+        <div class="metric-card">
+          <div class="metric-icon icon-blue">📝</div>
+          <div class="metric-value">156</div>
+          <div class="metric-label">总内容数</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon icon-green">📈</div>
+          <div class="metric-value">72.5</div>
+          <div class="metric-label">平均评分</div>
+          <span class="metric-trend trend-up">↑ 12%</span>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon icon-orange">🏆</div>
+          <div class="metric-value">5</div>
+          <div class="metric-label">竞品数量</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon icon-red">⚠️</div>
+          <div class="metric-value">28</div>
+          <div class="metric-label">待优化</div>
+          <span class="metric-trend trend-down">↓ 8%</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 进度条 -->
+    <h2>📈 进度条</h2>
+    <div class="card">
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>SEO 评分</span>
+          <span style="color: #3dbd6e;">85%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-green" style="width: 85%;"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>GEO 评分</span>
+          <span style="color: var(--primary);">72%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-blue" style="width: 72%;"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>内容质量</span>
+          <span style="color: #d4880c;">58%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-orange" style="width: 58%;"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>待优化</span>
+          <span style="color: #d45c5c;">28%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-red" style="width: 28%;"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 输入框 -->
+    <h2>✏️ 输入框</h2>
+    <div class="card">
+      <div class="input-row">
+        <div class="input-group">
+          <label class="input-label">关键词</label>
+          <input type="text" class="input" placeholder="输入关键词...">
+        </div>
+        <div class="input-group">
+          <label class="input-label">网址</label>
+          <input type="text" class="input" placeholder="https://example.com">
+        </div>
+      </div>
+    </div>
+    
+    <!-- 表格 -->
+    <h2>📋 表格</h2>
+    <div class="card">
+      <div class="table-wrapper">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>竞品名称</th>
+              <th>域名权重</th>
+              <th>外链数</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div style="font-weight: 600;">竞品A</div>
+                <div style="font-size: 11px; color: var(--text-muted);">https://competitor-a.com</div>
+              </td>
+              <td><span class="tag tag-green">DA 72.5</span></td>
+              <td>12,500</td>
+              <td><span class="tag tag-green">正常</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div style="font-weight: 600;">竞品B</div>
+                <div style="font-size: 11px; color: var(--text-muted);">https://competitor-b.com</div>
+              </td>
+              <td><span class="tag tag-orange">DA 65.8</span></td>
+              <td>8,200</td>
+              <td><span class="tag tag-green">正常</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div style="font-weight: 600;">竞品C</div>
+                <div style="font-size: 11px; color: var(--text-muted);">https://competitor-c.com</div>
+              </td>
+              <td><span class="tag tag-gray">DA 58.2</span></td>
+              <td>5,600</td>
+              <td><span class="tag tag-orange">分析中</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <!-- 提示框 -->
+    <h2>💬 提示框</h2>
+    <div class="card">
+      <div class="alert-row">
+        <div class="alert alert-info">
+          <span class="alert-icon">💡</span>
+          <span>这是一条信息提示，用于展示一般性提示内容</span>
+        </div>
+        <div class="alert alert-success">
+          <span class="alert-icon">✅</span>
+          <span>操作成功！您的更改已保存</span>
+        </div>
+        <div class="alert alert-warning">
+          <span class="alert-icon">⚠️</span>
+          <span>请注意，这个操作不可逆</span>
+        </div>
+        <div class="alert alert-danger">
+          <span class="alert-icon">❌</span>
+          <span>删除失败，请稍后重试</span>
+        </div>
+      </div>
+    </div>
+    
+    <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+      <p>📁 设计文件: <code>docs/ui-design-elegant.html</code></p>
+      <p style="margin-top: 12px;">🎨 组件源码: <code>frontend/src/components/</code></p>
+    </div>
+  </div>
+</body>
+</html>
