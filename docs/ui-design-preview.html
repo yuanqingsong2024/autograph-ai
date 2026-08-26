@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autograph.ai - UI 设计稿预览</title>
+  <link rel="stylesheet" href="https://unpkg.com/element-plus@2.4.4/dist/index.css">
+  <script src="https://unpkg.com/vue@3.3.8/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/element-plus@2.4.4/dist/index.full.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --primary: #667eea;
+      --primary-dark: #764ba2;
+      --success: #67c23a;
+      --warning: #e6a23c;
+      --danger: #f56c6c;
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f7fa;
+      --text-primary: #303133;
+      --text-secondary: #909399;
+      --border-color: #dcdfe6;
+      --shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+    
+    /* 渐变背景头部 */
+    .gradient-header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      padding: 24px 32px;
+      border-radius: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    
+    .header-title {
+      color: white;
+      font-size: 24px;
+      font-weight: 600;
+    }
+    
+    .header-subtitle {
+      color: rgba(255,255,255,0.85);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+    
+    .header-stats {
+      display: flex;
+      gap: 16px;
+    }
+    
+    .stat-card {
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 12px;
+      padding: 12px 20px;
+      text-align: center;
+      min-width: 120px;
+    }
+    
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: white;
+    }
+    
+    .stat-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.85);
+      margin-top: 4px;
+    }
+    
+    /* 统计卡片图标 */
+    .stat-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 8px;
+      font-size: 20px;
+    }
+    
+    .icon-success { background: linear-gradient(135deg, #10b981, #059669); }
+    .icon-warning { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .icon-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); }
+    
+    /* 卡片样式 */
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+      border: 1px solid var(--border-color);
+      margin-bottom: 20px;
+      transition: all 0.3s ease;
+    }
+    
+    .card:hover {
+      box-shadow: var(--shadow);
+      transform: translateY(-2px);
+    }
+    
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    /* 网格布局 */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    
+    /* 指标卡片 */
+    .metric-card {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid var(--border-color);
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+    
+    .metric-card:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow);
+    }
+    
+    .metric-value {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    
+    .metric-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+    
+    .metric-trend {
+      font-size: 12px;
+      margin-top: 8px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      display: inline-block;
+    }
+    
+    .trend-up { background: rgba(103,194,58,0.1); color: var(--success); }
+    .trend-down { background: rgba(245,108,108,0.1); color: var(--danger); }
+    
+    /* 进度条 */
+    .progress-bar {
+      height: 8px;
+      background: var(--bg-secondary);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.5s ease;
+    }
+    
+    /* 标签 */
+    .tag {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    
+    .tag-primary { background: rgba(102,126,234,0.1); color: var(--primary); }
+    .tag-success { background: rgba(103,194,58,0.1); color: var(--success); }
+    .tag-warning { background: rgba(230,162,60,0.1); color: var(--warning); }
+    .tag-danger { background: rgba(245,108,108,0.1); color: var(--danger); }
+    
+    /* 按钮 */
+    .btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+    
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+    }
+    
+    .btn-outline:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    
+    /* 输入框 */
+    .input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+    
+    .input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+    
+    /* 表格 */
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    
+    .table th {
+      text-align: left;
+      padding: 12px 16px;
+      background: var(--bg-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+    
+    .table td {
+      padding: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .table tr:hover td {
+      background: var(--bg-secondary);
+    }
+    
+    /* 图表区域 */
+    .chart-placeholder {
+      height: 200px;
+      background: var(--bg-secondary);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+    
+    .chart-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+    
+    /* 空状态 */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-secondary);
+    }
+    
+    .empty-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+    
+    /* 侧边栏预览 */
+    .sidebar-preview {
+      width: 240px;
+      background: white;
+      border-right: 1px solid var(--border-color);
+      padding: 20px 0;
+      height: 100vh;
+      position: fixed;
+      left: 0;
+      top: 0;
+    }
+    
+    .sidebar-item {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .sidebar-item:hover {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+    
+    .sidebar-item.active {
+      background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1));
+      color: var(--primary);
+      border-left: 3px solid var(--primary);
+    }
+    
+    /* 主内容区 */
+    .main-content {
+      margin-left: 240px;
+      padding: 24px;
+    }
+    
+    /* Logo */
+    .logo {
+      padding: 12px 20px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    /* 页面标题区 */
+    .page-header {
+      margin-bottom: 24px;
+    }
+    
+    /* 响应式 */
+    @media (max-width: 1200px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    
+    @media (max-width: 768px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .sidebar-preview { display: none; }
+      .main-content { margin-left: 0; }
+    }
+    
+    /* 动画 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .animate-in {
+      animation: fadeIn 0.5s ease forwards;
+    }
+    
+    /* E-E-A-T 评分 */
+    .eeat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    
+    .eeat-item {
+      text-align: center;
+      padding: 16px;
+      background: var(--bg-secondary);
+      border-radius: 12px;
+    }
+    
+    .eeat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+    
+    .eeat-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    
+    /* 关键词云 */
+    .keyword-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    
+    .keyword-tag {
+      padding: 6px 14px;
+      background: var(--bg-secondary);
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .keyword-tag:hover {
+      background: var(--primary);
+      color: white;
+    }
+    
+    /* 平台卡片 */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    
+    .platform-card {
+      background: var(--bg-secondary);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+    
+    .platform-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+    
+    .platform-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+    
+    .platform-name {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    
+    .platform-provider {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 侧边栏预览 -->
+    <div class="sidebar-preview">
+      <div class="logo">
+        <span>🎯</span> Autograph
+      </div>
+      <div class="sidebar-item active">
+        <span>📊</span> 仪表盘
+      </div>
+      <div class="sidebar-item">
+        <span>✏️</span> 创作中心
+      </div>
+      <div class="sidebar-item">
+        <span>🎯</span> 内容工作台
+      </div>
+      <div class="sidebar-item">
+        <span>📁</span> 内容库
+      </div>
+      <div class="sidebar-item">
+        <span>🔍</span> SEO 分析
+      </div>
+      <div class="sidebar-item">
+        <span>✨</span> SEO 优化
+      </div>
+      <div class="sidebar-item">
+        <span>👤</span> 竞品分析
+      </div>
+      <div class="sidebar-item">
+        <span>🔑</span> 关键词研究
+      </div>
+      <div class="sidebar-item">
+        <span>📈</span> GEO 仪表盘
+      </div>
+      <div class="sidebar-item">
+        <span>📊</span> AI 搜索监控
+      </div>
+      <div class="sidebar-item">
+        <span>⚙️</span> 系统设置
+      </div>
+    </div>
+    
+    <!-- 主内容区 -->
+    <div class="main-content">
+      <!-- 页面头部 -->
+      <div class="gradient-header animate-in">
+        <div>
+          <div class="header-title">🚀 SEO 仪表盘</div>
+          <div class="header-subtitle">全面的 SEO 表现分析、竞品对比和优化建议</div>
+        </div>
+        <div class="header-stats">
+          <div class="stat-card">
+            <div class="stat-icon icon-primary">📝</div>
+            <div class="stat-value">156</div>
+            <div class="stat-label">总内容数</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon icon-success">📈</div>
+            <div class="stat-value">72.5</div>
+            <div class="stat-label">平均评分</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon icon-warning">🏆</div>
+            <div class="stat-value">5</div>
+            <div class="stat-label">竞品数</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 指标卡片 -->
+      <div class="grid-4 animate-in" style="animation-delay: 0.1s">
+        <div class="metric-card">
+          <div class="stat-icon icon-success" style="margin: 0 auto 12px;">✅</div>
+          <div class="metric-value">45</div>
+          <div class="metric-label">高质量内容 (80+)</div>
+          <span class="metric-trend trend-up">↑ 12%</span>
+        </div>
+        <div class="metric-card">
+          <div class="stat-icon icon-warning" style="margin: 0 auto 12px;">⚠️</div>
+          <div class="metric-value">33</div>
+          <div class="metric-label">待优化 (&lt;60)</div>
+          <span class="metric-trend trend-down">↓ 8%</span>
+        </div>
+        <div class="metric-card">
+          <div class="stat-icon icon-primary" style="margin: 0 auto 12px;">📊</div>
+          <div class="metric-value">12</div>
+          <div class="metric-label">本周提升</div>
+          <span class="metric-trend trend-up">↑ 15%</span>
+        </div>
+        <div class="metric-card">
+          <div class="stat-icon icon-warning" style="margin: 0 auto 12px;">🔄</div>
+          <div class="metric-value">3</div>
+          <div class="metric-label">本周下降</div>
+          <span class="metric-trend trend-down">↓ 5%</span>
+        </div>
+      </div>
+      
+      <!-- SEO 评分分布 -->
+      <div class="grid-2 animate-in" style="animation-delay: 0.2s">
+        <div class="card">
+          <div class="card-title">📊 SEO 评分分布</div>
+          <div style="padding: 12px 0;">
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>90-100 分</span>
+                <span style="color: var(--success);">12篇 (7.7%)</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 7.7%; background: var(--success);"></div>
+              </div>
+            </div>
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>80-89 分</span>
+                <span style="color: var(--success);">33篇 (21.2%)</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 21.2%; background: var(--success);"></div>
+              </div>
+            </div>
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>70-79 分</span>
+                <span style="color: var(--primary);">48篇 (30.8%)</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 30.8%; background: var(--primary);"></div>
+              </div>
+            </div>
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>60-69 分</span>
+                <span style="color: var(--warning);">35篇 (22.4%)</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 22.4%; background: var(--warning);"></div>
+              </div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>60 分以下</span>
+                <span style="color: var(--danger);">28篇 (17.9%)</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 17.9%; background: var(--danger);"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <div class="card-title">🔥 热门关键词</div>
+          <div class="keyword-cloud">
+            <span class="keyword-tag" style="background: rgba(102,126,234,0.1); color: var(--primary);">AI写作 (45篇)</span>
+            <span class="keyword-tag">内容营销 (38篇)</span>
+            <span class="keyword-tag">SEO优化 (32篇)</span>
+            <span class="keyword-tag">自动化发布 (28篇)</span>
+            <span class="keyword-tag">GEO优化 (25篇)</span>
+            <span class="keyword-tag">智能创作 (22篇)</span>
+            <span class="keyword-tag">内容分发 (18篇)</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- GEO E-E-A-T 分析 -->
+      <div class="card animate-in" style="animation-delay: 0.3s">
+        <div class="card-title">🎯 E-E-A-T 评分</div>
+        <div class="eeat-grid">
+          <div class="eeat-item">
+            <div class="eeat-label">Experience 经验</div>
+            <div class="eeat-value">72.5%</div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: 72.5%; background: var(--success);"></div>
+            </div>
+          </div>
+          <div class="eeat-item">
+            <div class="eeat-label">Expertise 专业</div>
+            <div class="eeat-value">78.3%</div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: 78.3%; background: var(--success);"></div>
+            </div>
+          </div>
+          <div class="eeat-item">
+            <div class="eeat-label">Authoritativeness 权威</div>
+            <div class="eeat-value">65.2%</div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: 65.2%; background: var(--warning);"></div>
+            </div>
+          </div>
+          <div class="eeat-item">
+            <div class="eeat-label">Trustworthiness 可信</div>
+            <div class="eeat-value">80.1%</div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: 80.1%; background: var(--success);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- AI 平台支持 -->
+      <div class="card animate-in" style="animation-delay: 0.4s">
+        <div class="card-title">🤖 支持的 AI 搜索平台</div>
+        <div class="platform-grid">
+          <div class="platform-card">
+            <div class="platform-icon">🍅</div>
+            <div class="platform-name">豆包</div>
+            <div class="platform-provider">字节跳动</div>
+            <span class="tag tag-success" style="margin-top: 8px;">可用</span>
+          </div>
+          <div class="platform-card">
+            <div class="platform-icon">🖌️</div>
+            <div class="platform-name">文心一言</div>
+            <div class="platform-provider">百度</div>
+            <span class="tag tag-success" style="margin-top: 8px;">可用</span>
+          </div>
+          <div class="platform-card">
+            <div class="platform-icon">🔮</div>
+            <div class="platform-name">通义千问</div>
+            <div class="platform-provider">阿里云</div>
+            <span class="tag tag-success" style="margin-top: 8px;">可用</span>
+          </div>
+          <div class="platform-card">
+            <div class="platform-icon">🌙</div>
+            <div class="platform-name">Kimi</div>
+            <div class="platform-provider">月之暗面</div>
+            <span class="tag tag-warning" style="margin-top: 8px;">即将上线</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 竞品列表 -->
+      <div class="card animate-in" style="animation-delay: 0.5s">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <div class="card-title" style="margin-bottom: 0;">🏢 竞品分析</div>
+          <button class="btn btn-primary">+ 添加竞品</button>
+        </div>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>竞品名称</th>
+              <th>域名权重</th>
+              <th>外链数</th>
+              <th>最后分析</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong>竞品A</strong>
+                <div style="font-size: 12px; color: var(--text-secondary);">https://competitor-a.com</div>
+              </td>
+              <td><span class="tag tag-success">DA 72.5</span></td>
+              <td>12,500</td>
+              <td>2026-08-25</td>
+              <td><span class="tag tag-success">正常</span></td>
+              <td>
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">分析</button>
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">对比</button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>竞品B</strong>
+                <div style="font-size: 12px; color: var(--text-secondary);">https://competitor-b.com</div>
+              </td>
+              <td><span class="tag tag-warning">DA 65.8</span></td>
+              <td>8,200</td>
+              <td>2026-08-24</td>
+              <td><span class="tag tag-success">正常</span></td>
+              <td>
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">分析</button>
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">对比</button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <strong>竞品C</strong>
+                <div style="font-size: 12px; color: var(--text-secondary);">https://competitor-c.com</div>
+              </td>
+              <td><span class="tag tag-primary">DA 58.2</span></td>
+              <td>5,600</td>
+              <td>2026-08-23</td>
+              <td><span class="tag tag-warning">分析中</span></td>
+              <td>
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">分析</button>
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">对比</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    const app = createApp({
+      data() {
+        return {
+          activeMenu: 'dashboard'
+        }
+      }
+    })
+    app.use(ElementPlus)
+    app.mount('#app')
+  </script>
+</body>
+</html>

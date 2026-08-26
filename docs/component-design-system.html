@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autograph.ai - 组件设计系统</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --primary: #667eea;
+      --primary-dark: #764ba2;
+      --success: #67c23a;
+      --warning: #e6a23c;
+      --danger: #f56c6c;
+      --info: #909399;
+      --bg: #f5f7fa;
+      --white: #ffffff;
+      --text-primary: #303133;
+      --text-regular: #606266;
+      --text-secondary: #909399;
+      --border: #dcdfe6;
+      --border-light: #e4e7ed;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      padding: 40px;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      font-size: 28px;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+    
+    h2 {
+      font-size: 20px;
+      color: var(--text-primary);
+      margin: 40px 0 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--primary);
+    }
+    
+    h3 {
+      font-size: 16px;
+      color: var(--text-regular);
+      margin: 24px 0 16px;
+    }
+    
+    .section {
+      background: var(--white);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    }
+    
+    .subsection {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-top: 16px;
+    }
+    
+    /* ===== 颜色系统 ===== */
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 16px;
+    }
+    
+    .color-swatch {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .color-preview {
+      height: 80px;
+    }
+    
+    .color-info {
+      padding: 12px;
+      background: var(--white);
+      border: 1px solid var(--border-light);
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+    }
+    
+    .color-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    
+    .color-hex {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: monospace;
+    }
+    
+    /* ===== 按钮系统 ===== */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+    }
+    
+    .btn-success {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+    
+    .btn-warning {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: white;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+    
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+    }
+    
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-regular);
+    }
+    
+    .btn-outline:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    
+    .btn-text {
+      background: transparent;
+      color: var(--primary);
+    }
+    
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+    .btn-lg { padding: 14px 28px; font-size: 16px; }
+    
+    /* ===== 卡片系统 ===== */
+    .card-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      padding: 20px;
+      transition: all 0.3s ease;
+    }
+    
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.15);
+      border-color: var(--primary);
+    }
+    
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    
+    .card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+    
+    .card-icon.primary { background: rgba(102, 126, 234, 0.1); }
+    .card-icon.success { background: rgba(103, 194, 58, 0.1); }
+    .card-icon.warning { background: rgba(230, 162, 60, 0.1); }
+    .card-icon.danger { background: rgba(245, 108, 108, 0.1); }
+    
+    .card-title {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    
+    /* 指标卡片 */
+    .metric-card {
+      text-align: center;
+      padding: 24px;
+    }
+    
+    .metric-value {
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    
+    .metric-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+    
+    .metric-trend {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      margin-top: 12px;
+    }
+    
+    .trend-up {
+      background: rgba(103, 194, 58, 0.1);
+      color: var(--success);
+    }
+    
+    .trend-down {
+      background: rgba(245, 108, 108, 0.1);
+      color: var(--danger);
+    }
+    
+    /* ===== 标签系统 ===== */
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    
+    .tag-primary { background: rgba(102, 126, 234, 0.1); color: var(--primary); }
+    .tag-success { background: rgba(103, 194, 58, 0.1); color: var(--success); }
+    .tag-warning { background: rgba(230, 162, 60, 0.1); color: var(--warning); }
+    .tag-danger { background: rgba(245, 108, 108, 0.1); color: var(--danger); }
+    .tag-info { background: rgba(144, 147, 153, 0.1); color: var(--info); }
+    
+    /* ===== 输入框系统 ===== */
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    
+    .input-group {
+      flex: 1;
+      min-width: 200px;
+    }
+    
+    .input-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-regular);
+      margin-bottom: 8px;
+    }
+    
+    .input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+    
+    .input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .input::placeholder {
+      color: var(--text-secondary);
+    }
+    
+    /* ===== 进度条系统 ===== */
+    .progress-row {
+      margin-bottom: 20px;
+    }
+    
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    
+    .progress-bar {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.5s ease;
+    }
+    
+    .fill-primary { background: linear-gradient(90deg, var(--primary), var(--primary-dark)); }
+    .fill-success { background: linear-gradient(90deg, #10b981, #059669); }
+    .fill-warning { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .fill-danger { background: linear-gradient(90deg, #ef4444, #dc2626); }
+    
+    /* ===== 头像系统 ===== */
+    .avatar-row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    
+    .avatar {
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+    }
+    
+    .avatar-lg { width: 64px; height: 64px; font-size: 24px; }
+    .avatar-md { width: 48px; height: 48px; font-size: 18px; }
+    .avatar-sm { width: 36px; height: 36px; font-size: 14px; }
+    
+    /* ===== 评分环 ===== */
+    .score-ring {
+      position: relative;
+      width: 120px;
+      height: 120px;
+    }
+    
+    .score-ring svg {
+      transform: rotate(-90deg);
+    }
+    
+    .score-ring circle {
+      fill: none;
+      stroke-width: 8;
+    }
+    
+    .score-ring .bg { stroke: var(--bg); }
+    
+    .score-ring .fill {
+      stroke: var(--success);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s ease;
+    }
+    
+    .score-ring .value {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    
+    /* ===== 动画效果 ===== */
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .animate-in {
+      animation: fadeInUp 0.5s ease forwards;
+    }
+    
+    /* ===== 响应式 ===== */
+    @media (max-width: 768px) {
+      body { padding: 20px; }
+      .color-grid { grid-template-columns: repeat(2, 1fr); }
+      .card-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎨 Autograph.ai 设计系统</h1>
+    <p style="color: var(--text-secondary);">统一的组件和样式规范</p>
+    
+    <!-- 颜色系统 -->
+    <h2>🎨 颜色系统</h2>
+    <div class="section">
+      <h3>主色</h3>
+      <div class="color-grid">
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #667eea;"></div>
+          <div class="color-info">
+            <div class="color-name">Primary</div>
+            <div class="color-hex">#667eea</div>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #764ba2;"></div>
+          <div class="color-info">
+            <div class="color-name">Primary Dark</div>
+            <div class="color-hex">#764ba2</div>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #8b9ef5;"></div>
+          <div class="color-info">
+            <div class="color-name">Primary Light</div>
+            <div class="color-hex">#8b9ef5</div>
+          </div>
+        </div>
+      </div>
+      
+      <h3>功能色</h3>
+      <div class="color-grid">
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #67c23a;"></div>
+          <div class="color-info">
+            <div class="color-name">Success</div>
+            <div class="color-hex">#67c23a</div>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #e6a23c;"></div>
+          <div class="color-info">
+            <div class="color-name">Warning</div>
+            <div class="color-hex">#e6a23c</div>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #f56c6c;"></div>
+          <div class="color-info">
+            <div class="color-name">Danger</div>
+            <div class="color-hex">#f56c6c</div>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="color-preview" style="background: #909399;"></div>
+          <div class="color-info">
+            <div class="color-name">Info</div>
+            <div class="color-hex">#909399</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 按钮系统 -->
+    <h2>🔘 按钮系统</h2>
+    <div class="section">
+      <h3>主要按钮</h3>
+      <div class="subsection">
+        <div class="btn-row">
+          <button class="btn btn-primary">主要按钮</button>
+          <button class="btn btn-success">成功按钮</button>
+          <button class="btn btn-warning">警告按钮</button>
+          <button class="btn btn-danger">危险按钮</button>
+          <button class="btn btn-outline">描边按钮</button>
+          <button class="btn btn-text">文字按钮</button>
+        </div>
+      </div>
+      
+      <h3>按钮尺寸</h3>
+      <div class="subsection">
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm">小按钮</button>
+          <button class="btn btn-primary">默认按钮</button>
+          <button class="btn btn-primary btn-lg">大按钮</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 标签系统 -->
+    <h2>🏷️ 标签系统</h2>
+    <div class="section">
+      <div class="tag-row">
+        <span class="tag tag-primary">主要标签</span>
+        <span class="tag tag-success">成功标签</span>
+        <span class="tag tag-warning">警告标签</span>
+        <span class="tag tag-danger">危险标签</span>
+        <span class="tag tag-info">信息标签</span>
+      </div>
+    </div>
+    
+    <!-- 卡片系统 -->
+    <h2>📦 卡片系统</h2>
+    <div class="section">
+      <div class="card-row">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon primary">📊</div>
+            <div>
+              <div class="card-title">SEO 评分</div>
+              <div class="card-subtitle">综合表现分析</div>
+            </div>
+          </div>
+          <div class="metric-value">72.5</div>
+          <div class="metric-label">平均分</div>
+          <span class="metric-trend trend-up">↑ 12%</span>
+        </div>
+        
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon success">📝</div>
+            <div>
+              <div class="card-title">内容总数</div>
+              <div class="card-subtitle">已发布内容</div>
+            </div>
+          </div>
+          <div class="metric-value">156</div>
+          <div class="metric-label">篇文章</div>
+          <span class="metric-trend trend-up">↑ 8%</span>
+        </div>
+        
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon warning">🏆</div>
+            <div>
+              <div class="card-title">竞品数量</div>
+              <div class="card-subtitle">追踪中</div>
+            </div>
+          </div>
+          <div class="metric-value">5</div>
+          <div class="metric-label">个竞品</div>
+          <span class="metric-trend trend-down">↓ 2%</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 进度条系统 -->
+    <h2>📈 进度条系统</h2>
+    <div class="section">
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>SEO 评分</span>
+          <span style="color: var(--success);">85%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-success" style="width: 85%;"></div>
+        </div>
+      </div>
+      
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>GEO 评分</span>
+          <span style="color: var(--primary);">72%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-primary" style="width: 72%;"></div>
+        </div>
+      </div>
+      
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>内容质量</span>
+          <span style="color: var(--warning);">58%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-warning" style="width: 58%;"></div>
+        </div>
+      </div>
+      
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>待优化</span>
+          <span style="color: var(--danger);">28%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill fill-danger" style="width: 28%;"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 输入框系统 -->
+    <h2>✏️ 输入框系统</h2>
+    <div class="section">
+      <div class="input-row">
+        <div class="input-group">
+          <label class="input-label">关键词</label>
+          <input type="text" class="input" placeholder="输入关键词...">
+        </div>
+        <div class="input-group">
+          <label class="input-label">网址</label>
+          <input type="text" class="input" placeholder="https://example.com">
+        </div>
+      </div>
+    </div>
+    
+    <!-- 评分环 -->
+    <h2>🎯 评分环</h2>
+    <div class="section">
+      <div style="display: flex; gap: 40px; flex-wrap: wrap;">
+        <div class="score-ring">
+          <svg width="120" height="120">
+            <circle class="bg" cx="60" cy="60" r="52" stroke-width="8"></circle>
+            <circle class="fill" cx="60" cy="60" r="52" stroke-width="8" stroke-dasharray="327" stroke-dashoffset="50"></circle>
+          </svg>
+          <div class="value">85</div>
+        </div>
+        
+        <div class="score-ring">
+          <svg width="120" height="120">
+            <circle class="bg" cx="60" cy="60" r="52" stroke-width="8"></circle>
+            <circle class="fill" cx="60" cy="60" r="52" stroke-width="8" stroke-dasharray="327" stroke-dashoffset="80" style="stroke: var(--primary);"></circle>
+          </svg>
+          <div class="value">72</div>
+        </div>
+        
+        <div class="score-ring">
+          <svg width="120" height="120">
+            <circle class="bg" cx="60" cy="60" r="52" stroke-width="8"></circle>
+            <circle class="fill" cx="60" cy="60" r="52" stroke-width="8" stroke-dasharray="327" stroke-dashoffset="120" style="stroke: var(--warning);"></circle>
+          </svg>
+          <div class="value">58</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 头像系统 -->
+    <h2>👤 头像系统</h2>
+    <div class="section">
+      <div class="avatar-row">
+        <div class="avatar avatar-lg">A</div>
+        <div class="avatar avatar-md">B</div>
+        <div class="avatar avatar-sm">C</div>
+      </div>
+    </div>
+    
+    <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+      <p>📁 设计文件位置: <code>docs/ui-design-preview.html</code></p>
+      <p style="margin-top: 12px;">🎨 组件源码: <code>frontend/src/components/</code></p>
+    </div>
+  </div>
+</body>
+</html>
