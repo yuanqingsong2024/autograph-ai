@@ -15,11 +15,20 @@ const Settings = () => import("@/views/Settings/index.vue");
 const Messages = () => import("@/views/Messages.vue");
 const UserProfile = () => import("@/views/UserProfile/index.vue");
 const Workflows = () => import("@/views/Workflows/index.vue");
+
+// SEO 模块
+const SeoDashboard = () => import("@/views/SEO/Dashboard/index.vue");
 const SeoAnalyze = () => import("@/views/SEO/Analyze.vue");
 const SeoOptimize = () => import("@/views/SEO/Optimize.vue");
-const Workspace = () => import("@/views/Workspace/index.vue");
+const SeoCompetitors = () => import("@/views/SEO/Competitors.vue");
+const SeoKeywords = () => import("@/views/SEO/Keywords.vue");
+
+// GEO 模块
 const GeoAnalyze = () => import("@/views/GEO/GEOAnalyze.vue");
 const GeoOptimize = () => import("@/views/GEO/GEOOptimize.vue");
+
+// 工作台
+const Workspace = () => import("@/views/Workspace/index.vue");
 
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
@@ -125,6 +134,26 @@ const routes = [
         meta: {
           title: "SEO 优化",
           icon: "MagicStick",
+        },
+      },
+      // SEO 竞品分析
+      {
+        path: "seo/competitors",
+        name: "SeoCompetitors",
+        component: SeoCompetitors,
+        meta: {
+          title: "竞品分析",
+          icon: "User",
+        },
+      },
+      // SEO 关键词研究
+      {
+        path: "seo/keywords",
+        name: "SeoKeywords",
+        component: SeoKeywords,
+        meta: {
+          title: "关键词研究",
+          icon: "Key",
         },
       },
       // GEO 分析
