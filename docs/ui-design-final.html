@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Autograph.ai - 专业图标版 UI</title>
-  <!-- 图标库 -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -76,14 +75,11 @@
     
     .sidebar-nav {
       flex: 1;
-      padding: 12px 12px;
+      padding: 12px;
       overflow-y: auto;
     }
     
-    .nav-section {
-      margin-bottom: 16px;
-    }
-    
+    .nav-section { margin-bottom: 16px; }
     .nav-section-title {
       font-size: 10px;
       font-weight: 600;
@@ -101,15 +97,11 @@
       border-radius: 8px;
       cursor: pointer;
       color: var(--text-secondary);
-      transition: all 0.2s ease;
+      transition: all 0.2s;
       margin-bottom: 2px;
     }
     
-    .nav-item:hover {
-      background: var(--bg);
-      color: var(--text);
-    }
-    
+    .nav-item:hover { background: var(--bg); color: var(--text); }
     .nav-item.active {
       background: linear-gradient(90deg, rgba(74, 144, 217, 0.1), transparent);
       color: var(--primary);
@@ -125,15 +117,8 @@
       font-size: 18px;
     }
     
-    .nav-text {
-      font-size: 13px;
-    }
-    
     /* 主内容 */
-    .main {
-      margin-left: 220px;
-      padding: 16px;
-    }
+    .main { margin-left: 220px; padding: 16px; }
     
     /* 头部 */
     .header {
@@ -147,25 +132,11 @@
       align-items: center;
     }
     
-    .header-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text);
-    }
-    
-    .header-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
+    .header-title { font-size: 16px; font-weight: 600; color: var(--text); }
+    .header-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
     
     /* 统计行 */
-    .stat-row {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    
+    .stat-row { display: flex; gap: 10px; margin-bottom: 12px; }
     .stat-card {
       flex: 1;
       background: var(--white);
@@ -178,10 +149,7 @@
       transition: all 0.2s;
     }
     
-    .stat-card:hover {
-      box-shadow: var(--shadow-hover);
-    }
-    
+    .stat-card:hover { box-shadow: var(--shadow-hover); }
     .stat-icon {
       width: 40px;
       height: 40px;
@@ -203,21 +171,13 @@
     .stat-info { flex: 1; }
     .stat-value { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.2; }
     .stat-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-    .stat-trend {
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 10px;
-      margin-top: 4px;
-      display: inline-block;
-    }
+    .stat-trend { font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-top: 4px; display: inline-block; }
     .trend-up { background: #e8f7ed; color: #3dbd6e; }
     .trend-down { background: #fdeaea; color: #d45c5c; }
     
     /* 网格 */
     .grid { display: grid; gap: 12px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
-    .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
-    .grid-4 { grid-template-columns: repeat(4, 1fr); }
     
     /* 卡片 */
     .card {
@@ -241,10 +201,10 @@
     
     /* 进度条 */
     .progress-item { margin-bottom: 10px; }
+    .progress-item:last-child { margin-bottom: 0; }
     .progress-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
     .progress-bar { height: 6px; background: var(--border); border-radius: 6px; overflow: hidden; }
     .progress-fill { height: 100%; border-radius: 6px; }
-    
     .fill-green { background: linear-gradient(90deg, #3dbd6e, #52c97d); }
     .fill-blue { background: linear-gradient(90deg, #4a90d9, #6ba5e7); }
     .fill-orange { background: linear-gradient(90deg, #d4880c, #f5a623); }
@@ -271,14 +231,7 @@
     .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 6px; }
     
     /* 标签 */
-    .tag {
-      display: inline-flex;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 500;
-    }
-    
+    .tag { display: inline-flex; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; }
     .tag-blue { background: #e8f4fd; color: var(--primary); }
     .tag-green { background: #e8f7ed; color: #3dbd6e; }
     .tag-orange { background: #fef5e8; color: #d4880c; }
@@ -298,12 +251,7 @@
       background: #fafbfc;
     }
     
-    .table td {
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-    }
-    
+    .table td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
     .table tbody tr:hover td { background: #fafbfc; }
     
     /* 关键词 */
@@ -335,21 +283,77 @@
     .eeat-bar { margin-top: 8px; height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; }
     .eeat-fill { height: 100%; border-radius: 4px; }
     
-    /* 平台 */
+    /* 平台 - 优化版 */
     .platform-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .platform-item {
       text-align: center;
-      padding: 14px 8px;
+      padding: 16px 10px;
       background: #fafbfc;
-      border-radius: 10px;
-      transition: all 0.2s;
+      border-radius: 12px;
+      transition: all 0.25s ease;
+      cursor: pointer;
     }
     
-    .platform-item:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
-    .platform-icon { font-size: 24px; margin-bottom: 6px; }
-    .platform-name { font-size: 12px; font-weight: 600; }
-    .platform-provider { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
-    .platform-status { margin-top: 8px; }
+    .platform-item:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-hover);
+      background: white;
+    }
+    
+    /* 平台 Logo 样式 */
+    .platform-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      margin: 0 auto 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: white;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .platform-logo::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      opacity: 0.15;
+      background: white;
+    }
+    
+    /* 各大平台 Logo 颜色 */
+    .logo-doubao { background: linear-gradient(135deg, #fe2c55, #ff4d6a); } /* 抖音红 */
+    .logo-wenxin { background: linear-gradient(135deg, #5439ff, #7b5cf5); } /* 百度蓝 */
+    .logo-qwen { background: linear-gradient(135deg, #00c9a7, #00a896); } /* 阿里青 */
+    .logo-kimi { background: linear-gradient(135deg, #667eea, #764ba2); } /* Moonshot紫 */
+    .logo-chatgpt { background: linear-gradient(135deg, #10a37f, #0d8a6c); } /* OpenAI 绿 */
+    .logo-claude { background: linear-gradient(135deg, #d4a017, #f5c842); } /* Anthropic 金 */
+    .logo-gemini { background: linear-gradient(135deg, #4285f4, #34a853); } /* Google 彩 */
+    .logo-perplexity { background: linear-gradient(135deg, #e63946, #ff6b6b); } /* Perplexity 红 */
+    .logo-mistral { background: linear-gradient(135deg, #ff6b35, #ffa07a); } /* Mistral 橙 */
+    .logo-grok { background: linear-gradient(135deg, #1f1f1f, #333333); } /* xAI 黑 */
+    
+    /* Logo 内的文字样式 */
+    .logo-text {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    
+    .platform-name { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+    .platform-provider { font-size: 10px; color: var(--text-muted); }
+    .platform-status { margin-top: 10px; }
+    
+    /* 平台悬停效果 */
+    .platform-item:hover .platform-logo {
+      transform: scale(1.05);
+    }
   </style>
 </head>
 <body>
@@ -440,18 +444,14 @@
     <!-- 统计卡片 -->
     <div class="stat-row">
       <div class="stat-card">
-        <div class="stat-icon icon-blue">
-          <span class="ti ti-file-text"></span>
-        </div>
+        <div class="stat-icon icon-blue"><span class="ti ti-file-text"></span></div>
         <div class="stat-info">
           <div class="stat-value">156</div>
           <div class="stat-label">总内容数</div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon icon-green">
-          <span class="ti ti-trending-up"></span>
-        </div>
+        <div class="stat-icon icon-green"><span class="ti ti-trending-up"></span></div>
         <div class="stat-info">
           <div class="stat-value">72.5</div>
           <div class="stat-label">平均评分</div>
@@ -459,18 +459,14 @@
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon icon-purple">
-          <span class="ti ti-trophy"></span>
-        </div>
+        <div class="stat-icon icon-purple"><span class="ti ti-trophy"></span></div>
         <div class="stat-info">
           <div class="stat-value">5</div>
           <div class="stat-label">竞品数量</div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon icon-orange">
-          <span class="ti ti-alert-triangle"></span>
-        </div>
+        <div class="stat-icon icon-orange"><span class="ti ti-alert-triangle"></span></div>
         <div class="stat-info">
           <div class="stat-value">28</div>
           <div class="stat-label">待优化</div>
@@ -542,30 +538,22 @@
               <div class="eeat-item">
                 <div class="eeat-label">Experience</div>
                 <div class="eeat-value">72.5%</div>
-                <div class="eeat-bar">
-                  <div class="eeat-fill fill-green" style="width: 72.5%;"></div>
-                </div>
+                <div class="eeat-bar"><div class="eeat-fill fill-green" style="width: 72.5%;"></div></div>
               </div>
               <div class="eeat-item">
                 <div class="eeat-label">Expertise</div>
                 <div class="eeat-value">78.3%</div>
-                <div class="eeat-bar">
-                  <div class="eeat-fill fill-green" style="width: 78.3%;"></div>
-                </div>
+                <div class="eeat-bar"><div class="eeat-fill fill-green" style="width: 78.3%;"></div></div>
               </div>
               <div class="eeat-item">
                 <div class="eeat-label">Authority</div>
                 <div class="eeat-value">65.2%</div>
-                <div class="eeat-bar">
-                  <div class="eeat-fill fill-orange" style="width: 65.2%;"></div>
-                </div>
+                <div class="eeat-bar"><div class="eeat-fill fill-orange" style="width: 65.2%;"></div></div>
               </div>
               <div class="eeat-item">
                 <div class="eeat-label">Trust</div>
                 <div class="eeat-value">80.1%</div>
-                <div class="eeat-bar">
-                  <div class="eeat-fill fill-green" style="width: 80.1%;"></div>
-                </div>
+                <div class="eeat-bar"><div class="eeat-fill fill-green" style="width: 80.1%;"></div></div>
               </div>
             </div>
           </div>
@@ -580,7 +568,7 @@
             <div class="keyword-cloud">
               <div class="keyword-tag">AI写作 <span class="keyword-count">45篇</span></div>
               <div class="keyword-tag">内容营销 <span class="keyword-count">38篇</span></div>
-              <div class="keyword-tag">SEO优化 <span class="keyword-tag keyword-count">32篇</span></div>
+              <div class="keyword-tag">SEO优化 <span class="keyword-count">32篇</span></div>
               <div class="keyword-tag">自动化发布 <span class="keyword-count">28篇</span></div>
               <div class="keyword-tag">GEO优化 <span class="keyword-count">25篇</span></div>
               <div class="keyword-tag">智能创作 <span class="keyword-count">22篇</span></div>
@@ -588,33 +576,61 @@
           </div>
         </div>
         
-        <!-- 平台 -->
+        <!-- AI 平台 - Logo 版 -->
         <div class="card">
           <div class="card-header">AI 搜索平台</div>
           <div class="card-body">
             <div class="platform-grid">
               <div class="platform-item">
-                <div class="platform-icon">🍅</div>
+                <div class="platform-logo logo-doubao"><span class="logo-text">豆</span></div>
                 <div class="platform-name">豆包</div>
                 <div class="platform-provider">字节跳动</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
               <div class="platform-item">
-                <div class="platform-icon">🖌️</div>
+                <div class="platform-logo logo-wenxin"><span class="logo-text">文</span></div>
                 <div class="platform-name">文心一言</div>
                 <div class="platform-provider">百度</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
               <div class="platform-item">
-                <div class="platform-icon">🔮</div>
+                <div class="platform-logo logo-qwen"><span class="logo-text">通</span></div>
                 <div class="platform-name">通义千问</div>
                 <div class="platform-provider">阿里云</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
               <div class="platform-item">
-                <div class="platform-icon">🌙</div>
+                <div class="platform-logo logo-kimi"><span class="logo-text">K</span></div>
                 <div class="platform-name">Kimi</div>
                 <div class="platform-provider">月之暗面</div>
+                <div class="platform-status"><span class="tag tag-orange">即将上线</span></div>
+              </div>
+            </div>
+            
+            <!-- 更多平台 -->
+            <div class="platform-grid" style="margin-top: 10px;">
+              <div class="platform-item">
+                <div class="platform-logo logo-chatgpt"><span class="logo-text">AI</span></div>
+                <div class="platform-name">ChatGPT</div>
+                <div class="platform-provider">OpenAI</div>
+                <div class="platform-status"><span class="tag tag-green">可用</span></div>
+              </div>
+              <div class="platform-item">
+                <div class="platform-logo logo-claude"><span class="logo-text">C</span></div>
+                <div class="platform-name">Claude</div>
+                <div class="platform-provider">Anthropic</div>
+                <div class="platform-status"><span class="tag tag-green">可用</span></div>
+              </div>
+              <div class="platform-item">
+                <div class="platform-logo logo-gemini"><span class="logo-text">G</span></div>
+                <div class="platform-name">Gemini</div>
+                <div class="platform-provider">Google</div>
+                <div class="platform-status"><span class="tag tag-blue">开发中</span></div>
+              </div>
+              <div class="platform-item">
+                <div class="platform-logo logo-perplexity"><span class="logo-text">P</span></div>
+                <div class="platform-name">Perplexity</div>
+                <div class="platform-provider">Perplexity</div>
                 <div class="platform-status"><span class="tag tag-orange">即将上线</span></div>
               </div>
             </div>
