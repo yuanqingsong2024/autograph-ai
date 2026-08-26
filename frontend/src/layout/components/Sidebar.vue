@@ -54,16 +54,40 @@
           <template #title>SEO 优化</template>
         </el-menu-item>
 
+        <!-- SEO 竞品 -->
+        <el-menu-item index="/seo/competitors">
+          <el-icon><User /></el-icon>
+          <template #title>竞品分析</template>
+        </el-menu-item>
+
+        <!-- SEO 关键词 -->
+        <el-menu-item index="/seo/keywords">
+          <el-icon><Key /></el-icon>
+          <template #title>关键词研究</template>
+        </el-menu-item>
+
+        <!-- GEO 仪表盘 -->
+        <el-menu-item index="/geo/dashboard">
+          <el-icon><DataBoard /></el-icon>
+          <template #title>GEO 仪表盘</template>
+        </el-menu-item>
+
         <!-- GEO 分析 -->
         <el-menu-item index="/geo/analyze">
           <el-icon><Monitor /></el-icon>
           <template #title>GEO 分析</template>
         </el-menu-item>
 
-        <!-- GEO 优化 -->
-        <el-menu-item index="/geo/optimize">
-          <el-icon><DataLine /></el-icon>
-          <template #title>GEO 优化</template>
+        <!-- GEO AI 监控 -->
+        <el-menu-item index="/geo/monitor">
+          <el-icon><Aim /></el-icon>
+          <template #title>AI 搜索监控</template>
+        </el-menu-item>
+
+        <!-- GEO 品牌追踪 -->
+        <el-menu-item index="/geo/brands">
+          <el-icon><TrendCharts /></el-icon>
+          <template #title>品牌追踪</template>
         </el-menu-item>
 
         <!-- 系统设置 -->
@@ -97,6 +121,10 @@ import {
   Monitor,
   DataLine,
   Aim,
+  User,
+  Key,
+  DataBoard,
+  TrendCharts,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
@@ -127,11 +155,26 @@ const activeMenu = computed(() => {
   if (path.startsWith("/seo/optimize")) {
     return "/seo/optimize";
   }
+  if (path.startsWith("/seo/competitors")) {
+    return "/seo/competitors";
+  }
+  if (path.startsWith("/seo/keywords")) {
+    return "/seo/keywords";
+  }
+  if (path.startsWith("/geo/dashboard")) {
+    return "/geo/dashboard";
+  }
   if (path.startsWith("/geo/analyze")) {
     return "/geo/analyze";
   }
   if (path.startsWith("/geo/optimize")) {
     return "/geo/optimize";
+  }
+  if (path.startsWith("/geo/monitor")) {
+    return "/geo/monitor";
+  }
+  if (path.startsWith("/geo/brands")) {
+    return "/geo/brands";
   }
   // 旧路由重定向到创作中心
   if (path.startsWith("/data-collection")) {

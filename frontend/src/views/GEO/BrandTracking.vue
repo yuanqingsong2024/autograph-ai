@@ -1,0 +1,346 @@
+<template>
+  <div class="geo-brands page-background">
+    <div class="page-container">
+      <div class="main-content-area">
+        <PageHeader
+          title="品牌追踪"
+          subtitle="追踪品牌在 AI 搜索中的引用趋势"
+          :icon="TrendCharts"
+          :stats="headerStats"
+          :compact="true"
+        />
+
+        <!-- 追踪的品牌 -->
+        <el-card class="brands-card" shadow="never">
+          <template #header>
+            <div class="card-header">
+              <span>追踪的品牌</span>
+              <el-button type="primary" @click="showAddDialog = true">
+                <el-icon><Plus /></el-icon>
+                添加品牌
+              </el-button>
+            </div>
+          </template>
+          
+          <div v-if="brands.length" class="brands-grid">
+            <div
+              v-for="brand in brands"
+              :key="brand.id"
+              class="brand-card"
+              @click="selectBrand(brand)"
+            >
+              <div class="brand-header">
+                <span class="brand-name">{{ brand.name }}</span>
+                <el-tag size="small" :type="brand.status === 'active' ? 'success' : 'info'">
+                  {{ brand.status === 'active' ? '追踪中' : '已暂停' }}
+                </el-tag>
+              </div>
+              <div class="brand-stats">
+                <div class="stat-item">
+                  <span class="stat-value">{{ brand.mentions_count }}</span>
+                  <span class="stat-label">引用次数</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-value">{{ brand.last_checked || '-' }}</span>
+                  <span class="stat-label">最后检查</span>
+                </div>
+              </div>
+              <div class="brand-actions">
+                <el-button size="small" @click.stop="refreshBrand(brand)">
+                  <el-icon><Refresh /></el-icon>
+                </el-button>
+                <el-button size="small" type="danger" plain @click.stop="removeBrand(brand.id)">
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </div>
+            </div>
+          </div>
+          <el-empty v-else description="暂无追踪的品牌" :image-size="60" />
+        </el-card>
+
+        <!-- 趋势图表 -->
+        <el-card v-if="selectedBrand" class="trend-card" shadow="never">
+          <template #header>
+            <div class="card-header">
+              <span>{{ selectedBrand.name }} - 引用趋势</span>
+              <el-select v-model="trendDays" size="small" @change="loadTrend">
+                <el-option :value="7" label="近7天" />
+                <el-option :value="30" label="近30天" />
+                <el-option :value="90" label="近90天" />
+              </el-select>
+            </div>
+          </template>
+          <div class="trend-chart">
+            <div class="chart-placeholder">
+              <el-icon class="chart-icon"><DataLine /></el-icon>
+              <span>引用趋势图表</span>
+              <span class="chart-hint">集成 ECharts 显示</span>
+            </div>
+          </div>
+          <div class="trend-summary">
+            <div class="summary-item">
+              <span class="summary-label">总引用</span>
+              <span class="summary-value">{{ totalMentions }}</span>
+            </div>
+            <div class="summary-item positive">
+              <span class="summary-label">正面</span>
+              <span class="summary-value">{{ totalPositive }}</span>
+            </div>
+            <div class="summary-item negative">
+              <span class="summary-label">负面</span>
+              <span class="summary-value">{{ totalNegative }}</span>
+            </div>
+            <div class="summary-item neutral">
+              <span class="summary-label">中性</span>
+              <span class="summary-value">{{ totalNeutral }}</span>
+            </div>
+          </div>
+        </el-card>
+
+        <!-- 添加品牌弹窗 -->
+        <el-dialog v-model="showAddDialog" title="添加追踪品牌" width="500px">
+          <el-form :model="addForm" label-position="top">
+            <el-form-item label="品牌名称" required>
+              <el-input v-model="addForm.name" placeholder="如：OpenAI" />
+            </el-form-item>
+            <el-form-item label="官网（可选）">
+              <el-input v-model="addForm.website" placeholder="https://example.com" />
+            </el-form-item>
+          </el-form>
+          <template #footer>
+            <el-button @click="showAddDialog = false">取消</el-button>
+            <el-button type="primary" @click="handleAdd">添加</el-button>
+          </template>
+        </el-dialog>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, computed, onMounted } from 'vue'
+import { TrendCharts, Plus, Refresh, Delete, DataLine } from '@element-plus/icons-vue'
+import PageHeader from '@/components/PageHeader.vue'
+import { brandTracking } from '@/api/modules/geoDashboard'
+
+const brands = ref<any[]>([])
+const selectedBrand = ref<any>(null)
+const trendDays = ref(30)
+const trend = ref<any[]>([])
+const showAddDialog = ref(false)
+
+const addForm = reactive({
+  name: '',
+  website: ''
+})
+
+const headerStats = computed(() => [
+  { value: brands.value.length, label: '追踪中', type: 'primary' }
+])
+
+const totalMentions = computed(() => trend.value.reduce((sum, t) => sum + t.mentions, 0))
+const totalPositive = computed(() => trend.value.reduce((sum, t) => sum + (t.positive || 0), 0))
+const totalNegative = computed(() => trend.value.reduce((sum, t) => sum + (t.negative || 0), 0))
+const totalNeutral = computed(() => trend.value.reduce((sum, t) => sum + (t.neutral || 0), 0))
+
+async function loadBrands() {
+  try {
+    const res = await brandTracking.getTracked()
+    if (res.code === 200) {
+      brands.value = res.data?.brands || []
+    }
+  } catch (error) {
+    console.error('加载品牌失败:', error)
+  }
+}
+
+function selectBrand(brand: any) {
+  selectedBrand.value = brand
+  loadTrend()
+}
+
+async function loadTrend() {
+  if (!selectedBrand.value) return
+  try {
+    const res = await brandTracking.getTrend(selectedBrand.value.id, trendDays.value)
+    if (res.code === 200) {
+      trend.value = res.data?.trend || []
+    }
+  } catch (error) {
+    console.error('加载趋势失败:', error)
+  }
+}
+
+async function handleAdd() {
+  if (!addForm.name) return
+  try {
+    await brandTracking.add(addForm.name, addForm.website)
+    showAddDialog.value = false
+    addForm.name = ''
+    addForm.website = ''
+    loadBrands()
+  } catch (error) {
+    console.error('添加失败:', error)
+  }
+}
+
+async function removeBrand(id: number) {
+  try {
+    await brandTracking.remove(id)
+    if (selectedBrand.value?.id === id) {
+      selectedBrand.value = null
+      trend.value = []
+    }
+    loadBrands()
+  } catch (error) {
+    console.error('移除失败:', error)
+  }
+}
+
+async function refreshBrand(brand: any) {
+  console.log('刷新:', brand)
+}
+
+onMounted(() => {
+  loadBrands()
+})
+</script>
+
+<style scoped lang="scss">
+.geo-brands {
+  min-height: 100vh;
+  padding: var(--page-padding, 12px);
+}
+
+.page-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.main-content-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap, 12px);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 品牌网格 */
+.brands-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.brand-card {
+  padding: 16px;
+  background: var(--el-fill-color-light);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background: var(--el-fill-color);
+    transform: translateY(-2px);
+  }
+}
+
+.brand-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.brand-stats {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.brand-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 趋势图表 */
+.trend-chart {
+  margin-bottom: 16px;
+}
+
+.chart-placeholder {
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+
+  .chart-icon {
+    font-size: 48px;
+    color: var(--el-text-color-placeholder);
+    margin-bottom: 8px;
+  }
+
+  .chart-hint {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.trend-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+
+  &.positive .summary-value { color: var(--el-color-success); }
+  &.negative .summary-value { color: var(--el-color-danger); }
+}
+
+.summary-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.summary-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+</style>

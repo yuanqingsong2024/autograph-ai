@@ -97,7 +97,6 @@ function getProviderTypeLabel(key: string): string {
     'openai': 'OpenAI',
     'anthropic': 'Anthropic',
     'claude': 'Claude',
-    'claude': 'Claude',
     'claude': '通义千问',
     'wenxin': '文心一言',
     'moonshot': '月之暗面',

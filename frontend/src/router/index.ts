@@ -24,8 +24,11 @@ const SeoCompetitors = () => import("@/views/SEO/Competitors.vue");
 const SeoKeywords = () => import("@/views/SEO/Keywords.vue");
 
 // GEO 模块
+const GeoDashboard = () => import("@/views/GEO/Dashboard/index.vue");
 const GeoAnalyze = () => import("@/views/GEO/GEOAnalyze.vue");
 const GeoOptimize = () => import("@/views/GEO/GEOOptimize.vue");
+const GeoMonitor = () => import("@/views/GEO/Monitor.vue");
+const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
 
 // 工作台
 const Workspace = () => import("@/views/Workspace/index.vue");
@@ -174,6 +177,36 @@ const routes = [
         meta: {
           title: "GEO 优化",
           icon: "DataLine",
+        },
+      },
+      // GEO 仪表盘
+      {
+        path: "geo/dashboard",
+        name: "GeoDashboard",
+        component: GeoDashboard,
+        meta: {
+          title: "GEO 仪表盘",
+          icon: "DataBoard",
+        },
+      },
+      // GEO AI 搜索监控
+      {
+        path: "geo/monitor",
+        name: "GeoMonitor",
+        component: GeoMonitor,
+        meta: {
+          title: "AI 搜索监控",
+          icon: "Aim",
+        },
+      },
+      // GEO 品牌追踪
+      {
+        path: "geo/brands",
+        name: "GeoBrandTracking",
+        component: GeoBrandTracking,
+        meta: {
+          title: "品牌追踪",
+          icon: "TrendCharts",
         },
       },
       // 独立页面路由（提供完整功能，支持直接访问）
