@@ -35,6 +35,8 @@ from backend.models.db_models import (
     User, Notification, CollectedData, GeneratedContent,
     PublishRecord, UserConfig, SystemSettings, PlatformSettings,
     SecuritySettings, BackupRecords, DatabaseSettings,
+    UsageRecordModel, QuotaModel, APIKeyModel,
+    TrendingTopicModel,
 )
 
 # =============================================================================

@@ -10,7 +10,7 @@ SEO 配额服务
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String
 
@@ -199,6 +199,10 @@ class QuotaManager:
                 },
             }
 
+    def estimate_rank_check_cost(self, keyword_count: int, devices: int, serp_depth: int) -> int:
+        """Estimate quota units for a rank-check request."""
+        return max(0, int(keyword_count)) * max(1, int(devices)) * max(1, int(serp_depth) // 100)
+
     def set_plan(self, user_id: int, plan: str, is_active: bool = True) -> Dict:
         """设置/更新用户套餐"""
         limits = self._default_limits(plan)
@@ -269,6 +273,10 @@ class QuotaManager:
             return results
 
 _quota_manager: Optional[QuotaManager] = None
+
+# 兼容旧版排名追踪服务的类名导入。
+SEOQuotaService = QuotaManager
+
 
 def get_quota_manager() -> QuotaManager:
     """获取 SEO 配额服务单例"""

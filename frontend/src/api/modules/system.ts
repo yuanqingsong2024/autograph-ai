@@ -5,78 +5,78 @@ import { service } from "../client";
 import { apiConfig } from "@/config/api";
 
 export const config = {
-  health: () => service.get("/api/configs/health"),
+  health: () => service.get("/configs/health"),
   getList: (params: { page?: number; size?: number }) =>
-    service.get("/api/configs", { params }),
-  get: (configType: string) => service.get(`/api/configs/${configType}`),
+    service.get("/configs", { params }),
+  get: (configType: string) => service.get(`/configs/${configType}`),
   save: (params: { type: string; value: unknown }) =>
-    service.post("/api/configs", params),
+    service.post("/configs", params),
   saveByType: (
     configType: string,
     params: Record<string, unknown>
-  ) => service.post(`/api/configs/saveByType/${configType}`, params),
+  ) => service.post(`/configs/saveByType/${configType}`, params),
   test:
     (configType: string) => (params: Record<string, unknown>) =>
-      service.post(`/api/configs/test/${configType}`, params),
-  delete: (configType: string) => service.delete(`/api/configs/${configType}`),
-  getSystemInfo: () => service.get("/api/configs/system-info"),
-  getDbStats: () => service.get("/api/configs/db-stats"),
-  getTypes: () => service.get("/api/configs/types"),
-  backup: () => service.post("/api/configs/backup"),
+      service.post(`/configs/test/${configType}`, params),
+  delete: (configType: string) => service.delete(`/configs/${configType}`),
+  getSystemInfo: () => service.get("/configs/system-info"),
+  getDbStats: () => service.get("/configs/database-info"),
+  getTypes: () => service.get("/configs/config-types"),
+  backup: () => service.post("/configs/backup"),
   restore: (params: { backup_id: string }) =>
-    service.post("/api/configs/restore", params),
-  getVersion: () => service.get("/api/configs/version"),
+    service.post("/configs/restore", params),
+  getVersion: () => service.get("/configs/version"),
 };
 
 export const batch = {
-  health: () => service.get("/api/batch/health"),
+  health: () => service.get("/batch/health"),
   delete: (params: { ids: Array<number | string> }) =>
-    service.post("/api/batch/delete", params),
+    service.post("/batch/delete", params),
   publish: (params: { items: Array<Record<string, unknown>> }) =>
-    service.post("/api/batch/publish", params),
+    service.post("/batch/publish", params),
   update: (params: { ids: Array<number | string>; updates: Record<string, unknown> }) =>
-    service.post("/api/batch/update", params),
+    service.post("/batch/update", params),
   validate: (params: { items: Array<Record<string, unknown>> }) =>
-    service.post("/api/batch/validate", params),
-  getOperations: () => service.get("/api/batch/operations"),
+    service.post("/batch/validate", params),
+  getOperations: () => service.get("/batch/operations"),
 };
 
 export const sort = {
   updateOrder: (module: string, items: Array<{ id: string | number; order: number }>) =>
-    service.put(`/api/${module}/order`, { items }),
-  getOrder: (module: string) => service.get(`/api/${module}/order`),
-  resetOrder: (module: string) => service.post(`/api/${module}/order/reset`),
+    service.put(`/${module}/order`, { items }),
+  getOrder: (module: string) => service.get(`/${module}/order`),
+  resetOrder: (module: string) => service.post(`/${module}/order/reset`),
 };
 
 export const cost = {
   getSummary: (params: { start_date?: string; end_date?: string }) =>
     service.get("/cost-stats/summary", { params }),
   getTrend: (params: { start_date?: string; end_date?: string; granularity?: string }) =>
-    service.get("/api/cost-stats/trend", { params }),
+    service.get("/cost-stats/trend", { params }),
   getReport: (params: { start_date: string; end_date: string; format?: string }) =>
-    service.get("/api/cost-stats/report", { params }),
-  getAlerts: () => service.get("/api/cost-stats/alerts"),
-  getAlertConfig: () => service.get("/api/cost-stats/alert-config"),
+    service.get("/cost-stats/report", { params }),
+  getAlerts: () => service.get("/cost-stats/alerts"),
+  getAlertConfig: () => service.get("/cost-stats/alert-config"),
   updateAlertConfig: (params: { threshold?: number; emails?: string[] }) =>
-    service.post("/api/cost-stats/alert-config", params),
+    service.post("/cost-stats/alert-config", params),
   estimateCost: (params: { keywords?: number; days?: number; platforms?: string[] }) =>
-    service.get("/api/cost-stats/estimate", { params }),
+    service.get("/cost-stats/estimate", { params }),
   recordCost: (params: { amount: number; type: string; description?: string }) =>
-    service.post("/api/cost-stats/record", params),
-  clearRecords: () => service.delete("/api/cost-stats/records"),
+    service.post("/cost-stats/record", params),
+  clearRecords: () => service.delete("/cost-stats/records"),
 };
 
 export const statistics = {
   getUserStats: () => service.get("/statistics/user"),
-  getGrowthStats: () => service.get("/api/statistics/growth"),
+  getGrowthStats: () => service.get("/statistics/growth"),
 };
 
 export const trending = {
   getTopics: (params: { platform?: string; limit?: number }) =>
     service.get("/trending/topics", { params }),
-  getPlatforms: () => service.get("/api/trending/platforms"),
+  getPlatforms: () => service.get("/trending/platforms"),
   refresh: (platform: string) =>
-    service.post("/api/trending/refresh", null, { params: { platform } }),
+    service.post("/trending/refresh", null, { params: { platform } }),
 };
 
 // 文件操作

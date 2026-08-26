@@ -40,13 +40,10 @@
     />
 
     <!-- 全局加载 -->
-    <div
-      v-if="appStore.globalLoading"
-      v-loading="true"
-      class="global-loading"
-      element-loading-text="加载中..."
-      element-loading-background="rgba(0, 0, 0, 0.8)"
-    ></div>
+    <div v-if="appStore.globalLoading" class="global-loading" role="status" aria-live="polite">
+      <div class="global-loading-spinner" aria-hidden="true"></div>
+      <span class="global-loading-text">加载中...</span>
+    </div>
   </div>
 </template>
 
@@ -258,12 +255,34 @@ onUnmounted(() => {
 
 .global-loading {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   z-index: 9999;
-  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.42);
+  color: #fff;
+  pointer-events: auto;
+}
+
+.global-loading-spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: global-loading-spin 0.8s linear infinite;
+}
+
+.global-loading-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+@keyframes global-loading-spin {
+  to { transform: rotate(360deg); }
 }
 
 // 页面切换动画

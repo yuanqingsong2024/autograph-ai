@@ -2,23 +2,11 @@
 // 根据环境变量或默认值设置API基础地址
 
 // 获取环境变量中的API基础地址
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8888";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
-// 构建API路径的辅助函数
-const buildApiPath = (path: string) => {
-  if (import.meta.env.DEV) {
-    // 开发环境：直接使用/api路径，由Vite代理处理
-    return `/api${path}`;
-  } else {
-    // 生产环境：使用完整的基础URL + 路径
-    // 注意：API_BASE_URL 可能已经包含 /api，所以不重复添加
-    const baseUrl = API_BASE_URL.endsWith("/api")
-      ? API_BASE_URL
-      : `${API_BASE_URL}/api`;
-    return `${baseUrl}${path}`;
-  }
-};
+// 构建API路径的辅助函数。API_BASE_URL 已包含统一的 /api/v1 前缀。
+const buildApiPath = (path: string) =>
+  `${API_BASE_URL.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 
 // API配置对象
 export const apiConfig = {
@@ -50,7 +38,7 @@ export const apiConfig = {
     profile: buildApiPath("/user/profile"),
     updateProfile: buildApiPath("/user/profile"),
     changePassword: buildApiPath("/user/change-password"),
-    getUserInfo: buildApiPath("/auth/user"),
+    getUserInfo: buildApiPath("/auth/user-info"),
   },
 
   // 数据采集相关接口

@@ -46,11 +46,16 @@ class MinIOStorage(BaseStorage):
         - MINIO_SECURE: Use HTTPS (default: false)
         - MINIO_BUCKET: Bucket name (default: autograph-ai)
         """
-        self.endpoint = os.getenv('MINIO_ENDPOINT', 'localhost:9000')
-        self.access_key = os.getenv('MINIO_ACCESS_KEY', 'minioadmin')
-        self.secret_key = os.getenv('MINIO_SECRET_KEY', 'minioadmin123')
+        self.endpoint = os.getenv('MINIO_ENDPOINT', '')
+        self.access_key = os.getenv('MINIO_ACCESS_KEY', '')
+        self.secret_key = os.getenv('MINIO_SECRET_KEY', '')
         self.secure = os.getenv('MINIO_SECURE', 'false').lower() == 'true'
-        self.bucket_name = os.getenv('MINIO_BUCKET', 'autograph-ai')
+        self.bucket_name = os.getenv('MINIO_BUCKET', '')
+        if not all((self.endpoint, self.access_key, self.secret_key, self.bucket_name)):
+            raise StorageConnectionError(
+                message="MinIO configuration is incomplete",
+                operation="init",
+            )
         self._bucket_checked = False
         
         try:

@@ -21,15 +21,15 @@ class MinIOClient:
         """初始化MinIO客户端"""
         # 加载环境变量
         load_dotenv()
-        # 从环境变量读取配置（避免硬编码敏感信息）
-        # 默认改为远程 MinIO 地址（若未提供环境变量则使用这些默认值）
-        self.endpoint = os.getenv("MINIO_ENDPOINT", "101.43.140.188:9000")
-        self.access_key = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
-        self.secret_key = os.getenv("MINIO_SECRET_KEY", "Qingyuan2025.")
-        self.bucket_name = os.getenv("MINIO_BUCKET", "myai")
+        # 敏感配置必须由部署环境注入；未配置时默认禁用对象存储，避免连接未知远端。
+        self.endpoint = os.getenv("MINIO_ENDPOINT", "")
+        self.access_key = os.getenv("MINIO_ACCESS_KEY", "")
+        self.secret_key = os.getenv("MINIO_SECRET_KEY", "")
+        self.bucket_name = os.getenv("MINIO_BUCKET", "")
         self.secure = os.getenv("MINIO_SECURE", "false").lower() == "true"
-        # 是否启用 MinIO（可用于在本地或未部署对象存储时禁用）
-        self.enabled = os.getenv("MINIO_ENABLED", "true").lower() == "true"
+        self.enabled = os.getenv("MINIO_ENABLED", "false").lower() == "true"
+        if self.enabled and not all((self.endpoint, self.access_key, self.secret_key, self.bucket_name)):
+            raise RuntimeError("MINIO_ENABLED=true requires MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_BUCKET")
         # 可选的公开访问域名（用于生成文件URL）
         self.public_endpoint = os.getenv("MINIO_PUBLIC_ENDPOINT", self.endpoint)
         

@@ -87,6 +87,8 @@ from backend.routers import (
     workflows,
     ws,
     collaboration,  # 协同编辑
+    rank_tracking,
+    ai_search_simulator,
 )
 # Phase 6: Open API 网关
 from backend.routers import open_api
@@ -102,6 +104,54 @@ from backend.routers import (
 from core.database_config import db_manager
 
 logger.info("✅ 路由模块加载完成")
+
+
+class MigrationStartupError(RuntimeError):
+    """Raised when production starts with an invalid Alembic schema state."""
+
+
+def _migration_validation_environment():
+    from core.settings import settings
+    return settings.environment
+
+
+def _read_alembic_state():
+    """Read database and migration-script revisions without running migrations."""
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+
+    alembic_config = Config(str(BACKEND_DIR / "alembic.ini"))
+    script = ScriptDirectory.from_config(alembic_config)
+    with db_manager.engine.connect() as connection:
+        context = MigrationContext.configure(connection)
+        return set(context.get_current_heads()), set(script.get_heads())
+
+
+def validate_production_migrations():
+    """Fail production startup unless the database is exactly at one Alembic head."""
+    if _migration_validation_environment() in {"development", "testing"}:
+        return
+
+    try:
+        current_heads, migration_heads = _read_alembic_state()
+    except Exception as exc:
+        raise MigrationStartupError(
+            f"unable to read Alembic migration state: {exc}"
+        ) from exc
+
+    if len(migration_heads) > 1:
+        raise MigrationStartupError(
+            f"multiple Alembic heads detected: {sorted(migration_heads)}"
+        )
+    if not current_heads:
+        raise MigrationStartupError("current revision is missing from the database")
+    if current_heads != migration_heads:
+        raise MigrationStartupError(
+            f"database is not at Alembic head (current={sorted(current_heads)}, "
+            f"head={sorted(migration_heads)})"
+        )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -127,6 +177,18 @@ async def lifespan(app: FastAPI):
     else:
         logger.error("❌ 数据库连接失败")
         startup_logger.error("数据库连接失败")
+
+    # 仅在开发/测试环境允许自动建表；生产环境必须在部署阶段执行 Alembic。
+    from core.settings import settings
+    if settings.environment in {"development", "testing"}:
+        try:
+            from backend.core.database import init_database
+            init_database()
+        except Exception as exc:
+            startup_logger.error(f"数据库表初始化失败: {exc}", exc_info=True)
+    else:
+        startup_logger.info("生产环境跳过 create_all，请先执行 alembic upgrade head")
+        validate_production_migrations()
     
     # 启动 Redis 监听器供 WebSocket 广播
     import asyncio
@@ -465,36 +527,24 @@ async def general_exception_handler(request: Request, exc: Exception):
         }
     )
 
-# 配置CORS
-# Requirements: 3.1
-environment = os.getenv("ENVIRONMENT", "development").lower()
-# 优先读取 ALLOWED_ORIGINS，如果不存在则读取 CORS_ORIGINS (.env.production 中定义的)
-allowed_origins_str = os.getenv("ALLOWED_ORIGINS", os.getenv("CORS_ORIGINS", ""))
+# 配置 CORS：统一使用 core.settings，避免入口和业务配置来源不一致。
+from core.settings import settings
 
-if environment == "production":
-    # 生产环境：必须指定允许的来源，禁止通配符
-    if allowed_origins_str:
-        origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
-    else:
-        # 如果未设置，为了安全起见，仅允许同源或记录警告
-        logging.warning("生产环境未设置 ALLOWED_ORIGINS，CORS 可能会拦截请求")
-        origins = [] 
-else:
-    # 开发/测试环境：如果未指定，默认允许所有
-    if allowed_origins_str:
-        origins = [origin.strip() for origin in allowed_origins_str.split(",") if origin.strip()]
-    else:
-        origins = ["*"]
+origins = settings.cors_origins_list
+if settings.is_production and "*" in origins:
+    raise ValueError("生产环境禁止使用通配符 CORS 来源")
 
-# 只有在指定了具体 origins 时才允许凭证
-allow_credentials = False if origins == ["*"] else True
+# 仅允许应用实际使用的跨域方法和请求头；生产环境不使用通配符。
+allowed_cors_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+allowed_cors_headers = ["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"]
+allow_credentials = bool(origins) and origins != ["*"]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=allow_credentials,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=allowed_cors_methods,
+    allow_headers=allowed_cors_headers,
 )
 
 # =============================================================================
@@ -591,6 +641,10 @@ app.include_router(ws.router, tags=["WebSockets"])
 
 # 协同编辑路由
 app.include_router(collaboration.router, tags=["协同编辑"])
+
+# 排名追踪与 AI 搜索模拟路由（路由内部自带 /api/v1 前缀）
+app.include_router(rank_tracking.router, tags=["排名追踪"])
+app.include_router(ai_search_simulator.router, tags=["AI 搜索模拟"])
 
 # Open API 网关 (Phase 6)
 app.include_router(open_api.router, prefix=f"{API_PREFIX}/open/v1", tags=["Open API"])
@@ -715,7 +769,10 @@ if __name__ == "__main__":
         _app_path,
         host=settings.host,
         port=settings.port,
-        reload=settings.debug or os.getenv("RELOAD", "true").lower() == "true",
+        reload=(
+            settings.environment in {"development", "testing"}
+            and (settings.debug or os.getenv("RELOAD", "false").lower() == "true")
+        ),
         log_level=settings.log_level.lower(),
         log_config=log_config
     )

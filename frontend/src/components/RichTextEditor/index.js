@@ -1,2 +1,2 @@
-export { default as RichTextEditor } from "./RichTextEditor.vue";
+export { default as RichTextEditorAdvanced } from "./RichTextEditorAdvanced.vue";
 export { default as MarkdownPreview } from "./MarkdownPreview.vue";

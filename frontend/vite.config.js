@@ -62,7 +62,8 @@ export default defineConfig({
     Components({
       resolvers: [ElementPlusResolver()],
       dts: true,
-      // 抑制组件命名冲突警告
+      // RichTextEditor 目录中的实现通过 index.js 显式导出，避免与同名根组件重复扫描
+      exclude: [/[/\\]components[/\\]RichTextEditor[/\\].*/],
       directoryAsNamespace: true,
       collapseSamePrefixes: true
     }),
@@ -133,13 +134,13 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5173,
+    port: 6655,
     strictPort: true,
     host: true,
     open: false,
     proxy: {
       '/api': {
-        target: 'http://localhost:8888',
+        target: 'http://localhost:8000',
         changeOrigin: true
       }
     },

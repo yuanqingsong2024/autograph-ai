@@ -519,6 +519,27 @@ class AIModelConfig(Base):
 # 服务层模型（原散落在 services/ 中，统一归集于此）
 # =============================================================================
 
+class TrendingTopicModel(Base):
+    __tablename__ = 'trending_topics'
+    __table_args__ = (UniqueConstraint('source', 'source_id'),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    title = Column(Text, nullable=False)
+    description = Column(Text, default='')
+    category = Column(String(100), default='')
+    source = Column(String(50), nullable=False)
+    source_url = Column(Text, default='')
+    source_id = Column(String(255), nullable=False)
+    heat_index = Column(Float, default=0)
+    rank_position = Column(Integer, default=0)
+    trend = Column(String(20), default='stable')
+    status = Column(String(20), default='active')
+    trending_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
 class UsageRecordModel(Base):
     """AI 使用记录数据模型"""
     __tablename__ = 'ai_usage_records'

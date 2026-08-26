@@ -34,10 +34,7 @@ service.interceptors.request.use(
       config.headers.Authorization = `Bearer ${userStore.token}`;
     }
 
-    // 显示加载状态
-    if (config.showLoading !== false) {
-      appStore.setGlobalLoading(true);
-    }
+    // API 请求使用页面级 loading，不阻塞整个应用。
 
     // 更新用户最后活跃时间
     userStore.updateLastActiveTime();

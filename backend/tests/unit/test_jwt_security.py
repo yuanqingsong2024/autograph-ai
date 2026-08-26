@@ -64,25 +64,14 @@ class TestJWTSecurityValidation:
         assert settings.environment == "production"
         assert settings.jwt_secret_key == "very-strong-random-key-with-at-least-32-characters-12345"
     
-    def test_production_warns_about_short_key(self, monkeypatch):
-        """生产环境对短密钥发出警告"""
-        # 设置环境为生产模式
+    def test_production_rejects_short_key(self, monkeypatch):
+        """生产环境拒绝长度不足的密钥"""
         monkeypatch.setenv("ENVIRONMENT", "production")
-        monkeypatch.setenv("JWT_SECRET_KEY", "short-key-only-20ch")  # 仅20字符
-        
-        # 应该发出警告但不抛出异常
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
+        monkeypatch.setenv("JWT_SECRET_KEY", "short-key-only-20ch")
+
+        with pytest.raises(ValidationError):
             from core.settings import Settings
-            settings = Settings()
-            
-            # 验证设置成功
-            assert settings.jwt_secret_key == "short-key-only-20ch"
-            
-            # 验证发出了长度警告
-            assert len(w) > 0
-            warning_messages = [str(warning.message) for warning in w]
-            assert any("长度" in msg or "32 字符" in msg for msg in warning_messages)
+            Settings()
     
     def test_testing_environment_allows_default_key(self, monkeypatch):
         """测试环境允许使用默认密钥"""

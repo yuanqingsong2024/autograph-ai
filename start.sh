@@ -21,14 +21,23 @@ NC='\033[0m' # No Color
 
 # 项目根目录
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+PROJECT_ROOT="$SCRIPT_DIR"
 BACKEND_DIR="$PROJECT_ROOT/backend"
 FRONTEND_DIR="$PROJECT_ROOT/frontend"
 
 # 端口配置
 BACKEND_PORT=8000
-FRONTEND_PORT=5173
+FRONTEND_PORT=6655
 PG_PORT=5433
+
+# 数据库配置（与本地 Docker PostgreSQL 的宿主机端口保持一致）
+DATABASE_TYPE="${DATABASE_TYPE:-postgresql}"
+DATABASE_URL="${DATABASE_URL:-postgresql://autograph:autograph123@localhost:${PG_PORT}/autograph}"
+export DATABASE_TYPE DATABASE_URL
+
+# 开发热重载默认关闭；生产环境始终不启用
+ENVIRONMENT="${ENVIRONMENT:-development}"
+RELOAD="${RELOAD:-false}"
 
 # 日志文件
 BACKEND_LOG="$PROJECT_ROOT/logs/backend.log"
@@ -122,7 +131,7 @@ setup_python_venv() {
     if [ -f "$BACKEND_DIR/requirements.txt" ]; then
         log_info "安装后端依赖..."
         pip install -q --upgrade pip
-        pip install -q -r "$BACKEND_DIR/requirements.txt"
+        (cd "$BACKEND_DIR" && pip install -q -r requirements.txt)
     fi
 
     log_success "Python 环境就绪"
@@ -199,11 +208,12 @@ start_backend() {
 
     cd "$BACKEND_DIR"
 
-    # 使用 nohup 后台运行
-    nohup python -m uvicorn main:app \
-        --host 0.0.0.0 \
-        --port $BACKEND_PORT \
-        --reload \
+    # 使用 nohup 后台运行；仅非 production 且 RELOAD=true 时启用热重载
+    local -a uvicorn_args=(--host 0.0.0.0 --port "$BACKEND_PORT")
+    if [ "$RELOAD" = "true" ] && [ "$ENVIRONMENT" != "production" ]; then
+        uvicorn_args+=(--reload)
+    fi
+    nohup python -m uvicorn main:app "${uvicorn_args[@]}" \
         > "$BACKEND_LOG" 2>&1 &
 
     local backend_pid=$!
@@ -378,7 +388,7 @@ main() {
     case "$mode" in
         backend|frontend|all)
             preflight_check
-            ;;&
+            ;;
         all)
             log_info "========================================"
             log_info "    autograph.ai 一键启动"

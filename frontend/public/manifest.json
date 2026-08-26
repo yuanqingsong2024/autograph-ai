@@ -1,0 +1,10 @@
+{
+  "name": "Autograph.ai",
+  "short_name": "Autograph",
+  "description": "智能内容创作与发布平台",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#667eea",
+  "background_color": "#ffffff",
+  "icons": []
+}

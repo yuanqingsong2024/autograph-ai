@@ -38,9 +38,9 @@ async def list_sites(user_id: int) -> dict:
     """
     try:
         try:
-    from backend.services.google_search_console import get_gsc_client_safe
-except ImportError:
-    from services.google_search_console import get_gsc_client_safe
+            from backend.services.google_search_console import get_gsc_client_safe
+        except ImportError:
+            from services.google_search_console import get_gsc_client_safe
 
         client = get_gsc_client_safe(user_id)
         if not client:
@@ -97,9 +97,9 @@ async def get_search_analytics(
 
     try:
         try:
-    from backend.services.google_search_console import get_gsc_client_safe
-except ImportError:
-    from services.google_search_console import get_gsc_client_safe
+            from backend.services.google_search_console import get_gsc_client_safe
+        except ImportError:
+            from services.google_search_console import get_gsc_client_safe
 
         client = get_gsc_client_safe(user_id)
         if not client:
@@ -163,9 +163,9 @@ async def analyze_url(
     """
     try:
         try:
-    from backend.services.google_search_console import get_gsc_client_safe
-except ImportError:
-    from services.google_search_console import get_gsc_client_safe
+            from backend.services.google_search_console import get_gsc_client_safe
+        except ImportError:
+            from services.google_search_console import get_gsc_client_safe
 
         client = get_gsc_client_safe(user_id)
         if not client:
@@ -213,9 +213,9 @@ async def get_search_trends(
     """
     try:
         try:
-    from backend.services.google_search_console import get_gsc_client_safe
-except ImportError:
-    from services.google_search_console import get_gsc_client_safe
+            from backend.services.google_search_console import get_gsc_client_safe
+        except ImportError:
+            from services.google_search_console import get_gsc_client_safe
 
         client = get_gsc_client_safe(user_id)
         if not client:
@@ -278,9 +278,9 @@ async def get_top_queries(
 
     try:
         try:
-    from backend.services.google_search_console import get_gsc_client_safe
-except ImportError:
-    from services.google_search_console import get_gsc_client_safe
+            from backend.services.google_search_console import get_gsc_client_safe
+        except ImportError:
+            from services.google_search_console import get_gsc_client_safe
 
         client = get_gsc_client_safe(user_id)
         if not client:
@@ -362,9 +362,9 @@ async def analyze_page_performance(
 
     try:
         try:
-    from backend.services.google_search_console import get_gsc_client_safe
-except ImportError:
-    from services.google_search_console import get_gsc_client_safe
+            from backend.services.google_search_console import get_gsc_client_safe
+        except ImportError:
+            from services.google_search_console import get_gsc_client_safe
 
         client = get_gsc_client_safe(user_id)
         if not client:

@@ -129,6 +129,15 @@ class Settings(BaseSettings):
             raise ValueError(f"环境必须是 {valid_envs} 之一")
         return v
     
+    @field_validator('allowed_origins', 'cors_origins')
+    @classmethod
+    def validate_cors_origins(cls, v: str, info) -> str:
+        """生产环境禁止使用通配符 CORS 来源。"""
+        environment = info.data.get('environment', 'development') if info and hasattr(info, 'data') else 'development'
+        if environment == 'production' and any(origin.strip() == '*' for origin in (v or '').split(',')):
+            raise ValueError("生产环境禁止使用通配符 CORS 来源")
+        return v
+
     @field_validator('log_level')
     @classmethod
     def validate_log_level(cls, v: str) -> str:
@@ -188,15 +197,15 @@ class Settings(BaseSettings):
                     stacklevel=2,
                 )
         
-        # 检查密钥强度（生产环境）
+        # 生产环境必须使用非空、非占位且至少 32 字符的密钥。
+        # 该校验必须失败而不是降级为警告，避免服务以可伪造令牌启动。
         environment = info.data.get('environment', 'development') if info and hasattr(info, 'data') else 'development'
-        if environment == 'production' and len(v) < 32:
-            import warnings
-            warnings.warn(
-                f"⚠️ JWT_SECRET_KEY 长度仅为 {len(v)} 字符，建议至少 32 字符以确保安全性",
-                stacklevel=2,
-            )
-        
+        if environment == 'production':
+            if not v or not v.strip():
+                raise ValueError("生产环境必须设置 JWT_SECRET_KEY，且不能为空")
+            if len(v) < 32:
+                raise ValueError("生产环境 JWT_SECRET_KEY 长度必须至少为 32 个字符")
+
         return v
     
     # =========================================================================

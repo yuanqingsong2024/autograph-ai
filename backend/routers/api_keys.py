@@ -5,12 +5,14 @@ from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from typing import Optional, List
+import logging
 
 from services.api_key_manager import get_api_key_manager
 from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter(prefix="/api/v1/keys", tags=["api-keys"])
 security = HTTPBearer()
+logger = logging.getLogger(__name__)
 
 
 # Pydantic 模型
@@ -60,8 +62,9 @@ async def save_api_key(
             "data": result,
             "message": "API密钥保存成功"
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"保存失败: {str(e)}")
+    except Exception:
+        logger.exception("保存 API 密钥失败: user_id=%s", current_user.get("id"))
+        raise HTTPException(status_code=500, detail="保存密钥失败")
 
 
 @router.get("/list")
@@ -89,8 +92,9 @@ async def list_api_keys(
                 "total": len(keys)
             }
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取列表失败: {str(e)}")
+    except Exception:
+        logger.exception("获取 API 密钥列表失败: user_id=%s", current_user.get("id"))
+        raise HTTPException(status_code=500, detail="获取密钥列表失败")
 
 
 @router.get("/{key_id}")
@@ -106,20 +110,22 @@ async def get_api_key(
     try:
         manager = get_api_key_manager()
         
-        # 获取密钥信息（不包含实际密钥）
+        # 按当前用户和密钥 ID 查询；列表接口只返回脱敏元数据
         keys = await manager.list_api_keys(user_id=current_user["id"])
-        
+        key_info = next((key for key in keys if key["id"] == key_id), None)
+
         if not key_info:
             raise HTTPException(status_code=404, detail="密钥不存在")
-        
+
         return {
             "success": True,
             "data": key_info
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+    except Exception:
+        logger.exception("获取 API 密钥失败: key_id=%s, user_id=%s", key_id, current_user.get("id"))
+        raise HTTPException(status_code=500, detail="获取密钥失败")
 
 
 @router.delete("/{key_id}")
@@ -149,8 +155,9 @@ async def delete_api_key(
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
+    except Exception:
+        logger.exception("删除 API 密钥失败: key_id=%s, user_id=%s", key_id, current_user.get("id"))
+        raise HTTPException(status_code=500, detail="删除密钥失败")
 
 
 @router.post("/set-default")
@@ -180,8 +187,9 @@ async def set_default_key(
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"设置失败: {str(e)}")
+    except Exception:
+        logger.exception("设置默认 API 密钥失败: key_id=%s, user_id=%s", request.key_id, current_user.get("id"))
+        raise HTTPException(status_code=500, detail="设置默认密钥失败")
 
 
 @router.get("/providers/list")

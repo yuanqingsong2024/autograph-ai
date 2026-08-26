@@ -1,7 +1,7 @@
 /**
  * 网站 SEO/GEO 审计 API 模块
  *
- * 后端路由：/api/v1/website-audit/*
+ * 后端路由：/website-audit/*
  */
 import { service } from "../client";
 
@@ -154,19 +154,19 @@ export const websiteAudit = {
    * 开始网站审计任务
    */
   startAudit: (params: AuditStartParams) =>
-    service.post("/api/v1/website-audit/start", params),
+    service.post("/website-audit/start", params),
 
   /**
    * 获取审计任务状态
    */
   getStatus: (reportId: number) =>
-    service.get(`/api/v1/website-audit/${reportId}/status`),
+    service.get(`/website-audit/${reportId}/status`),
 
   /**
    * 获取完整审计报告
    */
   getReport: (reportId: number) =>
-    service.get(`/api/v1/website-audit/${reportId}/report`),
+    service.get(`/website-audit/${reportId}/report`),
 
   /**
    * 分页获取页面审计结果
@@ -179,7 +179,7 @@ export const websiteAudit = {
     } = {}
   ) => {
     const { page = 1, page_size = 20, sort_by = "seo_score", order = "asc" } = params;
-    return service.get(`/api/v1/website-audit/${reportId}/pages`, {
+    return service.get(`/website-audit/${reportId}/pages`, {
       params: { page, page_size, sort_by, order },
     });
   },
@@ -188,13 +188,13 @@ export const websiteAudit = {
    * 获取单个页面详细审计结果
    */
   getPageDetail: (reportId: number, pageId: number) =>
-    service.get(`/api/v1/website-audit/${reportId}/pages/${pageId}`),
+    service.get(`/website-audit/${reportId}/pages/${pageId}`),
 
   /**
    * 删除审计报告
    */
   deleteReport: (reportId: number) =>
-    service.delete(`/api/v1/website-audit/${reportId}`),
+    service.delete(`/website-audit/${reportId}`),
 
   /**
    * 获取审计历史列表
@@ -203,7 +203,7 @@ export const websiteAudit = {
     params: PaginationParams & { status?: string } = {}
   ) => {
     const { page = 1, page_size = 10, status } = params;
-    return service.get("/api/v1/website-audit/history", {
+    return service.get("/website-audit/history", {
       params: { page, page_size, status },
     });
   },

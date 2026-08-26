@@ -80,8 +80,10 @@ async def publish_content(
             raise HTTPException(status_code=400, detail="缺少必要参数")
 
         # 获取内容信息
-        content_query = "SELECT title, content FROM generated_contents WHERE id = ?"
-        content_result = db_manager.execute_query(content_query, [content_id])
+        content_query = "SELECT title, content FROM generated_content WHERE id = ? AND user_id = ?"
+        content_result = db_manager.execute_query(
+            content_query, [content_id, current_user["id"]]
+        )
 
         if not content_result:
             raise HTTPException(status_code=404, detail="内容不存在")
@@ -151,9 +153,9 @@ async def publish_content(
 
         # 保存发布记录
         insert_query = """
-            INSERT INTO publish_records 
-            (user_id, content_id, platform, title, status, error_message, published_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+            INSERT INTO publish_records
+            (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, metadata, created_at)
+            VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?, datetime('now'))
         """
 
         db_manager.execute_update(
@@ -162,9 +164,10 @@ async def publish_content(
                 current_user["id"],
                 content_id,
                 platform,
-                content_data["title"],
+                platform_post_id,
                 publish_status,
                 error_message,
+                publish_url,
             ],
         )
 
@@ -210,8 +213,10 @@ async def batch_publish_content(
             raise HTTPException(status_code=400, detail="缺少必要参数")
 
         # 获取内容信息
-        content_query = "SELECT title, content FROM generated_contents WHERE id = ?"
-        content_result = db_manager.execute_query(content_query, [content_id])
+        content_query = "SELECT title, content FROM generated_content WHERE id = ? AND user_id = ?"
+        content_result = db_manager.execute_query(
+            content_query, [content_id, current_user["id"]]
+        )
 
         if not content_result:
             raise HTTPException(status_code=404, detail="内容不存在")
@@ -269,9 +274,9 @@ async def batch_publish_content(
             # 保存发布记录
             try:
                 insert_query = """
-                    INSERT INTO publish_records 
-                    (user_id, content_id, platform, title, status, error_message, published_at, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+                    INSERT INTO publish_records
+                    (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, metadata, created_at)
+                    VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?, datetime('now'))
                 """
                 db_manager.execute_update(
                     insert_query,
@@ -279,9 +284,10 @@ async def batch_publish_content(
                         current_user["id"],
                         content_id,
                         platform,
-                        content_data["title"],
+                        platform_post_id,
                         publish_status,
                         error_message,
+                        publish_url,
                     ],
                 )
             except Exception as db_err:
@@ -326,11 +332,12 @@ async def get_publish_list(
 
         # 获取发布记录
         list_query = """
-            SELECT id, content_id, platform, title, status, published_at, 
-                   error_message, created_at
-            FROM publish_records 
-            WHERE user_id = ?
-            ORDER BY created_at DESC 
+            SELECT pr.id, pr.content_id, pr.platform, gc.title, pr.status,
+                   pr.publish_time, pr.platform_post_id, pr.error_message, pr.created_at
+            FROM publish_records AS pr
+            LEFT JOIN generated_content AS gc ON gc.id = pr.content_id
+            WHERE pr.user_id = ?
+            ORDER BY pr.created_at DESC
             LIMIT ? OFFSET ?
         """
 
@@ -348,8 +355,8 @@ async def get_publish_list(
                     "title": record["title"],
                     "platform": record["platform"],
                     "status": record["status"],
-                    "published_time": record["published_at"],
-                    "publish_url": None,  # 暂时为空，后续可从 platform_post_id 生成
+                    "published_time": record.get("publish_time") or record.get("published_at"),
+                    "publish_url": record.get("platform_post_id") or record.get("publish_url"),
                     "error_message": record["error_message"],
                     "created_at": record["created_at"],
                 }
@@ -368,7 +375,7 @@ async def get_publish_list(
 async def delete_publish_record(
     record_id: int, current_user: dict = Depends(get_current_user)
 ):
-    """删除发布记录"""
+    # 删除发布记录
     try:
         # 检查记录是否存在且属于当前用户
         check_query = "SELECT id FROM publish_records WHERE id = ? AND user_id = ?"
@@ -394,7 +401,7 @@ async def delete_publish_record(
 @router.get("/stats")
 @router.get("/getStats")  # 前端期望的路径
 async def get_publish_stats(current_user: dict = Depends(get_current_user)):
-    """获取发布统计（真实数据）"""
+    # 获取发布统计（真实数据）
     try:
         # 获取发布统计
         stats_query = """
@@ -488,7 +495,7 @@ async def get_publish_stats_overview(current_user: dict = Depends(get_current_us
                     COUNT(*) as total_generated,
                     SUM(word_count) as total_words,
                     COUNT(CASE WHEN status = 'published' THEN 1 END) as published_count
-                FROM generated_contents 
+                FROM generated_content
                 WHERE user_id = ?
             """
             content_result = db_manager.execute_query(

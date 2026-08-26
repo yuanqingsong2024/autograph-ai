@@ -31,6 +31,15 @@ interface LoginCredentials {
   [key: string]: unknown;
 }
 
+/** 注册凭据 */
+interface RegisterCredentials {
+  username: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  [key: string]: unknown;
+}
+
 /** 修改密码数据 */
 interface PasswordData {
   currentPassword: string;
@@ -319,6 +328,31 @@ export const useUserStore = defineStore("user", () => {
     }
   };
 
+  // 注册
+  const register = async (
+    credentials: RegisterCredentials,
+  ): Promise<OperationResult> => {
+    try {
+      const response = await axios.post(apiConfig.auth.register, {
+        username: credentials.username,
+        email: credentials.email,
+        password: credentials.password,
+        confirm_password: credentials.confirmPassword,
+      });
+
+      return { success: true, data: response.data };
+    } catch (error) {
+      log.error("注册失败:", error);
+      const err = error as HttpError;
+      const errorMessage =
+        err.response?.data?.detail ||
+        err.response?.data?.message ||
+        err.message ||
+        "注册失败，请重试";
+      throw new Error(errorMessage);
+    }
+  };
+
   // 登出
   const logout = async (): Promise<OperationResult> => {
     try {
@@ -518,6 +552,7 @@ export const useUserStore = defineStore("user", () => {
     setLoginTime,
     updateLastActiveTime,
     login,
+    register,
     logout,
     checkUserStatus,
     checkUserStatusSync,

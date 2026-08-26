@@ -125,27 +125,27 @@ export interface BatchAnalyzeResponse {
 
 // 单个 URL 分析
 export function analyzeUrl(url: string) {
-  return service.post('/api/v1/technical-seo/analyze', { url })
+  return service.post('/technical-seo/analyze', { url })
 }
 
 // 批量分析
 export function analyzeBatch(params: BatchAnalyzeRequest) {
-  return service.post('/api/v1/technical-seo/batch-analyze', params)
+  return service.post('/technical-seo/batch-analyze', params)
 }
 
 // 获取技术 SEO 健康度概览
 export function getHealthOverview(urls: string[]) {
-  return service.post('/api/v1/technical-seo/health-overview', { urls })
+  return service.post('/technical-seo/health-overview', { urls })
 }
 
 // 获取检测项说明
 export function getCheckItems() {
-  return service.get('/api/v1/technical-seo/check-items')
+  return service.get('/technical-seo/check-items')
 }
 
 // 导出报告
 export function exportReport(urls: string[], format: 'json' | 'csv' = 'json') {
-  return service.post(`/api/v1/technical-seo/export`, { urls, format }, {
+  return service.post(`/technical-seo/export`, { urls, format }, {
     responseType: 'blob'
   })
 }

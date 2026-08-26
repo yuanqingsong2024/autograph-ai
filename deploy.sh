@@ -5,6 +5,18 @@
 
 set -e
 
+# 部署环境默认不启用开发热重载；生产环境始终不追加 --reload
+ENVIRONMENT="${ENVIRONMENT:-production}"
+RELOAD="${RELOAD:-false}"
+
+# 服务端口与 start.sh 保持一致；部署环境可通过环境变量覆盖
+BACKEND_PORT="${BACKEND_PORT:-8000}"
+FRONTEND_PORT="${FRONTEND_PORT:-4173}"
+PG_PORT="${PG_PORT:-5433}"
+DATABASE_TYPE="${DATABASE_TYPE:-postgresql}"
+DATABASE_URL="${DATABASE_URL:-postgresql://autograph:autograph123@localhost:${PG_PORT}/autograph}"
+export ENVIRONMENT RELOAD BACKEND_PORT FRONTEND_PORT PG_PORT DATABASE_TYPE DATABASE_URL
+
 # 颜色输出
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -107,21 +119,9 @@ install_backend() {
     cd ..
 }
 
-# 初始化数据库
+# 数据库迁移
 init_database() {
-    print_info "初始化数据库..."
-    
-    cd backend
-    source venv/bin/activate
-    cd ..
-    
-    python scripts/init_database.py
-    
-    if [ $? -eq 0 ]; then
-        print_success "数据库初始化完成"
-    else
-        print_warning "数据库初始化失败，可能已经初始化过"
-    fi
+    print_warning "跳过自动数据库迁移；请在确认 DATABASE_URL 后手动执行迁移。"
 }
 
 # 安装前端依赖
@@ -165,13 +165,26 @@ start_backend() {
     cd backend
     source venv/bin/activate
     
-    nohup uvicorn main:app --host 0.0.0.0 --port 8000 --reload > ../logs/backend.log 2>&1 &
+    local -a uvicorn_args=(--host 0.0.0.0 --port "$BACKEND_PORT")
+    if [ "$RELOAD" = "true" ] && [ "$ENVIRONMENT" != "production" ]; then
+        uvicorn_args+=(--reload)
+    fi
+    nohup uvicorn main:app "${uvicorn_args[@]}" > ../logs/backend.log 2>&1 &
     echo $! > ../logs/backend.pid
     
     print_success "后端服务已启动 (PID: $(cat ../logs/backend.pid))"
     print_info "后端日志: logs/backend.log"
-    print_info "后端 API: http://localhost:8000"
-    
+    print_info "后端 API: http://localhost:${BACKEND_PORT}"
+
+    local attempt=0
+    while [ "$attempt" -lt 30 ] && ! curl -fsS "http://localhost:${BACKEND_PORT}/api/health" >/dev/null 2>&1; do
+        sleep 1
+        attempt=$((attempt + 1))
+    done
+    if [ "$attempt" -ge 30 ]; then
+        print_error "后端探活失败，请查看日志: logs/backend.log"
+        exit 1
+    fi
     cd ..
 }
 
@@ -181,13 +194,22 @@ start_frontend() {
     
     cd frontend
     
-    nohup npm run preview > ../logs/frontend.log 2>&1 &
+    nohup npm run preview -- --host 0.0.0.0 --port "$FRONTEND_PORT" > ../logs/frontend.log 2>&1 &
     echo $! > ../logs/frontend.pid
     
     print_success "前端服务已启动 (PID: $(cat ../logs/frontend.pid))"
     print_info "前端日志: logs/frontend.log"
-    print_info "前端应用: http://localhost:4173"
-    
+    print_info "前端应用: http://localhost:${FRONTEND_PORT}"
+
+    local attempt=0
+    while [ "$attempt" -lt 30 ] && ! curl -fsS "http://localhost:${FRONTEND_PORT}" >/dev/null 2>&1; do
+        sleep 1
+        attempt=$((attempt + 1))
+    done
+    if [ "$attempt" -ge 30 ]; then
+        print_error "前端探活失败，请查看日志: logs/frontend.log"
+        exit 1
+    fi
     cd ..
 }
 
@@ -210,7 +232,7 @@ show_deploy_info() {
     echo "  - 前端应用: http://localhost:4173"
     echo "  - 后端 API: http://localhost:8000"
     echo "  - API 文档: http://localhost:8000/docs"
-    echo "  - MinIO 控制台: http://localhost:9001 (minioadmin/minioadmin123)"
+    echo "  - MinIO 控制台: http://localhost:9001 (凭据来自 MINIO_ROOT_USER/MINIO_ROOT_PASSWORD)"
     echo "  - RSSHub 服务: http://localhost:1200"
     echo ""
     echo "日志文件:"

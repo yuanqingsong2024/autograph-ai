@@ -47,7 +47,7 @@ class TestFileStorageRoutesIntegration:
                 }
 
             def download_file(self, object_name):
-                if object_name == "missing.txt":
+                if object_name == "users/1/uploads/missing.txt":
                     return {"success": False, "error": "not found"}
                 return {
                     "success": True,
@@ -57,7 +57,7 @@ class TestFileStorageRoutesIntegration:
                 }
 
             def delete_file(self, object_name):
-                if object_name == "missing.txt":
+                if object_name == "users/1/uploads/missing.txt":
                     return {"success": False, "error": "not found"}
                 return {
                     "success": True,
@@ -78,7 +78,7 @@ class TestFileStorageRoutesIntegration:
                 }
 
             def get_file_info(self, object_name):
-                if object_name == "missing.txt":
+                if object_name == "users/1/uploads/missing.txt":
                     return {"success": False, "error": "not found"}
                 return {
                     "success": True,
@@ -88,7 +88,7 @@ class TestFileStorageRoutesIntegration:
                 }
 
             def generate_presigned_url(self, object_name, expires):
-                if object_name == "missing.txt":
+                if object_name == "users/1/uploads/missing.txt":
                     return {"success": False, "error": "not found"}
                 return {
                     "success": True,
@@ -117,7 +117,7 @@ class TestFileStorageRoutesIntegration:
         assert data["success"] is True
         assert data["message"] == "文件上传成功"
         assert data["data"]["original_filename"] == "hello.txt"
-        assert data["data"]["object_name"].startswith("docs/")
+        assert data["data"]["object_name"].startswith("users/1/uploads/")
 
     @pytest.mark.asyncio
     async def test_upload_file_empty_content(self, test_client):
@@ -167,7 +167,7 @@ class TestFileStorageRoutesIntegration:
     @pytest.mark.asyncio
     async def test_download_file_success(self, test_client):
         """测试下载文件成功"""
-        response = await test_client.get("/api/file/download/docs/a.txt")
+        response = await test_client.get("/api/file/download/users/1/uploads/docs/a.txt")
         assert response.status_code == 200
         assert response.content == b"hello file"
         assert response.headers["content-length"] == "10"
@@ -175,25 +175,25 @@ class TestFileStorageRoutesIntegration:
     @pytest.mark.asyncio
     async def test_download_file_not_found(self, test_client):
         """测试下载不存在文件"""
-        response = await test_client.get("/api/file/download/missing.txt")
+        response = await test_client.get("/api/file/download/users/1/uploads/missing.txt")
         assert response.status_code == 404
         assert "文件不存在或下载失败" in response.json()["detail"]
 
     @pytest.mark.asyncio
     async def test_delete_file_success(self, test_client):
         """测试删除文件成功"""
-        response = await test_client.delete("/api/file/delete/docs/a.txt")
+        response = await test_client.delete("/api/file/delete/users/1/uploads/docs/a.txt")
         assert response.status_code == 200
 
         data = response.json()
         assert data["success"] is True
         assert data["message"] == "文件删除成功"
-        assert data["data"]["object_name"] == "docs/a.txt"
+        assert data["data"]["object_name"] == "users/1/uploads/docs/a.txt"
 
     @pytest.mark.asyncio
     async def test_delete_file_not_found(self, test_client):
         """测试删除不存在文件"""
-        response = await test_client.delete("/api/file/delete/missing.txt")
+        response = await test_client.delete("/api/file/delete/users/1/uploads/missing.txt")
         assert response.status_code == 404
         assert "文件删除失败" in response.json()["detail"]
 
@@ -211,17 +211,17 @@ class TestFileStorageRoutesIntegration:
     @pytest.mark.asyncio
     async def test_get_file_info_success(self, test_client):
         """测试获取文件信息成功"""
-        response = await test_client.get("/api/file/info/docs/a.txt")
+        response = await test_client.get("/api/file/info/users/1/uploads/docs/a.txt")
         assert response.status_code == 200
 
         data = response.json()
         assert data["success"] is True
-        assert data["data"]["object_name"] == "docs/a.txt"
+        assert data["data"]["object_name"] == "users/1/uploads/docs/a.txt"
 
     @pytest.mark.asyncio
     async def test_generate_presigned_url_success(self, test_client):
         """测试生成预签名 URL 成功"""
-        response = await test_client.get("/api/file/presigned-url/docs/a.txt?expires_hours=2")
+        response = await test_client.get("/api/file/presigned-url/users/1/uploads/docs/a.txt?expires_hours=2")
         assert response.status_code == 200
 
         data = response.json()
@@ -239,3 +239,37 @@ class TestFileStorageRoutesIntegration:
         assert data["data"]["total_count"] == 2
         assert data["data"]["total_size"] == 2058
         assert data["data"]["type_stats"]["text"]["count"] == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("path", [
+        "/api/file/download/users/2/uploads/other.txt",
+        "/api/file/delete/users/2/uploads/other.txt",
+        "/api/file/info/users/2/uploads/other.txt",
+        "/api/file/presigned-url/users/2/uploads/other.txt",
+    ])
+    async def test_other_user_object_is_rejected(self, test_client, path):
+        """测试不能访问其他用户的对象。"""
+        response = await test_client.get(path) if "/download/" in path or "/info/" in path or "/presigned-url/" in path else await test_client.delete(path)
+        assert response.status_code == 404
+        assert response.json()["detail"] == "文件不存在或无权访问"
+
+    @pytest.mark.asyncio
+    async def test_upload_unsupported_type_rejected(self, test_client):
+        """测试上传类型限制。"""
+        response = await test_client.post(
+            "/api/file/upload",
+            files={"file": ("script.exe", io.BytesIO(b"not allowed"), "application/octet-stream")},
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == "不支持的文件类型"
+
+    @pytest.mark.asyncio
+    async def test_upload_size_limit_rejected(self, test_client, monkeypatch):
+        """测试上传大小限制。"""
+        monkeypatch.setenv("FILE_STORAGE_MAX_UPLOAD_BYTES", "4")
+        response = await test_client.post(
+            "/api/file/upload",
+            files={"file": ("large.txt", io.BytesIO(b"12345"), "text/plain")},
+        )
+        assert response.status_code == 413
+        assert response.json()["detail"] == "文件大小超过限制"

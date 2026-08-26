@@ -6,9 +6,58 @@
 import os
 import io
 import uuid
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+from fastapi import HTTPException, UploadFile
+
+
+DEFAULT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+ALLOWED_EXTENSIONS = {".txt", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".csv", ".json", ".md"}
+ALLOWED_MIME_TYPES = {
+    "text/plain", "text/csv", "application/pdf", "application/json", "text/markdown",
+    "image/png", "image/jpeg", "image/gif", "image/webp",
+}
+MIME_BY_EXTENSION = {
+    ".txt": "text/plain", ".csv": "text/csv", ".json": "application/json", ".md": "text/markdown",
+    ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".gif": "image/gif", ".webp": "image/webp",
+}
+
+
+def _user_prefix(current_user: dict) -> str:
+    user_id = current_user.get("id") or current_user.get("user_id")
+    if user_id is None:
+        raise HTTPException(status_code=403, detail="用户身份无效")
+    return f"users/{user_id}/uploads/"
+
+
+def _owned_object(object_name: str, current_user: dict) -> str:
+    prefix = _user_prefix(current_user)
+    normalized = object_name.lstrip("/")
+    if not normalized.startswith(prefix) or normalized == prefix:
+        raise HTTPException(status_code=404, detail="文件不存在或无权访问")
+    return normalized
+
+
+def _upload_limit() -> int:
+    try:
+        return max(1, int(os.getenv("FILE_STORAGE_MAX_UPLOAD_BYTES", DEFAULT_MAX_UPLOAD_BYTES)))
+    except ValueError:
+        return DEFAULT_MAX_UPLOAD_BYTES
+
+
+def _validate_upload(file: UploadFile, file_data: bytes) -> None:
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="文件名不能为空")
+    if not file_data:
+        raise HTTPException(status_code=400, detail="文件内容不能为空")
+    if len(file_data) > _upload_limit():
+        raise HTTPException(status_code=413, detail="文件大小超过限制")
+    extension = os.path.splitext(file.filename)[1].lower()
+    content_type = (file.content_type or "").lower().split(";")[0]
+    if extension not in ALLOWED_EXTENSIONS or content_type not in ALLOWED_MIME_TYPES or MIME_BY_EXTENSION.get(extension) != content_type:
+        raise HTTPException(status_code=400, detail="不支持的文件类型")
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
+from fastapi import APIRouter, Depends, File, Form, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
@@ -38,24 +87,16 @@ async def upload_file(
         上传结果信息
     """
     try:
-        # 验证文件
-        if not file.filename:
-            raise HTTPException(status_code=400, detail="文件名不能为空")
-        
-        # 读取文件数据
+        # 读取并验证文件数据
         file_data = await file.read()
-        if not file_data:
-            raise HTTPException(status_code=400, detail="文件内容不能为空")
+        _validate_upload(file, file_data)
         
         # 生成唯一的文件名
         file_extension = os.path.splitext(file.filename)[1]
         unique_filename = f"{uuid.uuid4().hex}{file_extension}"
         
         # 构建对象路径
-        if folder:
-            object_name = f"{folder.strip('/')}/{unique_filename}"
-        else:
-            object_name = f"uploads/{datetime.now().strftime('%Y/%m/%d')}/{unique_filename}"
+        object_name = f"{_user_prefix(current_user)}{unique_filename}"
         
         # 上传文件到MinIO
         upload_result = minio_client.upload_file(
@@ -111,32 +152,16 @@ async def upload_multiple_files(
         
         for file in files:
             try:
-                # 验证文件
-                if not file.filename:
-                    failed_uploads.append({
-                        "filename": "未知文件",
-                        "error": "文件名不能为空"
-                    })
-                    continue
-                
-                # 读取文件数据
+                # 读取并验证文件数据
                 file_data = await file.read()
-                if not file_data:
-                    failed_uploads.append({
-                        "filename": file.filename,
-                        "error": "文件内容不能为空"
-                    })
-                    continue
+                _validate_upload(file, file_data)
                 
                 # 生成唯一的文件名
                 file_extension = os.path.splitext(file.filename)[1]
                 unique_filename = f"{uuid.uuid4().hex}{file_extension}"
                 
                 # 构建对象路径
-                if folder:
-                    object_name = f"{folder.strip('/')}/{unique_filename}"
-                else:
-                    object_name = f"uploads/{datetime.now().strftime('%Y/%m/%d')}/{unique_filename}"
+                object_name = f"{_user_prefix(current_user)}{unique_filename}"
                 
                 # 上传文件到MinIO
                 upload_result = minio_client.upload_file(
@@ -199,6 +224,7 @@ async def download_file(
         文件流响应
     """
     try:
+        object_name = _owned_object(object_name, current_user)
         # 从MinIO下载文件
         download_result = minio_client.download_file(object_name)
         
@@ -239,6 +265,7 @@ async def delete_file(
         删除结果
     """
     try:
+        object_name = _owned_object(object_name, current_user)
         # 删除MinIO中的文件
         delete_result = minio_client.delete_file(object_name)
         
@@ -276,8 +303,10 @@ async def list_files(
         文件列表
     """
     try:
-        # 获取文件列表
-        list_result = minio_client.list_files(prefix=prefix or "", max_keys=max_keys)
+        # 仅允许查看当前用户的对象
+        user_prefix = _user_prefix(current_user)
+        requested_prefix = (prefix or "").lstrip("/")
+        list_result = minio_client.list_files(prefix=user_prefix + requested_prefix, max_keys=max_keys)
         
         if not list_result.get("success"):
             raise HTTPException(status_code=500, detail=f"获取文件列表失败: {list_result.get('error')}")
@@ -308,6 +337,7 @@ async def get_file_info(
         文件信息
     """
     try:
+        object_name = _owned_object(object_name, current_user)
         # 获取文件信息
         info_result = minio_client.get_file_info(object_name)
         
@@ -344,6 +374,7 @@ async def generate_presigned_url(
     try:
         from datetime import timedelta
         
+        object_name = _owned_object(object_name, current_user)
         # 生成预签名URL
         url_result = minio_client.generate_presigned_url(
             object_name=object_name,
@@ -377,7 +408,7 @@ async def get_file_stats(
         文件统计：total_count、total_size、type_stats
     """
     try:
-        list_result = minio_client.list_files(prefix="", max_keys=10000)
+        list_result = minio_client.list_files(prefix=_user_prefix(current_user), max_keys=10000)
 
         if not list_result.get("success"):
             raise HTTPException(

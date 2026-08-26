@@ -38,9 +38,16 @@ jobs:
           pip install -r requirements-optional.txt  # playwright 等可选依赖，缺时不阻塞
           pip install pytest pytest-asyncio pytest-cov
 
+      - name: Validate Alembic migrations
+        run: |
+          export DATABASE_TYPE=sqlite
+          export SQLITE_DATABASE_PATH="$RUNNER_TEMP/autograph_ci.db"
+          alembic heads
+          alembic upgrade head
+
       - name: Run pytest
         run: |
-          pytest -q --tb=short \
+          pytest -q --tb=short -m 'not external' \
             --cov=. --cov-report=term-missing --cov-report=term-missing:skip-covered \
             --cov-fail-under=40 \
             2>&1 | tail -30
