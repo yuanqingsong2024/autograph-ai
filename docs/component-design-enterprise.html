@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autograph.ai - 组件设计系统（企业版）</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --primary: #1e5aa8;
+      --success: #2e8b57;
+      --warning: #d4a017;
+      --danger: #c44536;
+      --bg: #f0f2f5;
+      --white: #ffffff;
+      --text: #1a1a1a;
+      --text-secondary: #5a5a5a;
+      --text-muted: #8a8a8a;
+      --border: #d0d4da;
+      --border-light: #e4e7eb;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 40px;
+      font-size: 14px;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      font-size: 24px;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    
+    h2 {
+      font-size: 18px;
+      color: var(--text);
+      margin: 40px 0 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    h3 {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 20px 0 12px;
+    }
+    
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    
+    /* 颜色系统 */
+    .color-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .color-item {
+      width: 140px;
+    }
+    
+    .color-swatch {
+      height: 60px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    
+    .color-name {
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    
+    .color-hex {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+    
+    /* 按钮系统 */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .btn {
+      padding: 8px 16px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--white);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    
+    .btn-success {
+      background: var(--success);
+      color: white;
+      border-color: var(--success);
+    }
+    
+    .btn-warning {
+      background: var(--warning);
+      color: white;
+      border-color: var(--warning);
+    }
+    
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+      border-color: var(--danger);
+    }
+    
+    .btn-outline {
+      background: transparent;
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    
+    .btn-text {
+      background: transparent;
+      color: var(--primary);
+      border: none;
+    }
+    
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-lg { padding: 10px 20px; font-size: 14px; }
+    
+    /* 标签系统 */
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    
+    .tag {
+      padding: 3px 10px;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+    
+    .tag-primary { background: #e3f2fd; color: var(--primary); }
+    .tag-success { background: #e8f5e9; color: var(--success); }
+    .tag-warning { background: #fff8e1; color: #9a7b00; }
+    .tag-danger { background: #ffebee; color: var(--danger); }
+    .tag-muted { background: #f5f5f5; color: var(--text-secondary); }
+    
+    /* 卡片组件 */
+    .component-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    
+    .component-item {
+      flex: 1;
+      min-width: 240px;
+      max-width: 320px;
+    }
+    
+    .component-card {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    .component-header {
+      padding: 12px 16px;
+      background: #f8f9fa;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    
+    .component-body {
+      padding: 16px;
+    }
+    
+    /* 指标卡片 */
+    .stat-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    .stat-icon {
+      width: 44px;
+      height: 44px;
+      background: #f5f7fa;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    
+    .stat-info {
+      flex: 1;
+    }
+    
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    
+    .stat-change {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    
+    .stat-change.up { background: #e8f5e9; color: var(--success); }
+    .stat-change.down { background: #ffebee; color: var(--danger); }
+    
+    /* 进度条 */
+    .progress-row {
+      margin-bottom: 14px;
+    }
+    
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    
+    .progress {
+      height: 6px;
+      background: var(--border-light);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    
+    .progress-bar {
+      height: 100%;
+      border-radius: 3px;
+    }
+    
+    .progress-bar.primary { background: var(--primary); }
+    .progress-bar.success { background: var(--success); }
+    .progress-bar.warning { background: var(--warning); }
+    .progress-bar.danger { background: var(--danger); }
+    
+    /* 输入框 */
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    
+    .input-group {
+      flex: 1;
+      min-width: 200px;
+    }
+    
+    .input-label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: var(--text-secondary);
+    }
+    
+    .input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    
+    .input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    
+    /* 表格 */
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    
+    .table th {
+      padding: 10px 14px;
+      background: #f8f9fa;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--border);
+    }
+    
+    .table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 13px;
+    }
+    
+    .table tr:hover td {
+      background: #f8f9fa;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏢 Autograph.ai 企业版设计系统</h1>
+    <p style="color: var(--text-secondary);">传统企业风格 / 简洁专业 / 无渐变</p>
+    
+    <!-- 颜色系统 -->
+    <h2>🎨 颜色系统</h2>
+    <div class="card">
+      <h3>主色</h3>
+      <div class="color-row">
+        <div class="color-item">
+          <div class="color-swatch" style="background: #1e5aa8;"></div>
+          <div class="color-name">Primary</div>
+          <div class="color-hex">#1e5aa8</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #154a85;"></div>
+          <div class="color-name">Primary Dark</div>
+          <div class="color-hex">#154a85</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #3a7bd5;"></div>
+          <div class="color-name">Primary Light</div>
+          <div class="color-hex">#3a7bd5</div>
+        </div>
+      </div>
+      
+      <h3>功能色</h3>
+      <div class="color-row">
+        <div class="color-item">
+          <div class="color-swatch" style="background: #2e8b57;"></div>
+          <div class="color-name">Success</div>
+          <div class="color-hex">#2e8b57</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #d4a017;"></div>
+          <div class="color-name">Warning</div>
+          <div class="color-hex">#d4a017</div>
+        </div>
+        <div class="color-item">
+          <div class="color-swatch" style="background: #c44536;"></div>
+          <div class="color-name">Danger</div>
+          <div class="color-hex">#c44536</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 按钮系统 -->
+    <h2>🔘 按钮系统</h2>
+    <div class="card">
+      <h3>主要按钮</h3>
+      <div class="btn-row">
+        <button class="btn btn-primary">主要按钮</button>
+        <button class="btn btn-success">成功按钮</button>
+        <button class="btn btn-warning">警告按钮</button>
+        <button class="btn btn-danger">危险按钮</button>
+        <button class="btn btn-outline">描边按钮</button>
+        <button class="btn btn-text">文字按钮</button>
+      </div>
+      
+      <h3>按钮尺寸</h3>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm">小按钮</button>
+        <button class="btn btn-primary">默认按钮</button>
+        <button class="btn btn-primary btn-lg">大按钮</button>
+      </div>
+    </div>
+    
+    <!-- 标签系统 -->
+    <h2>🏷️ 标签系统</h2>
+    <div class="card">
+      <div class="tag-row">
+        <span class="tag tag-primary">主要标签</span>
+        <span class="tag tag-success">成功标签</span>
+        <span class="tag tag-warning">警告标签</span>
+        <span class="tag tag-danger">危险标签</span>
+        <span class="tag tag-muted">灰色标签</span>
+      </div>
+    </div>
+    
+    <!-- 指标卡片 -->
+    <h2>📊 指标卡片</h2>
+    <div class="card">
+      <div class="component-row">
+        <div class="component-item">
+          <div class="component-card">
+            <div class="component-body">
+              <div class="stat-box">
+                <div class="stat-icon">📝</div>
+                <div class="stat-info">
+                  <div class="stat-value">156</div>
+                  <div class="stat-label">总内容数</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="component-item">
+          <div class="component-card">
+            <div class="component-body">
+              <div class="stat-box">
+                <div class="stat-icon">📈</div>
+                <div class="stat-info">
+                  <div class="stat-value">72.5</div>
+                  <div class="stat-label">平均评分</div>
+                </div>
+                <span class="stat-change up">+12%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="component-item">
+          <div class="component-card">
+            <div class="component-body">
+              <div class="stat-box">
+                <div class="stat-icon">🏆</div>
+                <div class="stat-info">
+                  <div class="stat-value">5</div>
+                  <div class="stat-label">竞品数</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 进度条 -->
+    <h2>📈 进度条</h2>
+    <div class="card">
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>SEO 评分</span>
+          <span style="color: var(--success);">85%</span>
+        </div>
+        <div class="progress">
+          <div class="progress-bar success" style="width: 85%;"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>GEO 评分</span>
+          <span style="color: var(--primary);">72%</span>
+        </div>
+        <div class="progress">
+          <div class="progress-bar primary" style="width: 72%;"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>内容质量</span>
+          <span style="color: var(--warning);">58%</span>
+        </div>
+        <div class="progress">
+          <div class="progress-bar warning" style="width: 58%;"></div>
+        </div>
+      </div>
+      <div class="progress-row">
+        <div class="progress-header">
+          <span>待优化</span>
+          <span style="color: var(--danger);">28%</span>
+        </div>
+        <div class="progress">
+          <div class="progress-bar danger" style="width: 28%;"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 输入框 -->
+    <h2>✏️ 输入框</h2>
+    <div class="card">
+      <div class="input-row">
+        <div class="input-group">
+          <label class="input-label">关键词</label>
+          <input type="text" class="input" placeholder="输入关键词...">
+        </div>
+        <div class="input-group">
+          <label class="input-label">网址</label>
+          <input type="text" class="input" placeholder="https://example.com">
+        </div>
+      </div>
+    </div>
+    
+    <!-- 表格 -->
+    <h2>📋 表格</h2>
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>竞品名称</th>
+            <th>域名权重</th>
+            <th>外链数</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div style="font-weight: 500;">竞品A</div>
+              <div style="font-size: 11px; color: var(--text-muted);">https://competitor-a.com</div>
+            </td>
+            <td><span class="tag tag-success">DA 72.5</span></td>
+            <td>12,500</td>
+            <td><span class="tag tag-success">正常</span></td>
+          </tr>
+          <tr>
+            <td>
+              <div style="font-weight: 500;">竞品B</div>
+              <div style="font-size: 11px; color: var(--text-muted);">https://competitor-b.com</div>
+            </td>
+            <td><span class="tag tag-warning">DA 65.8</span></td>
+            <td>8,200</td>
+            <td><span class="tag tag-success">正常</span></td>
+          </tr>
+          <tr>
+            <td>
+              <div style="font-weight: 500;">竞品C</div>
+              <div style="font-size: 11px; color: var(--text-muted);">https://competitor-c.com</div>
+            </td>
+            <td><span class="tag tag-muted">DA 58.2</span></td>
+            <td>5,600</td>
+            <td><span class="tag tag-warning">分析中</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+    <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+      <p>📁 设计文件: <code>docs/ui-design-enterprise.html</code></p>
+      <p style="margin-top: 12px;">🎨 组件源码: <code>frontend/src/components/</code></p>
+    </div>
+  </div>
+</body>
+</html>
