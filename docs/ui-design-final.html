@@ -10,7 +10,6 @@
     
     :root {
       --primary: #4a90d9;
-      --primary-light: #6ba5e7;
       --primary-dark: #3a7bc8;
       --success: #52c97d;
       --warning: #f5a623;
@@ -67,18 +66,9 @@
       font-size: 16px;
     }
     
-    .logo-text {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text);
-    }
+    .logo-text { font-size: 15px; font-weight: 700; color: var(--text); }
     
-    .sidebar-nav {
-      flex: 1;
-      padding: 12px;
-      overflow-y: auto;
-    }
-    
+    .sidebar-nav { flex: 1; padding: 12px; overflow-y: auto; }
     .nav-section { margin-bottom: 16px; }
     .nav-section-title {
       font-size: 10px;
@@ -108,14 +98,7 @@
       font-weight: 500;
     }
     
-    .nav-icon {
-      width: 20px;
-      height: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
-    }
+    .nav-icon { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
     
     /* 主内容 */
     .main { margin-left: 220px; padding: 16px; }
@@ -164,9 +147,7 @@
     .icon-blue { background: #e8f4fd; color: var(--primary); }
     .icon-green { background: #e8f7ed; color: #3dbd6e; }
     .icon-orange { background: #fef5e8; color: #d4880c; }
-    .icon-red { background: #fdeaea; color: #d45c5c; }
     .icon-purple { background: #f3f0ff; color: #7c5cff; }
-    .icon-teal { background: #e8faf6; color: #20b2aa; }
     
     .stat-info { flex: 1; }
     .stat-value { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.2; }
@@ -271,19 +252,13 @@
     
     /* E-E-A-T */
     .eeat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .eeat-item {
-      text-align: center;
-      padding: 12px 8px;
-      background: #fafbfc;
-      border-radius: 10px;
-    }
-    
+    .eeat-item { text-align: center; padding: 12px 8px; background: #fafbfc; border-radius: 10px; }
     .eeat-label { font-size: 10px; color: var(--text-muted); margin-bottom: 6px; }
     .eeat-value { font-size: 18px; font-weight: 700; color: var(--primary); }
     .eeat-bar { margin-top: 8px; height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; }
     .eeat-fill { height: 100%; border-radius: 4px; }
     
-    /* 平台 - 优化版 */
+    /* 平台 - Logo 图片版 */
     .platform-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .platform-item {
       text-align: center;
@@ -300,60 +275,40 @@
       background: white;
     }
     
-    /* 平台 Logo 样式 */
+    /* 平台 Logo 图片样式 */
     .platform-logo {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
+      width: 48px;
+      height: 48px;
       margin: 0 auto 10px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
-      font-weight: 700;
-      color: white;
-      position: relative;
       overflow: hidden;
-    }
-    
-    .platform-logo::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      opacity: 0.15;
       background: white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
     
-    /* 各大平台 Logo 颜色 */
-    .logo-doubao { background: linear-gradient(135deg, #fe2c55, #ff4d6a); } /* 抖音红 */
-    .logo-wenxin { background: linear-gradient(135deg, #5439ff, #7b5cf5); } /* 百度蓝 */
-    .logo-qwen { background: linear-gradient(135deg, #00c9a7, #00a896); } /* 阿里青 */
-    .logo-kimi { background: linear-gradient(135deg, #667eea, #764ba2); } /* Moonshot紫 */
-    .logo-chatgpt { background: linear-gradient(135deg, #10a37f, #0d8a6c); } /* OpenAI 绿 */
-    .logo-claude { background: linear-gradient(135deg, #d4a017, #f5c842); } /* Anthropic 金 */
-    .logo-gemini { background: linear-gradient(135deg, #4285f4, #34a853); } /* Google 彩 */
-    .logo-perplexity { background: linear-gradient(135deg, #e63946, #ff6b6b); } /* Perplexity 红 */
-    .logo-mistral { background: linear-gradient(135deg, #ff6b35, #ffa07a); } /* Mistral 橙 */
-    .logo-grok { background: linear-gradient(135deg, #1f1f1f, #333333); } /* xAI 黑 */
-    
-    /* Logo 内的文字样式 */
-    .logo-text {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: -0.5px;
+    .platform-logo img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
     }
     
     .platform-name { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
     .platform-provider { font-size: 10px; color: var(--text-muted); }
     .platform-status { margin-top: 10px; }
     
-    /* 平台悬停效果 */
-    .platform-item:hover .platform-logo {
-      transform: scale(1.05);
-    }
+    /* 平台 Logo 背景色 */
+    .bg-doubao { background: #fef2f2; }
+    .bg-wenxin { background: #eff6ff; }
+    .bg-qwen { background: #f0fdfa; }
+    .bg-kimi { background: #faf5ff; }
+    .bg-chatgpt { background: #f0fdf4; }
+    .bg-claude { background: #fefce8; }
+    .bg-gemini { background: #fef2f7; }
+    .bg-perplexity { background: #fef2f2; }
+    .bg-mistral { background: #fff7ed; }
   </style>
 </head>
 <body>
@@ -576,31 +531,46 @@
           </div>
         </div>
         
-        <!-- AI 平台 - Logo 版 -->
+        <!-- AI 平台 - 真实 Logo 图片 -->
         <div class="card">
           <div class="card-header">AI 搜索平台</div>
           <div class="card-body">
             <div class="platform-grid">
+              <!-- 豆包 -->
               <div class="platform-item">
-                <div class="platform-logo logo-doubao"><span class="logo-text">豆</span></div>
+                <div class="platform-logo bg-doubao">
+                  <img src="https://lf-web-assets.douyinfe.com/tos-alisg-i/1224b48cddc3b6cf0b42c9b7cc8f2f0c~tplv-resize:48:48.png" alt="豆包" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🍅</div>'">
+                </div>
                 <div class="platform-name">豆包</div>
                 <div class="platform-provider">字节跳动</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
+              
+              <!-- 文心一言 -->
               <div class="platform-item">
-                <div class="platform-logo logo-wenxin"><span class="logo-text">文</span></div>
+                <div class="platform-logo bg-wenxin">
+                  <img src="https://bn.contentuse.com/api/pic?app=wenxinxiaochengxu&url=https%3A%2F%2F第三次封口%2Fresource%2F202303%2Fe7905f6f5e474b6c8cf8b39e9bf8b7a9.jpg" alt="文心一言" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🖌️</div>'">
+                </div>
                 <div class="platform-name">文心一言</div>
                 <div class="platform-provider">百度</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
+              
+              <!-- 通义千问 -->
               <div class="platform-item">
-                <div class="platform-logo logo-qwen"><span class="logo-text">通</span></div>
+                <div class="platform-logo bg-qwen">
+                  <img src="https://img.alicdn.com/imgextra/i3/O1CN01N9HJNn1epVj3mJvDz_!!6000000002375-55-tps-100-100.svg" alt="通义千问" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🔮</div>'">
+                </div>
                 <div class="platform-name">通义千问</div>
                 <div class="platform-provider">阿里云</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
+              
+              <!-- Kimi -->
               <div class="platform-item">
-                <div class="platform-logo logo-kimi"><span class="logo-text">K</span></div>
+                <div class="platform-logo bg-kimi">
+                  <img src="https://kimi.moonshot.cn/_nuxt/img/logo.4a80b58.svg" alt="Kimi" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🌙</div>'">
+                </div>
                 <div class="platform-name">Kimi</div>
                 <div class="platform-provider">月之暗面</div>
                 <div class="platform-status"><span class="tag tag-orange">即将上线</span></div>
@@ -609,28 +579,43 @@
             
             <!-- 更多平台 -->
             <div class="platform-grid" style="margin-top: 10px;">
+              <!-- ChatGPT -->
               <div class="platform-item">
-                <div class="platform-logo logo-chatgpt"><span class="logo-text">AI</span></div>
+                <div class="platform-logo bg-chatgpt">
+                  <img src="https://upload.wikimedia.org/wikipedia/commons/0/04/ChatGPT_logo.svg" alt="ChatGPT" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🤖</div>'">
+                </div>
                 <div class="platform-name">ChatGPT</div>
                 <div class="platform-provider">OpenAI</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
+              
+              <!-- Claude -->
               <div class="platform-item">
-                <div class="platform-logo logo-claude"><span class="logo-text">C</span></div>
+                <div class="platform-logo bg-claude">
+                  <img src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Claude_icon.svg" alt="Claude" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🤖</div>'">
+                </div>
                 <div class="platform-name">Claude</div>
                 <div class="platform-provider">Anthropic</div>
                 <div class="platform-status"><span class="tag tag-green">可用</span></div>
               </div>
+              
+              <!-- Gemini -->
               <div class="platform-item">
-                <div class="platform-logo logo-gemini"><span class="logo-text">G</span></div>
+                <div class="platform-logo bg-gemini">
+                  <img src="https://www.gstatic.com/lamdamlm/images/ProductLogos/gemini/gemini_logo_2x.png" alt="Gemini" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>✨</div>'">
+                </div>
                 <div class="platform-name">Gemini</div>
                 <div class="platform-provider">Google</div>
                 <div class="platform-status"><span class="tag tag-blue">开发中</span></div>
               </div>
+              
+              <!-- Perplexity -->
               <div class="platform-item">
-                <div class="platform-logo logo-perplexity"><span class="logo-text">P</span></div>
+                <div class="platform-logo bg-perplexity">
+                  <img src="https://upload.wikimedia.org/wikipedia/commons/2/2a/Perplexity_ai_logo.svg" alt="Perplexity" onerror="this.parentElement.innerHTML='<div style=font-size:20px;>🔍</div>'">
+                </div>
                 <div class="platform-name">Perplexity</div>
-                <div class="platform-provider">Perplexity</div>
+                <div class="platform-provider">Perplexity AI</div>
                 <div class="platform-status"><span class="tag tag-orange">即将上线</span></div>
               </div>
             </div>
