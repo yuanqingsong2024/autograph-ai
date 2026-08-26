@@ -1,0 +1,251 @@
+/**
+ * Autograph.ai Design System - CSS Variables
+ * 统一的设计系统变量
+ */
+
+:root {
+  /* ========================================
+   * 色彩系统
+   * ======================================== */
+  
+  /* 主色 - 渐变蓝紫 */
+  --color-primary: #667eea;
+  --color-primary-light: #8b9ef5;
+  --color-primary-dark: #4f5ec9;
+  --color-primary-rgb: 102, 126, 234;
+  
+  /* 辅助主色 */
+  --color-secondary: #764ba2;
+  --color-secondary-light: #9575cd;
+  --color-secondary-dark: #5e3a91;
+  
+  /* 功能色 */
+  --color-success: #67c23a;
+  --color-success-light: #85ce61;
+  --color-success-dark: #529b2e;
+  --color-success-rgb: 103, 194, 58;
+  
+  --color-warning: #e6a23c;
+  --color-warning-light: #ebb563;
+  --color-warning-dark: #d97706;
+  --color-warning-rgb: 230, 162, 60;
+  
+  --color-danger: #f56c6c;
+  --color-danger-light: #f78989;
+  --color-danger-dark: #d63c3c;
+  --color-danger-rgb: 245, 108, 108;
+  
+  --color-info: #409eff;
+  --color-info-light: #66b1ff;
+  --color-info-dark: #337ecc;
+  --color-info-rgb: 64, 158, 255;
+  
+  /* 中性色 */
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f5f7fa;
+  --color-bg-tertiary: #fafafa;
+  --color-bg-dark: #0d1117;
+  
+  /* 文字色 */
+  --color-text-primary: #303133;
+  --color-text-regular: #606266;
+  --color-text-secondary: #909399;
+  --color-text-placeholder: #c0c4cc;
+  --color-text-disabled: #a0cfff;
+  
+  /* 边框色 */
+  --color-border: #dcdfe6;
+  --color-border-light: #e4e7ed;
+  --color-border-lighter: #ebeef5;
+  --color-border-dark: #c0c4cc;
+  
+  /* 阴影色 */
+  --color-shadow: rgba(0, 0, 0, 0.1);
+  --color-shadow-light: rgba(0, 0, 0, 0.05);
+  --color-shadow-dark: rgba(0, 0, 0, 0.2);
+  
+  /* ========================================
+   * 字体系统
+   * ======================================== */
+  
+  --font-family: 
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif,
+    'Apple Color Emoji',
+    'Segoe UI Emoji',
+    'Segoe UI Symbol';
+  
+  --font-family-mono: 
+    'SF Mono',
+    'Fira Code',
+    'Fira Mono',
+    'Roboto Mono',
+    'Menlo',
+    'Monaco',
+    monospace;
+  
+  /* 字体大小 */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 18px;
+  --font-size-2xl: 20px;
+  --font-size-3xl: 24px;
+  --font-size-4xl: 30px;
+  
+  /* 字体行高 */
+  --line-height-xs: 1.2;
+  --line-height-sm: 1.4;
+  --line-height-base: 1.6;
+  --line-height-lg: 1.8;
+  --line-height-xl: 2;
+  
+  /* 字体粗细 */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  
+  /* ========================================
+   * 间距系统 (4px 基线)
+   * ======================================== */
+  
+  --spacing-0: 0;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  
+  /* ========================================
+   * 圆角系统
+   * ======================================== */
+  
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+  
+  /* ========================================
+   * 阴影系统
+   * ======================================== */
+  
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  
+  /* 品牌阴影 */
+  --shadow-primary: 0 4px 12px rgba(var(--color-primary-rgb), 0.25);
+  --shadow-success: 0 4px 12px rgba(var(--color-success-rgb), 0.25);
+  --shadow-warning: 0 4px 12px rgba(var(--color-warning-rgb), 0.25);
+  --shadow-danger: 0 4px 12px rgba(var(--color-danger-rgb), 0.25);
+  
+  /* ========================================
+   * 过渡动画
+   * ======================================== */
+  
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.25s ease;
+  --transition-slow: 0.4s ease;
+  --transition-bounce: 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  
+  /* ========================================
+   * Z-Index 层级
+   * ======================================== */
+  
+  --z-index-dropdown: 1000;
+  --z-index-sticky: 1020;
+  --z-index-fixed: 1030;
+  --z-index-modal-backdrop: 1040;
+  --z-index-modal: 1050;
+  --z-index-popover: 1060;
+  --z-index-tooltip: 1070;
+  --z-index-toast: 1080;
+  
+  /* ========================================
+   * 布局变量
+   * ======================================== */
+  
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 64px;
+  --navbar-height: 60px;
+  --page-max-width: 1600px;
+  
+  /* ========================================
+   * 组件特定变量
+   * ======================================== */
+  
+  /* 按钮 */
+  --button-height-sm: 28px;
+  --button-height-base: 36px;
+  --button-height-lg: 44px;
+  
+  /* 输入框 */
+  --input-height-sm: 32px;
+  --input-height-base: 40px;
+  --input-height-lg: 48px;
+  
+  /* 卡片 */
+  --card-padding: 20px;
+  --card-border-radius: var(--radius-lg);
+  
+  /* 表格 */
+  --table-cell-padding: 12px 16px;
+  
+  /* 标签 */
+  --tag-height-sm: 20px;
+  --tag-height-base: 24px;
+  --tag-height-lg: 28px;
+}
+
+/* ========================================
+ * 暗色主题
+ * ======================================== */
+
+.dark {
+  --color-bg-primary: #1a1a2e;
+  --color-bg-secondary: #16213e;
+  --color-bg-tertiary: #0f3460;
+  
+  --color-text-primary: #e4e7ed;
+  --color-text-regular: #c0c4cc;
+  --color-text-secondary: #909399;
+  --color-text-placeholder: #6c6c6c;
+  
+  --color-border: #3d3d5c;
+  --color-border-light: #2d2d4a;
+  --color-border-lighter: #1d1d3a;
+  
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.5);
+}
+
+/* ========================================
+ * 响应式断点 (作为参考，在 JS 中使用)
+ * ======================================== */
+
+/*
+  xs: < 576px   - 手机
+  sm: ≥ 576px   - 大手机
+  md: ≥ 768px   - 平板
+  lg: ≥ 992px   - 小桌面
+  xl: ≥ 1200px  - 桌面
+  2xl: ≥ 1400px - 大桌面
+*/
