@@ -1,19 +1,4 @@
-/** * CollectionHistoryFilters - 采集历史筛选器组件 * *
-提取自CollectionHistory的筛选功能，职责单一 * * @component * @example *
-<CollectionHistoryFilters
-  *
-  v-model="filters"
-  *
-  :available-platforms="platforms"
-  *
-  :loading="loading"
-  *
-  @filter-change="handleFilterChange"
-  *
-  @refresh="handleRefresh"
-  *
-/>
-*/
+<!-- CollectionHistoryFilters - 采集历史筛选器组件 -->
 
 <template>
   <div class="filters-enhanced">

@@ -13,7 +13,9 @@ module.exports = {
     "eslint:recommended",
     "@vue/eslint-config-prettier",
   ],
+  parser: require.resolve("vue-eslint-parser"),
   parserOptions: {
+    parser: require.resolve("@typescript-eslint/parser"),
     ecmaVersion: "latest",
     sourceType: "module",
   },

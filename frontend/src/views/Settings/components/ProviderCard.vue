@@ -42,7 +42,7 @@
       <el-switch
         :model-value="provider.enabled"
         size="small"
-        @change="(val) => $emit('toggle', provider.id, val)"
+        @change="$emit('toggle', provider.id, $event as boolean)"
         @click.stop
       />
     </div>
@@ -97,7 +97,7 @@ function getProviderTypeLabel(key: string): string {
     'openai': 'OpenAI',
     'anthropic': 'Anthropic',
     'claude': 'Claude',
-    'claude': '通义千问',
+    'qwen': '通义千问',
     'wenxin': '文心一言',
     'moonshot': '月之暗面',
     'zhipu': '智谱AI',

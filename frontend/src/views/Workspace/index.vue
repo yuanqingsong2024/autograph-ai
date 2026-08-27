@@ -251,7 +251,8 @@ import {
   RefreshLeft,
   Warning,
   CircleCheck,
-  InfoFilled
+  InfoFilled,
+  Aim as Target
 } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import BrandSelector from './components/BrandSelector.vue'

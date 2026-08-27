@@ -147,7 +147,7 @@ def calculate_readability(text: str) -> dict:
     """计算可读性指标"""
     sentences = re.split(r'[。！？\n]+', text)
     words = len(text)
-    chars = len(text.replace(' ', '')
+    chars = len(text.replace(' ', ''))
     
     return {
         "char_count": chars,
@@ -203,7 +203,7 @@ def audit_content(request: ContentAuditRequest) -> AuditResult:
             all_issues.append(AuditIssue(
                 id=issue_id,
                 type="ai_style",
-                priority="medium" if mode == AuditMode.STANDARD" else "high",
+                priority="medium" if mode == AuditMode.STANDARD else "high",
                 message=f"AI 风格检测分数: {ai_score}，可能存在 AI 生成痕迹"
             ))
             issue_id += 1

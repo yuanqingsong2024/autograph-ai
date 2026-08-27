@@ -413,7 +413,7 @@ export const useUserStore = defineStore("user", () => {
         },
       });
 
-      const data = response.data as { user?: UserInfo };
+      const data = (response.data?.data || response.data) as { user?: UserInfo };
 
       // Token有效，更新用户信息和最后活跃时间
       if (data.user) {

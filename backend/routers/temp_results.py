@@ -28,9 +28,12 @@ router = APIRouter()
 
 # 依赖注入：复用 data_collection 的全局实例获取函数
 try:
-    from routers.data_collection import get_collector_manager, get_temp_result_repository
+    from routers import data_collection
 except ImportError:
-    from backend.routers.data_collection import get_collector_manager, get_temp_result_repository
+    from backend.routers import data_collection
+
+get_collector_manager = data_collection.get_collector_manager
+get_temp_result_repository = data_collection.get_temp_result_repository
 
 # ============================================================================
 # 用户采集偏好相关模型和接口
@@ -262,12 +265,11 @@ async def get_data_collection_list(
     - **end_date**: 结束日期（可选）
     """
     try:
-        # 只使用实际采集的数据（不再包含硬编码的测试数据）
-        all_items = list(_collected_data_store)
-        
-        # 过滤已删除的数据
-        all_items = [item for item in all_items if item.get("id") not in _deleted_ids]
-        
+        # 只查询当前用户的实际采集数据，避免依赖已移除的进程内全局存储。
+        user_id = current_user.get("id")
+        repository = get_temp_result_repository()
+        all_items = repository.get_by_user(user_id, include_expired=True)
+
         # 应用筛选条件
         filtered_items = all_items
         
@@ -343,21 +345,19 @@ async def reinitialize_adapters(
     
     需求: 1.5 - 当API密钥配置发生变更时，下次采集使用更新后的配置
     """
-    global _collector_manager, _collector_manager_user_id
-    
     try:
         user_id = current_user.get("id") if current_user else None
         
-        if _collector_manager is None:
+        if data_collection._collector_manager is None:
             # 如果管理器不存在，创建新的
             return await get_collector_manager(current_user)
         
         # 重新初始化适配器
-        await _collector_manager.reinitialize_adapters(user_id=user_id)
-        _collector_manager_user_id = user_id
+        await data_collection._collector_manager.reinitialize_adapters(user_id=user_id)
+        data_collection._collector_manager_user_id = user_id
         
         # 获取配置状态
-        configured_services = _collector_manager.get_configured_services()
+        configured_services = data_collection._collector_manager.get_configured_services()
         
         return {
             "status": "success",
@@ -406,36 +406,6 @@ async def check_api_configuration(
 # 数据存储和删除相关
 # ============================================================================
 
-@router.delete("/{item_id}")
-async def delete_data_item(
-    item_id: int,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    删除数据项
-    
-    - **item_id**: 数据项ID
-    """
-    try:
-        user_id = current_user.get("id", 1)
-        query = "DELETE FROM collected_data WHERE id = %s AND user_id = %s"
-        rows_affected = db_manager.execute_update(query, (item_id, user_id))
-        
-        if rows_affected > 0:
-            logger.info(f"数据项 {item_id} 已从数据库删除")
-            return {
-                "status": "success",
-                "message": f"数据项 {item_id} 已删除"
-            }
-        else:
-            raise HTTPException(status_code=404, detail="数据项未找到或无权限删除")
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"删除数据项失败: {str(e)}")
-        raise HTTPException(status_code=500, detail="删除数据项失败")
-
-
 class BatchDeleteRequest(BaseModel):
     """批量删除请求"""
     ids: List[int] = Field(..., description="要删除的数据项ID列表")
@@ -461,8 +431,8 @@ async def batch_delete_data_items(
             }
             
         # 生成对应的参数位
-        placeholders = ",".join(["%s"] * len(request.ids))
-        query = f"DELETE FROM collected_data WHERE id IN ({placeholders}) AND user_id = %s"
+        placeholders = ",".join(["?"] * len(request.ids))
+        query = f"DELETE FROM collected_data WHERE id IN ({placeholders}) AND user_id = ?"
         
         params = list(request.ids)
         params.append(user_id)
@@ -478,6 +448,27 @@ async def batch_delete_data_items(
     except Exception as e:
         logger.error(f"批量删除数据项失败: {str(e)}")
         raise HTTPException(status_code=500, detail="批量删除数据项失败")
+
+
+@router.delete("/{item_id}")
+async def delete_data_item(
+    item_id: int,
+    current_user: dict = Depends(get_current_user)
+):
+    """删除数据项。"""
+    try:
+        user_id = current_user.get("id", 1)
+        query = "DELETE FROM collected_data WHERE id = ? AND user_id = ?"
+        rows_affected = db_manager.execute_update(query, (item_id, user_id))
+        if rows_affected > 0:
+            logger.info(f"数据项 {item_id} 已从数据库删除")
+            return {"status": "success", "message": f"数据项 {item_id} 已删除"}
+        raise HTTPException(status_code=404, detail="数据项未找到或无权限删除")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"删除数据项失败: {str(e)}")
+        raise HTTPException(status_code=500, detail="删除数据项失败")
 
 
 def is_item_deleted(item_id: int) -> bool:
@@ -556,7 +547,7 @@ async def retain_collection_results(
         if request.retain_all:
             temp_results = temp_repo.get_by_session(request.session_id, user_id)
         else:
-            temp_results = temp_repo.get_by_ids(request.item_ids, user_id)
+            temp_results = temp_repo.get_by_ids(request.item_ids, user_id, request.session_id)
             
             # 验证所有请求的ID都存在
             found_ids = {r['id'] for r in temp_results}
@@ -592,7 +583,7 @@ async def retain_collection_results(
             INSERT INTO collected_data (
                 user_id, code, title, content, platform, url,
                 keywords, status, collected_at, created_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id
             """
             
@@ -630,7 +621,7 @@ async def retain_collection_results(
         # 清理已保留的临时结果
         if retained_ids:
             try:
-                temp_repo.clear_session(request.session_id, user_id)
+                temp_repo.delete_by_ids(retained_ids, user_id)
             except Exception as clean_err:
                 logger.warning(f"清理已保留的临时结果或记录会话状态失败: {str(clean_err)}")
                 
@@ -684,7 +675,7 @@ async def update_data_item_tags(
         # 将 list 保存为 JSON 字符串
         tags_json = json.dumps(request.tags, ensure_ascii=False)
         
-        query = "UPDATE collected_data SET tags = %s WHERE id = %s AND user_id = %s"
+        query = "UPDATE collected_data SET tags = ? WHERE id = ? AND user_id = ?"
         rows_affected = db_manager.execute_update(query, (tags_json, item_id, user_id))
         
         if rows_affected > 0:

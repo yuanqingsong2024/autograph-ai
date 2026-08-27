@@ -84,8 +84,8 @@ interface ProviderCost {
   provider_name: string
   provider_key: string
   cost: number
-  input_tokens: number
-  output_tokens: number
+  input_tokens?: number
+  output_tokens?: number
 }
 
 const props = defineProps<{

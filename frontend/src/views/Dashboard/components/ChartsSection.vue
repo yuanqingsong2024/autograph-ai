@@ -195,7 +195,6 @@ const trendOption = computed(() => {
       right: "4%",
       bottom: "15%",
       top: "10%",
-      containLabel: true,
     },
     xAxis: {
       type: "category",

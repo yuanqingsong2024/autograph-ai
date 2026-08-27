@@ -92,7 +92,7 @@
                     <el-switch
                       :model-value="model.is_enabled"
                       size="small"
-                      @change="(val) => toggleModel(selectedProvider.id, model.id, val)"
+                      @change="toggleModel(selectedProvider!.id, model.id, $event as boolean)"
                     />
                   </div>
                 </div>
@@ -250,7 +250,12 @@ function openEditProvider(provider: any) {
 
 // 保存供应商更新
 async function handleUpdateProvider(id: number, data: Record<string, any>) {
-  await updateProviderKey(id, data)
+  if (typeof data.api_key !== 'string') throw new Error('API Key is required')
+  await updateProviderKey(id, {
+    api_key: data.api_key,
+    secret_key: typeof data.secret_key === 'string' ? data.secret_key : undefined,
+    base_url: typeof data.base_url === 'string' ? data.base_url : undefined,
+  })
   ElMessage.success('供应商配置已更新')
 }
 

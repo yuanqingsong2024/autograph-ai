@@ -251,7 +251,7 @@ class TempResultRepository:
         finally:
             conn.close()
     
-    def get_by_ids(self, result_ids: List[int], user_id: int = None) -> List[Dict[str, Any]]:
+    def get_by_ids(self, result_ids: List[int], user_id: int = None, session_id: str = None) -> List[Dict[str, Any]]:
         """
         根据ID列表获取多个临时结果
         
@@ -277,9 +277,13 @@ class TempResultRepository:
                        author, images, featured_image, metadata, created_at, expires_at
                 FROM temp_collection_results
                 WHERE id IN ({placeholders}) AND user_id = ?
+                {"AND session_id = ?" if session_id is not None else ""}
                 ORDER BY created_at DESC
                 """
-                cursor.execute(query, result_ids + [user_id])
+                params = result_ids + [user_id]
+                if session_id is not None:
+                    params.append(session_id)
+                cursor.execute(query, params)
             else:
                 query = f"""
                 SELECT id, session_id, user_id, title, content, source, source_url,

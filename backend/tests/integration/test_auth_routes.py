@@ -234,7 +234,17 @@ class TestAuthRouteIntegration:
             }],
         )
 
-        response = await client.get("/api/auth/user/profile", params={"user_id": 21})
+        token = auth.create_access_token({
+            "sub": "21",
+            "username": "profile_user",
+            "email": "profile@example.com",
+            "role": "user",
+        })
+        response = await client.get(
+            "/api/auth/user/profile",
+            params={"user_id": 21},
+            headers={"Authorization": f"Bearer {token}"},
+        )
 
         assert response.status_code == 200
         data = response.json()

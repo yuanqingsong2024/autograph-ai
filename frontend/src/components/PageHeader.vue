@@ -34,13 +34,8 @@
           :value="stat.value"
           :label="stat.label"
           :icon="stat.icon"
-          :type="stat.type || 'primary'"
-          :animation-delay="index * 100"
-          :reduce-motion="shouldReduceMotion"
-          :stat-id="`stat-${componentId}-${index}`"
+          :type="normalizeStatType(stat.type)"
           :clickable="stat.clickable || false"
-          :loading="stat.loading || false"
-          :on-click="stat.onClick"
         />
       </div>
     </div>
@@ -134,6 +129,11 @@ const cachedStats = computed(() => {
 
 // 使用computed缓存是否显示统计区域
 const shouldShowStats = computed(() => cachedStats.value.length > 0);
+
+const normalizeStatType = (type) => {
+  const typeMap = { primary: "blue", success: "green", warning: "orange" };
+  return typeMap[type] || type || "blue";
+};
 
 // 防抖函数 - 用于处理频繁更新
 const debounce = (fn, delay) => {

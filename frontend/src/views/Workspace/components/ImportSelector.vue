@@ -61,7 +61,7 @@
                       :key="i"
                       class="suggestion-item"
                     >
-                      {{ i + 1 }}. {{ s }}
+                      {{ Number(i) + 1 }}. {{ s }}
                     </div>
                     <span v-if="(seoData.suggestions || []).length > 2" class="more">
                       还有 {{ seoData.suggestions.length - 2 }} 条建议...
@@ -124,7 +124,7 @@
                       :key="i"
                       class="suggestion-item"
                     >
-                      {{ i + 1 }}. {{ s }}
+                      {{ Number(i) + 1 }}. {{ s }}
                     </div>
                   </div>
                 </el-descriptions-item>

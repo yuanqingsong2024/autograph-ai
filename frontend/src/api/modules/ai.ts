@@ -51,7 +51,7 @@ export const aiGeneration = {
 };
 
 export const aiModels = {
-  getModels: () => service.get("/api/configs/ai/models"),
+  getModels: () => service.get("/configs/ai/models"),
 
   getModelInfo: (modelName: string) =>
     service.get(`/api/configs/ai/models/${modelName}`),

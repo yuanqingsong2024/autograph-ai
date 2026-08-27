@@ -1,15 +1,4 @@
-/** * CollectionHistoryEmpty - 采集历史空状态组件 * *
-提取自CollectionHistory的空状态显示功能 * * @component * @example *
-<CollectionHistoryEmpty
-  *
-  :has-filters="hasFilters"
-  *
-  @clear-filters="handleClearFilters"
-  *
-  @start-collection="handleStartCollection"
-  *
-/>
-*/
+<!-- CollectionHistoryEmpty - 采集历史空状态组件 -->
 
 <template>
   <div class="empty-state-container">

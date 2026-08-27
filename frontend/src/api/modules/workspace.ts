@@ -1,7 +1,7 @@
 /**
  * 工作台 API 模块
  */
-import request from '@/utils/request'
+import { service as request } from '@/api/client'
 
 export interface AuditRequest {
   content: string

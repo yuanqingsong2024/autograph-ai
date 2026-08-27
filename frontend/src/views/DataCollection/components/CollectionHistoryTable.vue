@@ -1,31 +1,4 @@
-/** * CollectionHistoryTable - 采集历史数据表格组件 * *
-提取自CollectionHistory的表格显示功能，职责单一 * * @component * @example *
-<CollectionHistoryTable
-  *
-  :data="collectionData"
-  *
-  :loading="loading"
-  *
-  :total="total"
-  *
-  :pagination="pagination"
-  *
-  @view="handleView"
-  *
-  @delete="handleDelete"
-  *
-  @batch-delete="handleBatchDelete"
-  *
-  @page-change="handlePageChange"
-  *
-  @selection-change="handleSelectionChange"
-  *
->
- *   <template #image="{ row }">
- *     <slot name="image" :row="row" />
- *   </template>
- * </CollectionHistoryTable>
-*/
+<!-- CollectionHistoryTable - 采集历史数据表格组件 -->
 
 <template>
   <div class="collection-history-table">

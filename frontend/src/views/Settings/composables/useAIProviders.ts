@@ -34,6 +34,8 @@ export interface Provider {
     website?: string
     docs_url?: string
     is_enabled: boolean
+    enabled: boolean
+    is_default: boolean
     is_builtin: boolean
     has_api_key: boolean
     needs_secret_key: boolean

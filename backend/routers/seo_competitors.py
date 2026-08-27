@@ -234,7 +234,7 @@ async def compare_with_competitor(
                 "recommendations": [
                     {
                         "type": "keyword",
-                        "title": "添加"竞品分析"相关关键词",
+                        "title": "添加‘竞品分析’相关关键词",
                         "description": "竞品在此关键词上有较高排名，建议补充相关内容",
                     },
                     {

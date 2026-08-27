@@ -46,7 +46,7 @@ function createRequestInterceptor(context: string) {
 }
 
 function createResponseInterceptor(context: string) {
-  const onResponse = (response: AxiosResponse): unknown => {
+  const onResponse = (response: AxiosResponse): any => {
     const appStore = useAppStore();
     updateGlobalLoading(appStore, -1);
     const d = response.data as { success?: unknown; message?: unknown };
@@ -85,17 +85,26 @@ function createResponseInterceptor(context: string) {
 
 // ==================== Axios 实例 ====================
 
+type ApiService = {
+  get<T = any>(url: string, config?: any): Promise<any>;
+  post<T = any>(url: string, data?: any, config?: any): Promise<any>;
+  put<T = any>(url: string, data?: any, config?: any): Promise<any>;
+  delete<T = any>(url: string, config?: any): Promise<any>;
+  patch<T = any>(url: string, data?: any, config?: any): Promise<any>;
+  interceptors: typeof axios.interceptors;
+};
+
 export const service = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1",
   timeout: 30000,
   headers: { "Content-Type": "application/json" },
-});
+}) as ApiService;
 
 export const aiService = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1",
   timeout: 120000,
   headers: { "Content-Type": "application/json" },
-});
+}) as ApiService;
 
 service.interceptors.request.use(...createRequestInterceptor("请求"));
 service.interceptors.response.use(...createResponseInterceptor("请求"));

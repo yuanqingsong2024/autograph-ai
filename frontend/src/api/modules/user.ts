@@ -2,20 +2,21 @@
  * 用户与认证 API 模块
  */
 import { service } from "../client";
+import type { AxiosProgressEvent } from "axios";
 
 interface LoginParams { username: string; password: string }
 interface ActivityParams { page?: number; size?: number; type?: string }
 interface AvatarUploadParams { file: File; onProgress?: (pct: number) => void }
 
 export const user = {
-  login: (params: LoginParams) => service.post("/api/auth/login", params),
-  logout: () => service.post("/api/auth/logout"),
-  getInfo: () => service.get("/api/auth/user-info"),
+  login: (params: LoginParams) => service.post("/auth/login", params),
+  logout: () => service.post("/auth/logout"),
+  getInfo: () => service.get("/auth/user-info"),
   updateInfo: (params: { nickname?: string; email?: string }) =>
-    service.put("/api/auth/user-info", params),
+    service.put("/auth/user-info", params),
   changePassword: (params: { old_password: string; new_password: string }) =>
-    service.post("/api/auth/change-password", params),
-  verifyToken: () => service.get("/api/auth/verify-token"),
+    service.post("/auth/change-password", params),
+  verifyToken: () => service.get("/auth/verify-token"),
 
   // 用户资料
   getProfile: () => service.get("/api/user/profile"),
@@ -32,7 +33,7 @@ export const user = {
     formData.append("avatar", file);
     return service.post("/api/user/avatar", formData, {
       headers: { "Content-Type": "multipart/form-data" },
-      onUploadProgress: (progressEvent) => {
+      onUploadProgress: (progressEvent: AxiosProgressEvent) => {
         if (onProgress && progressEvent.total) {
           onProgress(
             Math.round((progressEvent.loaded * 100) / progressEvent.total),

@@ -13,6 +13,15 @@ from unittest.mock import Mock, patch, MagicMock, PropertyMock
 from datetime import datetime, timedelta
 
 
+@pytest.fixture(autouse=True)
+def minio_test_config(monkeypatch):
+    """Provide complete configuration whenever MinIO is enabled in a test."""
+    monkeypatch.setenv("MINIO_ENDPOINT", "localhost:9000")
+    monkeypatch.setenv("MINIO_ACCESS_KEY", "test-access-key")
+    monkeypatch.setenv("MINIO_SECRET_KEY", "test-secret-key")
+    monkeypatch.setenv("MINIO_BUCKET", "test-bucket")
+
+
 class TestMinIOClientInitialization:
     """测试MinIO客户端初始化"""
     

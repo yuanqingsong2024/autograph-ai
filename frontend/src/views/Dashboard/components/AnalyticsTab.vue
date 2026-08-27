@@ -258,7 +258,7 @@ const trendOption = computed(() => {
 
   return {
     tooltip: { trigger: "axis" },
-    grid: { left: "3%", right: "4%", bottom: "3%", containLabel: true },
+    grid: { left: "3%", right: "4%", bottom: "3%" },
     xAxis: {
       type: "category",
       boundaryGap: false,

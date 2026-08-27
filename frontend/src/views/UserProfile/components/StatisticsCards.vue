@@ -35,7 +35,6 @@
           effect="dark"
         >
           <article
-            v-memo="[stat.value, stat.trend]"
             class="stat-card card-hover-lift"
             :class="`card-enter-stagger-${index + 1}`"
             :style="{ animationDelay: `${index * 100}ms` }"

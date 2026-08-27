@@ -284,7 +284,7 @@
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :page-sizes="[10, 20, 50, 100]"
-          :total="total"
+          :total="filteredTotal"
           layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handleCurrentChange"
@@ -458,7 +458,7 @@ const filter = ref({
 // 分页
 const currentPage = ref(1);
 const pageSize = ref(10);
-const total = computed(() => filteredHistory.value.length);
+const filteredTotal = computed(() => filteredHistory.value.length);
 
 // 计算过滤后的历史记录
 const filteredHistory = computed(() => {

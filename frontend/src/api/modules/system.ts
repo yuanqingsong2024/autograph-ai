@@ -2,6 +2,7 @@
  * 系统与运维 API 模块（配置 + 批量操作 + 排序 + 成本 + 统计 + 热门话题 + 文件）
  */
 import { service } from "../client";
+import type { AxiosProgressEvent } from "axios";
 import { apiConfig } from "@/config/api";
 
 export const config = {
@@ -87,7 +88,7 @@ export const file = {
     if (folder) formData.append("folder", folder);
     return service.post(apiConfig.file.upload, formData, {
       headers: { "Content-Type": "multipart/form-data" },
-      onUploadProgress: (progressEvent) => {
+      onUploadProgress: (progressEvent: AxiosProgressEvent) => {
         if (onProgress && progressEvent.total) {
           onProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
         }
@@ -104,7 +105,7 @@ export const file = {
     if (folder) formData.append("folder", folder);
     return service.post(apiConfig.file.uploadMultiple, formData, {
       headers: { "Content-Type": "multipart/form-data" },
-      onUploadProgress: (progressEvent) => {
+      onUploadProgress: (progressEvent: AxiosProgressEvent) => {
         if (onProgress && progressEvent.total) {
           onProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
         }

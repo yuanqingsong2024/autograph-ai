@@ -2,7 +2,7 @@
  * 高级发布 API 模块
  * 包含查封规避、调度发布、发布历史等功能
  */
-import request from '@/utils/request'
+import { service as request } from '@/api/client'
 
 // ============================================================================
 // 查封规避相关

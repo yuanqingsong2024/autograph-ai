@@ -43,7 +43,7 @@ export const apiConfig = {
 
   // 数据采集相关接口
   dataCollection: {
-    list: buildApiPath("/data-collection"),
+    list: buildApiPath("/data-collection/list"),
     create: buildApiPath("/data-collection"),
     update: buildApiPath("/data-collection"),
     delete: buildApiPath("/data-collection"),

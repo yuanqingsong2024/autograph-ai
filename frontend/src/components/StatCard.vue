@@ -1,7 +1,8 @@
 <template>
   <div class="stat-card" :class="{ clickable: clickable }" @click="handleClick">
     <div class="stat-icon" :class="iconClass">
-      <span v-if="icon" class="ti" :class="icon"></span>
+      <span v-if="typeof icon === 'string'" class="ti" :class="icon"></span>
+      <el-icon v-else-if="icon"><component :is="icon" /></el-icon>
       <el-icon v-else-if="iconComponent"><component :is="iconComponent" /></el-icon>
     </div>
     <div class="stat-info">
@@ -15,13 +16,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 
 const props = defineProps<{
   value: string | number
   label: string
-  icon?: string
-  iconComponent?: any
+  icon?: string | Component
+  iconComponent?: Component
   type?: 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'teal'
   trend?: string
   trendType?: 'up' | 'down'

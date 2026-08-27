@@ -60,9 +60,11 @@ def verify_password(password: str, hashed: str) -> bool:
     """验证密码"""
     try:
         return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
-    except Exception:
-        # 如果bcrypt验证失败，尝试简单哈希（向后兼容）
-        return hashlib.sha256(password.encode()).hexdigest() == hashed
+    except (ValueError, TypeError):
+        # 仅兼容明确格式的历史 SHA-256 哈希，拒绝其他损坏或未知格式。
+        if len(hashed) != 64 or any(char not in "0123456789abcdefABCDEF" for char in hashed):
+            return False
+        return hashlib.sha256(password.encode()).hexdigest() == hashed.lower()
 
 
 def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
@@ -280,6 +282,8 @@ async def verify_token(
             }
         )
         
+    except HTTPException:
+        raise
     except JWTError:
         raise HTTPException(status_code=401, detail="无效的令牌")
     except Exception as e:
@@ -323,6 +327,8 @@ async def verify_token_post(request: Dict[str, Any]):
             }
         )
         
+    except HTTPException:
+        raise
     except JWTError:
         raise HTTPException(status_code=401, detail="无效的令牌")
     except Exception as e:
@@ -338,8 +344,13 @@ async def logout():
     )
 
 @router.get("/user/profile")
-async def get_user_profile(user_id: int):
+async def get_user_profile(
+    user_id: int,
+    current_user: dict = Depends(get_current_user),
+):
     """获取用户资料"""
+    if user_id != current_user.get("id") and current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="无权查看该用户资料")
     try:
         user_query = """
             SELECT id, username, email, full_name, avatar_url, bio, 

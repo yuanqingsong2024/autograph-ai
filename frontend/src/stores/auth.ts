@@ -4,6 +4,8 @@ import axios, { type AxiosError } from "axios";
 import { ElMessage } from "element-plus";
 import { apiConfig } from "@/config/api";
 import { createLogger } from "@/utils/logger";
+import Cookies from "js-cookie";
+import { useUserStore } from "@/stores/user";
 
 const log = createLogger("auth");
 
@@ -22,7 +24,8 @@ interface UserInfo {
 
 export const useAuthStore = defineStore("auth", () => {
     const user = ref<UserInfo | null>(null);
-    const token = ref<string | null>(localStorage.getItem("auth_token") || null);
+    const userStore = useUserStore();
+    const token = ref<string | null>(Cookies.get("token") || localStorage.getItem("auth_token") || null);
     const loading = ref(false);
 
     // 计算属性
@@ -50,10 +53,14 @@ export const useAuthStore = defineStore("auth", () => {
     const getCurrentUser = async (): Promise<void> => {
         try {
             loading.value = true;
-            const response = await axios.get(
-                `${apiConfig.user.getUserInfo}?token=${token.value}`,
-            );
-            user.value = response.data;
+            const response = await axios.get(apiConfig.user.getUserInfo, {
+                headers: { Authorization: `Bearer ${token.value}` },
+            });
+            user.value = response.data?.data || response.data;
+            if (token.value) {
+                userStore.setToken(token.value);
+                userStore.setUserInfo(user.value as UserInfo);
+            }
         } catch (error) {
             log.error("获取用户信息失败:", error);
             if ((error as AxiosError).response?.status === 401) {
@@ -66,10 +73,8 @@ export const useAuthStore = defineStore("auth", () => {
 
     const verifyToken = async (authToken: string): Promise<boolean> => {
         try {
-            const response = await axios.post(
-                `${apiConfig.auth.verifyToken}?token=${authToken}`,
-            );
-            return response.data.valid;
+            const response = await axios.post(apiConfig.auth.verifyToken, { token: authToken });
+            return Boolean(response.data?.data?.valid ?? response.data?.valid);
         } catch (error) {
             log.error("Token验证失败:", error);
             return false;
@@ -85,6 +90,8 @@ export const useAuthStore = defineStore("auth", () => {
 
             token.value = authToken;
             localStorage.setItem("auth_token", authToken);
+            Cookies.set("token", authToken, { expires: 7 });
+            userStore.setToken(authToken);
             setAuthHeader(authToken);
             await getCurrentUser();
             return true;

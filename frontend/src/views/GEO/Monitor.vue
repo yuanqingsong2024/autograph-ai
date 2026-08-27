@@ -142,9 +142,8 @@ function getPlatformIcon(id: string): string {
     yuanbao: '💎',
     spark: '✨',
     tiangong: '🏛️',
-    claude: '🐚',
     metaso: '🔍',
-    claude: '🔭',
+    perplexity: '🔭',
   }
   return icons[id] || '🤖'
 }

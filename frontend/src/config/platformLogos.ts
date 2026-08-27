@@ -19,7 +19,7 @@ export const platformLogos = {
     color: '#5439ff',
     status: 'active'
   },
-  claude: {
+  qwen: {
     name: '通义千问',
     provider: '阿里云',
     logo: '/logos/qwen.svg',

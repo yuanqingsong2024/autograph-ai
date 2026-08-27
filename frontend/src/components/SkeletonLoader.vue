@@ -1,7 +1,7 @@
 <template>
   <div class="skeleton-container">
-    <div v-for="i in rows" :key="i" class="skeleton-row" :style="{ width: widths[i-1] || '100%' }">
-      <div class="skeleton-avatar" v-if="showAvatar && i === 1"></div>
+    <div v-for="i in props.rows" :key="i" class="skeleton-row" :style="{ width: widths[i-1] || '100%' }">
+      <div class="skeleton-avatar" v-if="props.showAvatar && i === 1"></div>
       <div class="skeleton-content">
         <div class="skeleton-line" :style="{ width: i % 2 === 0 ? '60%' : '100%' }"></div>
         <div class="skeleton-line short"></div>
@@ -11,12 +11,7 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
-  rows?: number
-  showAvatar?: boolean
-}>()
-
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   rows?: number
   showAvatar?: boolean
 }>(), {
