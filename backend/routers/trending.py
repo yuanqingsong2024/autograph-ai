@@ -8,18 +8,30 @@ Requirements: 5.1, 5.2
 import asyncio
 import logging
 from typing import Optional
-from fastapi import APIRouter, Query, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Query, HTTPException, Depends
+from pydantic import BaseModel, Field
 from typing import List, Optional, Any
 
 try:
     from backend.services.trending_service import get_trending_service, TrendingService
     from backend.services.collectors.rsshub_adapter import RSSHubAdapter
     from backend.services.background_scheduler import get_scheduler
+    from backend.services.hot_topic_analysis_service import (
+        get_hot_topic_analysis_service,
+        HotTopicAnalysisResponse,
+        HotTopicAnalysisService,
+    )
+    from backend.middleware.auth_middleware import get_current_user
 except ImportError:
     from services.trending_service import get_trending_service, TrendingService
     from services.collectors.rsshub_adapter import RSSHubAdapter
     from services.background_scheduler import get_scheduler
+    from services.hot_topic_analysis_service import (
+        get_hot_topic_analysis_service,
+        HotTopicAnalysisResponse,
+        HotTopicAnalysisService,
+    )
+    from middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +42,19 @@ class TrendingTopic(BaseModel):
     """热门话题数据模型"""
     id: str
     title: str
-    platform: str
+    platform: str = Field(..., max_length=50)
     heatIndex: Optional[int] = None
     trend: Optional[str] = None
-    url: str
+    url: str = Field(..., max_length=2048)
     rank: int
-    description: Optional[str] = None  # 话题详细内容/摘要
-    content: Optional[str] = None  # 完整内容（如果有）
+    description: Optional[str] = Field(default=None, max_length=4000)
+    content: Optional[str] = Field(default=None, max_length=8000)
+
+
+class HotTopicAnalysisRequest(BaseModel):
+    """热门话题 AI 分析请求体。"""
+    topics: List[TrendingTopic] = Field(default_factory=list, max_length=20)
+    model: Optional[str] = Field(default=None, max_length=100)
 
 
 class TrendingTopicsData(BaseModel):
@@ -51,6 +69,10 @@ class TrendingTopicsData(BaseModel):
     topics: List[TrendingTopic]
     lastUpdated: str
     source: str
+    is_stale: bool = False
+    last_success_at: Optional[str] = None
+    failed_platforms: List[str] = []
+    warning: Optional[str] = None
 
 
 class TrendingTopicsResponse(BaseModel):
@@ -182,25 +204,15 @@ async def get_trending_topics(
             force_refresh=forceRefresh
         )
         
-        # 检查是否全部失败（有 error 字段且无话题）
-        if result.get('error') and not result['topics']:
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    'error': result['error'],
-                    'source': result.get('source', 'none')
-                }
-            )
-        
-        # 构建响应 - 部分成功时只返回成功数据，不包含 warning/error
         response_data = TrendingTopicsData(
             topics=[TrendingTopic(**t) for t in result['topics']],
-            lastUpdated=result['lastUpdated'],
-            source=result['source']
+            lastUpdated=result['lastUpdated'], source=result.get('source', 'none'),
+            is_stale=result.get('is_stale', result.get('isStale', False)),
+            last_success_at=result.get('last_success_at'),
+            failed_platforms=result.get('failed_platforms', []), warning=result.get('warning')
         )
-        
         return TrendingTopicsResponse(
-            status='success',
+            status=result.get('status', 'success'),
             data=response_data,
             message=None
         )
@@ -211,7 +223,7 @@ async def get_trending_topics(
         logger.error(f"获取热门话题失败: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail=f"获取热门话题失败: {str(e)}"
+            detail="获取热门话题失败，请稍后重试"
         )
 
 
@@ -231,7 +243,7 @@ async def get_supported_platforms():
 
 
 @router.get("/status", response_model=ServiceStatusResponse)
-async def get_service_status():
+async def get_service_status(current_user: dict = Depends(get_current_user)):
     """
     获取服务状态
     
@@ -287,13 +299,14 @@ async def get_service_status():
         logger.error(f"获取服务状态失败: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail=f"获取服务状态失败: {str(e)}"
+            detail="获取服务状态失败，请稍后重试"
         )
 
 
 @router.post("/refresh")
 async def refresh_trending_topics(
-    platform: Optional[str] = Query(None, description="指定平台，不指定则刷新所有")
+    platform: Optional[str] = Query(None, description="指定平台，不指定则刷新所有"),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     强制刷新热门话题缓存（非阻塞）
@@ -354,5 +367,34 @@ async def refresh_trending_topics(
         logger.error(f"触发刷新失败: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail=f"触发刷新失败: {str(e)}"
+            detail="触发刷新失败，请稍后重试"
+        )
+
+
+@router.post("/analyze", response_model=HotTopicAnalysisResponse)
+async def analyze_hot_topics(
+    request: HotTopicAnalysisRequest,
+    current_user: dict = Depends(get_current_user),
+    service: "HotTopicAnalysisService" = Depends(get_hot_topic_analysis_service),
+):
+    """对已收集的热门话题做 SEO/GEO 分析并返回结构化建议。
+
+    复用现有 ContentGenerator，不抓取任何网页；provider 不可用时仍然返回
+    HTTP 200，`analysis_status='unavailable'`，不影响热门话题列表可用性。
+
+    认证：需登录（使用项目当前 get_current_user 依赖）。
+    """
+    try:
+        user_id = current_user.get("id") if isinstance(current_user, dict) else None
+        result = await service.analyze(
+            topics=[t.model_dump() for t in request.topics],
+            model=request.model,
+            user_id=user_id,
+        )
+        return result
+    except Exception as e:
+        logger.error(f"热门话题分析失败: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"热门话题分析失败: {str(e)}"
         )

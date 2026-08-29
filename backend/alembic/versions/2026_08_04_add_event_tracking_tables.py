@@ -21,12 +21,16 @@ branch_labels = None
 depends_on = None
 
 
+def _id_definition() -> str:
+    return "SERIAL PRIMARY KEY" if op.get_bind().dialect.name == "postgresql" else "INTEGER PRIMARY KEY AUTOINCREMENT"
+
+
 def upgrade():
     # 用户事件记录表
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS user_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             distinct_id VARCHAR(100),
             organization_id INTEGER,
@@ -53,9 +57,9 @@ def upgrade():
     
     # 功能使用统计表
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS feature_usage (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             feature_name VARCHAR(100) NOT NULL,
             feature_category VARCHAR(50),
@@ -82,9 +86,9 @@ def upgrade():
     
     # API 使用日志表
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS api_usage_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             api_name VARCHAR(100) NOT NULL,
             api_endpoint VARCHAR(500),
@@ -115,9 +119,9 @@ def upgrade():
     
     # 搜索查询日志表
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS search_query_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             query_type VARCHAR(50) NOT NULL,
             query_text VARCHAR(500) NOT NULL,

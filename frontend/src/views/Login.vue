@@ -849,7 +849,11 @@ const showPrivacy = () => {};
   margin-left: 6px;
 }
 
-/* Dialog */
+/* Dialog must sit above the full-screen login root stacking context. */
+:global(.el-overlay:has(.future-dialog)) {
+  z-index: 10001 !important;
+}
+
 :global(.future-dialog) {
   border-radius: 16px !important;
   overflow: hidden;

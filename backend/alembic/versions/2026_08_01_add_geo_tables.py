@@ -31,12 +31,23 @@ def _text_col(name: str, nullable=True, default=None):
     return sa.Column(name, sa.Text, nullable=nullable, default=default)
 
 
+def _id_definition() -> str:
+    """Return a portable auto-increment primary-key definition."""
+    dialect = op.get_bind().dialect.name
+    return "SERIAL PRIMARY KEY" if dialect == "postgresql" else "INTEGER PRIMARY KEY AUTOINCREMENT"
+
+
+def _boolean_default(value: bool) -> str:
+    """Return a boolean literal accepted by the active SQL dialect."""
+    return "TRUE" if value else "FALSE"
+
+
 def _create_geo_analyses():
     """GEO 分析记录表"""
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS geo_analyses (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             title TEXT,
             content TEXT NOT NULL,
@@ -67,15 +78,15 @@ def _create_geo_analyses():
 def _create_geo_platform_configs():
     """AI 平台配置表"""
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS geo_platform_configs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             platform_id VARCHAR(50) NOT NULL,
             platform_name TEXT NOT NULL,
             api_key TEXT,
             api_endpoint TEXT,
-            is_enabled BOOLEAN DEFAULT 1,
+            is_enabled BOOLEAN DEFAULT {_boolean_default(True)},
             settings TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -95,9 +106,9 @@ def _create_geo_platform_configs():
 def _create_geo_brand_mentions():
     """品牌提及记录表"""
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS geo_brand_mentions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             brand_name TEXT NOT NULL,
             platform VARCHAR(50) NOT NULL,
@@ -125,9 +136,9 @@ def _create_geo_brand_mentions():
 def _create_geo_trends():
     """AI 搜索趋势数据表"""
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS geo_trends (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {_id_definition()},
             user_id INTEGER NOT NULL,
             keyword TEXT NOT NULL,
             platform VARCHAR(50) NOT NULL,

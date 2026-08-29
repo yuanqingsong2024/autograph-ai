@@ -16,6 +16,12 @@
           <!-- 输入表单 -->
           <el-card class="input-card" shadow="never">
             <el-form :model="form" label-position="top">
+              <el-form-item label="内容标题">
+                <el-input v-model="form.title" placeholder="输入内容标题" clearable />
+              </el-form-item>
+              <el-form-item label="关键词">
+                <el-input v-model="form.keywords" placeholder="关键词，用逗号分隔" clearable />
+              </el-form-item>
               <el-form-item label="原始内容">
                 <el-input
                   v-model="form.content"
@@ -24,6 +30,9 @@
                   placeholder="粘贴或输入要优化的内容文本"
                   resize="vertical"
                 />
+              </el-form-item>
+              <el-form-item label="优化建议">
+                <el-input v-model="form.suggestions" type="textarea" :rows="3" placeholder="可参考的优化建议" />
               </el-form-item>
               <el-form-item label="优化类型">
                 <el-select v-model="form.optimization_type" placeholder="选择优化方向">
@@ -316,6 +325,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, nextTick } from "vue";
+import { useWorkflowStore } from "@/stores/workflow";
 import { ElMessage } from "element-plus";
 import {
   MagicStick, Right, CaretTop, DocumentCopy, Document, Refresh, View, Delete, Trophy,
@@ -327,6 +337,7 @@ import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import { useSeoStore } from "@/stores/seo";
 
 const seoStore = useSeoStore();
+const workflowStore = useWorkflowStore();
 
 // 页面头部统计
 const headerStats = computed(() => [
@@ -335,7 +346,10 @@ const headerStats = computed(() => [
 ]);
 
 const form = reactive({
+  title: "",
   content: "",
+  keywords: "",
+  suggestions: "",
   optimization_type: "comprehensive",
 });
 
@@ -370,6 +384,13 @@ const improvementClass = computed(() => {
 });
 
 onMounted(() => {
+  const seed = workflowStore.consumeTopicDraftSeed();
+  if (seed) {
+    form.title = seed.suggestedTitle || "";
+    form.content = seed.generatedContent || seed.summary || "";
+    form.keywords = (seed.keywords || []).join(", ");
+    form.suggestions = (seed.geoSuggestions || []).join("\n");
+  }
   seoStore.fetchQuota();
   seoStore.fetchHistory({ limit: 20, offset: 0 }).then(() => {
     nextTick(() => applyTableStagger());

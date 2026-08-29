@@ -1,16 +1,24 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""
-Open API 网关路由（Phase 6 占位实现）
+"""Minimal authenticated Open API endpoints."""
+from fastapi import APIRouter, Depends
 
-# TODO(phase-6): 实现对外开放的 Open API 网关（第三方接入、API Key 鉴权、配额计费）。
-# 当前为 M1 阻断修复引入的最小占位，仅暴露空 router 让 main.py 能启动。
-# 对外路径前缀由 main.py 挂载：/api/v1/open/v1。
-"""
-import logging
-
-from fastapi import APIRouter
-
-logger = logging.getLogger(__name__)
+from backend.middleware.auth_middleware import get_current_user
+from backend.core.settings import settings
+from backend.services.ws_manager import manager
 
 router = APIRouter(tags=["Open API"])
+
+
+@router.get("/health")
+async def health(current_user: dict = Depends(get_current_user)):
+    """Return API and optional Redis listener status."""
+    return {
+        "message": "Open API 可用",
+        "data": {
+            "status": "ok",
+            "authenticated_user_id": current_user.get("id"),
+            "redis": {
+                "enabled": bool(settings.redis_enabled),
+                "available": bool(manager.redis_available),
+            },
+        },
+    }

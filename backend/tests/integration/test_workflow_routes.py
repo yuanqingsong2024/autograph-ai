@@ -24,6 +24,7 @@ class TestWorkflowRoutesIntegration:
         """创建测试客户端，mock 数据库和工作流引擎"""
         app = FastAPI()
         app.include_router(workflows.router, prefix="/api")
+        app.dependency_overrides[workflows.get_current_user] = lambda: {"id": 42, "username": "owner"}
         
         # Mock 数据库查询
         def mock_execute_query(query, params=None):
@@ -298,3 +299,50 @@ class TestWorkflowRoutesIntegration:
         assert data["status"] == "success"
         assert len(data["data"]) >= 1
         assert data["data"][0]["status"] == "completed"
+
+    @pytest.mark.asyncio
+    async def test_list_workflows_uses_authenticated_user_id(self, monkeypatch):
+        """所有权查询必须使用认证用户，而不是固定用户。"""
+        seen = []
+
+        def execute_query(query, params=None):
+            seen.append(params)
+            return []
+
+        monkeypatch.setattr(workflows.db_manager, "execute_query", execute_query)
+        result = await workflows.list_workflows({"id": 987})
+
+        assert result["data"] == []
+        assert seen == [(987,)]
+
+    @pytest.mark.asyncio
+    async def test_list_workflows_hides_internal_error(self, monkeypatch):
+        """数据库异常不得透传内部细节。"""
+        secret = "password=super-secret / connection-token"
+
+        def execute_query(query, params=None):
+            raise RuntimeError(secret)
+
+        monkeypatch.setattr(workflows.db_manager, "execute_query", execute_query)
+
+        with pytest.raises(Exception) as exc_info:
+            await workflows.list_workflows({"id": 42})
+
+        assert exc_info.value.status_code == 500
+        assert exc_info.value.detail == "操作失败，请稍后重试"
+        assert secret not in str(exc_info.value)
+
+    def test_run_workflow_declares_authentication_dependency(self):
+        """执行接口必须声明认证依赖。"""
+        from fastapi.params import Depends
+
+        parameter = workflows.run_workflow.__signature__.parameters["current_user"] if hasattr(workflows.run_workflow, "__signature__") else None
+        # FastAPI stores the dependency on the route signature, not callable defaults.
+        route = next(r for r in workflows.router.routes if getattr(r, "path", "") == "/workflows/{workflow_id}/run")
+        dependency = next(d for d in route.dependant.dependencies if d.call is workflows.get_current_user)
+        assert isinstance(parameter.default, Depends) if parameter else dependency.call is workflows.get_current_user
+
+    def test_meta_route_precedes_workflow_id_route(self):
+        """静态 /meta 路由必须注册在动态 /{workflow_id} 路由之前。"""
+        paths = [getattr(route, "path", "") for route in workflows.router.routes]
+        assert paths.index("/workflows/meta/node-types") < paths.index("/workflows/{workflow_id}")

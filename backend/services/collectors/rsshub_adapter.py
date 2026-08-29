@@ -142,8 +142,8 @@ class RSSHubAdapter(BaseCrawlerAdapter):
             config = CrawlerConfig(
                 enabled=True,
                 rate_limit=30,  # RSSHub 可以承受更高的请求频率
-                timeout=30,
-                retry_times=3,
+                timeout=10,
+                retry_times=2,
                 cache_ttl=300,
             )
         
@@ -238,7 +238,17 @@ class RSSHubAdapter(BaseCrawlerAdapter):
                 "Accept": "application/rss+xml, application/xml, text/xml, */*",
             }
             
-            async with self.session.get(url, headers=headers) as response:
+            platform = next(
+                (name for name, platform_route in self.PLATFORM_ROUTES.items() if platform_route == route),
+                None,
+            )
+            total_timeout = 8 if platform == "weibo" else 10
+            request_timeout = aiohttp.ClientTimeout(
+                total=total_timeout,
+                connect=min(5, total_timeout),
+                sock_read=total_timeout,
+            )
+            async with self.session.get(url, headers=headers, timeout=request_timeout) as response:
                 if response.status == 404:
                     raise RSSHubError(f"路由不存在: {route}")
                 

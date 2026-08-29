@@ -2,8 +2,8 @@
 SEO/GEO 分析结果导入 API
 用于将 SEO/GEO 分析结果导入到内容工作台
 """
-from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Depends, Path, Query
+from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Any
 from datetime import datetime
 
@@ -20,9 +20,9 @@ router = APIRouter(prefix="/api/v1/workspace/import", tags=["工作台导入"])
 
 class SEOImportData(BaseModel):
     """SEO 导入数据"""
-    keywords: List[str] = []
-    seo_score: Optional[int] = None
-    suggestions: List[str] = []
+    keywords: List[str] = Field(default_factory=list)
+    seo_score: Optional[int] = Field(default=None, ge=0, le=100)
+    suggestions: List[str] = Field(default_factory=list)
     optimized_content: Optional[str] = None
     meta_description: Optional[str] = None
     meta_keywords: Optional[List[str]] = None
@@ -32,9 +32,9 @@ class SEOImportData(BaseModel):
 
 class GEOImportData(BaseModel):
     """GEO 导入数据"""
-    entities: List[dict] = []
-    score: Optional[int] = None
-    citation_suggestions: List[str] = []
+    entities: List[dict] = Field(default_factory=list)
+    score: Optional[int] = Field(default=None, ge=0, le=100)
+    citation_suggestions: List[str] = Field(default_factory=list)
     eeat_score: Optional[dict] = None
     structure_score: Optional[dict] = None
     platform_recommendations: Optional[dict] = None
@@ -53,6 +53,12 @@ class MergeRequest(BaseModel):
     seo_data: Optional[SEOImportData] = None
     geo_data: Optional[GEOImportData] = None
     original_content: Optional[str] = None
+
+    @model_validator(mode="after")
+    def require_analysis_data(self):
+        if self.seo_data is None and self.geo_data is None:
+            raise ValueError("seo_data 或 geo_data 至少提供一个")
+        return self
 
 
 class MergeResponse(BaseModel):
@@ -78,28 +84,7 @@ async def get_latest_seo_analysis(
     Returns:
         最新的 SEO 分析数据，包含关键词、评分、优化建议等
     """
-    try:
-        # TODO: 从数据库获取用户最新的 SEO 分析结果
-        # 临时返回示例数据
-        return BaseResponse(
-            message="获取成功",
-            data={
-                "keywords": ["SEO优化", "内容营销", "搜索引擎"],
-                "seo_score": 78,
-                "suggestions": [
-                    "建议增加关键词密度",
-                    "添加更多内部链接",
-                    "优化标题标签"
-                ],
-                "optimized_content": None,
-                "meta_description": "这是一段 SEO 优化的描述",
-                "meta_keywords": ["SEO", "优化", "营销"],
-                "title_tag": "SEO 优化指南",
-                "analysis_date": datetime.now().isoformat()
-            }
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+    raise HTTPException(status_code=501, detail="SEO 分析持久化契约尚未提供")
 
 
 @router.post("/seo/{analysis_id}", response_model=BaseResponse)
@@ -107,72 +92,14 @@ async def get_seo_analysis_by_id(
     analysis_id: int,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    根据 ID 获取指定的 SEO 分析结果
-    
-    Args:
-        analysis_id: SEO 分析记录 ID
-    """
-    try:
-        # TODO: 从数据库获取指定 ID 的 SEO 分析结果
-        return BaseResponse(
-            message="获取成功",
-            data={
-                "analysis_id": analysis_id,
-                "keywords": ["SEO优化", "内容营销"],
-                "seo_score": 75,
-                "suggestions": ["建议增加关键词密度"],
-                "analysis_date": datetime.now().isoformat()
-            }
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+    raise HTTPException(status_code=501, detail="SEO 分析持久化契约尚未提供")
 
 
 @router.post("/geo/latest", response_model=BaseResponse)
 async def get_latest_geo_analysis(
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    获取用户最新的 GEO 分析结果
-    
-    Returns:
-        最新的 GEO 分析数据，包含实体、引用评分、E-E-A-T 等
-    """
-    try:
-        # TODO: 从数据库获取用户最新的 GEO 分析结果
-        return BaseResponse(
-            message="获取成功",
-            data={
-                "entities": [
-                    {"name": "ChatGPT", "type": "AI产品", "mentions": 5},
-                    {"name": "OpenAI", "type": "公司", "mentions": 3}
-                ],
-                "score": 82,
-                "citation_suggestions": [
-                    "添加更多权威来源引用",
-                    "增加实体提及次数"
-                ],
-                "eeat_score": {
-                    "experience": 80,
-                    "expertise": 85,
-                    "authoritativeness": 78,
-                    "trustworthiness": 82
-                },
-                "structure_score": {
-                    "headings": 90,
-                    "lists": 85,
-                    "paragraphs": 88
-                },
-                "platform_recommendations": {
-                    "doubao": {"score": 85, "suggestions": ["增加emoji"]},
-                    "chatgpt": {"score": 82, "suggestions": ["添加引用"]}
-                },
-                "analysis_date": datetime.now().isoformat()
-            }
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+    raise HTTPException(status_code=501, detail="GEO 分析持久化契约尚未提供")
 
 
 @router.post("/geo/{analysis_id}", response_model=BaseResponse)
@@ -180,25 +107,7 @@ async def get_geo_analysis_by_id(
     analysis_id: int,
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    根据 ID 获取指定的 GEO 分析结果
-    
-    Args:
-        analysis_id: GEO 分析记录 ID
-    """
-    try:
-        # TODO: 从数据库获取指定 ID 的 GEO 分析结果
-        return BaseResponse(
-            message="获取成功",
-            data={
-                "analysis_id": analysis_id,
-                "entities": [{"name": "AI", "type": "技术", "mentions": 3}],
-                "score": 80,
-                "analysis_date": datetime.now().isoformat()
-            }
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+    raise HTTPException(status_code=501, detail="GEO 分析持久化契约尚未提供")
 
 
 @router.post("/merge", response_model=BaseResponse)
@@ -234,7 +143,7 @@ async def merge_seo_geo_content(
         # 合并 GEO 数据
         if request.geo_data:
             # 从实体中提取关键词
-            entity_keywords = [e.get("name", "") for e in request.geo_data.entities]
+            entity_keywords = [e.get("name", "") for e in request.geo_data.entities if isinstance(e, dict)]
             merged_keywords.extend(entity_keywords)
             suggestions.extend(request.geo_data.citation_suggestions)
             if request.geo_data.score and not title:
@@ -244,8 +153,8 @@ async def merge_seo_geo_content(
                 "entities_count": len(request.geo_data.entities)
             }
 
-        # 去重关键词
-        merged_keywords = list(set(merged_keywords))
+        # 去重关键词，保持输入顺序并忽略空白值
+        merged_keywords = list(dict.fromkeys(k.strip() for k in merged_keywords if isinstance(k, str) and k.strip()))
 
         # 生成合并内容
         merged_content = request.original_content or ""
@@ -269,37 +178,7 @@ async def merge_seo_geo_content(
 
 @router.get("/history", response_model=BaseResponse)
 async def get_import_history(
-    limit: int = 10,
+    limit: int = Query(10, ge=1, le=100),
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    获取用户的导入历史记录
-    
-    Returns:
-        最近的导入历史列表
-    """
-    try:
-        # TODO: 从数据库获取用户的导入历史
-        return BaseResponse(
-            message="获取成功",
-            data={
-                "history": [
-                    {
-                        "id": 1,
-                        "type": "seo",
-                        "title": "SEO 优化分析",
-                        "date": datetime.now().isoformat(),
-                        "keywords_count": 5
-                    },
-                    {
-                        "id": 2,
-                        "type": "geo",
-                        "title": "GEO 实体分析",
-                        "date": datetime.now().isoformat(),
-                        "entities_count": 8
-                    }
-                ]
-            }
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+    raise HTTPException(status_code=501, detail="导入历史持久化契约尚未提供")

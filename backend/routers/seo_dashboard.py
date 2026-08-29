@@ -6,9 +6,13 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime, timedelta
+from sqlalchemy.orm import Session
+from sqlalchemy import func, case
 
 from backend.middleware.auth_middleware import get_current_user
 from backend.models.schemas import BaseResponse
+from backend.models.db_models import GeneratedContent
+from backend.core.database import get_db
 
 
 router = APIRouter(prefix="/api/v1/seo/dashboard", tags=["SEO 仪表盘"])
@@ -59,43 +63,28 @@ class CompetitorOverview(BaseModel):
 
 @router.get("/overview", response_model=BaseResponse)
 async def get_seo_overview(
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     """
     获取 SEO 概览统计
     
     返回整体 SEO 状况的关键指标
     """
-    # TODO: 从数据库获取真实数据
-    # 临时返回示例数据
+    user_id = current_user.get("id")
+    query = db.query(GeneratedContent).filter(GeneratedContent.user_id == user_id)
+    contents = query.all()
+    scores = [float(c.seo_score or 0) for c in contents]
+    high = sum(s >= 80 for s in scores)
+    medium = sum(60 <= s < 80 for s in scores)
+    low = sum(s < 60 for s in scores)
+    overview = SEOOverviewStats(total_content=len(contents), avg_seo_score=round(sum(scores) / len(scores), 1) if scores else 0, high_quality_count=high, medium_quality_count=medium, low_quality_count=low)
     return BaseResponse(
         message="获取成功",
         data={
-            "overview": SEOOverviewStats(
-                total_content=156,
-                avg_seo_score=72.5,
-                high_quality_count=45,
-                medium_quality_count=78,
-                low_quality_count=33,
-                improved_this_week=12,
-                declined_this_week=3,
-            ).model_dump(),
-            "trend": [
-                {"date": "2026-08-20", "avg_score": 68.2, "content_count": 142},
-                {"date": "2026-08-21", "avg_score": 69.5, "content_count": 145},
-                {"date": "2026-08-22", "avg_score": 70.1, "content_count": 148},
-                {"date": "2026-08-23", "avg_score": 71.3, "content_count": 150},
-                {"date": "2026-08-24", "avg_score": 71.8, "content_count": 152},
-                {"date": "2026-08-25", "avg_score": 72.2, "content_count": 154},
-                {"date": "2026-08-26", "avg_score": 72.5, "content_count": 156},
-            ],
-            "top_keywords": [
-                {"keyword": "AI写作", "count": 45, "avg_score": 85.2},
-                {"keyword": "内容营销", "count": 38, "avg_score": 78.5},
-                {"keyword": "SEO优化", "count": 32, "avg_score": 82.1},
-                {"keyword": "自动化发布", "count": 28, "avg_score": 75.8},
-                {"keyword": "GEO优化", "count": 25, "avg_score": 80.3},
-            ],
+            "overview": overview.model_dump(),
+            "trend": [],
+            "top_keywords": [],
         }
     )
 

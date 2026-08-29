@@ -72,9 +72,42 @@ export const statistics = {
   getGrowthStats: () => service.get("/statistics/growth"),
 };
 
+export interface HotTopicAnalysisRequest {
+  topics: Array<{
+    id?: string;
+    title: string;
+    platform?: string;
+    url?: string;
+    description?: string;
+    content?: string;
+  }>;
+  model?: string;
+}
+export interface HotTopicAnalysisItem {
+  topic_id?: string;
+  title: string;
+  platform?: string;
+  url: string;
+  summary?: string;
+  seo_title?: string;
+  seo_keywords: string[];
+  geo_suggestions: string[];
+  status: "completed" | "failed";
+  error?: string;
+}
+export type HotTopicAnalysisResponse = {
+  analysis_status: "completed" | "partial" | "unavailable";
+  results: HotTopicAnalysisItem[];
+  model?: string;
+  provider?: string;
+  message?: string;
+};
+
 export const trending = {
   getTopics: (params: { platform?: string; limit?: number }) =>
     service.get("/trending/topics", { params }),
+  analyze: (params: HotTopicAnalysisRequest) =>
+    service.post<HotTopicAnalysisResponse>("/trending/analyze", params),
   getPlatforms: () => service.get("/trending/platforms"),
   refresh: (platform: string) =>
     service.post("/trending/refresh", null, { params: { platform } }),

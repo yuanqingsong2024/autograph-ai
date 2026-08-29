@@ -31,6 +31,16 @@ export function useHotTopics() {
   const dataSource = computed(() => store.dataSource);
   const isBackgroundRefreshing = computed(() => store.isBackgroundRefreshing);
   const lastFetchTime = computed(() => store.lastFetchTime);
+  const analysisStatus = computed(() => store.analysisStatus);
+  const analysis = computed(() => store.analysis);
+  const analyzeTopic = (topic) => store.analyzeTopic(topic);
+  const buildTopicDraftSeed = (topic, topicAnalysis = null) => ({
+    sourceTopic: topic,
+    suggestedTitle: topicAnalysis?.seo_title || topic.title,
+    summary: topicAnalysis?.summary || topic.description || topic.content || "",
+    keywords: topicAnalysis?.seo_keywords || [],
+    geoSuggestions: topicAnalysis?.geo_suggestions || [],
+  });
 
   /**
    * 获取热门话题
@@ -93,10 +103,14 @@ export function useHotTopics() {
     dataSource,
     isBackgroundRefreshing,
     lastFetchTime,
+    analysisStatus,
+    analysis,
 
     // 方法
     fetchTopics,
     refreshTopics,
+    analyzeTopic,
+    buildTopicDraftSeed,
     filterByPlatform,
     getTopTopics,
     loadFromCache,

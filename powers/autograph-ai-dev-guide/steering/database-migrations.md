@@ -2,7 +2,7 @@
 
 ## 概述
 
-Autograph.ai 支持 SQLite（开发）和 PostgreSQL（生产）两种数据库，使用 Python 脚本进行数据库迁移管理。
+Autograph.ai 支持 SQLite（开发）和 PostgreSQL（生产）两种数据库，统一使用 Alembic 进行数据库迁移管理。旧版 Python/SQL 迁移文件仅作历史参考，不应作为生产迁移入口。
 
 ## 数据库配置
 
@@ -35,6 +35,23 @@ class DatabaseManager:
         else:
             self.engine = create_engine(os.getenv("DATABASE_URL"))
 ```
+
+## 正式迁移入口
+
+从 `backend` 目录执行：
+
+```bash
+python -m alembic upgrade head
+```
+
+验证迁移状态：
+
+```bash
+python -m alembic heads
+python -m alembic current
+```
+
+`backend/run_migrations.py` 仅是兼容包装器，会委托给上述 Alembic 命令并传播失败退出码；不要直接执行 `database/migrations/*.sql` 初始化生产数据库。
 
 ## 迁移文件结构
 

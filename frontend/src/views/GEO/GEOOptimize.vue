@@ -23,6 +23,9 @@
                   clearable
                 />
               </el-form-item>
+              <el-form-item label="关键词">
+                <el-input v-model="form.keywords" placeholder="关键词，用逗号分隔" clearable />
+              </el-form-item>
               <el-form-item label="内容文本">
                 <el-input
                   v-model="form.content"
@@ -31,6 +34,9 @@
                   placeholder="粘贴或输入要优化的内容文本..."
                   resize="vertical"
                 />
+              </el-form-item>
+              <el-form-item label="优化建议">
+                <el-input v-model="form.suggestions" type="textarea" :rows="3" placeholder="可参考的优化建议" />
               </el-form-item>
               <el-form-item label="目标平台（可选）">
                 <el-select
@@ -628,7 +634,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
+import { useWorkflowStore } from "@/stores/workflow";
 import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
@@ -637,6 +644,7 @@ import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
+const workflowStore = useWorkflowStore();
 
 // 页面头部统计
 const headerStats = computed(() => [
@@ -648,9 +656,26 @@ const headerStats = computed(() => [
 const form = ref({
   title: "",
   content: "",
+  keywords: "",
+  suggestions: "",
   targetPlatform: "",
   mode: "local" as "local" | "ai",
   enableEnhancement: true,
+});
+
+// 挂载时消费一次性主题草稿，不触发优化请求
+onMounted(() => {
+  const seed = workflowStore.consumeTopicDraftSeed();
+  if (seed) {
+    form.value.title = seed.suggestedTitle || "";
+    form.value.content = seed.generatedContent || seed.summary || "";
+    form.value.keywords = (seed.keywords || []).join(", ");
+    form.value.suggestions = (seed.geoSuggestions || []).join("\n");
+    const platform = seed.sourceTopic?.platform;
+    if (typeof platform === "string") {
+      form.value.targetPlatform = platform;
+    }
+  }
 });
 
 // 状态
@@ -703,6 +728,8 @@ const handleReset = () => {
   form.value = {
     title: "",
     content: "",
+    keywords: "",
+    suggestions: "",
     targetPlatform: "",
     mode: "local",
     enableEnhancement: true,

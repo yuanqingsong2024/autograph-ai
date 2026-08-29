@@ -4,7 +4,12 @@
 提供工作流的 CRUD 和执行管理接口
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends
+
+try:
+    from backend.middleware.auth_middleware import get_current_user
+except ImportError:
+    from middleware.auth_middleware import get_current_user
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 import json
@@ -21,6 +26,15 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/workflows", tags=["工作流管理"])
+
+
+@router.get("/meta/node-types")
+async def get_node_types():
+    """获取可用的节点类型列表"""
+    return {
+        "status": "success",
+        "data": WorkflowEngine.get_available_node_types()
+    }
 
 
 # =============================================================================
@@ -51,9 +65,18 @@ class RunWorkflowRequest(BaseModel):
 # 辅助函数
 # =============================================================================
 
-def _get_user_id() -> int:
-    """获取当前用户 ID（简化版，生产环境应使用 JWT 解析）"""
-    return 1
+def _user_id(current_user: dict) -> int:
+    """Return the authenticated user's numeric ID."""
+    return int(current_user["id"])
+
+
+def _safe_error(error: Exception | str, limit: int = 500) -> str:
+    """Persist only a bounded, non-sensitive error representation."""
+    text = str(error).replace("\r", " ").replace("\n", " ").strip()
+    return text[:limit]
+
+
+_GENERIC_ERROR = "操作失败，请稍后重试"
 
 
 # =============================================================================
@@ -61,10 +84,10 @@ def _get_user_id() -> int:
 # =============================================================================
 
 @router.get("")
-async def list_workflows():
+async def list_workflows(current_user: dict = Depends(get_current_user)):
     """获取当前用户的工作流列表"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
         query = """
         SELECT id, name, description, is_active, created_at, updated_at
         FROM workflows
@@ -87,14 +110,14 @@ async def list_workflows():
         return {"status": "success", "data": workflows, "total": len(workflows)}
     except Exception as e:
         logger.error(f"获取工作流列表失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 @router.get("/{workflow_id}")
-async def get_workflow(workflow_id: int):
+async def get_workflow(workflow_id: int, current_user: dict = Depends(get_current_user)):
     """获取单个工作流详情（含 DAG 配置）"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
         query = "SELECT * FROM workflows WHERE id = %s AND user_id = %s"
         rows = db_manager.execute_query(query, (workflow_id, user_id))
 
@@ -125,14 +148,14 @@ async def get_workflow(workflow_id: int):
         raise
     except Exception as e:
         logger.error(f"获取工作流详情失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 @router.post("")
-async def create_workflow(request: CreateWorkflowRequest):
+async def create_workflow(request: CreateWorkflowRequest, current_user: dict = Depends(get_current_user)):
     """创建新工作流"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
 
         # 验证 DAG 配置合法性
         config_json = json.dumps(request.dag_config, ensure_ascii=False)
@@ -168,14 +191,14 @@ async def create_workflow(request: CreateWorkflowRequest):
         raise
     except Exception as e:
         logger.error(f"创建工作流失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 @router.put("/{workflow_id}")
-async def update_workflow(workflow_id: int, request: UpdateWorkflowRequest):
+async def update_workflow(workflow_id: int, request: UpdateWorkflowRequest, current_user: dict = Depends(get_current_user)):
     """更新工作流"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
 
         # 构建动态 UPDATE 语句
         updates = []
@@ -219,14 +242,14 @@ async def update_workflow(workflow_id: int, request: UpdateWorkflowRequest):
         raise
     except Exception as e:
         logger.error(f"更新工作流失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 @router.delete("/{workflow_id}")
-async def delete_workflow(workflow_id: int):
+async def delete_workflow(workflow_id: int, current_user: dict = Depends(get_current_user)):
     """删除工作流（级联删除执行记录）"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
 
         # 先删执行记录
         db_manager.execute_update(
@@ -246,7 +269,7 @@ async def delete_workflow(workflow_id: int):
         raise
     except Exception as e:
         logger.error(f"删除工作流失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 # =============================================================================
@@ -300,7 +323,7 @@ async def _run_workflow_task(workflow_id: int, run_id: int, dag_config_json: str
         error_msg = None
         if has_failed:
             failed_nodes = [r for r in results.values() if r.status == "failed"]
-            error_msg = "; ".join([f"节点 {r.node_id}: {r.error}" for r in failed_nodes])
+            error_msg = _safe_error("; ".join([f"节点 {r.node_id}: {r.error}" for r in failed_nodes]))
 
         db_manager.execute_update(
             """UPDATE workflow_runs
@@ -313,15 +336,15 @@ async def _run_workflow_task(workflow_id: int, run_id: int, dag_config_json: str
         logger.error(f"工作流执行异常: {e}")
         db_manager.execute_update(
             "UPDATE workflow_runs SET status = 'failed', error = %s, completed_at = %s WHERE id = %s",
-            (str(e), datetime.now(), run_id)
+            (_safe_error(e), datetime.now(), run_id)
         )
 
 
 @router.post("/{workflow_id}/run")
-async def run_workflow(workflow_id: int, background_tasks: BackgroundTasks):
+async def run_workflow(workflow_id: int, background_tasks: BackgroundTasks, current_user: dict = Depends(get_current_user)):
     """手动触发工作流执行"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
 
         # 获取工作流配置
         rows = db_manager.execute_query(
@@ -355,14 +378,14 @@ async def run_workflow(workflow_id: int, background_tasks: BackgroundTasks):
         raise
     except Exception as e:
         logger.error(f"启动工作流失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 @router.get("/{workflow_id}/runs")
-async def get_workflow_runs(workflow_id: int, limit: int = 20):
+async def get_workflow_runs(workflow_id: int, limit: int = 20, current_user: dict = Depends(get_current_user)):
     """获取工作流执行历史"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
         query = """
         SELECT id, status, current_node, error, started_at, completed_at, created_at
         FROM workflow_runs
@@ -387,14 +410,14 @@ async def get_workflow_runs(workflow_id: int, limit: int = 20):
         return {"status": "success", "data": runs}
     except Exception as e:
         logger.error(f"获取执行历史失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)
 
 
 @router.get("/runs/{run_id}")
-async def get_run_detail(run_id: int):
+async def get_run_detail(run_id: int, current_user: dict = Depends(get_current_user)):
     """获取单次执行详情"""
     try:
-        user_id = _get_user_id()
+        user_id = _user_id(current_user)
         query = "SELECT * FROM workflow_runs WHERE id = %s AND user_id = %s"
         rows = db_manager.execute_query(query, (run_id, user_id))
 
@@ -426,13 +449,4 @@ async def get_run_detail(run_id: int):
         raise
     except Exception as e:
         logger.error(f"获取执行详情失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/meta/node-types")
-async def get_node_types():
-    """获取可用的节点类型列表"""
-    return {
-        "status": "success",
-        "data": WorkflowEngine.get_available_node_types()
-    }
+        raise HTTPException(status_code=500, detail=_GENERIC_ERROR)

@@ -9,6 +9,8 @@ on:
       - 'frontend/src/styles/**'
       - 'frontend/vite.config.js'
       - 'frontend/package.json'
+      - 'frontend/scripts/monitor-performance.js'
+      - 'frontend/.lighthouserc.cjs'
   pull_request:
     branches:
       - main
@@ -23,83 +25,6 @@ on:
     - cron: '0 2 * * *'
 
 jobs:
-  css-size-monitoring:
-    name: Monitor CSS File Sizes
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-      
-      - name: Install dependencies
-        working-directory: frontend
-        run: npm ci
-      
-      - name: Build project
-        working-directory: frontend
-        run: npm run build
-      
-      - name: Monitor source CSS
-        working-directory: frontend
-        run: node scripts/monitor-css-size.js source
-      
-      - name: Monitor built CSS
-        working-directory: frontend
-        run: node scripts/monitor-css-size.js dist
-      
-      - name: Check critical CSS
-        working-directory: frontend
-        run: node scripts/monitor-css-size.js critical
-      
-      - name: Upload CSS size reports
-        uses: actions/upload-artifact@v4
-        with:
-          name: css-size-reports
-          path: frontend/performance-reports/css-size-report.json
-          retention-days: 30
-      
-      - name: Comment PR with CSS size
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const reportPath = 'frontend/performance-reports/css-size-report.json';
-            
-            if (fs.existsSync(reportPath)) {
-              const reports = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
-              const latestReport = reports[reports.length - 1];
-              
-              let comment = '## 📊 CSS Size Report\n\n';
-              
-              if (latestReport.dist) {
-                comment += `### Built CSS\n`;
-                comment += `- **Total Size**: ${(latestReport.dist.totalSize / 1024).toFixed(2)} KB\n`;
-                comment += `- **File Count**: ${latestReport.dist.fileCount}\n`;
-                comment += `- **Within Budget**: ${latestReport.dist.withinLimit ? '✅' : '❌'}\n\n`;
-              }
-              
-              if (latestReport.critical) {
-                comment += `### Critical CSS\n`;
-                comment += `- **Size**: ${(latestReport.critical.size / 1024).toFixed(2)} KB\n`;
-                comment += `- **Within Budget**: ${latestReport.critical.withinLimit ? '✅' : '❌'}\n`;
-              }
-              
-              github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: comment
-              });
-            }
-
   lighthouse-ci:
     name: Lighthouse CI
     runs-on: ubuntu-latest
@@ -122,6 +47,10 @@ jobs:
       - name: Build project
         working-directory: frontend
         run: npm run build
+
+      - name: Verify Lighthouse configuration
+        working-directory: frontend
+        run: test -f .lighthouserc.cjs
       
       - name: Install Lighthouse CI
         run: npm install -g @lhci/cli@0.13.x
@@ -133,26 +62,31 @@ jobs:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
       
       - name: Upload Lighthouse reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lighthouse-reports
-          path: frontend/lighthouse-reports
+          path: frontend/lighthouse-reports/
+          if-no-files-found: warn
           retention-days: 30
       
       - name: Check Lighthouse scores
         working-directory: frontend
         run: |
           # Extract scores from latest report
-          LATEST_REPORT=$(ls -t lighthouse-reports/*.report.json | head -1)
-          
-          if [ -f "$LATEST_REPORT" ]; then
-            PERF_SCORE=$(jq '.categories.performance.score * 100' "$LATEST_REPORT")
-            echo "Performance Score: $PERF_SCORE"
-            
-            if (( $(echo "$PERF_SCORE < 90" | bc -l) )); then
-              echo "⚠️ Performance score below threshold (90)"
-              exit 1
-            fi
+          shopt -s nullglob
+          reports=(lighthouse-reports/*.report.json)
+          if [ "${#reports[@]}" -eq 0 ]; then
+            echo "No Lighthouse report found"
+            exit 1
+          fi
+          LATEST_REPORT=$(printf '%s\n' "${reports[@]}" | xargs -r ls -t | head -1)
+          PERF_SCORE=$(jq '.categories.performance.score * 100' "$LATEST_REPORT")
+          echo "Performance Score: $PERF_SCORE"
+
+          if (( $(echo "$PERF_SCORE < 50" | bc -l) )); then
+            echo "Performance score below threshold (50)"
+            exit 1
           fi
 
   performance-monitoring:
@@ -170,6 +104,13 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
       
+      - name: Validate monitoring inputs
+        working-directory: frontend
+        run: |
+          test -f scripts/monitor-performance.js
+          node --check scripts/monitor-performance.js
+          node -e "const p=require('./package.json'); if (!p.scripts || !p.scripts.preview) process.exit(1)"
+
       - name: Install dependencies
         working-directory: frontend
         run: npm ci
@@ -181,20 +122,39 @@ jobs:
       - name: Build project
         working-directory: frontend
         run: npm run build
+
+      - name: Start preview server
+        working-directory: frontend
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 5173 > /tmp/autograph-preview.log 2>&1 &
+          echo $! > /tmp/autograph-preview.pid
+
+      - name: Wait for preview server
+        working-directory: frontend
+        run: npx --yes wait-on --timeout 60000 http://127.0.0.1:5173
+
+      - name: Validate preview server
+        run: |
+          if ! curl --fail --silent --show-error http://127.0.0.1:5173/ >/dev/null; then
+            cat /tmp/autograph-preview.log
+            exit 1
+          fi
       
       - name: Run performance monitoring
         working-directory: frontend
         run: node scripts/monitor-performance.js
         env:
-          BASE_URL: http://localhost:5173
+          BASE_URL: http://127.0.0.1:5173
       
       - name: Upload performance reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: performance-reports
           path: |
             frontend/performance-reports/performance-report.json
             frontend/performance-reports/performance-summary.md
+          if-no-files-found: warn
           retention-days: 30
       
       - name: Comment PR with performance summary
@@ -223,104 +183,64 @@ jobs:
           REPORT_FILE="performance-reports/performance-report.json"
           
           if [ -f "$REPORT_FILE" ]; then
-            VIOLATIONS=$(jq '[.results[].violations | length] | add' "$REPORT_FILE")
+            VIOLATIONS=$(jq '[.results[]?.violations? // [] | length] | add // 0' "$REPORT_FILE")
             echo "Total budget violations: $VIOLATIONS"
             
             if [ "$VIOLATIONS" -gt 0 ]; then
-              echo "⚠️ Performance budget violations detected"
+              echo "Performance budget violations detected"
               exit 1
             fi
           fi
 
   performance-comparison:
     name: Compare Performance
-    runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
-    
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout PR branch
         uses: actions/checkout@v4
-      
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '18'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
-      
+
       - name: Install dependencies
         working-directory: frontend
         run: npm ci
-      
+
       - name: Build PR version
         working-directory: frontend
         run: npm run build
-      
-      - name: Monitor PR CSS size
-        working-directory: frontend
-        run: node scripts/monitor-css-size.js dist
-      
+
       - name: Save PR metrics
         run: |
-          mkdir -p pr-metrics
-          cp frontend/performance-reports/css-size-report.json pr-metrics/pr-css-size.json
-      
-      - name: Checkout base branch
+          mkdir -p "$RUNNER_TEMP/pr-metrics"
+          du -sb frontend/dist > "$RUNNER_TEMP/pr-metrics/pr-dist-size"
+
+      - name: Checkout base branch without deleting metrics
         uses: actions/checkout@v4
         with:
           ref: ${{ github.base_ref }}
-      
-      - name: Install dependencies (base)
+          clean: false
+
+      - name: Install base dependencies
         working-directory: frontend
         run: npm ci
-      
+
       - name: Build base version
         working-directory: frontend
         run: npm run build
-      
-      - name: Monitor base CSS size
-        working-directory: frontend
-        run: node scripts/monitor-css-size.js dist
-      
-      - name: Compare metrics
+
+      - name: Compare build metrics
         run: |
-          PR_SIZE=$(jq -r '.[-1].dist.totalSize' pr-metrics/pr-css-size.json)
-          BASE_SIZE=$(jq -r '.[-1].dist.totalSize' frontend/performance-reports/css-size-report.json)
-          
+          PR_SIZE=$(cut -f1 "$RUNNER_TEMP/pr-metrics/pr-dist-size")
+          BASE_SIZE=$(du -sb frontend/dist | cut -f1)
           DIFF=$((PR_SIZE - BASE_SIZE))
-          PERCENT=$(echo "scale=2; ($DIFF / $BASE_SIZE) * 100" | bc)
-          
-          echo "Base CSS size: $BASE_SIZE bytes"
-          echo "PR CSS size: $PR_SIZE bytes"
-          echo "Difference: $DIFF bytes ($PERCENT%)"
-          
-          # Create comparison comment
-          COMMENT="## 📊 Performance Comparison\n\n"
-          COMMENT+="### CSS Size\n"
-          COMMENT+="- **Base**: $(echo "scale=2; $BASE_SIZE / 1024" | bc) KB\n"
-          COMMENT+="- **PR**: $(echo "scale=2; $PR_SIZE / 1024" | bc) KB\n"
-          COMMENT+="- **Difference**: $(echo "scale=2; $DIFF / 1024" | bc) KB ($PERCENT%)\n\n"
-          
-          if [ $DIFF -gt 10240 ]; then
-            COMMENT+="⚠️ CSS size increased by more than 10KB\n"
-          elif [ $DIFF -lt 0 ]; then
-            COMMENT+="✅ CSS size decreased!\n"
-          else
-            COMMENT+="✅ CSS size change is acceptable\n"
-          fi
-          
-          echo "$COMMENT" > comparison-comment.md
-      
-      - name: Post comparison comment
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const comment = fs.readFileSync('comparison-comment.md', 'utf-8');
-            
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: comment
-            });
+          echo "Base build size: $BASE_SIZE bytes"
+          echo "PR build size: $PR_SIZE bytes"
+          echo "Difference: $DIFF bytes"

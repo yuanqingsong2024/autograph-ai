@@ -679,6 +679,24 @@ class TestAIGenerationRoutesIntegration:
         assert "url" in body["data"]["images"][0]
 
     @pytest.mark.asyncio
+    async def test_task_status_rejects_other_user(self, client):
+        """任务状态查询不得泄露其他用户的任务结果。"""
+        http_client, app = client
+        ai_generation._ai_tasks_store["owned-task"] = {
+            "status": "completed", "user_id": 72, "result": {"images": []}
+        }
+
+        async def owner():
+            return {"id": 99}
+
+        app.dependency_overrides[ai_generation.get_current_user] = owner
+        response = await http_client.get("/api/ai-generation/task/owned-task")
+        app.dependency_overrides.clear()
+        ai_generation._ai_tasks_store.pop("owned-task", None)
+
+        assert response.status_code == 404
+
+    @pytest.mark.asyncio
     async def test_generate_image_no_models(self, client, monkeypatch):
         """测试图片生成无可用模型返回 503"""
         http_client, app = client

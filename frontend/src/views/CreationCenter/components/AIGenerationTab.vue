@@ -40,6 +40,17 @@
             </span>
           </el-option>
         </el-select>
+        <el-input v-model="form.title" placeholder="标题" class="title-input" :disabled="isGenerating" />
+        <el-input v-model="form.summary" placeholder="摘要" class="summary-input" :disabled="isGenerating" />
+        <el-input v-model="form.keywords" placeholder="关键词（逗号分隔）" class="keywords-input" :disabled="isGenerating" />
+        <el-select
+          v-model="form.platform"
+          placeholder="平台"
+          class="platform-select"
+          :disabled="isGenerating"
+        >
+          <el-option v-for="platform in platformOptions" :key="platform" :label="getPlatformLabel(platform)" :value="platform" />
+        </el-select>
         <el-select
           v-model="form.contentType"
           placeholder="内容类型"
@@ -82,6 +93,10 @@
           <el-icon v-if="!isGenerating"><MagicStick /></el-icon>
           {{ isGenerating ? "生成中..." : "开始生成" }}
         </el-button>
+      </div>
+      <div v-if="sourceTopic" class="source-topic">
+        <span>来源热点：{{ sourceTopic.title || sourceTopic.name || "未命名热点" }}</span>
+        <a v-if="safeSourceUrl" :href="safeSourceUrl" target="_blank" rel="noopener noreferrer">查看来源</a>
       </div>
       <!-- 自动填充提示 -->
       <transition name="fade">
@@ -277,6 +292,16 @@ const maxHistoryDisplay = 5;
 const form = ref({
   dataSource: [],
   contentType: "article",
+  title: "",
+  summary: "",
+  keywords: "",
+  platform: "wechat",
+});
+const platformOptions = ["wechat", "weibo", "zhihu", "douyin", "xiaohongshu", "bilibili"];
+const sourceTopic = ref(null);
+const safeSourceUrl = computed(() => {
+  const url = sourceTopic.value?.url || sourceTopic.value?.link;
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "";
 });
 
 // 数据源列表
@@ -411,12 +436,7 @@ const loadDataSources = async () => {
     }));
   } catch (error) {
     log.error("加载数据源失败:", error);
-    // 使用模拟数据
-    dataSources.value = [
-      { id: 1, title: "微博热搜数据", platform: "weibo" },
-      { id: 2, title: "知乎问答数据", platform: "zhihu" },
-      { id: 3, title: "抖音热门数据", platform: "douyin" },
-    ];
+    dataSources.value = [];
   } finally {
     dataSourceLoading.value = false;
   }
@@ -484,13 +504,17 @@ const handleGenerate = async () => {
       }
     }, 400);
 
-    // 调用实际API
-    const response = await api.aiGeneration.generateContent({
-      source_data_ids: form.value.dataSource,
+    // 调用实际API；只有真实来源 ID 才传 source_data_ids
+    const payload = {
       content_type: form.value.contentType,
       style: "professional",
-      platform: "wechat",
-    });
+      platform: form.value.platform,
+      title: form.value.title,
+      summary: form.value.summary,
+      keywords: form.value.keywords,
+    };
+    if (form.value.dataSource.length > 0) payload.source_data_ids = form.value.dataSource;
+    const response = await api.aiGeneration.generateContent(payload);
 
     clearInterval(progressInterval);
     generateProgress.value = 100;
@@ -508,8 +532,7 @@ const handleGenerate = async () => {
           response.data.quality_score || response.data.qualityScore || 0,
       };
     } else {
-      // 使用模拟数据
-      currentResult.value = generateMockContent();
+      throw new Error("生成接口未返回内容");
     }
 
     // 更新 store
@@ -536,15 +559,14 @@ const handleGenerate = async () => {
     ElMessage.success("内容生成成功！");
   } catch (error) {
     log.error("生成失败:", error);
-    // 使用模拟数据作为后备
-    currentResult.value = generateMockContent();
+    // 失败时保留表单，不伪造结果或成功事件
+    currentResult.value = null;
     workflowStore.updateGenerationState({
       isGenerating: false,
-      currentResult: currentResult.value,
+      form: { ...form.value },
+      currentResult: null,
     });
-    addToHistory(currentResult.value);
-    emit("generation-complete", currentResult.value);
-    ElMessage.warning("使用模拟内容作为示例");
+    ElMessage.error("内容生成失败，请稍后重试");
   } finally {
     isGenerating.value = false;
     generateProgress.value = 0;
@@ -869,6 +891,19 @@ onMounted(() => {
 
   // 加载历史记录 - 需求 4.2: 显示最近5条生成结果
   loadHistory();
+
+  // 消费一次性热点草稿 seed 并预填表单
+  const seed = workflowStore.consumeTopicDraftSeed();
+  if (seed) {
+    sourceTopic.value = seed.sourceTopic || null;
+    form.value.title = seed.suggestedTitle || "";
+    form.value.summary = seed.summary || "";
+    form.value.keywords = (seed.keywords || []).join(", ");
+    const suggestedPlatform = seed.geoSuggestions?.find((value) => platformOptions.includes(value));
+    if (suggestedPlatform) form.value.platform = suggestedPlatform;
+    const sourceId = seed.sourceTopic?.id ?? seed.sourceTopic?.source_data_id;
+    if (sourceId !== undefined && sourceId !== null) form.value.dataSource = [sourceId];
+  }
 
   // 从 store 恢复状态
   const savedState = workflowStore.generationState;

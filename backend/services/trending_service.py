@@ -82,6 +82,8 @@ class TrendingService:
         self.repository = repository
         self.cache_ttl = cache_ttl
         self._scheduler = None  # 后台调度器引用
+        self._refresh_locks = {platform: asyncio.Lock() for platform in self.SUPPORTED_PLATFORMS}
+        self._last_fetch_result: Optional[FetchResult] = None
         
         logger.info("TrendingService 初始化完成，使用数据库作为主存储")
     
@@ -195,7 +197,7 @@ class TrendingService:
             f"共 {len(all_topics)} 条话题, 耗时 {duration:.2f}秒"
         )
         
-        return FetchResult(
+        fetch_result = FetchResult(
             topics=all_topics,
             success_platforms=success_platforms,
             failed_platforms=failed_platforms,
@@ -204,6 +206,8 @@ class TrendingService:
             fetch_time=start_time,
             duration=duration
         )
+        self._last_fetch_result = fetch_result
+        return fetch_result
     
     async def get_trending_topics(
         self,
@@ -262,9 +266,11 @@ class TrendingService:
                 
                 if topics:
                     return {
-                        'topics': topics[:limit],
-                        'lastUpdated': last_updated,
-                        'source': 'database',
+                        'status': 'success' if not is_stale else 'degraded',
+                        'topics': topics[:limit], 'lastUpdated': last_updated,
+                        'last_success_at': last_updated, 'source': 'cache' if is_stale else 'database',
+                        'is_stale': is_stale, 'failed_platforms': [],
+                        'warning': '数据已过期' if is_stale else None,
                         'isStale': is_stale
                     }
                 
@@ -283,12 +289,12 @@ class TrendingService:
         # 无数据可用
         logger.warning("无可用数据源")
         return {
-            'topics': [],
-            'lastUpdated': datetime.now().isoformat(),
-            'source': 'none',
-            'isStale': True,
-            'error': '暂无数据，请等待后台刷新'
-        }
+                'status': 'degraded', 'topics': [],
+                'lastUpdated': datetime.now().isoformat(), 'last_success_at': None,
+                'source': 'none', 'is_stale': True, 'failed_platforms': [],
+                'warning': '暂无数据，请等待后台刷新', 'isStale': True,
+                'error': '暂无数据，请等待后台刷新'
+            }
     
     async def _fetch_and_return(
         self, 
@@ -324,10 +330,10 @@ class TrendingService:
                 # 无缓存时返回错误
                 logger.warning("所有平台获取失败且无缓存数据")
                 return {
-                    'topics': [],
-                    'lastUpdated': datetime.now().isoformat(),
-                    'source': 'none',
-                    'isStale': True,
+                    'status': 'degraded', 'topics': [],
+                    'lastUpdated': datetime.now().isoformat(), 'last_success_at': None,
+                    'source': 'none', 'is_stale': True, 'failed_platforms': fetch_result.failed_platforms,
+                    'warning': 'RSSHub 服务不可用，暂无数据', 'isStale': True,
                     'error': 'RSSHub 服务不可用，暂无数据'
                 }
             
@@ -342,10 +348,11 @@ class TrendingService:
             })
             
             return {
-                'topics': topics,
-                'lastUpdated': last_updated,
-                'source': 'rsshub',
-                'isStale': False
+                'status': 'success' if not fetch_result.is_partial_success else 'degraded',
+                'topics': topics, 'lastUpdated': last_updated, 'last_success_at': last_updated,
+                'source': 'rsshub', 'is_stale': False,
+                'failed_platforms': fetch_result.failed_platforms,
+                'warning': ('部分平台不可用' if fetch_result.is_partial_success else None), 'isStale': False
             }
         
         # 获取单个平台 - 使用原有逻辑
@@ -602,7 +609,17 @@ class TrendingService:
             }
         
         # 使用并发获取所有平台数据
-        fetch_result = await self.fetch_all_platforms_concurrent(limit=30)
+        locks = [self._refresh_locks.setdefault(p, asyncio.Lock()) for p in self.SUPPORTED_PLATFORMS]
+        if any(lock.locked() for lock in locks):
+            return {'success_platforms': [], 'failed_platforms': [], 'topics_count': 0, 'duration': 0.0, 'skipped': True}
+        async with asyncio.Lock():
+            for lock in locks:
+                await lock.acquire()
+            try:
+                fetch_result = await self.fetch_all_platforms_concurrent(limit=30)
+            finally:
+                for lock in locks:
+                    lock.release()
         
         # 计算耗时
         duration = (datetime.now() - start_time).total_seconds()

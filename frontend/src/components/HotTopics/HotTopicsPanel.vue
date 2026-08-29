@@ -1,6 +1,26 @@
 <template>
   <div class="hot-topics-panel">
+    <div v-if="warning || status === 'degraded' || status === 'mock'" class="source-warning">
+      {{ warning || (status === 'mock' ? '当前显示示例话题' : '当前显示缓存数据，实时数据暂不可用') }}
+    </div>
     <!-- 头部操作栏 -->
+    <div class="analysis-toolbar">
+      <button class="analyze-btn" :disabled="analysisStatus === 'loading' || !hasTopics" @click="handleAnalyze">
+        {{ analysisStatus === 'loading' ? 'AI 分析中...' : 'AI 分析热点' }}
+      </button>
+      <span v-if="analysisStatus === 'completed'" class="analysis-status">分析完成</span>
+      <span v-else-if="analysisStatus === 'partial'" class="analysis-status">分析部分完成</span>
+      <span v-else-if="analysisStatus === 'unavailable'" class="analysis-status">分析暂不可用</span>
+    </div>
+    <div v-if="analysis" class="analysis-result">
+      <strong>SEO/GEO 建议</strong>
+      <p v-if="analysis.summary">{{ analysis.summary }}</p>
+      <p v-if="analysis.seo_title">SEO 标题：{{ analysis.seo_title }}</p>
+      <ul><li v-for="item in [...analysis.seo_keywords, ...analysis.geo_suggestions]" :key="item">{{ item }}</li></ul>
+      <div v-if="analysis.source_items.length" class="analysis-sources">来源：<a v-for="source in analysis.source_items" :key="source.url" :href="source.url" target="_blank">{{ source.title }}</a></div>
+      <button class="create-btn" @click="handleCreateFromTopic">使用此热点创作</button>
+    </div>
+    <button v-else-if="hasTopics" class="create-btn" @click="handleCreateFromTopic">使用此热点创作</button>
     <div class="header-bar">
       <div class="platform-filter">
         <el-select
@@ -199,6 +219,7 @@
  */
 
 import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import {
   Refresh,
   TrendCharts,
@@ -216,6 +237,7 @@ const emit = defineEmits(["topic-click", "close-panel"]);
 
 // 使用工作流 store
 const workflowStore = useWorkflowStore();
+const router = useRouter();
 
 // 使用热门话题 composable
 const {
@@ -224,8 +246,14 @@ const {
   error,
   hasTopics,
   isBackgroundRefreshing,
+  status,
+  warning,
   fetchTopics,
   refreshTopics,
+  analyzeTopic,
+  buildTopicDraftSeed,
+  analysisStatus,
+  analysis,
 } = useHotTopics();
 
 // 选中的平台过滤
@@ -337,6 +365,20 @@ const handleRefresh = async () => {
   await refreshTopics();
 };
 
+const handleAnalyze = async () => {
+  const target = filteredTopics.value[0] || topics.value[0];
+  if (target) await analyzeTopic(target);
+};
+
+const handleCreateFromTopic = async () => {
+  const target = filteredTopics.value[0] || topics.value[0];
+  if (!target) return;
+  const currentAnalysis = analysis.value;
+  workflowStore.setTopicDraftSeed(buildTopicDraftSeed(target, currentAnalysis));
+  await router.push({ path: "/creation-center", query: { tab: "generation" } });
+  emit("close-panel");
+};
+
 /**
  * 检查话题是否有详细内容
  * @param {Object} topic - 话题对象
@@ -376,6 +418,34 @@ onMounted(() => {
  * 
  * 为浮动工具栏弹出面板优化的热门话题样式
  */
+
+.analysis-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.analyze-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--el-color-primary, #409eff);
+  border-radius: 6px;
+  color: var(--el-color-primary, #409eff);
+  background: transparent;
+  cursor: pointer;
+}
+.analyze-btn:disabled { opacity: .6; cursor: not-allowed; }
+.analysis-status { font-size: 12px; color: var(--color-text-secondary, #909399); }
+.analysis-result { padding: 10px; border-radius: 8px; background: rgba(64,158,255,.06); font-size: 12px; }
+.analysis-result ul { margin: 6px 0; padding-left: 18px; }
+.analysis-sources { display: flex; gap: 8px; flex-wrap: wrap; }
+.analysis-sources a { color: var(--el-color-primary, #409eff); }
+
+.source-warning {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fff7e6;
+  color: #b26a00;
+  font-size: 12px;
+}
 
 .hot-topics-panel {
   display: flex;

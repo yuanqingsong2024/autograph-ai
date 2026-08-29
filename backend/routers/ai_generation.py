@@ -223,6 +223,7 @@ async def process_generate_image_task(task_id: str, prompt: str, size: str, qual
 
         _ai_tasks_store[task_id] = {
             "status": "completed",
+            "user_id": user_id,
             "result": {
                 "images": result.get("data", []),
                 "provider": result.get("provider", "unknown"),
@@ -233,6 +234,7 @@ async def process_generate_image_task(task_id: str, prompt: str, size: str, qual
         logger.error(f"后台生图任务失败: {e}")
         _ai_tasks_store[task_id] = {
             "status": "failed",
+            "user_id": user_id,
             "error": str(e)
         }
 
@@ -266,7 +268,10 @@ async def generate_image_async_endpoint(
             )
             
         task_id = str(uuid.uuid4())
-        _ai_tasks_store[task_id] = {"status": "processing"}
+        _ai_tasks_store[task_id] = {
+            "status": "processing",
+            "user_id": current_user["id"],
+        }
         
         background_tasks.add_task(
             process_generate_image_task,
@@ -289,10 +294,10 @@ async def generate_image_async_endpoint(
 
 
 @router.get("/task/{task_id}")
-async def get_task_status(task_id: str):
-    """查询后台任务状态"""
+async def get_task_status(task_id: str, current_user: dict = Depends(get_current_user)):
+    """查询当前用户提交的后台任务状态"""
     task = _ai_tasks_store.get(task_id)
-    if not task:
+    if not task or task.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="任务不存在或已过期")
         
     return BaseResponse(

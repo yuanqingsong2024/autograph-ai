@@ -1,23 +1,43 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""
-WebSocket 连接管理器（占位实现）
-
-# TODO(phase-6): 实现真正的 WebSocket 连接管理 + Redis PubSub 广播。
-# 当前为 M1 阻断修复引入的最小占位，提供 main.py lifespan 所需的 `manager` 对象。
-# main.py 在 try/except 中调用 manager.start_redis_listener()，此处安全降级为 no-op。
-"""
+"""WebSocket handshake and optional Redis listener manager."""
 import logging
+from typing import Set
+
+from fastapi import WebSocket
+
+from backend.core.redis_config import RedisManager
+from backend.core.settings import settings
 
 logger = logging.getLogger(__name__)
 
 
-class _PlaceholderWSManager:
-    """占位 WebSocket 管理器：所有方法为 no-op，保证启动不报错。"""
+class WSManager:
+    def __init__(self):
+        self.connections: Set[WebSocket] = set()
+        self.redis_available = False
 
-    async def start_redis_listener(self) -> None:
-        logger.warning("ws_manager 为占位实现，Redis PubSub 监听未启用")
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.connections.add(websocket)
+        await websocket.send_json({"type": "ready"})
+
+    def disconnect(self, websocket: WebSocket):
+        self.connections.discard(websocket)
+
+    async def start_redis_listener(self) -> bool:
+        if not settings.redis_enabled:
+            self.redis_available = False
+            logger.info("Redis listener disabled by configuration")
+            return False
+        try:
+            redis = await RedisManager.get_instance()
+            await redis.ping()
+            self.redis_available = True
+            logger.info("Redis listener connected")
+            return True
+        except Exception as exc:
+            self.redis_available = False
+            logger.warning("Redis listener unavailable; continuing without Redis: %s", exc)
+            return False
 
 
-# main.py 期望的全局单例
-manager = _PlaceholderWSManager()
+manager = WSManager()

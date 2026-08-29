@@ -64,6 +64,7 @@ class PublishScheduler:
         self._jobs: dict[str, ScheduleJob] = {}
         self._running = False
         self._task_queue: asyncio.Queue = asyncio.Queue()
+        self._executing: set[str] = set()
     
     async def schedule_single(
         self,
@@ -99,11 +100,9 @@ class PublishScheduler:
         
         self._tasks[task_id] = task
         
-        # 如果有计划时间，加入队列
-        if scheduled_time:
-            delay = (scheduled_time - datetime.now()).total_seconds()
-            if delay > 0:
-                await self._task_queue.put((task_id, delay))
+        # 所有任务都入队；无计划时间或已到期任务立即执行
+        delay = max(0, (scheduled_time - datetime.now()).total_seconds()) if scheduled_time else 0
+        await self._task_queue.put((task_id, delay))
         
         return task_id
     
@@ -137,6 +136,11 @@ class PublishScheduler:
             )
             self._tasks[task_id] = task
             job_tasks.append(task)
+            delay = (
+                max(0, (task.scheduled_time - datetime.now()).total_seconds())
+                if task.scheduled_time else 0
+            )
+            await self._task_queue.put((task_id, delay))
         
         job = ScheduleJob(
             id=job_id,
@@ -165,7 +169,12 @@ class PublishScheduler:
         task = self._tasks.get(task_id)
         if not task:
             return {"success": False, "error": "Task not found"}
+        if task.status == PublishStatus.CANCELLED:
+            return {"success": False, "error": "Task cancelled"}
         
+        if task_id in self._executing:
+            return {"success": False, "error": "Task already running"}
+        self._executing.add(task_id)
         task.status = PublishStatus.PENDING
         
         try:
@@ -183,20 +192,51 @@ class PublishScheduler:
                     title=task.title
                 )
             
+            if task.status == PublishStatus.CANCELLED:
+                return {"success": False, "error": "Task cancelled"}
             task.status = PublishStatus.SUCCESS
             task.result = result
             return {"success": True, "result": result}
-            
+
         except Exception as e:
             task.status = PublishStatus.FAILED
             task.error = str(e)
             task.retry_count += 1
-            
+
             # 如果重试次数未超限，重新加入队列
             if task.retry_count < 3:
                 await self._task_queue.put((task_id, 60))  # 60秒后重试
             
             return {"success": False, "error": str(e)}
+        finally:
+            self._executing.discard(task_id)
+
+    async def process_queue(self, publish_handler: Callable, once: bool = False):
+        """消费到期队列项；队列项以秒为单位延迟。"""
+        while True:
+            task_id, delay = await self._task_queue.get()
+            try:
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                await self.execute_task(task_id, publish_handler)
+            finally:
+                self._task_queue.task_done()
+            if once:
+                return
+
+    def cleanup(self, max_age: timedelta = timedelta(days=1)) -> int:
+        """删除超过保留期的终态任务及其空任务组。"""
+        cutoff = datetime.now() - max_age
+        removed = 0
+        for task_id, task in list(self._tasks.items()):
+            if task.created_at < cutoff and task.status in (PublishStatus.SUCCESS, PublishStatus.FAILED, PublishStatus.CANCELLED):
+                del self._tasks[task_id]
+                removed += 1
+        for job_id, job in list(self._jobs.items()):
+            job.tasks = [task for task in job.tasks if task.id in self._tasks]
+            if not job.tasks and job.created_at < cutoff:
+                del self._jobs[job_id]
+        return removed
     
     def get_task_status(self, task_id: str) -> Optional[dict]:
         """获取任务状态"""

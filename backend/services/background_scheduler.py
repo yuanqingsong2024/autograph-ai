@@ -66,6 +66,7 @@ class BackgroundScheduler:
         
         self._status = SchedulerStatus()
         self._task: Optional[asyncio.Task] = None
+        self._refresh_tasks: set[asyncio.Task] = set()
         self._stop_event = asyncio.Event()
         
         logger.info(f"[{self._name}] 初始化完成，刷新间隔: {interval}秒")
@@ -126,7 +127,11 @@ class BackgroundScheduler:
             except asyncio.CancelledError:
                 pass
             self._task = None
-        
+        for refresh_task in tuple(self._refresh_tasks):
+            refresh_task.cancel()
+        if self._refresh_tasks:
+            await asyncio.gather(*self._refresh_tasks, return_exceptions=True)
+        self._refresh_tasks.clear()
         self._status.next_refresh_time = None
         logger.info(f"[{self._name}] 调度器已停止")
     
@@ -141,8 +146,10 @@ class BackgroundScheduler:
             return
         
         logger.info(f"[{self._name}] 手动触发刷新")
-        # 创建后台任务执行刷新，不等待完成
-        asyncio.create_task(self._execute_refresh())
+        # 跟踪后台任务，确保停止时可以取消并清理
+        task = asyncio.create_task(self._execute_refresh())
+        self._refresh_tasks.add(task)
+        task.add_done_callback(self._refresh_tasks.discard)
     
     def get_status(self) -> Dict[str, Any]:
         """

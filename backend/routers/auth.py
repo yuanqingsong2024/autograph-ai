@@ -353,7 +353,7 @@ async def get_user_profile(
         raise HTTPException(status_code=403, detail="无权查看该用户资料")
     try:
         user_query = """
-            SELECT id, username, email, full_name, avatar_url, bio, 
+            SELECT id, username, email, full_name, avatar_url,
                    is_admin, created_at, last_login
             FROM users 
             WHERE id = ?
@@ -373,7 +373,7 @@ async def get_user_profile(
                 "email": user["email"],
                 "full_name": user["full_name"],
                 "avatar_url": user["avatar_url"],
-                "bio": user["bio"],
+                "bio": user.get("bio"),
                 "role": "admin" if user["is_admin"] == "true" else "user",
                 "created_at": user["created_at"],
                 "last_login": user["last_login"]
@@ -391,7 +391,7 @@ async def get_user_info(current_user: dict = Depends(get_current_user)):
     try:
         # 从数据库获取完整的用户信息
         user_query = """
-            SELECT id, username, email, full_name, avatar_url, bio, 
+            SELECT id, username, email, full_name, avatar_url,
                    is_admin, created_at, last_login
             FROM users 
             WHERE id = ?
@@ -411,7 +411,7 @@ async def get_user_info(current_user: dict = Depends(get_current_user)):
                 "email": user["email"],
                 "full_name": user["full_name"],
                 "avatar_url": user["avatar_url"],
-                "bio": user["bio"],
+                "bio": user.get("bio"),
                 "role": "admin" if user["is_admin"] == "true" else "user",
                 "permissions": ["read", "write", "admin"] if user["is_admin"] == "true" else ["read", "write"],
                 "created_at": user["created_at"],

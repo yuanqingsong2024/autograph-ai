@@ -54,6 +54,15 @@ interface GenerationState {
   form: Record<string, unknown>;
 }
 
+export interface TopicDraftSeed {
+  sourceTopic: Record<string, unknown>;
+  suggestedTitle: string;
+  summary: string;
+  keywords: string[];
+  geoSuggestions: string[];
+  generatedContent?: string;
+}
+
 interface PublishingState {
   isPublishing: boolean;
   lastPublishedAt: string | null;
@@ -149,6 +158,8 @@ export const useWorkflowStore = defineStore("workflow", () => {
     lastGeneratedAt: null,
     form: {},
   });
+
+  const topicDraftSeed = ref<TopicDraftSeed | null>(null);
 
   const publishingState = ref<PublishingState>({
     isPublishing: false,
@@ -310,6 +321,16 @@ export const useWorkflowStore = defineStore("workflow", () => {
     if (tabIndex >= 1 && tabIndex <= tabs.length) {
       switchTab(tabs[tabIndex - 1]);
     }
+  }
+
+  function setTopicDraftSeed(seed: TopicDraftSeed) {
+    topicDraftSeed.value = seed;
+  }
+
+  function consumeTopicDraftSeed() {
+    const seed = topicDraftSeed.value;
+    topicDraftSeed.value = null;
+    return seed;
   }
 
   function passDataToGeneration(ids: Array<string | number>, autoSwitch = true) {
@@ -833,6 +854,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     selectedGenerationId,
     collectionState,
     generationState,
+    topicDraftSeed,
     publishingState,
     tabStateSnapshots,
 
@@ -886,6 +908,8 @@ export const useWorkflowStore = defineStore("workflow", () => {
     switchTab,
     switchTabByIndex,
     passDataToGeneration,
+    setTopicDraftSeed,
+    consumeTopicDraftSeed,
     passContentToPublishing,
     refreshPipelineCounts,
     updateCollectionState,

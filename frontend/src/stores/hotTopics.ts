@@ -8,7 +8,16 @@ const log = createLogger("hotTopics");
 // ==================== 类型定义 ====================
 
 type DataSource = "rsshub" | "database" | "cache" | "mock" | null;
+type TopicStatus = "live" | "cache" | "degraded" | "mock" | null;
 type TrendDirection = "up" | "down" | "stable";
+export type AnalysisStatus = "idle" | "loading" | "completed" | "partial" | "unavailable";
+export interface TopicAnalysis {
+    summary?: string;
+    seo_title?: string;
+    seo_keywords: string[];
+    geo_suggestions: string[];
+    source_items: Array<{ title: string; url: string }>;
+}
 
 interface Topic {
     id: string;
@@ -40,8 +49,38 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
     const error = ref<string | null>(null);
     const lastFetchTime = ref<number | null>(null);
     const dataSource = ref<DataSource>(null);
+    const status = ref<TopicStatus>(null);
+    const isStale = ref(false);
+    const warning = ref<string | null>(null);
+    const failedPlatforms = ref<string[]>([]);
     const isPreloaded = ref(false);
     const isBackgroundRefreshing = ref(false);
+    const analysisStatus = ref<AnalysisStatus>("idle");
+    const analysis = ref<TopicAnalysis | null>(null);
+    const analysisError = ref<string | null>(null);
+
+    async function analyzeTopic(topic: Topic): Promise<void> {
+        analysisStatus.value = "loading";
+        analysisError.value = null;
+        try {
+            const response = await api.trending.analyze({
+                topics: [{ id: topic.id, title: topic.title, platform: topic.platform, content: topic.content || topic.description || "", url: topic.url || "" }],
+            });
+            analysisStatus.value = response.analysis_status;
+            const item = response.results[0];
+            analysis.value = item ? {
+                summary: item.summary,
+                seo_title: item.seo_title,
+                seo_keywords: item.seo_keywords,
+                geo_suggestions: item.geo_suggestions,
+                source_items: [{ title: item.title, url: item.url }],
+            } : null;
+            if (response.analysis_status === "unavailable") analysisError.value = response.message || "AI 分析暂不可用";
+        } catch (err) {
+            analysisStatus.value = "unavailable";
+            analysisError.value = (err as Error).message || "AI 分析暂不可用";
+        }
+    }
 
     // Getters
     const hasTopics = computed(() => topics.value.length > 0);
@@ -64,6 +103,8 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
                     topics.value = data;
                     lastFetchTime.value = timestamp;
                     dataSource.value = "cache";
+                    status.value = "cache";
+                    isStale.value = false;
                     return true;
                 }
             }
@@ -91,6 +132,8 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
                     topics.value = data;
                     lastFetchTime.value = timestamp;
                     dataSource.value = "cache";
+                    status.value = "cache";
+                    isStale.value = false;
                     return true;
                 }
             }
@@ -124,11 +167,16 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
             });
             type ApiResp = { status: string; data: { topics: unknown[]; source?: string; warning?: string }; message?: string };
             const response = rawResponse as unknown as ApiResp;
+            const meta = response?.data as ApiResp["data"] & { is_stale?: boolean; failed_platforms?: string[] };
 
-            if (response?.status === "success" && response?.data?.topics) {
+            if ((response?.status === "success" || response?.status === "degraded") && meta?.topics) {
                 topics.value = response.data.topics as typeof topics.value;
                 lastFetchTime.value = Date.now();
                 dataSource.value = (response.data.source || "rsshub") as DataSource;
+                status.value = response.status === "degraded" || meta.is_stale ? "degraded" : "live";
+                isStale.value = Boolean(meta.is_stale);
+                warning.value = response.data.warning || null;
+                failedPlatforms.value = meta.failed_platforms || [];
                 saveToCache(topics.value);
 
                 if (response.data.warning) {
@@ -143,10 +191,16 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
 
             if (loadFromCacheIgnoreTTL()) {
                 error.value = null;
+                status.value = "degraded";
+                isStale.value = true;
+                warning.value = "当前显示的是缓存数据，实时数据暂不可用";
                 log.info("[HotTopicsStore] API 错误，使用缓存数据");
             } else if (!hasTopics.value) {
                 topics.value = generateMockTopics();
                 dataSource.value = "mock";
+                status.value = "mock";
+                isStale.value = false;
+                warning.value = "无法获取实时数据，当前显示示例话题";
                 lastFetchTime.value = Date.now();
             }
         } finally {
@@ -172,6 +226,11 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
     }
 
     async function refreshTopics(): Promise<void> {
+        try {
+            await api.trending.refresh("");
+        } catch (err) {
+            log.warn("[HotTopicsStore] 刷新任务触发失败，仍尝试读取最新结果:", err);
+        }
         await fetchTopics(true);
     }
 
@@ -221,10 +280,10 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
     }
 
     return {
-        topics, loading, error, lastFetchTime, dataSource,
-        isPreloaded, isBackgroundRefreshing,
+        topics, loading, error, lastFetchTime, dataSource, status, isStale, warning, failedPlatforms,
+        isPreloaded, isBackgroundRefreshing, analysisStatus, analysis, analysisError,
         hasTopics, isCacheValid, cacheRemainingTime,
-        fetchTopics, preload, refreshTopics,
+        fetchTopics, preload, refreshTopics, analyzeTopic,
         loadFromCache, saveToCache, clearCache,
         filterByPlatform, getTopTopics,
     };

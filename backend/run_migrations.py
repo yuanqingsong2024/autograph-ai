@@ -1,67 +1,44 @@
 #!/usr/bin/env python3
-"""执行所有数据库迁移"""
-import sqlite3
+"""兼容入口：委托项目正式的 Alembic 迁移系统。"""
+from __future__ import annotations
+
 import os
 
-import logging
-logger = logging.getLogger(__name__)
+from alembic import command
+from alembic.config import Config
 
-def run_migrations():
-    db_path = "autograph.db"
-    migrations = [
-        "../database/migrations/001_initial_schema.sql",
-        "../database/migrations/002_content_versions.sql",
-        "../database/migrations/003_create_user_configs_table.sql",
-        "../database/migrations/004_recommendation_system.sql",
-        "../database/migrations/005_optimization_history.sql",
-    ]
-    
-    # 连接数据库
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-    
+
+def run_migrations(*, dry_run: bool = False) -> None:
+    """Run the canonical Alembic upgrade without executing shell commands."""
+    backend_dir = os.path.dirname(os.path.abspath(__file__))
+    previous_dir = os.getcwd()
     try:
-        for migration_file in migrations:
-            if not os.path.exists(migration_file):
-                logger.warning(f"⚠️  迁移文件不存在: {migration_file}")
-                continue
-                
-            logger.info(f"📝 执行迁移: {migration_file}")
-            
-            try:
-                # 读取迁移文件
-                with open(migration_file, 'r', encoding='utf-8') as f:
-                    migration_sql = f.read()
-                
-                # 执行迁移
-                cursor.executescript(migration_sql)
-                conn.commit()
-                logger.info(f"✅ 迁移成功: {migration_file}")
-                
-            except Exception as e:
-                logger.error(f"❌ 迁移失败: {migration_file}")
-                logger.info(f"   错误: {e}")
-                # 继续执行下一个迁移
-                conn.rollback()
-        
-        # 检查关键表
-        logger.info("\n📊 检查数据库表:")
-        cursor.execute("""
-            SELECT name FROM sqlite_master 
-            WHERE type='table' 
-            ORDER BY name
-        """)
-        tables = cursor.fetchall()
-        for table in tables:
-            cursor.execute(f"SELECT COUNT(*) FROM {table[0]}")
-            count = cursor.fetchone()[0]
-            logger.info(f"  - {table[0]}: {count} 条记录")
-        
-    except Exception as e:
-        logger.error(f"❌ 错误: {e}")
-        conn.rollback()
+        os.chdir(backend_dir)
+        config = Config(os.path.join(backend_dir, "alembic.ini"))
+        database_url = os.getenv("DATABASE_URL", "").strip()
+        if database_url:
+            config.set_main_option("sqlalchemy.url", database_url)
+        elif os.getenv("DATABASE_TYPE", "sqlite").lower() == "sqlite":
+            sqlite_path = os.getenv(
+                "SQLITE_DATABASE_PATH",
+                os.path.join(backend_dir, "database", "autograph_ai.db"),
+            )
+            config.set_main_option("sqlalchemy.url", f"sqlite:///{os.path.abspath(sqlite_path)}")
+        elif os.getenv("DATABASE_TYPE", "sqlite").lower() == "postgresql":
+            config.set_main_option(
+                "sqlalchemy.url",
+                "postgresql://{user}:{password}@{host}:{port}/{database}".format(
+                    user=os.getenv("PG_USER", "postgres"),
+                    password=os.getenv("PG_PASSWORD", "postgres"),
+                    host=os.getenv("PG_HOST", "localhost"),
+                    port=os.getenv("PG_PORT", "5432"),
+                    database=os.getenv("PG_DATABASE", "autograph"),
+                ),
+            )
+        command.upgrade(config, "head", sql=dry_run)
     finally:
-        conn.close()
+        os.chdir(previous_dir)
+
 
 if __name__ == "__main__":
     run_migrations()
