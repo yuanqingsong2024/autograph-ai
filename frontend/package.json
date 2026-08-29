@@ -82,7 +82,7 @@
     "baseline-browser-mapping": "^2.9.11",
     "concurrently": "^8.2.2",
     "cross-env": "^10.0.0",
-    "electron": "28.3.3",
+    "electron": "44.0.0",
     "electron-builder": "24.13.3",
     "eslint": "^8.49.0",
     "eslint-plugin-vue": "^9.17.0",
