@@ -8,6 +8,13 @@ const {
   nativeTheme,
 } = require("electron");
 const path = require("path");
+const {
+  getDevelopmentUrl,
+  isAllowedExternalProtocol,
+  isInternalNavigation,
+  getNavigationUrl,
+  validateFilePath,
+} = require("./runtime");
 const isDev =
   process.env.NODE_ENV === "development" || process.argv.includes("--dev");
 const { autoUpdater } = require("electron-updater");
@@ -160,7 +167,7 @@ function createMainWindow() {
 
   // 加载应用
   if (isDev) {
-    const devServerUrl = process.env.VITE_DEV_SERVER_URL || "http://localhost:6655";
+    const devServerUrl = getDevelopmentUrl();
     console.log(`Loading development URL: ${devServerUrl}`);
     mainWindow.loadURL(devServerUrl);
     // mainWindow.webContents.openDevTools() // 开启开发者工具调试窗口
@@ -229,10 +236,7 @@ function createMainWindow() {
   mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
     const parsedUrl = new URL(navigationUrl);
 
-    if (
-      parsedUrl.origin !== "http://localhost:6655" &&
-      parsedUrl.origin !== "file://"
-    ) {
+    if (!isInternalNavigation(navigationUrl)) {
       event.preventDefault();
       shell.openExternal(navigationUrl);
     }
@@ -668,18 +672,16 @@ ipcMain.handle("show-save-dialog", async (event, options) => {
 });
 
 ipcMain.handle("open-external", async (event, url) => {
+  if (!isAllowedExternalProtocol(url)) return false;
   await shell.openExternal(url);
+  return true;
 });
 
 // 处理内部导航请求
 ipcMain.on("navigate", (event, route) => {
   if (mainWindow) {
     // 加载指定路由
-    mainWindow.loadURL(
-      isDev
-        ? `${process.env.VITE_DEV_SERVER_URL || "http://localhost:6655"}${route}`
-        : `file://${path.join(__dirname, "../dist/index.html")}${route}`,
-    );
+    mainWindow.loadURL(getNavigationUrl(route, isDev, getDevelopmentUrl()));
   }
 });
 
@@ -769,7 +771,7 @@ if (!isDev) {
 
 // 文件操作
 ipcMain.handle("read-file", async (event, filePath, options) => {
-  if (!filePath || typeof filePath !== "string") {
+  if (!validateFilePath(filePath)) {
     console.error("无效的文件路径:", filePath);
     return "";
   }
@@ -788,7 +790,7 @@ ipcMain.handle("read-file", async (event, filePath, options) => {
 });
 
 ipcMain.handle("write-file", async (event, filePath, data, options) => {
-  if (!filePath || typeof filePath !== "string") {
+  if (!validateFilePath(filePath)) {
     console.error("无效的文件路径:", filePath);
     return false;
   }
