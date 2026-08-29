@@ -1,17 +1,14 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { resolve } from 'path'
+import { resolve } from 'node:path'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 // import viteCompression from 'vite-plugin-compression'
 // import { VitePWA } from 'vite-plugin-pwa'
-import { visualizer } from 'rollup-plugin-visualizer'
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  // 抑制 CJS 弃用警告
-  cjsInterop: true,
   // 依赖优化配置
   optimizeDeps: {
     // 排除 dist-electron 目录，避免扫描 Electron 打包文件
@@ -120,17 +117,10 @@ export default defineConfig({
     //     ]
     //   }
     // }),
-    // 构建分析器
-    process.env.ANALYZE && visualizer({
-      filename: 'dist/stats.html',
-      open: true,
-      gzipSize: true,
-      brotliSize: true
-    })
   ],
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src')
+      '@': resolve(process.cwd(), 'src')
     }
   },
   server: {
