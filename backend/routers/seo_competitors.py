@@ -1,21 +1,22 @@
-"""
-竞品分析 API
-竞争对手网站 SEO 分析
-"""
-from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
-from typing import List, Optional
+"""竞品分析 API（用户范围内的持久化档案与实时分析）。"""
 from datetime import datetime
+from typing import List, Optional
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from backend.middleware.auth_middleware import get_current_user
 from backend.models.schemas import BaseResponse
-
+from backend.core.database import get_db
+from backend.repositories.competitor_analysis_repository import CompetitorAnalysisRepository
+from backend.services.competitor_analysis_service import CompetitorAnalysisService
 
 router = APIRouter(prefix="/api/v1/seo/competitors", tags=["竞品分析"])
 
 
 class Competitor(BaseModel):
-    """竞品信息"""
     id: int
     name: str
     url: str
@@ -26,261 +27,109 @@ class Competitor(BaseModel):
     referring_domains: int = 0
     added_at: str
     last_analyzed: Optional[str] = None
-    status: str = "active"  # active, analyzing, error
+    status: str = "active"
 
 
 class CompetitorMetrics(BaseModel):
-    """竞品 SEO 指标"""
     url: str
-    title: str
-    meta_description: str
-    h1_tags: List[str]
-    keywords: List[dict]  # [{word, density, count}]
-    word_count: int
-    image_count: int
-    image_alt_ratio: float  # 有 alt 的图片比例
-    internal_links: int
-    external_links: int
-    readability_score: float
+    title: str = ""
+    meta_description: str = ""
+    h1_tags: List[str] = []
+    keywords: List[dict] = []
+    word_count: int = 0
+    image_count: int = 0
+    image_alt_ratio: float = 0
+    internal_links: int = 0
+    external_links: int = 0
+    readability_score: float = 0
 
 
 class ComparisonResult(BaseModel):
-    """对比结果"""
     advantages: List[str]
     disadvantages: List[str]
     opportunities: List[str]
-    recommendations: List[dict]  # [{type, title, description}]
+    recommendations: List[dict]
 
 
 class CompetitorAnalysisRequest(BaseModel):
-    """竞品分析请求"""
     url: str
     competitor_id: int
 
 
+def _user_id(user: dict) -> int:
+    value = user.get("id", user.get("user_id"))
+    if value is None:
+        raise HTTPException(status_code=401, detail="用户身份无效")
+    return int(value)
+
+
+def _url(domain: str) -> str:
+    return domain if domain.startswith(("http://", "https://")) else f"https://{domain}"
+
+
+def _present(record: dict) -> dict:
+    return {"id": record["id"], "name": record["domain"], "url": _url(record["domain"]),
+            "favicon": None, "domain_authority": record.get("domain_authority", 0),
+            "page_authority": 0, "backlinks": record.get("backlink_count", 0),
+            "referring_domains": 0, "added_at": record.get("first_analyzed_at"),
+            "last_analyzed": record.get("last_analyzed_at"), "status": "active"}
+
+
 @router.get("/list", response_model=BaseResponse)
-async def list_competitors(
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    获取竞品列表
-    """
-    # TODO: 从数据库获取竞品列表
-    return BaseResponse(
-        message="获取成功",
-        data={
-            "competitors": [
-                {
-                    "id": 1,
-                    "name": "竞品A",
-                    "url": "https://competitor-a.com",
-                    "favicon": None,
-                    "domain_authority": 72.5,
-                    "page_authority": 45.2,
-                    "backlinks": 12500,
-                    "referring_domains": 890,
-                    "added_at": "2026-08-01",
-                    "last_analyzed": "2026-08-25",
-                    "status": "active",
-                },
-                {
-                    "id": 2,
-                    "name": "竞品B",
-                    "url": "https://competitor-b.com",
-                    "favicon": None,
-                    "domain_authority": 65.8,
-                    "page_authority": 38.4,
-                    "backlinks": 8200,
-                    "referring_domains": 560,
-                    "added_at": "2026-08-05",
-                    "last_analyzed": "2026-08-24",
-                    "status": "active",
-                },
-            ]
-        }
-    )
+async def list_competitors(search: Optional[str] = Query(None), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    records = CompetitorAnalysisRepository(db).get_competitors(_user_id(current_user), search=search, limit=limit, offset=offset)
+    return BaseResponse(message="获取成功", data={"competitors": [_present(r) for r in records]})
 
 
 @router.post("/add", response_model=BaseResponse)
-async def add_competitor(
-    name: str,
-    url: str,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    添加竞品
-    
-    - **name**: 竞品名称
-    - **url**: 竞品网站 URL
-    """
-    # TODO: 保存到数据库
-    return BaseResponse(
-        message="竞品添加成功",
-        data={
-            "id": 3,
-            "name": name,
-            "url": url,
-            "added_at": datetime.now().isoformat(),
-            "status": "pending",
-        }
-    )
+async def add_competitor(name: str, url: str, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    domain = urlparse(url).netloc or urlparse(f"https://{url}").netloc
+    if not domain:
+        raise HTTPException(status_code=422, detail="无效 URL")
+    repo = CompetitorAnalysisRepository(db)
+    cid = repo.save_competitor(_user_id(current_user), domain)
+    return BaseResponse(message="竞品添加成功", data={"id": cid, "name": name, "url": url, "added_at": datetime.now().isoformat(), "status": "pending"})
 
 
 @router.delete("/{competitor_id}", response_model=BaseResponse)
-async def delete_competitor(
-    competitor_id: int,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    删除竞品
-    """
-    # TODO: 从数据库删除
+async def delete_competitor(competitor_id: int, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not CompetitorAnalysisRepository(db).delete_competitor(competitor_id, _user_id(current_user)):
+        raise HTTPException(status_code=404, detail="竞品不存在")
     return BaseResponse(message="竞品删除成功")
 
 
 @router.post("/{competitor_id}/analyze", response_model=BaseResponse)
-async def analyze_competitor(
-    competitor_id: int,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    分析竞品网站
-    
-    抓取竞品网站数据并分析 SEO 状况
-    """
-    # TODO: 实际抓取和分析网站
-    return BaseResponse(
-        message="分析任务已创建",
-        data={
-            "competitor_id": competitor_id,
-            "status": "analyzing",
-            "estimated_time": "30秒",
-        }
-    )
+async def analyze_competitor(competitor_id: int, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    repo = CompetitorAnalysisRepository(db)
+    records = repo.get_competitors(_user_id(current_user), limit=1000)
+    record = next((r for r in records if r["id"] == competitor_id), None)
+    if not record:
+        raise HTTPException(status_code=404, detail="竞品不存在")
+    result = await CompetitorAnalysisService().compare_sites(_url(record["domain"]), [])
+    return BaseResponse(message="分析任务已创建", data={"competitor_id": competitor_id, "status": "analyzing", "estimated_time": "30秒", "analysis": result})
 
 
 @router.get("/{competitor_id}/metrics", response_model=BaseResponse)
-async def get_competitor_metrics(
-    competitor_id: int,
-    url: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    获取竞品 SEO 指标
-    
-    - **competitor_id**: 竞品 ID
-    - **url**: 可选，指定分析的具体页面 URL
-    """
-    # TODO: 从数据库或缓存获取
-    return BaseResponse(
-        message="获取成功",
-        data={
-            "competitor_id": competitor_id,
-            "url": url or "https://competitor-a.com",
-            "metrics": {
-                "title": "竞品A - 领先的AI内容创作平台",
-                "meta_description": "专注于AI辅助内容创作与SEO优化的专业平台...",
-                "h1_tags": ["AI内容创作", "SEO优化工具"],
-                "keywords": [
-                    {"word": "AI写作", "density": 3.2, "count": 25},
-                    {"word": "内容营销", "density": 2.8, "count": 22},
-                    {"word": "SEO工具", "density": 2.1, "count": 18},
-                ],
-                "word_count": 3500,
-                "image_count": 12,
-                "image_alt_ratio": 0.92,
-                "internal_links": 45,
-                "external_links": 8,
-                "readability_score": 78.5,
-            }
-        }
-    )
+async def get_competitor_metrics(competitor_id: int, url: Optional[str] = None, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    records = CompetitorAnalysisRepository(db).get_competitors(_user_id(current_user), limit=1000)
+    record = next((r for r in records if r["id"] == competitor_id), None)
+    if not record:
+        raise HTTPException(status_code=404, detail="竞品不存在")
+    target = url or _url(record["domain"])
+    metrics = await CompetitorAnalysisService()._analyze_single_site(target)
+    return BaseResponse(message="获取成功", data={"competitor_id": competitor_id, "url": target, "metrics": metrics})
 
 
 @router.post("/compare", response_model=BaseResponse)
-async def compare_with_competitor(
-    request: CompetitorAnalysisRequest,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    与竞品对比
-    
-    分析自身网站与竞品的差距和机会
-    """
-    # TODO: 实际对比分析
-    return BaseResponse(
-        message="对比分析完成",
-        data={
-            "competitor": {
-                "id": request.competitor_id,
-                "url": request.url,
-            },
-            "comparison": {
-                "advantages": [
-                    "标题包含更多关键词",
-                    "内容长度更丰富",
-                    "图片 alt 属性更完整",
-                ],
-                "disadvantages": [
-                    "外链数量较少",
-                    "页面加载速度较慢",
-                    "社交分享按钮缺失",
-                ],
-                "opportunities": [
-                    "竞品未覆盖的长尾关键词",
-                    "可以优化的 FAQ 内容",
-                    "视频内容机会",
-                ],
-                "recommendations": [
-                    {
-                        "type": "keyword",
-                        "title": "添加‘竞品分析’相关关键词",
-                        "description": "竞品在此关键词上有较高排名，建议补充相关内容",
-                    },
-                    {
-                        "type": "content",
-                        "title": "增加案例研究内容",
-                        "description": "竞品通过案例研究获得较高权威性",
-                    },
-                    {
-                        "type": "technical",
-                        "title": "优化页面加载速度",
-                        "description": "建议压缩图片、启用缓存",
-                    },
-                ],
-            },
-        }
-    )
+async def compare_with_competitor(request: CompetitorAnalysisRequest, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    records = CompetitorAnalysisRepository(db).get_competitors(_user_id(current_user), limit=1000)
+    if not any(r["id"] == request.competitor_id for r in records):
+        raise HTTPException(status_code=404, detail="竞品不存在")
+    result = await CompetitorAnalysisService().compare_sites(request.url, [_url(next(r for r in records if r["id"] == request.competitor_id)["domain"])])
+    return BaseResponse(message="对比分析完成", data={"competitor": {"id": request.competitor_id, "url": request.url}, "comparison": result})
 
 
 @router.get("/discover", response_model=BaseResponse)
-async def discover_competitors(
-    domain: str,
-    limit: int = 10,
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    发现相关竞品
-    
-    基于给定域名发现相关竞争对手
-    """
-    # TODO: 实际发现竞品
-    return BaseResponse(
-        message="竞品发现完成",
-        data={
-            "discovered": [
-                {
-                    "name": "发现竞品1",
-                    "url": "https://discovered-1.com",
-                    "similarity": 0.85,
-                    "domain_authority": 58.2,
-                },
-                {
-                    "name": "发现竞品2",
-                    "url": "https://discovered-2.com",
-                    "similarity": 0.72,
-                    "domain_authority": 45.8,
-                },
-            ]
-        }
-    )
+async def discover_competitors(domain: str, limit: int = Query(10, ge=1, le=50), current_user: dict = Depends(get_current_user)):
+    result = await CompetitorAnalysisService().discover_competitors(_url(domain), [], max_competitors=limit)
+    return BaseResponse(message="竞品发现完成", data={"discovered": result.get("competitors", [])})
