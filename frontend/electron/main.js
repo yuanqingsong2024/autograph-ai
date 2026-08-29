@@ -149,7 +149,6 @@ function createMainWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      enableRemoteModule: false,
       preload: path.join(__dirname, "preload.js"),
       webSecurity: !isDev,
       allowRunningInsecureContent: isDev,
@@ -161,8 +160,9 @@ function createMainWindow() {
 
   // 加载应用
   if (isDev) {
-    console.log("Loading development URL: http://localhost:5173");
-    mainWindow.loadURL("http://localhost:5173");
+    const devServerUrl = process.env.VITE_DEV_SERVER_URL || "http://localhost:6655";
+    console.log(`Loading development URL: ${devServerUrl}`);
+    mainWindow.loadURL(devServerUrl);
     // mainWindow.webContents.openDevTools() // 开启开发者工具调试窗口
   } else {
     console.log("Loading production file");
@@ -230,7 +230,7 @@ function createMainWindow() {
     const parsedUrl = new URL(navigationUrl);
 
     if (
-      parsedUrl.origin !== "http://localhost:5173" &&
+      parsedUrl.origin !== "http://localhost:6655" &&
       parsedUrl.origin !== "file://"
     ) {
       event.preventDefault();
@@ -677,7 +677,7 @@ ipcMain.on("navigate", (event, route) => {
     // 加载指定路由
     mainWindow.loadURL(
       isDev
-        ? `http://localhost:5173${route}`
+        ? `${process.env.VITE_DEV_SERVER_URL || "http://localhost:6655"}${route}`
         : `file://${path.join(__dirname, "../dist/index.html")}${route}`,
     );
   }

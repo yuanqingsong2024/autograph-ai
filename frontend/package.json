@@ -4,7 +4,7 @@
   "description": "Autograph.ai 智能内容生成与发布系统 - 前端应用",
   "private": true,
   "engines": {
-    "node": ">=20 <23",
+    "node": ">=22.12 <23",
     "npm": ">=10 <11"
   },
   "scripts": {
@@ -19,7 +19,7 @@
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",
     "format": "prettier --write src/",
     "electron": "electron .",
-    "electron-dev": "concurrently \"npm run dev\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
+    "electron-dev": "concurrently \"npm run dev\" \"wait-on http://localhost:6655 && cross-env NODE_ENV=development electron .\"",
     "electron-build": "npm run build && electron-builder",
     "dist": "npm run build && electron-builder --publish=never"
   },
