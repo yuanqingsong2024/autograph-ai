@@ -139,6 +139,9 @@ class GEOPublicationRepository:
         execution = self.get_execution(user_id, execution_id)
         if execution is None:
             return None
+        # expire_on_commit=False 会话下同步 UPDATE 不会刷新 identity map，
+        # 强制 refresh 拿到 DB 最新状态，避免按 stale 状态误判非法迁移。
+        self.db.refresh(execution)
         if status != execution.status and status not in self.transitions.get(execution.status, set()):
             raise InvalidPublicationTransitionError(
                 f"发布不能从 {execution.status} 转换为 {status}"

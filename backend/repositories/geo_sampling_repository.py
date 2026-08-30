@@ -58,6 +58,12 @@ class GEOSamplingRepository:
             GEOSamplingRun.user_id == user_id,
         ).first()
 
+    def get_run_by_import_batch(self, user_id: int, import_batch_id: str) -> GEOSamplingRun | None:
+        return self.db.query(GEOSamplingRun).filter(
+            GEOSamplingRun.user_id == user_id,
+            GEOSamplingRun.import_batch_id == import_batch_id,
+        ).first()
+
     def list_runs(self, user_id: int, *, status: str | None = None, limit: int = 100, offset: int = 0) -> tuple[list[GEOSamplingRun], int]:
         query = self.db.query(GEOSamplingRun).filter(GEOSamplingRun.user_id == user_id)
         if status is not None:

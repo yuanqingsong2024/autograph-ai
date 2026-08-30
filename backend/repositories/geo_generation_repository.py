@@ -144,6 +144,9 @@ class GEOGenerationRepository:
         job = self.get_job(user_id, job_id)
         if job is None:
             return None
+        # expire_on_commit=False 会话下同步 UPDATE 不刷新 identity map，
+        # 强制 refresh 拿到 DB 最新状态，避免按 stale 状态误判非法迁移。
+        self.db.refresh(job)
         if status != job.status and status not in self.transitions.get(job.status, set()):
             raise InvalidGenerationTransitionError(f"任务不能从 {job.status} 转换为 {status}")
         job.status = status

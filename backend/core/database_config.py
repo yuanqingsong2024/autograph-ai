@@ -23,8 +23,9 @@ load_dotenv()
 # 数据库类型选择 (sqlite/postgresql)
 DATABASE_TYPE = os.getenv('DATABASE_TYPE', 'sqlite').lower()
 
-# SQLite配置
-SQLITE_DATABASE_FILE = Path(__file__).parent.parent.parent / "database" / "autograph_ai.db"
+# SQLite配置（允许 SQLITE_DATABASE_FILE 环境变量覆盖，默认保持项目库路径）
+_default_sqlite_path = Path(__file__).parent.parent.parent / "database" / "autograph_ai.db"
+SQLITE_DATABASE_FILE = Path(os.getenv("SQLITE_DATABASE_FILE", str(_default_sqlite_path)))
 
 # PostgreSQL配置
 POSTGRESQL_DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/autograph')
