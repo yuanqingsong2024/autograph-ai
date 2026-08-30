@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "cross-env VITE_CJS_IGNORE_WARNING=true vite",
     "build": "vite build",
-    "test": "vitest run",
+    "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "typecheck": "vue-tsc --noEmit",
     "lint:ci": "eslint src --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts",
     "build:optimize": "node scripts/build-optimize.js",
@@ -79,7 +79,6 @@
     "@vue/eslint-config-prettier": "^8.0.0",
     "@vue/test-utils": "^2.4.6",
     "autoprefixer": "^10.4.21",
-    "baseline-browser-mapping": "^2.9.11",
     "concurrently": "^8.2.2",
     "cross-env": "^10.0.0",
     "electron": "44.0.0",
