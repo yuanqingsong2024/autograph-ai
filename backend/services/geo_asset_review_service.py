@@ -19,6 +19,7 @@ class AssetReviewError(RuntimeError):
 
     def __init__(self, message: str, error_code: str = "GEO_ASSET_INVALID_STATE") -> None:
         super().__init__(message)
+        self.message = message
         self.error_code = error_code
 
 
@@ -34,7 +35,8 @@ class GEOAssetReviewService:
         asset = self.repository.get_asset(user_id, asset_id)
         version = self.repository.get_version(user_id, version_id)
         if asset is None or version is None or version.asset_id != asset_id:
-            raise AssetReviewError("资产或版本不存在")
+            # 不存在与跨用户（get_* 已绑定 user_id）统一 404，避免资源枚举
+            raise AssetReviewError("资产或版本不存在", error_code="GEO_NOT_FOUND")
         report = version.quality_report or {}
         if report.get("overall_passed") is not True:
             error_code = report.get("error_code", "GEO_QUALITY_GATE_FAILED")

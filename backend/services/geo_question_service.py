@@ -5,7 +5,9 @@ import json
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
+from fastapi import Depends
 
+from backend.core.database import get_db
 from backend.models.geo_trusted_models import GEOBrandProfile, GEOCampaign, GEOQuestion, GEOQuestionSet
 from backend.repositories.geo_sampling_repository import (
     GEOQuestionSetRepository,
@@ -13,6 +15,11 @@ from backend.repositories.geo_sampling_repository import (
     QuestionSetImmutableError,
 )
 from backend.schemas.geo_trusted import QuestionCreate, QuestionPatch, QuestionSetCreate
+
+
+def get_geo_question_service(db: Session = Depends(get_db)) -> "GEOQuestionService":
+    """FastAPI 依赖注入工厂。"""
+    return GEOQuestionService(db)
 
 
 class GEOQuestionService:

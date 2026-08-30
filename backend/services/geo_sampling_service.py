@@ -5,7 +5,9 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
+from fastapi import Depends
 
+from backend.core.database import get_db
 from backend.models.geo_trusted_models import (
     GEOEvidenceAttachment,
     GEOQuestion,
@@ -19,6 +21,11 @@ from backend.repositories.geo_sampling_repository import (
     InvalidRunTransitionError,
 )
 from backend.schemas.geo_trusted import EvidenceAttachmentCreate, SamplingResultCreate, SamplingRunCreate
+
+
+def get_geo_sampling_service(db: Session = Depends(get_db)) -> "GEOSamplingService":
+    """FastAPI 依赖注入工厂。"""
+    return GEOSamplingService(db)
 
 
 class GEOSamplingService:

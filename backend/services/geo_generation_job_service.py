@@ -121,6 +121,9 @@ class GEOGenerationJobService:
         job = self.repository.get_job(user_id, job_id)
         if job is None:
             raise GenerationJobValidationError("生成任务不存在")
+        # worker claim_job 用同步 UPDATE（synchronize_session=False），
+        # 此处强制 refresh 拿到 running 状态，避免误判"只有运行中的任务可以完成"。
+        self.db.refresh(job)
         if job.status != "running":
             raise GenerationJobValidationError("只有运行中的任务可以完成")
         snapshot = self.db.query(GEOKnowledgeSnapshot).filter(
