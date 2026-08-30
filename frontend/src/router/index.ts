@@ -29,6 +29,7 @@ const GeoAnalyze = () => import("@/views/GEO/GEOAnalyze.vue");
 const GeoOptimize = () => import("@/views/GEO/GEOOptimize.vue");
 const GeoMonitor = () => import("@/views/GEO/Monitor.vue");
 const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
+const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 
 // 工作台
 const Workspace = () => import("@/views/Workspace/index.vue");
@@ -207,6 +208,16 @@ const routes = [
         meta: {
           title: "品牌追踪",
           icon: "TrendCharts",
+        },
+      },
+      // 可信 GEO 推广工作台（五视图）
+      {
+        path: "geo/promotion",
+        name: "GeoPromotion",
+        component: GeoPromotion,
+        meta: {
+          title: "GEO 推广工作台",
+          icon: "Promotion",
         },
       },
       // 独立页面路由（提供完整功能，支持直接访问）
