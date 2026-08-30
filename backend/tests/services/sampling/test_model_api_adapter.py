@@ -62,9 +62,74 @@ async def test_label_is_api_model_sample():
 
 
 @pytest.mark.asyncio
+async def test_real_manager_path_returns_answer_and_evidence():
+    class FakeManager:
+        async def generate_text(self, prompt, max_tokens=1024, temperature=0.2):
+            assert "品牌是什么" in prompt
+            return {
+                "text": "品牌是一家软件公司。",
+                "model": "fake-production-model",
+                "finish_reason": "stop",
+                "usage": {"prompt_tokens": 12, "completion_tokens": 8},
+            }
+
+    adapter = ModelAPIAdapter(ai_manager=FakeManager())
+    request = SamplingRequest(
+        run_id=7,
+        user_id=1,
+        question=SamplingQuestion(id=3, question_text="品牌是什么？", locale="zh-CN", intent="brand_fact"),
+        config_hash="config-hash",
+        window_start=datetime.now(timezone.utc),
+        window_end=datetime.now(timezone.utc),
+        provider="fake-provider",
+        model="fake-production-model",
+    )
+    envelopes = [envelope async for envelope in adapter.sample(request)]
+    assert len(envelopes) == 1
+    envelope = envelopes[0]
+    assert envelope.status == "succeeded"
+    assert envelope.answer_text == "品牌是一家软件公司。"
+    assert envelope.answer_hash is not None
+    assert len(envelope.evidence) == 1
+    assert envelope.evidence[0].evidence_type == "raw_response"
+    assert envelope.evidence[0].content_hash != envelope.answer_hash
+    assert envelope.raw_metadata["model"] == "fake-production-model"
+
+
+@pytest.mark.asyncio
+async def test_real_manager_empty_answer_is_unparseable():
+    class EmptyManager:
+        async def generate_text(self, **kwargs):
+            return {"text": "", "model": "fake-production-model"}
+
+    adapter = ModelAPIAdapter(ai_manager=EmptyManager())
+    request = SamplingRequest(
+        run_id=8,
+        user_id=1,
+        question=SamplingQuestion(id=4, question_text="测试", locale="zh-CN", intent="brand_fact"),
+        config_hash="config-hash",
+        window_start=datetime.now(timezone.utc),
+        window_end=datetime.now(timezone.utc),
+    )
+    envelopes = [envelope async for envelope in adapter.sample(request)]
+    assert envelopes[0].status == "unparseable"
+    assert envelopes[0].error_code == "EMPTY_RESPONSE"
+
+
+@pytest.mark.asyncio
 async def test_error_mapping():
-    from backend.services.sampling.adapters.model_api import ERROR_MAP
-    assert ERROR_MAP["rate_limited"] == "RATE_LIMITED"
-    assert ERROR_MAP["timeout"] == "TIMEOUT"
-    assert ERROR_MAP["provider_error"] == "PROVIDER_ERROR"
-    assert ERROR_MAP["content_rejected"] == "CONTENT_REJECTED"
+    from backend.services.sampling.adapters.model_api import ERROR_MAP, _map_error
+
+    class RateLimitError(Exception):
+        pass
+
+    class TimeoutError(Exception):
+        pass
+
+    assert ERROR_MAP["RateLimitError"] == "RATE_LIMITED"
+    assert ERROR_MAP["TimeoutError"] == "TIMEOUT"
+    assert ERROR_MAP["ContentFilterError"] == "CONTENT_REJECTED"
+    code, _ = _map_error(RateLimitError("限流"))
+    assert code == "RATE_LIMITED"
+    code, _ = _map_error(TimeoutError("超时"))
+    assert code == "TIMEOUT"

@@ -1,5 +1,9 @@
 """浏览器凭据与策略安全测试"""
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from backend.models.db_models import Base
 from backend.services.sampling.browser_policy import BrowserPolicyService
 from backend.services.sampling.browser_credentials import BrowserCredentialService
 
@@ -10,8 +14,19 @@ def policy():
 
 
 @pytest.fixture
-def credentials():
-    return BrowserCredentialService()
+def db_session():
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    session = Session()
+    yield session
+    session.close()
+    engine.dispose()
+
+
+@pytest.fixture
+def credentials(db_session):
+    return BrowserCredentialService(db=db_session)
 
 
 def test_credential_storage_does_not_return_plaintext(credentials):

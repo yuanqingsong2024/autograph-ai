@@ -469,9 +469,10 @@ class TrendingService:
             标准化的话题数据
         """
         title = item.get('title', '')
-        url = item.get('source_url', '') or item.get('link', '')
-        # 获取内容/描述
-        content = item.get('content', '') or item.get('description', '')
+        url = (item.get('source_url', '') or item.get('link', ''))[:2048]  # TrendingTopic.url 上限
+        # 获取内容/描述（分别截断到 DTO 契约上限：description 4000 / content 8000）
+        content = (item.get('content', '') or item.get('description', ''))[:8000]
+        description = content[:4000]
         
         # 生成唯一 ID
         topic_id = self._generate_topic_id(platform, title, url)
@@ -493,8 +494,8 @@ class TrendingService:
             'trend': trend,
             'url': url,
             'rank': rank,
-            'description': content,  # 添加描述字段
-            'content': content  # 添加内容字段
+            'description': description,  # 已截断到 4000
+            'content': content  # 已截断到 8000
         }
     
     def _sort_by_heat(self, topics: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
