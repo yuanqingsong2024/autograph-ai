@@ -9,6 +9,12 @@ export default mergeConfig(
       globals: true,
       setupFiles: './src/test/setup.ts',
       exclude: ['e2e/**', 'node_modules/**'],
+      css: false,
+      server: {
+        deps: {
+          inline: ['element-plus'],
+        },
+      },
     },
   }),
 )

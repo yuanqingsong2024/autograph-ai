@@ -111,11 +111,12 @@ service.interceptors.response.use(...createResponseInterceptor("请求"));
 aiService.interceptors.request.use(...createRequestInterceptor("AI服务"));
 aiService.interceptors.response.use(...createResponseInterceptor("AI服务"));
 
-// 通用请求方法
+// 通用请求方法（带泛型签名，调用方可传类型参数）
+// config 类型与 ApiService 一致（any），兼容 params/headers 传参
 export const request = {
-  get: (url: string, config?: InternalAxiosRequestConfig) => service.get(url, config),
-  post: (url: string, data?: unknown, config?: InternalAxiosRequestConfig) => service.post(url, data, config),
-  put: (url: string, data?: unknown, config?: InternalAxiosRequestConfig) => service.put(url, data, config),
-  delete: (url: string, config?: InternalAxiosRequestConfig) => service.delete(url, config),
-  patch: (url: string, data?: unknown, config?: InternalAxiosRequestConfig) => service.patch(url, data, config),
+  get: <T = unknown>(url: string, config?: any) => service.get<T>(url, config),
+  post: <T = unknown>(url: string, data?: unknown, config?: any) => service.post<T>(url, data, config),
+  put: <T = unknown>(url: string, data?: unknown, config?: any) => service.put<T>(url, data, config),
+  delete: <T = unknown>(url: string, config?: any) => service.delete<T>(url, config),
+  patch: <T = unknown>(url: string, data?: unknown, config?: any) => service.patch<T>(url, data, config),
 };

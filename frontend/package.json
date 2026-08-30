@@ -20,8 +20,8 @@
     "format": "prettier --write src/",
     "electron": "electron .",
     "electron-dev": "concurrently \"npm run dev\" \"wait-on http://localhost:6655 && cross-env NODE_ENV=development electron .\"",
-    "electron-build": "npm run build && electron-builder",
-    "dist": "npm run build && electron-builder --publish=never"
+    "electron-build": "cross-env VITE_ELECTRON=true npm run build && electron-builder",
+    "dist": "cross-env VITE_ELECTRON=true npm run build && electron-builder --publish=never"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

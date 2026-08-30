@@ -13,7 +13,10 @@ export default defineConfig({
   },
   webServer: {
     // Use the production preview in CI so E2E tests exercise the built app.
-    command: "npm run build && npm run preview -- --host 127.0.0.1 --port 6655",
+    // 显式覆盖 .env.production 中的 VITE_API_BASE_URL：E2E 依赖相对 /api/v1
+    // 让 route mock 拦截（否则产物指向 localhost:8888 绝对地址，mock 匹配不到）。
+    command:
+      "cross-env VITE_API_BASE_URL=/api/v1 npm run build && npm run preview -- --host 127.0.0.1 --port 6655",
     url: "http://127.0.0.1:6655",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

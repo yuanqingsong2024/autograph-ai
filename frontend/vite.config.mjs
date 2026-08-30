@@ -210,6 +210,8 @@ export default defineConfig({
     assetsInlineLimit: 4096,
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14']
   },
-  base: process.env.NODE_ENV === 'production' ? './' : '/',
+  // web 生产用绝对 base，保证深层路由（/geo/promotion 等）下资源正确加载；
+  // Electron 通过 loadFile(file://) 加载，必须用相对 base。
+  base: process.env.VITE_ELECTRON === 'true' ? './' : '/',
 
 })
