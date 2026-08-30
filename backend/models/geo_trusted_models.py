@@ -17,7 +17,7 @@ from typing import Optional, List
 
 from sqlalchemy import (
     Column, Integer, String, Text, DateTime, ForeignKey, Boolean,
-    UniqueConstraint, Index, CheckConstraint, BigInteger, JSON
+    UniqueConstraint, Index, CheckConstraint, BigInteger, JSON, LargeBinary
 )
 from sqlalchemy.orm import relationship
 
@@ -815,6 +815,37 @@ class GEOBrowserCredential(Base):
     user = relationship("User", foreign_keys=[user_id])
 
 
+class GEOReportJob(Base):
+    """报告任务 — 持久化请求哈希与生成状态"""
+    __tablename__ = "geo_report_jobs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    request_hash = Column(String(64), nullable=False)
+    run_ids = Column(JSON, nullable=False)  # 有序 ID 数组
+    filters = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
+    format = Column(String(8), nullable=False)  # csv/json
+    status = Column(String(16), nullable=False, default="queued")
+    content = Column(LargeBinary, nullable=True)
+    content_size = Column(Integer, nullable=True)
+    download_token = Column(String(64), nullable=True)
+    media_type = Column(String(100), nullable=True)
+    error_code = Column(String(64), nullable=True)
+    error_summary = Column(Text, nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_hash", name="uq_report_job_request_hash"),
+        Index("ix_report_job_user_status", "user_id", "status"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+
+
 # =============================================================================
 # 导出
 # =============================================================================
@@ -860,4 +891,5 @@ __all__ = [
     "GEOMonitoringSchedule",
     "GEOAuditLog",
     "GEOBrowserCredential",
+    "GEOReportJob",
 ]

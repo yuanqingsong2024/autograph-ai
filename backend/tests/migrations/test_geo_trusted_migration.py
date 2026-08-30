@@ -27,6 +27,7 @@ EXPECTED_TABLES = (
     "geo_monitoring_schedules",
     "geo_audit_logs",
     "geo_browser_credentials",
+    "geo_report_jobs",
 )
 
 
