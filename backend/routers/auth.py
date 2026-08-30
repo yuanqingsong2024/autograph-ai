@@ -181,8 +181,8 @@ async def register(user_register: UserRegister):
         
         # 插入新用户
         insert_query = """
-            INSERT INTO users (username, email, password_hash, full_name, is_active, is_admin, created_at)
-            VALUES (?, ?, ?, ?, 'true', 'false', datetime('now'))
+            INSERT INTO users (username, email, password_hash, full_name, is_active, is_admin, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'true', 'false', datetime('now'), datetime('now'))
         """
         db_manager.execute_update(insert_query, [
             user_register.username,

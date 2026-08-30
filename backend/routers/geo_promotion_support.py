@@ -10,7 +10,10 @@ from typing import Any
 from fastapi.responses import JSONResponse
 
 from backend.schemas.geo_trusted import BaseResponse, GEOErrorCode
-from backend.services.geo_promotion_stub import store
+
+# 进程内幂等响应缓存：(user, idempotency_key) -> (request_hash, status_code, body)
+# 业务数据本身已持久化到真实数据库，此缓存仅用于同键重放返回原响应。
+_idempotency: dict[tuple[int, str], tuple[str, int, dict[str, Any]]] = {}
 
 
 def user_id(current_user: dict[str, Any]) -> int:
@@ -49,7 +52,7 @@ def replay_or_conflict(user: int, key: str | None, request_hash: str) -> BaseRes
     """返回幂等重放结果，或返回同键不同请求的冲突响应。"""
     if not key:
         return None
-    stored = store.idempotency.get((user, key))
+    stored = _idempotency.get((user, key))
     if stored is None:
         return None
     stored_hash, status_code, body = stored
@@ -61,11 +64,16 @@ def replay_or_conflict(user: int, key: str | None, request_hash: str) -> BaseRes
 def remember_response(user: int, key: str | None, request_hash: str, status_code: int, body: BaseResponse) -> None:
     """保存成功写请求的幂等响应。"""
     if key:
-        store.idempotency[(user, key)] = (
+        _idempotency[(user, key)] = (
             request_hash,
             status_code,
             body.model_dump(mode="json"),
         )
+
+
+def reset_idempotency() -> None:
+    """清空进程内幂等缓存（测试隔离用）。"""
+    _idempotency.clear()
 
 
 def check_if_match(record: dict[str, Any], if_match: str | None) -> JSONResponse | None:
