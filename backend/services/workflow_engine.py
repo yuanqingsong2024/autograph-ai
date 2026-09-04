@@ -2,9 +2,13 @@
 DAG 工作流引擎
 
 负责解析用户定义的 DAG 工作流配置，按拓扑序逐节点执行。
-支持节点类型：collect / ai_generate / ai_image / filter / save / publish
+支持节点类型：collect / ai_generate / ai_image / filter / save / publish / skill
 
 使用 FastAPI BackgroundTasks + Redis 状态广播实现异步执行。
+
+集成 Skills 系统：
+- skill 节点类型支持自然语言意图路由
+- SkillWorkflowExecutor 提供专业 Skill 执行能力
 """
 
 import json
@@ -153,7 +157,13 @@ class NodeExecutor:
             "filter": self._exec_filter,
             "save": self._exec_save,
             "publish": self._exec_publish,
+            "skill": self._exec_skill,
+            "seo_analyze": self._exec_seo_analyze,
+            "geo_optimize": self._exec_geo_optimize,
+            "content_generate": self._exec_content_generate,
+            "multi_publish": self._exec_multi_publish,
         }
+        self._skill_executor = None
 
     async def execute(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """
@@ -362,11 +372,151 @@ class NodeExecutor:
         params = node.params
         platforms = params.get("platforms", [])
 
-        # 当前仅创建发布记录，实际发布功能由 publishing 模块完成
         return {
             "status": "queued",
             "platforms": platforms,
             "message": f"已创建发布任务到 {len(platforms)} 个平台"
+        }
+
+    async def _exec_skill(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """Skill 节点 — 基于自然语言意图路由执行 Skill"""
+        params = node.params
+        intent = params.get("intent", params.get("task", ""))
+
+        if not intent:
+            raise ValueError("Skill 节点缺少 intent 参数")
+
+        if self._skill_executor is None:
+            from services.skills.skill_workflow_executor import get_skill_executor
+            self._skill_executor = get_skill_executor()
+            self._skill_executor.initialize()
+
+        result = await self._skill_executor.execute_skill(
+            skill_name="",
+            task=intent,
+            context=context,
+        )
+
+        return result
+
+    async def _exec_seo_analyze(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """SEO 分析节点 — 执行 SEO 分析任务"""
+        params = node.params
+        source_node = params.get("source_node")
+
+        content = ""
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            if isinstance(upstream, dict):
+                content = upstream.get("generated_text", "") or upstream.get("content", "")
+            elif isinstance(upstream, str):
+                content = upstream
+
+        title = params.get("title", "")
+        keywords = params.get("keywords", [])
+
+        try:
+            from services.seo_analyzer import SEOAnalyzer
+        except ImportError:
+            from backend.services.seo_analyzer import SEOAnalyzer
+
+        analyzer = SEOAnalyzer()
+        result = await analyzer.analyze(
+            content=content or params.get("content", ""),
+            title=title,
+            keywords=keywords,
+        )
+
+        return result
+
+    async def _exec_geo_optimize(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """GEO 优化节点 — 执行 GEO 优化任务"""
+        params = node.params
+        source_node = params.get("source_node")
+
+        content = ""
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            if isinstance(upstream, dict):
+                content = upstream.get("generated_text", "") or upstream.get("content", "")
+            elif isinstance(upstream, str):
+                content = upstream
+
+        title = params.get("title", "")
+
+        try:
+            from services.geo_optimizer_engine import GEOOptimizerEngine
+        except ImportError:
+            from backend.services.geo_optimizer_engine import GEOOptimizerEngine
+
+        optimizer = GEOOptimizerEngine()
+        result = await optimizer.optimize(
+            content=content or params.get("content", ""),
+            title=title,
+        )
+
+        return result
+
+    async def _exec_content_generate(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """内容生成节点 — 基于 Skill 生成内容"""
+        params = node.params
+        source_node = params.get("source_node")
+
+        prompt = params.get("prompt", "")
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            if isinstance(upstream, dict) and "analysis_result" in upstream:
+                analysis = upstream["analysis_result"]
+                keywords = analysis.get("keywords", []) if isinstance(analysis, dict) else []
+                prompt = f"{prompt}\n\n目标关键词: {', '.join(keywords)}"
+
+        from services.content_generator import get_content_generator
+
+        generator = get_content_generator()
+        model_id = params.get("model_id") or generator.default_model
+
+        result = await generator.generate_text(
+            prompt=prompt,
+            model=model_id,
+            max_tokens=params.get("max_tokens", 2000)
+        )
+
+        return {
+            "generated_text": result.get("content", "") if isinstance(result, dict) else str(result),
+            "model_used": model_id
+        }
+
+    async def _exec_multi_publish(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
+        """多平台发布节点 — 转换并发布到多个平台"""
+        params = node.params
+        source_node = params.get("source_node")
+        platforms = params.get("platforms", ["wechat"])
+
+        content = ""
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            if isinstance(upstream, dict):
+                content = upstream.get("generated_text", "") or upstream.get("content", "")
+            elif isinstance(upstream, str):
+                content = upstream
+
+        from services.skills.skill_workflow_executor import get_skill_executor
+        executor = get_skill_executor()
+        executor.initialize()
+
+        results = {}
+        for platform in platforms:
+            result = await executor.execute_skill(
+                skill_name="multi-platform-publish",
+                task=f"发布到 {platform}",
+                context={"content": content, "platform": platform},
+            )
+            results[platform] = result
+
+        return {
+            "platforms": platforms,
+            "results": results,
+            "status": "queued",
         }
 
 
@@ -536,6 +686,66 @@ class WorkflowEngine:
                 "params_schema": {
                     "platforms": {"type": "array", "label": "目标平台", "required": True},
                     "source_node": {"type": "string", "label": "上游节点 ID"}
+                }
+            },
+            {
+                "type": "skill",
+                "label": "AI Skill",
+                "icon": "Cpu",
+                "color": "#9C27B0",
+                "description": "基于自然语言意图路由到最佳 Skill 执行",
+                "params_schema": {
+                    "intent": {"type": "string", "label": "自然语言任务描述", "required": True},
+                    "source_node": {"type": "string", "label": "上游节点 ID"}
+                }
+            },
+            {
+                "type": "seo_analyze",
+                "label": "SEO 分析",
+                "icon": "DataAnalysis",
+                "color": "#00BCD4",
+                "description": "分析内容的 SEO 优化潜力",
+                "params_schema": {
+                    "source_node": {"type": "string", "label": "上游节点 ID"},
+                    "content": {"type": "string", "label": "分析内容"},
+                    "title": {"type": "string", "label": "页面标题"},
+                    "keywords": {"type": "array", "label": "目标关键词"}
+                }
+            },
+            {
+                "type": "geo_optimize",
+                "label": "GEO 优化",
+                "icon": "TrendCharts",
+                "color": "#FF9800",
+                "description": "优化内容在 AI 搜索引擎中的表现",
+                "params_schema": {
+                    "source_node": {"type": "string", "label": "上游节点 ID"},
+                    "content": {"type": "string", "label": "优化内容"},
+                    "title": {"type": "string", "label": "内容标题"}
+                }
+            },
+            {
+                "type": "content_generate",
+                "label": "内容生成",
+                "icon": "Document",
+                "color": "#4CAF50",
+                "description": "基于提示词生成内容",
+                "params_schema": {
+                    "prompt": {"type": "string", "label": "生成提示词"},
+                    "source_node": {"type": "string", "label": "上游节点 ID"},
+                    "model_id": {"type": "string", "label": "AI 模型"},
+                    "max_tokens": {"type": "number", "label": "最大 Token", "default": 2000}
+                }
+            },
+            {
+                "type": "multi_publish",
+                "label": "多平台发布",
+                "icon": "Grid",
+                "color": "#E91E63",
+                "description": "转换并发布内容到多个平台",
+                "params_schema": {
+                    "source_node": {"type": "string", "label": "上游节点 ID"},
+                    "platforms": {"type": "array", "label": "目标平台", "required": True}
                 }
             },
         ]
