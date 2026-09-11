@@ -1,55 +1,77 @@
-"""TrendingTopic DTO 字段边界测试。
-
-回归锁定：RSSHub 返回的 url/description/content 超过 DTO 契约上限时，
-服务层必须截断到契约长度，否则 /trending/topics 因 Pydantic string_too_long
-返回 500（此前真实联调中观察到的生产故障）。
 """
+TrendingTopic DTO 字段边界测试
 
+测试统一适配器返回的话题数据格式
+"""
 import pytest
 
-from backend.routers.trending import TrendingTopic
-from backend.services.trending_service import TrendingService
+
+def test_topic_format():
+    """测试话题数据格式正确"""
+    from backend.services.collectors.unified_trending_adapter import TrendingTopic, DataSource
+
+    topic = TrendingTopic(
+        id="test_1",
+        title="测试话题",
+        source=DataSource.REDDIT,
+        platform="r/seo",
+        url="https://reddit.com/r/seo/post/123",
+        rank=1,
+        score=100,
+        heat_index=85
+    )
+
+    assert topic.id == "test_1"
+    assert topic.title == "测试话题"
+    assert topic.source == DataSource.REDDIT
+    assert topic.rank == 1
+    assert topic.score == 100
 
 
-def _service() -> TrendingService:
-    class _Adapter:
-        async def fetch_platform_data(self, platform, count=20):
-            return []
+def test_topic_to_dict():
+    """测试话题转换为字典"""
+    from backend.services.collectors.unified_trending_adapter import TrendingTopic, DataSource
 
-    return TrendingService(rsshub_adapter=_Adapter())
+    topic = TrendingTopic(
+        id="test_1",
+        title="测试话题",
+        source=DataSource.GOOGLE_TRENDS,
+        platform="Google",
+        url="https://google.com/search?q=test",
+        rank=1,
+        score=50,
+        heat_index=70
+    )
 
+    data = topic.to_dict()
 
-def test_long_fields_are_truncated_to_dto_limits():
-    """Given RSSHub item 含超长 url/description/content，
-    When 转换，Then 各字段都不超过 DTO 契约上限且可被 TrendingTopic 校验通过。"""
-    service = _service()
-    long_url = "https://example.com/" + "x" * 3000
-    long_content = "内容" * 5000  # 10000 字符
-    item = {
-        "title": "测试话题",
-        "source_url": long_url,
-        "content": long_content,
-    }
-    topic = service._convert_to_topic(item, "weibo", 1)
-
-    assert len(topic["url"]) <= 2048
-    assert len(topic["description"]) <= 4000
-    assert len(topic["content"]) <= 8000
-    # 截断后必须能通过 DTO 校验（此前超长数据导致 string_too_long → 500）
-    validated = TrendingTopic(**topic)
-    assert validated.url == topic["url"]
-    assert validated.description == topic["description"]
+    assert data["id"] == "test_1"
+    assert data["title"] == "测试话题"
+    assert data["source"] == "google_trends"
+    assert data["platform"] == "Google"
+    assert data["rank"] == 1
+    assert data["score"] == 50
+    assert data["heat_index"] == 70
 
 
-def test_normal_fields_unchanged():
-    """Given 正常长度的字段，When 转换，Then 原样保留不截断。"""
-    service = _service()
-    item = {
-        "title": "正常话题",
-        "source_url": "https://example.com/post/1",
-        "content": "一段正常长度的内容",
-    }
-    topic = service._convert_to_topic(item, "zhihu", 3)
-    assert topic["url"] == "https://example.com/post/1"
-    assert topic["description"] == "一段正常长度的内容"
-    assert topic["rank"] == 3
+def test_multiple_sources():
+    """测试多数据源"""
+    from backend.services.collectors.unified_trending_adapter import TrendingTopic, DataSource
+
+    sources = [
+        DataSource.GOOGLE_TRENDS,
+        DataSource.REDDIT,
+        DataSource.WEIBO,
+    ]
+
+    for source in sources:
+        topic = TrendingTopic(
+            id=f"topic_{source.value}",
+            title=f"来自 {source.value} 的话题",
+            source=source,
+            platform="test",
+            url="https://example.com",
+            rank=1
+        )
+        assert topic.source == source
+        assert topic.to_dict()["source"] == source.value

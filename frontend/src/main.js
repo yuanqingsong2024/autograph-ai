@@ -21,6 +21,10 @@ import "./styles/unified-large-border-radius.css"; // 统一大圆角系统 - �
 import "./utils/theme-transition-manager";
 import "./utils/unified-transitions";
 
+// 初始化 Sentry 监控
+import { initSentry } from "./plugins/sentry"
+initSentry(router)
+
 const app = createApp(App);
 
 // 注册Element Plus图标

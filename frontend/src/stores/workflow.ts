@@ -334,10 +334,16 @@ export const useWorkflowStore = defineStore("workflow", () => {
   }
 
   function passDataToGeneration(ids: Array<string | number>, autoSwitch = true) {
-    selectedCollectionIds.value = ids;
+    // 添加边界检查：确保 ids 是有效数组
+    if (!Array.isArray(ids) || ids.length === 0) {
+      log.warn("passDataToGeneration: Invalid ids array");
+      return;
+    }
+    
+    selectedCollectionIds.value = [...ids]; // 创建新数组避免引用问题
     generationState.value.form = {
       ...generationState.value.form,
-      sourceDataIds: ids,
+      sourceDataIds: [...ids],
     };
     if (autoSwitch) {
       switchTab("generation");
@@ -345,6 +351,12 @@ export const useWorkflowStore = defineStore("workflow", () => {
   }
 
   function passContentToPublishing(contentId: string | number, autoSwitch = true) {
+    // 添加边界检查：确保 contentId 有效
+    if (contentId === null || contentId === undefined) {
+      log.warn("passContentToPublishing: Invalid contentId");
+      return;
+    }
+    
     selectedGenerationId.value = contentId;
     publishingState.value.form = {
       ...publishingState.value.form,
@@ -377,14 +389,29 @@ export const useWorkflowStore = defineStore("workflow", () => {
   }
 
   function updateCollectionState(state: Partial<CollectionState>) {
+    // 边界检查：确保 state 是有效对象
+    if (!state || typeof state !== "object") {
+      log.warn("updateCollectionState: Invalid state");
+      return;
+    }
     collectionState.value = { ...collectionState.value, ...state };
   }
 
   function updateGenerationState(state: Partial<GenerationState>) {
+    // 边界检查：确保 state 是有效对象
+    if (!state || typeof state !== "object") {
+      log.warn("updateGenerationState: Invalid state");
+      return;
+    }
     generationState.value = { ...generationState.value, ...state };
   }
 
   function updatePublishingState(state: Partial<PublishingState>) {
+    // 边界检查：确保 state 是有效对象
+    if (!state || typeof state !== "object") {
+      log.warn("updatePublishingState: Invalid state");
+      return;
+    }
     publishingState.value = { ...publishingState.value, ...state };
   }
 
@@ -783,9 +810,25 @@ export const useWorkflowStore = defineStore("workflow", () => {
         workflowGuide: workflowGuide.value,
         savedAt: Date.now(),
       };
-      localStorage.setItem(WORKFLOW_STORAGE_KEY, JSON.stringify(stateToSave));
+      const serialized = JSON.stringify(stateToSave);
+      // 检查序列化后的大小，避免超出 localStorage 限制
+      if (serialized.length > 5 * 1024 * 1024) { // 5MB limit
+        log.warn("Workflow state too large, skipping persist:", serialized.length);
+        return;
+      }
+      localStorage.setItem(WORKFLOW_STORAGE_KEY, serialized);
     } catch (e) {
-      log.warn("Failed to persist workflow state:", e);
+      // 处理 quota exceeded 错误
+      if (e instanceof Error && e.name === "QuotaExceededError") {
+        log.warn("LocalStorage quota exceeded, clearing old data");
+        try {
+          localStorage.removeItem(WORKFLOW_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+      } else {
+        log.warn("Failed to persist workflow state:", e);
+      }
     }
   }
 
@@ -793,7 +836,17 @@ export const useWorkflowStore = defineStore("workflow", () => {
     try {
       const savedState = localStorage.getItem(WORKFLOW_STORAGE_KEY);
       if (!savedState) return false;
-      const parsed = JSON.parse(savedState);
+      
+      // 解析前检查是否为有效 JSON
+      let parsed: any;
+      try {
+        parsed = JSON.parse(savedState);
+      } catch {
+        log.warn("Invalid JSON in workflow state, clearing");
+        localStorage.removeItem(WORKFLOW_STORAGE_KEY);
+        return false;
+      }
+      
       const expiryTime = WORKFLOW_EXPIRY_HOURS * 60 * 60 * 1000;
       if (Date.now() - parsed.savedAt > expiryTime) {
         localStorage.removeItem(WORKFLOW_STORAGE_KEY);

@@ -682,6 +682,81 @@ class AuditPage(Base):
 
 
 # =============================================================================
+# GSC 历史数据存储模型
+# =============================================================================
+
+class GSCSnapshot(Base):
+    """GSC 每日快照"""
+    __tablename__ = 'gsc_snapshots'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    property_url = Column(String(500), nullable=False, index=True)
+    date = Column(DateTime, nullable=False, index=True)
+
+    # 汇总数据
+    clicks = Column(Integer, default=0)
+    impressions = Column(Integer, default=0)
+    ctr = Column(Float, default=0.0)
+    avg_position = Column(Float, default=0.0)
+
+    # 元数据
+    created_at = Column(DateTime, default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint('property_url', 'date', name='_gsc_snapshot_uc'),
+    )
+
+
+class GSCKeywordSnapshot(Base):
+    """GSC 关键词快照"""
+    __tablename__ = 'gsc_keyword_snapshots'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    snapshot_id = Column(Integer, ForeignKey('gsc_snapshots.id'), nullable=False, index=True)
+    property_url = Column(String(500), nullable=False, index=True)
+    date = Column(DateTime, nullable=False, index=True)
+
+    keyword = Column(String(500), nullable=False, index=True)
+    clicks = Column(Integer, default=0)
+    impressions = Column(Integer, default=0)
+    ctr = Column(Float, default=0.0)
+    position = Column(Float, default=0.0)
+
+    __table_args__ = (
+        UniqueConstraint('snapshot_id', 'keyword', name='_gsc_kw_snapshot_uc'),
+    )
+
+
+class TrafficAlert(Base):
+    """流量告警记录"""
+    __tablename__ = 'traffic_alerts'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    property_url = Column(String(500), nullable=False, index=True)
+
+    alert_type = Column(String(32), nullable=False)  # surge/drop/trend_change
+    severity = Column(String(16), nullable=False)  # info/warning/critical
+    metric_name = Column(String(32), nullable=False)  # clicks/impressions/ctr/position
+    current_value = Column(Float, default=0)
+    previous_value = Column(Float, default=0)
+    change_percent = Column(Float, default=0)
+    change_absolute = Column(Float, default=0)
+
+    period = Column(String(32))  # 周期标识
+    compared_period = Column(String(32))  # 对比周期
+    possible_causes = Column(Text)  # JSON
+    recommended_actions = Column(Text)  # JSON
+
+    status = Column(String(16), default='active')  # active/acknowledged/resolved
+    notes = Column(Text)
+    created_at = Column(DateTime, default=func.now())
+    resolved_at = Column(DateTime, nullable=True)
+
+    user = relationship("User")
+
+
+# =============================================================================
 # 导出
 # =============================================================================
 
@@ -717,4 +792,7 @@ __all__ = [
     "SEOQuotaModel",
     "WebsiteAuditReport",
     "AuditPage",
+    "GSCSnapshot",
+    "GSCKeywordSnapshot",
+    "TrafficAlert",
 ]

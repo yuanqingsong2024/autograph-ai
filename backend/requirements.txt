@@ -31,9 +31,12 @@ cryptography>=42.0.0
 psutil>=5.9.8
 slowapi>=0.1.9
 redis>=5.0.0
+sentry-sdk[fastapi]>=1.40.0
 ypy-websocket>=0.12.0
 y-py>=0.6.0
 jieba>=0.42
+# 热点话题数据源
+pytrends>=4.10.0
 # 内容处理 SDK（本仓库内独立包，editable 安装；目录名 autograph-content-sdk 与包名 autograph_content_sdk
 # 刻意不同，以避免仓库根作为 sys.path 时把外层目录当作命名空间包而遮蔽已安装的包）
 -e ../autograph-content-sdk

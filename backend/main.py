@@ -18,6 +18,7 @@ import os
 import sys
 import logging
 from datetime import datetime
+import uuid
 
 # =============================================================================
 # 环境初始化
@@ -41,6 +42,7 @@ for path in [str(BACKEND_DIR), str(PROJECT_ROOT)]:
 
 from core.logging_config import setup_logging
 from core.monitoring import get_monitoring_service
+from core.sentry_config import init_sentry
 
 setup_logging(
     log_level=os.getenv("LOG_LEVEL", "INFO"),
@@ -50,6 +52,14 @@ setup_logging(
     max_file_size=int(os.getenv("LOG_FILE_MAX_SIZE", "100")),
     backup_count=int(os.getenv("LOG_FILE_BACKUP_COUNT", "10"))
 )
+
+logger = logging.getLogger(__name__)
+
+sentry = init_sentry()
+if sentry:
+    logger.info("Sentry 监控已初始化")
+else:
+    logger.info("Sentry 监控未启用（未配置 SENTRY_DSN）")
 
 monitoring_service = get_monitoring_service()
 
@@ -206,20 +216,20 @@ async def lifespan(app: FastAPI):
 
     # 初始化热门话题后台调度器
     scheduler = None
-    rsshub_adapter = None
+    unified_adapter = None
     try:
         # 导入调度器和服务
         try:
             from services.background_scheduler import init_scheduler, shutdown_scheduler
             from services.trending_service import get_trending_service, init_trending_service
-            from services.collectors.rsshub_adapter import RSSHubAdapter
+            from services.collectors.unified_trending_adapter import init_unified_adapter
             from repositories.trending_repository import init_trending_repository
         except ImportError:
             from backend.services.background_scheduler import init_scheduler, shutdown_scheduler
             from backend.services.trending_service import get_trending_service, init_trending_service
-            from backend.services.collectors.rsshub_adapter import RSSHubAdapter
+            from backend.services.collectors.unified_trending_adapter import init_unified_adapter
             from backend.repositories.trending_repository import init_trending_repository
-        
+
         if os.getenv("SKIP_SCHEDULER"):
             startup_logger.info("Skipping scheduler initialization (SKIP_SCHEDULER is set)")
             yield
@@ -228,60 +238,64 @@ async def lifespan(app: FastAPI):
         # 初始化 TrendingRepository（数据库访问层）
         trending_repository = init_trending_repository()
         startup_logger.info("TrendingRepository 初始化完成")
-        
-        # 初始化 RSSHub 适配器
-        rsshub_adapter = RSSHubAdapter()
-        await rsshub_adapter.__aenter__()
-        
+
+        # 初始化统一数据源适配器
+        unified_adapter = await init_unified_adapter()
+        startup_logger.info("统一热点话题适配器初始化完成")
+
         # 初始化热门话题服务（注入 repository）
         trending_service = init_trending_service(
-            rsshub_adapter=rsshub_adapter, 
             repository=trending_repository,
             cache_ttl=300
         )
-        
-        # 定义刷新回调函数（使用新的数据库刷新方法）
+
+        # 定义刷新回调函数（使用新的统一适配器）
         async def refresh_callback():
             """
             后台刷新回调函数
-            
-            从 RSSHub 获取数据并更新数据库
+
+            从多个数据源获取数据并更新数据库
             """
             startup_logger.info("后台调度器：开始刷新热门话题数据到数据库")
-            result = await trending_service.refresh_topics_from_rsshub()
-            startup_logger.info(
-                f"后台调度器：刷新完成，成功 {len(result.get('success_platforms', []))} 个平台，"
-                f"失败 {len(result.get('failed_platforms', []))} 个平台，"
-                f"保存 {result.get('topics_count', 0)} 条话题"
-            )
-            return result
-        
+            try:
+                topics = await unified_adapter.get_mixed_trending(limit=50)
+                # 保存到数据库
+                for topic in topics:
+                    await trending_repository.save_topic(topic.to_dict())
+                startup_logger.info(
+                    f"后台调度器：刷新完成，获取 {len(topics)} 个话题"
+                )
+                return {"topics_count": len(topics)}
+            except Exception as e:
+                startup_logger.error(f"刷新话题失败: {e}")
+                return {"error": str(e)}
+
         # 获取刷新间隔配置（默认 30 分钟）
         refresh_interval = int(os.getenv('TRENDING_REFRESH_INTERVAL', '1800'))
-        
-        # 初始化并启动调度器（注入 repository 用于启动时检查数据新鲜度）
+
+        # 初始化并启动调度器
         scheduler = await init_scheduler(
             refresh_callback=refresh_callback,
             interval=refresh_interval,
             auto_start=True,
             repository=trending_repository
         )
-        
+
         # 关联调度器到服务
         trending_service.set_scheduler(scheduler)
-        
+
         logger.info(f"✅ 热门话题后台调度器已启动（刷新间隔: {refresh_interval}秒）")
         startup_logger.info(f"热门话题后台调度器已启动，刷新间隔: {refresh_interval}秒")
-        
+
     except Exception as e:
         logger.error(f"⚠️ 热门话题后台调度器启动失败: {str(e)}")
         startup_logger.warning(f"热门话题后台调度器启动失败: {str(e)}", exc_info=True)
-    
+
     yield
-    
+
     # 关闭时的清理工作
     startup_logger.info("应用正在关闭，开始清理资源...")
-    
+
     # 停止后台调度器
     if scheduler:
         try:
@@ -290,15 +304,7 @@ async def lifespan(app: FastAPI):
             startup_logger.info("热门话题后台调度器已停止")
         except Exception as e:
             logger.warning(f"⚠️ 停止调度器时出错: {str(e)}")
-            startup_logger.error(f"停止调度器时出错: {str(e)}", exc_info=True)
-    
-    # 关闭 RSSHub 适配器
-    if rsshub_adapter:
-        try:
-            await rsshub_adapter.__aexit__(None, None, None)
-            startup_logger.info("RSSHub 适配器已关闭")
-        except Exception as e:
-            startup_logger.error(f"关闭 RSSHub 适配器时出错: {str(e)}", exc_info=True)
+            startup_logger.error(f"停止调度器时出错: {str(e)}")
     
     startup_logger.info("应用清理完成")
 
@@ -503,9 +509,8 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 async def general_exception_handler(request: Request, exc: Exception):
     """
     通用异常全局处理器
-    
+
     处理所有未捕获的异常，返回统一格式的错误响应
-    注意：不向用户暴露内部错误细节
     Validates: Requirements 4.2, 6.4
     """
     error_logger.exception(
@@ -516,7 +521,7 @@ async def general_exception_handler(request: Request, exc: Exception):
             "exception_type": type(exc).__name__
         }
     )
-    
+
     return JSONResponse(
         status_code=500,
         content={
@@ -525,6 +530,39 @@ async def general_exception_handler(request: Request, exc: Exception):
             "message": "服务器内部错误，请稍后重试",
             "timestamp": datetime.now().isoformat()
         }
+    )
+
+
+@app.exception_handler(Exception)
+async def rfc7807_exception_handler(request: Request, exc: Exception):
+    """
+    RFC 7807 Problem Details 全局异常处理器
+
+    为所有未捕获异常提供符合 RFC 7807 标准的响应格式
+    """
+    correlation_id = str(uuid.uuid4())
+
+    from models.api_response import RFC7807ProblemDetails
+
+    problem = RFC7807ProblemDetails.from_error(
+        error=exc,
+        instance=str(request.url.path),
+        correlation_id=correlation_id
+    )
+
+    error_logger.error(
+        f"RFC7807 Error: {problem.error_code} - {problem.title}",
+        extra={
+            "correlation_id": correlation_id,
+            "path": request.url.path,
+            "method": request.method
+        }
+    )
+
+    return JSONResponse(
+        status_code=problem.status,
+        content=problem.to_dict(),
+        headers={"X-Correlation-ID": correlation_id}
     )
 
 # 配置 CORS：统一使用 core.settings，避免入口和业务配置来源不一致。
@@ -656,6 +694,18 @@ app.include_router(citation_tracker.router, tags=["AI 引用追踪"])
 app.include_router(geo.router, tags=["GEO"])
 app.include_router(geo_promotion.router, tags=["GEO Promotion"])
 app.include_router(website_audit.router, tags=["Website Audit"])
+
+# 新增：GEO 评分和 SEO 增长功能
+try:
+    from backend.routers import geo_score, keyword_quick_wins, traffic_alerts, seo_chat, mcp_compatible, organizations
+    app.include_router(organizations.router, tags=["组织管理"])
+    app.include_router(geo_score.router, tags=["GEO 评分"])
+    app.include_router(keyword_quick_wins.router, tags=["Quick-Win 关键词"])
+    app.include_router(traffic_alerts.router, tags=["流量预警"])
+    app.include_router(seo_chat.router, tags=["SEO 聊天"])
+    app.include_router(mcp_compatible.router, tags=["MCP 兼容接口"])
+except ImportError as e:
+    logger.warning(f"⚠️ 新增 SEO/GEO 功能路由导入失败: {e}")
 
 # 健康检查（轻量级，用于负载均衡器探针）
 _app_start_time = datetime.now()

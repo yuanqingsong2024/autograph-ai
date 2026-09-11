@@ -1,0 +1,46 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "キャンセル",
+    "confirm": "確認",
+    "delete": "削除",
+    "edit": "編集",
+    "search": "検索",
+    "loading": "読み込み中...",
+    "success": "成功",
+    "error": "エラー",
+    "warning": "警告",
+    "info": "情報"
+  },
+  "nav": {
+    "dashboard": "ダッシュボード",
+    "keywords": "キーワード",
+    "content": "コンテンツ",
+    "seo": "SEO分析",
+    "geo": "GEO最適化",
+    "publish": "公開管理",
+    "settings": "設定"
+  },
+  "auth": {
+    "login": "ログイン",
+    "register": "登録",
+    "logout": "ログアウト",
+    "email": "メールアドレス",
+    "password": "パスワード",
+    "username": "ユーザー名"
+  },
+  "dashboard": {
+    "title": "概要",
+    "keywords": "キーワード数",
+    "content": "コンテンツ数",
+    "publish": "公開済み",
+    "traffic": "トラフィック"
+  },
+  "pricing": {
+    "free": "無料プラン",
+    "pro": "プロプラン",
+    "agency": "Agency プラン",
+    "enterprise": "エンタープライズ",
+    "perMonth": "/月"
+  }
+}

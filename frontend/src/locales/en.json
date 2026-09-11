@@ -1,0 +1,58 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search",
+    "loading": "Loading...",
+    "success": "Success",
+    "error": "Error",
+    "warning": "Warning",
+    "info": "Info"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "keywords": "Keywords",
+    "content": "Content",
+    "seo": "SEO Analysis",
+    "geo": "GEO Optimization",
+    "publish": "Publishing",
+    "settings": "Settings"
+  },
+  "auth": {
+    "login": "Login",
+    "register": "Register",
+    "logout": "Logout",
+    "email": "Email",
+    "password": "Password",
+    "username": "Username"
+  },
+  "dashboard": {
+    "title": "Overview",
+    "keywords": "Keywords",
+    "content": "Content",
+    "publish": "Published",
+    "traffic": "Traffic Trends"
+  },
+  "seo": {
+    "keywordResearch": "Keyword Research",
+    "contentOptimization": "Content Optimization",
+    "trafficAnalysis": "Traffic Analysis",
+    "competitorAnalysis": "Competitor Analysis"
+  },
+  "geo": {
+    "citabilityScore": "GEO Citability Score",
+    "answerBlock": "Answer Block Optimization",
+    "eeat": "E-E-A-T Assessment",
+    "chatbot": "GEO Assistant"
+  },
+  "pricing": {
+    "free": "Free",
+    "pro": "Pro",
+    "agency": "Agency",
+    "enterprise": "Enterprise",
+    "perMonth": "/month"
+  }
+}

@@ -5,11 +5,16 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? "line" : "list",
+  // CI 环境使用 HTML 报告，便于在 CI artifacts 中查看
+  reporter: process.env.CI ? [["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://127.0.0.1:6655",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
+    video: "on-first-retry",
+    // 全局超时配置
+    actionTimeout: 10_000,
+    navigationTimeout: 30_000,
   },
   webServer: {
     // Use the production preview in CI so E2E tests exercise the built app.
@@ -27,4 +32,6 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
+  // 全局 teardown
+  globalTeardown: undefined,
 });

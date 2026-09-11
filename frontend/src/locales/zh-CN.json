@@ -1,0 +1,58 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "取消",
+    "confirm": "确认",
+    "delete": "删除",
+    "edit": "编辑",
+    "search": "搜索",
+    "loading": "加载中...",
+    "success": "操作成功",
+    "error": "操作失败",
+    "warning": "警告",
+    "info": "提示"
+  },
+  "nav": {
+    "dashboard": "仪表盘",
+    "keywords": "关键词研究",
+    "content": "内容创作",
+    "seo": "SEO 分析",
+    "geo": "GEO 优化",
+    "publish": "发布管理",
+    "settings": "设置"
+  },
+  "auth": {
+    "login": "登录",
+    "register": "注册",
+    "logout": "退出登录",
+    "email": "邮箱",
+    "password": "密码",
+    "username": "用户名"
+  },
+  "dashboard": {
+    "title": "数据概览",
+    "keywords": "关键词总数",
+    "content": "内容数量",
+    "publish": "发布记录",
+    "traffic": "流量趋势"
+  },
+  "seo": {
+    "keywordResearch": "关键词研究",
+    "contentOptimization": "内容优化",
+    "trafficAnalysis": "流量分析",
+    "competitorAnalysis": "竞品分析"
+  },
+  "geo": {
+    "citabilityScore": "GEO 可引用性分数",
+    "answerBlock": "Answer Block 优化",
+    "eeat": "E-E-A-T 评估",
+    "chatbot": "GEO 智能助手"
+  },
+  "pricing": {
+    "free": "免费版",
+    "pro": "专业版",
+    "agency": "团队版",
+    "enterprise": "企业版",
+    "perMonth": "/月"
+  }
+}

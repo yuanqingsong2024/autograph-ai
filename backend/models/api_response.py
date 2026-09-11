@@ -394,12 +394,12 @@ class ServiceError(Exception):
 class DatabaseError(Exception):
     """
     数据库操作错误
-    
+
     用于数据库连接、查询、写入等操作失败的场景
     Validates: Requirements 6.4
     """
     def __init__(
-        self, 
+        self,
         operation: str,
         message: Optional[str] = None,
         details: Optional[Dict] = None
@@ -409,21 +409,119 @@ class DatabaseError(Exception):
         self.message = message or f"数据库操作失败: {operation}"
         self.details = details or {}
         super().__init__(self.message)
-        
-        # 记录错误日志
+
         logger.error(f"DatabaseError: {operation} - {self.message}", extra={
             "operation": operation,
             "details": details
         })
-    
+
     def to_response(self) -> "APIResponse":
-        """转换为API响应"""
-        # 不向用户暴露数据库操作细节
         return APIResponse.error(
             message="数据库操作失败，请稍后重试",
             error_code=self.code
         )
-    
+
     def get_http_status(self) -> int:
-        """获取HTTP状态码"""
         return 500
+
+
+class RFC7807ProblemDetails:
+    """
+    RFC 7807 Problem Details 标准响应
+
+    提供符合 RFC 7807 标准的错误响应格式
+    https://www.rfc-editor.org/rfc/rfc7807
+    """
+    def __init__(
+        self,
+        error_code: str,
+        title: str,
+        detail: Optional[str] = None,
+        status: int = 500,
+        instance: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        extra: Optional[Dict[str, Any]] = None
+    ):
+        self.type = f"https://autograph.ai/errors/{error_code}"
+        self.title = title
+        self.status = status
+        self.detail = detail or title
+        self.instance = instance
+        self.error_code = error_code
+        self.correlation_id = correlation_id
+        self.extra = extra or {}
+
+    def to_dict(self) -> Dict[str, Any]:
+        result = {
+            "type": self.type,
+            "title": self.title,
+            "status": self.status,
+            "detail": self.detail,
+            "error_code": self.error_code,
+        }
+        if self.instance:
+            result["instance"] = self.instance
+        if self.correlation_id:
+            result["correlation_id"] = self.correlation_id
+        result.update(self.extra)
+        return result
+
+    @classmethod
+    def from_error(cls, error: Exception, instance: str, correlation_id: str = None) -> "RFC7807ProblemDetails":
+        """从异常创建 Problem Details"""
+        if isinstance(error, ConfigError):
+            return cls(
+                error_code=error.code.value,
+                title=error.message,
+                detail=error.message,
+                status=error.get_http_status(),
+                instance=instance,
+                correlation_id=correlation_id,
+                extra={"details": error.details}
+            )
+        elif isinstance(error, ServiceError):
+            return cls(
+                error_code=error.code.value,
+                title=error.message,
+                detail=error.message,
+                status=error.get_http_status(),
+                instance=instance,
+                correlation_id=correlation_id,
+                extra={"service": error.service}
+            )
+        elif isinstance(error, DatabaseError):
+            return cls(
+                error_code=error.code.value,
+                title="数据库错误",
+                detail="数据库操作失败，请稍后重试",
+                status=500,
+                instance=instance,
+                correlation_id=correlation_id
+            )
+        elif isinstance(error, HTTPException):
+            status_code_map = {
+                400: ("BAD_REQUEST", "无效请求"),
+                401: ("UNAUTHORIZED", "未授权"),
+                403: ("FORBIDDEN", "权限不足"),
+                404: ("NOT_FOUND", "资源不存在"),
+                429: ("RATE_LIMIT", "请求过于频繁"),
+                500: ("INTERNAL_ERROR", "服务器内部错误"),
+            }
+            code, title = status_code_map.get(error.status_code, ("INTERNAL_ERROR", "服务器错误"))
+            return cls(
+                error_code=code,
+                title=title,
+                detail=str(error.detail) if error.detail else title,
+                status=error.status_code,
+                instance=instance,
+                correlation_id=correlation_id
+            )
+        else:
+            return cls(
+                error_code="INTERNAL_ERROR",
+                title="服务器内部错误",
+                detail="发生未知错误，请稍后重试",
+                status=500,
+                instance=instance,
+                correlation_id=correlation_id
+            )

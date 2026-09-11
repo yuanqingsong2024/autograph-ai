@@ -30,6 +30,11 @@ const GeoOptimize = () => import("@/views/GEO/GEOOptimize.vue");
 const GeoMonitor = () => import("@/views/GEO/Monitor.vue");
 const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
 const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
+const GeoChat = () => import("@/views/GEO/GEOChat.vue");
+const Geo3DDashboard = () => import("@/views/GEO/GEO3DDashboard.vue");
+
+// 定价页面
+const Pricing = () => import("@/views/Billing/Pricing.vue");
 
 // 工作台
 const Workspace = () => import("@/views/Workspace/index.vue");
@@ -218,6 +223,36 @@ const routes = [
         meta: {
           title: "GEO 推广工作台",
           icon: "Promotion",
+        },
+      },
+      // GEO 智能对话
+      {
+        path: "geo/chat",
+        name: "GeoChat",
+        component: GeoChat,
+        meta: {
+          title: "GEO 智能助手",
+          icon: "ChatDotRound",
+        },
+      },
+      // GEO 3D 可视化仪表盘
+      {
+        path: "geo/dashboard-3d",
+        name: "Geo3DDashboard",
+        component: Geo3DDashboard,
+        meta: {
+          title: "GEO 3D 可视化",
+          icon: "DataBoard",
+        },
+      },
+      // 定价套餐
+      {
+        path: "pricing",
+        name: "Pricing",
+        component: Pricing,
+        meta: {
+          title: "定价套餐",
+          icon: "Tickets",
         },
       },
       // 独立页面路由（提供完整功能，支持直接访问）

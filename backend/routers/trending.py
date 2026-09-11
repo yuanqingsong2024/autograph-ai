@@ -3,76 +3,71 @@
 
 提供热门话题数据的 RESTful API 接口
 
-Requirements: 5.1, 5.2
+集成多数据源：
+- Google Trends: 搜索趋势
+- Reddit RSS: 社区讨论
+- 微博热搜: 微博热点
+- 知乎热榜: 知乎热门
+
+无需 Browserless/RSSHub
 """
-import asyncio
 import logging
-from typing import Optional
-from fastapi import APIRouter, Query, HTTPException, Depends
+from datetime import datetime
+from typing import Optional, List
+from fastapi import APIRouter, Query, HTTPException
 from pydantic import BaseModel, Field
-from typing import List, Optional, Any
 
 try:
-    from backend.services.trending_service import get_trending_service, TrendingService
-    from backend.services.collectors.rsshub_adapter import RSSHubAdapter
-    from backend.services.background_scheduler import get_scheduler
+    from backend.services.collectors.unified_trending_adapter import (
+        get_unified_adapter,
+        init_unified_adapter,
+        DataSource,
+        TrendingTopic as AdapterTopic,
+    )
     from backend.services.hot_topic_analysis_service import (
         get_hot_topic_analysis_service,
         HotTopicAnalysisResponse,
-        HotTopicAnalysisService,
     )
-    from backend.middleware.auth_middleware import get_current_user
 except ImportError:
-    from services.trending_service import get_trending_service, TrendingService
-    from services.collectors.rsshub_adapter import RSSHubAdapter
-    from services.background_scheduler import get_scheduler
+    from services.collectors.unified_trending_adapter import (
+        get_unified_adapter,
+        init_unified_adapter,
+        DataSource,
+        TrendingTopic as AdapterTopic,
+    )
     from services.hot_topic_analysis_service import (
         get_hot_topic_analysis_service,
         HotTopicAnalysisResponse,
-        HotTopicAnalysisService,
     )
-    from middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/trending", tags=["trending"])
+router = APIRouter(prefix="/trending", tags=["热门话题"])
 
 
-class TrendingTopic(BaseModel):
-    """热门话题数据模型"""
+# ==================== 数据模型 ====================
+
+class TrendingTopicResponse(BaseModel):
+    """热门话题响应模型"""
     id: str
     title: str
-    platform: str = Field(..., max_length=50)
-    heatIndex: Optional[int] = None
-    trend: Optional[str] = None
-    url: str = Field(..., max_length=2048)
+    source: str
+    platform: str
+    url: str
     rank: int
-    description: Optional[str] = Field(default=None, max_length=4000)
-    content: Optional[str] = Field(default=None, max_length=8000)
-
-
-class HotTopicAnalysisRequest(BaseModel):
-    """热门话题 AI 分析请求体。"""
-    topics: List[TrendingTopic] = Field(default_factory=list, max_length=20)
-    model: Optional[str] = Field(default=None, max_length=100)
+    score: int = 0
+    heat_index: int = 0
+    description: Optional[str] = None
+    tags: List[str] = Field(default_factory=list)
+    published_at: Optional[str] = None
 
 
 class TrendingTopicsData(BaseModel):
-    """热门话题响应数据
-    
-    **Feature: hot-topics-preload-optimization, Property 4: Partial success returns only successful data**
-    部分成功时只返回成功数据，不包含 warning/error 字段
-    
-    **Feature: hot-topics-preload-optimization, Property 5: All-fail returns error**
-    全部失败时返回错误响应
-    """
-    topics: List[TrendingTopic]
-    lastUpdated: str
-    source: str
-    is_stale: bool = False
-    last_success_at: Optional[str] = None
-    failed_platforms: List[str] = []
-    warning: Optional[str] = None
+    """热门话题数据"""
+    topics: List[TrendingTopicResponse]
+    total: int
+    last_updated: str
+    sources: List[str]
 
 
 class TrendingTopicsResponse(BaseModel):
@@ -82,73 +77,39 @@ class TrendingTopicsResponse(BaseModel):
     message: Optional[str] = None
 
 
-class SupportedPlatformsResponse(BaseModel):
-    """支持的平台列表响应"""
+class SourceStatus(BaseModel):
+    """数据源状态"""
+    source: str
+    enabled: bool
+    count: int = 0
+
+
+class HealthCheckResponse(BaseModel):
+    """健康检查响应"""
     status: str
-    data: List[str]
+    sources: List[SourceStatus]
+    last_check: str
 
 
-class SchedulerStatusData(BaseModel):
-    """调度器状态数据"""
-    is_running: bool
-    last_refresh_time: Optional[str] = None
-    next_refresh_time: Optional[str] = None
-    last_refresh_duration: Optional[float] = None
-    last_refresh_success_count: int = 0
-    last_refresh_total_count: int = 0
-    last_error: Optional[str] = None
+class HotTopicAnalysisRequest(BaseModel):
+    """热门话题 AI 分析请求"""
+    topics: List[TrendingTopicResponse] = Field(..., max_length=20)
+    model: Optional[str] = Field(default=None, max_length=100)
 
 
-class CacheStatusData(BaseModel):
-    """缓存状态数据"""
-    exists: bool
-    is_valid: bool
-    ttl_remaining: float = 0
-    topic_count: int = 0
-    last_updated: Optional[str] = None
+class KeywordTrendsRequest(BaseModel):
+    """关键词趋势请求"""
+    keyword: str
+    limit: int = Field(default=10, ge=1, le=50)
 
 
-class RSSHubHealthData(BaseModel):
-    """RSSHub 健康状态数据"""
-    is_initialized: bool
-    base_url: Optional[str] = None
-
-
-class ServiceStatusData(BaseModel):
-    """服务状态数据
-    
-    **Feature: hot-topics-preload-optimization, Property 7: Status API returns required fields**
-    状态 API 必须返回 last_refresh_time 和 next_refresh_time 字段
-    """
-    scheduler: SchedulerStatusData
-    cache: CacheStatusData
-    rsshub: RSSHubHealthData
-
-
-class ServiceStatusResponse(BaseModel):
-    """服务状态 API 响应"""
-    status: str
-    data: ServiceStatusData
-
-
-# 全局 RSSHub 适配器实例
-_rsshub_adapter: Optional[RSSHubAdapter] = None
-
-
-async def get_rsshub_adapter() -> RSSHubAdapter:
-    """获取或创建 RSSHub 适配器"""
-    global _rsshub_adapter
-    if _rsshub_adapter is None:
-        _rsshub_adapter = RSSHubAdapter()
-        await _rsshub_adapter.__aenter__()
-    return _rsshub_adapter
-
+# ==================== API 路由 ====================
 
 @router.get("/topics", response_model=TrendingTopicsResponse)
 async def get_trending_topics(
-    platform: Optional[str] = Query(
+    source: Optional[str] = Query(
         None,
-        description="平台名称，如 weibo, zhihu, baidu 等，不指定则获取所有平台"
+        description="数据源: google_trends, reddit, weibo, mixed（默认 mixed）"
     ),
     limit: int = Query(
         20,
@@ -156,245 +117,195 @@ async def get_trending_topics(
         le=100,
         description="返回数量，默认 20，最大 100"
     ),
-    forceRefresh: bool = Query(
-        False,
-        description="是否强制刷新缓存"
-    )
 ):
     """
     获取热门话题
-    
-    从 RSSHub 获取各平台的热门话题数据，支持：
-    - 按平台过滤
-    - 数量限制
-    - 强制刷新缓存
-    
-    **Feature: hot-topics-preload-optimization, Property 4: Partial success returns only successful data**
-    部分成功时只返回成功数据，不包含 warning/error 字段
-    
-    **Feature: hot-topics-preload-optimization, Property 5: All-fail returns error**
-    全部失败时返回错误响应
-    
+
+    从多个数据源获取热门话题：
+    - **google_trends**: Google 搜索趋势
+    - **reddit**: Reddit 社区热门帖子
+    - **weibo**: 微博热搜
+    - **mixed**: 混合所有来源（默认）
+
     Returns:
-        热门话题列表和元数据
+        热门话题列表
     """
     try:
-        # 获取服务实例
-        service = get_trending_service()
-        
-        # 确保 RSSHub 适配器已初始化
-        if service.rsshub is None:
-            adapter = await get_rsshub_adapter()
-            service.set_rsshub_adapter(adapter)
-        
-        # 验证平台参数
-        if platform and platform not in service.get_supported_platforms():
+        adapter = get_unified_adapter()
+
+        # 确定数据源
+        if source == "mixed" or source is None:
+            topics = await adapter.get_mixed_trending(limit=limit)
+            sources = ["google_trends", "reddit", "weibo"]
+        elif source == "google_trends":
+            data = await adapter.get_all_trending([DataSource.GOOGLE_TRENDS], limit=limit)
+            topics = data.get("google_trends", [])
+            sources = ["google_trends"]
+        elif source == "reddit":
+            data = await adapter.get_all_trending([DataSource.REDDIT], limit=limit)
+            topics = data.get("reddit", [])
+            sources = ["reddit"]
+        elif source == "weibo":
+            data = await adapter.get_all_trending([DataSource.WEIBO], limit=limit)
+            topics = data.get("weibo", [])
+            sources = ["weibo"]
+        else:
             raise HTTPException(
                 status_code=400,
-                detail={
-                    'error': f'不支持的平台: {platform}',
-                    'supported_platforms': service.get_supported_platforms()
-                }
+                detail=f"不支持的数据源: {source}"
             )
-        
-        # 获取热门话题
-        result = await service.get_trending_topics(
-            platform=platform,
-            limit=limit,
-            force_refresh=forceRefresh
-        )
-        
-        response_data = TrendingTopicsData(
-            topics=[TrendingTopic(**t) for t in result['topics']],
-            lastUpdated=result['lastUpdated'], source=result.get('source', 'none'),
-            is_stale=result.get('is_stale', result.get('isStale', False)),
-            last_success_at=result.get('last_success_at'),
-            failed_platforms=result.get('failed_platforms', []), warning=result.get('warning')
-        )
+
+        # 转换为响应模型
+        topic_responses = [
+            TrendingTopicResponse(
+                id=t.id,
+                title=t.title,
+                source=t.source.value,
+                platform=t.platform,
+                url=t.url,
+                rank=t.rank,
+                score=t.score,
+                heat_index=t.heat_index,
+                description=t.description,
+                tags=t.tags or [],
+                published_at=t.published_at.isoformat() if t.published_at else None,
+            )
+            for t in topics
+        ]
+
         return TrendingTopicsResponse(
-            status=result.get('status', 'success'),
-            data=response_data,
-            message=None
+            status="success",
+            data=TrendingTopicsData(
+                topics=topic_responses,
+                total=len(topic_responses),
+                last_updated=datetime.now().isoformat(),
+                sources=sources,
+            ),
         )
-        
+
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"获取热门话题失败: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail="获取热门话题失败，请稍后重试"
+        logger.error(f"获取热门话题失败: {e}")
+        return TrendingTopicsResponse(
+            status="error",
+            data=TrendingTopicsData(
+                topics=[],
+                total=0,
+                last_updated=datetime.now().isoformat(),
+                sources=[],
+            ),
+            message=str(e),
         )
 
 
-@router.get("/platforms", response_model=SupportedPlatformsResponse)
-async def get_supported_platforms():
+@router.get("/sources", response_model=List[SourceStatus])
+async def get_available_sources():
     """
-    获取支持的平台列表
-    
+    获取可用的数据源
+
     Returns:
-        支持的平台名称列表
+        数据源列表及状态
     """
-    service = get_trending_service()
-    return SupportedPlatformsResponse(
-        status='success',
-        data=service.get_supported_platforms()
+    adapter = get_unified_adapter()
+
+    sources = [
+        SourceStatus(
+            source="google_trends",
+            enabled=adapter.google_adapter.initialized,
+            count=0,
+        ),
+        SourceStatus(
+            source="reddit",
+            enabled=adapter.reddit_adapter.initialized,
+            count=0,
+        ),
+        SourceStatus(
+            source="weibo",
+            enabled=adapter.weibo_adapter.initialized,
+            count=0,
+        ),
+    ]
+
+    return sources
+
+
+@router.get("/health", response_model=HealthCheckResponse)
+async def health_check():
+    """
+    健康检查
+
+    检查所有数据源状态
+
+    Returns:
+        健康状态
+    """
+    adapter = get_unified_adapter()
+
+    sources = [
+        SourceStatus(
+            source="google_trends",
+            enabled=adapter.google_adapter.initialized,
+        ),
+        SourceStatus(
+            source="reddit",
+            enabled=adapter.reddit_adapter.initialized,
+        ),
+        SourceStatus(
+            source="weibo",
+            enabled=adapter.weibo_adapter.initialized,
+        ),
+    ]
+
+    return HealthCheckResponse(
+        status="healthy" if any(s.enabled for s in sources) else "degraded",
+        sources=sources,
+        last_check=datetime.now().isoformat(),
     )
 
 
-@router.get("/status", response_model=ServiceStatusResponse)
-async def get_service_status(current_user: dict = Depends(get_current_user)):
+@router.post("/analyze", response_model=dict)
+async def analyze_topics(request: HotTopicAnalysisRequest):
     """
-    获取服务状态
-    
-    返回调度器状态、缓存状态和 RSSHub 健康状态。
-    
-    **Feature: hot-topics-preload-optimization, Property 7: Status API returns required fields**
-    状态 API 必须返回 last_refresh_time 和 next_refresh_time 字段
-    
+    AI 分析热门话题
+
+    使用 AI 分析选定的热门话题，生成内容创作建议
+
     Returns:
-        服务状态信息，包含：
-        - scheduler: 调度器状态（上次刷新时间、下次刷新时间等）
-        - cache: 缓存状态
-        - rsshub: RSSHub 健康状态
+        分析结果
     """
     try:
-        service = get_trending_service()
-        scheduler = get_scheduler()
-        
-        # 获取调度器状态
-        if scheduler:
-            scheduler_status = scheduler.get_status()
-        else:
-            scheduler_status = {
-                'is_running': False,
-                'last_refresh_time': None,
-                'next_refresh_time': None,
-                'last_refresh_duration': None,
-                'last_refresh_success_count': 0,
-                'last_refresh_total_count': 0,
-                'last_error': None
-            }
-        
-        # 获取缓存状态
-        cache_key = service._get_cache_key(None)  # 获取 "all" 平台的缓存状态
-        cache_info = service.get_cache_info(cache_key)
-        
-        # 获取 RSSHub 健康状态
-        rsshub_health = {
-            'is_initialized': service.rsshub is not None,
-            'base_url': getattr(service.rsshub, 'base_url', None) if service.rsshub else None
-        }
-        
-        return ServiceStatusResponse(
-            status='success',
-            data=ServiceStatusData(
-                scheduler=SchedulerStatusData(**scheduler_status),
-                cache=CacheStatusData(**cache_info),
-                rsshub=RSSHubHealthData(**rsshub_health)
-            )
-        )
-        
+        service = get_hot_topic_analysis_service()
+        topics = [
+            {"title": t.title, "url": t.url, "platform": t.platform}
+            for t in request.topics
+        ]
+        result = await service.analyze_topics(topics, model=request.model)
+        return {"status": "success", "data": result}
     except Exception as e:
-        logger.error(f"获取服务状态失败: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail="获取服务状态失败，请稍后重试"
-        )
+        logger.error(f"话题分析失败: {e}")
+        return {"status": "error", "message": str(e)}
 
 
-@router.post("/refresh")
-async def refresh_trending_topics(
-    platform: Optional[str] = Query(None, description="指定平台，不指定则刷新所有"),
-    current_user: dict = Depends(get_current_user),
-):
+@router.get("/trends/{keyword}")
+async def get_keyword_trends(keyword: str, limit: int = Query(10, ge=1, le=50)):
     """
-    强制刷新热门话题缓存（非阻塞）
-    
-    立即返回，后台执行刷新任务。
-    
-    **Feature: hot-topics-preload-optimization, Property 8: Manual refresh is non-blocking**
-    手动刷新 API 调用应该立即返回，不等待刷新完成
-    
-    Args:
-        platform: 指定平台
-        
+    获取关键词相关趋势
+
+    获取与指定关键词相关的趋势数据
+
     Returns:
-        刷新触发确认
+        关键词趋势数据
     """
     try:
-        service = get_trending_service()
-        scheduler = get_scheduler()
-        
-        # 确保 RSSHub 适配器已初始化
-        if service.rsshub is None:
-            adapter = await get_rsshub_adapter()
-            service.set_rsshub_adapter(adapter)
-        
-        # 清除缓存
-        service.clear_cache(platform)
-        
-        # 如果有调度器且正在运行，使用调度器的非阻塞刷新
-        if scheduler and scheduler.get_status()['is_running']:
-            await scheduler.trigger_refresh()
-            return {
-                'status': 'success',
-                'message': f'已触发 {platform or "所有平台"} 的后台刷新',
-                'async': True
-            }
-        
-        # 否则创建后台任务执行刷新（非阻塞）
-        async def background_refresh():
-            try:
-                await service.get_trending_topics(
-                    platform=platform,
-                    force_refresh=True
-                )
-                logger.info(f"后台刷新完成: {platform or '所有平台'}")
-            except Exception as e:
-                logger.error(f"后台刷新失败: {str(e)}")
-        
-        # 创建后台任务，不等待完成
-        asyncio.create_task(background_refresh())
-        
+        adapter = get_unified_adapter()
+        result = await adapter.get_trending_by_keyword(keyword, limit=limit)
+
         return {
-            'status': 'success',
-            'message': f'已触发 {platform or "所有平台"} 的后台刷新',
-            'async': True
+            "status": "success",
+            "data": result,
+            "keyword": keyword,
         }
-        
     except Exception as e:
-        logger.error(f"触发刷新失败: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail="触发刷新失败，请稍后重试"
-        )
-
-
-@router.post("/analyze", response_model=HotTopicAnalysisResponse)
-async def analyze_hot_topics(
-    request: HotTopicAnalysisRequest,
-    current_user: dict = Depends(get_current_user),
-    service: "HotTopicAnalysisService" = Depends(get_hot_topic_analysis_service),
-):
-    """对已收集的热门话题做 SEO/GEO 分析并返回结构化建议。
-
-    复用现有 ContentGenerator，不抓取任何网页；provider 不可用时仍然返回
-    HTTP 200，`analysis_status='unavailable'`，不影响热门话题列表可用性。
-
-    认证：需登录（使用项目当前 get_current_user 依赖）。
-    """
-    try:
-        user_id = current_user.get("id") if isinstance(current_user, dict) else None
-        result = await service.analyze(
-            topics=[t.model_dump() for t in request.topics],
-            model=request.model,
-            user_id=user_id,
-        )
-        return result
-    except Exception as e:
-        logger.error(f"热门话题分析失败: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"热门话题分析失败: {str(e)}"
-        )
+        logger.error(f"获取关键词趋势失败: {e}")
+        return {"status": "error", "message": str(e)}

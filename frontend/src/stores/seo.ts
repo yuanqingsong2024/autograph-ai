@@ -16,6 +16,48 @@ import { handleApiError } from "@/utils/error-handler";
 
 const log = createLogger("seo");
 
+// 错误类型定义
+interface SeoError {
+  code?: string;
+  message: string;
+  status?: number;
+}
+
+/**
+ * 统一提取错误信息的辅助函数
+ */
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) {
+    return err.message || fallback;
+  }
+  if (typeof err === "string") {
+    return err || fallback;
+  }
+  if (err && typeof err === "object") {
+    // 处理 { message: string } 格式
+    if ("message" in err && typeof (err as any).message === "string") {
+      return (err as any).message || fallback;
+    }
+    // 处理 axios 错误格式
+    if ("response" in err) {
+      const axiosErr = err as { response?: { data?: { message?: string } } };
+      return axiosErr.response?.data?.message || fallback;
+    }
+  }
+  return fallback;
+}
+
+/**
+ * 判断是否为 HTTP 状态码错误
+ */
+function getHttpStatus(err: unknown): number | undefined {
+  if (err && typeof err === "object") {
+    const errObj = err as { response?: { status?: number }; status?: number };
+    return errObj?.response?.status || errObj?.status;
+  }
+  return undefined;
+}
+
 export const useSeoStore = defineStore("seo", () => {
   // ==================== State ====================
   const analyzeResult = ref<any>(null);
@@ -32,6 +74,8 @@ export const useSeoStore = defineStore("seo", () => {
   const loadingDetail = ref(false);
 
   const error = ref<string | null>(null);
+  // 追踪错误来源，用于 UI 显示
+  const lastErrorSource = ref<string | null>(null);
 
   // ==================== Getters ====================
   const hasAnalyzeResult = computed(() => analyzeResult.value !== null);
@@ -41,6 +85,26 @@ export const useSeoStore = defineStore("seo", () => {
   const monthlyRemaining = computed(() => quota.value?.seo_quota?.monthly?.remaining ?? null);
   const monthlyLimit = computed(() => quota.value?.seo_quota?.monthly?.limit ?? null);
   const planName = computed(() => quota.value?.seo_quota?.plan ?? "free");
+  const hasError = computed(() => error.value !== null);
+
+  // ==================== 辅助方法 ====================
+
+  /**
+   * 设置错误状态
+   */
+  function setError(message: string, source: string) {
+    error.value = message;
+    lastErrorSource.value = source;
+    log.error(`[SeoStore] ${source} 错误:`, message);
+  }
+
+  /**
+   * 清除错误状态
+   */
+  function clearError() {
+    error.value = null;
+    lastErrorSource.value = null;
+  }
 
   // ==================== Actions ====================
 
@@ -49,7 +113,7 @@ export const useSeoStore = defineStore("seo", () => {
    */
   async function fetchQuota(): Promise<void> {
     loadingQuota.value = true;
-    error.value = null;
+    clearError();
     try {
       const response = await api.seo.getQuota() as unknown as { success: boolean; data?: unknown; message?: string };
       if (response?.success) {
@@ -58,8 +122,8 @@ export const useSeoStore = defineStore("seo", () => {
         throw new Error(response?.message || "获取配额失败");
       }
     } catch (err) {
-      log.error("[SeoStore] 获取配额失败:", err);
-      error.value = (err as Error).message || "获取配额失败";
+      const message = extractErrorMessage(err, "获取配额失败");
+      setError(message, "获取 SEO 配额");
       handleApiError(err as Error, "获取 SEO 配额");
     } finally {
       loadingQuota.value = false;
@@ -79,7 +143,7 @@ export const useSeoStore = defineStore("seo", () => {
       return false;
     }
     loadingAnalyze.value = true;
-    error.value = null;
+    clearError();
     try {
       const response = await api.seo.analyze({
         content: params.content,
@@ -92,8 +156,8 @@ export const useSeoStore = defineStore("seo", () => {
       }
       throw new Error(response?.message || "内容分析失败");
     } catch (err) {
-      log.error("[SeoStore] 分析失败:", err);
-      error.value = (err as Error).message || "内容分析失败";
+      const message = extractErrorMessage(err, "内容分析失败");
+      setError(message, "SEO 内容分析");
       handleApiError(err as Error, "SEO 内容分析");
       return false;
     } finally {
@@ -114,7 +178,7 @@ export const useSeoStore = defineStore("seo", () => {
       return false;
     }
     loadingOptimize.value = true;
-    error.value = null;
+    clearError();
     try {
       const response = await api.seo.optimize({
         content: params.content,
@@ -129,15 +193,16 @@ export const useSeoStore = defineStore("seo", () => {
       // 业务层失败但 HTTP 200
       throw new Error((response?.data as { error?: string })?.error || response?.message || "内容优化失败");
     } catch (err: unknown) {
-      log.error("[SeoStore] 优化失败:", err);
+      const status = getHttpStatus(err);
+      
       // 403 配额不足：axios 抛出的 error 带 response.status
-      const errObj = err as { response?: { status?: number }; status?: number };
-      const status = errObj?.response?.status || errObj?.status;
       if (status === 403) {
+        log.error("[SeoStore] 优化失败: 配额不足");
         ElMessage.warning("SEO 优化配额不足，请升级套餐或等待配额重置");
         fetchQuota();
       } else {
-        error.value = (err as Error).message || "内容优化失败";
+        const message = extractErrorMessage(err, "内容优化失败");
+        setError(message, "SEO 内容优化");
         handleApiError(err as Error, "SEO 内容优化");
       }
       return false;
@@ -151,7 +216,7 @@ export const useSeoStore = defineStore("seo", () => {
    */
   async function fetchHistory(params?: { limit?: number; offset?: number }): Promise<void> {
     loadingHistory.value = true;
-    error.value = null;
+    clearError();
     try {
       const response = await api.seo.getHistory({
         limit: String(params?.limit ?? 20),
@@ -164,8 +229,8 @@ export const useSeoStore = defineStore("seo", () => {
         throw new Error(response?.message || "获取优化历史失败");
       }
     } catch (err) {
-      log.error("[SeoStore] 获取历史失败:", err);
-      error.value = (err as Error).message || "获取优化历史失败";
+      const message = extractErrorMessage(err, "获取优化历史失败");
+      setError(message, "获取优化历史");
       handleApiError(err as Error, "获取优化历史");
     } finally {
       loadingHistory.value = false;
@@ -177,6 +242,7 @@ export const useSeoStore = defineStore("seo", () => {
    */
   async function fetchHistoryDetail(id: number): Promise<unknown | null> {
     loadingDetail.value = true;
+    clearError();
     try {
       const response = await api.seo.getHistoryDetail(String(id)) as unknown as { success: boolean; data?: unknown; message?: string };
       if (response?.success) {
@@ -185,7 +251,8 @@ export const useSeoStore = defineStore("seo", () => {
       }
       throw new Error(response?.message || "获取历史详情失败");
     } catch (err) {
-      log.error("[SeoStore] 获取详情失败:", err);
+      const message = extractErrorMessage(err, "获取历史详情失败");
+      setError(message, "获取优化历史详情");
       handleApiError(err as Error, "获取优化历史详情");
       return null;
     } finally {
@@ -218,7 +285,8 @@ export const useSeoStore = defineStore("seo", () => {
       }
       throw new Error(response?.message || "删除失败");
     } catch (err) {
-      log.error("[SeoStore] 删除历史失败:", err);
+      const message = extractErrorMessage(err, "删除优化历史");
+      setError(message, "删除优化历史");
       handleApiError(err as Error, "删除优化历史");
       return false;
     }
@@ -246,9 +314,11 @@ export const useSeoStore = defineStore("seo", () => {
     loadingQuota,
     loadingDetail,
     error,
+    lastErrorSource,
     // getters
     hasAnalyzeResult,
     hasOptimizeResult,
+    hasError,
     dailyRemaining,
     dailyLimit,
     monthlyRemaining,
@@ -262,6 +332,7 @@ export const useSeoStore = defineStore("seo", () => {
     fetchHistoryDetail,
     deleteHistoryById,
     clearResults,
+    clearError,
   };
 });
 

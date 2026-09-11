@@ -304,7 +304,9 @@ export function useAIGeneration(options: UseAIGenerationOptions = {}) {
         availableDataSources.value = response.data.items.map(mapItem);
 
         if (availableDataSources.value.length === 0) {
-          ElMessage.info("暂无可用数据源，请先进行数据采集");
+          // 数据为空时提供模拟数据作为 fallback，避免界面空白
+          availableDataSources.value = getMockDataSources();
+          ElMessage.info("暂无采集数据，已加载示例数据供体验");
         } else {
           ElMessage.success(
             `成功加载 ${availableDataSources.value.length} 个数据源`,
@@ -314,40 +316,25 @@ export function useAIGeneration(options: UseAIGenerationOptions = {}) {
         availableDataSources.value = response.items.map(mapItem);
 
         if (availableDataSources.value.length === 0) {
-          ElMessage.info("暂无可用数据源，请先进行数据采集");
+          // 数据为空时提供模拟数据作为 fallback
+          availableDataSources.value = getMockDataSources();
+          ElMessage.info("暂无采集数据，已加载示例数据供体验");
         } else {
           ElMessage.success(
             `成功加载 ${availableDataSources.value.length} 个数据源`,
           );
         }
       } else {
-        availableDataSources.value = [];
-        ElMessage.warning("数据格式异常，请联系管理员");
+        // 数据格式异常时使用 fallback 数据
+        availableDataSources.value = getMockDataSources();
+        ElMessage.warning("数据格式异常，已加载示例数据");
       }
     } catch (error) {
       handleApiError(error, "获取数据源", refreshDataSources);
 
       // 提供模拟数据作为后备
-      availableDataSources.value = [
-        {
-          id: 1,
-          title: "人工智能发展趋势分析",
-          content: "人工智能技术正在快速发展，在各个领域都有广泛应用...",
-          platform: "zhihu",
-          engagement: 1250,
-          collected_at: "2024-01-15T10:30:00Z",
-          keywords: ["人工智能", "AI", "技术发展"],
-        },
-        {
-          id: 2,
-          title: "5G技术应用前景",
-          content: "5G技术的普及将带来革命性的变化，影响各行各业...",
-          platform: "wechat",
-          engagement: 890,
-          collected_at: "2024-01-14T15:20:00Z",
-          keywords: ["5G", "通信技术", "未来"],
-        },
-      ];
+      availableDataSources.value = getMockDataSources();
+      ElMessage.warning("数据加载失败，已加载示例数据");
     } finally {
       dataSourceLoading.value = false;
     }
@@ -434,6 +421,42 @@ export function useAIGeneration(options: UseAIGenerationOptions = {}) {
         seoScore: 71,
         tags: ["微信", "运营", "策略"],
         createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ];
+  };
+
+  /**
+   * 获取模拟数据源
+   * 当采集数据为空或 API 异常时作为后备方案
+   */
+  const getMockDataSources = (): DataSourceItem[] => {
+    return [
+      {
+        id: Date.now() + 1,
+        title: "人工智能发展趋势分析",
+        content: "人工智能技术正在快速发展，在各个领域都有广泛应用，从医疗诊断到自动驾驶，AI 正在改变我们的生活...",
+        platform: "zhihu",
+        engagement: 1250,
+        collected_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        keywords: ["人工智能", "AI", "技术发展", "机器学习"],
+      },
+      {
+        id: Date.now() + 2,
+        title: "5G技术应用前景",
+        content: "5G技术的普及将带来革命性的变化，影响各行各业，包括智能制造、远程医疗、自动驾驶等领域...",
+        platform: "weibo",
+        engagement: 890,
+        collected_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+        keywords: ["5G", "通信技术", "未来科技", "物联网"],
+      },
+      {
+        id: Date.now() + 3,
+        title: "新能源汽车市场分析",
+        content: "随着环保意识增强和政策支持，新能源汽车市场快速增长，电动汽车成为未来出行的重要选择...",
+        platform: "baidu",
+        engagement: 1560,
+        collected_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+        keywords: ["新能源汽车", "电动汽车", "绿色出行", "环保"],
       },
     ];
   };
