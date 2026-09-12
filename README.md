@@ -187,6 +187,8 @@ autograph.ai/
 
 ## 🚀 快速开始
 
+> 📖 **完整使用说明**（环境搭建、功能使用、API 调用、测试、部署、常见问题）见 [docs/使用说明.md](docs/使用说明.md)。
+
 ### 环境要求
 
 - **Python**: 3.12（后端）
@@ -286,13 +288,20 @@ cd autograph-content-sdk && python -m pytest tests/ -v
 
 | 文档 | 用途 |
 |---|---|
+| `docs/使用说明.md` | **使用说明（环境搭建 / 功能使用 / API / 测试 / 部署 / 排查）** |
+| `docs/API_ENDPOINTS.md` | API 端点参考（热门话题等多数据源接口）|
 | `DEVELOPMENT_PLAN.md` | 开发规划总览（单一规划真相源）|
+| `DEVELOPMENT_TASKS.md` | 开发任务清单与执行状态 |
+| `PRODUCT_ROADMAP.md` | 产品路线图（四阶段规划）|
 | `ITERATION_PLAN.md` | 迭代执行追踪（2 周里程碑）|
 | `docs/DEPLOYMENT.md` | Vercel + Railway 生产部署指南 |
+| `docs/GSC_INTEGRATION.md` | Google Search Console 集成指南 |
 | `docs/design/seo-geo-features-design.md` | SEO/GEO 功能设计文档 |
 | `docs/GEO功能增强开发文档.md` | GEO 功能详细设计文档 |
 | `docs/roadmap/implementation-tasks.md` | 12 个月功能路线图（远期参考）|
 | `autograph-content-sdk/REFACTORING_PLAN.md` | SDK 解耦重构记录 |
+
+> 📚 更多技术文档（架构 / 数据库 / 部署 / 功能 / 安全 / 测试等）见 [docs/README.md](docs/README.md)。
 
 ---
 
@@ -300,4 +309,4 @@ cd autograph-content-sdk && python -m pytest tests/ -v
 
 ---
 
-📝 **最后更新**：2026-09-04
+📝 **最后更新**：2026-09-12
