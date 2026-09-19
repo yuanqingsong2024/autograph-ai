@@ -26,6 +26,14 @@
 | 小红书发布 | ✅ | `services/publishers/xiaohongshu_playwright.py` |
 | 发布 API | ✅ | `routers/geo_publish.py` |
 
+### 工作流模块
+| 功能 | 状态 | 文件 |
+|------|------|------|
+| 完整工作流 | ✅ | `services/geo_workflow_service.py` |
+| 工作流 API | ✅ | `routers/geo_workflow.py` |
+| 配额管理 | ✅ | `services/geo_quota_service.py` |
+| 重试机制 | ✅ | `services/geo_retry_service.py` |
+
 ### 工具类
 | 功能 | 状态 | 文件 |
 |------|------|------|

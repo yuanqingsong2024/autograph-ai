@@ -85,6 +85,8 @@ class GEOWorkflowService:
     def __init__(self):
         self._generation_service = None
         self._sampling_adapter = None
+        self._quota_service = None
+        self._current_user_id: Optional[int] = None
     
     @property
     def generation_service(self):
@@ -101,6 +103,13 @@ class GEOWorkflowService:
             from backend.services.geo_search_adapter import get_geo_search_adapter
             self._sampling_adapter = get_geo_search_adapter()
         return self._sampling_adapter
+    
+    def _get_quota_service(self):
+        """延迟加载配额服务"""
+        if self._quota_service is None:
+            from backend.services.geo_quota_service import get_geo_quota_service
+            self._quota_service = get_geo_quota_service()
+        return self._quota_service
     
     async def execute(
         self,
@@ -128,6 +137,24 @@ class GEOWorkflowService:
             status=WorkflowStatus.PENDING,
             started_at=datetime.now()
         )
+        
+        # 配额检查
+        if self._current_user_id:
+            quota_service = self._get_quota_service()
+            cost_estimate = quota_service.estimate_cost(config.generation_type)
+            
+            quota_result = await quota_service.check_quota(
+                user_id=self._current_user_id,
+                quota_type="generation",
+                estimated_tokens=cost_estimate["estimated_tokens"],
+                estimated_cost=cost_estimate["estimated_cost"]
+            )
+            
+            if not quota_result.get("can_proceed", True):
+                result.status = WorkflowStatus.FAILED
+                result.errors.append(f"配额不足: {quota_result.get('tokens', {}).get('remaining', 0)} tokens 剩余")
+                result.completed_at = datetime.now()
+                return result
         
         # 阶段1：内容生成
         logger.info("📝 工作流阶段1：内容生成")
@@ -198,29 +225,44 @@ class GEOWorkflowService:
         brand_name: str,
         content: dict
     ) -> list[dict]:
-        """执行采样检测"""
+        """执行采样检测（带重试）"""
+        from backend.services.geo_retry_service import RetryConfig, with_retry, RetryableError
+        
         results = []
+        retry_config = RetryConfig(max_attempts=3, base_delay=1.0)
         
         for query in queries:
-            try:
-                result = await self.sampling_adapter.search(
-                    query=query,
-                    brand_name=brand_name,
-                    context={"generated_content": content.get("content", "")[:500]}
-                )
-                results.append({
-                    "query": result.query,
-                    "brand_mentioned": result.brand_mentioned,
-                    "brand_rank": result.brand_rank,
-                    "has_citation": result.has_citation,
-                    "answer_preview": result.answer[:200] if result.answer else None
-                })
-            except Exception as e:
-                logger.warning(f"采样查询 '{query}' 失败: {e}")
-                results.append({
-                    "query": query,
-                    "error": str(e)
-                })
+            attempt = 0
+            max_attempts = retry_config.max_attempts
+            
+            while attempt < max_attempts:
+                try:
+                    result = await self.sampling_adapter.search(
+                        query=query,
+                        brand_name=brand_name,
+                        context={"generated_content": content.get("content", "")[:500]}
+                    )
+                    results.append({
+                        "query": result.query,
+                        "brand_mentioned": result.brand_mentioned,
+                        "brand_rank": result.brand_rank,
+                        "has_citation": result.has_citation,
+                        "answer_preview": result.answer[:200] if result.answer else None
+                    })
+                    break
+                except Exception as e:
+                    attempt += 1
+                    if attempt >= max_attempts:
+                        logger.warning(f"采样查询 '{query}' 重试 {max_attempts} 次后失败: {e}")
+                        results.append({
+                            "query": query,
+                            "error": str(e),
+                            "attempts": attempt
+                        })
+                    else:
+                        delay = retry_config.get_delay(attempt)
+                        logger.warning(f"采样查询 '{query}' 失败，{delay:.1f}s 后重试...")
+                        await asyncio.sleep(delay)
         
         return results
     
@@ -229,18 +271,20 @@ class GEOWorkflowService:
         content: dict,
         platforms: list[str]
     ) -> list[dict]:
-        """执行多平台发布"""
+        """执行多平台发布（带重试）"""
         from backend.services.publishers.publisher_factory import PublisherFactory
         from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
+        from backend.services.geo_retry_service import RetryConfig
         
         results = []
+        retry_config = RetryConfig(max_attempts=2, base_delay=2.0)  # 发布重试次数较少
         
-        # 获取用户配置
-        config_service = SQLitePlatformConfigService()
-        configs = config_service.get_user_platform_configs(
-            self._current_user_id or 0
-        )
-        platform_configs = configs.get("platforms", {})
+        configs = {}
+        try:
+            config_service = SQLitePlatformConfigService()
+            configs = config_service.get_user_platform_configs(self._current_user_id or 0)
+        except Exception:
+            pass
         
         content_data = {
             "title": content.get("title", ""),
@@ -248,42 +292,55 @@ class GEOWorkflowService:
         }
         
         for platform in platforms:
+            publisher = None
             try:
                 publisher = PublisherFactory.get_publisher(platform)
                 if publisher is None:
-                    results.append({
-                        "platform": platform,
-                        "success": False,
-                        "error": f"平台 {platform} 不支持"
-                    })
+                    results.append({"platform": platform, "success": False, "error": f"平台 {platform} 不支持"})
                     continue
-                
-                platform_config = platform_configs.get(platform, {})
-                if not platform_config.get("configured"):
-                    results.append({
-                        "platform": platform,
-                        "success": False,
-                        "error": f"平台 {platform} 未配置"
-                    })
-                    continue
-                
-                publish_result = await publisher.publish(
-                    content_data=content_data,
-                    platform_config=platform_config
-                )
+            except Exception as e:
+                results.append({"platform": platform, "success": False, "error": str(e)})
+                continue
+            
+            platform_config = configs.get("platforms", {}).get(platform, {})
+            if not platform_config.get("configured"):
+                results.append({"platform": platform, "success": False, "error": f"平台 {platform} 未配置"})
+                continue
+            
+            # 带重试的发布
+            attempt = 0
+            max_attempts = retry_config.max_attempts
+            publish_result = None
+            
+            while attempt < max_attempts:
+                try:
+                    publish_result = await publisher.publish(
+                        content_data=content_data,
+                        platform_config=platform_config
+                    )
+                    break
+                except Exception as e:
+                    attempt += 1
+                    if attempt >= max_attempts:
+                        logger.error(f"发布到 {platform} 重试 {max_attempts} 次后失败: {e}")
+                        results.append({
+                            "platform": platform,
+                            "success": False,
+                            "error": str(e),
+                            "attempts": attempt
+                        })
+                    else:
+                        delay = retry_config.get_delay(attempt)
+                        logger.warning(f"发布到 {platform} 失败，{delay:.1f}s 后重试...")
+                        await asyncio.sleep(delay)
+            
+            if publish_result:
                 results.append({
                     "platform": platform,
                     "success": publish_result.get("success", False),
                     "post_id": publish_result.get("post_id"),
                     "url": publish_result.get("url"),
                     "error": publish_result.get("error")
-                })
-            except Exception as e:
-                logger.error(f"发布到 {platform} 失败: {e}")
-                results.append({
-                    "platform": platform,
-                    "success": False,
-                    "error": str(e)
                 })
         
         return results
