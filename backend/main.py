@@ -742,6 +742,13 @@ try:
 except ImportError as e:
     logger.warning(f"⚠️ 新增 SEO/GEO 功能路由导入失败: {e}")
 
+# GEO 搜索采样路由
+try:
+    from backend.routers import geo_sampling
+    app.include_router(geo_sampling.router, tags=["GEO 采样"])
+except ImportError as e:
+    logger.warning(f"⚠️ GEO 采样路由导入失败: {e}")
+
 # 品牌档案（营销内容上下文）
 app.include_router(brand_profiles.router, tags=["品牌档案"])
 
