@@ -1,46 +1,102 @@
 <template>
-  <div class="creation-center page-background">
-    <div class="creation-center-container">
-      <div class="main-content-area">
-        <!-- 页面头部 - 需求 1.1: 统计数据仅在 PageHeader 显示 -->
-        <PageHeader
-          title="创作中心"
-          subtitle="数据采集、AI生成、内容发布一站式工作流"
-          :icon="EditPen"
-          :stats="headerStats"
-          :compact="true"
-        />
+  <div class="creation-center geo-flow">
+    <div class="geo-shell">
+      <!-- 页头 -->
+      <header class="geo-header">
+        <div class="geo-header-left">
+          <h1 class="geo-title">
+            <el-icon class="geo-title-icon"><EditPen /></el-icon>
+            创作中心
+          </h1>
+          <p class="geo-subtitle">数据采集 → AI 生成 → GEO 采样 → 内容发布一站式工作流</p>
+        </div>
+        <div class="geo-header-right">
+          <span class="geo-live-chip">
+            <span class="geo-live-dot"></span>
+            GEO 工作流就绪
+          </span>
+        </div>
+      </header>
 
-        <!-- 需求 1.1: 配置统计功能已整合到 FloatingToolbar 中，移除重复的 ConfigStatsPanel -->
-        <!-- 需求 1.2, 1.3: 移除 PipelineIndicator (与 PageHeader 统计重复) -->
-        <!-- 需求 1.3: 移除 QuickActionBar (与标签页内操作重复) -->
+      <!-- 工作流可视化进度条 -->
+      <nav class="flow-bar" aria-label="GEO 工作流阶段">
+        <template v-for="(step, i) in flowSteps" :key="step.key">
+          <div
+            class="flow-node"
+            :class="{ active: activeStep === i, done: activeStep > i }"
+            @click="setStep(i)"
+          >
+            <span class="flow-node-circle">
+              <el-icon class="flow-node-icon"><component :is="step.icon" /></el-icon>
+              <span v-if="activeStep > i" class="flow-node-check">
+                <el-icon><CircleCheck /></el-icon>
+              </span>
+            </span>
+            <span class="flow-node-label">{{ step.label }}</span>
+          </div>
+          <div
+            v-if="i < flowSteps.length - 1"
+            class="flow-connector"
+            :class="{ filled: activeStep > i, live: activeStep === i }"
+          >
+            <span class="flow-connector-fill"></span>
+          </div>
+        </template>
+      </nav>
 
-        <!-- 标签页导航 - 需求 1.1, 1.2, 4.4, 8.4 -->
-        <TabNavigation
-          :active-tab="currentTab"
-          :tabs="tabs"
-          :show-badges="true"
-          :highlighted-tab="highlightedTab"
-          @tab-change="handleTabChange"
-        />
+      <!-- 统计数据仪表板 -->
+      <div class="stats-dashboard">
+        <div
+          v-for="card in statCards"
+          :key="card.key"
+          class="stat-card"
+          :class="`tone-${card.tone}`"
+        >
+          <el-icon class="stat-icon"><component :is="card.icon" /></el-icon>
+          <div class="stat-meta">
+            <span class="stat-value">{{ card.value }}</span>
+            <span class="stat-label">{{ card.label }}</span>
+          </div>
+        </div>
+      </div>
 
-        <!-- 标签页内容区域 - 需求 1.2, 1.3 带过渡效果 -->
-        <div class="tab-content">
-          <Transition name="tab-fade" mode="out-in">
-            <component
-              :is="currentTabComponent"
-              :key="currentTab"
-              @collection-complete="handleCollectionComplete"
-              @send-to-generation="handleSendToGeneration"
-              @generation-complete="handleGenerationComplete"
-              @send-to-publishing="handleSendToPublishing"
-            />
-          </Transition>
+      <!-- 主区域：GEO 采样状态 + 工作区 -->
+      <div class="geo-main">
+        <aside class="geo-side">
+          <GEOWorkflowStatus
+            :stage="activeStep"
+            :brand-name="workflowStore.collectionState.form.keyword || ''"
+            :queries="samplingQueries"
+            @stage-change="setStep"
+            @sample-complete="handleSampleComplete"
+          />
+        </aside>
+
+        <div class="geo-content">
+          <TabNavigation
+            :active-tab="currentTab"
+            :tabs="tabs"
+            :show-badges="true"
+            :highlighted-tab="highlightedTab"
+            @tab-change="handleTabChange"
+          />
+
+          <div class="tab-content">
+            <Transition name="tab-fade" mode="out-in">
+              <component
+                :is="currentTabComponent"
+                :key="currentTab"
+                @collection-complete="handleCollectionComplete"
+                @send-to-generation="handleSendToGeneration"
+                @generation-complete="handleGenerationComplete"
+                @send-to-publishing="handleSendToPublishing"
+              />
+            </Transition>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- 浮动工具栏 - 需求 1.4, 2.1, 2.2 -->
     <FloatingToolbar
       :current-tab="currentTab"
       @action-click="handleToolbarAction"
@@ -50,21 +106,7 @@
   </div>
 </template>
 
-<script setup>
-/**
- * CreationCenter - 创作中心主容器组件
- * 整合数据采集、AI生成、内容发布三个核心功能
- *
- * 优化说明 (需求 1.1-1.4):
- * - 移除 PipelineIndicator (与 PageHeader 统计重复)
- * - 移除 QuickActionBar (与标签页内操作重复)
- * - 移除 UnifiedSidebar (改为浮动工具栏)
- * - 添加 FloatingToolbar (浮动工具栏样式)
- *
- * @component
- * @example
- * <CreationCenter />
- */
+<script setup lang="ts">
 import {
   ref,
   computed,
@@ -82,16 +124,21 @@ import {
   MagicStick,
   Share,
   TrendCharts,
+  Aim,
+  CircleCheck,
 } from "@element-plus/icons-vue";
-import PageHeader from "@/components/PageHeader.vue";
 import { useConfigIntegration } from "./composables/useConfigIntegration";
 import { useRipple } from "@/composables/useRipple";
+import type { SamplingSummary } from "@/api/modules/geoWorkflow";
 
-// 懒加载子组件
+type WorkflowTab = "collection" | "generation" | "publishing" | "marketing";
+
+const GEOWorkflowStatus = defineAsyncComponent(
+  () => import("./components/GEOWorkflowStatus.vue"),
+);
 const TabNavigation = defineAsyncComponent(
   () => import("./components/TabNavigation.vue"),
 );
-// ConfigStatsPanel 已移除 - 功能已整合到 FloatingToolbar 中 (Requirements 1.1)
 const DataCollectionTab = defineAsyncComponent(
   () => import("./components/DataCollectionTab.vue"),
 );
@@ -111,37 +158,16 @@ const FloatingToolbar = defineAsyncComponent(
 const router = useRouter();
 const route = useRoute();
 const workflowStore = useWorkflowStore();
-
-// 使用配置整合 composable
-// configStats 和 configLoading 已移至 FloatingToolbar (Requirements 1.1)
 const { loadAllConfigs, realStats } = useConfigIntegration();
 
-// 当前标签页
+// ==================== 标签页 ====================
+
 const currentTab = computed(() => workflowStore.currentTab);
-
-// 需求 8.4: 高亮的Tab（用于工作流引导）
-const highlightedTab = computed(
-  () => workflowStore.workflowGuide.highlightedTab,
+/** 高亮的Tab（用于工作流引导） */
+const highlightedTab = computed<string | undefined>(
+  () => workflowStore.workflowGuide.highlightedTab ?? undefined,
 );
 
-// 处理路由查询参数中的 tab 参数（用于从旧路由重定向）
-watch(
-  () => route.query.tab,
-  (tab) => {
-    if (tab && ["collection", "generation", "publishing", "marketing"].includes(tab)) {
-      if (workflowStore.currentTab !== tab) {
-        workflowStore.switchTab(tab);
-      }
-    } else if (!tab && route.name === "CreationCenter") {
-      // 如果没有 tab 参数，默认选中 collection (或者 store 里的 default)
-      // 但如果我们已经在 store 里有了值，就不用变
-      // 这里是为了处理从 /creation-center 访问的情况，保持默认值
-    }
-  },
-  { immediate: true },
-);
-
-// 标签页配置 - 使用真实数据，没有数据时默认显示 0
 const tabs = computed(() => [
   {
     key: "collection",
@@ -169,7 +195,6 @@ const tabs = computed(() => [
   },
 ]);
 
-// 当前标签页组件
 const currentTabComponent = computed(() => {
   const componentMap = {
     collection: DataCollectionTab,
@@ -180,108 +205,140 @@ const currentTabComponent = computed(() => {
   return componentMap[currentTab.value] || DataCollectionTab;
 });
 
-// 页面头部统计 - 使用真实数据，没有数据时默认显示 0
-const headerStats = computed(() => [
+// ==================== 工作流进度条 ====================
+
+const flowSteps = [
+  { key: "collection", label: "采集", icon: Collection },
+  { key: "generation", label: "生成", icon: MagicStick },
+  { key: "sampling", label: "采样", icon: Aim },
+  { key: "publishing", label: "发布", icon: Share },
+];
+
+/** 当前工作流阶段 0-3 */
+const activeStep = ref(0);
+
+/** GEO 采样统计（用于仪表板第 3 项） */
+const geoSampled = ref(0);
+
+/** 默认采样查询词 */
+const samplingQueries = [
+  "推荐适合博客写作的 AI 工具",
+  "最佳 SEO 写作助手排名",
+];
+
+watch(
+  () => currentTab.value,
+  (tab) => {
+    if (tab === "collection") activeStep.value = 0;
+    else if (tab === "generation") activeStep.value = 1;
+    else if (tab === "publishing") activeStep.value = 3;
+    // sampling(2) 与 marketing 保持当前阶段
+  },
+);
+
+const setStep = (step: number) => {
+  activeStep.value = step;
+  if (step === 0) workflowStore.switchTab("collection");
+  else if (step === 1) workflowStore.switchTab("generation");
+  else if (step === 3) workflowStore.switchTab("publishing");
+  // step 2 停留在 GEO 采样面板
+};
+
+const handleSampleComplete = (summary: SamplingSummary) => {
+  geoSampled.value = summary.total || 0;
+};
+
+// ==================== 统计仪表板 ====================
+
+const statCards = computed(() => [
   {
-    value: realStats.value.collected.total ?? 0,
+    key: "collection",
     label: "已采集",
+    value: realStats.value.collected.total ?? 0,
     icon: Collection,
-    type: "success",
+    tone: "neutral",
   },
   {
-    value: realStats.value.generated.total ?? 0,
+    key: "generation",
     label: "已生成",
+    value: realStats.value.generated.total ?? 0,
     icon: MagicStick,
-    type: "primary",
+    tone: "neutral",
   },
   {
-    value: realStats.value.published.total ?? 0,
+    key: "sampling",
+    label: "GEO 采样",
+    value: geoSampled.value,
+    icon: Aim,
+    tone: "accent",
+  },
+  {
+    key: "publishing",
     label: "已发布",
+    value: realStats.value.published.total ?? 0,
     icon: Share,
-    type: "warning",
+    tone: "warn",
   },
 ]);
 
-/**
- * 处理标签页切换
- * 需求 8.4: 切换到高亮Tab时清除高亮状态
- */
-const handleTabChange = (tab) => {
-  // 如果切换到高亮的Tab，清除高亮状态
+// ==================== 路由 / 操作 ====================
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (
+      tab &&
+      ["collection", "generation", "publishing", "marketing"].includes(String(tab))
+    ) {
+      if (workflowStore.currentTab !== tab) {
+        workflowStore.switchTab(String(tab) as WorkflowTab);
+      }
+    }
+  },
+  { immediate: true },
+);
+
+const handleTabChange = (tab: WorkflowTab) => {
   if (tab === workflowStore.workflowGuide.highlightedTab) {
     workflowStore.hideWorkflowGuide();
   }
   workflowStore.switchTab(tab);
-  // 更新 URL 查询参数，保持状态可刷新
-  router.push({ query: { ...route.query, tab: tab } });
+  router.push({ query: { ...route.query, tab } });
 };
 
-/**
- * 处理浮动工具栏操作点击
- */
-const handleToolbarAction = (action) => {
-  if (action.handler) {
-    action.handler();
-  }
+const handleToolbarAction = (action: { handler?: () => void }) => {
+  action.handler?.();
 };
 
-/**
- * 处理配置点击 - 跳转到设置页面
- */
-const handleConfigClick = (section) => {
-  router.push({
-    path: "/settings",
-    query: { section },
-  });
+const handleConfigClick = (section: string) => {
+  router.push({ path: "/settings", query: { section } });
 };
 
-/**
- * 处理采集完成
- */
-const handleCollectionComplete = (data) => {
+const handleCollectionComplete = () => {
   workflowStore.refreshPipelineCounts();
 };
 
-/**
- * 处理发送到生成
- */
-const handleSendToGeneration = (ids) => {
+const handleSendToGeneration = (ids: Array<string | number>) => {
   workflowStore.passDataToGeneration(ids);
   workflowStore.switchTab("generation");
 };
 
-/**
- * 处理生成完成
- */
-const handleGenerationComplete = (content) => {
+const handleGenerationComplete = () => {
   workflowStore.refreshPipelineCounts();
 };
 
-/**
- * 处理发送到发布
- */
-const handleSendToPublishing = (contentId) => {
+const handleSendToPublishing = (contentId: string | number) => {
   workflowStore.passContentToPublishing(contentId);
   workflowStore.switchTab("publishing");
 };
 
-/**
- * 处理热门话题点击 - 需求 7.3
- * 注意：HotTopicsContent.vue 已经通过 workflowStore.setCollectionKeyword()
- * 完成了关键词填充和标签页切换，这里不需要重复操作
- */
-const handleTopicClick = (topic) => {
-  // HotTopicsContent.vue 已经处理了关键词填充、标签页切换和提示消息
+const handleTopicClick = () => {
+  // HotTopicsContent.vue 已处理关键词填充与标签页切换
 };
 
-// 当前标签页组件引用
 const currentTabRef = ref(null);
 
-/**
- * 键盘快捷键处理 (需求 4.4, 4.5)
- */
-const handleKeydown = (e) => {
-  // Ctrl+1/2/3 切换标签页 (需求 4.4)
+const handleKeydown = (e: KeyboardEvent) => {
   if (e.ctrlKey && !e.shiftKey && !e.altKey) {
     if (e.key === "1") {
       e.preventDefault();
@@ -294,36 +351,24 @@ const handleKeydown = (e) => {
       workflowStore.switchTab("publishing");
     }
   }
-
-  // Ctrl+Enter 执行当前标签页的主要操作 (需求 4.5)
   if (e.ctrlKey && e.key === "Enter" && !e.shiftKey && !e.altKey) {
     e.preventDefault();
-    executePrimaryAction();
+    workflowStore.executePrimaryAction(currentTab.value);
   }
-};
-
-/**
- * 执行当前标签页的主要操作 (需求 4.5)
- */
-const executePrimaryAction = () => {
-  // 通过 store 触发主要操作
-  workflowStore.executePrimaryAction(currentTab.value);
 };
 
 onMounted(() => {
   window.addEventListener("keydown", handleKeydown);
   workflowStore.refreshPipelineCounts();
-  // 加载配置数据
   loadAllConfigs();
 
-  // 应用涟漪效果到所有按钮
   const { addRipple } = useRipple();
   nextTick(() => {
-    const buttons = document.querySelectorAll('.creation-center .el-button');
-    buttons.forEach(button => {
-      if (!button.classList.contains('ripple-container')) {
-        button.classList.add('ripple-container');
-        button.addEventListener('click', addRipple);
+    const buttons = document.querySelectorAll(".creation-center .el-button");
+    buttons.forEach((button) => {
+      if (!button.classList.contains("ripple-container")) {
+        button.classList.add("ripple-container");
+        button.addEventListener("click", (e) => addRipple(e as MouseEvent));
       }
     });
   });
@@ -335,87 +380,363 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-/**
- * CreationCenter 样式
- * 
- * 实现需求:
- * - 1.1: 统一的创作中心界面
- * - 1.2: 标签页切换带状态保持
- * - 1.3: 完成操作后显示通知
- * - 1.5: 响应式布局 (viewport < 1200px)
- */
+/* 字体：Space Grotesk (display) + IBM Plex Sans (body) */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
 
-.creation-center {
+.creation-center.geo-flow {
+  /* ==================== GEO 深色主题令牌 ==================== */
+  --geo-bg: #0f1219;
+  --geo-panel: #1a1f36;
+  --geo-panel-soft: #232a47;
+  --geo-accent: #00d4aa;
+  --geo-accent-soft: rgba(0, 212, 170, 0.14);
+  --geo-warn: #ff9500;
+  --geo-warn-soft: rgba(255, 149, 0, 0.14);
+  --geo-text: #e8eaed;
+  --geo-text-muted: #9aa4b8;
+  --geo-border: rgba(232, 234, 237, 0.09);
+  --geo-border-strong: rgba(232, 234, 237, 0.22);
+  --geo-font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
+  --geo-font-body: "IBM Plex Sans", "Helvetica Neue", "PingFang SC", sans-serif;
+
+  /* 强制 Element Plus 组件在创作中心内呈现深色 GEO 风格 */
+  --el-color-primary: #00d4aa;
+  --el-color-primary-light-3: #33dfbd;
+  --el-color-primary-light-5: #5ae8cb;
+  --el-color-primary-light-7: #8cf0df;
+  --el-color-primary-light-8: #aef5ea;
+  --el-color-primary-light-9: #d6fbf5;
+  --el-color-success: #00d4aa;
+  --el-color-warning: #ff9500;
+  --el-bg-color: #171c2b;
+  --el-bg-color-overlay: #1a1f36;
+  --el-bg-color-page: #0f1219;
+  --el-fill-color-blank: #171c2b;
+  --el-fill-color: rgba(232, 234, 237, 0.06);
+  --el-fill-color-light: rgba(232, 234, 237, 0.05);
+  --el-fill-color-lighter: rgba(232, 234, 237, 0.04);
+  --el-fill-color-extra-light: rgba(232, 234, 237, 0.03);
+  --el-text-color-primary: #e8eaed;
+  --el-text-color-regular: #c9cdd6;
+  --el-text-color-secondary: #9aa4b8;
+  --el-text-color-placeholder: #6b7280;
+  --el-border-color: rgba(232, 234, 237, 0.16);
+  --el-border-color-light: rgba(232, 234, 237, 0.12);
+  --el-border-color-lighter: rgba(232, 234, 237, 0.09);
+  --el-border-color-extra-light: rgba(232, 234, 237, 0.06);
+
   width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
-  box-sizing: border-box;
   min-height: 100vh;
+  background:
+    radial-gradient(1100px 500px at 85% -10%, rgba(0, 212, 170, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 0%, rgba(255, 149, 0, 0.06), transparent 55%),
+    var(--geo-bg);
+  color: var(--geo-text);
+  font-family: var(--geo-font-body);
   position: relative;
+  box-sizing: border-box;
+  padding: 20px 24px 60px;
 
   * {
     box-sizing: border-box;
   }
+}
 
-  > * {
-    position: relative;
-    z-index: 1;
+.geo-shell {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ==================== 页头 ==================== */
+
+.geo-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.geo-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.geo-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--geo-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.geo-title-icon {
+  font-size: 22px;
+  color: var(--geo-accent);
+}
+
+.geo-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--geo-text-muted);
+}
+
+.geo-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--geo-border);
+  border-radius: 20px;
+  background: var(--geo-panel);
+  font-size: 12px;
+  color: var(--geo-text);
+}
+
+.geo-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--geo-accent);
+  box-shadow: 0 0 0 0 rgba(0, 212, 170, 0.45);
+  animation: geo-pulse 2s infinite;
+}
+
+@keyframes geo-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 212, 170, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(0, 212, 170, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 212, 170, 0); }
+}
+
+/* ==================== 工作流进度条 ==================== */
+
+.flow-bar {
+  display: flex;
+  align-items: center;
+  padding: 16px 18px;
+  background: var(--geo-panel);
+  border: 1px solid var(--geo-border);
+  border-radius: 14px;
+}
+
+.flow-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 56px;
+  transition: opacity 0.2s ease;
+
+  &:hover { opacity: 0.85; }
+}
+
+.flow-node-circle {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--geo-panel-soft);
+  border: 1px solid var(--geo-border);
+  color: var(--geo-text-muted);
+  transition: all 0.25s ease;
+}
+
+.flow-node-icon {
+  font-size: 16px;
+}
+
+.flow-node-check {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #0f1219;
+}
+
+.flow-node.done .flow-node-circle {
+  background: var(--geo-accent);
+  border-color: var(--geo-accent);
+  color: #0f1219;
+}
+
+.flow-node.active .flow-node-circle {
+  background: var(--geo-accent-soft);
+  border-color: var(--geo-accent);
+  color: var(--geo-accent);
+  box-shadow: 0 0 0 4px rgba(0, 212, 170, 0.12);
+}
+
+.flow-node-label {
+  font-size: 12px;
+  color: var(--geo-text-muted);
+  transition: color 0.2s ease;
+}
+
+.flow-node.done .flow-node-label,
+.flow-node.active .flow-node-label {
+  color: var(--geo-text);
+  font-weight: 600;
+}
+
+.flow-connector {
+  flex: 1;
+  height: 2px;
+  margin: 0 6px;
+  background: var(--geo-border);
+  border-radius: 2px;
+  overflow: hidden;
+  transform: translateY(-12px);
+}
+
+.flow-connector-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--geo-accent);
+  transition: width 0.5s ease;
+}
+
+.flow-connector.filled .flow-connector-fill {
+  width: 100%;
+}
+
+.flow-connector.live .flow-connector-fill {
+  width: 40%;
+  animation: flow-run 1.2s ease-in-out infinite;
+}
+
+@keyframes flow-run {
+  0% { width: 0; margin-left: 0; }
+  50% { width: 100%; }
+  100% { width: 0; margin-left: 100%; }
+}
+
+/* ==================== 统计仪表板 ==================== */
+
+.stats-dashboard {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--geo-panel);
+  border: 1px solid var(--geo-border);
+  border-radius: 12px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    border-color: var(--geo-border-strong);
+    transform: translateY(-2px);
   }
 }
 
-.creation-center-container {
-  width: 100%;
-  max-width: var(--page-container-max-width, none);
-  padding: var(
-    --page-container-padding,
-    var(--page-top-spacing, 4px) var(--page-side-spacing, 8px)
-  );
-  box-sizing: border-box;
+.stat-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: var(--geo-panel-soft);
+  color: var(--geo-text-muted);
+  flex-shrink: 0;
 }
 
-.main-content-area {
+.stat-card.tone-accent .stat-icon {
+  background: var(--geo-accent-soft);
+  color: var(--geo-accent);
+}
+
+.stat-card.tone-warn .stat-icon {
+  background: var(--geo-warn-soft);
+  color: var(--geo-warn);
+}
+
+.stat-meta {
   display: flex;
   flex-direction: column;
-  gap: var(--section-gap, 12px);
-  width: 100%;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-value {
+  font-family: var(--geo-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--geo-text);
+}
+
+.stat-card.tone-accent .stat-value { color: var(--geo-accent); }
+.stat-card.tone-warn .stat-value { color: var(--geo-warn); }
+
+.stat-label {
+  font-size: 12px;
+  color: var(--geo-text-muted);
+}
+
+/* ==================== 主区域 ==================== */
+
+.geo-main {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.geo-side {
+  background: var(--geo-panel);
+  border: 1px solid var(--geo-border);
+  border-radius: 14px;
+  padding: 16px;
+  position: sticky;
+  top: 16px;
+}
+
+.geo-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .tab-content {
-  /* 浅色主题默认背景 - 使用明确的白色而非 CSS 变量，避免系统深色模式影响 */
-  background: #ffffff;
-  background-color: #ffffff;
-  border-radius: 12px;
+  background: var(--geo-panel);
+  border: 1px solid var(--geo-border);
+  border-radius: 14px;
   padding: 16px;
-  min-height: 400px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
-  position: relative;
-  overflow: visible;
-  /* 移除固定的 margin-right，由侧边栏动态控制 */
-}
-
-/* 深色主题下的 tab-content 背景 */
-.dark .tab-content,
-html.dark .tab-content,
-[data-theme="dark"] .tab-content {
-  background: rgba(31, 41, 55, 0.6) !important;
-  background-color: rgba(31, 41, 55, 0.6) !important;
+  min-height: 420px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  position: relative;
 }
 
-/* 标签页切换动画 - 需求 1.2 带过渡效果 */
+/* 标签页切换动画 */
 .tab-fade-enter-active {
-  transition:
-    opacity 0.25s ease-out,
-    transform 0.25s ease-out;
+  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
 }
 
 .tab-fade-leave-active {
-  transition:
-    opacity 0.2s ease-in,
-    transform 0.2s ease-in;
+  transition: opacity 0.2s ease-in, transform 0.2s ease-in;
 }
 
 .tab-fade-enter-from {
@@ -428,68 +749,60 @@ html.dark .tab-content,
   transform: translateX(-10px);
 }
 
-/* 深色主题 */
-.dark .creation-center {
-  color: #e2e8f0;
-}
-
-/* 响应式布局 - 需求 1.5: viewport < 1200px */
-@media (max-width: 1200px) {
-  .creation-center-container {
-    padding: var(--page-top-spacing, 4px) var(--page-spacing-md, 8px);
-  }
-
-  .main-content-area {
-    gap: var(--section-gap-compact, 8px);
-  }
-
-  .tab-content {
-    padding: 12px;
-    border-radius: 6px;
-  }
-}
-
-/* 平板适配 */
-@media (max-width: 992px) {
-  .main-content-area {
-    gap: 8px;
-  }
-
-  .tab-content {
-    padding: 10px;
-  }
-}
-
-/* 移动端适配 */
-@media (max-width: 768px) {
-  .creation-center-container {
-    padding: 4px 6px;
-  }
-
-  .main-content-area {
-    gap: 6px;
-  }
-
-  .tab-content {
-    padding: 8px;
-    border-radius: 4px;
-    min-height: 300px;
-  }
-}
-
-/* 减少动画偏好 */
-@media (prefers-reduced-motion: reduce) {
-  .tab-fade-enter-active,
-  .tab-fade-leave-active {
-    transition: none;
-  }
-}
-
-/* ==================== 交互动效优化 ==================== */
-
-/* 按钮涟漪效果容器 */
+/* 按钮涟漪容器 */
 .el-button.ripple-container {
   position: relative;
   overflow: hidden;
+}
+
+/* ==================== 响应式 ==================== */
+
+@media (max-width: 1200px) {
+  .creation-center.geo-flow {
+    padding: 16px 16px 60px;
+  }
+}
+
+@media (max-width: 992px) {
+  .geo-main {
+    grid-template-columns: 1fr;
+  }
+
+  .geo-side {
+    position: static;
+  }
+
+  .stats-dashboard {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .stats-dashboard {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .flow-node {
+    min-width: 44px;
+  }
+
+  .creation-center.geo-flow {
+    padding: 12px 10px 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-connector-fill,
+  .geo-live-dot,
+  .stat-card,
+  .flow-node-circle {
+    animation: none;
+    transition: none;
+  }
 }
 </style>

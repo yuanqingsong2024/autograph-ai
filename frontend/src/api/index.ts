@@ -34,6 +34,7 @@ import { storage } from "./modules/storage";
 import { billing } from "./modules/billing";
 import { gsc } from "./modules/gsc";
 import { monitoring } from "./modules/monitoringApi";
+import { geoWorkflow } from "./modules/geoWorkflow";
 
 // 基础设施（供外部直接使用 service 实例的场景）
 import { service, request } from "./client";
@@ -64,6 +65,7 @@ const api = {
   billing,
   gsc,
   monitoring,
+  geoWorkflow,
 };
 
 export { geo, rankTracking, brandProfiles, marketing };
