@@ -794,7 +794,7 @@ class GEOOptimizer:
 
 ### 6.2 与后端 API 集成
 
-在 `backend/routers/seo.py` 中添加新端点：
+> ⚠️ 以下为**设计阶段**的 API 规划，实际实现的 API 见「十、后端实现状态」章节。
 
 ```
 POST /api/seo/geo/enhanced
@@ -809,6 +809,21 @@ GET /api/seo/geo/schema?type={type}
   - query: type (article|faq|howto)
   - response: { schema_template }
 ```
+
+#### 实际实现的 API 端点
+
+| 端点 | 方法 | 功能 |
+|------|------|------|
+| `/api/v1/ai-generation/generate` | POST | AI 内容生成 |
+| `/api/v1/ai-generation/generate-image` | POST | 图片生成 |
+| `/api/v1/ai-generation/list` | GET | 内容列表 |
+| `/api/v1/ai-generation/stats` | GET | 统计信息 |
+| `/api/v1/geo-sampling/search` | POST | 单次采样 |
+| `/api/v1/geo-sampling/search/batch` | POST | 批量采样 |
+| `/api/v1/geo-publish/publish` | POST | 发布内容 |
+| `/api/v1/geo-publish/platforms` | GET | 支持的平台 |
+| `/api/v1/content-optimization/analyze` | POST | 内容分析 |
+| `/api/v1/content-rewriting/rewrite` | POST | 内容改写 |
 
 ### 6.3 与前端集成
 
@@ -923,5 +938,50 @@ class AICitationTracker:
 
 ---
 
+## 十、后端实现状态 (2026-09-19)
+
+### 10.1 已实现的服务
+
+| 服务文件 | 状态 | 说明 |
+|---------|------|------|
+| `services/geo_ai_adapter.py` | ✅ 已实现 | 真实 AI 生成适配器 |
+| `services/geo_search_adapter.py` | ✅ 已实现 | AI 搜索采样适配器 |
+| `routers/geo_sampling.py` | ✅ 已实现 | 采样 API 路由 |
+| `routers/geo_publish.py` | ✅ 已实现 | 发布 API 路由 |
+| `services/geo_generation_service.py` | ✅ 已更新 | 默认使用真实适配器 |
+
+### 10.2 API 端点
+
+```
+# AI 生成
+POST /api/v1/ai-generation/generate      # 内容生成
+
+# 搜索采样
+POST /api/v1/geo-sampling/search         # 单次搜索
+POST /api/v1/geo-sampling/search/batch    # 批量搜索
+
+# 发布
+POST /api/v1/geo-publish/publish       # 发布内容
+GET  /api/v1/geo-publish/platforms     # 支持的平台
+```
+
+### 10.3 使用示例
+
+```python
+from backend.services.geo_generation_service import GEOGenerationService
+from backend.services.geo_search_adapter import get_geo_search_adapter
+
+# 生成内容
+service = GEOGenerationService()
+result = service.generate_article(snapshot, question_ids, params)
+
+# 搜索采样
+adapter = get_geo_search_adapter()
+result = await adapter.search("品牌对比", "某品牌")
+```
+
+---
+
 *文档生成时间: 2026-08-05*
-*版本: v1.0*
+*后端实现时间: 2026-09-19*
+*版本: v1.1*
