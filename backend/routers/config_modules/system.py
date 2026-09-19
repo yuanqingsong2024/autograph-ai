@@ -18,7 +18,7 @@ router = APIRouter()
 async def health_check():
     return {"status": "ok", "time": datetime.now().isoformat()}
 
-@router.get("/system-info", response_model=BaseResponse)
+@router.get("/system/info", response_model=BaseResponse)
 async def get_system_info():
     """获取系统信息"""
     try:

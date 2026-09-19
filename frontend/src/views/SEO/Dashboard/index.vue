@@ -217,6 +217,11 @@
           </div>
         </div>
       </div>
+
+      <!-- 系统监控 -->
+      <div class="system-monitor-section">
+        <SystemMonitor />
+      </div>
     </div>
   </div>
 </template>
@@ -229,6 +234,7 @@ import {
   DataLine, Bell, InfoFilled, ArrowRight
 } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SystemMonitor from '@/components/SystemMonitor.vue'
 import { seoDashboard } from '@/api/modules/seo'
 
 const router = useRouter()

@@ -31,7 +31,9 @@ const GeoMonitor = () => import("@/views/GEO/Monitor.vue");
 const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
 const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 const GeoChat = () => import("@/views/GEO/GEOChat.vue");
-const Geo3DDashboard = () => import("@/views/GEO/GEO3DDashboard.vue");
+const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
+const GeoBrandMonitor = () => import("@/views/GEO/BrandMonitor.vue");
+const BrandProfile = () => import("@/views/BrandProfile/index.vue");
 
 // 定价页面
 const Pricing = () => import("@/views/Billing/Pricing.vue");
@@ -135,6 +137,16 @@ const routes = [
           icon: "Search",
         },
       },
+      // SEO 仪表盘
+      {
+        path: "seo/dashboard",
+        name: "SeoDashboard",
+        component: SeoDashboard,
+        meta: {
+          title: "SEO 仪表盘",
+          icon: "DataLine",
+        },
+      },
       // SEO 优化
       {
         path: "seo/optimize",
@@ -235,14 +247,24 @@ const routes = [
           icon: "ChatDotRound",
         },
       },
-      // GEO 3D 可视化仪表盘
+      // AI 引用追踪
       {
-        path: "geo/dashboard-3d",
-        name: "Geo3DDashboard",
-        component: Geo3DDashboard,
+        path: "geo/citation-tracker",
+        name: "GeoCitationTracker",
+        component: GeoCitationTracker,
         meta: {
-          title: "GEO 3D 可视化",
-          icon: "DataBoard",
+          title: "AI 引用追踪",
+          icon: "Link",
+        },
+      },
+      // 品牌监控
+      {
+        path: "geo/brand-monitor",
+        name: "GeoBrandMonitor",
+        component: GeoBrandMonitor,
+        meta: {
+          title: "品牌监控",
+          icon: "Monitor",
         },
       },
       // 定价套餐
@@ -302,6 +324,15 @@ const routes = [
         meta: {
           title: "消息中心",
           icon: "Bell",
+        },
+      },
+      {
+        path: "brand-profile",
+        name: "BrandProfile",
+        component: BrandProfile,
+        meta: {
+          title: "品牌档案",
+          icon: "Tag",
         },
       },
       {

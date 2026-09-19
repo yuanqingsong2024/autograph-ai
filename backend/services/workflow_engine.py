@@ -346,7 +346,7 @@ class NodeExecutor:
                 INSERT INTO collected_data (
                     user_id, code, title, content, platform, url,
                     keywords, tags, status, collected_at, created_at
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """
                 db_manager.execute_query(query, (
                     params.get("user_id", 1),
@@ -368,14 +368,122 @@ class NodeExecutor:
         return {"saved_count": saved_count}
 
     async def _exec_publish(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
-        """发布节点（占位 — 调用 PublishRecord 逻辑）"""
+        """发布节点 — 调用真实发布服务并落库"""
         params = node.params
         platforms = params.get("platforms", [])
+        user_id = params.get("user_id")
+        source_node = params.get("source_node")
+
+        content = ""
+        if source_node and source_node in context:
+            upstream = context[source_node]
+            if isinstance(upstream, dict):
+                content = upstream.get("generated_text", "") or upstream.get("content", "")
+            elif isinstance(upstream, str):
+                content = upstream
+
+        if not content:
+            content = params.get("content", "")
+
+        if not content:
+            return {
+                "status": "failed",
+                "platforms": platforms,
+                "message": "无可发布内容（上游未提供内容）",
+            }
+
+        results = []
+        for platform in platforms:
+            try:
+                result = await self._publish_to_platform(user_id, platform, content, params)
+                results.append({
+                    "platform": platform,
+                    "success": result.get("success", False),
+                    "url": result.get("url"),
+                    "error": result.get("error"),
+                })
+            except Exception as e:
+                logger.error(f"工作流发布到 {platform} 失败: {e}")
+                results.append({
+                    "platform": platform,
+                    "success": False,
+                    "error": str(e),
+                })
 
         return {
-            "status": "queued",
+            "status": "completed",
             "platforms": platforms,
-            "message": f"已创建发布任务到 {len(platforms)} 个平台"
+            "results": results,
+        }
+
+    async def _publish_to_platform(
+        self,
+        user_id: Optional[int],
+        platform: str,
+        content: str,
+        params: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """发布内容到单个平台并写入发布记录"""
+        try:
+            from backend.core.database_config import db_manager
+            from backend.services.publishers.publisher_factory import PublisherFactory
+            from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
+        except ImportError:
+            from core.database_config import db_manager
+            from services.publishers.publisher_factory import PublisherFactory
+            from services.sqlite_platform_config_service import SQLitePlatformConfigService
+
+        publish_status = "success"
+        error_message = None
+        platform_post_id = None
+        publish_url = None
+        title = params.get("title", "")
+
+        try:
+            platform_service = SQLitePlatformConfigService()
+            platform_configs = platform_service.get_user_platform_configs(user_id or 0)
+            platform_config = platform_configs.get("platforms", {}).get(platform, {})
+
+            if platform_config.get("configured") and platform_config.get("enabled"):
+                publisher = PublisherFactory.get_publisher(platform)
+                if publisher:
+                    result = await publisher.publish(
+                        content_data={"title": title, "content": content},
+                        platform_config=platform_config,
+                    )
+                    publish_status = "success" if result.get("success") else "failed"
+                    error_message = result.get("error")
+                    platform_post_id = result.get("post_id")
+                    publish_url = result.get("url")
+                else:
+                    publish_status = "skipped"
+                    error_message = f"平台 {platform} 暂无发布适配器"
+            else:
+                publish_status = "skipped"
+                error_message = f"平台 {platform} 未配置或未启用"
+        except Exception as pub_err:
+            publish_status = "failed"
+            error_message = str(pub_err)
+            logger.error(f"发布到 {platform} 失败: {pub_err}")
+
+        try:
+            db_manager.execute_update(
+                """
+                INSERT INTO publish_records
+                (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, created_at)
+                VALUES (?, NULL, ?, ?, ?, datetime('now'), ?, datetime('now'))
+                """,
+                [user_id or 0, platform, platform_post_id, publish_status, error_message],
+            )
+        except Exception as rec_err:
+            logger.warning(f"写入发布记录失败: {rec_err}")
+
+        return {
+            "success": publish_status == "success",
+            "status": publish_status,
+            "url": publish_url,
+            "post_id": platform_post_id,
+            "error": error_message,
         }
 
     async def _exec_skill(self, node: NodeConfig, context: Dict[str, Any]) -> Any:

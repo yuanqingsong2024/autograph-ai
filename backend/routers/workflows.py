@@ -91,7 +91,7 @@ async def list_workflows(current_user: dict = Depends(get_current_user)):
         query = """
         SELECT id, name, description, is_active, created_at, updated_at
         FROM workflows
-        WHERE user_id = %s
+        WHERE user_id = ?
         ORDER BY updated_at DESC
         """
         rows = db_manager.execute_query(query, (user_id,))
@@ -118,7 +118,7 @@ async def get_workflow(workflow_id: int, current_user: dict = Depends(get_curren
     """获取单个工作流详情（含 DAG 配置）"""
     try:
         user_id = _user_id(current_user)
-        query = "SELECT * FROM workflows WHERE id = %s AND user_id = %s"
+        query = "SELECT * FROM workflows WHERE id = ? AND user_id = ?"
         rows = db_manager.execute_query(query, (workflow_id, user_id))
 
         if not rows:
@@ -167,7 +167,7 @@ async def create_workflow(request: CreateWorkflowRequest, current_user: dict = D
 
         query = """
         INSERT INTO workflows (user_id, name, description, dag_config, is_active, created_at, updated_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         RETURNING id
         """
         result = db_manager.execute_query(query, (
@@ -205,10 +205,10 @@ async def update_workflow(workflow_id: int, request: UpdateWorkflowRequest, curr
         values = []
 
         if request.name is not None:
-            updates.append("name = %s")
+            updates.append("name = ?")
             values.append(request.name)
         if request.description is not None:
-            updates.append("description = %s")
+            updates.append("description = ?")
             values.append(request.description)
         if request.dag_config is not None:
             config_json = json.dumps(request.dag_config, ensure_ascii=False)
@@ -218,20 +218,20 @@ async def update_workflow(workflow_id: int, request: UpdateWorkflowRequest, curr
                 DAGParser.topological_sort(dag)
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=f"DAG 配置无效: {e}")
-            updates.append("dag_config = %s")
+            updates.append("dag_config = ?")
             values.append(config_json)
         if request.is_active is not None:
-            updates.append("is_active = %s")
+            updates.append("is_active = ?")
             values.append(request.is_active)
 
         if not updates:
             raise HTTPException(status_code=400, detail="没有需要更新的字段")
 
-        updates.append("updated_at = %s")
+        updates.append("updated_at = ?")
         values.append(datetime.now())
         values.extend([workflow_id, user_id])
 
-        query = f"UPDATE workflows SET {', '.join(updates)} WHERE id = %s AND user_id = %s"
+        query = f"UPDATE workflows SET {', '.join(updates)} WHERE id = ? AND user_id = ?"
         affected = db_manager.execute_update(query, tuple(values))
 
         if affected == 0:
@@ -253,11 +253,11 @@ async def delete_workflow(workflow_id: int, current_user: dict = Depends(get_cur
 
         # 先删执行记录
         db_manager.execute_update(
-            "DELETE FROM workflow_runs WHERE workflow_id = %s AND user_id = %s",
+            "DELETE FROM workflow_runs WHERE workflow_id = ? AND user_id = ?",
             (workflow_id, user_id)
         )
         affected = db_manager.execute_update(
-            "DELETE FROM workflows WHERE id = %s AND user_id = %s",
+            "DELETE FROM workflows WHERE id = ? AND user_id = ?",
             (workflow_id, user_id)
         )
 
@@ -284,7 +284,7 @@ async def _run_workflow_task(workflow_id: int, run_id: int, dag_config_json: str
     async def on_node_start(node_id: str, node_type: str):
         try:
             db_manager.execute_update(
-                "UPDATE workflow_runs SET current_node = %s, status = 'running' WHERE id = %s",
+                "UPDATE workflow_runs SET current_node = ?, status = 'running' WHERE id = ?",
                 (node_id, run_id)
             )
         except Exception as e:
@@ -297,7 +297,7 @@ async def _run_workflow_task(workflow_id: int, run_id: int, dag_config_json: str
     try:
         # 标记开始
         db_manager.execute_update(
-            "UPDATE workflow_runs SET status = 'running', started_at = %s WHERE id = %s",
+            "UPDATE workflow_runs SET status = 'running', started_at = ? WHERE id = ?",
             (datetime.now(), run_id)
         )
 
@@ -327,15 +327,15 @@ async def _run_workflow_task(workflow_id: int, run_id: int, dag_config_json: str
 
         db_manager.execute_update(
             """UPDATE workflow_runs
-               SET status = %s, results = %s, error = %s, completed_at = %s, current_node = NULL
-               WHERE id = %s""",
+               SET status = ?, results = ?, error = ?, completed_at = ?, current_node = NULL
+               WHERE id = ?""",
             (final_status, json.dumps(serializable_results, ensure_ascii=False, default=str), error_msg, datetime.now(), run_id)
         )
 
     except Exception as e:
         logger.error(f"工作流执行异常: {e}")
         db_manager.execute_update(
-            "UPDATE workflow_runs SET status = 'failed', error = %s, completed_at = %s WHERE id = %s",
+            "UPDATE workflow_runs SET status = 'failed', error = ?, completed_at = ? WHERE id = ?",
             (_safe_error(e), datetime.now(), run_id)
         )
 
@@ -348,7 +348,7 @@ async def run_workflow(workflow_id: int, background_tasks: BackgroundTasks, curr
 
         # 获取工作流配置
         rows = db_manager.execute_query(
-            "SELECT dag_config FROM workflows WHERE id = %s AND user_id = %s",
+            "SELECT dag_config FROM workflows WHERE id = ? AND user_id = ?",
             (workflow_id, user_id)
         )
         if not rows:
@@ -361,7 +361,7 @@ async def run_workflow(workflow_id: int, background_tasks: BackgroundTasks, curr
         # 创建执行记录
         run_result = db_manager.execute_query(
             """INSERT INTO workflow_runs (workflow_id, user_id, status, created_at)
-               VALUES (%s, %s, 'pending', %s) RETURNING id""",
+               VALUES (?, ?, 'pending', ?) RETURNING id""",
             (workflow_id, user_id, datetime.now())
         )
         run_id = run_result[0]["id"]
@@ -389,9 +389,9 @@ async def get_workflow_runs(workflow_id: int, limit: int = 20, current_user: dic
         query = """
         SELECT id, status, current_node, error, started_at, completed_at, created_at
         FROM workflow_runs
-        WHERE workflow_id = %s AND user_id = %s
+        WHERE workflow_id = ? AND user_id = ?
         ORDER BY created_at DESC
-        LIMIT %s
+        LIMIT ?
         """
         rows = db_manager.execute_query(query, (workflow_id, user_id, limit))
 
@@ -418,7 +418,7 @@ async def get_run_detail(run_id: int, current_user: dict = Depends(get_current_u
     """获取单次执行详情"""
     try:
         user_id = _user_id(current_user)
-        query = "SELECT * FROM workflow_runs WHERE id = %s AND user_id = %s"
+        query = "SELECT * FROM workflow_runs WHERE id = ? AND user_id = ?"
         rows = db_manager.execute_query(query, (run_id, user_id))
 
         if not rows:

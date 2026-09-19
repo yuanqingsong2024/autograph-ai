@@ -35,6 +35,9 @@ class ScheduledAuditService:
     }
 
     def __init__(self, db: Session = None):
+        if db is None:
+            from backend.core.database_config import db_manager
+            db = db_manager.get_session()
         self.db = db
 
     async def create_scheduled_audit(

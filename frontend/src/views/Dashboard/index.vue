@@ -62,6 +62,18 @@
         </div>
       </PageCard>
 
+      <!-- 推荐内容 -->
+      <div class="dashboard-bottom">
+        <RecommendationPanel
+          title="热门话题"
+          type="trending"
+          :limit="8"
+          :show-filters="false"
+          class="recommendation-panel"
+          @topic-click="handleTopicClick"
+        />
+      </div>
+
       <!-- Tabs -->
       <el-tabs v-model="activeTab" class="dashboard-tabs">
         <el-tab-pane label="概览" name="overview">
@@ -82,12 +94,17 @@ import StatCard from "@/components/StatCard.vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
+import RecommendationPanel from "@/components/RecommendationPanel.vue";
 import { ElMessage } from "element-plus";
 
 const activeTab = ref("overview");
 
 function refresh() {
   ElMessage.success("数据已刷新");
+}
+
+function handleTopicClick(topic: { id: string; title?: string }) {
+  ElMessage.info(`已选择话题: ${topic.title || topic.id}`);
 }
 </script>
 
@@ -166,6 +183,10 @@ function refresh() {
       color: #4a90d9;
     }
   }
+}
+
+.dashboard-bottom {
+  margin-bottom: 16px;
 }
 
 @media (max-width: 768px) {

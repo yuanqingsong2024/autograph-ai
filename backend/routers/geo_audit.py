@@ -7,6 +7,8 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from backend.models.schemas import BaseResponse
+
 try:
     from backend.middleware.auth_middleware import get_current_user
 except ImportError:
@@ -294,7 +296,7 @@ async def quick_competitor_compare(
         raise HTTPException(status_code=500, detail=f"快速对比失败: {str(e)}")
 
 
-@router.get("/platforms", response_model=dict)
+@router.get("/platforms", response_model=BaseResponse)
 async def get_supported_platforms(
     current_user: dict = Depends(get_current_user)
 ):

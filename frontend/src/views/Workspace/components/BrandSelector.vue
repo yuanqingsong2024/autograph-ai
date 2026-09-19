@@ -13,7 +13,7 @@
     <div class="brand-content">
       <!-- 品牌下拉选择 -->
       <el-select
-        v-model="modelValue"
+        v-model="localValue"
         placeholder="选择品牌"
         clearable
         filterable
@@ -101,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 
@@ -127,6 +127,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: number | null]
 }>()
+
+// 本地双向绑定，避免直接修改 prop
+const localValue = ref<number | null>(props.modelValue)
+watch(() => props.modelValue, (val) => { localValue.value = val })
 
 // 品牌列表
 const brands = ref<Brand[]>([
@@ -178,6 +182,7 @@ function getPlatformLabel(platform: string): string {
 
 // 选择变化
 function handleChange(value: number | null) {
+  localValue.value = value
   emit('update:modelValue', value)
 }
 

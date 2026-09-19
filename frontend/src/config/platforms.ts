@@ -37,7 +37,7 @@ export const availablePlatforms = [
     icon: "baidu",
     color: "#2932e1",
     available: true,
-    // 百度热搜：RSSHub 不支持，仅 API 和 AI 可用
+    // 百度热搜：仅 API 和 AI 可用
     supportsApi: true,
     supportsCrawler: false,
     supportsAi: true,

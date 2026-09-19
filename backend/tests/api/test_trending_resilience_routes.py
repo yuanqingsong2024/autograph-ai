@@ -10,9 +10,9 @@ from backend.routers.trending import router, get_unified_adapter
 def test_router_has_required_endpoints():
     """测试路由包含所有必需的端点"""
     paths = [r.path for r in router.routes]
-    assert "/topics" in paths
-    assert "/sources" in paths
-    assert "/health" in paths
+    assert "/trending/topics" in paths
+    assert "/trending/sources" in paths
+    assert "/trending/health" in paths
 
 
 def test_unified_adapter_can_be_imported():
@@ -43,10 +43,10 @@ async def test_mixed_trending_returns_list():
 def test_health_endpoint_exists():
     """测试健康检查端点存在"""
     paths = [r.path for r in router.routes]
-    assert "/health" in paths
+    assert "/trending/health" in paths
 
 
 def test_sources_endpoint_exists():
     """测试数据源端点存在"""
     paths = [r.path for r in router.routes]
-    assert "/sources" in paths
+    assert "/trending/sources" in paths

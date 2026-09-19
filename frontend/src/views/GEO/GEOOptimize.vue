@@ -92,6 +92,21 @@
                 </el-button>
                 <el-button @click="handleReset">重置</el-button>
               </el-form-item>
+              <el-form-item>
+                <el-button
+                  type="warning"
+                  plain
+                  :loading="marketingChecking"
+                  :disabled="!form.content.trim()"
+                  @click="handleMarketingCheck"
+                >
+                  <el-icon><DataAnalysis /></el-icon>
+                  营销转化质检
+                </el-button>
+                <div class="mode-hint">
+                  <span>营销转化分 = 人读了会行动；与 GEO 分（被 AI 引用）并列展示，互不混淆</span>
+                </div>
+              </el-form-item>
             </el-form>
           </el-card>
         </div>
@@ -558,6 +573,20 @@
         </div>
       </div>
     </div>
+    <!-- 营销转化质检弹窗 -->
+    <el-dialog
+      v-model="showMarketingDialog"
+      title="营销转化质检结果"
+      width="680px"
+      top="6vh"
+    >
+      <MarketingScoreCard v-if="marketingResult" :result="marketingResult" />
+      <el-empty v-else-if="!marketingChecking" description="暂无质检结果" :image-size="60" />
+      <template #footer>
+        <el-button @click="showMarketingDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 完整分析对话框 -->
     <el-dialog
       v-model="showAnalysisDialog"
@@ -639,8 +668,10 @@ import { useWorkflowStore } from "@/stores/workflow";
 import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
+import { marketing, type ConversionResult } from "@/api/modules/marketing";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
+import MarketingScoreCard from "./components/MarketingScoreCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
@@ -683,6 +714,39 @@ const loading = ref(false);
 const result = ref<GEOOptimizationResult | null>(null);
 const aiResult = ref<any>(null);
 const showAnalysisDialog = ref(false);
+
+// 营销转化质检状态
+const showMarketingDialog = ref(false);
+const marketingChecking = ref(false);
+const marketingResult = ref<ConversionResult | null>(null);
+
+// 营销转化质检处理（use_llm=false，纯规则引擎）
+const handleMarketingCheck = async () => {
+  if (!form.value.content.trim()) {
+    ElMessage.warning("请输入内容");
+    return;
+  }
+  showMarketingDialog.value = true;
+  marketingChecking.value = true;
+  marketingResult.value = null;
+  try {
+    const res = await marketing.qualityCheck({
+      content: form.value.content,
+      title: form.value.title || undefined,
+      use_llm: false,
+    });
+    if (res?.success) {
+      marketingResult.value = res.data as ConversionResult;
+    } else {
+      ElMessage.error(res?.message || "质检失败");
+    }
+  } catch (error: any) {
+    console.error("营销质检失败:", error);
+    ElMessage.error(error.response?.data?.detail || error.message || "质检失败，请重试");
+  } finally {
+    marketingChecking.value = false;
+  }
+};
 
 // 优化处理
 const handleOptimize = async () => {

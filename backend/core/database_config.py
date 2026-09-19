@@ -170,20 +170,24 @@ class UnifiedDatabaseManager:
             return self._execute_postgresql_update(query, params)
     
     def _execute_sqlite_query(self, query: str, params: Union[tuple, list] = None) -> List[Dict]:
-        """执行SQLite查询"""
-        with self.get_sqlite_connection() as conn:
+        """执行SQLite查询（autocommit模式，确保能读到最新提交数据）"""
+        conn = sqlite3.connect(self.sqlite_path, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
             cursor = conn.cursor()
             if params:
                 cursor.execute(query, params)
             else:
                 cursor.execute(query)
-            
+
             columns = [description[0] for description in cursor.description]
             results = []
             for row in cursor.fetchall():
                 results.append(dict(zip(columns, row)))
-            
+
             return results
+        finally:
+            conn.close()
     
     def _execute_sqlite_update(self, query: str, params: Union[tuple, list] = None) -> int:
         """执行SQLite更新"""

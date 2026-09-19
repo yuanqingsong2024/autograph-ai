@@ -214,9 +214,29 @@ class SeoApiConfigService:
         return quotas.get(provider)
     
     def _get_usage(self, provider: str) -> Optional[int]:
-        """获取已使用量"""
-        # 从数据库查询
-        return None  # TODO: 实现实际查询
+        """获取已使用量（当月调用次数）"""
+        try:
+            from sqlalchemy import func
+            from models.event_models import APIUsageLog
+            from core.database import SessionLocal
+            from datetime import datetime
+
+            db = SessionLocal()
+            try:
+                month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                used = (
+                    db.query(func.count(APIUsageLog.id))
+                    .filter(
+                        APIUsageLog.api_provider == provider,
+                        APIUsageLog.timestamp >= month_start,
+                    )
+                    .scalar()
+                )
+                return used or 0
+            finally:
+                db.close()
+        except Exception:
+            return 0
     
     def _get_quota_remaining(self, provider: str) -> Optional[int]:
         """获取剩余配额"""

@@ -4,6 +4,9 @@
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import List, Optional
+import logging
+
+logger = logging.getLogger(__name__)
 
 from backend.middleware.auth_middleware import get_current_user, require_admin
 from backend.core.database_config import db_manager
@@ -47,6 +50,19 @@ async def analyze_content(
             title=request.title or "",
             keywords=request.keywords or []
         )
+
+        # 持久化分析快照，供工作台导入面板复用
+        try:
+            from backend.routers.workspace_import import save_analysis_snapshot
+            snapshot_payload = dict(result)
+            snapshot_payload["keywords"] = request.keywords or []
+            snapshot_payload["title"] = request.title
+            save_analysis_snapshot(
+                current_user["id"], "seo", snapshot_payload,
+                source_content=request.content
+            )
+        except Exception as persist_err:
+            logger.warning(f"SEO 分析快照持久化失败（不影响分析返回）: {persist_err}")
 
         return BaseResponse(
             message="内容分析成功",

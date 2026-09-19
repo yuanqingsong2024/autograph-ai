@@ -3,6 +3,8 @@ Google (Gemini / Imagen) 适配器
 """
 import asyncio
 from typing import List, Dict, Any, Optional
+import os
+from datetime import datetime
 
 try:
     import google.generativeai as genai
@@ -131,11 +133,55 @@ class GoogleAdapter(AIModelAdapter):
         **kwargs
     ) -> Dict[str, Any]:
         """
-        生成图片（需要启用 Vertex AI 或者对应的 Gemini api proxy）
-        由于 google-generativeai 官方库尚未全量开源 Imagen 3 的无缝支持(目前通常在 Vertex AI)，
-        在此只提供抛出 NotImplement 或者占位逻辑。
+        生成图片（Google Vertex AI Imagen）
+
+        需安装 google-cloud-aiplatform 并配置 GOOGLE_APPLICATION_CREDENTIALS
+        与 GOOGLE_CLOUD_PROJECT。
         """
-        raise NotImplementedError("Google Imagen 暂不支持通过标准 API 库调用生图，需要接入 Google Cloud Vertex AI SDK。")
+        try:
+            from google.cloud import aiplatform
+            from vertexai.preview.vision_models import ImageGenerationModel
+        except ImportError:
+            raise APIKeyError(
+                "Google 生图需要 Vertex AI SDK。"
+                "安装: pip install google-cloud-aiplatform，"
+                "并配置 GOOGLE_APPLICATION_CREDENTIALS 服务账号凭证"
+            )
+
+        project = os.getenv("GOOGLE_CLOUD_PROJECT")
+        location = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+        if not project:
+            raise APIKeyError(
+                "Google 生图未配置 GOOGLE_CLOUD_PROJECT 环境变量，"
+                "请在 Google Cloud 控制台创建项目后配置"
+            )
+
+        try:
+            aiplatform.init(project=project, location=location)
+            model = ImageGenerationModel.from_pretrained("imagen-3.0-generate-001")
+            response = model.generate_images(prompt=prompt, number_of_images=n)
+
+            data = []
+            for image in response.images:
+                data.append({
+                    "url": None,
+                    "b64_json": image._image_bytes.decode("latin1") if image._image_bytes else None,
+                })
+
+            return {
+                "data": data,
+                "model": "imagen-3.0-generate-001",
+                "provider": "google",
+                "timestamp": datetime.now().isoformat(),
+            }
+        except Exception as e:
+            error_msg = str(e).lower()
+            if "permission" in error_msg or "denied" in error_msg or "credential" in error_msg:
+                raise APIKeyError(f"Google 凭证无权限: {str(e)}")
+            elif "quota" in error_msg or "exceeded" in error_msg:
+                raise QuotaExceededError(f"配额超限: {str(e)}")
+            else:
+                raise APIKeyError(f"Google 生图 API 调用失败: {str(e)}")
 
     def _handle_error(self, e: Exception):
         error_msg = str(e).lower()

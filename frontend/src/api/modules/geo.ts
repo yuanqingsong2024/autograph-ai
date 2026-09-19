@@ -402,7 +402,10 @@ function calculateRegionAvg(platforms: PlatformScore[], region: 'CN' | 'GLOBAL')
 export const geoApi = {
   analyze: analyzeGEO,
   batchAnalyze: batchAnalyzeGEO,
-  getPlatforms,
+  getPlatforms: async () => {
+    const response = await axios.get(`${BASE_URL}/geo/platforms`)
+    return response.data
+  },
   getPlatformsByRegion,
   recommendPlatforms,
   generatePlatformComparison,

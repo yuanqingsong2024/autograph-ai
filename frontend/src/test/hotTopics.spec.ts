@@ -11,7 +11,7 @@ const topic = { id: "1", title: "topic", platform: "weibo", heatIndex: 1, trend:
 describe("hot topics resilience state", () => {
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear(); vi.clearAllMocks(); });
   it("labels successful backend data as live", async () => {
-    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "rsshub" } });
+    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "mixed" } });
     const store = useHotTopicsStore(); await store.fetchTopics();
     expect(store.status).toBe("live"); expect(store.isStale).toBe(false);
   });
@@ -32,7 +32,7 @@ describe("hot topics resilience state", () => {
     expect(store.status).toBe("mock"); expect(store.dataSource).toBe("mock");
   });
   it("analyzes a topic and stores SEO/GEO suggestions and sources", async () => {
-    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "rsshub" } });
+    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "mixed" } });
     trending.analyze.mockResolvedValue({ analysis_status: "completed", results: [{ topic_id: "1", title: "topic", url: "https://example.com", seo_keywords: ["加标题"], geo_suggestions: ["补充来源"], status: "completed" }] });
     const store = useHotTopicsStore(); await store.fetchTopics();
     await store.analyzeTopic(topic);
@@ -40,7 +40,7 @@ describe("hot topics resilience state", () => {
     expect(store.analysisStatus).toBe("completed"); expect(store.analysis?.source_items[0].url).toBe("https://example.com");
   });
   it("preserves topics when analysis is unavailable", async () => {
-    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "rsshub" } });
+    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "mixed" } });
     trending.analyze.mockRejectedValue(new Error("unavailable"));
     const store = useHotTopicsStore(); await store.fetchTopics(); await store.analyzeTopic(topic);
     expect(store.topics).toHaveLength(1); expect(store.analysisStatus).toBe("unavailable");
@@ -71,7 +71,7 @@ describe("hot topics resilience state", () => {
 
   it("calls backend refresh before reloading topics", async () => {
     trending.refresh.mockResolvedValue({ status: "success" });
-    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "rsshub" } });
+    trending.getTopics.mockResolvedValue({ status: "success", data: { topics: [topic], source: "mixed" } });
     const store = useHotTopicsStore(); await store.refreshTopics();
     expect(trending.refresh).toHaveBeenCalledWith(""); expect(trending.getTopics).toHaveBeenCalled();
   });

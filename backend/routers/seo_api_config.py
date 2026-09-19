@@ -14,7 +14,7 @@ try:
 except ImportError:
     from services.seo_api_config import SeoApiConfigService, ApiConfig
 
-router = APIRouter(prefix="/api/seo/apis", tags=["SEO API 配置"])
+router = APIRouter(tags=["SEO API 配置"])
 
 
 class ApiConfigResponse(BaseModel):

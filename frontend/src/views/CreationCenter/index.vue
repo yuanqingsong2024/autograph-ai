@@ -81,6 +81,7 @@ import {
   Collection,
   MagicStick,
   Share,
+  TrendCharts,
 } from "@element-plus/icons-vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useConfigIntegration } from "./composables/useConfigIntegration";
@@ -99,6 +100,9 @@ const AIGenerationTab = defineAsyncComponent(
 );
 const PublishingTab = defineAsyncComponent(
   () => import("./components/PublishingTab.vue"),
+);
+const MarketingGenerationPanel = defineAsyncComponent(
+  () => import("./components/MarketingGenerationPanel.vue"),
 );
 const FloatingToolbar = defineAsyncComponent(
   () => import("./components/FloatingToolbar/index.vue"),
@@ -124,7 +128,7 @@ const highlightedTab = computed(
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab && ["collection", "generation", "publishing"].includes(tab)) {
+    if (tab && ["collection", "generation", "publishing", "marketing"].includes(tab)) {
       if (workflowStore.currentTab !== tab) {
         workflowStore.switchTab(tab);
       }
@@ -157,6 +161,12 @@ const tabs = computed(() => [
     icon: Share,
     badge: realStats.value.published.total ?? 0,
   },
+  {
+    key: "marketing",
+    label: "营销生成",
+    icon: TrendCharts,
+    badge: 0,
+  },
 ]);
 
 // 当前标签页组件
@@ -165,6 +175,7 @@ const currentTabComponent = computed(() => {
     collection: DataCollectionTab,
     generation: AIGenerationTab,
     publishing: PublishingTab,
+    marketing: MarketingGenerationPanel,
   };
   return componentMap[currentTab.value] || DataCollectionTab;
 });

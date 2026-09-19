@@ -44,7 +44,7 @@ export const geoScore = {
    * 分析 URL 的 GEO 可引用性评分
    */
   analyze: (url: string) =>
-    service.post<{ success: boolean; data: GEOScoreResult }>('/api/v1/geo-score/analyze', null, {
+    service.post<{ success: boolean; data: GEOScoreResult }>('/geo-score/analyze', null, {
       params: { url }
     }),
 
@@ -58,7 +58,7 @@ export const geoScore = {
     author_name?: string
     date_modified?: string
   }) =>
-    service.post<{ success: boolean; data: GEOScoreResult }>('/api/v1/geo-score/analyze/text', payload),
+    service.post<{ success: boolean; data: GEOScoreResult }>('/geo-score/analyze/text', payload),
 
   /**
    * 分析 Answer Block 质量
@@ -99,7 +99,7 @@ export const geoScore = {
           description: string
         }[]
       }
-    }>('/api/v1/geo-score/answer-blocks/analyze', payload),
+    }>('/geo-score/answer-blocks/analyze', payload),
 
   /**
    * 优化 Answer Block
@@ -119,7 +119,7 @@ export const geoScore = {
         suggestions: { type: string; description: string; priority: string }[]
         expanded_content?: string
       }
-    }>('/api/v1/geo-score/answer-blocks/optimize', payload),
+    }>('/geo-score/answer-blocks/optimize', payload),
 }
 
 // ============================================================================
@@ -164,7 +164,7 @@ export const keywordQuickWins = {
     min_impressions?: number
   }) =>
     service.get<{ success: boolean; data: QuickWinResult }>(
-      '/api/v1/keywords/quick-wins/analyze',
+      '/keywords/quick-wins/analyze',
       { params }
     ),
 
@@ -180,7 +180,7 @@ export const keywordQuickWins = {
         competitors: { domain: string; position: number; title: string }[]
         optimization_tips: string[]
       }
-    }>('/api/v1/keywords/quick-wins/keyword', {
+    }>('/keywords/quick-wins/keyword', {
       params: { keyword, property }
     }),
 }
@@ -238,7 +238,7 @@ export const trafficAlerts = {
     limit?: number
   }) =>
     service.get<{ success: boolean; data: { alerts: TrafficAlert[]; total: number } }>(
-      '/api/v1/traffic/alerts',
+      '/traffic/alerts',
       { params }
     ),
 
@@ -246,7 +246,7 @@ export const trafficAlerts = {
    * 更新告警状态
    */
   updateStatus: (alertId: string, status: 'acknowledged' | 'resolved', notes?: string) =>
-    service.patch<{ success: boolean }>(`/api/v1/traffic/alerts/${alertId}`, {
+    service.patch<{ success: boolean }>(`/traffic/alerts/${alertId}`, {
       status,
       notes
     }),
@@ -271,7 +271,7 @@ export const trafficAlerts = {
           changes: { clicks: number; impressions: number; ctr: number }
         }
       }
-    }>('/api/v1/traffic/trends', { params }),
+    }>('/traffic/trends', { params }),
 
   /**
    * 获取流量趋势摘要
@@ -285,7 +285,7 @@ export const trafficAlerts = {
         changes: { [key: string]: { current: number; previous: number; percent_change: number; trend: string } }
         alert: TrafficAlert | null
       }
-    }>('/api/v1/traffic/trends/summary', {
+    }>('/traffic/trends/summary', {
       params: { property }
     }),
 
@@ -296,7 +296,7 @@ export const trafficAlerts = {
     service.post<{
       success: boolean
       data: { alerts: TrafficAlert[]; detected: number }
-    }>('/api/v1/traffic/alerts/detect', { property }),
+    }>('/traffic/alerts/detect', { property }),
 }
 
 // ============================================================================
@@ -316,7 +316,7 @@ export const seoChat = {
    * 发送消息
    */
   send: (message: string, propertyUrl: string) =>
-    service.post<{ success: boolean; data: ChatMessage }>('/api/v1/chat/message', {
+    service.post<{ success: boolean; data: ChatMessage }>('/chat/message', {
       message,
       property_url: propertyUrl
     }),
@@ -328,7 +328,7 @@ export const seoChat = {
     service.post<{
       success: boolean
       data: { messages: ChatMessage[]; count: number }
-    }>('/api/v1/chat/batch', messages),
+    }>('/chat/batch', messages),
 
   /**
    * 获取示例问题
@@ -342,7 +342,7 @@ export const seoChat = {
         optimization: string[]
         reporting: string[]
       }
-    }>('/api/v1/chat/examples'),
+    }>('/chat/examples'),
 
   /**
    * 获取机器人能力
@@ -357,7 +357,7 @@ export const seoChat = {
           examples: string[]
         }
       }
-    }>('/api/v1/chat/capabilities'),
+    }>('/chat/capabilities'),
 }
 
 // ============================================================================
@@ -380,7 +380,7 @@ export const mcpCompatible = {
    */
   listTools: () =>
     service.get<{ success: boolean; data: { tools: MCPTool[]; count: number } }>(
-      '/api/v1/mcp/tools'
+      '/mcp/tools'
     ),
 
   /**
@@ -392,7 +392,7 @@ export const mcpCompatible = {
       id?: string
       result?: any
       error?: { code: number; message: string }
-    }>('/api/v1/mcp/tools/call', {
+    }>('/mcp/tools/call', {
       jsonrpc: '2.0',
       method,
       params
@@ -416,7 +416,7 @@ export const mcpCompatible = {
         summary: { clicks: number; impressions: number; ctr: number; avgPosition: number }
         rows: any[]
       }
-    }>('/api/v1/mcp/tools/seo_performance', null, { params }),
+    }>('/mcp/tools/seo_performance', null, { params }),
 
   /**
    * 直接调用 SEO 机会接口
@@ -435,7 +435,7 @@ export const mcpCompatible = {
         totalPotentialClicks: number
         opportunities: QuickWinOpportunity[]
       }
-    }>('/api/v1/mcp/tools/seo_opportunities', null, { params }),
+    }>('/mcp/tools/seo_opportunities', null, { params }),
 
   /**
    * 直接调用 GEO 评分接口
@@ -449,7 +449,7 @@ export const mcpCompatible = {
         grade: string
         breakdown: GEOBreakdown
       }
-    }>('/api/v1/mcp/tools/seo_geo_score', null, { params: { url } }),
+    }>('/mcp/tools/seo_geo_score', null, { params: { url } }),
 
   /**
    * 直接调用 SEO 聊天接口
@@ -462,7 +462,7 @@ export const mcpCompatible = {
         attachments: any[]
         createdAt: string
       }
-    }>('/api/v1/mcp/tools/seo_chat', null, { params: { site_url: siteUrl, message } }),
+    }>('/mcp/tools/seo_chat', null, { params: { site_url: siteUrl, message } }),
 
   /**
    * 获取 MCP 配置
@@ -478,5 +478,5 @@ export const mcpCompatible = {
         tools: string[]
         configExamples: { curl: string; python: string }
       }
-    }>('/api/v1/mcp/config'),
+    }>('/mcp/config'),
 }

@@ -52,24 +52,24 @@ export interface EEATAnalysis {
 
 export const geoDashboard = {
   // 获取 GEO 概览
-  getOverview: () => service.get('/api/v1/geo/dashboard/overview'),
+  getOverview: () => service.get('/geo/dashboard/overview'),
 
   // 获取品牌引用列表
   getMentions: (limit: number = 20) =>
-    service.get('/api/v1/geo/dashboard/brand-mentions', { params: { limit } }),
+    service.get('/geo/dashboard/brand-mentions', { params: { limit } }),
 
   // 获取支持的 AI 平台
-  getPlatforms: () => service.get('/api/v1/geo/dashboard/platforms'),
+  getPlatforms: () => service.get('/geo/dashboard/platforms'),
 
   // 获取 E-E-A-T 分析
   getEEAT: (contentId?: number) =>
-    service.get('/api/v1/geo/dashboard/eeat-analysis', {
+    service.get('/geo/dashboard/eeat-analysis', {
       params: contentId ? { content_id: contentId } : undefined
     }),
 
   // 检查品牌引用
   checkBrand: (brandName: string, platform: string) =>
-    service.post('/api/v1/geo/dashboard/check-brand', null, {
+    service.post('/geo/dashboard/check-brand', null, {
       params: { brand_name: brandName, platform }
     }),
 }
@@ -97,27 +97,27 @@ export interface BrandMentionTrend {
 
 export const brandTracking = {
   // 获取追踪品牌列表
-  getTracked: () => service.get<{ brands: BrandTrack[] }>('/api/v1/geo/brands'),
+  getTracked: () => service.get<{ brands: BrandTrack[] }>('/geo/tracked-brands'),
 
   // 添加追踪品牌
   add: (name: string, website?: string) =>
-    service.post<{ id: number }>('/api/v1/geo/brands', null, {
+    service.post<{ id: number }>('/geo/tracked-brands', null, {
       params: { name, website }
     }),
 
   // 移除追踪
   remove: (id: number) =>
-    service.delete(`/api/v1/geo/brands/${id}`),
+    service.delete(`/geo/tracked-brands/${id}`),
 
   // 获取品牌趋势
   getTrend: (id: number, days: number = 30) =>
-    service.get<{ trend: BrandMentionTrend[] }>(`/api/v1/geo/brands/${id}/trend`, {
+    service.get<{ trend: BrandMentionTrend[] }>(`/geo/tracked-brands/${id}/trend`, {
       params: { days }
     }),
 
   // 获取品牌引用详情
   getMentions: (id: number, limit: number = 50) =>
-    service.get<{ mentions: BrandMention[] }>(`/api/v1/geo/brands/${id}/mentions`, {
+    service.get<{ mentions: BrandMention[] }>(`/geo/tracked-brands/${id}/mentions`, {
       params: { limit }
     }),
 }
@@ -135,13 +135,13 @@ export interface AIMonitorConfig {
 
 export const aiMonitoring = {
   // 获取监控配置
-  getConfigs: () => service.get<{ configs: AIMonitorConfig[] }>('/api/v1/geo/monitor/configs'),
+  getConfigs: () => service.get<{ configs: AIMonitorConfig[] }>('/geo/monitor/configs'),
 
   // 更新配置
   updateConfig: (id: string, enabled: boolean) =>
-    service.put(`/api/v1/geo/monitor/configs/${id}`, { enabled }),
+    service.put(`/geo/monitor/configs/${id}`, { enabled }),
 
   // 手动检查
   checkNow: (brand: string) =>
-    service.post<{ job_id: string }>('/api/v1/geo/monitor/check', { brand }),
+    service.post<{ job_id: string }>('/geo/monitor/check', { brand }),
 }

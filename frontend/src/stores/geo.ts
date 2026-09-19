@@ -77,7 +77,11 @@ export const useGeoStore = defineStore("geo", () => {
         message?: string;
       };
       if (response?.success && response.data?.platforms) {
-        platforms.value = response.data.platforms;
+        // 后端返回 region 字段，补充 category（国内/国际）供 UI 分类过滤
+        platforms.value = response.data.platforms.map((p) => ({
+          ...p,
+          category: p.category || (p.region === "CN" ? "国内" : "国际"),
+        }));
       } else {
         throw new Error(response?.message || "获取平台列表失败");
       }

@@ -98,10 +98,10 @@ from backend.routers import (
     ws,
     collaboration,  # 协同编辑
     rank_tracking,
-    ai_search_simulator,
 )
 # Phase 6: Open API 网关
 from backend.routers import open_api
+from backend.routers.seo_api_config import router as seo_api_config_router
 # 未注册路由（按需启用）
 from backend.routers import (
     geo,
@@ -110,7 +110,28 @@ from backend.routers import (
     technical_seo,
     citation_tracker,
     website_audit,
+    brand_profiles,
+    marketing,
+    seo_keywords,
+    seo_competitors,
+    seo_dashboard,
+    workspace,
+    workspace_import,
+    geo_dashboard,
+    admin,
+    billing,
+    realtime,
+    report_export,
+    storage,
+    gsc_auth,
+    geo_audit,
+    team_collaboration,
+    competitor_analysis,
+    share_link,
+    scheduled_audit,
 )
+# user_profile 路由（router 内部已有 prefix="/api/v1/user"，注册时不加额外 prefix）
+from backend.routers.user_profile import router as user_profile_router
 from core.database_config import db_manager
 
 logger.info("✅ 路由模块加载完成")
@@ -221,12 +242,10 @@ async def lifespan(app: FastAPI):
         # 导入调度器和服务
         try:
             from services.background_scheduler import init_scheduler, shutdown_scheduler
-            from services.trending_service import get_trending_service, init_trending_service
             from services.collectors.unified_trending_adapter import init_unified_adapter
             from repositories.trending_repository import init_trending_repository
         except ImportError:
             from backend.services.background_scheduler import init_scheduler, shutdown_scheduler
-            from backend.services.trending_service import get_trending_service, init_trending_service
             from backend.services.collectors.unified_trending_adapter import init_unified_adapter
             from backend.repositories.trending_repository import init_trending_repository
 
@@ -242,12 +261,6 @@ async def lifespan(app: FastAPI):
         # 初始化统一数据源适配器
         unified_adapter = await init_unified_adapter()
         startup_logger.info("统一热点话题适配器初始化完成")
-
-        # 初始化热门话题服务（注入 repository）
-        trending_service = init_trending_service(
-            repository=trending_repository,
-            cache_ttl=300
-        )
 
         # 定义刷新回调函数（使用新的统一适配器）
         async def refresh_callback():
@@ -280,9 +293,6 @@ async def lifespan(app: FastAPI):
             auto_start=True,
             repository=trending_repository
         )
-
-        # 关联调度器到服务
-        trending_service.set_scheduler(scheduler)
 
         logger.info(f"✅ 热门话题后台调度器已启动（刷新间隔: {refresh_interval}秒）")
         startup_logger.info(f"热门话题后台调度器已启动，刷新间隔: {refresh_interval}秒")
@@ -646,6 +656,8 @@ app.include_router(temp_results.router, prefix=f"{API_PREFIX}/data-collection", 
 app.include_router(statistics.router, prefix=f"{API_PREFIX}/statistics", tags=["用户统计"])
 app.include_router(notification.router, prefix=f"{API_PREFIX}/notification", tags=["通知消息"])
 app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["用户认证"])
+# user_profile 路由内部已有 prefix="/api/v1/user"，注册时不加额外 prefix
+app.include_router(user_profile_router)
 
 # 内容管理路由（路由内部已有 /api 前缀）
 app.include_router(templates.router, tags=["内容模板"])
@@ -674,6 +686,26 @@ app.include_router(sort_order.router, tags=["排序管理"])
 # 工作流引擎路由
 app.include_router(workflows.router, prefix=API_PREFIX, tags=["工作流管理"])
 
+# 内容工作台路由
+app.include_router(workspace.router, prefix=f"{API_PREFIX}/workspace", tags=["内容工作台"])
+app.include_router(workspace_import.router, tags=["工作台导入"])
+
+# 补注册此前遗漏的路由（router 内部均已有完整 prefix）
+app.include_router(admin.router, tags=["管理后台"])
+app.include_router(billing.router, tags=["计费管理"])
+app.include_router(realtime.router, tags=["实时数据"])
+app.include_router(report_export.router, tags=["报表导出"])
+app.include_router(storage.router, tags=["存储管理"])
+app.include_router(gsc_auth.router, tags=["Google Search Console"])
+app.include_router(geo_audit.router, tags=["GEO 审计"])
+app.include_router(team_collaboration.router, tags=["团队协作"])
+app.include_router(competitor_analysis.router, tags=["竞品分析"])
+app.include_router(share_link.router, tags=["报告分享"])
+app.include_router(scheduled_audit.router, tags=["定时审计"])
+
+# GEO 仪表盘路由（router 内部已有 prefix="/api/v1/geo/dashboard"）
+app.include_router(geo_dashboard.router, tags=["GEO 仪表盘"])
+
 # WebSocket 全局路由
 app.include_router(ws.router, tags=["WebSockets"])
 
@@ -682,7 +714,6 @@ app.include_router(collaboration.router, tags=["协同编辑"])
 
 # 排名追踪与 AI 搜索模拟路由（路由内部自带 /api/v1 前缀）
 app.include_router(rank_tracking.router, tags=["排名追踪"])
-app.include_router(ai_search_simulator.router, tags=["AI 搜索模拟"])
 
 # Open API 网关 (Phase 6)
 app.include_router(open_api.router, prefix=f"{API_PREFIX}/open/v1", tags=["Open API"])
@@ -694,6 +725,10 @@ app.include_router(citation_tracker.router, tags=["AI 引用追踪"])
 app.include_router(geo.router, tags=["GEO"])
 app.include_router(geo_promotion.router, tags=["GEO Promotion"])
 app.include_router(website_audit.router, tags=["Website Audit"])
+app.include_router(seo_api_config_router, prefix=f"{API_PREFIX}/seo/apis", tags=["SEO API 配置"])
+app.include_router(seo_keywords.router, tags=["关键词研究"])
+app.include_router(seo_competitors.router, tags=["竞品分析"])
+app.include_router(seo_dashboard.router, tags=["SEO 仪表盘"])
 
 # 新增：GEO 评分和 SEO 增长功能
 try:
@@ -706,6 +741,12 @@ try:
     app.include_router(mcp_compatible.router, tags=["MCP 兼容接口"])
 except ImportError as e:
     logger.warning(f"⚠️ 新增 SEO/GEO 功能路由导入失败: {e}")
+
+# 品牌档案（营销内容上下文）
+app.include_router(brand_profiles.router, tags=["品牌档案"])
+
+# 营销生成（标题/Hook/三拍叙事文章）
+app.include_router(marketing.router, tags=["营销生成"])
 
 # 健康检查（轻量级，用于负载均衡器探针）
 _app_start_time = datetime.now()

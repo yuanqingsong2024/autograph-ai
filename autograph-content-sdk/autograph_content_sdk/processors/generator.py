@@ -107,6 +107,7 @@ class ContentGenerator:
         title: str,
         additional_requirements: str = "",
         source_content: str = "",
+        brand_context: str = "",
     ) -> str:
         """根据参数构建中文 Prompt"""
         style_guidance = self._style_guidance(style, "专业正式")
@@ -121,6 +122,9 @@ class ContentGenerator:
             f"【目标平台】{platform_guide}",
             f"【标题/主题】{title}",
         ]
+
+        if brand_context:
+            prompt_parts.append(brand_context)
 
         if additional_requirements:
             prompt_parts.append(f"【额外要求】{additional_requirements}")
@@ -165,6 +169,7 @@ class ContentGenerator:
         title: str = "",
         additional_requirements: str = "",
         source_content: str = "",
+        brand_context: str = "",
         *,
         max_tokens: int = 2000,
         temperature: float = 0.7,
@@ -192,6 +197,7 @@ class ContentGenerator:
             title=title,
             additional_requirements=additional_requirements,
             source_content=source_content,
+            brand_context=brand_context,
         )
 
         try:

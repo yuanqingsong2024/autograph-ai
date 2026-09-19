@@ -6,12 +6,79 @@ from fastapi import APIRouter, HTTPException, Depends, Path, Query
 from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Any
 from datetime import datetime
+import json
+import logging
+
+try:
+    from backend.core.database_config import db_manager
+except ImportError:
+    from core.database_config import db_manager
 
 from backend.middleware.auth_middleware import get_current_user
 from backend.models.schemas import BaseResponse
 
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/v1/workspace/import", tags=["工作台导入"])
+
+
+def save_analysis_snapshot(
+    user_id: int,
+    analysis_type: str,
+    payload: dict,
+    source_content: str = None,
+) -> int:
+    """保存分析结果快照，供工作台导入面板读取。返回快照 ID。"""
+    try:
+        query = """
+            INSERT INTO workspace_analysis_snapshots (user_id, analysis_type, payload, source_content)
+            VALUES (?, ?, ?, ?)
+        """
+        result = db_manager.execute_query(
+            query,
+            [user_id, analysis_type, json.dumps(payload, ensure_ascii=False), source_content],
+        )
+        return result[0]["id"] if result and result[0].get("id") is not None else 0
+    except Exception as e:
+        logger.error(f"保存分析快照失败: {e}")
+        return 0
+
+
+def _snapshot_to_seo_contract(payload: dict) -> dict:
+    """将 SDK 分析结果映射为前端 ImportSelector 期望的 SEO 契约。"""
+    suggestions = payload.get("suggestions") or []
+    if suggestions and isinstance(suggestions[0], dict):
+        suggestions = [s.get("message") or s.get("action") or "" for s in suggestions]
+    return {
+        "seo_score": payload.get("overall_score") or payload.get("score"),
+        "keywords": payload.get("keywords") or [],
+        "suggestions": [s for s in suggestions if s or ""],
+        "title_tag": payload.get("title"),
+        "optimized_content": payload.get("optimized_content"),
+        "meta_description": payload.get("meta_description"),
+        "created_at": payload.get("created_at"),
+    }
+
+
+def _snapshot_to_geo_contract(payload: dict) -> dict:
+    """将 SDK 分析结果映射为前端 ImportSelector 期望的 GEO 契约。"""
+    entity_score = payload.get("entity_score") or {}
+    citation_score = payload.get("citation_score") or {}
+    eeat = payload.get("eeat_score")
+    entities = entity_score.get("entities") or []
+    # SDK 实体字段是 text/type，统一为标准 name/type，便于 merge 提取关键词
+    for entity in entities:
+        if isinstance(entity, dict) and "name" not in entity and entity.get("text"):
+            entity["name"] = entity["text"]
+    return {
+        "score": payload.get("score") or payload.get("total_score"),
+        "entities": entities,
+        "citation_suggestions": citation_score.get("issues") or citation_score.get("suggestions") or [],
+        "eeat_score": eeat,
+        "suggestions": payload.get("suggestions") or [],
+        "created_at": payload.get("created_at"),
+    }
 
 
 # =============================================================================
@@ -74,40 +141,111 @@ class MergeResponse(BaseModel):
 # 导入端点
 # =============================================================================
 
-@router.post("/seo/latest", response_model=BaseResponse)
+@router.get("/seo/latest", response_model=BaseResponse)
 async def get_latest_seo_analysis(
     current_user: dict = Depends(get_current_user)
 ):
     """
     获取用户最新的 SEO 分析结果
-    
+
     Returns:
         最新的 SEO 分析数据，包含关键词、评分、优化建议等
     """
-    raise HTTPException(status_code=501, detail="SEO 分析持久化契约尚未提供")
+    try:
+        query = """
+            SELECT id, payload, created_at
+            FROM workspace_analysis_snapshots
+            WHERE user_id = ? AND analysis_type = 'seo'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        if not result:
+            return BaseResponse(message="暂无 SEO 分析数据", data=None)
+
+        payload = json.loads(result[0]["payload"])
+        payload["created_at"] = result[0]["created_at"]
+        return BaseResponse(message="获取成功", data=_snapshot_to_seo_contract(payload))
+    except Exception as e:
+        logger.error(f"获取最新 SEO 分析失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取最新 SEO 分析失败: {str(e)}")
 
 
-@router.post("/seo/{analysis_id}", response_model=BaseResponse)
+@router.get("/seo/{analysis_id}", response_model=BaseResponse)
 async def get_seo_analysis_by_id(
     analysis_id: int,
     current_user: dict = Depends(get_current_user)
 ):
-    raise HTTPException(status_code=501, detail="SEO 分析持久化契约尚未提供")
+    """获取指定 SEO 分析结果"""
+    try:
+        query = """
+            SELECT payload, created_at
+            FROM workspace_analysis_snapshots
+            WHERE id = ? AND user_id = ? AND analysis_type = 'seo'
+        """
+        result = db_manager.execute_query(query, [analysis_id, current_user["id"]])
+        if not result:
+            raise HTTPException(status_code=404, detail="SEO 分析记录不存在")
+
+        payload = json.loads(result[0]["payload"])
+        payload["created_at"] = result[0]["created_at"]
+        return BaseResponse(message="获取成功", data=_snapshot_to_seo_contract(payload))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取 SEO 分析失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取 SEO 分析失败: {str(e)}")
 
 
-@router.post("/geo/latest", response_model=BaseResponse)
+@router.get("/geo/latest", response_model=BaseResponse)
 async def get_latest_geo_analysis(
     current_user: dict = Depends(get_current_user)
 ):
-    raise HTTPException(status_code=501, detail="GEO 分析持久化契约尚未提供")
+    """获取用户最新的 GEO 分析结果"""
+    try:
+        query = """
+            SELECT id, payload, created_at
+            FROM workspace_analysis_snapshots
+            WHERE user_id = ? AND analysis_type = 'geo'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+        """
+        result = db_manager.execute_query(query, [current_user["id"]])
+        if not result:
+            return BaseResponse(message="暂无 GEO 分析数据", data=None)
+
+        payload = json.loads(result[0]["payload"])
+        payload["created_at"] = result[0]["created_at"]
+        return BaseResponse(message="获取成功", data=_snapshot_to_geo_contract(payload))
+    except Exception as e:
+        logger.error(f"获取最新 GEO 分析失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取最新 GEO 分析失败: {str(e)}")
 
 
-@router.post("/geo/{analysis_id}", response_model=BaseResponse)
+@router.get("/geo/{analysis_id}", response_model=BaseResponse)
 async def get_geo_analysis_by_id(
     analysis_id: int,
     current_user: dict = Depends(get_current_user)
 ):
-    raise HTTPException(status_code=501, detail="GEO 分析持久化契约尚未提供")
+    """获取指定 GEO 分析结果"""
+    try:
+        query = """
+            SELECT payload, created_at
+            FROM workspace_analysis_snapshots
+            WHERE id = ? AND user_id = ? AND analysis_type = 'geo'
+        """
+        result = db_manager.execute_query(query, [analysis_id, current_user["id"]])
+        if not result:
+            raise HTTPException(status_code=404, detail="GEO 分析记录不存在")
+
+        payload = json.loads(result[0]["payload"])
+        payload["created_at"] = result[0]["created_at"]
+        return BaseResponse(message="获取成功", data=_snapshot_to_geo_contract(payload))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取 GEO 分析失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取 GEO 分析失败: {str(e)}")
 
 
 @router.post("/merge", response_model=BaseResponse)
@@ -181,4 +319,25 @@ async def get_import_history(
     limit: int = Query(10, ge=1, le=100),
     current_user: dict = Depends(get_current_user)
 ):
-    raise HTTPException(status_code=501, detail="导入历史持久化契约尚未提供")
+    """获取最近的分析快照历史"""
+    try:
+        query = """
+            SELECT id, analysis_type, created_at
+            FROM workspace_analysis_snapshots
+            WHERE user_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+        """
+        result = db_manager.execute_query(query, [current_user["id"], limit])
+        items = [
+            {
+                "id": row["id"],
+                "type": row["analysis_type"],
+                "created_at": row["created_at"],
+            }
+            for row in result
+        ]
+        return BaseResponse(message="获取成功", data={"items": items, "total": len(items)})
+    except Exception as e:
+        logger.error(f"获取导入历史失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取导入历史失败: {str(e)}")

@@ -94,6 +94,7 @@ class _StubGenerator:
 
     async def generate(self, content_type="article", style="professional", platform="wechat",
                        title="", additional_requirements="", source_content="",
+                       brand_context="",
                        *, model=None, max_tokens=2000, temperature=0.7, user_id=None):
         result = await self._manager.generate_text(
             prompt="(stub)", model=model, max_tokens=max_tokens,

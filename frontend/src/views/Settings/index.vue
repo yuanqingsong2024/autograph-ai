@@ -109,6 +109,30 @@
                     </div>
                   </div>
                 </el-menu-item>
+
+                <el-menu-item index="storage" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon storage-icon">💾</div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">存储管理</span>
+                      <span class="menu-item-desc">查看存储状态与统计</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <el-menu-item index="gsc" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon gsc-icon">🔎</div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">GSC 集成</span>
+                      <span class="menu-item-desc">连接 Google Search Console</span>
+                    </div>
+                  </div>
+                </el-menu-item>
               </el-menu>
             </el-card>
           </el-col>
@@ -170,6 +194,30 @@
               <Suspense>
                 <template #default>
                   <SystemConfig />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
+            </div>
+
+            <!-- 存储管理 -->
+            <div v-show="activeMenu === 'storage'" class="storage-config-section">
+              <Suspense>
+                <template #default>
+                  <StorageConfig />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
+            </div>
+
+            <!-- GSC 集成 -->
+            <div v-show="activeMenu === 'gsc'" class="gsc-config-section">
+              <Suspense>
+                <template #default>
+                  <GSCConfig />
                 </template>
                 <template #fallback>
                   <el-skeleton :rows="8" animated />
@@ -248,6 +296,18 @@ const SEOQuotaAdmin = defineAsyncComponent({
   timeout: 10000,
 });
 
+const StorageConfig = defineAsyncComponent({
+  loader: () => import("./components/StorageConfig.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
+const GSCConfig = defineAsyncComponent({
+  loader: () => import("./components/GSCConfig.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
 // 使用composable管理数据
 const { overviewData, loadOverviewData } = useSettingsData();
 const userStore = useUserStore();
@@ -309,10 +369,12 @@ const handleRouteQuery = async () => {
       "data-collection-api": "data-collection-api",
       system: "system",
       "seo-quota": "seo-quota",
+      storage: "storage",
+      gsc: "gsc",
     };
     const menuKey = tabMenuMap[tab] || tab;
     if (
-      ["ai", "platforms", "data-collection-api", "system", "seo-quota"].includes(menuKey)
+      ["ai", "platforms", "data-collection-api", "system", "seo-quota", "storage", "gsc"].includes(menuKey)
     ) {
       activeMenu.value = menuKey;
     }
@@ -481,6 +543,14 @@ onMounted(() => {
 
 .menu-item-icon.system-icon {
   background: linear-gradient(135deg, #fa8c16, #fa541c);
+}
+
+.menu-item-icon.storage-icon {
+  background: linear-gradient(135deg, #36cfc9, #08979c);
+}
+
+.menu-item-icon.gsc-icon {
+  background: linear-gradient(135deg, #69c0ff, #1677ff);
 }
 
 .menu-badge-corner {

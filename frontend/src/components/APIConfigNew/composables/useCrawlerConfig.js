@@ -96,7 +96,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
 
     try {
       const fetchStats = () =>
-        service.get("/api/data-collection/crawler/statistics");
+        service.get("/data-collection/crawler/statistics");
       const response = requestQueue
         ? await requestQueue.add(fetchStats)
         : await fetchStats();
@@ -192,7 +192,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     testingAllCrawlers.value = true;
     try {
       const response = await service.post(
-        "/api/data-collection/crawler/test-all",
+        "/data-collection/crawler/test-all",
       );
       if (response?.status === "success" && response.data) {
         ElMessage.success({

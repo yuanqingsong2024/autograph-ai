@@ -26,11 +26,13 @@ from autograph_content_sdk.analyzers.sensitive import (
     SensitiveWordDetector,
 )
 from autograph_content_sdk.analyzers.stats import ContentStatsCalculator
+from autograph_content_sdk.analyzers.conversion_checker import ConversionChecker
 
 # Processors (need AI adapter injection)
 from autograph_content_sdk.processors.optimizer import ContentOptimizer
 from autograph_content_sdk.processors.rewriter import ContentRewriter
 from autograph_content_sdk.processors.generator import ContentGenerator
+from autograph_content_sdk.processors.marketing_generator import MarketingGenerator
 
 # Adapters
 from autograph_content_sdk.adapters.base import AIModelAdapter
@@ -70,11 +72,13 @@ __all__ = [
     "SensitiveWordDetector",
     "DEFAULT_SENSITIVE_RULES",
     "ContentStatsCalculator",
+    "ConversionChecker",
 
     # Processors
     "ContentOptimizer",
     "ContentRewriter",
     "ContentGenerator",
+    "MarketingGenerator",
 
     # Adapters
     "AIModelAdapter",

@@ -6,8 +6,6 @@
 2. Reddit RSS - 社区讨论
 3. 微博开放平台 - 微博热搜
 4. 知乎热榜 - 知乎热门
-
-无需 Browserless/RSSHub，纯 Python 实现
 """
 import os
 import logging
@@ -216,50 +214,107 @@ class RedditRSSAdapter:
 
 
 class WeiboAdapter:
-    """微博开放平台适配器"""
+    """微博热搜适配器（多源可配置）
+
+    数据源优先级：
+    1. 第三方聚合 API（WEIBO_HOT_API_KEY / TIANAPI_KEY 环境变量）
+    2. 微博网页接口（WEIBO_COOKIE 环境变量，带登录 Cookie 的 weibo.com/ajax/side/hotSearch）
+    3. 全部未配置或失败 → 返回空列表
+    """
 
     def __init__(self, app_key: str = None, app_secret: str = None):
         self.app_key = app_key or os.getenv("WEIBO_APP_KEY", "")
         self.app_secret = app_secret or os.getenv("WEIBO_APP_SECRET", "")
-        self.initialized = bool(self.app_key and self.app_secret)
-        self._access_token = None
+        self.third_party_api_key = os.getenv("WEIBO_HOT_API_KEY", "") or os.getenv("TIANAPI_KEY", "")
+        self.cookie = os.getenv("WEIBO_COOKIE", "")
+        self.initialized = bool(self.third_party_api_key or self.cookie)
 
     async def initialize(self):
-        """获取访问令牌"""
-        if not self.initialized:
-            logger.warning("微博 API 未配置，跳过")
-            return
-
-        try:
-            # 实际使用时需要实现 OAuth2 流程
-            # 这里使用简化的方式
-            logger.info("微博适配器初始化成功")
-        except Exception as e:
-            logger.error(f"微博初始化失败: {e}")
+        """初始化微博适配器"""
+        if self.third_party_api_key:
+            logger.info("微博热搜适配器：使用第三方聚合 API")
+        elif self.cookie:
+            logger.info("微博热搜适配器：使用微博网页接口（Cookie 模式）")
+        else:
+            logger.warning("微博热搜适配器未配置数据源（WEIBO_HOT_API_KEY / WEIBO_COOKIE），跳过")
 
     async def get_hot_search(self, limit: int = 20) -> List[TrendingTopic]:
         """获取微博热搜"""
-        # 使用微博热搜 RSS（无需 API）
-        try:
-            url = "https://rsshub.rssforever.com/weibo/search/hot"
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                response = await client.get(url)
-                feed = feedparser.parse(response.text)
-
-                topics = []
-                for i, entry in enumerate(feed.entries[:limit]):
-                    topics.append(TrendingTopic(
-                        id=f"weibo_{i}_{datetime.now().timestamp()}",
-                        title=self._clean_title(entry.get('title', '')),
-                        source=DataSource.WEIBO,
-                        platform="微博",
-                        url=entry.get('link', ''),
-                        rank=i + 1,
-                        heat_index=100 - i * 5,
-                    ))
+        if self.third_party_api_key:
+            topics = await self._fetch_from_third_party(limit)
+            if topics:
                 return topics
+        if self.cookie:
+            topics = await self._fetch_from_weibo_web(limit)
+            if topics:
+                return topics
+        return []
+
+    async def _fetch_from_third_party(self, limit: int) -> List[TrendingTopic]:
+        """从第三方聚合 API 获取微博热搜（天聚数行等）"""
+        try:
+            url = f"https://apis.tianapi.com/weibohot/index?key={self.third_party_api_key}"
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(url)
+                data = response.json()
+
+            if data.get("code") != 200:
+                logger.warning(f"微博热搜第三方 API 返回错误: code={data.get('code')} msg={data.get('msg')}")
+                return []
+
+            items = data.get("result", {}).get("list", [])[:limit]
+            topics = []
+            for i, item in enumerate(items):
+                heat = int(item.get("hotwordnum") or 0)
+                topics.append(TrendingTopic(
+                    id=f"weibo_{i}_{datetime.now().timestamp()}",
+                    title=self._clean_title(item.get("hotword", "")),
+                    source=DataSource.WEIBO,
+                    platform="微博",
+                    url=item.get("url", "") or f"https://s.weibo.com/weibo?q={item.get('hotword', '')}",
+                    rank=i + 1,
+                    score=heat,
+                    heat_index=min(100, heat // 10000) if heat else max(0, 100 - i * 5),
+                ))
+            return topics
         except Exception as e:
-            logger.warning(f"获取微博热搜失败: {e}")
+            logger.warning(f"获取微博热搜（第三方 API）失败: {e}")
+            return []
+
+    async def _fetch_from_weibo_web(self, limit: int) -> List[TrendingTopic]:
+        """从微博网页接口获取热搜（需要登录 Cookie）"""
+        try:
+            url = "https://weibo.com/ajax/side/hotSearch"
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+                "Cookie": self.cookie,
+                "Referer": "https://weibo.com/",
+                "Accept": "application/json, text/plain, */*",
+            }
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(url, headers=headers)
+                data = response.json()
+
+            realtime = data.get("data", {}).get("realtime", [])[:limit]
+            topics = []
+            for i, item in enumerate(realtime):
+                if not item.get("note"):
+                    continue
+                heat = int(item.get("num") or 0)
+                word = item.get("word_scheme") or item.get("note", "")
+                topics.append(TrendingTopic(
+                    id=f"weibo_{i}_{datetime.now().timestamp()}",
+                    title=self._clean_title(item.get("note", "")),
+                    source=DataSource.WEIBO,
+                    platform="微博",
+                    url=item.get("url", "") or f"https://s.weibo.com/weibo?q={word}",
+                    rank=i + 1,
+                    score=heat,
+                    heat_index=min(100, heat // 10000) if heat else max(0, 100 - i * 5),
+                ))
+            return topics
+        except Exception as e:
+            logger.warning(f"获取微博热搜（网页接口）失败: {e}")
             return []
 
     def _clean_title(self, title: str) -> str:
@@ -308,8 +363,18 @@ class UnifiedTrendingAdapter:
             tasks.append(self.weibo_adapter.get_hot_search())
             source_names.append("weibo")
 
-        # 执行所有任务
-        task_results = await asyncio.gather(*tasks, return_exceptions=True)
+        # 整体超时保护：外网数据源（Google/Reddit）在部分网络环境不可达，
+        # 避免单个源 30s 超时拖垮整个请求（前端等待上限 ~12s）
+        try:
+            task_results = await asyncio.wait_for(
+                asyncio.gather(*tasks, return_exceptions=True),
+                timeout=12.0,
+            )
+        except asyncio.TimeoutError:
+            logger.warning("获取热点话题整体超时（外网数据源不可达），返回已完成的源")
+            for name in source_names:
+                results[name] = []
+            return results
 
         for name, result in zip(source_names, task_results):
             if isinstance(result, Exception):

@@ -135,7 +135,7 @@ const systemInfo = reactive({
  */
 const loadSystemInfo = async () => {
   try {
-    const response = await service.get("/api/system/info");
+    const response = await service.get("/configs/system/info");
 
     if (response && response.data) {
       const data = response.data;

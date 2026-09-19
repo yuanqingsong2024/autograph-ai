@@ -199,7 +199,7 @@ const props = defineProps({
     type: String,
     default: "collection",
     validator: (value) =>
-      ["collection", "generation", "publishing"].includes(value),
+      ["collection", "generation", "publishing", "marketing"].includes(value),
   },
 });
 

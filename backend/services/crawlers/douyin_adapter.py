@@ -53,7 +53,7 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
         是否支持关键词搜索
         
         Returns:
-            True - 抖音爬虫支持关键词搜索（通过 RSSHub 过滤）
+            True - 抖音爬虫支持关键词搜索
         """
         return True
     
@@ -65,13 +65,10 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
         """
         根据关键词搜索抖音内容（使用统一的多级降级策略）
         
-        由于抖音的动态加载和登录限制，主要依赖 RSSHub 热榜过滤策略。
-        
         策略顺序：
         1. 搜索 API（抖音限制较多，通常失败）
         2. 网页搜索（抖音限制较多，通常失败）
-        3. RSSHub 热榜 + 关键词过滤
-        4. 返回空列表（所有策略失败）
+        3. 返回空列表（所有策略失败）
         
         Args:
             keywords: 关键词列表

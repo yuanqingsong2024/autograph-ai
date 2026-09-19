@@ -32,7 +32,7 @@ export interface PlatformLimits {
  * 获取平台限制信息
  */
 export function getPlatformLimits() {
-  return request.get<{ platforms: PlatformLimits[] }>('/publishing/platforms')
+  return request.get<{ platforms: PlatformLimits[] }>('/publishing/limits')
 }
 
 /**

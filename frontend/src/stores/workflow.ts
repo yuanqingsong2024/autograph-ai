@@ -18,7 +18,7 @@ const WORKFLOW_STORAGE_KEY = "autograph_workflow_state";
 const WORKFLOW_EXPIRY_HOURS = 24;
 
 // ==================== 类型定义 ====================
-type TabName = "collection" | "generation" | "publishing";
+type TabName = "collection" | "generation" | "publishing" | "marketing";
 
 interface TabSnapshot {
   scrollTop: number;
@@ -171,6 +171,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
     collection: null,
     generation: null,
     publishing: null,
+    marketing: null,
   });
 
   // ==================== 工作流上下文状态 ====================
@@ -291,7 +292,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   // ==================== Actions - 创作中心 ====================
 
   function switchTab(tab: TabName) {
-    if (!["collection", "generation", "publishing"].includes(tab)) return;
+    if (!["collection", "generation", "publishing", "marketing"].includes(tab)) return;
     if (tab === currentTab.value) return;
 
     // 保存当前标签页快照
@@ -317,7 +318,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
   }
 
   function switchTabByIndex(tabIndex: number) {
-    const tabs: TabName[] = ["collection", "generation", "publishing"];
+    const tabs: TabName[] = ["collection", "generation", "publishing", "marketing"];
     if (tabIndex >= 1 && tabIndex <= tabs.length) {
       switchTab(tabs[tabIndex - 1]);
     }
@@ -433,16 +434,17 @@ export const useWorkflowStore = defineStore("workflow", () => {
     collection: null,
     generation: null,
     publishing: null,
+    marketing: null,
   });
 
   function registerPrimaryAction(tab: TabName, callback: () => void) {
-    if (["collection", "generation", "publishing"].includes(tab)) {
+    if (["collection", "generation", "publishing", "marketing"].includes(tab)) {
       primaryActionCallbacks.value[tab] = callback;
     }
   }
 
   function unregisterPrimaryAction(tab: TabName) {
-    if (["collection", "generation", "publishing"].includes(tab)) {
+    if (["collection", "generation", "publishing", "marketing"].includes(tab)) {
       primaryActionCallbacks.value[tab] = null;
     }
   }
@@ -504,6 +506,7 @@ export const useWorkflowStore = defineStore("workflow", () => {
       collection: "generation",
       generation: "publishing",
       publishing: null,
+      marketing: null,
     };
     workflowGuide.value.nextStep = nextStepMap[step];
     workflowGuide.value.showNextStepHint = nextStepMap[step] !== null;

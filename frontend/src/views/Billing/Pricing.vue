@@ -154,7 +154,7 @@
 /**
  * 定价套餐页面
  */
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   ElRadioGroup,
   ElRadioButton,
@@ -176,6 +176,7 @@ import {
   Goods,
   Shop
 } from '@element-plus/icons-vue'
+import { billing } from '@/api/modules/billing'
 
 // Props
 interface Props {
@@ -365,24 +366,23 @@ async function handlePayment() {
   isProcessing.value = true
   
   try {
-    // TODO: 调用支付 API
-    // await fetch('/api/billing/checkout', {
-    //   method: 'POST',
-    //   body: JSON.stringify({
-    //     org_id: props.userOrgId,
-    //     plan: selectedPlan.value.id,
-    //     payment_method: selectedPayment.value
-    //   })
-    // })
-
-    // 模拟支付
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    
-    emit('select', selectedPlan.value.id)
-    ElMessage.success(`已成功开通 ${selectedPlan.value.name}`)
-    showPaymentDialog.value = false
-  } catch {
-    ElMessage.error('支付失败，请稍后重试')
+    const res = await billing.checkout(selectedPlan.value.id)
+    // 支付会话已创建，跳转到 Stripe 支付页
+    if (res?.client_secret) {
+      emit('select', selectedPlan.value.id)
+      ElMessage.success(`已创建 ${selectedPlan.value.name} 支付会话，请完成支付`)
+      showPaymentDialog.value = false
+    } else {
+      emit('select', selectedPlan.value.id)
+      ElMessage.success(`已成功开通 ${selectedPlan.value.name}`)
+      showPaymentDialog.value = false
+    }
+  } catch (err: any) {
+    const detail = err?.response?.data?.detail
+    const message = typeof detail === 'object' && detail
+      ? (detail.message || '支付功能未配置')
+      : (err?.message || '支付失败，请稍后重试')
+    ElMessage.error(message)
   } finally {
     isProcessing.value = false
   }
@@ -393,6 +393,23 @@ function handleContactSales() {
   // TODO: 打开销售联系表单或跳转
   ElMessage.info('请联系我们获取企业版报价')
 }
+
+// 挂载时从后端获取套餐价格，覆盖硬编码（后端未配置时保持默认）
+onMounted(async () => {
+  try {
+    const res = await billing.plans()
+    if (res?.plans?.length) {
+      const priceMap = Object.fromEntries(res.plans.map((p: { id: string; price: number }) => [p.id, p.price]))
+      plans.value.forEach((p) => {
+        if (priceMap[p.id] !== undefined && p.id !== 'enterprise') {
+          p.price = priceMap[p.id]
+        }
+      })
+    }
+  } catch {
+    // 后端不可用时保留本地套餐数据
+  }
+})
 </script>
 
 <style scoped>

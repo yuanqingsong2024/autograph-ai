@@ -301,6 +301,24 @@ class TestContentGenerator:
         assert "要求A" in prompt
         assert "参考素材" in prompt
 
+    def test_build_prompt_injects_brand_context_when_provided(self):
+        gen = ContentGenerator(FakeAdapter())
+        prompt = gen.build_prompt(
+            content_type="article", style="professional",
+            platform="wechat", title="t",
+            brand_context="【品牌上下文】\n- 一句话定位：测试品牌",
+        )
+        assert "【品牌上下文】" in prompt
+        assert "测试品牌" in prompt
+
+    def test_build_prompt_omits_brand_context_when_empty(self):
+        gen = ContentGenerator(FakeAdapter())
+        prompt = gen.build_prompt(
+            content_type="article", style="professional",
+            platform="wechat", title="t",
+        )
+        assert "【品牌上下文】" not in prompt
+
     def test_build_prompt_truncates_long_source_content(self):
         gen = ContentGenerator(FakeAdapter())
         long_source = "x" * 5000

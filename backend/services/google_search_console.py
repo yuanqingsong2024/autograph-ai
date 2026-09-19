@@ -30,6 +30,9 @@ SCOPES = ['https://www.googleapis.com/auth/webmasters.readonly']
 _cached_credentials: Optional[Credentials] = None
 _cached_service = None
 
+# GSC 客户端单例
+_gsc_client: Optional["GoogleSearchConsoleClient"] = None
+
 
 class GoogleSearchConsoleClient:
     """Google Search Console API 客户端"""

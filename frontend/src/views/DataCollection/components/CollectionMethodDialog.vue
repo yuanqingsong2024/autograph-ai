@@ -434,8 +434,6 @@ const allPlatforms = [
 const selectedPlatformList = ref([]);
 
 // 各采集方式支持的平台 - 专注于文章内容平台
-// 注意：需要与后端 RSSHub 支持的平台保持同步
-// RSSHub 当前支持：weibo, zhihu, 36kr, huxiu, sspai, ithome, wallstreetcn, cls, v2ex
 // API (聚合数据) 支持：weibo, zhihu, baidu
 // AI (Jina Reader) 支持：weibo, zhihu, baidu
 const methodPlatformSupport = {

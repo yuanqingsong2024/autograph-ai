@@ -10,7 +10,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, case
 
 from backend.middleware.auth_middleware import get_current_user
 from backend.models.db_models import CitationTrack, CitationHistory
@@ -184,7 +184,7 @@ async def create_tracking_task(
         content_hash = hashlib.sha256(request.content.encode('utf-8')).hexdigest()
         
         track = CitationTrack(
-            user_id=current_user.id,
+            user_id=current_user["id"],
             content_title=request.content_title,
             content_url=request.content_url,
             content_hash=content_hash,
@@ -263,7 +263,7 @@ async def get_tracking_tasks(
     db: Session = Depends(get_db)
 ):
     """获取用户的追踪任务列表"""
-    query = db.query(CitationTrack).filter(CitationTrack.user_id == current_user.id)
+    query = db.query(CitationTrack).filter(CitationTrack.user_id == current_user["id"])
     
     if status:
         query = query.filter(CitationTrack.citation_status == status)
@@ -313,7 +313,7 @@ async def get_tracking_task_detail(
     """获取追踪任务详情和历史记录"""
     track = db.query(CitationTrack).filter(
         CitationTrack.id == track_id,
-        CitationTrack.user_id == current_user.id
+        CitationTrack.user_id == current_user["id"]
     ).first()
     
     if not track:
@@ -372,7 +372,7 @@ async def rescan_tracking_task(
     """重新扫描追踪任务"""
     track = db.query(CitationTrack).filter(
         CitationTrack.id == track_id,
-        CitationTrack.user_id == current_user.id
+        CitationTrack.user_id == current_user["id"]
     ).first()
     
     if not track:
@@ -450,7 +450,7 @@ async def delete_tracking_task(
     """删除追踪任务"""
     track = db.query(CitationTrack).filter(
         CitationTrack.id == track_id,
-        CitationTrack.user_id == current_user.id
+        CitationTrack.user_id == current_user["id"]
     ).first()
     
     if not track:
@@ -473,11 +473,11 @@ async def get_citation_stats(
     """获取引用统计信息"""
     # 基础统计
     total_tracks = db.query(CitationTrack).filter(
-        CitationTrack.user_id == current_user.id
+        CitationTrack.user_id == current_user["id"]
     ).count()
     
     cited_tracks = db.query(CitationTrack).filter(
-        CitationTrack.user_id == current_user.id,
+        CitationTrack.user_id == current_user["id"],
         CitationTrack.citation_status == "cited"
     ).count()
     
@@ -486,9 +486,9 @@ async def get_citation_stats(
         CitationTrack.platform,
         CitationTrack.platform_name,
         func.count(CitationTrack.id).label("total"),
-        func.sum(func.cast(CitationTrack.citation_status == "cited", db.bind.dialect.type_descriptor(db.Integer))).label("cited")
+        func.sum(case((CitationTrack.citation_status == "cited", 1), else_=0)).label("cited")
     ).filter(
-        CitationTrack.user_id == current_user.id
+        CitationTrack.user_id == current_user["id"]
     ).group_by(
         CitationTrack.platform,
         CitationTrack.platform_name
@@ -496,7 +496,7 @@ async def get_citation_stats(
     
     # 最近引用
     recent_citations = db.query(CitationTrack).filter(
-        CitationTrack.user_id == current_user.id,
+        CitationTrack.user_id == current_user["id"],
         CitationTrack.citation_status == "cited"
     ).order_by(desc(CitationTrack.last_cited_at)).limit(10).all()
     
