@@ -763,6 +763,13 @@ try:
 except ImportError as e:
     logger.warning(f"⚠️ GEO 工作流路由导入失败: {e}")
 
+# 批量发布路由
+try:
+    from backend.routers import batch_publish
+    app.include_router(batch_publish.router, tags=["批量发布"])
+except ImportError as e:
+    logger.warning(f"⚠️ 批量发布路由导入失败: {e}")
+
 # 品牌档案（营销内容上下文）
 app.include_router(brand_profiles.router, tags=["品牌档案"])
 
