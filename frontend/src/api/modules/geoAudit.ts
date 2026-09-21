@@ -277,13 +277,13 @@ export async function getContentTypes(): Promise<{
 /** 获取等级颜色 */
 export function getGradeColor(grade: string): string {
   const colors: Record<string, string> = {
-    'A': '#67C23A',
-    'B': '#85CE61',
-    'C': '#E6A23C',
-    'D': '#F56C6C',
-    'F': '#909399'
+    'A': '#10B981',
+    'B': '#34D399',
+    'C': '#F59E0B',
+    'D': '#EF4444',
+    'F': '#9CA3AF'
   }
-  return colors[grade] || '#909399'
+  return colors[grade] || '#9CA3AF'
 }
 
 /** 获取优先级标签 */
@@ -300,12 +300,12 @@ export function getPriorityLabel(priority: string): string {
 /** 获取优先级颜色 */
 export function getPriorityColor(priority: string): string {
   const colors: Record<string, string> = {
-    'critical': '#F56C6C',
-    'high': '#E6A23C',
-    'medium': '#409EFF',
-    'low': '#67C23A'
+    'critical': '#EF4444',
+    'high': '#F59E0B',
+    'medium': '#3B82F6',
+    'low': '#10B981'
   }
-  return colors[priority] || '#909399'
+  return colors[priority] || '#9CA3AF'
 }
 
 /** 格式化分数 */

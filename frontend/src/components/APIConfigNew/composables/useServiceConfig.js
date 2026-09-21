@@ -23,7 +23,7 @@ export function useServiceConfig() {
       name: "聚合数据",
       description: "提供微博、知乎、百度等平台的热搜数据",
       icon: "📊",
-      color: "#409EFF",
+      color: "#3B82F6",
       required_fields: ["api_key"],
       optional_fields: [],
       field_hints: { api_key: "从服务官网获取的凭证" },
@@ -37,7 +37,7 @@ export function useServiceConfig() {
       name: "Jina Reader",
       description: "AI智能网页内容提取服务（免费版每天20次）",
       icon: "🤖",
-      color: "#67C23A",
+      color: "#10B981",
       required_fields: [],
       optional_fields: ["api_key"],
       field_hints: {
@@ -53,7 +53,7 @@ export function useServiceConfig() {
       name: "Dify智能体",
       description: "AI内容优化和分析服务",
       icon: "✨",
-      color: "#E6A23C",
+      color: "#F59E0B",
       required_fields: ["api_key"],
       optional_fields: ["agent_id"],
       field_hints: {

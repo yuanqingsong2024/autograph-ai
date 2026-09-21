@@ -190,11 +190,11 @@ const emit = defineEmits<{
 
 // ---- 节点类型定义 ----
 const nodeTypes = ref<any[]>([
-  { type: 'collect', label: '数据采集', color: '#409EFF', icon: 'Collection', params_schema: { platforms: { type: 'array', label: '目标平台' }, keywords: { type: 'array', label: '关键词' }, max_count: { type: 'number', label: '最大采集数', default: 10 } } },
-  { type: 'ai_generate', label: 'AI 文本生成', color: '#E6A23C', icon: 'MagicStick', params_schema: { prompt: { type: 'string', label: '提示词' }, model_id: { type: 'string', label: '模型' }, source_node: { type: 'string', label: '上游节点 ID' }, max_tokens: { type: 'number', label: '最大 Token', default: 2000 } } },
-  { type: 'ai_image', label: 'AI 图片生成', color: '#F56C6C', icon: 'Picture', params_schema: { prompt: { type: 'string', label: '图片提示词' }, model_id: { type: 'string', label: '模型' }, size: { type: 'string', label: '尺寸', default: '1024x1024' }, source_node: { type: 'string', label: '上游节点 ID' } } },
-  { type: 'filter', label: '数据过滤', color: '#67C23A', icon: 'Filter', params_schema: { source_node: { type: 'string', label: '上游节点 ID' }, min_content_length: { type: 'number', label: '最小内容长度', default: 0 }, must_contain: { type: 'string', label: '必须包含关键词' } } },
-  { type: 'save', label: '保存素材库', color: '#909399', icon: 'FolderAdd', params_schema: { source_node: { type: 'string', label: '上游节点 ID' }, tags: { type: 'array', label: '自动标签' } } },
+  { type: 'collect', label: '数据采集', color: '#10B981', icon: 'Collection', params_schema: { platforms: { type: 'array', label: '目标平台' }, keywords: { type: 'array', label: '关键词' }, max_count: { type: 'number', label: '最大采集数', default: 10 } } },
+  { type: 'ai_generate', label: 'AI 文本生成', color: '#3B82F6', icon: 'MagicStick', params_schema: { prompt: { type: 'string', label: '提示词' }, model_id: { type: 'string', label: '模型' }, source_node: { type: 'string', label: '上游节点 ID' }, max_tokens: { type: 'number', label: '最大 Token', default: 2000 } } },
+  { type: 'ai_image', label: 'AI 图片生成', color: '#EF4444', icon: 'Picture', params_schema: { prompt: { type: 'string', label: '图片提示词' }, model_id: { type: 'string', label: '模型' }, size: { type: 'string', label: '尺寸', default: '1024x1024' }, source_node: { type: 'string', label: '上游节点 ID' } } },
+  { type: 'filter', label: '数据过滤', color: '#10B981', icon: 'Filter', params_schema: { source_node: { type: 'string', label: '上游节点 ID' }, min_content_length: { type: 'number', label: '最小内容长度', default: 0 }, must_contain: { type: 'string', label: '必须包含关键词' } } },
+  { type: 'save', label: '保存素材库', color: '#9CA3AF', icon: 'FolderAdd', params_schema: { source_node: { type: 'string', label: '上游节点 ID' }, tags: { type: 'array', label: '自动标签' } } },
   { type: 'publish', label: '发布', color: '#B37FEB', icon: 'Promotion', params_schema: { platforms: { type: 'array', label: '目标平台' }, source_node: { type: 'string', label: '上游节点 ID' } } },
 ])
 
@@ -338,7 +338,7 @@ const edgeLines = computed(() => {
 // ---- 工具函数 ----
 const getNodeColor = (type: string) => {
   const nt = nodeTypes.value.find((n: any) => n.type === type)
-  return nt?.color || '#909399'
+  return nt?.color || '#9CA3AF'
 }
 
 const getNodeLabel = (type: string) => {

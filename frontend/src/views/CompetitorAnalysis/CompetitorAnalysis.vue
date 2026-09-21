@@ -479,10 +479,10 @@ function getScoreType(score: number): string {
 }
 
 function getScoreColor(score: number): string {
-  if (!score) return '#909399'
-  if (score >= 80) return '#67C23A'
-  if (score >= 60) return '#E6A23C'
-  return '#F56C6C'
+  if (!score) return '#9CA3AF'
+  if (score >= 80) return '#10B981'
+  if (score >= 60) return '#F59E0B'
+  return '#EF4444'
 }
 
 function getOpportunityType(opportunity: string): string {

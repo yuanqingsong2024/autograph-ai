@@ -23,14 +23,14 @@
         <el-col :span="8">
           <el-statistic title="新增行数" :value="compareResult.additions_count">
             <template #prefix>
-              <el-icon color="#67C23A"><Plus /></el-icon>
+              <el-icon color="#10B981"><Plus /></el-icon>
             </template>
           </el-statistic>
         </el-col>
         <el-col :span="8">
           <el-statistic title="删除行数" :value="compareResult.deletions_count">
             <template #prefix>
-              <el-icon color="#F56C6C"><Minus /></el-icon>
+              <el-icon color="#EF4444"><Minus /></el-icon>
             </template>
           </el-statistic>
         </el-col>
@@ -40,7 +40,7 @@
             :value="compareResult.modifications_count"
           >
             <template #prefix>
-              <el-icon color="#E6A23C"><Edit /></el-icon>
+              <el-icon color="#F59E0B"><Edit /></el-icon>
             </template>
           </el-statistic>
         </el-col>

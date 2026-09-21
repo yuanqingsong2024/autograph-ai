@@ -478,9 +478,9 @@ function getScoreType(score: number): string {
 }
 
 function getScoreColor(score: number): string {
-  if (score >= 80) return '#67C23A'
-  if (score >= 60) return '#E6A23C'
-  return '#F56C6C'
+  if (score >= 80) return '#10B981'
+  if (score >= 60) return '#F59E0B'
+  return '#EF4444'
 }
 
 function getPriorityType(priority: string): string {
@@ -712,7 +712,7 @@ function getPriorityType(priority: string): string {
 
 .rec-impact {
   font-size: 12px;
-  color: #67C23A;
+  color: #10B981;
   margin-top: 4px;
 }
 

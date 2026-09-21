@@ -162,8 +162,8 @@ export function getDifficultyLabel(level: 'easy' | 'medium' | 'hard'): string {
 
 /** 获取难度等级颜色 */
 export function getDifficultyColor(level: 'easy' | 'medium' | 'hard'): string {
-  const colors = { easy: '#67C23A', medium: '#E6A23C', hard: '#F56C6C' }
-  return colors[level] || '#909399'
+  const colors = { easy: '#10B981', medium: '#F59E0B', hard: '#EF4444' }
+  return colors[level] || '#9CA3AF'
 }
 
 /** 格式化关键词数量 */
