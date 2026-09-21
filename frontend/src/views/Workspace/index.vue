@@ -338,9 +338,9 @@ function getPlatformLabel(platform: string): string {
 
 // 获取分数颜色
 function getScoreColor(score: number): string {
-  if (score >= 80) return '#67c23a'
-  if (score >= 60) return '#e6a23c'
-  return '#f56c6c'
+  if (score >= 80) return '#10b981'
+  if (score >= 60) return '#f59e0b'
+  return '#ef4444'
 }
 
 // 获取问题图标

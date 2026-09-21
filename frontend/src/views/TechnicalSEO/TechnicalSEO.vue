@@ -214,21 +214,21 @@
                   <div class="detail-section">
                     <div class="mobile-check-items">
                       <div class="mobile-check-item">
-                        <el-icon :color="analyzeResult.mobile_friendly?.viewport_found ? '#67c23a' : '#f56c6c'">
+                        <el-icon :color="analyzeResult.mobile_friendly?.viewport_found ? '#10b981' : '#ef4444'">
                           <Check v-if="analyzeResult.mobile_friendly?.viewport_found" /><Close v-else />
                         </el-icon>
                         <span>Viewport Meta 标签</span>
                       </div>
                       <div class="mobile-check-item">
-                        <el-icon color="#67c23a"><Check /></el-icon>
+                        <el-icon color="#10b981"><Check /></el-icon>
                         <span>响应式设计</span>
                       </div>
                       <div class="mobile-check-item">
-                        <el-icon color="#67c23a"><Check /></el-icon>
+                        <el-icon color="#10b981"><Check /></el-icon>
                         <span>字体可读性</span>
                       </div>
                       <div class="mobile-check-item">
-                        <el-icon :color="analyzeResult.mobile_friendly?.issues?.length === 0 ? '#67c23a' : '#e6a23c'">
+                        <el-icon :color="analyzeResult.mobile_friendly?.issues?.length === 0 ? '#10b981' : '#f59e0b'">
                           <Check v-if="analyzeResult.mobile_friendly?.issues?.length === 0" /><Warning v-else />
                         </el-icon>
                         <span>触控友好</span>
@@ -557,17 +557,17 @@ const formatIssueType = (type: string) => {
 
 .importance-badge.high {
   background: #fde2e2;
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 .importance-badge.medium {
   background: #fdf6ec;
-  color: #e6a23c;
+  color: #f59e0b;
 }
 
 .importance-badge.low {
   background: #ecf5ff;
-  color: #409eff;
+  color: #667eea;
 }
 
 .result-container {
@@ -623,22 +623,22 @@ const formatIssueType = (type: string) => {
 }
 
 .score-excellent {
-  background: linear-gradient(135deg, #67c23a, #85ce61);
+  background: linear-gradient(135deg, #10b981, #85ce61);
   color: white;
 }
 
 .score-good {
-  background: linear-gradient(135deg, #409eff, #66b1ff);
+  background: linear-gradient(135deg, #667eea, #66b1ff);
   color: white;
 }
 
 .score-warning {
-  background: linear-gradient(135deg, #e6a23c, #ebb563);
+  background: linear-gradient(135deg, #f59e0b, #ebb563);
   color: white;
 }
 
 .score-poor {
-  background: linear-gradient(135deg, #f56c6c, #f78989);
+  background: linear-gradient(135deg, #ef4444, #f78989);
   color: white;
 }
 
@@ -703,11 +703,11 @@ const formatIssueType = (type: string) => {
   border-left: 3px solid;
 }
 
-.issue-item.meta_tags { border-color: #409eff; }
+.issue-item.meta_tags { border-color: #667eea; }
 .issue-item.open_graph { border-color: #909399; }
-.issue-item.structured_data { border-color: #e6a23c; }
-.issue-item.mobile_friendly { border-color: #67c23a; }
-.issue-item.page_speed_hints { border-color: #f56c6c; }
+.issue-item.structured_data { border-color: #f59e0b; }
+.issue-item.mobile_friendly { border-color: #10b981; }
+.issue-item.page_speed_hints { border-color: #ef4444; }
 
 .issue-type {
   font-size: 12px;
@@ -750,7 +750,7 @@ const formatIssueType = (type: string) => {
 }
 
 .detail-value.has-issue {
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 .detail-meta {
@@ -817,8 +817,8 @@ const formatIssueType = (type: string) => {
   color: #303133;
 }
 
-.summary-value.success { color: #67c23a; }
-.summary-value.danger { color: #f56c6c; }
+.summary-value.success { color: #10b981; }
+.summary-value.danger { color: #ef4444; }
 
 .summary-label {
   font-size: 13px;

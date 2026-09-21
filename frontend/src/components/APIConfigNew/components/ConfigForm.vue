@@ -427,7 +427,7 @@ function isFieldChanged(field) {
 }
 
 .help-icon:hover {
-  color: #409eff;
+  color: #667eea;
   transform: scale(1.1);
 }
 
@@ -466,20 +466,20 @@ function isFieldChanged(field) {
 
 .form-field :deep(.el-input.is-focus .el-input__wrapper) {
   box-shadow:
-    0 0 0 1px #409eff inset,
+    0 0 0 1px #667eea inset,
     0 0 0 3px rgba(64, 158, 255, 0.15);
 }
 
 /* 错误状态样式 - Requirements 3.5 */
 .form-field.has-error :deep(.el-input__wrapper),
 .form-field :deep(.el-input.is-error .el-input__wrapper) {
-  box-shadow: 0 0 0 1px #f56c6c inset;
+  box-shadow: 0 0 0 1px #ef4444 inset;
 }
 
 .form-field.has-error :deep(.el-input.is-focus .el-input__wrapper),
 .form-field :deep(.el-input.is-error.is-focus .el-input__wrapper) {
   box-shadow:
-    0 0 0 1px #f56c6c inset,
+    0 0 0 1px #ef4444 inset,
     0 0 0 3px rgba(245, 108, 108, 0.15);
 }
 
@@ -496,11 +496,11 @@ function isFieldChanged(field) {
 }
 
 .validation-icon.success {
-  color: #67c23a;
+  color: #10b981;
 }
 
 .validation-icon.error {
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 /* 内联错误反馈 - Requirements 2.4, 3.5 */
@@ -513,7 +513,7 @@ function isFieldChanged(field) {
   background: rgba(245, 108, 108, 0.1);
   border: 1px solid rgba(245, 108, 108, 0.3);
   border-radius: 6px;
-  color: #f56c6c;
+  color: #ef4444;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -560,7 +560,7 @@ function isFieldChanged(field) {
   font-size: 14px;
   flex-shrink: 0;
   margin-top: 2px;
-  color: #409eff;
+  color: #667eea;
 }
 
 .field-hint.success {
@@ -570,7 +570,7 @@ function isFieldChanged(field) {
 }
 
 .field-hint.success .el-icon {
-  color: #67c23a;
+  color: #10b981;
 }
 
 /* 配置预览 - Requirements 9.5 */
@@ -657,7 +657,7 @@ function isFieldChanged(field) {
 }
 
 .form-actions :deep(.el-button--primary) {
-  background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
+  background: linear-gradient(135deg, #667eea 0%, #337ecc 100%);
   border: none;
   box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
 }
@@ -674,7 +674,7 @@ function isFieldChanged(field) {
 }
 
 .form-actions :deep(.el-button--success) {
-  background: linear-gradient(135deg, #67c23a 0%, #529b2e 100%);
+  background: linear-gradient(135deg, #10b981 0%, #529b2e 100%);
   border: none;
   box-shadow: 0 2px 8px rgba(103, 194, 58, 0.3);
 }

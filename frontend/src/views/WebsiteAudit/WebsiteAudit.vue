@@ -868,12 +868,12 @@ onUnmounted(() => {
 }
 
 .history-item:hover {
-  border-color: #409eff;
+  border-color: #667eea;
   background: #f5f7fa;
 }
 
 .history-item.active {
-  border-color: #409eff;
+  border-color: #667eea;
   background: #ecf5ff;
 }
 
@@ -1011,7 +1011,7 @@ onUnmounted(() => {
 }
 
 .affected-url {
-  color: #409eff;
+  color: #667eea;
   word-break: break-all;
   padding: 2px 0;
 }
@@ -1031,7 +1031,7 @@ onUnmounted(() => {
 }
 
 .page-link {
-  color: #409eff;
+  color: #667eea;
   text-decoration: none;
 }
 
@@ -1046,17 +1046,17 @@ onUnmounted(() => {
 }
 
 .score-good {
-  color: #67c23a;
+  color: #10b981;
   font-weight: 600;
 }
 
 .score-medium {
-  color: #e6a23c;
+  color: #f59e0b;
   font-weight: 600;
 }
 
 .score-bad {
-  color: #f56c6c;
+  color: #ef4444;
   font-weight: 600;
 }
 
@@ -1069,7 +1069,7 @@ onUnmounted(() => {
 }
 
 .detail-url {
-  color: #409eff;
+  color: #667eea;
   font-size: 14px;
   word-break: break-all;
 }

@@ -171,9 +171,9 @@ function getScoreClass(score: number): string {
 }
 
 function getScoreColor(score: number): string {
-  if (score >= 80) return '#67c23a'
-  if (score >= 60) return '#e6a23c'
-  if (score >= 40) return '#f56c6c'
+  if (score >= 80) return '#10b981'
+  if (score >= 60) return '#f59e0b'
+  if (score >= 40) return '#ef4444'
   return '#909399'
 }
 
@@ -184,8 +184,8 @@ function getKeywordType(index: number): string {
 
 function getSentimentColor(score: number | undefined): string {
   if (!score) return '#909399'
-  if (score > 0) return '#67c23a'
-  if (score < 0) return '#f56c6c'
+  if (score > 0) return '#10b981'
+  if (score < 0) return '#ef4444'
   return '#909399'
 }
 
@@ -226,16 +226,16 @@ function getSentimentLabel(score: number | undefined): string {
   border-left: 4px solid;
   
   &.score-excellent {
-    border-left-color: #67c23a;
-    .score-number { color: #67c23a; }
+    border-left-color: #10b981;
+    .score-number { color: #10b981; }
   }
   &.score-good {
-    border-left-color: #e6a23c;
-    .score-number { color: #e6a23c; }
+    border-left-color: #f59e0b;
+    .score-number { color: #f59e0b; }
   }
   &.score-medium {
-    border-left-color: #f56c6c;
-    .score-number { color: #f56c6c; }
+    border-left-color: #ef4444;
+    .score-number { color: #ef4444; }
   }
   &.score-poor {
     border-left-color: #909399;

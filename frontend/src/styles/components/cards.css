@@ -61,11 +61,11 @@
   --card-header-icon-color: #667eea;
   
   /* Theme Colors */
-  --theme-blue: #409eff;
+  --theme-blue: var(--action-primary);
   --theme-purple: #9c27b0;
-  --theme-green: #67c23a;
-  --theme-orange: #e6a23c;
-  --theme-pink: #f56c6c;
+  --theme-green: var(--el-color-success);
+  --theme-orange: var(--el-color-warning);
+  --theme-pink: var(--el-color-danger);
   
   /* Text Colors */
   --card-header-text-primary: #303133;

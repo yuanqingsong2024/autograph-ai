@@ -147,7 +147,7 @@ function handleClearSelection() {
 
 .clear-btn {
   margin-left: auto;
-  color: #f56c6c;
+  color: #ef4444;
 
   &:hover {
     background: rgba(245, 108, 108, 0.1);

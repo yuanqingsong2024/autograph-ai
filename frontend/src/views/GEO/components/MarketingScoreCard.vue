@@ -96,10 +96,10 @@ const gradeClass = (score: number) => {
 };
 
 const gradeColor = computed(() => {
-  if (props.result.score >= 85) return "#67c23a";
+  if (props.result.score >= 85) return "#10b981";
   if (props.result.score >= 75) return "#85ce61";
-  if (props.result.score >= 50) return "#e6a23c";
-  return "#f56c6c";
+  if (props.result.score >= 50) return "#f59e0b";
+  return "#ef4444";
 });
 
 const priorityType = (p: string) => {
@@ -163,7 +163,7 @@ const priorityLabel = (p: string) => {
 }
 
 .grade-a {
-  background: #67c23a;
+  background: #10b981;
   color: white;
 }
 
@@ -173,12 +173,12 @@ const priorityLabel = (p: string) => {
 }
 
 .grade-c {
-  background: #e6a23c;
+  background: #f59e0b;
   color: white;
 }
 
 .grade-f {
-  background: #f56c6c;
+  background: #ef4444;
   color: white;
 }
 

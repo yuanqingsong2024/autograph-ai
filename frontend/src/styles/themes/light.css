@@ -594,13 +594,13 @@ html:not(.dark) .settings-page .page-header-compact .title-icon-compact,
 :not(.dark) .page-header .header-stats .stat-icon.primary,
 :not(.dark) .header-stats .stat-icon.primary {
   background: rgba(64, 158, 255, 0.1) !important;
-  color: #409eff !important;
+  color: var(--action-primary) !important;
 }
 
 :not(.dark) .page-header .header-stats .stat-icon.success,
 :not(.dark) .header-stats .stat-icon.success {
   background: rgba(103, 194, 58, 0.1) !important;
-  color: #67c23a !important;
+  color: var(--el-color-success) !important;
 }
 
 :not(.dark) .page-header .header-stats .stat-icon.info,
@@ -612,7 +612,7 @@ html:not(.dark) .settings-page .page-header-compact .title-icon-compact,
 :not(.dark) .page-header .header-stats .stat-icon.warning,
 :not(.dark) .header-stats .stat-icon.warning {
   background: rgba(230, 162, 60, 0.1) !important;
-  color: #e6a23c !important;
+  color: var(--el-color-warning) !important;
 }
 
 :not(.dark) .page-header .header-stats .stat-value,

@@ -382,7 +382,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
 
-  background: var(--el-color-primary, #409eff);
+  background: var(--el-color-primary);
   color: white;
   border: none;
   cursor: pointer;
@@ -402,7 +402,7 @@ onUnmounted(() => {
 }
 
 .mobile-fab--active {
-  background: var(--el-color-danger, #f56c6c);
+  background: var(--el-color-danger);
   box-shadow:
     0 4px 12px rgba(245, 108, 108, 0.4),
     0 2px 6px rgba(0, 0, 0, 0.1);
@@ -513,11 +513,11 @@ onUnmounted(() => {
 }
 
 .mobile-button--active .mobile-button__icon {
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .mobile-button--active .mobile-button__label {
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .mobile-button__icon {

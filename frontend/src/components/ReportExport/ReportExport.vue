@@ -232,7 +232,7 @@ defineExpose({
 
 .export-loading .el-icon {
   font-size: 32px;
-  color: #409eff;
+  color: #667eea;
   margin-bottom: 16px;
 }
 

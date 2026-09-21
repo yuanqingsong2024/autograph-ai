@@ -456,9 +456,9 @@ function scoreClass(score) {
 }
 
 function quotaColor(percent) {
-  if (percent >= 100) return "#f56c6c";
-  if (percent >= 80) return "#e6a23c";
-  return "#67c23a";
+  if (percent >= 100) return "#ef4444";
+  if (percent >= 80) return "#f59e0b";
+  return "#10b981";
 }
 
 function typeLabel(type) {

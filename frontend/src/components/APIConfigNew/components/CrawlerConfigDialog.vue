@@ -204,7 +204,7 @@ function handleSave() {
   flex-shrink: 0;
   margin-top: 2px;
   font-size: 14px;
-  color: #409eff;
+  color: #667eea;
 }
 
 /* 预设配置 */

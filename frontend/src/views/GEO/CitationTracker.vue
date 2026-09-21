@@ -575,8 +575,8 @@ function getStatusText(status: string): string {
 }
 
 function getProgressColor(value: number): string {
-  if (value >= 0.7) return '#67c23a'
-  if (value >= 0.4) return '#e6a23c'
+  if (value >= 0.7) return '#10b981'
+  if (value >= 0.4) return '#f59e0b'
   return '#909399'
 }
 
@@ -723,7 +723,7 @@ onMounted(() => {
 }
 
 .platform-rate {
-  color: #67c23a;
+  color: #10b981;
   font-weight: bold;
 }
 

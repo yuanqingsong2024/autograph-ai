@@ -849,9 +849,9 @@ const categoryLabel = (key: string) => {
 
 // 进度条颜色
 const progressColor = (percentage: number) => {
-  if (percentage >= 80) return "#67c23a";
-  if (percentage >= 60) return "#e6a23c";
-  return "#f56c6c";
+  if (percentage >= 80) return "#10b981";
+  if (percentage >= 60) return "#f59e0b";
+  return "#ef4444";
 };
 
 // 增强分析数据
@@ -875,10 +875,10 @@ const eeatChartData = computed(() => {
 const eeatGradeColor = computed(() => {
   const grade = enhancement.value?.eeat?.grade;
   const colors: Record<string, string> = {
-    A: "#67c23a",
+    A: "#10b981",
     B: "#85ce61",
-    C: "#e6a23c",
-    D: "#f56c6c",
+    C: "#f59e0b",
+    D: "#ef4444",
     F: "#909399",
   };
   return colors[grade ?? "F"] ?? "#909399";
@@ -900,11 +900,11 @@ const eeatLevelLabel = computed(() => {
 const timelinessColor = computed(() => {
   const status = enhancement.value?.timeliness?.status;
   const colors: Record<string, string> = {
-    fresh: "#67c23a",
-    stale: "#e6a23c",
-    outdated: "#f56c6c",
+    fresh: "#10b981",
+    stale: "#f59e0b",
+    outdated: "#ef4444",
   };
-  return colors[status ?? "fresh"] ?? "#67c23a";
+  return colors[status ?? "fresh"] ?? "#10b981";
 });
 
 // 时效性状态中文
@@ -922,10 +922,10 @@ const timelinessLabel = computed(() => {
 const authorityGradeColor = computed(() => {
   const grade = enhancement.value?.authority?.grade;
   const colors: Record<string, string> = {
-    A: "#67c23a",
+    A: "#10b981",
     B: "#85ce61",
-    C: "#e6a23c",
-    D: "#f56c6c",
+    C: "#f59e0b",
+    D: "#ef4444",
     F: "#909399",
   };
   return colors[grade ?? "F"] ?? "#909399";
@@ -1023,7 +1023,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .score-value.improvement {
-  color: #67c23a;
+  color: #10b981;
   position: relative;
 }
 
@@ -1045,7 +1045,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .grade-a {
-  background: #67c23a;
+  background: #10b981;
   color: white;
 }
 
@@ -1055,12 +1055,12 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .grade-c {
-  background: #e6a23c;
+  background: #f59e0b;
   color: white;
 }
 
 .grade-d {
-  background: #f56c6c;
+  background: #ef4444;
   color: white;
 }
 
@@ -1217,7 +1217,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .platform-tip .el-icon {
-  color: #67c23a;
+  color: #10b981;
 }
 
 .priority-fixes {
@@ -1478,7 +1478,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .timeliness-suggestion .el-icon {
-  color: #e6a23c;
+  color: #f59e0b;
 }
 
 /* 语义关键词卡片 */

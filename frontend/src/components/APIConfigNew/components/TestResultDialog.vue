@@ -278,7 +278,7 @@ function getSuggestions() {
 }
 
 .test-loading .el-icon {
-  color: #409eff;
+  color: #667eea;
 }
 
 .test-loading p {
@@ -329,7 +329,7 @@ function getSuggestions() {
   margin: 0 0 12px 0;
   font-size: 20px;
   font-weight: 600;
-  color: #67c23a;
+  color: #10b981;
 }
 
 .summary-stats {
@@ -358,7 +358,7 @@ function getSuggestions() {
   font-size: 20px;
   font-weight: 700;
   color: var(--text-primary, #303133);
-  background: linear-gradient(135deg, #67c23a 0%, #52c41a 100%);
+  background: linear-gradient(135deg, #10b981 0%, #52c41a 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -431,12 +431,12 @@ function getSuggestions() {
 }
 
 .hot-value {
-  color: #f56c6c;
+  color: #ef4444;
   font-weight: 500;
 }
 
 .item-link {
-  color: #409eff;
+  color: #667eea;
   text-decoration: none;
   transition: color 0.2s;
 }
@@ -472,7 +472,7 @@ function getSuggestions() {
   margin: 0 0 12px 0;
   font-size: 20px;
   font-weight: 600;
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 .error-message {
@@ -485,12 +485,12 @@ function getSuggestions() {
 .error-title {
   font-size: 13px;
   font-weight: 600;
-  color: #f56c6c;
+  color: #ef4444;
   margin-bottom: 8px;
 }
 
 .error-content {
-  color: #f56c6c;
+  color: #ef4444;
   font-size: 14px;
   line-height: 1.6;
   word-break: break-word;
@@ -522,7 +522,7 @@ function getSuggestions() {
 
 .detail-title .el-icon {
   font-size: 18px;
-  color: #409eff;
+  color: #667eea;
 }
 
 .detail-list {
@@ -554,7 +554,7 @@ function getSuggestions() {
 
 .detail-list.suggestions li::before {
   content: "→";
-  color: #409eff;
+  color: #667eea;
 }
 
 /* 暗色主题 */

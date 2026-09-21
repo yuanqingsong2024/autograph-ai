@@ -453,7 +453,7 @@ defineExpose({
 }
 
 .help-icon:hover {
-  color: #409eff;
+  color: #667eea;
   transform: scale(1.1);
 }
 

@@ -601,7 +601,7 @@ onBeforeUnmount(() => {
 }
 
 .heat-index {
-  color: #f56c6c;
+  color: #ef4444;
   font-weight: 600;
 }
 

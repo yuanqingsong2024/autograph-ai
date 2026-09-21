@@ -435,7 +435,7 @@ async function handleInvite() {
 }
 
 .check-icon {
-  color: #67c23a;
+  color: #10b981;
 }
 
 .org-item-name {

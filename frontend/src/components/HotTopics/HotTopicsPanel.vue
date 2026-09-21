@@ -426,9 +426,9 @@ onMounted(() => {
 }
 .analyze-btn {
   padding: 6px 12px;
-  border: 1px solid var(--el-color-primary, #409eff);
+  border: 1px solid var(--el-color-primary);
   border-radius: 6px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   background: transparent;
   cursor: pointer;
 }
@@ -437,7 +437,7 @@ onMounted(() => {
 .analysis-result { padding: 10px; border-radius: 8px; background: rgba(64,158,255,.06); font-size: 12px; }
 .analysis-result ul { margin: 6px 0; padding-left: 18px; }
 .analysis-sources { display: flex; gap: 8px; flex-wrap: wrap; }
-.analysis-sources a { color: var(--el-color-primary, #409eff); }
+.analysis-sources a { color: var(--el-color-primary); }
 
 .source-warning {
   padding: 8px 10px;
@@ -510,8 +510,8 @@ onMounted(() => {
 
 .refresh-btn:hover:not(:disabled) {
   background: rgba(0, 0, 0, 0.04);
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 
 .refresh-btn:disabled {
@@ -597,7 +597,7 @@ onMounted(() => {
 
 .error-icon {
   font-size: 32px;
-  color: #f56c6c;
+  color: #ef4444;
   margin-bottom: 8px;
 }
 
@@ -645,8 +645,8 @@ onMounted(() => {
 }
 
 .retry-btn:hover {
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 
 /* 话题列表 */
@@ -757,7 +757,7 @@ onMounted(() => {
 .view-btn:hover,
 .link-btn:hover {
   background: var(--el-color-primary-light-9, #ecf5ff);
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .topic-title {
@@ -830,8 +830,8 @@ onMounted(() => {
 
 :global(.dark) .refresh-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.06);
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 
 :global(.dark) .topic-skeleton {
@@ -866,8 +866,8 @@ onMounted(() => {
 }
 
 :global(.dark) .retry-btn:hover {
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 
 :global(.dark) .topic-item {
@@ -911,7 +911,7 @@ onMounted(() => {
 :global(.dark) .view-btn:hover,
 :global(.dark) .link-btn:hover {
   background: rgba(64, 158, 255, 0.15);
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 /* 话题详情弹窗样式 */
@@ -958,7 +958,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   text-decoration: none;
   font-size: 13px;
 }

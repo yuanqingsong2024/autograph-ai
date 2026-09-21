@@ -274,7 +274,7 @@
   margin: 16px 0;
   padding: 12px 16px;
   background: #f8f9fa;
-  border-left: 4px solid #409eff;
+  border-left: 4px solid var(--action-primary);
   border-radius: 4px;
   color: var(--text-regular, #606266);
 }
@@ -285,7 +285,7 @@
   border-radius: 4px;
   font-family: 'Courier New', monospace;
   font-size: 13px;
-  color: #e6a23c;
+  color: var(--el-color-warning);
 }
 
 .content-body pre {

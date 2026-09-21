@@ -341,7 +341,7 @@ const switchTab = (tabId) => {
 
 .guide-tab.active {
   background: var(--bg-light, #f0f2f5);
-  border-bottom-color: #409eff;
+  border-bottom-color: #667eea;
 }
 
 .tab-icon {
@@ -370,17 +370,17 @@ const switchTab = (tabId) => {
 }
 
 .tab-badge.badge-paid {
-  background: #409eff;
+  background: #667eea;
   color: white;
 }
 
 .tab-badge.badge-free {
-  background: #67c23a;
+  background: #10b981;
   color: white;
 }
 
 .tab-badge.badge-ai {
-  background: #e6a23c;
+  background: #f59e0b;
   color: white;
 }
 
@@ -440,7 +440,7 @@ const switchTab = (tabId) => {
   padding: 16px;
   background: var(--bg-light, #f5f7fa);
   border-radius: 10px;
-  border-left: 4px solid #409eff;
+  border-left: 4px solid #667eea;
 }
 
 .service-description p {
@@ -476,11 +476,11 @@ const switchTab = (tabId) => {
 
 .guide-steps .step-item::marker {
   font-weight: 600;
-  color: #409eff;
+  color: #667eea;
 }
 
 .guide-steps .step-link {
-  color: #409eff;
+  color: #667eea;
   text-decoration: none;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -515,12 +515,12 @@ const switchTab = (tabId) => {
   padding: 16px;
   background: #fff9e6;
   border-radius: 10px;
-  border-left: 4px solid #e6a23c;
+  border-left: 4px solid #f59e0b;
 }
 
 .guide-tips.warning {
   background: #fef0f0;
-  border-left-color: #f56c6c;
+  border-left-color: #ef4444;
 }
 
 .features-grid {

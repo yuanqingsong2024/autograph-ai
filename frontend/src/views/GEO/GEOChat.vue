@@ -377,7 +377,7 @@ onUnmounted(() => {
 }
 
 .status-indicator.online {
-  background: #67c23a;
+  background: #10b981;
 }
 
 .status-text {

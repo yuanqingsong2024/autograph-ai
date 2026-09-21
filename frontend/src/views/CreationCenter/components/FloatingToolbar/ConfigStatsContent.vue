@@ -488,7 +488,7 @@ defineExpose({
 .status-value {
   font-weight: 700;
   font-size: 16px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .status-separator {
@@ -520,7 +520,7 @@ defineExpose({
   align-items: center;
   padding: 2px 8px;
   background: rgba(64, 158, 255, 0.1);
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   font-size: 11px;
   font-weight: 500;
   border-radius: 4px;
@@ -596,8 +596,8 @@ defineExpose({
 
 .refresh-btn:hover:not(:disabled) {
   background: rgba(0, 0, 0, 0.02);
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 
 .refresh-btn:disabled {
@@ -648,7 +648,7 @@ defineExpose({
 }
 
 :global(.dark) .status-value {
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 :global(.dark) .status-separator,
@@ -689,8 +689,8 @@ defineExpose({
 
 :global(.dark) .refresh-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.04);
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
 }
 
 :global(.dark) .loading-state {

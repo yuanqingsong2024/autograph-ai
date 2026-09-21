@@ -485,7 +485,7 @@ onMounted(() => {
   justify-content: center;
   width: 24px;
   height: 24px;
-  background: #409eff;
+  background: #667eea;
   color: white;
   border-radius: 50%;
   font-size: 12px;

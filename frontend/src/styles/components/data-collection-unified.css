@@ -165,7 +165,7 @@
 }
 
 .help-icon:hover {
-  color: #409eff;
+  color: var(--action-primary);
   transform: scale(1.1);
 }
 
@@ -456,7 +456,7 @@
 }
 
 .form-label-wrapper:focus-within .help-icon {
-  color: #409eff;
+  color: var(--action-primary);
 }
 
 /* ============================================================================

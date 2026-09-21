@@ -219,7 +219,7 @@ onMounted(() => {
     height: 18px;
     padding: 0 4px;
     border-radius: 9px;
-    background: #f56c6c;
+    background: #ef4444;
     color: white;
     font-size: 11px;
     font-weight: 600;

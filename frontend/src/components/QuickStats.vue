@@ -190,12 +190,12 @@ function handleClick(stat: StatItem) {
   border-radius: 4px;
   
   &.trend-up {
-    color: #67c23a;
+    color: #10b981;
     background: rgba(103, 194, 58, 0.1);
   }
   
   &.trend-down {
-    color: #f56c6c;
+    color: #ef4444;
     background: rgba(245, 108, 108, 0.1);
   }
   

@@ -185,7 +185,7 @@ const handleFeedback = () => {
 
 .title-icon {
   font-size: 15px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 /* 折叠面板内容 */
@@ -242,7 +242,7 @@ const handleFeedback = () => {
 .faq-question {
   font-size: 12px;
   font-weight: 600;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   margin-bottom: 6px;
 }
 
@@ -267,7 +267,7 @@ const handleFeedback = () => {
   background: rgba(64, 158, 255, 0.08);
   border: 1px solid rgba(64, 158, 255, 0.2);
   border-radius: 8px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;

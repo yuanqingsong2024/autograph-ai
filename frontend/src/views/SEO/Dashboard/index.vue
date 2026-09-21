@@ -399,11 +399,11 @@ onMounted(() => {
   }
   
   &.content-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
-  &.score-icon.score-excellent { background: linear-gradient(135deg, #67c23a, #529b2e); }
-  &.score-icon.score-good { background: linear-gradient(135deg, #e6a23c, #d97706); }
-  &.score-icon.score-poor { background: linear-gradient(135deg, #f56c6c, #d63c3c); }
-  &.high-icon { background: linear-gradient(135deg, #67c23a, #529b2e); }
-  &.low-icon { background: linear-gradient(135deg, #f56c6c, #d63c3c); }
+  &.score-icon.score-excellent { background: linear-gradient(135deg, #10b981, #529b2e); }
+  &.score-icon.score-good { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  &.score-icon.score-poor { background: linear-gradient(135deg, #ef4444, #d63c3c); }
+  &.high-icon { background: linear-gradient(135deg, #10b981, #529b2e); }
+  &.low-icon { background: linear-gradient(135deg, #ef4444, #d63c3c); }
 }
 
 .stat-info {
