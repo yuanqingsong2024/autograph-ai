@@ -486,7 +486,7 @@ onMounted(async () => {
 }
 .metric-card {
   border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
   text-align: center;
   height: 100%;
@@ -528,7 +528,7 @@ onMounted(async () => {
   justify-content: space-between;
   align-items: center;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
   padding: 10px 12px;
 }
 .delta-label {

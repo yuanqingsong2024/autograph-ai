@@ -239,7 +239,7 @@ onMounted(() => {
 .brand-card {
   padding: 16px;
   background: var(--el-fill-color-light);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   cursor: pointer;
   transition: all 0.2s ease;
 
@@ -301,7 +301,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 
   .chart-icon {
     font-size: 48px;
@@ -327,7 +327,7 @@ onMounted(() => {
   align-items: center;
   padding: 12px;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 
   &.positive .summary-value { color: var(--el-color-success); }
   &.negative .summary-value { color: var(--el-color-danger); }

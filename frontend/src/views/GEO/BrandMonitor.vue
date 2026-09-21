@@ -436,7 +436,7 @@ function formatDate(dateStr: string): string {
 
 .brand-item {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   cursor: pointer;
   transition: all 0.2s;
   background: #f5f7fa;

@@ -249,7 +249,7 @@ onMounted(() => {
   gap: 16px;
   padding: 12px 16px;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .kw-rank {
@@ -301,7 +301,7 @@ onMounted(() => {
 .kw-card {
   padding: 16px;
   background: var(--el-fill-color-light);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   cursor: pointer;
   transition: all 0.2s ease;
   

@@ -342,7 +342,7 @@ onMounted(async () => {
 .gate-block {
   margin-bottom: 16px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
   padding: 12px;
 }
 .gate-header {
@@ -361,7 +361,7 @@ onMounted(async () => {
 }
 .gate-hit {
   background: var(--el-color-danger-light-9);
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   padding: 8px;
   font-size: 13px;
 }

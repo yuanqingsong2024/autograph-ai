@@ -372,7 +372,7 @@ onMounted(() => {
 }
 
 .stat-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
   
   :deep(.el-card__body) {
     padding: 16px;
@@ -391,7 +391,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
   
   .el-icon {
     font-size: 24px;
@@ -446,7 +446,7 @@ onMounted(() => {
 
 /* 趋势图表 */
 .trend-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .chart-placeholder {
@@ -456,7 +456,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   
   .chart-icon {
     font-size: 48px;
@@ -472,7 +472,7 @@ onMounted(() => {
 
 /* 评分分布 */
 .distribution-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .distribution-item {
@@ -500,7 +500,7 @@ onMounted(() => {
 
 /* 告警 */
 .alerts-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .alerts-list {
@@ -514,7 +514,7 @@ onMounted(() => {
   align-items: flex-start;
   gap: 12px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   
   &.alert-high {
     background: var(--el-color-danger-light-9);
@@ -557,7 +557,7 @@ onMounted(() => {
 
 /* 竞品 */
 .competitors-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .competitor-stats {
@@ -598,7 +598,7 @@ onMounted(() => {
 
 /* 关键词 */
 .keywords-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .keywords-list {
@@ -613,7 +613,7 @@ onMounted(() => {
   gap: 12px;
   padding: 8px 12px;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .keyword-rank {

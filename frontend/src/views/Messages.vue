@@ -284,7 +284,7 @@ const {
     .stat-icon {
       width: 50px;
       height: 50px;
-      border-radius: 12px;
+      border-radius: var(--radius-md, 12px);
       display: flex;
       align-items: center;
       justify-content: center;

@@ -517,7 +517,7 @@ const formatIssueType = (type: string) => {
 }
 
 .tool-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   border: none;
   background: white;
 }
@@ -551,7 +551,7 @@ const formatIssueType = (type: string) => {
   display: inline-block;
   padding: 0 6px;
   font-size: 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   margin-right: 4px;
 }
 
@@ -580,7 +580,7 @@ const formatIssueType = (type: string) => {
 }
 
 .result-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   border: none;
 }
 
@@ -607,7 +607,7 @@ const formatIssueType = (type: string) => {
   gap: 32px;
   padding: 24px;
   background: #f5f7fa;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   margin-bottom: 24px;
 }
 
@@ -699,7 +699,7 @@ const formatIssueType = (type: string) => {
 .issue-item {
   padding: 12px;
   background: #f5f7fa;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   border-left: 3px solid;
 }
 
@@ -770,7 +770,7 @@ const formatIssueType = (type: string) => {
   align-items: center;
   padding: 8px 12px;
   background: #f5f7fa;
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
 }
 
 .og-tag-name {
@@ -801,7 +801,7 @@ const formatIssueType = (type: string) => {
   gap: 24px;
   padding: 20px;
   background: #f5f7fa;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .summary-item {
@@ -831,6 +831,6 @@ const formatIssueType = (type: string) => {
   align-items: center;
   min-height: 400px;
   background: white;
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
 }
 </style>

@@ -699,7 +699,7 @@ function formatTime(iso) {
   text-align: center;
   padding: 12px;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .ds-label {

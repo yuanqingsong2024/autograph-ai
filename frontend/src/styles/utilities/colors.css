@@ -3,27 +3,27 @@
 
 /* 文本颜色 - 语义色 */
 .text-primary {
-  color: #409eff !important;
+  color: var(--action-primary) !important;
 }
 
 .text-success {
-  color: #67c23a !important;
+  color: var(--color-success) !important;
 }
 
 .text-warning {
-  color: #e6a23c !important;
+  color: var(--color-warning) !important;
 }
 
 .text-danger {
-  color: #f56c6c !important;
+  color: var(--color-danger) !important;
 }
 
 .text-error {
-  color: #f56c6c !important;
+  color: var(--color-danger) !important;
 }
 
 .text-info {
-  color: #909399 !important;
+  color: var(--color-info) !important;
 }
 
 /* 文本颜色 - 中性色 */
@@ -36,7 +36,7 @@
 }
 
 .text-secondary {
-  color: #909399 !important;
+  color: var(--color-info) !important;
 }
 
 .text-placeholder {
@@ -61,27 +61,27 @@
 
 /* 背景颜色 - 语义色 */
 .bg-primary {
-  background-color: #409eff !important;
+  background-color: var(--action-primary) !important;
 }
 
 .bg-success {
-  background-color: #67c23a !important;
+  background-color: var(--color-success) !important;
 }
 
 .bg-warning {
-  background-color: #e6a23c !important;
+  background-color: var(--color-warning) !important;
 }
 
 .bg-danger {
-  background-color: #f56c6c !important;
+  background-color: var(--color-danger) !important;
 }
 
 .bg-error {
-  background-color: #f56c6c !important;
+  background-color: var(--color-danger) !important;
 }
 
 .bg-info {
-  background-color: #909399 !important;
+  background-color: var(--color-info) !important;
 }
 
 /* 背景颜色 - 中性色 */
@@ -106,7 +106,7 @@
 }
 
 .bg-gray {
-  background-color: #909399 !important;
+  background-color: var(--color-info) !important;
 }
 
 .bg-transparent {
@@ -140,19 +140,19 @@
 }
 
 .bg-gradient-success {
-  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%) !important;
+  background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-400) 100%) !important;
 }
 
 .bg-gradient-warning {
-  background: linear-gradient(135deg, #e6a23c 0%, #f0c78a 100%) !important;
+  background: linear-gradient(135deg, var(--color-warning) 0%, var(--color-warning-400) 100%) !important;
 }
 
 .bg-gradient-danger {
-  background: linear-gradient(135deg, #f56c6c 0%, #f89898 100%) !important;
+  background: linear-gradient(135deg, var(--color-danger) 0%, var(--color-danger-400) 100%) !important;
 }
 
 .bg-gradient-info {
-  background: linear-gradient(135deg, #909399 0%, #b1b3b8 100%) !important;
+  background: linear-gradient(135deg, var(--color-info) 0%, var(--color-info-400) 100%) !important;
 }
 
 /* 透明度 */
@@ -186,44 +186,44 @@
 
 /* 状态颜色 - 用于表单和组件状态 */
 .error {
-  border-color: #f56c6c !important;
+  border-color: var(--color-danger) !important;
   background-color: #fef0f0 !important;
 }
 
 .success {
-  border-color: #67c23a !important;
+  border-color: var(--color-success) !important;
   background-color: #f0f9ff !important;
 }
 
 .warning {
-  border-color: #e6a23c !important;
+  border-color: var(--color-warning) !important;
   background-color: #fdf6ec !important;
 }
 
 .info {
-  border-color: #909399 !important;
+  border-color: var(--color-info) !important;
   background-color: #f4f4f5 !important;
 }
 
 /* 悬停状态颜色 */
 .hover-primary:hover {
-  color: #409eff !important;
+  color: var(--action-primary) !important;
 }
 
 .hover-success:hover {
-  color: #67c23a !important;
+  color: var(--color-success) !important;
 }
 
 .hover-warning:hover {
-  color: #e6a23c !important;
+  color: var(--color-warning) !important;
 }
 
 .hover-danger:hover {
-  color: #f56c6c !important;
+  color: var(--color-danger) !important;
 }
 
 .hover-bg-primary:hover {
-  background-color: #409eff !important;
+  background-color: var(--action-primary) !important;
 }
 
 .hover-bg-light:hover {

@@ -502,7 +502,7 @@ function handleReset() {
   padding: 16px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   cursor: pointer;
   transition: all 0.25s ease;
 
@@ -668,7 +668,7 @@ function handleReset() {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
   font-size: 13px;
 
   &.priority-high {
@@ -695,7 +695,7 @@ function handleReset() {
   max-height: 400px;
   overflow-y: auto;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
 
   pre {

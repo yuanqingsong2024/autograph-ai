@@ -970,7 +970,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .input-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
 }
 
 .mode-hint {
@@ -1038,7 +1038,7 @@ const schemaTypeColor = (schemaType: string) => {
 .score-grade {
   display: inline-block;
   padding: 4px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   font-size: 14px;
   font-weight: 600;
   margin-top: 8px;
@@ -1082,7 +1082,7 @@ const schemaTypeColor = (schemaType: string) => {
 
 .optimized-content {
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
   max-height: 400px;
   overflow-y: auto;
@@ -1154,7 +1154,7 @@ const schemaTypeColor = (schemaType: string) => {
 .suggestion-example code {
   background: var(--bg-color);
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   font-size: 12px;
 }
 
@@ -1173,7 +1173,7 @@ const schemaTypeColor = (schemaType: string) => {
 .comparison-item {
   padding: 12px;
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .comparison-header {
@@ -1286,7 +1286,7 @@ const schemaTypeColor = (schemaType: string) => {
 
 .eeat-dim {
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 12px;
 }
 
@@ -1337,7 +1337,7 @@ const schemaTypeColor = (schemaType: string) => {
   gap: 6px;
   padding: 10px;
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .schema-type-tag {
