@@ -11,6 +11,7 @@
     <!-- 导航菜单 -->
     <el-scrollbar class="sidebar-scrollbar">
       <nav class="sidebar-nav">
+
         <!-- 工作台 -->
         <div class="nav-section">
           <div class="nav-section-title">工作台</div>
@@ -32,9 +33,13 @@
           </router-link>
         </div>
 
-        <!-- SEO / GEO -->
+        <!-- SEO 优化 -->
         <div class="nav-section">
-          <div class="nav-section-title">SEO / GEO</div>
+          <div class="nav-section-title">SEO 优化</div>
+          <router-link to="/seo/dashboard" class="nav-item" :class="{ active: isActive('/seo/dashboard') }">
+            <span class="nav-icon ti ti-bar-chart"></span>
+            <span class="nav-text">SEO 仪表盘</span>
+          </router-link>
           <router-link to="/seo/analyze" class="nav-item" :class="{ active: isActive('/seo/analyze') }">
             <span class="nav-icon ti ti-search"></span>
             <span class="nav-text">SEO 分析</span>
@@ -43,14 +48,19 @@
             <span class="nav-icon ti ti-sparkles"></span>
             <span class="nav-text">SEO 优化</span>
           </router-link>
-          <router-link to="/seo/competitors" class="nav-item" :class="{ active: isActive('/seo/competitors') }">
-            <span class="nav-icon ti ti-users"></span>
-            <span class="nav-text">竞品分析</span>
-          </router-link>
           <router-link to="/seo/keywords" class="nav-item" :class="{ active: isActive('/seo/keywords') }">
             <span class="nav-icon ti ti-key"></span>
             <span class="nav-text">关键词研究</span>
           </router-link>
+          <router-link to="/seo/competitors" class="nav-item" :class="{ active: isActive('/seo/competitors') }">
+            <span class="nav-icon ti ti-users"></span>
+            <span class="nav-text">竞品分析</span>
+          </router-link>
+        </div>
+
+        <!-- GEO 增长 -->
+        <div class="nav-section">
+          <div class="nav-section-title">GEO 增长</div>
           <router-link to="/geo/dashboard" class="nav-item" :class="{ active: isActive('/geo/dashboard') }">
             <span class="nav-icon ti ti-chart-line"></span>
             <span class="nav-text">GEO 仪表盘</span>
@@ -58,6 +68,34 @@
           <router-link to="/geo/monitor" class="nav-item" :class="{ active: isActive('/geo/monitor') }">
             <span class="nav-icon ti ti-robot"></span>
             <span class="nav-text">AI 搜索监控</span>
+          </router-link>
+          <router-link to="/geo/brands" class="nav-item" :class="{ active: isActive('/geo/brands') }">
+            <span class="nav-icon ti ti-trend-up"></span>
+            <span class="nav-text">品牌追踪</span>
+          </router-link>
+          <router-link to="/geo/promotion" class="nav-item" :class="{ active: isActive('/geo/promotion') }">
+            <span class="nav-icon ti ti-rocket"></span>
+            <span class="nav-text">GEO 推广工作台</span>
+          </router-link>
+          <router-link to="/geo/chat" class="nav-item" :class="{ active: isActive('/geo/chat') }">
+            <span class="nav-icon ti ti-message-circle"></span>
+            <span class="nav-text">GEO 智能助手</span>
+          </router-link>
+          <router-link to="/geo/citation-tracker" class="nav-item" :class="{ active: isActive('/geo/citation-tracker') }">
+            <span class="nav-icon ti ti-quote"></span>
+            <span class="nav-text">AI 引用追踪</span>
+          </router-link>
+          <router-link to="/geo/brand-monitor" class="nav-item" :class="{ active: isActive('/geo/brand-monitor') }">
+            <span class="nav-icon ti ti-bell"></span>
+            <span class="nav-text">品牌监控</span>
+          </router-link>
+          <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
+            <span class="nav-icon ti ti-sparkles"></span>
+            <span class="nav-text">GEO 分析</span>
+          </router-link>
+          <router-link to="/geo/optimize" class="nav-item" :class="{ active: isActive('/geo/optimize') }">
+            <span class="nav-icon ti ti-adjustments"></span>
+            <span class="nav-text">GEO 优化</span>
           </router-link>
         </div>
 
@@ -68,7 +106,20 @@
             <span class="nav-icon ti ti-settings"></span>
             <span class="nav-text">系统设置</span>
           </router-link>
+          <router-link to="/settings/messages" class="nav-item" :class="{ active: isActive('/settings/messages') }">
+            <span class="nav-icon ti ti-bell"></span>
+            <span class="nav-text">消息中心</span>
+          </router-link>
+          <router-link to="/settings/brand-profile" class="nav-item" :class="{ active: isActive('/settings/brand-profile') }">
+            <span class="nav-icon ti ti-tag"></span>
+            <span class="nav-text">品牌档案</span>
+          </router-link>
+          <router-link to="/settings/profile" class="nav-item" :class="{ active: isActive('/settings/profile') }">
+            <span class="nav-icon ti ti-user"></span>
+            <span class="nav-text">个人资料</span>
+          </router-link>
         </div>
+
       </nav>
     </el-scrollbar>
 
@@ -137,8 +188,8 @@ function isActive(path: string): boolean {
 .logo-icon {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, #4a90d9, #3a7bc8);
-  border-radius: 8px;
+  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
+  border-radius: var(--radius-sm, 8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -196,7 +247,7 @@ function isActive(path: string): boolean {
   }
 
   &.active {
-    background: linear-gradient(90deg, rgba(74, 144, 217, 0.1), transparent);
+    background: linear-gradient(90deg, rgba(102, 126, 234, 0.1), transparent);
     color: #4a90d9;
     font-weight: 500;
   }
@@ -210,7 +261,7 @@ function isActive(path: string): boolean {
     }
 
     &.active {
-      background: linear-gradient(90deg, rgba(74, 144, 217, 0.2), transparent);
+      background: linear-gradient(90deg, rgba(102, 126, 234, 0.2), transparent);
       color: #6ba5e7;
     }
   }
@@ -243,15 +294,15 @@ function isActive(path: string): boolean {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  background: rgba(74, 144, 217, 0.1);
-  border: 1px solid rgba(74, 144, 217, 0.15);
+  background: rgba(102, 126, 234, 0.1);
+  border: 1px solid rgba(102, 126, 234, 0.15);
   border-radius: 16px;
   font-size: 11px;
   color: #4a90d9;
 
   .dark & {
-    background: rgba(74, 144, 217, 0.15);
-    border-color: rgba(74, 144, 217, 0.25);
+    background: rgba(102, 126, 234, 0.15);
+    border-color: rgba(102, 126, 234, 0.25);
     color: #6ba5e7;
   }
 }
