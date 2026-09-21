@@ -65,6 +65,56 @@ body {
   height: 100%;
 }
 
+html,
+body,
+#app {
+  background-color: var(--surface-page);
+  color: var(--text-primary);
+}
+
+.el-card,
+.page-card,
+.el-table,
+.el-form,
+.el-input__wrapper,
+.el-select__wrapper {
+  color: var(--text-primary);
+}
+
+.el-card,
+.page-card {
+  background-color: var(--surface-card);
+  border-color: var(--border-default);
+}
+
+.el-table {
+  background-color: var(--surface-card);
+  --el-table-bg-color: var(--surface-card);
+  --el-table-tr-bg-color: var(--surface-card);
+  --el-table-header-bg-color: var(--surface-sunken);
+  --el-table-text-color: var(--text-primary);
+  --el-table-header-text-color: var(--text-secondary);
+  --el-table-border-color: var(--border-subtle);
+}
+
+.el-input__wrapper,
+.el-select__wrapper {
+  background-color: var(--surface-elevated);
+  box-shadow: 0 0 0 1px var(--border-default) inset;
+}
+
+.el-input__inner,
+.el-textarea__inner,
+.el-select__placeholder,
+.el-form-item__label {
+  color: var(--text-primary);
+}
+
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder {
+  color: var(--text-placeholder);
+}
+
 /* 滚动条样式 */
 ::-webkit-scrollbar {
   width: 8px;
@@ -891,26 +941,66 @@ body {
   }
 }
 
-/* 深色主题支持 - 仅在应用主题为深色时生效 */
-/* 注意：不再使用 prefers-color-scheme，因为应用有自己的主题切换机制 */
-/* 深色主题变量由 html.dark 或 [data-theme="dark"] 控制 */
-/* 使用 tokens/colors.css 定义的设计变量，保证与主题系统单一来源 */
-html.dark,
-.dark,
-[data-theme="dark"] {
-  --el-bg-color: var(--color-bg-base);
-  --el-text-color-primary: var(--color-text-primary);
-  --el-text-color-regular: var(--color-text-regular);
-  --el-border-color: var(--color-border-base);
+/* 主题变量最终映射：只消费语义主题契约，避免旧 --color-* 层在文件末尾覆盖可读性令牌。
+ * html[data-theme] 是唯一新增状态来源，html.dark/.dark 保留为兼容选择器。 */
+html[data-theme="light"],
+html:not(.dark):not([data-theme="dark"]) {
+  --surface-page: #f3f5f8;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-sunken: #e8edf3;
+  --text-strong: #172033;
+  --text-primary: #243044;
+  --text-secondary: #475569;
+  --text-tertiary: #64748b;
+  --text-muted: #64748b;
+  --text-placeholder: #7b8798;
+  --text-disabled: #94a3b8;
+  --border-strong: #b8c3d1;
+  --border-default: #d2dae5;
+  --border-subtle: #e2e8f0;
+  --action-primary: var(--color-primary-500);
+  --action-primary-hover: var(--color-primary-600);
+  --action-primary-active: var(--color-primary-700);
+  --action-primary-focus: var(--color-primary-600);
+  --action-accent: var(--color-primary-500);
+  --status-success: var(--color-success);
+  --status-warning: var(--color-warning);
+  --status-danger: var(--color-danger);
+  --status-info: var(--color-info);
 }
 
-/* 浅色主题变量 - 确保在浅色主题下正确显示 */
-html:not(.dark),
-:root:not([data-theme="dark"]) {
-  --el-bg-color: var(--color-bg-base);
-  --el-text-color-primary: var(--color-text-primary);
-  --el-text-color-regular: var(--color-text-regular);
-  --el-border-color: var(--color-border-base);
+html[data-theme="dark"],
+html.dark,
+.dark {
+  --el-bg-color: var(--surface-card);
+  --el-bg-color-page: var(--surface-page);
+  --el-fill-color-blank: var(--surface-card);
+  --el-fill-color-light: var(--surface-sunken);
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--text-placeholder);
+  --el-text-color-disabled: var(--text-disabled);
+  --el-border-color: var(--border-default);
+  --el-border-color-light: var(--border-subtle);
+  --el-border-color-lighter: var(--border-subtle);
+}
+
+html[data-theme="light"],
+html:not(.dark):not([data-theme="dark"]) {
+  --el-bg-color: var(--surface-card);
+  --el-bg-color-page: var(--surface-page);
+  --el-fill-color-blank: var(--surface-card);
+  --el-fill-color-light: var(--surface-sunken);
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--text-placeholder);
+  --el-text-color-disabled: var(--text-disabled);
+  --el-border-color: var(--border-default);
+  --el-border-color-light: var(--border-subtle);
+  --el-border-color-lighter: var(--border-subtle);
 }
 
 /* 高对比度支持 */
@@ -948,7 +1038,7 @@ html:not(.dark),
 
 /* 焦点可见性 */
 .focus-visible {
-  outline: 2px solid #409eff;
+  outline: 2px solid var(--action-primary);
   outline-offset: 2px;
 }
 
@@ -970,7 +1060,7 @@ html:not(.dark),
   position: absolute;
   top: -40px;
   left: 6px;
-  background: #409eff;
+  background: var(--action-primary);
   color: white;
   padding: 8px;
   text-decoration: none;

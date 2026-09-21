@@ -1,8 +1,11 @@
 /**
  * Element Plus Variable Overrides
  *
- * Maps Element Plus --el-* variables to our semantic theme contract.
- * This ensures Element Plus components use our theme colors consistently.
+ * Maps Element Plus --el-* variables to our semantic theme contract
+ * (theme-contract.css). Because the semantic tokens are themselves
+ * mode-aware (flip under html.dark / [data-theme="dark"]), mapping EP onto
+ * them once in :root keeps tables / dialogs / inputs / tabs / dropdowns /
+ * disabled & focus states readable in BOTH modes without duplicated rules.
  *
  * Import this AFTER design-system/index.css and BEFORE page-level overrides.
  */
@@ -10,28 +13,34 @@
 /* ==================== Semantic → Element Plus Mapping ==================== */
 
 :root {
-  /* Text colors */
-  --el-text-color-primary: var(--color-text-primary);
-  --el-text-color-regular: var(--color-text-regular);
-  --el-text-color-secondary: var(--color-text-secondary);
-  --el-text-color-placeholder: var(--color-text-placeholder);
-  --el-text-color-disabled: var(--color-text-disabled, var(--color-text-placeholder));
+  /* ==================== Text ==================== */
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-tertiary);
+  --el-text-color-placeholder: var(--text-placeholder);
+  --el-text-color-disabled: var(--text-disabled);
 
-  /* Background colors */
-  --el-bg-color: var(--color-bg-base);
-  --el-bg-color-page: var(--color-bg-page);
-  --el-bg-color-overlay: var(--color-bg-overlay);
+  /* ==================== Background / Surface ==================== */
+  --el-bg-color: var(--surface-card);
+  --el-bg-color-page: var(--surface-page);
+  --el-bg-color-overlay: var(--surface-elevated);
 
-  /* Border colors */
-  --el-border-color: var(--color-border-base);
-  --el-border-color-light: var(--color-border-light);
-  --el-border-color-lighter: var(--color-border-lighter);
-  --el-border-color-extra-light: var(--color-border-extra-light);
-  --el-border-color-dark: var(--color-neutral-600, #4b5563);
-  --el-border-color-darker: var(--color-neutral-700, #374151);
+  /* ==================== Borders ==================== */
+  --el-border-color: var(--border-strong);
+  --el-border-color-light: var(--border-default);
+  --el-border-color-lighter: var(--border-subtle);
+  --el-border-color-extra-light: var(--border-subtle);
+  --el-border-color-dark: var(--border-strong);
+  --el-border-color-darker: var(--border-strong);
 
-  /* Brand / Primary */
-  --el-color-primary: var(--color-primary);
+  /* ==================== Fills ==================== */
+  --el-fill-color: var(--surface-sunken);
+  --el-fill-color-light: var(--surface-page);
+  --el-fill-color-lighter: var(--border-subtle);
+  --el-fill-color-blank: var(--surface-card);
+
+  /* ==================== Brand / Primary ==================== */
+  --el-color-primary: var(--action-primary);
   --el-color-primary-light-1: var(--color-primary-light-1, #53a8ff);
   --el-color-primary-light-2: var(--color-primary-light-2, #66b1ff);
   --el-color-primary-light-3: var(--color-primary-light-3, #79bbff);
@@ -44,41 +53,85 @@
   --el-color-primary-dark-1: var(--color-primary-dark-1, #337ecc);
   --el-color-primary-dark-2: var(--color-primary-dark-2, #2d6eb3);
 
-  /* Functional colors */
-  --el-color-success: var(--color-success);
-  --el-color-success-light: var(--color-success-light, #85ce61);
+  /* ==================== Functional / Status ==================== */
+  --el-color-success: var(--status-success);
+  --el-color-success-light: var(--status-success);
   --el-color-success-lighter: var(--color-success-lighter, #b3e19d);
   --el-color-success-dark: var(--color-success-dark, #529b2e);
 
-  --el-color-warning: var(--color-warning);
-  --el-color-warning-light: var(--color-warning-light, #ebb563);
+  --el-color-warning: var(--status-warning);
+  --el-color-warning-light: var(--status-warning);
   --el-color-warning-lighter: var(--color-warning-lighter, #f3d19e);
   --el-color-warning-dark: var(--color-warning-dark, #b88230);
 
-  --el-color-danger: var(--color-danger);
-  --el-color-danger-light: var(--color-danger-light, #f78989);
+  --el-color-danger: var(--status-danger);
+  --el-color-danger-light: var(--status-danger);
   --el-color-danger-lighter: var(--color-danger-lighter, #fab6b6);
   --el-color-danger-dark: var(--color-danger-dark, #c45656);
 
-  --el-color-info: var(--color-info);
-  --el-color-info-light: var(--color-info-light, #a6a9ad);
-  --el-color-info-lighter: var(--color-info-lighter, #c8c9cc);
-  --el-color-info-dark: var(--color-info-dark, #73767a);
+  --el-color-error: var(--status-danger);
 
-  /* Fill colors */
-  --el-fill-color: var(--color-bg-light);
-  --el-fill-color-light: var(--color-bg-lighter);
-  --el-fill-color-lighter: var(--color-border-extra-light);
-  --el-fill-color-blank: var(--color-bg-base);
+  --el-color-info: var(--status-info);
+  --el-color-info-light: var(--status-info);
+  --el-color-info-lighter: var(--color-info-subtle, #dbeafe);
+  --el-color-info-dark: var(--status-info);
 
-  /* Box shadow */
+  /* ==================== Table ==================== */
+  --el-table-bg-color: var(--surface-card);
+  --el-table-tr-bg-color: var(--surface-card);
+  --el-table-header-bg-color: var(--surface-page);
+  --el-table-header-text-color: var(--text-strong);
+  --el-table-text-color: var(--text-primary);
+  --el-table-border-color: var(--border-default);
+  --el-table-row-hover-bg-color: var(--surface-sunken);
+  --el-table-current-row-bg-color: var(--surface-sunken);
+  --el-table-expanded-cell-bg-color: var(--surface-sunken);
+
+  /* ==================== Dialog / Drawer ==================== */
+  --el-dialog-bg-color: var(--surface-card);
+  --el-drawer-bg-color: var(--surface-card);
+
+  /* ==================== Input / Textarea / Select ==================== */
+  --el-input-bg-color: var(--surface-card);
+  --el-input-border-color: var(--border-default);
+  --el-input-hover-border-color: var(--border-strong);
+  --el-input-focus-border-color: var(--action-primary);
+  --el-input-text-color: var(--text-primary);
+  --el-input-placeholder-color: var(--text-placeholder);
+  --el-input-disabled-bg-color: var(--surface-sunken);
+  --el-input-disabled-text-color: var(--text-disabled);
+  --el-input-disabled-border-color: var(--border-subtle);
+
+  /* ==================== Dropdown / Select / Popper ==================== */
+  --el-dropdown-bg-color: var(--surface-elevated);
+  --el-dropdown-menuItem-text-color: var(--text-primary);
+  --el-dropdown-menuItem-hover-fill: var(--surface-sunken);
+  --el-dropdown-menuItem-hover-color: var(--text-strong);
+  --el-select-bg-color: var(--surface-elevated);
+  --el-select-input-color: var(--text-primary);
+
+  /* ==================== Tabs ==================== */
+  --el-tabs-header-border-color: var(--border-default);
+  --el-tabs-active-color: var(--action-primary);
+  --el-tabs-inactive-color: var(--text-secondary);
+
+  /* ==================== Disabled (generic) ==================== */
+  --el-disabled-bg-color: var(--surface-sunken);
+  --el-disabled-text-color: var(--text-disabled);
+  --el-disabled-border-color: var(--border-subtle);
+
+  /* ==================== Focus ==================== */
+  --el-focus-border-color: var(--action-primary);
+  --el-focus-outline-color: var(--action-primary-focus);
+
+  /* ==================== Box shadow ==================== */
   --el-box-shadow: var(--color-shadow-base);
   --el-box-shadow-light: var(--color-shadow-light);
   --el-box-shadow-lighter: var(--color-shadow-light);
   --el-box-shadow-dark: var(--color-shadow-dark);
 
-  /* Other */
-  --el-mask-color: rgba(255, 255, 255, 0.7);
+  /* ==================== Other ==================== */
+  --el-mask-color: var(--surface-overlay);
   --el-mask-color-extra-light: rgba(255, 255, 255, 0.9);
   --el-border-radius: 4px;
   --el-border-radius-small: 2px;
@@ -86,41 +139,16 @@
   --el-border-radius-circle: 50%;
 }
 
-/* Dark theme Element Plus overrides */
+/* ==================== Dark-specific EP values ==================== */
+/* 语义令牌已随模式翻转，这里只补充真正需要独立深色处理的项（遮罩、阴影）。 */
 html.dark,
 body.dark,
 [data-theme="dark"] {
-  /* Text colors */
-  --el-text-color-primary: var(--color-text-primary);
-  --el-text-color-regular: var(--color-text-regular);
-  --el-text-color-secondary: var(--color-text-secondary);
-  --el-text-color-placeholder: var(--color-text-placeholder);
-  --el-text-color-disabled: var(--color-text-disabled);
+  --el-mask-color: var(--surface-overlay);
+  --el-mask-color-extra-light: rgba(2, 6, 23, 0.5);
 
-  /* Background colors */
-  --el-bg-color: var(--color-bg-base);
-  --el-bg-color-page: var(--color-bg-page);
-  --el-bg-color-overlay: var(--color-bg-overlay);
-
-  /* Border colors */
-  --el-border-color: var(--color-border-base);
-  --el-border-color-light: var(--color-border-light);
-  --el-border-color-lighter: var(--color-border-lighter);
-  --el-border-color-extra-light: var(--color-border-extra-light);
-
-  /* Fill colors - darker in dark mode */
-  --el-fill-color: var(--color-bg-light);
-  --el-fill-color-light: var(--color-bg-lighter);
-  --el-fill-color-lighter: var(--color-border-extra-light);
-  --el-fill-color-blank: var(--color-bg-base);
-
-  /* Box shadow - darker in dark mode */
   --el-box-shadow: var(--color-shadow-base);
   --el-box-shadow-light: var(--color-shadow-light);
   --el-box-shadow-lighter: var(--color-shadow-light);
   --el-box-shadow-dark: var(--color-shadow-dark);
-
-  /* Mask */
-  --el-mask-color: rgba(0, 0, 0, 0.7);
-  --el-mask-color-extra-light: rgba(0, 0, 0, 0.5);
 }
