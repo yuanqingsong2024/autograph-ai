@@ -768,9 +768,9 @@ onMounted(() => {
   gap: 10px;
   margin: 0 0 8px 0;
   padding: 14px 16px;
-  background: linear-gradient(135deg, #f8f9ff, #f0f4ff);
-  border-radius: 8px;
-  border: 1px solid #e0e6f0;
+  background: linear-gradient(135deg, var(--surface-card) 0%, var(--surface-sunken) 100%);
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--el-border-color-lighter);
 }
 
 .platform-summary-inline .summary-item {
@@ -779,7 +779,7 @@ onMounted(() => {
   gap: 5px;
   padding: 4px 10px;
   background: rgba(255, 255, 255, 0.7);
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
 }
 
 .platform-summary-inline .summary-item.success {
@@ -787,13 +787,13 @@ onMounted(() => {
 }
 
 .platform-summary-inline .summary-item.success .summary-number {
-  color: #52c41a;
+  color: var(--el-color-success);
 }
 
 .platform-summary-inline .summary-number {
   font-size: 15px;
   font-weight: 700;
-  color: #667eea;
+  color: var(--action-primary);
 }
 
 .platform-summary-inline .summary-label {
@@ -822,15 +822,15 @@ onMounted(() => {
 
 /* 紧凑的平台卡片 */
 .platform-card {
-  border: 1px solid #e8e8e8;
-  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--radius-md, 10px);
   overflow: hidden;
   transition: all 0.25s ease;
-  background: #fff;
+  background: var(--el-bg-color);
 }
 
 .platform-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
 
@@ -876,7 +876,7 @@ onMounted(() => {
 .platform-icon {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -986,8 +986,8 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 10px;
-  background: white;
-  border-radius: 6px;
+  background: var(--el-bg-color);
+  border-radius: var(--radius-xs, 6px);
 }
 
 .switch-label {

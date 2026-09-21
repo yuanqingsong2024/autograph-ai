@@ -200,7 +200,7 @@ onMounted(loadAll);
   gap: 8px;
   padding: 6px 12px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   font-size: 13px;
 }
 

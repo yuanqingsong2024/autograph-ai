@@ -179,7 +179,7 @@ async function handleSave() {
 
 .detail-section {
   background: var(--el-fill-color-light, #f5f7fa);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
 }
 
@@ -201,7 +201,7 @@ async function handleSave() {
   justify-content: flex-end;
   gap: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--el-border-color-lighter, #e4e7ed);
+  border-top: 1px solid var(--el-border-color-lighter);
   margin-top: auto;
 }
 
