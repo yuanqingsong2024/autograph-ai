@@ -56,18 +56,18 @@
   /* ==================== Functional / Status ==================== */
   --el-color-success: var(--status-success);
   --el-color-success-light: var(--status-success);
-  --el-color-success-lighter: var(--color-success-lighter, #b3e19d);
-  --el-color-success-dark: var(--color-success-dark, #529b2e);
+  --el-color-success-lighter: var(--color-success-lighter, #dcfce7);
+  --el-color-success-dark: var(--color-success);
 
   --el-color-warning: var(--status-warning);
   --el-color-warning-light: var(--status-warning);
-  --el-color-warning-lighter: var(--color-warning-lighter, #f3d19e);
-  --el-color-warning-dark: var(--color-warning-dark, #b88230);
+  --el-color-warning-lighter: var(--color-warning-lighter, #fef3c7);
+  --el-color-warning-dark: var(--color-warning);
 
   --el-color-danger: var(--status-danger);
   --el-color-danger-light: var(--status-danger);
-  --el-color-danger-lighter: var(--color-danger-lighter, #fab6b6);
-  --el-color-danger-dark: var(--color-danger-dark, #c45656);
+  --el-color-danger-lighter: var(--color-danger-lighter, #fee2e2);
+  --el-color-danger-dark: var(--color-danger);
 
   --el-color-error: var(--status-danger);
 

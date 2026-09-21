@@ -240,23 +240,23 @@ body,
 
 /* 文本颜色 - 使用CSS变量实现主题感知 */
 .text-primary {
-  color: var(--el-color-primary, #409eff) !important;
+  color: var(--el-color-primary) !important;
 }
 
 .text-success {
-  color: var(--el-color-success, #67c23a) !important;
+  color: var(--el-color-success) !important;
 }
 
 .text-warning {
-  color: var(--el-color-warning, #e6a23c) !important;
+  color: var(--el-color-warning) !important;
 }
 
 .text-danger {
-  color: var(--el-color-danger, #f56c6c) !important;
+  color: var(--el-color-danger) !important;
 }
 
 .text-info {
-  color: var(--el-color-info, #909399) !important;
+  color: var(--el-color-info) !important;
 }
 
 .text-muted {
@@ -273,23 +273,23 @@ body,
 
 /* 背景颜色 - 使用CSS变量实现主题感知 */
 .bg-primary {
-  background-color: var(--el-color-primary, #409eff) !important;
+  background-color: var(--el-color-primary) !important;
 }
 
 .bg-success {
-  background-color: var(--el-color-success, #67c23a) !important;
+  background-color: var(--el-color-success) !important;
 }
 
 .bg-warning {
-  background-color: var(--el-color-warning, #e6a23c) !important;
+  background-color: var(--el-color-warning) !important;
 }
 
 .bg-danger {
-  background-color: var(--el-color-danger, #f56c6c) !important;
+  background-color: var(--el-color-danger) !important;
 }
 
 .bg-info {
-  background-color: var(--el-color-info, #909399) !important;
+  background-color: var(--el-color-info) !important;
 }
 
 .bg-light {
@@ -330,44 +330,44 @@ body,
 }
 
 .border-primary {
-  border-color: var(--el-color-primary, #409eff) !important;
+  border-color: var(--el-color-primary) !important;
 }
 
 .border-success {
-  border-color: var(--el-color-success, #67c23a) !important;
+  border-color: var(--el-color-success) !important;
 }
 
 .border-warning {
-  border-color: var(--el-color-warning, #e6a23c) !important;
+  border-color: var(--el-color-warning) !important;
 }
 
 .border-danger {
-  border-color: var(--el-color-danger, #f56c6c) !important;
+  border-color: var(--el-color-danger) !important;
 }
 
 /* 圆角 */
 .rounded {
-  border-radius: 10px !important;
+  border-radius: var(--radius-lg) !important;
 }
 
 .rounded-sm {
-  border-radius: 8px !important;
+  border-radius: var(--radius-sm) !important;
 }
 
 .rounded-lg {
-  border-radius: 14px !important;
+  border-radius: var(--radius-xl) !important;
 }
 
 .rounded-xl {
-  border-radius: 20px !important;
+  border-radius: var(--radius-2xl) !important;
 }
 
 .rounded-2xl {
-  border-radius: 24px !important;
+  border-radius: var(--radius-2xl) !important;
 }
 
 .rounded-circle {
-  border-radius: 50% !important;
+  border-radius: var(--radius-full) !important;
 }
 
 .rounded-0 {
@@ -376,15 +376,15 @@ body,
 
 /* 阴影 */
 .shadow-sm {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .shadow {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1) !important;
+  box-shadow: var(--shadow-md) !important;
 }
 
 .shadow-lg {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  box-shadow: var(--shadow-lg) !important;
 }
 
 .shadow-none {
@@ -1094,26 +1094,26 @@ html:not(.dark):not([data-theme="dark"]) {
 
 /* 错误状态 */
 .error {
-  border-color: var(--el-color-danger, #f56c6c) !important;
-  background-color: var(--el-color-danger-light-9, #fef0f0) !important;
+  border-color: var(--el-color-danger) !important;
+  background-color: var(--el-color-danger-lighter) !important;
 }
 
 /* 成功状态 */
 .success {
-  border-color: var(--el-color-success, #67c23a) !important;
-  background-color: var(--el-color-success-light-9, #f0f9ff) !important;
+  border-color: var(--el-color-success) !important;
+  background-color: var(--el-color-success-lighter) !important;
 }
 
 /* 警告状态 */
 .warning {
-  border-color: var(--el-color-warning, #e6a23c) !important;
-  background-color: var(--el-color-warning-light-9, #fdf6ec) !important;
+  border-color: var(--el-color-warning) !important;
+  background-color: var(--el-color-warning-lighter) !important;
 }
 
 /* 信息状态 */
 .info {
-  border-color: var(--el-color-info, #909399) !important;
-  background-color: var(--el-color-info-light-9, #f4f4f5) !important;
+  border-color: var(--el-color-info) !important;
+  background-color: var(--el-color-info-lighter) !important;
 }
 
 /* 增强自适应布局样式 */
