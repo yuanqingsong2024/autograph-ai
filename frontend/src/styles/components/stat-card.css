@@ -224,7 +224,7 @@
   margin: 0 !important;
   font-size: 18px !important;
   font-weight: 700 !important;
-  color: var(--color-primary) !important;
+  color: var(--color-primary-500) !important;
   text-align: center !important;
   white-space: nowrap !important;
   z-index: 5 !important;

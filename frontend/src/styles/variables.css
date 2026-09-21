@@ -19,26 +19,26 @@
   --color-secondary-light: #9575cd;
   --color-secondary-dark: #5e3a91;
   
-  /* 功能色 */
-  --color-success: #67c23a;
-  --color-success-light: #85ce61;
-  --color-success-dark: #529b2e;
-  --color-success-rgb: 103, 194, 58;
-  
-  --color-warning: #e6a23c;
-  --color-warning-light: #ebb563;
+  /* 功能色 - 使用设计系统语义色 */
+  --color-success: #10b981;
+  --color-success-light: #34d399;
+  --color-success-dark: #059669;
+  --color-success-rgb: 16, 185, 129;
+
+  --color-warning: #f59e0b;
+  --color-warning-light: #fbbf24;
   --color-warning-dark: #d97706;
-  --color-warning-rgb: 230, 162, 60;
-  
-  --color-danger: #f56c6c;
-  --color-danger-light: #f78989;
-  --color-danger-dark: #d63c3c;
-  --color-danger-rgb: 245, 108, 108;
-  
-  --color-info: #409eff;
-  --color-info-light: #66b1ff;
-  --color-info-dark: #337ecc;
-  --color-info-rgb: 64, 158, 255;
+  --color-warning-rgb: 245, 158, 11;
+
+  --color-danger: #ef4444;
+  --color-danger-light: #f87171;
+  --color-danger-dark: #dc2626;
+  --color-danger-rgb: 239, 68, 68;
+
+  --color-info: #3b82f6;
+  --color-info-light: #60a5fa;
+  --color-info-dark: #2563eb;
+  --color-info-rgb: 59, 130, 246;
   
   /* 中性色 */
   --color-white: #ffffff;

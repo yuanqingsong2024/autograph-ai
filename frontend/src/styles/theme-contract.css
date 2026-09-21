@@ -77,7 +77,7 @@
   --theme-button-default-border: var(--color-border-base);
   --theme-button-default-hover: var(--color-bg-light);
   --theme-button-default-text: var(--text-primary);
-  --theme-button-primary-bg: var(--color-primary);
+  --theme-button-primary-bg: var(--action-primary);
   --theme-button-primary-hover: var(--color-primary-600);
   --theme-button-primary-text: var(--color-white);
 
@@ -105,7 +105,7 @@
   --theme-input-disabled-text: var(--text-disabled);
 
   --theme-menu-active-bg: var(--color-primary-subtle);
-  --theme-menu-active-border: var(--color-primary);
+  --theme-menu-active-border: var(--action-primary);
   --theme-menu-active-desc: var(--action-primary-hover);
   --theme-menu-active-text: var(--action-primary-active);
 
@@ -117,7 +117,7 @@
   --theme-scrollbar-track: var(--color-bg-page);
 
   --theme-sidebar-bg: var(--color-bg-base);
-  --theme-sidebar-item-active: var(--color-primary);
+  --theme-sidebar-item-active: var(--action-primary);
   --theme-sidebar-item-hover: var(--color-primary-subtle);
   --theme-sidebar-text: var(--text-primary);
   --theme-sidebar-text-hover: var(--action-primary);

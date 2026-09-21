@@ -956,13 +956,13 @@ html.dark .el-drawer__body::-webkit-scrollbar-thumb:hover {
 
 .el-dialog:focus-visible,
 .el-drawer:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-500);
   outline-offset: -2px;
 }
 
 .el-dialog__headerbtn:focus-visible,
 .el-drawer__close-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-primary-500);
   outline-offset: 2px;
 }
 

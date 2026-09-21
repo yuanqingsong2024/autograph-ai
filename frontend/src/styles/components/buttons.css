@@ -45,8 +45,8 @@
 
 /* Primary Button */
 .el-button--primary {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--action-primary);
+  border-color: var(--action-primary);
   color: var(--color-white);
 }
 
@@ -143,8 +143,8 @@
 .el-button--default:hover,
 .el-button--default:focus {
   background: var(--color-bg-light);
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: var(--action-primary);
+  color: var(--action-primary);
 }
 
 /* ==================== Button States ==================== */
@@ -175,13 +175,13 @@
 }
 
 .el-button--primary.is-plain {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
+  color: var(--action-primary);
+  border-color: var(--action-primary);
 }
 
 .el-button--primary.is-plain:hover {
   background: var(--color-primary-light-9);
-  color: var(--color-primary);
+  color: var(--action-primary);
 }
 
 .el-button--success.is-plain {
@@ -232,7 +232,7 @@
 .el-button.is-link {
   border: none;
   background: transparent;
-  color: var(--color-primary);
+  color: var(--action-primary);
   padding: 8px 12px;
   box-shadow: none;
 }
@@ -357,7 +357,7 @@
 [data-theme="dark"] .el-button--default:hover,
 [data-theme="dark"] .el-button--default:focus {
   background: var(--color-bg-light);
-  border-color: var(--color-primary);
+  border-color: var(--action-primary);
 }
 
 [data-theme="dark"] .el-button.is-text:hover {
@@ -393,7 +393,7 @@
 /* ==================== Accessibility ==================== */
 
 .el-button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--action-primary);
   outline-offset: 2px;
 }
 
