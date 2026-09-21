@@ -466,19 +466,19 @@ onMounted(async () => {
 .pricing-card {
   position: relative;
   background: white;
-  border-radius: 16px;
+  border-radius: var(--radius-lg, 16px);
   padding: 32px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
   transition: all 0.3s;
 }
 
 .pricing-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
 }
 
 .pricing-card.featured {
-  border: 2px solid #6366f1;
+  border: 2px solid var(--action-primary);
 }
 
 .pricing-card.enterprise {
@@ -491,10 +491,10 @@ onMounted(async () => {
   top: -12px;
   left: 50%;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
   color: white;
   padding: 4px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg, 16px);
   font-size: 12px;
   font-weight: 600;
 }
@@ -517,7 +517,7 @@ onMounted(async () => {
 .card-price {
   margin-bottom: 24px;
   padding-bottom: 24px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--el-border-color-light);
 }
 
 .price-currency {
@@ -528,7 +528,7 @@ onMounted(async () => {
 .price-amount {
   font-size: 48px;
   font-weight: 700;
-  color: #6366f1;
+  color: var(--action-primary);
 }
 
 .price-period {
@@ -559,16 +559,16 @@ onMounted(async () => {
 }
 
 .feature-icon.included {
-  color: #67c23a;
+  color: var(--el-color-success);
 }
 
 .feature-icon.excluded {
-  color: #dcdfe6;
+  color: var(--el-border-color-lighter, #e4e7ed);
 }
 
 .tip-icon {
   font-size: 14px;
-  color: #909399;
+  color: var(--el-color-info);
   cursor: help;
 }
 
@@ -584,7 +584,7 @@ onMounted(async () => {
 .current-plan-text {
   margin-top: 8px;
   font-size: 12px;
-  color: #67c23a;
+  color: var(--el-color-success);
 }
 
 /* FAQ */
@@ -608,8 +608,8 @@ onMounted(async () => {
 .enterprise-cta {
   text-align: center;
   padding: 48px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 16px;
+  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
+  border-radius: var(--radius-lg, 16px);
   color: white;
 }
 
@@ -637,12 +637,12 @@ onMounted(async () => {
 
 .summary-price {
   font-weight: 600;
-  color: #6366f1;
+  color: var(--action-primary);
 }
 
 .summary-divider {
   height: 1px;
-  background: #e4e7ed;
+  background: var(--el-border-color-light);
   margin: 12px 0;
 }
 
@@ -669,12 +669,12 @@ onMounted(async () => {
 }
 
 .payment-method:hover {
-  border-color: #6366f1;
+  border-color: var(--action-primary);
 }
 
 .payment-method.selected {
-  border-color: #6366f1;
-  background: #f5f7ff;
+  border-color: var(--action-primary);
+  background: var(--surface-sunken);
 }
 
 .method-icon {

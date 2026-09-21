@@ -2,20 +2,6 @@
   <div class="future-login-root">
     <div class="future-bg"></div>
 
-    <!-- Window Controls -->
-    <div class="window-controls">
-      <div class="control-btn" @click="minimizeWindow">
-        <el-icon><Minus /></el-icon>
-      </div>
-      <div class="control-btn" @click="toggleMaximize">
-        <el-icon v-if="!isMaximized"><FullScreen /></el-icon>
-        <el-icon v-else><Aim /></el-icon>
-      </div>
-      <div class="control-btn close" @click="closeWindow">
-        <el-icon><Close /></el-icon>
-      </div>
-    </div>
-
     <!-- Main Card -->
     <div class="glass-interface">
       <div class="interface-left">
@@ -257,10 +243,6 @@ import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
-  Minus,
-  FullScreen,
-  Aim,
-  Close,
   User,
   Lock,
   Message,
@@ -272,7 +254,6 @@ const userStore = useUserStore();
 const loading = ref(false);
 const forgotPasswordVisible = ref(false);
 const registerVisible = ref(false);
-const isMaximized = ref(false);
 const forgotLoading = ref(false);
 const registerLoading = ref(false);
 
@@ -326,27 +307,6 @@ const registerRules = {
       trigger: "blur",
     },
   ],
-};
-
-// Window actions
-const minimizeWindow = () => {
-  log.debug("min");
-  if (window.electronAPI) window.electronAPI.minimizeWindow();
-};
-const toggleMaximize = async () => {
-  if (window.electronAPI) {
-    try {
-      isMaximized.value = await window.electronAPI.toggleMaximize();
-    } catch (error) {
-      log.error("Maximize error:", error);
-    }
-  } else {
-    isMaximized.value = !isMaximized.value;
-  }
-};
-const closeWindow = () => {
-  log.debug("close");
-  if (window.electronAPI) window.electronAPI.closeWindow();
 };
 
 // Login
@@ -695,13 +655,13 @@ const showPrivacy = () => {};
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Button Gradient - Teal to Amber */
+/* Button Gradient - Brand indigo-violet per design spec */
 .primary-btn {
   width: 100%;
   height: 46px;
   font-size: 15px;
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: var(--radius-md, 12px);
   border: none;
   transition: all 0.2s;
   display: flex;
@@ -711,14 +671,14 @@ const showPrivacy = () => {};
   color: white;
   background: linear-gradient(
     135deg,
-    #0d9488 0%,
-    #d97706 100%
-  ); /* Teal to Amber */
-  box-shadow: 0 4px 15px rgba(13, 148, 136, 0.3);
+    var(--color-primary-500, #667eea) 0%,
+    var(--color-secondary-500, #764ba2) 100%
+  );
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.35);
 }
 .primary-btn:hover {
-  filter: brightness(1.1);
-  box-shadow: 0 8px 25px rgba(13, 148, 136, 0.4);
+  filter: brightness(1.08);
+  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.45);
   transform: translateY(-2px);
 }
 .primary-btn:active {
