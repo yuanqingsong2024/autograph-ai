@@ -243,6 +243,24 @@ const runSample = async () => {
 .gws-stage {
   display: flex;
   gap: 6px;
+
+  // 移动端：横向滚动（不换行）
+  @media (max-width: 768px) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 4px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    .gws-stage-item {
+      scroll-snap-align: start;
+      flex-shrink: 0;
+    }
+  }
 }
 
 .gws-stage-item {
@@ -313,6 +331,11 @@ const runSample = async () => {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+
+  @media (max-width: 768px) {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
 }
 
 .gws-metric {

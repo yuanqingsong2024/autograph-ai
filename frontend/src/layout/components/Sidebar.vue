@@ -247,8 +247,8 @@ function isActive(path: string): boolean {
   }
 
   &.active {
-    background: linear-gradient(90deg, rgba(102, 126, 234, 0.1), transparent);
-    color: #4a90d9;
+    background: linear-gradient(90deg, rgba(102, 126, 234, 0.15), transparent);
+    color: var(--color-primary-500, #667eea);
     font-weight: 500;
   }
 
@@ -261,8 +261,8 @@ function isActive(path: string): boolean {
     }
 
     &.active {
-      background: linear-gradient(90deg, rgba(102, 126, 234, 0.2), transparent);
-      color: #6ba5e7;
+      background: linear-gradient(90deg, rgba(102, 126, 234, 0.25), transparent);
+      color: var(--color-primary-400, #818cf8);
     }
   }
 }
@@ -298,7 +298,7 @@ function isActive(path: string): boolean {
   border: 1px solid rgba(102, 126, 234, 0.15);
   border-radius: 16px;
   font-size: 11px;
-  color: #4a90d9;
+  color: var(--color-primary-500, #667eea);
 
   .dark & {
     background: rgba(102, 126, 234, 0.15);
