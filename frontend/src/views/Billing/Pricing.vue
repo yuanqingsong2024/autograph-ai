@@ -154,7 +154,7 @@
 /**
  * 定价套餐页面
  */
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   ElRadioGroup,
   ElRadioButton,
@@ -176,6 +176,7 @@ import {
   Goods,
   Shop
 } from '@element-plus/icons-vue'
+import { billing } from '@/api/modules/billing'
 
 // Props
 interface Props {
@@ -365,24 +366,23 @@ async function handlePayment() {
   isProcessing.value = true
   
   try {
-    // TODO: 调用支付 API
-    // await fetch('/api/billing/checkout', {
-    //   method: 'POST',
-    //   body: JSON.stringify({
-    //     org_id: props.userOrgId,
-    //     plan: selectedPlan.value.id,
-    //     payment_method: selectedPayment.value
-    //   })
-    // })
-
-    // 模拟支付
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    
-    emit('select', selectedPlan.value.id)
-    ElMessage.success(`已成功开通 ${selectedPlan.value.name}`)
-    showPaymentDialog.value = false
-  } catch {
-    ElMessage.error('支付失败，请稍后重试')
+    const res = await billing.checkout(selectedPlan.value.id)
+    // 支付会话已创建，跳转到 Stripe 支付页
+    if (res?.client_secret) {
+      emit('select', selectedPlan.value.id)
+      ElMessage.success(`已创建 ${selectedPlan.value.name} 支付会话，请完成支付`)
+      showPaymentDialog.value = false
+    } else {
+      emit('select', selectedPlan.value.id)
+      ElMessage.success(`已成功开通 ${selectedPlan.value.name}`)
+      showPaymentDialog.value = false
+    }
+  } catch (err: any) {
+    const detail = err?.response?.data?.detail
+    const message = typeof detail === 'object' && detail
+      ? (detail.message || '支付功能未配置')
+      : (err?.message || '支付失败，请稍后重试')
+    ElMessage.error(message)
   } finally {
     isProcessing.value = false
   }
@@ -393,6 +393,23 @@ function handleContactSales() {
   // TODO: 打开销售联系表单或跳转
   ElMessage.info('请联系我们获取企业版报价')
 }
+
+// 挂载时从后端获取套餐价格，覆盖硬编码（后端未配置时保持默认）
+onMounted(async () => {
+  try {
+    const res = await billing.plans()
+    if (res?.plans?.length) {
+      const priceMap = Object.fromEntries(res.plans.map((p: { id: string; price: number }) => [p.id, p.price]))
+      plans.value.forEach((p) => {
+        if (priceMap[p.id] !== undefined && p.id !== 'enterprise') {
+          p.price = priceMap[p.id]
+        }
+      })
+    }
+  } catch {
+    // 后端不可用时保留本地套餐数据
+  }
+})
 </script>
 
 <style scoped>
@@ -449,19 +466,19 @@ function handleContactSales() {
 .pricing-card {
   position: relative;
   background: white;
-  border-radius: 16px;
+  border-radius: var(--radius-lg, 16px);
   padding: 32px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
   transition: all 0.3s;
 }
 
 .pricing-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
 }
 
 .pricing-card.featured {
-  border: 2px solid #6366f1;
+  border: 2px solid var(--action-primary);
 }
 
 .pricing-card.enterprise {
@@ -474,10 +491,10 @@ function handleContactSales() {
   top: -12px;
   left: 50%;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
   color: white;
   padding: 4px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg, 16px);
   font-size: 12px;
   font-weight: 600;
 }
@@ -500,7 +517,7 @@ function handleContactSales() {
 .card-price {
   margin-bottom: 24px;
   padding-bottom: 24px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--el-border-color-light);
 }
 
 .price-currency {
@@ -511,7 +528,7 @@ function handleContactSales() {
 .price-amount {
   font-size: 48px;
   font-weight: 700;
-  color: #6366f1;
+  color: var(--action-primary);
 }
 
 .price-period {
@@ -542,16 +559,16 @@ function handleContactSales() {
 }
 
 .feature-icon.included {
-  color: #67c23a;
+  color: var(--el-color-success);
 }
 
 .feature-icon.excluded {
-  color: #dcdfe6;
+  color: var(--el-border-color-lighter, #e4e7ed);
 }
 
 .tip-icon {
   font-size: 14px;
-  color: #909399;
+  color: var(--el-color-info);
   cursor: help;
 }
 
@@ -567,7 +584,7 @@ function handleContactSales() {
 .current-plan-text {
   margin-top: 8px;
   font-size: 12px;
-  color: #67c23a;
+  color: var(--el-color-success);
 }
 
 /* FAQ */
@@ -591,8 +608,8 @@ function handleContactSales() {
 .enterprise-cta {
   text-align: center;
   padding: 48px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 16px;
+  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
+  border-radius: var(--radius-lg, 16px);
   color: white;
 }
 
@@ -620,12 +637,12 @@ function handleContactSales() {
 
 .summary-price {
   font-weight: 600;
-  color: #6366f1;
+  color: var(--action-primary);
 }
 
 .summary-divider {
   height: 1px;
-  background: #e4e7ed;
+  background: var(--el-border-color-light);
   margin: 12px 0;
 }
 
@@ -652,12 +669,12 @@ function handleContactSales() {
 }
 
 .payment-method:hover {
-  border-color: #6366f1;
+  border-color: var(--action-primary);
 }
 
 .payment-method.selected {
-  border-color: #6366f1;
-  background: #f5f7ff;
+  border-color: var(--action-primary);
+  background: var(--surface-sunken);
 }
 
 .method-icon {

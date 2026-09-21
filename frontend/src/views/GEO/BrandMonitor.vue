@@ -436,7 +436,7 @@ function formatDate(dateStr: string): string {
 
 .brand-item {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   cursor: pointer;
   transition: all 0.2s;
   background: #f5f7fa;
@@ -507,15 +507,15 @@ function formatDate(dateStr: string): string {
 }
 
 .stat-icon.platforms {
-  background: linear-gradient(135deg, #409eff 0%, #66b1ff 100%);
+  background: linear-gradient(135deg, #667eea 0%, #66b1ff 100%);
 }
 
 .stat-icon.positive {
-  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+  background: linear-gradient(135deg, #10b981 0%, #85ce61 100%);
 }
 
 .stat-icon.negative {
-  background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%);
+  background: linear-gradient(135deg, #ef4444 0%, #f78989 100%);
 }
 
 .stat-value {

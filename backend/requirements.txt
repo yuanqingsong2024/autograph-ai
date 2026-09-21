@@ -29,6 +29,7 @@ qianfan>=0.3.0
 zhipuai>=2.0.0
 cryptography>=42.0.0
 psutil>=5.9.8
+stripe>=7.0.0
 slowapi>=0.1.9
 redis>=5.0.0
 sentry-sdk[fastapi]>=1.40.0

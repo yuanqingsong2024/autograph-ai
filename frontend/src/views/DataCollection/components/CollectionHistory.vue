@@ -1142,7 +1142,6 @@ const getMethodLabel = (sourceType) => {
     api: "API",
     crawler: "爬虫",
     ai: "AI",
-    rsshub: "RSSHub",
     fallback: "降级",
     auto: "自动",
   };
@@ -1158,7 +1157,6 @@ const getMethodTagType = (sourceType) => {
     api: "success",
     crawler: "primary",
     ai: "warning",
-    rsshub: "info",
     fallback: "danger",
     auto: "info",
   };
@@ -1174,7 +1172,6 @@ const getMethodIcon = (sourceType) => {
     api: Connection,
     crawler: Monitor,
     ai: Cpu,
-    rsshub: Promotion,
     fallback: WarningFilled,
     auto: Operation,
   };
@@ -2762,7 +2759,7 @@ watch(
   gap: 8px;
   font-size: 16px;
   font-weight: 700;
-  color: #67c23a;
+  color: #10b981;
   margin-bottom: 16px;
   letter-spacing: 0.5px;
 }
@@ -2814,7 +2811,7 @@ watch(
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, #67c23a 0%, #52c41a 100%);
+  background: linear-gradient(135deg, #10b981 0%, #52c41a 100%);
   color: white;
   border-radius: 50%;
   font-weight: 700;

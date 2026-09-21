@@ -27,13 +27,11 @@
   --spacing-xl: 20px;
   
   /* 边框 */
-  --border: #e2e6ea;
-  --border-light: #f0f2f5;
+  --border: var(--border-default);
+  --border-light: var(--border-subtle);
   
   /* 文字 */
-  --text: #2d3748;
-  --text-secondary: #5a6778;
-  --text-muted: #8a97a8;
+  --text: var(--text-primary);
   
   /* 主色 */
   --primary: #4a90d9;
@@ -64,7 +62,7 @@
 
 .page-card,
 .el-card {
-  background: white;
+  background: var(--surface-card);
   border-radius: var(--card-radius);
   border: 1px solid var(--border);
   box-shadow: var(--card-shadow);
@@ -100,8 +98,8 @@
    统计卡片
    ============================================ */
 
-.stat-card {
-  background: white;
+ .stat-card {
+   background: var(--surface-card);
   border-radius: var(--card-radius);
   padding: var(--card-header-padding);
   border: 1px solid var(--border);
@@ -136,14 +134,14 @@
 
 .stat-info { flex: 1; }
 
-.stat-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.2;
-}
+ .stat-value {
+   font-size: 20px;
+   font-weight: 700;
+   color: var(--text-ink);
+   line-height: 1.2;
+ }
 
-.stat-label {
+ .stat-label {
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;

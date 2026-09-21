@@ -144,8 +144,7 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         策略顺序：
         1. 搜索 API（带增强请求头）
         2. 网页搜索（带增强请求头）
-        3. RSSHub 热榜 + 关键词过滤
-        4. 返回空列表（所有策略失败）
+        3. 返回空列表（所有策略失败）
         
         Args:
             keywords: 关键词列表

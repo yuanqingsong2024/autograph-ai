@@ -316,19 +316,19 @@ function scoreRingStyle(score: number) {
 
 // 得分颜色
 function scoreColor(score: number): string {
-  if (score >= 90) return "#67c23a";
+  if (score >= 90) return "#10b981";
   if (score >= 80) return "#85ce61";
-  if (score >= 70) return "#e6a23c";
-  if (score >= 60) return "#f56c6c";
+  if (score >= 70) return "#f59e0b";
+  if (score >= 60) return "#ef4444";
   return "#909399";
 }
 
 // 进度条颜色
 function progressColor(score: number): string {
-  if (score >= 90) return "#67c23a";
+  if (score >= 90) return "#10b981";
   if (score >= 80) return "#85ce61";
-  if (score >= 70) return "#e6a23c";
-  if (score >= 60) return "#f56c6c";
+  if (score >= 70) return "#f59e0b";
+  if (score >= 60) return "#ef4444";
   return "#909399";
 }
 
@@ -472,7 +472,7 @@ function priorityLabel(priority: string): string {
 .grade-label {
   font-size: 24px;
   font-weight: bold;
-  color: #409eff;
+  color: #667eea;
   margin-bottom: 8px;
 }
 
@@ -507,7 +507,7 @@ function priorityLabel(priority: string): string {
 }
 
 .score-item-value {
-  color: #409eff;
+  color: #667eea;
   font-weight: 500;
 }
 
@@ -544,11 +544,11 @@ function priorityLabel(priority: string): string {
 }
 
 .platform-score.fit-high {
-  color: #67c23a;
+  color: #10b981;
 }
 
 .platform-score.fit-medium {
-  color: #e6a23c;
+  color: #f59e0b;
 }
 
 .platform-score.fit-low {
@@ -570,17 +570,17 @@ function priorityLabel(priority: string): string {
 .suggestion-item {
   padding: 12px;
   border-radius: 8px;
-  border-left: 3px solid #409eff;
+  border-left: 3px solid #667eea;
   background: #f5f7fa;
 }
 
 .suggestion-item.priority-high {
-  border-left-color: #f56c6c;
+  border-left-color: #ef4444;
   background: #fef0f0;
 }
 
 .suggestion-item.priority-medium {
-  border-left-color: #e6a23c;
+  border-left-color: #f59e0b;
   background: #fdf6ec;
 }
 

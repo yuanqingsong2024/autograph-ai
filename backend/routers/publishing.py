@@ -154,7 +154,7 @@ async def publish_content(
         # 保存发布记录
         insert_query = """
             INSERT INTO publish_records
-            (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, metadata, created_at)
+            (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
             VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?, datetime('now'))
         """
 
@@ -275,7 +275,7 @@ async def batch_publish_content(
             try:
                 insert_query = """
                     INSERT INTO publish_records
-                    (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, metadata, created_at)
+                    (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
                     VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?, datetime('now'))
                 """
                 db_manager.execute_update(

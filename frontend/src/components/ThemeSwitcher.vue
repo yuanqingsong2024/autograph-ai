@@ -55,15 +55,21 @@ function handleCommand(cmd: Theme) {
   applyTheme(cmd)
 }
 
+// 将偏好解析为实际模式：system 跟随操作系统。
+function resolveMode(t: Theme): 'light' | 'dark' {
+  if (t === 'system') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  return t
+}
+
+// 唯一规范的浅/深状态源是 html[data-theme]；同时保留 html.dark 类，
+// 以兼容仍依赖 .dark 选择器的既有主题层，保证两套选择器写法一致生效。
 function applyTheme(t: Theme) {
   const html = document.documentElement
-  
-  if (t === 'system') {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    html.classList.toggle('dark', prefersDark)
-  } else {
-    html.classList.toggle('dark', t === 'dark')
-  }
+  const mode = resolveMode(t)
+  html.dataset.theme = mode
+  html.classList.toggle('dark', mode === 'dark')
 }
 
 // 初始化

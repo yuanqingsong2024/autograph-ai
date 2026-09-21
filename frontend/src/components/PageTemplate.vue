@@ -42,11 +42,11 @@ const props = defineProps<{
 }
 
 .page-header {
-  background: white;
+  background: var(--surface-card);
   border-radius: 10px;
   padding: 14px 18px;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(74, 144, 217, 0.06);
+  box-shadow: 0 1px 4px var(--color-shadow-light);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -59,7 +59,7 @@ const props = defineProps<{
 .page-title {
   font-size: 16px;
   font-weight: 600;
-  color: #2d3748;
+  color: var(--text-ink);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -67,12 +67,12 @@ const props = defineProps<{
 
 .page-icon {
   font-size: 18px;
-  color: #4a90d9;
+  color: var(--action-accent);
 }
 
 .page-subtitle {
   font-size: 12px;
-  color: #8a97a8;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 

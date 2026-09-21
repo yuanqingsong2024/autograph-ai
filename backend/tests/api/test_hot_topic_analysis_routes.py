@@ -23,6 +23,14 @@ class StubService:
             provider="stub_provider",
         )
 
+    async def analyze_topics(self, topics, model=None):
+        return HotTopicAnalysisResponse(
+            analysis_status="completed",
+            results=[],
+            model=model or "stub-model",
+            provider="stub_provider",
+        )
+
 
 @pytest.fixture
 def api_client():
@@ -51,11 +59,18 @@ def _payload(topics=None):
     }
 
 
+def _topic(**overrides):
+    base = {
+        "id": "1", "title": "Test", "source": "reddit",
+        "platform": "reddit", "url": "https://reddit.com", "rank": 1,
+    }
+    base.update(overrides)
+    return base
+
+
 def test_authenticated_success(api_client):
     """已认证用户可以调用分析接口"""
-    response = api_client.post("/trending/analyze", json=_payload([
-        {"id": "1", "title": "Test", "platform": "reddit", "url": "https://reddit.com", "rank": 1}
-    ]))
+    response = api_client.post("/trending/analyze", json=_payload([_topic()]))
     assert response.status_code in (200, 500)
 
 
@@ -67,9 +82,7 @@ def test_empty_topics_returns_200(api_client):
 
 def test_unavailable_provider_still_returns_200(api_client):
     """provider 不可用时仍返回 200"""
-    response = api_client.post("/trending/analyze", json=_payload([
-        {"id": "1", "title": "Test", "platform": "reddit", "url": "https://reddit.com", "rank": 1}
-    ]))
+    response = api_client.post("/trending/analyze", json=_payload([_topic()]))
     assert response.status_code in (200, 500)
 
 
@@ -115,9 +128,7 @@ def test_rejects_oversized_content(api_client):
 
 def test_response_does_not_expose_secrets(api_client):
     """响应中不应暴露敏感信息"""
-    response = api_client.post("/trending/analyze", json=_payload([
-        {"id": "1", "title": "Test", "platform": "reddit", "url": "https://reddit.com", "rank": 1}
-    ]))
+    response = api_client.post("/trending/analyze", json=_payload([_topic()]))
     data = response.json()
     # 检查响应结构，不应包含密钥等敏感字段
     assert "status" in data or "detail" in data

@@ -15,8 +15,10 @@ interface CustomAxiosConfig extends InternalAxiosRequestConfig {
 }
 
 // 创建axios实例
+// 注意：baseURL 约定为含 /api/v1 前缀（与 @/api/client.ts 保持一致），
+// 各业务模块的 url 一律使用 /api/v1 之下的相对路径（如 /recommendations/trending）。
 const service = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
+  baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1",
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",

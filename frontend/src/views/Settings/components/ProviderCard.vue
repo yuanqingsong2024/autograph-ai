@@ -119,9 +119,9 @@ function formatCost(cost?: number): string {
 <style scoped>
 .provider-card-new {
   position: relative;
-  background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-lighter, #e4e7ed);
-  border-radius: 12px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--radius-md, 12px);
   padding: 16px;
   cursor: pointer;
   transition: all 0.25s var(--easing-standard, ease);
@@ -141,7 +141,7 @@ function formatCost(cost?: number): string {
 }
 
 .provider-card-new.is-default {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
 }
 
 /* 卡片头部 */
@@ -154,14 +154,14 @@ function formatCost(cost?: number): string {
 .provider-avatar {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
   font-weight: 700;
   color: #fff;
-  background: var(--el-color-primary, #409eff);
+  background: var(--el-color-primary);
 }
 
 .avatar-openai { background: linear-gradient(135deg, #10a37f 0%, #059669 100%); }
@@ -185,9 +185,9 @@ function formatCost(cost?: number): string {
 .default-badge {
   font-size: 11px;
   padding: 2px 6px;
-  background: var(--el-color-primary-light-9, #ecf5ff);
-  color: var(--el-color-primary, #409eff);
-  border-radius: 4px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  border-radius: var(--radius-xs, 4px);
   font-weight: 500;
 }
 
@@ -198,12 +198,12 @@ function formatCost(cost?: number): string {
 }
 
 .status-dot.active {
-  background: var(--el-color-success, #67c23a);
-  box-shadow: 0 0 6px var(--el-color-success, #67c23a);
+  background: var(--el-color-success);
+  box-shadow: 0 0 6px var(--el-color-success);
 }
 
 .status-dot.inactive {
-  background: var(--el-color-warning, #e6a23c);
+  background: var(--el-color-warning);
 }
 
 /* 卡片内容 */
@@ -215,13 +215,13 @@ function formatCost(cost?: number): string {
   margin: 0 0 4px;
   font-size: 16px;
   font-weight: 600;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary);
 }
 
 .provider-type {
   margin: 0 0 12px;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--el-text-color-secondary);
 }
 
 .provider-stats {
@@ -237,12 +237,12 @@ function formatCost(cost?: number): string {
 .stat-value {
   font-size: 18px;
   font-weight: 700;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary);
 }
 
 .stat-label {
   font-size: 11px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--el-text-color-secondary);
 }
 
 /* 卡片底部 */
@@ -251,7 +251,7 @@ function formatCost(cost?: number): string {
   justify-content: space-between;
   align-items: center;
   padding-top: 12px;
-  border-top: 1px solid var(--el-border-color-lighter, #e4e7ed);
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .api-key-status {
@@ -267,11 +267,11 @@ function formatCost(cost?: number): string {
 }
 
 .status-icon.success {
-  color: var(--el-color-success, #67c23a);
+  color: var(--el-color-success);
 }
 
 .status-icon.warning {
-  color: var(--el-color-warning, #e6a23c);
+  color: var(--el-color-warning);
 }
 
 /* 操作按钮 */

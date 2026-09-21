@@ -1423,15 +1423,15 @@ onUnmounted(() => {
 }
 
 .platform-button:hover:not(.platform-button--disabled) {
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
-  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
 }
 
 .platform-button--selected {
-  border-color: var(--el-color-primary, #409eff);
-  background: var(--el-color-primary-light-9, #ecf5ff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
   font-weight: 500;
 }
 
@@ -1868,15 +1868,15 @@ onUnmounted(() => {
   }
 
   .platform-button:hover:not(.platform-button--disabled) {
-    border-color: var(--el-color-primary, #409eff);
+    border-color: var(--el-color-primary);
     background: rgba(64, 158, 255, 0.15);
-    color: var(--el-color-primary, #409eff);
+    color: var(--el-color-primary);
   }
 
   .platform-button--selected {
-    border-color: var(--el-color-primary, #409eff);
+    border-color: var(--el-color-primary);
     background: rgba(64, 158, 255, 0.2);
-    color: var(--el-color-primary, #409eff);
+    color: var(--el-color-primary);
   }
 
   .platform-button--selected:hover {

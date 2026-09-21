@@ -31,7 +31,9 @@ const GeoMonitor = () => import("@/views/GEO/Monitor.vue");
 const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
 const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 const GeoChat = () => import("@/views/GEO/GEOChat.vue");
-const Geo3DDashboard = () => import("@/views/GEO/GEO3DDashboard.vue");
+const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
+const GeoBrandMonitor = () => import("@/views/GEO/BrandMonitor.vue");
+const BrandProfile = () => import("@/views/BrandProfile/index.vue");
 
 // 定价页面
 const Pricing = () => import("@/views/Billing/Pricing.vue");
@@ -135,6 +137,16 @@ const routes = [
           icon: "Search",
         },
       },
+      // SEO 仪表盘
+      {
+        path: "seo/dashboard",
+        name: "SeoDashboard",
+        component: SeoDashboard,
+        meta: {
+          title: "SEO 仪表盘",
+          icon: "DataLine",
+        },
+      },
       // SEO 优化
       {
         path: "seo/optimize",
@@ -235,14 +247,24 @@ const routes = [
           icon: "ChatDotRound",
         },
       },
-      // GEO 3D 可视化仪表盘
+      // AI 引用追踪
       {
-        path: "geo/dashboard-3d",
-        name: "Geo3DDashboard",
-        component: Geo3DDashboard,
+        path: "geo/citation-tracker",
+        name: "GeoCitationTracker",
+        component: GeoCitationTracker,
         meta: {
-          title: "GEO 3D 可视化",
-          icon: "DataBoard",
+          title: "AI 引用追踪",
+          icon: "Link",
+        },
+      },
+      // 品牌监控
+      {
+        path: "geo/brand-monitor",
+        name: "GeoBrandMonitor",
+        component: GeoBrandMonitor,
+        meta: {
+          title: "品牌监控",
+          icon: "Monitor",
         },
       },
       // 定价套餐
@@ -305,6 +327,15 @@ const routes = [
         },
       },
       {
+        path: "brand-profile",
+        name: "BrandProfile",
+        component: BrandProfile,
+        meta: {
+          title: "品牌档案",
+          icon: "Tag",
+        },
+      },
+      {
         path: "settings",
         name: "Settings",
         component: Settings,
@@ -357,6 +388,9 @@ const router = createRouter({
 });
 
 // 路由守卫
+// 已对 token 做过一次有效性验证的标记（仅首次导航验证，避免每次跳转都阻塞等待 verify-token）
+let tokenVerified = false;
+
 router.beforeEach(async (to, from, next) => {
   // 开始进度条
   NProgress.start();
@@ -394,6 +428,35 @@ router.beforeEach(async (to, from, next) => {
         }
       } catch (error) {
         log.error("异步初始化失败:", error);
+        next({
+          path: "/login",
+          query: { redirect: to.fullPath },
+        });
+        return;
+      }
+    } else if (!tokenVerified) {
+      // 有 token：首次进入应用时异步验证其有效性。
+      // 避免过期/无效的残留 token 直接挂载业务页面，触发一堆数据请求
+      //（例如未登录时 Dashboard 的 HotTopicsPanel 抢先调用 /trending/topics）。
+      tokenVerified = true;
+      try {
+        const result = await userStore.initializeUser();
+        if (result.success === false) {
+          // 清除无效 token，防止登录页检测到 token 后又重定向回首页形成死循环
+          if (userStore.token) {
+            userStore.resetUser();
+          }
+          next({
+            path: "/login",
+            query: { redirect: to.fullPath },
+          });
+          return;
+        }
+      } catch (error) {
+        log.error("Token 有效性验证失败:", error);
+        if (userStore.token) {
+          userStore.resetUser();
+        }
         next({
           path: "/login",
           query: { redirect: to.fullPath },

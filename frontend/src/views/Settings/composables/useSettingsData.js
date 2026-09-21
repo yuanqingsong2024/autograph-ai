@@ -38,7 +38,7 @@ export function useSettingsData() {
   const loadOverviewData = async () => {
     try {
       loading.value = true;
-      const response = await service.get("/api/configs/overview");
+      const response = await service.get("/configs/overview");
 
       if (response && response.success && response.data) {
         Object.assign(overviewData, response.data);

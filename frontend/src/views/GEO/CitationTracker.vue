@@ -575,8 +575,8 @@ function getStatusText(status: string): string {
 }
 
 function getProgressColor(value: number): string {
-  if (value >= 0.7) return '#67c23a'
-  if (value >= 0.4) return '#e6a23c'
+  if (value >= 0.7) return '#10b981'
+  if (value >= 0.4) return '#f59e0b'
   return '#909399'
 }
 
@@ -620,7 +620,7 @@ onMounted(() => {
 
 .stat-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 20px;
   display: flex;
   align-items: center;
@@ -651,7 +651,7 @@ onMounted(() => {
 .main-tabs {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .input-card,
@@ -668,7 +668,7 @@ onMounted(() => {
 .results-summary {
   background: #f5f7fa;
   padding: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   margin-bottom: 16px;
 }
 
@@ -723,7 +723,7 @@ onMounted(() => {
 }
 
 .platform-rate {
-  color: #67c23a;
+  color: #10b981;
   font-weight: bold;
 }
 

@@ -516,7 +516,7 @@ onMounted(() => {
 
 .content-area {
   background: var(--el-bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
 
   .dark & {

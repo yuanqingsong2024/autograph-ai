@@ -23,7 +23,7 @@
   /* 配置区块样式 */
   --collection-section-header-color: #303133;
   --collection-section-header-border: #ebeef5;
-  --collection-section-icon-color: #409eff;
+  --collection-section-icon-color: var(--action-primary);
   
   /* AdvancedOptions 折叠面板 */
   --advanced-options-border: #e5e7eb;
@@ -32,13 +32,13 @@
   --advanced-options-content-bg: #ffffff;
   --advanced-options-title-color: #303133;
   --advanced-options-badge-bg: #ecf5ff;
-  --advanced-options-badge-text: #409eff;
+  --advanced-options-badge-text: var(--action-primary);
   
   /* 表单元素交互样式 */
   --form-input-bg: #ffffff;
   --form-input-border: #dcdfe6;
   --form-input-border-hover: #c0c4cc;
-  --form-input-border-focus: #409eff;
+  --form-input-border-focus: var(--action-primary);
   --form-input-focus-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
   
   /* 按钮交互样式 */
@@ -218,7 +218,7 @@ html:not(.dark) .collection-config .help-icon,
 :not(.dark) .collection-config .help-icon:hover,
 html:not(.dark) .collection-config .help-icon:hover,
 [data-theme="light"] .collection-config .help-icon:hover {
-  color: #409eff !important;
+  color: var(--action-primary) !important;
   transform: scale(1.1) !important;
 }
 
@@ -263,7 +263,7 @@ html:not(.dark) .advanced-options .el-radio:hover,
 html:not(.dark) .advanced-options .el-checkbox:hover,
 [data-theme="light"] .advanced-options .el-radio:hover,
 [data-theme="light"] .advanced-options .el-checkbox:hover {
-  color: #409eff !important;
+  color: var(--action-primary) !important;
 }
 
 /* 日期选择器样式优化 */
@@ -297,7 +297,7 @@ html:not(.dark) .advanced-options .el-date-editor .el-input__wrapper:focus-withi
 :not(.dark) .advanced-options .ai-optimization-item .el-switch,
 html:not(.dark) .advanced-options .ai-optimization-item .el-switch,
 [data-theme="light"] .advanced-options .ai-optimization-item .el-switch {
-  --el-switch-on-color: #409eff;
+  --el-switch-on-color: var(--el-color-primary);
   --el-switch-off-color: #dcdfe6;
 }
 
@@ -341,7 +341,7 @@ html:not(.dark) .advanced-options .el-input__wrapper:hover,
 :not(.dark) .collection-config .el-input-number .el-input__wrapper:focus-within,
 html:not(.dark) .collection-config .el-input-number .el-input__wrapper:focus-within,
 [data-theme="light"] .collection-config .el-input-number .el-input__wrapper:focus-within {
-  border-color: var(--form-input-border-focus, #409eff) !important;
+  border-color: var(--form-input-border-focus) !important;
   box-shadow: var(--form-input-focus-shadow, 0 0 0 2px rgba(64, 158, 255, 0.2)) !important;
 }
 
@@ -352,7 +352,7 @@ html:not(.dark) .collection-config .el-select .el-select__wrapper:focus-within,
 html:not(.dark) .advanced-options .el-select .el-select__wrapper:focus-within,
 [data-theme="light"] .collection-config .el-select .el-select__wrapper:focus-within,
 [data-theme="light"] .advanced-options .el-select .el-select__wrapper:focus-within {
-  border-color: var(--form-input-border-focus, #409eff) !important;
+  border-color: var(--form-input-border-focus) !important;
   box-shadow: var(--form-input-focus-shadow, 0 0 0 2px rgba(64, 158, 255, 0.2)) !important;
 }
 
@@ -363,7 +363,7 @@ html:not(.dark) .collection-config .el-textarea__inner:focus,
 html:not(.dark) .advanced-options .el-textarea__inner:focus,
 [data-theme="light"] .collection-config .el-textarea__inner:focus,
 [data-theme="light"] .advanced-options .el-textarea__inner:focus {
-  border-color: var(--form-input-border-focus, #409eff) !important;
+  border-color: var(--form-input-border-focus) !important;
   box-shadow: var(--form-input-focus-shadow, 0 0 0 2px rgba(64, 158, 255, 0.2)) !important;
 }
 
@@ -403,7 +403,7 @@ html:not(.dark) .advanced-options .el-button:not(:disabled):active,
 html:not(.dark) .collection-config .el-button--primary:not(:disabled):hover,
 [data-theme="light"] .collection-config .el-button--primary:not(:disabled):hover {
   box-shadow: 0 6px 16px rgba(64, 158, 255, 0.35) !important;
-  background: linear-gradient(135deg, #66b1ff 0%, #409eff 100%) !important;
+  background: linear-gradient(135deg, var(--color-primary-400, #8b9cf7) 0%, var(--color-primary-500, #667eea) 100%) !important;
 }
 
 /* 危险按钮悬停效果增强 */
@@ -411,7 +411,7 @@ html:not(.dark) .collection-config .el-button--primary:not(:disabled):hover,
 html:not(.dark) .collection-config .el-button--danger:not(:disabled):hover,
 [data-theme="light"] .collection-config .el-button--danger:not(:disabled):hover {
   box-shadow: 0 6px 16px rgba(245, 108, 108, 0.35) !important;
-  background: linear-gradient(135deg, #f78989 0%, #f56c6c 100%) !important;
+  background: linear-gradient(135deg, var(--color-danger-400, #f87171) 0%, var(--color-danger-500, #ef4444) 100%) !important;
 }
 
 /* 成功按钮悬停效果增强 */
@@ -419,14 +419,14 @@ html:not(.dark) .collection-config .el-button--danger:not(:disabled):hover,
 html:not(.dark) .collection-config .el-button--success:not(:disabled):hover,
 [data-theme="light"] .collection-config .el-button--success:not(:disabled):hover {
   box-shadow: 0 6px 16px rgba(103, 194, 58, 0.35) !important;
-  background: linear-gradient(135deg, #85ce61 0%, #67c23a 100%) !important;
+  background: linear-gradient(135deg, var(--color-success-400, #4ade80) 0%, var(--color-success-500, #22c55e) 100%) !important;
 }
 
 /* 开关组件样式优化 */
 :not(.dark) .advanced-options .el-switch,
 html:not(.dark) .advanced-options .el-switch,
 [data-theme="light"] .advanced-options .el-switch {
-  --el-switch-on-color: #409eff;
+  --el-switch-on-color: var(--el-color-primary);
   --el-switch-off-color: #dcdfe6;
 }
 
@@ -440,21 +440,21 @@ html:not(.dark) .advanced-options .el-switch:hover .el-switch__core,
 :not(.dark) .advanced-options .el-radio:hover .el-radio__inner,
 html:not(.dark) .advanced-options .el-radio:hover .el-radio__inner,
 [data-theme="light"] .advanced-options .el-radio:hover .el-radio__inner {
-  border-color: #409eff !important;
+  border-color: var(--action-primary) !important;
 }
 
 /* 复选框悬停效果 */
 :not(.dark) .advanced-options .el-checkbox:hover .el-checkbox__inner,
 html:not(.dark) .advanced-options .el-checkbox:hover .el-checkbox__inner,
 [data-theme="light"] .advanced-options .el-checkbox:hover .el-checkbox__inner {
-  border-color: #409eff !important;
+  border-color: var(--action-primary) !important;
 }
 
 /* 标签输入组件焦点状态 */
 :not(.dark) .collection-config .keyword-input:focus-within,
 html:not(.dark) .collection-config .keyword-input:focus-within,
 [data-theme="light"] .collection-config .keyword-input:focus-within {
-  border-color: var(--form-input-border-focus, #409eff) !important;
+  border-color: var(--form-input-border-focus) !important;
   box-shadow: var(--form-input-focus-shadow, 0 0 0 2px rgba(64, 158, 255, 0.2)) !important;
 }
 
@@ -462,7 +462,7 @@ html:not(.dark) .collection-config .keyword-input:focus-within,
 :not(.dark) .collection-config .url-collector .el-input__wrapper:focus-within,
 html:not(.dark) .collection-config .url-collector .el-input__wrapper:focus-within,
 [data-theme="light"] .collection-config .url-collector .el-input__wrapper:focus-within {
-  border-color: var(--form-input-border-focus, #409eff) !important;
+  border-color: var(--form-input-border-focus) !important;
   box-shadow: var(--form-input-focus-shadow, 0 0 0 2px rgba(64, 158, 255, 0.2)) !important;
 }
 

@@ -20,7 +20,7 @@ for _p in [_project_root, _backend_dir]:
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from backend.core.organization_deps import get_current_organization, Organization
+from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter(prefix="/api/v1/realtime", tags=["实时数据"])
 
@@ -33,7 +33,7 @@ class SEUpdateResponse(BaseModel):
 
 @router.get("/keywords")
 async def get_keyword_updates(
-    org: Organization = Depends(get_current_organization)
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取关键词最新更新"""
     return {
@@ -49,7 +49,7 @@ async def get_keyword_updates(
 
 @router.get("/geo-score")
 async def get_geo_score_updates(
-    org: Organization = Depends(get_current_organization)
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取 GEO 分数最新更新"""
     return {
@@ -70,7 +70,7 @@ async def get_geo_score_updates(
 
 @router.get("/traffic")
 async def get_traffic_updates(
-    org: Organization = Depends(get_current_organization)
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """获取流量最新更新"""
     return {
@@ -88,7 +88,7 @@ async def get_traffic_updates(
 
 @router.get("/alerts")
 async def get_realtime_alerts(
-    org: Organization = Depends(get_current_organization),
+    current_user: dict = Depends(get_current_user),
     limit: int = Query(10, ge=1, le=50)
 ) -> Dict[str, Any]:
     """获取实时告警"""

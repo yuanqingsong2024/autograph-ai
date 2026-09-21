@@ -131,6 +131,14 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -141,12 +149,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ github.run_number }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
+            frontend/trace.zip
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 14
 
   postgres-migrations:
     name: PostgreSQL · Alembic migrations

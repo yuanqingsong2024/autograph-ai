@@ -470,7 +470,7 @@ onMounted(() => {
 
 .stat-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 20px;
   display: flex;
   align-items: center;
@@ -481,7 +481,7 @@ onMounted(() => {
 .stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -522,7 +522,7 @@ onMounted(() => {
 
 .config-card {
   background: #fff;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 20px;
   cursor: pointer;
   transition: all 0.3s;
@@ -544,7 +544,7 @@ onMounted(() => {
 .config-status {
   font-size: 12px;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   background: #f5f5f5;
   color: #909399;
   

@@ -308,7 +308,7 @@ watch(
 
 .section-label .el-icon {
   font-size: 14px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 /* 选择器样式 */
@@ -328,7 +328,7 @@ watch(
 }
 
 .settings-select :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
 }
 
 /* 平台选项 */
@@ -393,7 +393,7 @@ watch(
   background: rgba(64, 158, 255, 0.08);
   border: 1px solid rgba(64, 158, 255, 0.2);
   border-radius: 8px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -438,7 +438,7 @@ watch(
 }
 
 :global(.dark) .section-label .el-icon {
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 :global(.dark) .settings-select :deep(.el-input__wrapper) {

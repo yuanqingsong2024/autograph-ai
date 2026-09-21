@@ -471,7 +471,7 @@ defineExpose({
   margin-bottom: 20px;
   padding: 16px 20px;
   background: linear-gradient(135deg, #fff5f5 0%, #fff0f0 100%);
-  border: 2px solid #f56c6c;
+  border: 2px solid #ef4444;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(245, 108, 108, 0.15);
 }
@@ -485,7 +485,7 @@ defineExpose({
 
 .fallback-warning-header .warning-icon {
   font-size: 24px;
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 .fallback-warning-header .warning-title {
@@ -542,13 +542,13 @@ defineExpose({
   background: rgba(64, 158, 255, 0.08);
   border-radius: 6px;
   font-size: 13px;
-  color: #409eff;
+  color: #667eea;
 }
 
 .warning-suggestion .el-icon {
   margin-top: 2px;
   flex-shrink: 0;
-  color: #409eff;
+  color: #667eea;
 }
 
 .warning-suggestion strong {

@@ -229,57 +229,41 @@
             <el-icon><User /></el-icon>
           </el-avatar>
           <span class="username">{{
-            userStore.userInfo.username || "User"
+            userStore.userInfo.username || "未登录用户"
           }}</span>
           <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
-          <el-dropdown-menu>
+          <el-dropdown-menu class="user-dropdown-menu">
+            <!-- 用户身份区：紧凑展示头像与用户名，仅使用已有数据 -->
+            <li class="user-menu-header">
+              <el-avatar :src="userStore.userInfo.avatar" :size="36">
+                <el-icon><User /></el-icon>
+              </el-avatar>
+              <div class="user-menu-meta">
+                <span class="user-menu-name">{{
+                  userStore.userInfo.username || "未登录用户"
+                }}</span>
+                <span v-if="userStore.userInfo.email" class="user-menu-email">{{
+                  userStore.userInfo.email
+                }}</span>
+              </div>
+            </li>
             <el-dropdown-item @click="goToProfile">
               <el-icon><User /></el-icon>
-              Profile
+              个人资料
             </el-dropdown-item>
             <el-dropdown-item @click="goToSettings">
               <el-icon><Setting /></el-icon>
-              Settings
+              系统设置
             </el-dropdown-item>
             <el-dropdown-item divided @click="handleLogout">
               <el-icon><SwitchButton /></el-icon>
-              Logout
+              退出登录
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-
-      <!-- Window Controls -->
-      <div class="window-controls">
-        <div
-          class="window-control-btn"
-          :title="tooltipConfig.window.minimize"
-          @click.stop="minimizeWindow"
-        >
-          <el-icon><Minus /></el-icon>
-        </div>
-        <div
-          class="window-control-btn"
-          :title="
-            isMaximized
-              ? tooltipConfig.window.restore
-              : tooltipConfig.window.maximize
-          "
-          @click.stop="toggleMaximize"
-        >
-          <el-icon v-if="!isMaximized"><FullScreen /></el-icon>
-          <el-icon v-else><Aim /></el-icon>
-        </div>
-        <div
-          class="window-control-btn close-btn"
-          :title="tooltipConfig.window.close"
-          @click.stop="closeWindow"
-        >
-          <el-icon><Close /></el-icon>
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -304,7 +288,6 @@ import {
   Sunny,
   Moon,
   FullScreen,
-  Aim,
   User,
   ArrowDown,
   Setting,
@@ -313,7 +296,6 @@ import {
   Lightning,
   Upload,
   EditPen,
-  Minus,
 } from "@element-plus/icons-vue";
 import { tooltipConfig } from "@/config/tooltips";
 
@@ -324,9 +306,6 @@ const userStore = useUserStore();
 
 // 全屏状态
 const isFullscreen = ref(false);
-
-// 窗口最大化状态
-const isMaximized = ref(false);
 
 // 用户统计数据
 const userStats = ref({
@@ -544,46 +523,6 @@ const handleFullscreenChange = () => {
   isFullscreen.value = !!document.fullscreenElement;
 };
 
-// 窗口控制方法
-const minimizeWindow = () => {
-  log.info("【操作】点击了最小化按钮", {
-    hasElectronAPI: !!window.electronAPI,
-  });
-  console.log("Minimize clicked, electronAPI:", !!window.electronAPI);
-  if (window.electronAPI) {
-    window.electronAPI.minimizeWindow();
-  } else {
-    ElMessage.error("未找到 electronAPI，可能是环境未正确加载");
-  }
-};
-
-const toggleMaximize = async () => {
-  log.info("【操作】点击了最大化/还原按钮", {
-    hasElectronAPI: !!window.electronAPI,
-  });
-  console.log("Maximize clicked, electronAPI:", !!window.electronAPI);
-  if (window.electronAPI) {
-    try {
-      const newMaximizedState = await window.electronAPI.toggleMaximize();
-      isMaximized.value = newMaximizedState;
-    } catch (error) {
-      log.error("窗口最大化切换失败:", error);
-    }
-  } else {
-    ElMessage.error("未找到 electronAPI，可能是环境未正确加载");
-  }
-};
-
-const closeWindow = () => {
-  log.info("【操作】点击了关闭按钮", { hasElectronAPI: !!window.electronAPI });
-  console.log("Close clicked, electronAPI:", !!window.electronAPI);
-  if (window.electronAPI) {
-    window.electronAPI.closeWindow();
-  } else {
-    ElMessage.error("未找到 electronAPI，可能是环境未正确加载");
-  }
-};
-
 // 查看全部通知
 const viewAllNotifications = () => {
   router.push("/messages");
@@ -712,15 +651,11 @@ const goToSettings = () => {
 // 退出登录
 const handleLogout = async () => {
   try {
-    await ElMessageBox.confirm(
-      "Are you sure you want to logout?",
-      "Confirm Logout",
-      {
-        confirmButtonText: "Confirm",
-        cancelButtonText: "Cancel",
+    await ElMessageBox.confirm("确定要退出登录吗？", "退出登录确认", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
         type: "warning",
-      },
-    );
+      });
 
     // 先执行登出操作
     await userStore.logout();
@@ -1206,6 +1141,11 @@ onUnmounted(() => {
   transition: all 0.3s ease;
   flex-shrink: 0; /* 防止被压缩 */
 
+  &:focus-visible {
+    outline: 2px solid var(--action-accent);
+    outline-offset: 2px;
+  }
+
   &:hover {
     background: var(--color-overlay-light);
     border-color: var(--color-primary-300);
@@ -1253,6 +1193,18 @@ onUnmounted(() => {
 
   .dark & {
     color: var(--color-text-placeholder);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-container,
+  .stat-item.modern-stat,
+  .notification-dropdown,
+  .theme-switch,
+  .fullscreen-toggle,
+  .hamburger-container {
+    transition: none;
+    transform: none;
   }
 }
 

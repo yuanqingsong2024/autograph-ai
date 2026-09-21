@@ -838,13 +838,13 @@ defineExpose({
 
 .field-label .label-icon {
   font-size: 14px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 /* 必填标记 */
 .required-mark::after {
   content: "*";
-  color: var(--el-color-danger, #f56c6c);
+  color: var(--el-color-danger);
   margin-left: 2px;
 }
 
@@ -932,7 +932,7 @@ defineExpose({
 }
 
 .keyword-input-enhanced :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
   box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.15);
 }
 
@@ -966,7 +966,7 @@ defineExpose({
   text-align: center;
   font-weight: 600;
   font-size: 15px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 /* 响应式布局 */
@@ -1043,7 +1043,7 @@ defineExpose({
 }
 
 .dark .keyword-input-enhanced :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
   background: rgba(255, 255, 255, 0.1);
   box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
 }
@@ -1287,15 +1287,15 @@ defineExpose({
 }
 
 .platform-button:hover:not(.platform-button--disabled) {
-  border-color: var(--el-color-primary, #409eff);
-  color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
   background: var(--el-color-primary-light-9, #ecf5ff);
 }
 
 .platform-button--selected {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
   background: var(--el-color-primary-light-9, #ecf5ff);
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
   font-weight: 500;
 }
 
@@ -1327,7 +1327,7 @@ defineExpose({
 }
 
 .help-icon:hover {
-  color: #409eff;
+  color: #667eea;
   transform: scale(1.1);
 }
 
@@ -1465,7 +1465,7 @@ defineExpose({
 }
 
 .collection-start-button.is-collecting {
-  background: linear-gradient(90deg, #409eff 0%, #67c23a 100%);
+  background: linear-gradient(90deg, #667eea 0%, #10b981 100%);
   border-color: transparent;
   animation: collecting-pulse 1.5s ease-in-out infinite;
 }
@@ -1484,7 +1484,7 @@ defineExpose({
   font-size: 12px;
   font-weight: 600;
   color: #ffffff;
-  background: linear-gradient(135deg, #67c23a 0%, #409eff 100%);
+  background: linear-gradient(135deg, #10b981 0%, #667eea 100%);
   border-radius: 12px;
   animation: progress-glow 1.5s ease-in-out infinite;
 }
@@ -1515,15 +1515,15 @@ defineExpose({
 
 /* 需求 3.4: 采集成功状态样式 */
 .collection-start-button.is-success {
-  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%) !important;
-  border-color: #67c23a !important;
+  background: linear-gradient(135deg, #10b981 0%, #85ce61 100%) !important;
+  border-color: #10b981 !important;
   animation: success-pulse 0.5s ease-out;
 }
 
 /* 需求 3.5: 采集错误状态样式 */
 .collection-start-button.is-error {
-  background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%) !important;
-  border-color: #f56c6c !important;
+  background: linear-gradient(135deg, #ef4444 0%, #f78989 100%) !important;
+  border-color: #ef4444 !important;
   animation: error-shake 0.5s ease-out;
 }
 
@@ -1581,7 +1581,7 @@ defineExpose({
 
 /* 深色主题错误状态 */
 .dark .collection-start-button.is-error {
-  background: linear-gradient(135deg, #e65c5c 0%, #f56c6c 100%) !important;
+  background: linear-gradient(135deg, #e65c5c 0%, #ef4444 100%) !important;
   border-color: #e65c5c !important;
 }
 
@@ -1748,15 +1748,15 @@ defineExpose({
 }
 
 .dark .platform-button:hover:not(.platform-button--disabled) {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
   background: rgba(64, 158, 255, 0.15);
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .dark .platform-button--selected {
-  border-color: var(--el-color-primary, #409eff);
+  border-color: var(--el-color-primary);
   background: rgba(64, 158, 255, 0.2);
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .dark .platform-button--selected:hover {

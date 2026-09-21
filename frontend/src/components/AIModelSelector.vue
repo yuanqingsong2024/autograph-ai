@@ -288,7 +288,7 @@ export default {
 
 .model-cost {
   font-size: 12px;
-  color: #67c23a;
+  color: #10b981;
   font-weight: 500;
 }
 

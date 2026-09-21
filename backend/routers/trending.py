@@ -8,16 +8,15 @@
 - Reddit RSS: 社区讨论
 - 微博热搜: 微博热点
 - 知乎热榜: 知乎热门
-
-无需 Browserless/RSSHub
 """
 import logging
 from datetime import datetime
 from typing import Optional, List
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 try:
+    from backend.middleware.auth_middleware import get_current_user
     from backend.services.collectors.unified_trending_adapter import (
         get_unified_adapter,
         init_unified_adapter,
@@ -29,6 +28,7 @@ try:
         HotTopicAnalysisResponse,
     )
 except ImportError:
+    from middleware.auth_middleware import get_current_user
     from services.collectors.unified_trending_adapter import (
         get_unified_adapter,
         init_unified_adapter,
@@ -68,6 +68,7 @@ class TrendingTopicsData(BaseModel):
     total: int
     last_updated: str
     sources: List[str]
+    source: Optional[str] = None
 
 
 class TrendingTopicsResponse(BaseModel):
@@ -180,6 +181,7 @@ async def get_trending_topics(
                 total=len(topic_responses),
                 last_updated=datetime.now().isoformat(),
                 sources=sources,
+                source=source or "mixed",
             ),
         )
 
@@ -265,7 +267,11 @@ async def health_check():
 
 
 @router.post("/analyze", response_model=dict)
-async def analyze_topics(request: HotTopicAnalysisRequest):
+async def analyze_topics(
+    request: HotTopicAnalysisRequest,
+    service: "HotTopicAnalysisService" = Depends(get_hot_topic_analysis_service),
+    current_user: dict = Depends(get_current_user),
+):
     """
     AI 分析热门话题
 
@@ -275,7 +281,6 @@ async def analyze_topics(request: HotTopicAnalysisRequest):
         分析结果
     """
     try:
-        service = get_hot_topic_analysis_service()
         topics = [
             {"title": t.title, "url": t.url, "platform": t.platform}
             for t in request.topics
@@ -284,6 +289,40 @@ async def analyze_topics(request: HotTopicAnalysisRequest):
         return {"status": "success", "data": result}
     except Exception as e:
         logger.error(f"话题分析失败: {e}")
+        return {"status": "error", "message": str(e)}
+
+
+@router.post("/refresh")
+async def refresh_trending_topics(
+    platform: Optional[str] = Query(None, description="指定平台刷新，为空则全部"),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """
+    手动刷新热门话题
+
+    立即从所有数据源获取最新热门话题并返回（同步刷新）
+    """
+    try:
+        adapter = get_unified_adapter()
+        if platform == "weibo":
+            data = await adapter.get_all_trending([DataSource.WEIBO], limit=limit)
+            topics = data.get("weibo", [])
+        elif platform == "google_trends":
+            data = await adapter.get_all_trending([DataSource.GOOGLE_TRENDS], limit=limit)
+            topics = data.get("google_trends", [])
+        elif platform == "reddit":
+            data = await adapter.get_all_trending([DataSource.REDDIT], limit=limit)
+            topics = data.get("reddit", [])
+        else:
+            topics = await adapter.get_mixed_trending(limit=limit)
+
+        return {
+            "status": "success",
+            "message": f"刷新完成，获取 {len(topics)} 个话题",
+            "data": {"count": len(topics), "platform": platform or "mixed"},
+        }
+    except Exception as e:
+        logger.error(f"刷新热门话题失败: {e}")
         return {"status": "error", "message": str(e)}
 
 

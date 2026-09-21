@@ -12,7 +12,6 @@ class CollectorCostTracker:
         "jina": 0,
         "dify": 0,
         "crawler": 0,
-        "rsshub": 0,
     }
 
     def __init__(self) -> None:

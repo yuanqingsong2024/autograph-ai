@@ -62,23 +62,23 @@
 
 /* 边框颜色 - 语义色 */
 .border-primary {
-  border-color: #409eff !important;
+  border-color: var(--action-primary) !important;
 }
 
 .border-success {
-  border-color: #67c23a !important;
+  border-color: var(--el-color-success) !important;
 }
 
 .border-warning {
-  border-color: #e6a23c !important;
+  border-color: var(--el-color-warning) !important;
 }
 
 .border-danger {
-  border-color: #f56c6c !important;
+  border-color: var(--el-color-danger) !important;
 }
 
 .border-error {
-  border-color: #f56c6c !important;
+  border-color: var(--el-color-danger) !important;
 }
 
 .border-info {
@@ -241,38 +241,38 @@
 }
 
 .outline {
-  outline: 2px solid #409eff !important;
+  outline: 2px solid var(--action-primary) !important;
   outline-offset: 2px !important;
 }
 
 .outline-primary {
-  outline: 2px solid #409eff !important;
+  outline: 2px solid var(--action-primary) !important;
   outline-offset: 2px !important;
 }
 
 .outline-success {
-  outline: 2px solid #67c23a !important;
+  outline: 2px solid var(--el-color-success) !important;
   outline-offset: 2px !important;
 }
 
 .outline-warning {
-  outline: 2px solid #e6a23c !important;
+  outline: 2px solid var(--el-color-warning) !important;
   outline-offset: 2px !important;
 }
 
 .outline-danger {
-  outline: 2px solid #f56c6c !important;
+  outline: 2px solid var(--el-color-danger) !important;
   outline-offset: 2px !important;
 }
 
 /* 焦点可见性 */
 .focus-visible {
-  outline: 2px solid #409eff !important;
+  outline: 2px solid var(--action-primary) !important;
   outline-offset: 2px !important;
 }
 
 :focus-visible {
-  outline: 2px solid #409eff;
+  outline: 2px solid var(--action-primary);
   outline-offset: 2px;
 }
 

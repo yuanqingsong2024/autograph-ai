@@ -113,6 +113,14 @@ async def generate_content(
                 detail="暂无可用的AI模型，请先在设置中配置AI模型API密钥"
             )
 
+        # 注入品牌上下文（用户存在 active 品牌档案时优先引用，无档案则为空串）
+        brand_context = ""
+        try:
+            from backend.services import brand_profile_service
+            brand_context = brand_profile_service.get_active_context(current_user["id"])
+        except Exception as ctx_err:  # noqa: BLE001 — 品牌上下文注入失败不应阻断生成
+            logger.warning(f"获取品牌上下文失败: {ctx_err}")
+
         try:
             result = await generator.generate(
                 content_type=content_type,
@@ -121,6 +129,7 @@ async def generate_content(
                 title=title,
                 additional_requirements=additional_requirements,
                 source_content=source_content,
+                brand_context=brand_context,
                 model=model_name,
                 max_tokens=max_tokens,
                 temperature=temperature,

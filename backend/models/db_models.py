@@ -757,6 +757,58 @@ class TrafficAlert(Base):
 
 
 # =============================================================================
+# 品牌档案模型（营销内容上下文，供所有 AI 生成/优化功能自动注入）
+# =============================================================================
+
+class BrandProfile(Base):
+    """品牌档案主表（每用户一个或多个档案，含当前版本指针语义）"""
+    __tablename__ = 'brand_profiles'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    organization_id = Column(Integer, nullable=True)
+    name = Column(String(255), nullable=False, default='')
+    status = Column(String(20), nullable=False, default='active')  # active/archived
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    versions = relationship(
+        "BrandProfileVersion",
+        back_populates="profile",
+        cascade="all, delete-orphan",
+        order_by="desc(BrandProfileVersion.version_no)",
+    )
+    user = relationship("User")
+
+
+class BrandProfileVersion(Base):
+    """品牌档案内容版本（version_no 递增 + change_note 变更日志）"""
+    __tablename__ = 'brand_profile_versions'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    profile_id = Column(Integer, ForeignKey('brand_profiles.id'), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    change_note = Column(Text, nullable=False, default='')
+    one_liner = Column(Text, nullable=False, default='')
+    what_it_does = Column(Text, nullable=False, default='')
+    category = Column(Text, nullable=False, default='')
+    business_model = Column(Text, nullable=False, default='')
+    target_audience = Column(Text, nullable=False, default='')
+    personas = Column(Text, nullable=False, default='[]')
+    pain_points = Column(Text, nullable=False, default='[]')
+    competitors = Column(Text, nullable=False, default='[]')
+    differentiators = Column(Text, nullable=False, default='[]')
+    objections = Column(Text, nullable=False, default='[]')
+    customer_language = Column(Text, nullable=False, default='[]')
+    brand_voice = Column(Text, nullable=False, default='{}')
+    proof_points = Column(Text, nullable=False, default='[]')
+    goals = Column(Text, nullable=False, default='{}')
+    created_at = Column(DateTime, default=func.now())
+
+    profile = relationship("BrandProfile", back_populates="versions")
+
+
+# =============================================================================
 # 导出
 # =============================================================================
 
@@ -795,4 +847,56 @@ __all__ = [
     "GSCSnapshot",
     "GSCKeywordSnapshot",
     "TrafficAlert",
+    "BrandProfile",
+    "BrandProfileVersion",
+    "ReportShareLink",
+    "ScheduledAudit",
+    "ScheduledAuditRun",
 ]
+
+
+class ReportShareLink(Base):
+    """SEO 审计报告分享链接"""
+    __tablename__ = 'report_share_links'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    report_id = Column(Integer, ForeignKey('website_audit_reports.id'), nullable=True)
+    share_token = Column(String(64), unique=True, nullable=False, index=True)
+    title = Column(String(255), nullable=True)
+    description = Column(Text, nullable=True)
+    password = Column(String(255), nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    allow_download = Column(String(5), default='true')
+    view_count = Column(Integer, default=0)
+    is_active = Column(String(5), default='true')
+    created_at = Column(DateTime, default=func.now())
+
+
+class ScheduledAudit(Base):
+    """定时网站审计任务"""
+    __tablename__ = 'scheduled_audits'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    name = Column(String(200), nullable=False)
+    url = Column(String(500), nullable=False)
+    domain = Column(String(200), nullable=True)
+    max_pages = Column(Integer, default=50)
+    schedule_type = Column(String(20), nullable=False)
+    schedule_cron = Column(String(100), nullable=True)
+    next_run_at = Column(DateTime, nullable=True)
+    last_run_at = Column(DateTime, nullable=True)
+    run_count = Column(Integer, default=0)
+    is_active = Column(String(5), default='true')
+    created_at = Column(DateTime, default=func.now())
+
+
+class ScheduledAuditRun(Base):
+    """定时审计执行记录"""
+    __tablename__ = 'scheduled_audit_runs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    task_id = Column(Integer, ForeignKey('scheduled_audits.id'), nullable=False)
+    status = Column(String(20), default='running')
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)

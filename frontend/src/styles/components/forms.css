@@ -30,7 +30,7 @@
   /* Input Styles */
   --input-border-radius: 10px;
   --input-border-color: #dcdfe6;
-  --input-focus-color: #409eff;
+  --input-focus-color: var(--action-primary);
   --input-focus-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
   
   /* Form Sections */
@@ -69,7 +69,7 @@
 .form-item.is-required .form-label::before,
 .compact-form .el-form-item.is-required .el-form-item__label::before {
   content: '*';
-  color: #f56c6c;
+  color: var(--el-color-danger);
   margin-right: 4px;
 }
 
@@ -177,7 +177,7 @@
 
 .compact-form .el-input-number__decrease:hover,
 .compact-form .el-input-number__increase:hover {
-  background: #409eff;
+  background: var(--action-primary);
   color: white;
 }
 
@@ -197,8 +197,8 @@
 
 .compact-form .el-checkbox__input.is-checked .el-checkbox__inner,
 .compact-form .el-radio__input.is-checked .el-radio__inner {
-  background-color: #409eff;
-  border-color: #409eff;
+  background-color: var(--action-primary);
+  border-color: var(--action-primary);
 }
 
 /* ==================== Form Sections ==================== */
@@ -228,7 +228,7 @@
 
 .form-section-title .el-icon {
   font-size: 16px;
-  color: #409eff;
+  color: var(--action-primary);
 }
 
 /* ==================== Form Grid Layout ==================== */
@@ -251,17 +251,17 @@
   font-size: 12px;
   line-height: 1.5;
   padding-top: 4px;
-  color: #f56c6c;
+  color: var(--el-color-danger);
 }
 
 .compact-form .el-form-item.is-error .el-input__inner,
 .compact-form .el-form-item.is-error .el-textarea__inner {
-  border-color: #f56c6c;
+  border-color: var(--el-color-danger);
 }
 
 .compact-form .el-form-item.is-success .el-input__inner,
 .compact-form .el-form-item.is-success .el-textarea__inner {
-  border-color: #67c23a;
+  border-color: var(--el-color-success);
 }
 
 /* ==================== Form Tips ==================== */
@@ -282,15 +282,15 @@
 }
 
 .form-tip.tip-info {
-  color: #409eff;
+  color: var(--action-primary);
 }
 
 .form-tip.tip-warning {
-  color: #e6a23c;
+  color: var(--el-color-warning);
 }
 
 .form-tip.tip-success {
-  color: #67c23a;
+  color: var(--el-color-success);
 }
 
 /* ==================== Form Actions ==================== */

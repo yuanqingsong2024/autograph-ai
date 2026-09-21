@@ -360,13 +360,13 @@ const handleActionClick = (action) => {
 
 .tab-icon {
   font-size: 16px;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 .tab-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary);
 }
 
 /* 操作列表 */

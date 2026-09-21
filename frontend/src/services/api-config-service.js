@@ -29,7 +29,7 @@ const APIConfigService = {
    */
   async loadConfigs() {
     try {
-      const response = await service.get("/api/api-config");
+      const response = await service.get("/api-config");
       return response?.data || [];
     } catch (error) {
       log.error("加载API配置失败:", error);
@@ -50,7 +50,7 @@ const APIConfigService = {
    */
   async getServiceConfig(serviceId) {
     try {
-      const response = await service.get(`/api/api-config/${serviceId}`);
+      const response = await service.get(`/api-config/${serviceId}`);
       return response?.data || {};
     } catch (error) {
       log.error(`获取${serviceId}配置失败:`, error);
@@ -79,7 +79,7 @@ const APIConfigService = {
    */
   async saveConfig(params) {
     try {
-      const response = await service.post("/api/api-config", params);
+      const response = await service.post("/api-config", params);
       return response;
     } catch (error) {
       log.error(`保存${params.service}配置失败:`, error);
@@ -103,7 +103,7 @@ const APIConfigService = {
    */
   async testConnection(serviceId) {
     try {
-      const response = await service.post(`/api/api-config/test/${serviceId}`);
+      const response = await service.post(`/api-config/test/${serviceId}`);
       return response?.data || {};
     } catch (error) {
       log.error(`测试${serviceId}连接失败:`, error);
@@ -124,7 +124,7 @@ const APIConfigService = {
    */
   async deleteConfig(serviceId) {
     try {
-      const response = await service.delete(`/api/api-config/${serviceId}`);
+      const response = await service.delete(`/api-config/${serviceId}`);
       return response;
     } catch (error) {
       log.error(`删除${serviceId}配置失败:`, error);
@@ -149,7 +149,7 @@ const APIConfigService = {
   async validateConfig(serviceId, config) {
     try {
       const response = await service.post(
-        `/api/api-config/validate/${serviceId}`,
+        `/api-config/validate/${serviceId}`,
         config,
       );
       return response?.data || {};
@@ -174,7 +174,7 @@ const APIConfigService = {
   async getConfigHistory(serviceId, params = {}) {
     try {
       const response = await service.get(
-        `/api/api-config/${serviceId}/history`,
+        `/api-config/${serviceId}/history`,
         { params },
       );
       return response?.data || [];
@@ -199,7 +199,7 @@ const APIConfigService = {
   async restoreConfig(serviceId, version) {
     try {
       const response = await service.post(
-        `/api/api-config/${serviceId}/restore`,
+        `/api-config/${serviceId}/restore`,
         { version },
       );
       return response;
@@ -222,7 +222,7 @@ const APIConfigService = {
    */
   async getUsageStats(serviceId) {
     try {
-      const response = await service.get(`/api/api-config/${serviceId}/stats`);
+      const response = await service.get(`/api-config/${serviceId}/stats`);
       return response?.data || {};
     } catch (error) {
       log.error(`获取${serviceId}使用统计失败:`, error);
@@ -242,7 +242,7 @@ const APIConfigService = {
    */
   async testAllConfigs() {
     try {
-      const response = await service.post("/api/api-config/test-all");
+      const response = await service.post("/api-config/test-all");
       return response?.data || {};
     } catch (error) {
       log.error("批量测试配置失败:", error);

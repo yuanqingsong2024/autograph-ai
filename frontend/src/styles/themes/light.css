@@ -137,8 +137,8 @@
   --theme-stat-card-header-bg: rgba(255, 255, 255, 0.95);
   --theme-stat-card-header-border: rgba(102, 126, 234, 0.2);
   --theme-stat-card-header-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  --theme-stat-card-header-value: #667eea;
-  --theme-stat-card-header-label: #8b92c4;
+  --theme-stat-card-header-value: var(--action-primary);
+  --theme-stat-card-header-label: var(--text-muted);
   
   /* ==================== 页面头部 ==================== */
   --theme-page-header-bg: var(--color-bg-base);           /* #ffffff */
@@ -158,8 +158,8 @@
   --header-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   
   /* ==================== 统计卡片文字颜色变量 (Requirements: 3.1, 3.2) ==================== */
-  --stat-value-color: #667eea;
-  --stat-label-color: #8b92c4;
+  --stat-value-color: var(--action-primary);
+  --stat-label-color: var(--text-muted);
   
   /* ==================== 阴影 (映射到 tokens/shadows.css) ==================== */
   --theme-shadow-sm: var(--shadow-sm);                    /* 0 2px 4px rgba(0, 0, 0, 0.08) */
@@ -225,8 +225,8 @@ body:not(.dark) {
   --header-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   
   /* 统计卡片文字颜色变量 */
-  --stat-value-color: #667eea;
-  --stat-label-color: #8b92c4;
+  --stat-value-color: var(--action-primary);
+  --stat-label-color: var(--text-muted);
 }
 
 :not(.dark) #app,
@@ -247,12 +247,16 @@ body:not(.dark) {
 }
 
 /* ==================== 文本颜色应用 ==================== */
-/* 主要文字内容 */
+/* 基座正文色：只作用于根容器与通用文字元素，不再对 span/div 做全局强制，
+ * 以免覆盖组件自身的强调/状态色（原选择器把任意 span/div 都涂成内容色）。 */
+:not(.dark) #app,
+:not(.dark) body {
+  color: var(--text-primary);
+}
+
 :not(.dark) p,
-:not(.dark) span:not(.page-header *):not(.stat-card *),
-:not(.dark) div:not(.page-header *):not(.stat-card *),
 :not(.dark) label {
-  color: var(--theme-text-content);
+  color: var(--text-primary);
 }
 
 /* 次要文字 */
@@ -260,7 +264,7 @@ body:not(.dark) {
 :not(.dark) .secondary-text,
 :not(.dark) .description,
 :not(.dark) .subtitle {
-  color: var(--theme-text-helper) !important;
+  color: var(--text-secondary) !important;
 }
 
 /* 标题文字 (非页面标题, 非统计卡片, 非卡片头部) */
@@ -590,13 +594,13 @@ html:not(.dark) .settings-page .page-header-compact .title-icon-compact,
 :not(.dark) .page-header .header-stats .stat-icon.primary,
 :not(.dark) .header-stats .stat-icon.primary {
   background: rgba(64, 158, 255, 0.1) !important;
-  color: #409eff !important;
+  color: var(--action-primary) !important;
 }
 
 :not(.dark) .page-header .header-stats .stat-icon.success,
 :not(.dark) .header-stats .stat-icon.success {
   background: rgba(103, 194, 58, 0.1) !important;
-  color: #67c23a !important;
+  color: var(--el-color-success) !important;
 }
 
 :not(.dark) .page-header .header-stats .stat-icon.info,
@@ -608,7 +612,7 @@ html:not(.dark) .settings-page .page-header-compact .title-icon-compact,
 :not(.dark) .page-header .header-stats .stat-icon.warning,
 :not(.dark) .header-stats .stat-icon.warning {
   background: rgba(230, 162, 60, 0.1) !important;
-  color: #e6a23c !important;
+  color: var(--el-color-warning) !important;
 }
 
 :not(.dark) .page-header .header-stats .stat-value,

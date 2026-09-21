@@ -378,8 +378,8 @@ const qualityOption = computed(() => {
             value: q.high_quality,
             itemStyle: {
               color: new graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: "#67C23A" },
-                { offset: 1, color: "#409eff" }, // 渐变绿到蓝
+                { offset: 0, color: '#10b981' },
+                { offset: 1, color: '#10b981' },
               ]),
               borderRadius: [4, 4, 0, 0],
             },
@@ -388,8 +388,8 @@ const qualityOption = computed(() => {
             value: q.medium_quality,
             itemStyle: {
               color: new graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: "#E6A23C" },
-                { offset: 1, color: "#f56c6c" },
+                { offset: 0, color: '#f59e0b' },
+                { offset: 1, color: '#f59e0b' },
               ]),
               borderRadius: [4, 4, 0, 0],
             },
@@ -397,7 +397,7 @@ const qualityOption = computed(() => {
           {
             value: q.low_quality,
             itemStyle: {
-              color: "#F56C6C",
+              color: '#ef4444',
               borderRadius: [4, 4, 0, 0],
             },
           },

@@ -349,10 +349,10 @@ export function useContentValidation() {
    */
   const getQualityRating = (score) => {
     if (score >= 90)
-      return { level: "excellent", text: "优秀", color: "#67c23a" };
-    if (score >= 70) return { level: "good", text: "良好", color: "#409eff" };
-    if (score >= 50) return { level: "fair", text: "一般", color: "#e6a23c" };
-    return { level: "poor", text: "较差", color: "#f56c6c" };
+      return { level: "excellent", text: "优秀", color: "var(--color-success)" };
+    if (score >= 70) return { level: "good", text: "良好", color: "var(--color-info)" };
+    if (score >= 50) return { level: "fair", text: "一般", color: "var(--color-warning)" };
+    return { level: "poor", text: "较差", color: "var(--color-danger)" };
   };
 
   return {

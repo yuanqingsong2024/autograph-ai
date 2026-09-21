@@ -548,7 +548,7 @@ defineExpose({
   .retry-hint {
     margin-top: 2px;
     font-size: 10px;
-    color: #409eff;
+    color: #667eea;
   }
 
   &.large {

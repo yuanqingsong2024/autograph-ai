@@ -73,7 +73,7 @@ const modes: AuditMode[] = [
     label: '严格模式',
     description: '适合官方账号、企业品牌、高风险行业',
     icon: Warning,
-    color: '#f56c6c',
+    color: '#ef4444',
     tags: ['AI痕迹', '敏感词', '品牌调性', '原创性']
   },
   {
@@ -81,7 +81,7 @@ const modes: AuditMode[] = [
     label: '标准模式',
     description: '适合常规运营、中等风险场景',
     icon: InfoFilled,
-    color: '#e6a23c',
+    color: '#f59e0b',
     tags: ['AI痕迹', '敏感词']
   },
   {
@@ -89,7 +89,7 @@ const modes: AuditMode[] = [
     label: '宽松模式',
     description: '适合个人账号、测试阶段',
     icon: CircleCheck,
-    color: '#67c23a',
+    color: '#10b981',
     tags: ['高风险敏感词']
   }
 ]

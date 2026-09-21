@@ -3,6 +3,7 @@
 """
 import asyncio
 from typing import List, Dict, Any, Optional
+from datetime import datetime
 
 try:
     from volcenginesdkarkruntime import AsyncArk
@@ -144,10 +145,58 @@ class DoubaoAdapter(AIModelAdapter):
         **kwargs
     ) -> Dict[str, Any]:
         """
-        暂不支持豆包直接API生图（未来可接入火山引擎视觉服务CV API等）。
-        火山暂无类似于 OpenAI 的统一 SDK 简单调用的 Image 生图模型，通常走 OpenAPI Request，此处暂抛出未实现异常，或根据将来接入文档补充。
+        生成图片（火山方舟视觉生成 API，走 AsyncArk SDK）
+
+        豆包生图通过 volcenginesdkarkruntime 的 AsyncArk images 接口。
+        需安装 volcengine-python-sdk + volcenginesdkarkruntime 并配置 ARK_API_KEY。
         """
-        raise NotImplementedError("豆包大模型暂时未提供统一生图 Endpoint API（需要走火山视觉 API）")
+        if not hasattr(self, "client") or self.client is None:
+            raise APIKeyError(
+                "豆包生图需要 AsyncArk 客户端（volcenginesdkarkruntime）与 ARK_API_KEY。"
+                "安装: pip install volcengine-python-sdk volcenginesdkarkruntime"
+            )
+
+        images_api = getattr(self.client, "images", None)
+        if images_api is None:
+            raise APIKeyError(
+                "当前 volcenginesdkarkruntime 版本不支持 images 接口，"
+                "请升级 SDK 或改用火山方舟视觉生成 OpenAPI 端点"
+            )
+
+        try:
+            response = await images_api.generate(
+                model=self.model,
+                prompt=prompt,
+                size=size,
+                n=n,
+                **kwargs
+            )
+
+            data = []
+            for item in response.data:
+                data.append({
+                    "url": getattr(item, "url", None),
+                    "b64_json": getattr(item, "b64_json", None),
+                    "revised_prompt": getattr(item, "revised_prompt", None),
+                })
+
+            return {
+                "data": data,
+                "model": self.model,
+                "provider": "doubao",
+                "timestamp": datetime.now().isoformat(),
+            }
+
+        except Exception as e:
+            error_msg = str(e).lower()
+            if "api_key" in error_msg or "unauthorized" in error_msg or "authentication" in error_msg:
+                raise APIKeyError(f"API密钥无效: {str(e)}")
+            elif "quota" in error_msg or "balance" in error_msg:
+                raise QuotaExceededError(f"配额超限/余额不足: {str(e)}")
+            elif "rate limit" in error_msg or "too many requests" in error_msg:
+                raise RateLimitError(f"请求频率限制: {str(e)}")
+            else:
+                raise APIKeyError(f"豆包生图 API 调用失败: {str(e)}")
 
     def get_model_info(self) -> Dict[str, Any]:
         """

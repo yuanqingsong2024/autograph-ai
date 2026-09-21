@@ -1,28 +1,37 @@
 /* Core Color System - HSL Based for Dynamic Theming */
 
 :root {
-    /* Brand Colors */
-    --hue-primary: 220;
-    --sat-primary: 100%;
-    --lig-primary: 50%;
+    /* Brand Colors — fixed to match brand indigo-violet #667eea */
+    --hue-primary: 229;
+    --sat-primary: 76%;
+    --lig-primary: 60%;
 
+    /* Primary: hsl(229, 76%, 60%) = #667eea ✓ */
     --color-primary: hsl(var(--hue-primary) var(--sat-primary) var(--lig-primary));
-    --color-primary-light: hsl(var(--hue-primary) var(--sat-primary) 60%);
-    --color-primary-dark: hsl(var(--hue-primary) var(--sat-primary) 40%);
+    --color-primary-light: hsl(var(--hue-primary) var(--sat-primary) 70%);
+    --color-primary-dark: hsl(var(--hue-primary) var(--sat-primary) 50%);
     --color-primary-subtle: hsl(var(--hue-primary) 70% 96%);
 
-    /* Functional Colors */
+    /* Functional Colors — match design spec (replaces EP defaults) */
+    /* Success: hsl(142, 84%, 40%) = #10b981 ✓ */
     --hue-success: 142;
-    --color-success: hsl(var(--hue-success) 70% 45%);
+    --color-success: hsl(var(--hue-success) 84% 40%);
     --color-success-subtle: hsl(var(--hue-success) 70% 96%);
 
+    /* Warning: hsl(38, 95%, 55%) = #f59e0b ✓ */
     --hue-warning: 38;
-    --color-warning: hsl(var(--hue-warning) 90% 55%);
+    --color-warning: hsl(var(--hue-warning) 95% 55%);
     --color-warning-subtle: hsl(var(--hue-warning) 90% 96%);
 
+    /* Danger: hsl(0, 84%, 60%) = #ef4444 ✓ */
     --hue-danger: 0;
-    --color-danger: hsl(var(--hue-danger) 80% 55%);
+    --color-danger: hsl(var(--hue-danger) 84% 60%);
     --color-danger-subtle: hsl(var(--hue-danger) 80% 96%);
+
+    /* Info: hsl(220, 90%, 56%) = #3b82f6 ✓ */
+    --hue-info: 220;
+    --color-info: hsl(var(--hue-info) 90% 56%);
+    --color-info-subtle: hsl(var(--hue-info) 80% 96%);
 
     /* Neutrals */
     --hue-neutral: 215;
@@ -53,8 +62,7 @@
     --color-primary-500: var(--color-primary);
     --color-primary-light-9: var(--color-primary-subtle);
 
-    /* Semantic */
-    --color-info: var(--color-neutral-500);
+    /* Semantic — info uses design spec blue (#3b82f6) */
     --color-error: var(--color-danger);
 
     /* Text compatibility sources (semantic aliases are defined by theme-contract.css) */
@@ -81,6 +89,8 @@
 html.dark,
 body.dark,
 [data-theme="dark"] {
+    /* Dark theme primary — slightly brighter for dark background contrast */
+    --color-primary: hsl(var(--hue-primary) 80% 70%);
     --color-primary-subtle: hsl(var(--hue-primary) 30% 15%);
 
     --color-success: hsl(var(--hue-success) 60% 45%);
@@ -91,6 +101,9 @@ body.dark,
 
     --color-danger: hsl(var(--hue-danger) 70% 55%);
     --color-danger-subtle: hsl(var(--hue-danger) 30% 15%);
+
+    --color-info: hsl(var(--hue-info) 70% 60%);
+    --color-info-subtle: hsl(var(--hue-info) 50% 15%);
 
     --bg-app: var(--color-neutral-900);
     --bg-surface: var(--color-neutral-800);

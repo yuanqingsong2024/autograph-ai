@@ -32,8 +32,7 @@ async def test_merge_deduplicates_keywords_in_stable_order_and_ignores_blank_ent
 
 
 @pytest.mark.asyncio
-async def test_retrieval_without_persistence_contract_returns_501():
-    with pytest.raises(HTTPException) as exc:
-        await get_latest_seo_analysis({"id": 1})
-    assert exc.value.status_code == 501
-    assert "持久化" in exc.value.detail
+async def test_retrieval_without_snapshot_returns_empty_data():
+    response = await get_latest_seo_analysis({"id": 1})
+    assert response.data is None
+    assert "暂无" in response.message

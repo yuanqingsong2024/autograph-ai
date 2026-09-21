@@ -27,6 +27,9 @@ class ShareLinkService:
     DEFAULT_EXPIRY_DAYS = 30
 
     def __init__(self, db: Session = None):
+        if db is None:
+            from backend.core.database_config import db_manager
+            db = db_manager.get_session()
         self.db = db
 
     def create_share_link(

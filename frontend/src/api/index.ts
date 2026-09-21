@@ -28,6 +28,14 @@ import {
 import { seo } from "./modules/seo";
 import { geo } from "./modules/geo";
 import { rankTracking } from "./modules/rankTracking";
+import { brandProfiles } from "./modules/brandProfiles";
+import { marketing } from "./modules/marketing";
+import { storage } from "./modules/storage";
+import { billing } from "./modules/billing";
+import { gsc } from "./modules/gsc";
+import { monitoring } from "./modules/monitoringApi";
+import { geoWorkflow } from "./modules/geoWorkflow";
+import { batchPublish } from "./modules/batchPublish";
 
 // 基础设施（供外部直接使用 service 实例的场景）
 import { service, request } from "./client";
@@ -52,9 +60,17 @@ const api = {
   seo,
   geo,
   rankTracking,
+  brandProfiles,
+  marketing,
+  storage,
+  billing,
+  gsc,
+  monitoring,
+  geoWorkflow,
+  batchPublish,
 };
 
-export { geo, rankTracking };
+export { geo, rankTracking, brandProfiles, marketing };
 
 export default api;
 

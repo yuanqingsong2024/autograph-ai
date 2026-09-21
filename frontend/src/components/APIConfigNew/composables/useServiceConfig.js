@@ -91,7 +91,7 @@ export function useServiceConfig() {
 
   async function loadConfigs() {
     try {
-      const response = await service.get("/api/api-config");
+      const response = await service.get("/api-config");
       if (response?.status === "success" && response.data) {
         for (const item of response.data) {
           if (configs[item.service]) {
@@ -213,7 +213,7 @@ export function useServiceConfig() {
 
     saving.value = true;
     try {
-      const response = await service.post("/api/api-config", {
+      const response = await service.post("/api-config", {
         service: serviceId,
         ...configs[serviceId],
       });

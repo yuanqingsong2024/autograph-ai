@@ -956,6 +956,70 @@ body.dark .settings .stat-card .stat-label {
   border-top-color: #3a3a3a !important;
 }
 
+.settings .provider-name,
+.settings .stat-value,
+.settings .menu-item-text .menu-item-title,
+.settings .section-title,
+.settings .model-name,
+.settings .platform-name,
+.settings .toggle-title,
+.settings .info-item .value {
+  color: var(--text-primary) !important;
+}
+
+.settings .provider-type,
+.settings .stat-label,
+.settings .api-key-status,
+.settings .menu-item-text .menu-item-desc,
+.settings .form-item-desc,
+.settings .config-desc,
+.settings .form-tip,
+.settings .param-hint,
+.settings .toggle-desc,
+.settings .provider-name,
+.settings .model-type,
+.settings .info-item .label,
+.settings .el-empty__description {
+  color: var(--text-tertiary) !important;
+}
+
+.settings .el-card,
+.settings .el-card__header,
+.settings .el-card__body,
+.settings .config-card,
+.settings .section-card,
+.settings .menu-card,
+.settings .model-card,
+.settings .platform-card,
+.settings .el-dialog,
+.settings .el-dialog__header,
+.settings .el-dialog__body {
+  background-color: var(--surface-card) !important;
+  border-color: var(--border-default) !important;
+}
+
+.settings .el-input__inner,
+.settings .el-select .el-input__inner,
+.settings .el-input-number .el-input__increase,
+.settings .el-input-number .el-input__decrease {
+  background-color: var(--surface-elevated) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-primary) !important;
+}
+
+.settings .el-checkbox__label,
+.settings .el-tag,
+.settings .el-menu-item {
+  color: var(--text-primary) !important;
+}
+
+.settings .el-divider,
+.settings .info-item,
+.settings .platform-config,
+.settings .platform-switch-container {
+  border-color: var(--border-subtle) !important;
+}
+
 /* ========================================
    RESPONSIVE DESIGN
    ======================================== */

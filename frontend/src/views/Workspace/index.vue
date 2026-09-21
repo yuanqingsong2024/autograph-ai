@@ -240,7 +240,7 @@
  * - AI 审核模式
  * - 处理结果展示
  */
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   EditPen,
@@ -258,6 +258,8 @@ import PageHeader from '@/components/PageHeader.vue'
 import BrandSelector from './components/BrandSelector.vue'
 import PlatformSelector from './components/PlatformSelector.vue'
 import AuditModeSelector from './components/AuditModeSelector.vue'
+import { getLatestSeoAnalysis, getLatestGeoAnalysis } from '@/api/modules/workspace'
+import { useUserStore } from '@/stores/user'
 
 // 来源选项
 const sourceTabs = [
@@ -299,7 +301,10 @@ const geoData = ref<any>(null)
 
 // 上传配置
 const uploadUrl = '/api/v1/workspace/upload'
-const uploadHeaders = {}
+const userStore = useUserStore()
+const uploadHeaders = computed(() => ({
+  Authorization: userStore.token ? `Bearer ${userStore.token}` : ''
+}))
 
 // 头部统计
 const headerStats = computed(() => [
@@ -333,9 +338,9 @@ function getPlatformLabel(platform: string): string {
 
 // 获取分数颜色
 function getScoreColor(score: number): string {
-  if (score >= 80) return '#67c23a'
-  if (score >= 60) return '#e6a23c'
-  return '#f56c6c'
+  if (score >= 80) return '#10b981'
+  if (score >= 60) return '#f59e0b'
+  return '#ef4444'
 }
 
 // 获取问题图标
@@ -360,15 +365,53 @@ function handleUploadError(error: any) {
 }
 
 // 从 SEO 导入
-function importFromSeo() {
-  ElMessage.info('从 SEO 分析页面导入（需先完成分析）')
-  // TODO: 实现从 SEO 分析页面导入
+async function importFromSeo() {
+  try {
+    const res = await getLatestSeoAnalysis()
+    const data = res?.data
+    if (!data) {
+      ElMessage.warning('暂无 SEO 分析数据，请先到 SEO 分析页面完成分析')
+      return
+    }
+    contentForm.title = data.title_tag || contentForm.title
+    contentForm.content = data.optimized_content || contentForm.content
+    seoData.value = {
+      keywords: data.keywords || [],
+      seoScore: data.seo_score,
+      suggestions: data.suggestions || []
+    }
+    if (!contentForm.content) {
+      ElMessage.info('已导入 SEO 分析数据，请补充正文内容')
+    } else {
+      ElMessage.success('SEO 分析数据已导入')
+    }
+  } catch (error: any) {
+    ElMessage.error('导入失败：' + (error?.message || '未知错误'))
+  }
 }
 
 // 从 GEO 导入
-function importFromGeo() {
-  ElMessage.info('从 GEO 分析页面导入（需先完成分析）')
-  // TODO: 实现从 GEO 分析页面导入
+async function importFromGeo() {
+  try {
+    const res = await getLatestGeoAnalysis()
+    const data = res?.data
+    if (!data) {
+      ElMessage.warning('暂无 GEO 分析数据，请先到 GEO 分析页面完成分析')
+      return
+    }
+    const suggestions = data.citationSuggestions ?? data.citation_suggestions ?? []
+    if (data.optimized_content) {
+      contentForm.content = data.optimized_content
+    }
+    geoData.value = {
+      entities: data.entities || [],
+      score: data.score,
+      citationSuggestions: suggestions
+    }
+    ElMessage.success('GEO 分析数据已导入')
+  } catch (error: any) {
+    ElMessage.error('导入失败：' + (error?.message || '未知错误'))
+  }
 }
 
 // 处理内容
@@ -405,6 +448,15 @@ async function handleProcess() {
     processing.value = false
   }
 }
+
+// 切换来源时自动加载对应分析数据
+watch(currentSource, (source) => {
+  if (source === 'seo' && !seoData.value) {
+    importFromSeo()
+  } else if (source === 'geo' && !geoData.value) {
+    importFromGeo()
+  }
+})
 
 // 重置
 function handleReset() {
@@ -450,7 +502,7 @@ function handleReset() {
   padding: 16px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   cursor: pointer;
   transition: all 0.25s ease;
 
@@ -616,7 +668,7 @@ function handleReset() {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs, 6px);
   font-size: 13px;
 
   &.priority-high {
@@ -643,7 +695,7 @@ function handleReset() {
   max-height: 400px;
   overflow-y: auto;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
 
   pre {

@@ -284,7 +284,7 @@ const {
     .stat-icon {
       width: 50px;
       height: 50px;
-      border-radius: 12px;
+      border-radius: var(--radius-md, 12px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -317,7 +317,7 @@ const {
         margin-bottom: 4px;
 
         &.unread {
-          color: #f56c6c;
+          color: #ef4444;
         }
       }
 
@@ -365,15 +365,15 @@ const {
 
       &.unread {
         background-color: #f0f9ff;
-        border-left: 4px solid #409eff;
+        border-left: 4px solid #667eea;
       }
 
       &.error {
-        border-left: 4px solid #f56c6c;
+        border-left: 4px solid #ef4444;
       }
 
       &.success {
-        border-left: 4px solid #67c23a;
+        border-left: 4px solid #10b981;
       }
 
       &:last-child {
@@ -393,22 +393,22 @@ const {
 
       &.icon-system {
         background: #e1f3d8;
-        color: #67c23a;
+        color: #10b981;
       }
 
       &.icon-task {
         background: #fdf6ec;
-        color: #e6a23c;
+        color: #f59e0b;
       }
 
       &.icon-error {
         background: #fef0f0;
-        color: #f56c6c;
+        color: #ef4444;
       }
 
       &.icon-success {
         background: #f0f9ff;
-        color: #409eff;
+        color: #667eea;
       }
     }
 

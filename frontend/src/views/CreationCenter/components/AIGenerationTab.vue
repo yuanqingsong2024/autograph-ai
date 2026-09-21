@@ -1,5 +1,25 @@
 <template>
   <div class="ai-generation-tab">
+    <!-- 营销模式开关 - 开启后切换为营销生成面板，不替换既有 AI 生成流程 -->
+    <div class="mode-switch-row">
+      <span class="mode-switch-label">营销模式</span>
+      <el-switch
+        v-model="marketingMode"
+        inline-prompt
+        active-text="开启"
+        inactive-text="关闭"
+        @change="handleMarketingModeChange"
+      />
+      <span class="mode-switch-hint">
+        {{ marketingMode ? '已开启：标题矩阵 / Hook 矩阵 / 营销文章' : '默认 AI 生成（文章 / 短视频 / 社交媒体）' }}
+      </span>
+    </div>
+
+    <!-- 营销生成面板（新增分支） -->
+    <MarketingGenerationPanel v-if="marketingMode" />
+
+    <!-- 既有 AI 生成流程（marketingMode 关闭时显示） -->
+    <template v-if="!marketingMode">
     <!-- 紧凑型生成表单 - 需求 7.1, 7.2 -->
     <div class="generation-form compact-form">
       <div class="form-row">
@@ -229,6 +249,7 @@
       @select="handleSelectHistory"
       @view-all="handleViewAllHistory"
     />
+    </template>
 
   </div>
 </template>
@@ -280,10 +301,19 @@ import RichTextEditor from "@/components/RichTextEditor.vue";
 import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import AIGenerationHistoryList from "./AIGenerationHistoryList.vue";
+import MarketingGenerationPanel from "./MarketingGenerationPanel.vue";
 
 const emit = defineEmits(["generation-complete", "send-to-publishing"]);
 const router = useRouter();
 const workflowStore = useWorkflowStore();
+
+// 营销模式开关 - 开启后展示营销生成面板，不干预既有 AI 生成状态
+const marketingMode = ref(false);
+const handleMarketingModeChange = (val) => {
+  if (val) {
+    ElMessage.info("已切换到营销模式");
+  }
+};
 
 // 最大显示数量常量 - 需求 2.3
 const maxHistoryDisplay = 5;
@@ -951,6 +981,27 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 16px;
   padding: 4px;
+}
+
+/* 营销模式开关行 */
+.mode-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--el-fill-color-lighter, #f5f7fa);
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+
+  .mode-switch-label {
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .mode-switch-hint {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
 }
 
 .total-tag {

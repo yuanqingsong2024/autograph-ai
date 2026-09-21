@@ -20,7 +20,8 @@ for _p in [_project_root, _backend_dir]:
         sys.path.insert(0, _p)
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from backend.core.organization_deps import get_current_organization, get_organization_member, Organization, OrganizationMember, User, get_db
+from backend.middleware.auth_middleware import get_current_user
+from backend.core.organization_deps import User, get_db
 
 router = APIRouter(prefix="/api/v1/collaboration", tags=["团队协作"])
 
@@ -56,7 +57,7 @@ class CommentResponse(BaseModel):
 
 @router.get("/activities", response_model=List[ActivityResponse])
 async def list_activities(
-    org: Organization = Depends(get_current_organization),
+    current_user: dict = Depends(get_current_user),
     limit: int = Query(20, ge=1, le=100),
     db=Depends(get_db)
 ) -> List[ActivityResponse]:
@@ -73,15 +74,14 @@ async def list_activities(
 @router.post("/comments", response_model=CommentResponse)
 async def create_comment(
     request: CommentRequest,
-    org: Organization = Depends(get_current_organization),
-    member: OrganizationMember = Depends(get_organization_member),
+    current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ) -> CommentResponse:
     """添加评论"""
-    user = db.query(User).filter(User.id == member.user_id).first()
+    user = db.query(User).filter(User.id == current_user["id"]).first()
     return CommentResponse(
         id=1,
-        user_id=member.user_id,
+        user_id=current_user["id"],
         username=user.username if user else "Unknown",
         content_id=request.content_id,
         content_type=request.content_type,
@@ -95,7 +95,7 @@ async def create_comment(
 async def list_comments(
     content_id: int,
     content_type: str,
-    org: Organization = Depends(get_current_organization),
+    current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ) -> List[CommentResponse]:
     """获取内容评论列表"""
@@ -105,8 +105,7 @@ async def list_comments(
 @router.delete("/comments/{comment_id}")
 async def delete_comment(
     comment_id: int,
-    org: Organization = Depends(get_current_organization),
-    member: OrganizationMember = Depends(get_organization_member),
+    current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ) -> dict:
     """删除评论"""
@@ -115,7 +114,7 @@ async def delete_comment(
 
 @router.get("/shared-keywords")
 async def list_shared_keywords(
-    org: Organization = Depends(get_current_organization),
+    current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ) -> dict:
     """获取共享关键词库"""
@@ -130,8 +129,7 @@ async def list_shared_keywords(
 @router.post("/shared-keywords")
 async def add_shared_keyword(
     keyword: str,
-    org: Organization = Depends(get_current_organization),
-    member: OrganizationMember = Depends(get_organization_member),
+    current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ) -> dict:
     """添加共享关键词"""
@@ -141,8 +139,7 @@ async def add_shared_keyword(
 @router.delete("/shared-keywords/{keyword_id}")
 async def remove_shared_keyword(
     keyword_id: int,
-    org: Organization = Depends(get_current_organization),
-    member: OrganizationMember = Depends(get_organization_member),
+    current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ) -> dict:
     """移除共享关键词"""

@@ -4,11 +4,15 @@ GEO（生成式引擎优化）API 路由
 针对 AI 搜索/对话平台的优化分析接口。
 """
 from datetime import datetime
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 import io
+import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 from backend.middleware.auth_middleware import get_current_user, require_admin
 from backend.models.schemas import BaseResponse
@@ -117,6 +121,36 @@ async def analyze_geo(
             platform=request.platform,
             content_type=content_type
         )
+
+        # 持久化到 geo_analyses 表 + 工作台导入快照
+        try:
+            from backend.routers.workspace_import import save_analysis_snapshot
+            from backend.core.database_config import db_manager
+            db_manager.execute_update(
+                """
+                INSERT INTO geo_analyses (
+                    user_id, title, content, total_score, grade,
+                    entity_score, citation_score, structure_score, readability_score,
+                    entity_count, suggestions, platform_scores
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    current_user["id"], request.title or "", request.content,
+                    result.get("score", 0), result.get("grade", "F"),
+                    json.dumps(result.get("entity_score", {}), ensure_ascii=False),
+                    json.dumps(result.get("citation_score", {}), ensure_ascii=False),
+                    json.dumps(result.get("structure_score", {}), ensure_ascii=False),
+                    json.dumps(result.get("readability_score", {}), ensure_ascii=False),
+                    result.get("entity_score", {}).get("total_entities", 0),
+                    json.dumps(result.get("suggestions", []), ensure_ascii=False),
+                    json.dumps(result.get("platform_scores", {}), ensure_ascii=False),
+                ],
+            )
+            save_analysis_snapshot(
+                current_user["id"], "geo", result, source_content=request.content
+            )
+        except Exception as persist_err:
+            logger.warning(f"GEO 分析结果持久化失败（不影响返回）: {persist_err}")
 
         return BaseResponse(
             message="GEO 分析成功",
@@ -513,7 +547,7 @@ async def add_brand_mention(
         from datetime import datetime
 
         # 插入记录
-        db_manager.execute_insert(
+        db_manager.execute_update(
             """
             INSERT INTO geo_brand_mentions
             (user_id, brand_name, platform, mention_type, context, source_url, mentioned_at, created_at)
@@ -664,7 +698,7 @@ async def delete_brand_mention(
         if not existing:
             raise HTTPException(status_code=404, detail="记录不存在")
 
-        db_manager.execute_insert(
+        db_manager.execute_update(
             "DELETE FROM geo_brand_mentions WHERE id = ?",
             [mention_id]
         )
@@ -710,6 +744,137 @@ async def list_monitored_brands(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+
+
+# =============================================================================
+# 品牌追踪（tracked brands）API
+# 与品牌提及（/brand/*）不同：追踪是用户主动添加待监控的品牌列表
+# =============================================================================
+
+
+@router.get("/tracked-brands", response_model=BaseResponse)
+async def list_tracked_brands(
+    current_user: dict = Depends(get_current_user)
+):
+    """获取用户追踪的品牌列表（含提及统计）"""
+    try:
+        from backend.core.database_config import db_manager
+
+        query = """
+            SELECT t.id, t.name, t.website, t.status, t.updated_at,
+                   COUNT(m.id) as mentions_count,
+                   MAX(m.created_at) as last_checked
+            FROM geo_tracked_brands t
+            LEFT JOIN geo_brand_mentions m
+                   ON m.user_id = t.user_id AND m.brand_name = t.name
+            WHERE t.user_id = ?
+            GROUP BY t.id
+            ORDER BY t.created_at DESC
+        """
+        brands = db_manager.execute_query(query, [current_user["id"]])
+        for b in brands:
+            if b.get("last_checked"):
+                b["last_checked"] = str(b["last_checked"])
+            if b.get("updated_at"):
+                b["updated_at"] = str(b["updated_at"])
+
+        return BaseResponse(message="获取追踪品牌成功", data={"brands": brands})
+    except Exception as e:
+        logger.error(f"获取追踪品牌失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取追踪品牌失败: {str(e)}")
+
+
+@router.post("/tracked-brands", response_model=BaseResponse)
+async def add_tracked_brand(
+    name: str = Query(..., min_length=1, max_length=200, description="品牌名称"),
+    website: Optional[str] = Query(None, max_length=500, description="品牌官网"),
+    current_user: dict = Depends(get_current_user)
+):
+    """添加追踪品牌"""
+    try:
+        from backend.core.database_config import db_manager
+
+        name = name.strip()
+        if not name:
+            raise HTTPException(status_code=400, detail="品牌名称不能为空")
+
+        db_manager.execute_update(
+            """
+            INSERT INTO geo_tracked_brands (user_id, name, website, status)
+            VALUES (?, ?, ?, 'active')
+            """,
+            [current_user["id"], name, website or ""],
+        )
+        return BaseResponse(message="追踪品牌添加成功", data={"name": name})
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"添加追踪品牌失败: {e}")
+        raise HTTPException(status_code=500, detail=f"添加追踪品牌失败: {str(e)}")
+
+
+@router.delete("/tracked-brands/{brand_id}", response_model=BaseResponse)
+async def remove_tracked_brand(
+    brand_id: int,
+    current_user: dict = Depends(get_current_user)
+):
+    """移除追踪品牌"""
+    try:
+        from backend.core.database_config import db_manager
+
+        rows = db_manager.execute_update(
+            "DELETE FROM geo_tracked_brands WHERE id = ? AND user_id = ?",
+            [brand_id, current_user["id"]],
+        )
+        if rows == 0:
+            raise HTTPException(status_code=404, detail="追踪品牌不存在")
+        return BaseResponse(message="追踪品牌已移除")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"移除追踪品牌失败: {e}")
+        raise HTTPException(status_code=500, detail=f"移除追踪品牌失败: {str(e)}")
+
+
+@router.get("/tracked-brands/{brand_id}/trend", response_model=BaseResponse)
+async def get_tracked_brand_trend(
+    brand_id: int,
+    days: int = Query(7, ge=1, le=90),
+    current_user: dict = Depends(get_current_user)
+):
+    """获取追踪品牌提及趋势（按日聚合）"""
+    try:
+        from backend.core.database_config import db_manager
+
+        brand_rows = db_manager.execute_query(
+            "SELECT name FROM geo_tracked_brands WHERE id = ? AND user_id = ?",
+            [brand_id, current_user["id"]],
+        )
+        if not brand_rows:
+            raise HTTPException(status_code=404, detail="追踪品牌不存在")
+        brand_name = brand_rows[0]["name"]
+
+        rows = db_manager.execute_query(
+            """
+            SELECT substr(created_at, 1, 10) as date, COUNT(*) as mentions
+            FROM geo_brand_mentions
+            WHERE user_id = ? AND brand_name = ?
+              AND created_at >= datetime('now', ?)
+            GROUP BY substr(created_at, 1, 10)
+            ORDER BY date
+            """,
+            [current_user["id"], brand_name, f"-{days} days"],
+        )
+        trend = [
+            {"date": r["date"], "mentions": r["mentions"]}
+            for r in rows
+        ]
+        return BaseResponse(message="获取趋势成功", data={"trend": trend, "brand": brand_name})
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取品牌趋势失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取品牌趋势失败: {str(e)}")
 
 
 # =============================================================================

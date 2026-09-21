@@ -217,6 +217,11 @@
           </div>
         </div>
       </div>
+
+      <!-- 系统监控 -->
+      <div class="system-monitor-section">
+        <SystemMonitor />
+      </div>
     </div>
   </div>
 </template>
@@ -229,6 +234,7 @@ import {
   DataLine, Bell, InfoFilled, ArrowRight
 } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SystemMonitor from '@/components/SystemMonitor.vue'
 import { seoDashboard } from '@/api/modules/seo'
 
 const router = useRouter()
@@ -366,7 +372,7 @@ onMounted(() => {
 }
 
 .stat-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
   
   :deep(.el-card__body) {
     padding: 16px;
@@ -385,7 +391,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
   
   .el-icon {
     font-size: 24px;
@@ -393,11 +399,11 @@ onMounted(() => {
   }
   
   &.content-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
-  &.score-icon.score-excellent { background: linear-gradient(135deg, #67c23a, #529b2e); }
-  &.score-icon.score-good { background: linear-gradient(135deg, #e6a23c, #d97706); }
-  &.score-icon.score-poor { background: linear-gradient(135deg, #f56c6c, #d63c3c); }
-  &.high-icon { background: linear-gradient(135deg, #67c23a, #529b2e); }
-  &.low-icon { background: linear-gradient(135deg, #f56c6c, #d63c3c); }
+  &.score-icon.score-excellent { background: linear-gradient(135deg, #10b981, #529b2e); }
+  &.score-icon.score-good { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  &.score-icon.score-poor { background: linear-gradient(135deg, #ef4444, #d63c3c); }
+  &.high-icon { background: linear-gradient(135deg, #10b981, #529b2e); }
+  &.low-icon { background: linear-gradient(135deg, #ef4444, #d63c3c); }
 }
 
 .stat-info {
@@ -440,7 +446,7 @@ onMounted(() => {
 
 /* 趋势图表 */
 .trend-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .chart-placeholder {
@@ -450,7 +456,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   
   .chart-icon {
     font-size: 48px;
@@ -466,7 +472,7 @@ onMounted(() => {
 
 /* 评分分布 */
 .distribution-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .distribution-item {
@@ -494,7 +500,7 @@ onMounted(() => {
 
 /* 告警 */
 .alerts-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .alerts-list {
@@ -508,7 +514,7 @@ onMounted(() => {
   align-items: flex-start;
   gap: 12px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   
   &.alert-high {
     background: var(--el-color-danger-light-9);
@@ -551,7 +557,7 @@ onMounted(() => {
 
 /* 竞品 */
 .competitors-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .competitor-stats {
@@ -592,7 +598,7 @@ onMounted(() => {
 
 /* 关键词 */
 .keywords-card {
-  border-radius: 10px;
+  border-radius: var(--radius-sm, 10px);
 }
 
 .keywords-list {
@@ -607,7 +613,7 @@ onMounted(() => {
   gap: 12px;
   padding: 8px 12px;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .keyword-rank {

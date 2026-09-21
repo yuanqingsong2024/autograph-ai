@@ -138,21 +138,60 @@ onUnmounted(() => {
 }
 
 .sidebar-container {
-  width: 210px;
+  width: var(--sidebar-width, 240px);
   height: 100vh;
   position: fixed;
   top: 0;
   left: 0;
   z-index: 1001;
   overflow: hidden;
-  transition: width 0.28s;
+  transition: width 0.28s, transform 0.28s;
 
   &.hide-sidebar {
-    width: 54px;
+    width: 64px;
+
+    .logo-text,
+    .nav-text,
+    .nav-section-title {
+      opacity: 0;
+      width: 0;
+      overflow: hidden;
+    }
   }
 
   &.without-animation {
     transition: none;
+  }
+
+  // 平板：折叠为 64px 图标模式
+  @media (max-width: 1024px) {
+    width: 64px;
+
+    .logo-text,
+    .nav-text,
+    .nav-section-title {
+      opacity: 0;
+      width: 0;
+      overflow: hidden;
+    }
+  }
+
+  // 移动：抽屉模式（遮罩由父级 .mobile 处理）
+  @media (max-width: 768px) {
+    width: 240px;
+    transform: translate3d(-240px, 0, 0);
+
+    .logo-text,
+    .nav-text,
+    .nav-section-title {
+      opacity: 1;
+      width: auto;
+      overflow: visible;
+    }
+
+    &.open {
+      transform: translate3d(0, 0, 0);
+    }
   }
 }
 

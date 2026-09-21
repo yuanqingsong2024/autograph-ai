@@ -340,11 +340,11 @@ function formatConfigTime(timeStr) {
 }
 
 .test-time.success {
-  color: #67c23a;
+  color: #10b981;
 }
 
 .test-time.failed {
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 /* 状态指示器容器 */
@@ -379,7 +379,7 @@ function formatConfigTime(timeStr) {
     rgba(82, 196, 26, 0.1) 100%
   );
   border: 1px solid rgba(103, 194, 58, 0.3);
-  color: #67c23a;
+  color: #10b981;
 }
 
 .test-status-tag.el-tag--danger {
@@ -389,7 +389,7 @@ function formatConfigTime(timeStr) {
     rgba(238, 90, 90, 0.1) 100%
   );
   border: 1px solid rgba(245, 108, 108, 0.3);
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 /* 测试成功/失败状态的卡片样式 */
@@ -398,13 +398,13 @@ function formatConfigTime(timeStr) {
 }
 
 .service-card.test-failed.configured::before {
-  background: linear-gradient(180deg, #f56c6c 0%, #ee5a5a 100%);
+  background: linear-gradient(180deg, #ef4444 0%, #ee5a5a 100%);
   box-shadow: 0 0 12px rgba(245, 108, 108, 0.5);
 }
 
 .service-card.test-failed.configured::after {
   content: "!";
-  background: linear-gradient(135deg, #f56c6c 0%, #ee5a5a 100%);
+  background: linear-gradient(135deg, #ef4444 0%, #ee5a5a 100%);
   box-shadow: 0 2px 8px rgba(245, 108, 108, 0.4);
 }
 
@@ -428,7 +428,7 @@ function formatConfigTime(timeStr) {
 }
 
 .status-tag.el-tag--success {
-  background: linear-gradient(135deg, #67c23a 0%, #52c41a 100%);
+  background: linear-gradient(135deg, #10b981 0%, #52c41a 100%);
   border: none;
   color: white;
 }

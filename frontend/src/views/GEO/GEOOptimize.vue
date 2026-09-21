@@ -92,6 +92,21 @@
                 </el-button>
                 <el-button @click="handleReset">重置</el-button>
               </el-form-item>
+              <el-form-item>
+                <el-button
+                  type="warning"
+                  plain
+                  :loading="marketingChecking"
+                  :disabled="!form.content.trim()"
+                  @click="handleMarketingCheck"
+                >
+                  <el-icon><DataAnalysis /></el-icon>
+                  营销转化质检
+                </el-button>
+                <div class="mode-hint">
+                  <span>营销转化分 = 人读了会行动；与 GEO 分（被 AI 引用）并列展示，互不混淆</span>
+                </div>
+              </el-form-item>
             </el-form>
           </el-card>
         </div>
@@ -558,6 +573,20 @@
         </div>
       </div>
     </div>
+    <!-- 营销转化质检弹窗 -->
+    <el-dialog
+      v-model="showMarketingDialog"
+      title="营销转化质检结果"
+      width="680px"
+      top="6vh"
+    >
+      <MarketingScoreCard v-if="marketingResult" :result="marketingResult" />
+      <el-empty v-else-if="!marketingChecking" description="暂无质检结果" :image-size="60" />
+      <template #footer>
+        <el-button @click="showMarketingDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 完整分析对话框 -->
     <el-dialog
       v-model="showAnalysisDialog"
@@ -639,8 +668,10 @@ import { useWorkflowStore } from "@/stores/workflow";
 import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
+import { marketing, type ConversionResult } from "@/api/modules/marketing";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
+import MarketingScoreCard from "./components/MarketingScoreCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
@@ -683,6 +714,39 @@ const loading = ref(false);
 const result = ref<GEOOptimizationResult | null>(null);
 const aiResult = ref<any>(null);
 const showAnalysisDialog = ref(false);
+
+// 营销转化质检状态
+const showMarketingDialog = ref(false);
+const marketingChecking = ref(false);
+const marketingResult = ref<ConversionResult | null>(null);
+
+// 营销转化质检处理（use_llm=false，纯规则引擎）
+const handleMarketingCheck = async () => {
+  if (!form.value.content.trim()) {
+    ElMessage.warning("请输入内容");
+    return;
+  }
+  showMarketingDialog.value = true;
+  marketingChecking.value = true;
+  marketingResult.value = null;
+  try {
+    const res = await marketing.qualityCheck({
+      content: form.value.content,
+      title: form.value.title || undefined,
+      use_llm: false,
+    });
+    if (res?.success) {
+      marketingResult.value = res.data as ConversionResult;
+    } else {
+      ElMessage.error(res?.message || "质检失败");
+    }
+  } catch (error: any) {
+    console.error("营销质检失败:", error);
+    ElMessage.error(error.response?.data?.detail || error.message || "质检失败，请重试");
+  } finally {
+    marketingChecking.value = false;
+  }
+};
 
 // 优化处理
 const handleOptimize = async () => {
@@ -785,9 +849,9 @@ const categoryLabel = (key: string) => {
 
 // 进度条颜色
 const progressColor = (percentage: number) => {
-  if (percentage >= 80) return "#67c23a";
-  if (percentage >= 60) return "#e6a23c";
-  return "#f56c6c";
+  if (percentage >= 80) return "#10b981";
+  if (percentage >= 60) return "#f59e0b";
+  return "#ef4444";
 };
 
 // 增强分析数据
@@ -811,10 +875,10 @@ const eeatChartData = computed(() => {
 const eeatGradeColor = computed(() => {
   const grade = enhancement.value?.eeat?.grade;
   const colors: Record<string, string> = {
-    A: "#67c23a",
+    A: "#10b981",
     B: "#85ce61",
-    C: "#e6a23c",
-    D: "#f56c6c",
+    C: "#f59e0b",
+    D: "#ef4444",
     F: "#909399",
   };
   return colors[grade ?? "F"] ?? "#909399";
@@ -836,11 +900,11 @@ const eeatLevelLabel = computed(() => {
 const timelinessColor = computed(() => {
   const status = enhancement.value?.timeliness?.status;
   const colors: Record<string, string> = {
-    fresh: "#67c23a",
-    stale: "#e6a23c",
-    outdated: "#f56c6c",
+    fresh: "#10b981",
+    stale: "#f59e0b",
+    outdated: "#ef4444",
   };
-  return colors[status ?? "fresh"] ?? "#67c23a";
+  return colors[status ?? "fresh"] ?? "#10b981";
 });
 
 // 时效性状态中文
@@ -858,10 +922,10 @@ const timelinessLabel = computed(() => {
 const authorityGradeColor = computed(() => {
   const grade = enhancement.value?.authority?.grade;
   const colors: Record<string, string> = {
-    A: "#67c23a",
+    A: "#10b981",
     B: "#85ce61",
-    C: "#e6a23c",
-    D: "#f56c6c",
+    C: "#f59e0b",
+    D: "#ef4444",
     F: "#909399",
   };
   return colors[grade ?? "F"] ?? "#909399";
@@ -906,7 +970,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .input-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
 }
 
 .mode-hint {
@@ -959,7 +1023,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .score-value.improvement {
-  color: #67c23a;
+  color: #10b981;
   position: relative;
 }
 
@@ -974,14 +1038,14 @@ const schemaTypeColor = (schemaType: string) => {
 .score-grade {
   display: inline-block;
   padding: 4px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   font-size: 14px;
   font-weight: 600;
   margin-top: 8px;
 }
 
 .grade-a {
-  background: #67c23a;
+  background: #10b981;
   color: white;
 }
 
@@ -991,12 +1055,12 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .grade-c {
-  background: #e6a23c;
+  background: #f59e0b;
   color: white;
 }
 
 .grade-d {
-  background: #f56c6c;
+  background: #ef4444;
   color: white;
 }
 
@@ -1018,7 +1082,7 @@ const schemaTypeColor = (schemaType: string) => {
 
 .optimized-content {
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 16px;
   max-height: 400px;
   overflow-y: auto;
@@ -1090,7 +1154,7 @@ const schemaTypeColor = (schemaType: string) => {
 .suggestion-example code {
   background: var(--bg-color);
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   font-size: 12px;
 }
 
@@ -1109,7 +1173,7 @@ const schemaTypeColor = (schemaType: string) => {
 .comparison-item {
   padding: 12px;
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .comparison-header {
@@ -1153,7 +1217,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .platform-tip .el-icon {
-  color: #67c23a;
+  color: #10b981;
 }
 
 .priority-fixes {
@@ -1222,7 +1286,7 @@ const schemaTypeColor = (schemaType: string) => {
 
 .eeat-dim {
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   padding: 12px;
 }
 
@@ -1273,7 +1337,7 @@ const schemaTypeColor = (schemaType: string) => {
   gap: 6px;
   padding: 10px;
   background: var(--bg-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
 }
 
 .schema-type-tag {
@@ -1414,7 +1478,7 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .timeliness-suggestion .el-icon {
-  color: #e6a23c;
+  color: #f59e0b;
 }
 
 /* 语义关键词卡片 */

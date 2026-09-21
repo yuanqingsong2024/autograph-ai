@@ -1,0 +1,196 @@
+{
+  "results": [
+    {
+      "route": "root",
+      "theme": "light",
+      "width": 375,
+      "metrics": {
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyColor": "rgb(36, 48, 68)",
+        "bodyBackground": "rgb(243, 245, 248)",
+        "cardFound": true,
+        "cardColor": "rgb(36, 48, 68)",
+        "cardBackground": "rgb(255, 255, 255)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "root",
+      "theme": "light",
+      "width": 768,
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "bodyColor": "rgb(36, 48, 68)",
+        "bodyBackground": "rgb(243, 245, 248)",
+        "cardFound": true,
+        "cardColor": "rgb(36, 48, 68)",
+        "cardBackground": "rgb(255, 255, 255)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "root",
+      "theme": "light",
+      "width": 1280,
+      "metrics": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyColor": "rgb(36, 48, 68)",
+        "bodyBackground": "rgb(243, 245, 248)",
+        "cardFound": true,
+        "cardColor": "rgb(36, 48, 68)",
+        "cardBackground": "rgb(255, 255, 255)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "root",
+      "theme": "dark",
+      "width": 375,
+      "metrics": {
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyColor": "rgb(243, 244, 246)",
+        "bodyBackground": "rgb(15, 23, 42)",
+        "cardFound": true,
+        "cardColor": "rgb(229, 231, 235)",
+        "cardBackground": "rgba(0, 0, 0, 0)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "root",
+      "theme": "dark",
+      "width": 768,
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "bodyColor": "rgb(243, 244, 246)",
+        "bodyBackground": "rgb(15, 23, 42)",
+        "cardFound": true,
+        "cardColor": "rgb(229, 231, 235)",
+        "cardBackground": "rgba(0, 0, 0, 0)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "root",
+      "theme": "dark",
+      "width": 1280,
+      "metrics": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyColor": "rgb(243, 244, 246)",
+        "bodyBackground": "rgb(15, 23, 42)",
+        "cardFound": true,
+        "cardColor": "rgb(229, 231, 235)",
+        "cardBackground": "rgba(0, 0, 0, 0)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "settings",
+      "theme": "light",
+      "width": 375,
+      "metrics": {
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyColor": "rgb(36, 48, 68)",
+        "bodyBackground": "rgb(243, 245, 248)",
+        "cardFound": true,
+        "cardColor": "rgb(36, 48, 68)",
+        "cardBackground": "rgb(255, 255, 255)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "settings",
+      "theme": "light",
+      "width": 768,
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "bodyColor": "rgb(36, 48, 68)",
+        "bodyBackground": "rgb(243, 245, 248)",
+        "cardFound": true,
+        "cardColor": "rgb(36, 48, 68)",
+        "cardBackground": "rgb(255, 255, 255)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "settings",
+      "theme": "light",
+      "width": 1280,
+      "metrics": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyColor": "rgb(36, 48, 68)",
+        "bodyBackground": "rgb(243, 245, 248)",
+        "cardFound": true,
+        "cardColor": "rgb(36, 48, 68)",
+        "cardBackground": "rgb(255, 255, 255)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "settings",
+      "theme": "dark",
+      "width": 375,
+      "metrics": {
+        "scrollWidth": 375,
+        "clientWidth": 375,
+        "bodyColor": "rgb(243, 244, 246)",
+        "bodyBackground": "rgb(15, 23, 42)",
+        "cardFound": true,
+        "cardColor": "rgb(229, 231, 235)",
+        "cardBackground": "rgb(30, 41, 59)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "settings",
+      "theme": "dark",
+      "width": 768,
+      "metrics": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "bodyColor": "rgb(243, 244, 246)",
+        "bodyBackground": "rgb(15, 23, 42)",
+        "cardFound": true,
+        "cardColor": "rgb(229, 231, 235)",
+        "cardBackground": "rgb(30, 41, 59)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    {
+      "route": "settings",
+      "theme": "dark",
+      "width": 1280,
+      "metrics": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyColor": "rgb(243, 244, 246)",
+        "bodyBackground": "rgb(15, 23, 42)",
+        "cardFound": true,
+        "cardColor": "rgb(229, 231, 235)",
+        "cardBackground": "rgb(30, 41, 59)"
+      },
+      "pageErrors": [],
+      "consoleErrors": []
+    }
+  ]
+}

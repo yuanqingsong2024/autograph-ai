@@ -11,7 +11,7 @@
       <!-- 图标和标题 -->
       <div class="guide-header">
         <div class="guide-icon">
-          <el-icon :size="48" color="#e6a23c"><WarningFilled /></el-icon>
+          <el-icon :size="48" color="#f59e0b"><WarningFilled /></el-icon>
         </div>
         <h3 class="guide-title">未配置任何采集服务</h3>
         <p class="guide-subtitle">请先配置至少一个采集服务才能开始数据采集</p>

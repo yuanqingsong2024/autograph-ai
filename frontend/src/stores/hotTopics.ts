@@ -7,7 +7,7 @@ const log = createLogger("hotTopics");
 
 // ==================== 类型定义 ====================
 
-type DataSource = "rsshub" | "database" | "cache" | "mock" | null;
+type DataSource = "google_trends" | "reddit" | "weibo" | "mixed" | "database" | "cache" | "mock" | null;
 type TopicStatus = "live" | "cache" | "degraded" | "mock" | null;
 type TrendDirection = "up" | "down" | "stable";
 export type AnalysisStatus = "idle" | "loading" | "completed" | "partial" | "unavailable";
@@ -172,7 +172,7 @@ export const useHotTopicsStore = defineStore("hotTopics", () => {
             if ((response?.status === "success" || response?.status === "degraded") && meta?.topics) {
                 topics.value = response.data.topics as typeof topics.value;
                 lastFetchTime.value = Date.now();
-                dataSource.value = (response.data.source || "rsshub") as DataSource;
+                dataSource.value = (response.data.source || "database") as DataSource;
                 status.value = response.status === "degraded" || meta.is_stale ? "degraded" : "live";
                 isStale.value = Boolean(meta.is_stale);
                 warning.value = response.data.warning || null;

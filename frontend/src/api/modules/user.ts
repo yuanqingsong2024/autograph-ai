@@ -19,19 +19,19 @@ export const user = {
   verifyToken: () => service.get("/auth/verify-token"),
 
   // 用户资料
-  getProfile: () => service.get("/api/user/profile"),
+  getProfile: () => service.get("/user/profile"),
   updateProfile: (params: { nickname?: string; bio?: string; website?: string }) =>
-    service.put("/api/user/profile", params),
-  getStatistics: () => service.get("/api/user/statistics"),
+    service.put("/user/profile", params),
+  getStatistics: () => service.get("/user/statistics"),
   getActivities: (params: ActivityParams) =>
-    service.get("/api/user/activities", { params }),
-  getPreferences: () => service.get("/api/user/preferences"),
+    service.get("/user/activities", { params }),
+  getPreferences: () => service.get("/user/preferences"),
   updatePreferences: (params: Record<string, unknown>) =>
-    service.put("/api/user/preferences", params),
+    service.put("/user/preferences", params),
   uploadAvatar: (file: File, onProgress?: (pct: number) => void) => {
     const formData = new FormData();
     formData.append("avatar", file);
-    return service.post("/api/user/avatar", formData, {
+    return service.post("/user/avatar", formData, {
       headers: { "Content-Type": "multipart/form-data" },
       onUploadProgress: (progressEvent: AxiosProgressEvent) => {
         if (onProgress && progressEvent.total) {
@@ -48,13 +48,13 @@ export const notification = {
   getList: (params: { page?: number; size?: number; read?: boolean }) =>
     service.get("/notification/list", { params }),
   getDetail: (id: string) =>
-    service.get(`/api/notification/${parseInt(id, 10)}`),
+    service.get(`/notification/${parseInt(id, 10)}`),
   markAsRead: (id: string) =>
-    service.put(`/api/notification/${parseInt(id, 10)}/read`),
-  markAllAsRead: () => service.put("/api/notification/read-all"),
-  clearAll: () => service.delete("/api/notification/clear-all"),
+    service.put(`/notification/${parseInt(id, 10)}/read`),
+  markAllAsRead: () => service.put("/notification/read-all"),
+  clearAll: () => service.delete("/notification/clear-all"),
   delete: (id: string) =>
-    service.delete(`/api/notification/${parseInt(id, 10)}`),
+    service.delete(`/notification/${parseInt(id, 10)}`),
   create: (data: { title: string; content: string; type?: string; user_id?: string }) =>
-    service.post("/api/notification/create", data),
+    service.post("/notification/create", data),
 };

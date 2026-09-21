@@ -572,7 +572,7 @@ function averageScore(items: any[], key: string): number {
 }
 
 .competitor-link {
-  color: #409eff;
+  color: #667eea;
   text-decoration: none;
 }
 

@@ -320,16 +320,16 @@ const sentimentLabel = computed(() => {
 });
 
 function scoreRingStyle(score) {
-  const color = score >= 80 ? "#67c23a" : score >= 60 ? "#e6a23c" : "#f56c6c";
+  const color = score >= 80 ? "#10b981" : score >= 60 ? "#f59e0b" : "#ef4444";
   return {
     background: `conic-gradient(${color} ${score * 3.6}deg, rgba(255,255,255,0.1) 0deg)`,
   };
 }
 
 function progressColor(score) {
-  if (score >= 80) return "#67c23a";
-  if (score >= 60) return "#e6a23c";
-  return "#f56c6c";
+  if (score >= 80) return "#10b981";
+  if (score >= 60) return "#f59e0b";
+  return "#ef4444";
 }
 
 function scoreTagType(score) {

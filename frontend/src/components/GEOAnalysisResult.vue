@@ -199,9 +199,9 @@ function getScoreClass(score: number): string {
 
 function getScoreColor(score: number | undefined): string {
   if (!score) return '#909399'
-  if (score >= 80) return '#67c23a'
-  if (score >= 60) return '#e6a23c'
-  if (score >= 40) return '#f56c6c'
+  if (score >= 80) return '#10b981'
+  if (score >= 60) return '#f59e0b'
+  if (score >= 40) return '#ef4444'
   return '#909399'
 }
 
@@ -239,9 +239,9 @@ function getGradeType(grade: string): string {
   border-radius: 16px;
   border: 2px solid;
   
-  &.score-excellent { border-color: #67c23a; }
-  &.score-good { border-color: #e6a23c; }
-  &.score-medium { border-color: #f56c6c; }
+  &.score-excellent { border-color: #10b981; }
+  &.score-good { border-color: #f59e0b; }
+  &.score-medium { border-color: #ef4444; }
   &.score-poor { border-color: #909399; }
 }
 

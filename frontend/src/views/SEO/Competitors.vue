@@ -189,7 +189,7 @@ onMounted(() => {
 }
 
 .competitors-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
 }
 
 .competitor-name {

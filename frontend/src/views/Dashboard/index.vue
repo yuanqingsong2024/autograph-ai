@@ -12,8 +12,11 @@
         </el-button>
       </template>
 
-      <!-- 统计卡片 -->
-      <div class="stats-grid">
+      <!-- 统计卡片（l-grid 响应式网格：桌面3/平板2/移动1） -->
+      <div
+        data-testid="stats-grid"
+        class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1"
+      >
         <StatCard
           value="运行中"
           label="系统状态"
@@ -42,25 +45,65 @@
             新建内容
           </el-button>
         </template>
-        <div class="quick-actions">
-          <div class="action-item">
-            <span class="ti ti-pencil"></span>
+        <!-- 快捷操作（l-grid 响应式网格：桌面4/平板2/移动2，每项为键盘可达按钮） -->
+        <div
+          data-testid="quick-actions"
+          class="quick-actions l-grid l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2"
+        >
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="ai-creation"
+            aria-label="AI 创作"
+          >
+            <span class="ti ti-pencil" aria-hidden="true"></span>
             <span>AI 创作</span>
-          </div>
-          <div class="action-item">
-            <span class="ti ti-search"></span>
+          </button>
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="seo-analysis"
+            aria-label="SEO 分析"
+          >
+            <span class="ti ti-search" aria-hidden="true"></span>
             <span>SEO 分析</span>
-          </div>
-          <div class="action-item">
-            <span class="ti ti-sparkles"></span>
+          </button>
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="geo-optimization"
+            aria-label="GEO 优化"
+          >
+            <span class="ti ti-sparkles" aria-hidden="true"></span>
             <span>GEO 优化</span>
-          </div>
-          <div class="action-item">
-            <span class="ti ti-robot"></span>
+          </button>
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="ai-monitoring"
+            aria-label="AI 监控"
+          >
+            <span class="ti ti-robot" aria-hidden="true"></span>
             <span>AI 监控</span>
-          </div>
+          </button>
         </div>
       </PageCard>
+
+      <!-- 推荐内容 -->
+      <div class="dashboard-bottom">
+        <RecommendationPanel
+          title="热门话题"
+          type="trending"
+          :limit="8"
+          :show-filters="false"
+          class="recommendation-panel"
+          @topic-click="handleTopicClick"
+        />
+      </div>
 
       <!-- Tabs -->
       <el-tabs v-model="activeTab" class="dashboard-tabs">
@@ -82,6 +125,7 @@ import StatCard from "@/components/StatCard.vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
+import RecommendationPanel from "@/components/RecommendationPanel.vue";
 import { ElMessage } from "element-plus";
 
 const activeTab = ref("overview");
@@ -89,55 +133,73 @@ const activeTab = ref("overview");
 function refresh() {
   ElMessage.success("数据已刷新");
 }
+
+function handleTopicClick(topic: { id: string; title?: string }) {
+  ElMessage.info(`已选择话题: ${topic.title || topic.id}`);
+}
 </script>
 
 <style scoped lang="scss">
 .dashboard {
   width: 100%;
   min-height: 100vh;
+  /* 作用域内下沉底色，覆盖 page-background 的近白渐变，突出表面层次 */
+  background-color: var(--surface-sunken);
+  background-image: none;
 }
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+/* 统计卡片与快捷操作的网格统一交给 l-grid 响应式体系，此处仅做间隙收尾 */
+.stats-grid,
+.quick-actions {
   margin-bottom: 12px;
 }
 
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.action-item {
+.quick-action {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   padding: 16px;
-  background: #fafbfc;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  font-family: inherit;
+  color: inherit;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
 
   .ti {
     font-size: 24px;
-    color: #4a90d9;
+    color: var(--action-accent);
   }
 
   span:last-child {
     font-size: 12px;
-    color: #5a6778;
+    color: var(--text-body);
   }
 
   &:hover {
-    background: #e8f4fd;
-    transform: translateY(-2px);
-    
+    background: var(--surface-sunken);
+    border-color: var(--action-accent);
+    box-shadow: 0 2px 8px var(--color-shadow-light);
+    transform: translateY(-1px);
+
     .ti {
-      color: #3a7bc8;
+      color: var(--action-accent);
     }
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--action-accent);
+    outline-offset: 2px;
   }
 }
 
@@ -145,36 +207,37 @@ function refresh() {
   :deep(.el-tabs__header) {
     margin-bottom: 12px;
   }
-  
+
   :deep(.el-tabs__nav-wrap::after) {
     height: 1px;
-    background-color: #e2e6ea;
+    background-color: var(--border-subtle);
   }
-  
+
   :deep(.el-tabs__item) {
     font-size: 14px;
     height: 40px;
     line-height: 40px;
-    color: #5a6778;
-    
+    color: var(--text-body);
+
     &.is-active {
-      color: #4a90d9;
+      color: var(--action-accent);
       font-weight: 600;
     }
-    
+
     &:hover {
-      color: #4a90d9;
+      color: var(--action-accent);
     }
   }
 }
 
-@media (max-width: 768px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .quick-actions {
-    grid-template-columns: repeat(2, 1fr);
+.dashboard-bottom {
+  margin-bottom: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-action {
+    transition: none;
+    transform: none;
   }
 }
 </style>

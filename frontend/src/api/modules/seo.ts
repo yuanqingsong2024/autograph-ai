@@ -36,35 +36,35 @@ interface HistoryQuery {
 export const seo = {
   // 综合分析（纯本地计算，不调用 AI，但文本可能较长，用 aiService 长超时更稳）
   analyze: (params: AnalyzeParams) =>
-    aiService.post("/api/content-optimization/analyze", params),
+    aiService.post("/content-optimization/analyze", params),
 
   // AI 优化（调用大模型，长超时）
   optimize: (params: OptimizeParams) =>
-    aiService.post("/api/content-optimization/optimize", params),
+    aiService.post("/content-optimization/optimize", params),
 
   // 优化历史列表
   getHistory: (params?: HistoryQuery) =>
-    service.get("/api/content-optimization/history", { params }),
+    service.get("/content-optimization/history", { params }),
 
   // 优化历史详情
   getHistoryDetail: (id: string) =>
-    service.get(`/api/content-optimization/history/${parseInt(id, 10)}`),
+    service.get(`/content-optimization/history/${parseInt(id, 10)}`),
 
   // 删除历史
   deleteHistory: (id: string) =>
-    service.delete(`/api/content-optimization/history/${parseInt(id, 10)}`),
+    service.delete(`/content-optimization/history/${parseInt(id, 10)}`),
 
   // SEO 按次配额 + token/cost 配额快照
-  getQuota: () => service.get("/api/content-optimization/quota"),
+  getQuota: () => service.get("/content-optimization/quota"),
 
   // ===== 管理员端点 =====
   // 列出所有用户及其 SEO 配额（分页）
   adminListUsers: (params?: { page?: number; size?: number; query?: string }) =>
-    service.get("/api/content-optimization/admin/users", { params }),
+    service.get("/content-optimization/admin/users", { params }),
 
   // 设置指定用户套餐
   adminSetUserPlan: (userId: string, params: { plan: string; expiry?: string }) =>
-    service.put(`/api/content-optimization/admin/users/${parseInt(userId, 10)}/plan`, params),
+    service.put(`/content-optimization/admin/users/${parseInt(userId, 10)}/plan`, params),
 };
 
 // ============================================================================
@@ -122,16 +122,16 @@ export interface ScoreDistribution {
 
 export const seoDashboard = {
   // 获取 SEO 仪表盘概览
-  getOverview: () => service.get('/api/v1/seo/dashboard/overview'),
+  getOverview: () => service.get('/seo/dashboard/overview'),
 
   // 获取 SEO 告警
-  getAlerts: (limit: number = 10) => service.get('/api/v1/seo/dashboard/alerts', { params: { limit } }),
+  getAlerts: (limit: number = 10) => service.get('/seo/dashboard/alerts', { params: { limit } }),
 
   // 获取竞品概览
-  getCompetitorOverview: () => service.get('/api/v1/seo/dashboard/competitor-overview'),
+  getCompetitorOverview: () => service.get('/seo/dashboard/competitor-overview'),
 
   // 获取评分分布
-  getScoreDistribution: () => service.get('/api/v1/seo/dashboard/score-distribution'),
+  getScoreDistribution: () => service.get('/seo/dashboard/score-distribution'),
 }
 
 // ============================================================================
@@ -175,29 +175,29 @@ export interface ComparisonResult {
 
 export const seoCompetitors = {
   // 获取竞品列表
-  list: () => service.get('/api/v1/seo/competitors/list'),
+  list: () => service.get('/seo/competitors/list'),
 
   // 添加竞品
   add: (name: string, url: string) =>
-    service.post('/api/v1/seo/competitors/add', null, { params: { name, url } }),
+    service.post('/seo/competitors/add', null, { params: { name, url } }),
 
   // 删除竞品
-  delete: (id: number) => service.delete(`/api/v1/seo/competitors/${id}`),
+  delete: (id: number) => service.delete(`/seo/competitors/${id}`),
 
   // 分析竞品
-  analyze: (id: number) => service.post(`/api/v1/seo/competitors/${id}/analyze`),
+  analyze: (id: number) => service.post(`/seo/competitors/${id}/analyze`),
 
   // 获取竞品指标
   getMetrics: (id: number, url?: string) =>
-    service.get(`/api/v1/seo/competitors/${id}/metrics`, { params: { url } }),
+    service.get(`/seo/competitors/${id}/metrics`, { params: { url } }),
 
   // 与竞品对比
   compare: (competitorId: number, url: string) =>
-    service.post('/api/v1/seo/competitors/compare', { competitor_id: competitorId, url }),
+    service.post('/seo/competitors/compare', { competitor_id: competitorId, url }),
 
   // 发现竞品
   discover: (domain: string, limit: number = 10) =>
-    service.get('/api/v1/seo/competitors/discover', { params: { domain, limit } }),
+    service.get('/seo/competitors/discover', { params: { domain, limit } }),
 }
 
 // ============================================================================
@@ -227,24 +227,24 @@ export interface TrackedKeyword {
 export const seoKeywords = {
   // 发现关键词
   discover: (seedKeyword: string, limit: number = 20) =>
-    service.get('/api/v1/seo/keywords/discover', { params: { seed_keyword: seedKeyword, limit } }),
+    service.get('/seo/keywords/discover', { params: { seed_keyword: seedKeyword, limit } }),
 
   // 深度关键词研究
   research: (keyword: string) =>
-    service.get('/api/v1/seo/keywords/research', { params: { keyword } }),
+    service.get('/seo/keywords/research', { params: { keyword } }),
 
   // 获取追踪关键词
-  getTracked: () => service.get('/api/v1/seo/keywords/track'),
+  getTracked: () => service.get('/seo/keywords/track'),
 
   // 添加追踪关键词
   addTracked: (keyword: string, targetUrl?: string) =>
-    service.post('/api/v1/seo/keywords/track', null, { params: { keyword, target_url: targetUrl } }),
+    service.post('/seo/keywords/track', null, { params: { keyword, target_url: targetUrl } }),
 
   // 移除追踪关键词
   removeTracked: (id: number) =>
-    service.delete(`/api/v1/seo/keywords/track/${id}`),
+    service.delete(`/seo/keywords/track/${id}`),
 
   // 基于内容获取关键词建议
   suggest: (content: string, limit: number = 10) =>
-    service.get('/api/v1/seo/keywords/suggestions', { params: { content, limit } }),
+    service.get('/seo/keywords/suggestions', { params: { content, limit } }),
 }

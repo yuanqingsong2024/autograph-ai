@@ -1,0 +1,118 @@
+{
+  "light": [
+    {
+      "sel": ".provider-name",
+      "found": false
+    },
+    {
+      "sel": ".provider-type",
+      "found": false
+    },
+    {
+      "sel": ".stat-value",
+      "found": false
+    },
+    {
+      "sel": ".stat-label",
+      "found": false
+    },
+    {
+      "sel": ".api-key-status",
+      "found": false
+    },
+    {
+      "sel": ".platform-description",
+      "found": false
+    },
+    {
+      "sel": ".summary-number",
+      "found": false
+    },
+    {
+      "sel": ".summary-label",
+      "found": false
+    },
+    {
+      "sel": ".model-name",
+      "found": false
+    },
+    {
+      "sel": ".provider-card .card",
+      "found": false
+    },
+    {
+      "sel": ".provider-card",
+      "found": false
+    },
+    {
+      "sel": ".config-card",
+      "found": false
+    },
+    {
+      "sel": ".el-card",
+      "found": false
+    },
+    {
+      "sel": ".el-card__body",
+      "found": false
+    }
+  ],
+  "dark": [
+    {
+      "sel": ".provider-name",
+      "found": false
+    },
+    {
+      "sel": ".provider-type",
+      "found": false
+    },
+    {
+      "sel": ".stat-value",
+      "found": false
+    },
+    {
+      "sel": ".stat-label",
+      "found": false
+    },
+    {
+      "sel": ".api-key-status",
+      "found": false
+    },
+    {
+      "sel": ".platform-description",
+      "found": false
+    },
+    {
+      "sel": ".summary-number",
+      "found": false
+    },
+    {
+      "sel": ".summary-label",
+      "found": false
+    },
+    {
+      "sel": ".model-name",
+      "found": false
+    },
+    {
+      "sel": ".provider-card .card",
+      "found": false
+    },
+    {
+      "sel": ".provider-card",
+      "found": false
+    },
+    {
+      "sel": ".config-card",
+      "found": false
+    },
+    {
+      "sel": ".el-card",
+      "found": false
+    },
+    {
+      "sel": ".el-card__body",
+      "found": false
+    }
+  ]
+}

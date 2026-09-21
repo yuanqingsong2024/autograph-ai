@@ -21,33 +21,33 @@ interface WorkflowUpdateParams {
 
 export const workflows = {
   /** 获取工作流列表 */
-  list: () => service.get("/api/workflows"),
+  list: () => service.get("/workflows"),
 
   /** 获取单个工作流详情 */
-  get: (id: number) => service.get(`/api/workflows/${id}`),
+  get: (id: number) => service.get(`/workflows/${id}`),
 
   /** 创建工作流 */
   create: (params: WorkflowCreateParams) =>
-    service.post("/api/workflows", params),
+    service.post("/workflows", params),
 
   /** 更新工作流 */
   update: (id: number, params: WorkflowUpdateParams) =>
-    service.put(`/api/workflows/${id}`, params),
+    service.put(`/workflows/${id}`, params),
 
   /** 删除工作流 */
-  remove: (id: number) => service.delete(`/api/workflows/${id}`),
+  remove: (id: number) => service.delete(`/workflows/${id}`),
 
   /** 手动触发执行 */
-  run: (id: number) => service.post(`/api/workflows/${id}/run`),
+  run: (id: number) => service.post(`/workflows/${id}/run`),
 
   /** 获取执行历史 */
   runs: (id: number, limit: number = 20) =>
-    service.get(`/api/workflows/${id}/runs`, { params: { limit } }),
+    service.get(`/workflows/${id}/runs`, { params: { limit } }),
 
   /** 获取单次执行详情 */
   runDetail: (runId: number) =>
-    service.get(`/api/workflows/runs/${runId}`),
+    service.get(`/workflows/runs/${runId}`),
 
   /** 获取可用节点类型 */
-  nodeTypes: () => service.get("/api/workflows/meta/node-types"),
+  nodeTypes: () => service.get("/workflows/meta/node-types"),
 };

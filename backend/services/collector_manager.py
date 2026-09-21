@@ -15,7 +15,6 @@ from backend.services.collector_registry import CrawlerAdapterRegistry
 from backend.services.collectors.juhe_adapter import JuheAPIAdapter, JuheAPIError
 from backend.services.collectors.jina_adapter import JinaReaderAdapter, JinaReaderError
 from backend.services.collectors.dify_adapter import DifyAgentAdapter, DifyAPIError
-from backend.services.collectors.rsshub_adapter import RSSHubAdapter, RSSHubError
 from backend.services.config_manager import ConfigManager
 
 # 导入爬虫适配器
@@ -82,9 +81,6 @@ class CollectorManager:
         # 批量处理器
         self.batch_writer: Optional[DatabaseBatchWriter] = None
         
-        # RSSHub 适配器 - Requirements: 2.1
-        self.rsshub_adapter: Optional[RSSHubAdapter] = None
-        
         # 成本追踪
         self._cost_tracker = CollectorCostTracker()
     
@@ -136,35 +132,9 @@ class CollectorManager:
             # 注册默认爬虫适配器
             await self._register_default_crawlers()
             
-            # 初始化 RSSHub 适配器 - Requirements: 2.1
-            await self._initialize_rsshub_adapter()
-                
         except Exception as e:
             logger.error(f"适配器初始化失败: {str(e)}")
             raise
-    
-    async def _initialize_rsshub_adapter(self):
-        """
-        初始化 RSSHub 适配器
-        
-        RSSHub 作为降级数据源，当原生爬虫失败时自动切换
-        
-        Requirements: 2.1
-        """
-        try:
-            self.rsshub_adapter = RSSHubAdapter()
-            await self.rsshub_adapter.__aenter__()
-            
-            # 测试连接
-            is_healthy = await self.rsshub_adapter.test_connection()
-            if is_healthy:
-                logger.info("RSSHub 适配器初始化成功")
-            else:
-                logger.warning("RSSHub 适配器初始化成功，但服务连接测试失败")
-                
-        except Exception as e:
-            logger.warning(f"RSSHub 适配器初始化失败: {str(e)}，将继续使用其他数据源")
-            self.rsshub_adapter = None
     
     async def _register_default_crawlers(self):
         """注册默认的爬虫适配器（仅文章内容相关平台）"""
@@ -305,19 +275,6 @@ class CollectorManager:
         # 清理爬虫适配器
         for platform in list(self.crawler_adapters.keys()):
             await self.unregister_crawler(platform)
-        
-        # 清理 RSSHub 适配器 - Requirements: 1.4
-        if self.rsshub_adapter:
-            try:
-                # 先停止定期健康检查任务
-                await self.rsshub_adapter.stop_periodic_health_check()
-                # 然后关闭 session
-                await self.rsshub_adapter.__aexit__(None, None, None)
-                logger.info("RSSHub 适配器资源已清理")
-            except Exception as e:
-                logger.warning(f"清理 RSSHub 适配器失败: {str(e)}")
-            finally:
-                self.rsshub_adapter = None
         
         logger.info("所有适配器资源已清理")
 
@@ -531,7 +488,6 @@ class CollectorManager:
         try:
             # 根据source_type决定采集方式
             if source_type == "crawler":
-                # 使用爬虫，失败时自动降级到 RSSHub
                 crawler_success = False
                 if platform in self.crawler_adapters:
                     try:
@@ -548,25 +504,10 @@ class CollectorManager:
                             logger.info(f"爬虫采集 {platform}: {len(crawler_items)} 条")
                     except CrawlerError as e:
                         fallback_reason = f"爬虫采集失败: {str(e)}"
-                        logger.warning(f"{fallback_reason}，尝试降级到 RSSHub")
+                        logger.warning(fallback_reason)
                 
-                # 爬虫失败或无数据时，降级到 RSSHub
-                if not crawler_success and self.rsshub_adapter and self.rsshub_adapter.is_healthy():
-                    if platform in self.rsshub_adapter.get_supported_platforms():
-                        try:
-                            rsshub_items = await self._collect_from_rsshub(platform, max_count, keywords)
-                            if rsshub_items:
-                                items.extend(rsshub_items)
-                                actual_source_type = "rsshub"
-                                fallback_used = True
-                                self.call_stats["rsshub"] += 1
-                                logger.info(f"RSSHub采集 {platform}: {len(rsshub_items)} 条 (爬虫降级)")
-                        except (RSSHubError, CrawlerError) as e:
-                            logger.error(f"RSSHub 降级采集也失败: {str(e)}")
-                    else:
-                        logger.warning(f"RSSHub 不支持平台 {platform}")
-                elif not crawler_success:
-                    logger.warning(f"平台 {platform} 爬虫采集失败且 RSSHub 不可用")
+                if not crawler_success:
+                    logger.warning(f"平台 {platform} 爬虫采集失败或无数据")
             
             elif source_type == "api":
                 # 仅使用API
@@ -653,30 +594,9 @@ class CollectorManager:
                         logger.info(f"爬虫采集 {platform}: {len(crawler_items)} 条 (故障转移)")
                     except CrawlerError as e:
                         crawler_error = f"爬虫采集失败: {str(e)}"
-                        logger.warning(f"{crawler_error}，尝试切换到RSSHub")
-                        
-                        # 如果爬虫也失败，尝试 RSSHub - Requirements: 4.1, 4.2
-                        rsshub_success = False
-                        if self.rsshub_adapter and self.rsshub_adapter.is_healthy():
-                            try:
-                                rsshub_items = await self._collect_from_rsshub(
-                                    platform,
-                                    max_count,
-                                    keywords
-                                )
-                                if rsshub_items:
-                                    items.extend(rsshub_items)
-                                    actual_source_type = "rsshub"
-                                    fallback_used = True
-                                    fallback_reason = crawler_error
-                                    self.call_stats["rsshub"] += 1
-                                    rsshub_success = True
-                                    logger.info(f"RSSHub采集 {platform}: {len(rsshub_items)} 条 (故障转移)")
-                            except (RSSHubError, CrawlerError) as e:
-                                logger.warning(f"RSSHub采集失败: {str(e)}，尝试切换到AI智能采集")
-                        
-                        # 如果 RSSHub 也失败，尝试AI智能采集
-                        if not rsshub_success and self.jina_adapter:
+                        logger.warning(f"{crawler_error}，尝试切换到AI智能采集")
+
+                        if self.jina_adapter:
                             try:
                                 platform_urls = {
                                     "weibo": "https://s.weibo.com/top/summary",
@@ -715,44 +635,8 @@ class CollectorManager:
                         self.call_stats["crawler"] += 1
                         logger.info(f"爬虫采集 {platform}: {len(crawler_items)} 条")
                     except CrawlerError as e:
-                        logger.warning(f"爬虫采集失败: {str(e)}，尝试切换到RSSHub")
-                        
-                        # 爬虫失败，尝试 RSSHub - Requirements: 4.1, 4.2
-                        if self.rsshub_adapter and self.rsshub_adapter.is_healthy():
-                            try:
-                                rsshub_items = await self._collect_from_rsshub(
-                                    platform,
-                                    max_count,
-                                    keywords
-                                )
-                                if rsshub_items:
-                                    items.extend(rsshub_items)
-                                    actual_source_type = "rsshub"
-                                    fallback_used = True
-                                    fallback_reason = f"爬虫采集失败: {str(e)}"
-                                    self.call_stats["rsshub"] += 1
-                                    logger.info(f"RSSHub采集 {platform}: {len(rsshub_items)} 条 (故障转移)")
-                            except (RSSHubError, CrawlerError) as rsshub_e:
-                                logger.error(f"RSSHub采集也失败: {str(rsshub_e)}")
+                        logger.warning(f"爬虫采集失败: {str(e)}")
                 
-                # 如果没有爬虫但有 RSSHub，直接使用 RSSHub - Requirements: 4.1
-                if not api_success and not self.juhe_adapter and platform not in self.crawler_adapters:
-                    if self.rsshub_adapter and self.rsshub_adapter.is_healthy():
-                        if platform in self.rsshub_adapter.get_supported_platforms():
-                            try:
-                                rsshub_items = await self._collect_from_rsshub(
-                                    platform,
-                                    max_count,
-                                    keywords
-                                )
-                                if rsshub_items:
-                                    items.extend(rsshub_items)
-                                    actual_source_type = "rsshub"
-                                    self.call_stats["rsshub"] += 1
-                                    logger.info(f"RSSHub采集 {platform}: {len(rsshub_items)} 条")
-                            except (RSSHubError, CrawlerError) as e:
-                                logger.error(f"RSSHub采集失败: {str(e)}")
-            
             # AI优化（如果启用）
             if use_ai_optimization and items and self.dify_adapter:
                 try:
@@ -1147,10 +1031,6 @@ class CollectorManager:
             })
         stats["crawlers"] = crawler_stats
         
-        # RSSHub 统计 - Requirements: 2.1
-        if self.rsshub_adapter:
-            stats["rsshub"] = self.rsshub_adapter.get_health_status()
-        
         # 内存使用情况
         try:
             stats["memory"] = MemoryOptimizer.get_memory_usage()
@@ -1167,8 +1047,7 @@ class CollectorManager:
             "juhe": 0,
             "jina": 0,
             "dify": 0,
-            "crawler": 0,
-            "rsshub": 0
+            "crawler": 0
         }
         logger.info("统计信息已重置")
     
@@ -1207,16 +1086,6 @@ class CollectorManager:
                 results["dify"] = False
         else:
             results["dify"] = False
-        
-        # 测试 RSSHub - Requirements: 2.1
-        if self.rsshub_adapter:
-            try:
-                results["rsshub"] = await self.rsshub_adapter.test_connection()
-            except Exception as e:
-                logger.error(f"RSSHub测试失败: {str(e)}")
-                results["rsshub"] = False
-        else:
-            results["rsshub"] = False
         
         return results
     
@@ -1364,119 +1233,6 @@ class CollectorManager:
             
             logger.error(f"爬虫采集失败 {platform}: {str(e)}")
             raise
-    
-    async def _collect_from_rsshub(
-        self,
-        platform: str,
-        max_count: int,
-        keywords: Optional[List[str]] = None
-    ) -> List[Dict[str, Any]]:
-        """
-        使用 RSSHub 采集数据
-        
-        作为原生爬虫的降级数据源，当原生爬虫失败时自动切换到 RSSHub
-        
-        注意：RSSHub 不支持真正的关键词搜索，只能获取热搜后进行过滤。
-        如果关键词过滤后无结果，会返回该平台的热搜数据并标记为"无匹配关键词"。
-        
-        Args:
-            platform: 平台名称
-            max_count: 最大数量
-            keywords: 关键词列表（可选）
-            
-        Returns:
-            采集的数据列表
-            
-        Requirements: 4.1, 4.2
-        """
-        if not self.rsshub_adapter:
-            raise RSSHubError("RSSHub 适配器未初始化")
-        
-        if not self.rsshub_adapter.is_healthy():
-            raise RSSHubError("RSSHub 服务不健康")
-        
-        # 检查平台是否支持
-        if platform not in self.rsshub_adapter.get_supported_platforms():
-            raise RSSHubError(f"RSSHub 不支持平台: {platform}")
-        
-        try:
-            start_time = datetime.now()
-            
-            # 检查是否有有效的关键词
-            has_keywords = keywords and len(keywords) > 0 and any(k.strip() for k in keywords if k)
-            valid_keywords = [k.strip() for k in keywords if k and k.strip()] if has_keywords else []
-            
-            items = []
-            keyword_matched = False
-            
-            if has_keywords:
-                # 尝试使用关键词搜索（RSSHub 通过过滤实现）
-                logger.info(f"RSSHub 关键词搜索 {platform}: keywords={valid_keywords}")
-                
-                # 先获取该平台的热搜数据
-                platform_items = await self.rsshub_adapter.fetch_platform_data(platform, max_count * 3)
-                
-                # 在本地进行关键词过滤
-                keywords_lower = [k.lower() for k in valid_keywords]
-                for item in platform_items:
-                    title = (item.get('title') or '').lower()
-                    content = (item.get('content') or '').lower()
-                    combined_text = f"{title} {content}"
-                    
-                    matched = [kw for kw in valid_keywords if kw.lower() in combined_text]
-                    if matched:
-                        item['matched_keywords'] = matched
-                        item['relevance_score'] = len(matched) / len(valid_keywords)
-                        items.append(item)
-                        keyword_matched = True
-                
-                # 如果关键词过滤后无结果，返回热搜数据并标记
-                # 限制为 5 条，避免返回过多无关数据
-                if not items:
-                    fallback_count = min(5, max_count)  # 无匹配时最多返回5条热搜
-                    logger.warning(
-                        f"RSSHub 关键词搜索 {platform} 无匹配结果 (keywords={valid_keywords})，"
-                        f"返回 {fallback_count} 条热搜数据"
-                    )
-                    items = platform_items[:fallback_count]
-                    # 标记为无匹配关键词
-                    for item in items:
-                        item['matched_keywords'] = []
-                        item['relevance_score'] = 0.0
-                        if 'metadata' not in item:
-                            item['metadata'] = {}
-                        item['metadata']['keyword_search_fallback'] = True
-                        item['metadata']['original_keywords'] = valid_keywords
-                else:
-                    # 按相关度排序并限制数量
-                    items.sort(key=lambda x: x.get('relevance_score', 0), reverse=True)
-                    items = items[:max_count]
-            else:
-                # 获取热搜数据
-                items = await self.rsshub_adapter.fetch_platform_data(platform, max_count)
-            
-            response_time = (datetime.now() - start_time).total_seconds()
-            
-            # 为每个项目添加 method_used 标记 - Requirements: 4.2
-            for item in items:
-                if 'metadata' not in item:
-                    item['metadata'] = {}
-                item['metadata']['method_used'] = 'rsshub'
-                item['metadata']['source_type'] = 'rsshub'
-                if has_keywords:
-                    item['metadata']['search_keywords'] = valid_keywords
-                    item['metadata']['is_keyword_search'] = True
-                    item['metadata']['keyword_matched'] = keyword_matched
-            
-            logger.info(
-                f"RSSHub 采集 {platform}: {len(items)} 条，耗时 {response_time:.2f}秒"
-                f"{' (关键词匹配)' if keyword_matched else ' (热搜数据)' if has_keywords else ''}"
-            )
-            return items
-            
-        except Exception as e:
-            logger.error(f"RSSHub 采集失败 {platform}: {str(e)}")
-            raise RSSHubError(f"RSSHub 采集失败: {str(e)}")
     
     def _select_data_source(
         self,
@@ -1641,8 +1397,7 @@ class CollectorManager:
             self.juhe_adapter is not None or
             self.jina_adapter is not None or
             self.dify_adapter is not None or
-            len(self.crawler_adapters) > 0 or  # 爬虫也算作可用的采集方式
-            (self.rsshub_adapter is not None and self.rsshub_adapter.is_healthy())  # RSSHub
+            len(self.crawler_adapters) > 0  # 爬虫也算作可用的采集方式
         )
     
     def get_configured_services(self) -> Dict[str, bool]:
@@ -1656,8 +1411,7 @@ class CollectorManager:
             "juhe": self.juhe_adapter is not None,
             "jina_reader": self.jina_adapter is not None,
             "dify": self.dify_adapter is not None,
-            "crawler": len(self.crawler_adapters) > 0,
-            "rsshub": self.rsshub_adapter is not None and self.rsshub_adapter.is_healthy()
+            "crawler": len(self.crawler_adapters) > 0
         }
 
 

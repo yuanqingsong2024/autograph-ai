@@ -1,9 +1,14 @@
 """
 内容审核和变形 API 路由
 """
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from pydantic import BaseModel
 from typing import Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
+from backend.middleware.auth_middleware import get_current_user
 from backend.services.content_audit import (
     audit_content,
     AuditMode,
@@ -16,7 +21,7 @@ from backend.services.content_adaptation import (
 )
 
 
-router = APIRouter(prefix="/workspace", tags=["内容工作台"])
+router = APIRouter(tags=["内容工作台"])
 
 
 # 请求/响应模型
@@ -168,3 +173,44 @@ async def process_content(request: ProcessRequest):
         ),
         adapted=adapted,
     )
+
+
+@router.post("/upload")
+async def upload_content_file(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    上传内容文件并提取文本
+
+    支持 txt/md 等纯文本格式直接读取；其他文本格式尝试按 UTF-8 解码。
+    前端工作台通过 el-upload 上传，返回 {content: "提取的文本"}。
+
+    Returns:
+        {content: str} 提取到的文本内容
+    """
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="未提供文件名")
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="文件内容为空")
+
+    # 限制上传大小（10MB），避免大文件拖垮内存
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="文件过大，最大支持 10MB")
+
+    try:
+        content = data.decode("utf-8")
+    except UnicodeDecodeError:
+        # 非 UTF-8 文本格式（如带 BOM 的 GBK）尝试常见编码
+        try:
+            content = data.decode("gbk")
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=400, detail="无法解析文件编码，请上传 txt/md 文本文件")
+
+    if not content.strip():
+        raise HTTPException(status_code=400, detail="文件内容为空")
+
+    logger.info(f"用户 {current_user['id']} 上传文件 {file.filename}（{len(content)} 字符）")
+    return {"success": True, "message": "文件上传成功", "data": {"content": content}}
