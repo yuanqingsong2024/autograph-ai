@@ -468,11 +468,16 @@ export class ThemeSystemManager {
       // 添加当前主题类
       el.classList.add(`theme-${themeName}`);
 
-      // 添加或移除 dark 类
+      // 添加或移除 dark 类（保持 html.dark 兼容）
       if (themeName === THEME_TYPES.DARK) {
         el.classList.add("dark");
       } else {
         el.classList.remove("dark");
+      }
+
+      // 统一规范状态源：html[data-theme]（与 ThemeSwitcher 写到同一处）
+      if (el === html) {
+        html.dataset.theme = themeName === THEME_TYPES.DARK ? "dark" : "light";
       }
 
       // 添加过渡类

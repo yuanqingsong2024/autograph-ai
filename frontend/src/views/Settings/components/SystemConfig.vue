@@ -174,7 +174,7 @@ onMounted(() => {
 }
 
 .config-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
 }
 
 :deep(.el-input.is-disabled .el-input__wrapper) {

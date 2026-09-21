@@ -1,7 +1,7 @@
 """SEO keyword endpoints."""
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from datetime import datetime
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.middleware.auth_middleware import get_current_user
@@ -33,12 +33,22 @@ async def get_tracked_keywords(current_user: dict = Depends(get_current_user), d
 
 
 @router.post("/track", response_model=BaseResponse)
-async def add_tracked_keyword(keyword: str = Query(..., min_length=1, max_length=255), target_url: Optional[str] = None, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    row = SavedKeyword(user_id=_user_id(current_user), keyword=keyword.strip(), tags="[]")
+async def add_tracked_keyword(
+    request: Dict[str, Any] = {},
+    keyword: Optional[str] = Query(None),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # 支持 Query 和 Body 两种参数格式
+    actual_keyword = keyword or request.get("keyword")
+    if not actual_keyword:
+        raise HTTPException(status_code=400, detail="缺少 keyword 参数")
+
+    row = SavedKeyword(user_id=_user_id(current_user), keyword=actual_keyword.strip(), tags="[]")
     db.add(row)
     db.commit()
     db.refresh(row)
-    return BaseResponse(message="关键词已添加追踪", data={"id": row.id, "keyword": row.keyword, "target_url": target_url, "added_at": (row.created_at or datetime.now()).isoformat()})
+    return BaseResponse(message="关键词已添加追踪", data={"id": row.id, "keyword": row.keyword, "target_url": None, "added_at": (row.created_at or datetime.now()).isoformat()})
 
 
 @router.delete("/track/{keyword_id}", response_model=BaseResponse)

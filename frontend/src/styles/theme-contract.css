@@ -1,31 +1,61 @@
 /**
  * Semantic Theme Contract
  *
- * This file is the stable consumption API for theme-aware styles. The
- * existing --color-* and --theme-* names remain available as compatibility
- * aliases so this contract can be adopted incrementally.
+ * This file is the stable consumption API for theme-aware styles. It owns the
+ * complete set of semantic surface/text/border/action/status tokens for BOTH
+ * modes with explicit values (not indirect var() chains), so lower layers with
+ * duplicated --color-* vocabularies cannot pollute the final resolved colors.
+ *
+ * Readability contract (locked by src/test/theme-contract.spec.ts):
+ *   - body text (text-strong / text-primary / text-secondary) vs surface-card >= 4.5:1
+ *   - muted / status text vs surface-card >= 3:1
+ *
+ * The existing --theme-* names remain available as compatibility aliases so
+ * this contract can be adopted incrementally.
  */
 
 :root {
-  /* Surfaces */
-  --surface-page: var(--color-bg-page);
-  --surface-card: var(--color-bg-base);
-  --surface-elevated: var(--color-bg-overlay);
+  /* ==================== Surfaces ==================== */
+  --surface-page: #f7f8fa;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  /* 暖炭/墨色可读性：下沉底色（仪表盘作用域内覆盖页面基底的近白渐变） */
+  --surface-sunken: #f2f4f7;
+  /* 遮罩（modal 后的半透明层） */
+  --surface-overlay: rgba(2, 6, 23, 0.55);
 
-  /* Text hierarchy */
-  --text-primary: var(--color-text-primary);
-  --text-secondary: var(--color-text-regular);
-  --text-tertiary: var(--color-text-secondary);
+  /* ==================== Text hierarchy ==================== */
+  --text-strong: #111827;
+  --text-primary: #1f2937;
+  --text-secondary: #475569;
+  --text-tertiary: #64748b;
+  --text-muted: #64748b;
+  --text-placeholder: #9ca3af;
+  --text-disabled: #9ca3af;
+  --text-inverse: #ffffff;
+  /* 墨色可读性文字层级（浅色下为高对比炭灰/板岩） */
+  --text-ink: #172033;
+  --text-body: #475569;
 
-  /* Borders */
-  --border-default: var(--color-border-default, var(--color-border-base));
-  --border-subtle: var(--color-border-subtle, var(--color-border-lighter));
+  /* ==================== Borders ==================== */
+  --border-strong: #cbd5e1;
+  --border-default: #dbe2ec;
+  --border-subtle: #e6ebf3;
 
-  /* Actions and statuses */
-  --action-primary: var(--color-primary-500);
-  --status-success: var(--color-success-500, var(--color-success));
-  --status-warning: var(--color-warning-500, var(--color-warning));
-  --status-danger: var(--color-danger-500, var(--color-danger));
+  /* ==================== Actions ==================== */
+  --action-primary: #2563eb;
+  --action-primary-hover: #1d4ed8;
+  --action-primary-active: #1e40af;
+  /* 焦点环（可见外环，保证键盘可达性） */
+  --action-primary-focus: #1d4ed8;
+  /* 强调蓝：仪表盘可交互元素（快捷操作图标、焦点环） */
+  --action-accent: #2563eb;
+
+  /* ==================== Statuses ==================== */
+  --status-success: #15803d;
+  --status-warning: #b45309;
+  --status-danger: #dc2626;
+  --status-info: #1d4ed8;
 
   /* Elevation and translucent surfaces */
   --shadow-card: var(--shadow-md, var(--color-shadow-base));
@@ -46,7 +76,7 @@
   --theme-button-default-bg: var(--color-bg-base);
   --theme-button-default-border: var(--color-border-base);
   --theme-button-default-hover: var(--color-bg-light);
-  --theme-button-default-text: var(--color-text-regular);
+  --theme-button-default-text: var(--text-primary);
   --theme-button-primary-bg: var(--color-primary);
   --theme-button-primary-hover: var(--color-primary-600);
   --theme-button-primary-text: var(--color-white);
@@ -59,41 +89,44 @@
   --theme-dialog-bg: var(--color-bg-base);
   --theme-dialog-border: var(--color-border-lighter);
   --theme-dialog-header-bg: var(--color-bg-page);
+  --theme-dialog-shadow: var(--shadow-xl);
 
   --theme-disabled-bg: var(--color-bg-page);
-  --theme-disabled-text: var(--color-text-disabled, var(--color-text-placeholder));
+  --theme-disabled-text: var(--text-disabled);
   --theme-hover-bg: var(--color-bg-page);
 
   --theme-input-bg: var(--color-bg-base);
-  --theme-input-border: var(--color-border-base);
-  --theme-input-border-focus: var(--color-primary);
-  --theme-input-border-hover: var(--color-text-placeholder);
-  --theme-input-placeholder: var(--color-text-placeholder);
-  --theme-input-text: var(--color-text-regular);
+  --theme-input-border: var(--border-default);
+  --theme-input-border-focus: var(--action-primary);
+  --theme-input-border-hover: var(--border-strong);
+  --theme-input-placeholder: var(--text-placeholder);
+  --theme-input-text: var(--text-primary);
+  --theme-input-disabled-bg: var(--color-bg-page);
+  --theme-input-disabled-text: var(--text-disabled);
 
   --theme-menu-active-bg: var(--color-primary-subtle);
   --theme-menu-active-border: var(--color-primary);
-  --theme-menu-active-desc: var(--color-text-secondary);
-  --theme-menu-active-text: var(--color-primary);
+  --theme-menu-active-desc: var(--action-primary-hover);
+  --theme-menu-active-text: var(--action-primary-active);
 
   --theme-page-header-gradient: var(--gradient-primary);
   --theme-primary-600: var(--color-primary-600);
 
-  --theme-scrollbar-thumb: var(--color-text-placeholder);
-  --theme-scrollbar-thumb-hover: var(--color-text-secondary);
+  --theme-scrollbar-thumb: var(--text-muted);
+  --theme-scrollbar-thumb-hover: var(--text-secondary);
   --theme-scrollbar-track: var(--color-bg-page);
 
   --theme-sidebar-bg: var(--color-bg-base);
   --theme-sidebar-item-active: var(--color-primary);
   --theme-sidebar-item-hover: var(--color-primary-subtle);
-  --theme-sidebar-text: var(--color-text-primary);
-  --theme-sidebar-text-hover: var(--color-primary);
+  --theme-sidebar-text: var(--text-primary);
+  --theme-sidebar-text-hover: var(--action-primary);
 
   --theme-stat-card-header-bg: var(--color-bg-overlay);
-  --theme-stat-card-header-border: var(--color-border-subtle);
-  --theme-stat-card-header-label: var(--color-text-secondary);
+  --theme-stat-card-header-border: var(--border-subtle);
+  --theme-stat-card-header-label: var(--text-muted);
   --theme-stat-card-header-shadow: var(--shadow-sm);
-  --theme-stat-card-header-value: var(--color-primary-500);
+  --theme-stat-card-header-value: var(--action-primary);
 
   --theme-table-bg: var(--color-bg-base);
   --theme-table-header-bg: var(--color-bg-page);
@@ -102,26 +135,26 @@
 
   --theme-tag-bg: var(--color-primary-subtle);
   --theme-tag-border: var(--color-primary-600);
-  --theme-tag-text: var(--color-primary-500);
+  --theme-tag-text: var(--action-primary);
 
-  --theme-text-content: var(--color-text-primary);
-  --theme-text-disabled: var(--color-text-disabled, var(--color-text-placeholder));
-  --theme-text-emphasis: var(--color-primary-600);
-  --theme-text-heading: var(--color-text-primary);
-  --theme-text-helper: var(--color-text-secondary);
-  --theme-text-placeholder: var(--color-text-placeholder);
-  --theme-text-subtitle: var(--color-text-secondary);
+  --theme-text-content: var(--text-primary);
+  --theme-text-disabled: var(--text-disabled);
+  --theme-text-emphasis: var(--action-primary-hover);
+  --theme-text-heading: var(--text-strong);
+  --theme-text-helper: var(--text-tertiary);
+  --theme-text-placeholder: var(--text-placeholder);
+  --theme-text-subtitle: var(--text-secondary);
 
   --theme-text-primary: var(--text-primary);
   --theme-text-regular: var(--text-secondary);
-  --theme-text-secondary: var(--text-tertiary);
+  --theme-text-secondary: var(--text-secondary);
   --theme-text-tertiary: var(--text-tertiary);
 
   --theme-border-base: var(--border-default);
   --theme-border-default: var(--border-default);
   --theme-border-light: var(--border-subtle);
   --theme-border-lighter: var(--border-subtle);
-  --theme-border-primary: var(--border-default);
+  --theme-border-primary: var(--border-strong);
   --theme-border-secondary: var(--border-subtle);
 
   --theme-primary: var(--action-primary);
@@ -130,6 +163,7 @@
   --theme-warning: var(--status-warning);
   --theme-danger: var(--status-danger);
   --theme-error: var(--status-danger);
+  --theme-info: var(--status-info);
 
   --theme-shadow-md: var(--shadow-card);
   --theme-shadow-light: var(--color-shadow-light);
@@ -144,26 +178,48 @@
   --dc-border-dark: #334155;
 }
 
-/* Canonical dark-theme selector block. Theme switching still owns the
- * selector state; this contract only follows the existing state. */
+/* Canonical dark-theme selector block. Theme switching owns the selector
+ * state (html[data-theme] + html.dark); this contract only follows the
+ * existing state so both selectors resolve to the same tokens. */
 html.dark,
 body.dark,
 [data-theme="dark"] {
-  --surface-page: var(--color-bg-page);
-  --surface-card: var(--color-bg-base);
-  --surface-elevated: var(--color-bg-overlay);
+  /* ==================== Surfaces ==================== */
+  --surface-page: #0f1420;
+  --surface-card: #1a2233;
+  --surface-elevated: #232d40;
+  --surface-sunken: #0a0e16;
+  --surface-overlay: rgba(2, 6, 23, 0.6);
 
-  --text-primary: var(--color-text-primary);
-  --text-secondary: var(--color-text-regular);
-  --text-tertiary: var(--color-text-secondary);
+  /* ==================== Text hierarchy ==================== */
+  --text-strong: #f3f6fb;
+  --text-primary: #e2e8f0;
+  --text-secondary: #cbd5e1;
+  --text-tertiary: #94a3b8;
+  --text-muted: #94a3b8;
+  --text-placeholder: #64748b;
+  --text-disabled: #475569;
+  --text-inverse: #0f172a;
+  --text-ink: #f3f6fb;
+  --text-body: #cbd5e1;
 
-  --border-default: var(--color-border-default, var(--color-border-base));
-  --border-subtle: var(--color-border-subtle, var(--color-border-lighter));
+  /* ==================== Borders ==================== */
+  --border-strong: #334155;
+  --border-default: #2b3648;
+  --border-subtle: #222c3c;
 
-  --action-primary: var(--color-primary-500);
-  --status-success: var(--color-success-500, var(--color-success));
-  --status-warning: var(--color-warning-500, var(--color-warning));
-  --status-danger: var(--color-danger-500, var(--color-danger));
+  /* ==================== Actions ==================== */
+  --action-primary: #60a5fa;
+  --action-primary-hover: #93c5fd;
+  --action-primary-active: #3b82f6;
+  --action-primary-focus: #93c5fd;
+  --action-accent: #60a5fa;
+
+  /* ==================== Statuses ==================== */
+  --status-success: #4ade80;
+  --status-warning: #fbbf24;
+  --status-danger: #f87171;
+  --status-info: #60a5fa;
 
   --shadow-card: var(--shadow-md, var(--color-shadow-base));
   --glass-background: var(--gradient-glass, var(--bg-glass-default));

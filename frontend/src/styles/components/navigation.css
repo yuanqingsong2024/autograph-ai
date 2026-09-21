@@ -36,7 +36,7 @@
 
 /* Menu item default state */
 :not(.dark) .sidebar-menu .el-menu-item {
-  color: var(--color-gray-800) !important;
+  color: var(--text-primary) !important;
   background: transparent !important;
   margin: 6px 12px !important;
   border-radius: 12px !important;
@@ -51,7 +51,7 @@
 
 /* Menu item icons */
 :not(.dark) .sidebar-menu .el-menu-item .el-icon {
-  color: var(--color-gray-600) !important;
+  color: var(--text-secondary) !important;
   font-size: 18px !important;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
@@ -109,7 +109,7 @@
 
 /* Sub-menu title */
 :not(.dark) .sidebar-menu .el-sub-menu__title {
-  color: var(--color-gray-700) !important;
+  color: var(--text-secondary) !important;
   background: transparent !important;
   margin: 6px 12px !important;
   border-radius: 12px !important;
@@ -124,7 +124,7 @@
 }
 
 :not(.dark) .sidebar-menu .el-sub-menu__title .el-icon {
-  color: var(--color-gray-500) !important;
+  color: var(--text-tertiary) !important;
 }
 
 :not(.dark) .sidebar-menu .el-sub-menu__title:hover .el-icon {
@@ -157,7 +157,7 @@
 }
 
 :not(.dark) .sidebar-footer .version {
-  color: var(--color-gray-500) !important;
+  color: var(--text-tertiary) !important;
   font-weight: 500 !important;
 }
 
@@ -328,7 +328,7 @@
 }
 
 .dark .sidebar-footer .version {
-  color: var(--color-gray-400) !important;
+  color: var(--text-muted) !important;
   font-weight: 500 !important;
 }
 
@@ -556,7 +556,7 @@
 }
 
 :not(.dark) .sidebar-footer .version-label {
-  color: #9ca3af !important;
+  color: var(--text-placeholder) !important;
   font-size: 10px !important;
   font-weight: 500 !important;
   text-transform: uppercase !important;
@@ -565,7 +565,7 @@
 }
 
 :not(.dark) .sidebar-footer .version-number {
-  color: var(--color-gray-700) !important;
+  color: var(--text-secondary) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace !important;
@@ -1011,5 +1011,71 @@
 
   .user-avatar::before {
     animation: none;
+  }
+}
+
+/* ========================================
+   USER DROPDOWN MENU — 账户菜单（中文信息契约）
+   Requirements: 用户菜单原语（DESIGN.md 第 6 节）
+   下拉菜单经 teleport 渲染到 body，因此需在全局作用域提供样式
+   ======================================== */
+
+/* 菜单身份区 */
+.user-dropdown-menu .user-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.user-dropdown-menu .user-menu-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.user-dropdown-menu .user-menu-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.user-dropdown-menu .user-menu-email {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+/* 菜单项交互状态 */
+.user-dropdown-menu .el-dropdown-menu__item {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.user-dropdown-menu .el-dropdown-menu__item:active {
+  background: var(--color-overlay-medium);
+}
+
+.user-dropdown-menu .el-dropdown-menu__item:focus-visible {
+  outline: 2px solid var(--action-accent);
+  outline-offset: -2px;
+}
+
+.dark .user-dropdown-menu .el-dropdown-menu__item:focus-visible {
+  outline-color: var(--action-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-dropdown-menu .el-dropdown-menu__item {
+    transition: none;
   }
 }

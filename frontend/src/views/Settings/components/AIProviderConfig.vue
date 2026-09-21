@@ -396,7 +396,7 @@ onMounted(async () => {
 .provider-detail {
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   padding: 16px;
   flex: 1;
 }
@@ -429,7 +429,7 @@ onMounted(async () => {
   gap: 12px;
   padding: 10px 12px;
   background: var(--el-fill-color-light);
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   transition: all 0.15s ease;
 }
 
@@ -469,13 +469,13 @@ onMounted(async () => {
 .meta-tag {
   font-size: 11px;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs, 4px);
   background: var(--el-fill-color);
   color: var(--el-text-color-secondary);
 }
 
 .meta-tag.price {
-  background: var(--el-color-success-light-9);
+  background: var(--color-success-50, #f0fdf4);
   color: var(--el-color-success);
 }
 
@@ -492,7 +492,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   background: var(--el-fill-color-light);
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
 }
 
 /* 辅助 */

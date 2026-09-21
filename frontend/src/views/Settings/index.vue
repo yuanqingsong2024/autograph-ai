@@ -475,7 +475,7 @@ onMounted(() => {
 
 /* 菜单卡片样式 */
 .menu-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md, 12px);
   border: 1px solid #e8e8e8;
 }
 
@@ -498,7 +498,7 @@ onMounted(() => {
 
 .menu-item-enhanced {
   margin-bottom: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   transition: all 0.3s ease;
 }
 
@@ -521,7 +521,7 @@ onMounted(() => {
 .menu-item-icon {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm, 8px);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,0 +1,30 @@
+- generic [active] [ref=f1e1]:
+  - generic:
+    - img "Autograph.ai"
+    - generic: 智能内容创作与发布平台
+  - generic [ref=f1e6]:
+    - generic [ref=f1e7]:
+      - generic [ref=f1e8]:
+        - img "Logo" [ref=f1e10]
+        - generic [ref=f1e13]:
+          - generic [ref=f1e14]: GEO/SEO 优化
+          - generic [ref=f1e17]: AI 内容生成
+          - generic [ref=f1e20]: 网站审计
+      - generic [ref=f1e23]:
+        - generic [ref=f1e24]: System Online
+        - generic [ref=f1e27]: v1.0.0
+    - generic [ref=f1e29]:
+      - generic [ref=f1e30]:
+        - heading "欢迎回来" [level=2] [ref=f1e31]
+        - paragraph [ref=f1e32]: 登录以访问 GEO/SEO 内容优化平台
+      - generic [ref=f1e33]:
+        - textbox "请输入用户名或邮箱" [ref=f1e43]
+        - textbox "请输入密码" [ref=f1e54]
+        - generic [ref=f1e55]:
+          - generic [ref=f1e56] [cursor=pointer]:
+            - generic [ref=f1e57]:
+              - checkbox "记住我"
+            - generic [ref=f1e59]: 记住我
+          - generic [ref=f1e60] [cursor=pointer]: 忘记密码？
+        - button "立即登录" [ref=f1e61]
+      - generic [ref=f1e63]: 还没有账号？注册新账户

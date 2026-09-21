@@ -26,39 +26,39 @@ defineProps<{
 
 <style scoped lang="scss">
 .page-card {
-  background: white;
+  background: var(--surface-card);
   border-radius: 10px;
-  border: 1px solid #e2e6ea;
-  box-shadow: 0 1px 4px rgba(74, 144, 217, 0.06);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 4px var(--color-shadow-light);
   margin-bottom: 12px;
   overflow: hidden;
   transition: box-shadow 0.2s ease;
 
   &:hover {
-    box-shadow: 0 2px 8px rgba(74, 144, 217, 0.1);
+    box-shadow: 0 2px 8px var(--color-shadow-base);
   }
 }
 
 .card-header {
   padding: 12px 16px;
-  border-bottom: 1px solid #e2e6ea;
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fafbfc;
+  background: var(--surface-sunken);
 }
 
 .card-title {
   font-size: 13px;
   font-weight: 600;
-  color: #2d3748;
+  color: var(--text-ink);
   display: flex;
   align-items: center;
   gap: 8px;
   
   .ti {
     font-size: 16px;
-    color: #4a90d9;
+    color: var(--action-accent);
   }
 }
 

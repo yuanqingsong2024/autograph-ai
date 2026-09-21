@@ -65,19 +65,17 @@ async def execute_workflow(
             WorkflowConfig
         )
         
-        # 获取知识快照
-        from backend.repositories.geo_question_set_repository import GEOQuestionSetRepository
-        from backend.core.database import get_db_session
+        # 获取知识快照（使用 GEOKnowledgeRepository 而非 GEOQuestionSetRepository）
+        from backend.services.geo_knowledge_service import get_geo_knowledge_service
         
-        with get_db_session() as db:
-            repo = GEOQuestionSetRepository(db)
-            snapshot = repo.get_snapshot(request.snapshot_id)
-            
-            if snapshot is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"知识快照 {request.snapshot_id} 不存在"
-                )
+        knowledge_service = get_geo_knowledge_service()
+        snapshot = knowledge_service.get_snapshot(current_user["id"], request.snapshot_id)
+        
+        if snapshot is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"知识快照 {request.snapshot_id} 不存在"
+            )
         
         # 构建配置
         if request.config:
@@ -138,21 +136,18 @@ async def generate_only(
     """
     try:
         from backend.services.geo_generation_service import GEOGenerationService
-        from backend.repositories.geo_question_set_repository import GEOQuestionSetRepository
-        from backend.core.database import get_db_session
+        from backend.services.geo_knowledge_service import get_geo_knowledge_service
         
-        # 解析 question_ids
         qids = [int(q.strip()) for q in question_ids.split(",") if q.strip()]
         
-        with get_db_session() as db:
-            repo = GEOQuestionSetRepository(db)
-            snapshot = repo.get_snapshot(snapshot_id)
-            
-            if snapshot is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"知识快照 {snapshot_id} 不存在"
-                )
+        knowledge_service = get_geo_knowledge_service()
+        snapshot = knowledge_service.get_snapshot(current_user["id"], snapshot_id)
+        
+        if snapshot is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"知识快照 {snapshot_id} 不存在"
+            )
         
         service = GEOGenerationService()
         input_params = {"entity": entity}

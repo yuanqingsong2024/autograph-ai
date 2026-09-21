@@ -138,12 +138,16 @@ async def batch_publish(
         raise HTTPException(status_code=500, detail=f"批量发布失败: {str(e)}")
 
 
+class PreviewRequest(BaseModel):
+    title: str = Field(..., min_length=1, description="内容标题")
+    content: str = Field(..., min_length=1, description="内容正文")
+    summary: Optional[str] = None
+    platforms: list[str] = Field(..., min_length=1, description="目标平台列表")
+
+
 @router.post("/preview", response_model=dict)
 async def preview_adapted_content(
-    title: str = Field(..., min_length=1),
-    content: str = Field(..., min_length=1),
-    summary: Optional[str] = None,
-    platforms: list[str] = Field(...),
+    request: PreviewRequest,
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -163,8 +167,8 @@ async def preview_adapted_content(
         # 预览
         service = BatchPublishService()
         results = await service.preview_adapted_content(
-            content={"title": title, "content": content, "summary": summary},
-            platforms=platforms,
+            content={"title": request.title, "content": request.content, "summary": request.summary},
+            platforms=request.platforms,
             platform_configs=platform_configs
         )
         
@@ -237,10 +241,12 @@ def _get_platform_name(platform: str) -> str:
 
 def _get_platform_limits(platform: str) -> dict:
     """获取平台限制"""
-    from backend.services.publishers.content_adapter import ContentAdapter
+    from dataclasses import asdict
+    from backend.services.publishers.content_adapter import ContentAdapter, PlatformLimit
     
     adapter = ContentAdapter()
-    return adapter.get_platform_info(platform)
+    limits: PlatformLimit = adapter.get_platform_info(platform)
+    return asdict(limits)
 
 
 @router.get("/health")

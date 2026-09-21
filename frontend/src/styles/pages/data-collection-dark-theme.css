@@ -384,13 +384,13 @@ body.dark .config-section .section-header,
 html.dark .config-section .section-header,
 [data-theme="dark"] .config-section .section-header {
   border-bottom-color: var(--dc-border-dark, #334155) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .config-section .section-header span,
 html.dark .config-section .section-header span,
 [data-theme="dark"] .config-section .section-header span {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .config-section .section-header .el-icon,
@@ -407,7 +407,7 @@ html.dark .form-label,
 html.dark .el-form-item__label,
 [data-theme="dark"] .form-label,
 [data-theme="dark"] .el-form-item__label {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 输入框样式 ==================== */
@@ -436,14 +436,14 @@ html.dark .collection-config .el-input__wrapper.is-focus,
 body.dark .collection-config .el-input__inner,
 html.dark .collection-config .el-input__inner,
 [data-theme="dark"] .collection-config .el-input__inner {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   background: transparent !important;
 }
 
 body.dark .collection-config .el-input__inner::placeholder,
 html.dark .collection-config .el-input__inner::placeholder,
 [data-theme="dark"] .collection-config .el-input__inner::placeholder {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 
@@ -466,7 +466,7 @@ html.dark .el-select-dropdown,
 body.dark .el-select-dropdown__item,
 html.dark .el-select-dropdown__item,
 [data-theme="dark"] .el-select-dropdown__item {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .el-select-dropdown__item:hover,
@@ -497,7 +497,7 @@ body.dark .collection-config .el-divider__text,
 html.dark .collection-config .el-divider__text,
 [data-theme="dark"] .collection-config .el-divider__text {
   background: var(--dc-bg-dark, #1e293b) !important;
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== 帮助图标 ==================== */
@@ -505,7 +505,7 @@ html.dark .collection-config .el-divider__text,
 body.dark .help-icon,
 html.dark .help-icon,
 [data-theme="dark"] .help-icon {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .help-icon:hover,
@@ -535,7 +535,7 @@ html.dark .toolbar-button:hover,
 body.dark .toolbar-button__icon,
 html.dark .toolbar-button__icon,
 [data-theme="dark"] .toolbar-button__icon {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .toolbar-button:hover .toolbar-button__icon,
@@ -583,7 +583,7 @@ html.dark .popup-panel__title,
 body.dark .popup-panel__close,
 html.dark .popup-panel__close,
 [data-theme="dark"] .popup-panel__close {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .popup-panel__close:hover,
@@ -596,7 +596,7 @@ html.dark .popup-panel__close:hover,
 body.dark .popup-panel__content,
 html.dark .popup-panel__content,
 [data-theme="dark"] .popup-panel__content {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 
@@ -613,13 +613,13 @@ html.dark .url-collector .el-textarea__inner,
 [data-theme="dark"] .url-collector .el-textarea__inner {
   background: var(--dc-bg-darker, #0f172a) !important;
   border-color: var(--dc-border-dark, #334155) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .url-collector .el-textarea__inner::placeholder,
 html.dark .url-collector .el-textarea__inner::placeholder,
 [data-theme="dark"] .url-collector .el-textarea__inner::placeholder {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== 高级选项区域 ==================== */
@@ -634,7 +634,7 @@ body.dark .advanced-options .el-collapse-item__header,
 html.dark .advanced-options .el-collapse-item__header,
 [data-theme="dark"] .advanced-options .el-collapse-item__header {
   background: transparent !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   border-color: var(--dc-border-dark, #334155) !important;
 }
 
@@ -642,7 +642,7 @@ body.dark .advanced-options .el-collapse-item__content,
 html.dark .advanced-options .el-collapse-item__content,
 [data-theme="dark"] .advanced-options .el-collapse-item__content {
   background: transparent !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 平台选择器 ==================== */
@@ -658,7 +658,7 @@ html.dark .platform-tag,
 [data-theme="dark"] .platform-tag {
   background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .platform-tag.is-selected,
@@ -682,14 +682,14 @@ body.dark .collection-history .el-table,
 html.dark .collection-history .el-table,
 [data-theme="dark"] .collection-history .el-table {
   background: transparent !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .collection-history .el-table th,
 html.dark .collection-history .el-table th,
 [data-theme="dark"] .collection-history .el-table th {
   background: var(--dc-bg-darker, #0f172a) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   border-color: var(--dc-border-dark, #334155) !important;
 }
 
@@ -717,7 +717,7 @@ html.dark .collection-progress,
 body.dark .collection-progress .el-progress__text,
 html.dark .collection-progress .el-progress__text,
 [data-theme="dark"] .collection-progress .el-progress__text {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 移动端底部弹出层 ==================== */
@@ -860,8 +860,8 @@ html.dark .data-collection .el-card__header,
 body.dark .data-collection .el-card__body,
 html.dark .data-collection .el-card__body,
 [data-theme="dark"] .data-collection .el-card__body {
-  background: var(--dc-bg-dark, #1e293b) !important;
-  color: #e2e8f0 !important;
+  background: var(--surface-card) !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 采集历史卡片深色主题 ==================== */
@@ -878,8 +878,8 @@ html.dark .data-collection .el-card.collection-history-card,
 body.dark .data-collection .el-table,
 html.dark .data-collection .el-table,
 [data-theme="dark"] .data-collection .el-table {
-  background: var(--dc-bg-dark, #1e293b) !important;
-  color: #e2e8f0 !important;
+  background: var(--surface-card) !important;
+  color: var(--text-primary) !important;
   --el-table-bg-color: var(--dc-bg-dark, #1e293b) !important;
   --el-table-tr-bg-color: var(--dc-bg-dark, #1e293b) !important;
   --el-table-header-bg-color: var(--dc-bg-darker, #0f172a) !important;
@@ -904,15 +904,15 @@ body.dark .data-collection .el-table th.el-table__cell,
 html.dark .data-collection .el-table th.el-table__cell,
 [data-theme="dark"] .data-collection .el-table th.el-table__cell {
   background: var(--dc-bg-darker, #0f172a) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   border-color: var(--dc-border-dark, #334155) !important;
 }
 
 body.dark .data-collection .el-table td.el-table__cell,
 html.dark .data-collection .el-table td.el-table__cell,
 [data-theme="dark"] .data-collection .el-table td.el-table__cell {
-  background: var(--dc-bg-dark, #1e293b) !important;
-  color: #e2e8f0 !important;
+  background: var(--surface-card) !important;
+  color: var(--text-primary) !important;
   border-color: var(--dc-border-dark, #334155) !important;
 }
 
@@ -937,14 +937,14 @@ body.dark .data-collection .el-pagination button,
 html.dark .data-collection .el-pagination button,
 [data-theme="dark"] .data-collection .el-pagination button {
   background: var(--dc-border-dark, #334155) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .data-collection .el-pagination .el-pager li,
 html.dark .data-collection .el-pagination .el-pager li,
 [data-theme="dark"] .data-collection .el-pagination .el-pager li {
   background: var(--dc-border-dark, #334155) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .data-collection .el-pagination .el-pager li.is-active,
@@ -967,7 +967,7 @@ html.dark .data-collection .el-empty,
 body.dark .data-collection .el-empty__description,
 html.dark .data-collection .el-empty__description,
 [data-theme="dark"] .data-collection .el-empty__description {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== 标签深色主题 ==================== */
@@ -977,7 +977,7 @@ html.dark .data-collection .el-tag,
 [data-theme="dark"] .data-collection .el-tag {
   background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .data-collection .el-tag--success,
@@ -1009,7 +1009,7 @@ html.dark .data-collection .el-tag--info,
 [data-theme="dark"] .data-collection .el-tag--info {
   background: rgba(148, 163, 184, 0.2) !important;
   border-color: rgba(148, 163, 184, 0.4) !important;
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== 按钮深色主题 ==================== */
@@ -1019,7 +1019,7 @@ html.dark .data-collection .el-button--default,
 [data-theme="dark"] .data-collection .el-button--default {
   background: var(--dc-border-dark, #334155) !important;
   border-color: #475569 !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .data-collection .el-button--default:hover,
@@ -1042,7 +1042,7 @@ html.dark .data-collection .el-checkbox__inner,
 body.dark .data-collection .el-checkbox__label,
 html.dark .data-collection .el-checkbox__label,
 [data-theme="dark"] .data-collection .el-checkbox__label {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 开关深色主题 ==================== */
@@ -1073,7 +1073,7 @@ html.dark .data-collection .el-date-editor .el-input__wrapper,
 body.dark .data-collection .el-date-editor .el-input__inner,
 html.dark .data-collection .el-date-editor .el-input__inner,
 [data-theme="dark"] .data-collection .el-date-editor .el-input__inner {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 加载状态深色主题 ==================== */
@@ -1087,7 +1087,7 @@ html.dark .data-collection .el-loading-mask,
 body.dark .data-collection .el-loading-text,
 html.dark .data-collection .el-loading-text,
 [data-theme="dark"] .data-collection .el-loading-text {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 
@@ -1122,13 +1122,13 @@ html.dark .collection-config .config-section .section-header .el-icon,
 body.dark .collection-config .form-label,
 html.dark .collection-config .form-label,
 [data-theme="dark"] .collection-config .form-label {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 body.dark .collection-config .el-form-item__label,
 html.dark .collection-config .el-form-item__label,
 [data-theme="dark"] .collection-config .el-form-item__label {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 /* 输入框深色主题优化 */
@@ -1165,7 +1165,7 @@ html.dark .collection-config .basic-config .el-input__inner,
 body.dark .collection-config .basic-config .el-input__inner::placeholder,
 html.dark .collection-config .basic-config .el-input__inner::placeholder,
 [data-theme="dark"] .collection-config .basic-config .el-input__inner::placeholder {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* 下拉选择框深色主题优化 */
@@ -1193,7 +1193,7 @@ html.dark .collection-config .basic-config .el-select .el-input.is-focus .el-inp
 body.dark .collection-config .basic-config .el-select .el-input__suffix,
 html.dark .collection-config .basic-config .el-select .el-input__suffix,
 [data-theme="dark"] .collection-config .basic-config .el-select .el-input__suffix {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== URL采集区域深色主题优化 ==================== */
@@ -1257,7 +1257,7 @@ html.dark .url-collector .url-textarea .el-textarea__inner:focus,
 body.dark .url-collector .url-textarea .el-textarea__inner::placeholder,
 html.dark .url-collector .url-textarea .el-textarea__inner::placeholder,
 [data-theme="dark"] .url-collector .url-textarea .el-textarea__inner::placeholder {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* URL状态栏 */
@@ -1271,13 +1271,13 @@ html.dark .url-collector .url-status-bar,
 body.dark .url-collector .url-count,
 html.dark .url-collector .url-count,
 [data-theme="dark"] .url-collector .url-count {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .url-collector .url-count .el-icon,
 html.dark .url-collector .url-count .el-icon,
 [data-theme="dark"] .url-collector .url-count .el-icon {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .url-collector .valid-count,
@@ -1346,20 +1346,20 @@ html.dark .url-collector .url-actions-bar .el-button--default,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--default {
   background: rgba(255, 255, 255, 0.05) !important;
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   transition: all 0.3s ease !important;
 }
 
 body.dark .url-collector .url-actions-bar .el-button--default span,
 html.dark .url-collector .url-actions-bar .el-button--default span,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--default span {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .url-collector .url-actions-bar .el-button--default .el-icon,
 html.dark .url-collector .url-actions-bar .el-button--default .el-icon,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--default .el-icon {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .url-collector .url-actions-bar .el-button--default:hover,
@@ -1373,7 +1373,7 @@ html.dark .url-collector .url-actions-bar .el-button--default:hover,
 body.dark .url-collector .url-actions-bar .el-button--default:hover .el-icon,
 html.dark .url-collector .url-actions-bar .el-button--default:hover .el-icon,
 [data-theme="dark"] .url-collector .url-actions-bar .el-button--default:hover .el-icon {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .url-collector .url-actions-bar .el-button--default.is-disabled,
@@ -1434,7 +1434,7 @@ html.dark .url-collector .url-examples,
 body.dark .url-collector .examples-header,
 html.dark .url-collector .examples-header,
 [data-theme="dark"] .url-collector .examples-header {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .url-collector .examples-header .el-icon,
@@ -1460,7 +1460,7 @@ html.dark .url-collector .example-item:hover,
 body.dark .url-collector .example-label,
 html.dark .url-collector .example-label,
 [data-theme="dark"] .url-collector .example-label {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .url-collector .example-url,
@@ -1481,7 +1481,7 @@ html.dark .url-collector .parsed-urls,
 body.dark .url-collector .parsed-header,
 html.dark .url-collector .parsed-header,
 [data-theme="dark"] .url-collector .parsed-header {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .url-collector .url-item,
@@ -1507,7 +1507,7 @@ html.dark .url-collector .url-item.invalid,
 body.dark .url-collector .url-text,
 html.dark .url-collector .url-text,
 [data-theme="dark"] .url-collector .url-text {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 /* ==================== 分隔线深色主题优化 ==================== */
@@ -1522,7 +1522,7 @@ body.dark .collection-config .el-divider__text,
 html.dark .collection-config .el-divider__text,
 [data-theme="dark"] .collection-config .el-divider__text {
   background: var(--dc-bg-dark, #1e293b) !important;
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== 高级选项区域深色主题 ==================== */
@@ -1537,7 +1537,7 @@ body.dark .collection-config .advanced-options .el-collapse-item__header,
 html.dark .collection-config .advanced-options .el-collapse-item__header,
 [data-theme="dark"] .collection-config .advanced-options .el-collapse-item__header {
   background: transparent !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
@@ -1557,13 +1557,13 @@ html.dark .collection-config .advanced-options .el-collapse-item__wrap,
 body.dark .collection-config .advanced-options .el-collapse-item__content,
 html.dark .collection-config .advanced-options .el-collapse-item__content,
 [data-theme="dark"] .collection-config .advanced-options .el-collapse-item__content {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 body.dark .collection-config .advanced-options .el-collapse-item__arrow,
 html.dark .collection-config .advanced-options .el-collapse-item__arrow,
 [data-theme="dark"] .collection-config .advanced-options .el-collapse-item__arrow {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ==================== 平台选择器标签深色主题 ==================== */
@@ -1645,14 +1645,14 @@ html.dark .collection-config .config-section.basic-config .form-grid-2x2,
 body.dark .collection-config .config-section.basic-config .form-label,
 html.dark .collection-config .config-section.basic-config .form-label,
 [data-theme="dark"] .collection-config .config-section.basic-config .form-label {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
   font-weight: 500 !important;
 }
 
 body.dark .collection-config .config-section.basic-config .el-form-item__label,
 html.dark .collection-config .config-section.basic-config .el-form-item__label,
 [data-theme="dark"] .collection-config .config-section.basic-config .el-form-item__label {
-  color: #cbd5e1 !important;
+  color: var(--text-secondary) !important;
 }
 
 /* 基础配置区域输入框 */
@@ -1689,7 +1689,7 @@ html.dark .collection-config .config-section.basic-config .el-input__inner,
 body.dark .collection-config .config-section.basic-config .el-input__inner::placeholder,
 html.dark .collection-config .config-section.basic-config .el-input__inner::placeholder,
 [data-theme="dark"] .collection-config .config-section.basic-config .el-input__inner::placeholder {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* 基础配置区域下拉选择框 */
@@ -1710,7 +1710,7 @@ html.dark .collection-config .config-section.basic-config .el-select .el-input.i
 body.dark .collection-config .config-section.basic-config .el-select .el-input__suffix,
 html.dark .collection-config .config-section.basic-config .el-select .el-input__suffix,
 [data-theme="dark"] .collection-config .config-section.basic-config .el-select .el-input__suffix {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ========== 2. URL采集区域标题 (url-collection .section-header) ========== */
@@ -1817,7 +1817,7 @@ html.dark .collection-config .config-section.url-collection .url-collector .url-
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) {
   background: rgba(255, 255, 255, 0.06) !important;
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   font-weight: 500 !important;
   transition: all 0.25s ease !important;
 }
@@ -1825,13 +1825,13 @@ html.dark .collection-config .config-section.url-collection .url-collector .url-
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) span,
 html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) span,
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) span {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) .el-icon,
 html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) .el-icon,
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary) .el-icon {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover,
@@ -1845,7 +1845,7 @@ html.dark .collection-config .config-section.url-collection .url-collector .url-
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover .el-icon,
 html.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover .el-icon,
 [data-theme="dark"] .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary):hover .el-icon {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .collection-config .config-section.url-collection .url-collector .url-actions-bar .actions-left .el-button:not(.el-button--primary).is-disabled,
@@ -2067,7 +2067,7 @@ body.dark .collection-config .el-divider__text,
 html.dark .collection-config .el-divider__text,
 [data-theme="dark"] .collection-config .el-divider__text {
   background: var(--dc-bg-dark, #1e293b) !important;
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
   padding: 0 16px !important;
   font-size: 12px !important;
 }
@@ -2110,7 +2110,7 @@ html.dark .collection-config .el-input__inner,
 body.dark .collection-config .el-input__inner::placeholder,
 html.dark .collection-config .el-input__inner::placeholder,
 [data-theme="dark"] .collection-config .el-input__inner::placeholder {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
 }
 
 
@@ -2132,13 +2132,13 @@ html.dark .collection-config .el-select .el-input.is-focus .el-input__wrapper,
 body.dark .collection-config .el-select .el-input__suffix,
 html.dark .collection-config .el-select .el-input__suffix,
 [data-theme="dark"] .collection-config .el-select .el-input__suffix {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 body.dark .collection-config .el-select .el-select__caret,
 html.dark .collection-config .el-select .el-select__caret,
 [data-theme="dark"] .collection-config .el-select .el-select__caret {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 
@@ -2215,7 +2215,7 @@ html.dark .collection-config .advanced-options .section-header,
 body.dark .collection-config .help-icon,
 html.dark .collection-config .help-icon,
 [data-theme="dark"] .collection-config .help-icon {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
   font-size: 14px !important;
   cursor: help !important;
   transition: all 0.25s ease !important;
@@ -2271,7 +2271,7 @@ body.dark .collection-history .el-table td.el-table__cell,
 html.dark .collection-history .el-table td.el-table__cell,
 [data-theme="dark"] .collection-history .el-table td.el-table__cell {
   background: transparent !important;
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
   border-color: rgba(255, 255, 255, 0.06) !important;
 }
 
@@ -2305,7 +2305,7 @@ html.dark .collection-history .el-table .el-button--danger.is-text:hover,
 body.dark .collection-history .el-empty__description,
 html.dark .collection-history .el-empty__description,
 [data-theme="dark"] .collection-history .el-empty__description {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 
@@ -2367,7 +2367,7 @@ html.dark .collection-config .el-date-editor .el-input__inner,
 body.dark .collection-config .el-date-editor .el-input__prefix,
 html.dark .collection-config .el-date-editor .el-input__prefix,
 [data-theme="dark"] .collection-config .el-date-editor .el-input__prefix {
-  color: #94a3b8 !important;
+  color: var(--text-tertiary) !important;
 }
 
 /* ========== 开关组件优化 ========== */
@@ -2439,7 +2439,7 @@ html.dark .collection-config .el-form-item__error,
 body.dark .collection-config .form-hint,
 html.dark .collection-config .form-hint,
 [data-theme="dark"] .collection-config .form-hint {
-  color: #64748b !important;
+  color: var(--text-tertiary) !important;
   font-size: 12px !important;
 }
 
@@ -2453,7 +2453,7 @@ html.dark .collection-config .el-loading-mask,
 body.dark .collection-config .el-loading-text,
 html.dark .collection-config .el-loading-text,
 [data-theme="dark"] .collection-config .el-loading-text {
-  color: #e2e8f0 !important;
+  color: var(--text-primary) !important;
 }
 
 body.dark .collection-config .el-loading-spinner .circular,

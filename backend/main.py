@@ -85,6 +85,7 @@ from backend.routers import (
     usage_and_cost,
     content_optimization,
     content_rewriting,
+    content,  # 内容管理路由
     batch_operations,
     api_config,
     monitoring,
@@ -95,7 +96,7 @@ from backend.routers import (
     crawler_management,
     temp_results,
     workflows,
-    ws,
+    # ws 已移除 - 客户端专用 WebSocket 功能
     collaboration,  # 协同编辑
     rank_tracking,
 )
@@ -221,20 +222,6 @@ async def lifespan(app: FastAPI):
         startup_logger.info("生产环境跳过 create_all，请先执行 alembic upgrade head")
         validate_production_migrations()
     
-    # 启动 Redis 监听器供 WebSocket 广播
-    import asyncio
-    try:
-        from core.settings import settings
-        if settings.redis_enabled:
-            try:
-                from services.ws_manager import manager
-            except ImportError:
-                from backend.services.ws_manager import manager
-            asyncio.create_task(manager.start_redis_listener())
-            startup_logger.info("✅ Redis PubSub WS 监听器已启动")
-    except Exception as e:
-        logger.error(f"⚠️ 无法启动 Redis WS 监听器: {e}")
-
     # 初始化热门话题后台调度器
     scheduler = None
     unified_adapter = None
@@ -665,6 +652,7 @@ app.include_router(versions.router, tags=["版本控制"])
 app.include_router(recommendations.router, prefix=f"{API_PREFIX}/recommendations", tags=["智能推荐"])
 app.include_router(content_optimization.router, tags=["内容优化"])
 app.include_router(content_rewriting.router, tags=["内容改写"])
+app.include_router(content.router, tags=["内容管理"])
 
 # AI模型和API配置路由（路由内部已有 /api 前缀）
 app.include_router(ai_models.router, tags=["AI模型"])
@@ -705,9 +693,6 @@ app.include_router(scheduled_audit.router, tags=["定时审计"])
 
 # GEO 仪表盘路由（router 内部已有 prefix="/api/v1/geo/dashboard"）
 app.include_router(geo_dashboard.router, tags=["GEO 仪表盘"])
-
-# WebSocket 全局路由
-app.include_router(ws.router, tags=["WebSockets"])
 
 # 协同编辑路由
 app.include_router(collaboration.router, tags=["协同编辑"])

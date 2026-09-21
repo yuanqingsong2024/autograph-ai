@@ -388,6 +388,9 @@ const router = createRouter({
 });
 
 // 路由守卫
+// 已对 token 做过一次有效性验证的标记（仅首次导航验证，避免每次跳转都阻塞等待 verify-token）
+let tokenVerified = false;
+
 router.beforeEach(async (to, from, next) => {
   // 开始进度条
   NProgress.start();
@@ -425,6 +428,35 @@ router.beforeEach(async (to, from, next) => {
         }
       } catch (error) {
         log.error("异步初始化失败:", error);
+        next({
+          path: "/login",
+          query: { redirect: to.fullPath },
+        });
+        return;
+      }
+    } else if (!tokenVerified) {
+      // 有 token：首次进入应用时异步验证其有效性。
+      // 避免过期/无效的残留 token 直接挂载业务页面，触发一堆数据请求
+      //（例如未登录时 Dashboard 的 HotTopicsPanel 抢先调用 /trending/topics）。
+      tokenVerified = true;
+      try {
+        const result = await userStore.initializeUser();
+        if (result.success === false) {
+          // 清除无效 token，防止登录页检测到 token 后又重定向回首页形成死循环
+          if (userStore.token) {
+            userStore.resetUser();
+          }
+          next({
+            path: "/login",
+            query: { redirect: to.fullPath },
+          });
+          return;
+        }
+      } catch (error) {
+        log.error("Token 有效性验证失败:", error);
+        if (userStore.token) {
+          userStore.resetUser();
+        }
         next({
           path: "/login",
           query: { redirect: to.fullPath },

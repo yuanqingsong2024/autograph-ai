@@ -49,11 +49,11 @@ function handleClick() {
 
 <style scoped lang="scss">
 .stat-card {
-  background: white;
+  background: var(--surface-card);
   border-radius: 10px;
   padding: 14px 16px;
-  border: 1px solid #e2e6ea;
-  box-shadow: 0 1px 4px rgba(74, 144, 217, 0.06);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 1px 4px var(--color-shadow-light);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -63,7 +63,7 @@ function handleClick() {
     cursor: pointer;
     
     &:hover {
-      box-shadow: 0 2px 8px rgba(74, 144, 217, 0.12);
+      box-shadow: 0 2px 8px var(--color-shadow-base);
       transform: translateY(-2px);
     }
   }
@@ -92,13 +92,13 @@ function handleClick() {
 .stat-value {
   font-size: 20px;
   font-weight: 700;
-  color: #2d3748;
+  color: var(--text-ink);
   line-height: 1.2;
 }
 
 .stat-label {
   font-size: 11px;
-  color: #8a97a8;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 

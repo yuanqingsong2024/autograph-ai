@@ -109,51 +109,6 @@ export const useAuthStore = defineStore("auth", () => {
         ElMessage.success("已退出登录");
     };
 
-    // OAuth 登录通用逻辑
-    const _oauthLogin = async (
-        provider: string,
-        loginUrl: string,
-    ): Promise<boolean> => {
-        try {
-            loading.value = true;
-            const response = await axios.get(loginUrl);
-            const { auth_url } = response.data;
-
-            const popup = window.open(
-                auth_url,
-                `${provider}-oauth`,
-                "width=600,height=700,scrollbars=yes,resizable=yes",
-            );
-
-            return new Promise((resolve, reject) => {
-                const checkClosed = setInterval(() => {
-                    if (!popup || popup.closed) {
-                        clearInterval(checkClosed);
-                        loading.value = false;
-
-                        const urlParams = new URLSearchParams(window.location.search);
-                        const authToken = urlParams.get("token");
-
-                        if (authToken) {
-                            setAuth(authToken).then(resolve).catch(reject);
-                        } else {
-                            reject(new Error("未获取到认证令牌"));
-                        }
-                    }
-                }, 1000);
-            });
-        } catch (error) {
-            loading.value = false;
-            throw error;
-        }
-    };
-
-    const loginWithGitHub = (): Promise<boolean> =>
-        _oauthLogin("github", apiConfig.auth.github.login);
-
-    const loginWithGoogle = (): Promise<boolean> =>
-        _oauthLogin("google", apiConfig.auth.google.login);
-
     const refreshUser = async (): Promise<void> => {
         if (token.value) {
             await getCurrentUser();
@@ -164,6 +119,6 @@ export const useAuthStore = defineStore("auth", () => {
         user, token, loading,
         isAuthenticated, userAvatar, userName, userEmail,
         initAuth, getCurrentUser, verifyToken, setAuth,
-        logout, loginWithGitHub, loginWithGoogle, refreshUser,
+        logout, refreshUser,
     };
 });
