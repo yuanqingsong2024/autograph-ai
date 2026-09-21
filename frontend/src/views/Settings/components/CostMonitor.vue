@@ -116,9 +116,9 @@ const usagePercent = computed(() => {
 // 进度条颜色
 const progressColor = computed(() => {
   const percent = usagePercent.value
-  if (percent >= 95) return '#f56c6c'
-  if (percent >= 80) return '#e6a23c'
-  return '#67c23a'
+  if (percent >= 95) return 'var(--el-color-danger)'
+  if (percent >= 80) return 'var(--el-color-warning)'
+  return 'var(--el-color-success)'
 })
 
 // 警告消息
@@ -159,9 +159,9 @@ function showBudgetSettings() {
 
 <style scoped>
 .cost-monitor {
-  background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color-lighter, #e4e7ed);
-  border-radius: 12px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--radius-md, 12px);
   padding: 16px;
 }
 
@@ -179,17 +179,12 @@ function showBudgetSettings() {
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary);
 }
 
 .title-icon {
   font-size: 18px;
-  color: var(--el-color-primary, #409eff);
-}
-
-/* 消耗进度 */
-.cost-progress {
-  margin-bottom: 16px;
+  color: var(--el-color-primary);
 }
 
 .cost-amount {
@@ -202,23 +197,23 @@ function showBudgetSettings() {
 .amount-current {
   font-size: 28px;
   font-weight: 700;
-  color: var(--el-text-color-primary, #303133);
+  color: var(--el-text-color-primary);
 }
 
 .amount-separator {
   font-size: 16px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--el-text-color-secondary);
 }
 
 .amount-limit {
   font-size: 16px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--el-text-color-secondary);
 }
 
 .cost-percent {
   text-align: right;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--el-text-color-secondary);
   margin-top: 4px;
 }
 
