@@ -143,9 +143,19 @@ function handleTopicClick(topic: { id: string; title?: string }) {
 .dashboard {
   width: 100%;
   min-height: 100vh;
-  /* 作用域内下沉底色，覆盖 page-background 的近白渐变，突出表面层次 */
+  padding-top: 0;
+  /* 仪表盘首屏优先展示指标，避免通用页面头部产生额外留白 */
   background-color: var(--surface-sunken);
   background-image: none;
+}
+
+.dashboard :deep(.page-container) {
+  padding: 0 12px 16px;
+}
+
+.dashboard :deep(.page-header-compact) {
+  margin-top: 0;
+  margin-bottom: 12px;
 }
 
 /* 统计卡片与快捷操作的网格统一交给 l-grid 响应式体系，此处仅做间隙收尾 */

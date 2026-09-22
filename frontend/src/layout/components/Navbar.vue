@@ -222,11 +222,13 @@
       >
         <div class="user-container">
           <el-avatar
+            v-if="userStore.userInfo.avatar"
             :src="userStore.userInfo.avatar"
             :size="32"
             class="user-avatar"
-          >
-            <el-icon><User /></el-icon>
+          />
+          <el-avatar v-else :size="32" class="user-avatar user-avatar-initials">
+            {{ userInitials }}
           </el-avatar>
           <span class="username">{{
             userStore.userInfo.username || "未登录用户"
@@ -237,8 +239,9 @@
           <el-dropdown-menu class="user-dropdown-menu">
             <!-- 用户身份区：紧凑展示头像与用户名，仅使用已有数据 -->
             <li class="user-menu-header">
-              <el-avatar :src="userStore.userInfo.avatar" :size="36">
-                <el-icon><User /></el-icon>
+              <el-avatar v-if="userStore.userInfo.avatar" :src="userStore.userInfo.avatar" :size="36" />
+              <el-avatar v-else :size="36" class="user-avatar-initials">
+                {{ userInitials }}
               </el-avatar>
               <div class="user-menu-meta">
                 <span class="user-menu-name">{{
@@ -304,7 +307,11 @@ const router = useRouter();
 const appStore = useAppStore();
 const userStore = useUserStore();
 
-// 全屏状态
+// 未上传头像时使用用户名首字母，避免出现空白头像占位
+const userInitials = computed(() => {
+  const name = String(userStore.userInfo?.username || "未登录用户").trim();
+  return Array.from(name)[0]?.toUpperCase() || "U";
+});
 const isFullscreen = ref(false);
 
 // 用户统计数据
@@ -1166,11 +1173,19 @@ onUnmounted(() => {
 
 .user-avatar {
   border: 2px solid var(--color-border-light);
-  flex-shrink: 0; /* 防止头像被压缩 */
+  flex-shrink: 0;
 
   .dark & {
     border-color: var(--color-gray-600);
   }
+}
+
+.user-avatar-initials {
+  background: linear-gradient(135deg, var(--color-primary-500, #667eea), var(--color-secondary-500, #764ba2));
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0;
+  user-select: none;
 }
 
 .username {

@@ -197,7 +197,7 @@ onUnmounted(() => {
 
 .main-container {
   min-height: 100vh;
-  margin-left: 220px;
+  margin-left: 240px;
   position: relative;
   flex: 1;
   display: flex;
@@ -205,7 +205,7 @@ onUnmounted(() => {
   transition:
     margin-left 0.28s,
     width 0.28s;
-  width: calc(100% - 220px);
+  width: calc(100% - 240px);
   max-width: 100%;
   overflow: hidden;
 }
