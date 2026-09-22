@@ -281,8 +281,7 @@
   color: #e5e7eb !important;
 }
 
-/* 下拉菜单 */
-.dark .el-dropdown,
+/* 深色主题：仅覆盖下拉菜单面板，不覆盖触发器 .el-dropdown 本身 */
 .dark .el-dropdown-menu,
 .dark .el-dropdown-menu__item,
 .dark .el-popper {

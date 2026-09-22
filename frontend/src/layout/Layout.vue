@@ -126,7 +126,7 @@ onUnmounted(() => {
       transition: transform 0.28s;
 
       &.hide-sidebar {
-        transform: translate3d(-210px, 0, 0);
+        transform: translate3d(-240px, 0, 0);
       }
     }
 
@@ -197,7 +197,7 @@ onUnmounted(() => {
 
 .main-container {
   min-height: 100vh;
-  margin-left: 210px;
+  margin-left: 220px;
   position: relative;
   flex: 1;
   display: flex;
@@ -205,14 +205,14 @@ onUnmounted(() => {
   transition:
     margin-left 0.28s,
     width 0.28s;
-  width: calc(100% - 210px);
+  width: calc(100% - 220px);
   max-width: 100%;
   overflow: hidden;
 }
 
 .app-layout .sidebar-container.hide-sidebar ~ .main-container {
-  margin-left: 54px;
-  width: calc(100% - 54px);
+  margin-left: 64px;
+  width: calc(100% - 64px);
 }
 
 .navbar-container {

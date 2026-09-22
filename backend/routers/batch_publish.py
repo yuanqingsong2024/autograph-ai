@@ -241,12 +241,11 @@ def _get_platform_name(platform: str) -> str:
 
 def _get_platform_limits(platform: str) -> dict:
     """获取平台限制"""
-    from dataclasses import asdict
-    from backend.services.publishers.content_adapter import ContentAdapter, PlatformLimit
+    from backend.services.publishers.content_adapter import ContentAdapter
     
     adapter = ContentAdapter()
-    limits: PlatformLimit = adapter.get_platform_info(platform)
-    return asdict(limits)
+    # get_platform_info 返回 dict，不需要 asdict
+    return adapter.get_platform_info(platform)
 
 
 @router.get("/health")

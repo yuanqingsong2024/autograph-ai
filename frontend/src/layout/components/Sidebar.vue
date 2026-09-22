@@ -150,7 +150,8 @@ function isActive(path: string): boolean {
 <style lang="scss" scoped>
 .sidebar {
   height: 100vh;
-  width: 220px;
+  width: 100%;
+  max-width: 240px;
   background: var(--bg-white, #ffffff);
   display: flex;
   flex-direction: column;

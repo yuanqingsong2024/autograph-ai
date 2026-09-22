@@ -398,7 +398,7 @@ class CollectorManager:
             
             return CollectionResult(
                 success=len(all_items) > 0,
-                collected_count=len(all_items),
+                # collected_count 已改为 @property，无需传参
                 items=all_items,
                 cost=total_cost,
                 strategy_used=strategy.value,
@@ -434,7 +434,7 @@ class CollectorManager:
             
             return CollectionResult(
                 success=False,
-                collected_count=0,
+                # collected_count 已改为 @property，无需传参
                 items=[],
                 cost=0.0,
                 strategy_used=strategy.value,
@@ -819,7 +819,7 @@ class CollectorManager:
                 
                 final_results.append(CollectionResult(
                     success=False,
-                    collected_count=0,
+                    # collected_count 已改为 @property，无需传参
                     items=[],
                     cost=0.0,
                     strategy_used="auto",
@@ -857,7 +857,7 @@ class CollectorManager:
             if not self.jina_adapter:
                 return CollectionResult(
                     success=False,
-                    collected_count=0,
+                    # collected_count 已改为 @property，无需传参
                     items=[],
                     cost=0.0,
                     strategy_used="ai_only",
@@ -868,7 +868,7 @@ class CollectorManager:
             if not self.jina_adapter.validate_url(url):
                 return CollectionResult(
                     success=False,
-                    collected_count=0,
+                    # collected_count 已改为 @property，无需传参
                     items=[],
                     cost=0.0,
                     strategy_used="ai_only",
@@ -902,7 +902,7 @@ class CollectorManager:
             
             return CollectionResult(
                 success=True,
-                collected_count=1,
+                # collected_count 已改为 @property，无需传参
                 items=[item],
                 cost=cost,
                 strategy_used="ai_only",
@@ -917,7 +917,7 @@ class CollectorManager:
             logger.error(f"URL采集失败: {str(e)}")
             return CollectionResult(
                 success=False,
-                collected_count=0,
+                # collected_count 已改为 @property，无需传参
                 items=[],
                 cost=0.0,
                 strategy_used="ai_only",
@@ -927,7 +927,7 @@ class CollectorManager:
             logger.error(f"URL采集异常: {str(e)}")
             return CollectionResult(
                 success=False,
-                collected_count=0,
+                # collected_count 已改为 @property，无需传参
                 items=[],
                 cost=0.0,
                 strategy_used="ai_only",

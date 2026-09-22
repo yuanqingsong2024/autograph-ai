@@ -1,6 +1,81 @@
-/**
- * 公共样式类
- */
+/* 用户信息下拉：传送到 body，必须使用全局样式覆盖，保证浅色/深色和自定义头部一致 */
+.user-dropdown-menu {
+  min-width: 220px;
+  padding: 6px 0 !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+.user-dropdown-menu .user-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--color-border-lighter, #ebeef5);
+  list-style: none;
+  cursor: default;
+}
+
+.user-dropdown-menu .user-menu-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.user-dropdown-menu .user-menu-name {
+  color: var(--color-text-primary, #303133);
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-dropdown-menu .user-menu-email {
+  color: var(--color-text-secondary, #909399);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 触发器保持透明，不把深色菜单背景泄漏到导航栏 */
+.user-dropdown > .user-container {
+  background: var(--color-overlay-medium, rgba(255, 255, 255, 0.6));
+}
+
+html.dark .user-dropdown-menu,
+.dark .user-dropdown-menu,
+[data-theme="dark"] .user-dropdown-menu {
+  background: var(--color-bg-overlay, #262727) !important;
+  border-color: var(--color-border-base, #414243) !important;
+}
+
+html.dark .user-dropdown-menu .user-menu-header,
+.dark .user-dropdown-menu .user-menu-header,
+[data-theme="dark"] .user-dropdown-menu .user-menu-header {
+  border-bottom-color: var(--color-border-base, #414243);
+}
+
+html.dark .user-dropdown-menu .user-menu-name,
+.dark .user-dropdown-menu .user-menu-name,
+[data-theme="dark"] .user-dropdown-menu .user-menu-name {
+  color: var(--color-text-primary, #e5eaf3);
+}
+
+html.dark .user-dropdown-menu .user-menu-email,
+.dark .user-dropdown-menu .user-menu-email,
+[data-theme="dark"] .user-dropdown-menu .user-menu-email {
+  color: var(--color-text-secondary, #a3a6ad);
+}
+
+@media (max-width: 768px) {
+  .user-dropdown-menu { min-width: 200px; }
+  .user-dropdown-menu .user-menu-header { padding: 10px 12px; }
+}
+
 
 /* Flex布局相关 */
 .flex {
