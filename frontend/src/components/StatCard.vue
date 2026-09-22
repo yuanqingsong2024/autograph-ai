@@ -8,6 +8,7 @@
     <div class="stat-info">
       <div class="stat-value">{{ value }}</div>
       <div class="stat-label">{{ label }}</div>
+      <div v-if="subText" class="stat-sub-text">{{ subText }}</div>
       <div v-if="trend" class="stat-trend" :class="trendClass">
         {{ trend }}
       </div>
@@ -27,6 +28,7 @@ const props = defineProps<{
   trend?: string
   trendType?: 'up' | 'down'
   clickable?: boolean
+  subText?: string
 }>()
 
 const emit = defineEmits<{
@@ -79,12 +81,12 @@ function handleClick() {
   font-size: 18px;
   flex-shrink: 0;
   
-  &.blue { background: #e8f4fd; color: #4a90d9; }
-  &.green { background: #e8f7ed; color: #3dbd6e; }
-  &.orange { background: #fef5e8; color: #d4880c; }
-  &.red { background: #fdeaea; color: #d45c5c; }
-  &.purple { background: #f3f0ff; color: #7c5cff; }
-  &.teal { background: #e8faf6; color: #20b2aa; }
+  &.blue { background: var(--color-primary-100, #e8f4fd); color: var(--color-primary-500, #4a90d9); }
+  &.green { background: var(--color-success-100, #e8f7ed); color: var(--color-success, #3dbd6e); }
+  &.orange { background: var(--color-warning-100, #fef5e8); color: var(--color-warning, #d4880c); }
+  &.red { background: var(--color-danger-100, #fdeaea); color: var(--color-danger, #d45c5c); }
+  &.purple { background: var(--color-primary-100, #f3f0ff); color: var(--color-secondary-500, #7c5cff); }
+  &.teal { background: var(--color-success-100, #e8faf6); color: var(--color-success, #20b2aa); }
 }
 
 .stat-info { flex: 1; min-width: 0; }
@@ -102,6 +104,13 @@ function handleClick() {
   margin-top: 2px;
 }
 
+.stat-sub-text {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  font-style: italic;
+}
+
 .stat-trend {
   font-size: 10px;
   padding: 2px 6px;
@@ -109,7 +118,7 @@ function handleClick() {
   margin-top: 4px;
   display: inline-block;
   
-  &.trend-up { background: #e8f7ed; color: #3dbd6e; }
-  &.trend-down { background: #fdeaea; color: #d45c5c; }
+  &.trend-up { background: var(--color-success-100, #e8f7ed); color: var(--color-success, #3dbd6e); }
+  &.trend-down { background: var(--color-danger-100, #fdeaea); color: var(--color-danger, #d45c5c); }
 }
 </style>
