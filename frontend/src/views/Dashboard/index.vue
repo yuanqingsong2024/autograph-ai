@@ -92,20 +92,18 @@
         </div>
       </PageCard>
 
-      <!-- 推荐内容 -->
-      <div class="dashboard-bottom">
-        <RecommendationPanel
-          title="热门话题"
-          type="trending"
-          :limit="8"
-          :show-filters="false"
-          class="recommendation-panel"
-          @topic-click="handleTopicClick"
-        />
-      </div>
-
-      <!-- Tabs -->
+      <!-- 推荐内容与分析：次级内容收进标签，避免首屏纵向堆叠 -->
       <el-tabs v-model="activeTab" class="dashboard-tabs">
+        <el-tab-pane label="热门话题" name="topics">
+          <RecommendationPanel
+            title="热门话题"
+            type="trending"
+            :limit="8"
+            :show-filters="false"
+            class="recommendation-panel"
+            @topic-click="handleTopicClick"
+          />
+        </el-tab-pane>
         <el-tab-pane label="概览" name="overview">
           <OverviewTab v-if="activeTab === 'overview'" />
         </el-tab-pane>
@@ -125,7 +123,7 @@ import AnalyticsTab from "./components/AnalyticsTab.vue";
 import RecommendationPanel from "@/components/RecommendationPanel.vue";
 import { ElMessage } from "element-plus";
 
-const activeTab = ref("overview");
+const activeTab = ref("topics");
 
 function refresh() {
   ElMessage.success("数据已刷新");

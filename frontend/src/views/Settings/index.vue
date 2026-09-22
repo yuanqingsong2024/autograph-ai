@@ -176,7 +176,7 @@
 
             <!-- SEO 套餐管理（管理员） -->
             <div
-              v-show="activeMenu === 'seo-quota'"
+              v-if="userStore.isAdmin && activeMenu === 'seo-quota'"
               class="seo-quota-config-section"
             >
               <Suspense>
