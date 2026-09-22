@@ -151,7 +151,8 @@ function isActive(path: string): boolean {
 .sidebar {
   height: 100vh;
   width: 100%;
-  max-width: 240px;
+  max-width: none;
+  overflow: hidden;
   background: var(--bg-white, #ffffff);
   display: flex;
   flex-direction: column;

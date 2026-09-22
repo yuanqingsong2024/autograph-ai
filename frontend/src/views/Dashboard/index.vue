@@ -1,18 +1,17 @@
 <template>
   <div class="dashboard page-background">
-    <PageTemplate
-      title="仪表盘"
-      subtitle="欢迎回来！深入分析系统运行状态和数据流"
-      icon="ti-dashboard"
-    >
-      <template #actions>
-        <el-button size="small" @click="refresh">
-          <span class="ti ti-refresh"></span>
-          刷新
-        </el-button>
-      </template>
+    <div class="dashboard-toolbar">
+      <div class="dashboard-toolbar-copy">
+        <h1>仪表盘</h1>
+        <p>系统状态与常用操作</p>
+      </div>
+      <el-button size="small" @click="refresh">
+        <span class="ti ti-refresh"></span>
+        刷新
+      </el-button>
+    </div>
 
-      <!-- 统计卡片（l-grid 响应式网格：桌面3/平板2/移动1） -->
+    <!-- 统计卡片（l-grid 响应式网格：桌面3/平板2/移动1） -->
       <div
         data-testid="stats-grid"
         class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1"
@@ -114,13 +113,11 @@
           <AnalyticsTab v-if="activeTab === 'analytics'" />
         </el-tab-pane>
       </el-tabs>
-    </PageTemplate>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue";
-import PageTemplate from "@/components/PageTemplate.vue";
 import StatCard from "@/components/StatCard.vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
@@ -142,20 +139,38 @@ function handleTopicClick(topic: { id: string; title?: string }) {
 <style scoped lang="scss">
 .dashboard {
   width: 100%;
-  min-height: 100vh;
-  padding-top: 0;
-  /* 仪表盘首屏优先展示指标，避免通用页面头部产生额外留白 */
+  min-height: 100%;
+  padding: 12px 16px 16px;
   background-color: var(--surface-sunken);
   background-image: none;
 }
 
-.dashboard :deep(.page-container) {
-  padding: 0 12px 16px;
+.dashboard-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  margin-bottom: 12px;
 }
 
-.dashboard :deep(.page-header-compact) {
-  margin-top: 0;
-  margin-bottom: 12px;
+.dashboard-toolbar-copy {
+  min-width: 0;
+}
+
+.dashboard-toolbar h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 650;
+  color: var(--color-text-primary, #111827);
+}
+
+.dashboard-toolbar p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-secondary, #6b7280);
 }
 
 /* 统计卡片与快捷操作的网格统一交给 l-grid 响应式体系，此处仅做间隙收尾 */
