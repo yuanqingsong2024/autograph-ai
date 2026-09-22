@@ -11,9 +11,10 @@
           <p class="geo-subtitle">数据采集 → AI 生成 → GEO 采样 → 内容发布一站式工作流</p>
         </div>
         <div class="geo-header-right">
-          <span class="geo-live-chip">
+          <!-- 工作流状态：根据品牌词是否填写显示就绪/待设置 -->
+          <span class="geo-live-chip" :class="{ 'is-pending': !workflowStore.collectionState.form.keyword }">
             <span class="geo-live-dot"></span>
-            GEO 工作流就绪
+            {{ workflowStore.collectionState.form.keyword ? 'GEO 工作流就绪' : '待完成设置' }}
           </span>
         </div>
       </header>
@@ -61,44 +62,76 @@
       </div>
 
       <!-- 主区域：GEO 采样状态 + 工作区 -->
+      <!-- 采样步(2)才显示侧栏 GEO 面板，其余步骤侧栏隐藏 -->
       <div class="geo-main">
-        <aside class="geo-side">
+        <aside v-if="activeStep === 2" class="geo-side">
           <GEOWorkflowStatus
             :stage="activeStep"
             :brand-name="workflowStore.collectionState.form.keyword || ''"
-            :queries="samplingQueries"
+            :queries="workflowStore.collectionState.form.keyword ? [] : []"
             @stage-change="setStep"
             @sample-complete="handleSampleComplete"
           />
         </aside>
 
         <div class="geo-content">
-          <TabNavigation
-            :active-tab="currentTab"
-            :tabs="tabs"
-            :show-badges="true"
-            :highlighted-tab="highlightedTab"
-            @tab-change="handleTabChange"
-          />
-
-          <div class="tab-content">
+          <!-- 步骤内容区：进度条是唯一主导航 -->
+          <div class="step-content">
             <Transition name="tab-fade" mode="out-in">
-              <component
-                :is="currentTabComponent"
-                :key="currentTab"
+              <DataCollectionTab
+                v-if="activeStep === 0"
+                key="collection"
                 @collection-complete="handleCollectionComplete"
                 @send-to-generation="handleSendToGeneration"
+              />
+              <AIGenerationTab
+                v-else-if="activeStep === 1"
+                key="generation"
                 @generation-complete="handleGenerationComplete"
                 @send-to-publishing="handleSendToPublishing"
               />
+              <!-- 采样步：显示采样说明 + 引导去侧栏操作 -->
+              <div v-else-if="activeStep === 2" key="sampling" class="sampling-guide">
+                <div class="sampling-guide__icon">
+                  <el-icon><Aim /></el-icon>
+                </div>
+                <h3 class="sampling-guide__title">GEO 采样</h3>
+                <p class="sampling-guide__desc">
+                  在左侧面板填写品牌名和查询词，<br>
+                  启动采样以检测 AI 搜索引擎中的提及与引用表现
+                </p>
+                <div class="sampling-guide__action">
+                  <el-button type="primary" @click="showSamplingTip">
+                    查看操作指南
+                  </el-button>
+                </div>
+              </div>
+              <!-- 发布步 -->
+              <PublishingTab
+                v-else-if="activeStep === 3"
+                key="publishing"
+                @send-to-publishing="handleSendToPublishing"
+              />
             </Transition>
+          </div>
+
+          <!-- 移动端：底部下一步按钮 -->
+          <div class="mobile-step-actions">
+            <el-button
+              type="primary"
+              class="mobile-next-btn"
+              @click="mobileNextStep"
+            >
+              {{ mobileNextLabel }}
+              <el-icon><ArrowRight /></el-icon>
+            </el-button>
           </div>
         </div>
       </div>
     </div>
 
     <FloatingToolbar
-      :current-tab="currentTab"
+      :current-tab="stepToTab(activeStep)"
       @action-click="handleToolbarAction"
       @topic-click="handleTopicClick"
       @config-click="handleConfigClick"
@@ -123,10 +156,11 @@ import {
   Collection,
   MagicStick,
   Share,
-  TrendCharts,
   Aim,
   CircleCheck,
+  ArrowRight,
 } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
 import { useConfigIntegration } from "./composables/useConfigIntegration";
 import { useRipple } from "@/composables/useRipple";
 import type { SamplingSummary } from "@/api/modules/geoWorkflow";
@@ -135,9 +169,6 @@ type WorkflowTab = "collection" | "generation" | "publishing" | "marketing";
 
 const GEOWorkflowStatus = defineAsyncComponent(
   () => import("./components/GEOWorkflowStatus.vue"),
-);
-const TabNavigation = defineAsyncComponent(
-  () => import("./components/TabNavigation.vue"),
 );
 const DataCollectionTab = defineAsyncComponent(
   () => import("./components/DataCollectionTab.vue"),
@@ -148,9 +179,6 @@ const AIGenerationTab = defineAsyncComponent(
 const PublishingTab = defineAsyncComponent(
   () => import("./components/PublishingTab.vue"),
 );
-const MarketingGenerationPanel = defineAsyncComponent(
-  () => import("./components/MarketingGenerationPanel.vue"),
-);
 const FloatingToolbar = defineAsyncComponent(
   () => import("./components/FloatingToolbar/index.vue"),
 );
@@ -159,51 +187,6 @@ const router = useRouter();
 const route = useRoute();
 const workflowStore = useWorkflowStore();
 const { loadAllConfigs, realStats } = useConfigIntegration();
-
-// ==================== 标签页 ====================
-
-const currentTab = computed(() => workflowStore.currentTab);
-/** 高亮的Tab（用于工作流引导） */
-const highlightedTab = computed<string | undefined>(
-  () => workflowStore.workflowGuide.highlightedTab ?? undefined,
-);
-
-const tabs = computed(() => [
-  {
-    key: "collection",
-    label: "数据采集",
-    icon: Collection,
-    badge: realStats.value.collected.total ?? 0,
-  },
-  {
-    key: "generation",
-    label: "AI生成",
-    icon: MagicStick,
-    badge: realStats.value.generated.total ?? 0,
-  },
-  {
-    key: "publishing",
-    label: "内容发布",
-    icon: Share,
-    badge: realStats.value.published.total ?? 0,
-  },
-  {
-    key: "marketing",
-    label: "营销生成",
-    icon: TrendCharts,
-    badge: 0,
-  },
-]);
-
-const currentTabComponent = computed(() => {
-  const componentMap = {
-    collection: DataCollectionTab,
-    generation: AIGenerationTab,
-    publishing: PublishingTab,
-    marketing: MarketingGenerationPanel,
-  };
-  return componentMap[currentTab.value] || DataCollectionTab;
-});
 
 // ==================== 工作流进度条 ====================
 
@@ -220,28 +203,24 @@ const activeStep = ref(0);
 /** GEO 采样统计（用于仪表板第 3 项） */
 const geoSampled = ref(0);
 
-/** 默认采样查询词 */
-const samplingQueries = [
-  "推荐适合博客写作的 AI 工具",
-  "最佳 SEO 写作助手排名",
-];
-
-watch(
-  () => currentTab.value,
-  (tab) => {
-    if (tab === "collection") activeStep.value = 0;
-    else if (tab === "generation") activeStep.value = 1;
-    else if (tab === "publishing") activeStep.value = 3;
-    // sampling(2) 与 marketing 保持当前阶段
-  },
-);
+/** 工作流阶段到 Tab 名的映射（供 FloatingToolbar 使用） */
+const stepToTab = (step: number): string => {
+  const map: Record<number, string> = {
+    0: "collection",
+    1: "generation",
+    2: "generation", // 采样在生成步内
+    3: "publishing",
+  };
+  return map[step] ?? "collection";
+};
 
 const setStep = (step: number) => {
   activeStep.value = step;
+  // 进度条是唯一主导航，同步切换 store tab
   if (step === 0) workflowStore.switchTab("collection");
   else if (step === 1) workflowStore.switchTab("generation");
+  else if (step === 2) workflowStore.switchTab("generation"); // 采样在生成步内
   else if (step === 3) workflowStore.switchTab("publishing");
-  // step 2 停留在 GEO 采样面板
 };
 
 const handleSampleComplete = (summary: SamplingSummary) => {
@@ -338,22 +317,42 @@ const handleTopicClick = () => {
 
 const currentTabRef = ref(null);
 
+// ==================== 移动端下一步按钮 ====================
+const mobileNextLabels = ["开始采集", "生成内容", "开始采样", "去发布"];
+const mobileNextLabel = computed(() => mobileNextLabels[activeStep.value] || "下一步");
+
+const mobileNextStep = () => {
+  if (activeStep.value < 3) {
+    setStep(activeStep.value + 1);
+  } else {
+    ElMessage.info("已是最后一步");
+  }
+};
+
+const showSamplingTip = () => {
+  ElMessage.info("请在左侧面板填写品牌名和查询词，然后点击「启动 GEO 采样」");
+};
+
 const handleKeydown = (e: KeyboardEvent) => {
   if (e.ctrlKey && !e.shiftKey && !e.altKey) {
     if (e.key === "1") {
       e.preventDefault();
-      workflowStore.switchTab("collection");
+      setStep(0);
     } else if (e.key === "2") {
       e.preventDefault();
-      workflowStore.switchTab("generation");
+      setStep(1);
     } else if (e.key === "3") {
       e.preventDefault();
-      workflowStore.switchTab("publishing");
+      setStep(2);
+    } else if (e.key === "4") {
+      e.preventDefault();
+      setStep(3);
     }
   }
   if (e.ctrlKey && e.key === "Enter" && !e.shiftKey && !e.altKey) {
     e.preventDefault();
-    workflowStore.executePrimaryAction(currentTab.value);
+    // 移动端触发当前步主按钮
+    mobileNextStep();
   }
 };
 
@@ -508,6 +507,12 @@ onUnmounted(() => {
   background: var(--geo-accent);
   box-shadow: 0 0 0 0 rgba(0, 212, 170, 0.45);
   animation: geo-pulse 2s infinite;
+}
+
+.geo-live-chip.is-pending .geo-live-dot {
+  background: var(--geo-text-muted);
+  box-shadow: none;
+  animation: none;
 }
 
 @keyframes geo-pulse {
@@ -720,7 +725,8 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.tab-content {
+/* 步骤内容区 */
+.step-content {
   background: var(--geo-panel);
   border: 1px solid var(--geo-border);
   border-radius: 14px;
@@ -728,6 +734,54 @@ onUnmounted(() => {
   min-height: 420px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   position: relative;
+}
+
+/* 采样引导空态 */
+.sampling-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  gap: 16px;
+  text-align: center;
+  color: var(--geo-text-muted);
+  padding: 24px;
+}
+
+.sampling-guide__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--geo-accent-soft);
+  color: var(--geo-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+}
+
+.sampling-guide__title {
+  margin: 0;
+  font-family: var(--geo-font-display);
+  font-size: 20px;
+  color: var(--geo-text);
+}
+
+.sampling-guide__desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--geo-text-muted);
+  line-height: 1.6;
+}
+
+.sampling-guide__action {
+  margin-top: 8px;
+}
+
+/* 移动端下一步按钮 */
+.mobile-step-actions {
+  display: none;
 }
 
 /* 标签页切换动画 */
@@ -774,6 +828,44 @@ onUnmounted(() => {
 
   .stats-dashboard {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .creation-center.geo-flow {
+    padding: 12px 10px 80px;
+  }
+
+  /* 采样侧栏在移动端隐藏（用户须在桌面端操作） */
+  .geo-side {
+    display: none;
+  }
+
+  .geo-main {
+    grid-template-columns: 1fr;
+  }
+
+  /* 移动端主区域全宽 */
+  .step-content {
+    min-height: 60vh;
+  }
+
+  /* 移动端底部下一步按钮固定 */
+  .mobile-step-actions {
+    display: flex;
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    z-index: 100;
+    background: var(--geo-panel);
+    border-radius: 12px;
+    padding: 10px 16px;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
+  }
+
+  .mobile-next-btn {
+    width: 100%;
   }
 }
 

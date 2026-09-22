@@ -41,11 +41,12 @@
         filterable
         allow-create
         default-first-option
-        placeholder="输入 AI 搜索采样查询词（回车添加）"
+        :placeholder="brand ? '输入 AI 搜索采样查询词（回车添加）' : '请先填写品牌名称'"
         class="gws-queries"
-        :no-data-text="'输入查询词后回车添加'"
+        :no-data-text="brand ? '输入查询词后回车添加' : '请先填写品牌名称'"
       >
-        <el-option v-for="q in querySuggestions" :key="q" :label="q" :value="q" />
+        <!-- 有关键词时才显示示例建议 -->
+        <el-option v-for="q in (brand ? querySuggestions : [])" :key="q" :label="q" :value="q" />
       </el-select>
     </div>
 
