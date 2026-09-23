@@ -212,19 +212,18 @@ function isActive(path: string): boolean {
     }
 
     .sidebar-logo {
-      padding: 16px 8px 14px;
-      width: 48px;
+      padding: 16px 0 14px;
+      width: 100%;
     }
 
     .sidebar-logo-link {
       justify-content: center;
-      width: 48px;
     }
 
     .logo-icon {
-      width: 24px;
-      height: 24px;
-      font-size: 12px;
+      width: 28px;
+      height: 28px;
+      font-size: 14px;
     }
 
     .logo-text {
