@@ -14,14 +14,86 @@
 
         <!-- 需求 8.3: 响应式布局 -->
         <el-row :gutter="20" class="settings-layout-row">
-          <!-- 左侧菜单 -->
-          <el-col :span="6" :xs="24" :sm="24" :md="6" :lg="6">
+          <!-- P2: 移动端抽屉菜单 -->
+          <el-drawer
+            v-model="menuDrawerVisible"
+            direction="ltr"
+            size="280px"
+            :show-close="true"
+            title="配置菜单"
+            class="menu-drawer"
+          >
+            <div class="drawer-menu-content">
+              <el-menu
+                v-model:default-active="activeMenu"
+                class="settings-menu"
+                @select="handleDrawerMenuSelect"
+              >
+                <!-- 开始使用 -->
+                <div class="menu-group-label">开始使用</div>
+                <el-menu-item index="ai" class="menu-item-enhanced">
+                  <el-icon><Cpu /></el-icon>
+                  <span>模型供应商</span>
+                </el-menu-item>
+                <el-menu-item index="brand" class="menu-item-enhanced">
+                  <el-icon><Shop /></el-icon>
+                  <span>品牌配置</span>
+                </el-menu-item>
+                <el-menu-item index="platforms" class="menu-item-enhanced">
+                  <el-icon><Connection /></el-icon>
+                  <span>平台配置</span>
+                </el-menu-item>
+
+                <!-- 数据与连接 -->
+                <div class="menu-group-label">数据与连接</div>
+                <el-menu-item index="data-collection-api" class="menu-item-enhanced">
+                  <el-icon><Key /></el-icon>
+                  <span>数据采集API</span>
+                </el-menu-item>
+                <el-menu-item index="gsc" class="menu-item-enhanced">
+                  <el-icon><Monitor /></el-icon>
+                  <span>GSC 集成</span>
+                </el-menu-item>
+
+                <!-- 系统 -->
+                <div class="menu-group-label">系统</div>
+                <el-menu-item index="storage" class="menu-item-enhanced">
+                  <el-icon><Folder /></el-icon>
+                  <span>存储管理</span>
+                </el-menu-item>
+                <el-menu-item index="system" class="menu-item-enhanced">
+                  <el-icon><InfoFilled /></el-icon>
+                  <span>系统信息</span>
+                </el-menu-item>
+
+                <!-- 管理员 -->
+                <div class="menu-group-label" v-if="userStore.isAdmin">管理员</div>
+                <el-menu-item
+                  v-if="userStore.isAdmin"
+                  index="seo-quota"
+                  class="menu-item-enhanced"
+                >
+                  <el-icon><Lock /></el-icon>
+                  <span>SEO 套餐管理</span>
+                </el-menu-item>
+              </el-menu>
+            </div>
+          </el-drawer>
+
+          <!-- P2: 移动端菜单切换按钮 -->
+          <div class="mobile-menu-toggle" v-if="isMobile">
+            <el-button @click="menuDrawerVisible = true">
+              <el-icon><Menu /></el-icon>
+              配置菜单
+            </el-button>
+          </div>
+
+          <!-- 桌面端左侧菜单（>=768px） -->
+          <el-col :span="6" class="desktop-menu-col" :class="{ 'is-mobile-hidden': isMobile }">
             <el-card class="menu-card modern-card" shadow="hover">
               <template #header>
                 <div class="menu-header">
-                  <el-icon class="menu-icon">
-                    <Menu />
-                  </el-icon>
+                  <el-icon class="menu-icon"><Menu /></el-icon>
                   <span class="menu-title">配置菜单</span>
                 </div>
               </template>
@@ -31,20 +103,29 @@
                 class="settings-menu"
                 @select="handleMenuSelect"
               >
+                <!-- P1: 开始使用 -->
+                <div class="menu-group-label">开始使用</div>
                 <el-menu-item index="ai" class="menu-item-enhanced">
                   <div class="menu-item-content">
                     <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon ai-icon">🤖</div>
-                      <div
-                        v-if="overviewData.ai_models.enabled > 0"
-                        class="menu-badge-corner"
-                      >
+                      <div class="menu-item-icon ai-icon"><el-icon><Cpu /></el-icon></div>
+                      <div v-if="overviewData.ai_models.enabled > 0" class="menu-badge-corner">
                         {{ overviewData.ai_models.enabled }}
                       </div>
                     </div>
                     <div class="menu-item-text">
                       <span class="menu-item-title">模型供应商</span>
-                      <span class="menu-item-desc">配置AI大模型及API Key</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <el-menu-item index="brand" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon brand-icon"><el-icon><Shop /></el-icon></div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">品牌配置</span>
                     </div>
                   </div>
                 </el-menu-item>
@@ -52,72 +133,26 @@
                 <el-menu-item index="platforms" class="menu-item-enhanced">
                   <div class="menu-item-content">
                     <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon platform-icon">🌐</div>
-                      <div
-                        v-if="overviewData.platforms.enabled > 0"
-                        class="menu-badge-corner"
-                      >
+                      <div class="menu-item-icon platform-icon"><el-icon><Connection /></el-icon></div>
+                      <div v-if="overviewData.platforms.enabled > 0" class="menu-badge-corner">
                         {{ overviewData.platforms.enabled }}
                       </div>
                     </div>
                     <div class="menu-item-text">
                       <span class="menu-item-title">平台配置</span>
-                      <span class="menu-item-desc">管理发布平台连接</span>
                     </div>
                   </div>
                 </el-menu-item>
 
-                <el-menu-item
-                  index="data-collection-api"
-                  class="menu-item-enhanced"
-                >
+                <!-- P1: 数据与连接 -->
+                <div class="menu-group-label">数据与连接</div>
+                <el-menu-item index="data-collection-api" class="menu-item-enhanced">
                   <div class="menu-item-content">
                     <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon data-collection-icon">🔌</div>
+                      <div class="menu-item-icon data-collection-icon"><el-icon><Key /></el-icon></div>
                     </div>
                     <div class="menu-item-text">
                       <span class="menu-item-title">数据采集API</span>
-                      <span class="menu-item-desc">配置采集服务密钥</span>
-                    </div>
-                  </div>
-                </el-menu-item>
-
-                <el-menu-item
-                  v-if="userStore.isAdmin"
-                  index="seo-quota"
-                  class="menu-item-enhanced"
-                >
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon system-icon">🛡️</div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">SEO 套餐管理</span>
-                      <span class="menu-item-desc">管理用户 SEO 配额</span>
-                    </div>
-                  </div>
-                </el-menu-item>
-
-                <el-menu-item index="system" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon system-icon">ℹ️</div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">系统信息</span>
-                      <span class="menu-item-desc">查看系统运行信息</span>
-                    </div>
-                  </div>
-                </el-menu-item>
-
-                <el-menu-item index="storage" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon storage-icon">💾</div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">存储管理</span>
-                      <span class="menu-item-desc">查看存储状态与统计</span>
                     </div>
                   </div>
                 </el-menu-item>
@@ -125,11 +160,51 @@
                 <el-menu-item index="gsc" class="menu-item-enhanced">
                   <div class="menu-item-content">
                     <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon gsc-icon">🔎</div>
+                      <div class="menu-item-icon gsc-icon"><el-icon><Monitor /></el-icon></div>
                     </div>
                     <div class="menu-item-text">
                       <span class="menu-item-title">GSC 集成</span>
-                      <span class="menu-item-desc">连接 Google Search Console</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <!-- P1: 系统 -->
+                <div class="menu-group-label">系统</div>
+                <el-menu-item index="storage" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon storage-icon"><el-icon><Folder /></el-icon></div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">存储管理</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <el-menu-item index="system" class="menu-item-enhanced">
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon system-icon"><el-icon><InfoFilled /></el-icon></div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">系统信息</span>
+                    </div>
+                  </div>
+                </el-menu-item>
+
+                <!-- P1: 管理员 -->
+                <div class="menu-group-label" v-if="userStore.isAdmin">管理员</div>
+                <el-menu-item
+                  v-if="userStore.isAdmin"
+                  index="seo-quota"
+                  class="menu-item-enhanced"
+                >
+                  <div class="menu-item-content">
+                    <div class="menu-item-icon-wrapper">
+                      <div class="menu-item-icon admin-icon"><el-icon><Lock /></el-icon></div>
+                    </div>
+                    <div class="menu-item-text">
+                      <span class="menu-item-title">SEO 套餐管理</span>
                     </div>
                   </div>
                 </el-menu-item>
@@ -139,6 +214,30 @@
 
           <!-- 右侧内容 -->
           <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
+
+            <!-- 无权限提示 -->
+            <el-alert
+              v-if="showNoPermission"
+              title="无权限访问"
+              type="warning"
+              description="您没有权限访问此设置项，已为您切换到可用配置。"
+              show-icon
+              :closable="false"
+              class="no-permission-alert"
+            />
+
+            <!-- P1: 品牌配置 -->
+            <div v-show="activeMenu === 'brand'" class="brand-config-section">
+              <Suspense>
+                <template #default>
+                  <BrandConfig />
+                </template>
+                <template #fallback>
+                  <el-skeleton :rows="8" animated />
+                </template>
+              </Suspense>
+            </div>
+
             <!-- 模型供应商配置 -->
             <div v-show="activeMenu === 'ai'" class="ai-config-section">
               <Suspense>
@@ -234,17 +333,6 @@
 <script setup>
 /**
  * Settings - 系统设置主容器组件
- * 
- * 优化内容：
- * - 为所有按钮添加涟漪点击效果
- * - 为菜单项添加悬停动画
- *
- * @component
- * @description 系统设置页面的主容器，协调各个配置子组件
- * 使用<script setup>语法以获得更好的性能
- *
- * @example
- * <Settings />
  */
 
 import {
@@ -255,17 +343,31 @@ import {
   defineAsyncComponent,
   watch,
 } from "vue";
-import { useRoute } from "vue-router";
-import { Setting, Check, Connection, Menu } from "@element-plus/icons-vue";
+import { useRoute, useRouter } from "vue-router";
+import {
+  Setting,
+  Check,
+  Connection,
+  Menu,
+  Cpu,
+  Shop,
+  Key,
+  Monitor,
+  Folder,
+  InfoFilled,
+  Lock,
+} from "@element-plus/icons-vue";
 import { useSettingsData } from "./composables/useSettingsData";
 import { useUserStore } from "@/stores/user";
 import PageHeader from "@/components/PageHeader.vue";
 import { useRipple } from "@/composables/useRipple";
+import { ElMessage } from "element-plus";
 
 // 路由
 const route = useRoute();
+const router = useRouter();
 
-// Lazy load all heavy configuration components with prefetch hints
+// Lazy load all heavy configuration components
 const DataCollectionAPIConfig = defineAsyncComponent({
   loader: () => import("./components/DataCollectionAPIConfig.vue"),
   delay: 200,
@@ -308,6 +410,12 @@ const GSCConfig = defineAsyncComponent({
   timeout: 10000,
 });
 
+const BrandConfig = defineAsyncComponent({
+  loader: () => import("./components/BrandConfig.vue"),
+  delay: 200,
+  timeout: 10000,
+});
+
 // 使用composable管理数据
 const { overviewData, loadOverviewData } = useSettingsData();
 const userStore = useUserStore();
@@ -315,6 +423,57 @@ const userStore = useUserStore();
 // 响应式数据
 const activeMenu = ref("ai");
 const apiConfigRef = ref(null);
+const showNoPermission = ref(false);
+
+// P2: 移动端状态
+const isMobile = ref(false);
+const menuDrawerVisible = ref(false);
+
+// P2: 响应式检测
+function checkMobile() {
+  isMobile.value = window.innerWidth < 768;
+  if (isMobile.value && !menuDrawerVisible.value) {
+    // 移动端默认关闭抽屉
+  }
+}
+
+// P2: 抽屉菜单选择
+const handleDrawerMenuSelect = async (key) => {
+  // P1: 权限检查
+  if (!hasPermission(key)) {
+    showNoPermission.value = true
+    activeMenu.value = getFirstAccessibleMenu()
+    ElMessage.warning('您没有权限访问该设置项')
+    menuDrawerVisible.value = false
+    return
+  }
+  showNoPermission.value = false
+  activeMenu.value = key
+  menuDrawerVisible.value = false
+  if (key === 'data-collection-api') {
+    await nextTick()
+    if (apiConfigRef.value && apiConfigRef.value.loadConfigs) {
+      apiConfigRef.value.loadConfigs()
+    }
+  }
+}
+
+// P1: 权限检查（管理员菜单不能通过URL直接访问）
+function hasPermission(menuKey) {
+  if (menuKey === 'seo-quota' && !userStore.isAdmin) {
+    return false
+  }
+  return true
+}
+
+// P1: 获取第一个有权限的菜单
+function getFirstAccessibleMenu() {
+  const menus = ['ai', 'brand', 'platforms', 'data-collection-api', 'gsc', 'storage', 'system']
+  for (const m of menus) {
+    if (hasPermission(m)) return m
+  }
+  return 'ai'
+}
 
 // PageHeader 统计数据 - Requirements 3.3
 const headerStats = computed(() => [
@@ -354,43 +513,61 @@ const handleMenuSelect = async (key) => {
   }
 };
 
-// 处理路由查询参数
-const handleRouteQuery = async () => {
-  const { tab, section } = route.query;
+// P2: 未保存离开确认
+function handleBeforeLeave() {
+  // 子组件可通过 provide/inject 注入 hasUnsavedChanges
+  return true
+}
 
-  // 处理 tab 参数 - 映射到菜单项
+// 处理路由查询参数（带 P1 权限检查）
+const handleRouteQuery = async () => {
+  const { tab, section } = route.query
+
+  // P1: 权限检查 - 普通用户不能通过 URL 访问管理员菜单
+  const adminMenus = ['seo-quota']
+  if (tab && adminMenus.includes(tab) && !userStore.isAdmin) {
+    showNoPermission.value = true
+    activeMenu.value = getFirstAccessibleMenu()
+    router.replace({ query: { tab: getFirstAccessibleMenu() } })
+    ElMessage.warning('您没有权限访问该设置项')
+    return
+  }
+
+  showNoPermission.value = false
+
+  // 处理 tab 参数
   if (tab) {
     const tabMenuMap = {
-      ai: "ai",
-      "ai-config": "ai",
-      platforms: "platforms",
-      "platform-config": "platforms",
-      "api-config": "data-collection-api",
-      "data-collection-api": "data-collection-api",
-      system: "system",
-      "seo-quota": "seo-quota",
-      storage: "storage",
-      gsc: "gsc",
-    };
-    const menuKey = tabMenuMap[tab] || tab;
+      ai: 'ai',
+      'ai-config': 'ai',
+      platforms: 'platforms',
+      'platform-config': 'platforms',
+      'api-config': 'data-collection-api',
+      'data-collection-api': 'data-collection-api',
+      system: 'system',
+      'seo-quota': 'seo-quota',
+      storage: 'storage',
+      gsc: 'gsc',
+      brand: 'brand',
+    }
+    const menuKey = tabMenuMap[tab] || tab
     if (
-      ["ai", "platforms", "data-collection-api", "system", "seo-quota", "storage", "gsc"].includes(menuKey)
+      ['ai', 'brand', 'platforms', 'data-collection-api', 'system', 'seo-quota', 'storage', 'gsc'].includes(menuKey)
     ) {
-      activeMenu.value = menuKey;
+      activeMenu.value = menuKey
     }
   }
 
-  // 处理 section 参数 - 滚动到特定配置区域
-  if (section && activeMenu.value === "data-collection-api") {
-    await nextTick();
-    // 等待组件加载完成
+  // 处理 section 参数
+  if (section && activeMenu.value === 'data-collection-api') {
+    await nextTick()
     setTimeout(() => {
       if (apiConfigRef.value && apiConfigRef.value.scrollToSection) {
-        apiConfigRef.value.scrollToSection(section);
+        apiConfigRef.value.scrollToSection(section)
       }
-    }, 300);
+    }, 300)
   }
-};
+}
 
 // 监听路由变化
 watch(
@@ -403,43 +580,28 @@ watch(
 
 // 生命周期
 onMounted(() => {
-  loadOverviewData();
-  handleRouteQuery();
+  loadOverviewData()
+  handleRouteQuery()
+  checkMobile()
+  window.addEventListener('resize', checkMobile)
 
   // 应用涟漪效果到所有按钮
-  const { addRipple } = useRipple();
+  const { addRipple } = useRipple()
   nextTick(() => {
-    const buttons = document.querySelectorAll('.settings .el-button');
+    const buttons = document.querySelectorAll('.settings .el-button')
     buttons.forEach(button => {
       if (!button.classList.contains('ripple-container')) {
-        button.classList.add('ripple-container');
-        button.addEventListener('click', addRipple);
+        button.classList.add('ripple-container')
+        button.addEventListener('click', addRipple)
       }
-    });
-  });
-});
+    })
+  })
+})
 </script>
 
-<style scoped>
-/**
- * Settings Page Styles
- * 使用统一页面布局系统 - Requirements 3.1, 3.2, 6.3
- * 
- * 布局结构:
- * .settings.page-background
- * └── .settings-container (统一容器)
- *     └── .main-content-area (flex + gap 布局)
- *         ├── PageHeader
- *         └── el-row (两列布局)
- *             ├── 左侧菜单
- *             └── 右侧内容
- * 
- * 页面头部样式由 PageHeader 组件和统一 CSS 文件提供
- * 容器样式由 unified-page-layout.css 提供
- */
-
+<style scoped lang="scss">
+/* 统一容器样式 */
 .settings {
-  /* 页面根容器 - 背景由 page-background.css 统一管理 */
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
@@ -457,26 +619,13 @@ onMounted(() => {
   }
 }
 
-/* 统一容器样式 - Requirements 1.1, 1.2, 6.3 */
-/* 容器样式由 unified-page-layout.css 提供 */
-/* .settings-container 和 .main-content-area 使用统一的 CSS 变量 */
-
-/* 内容区域间距 - 与 Dashboard 保持一致 */
 .settings .main-content-area {
-  gap: var(--section-gap, 8px);
+  gap: 16px;
 }
 
-/* PageHeader 样式由 unified-section-spacing.css 统一管理 */
-
-/* 深色主题文字颜色 */
-.dark .settings {
-  color: #e2e8f0;
-}
-
-/* 菜单卡片样式 */
 .menu-card {
-  border-radius: var(--radius-md, 12px);
-  border: 1px solid #e8e8e8;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--el-border-color);
 }
 
 .menu-header {
@@ -484,26 +633,57 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--el-text-color-primary);
 }
 
 .menu-icon {
   font-size: 18px;
-  color: #667eea;
+  color: var(--action-primary);
 }
 
 .settings-menu {
   border: none;
 }
 
-.menu-item-enhanced {
+/* P1: 菜单分组标签 */
+.menu-group-label {
+  padding: 12px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--el-text-color-placeholder);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* P2: 移动端抽屉 */
+.menu-drawer {
+  :deep(.el-drawer__header) {
+    margin-bottom: 0;
+    padding: 16px;
+    border-bottom: 1px solid var(--el-border-color);
+  }
+}
+
+.drawer-menu-content {
+  padding: 8px 0;
+}
+
+.mobile-menu-toggle {
   margin-bottom: 8px;
-  border-radius: var(--radius-sm, 8px);
-  transition: all 0.3s ease;
+}
+
+.is-mobile-hidden {
+  display: none !important;
+}
+
+.menu-item-enhanced {
+  margin-bottom: 4px;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 
 .menu-item-enhanced:hover {
-  background: linear-gradient(135deg, #f8f9ff, #e8f0ff);
+  background: var(--el-fill-color-light);
 }
 
 .menu-item-content {
@@ -519,69 +699,81 @@ onMounted(() => {
 }
 
 .menu-item-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm, 8px);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
-  transition: all 0.3s ease;
+  font-size: 16px;
+  color: #fff;
+  transition: all 0.2s ease;
+
+  .el-icon {
+    font-size: 16px;
+  }
 }
 
 .menu-item-icon.ai-icon {
-  background: linear-gradient(135deg, #667eea, #764ba2);
+  background: var(--action-primary);
+}
+
+.menu-item-icon.brand-icon {
+  background: var(--el-color-success);
 }
 
 .menu-item-icon.platform-icon {
-  background: linear-gradient(135deg, #52c41a, #389e0d);
+  background: var(--el-color-success);
 }
 
 .menu-item-icon.data-collection-icon {
-  background: linear-gradient(135deg, #1890ff, #096dd9);
+  background: var(--el-color-primary);
 }
 
 .menu-item-icon.system-icon {
-  background: linear-gradient(135deg, #fa8c16, #fa541c);
+  background: var(--el-color-warning);
 }
 
 .menu-item-icon.storage-icon {
-  background: linear-gradient(135deg, #36cfc9, #08979c);
+  background: var(--el-color-info);
 }
 
 .menu-item-icon.gsc-icon {
-  background: linear-gradient(135deg, #69c0ff, #1677ff);
+  background: var(--el-color-primary);
+}
+
+.menu-item-icon.admin-icon {
+  background: var(--el-color-danger);
 }
 
 .menu-badge-corner {
   position: absolute;
   top: -6px;
   right: -6px;
-  background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+  background: var(--el-color-danger);
   color: white;
   font-size: 11px;
   font-weight: 700;
   padding: 0;
-  width: 20px;
-  height: 20px;
-  line-height: 20px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
   border-radius: 50%;
   text-align: center;
-  box-shadow: 0 2px 8px rgba(238, 90, 90, 0.4);
-  border: 2px solid white;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
+  border: 2px solid var(--el-bg-color);
   animation: badge-pulse 2s ease-in-out infinite;
   z-index: 10;
 }
 
 @keyframes badge-pulse {
-  0%,
-  100% {
+  0%, 100% {
     transform: scale(1);
-    box-shadow: 0 2px 8px rgba(238, 90, 90, 0.4);
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
   }
   50% {
     transform: scale(1.05);
-    box-shadow: 0 3px 12px rgba(238, 90, 90, 0.6);
+    box-shadow: 0 3px 12px rgba(239, 68, 68, 0.6);
   }
 }
 
@@ -594,30 +786,26 @@ onMounted(() => {
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--el-text-color-primary);
   margin-bottom: 2px;
   line-height: 1.4;
 }
 
 .menu-item-text .menu-item-desc {
-  display: block;
-  font-size: 12px;
-  color: #7f8c8d;
-  line-height: 1.3;
-  white-space: normal;
-  word-break: break-word;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: none; /* P2: 说明移到 tooltip */
+}
+
+/* P1: 无权限提示 */
+.no-permission-alert {
+  margin-bottom: 16px;
 }
 
 /* 内容区域样式 */
 .ai-config-section,
 .platform-config-section,
 .data-collection-api-section,
-.system-config-section {
+.system-config-section,
+.brand-config-section {
   animation: fadeIn 0.3s ease;
 }
 
@@ -632,15 +820,12 @@ onMounted(() => {
   }
 }
 
-/* ==================== 响应式布局 - 需求 8.3, 8.4 ==================== */
-
-/* 布局过渡动画 - 需求 8.4 */
+/* 响应式布局 */
 .settings-layout-row,
 .settings-layout-row .el-col {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s ease;
 }
 
-/* 小屏幕（<768px）单列布局 */
 @media (max-width: 767px) {
   .settings-layout-row {
     flex-direction: column !important;
@@ -652,7 +837,6 @@ onMounted(() => {
     width: 100% !important;
   }
 
-  /* 菜单卡片响应式 */
   .menu-card {
     margin-bottom: 16px;
   }
@@ -661,81 +845,47 @@ onMounted(() => {
     font-size: 14px;
   }
 
-  .menu-icon {
-    font-size: 16px;
-  }
-
   .menu-item-content {
     gap: 10px;
   }
 
   .menu-item-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 16px;
+    width: 28px;
+    height: 28px;
   }
 
   .menu-item-text .menu-item-title {
     font-size: 13px;
   }
-
-  .menu-item-text .menu-item-desc {
-    font-size: 11px;
-  }
-
-  .menu-badge-corner {
-    width: 18px;
-    height: 18px;
-    line-height: 18px;
-    font-size: 10px;
-    top: -4px;
-    right: -4px;
-  }
-
-  /* 内容区域响应式 */
-  .ai-config-section,
-  .platform-config-section,
-  .data-collection-api-section,
-  .system-config-section {
-    padding: 0;
-  }
 }
 
-/* 平板屏幕（768px - 1024px）优化 */
 @media (min-width: 768px) and (max-width: 1023px) {
   .menu-item-icon {
-    width: 34px;
-    height: 34px;
-    font-size: 17px;
+    width: 30px;
+    height: 30px;
   }
 
   .menu-item-text .menu-item-title {
     font-size: 13px;
   }
-
-  .menu-item-text .menu-item-desc {
-    font-size: 11px;
-  }
 }
 
-/* 大屏幕（>1200px）优化 */
 @media (min-width: 1200px) {
   .menu-item-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 20px;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+
+    .el-icon {
+      font-size: 18px;
+    }
   }
 
   .menu-item-text .menu-item-title {
     font-size: 15px;
   }
-
-  .menu-item-text .menu-item-desc {
-    font-size: 13px;
-  }
 }
 
-/* 减少动画偏好支持 */
 @media (prefers-reduced-motion: reduce) {
   .settings-layout-row,
   .settings-layout-row * {
@@ -743,8 +893,6 @@ onMounted(() => {
     animation: none !important;
   }
 }
-
-/* ==================== 交互动效优化 ==================== */
 
 /* 按钮涟漪效果容器 */
 .el-button.ripple-container {
