@@ -4,49 +4,37 @@
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
         <!-- 展开态完整Logo -->
-        <svg class="logo-svg" width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="logo-title logo-desc">
-          <title id="logo-title">Autograph.ai</title>
-          <desc id="logo-desc">智能内容创作平台标志</desc>
+        <svg class="logo-svg" width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+          <title id="title">Autograph.ai</title>
+          <desc id="desc">Autograph.ai 原创内容流印记标志</desc>
           <defs>
-            <linearGradient id="autograph-gradient" x1="7" y1="5" x2="40" y2="43" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#818CF8"/>
-              <stop offset="1" stop-color="#A855F7"/>
-            </linearGradient>
-            <linearGradient id="autograph-stroke" x1="8" y1="9" x2="39" y2="39" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#C7D2FE"/>
-              <stop offset="1" stop-color="#E9D5FF"/>
-            </linearGradient>
+            <linearGradient id="ink" x1="5" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#5B5FEF"/><stop offset="1" stop-color="#B14AED"/></linearGradient>
+            <linearGradient id="spark" x1="30" y1="8" x2="39" y2="17" gradientUnits="userSpaceOnUse"><stop stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
           </defs>
           <g class="logo-mark">
-            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#autograph-gradient)"/>
-            <path d="M13 34.5L22.4 12.5C22.8 11.5 24.2 11.5 24.6 12.5L34.5 34.5" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M16.8 27H30.7" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
-            <path d="M10 38C16.5 42 27.8 41.5 37.5 34.5" stroke="url(#autograph-stroke)" stroke-width="1.8" stroke-linecap="round" opacity=".95"/>
-            <circle cx="35.5" cy="12.5" r="2.2" fill="#FDE68A"/>
+            <path d="M24 3.5C13.23 3.5 4.5 12.23 4.5 23S13.23 42.5 24 42.5c6.86 0 12.93-3.54 16.44-8.89" stroke="url(#ink)" stroke-width="5" stroke-linecap="round"/>
+            <path d="M24 10.5v16.25c0 2.9 2.35 5.25 5.25 5.25h6.25" stroke="white" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M24 10.5l11.5 11.5" stroke="white" stroke-width="3.1" stroke-linecap="round"/>
+            <path d="M13 31.5c3.4-2.45 6.18-3.65 9.1-3.65" stroke="#DDD6FE" stroke-width="2" stroke-linecap="round"/>
+            <path d="M35.5 7.5l1.35 3.65 3.65 1.35-3.65 1.35-1.35 3.65-1.35-3.65-3.65-1.35 3.65-1.35 1.35-3.65Z" fill="url(#spark)"/>
           </g>
           <g class="logo-wordmark" fill="currentColor">
             <text x="58" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6">Autograph</text>
-            <text x="168" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6" fill="#818CF8">.ai</text>
+            <text x="168" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6" fill="#8B5CF6">.ai</text>
           </g>
         </svg>
         <!-- 收缩态仅显示mark -->
-        <svg class="logo-svg logo-svg-collapsed" width="44" height="44" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autograph.ai">
+        <svg class="logo-svg logo-svg-collapsed" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autograph.ai">
           <title>Autograph.ai</title>
           <defs>
-            <linearGradient id="autograph-gradient-collapsed" x1="7" y1="5" x2="40" y2="43" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#818CF8"/>
-              <stop offset="1" stop-color="#A855F7"/>
-            </linearGradient>
-            <linearGradient id="autograph-stroke-collapsed" x1="8" y1="9" x2="39" y2="39" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#C7D2FE"/>
-              <stop offset="1" stop-color="#E9D5FF"/>
-            </linearGradient>
+            <linearGradient id="ink-c" x1="5" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#5B5FEF"/><stop offset="1" stop-color="#B14AED"/></linearGradient>
+            <linearGradient id="spark-c" x1="30" y1="8" x2="39" y2="17" gradientUnits="userSpaceOnUse"><stop stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
           </defs>
-          <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#autograph-gradient-collapsed)"/>
-          <path d="M13 34.5L22.4 12.5C22.8 11.5 24.2 11.5 24.6 12.5L34.5 34.5" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M16.8 27H30.7" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
-          <path d="M10 38C16.5 42 27.8 41.5 37.5 34.5" stroke="url(#autograph-stroke-collapsed)" stroke-width="1.8" stroke-linecap="round" opacity=".95"/>
-          <circle cx="35.5" cy="12.5" r="2.2" fill="#FDE68A"/>
+          <path d="M24 3.5C13.23 3.5 4.5 12.23 4.5 23S13.23 42.5 24 42.5c6.86 0 12.93-3.54 16.44-8.89" stroke="url(#ink-c)" stroke-width="5" stroke-linecap="round"/>
+          <path d="M24 10.5v16.25c0 2.9 2.35 5.25 5.25 5.25h6.25" stroke="white" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 10.5l11.5 11.5" stroke="white" stroke-width="3.1" stroke-linecap="round"/>
+          <path d="M13 31.5c3.4-2.45 6.18-3.65 9.1-3.65" stroke="#DDD6FE" stroke-width="2" stroke-linecap="round"/>
+          <path d="M35.5 7.5l1.35 3.65 3.65 1.35-3.65 1.35-1.35 3.65-1.35-3.65-3.65-1.35 3.65-1.35 1.35-3.65Z" fill="url(#spark-c)"/>
         </svg>
       </router-link>
     </div>
