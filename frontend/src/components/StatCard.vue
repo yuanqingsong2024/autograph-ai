@@ -52,7 +52,7 @@ function handleClick() {
 <style scoped lang="scss">
 .stat-card {
   background: var(--surface-card);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   border: 1px solid var(--border-subtle);
   box-shadow: 0 1px 4px var(--color-shadow-light);
