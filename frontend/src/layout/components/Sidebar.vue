@@ -5,38 +5,40 @@
       <router-link to="/dashboard" class="sidebar-logo-link">
         <!-- 展开态完整Logo -->
         <svg class="logo-svg" width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
-          <title id="title">Autograph.ai</title>
-          <desc id="desc">Autograph.ai 创作者签名与内容增长轨迹标志</desc>
+          <title id="title">Autograph.ai — Axiom Glyph</title>
+          <desc id="desc">由变形 A、内容路径与 AI 节点构成的原创几何标志</desc>
           <defs>
-            <linearGradient id="trail" x1="4" y1="38" x2="42" y2="9" gradientUnits="userSpaceOnUse"><stop stop-color="#4F46E5"/><stop offset="1" stop-color="#C084FC"/></linearGradient>
-            <linearGradient id="signal" x1="25" y1="33" x2="41" y2="10" gradientUnits="userSpaceOnUse"><stop stop-color="#818CF8"/><stop offset="1" stop-color="#F0ABFC"/></linearGradient>
+            <linearGradient id="g" x1="5" y1="42" x2="42" y2="6" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4338CA"/>
+              <stop offset="1" stop-color="#D946EF"/>
+            </linearGradient>
           </defs>
           <g class="logo-mark">
-            <path d="M6 34.5C10.2 39.3 17.1 41.2 23.1 38.5C28.5 36.1 28.3 29.6 23.3 28.1C18.5 26.7 12.5 30.1 13.5 23.9C14.3 18.8 20.2 12.8 26.4 12.7C31.8 12.6 34.1 17.8 30.2 21.4C26.5 24.8 21.1 22.7 22.1 18.1" stroke="url(#trail)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M25.2 34.5L31.2 27.8L35.1 30.1L41.5 20.2" stroke="url(#signal)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="25.2" cy="34.5" r="2.4" fill="#C4B5FD"/>
-            <circle cx="31.2" cy="27.8" r="2.4" fill="#A78BFA"/>
-            <circle cx="35.1" cy="30.1" r="2.4" fill="#C084FC"/>
-            <circle cx="41.5" cy="20.2" r="3" fill="#FDE68A"/>
+            <path d="M7 37L18.5 9L29 37" stroke="url(#g)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 26.5H25.5" stroke="white" stroke-width="3" stroke-linecap="round"/>
+            <path d="M29 37L35 29L40.5 32L40.5 17" stroke="#A78BFA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="40.5" cy="12" r="3" fill="#FDE68A"/>
+            <path d="M18.5 9L23 14" stroke="#FDE68A" stroke-width="2.5" stroke-linecap="round"/>
           </g>
           <g class="logo-wordmark" fill="currentColor">
-            <text x="58" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6">Autograph</text>
-            <text x="168" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6" fill="#8B5CF6">.ai</text>
+            <text x="58" y="30" font-family="Inter,SF Pro Display,sans-serif" font-size="21" font-weight="700" letter-spacing="-.6">Autograph</text>
+            <text x="168" y="30" font-family="Inter,SF Pro Display,sans-serif" font-size="21" font-weight="700" letter-spacing="-.6" fill="#8B5CF6">.ai</text>
           </g>
         </svg>
-        <!-- 收缩态仅显示mark 48px居中 -->
-        <svg class="logo-svg logo-svg-collapsed" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autograph.ai">
-          <title>Autograph.ai</title>
+        <!-- 收缩态仅显示mark 44x44居中 -->
+        <svg class="logo-svg logo-svg-collapsed" width="44" height="44" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autograph.ai">
+          <title>Autograph.ai — Axiom Glyph</title>
           <defs>
-            <linearGradient id="trail-c" x1="4" y1="38" x2="42" y2="9" gradientUnits="userSpaceOnUse"><stop stop-color="#4F46E5"/><stop offset="1" stop-color="#C084FC"/></linearGradient>
-            <linearGradient id="signal-c" x1="25" y1="33" x2="41" y2="10" gradientUnits="userSpaceOnUse"><stop stop-color="#818CF8"/><stop offset="1" stop-color="#F0ABFC"/></linearGradient>
+            <linearGradient id="g-c" x1="5" y1="42" x2="42" y2="6" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4338CA"/>
+              <stop offset="1" stop-color="#D946EF"/>
+            </linearGradient>
           </defs>
-          <path d="M6 34.5C10.2 39.3 17.1 41.2 23.1 38.5C28.5 36.1 28.3 29.6 23.3 28.1C18.5 26.7 12.5 30.1 13.5 23.9C14.3 18.8 20.2 12.8 26.4 12.7C31.8 12.6 34.1 17.8 30.2 21.4C26.5 24.8 21.1 22.7 22.1 18.1" stroke="url(#trail-c)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M25.2 34.5L31.2 27.8L35.1 30.1L41.5 20.2" stroke="url(#signal-c)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="25.2" cy="34.5" r="2.4" fill="#C4B5FD"/>
-          <circle cx="31.2" cy="27.8" r="2.4" fill="#A78BFA"/>
-          <circle cx="35.1" cy="30.1" r="2.4" fill="#C084FC"/>
-          <circle cx="41.5" cy="20.2" r="3" fill="#FDE68A"/>
+          <path d="M7 37L18.5 9L29 37" stroke="url(#g-c)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 26.5H25.5" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M29 37L35 29L40.5 32L40.5 17" stroke="#A78BFA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="40.5" cy="12" r="3" fill="#FDE68A"/>
+          <path d="M18.5 9L23 14" stroke="#FDE68A" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
       </router-link>
     </div>
