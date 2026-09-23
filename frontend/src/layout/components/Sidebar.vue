@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar">
+  <div class="sidebar" :class="{ 'is-collapsed': !appStore.sidebar.opened }">
     <!-- Logo区域 -->
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
@@ -174,15 +174,46 @@ function isActive(path: string): boolean {
   height: 100vh;
   width: 100%;
   max-width: none;
-  overflow: hidden;
   background: var(--bg-white, #ffffff);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border-right: 1px solid var(--border, #e2e6ea);
   box-shadow: 1px 0 4px rgba(0, 0, 0, 0.05);
-  transition: all 0.3s ease;
+  overflow: hidden;
+  min-width: 0;
 
+  &.is-collapsed {
+    .sidebar-logo,
+    .sidebar-nav {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+
+    .sidebar-logo-link {
+      justify-content: center;
+      width: 48px;
+    }
+
+    .nav-section-title,
+    .nav-text {
+      display: none;
+    }
+
+    .nav-item {
+      width: 48px;
+      height: 40px;
+      justify-content: center;
+      gap: 0;
+      padding: 10px;
+      margin-left: 0;
+      margin-right: 0;
+    }
+
+    .nav-icon {
+      margin: 0;
+    }
+  }
   .dark & {
     background: var(--bg-dark, #1a1a2e);
     border-right-color: rgba(255, 255, 255, 0.08);

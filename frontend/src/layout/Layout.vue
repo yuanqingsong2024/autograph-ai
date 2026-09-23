@@ -12,7 +12,10 @@
     </div>
 
     <!-- 主内容区域 -->
-    <div class="main-container" :class="{ 'sidebar-collapsed': !appStore.sidebar.opened }">
+    <div
+      class="main-container"
+      :class="{ 'sidebar-collapsed': !appStore.sidebar.opened && !appStore.isMobile }"
+    >
       <!-- 顶部导航 -->
       <div class="navbar-container">
         <!-- 导航栏拖拽覆盖层 -->
