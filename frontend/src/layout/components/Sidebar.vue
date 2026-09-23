@@ -382,6 +382,6 @@ function isActive(path: string): boolean {
   font-weight: 600;
 }
 
-// Tabler Icons CDN
-@import url('https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css');
+// Themify Icons CDN
+@import url('https://unpkg.com/@icon/themify-icons/themify-icons.css');
 </style>
