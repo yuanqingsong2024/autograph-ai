@@ -34,10 +34,10 @@
         <div class="system-status">
           <div class="status-item">
             <div class="status-indicator"></div>
-            <span>System Online</span>
+            <span>系统运行中</span>
           </div>
           <div class="status-item">
-            <span>v1.0.0</span>
+            <span>Autograph.ai</span>
           </div>
         </div>
 
@@ -704,8 +704,8 @@ const showPrivacy = () => {};
 :deep(.future-input .el-input__wrapper.is-focus) {
   background-color: #ffffff !important;
   box-shadow:
-    0 0 0 2px #0d9488,
-    0 4px 12px rgba(13, 148, 136, 0.15) !important;
+    0 0 0 2px var(--action-primary),
+    0 4px 12px rgba(102, 126, 234, 0.15) !important;
 }
 
 /* Input Text Color */
@@ -734,17 +734,17 @@ const showPrivacy = () => {};
 }
 
 :deep(.future-input .el-input__wrapper:focus-within .input-icon) {
-  color: #0d9488 !important;
+  color: var(--action-primary) !important;
 }
 .future-link {
-  color: #0d9488;
+  color: var(--action-primary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: color 0.2s;
 }
 .future-link:hover {
-  color: #0f766e;
+  color: var(--color-primary-600);
 }
 
 :deep(.future-input .el-input__prefix-inner) {
@@ -772,8 +772,8 @@ const showPrivacy = () => {};
   top: 2px;
 }
 :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background-color: #0d9488 !important;
-  border-color: #0d9488 !important;
+  background-color: var(--action-primary) !important;
+  border-color: var(--action-primary) !important;
 }
 
 /* Header Text */
@@ -782,7 +782,7 @@ const showPrivacy = () => {};
   text-align: center; /* Centered */
 }
 .auth-header h2 {
-  color: #0d9488 !important; /* Changed to Teal */
+  color: var(--action-primary) !important;
   font-size: 30px;
   font-weight: 700;
   margin: 0 0 6px;
@@ -935,6 +935,49 @@ const showPrivacy = () => {};
   }
   .floating-orb {
     display: none;
+  }
+}
+
+/* P2: 小屏幕优化（<=480px）——保证首屏可见 */
+@media (max-width: 480px) {
+  .glass-interface {
+    width: 100%;
+    height: 100vh;
+    border-radius: 0;
+  }
+
+  .interface-left {
+    display: none; /* 隐藏装饰区，全屏表单 */
+  }
+
+  .interface-right {
+    padding: 24px 16px;
+    height: 100vh;
+    justify-content: flex-start;
+    padding-top: 48px;
+  }
+
+  .auth-header {
+    margin-bottom: 20px;
+  }
+
+  .auth-header h2 {
+    font-size: 24px;
+  }
+
+  .primary-btn {
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .auth-footer {
+    margin-top: 16px;
+  }
+
+  /* 保证错误提示可见 */
+  :deep(.el-form-item__error) {
+    font-size: 12px;
+    padding-top: 4px;
   }
 }
 </style>
