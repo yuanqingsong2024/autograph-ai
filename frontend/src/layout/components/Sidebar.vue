@@ -3,8 +3,51 @@
     <!-- Logo区域 -->
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
-        <el-icon class="logo-icon"><Monitor /></el-icon>
-        <span class="logo-text">Autograph</span>
+        <!-- 展开态完整Logo -->
+        <svg class="logo-svg" width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="logo-title logo-desc">
+          <title id="logo-title">Autograph.ai</title>
+          <desc id="logo-desc">智能内容创作平台标志</desc>
+          <defs>
+            <linearGradient id="autograph-gradient" x1="7" y1="5" x2="40" y2="43" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#818CF8"/>
+              <stop offset="1" stop-color="#A855F7"/>
+            </linearGradient>
+            <linearGradient id="autograph-stroke" x1="8" y1="9" x2="39" y2="39" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#C7D2FE"/>
+              <stop offset="1" stop-color="#E9D5FF"/>
+            </linearGradient>
+          </defs>
+          <g class="logo-mark">
+            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#autograph-gradient)"/>
+            <path d="M13 34.5L22.4 12.5C22.8 11.5 24.2 11.5 24.6 12.5L34.5 34.5" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16.8 27H30.7" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M10 38C16.5 42 27.8 41.5 37.5 34.5" stroke="url(#autograph-stroke)" stroke-width="1.8" stroke-linecap="round" opacity=".95"/>
+            <circle cx="35.5" cy="12.5" r="2.2" fill="#FDE68A"/>
+          </g>
+          <g class="logo-wordmark" fill="currentColor">
+            <text x="58" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6">Autograph</text>
+            <text x="168" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6" fill="#818CF8">.ai</text>
+          </g>
+        </svg>
+        <!-- 收缩态仅显示mark -->
+        <svg class="logo-svg logo-svg-collapsed" width="44" height="44" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autograph.ai">
+          <title>Autograph.ai</title>
+          <defs>
+            <linearGradient id="autograph-gradient-collapsed" x1="7" y1="5" x2="40" y2="43" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#818CF8"/>
+              <stop offset="1" stop-color="#A855F7"/>
+            </linearGradient>
+            <linearGradient id="autograph-stroke-collapsed" x1="8" y1="9" x2="39" y2="39" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#C7D2FE"/>
+              <stop offset="1" stop-color="#E9D5FF"/>
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#autograph-gradient-collapsed)"/>
+          <path d="M13 34.5L22.4 12.5C22.8 11.5 24.2 11.5 24.6 12.5L34.5 34.5" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M16.8 27H30.7" stroke="white" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M10 38C16.5 42 27.8 41.5 37.5 34.5" stroke="url(#autograph-stroke-collapsed)" stroke-width="1.8" stroke-linecap="round" opacity=".95"/>
+          <circle cx="35.5" cy="12.5" r="2.2" fill="#FDE68A"/>
+        </svg>
       </router-link>
     </div>
 
@@ -212,22 +255,32 @@ function isActive(path: string): boolean {
     }
 
     .sidebar-logo {
-      padding: 16px 0 14px;
+      padding: 8px 0;
       width: 100%;
+      display: flex;
+      justify-content: center;
     }
 
     .sidebar-logo-link {
       justify-content: center;
     }
 
-    .logo-icon {
-      width: 28px;
-      height: 28px;
-      font-size: 14px;
+    .logo-svg {
+      display: none;
     }
 
-    .logo-text {
+    .logo-mark {
+      display: block;
+    }
+
+    .logo-wordmark {
       display: none;
+    }
+
+    .logo-svg-collapsed {
+      display: block !important;
+      width: 44px;
+      height: 44px;
     }
 
     .nav-section-title,
@@ -275,27 +328,18 @@ function isActive(path: string): boolean {
   width: 100%;
 }
 
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
-  border-radius: var(--radius-sm, 8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 14px;
-  font-weight: 700;
+.logo-svg {
+  height: 48px;
+  width: auto;
+  display: block;
 }
 
-.logo-text {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary, #2d3748);
+.logo-mark {
+  display: none;
+}
 
-  .dark & {
-    color: rgba(255, 255, 255, 0.95);
-  }
+.logo-wordmark {
+  display: block;
 }
 
 // 导航区域
