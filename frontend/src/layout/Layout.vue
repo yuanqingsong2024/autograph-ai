@@ -12,7 +12,7 @@
     </div>
 
     <!-- 主内容区域 -->
-    <div class="main-container">
+    <div class="main-container" :class="{ 'sidebar-collapsed': !appStore.sidebar.opened }">
       <!-- 顶部导航 -->
       <div class="navbar-container">
         <!-- 导航栏拖拽覆盖层 -->
@@ -176,7 +176,7 @@ onUnmounted(() => {
     }
   }
 
-  // 移动：抽屉模式（遮罩由父级 .mobile 处理）
+  // 移动：抽屉模式
   @media (max-width: 768px) {
     width: 240px;
     transform: translate3d(-240px, 0, 0);
@@ -197,22 +197,31 @@ onUnmounted(() => {
 
 .main-container {
   min-height: 100vh;
-  margin-left: 240px;
+  margin-left: var(--sidebar-width, 240px);
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
-  transition:
-    margin-left 0.28s,
-    width 0.28s;
-  width: calc(100% - 240px);
+  transition: margin-left 0.28s;
+  width: calc(100% - var(--sidebar-width, 240px));
   max-width: 100%;
   overflow: hidden;
-}
 
-.app-layout .sidebar-container.hide-sidebar ~ .main-container {
-  margin-left: 64px;
-  width: calc(100% - 64px);
+  // 侧栏收缩时调整
+  &.sidebar-collapsed {
+    margin-left: 64px;
+    width: calc(100% - 64px);
+  }
+
+  @media (max-width: 1024px) {
+    margin-left: 64px;
+    width: calc(100% - 64px);
+  }
+
+  @media (max-width: 768px) {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 
 .navbar-container {
