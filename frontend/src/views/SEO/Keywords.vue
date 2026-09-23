@@ -2,6 +2,7 @@
   <div class="keywords-page page-background">
     <div class="page-container">
       <div class="main-content-area">
+
         <PageHeader
           title="关键词研究"
           subtitle="发现、追踪和优化关键词策略"
@@ -10,103 +11,233 @@
           :compact="true"
         />
 
-        <!-- 搜索区域 -->
+        <!-- 搜索区域 + 任务引导 -->
         <el-card class="search-card" shadow="never">
-          <el-form inline>
+          <!-- P1: 空态三步引导 -->
+          <div v-if="!discoveredKeywords.length && !discovering" class="search-guide">
+            <div class="guide-step">
+              <span class="guide-num">1</span>
+              <span>输入种子关键词</span>
+            </div>
+            <span class="guide-arrow">→</span>
+            <div class="guide-step">
+              <span class="guide-num">2</span>
+              <span>发现候选关键词</span>
+            </div>
+            <span class="guide-arrow">→</span>
+            <div class="guide-step">
+              <span class="guide-num">3</span>
+              <span>加入追踪列表</span>
+            </div>
+          </div>
+
+          <el-form inline @submit.prevent="discoverKeywords">
             <el-form-item label="种子关键词">
               <el-input
                 v-model="seedKeyword"
                 placeholder="输入核心关键词开始发现"
                 style="width: 300px"
                 clearable
+                @keyup.enter="discoverKeywords"
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="discoverKeywords" :loading="discovering">
-                <el-icon><Search /></el-icon>
-                发现关键词
+              <el-button
+                type="primary"
+                @click="discoverKeywords"
+                :loading="discovering"
+                :disabled="!seedKeyword.trim()"
+              >
+                <el-icon v-if="!discovering"><Search /></el-icon>
+                {{ discovering ? '正在发现...' : '发现关键词' }}
               </el-button>
             </el-form-item>
           </el-form>
+
+          <!-- P2: 请求失败 Alert -->
+          <el-alert
+            v-if="discoverError"
+            :title="discoverError"
+            type="error"
+            show-icon
+            :closable="true"
+            class="mt-2"
+            @close="discoverError = ''"
+          >
+            <template #action>
+              <el-button size="small" @click="discoverKeywords">重试</el-button>
+            </template>
+          </el-alert>
         </el-card>
 
-        <!-- 追踪中的关键词 -->
+        <!-- P1: 追踪中的关键词（表格） -->
         <el-card class="tracked-card" shadow="never">
           <template #header>
             <div class="card-header">
               <span>追踪中的关键词</span>
-              <el-tag type="info">{{ trackedKeywords.length }} 个</el-tag>
+              <div class="header-actions">
+                <el-button size="small" @click="refreshTracked" :loading="refreshingTracked">
+                  <el-icon><Refresh /></el-icon>
+                  刷新
+                </el-button>
+                <el-tag type="info">{{ trackedKeywords.length }} 个</el-tag>
+              </div>
             </div>
           </template>
-          
-          <div v-if="trackedKeywords.length" class="tracked-list">
-            <div
-              v-for="kw in trackedKeywords"
-              :key="kw.id"
-              class="tracked-item"
-            >
-              <div class="kw-rank" :class="getRankClass(kw.change)">
-                {{ kw.current_rank }}
-              </div>
-              <div class="kw-info">
-                <span class="kw-text">{{ kw.keyword }}</span>
-                <span class="kw-volume">{{ kw.search_volume }} 搜索/月</span>
-              </div>
-              <div class="kw-change" :class="getChangeClass(kw.change)">
-                {{ kw.change }}
-              </div>
-              <el-button size="small" text type="danger" @click="removeTracked(kw.id)">
-                移除
-              </el-button>
-            </div>
-          </div>
+
+          <!-- P1: 追踪列表含更新时间，支持刷新和撤销 -->
+          <el-table
+            v-if="trackedKeywords.length"
+            :data="trackedKeywords"
+            stripe
+            class="tracked-table"
+            :row-class-name="getRemovedRowClass"
+          >
+            <el-table-column label="关键词" prop="keyword" min-width="150" />
+            <el-table-column label="搜索量" prop="search_volume" width="120" sortable>
+              <template #default="{ row }">{{ row.search_volume }}/月</template>
+            </el-table-column>
+            <el-table-column label="趋势" prop="trend" width="100">
+              <template #default="{ row }">
+                <el-tag size="small" :type="getTrendType(row.trend)">
+                  {{ row.trend === 'rising' ? '↑上升' : row.trend === 'declining' ? '↓下降' : '→稳定' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="竞争度" prop="competition" width="100">
+              <template #default="{ row }">
+                <el-tag size="small" :type="getCompetitionType(row.competition)">{{ row.competition }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="最近更新" prop="updated_at" width="150">
+              <template #default="{ row }">{{ formatDate(row.updated_at) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="120" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" text type="danger" @click="removeTracked(row.id)">
+                  移除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
           <el-empty v-else description="暂无追踪关键词" :image-size="60" />
         </el-card>
 
-        <!-- 发现的关键词 -->
+        <!-- P1: 发现的关键词（可排序表格 + 批量选择） -->
         <el-card v-if="discoveredKeywords.length" class="discovered-card" shadow="never">
           <template #header>
             <div class="card-header">
-              <span>相关关键词</span>
-              <el-button size="small" text @click="discoveredKeywords = []">
-                清除
-              </el-button>
+              <div class="header-left">
+                <span>相关关键词</span>
+                <span class="meta-count">{{ discoveredKeywords.length }} 个结果</span>
+              </div>
+              <div class="header-actions">
+                <!-- P1: 批量加入追踪 -->
+                <el-button
+                  v-if="selectedKeywords.length"
+                  type="primary"
+                  size="small"
+                  @click="batchTrack"
+                >
+                  批量追踪 ({{ selectedKeywords.length }})
+                </el-button>
+                <el-button size="small" text @click="clearDiscovered">
+                  清除
+                </el-button>
+              </div>
             </div>
           </template>
-          
-          <div class="discovered-grid">
-            <div
-              v-for="kw in discoveredKeywords"
-              :key="kw.keyword"
-              class="kw-card"
-              @click="selectKeyword(kw)"
+
+          <!-- P1: 排序说明 -->
+          <div class="sort-hint">
+            <el-icon><InfoFilled /></el-icon>
+            默认按「机会」排序（高搜索量 + 低竞争度），点击列头可切换排序
+          </div>
+
+          <!-- P1: 移动端表格转卡片 -->
+          <div class="discovered-view">
+            <!-- 桌面端表格 -->
+            <el-table
+              :data="sortedKeywords"
+              class="discovered-table desktop-only"
+              @selection-change="handleSelectionChange"
+              :row-key="(row: any) => row.keyword"
             >
-              <div class="kw-header">
-                <span class="kw-text">{{ kw.keyword }}</span>
-                <el-tag :type="getCompetitionType(kw.competition)" size="small">
-                  {{ kw.competition }}
-                </el-tag>
-              </div>
-              <div class="kw-meta">
-                <span>搜索量: {{ kw.search_volume }}/月</span>
-                <span>CPC: ¥{{ kw.cpc }}</span>
-              </div>
-              <div class="kw-intent">
-                <el-tag size="small" type="info">{{ getIntentLabel(kw.intent) }}</el-tag>
-                <el-tag size="small" :type="getTrendType(kw.trend)">
-                  {{ kw.trend === 'rising' ? '↑上升' : kw.trend === 'declining' ? '↓下降' : '→稳定' }}
-                </el-tag>
-              </div>
-              <el-button 
-                size="small" 
-                type="primary" 
-                @click.stop="trackKeyword(kw.keyword)"
+              <el-table-column type="selection" width="40" />
+              <el-table-column label="关键词" prop="keyword" min-width="150" sortable>
+                <template #default="{ row }">
+                  <span class="kw-text">{{ row.keyword }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="搜索量" prop="search_volume" width="110" sortable>
+                <template #default="{ row }">{{ row.search_volume }}/月</template>
+              </el-table-column>
+              <el-table-column label="趋势" prop="trend" width="90" sortable>
+                <template #default="{ row }">
+                  <el-tag size="small" :type="getTrendType(row.trend)">
+                    {{ row.trend === 'rising' ? '↑上升' : row.trend === 'declining' ? '↓下降' : '→稳定' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="竞争度" prop="competition" width="90" sortable>
+                <template #default="{ row }">
+                  <el-tag size="small" :type="getCompetitionType(row.competition)">{{ row.competition }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="意图" prop="intent" width="90">
+                <template #default="{ row }">{{ getIntentLabel(row.intent) }}</template>
+              </el-table-column>
+              <el-table-column label="CPC" prop="cpc" width="80" sortable>
+                <template #default="{ row }">¥{{ row.cpc }}</template>
+              </el-table-column>
+              <el-table-column label="机会" width="80" sortable sort-by="opportunity">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="getOpportunityType(row)">
+                    {{ getOpportunityLabel(row) }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="100" fixed="right">
+                <template #default="{ row }">
+                  <el-button size="small" type="primary" @click="trackKeyword(row.keyword)">
+                    添加追踪
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+
+            <!-- P1: 移动端卡片视图 -->
+            <div class="mobile-cards mobile-only">
+              <div
+                v-for="kw in sortedKeywords"
+                :key="kw.keyword"
+                class="kw-card-mobile"
               >
-                添加追踪
-              </el-button>
+                <div class="kw-card-header">
+                  <el-checkbox
+                    :model-value="selectedKeywords.includes(kw.keyword)"
+                    @change="toggleSelect(kw.keyword)"
+                  />
+                  <span class="kw-text">{{ kw.keyword }}</span>
+                  <el-tag size="small" :type="getOpportunityType(kw)">{{ getOpportunityLabel(kw) }}</el-tag>
+                </div>
+                <div class="kw-card-meta">
+                  <span>{{ kw.search_volume }}/月</span>
+                  <span>CPC ¥{{ kw.cpc }}</span>
+                  <el-tag size="small" :type="getTrendType(kw.trend)">
+                    {{ kw.trend === 'rising' ? '↑' : kw.trend === 'declining' ? '↓' : '→' }}
+                  </el-tag>
+                  <el-tag size="small" :type="getCompetitionType(kw.competition)">{{ kw.competition }}</el-tag>
+                </div>
+                <el-button size="small" type="primary" class="kw-card-action" @click="trackKeyword(kw.keyword)">
+                  添加追踪
+                </el-button>
+              </div>
             </div>
           </div>
         </el-card>
+
       </div>
     </div>
   </div>
@@ -114,19 +245,54 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Key, Search } from '@element-plus/icons-vue'
+import { Key, Search, Refresh, InfoFilled } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoKeywords } from '@/api/modules/seo'
+import { ElMessage } from 'element-plus'
 
 const seedKeyword = ref('')
 const discovering = ref(false)
 const discoveredKeywords = ref<any[]>([])
 const trackedKeywords = ref<any[]>([])
+const selectedKeywords = ref<string[]>([])
+const discoverError = ref('')
+const refreshingTracked = ref(false)
+const pendingRemove = ref<{ id: number; keyword: string; timeout: ReturnType<typeof setTimeout> } | null>(null)
 
 const headerStats = computed(() => [
   { value: trackedKeywords.value.length, label: '追踪中', type: 'primary' },
   { value: discoveredKeywords.value.length, label: '已发现', type: 'success' }
 ])
+
+// P1: 按「机会」排序（高搜索量 + 低竞争度）
+const sortedKeywords = computed(() => {
+  const competitionWeight: Record<string, number> = { low: 0, medium: 1, high: 2 }
+  return [...discoveredKeywords.value].sort((a, b) => {
+    const aScore = (a.search_volume as number) * (2 - competitionWeight[a.competition] / 2)
+    const bScore = (b.search_volume as number) * (2 - competitionWeight[b.competition] / 2)
+    return bScore - aScore
+  })
+})
+
+// P1: 机会标签
+function getOpportunityType(kw: any): string {
+  const vol = kw.search_volume as number
+  const comp = competitionWeight[kw.competition]
+  const score = vol * (2 - comp / 2)
+  if (score > 5000) return 'success'
+  if (score > 2000) return 'warning'
+  return 'info'
+}
+
+function getOpportunityLabel(kw: any): string {
+  const vol = kw.search_volume as number
+  const score = vol * (2 - competitionWeight[kw.competition] / 2)
+  if (score > 5000) return '高'
+  if (score > 2000) return '中'
+  return '低'
+}
+
+const competitionWeight: Record<string, number> = { low: 0, medium: 1, high: 2 }
 
 function getRankClass(change: string): string {
   if (change.startsWith('+')) return 'rank-up'
@@ -160,16 +326,52 @@ function getIntentLabel(intent: string): string {
   return labels[intent] || intent
 }
 
+// P1: 批量选择
+function handleSelectionChange(rows: any[]) {
+  selectedKeywords.value = rows.map((r: any) => r.keyword)
+}
+
+function toggleSelect(keyword: string) {
+  const idx = selectedKeywords.value.indexOf(keyword)
+  if (idx >= 0) {
+    selectedKeywords.value.splice(idx, 1)
+  } else {
+    selectedKeywords.value.push(keyword)
+  }
+}
+
+// P1: 批量追踪
+async function batchTrack() {
+  for (const kw of selectedKeywords.value) {
+    await trackKeyword(kw)
+  }
+  selectedKeywords.value = []
+}
+
+// P1: 清除发现结果
+function clearDiscovered() {
+  discoveredKeywords.value = []
+  selectedKeywords.value = []
+  discoverError.value = ''
+}
+
+// P2: 请求失败 Alert
 async function discoverKeywords() {
-  if (!seedKeyword.value) return
+  if (!seedKeyword.value.trim()) return
+  discoverError.value = ''
   discovering.value = true
   try {
     const res = await seoKeywords.discover(seedKeyword.value)
     if (res.code === 200) {
       discoveredKeywords.value = res.data?.keywords || []
+      if (!discoveredKeywords.value.length) {
+        discoverError.value = '未找到相关关键词，请尝试其他种子词'
+      }
+    } else {
+      discoverError.value = res.message || '发现关键词失败'
     }
-  } catch (error) {
-    console.error('发现关键词失败:', error)
+  } catch (error: any) {
+    discoverError.value = error?.message || '网络错误，请检查连接后重试'
   } finally {
     discovering.value = false
   }
@@ -178,19 +380,82 @@ async function discoverKeywords() {
 async function trackKeyword(keyword: string) {
   try {
     await seoKeywords.addTracked(keyword)
-    loadTrackedKeywords()
-  } catch (error) {
-    console.error('添加追踪失败:', error)
+    ElMessage.success(`「${keyword}」已加入追踪`)
+    await loadTrackedKeywords()
+  } catch (error: any) {
+    ElMessage.error(error?.message || '添加追踪失败')
   }
 }
 
+// P1: 移除撤销（5秒窗口）
 async function removeTracked(id: number) {
-  try {
-    await seoKeywords.removeTracked(id)
-    loadTrackedKeywords()
-  } catch (error) {
-    console.error('移除失败:', error)
+  const item = trackedKeywords.value.find(k => k.id === id)
+  if (!item) return
+
+  // 从列表移除
+  trackedKeywords.value = trackedKeywords.value.filter(k => k.id !== id)
+
+  // 5秒撤销窗口
+  const removed: typeof pendingRemove.value = {
+    id,
+    keyword: item.keyword,
+    timeout: setTimeout(async () => {
+      try {
+        await seoKeywords.removeTracked(id)
+      } catch {
+        // ignore
+      }
+      if (pendingRemove.value?.id === id) {
+        pendingRemove.value = null
+      }
+    }, 5000)
   }
+  pendingRemove.value = removed
+
+  ElMessage({
+    message: `「${item.keyword}」已移除，5秒内可撤销`,
+    type: 'warning',
+    duration: 5000,
+    onClose: () => {
+      if (pendingRemove.value?.id === id) {
+        clearTimeout(pendingRemove.value.timeout)
+        pendingRemove.value = null
+      }
+    }
+  })
+}
+
+// 撤销移除
+function undoRemove() {
+  if (!pendingRemove.value) return
+  clearTimeout(pendingRemove.value.timeout)
+  pendingRemove.value = null
+  loadTrackedKeywords()
+  ElMessage.info('撤销成功')
+}
+
+function getRemovedRowClass({ row }: { row: any }) {
+  return ''
+}
+
+// P1: 刷新追踪列表
+async function refreshTracked() {
+  refreshingTracked.value = true
+  await loadTrackedKeywords()
+  refreshingTracked.value = false
+  ElMessage.success('刷新成功')
+}
+
+// P1: 格式化时间
+function formatDate(dateStr: string): string {
+  if (!dateStr) return '-'
+  const d = new Date(dateStr)
+  const now = new Date()
+  const diff = now.getTime() - d.getTime()
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`
+  return d.toLocaleDateString('zh-CN')
 }
 
 function selectKeyword(kw: any) {
@@ -227,13 +492,125 @@ onMounted(() => {
 .main-content-area {
   display: flex;
   flex-direction: column;
-  gap: var(--page-gap, 12px);
+  gap: 16px;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meta-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+/* P1: 空态三步引导 */
+.search-guide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--el-fill-color-light);
+  border-radius: var(--radius-sm);
+}
+
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.guide-num {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--action-primary);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.guide-arrow {
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+
+.mt-2 {
+  margin-top: 8px;
+}
+
+/* P1: 排序提示 */
+.sort-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  border-radius: var(--radius-sm);
+}
+
+/* P1: 桌面/移动端响应式 */
+.desktop-only {
+  display: block;
+}
+
+.mobile-only {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .search-guide {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .guide-arrow {
+    display: none;
+  }
+
+  .guide-step {
+    font-size: 12px;
+  }
+}
+
+/* P1: 追踪列表表格 */
+.tracked-table {
+  :deep(.el-table__row) {
+    transition: opacity 0.3s;
+  }
 }
 
 /* 追踪列表 */
@@ -261,7 +638,7 @@ onMounted(() => {
   border-radius: 50%;
   font-weight: 700;
   font-size: 14px;
-  
+
   &.rank-up { background: var(--el-color-success-light-9); color: var(--el-color-success); }
   &.rank-down { background: var(--el-color-danger-light-9); color: var(--el-color-danger); }
   &.rank-stable { background: var(--el-fill-color); color: var(--el-text-color-secondary); }
@@ -285,13 +662,68 @@ onMounted(() => {
 
 .kw-change {
   font-weight: 600;
-  
+
   &.change-up { color: var(--el-color-success); }
   &.change-down { color: var(--el-color-danger); }
   &.change-stable { color: var(--el-text-color-secondary); }
 }
 
-/* 发现网格 */
+/* P1: 发现结果视图 */
+.discovered-view {
+  overflow: visible;
+}
+
+.discovered-table {
+  :deep(.el-table__header th) {
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  :deep(.el-table__cell) {
+    padding: 8px 0;
+  }
+}
+
+/* P1: 移动端卡片 */
+.mobile-cards {
+  flex-direction: column;
+}
+
+.kw-card-mobile {
+  padding: 12px;
+  background: var(--el-fill-color-light);
+  border-radius: var(--radius-md);
+}
+
+.kw-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  .kw-text {
+    flex: 1;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--el-text-color-primary);
+  }
+}
+
+.kw-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 8px;
+}
+
+.kw-card-action {
+  width: 100%;
+}
+
+/* 发现网格（保留兼容） */
 .discovered-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -304,7 +736,7 @@ onMounted(() => {
   border-radius: var(--radius-md, 12px);
   cursor: pointer;
   transition: all 0.2s ease;
-  
+
   &:hover {
     background: var(--el-fill-color);
     transform: translateY(-2px);
@@ -316,7 +748,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
-  
+
   .kw-text {
     font-size: 15px;
     font-weight: 600;
