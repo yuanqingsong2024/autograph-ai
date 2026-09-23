@@ -1,16 +1,17 @@
 <svg width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
   <title id="title">Autograph.ai</title>
-  <desc id="desc">Autograph.ai 原创内容流印记标志</desc>
+  <desc id="desc">Autograph.ai 创作者签名与内容增长轨迹标志</desc>
   <defs>
-    <linearGradient id="ink" x1="5" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#5B5FEF"/><stop offset="1" stop-color="#B14AED"/></linearGradient>
-    <linearGradient id="spark" x1="30" y1="8" x2="39" y2="17" gradientUnits="userSpaceOnUse"><stop stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
+    <linearGradient id="trail" x1="4" y1="38" x2="42" y2="9" gradientUnits="userSpaceOnUse"><stop stop-color="#4F46E5"/><stop offset="1" stop-color="#C084FC"/></linearGradient>
+    <linearGradient id="signal" x1="25" y1="33" x2="41" y2="10" gradientUnits="userSpaceOnUse"><stop stop-color="#818CF8"/><stop offset="1" stop-color="#F0ABFC"/></linearGradient>
   </defs>
   <g id="mark">
-    <path d="M24 3.5C13.23 3.5 4.5 12.23 4.5 23S13.23 42.5 24 42.5c6.86 0 12.93-3.54 16.44-8.89" stroke="url(#ink)" stroke-width="5" stroke-linecap="round"/>
-    <path d="M24 10.5v16.25c0 2.9 2.35 5.25 5.25 5.25h6.25" stroke="white" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M24 10.5l11.5 11.5" stroke="white" stroke-width="3.1" stroke-linecap="round"/>
-    <path d="M13 31.5c3.4-2.45 6.18-3.65 9.1-3.65" stroke="#DDD6FE" stroke-width="2" stroke-linecap="round"/>
-    <path d="M35.5 7.5l1.35 3.65 3.65 1.35-3.65 1.35-1.35 3.65-1.35-3.65-3.65-1.35 3.65-1.35 1.35-3.65Z" fill="url(#spark)"/>
+    <path d="M6 34.5C10.2 39.3 17.1 41.2 23.1 38.5C28.5 36.1 28.3 29.6 23.3 28.1C18.5 26.7 12.5 30.1 13.5 23.9C14.3 18.8 20.2 12.8 26.4 12.7C31.8 12.6 34.1 17.8 30.2 21.4C26.5 24.8 21.1 22.7 22.1 18.1" stroke="url(#trail)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25.2 34.5L31.2 27.8L35.1 30.1L41.5 20.2" stroke="url(#signal)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="25.2" cy="34.5" r="2.4" fill="#C4B5FD"/>
+    <circle cx="31.2" cy="27.8" r="2.4" fill="#A78BFA"/>
+    <circle cx="35.1" cy="30.1" r="2.4" fill="#C084FC"/>
+    <circle cx="41.5" cy="20.2" r="3" fill="#FDE68A"/>
   </g>
   <g id="wordmark" fill="currentColor">
     <text x="58" y="30" font-family="Inter, SF Pro Display, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="21" font-weight="700" letter-spacing="-0.6">Autograph</text>
