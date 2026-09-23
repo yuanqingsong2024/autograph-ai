@@ -211,9 +211,24 @@ function isActive(path: string): boolean {
       padding-right: 8px;
     }
 
+    .sidebar-logo {
+      padding: 16px 8px 14px;
+      width: 48px;
+    }
+
     .sidebar-logo-link {
       justify-content: center;
       width: 48px;
+    }
+
+    .logo-icon {
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+    }
+
+    .logo-text {
+      display: none;
     }
 
     .nav-section-title,
