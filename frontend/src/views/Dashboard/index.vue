@@ -9,7 +9,7 @@
     </div>
 
     <!-- 快捷操作：作为首页唯一任务入口 -->
-    <PageCard title="快捷操作">
+    <PageCard class="quick-actions-card" title="快捷操作">
       <template #actions>
         <el-button type="primary" size="small" @click="handleRefresh" :loading="loading">
           <el-icon><Refresh /></el-icon>
@@ -173,6 +173,11 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
+  .quick-actions-card {
+    max-width: none;
+    margin-bottom: 12px;
+  }
+
   .dashboard {
     padding: 16px 12px 24px;
   }
@@ -200,15 +205,15 @@ onMounted(() => {
 .dashboard {
   width: 100%;
   min-height: 100%;
-  padding: 24px 24px 32px;
+  padding: 20px 24px;
   box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
 }
 
 .dashboard-content {
-  width: min(100%, 1180px);
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
@@ -353,14 +358,23 @@ onMounted(() => {
   margin-top: 4px;
 }
 
-/* 快捷操作卡片 */
+.quick-actions-card {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 16px;
+  overflow: visible;
+}
+
+.quick-actions-card :deep(.page-card-body),
+.quick-actions-card :deep(.el-card__body) {
+  overflow: visible;
+}
 .compact-actions {
   .quick-action {
     min-height: 64px;
     padding: 10px 12px;
   }
 }
-
 
 .quick-action {
   display: flex;
