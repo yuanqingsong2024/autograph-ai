@@ -326,7 +326,7 @@ watch(
   display: grid;
   /* 使用CSS变量定义网格布局 - 主题无关 */
   grid-template-columns: var(--stats-grid-columns, repeat(4, 1fr));
-  gap: var(--stats-gap, 12px);
+  gap: 8px;
   padding: 0;
   margin: 0 !important;
 }

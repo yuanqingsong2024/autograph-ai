@@ -92,6 +92,8 @@ const handleNavigate = (route) => {
   flex-direction: column;
   gap: var(--section-gap, 8px);
   width: 100%;
+  padding: 0;
+  margin: 0;
 }
 
 /* 交错入场动画 */
