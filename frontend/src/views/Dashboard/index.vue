@@ -1,6 +1,5 @@
 <template>
   <div class="dashboard page-background">
-    <div class="dashboard-content">
     <div class="dashboard-toolbar">
       <div class="dashboard-toolbar-copy">
         <h1>增长工作台</h1>
@@ -67,7 +66,6 @@
         />
       </el-tab-pane>
     </el-tabs>
-    </div>
   </div>
 </template>
 
@@ -209,6 +207,19 @@ onMounted(() => {
   box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
+}
+
+.dashboard .page-card {
+  margin-bottom: 12px;
+}
+
+.dashboard .page-card .card-body {
+  padding: 12px 14px;
+}
+
+.dashboard .quick-actions {
+  width: 100%;
+  max-width: 100%;
 }
 
 .dashboard-content {
