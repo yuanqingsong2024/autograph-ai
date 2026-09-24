@@ -210,7 +210,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .dashboard-toolbar-copy {
@@ -245,8 +245,8 @@ onMounted(() => {
   display: flex;
   width: 100%;
   max-width: none;
-  gap: 16px;
-  margin: 0 0 16px;
+  gap: 12px;
+  margin: 0 0 12px;
   padding: 0;
   box-sizing: border-box;
   /* 确保没有右边距 */
@@ -355,8 +355,8 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 12px 10px;
+  gap: 3px;
+  padding: 10px 8px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
