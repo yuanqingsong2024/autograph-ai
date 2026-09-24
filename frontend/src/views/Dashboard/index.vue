@@ -2,101 +2,100 @@
   <div class="dashboard page-background">
     <div class="dashboard-toolbar">
       <div class="dashboard-toolbar-copy">
-        <h1>仪表盘</h1>
-        <p>系统状态与常用操作</p>
+        <h1>增长工作台</h1>
+        <p>内容创作与 GEO 增长中心</p>
       </div>
-      <el-button size="small" @click="refresh">
-        <span class="ti ti-refresh"></span>
-        刷新
-      </el-button>
     </div>
 
-    <!-- 统计卡片（l-grid 响应式网格：桌面3/平板2/移动1） -->
-    <!-- 业务指标：待发布内容 / 本周关键词机会 / GEO 平均分，无数据时显示「—」并注明未接入 -->
-    <div
-      data-testid="stats-grid"
-      class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1"
-    >
-      <StatCard
-        value="—"
-        label="待发布内容"
-        icon="ti-file-text"
-        type="blue"
-        sub-text="未接入"
-      />
-      <StatCard
-        value="—"
-        label="本周关键词机会"
-        icon="ti-key"
-        type="green"
-        sub-text="未接入"
-      />
-      <StatCard
-        value="—"
-        label="GEO 平均分"
-        icon="ti-chart-line"
-        type="purple"
-        sub-text="未接入"
-      />
+    <!-- 红框一：业务指标卡片 -->
+    <div class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1">
+      <!-- 内容工作队列 -->
+      <div class="stat-card stat-card-clickable" @click="router.push('/workspace')">
+        <div class="stat-card-header">
+          <el-icon class="stat-card-icon" style="color: var(--color-info)"><Document /></el-icon>
+          <span class="stat-card-label">内容工作队列</span>
+        </div>
+        <div class="stat-card-value">—</div>
+        <div class="stat-card-sub">
+          <span class="stat-card-sub-text">暂无待发布内容</span>
+        </div>
+        <div class="stat-card-footer">
+          <el-button type="primary" plain size="small" @click.stop="router.push('/workspace')">
+            去发布
+          </el-button>
+        </div>
+      </div>
+      <!-- SEO 机会 -->
+      <div class="stat-card stat-card-clickable" @click="router.push('/seo/keywords')">
+        <div class="stat-card-header">
+          <el-icon class="stat-card-icon" style="color: var(--color-success)"><Key /></el-icon>
+          <span class="stat-card-label">SEO 机会</span>
+        </div>
+        <div class="stat-card-value">—</div>
+        <div class="stat-card-sub">
+          <span class="stat-card-sub-text">连接 GSC 或配置关键词数据</span>
+        </div>
+        <div class="stat-card-footer">
+          <el-button type="success" plain size="small" @click.stop="router.push('/seo/keywords')">
+            查看机会
+          </el-button>
+        </div>
+      </div>
+      <!-- GEO 可见性 -->
+      <div class="stat-card stat-card-clickable" @click="router.push('/geo/dashboard')">
+        <div class="stat-card-header">
+          <el-icon class="stat-card-icon" style="color: var(--color-warning)"><TrendCharts /></el-icon>
+          <span class="stat-card-label">GEO 可见性</span>
+        </div>
+        <div class="stat-card-value">—</div>
+        <div class="stat-card-sub">
+          <span class="stat-card-sub-text">完成一次 GEO 分析</span>
+        </div>
+        <div class="stat-card-footer">
+          <el-button type="warning" plain size="small" @click.stop="router.push('/geo/dashboard')">
+            查看分析
+          </el-button>
+        </div>
+      </div>
     </div>
 
-    <!-- 快捷操作 -->
-    <PageCard title="快捷操作" icon="ti lightning">
+    <!-- 红框二：快捷操作区 -->
+    <PageCard title="快捷操作">
       <template #actions>
         <el-button type="primary" size="small" @click="goToCreationCenter">
-          <span class="ti ti-plus"></span>
-          新建内容
+          <el-icon><EditPen /></el-icon>
+          开始创作
         </el-button>
       </template>
-      <!-- 快捷操作（l-grid 响应式网格：桌面4/平板2/移动2，每项为键盘可达按钮） -->
-      <div
-        data-testid="quick-actions"
-        class="quick-actions l-grid l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2"
-      >
-        <button
-          type="button"
-          role="button"
-          class="quick-action"
-          aria-label="AI 创作"
-          @click="goToCreationCenter"
-        >
-          <span class="ti ti-pencil" aria-hidden="true"></span>
-          <span>AI 创作</span>
+      <div class="quick-actions l-grid l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2">
+        <!-- 关键词研究 -->
+        <button type="button" role="button" class="quick-action" aria-label="关键词研究" @click="router.push('/seo/keywords')">
+          <el-icon class="quick-action-icon"><Key /></el-icon>
+          <span class="quick-action-title">关键词研究</span>
+          <span class="quick-action-desc">发现增长机会</span>
         </button>
-        <button
-          type="button"
-          role="button"
-          class="quick-action"
-          aria-label="SEO 分析"
-          @click="goToSeoAnalyze"
-        >
-          <span class="ti ti-search" aria-hidden="true"></span>
-          <span>SEO 分析</span>
+        <!-- AI 内容创作 -->
+        <button type="button" role="button" class="quick-action" aria-label="AI 内容创作" @click="goToCreationCenter">
+          <el-icon class="quick-action-icon"><EditPen /></el-icon>
+          <span class="quick-action-title">AI 内容创作</span>
+          <span class="quick-action-desc">批量生成内容</span>
         </button>
-        <button
-          type="button"
-          role="button"
-          class="quick-action"
-          aria-label="GEO 优化"
-          @click="goToGeoDashboard"
-        >
-          <span class="ti ti-sparkles" aria-hidden="true"></span>
-          <span>GEO 优化</span>
+        <!-- GEO 优化评分 -->
+        <button type="button" role="button" class="quick-action" aria-label="GEO 优化评分" @click="router.push('/geo/dashboard')">
+          <el-icon class="quick-action-icon"><TrendCharts /></el-icon>
+          <span class="quick-action-title">GEO 评分</span>
+          <span class="quick-action-desc">分析可见性</span>
         </button>
-        <button
-          type="button"
-          role="button"
-          class="quick-action"
-          aria-label="AI 监控"
-          @click="goToGeoMonitor"
-        >
-          <span class="ti ti-robot" aria-hidden="true"></span>
-          <span>AI 监控</span>
+        <!-- 发布与追踪 -->
+        <button type="button" role="button" class="quick-action" aria-label="发布与追踪" @click="router.push('/workspace')">
+          <el-icon class="quick-action-icon"><Promotion /></el-icon>
+          <span class="quick-action-title">发布追踪</span>
+          <span class="quick-action-desc">管理发布流程</span>
         </button>
       </div>
     </PageCard>
 
-    <!-- 推荐内容与分析：次级内容收进标签，避免首屏纵向堆叠 -->
+    <!-- 推荐内容与分析 -->
     <el-tabs v-model="activeTab" class="dashboard-tabs">
       <el-tab-pane label="概览" name="overview">
         <OverviewTab v-if="activeTab === 'overview'" />
@@ -121,37 +120,25 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import StatCard from "@/components/StatCard.vue";
+import { ElMessage } from "element-plus";
+import {
+  Document,
+  Key,
+  TrendCharts,
+  EditPen,
+  Promotion,
+} from "@element-plus/icons-vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
 import RecommendationPanel from "@/components/RecommendationPanel.vue";
-import { ElMessage } from "element-plus";
 
 const router = useRouter();
 
 const activeTab = ref("overview");
 
-function refresh() {
-  // 数据源未接入时禁用刷新，显示 tooltip
-  ElMessage.info("数据源未接入");
-}
-
-// 快捷操作跳转
 function goToCreationCenter() {
   router.push("/creation-center");
-}
-
-function goToSeoAnalyze() {
-  router.push("/seo/analyze");
-}
-
-function goToGeoDashboard() {
-  router.push("/geo/dashboard");
-}
-
-function goToGeoMonitor() {
-  router.push("/geo/monitor");
 }
 
 function handleTopicClick(topic: { id: string; title?: string }) {
@@ -196,8 +183,68 @@ function handleTopicClick(topic: { id: string; title?: string }) {
   color: var(--color-text-secondary, #6b7280);
 }
 
-/* 统计卡片与快捷操作的网格统一交给 l-grid 响应式体系，此处仅做间隙收尾 */
-.stats-grid,
+.stats-grid {
+  margin-bottom: 12px;
+}
+
+/* 业务指标卡片 */
+.stat-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &.stat-card-clickable {
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+
+    &:hover {
+      border-color: var(--action-primary);
+      box-shadow: 0 2px 8px var(--color-shadow-light);
+    }
+  }
+}
+
+.stat-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-card-icon {
+  font-size: 16px;
+}
+
+.stat-card-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.stat-card-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.stat-card-sub {
+  flex: 1;
+}
+
+.stat-card-sub-text {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.stat-card-footer {
+  margin-top: 4px;
+}
+
+/* 快捷操作卡片 */
 .quick-actions {
   margin-bottom: 12px;
 }
@@ -206,38 +253,41 @@ function handleTopicClick(topic: { id: string; title?: string }) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 16px;
+  gap: 4px;
+  padding: 14px 12px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-family: inherit;
   color: inherit;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.15s ease;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  min-height: 76px;
 
-  .ti {
-    font-size: 24px;
-    color: var(--action-accent);
+  .quick-action-icon {
+    font-size: 20px;
+    color: var(--action-primary);
+    margin-bottom: 2px;
   }
 
-  span:last-child {
+  .quick-action-title {
     font-size: 12px;
-    color: var(--text-body);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .quick-action-desc {
+    font-size: 11px;
+    color: var(--text-muted);
   }
 
   &:hover {
-    background: var(--surface-sunken);
-    border-color: var(--action-accent);
+    border-color: var(--action-primary);
     box-shadow: 0 2px 8px var(--color-shadow-light);
     transform: translateY(-1px);
 
-    .ti {
-      color: var(--action-accent);
+    .quick-action-icon {
+      color: var(--action-primary);
     }
   }
 
@@ -246,7 +296,7 @@ function handleTopicClick(topic: { id: string; title?: string }) {
   }
 
   &:focus-visible {
-    outline: 2px solid var(--action-accent);
+    outline: 2px solid var(--action-primary);
     outline-offset: 2px;
   }
 }
