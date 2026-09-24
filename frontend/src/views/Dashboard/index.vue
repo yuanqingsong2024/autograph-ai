@@ -224,6 +224,11 @@ onMounted(() => {
 
 /* 响应式 */
 @media (max-width: 1024px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: 8px !important;
+  }
+
   .l-grid-cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
@@ -240,6 +245,10 @@ onMounted(() => {
 }
 
 @media (max-width: 480px) {
+  .stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+
   .l-grid-cols-4,
   .l-grid-cols-3 {
     grid-template-columns: 1fr !important;
@@ -287,7 +296,24 @@ onMounted(() => {
 }
 
 .stats-grid {
+  width: 100%;
+  max-width: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  column-gap: 8px !important;
+  row-gap: 8px !important;
   margin-bottom: 12px;
+}
+
+.dashboard-tabs {
+  width: 100%;
+  margin-inline: 0;
+
+  :deep(.el-tabs__content),
+  :deep(.el-tab-pane) {
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
 }
 
 /* 业务指标卡片 */
