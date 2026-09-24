@@ -265,7 +265,7 @@ onMounted(() => {
 
 .dashboard-content {
   width: 100%;
-  padding: 16px 24px;
+  padding: 24px 32px;
   box-sizing: border-box;
 }
 
