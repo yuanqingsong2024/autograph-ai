@@ -202,8 +202,11 @@ onMounted(() => {
 
 .dashboard {
   width: 100%;
+  max-width: none;
+  min-width: 0;
+  align-self: stretch;
   min-height: 100%;
-  padding: 100px 24px 32px;
+  padding: 32px 24px 32px;
   box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
@@ -281,23 +284,25 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-/* 重置 page-background 和 dashboard-content 在 Dashboard 中的表现 */
 .dashboard.page-background,
 .dashboard-content {
+  display: block;
   width: 100%;
-  max-width: 100%;
+  max-width: none;
+  min-width: 0;
   margin: 0;
   padding: 0;
+  box-sizing: border-box;
 }
 
 .dashboard :deep(.overview-tab),
 .dashboard :deep(.main-content-area) {
   width: 100%;
-  max-width: 100%;
+  max-width: none;
+  min-width: 0;
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  flex: 1;
 }
 
 .dashboard-tabs {
