@@ -203,7 +203,7 @@ onMounted(() => {
 .dashboard {
   width: 100%;
   min-height: 100%;
-  padding: 24px 24px 32px;
+  padding: 32px 24px 32px;
   box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
@@ -230,11 +230,8 @@ onMounted(() => {
 }
 
 .dashboard-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
+  justify-content: center;
+  text-align: center;
   margin-bottom: 20px;
   position: relative;
   z-index: 0;
@@ -304,6 +301,11 @@ onMounted(() => {
   margin: 16px 0 0;
   padding: 0;
 
+  :deep(.el-tabs__nav-scroll) {
+    display: flex;
+    justify-content: center;
+  }
+
   :deep(.el-tabs__content),
   :deep(.el-tab-pane) {
     width: 100%;
@@ -320,6 +322,8 @@ onMounted(() => {
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 2px;
 }
 
