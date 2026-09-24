@@ -206,6 +206,44 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+/* l-grid 基础网格系统 */
+.l-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.l-grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.l-grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* 响应式 */
+@media (max-width: 1024px) {
+  .l-grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .l-grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .l-grid-cols-4,
+  .l-grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .l-grid-cols-4,
+  .l-grid-cols-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dashboard {
   width: 100%;
   min-height: 100%;
