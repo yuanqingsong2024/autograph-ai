@@ -173,7 +173,14 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
-  .l-grid-cols-4,
+  .dashboard {
+    padding: 16px 12px 24px;
+  }
+
+  .dashboard-tabs {
+    margin-top: 20px;
+  }
+
   .l-grid-cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
@@ -193,14 +200,16 @@ onMounted(() => {
 .dashboard {
   width: 100%;
   min-height: 100%;
-  padding: 12px 16px 16px;
+  padding: 24px 24px 32px;
+  box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
 }
 
 .dashboard-content {
-  width: 100%;
-  padding: 24px 32px;
+  width: min(100%, 1180px);
+  margin: 0 auto;
+  padding: 0;
   box-sizing: border-box;
 }
 
@@ -210,7 +219,9 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
+  position: relative;
+  z-index: 0;
 }
 
 .dashboard-toolbar-copy {
