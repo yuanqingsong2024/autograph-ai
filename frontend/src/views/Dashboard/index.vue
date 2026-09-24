@@ -1,5 +1,6 @@
 <template>
   <div class="dashboard page-background">
+    <div class="dashboard-content">
     <div class="dashboard-toolbar">
       <div class="dashboard-toolbar-copy">
         <h1>增长工作台</h1>
@@ -130,6 +131,7 @@
         />
       </el-tab-pane>
     </el-tabs>
+    </div>
   </div>
 </template>
 
@@ -250,6 +252,11 @@ onMounted(() => {
   padding: 12px 16px 16px;
   background-color: var(--surface-sunken);
   background-image: none;
+}
+
+.dashboard-content {
+  width: min(100%, 1120px);
+  margin-inline: auto;
 }
 
 .dashboard-toolbar {
@@ -438,7 +445,7 @@ onMounted(() => {
 @media (min-width: 1200px) {
   .dashboard .stats-grid,
   .dashboard .quick-actions {
-    max-width: 1120px;
+    max-width: none;
   }
 }
 
