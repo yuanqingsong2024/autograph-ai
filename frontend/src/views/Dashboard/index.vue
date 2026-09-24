@@ -366,13 +366,13 @@ onMounted(() => {
 .stat-card-label {
   font-size: 12px;
   font-weight: 500;
-  color: var(--dashboard-text-secondary);
+  color: var(--el-text-color-regular);
 }
 
 .stat-card-value {
   font-size: 28px;
   font-weight: 700;
-  color: var(--dashboard-text);
+  color: var(--el-text-color-primary);
   line-height: 1.1;
 }
 
@@ -382,7 +382,7 @@ onMounted(() => {
 
 .stat-card-sub-text {
   font-size: 11px;
-  color: var(--dashboard-text-muted);
+  color: var(--el-text-color-regular);
 }
 
 .stat-card-footer {
@@ -413,8 +413,8 @@ onMounted(() => {
   align-items: center;
   gap: 3px;
   padding: 10px 8px;
-  background: var(--dashboard-card-bg);
-  border: 1px solid var(--dashboard-border);
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-light);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-family: inherit;
@@ -431,12 +431,12 @@ onMounted(() => {
   .quick-action-title {
     font-size: 12px;
     font-weight: 600;
-    color: var(--dashboard-text);
+    color: var(--el-text-color-primary);
   }
 
   .quick-action-desc {
     font-size: 11px;
-    color: var(--dashboard-text-muted);
+    color: var(--el-text-color-regular);
   }
 
   &:hover {

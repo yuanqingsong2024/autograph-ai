@@ -348,7 +348,7 @@ function isActive(path: string): boolean {
 .nav-section-title {
   font-size: 10px;
   font-weight: 600;
-  color: var(--text-muted, #8a97a8);
+  color: var(--el-text-color-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   padding: 8px 12px 6px;
