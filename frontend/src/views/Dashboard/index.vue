@@ -219,7 +219,9 @@ onMounted(() => {
 
 .dashboard .quick-actions {
   width: 100%;
-  max-width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  justify-content: center;
 }
 
 .dashboard-content {
