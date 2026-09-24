@@ -525,4 +525,72 @@ onMounted(() => {
     padding: 10px 6px;
   }
 }
+/* Dashboard 主题统一收口：此处是唯一最终覆盖层 */
+.dashboard {
+  --dashboard-bg: var(--surface-sunken);
+  --dashboard-card-bg: var(--surface-card);
+  --dashboard-text: var(--text-primary);
+  --dashboard-text-secondary: var(--text-secondary);
+  --dashboard-text-muted: var(--text-muted);
+  --dashboard-border: var(--border-subtle);
+  --dashboard-accent: var(--action-primary);
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  padding: 32px 24px 32px !important;
+  background: var(--dashboard-bg) !important;
+  box-sizing: border-box;
+}
+
+.dashboard-content,
+.dashboard .dashboard-content,
+.dashboard .quick-actions-card,
+.dashboard .dashboard-tabs {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin-left: 0;
+  margin-right: 0;
+  box-sizing: border-box;
+}
+
+.dashboard .quick-actions-card {
+  margin-bottom: 16px;
+  overflow: visible;
+}
+
+.dashboard .stat-card,
+.dashboard .quick-action {
+  background: var(--dashboard-card-bg) !important;
+  border-color: var(--dashboard-border) !important;
+  color: var(--dashboard-text) !important;
+}
+
+.dashboard .dashboard-toolbar h1,
+.dashboard .stat-card-value,
+.dashboard .quick-action-title {
+  color: var(--dashboard-text) !important;
+}
+
+.dashboard .dashboard-toolbar p,
+.dashboard .stat-card-label,
+.dashboard .stat-card-sub-text,
+.dashboard .quick-action-desc {
+  color: var(--dashboard-text-secondary) !important;
+}
+
+.dashboard .dashboard-tabs :deep(.el-tabs__item) {
+  color: var(--dashboard-text-secondary) !important;
+}
+
+.dashboard .dashboard-tabs :deep(.el-tabs__item.is-active),
+.dashboard .dashboard-tabs :deep(.el-tabs__item:hover) {
+  color: var(--dashboard-accent) !important;
+}
+
+@media (max-width: 768px) {
+  .dashboard {
+    padding: 16px 12px 24px !important;
+  }
+}
 </style>
