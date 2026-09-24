@@ -209,7 +209,7 @@ onMounted(() => {
 /* l-grid 基础网格系统 */
 .l-grid {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .l-grid-cols-3 {
@@ -281,7 +281,7 @@ onMounted(() => {
 }
 
 .stats-grid {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 /* 业务指标卡片 */
@@ -289,10 +289,10 @@ onMounted(() => {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 
   &.stat-card-clickable {
     cursor: pointer;
@@ -343,15 +343,15 @@ onMounted(() => {
 
 /* 快捷操作卡片 */
 .quick-actions {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .quick-action {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 14px 12px;
+  gap: 2px;
+  padding: 10px 8px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -359,7 +359,7 @@ onMounted(() => {
   font-family: inherit;
   color: inherit;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
-  min-height: 76px;
+  min-height: 64px;
 
   .quick-action-icon {
     font-size: 20px;
