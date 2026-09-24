@@ -275,7 +275,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .dashboard-toolbar-copy {
@@ -310,8 +310,8 @@ onMounted(() => {
   display: flex;
   width: 100%;
   max-width: none;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: 16px;
+  margin: 0 0 16px;
   padding: 0;
   box-sizing: border-box;
   /* 确保没有右边距 */
@@ -339,7 +339,8 @@ onMounted(() => {
 
 .dashboard-tabs {
   width: 100%;
-  margin: 0;
+  margin: 16px 0 0;
+  padding: 0;
 
   :deep(.el-tabs__content),
   :deep(.el-tab-pane) {
@@ -408,15 +409,15 @@ onMounted(() => {
 
 /* 快捷操作卡片 */
 .quick-actions {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .quick-action {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 10px 8px;
+  gap: 4px;
+  padding: 12px 10px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
