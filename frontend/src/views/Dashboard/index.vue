@@ -9,7 +9,7 @@
     </div>
 
     <!-- 红框一：业务指标卡片 -->
-    <div class="stats-grid l-grid l-grid-gap-2 l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1" v-loading="loading">
+    <div class="stats-grid" v-loading="loading">
       <!-- 内容工作队列 -->
       <div class="stat-card stat-card-clickable" @click="router.push('/workspace')">
         <div class="stat-card-header">
@@ -295,18 +295,36 @@ onMounted(() => {
   color: var(--color-text-secondary, #6b7280);
 }
 
-.stats-grid {
+.overview-tab,
+.main-content-area {
   width: 100%;
   max-width: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  column-gap: 8px !important;
-  row-gap: 8px !important;
-  margin-bottom: 12px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.stats-grid {
+  display: grid;
+  width: 100%;
+  max-width: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.dashboard :deep(.overview-tab),
+.dashboard :deep(.main-content-area) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .dashboard-tabs {
   width: 100%;
-  margin-inline: 0;
+  margin: 0;
 
   :deep(.el-tabs__content),
   :deep(.el-tab-pane) {
@@ -316,24 +334,24 @@ onMounted(() => {
   }
 }
 
-/* 业务指标卡片 */
 .stat-card {
+  min-height: 108px;
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
+  border-radius: 10px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+}
 
-  &.stat-card-clickable {
-    cursor: pointer;
-    transition: border-color 0.2s, box-shadow 0.2s;
+.stat-card.stat-card-clickable {
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
 
-    &:hover {
-      border-color: var(--action-primary);
-      box-shadow: 0 2px 8px var(--color-shadow-light);
-    }
+  &:hover {
+    border-color: var(--action-primary);
+    box-shadow: 0 2px 8px var(--color-shadow-light);
   }
 }
 
