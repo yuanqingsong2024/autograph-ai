@@ -9,7 +9,7 @@
     </div>
 
     <!-- 红框一：业务指标卡片 -->
-    <div class="stats-grid" v-loading="loading">
+    <div class="stats-row" v-loading="loading">
       <!-- 内容工作队列 -->
       <div class="stat-card stat-card-clickable" @click="router.push('/workspace')">
         <div class="stat-card-header">
@@ -304,22 +304,35 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
-.stats-grid {
-  display: grid;
+.stats-row {
+  display: flex;
   width: 100%;
   max-width: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  box-sizing: border-box;
+  /* 确保没有右边距 */
+  flex-shrink: 0;
+}
+
+/* 重置 page-background 和 dashboard-content 在 Dashboard 中的表现 */
+.dashboard.page-background,
+.dashboard-content {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 .dashboard :deep(.overview-tab),
 .dashboard :deep(.main-content-area) {
   width: 100%;
-  max-width: none;
+  max-width: 100%;
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  flex: 1;
 }
 
 .dashboard-tabs {
