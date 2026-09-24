@@ -8,16 +8,20 @@
     </div>
 
     <!-- 红框一：业务指标卡片 -->
-    <div class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1">
+    <div class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1" v-loading="loading">
       <!-- 内容工作队列 -->
       <div class="stat-card stat-card-clickable" @click="router.push('/workspace')">
         <div class="stat-card-header">
           <el-icon class="stat-card-icon" style="color: var(--color-info)"><Document /></el-icon>
           <span class="stat-card-label">内容工作队列</span>
         </div>
-        <div class="stat-card-value">—</div>
+        <div class="stat-card-value">
+          {{ summary?.pending_publish?.available ? summary.pending_publish.value : '—' }}
+        </div>
         <div class="stat-card-sub">
-          <span class="stat-card-sub-text">暂无待发布内容</span>
+          <span class="stat-card-sub-text">
+            {{ summary?.pending_publish?.available ? '待发布内容数' : getReasonText(summary?.pending_publish?.reason) }}
+          </span>
         </div>
         <div class="stat-card-footer">
           <el-button type="primary" plain size="small" @click.stop="router.push('/workspace')">
@@ -31,9 +35,13 @@
           <el-icon class="stat-card-icon" style="color: var(--color-success)"><Key /></el-icon>
           <span class="stat-card-label">SEO 机会</span>
         </div>
-        <div class="stat-card-value">—</div>
+        <div class="stat-card-value">
+          {{ summary?.keyword_opportunities?.available ? summary.keyword_opportunities.value : '—' }}
+        </div>
         <div class="stat-card-sub">
-          <span class="stat-card-sub-text">连接 GSC 或配置关键词数据</span>
+          <span class="stat-card-sub-text">
+            {{ summary?.keyword_opportunities?.available ? '本周关键词机会' : getReasonText(summary?.keyword_opportunities?.reason) }}
+          </span>
         </div>
         <div class="stat-card-footer">
           <el-button type="success" plain size="small" @click.stop="router.push('/seo/keywords')">
@@ -47,9 +55,13 @@
           <el-icon class="stat-card-icon" style="color: var(--color-warning)"><TrendCharts /></el-icon>
           <span class="stat-card-label">GEO 可见性</span>
         </div>
-        <div class="stat-card-value">—</div>
+        <div class="stat-card-value">
+          {{ summary?.geo_average_score?.available ? summary.geo_average_score.value : '—' }}
+        </div>
         <div class="stat-card-sub">
-          <span class="stat-card-sub-text">完成一次 GEO 分析</span>
+          <span class="stat-card-sub-text">
+            {{ summary?.geo_average_score?.available ? 'GEO 平均分' : getReasonText(summary?.geo_average_score?.reason) }}
+          </span>
         </div>
         <div class="stat-card-footer">
           <el-button type="warning" plain size="small" @click.stop="router.push('/geo/dashboard')">
@@ -62,6 +74,10 @@
     <!-- 红框二：快捷操作区 -->
     <PageCard title="快捷操作">
       <template #actions>
+        <el-button type="primary" size="small" @click="handleRefresh" :loading="loading">
+          <el-icon><Refresh /></el-icon>
+          刷新
+        </el-button>
         <el-button type="primary" size="small" @click="goToCreationCenter">
           <el-icon><EditPen /></el-icon>
           开始创作
@@ -118,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -127,15 +143,53 @@ import {
   TrendCharts,
   EditPen,
   Promotion,
+  Refresh,
 } from "@element-plus/icons-vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
 import RecommendationPanel from "@/components/RecommendationPanel.vue";
+import api from "@/api";
+import type { DashboardSummary } from "@/api/modules/dashboard";
 
 const router = useRouter();
 
 const activeTab = ref("overview");
+const loading = ref(false);
+const summary = ref<DashboardSummary | null>(null);
+
+// 无数据文案映射
+const REASON_TEXT: Record<string, string> = {
+  gsc_not_configured: "连接 GSC 或配置关键词数据",
+  no_completed_audit: "完成一次 GEO 分析",
+  database_error: "数据获取失败，请稍后重试",
+};
+
+function getReasonText(reason?: string): string {
+  if (!reason) return "暂无数据";
+  return REASON_TEXT[reason] || "暂无数据";
+}
+
+// 获取 Dashboard 数据
+async function fetchSummary(forceRefresh = false) {
+  loading.value = true;
+  try {
+    const res = await api.dashboard.getSummary({ force_refresh: forceRefresh });
+    if (res.data?.data) {
+      summary.value = res.data.data;
+    }
+  } catch (e) {
+    console.error("获取 Dashboard 数据失败", e);
+    ElMessage.error("获取数据失败，请稍后重试");
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleRefresh() {
+  fetchSummary(true);
+  ElMessage.success("正在刷新数据...");
+}
 
 function goToCreationCenter() {
   router.push("/creation-center");
@@ -144,6 +198,11 @@ function goToCreationCenter() {
 function handleTopicClick(topic: { id: string; title?: string }) {
   ElMessage.info(`已选择话题: ${topic.title || topic.id}`);
 }
+
+// 挂载时获取数据
+onMounted(() => {
+  fetchSummary();
+});
 </script>
 
 <style scoped lang="scss">
