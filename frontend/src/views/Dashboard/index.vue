@@ -255,8 +255,7 @@ onMounted(() => {
 }
 
 .dashboard-content {
-  width: min(100%, 1120px);
-  margin-inline: auto;
+  width: 100%;
 }
 
 .dashboard-toolbar {
