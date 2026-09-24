@@ -8,71 +8,7 @@
       </div>
     </div>
 
-    <!-- 红框一：业务指标卡片 -->
-    <div class="stats-row" v-loading="loading">
-      <!-- 内容工作队列 -->
-      <div class="stat-card stat-card-clickable" @click="router.push('/workspace')">
-        <div class="stat-card-header">
-          <el-icon class="stat-card-icon" style="color: var(--color-info)"><Document /></el-icon>
-          <span class="stat-card-label">内容工作队列</span>
-        </div>
-        <div class="stat-card-value">
-          {{ summary?.pending_publish?.available ? summary.pending_publish.value : '—' }}
-        </div>
-        <div class="stat-card-sub">
-          <span class="stat-card-sub-text">
-            {{ summary?.pending_publish?.available ? '待发布内容数' : getReasonText(summary?.pending_publish?.reason) }}
-          </span>
-        </div>
-        <div class="stat-card-footer">
-          <el-button type="primary" plain size="small" @click.stop="router.push('/workspace')">
-            去发布
-          </el-button>
-        </div>
-      </div>
-      <!-- SEO 机会 -->
-      <div class="stat-card stat-card-clickable" @click="router.push('/seo/keywords')">
-        <div class="stat-card-header">
-          <el-icon class="stat-card-icon" style="color: var(--color-success)"><Key /></el-icon>
-          <span class="stat-card-label">SEO 机会</span>
-        </div>
-        <div class="stat-card-value">
-          {{ summary?.keyword_opportunities?.available ? summary.keyword_opportunities.value : '—' }}
-        </div>
-        <div class="stat-card-sub">
-          <span class="stat-card-sub-text">
-            {{ summary?.keyword_opportunities?.available ? '本周关键词机会' : getReasonText(summary?.keyword_opportunities?.reason) }}
-          </span>
-        </div>
-        <div class="stat-card-footer">
-          <el-button type="success" plain size="small" @click.stop="router.push('/seo/keywords')">
-            查看机会
-          </el-button>
-        </div>
-      </div>
-      <!-- GEO 可见性 -->
-      <div class="stat-card stat-card-clickable" @click="router.push('/geo/dashboard')">
-        <div class="stat-card-header">
-          <el-icon class="stat-card-icon" style="color: var(--color-warning)"><TrendCharts /></el-icon>
-          <span class="stat-card-label">GEO 可见性</span>
-        </div>
-        <div class="stat-card-value">
-          {{ summary?.geo_average_score?.available ? summary.geo_average_score.value : '—' }}
-        </div>
-        <div class="stat-card-sub">
-          <span class="stat-card-sub-text">
-            {{ summary?.geo_average_score?.available ? 'GEO 平均分' : getReasonText(summary?.geo_average_score?.reason) }}
-          </span>
-        </div>
-        <div class="stat-card-footer">
-          <el-button type="warning" plain size="small" @click.stop="router.push('/geo/dashboard')">
-            查看分析
-          </el-button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 红框二：快捷操作区 -->
+    <!-- 快捷操作：作为首页唯一任务入口 -->
     <PageCard title="快捷操作">
       <template #actions>
         <el-button type="primary" size="small" @click="handleRefresh" :loading="loading">
@@ -84,7 +20,7 @@
           开始创作
         </el-button>
       </template>
-      <div class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2">
+      <div class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions">
         <!-- 关键词研究 -->
         <button type="button" role="button" class="quick-action" aria-label="关键词研究" @click="router.push('/seo/keywords')">
           <el-icon class="quick-action-icon"><Key /></el-icon>
@@ -140,7 +76,6 @@ import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
-  Document,
   Key,
   TrendCharts,
   EditPen,
@@ -408,9 +343,13 @@ onMounted(() => {
 }
 
 /* 快捷操作卡片 */
-.quick-actions {
-  margin-bottom: 16px;
+.compact-actions {
+  .quick-action {
+    min-height: 64px;
+    padding: 10px 12px;
+  }
 }
+
 
 .quick-action {
   display: flex;
