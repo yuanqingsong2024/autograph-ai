@@ -8,7 +8,7 @@
     </div>
 
     <!-- 红框一：业务指标卡片 -->
-    <div class="stats-grid l-grid l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1" v-loading="loading">
+    <div class="stats-grid l-grid l-grid-gap-2 l-grid-cols-3 l-grid-desktop-3 l-grid-tablet-2 l-grid-mobile-1" v-loading="loading">
       <!-- 内容工作队列 -->
       <div class="stat-card stat-card-clickable" @click="router.push('/workspace')">
         <div class="stat-card-header">
@@ -83,7 +83,7 @@
           开始创作
         </el-button>
       </template>
-      <div class="quick-actions l-grid l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2">
+      <div class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2">
         <!-- 关键词研究 -->
         <button type="button" role="button" class="quick-action" aria-label="关键词研究" @click="router.push('/seo/keywords')">
           <el-icon class="quick-action-icon"><Key /></el-icon>
@@ -281,7 +281,7 @@ onMounted(() => {
 }
 
 .stats-grid {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 /* 业务指标卡片 */
@@ -343,7 +343,7 @@ onMounted(() => {
 
 /* 快捷操作卡片 */
 .quick-actions {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .quick-action {
@@ -433,6 +433,35 @@ onMounted(() => {
   .quick-action {
     transition: none;
     transform: none;
+  }
+}
+@media (min-width: 1200px) {
+  .dashboard .stats-grid,
+  .dashboard .quick-actions {
+    max-width: 1120px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .dashboard .stats-grid,
+  .dashboard .quick-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 767px) {
+  .dashboard .stats-grid,
+  .dashboard .quick-actions {
+    gap: 8px;
+  }
+
+  .dashboard .stat-card {
+    padding: 10px 12px;
+  }
+
+  .dashboard .quick-action {
+    min-height: 72px;
+    padding: 10px 6px;
   }
 }
 </style>
