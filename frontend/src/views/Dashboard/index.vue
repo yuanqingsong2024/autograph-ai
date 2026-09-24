@@ -203,7 +203,7 @@ onMounted(() => {
 .dashboard {
   width: 100%;
   min-height: 100%;
-  padding: 32px 24px 32px;
+  padding: 80px 24px 32px;
   box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
