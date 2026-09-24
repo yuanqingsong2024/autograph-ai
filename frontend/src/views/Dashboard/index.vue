@@ -201,6 +201,13 @@ onMounted(() => {
 }
 
 .dashboard {
+  --dashboard-bg: var(--surface-sunken);
+  --dashboard-card-bg: var(--surface-card);
+  --dashboard-text: var(--text-primary);
+  --dashboard-text-secondary: var(--text-secondary);
+  --dashboard-text-muted: var(--text-muted);
+  --dashboard-border: var(--border-subtle);
+  --dashboard-accent: var(--action-primary);
   width: 100%;
   max-width: none;
   min-width: 0;
@@ -208,7 +215,7 @@ onMounted(() => {
   min-height: 100%;
   padding: 32px 24px 32px;
   box-sizing: border-box;
-  background-color: var(--surface-sunken);
+  background-color: var(--dashboard-bg);
   background-image: none;
   overflow-x: hidden;
 }
@@ -253,14 +260,14 @@ onMounted(() => {
   font-size: 18px;
   line-height: 1.2;
   font-weight: 650;
-  color: var(--color-text-primary, #111827);
+  color: var(--dashboard-text);
 }
 
 .dashboard-toolbar p {
   margin: 2px 0 0;
   font-size: 12px;
   line-height: 1.4;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--dashboard-text-secondary);
 }
 
 .overview-tab,
@@ -325,8 +332,8 @@ onMounted(() => {
 
 .stat-card {
   min-height: 108px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--dashboard-card-bg);
+  border: 1px solid var(--dashboard-border);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
@@ -359,13 +366,13 @@ onMounted(() => {
 .stat-card-label {
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--dashboard-text-secondary);
 }
 
 .stat-card-value {
   font-size: 28px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--dashboard-text);
   line-height: 1.1;
 }
 
@@ -375,7 +382,7 @@ onMounted(() => {
 
 .stat-card-sub-text {
   font-size: 11px;
-  color: var(--text-muted);
+  color: var(--dashboard-text-muted);
 }
 
 .stat-card-footer {
@@ -406,8 +413,8 @@ onMounted(() => {
   align-items: center;
   gap: 3px;
   padding: 10px 8px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--dashboard-card-bg);
+  border: 1px solid var(--dashboard-border);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-family: inherit;
@@ -424,12 +431,12 @@ onMounted(() => {
   .quick-action-title {
     font-size: 12px;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--dashboard-text);
   }
 
   .quick-action-desc {
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--dashboard-text-muted);
   }
 
   &:hover {
