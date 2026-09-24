@@ -203,7 +203,7 @@ onMounted(() => {
 .dashboard {
   width: 100%;
   min-height: 100%;
-  padding: 20px 24px;
+  padding: 24px 24px 32px;
   box-sizing: border-box;
   background-color: var(--surface-sunken);
   background-image: none;
@@ -223,8 +223,8 @@ onMounted(() => {
 }
 
 .dashboard-content {
-  width: 100%;
-  margin: 0;
+  width: min(100%, 1180px);
+  margin: 0 auto;
   padding: 0;
   box-sizing: border-box;
 }
@@ -371,8 +371,8 @@ onMounted(() => {
 
 .quick-actions-card {
   width: 100%;
-  max-width: 960px;
-  margin: 0 auto 16px;
+  max-width: none;
+  margin: 0 0 16px;
   overflow: visible;
 }
 
