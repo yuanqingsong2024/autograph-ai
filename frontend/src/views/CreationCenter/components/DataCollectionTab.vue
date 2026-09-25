@@ -1362,7 +1362,7 @@ onUnmounted(() => {
 
   .form-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(180px, 240px) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) minmax(180px, 240px) auto;
     gap: 8px;
     align-items: center;
   }
@@ -2003,9 +2003,26 @@ onUnmounted(() => {
 }
 
 /* 响应式布局 */
+@media (max-width: 992px) {
+  .compact-form .form-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .compact-form .platform-button-group {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .compact-form .keyword-input {
+    grid-column: 1 / -2;
+  }
+}
+
 @media (max-width: 768px) {
   .compact-form .form-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .compact-form .platform-button-group {
