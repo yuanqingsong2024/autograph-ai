@@ -633,24 +633,33 @@ onUnmounted(() => {
 
 .stats-dashboard {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .stat-card {
+  min-height: 84px;
+  padding: 12px;
+  background: var(--geo-panel) !important;
+  border: 1px solid var(--geo-border);
+  border-radius: 10px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: var(--geo-panel);
-  border: 1px solid var(--geo-border);
-  border-radius: 12px;
+  gap: 10px;
   transition: border-color 0.2s ease, transform 0.2s ease;
 
   &:hover {
     border-color: var(--geo-border-strong);
     transform: translateY(-2px);
   }
+}
+
+.stat-value {
+  color: var(--geo-text) !important;
+}
+
+.stat-label {
+  color: var(--geo-text-muted) !important;
 }
 
 .stat-icon {

@@ -1354,14 +1354,16 @@ onUnmounted(() => {
     gap: 8px;
     margin-bottom: 8px;
     padding: 6px 10px;
-    background: var(--el-fill-color-light);
+    background: var(--geo-panel-soft);
+    border: 1px solid var(--geo-border);
     border-radius: 6px;
     font-size: 13px;
   }
 
   .form-row {
-    display: flex;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(180px, 240px) auto;
+    gap: 8px;
     align-items: center;
   }
 
@@ -1373,9 +1375,9 @@ onUnmounted(() => {
 
   /* 关键词输入 */
   .keyword-input {
-    flex: 1;
-    min-width: 150px;
-    max-width: 200px;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
   }
 
   .el-button {
@@ -1413,8 +1415,8 @@ onUnmounted(() => {
   padding: 4px 8px;
   border: 1px solid var(--el-border-color, #dcdfe6);
   border-radius: 14px;
-  background: var(--el-fill-color-blank, #ffffff);
-  color: var(--el-text-color-regular, #606266);
+  background: var(--surface-card);
+  color: var(--text-primary);
   font-size: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
