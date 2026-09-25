@@ -1,7 +1,5 @@
 <template>
-  <div class="creation-center geo-flow page-background">
-    <div class="page-track">
-    <main class="main-content-area">
+  <div class="creation-center geo-flow page-background page-track">
     <div class="geo-shell">
       <!-- 页头 -->
       <header class="geo-header">
@@ -138,8 +136,6 @@
       @topic-click="handleTopicClick"
       @config-click="handleConfigClick"
     />
-    </div>
-  </main>
   </div>
 </template>
 
@@ -387,59 +383,58 @@ onUnmounted(() => {
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
 
 .creation-center.geo-flow {
-  /* ==================== GEO 主题令牌（映射全局语义契约，明暗自动跟随） ==================== */
-  --geo-bg: var(--surface-page);
-  --geo-panel: var(--surface-card);
-  --geo-panel-soft: var(--surface-elevated);
-  --geo-accent: var(--action-primary);
-  --geo-accent-soft: rgba(102, 126, 234, 0.12);
-  --geo-warn: var(--status-warning);
-  --geo-warn-soft: rgba(180, 83, 9, 0.12);
-  --geo-text: var(--text-primary);
-  --geo-text-muted: var(--text-secondary);
-  --geo-border: var(--border-subtle);
-  --geo-border-strong: var(--border-default);
+  /* ==================== GEO 深色主题令牌 ==================== */
+  --geo-bg: #0f1219;
+  --geo-panel: #1a1f36;
+  --geo-panel-soft: #232a47;
+  --geo-accent: #00d4aa;
+  --geo-accent-soft: rgba(0, 212, 170, 0.14);
+  --geo-warn: #ff9500;
+  --geo-warn-soft: rgba(255, 149, 0, 0.14);
+  --geo-text: #e8eaed;
+  --geo-text-muted: #9aa4b8;
+  --geo-border: rgba(232, 234, 237, 0.09);
+  --geo-border-strong: rgba(232, 234, 237, 0.22);
   --geo-font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
   --geo-font-body: "IBM Plex Sans", "Helvetica Neue", "PingFang SC", sans-serif;
 
-  /* 强制 Element Plus 组件在创作中心内使用品牌紫 */
-  --el-color-primary: var(--action-primary);
-  --el-color-primary-light-3: #8597ee;
-  --el-color-primary-light-5: #a3b0f1;
-  --el-color-primary-light-7: #c2caf6;
-  --el-color-primary-light-8: #d3d9f9;
-  --el-color-primary-light-9: #f1f3fe;
-  --el-color-primary-dark-2: #5063d0;
-  --el-color-success: var(--action-primary);
-  --el-color-warning: var(--status-warning);
-  --el-bg-color: var(--surface-card);
-  --el-bg-color-overlay: var(--surface-elevated);
-  --el-bg-color-page: var(--surface-page);
-  --el-fill-color-blank: var(--surface-card);
-  --el-fill-color: var(--border-subtle);
-  --el-fill-color-light: var(--border-subtle);
-  --el-fill-color-lighter: var(--border-subtle);
-  --el-fill-color-extra-light: var(--border-subtle);
-  --el-text-color-primary: var(--text-primary);
-  --el-text-color-regular: var(--text-secondary);
-  --el-text-color-secondary: var(--text-tertiary);
-  --el-text-color-placeholder: var(--text-placeholder);
-  --el-border-color: var(--border-default);
-  --el-border-color-light: var(--border-subtle);
-  --el-border-color-lighter: var(--border-subtle);
-  --el-border-color-extra-light: var(--border-subtle);
+  /* 强制 Element Plus 组件在创作中心内呈现深色 GEO 风格 */
+  --el-color-primary: #00d4aa;
+  --el-color-primary-light-3: #33dfbd;
+  --el-color-primary-light-5: #5ae8cb;
+  --el-color-primary-light-7: #8cf0df;
+  --el-color-primary-light-8: #aef5ea;
+  --el-color-primary-light-9: #d6fbf5;
+  --el-color-success: #00d4aa;
+  --el-color-warning: #ff9500;
+  --el-bg-color: #171c2b;
+  --el-bg-color-overlay: #1a1f36;
+  --el-bg-color-page: #0f1219;
+  --el-fill-color-blank: #171c2b;
+  --el-fill-color: rgba(232, 234, 237, 0.06);
+  --el-fill-color-light: rgba(232, 234, 237, 0.05);
+  --el-fill-color-lighter: rgba(232, 234, 237, 0.04);
+  --el-fill-color-extra-light: rgba(232, 234, 237, 0.03);
+  --el-text-color-primary: #e8eaed;
+  --el-text-color-regular: #c9cdd6;
+  --el-text-color-secondary: #9aa4b8;
+  --el-text-color-placeholder: #6b7280;
+  --el-border-color: rgba(232, 234, 237, 0.16);
+  --el-border-color-light: rgba(232, 234, 237, 0.12);
+  --el-border-color-lighter: rgba(232, 234, 237, 0.09);
+  --el-border-color-extra-light: rgba(232, 234, 237, 0.06);
 
   width: 100%;
   min-height: 100vh;
   background:
-    radial-gradient(1100px 500px at 85% -10%, rgba(102, 126, 234, 0.1), transparent 60%),
-    radial-gradient(900px 500px at -10% 0%, rgba(255, 149, 0, 0.05), transparent 55%),
+    radial-gradient(1100px 500px at 85% -10%, rgba(0, 212, 170, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 0%, rgba(255, 149, 0, 0.06), transparent 55%),
     var(--geo-bg);
   color: var(--geo-text);
   font-family: var(--geo-font-body);
   position: relative;
   box-sizing: border-box;
-  padding: 0;
+  padding: 20px 24px 60px;
 
   * {
     box-sizing: border-box;
@@ -448,7 +443,7 @@ onUnmounted(() => {
 
 .geo-shell {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -838,7 +833,7 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .creation-center.geo-flow {
-    padding: 16px 12px 80px;
+    padding: 12px 10px 80px;
   }
 
   /* 采样侧栏在移动端隐藏（用户须在桌面端操作） */
