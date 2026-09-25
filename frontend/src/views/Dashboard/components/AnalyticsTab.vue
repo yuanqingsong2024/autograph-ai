@@ -692,7 +692,7 @@ onMounted(() => {
 
   .chart-card {
     border-radius: 16px;
-    overflow: hidden;
+    overflow: visible;
     backdrop-filter: blur(10px);
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
     background: rgba(255, 255, 255, 0.8);
@@ -739,10 +739,11 @@ onMounted(() => {
 }
 
 .chart-container {
-  height: 340px;
+  height: 400px;
   width: 100%;
   padding: 16px;
   box-sizing: border-box;
+  overflow: visible;
 }
 
 .chart {
