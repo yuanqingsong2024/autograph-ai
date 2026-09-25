@@ -1,7 +1,7 @@
 <template>
   <div class="creation-center geo-flow page-background">
     <div class="page-track">
-    <div class="geo-shell">
+      <div class="geo-shell">
       <!-- 页头 -->
       <header class="geo-header">
         <div class="geo-header-left">
@@ -386,17 +386,14 @@ onUnmounted(() => {
 
 .creation-center.geo-flow {
   /* ==================== GEO 深色主题令牌 ==================== */
-  --geo-bg: #0f1219;
-  --geo-panel: #1a1f36;
-  --geo-panel-soft: #232a47;
-  --geo-accent: #00d4aa;
-  --geo-accent-soft: rgba(0, 212, 170, 0.14);
-  --geo-warn: #ff9500;
-  --geo-warn-soft: rgba(255, 149, 0, 0.14);
-  --geo-text: #e8eaed;
-  --geo-text-muted: #9aa4b8;
-  --geo-border: rgba(232, 234, 237, 0.09);
-  --geo-border-strong: rgba(232, 234, 237, 0.22);
+  --geo-bg: var(--surface-page);
+  --geo-panel: var(--surface-card);
+  --geo-panel-soft: var(--surface-elevated);
+  --geo-accent: var(--action-primary);
+  --geo-text: var(--text-primary);
+  --geo-text-muted: var(--text-secondary);
+  --geo-border: var(--border-subtle);
+  --geo-border-strong: var(--border-default);
   --geo-font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
   --geo-font-body: "IBM Plex Sans", "Helvetica Neue", "PingFang SC", sans-serif;
 
@@ -445,8 +442,8 @@ onUnmounted(() => {
 
 .geo-shell {
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
