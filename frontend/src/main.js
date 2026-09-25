@@ -12,6 +12,7 @@ import "./utils/extensionErrorHandler";
 import "./utils/serviceErrorSuppressor";
 
 // 同步加载样式文件 - 确保在组件渲染前应用
+import "./styles/theme-contract.css"; // 主题变量定义（必须在其他样式之前）
 import "./styles/index.css";
 import "./styles/common.css";
 import "./styles/layout/grid.css";
