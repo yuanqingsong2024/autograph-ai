@@ -366,13 +366,13 @@ onMounted(() => {
 .stat-card-label {
   font-size: 12px;
   font-weight: 500;
-  color: var(--el-text-color-regular);
+  color: var(--text-secondary);
 }
 
 .stat-card-value {
   font-size: 28px;
   font-weight: 700;
-  color: var(--el-text-color-primary);
+  color: var(--text-primary);
   line-height: 1.1;
 }
 
@@ -382,7 +382,7 @@ onMounted(() => {
 
 .stat-card-sub-text {
   font-size: 11px;
-  color: var(--el-text-color-regular);
+  color: var(--text-secondary);
 }
 
 .stat-card-footer {
@@ -413,8 +413,8 @@ onMounted(() => {
   align-items: center;
   gap: 3px;
   padding: 10px 8px;
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-light);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-family: inherit;
@@ -431,12 +431,12 @@ onMounted(() => {
   .quick-action-title {
     font-size: 12px;
     font-weight: 600;
-    color: var(--el-text-color-primary);
+    color: var(--text-primary);
   }
 
   .quick-action-desc {
     font-size: 11px;
-    color: var(--el-text-color-regular);
+    color: var(--text-secondary);
   }
 
   &:hover {
@@ -576,7 +576,7 @@ onMounted(() => {
 .dashboard .stat-card-label,
 .dashboard .stat-card-sub-text,
 .dashboard .quick-action-desc {
-  color: var(--dashboard-text-secondary) !important;
+  color: var(--text-secondary) !important;
 }
 
 .dashboard .dashboard-tabs :deep(.el-tabs__item) {

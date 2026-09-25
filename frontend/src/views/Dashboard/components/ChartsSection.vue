@@ -162,7 +162,7 @@ const trendData = computed(() => {
 const trendOption = computed(() => {
   const isDark =
     appStore.isDark || document.documentElement.classList.contains("dark");
-  const textColor = isDark ? "#e2e8f0" : "#334155";
+  const textColor = isDark ? "#cbd5e1" : "#475569";
   const splitLineColor = isDark ? "#334155" : "#e5e7eb";
 
   return {
@@ -319,7 +319,7 @@ const trendOption = computed(() => {
 const platformOption = computed(() => {
   const isDark =
     appStore.isDark || document.documentElement.classList.contains("dark");
-  const textColor = isDark ? "#e2e8f0" : "#334155";
+  const textColor = isDark ? "#cbd5e1" : "#475569";
 
   const data = [
     { value: 35, name: "微博", itemStyle: { color: "#ff6b6b" } },
