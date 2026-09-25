@@ -43,13 +43,12 @@
   --border-subtle: #e6ebf3;
 
   /* ==================== Actions ==================== */
-  --action-primary: #2563eb;
-  --action-primary-hover: #1d4ed8;
-  --action-primary-active: #1e40af;
-  /* 焦点环（可见外环，保证键盘可达性） */
-  --action-primary-focus: #1d4ed8;
-  /* 强调蓝：仪表盘可交互元素（快捷操作图标、焦点环） */
-  --action-accent: #2563eb;
+  --action-primary: #667eea;
+  --action-primary-hover: #5a67d8;
+  --action-primary-active: #4c5fd0;
+  --action-primary-focus: #5a67d8;
+  /* 强调紫：仪表盘可交互元素（快捷操作图标、焦点环） */
+  --action-accent: #667eea;
 
   /* ==================== Statuses ==================== */
   --status-success: #15803d;
@@ -209,11 +208,11 @@ body.dark,
   --border-subtle: #222c3c;
 
   /* ==================== Actions ==================== */
-  --action-primary: #60a5fa;
-  --action-primary-hover: #93c5fd;
-  --action-primary-active: #3b82f6;
-  --action-primary-focus: #93c5fd;
-  --action-accent: #60a5fa;
+  --action-primary: #8b9cf7;
+  --action-primary-hover: #a5b3fa;
+  --action-primary-active: #7c8cf0;
+  --action-primary-focus: #a5b3fa;
+  --action-accent: #8b9cf7;
 
   /* ==================== Statuses ==================== */
   --status-success: #4ade80;
