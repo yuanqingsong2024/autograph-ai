@@ -434,7 +434,7 @@ onUnmounted(() => {
   font-family: var(--geo-font-body);
   position: relative;
   box-sizing: border-box;
-  padding: 20px 24px 60px;
+  padding: 0;
 
   * {
     box-sizing: border-box;

@@ -26,22 +26,22 @@
 
 /* ===== 统一页面容器 ===== */
 .page-track {
-  width: min(100%, 1180px);
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 32px 24px;
+  width: min(100%, 1180px) !important;
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  padding: 32px 24px !important;
   box-sizing: border-box;
 }
 
 @media (max-width: 1024px) {
   .page-track {
-    padding: 24px;
+    padding: 24px !important;
   }
 }
 
 @media (max-width: 768px) {
   .page-track {
-    padding: 16px 12px 24px;
+    padding: 16px 12px 24px !important;
   }
 }
 
