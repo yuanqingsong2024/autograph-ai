@@ -184,7 +184,7 @@ const trendOption = computed(() => {
     },
     legend: {
       data: ["数据采集", "AI生成", "内容发布"],
-      bottom: 0,
+      bottom: 8,
       icon: "circle",
       textStyle: {
         color: textColor,
@@ -193,8 +193,9 @@ const trendOption = computed(() => {
     grid: {
       left: "3%",
       right: "4%",
-      bottom: "15%",
+      bottom: 56,
       top: "10%",
+      containLabel: true,
     },
     xAxis: {
       type: "category",
@@ -339,7 +340,7 @@ const platformOption = computed(() => {
       },
     },
     legend: {
-      bottom: 0,
+      bottom: 8,
       left: "center",
       textStyle: {
         color: textColor,
@@ -460,10 +461,10 @@ const platformOption = computed(() => {
 
   .chart-container {
     position: relative;
-    height: 320px;
+    height: 360px;
     display: flex;
     flex-direction: column;
-    padding: 16px;
+    padding: 16px 16px 8px;
   }
 
   .chart {
