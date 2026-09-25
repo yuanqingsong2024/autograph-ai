@@ -22,6 +22,7 @@
 
 /* 导入组件样式 */
 @import "./components/page-header.css";
+@import "./components/page-container.css";
 @import "./components/cards.css";
 @import "./components/unified-cards.css";
 @import "./components/tables.css";
