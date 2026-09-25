@@ -407,11 +407,12 @@ onMounted(() => {
 <style scoped lang="scss">
 .geo-dashboard {
   min-height: 100vh;
-  padding: var(--page-padding, 12px);
+  padding: 32px 24px;
+  box-sizing: border-box;
 }
 
 .dashboard-container {
-  max-width: 1400px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
@@ -753,6 +754,10 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
+  .geo-dashboard {
+    padding: 16px 12px 24px;
+  }
+
   .summary-row {
     grid-template-columns: 1fr;
   }

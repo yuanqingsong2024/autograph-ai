@@ -481,11 +481,12 @@ onMounted(() => {
 <style scoped lang="scss">
 .keywords-page {
   min-height: 100vh;
-  padding: var(--page-padding, 12px);
+  padding: 32px 24px;
+  box-sizing: border-box;
 }
 
 .page-container {
-  max-width: 1400px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
@@ -582,6 +583,10 @@ onMounted(() => {
 }
 
 @media (max-width: 767px) {
+  .keywords-page {
+    padding: 16px 12px 24px;
+  }
+
   .desktop-only {
     display: none;
   }

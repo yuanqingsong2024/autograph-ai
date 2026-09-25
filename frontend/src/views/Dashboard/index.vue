@@ -230,13 +230,13 @@ onMounted(() => {
 
 .dashboard .quick-actions {
   width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-  justify-content: center;
+  max-width: none;
+  margin: 0;
+  justify-content: stretch;
 }
 
 .dashboard-content {
-  width: 100%;
+  width: min(100%, 1180px);
   margin: 0 auto;
   padding: 0;
   box-sizing: border-box;
@@ -546,8 +546,8 @@ onMounted(() => {
 .dashboard .dashboard-content,
 .dashboard .quick-actions-card,
 .dashboard .dashboard-tabs {
-  width: 100% !important;
-  max-width: none !important;
+  width: min(100%, 1180px) !important;
+  max-width: 1180px !important;
   min-width: 0 !important;
   margin-left: 0;
   margin-right: 0;

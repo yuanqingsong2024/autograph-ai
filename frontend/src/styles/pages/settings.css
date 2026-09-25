@@ -236,9 +236,16 @@
 /* 设置页面容器优化 - 更紧凑 */
 /* Removed !important from layout properties (Requirements 4.1) */
 .settings-container {
-  max-width: var(--container-max-width, 1400px);
+  max-width: 1180px;
   margin: 0 auto;
-  padding: var(--spacing-element-gap, 12px) var(--container-padding-mobile, 16px);
+  padding: 32px 24px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .settings-container {
+    padding: 16px 12px 24px;
+  }
 }
 
 .settings-compact {

@@ -444,7 +444,7 @@ onUnmounted(() => {
 
 .geo-shell {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1180px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -834,7 +834,7 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .creation-center.geo-flow {
-    padding: 12px 10px 80px;
+    padding: 16px 12px 80px;
   }
 
   /* 采样侧栏在移动端隐藏（用户须在桌面端操作） */
