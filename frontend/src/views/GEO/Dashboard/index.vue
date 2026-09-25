@@ -1,5 +1,6 @@
 <template>
   <div class="geo-dashboard page-background">
+    <div class="page-track">
     <div class="dashboard-container">
       <div class="main-content-area">
 
@@ -222,6 +223,7 @@
 
       </div>
     </div>
+    </div>
   </div>
 </template>
 
@@ -407,13 +409,14 @@ onMounted(() => {
 <style scoped lang="scss">
 .geo-dashboard {
   min-height: 100vh;
-  padding: 32px 24px;
+  padding: 0;
   box-sizing: border-box;
 }
 
 .dashboard-container {
-  max-width: 1180px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .main-content-area {

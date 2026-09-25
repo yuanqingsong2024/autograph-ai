@@ -1,5 +1,6 @@
 <template>
   <div class="settings page-background">
+    <div class="page-track">
     <!-- 统一容器包装 - Requirements 6.3, 3.3 -->
     <div class="settings-container">
       <div class="main-content-area">
@@ -326,6 +327,7 @@
           </el-col>
         </el-row>
       </div>
+    </div>
     </div>
   </div>
 </template>

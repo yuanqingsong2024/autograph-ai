@@ -1,5 +1,6 @@
 <template>
   <div class="dashboard page-background">
+    <div class="page-track">
     <div class="dashboard-toolbar">
       <div class="dashboard-toolbar-copy">
         <h1>增长工作台</h1>
@@ -66,6 +67,7 @@
         />
       </el-tab-pane>
     </el-tabs>
+    </div>
   </div>
 </template>
 
@@ -537,7 +539,7 @@ onMounted(() => {
   width: 100% !important;
   max-width: none !important;
   min-width: 0 !important;
-  padding: 32px 24px 32px !important;
+  padding: 0 !important;
   background: var(--dashboard-bg) !important;
   box-sizing: border-box;
 }
@@ -590,7 +592,7 @@ onMounted(() => {
 
 @media (max-width: 768px) {
   .dashboard {
-    padding: 16px 12px 24px !important;
+    padding: 0 !important;
   }
 }
 </style>

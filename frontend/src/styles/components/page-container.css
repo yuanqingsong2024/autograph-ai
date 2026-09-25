@@ -25,8 +25,35 @@
 }
 
 /* ===== 统一页面容器 ===== */
+.page-track {
+  width: min(100%, 1180px);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .page-track {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .page-track {
+    padding: 16px 12px 24px;
+  }
+}
+
+.page-track .page-container,
+.page-track .settings-container,
+.page-track .dashboard-container {
+  max-width: none;
+  margin: 0;
+  padding: 0 !important;
+}
+
 .page-container {
-  padding: 0;
   width: 100%;
   max-width: var(--page-max-width);
   overflow-x: hidden;

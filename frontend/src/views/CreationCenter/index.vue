@@ -1,5 +1,6 @@
 <template>
   <div class="creation-center geo-flow page-background">
+    <div class="page-track">
     <main class="main-content-area">
     <div class="geo-shell">
       <!-- 页头 -->
@@ -438,7 +439,7 @@ onUnmounted(() => {
   font-family: var(--geo-font-body);
   position: relative;
   box-sizing: border-box;
-  padding: 20px 24px 60px;
+  padding: 0;
 
   * {
     box-sizing: border-box;
