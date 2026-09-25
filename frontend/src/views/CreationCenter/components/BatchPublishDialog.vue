@@ -423,37 +423,37 @@ const handleClosed = () => {
 </script>
 
 <style lang="scss" scoped>
-/* 深色 GEO 主题令牌 —— 弹窗 append-to-body，需在本组件根部自持 */
+/* 统一 GEO 主题令牌 —— 弹窗 append-to-body，需在本组件根部自持（映射全局语义契约） */
 .bp-root {
-  --geo-accent: #00d4aa;
-  --geo-accent-soft: rgba(0, 212, 170, 0.14);
-  --geo-danger: #f87171;
-  --geo-warn: #ff9500;
-  --geo-text: #e8eaed;
-  --geo-text-muted: #9aa4b8;
-  --geo-border: rgba(232, 234, 237, 0.09);
-  --geo-panel: #171c2b;
-  --geo-panel-soft: #232a47;
+  --geo-accent: var(--action-primary);
+  --geo-accent-soft: rgba(102, 126, 234, 0.12);
+  --geo-danger: var(--status-danger);
+  --geo-warn: var(--status-warning);
+  --geo-text: var(--text-primary);
+  --geo-text-muted: var(--text-secondary);
+  --geo-border: var(--border-subtle);
+  --geo-panel: var(--surface-card);
+  --geo-panel-soft: var(--surface-elevated);
   --geo-font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
   --geo-font-body: "IBM Plex Sans", "Helvetica Neue", "PingFang SC", sans-serif;
 
-  /* 让弹窗内 Element Plus 组件跟随 GEO 主色 */
-  --el-color-primary: #00d4aa;
-  --el-color-primary-light-3: #33dfbd;
-  --el-color-primary-light-5: #5ae8cb;
-  --el-color-primary-light-7: #8cf0df;
-  --el-color-primary-light-8: #aef5ea;
-  --el-color-primary-light-9: #d6fbf5;
-  --el-color-primary-dark-2: #00b892;
-  --el-bg-color: #171c2b;
-  --el-bg-color-overlay: #1a1f36;
-  --el-fill-color-blank: #171c2b;
-  --el-text-color-primary: #e8eaed;
-  --el-text-color-regular: #c9cdd6;
-  --el-text-color-secondary: #9aa4b8;
-  --el-border-color: rgba(232, 234, 237, 0.16);
-  --el-border-color-light: rgba(232, 234, 237, 0.12);
-  --el-border-color-lighter: rgba(232, 234, 237, 0.09);
+  /* 让弹窗内 Element Plus 组件跟随品牌紫 */
+  --el-color-primary: var(--action-primary);
+  --el-color-primary-light-3: #8597ee;
+  --el-color-primary-light-5: #a3b0f1;
+  --el-color-primary-light-7: #c2caf6;
+  --el-color-primary-light-8: #d3d9f9;
+  --el-color-primary-light-9: #f1f3fe;
+  --el-color-primary-dark-2: #5063d0;
+  --el-bg-color: var(--surface-card);
+  --el-bg-color-overlay: var(--surface-elevated);
+  --el-fill-color-blank: var(--surface-card);
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-tertiary);
+  --el-border-color: var(--border-default);
+  --el-border-color-light: var(--border-subtle);
+  --el-border-color-lighter: var(--border-subtle);
 
   display: flex;
   flex-direction: column;
