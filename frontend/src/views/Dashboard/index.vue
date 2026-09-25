@@ -246,8 +246,8 @@ onMounted(() => {
 }
 
 .dashboard-toolbar {
-  justify-content: center;
-  text-align: center;
+  justify-content: flex-start;
+  text-align: left;
   margin-bottom: 20px;
   position: relative;
   z-index: 0;
@@ -321,7 +321,7 @@ onMounted(() => {
 
   :deep(.el-tabs__nav-scroll) {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   :deep(.el-tabs__content),
@@ -340,8 +340,8 @@ onMounted(() => {
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
   gap: 2px;
 }
 
