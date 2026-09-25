@@ -8,7 +8,7 @@ export default defineConfig({
   // CI 环境使用 HTML 报告，便于在 CI artifacts 中查看
   reporter: process.env.CI ? [["html", { open: "never" }]] : "list",
   use: {
-    baseURL: "http://127.0.0.1:6655",
+    baseURL: "http://127.0.0.1:8455",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "on-first-retry",
@@ -22,7 +22,7 @@ export default defineConfig({
     // 让 route mock 拦截（否则产物指向 localhost:8888 绝对地址，mock 匹配不到）。
     command:
       "cross-env VITE_API_BASE_URL=/api/v1 npm run build && npm run preview -- --host 127.0.0.1 --port 6655",
-    url: "http://127.0.0.1:6655",
+    url: "http://127.0.0.1:8455",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

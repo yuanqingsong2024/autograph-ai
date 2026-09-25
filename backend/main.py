@@ -86,6 +86,7 @@ from backend.routers import (
     content_optimization,
     content_rewriting,
     content,  # 内容管理路由
+    dashboard,  # Dashboard 聚合接口
     batch_operations,
     api_config,
     monitoring,
@@ -653,6 +654,7 @@ app.include_router(recommendations.router, prefix=f"{API_PREFIX}/recommendations
 app.include_router(content_optimization.router, tags=["内容优化"])
 app.include_router(content_rewriting.router, tags=["内容改写"])
 app.include_router(content.router, tags=["内容管理"])
+app.include_router(dashboard.router, tags=["Dashboard"])
 
 # AI模型和API配置路由（路由内部已有 /api 前缀）
 app.include_router(ai_models.router, tags=["AI模型"])

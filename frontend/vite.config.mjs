@@ -124,13 +124,13 @@ export default defineConfig({
     }
   },
   server: {
-    port: 6655,
+    port: 8455,
     strictPort: true,
     host: true,
     open: false,
     proxy: {
       '/api': {
-        target: 'http://localhost:8888',
+        target: 'http://localhost:8488',
         changeOrigin: true
       }
     },

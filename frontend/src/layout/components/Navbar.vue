@@ -697,13 +697,6 @@ onMounted(() => {
   // 监听全屏变化事件
   document.addEventListener("fullscreenchange", handleFullscreenChange);
 
-  // 监听窗口状态变化
-  if (window.electronAPI) {
-    window.electronAPI.onWindowStateChanged((maximized) => {
-      isMaximized.value = maximized;
-    });
-  }
-
   // 添加通知服务监听器
   const notificationListener = (action, notification) => {
     if (
