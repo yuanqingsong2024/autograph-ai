@@ -813,7 +813,7 @@ onUnmounted(() => {
 
 @media (max-width: 1200px) {
   .creation-center.geo-flow {
-    padding: 16px 16px 60px;
+    padding: 0;
   }
 }
 
@@ -833,7 +833,7 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .creation-center.geo-flow {
-    padding: 12px 10px 80px;
+    padding: 0;
   }
 
   /* 采样侧栏在移动端隐藏（用户须在桌面端操作） */
