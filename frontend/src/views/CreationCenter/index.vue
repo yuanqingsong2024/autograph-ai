@@ -1,5 +1,6 @@
 <template>
-  <div class="creation-center geo-flow">
+  <div class="creation-center geo-flow page-background">
+    <main class="main-content-area">
     <div class="geo-shell">
       <!-- 页头 -->
       <header class="geo-header">
@@ -136,6 +137,8 @@
       @topic-click="handleTopicClick"
       @config-click="handleConfigClick"
     />
+    </div>
+  </main>
   </div>
 </template>
 
