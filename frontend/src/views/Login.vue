@@ -364,10 +364,10 @@ const showPrivacy = () => {};
 <style scoped>
 .future-login-root {
   /* THEME VARIABLES - LIGHT FUTURE */
-  --f-bg: #e0e7ff;
-  --f-primary: #3b82f6;
-  --f-primary-hover: #2563eb;
-  --f-accent: #8b5cf6;
+  --f-bg: #eef0fd;
+  --f-primary: #667eea;
+  --f-primary-hover: #5a67d8;
+  --f-accent: #764ba2;
   --f-text-main: #0f172a;
   --f-text-light: #64748b;
 
@@ -578,8 +578,8 @@ const showPrivacy = () => {};
 }
 
 .feature-tag:hover .tag-dot {
-  background: #3b82f6;
-  box-shadow: 0 0 5px #3b82f6;
+  background: var(--f-primary);
+  box-shadow: 0 0 5px var(--f-primary);
 }
 
 /* System Status Footer */
