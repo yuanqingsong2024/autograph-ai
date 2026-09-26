@@ -22,6 +22,45 @@ from backend.services.billing.stripe_service import get_billing_service, Billing
 
 router = APIRouter(prefix="/api/v1/billing", tags=["计费管理"])
 
+def _resolve_org_id(current_user: dict) -> int:
+    """从 OrganizationMember / User.organization_id 解析真实 org_id（禁止用 user.id 冒充）"""
+    user_id = current_user.get("id")
+    if user_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail={"error_code": "ORG_REQUIRED", "message": "无法识别当前用户"},
+        )
+
+    from backend.core.database import SessionLocal
+    from backend.models.organization_models import OrganizationMember
+    from backend.models.db_models import User
+
+    db = SessionLocal()
+    try:
+        member = (
+            db.query(OrganizationMember)
+            .filter(OrganizationMember.user_id == user_id)
+            .first()
+        )
+        if member and member.organization_id:
+            return int(member.organization_id)
+
+        user = db.query(User).filter(User.id == user_id).first()
+        org_id = getattr(user, "organization_id", None) if user is not None else None
+        if org_id:
+            return int(org_id)
+
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error_code": "ORG_REQUIRED",
+                "message": "用户未加入任何组织，无法进行计费操作",
+            },
+        )
+    finally:
+        db.close()
+
+
 
 def _billing_ready() -> bool:
     """检查支付基础设施是否就绪（Stripe key + organizations 表）"""
@@ -43,7 +82,7 @@ def _billing_ready() -> bool:
 def _require_billing_ready():
     if not _billing_ready():
         raise HTTPException(
-            status_code=400,
+            status_code=503,
             detail={
                 "error_code": "BILLING_NOT_CONFIGURED",
                 "message": "支付功能尚未配置（需要 Stripe Key 与组织数据），请联系管理员",
@@ -66,7 +105,7 @@ async def create_checkout_session(
     _require_billing_ready()
     try:
         result = await billing.create_subscription(
-            org_id=current_user["id"],
+            org_id=_resolve_org_id(current_user),
             plan=request.plan,
             payment_method_id=request.payment_method_id
         )
@@ -83,7 +122,7 @@ async def create_portal(
     """创建客户门户会话"""
     _require_billing_ready()
     try:
-        url = await billing.create_portal_session(org_id=current_user["id"])
+        url = await billing.create_portal_session(org_id=_resolve_org_id(current_user))
         return {"url": url}
     except ValueError as e:
         raise HTTPException(status_code=400, detail={"error_code": "BILLING_ERROR", "message": str(e)})
@@ -97,7 +136,7 @@ async def cancel_subscription(
     """取消订阅"""
     _require_billing_ready()
     try:
-        result = await billing.cancel_subscription(org_id=current_user["id"])
+        result = await billing.cancel_subscription(org_id=_resolve_org_id(current_user))
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail={"error_code": "BILLING_ERROR", "message": str(e)})
