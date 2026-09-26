@@ -1,5 +1,6 @@
 <template>
   <div class="website-audit page-background">
+    <div class="page-track page-track--wide">
     <div class="website-audit-container">
       <div class="main-content-area">
         <PageHeader
@@ -452,6 +453,7 @@
         </div>
       </el-drawer>
     </div>
+    </div>
   </div>
 </template>
 
@@ -811,13 +813,15 @@ onUnmounted(() => {
 <style scoped>
 .website-audit {
   min-height: 100vh;
-  background: var(--page-background, #f5f7fa);
+  background: var(--surface-page, var(--page-background, #f7f8fa));
 }
 
 .website-audit-container {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 20px;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .main-content {
@@ -853,7 +857,7 @@ onUnmounted(() => {
 
 .form-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   margin-top: 4px;
 }
 
@@ -876,7 +880,7 @@ onUnmounted(() => {
 
 .status-url {
   font-size: 14px;
-  color: #303133;
+  color: var(--text-strong);
   word-break: break-all;
 }
 
@@ -893,13 +897,13 @@ onUnmounted(() => {
 
 .stat-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .stat-value {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-strong);
 }
 
 .status-issues {
@@ -919,25 +923,25 @@ onUnmounted(() => {
 
 .history-item {
   padding: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .history-item:hover {
-  border-color: #667eea;
-  background: #f5f7fa;
+  border-color: var(--action-primary);
+  background: var(--surface-sunken);
 }
 
 .history-item.active {
-  border-color: #667eea;
-  background: #ecf5ff;
+  border-color: var(--action-primary);
+  background: var(--color-primary-light-9, #e8f0fe);
 }
 
 .history-url {
   font-size: 14px;
-  color: #303133;
+  color: var(--text-strong);
   margin-bottom: 8px;
   word-break: break-all;
 }
@@ -951,7 +955,7 @@ onUnmounted(() => {
 
 .history-date {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .history-scores {
@@ -966,13 +970,13 @@ onUnmounted(() => {
 }
 
 .score-tag.seo {
-  background: #e6f7ff;
-  color: #1890ff;
+  background: var(--color-primary-light-9, #e8f0fe);
+  color: var(--status-info);
 }
 
 .score-tag.geo {
-  background: #f6ffed;
-  color: #52c41a;
+  background: color-mix(in srgb, var(--status-success) 12%, var(--surface-card));
+  color: var(--status-success);
 }
 
 .loading-placeholder {
@@ -1008,7 +1012,7 @@ onUnmounted(() => {
 }
 
 .overview-icon.seo {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
   color: white;
 }
 
@@ -1030,12 +1034,12 @@ onUnmounted(() => {
 .overview-value {
   font-size: 24px;
   font-weight: 700;
-  color: #303133;
+  color: var(--text-strong);
 }
 
 .overview-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .issue-title {
@@ -1045,7 +1049,7 @@ onUnmounted(() => {
 }
 
 .issue-count {
-  color: #909399;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -1055,12 +1059,12 @@ onUnmounted(() => {
 
 .issue-desc {
   margin: 0 0 8px;
-  color: #606266;
+  color: var(--text-secondary);
 }
 
 .issue-recommendation {
   margin: 0;
-  color: #303133;
+  color: var(--text-strong);
 }
 
 .affected-urls {
@@ -1069,13 +1073,13 @@ onUnmounted(() => {
 }
 
 .affected-url {
-  color: #667eea;
+  color: var(--action-primary);
   word-break: break-all;
   padding: 2px 0;
 }
 
 .more-urls {
-  color: #909399;
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -1089,7 +1093,7 @@ onUnmounted(() => {
 }
 
 .page-link {
-  color: #667eea;
+  color: var(--action-primary);
   text-decoration: none;
 }
 
@@ -1104,17 +1108,17 @@ onUnmounted(() => {
 }
 
 .score-good {
-  color: #10b981;
+  color: var(--status-success);
   font-weight: 600;
 }
 
 .score-medium {
-  color: #f59e0b;
+  color: var(--status-warning);
   font-weight: 600;
 }
 
 .score-bad {
-  color: #ef4444;
+  color: var(--status-danger);
   font-weight: 600;
 }
 
@@ -1127,7 +1131,7 @@ onUnmounted(() => {
 }
 
 .detail-url {
-  color: #667eea;
+  color: var(--action-primary);
   font-size: 14px;
   word-break: break-all;
 }
@@ -1145,7 +1149,7 @@ onUnmounted(() => {
 
 .score-title {
   font-size: 14px;
-  color: #909399;
+  color: var(--text-muted);
   margin-bottom: 8px;
 }
 
@@ -1172,7 +1176,7 @@ onUnmounted(() => {
 
 .issue-message {
   flex: 1;
-  color: #606266;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 1200px) {
@@ -1226,15 +1230,15 @@ onUnmounted(() => {
   }
 
   &.severity-critical {
-    border-left: 4px solid #f56c6c;
+    border-left: 4px solid var(--status-danger);
   }
 
   &.severity-warning {
-    border-left: 4px solid #e6a23c;
+    border-left: 4px solid var(--status-warning);
   }
 
   &.severity-suggestion {
-    border-left: 4px solid #909399;
+    border-left: 4px solid var(--text-muted);
   }
 }
 

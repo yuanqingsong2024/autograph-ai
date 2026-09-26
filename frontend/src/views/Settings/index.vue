@@ -1,5 +1,6 @@
 <template>
   <div class="settings page-background">
+    <!-- Standard shell track (1180). Nested settings-container padding neutralized by page-container.css -->
     <div class="page-track">
     <!-- 统一容器包装 - Requirements 6.3, 3.3 -->
     <div class="settings-container">

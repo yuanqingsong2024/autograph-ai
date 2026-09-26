@@ -299,11 +299,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* Full-height chat shell is an intentional page-track exception; colors use theme tokens. */
 .geo-chat {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f5f7fa;
+  background: var(--surface-page);
   border-radius: var(--radius-sm, 8px);
   overflow: hidden;
 }
@@ -314,8 +315,8 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background: white;
-  border-bottom: 1px solid #e4e7ed;
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border-default);
 }
 
 .header-left {
@@ -326,13 +327,13 @@ onUnmounted(() => {
 
 .header-icon {
   font-size: 20px;
-  color: #6366f1;
+  color: var(--action-primary);
 }
 
 .header-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-strong);
 }
 
 .header-right {
@@ -345,16 +346,16 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #909399;
+  background: var(--text-muted);
 }
 
 .status-indicator.online {
-  background: #10b981;
+  background: var(--status-success);
 }
 
 .status-text {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 /* 消息列表 */
@@ -370,7 +371,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .empty-icon {
@@ -380,7 +381,7 @@ onUnmounted(() => {
 
 .empty-hint {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--text-placeholder);
 }
 
 /* 消息 */
@@ -398,7 +399,7 @@ onUnmounted(() => {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #e4e7ed;
+  background: var(--border-default);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -406,8 +407,8 @@ onUnmounted(() => {
 }
 
 .message.assistant .message-avatar {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
+  color: var(--text-inverse);
 }
 
 .message-content {
@@ -417,19 +418,19 @@ onUnmounted(() => {
 .message-bubble {
   padding: 12px 16px;
   border-radius: var(--radius-md, 12px);
-  background: white;
+  background: var(--surface-card);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   line-height: 1.6;
 }
 
 .message.user .message-bubble {
-  background: #6366f1;
-  color: white;
+  background: var(--action-primary);
+  color: var(--text-inverse);
 }
 
 .message-time {
   font-size: 11px;
-  color: #c0c4cc;
+  color: var(--text-placeholder);
   margin-top: 4px;
 }
 
@@ -448,7 +449,7 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #909399;
+  background: var(--text-muted);
   animation: typing 1.4s infinite;
 }
 
@@ -468,7 +469,7 @@ onUnmounted(() => {
 /* 可视化 */
 .message-visualization {
   margin-top: 12px;
-  background: white;
+  background: var(--surface-card);
   border-radius: var(--radius-sm, 8px);
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -485,7 +486,7 @@ onUnmounted(() => {
 
 .suggestions-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .suggestion-tag {
@@ -502,8 +503,8 @@ onUnmounted(() => {
   display: flex;
   gap: 8px;
   padding: 12px 20px;
-  background: white;
-  border-top: 1px solid #e4e7ed;
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-default);
   overflow-x: auto;
 }
 
@@ -516,8 +517,8 @@ onUnmounted(() => {
   display: flex;
   gap: 12px;
   padding: 16px 20px;
-  background: white;
-  border-top: 1px solid #e4e7ed;
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-default);
 }
 
 .input-area :deep(.el-textarea__inner) {

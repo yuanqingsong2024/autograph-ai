@@ -1,5 +1,6 @@
 <template>
-  <div class="pricing-page">
+  <div class="pricing-page page-background">
+    <div class="page-track">
     <!-- 页面头部 -->
     <div class="pricing-header">
       <h1 class="pricing-title">选择适合您的方案</h1>
@@ -147,6 +148,7 @@
         </el-button>
       </template>
     </el-dialog>
+    </div>
   </div>
 </template>
 
@@ -414,9 +416,8 @@ onMounted(async () => {
 
 <style scoped>
 .pricing-page {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 40px 24px;
+  width: 100%;
+  /* width/padding owned by .page-track */
 }
 
 /* 头部 */
@@ -428,13 +429,13 @@ onMounted(async () => {
 .pricing-title {
   font-size: 36px;
   font-weight: 700;
-  color: #303133;
+  color: var(--text-strong);
   margin-bottom: 12px;
 }
 
 .pricing-subtitle {
   font-size: 18px;
-  color: #606266;
+  color: var(--text-secondary);
   margin-bottom: 24px;
 }
 
@@ -482,7 +483,7 @@ onMounted(async () => {
 }
 
 .pricing-card.enterprise {
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  background: linear-gradient(135deg, var(--surface-elevated) 0%, var(--surface-sunken) 100%);
   color: white;
 }
 
@@ -491,7 +492,7 @@ onMounted(async () => {
   top: -12px;
   left: 50%;
   transform: translateX(-50%);
-  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
+  background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
   color: white;
   padding: 4px 16px;
   border-radius: var(--radius-lg, 16px);
@@ -511,7 +512,7 @@ onMounted(async () => {
 
 .plan-description {
   font-size: 14px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .card-price {
@@ -533,7 +534,7 @@ onMounted(async () => {
 
 .price-period {
   font-size: 14px;
-  color: #909399;
+  color: var(--text-muted);
   margin-left: 4px;
 }
 
@@ -551,7 +552,7 @@ onMounted(async () => {
 }
 
 .feature-item.disabled {
-  color: #c0c4cc;
+  color: var(--text-placeholder);
 }
 
 .feature-icon {
@@ -563,7 +564,7 @@ onMounted(async () => {
 }
 
 .feature-icon.excluded {
-  color: var(--el-border-color-lighter, #e4e7ed);
+  color: var(--border-subtle);
 }
 
 .tip-icon {
@@ -600,7 +601,7 @@ onMounted(async () => {
 }
 
 .faq-answer {
-  color: #606266;
+  color: var(--text-secondary);
   line-height: 1.8;
 }
 
@@ -608,7 +609,7 @@ onMounted(async () => {
 .enterprise-cta {
   text-align: center;
   padding: 48px;
-  background: linear-gradient(135deg, var(--color-primary-500, #667eea) 0%, var(--color-secondary-500, #764ba2) 100%);
+  background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
   border-radius: var(--radius-lg, 16px);
   color: white;
 }
@@ -662,7 +663,7 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   padding: 16px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
@@ -679,6 +680,6 @@ onMounted(async () => {
 
 .method-icon {
   font-size: 24px;
-  color: #606266;
+  color: var(--text-secondary);
 }
 </style>
