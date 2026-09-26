@@ -1,5 +1,8 @@
 <template>
   <div class="keyword-research page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="keyword-research-container">
       <div class="main-content-area">
         <PageHeader
@@ -284,7 +287,9 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -437,8 +442,10 @@ function handleAnalyzeSingle(keyword: string) {
 }
 
 .keyword-research-container {
-  max-width: 1600px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .page-header-compact {
