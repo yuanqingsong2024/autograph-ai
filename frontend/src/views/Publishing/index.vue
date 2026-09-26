@@ -3,6 +3,9 @@
     class="publishing publishing-page page-background"
     data-page="publishing"
   >
+
+    <div class="page-track">
+
     <!-- 统一容器包装 - Requirements 6.2, 3.3 -->
     <div class="publishing-container">
       <div class="main-content-area">
@@ -336,7 +339,9 @@
       position="fixed"
       @action-click="handleQuickAction"
     />
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>

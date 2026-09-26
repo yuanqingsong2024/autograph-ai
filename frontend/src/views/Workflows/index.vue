@@ -1,5 +1,8 @@
 <template>
-  <div class="workflows-page">
+  <div class="workflows-page page-background">
+
+    <div class="page-track page-track--wide">
+
     <!-- 页面头部 -->
     <el-card class="page-header-card" shadow="never">
       <div class="page-header">
@@ -144,7 +147,9 @@
         <el-empty v-else description="暂无执行记录" />
       </div>
     </el-drawer>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -331,9 +336,11 @@ const getRunStatusLabel = (s: string) => {
 
 <style scoped>
 .workflows-page {
-  padding: 20px;
-  max-width: 1400px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin: 0;
 }
 
 .page-header-card {

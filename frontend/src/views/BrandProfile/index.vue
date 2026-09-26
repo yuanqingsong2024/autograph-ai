@@ -1,5 +1,8 @@
 <template>
   <div class="brand-profile page-background">
+
+    <div class="page-track">
+
     <div class="page-container">
       <div class="main-content-area">
         <PageHeader
@@ -315,7 +318,9 @@
         </el-button>
       </template>
     </el-dialog>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -622,13 +627,16 @@ const KVEditor = defineComponent({
 <style lang="scss" scoped>
 .brand-profile {
   min-height: 100vh;
-  background: var(--bg-color, #f5f7fa);
+  /* background owned by .page-background */
+  background: transparent;
 }
 
 .page-container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 20px;
+  /* width/padding owned by .page-track */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .main-content-area {
@@ -673,7 +681,7 @@ const KVEditor = defineComponent({
 }
 
 .empty-hint {
-  color: var(--text-color-secondary, #909399);
+  color: var(--text-muted, var(--el-text-color-secondary));
 }
 
 .version-item {
