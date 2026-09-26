@@ -233,6 +233,42 @@
               </div>
             </el-card>
 
+            <!-- 修复行动卡 -->
+            <el-card v-if="report.fix_categories?.length" class="fix-categories-card" shadow="hover">
+              <template #header>
+                <div class="card-header">
+                  <span>🔧 先修哪类</span>
+                  <span class="card-tip">按严重度和影响面排序，点击进入对应工具</span>
+                </div>
+              </template>
+              <div class="fix-categories">
+                <div
+                  v-for="cat in report.fix_categories"
+                  :key="cat.category"
+                  class="fix-category-card"
+                  :class="`severity-${cat.severity_max}`"
+                  @click="navigateToFix(cat)"
+                >
+                  <div class="category-icon">
+                    <el-icon><component :is="getCategoryIcon(cat.icon)" /></el-icon>
+                  </div>
+                  <div class="category-info">
+                    <div class="category-label">{{ cat.label }}</div>
+                    <div class="category-meta">
+                      <span class="issue-count">{{ cat.issue_count }} 个问题</span>
+                      <span class="affected-pages">影响 {{ cat.affected_pages_count }} 页面</span>
+                    </div>
+                  </div>
+                  <div class="category-action">
+                    <el-tag :type="getSeverityType(cat.severity_max)" size="small">
+                      {{ cat.severity_max }}
+                    </el-tag>
+                    <el-icon class="action-arrow"><ArrowRight /></el-icon>
+                  </div>
+                </div>
+              </div>
+            </el-card>
+
             <!-- 问题汇总 -->
             <el-card class="issues-card" shadow="hover">
               <template #header>
@@ -422,7 +458,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Search, Link, Cpu, Document, CircleCheck, Refresh } from '@element-plus/icons-vue';
+import { Search, Link, Cpu, Document, CircleCheck, Refresh, ArrowRight, Setting, DataLine, User, Connection } from '@element-plus/icons-vue';
 import { websiteAudit, type AuditStatus, type AuditReport, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
 import SkeletonGrid from '@/components/SkeletonGrid.vue';
 import ReportExport from '@/components/ReportExport/ReportExport.vue';
@@ -721,6 +757,28 @@ function getScoreClass(score: number | null): string {
   if (score >= 80) return 'score-good';
   if (score >= 60) return 'score-medium';
   return 'score-bad';
+}
+
+// 类别图标映射
+function getCategoryIcon(icon: string): string {
+  const map: Record<string, string> = {
+    'Setting': 'Setting',
+    'Document': 'Document',
+    'DataLine': 'DataLine',
+    'User': 'User',
+    'Connection': 'Connection',
+  };
+  return map[icon] || 'Setting';
+}
+
+// 导航到修复工具
+function navigateToFix(cat: any) {
+  if (cat.path) {
+    router.push({
+      path: cat.path,
+      query: { from: 'audit' }
+    });
+  }
 }
 
 function getHttpStatusType(status: string | null): string {
@@ -1131,5 +1189,101 @@ onUnmounted(() => {
   .overview-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* 修复行动卡样式 */
+.fix-categories-card {
+  margin-bottom: 16px;
+}
+
+.card-tip {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: 8px;
+}
+
+.fix-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.fix-category-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--action-primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  }
+
+  &.severity-critical {
+    border-left: 4px solid #f56c6c;
+  }
+
+  &.severity-warning {
+    border-left: 4px solid #e6a23c;
+  }
+
+  &.severity-suggestion {
+    border-left: 4px solid #909399;
+  }
+}
+
+.category-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-sunken);
+  border-radius: 12px;
+  font-size: 24px;
+  color: var(--action-primary);
+}
+
+.category-info {
+  flex: 1;
+}
+
+.category-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.category-meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 12px;
+
+  .issue-count {
+    color: var(--text-primary);
+  }
+
+  .affected-pages {
+    color: var(--text-muted);
+  }
+}
+
+.category-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-arrow {
+  font-size: 16px;
+  color: var(--text-muted);
 }
 </style>
