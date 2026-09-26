@@ -116,7 +116,6 @@ autograph.ai/
 │   │   ├── answer_block_optimizer.py # Answer Block 优化
 │   │   ├── quota_engine.py     # 配额引擎（Redis 或开发内存回退）
 │   │   ├── billing/stripe_service.py # Stripe 支付服务
-│   │   ├── plugin_system/     # 插件系统（实验骨架，未上线商店）
 │   │   ├── collectors/
 │   │   │   └── unified_trending_adapter.py # 统一热点话题适配器
 │   │   │       ├── GoogleTrendsAdapter # Google 趋势
@@ -140,15 +139,12 @@ autograph.ai/
 │   │   │   ├── Dashboard/      # 仪表盘
 │   │   │   ├── CreationCenter/ # 创作中心（AI 生成/改写）
 │   │   │   ├── GEO/           # GEO 相关视图
-│   │   │   │   ├── GEOChat.vue    # GEO 智能对话
-│   │   │   │   └── GEO3DDashboard.vue # GEO 3D 可视化
+│   │   │   │   └── GEOChat.vue    # GEO 智能对话
 │   │   │   ├── Billing/
 │   │   │   │   └── Pricing.vue   # 定价套餐
 │   │   │   └── Settings/       # 系统配置
 │   │   ├── components/         # 可复用组件
 │   │   │   ├── OrganizationSwitcher.vue # 组织切换器
-│   │   │   ├── visualization/   # 可视化组件
-│   │   │   │   └── GEO3DRadar.vue # Three.js 3D 雷达图
 │   │   │   └── charts/        # 图表组件
 │   │   │       ├── BarChart.vue
 │   │   │       ├── LineChart.vue
@@ -280,7 +276,7 @@ cd autograph-content-sdk && python -m pytest tests/ -v
 | v0.9 | ✅ 完成 | SDK 解耦 + SEO SaaS MVP 代码切片 |
 | v1.0 | ✅ 完成 | GEO 功能增强（E-E-A-T/Schema/主题集群/权威性/时效性） |
 | v1.1 | ✅ 完成 | SEO 增长功能（GEO Citability Score/Quick-Win/流量预警/AI 聊天/MCP） |
-| v2.0 | 📋 规划中 | 网站审计产品化加深 + 多用户/协作持久化 + Open API/插件（实验） |
+| v2.0 | 📋 规划中 | 网站审计产品化加深 + 多用户/协作持久化 |
 
 当前开发进度详见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
@@ -309,4 +305,4 @@ cd autograph-content-sdk && python -m pytest tests/ -v
 
 ---
 
-📝 **最后更新**：2026-09-26（AG-GAP：知乎发布宣称已对齐；Open API/插件/SSE 标为实验或规划）
+📝 **最后更新**：2026-09-26（清理未交付实验特性：Open API/插件骨架/GEO3DRadar/离线工作流入口等已移除）

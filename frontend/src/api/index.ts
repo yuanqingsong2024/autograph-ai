@@ -27,7 +27,6 @@ import {
 } from "./modules/system";
 import { seo } from "./modules/seo";
 import { geo } from "./modules/geo";
-import { rankTracking } from "./modules/rankTracking";
 import { brandProfiles } from "./modules/brandProfiles";
 import { marketing } from "./modules/marketing";
 import { storage } from "./modules/storage";
@@ -60,7 +59,6 @@ const api = {
   trending,
   seo,
   geo,
-  rankTracking,
   brandProfiles,
   marketing,
   storage,
@@ -72,7 +70,7 @@ const api = {
   dashboard,
 };
 
-export { geo, rankTracking, brandProfiles, marketing };
+export { geo, brandProfiles, marketing };
 
 export default api;
 
