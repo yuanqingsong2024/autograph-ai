@@ -120,7 +120,7 @@
  * 自然语言查询 SEO/GEO 数据的对话界面
  */
 import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
-import { ElIcon } from 'element-plus'
+import { ElIcon, ElMessage } from 'element-plus'
 import {
   ChatDotRound,
   ChatLineRound,
@@ -132,6 +132,7 @@ import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import BarChart from '@/components/charts/BarChart.vue'
 import LineChart from '@/components/charts/LineChart.vue'
 import RadarChart from '@/components/charts/RadarChart.vue'
+import { seoChat } from '@/api/modules/seoGrowth'
 
 // 消息类型
 interface ChatMessage {
@@ -217,42 +218,52 @@ async function sendMessage(text?: string) {
   await nextTick()
   scrollToBottom()
 
-  // 模拟助手响应（实际应调用 API）
   isLoading.value = true
   isTyping.value = true
+  isConnected.value = true
 
   try {
-    // TODO: 调用后端 API
-    // const response = await fetch('/api/seo-chat', {
-    //   method: 'POST',
-    //   body: JSON.stringify({
-    //     org_id: props.orgId,
-    //     message,
-    //     conversation_id: conversationId.value
-    //   })
-    // })
-    // const data = await response.json()
+    const data = await seoChat.send(message, props.orgId || '', conversationId.value)
+    const payload = (data as any)?.data ?? data
+    if (!payload || (payload.content === undefined && !payload.id)) {
+      throw new Error((data as any)?.error || (data as any)?.message || '聊天服务无有效响应')
+    }
 
-    // 模拟响应
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    
     const assistantMessage: ChatMessage = {
-      id: `assistant-${Date.now()}`,
+      id: payload.id || `assistant-${Date.now()}`,
       role: 'assistant',
-      content: generateMockResponse(message),
-      createdAt: new Date(),
-      visualization: generateMockVisualization(message),
-      suggestions: ['查看关键词详情', '生成优化建议']
+      content: payload.content || '',
+      createdAt: payload.created_at ? new Date(payload.created_at) : new Date(),
+      visualization: undefined,
+      suggestions: undefined,
+    }
+    const attachments = payload.attachments || []
+    const viz = attachments.find((a: any) => a?.type === 'visualization' || String(a?.type || '').includes('chart'))
+    if (viz?.data) {
+      assistantMessage.visualization = {
+        type: viz.data.type || viz.type || 'bar_chart',
+        data: viz.data.data || viz.data,
+      }
     }
     messages.value.push(assistantMessage)
-    conversationId.value = `conv-${Date.now()}`
-
-  } catch (error) {
+    if (payload.conversation_id) {
+      conversationId.value = payload.conversation_id
+    } else if (!conversationId.value) {
+      conversationId.value = payload.id || `conv-${Date.now()}`
+    }
+  } catch (error: any) {
     console.error('发送消息失败:', error)
+    isConnected.value = false
+    const errText =
+      error?.response?.data?.detail?.message ||
+      error?.response?.data?.message ||
+      error?.message ||
+      '聊天服务暂时不可用，请稍后重试。'
+    ElMessage.error(errText)
     const errorMessage: ChatMessage = {
       id: `error-${Date.now()}`,
       role: 'assistant',
-      content: '抱歉，发生了错误。请稍后重试。',
+      content: `抱歉，无法获取回复：${errText}`,
       createdAt: new Date()
     }
     messages.value.push(errorMessage)
@@ -262,45 +273,6 @@ async function sendMessage(text?: string) {
     await nextTick()
     scrollToBottom()
   }
-}
-
-// 模拟响应
-function generateMockResponse(message: string): string {
-  if (message.includes('关键词') || message.includes('keyword')) {
-    return `根据最近 7 天的数据，**"SEO优化技巧"** 表现最好，获得了 **1,234** 次点击。\n\n以下是 Top 5 关键词：\n\n| 关键词 | 点击 | 展示 | CTR |\n|--------|------|------|-----|\n| SEO优化技巧 | 1,234 | 12,345 | 10.0% |\n| 内容营销策略 | 987 | 9,876 | 10.0% |\n| 关键词研究 | 876 | 8,765 | 10.0% |\n| 网站排名优化 | 765 | 7,654 | 10.0% |\n| 外链建设方法 | 654 | 6,543 | 10.0% |`
-  }
-  if (message.includes('E-E-A-T') || message.includes('权威')) {
-    return `您的内容 E-E-A-T 评分如下：\n\n- **经验 (Experience)**: 75/100 - 建议添加更多实际操作经验分享\n- **专业性 (Expertise)**: 82/100 - 优秀！内容专业性强\n- **权威性 (Authoritativeness)**: 68/100 - 需要更多权威引用\n- **可信度 (Trustworthiness)**: 71/100 - 建议添加作者介绍和联系方式`
-  }
-  if (message.includes('GEO') || message.includes('分数') || message.includes('可引用')) {
-    return `您的 GEO 可引用性评分为 **72/100**，属于中等水平。\n\n**主要优势：**\n- 内容结构清晰\n- 包含数据统计\n\n**需要改进：**\n- Answer Block 覆盖率较低\n- 缺乏 FAQ 结构化内容\n- 外部引用不够`
-  }
-  return `我已经收到您的问题：「${message}」\n\n作为 GEO 智能助手，我可以帮您：\n\n1. 分析关键词表现\n2. 评估 E-E-A-T 评分\n3. 提供 GEO 优化建议\n4. 追踪流量变化\n\n请告诉我您具体想了解什么？`
-}
-
-// 模拟可视化数据
-function generateMockVisualization(message: string): ChatMessage['visualization'] {
-  if (message.includes('关键词') || message.includes('keyword')) {
-    return {
-      type: 'bar_chart',
-      data: {
-        labels: ['SEO优化', '内容营销', '关键词研究', '网站优化', '外链建设'],
-        values: [1234, 987, 876, 765, 654],
-        title: 'Top 5 关键词点击量'
-      }
-    }
-  }
-  if (message.includes('E-E-A-T')) {
-    return {
-      type: 'radar_chart',
-      data: {
-        labels: ['经验', '专业性', '权威性', '可信度'],
-        values: [75, 82, 68, 71],
-        title: 'E-E-A-T 评分'
-      }
-    }
-  }
-  return undefined
 }
 
 // 处理建议点击

@@ -93,6 +93,14 @@
             <el-icon class="nav-icon"><User /></el-icon>
             <span class="nav-text">竞品分析</span>
           </router-link>
+          <router-link to="/seo/website-audit" class="nav-item" :class="{ active: isActive('/seo/website-audit') }">
+            <el-icon class="nav-icon"><Document /></el-icon>
+            <span class="nav-text">网站审计</span>
+          </router-link>
+          <router-link to="/seo/technical" class="nav-item" :class="{ active: isActive('/seo/technical') }">
+            <el-icon class="nav-icon"><Cpu /></el-icon>
+            <span class="nav-text">技术 SEO</span>
+          </router-link>
         </div>
 
         <!-- GEO 增长（按使用频率排序） -->
@@ -141,6 +149,12 @@
             <el-icon class="nav-icon"><Bell /></el-icon>
             <el-tooltip :content="'品牌监控'" :disabled="appStore.sidebar.opened" placement="right">
               <span class="nav-text">品牌监控</span>
+            </el-tooltip>
+          </router-link>
+          <router-link to="/geo/site-audit" class="nav-item" :class="{ active: isActive('/geo/site-audit') }">
+            <el-icon class="nav-icon"><Search /></el-icon>
+            <el-tooltip :content="'GEO 网站审计'" :disabled="appStore.sidebar.opened" placement="right">
+              <span class="nav-text">GEO 网站审计</span>
             </el-tooltip>
           </router-link>
           <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
@@ -214,6 +228,8 @@ import {
   MagicStick,
   Setting,
   PriceTag,
+  Document,
+  Cpu,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();

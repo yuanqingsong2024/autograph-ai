@@ -137,51 +137,88 @@ async def generate_content(
     request: Dict[str, Any],
     current_user: dict = Depends(get_current_user),
 ):
-    """生成内容（AI 生成）"""
+    """生成内容 — 委托真实 ContentGenerator；失败不落假文。
+
+    推荐客户端改用 /api/v1/ai-generation/generate。本端点保留兼容，但不再返回模板假文。
+    """
     try:
-        keyword = request.get("keyword") or request.get("keyword")
+        keyword = request.get("keyword") or request.get("title") or ""
         platform = request.get("platform", "blog")
         style = request.get("style", "informative")
-        
+        content_type = request.get("content_type", "article")
+
         if not keyword:
             raise HTTPException(status_code=400, detail="缺少必要参数: keyword")
-        
-        # TODO: 调用 AI 生成服务
-        # 目前返回模拟数据
-        generated_title = f"{keyword} - AI 创作"
-        generated_content = f"""# {keyword}
 
-这是一篇关于 {keyword} 的专业文章。
+        try:
+            from backend.services.content_generator import get_content_generator
+        except ImportError:
+            from services.content_generator import get_content_generator
 
-## 摘要
-本文将介绍 {keyword} 的核心概念、应用场景和最佳实践。
+        generator = get_content_generator()
+        if not generator.has_available_model():
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "error_code": "AI_NOT_CONFIGURED",
+                    "message": "暂无可用的 AI 模型，请先配置 API 密钥；或改用 /api/v1/ai-generation/generate",
+                },
+            )
 
-## 正文
-{keyword} 是当前热门的领域，...
-"""
-        
-        # 保存到数据库
+        title = request.get("title") or f"{keyword}"
+        additional = request.get("additional_requirements") or f"围绕关键词「{keyword}」创作专业内容。"
+
+        result = await generator.generate(
+            content_type=content_type,
+            style=style,
+            platform=platform,
+            title=title,
+            additional_requirements=additional,
+            source_content="",
+            brand_context="",
+            model=request.get("model"),
+            max_tokens=request.get("max_tokens", 2000),
+            temperature=request.get("temperature", 0.7),
+            user_id=current_user["id"],
+        )
+
+        generated_content = (result or {}).get("content") or ""
+        generated_title = (result or {}).get("title") or title
+        if not generated_content.strip():
+            raise HTTPException(
+                status_code=502,
+                detail={"error_code": "AI_EMPTY_RESPONSE", "message": "AI 未返回有效内容"},
+            )
+
+        # 拒绝历史模板假文特征（防御性）
+        if "这是一篇关于" in generated_content and "的专业文章" in generated_content:
+            raise HTTPException(
+                status_code=502,
+                detail={"error_code": "AI_FAKE_BLOCKED", "message": "检测到模板假文，已拒绝落库"},
+            )
+
         word_count = len(generated_content)
         insert_query = """
             INSERT INTO generated_content 
             (user_id, title, content, platform, status, word_count, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
         """
-        result = db_manager.execute_update(
+        db_result = db_manager.execute_update(
             insert_query,
-            [current_user["id"], generated_title, generated_content, platform, "draft", word_count]
+            [current_user["id"], generated_title, generated_content, platform, "draft", word_count],
         )
-        
+
         return BaseResponse(
             message="内容生成成功",
             data={
-                "id": result.lastrowid if hasattr(result, 'lastrowid') else 1,
+                "id": db_result.lastrowid if hasattr(db_result, "lastrowid") else None,
                 "title": generated_title,
                 "content": generated_content,
                 "platform": platform,
                 "status": "draft",
                 "word_count": word_count,
-            }
+                "model": (result or {}).get("model"),
+            },
         )
     except HTTPException:
         raise

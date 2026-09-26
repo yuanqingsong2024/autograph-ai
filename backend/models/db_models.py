@@ -43,6 +43,7 @@ class User(Base):
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
     last_login = Column(DateTime, nullable=True)
+    organization_id = Column(Integer, nullable=True)  # 所属组织（迁移 add_organizations）
     
     # 关系
     collected_data = relationship("CollectedData", back_populates="user")

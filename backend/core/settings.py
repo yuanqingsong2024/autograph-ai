@@ -15,7 +15,7 @@ import os
 from functools import lru_cache
 from typing import Optional, List
 from pydantic_settings import BaseSettings
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, AliasChoices
 
 import logging
 logger = logging.getLogger(__name__)
@@ -66,9 +66,15 @@ class Settings(BaseSettings):
     # Redis配置
     # =========================================================================
     
-    redis_enabled: bool = Field(default=True, description="是否启用Redis")
+    # REDIS_ENABLE / REDIS_ENABLED 均可；默认 false（开发可内存配额回退）
+    # 生产强制配额请设 true，并由 docker-compose redis 或外部 Redis 提供服务
+    redis_enabled: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("REDIS_ENABLE", "REDIS_ENABLED", "redis_enabled"),
+        description="是否启用 Redis（配额引擎生产推荐 true）",
+    )
     redis_host: str = Field(default="localhost", description="Redis主机")
-    redis_port: int = Field(default=6379, description="Redis端口")
+    redis_port: int = Field(default=8479, description="Redis端口（compose 默认映射 8479）")
     redis_password: Optional[str] = Field(default=None, description="Redis密码")
     redis_db: int = Field(default=0, description="Redis数据库编号")
     

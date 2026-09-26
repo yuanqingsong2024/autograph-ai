@@ -71,7 +71,7 @@
 | `LOG_LEVEL` | `INFO` | 日志级别 |
 | `LOG_FILE_ENABLED` | `false` | 关闭文件日志 |
 | `MINIO_ENABLED` | `false` | 禁用 MinIO（文件上传暂不支持） |
-| `REDIS_ENABLE` | `false` | 禁用 Redis（如不使用） |
+| `REDIS_ENABLE` | `false` | 开发可 false（内存配额回退）；生产多实例必须 `true` + Redis（compose `redis` 服务或外部实例）。超额错误码 `QUOTA_EXCEEDED`；生产 Redis 宕机为 `QUOTA_BACKEND_UNAVAILABLE`（AG-GAP-010） |
 | `SKIP_SCHEDULER` | `true` | 禁用后台调度器 |
 
 **生成 JWT_SECRET_KEY**：

@@ -1,7 +1,32 @@
 # Autograph AI - 统一 Docker Compose 配置
-# 包含: MinIO 对象存储
+# 包含: MinIO 对象存储 + Redis（配额引擎）
+#
+# 配额说明（AG-GAP-010）:
+# - 生产环境：应启用 Redis（REDIS_ENABLE=true），配额由 quota_engine 强制执行
+# - 开发环境：可 REDIS_ENABLE=false，此时使用进程内内存回退（非多实例安全）
+# - 也可不走 compose，使用外部托管 Redis，并在 .env 填写 REDIS_HOST/PORT
 
 services:
+  # ========================================
+  # Redis（配额 / 缓存；生产推荐）
+  # ========================================
+  redis:
+    image: redis:7-alpine
+    container_name: autograph-redis
+    ports:
+      - "${REDIS_PORT:-8479}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - autograph-network
+    restart: unless-stopped
+
   # ========================================
   # MinIO 对象存储服务
   # ========================================
@@ -49,6 +74,8 @@ services:
 
 volumes:
   minio_data:
+    driver: local
+  redis_data:
     driver: local
 
 networks:

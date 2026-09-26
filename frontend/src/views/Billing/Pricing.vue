@@ -240,8 +240,8 @@ const plans = ref([
       { text: '50 个关键词追踪', included: true },
       { text: 'GEO 评分 + 优化', included: true },
       { text: 'Answer Block 优化', included: true, tip: '自动生成 FAQ 和 HowTo Schema' },
-      { text: '团队协作（3 人）', included: true },
-      { text: '基础 API 访问', included: true },
+      { text: '团队协作（3 人）', included: false, tip: '规划中：持久化未落地，暂未开放' },
+      { text: '基础 API 访问', included: false, tip: 'Open API 仍为实验（仅 health），未正式交付' },
       { text: '优先邮件支持', included: false },
       { text: '私有部署', included: false }
     ]
@@ -260,8 +260,8 @@ const plans = ref([
       { text: '200 个关键词追踪', included: true },
       { text: 'GEO 评分 + 优化', included: true },
       { text: 'Answer Block 优化', included: true },
-      { text: '团队协作（10 人）', included: true },
-      { text: '完整 API 访问', included: true },
+      { text: '团队协作（10 人）', included: false, tip: '规划中：持久化未落地，暂未开放' },
+      { text: '完整 API 访问', included: false, tip: 'Open API 仍为实验（仅 health），未正式交付' },
       { text: '优先支持', included: true },
       { text: '私有部署', included: false }
     ]
@@ -281,7 +281,7 @@ const plans = ref([
       { text: 'GEO 评分 + 优化', included: true },
       { text: 'Answer Block 优化', included: true },
       { text: '无限团队成员', included: true },
-      { text: '完整 API 访问', included: true },
+      { text: '完整 API 访问', included: false, tip: 'Open API 仍为实验（仅 health），未正式交付' },
       { text: '7x24 专属支持', included: true },
       { text: '私有部署', included: true, tip: '支持本地部署和定制开发' }
     ]

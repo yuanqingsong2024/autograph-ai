@@ -29,6 +29,7 @@ FRONTEND_DIR="$PROJECT_ROOT/frontend"
 BACKEND_PORT=8488
 FRONTEND_PORT=8455
 PG_PORT=5433
+REDIS_PORT="${REDIS_PORT:-8479}"
 
 # 数据库配置（与本地 Docker PostgreSQL 的宿主机端口保持一致）
 DATABASE_TYPE="${DATABASE_TYPE:-postgresql}"
@@ -189,6 +190,57 @@ stop_postgres_docker() {
         docker stop autograph-pg
         log_success "PostgreSQL 已停止"
     fi
+}
+
+
+# =============================================================================
+# Redis Docker（配额引擎；AG-GAP-010）
+# =============================================================================
+
+start_redis_docker() {
+    if [ "$DOCKER_AVAILABLE" = false ]; then
+        log_warn "跳过 Redis 启动（Docker 不可用）；开发可 REDIS_ENABLE=false 使用内存配额回退"
+        return
+    fi
+
+    if docker ps -a --format '{{.Names}}' | grep -q "^autograph-redis$"; then
+        if docker ps --format '{{.Names}}' | grep -q "^autograph-redis$"; then
+            log_info "Redis 容器已在运行"
+        else
+            log_info "启动已有 Redis 容器..."
+            docker start autograph-redis
+        fi
+        return
+    fi
+
+    # 优先 compose；失败则 docker run
+    if [ -f "$PROJECT_ROOT/docker-compose.yml" ]; then
+        log_info "通过 docker compose 启动 Redis..."
+        if (cd "$PROJECT_ROOT" && docker compose up -d redis); then
+            log_success "Redis 已启动 (localhost:$REDIS_PORT)"
+            return
+        fi
+        log_warn "docker compose 启动 Redis 失败，尝试 docker run..."
+    fi
+
+    log_info "启动 Redis Docker 容器..."
+    docker run -d \
+        --name autograph-redis \
+        -p "$REDIS_PORT:6379" \
+        redis:7-alpine
+
+    log_info "等待 Redis 就绪..."
+    local max_attempts=20
+    local attempt=0
+    while [ $attempt -lt $max_attempts ]; do
+        if docker exec autograph-redis redis-cli ping 2>/dev/null | grep -q PONG; then
+            log_success "Redis 已就绪 (localhost:$REDIS_PORT)"
+            return
+        fi
+        sleep 1
+        attempt=$((attempt + 1))
+    done
+    log_warn "Redis 启动超时；可将 REDIS_ENABLE=false 使用内存配额回退"
 }
 
 # =============================================================================
@@ -401,6 +453,7 @@ main() {
         all)
             setup_python_venv
             start_postgres_docker
+            start_redis_docker
             start_backend
             start_frontend
             echo ""
@@ -410,6 +463,7 @@ main() {
         backend)
             setup_python_venv
             start_postgres_docker
+            start_redis_docker
             start_backend
             echo ""
             log_info "后端服务已启动"
@@ -440,7 +494,7 @@ main() {
             echo "用法: $0 [选项]"
             echo ""
             echo "选项:"
-            echo "  all       启动全部服务（后端 + 前端 + PostgreSQL）[默认]"
+            echo "  all       启动全部服务（后端 + 前端 + PostgreSQL + Redis）[默认]"
             echo "  backend   仅启动后端"
             echo "  frontend  仅启动前端"
             echo "  pg        仅启动 PostgreSQL Docker"

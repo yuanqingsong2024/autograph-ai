@@ -80,8 +80,7 @@
           <el-checkbox label="wechat">微信</el-checkbox>
           <el-checkbox label="xiaohongshu">小红书</el-checkbox>
           <el-checkbox label="douyin">抖音</el-checkbox>
-          <el-checkbox label="zhihu">知乎</el-checkbox>
-          <el-checkbox label="bilibili">B站</el-checkbox>
+                    <el-checkbox label="bilibili">B站</el-checkbox>
         </el-checkbox-group>
       </el-form-item>
 

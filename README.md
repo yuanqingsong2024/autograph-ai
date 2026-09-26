@@ -42,7 +42,7 @@
 - 批量网站健康检查
 
 ### 📤 多平台发布
-- **多平台支持**：微信公众号、微博、知乎、小红书等
+- **多平台支持**：微信公众号、微博、小红书、今日头条（知乎仅支持采集，不支持发布）
 - **格式自动适配**：不同平台内容格式自动转换
 - **发布历史追踪**：完整的发布记录与状态监控
 
@@ -114,9 +114,9 @@ autograph.ai/
 │   │   ├── gsc_data_store.py   # GSC 历史数据存储
 │   │   ├── geo_chatbot.py      # GEO AI 聊天机器人
 │   │   ├── answer_block_optimizer.py # Answer Block 优化
-│   │   ├── quota_engine.py     # Redis 配额引擎
+│   │   ├── quota_engine.py     # 配额引擎（Redis 或开发内存回退）
 │   │   ├── billing/stripe_service.py # Stripe 支付服务
-│   │   ├── plugin_system/     # 插件系统
+│   │   ├── plugin_system/     # 插件系统（实验骨架，未上线商店）
 │   │   ├── collectors/
 │   │   │   └── unified_trending_adapter.py # 统一热点话题适配器
 │   │   │       ├── GoogleTrendsAdapter # Google 趋势
@@ -131,7 +131,7 @@ autograph.ai/
 │   │   ├── security.py         # JWT 认证 + API Key 加密
 │   │   ├── limiter.py          # 速率限制（slowapi）
 │   │   └── config.py           # 配置管理（pydantic-settings）
-│   └── tests/                  # pytest 测试（368+ passed）
+│   └── tests/                  # pytest 测试（以本地/CI 实跑为准）
 │       └── unit/               # 单元测试
 │
 ├── frontend/                   # Vue 3 前端
@@ -280,7 +280,7 @@ cd autograph-content-sdk && python -m pytest tests/ -v
 | v0.9 | ✅ 完成 | SDK 解耦 + SEO SaaS MVP 代码切片 |
 | v1.0 | ✅ 完成 | GEO 功能增强（E-E-A-T/Schema/主题集群/权威性/时效性） |
 | v1.1 | ✅ 完成 | SEO 增长功能（GEO Citability Score/Quick-Win/流量预警/AI 聊天/MCP） |
-| v2.0 | 📋 规划中 | 网站审计 + 多用户支持 + 团队协作 |
+| v2.0 | 📋 规划中 | 网站审计产品化加深 + 多用户/协作持久化 + Open API/插件（实验） |
 
 当前开发进度详见 [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)。
 
@@ -309,4 +309,4 @@ cd autograph-content-sdk && python -m pytest tests/ -v
 
 ---
 
-📝 **最后更新**：2026-09-12
+📝 **最后更新**：2026-09-26（AG-GAP：知乎发布宣称已对齐；Open API/插件/SSE 标为实验或规划）
