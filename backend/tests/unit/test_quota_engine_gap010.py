@@ -1,0 +1,49 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""AG-GAP-010: 配额引擎 Redis/内存回退与超额错误码"""
+
+import pytest
+
+from backend.core.exceptions import QuotaExceededError
+from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+
+@pytest.fixture(autouse=True)
+def _reset():
+    reset_quota_engine_for_tests()
+    yield
+    reset_quota_engine_for_tests()
+
+
+@pytest.mark.asyncio
+async def test_free_tier_over_quota_rejected_memory():
+    engine = QuotaEngine(redis_enabled=False, environment="development")
+    # free.ai_generation limit = 1
+    ok, rem, info = await engine.check_and_decrement(1, "free", "ai_generation", 1)
+    assert ok is True
+    assert info["backend"] == "memory"
+
+    ok2, rem2, info2 = await engine.check_and_decrement(1, "free", "ai_generation", 1)
+    assert ok2 is False
+    assert info2["remaining"] == 0
+
+
+@pytest.mark.asyncio
+async def test_consume_or_raise_quota_exceeded_code():
+    engine = QuotaEngine(redis_enabled=False, environment="development")
+    await engine.consume_or_raise(9, "free", "ai_generation", 1)
+    with pytest.raises(QuotaExceededError) as ei:
+        await engine.consume_or_raise(9, "free", "ai_generation", 1)
+    assert ei.value.code == "QUOTA_EXCEEDED"
+    assert ei.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_keyword_analysis_free_limit_five():
+    engine = QuotaEngine(redis_enabled=False, environment="development")
+    for _ in range(5):
+        ok, _, _ = await engine.check_and_decrement(2, "free", "keyword_analysis", 1)
+        assert ok is True
+    ok, rem, info = await engine.check_and_decrement(2, "free", "keyword_analysis", 1)
+    assert ok is False
+    assert rem == 0
