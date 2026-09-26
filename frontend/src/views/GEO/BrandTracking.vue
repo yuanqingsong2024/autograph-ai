@@ -277,7 +277,7 @@ onMounted(() => {
 
 .brand-stats {
   display: flex;
-  gap: 24px;
+  gap: var(--spacing-card-gap, 16px);
   margin-bottom: 16px;
 }
 

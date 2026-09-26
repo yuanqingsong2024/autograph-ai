@@ -380,8 +380,10 @@ onMounted(() => {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  /* Four compact metric columns; incomplete rows stay left-packed. */
+  grid-template-columns: repeat(4, minmax(220px, 280px));
+  gap: var(--spacing-card-gap, 16px);
+  justify-content: start;
 }
 
 .stat-card {
@@ -663,7 +665,7 @@ onMounted(() => {
 /* 响应式 */
 @media (max-width: 1200px) {
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(220px, 280px));
   }
   
   .main-grid {
