@@ -3,9 +3,7 @@
  *
  * 提供网站级 GEO 批量审计、引用检测、竞品对比等功能。
  */
-import axios from 'axios'
-
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+import { service } from '../client'
 
 // ============================================================================
 // 类型定义
@@ -180,8 +178,7 @@ export async function auditWebsiteGeo(request: WebsiteAuditRequest): Promise<{
     pages: PageAnalysis[]
   }
 }> {
-  const response = await axios.post(`${BASE_URL}/geo-audit/website`, request)
-  return response.data
+  return await service.post('/geo-audit/website', request)
 }
 
 /**
@@ -201,11 +198,10 @@ export async function generateOptimizationSuggestions(
     suggestions_markdown: string
   }
 }> {
-  const response = await axios.post(`${BASE_URL}/geo-audit/optimize`, {
+  return await service.post('/geo-audit/optimize', {
     content,
     target_platforms: targetPlatforms
   })
-  return response.data
 }
 
 /**
@@ -219,12 +215,11 @@ export async function checkAICitations(
   success: boolean
   data: CitationReport
 }> {
-  const response = await axios.post(`${BASE_URL}/geo-audit/citations`, {
+  return await service.post('/geo-audit/citations', {
     content,
     url,
     platforms
   })
-  return response.data
 }
 
 /**
@@ -236,8 +231,7 @@ export async function compareWithCompetitors(
   success: boolean
   data: CompetitorCompareResult
 }> {
-  const response = await axios.post(`${BASE_URL}/geo-audit/competitor-compare`, request)
-  return response.data
+  return await service.post('/geo-audit/competitor-compare', request)
 }
 
 /**
@@ -250,10 +244,9 @@ export async function quickCompetitorCompare(
   success: boolean
   data: CompetitorCompareResult
 }> {
-  const response = await axios.get(`${BASE_URL}/geo-audit/quick-compare`, {
+  return await service.get('/geo-audit/quick-compare', {
     params: { your_url: yourUrl, competitor_url: competitorUrl }
   })
-  return response.data
 }
 
 /**
@@ -266,8 +259,7 @@ export async function getContentTypes(): Promise<{
     total: number
   }
 }> {
-  const response = await axios.get(`${BASE_URL}/geo-audit/content-types`)
-  return response.data
+  return await service.get('/geo-audit/content-types')
 }
 
 // ============================================================================

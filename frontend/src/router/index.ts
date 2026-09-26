@@ -22,6 +22,9 @@ const SeoAnalyze = () => import("@/views/SEO/Analyze.vue");
 const SeoOptimize = () => import("@/views/SEO/Optimize.vue");
 const SeoCompetitors = () => import("@/views/SEO/Competitors.vue");
 const SeoKeywords = () => import("@/views/SEO/Keywords.vue");
+const WebsiteAudit = () => import("@/views/WebsiteAudit/WebsiteAudit.vue");
+const TechnicalSEO = () => import("@/views/TechnicalSEO/TechnicalSEO.vue");
+const GEOSiteAudit = () => import("@/views/GEOSiteAudit/GEOSiteAudit.vue");
 
 // GEO 模块
 const GeoDashboard = () => import("@/views/GEO/Dashboard/index.vue");
@@ -177,6 +180,26 @@ const routes = [
           icon: "Key",
         },
       },
+      // 网站审计
+      {
+        path: "seo/website-audit",
+        name: "WebsiteAudit",
+        component: WebsiteAudit,
+        meta: {
+          title: "网站审计",
+          icon: "Document",
+        },
+      },
+      // 技术 SEO
+      {
+        path: "seo/technical",
+        name: "TechnicalSEO",
+        component: TechnicalSEO,
+        meta: {
+          title: "技术 SEO",
+          icon: "Monitor",
+        },
+      },
       // GEO 分析
       {
         path: "geo/analyze",
@@ -195,6 +218,16 @@ const routes = [
         meta: {
           title: "GEO 优化",
           icon: "DataLine",
+        },
+      },
+      // GEO 网站审计
+      {
+        path: "geo/site-audit",
+        name: "GEOSiteAudit",
+        component: GEOSiteAudit,
+        meta: {
+          title: "GEO 网站审计",
+          icon: "Search",
         },
       },
       // GEO 仪表盘
