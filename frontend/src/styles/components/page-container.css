@@ -64,7 +64,25 @@
 .page-track .geo-analyze-container,
 .page-track .geo-optimize-container,
 .page-track .geo-brands-container,
-.page-track .brand-monitor-container {
+.page-track .brand-monitor-container,
+.page-track .seo-analyze-container,
+.page-track .seo-optimize-container,
+.page-track .technical-seo-container,
+.page-track .geo-site-audit-container,
+.page-track .geo-citability-container,
+.page-track .keyword-research-container,
+.page-track .competitor-analysis-container,
+.page-track .workspace-container,
+.page-track .content-library-container,
+.page-track .data-collection-container,
+.page-track .ai-generation-container,
+.page-track .publishing-container,
+.page-track .user-profile-container,
+.page-track .workflows-page,
+.page-track .message-center,
+.page-track .citation-tracker,
+.page-track .geo-promotion,
+.page-track .geo-monitor {
   width: 100%;
   max-width: none;
   margin: 0;

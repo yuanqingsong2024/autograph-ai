@@ -58,12 +58,12 @@
 /* ===== Publishing Page Base Layout ===== */
 /* Background styles are now handled by unified page-background.css */
 .publishing-container {
-  max-width: var(--container-max-width, 1400px);
-  margin: 0 auto;
-  padding: var(--space-5) var(--container-padding-desktop, 24px);
+  /* width/padding owned by .page-track when nested */
+  max-width: none;
+  margin: 0;
+  padding: 0;
   /* Background removed - using unified page background system */
-  /* background: var(--gradient-secondary); */
-  min-height: 100vh;
+  min-height: 100%;
   transition: var(--transition-all);
 }
 
