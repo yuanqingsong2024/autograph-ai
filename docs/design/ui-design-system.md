@@ -9,7 +9,8 @@
 
 ```text
 视口
-└── page-track（max-width: 1180px; margin-inline: auto）
+└── page-track（默认 max-width: 1180px; margin-inline: auto）
+    或 page-track page-track--wide（数据密集页 max-width: 1440px）
     └── page-content（width: 100%; text-align: left）
         ├── 标题/副标题：左对齐
         ├── 段落与表单：左对齐
@@ -18,11 +19,13 @@
 
 规则：
 
-- `.page-track` 负责页面级宽度、居中和响应式 padding。
+- `.page-track` 负责页面级宽度、居中和响应式 padding（唯一来源）。
+- `.page-track--wide` 仅用于数据密集页（审计、多列表格等）；默认业务页用 1180。
 - 内容组件不得再次设置页面级左右 padding 或独立 max-width。
 - `text-align` 默认保持 `left`；只有登录欢迎页、空状态等明确的展示型区域才允许居中。
 - Dashboard、创作中心、SEO、GEO、设置均使用同一轨道边界。
 - 组件内部网格仍按内容需要使用 1/2/3/4 列，但网格整体从轨道左边界开始。
+- App shell（`Layout.app-main`）只负责背景与滚动，不叠加业务垂直 padding。
 
 
 
@@ -108,10 +111,18 @@ Autograph.ai 面向 SEO/GEO 专业用户，核心体验是“研究关键词 →
 ### 桌面端（>1024px）
 
 ```css
-width: min(100%, 1180px);
-max-width: 1180px;
-margin-inline: auto;
-padding: 32px 24px;
+/* 默认 */
+.page-track {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 32px 24px;
+}
+
+/* 数据密集页 */
+.page-track--wide {
+  max-width: 1440px;
+}
 ```
 
 ### 平板端（769–1024px）
@@ -159,7 +170,8 @@ padding: 16px 12px 24px;
 
 ## 6. 颜色令牌
 
-品牌主色统一为靛紫，不使用蓝色作为默认行动色。
+品牌主色统一为 **Google Blue 600**（`#1a73e8`），经 `theme-contract.css` 单源消费。
+禁止再引入第二套品牌色体系（旧靛紫 `#667eea` / `#764ba2` 已废弃，仅遗留渐变兼容）。
 
 ### 浅色主题
 
@@ -175,9 +187,13 @@ padding: 16px 12px 24px;
 | text-tertiary | #64748b | 次要说明 |
 | border-default | #dbe2ec | 普通边框 |
 | border-subtle | #e6ebf3 | 弱分隔线 |
-| action-primary | #667eea | 主按钮/激活态 |
-| action-hover | #5a67d8 | 悬停 |
-| accent-secondary | #764ba2 | 品牌辅色/渐变终点 |
+| action-primary | #1a73e8 | 主按钮/激活态（Google Blue 600） |
+| action-primary-hover | #1967d2 | 悬停（Blue 700） |
+| action-primary-active | #1557b0 | 按下（Blue 800） |
+| status-success | #188038 | 成功（Material-like） |
+| status-warning | #e37400 | 警告 |
+| status-danger | #d93025 | 错误 |
+| status-info | #1a73e8 | 信息 |
 
 ### 深色主题
 
@@ -193,9 +209,13 @@ padding: 16px 12px 24px;
 | text-tertiary | #94a3b8 | 次要说明 |
 | border-default | #2b3648 | 普通边框 |
 | border-subtle | #222c3c | 弱分隔线 |
-| action-primary | #8b9cf7 | 主按钮/激活态 |
-| action-hover | #a5b3fa | 悬停 |
-| accent-secondary | #9b8cff | 品牌辅色 |
+| action-primary | #8ab4f8 | 主按钮/激活态（Blue 300） |
+| action-primary-hover | #aecbfa | 悬停 |
+| action-primary-active | #669df6 | 按下 |
+| status-success | #81c995 | 成功 |
+| status-warning | #fdd663 | 警告 |
+| status-danger | #f28b82 | 错误 |
+| status-info | #8ab4f8 | 信息 |
 
 ### 对比度规则
 
