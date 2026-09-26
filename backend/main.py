@@ -101,8 +101,6 @@ from backend.routers import (
     collaboration,  # 协同编辑
     rank_tracking,
 )
-# Phase 6: Open API 网关
-from backend.routers import open_api
 from backend.routers.seo_api_config import router as seo_api_config_router
 # 未注册路由（按需启用）
 from backend.routers import (
@@ -701,9 +699,6 @@ app.include_router(collaboration.router, tags=["协同编辑"])
 
 # 排名追踪与 AI 搜索模拟路由（路由内部自带 /api/v1 前缀）
 app.include_router(rank_tracking.router, tags=["排名追踪"])
-
-# Open API 网关 (Phase 6)
-app.include_router(open_api.router, prefix=f"{API_PREFIX}/open/v1", tags=["Open API"])
 
 # SEO/GEO 相关路由（之前未注册）
 app.include_router(keyword_research.router, tags=["关键词研究"])

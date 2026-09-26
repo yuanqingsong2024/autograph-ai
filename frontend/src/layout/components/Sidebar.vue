@@ -145,12 +145,6 @@
             </el-tooltip>
           </router-link>
           <!-- 低频 -->
-          <router-link to="/geo/brand-monitor" class="nav-item" :class="{ active: isActive('/geo/brand-monitor') }">
-            <el-icon class="nav-icon"><Bell /></el-icon>
-            <el-tooltip :content="'品牌监控'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">品牌监控</span>
-            </el-tooltip>
-          </router-link>
           <router-link to="/geo/site-audit" class="nav-item" :class="{ active: isActive('/geo/site-audit') }">
             <el-icon class="nav-icon"><Search /></el-icon>
             <el-tooltip :content="'GEO 网站审计'" :disabled="appStore.sidebar.opened" placement="right">
@@ -184,15 +178,15 @@
             <el-icon class="nav-icon"><Setting /></el-icon>
             <span class="nav-text">系统设置</span>
           </router-link>
-          <router-link to="/settings/messages" class="nav-item" :class="{ active: isActive('/settings/messages') }">
+          <router-link to="/messages" class="nav-item" :class="{ active: isActive('/messages') }">
             <el-icon class="nav-icon"><Bell /></el-icon>
             <span class="nav-text">消息中心</span>
           </router-link>
-          <router-link to="/settings/brand-profile" class="nav-item" :class="{ active: isActive('/settings/brand-profile') }">
+          <router-link to="/brand-profile" class="nav-item" :class="{ active: isActive('/brand-profile') }">
             <el-icon class="nav-icon"><PriceTag /></el-icon>
             <span class="nav-text">品牌档案</span>
           </router-link>
-          <router-link to="/settings/profile" class="nav-item" :class="{ active: isActive('/settings/profile') }">
+          <router-link to="/profile" class="nav-item" :class="{ active: isActive('/profile') }">
             <el-icon class="nav-icon"><User /></el-icon>
             <span class="nav-text">个人资料</span>
           </router-link>

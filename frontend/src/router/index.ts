@@ -14,7 +14,6 @@ const ContentLibrary = () => import("@/views/ContentLibrary/index.vue");
 const Settings = () => import("@/views/Settings/index.vue");
 const Messages = () => import("@/views/Messages.vue");
 const UserProfile = () => import("@/views/UserProfile/index.vue");
-const Workflows = () => import("@/views/Workflows/index.vue");
 
 // SEO 模块
 const SeoDashboard = () => import("@/views/SEO/Dashboard/index.vue");
@@ -35,7 +34,6 @@ const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
 const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 const GeoChat = () => import("@/views/GEO/GEOChat.vue");
 const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
-const GeoBrandMonitor = () => import("@/views/GEO/BrandMonitor.vue");
 const GeoCitability = () => import("@/views/GEO/GeoCitability.vue");
 const BrandProfile = () => import("@/views/BrandProfile/index.vue");
 
@@ -301,14 +299,14 @@ const routes = [
           icon: "Aim",
         },
       },
-      // 品牌监控
+      // 品牌监控 → 合并到品牌追踪（避免双入口）
       {
         path: "geo/brand-monitor",
         name: "GeoBrandMonitor",
-        component: GeoBrandMonitor,
+        redirect: "/geo/brands",
         meta: {
           title: "品牌监控",
-          icon: "Monitor",
+          hideInMenu: true,
         },
       },
       // 定价套餐
@@ -397,13 +395,14 @@ const routes = [
           icon: "User",
         },
       },
+      // 离线工作流页 → 创作中心
       {
         path: "workflows",
         name: "Workflows",
-        component: Workflows,
+        redirect: "/creation-center",
         meta: {
           title: "工作流",
-          icon: "Connection",
+          hideInMenu: true,
         },
       },
     ],

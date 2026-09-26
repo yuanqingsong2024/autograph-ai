@@ -79,6 +79,7 @@ declare module 'vue' {
     ElRadioButton: typeof import('element-plus/es')['ElRadioButton']
     ElRadioGroup: typeof import('element-plus/es')['ElRadioGroup']
     ElRate: typeof import('element-plus/es')['ElRate']
+    ElResult: typeof import('element-plus/es')['ElResult']
     ElRow: typeof import('element-plus/es')['ElRow']
     ElScrollbar: typeof import('element-plus/es')['ElScrollbar']
     ElSelect: typeof import('element-plus/es')['ElSelect']
@@ -143,7 +144,6 @@ declare module 'vue' {
     Toast: typeof import('./src/components/Toast.vue')['default']
     VersionCompare: typeof import('./src/components/VersionCompare.vue')['default']
     VersionHistory: typeof import('./src/components/VersionHistory.vue')['default']
-    VisualizationGEO3DRadar: typeof import('./src/components/visualization/GEO3DRadar.vue')['default']
     WorkflowIndicator: typeof import('./src/components/WorkflowIndicator.vue')['default']
   }
   export interface GlobalDirectives {
