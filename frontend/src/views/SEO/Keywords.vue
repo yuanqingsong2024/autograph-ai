@@ -12,7 +12,10 @@
           :compact="true"
         />
 
-        <!-- 搜索区域 + 任务引导 -->
+        <!-- 关键词 + 问题地图 Tab -->
+        <el-tabs v-model="activeView" class="keyword-tabs">
+          <el-tab-pane label="关键词发现" name="keywords">
+            <!-- 搜索区域 + 任务引导 -->
         <el-card class="search-card" shadow="never">
           <!-- P1: 空态三步引导 -->
           <div v-if="!discoveredKeywords.length && !discovering" class="search-guide">
@@ -239,6 +242,83 @@
           </div>
         </el-card>
 
+          </el-tab-pane>
+
+          <!-- GEO 问题地图 Tab -->
+          <el-tab-pane label="GEO 问题地图" name="questions">
+            <el-card class="question-map-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span>AI 会问的问题</span>
+                  <span class="card-tip">从种子关键词扩展的 informational 问题，可用于 GEO 内容规划</span>
+                </div>
+              </template>
+
+              <!-- 问题地图搜索 -->
+              <el-form inline @submit.prevent="discoverQuestions">
+                <el-form-item label="种子关键词">
+                  <el-input
+                    v-model="questionSeed"
+                    placeholder="输入核心关键词"
+                    style="width: 300px"
+                    clearable
+                  />
+                </el-form-item>
+                <el-form-item>
+                  <el-button
+                    type="primary"
+                    @click="discoverQuestions"
+                    :loading="discoveringQuestions"
+                    :disabled="!questionSeed.trim()"
+                  >
+                    <el-icon v-if="!discoveringQuestions"><Search /></el-icon>
+                    发现问题
+                  </el-button>
+                </el-form-item>
+              </el-form>
+
+              <!-- 问题列表 -->
+              <div v-if="questionList.length" class="question-list">
+                <div class="question-stats">
+                  <span>共 {{ questionList.length }} 个问题</span>
+                  <el-checkbox v-model="selectAllQuestions" @change="toggleSelectAll">全选</el-checkbox>
+                </div>
+
+                <el-checkbox-group v-model="selectedQuestions" class="question-checkboxes">
+                  <el-card
+                    v-for="q in questionList"
+                    :key="q.id"
+                    class="question-item"
+                  >
+                    <el-checkbox :label="q.id">
+                      <div class="question-content">
+                        <div class="question-text">{{ q.text }}</div>
+                        <div class="question-meta">
+                          <el-tag size="small" effect="plain">{{ q.intent }}</el-tag>
+                          <el-tag v-if="q.priority" size="small" type="warning">高频</el-tag>
+                        </div>
+                      </div>
+                    </el-checkbox>
+                  </el-card>
+                </el-checkbox-group>
+
+                <div class="question-actions">
+                  <el-button
+                    type="primary"
+                    :disabled="!selectedQuestions.length"
+                    @click="generateBrief"
+                  >
+                    <el-icon><EditPen /></el-icon>
+                    生成 GEO Brief 草稿
+                  </el-button>
+                </div>
+              </div>
+
+              <el-empty v-else description="输入种子关键词开始发现 AI 问题" :image-size="60" />
+            </el-card>
+          </el-tab-pane>
+        </el-tabs>
+
       </div>
     </div>
     </div>
@@ -247,7 +327,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Key, Search, Refresh, InfoFilled } from '@element-plus/icons-vue'
+import { Key, Search, Refresh, InfoFilled, EditPen } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoKeywords } from '@/api/modules/seo'
 import { ElMessage } from 'element-plus'
@@ -260,6 +340,14 @@ const selectedKeywords = ref<string[]>([])
 const discoverError = ref('')
 const refreshingTracked = ref(false)
 const pendingRemove = ref<{ id: number; keyword: string; timeout: ReturnType<typeof setTimeout> } | null>(null)
+
+// 问题地图相关
+const activeView = ref('keywords')
+const questionSeed = ref('')
+const discoveringQuestions = ref(false)
+const questionList = ref<any[]>([])
+const selectedQuestions = ref<string[]>([])
+const selectAllQuestions = ref(false)
 
 const headerStats = computed(() => [
   { value: trackedKeywords.value.length, label: '追踪中', type: 'primary' },
@@ -377,6 +465,63 @@ async function discoverKeywords() {
   } finally {
     discovering.value = false
   }
+}
+
+// 问题地图功能
+async function discoverQuestions() {
+  if (!questionSeed.value.trim()) return
+  discoveringQuestions.value = true
+  try {
+    // 调用关键词扩展 API 获取问题
+    const res = await seoKeywords.expand(questionSeed.value)
+    if (res.data?.data?.category_keywords?.question) {
+      questionList.value = res.data.data.category_keywords.question.map((q: string, i: number) => ({
+        id: `q-${i}`,
+        text: q,
+        intent: 'informational',
+        priority: i < 5 // 前5个标记为高频
+      }))
+    } else {
+      questionList.value = []
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || '发现问题失败')
+    questionList.value = []
+  } finally {
+    discoveringQuestions.value = false
+  }
+}
+
+function toggleSelectAll(val: boolean) {
+  if (val) {
+    selectedQuestions.value = questionList.value.map((q: any) => q.id)
+  } else {
+    selectedQuestions.value = []
+  }
+}
+
+function generateBrief() {
+  if (!selectedQuestions.value.length) return
+  const selected = questionList.value.filter((q: any) => selectedQuestions.value.includes(q.id))
+  const brief = `# GEO 内容 Brief
+
+## 目标关键词
+${questionSeed.value}
+
+## 用户问题
+${selected.map((q: any, i: number) => `${i + 1}. ${q.text}`).join('\n')}
+
+## 内容建议
+- 开头使用 Answer Block 格式回答核心问题
+- 包含数据和统计信息
+- 添加 FAQ Section 覆盖相关问题
+`
+  // 复制到剪贴板
+  navigator.clipboard.writeText(brief).then(() => {
+    ElMessage.success('GEO Brief 已复制到剪贴板，可粘贴到创作中心使用')
+  }).catch(() => {
+    ElMessage.error('复制失败，请手动复制')
+  })
 }
 
 async function trackKeyword(keyword: string) {
@@ -775,5 +920,73 @@ onMounted(() => {
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+/* 问题地图样式 */
+.keyword-tabs {
+  margin-bottom: 16px;
+}
+
+.question-map-card {
+  margin-bottom: 16px;
+}
+
+.card-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-left: 8px;
+}
+
+.question-list {
+  margin-top: 16px;
+}
+
+.question-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+}
+
+.question-checkboxes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question-item {
+  margin-bottom: 0;
+}
+
+.question-item :deep(.el-card__body) {
+  padding: 12px;
+}
+
+.question-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question-text {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  line-height: 1.5;
+}
+
+.question-meta {
+  display: flex;
+  gap: 8px;
+}
+
+.question-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 </style>
