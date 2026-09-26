@@ -719,9 +719,10 @@ app.include_router(seo_dashboard.router, tags=["SEO 仪表盘"])
 
 # 新增：GEO 评分和 SEO 增长功能
 try:
-    from backend.routers import geo_score, keyword_quick_wins, traffic_alerts, seo_chat, mcp_compatible, organizations
+    from backend.routers import geo_score, geo_schema, keyword_quick_wins, traffic_alerts, seo_chat, mcp_compatible, organizations
     app.include_router(organizations.router, tags=["组织管理"])
     app.include_router(geo_score.router, tags=["GEO 评分"])
+    app.include_router(geo_schema.router, tags=["Schema 生成"])
     app.include_router(keyword_quick_wins.router, tags=["Quick-Win 关键词"])
     app.include_router(traffic_alerts.router, tags=["流量预警"])
     app.include_router(seo_chat.router, tags=["SEO 聊天"])
