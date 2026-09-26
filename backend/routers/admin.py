@@ -4,7 +4,7 @@
 Admin 管理后台 API 路由
 """
 
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 import sys
@@ -20,6 +20,7 @@ for _p in [_project_root, _backend_dir]:
 from backend.models.db_models import User
 from backend.models.organization_models import Organization, OrganizationMember
 from backend.core.database import SessionLocal
+from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter(prefix="/api/v1/admin", tags=["管理后台"])
 
@@ -28,11 +29,11 @@ class AdminUserResponse(BaseModel):
     id: int
     username: str
     email: str
-    organization_id: int = None
+    organization_id: Optional[int] = None
     plan: str = "free"
     is_active: str
-    created_at: str = None
-    last_login: str = None
+    created_at: Optional[str] = None
+    last_login: Optional[str] = None
 
 
 class AdminOrgResponse(BaseModel):
@@ -40,14 +41,28 @@ class AdminOrgResponse(BaseModel):
     name: str
     plan: str
     member_count: int
-    created_at: str = None
+    created_at: Optional[str] = None
 
 
-def get_admin_user(current_user: User = Depends(lambda: None)):
-    """验证管理员权限"""
-    if not current_user or current_user.is_admin != 'true':
+def _is_admin_flag(value) -> bool:
+    """兼容 is_admin 为 str/bool/int 的多种存储形态"""
+    if value is True or value == 1:
+        return True
+    if isinstance(value, str) and value.strip().lower() in {"true", "1", "yes"}:
+        return True
+    return False
+
+
+def get_admin_user(current_user: dict = Depends(get_current_user)):
+    """验证管理员权限（依赖真实 JWT 用户）"""
+    if not current_user:
         raise HTTPException(status_code=403, detail="需要管理员权限")
-    return current_user
+    # get_current_user 已映射 role；同时兼容直接带 is_admin 的注入
+    if current_user.get("role") == "admin" or _is_admin_flag(current_user.get("is_admin")):
+        return current_user
+    if "admin" in (current_user.get("permissions") or []):
+        return current_user
+    raise HTTPException(status_code=403, detail="需要管理员权限")
 
 
 def get_db():
@@ -59,7 +74,7 @@ async def list_users(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     search: str = None,
-    admin: User = Depends(get_admin_user),
+    admin: dict = Depends(get_admin_user),
 ):
     """列出所有用户（分页、搜索）"""
     db = get_db()
@@ -98,7 +113,7 @@ async def list_users(
 @router.patch("/users/{user_id}/suspend")
 async def suspend_user(
     user_id: int,
-    admin: User = Depends(get_admin_user),
+    admin: dict = Depends(get_admin_user),
 ):
     """暂停用户"""
     db = get_db()
@@ -117,7 +132,7 @@ async def suspend_user(
 @router.patch("/users/{user_id}/activate")
 async def activate_user(
     user_id: int,
-    admin: User = Depends(get_admin_user),
+    admin: dict = Depends(get_admin_user),
 ):
     """激活用户"""
     db = get_db()
@@ -137,7 +152,7 @@ async def activate_user(
 async def list_organizations(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
-    admin: User = Depends(get_admin_user),
+    admin: dict = Depends(get_admin_user),
 ):
     """列出所有组织"""
     db = get_db()
@@ -163,7 +178,7 @@ async def list_organizations(
 
 @router.get("/analytics/overview")
 async def get_analytics_overview(
-    admin: User = Depends(get_admin_user),
+    admin: dict = Depends(get_admin_user),
 ):
     """获取分析概览"""
     db = get_db()
