@@ -115,6 +115,7 @@ declare module 'vue' {
     PageTemplate: typeof import('./src/components/PageTemplate.vue')['default']
     PlatformButtonGroup: typeof import('./src/components/PlatformButtonGroup.vue')['default']
     PlatformInfoPanel: typeof import('./src/components/PlatformInfoPanel.vue')['default']
+    PostGenerateChecklist: typeof import('./src/components/PostGenerateChecklist.vue')['default']
     ProgressiveImage: typeof import('./src/components/ProgressiveImage.vue')['default']
     QuickActionPanel: typeof import('./src/components/QuickActionPanel/QuickActionPanel.vue')['default']
     QuickActionPanelQuickActionButton: typeof import('./src/components/QuickActionPanel/QuickActionButton.vue')['default']
