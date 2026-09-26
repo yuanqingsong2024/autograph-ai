@@ -8,6 +8,42 @@
       </div>
     </div>
 
+    <!-- 试用引导（新用户首次访问） -->
+    <PageCard v-if="showOnboarding" class="onboarding-card" title="🚀 快速开始">
+      <div class="onboarding-content">
+        <p class="onboarding-desc">选择你的第一个任务，15 分钟内完成一次有价值的分析</p>
+        <div class="onboarding-options">
+          <div class="onboarding-option" @click="startCitabilityScore">
+            <div class="option-icon">
+              <el-icon><Aim /></el-icon>
+            </div>
+            <div class="option-content">
+              <h4>测一篇可引用性</h4>
+              <p>评估内容被 AI 引用摘句的潜力</p>
+            </div>
+            <el-icon class="option-arrow"><ArrowRight /></el-icon>
+          </div>
+          <div class="onboarding-divider">
+            <span>或</span>
+          </div>
+          <div class="onboarding-option" @click="startWebsiteAudit">
+            <div class="option-icon warning">
+              <el-icon><Search /></el-icon>
+            </div>
+            <div class="option-content">
+              <h4>审计我的网站</h4>
+              <p>发现 SEO 问题并获得修复优先级</p>
+            </div>
+            <el-icon class="option-arrow"><ArrowRight /></el-icon>
+          </div>
+        </div>
+        <div class="onboarding-example">
+          <el-tag size="small" effect="plain" @click="tryWithExample">试用示例</el-tag>
+          <span>或粘贴你自己的 URL 开始</span>
+        </div>
+      </div>
+    </PageCard>
+
     <!-- 快捷操作：作为首页唯一任务入口 -->
     <PageCard class="quick-actions-card" title="快捷操作">
       <template #actions>
@@ -81,6 +117,9 @@ import {
   EditPen,
   Promotion,
   Refresh,
+  Aim,
+  Search,
+  ArrowRight,
 } from "@element-plus/icons-vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
@@ -94,6 +133,27 @@ const router = useRouter();
 const activeTab = ref("overview");
 const loading = ref(false);
 const summary = ref<DashboardSummary | null>(null);
+const showOnboarding = ref(true); // 默认显示引导，后续可对接用户状态
+
+// 示例 URL
+const EXAMPLE_URL = 'https://example.com';
+
+// 试用引导方法
+function startCitabilityScore() {
+  router.push('/geo/citability');
+}
+
+function startWebsiteAudit() {
+  router.push('/seo/website-audit');
+}
+
+function tryWithExample() {
+  // 跳转到 Citability 页面并预填示例 URL
+  router.push({
+    path: '/geo/citability',
+    query: { url: EXAMPLE_URL }
+  });
+}
 
 // 无数据文案映射
 const REASON_TEXT: Record<string, string> = {
@@ -593,6 +653,113 @@ onMounted(() => {
 @media (max-width: 768px) {
   .dashboard {
     padding: 0 !important;
+  }
+}
+
+/* 试用引导样式 */
+.onboarding-card {
+  margin-bottom: 16px;
+}
+
+.onboarding-content {
+  padding: 8px 0;
+}
+
+.onboarding-desc {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.onboarding-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.onboarding-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--action-primary);
+    background: var(--surface-sunken);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  }
+
+  .option-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--action-primary), var(--action-primary-dark));
+    border-radius: 12px;
+    color: white;
+    font-size: 24px;
+
+    &.warning {
+      background: linear-gradient(135deg, #e6a23c, #f5a623);
+    }
+  }
+
+  .option-content {
+    flex: 1;
+
+    h4 {
+      margin: 0 0 4px 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+  }
+
+  .option-arrow {
+    font-size: 20px;
+    color: var(--text-muted);
+  }
+}
+
+.onboarding-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+}
+
+.onboarding-example {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+
+  .el-tag {
+    cursor: pointer;
   }
 }
 </style>
