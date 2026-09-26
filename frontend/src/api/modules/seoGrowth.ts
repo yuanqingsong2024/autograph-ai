@@ -315,10 +315,11 @@ export const seoChat = {
   /**
    * 发送消息
    */
-  send: (message: string, propertyUrl: string) =>
-    service.post<{ success: boolean; data: ChatMessage }>('/chat/message', {
+  send: (message: string, propertyUrl: string = '', conversationId: string = '') =>
+    service.post<{ success: boolean; data: ChatMessage & { conversation_id?: string } }>('/chat/message', {
       message,
-      property_url: propertyUrl
+      property_url: propertyUrl,
+      conversation_id: conversationId || undefined,
     }),
 
   /**

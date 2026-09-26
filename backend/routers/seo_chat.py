@@ -3,7 +3,7 @@ SEO AI 聊天 API 路由
 
 提供对话式 SEO 数据分析接口。
 """
-from fastapi import APIRouter, Depends, Query, Body
+from fastapi import APIRouter, Depends, Query, Body, HTTPException
 from pydantic import BaseModel, Field
 
 try:
@@ -26,7 +26,8 @@ router = APIRouter(prefix="/api/v1/chat", tags=["SEO 聊天"])
 class ChatRequest(BaseModel):
     """聊天请求"""
     message: str = Field(..., description="用户消息")
-    property_url: str = Field(..., description="GSC 属性 URL")
+    property_url: str = Field("", description="GSC 属性 URL（可选）")
+    conversation_id: str = Field("", description="会话 ID（可选，用于多轮上下文）")
 
 
 class ChatResponse(BaseModel):
@@ -57,22 +58,27 @@ async def send_message(
     """
     try:
         chatbot = SEOChatbot()
+        conversation_id = request.conversation_id or ""
 
         response = chatbot.chat(
             message=request.message,
-            property_url=request.property_url
+            property_url=request.property_url or "",
         )
+
+        data = message_to_dict(response)
+        if conversation_id:
+            data["conversation_id"] = conversation_id
+        else:
+            # 首轮会话：用回复 id 作为会话标识，便于前端续聊
+            data["conversation_id"] = data.get("id") or ""
 
         return {
             "success": True,
-            "data": message_to_dict(response)
+            "data": data
         }
 
     except Exception as e:
-        return {
-            "success": False,
-            "error": str(e)
-        }
+        raise HTTPException(status_code=503, detail={"error_code": "CHAT_UNAVAILABLE", "message": str(e)})
 
 
 @router.post("/batch", response_model=dict)
