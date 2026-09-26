@@ -1,5 +1,5 @@
 """
-AI 引用追踪服务
+AI 引用追踪服务（启发式：Jina 网页检索代理；非官方 AI 引用 API）
 
 追踪内容在各大 AI 平台（豆包、ChatGPT、Claude、Gemini、Perplexity等）中的引用情况。
 """

@@ -3,7 +3,7 @@
     <!-- 页面标题 -->
     <div class="page-header">
       <h1>AI 引用追踪</h1>
-      <p class="page-desc">追踪内容在各大 AI 平台（豆包、ChatGPT、Claude 等）中的引用情况</p>
+      <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测；各平台 <code>supports_citation_check</code> 目前均为 false，并非官方 AI 引用监控 API。结果仅供参考。</p>
     </div>
 
     <!-- 统计卡片 -->

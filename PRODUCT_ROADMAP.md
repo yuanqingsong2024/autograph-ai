@@ -1521,6 +1521,8 @@ class AnswerBlockOptimizer:
 
 ### T3.3：实时数据流
 
+> **现状 2026-09-26（AG-GAP-012）**：`realtime.py` 已改为 **HTTP 快照轮询**（`delivery=snapshot_polling`），**不是** SSE。下列伪代码为规划设计，勿当作已上线。
+
 **SSE 路由**（`backend/routers/realtime.py`）：
 ```python
 from fastapi import APIRouter, Depends

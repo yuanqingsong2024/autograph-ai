@@ -27,7 +27,7 @@
 
 ### 任务
 - [x] 修复 `core/database.py`：尊重 `DATABASE_TYPE`，SQLite 模式下不依赖 psycopg2（运行期阻断，优先级最高）
-- [x] 补 `backend/routers/ws.py`、`backend/routers/open_api.py` 占位实现（标注 `# TODO(phase-6)`）
+- [x] 补 `backend/routers/ws.py`、`backend/routers/open_api.py` 占位实现（AG-GAP-012：仍为实验/已清空 WS，**未**正式交付 Open API）
 - [x] 补 `backend/services/ws_manager.py`、`backend/core/limiter.py` 占位
 - [x] 修复 `tests/conftest.py` sys.path（补项目根，让 `from backend.*` 命名空间包可解析）
 - [x] `test_auth.py` stale 测试模块级跳过（标注 M3 重写）；`test_publishers.py` playwright 缺失时跳过
