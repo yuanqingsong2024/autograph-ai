@@ -134,21 +134,30 @@
 .app-page-header,
 .settings-page-header {
   position: relative;
+  width: 100%;
+  max-width: none;
   margin-bottom: 10px;
   margin-top: var(--page-top-spacing, 16px);
+  margin-left: 0;
+  margin-right: 0;
   border-radius: 10px;
   overflow: visible;
   min-height: 72px !important;
   box-shadow: 0 3px 12px color-mix(in srgb, var(--header-accent) 20%, transparent);
   display: flex;
   align-items: center;
+  box-sizing: border-box;
 }
 
 /* Compact page header - Requirements 2.1: border-radius 12px, gradient background */
 .page-header-compact {
   position: relative;
+  width: 100%;
+  max-width: none;
   margin-bottom: 10px;
   margin-top: var(--page-top-spacing, 16px);
+  margin-left: 0;
+  margin-right: 0;
   border-radius: var(--header-compact-border-radius, 12px);
   overflow: visible;
   min-height: var(--header-compact-min-height);
@@ -157,6 +166,7 @@
   transition: box-shadow 0.25s ease;
   display: flex;
   align-items: center;
+  box-sizing: border-box;
 }
 
 .page-header-compact:hover {
@@ -1330,9 +1340,11 @@ html.dark .header-actions button:hover .el-icon,
     --header-content-gap: 48px;
   }
 
+  /* Keep header content full track width — no separate max-width */
   .header-content-compact {
-    max-width: 1600px;
-    margin: 0 auto;
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .stat-card-compact .stat-value {
@@ -2090,8 +2102,9 @@ html.dark .settings-page-header,
 .dark .page-header-content,
 .dark .settings-page-header {
   background: var(--header-bg) !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 40px rgba(109, 40, 217, 0.15) !important;
-  border: 1px solid rgba(139, 92, 246, 0.2) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 40px color-mix(in srgb, var(--header-accent, #1a73e8) 15%, transparent) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12)) !important;
+  border-left: 3px solid var(--header-accent, var(--action-primary, #1a73e8)) !important;
 }
 
 /* Enhanced hover effect for page headers */
@@ -2101,7 +2114,7 @@ html.dark .page-header-compact:hover,
 [data-theme="dark"] .page-header-compact:hover,
 .dark .app-page-header:hover,
 .dark .page-header-compact:hover {
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 60px rgba(109, 40, 217, 0.25) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 60px color-mix(in srgb, var(--header-accent, #1a73e8) 25%, transparent) !important;
 }
 
 /* 

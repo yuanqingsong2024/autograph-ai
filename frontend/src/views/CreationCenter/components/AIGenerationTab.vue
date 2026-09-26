@@ -980,7 +980,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 4px;
+  padding: 0;
 }
 
 /* 营销模式开关行 */

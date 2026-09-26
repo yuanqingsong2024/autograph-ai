@@ -607,6 +607,9 @@ onMounted(() => {
 }
 
 .page-title-bar {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   margin-bottom: 20px;
 }
 

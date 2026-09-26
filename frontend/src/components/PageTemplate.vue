@@ -64,10 +64,13 @@ const showBuiltInHeader = computed(
 
 /* Header chrome only — width/padding owned by .page-track */
 .page-header {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   background: var(--surface-card);
   border-radius: 10px;
   padding: 14px 18px;
-  margin-bottom: 12px;
+  margin: 0 0 12px 0;
   box-shadow: 0 1px 4px var(--color-shadow-light, rgba(0, 0, 0, 0.06));
   display: flex;
   justify-content: space-between;
@@ -75,7 +78,10 @@ const showBuiltInHeader = computed(
 }
 
 .page-header-slot {
-  margin-bottom: 12px;
+  width: 100%;
+  max-width: none;
+  margin: 0 0 12px 0;
+  box-sizing: border-box;
 }
 
 .page-header-left {

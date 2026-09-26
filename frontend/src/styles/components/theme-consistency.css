@@ -167,27 +167,10 @@
 }
 
 /* ==================== PC桌面应用适配 ==================== */
-/* Requirements: 8.1 - 视口超过1440px时增加侧边距 */
-
-@media (min-width: 1440px) {
-  .page-container,
-  .main-content-area {
-    max-width: 1400px;
-    margin-left: auto;
-    margin-right: auto;
-    padding-left: 32px;
-    padding-right: 32px;
-  }
-}
-
-@media (min-width: 1920px) {
-  .page-container,
-  .main-content-area {
-    max-width: 1600px;
-    padding-left: 48px;
-    padding-right: 48px;
-  }
-}
+/* Page width/padding owned exclusively by .page-track / .page-track--wide.
+ * Do NOT re-constrain .page-container / .main-content-area here — that made
+ * PageHeader (often wrapped alone in .main-content-area) narrower than sibling
+ * content cards on SEO/GEO/Keywords/etc. */
 
 /* ==================== 交互元素 Hover 状态 ==================== */
 /* Requirements: 8.4 - 所有交互元素添加 hover 状态 */

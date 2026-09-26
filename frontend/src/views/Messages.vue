@@ -257,10 +257,13 @@ const {
 }
 
 .page-title-bar {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  margin: 0 0 24px 0;
 
   .page-title {
     display: flex;

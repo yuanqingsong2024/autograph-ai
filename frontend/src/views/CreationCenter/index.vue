@@ -64,7 +64,7 @@
 
       <!-- 主区域：GEO 采样状态 + 工作区 -->
       <!-- 采样步(2)才显示侧栏 GEO 面板，其余步骤侧栏隐藏 -->
-      <div class="geo-main">
+      <div class="geo-main" :class="{ 'geo-main--with-side': activeStep === 2 }">
         <aside v-if="activeStep === 2" class="geo-side">
           <GEOWorkflowStatus
             :stage="activeStep"
@@ -499,6 +499,11 @@ html.dark .creation-center.geo-flow,
 
 /* geo-header: align toward page-header contract (card + accent + ink) */
 .geo-header {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  margin-left: 0;
+  margin-right: 0;
   background: var(--header-bg, var(--surface-card));
   color: var(--header-fg, var(--text-strong));
   border: 1px solid var(--border-subtle);
@@ -552,6 +557,9 @@ html.dark .creation-center.geo-flow,
 /* ==================== 工作流进度条 ==================== */
 
 .flow-bar {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   padding: 16px 18px;
@@ -661,6 +669,9 @@ html.dark .creation-center.geo-flow,
 /* ==================== 统计仪表板 ==================== */
 
 .stats-dashboard {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
@@ -740,10 +751,17 @@ html.dark .creation-center.geo-flow,
 /* ==================== 主区域 ==================== */
 
 .geo-main {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: 330px 1fr;
+  grid-template-columns: 1fr;
   gap: 16px;
   align-items: start;
+}
+
+.geo-main--with-side {
+  grid-template-columns: 330px 1fr;
 }
 
 .geo-side {
@@ -855,7 +873,8 @@ html.dark .creation-center.geo-flow,
 }
 
 @media (max-width: 992px) {
-  .geo-main {
+  .geo-main,
+  .geo-main--with-side {
     grid-template-columns: 1fr;
   }
 
@@ -921,7 +940,8 @@ html.dark .creation-center.geo-flow,
   }
 
   .creation-center.geo-flow {
-    padding: 12px 10px 60px;
+    /* horizontal padding owned by .page-track; keep bottom clearance for mobile CTA */
+    padding: 0 0 60px;
   }
 }
 
