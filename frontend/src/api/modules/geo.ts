@@ -411,10 +411,13 @@ export const geoApi = {
   generatePlatformComparison,
   optimizeLocal,
   optimizeAI,
-  // 占位函数（待实现）
+  // 真实 HTTP（对接 backend/routers/geo.py；失败由 axios 抛出，禁止假成功）
   compare: async (content: string, platformIds: string[]) => {
-    console.warn('compare function not implemented')
-    return { success: true, data: { results: [], summary: '' } }
+    const platforms = (platformIds || []).filter(Boolean).join(',')
+    const response = await axios.get(`${BASE_URL}/geo/compare`, {
+      params: { content, platforms },
+    })
+    return response.data
   },
   generatePdfReport: async (params: {
     content?: string;
@@ -424,8 +427,20 @@ export const geoApi = {
     reportId?: number;
     format?: string;
   }) => {
-    console.warn('generatePdfReport function not implemented')
-    return new Blob()
+    if (!params.content) {
+      throw new Error('generatePdfReport requires content')
+    }
+    const response = await axios.post(
+      `${BASE_URL}/geo/report/pdf`,
+      {
+        content: params.content,
+        title: params.title || '',
+        content_type: params.content_type || 'article',
+        platform: params.platform || undefined,
+      },
+      { responseType: 'blob' },
+    )
+    return response.data as Blob
   },
   getDetailedReport: async (params: {
     content?: string;
@@ -435,25 +450,61 @@ export const geoApi = {
     include_raw_data?: boolean;
     reportId?: number;
   }) => {
-    console.warn('getDetailedReport function not implemented')
-    return { success: true, data: null }
+    if (!params.content) {
+      throw new Error('getDetailedReport requires content')
+    }
+    const response = await axios.post(`${BASE_URL}/geo/report/detailed`, {
+      content: params.content,
+      title: params.title || '',
+      content_type: params.content_type || 'article',
+      platform: params.platform || undefined,
+      include_raw_data: params.include_raw_data === true,
+    })
+    return response.data
   },
-  // 占位函数（品牌监控相关）
-  getReportTemplate: async (params: { reportId?: number }) => {
-    console.warn('getReportTemplate function not implemented')
-    return { success: true, data: null }
+  getReportTemplate: async (params: {
+    reportId?: number;
+    content_type?: string;
+    contentType?: string;
+  }) => {
+    const contentType = params.content_type || params.contentType || 'article'
+    const response = await axios.get(
+      `${BASE_URL}/geo/report/template/${encodeURIComponent(contentType)}`,
+    )
+    return response.data
   },
   listMonitoredBrands: async () => {
-    console.warn('listMonitoredBrands function not implemented')
-    return { success: true, data: [] }
+    const response = await axios.get(`${BASE_URL}/geo/brand/list`)
+    return response.data
   },
-  getBrandMentions: async (params: { brand_id?: number; brand_name?: string }) => {
-    console.warn('getBrandMentions function not implemented')
-    return { success: true, data: [] }
+  getBrandMentions: async (params: {
+    brand_id?: number;
+    brand_name?: string;
+    platform?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    if (!params.brand_name) {
+      throw new Error('getBrandMentions requires brand_name')
+    }
+    const response = await axios.get(`${BASE_URL}/geo/brand/mentions`, {
+      params: {
+        brand_name: params.brand_name,
+        platform: params.platform,
+        limit: params.limit ?? 50,
+        offset: params.offset ?? 0,
+      },
+    })
+    return response.data
   },
   getBrandStats: async (params: { brand_id?: number; brand_name?: string }) => {
-    console.warn('getBrandStats function not implemented')
-    return { success: true, data: null }
+    if (!params.brand_name) {
+      throw new Error('getBrandStats requires brand_name')
+    }
+    const response = await axios.get(`${BASE_URL}/geo/brand/stats`, {
+      params: { brand_name: params.brand_name },
+    })
+    return response.data
   },
   addBrandMention: async (params: {
     brand_name: string;
@@ -463,12 +514,20 @@ export const geoApi = {
     source_url?: string;
     sentiment?: string;
   }) => {
-    console.warn('addBrandMention function not implemented')
-    return { success: true, data: null }
+    const response = await axios.post(`${BASE_URL}/geo/brand/add`, {
+      brand_name: params.brand_name,
+      platform: params.platform,
+      mention_type: params.mention_type || 'direct',
+      context: params.context || '',
+      source_url: params.source_url || '',
+    })
+    return response.data
   },
-  deleteBrandMention: async (params: { brand_id: number; mention_id: number }) => {
-    console.warn('deleteBrandMention function not implemented')
-    return { success: true }
+  deleteBrandMention: async (params: { brand_id?: number; mention_id: number }) => {
+    const response = await axios.delete(
+      `${BASE_URL}/geo/brand/mentions/${params.mention_id}`,
+    )
+    return response.data
   },
 }
 

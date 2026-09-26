@@ -272,7 +272,7 @@ export const useGeoStore = defineStore("geo", () => {
     loadingReport.value = true;
     error.value = null;
     try {
-      const response = await api.geo.getReportTemplate({}) as unknown as {
+      const response = await api.geo.getReportTemplate({ content_type: contentType }) as unknown as {
         success: boolean;
         data?: any;
         message?: string;
