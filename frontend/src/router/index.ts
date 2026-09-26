@@ -36,6 +36,7 @@ const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 const GeoChat = () => import("@/views/GEO/GEOChat.vue");
 const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
 const GeoBrandMonitor = () => import("@/views/GEO/BrandMonitor.vue");
+const GeoCitability = () => import("@/views/GEO/GeoCitability.vue");
 const BrandProfile = () => import("@/views/BrandProfile/index.vue");
 
 // 定价页面
@@ -288,6 +289,16 @@ const routes = [
         meta: {
           title: "AI 引用追踪",
           icon: "Link",
+        },
+      },
+      // GEO 可引用性评分
+      {
+        path: "geo/citability",
+        name: "GeoCitability",
+        component: GeoCitability,
+        meta: {
+          title: "可引用性评分",
+          icon: "Aim",
         },
       },
       // 品牌监控

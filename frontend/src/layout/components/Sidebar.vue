@@ -157,6 +157,12 @@
               <span class="nav-text">GEO 网站审计</span>
             </el-tooltip>
           </router-link>
+          <router-link to="/geo/citability" class="nav-item" :class="{ active: isActive('/geo/citability') }">
+            <el-icon class="nav-icon"><Aim /></el-icon>
+            <el-tooltip :content="'可引用性评分'" :disabled="appStore.sidebar.opened" placement="right">
+              <span class="nav-text">可引用性评分</span>
+            </el-tooltip>
+          </router-link>
           <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
             <el-icon class="nav-icon"><Operation /></el-icon>
             <el-tooltip :content="'GEO 分析'" :disabled="appStore.sidebar.opened" placement="right">
