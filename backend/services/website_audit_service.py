@@ -353,7 +353,13 @@ class WebsiteAuditService:
                     "geo_score_avg": round(float(report.geo_score_avg), 1),
                 },
                 "issues_by_type": self._group_issues_by_type(all_issues),
-                "top_issues": sorted(all_issues, key=lambda x: x.get('severity', ''))[:20]
+                # 修复排序：critical > warning > suggestion
+                "top_issues": sorted(all_issues, key=lambda x: (
+                    {"critical": 0, "warning": 1, "suggestion": 2}.get(x.get('severity', ''), 3),
+                    -len(x.get('affected_pages', []))  # 影响页面多的排前面
+                ))[:20],
+                # 新增 fix_categories：按类别聚合的行动卡
+                "fix_categories": self._generate_fix_categories(all_issues),
             }
 
             db.commit()
@@ -421,3 +427,107 @@ class WebsiteAuditService:
             issue_type = issue.get('type', 'unknown')
             grouped[issue_type] = grouped.get(issue_type, 0) + 1
         return grouped
+
+    def _generate_fix_categories(self, issues: List[Dict]) -> List[Dict]:
+        """生成修复类别行动卡"""
+        # 类别映射
+        category_map = {
+            'technical': {
+                'label': '技术 SEO',
+                'icon': 'Setting',
+                'path': '/seo/technical',
+                'keywords': ['meta', 'title', 'h1', 'alt', 'sitemap', 'robots', 'canonical', 'ssl', '速度']
+            },
+            'on_page_seo': {
+                'label': '页面 SEO',
+                'icon': 'Document',
+                'path': '/seo/keywords',
+                'keywords': ['keyword', 'content', 'length', 'readability']
+            },
+            'geo_structure': {
+                'label': 'GEO 结构化',
+                'icon': 'DataLine',
+                'path': '/geo/optimize',
+                'keywords': ['schema', 'faq', 'answer block', 'structure', 'list', 'table']
+            },
+            'eeat_authority': {
+                'label': 'E-E-A-T 权威性',
+                'icon': 'User',
+                'path': '/geo/optimize',
+                'keywords': ['author', 'date', 'source', 'citation', 'expertise']
+            },
+            'schema': {
+                'label': 'Schema 结构',
+                'icon': 'Connection',
+                'path': '/geo/optimize',
+                'keywords': ['json-ld', 'schema', 'structured']
+            }
+        }
+
+        # 按类别聚合问题
+        categories = {}
+        for issue in issues:
+            issue_type = issue.get('type', '')
+            message = issue.get('message', '').lower()
+
+            # 尝试匹配类别
+            matched_category = 'technical'  # 默认类别
+
+            # 从 type 字段判断
+            if issue_type == 'seo':
+                matched_category = 'on_page_seo'
+            elif issue_type == 'geo':
+                matched_category = 'geo_structure'
+
+            # 从 message 关键词匹配
+            for cat_key, cat_info in category_map.items():
+                if any(kw in message for kw in cat_info['keywords']):
+                    matched_category = cat_key
+                    break
+
+            if matched_category not in categories:
+                categories[matched_category] = {
+                    'category': matched_category,
+                    'label': category_map.get(matched_category, {}).get('label', matched_category),
+                    'icon': category_map.get(matched_category, {}).get('icon', 'Setting'),
+                    'path': category_map.get(matched_category, {}).get('path', '/seo/technical'),
+                    'issue_count': 0,
+                    'severity_max': 'suggestion',
+                    'affected_pages': set()
+                }
+
+            categories[matched_category]['issue_count'] += 1
+
+            # 更新最高严重度
+            severity_rank = {'critical': 0, 'warning': 1, 'suggestion': 2}
+            current_rank = severity_rank.get(issue.get('severity', 'suggestion'), 2)
+            max_rank = severity_rank.get(categories[matched_category]['severity_max'], 2)
+            if current_rank < max_rank:
+                categories[matched_category]['severity_max'] = issue.get('severity', 'suggestion')
+
+            # 收集影响页面
+            for page in issue.get('affected_pages', []):
+                categories[matched_category]['affected_pages'].add(page)
+
+        # 转换为列表并排序
+        result = []
+        for cat_key, cat_data in categories.items():
+            result.append({
+                'category': cat_data['category'],
+                'label': cat_data['label'],
+                'icon': cat_data['icon'],
+                'path': cat_data['path'],
+                'issue_count': cat_data['issue_count'],
+                'severity_max': cat_data['severity_max'],
+                'affected_pages_count': len(cat_data['affected_pages']),
+                'deep_link': f"{cat_data['path']}?from=audit"
+            })
+
+        # 按严重度和问题数排序
+        severity_rank = {'critical': 0, 'warning': 1, 'suggestion': 2}
+        result.sort(key=lambda x: (
+            severity_rank.get(x['severity_max'], 3),
+            -x['issue_count']
+        ))
+
+        return result[:5]  # 最多返回 5 个类别
