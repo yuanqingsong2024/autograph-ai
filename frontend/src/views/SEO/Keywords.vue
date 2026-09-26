@@ -1,6 +1,6 @@
 <template>
   <div class="keywords-page page-background">
-    <div class="page-track">
+    <div class="page-track page-track--wide">
     <div class="page-container">
       <div class="main-content-area">
 
@@ -633,6 +633,8 @@ onMounted(() => {
 }
 
 .page-container {
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
   max-width: none;
   margin: 0;
   padding: 0;

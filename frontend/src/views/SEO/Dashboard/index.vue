@@ -1,5 +1,8 @@
 <template>
   <div class="seo-dashboard page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="dashboard-container">
       <div class="main-content-area">
         <!-- 页面头部 -->
@@ -223,7 +226,9 @@
         <SystemMonitor />
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -350,8 +355,10 @@ onMounted(() => {
 }
 
 .dashboard-container {
-  max-width: 1600px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .main-content-area {
