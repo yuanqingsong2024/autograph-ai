@@ -1,13 +1,6 @@
 /**
- * Light Theme - 浅色主题
- * 
- * 定义浅色主题的所有颜色变量
- * 映射到设计令牌(tokens/colors.css)
- * 
- * 合并自:
- * - 原有 light.css
- * - light-theme-text-optimization.css
- * - settings-light-theme.css
+ * @deprecated DEAD / NOT IMPORTED by index.css or main.js. Live theme: theme-contract + dark-unified + element-plus-overrides. Do NOT re-import blindly (legacy white!important).
+ * Original stylesheet body retained below for reference only — not part of the live cascade.
  */
 
 [data-theme="light"] {

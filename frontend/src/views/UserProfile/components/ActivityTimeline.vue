@@ -223,10 +223,10 @@ const handleActivityClick = (activity) => {
 </script>
 
 <style scoped>
-/* 样式已迁移到 @/styles/pages/profile.css，通过主入口自动加载 */
+/* profile.css is @deprecated/not imported; keep styles in this SFC. */
 
 .activity-timeline {
-  background: white;
+  background: var(--surface-card);
   border-radius: var(--border-radius-xl, 12px);
   padding: var(--spacing-6, 24px);
   box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.08));

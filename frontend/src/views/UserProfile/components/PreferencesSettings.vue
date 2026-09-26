@@ -266,7 +266,7 @@ const handleNotificationChange = async () => {
 }
 
 .preferences-content-wrapper {
-  background: white;
+  background: var(--surface-card);
   border-radius: var(--border-radius-xl, 12px);
   box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.08));
   border: 1px solid var(--color-gray-200, #e5e7eb);

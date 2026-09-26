@@ -1,27 +1,6 @@
 /**
- * Profile Page Styles
- * Consolidated from multiple profile-related CSS files
- * 
- * Merged files:
- * - profile-enhanced.css
- * - profile-design-tokens.css (tokens moved to tokens/ directory)
- * - profile-animations.css
- * - profile-responsive.css
- * - profile-accessibility.css
- * - profile-final-polish.css
- * - profile-dark-theme-fix.css
- * - profile-dark-theme-force-fix.css
- * - profile-settings-compact.css
- * - profile-settings-animations.css
- * - preferences-panel-fix.css
- * 
- * Note: Component styles (cards, forms, navigation) have been moved to components/ directory
- * This file contains only profile page-specific styles
- * 
- * Page Background: Handled by unified page-background.css
- * See: frontend/src/styles/layout/page-background.css
- * 
- * Requirements: 5.4, 11.4
+ * @deprecated DEAD / NOT IMPORTED by index.css (UserProfile "主入口自动加载" comments are stale). Do NOT re-import blindly.
+ * Original stylesheet body retained below for reference only — not part of the live cascade.
  */
 
 /* ============================================

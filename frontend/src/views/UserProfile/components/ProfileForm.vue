@@ -348,7 +348,7 @@ defineExpose({
 }
 
 .form-card {
-  background: white;
+  background: var(--surface-card);
   border-radius: var(--border-radius-xl, 12px);
   border: 1px solid var(--color-border-light, #e5e7eb);
   box-shadow:

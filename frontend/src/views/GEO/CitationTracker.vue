@@ -4,7 +4,7 @@
     <div class="page-track page-track--wide">
 
     <!-- 页面标题 -->
-    <div class="page-header">
+    <div class="page-title-bar">
       <h1>AI 引用追踪</h1>
       <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测；各平台 <code>supports_citation_check</code> 目前均为 false，并非官方 AI 引用监控 API。结果仅供参考。</p>
     </div>
@@ -606,11 +606,11 @@ onMounted(() => {
   padding: 0;
 }
 
-.page-header {
+.page-title-bar {
   margin-bottom: 20px;
 }
 
-.page-header h1 {
+.page-title-bar h1 {
   font-size: 24px;
   margin-bottom: 8px;
 }

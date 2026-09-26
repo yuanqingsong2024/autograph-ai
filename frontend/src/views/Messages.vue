@@ -4,7 +4,7 @@
     <div class="page-track page-track--wide">
 
     <!-- 页面标题 -->
-    <div class="page-header">
+    <div class="page-title-bar">
       <h1 class="page-title">
         <el-icon><Bell /></el-icon>
         消息中心
@@ -256,7 +256,7 @@ const {
   padding: 0;
 }
 
-.page-header {
+.page-title-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -300,7 +300,7 @@ const {
       color: white;
 
       &.total {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
       }
 
       &.unread {
@@ -373,7 +373,7 @@ const {
 
       &.unread {
         background-color: #f0f9ff;
-        border-left: 4px solid #667eea;
+        border-left: 4px solid var(--action-primary);
       }
 
       &.error {
@@ -416,7 +416,7 @@ const {
 
       &.icon-success {
         background: #f0f9ff;
-        color: #667eea;
+        color: var(--action-primary);
       }
     }
 
@@ -477,7 +477,7 @@ const {
 }
 
 @media (max-width: 768px) {
-  .page-header {
+  .page-title-bar {
     flex-direction: column;
     gap: 16px;
     align-items: flex-start;

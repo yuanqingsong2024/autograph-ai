@@ -5,7 +5,7 @@
 
     <!-- 页面头部 -->
     <el-card class="page-header-card" shadow="never">
-      <div class="page-header">
+      <div class="page-title-bar">
         <div class="header-left">
           <h2 class="page-title">
             <el-icon><Connection /></el-icon>
@@ -348,7 +348,7 @@ const getRunStatusLabel = (s: string) => {
   border-radius: 12px;
 }
 
-.page-header {
+.page-title-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;

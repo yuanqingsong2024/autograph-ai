@@ -15,16 +15,16 @@
 /* ==================== CSS 变量定义 ==================== */
 :root {
   /* 浅色主题背景 */
-  --page-bg-light: #faf9f7;
-  --page-bg-light-secondary: #f5f3f0;
-  --page-bg-light-gradient: linear-gradient(135deg, #faf9f7 0%, #f5f3f0 100%);
-  --page-bg-light-overlay: rgba(102, 126, 234, 0.02);
+  --page-bg-light: #f7f8fa; /* --surface-page */
+  --page-bg-light-secondary: #f2f4f7; /* --surface-sunken */
+  --page-bg-light-gradient: linear-gradient(135deg, #f7f8fa 0%, #f2f4f7 100%);
+  --page-bg-light-overlay: rgba(26, 115, 232, 0.02); /* #1a73e8 */
   
   /* 深色主题背景 */
-  --page-bg-dark: #0f172a;
-  --page-bg-dark-secondary: #1e293b;
-  --page-bg-dark-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  --page-bg-dark-overlay: rgba(102, 126, 234, 0.05);
+  --page-bg-dark: #0f1420; /* --surface-page dark */
+  --page-bg-dark-secondary: #1a2233; /* --surface-card dark */
+  --page-bg-dark-gradient: linear-gradient(135deg, #0f1420 0%, #1a2233 100%);
+  --page-bg-dark-overlay: rgba(138, 180, 248, 0.06); /* #8ab4f8 */
   --page-bg-dark-pattern-opacity: 0.08;
   
   /* 过渡效果 */
@@ -185,7 +185,7 @@ html.dark .ai-generation,
 /* ==================== 回退样式（不支持CSS变量的浏览器） ==================== */
 @supports not (--css: variables) {
   .page-background {
-    background-color: #faf9f7;
+    background-color: #f7f8fa;
   }
   
   .app-main,
@@ -196,7 +196,7 @@ html.dark .ai-generation,
   .data-collection,
   .user-profile,
   .ai-generation {
-    background-color: #faf9f7;
+    background-color: #f7f8fa;
   }
 }
 

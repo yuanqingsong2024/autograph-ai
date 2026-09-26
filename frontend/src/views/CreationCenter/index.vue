@@ -385,7 +385,7 @@ onUnmounted(() => {
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
 
 .creation-center.geo-flow {
-  /* ==================== GEO 深色主题令牌 ==================== */
+  /* ==================== GEO tokens → theme-contract ==================== */
   --geo-bg: var(--surface-page);
   --geo-panel: var(--surface-card);
   --geo-panel-soft: var(--surface-elevated);
@@ -397,7 +397,33 @@ onUnmounted(() => {
   --geo-font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
   --geo-font-body: "IBM Plex Sans", "Helvetica Neue", "PingFang SC", sans-serif;
 
-  /* 强制 Element Plus 组件在创作中心内呈现深色 GEO 风格 */
+  /* Light mode: follow contract / Element Plus theme; do NOT force dark EP tokens */
+  --el-color-primary: var(--action-primary);
+  --el-color-success: var(--status-success);
+  --el-color-warning: var(--status-warning);
+
+  width: 100%;
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 500px at 85% -10%, rgba(0, 212, 170, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 0%, rgba(255, 149, 0, 0.06), transparent 55%),
+    var(--geo-bg);
+  color: var(--geo-text);
+  font-family: var(--geo-font-body);
+  position: relative;
+  box-sizing: border-box;
+  padding: 0;
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+
+/* Dark mode only: optional GEO Element Plus dark token forcing */
+html.dark .creation-center.geo-flow,
+[data-theme="dark"] .creation-center.geo-flow,
+.dark .creation-center.geo-flow {
   --el-color-primary: #00d4aa;
   --el-color-primary-light-3: #33dfbd;
   --el-color-primary-light-5: #5ae8cb;
@@ -422,22 +448,6 @@ onUnmounted(() => {
   --el-border-color-light: rgba(232, 234, 237, 0.12);
   --el-border-color-lighter: rgba(232, 234, 237, 0.09);
   --el-border-color-extra-light: rgba(232, 234, 237, 0.06);
-
-  width: 100%;
-  min-height: 100vh;
-  background:
-    radial-gradient(1100px 500px at 85% -10%, rgba(0, 212, 170, 0.08), transparent 60%),
-    radial-gradient(900px 500px at -10% 0%, rgba(255, 149, 0, 0.06), transparent 55%),
-    var(--geo-bg);
-  color: var(--geo-text);
-  font-family: var(--geo-font-body);
-  position: relative;
-  box-sizing: border-box;
-  padding: 0;
-
-  * {
-    box-sizing: border-box;
-  }
 }
 
 .geo-shell {
@@ -486,6 +496,25 @@ onUnmounted(() => {
   color: var(--geo-text-muted);
   text-align: left;
 }
+
+/* geo-header: align toward page-header contract (card + accent + ink) */
+.geo-header {
+  background: var(--header-bg, var(--surface-card));
+  color: var(--header-fg, var(--text-strong));
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--header-accent, var(--action-primary));
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.geo-title {
+  color: var(--header-fg, var(--text-strong));
+}
+
+.geo-subtitle {
+  color: var(--header-muted, var(--text-muted));
+}
+
 
 .geo-live-chip {
   display: inline-flex;

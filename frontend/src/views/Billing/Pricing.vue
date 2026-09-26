@@ -484,7 +484,13 @@ onMounted(async () => {
 
 .pricing-card.enterprise {
   background: linear-gradient(135deg, var(--surface-elevated) 0%, var(--surface-sunken) 100%);
-  color: white;
+  color: var(--text-strong);
+}
+
+.pricing-card.enterprise .plan-name,
+.pricing-card.enterprise .plan-description,
+.pricing-card.enterprise .feature-item {
+  color: inherit;
 }
 
 .featured-badge {

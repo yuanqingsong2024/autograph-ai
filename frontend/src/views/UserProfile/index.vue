@@ -327,7 +327,7 @@ onMounted(() => {
 }
 
 .profile-tabs :deep(.el-tabs__header) {
-  background: white;
+  background: var(--surface-card);
   padding: var(--spacing-4, 16px) var(--spacing-6, 24px);
   border-radius: var(--border-radius-xl, 12px);
   box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.08));
@@ -356,7 +356,7 @@ onMounted(() => {
 }
 
 .section-card {
-  background: white;
+  background: var(--surface-card);
   border-radius: var(--border-radius-xl, 12px);
   padding: var(--spacing-6, 24px);
   box-shadow: var(--shadow-card, 0 8px 32px rgba(0, 0, 0, 0.08));

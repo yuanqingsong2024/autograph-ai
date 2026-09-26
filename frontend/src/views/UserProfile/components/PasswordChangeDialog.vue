@@ -293,7 +293,7 @@ defineExpose({
 </script>
 
 <style scoped>
-/* 样式已迁移到 @/styles/pages/profile.css，通过主入口自动加载 */
+/* profile.css is @deprecated/not imported; keep styles in this SFC. */
 
 :deep(.el-dialog__header) {
   font-weight: var(--font-weight-semibold, 600);

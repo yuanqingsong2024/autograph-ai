@@ -1,12 +1,12 @@
 /* Core Color System - HSL Based for Dynamic Theming */
 
 :root {
-    /* Brand Colors — fixed to match brand indigo-violet #667eea */
-    --hue-primary: 229;
-    --sat-primary: 76%;
-    --lig-primary: 60%;
+    /* Brand Colors — Google Blue 600 #1a73e8 (aligned with theme-contract) */
+    --hue-primary: 214;
+    --sat-primary: 82%;
+    --lig-primary: 51%;
 
-    /* Primary: hsl(229, 76%, 60%) = #667eea ✓ */
+    /* Primary: hsl(214, 82%, 51%) ≈ #1a73e8 ✓ */
     --color-primary: hsl(var(--hue-primary) var(--sat-primary) var(--lig-primary));
     --color-primary-light: hsl(var(--hue-primary) var(--sat-primary) 70%);
     --color-primary-dark: hsl(var(--hue-primary) var(--sat-primary) 50%);

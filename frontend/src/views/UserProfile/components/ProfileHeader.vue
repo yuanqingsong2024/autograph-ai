@@ -190,7 +190,7 @@ const handleValidationError = (error) => {
 </script>
 
 <style scoped>
-/* 样式已迁移到 @/styles/pages/profile.css，通过主入口自动加载 */
+/* profile.css is @deprecated/not imported; keep styles in this SFC. */
 
 .profile-header {
   position: relative;
