@@ -82,11 +82,40 @@
 .page-track .message-center,
 .page-track .citation-tracker,
 .page-track .geo-promotion,
-.page-track .geo-monitor {
+.page-track .geo-monitor,
+.page-track .main-content-area,
+.page-track .main-content-area-compact,
+.page-track .page-header-section,
+.page-track .geo-shell,
+.page-track .seo-optimize-container,
+.page-track .seo-analyze-container {
   width: 100%;
   max-width: none;
-  margin: 0;
-  padding: 0;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
+}
+
+/* Header card + content cards share the same left/right edges of the track */
+.page-track > .app-page-header,
+.page-track > .page-header-compact,
+.page-track > .page-header-container,
+.page-track > .page-header-slot,
+.page-track > .page-title-bar,
+.page-track > .geo-header,
+.page-track .app-page-header,
+.page-track .page-header-compact,
+.page-track .page-header-container,
+.page-track .page-title-bar,
+.page-track .geo-header,
+.page-track .page-header-slot > .app-page-header,
+.page-track .page-header-slot > .page-header-compact {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
   box-sizing: border-box;
 }
 

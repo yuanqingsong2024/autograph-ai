@@ -19,8 +19,9 @@
 /* ==================== 布局属性统一 ==================== */
 /* 确保这些布局属性在两个主题下保持一致 */
 
-/* 容器布局 - 使用CSS变量确保一致性 */
-/* 注意: .main-container 不需要左右 padding，由 Layout.vue 的 .app-main 控制 */
+/* 容器布局 — page width/padding owned by .page-track.
+ * Keep theme-stable layout properties WITHOUT reintroducing a second max-width
+ * or horizontal padding that desyncs PageHeader from content cards. */
 .page-container,
 .content-container,
 .app-container,
@@ -30,50 +31,20 @@ html.dark .app-container,
 [data-theme="dark"] .page-container,
 [data-theme="dark"] .content-container,
 [data-theme="dark"] .app-container {
-  max-width: var(--container-max-width, 1400px);
-  padding-left: var(--container-padding-desktop, 24px);
-  padding-right: var(--container-padding-desktop, 24px);
+  width: 100%;
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
 }
 
 /* .main-container 不需要左右 padding */
 .main-container,
 html.dark .main-container,
 [data-theme="dark"] .main-container {
-  max-width: var(--container-max-width, 1400px);
+  max-width: none;
   padding-left: 0;
   padding-right: 0;
-}
-
-/* 响应式容器边距 - 确保两个主题一致 */
-/* 注意: .main-container 不需要左右 padding */
-@media (max-width: 1024px) {
-  .page-container,
-  .content-container,
-  .app-container,
-  html.dark .page-container,
-  html.dark .content-container,
-  html.dark .app-container,
-  [data-theme="dark"] .page-container,
-  [data-theme="dark"] .content-container,
-  [data-theme="dark"] .app-container {
-    padding-left: var(--container-padding-tablet, 20px);
-    padding-right: var(--container-padding-tablet, 20px);
-  }
-}
-
-@media (max-width: 768px) {
-  .page-container,
-  .content-container,
-  .app-container,
-  html.dark .page-container,
-  html.dark .content-container,
-  html.dark .app-container,
-  [data-theme="dark"] .page-container,
-  [data-theme="dark"] .content-container,
-  [data-theme="dark"] .app-container {
-    padding-left: var(--container-padding-mobile, 16px);
-    padding-right: var(--container-padding-mobile, 16px);
-  }
 }
 
 /* ==================== 增强头部布局统一 ==================== */

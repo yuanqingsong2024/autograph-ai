@@ -173,7 +173,8 @@ onMounted(() => {
 <style scoped lang="scss">
 .competitors-page {
   min-height: 100vh;
-  padding: var(--page-padding, 12px);
+  /* width/padding owned by .page-track */
+  padding: 0;
 }
 
 .page-container {
@@ -184,6 +185,12 @@ onMounted(() => {
 }
 
 .main-content-area {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--page-gap, 12px);

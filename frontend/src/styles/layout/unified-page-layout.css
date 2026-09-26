@@ -118,6 +118,12 @@
   flex-direction: var(--main-content-direction, column);
   gap: var(--main-content-gap, var(--section-gap));
   width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
 }
 
 /* 紧凑型主内容区域 */
@@ -126,6 +132,12 @@
   flex-direction: column;
   gap: var(--section-gap-compact, 12px);
   width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  box-sizing: border-box;
 }
 
 /* ==================== 页面根容器样式 ==================== */
