@@ -50,6 +50,12 @@
   /* 强调色与主色同系，避免第二套品牌色 */
   --action-accent: #1a73e8;
 
+  /* ==================== Page header (light card + Google blue accent) ==================== */
+  --header-bg: #ffffff;
+  --header-fg: #111827;
+  --header-muted: #64748b;
+  --header-accent: #1a73e8;
+
   /* Element Plus primary tint bridges (Google Blue scale) */
   --color-primary-light-1: #2b7de9;
   --color-primary-light-2: #3c87eb;
@@ -226,6 +232,12 @@ body.dark,
   --action-primary-active: #669df6;
   --action-primary-focus: #8ab4f8;
   --action-accent: #8ab4f8;
+
+  /* ==================== Page header (dark card + Google blue accent) ==================== */
+  --header-bg: #1a2233;
+  --header-fg: #f3f6fb;
+  --header-muted: #94a3b8;
+  --header-accent: #8ab4f8;
 
   --color-primary-light-1: #9bbff9;
   --color-primary-light-2: #accaf9;

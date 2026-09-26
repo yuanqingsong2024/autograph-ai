@@ -1,20 +1,6 @@
 /**
- * Settings Page Styles
- * 
- * Consolidated styles for the Settings page, merged from:
- * - settings-dark-theme.css
- * - settings-light-theme.css
- * - settings-header-fix.css
- * - settings-layout-optimization.css
- * 
- * Requirements: 5.4, 11.2
- * 
- * Note: Component-level styles (cards, forms, navigation) have been
- * extracted to components/ directory. This file only contains
- * Settings page-specific styles and overrides.
- * 
- * Page Background: Handled by unified page-background.css
- * See: frontend/src/styles/layout/page-background.css
+ * @deprecated DEAD / NOT IMPORTED by index.css. Settings styles live in SFCs + theme-contract. Do NOT re-import blindly.
+ * Original stylesheet body retained below for reference only — not part of the live cascade.
  */
 
 /* ========================================

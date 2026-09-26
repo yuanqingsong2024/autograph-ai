@@ -1,5 +1,5 @@
 <template>
-  <div class="page-header" :class="headerClasses" role="banner">
+  <div class="app-page-header page-header" :class="headerClasses" role="banner">
     <!-- 背景装饰层 - Requirements 2.3: gradient and pattern decoration -->
     <div class="header-background" aria-hidden="true">
       <div class="header-gradient"></div>

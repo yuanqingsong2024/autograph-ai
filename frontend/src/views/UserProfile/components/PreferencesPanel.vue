@@ -300,7 +300,7 @@ const resetPreferences = () => {
 
 /* 表单卡片样式 */
 .form-card {
-  background: white;
+  background: var(--surface-card);
   border-radius: 12px;
   border: 1px solid #e5e7eb;
   overflow: hidden;

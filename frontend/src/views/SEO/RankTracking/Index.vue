@@ -1,7 +1,8 @@
 <template>
-  <div class="rank-tracking-page">
+  <div class="rank-tracking-page page-background">
+    <div class="page-track page-track--wide">
     <!-- 页面头部 -->
-    <div class="page-header">
+    <div class="page-title-bar">
       <div class="header-left">
         <h1 class="page-title">排名追踪</h1>
         <p class="page-desc">追踪关键词在搜索引擎中的排名变化</p>
@@ -216,7 +217,8 @@
         </el-button>
       </template>
     </el-dialog>
-  </div>
+      </div><!-- /.page-track -->
+</div>
 </template>
 
 <script setup lang="ts">
@@ -443,10 +445,13 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .rank-tracking-page {
-  padding: 24px;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  padding: 0;
 }
 
-.page-header {
+.page-title-bar {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -460,7 +465,7 @@ onMounted(() => {
 }
 
 .page-desc {
-  color: #909399;
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -469,7 +474,7 @@ onMounted(() => {
 }
 
 .stat-card {
-  background: #fff;
+  background: var(--surface-card);
   border-radius: var(--radius-sm, 8px);
   padding: 20px;
   display: flex;
@@ -496,11 +501,11 @@ onMounted(() => {
 .stat-value {
   font-size: 28px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-strong);
 }
 
 .stat-label {
-  color: #909399;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
@@ -521,7 +526,7 @@ onMounted(() => {
 }
 
 .config-card {
-  background: #fff;
+  background: var(--surface-card);
   border-radius: var(--radius-sm, 8px);
   padding: 20px;
   cursor: pointer;
@@ -546,7 +551,7 @@ onMounted(() => {
   padding: 2px 8px;
   border-radius: var(--radius-xs, 4px);
   background: #f5f5f5;
-  color: #909399;
+  color: var(--text-muted);
   
   &.active {
     background: #f6ffed;
@@ -588,7 +593,7 @@ onMounted(() => {
     align-items: center;
     gap: 4px;
     font-size: 13px;
-    color: #909399;
+    color: var(--text-muted);
   }
 }
 
@@ -597,7 +602,7 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .config-footer {
@@ -627,7 +632,7 @@ onMounted(() => {
 
 .form-tip {
   margin-left: 8px;
-  color: #909399;
+  color: var(--text-muted);
   font-size: 12px;
 }
 </style>

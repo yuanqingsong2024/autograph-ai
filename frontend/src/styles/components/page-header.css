@@ -10,7 +10,8 @@
  * - data-collection-api-header-optimization.css
  * 
  * Key classes:
- * - .page-header, .page-header-compact (header containers)
+ * - .app-page-header, .page-header-compact (header containers; bare .page-header is NOT styled)
+ * Style: card surface (--header-bg) + Google blue accent (--header-accent) + ink text (--header-fg)
  * - .header-title, .header-title-compact (page titles)
  * - .header-subtitle, .header-subtitle-compact (descriptions)
  * - .header-stats, .header-stats-compact (statistics containers)
@@ -55,6 +56,72 @@
   --header-icon-gap: 8px;
 }
 
+/* ===== Contract header surface (light card + Google blue accent + ink text) ===== */
+.app-page-header,
+.page-header-compact,
+.settings-page-header {
+  background: var(--header-bg, var(--surface-card)) !important;
+  color: var(--header-fg, var(--text-strong));
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--header-accent, var(--action-primary));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--header-accent, #1a73e8) 10%, transparent);
+}
+
+.app-page-header:hover,
+.page-header-compact:hover,
+.settings-page-header:hover {
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--header-accent, #1a73e8) 16%, transparent);
+}
+
+.app-page-header .header-content,
+.app-page-header .page-header-content,
+.page-header-compact .header-content,
+.page-header-content {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-page-header .header-gradient,
+.page-header-compact .header-gradient,
+.header-gradient {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--header-accent, #1a73e8) 12%, transparent) 0%,
+    transparent 70%
+  ) !important;
+  opacity: 1;
+}
+
+/* Stat cards on card-surface headers: readable ink, not frosted white-on-purple */
+.app-page-header .stat-card,
+.app-page-header .stat-card-compact,
+.page-header-compact .stat-card,
+.page-header-compact .stat-card-compact,
+.settings-stat-card {
+  background: var(--surface-sunken, #f2f4f7) !important;
+  border: 1px solid var(--border-subtle) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+}
+
+.app-page-header .stat-card:hover,
+.app-page-header .stat-card-compact:hover,
+.page-header-compact .stat-card:hover,
+.page-header-compact .stat-card-compact:hover,
+.settings-stat-card:hover {
+  background: var(--surface-elevated, #ffffff) !important;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--header-accent, #1a73e8) 12%, transparent) !important;
+}
+
+/* Header action buttons: contract primary, not white-on-purple glass */
+.app-page-header .header-actions .el-button--primary,
+.page-header-compact .header-actions .el-button--primary {
+  background: var(--action-primary) !important;
+  border-color: var(--action-primary) !important;
+  color: var(--text-inverse, #ffffff) !important;
+}
+
 /* ===== Base Container Styles ===== */
 .page-header-container {
   width: 100%;
@@ -64,7 +131,7 @@
 }
 
 /* Standard page header */
-.page-header,
+.app-page-header,
 .settings-page-header {
   position: relative;
   margin-bottom: 10px;
@@ -72,7 +139,7 @@
   border-radius: 10px;
   overflow: visible;
   min-height: 72px !important;
-  box-shadow: 0 3px 12px rgba(102, 126, 234, 0.2);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--header-accent) 20%, transparent);
   display: flex;
   align-items: center;
 }
@@ -86,14 +153,14 @@
   overflow: visible;
   min-height: var(--header-compact-min-height);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--header-bg);
   transition: box-shadow 0.25s ease;
   display: flex;
   align-items: center;
 }
 
 .page-header-compact:hover {
-  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--header-accent) 20%, transparent);
 }
 
 /* ===== Background Decoration Layer - Requirements 2.3 ===== */
@@ -115,7 +182,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--header-bg);
   opacity: 0.1;
   will-change: transform, opacity;
 }
@@ -174,8 +241,8 @@
 
 /* Light theme background */
 .page-header-content {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  background: var(--header-bg);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--header-accent) 15%, transparent);
 }
 
 /* Text area */
@@ -205,8 +272,8 @@
   font-weight: 600;
   margin: 0 0 2px 0;
   line-height: 1.2;
-  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
-  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  color: var(--header-title-color, var(--header-fg, var(--text-strong)));
+  text-shadow: var(--header-text-shadow, none);
   transition: color 300ms ease, text-shadow 300ms ease;
   will-change: transform, opacity;
   animation: titleSlideIn 0.5s ease-out 0.1s both;
@@ -220,23 +287,23 @@
   gap: var(--header-icon-gap);
   line-height: var(--header-title-line-height);
   margin-top: 0;
-  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
-  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  color: var(--header-title-color, var(--header-fg, var(--text-strong)));
+  text-shadow: var(--header-text-shadow, none);
   transition: color 300ms ease, text-shadow 300ms ease;
 }
 
 .page-header-content .header-title,
 .page-header-content .header-subtitle,
 .page-header-content .header-icon {
-  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
+  color: var(--header-title-color, var(--header-fg, var(--text-strong)));
 }
 
 .page-header-content .header-subtitle {
-  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
+  color: var(--header-subtitle-color, var(--header-muted, var(--text-muted)));
 }
 
 .page-header-content .header-icon {
-  color: var(--header-icon-color, rgba(255, 255, 255, 0.95));
+  color: var(--header-icon-color, var(--header-accent, var(--action-primary)));
 }
 
 .page-header-content .header-title {
@@ -250,7 +317,7 @@
   margin-right: 6px;
   vertical-align: middle;
   font-size: 18px;
-  color: var(--header-icon-color, rgba(255, 255, 255, 0.95));
+  color: var(--header-icon-color, var(--header-accent, var(--action-primary)));
   transition: color 300ms ease;
   will-change: transform, opacity;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
@@ -261,7 +328,7 @@
   margin-right: 6px;
   font-size: var(--header-title-icon-size);
   flex-shrink: 0;
-  color: var(--header-icon-color, rgba(255, 255, 255, 0.95));
+  color: var(--header-icon-color, var(--header-accent, var(--action-primary)));
   transition: color 300ms ease;
 }
 
@@ -272,8 +339,8 @@
   font-size: 12px;
   margin: 0;
   line-height: 1.3;
-  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
-  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  color: var(--header-subtitle-color, var(--header-muted, var(--text-muted)));
+  text-shadow: var(--header-text-shadow, none);
   transition: color 300ms ease, text-shadow 300ms ease;
   will-change: transform, opacity;
   animation: subtitleFadeIn 0.5s ease-out 0.15s both;
@@ -286,8 +353,8 @@
   opacity: var(--header-subtitle-opacity);
   margin-top: 0;
   margin-bottom: 0;
-  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
-  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  color: var(--header-subtitle-color, var(--header-muted, var(--text-muted)));
+  text-shadow: var(--header-text-shadow, none);
   transition: color 300ms ease, text-shadow 300ms ease;
 }
 
@@ -438,7 +505,7 @@
 
 .stat-icon.primary,
 .settings-stat-icon.primary {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  background: linear-gradient(135deg, var(--header-accent, #1a73e8) 0%, var(--action-primary-active, #1557b0) 100%) !important;
   color: white !important;
   box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
 }
@@ -467,7 +534,7 @@
   font-weight: 700 !important;
   line-height: 1.2 !important;
   margin: 0 !important;
-  color: var(--stat-value-color, white) !important;
+  color: var(--stat-value-color, var(--header-fg, var(--text-strong))) !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
   transition: color 300ms ease, text-shadow 300ms ease !important;
 }
@@ -478,7 +545,7 @@
   font-size: var(--header-stat-value-size, 18px);
   line-height: 1.2;
   font-weight: 700;
-  color: var(--stat-value-color, white);
+  color: var(--stat-value-color, var(--header-fg, var(--text-strong)));
   transition: color 300ms ease, text-shadow 300ms ease;
 }
 
@@ -488,7 +555,7 @@
   font-size: var(--header-stat-label-size, 12px) !important;
   line-height: 1.3 !important;
   margin: 0 !important;
-  color: var(--stat-label-color, rgba(255, 255, 255, 0.9)) !important;
+  color: var(--stat-label-color, var(--header-muted, var(--text-muted))) !important;
   font-weight: 500 !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
   transition: color 300ms ease, text-shadow 300ms ease !important;
@@ -498,7 +565,7 @@
 .page-header-compact .stat-card .stat-label,
 .page-header-compact .stat-card-compact .stat-label {
   font-size: var(--header-stat-label-size, 12px);
-  color: var(--stat-label-color, rgba(255, 255, 255, 0.85));
+  color: var(--stat-label-color, var(--header-muted, var(--text-muted)));
   font-weight: 500;
   transition: color 300ms ease, text-shadow 300ms ease;
 }
@@ -507,29 +574,29 @@
 .dark .page-header-content,
 [data-theme="dark"] .page-header-content,
 html.dark .page-header-content {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15) !important;
+  background: var(--header-bg) !important;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--header-accent) 15%, transparent) !important;
 }
 
 /* Dark theme header - Requirements 2.4: purple gradient */
-html.dark .page-header,
+html.dark .app-page-header,
 html.dark .page-header-compact,
-.dark .page-header,
+.dark .app-page-header,
 .dark .page-header-compact,
-[data-theme="dark"] .page-header,
+[data-theme="dark"] .app-page-header,
 [data-theme="dark"] .page-header-compact {
-  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%);
+  background: var(--header-bg);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
   border-radius: var(--header-compact-border-radius, 12px);
 }
 
-html.dark .page-header:hover,
+html.dark .app-page-header:hover,
 html.dark .page-header-compact:hover,
-.dark .page-header:hover,
+.dark .app-page-header:hover,
 .dark .page-header-compact:hover,
-[data-theme="dark"] .page-header:hover,
+[data-theme="dark"] .app-page-header:hover,
 [data-theme="dark"] .page-header-compact:hover {
-  box-shadow: 0 8px 32px rgba(109, 40, 217, 0.4);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--header-accent) 35%, transparent);
 }
 
 /* Dark theme text colors - Now handled by CSS variables in dark.css
@@ -551,12 +618,12 @@ html.dark .settings-stat-card,
 [data-theme="dark"] .settings-stat-card,
 body.dark .stat-card,
 body.dark .stat-card-compact,
-.dark .page-header .stat-card,
-.dark .page-header .stat-card-compact,
+.dark .app-page-header .stat-card,
+.dark .app-page-header .stat-card-compact,
 .dark .page-header-compact .stat-card,
 .dark .page-header-compact .stat-card-compact,
-html.dark .page-header .stat-card,
-html.dark .page-header .stat-card-compact,
+html.dark .app-page-header .stat-card,
+html.dark .app-page-header .stat-card-compact,
 html.dark .page-header-compact .stat-card,
 html.dark .page-header-compact .stat-card-compact {
   background: rgba(0, 0, 0, 0.4) !important;
@@ -577,12 +644,12 @@ html.dark .settings-stat-card:hover,
 [data-theme="dark"] .settings-stat-card:hover,
 body.dark .stat-card:hover,
 body.dark .stat-card-compact:hover,
-.dark .page-header .stat-card:hover,
-.dark .page-header .stat-card-compact:hover,
+.dark .app-page-header .stat-card:hover,
+.dark .app-page-header .stat-card-compact:hover,
 .dark .page-header-compact .stat-card:hover,
 .dark .page-header-compact .stat-card-compact:hover,
-html.dark .page-header .stat-card:hover,
-html.dark .page-header .stat-card-compact:hover,
+html.dark .app-page-header .stat-card:hover,
+html.dark .app-page-header .stat-card-compact:hover,
 html.dark .page-header-compact .stat-card:hover,
 html.dark .page-header-compact .stat-card-compact:hover {
   background: rgba(0, 0, 0, 0.55) !important;
@@ -603,12 +670,12 @@ html.dark .settings-stat-card .stat-icon,
 [data-theme="dark"] .settings-stat-card .stat-icon,
 body.dark .stat-card .stat-icon,
 body.dark .stat-card-compact .stat-icon,
-.dark .page-header .stat-card .stat-icon,
-.dark .page-header .stat-card-compact .stat-icon,
+.dark .app-page-header .stat-card .stat-icon,
+.dark .app-page-header .stat-card-compact .stat-icon,
 .dark .page-header-compact .stat-card .stat-icon,
 .dark .page-header-compact .stat-card-compact .stat-icon,
-html.dark .page-header .stat-card .stat-icon,
-html.dark .page-header .stat-card-compact .stat-icon,
+html.dark .app-page-header .stat-card .stat-icon,
+html.dark .app-page-header .stat-card-compact .stat-icon,
 html.dark .page-header-compact .stat-card .stat-icon,
 html.dark .page-header-compact .stat-card-compact .stat-icon {
   filter: brightness(1.3) contrast(1.2) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
@@ -627,12 +694,12 @@ html.dark .settings-stat-card:hover .stat-icon,
 [data-theme="dark"] .settings-stat-card:hover .stat-icon,
 body.dark .stat-card:hover .stat-icon,
 body.dark .stat-card-compact:hover .stat-icon,
-.dark .page-header .stat-card:hover .stat-icon,
-.dark .page-header .stat-card-compact:hover .stat-icon,
+.dark .app-page-header .stat-card:hover .stat-icon,
+.dark .app-page-header .stat-card-compact:hover .stat-icon,
 .dark .page-header-compact .stat-card:hover .stat-icon,
 .dark .page-header-compact .stat-card-compact:hover .stat-icon,
-html.dark .page-header .stat-card:hover .stat-icon,
-html.dark .page-header .stat-card-compact:hover .stat-icon,
+html.dark .app-page-header .stat-card:hover .stat-icon,
+html.dark .app-page-header .stat-card-compact:hover .stat-icon,
 html.dark .page-header-compact .stat-card:hover .stat-icon,
 html.dark .page-header-compact .stat-card-compact:hover .stat-icon {
   filter: brightness(1.5) contrast(1.3) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4)) !important;
@@ -655,9 +722,9 @@ body.dark .stat-card-compact .stat-value,
 html.dark .stat-card-compact .stat-number,
 [data-theme="dark"] .stat-card-compact .stat-number,
 body.dark .stat-card-compact .stat-number {
-  color: var(--stat-value-color, rgba(248, 250, 252, 0.95)) !important;
+  color: var(--stat-value-color, var(--header-fg, var(--text-strong))) !important;
   font-weight: 700 !important;
-  text-shadow: var(--header-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.2)) !important;
+  text-shadow: var(--header-text-shadow, none) !important;
   font-size: var(--header-stat-value-size) !important;
   line-height: 1.2 !important;
   transition: color 300ms ease, text-shadow 300ms ease !important;
@@ -675,9 +742,9 @@ html.dark .stat-card-compact .stat-label,
 body.dark .stat-card-compact .stat-label,
 .dark .page-header-compact .stat-card-compact .stat-label,
 html.dark .page-header-compact .stat-card-compact .stat-label {
-  color: var(--stat-label-color, rgba(226, 232, 240, 0.85)) !important;
+  color: var(--stat-label-color, var(--header-muted, var(--text-muted))) !important;
   font-weight: 500 !important;
-  text-shadow: var(--header-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.2)) !important;
+  text-shadow: var(--header-text-shadow, none) !important;
   font-size: var(--header-stat-label-size) !important;
   line-height: 1.3 !important;
   transition: color 300ms ease, text-shadow 300ms ease !important;
@@ -695,7 +762,7 @@ body.dark .stat-card-compact .stat-icon {
 
 /* Dark theme background decorations */
 html.dark .header-gradient {
-  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%);
+  background: var(--header-bg);
 }
 
 html.dark .header-pattern {
@@ -773,17 +840,17 @@ html.dark .stat-icon.info {
 html.dark .header-actions .el-button,
 html.dark .header-actions button,
 html.dark .page-header-content .el-button,
-html.dark .page-header .header-actions .el-button,
+html.dark .app-page-header .header-actions .el-button,
 html.dark .page-header-compact .header-actions .el-button,
 [data-theme="dark"] .header-actions .el-button,
 [data-theme="dark"] .header-actions button,
 [data-theme="dark"] .page-header-content .el-button,
-[data-theme="dark"] .page-header .header-actions .el-button,
+[data-theme="dark"] .app-page-header .header-actions .el-button,
 [data-theme="dark"] .page-header-compact .header-actions .el-button,
 .dark .header-actions .el-button,
 .dark .header-actions button,
 .dark .page-header-content .el-button,
-.dark .page-header .header-actions .el-button,
+.dark .app-page-header .header-actions .el-button,
 .dark .page-header-compact .header-actions .el-button {
   /* Requirements 2.1: semi-transparent white background */
   background: var(--header-button-bg, rgba(255, 255, 255, 0.15)) !important;
@@ -803,17 +870,17 @@ html.dark .page-header-compact .header-actions .el-button,
 html.dark .header-actions .el-button:hover,
 html.dark .header-actions button:hover,
 html.dark .page-header-content .el-button:hover,
-html.dark .page-header .header-actions .el-button:hover,
+html.dark .app-page-header .header-actions .el-button:hover,
 html.dark .page-header-compact .header-actions .el-button:hover,
 [data-theme="dark"] .header-actions .el-button:hover,
 [data-theme="dark"] .header-actions button:hover,
 [data-theme="dark"] .page-header-content .el-button:hover,
-[data-theme="dark"] .page-header .header-actions .el-button:hover,
+[data-theme="dark"] .app-page-header .header-actions .el-button:hover,
 [data-theme="dark"] .page-header-compact .header-actions .el-button:hover,
 .dark .header-actions .el-button:hover,
 .dark .header-actions button:hover,
 .dark .page-header-content .el-button:hover,
-.dark .page-header .header-actions .el-button:hover,
+.dark .app-page-header .header-actions .el-button:hover,
 .dark .page-header-compact .header-actions .el-button:hover {
   /* Requirements 2.3: increased background opacity on hover */
   background: var(--header-button-bg-hover, rgba(255, 255, 255, 0.25)) !important;
@@ -827,17 +894,17 @@ html.dark .page-header-compact .header-actions .el-button:hover,
 html.dark .header-actions .el-button:active,
 html.dark .header-actions button:active,
 html.dark .page-header-content .el-button:active,
-html.dark .page-header .header-actions .el-button:active,
+html.dark .app-page-header .header-actions .el-button:active,
 html.dark .page-header-compact .header-actions .el-button:active,
 [data-theme="dark"] .header-actions .el-button:active,
 [data-theme="dark"] .header-actions button:active,
 [data-theme="dark"] .page-header-content .el-button:active,
-[data-theme="dark"] .page-header .header-actions .el-button:active,
+[data-theme="dark"] .app-page-header .header-actions .el-button:active,
 [data-theme="dark"] .page-header-compact .header-actions .el-button:active,
 .dark .header-actions .el-button:active,
 .dark .header-actions button:active,
 .dark .page-header-content .el-button:active,
-.dark .page-header .header-actions .el-button:active,
+.dark .app-page-header .header-actions .el-button:active,
 .dark .page-header-compact .header-actions .el-button:active {
   background: var(--header-button-bg-active, rgba(255, 255, 255, 0.3)) !important;
   border-color: rgba(255, 255, 255, 0.35) !important;
@@ -861,17 +928,17 @@ html.dark .header-actions button:focus,
 html.dark .header-actions .el-button .el-icon,
 html.dark .header-actions button .el-icon,
 html.dark .page-header-content .el-button .el-icon,
-html.dark .page-header .header-actions .el-button .el-icon,
+html.dark .app-page-header .header-actions .el-button .el-icon,
 html.dark .page-header-compact .header-actions .el-button .el-icon,
 [data-theme="dark"] .header-actions .el-button .el-icon,
 [data-theme="dark"] .header-actions button .el-icon,
 [data-theme="dark"] .page-header-content .el-button .el-icon,
-[data-theme="dark"] .page-header .header-actions .el-button .el-icon,
+[data-theme="dark"] .app-page-header .header-actions .el-button .el-icon,
 [data-theme="dark"] .page-header-compact .header-actions .el-button .el-icon,
 .dark .header-actions .el-button .el-icon,
 .dark .header-actions button .el-icon,
 .dark .page-header-content .el-button .el-icon,
-.dark .page-header .header-actions .el-button .el-icon,
+.dark .app-page-header .header-actions .el-button .el-icon,
 .dark .page-header-compact .header-actions .el-button .el-icon {
   color: inherit !important;
   transition: color 300ms ease !important;
@@ -1140,7 +1207,7 @@ html.dark .header-actions button:hover .el-icon,
     font-size: 11px;
   }
 
-  .page-header,
+  .app-page-header,
   .page-header-compact,
   .settings-page-header {
     border-radius: 12px;
@@ -1286,7 +1353,7 @@ html.dark .header-actions button:hover .el-icon,
 }
 
 .page-header-container:focus-visible {
-  outline: 3px solid #667eea;
+  outline: 3px solid var(--header-accent, #1a73e8);
   outline-offset: 2px;
   border-radius: 12px;
 }
@@ -1306,7 +1373,7 @@ html.dark .header-actions button:hover .el-icon,
 @media (prefers-contrast: high) {
 
   .page-header-content,
-  .page-header,
+  .app-page-header,
   .page-header-compact {
     border: 3px solid currentColor;
     background: #000 !important;
@@ -1339,7 +1406,7 @@ html.dark .header-actions button:hover .el-icon,
     border: 2px solid rgba(255, 255, 255, 0.5);
   }
 
-  html.dark .page-header,
+  html.dark .app-page-header,
   html.dark .page-header-compact {
     border: 2px solid rgba(255, 255, 255, 0.3);
   }
@@ -1360,7 +1427,7 @@ html.dark .header-actions button:hover .el-icon,
   .header-stats,
   .header-background .header-gradient,
   .header-background .header-pattern,
-  .page-header,
+  .app-page-header,
   .page-header-compact,
   .stat-card,
   .stat-card-compact {
@@ -1389,7 +1456,7 @@ html.dark .header-actions button:hover .el-icon,
     transform: none;
   }
 
-  html.dark .page-header,
+  html.dark .app-page-header,
   html.dark .page-header-compact,
   html.dark .stat-card,
   html.dark .stat-card-compact {
@@ -1415,7 +1482,7 @@ html.dark .header-actions button:hover .el-icon,
   position: absolute;
   top: -40px;
   left: 0;
-  background: #667eea;
+  background: var(--header-accent, #1a73e8);
   color: white;
   padding: 8px 16px;
   text-decoration: none;
@@ -1431,7 +1498,7 @@ html.dark .header-actions button:hover .el-icon,
 @media print {
 
   .page-header-content,
-  .page-header,
+  .app-page-header,
   .page-header-compact {
     background: #f5f5f5 !important;
     box-shadow: none !important;
@@ -1472,7 +1539,7 @@ html.dark .header-actions button:hover .el-icon,
 /* ===== Performance Optimizations ===== */
 
 /* GPU acceleration */
-.page-header,
+.app-page-header,
 .page-header-compact,
 .stat-card,
 .stat-card-compact {
@@ -1484,7 +1551,7 @@ html.dark .header-actions button:hover .el-icon,
   transform: translateY(-2px) translateZ(0);
 }
 
-html.dark .page-header,
+html.dark .app-page-header,
 html.dark .page-header-compact,
 html.dark .stat-card,
 html.dark .stat-card-compact {
@@ -1550,7 +1617,7 @@ html.dark .stat-card-compact {
   backdrop-filter: blur(10px);
 }
 
-.page-header,
+.app-page-header,
 .page-header-compact,
 .stat-card,
 .stat-card-compact {
@@ -1626,7 +1693,7 @@ html.dark .stat-card-compact {
     display: none;
   }
 
-  .page-header,
+  .app-page-header,
   .page-header-compact {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
@@ -1650,9 +1717,9 @@ html.dark .stat-card-compact {
   max-width: 100%;
   padding: 20px 24px;
   margin: 0 0 24px 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--header-bg);
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--header-accent) 15%, transparent);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1689,7 +1756,7 @@ html.dark .stat-card-compact {
 .api-config-container .enhanced-header .header-title {
   font-size: 24px;
   font-weight: 600;
-  color: var(--header-title-color, rgba(255, 255, 255, 0.95));
+  color: var(--header-title-color, var(--header-fg, var(--text-strong)));
   margin: 0 0 6px 0;
   line-height: 1.3;
   text-shadow: var(--header-text-shadow, 0 2px 4px rgba(0, 0, 0, 0.1));
@@ -1697,10 +1764,10 @@ html.dark .stat-card-compact {
 
 .api-config-container .enhanced-header .header-subtitle {
   font-size: 14px;
-  color: var(--header-subtitle-color, rgba(255, 255, 255, 0.85));
+  color: var(--header-subtitle-color, var(--header-muted, var(--text-muted)));
   margin: 0;
   line-height: 1.5;
-  text-shadow: var(--header-text-shadow, 0 1px 2px rgba(0, 0, 0, 0.1));
+  text-shadow: var(--header-text-shadow, none);
 }
 
 /* API Config responsive */
@@ -1769,15 +1836,15 @@ html.dark .stat-card-compact {
 
 /* Default Button (.el-button--default) in header context - dark theme */
 html.dark .header-actions .el-button--default,
-html.dark .page-header .header-actions .el-button--default,
+html.dark .app-page-header .header-actions .el-button--default,
 html.dark .page-header-compact .header-actions .el-button--default,
 html.dark .page-header-content .el-button--default,
 [data-theme="dark"] .header-actions .el-button--default,
-[data-theme="dark"] .page-header .header-actions .el-button--default,
+[data-theme="dark"] .app-page-header .header-actions .el-button--default,
 [data-theme="dark"] .page-header-compact .header-actions .el-button--default,
 [data-theme="dark"] .page-header-content .el-button--default,
 .dark .header-actions .el-button--default,
-.dark .page-header .header-actions .el-button--default,
+.dark .app-page-header .header-actions .el-button--default,
 .dark .page-header-compact .header-actions .el-button--default,
 .dark .page-header-content .el-button--default {
   background: var(--header-button-bg, rgba(255, 255, 255, 0.15)) !important;
@@ -1788,15 +1855,15 @@ html.dark .page-header-content .el-button--default,
 }
 
 html.dark .header-actions .el-button--default:hover,
-html.dark .page-header .header-actions .el-button--default:hover,
+html.dark .app-page-header .header-actions .el-button--default:hover,
 html.dark .page-header-compact .header-actions .el-button--default:hover,
 html.dark .page-header-content .el-button--default:hover,
 [data-theme="dark"] .header-actions .el-button--default:hover,
-[data-theme="dark"] .page-header .header-actions .el-button--default:hover,
+[data-theme="dark"] .app-page-header .header-actions .el-button--default:hover,
 [data-theme="dark"] .page-header-compact .header-actions .el-button--default:hover,
 [data-theme="dark"] .page-header-content .el-button--default:hover,
 .dark .header-actions .el-button--default:hover,
-.dark .page-header .header-actions .el-button--default:hover,
+.dark .app-page-header .header-actions .el-button--default:hover,
 .dark .page-header-compact .header-actions .el-button--default:hover,
 .dark .page-header-content .el-button--default:hover {
   background: var(--header-button-bg-hover, rgba(255, 255, 255, 0.25)) !important;
@@ -1807,15 +1874,15 @@ html.dark .page-header-content .el-button--default:hover,
 }
 
 html.dark .header-actions .el-button--default:active,
-html.dark .page-header .header-actions .el-button--default:active,
+html.dark .app-page-header .header-actions .el-button--default:active,
 html.dark .page-header-compact .header-actions .el-button--default:active,
 html.dark .page-header-content .el-button--default:active,
 [data-theme="dark"] .header-actions .el-button--default:active,
-[data-theme="dark"] .page-header .header-actions .el-button--default:active,
+[data-theme="dark"] .app-page-header .header-actions .el-button--default:active,
 [data-theme="dark"] .page-header-compact .header-actions .el-button--default:active,
 [data-theme="dark"] .page-header-content .el-button--default:active,
 .dark .header-actions .el-button--default:active,
-.dark .page-header .header-actions .el-button--default:active,
+.dark .app-page-header .header-actions .el-button--default:active,
 .dark .page-header-compact .header-actions .el-button--default:active,
 .dark .page-header-content .el-button--default:active {
   background: var(--header-button-bg-active, rgba(255, 255, 255, 0.3)) !important;
@@ -1826,15 +1893,15 @@ html.dark .page-header-content .el-button--default:active,
 
 /* Primary Button (.el-button--primary) in header context - dark theme */
 html.dark .header-actions .el-button--primary,
-html.dark .page-header .header-actions .el-button--primary,
+html.dark .app-page-header .header-actions .el-button--primary,
 html.dark .page-header-compact .header-actions .el-button--primary,
 html.dark .page-header-content .el-button--primary,
 [data-theme="dark"] .header-actions .el-button--primary,
-[data-theme="dark"] .page-header .header-actions .el-button--primary,
+[data-theme="dark"] .app-page-header .header-actions .el-button--primary,
 [data-theme="dark"] .page-header-compact .header-actions .el-button--primary,
 [data-theme="dark"] .page-header-content .el-button--primary,
 .dark .header-actions .el-button--primary,
-.dark .page-header .header-actions .el-button--primary,
+.dark .app-page-header .header-actions .el-button--primary,
 .dark .page-header-compact .header-actions .el-button--primary,
 .dark .page-header-content .el-button--primary {
   background: rgba(255, 255, 255, 0.2) !important;
@@ -1845,15 +1912,15 @@ html.dark .page-header-content .el-button--primary,
 }
 
 html.dark .header-actions .el-button--primary:hover,
-html.dark .page-header .header-actions .el-button--primary:hover,
+html.dark .app-page-header .header-actions .el-button--primary:hover,
 html.dark .page-header-compact .header-actions .el-button--primary:hover,
 html.dark .page-header-content .el-button--primary:hover,
 [data-theme="dark"] .header-actions .el-button--primary:hover,
-[data-theme="dark"] .page-header .header-actions .el-button--primary:hover,
+[data-theme="dark"] .app-page-header .header-actions .el-button--primary:hover,
 [data-theme="dark"] .page-header-compact .header-actions .el-button--primary:hover,
 [data-theme="dark"] .page-header-content .el-button--primary:hover,
 .dark .header-actions .el-button--primary:hover,
-.dark .page-header .header-actions .el-button--primary:hover,
+.dark .app-page-header .header-actions .el-button--primary:hover,
 .dark .page-header-compact .header-actions .el-button--primary:hover,
 .dark .page-header-content .el-button--primary:hover {
   background: rgba(255, 255, 255, 0.3) !important;
@@ -1864,15 +1931,15 @@ html.dark .page-header-content .el-button--primary:hover,
 }
 
 html.dark .header-actions .el-button--primary:active,
-html.dark .page-header .header-actions .el-button--primary:active,
+html.dark .app-page-header .header-actions .el-button--primary:active,
 html.dark .page-header-compact .header-actions .el-button--primary:active,
 html.dark .page-header-content .el-button--primary:active,
 [data-theme="dark"] .header-actions .el-button--primary:active,
-[data-theme="dark"] .page-header .header-actions .el-button--primary:active,
+[data-theme="dark"] .app-page-header .header-actions .el-button--primary:active,
 [data-theme="dark"] .page-header-compact .header-actions .el-button--primary:active,
 [data-theme="dark"] .page-header-content .el-button--primary:active,
 .dark .header-actions .el-button--primary:active,
-.dark .page-header .header-actions .el-button--primary:active,
+.dark .app-page-header .header-actions .el-button--primary:active,
 .dark .page-header-compact .header-actions .el-button--primary:active,
 .dark .page-header-content .el-button--primary:active {
   background: rgba(255, 255, 255, 0.35) !important;
@@ -1883,15 +1950,15 @@ html.dark .page-header-content .el-button--primary:active,
 
 /* Text Button (.el-button.is-text) in header context - dark theme */
 html.dark .header-actions .el-button.is-text,
-html.dark .page-header .header-actions .el-button.is-text,
+html.dark .app-page-header .header-actions .el-button.is-text,
 html.dark .page-header-compact .header-actions .el-button.is-text,
 html.dark .page-header-content .el-button.is-text,
 [data-theme="dark"] .header-actions .el-button.is-text,
-[data-theme="dark"] .page-header .header-actions .el-button.is-text,
+[data-theme="dark"] .app-page-header .header-actions .el-button.is-text,
 [data-theme="dark"] .page-header-compact .header-actions .el-button.is-text,
 [data-theme="dark"] .page-header-content .el-button.is-text,
 .dark .header-actions .el-button.is-text,
-.dark .page-header .header-actions .el-button.is-text,
+.dark .app-page-header .header-actions .el-button.is-text,
 .dark .page-header-compact .header-actions .el-button.is-text,
 .dark .page-header-content .el-button.is-text {
   background: transparent !important;
@@ -1902,15 +1969,15 @@ html.dark .page-header-content .el-button.is-text,
 }
 
 html.dark .header-actions .el-button.is-text:hover,
-html.dark .page-header .header-actions .el-button.is-text:hover,
+html.dark .app-page-header .header-actions .el-button.is-text:hover,
 html.dark .page-header-compact .header-actions .el-button.is-text:hover,
 html.dark .page-header-content .el-button.is-text:hover,
 [data-theme="dark"] .header-actions .el-button.is-text:hover,
-[data-theme="dark"] .page-header .header-actions .el-button.is-text:hover,
+[data-theme="dark"] .app-page-header .header-actions .el-button.is-text:hover,
 [data-theme="dark"] .page-header-compact .header-actions .el-button.is-text:hover,
 [data-theme="dark"] .page-header-content .el-button.is-text:hover,
 .dark .header-actions .el-button.is-text:hover,
-.dark .page-header .header-actions .el-button.is-text:hover,
+.dark .app-page-header .header-actions .el-button.is-text:hover,
 .dark .page-header-compact .header-actions .el-button.is-text:hover,
 .dark .page-header-content .el-button.is-text:hover {
   background: rgba(255, 255, 255, 0.1) !important;
@@ -1920,15 +1987,15 @@ html.dark .page-header-content .el-button.is-text:hover,
 }
 
 html.dark .header-actions .el-button.is-text:active,
-html.dark .page-header .header-actions .el-button.is-text:active,
+html.dark .app-page-header .header-actions .el-button.is-text:active,
 html.dark .page-header-compact .header-actions .el-button.is-text:active,
 html.dark .page-header-content .el-button.is-text:active,
 [data-theme="dark"] .header-actions .el-button.is-text:active,
-[data-theme="dark"] .page-header .header-actions .el-button.is-text:active,
+[data-theme="dark"] .app-page-header .header-actions .el-button.is-text:active,
 [data-theme="dark"] .page-header-compact .header-actions .el-button.is-text:active,
 [data-theme="dark"] .page-header-content .el-button.is-text:active,
 .dark .header-actions .el-button.is-text:active,
-.dark .page-header .header-actions .el-button.is-text:active,
+.dark .app-page-header .header-actions .el-button.is-text:active,
 .dark .page-header-compact .header-actions .el-button.is-text:active,
 .dark .page-header-content .el-button.is-text:active {
   background: rgba(255, 255, 255, 0.15) !important;
@@ -1941,8 +2008,8 @@ html.dark .page-header-content .el-button.is-text:active,
 html.dark .header-actions .el-button.is-disabled,
 html.dark .header-actions .el-button.is-disabled:hover,
 html.dark .header-actions .el-button.is-disabled:focus,
-html.dark .page-header .header-actions .el-button.is-disabled,
-html.dark .page-header .header-actions .el-button.is-disabled:hover,
+html.dark .app-page-header .header-actions .el-button.is-disabled,
+html.dark .app-page-header .header-actions .el-button.is-disabled:hover,
 html.dark .page-header-compact .header-actions .el-button.is-disabled,
 html.dark .page-header-compact .header-actions .el-button.is-disabled:hover,
 html.dark .page-header-content .el-button.is-disabled,
@@ -1950,8 +2017,8 @@ html.dark .page-header-content .el-button.is-disabled:hover,
 [data-theme="dark"] .header-actions .el-button.is-disabled,
 [data-theme="dark"] .header-actions .el-button.is-disabled:hover,
 [data-theme="dark"] .header-actions .el-button.is-disabled:focus,
-[data-theme="dark"] .page-header .header-actions .el-button.is-disabled,
-[data-theme="dark"] .page-header .header-actions .el-button.is-disabled:hover,
+[data-theme="dark"] .app-page-header .header-actions .el-button.is-disabled,
+[data-theme="dark"] .app-page-header .header-actions .el-button.is-disabled:hover,
 [data-theme="dark"] .page-header-compact .header-actions .el-button.is-disabled,
 [data-theme="dark"] .page-header-compact .header-actions .el-button.is-disabled:hover,
 [data-theme="dark"] .page-header-content .el-button.is-disabled,
@@ -1959,8 +2026,8 @@ html.dark .page-header-content .el-button.is-disabled:hover,
 .dark .header-actions .el-button.is-disabled,
 .dark .header-actions .el-button.is-disabled:hover,
 .dark .header-actions .el-button.is-disabled:focus,
-.dark .page-header .header-actions .el-button.is-disabled,
-.dark .page-header .header-actions .el-button.is-disabled:hover,
+.dark .app-page-header .header-actions .el-button.is-disabled,
+.dark .app-page-header .header-actions .el-button.is-disabled:hover,
 .dark .page-header-compact .header-actions .el-button.is-disabled,
 .dark .page-header-compact .header-actions .el-button.is-disabled:hover,
 .dark .page-header-content .el-button.is-disabled,
@@ -1976,15 +2043,15 @@ html.dark .page-header-content .el-button.is-disabled:hover,
 
 /* Disabled button icons */
 html.dark .header-actions .el-button.is-disabled .el-icon,
-html.dark .page-header .header-actions .el-button.is-disabled .el-icon,
+html.dark .app-page-header .header-actions .el-button.is-disabled .el-icon,
 html.dark .page-header-compact .header-actions .el-button.is-disabled .el-icon,
 html.dark .page-header-content .el-button.is-disabled .el-icon,
 [data-theme="dark"] .header-actions .el-button.is-disabled .el-icon,
-[data-theme="dark"] .page-header .header-actions .el-button.is-disabled .el-icon,
+[data-theme="dark"] .app-page-header .header-actions .el-button.is-disabled .el-icon,
 [data-theme="dark"] .page-header-compact .header-actions .el-button.is-disabled .el-icon,
 [data-theme="dark"] .page-header-content .el-button.is-disabled .el-icon,
 .dark .header-actions .el-button.is-disabled .el-icon,
-.dark .page-header .header-actions .el-button.is-disabled .el-icon,
+.dark .app-page-header .header-actions .el-button.is-disabled .el-icon,
 .dark .page-header-compact .header-actions .el-button.is-disabled .el-icon,
 .dark .page-header-content .el-button.is-disabled .el-icon {
   color: rgba(255, 255, 255, 0.4) !important;
@@ -2010,29 +2077,29 @@ html.dark .header-actions .el-button.is-text.is-disabled:hover,
  * Requirement 5.1: Page header gradient background (purple to indigo theme)
  * Enhanced gradient with deeper purple tones for better dark theme integration
  */
-html.dark .page-header,
+html.dark .app-page-header,
 html.dark .page-header-compact,
 html.dark .page-header-content,
 html.dark .settings-page-header,
-[data-theme="dark"] .page-header,
+[data-theme="dark"] .app-page-header,
 [data-theme="dark"] .page-header-compact,
 [data-theme="dark"] .page-header-content,
 [data-theme="dark"] .settings-page-header,
-.dark .page-header,
+.dark .app-page-header,
 .dark .page-header-compact,
 .dark .page-header-content,
 .dark .settings-page-header {
-  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+  background: var(--header-bg) !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 40px rgba(109, 40, 217, 0.15) !important;
   border: 1px solid rgba(139, 92, 246, 0.2) !important;
 }
 
 /* Enhanced hover effect for page headers */
-html.dark .page-header:hover,
+html.dark .app-page-header:hover,
 html.dark .page-header-compact:hover,
-[data-theme="dark"] .page-header:hover,
+[data-theme="dark"] .app-page-header:hover,
 [data-theme="dark"] .page-header-compact:hover,
-.dark .page-header:hover,
+.dark .app-page-header:hover,
 .dark .page-header-compact:hover {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 60px rgba(109, 40, 217, 0.25) !important;
 }
@@ -2044,19 +2111,19 @@ html.dark .page-header-compact:hover,
 html.dark .header-title,
 html.dark .header-title-compact,
 html.dark .settings-header-title,
-html.dark .page-header .header-title,
+html.dark .app-page-header .header-title,
 html.dark .page-header-compact .header-title-compact,
 html.dark .page-header-content .header-title,
 [data-theme="dark"] .header-title,
 [data-theme="dark"] .header-title-compact,
 [data-theme="dark"] .settings-header-title,
-[data-theme="dark"] .page-header .header-title,
+[data-theme="dark"] .app-page-header .header-title,
 [data-theme="dark"] .page-header-compact .header-title-compact,
 [data-theme="dark"] .page-header-content .header-title,
 .dark .header-title,
 .dark .header-title-compact,
 .dark .settings-header-title,
-.dark .page-header .header-title,
+.dark .app-page-header .header-title,
 .dark .page-header-compact .header-title-compact,
 .dark .page-header-content .header-title {
   color: #ffffff !important;
@@ -2071,19 +2138,19 @@ html.dark .page-header-content .header-title,
 html.dark .header-subtitle,
 html.dark .header-subtitle-compact,
 html.dark .settings-header-subtitle,
-html.dark .page-header .header-subtitle,
+html.dark .app-page-header .header-subtitle,
 html.dark .page-header-compact .header-subtitle-compact,
 html.dark .page-header-content .header-subtitle,
 [data-theme="dark"] .header-subtitle,
 [data-theme="dark"] .header-subtitle-compact,
 [data-theme="dark"] .settings-header-subtitle,
-[data-theme="dark"] .page-header .header-subtitle,
+[data-theme="dark"] .app-page-header .header-subtitle,
 [data-theme="dark"] .page-header-compact .header-subtitle-compact,
 [data-theme="dark"] .page-header-content .header-subtitle,
 .dark .header-subtitle,
 .dark .header-subtitle-compact,
 .dark .settings-header-subtitle,
-.dark .page-header .header-subtitle,
+.dark .app-page-header .header-subtitle,
 .dark .page-header-compact .header-subtitle-compact,
 .dark .page-header-content .header-subtitle {
   color: rgba(255, 255, 255, 0.85) !important;
@@ -2095,19 +2162,19 @@ html.dark .header-icon,
 html.dark .title-icon,
 html.dark .title-icon-compact,
 html.dark .settings-title-icon,
-html.dark .page-header .header-icon,
+html.dark .app-page-header .header-icon,
 html.dark .page-header-compact .title-icon-compact,
 [data-theme="dark"] .header-icon,
 [data-theme="dark"] .title-icon,
 [data-theme="dark"] .title-icon-compact,
 [data-theme="dark"] .settings-title-icon,
-[data-theme="dark"] .page-header .header-icon,
+[data-theme="dark"] .app-page-header .header-icon,
 [data-theme="dark"] .page-header-compact .title-icon-compact,
 .dark .header-icon,
 .dark .title-icon,
 .dark .title-icon-compact,
 .dark .settings-title-icon,
-.dark .page-header .header-icon,
+.dark .app-page-header .header-icon,
 .dark .page-header-compact .title-icon-compact {
   color: #ffffff !important;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)) !important;
@@ -2117,15 +2184,15 @@ html.dark .page-header-compact .title-icon-compact,
  * Requirement 5.4: Action buttons with semi-transparent white backgrounds with hover effects
  * Enhanced button styling with glassmorphism effect
  */
-html.dark .page-header .header-actions .el-button,
+html.dark .app-page-header .header-actions .el-button,
 html.dark .page-header-compact .header-actions .el-button,
 html.dark .page-header-content .header-actions .el-button,
 html.dark .settings-page-header .header-actions .el-button,
-[data-theme="dark"] .page-header .header-actions .el-button,
+[data-theme="dark"] .app-page-header .header-actions .el-button,
 [data-theme="dark"] .page-header-compact .header-actions .el-button,
 [data-theme="dark"] .page-header-content .header-actions .el-button,
 [data-theme="dark"] .settings-page-header .header-actions .el-button,
-.dark .page-header .header-actions .el-button,
+.dark .app-page-header .header-actions .el-button,
 .dark .page-header-compact .header-actions .el-button,
 .dark .page-header-content .header-actions .el-button,
 .dark .settings-page-header .header-actions .el-button {
@@ -2141,15 +2208,15 @@ html.dark .settings-page-header .header-actions .el-button,
 }
 
 /* Button hover state */
-html.dark .page-header .header-actions .el-button:hover,
+html.dark .app-page-header .header-actions .el-button:hover,
 html.dark .page-header-compact .header-actions .el-button:hover,
 html.dark .page-header-content .header-actions .el-button:hover,
 html.dark .settings-page-header .header-actions .el-button:hover,
-[data-theme="dark"] .page-header .header-actions .el-button:hover,
+[data-theme="dark"] .app-page-header .header-actions .el-button:hover,
 [data-theme="dark"] .page-header-compact .header-actions .el-button:hover,
 [data-theme="dark"] .page-header-content .header-actions .el-button:hover,
 [data-theme="dark"] .settings-page-header .header-actions .el-button:hover,
-.dark .page-header .header-actions .el-button:hover,
+.dark .app-page-header .header-actions .el-button:hover,
 .dark .page-header-compact .header-actions .el-button:hover,
 .dark .page-header-content .header-actions .el-button:hover,
 .dark .settings-page-header .header-actions .el-button:hover {
@@ -2160,15 +2227,15 @@ html.dark .settings-page-header .header-actions .el-button:hover,
 }
 
 /* Button active state */
-html.dark .page-header .header-actions .el-button:active,
+html.dark .app-page-header .header-actions .el-button:active,
 html.dark .page-header-compact .header-actions .el-button:active,
 html.dark .page-header-content .header-actions .el-button:active,
 html.dark .settings-page-header .header-actions .el-button:active,
-[data-theme="dark"] .page-header .header-actions .el-button:active,
+[data-theme="dark"] .app-page-header .header-actions .el-button:active,
 [data-theme="dark"] .page-header-compact .header-actions .el-button:active,
 [data-theme="dark"] .page-header-content .header-actions .el-button:active,
 [data-theme="dark"] .settings-page-header .header-actions .el-button:active,
-.dark .page-header .header-actions .el-button:active,
+.dark .app-page-header .header-actions .el-button:active,
 .dark .page-header-compact .header-actions .el-button:active,
 .dark .page-header-content .header-actions .el-button:active,
 .dark .settings-page-header .header-actions .el-button:active {
@@ -2179,13 +2246,13 @@ html.dark .settings-page-header .header-actions .el-button:active,
 }
 
 /* Button icon styling */
-html.dark .page-header .header-actions .el-button .el-icon,
+html.dark .app-page-header .header-actions .el-button .el-icon,
 html.dark .page-header-compact .header-actions .el-button .el-icon,
 html.dark .page-header-content .header-actions .el-button .el-icon,
-[data-theme="dark"] .page-header .header-actions .el-button .el-icon,
+[data-theme="dark"] .app-page-header .header-actions .el-button .el-icon,
 [data-theme="dark"] .page-header-compact .header-actions .el-button .el-icon,
 [data-theme="dark"] .page-header-content .header-actions .el-button .el-icon,
-.dark .page-header .header-actions .el-button .el-icon,
+.dark .app-page-header .header-actions .el-button .el-icon,
 .dark .page-header-compact .header-actions .el-button .el-icon,
 .dark .page-header-content .header-actions .el-button .el-icon {
   color: #ffffff !important;
@@ -2193,13 +2260,13 @@ html.dark .page-header-content .header-actions .el-button .el-icon,
 }
 
 /* Button icon hover effect */
-html.dark .page-header .header-actions .el-button:hover .el-icon,
+html.dark .app-page-header .header-actions .el-button:hover .el-icon,
 html.dark .page-header-compact .header-actions .el-button:hover .el-icon,
 html.dark .page-header-content .header-actions .el-button:hover .el-icon,
-[data-theme="dark"] .page-header .header-actions .el-button:hover .el-icon,
+[data-theme="dark"] .app-page-header .header-actions .el-button:hover .el-icon,
 [data-theme="dark"] .page-header-compact .header-actions .el-button:hover .el-icon,
 [data-theme="dark"] .page-header-content .header-actions .el-button:hover .el-icon,
-.dark .page-header .header-actions .el-button:hover .el-icon,
+.dark .app-page-header .header-actions .el-button:hover .el-icon,
 .dark .page-header-compact .header-actions .el-button:hover .el-icon,
 .dark .page-header-content .header-actions .el-button:hover .el-icon {
   transform: scale(1.1) !important;
@@ -2209,15 +2276,15 @@ html.dark .page-header-content .header-actions .el-button:hover .el-icon,
  * Requirement 5.5: Statistics area glassmorphism effect with backdrop-filter
  * Enhanced stat cards with glassmorphism styling
  */
-html.dark .page-header .header-stats,
+html.dark .app-page-header .header-stats,
 html.dark .page-header-compact .header-stats-compact,
 html.dark .page-header-content .header-stats,
 html.dark .settings-page-header .header-stats,
-[data-theme="dark"] .page-header .header-stats,
+[data-theme="dark"] .app-page-header .header-stats,
 [data-theme="dark"] .page-header-compact .header-stats-compact,
 [data-theme="dark"] .page-header-content .header-stats,
 [data-theme="dark"] .settings-page-header .header-stats,
-.dark .page-header .header-stats,
+.dark .app-page-header .header-stats,
 .dark .page-header-compact .header-stats-compact,
 .dark .page-header-content .header-stats,
 .dark .settings-page-header .header-stats {
@@ -2227,24 +2294,24 @@ html.dark .settings-page-header .header-stats,
 }
 
 /* Enhanced stat card glassmorphism effect */
-html.dark .page-header .stat-card,
-html.dark .page-header .stat-card-compact,
+html.dark .app-page-header .stat-card,
+html.dark .app-page-header .stat-card-compact,
 html.dark .page-header-compact .stat-card,
 html.dark .page-header-compact .stat-card-compact,
 html.dark .page-header-content .stat-card,
 html.dark .page-header-content .stat-card-compact,
 html.dark .settings-page-header .stat-card,
 html.dark .settings-stat-card,
-[data-theme="dark"] .page-header .stat-card,
-[data-theme="dark"] .page-header .stat-card-compact,
+[data-theme="dark"] .app-page-header .stat-card,
+[data-theme="dark"] .app-page-header .stat-card-compact,
 [data-theme="dark"] .page-header-compact .stat-card,
 [data-theme="dark"] .page-header-compact .stat-card-compact,
 [data-theme="dark"] .page-header-content .stat-card,
 [data-theme="dark"] .page-header-content .stat-card-compact,
 [data-theme="dark"] .settings-page-header .stat-card,
 [data-theme="dark"] .settings-stat-card,
-.dark .page-header .stat-card,
-.dark .page-header .stat-card-compact,
+.dark .app-page-header .stat-card,
+.dark .app-page-header .stat-card-compact,
 .dark .page-header-compact .stat-card,
 .dark .page-header-compact .stat-card-compact,
 .dark .page-header-content .stat-card,
@@ -2264,24 +2331,24 @@ html.dark .settings-stat-card,
 }
 
 /* Stat card hover effect */
-html.dark .page-header .stat-card:hover,
-html.dark .page-header .stat-card-compact:hover,
+html.dark .app-page-header .stat-card:hover,
+html.dark .app-page-header .stat-card-compact:hover,
 html.dark .page-header-compact .stat-card:hover,
 html.dark .page-header-compact .stat-card-compact:hover,
 html.dark .page-header-content .stat-card:hover,
 html.dark .page-header-content .stat-card-compact:hover,
 html.dark .settings-page-header .stat-card:hover,
 html.dark .settings-stat-card:hover,
-[data-theme="dark"] .page-header .stat-card:hover,
-[data-theme="dark"] .page-header .stat-card-compact:hover,
+[data-theme="dark"] .app-page-header .stat-card:hover,
+[data-theme="dark"] .app-page-header .stat-card-compact:hover,
 [data-theme="dark"] .page-header-compact .stat-card:hover,
 [data-theme="dark"] .page-header-compact .stat-card-compact:hover,
 [data-theme="dark"] .page-header-content .stat-card:hover,
 [data-theme="dark"] .page-header-content .stat-card-compact:hover,
 [data-theme="dark"] .settings-page-header .stat-card:hover,
 [data-theme="dark"] .settings-stat-card:hover,
-.dark .page-header .stat-card:hover,
-.dark .page-header .stat-card-compact:hover,
+.dark .app-page-header .stat-card:hover,
+.dark .app-page-header .stat-card-compact:hover,
 .dark .page-header-compact .stat-card:hover,
 .dark .page-header-compact .stat-card-compact:hover,
 .dark .page-header-content .stat-card:hover,
@@ -2298,15 +2365,15 @@ html.dark .settings-stat-card:hover,
 }
 
 /* Stat value styling in dark theme */
-html.dark .page-header .stat-value,
+html.dark .app-page-header .stat-value,
 html.dark .page-header-compact .stat-value,
 html.dark .page-header-content .stat-value,
 html.dark .settings-stat-value,
-[data-theme="dark"] .page-header .stat-value,
+[data-theme="dark"] .app-page-header .stat-value,
 [data-theme="dark"] .page-header-compact .stat-value,
 [data-theme="dark"] .page-header-content .stat-value,
 [data-theme="dark"] .settings-stat-value,
-.dark .page-header .stat-value,
+.dark .app-page-header .stat-value,
 .dark .page-header-compact .stat-value,
 .dark .page-header-content .stat-value,
 .dark .settings-stat-value {
@@ -2316,15 +2383,15 @@ html.dark .settings-stat-value,
 }
 
 /* Stat label styling in dark theme */
-html.dark .page-header .stat-label,
+html.dark .app-page-header .stat-label,
 html.dark .page-header-compact .stat-label,
 html.dark .page-header-content .stat-label,
 html.dark .settings-stat-label,
-[data-theme="dark"] .page-header .stat-label,
+[data-theme="dark"] .app-page-header .stat-label,
 [data-theme="dark"] .page-header-compact .stat-label,
 [data-theme="dark"] .page-header-content .stat-label,
 [data-theme="dark"] .settings-stat-label,
-.dark .page-header .stat-label,
+.dark .app-page-header .stat-label,
 .dark .page-header-compact .stat-label,
 .dark .page-header-content .stat-label,
 .dark .settings-stat-label {
@@ -2334,15 +2401,15 @@ html.dark .settings-stat-label,
 }
 
 /* Stat icon enhanced styling */
-html.dark .page-header .stat-icon,
+html.dark .app-page-header .stat-icon,
 html.dark .page-header-compact .stat-icon,
 html.dark .page-header-content .stat-icon,
 html.dark .settings-stat-icon,
-[data-theme="dark"] .page-header .stat-icon,
+[data-theme="dark"] .app-page-header .stat-icon,
 [data-theme="dark"] .page-header-compact .stat-icon,
 [data-theme="dark"] .page-header-content .stat-icon,
 [data-theme="dark"] .settings-stat-icon,
-.dark .page-header .stat-icon,
+.dark .app-page-header .stat-icon,
 .dark .page-header-compact .stat-icon,
 .dark .page-header-content .stat-icon,
 .dark .settings-stat-icon {
@@ -2351,13 +2418,13 @@ html.dark .settings-stat-icon,
 }
 
 /* Stat icon hover effect */
-html.dark .page-header .stat-card:hover .stat-icon,
+html.dark .app-page-header .stat-card:hover .stat-icon,
 html.dark .page-header-compact .stat-card-compact:hover .stat-icon,
 html.dark .page-header-content .stat-card:hover .stat-icon,
-[data-theme="dark"] .page-header .stat-card:hover .stat-icon,
+[data-theme="dark"] .app-page-header .stat-card:hover .stat-icon,
 [data-theme="dark"] .page-header-compact .stat-card-compact:hover .stat-icon,
 [data-theme="dark"] .page-header-content .stat-card:hover .stat-icon,
-.dark .page-header .stat-card:hover .stat-icon,
+.dark .app-page-header .stat-card:hover .stat-icon,
 .dark .page-header-compact .stat-card-compact:hover .stat-icon,
 .dark .page-header-content .stat-card:hover .stat-icon {
   filter: brightness(1.4) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4)) !important;
@@ -2365,30 +2432,30 @@ html.dark .page-header-content .stat-card:hover .stat-icon,
 }
 
 /* Enhanced background decoration for dark theme */
-html.dark .page-header .header-background,
+html.dark .app-page-header .header-background,
 html.dark .page-header-compact .header-background,
-[data-theme="dark"] .page-header .header-background,
+[data-theme="dark"] .app-page-header .header-background,
 [data-theme="dark"] .page-header-compact .header-background,
-.dark .page-header .header-background,
+.dark .app-page-header .header-background,
 .dark .page-header-compact .header-background {
   opacity: 1 !important;
 }
 
-html.dark .page-header .header-gradient,
+html.dark .app-page-header .header-gradient,
 html.dark .page-header-compact .header-gradient,
-[data-theme="dark"] .page-header .header-gradient,
+[data-theme="dark"] .app-page-header .header-gradient,
 [data-theme="dark"] .page-header-compact .header-gradient,
-.dark .page-header .header-gradient,
+.dark .app-page-header .header-gradient,
 .dark .page-header-compact .header-gradient {
-  background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 50%, #6d28d9 100%) !important;
+  background: var(--header-bg) !important;
   opacity: 0.15 !important;
 }
 
-html.dark .page-header .header-pattern,
+html.dark .app-page-header .header-pattern,
 html.dark .page-header-compact .header-pattern,
-[data-theme="dark"] .page-header .header-pattern,
+[data-theme="dark"] .app-page-header .header-pattern,
 [data-theme="dark"] .page-header-compact .header-pattern,
-.dark .page-header .header-pattern,
+.dark .app-page-header .header-pattern,
 .dark .page-header-compact .header-pattern {
   background-image:
     radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%),

@@ -694,7 +694,7 @@ onMounted(() => {
     border-color: var(--action-primary);
     background: var(--surface-sunken);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--action-primary) 15%, transparent);
   }
 
   .option-icon {
@@ -703,7 +703,7 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, var(--action-primary), var(--action-primary-dark));
+    background: linear-gradient(135deg, var(--action-primary), var(--action-primary-active));
     border-radius: 12px;
     color: white;
     font-size: 24px;

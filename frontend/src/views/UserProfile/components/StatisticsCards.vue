@@ -223,7 +223,7 @@ const formatNumber = (num) => {
 </script>
 
 <style scoped>
-/* 样式已迁移到 @/styles/pages/profile.css，通过主入口自动加载 */
+/* profile.css is @deprecated/not imported; keep styles in this SFC. */
 
 .statistics-cards {
   margin-bottom: var(--spacing-6, 24px);

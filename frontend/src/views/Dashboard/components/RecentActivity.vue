@@ -440,9 +440,9 @@ watch(
 
   &:hover {
     background: rgba(255, 255, 255, 0.9) !important;
-    color: #667eea !important;
-    border-color: #667eea !important;
-    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2) !important;
+    color: var(--action-primary) !important;
+    border-color: var(--action-primary) !important;
+    box-shadow: 0 4px 8px color-mix(in srgb, var(--action-primary) 20%, transparent) !important;
     transform: translateY(-1px);
   }
 
@@ -600,7 +600,7 @@ html.dark .header-action-button,
       transform: scale(1.02);
       .el-icon {
         opacity: 0.8;
-        color: #667eea;
+        color: var(--action-primary);
       }
     }
   }
