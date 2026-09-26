@@ -228,6 +228,7 @@ export function useConfigIntegration() {
    * 获取默认平台列表
    */
   const getDefaultPlatforms = () => {
+    // 与 PublisherFactory 对齐：wechat / weibo / xiaohongshu / toutiao（知乎仅采集）
     return [
       {
         id: "wechat",
@@ -244,20 +245,6 @@ export function useConfigIntegration() {
         connected: false,
       },
       {
-        id: "zhihu",
-        name: "知乎",
-        value: "zhihu",
-        enabled: false,
-        connected: false,
-      },
-      {
-        id: "toutiao",
-        name: "今日头条",
-        value: "toutiao",
-        enabled: false,
-        connected: false,
-      },
-      {
         id: "xiaohongshu",
         name: "小红书",
         value: "xiaohongshu",
@@ -265,9 +252,9 @@ export function useConfigIntegration() {
         connected: false,
       },
       {
-        id: "douyin",
-        name: "抖音",
-        value: "douyin",
+        id: "toutiao",
+        name: "今日头条",
+        value: "toutiao",
         enabled: false,
         connected: false,
       },

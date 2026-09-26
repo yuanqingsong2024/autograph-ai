@@ -39,28 +39,28 @@
         </el-select>
         <div class="platform-checkboxes">
           <el-checkbox-group v-model="form.platforms" :disabled="isPublishing">
+            <el-checkbox label="wechat">
+              <span class="platform-label">
+                <span class="platform-icon">💬</span>
+                微信
+              </span>
+            </el-checkbox>
             <el-checkbox label="weibo">
               <span class="platform-label">
                 <span class="platform-icon">🔥</span>
                 微博
               </span>
             </el-checkbox>
-            <el-checkbox label="zhihu">
+            <el-checkbox label="xiaohongshu">
               <span class="platform-label">
-                <span class="platform-icon">💡</span>
-                知乎
+                <span class="platform-icon">📕</span>
+                小红书
               </span>
             </el-checkbox>
-            <el-checkbox label="douyin">
+            <el-checkbox label="toutiao">
               <span class="platform-label">
-                <span class="platform-icon">🎵</span>
-                抖音
-              </span>
-            </el-checkbox>
-            <el-checkbox label="wechat">
-              <span class="platform-label">
-                <span class="platform-icon">💬</span>
-                微信
+                <span class="platform-icon">📰</span>
+                头条
               </span>
             </el-checkbox>
           </el-checkbox-group>
@@ -602,8 +602,7 @@ const loadHistory = async () => {
         title: "人工智能发展趋势",
         platforms: [
           { name: "weibo", success: true },
-          { name: "zhihu", success: true },
-        ],
+                  ],
         time: "今天 16:00",
       },
       {
