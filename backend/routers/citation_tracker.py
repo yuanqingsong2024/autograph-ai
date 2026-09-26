@@ -90,9 +90,24 @@ async def check_citation(
             success=True,
             message=f"在 {result.platform_name} 的检测完成",
             data={
+                # 基础结果
                 "platform": result.platform,
                 "platform_name": result.platform_name,
                 "was_cited": result.was_cited,
+                # 诚实引用字段
+                "source_type": "generic_web_search",
+                "verification_status": "observed" if result.was_cited else "unsupported",
+                "methodology": {
+                    "method": "jina_web_search",
+                    "source": "s.jina.ai",
+                    "confidence": "low",
+                    "note": "非官方 AI 平台引用 API"
+                },
+                "claim_level": "web_search_signal_only",
+                "platform_capability": {
+                    "supports_citation_check": AI_PLATFORMS.get(request.platform, {}).get("supports_citation_check", False)
+                },
+                # 其他字段
                 "citation_url": result.citation_url,
                 "citation_snippet": result.citation_snippet,
                 "citation_position": result.citation_position,
@@ -111,11 +126,23 @@ async def check_citation(
         )
         
         summary = tracker.summarize_citations(results)
-        
+
         return BaseResponse(
             success=True,
             message=f"全平台扫描完成，发现 {summary.total_citations} 处引用",
             data={
+                # 诚实引用说明
+                "honesty_notice": {
+                    "source_type": "generic_web_search",
+                    "verification_status": "observed",
+                    "methodology": {
+                        "method": "jina_web_search",
+                        "source": "s.jina.ai",
+                        "confidence": "low",
+                        "note": "非官方 AI 平台引用 API，仅供参考"
+                    },
+                    "claim_level": "web_search_signal_only"
+                },
                 "summary": {
                     "total_tracked": summary.total_tracked,
                     "platforms_cited": summary.platforms_cited,
@@ -127,6 +154,8 @@ async def check_citation(
                         "platform": r.platform,
                         "platform_name": r.platform_name,
                         "was_cited": r.was_cited,
+                        "source_type": "generic_web_search",
+                        "verification_status": "observed" if r.was_cited else "unsupported",
                         "citation_url": r.citation_url,
                         "citation_snippet": r.citation_snippet[:300] if r.citation_snippet else None,
                         "citation_position": r.citation_position,

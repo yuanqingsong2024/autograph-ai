@@ -12,6 +12,12 @@ try:
 except ImportError:
     from middleware.auth_middleware import get_current_user
 
+# 配额检查
+try:
+    from backend.middleware.quota_middleware import require_quota, QuotaFeature
+except ImportError:
+    from middleware.quota_middleware import require_quota, QuotaFeature
+
 # 导入 SDK 分析器
 try:
     from autograph_content_sdk.analyzers.geo_citability import GEOCitabilityScorer
@@ -140,6 +146,28 @@ async def analyze_geo_score(
     基于 Princeton/Georgia Tech/IIT Delhi 2024 研究，
     评估内容被 AI 搜索引擎引用的可能性。
     """
+    # 配额检查
+    try:
+        from backend.services.quota_engine import QuotaEngine, QuotaExceededError
+        org_id = current_user.get('org_id') or current_user.get('user_id', 1)
+        plan = current_user.get('plan', 'free')
+        engine = QuotaEngine()
+        quota_info = await engine.consume_or_raise(org_id, plan, "geo_score")
+    except QuotaExceededError as e:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error": "配额不足",
+                "message": "您的 Citability 评分配额已用完，请升级套餐或等待下月重置",
+                "quota_type": "geo_score",
+                "limit": e.limit,
+                "current": e.current
+            }
+        )
+    except Exception:
+        # 非配额错误，继续执行
+        quota_info = None
+
     import time
 
     # 检查缓存
