@@ -211,11 +211,11 @@ onMounted(() => {
   --dashboard-border: var(--border-subtle);
   --dashboard-accent: var(--action-primary);
   width: 100%;
-  max-width: none;
+  max-width: 100%;
   min-width: 0;
   align-self: stretch;
   min-height: 100%;
-  padding: 32px 24px 32px;
+  padding: 0;
   box-sizing: border-box;
   background-color: var(--dashboard-bg);
   background-image: none;

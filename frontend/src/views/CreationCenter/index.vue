@@ -442,8 +442,9 @@ onUnmounted(() => {
 
 .geo-shell {
   width: 100%;
-  max-width: none;
+  max-width: 100%;
   margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -453,16 +454,18 @@ onUnmounted(() => {
 
 .geo-header {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  text-align: left;
 }
 
 .geo-header-left {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  text-align: left;
 }
 
 .geo-title {
@@ -474,17 +477,14 @@ onUnmounted(() => {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.3px;
-}
-
-.geo-title-icon {
-  font-size: 22px;
-  color: var(--geo-accent);
+  text-align: left;
 }
 
 .geo-subtitle {
   margin: 0;
   font-size: 13px;
   color: var(--geo-text-muted);
+  text-align: left;
 }
 
 .geo-live-chip {
