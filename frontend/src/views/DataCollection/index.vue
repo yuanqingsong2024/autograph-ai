@@ -1,5 +1,8 @@
 <template>
   <div class="data-collection page-background">
+
+    <div class="page-track">
+
     <!-- 主内容区域容器 -->
     <div class="data-collection-container">
       <!-- 左侧主内容区域 -->
@@ -139,7 +142,9 @@
 
     <!-- 右侧浮动工具栏 - Requirements 1.1, 1.2, 1.3, 1.4, 1.5 -->
     <FloatingToolbar @topic-click="handleTopicClick" @refresh="refreshData" />
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>
@@ -783,8 +788,10 @@ onBeforeUnmount(() => {
 
 .data-collection-container {
   width: 100%;
-  max-width: var(--page-container-max-width, none);
-  padding: var(--page-top-spacing, 12px) var(--page-side-spacing, 12px);
+  /* width/padding owned by .page-track */
+  width: 100%;
+  max-width: none;
+  padding: 0;
   /* 工具栏悬浮，不占用内容区域空间 */
   box-sizing: border-box;
 }

@@ -1,5 +1,8 @@
 <template>
   <div class="geo-brands page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="page-container">
       <div class="main-content-area">
         <PageHeader
@@ -114,7 +117,9 @@
         </el-dialog>
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -213,8 +218,10 @@ onMounted(() => {
 }
 
 .page-container {
-  max-width: 1400px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .main-content-area {

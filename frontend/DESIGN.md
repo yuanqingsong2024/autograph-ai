@@ -121,8 +121,8 @@
 | `--text-disabled` | 禁用 | `#9ca3af` | `#475569` |
 | `--text-inverse` | 强调底上的反色 | `#ffffff` | `#0f172a` |
 | `--border-strong/default/subtle` | 边框 | `#cbd5e1/#dbe2ec/#e6ebf3` | `#334155/#2b3648/#222c3c` |
-| `--action-primary(-hover/-active/-focus)` | 交互蓝 | `#2563eb/...` | `#60a5fa/...` |
-| `--status-success/warning/danger/info` | 状态 | `#15803d/#b45309/#dc2626/#1d4ed8` | `#4ade80/#fbbf24/#f87171/#60a5fa` |
+| `--action-primary(-hover/-active/-focus)` | Google Blue | `#1a73e8/#1967d2/#1557b0/#1a73e8` | `#8ab4f8/#aecbfa/#669df6/#8ab4f8` |
+| `--status-success/warning/danger/info` | 状态 | `#188038/#e37400/#d93025/#1a73e8` | `#81c995/#fdd663/#f28b82/#8ab4f8` |
 
 WCAG 断言（`theme-contract.spec.ts`）：
 - 正文令牌（`text-strong` / `text-primary` / `text-secondary`）相对 `surface-card` ≥ 4.5:1；

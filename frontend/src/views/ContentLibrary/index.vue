@@ -1,5 +1,8 @@
 <template>
   <div class="content-library page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="content-library-container">
       <div class="main-content-area">
         <!-- 页面头部 -->
@@ -123,7 +126,9 @@
       :items="getContextMenuItems"
       @close="hideContextMenu"
     />
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>

@@ -1,5 +1,8 @@
 <template>
   <div class="competitor-analysis page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="competitor-analysis-container">
       <div class="main-content-area">
         <PageHeader
@@ -287,7 +290,9 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -508,8 +513,10 @@ function averageScore(items: any[], key: string): number {
 }
 
 .competitor-analysis-container {
-  max-width: 1600px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .page-header-compact {

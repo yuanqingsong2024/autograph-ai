@@ -1,5 +1,8 @@
 <template>
-  <div class="message-center">
+  <div class="message-center page-background">
+
+    <div class="page-track page-track--wide">
+
     <!-- 页面标题 -->
     <div class="page-header">
       <h1 class="page-title">
@@ -197,7 +200,9 @@
         </div>
       </el-card>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -245,7 +250,10 @@ const {
 
 <style lang="scss" scoped>
 .message-center {
-  padding: 20px;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  padding: 0;
 }
 
 .page-header {
@@ -260,7 +268,7 @@ const {
     gap: 12px;
     font-size: 28px;
     font-weight: 700;
-    color: #303133;
+    color: var(--text-ink, var(--el-text-color-primary));
     margin: 0;
   }
 
@@ -312,7 +320,7 @@ const {
       .stat-number {
         font-size: 24px;
         font-weight: 700;
-        color: #303133;
+        color: var(--text-ink, var(--el-text-color-primary));
         line-height: 1;
         margin-bottom: 4px;
 
@@ -323,7 +331,7 @@ const {
 
       .stat-label {
         font-size: 14px;
-        color: #606266;
+        color: var(--text-secondary, var(--el-text-color-regular));
       }
     }
   }
@@ -424,19 +432,19 @@ const {
         .message-title {
           font-size: 16px;
           font-weight: 600;
-          color: #303133;
+          color: var(--text-ink, var(--el-text-color-primary));
           margin: 0;
         }
 
         .message-time {
           font-size: 12px;
-          color: #909399;
+          color: var(--text-muted, var(--el-text-color-secondary));
         }
       }
 
       .message-body {
         font-size: 14px;
-        color: #606266;
+        color: var(--text-secondary, var(--el-text-color-regular));
         line-height: 1.6;
         margin: 0 0 12px 0;
       }
@@ -448,7 +456,7 @@ const {
 
         .message-source {
           font-size: 12px;
-          color: #909399;
+          color: var(--text-muted, var(--el-text-color-secondary));
         }
       }
     }

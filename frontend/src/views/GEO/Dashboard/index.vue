@@ -1,6 +1,6 @@
 <template>
   <div class="geo-dashboard page-background">
-    <div class="page-track">
+    <div class="page-track page-track--wide">
     <div class="dashboard-container">
       <div class="main-content-area">
 

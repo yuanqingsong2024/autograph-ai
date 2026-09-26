@@ -1,5 +1,8 @@
 <template>
   <div class="ai-generation page-background">
+
+    <div class="page-track">
+
     <!-- 主内容区域容器 -->
     <div class="ai-generation-container">
       <!-- 左侧主内容区域 -->
@@ -273,7 +276,9 @@
         </div>
       </el-tooltip>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>

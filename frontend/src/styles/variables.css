@@ -8,14 +8,14 @@
    * 色彩系统
    * ======================================== */
   
-  /* 主色 - 渐变蓝紫 */
-  --color-primary: #667eea;
-  --color-primary-light: #8b9ef5;
-  --color-primary-dark: #4f5ec9;
-  --color-primary-rgb: 102, 126, 234;
+  /* 主色 — 对齐 theme-contract Google Blue（遗留兼容，新代码用 --action-primary） */
+  --color-primary: #1a73e8;
+  --color-primary-light: #8ab4f8;
+  --color-primary-dark: #1557b0;
+  --color-primary-rgb: 26, 115, 232;
   
-  /* 辅助主色 */
-  --color-secondary: #764ba2;
+  /* 辅助主色（legacy 渐变终点；新 UI 勿再引入第二套品牌色） */
+  --color-secondary: #1557b0;
   --color-secondary-light: #9575cd;
   --color-secondary-dark: #5e3a91;
   

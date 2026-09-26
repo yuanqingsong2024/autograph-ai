@@ -42,19 +42,32 @@
   --border-default: #dbe2ec;
   --border-subtle: #e6ebf3;
 
-  /* ==================== Actions ==================== */
-  --action-primary: #667eea;
-  --action-primary-hover: #5a67d8;
-  --action-primary-active: #4c5fd0;
-  --action-primary-focus: #5a67d8;
-  /* 强调紫：仪表盘可交互元素（快捷操作图标、焦点环） */
-  --action-accent: #667eea;
+  /* ==================== Actions (Google Blue 600 family) ==================== */
+  --action-primary: #1a73e8;
+  --action-primary-hover: #1967d2;
+  --action-primary-active: #1557b0;
+  --action-primary-focus: #1a73e8;
+  /* 强调色与主色同系，避免第二套品牌色 */
+  --action-accent: #1a73e8;
 
-  /* ==================== Statuses ==================== */
-  --status-success: #15803d;
-  --status-warning: #b45309;
-  --status-danger: #dc2626;
-  --status-info: #1d4ed8;
+  /* Element Plus primary tint bridges (Google Blue scale) */
+  --color-primary-light-1: #2b7de9;
+  --color-primary-light-2: #3c87eb;
+  --color-primary-light-3: #4d91ed;
+  --color-primary-light-4: #5e9bef;
+  --color-primary-light-5: #6fa5f1;
+  --color-primary-light-6: #8bb5f4;
+  --color-primary-light-7: #a7c5f7;
+  --color-primary-light-8: #c3d5fa;
+  --color-primary-light-9: #e8f0fe;
+  --color-primary-dark-1: #1765cc;
+  --color-primary-dark-2: #1557b0;
+
+  /* ==================== Statuses (Material-like) ==================== */
+  --status-success: #188038;
+  --status-warning: #e37400;
+  --status-danger: #d93025;
+  --status-info: #1a73e8;
 
   /* Elevation and translucent surfaces */
   --shadow-card: var(--shadow-md, var(--color-shadow-base));
@@ -207,18 +220,30 @@ body.dark,
   --border-default: #2b3648;
   --border-subtle: #222c3c;
 
-  /* ==================== Actions ==================== */
-  --action-primary: #8b9cf7;
-  --action-primary-hover: #a5b3fa;
-  --action-primary-active: #7c8cf0;
-  --action-primary-focus: #a5b3fa;
-  --action-accent: #8b9cf7;
+  /* ==================== Actions (Google Blue 300 family on dark) ==================== */
+  --action-primary: #8ab4f8;
+  --action-primary-hover: #aecbfa;
+  --action-primary-active: #669df6;
+  --action-primary-focus: #8ab4f8;
+  --action-accent: #8ab4f8;
 
-  /* ==================== Statuses ==================== */
-  --status-success: #4ade80;
-  --status-warning: #fbbf24;
-  --status-danger: #f87171;
-  --status-info: #60a5fa;
+  --color-primary-light-1: #9bbff9;
+  --color-primary-light-2: #accaf9;
+  --color-primary-light-3: #bdd5fa;
+  --color-primary-light-4: #cedffb;
+  --color-primary-light-5: #dfeafc;
+  --color-primary-light-6: #e8f0fe;
+  --color-primary-light-7: #eef4fe;
+  --color-primary-light-8: #f3f7fe;
+  --color-primary-light-9: #f8faff;
+  --color-primary-dark-1: #669df6;
+  --color-primary-dark-2: #4c8df5;
+
+  /* ==================== Statuses (Material-like on dark) ==================== */
+  --status-success: #81c995;
+  --status-warning: #fdd663;
+  --status-danger: #f28b82;
+  --status-info: #8ab4f8;
 
   --shadow-card: var(--shadow-md, var(--color-shadow-base));
   --glass-background: var(--gradient-glass, var(--bg-glass-default));

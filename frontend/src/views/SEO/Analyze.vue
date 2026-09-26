@@ -1,5 +1,8 @@
 <template>
   <div class="seo-analyze page-background">
+
+    <div class="page-track">
+
     <div class="seo-analyze-container">
       <div class="main-content-area">
         <PageHeader
@@ -278,7 +281,9 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>
@@ -377,9 +382,11 @@ function handleReset() {
 }
 
 .seo-analyze-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px;
+  /* width/padding owned by .page-track */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .input-card {

@@ -298,8 +298,9 @@ onMounted(() => {
 }
 
 .dashboard-content {
-  width: min(100%, 1180px);
-  margin: 0 auto;
+  /* width owned by outer .page-track */
+  width: 100%;
+  margin: 0;
   padding: 0;
   box-sizing: border-box;
   overflow: hidden;
@@ -608,9 +609,10 @@ onMounted(() => {
 .dashboard .dashboard-content,
 .dashboard .quick-actions-card,
 .dashboard .dashboard-tabs {
-  width: min(100%, 1180px) !important;
-  max-width: 1180px !important;
-  min-width: 0 !important;
+  /* Do not re-assert 1180 — .page-track is the single width source */
+  width: 100%;
+  max-width: none;
+  min-width: 0;
   margin-left: 0;
   margin-right: 0;
   box-sizing: border-box;

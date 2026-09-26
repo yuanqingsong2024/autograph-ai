@@ -7,7 +7,7 @@
  * 
  * 设计目标：
  * 1. 统一布局结构：所有页面采用一致的容器结构和层级关系
- * 2. 最大化内容宽度：移除max-width限制，减少边距，让内容区域填满可用空间
+ * 2. 内容宽度由 .page-track / .page-track--wide 统一；本文件不再与轨道竞争 max-width
  * 3. 紧凑间距：使用12px作为标准间距，减少视觉空白
  * 4. 消除重复：使用共享CSS变量和组件，避免样式重复定义
  * 5. 响应式支持：根据屏幕尺寸动态调整边距
@@ -41,9 +41,9 @@
   --header-stat-value-size: 18px;
   --header-stat-label-size: 12px;
   
-  /* 容器变量 */
+  /* 容器变量 — padding/max-width 交给 .page-track；此处归零避免叠加 */
   --page-container-max-width: none;
-  --page-container-padding: var(--page-top-spacing) var(--page-side-spacing); /* 统一使用 page-side-spacing 作为左右边距 */
+  --page-container-padding: 0;
   
   /* 主内容区域变量 */
   --main-content-gap: var(--section-gap);
@@ -104,8 +104,9 @@
 .creation-center-container,
 .content-library-container {
   width: 100%;
-  max-width: var(--page-container-max-width, none);
-  padding: var(--page-container-padding, var(--page-top-spacing) var(--page-side-spacing)); /* 统一左右边距 */
+  max-width: none;
+  /* 页面级 padding/max-width 由外层 .page-track 负责 */
+  padding: 0;
   box-sizing: border-box;
 }
 
@@ -184,10 +185,10 @@
   max-width: none;
 }
 
-/* 受限宽度内容区域（保留旧版兼容） */
+/* 受限宽度内容区域 — deprecated: prefer .page-track / .page-track--wide */
 .content-constrained {
   width: 100%;
-  max-width: 1400px;
+  max-width: var(--page-track-wide-max-width, 1440px);
   margin-left: auto;
   margin-right: auto;
 }

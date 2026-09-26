@@ -1,12 +1,11 @@
 /**
  * 统一页面容器样式
  * 适用于所有主要页面：Dashboard, Publishing, AIGeneration, DataCollection, Settings
- * 
- * 用途：
- * - 统一所有页面的背景渐变
- * - 统一页面装饰元素
- * - 统一响应式布局
- * - 统一暗色主题适配
+ *
+ * 内容轨道（page-track）是页面宽度/居中/padding 的唯一来源：
+ * - 默认 .page-track = max-width 1180px 居中，padding 32px 24px
+ * - .page-track--wide = 数据密集页（max-width 1440px）
+ * 勿在业务页再写页面级 max-width / 左右 padding 与轨道竞争。
  */
 
 :root {
@@ -16,56 +15,89 @@
   --page-padding: 20px;
   --page-padding-mobile: 16px;
   --page-max-width: 100%;
-  
+
+  /* 内容轨道（单一来源） */
+  --page-track-max-width: 1180px;
+  --page-track-wide-max-width: 1440px;
+  --page-track-padding-y: 32px;
+  --page-track-padding-x: 24px;
+
   /* 页面装饰背景 */
   --page-decoration-height: 400px;
   --page-decoration-opacity-light: 0.05;
   --page-decoration-opacity-dark: 0.08;
-  --page-decoration-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --page-decoration-gradient: linear-gradient(135deg, var(--action-primary, #1a73e8) 0%, var(--action-primary-active, #1557b0) 100%);
 }
 
-/* ===== 统一页面容器 ===== */
-.page-track,
-.page-container,
-.geo-analyze-container,
-.geo-optimize-container,
-.geo-brands-container,
-.brand-monitor-container {
-  width: 100% !important;
-  max-width: 100% !important;
-  margin: 0 !important;
-  padding: 32px 24px !important;
+/* ===== 内容轨道（page-track）— 页面宽度唯一来源 ===== */
+.page-track {
+  width: 100%;
+  max-width: var(--page-track-max-width);
+  margin-inline: auto;
+  padding: var(--page-track-padding-y) var(--page-track-padding-x);
   box-sizing: border-box;
 }
 
+.page-track--wide {
+  max-width: var(--page-track-wide-max-width);
+}
+
 @media (max-width: 1024px) {
-  .page-track,
-  .page-container,
-  .geo-analyze-container,
-  .geo-optimize-container,
-  .geo-brands-container,
-  .brand-monitor-container {
-    padding: 24px 16px !important;
+  .page-track {
+    max-width: 100%;
+    padding: 24px 16px;
   }
 }
 
 @media (max-width: 768px) {
-  .page-track,
-  .page-container,
-  .geo-analyze-container,
-  .geo-optimize-container,
-  .geo-brands-container,
-  .brand-monitor-container {
-    padding: 16px 12px !important;
+  .page-track {
+    padding: 16px 12px 24px;
   }
 }
 
+/* 轨道内嵌套容器不再叠加页面级 padding / max-width */
 .page-track .page-container,
 .page-track .settings-container,
-.page-track .dashboard-container {
+.page-track .dashboard-container,
+.page-track .website-audit-container,
+.page-track .pricing-page,
+.page-track .geo-analyze-container,
+.page-track .geo-optimize-container,
+.page-track .geo-brands-container,
+.page-track .brand-monitor-container,
+.page-track .seo-analyze-container,
+.page-track .seo-optimize-container,
+.page-track .technical-seo-container,
+.page-track .geo-site-audit-container,
+.page-track .geo-citability-container,
+.page-track .keyword-research-container,
+.page-track .competitor-analysis-container,
+.page-track .workspace-container,
+.page-track .content-library-container,
+.page-track .data-collection-container,
+.page-track .ai-generation-container,
+.page-track .publishing-container,
+.page-track .user-profile-container,
+.page-track .workflows-page,
+.page-track .message-center,
+.page-track .citation-tracker,
+.page-track .geo-promotion,
+.page-track .geo-monitor {
+  width: 100%;
   max-width: none;
   margin: 0;
-  padding: 0 !important;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* 遗留全宽容器别名（不含 page-track，避免 100% !important 覆盖轨道） */
+.geo-analyze-container,
+.geo-optimize-container,
+.geo-brands-container,
+.brand-monitor-container {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .page-container {
@@ -76,6 +108,8 @@
   background: var(--page-bg-light);
   min-height: 100vh;
   position: relative;
+  /* 页面级左右 padding 由 .page-track 负责；此处不再叠加 */
+  padding: 0;
 }
 
 /* 页面装饰背景 - 顶部渐变装饰 */
@@ -134,32 +168,15 @@ html.dark .page-container .main-content-area,
   color: var(--theme-text-primary, #e5eaf3);
 }
 
-/* ===== 响应式设计 ===== */
+/* ===== 响应式设计（装饰高度；padding 由 .page-track 负责） ===== */
 
-/* 平板设备 */
-@media (max-width: 1024px) {
-  .page-container {
-    padding: 0 var(--page-padding);
-  }
-}
-
-/* 移动设备 */
 @media (max-width: 768px) {
-  .page-container {
-    padding: 0 var(--page-padding-mobile);
-  }
-  
   :root {
     --page-decoration-height: 300px;
   }
 }
 
-/* 小屏移动设备 */
 @media (max-width: 480px) {
-  .page-container {
-    padding: 0 12px;
-  }
-  
   :root {
     --page-decoration-height: 250px;
   }

@@ -41,17 +41,17 @@
 
   /* ==================== Brand / Primary ==================== */
   --el-color-primary: var(--action-primary);
-  --el-color-primary-light-1: var(--color-primary-light-1, #53a8ff);
-  --el-color-primary-light-2: var(--color-primary-light-2, #66b1ff);
-  --el-color-primary-light-3: var(--color-primary-light-3, #79bbff);
-  --el-color-primary-light-4: var(--color-primary-light-4, #8cc5ff);
-  --el-color-primary-light-5: var(--color-primary-light-5, #a0cfff);
-  --el-color-primary-light-6: var(--color-primary-light-6, #b3d8ff);
-  --el-color-primary-light-7: var(--color-primary-light-7, #c6e2ff);
-  --el-color-primary-light-8: var(--color-primary-light-8, #d9ecff);
-  --el-color-primary-light-9: var(--color-primary-light-9, #ecf5ff);
-  --el-color-primary-dark-1: var(--color-primary-dark-1, #337ecc);
-  --el-color-primary-dark-2: var(--color-primary-dark-2, #2d6eb3);
+  --el-color-primary-light-1: var(--color-primary-light-1, #2b7de9);
+  --el-color-primary-light-2: var(--color-primary-light-2, #3c87eb);
+  --el-color-primary-light-3: var(--color-primary-light-3, #4d91ed);
+  --el-color-primary-light-4: var(--color-primary-light-4, #5e9bef);
+  --el-color-primary-light-5: var(--color-primary-light-5, #6fa5f1);
+  --el-color-primary-light-6: var(--color-primary-light-6, #8bb5f4);
+  --el-color-primary-light-7: var(--color-primary-light-7, #a7c5f7);
+  --el-color-primary-light-8: var(--color-primary-light-8, #c3d5fa);
+  --el-color-primary-light-9: var(--color-primary-light-9, #e8f0fe);
+  --el-color-primary-dark-1: var(--color-primary-dark-1, #1765cc);
+  --el-color-primary-dark-2: var(--color-primary-dark-2, #1557b0);
 
   /* ==================== Functional / Status ==================== */
   --el-color-success: var(--status-success);

@@ -1,5 +1,8 @@
 <template>
   <div class="user-profile-page page-background">
+
+    <div class="page-track">
+
     <!-- 统一容器包装 -->
     <div class="user-profile-container">
       <div class="main-content-area">
@@ -81,7 +84,9 @@
         />
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>

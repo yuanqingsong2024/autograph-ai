@@ -258,13 +258,10 @@ onUnmounted(() => {
 
 .app-main {
   flex: 1;
-  padding: 6px 0; /* 减少上下 padding，优化内容区域间距 */
-  /* 使用统一的页面背景色，与 page-background.css 保持一致 */
-  background: var(
-    --page-bg-light-gradient,
-    linear-gradient(135deg, #faf9f7 0%, #f5f3f0 100%)
-  );
-  background-color: var(--page-bg-light, #faf9f7);
+  /* Shell only: background + scroll. Business vertical padding lives in .page-track. */
+  padding: 0;
+  background: var(--surface-page, var(--page-bg-light, #f7f8fa));
+  background-color: var(--surface-page, var(--page-bg-light, #f7f8fa));
   overflow-y: auto;
   overflow-x: hidden;
   height: auto;
@@ -272,7 +269,7 @@ onUnmounted(() => {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  transition: all 0.3s ease;
+  transition: background-color 0.3s ease, color 0.3s ease;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -355,13 +352,13 @@ onUnmounted(() => {
 // 响应式设计
 @media (max-width: 768px) {
   .app-main {
-    padding: 4px 0; /* 移动端减少上下 padding */
+    padding: 0;
   }
 }
 
 @media (max-width: 480px) {
   .app-main {
-    padding: 4px 0; /* 小屏幕减少上下 padding */
+    padding: 0;
   }
 }
 
@@ -375,21 +372,17 @@ onUnmounted(() => {
   }
 
   .navbar-drag-overlay {
-    background: rgba(102, 126, 234, 0.25);
+    background: color-mix(in srgb, var(--action-primary) 25%, transparent);
 
     &:hover {
-      background: rgba(102, 126, 234, 0.45);
-      box-shadow: inset 0 0 10px rgba(102, 126, 234, 0.6);
+      background: color-mix(in srgb, var(--action-primary) 45%, transparent);
+      box-shadow: inset 0 0 10px color-mix(in srgb, var(--action-primary) 60%, transparent);
     }
   }
 
   .app-main {
-    /* 深色主题使用统一的页面背景色 */
-    background: var(
-      --page-bg-dark-gradient,
-      linear-gradient(135deg, #0f172a 0%, #1e293b 100%)
-    );
-    background-color: var(--page-bg-dark, #0f172a);
+    background: var(--surface-page, var(--page-bg-dark, #0f1420));
+    background-color: var(--surface-page, var(--page-bg-dark, #0f1420));
     color: var(--theme-text-primary);
   }
 

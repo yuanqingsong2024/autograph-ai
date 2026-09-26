@@ -1,5 +1,8 @@
 <template>
   <div class="brand-monitor page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="brand-monitor-container">
       <div class="main-content-area">
         <PageHeader
@@ -211,7 +214,9 @@
         </template>
       </el-dialog>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -384,8 +389,10 @@ function formatDate(dateStr: string): string {
 }
 
 .brand-monitor-container {
-  max-width: 1600px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .page-header-compact {

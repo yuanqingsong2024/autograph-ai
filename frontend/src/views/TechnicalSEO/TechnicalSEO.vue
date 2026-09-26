@@ -1,5 +1,8 @@
 <template>
   <div class="technical-seo page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="technical-seo-container">
       <div class="main-content-area">
         <PageHeader
@@ -307,7 +310,9 @@
         </div>
       </div>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -488,9 +493,11 @@ const formatIssueType = (type: string) => {
 }
 
 .technical-seo-container {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 0 16px 32px;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .page-header-compact {

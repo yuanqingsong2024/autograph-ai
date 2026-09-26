@@ -1,5 +1,8 @@
 <template>
   <div class="seo-optimize page-background">
+
+    <div class="page-track">
+
     <div class="seo-optimize-container">
       <div class="main-content-area">
         <PageHeader
@@ -320,7 +323,9 @@
         </div>
       </el-dialog>
     </div>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup>
@@ -482,9 +487,11 @@ function formatTime(iso) {
 }
 
 .seo-optimize-container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 24px;
+  /* width/padding owned by .page-track */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .optimize-layout {
