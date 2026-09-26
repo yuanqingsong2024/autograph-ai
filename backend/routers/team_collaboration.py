@@ -1,29 +1,27 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-团队协作 API 路由
+团队协作 API 路由（AG-GAP-009）
 
-提供活动流、评论、共享库等团队协作功能
+持久化模型尚未落地（无 org 隔离活动流/评论/共享关键词表）。
+产品策略：入口不可见 + 本路由返回空态 / 503 FEATURE_NOT_AVAILABLE，
+禁止 sample_activities、「张三」等演示数据；重启后也不会假落库。
+
+协同编辑 WebSocket（/ws/collaboration）为独立 Yjs 通道，不在本文件范围。
 """
 
 from typing import List, Optional
-from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-import os
-import sys
 
-_backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_project_root = os.path.dirname(_backend_dir)
-
-for _p in [_project_root, _backend_dir]:
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-from fastapi import APIRouter, Depends, HTTPException, Query
 from backend.middleware.auth_middleware import get_current_user
-from backend.core.organization_deps import User, get_db
+from backend.core.organization_deps import get_db
 
-router = APIRouter(prefix="/api/v1/collaboration", tags=["团队协作"])
+router = APIRouter(prefix="/api/v1/collaboration", tags=["团队协作（未开放）"])
+
+FEATURE_CODE = "FEATURE_NOT_AVAILABLE"
+FEATURE_MESSAGE = "团队协作尚未开放：持久化与组织隔离未实现，产品入口已隐藏"
 
 
 class ActivityResponse(BaseModel):
@@ -55,40 +53,50 @@ class CommentResponse(BaseModel):
     created_at: str
 
 
+def _not_available() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail={
+            "code": FEATURE_CODE,
+            "message": FEATURE_MESSAGE,
+            "persistable": False,
+            "product_entry_visible": False,
+        },
+    )
+
+
+@router.get("/status")
+async def collaboration_status(current_user: dict = Depends(get_current_user)) -> dict:
+    """产品/前端可探测：协作功能是否开放。"""
+    _ = current_user
+    return {
+        "enabled": False,
+        "code": FEATURE_CODE,
+        "message": FEATURE_MESSAGE,
+        "product_entry_visible": False,
+    }
+
+
 @router.get("/activities", response_model=List[ActivityResponse])
 async def list_activities(
     current_user: dict = Depends(get_current_user),
     limit: int = Query(20, ge=1, le=100),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> List[ActivityResponse]:
-    """获取组织活动流"""
-    sample_activities = [
-        {"id": 1, "user_id": 1, "username": "张三", "action": "创建了内容", "target_type": "content", "target_id": 101, "metadata": {"title": "SEO 优化指南"}, "created_at": "2026-09-11T10:00:00Z"},
-        {"id": 2, "user_id": 2, "username": "李四", "action": "发布了内容", "target_type": "content", "target_id": 102, "metadata": {"title": "AI 写作技巧"}, "created_at": "2026-09-11T09:30:00Z"},
-        {"id": 3, "user_id": 1, "username": "张三", "action": "添加了评论", "target_type": "comment", "target_id": 201, "metadata": {"content_title": "AI 写作技巧"}, "created_at": "2026-09-11T09:00:00Z"},
-        {"id": 4, "user_id": 3, "username": "王五", "action": "加入了组织", "target_type": "member", "target_id": 3, "metadata": {}, "created_at": "2026-09-10T15:00:00Z"},
-    ]
-    return [ActivityResponse(**a) for a in sample_activities[:limit]]
+    """活动流：未开放时返回空列表（不返回演示数据）。"""
+    _ = (current_user, limit, db)
+    return []
 
 
 @router.post("/comments", response_model=CommentResponse)
 async def create_comment(
     request: CommentRequest,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> CommentResponse:
-    """添加评论"""
-    user = db.query(User).filter(User.id == current_user["id"]).first()
-    return CommentResponse(
-        id=1,
-        user_id=current_user["id"],
-        username=user.username if user else "Unknown",
-        content_id=request.content_id,
-        content_type=request.content_type,
-        text=request.text,
-        position=request.position,
-        created_at=datetime.now().isoformat()
-    )
+    """评论写入未持久化，拒绝假成功。"""
+    _ = (request, current_user, db)
+    raise _not_available()
 
 
 @router.get("/comments/{content_id}", response_model=List[CommentResponse])
@@ -96,9 +104,9 @@ async def list_comments(
     content_id: int,
     content_type: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> List[CommentResponse]:
-    """获取内容评论列表"""
+    _ = (content_id, content_type, current_user, db)
     return []
 
 
@@ -106,41 +114,37 @@ async def list_comments(
 async def delete_comment(
     comment_id: int,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> dict:
-    """删除评论"""
-    return {"message": "评论已删除"}
+    _ = (comment_id, current_user, db)
+    raise _not_available()
 
 
 @router.get("/shared-keywords")
 async def list_shared_keywords(
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> dict:
-    """获取共享关键词库"""
-    return {
-        "keywords": [
-            {"id": 1, "keyword": "SEO优化", "added_by": "张三", "added_at": "2026-09-01"},
-            {"id": 2, "keyword": "内容营销", "added_by": "李四", "added_at": "2026-09-05"},
-        ]
-    }
+    """共享关键词：空列表，无硬编码样例。"""
+    _ = (current_user, db)
+    return {"keywords": [], "enabled": False, "code": FEATURE_CODE}
 
 
 @router.post("/shared-keywords")
 async def add_shared_keyword(
     keyword: str,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> dict:
-    """添加共享关键词"""
-    return {"message": "关键词已添加", "keyword": keyword}
+    _ = (keyword, current_user, db)
+    raise _not_available()
 
 
 @router.delete("/shared-keywords/{keyword_id}")
 async def remove_shared_keyword(
     keyword_id: int,
     current_user: dict = Depends(get_current_user),
-    db=Depends(get_db)
+    db=Depends(get_db),
 ) -> dict:
-    """移除共享关键词"""
-    return {"message": "关键词已移除"}
+    _ = (keyword_id, current_user, db)
+    raise _not_available()
