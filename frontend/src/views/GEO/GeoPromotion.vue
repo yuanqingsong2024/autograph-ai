@@ -1,5 +1,8 @@
 <template>
-  <div class="geo-promotion">
+  <div class="geo-promotion page-background">
+
+    <div class="page-track">
+
     <div class="geo-promotion__header">
       <div class="geo-promotion__title-wrapper">
         <h2 class="geo-promotion__title">可信 GEO 推广工作台</h2>
@@ -50,7 +53,9 @@
         <MonitoringWorkspace v-if="activeTab === 'monitoring'" />
       </el-tab-pane>
     </el-tabs>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -107,7 +112,10 @@ watch(
 
 <style scoped>
 .geo-promotion {
-  padding: 4px 4px 24px;
+  /* width/padding owned by .page-track */
+  width: 100%;
+  max-width: none;
+  padding: 0;
 }
 .geo-promotion__header {
   display: flex;

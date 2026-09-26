@@ -608,8 +608,10 @@ onMounted(() => {
 }
 
 .geo-citability-container {
-  max-width: 1200px;
-  margin: 0 auto;
+  /* width/padding owned by .page-track */
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .page-title {

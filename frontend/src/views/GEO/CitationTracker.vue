@@ -1,5 +1,8 @@
 <template>
-  <div class="citation-tracker">
+  <div class="citation-tracker page-background">
+
+    <div class="page-track page-track--wide">
+
     <!-- 页面标题 -->
     <div class="page-header">
       <h1>AI 引用追踪</h1>
@@ -359,7 +362,9 @@
         </el-table>
       </div>
     </el-dialog>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -595,7 +600,10 @@ onMounted(() => {
 
 <style scoped>
 .citation-tracker {
-  padding: 20px;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  padding: 0;
 }
 
 .page-header {
@@ -608,7 +616,7 @@ onMounted(() => {
 }
 
 .page-desc {
-  color: #909399;
+  color: var(--text-muted, var(--el-text-color-secondary));
 }
 
 .stats-grid {
@@ -619,7 +627,7 @@ onMounted(() => {
 }
 
 .stat-card {
-  background: #fff;
+  background: var(--surface-card, var(--el-bg-color));
   border-radius: var(--radius-sm, 8px);
   padding: 20px;
   display: flex;
@@ -640,16 +648,16 @@ onMounted(() => {
 .stat-value {
   font-size: 24px;
   font-weight: bold;
-  color: #303133;
+  color: var(--text-ink, var(--el-text-color-primary));
 }
 
 .stat-label {
   font-size: 14px;
-  color: #909399;
+  color: var(--text-muted, var(--el-text-color-secondary));
 }
 
 .main-tabs {
-  background: #fff;
+  background: var(--surface-card, var(--el-bg-color));
   padding: 20px;
   border-radius: var(--radius-sm, 8px);
 }
@@ -666,7 +674,7 @@ onMounted(() => {
 }
 
 .results-summary {
-  background: #f5f7fa;
+  background: var(--surface-muted, var(--el-fill-color-light));
   padding: 16px;
   border-radius: var(--radius-xs, 4px);
   margin-bottom: 16px;
@@ -729,7 +737,7 @@ onMounted(() => {
 
 .platform-stat-detail {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted, var(--el-text-color-secondary));
   margin-top: 4px;
 }
 
@@ -739,7 +747,7 @@ onMounted(() => {
 }
 
 .snippet-card {
-  background: #f5f7fa;
+  background: var(--surface-muted, var(--el-fill-color-light));
   padding: 12px;
   font-size: 13px;
   line-height: 1.6;

@@ -1,5 +1,8 @@
 <template>
   <div class="geo-optimize page-background">
+
+    <div class="page-track page-track--wide">
+
     <div class="geo-optimize-container">
       <div class="main-content-area">
         <PageHeader
@@ -659,7 +662,9 @@
         <el-button type="primary" @click="copyAnalysis">复制报告</el-button>
       </template>
     </el-dialog>
-  </div>
+  
+    </div>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -951,9 +956,11 @@ const schemaTypeColor = (schemaType: string) => {
 }
 
 .geo-optimize-container {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 20px;
+  /* width/padding owned by .page-track--wide */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 .main-content {
