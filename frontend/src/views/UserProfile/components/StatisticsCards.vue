@@ -231,13 +231,15 @@ const formatNumber = (num) => {
 
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--spacing-4, 16px);
+  /* Keep stat cards compact instead of stretching across the full page. */
+  grid-template-columns: repeat(3, minmax(220px, 280px));
+  gap: var(--spacing-card-gap, 16px);
+  justify-content: start;
 }
 
 @media (min-width: 1280px) {
   .cards-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(220px, 280px));
   }
 }
 
@@ -363,7 +365,7 @@ const formatNumber = (num) => {
 /* Responsive */
 @media (max-width: 1024px) {
   .cards-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(220px, 280px));
   }
 }
 

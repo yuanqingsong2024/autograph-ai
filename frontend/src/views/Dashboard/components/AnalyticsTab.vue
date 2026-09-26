@@ -485,8 +485,9 @@ onMounted(() => {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(220px, 280px));
+  gap: var(--spacing-card-gap, 16px);
+  justify-content: start;
 }
 
 /* === 新版高级指标卡片样式 === */
@@ -754,7 +755,7 @@ onMounted(() => {
 /* 适配移动端 */
 @media (max-width: 1200px) {
   .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(220px, 280px));
   }
   .charts-grid {
     grid-template-columns: 1fr 1fr;

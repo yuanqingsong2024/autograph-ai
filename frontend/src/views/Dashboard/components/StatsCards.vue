@@ -325,8 +325,10 @@ watch(
 .stats-overview {
   display: grid;
   /* 使用CSS变量定义网格布局 - 主题无关 */
-  grid-template-columns: var(--stats-grid-columns, repeat(4, 1fr));
-  gap: 8px;
+  /* Keep the dashboard metrics compact and left-packed on wide screens. */
+  grid-template-columns: var(--stats-grid-columns, repeat(4, minmax(220px, 280px)));
+  gap: var(--spacing-card-gap, 12px);
+  justify-content: start;
   padding: 0;
   margin: 0 !important;
 }
@@ -732,14 +734,14 @@ watch(
    ============================================================================ */
 @media (max-width: 1200px) {
   .stats-overview {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(220px, 280px));
   }
 }
 
 @media (max-width: 640px) {
   .stats-overview {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: var(--spacing-card-gap, 12px);
   }
 
   .stats-card {

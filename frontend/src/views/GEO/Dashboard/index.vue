@@ -575,8 +575,9 @@ onMounted(() => {
 /* E-E-A-T 网格 */
 .eeat-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(220px, 280px));
+  gap: var(--spacing-card-gap, 16px);
+  justify-content: start;
 }
 
 .eeat-item {
@@ -754,7 +755,7 @@ onMounted(() => {
 /* 响应式 */
 @media (max-width: 1200px) {
   .eeat-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(220px, 280px));
   }
 
   .lower-section {

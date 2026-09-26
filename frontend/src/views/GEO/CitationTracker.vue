@@ -624,9 +624,23 @@ onMounted(() => {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  /* Keep summary cards compact rather than stretching to the full track. */
+  grid-template-columns: repeat(4, minmax(220px, 280px));
+  gap: var(--spacing-card-gap, 16px);
+  justify-content: start;
   margin-bottom: 20px;
+}
+
+@media (max-width: 1200px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(220px, 280px));
+  }
+}
+
+@media (max-width: 640px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stat-card {
