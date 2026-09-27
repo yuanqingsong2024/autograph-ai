@@ -484,33 +484,6 @@ const handleRegister = async () => {
   animation: logo-hover 6s ease-in-out infinite;
 }
 
-/* LOGO MASK DIV */
-.logo-mask {
-  position: absolute;
-  bottom: 60px; /* Adjust based on image layout */
-  right: 50px; /* Adjust based on image layout */
-  width: 60px;
-  height: 20px;
-  background: #343a46; /* Matching Approx Mix of Dark Blue/Black from panel */
-  background-color: transparent;
-  z-index: 3;
-  display: block;
-}
-
-.logo-mask {
-  position: absolute;
-  bottom: 25%; /* Approximate location relative to container */
-  right: 15%;
-  width: 50px;
-  height: 15px;
-  background: #0f172a; /* Fallback dark */
-  opacity: 0.8;
-  filter: blur(2px);
-  display: block;
-  background: #252e3e; /* Approximation of glass color */
-  border-radius: 4px;
-}
-
 /* Ring behind logo */
 .logo-ring {
   position: absolute;

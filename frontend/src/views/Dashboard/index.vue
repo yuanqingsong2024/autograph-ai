@@ -156,15 +156,12 @@ function tryWithExample() {
 }
 
 // 无数据文案映射
-const REASON_TEXT: Record<string, string> = {
   gsc_not_configured: "连接 GSC 或配置关键词数据",
   no_completed_audit: "完成一次 GEO 分析",
   database_error: "数据获取失败，请稍后重试",
 };
 
-function getReasonText(reason?: string): string {
   if (!reason) return "暂无数据";
-  return REASON_TEXT[reason] || "暂无数据";
 }
 
 // 获取 Dashboard 数据

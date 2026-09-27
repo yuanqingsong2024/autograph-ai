@@ -555,18 +555,6 @@ function formatTime(iso) {
   font-weight: 700;
 }
 
-.improve-good {
-  color: var(--el-color-success);
-}
-
-.improve-bad {
-  color: var(--el-color-danger);
-}
-
-.improve-flat {
-  color: var(--el-text-color-secondary);
-}
-
 .score-good {
   color: var(--el-color-success);
 }

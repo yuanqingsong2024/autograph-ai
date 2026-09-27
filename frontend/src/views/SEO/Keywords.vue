@@ -605,7 +605,6 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString('zh-CN')
 }
 
-function selectKeyword(kw: any) {
 }
 
 async function loadTrackedKeywords() {
