@@ -15,7 +15,8 @@ from jwt import PyJWTError as JWTError
 SECRET_KEY = settings.jwt_secret_key
 ALGORITHM = settings.jwt_algorithm
 
-security = HTTPBearer()
+# auto_error=False 让无 token 时返回 None 而不是抛异常
+security = HTTPBearer(auto_error=False)
 
 class AuthMiddleware:
     """认证中间件类"""

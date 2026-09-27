@@ -223,52 +223,6 @@ async def set_default_model(
         raise HTTPException(status_code=500, detail=f"设置失败: {str(e)}")
 
 
-@router.get("/providers")
-async def get_providers():
-    """
-    获取所有支持的AI提供商列表
-    """
-    providers = [
-        {
-            "id": "qwen",
-            "name": "通义千问",
-            "description": "阿里云 DashScope",
-            "website": "https://dashscope.aliyun.com",
-            "models": ["qwen-turbo", "qwen-plus", "qwen-max", "qwen-max-longcontext"],
-            "requires_secret_key": False
-        },
-        {
-            "id": "wenxin",
-            "name": "文心一言",
-            "description": "百度千帆大模型平台",
-            "website": "https://cloud.baidu.com/product/wenxinworkshop",
-            "models": ["ERNIE-Speed", "ERNIE-Bot-turbo", "ERNIE-Bot", "ERNIE-Bot-4"],
-            "requires_secret_key": True
-        },
-        {
-            "id": "zhipu",
-            "name": "智谱AI",
-            "description": "智谱开放平台",
-            "website": "https://open.bigmodel.cn",
-            "models": ["glm-4", "glm-4-flash", "glm-3-turbo"],
-            "requires_secret_key": False
-        },
-        {
-            "id": "openai",
-            "name": "OpenAI",
-            "description": "OpenAI API",
-            "website": "https://platform.openai.com",
-            "models": ["gpt-3.5-turbo", "gpt-4", "gpt-4-turbo"],
-            "requires_secret_key": False
-        }
-    ]
-    
-    return {
-        "success": True,
-        "data": providers
-    }
-
-
 @router.get("/usage/statistics")
 async def get_usage_statistics(
     current_user: Optional[dict] = Depends(get_current_user_optional)
