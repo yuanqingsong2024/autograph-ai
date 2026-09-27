@@ -606,7 +606,6 @@ function formatDate(dateStr: string): string {
 }
 
 function selectKeyword(kw: any) {
-  console.log('选中关键词:', kw)
 }
 
 async function loadTrackedKeywords() {

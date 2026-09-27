@@ -153,7 +153,6 @@ async function analyzeCompetitor(row: any) {
 }
 
 async function compareWith(row: any) {
-  console.log('对比:', row)
 }
 
 async function deleteCompetitor(row: any) {

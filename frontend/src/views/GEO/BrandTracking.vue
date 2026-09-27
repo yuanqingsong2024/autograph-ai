@@ -203,7 +203,6 @@ async function removeBrand(id: number) {
 }
 
 async function refreshBrand(brand: any) {
-  console.log('刷新:', brand)
 }
 
 onMounted(() => {
