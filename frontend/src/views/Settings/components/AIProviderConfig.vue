@@ -84,12 +84,12 @@
         </el-form-item>
 
         <el-form-item label="API Key" prop="api_key">
-          <el-input v-model="form.api_key" type="password" show-password placeholder="输入 API Key" />
+          <el-input v-model="form.api_key" type="text" show-password autocomplete="off" placeholder="输入 API Key" />
           <div v-if="isEdit && form.has_api_key" class="hint">已配置，输入新值可更新</div>
         </el-form-item>
 
         <el-form-item v-if="form.provider_key === 'wenxin' || form.provider_key === 'azure'" label="Secret Key">
-          <el-input v-model="form.secret_key" type="password" show-password placeholder="输入 Secret Key" />
+          <el-input v-model="form.secret_key" type="text" show-password autocomplete="off" placeholder="输入 Secret Key" />
         </el-form-item>
       </el-form>
 
