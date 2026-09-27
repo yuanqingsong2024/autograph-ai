@@ -309,7 +309,7 @@ onMounted(() => {
 .dashboard-toolbar {
   justify-content: flex-start;
   text-align: left;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   position: relative;
   z-index: 0;
 }
@@ -346,8 +346,8 @@ onMounted(() => {
   display: flex;
   width: 100%;
   max-width: none;
-  gap: 12px;
-  margin: 0 0 12px;
+  gap: 8px;
+  margin: 0 0 8px;
   padding: 0;
   box-sizing: border-box;
   /* 确保没有右边距 */
@@ -377,7 +377,7 @@ onMounted(() => {
 
 .dashboard-tabs {
   width: 100%;
-  margin: 16px 0 0;
+  margin: 8px 0 0;
   padding: 0;
 
   :deep(.el-tabs__nav-scroll) {
