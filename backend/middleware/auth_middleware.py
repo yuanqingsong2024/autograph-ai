@@ -67,7 +67,7 @@ class AuthMiddleware:
         """
         try:
             return await AuthMiddleware.get_current_user(credentials)
-        except HTTPException:
+        except (HTTPException, Exception):
             return None
 
     @staticmethod
