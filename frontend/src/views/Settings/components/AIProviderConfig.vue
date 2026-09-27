@@ -84,12 +84,29 @@
         </el-form-item>
 
         <el-form-item label="API Key" prop="api_key">
-          <el-input v-model="form.api_key" type="text" show-password autocomplete="off" placeholder="输入 API Key" />
-          <div v-if="isEdit && form.has_api_key" class="hint">已配置，输入新值可更新</div>
+          <input
+            v-model="form.api_key"
+            type="text"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            class="api-key-input"
+            :placeholder="isEdit && form.has_api_key ? '已配置，输入新值可更新' : '输入 API Key'"
+          />
         </el-form-item>
 
         <el-form-item v-if="form.provider_key === 'wenxin' || form.provider_key === 'azure'" label="Secret Key">
-          <el-input v-model="form.secret_key" type="text" show-password autocomplete="off" placeholder="输入 Secret Key" />
+          <input
+            v-model="form.secret_key"
+            type="text"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            class="api-key-input"
+            placeholder="输入 Secret Key"
+          />
         </el-form-item>
       </el-form>
 
@@ -227,4 +244,24 @@ onMounted(() => fetchProviders())
 
 .current-p { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--el-fill-color-light); border-radius: 8px; }
 .hint { margin-top: 4px; font-size: 12px; color: var(--el-text-color-secondary); }
+
+/* API Key 输入框样式，防止浏览器密码自动填充 */
+.api-key-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+.api-key-input:focus {
+  border-color: var(--el-color-primary);
+}
+.api-key-input::placeholder {
+  color: var(--el-text-color-placeholder);
+}
 </style>
