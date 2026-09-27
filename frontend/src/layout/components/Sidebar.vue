@@ -470,7 +470,4 @@ function isActive(path: string): boolean {
 .version-text {
   font-weight: 600;
 }
-
-// Themify Icons CDN
-@import url('https://unpkg.com/@icon/themify-icons/themify-icons.css');
 </style>
