@@ -459,6 +459,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Search, Link, Cpu, Document, CircleCheck, Refresh, ArrowRight, Setting, DataLine, User, Connection } from '@element-plus/icons-vue';
 import { websiteAudit, type AuditStatus, type AuditReport, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
@@ -471,6 +472,8 @@ const headerStats = computed(() => [
   { value: currentAudit.value?.seo_score_avg?.toFixed(1) || '-', label: 'SEO 均分', type: 'success' },
   { value: currentAudit.value?.geo_score_avg?.toFixed(1) || '-', label: 'GEO 均分', type: 'primary' },
 ]);
+
+const router = useRouter();
 
 const formRef = ref();
 const loading = ref(false);
