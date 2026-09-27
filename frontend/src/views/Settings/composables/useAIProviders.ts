@@ -2,7 +2,7 @@
  * useAIProviders
  *
  * 供应商+模型分层配置的状态管理和 API 调用 composable。
- * 对应后端 /api/ai/providers 接口体系。
+ * 对应后端 /api/v1/ai/providers 接口体系。
  */
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -85,7 +85,7 @@ export function useAIProviders() {
     async function fetchProviders() {
         loading.value = true
         try {
-            providers.value = await request<Provider[]>('/api/ai/providers')
+            providers.value = await request<Provider[]>('/api/v1/ai/providers')
             // 默认选中第一个
             if (!selectedProviderId.value && providers.value.length > 0) {
                 selectedProviderId.value = providers.value[0].id
@@ -102,7 +102,7 @@ export function useAIProviders() {
         data: { api_key: string; secret_key?: string; base_url?: string }
     ) {
         try {
-            await request(`/api/ai/providers/${providerId}`, {
+            await request(`/api/v1/ai/providers/${providerId}`, {
                 method: 'PUT',
                 body: JSON.stringify(data),
             })
@@ -115,7 +115,7 @@ export function useAIProviders() {
 
     async function toggleProvider(providerId: number, isEnabled: boolean) {
         try {
-            await request(`/api/ai/providers/${providerId}/toggle`, {
+            await request(`/api/v1/ai/providers/${providerId}/toggle`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_enabled: isEnabled }),
             })
@@ -131,7 +131,7 @@ export function useAIProviders() {
         testingProviderId.value = providerId
         try {
             const result = await request<{ success: boolean; message: string; response_time: number }>(
-                `/api/ai/providers/${providerId}/test`,
+                `/api/v1/ai/providers/${providerId}/test`,
                 { method: 'POST' }
             )
             if (result.success) {
@@ -148,7 +148,7 @@ export function useAIProviders() {
 
     async function createProvider(data: Partial<Provider>) {
         try {
-            const created = await request<Provider>('/api/ai/providers', {
+            const created = await request<Provider>('/api/v1/ai/providers', {
                 method: 'POST',
                 body: JSON.stringify(data),
             })
@@ -162,7 +162,7 @@ export function useAIProviders() {
 
     async function deleteProvider(providerId: number) {
         try {
-            await request(`/api/ai/providers/${providerId}`, { method: 'DELETE' })
+            await request(`/api/v1/ai/providers/${providerId}`, { method: 'DELETE' })
             providers.value = providers.value.filter(p => p.id !== providerId)
             if (selectedProviderId.value === providerId) {
                 selectedProviderId.value = providers.value[0]?.id ?? null
@@ -177,7 +177,7 @@ export function useAIProviders() {
 
     async function toggleModel(providerId: number, modelId: number, isEnabled: boolean) {
         try {
-            await request(`/api/ai/providers/${providerId}/models/${modelId}/toggle`, {
+            await request(`/api/v1/ai/providers/${providerId}/models/${modelId}/toggle`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_enabled: isEnabled }),
             })
@@ -196,7 +196,7 @@ export function useAIProviders() {
 
     async function setDefaultModel(providerId: number, modelId: number) {
         try {
-            await request(`/api/ai/providers/${providerId}/models/${modelId}/set-default`, {
+            await request(`/api/v1/ai/providers/${providerId}/models/${modelId}/set-default`, {
                 method: 'POST',
             })
             const provider = providers.value.find(p => p.id === providerId)
@@ -212,7 +212,7 @@ export function useAIProviders() {
     async function addModel(providerId: number, data: Partial<ProviderModel>) {
         try {
             const model = await request<ProviderModel>(
-                `/api/ai/providers/${providerId}/models`,
+                `/api/v1/ai/providers/${providerId}/models`,
                 { method: 'POST', body: JSON.stringify(data) }
             )
             const provider = providers.value.find(p => p.id === providerId)
@@ -230,7 +230,7 @@ export function useAIProviders() {
 
     async function deleteModel(providerId: number, modelId: number) {
         try {
-            await request(`/api/ai/providers/${providerId}/models/${modelId}`, { method: 'DELETE' })
+            await request(`/api/v1/ai/providers/${providerId}/models/${modelId}`, { method: 'DELETE' })
             const provider = providers.value.find(p => p.id === providerId)
             if (provider) {
                 const model = provider.models.find(m => m.id === modelId)
