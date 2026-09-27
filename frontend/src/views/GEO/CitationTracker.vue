@@ -1,7 +1,7 @@
 <template>
   <div class="citation-tracker page-background">
 
-    <div class="page-track page-track--wide">
+    <div class="page-track">
 
     <!-- 页面标题 -->
     <div class="page-title-bar">
@@ -9,34 +9,50 @@
       <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测；各平台 <code>supports_citation_check</code> 目前均为 false，并非官方 AI 引用监控 API。结果仅供参考。</p>
     </div>
 
-    <!-- 统计卡片 -->
-    <div class="stats-grid" v-if="stats">
-      <div class="stat-card">
-        <div class="stat-icon">📊</div>
-        <div class="stat-info">
-          <span class="stat-value">{{ stats.total_tracks }}</span>
-          <span class="stat-label">追踪总数</span>
+    <!-- KPI 卡片 — citation-kpi-* 避开全局 .stat-card/.stat-icon -->
+    <div class="citation-kpi-grid" v-if="stats">
+      <div class="citation-kpi-card">
+        <div class="citation-kpi-content">
+          <div class="citation-kpi-icon citation-kpi-icon--tracks">
+            <el-icon><DataAnalysis /></el-icon>
+          </div>
+          <div class="citation-kpi-info">
+            <span class="citation-kpi-value">{{ stats.total_tracks }}</span>
+            <span class="citation-kpi-label">追踪总数</span>
+          </div>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon">✅</div>
-        <div class="stat-info">
-          <span class="stat-value">{{ stats.cited_tracks }}</span>
-          <span class="stat-label">已被引用</span>
+      <div class="citation-kpi-card">
+        <div class="citation-kpi-content">
+          <div class="citation-kpi-icon citation-kpi-icon--cited">
+            <el-icon><CircleCheck /></el-icon>
+          </div>
+          <div class="citation-kpi-info">
+            <span class="citation-kpi-value">{{ stats.cited_tracks }}</span>
+            <span class="citation-kpi-label">已被引用</span>
+          </div>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon">📈</div>
-        <div class="stat-info">
-          <span class="stat-value">{{ stats.citation_rate }}%</span>
-          <span class="stat-label">引用率</span>
+      <div class="citation-kpi-card">
+        <div class="citation-kpi-content">
+          <div class="citation-kpi-icon citation-kpi-icon--rate">
+            <el-icon><TrendCharts /></el-icon>
+          </div>
+          <div class="citation-kpi-info">
+            <span class="citation-kpi-value">{{ stats.citation_rate }}%</span>
+            <span class="citation-kpi-label">引用率</span>
+          </div>
         </div>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon">🔍</div>
-        <div class="stat-info">
-          <span class="stat-value">{{ stats.platform_stats?.length || 0 }}</span>
-          <span class="stat-label">监测平台</span>
+      <div class="citation-kpi-card">
+        <div class="citation-kpi-content">
+          <div class="citation-kpi-icon citation-kpi-icon--platforms">
+            <el-icon><Monitor /></el-icon>
+          </div>
+          <div class="citation-kpi-info">
+            <span class="citation-kpi-value">{{ stats.platform_stats?.length || 0 }}</span>
+            <span class="citation-kpi-label">监测平台</span>
+          </div>
         </div>
       </div>
     </div>
@@ -370,6 +386,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { DataAnalysis, CircleCheck, TrendCharts, Monitor } from '@element-plus/icons-vue'
 import {
   checkCitation,
   getCitationPlatforms,
@@ -600,7 +617,7 @@ onMounted(() => {
 
 <style scoped>
 .citation-tracker {
-  /* width/padding owned by .page-track--wide */
+  /* width/padding owned by .page-track */
   width: 100%;
   max-width: none;
   padding: 0;
@@ -610,67 +627,194 @@ onMounted(() => {
   width: 100%;
   max-width: none;
   box-sizing: border-box;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .page-title-bar h1 {
-  font-size: 24px;
-  margin-bottom: 8px;
+  font-size: 22px;
+  font-weight: 500;
+  color: #202124;
+  margin: 0 0 6px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 .page-desc {
-  color: var(--text-muted, var(--el-text-color-secondary));
+  margin: 0;
+  color: #5f6368;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.stats-grid {
+.page-desc code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f1f3f4;
+  color: #3c4043;
+  font-size: 12px;
+}
+
+/* KPI — unique citation-kpi-* (escape global .stat-card/.stat-icon) */
+.citation-kpi-grid {
   display: grid;
-  /* Keep summary cards compact rather than stretching to the full track. */
-  grid-template-columns: repeat(4, minmax(220px, 280px));
-  gap: var(--spacing-card-gap, 16px);
-  justify-content: start;
-  margin-bottom: 20px;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
-@media (max-width: 1200px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, minmax(220px, 280px));
+@media (max-width: 900px) {
+  .citation-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 640px) {
-  .stats-grid {
+@media (max-width: 520px) {
+  .citation-kpi-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.stat-card {
-  background: var(--surface-card, var(--el-bg-color));
-  border-radius: var(--radius-sm, 8px);
-  padding: 20px;
+.citation-kpi-card {
+  position: relative;
   display: flex;
   align-items: center;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 16px 16px 16px 20px;
+  overflow: visible;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.08), 0 1px 3px 1px rgba(60, 64, 67, 0.06);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.stat-icon {
-  font-size: 32px;
-  margin-right: 16px;
+.citation-kpi-card::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: #4285f4;
 }
 
-.stat-info {
+.citation-kpi-card:nth-child(1)::before { background: #4285f4; }
+.citation-kpi-card:nth-child(2)::before { background: #34a853; }
+.citation-kpi-card:nth-child(3)::before { background: #fbbc05; }
+.citation-kpi-card:nth-child(4)::before { background: #ea4335; }
+
+.citation-kpi-card:hover {
+  border-color: #dadce0;
+  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.12), 0 4px 8px rgba(60, 64, 67, 0.08);
+}
+
+.citation-kpi-content {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
 }
 
-.stat-value {
+.citation-kpi-icon {
+  display: flex;
+  flex: 0 0 52px;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 50%;
+  background: #e8f0fe;
+  box-shadow: inset 0 0 0 1px rgba(66, 133, 244, 0.08);
+}
+
+.citation-kpi-icon .el-icon {
   font-size: 24px;
-  font-weight: bold;
-  color: var(--text-ink, var(--el-text-color-primary));
+  color: #1a73e8;
 }
 
-.stat-label {
-  font-size: 14px;
-  color: var(--text-muted, var(--el-text-color-secondary));
+.citation-kpi-icon--tracks {
+  background: #e8f0fe;
+  box-shadow: inset 0 0 0 1px rgba(66, 133, 244, 0.08);
+}
+.citation-kpi-icon--tracks .el-icon { color: #4285f4; }
+
+.citation-kpi-icon--cited {
+  background: #e6f4ea;
+  box-shadow: inset 0 0 0 1px rgba(52, 168, 83, 0.1);
+}
+.citation-kpi-icon--cited .el-icon { color: #34a853; }
+
+.citation-kpi-icon--rate {
+  background: #fef7e0;
+  box-shadow: inset 0 0 0 1px rgba(251, 188, 5, 0.12);
+}
+.citation-kpi-icon--rate .el-icon { color: #f9ab00; }
+
+.citation-kpi-icon--platforms {
+  background: #fce8e6;
+  box-shadow: inset 0 0 0 1px rgba(234, 67, 53, 0.1);
+}
+.citation-kpi-icon--platforms .el-icon { color: #ea4335; }
+
+.citation-kpi-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: visible;
+}
+
+.citation-kpi-value {
+  color: #202124;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.citation-kpi-label {
+  display: block;
+  color: #5f6368;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  word-break: keep-all;
+}
+
+html.dark .citation-kpi-card {
+  background: var(--surface-card, #292a2d);
+  border-color: #3c4043;
+  box-shadow: none;
+}
+
+html.dark .citation-kpi-value {
+  color: var(--text-ink, #e8eaed);
+}
+
+html.dark .citation-kpi-label,
+html.dark .page-desc {
+  color: var(--text-muted, #9aa0a6);
+}
+
+html.dark .page-title-bar h1 {
+  color: var(--text-ink, #e8eaed);
+}
+
+html.dark .page-desc code {
+  background: #3c4043;
+  color: #e8eaed;
 }
 
 .main-tabs {
