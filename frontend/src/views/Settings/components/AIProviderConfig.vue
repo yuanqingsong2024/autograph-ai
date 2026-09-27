@@ -287,6 +287,10 @@ async function handleDeleteProvider(provider: any) {
     ElMessage.warning('默认供应商不可删除')
     return
   }
+  if (provider.is_builtin) {
+    ElMessage.warning('内置供应商不可删除')
+    return
+  }
   try {
     await ElMessageBox.confirm(
       `确定要删除供应商「${provider.display_name}」吗？此操作不可恢复。`,

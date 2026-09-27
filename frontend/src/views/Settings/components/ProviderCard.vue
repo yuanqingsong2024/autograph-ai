@@ -66,8 +66,8 @@
         size="small"
         text
         type="danger"
-        :disabled="provider.is_default"
-        :title="provider.is_default ? '默认供应商不可删除' : '删除供应商'"
+        :disabled="provider.is_default || provider.is_builtin"
+        :title="provider.is_default ? '默认供应商不可删除' : provider.is_builtin ? '内置供应商不可删除' : '删除供应商'"
         @click.stop="$emit('delete', provider)"
       >
         <el-icon><Delete /></el-icon>

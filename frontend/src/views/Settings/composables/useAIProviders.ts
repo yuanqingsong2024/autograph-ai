@@ -75,9 +75,9 @@ export function useAIProviders() {
         })
         const json = await resp.json()
         if (!resp.ok || json.status === 'error') {
-            throw new Error(json.message ?? '请求失败')
+            throw new Error(json.message ?? json.detail ?? '请求失败')
         }
-        return json.data
+        return json.data ?? json
     }
 
     // ── 供应商操作 ─────────────────────────────────────────────────────────────
