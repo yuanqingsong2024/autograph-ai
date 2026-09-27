@@ -87,11 +87,51 @@ export function useAIProviders() {
     async function fetchProviders() {
         loading.value = true
         try {
-            providers.value = await request<Provider[]>('/api/v1/ai/providers')
-            // 计算 can_delete：非内置、非默认、有数字 ID
+            const rawData = await request<any[]>('/api/v1/ai/providers')
+            
+            // 数据适配：将后端旧格式转为前端新格式
+            providers.value = rawData.map((p: any) => ({
+                id: p.id,
+                provider_key: p.provider_key || p.id, // 使用 id 作为 provider_key
+                display_name: p.display_name || p.name || p.id,
+                name: p.name,
+                base_url: p.base_url,
+                website: p.website,
+                docs_url: p.docs_url,
+                is_enabled: p.is_enabled ?? true,
+                enabled: p.is_enabled ?? true,
+                is_default: p.is_default ?? false,
+                is_builtin: p.is_builtin ?? true, // 旧 API 返回的都是内置
+                has_api_key: p.has_api_key ?? false,
+                needs_secret_key: p.requires_secret_key ?? false,
+                sort_order: p.sort_order ?? 0,
+                enabled_model_count: Array.isArray(p.models) ? p.models.length : 0,
+                monthly_cost: p.monthly_cost,
+                // 旧格式 models 是字符串数组，需要转换
+                models: Array.isArray(p.models) 
+                    ? p.models.map((m: any, idx: number) => {
+                        const modelId = typeof m === 'string' ? m : m.model_id
+                        return {
+                            id: typeof m === 'object' ? m.id : idx + 1,
+                            model_id: modelId,
+                            display_name: typeof m === 'object' ? m.display_name : modelId,
+                            group_name: typeof m === 'object' ? m.group_name : undefined,
+                            context_length: typeof m === 'object' ? m.context_length : 0,
+                            input_price: typeof m === 'object' ? m.input_price : 0,
+                            output_price: typeof m === 'object' ? m.output_price : 0,
+                            is_enabled: typeof m === 'object' ? m.is_enabled : true,
+                            is_default: typeof m === 'object' ? m.is_default : false,
+                            is_builtin: true,
+                        }
+                    })
+                    : []
+            }))
+            
+            // 计算 can_delete：非内置、非默认、有数字 ID 才可删除
             providers.value.forEach(p => {
                 p.can_delete = !p.is_builtin && !p.is_default && typeof p.id === 'number'
             })
+            
             // 默认选中第一个
             if (!selectedProviderId.value && providers.value.length > 0) {
                 selectedProviderId.value = providers.value[0].id
