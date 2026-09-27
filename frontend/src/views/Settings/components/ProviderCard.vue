@@ -53,21 +53,31 @@
         <el-icon><Edit /></el-icon>
         编辑
       </el-button>
-      <el-button 
-        size="small" 
-        text 
+      <el-button
+        size="small"
+        text
         :disabled="!provider.has_api_key"
         @click.stop="$emit('test', provider.id)"
       >
         <el-icon><Connection /></el-icon>
         测试
       </el-button>
+      <el-button
+        size="small"
+        text
+        type="danger"
+        :disabled="provider.is_default"
+        :title="provider.is_default ? '默认供应商不可删除' : '删除供应商'"
+        @click.stop="$emit('delete', provider)"
+      >
+        <el-icon><Delete /></el-icon>
+      </el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Edit, Connection, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
+import { Edit, Connection, CircleCheckFilled, WarningFilled, Delete } from '@element-plus/icons-vue'
 
 interface Provider {
   id: number
@@ -90,6 +100,7 @@ defineEmits<{
   edit: [provider: Provider]
   test: [id: number]
   toggle: [id: number, enabled: boolean]
+  delete: [provider: Provider]
 }>()
 
 function getProviderTypeLabel(key: string): string {

@@ -34,6 +34,7 @@
                 @edit="openEditProvider"
                 @test="testProvider"
                 @toggle="toggleProvider"
+                @delete="handleDeleteProvider"
               />
             </div>
           </div>
@@ -278,6 +279,29 @@ async function handleAddModel() {
   showAddModelDialog.value = false
   Object.assign(newModelForm, { model_id: '', display_name: '', group_name: '', context_length: 4096 })
   ElMessage.success('模型添加成功')
+}
+
+// 删除供应商
+async function handleDeleteProvider(provider: any) {
+  if (provider.is_default) {
+    ElMessage.warning('默认供应商不可删除')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除供应商「${provider.display_name}」吗？此操作不可恢复。`,
+      '删除确认',
+      {
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    await deleteProvider(provider.id)
+    ElMessage.success('供应商已删除')
+  } catch {
+    // 用户取消
+  }
 }
 
 // 成本报告
