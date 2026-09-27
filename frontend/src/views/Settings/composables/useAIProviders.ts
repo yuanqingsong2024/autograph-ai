@@ -27,7 +27,7 @@ export interface ProviderModel {
 }
 
 export interface Provider {
-    id: number
+    id: number | string
     provider_key: string
     display_name: string
     base_url?: string
@@ -42,6 +42,8 @@ export interface Provider {
     sort_order: number
     models: ProviderModel[]
     enabled_model_count: number
+    // 可删除：非内置、非默认、有数字 ID
+    can_delete?: boolean
     // 编辑态临时字段（不来自服务端）
     api_key?: string
     secret_key?: string
@@ -86,6 +88,10 @@ export function useAIProviders() {
         loading.value = true
         try {
             providers.value = await request<Provider[]>('/api/v1/ai/providers')
+            // 计算 can_delete：非内置、非默认、有数字 ID
+            providers.value.forEach(p => {
+                p.can_delete = !p.is_builtin && !p.is_default && typeof p.id === 'number'
+            })
             // 默认选中第一个
             if (!selectedProviderId.value && providers.value.length > 0) {
                 selectedProviderId.value = providers.value[0].id
