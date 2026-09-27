@@ -178,12 +178,12 @@ onMounted(() => {
 }
 
 :deep(.el-input.is-disabled .el-input__wrapper) {
-  background-color: #f5f7fa;
+  background-color: var(--el-fill-color-light);
   cursor: not-allowed;
 }
 
 :deep(.el-input.is-disabled .el-input__inner) {
-  color: #606266;
+  color: var(--el-text-color-regular);
   cursor: not-allowed;
 }
 </style>

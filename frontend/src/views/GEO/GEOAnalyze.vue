@@ -315,26 +315,26 @@ function scoreRingStyle(score: number) {
   const color = scoreColor(score);
   const rotation = (score / 100) * 360;
   return {
-    background: `conic-gradient(${color} 0deg ${rotation}deg, #e4e7ed ${rotation}deg 360deg)`,
+    background: `conic-gradient(${color} 0deg ${rotation}deg, var(--el-border-color-light) ${rotation}deg 360deg)`,
   };
 }
 
 // 得分颜色
 function scoreColor(score: number): string {
-  if (score >= 90) return "#10b981";
-  if (score >= 80) return "#85ce61";
-  if (score >= 70) return "#f59e0b";
-  if (score >= 60) return "#ef4444";
-  return "#909399";
+  if (score >= 90) return "var(--color-success)";
+  if (score >= 80) return "var(--color-success-light, #85ce61)";
+  if (score >= 70) return "var(--color-warning)";
+  if (score >= 60) return "var(--color-danger)";
+  return "var(--el-color-info)";
 }
 
 // 进度条颜色
 function progressColor(score: number): string {
-  if (score >= 90) return "#10b981";
-  if (score >= 80) return "#85ce61";
-  if (score >= 70) return "#f59e0b";
-  if (score >= 60) return "#ef4444";
-  return "#909399";
+  if (score >= 90) return "var(--color-success)";
+  if (score >= 80) return "var(--color-success-light, #85ce61)";
+  if (score >= 70) return "var(--color-warning)";
+  if (score >= 60) return "var(--color-danger)";
+  return "var(--el-color-info)";
 }
 
 // 适配度标签类型
@@ -469,7 +469,7 @@ function priorityLabel(priority: string): string {
   z-index: 1;
   font-size: 32px;
   font-weight: bold;
-  color: #303133;
+  color: var(--el-text-color-primary);
 }
 
 .overall-meta {
@@ -484,7 +484,7 @@ function priorityLabel(priority: string): string {
 }
 
 .overall-summary {
-  color: #606266;
+  color: var(--el-text-color-regular);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -510,7 +510,7 @@ function priorityLabel(priority: string): string {
 
 .score-item-label {
   font-weight: 500;
-  color: #303133;
+  color: var(--el-text-color-primary);
 }
 
 .score-item-value {
@@ -521,7 +521,7 @@ function priorityLabel(priority: string): string {
 .score-item-meta {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--el-color-info);
 }
 
 /* 平台卡片 */
@@ -540,7 +540,7 @@ function priorityLabel(priority: string): string {
 
 .platform-name {
   font-weight: 500;
-  color: #303133;
+  color: var(--el-text-color-primary);
   margin-bottom: 8px;
 }
 
@@ -551,21 +551,21 @@ function priorityLabel(priority: string): string {
 }
 
 .platform-score.fit-high {
-  color: #10b981;
+  color: var(--color-success);
 }
 
 .platform-score.fit-medium {
-  color: #f59e0b;
+  color: var(--color-warning);
 }
 
 .platform-score.fit-low {
-  color: #909399;
+  color: var(--el-color-info);
 }
 
 /* 建议卡片 */
 .suggestion-count {
   font-size: 12px;
-  color: #909399;
+  color: var(--el-color-info);
 }
 
 .suggestions-list {
@@ -582,17 +582,17 @@ function priorityLabel(priority: string): string {
 }
 
 .suggestion-item.priority-high {
-  border-left-color: #ef4444;
-  background: #fef0f0;
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-light, #fef0f0);
 }
 
 .suggestion-item.priority-medium {
-  border-left-color: #f59e0b;
-  background: #fdf6ec;
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-light, #fdf6ec);
 }
 
 .suggestion-item.priority-low {
-  border-left-color: #909399;
+  border-left-color: var(--el-color-info);
 }
 
 .suggestion-header {
@@ -604,11 +604,11 @@ function priorityLabel(priority: string): string {
 
 .suggestion-category {
   font-weight: 500;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .suggestion-message {
-  color: #303133;
+  color: var(--el-text-color-primary);
   margin-bottom: 8px;
   line-height: 1.5;
 }
@@ -619,7 +619,7 @@ function priorityLabel(priority: string): string {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--el-color-info);
   margin-top: 4px;
 }
 </style>

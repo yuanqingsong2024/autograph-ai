@@ -597,8 +597,8 @@ function getStatusText(status: string): string {
 }
 
 function getProgressColor(value: number): string {
-  if (value >= 0.7) return '#10b981'
-  if (value >= 0.4) return '#f59e0b'
+  if (value >= 0.7) return 'var(--color-success)'
+  if (value >= 0.4) return 'var(--color-warning)'
   return '#909399'
 }
 
@@ -854,11 +854,11 @@ html.dark .page-desc code {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 13px;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .text-muted {
-  color: #c0c4cc;
+  color: var(--el-text-color-placeholder);
 }
 
 .tracks-toolbar {
@@ -892,7 +892,7 @@ html.dark .page-desc code {
 }
 
 .platform-rate {
-  color: #10b981;
+  color: var(--color-success);
   font-weight: bold;
 }
 

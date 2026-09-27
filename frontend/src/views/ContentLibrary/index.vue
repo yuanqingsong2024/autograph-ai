@@ -574,7 +574,7 @@ onMounted(() => {
 
 /* 深色主题 */
 .dark .content-library {
-  color: #e2e8f0;
+  color: var(--el-text-color-secondary);
 }
 
 /* 响应式布局 */

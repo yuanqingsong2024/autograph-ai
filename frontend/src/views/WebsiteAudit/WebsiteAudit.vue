@@ -816,7 +816,7 @@ onUnmounted(() => {
 <style scoped>
 .website-audit {
   min-height: 100vh;
-  background: var(--surface-page, var(--page-background, #f7f8fa));
+  background: var(--surface-page, var(--page-background, var(--el-fill-color-light)));
 }
 
 .website-audit-container {
@@ -939,7 +939,7 @@ onUnmounted(() => {
 
 .history-item.active {
   border-color: var(--action-primary);
-  background: var(--color-primary-light-9, #e8f0fe);
+  background: var(--color-primary-light-9, var(--el-color-primary-light-9));
 }
 
 .history-url {
@@ -973,7 +973,7 @@ onUnmounted(() => {
 }
 
 .score-tag.seo {
-  background: var(--color-primary-light-9, #e8f0fe);
+  background: var(--color-primary-light-9, var(--el-color-primary-light-9));
   color: var(--status-info);
 }
 

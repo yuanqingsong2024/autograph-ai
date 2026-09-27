@@ -328,7 +328,7 @@ const {
         margin-bottom: 4px;
 
         &.unread {
-          color: #ef4444;
+          color: var(--color-danger);
         }
       }
 
@@ -366,25 +366,25 @@ const {
       align-items: flex-start;
       gap: 16px;
       padding: 20px;
-      border-bottom: 1px solid #ebeef5;
+      border-bottom: 1px solid var(--el-border-color-light);
       cursor: pointer;
       transition: all 0.3s ease;
 
       &:hover {
-        background-color: #f5f7fa;
+        background-color: var(--el-fill-color-light);
       }
 
       &.unread {
-        background-color: #f0f9ff;
+        background-color: var(--el-color-primary-light-9);
         border-left: 4px solid var(--action-primary);
       }
 
       &.error {
-        border-left: 4px solid #ef4444;
+        border-left: 4px solid var(--color-danger);
       }
 
       &.success {
-        border-left: 4px solid #10b981;
+        border-left: 4px solid var(--color-success);
       }
 
       &:last-child {
@@ -404,7 +404,7 @@ const {
 
       &.icon-system {
         background: #e1f3d8;
-        color: #10b981;
+        color: var(--color-success);
       }
 
       &.icon-task {
@@ -414,11 +414,11 @@ const {
 
       &.icon-error {
         background: #fef0f0;
-        color: #ef4444;
+        color: var(--color-danger);
       }
 
       &.icon-success {
-        background: #f0f9ff;
+        background: var(--el-color-primary-light-9);
         color: var(--action-primary);
       }
     }

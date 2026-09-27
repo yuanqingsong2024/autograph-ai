@@ -440,7 +440,7 @@ function handleReset() {
   position: absolute;
   inset: 8px;
   border-radius: 50%;
-  background: var(--el-card-bg-color, #1a1a2e);
+  background: var(--el-card-bg-color, var(--el-bg-color-page));
 }
 
 .score-value {

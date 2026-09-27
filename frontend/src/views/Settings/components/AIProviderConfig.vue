@@ -225,7 +225,7 @@ onMounted(() => fetchProviders())
 .add-card .el-icon { font-size: 24px; }
 
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.provider-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #fff; }
+.provider-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: var(--el-color-white); }
 .icon-openai { background: linear-gradient(135deg, #10a37f, #059669); }
 .icon-anthropic { background: linear-gradient(135deg, #d97706, #b45309); }
 .icon-google { background: linear-gradient(135deg, #ea4335, #c5221f); }

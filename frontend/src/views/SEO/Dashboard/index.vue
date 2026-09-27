@@ -434,7 +434,7 @@ onMounted(() => {
     background: #e8f0fe;
 
     .el-icon {
-      color: #4285f4;
+      color: var(--el-color-primary);
     }
   }
 
@@ -443,7 +443,7 @@ onMounted(() => {
     background: #e6f4ea;
 
     .el-icon {
-      color: #34a853;
+      color: var(--color-success);
     }
   }
 
@@ -451,7 +451,7 @@ onMounted(() => {
     background: #fef7e0;
 
     .el-icon {
-      color: #fbbc05;
+      color: var(--color-warning);
     }
   }
 
@@ -460,7 +460,7 @@ onMounted(() => {
     background: #fce8e6;
 
     .el-icon {
-      color: #ea4335;
+      color: var(--color-danger);
     }
   }
 }
@@ -688,7 +688,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--el-color-white);
   border-radius: 50%;
   font-size: 12px;
   font-weight: 600;

@@ -709,7 +709,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  color: #fff;
+  color: var(--el-color-white);
   transition: all 0.2s ease;
 
   .el-icon {

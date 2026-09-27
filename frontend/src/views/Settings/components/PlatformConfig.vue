@@ -926,7 +926,7 @@ onMounted(() => {
 .expand-icon {
   transition: transform 0.25s ease;
   font-size: 12px;
-  color: #999;
+  color: var(--el-text-color-placeholder);
 }
 
 .expand-icon.expanded {
@@ -936,8 +936,8 @@ onMounted(() => {
 /* 展开的配置区域 */
 .platform-config {
   padding: 14px;
-  background: #fafafa;
-  border-top: 1px solid #e8e8e8;
+  background: var(--el-fill-color-lighter);
+  border-top: 1px solid var(--el-border-color-lighter);
   animation: slideDown 0.25s ease;
 }
 

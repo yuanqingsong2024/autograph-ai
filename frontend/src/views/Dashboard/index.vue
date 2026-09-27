@@ -705,11 +705,11 @@ onMounted(() => {
     justify-content: center;
     background: linear-gradient(135deg, var(--action-primary), var(--action-primary-active));
     border-radius: 12px;
-    color: white;
+    color: var(--el-color-white);
     font-size: 24px;
 
     &.warning {
-      background: linear-gradient(135deg, #e6a23c, #f5a623);
+      background: linear-gradient(135deg, var(--color-warning), var(--color-warning-dark));
     }
   }
 

@@ -412,9 +412,9 @@ const progressPercentage = computed(() => {
   return Math.round((completedCount.value / totalCount.value) * 100);
 });
 const progressColor = computed(() => {
-  if (progressPercentage.value >= 80) return '#67c23a';
-  if (progressPercentage.value >= 50) return '#e6a23c';
-  return '#409eff';
+  if (progressPercentage.value >= 80) return 'var(--color-success)';
+  if (progressPercentage.value >= 50) return 'var(--color-warning)';
+  return 'var(--el-color-primary, #409eff)';
 });
 
 // 分数等级样式
@@ -604,7 +604,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .geo-citability {
   min-height: 100vh;
-  background: var(--surface-sunken, #f5f7fa);
+  background: var(--surface-sunken, var(--el-fill-color-light));
 }
 
 .geo-citability-container {
@@ -621,12 +621,12 @@ onMounted(() => {
   margin: 0 0 8px 0;
   font-size: 24px;
   font-weight: 600;
-  color: var(--text-primary, #1f2937);
+  color: var(--text-primary, var(--el-text-color-primary));
 }
 
 .title-icon {
   font-size: 24px;
-  color: var(--action-primary, #667eea);
+  color: var(--action-primary, var(--el-color-primary));
 }
 
 .page-subtitle {
@@ -718,22 +718,22 @@ onMounted(() => {
   font-weight: 700;
 
   &.grade-excellent {
-    background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+    background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-light, #85ce61) 100%);
     color: white;
   }
 
   &.grade-good {
-    background: linear-gradient(135deg, #409eff 0%, #66b1ff 100%);
+    background: linear-gradient(135deg, var(--el-color-primary, #409eff) 0%, var(--color-primary-light, #66b1ff) 100%);
     color: white;
   }
 
   &.grade-average {
-    background: linear-gradient(135deg, #e6a23c 0%, #ebb563 100%);
+    background: linear-gradient(135deg, var(--color-warning) 0%, #ebb563 100%);
     color: white;
   }
 
   &.grade-poor {
-    background: linear-gradient(135deg, #f56c6c 0%, #f78989 100%);
+    background: linear-gradient(135deg, var(--color-danger) 0%, #f78989 100%);
     color: white;
   }
 }
@@ -757,10 +757,10 @@ onMounted(() => {
   font-weight: 700;
   margin-bottom: 8px;
 
-  &.grade-excellent { color: #67c23a; }
-  &.grade-good { color: #409eff; }
-  &.grade-average { color: #e6a23c; }
-  &.grade-poor { color: #f56c6c; }
+  &.grade-excellent { color: var(--color-success); }
+  &.grade-good { color: var(--el-color-primary, #409eff); }
+  &.grade-average { color: var(--color-warning); }
+  &.grade-poor { color: var(--color-danger); }
 }
 
 .score-label {
@@ -786,7 +786,7 @@ onMounted(() => {
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 16px 0;
-  color: var(--text-primary, #1f2937);
+  color: var(--text-primary, var(--el-text-color-primary));
 
   .suggestion-count {
     font-size: 14px;
@@ -812,11 +812,11 @@ onMounted(() => {
   }
 
   &.high-score {
-    border-left: 3px solid #67c23a;
+    border-left: 3px solid var(--color-success);
   }
 
   &.low-score {
-    border-left: 3px solid #f56c6c;
+    border-left: 3px solid var(--color-danger);
   }
 }
 
@@ -830,21 +830,21 @@ onMounted(() => {
 .dimension-name {
   font-weight: 600;
   font-size: 14px;
-  color: var(--text-primary, #1f2937);
+  color: var(--text-primary, var(--el-text-color-primary));
 }
 
 .dimension-score {
   font-weight: 700;
   font-size: 16px;
 
-  &.score-high { color: #67c23a; }
-  &.score-medium { color: #e6a23c; }
-  &.score-low { color: #f56c6c; }
+  &.score-high { color: var(--color-success); }
+  &.score-medium { color: var(--color-warning); }
+  &.score-low { color: var(--color-danger); }
 }
 
 .breakdown-bar {
   height: 8px;
-  background: #e5e7eb;
+  background: var(--el-border-color-light);
   border-radius: 4px;
   overflow: hidden;
   margin-bottom: 8px;
@@ -854,9 +854,9 @@ onMounted(() => {
     border-radius: 4px;
     transition: width 0.3s ease;
 
-    &.score-high { background: linear-gradient(90deg, #67c23a, #85ce61); }
-    &.score-medium { background: linear-gradient(90deg, #e6a23c, #ebb563); }
-    &.score-low { background: linear-gradient(90deg, #f56c6c, #f78989); }
+    &.score-high { background: linear-gradient(90deg, var(--color-success), var(--color-success-light, #85ce61)); }
+    &.score-medium { background: linear-gradient(90deg, var(--color-warning), #ebb563); }
+    &.score-low { background: linear-gradient(90deg, var(--color-danger), #f78989); }
   }
 }
 
@@ -877,7 +877,7 @@ onMounted(() => {
   font-size: 11px;
   padding: 2px 6px;
   background: var(--surface-card, #fff);
-  border: 1px solid var(--border-subtle, #e5e7eb);
+  border: 1px solid var(--border-subtle, var(--el-border-color-light));
   border-radius: 4px;
   color: var(--text-secondary, #6b7280);
 }
@@ -903,11 +903,11 @@ onMounted(() => {
   border-radius: 10px;
 
   &.priority-high {
-    border-left: 4px solid #f56c6c;
+    border-left: 4px solid var(--color-danger);
   }
 
   &.priority-medium {
-    border-left: 4px solid #e6a23c;
+    border-left: 4px solid var(--color-warning);
   }
 }
 
@@ -960,7 +960,7 @@ onMounted(() => {
 .example-item {
   padding: 12px;
   border-radius: 8px;
-  background: var(--surface-sunken, #f5f7fa);
+  background: var(--surface-sunken, var(--el-fill-color-light));
 }
 
 .example-label {
@@ -968,13 +968,13 @@ onMounted(() => {
   font-weight: 600;
   margin-bottom: 4px;
 
-  &.example-bad { color: #f56c6c; }
-  &.example-good { color: #67c23a; }
+  &.example-bad { color: var(--color-danger); }
+  &.example-good { color: var(--color-success); }
 }
 
 .example-text {
   font-size: 13px;
-  color: var(--text-primary, #1f2937);
+  color: var(--text-primary, var(--el-text-color-primary));
   line-height: 1.5;
 }
 
@@ -1015,7 +1015,7 @@ onMounted(() => {
   align-items: flex-start;
   gap: 12px;
   padding: 12px;
-  background: var(--surface-sunken, #f5f7fa);
+  background: var(--surface-sunken, var(--el-fill-color-light));
   border-radius: 8px;
 }
 
@@ -1025,7 +1025,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--action-primary, #667eea);
+  background: var(--action-primary, var(--el-color-primary));
   color: white;
   border-radius: 50%;
   font-size: 12px;
@@ -1036,7 +1036,7 @@ onMounted(() => {
 .quotable-text {
   flex: 1;
   font-size: 14px;
-  color: var(--text-primary, #1f2937);
+  color: var(--text-primary, var(--el-text-color-primary));
   line-height: 1.5;
 }
 
@@ -1059,7 +1059,7 @@ onMounted(() => {
   h4 {
     margin: 0 0 12px 0;
     font-size: 16px;
-    color: var(--text-primary, #1f2937);
+    color: var(--text-primary, var(--el-text-color-primary));
   }
 
   ul {

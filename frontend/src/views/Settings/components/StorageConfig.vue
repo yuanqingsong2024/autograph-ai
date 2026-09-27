@@ -208,12 +208,12 @@ onMounted(loadAll);
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #e74c3c;
+  background: var(--color-danger);
   display: inline-block;
 }
 
 .backend-item.healthy .backend-dot {
-  background: #2ecc71;
+  background: var(--color-success);
 }
 
 .card-header {
