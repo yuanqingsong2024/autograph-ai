@@ -381,7 +381,7 @@ onMounted(() => {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .stat-card {
@@ -402,36 +402,40 @@ onMounted(() => {
     display: flex;
     align-items: stretch;
     box-sizing: border-box;
-    min-height: 112px;
-    padding: 16px;
+    min-height: 104px;
+    padding: 14px 16px;
   }
 }
 
 .stat-content {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
 }
 
 .stat-icon {
   display: flex;
+  flex: 0 0 40px;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   background: #e8f0fe;
 
   .el-icon {
-    font-size: 24px;
+    font-size: 22px;
     color: #1a73e8;
   }
 
   &.content-icon {
     background: #e8f0fe;
+
+    .el-icon {
+      color: #4285f4;
+    }
   }
 
   &.score-icon.score-excellent,
@@ -439,7 +443,7 @@ onMounted(() => {
     background: #e6f4ea;
 
     .el-icon {
-      color: #188038;
+      color: #34a853;
     }
   }
 
@@ -447,7 +451,7 @@ onMounted(() => {
     background: #fef7e0;
 
     .el-icon {
-      color: #b06000;
+      color: #fbbc05;
     }
   }
 
@@ -456,7 +460,7 @@ onMounted(() => {
     background: #fce8e6;
 
     .el-icon {
-      color: #d93025;
+      color: #ea4335;
     }
   }
 }
@@ -464,27 +468,25 @@ onMounted(() => {
 .stat-info {
   display: flex;
   min-width: 0;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 4px;
 }
 
 .stat-value {
-  overflow: hidden;
   color: var(--el-text-color-primary);
   font-size: 30px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  text-overflow: ellipsis;
 }
 
 .stat-label {
-  overflow: hidden;
+  overflow: visible;
   color: var(--el-text-color-secondary);
   font-size: 13px;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 /* 主要网格 */
