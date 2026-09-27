@@ -380,63 +380,111 @@ onMounted(() => {
 
 .stats-grid {
   display: grid;
-  /* Four compact metric columns; incomplete rows stay left-packed. */
-  grid-template-columns: repeat(4, minmax(220px, 280px));
-  gap: var(--spacing-card-gap, 16px);
-  justify-content: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .stat-card {
-  border-radius: var(--radius-sm, 10px);
-  
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.08), 0 2px 6px rgba(60, 64, 67, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 5px rgba(60, 64, 67, 0.12), 0 6px 12px rgba(60, 64, 67, 0.1);
+  }
+
   :deep(.el-card__body) {
+    display: flex;
+    align-items: stretch;
+    box-sizing: border-box;
+    min-height: 112px;
     padding: 16px;
   }
 }
 
 .stat-content {
-  display: flex;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
   align-items: center;
   gap: 16px;
+  width: 100%;
+  min-width: 0;
 }
 
 .stat-icon {
-  width: 48px;
-  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-sm, 10px);
-  
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #e8f0fe;
+
   .el-icon {
     font-size: 24px;
-    color: #fff;
+    color: #1a73e8;
   }
-  
-  &.content-icon { background: linear-gradient(135deg, #667eea, #764ba2); }
-  &.score-icon.score-excellent { background: linear-gradient(135deg, #10b981, #529b2e); }
-  &.score-icon.score-good { background: linear-gradient(135deg, #f59e0b, #d97706); }
-  &.score-icon.score-poor { background: linear-gradient(135deg, #ef4444, #d63c3c); }
-  &.high-icon { background: linear-gradient(135deg, #10b981, #529b2e); }
-  &.low-icon { background: linear-gradient(135deg, #ef4444, #d63c3c); }
+
+  &.content-icon {
+    background: #e8f0fe;
+  }
+
+  &.score-icon.score-excellent,
+  &.high-icon {
+    background: #e6f4ea;
+
+    .el-icon {
+      color: #188038;
+    }
+  }
+
+  &.score-icon.score-good {
+    background: #fef7e0;
+
+    .el-icon {
+      color: #b06000;
+    }
+  }
+
+  &.score-icon.score-poor,
+  &.low-icon {
+    background: #fce8e6;
+
+    .el-icon {
+      color: #d93025;
+    }
+  }
 }
 
 .stat-info {
   display: flex;
+  min-width: 0;
   flex-direction: column;
+  gap: 4px;
 }
 
 .stat-value {
-  font-size: 28px;
-  font-weight: 700;
+  overflow: hidden;
   color: var(--el-text-color-primary);
-  line-height: 1.2;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
 }
 
 .stat-label {
-  font-size: 13px;
+  overflow: hidden;
   color: var(--el-text-color-secondary);
-  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 主要网格 */
@@ -665,15 +713,15 @@ onMounted(() => {
 /* 响应式 */
 @media (max-width: 1200px) {
   .stats-grid {
-    grid-template-columns: repeat(2, minmax(220px, 280px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  
+
   .main-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 560px) {
   .stats-grid {
     grid-template-columns: 1fr;
   }
