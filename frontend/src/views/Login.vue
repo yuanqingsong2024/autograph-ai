@@ -131,9 +131,7 @@
           placeholder="请输入您的注册邮箱"
           class="future-input"
         >
-          <template #prefix
-            ><el-icon><Message /></el-icon
-          ></template>
+          <template #prefix><el-icon><Message /></el-icon></template>
         </el-input>
         <div class="dialog-actions">
           <button class="text-btn" @click="forgotPasswordVisible = false">
@@ -170,18 +168,18 @@
               v-model="registerForm.username"
               placeholder="设置用户名"
               class="future-input"
-              ><template #prefix
-                ><el-icon><User /></el-icon></template
-            ></el-input>
+            >
+              <template #prefix><el-icon><User /></el-icon></template>
+            </el-input>
           </el-form-item>
           <el-form-item prop="email">
             <el-input
               v-model="registerForm.email"
               placeholder="电子邮箱"
               class="future-input"
-              ><template #prefix
-                ><el-icon><Message /></el-icon></template
-            ></el-input>
+            >
+              <template #prefix><el-icon><Message /></el-icon></template>
+            </el-input>
           </el-form-item>
           <el-form-item prop="password">
             <el-input
@@ -190,9 +188,9 @@
               placeholder="设置密码"
               class="future-input"
               show-password
-              ><template #prefix
-                ><el-icon><Lock /></el-icon></template
-            ></el-input>
+            >
+              <template #prefix><el-icon><Lock /></el-icon></template>
+            </el-input>
           </el-form-item>
           <el-form-item prop="confirmPassword">
             <el-input
@@ -201,18 +199,12 @@
               placeholder="确认密码"
               class="future-input"
               show-password
-              ><template #prefix
-                ><el-icon><Lock /></el-icon></template
-            ></el-input>
+            >
+              <template #prefix><el-icon><Lock /></el-icon></template>
+            </el-input>
           </el-form-item>
           <div class="terms-check">
-            <el-checkbox v-model="registerForm.agreeTerms"
-              >我已阅读并同意
-              <span class="link" @click="showTerms">用户协议</span> 与
-              <span class="link" @click="showPrivacy"
-                >隐私政策</span
-              ></el-checkbox
-            >
+            <el-checkbox v-model="registerForm.agreeTerms">我已阅读并同意<span class="link" @click="showTerms">用户协议</span> 与 <span class="link" @click="showPrivacy">隐私政策</span></el-checkbox>
           </div>
         </el-form>
         <div class="dialog-actions">
