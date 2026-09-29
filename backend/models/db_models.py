@@ -966,3 +966,41 @@ class GeoBrief(Base):
         # 复合索引（列表查询用）
         Index('idx_geo_briefs_user_updated', 'user_id', 'updated_at'),
     )
+
+
+# =============================================================================
+# GEO Citability Run 模型 (F5)
+# =============================================================================
+
+class GeoCitabilityRun(Base):
+    """GEO Citability 评分历史记录"""
+    __tablename__ = 'geo_citability_runs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    input_type = Column(String(10), nullable=False)  # url / text
+    url = Column(String(1000), nullable=True)
+    url_normalized = Column(String(1000), nullable=True, index=True)
+    label = Column(String(200), nullable=True, index=True)
+    content_hash = Column(String(64), nullable=True, index=True)
+    excerpt = Column(String(500), nullable=True)  # text 模式前 200 字
+    score = Column(Float, nullable=False)
+    grade = Column(String(2), nullable=False)
+    breakdown_json = Column(Text, nullable=False)
+    answer_block_score = Column(Float, nullable=True)
+    self_containment_score = Column(Float, nullable=True)
+    structure_score = Column(Float, nullable=True)
+    statistics_score = Column(Float, nullable=True)
+    authority_score = Column(Float, nullable=True)
+    suggestions_json = Column(Text, nullable=True)
+    word_count = Column(Integer, nullable=True)
+    scorer_version = Column(String(50), nullable=True)
+    source = Column(String(30), nullable=False, default="citability_page")  # citability_page / post_generate / api
+    analyzed_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=func.now())
+
+    __table_args__ = (
+        # 复合索引
+        Index('idx_geo_citability_runs_user_url_analyzed', 'user_id', 'url_normalized', 'analyzed_at'),
+        Index('idx_geo_citability_runs_user_label_analyzed', 'user_id', 'label', 'analyzed_at'),
+    )

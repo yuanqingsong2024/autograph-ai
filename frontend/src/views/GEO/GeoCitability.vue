@@ -92,6 +92,64 @@
 
         <!-- 结果展示 -->
         <div v-else-if="result" class="result-section">
+          <!-- F5: 缓存标签 -->
+          <div v-if="isCached" class="cached-badge">
+            <el-tag type="info" effect="plain">
+              <el-icon><Clock /></el-icon>
+              缓存结果（{{ cachedMinutes }}分钟前）
+            </el-tag>
+            <el-button type="primary" size="small" link @click="forceReanalyze">
+              强制复测
+            </el-button>
+          </div>
+
+          <!-- F5: 对比卡片 -->
+          <div v-if="compareResult" class="compare-section">
+            <el-card class="compare-card">
+              <template #header>
+                <div class="card-header">
+                  <span>与上次对比</span>
+                  <span class="compare-time">{{ compareResult.target.analyzed_at }}</span>
+                </div>
+              </template>
+              <div class="compare-grid">
+                <div class="compare-item compare-score">
+                  <div class="compare-label">总分</div>
+                  <div class="compare-values">
+                    <span class="base-value">{{ compareResult.base.score }}</span>
+                    <span class="delta" :class="getDeltaClass(compareResult.delta.score)">
+                      {{ compareResult.delta.score > 0 ? '+' : '' }}{{ compareResult.delta.score }}
+                    </span>
+                    <span class="target-value">{{ compareResult.target.score }}</span>
+                  </div>
+                </div>
+                <div
+                  v-for="dim in compareDimensions"
+                  :key="dim.key"
+                  class="compare-item"
+                >
+                  <div class="compare-label">{{ dim.name }}</div>
+                  <div class="compare-values">
+                    <span class="base-value">{{ compareResult.delta.dimensions[dim.key]?.base }}</span>
+                    <span class="delta" :class="getDeltaClass(compareResult.delta.dimensions[dim.key]?.delta)">
+                      {{ formatDelta(compareResult.delta.dimensions[dim.key]?.delta) }}
+                    </span>
+                    <span class="target-value">{{ compareResult.delta.dimensions[dim.key]?.target }}</span>
+                  </div>
+                </div>
+              </div>
+              <div v-if="compareResult.suggestions.resolved.length" class="compare-suggestions">
+                <el-tag type="success" size="small">已解决: {{ compareResult.suggestions.resolved.join(', ') }}</el-tag>
+              </div>
+              <div v-if="compareResult.suggestions.new.length" class="compare-suggestions">
+                <el-tag type="warning" size="small">新增问题: {{ compareResult.suggestions.new.join(', ') }}</el-tag>
+              </div>
+              <div v-if="!compareResult.comparable" class="compare-warning">
+                <el-tag type="info" size="small">{{ compareResult.notes[0] }}</el-tag>
+              </div>
+            </el-card>
+          </div>
+
           <!-- 总分卡片 -->
           <div class="score-overview">
             <el-card class="total-score-card">
@@ -264,6 +322,18 @@
             </el-card>
           </div>
 
+          <!-- F5: 复测与历史操作 -->
+          <div class="analyze-actions">
+            <el-button type="primary" size="large" @click="retestAnalyze">
+              <el-icon><Refresh /></el-icon>
+              复测
+            </el-button>
+            <el-button size="large" @click="showHistory = true">
+              <el-icon><Clock /></el-icon>
+              历史记录
+            </el-button>
+          </div>
+
           <!-- 再次分析 -->
           <div class="re-analyze">
             <el-button size="large" @click="resetResult">
@@ -305,11 +375,68 @@
       size="650px"
       @generate="handleSchemaGenerate"
     />
+
+    <!-- F5: 历史记录抽屉 -->
+    <el-drawer
+      v-model="showHistory"
+      title="评分历史"
+      size="600px"
+    >
+      <div v-if="historyLoading" class="history-loading">
+        <el-icon class="loading-spinner"><Loading /></el-icon>
+        <span>加载中...</span>
+      </div>
+      <div v-else-if="historyList.length === 0" class="history-empty">
+        <el-empty description="暂无历史记录" />
+        <p class="first-test-hint">这是该 URL 的第一次评分，修改后可复测对比</p>
+      </div>
+      <div v-else class="history-list">
+        <el-table
+          :data="historyList"
+          @selection-change="(val: any[]) => selectedRuns = val.map((v: any) => v.id)"
+          style="width: 100%"
+        >
+          <el-table-column type="selection" width="55" />
+          <el-table-column prop="analyzed_at" label="时间" width="160">
+            <template #default="{ row }">
+              {{ new Date(row.analyzed_at).toLocaleString() }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="score" label="总分" width="80">
+            <template #default="{ row }">
+              <span :class="getScoreClass(row.score)">{{ row.score }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="grade" label="等级" width="60" />
+          <el-table-column label="操作" width="80">
+            <template #default="{ row }">
+              <el-button
+                type="danger"
+                size="small"
+                link
+                @click="deleteHistoryRun(row.id)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="history-actions">
+          <el-button
+            type="primary"
+            :disabled="selectedRuns.length !== 2"
+            @click="compareSelectedRuns"
+          >
+            对比选中记录
+          </el-button>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
@@ -327,7 +454,9 @@ import {
   DocumentChecked,
   QuestionFilled,
   Connection,
-  Promotion
+  Promotion,
+  Clock, // F5: 历史
+  Refresh // F5: 复测
 } from '@element-plus/icons-vue';
 import { geoScore } from '@/api/modules/seoGrowth';
 import { tryTakeHandoff } from '@/utils/handoff';
@@ -350,6 +479,143 @@ const error = ref(false);
 const errorTitle = ref('');
 const errorMessage = ref('');
 const result = ref<any>(null);
+
+// F5: 缓存状态
+const isCached = ref(false);
+const cachedMinutes = ref(0);
+
+// F5: 对比结果
+const compareResult = ref<any>(null);
+
+// F5: 对比维度配置
+const compareDimensions = [
+  { key: 'answerBlock', name: '答案块' },
+  { key: 'selfContainment', name: '自包含' },
+  { key: 'structure', name: '结构' },
+  { key: 'statistics', name: '数据' },
+  { key: 'authority', name: '权威' },
+];
+
+// F5: 历史抽屉
+const showHistory = ref(false);
+const historyList = ref<any[]>([]);
+const historyLoading = ref(false);
+const selectedRuns = ref<number[]>([]);
+
+// F5: 对比卡片 Delta 格式化
+function getDeltaClass(delta: number): string {
+  if (delta > 0) return 'delta-positive';
+  if (delta < 0) return 'delta-negative';
+  return 'delta-zero';
+}
+
+function formatDelta(delta: number | undefined): string {
+  if (delta === undefined || delta === null) return '—';
+  if (delta === 0) return '—';
+  return delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1);
+}
+
+// F5: 加载对比结果
+async function loadCompareResult(targetRunId: number) {
+  try {
+    const response = await geoScore.compare({
+      base_run_id: result.value.previous_run_id,
+      target_run_id: targetRunId
+    });
+    if (response.success) {
+      compareResult.value = response.data;
+    }
+  } catch (err) {
+    console.warn('历史加载失败（不影响本次结果）', err);
+  }
+}
+
+// F5: 强制复测
+async function forceReanalyze() {
+  if (inputType.value === 'url' && inputUrl.value) {
+    try {
+      const response = await geoScore.analyze({
+        url: inputUrl.value,
+        force_refresh: true
+      });
+      if (response.success) {
+        result.value = response.data;
+        isCached.value = false;
+        compareResult.value = null;
+        if (response.data.previous_run_id) {
+          await loadCompareResult(response.data.run_id || 0);
+        }
+      }
+    } catch (err: any) {
+      error.value = true;
+      errorTitle.value = '复测失败';
+      errorMessage.value = err.message || '无法完成复测';
+    }
+  }
+}
+
+// F5: 复测（不清除结果，直接用当前输入重新分析）
+async function retestAnalyze() {
+  if (inputType.value === 'url' && inputUrl.value) {
+    await analyzeUrl(true);
+  } else if (inputType.value === 'text' && inputText.value) {
+    await analyzeText(true);
+  }
+}
+
+// F5: 加载历史记录
+async function loadHistory() {
+  historyLoading.value = true;
+  try {
+    const params: any = {};
+    if (inputType.value === 'url' && inputUrl.value) {
+      params.url = inputUrl.value;
+    }
+    if (params.url) {
+      const response = await geoScore.history(params);
+      if (response.success) {
+        historyList.value = response.data.items;
+      }
+    }
+  } catch (err) {
+    console.warn('历史加载失败', err);
+  } finally {
+    historyLoading.value = false;
+  }
+}
+
+// F5: 对比选中的记录
+async function compareSelectedRuns() {
+  if (selectedRuns.value.length !== 2) {
+    ElMessage.warning('请选择两条记录进行对比');
+    return;
+  }
+  try {
+    const [base_id, target_id] = selectedRuns.value;
+    const response = await geoScore.compare({
+      base_run_id: base_id,
+      target_run_id: target_id
+    });
+    if (response.success) {
+      compareResult.value = response.data;
+      showHistory.value = false;
+      ElMessage.success('对比完成');
+    }
+  } catch (err: any) {
+    ElMessage.error(err.message || '对比失败');
+  }
+}
+
+// F5: 删除历史记录
+async function deleteHistoryRun(runId: number) {
+  try {
+    await geoScore.deleteRun(runId);
+    historyList.value = historyList.value.filter(r => r.id !== runId);
+    ElMessage.success('已删除');
+  } catch (err: any) {
+    ElMessage.error(err.message || '删除失败');
+  }
+}
 
 // 五维配置
 const dimensionConfig: Record<string, { name: string; weight: number; key: string; explanation: string }> = {
@@ -558,20 +824,36 @@ function updateProgress() {
 }
 
 // 分析 URL
-async function analyzeUrl() {
+async function analyzeUrl(forceRefresh = false) {
   if (!inputUrl.value.trim()) return;
-  
+
   loading.value = true;
   error.value = false;
   result.value = null;
-  
+  compareResult.value = null;
+
   try {
-    const response = await geoScore.analyze({ url: inputUrl.value });
+    // F5: 改为 JSON body 格式
+    const response = await geoScore.analyze({
+      url: inputUrl.value,
+      force_refresh: forceRefresh
+    });
     if (response.success) {
       result.value = response.data;
-      // 初始化 checked 状态
+      // F5: 处理缓存标签
+      isCached.value = response.cached === true;
+      if (response.cached && response.data.analyzed_at) {
+        const cachedTime = new Date(response.data.analyzed_at).getTime();
+        const now = Date.now();
+        cachedMinutes.value = Math.floor((now - cachedTime) / 60000);
+      }
+      // F5: 初始化 checked 状态
       if (result.value.suggestions) {
         result.value.suggestions = result.value.suggestions.map((s: any) => ({ ...s, checked: false }));
+      }
+      // F5: 加载对比结果
+      if (response.data.previous_run_id) {
+        await loadCompareResult(response.data.run_id || 0);
       }
     }
   } catch (err: any) {
@@ -584,22 +866,28 @@ async function analyzeUrl() {
 }
 
 // 分析文本
-async function analyzeText() {
+async function analyzeText(forceRefresh = false) {
   if (!inputText.value.trim()) return;
-  
+
   loading.value = true;
   error.value = false;
   result.value = null;
-  
+  compareResult.value = null;
+
   try {
+    // F5: 添加 label 用于复测对比（默认取标题或前20字）
+    const label = inputText.value.substring(0, 20) + (inputText.value.length > 20 ? '...' : '');
     const response = await geoScore.analyzeText({
-      content: inputText.value
+      content: inputText.value,
+      label
     });
     if (response.success) {
       result.value = response.data;
       if (result.value.suggestions) {
         result.value.suggestions = result.value.suggestions.map((s: any) => ({ ...s, checked: false }));
       }
+      // F5: 正文模式暂不支持缓存标签
+      isCached.value = false;
     }
   } catch (err: any) {
     error.value = true;
@@ -608,6 +896,7 @@ async function analyzeText() {
   } finally {
     loading.value = false;
   }
+}
 }
 
 function retry() {
@@ -654,6 +943,14 @@ onMounted(() => {
   if (urlParam) {
     inputType.value = 'url';
     inputUrl.value = urlParam;
+  }
+});
+
+// F5: 监听历史抽屉打开
+watch(showHistory, (val) => {
+  if (val) {
+    selectedRuns.value = [];
+    loadHistory();
   }
 });
 </script>
@@ -1006,6 +1303,139 @@ onMounted(() => {
 
 .suggestion-example {
   margin-top: 16px;
+}
+
+/* F5: 缓存标签 */
+.cached-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: var(--surface-sunken, var(--el-fill-color-light));
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, var(--el-border-color-light));
+}
+
+/* F5: 对比卡片 */
+.compare-section {
+  margin-bottom: 24px;
+}
+
+.compare-card {
+  background: linear-gradient(135deg, var(--surface-card, #fff) 0%, var(--surface-raised, #f9fafb) 100%);
+}
+
+.compare-card .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.compare-time {
+  font-size: 12px;
+  color: var(--text-muted, #9ca3af);
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.compare-item {
+  text-align: center;
+}
+
+.compare-label {
+  font-size: 12px;
+  color: var(--text-secondary, #6b7280);
+  margin-bottom: 8px;
+}
+
+.compare-values {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.base-value,
+.target-value {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary, var(--el-text-color-primary));
+}
+
+.delta {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+
+  &.delta-positive {
+    color: var(--color-success, #67c23a);
+    background: rgba(103, 194, 58, 0.1);
+  }
+
+  &.delta-negative {
+    color: var(--color-danger, #f56c6c);
+    background: rgba(245, 108, 108, 0.1);
+  }
+
+  &.delta-zero {
+    color: var(--text-muted, #9ca3af);
+    background: var(--surface-sunken, var(--el-fill-color-light));
+  }
+}
+
+.compare-suggestions {
+  margin-top: 12px;
+}
+
+.compare-warning {
+  margin-top: 12px;
+}
+
+/* F5: 复测按钮组 */
+.analyze-actions {
+  display: flex;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--surface-sunken, var(--el-fill-color-light));
+  border-radius: 8px;
+}
+
+/* F5: 历史抽屉 */
+.history-loading,
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  gap: 16px;
+}
+
+.first-test-hint {
+  color: var(--text-muted, #9ca3af);
+  font-size: 14px;
+  text-align: center;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.history-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle, var(--el-border-color-light));
 }
 
 .example-content {
