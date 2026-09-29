@@ -296,6 +296,15 @@
         </div>
       </div>
     </div>
+
+    <!-- Schema 生成器抽屉 -->
+    <SchemaGeneratorDrawer
+      v-model="showSchemaDrawer"
+      :prefill="schemaPrefill"
+      title="从可引用性评分生成 Schema"
+      size="650px"
+      @generate="handleSchemaGenerate"
+    />
   </div>
 </template>
 
@@ -322,8 +331,13 @@ import {
 } from '@element-plus/icons-vue';
 import { geoScore } from '@/api/modules/seoGrowth';
 import { tryTakeHandoff } from '@/utils/handoff';
+import SchemaGeneratorDrawer from '@/components/SchemaGeneratorDrawer.vue';
 
 const router = useRouter();
+
+// Schema 抽屉状态
+const showSchemaDrawer = ref(false);
+const schemaPrefill = ref({});
 
 // 输入状态
 const inputType = ref<'url' | 'text'>('url');
@@ -452,18 +466,31 @@ function getPriorityLabel(priority: string): string {
 // 获取行动链接
 function getActionLinks(suggestion: any): any[] {
   const links: any[] = [];
-  
+
+  // B5 修复：schema 建议改为打开抽屉而非跳页
   if (suggestion.category?.includes('schema') || suggestion.title?.toLowerCase().includes('schema')) {
+    // 判断建议类型，预填合适的 Schema 类型
+    const suggestedType = suggestion.title?.toLowerCase().includes('faq')
+      ? 'FAQPage'
+      : suggestion.title?.toLowerCase().includes('article')
+        ? 'Article'
+        : 'FAQPage'
+
     links.push({
       key: 'schema',
       label: '生成 Schema',
       icon: 'DocumentChecked',
       type: 'primary',
-      path: '/geo/optimize',
-      query: { tab: 'schema' }
+      // action 字段标识用抽屉打开
+      action: 'openSchemaDrawer',
+      prefill: {
+        type: suggestedType,
+        url: inputUrl.value || undefined,
+        source: 'citability',
+      }
     });
   }
-  
+
   if (suggestion.category?.includes('answer') || suggestion.title?.toLowerCase().includes('answer')) {
     links.push({
       key: 'answer',
@@ -474,7 +501,7 @@ function getActionLinks(suggestion: any): any[] {
       query: { tab: 'answer' }
     });
   }
-  
+
   if (suggestion.category?.includes('structure') || suggestion.title?.toLowerCase().includes('structure')) {
     links.push({
       key: 'structure',
@@ -485,7 +512,7 @@ function getActionLinks(suggestion: any): any[] {
       query: {}
     });
   }
-  
+
   if (suggestion.category?.includes('content')) {
     links.push({
       key: 'content',
@@ -496,7 +523,7 @@ function getActionLinks(suggestion: any): any[] {
       query: {}
     });
   }
-  
+
   // 默认链接到优化页
   if (links.length === 0) {
     links.push({
@@ -508,11 +535,18 @@ function getActionLinks(suggestion: any): any[] {
       query: { url: inputUrl.value }
     });
   }
-  
+
   return links;
 }
 
 function navigateToAction(action: any) {
+  // B5 修复：识别 openSchemaDrawer 动作，打开抽屉
+  if (action.action === 'openSchemaDrawer') {
+    schemaPrefill.value = action.prefill || {}
+    showSchemaDrawer.value = true
+    return
+  }
+
   router.push({
     path: action.path,
     query: action.query

@@ -36,6 +36,7 @@ const GeoChat = () => import("@/views/GEO/GEOChat.vue");
 const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
 const GeoCitability = () => import("@/views/GEO/GeoCitability.vue");
 const GeoEEATChecklist = () => import("@/views/GEO/EEATChecklist.vue");
+const GeoSchemaGenerator = () => import("@/views/GEO/SchemaGenerator.vue");
 const BrandProfile = () => import("@/views/BrandProfile/index.vue");
 
 // 定价页面
@@ -318,6 +319,16 @@ const routes = [
         meta: {
           title: "E-E-A-T 真清单",
           icon: "Checked",
+        },
+      },
+      // Schema 生成器
+      {
+        path: "geo/schema",
+        name: "GeoSchema",
+        component: GeoSchemaGenerator,
+        meta: {
+          title: "Schema 生成器",
+          icon: "DocumentChecked",
         },
       },
       // 品牌监控 → 合并到品牌追踪（避免双入口）
