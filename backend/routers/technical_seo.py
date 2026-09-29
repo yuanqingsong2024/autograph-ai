@@ -160,7 +160,8 @@ async def analyze_batch(
     request: TechnicalSEOBatchRequest,
     current_user: dict = Depends(get_current_user),
     # F6: 配额闸（批量 amount = len(urls)）
-    quota: QuotaInfo = Depends(require_quota(QuotaFeature.TECHNICAL_SEO, amount=len(request.urls))),
+    # 注意：amount 参数需要从请求体获取，使用依赖注入方式
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.TECHNICAL_SEO)),
 ):
     """
     批量分析多个页面的技术 SEO
@@ -172,6 +173,10 @@ async def analyze_batch(
     """
     if len(request.urls) > 100:
         raise HTTPException(status_code=400, detail="URL 数量不能超过 100 个")
+
+    # 批量配额扣减：每个 URL 消耗 1 次（manual 模式手动扣减）
+    for _ in request.urls:
+        await quota.consume()
 
     service = TechnicalSEOAuditService()
     summary = await service.audit_urls(request.urls, request.concurrency)

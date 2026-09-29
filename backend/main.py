@@ -598,6 +598,9 @@ except ImportError:
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+# F6: 配额异常处理器
+from core.exceptions import QuotaExceededError
+
 # =============================================================================
 # 配额异常全局处理器（F6）
 # =============================================================================
@@ -631,11 +634,8 @@ async def quota_exceeded_handler(request: Request, exc: QuotaExceededError) -> J
     )
 
 
-from core.exceptions import QuotaExceededError
-
-# F6: 启动自检（所有 QuotaFeature × plan 均有限额键）
+# 启动自检（所有 QuotaFeature × plan 均有限额键）
 from backend.services.quota_engine import run_quota_self_check
-run_quota_self_check()
 run_quota_self_check()
 
 # =============================================================================
