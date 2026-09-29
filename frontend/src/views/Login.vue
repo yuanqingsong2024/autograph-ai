@@ -97,9 +97,7 @@
             <el-checkbox v-model="loginForm.rememberMe" class="future-checkbox"
               >记住我</el-checkbox
             >
-            <span class="future-link" @click="showForgotPassword"
-              >忘记密码？</span
-            >
+            <span class="future-link" @click="showForgotPassword">忘记密码？</span>
           </div>
 
           <button
