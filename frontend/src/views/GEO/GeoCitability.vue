@@ -301,7 +301,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
   Aim,
@@ -321,6 +321,7 @@ import {
   Promotion
 } from '@element-plus/icons-vue';
 import { geoScore } from '@/api/modules/seoGrowth';
+import { tryTakeHandoff } from '@/utils/handoff';
 
 const router = useRouter();
 
@@ -597,7 +598,29 @@ function copyToClipboard(text: string) {
 }
 
 onMounted(() => {
-  // 可以添加 URL 参数预填充
+  // F3: 消费 URL 参数预填充
+  // 优先级：handoff > url query
+  const route = useRoute();
+
+  // 优先处理 handoff（正文模式）
+  const handoffKey = route.query.handoff as string | undefined;
+  if (handoffKey) {
+    const payload = tryTakeHandoff(handoffKey);
+    if (payload) {
+      // 切换到正文模式并填入正文
+      inputType.value = 'text';
+      inputText.value = payload.content || '';
+      // 不自动触发分析（用户点分析才消耗配额）
+      return;
+    }
+  }
+
+  // 其次处理 url query（URL 模式）
+  const urlParam = route.query.url as string | undefined;
+  if (urlParam) {
+    inputType.value = 'url';
+    inputUrl.value = urlParam;
+  }
 });
 </script>
 

@@ -680,7 +680,8 @@ import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
 import { marketing, type ConversionResult } from "@/api/modules/marketing";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
+import { tryTakeHandoff } from '@/utils/handoff';
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
 import MarketingScoreCard from "./components/MarketingScoreCard.vue";
@@ -707,8 +708,22 @@ const form = ref({
   enableEnhancement: true,
 });
 
-// 挂载时消费一次性主题草稿，不触发优化请求
+// 挂载时消费一次性主题草稿或 handoff，不触发优化请求
 onMounted(() => {
+  // F3: 优先消费 handoff 参数（从发布前清单跳转）
+  const route = useRoute();
+  const handoffKey = route.query.handoff as string | undefined;
+  if (handoffKey) {
+    const payload = tryTakeHandoff(handoffKey);
+    if (payload) {
+      form.value.title = payload.title || form.value.title;
+      form.value.content = payload.content || form.value.content;
+      // 不自动触发分析
+      return;
+    }
+  }
+
+  // 其次消费 workflowStore 的 seed（从 GEO Brief 转来）
   const seed = workflowStore.consumeTopicDraftSeed();
   if (seed) {
     form.value.title = seed.suggestedTitle || "";
