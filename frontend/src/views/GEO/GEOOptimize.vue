@@ -338,6 +338,12 @@
                 <div class="eeat-summary">
                   <p class="eeat-summary-text">{{ enhancement.eeat.summary }}</p>
                 </div>
+                <div class="eeat-actions">
+                  <el-button type="primary" plain size="small" @click="convertToChecklist">
+                    <el-icon><List /></el-icon>
+                    转为清单
+                  </el-button>
+                </div>
               </div>
             </el-card>
 
@@ -674,6 +680,7 @@ import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
 import { marketing, type ConversionResult } from "@/api/modules/marketing";
+import { useRouter } from "vue-router";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
 import MarketingScoreCard from "./components/MarketingScoreCard.vue";
@@ -681,6 +688,7 @@ import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
 const workflowStore = useWorkflowStore();
+const router = useRouter();
 
 // 页面头部统计
 const headerStats = computed(() => [
@@ -827,6 +835,18 @@ const copyAnalysis = async () => {
     await navigator.clipboard.writeText(text);
     ElMessage.success("分析报告已复制到剪贴板");
   }
+};
+
+// 转为清单：跳转到 E-E-A-T 清单页面并预填内容
+const convertToChecklist = () => {
+  const params = new URLSearchParams();
+  if (form.value.content) {
+    params.set("content", form.value.content);
+  }
+  if (form.value.title) {
+    params.set("title", form.value.title);
+  }
+  router.push({ path: "/geo/eeat", query: Object.fromEntries(params) });
 };
 
 // 优先级类型
@@ -1324,6 +1344,12 @@ const schemaTypeColor = (schemaType: string) => {
   line-height: 1.6;
   margin: 0;
   font-size: 13px;
+}
+
+.eeat-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 
 /* Schema 建议卡片 */

@@ -4,10 +4,16 @@
       <div class="checklist-container">
         <PageHeader
           title="E-E-A-T 真清单"
-          subtitle="结构化检测内容可引用性，四维度评分 + 清单追踪"
+          subtitle="结构化检测内容质量，四维度评分 + 清单追踪"
           :icon="Checked"
           :compact="true"
         />
+
+        <!-- 说明文字 -->
+        <div class="eeat-notice">
+          <el-icon><InfoFilled /></el-icon>
+          <span>规则检测结果，≠ Google 评分，≠ 可引用性评分中的 Authority 维度</span>
+        </div>
 
         <!-- Tab 切换 -->
         <el-tabs v-model="activeTab" class="main-tabs">
@@ -95,14 +101,20 @@
 
                   <!-- 操作按钮 -->
                   <div class="action-buttons">
-                    <el-button
-                      type="primary"
-                      :loading="analyzing"
-                      :disabled="!form.content.trim()"
-                      @click="handleAnalyze"
+                    <el-tooltip
+                      :disabled="form.content.trim().length >= 200"
+                      content="正文太短，建议 ≥ 200 字"
+                      placement="top"
                     >
-                      {{ analyzing ? '检测中...' : '开始检测' }}
-                    </el-button>
+                      <el-button
+                        type="primary"
+                        :loading="analyzing"
+                        :disabled="form.content.trim().length < 200"
+                        @click="handleAnalyze"
+                      >
+                        {{ analyzing ? '检测中...' : '开始检测' }}
+                      </el-button>
+                    </el-tooltip>
                     <el-button :disabled="analyzing" @click="resetForm">重置</el-button>
                     <el-button :disabled="analyzing || !form.content.trim()" @click="handleCreateChecklist">
                       <el-icon><FolderAdd /></el-icon>
@@ -328,13 +340,14 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Checked, QuestionFilled, FolderAdd, Loading, Search, Clock } from '@element-plus/icons-vue'
+import { Checked, QuestionFilled, FolderAdd, Loading, Search, Clock, InfoFilled } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { analyzeEEAT, listChecklists, createChecklist, deleteChecklist, type EEATAnalysis, type EEATChecklist, type AnalyzeParams } from '@/api/modules/geoEeat'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 
 const router = useRouter()
+const route = useRoute()
 
 // Tab 状态
 const activeTab = ref('analyze')
@@ -366,7 +379,6 @@ const searchQuery = ref('')
 const filterSource = ref('')
 const currentPage = ref(1)
 const pageSize = ref(12)
-const totalItems = ref(0)
 
 // 合并建议（去重 + 优先级排序）
 const suggestions = computed(() => {
@@ -581,7 +593,14 @@ function handleTabChange(tab: string) {
 }
 
 onMounted(() => {
-  // 默认不预加载清单
+  // 接收来自 GEOOptimize 的预填内容
+  const { content, title } = route.query
+  if (content && typeof content === 'string') {
+    form.content = content
+  }
+  if (title && typeof title === 'string') {
+    form.title = title
+  }
 })
 </script>
 
@@ -596,6 +615,23 @@ onMounted(() => {
   max-width: none;
   margin: 0;
   padding: 0;
+}
+
+/* 说明文字 */
+.eeat-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  background: var(--el-fill-color-light);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+
+  .el-icon {
+    color: var(--el-color-warning);
+  }
 }
 
 .main-tabs {
