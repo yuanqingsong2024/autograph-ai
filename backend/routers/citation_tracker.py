@@ -20,6 +20,10 @@ from backend.core.database import get_db
 # 引用追踪服务
 from backend.services.citation_tracker_service import CitationTracker, AI_PLATFORMS
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 router = APIRouter(prefix="/api/v1/citation", tags=["AI 引用追踪"])
 
 
@@ -66,7 +70,9 @@ class CitationTrackResponse(BaseModel):
 @router.post("/check", response_model=BaseResponse)
 async def check_citation(
     request: CitationCheckRequest,
-    current_user = Depends(get_current_user)
+    current_user = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.CITATION_CHECK)),
 ):
     """
     检测内容是否被 AI 平台引用

@@ -7,12 +7,19 @@
 - REDIS_ENABLE=false：开发回退到进程内内存计数（单进程；不适合多 worker）
 - 生产环境且 REDIS_ENABLE=true 但 Redis 不可达：拒绝扣减并给出明确错误
 - 超额统一抛出 QuotaExceededError（code=QUOTA_EXCEEDED）供前端识别
+
+F6 变更：
+- PLAN_LIMITS 补全所有 QuotaFeature 键（占位值 + TODO(product)）
+- 单例模式：get_quota_engine() 返回全局实例
+- 新增 refund 方法：端点抛 5xx 时回退配额
+- 支持环境变量 QUOTA_LIMITS_JSON 覆盖限额
 """
 
 from __future__ import annotations
 
 import os
 import sys
+import json
 import logging
 from typing import Optional, Dict, Any, Tuple
 from datetime import date
@@ -42,31 +49,106 @@ class QuotaBackendUnavailableError(AppException):
         super().__init__(message, "QUOTA_BACKEND_UNAVAILABLE", 503)
 
 
-class QuotaEngine:
-    """配额引擎 - Redis 优先，开发可内存回退"""
+# =============================================================================
+# Feature 枚举（F6 统一在此定义，quota_middleware 复用）
+# =============================================================================
 
-    PLAN_LIMITS = {
-        "free": {
-            "keyword_analysis": 5,
-            "ai_generation": 1,
-            "content_optimize": 10,
-        },
-        "pro": {
-            "keyword_analysis": -1,
-            "ai_generation": 100,
-            "content_optimize": -1,
-        },
-        "agency": {
-            "keyword_analysis": -1,
-            "ai_generation": -1,
-            "content_optimize": -1,
-        },
-        "enterprise": {
-            "keyword_analysis": -1,
-            "ai_generation": -1,
-            "content_optimize": -1,
-        },
-    }
+class QuotaFeature:
+    """配额特性枚举"""
+    GEO_SCORE = "geo_score"
+    WEBSITE_AUDIT = "website_audit"
+    KEYWORD_EXPAND = "keyword_expand"
+    AI_GENERATION = "ai_generation"
+    CITATION_CHECK = "citation_check"
+    GEO_CHAT = "geo_chat"
+    TECHNICAL_SEO = "technical_seo"
+    EEAT_ANALYZE = "eeat_analyze"  # F6 新增
+
+
+# =============================================================================
+# 限额配置（按 feature × plan）
+# =============================================================================
+
+# 默认限额表
+_DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
+    "free": {
+        # 已有值（保留）
+        "keyword_expand": 5,     # TODO(product): 确认 free 档限制（原 keyword_analysis）
+        "ai_generation": 1,      # 已有值
+        "content_optimize": 10,  # TODO(product): 确认 free 档限制
+        # F6 新增 feature（占位值，待产品确认）
+        "geo_score": 10,         # TODO(product): 确认 free 档限制
+        "website_audit": 3,      # TODO(product): 确认 free 档限制
+        "citation_check": 20,    # TODO(product): 确认 free 档限制
+        "geo_chat": 30,          # TODO(product): 确认 free 档限制
+        "technical_seo": 10,     # TODO(product): 确认 free 档限制
+        "eeat_analyze": 10,      # TODO(product): 确认 free 档限制
+    },
+    "pro": {
+        "keyword_expand": -1,    # 不限
+        "ai_generation": 100,    # 已有值
+        "content_optimize": -1,  # 不限
+        "geo_score": -1,         # TODO(product): 确认 pro 档限制
+        "website_audit": -1,     # TODO(product): 确认 pro 档限制
+        "citation_check": -1,    # TODO(product): 确认 pro 档限制
+        "geo_chat": -1,          # TODO(product): 确认 pro 档限制
+        "technical_seo": -1,     # TODO(product): 确认 pro 档限制
+        "eeat_analyze": -1,      # TODO(product): 确认 pro 档限制
+    },
+    "agency": {
+        "keyword_expand": -1,
+        "ai_generation": -1,
+        "content_optimize": -1,
+        "geo_score": -1,
+        "website_audit": -1,
+        "citation_check": -1,
+        "geo_chat": -1,
+        "technical_seo": -1,
+        "eeat_analyze": -1,
+    },
+    "enterprise": {
+        "keyword_expand": -1,
+        "ai_generation": -1,
+        "content_optimize": -1,
+        "geo_score": -1,
+        "website_audit": -1,
+        "citation_check": -1,
+        "geo_chat": -1,
+        "technical_seo": -1,
+        "eeat_analyze": -1,
+    },
+}
+
+
+def _load_plan_limits() -> Dict[str, Dict[str, int]]:
+    """从环境变量 QUOTA_LIMITS_JSON 加载限额覆盖，失败回退默认"""
+    raw = os.getenv("QUOTA_LIMITS_JSON", "")
+    if not raw:
+        return _DEFAULT_PLAN_LIMITS
+    try:
+        override = json.loads(raw)
+        # 深度合并：plan → feature 覆盖
+        result = {plan: dict(_DEFAULT_PLAN_LIMITS.get(plan, {})) for plan in _DEFAULT_PLAN_LIMITS}
+        for plan, features in override.items():
+            if plan in result:
+                result[plan].update(features)
+            else:
+                result[plan] = features
+        logger.info(f"已加载 QUOTA_LIMITS_JSON 覆盖，共 {len(result)} 个 plan")
+        return result
+    except json.JSONDecodeError as e:
+        logger.warning(f"QUOTA_LIMITS_JSON 解析失败，回退默认限额: {e}")
+        return _DEFAULT_PLAN_LIMITS
+
+
+# =============================================================================
+# 配额引擎
+# =============================================================================
+
+class QuotaEngine:
+    """配额引擎 - Redis 优先，开发可内存回退；单例模式"""
+
+    PLAN_LIMITS: Dict[str, Dict[str, int]] = _load_plan_limits()
 
     def __init__(
         self,
@@ -102,11 +184,12 @@ class QuotaEngine:
             self._redis = redis.from_url(self.redis_url, decode_responses=True)
         return self._redis
 
-    def _monthly_key(self, org_id: int, feature: str) -> str:
-        return f"quota:{org_id}:{feature}:{date.today().strftime('%Y-%m')}"
+    def _monthly_key(self, subject: str, feature: str) -> str:
+        """生成月度配额 key（subject 支持 org:{id} / user:{id}）"""
+        return f"quota:{subject}:{feature}:{date.today().strftime('%Y-%m')}"
 
-    async def _get_quota_limit(self, org_id: int, plan: str, feature: str) -> int:
-        _ = org_id
+    async def _get_quota_limit(self, subject: str, plan: str, feature: str) -> int:
+        """获取 feature 在当前 plan 的限额（-1=不限，0=禁用）"""
         limits = self.PLAN_LIMITS.get(plan, {}).get(feature, 0)
         return 999999999 if limits == -1 else limits
 
@@ -122,17 +205,31 @@ class QuotaEngine:
             remaining = limit - new_val if limit > 0 else 999999999
             return True, remaining, new_val
 
+    async def _memory_increment(self, key: str, amount: int) -> int:
+        """内存后端增量（用于 refund，下限 0）"""
+        with self._memory_lock:
+            current = self._memory.get(key, 0)
+            new_val = max(0, current - amount)
+            self._memory[key] = new_val
+            return new_val
+
     async def check_and_decrement(
-        self, org_id: int, plan: str, feature: str, amount: int = 1
+        self, subject: str, plan: str, feature: str, amount: int = 1
     ) -> Tuple[bool, int, Dict[str, Any]]:
         """
         原子性检查并扣减配额
 
+        Args:
+            subject: 配额主体标识（"org:{id}" 或 "user:{id}"）
+            plan: 套餐名称
+            feature: 功能名称
+            amount: 扣减数量
+
         Returns:
             (成功, 剩余配额, 配额信息)
         """
-        key = self._monthly_key(org_id, feature)
-        limit = await self._get_quota_limit(org_id, plan, feature)
+        key = self._monthly_key(subject, feature)
+        limit = await self._get_quota_limit(subject, plan, feature)
 
         if limit == 0:
             return False, 0, {
@@ -206,11 +303,11 @@ class QuotaEngine:
             }
 
     async def consume_or_raise(
-        self, org_id: int, plan: str, feature: str, amount: int = 1
+        self, subject: str, plan: str, feature: str, amount: int = 1
     ) -> Dict[str, Any]:
         """扣减成功返回配额信息；超额抛出 QuotaExceededError(QUOTA_EXCEEDED)。"""
         success, remaining, info = await self.check_and_decrement(
-            org_id, plan, feature, amount
+            subject, plan, feature, amount
         )
         if not success:
             raise QuotaExceededError(
@@ -221,10 +318,38 @@ class QuotaEngine:
         info["remaining"] = remaining
         return info
 
-    async def get_usage(self, org_id: int, plan: str, feature: str) -> Dict[str, Any]:
+    async def refund(self, subject: str, feature: str, amount: int = 1) -> None:
+        """
+        回退配额（端点抛 5xx 时调用）。
+
+        内存后端：DECRBY 下限 0。
+        Redis 后端：DECRBY 下限 0（Lua 保证）。
+        """
+        key = self._monthly_key(subject, feature)
+
+        if not self.redis_enabled:
+            await self._memory_increment(key, amount)
+            return
+
+        try:
+            r = await self._get_redis()
+            lua_refund = """
+            local key = KEYS[1]
+            local amount = tonumber(ARGV[1])
+            local current = tonumber(redis.call('GET', key)) or 0
+            local new_val = math.max(0, current - amount)
+            redis.call('SET', key, new_val)
+            return new_val
+            """
+            await r.eval(lua_refund, 1, key, amount)
+        except Exception as exc:
+            logger.error(f"配额回退失败: {exc}")
+            # 回退失败不抛异常（避免掩盖原错误）
+
+    async def get_usage(self, subject: str, plan: str, feature: str) -> Dict[str, Any]:
         """获取当前配额使用情况"""
-        key = self._monthly_key(org_id, feature)
-        limit = await self._get_quota_limit(org_id, plan, feature)
+        key = self._monthly_key(subject, feature)
+        limit = await self._get_quota_limit(subject, plan, feature)
 
         if not self.redis_enabled or self.backend.startswith("memory"):
             with self._memory_lock:
@@ -265,9 +390,9 @@ class QuotaEngine:
             return date(year + 1, 1, 1)
         return date(year, month + 1, 1)
 
-    async def reset(self, org_id: int, feature: str) -> None:
+    async def reset(self, subject: str, feature: str) -> None:
         """重置配额（管理员用）"""
-        key = self._monthly_key(org_id, feature)
+        key = self._monthly_key(subject, feature)
         with self._memory_lock:
             self._memory.pop(key, None)
         if self.redis_enabled:
@@ -283,10 +408,15 @@ class QuotaEngine:
             self._redis = None
 
 
+# =============================================================================
+# 单例
+# =============================================================================
+
 _quota_engine: Optional[QuotaEngine] = None
 
 
 def get_quota_engine() -> QuotaEngine:
+    """获取配额引擎单例（开发环境内存隔离，生产 Redis 安全）"""
     global _quota_engine
     if _quota_engine is None:
         try:
@@ -305,3 +435,39 @@ def reset_quota_engine_for_tests() -> None:
     """测试辅助：清空单例"""
     global _quota_engine
     _quota_engine = None
+
+
+# =============================================================================
+# 自检测试（F6 要求：每个 QuotaFeature × 每个 plan 均有限额键）
+# =============================================================================
+
+def validate_plan_limits() -> list[str]:
+    """
+    自检：确保每个 QuotaFeature 在每个 plan 中都有键。
+
+    返回错误列表；空列表表示全部通过。
+    用于测试或启动时自检，防止再次出现 B9（缺键导致全员 429）。
+    """
+    errors = []
+    features = [v for k, v in QuotaFeature.__dict__.items() if not k.startswith("_")]
+    plans = list(_DEFAULT_PLAN_LIMITS.keys())
+    limits = QuotaEngine.PLAN_LIMITS
+
+    for plan in plans:
+        plan_limits = limits.get(plan, {})
+        for feature in features:
+            if feature not in plan_limits:
+                errors.append(f"PLAN_LIMITS['{plan}']['{feature}'] 缺失")
+
+    return errors
+
+
+def run_quota_self_check() -> bool:
+    """启动自检；打印警告并返回是否通过"""
+    errors = validate_plan_limits()
+    if errors:
+        for err in errors:
+            logger.error(f"[F6 自检失败] {err}")
+        return False
+    logger.info("[F6 自检通过] 所有 QuotaFeature × plan 均有配额键")
+    return True

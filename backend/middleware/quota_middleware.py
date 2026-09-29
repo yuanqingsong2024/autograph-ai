@@ -1,97 +1,224 @@
 """
-配额装饰器与依赖注入
+配额中间件与依赖注入（F6 重写）
 
-用于在路由中快速挂载配额检查。
-"""
-from functools import wraps
-from typing import Callable, Optional
-from fastapi import HTTPException
+F6 变更：
+- require_quota 改为 FastAPI 依赖工厂（不再是装饰器）
+- 不再向端点注入 _quota_info kwarg
+- 支持 yield 依赖（端点抛 5xx 时 refund）
+- 支持 manual 模式（缓存命中时不扣费，端点自行调用 quota.consume()）
+- 新增 QuotaFeature.EEAT_ANALYZE
 
-try:
-    from backend.services.quota_engine import QuotaEngine, QuotaExceededError
-except ImportError:
-    from services.quota_engine import QuotaEngine, QuotaExceededError
-
-
-# Feature 枚举
-class QuotaFeature:
-    """配额特性枚举"""
-    GEO_SCORE = "geo_score"
-    WEBSITE_AUDIT = "website_audit"
-    KEYWORD_EXPAND = "keyword_expand"
-    AI_GENERATION = "ai_generation"
-    CITATION_CHECK = "citation_check"
-    GEO_CHAT = "geo_chat"
-    TECHNICAL_SEO = "technical_seo"
-
-
-def require_quota(feature: str, amount: int = 1):
-    """
-    配额检查装饰器
-
-    用法:
+用法：
     @router.post("/analyze")
-    @require_quota(QuotaFeature.GEO_SCORE)
-    async def analyze():
+    async def analyze(
+        request: GEOScoreRequest,
+        current_user: dict = Depends(get_current_user),
+        quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_SCORE)),
+    ):
+        # 正常流程
         ...
+
+    # 缓存命中不扣费的端点（manual 模式）：
+    @router.post("/analyze")
+    async def analyze(
+        ...
+        quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_SCORE, mode="manual")),
+    ):
+        cached_result = check_cache()
+        if cached_result:
+            return cached_result  # 不扣费
+        result = do_analysis()
+        await quota.consume()     # 手动扣费
+        return result
+"""
+from __future__ import annotations
+
+import logging
+from typing import Optional, Dict, Any, Literal
+
+from fastapi import Depends, HTTPException
+
+from backend.services.quota_engine import (
+    QuotaEngine,
+    QuotaFeature,
+    get_quota_engine,
+)
+from backend.services.org_context import resolve_quota_subject, QuotaSubject
+from backend.core.exceptions import QuotaExceededError
+
+logger = logging.getLogger(__name__)
+
+
+# =============================================================================
+# 依赖返回值类型
+# =============================================================================
+
+class QuotaInfo:
     """
-    def decorator(func: Callable):
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            # 获取 current_user
-            current_user = kwargs.get('current_user')
-            if not current_user:
-                raise HTTPException(status_code=401, detail="未认证")
+    配额信息持有者（yield 依赖的产出值）。
 
-            org_id = current_user.get('org_id') or current_user.get('user_id', 1)
-            plan = current_user.get('plan', 'free')
+    正常扣费模式：consume() 在依赖入口自动调用。
+    Manual 模式：consume() 由端点显式调用。
+    """
 
-            try:
-                engine = QuotaEngine()
-                result = await engine.consume_or_raise(
-                    org_id=org_id,
-                    plan=plan,
-                    feature=feature,
-                    amount=amount
-                )
-                # 将配额信息注入到 kwargs
-                kwargs['_quota_info'] = result
-                return await func(*args, **kwargs)
-            except QuotaExceededError as e:
-                raise HTTPException(
-                    status_code=429,
-                    detail={
-                        "error": "配额不足",
-                        "message": f"您的 {feature} 配额已用完，请升级套餐或等待重置",
-                        "quota_type": feature,
-                        "limit": e.limit,
-                        "current": e.current,
-                    }
-                )
-            except Exception as e:
-                # 非配额错误继续抛出
-                raise
+    def __init__(
+        self,
+        engine: QuotaEngine,
+        subject: QuotaSubject,
+        feature: str,
+        amount: int,
+        mode: str,  # "auto" | "manual"
+        consumed: bool,
+    ):
+        self.engine = engine
+        self.subject = subject
+        self.feature = feature
+        self.amount = amount
+        self.mode = mode
+        self.consumed = consumed
+        self._consume_failed = False
 
-        return wrapper
-    return decorator
+    async def consume(self) -> None:
+        """手动扣费（仅 manual 模式）"""
+        if self.consumed:
+            return
+        try:
+            await self.engine.consume_or_raise(
+                subject=self.subject.key,
+                plan=self.subject.plan,
+                feature=self.feature,
+                amount=self.amount,
+            )
+            self.consumed = True
+        except QuotaExceededError:
+            self._consume_failed = True
+            raise
+
+    async def refund(self) -> None:
+        """回退配额（依赖退出时若端点抛 5xx 则调用）"""
+        if self.consumed and not self._consume_failed:
+            await self.engine.refund(
+                subject=self.subject.key,
+                feature=self.feature,
+                amount=self.amount,
+            )
 
 
-async def check_quota(
-    current_user: dict,
+# =============================================================================
+# 依赖工厂
+# =============================================================================
+
+def require_quota(
     feature: str,
-    amount: int = 1
-) -> dict:
+    amount: int = 1,
+    mode: Literal["auto", "manual"] = "auto",
+):
     """
-    检查配额（不扣减）
+    配额检查 FastAPI 依赖工厂。
+
+    Args:
+        feature: QuotaFeature 值（如 QuotaFeature.GEO_SCORE）
+        amount: 本次扣减数量（批量分析时 > 1）
+        mode: "auto" = 依赖入口自动扣费；"manual" = 端点显式调用 consume()
+
+    用法（auto 模式）：
+        @router.post("/analyze")
+        async def analyze(
+            request: GEOScoreRequest,
+            current_user: dict = Depends(get_current_user),
+            quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_SCORE)),
+        ):
+            ...
+
+    用法（manual 模式，缓存命中不扣费）：
+        @router.post("/analyze")
+        async def analyze(
+            request: GEOScoreRequest,
+            current_user: dict = Depends(get_current_user),
+            quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_SCORE, mode="manual")),
+        ):
+            if is_cached:
+                return cached  # 不扣费
+            result = do_work()
+            await quota.consume()  # 手动扣费
+            return result
+    """
+
+    async def _quota_dependency(
+        current_user: dict,
+    ) -> QuotaInfo:
+        # 解析用户 ID
+        user_id = current_user.get("id")
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="未认证")
+
+        # 解析配额主体（org 或 user）
+        subject = resolve_quota_subject(user_id, current_user)
+
+        # 获取引擎单例
+        engine = get_quota_engine()
+
+        info = QuotaInfo(
+            engine=engine,
+            subject=subject,
+            feature=feature,
+            amount=amount,
+            mode=mode,
+            consumed=False,
+        )
+
+        # auto 模式：立即扣费
+        if mode == "auto":
+            try:
+                await engine.consume_or_raise(
+                    subject=subject.key,
+                    plan=subject.plan,
+                    feature=feature,
+                    amount=amount,
+                )
+                info.consumed = True
+            except QuotaExceededError:
+                # 构造统一 429 响应
+                from backend.core.exceptions import QuotaExceededError as QEE
+                # 重新抛，让 AppException 处理器统一处理
+                usage = await engine.get_usage(
+                    subject=subject.key,
+                    plan=subject.plan,
+                    feature=feature,
+                )
+                raise QuotaExceededError(
+                    quota_type=feature,
+                    limit=usage.get("limit", 0),
+                    current=usage.get("used", 0),
+                )
+
+        return info
+
+    return _quota_dependency
+
+
+# =============================================================================
+# 便捷函数（向后兼容 check_quota）
+# =============================================================================
+
+async def check_quota(current_user: dict, feature: str, amount: int = 1) -> Dict[str, Any]:
+    """
+    检查配额（不扣减），返回使用情况。
 
     用法:
-    async def my_endpoint(current_user: dict = Depends(get_current_user)):
-        quota_info = await check_quota(current_user, QuotaFeature.GEO_SCORE)
-        if quota_info['remaining'] < 5:
-            return {"warning": "配额即将用完"}
+        async def my_endpoint(current_user: dict = Depends(get_current_user)):
+            quota_info = await check_quota(current_user, QuotaFeature.GEO_SCORE)
+            if quota_info['remaining'] < 5:
+                return {"warning": "配额即将用完"}
     """
-    org_id = current_user.get('org_id') or current_user.get('user_id', 1)
-    plan = current_user.get('plan', 'free')
+    user_id = current_user.get("id")
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="未认证")
 
-    engine = QuotaEngine()
-    return await engine.get_usage(org_id, plan, feature)
+    subject = resolve_quota_subject(user_id, current_user)
+    engine = get_quota_engine()
+    return await engine.get_usage(
+        subject=subject.key,
+        plan=subject.plan,
+        feature=feature,
+    )

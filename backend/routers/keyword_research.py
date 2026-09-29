@@ -21,6 +21,10 @@ try:
 except ImportError:
     from services.keyword_research_service import KeywordResearchService
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 router = APIRouter(prefix="/api/v1/keywords", tags=["关键词研究"])
 
 
@@ -65,7 +69,9 @@ class KeywordCompareRequest(BaseModel):
 @router.post("/expand", response_model=dict)
 async def expand_keywords(
     request: KeywordExpandRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.KEYWORD_EXPAND)),
 ):
     """
     关键词扩展
@@ -76,18 +82,21 @@ async def expand_keywords(
     - **max_results**: 最大返回数量（默认 50）
     - **language**: 语言（zh/en）
     """
-    service = KeywordResearchService()
-    result = await service.expand_keywords(
-        seed_keyword=request.seed_keyword,
-        max_results=request.max_results,
-        language=request.language,
-        user_id=current_user.get("id")
-    )
-
-    return {
-        "success": True,
-        "data": result
-    }
+    try:
+        service = KeywordResearchService()
+        result = await service.expand_keywords(
+            seed_keyword=request.seed_keyword,
+            max_results=request.max_results,
+            language=request.language,
+            user_id=current_user.get("id")
+        )
+        return {
+            "success": True,
+            "data": result
+        }
+    except Exception as e:
+        await quota.refund()
+        raise
 
 
 @router.post("/difficulty", response_model=dict)

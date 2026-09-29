@@ -27,6 +27,10 @@ try:
 except ImportError:
     from services.website_audit_service import WebsiteAuditService
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 router = APIRouter(prefix="/api/v1/website-audit", tags=["Website Audit"])
 
 
@@ -136,7 +140,9 @@ async def start_audit(
     request: WebsiteAuditStartRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.WEBSITE_AUDIT)),
 ):
     """
     开始网站审计任务

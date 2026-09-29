@@ -21,6 +21,10 @@ try:
 except ImportError:
     from services.technical_seo_service import TechnicalSEOAuditService
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 router = APIRouter(prefix="/api/v1/technical-seo", tags=["Technical SEO"])
 
 
@@ -106,61 +110,57 @@ class TechnicalSEOBatchSummary(BaseModel):
 @router.post("/analyze", response_model=dict)
 async def analyze_page(
     request: TechnicalSEOAnalyzeRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.TECHNICAL_SEO)),
 ):
     """
     分析单个页面的技术 SEO
-
-    - **url**: 要分析的页面 URL
-    - **fetch_content**: 是否抓取页面内容（默认 True）
-
-    返回页面的技术 SEO 分析结果，包括：
-    - Meta 标签（title, description, viewport）
-    - Open Graph 标签
-    - Twitter Card 标签
-    - 结构化数据（JSON-LD）
-    - 移动端适配
-    - 页面速度优化建议
-    - Canonical 标签
     """
-    from backend.services.technical_seo_service import TechnicalSEOChecker
+    try:
+        from backend.services.technical_seo_service import TechnicalSEOChecker
 
-    checker = TechnicalSEOChecker()
-    result = await checker.analyze_page(request.url)
+        checker = TechnicalSEOChecker()
+        result = await checker.analyze_page(request.url)
 
-    if "error" in result:
+        if "error" in result:
+            return {
+                "success": False,
+                "message": result["error"],
+                "data": None
+            }
+
+        # 提取问题列表
+        issues = []
+        for key in ["meta_tags", "open_graph", "structured_data", "mobile_friendly", "page_speed_hints", "canonical"]:
+            section = result.get(key, {})
+            if isinstance(section, dict):
+                if "issues" in section:
+                    for issue in section["issues"]:
+                        issues.append({"type": key, "message": issue})
+                # 检查嵌套的 issues
+                for k, v in section.items():
+                    if isinstance(v, dict) and "issues" in v:
+                        for issue in v["issues"]:
+                            issues.append({"type": f"{key}.{k}", "message": issue})
+
+        result["issues"] = issues
+
         return {
-            "success": False,
-            "message": result["error"],
-            "data": None
+            "success": True,
+            "data": result
         }
-
-    # 提取问题列表
-    issues = []
-    for key in ["meta_tags", "open_graph", "structured_data", "mobile_friendly", "page_speed_hints", "canonical"]:
-        section = result.get(key, {})
-        if isinstance(section, dict):
-            if "issues" in section:
-                for issue in section["issues"]:
-                    issues.append({"type": key, "message": issue})
-            # 检查嵌套的 issues
-            for k, v in section.items():
-                if isinstance(v, dict) and "issues" in v:
-                    for issue in v["issues"]:
-                        issues.append({"type": f"{key}.{k}", "message": issue})
-
-    result["issues"] = issues
-
-    return {
-        "success": True,
-        "data": result
-    }
+    except Exception as e:
+        await quota.refund()
+        raise HTTPException(status_code=500, detail=f"分析失败: {str(e)}")
 
 
 @router.post("/analyze-batch", response_model=dict)
 async def analyze_batch(
     request: TechnicalSEOBatchRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸（批量 amount = len(urls)）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.TECHNICAL_SEO, amount=len(request.urls))),
 ):
     """
     批量分析多个页面的技术 SEO
