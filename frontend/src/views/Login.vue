@@ -94,9 +94,7 @@
           </el-form-item>
 
           <div class="form-actions">
-            <el-checkbox v-model="loginForm.rememberMe" class="future-checkbox"
-              >记住我</el-checkbox
-            >
+            <el-checkbox v-model="loginForm.rememberMe" class="future-checkbox">记住我</el-checkbox>
             <span class="future-link" @click="showForgotPassword">忘记密码？</span>
           </div>
 
@@ -349,7 +347,7 @@ const handleRegister = async () => {
         ElMessage.success("注册成功，欢迎！");
         registerVisible.value = false;
       } catch (e: any) {
-        ElMessage.error(e?.message || '注册失败，请重试');
+        ElMessage.error((e && e.message) || '注册失败，请重试');
       } finally {
         registerLoading.value = false;
       }
@@ -480,6 +478,33 @@ const handleRegister = async () => {
   position: relative;
   z-index: 2;
   animation: logo-hover 6s ease-in-out infinite;
+}
+
+/* LOGO MASK DIV */
+.logo-mask {
+  position: absolute;
+  bottom: 60px; /* Adjust based on image layout */
+  right: 50px; /* Adjust based on image layout */
+  width: 60px;
+  height: 20px;
+  background: #343a46; /* Matching Approx Mix of Dark Blue/Black from panel */
+  background-color: transparent;
+  z-index: 3;
+  display: block;
+}
+
+.logo-mask {
+  position: absolute;
+  bottom: 25%; /* Approximate location relative to container */
+  right: 15%;
+  width: 50px;
+  height: 15px;
+  background: #0f172a; /* Fallback dark */
+  opacity: 0.8;
+  filter: blur(2px);
+  display: block;
+  background: #252e3e; /* Approximation of glass color */
+  border-radius: 4px;
 }
 
 /* Ring behind logo */
