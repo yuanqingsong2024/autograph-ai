@@ -12,7 +12,7 @@ ORM 模型定义
 from datetime import datetime
 from sqlalchemy import (
     Column, Integer, String, Text, DateTime, ForeignKey,
-    Boolean, BigInteger, Float, UniqueConstraint
+    Boolean, BigInteger, Float, UniqueConstraint, Index
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
@@ -936,4 +936,33 @@ class GEOEEATChecklist(Base):
 
     __table_args__ = (
         # 复合索引（列表查询用）
+    )
+
+
+# =============================================================================
+# GEO Brief 模型
+# =============================================================================
+
+class GeoBrief(Base):
+    """GEO 内容 Brief"""
+    __tablename__ = 'geo_briefs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    title = Column(String(300), nullable=False)
+    seed_keyword = Column(String(255), nullable=False, index=True)
+    target_platform = Column(String(50), nullable=True)  # wechat / weibo / xiaohongshu / toutiao
+    status = Column(String(20), nullable=False, default="draft")  # draft / ready / used
+    questions_json = Column(Text, nullable=False)
+    guidelines_json = Column(Text, nullable=False, default="[]")
+    notes = Column(Text, nullable=True)
+    question_source_meta_json = Column(Text, nullable=True)
+    question_set_id = Column(Integer, nullable=True)
+    last_generated_content_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        # 复合索引（列表查询用）
+        Index('idx_geo_briefs_user_updated', 'user_id', 'updated_at'),
     )

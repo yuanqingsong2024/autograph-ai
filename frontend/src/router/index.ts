@@ -180,6 +180,16 @@ const routes = [
           icon: "Key",
         },
       },
+      // GEO Brief
+      {
+        path: "seo/briefs",
+        name: "SeoBriefs",
+        component: () => import("@/views/SEO/Briefs.vue"),
+        meta: {
+          title: "GEO Brief",
+          icon: "Document",
+        },
+      },
       // 网站审计
       {
         path: "seo/website-audit",

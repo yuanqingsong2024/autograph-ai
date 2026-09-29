@@ -119,6 +119,7 @@ from backend.routers import (
     workspace_import,
     geo_dashboard,
     geo_eeat,
+    geo_brief,
     admin,
     billing,
     realtime,
@@ -720,6 +721,7 @@ try:
     app.include_router(geo_score.router, tags=["GEO 评分"])
     app.include_router(geo_schema.router, tags=["Schema 生成"])
     app.include_router(geo_eeat.router, tags=["E-E-A-T 清单"])
+    app.include_router(geo_brief.router, tags=["GEO Brief"])
     app.include_router(keyword_quick_wins.router, tags=["Quick-Win 关键词"])
     app.include_router(traffic_alerts.router, tags=["流量预警"])
     app.include_router(seo_chat.router, tags=["SEO 聊天"])

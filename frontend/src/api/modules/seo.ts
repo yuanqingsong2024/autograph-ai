@@ -247,4 +247,8 @@ export const seoKeywords = {
   // 基于内容获取关键词建议
   suggest: (content: string, limit: number = 10) =>
     service.get('/seo/keywords/suggestions', { params: { content, limit } }),
+
+  // 关键词扩展（问题地图）
+  expand: (seedKeyword: string, maxResults = 50, language: 'zh' | 'en' = 'zh') =>
+    service.post('/keywords/expand', { seed_keyword: seedKeyword, max_results: maxResults, language }),
 }
