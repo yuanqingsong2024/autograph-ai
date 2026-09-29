@@ -35,6 +35,7 @@ const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 const GeoChat = () => import("@/views/GEO/GEOChat.vue");
 const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
 const GeoCitability = () => import("@/views/GEO/GeoCitability.vue");
+const GeoEEATChecklist = () => import("@/views/GEO/EEATChecklist.vue");
 const BrandProfile = () => import("@/views/BrandProfile/index.vue");
 
 // 定价页面
@@ -297,6 +298,16 @@ const routes = [
         meta: {
           title: "可引用性评分",
           icon: "Aim",
+        },
+      },
+      // E-E-A-T 真清单
+      {
+        path: "geo/eeat",
+        name: "GeoEEATChecklist",
+        component: GeoEEATChecklist,
+        meta: {
+          title: "E-E-A-T 真清单",
+          icon: "Checked",
         },
       },
       // 品牌监控 → 合并到品牌追踪（避免双入口）

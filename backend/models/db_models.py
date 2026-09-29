@@ -853,6 +853,7 @@ __all__ = [
     "ReportShareLink",
     "ScheduledAudit",
     "ScheduledAuditRun",
+    "GEOEEATChecklist",
 ]
 
 
@@ -901,3 +902,38 @@ class ScheduledAuditRun(Base):
     status = Column(String(20), default='running')
     started_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
+
+
+# =============================================================================
+# E-E-A-T 清单模型
+# =============================================================================
+
+class GEOEEATChecklist(Base):
+    """E-E-A-T 检测清单"""
+    __tablename__ = 'geo_eeat_checklists'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    title = Column(String(500), nullable=True)
+    url = Column(String(1000), nullable=True)
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=True, index=True)
+    metadata_json = Column(Text, nullable=True)
+    source = Column(String(30), nullable=False, default="manual")  # manual / geo_optimize / post_generate / generated_content
+    content_id = Column(Integer, nullable=True)
+    analysis_json = Column(Text, nullable=False)
+    overall_score = Column(Integer, nullable=True)
+    experience_score = Column(Integer, nullable=True)
+    expertise_score = Column(Integer, nullable=True)
+    authoritativeness_score = Column(Integer, nullable=True)
+    trustworthiness_score = Column(Integer, nullable=True)
+    item_states_json = Column(Text, nullable=False, default="{}")
+    done_count = Column(Integer, nullable=False, default=0)
+    total_items = Column(Integer, nullable=False, default=0)
+    analyzed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        # 复合索引（列表查询用）
+    )
