@@ -338,6 +338,12 @@
                 <div class="eeat-summary">
                   <p class="eeat-summary-text">{{ enhancement.eeat.summary }}</p>
                 </div>
+                <div class="eeat-actions">
+                  <el-button type="primary" plain size="small" @click="convertToChecklist">
+                    <el-icon><List /></el-icon>
+                    转为清单
+                  </el-button>
+                </div>
               </div>
             </el-card>
 
@@ -350,9 +356,14 @@
               <template #header>
                 <div class="card-header">
                   <span class="card-title">Schema 结构化数据建议</span>
-                  <el-tag type="info" size="small">
-                    {{ enhancement.schema.suggestions.length }} 条建议
-                  </el-tag>
+                  <el-button
+                    type="primary"
+                    size="small"
+                    @click="openSchemaGenerator"
+                  >
+                    <el-icon><MagicStick /></el-icon>
+                    用生成器生成
+                  </el-button>
                 </div>
               </template>
               <div class="schema-list">
@@ -674,6 +685,8 @@ import { ElMessage } from "element-plus";
 import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
 import { marketing, type ConversionResult } from "@/api/modules/marketing";
+import { useRouter, useRoute } from "vue-router";
+import { tryTakeHandoff, putHandoff } from '@/utils/handoff';
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
 import MarketingScoreCard from "./components/MarketingScoreCard.vue";
@@ -681,6 +694,7 @@ import PageHeader from "@/components/PageHeader.vue";
 
 const geoStore = useGeoStore();
 const workflowStore = useWorkflowStore();
+const router = useRouter();
 
 // 页面头部统计
 const headerStats = computed(() => [
@@ -699,8 +713,31 @@ const form = ref({
   enableEnhancement: true,
 });
 
-// 挂载时消费一次性主题草稿，不触发优化请求
+// 挂载时消费一次性主题草稿或 handoff，不触发优化请求
 onMounted(() => {
+  const route = useRoute();
+
+  // B5 修复：?tab=schema 时重定向到独立 Schema 生成器页
+  if (route.query.tab === 'schema') {
+    // 去掉 tab 参数后重定向
+    const { tab, ...restQuery } = route.query;
+    router.replace({ path: '/geo/schema', query: restQuery });
+    return;
+  }
+
+  // F3: 优先消费 handoff 参数（从发布前清单跳转）
+  const handoffKey = route.query.handoff as string | undefined;
+  if (handoffKey) {
+    const payload = tryTakeHandoff(handoffKey);
+    if (payload) {
+      form.value.title = payload.title || form.value.title;
+      form.value.content = payload.content || form.value.content;
+      // 不自动触发分析
+      return;
+    }
+  }
+
+  // 其次消费 workflowStore 的 seed（从 GEO Brief 转来）
   const seed = workflowStore.consumeTopicDraftSeed();
   if (seed) {
     form.value.title = seed.suggestedTitle || "";
@@ -827,6 +864,36 @@ const copyAnalysis = async () => {
     await navigator.clipboard.writeText(text);
     ElMessage.success("分析报告已复制到剪贴板");
   }
+};
+
+// 转为清单：跳转到 E-E-A-T 清单页面并预填内容
+const convertToChecklist = () => {
+  const params = new URLSearchParams();
+  if (form.value.content) {
+    params.set("content", form.value.content);
+  }
+  if (form.value.title) {
+    params.set("title", form.value.title);
+  }
+  router.push({ path: "/geo/eeat", query: Object.fromEntries(params) });
+};
+
+// 打开 Schema 生成器：从 GEOOptimize 优化结果跳转，预填当前分析的内容
+const openSchemaGenerator = () => {
+  const query: Record<string, string> = { source: 'optimize' };
+  if (form.value.title) {
+    query.title = form.value.title;
+  }
+  if (form.value.content) {
+    // 通过 handoff 传递正文（正文太长不适合放 URL query）
+    const key = putHandoff({
+      content: form.value.content,
+      title: form.value.title,
+      source: 'geo_optimize',
+    });
+    query.handoff = key;
+  }
+  router.push({ path: '/geo/schema', query });
 };
 
 // 优先级类型
@@ -1324,6 +1391,12 @@ const schemaTypeColor = (schemaType: string) => {
   line-height: 1.6;
   margin: 0;
   font-size: 13px;
+}
+
+.eeat-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 
 /* Schema 建议卡片 */

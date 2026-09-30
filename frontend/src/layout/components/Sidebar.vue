@@ -169,6 +169,12 @@
               <span class="nav-text">GEO 优化</span>
             </el-tooltip>
           </router-link>
+          <router-link to="/geo/schema" class="nav-item" :class="{ active: isActive('/geo/schema') }">
+            <el-icon class="nav-icon"><DocumentChecked /></el-icon>
+            <el-tooltip :content="'Schema 生成器'" :disabled="appStore.sidebar.opened" placement="right">
+              <span class="nav-text">Schema 生成器</span>
+            </el-tooltip>
+          </router-link>
         </div>
 
         <!-- 系统 -->
@@ -230,6 +236,7 @@ import {
   PriceTag,
   Document,
   Cpu,
+  DocumentChecked,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();

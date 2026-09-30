@@ -40,10 +40,12 @@ async def test_consume_or_raise_quota_exceeded_code():
 
 @pytest.mark.asyncio
 async def test_keyword_analysis_free_limit_five():
+    """测试 keyword_expand（在 free 档限制为 5）"""
     engine = QuotaEngine(redis_enabled=False, environment="development")
+    # G0-3: keyword_analysis 已合并到 keyword_expand，统一使用 keyword_expand key
     for _ in range(5):
-        ok, _, _ = await engine.check_and_decrement(2, "free", "keyword_analysis", 1)
+        ok, _, _ = await engine.check_and_decrement("user:2", "free", "keyword_expand", 1)
         assert ok is True
-    ok, rem, info = await engine.check_and_decrement(2, "free", "keyword_analysis", 1)
+    ok, rem, info = await engine.check_and_decrement("user:2", "free", "keyword_expand", 1)
     assert ok is False
     assert rem == 0

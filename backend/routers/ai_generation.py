@@ -22,6 +22,10 @@ from backend.services.ai_model_manager import get_model_manager
 from backend.services.usage_tracker import get_usage_tracker
 from backend.services.content_generator import get_content_generator
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 import logging
 import uuid
 from fastapi import BackgroundTasks
@@ -53,7 +57,9 @@ async def health_check():
 @router.post("/generate-content")  # 前端期望的路径
 async def generate_content(
     request: Dict[str, Any],
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.AI_GENERATION)),
 ):
     """生成内容 - 调用真实 AI 模型
 

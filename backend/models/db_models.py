@@ -12,7 +12,7 @@ ORM 模型定义
 from datetime import datetime
 from sqlalchemy import (
     Column, Integer, String, Text, DateTime, ForeignKey,
-    Boolean, BigInteger, Float, UniqueConstraint
+    Boolean, BigInteger, Float, UniqueConstraint, Index
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
@@ -853,6 +853,7 @@ __all__ = [
     "ReportShareLink",
     "ScheduledAudit",
     "ScheduledAuditRun",
+    "GEOEEATChecklist",
 ]
 
 
@@ -901,3 +902,105 @@ class ScheduledAuditRun(Base):
     status = Column(String(20), default='running')
     started_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
+
+
+# =============================================================================
+# E-E-A-T 清单模型
+# =============================================================================
+
+class GEOEEATChecklist(Base):
+    """E-E-A-T 检测清单"""
+    __tablename__ = 'geo_eeat_checklists'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    title = Column(String(500), nullable=True)
+    url = Column(String(1000), nullable=True)
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=True, index=True)
+    metadata_json = Column(Text, nullable=True)
+    source = Column(String(30), nullable=False, default="manual")  # manual / geo_optimize / post_generate / generated_content
+    content_id = Column(Integer, nullable=True)
+    analysis_json = Column(Text, nullable=False)
+    overall_score = Column(Integer, nullable=True)
+    experience_score = Column(Integer, nullable=True)
+    expertise_score = Column(Integer, nullable=True)
+    authoritativeness_score = Column(Integer, nullable=True)
+    trustworthiness_score = Column(Integer, nullable=True)
+    item_states_json = Column(Text, nullable=False, default="{}")
+    done_count = Column(Integer, nullable=False, default=0)
+    total_items = Column(Integer, nullable=False, default=0)
+    analyzed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        # 复合索引（列表查询用）
+    )
+
+
+# =============================================================================
+# GEO Brief 模型
+# =============================================================================
+
+class GeoBrief(Base):
+    """GEO 内容 Brief"""
+    __tablename__ = 'geo_briefs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    title = Column(String(300), nullable=False)
+    seed_keyword = Column(String(255), nullable=False, index=True)
+    target_platform = Column(String(50), nullable=True)  # wechat / weibo / xiaohongshu / toutiao
+    status = Column(String(20), nullable=False, default="draft")  # draft / ready / used
+    questions_json = Column(Text, nullable=False)
+    guidelines_json = Column(Text, nullable=False, default="[]")
+    notes = Column(Text, nullable=True)
+    question_source_meta_json = Column(Text, nullable=True)
+    question_set_id = Column(Integer, nullable=True)
+    last_generated_content_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        # 复合索引（列表查询用）
+        Index('idx_geo_briefs_user_updated', 'user_id', 'updated_at'),
+    )
+
+
+# =============================================================================
+# GEO Citability Run 模型 (F5)
+# =============================================================================
+
+class GeoCitabilityRun(Base):
+    """GEO Citability 评分历史记录"""
+    __tablename__ = 'geo_citability_runs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    input_type = Column(String(10), nullable=False)  # url / text
+    url = Column(String(1000), nullable=True)
+    url_normalized = Column(String(1000), nullable=True, index=True)
+    label = Column(String(200), nullable=True, index=True)
+    content_hash = Column(String(64), nullable=True, index=True)
+    excerpt = Column(String(500), nullable=True)  # text 模式前 200 字
+    score = Column(Float, nullable=False)
+    grade = Column(String(2), nullable=False)
+    breakdown_json = Column(Text, nullable=False)
+    answer_block_score = Column(Float, nullable=True)
+    self_containment_score = Column(Float, nullable=True)
+    structure_score = Column(Float, nullable=True)
+    statistics_score = Column(Float, nullable=True)
+    authority_score = Column(Float, nullable=True)
+    suggestions_json = Column(Text, nullable=True)
+    word_count = Column(Integer, nullable=True)
+    scorer_version = Column(String(50), nullable=True)
+    source = Column(String(30), nullable=False, default="citability_page")  # citability_page / post_generate / api
+    analyzed_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=func.now())
+
+    __table_args__ = (
+        # 复合索引
+        Index('idx_geo_citability_runs_user_url_analyzed', 'user_id', 'url_normalized', 'analyzed_at'),
+        Index('idx_geo_citability_runs_user_label_analyzed', 'user_id', 'label', 'analyzed_at'),
+    )

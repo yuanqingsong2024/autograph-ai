@@ -2,7 +2,11 @@
 GEO Citability Score API 路由
 
 提供 GEO 可引用性评分的 HTTP API 接口。
+F5: 增加评分历史和对比功能 [AG-OPT-001]
+F6: 配额闸迁移到 Depends(require_quota(...))，修复 B9（org_id/plan 缺失、PLAN_LIMITS 缺键）
 """
+import time
+import logging
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel, Field
@@ -12,11 +16,9 @@ try:
 except ImportError:
     from middleware.auth_middleware import get_current_user
 
-# 配额检查
-try:
-    from backend.middleware.quota_middleware import require_quota, QuotaFeature
-except ImportError:
-    from middleware.quota_middleware import require_quota, QuotaFeature
+# F6: 配额依赖（不再用内联 consume_or_raise）
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
 
 # 导入 SDK 分析器
 try:
@@ -25,7 +27,14 @@ try:
 except ImportError:
     from backend.services.sdk_bridge import GEOCitabilityScorer, AnswerBlockAnalyzer
 
+# F5: 评分历史服务
+try:
+    from backend.services.citability_history_service import CitabilityHistoryService
+except ImportError:
+    from services.citability_history_service import CitabilityHistoryService
+
 router = APIRouter(prefix="/api/v1/geo-score", tags=["GEO 评分"])
+logger = logging.getLogger(__name__)
 
 
 # =============================================================================
@@ -36,6 +45,9 @@ class GEOScoreRequest(BaseModel):
     """GEO 评分请求"""
     url: str = Field(..., description="要分析的 URL")
     include_sentences: bool = Field(True, description="是否包含可引用句子")
+    # F5: 新增字段
+    force_refresh: bool = Field(False, description="强制刷新，绕过缓存")
+    label: Optional[str] = Field(None, description="标签，用于正文模式复测对比")
 
 
 class GEOScoreBreakdown(BaseModel):
@@ -76,6 +88,8 @@ class ContentAnalyzeRequest(BaseModel):
     title: Optional[str] = Field(None, description="内容标题")
     author_name: Optional[str] = Field(None, description="作者名")
     date_modified: Optional[str] = Field(None, description="最后修改日期")
+    # F5: 新增字段
+    label: Optional[str] = Field(None, description="标签，用于复测对比")
 
 
 class OptimizeRequest(BaseModel):
@@ -125,10 +139,21 @@ class AnswerBlockResponse(BaseModel):
 
 # =============================================================================
 # 缓存（简单内存缓存，生产环境应使用 Redis）
+# F5: 缓存 key 改为 (user_id, url_normalized) 以实现用户隔离
 # =============================================================================
-
 _geo_score_cache: dict = {}
 _geo_cache_ttl = 3600  # 1 小时
+
+
+def _get_cache_key(user_id: int, url_normalized: str) -> str:
+    """生成用户隔离的缓存 key"""
+    return f"{user_id}:{url_normalized}"
+
+
+def _normalize_url_for_cache(url: str) -> str:
+    """标准化 URL 用于缓存 key"""
+    from backend.services.citability_history_service import normalize_url
+    return normalize_url(url)
 
 
 # =============================================================================
@@ -138,59 +163,56 @@ _geo_cache_ttl = 3600  # 1 小时
 @router.post("/analyze", response_model=dict)
 async def analyze_geo_score(
     request: GEOScoreRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: manual 模式配额依赖（缓存命中时不扣费，端点自行调用 quota.consume()）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_SCORE, mode="manual")),
 ):
     """
     分析 URL 的 GEO 可引用性评分
 
     基于 Princeton/Georgia Tech/IIT Delhi 2024 研究，
     评估内容被 AI 搜索引擎引用的可能性。
+
+    F5: 支持 force_refresh 绕过缓存，评分结果落库用于历史对比
+    F6: 配额闸（manual 模式，缓存命中不扣费）
     """
-    # 配额检查
-    try:
-        from backend.services.quota_engine import QuotaEngine, QuotaExceededError
-        org_id = current_user.get('org_id') or current_user.get('user_id', 1)
-        plan = current_user.get('plan', 'free')
-        engine = QuotaEngine()
-        quota_info = await engine.consume_or_raise(org_id, plan, "geo_score")
-    except QuotaExceededError as e:
-        raise HTTPException(
-            status_code=429,
-            detail={
-                "error": "配额不足",
-                "message": "您的 Citability 评分配额已用完，请升级套餐或等待下月重置",
-                "quota_type": "geo_score",
-                "limit": e.limit,
-                "current": e.current
-            }
-        )
-    except Exception:
-        # 非配额错误，继续执行
-        quota_info = None
+    user_id = current_user.get('id') or 1
+    url_normalized = _normalize_url_for_cache(request.url)
+    cache_key = _get_cache_key(user_id, url_normalized)
 
-    import time
+    # F5: 检查缓存（忽略 force_refresh，强制刷新时先删缓存）
+    cached_result = None
+    if request.force_refresh:
+        # 强制刷新时删除旧缓存
+        if cache_key in _geo_score_cache:
+            del _geo_score_cache[cache_key]
+    else:
+        if cache_key in _geo_score_cache:
+            cached = _geo_score_cache[cache_key]
+            if time.time() - cached['timestamp'] < _geo_cache_ttl:
+                cached_result = cached['data']
 
-    # 检查缓存
-    cache_key = request.url
-    if cache_key in _geo_score_cache:
-        cached = _geo_score_cache[cache_key]
-        if time.time() - cached['timestamp'] < _geo_cache_ttl:
-            return {
-                "success": True,
-                "data": cached['data'],
-                "cached": True
-            }
+    # 缓存命中且非强制刷新：直接返回（不扣费）
+    if cached_result and not request.force_refresh:
+        return {
+            "success": True,
+            "data": cached_result,
+            "cached": True
+        }
 
+    # 真正执行分析（需扣费）
     try:
         # 使用 SDK 分析器
         scorer = GEOCitabilityScorer()
 
-        # 简单模拟获取内容（实际应使用爬虫或 Jina Reader）
-        # 这里需要 URL 获取逻辑
+        # 获取内容
         content = _fetch_content(request.url)
 
         if not content:
-            raise HTTPException(status_code=422, detail="无法获取页面内容")
+            raise HTTPException(
+                status_code=422,
+                detail="无法获取页面内容。请确保 URL 可访问，或使用「文本分析」模式直接粘贴内容。"
+            )
 
         # 分析
         result = scorer.score(
@@ -199,32 +221,70 @@ async def analyze_geo_score(
         )
 
         # 构建响应
+        suggestions_list = [
+            {
+                "category": s.category,
+                "priority": s.priority,
+                "impact": s.impact,
+                "title": s.title,
+                "description": s.description,
+                "example": s.example
+            }
+            for s in result.suggestions
+        ]
+
         response_data = {
             "url": result.url,
             "score": result.score,
             "grade": result.grade,
             "breakdown": result.breakdown,
-            "suggestions": [
-                {
-                    "category": s.category,
-                    "priority": s.priority,
-                    "impact": s.impact,
-                    "title": s.title,
-                    "description": s.description,
-                    "example": s.example
-                }
-                for s in result.suggestions
-            ],
+            "suggestions": suggestions_list,
             "quotable_sentences": result.quotable_sentences,
             "analyzed_at": result.analyzed_at,
             "word_count": result.word_count
         }
+
+        # F5: 记录评分历史
+        run_id = None
+        previous_run_id = None
+        try:
+            from backend.core.database import get_db
+            db = next(get_db())
+            history_service = CitabilityHistoryService(db, user_id)
+            # 获取上次记录
+            previous_run = history_service.get_previous_run(
+                input_type='url',
+                url_normalized=url_normalized
+            )
+            if previous_run:
+                previous_run_id = previous_run.id
+            # 记录本次
+            run_id = history_service.record_run(
+                input_type='url',
+                url=request.url,
+                label=None,
+                score=result.score,
+                grade=result.grade,
+                breakdown=result.breakdown,
+                suggestions=suggestions_list,
+                word_count=result.word_count,
+                content=content,
+                source="citability_page"
+            )
+            response_data['run_id'] = run_id
+            response_data['previous_run_id'] = previous_run_id
+        except Exception as e:
+            # 记录历史失败不影响评分返回
+            logger.warning(f"记录评分历史失败: {e}")
 
         # 更新缓存
         _geo_score_cache[cache_key] = {
             'data': response_data,
             'timestamp': time.time()
         }
+
+        # F6: 手动扣费（仅在实际执行分析时）
+        await quota.consume()
 
         return {
             "success": True,
@@ -235,19 +295,27 @@ async def analyze_geo_score(
     except HTTPException:
         raise
     except Exception as e:
+        # F6: 分析失败时回退配额
+        await quota.refund()
         raise HTTPException(status_code=500, detail=f"分析失败: {str(e)}")
 
 
 @router.post("/analyze/text", response_model=dict)
 async def analyze_text_geo_score(
     request: ContentAnalyzeRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸（自动扣费）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_SCORE)),
 ):
     """
     直接分析内容文本的 GEO 可引用性评分
 
     适用于未发布的内容或无法获取 URL 的情况。
+    F5: 支持 label 用于复测对比，评分结果落库
+    F6: 配额闸
     """
+    user_id = current_user.get('id') or 1
+
     try:
         scorer = GEOCitabilityScorer()
 
@@ -259,31 +327,71 @@ async def analyze_text_geo_score(
             date_modified=request.date_modified
         )
 
+        suggestions_list = [
+            {
+                "category": s.category,
+                "priority": s.priority,
+                "impact": s.impact,
+                "title": s.title,
+                "description": s.description,
+                "example": s.example
+            }
+            for s in result.suggestions
+        ]
+
+        response_data = {
+            "url": request.url,
+            "score": result.score,
+            "grade": result.grade,
+            "breakdown": result.breakdown,
+            "suggestions": suggestions_list,
+            "quotable_sentences": result.quotable_sentences,
+            "analyzed_at": result.analyzed_at,
+            "word_count": result.word_count
+        }
+
+        # F5: 记录评分历史（正文模式）
+        run_id = None
+        previous_run_id = None
+        try:
+            from backend.core.database import get_db
+            db = next(get_db())
+            history_service = CitabilityHistoryService(db, user_id)
+            # 使用 label 或生成默认 label
+            label = request.label or (request.title or request.content[:20])
+            # 获取上次记录
+            previous_run = history_service.get_previous_run(
+                input_type='text',
+                label=label
+            )
+            if previous_run:
+                previous_run_id = previous_run.id
+            # 记录本次（正文模式不存全文，只存摘要）
+            run_id = history_service.record_run(
+                input_type='text',
+                url=request.url,
+                label=label,
+                score=result.score,
+                grade=result.grade,
+                breakdown=result.breakdown,
+                suggestions=suggestions_list,
+                word_count=result.word_count,
+                content=request.content,  # 用于计算 hash，不直接存储
+                source="citability_page"
+            )
+            response_data['run_id'] = run_id
+            response_data['previous_run_id'] = previous_run_id
+        except Exception as e:
+            logger.warning(f"记录评分历史失败: {e}")
+
         return {
             "success": True,
-            "data": {
-                "url": request.url,
-                "score": result.score,
-                "grade": result.grade,
-                "breakdown": result.breakdown,
-                "suggestions": [
-                    {
-                        "category": s.category,
-                        "priority": s.priority,
-                        "impact": s.impact,
-                        "title": s.title,
-                        "description": s.description,
-                        "example": s.example
-                    }
-                    for s in result.suggestions
-                ],
-                "quotable_sentences": result.quotable_sentences,
-                "analyzed_at": result.analyzed_at,
-                "word_count": result.word_count
-            }
+            "data": response_data
         }
 
     except Exception as e:
+        # F6: 分析失败时回退配额
+        await quota.refund()
         raise HTTPException(status_code=500, detail=f"分析失败: {str(e)}")
 
 
@@ -296,6 +404,7 @@ async def analyze_answer_blocks(
     分析 Answer Block
 
     检测内容中 Answer Block 的质量，并提供优化建议。
+    不计配额（纯规则分析，无外部成本）
     """
     try:
         analyzer = AnswerBlockAnalyzer()
@@ -359,6 +468,7 @@ async def optimize_answer_block(
     生成优化后的块内容建议
 
     返回优化建议和需要修改的部分。
+    不计配额
     """
     try:
         analyzer = AnswerBlockAnalyzer()
@@ -387,6 +497,7 @@ async def batch_analyze(
     批量分析多个 URL 的 GEO 评分
 
     最多支持 50 个 URL。
+    不计配额（批量分析由调用方自行控制）
     """
     import time
 

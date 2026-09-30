@@ -118,6 +118,8 @@ from backend.routers import (
     workspace,
     workspace_import,
     geo_dashboard,
+    geo_eeat,
+    geo_brief,
     admin,
     billing,
     realtime,
@@ -596,6 +598,46 @@ except ImportError:
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+# F6: 配额异常处理器
+from core.exceptions import QuotaExceededError
+
+# =============================================================================
+# 配额异常全局处理器（F6）
+# =============================================================================
+
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(QuotaExceededError)
+async def quota_exceeded_handler(request: Request, exc: QuotaExceededError) -> JSONResponse:
+    """
+    统一处理配额超额异常（429 QUOTA_EXCEEDED）。
+
+    F6: 修复 B9——429 不再被 HTTPException 处理器改写为 RATE_LIMIT_EXCEEDED。
+    """
+    return JSONResponse(
+        status_code=429,
+        content={
+            "success": False,
+            "status": "error",
+            "error_code": "QUOTA_EXCEEDED",
+            "message": exc.message,
+            "data": {
+                "quota_type": exc.details.get("quota_type", ""),
+                "limit": exc.details.get("limit", 0),
+                "current": exc.details.get("current", 0),
+                "reset_at": "",
+                "plan": "",
+                "upgrade_url": "/pricing",
+            },
+            "timestamp": datetime.now().isoformat(),
+        },
+    )
+
+
+# 启动自检（所有 QuotaFeature × plan 均有限额键）
+from backend.services.quota_engine import run_quota_self_check
+run_quota_self_check()
+
 # =============================================================================
 # 路由注册
 # =============================================================================
@@ -712,18 +754,73 @@ app.include_router(seo_keywords.router, tags=["关键词研究"])
 app.include_router(seo_competitors.router, tags=["竞品分析"])
 app.include_router(seo_dashboard.router, tags=["SEO 仪表盘"])
 
-# 新增：GEO 评分和 SEO 增长功能
+# 新增：GEO 评分和 SEO 增长功能（逐个 try/except，避免单点失败）
+# G0-4: google.auth 可选，路由逐个注册
+def _safe_include_router(router, tag: str):
+    """安全注册路由，失败不影响其他路由"""
+    try:
+        app.include_router(router, tags=[tag])
+        logger.info(f"✅ 路由注册成功: {tag}")
+    except ImportError as e:
+        logger.warning(f"⚠️ 路由注册失败 [{tag}]: {e}")
+
 try:
-    from backend.routers import geo_score, geo_schema, keyword_quick_wins, traffic_alerts, seo_chat, mcp_compatible, organizations
-    app.include_router(organizations.router, tags=["组织管理"])
-    app.include_router(geo_score.router, tags=["GEO 评分"])
-    app.include_router(geo_schema.router, tags=["Schema 生成"])
-    app.include_router(keyword_quick_wins.router, tags=["Quick-Win 关键词"])
-    app.include_router(traffic_alerts.router, tags=["流量预警"])
-    app.include_router(seo_chat.router, tags=["SEO 聊天"])
-    app.include_router(mcp_compatible.router, tags=["MCP 兼容接口"])
+    from backend.routers import organizations
+    _safe_include_router(organizations.router, "组织管理")
 except ImportError as e:
-    logger.warning(f"⚠️ 新增 SEO/GEO 功能路由导入失败: {e}")
+    logger.warning(f"⚠️ organizations 路由导入失败: {e}")
+
+try:
+    from backend.routers import geo_score
+    _safe_include_router(geo_score.router, "GEO 评分")
+except ImportError as e:
+    logger.warning(f"⚠️ geo_score 路由导入失败: {e}")
+
+try:
+    from backend.routers import geo_schema
+    _safe_include_router(geo_schema.router, "Schema 生成")
+except ImportError as e:
+    logger.warning(f"⚠️ geo_schema 路由导入失败: {e}")
+
+try:
+    _safe_include_router(geo_eeat.router, "E-E-A-T 清单")
+except ImportError as e:
+    logger.warning(f"⚠️ geo_eeat 路由导入失败: {e}")
+
+try:
+    _safe_include_router(geo_brief.router, "GEO Brief")
+except ImportError as e:
+    logger.warning(f"⚠️ geo_brief 路由导入失败: {e}")
+
+try:
+    from backend.routers import keyword_quick_wins
+    _safe_include_router(keyword_quick_wins.router, "Quick-Win 关键词")
+except ImportError as e:
+    logger.warning(f"⚠️ keyword_quick_wins 路由导入失败: {e}")
+
+try:
+    from backend.routers import traffic_alerts
+    _safe_include_router(traffic_alerts.router, "流量预警")
+except ImportError as e:
+    logger.warning(f"⚠️ traffic_alerts 路由导入失败: {e}")
+
+try:
+    from backend.routers import seo_chat
+    _safe_include_router(seo_chat.router, "SEO 聊天")
+except ImportError as e:
+    logger.warning(f"⚠️ seo_chat 路由导入失败: {e}")
+
+try:
+    from backend.routers import mcp_compatible
+    _safe_include_router(mcp_compatible.router, "MCP 兼容接口")
+except ImportError as e:
+    logger.warning(f"⚠️ mcp_compatible 路由导入失败: {e}")
+
+try:
+    from backend.routers import quota
+    _safe_include_router(quota.router, "配额管理")
+except ImportError as e:
+    logger.warning(f"⚠️ quota 路由导入失败: {e}")
 
 # GEO 搜索采样路由
 try:

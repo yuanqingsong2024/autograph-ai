@@ -232,7 +232,11 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { Monitor, Clock, Document, InfoFilled, Top, Bottom, ArrowRight, Loading } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { geoDashboard } from '@/api/modules/geoDashboard'
+import { getEEATSummary } from '@/api/modules/geoEeat'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 const loading = ref(true)
 const mentions = ref<any[]>([])

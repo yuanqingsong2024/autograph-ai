@@ -130,6 +130,8 @@ declare module 'vue' {
     RichTextEditorMarkdownPreview: typeof import('./src/components/RichTextEditor/MarkdownPreview.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SchemaGeneratorDrawer: typeof import('./src/components/SchemaGeneratorDrawer.vue')['default']
+    SchemaGeneratorForm: typeof import('./src/components/SchemaGeneratorForm.vue')['default']
     ShortcutHint: typeof import('./src/components/ShortcutHint.vue')['default']
     SkeletonCard: typeof import('./src/components/SkeletonCard.vue')['default']
     SkeletonGrid: typeof import('./src/components/SkeletonGrid.vue')['default']

@@ -17,6 +17,10 @@ logger = logging.getLogger(__name__)
 from backend.middleware.auth_middleware import get_current_user, require_admin
 from backend.models.schemas import BaseResponse
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 # SDK 导入（从 backend 运行，需要添加项目根路径）
 try:
     from autograph_content_sdk.analyzers.geo_analyzer import GEOAnalyzer
@@ -991,7 +995,9 @@ async def optimize_geo(
 @router.post("/optimize/ai", response_model=BaseResponse)
 async def optimize_geo_with_ai(
     request: GEOOptimizeWithAIRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.AI_GENERATION)),
 ):
     """
     GEO AI 优化（强制 AI 模式）

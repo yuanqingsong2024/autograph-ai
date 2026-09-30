@@ -195,6 +195,15 @@
                 质量分: {{ currentResult.qualityScore }}
               </span>
             </div>
+
+            <!-- F3: 发布前检查清单（生成成功后显示） -->
+            <PostGenerateChecklist
+              v-if="currentResult && currentResult.content"
+              :content-id="currentResult.id"
+              :title="currentResult.title"
+              :content="currentResult.content"
+            />
+
             <!-- 需求 8.2: 生成完成后显示"立即发布"按钮 -->
             <div class="next-step-actions">
               <el-button
@@ -274,7 +283,7 @@
  */
 import { createLogger } from "@/utils/logger";
 const log = createLogger("AIGenerationTab");
-import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, nextTick, defineAsyncComponent } from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
 import {
@@ -302,6 +311,11 @@ import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import AIGenerationHistoryList from "./AIGenerationHistoryList.vue";
 import MarketingGenerationPanel from "./MarketingGenerationPanel.vue";
+
+// F3: 发布前检查清单（懒加载）
+const PostGenerateChecklist = defineAsyncComponent(() =>
+  import("@/components/PostGenerateChecklist.vue")
+);
 
 const emit = defineEmits(["generation-complete", "send-to-publishing"]);
 const router = useRouter();

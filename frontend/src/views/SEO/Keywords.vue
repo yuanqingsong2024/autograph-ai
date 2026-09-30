@@ -296,6 +296,10 @@
                         <div class="question-meta">
                           <el-tag size="small" effect="plain">{{ q.intent }}</el-tag>
                           <el-tag v-if="q.priority" size="small" type="warning">高频</el-tag>
+                          <el-tag v-if="q.source === 'keyword_expand'" size="small" effect="plain" type="info">规则扩展候选</el-tag>
+                          <el-tooltip v-if="q.source === 'keyword_expand'" content="由模板与公开搜索页相关词规则生成，不含搜索量" placement="top">
+                            <el-icon style="margin-left: 4px"><InfoFilled /></el-icon>
+                          </el-tooltip>
                         </div>
                       </div>
                     </el-checkbox>
@@ -304,12 +308,32 @@
 
                 <div class="question-actions">
                   <el-button
-                    type="primary"
                     :disabled="!selectedQuestions.length"
-                    @click="generateBrief"
+                    @click="openSaveBriefDialog"
+                  >
+                    <el-icon><Document /></el-icon>
+                    保存为 Brief
+                  </el-button>
+                  <el-button
+                    :disabled="!selectedQuestions.length"
+                    @click="copyMarkdown"
                   >
                     <el-icon><EditPen /></el-icon>
-                    生成 GEO Brief 草稿
+                    复制 Markdown
+                  </el-button>
+                </div>
+
+                <!-- 手动添加问题 -->
+                <div class="add-question-form">
+                  <el-input
+                    v-model="newQuestionText"
+                    placeholder="手动添加问题（如：如何选择跨境物流）"
+                    style="width: 300px"
+                    @keyup.enter="addManualQuestion"
+                  />
+                  <el-button @click="addManualQuestion" :disabled="!newQuestionText.trim()">
+                    <el-icon><Plus /></el-icon>
+                    添加问题
                   </el-button>
                 </div>
               </div>
@@ -322,15 +346,47 @@
       </div>
     </div>
     </div>
+
+    <!-- 保存 Brief 弹窗 -->
+    <el-dialog
+      v-model="showBriefDialog"
+      title="保存为 GEO Brief"
+      width="500px"
+    >
+      <el-form label-width="100px">
+        <el-form-item label="Brief 标题" required>
+          <el-input v-model="briefTitle" placeholder="如：跨境物流 · GEO Brief" />
+        </el-form-item>
+        <el-form-item label="目标平台">
+          <el-select v-model="briefTargetPlatform" placeholder="选择发布平台（可选）" clearable style="width: 100%">
+            <el-option label="微信公众号" value="wechat" />
+            <el-option label="微博" value="weibo" />
+            <el-option label="小红书" value="xiaohongshu" />
+            <el-option label="今日头条" value="toutiao" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="已选问题">
+          <span class="question-count">{{ selectedQuestions.length }} 个问题</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showBriefDialog = false">取消</el-button>
+        <el-button type="primary" :loading="savingBrief" @click="saveBrief">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Key, Search, Refresh, InfoFilled, EditPen } from '@element-plus/icons-vue'
+import { Key, Search, Refresh, InfoFilled, EditPen, Document, Plus } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoKeywords } from '@/api/modules/seo'
+import { geoBriefs } from '@/api/modules/geoBriefs'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 const seedKeyword = ref('')
 const discovering = ref(false)
@@ -348,6 +404,16 @@ const discoveringQuestions = ref(false)
 const questionList = ref<any[]>([])
 const selectedQuestions = ref<string[]>([])
 const selectAllQuestions = ref(false)
+
+// 保存为 Brief 相关
+const showBriefDialog = ref(false)
+const briefTitle = ref('')
+const briefTargetPlatform = ref('')
+const savingBrief = ref(false)
+
+// 手动添加问题
+const newQuestionText = ref('')
+const addingQuestion = ref(false)
 
 const headerStats = computed(() => [
   { value: trackedKeywords.value.length, label: '追踪中', type: 'primary' },
@@ -474,8 +540,8 @@ async function discoverQuestions() {
   try {
     // 调用关键词扩展 API 获取问题
     const res = await seoKeywords.expand(questionSeed.value)
-    if (res.data?.data?.category_keywords?.question) {
-      questionList.value = res.data.data.category_keywords.question.map((q: string, i: number) => ({
+    if (res?.data?.categories?.question) {
+      questionList.value = res.data.categories.question.map((q: string, i: number) => ({
         id: `q-${i}`,
         text: q,
         intent: 'informational',
@@ -500,7 +566,69 @@ function toggleSelectAll(val: boolean) {
   }
 }
 
-function generateBrief() {
+// 保存为 Brief 弹窗
+function openSaveBriefDialog() {
+  if (!selectedQuestions.value.length) return
+  briefTitle.value = `${questionSeed.value} · GEO Brief`
+  briefTargetPlatform.value = ''
+  showBriefDialog.value = true
+}
+
+// 保存 Brief 到后端
+async function saveBrief() {
+  if (!briefTitle.value.trim()) {
+    ElMessage.warning('请输入 Brief 标题')
+    return
+  }
+  savingBrief.value = true
+  try {
+    const selected = questionList.value.filter((q: any) => selectedQuestions.value.includes(q.id))
+    const questions = selected.map((q: any, i: number) => ({
+      id: `q-${i}`,
+      text: q.text,
+      source: 'keyword_expand',
+      notes: '',
+      order: i
+    }))
+    const res = await geoBriefs.create({
+      title: briefTitle.value.trim(),
+      seed_keyword: questionSeed.value,
+      target_platform: briefTargetPlatform.value || undefined,
+      questions,
+      guidelines: [
+        '开头使用 Answer Block 格式回答核心问题',
+        '包含数据和统计信息（注明来源）',
+        '添加 FAQ Section 覆盖相关问题'
+      ]
+    })
+    showBriefDialog.value = false
+    ElMessage.success({ message: '已保存为 Brief', duration: 3000 })
+    // 可选：跳转到 Brief 列表
+    // router.push('/seo/briefs')
+  } catch (error: any) {
+    ElMessage.error(error?.message || '保存失败')
+  } finally {
+    savingBrief.value = false
+  }
+}
+
+// 添加手动问题
+function addManualQuestion() {
+  if (!newQuestionText.value.trim()) return
+  const newId = `q-manual-${Date.now()}`
+  questionList.value.push({
+    id: newId,
+    text: newQuestionText.value.trim(),
+    intent: 'informational',
+    priority: false,
+    source: 'manual'
+  })
+  selectedQuestions.value.push(newId)
+  newQuestionText.value = ''
+}
+
+// 复制 Markdown 到剪贴板
+function copyMarkdown() {
   if (!selectedQuestions.value.length) return
   const selected = questionList.value.filter((q: any) => selectedQuestions.value.includes(q.id))
   const brief = `# GEO 内容 Brief
@@ -516,7 +644,6 @@ ${selected.map((q: any, i: number) => `${i + 1}. ${q.text}`).join('\n')}
 - 包含数据和统计信息
 - 添加 FAQ Section 覆盖相关问题
 `
-  // 复制到剪贴板
   navigator.clipboard.writeText(brief).then(() => {
     ElMessage.success('GEO Brief 已复制到剪贴板，可粘贴到创作中心使用')
   }).catch(() => {

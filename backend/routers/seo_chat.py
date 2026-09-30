@@ -16,6 +16,10 @@ try:
 except ImportError:
     from services.seo_chatbot import SEOChatbot, message_to_dict
 
+# F6: 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 router = APIRouter(prefix="/api/v1/chat", tags=["SEO 聊天"])
 
 
@@ -46,7 +50,9 @@ class ChatResponse(BaseModel):
 @router.post("/message", response_model=dict)
 async def send_message(
     request: ChatRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_CHAT)),
 ):
     """
     发送消息并获取 AI 回复

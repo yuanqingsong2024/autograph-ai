@@ -37,16 +37,69 @@ export interface GEOScoreResult {
   quotable_sentences: string[]
   word_count: number
   analyzed_at: string
+  // F5: 评分历史
+  run_id?: number
+  previous_run_id?: number
+}
+
+// F5: 评分历史记录
+export interface GEOCitabilityRun {
+  id: number
+  input_type: 'url' | 'text'
+  url: string | null
+  label: string | null
+  score: number
+  grade: string
+  dimensions: {
+    answerBlock: number
+    selfContainment: number
+    structure: number
+    statistics: number
+    authority: number
+  }
+  suggestion_titles: string[]
+  word_count: number
+  analyzed_at: string
+}
+
+// F5: 对比结果
+export interface GEOCitabilityCompareResult {
+  base: { id: number; score: number; analyzed_at: string }
+  target: { id: number; score: number; analyzed_at: string }
+  delta: {
+    score: number
+    dimensions: {
+      answerBlock: { base: number; target: number; delta: number }
+      selfContainment: { base: number; target: number; delta: number }
+      structure: { base: number; target: number; delta: number }
+      statistics: { base: number; target: number; delta: number }
+      authority: { base: number; target: number; delta: number }
+    }
+  }
+  suggestions: {
+    resolved: string[]
+    new: string[]
+    remaining: string[]
+  }
+  comparable: boolean
+  notes: string[]
 }
 
 export const geoScore = {
   /**
    * 分析 URL 的 GEO 可引用性评分
+   * F5: 改为 JSON body 格式，支持 force_refresh 和 label
    */
-  analyze: (url: string) =>
-    service.post<{ success: boolean; data: GEOScoreResult }>('/geo-score/analyze', null, {
-      params: { url }
-    }),
+  analyze: (payload: {
+    url: string
+    force_refresh?: boolean
+    label?: string
+  }) =>
+    service.post<{
+      success: boolean
+      data: GEOScoreResult
+      cached?: boolean
+    }>('/geo-score/analyze', payload),
 
   /**
    * 直接分析内容文本的 GEO 评分
@@ -120,6 +173,43 @@ export const geoScore = {
         expanded_content?: string
       }
     }>('/geo-score/answer-blocks/optimize', payload),
+
+  // F5: 评分历史
+  /**
+   * 获取评分历史列表
+   * @param params url | label | content_hash (三选一)
+   */
+  history: (params: {
+    url?: string
+    label?: string
+    content_hash?: string
+    limit?: number
+  }) =>
+    service.get<{
+      success: boolean
+      data: {
+        items: GEOCitabilityRun[]
+        total: number
+      }
+    }>('/geo-score/history', { params }),
+
+  /**
+   * 对比两条评分记录
+   */
+  compare: (params: {
+    base_run_id: number
+    target_run_id: number
+  }) =>
+    service.get<{
+      success: boolean
+      data: GEOCitabilityCompareResult
+    }>('/geo-score/compare', { params }),
+
+  /**
+   * 删除评分记录
+   */
+  deleteRun: (runId: number) =>
+    service.delete<{ success: boolean }>(`/geo-score/history/${runId}`),
 }
 
 // ============================================================================
