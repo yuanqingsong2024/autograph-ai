@@ -45,6 +45,7 @@ from backend.services.quota_engine import (
 )
 from backend.services.org_context import resolve_quota_subject, QuotaSubject
 from backend.core.exceptions import QuotaExceededError
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -145,9 +146,9 @@ def require_quota(
     """
 
     async def _quota_dependency(
-        current_user: dict,
+        current_user: dict = Depends(get_current_user),
     ) -> QuotaInfo:
-        # 解析用户 ID
+        # 解析用户 ID（仅从鉴权结果获取，绝不从请求体读取）
         user_id = current_user.get("id")
         if user_id is None:
             raise HTTPException(status_code=401, detail="未认证")

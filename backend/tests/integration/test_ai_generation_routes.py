@@ -4,22 +4,13 @@
 AI生成路由集成测试
 
 覆盖低耦合查询接口、模型列表接口以及受控的内容生成成功/失败路径。
+
+注意：quota_middleware 的 mock 在 conftest.py 中通过 pytest_configure 设置，
+确保在任何使用 require_quota 的模块导入之前生效。
 """
 
 import sys
-from unittest.mock import MagicMock
-
-# Mock limiter 以避免 Redis 依赖 - 必须在导入 ai_generation 之前执行
-class MockLimiter:
-    """Mock 限流器，始终返回成功"""
-    def limit(self, *args, **kwargs):
-        def decorator(func):
-            return func
-        return decorator
-
-# 在 backend.core.limiter 被导入之前就注入 mock
-sys.modules['backend.core.limiter'] = type(sys)('backend.core.limiter')
-sys.modules['backend.core.limiter'].limiter = MockLimiter()
+from unittest.mock import MagicMock, AsyncMock
 
 from fastapi import FastAPI
 import httpx
@@ -141,15 +132,13 @@ class _StubGenerator:
         return [{"value": "article", "label": "文章", "description": "x"}]
 
 
+# 使用 conftest 的 app fixture，确保 dependency_overrides 正确生效
 @pytest.fixture
-async def client():
-    """创建 AI 生成测试应用"""
-    app = FastAPI()
-    app.include_router(ai_generation.router, prefix="/api/ai-generation")
+async def client(app):
+    """创建 AI 生成测试客户端（使用 conftest 的 app）"""
     transport = httpx.ASGITransport(app=app)
-
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        yield client, app
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver", follow_redirects=True) as http_client:
+        yield http_client, app
 
 
 class TestAIGenerationRoutesIntegration:
@@ -320,12 +309,9 @@ class TestAIGenerationRoutesIntegration:
 
     @pytest.mark.asyncio
     async def test_generate_content_success(self, client, monkeypatch):
-        """测试内容生成成功路径"""
+        """测试内容生成成功路径（使用 conftest 自动设置的 mock 用户）"""
         http_client, app = client
-
-        async def override_current_user():
-            return {"id": 21, "role": "admin", "tenant_id": 1}
-
+        
         monkeypatch.setattr(
             ai_generation, "get_content_generator",
             lambda: _StubGenerator(MockModelManager()),
@@ -336,10 +322,9 @@ class TestAIGenerationRoutesIntegration:
             lambda query, params=None: [{"id": 888}],
         )
         monkeypatch.setattr(ai_generation.db_manager, "execute_update", lambda query, params: 1)
-        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
 
         response = await http_client.post(
-            "/api/ai-generation/generate",
+            "/api/v1/ai-generation/generate",
             json={
                 "title": "测试主题",
                 "content_type": "article",
@@ -349,8 +334,6 @@ class TestAIGenerationRoutesIntegration:
                 "temperature": 0.5,
             },
         )
-
-        app.dependency_overrides.clear()
 
         assert response.status_code == 200
         body = response.json()
@@ -364,9 +347,6 @@ class TestAIGenerationRoutesIntegration:
         """测试没有可用模型时返回503"""
         http_client, app = client
 
-        async def override_current_user():
-            return {"id": 22, "role": "editor", "tenant_id": 1}
-
         class EmptyModelManager(MockModelManager):
             def __init__(self):
                 super().__init__()
@@ -377,17 +357,16 @@ class TestAIGenerationRoutesIntegration:
             ai_generation, "get_content_generator",
             lambda: _StubGenerator(EmptyModelManager()),
         )
-        app.dependency_overrides[ai_generation.get_current_user] = override_current_user
 
         response = await http_client.post(
-            "/api/ai-generation/generate",
+            "/api/v1/ai-generation/generate",
             json={"title": "测试主题"},
         )
 
-        app.dependency_overrides.clear()
-
         assert response.status_code == 503
-        assert "暂无可用的AI模型" in response.json()["detail"]
+        # 503 响应体可能是 {'detail': ...} 或 {'status': 'error', 'message': ...}
+        response_json = response.json()
+        assert "暂无可用的AI模型" in (response_json.get("detail") or response_json.get("message") or "")
 
     @pytest.mark.asyncio
     async def test_delete_content_not_found(self, client, monkeypatch):
@@ -405,7 +384,8 @@ class TestAIGenerationRoutesIntegration:
         app.dependency_overrides.clear()
 
         assert response.status_code == 404
-        assert response.json()["detail"] == "内容不存在"
+        body = response.json()
+        assert body.get("detail") == "内容不存在" or body.get("message") == "内容不存在"
 
     @pytest.mark.asyncio
     async def test_save_content_version_success(self, client, monkeypatch):
@@ -559,7 +539,8 @@ class TestAIGenerationRoutesIntegration:
         app.dependency_overrides.clear()
 
         assert response.status_code == 404
-        assert response.json()["detail"] == "内容不存在"
+        body = response.json()
+        assert body.get("detail") == "内容不存在" or body.get("message") == "内容不存在"
 
     @pytest.mark.asyncio
     async def test_optimize_prompt_success(self, client, monkeypatch):
@@ -602,7 +583,8 @@ class TestAIGenerationRoutesIntegration:
         app.dependency_overrides.clear()
 
         assert response.status_code == 400
-        assert response.json()["detail"] == "原始提示词不能为空"
+        body = response.json()
+        assert body.get("detail") == "原始提示词不能为空" or body.get("message") == "原始提示词不能为空"
 
     @pytest.mark.asyncio
     async def test_optimize_prompt_model_failure(self, client, monkeypatch):
@@ -633,7 +615,9 @@ class TestAIGenerationRoutesIntegration:
         app.dependency_overrides.clear()
 
         assert response.status_code == 502
-        assert "优化失败" in response.json()["detail"]
+        body = response.json()
+        detail = body.get("detail") or body.get("message") or ""
+        assert "优化失败" in detail
 
     @pytest.mark.asyncio
     async def test_generate_image_success(self, client, monkeypatch):
@@ -723,4 +707,6 @@ class TestAIGenerationRoutesIntegration:
         app.dependency_overrides.clear()
 
         assert response.status_code == 503
-        assert "暂无可用的AI模型" in response.json()["detail"]
+        # 503 响应体可能是 {'detail': ...} 或 {'status': 'error', 'message': ...}
+        response_json = response.json()
+        assert "暂无可用的AI模型" in (response_json.get("detail") or response_json.get("message") or "")

@@ -8,6 +8,21 @@ import pytest
 import sys
 import os
 
+# =============================================================================
+# Mock limiter - 必须在导入使用 limiter 的模块之前执行
+# =============================================================================
+
+class MockLimiter:
+    """Mock 限流器，始终返回成功"""
+    def limit(self, *args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+sys.modules['backend.core.limiter'] = type(sys)('backend.core.limiter')
+sys.modules['backend.core.limiter'].limiter = MockLimiter()
+
+
 # 添加项目根目录与 backend 目录到 Python 路径
 # - BACKEND_DIR：使 `from core.xxx` / `from services.xxx` 可解析
 # - PROJECT_ROOT：使 `from backend.xxx` 命名空间包可解析（backend/ 无 __init__.py）
@@ -35,6 +50,37 @@ def client(app):
     使用 session scope 以提高测试效率
     """
     return TestClient(app)
+
+
+@pytest.fixture
+def mock_user():
+    """默认 mock 用户数据（可被各测试覆盖）"""
+    return {"id": 1, "role": "admin", "tenant_id": 1, "username": "test_user"}
+
+
+@pytest.fixture(autouse=True)
+def reset_quota_engine():
+    """每个测试后重置配额引擎，避免测试间状态污染"""
+    from backend.services.quota_engine import reset_quota_engine_for_tests
+    reset_quota_engine_for_tests()
+    yield
+    reset_quota_engine_for_tests()
+
+
+@pytest.fixture(autouse=True)
+def setup_test_user(app, mock_user):
+    """
+    自动为每个测试设置 mock 用户认证
+    
+    使用 autouse=True 确保每个测试都自动设置 mock 用户。
+    """
+    from backend.middleware.auth_middleware import get_current_user
+    
+    async def default_override():
+        return mock_user
+    
+    app.dependency_overrides[get_current_user] = default_override
+    yield
 
 
 @pytest.fixture(scope="function")
