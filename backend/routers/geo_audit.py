@@ -2,6 +2,9 @@
 网站 GEO 审计 API 路由
 
 提供网站级 GEO 批量审计、引用检测、竞品对比等功能。
+
+F9: 新增修复清单 fix_list，删通用填充，计费。
+F8: /citations 返回 410。
 """
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,19 +14,25 @@ from backend.models.schemas import BaseResponse
 
 try:
     from backend.middleware.auth_middleware import get_current_user
+    from backend.middleware.quota_middleware import require_quota, QuotaInfo
 except ImportError:
     from middleware.auth_middleware import get_current_user
+    from middleware.quota_middleware import require_quota, QuotaInfo
 
 try:
+    from backend.services.quota_engine import QuotaFeature
     from backend.services.website_geo_audit_service import WebsiteGEOAuditService
     from backend.services.geo_optimizer_engine import GEOOptimizerEngine
     from backend.services.ai_citation_detector import AICitationDetector, detect_content_citations
     from backend.services.competitor_geo_monitor import CompetitorGEOMonitor
+    from backend.services.geo_audit_fix_list import build_fix_list, compute_dimension_avgs, get_ranking_rule_description
 except ImportError:
+    from services.quota_engine import QuotaFeature
     from services.website_geo_audit_service import WebsiteGEOAuditService
     from services.geo_optimizer_engine import GEOOptimizerEngine
     from services.ai_citation_detector import AICitationDetector, detect_content_citations
     from services.competitor_geo_monitor import CompetitorGEOMonitor
+    from services.geo_audit_fix_list import build_fix_list, compute_dimension_avgs, get_ranking_rule_description
 
 router = APIRouter(prefix="/api/v1/geo-audit", tags=["GEO 审计"])
 
@@ -70,26 +79,30 @@ class CompetitorCompareRequest(BaseModel):
 @router.post("/website", response_model=dict)
 async def audit_website_geo(
     request: WebsiteAuditRequest,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    # F9: 计费（固定 1 次，不按页数）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.WEBSITE_AUDIT, amount=1)),
 ):
     """
-    网站 GEO 批量审计
+    网站 GEO 批量审计（F9）
 
     对整个网站进行系统化的 GEO 分析，生成完整的审计报告。
+    新增 fix_list 修复清单（替代 prioritized_suggestions/common_issues 的通用填充）。
 
     - **url**: 网站 URL
-    - **max_pages**: 最大审计页面数（默认 50）
+    - **max_pages**: 最大审计页面数（默认 50，上限 50）
     - **content_type**: 内容类型（默认 article）
-    - **target_platforms**: 目标平台列表（可选）
 
     返回：
-    - **summary**: 审计摘要（GEO 分数、各维度得分、问题统计）
-    - **common_issues**: 常见问题汇总
-    - **top_issues**: 问题最多的页面
-    - **prioritized_suggestions**: 优先级排序的优化建议
-    - **platform_recommendations**: 平台适配建议
+    - **summary**: 审计摘要
+    - **fix_list**: 修复清单（真实建议，带证据页面）
+    - **ranking_rule**: 排序规则说明
     - **pages**: 各页面详细分析
     """
+    # F9: max_pages 上限降为 50
+    if request.max_pages > 50:
+        raise HTTPException(status_code=422, detail="max_pages 上限为 50")
+
     try:
         service = WebsiteGEOAuditService()
         report = await service.audit_website(
@@ -99,11 +112,49 @@ async def audit_website_geo(
             target_platforms=request.target_platforms
         )
 
+        # F9: 构建修复清单（替代通用填充）
+        page_dicts = [
+            {
+                "url": p.url,
+                "status": p.status,
+                "geo_score": p.geo_score,
+                "structure_score": p.structure_score,
+                "citation_score": p.citation_score,
+                "entity_score": p.entity_score,
+                "readability_score": p.readability_score,
+                "suggestions": p.suggestions,
+            }
+            for p in report.page_results
+        ]
+
+        dimension_avgs = compute_dimension_avgs(page_dicts)
+        fix_list = build_fix_list(page_dicts, dimension_avgs)
+
+        # 构建响应
+        report_dict = service.report_to_dict(report)
+
         return {
             "success": True,
-            "data": service.report_to_dict(report)
+            "data": {
+                "summary": {
+                    "pages_analyzed": report.analyzed_pages,
+                    "pages_failed": report.total_pages - report.analyzed_pages,
+                    "avg_geo_score": round(report.overall_geo_score, 1),
+                    "dimension_avgs": {
+                        "structure": round(report.avg_structure_score, 1),
+                        "answerability": round(report.avg_citation_score, 1),  # 用引用分代理可答性
+                    },
+                },
+                "fix_list": fix_list,
+                "ranking_rule": get_ranking_rule_description(),
+                # 兼容字段（由 fix_list 派生）
+                "prioritized_suggestions": [],
+                "common_issues": [],
+                "pages": report_dict.get("page_results", []),
+            }
         }
     except Exception as e:
+        await quota.refund()
         raise HTTPException(status_code=500, detail=f"网站审计失败: {str(e)}")
 
 
@@ -188,32 +239,20 @@ async def check_ai_citations(
     current_user: dict = Depends(get_current_user)
 ):
     """
-    检测 AI 平台引用
+    AI 引用检测（已下线）
 
-    检测内容是否被各大 AI 平台引用或提及。
-
-    - **content**: 待检测内容
-    - **url**: 内容来源 URL（可选）
-    - **platforms**: 检测平台列表（可选）
-
-    返回：
-    - **summary**: 检测摘要
-    - **results**: 各平台检测结果
-    - **recommendations**: 提升引用率的建议
+    F8: 此端点已废弃，返回 410 Gone。
+    请使用 /geo/citation-tracker 的网页检索观察 + 人工验证。
     """
-    try:
-        results = await detect_content_citations(
-            content=request.content,
-            url=request.url,
-            platforms=request.platforms
-        )
-
-        return {
-            "success": True,
-            "data": results
+    # F8: 返回 410 Gone
+    raise HTTPException(
+        status_code=410,
+        detail={
+            "code": "ENDPOINT_RETIRED",
+            "detail": "自动 AI 引用检测不可用：本系统不提供官方平台引用数据。"
+                       "请使用 /geo/citation-tracker 的网页检索观察 + 人工验证。"
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"检测引用失败: {str(e)}")
+    )
 
 
 @router.post("/competitor-compare", response_model=dict)
