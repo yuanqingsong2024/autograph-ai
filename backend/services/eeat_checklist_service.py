@@ -122,8 +122,9 @@ DIMENSIONS = ["experience", "expertise", "authoritativeness", "trustworthiness"]
 
 
 def compute_content_hash(content: str) -> str:
-    """计算正文 SHA256 哈希（用于去重提示）"""
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+    """计算正文 SHA256 哈希（已迁移到 backend/utils/content_hash.py）"""
+    from backend.utils.content_hash import compute_content_hash as unified_hash
+    return unified_hash(content)
 
 
 def get_db():

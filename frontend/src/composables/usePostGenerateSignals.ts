@@ -17,9 +17,10 @@ export interface DetectionResult {
 const MIN_PUBLISH_LENGTH = 1500; // 经验值，非平台规则
 
 /**
- * 检测信号列表定义
+ * 检测信号列表定义（F11 扩展）
  */
 export const CHECKLIST_ITEMS = [
+  // 原有 10 项
   { id: 'title-h1', name: '标题与正文 H1 一致', kind: 'auto' },
   { id: 'answer-block', name: '开头有直接回答段', kind: 'auto' },
   { id: 'stats-data', name: '含数据/统计', kind: 'auto' },
@@ -30,6 +31,18 @@ export const CHECKLIST_ITEMS = [
   { id: 'images-alt', name: '图片有 Alt', kind: 'auto' },
   { id: 'internal-links', name: '内链', kind: 'manual' },
   { id: 'word-count', name: '长度充足', kind: 'auto' },
+  // F11 新增 4 项：AI 可读结构
+  { id: 'first-sentence-direct', name: '首句直接回答', kind: 'auto' },
+  { id: 'fact-blocks', name: '事实块（数据+来源同段）', kind: 'auto' },
+  { id: 'self-contained-paras', name: '段落自包含', kind: 'auto' },
+  { id: 'quotable-sentences', name: '可摘句', kind: 'auto' },
+] as const;
+
+// F11: 清单分组定义
+export const CHECKLIST_GROUPS = [
+  { id: 'basic', name: '基础检查', items: ['title-h1', 'answer-block', 'stats-data', 'sources', 'faq-section'] },
+  { id: 'ai-structure', name: 'AI 可读结构', items: ['first-sentence-direct', 'fact-blocks', 'self-contained-paras', 'quotable-sentences'] },
+  { id: 'publish', name: '发布检查', items: ['schema', 'author-date', 'images-alt', 'internal-links', 'word-count'] },
 ] as const;
 
 /**
@@ -214,6 +227,115 @@ function detectWordCount(content: string): SignalStatus {
   return charCount >= MIN_PUBLISH_LENGTH ? 'pass' : 'fail';
 }
 
+// =============================================================================
+// F11: AI 可读结构检测
+// =============================================================================
+
+/**
+ * 检测首句直接回答（F11）
+ * 首句长度 10-120，不以指代词开头，含定义/判断动词
+ */
+function detectFirstSentenceDirect(content: string): SignalStatus {
+  const bodyText = extractBodyText(content);
+  if (!bodyText) return 'fail';
+
+  // 取第一句（按 。！？ 切）
+  const firstSentence = bodyText.split(/[。！？]/)[0].trim();
+  if (!firstSentence) return 'fail';
+
+  // 长度检查
+  const len = firstSentence.replace(/\s/g, '').length;
+  if (len < 10 || len > 120) return 'fail';
+
+  // 指代词开头检查
+  const pronounStarts = ['这', '它', '此', '该', '其', '上述', '如上', '前面', '上文', '如下'];
+  if (pronounStarts.some(p => firstSentence.startsWith(p))) return 'fail';
+
+  // 定义/判断动词
+  const definitionVerbs = ['是', '指', '意味着', '可以', '称为', '叫做', '即', '属于', '用于', '为'];
+  return definitionVerbs.some(v => firstSentence.includes(v)) ? 'pass' : 'fail';
+}
+
+/**
+ * 检测事实块（F11）
+ * 至少 1 段同时含数字单位组合和来源标注
+ */
+function detectFactBlocks(content: string): SignalStatus {
+  const text = extractText(content);
+
+  // 按段落分割（双换行或 <p>）
+  const paragraphs = text.split(/\n\n|<p[^>]*>/i).filter(p => p.trim());
+
+  // 数字+单位正则
+  const statsPattern = /\d+(\.\d+)?\s*(%|％|万|亿|倍|元|美元|人民币|千克|公斤|米|厘米|人|次|个|家|%)/;
+  // 来源正则
+  const sourcePatterns = [
+    /https?:\/\//,
+    /来源[：:]/,
+    /据[^\s]{0,10}报道/,
+    /数据来自/,
+    /出自[^\s]{0,10}/,
+  ];
+
+  // 查找同时满足的段落
+  const factBlocks = paragraphs.filter(para => {
+    const hasStats = statsPattern.test(para);
+    const hasSource = sourcePatterns.some(p => p.test(para));
+    return hasStats && hasSource;
+  });
+
+  return factBlocks.length >= 1 ? 'pass' : 'fail';
+}
+
+/**
+ * 检测段落自包含（F11）
+ * 以指代词开头的段落占比 ≤ 20%
+ */
+function detectSelfContainedParas(content: string): SignalStatus {
+  const text = extractText(content);
+
+  // 按段落分割
+  const paragraphs = text.split(/\n\n|<p[^>]*>/i).filter(p => p.trim());
+  if (paragraphs.length === 0) return 'fail';
+
+  // 指代词开头
+  const pronounStarts = ['这', '它', '此', '该', '其', '上面', '前面', '上文', '这些', '那种'];
+
+  const pronounParaCount = paragraphs.filter(para => {
+    const trimmed = para.trim();
+    return pronounStarts.some(p => trimmed.startsWith(p));
+  }).length;
+
+  const ratio = pronounParaCount / paragraphs.length;
+  return ratio <= 0.2 ? 'pass' : 'warn';
+}
+
+/**
+ * 检测可摘句（F11）
+ * 存在 ≥2 个长度 15-80 且含数字或定义动词的句子
+ */
+function detectQuotableSentences(content: string): SignalStatus {
+  const text = extractText(content);
+
+  // 按句子分割
+  const sentences = text.split(/[。！？]/).filter(s => s.trim());
+
+  // 数字或定义动词
+  const hasNumberPattern = /\d+/;
+  const definitionVerbs = ['是', '指', '意味着', '可以', '称为', '叫做', '即', '属于', '为'];
+
+  const quotableCount = sentences.filter(sentence => {
+    const trimmed = sentence.trim();
+    const len = trimmed.replace(/\s/g, '').length;
+    if (len < 15 || len > 80) return false;
+    const hasNumber = hasNumberPattern.test(trimmed);
+    const hasVerb = definitionVerbs.some(v => trimmed.includes(v));
+    return hasNumber || hasVerb;
+  }).length;
+
+  return quotableCount >= 2 ? 'pass' : 'fail';
+}
+
 /**
  * 主检测函数
  *
@@ -237,7 +359,7 @@ export function detectSignals(content: string, title?: string): DetectionResult 
 
   const result: DetectionResult = {};
 
-  // 自动检测项
+  // 自动检测项（原有）
   result['title-h1'] = detectTitleH1(content, title);
   result['answer-block'] = detectAnswerBlock(content);
   result['stats-data'] = detectStatsData(content);
@@ -245,6 +367,12 @@ export function detectSignals(content: string, title?: string): DetectionResult 
   result['faq-section'] = detectFaqSection(content);
   result['images-alt'] = detectImagesAlt(content);
   result['word-count'] = detectWordCount(content);
+
+  // F11: AI 可读结构检测
+  result['first-sentence-direct'] = detectFirstSentenceDirect(content);
+  result['fact-blocks'] = detectFactBlocks(content);
+  result['self-contained-paras'] = detectSelfContainedParas(content);
+  result['quotable-sentences'] = detectQuotableSentences(content);
 
   // 手动确认项
   result['schema'] = 'manual';
