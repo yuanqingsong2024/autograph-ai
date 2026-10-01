@@ -89,28 +89,7 @@
             </el-form>
           </el-card>
 
-          <!-- 引用检测 -->
-          <el-card class="tool-card" shadow="never" style="margin-top: 16px">
-            <template #header>
-              <div class="card-header">
-                <span>AI 引用检测</span>
-              </div>
-            </template>
-            <el-form label-position="top">
-              <el-form-item label="检测内容">
-                <el-input
-                  v-model="citationContent"
-                  type="textarea"
-                  :rows="4"
-                  placeholder="输入要检测的内容..."
-                />
-              </el-form-item>
-              <el-button type="success" :loading="citationLoading" @click="handleCitationCheck" style="width: 100%">
-                <el-icon v-if="!citationLoading"><Document /></el-icon>
-                检测引用
-              </el-button>
-            </el-form>
-          </el-card>
+
         </div>
 
         <!-- 右侧：结果展示 -->
@@ -375,17 +354,13 @@ const compareForm = reactive({
   competitor_urls: ''
 })
 
-const citationContent = ref('')
-
 // 加载状态
 const auditLoading = ref(false)
 const compareLoading = ref(false)
-const citationLoading = ref(false)
 
 // 结果数据
 const auditResult = ref<any>(null)
 const compareResult = ref<any>(null)
-const citationResult = ref<any>(null)
 
 // 处理网站审计
 async function handleAudit() {
@@ -442,25 +417,6 @@ async function handleCompare() {
     ElMessage.error(error.response?.data?.detail || '对比失败')
   } finally {
     compareLoading.value = false
-  }
-}
-
-// 处理引用检测
-async function handleCitationCheck() {
-  if (!citationContent.value.trim()) {
-    ElMessage.warning('请输入要检测的内容')
-    return
-  }
-
-  citationLoading.value = true
-  try {
-    const response = await geoAuditApi.checkCitations(citationContent.value)
-    citationResult.value = response.data
-    ElMessage.success('引用检测完成')
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.detail || '检测失败')
-  } finally {
-    citationLoading.value = false
   }
 }
 

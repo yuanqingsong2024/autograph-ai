@@ -160,3 +160,82 @@ export function deleteCitationTrack(trackId: number) {
 export function getCitationStats() {
   return service.get('/citation/stats')
 }
+
+// =============================================================================
+// F8: 引用观察 API
+// =============================================================================
+
+export interface CitationObserveRequest {
+  content_title: string
+  content_url?: string
+  tracking_keywords: string[]  // 最多5个关键词
+}
+
+export interface ObservationResponse {
+  method: string
+  provider: string
+  status: 'observed' | 'not_observed' | 'error'
+  matched_by?: 'url' | 'title_ngram'
+  confidence?: 'high' | 'low'
+  matched_url?: string
+  snippet?: string
+  observed_at?: string
+}
+
+export interface VerificationResponse {
+  status: 'unverified' | 'user_verified' | 'rejected'
+  platform_label?: string
+  evidence_url?: string
+  evidence_note?: string
+  verified_at?: string
+}
+
+export interface CitationObserveData {
+  track_id: number | null
+  observation: ObservationResponse
+  verification: VerificationResponse
+  disclaimer: string
+}
+
+/**
+ * 引用观察（F8 新接口）
+ * 网页检索观察模式，不声称检测到 AI 引用
+ */
+export function observeCitation(data: CitationObserveRequest): Promise<{
+  success: boolean
+  data: CitationObserveData
+}> {
+  return service.post('/citation/observe', data)
+}
+
+/**
+ * 人工验证引用（F8 新接口）
+ */
+export function verifyCitation(
+  trackId: number,
+  data: {
+    status: 'user_verified' | 'rejected' | 'unverified'
+    platform_label?: string
+    evidence_url?: string
+    evidence_note?: string
+  }
+): Promise<{
+  success: boolean
+  data: { track_id: number }
+}> {
+  return service.post(`/citation/verify/${trackId}`, data)
+}
+
+/**
+ * 获取观察平台信息
+ */
+export function getObservationPlatforms(): Promise<{
+  success: boolean
+  data: {
+    observation_method: string
+    provider_configured: boolean
+    verification_platform_labels: string[]
+  }
+}> {
+  return service.get('/citation/platforms')
+}
