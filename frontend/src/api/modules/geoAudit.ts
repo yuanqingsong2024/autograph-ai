@@ -207,6 +207,10 @@ export async function generateOptimizationSuggestions(
 /**
  * 检测 AI 平台引用
  */
+/**
+ * AI 引用检测（F8 已下线，返回 410）
+ * 使用 /api/v1/citation/observe 代替
+ */
 export async function checkAICitations(
   content: string,
   url?: string,
@@ -215,11 +219,16 @@ export async function checkAICitations(
   success: boolean
   data: CitationReport
 }> {
-  return await service.post('/geo-audit/citations', {
-    content,
-    url,
-    platforms
-  })
+  // F8: 引用检测已下线，返回 410 Gone
+  throw {
+    response: {
+      status: 410,
+      data: {
+        success: false,
+        detail: "AI_CITATION_GONE: 引用检测已下线，请使用「引用追踪」-「新建追踪」功能"
+      }
+    }
+  }
 }
 
 /**

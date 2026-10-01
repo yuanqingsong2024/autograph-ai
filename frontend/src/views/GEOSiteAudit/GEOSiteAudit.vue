@@ -89,28 +89,7 @@
             </el-form>
           </el-card>
 
-          <!-- 引用检测 -->
-          <el-card class="tool-card" shadow="never" style="margin-top: 16px">
-            <template #header>
-              <div class="card-header">
-                <span>AI 引用检测</span>
-              </div>
-            </template>
-            <el-form label-position="top">
-              <el-form-item label="检测内容">
-                <el-input
-                  v-model="citationContent"
-                  type="textarea"
-                  :rows="4"
-                  placeholder="输入要检测的内容..."
-                />
-              </el-form-item>
-              <el-button type="success" :loading="citationLoading" @click="handleCitationCheck" style="width: 100%">
-                <el-icon v-if="!citationLoading"><Document /></el-icon>
-                检测引用
-              </el-button>
-            </el-form>
-          </el-card>
+
         </div>
 
         <!-- 右侧：结果展示 -->
@@ -296,42 +275,8 @@
             </el-card>
           </template>
 
-          <!-- 引用检测结果 -->
-          <template v-if="citationResult">
-            <el-card class="result-card" shadow="never">
-              <template #header>
-                <div class="card-header">
-                  <span>AI 引用检测</span>
-                  <el-tag :type="citationResult.summary.has_any_citation ? 'success' : 'warning'">
-                    {{ citationResult.summary.has_any_citation ? '已检测到引用' : '未检测到引用' }}
-                  </el-tag>
-                </div>
-              </template>
-              <div class="citation-summary">
-                <el-statistic title="检测平台数" :value="citationResult.summary.total_platforms_checked" />
-                <el-statistic title="检测到引用的平台" :value="citationResult.summary.platforms_with_citations" />
-                <el-statistic title="总引用次数" :value="citationResult.summary.total_citations" />
-              </div>
-              <el-divider />
-              <div class="citation-results">
-                <div
-                  v-for="(result, platform) in citationResult.results"
-                  :key="platform"
-                  class="citation-platform"
-                >
-                  <div class="platform-header">
-                    <span class="platform-name">{{ result.platform_name }}</span>
-                    <el-tag :type="result.is_cited ? 'success' : 'info'" size="small">
-                      {{ result.is_cited ? '已引用' : '未检测到' }}
-                    </el-tag>
-                  </div>
-                </div>
-              </div>
-            </el-card>
-          </template>
-
           <!-- 初始状态 -->
-          <el-empty v-if="!auditLoading && !auditResult && !compareResult && !citationResult" description="输入网站 URL 开始 GEO 审计">
+          <el-empty v-if="!auditLoading && !auditResult && !compareResult" description="输入网站 URL 开始 GEO 审计">
             <template #image>
               <el-icon :size="60"><Cpu /></el-icon>
             </template>
@@ -375,17 +320,13 @@ const compareForm = reactive({
   competitor_urls: ''
 })
 
-const citationContent = ref('')
-
 // 加载状态
 const auditLoading = ref(false)
 const compareLoading = ref(false)
-const citationLoading = ref(false)
 
 // 结果数据
 const auditResult = ref<any>(null)
 const compareResult = ref<any>(null)
-const citationResult = ref<any>(null)
 
 // 处理网站审计
 async function handleAudit() {
@@ -442,25 +383,6 @@ async function handleCompare() {
     ElMessage.error(error.response?.data?.detail || '对比失败')
   } finally {
     compareLoading.value = false
-  }
-}
-
-// 处理引用检测
-async function handleCitationCheck() {
-  if (!citationContent.value.trim()) {
-    ElMessage.warning('请输入要检测的内容')
-    return
-  }
-
-  citationLoading.value = true
-  try {
-    const response = await geoAuditApi.checkCitations(citationContent.value)
-    citationResult.value = response.data
-    ElMessage.success('引用检测完成')
-  } catch (error: any) {
-    ElMessage.error(error.response?.data?.detail || '检测失败')
-  } finally {
-    citationLoading.value = false
   }
 }
 

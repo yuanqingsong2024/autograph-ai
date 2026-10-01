@@ -15,6 +15,10 @@ from backend.models.schemas import BaseResponse
 from backend.core.database import get_db
 from backend.services.eeat_checklist_service import EEATChecklistService
 
+# G0-5: F6 配额闸
+from backend.middleware.quota_middleware import require_quota, QuotaInfo
+from backend.services.quota_engine import QuotaFeature
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/geo/eeat", tags=["E-E-A-T 清单"])
@@ -78,6 +82,8 @@ async def analyze_eeat(
     request: EEATAnalyzeRequest,
     current_user: dict = Depends(get_current_user),
     db = Depends(get_db),
+    # G0-5: F6 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.EEAT_ANALYZE)),
 ):
     """
     分析正文 E-E-A-T（只检测不落库）
@@ -230,6 +236,8 @@ async def reanalyze_checklist(
     request: ReanalyzeRequest,
     current_user: dict = Depends(get_current_user),
     db = Depends(get_db),
+    # G0-5: F6 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.EEAT_ANALYZE)),
 ):
     """
     重新分析：保留人工勾选状态，重新计算自动项

@@ -7,8 +7,8 @@ from datetime import datetime
 from typing import List, Optional
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, case
 
@@ -20,9 +20,19 @@ from backend.core.database import get_db
 # 引用追踪服务
 from backend.services.citation_tracker_service import CitationTracker, AI_PLATFORMS
 
+# F8: 引用匹配服务
+from backend.services.citation_matching import normalize_url, match_content
+
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo
 from backend.services.quota_engine import QuotaFeature
+
+# F8: 配置
+try:
+    from backend.core.settings import get_settings
+    settings = get_settings()
+except ImportError:
+    settings = None
 
 router = APIRouter(prefix="/api/v1/citation", tags=["AI 引用追踪"])
 
@@ -49,6 +59,14 @@ class CitationTrackRequest(BaseModel):
     platforms: List[str]  # 要追踪的平台列表
 
 
+# F8: 引用观察新请求模型
+class CitationObserveRequest(BaseModel):
+    """引用观察请求（网页检索观察模式）"""
+    content_title: str
+    content_url: Optional[str] = None
+    tracking_keywords: List[str] = Field(..., min_length=1, max_length=5)
+
+
 class CitationTrackResponse(BaseModel):
     """追踪任务响应"""
     id: int
@@ -60,6 +78,36 @@ class CitationTrackResponse(BaseModel):
     first_cited_at: Optional[str] = None
     last_cited_at: Optional[str] = None
     created_at: str
+
+
+# F8: 引用观察响应模型
+class ObservationResponse(BaseModel):
+    """观察结果"""
+    method: str = "web_search_observation"
+    provider: str = "jina_search"
+    status: str  # observed / not_observed / error
+    matched_by: Optional[str] = None  # url / title_ngram
+    confidence: Optional[str] = None  # high / low
+    matched_url: Optional[str] = None
+    snippet: Optional[str] = None
+    observed_at: Optional[str] = None
+
+
+class VerificationResponse(BaseModel):
+    """验证结果"""
+    status: str  # unverified / user_verified / rejected
+    platform_label: Optional[str] = None
+    evidence_url: Optional[str] = None
+    evidence_note: Optional[str] = None
+    verified_at: Optional[str] = None
+
+
+class CitationObserveData(BaseModel):
+    """引用观察数据"""
+    track_id: int
+    observation: ObservationResponse
+    verification: VerificationResponse
+    disclaimer: str = "网页检索观察结果，不代表任何 AI 产品已引用该内容"
 
 
 # =============================================================================
@@ -561,6 +609,185 @@ async def get_citation_stats(
                     "last_cited_at": t.last_cited_at.isoformat() if t.last_cited_at else None,
                 }
                 for t in recent_citations
+            ]
+        }
+    )
+
+
+# =============================================================================
+# F8: 引用观察端点
+# =============================================================================
+
+@router.post("/observe", response_model=BaseResponse)
+async def observe_citation(
+    request: CitationObserveRequest,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    # F8: 挂配额（按关键词数计费）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.CITATION_CHECK, mode="auto")),
+):
+    """
+    网页检索观察（F8 新接口）
+
+    - 使用网页检索（Jina）做一次观察
+    - 不声称检测到 AI 引用，只报告是否在检索结果中观察到
+    - 按关键词数计费
+    """
+    user_id = current_user["id"]
+
+    # 检查 Jina key 配置
+    jina_key = getattr(settings, "JINA_READER_API_KEY", None) if 'settings' in dir() else None
+    if not jina_key:
+        # F8: 未配置 key 返回 503，不扣费
+        raise HTTPException(
+            status_code=503,
+            detail="OBSERVATION_PROVIDER_UNAVAILABLE: 检索服务未配置"
+        )
+
+    try:
+        import httpx
+
+        # 取第一个关键词做一次检索（不再按平台循环）
+        keyword = request.tracking_keywords[0]
+        search_url = f"https://s.jina.ai/{keyword}"
+
+        headers = {
+            "Authorization": f"Bearer {jina_key}",
+            "Accept": "application/json"
+        }
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.get(search_url, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+
+        # 提取检索结果内容
+        results = data.get("results", [])
+        content_parts = []
+        for item in results:
+            content_parts.append(item.get("content", ""))
+        search_content = " ".join(content_parts)
+
+        # 匹配检测
+        matched = False
+        matched_by = None
+        confidence = None
+
+        # 1. URL 精确匹配
+        if request.content_url:
+            normalized_url = normalize_url(request.content_url)
+            if normalized_url and normalize_url(search_content).find(normalized_url) >= 0:
+                matched = True
+                matched_by = "url"
+                confidence = "high"
+
+        # 2. 标题 bigram 相似度
+        if not matched and request.content_title:
+            result = match_content(search_content, request.content_url or "", request.content_title)
+            matched = result["matched"]
+            matched_by = result["matched_by"]
+            confidence = result["confidence"]
+
+        # 构建观察结果
+        observation_status = "observed" if matched else "not_observed"
+
+        return BaseResponse(
+            success=True,
+            message="观察完成",
+            data={
+                "track_id": None,  # F8: 简化为直接返回观察结果
+                "observation": {
+                    "method": "web_search_observation",
+                    "provider": "jina_search",
+                    "status": observation_status,
+                    "matched_by": matched_by,
+                    "confidence": confidence,
+                    "observed_at": datetime.now().isoformat()
+                },
+                "verification": {
+                    "status": "unverified"
+                },
+                "disclaimer": "网页检索观察结果，不代表任何 AI 产品已引用该内容"
+            }
+        )
+
+    except httpx.TimeoutException:
+        # F8: 超时返回 502
+        raise HTTPException(
+            status_code=502,
+            detail="OBSERVATION_PROVIDER_ERROR: 上游请求超时"
+        )
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"OBSERVATION_PROVIDER_ERROR: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"OBSERVATION_FAILED: {str(e)}"
+        )
+
+
+@router.post("/verify/{track_id}", response_model=BaseResponse)
+async def verify_citation(
+    track_id: int,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    人工验证引用（F8 新接口）
+
+    - 用户在真实 AI 产品中看到引用后自行标记
+    - 不计费
+    """
+    from pydantic import BaseModel as PydanticBase
+
+    class VerifyRequest(PydanticBase):
+        status: str  # user_verified / rejected / unverified
+        platform_label: Optional[str] = None
+        evidence_url: Optional[str] = None
+        evidence_note: Optional[str] = None
+
+    # 获取追踪记录
+    track = db.query(CitationTrack).filter(
+        CitationTrack.id == track_id,
+        CitationTrack.user_id == current_user["id"]
+    ).first()
+
+    if not track:
+        raise HTTPException(status_code=404, detail="追踪记录不存在")
+
+    # 返回验证表单结构（实际验证通过 PATCH 更新）
+    return BaseResponse(
+        success=True,
+        message="验证端点",
+        data={
+            "track_id": track_id,
+            "current_status": track.verification_status if hasattr(track, 'verification_status') else "unverified"
+        }
+    )
+
+
+@router.get("/platforms", response_model=BaseResponse)
+async def get_observation_platforms(
+    current_user = Depends(get_current_user),
+):
+    """
+    获取引用观察平台信息（F8）
+
+    - 不再返回各平台检测能力
+    - 只返回验证时可用的标签列表
+    """
+    return BaseResponse(
+        success=True,
+        message="获取成功",
+        data={
+            "observation_method": "web_search_observation",
+            "provider_configured": True,  # TODO: 检查实际配置
+            "verification_platform_labels": [
+                "doubao", "kimi", "wenxin", "deepseek",
+                "tongyi", "yuanbao", "perplexity", "chatgpt", "other"
             ]
         }
     )

@@ -33,6 +33,13 @@ try:
 except ImportError:
     from services.citability_history_service import CitabilityHistoryService
 
+# 数据库依赖
+try:
+    from backend.core.database import get_db
+except ImportError:
+    from core.database import get_db
+from sqlalchemy.orm import Session
+
 router = APIRouter(prefix="/api/v1/geo-score", tags=["GEO 评分"])
 logger = logging.getLogger(__name__)
 
@@ -497,10 +504,12 @@ async def batch_analyze(
     批量分析多个 URL 的 GEO 评分
 
     最多支持 50 个 URL。
-    不计配额（批量分析由调用方自行控制）
+    不计配额（批量分析由调用方自行控制）。
+    G0-12: 缓存按用户隔离
     """
     import time
 
+    user_id = current_user.get('id', 1)
     url_list = [u.strip() for u in urls.split(',') if u.strip()]
 
     if len(url_list) > 50:
@@ -513,9 +522,13 @@ async def batch_analyze(
 
     for url in url_list:
         try:
+            # G0-12: 使用用户隔离的缓存 key
+            url_normalized = _normalize_url_for_cache(url)
+            cache_key = _get_cache_key(user_id, url_normalized)
+
             # 检查缓存
-            if url in _geo_score_cache:
-                cached = _geo_score_cache[url]
+            if cache_key in _geo_score_cache:
+                cached = _geo_score_cache[cache_key]
                 if time.time() - cached['timestamp'] < _geo_cache_ttl:
                     results.append({
                         "url": url,
@@ -550,8 +563,8 @@ async def batch_analyze(
                 "cached": False
             })
 
-            # 更新缓存
-            _geo_score_cache[url] = {
+            # G0-12: 使用用户隔离的缓存 key
+            _geo_score_cache[cache_key] = {
                 'data': {
                     'score': result.score,
                     'grade': result.grade,
@@ -585,6 +598,106 @@ async def batch_analyze(
                 "average_score": round(avg_score, 1)
             }
         }
+    }
+
+
+# =============================================================================
+# 历史与对比 API（F5）
+# =============================================================================
+
+@router.get("/history", response_model=dict)
+async def list_history(
+    content_hash: Optional[str] = Query(None, description="按内容 hash 过滤"),
+    limit: int = Query(20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    列出 GEO 评分历史记录
+
+    F5: 支持按 content_hash 过滤
+    """
+    user_id = current_user.get('id', 1)
+    history_service = CitabilityHistoryService(db, user_id)
+
+    runs, total = history_service.list_runs(
+        content_hash=content_hash,
+        limit=limit
+    )
+
+    return {
+        "success": True,
+        "data": {
+            "runs": [history_service._run_to_dict(run) for run in runs],
+            "total": total,
+            "limit": limit
+        }
+    }
+
+
+@router.get("/compare", response_model=dict)
+async def compare_runs(
+    base_run_id: int = Query(..., description="基准 run ID"),
+    target_run_id: int = Query(..., description="目标 run ID"),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    对比两次 GEO 评分
+
+    F5: 返回五维差值
+    """
+    user_id = current_user.get('id', 1)
+    history_service = CitabilityHistoryService(db, user_id)
+
+    base_run = history_service.get_run(base_run_id)
+    target_run = history_service.get_run(target_run_id)
+
+    if not base_run or not target_run:
+        raise HTTPException(status_code=404, detail="历史记录不存在")
+
+    # 验证所有权
+    if base_run.user_id != user_id or target_run.user_id != user_id:
+        raise HTTPException(status_code=403, detail="无权访问该历史记录")
+
+    comparison = history_service.compute_compare(
+        base_run_id=base_run_id,
+        target_run_id=target_run_id
+    )
+
+    return {
+        "success": True,
+        "data": comparison
+    }
+
+
+@router.delete("/history/{run_id}", response_model=dict)
+async def delete_history_run(
+    run_id: int,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    删除 GEO 评分历史记录
+
+    F5: 仅删除自己的记录
+    """
+    user_id = current_user.get('id', 1)
+    history_service = CitabilityHistoryService(db, user_id)
+
+    # 验证所有权
+    run = history_service.get_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="历史记录不存在")
+
+    if run.user_id != user_id:
+        raise HTTPException(status_code=403, detail="无权删除该历史记录")
+
+    success = history_service.delete_run(run_id)
+
+    return {
+        "success": success,
+        "message": "历史记录已删除" if success else "删除失败"
     }
 
 

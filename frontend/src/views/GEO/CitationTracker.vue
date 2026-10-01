@@ -9,7 +9,7 @@
       <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测；各平台 <code>supports_citation_check</code> 目前均为 false，并非官方 AI 引用监控 API。结果仅供参考。</p>
     </div>
 
-    <!-- KPI 卡片 — citation-kpi-* 避开全局 .stat-card/.stat-icon -->
+    <!-- KPI 卡片 -->
     <div class="citation-kpi-grid" v-if="stats">
       <div class="citation-kpi-card">
         <div class="citation-kpi-content">
@@ -29,7 +29,7 @@
           </div>
           <div class="citation-kpi-info">
             <span class="citation-kpi-value">{{ stats.cited_tracks }}</span>
-            <span class="citation-kpi-label">已被引用</span>
+            <span class="citation-kpi-label">已观察</span>
           </div>
         </div>
       </div>
@@ -40,7 +40,7 @@
           </div>
           <div class="citation-kpi-info">
             <span class="citation-kpi-value">{{ stats.citation_rate }}%</span>
-            <span class="citation-kpi-label">引用率</span>
+            <span class="citation-kpi-label">观察率</span>
           </div>
         </div>
       </div>
@@ -59,13 +59,13 @@
 
     <!-- 标签页 -->
     <el-tabs v-model="activeTab" class="main-tabs">
-      <!-- 引用检测 -->
-      <el-tab-pane label="引用检测" name="check">
+      <!-- 引用观察 -->
+      <el-tab-pane label="引用观察" name="check">
         <div class="check-section">
           <el-card class="input-card">
             <template #header>
               <div class="card-header">
-                <span>输入内容进行引用检测</span>
+                <span>输入内容进行引用观察</span>
               </div>
             </template>
             
@@ -121,16 +121,11 @@
             <template #header>
               <div class="card-header">
                 <span>检测结果</span>
-                <el-tag v-if="summary" type="success">
-                  发现 {{ summary.total_citations }} 处引用
-                </el-tag>
               </div>
             </template>
             
             <div class="results-summary" v-if="summary">
               <p>追踪平台: <strong>{{ summary.total_tracked }}</strong> 个</p>
-              <p>已被引用: <strong>{{ summary.total_citations }}</strong> 个平台</p>
-              <p>引用率: <strong>{{ summary.citation_rate }}%</strong></p>
             </div>
 
             <el-table :data="checkResults" stripe class="results-table">
@@ -144,7 +139,14 @@
               <el-table-column prop="was_cited" label="状态" width="100">
                 <template #default="{ row }">
                   <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
-                    {{ row.was_cited ? '已引用' : '未引用' }}
+                    {{ row.was_cited ? '已观察' : '未观察' }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="was_cited" label="状态" width="100">
+                <template #default="{ row }">
+                  <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
+                    {{ row.was_cited ? '已观察' : '未观察' }}
                   </el-tag>
                 </template>
               </el-table-column>
@@ -163,7 +165,7 @@
                   <span v-else>-</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="citation_snippet" label="引用片段" min-width="200">
+              <el-table-column prop="citation_snippet" label="观察片段" min-width="200">
                 <template #default="{ row }">
                   <div v-if="row.citation_snippet" class="snippet-text">
                     {{ row.citation_snippet }}
@@ -189,8 +191,8 @@
             <el-form inline>
               <el-form-item label="状态">
                 <el-select v-model="trackFilter.status" placeholder="全部" clearable style="width: 120px">
-                  <el-option label="已引用" value="cited" />
-                  <el-option label="未引用" value="not_cited" />
+                  <el-option label="已观察" value="cited" />
+                  <el-option label="未观察" value="not_cited" />
                   <el-option label="扫描中" value="scanned" />
                   <el-option label="错误" value="error" />
                 </el-select>
@@ -227,12 +229,12 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="citation_count" label="引用次数" width="100">
+            <el-table-column prop="citation_count" label="观察次数" width="100">
               <template #default="{ row }">
                 {{ row.citation_count || 0 }}
               </template>
             </el-table-column>
-            <el-table-column prop="last_cited_at" label="最近引用" width="160">
+            <el-table-column prop="last_cited_at" label="最近观察" width="160">
               <template #default="{ row }">
                 {{ formatTime(row.last_cited_at) }}
               </template>
@@ -277,7 +279,7 @@
             <el-col :span="12">
               <el-card>
                 <template #header>
-                  <span>各平台引用情况</span>
+                  <span>各平台观察情况</span>
                 </template>
                 <div v-if="stats?.platform_stats" class="platform-stats">
                   <div
@@ -295,7 +297,7 @@
                       :show-text="false"
                     />
                     <div class="platform-stat-detail">
-                      已引用 {{ ps.cited }} / 总追踪 {{ ps.total }}
+                      已观察 {{ ps.cited }} / 总追踪 {{ ps.total }}
                     </div>
                   </div>
                 </div>
@@ -304,7 +306,7 @@
             <el-col :span="12">
               <el-card>
                 <template #header>
-                  <span>最近引用</span>
+                  <span>最近观察</span>
                 </template>
                 <el-timeline v-if="stats?.recent_citations?.length">
                   <el-timeline-item
@@ -321,7 +323,7 @@
                     </el-card>
                   </el-timeline-item>
                 </el-timeline>
-                <el-empty v-else description="暂无引用记录" />
+                <el-empty v-else description="暂无观察记录" />
               </el-card>
             </el-col>
           </el-row>
@@ -337,27 +339,27 @@
           <el-descriptions-item label="监测平台">
             <el-tag>{{ selectedTrack.platform_name }}</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="引用状态">
+          <el-descriptions-item label="观察状态">
             <el-tag :type="getStatusType(selectedTrack.citation_status)">
               {{ getStatusText(selectedTrack.citation_status) }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="累计引用次数">
+          <el-descriptions-item label="累计观察次数">
             {{ selectedTrack.citation_count || 0 }}
           </el-descriptions-item>
-          <el-descriptions-item label="首次引用时间">
+          <el-descriptions-item label="首次观察时间">
             {{ formatTime(selectedTrack.first_cited_at) }}
           </el-descriptions-item>
-          <el-descriptions-item label="最近引用时间">
+          <el-descriptions-item label="最近观察时间">
             {{ formatTime(selectedTrack.last_cited_at) }}
           </el-descriptions-item>
         </el-descriptions>
 
-        <h4 style="margin-top: 20px">引用片段</h4>
+        <h4 style="margin-top: 20px">观察片段</h4>
         <el-card v-if="selectedTrack.citation_snippet" class="snippet-card">
           {{ selectedTrack.citation_snippet }}
         </el-card>
-        <el-empty v-else description="暂无引用片段" />
+        <el-empty v-else description="暂无观察片段" />
 
         <h4 style="margin-top: 20px">历史记录</h4>
         <el-table :data="trackHistory" stripe size="small">
@@ -369,7 +371,7 @@
           <el-table-column prop="was_cited" label="结果" width="100">
             <template #default="{ row }">
               <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
-                {{ row.was_cited ? '已引用' : '未引用' }}
+                {{ row.was_cited ? '已观察' : '未观察' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -484,7 +486,7 @@ function resetFilter() {
   loadTracks()
 }
 
-// 检测引用
+// 检测观察
 async function handleCheck() {
   if (!checkForm.content) {
     ElMessage.warning('请输入内容正文')
@@ -506,8 +508,6 @@ async function handleCheck() {
         checkResults.value = [res.data]
         summary.value = {
           total_tracked: 1,
-          total_citations: res.data.was_cited ? 1 : 0,
-          citation_rate: res.data.was_cited ? 100 : 0,
         }
       } else {
         // 全平台检测
@@ -545,7 +545,7 @@ async function rescanTrack(track: CitationTrack) {
     })
     const res = await rescanCitationTrack(track.id)
     if (res.data) {
-      ElMessage.success(res.data.was_cited ? '发现引用！' : '未发现引用')
+      ElMessage.success(res.data.was_cited ? '发现观察！' : '未发现观察')
       loadTracks()
       loadStats()
     }
@@ -587,8 +587,8 @@ function getStatusType(status: string): string {
 
 function getStatusText(status: string): string {
   const map: Record<string, string> = {
-    cited: '已引用',
-    not_cited: '未引用',
+    cited: '已观察',
+    not_cited: '未观察',
     pending: '待扫描',
     scanned: '已扫描',
     error: '错误',
