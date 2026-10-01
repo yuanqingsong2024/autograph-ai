@@ -497,6 +497,62 @@ function getPriorityType(priority: string): string {
   }
   return types[priority] || 'info'
 }
+
+/** 获取修复清单优先级类型 */
+function getFixPriorityType(priority: string): string {
+  const types: Record<string, string> = {
+    'high': 'danger',
+    'medium': 'warning',
+    'low': 'info'
+  }
+  return types[priority] || 'info'
+}
+
+/** 获取修复清单优先级标签 */
+function getFixPriorityLabel(priority: string): string {
+  const labels: Record<string, string> = {
+    'high': '高',
+    'medium': '中',
+    'low': '低'
+  }
+  return labels[priority] || priority
+}
+
+/** 获取问题类型标签 */
+function getIssueKeyLabel(issueKey: string): string {
+  const labels: Record<string, string> = {
+    'schema': 'Schema',
+    'eeat': 'E-E-A-T',
+    'citability': 'Citability',
+    'content_structure': '内容结构',
+    'entity_optimization': '实体优化',
+    'readability': '可读性'
+  }
+  return labels[issueKey] || issueKey
+}
+
+/** 导航到修复页面 */
+function navigateToFix(item: FixItem) {
+  const { route, query } = item.fix_target
+
+  // 根据路由映射到正确的路径
+  const routeMap: Record<string, string> = {
+    'schema': '/geo/schema',
+    'eeat': '/geo/eeat',
+    'citability': '/geo/citability',
+    'content_structure': '/seo/content',
+    'entity_optimization': '/seo/keywords',
+    'readability': '/seo/keywords'
+  }
+
+  const path = routeMap[route] || route
+
+  if (query) {
+    router.push({ path, query })
+  } else {
+    router.push(path)
+  }
+}
 </script>
 
 <style scoped>
@@ -647,6 +703,82 @@ function getPriorityType(priority: string): string {
   gap: 16px;
   font-size: 12px;
   color: #999;
+}
+
+/* 修复清单样式 */
+.fix-list {
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.fix-item {
+  padding: 8px 0;
+}
+
+.fix-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.fix-issue-key {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.fix-description {
+  margin: 4px 0 8px 0;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  line-height: 1.5;
+}
+
+.evidence-pages {
+  background: var(--el-fill-color-lightest, #f5f7fa);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+
+.evidence-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 6px;
+}
+
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.evidence-page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.evidence-url {
+  font-size: 12px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fix-actions {
+  margin-top: 8px;
+}
+
+.ranking-info {
+  margin-left: 4px;
+  cursor: help;
 }
 
 .compare-summary {
