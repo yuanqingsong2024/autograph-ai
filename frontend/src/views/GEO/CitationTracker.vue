@@ -121,16 +121,11 @@
             <template #header>
               <div class="card-header">
                 <span>检测结果</span>
-                <el-tag v-if="summary" type="success">
-                  发现 {{ summary.total_citations }} 处观察
-                </el-tag>
               </div>
             </template>
             
             <div class="results-summary" v-if="summary">
               <p>追踪平台: <strong>{{ summary.total_tracked }}</strong> 个</p>
-              <p>已观察: <strong>{{ summary.total_citations }}</strong> 个平台</p>
-              <p>观察率: <strong>{{ summary.citation_rate }}%</strong></p>
             </div>
 
             <el-table :data="checkResults" stripe class="results-table">
@@ -513,8 +508,6 @@ async function handleCheck() {
         checkResults.value = [res.data]
         summary.value = {
           total_tracked: 1,
-          total_citations: res.data.was_cited ? 1 : 0,
-          citation_rate: res.data.was_cited ? 100 : 0,
         }
       } else {
         // 全平台检测
