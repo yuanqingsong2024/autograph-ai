@@ -277,14 +277,72 @@
                 </el-form-item>
               </el-form>
 
-              <!-- 问题列表 -->
-              <div v-if="questionList.length" class="question-list">
-                <div class="question-stats">
-                  <span>共 {{ questionList.length }} 个问题</span>
+              <!-- 问题列表（按簇展示） -->
+              <div v-if="questionClusters.length || questionList.length" class="question-list">
+                <!-- F10: 簇统计 -->
+                <div class="question-stats" v-if="questionStats.total > 0">
+                  <span>共 {{ questionStats.total }} 个问题</span>
+                  <span class="stats-detail">
+                    （规则扩展候选 {{ questionStats.rule_expansion_count }}
+                    <span v-if="questionStats.ai_inferred_count"> · AI 推测 {{ questionStats.ai_inferred_count }}</span>）
+                  </span>
                   <el-checkbox v-model="selectAllQuestions" @change="toggleSelectAll">全选</el-checkbox>
                 </div>
 
-                <el-checkbox-group v-model="selectedQuestions" class="question-checkboxes">
+                <!-- F10: AI 推测追问开关 -->
+                <div class="ai-inference-toggle" v-if="questionClusters.length">
+                  <el-checkbox v-model="showAiInference">AI 推测追问</el-checkbox>
+                  <el-button
+                    size="small"
+                    :loading="aiInferring"
+                    :disabled="!showAiInference"
+                    @click="inferQuestions"
+                  >
+                    生成
+                  </el-button>
+                  <span class="ai-tip">AI 推测·未验证</span>
+                </div>
+
+                <!-- F10: 按簇显示问题 -->
+                <el-checkbox-group v-model="selectedQuestions" class="question-checkboxes" v-if="questionClusters.length">
+                  <div v-for="cluster in questionClusters" :key="cluster.cluster" class="question-cluster">
+                    <!-- 簇标题 -->
+                    <div class="cluster-header" @click="toggleCluster(cluster.cluster)">
+                      <el-icon class="cluster-arrow" :class="{ collapsed: collapsedClusters.has(cluster.cluster) }">
+                        <ArrowRight />
+                      </el-icon>
+                      <span class="cluster-label">{{ cluster.label }}</span>
+                      <span class="cluster-count">（{{ cluster.questions.length }}）</span>
+                      <el-button size="small" link @click.stop="selectCluster(cluster.cluster)">全选本簇</el-button>
+                    </div>
+
+                    <!-- 簇内问题列表 -->
+                    <div v-if="!collapsedClusters.has(cluster.cluster)" class="cluster-questions">
+                      <el-card
+                        v-for="q in cluster.questions"
+                        :key="q.id"
+                        class="question-item"
+                      >
+                        <el-checkbox :label="q.id">
+                          <div class="question-content">
+                            <div class="question-text">{{ q.text }}</div>
+                            <div class="question-meta">
+                              <el-tag v-if="q.source === 'keyword_expand'" size="small" effect="plain" type="info">
+                                规则扩展候选
+                              </el-tag>
+                              <el-tag v-if="q.source === 'ai_inferred'" size="small" effect="plain" type="warning">
+                                AI 推测·未验证
+                              </el-tag>
+                            </div>
+                          </div>
+                        </el-checkbox>
+                      </el-card>
+                    </div>
+                  </div>
+                </el-checkbox-group>
+
+                <!-- 兼容旧结构（无簇数据时） -->
+                <el-checkbox-group v-model="selectedQuestions" class="question-checkboxes" v-else-if="questionList.length">
                   <el-card
                     v-for="q in questionList"
                     :key="q.id"
@@ -296,10 +354,6 @@
                         <div class="question-meta">
                           <el-tag size="small" effect="plain">{{ q.intent }}</el-tag>
                           <el-tag v-if="q.priority" size="small" type="warning">高频</el-tag>
-                          <el-tag v-if="q.source === 'keyword_expand'" size="small" effect="plain" type="info">规则扩展候选</el-tag>
-                          <el-tooltip v-if="q.source === 'keyword_expand'" content="由模板与公开搜索页相关词规则生成，不含搜索量" placement="top">
-                            <el-icon style="margin-left: 4px"><InfoFilled /></el-icon>
-                          </el-tooltip>
                         </div>
                       </div>
                     </el-checkbox>
@@ -534,33 +588,143 @@ async function discoverKeywords() {
 }
 
 // 问题地图功能
+
+// F10: 问题簇数据结构
+interface QuestionCluster {
+  cluster: string
+  label: string
+  questions: {
+    id: string
+    text: string
+    source: string
+  }[]
+}
+
+// F10: 问题簇状态
+const questionClusters = ref<QuestionCluster[]>([])
+const questionStats = ref({
+  total: 0,
+  rule_expansion_count: 0,
+  ai_inferred_count: 0
+})
+const collapsedClusters = ref<Set<string>>(new Set())
+const showAiInference = ref(false)
+const aiInferring = ref(false)
+
 async function discoverQuestions() {
   if (!questionSeed.value.trim()) return
   discoveringQuestions.value = true
+  // F10: 重置簇状态
+  showAiInference.value = false
+  questionClusters.value = []
+  collapsedClusters.value = new Set()
+
   try {
     // 调用关键词扩展 API 获取问题
     const res = await seoKeywords.expand(questionSeed.value)
-    if (res?.data?.categories?.question) {
+
+    // F10: 处理簇数据
+    if (res?.data?.question_clusters) {
+      questionClusters.value = res.data.question_clusters.map((cluster: any) => ({
+        cluster: cluster.cluster,
+        label: cluster.label,
+        questions: cluster.questions.map((q: any, i: number) => ({
+          id: `q-${cluster.cluster}-${i}`,
+          text: q.text || q,
+          source: q.source || 'rule_expansion'
+        }))
+      }))
+
+      // 更新统计
+      if (res.data.question_stats) {
+        questionStats.value = res.data.question_stats
+      }
+    }
+
+    // 兼容旧结构（无簇数据时）
+    if (!questionClusters.value.length && res?.data?.categories?.question) {
       questionList.value = res.data.categories.question.map((q: string, i: number) => ({
         id: `q-${i}`,
         text: q,
         intent: 'informational',
-        priority: i < 5 // 前5个标记为高频
+        priority: i < 5
       }))
     } else {
       questionList.value = []
     }
   } catch (error: any) {
     ElMessage.error(error?.message || '发现问题失败')
+    questionClusters.value = []
     questionList.value = []
   } finally {
     discoveringQuestions.value = false
   }
 }
 
+// F10: 切换簇折叠
+function toggleCluster(clusterId: string) {
+  if (collapsedClusters.value.has(clusterId)) {
+    collapsedClusters.value.delete(clusterId)
+  } else {
+    collapsedClusters.value.add(clusterId)
+  }
+}
+
+// F10: 全选本簇
+function selectCluster(clusterId: string) {
+  const cluster = questionClusters.value.find(c => c.cluster === clusterId)
+  if (cluster) {
+    const ids = cluster.questions.map(q => q.id)
+    // 添加未选中的
+    for (const id of ids) {
+      if (!selectedQuestions.value.includes(id)) {
+        selectedQuestions.value.push(id)
+      }
+    }
+  }
+}
+
+// F10: AI 推测追问
+async function inferQuestions() {
+  if (!questionClusters.value.length) return
+  aiInferring.value = true
+  try {
+    // TODO(product): 调用 fanout API
+    // 临时：添加示例问题
+    const newQuestions = [
+      { cluster: 'howto', text: 'GEO 优化第一步做什么？', source: 'ai_inferred' },
+      { cluster: 'definition', text: '生成式引擎优化的核心是什么？', source: 'ai_inferred' }
+    ]
+
+    for (const nq of newQuestions) {
+      const cluster = questionClusters.value.find(c => c.cluster === nq.cluster)
+      if (cluster) {
+        const id = `q-ai-${cluster.questions.length}`
+        cluster.questions.push({
+          id,
+          text: nq.text,
+          source: nq.source
+        })
+      }
+    }
+
+    questionStats.value.ai_inferred_count = newQuestions.length
+    showAiInference.value = true
+    ElMessage.success('AI 推测完成（标注为未验证）')
+  } catch (error: any) {
+    ElMessage.error('AI 推测失败')
+  } finally {
+    aiInferring.value = false
+  }
+}
+
 function toggleSelectAll(val: boolean) {
   if (val) {
-    selectedQuestions.value = questionList.value.map((q: any) => q.id)
+    // 全选所有簇的问题
+    selectedQuestions.value = questionClusters.value.flatMap(c => c.questions.map(q => q.id))
+    if (questionList.value.length) {
+      selectedQuestions.value = [...selectedQuestions.value, ...questionList.value.map((q: any) => q.id)]
+    }
   } else {
     selectedQuestions.value = []
   }
