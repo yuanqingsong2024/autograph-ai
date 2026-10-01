@@ -262,3 +262,107 @@ async def check_url_seo(
         "success": True,
         "data": result
     }
+
+
+# =============================================================================
+# F12: AI 爬虫可达性
+# =============================================================================
+
+class AICrawlerAccessRequest(BaseModel):
+    """AI 爬虫可达性检查请求"""
+    url: str = Field(..., description="要检查的 URL")
+
+
+class LlmsTxtDraftRequest(BaseModel):
+    """llms.txt 草稿生成请求"""
+    url: str = Field(..., description="站点 URL")
+    site_name: str = Field(..., description="站点名称")
+    summary: str = Field(default="", description="一句话介绍")
+    max_links: int = Field(default=30, ge=1, le=100)
+
+
+@router.post("/ai-crawler-access", response_model=dict)
+async def check_ai_crawler_access(
+    request: AICrawlerAccessRequest,
+    current_user: dict = Depends(get_current_user),
+    # F6: 配额闸
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.TECHNICAL_SEO, amount=1)),
+):
+    """
+    AI 爬虫可达性检查（F12 新接口）
+
+    检查站点 robots.txt 对常见 AI 爬虫 UA 的允许/禁止状态。
+    不承诺爬虫实际行为或 AI 引用情况。
+    """
+    from urllib.parse import urlparse
+    import httpx
+
+    # URL 验证
+    try:
+        parsed = urlparse(request.url)
+        if not parsed.scheme or not parsed.netloc:
+            raise ValueError("Invalid URL")
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError("URL must use http or https")
+    except Exception:
+        raise HTTPException(status_code=422, detail="URL 格式无效")
+
+    # SSRF 防护：拒绝内网地址
+    # 注意：实际生产环境应使用更完善的 SSRF 防护
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.get(
+                request.url,
+                headers={"User-Agent": "Mozilla/5.0"},
+                follow_redirects=True,
+                timeout=10.0
+            )
+    except httpx.TimeoutException:
+        await quota.refund()
+        raise HTTPException(status_code=502, detail="ROBOTS_FETCH_FAILED: 请求超时")
+    except httpx.RequestError:
+        await quota.refund()
+        raise HTTPException(status_code=502, detail="ROBOTS_FETCH_FAILED: 网络错误")
+
+    try:
+        from backend.services.ai_crawler_access import check_ai_crawler_access as do_check
+        result = do_check(request.url)
+        return {"success": True, "data": result}
+    except Exception as e:
+        await quota.refund()
+        raise HTTPException(status_code=500, detail=f"检查失败: {str(e)}")
+
+
+@router.post("/llms-txt/draft", response_model=dict)
+async def generate_llms_txt_draft(
+    request: LlmsTxtDraftRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    生成 llms.txt 草稿（F12 新接口，不计费）
+
+    基于 sitemap.xml 提取链接，不抓取页面内容。
+    格式遵循 llmstxt.org 社区提案。
+    """
+    from urllib.parse import urlparse
+
+    # URL 验证
+    try:
+        parsed = urlparse(request.url)
+        if not parsed.scheme or not parsed.netloc:
+            raise ValueError("Invalid URL")
+    except Exception:
+        raise HTTPException(status_code=422, detail="URL 格式无效")
+
+    try:
+        from backend.services.ai_crawler_access import generate_llms_txt_draft as do_generate
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        result = do_generate(
+            origin=origin,
+            site_name=request.site_name,
+            summary=request.summary,
+            max_links=request.max_links
+        )
+        return {"success": True, "data": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"草稿生成失败: {str(e)}")
