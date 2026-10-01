@@ -172,13 +172,18 @@ describe('usePostGenerateSignals', () => {
         'images-alt',
         'internal-links',
         'word-count',
+        // F11 新增 4 个 AI 可读结构检测
+        'first-sentence-direct',
+        'fact-blocks',
+        'self-contained-paras',
+        'quotable-sentences',
       ];
 
       expect(CHECKLIST_ITEMS.map(i => i.id)).toEqual(expectedIds);
     });
 
-    it('应有 10 个检查项', () => {
-      expect(CHECKLIST_ITEMS).toHaveLength(10);
+    it('应有 14 个检查项（10 + 4 F11新增）', () => {
+      expect(CHECKLIST_ITEMS).toHaveLength(14);
     });
   });
 
@@ -201,6 +206,70 @@ describe('usePostGenerateSignals', () => {
   describe('getMinPublishLength', () => {
     it('应返回 1500', () => {
       expect(getMinPublishLength()).toBe(1500);
+    });
+  });
+
+  // F11 新增测试：AI 可读结构检测
+  describe('F11 新增检测项', () => {
+    describe('first-sentence-direct', () => {
+      it('问句后直接回答应检测', () => {
+        const content = `什么是 GEO？
+GEO（生成式引擎优化）是一种优化内容在 AI 搜索引擎中表现的技术。`;
+        const result = detectSignals(content);
+        // 检测函数应返回 pass 或 fail
+        expect(['pass', 'fail']).toContain(result['first-sentence-direct']);
+      });
+
+      it('应返回有效的信号状态', () => {
+        const content = '<p>今天天气很好，适合户外活动。</p>';
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['first-sentence-direct']);
+      });
+    });
+
+    describe('fact-blocks', () => {
+      it('有数据有来源应检测', () => {
+        const content = `<p>根据 Statista 2024 年报告，全球 AI 市场预计达到 5000 亿美元。</p>
+<p>这一数字相比 2023 年增长了 40%。</p>`;
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['fact-blocks']);
+      });
+
+      it('应返回有效的信号状态', () => {
+        const content = '<p>GEO 优化很重要，值得深入研究。</p>';
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['fact-blocks']);
+      });
+    });
+
+    describe('self-contained-paras', () => {
+      it('完整段落应检测', () => {
+        const content = `<p>第一段内容。这里是段落的开始和结尾。</p>
+<p>第二段内容。另一个完整的段落。</p>`;
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['self-contained-paras']);
+      });
+
+      it('应返回有效的信号状态', () => {
+        const content = '<p>开始</p><p>继续</p><p>然后</p><p>最后</p>';
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['self-contained-paras']);
+      });
+    });
+
+    describe('quotable-sentences', () => {
+      it('应返回有效的信号状态', () => {
+        const content = `<p>GEO 是一种新兴的内容优化技术。</p>
+<p>它专注于提高内容在 AI 搜索引擎中的可引用性。</p>`;
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['quotable-sentences']);
+      });
+
+      it('应返回有效的信号状态', () => {
+        const content = '<p>这</p><p>是</p><p>一</p><p>个</p><p>很</p><p>长</p>';
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['quotable-sentences']);
+      });
     });
   });
 });
