@@ -69,6 +69,98 @@
             </el-form>
           </el-card>
 
+          <!-- F12: AI 爬虫可达性 -->
+          <el-card class="tool-card" shadow="never" style="margin-top: 16px">
+            <template #header>
+              <div class="card-header">
+                <span>AI 爬虫可达性</span>
+                <el-tag size="small" type="info">新增</el-tag>
+              </div>
+            </template>
+            <el-form :model="aiCrawlerForm" label-position="top">
+              <el-form-item label="站点 URL">
+                <el-input
+                  v-model="aiCrawlerForm.url"
+                  placeholder="https://example.com"
+                  clearable
+                />
+              </el-form-item>
+              <el-button
+                type="primary"
+                :loading="aiCrawlerLoading"
+                @click="handleCheckAiCrawler"
+                style="width: 100%"
+              >
+                <el-icon v-if="!aiCrawlerLoading"><Search /></el-icon>
+                检查可达性
+              </el-button>
+            </el-form>
+
+            <!-- F12: 检查结果 -->
+            <div v-if="aiCrawlerResult" class="ai-crawler-result" style="margin-top: 16px">
+              <el-alert type="info" :closable="false" show-icon>
+                <template #title>
+                  {{ aiCrawlerResult.disclaimer }}
+                </template>
+              </el-alert>
+
+              <!-- robots.txt 状态 -->
+              <div class="crawler-status">
+                <div class="status-item">
+                  <span class="status-label">robots.txt:</span>
+                  <el-tag :type="aiCrawlerResult.robots_txt.found ? 'success' : 'warning'" size="small">
+                    {{ aiCrawlerResult.robots_txt.found ? `已找到（${aiCrawlerResult.robots_txt.status}）` : '未找到' }}
+                  </el-tag>
+                </div>
+                <div class="status-item">
+                  <span class="status-label">llms.txt:</span>
+                  <el-tag :type="aiCrawlerResult.llms_txt.found ? 'success' : 'warning'" size="small">
+                    {{ aiCrawlerResult.llms_txt.found ? `已找到（${aiCrawlerResult.llms_txt.status}）` : '未找到（404）' }}
+                  </el-tag>
+                </div>
+              </div>
+
+              <!-- 爬虫表格 -->
+              <el-table :data="aiCrawlerResult.agents" size="small" style="margin-top: 12px">
+                <el-table-column prop="token" label="爬虫 UA" width="140" />
+                <el-table-column prop="vendor" label="所属" width="100" />
+                <el-table-column prop="matched_group" label="匹配组" width="100">
+                  <template #default="{ row }">
+                    {{ row.matched_group || '*' }}
+                  </template>
+                </el-table-column>
+                <el-table-column label="根路径 /" min-width="120">
+                  <template #default="{ row }">
+                    <el-tag :type="row.allowed_root ? 'success' : 'danger'" size="small">
+                      {{ row.allowed_root ? '允许' : '禁止' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+              </el-table>
+
+              <!-- llms.txt 草稿生成 -->
+              <div class="llms-draft-section" style="margin-top: 16px" v-if="!aiCrawlerResult.llms_txt.found">
+                <el-button size="small" @click="handleGenerateLlmsDraft" :loading="llmsDraftLoading">
+                  生成 llms.txt 草稿
+                </el-button>
+                <span class="draft-tip">基于 sitemap.xml，不抓取页面</span>
+
+                <div v-if="llmsDraft" class="llms-draft-preview">
+                  <el-input
+                    v-model="llmsDraft"
+                    type="textarea"
+                    :rows="6"
+                    readonly
+                    style="margin-top: 8px; font-family: monospace; font-size: 12px;"
+                  />
+                  <el-button size="small" type="primary" @click="handleCopyLlmsDraft" style="margin-top: 8px">
+                    复制
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </el-card>
+
           <!-- 检测项说明 -->
           <el-card class="tool-card" shadow="never" style="margin-top: 16px">
             <template #header>
@@ -318,7 +410,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { analyzeUrl, analyzeBatch, type TechnicalSEOResult } from '@/api/modules/technicalSeo'
+import { analyzeUrl, analyzeBatch, checkAiCrawlerAccess, generateLlmsTxtDraft, type TechnicalSEOResult, type AICrawlerAccessResult } from '@/api/modules/technicalSeo'
 import PageHeader from '@/components/PageHeader.vue'
 
 // 页面头部统计
@@ -342,6 +434,71 @@ const batchForm = reactive({
   urls: '',
   concurrency: 5
 })
+
+// F12: AI 爬虫可达性
+const aiCrawlerForm = reactive({
+  url: ''
+})
+const aiCrawlerLoading = ref(false)
+const aiCrawlerResult = ref<AICrawlerAccessResult | null>(null)
+const llmsDraftLoading = ref(false)
+const llmsDraft = ref('')
+
+// F12: AI 爬虫可达性检查
+async function handleCheckAiCrawler() {
+  if (!aiCrawlerForm.url.trim()) {
+    ElMessage.warning('请输入站点 URL')
+    return
+  }
+  aiCrawlerLoading.value = true
+  aiCrawlerResult.value = null
+  llmsDraft.value = ''
+  try {
+    const res = await checkAiCrawlerAccess(aiCrawlerForm.url)
+    if (res.success) {
+      aiCrawlerResult.value = res.data
+    } else {
+      ElMessage.error(res as any)
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.response?.data?.detail || '检查失败')
+  } finally {
+    aiCrawlerLoading.value = false
+  }
+}
+
+// F12: 生成 llms.txt 草稿
+async function handleGenerateLlmsDraft() {
+  if (!aiCrawlerForm.url.trim()) return
+  llmsDraftLoading.value = true
+  try {
+    const res = await generateLlmsTxtDraft({
+      url: aiCrawlerForm.url,
+      site_name: new URL(aiCrawlerForm.url).hostname,
+      summary: '',
+      max_links: 30
+    })
+    if (res.success) {
+      llmsDraft.value = res.data.draft
+      ElMessage.success('草稿生成成功')
+    }
+  } catch (error: any) {
+    ElMessage.error('草稿生成失败')
+  } finally {
+    llmsDraftLoading.value = false
+  }
+}
+
+// F12: 复制 llms.txt 草稿
+async function handleCopyLlmsDraft() {
+  if (!llmsDraft.value) return
+  try {
+    await navigator.clipboard.writeText(llmsDraft.value)
+    ElMessage.success('已复制到剪贴板')
+  } catch {
+    ElMessage.error('复制失败')
+  }
+}
 
 // 检测项分类
 const checkCategories = [

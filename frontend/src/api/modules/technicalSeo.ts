@@ -149,3 +149,63 @@ export function exportReport(urls: string[], format: 'json' | 'csv' = 'json') {
     responseType: 'blob'
   })
 }
+
+// =============================================================================
+// F12: AI 爬虫可达性 API
+// =============================================================================
+
+export interface AICrawlerAgent {
+  token: string
+  vendor: string
+  allowed_root: boolean
+  matched_rule: string | null
+  matched_group: string | null
+}
+
+export interface AICrawlerAccessResult {
+  origin: string
+  robots_txt: {
+    status: number
+    found: boolean
+    fetched_url: string
+  }
+  agents: AICrawlerAgent[]
+  llms_txt: {
+    status: number
+    found: boolean
+    fetched_url: string
+  }
+  ua_list_version: string
+  disclaimer: string
+}
+
+export interface LlmsTxtDraftResult {
+  draft: string
+  source: 'sitemap' | 'none'
+  links_used: number
+}
+
+/**
+ * AI 爬虫可达性检查（F12）
+ */
+export function checkAiCrawlerAccess(url: string): Promise<{
+  success: boolean
+  data: AICrawlerAccessResult
+}> {
+  return service.post('/technical-seo/ai-crawler-access', { url })
+}
+
+/**
+ * 生成 llms.txt 草稿（F12，不计费）
+ */
+export function generateLlmsTxtDraft(params: {
+  url: string
+  site_name: string
+  summary?: string
+  max_links?: number
+}): Promise<{
+  success: boolean
+  data: LlmsTxtDraftResult
+}> {
+  return service.post('/technical-seo/llms-txt/draft', params)
+}
