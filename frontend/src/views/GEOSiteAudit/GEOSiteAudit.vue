@@ -275,42 +275,8 @@
             </el-card>
           </template>
 
-          <!-- 引用检测结果 -->
-          <template v-if="citationResult">
-            <el-card class="result-card" shadow="never">
-              <template #header>
-                <div class="card-header">
-                  <span>AI 引用检测</span>
-                  <el-tag :type="citationResult.summary.has_any_citation ? 'success' : 'warning'">
-                    {{ citationResult.summary.has_any_citation ? '已检测到引用' : '未检测到引用' }}
-                  </el-tag>
-                </div>
-              </template>
-              <div class="citation-summary">
-                <el-statistic title="检测平台数" :value="citationResult.summary.total_platforms_checked" />
-                <el-statistic title="检测到引用的平台" :value="citationResult.summary.platforms_with_citations" />
-                <el-statistic title="总引用次数" :value="citationResult.summary.total_citations" />
-              </div>
-              <el-divider />
-              <div class="citation-results">
-                <div
-                  v-for="(result, platform) in citationResult.results"
-                  :key="platform"
-                  class="citation-platform"
-                >
-                  <div class="platform-header">
-                    <span class="platform-name">{{ result.platform_name }}</span>
-                    <el-tag :type="result.is_cited ? 'success' : 'info'" size="small">
-                      {{ result.is_cited ? '已引用' : '未检测到' }}
-                    </el-tag>
-                  </div>
-                </div>
-              </div>
-            </el-card>
-          </template>
-
           <!-- 初始状态 -->
-          <el-empty v-if="!auditLoading && !auditResult && !compareResult && !citationResult" description="输入网站 URL 开始 GEO 审计">
+          <el-empty v-if="!auditLoading && !auditResult && !compareResult" description="输入网站 URL 开始 GEO 审计">
             <template #image>
               <el-icon :size="60"><Cpu /></el-icon>
             </template>
