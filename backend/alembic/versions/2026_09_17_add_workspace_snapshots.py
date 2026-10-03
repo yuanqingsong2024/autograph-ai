@@ -19,21 +19,27 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "workspace_analysis_snapshots",
-        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("analysis_type", sa.String(length=20), nullable=False),
-        sa.Column("payload", sa.Text(), nullable=False),
-        sa.Column("source_content", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(), nullable=True),
-        sa.PrimaryKeyConstraint("id"),
-    )
-    op.create_index(
-        "idx_analysis_snapshots_user",
-        "workspace_analysis_snapshots",
-        ["user_id", "analysis_type", "created_at"],
-    )
+    insp = sa.inspect(op.get_bind())
+
+    if not insp.has_table("workspace_analysis_snapshots"):
+        op.create_table(
+            "workspace_analysis_snapshots",
+            sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+            sa.Column("user_id", sa.Integer(), nullable=False),
+            sa.Column("analysis_type", sa.String(length=20), nullable=False),
+            sa.Column("payload", sa.Text(), nullable=False),
+            sa.Column("source_content", sa.Text(), nullable=True),
+            sa.Column("created_at", sa.DateTime(), nullable=True),
+            sa.PrimaryKeyConstraint("id"),
+        )
+
+    if insp.has_table("workspace_analysis_snapshots"):
+        if not any(idx["name"] == 'idx_analysis_snapshots_user' for idx in insp.get_indexes("workspace_analysis_snapshots")):
+            op.create_index(
+                "idx_analysis_snapshots_user",
+                "workspace_analysis_snapshots",
+                ["user_id", "analysis_type", "created_at"],
+            )
 
 
 def downgrade() -> None:
