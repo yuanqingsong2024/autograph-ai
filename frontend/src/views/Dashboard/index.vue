@@ -155,15 +155,6 @@ function tryWithExample() {
   });
 }
 
-// 无数据文案映射
-  gsc_not_configured: "连接 GSC 或配置关键词数据",
-  no_completed_audit: "完成一次 GEO 分析",
-  database_error: "数据获取失败，请稍后重试",
-};
-
-  if (!reason) return "暂无数据";
-}
-
 // 获取 Dashboard 数据
 async function fetchSummary(forceRefresh = false) {
   loading.value = true;
