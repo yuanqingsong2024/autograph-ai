@@ -796,25 +796,25 @@ try:
     from backend.routers import keyword_quick_wins
     _safe_include_router(keyword_quick_wins.router, "Quick-Win 关键词")
 except ImportError as e:
-    logger.warning(f"⚠️ keyword_quick_wins 路由导入失败: {e}")
+    logger.error(f"❌ keyword_quick_wins 路由导入失败: {e} — 该路由未被注册，端点 /api/v1/keywords/quick-wins 将不可用")
 
 try:
     from backend.routers import traffic_alerts
     _safe_include_router(traffic_alerts.router, "流量预警")
 except ImportError as e:
-    logger.warning(f"⚠️ traffic_alerts 路由导入失败: {e}")
+    logger.error(f"❌ traffic_alerts 路由导入失败: {e} — 该路由未被注册，端点 /api/v1/traffic 将不可用")
 
 try:
     from backend.routers import seo_chat
     _safe_include_router(seo_chat.router, "SEO 聊天")
 except ImportError as e:
-    logger.warning(f"⚠️ seo_chat 路由导入失败: {e}")
+    logger.error(f"❌ seo_chat 路由导入失败: {e} — 该路由未被注册，端点 /api/v1/chat 将不可用")
 
 try:
     from backend.routers import mcp_compatible
     _safe_include_router(mcp_compatible.router, "MCP 兼容接口")
 except ImportError as e:
-    logger.warning(f"⚠️ mcp_compatible 路由导入失败: {e}")
+    logger.error(f"❌ mcp_compatible 路由导入失败: {e} — 该路由未被注册，端点 /api/v1/mcp 将不可用")
 
 try:
     from backend.routers import quota

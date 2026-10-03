@@ -37,6 +37,14 @@ ypy-websocket>=0.12.0
 y-py>=0.6.0
 jieba>=0.42
 pytz>=2024.1
+# Google APIs (GSC 等服务需要)
+google-auth>=2.20,<3        # OAuth2/GSC 认证
+google-api-python-client>=2.100,<3  # Google API 客户端
+google-auth-oauthlib>=1.0,<2  # google_auth_oauthlib.flow（GSC OAuth 流程）
+# 直接 import 但此前仅靠传递依赖安装的包
+pydantic-settings>=2.0,<3   # backend/core/settings.py
+bcrypt>=4.0                 # backend/routers/auth.py
+reportlab>=4.0              # backend/services/geo_report.py
 # 热点话题数据源
 pytrends>=4.9.2,<5
 # 内容处理 SDK（本仓库内独立包，editable 安装；目录名 autograph-content-sdk 与包名 autograph_content_sdk
