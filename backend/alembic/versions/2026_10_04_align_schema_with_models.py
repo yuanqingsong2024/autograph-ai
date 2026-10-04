@@ -421,6 +421,37 @@ def upgrade():
     _copy('workflow_runs', 'results', 'result')
     _copy('workflow_runs', 'error', 'error_message')
 
+    # ============================================================
+    # 7. Relax legacy NOT NULL columns not mapped by the models
+    # ============================================================
+
+    LEGACY_NOT_NULL_TO_RELAX = {
+        'ai_model_configs': ['is_active', 'supports_streaming'],
+        'ai_providers': ['is_active', 'is_visible'],
+        'api_keys': ['is_verified'],
+        'platform_settings': ['is_required'],
+        'security_settings': ['is_visible'],
+        'seo_quota': ['last_reset_at', 'monthly_reset_at'],
+        'ai_provider_models': ['is_active', 'is_deprecated', 'supports_function_calling'],
+        'collected_data': ['updated_at'],
+        'document_versions': ['created_at', 'is_published'],
+    }
+
+    insp = sa.inspect(op.get_bind())
+    for table_name, col_names in LEGACY_NOT_NULL_TO_RELAX.items():
+        if not insp.has_table(table_name):
+            continue
+        existing_cols = {c['name']: c for c in insp.get_columns(table_name)}
+        notnull_cols = [
+            (name, existing_cols[name]['type'])
+            for name in col_names
+            if name in existing_cols and not existing_cols[name]['nullable']
+        ]
+        if notnull_cols:
+            with op.batch_alter_table(table_name) as batch_op:
+                for col_name, col_type in notnull_cols:
+                    batch_op.alter_column(col_name, existing_type=col_type, nullable=True)
+
 
 def downgrade():
     """
@@ -430,6 +461,9 @@ def downgrade():
     (e.g., created via create_all from models), this downgrade will also drop
     those pre-existing objects. This is acceptable for development/testing;
     production databases should use a full backup before downgrading.
+
+    Note: Section 7 (relaxing legacy NOT NULL columns) is NOT reversed in downgrade;
+    those columns remain nullable after downgrade.
     """
     insp = sa.inspect(op.get_bind())
     
