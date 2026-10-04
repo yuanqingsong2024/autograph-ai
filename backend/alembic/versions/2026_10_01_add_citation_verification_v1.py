@@ -22,18 +22,30 @@ depends_on = None
 
 def upgrade():
     """添加引用验证相关字段"""
-    # citation_tracks 表新增字段
-    op.add_column('citation_tracks', sa.Column('observation_method', sa.String(32), nullable=True, server_default='web_search_observation'))
-    op.add_column('citation_tracks', sa.Column('observation_confidence', sa.String(8), nullable=True))
-    op.add_column('citation_tracks', sa.Column('first_observed_at', sa.DateTime, nullable=True))
-    op.add_column('citation_tracks', sa.Column('verification_status', sa.String(16), nullable=False, server_default='unverified', index=True))
-    op.add_column('citation_tracks', sa.Column('verification_platform_label', sa.String(32), nullable=True))
-    op.add_column('citation_tracks', sa.Column('verification_evidence_url', sa.String(1000), nullable=True))
-    op.add_column('citation_tracks', sa.Column('verification_note', sa.Text, nullable=True))
-    op.add_column('citation_tracks', sa.Column('verified_at', sa.DateTime, nullable=True))
+    insp = sa.inspect(op.get_bind())
 
-    # citation_history 表新增字段
-    op.add_column('citation_history', sa.Column('match_method', sa.String(16), nullable=True))
+    if insp.has_table('citation_tracks'):
+        for col_name in (
+            'observation_method', 'observation_confidence', 'first_observed_at',
+            'verification_status', 'verification_platform_label', 'verification_evidence_url',
+            'verification_note', 'verified_at',
+        ):
+            if col_name not in [c["name"] for c in insp.get_columns('citation_tracks')]:
+                col_defs = {
+                    'observation_method': sa.Column('observation_method', sa.String(32), nullable=True, server_default='web_search_observation'),
+                    'observation_confidence': sa.Column('observation_confidence', sa.String(8), nullable=True),
+                    'first_observed_at': sa.Column('first_observed_at', sa.DateTime, nullable=True),
+                    'verification_status': sa.Column('verification_status', sa.String(16), nullable=False, server_default='unverified', index=True),
+                    'verification_platform_label': sa.Column('verification_platform_label', sa.String(32), nullable=True),
+                    'verification_evidence_url': sa.Column('verification_evidence_url', sa.String(1000), nullable=True),
+                    'verification_note': sa.Column('verification_note', sa.Text, nullable=True),
+                    'verified_at': sa.Column('verified_at', sa.DateTime, nullable=True),
+                }
+                op.add_column('citation_tracks', col_defs[col_name])
+
+    if insp.has_table('citation_history'):
+        if 'match_method' not in [c["name"] for c in insp.get_columns('citation_history')]:
+            op.add_column('citation_history', sa.Column('match_method', sa.String(16), nullable=True))
 
 
 def downgrade():

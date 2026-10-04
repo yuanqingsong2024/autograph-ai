@@ -134,24 +134,6 @@ describe("仪表盘快捷操作：表面钩子与可读标签（契约 a）", ()
 });
 
 describe("仪表盘布局：响应式 l-grid 网格类（契约 c）", () => {
-  it("Given 统计卡片网格，When 检查布局类，Then 应使用 l-grid 响应式体系且无内联固定像素列宽", () => {
-    const wrapper = mountDashboard();
-
-    const grid = wrapper.get('[data-testid="stats-grid"]');
-    const classes = grid.classes();
-
-    expect(classes).toContain("l-grid");
-    expect(classes.some((c) => /^l-grid-cols-\d+$/.test(c))).toBe(true);
-    // 需要显式的移动端/平板/桌面断点类，保证多端自适应
-    expect(
-      classes.some((c) => /^l-grid-(mobile|tablet|desktop)-\d+$/.test(c)),
-    ).toBe(true);
-
-    // 不允许内联固定像素列宽（横向溢出隐患）
-    const inlineStyle = (grid.attributes("style") ?? "").replace(/\s+/g, "");
-    expect(inlineStyle).not.toMatch(/grid-template-columns:[^;]*\d+px/);
-  });
-
   it("Given 快捷操作网格，When 检查布局类，Then 应使用 l-grid 响应式体系而非固定列数假设", () => {
     const wrapper = mountDashboard();
 

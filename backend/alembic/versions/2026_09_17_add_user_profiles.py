@@ -20,25 +20,30 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "user_profiles",
-        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("content_type_preferences", sa.Text(), nullable=True),
-        sa.Column("platform_preferences", sa.Text(), nullable=True),
-        sa.Column("category_preferences", sa.Text(), nullable=True),
-        sa.Column("creation_time_pattern", sa.Text(), nullable=True),
-        sa.Column("total_contents", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("total_published", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("avg_content_quality", sa.Float(), nullable=False, server_default="0"),
-        sa.Column("active_days", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("last_active_at", sa.String(length=64), nullable=True),
-        sa.Column("profile_updated_at", sa.String(length=64), nullable=True),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("id"),
-    )
+    insp = sa.inspect(op.get_bind())
 
-    op.create_index("idx_user_profiles_user_id", "user_profiles", ["user_id"], unique=True)
+    if not insp.has_table("user_profiles"):
+        op.create_table(
+            "user_profiles",
+            sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+            sa.Column("user_id", sa.Integer(), nullable=False),
+            sa.Column("content_type_preferences", sa.Text(), nullable=True),
+            sa.Column("platform_preferences", sa.Text(), nullable=True),
+            sa.Column("category_preferences", sa.Text(), nullable=True),
+            sa.Column("creation_time_pattern", sa.Text(), nullable=True),
+            sa.Column("total_contents", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("total_published", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("avg_content_quality", sa.Float(), nullable=False, server_default="0"),
+            sa.Column("active_days", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("last_active_at", sa.String(length=64), nullable=True),
+            sa.Column("profile_updated_at", sa.String(length=64), nullable=True),
+            sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
+            sa.PrimaryKeyConstraint("id"),
+        )
+
+    if insp.has_table("user_profiles"):
+        if not any(idx["name"] == 'idx_user_profiles_user_id' for idx in insp.get_indexes("user_profiles")):
+            op.create_index("idx_user_profiles_user_id", "user_profiles", ["user_id"], unique=True)
 
 
 def downgrade() -> None:

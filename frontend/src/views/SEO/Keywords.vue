@@ -896,8 +896,6 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString('zh-CN')
 }
 
-}
-
 async function loadTrackedKeywords() {
   try {
     const res = await seoKeywords.getTracked()

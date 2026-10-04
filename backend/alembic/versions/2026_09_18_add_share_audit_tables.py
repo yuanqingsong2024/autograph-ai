@@ -20,53 +20,60 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "report_share_links",
-        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("report_id", sa.Integer(), nullable=True),
-        sa.Column("share_token", sa.String(length=64), nullable=False),
-        sa.Column("title", sa.String(length=255), nullable=True),
-        sa.Column("description", sa.Text(), nullable=True),
-        sa.Column("password", sa.String(length=255), nullable=True),
-        sa.Column("expires_at", sa.DateTime(), nullable=True),
-        sa.Column("allow_download", sa.String(length=5), nullable=False, server_default="true"),
-        sa.Column("view_count", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("is_active", sa.String(length=5), nullable=False, server_default="true"),
-        sa.Column("created_at", sa.DateTime(), nullable=True),
-        sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("share_token"),
-    )
-    op.create_index("ix_report_share_links_share_token", "report_share_links", ["share_token"])
+    insp = sa.inspect(op.get_bind())
 
-    op.create_table(
-        "scheduled_audits",
-        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("name", sa.String(length=200), nullable=False),
-        sa.Column("url", sa.String(length=500), nullable=False),
-        sa.Column("domain", sa.String(length=200), nullable=True),
-        sa.Column("max_pages", sa.Integer(), nullable=False, server_default="50"),
-        sa.Column("schedule_type", sa.String(length=20), nullable=False),
-        sa.Column("schedule_cron", sa.String(length=100), nullable=True),
-        sa.Column("next_run_at", sa.DateTime(), nullable=True),
-        sa.Column("last_run_at", sa.DateTime(), nullable=True),
-        sa.Column("run_count", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("is_active", sa.String(length=5), nullable=False, server_default="true"),
-        sa.Column("created_at", sa.DateTime(), nullable=True),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("id"),
-    )
+    if not insp.has_table("report_share_links"):
+        op.create_table(
+            "report_share_links",
+            sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+            sa.Column("report_id", sa.Integer(), nullable=True),
+            sa.Column("share_token", sa.String(length=64), nullable=False),
+            sa.Column("title", sa.String(length=255), nullable=True),
+            sa.Column("description", sa.Text(), nullable=True),
+            sa.Column("password", sa.String(length=255), nullable=True),
+            sa.Column("expires_at", sa.DateTime(), nullable=True),
+            sa.Column("allow_download", sa.String(length=5), nullable=False, server_default="true"),
+            sa.Column("view_count", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("is_active", sa.String(length=5), nullable=False, server_default="true"),
+            sa.Column("created_at", sa.DateTime(), nullable=True),
+            sa.PrimaryKeyConstraint("id"),
+            sa.UniqueConstraint("share_token"),
+        )
+    if insp.has_table("report_share_links"):
+        if not any(idx["name"] == 'ix_report_share_links_share_token' for idx in insp.get_indexes("report_share_links")):
+            op.create_index("ix_report_share_links_share_token", "report_share_links", ["share_token"])
 
-    op.create_table(
-        "scheduled_audit_runs",
-        sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("task_id", sa.Integer(), nullable=False),
-        sa.Column("status", sa.String(length=20), nullable=False, server_default="running"),
-        sa.Column("started_at", sa.DateTime(), nullable=True),
-        sa.Column("completed_at", sa.DateTime(), nullable=True),
-        sa.ForeignKeyConstraint(["task_id"], ["scheduled_audits.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("id"),
-    )
+    if not insp.has_table("scheduled_audits"):
+        op.create_table(
+            "scheduled_audits",
+            sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+            sa.Column("user_id", sa.Integer(), nullable=False),
+            sa.Column("name", sa.String(length=200), nullable=False),
+            sa.Column("url", sa.String(length=500), nullable=False),
+            sa.Column("domain", sa.String(length=200), nullable=True),
+            sa.Column("max_pages", sa.Integer(), nullable=False, server_default="50"),
+            sa.Column("schedule_type", sa.String(length=20), nullable=False),
+            sa.Column("schedule_cron", sa.String(length=100), nullable=True),
+            sa.Column("next_run_at", sa.DateTime(), nullable=True),
+            sa.Column("last_run_at", sa.DateTime(), nullable=True),
+            sa.Column("run_count", sa.Integer(), nullable=False, server_default="0"),
+            sa.Column("is_active", sa.String(length=5), nullable=False, server_default="true"),
+            sa.Column("created_at", sa.DateTime(), nullable=True),
+            sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
+            sa.PrimaryKeyConstraint("id"),
+        )
+
+    if not insp.has_table("scheduled_audit_runs"):
+        op.create_table(
+            "scheduled_audit_runs",
+            sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
+            sa.Column("task_id", sa.Integer(), nullable=False),
+            sa.Column("status", sa.String(length=20), nullable=False, server_default="running"),
+            sa.Column("started_at", sa.DateTime(), nullable=True),
+            sa.Column("completed_at", sa.DateTime(), nullable=True),
+            sa.ForeignKeyConstraint(["task_id"], ["scheduled_audits.id"], ondelete="CASCADE"),
+            sa.PrimaryKeyConstraint("id"),
+        )
 
 
 def downgrade() -> None:
