@@ -27,7 +27,7 @@
 
     <!-- 消息统计 -->
     <div class="message-stats">
-      <el-row :gutter="12">
+      <el-row :gutter="8">
         <el-col :span="6">
           <el-card shadow="hover" class="stat-card">
             <div class="stat-content">
@@ -282,25 +282,39 @@ const {
 }
 
 .message-stats {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
+
+  :deep(.el-row) {
+    display: flex;
+    gap: 8px;
+  }
+
+  :deep(.el-col) {
+    flex: 1;
+  }
 
   .stat-card {
+    :deep(.el-card__body) {
+      padding: 12px 10px;
+    }
+
     .stat-content {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 8px 0;
+      gap: 10px;
+      padding: 0;
     }
 
     .stat-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: var(--radius-md, 12px);
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm, 8px);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
+      font-size: 16px;
       color: white;
+      flex-shrink: 0;
 
       &.total {
         background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
@@ -320,12 +334,14 @@ const {
     }
 
     .stat-info {
+      min-width: 0;
+
       .stat-number {
-        font-size: 20px;
+        font-size: 18px;
         font-weight: 700;
         color: var(--text-ink, var(--el-text-color-primary));
         line-height: 1;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
 
         &.unread {
           color: var(--color-danger);
@@ -333,7 +349,7 @@ const {
       }
 
       .stat-label {
-        font-size: 12px;
+        font-size: 11px;
         color: var(--text-secondary, var(--el-text-color-regular));
       }
     }
