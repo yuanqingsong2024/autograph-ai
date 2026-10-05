@@ -27,7 +27,7 @@
 
     <!-- 消息统计 -->
     <div class="message-stats">
-      <el-row :gutter="20">
+      <el-row :gutter="12">
         <el-col :span="6">
           <el-card shadow="hover" class="stat-card">
             <div class="stat-content">
@@ -288,18 +288,18 @@ const {
     .stat-content {
       display: flex;
       align-items: center;
-      gap: 16px;
-      padding: 10px 0;
+      gap: 12px;
+      padding: 8px 0;
     }
 
     .stat-icon {
-      width: 50px;
-      height: 50px;
+      width: 40px;
+      height: 40px;
       border-radius: var(--radius-md, 12px);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
+      font-size: 18px;
       color: white;
 
       &.total {
@@ -321,7 +321,7 @@ const {
 
     .stat-info {
       .stat-number {
-        font-size: 24px;
+        font-size: 20px;
         font-weight: 700;
         color: var(--text-ink, var(--el-text-color-primary));
         line-height: 1;
@@ -333,7 +333,7 @@ const {
       }
 
       .stat-label {
-        font-size: 14px;
+        font-size: 12px;
         color: var(--text-secondary, var(--el-text-color-regular));
       }
     }
