@@ -27,7 +27,7 @@
 
     <!-- 消息统计 -->
     <div class="message-stats">
-      <el-row :gutter="8">
+      <el-row :gutter="4">
         <el-col :span="6">
           <el-card shadow="hover" class="stat-card">
             <div class="stat-content">
