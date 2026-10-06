@@ -49,153 +49,181 @@
 
         <!-- 工作台 -->
         <div class="nav-section">
-          <div class="nav-section-title">工作台</div>
-          <router-link to="/dashboard" class="nav-item" :class="{ active: isActive('/dashboard') }">
-            <el-icon class="nav-icon"><Odometer /></el-icon>
-            <span class="nav-text">仪表盘</span>
-          </router-link>
-          <router-link to="/creation-center" class="nav-item" :class="{ active: isActive('/creation-center') }">
-            <el-icon class="nav-icon"><EditPen /></el-icon>
-            <span class="nav-text">创作中心</span>
-          </router-link>
-          <router-link to="/workspace" class="nav-item" :class="{ active: isActive('/workspace') }">
-            <el-icon class="nav-icon"><Aim /></el-icon>
-            <span class="nav-text">内容工作台</span>
-          </router-link>
-          <router-link to="/content-library" class="nav-item" :class="{ active: isActive('/content-library') }">
-            <el-icon class="nav-icon"><Folder /></el-icon>
-            <span class="nav-text">内容库</span>
-          </router-link>
+          <div class="nav-section-title" @click="toggleSection('workspace')">
+            <span>工作台</span>
+            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.workspace }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="nav-items" :class="{ collapsed: collapsedSections.workspace }">
+            <router-link to="/dashboard" class="nav-item" :class="{ active: isActive('/dashboard') }">
+              <el-icon class="nav-icon"><Odometer /></el-icon>
+              <span class="nav-text">仪表盘</span>
+            </router-link>
+            <router-link to="/creation-center" class="nav-item" :class="{ active: isActive('/creation-center') }">
+              <el-icon class="nav-icon"><EditPen /></el-icon>
+              <span class="nav-text">创作中心</span>
+            </router-link>
+            <router-link to="/workspace" class="nav-item" :class="{ active: isActive('/workspace') }">
+              <el-icon class="nav-icon"><Aim /></el-icon>
+              <span class="nav-text">内容工作台</span>
+            </router-link>
+            <router-link to="/content-library" class="nav-item" :class="{ active: isActive('/content-library') }">
+              <el-icon class="nav-icon"><Folder /></el-icon>
+              <span class="nav-text">内容库</span>
+            </router-link>
+          </div>
         </div>
 
         <!-- SEO 优化 -->
         <div class="nav-section">
-          <div class="nav-section-title">SEO 优化</div>
-          <router-link to="/seo/dashboard" class="nav-item" :class="{ active: isActive('/seo/dashboard') }">
-            <el-icon class="nav-icon"><DataLine /></el-icon>
-            <el-tooltip :content="'SEO 仪表盘'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">SEO 仪表盘</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/seo/analyze" class="nav-item" :class="{ active: isActive('/seo/analyze') }">
-            <el-icon class="nav-icon"><Search /></el-icon>
-            <span class="nav-text">SEO 分析</span>
-          </router-link>
-          <router-link to="/seo/optimize" class="nav-item" :class="{ active: isActive('/seo/optimize') }">
-            <el-icon class="nav-icon"><Operation /></el-icon>
-            <span class="nav-text">SEO 优化</span>
-          </router-link>
-          <router-link to="/seo/keywords" class="nav-item" :class="{ active: isActive('/seo/keywords') }">
-            <el-icon class="nav-icon"><Key /></el-icon>
-            <span class="nav-text">关键词研究</span>
-          </router-link>
-          <router-link to="/seo/competitors" class="nav-item" :class="{ active: isActive('/seo/competitors') }">
-            <el-icon class="nav-icon"><User /></el-icon>
-            <span class="nav-text">竞品分析</span>
-          </router-link>
-          <router-link to="/seo/website-audit" class="nav-item" :class="{ active: isActive('/seo/website-audit') }">
-            <el-icon class="nav-icon"><Document /></el-icon>
-            <span class="nav-text">网站审计</span>
-          </router-link>
-          <router-link to="/seo/technical" class="nav-item" :class="{ active: isActive('/seo/technical') }">
-            <el-icon class="nav-icon"><Cpu /></el-icon>
-            <span class="nav-text">技术 SEO</span>
-          </router-link>
+          <div class="nav-section-title" @click="toggleSection('seo')">
+            <span>SEO 优化</span>
+            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.seo }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="nav-items" :class="{ collapsed: collapsedSections.seo }">
+            <router-link to="/seo/dashboard" class="nav-item" :class="{ active: isActive('/seo/dashboard') }">
+              <el-icon class="nav-icon"><DataLine /></el-icon>
+              <el-tooltip :content="'SEO 仪表盘'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">SEO 仪表盘</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/seo/analyze" class="nav-item" :class="{ active: isActive('/seo/analyze') }">
+              <el-icon class="nav-icon"><Search /></el-icon>
+              <span class="nav-text">SEO 分析</span>
+            </router-link>
+            <router-link to="/seo/optimize" class="nav-item" :class="{ active: isActive('/seo/optimize') }">
+              <el-icon class="nav-icon"><Operation /></el-icon>
+              <span class="nav-text">SEO 优化</span>
+            </router-link>
+            <router-link to="/seo/keywords" class="nav-item" :class="{ active: isActive('/seo/keywords') }">
+              <el-icon class="nav-icon"><Key /></el-icon>
+              <span class="nav-text">关键词研究</span>
+            </router-link>
+            <router-link to="/seo/competitors" class="nav-item" :class="{ active: isActive('/seo/competitors') }">
+              <el-icon class="nav-icon"><User /></el-icon>
+              <span class="nav-text">竞品分析</span>
+            </router-link>
+            <router-link to="/seo/website-audit" class="nav-item" :class="{ active: isActive('/seo/website-audit') }">
+              <el-icon class="nav-icon"><Document /></el-icon>
+              <span class="nav-text">网站审计</span>
+            </router-link>
+            <router-link to="/seo/technical" class="nav-item" :class="{ active: isActive('/seo/technical') }">
+              <el-icon class="nav-icon"><Cpu /></el-icon>
+              <span class="nav-text">技术 SEO</span>
+            </router-link>
+          </div>
         </div>
 
-        <!-- GEO 增长（按使用频率排序） -->
+        <!-- GEO 增长（按使用频率排序，默认折叠） -->
         <div class="nav-section">
-          <div class="nav-section-title">GEO 增长</div>
-          <!-- 高频 -->
-          <router-link to="/geo/dashboard" class="nav-item" :class="{ active: isActive('/geo/dashboard') }">
-            <el-icon class="nav-icon"><DataLine /></el-icon>
-            <el-tooltip :content="'GEO 仪表盘'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">GEO 仪表盘</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/monitor" class="nav-item" :class="{ active: isActive('/geo/monitor') }">
-            <el-icon class="nav-icon"><Monitor /></el-icon>
-            <el-tooltip :content="'AI 搜索监控'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">AI 搜索监控</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/citation-tracker" class="nav-item" :class="{ active: isActive('/geo/citation-tracker') }">
-            <el-icon class="nav-icon"><ChatLineSquare /></el-icon>
-            <el-tooltip :content="'AI 引用追踪'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">AI 引用追踪</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/brands" class="nav-item" :class="{ active: isActive('/geo/brands') }">
-            <el-icon class="nav-icon"><TrendCharts /></el-icon>
-            <el-tooltip :content="'品牌追踪'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">品牌追踪</span>
-            </el-tooltip>
-          </router-link>
-          <!-- 中频 -->
-          <router-link to="/geo/promotion" class="nav-item" :class="{ active: isActive('/geo/promotion') }">
-            <el-icon class="nav-icon"><Promotion /></el-icon>
-            <el-tooltip :content="'GEO 推广工作台'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">GEO 推广工作台</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/chat" class="nav-item" :class="{ active: isActive('/geo/chat') }">
-            <el-icon class="nav-icon"><ChatDotRound /></el-icon>
-            <el-tooltip :content="'GEO 智能助手'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">GEO 智能助手</span>
-            </el-tooltip>
-          </router-link>
-          <!-- 低频 -->
-          <router-link to="/geo/site-audit" class="nav-item" :class="{ active: isActive('/geo/site-audit') }">
-            <el-icon class="nav-icon"><Search /></el-icon>
-            <el-tooltip :content="'GEO 网站审计'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">GEO 网站审计</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/citability" class="nav-item" :class="{ active: isActive('/geo/citability') }">
-            <el-icon class="nav-icon"><Aim /></el-icon>
-            <el-tooltip :content="'可引用性评分'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">可引用性评分</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
-            <el-icon class="nav-icon"><Operation /></el-icon>
-            <el-tooltip :content="'GEO 分析'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">GEO 分析</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/optimize" class="nav-item" :class="{ active: isActive('/geo/optimize') }">
-            <el-icon class="nav-icon"><MagicStick /></el-icon>
-            <el-tooltip :content="'GEO 优化'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">GEO 优化</span>
-            </el-tooltip>
-          </router-link>
-          <router-link to="/geo/schema" class="nav-item" :class="{ active: isActive('/geo/schema') }">
-            <el-icon class="nav-icon"><DocumentChecked /></el-icon>
-            <el-tooltip :content="'Schema 生成器'" :disabled="appStore.sidebar.opened" placement="right">
-              <span class="nav-text">Schema 生成器</span>
-            </el-tooltip>
-          </router-link>
+          <div class="nav-section-title" @click="toggleSection('geo')">
+            <span>GEO 增长</span>
+            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.geo }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="nav-items" :class="{ collapsed: collapsedSections.geo }">
+            <!-- 高频 -->
+            <router-link to="/geo/dashboard" class="nav-item" :class="{ active: isActive('/geo/dashboard') }">
+              <el-icon class="nav-icon"><DataLine /></el-icon>
+              <el-tooltip :content="'GEO 仪表盘'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO 仪表盘</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/monitor" class="nav-item" :class="{ active: isActive('/geo/monitor') }">
+              <el-icon class="nav-icon"><Monitor /></el-icon>
+              <el-tooltip :content="'AI 搜索监控'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">AI 搜索监控</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/citation-tracker" class="nav-item" :class="{ active: isActive('/geo/citation-tracker') }">
+              <el-icon class="nav-icon"><ChatLineSquare /></el-icon>
+              <el-tooltip :content="'AI 引用追踪'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">AI 引用追踪</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/brands" class="nav-item" :class="{ active: isActive('/geo/brands') }">
+              <el-icon class="nav-icon"><TrendCharts /></el-icon>
+              <el-tooltip :content="'品牌追踪'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">品牌追踪</span>
+              </el-tooltip>
+            </router-link>
+            <!-- 中频 -->
+            <router-link to="/geo/promotion" class="nav-item" :class="{ active: isActive('/geo/promotion') }">
+              <el-icon class="nav-icon"><Promotion /></el-icon>
+              <el-tooltip :content="'GEO 推广工作台'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO 推广工作台</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/chat" class="nav-item" :class="{ active: isActive('/geo/chat') }">
+              <el-icon class="nav-icon"><ChatDotRound /></el-icon>
+              <el-tooltip :content="'GEO 智能助手'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO 智能助手</span>
+              </el-tooltip>
+            </router-link>
+            <!-- 低频 -->
+            <router-link to="/geo/site-audit" class="nav-item" :class="{ active: isActive('/geo/site-audit') }">
+              <el-icon class="nav-icon"><Search /></el-icon>
+              <el-tooltip :content="'GEO 网站审计'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO 网站审计</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/citability" class="nav-item" :class="{ active: isActive('/geo/citability') }">
+              <el-icon class="nav-icon"><Aim /></el-icon>
+              <el-tooltip :content="'可引用性评分'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">可引用性评分</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
+              <el-icon class="nav-icon"><Operation /></el-icon>
+              <el-tooltip :content="'GEO 分析'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO 分析</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/optimize" class="nav-item" :class="{ active: isActive('/geo/optimize') }">
+              <el-icon class="nav-icon"><MagicStick /></el-icon>
+              <el-tooltip :content="'GEO 优化'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO 优化</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/geo/schema" class="nav-item" :class="{ active: isActive('/geo/schema') }">
+              <el-icon class="nav-icon"><DocumentChecked /></el-icon>
+              <el-tooltip :content="'Schema 生成器'" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">Schema 生成器</span>
+              </el-tooltip>
+            </router-link>
+          </div>
         </div>
 
         <!-- 系统 -->
         <div class="nav-section">
-          <div class="nav-section-title">系统</div>
-          <router-link to="/settings" class="nav-item" :class="{ active: isActive('/settings') }">
-            <el-icon class="nav-icon"><Setting /></el-icon>
-            <span class="nav-text">系统设置</span>
-          </router-link>
-          <router-link to="/messages" class="nav-item" :class="{ active: isActive('/messages') }">
-            <el-icon class="nav-icon"><Bell /></el-icon>
-            <span class="nav-text">消息中心</span>
-          </router-link>
-          <router-link to="/brand-profile" class="nav-item" :class="{ active: isActive('/brand-profile') }">
-            <el-icon class="nav-icon"><PriceTag /></el-icon>
-            <span class="nav-text">品牌档案</span>
-          </router-link>
-          <router-link to="/profile" class="nav-item" :class="{ active: isActive('/profile') }">
-            <el-icon class="nav-icon"><User /></el-icon>
-            <span class="nav-text">个人资料</span>
-          </router-link>
+          <div class="nav-section-title" @click="toggleSection('system')">
+            <span>系统</span>
+            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.system }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="nav-items" :class="{ collapsed: collapsedSections.system }">
+            <router-link to="/settings" class="nav-item" :class="{ active: isActive('/settings') }">
+              <el-icon class="nav-icon"><Setting /></el-icon>
+              <span class="nav-text">系统设置</span>
+            </router-link>
+            <router-link to="/messages" class="nav-item" :class="{ active: isActive('/messages') }">
+              <el-icon class="nav-icon"><Bell /></el-icon>
+              <span class="nav-text">消息中心</span>
+            </router-link>
+            <router-link to="/brand-profile" class="nav-item" :class="{ active: isActive('/brand-profile') }">
+              <el-icon class="nav-icon"><PriceTag /></el-icon>
+              <span class="nav-text">品牌档案</span>
+            </router-link>
+            <router-link to="/profile" class="nav-item" :class="{ active: isActive('/profile') }">
+              <el-icon class="nav-icon"><User /></el-icon>
+              <span class="nav-text">个人资料</span>
+            </router-link>
+          </div>
         </div>
 
       </nav>
@@ -212,6 +240,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
 import { useRoute } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { ElTooltip, ElIcon } from "element-plus";
@@ -237,10 +266,24 @@ import {
   Document,
   Cpu,
   DocumentChecked,
+  ArrowDown,
+  ArrowRight,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
 const appStore = useAppStore();
+
+// 分组折叠状态
+const collapsedSections = ref<Record<string, boolean>>({
+  workspace: false,
+  seo: false,
+  geo: true, // GEO 默认折叠（项目最多）
+  system: false,
+});
+
+const toggleSection = (section: string) => {
+  collapsedSections.value[section] = !collapsedSections.value[section];
+};
 
 // 检查路由是否激活
 function isActive(path: string): boolean {
@@ -365,19 +408,54 @@ function isActive(path: string): boolean {
 }
 
 .nav-section {
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .nav-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 10px;
   font-weight: 600;
   color: var(--text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   padding: 8px 12px 6px;
+  cursor: pointer;
+  transition: color 0.2s;
+
+  &:hover {
+    color: var(--text-secondary);
+  }
 
   .dark & {
     color: var(--text-secondary);
+
+    &:hover {
+      color: rgba(255, 255, 255, 0.9);
+    }
+  }
+}
+
+.collapse-icon {
+  font-size: 12px;
+  transition: transform 0.3s ease;
+  color: var(--text-tertiary);
+
+  &.collapsed {
+    transform: rotate(-90deg);
+  }
+}
+
+.nav-items {
+  overflow: hidden;
+  max-height: 1000px;
+  transition: max-height 0.3s ease, opacity 0.3s ease;
+  opacity: 1;
+
+  &.collapsed {
+    max-height: 0;
+    opacity: 0;
   }
 }
 
