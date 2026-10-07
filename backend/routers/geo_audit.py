@@ -158,6 +158,102 @@ async def audit_website_geo(
         raise HTTPException(status_code=500, detail=f"网站审计失败: {str(e)}")
 
 
+@router.post("/report")
+async def generate_audit_report(
+    request: WebsiteAuditRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    生成 GEO 审计报告 PDF（F9）
+
+    基于 /website 审计结果生成可下载的 PDF 报告。
+
+    返回：PDF 文件流
+    """
+    from fastapi.responses import StreamingResponse
+    from backend.services.website_geo_audit_service import WebsiteGEOAuditService
+    from backend.services.report_export_service import export_to_pdf
+    from backend.services.geo_audit_fix_list import build_fix_list, compute_dimension_avgs
+    import io
+
+    # 检查 max_pages 限制
+    if request.max_pages > 50:
+        raise HTTPException(status_code=422, detail="max_pages 上限为 50")
+
+    try:
+        service = WebsiteGEOAuditService()
+        report = await service.audit_website(
+            url=request.url,
+            max_pages=request.max_pages,
+            content_type=request.content_type,
+            target_platforms=request.target_platforms
+        )
+
+        # 构建页面字典
+        page_dicts = []
+        for p in report.page_results:
+            page_dicts.append({
+                "url": p.url,
+                "title": p.title,
+                "geo_score": p.geo_score,
+                "citation_score": p.citation_score,
+                "entity_score": p.entity_score,
+                "readability_score": p.readability_score,
+                "suggestions": p.suggestions,
+            })
+
+        # 计算维度平均分和 fix_list
+        dimension_avgs = compute_dimension_avgs(page_dicts)
+        fix_list = build_fix_list(page_dicts, dimension_avgs)
+
+        # 构建审计数据
+        audit_data = {
+            "url": request.url,
+            "total_pages": report.total_pages,
+            "analyzed_pages": report.analyzed_pages,
+            "seo_score_avg": round(report.overall_geo_score * 0.3, 1),  # 估算
+            "geo_score_avg": round(report.overall_geo_score, 1),
+            "avg_structure_score": round(report.avg_structure_score, 1),
+            "avg_citation_score": round(report.avg_citation_score, 1),
+            "avg_entity_score": round(report.avg_entity_score, 1),
+            "avg_readability_score": round(report.avg_readability_score, 1),
+            "dimension_avgs": dimension_avgs,
+            "fix_list": fix_list,
+            "pages": page_dicts,
+            # 估算问题数量
+            "issues_critical": sum(1 for f in fix_list if f.get("priority") == "high"),
+            "issues_warning": sum(1 for f in fix_list if f.get("priority") == "medium"),
+            "issues_suggestion": sum(1 for f in fix_list if f.get("priority") == "low"),
+        }
+
+        # 生成 PDF
+        pdf_bytes = export_to_pdf(audit_data)
+
+        # 返回 PDF 流
+        buffer = io.BytesIO(pdf_bytes)
+        buffer.seek(0)
+
+        filename = f"geo_audit_{request.url.replace('https://', '').replace('http://', '').replace('/', '_')[:50]}.pdf"
+
+        return StreamingResponse(
+            buffer,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"attachment; filename*=UTF-8''{filename}"
+            }
+        )
+    except ImportError as e:
+        raise HTTPException(
+            status_code=503,
+            detail=f"PDF 导出功能不可用: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"报告生成失败: {str(e)}"
+        )
+
+
 @router.post("/optimize", response_model=dict)
 async def generate_optimization_suggestions(
     request: ContentOptimizeRequest,

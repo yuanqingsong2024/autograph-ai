@@ -78,7 +78,6 @@ from backend.routers import (
     auth,
     templates,
     versions,
-    recommendations,
     ai_models,
     ai_providers,   # 新：供应商分层配置
     api_keys,
@@ -87,6 +86,7 @@ from backend.routers import (
     content_rewriting,
     content,  # 内容管理路由
     dashboard,  # Dashboard 聚合接口
+    brand,  # 品牌档案 CRUD
     batch_operations,
     api_config,
     monitoring,
@@ -98,7 +98,6 @@ from backend.routers import (
     temp_results,
     workflows,
     # ws 已移除 - 客户端专用 WebSocket 功能
-    collaboration,  # 协同编辑
     rank_tracking,
 )
 from backend.routers.seo_api_config import router as seo_api_config_router
@@ -122,7 +121,6 @@ from backend.routers import (
     geo_brief,
     admin,
     billing,
-    realtime,
     report_export,
     storage,
     gsc_auth,
@@ -130,7 +128,6 @@ from backend.routers import (
     team_collaboration,
     competitor_analysis,
     share_link,
-    scheduled_audit,
 )
 # user_profile 路由（router 内部已有 prefix="/api/v1/user"，注册时不加额外 prefix）
 from backend.routers.user_profile import router as user_profile_router
@@ -690,7 +687,6 @@ app.include_router(user_profile_router)
 # 内容管理路由（路由内部已有 /api 前缀）
 app.include_router(templates.router, tags=["内容模板"])
 app.include_router(versions.router, tags=["版本控制"])
-app.include_router(recommendations.router, prefix=f"{API_PREFIX}/recommendations", tags=["智能推荐"])
 app.include_router(content_optimization.router, tags=["内容优化"])
 app.include_router(content_rewriting.router, tags=["内容改写"])
 app.include_router(content.router, tags=["内容管理"])
@@ -723,7 +719,6 @@ app.include_router(workspace_import.router, tags=["工作台导入"])
 # 补注册此前遗漏的路由（router 内部均已有完整 prefix）
 app.include_router(admin.router, tags=["管理后台"])
 app.include_router(billing.router, tags=["计费管理"])
-app.include_router(realtime.router, tags=["实时数据"])
 app.include_router(report_export.router, tags=["报表导出"])
 app.include_router(storage.router, tags=["存储管理"])
 app.include_router(gsc_auth.router, tags=["Google Search Console"])
@@ -731,13 +726,9 @@ app.include_router(geo_audit.router, tags=["GEO 审计"])
 app.include_router(team_collaboration.router, tags=["团队协作"])
 app.include_router(competitor_analysis.router, tags=["竞品分析"])
 app.include_router(share_link.router, tags=["报告分享"])
-app.include_router(scheduled_audit.router, tags=["定时审计"])
 
 # GEO 仪表盘路由（router 内部已有 prefix="/api/v1/geo/dashboard"）
 app.include_router(geo_dashboard.router, tags=["GEO 仪表盘"])
-
-# 协同编辑路由
-app.include_router(collaboration.router, tags=["协同编辑"])
 
 # 排名追踪与 AI 搜索模拟路由（路由内部自带 /api/v1 前缀）
 app.include_router(rank_tracking.router, tags=["排名追踪"])
@@ -811,12 +802,6 @@ except ImportError as e:
     logger.warning(f"⚠️ seo_chat 路由导入失败: {e}")
 
 try:
-    from backend.routers import mcp_compatible
-    _safe_include_router(mcp_compatible.router, "MCP 兼容接口")
-except ImportError as e:
-    logger.warning(f"⚠️ mcp_compatible 路由导入失败: {e}")
-
-try:
     from backend.routers import quota
     _safe_include_router(quota.router, "配额管理")
 except ImportError as e:
@@ -852,6 +837,7 @@ except ImportError as e:
 
 # 品牌档案（营销内容上下文）
 app.include_router(brand_profiles.router, tags=["品牌档案"])
+app.include_router(brand.router, tags=["品牌管理"])
 
 # 营销生成（标题/Hook/三拍叙事文章）
 app.include_router(marketing.router, tags=["营销生成"])

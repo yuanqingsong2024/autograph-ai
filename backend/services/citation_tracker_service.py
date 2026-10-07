@@ -13,6 +13,11 @@ from dataclasses import dataclass, field
 import logging
 import httpx
 
+try:
+    from backend.services.citation_matching import match_content
+except ImportError:
+    from citation_matching import match_content
+
 logger = logging.getLogger(__name__)
 
 
@@ -118,6 +123,9 @@ class CitationResult:
     search_query: Optional[str] = None
     error_message: Optional[str] = None
     scanned_at: str = ""
+    # F8: 中文匹配增强
+    matched_by: Optional[str] = None  # "url" | "title_ngram" | None
+    confidence: Optional[str] = None  # "high" | "low" | None
 
 
 @dataclass
@@ -236,7 +244,7 @@ class CitationTracker:
         
         try:
             # 调用 Jina Reader API 获取搜索结果
-            result = await self._search_with_jina(primary_keyword, content)
+            result = await self._search_with_jina(primary_keyword, content, title)
             
             return CitationResult(
                 platform=platform,
@@ -248,6 +256,9 @@ class CitationTracker:
                 citation_relevance=result.get("citation_relevance"),
                 search_query=primary_keyword,
                 scanned_at=datetime.now().isoformat(),
+                # F8: 中文匹配增强
+                matched_by=result.get("matched_by"),
+                confidence=result.get("confidence"),
             )
         except Exception as e:
             logger.error(f"Citation check failed for {platform}: {str(e)}")
@@ -260,13 +271,14 @@ class CitationTracker:
                 scanned_at=datetime.now().isoformat(),
             )
 
-    async def _search_with_jina(self, keyword: str, content: str) -> Dict[str, Any]:
+    async def _search_with_jina(self, keyword: str, content: str, title: str = "") -> Dict[str, Any]:
         """
         使用 Jina AI Reader 进行搜索
-        
+
         Args:
             keyword: 搜索关键词
             content: 原始内容（用于相关性判断）
+            title: 内容标题（用于标题相似度匹配）
             
         Returns:
             搜索结果
@@ -289,24 +301,29 @@ class CitationTracker:
                 
                 # 分析结果
                 if result.get("results"):
-                    # 查找与原始内容相关的引用
+                    # 使用中文 bigram 匹配
                     for idx, item in enumerate(result["results"][:5]):
                         snippet = item.get("text", "")
-                        
-                        # 简单相关性检查：检查是否有共同词汇
-                        content_words = set(content.split())
-                        snippet_words = set(snippet.split())
-                        common_words = content_words & snippet_words
-                        
-                        if len(common_words) > 10 or self._compute_content_hash(content)[:16] in snippet:
+                        item_url = item.get("url", "")
+
+                        # 调用 match_content（支持中文 bigram 相似度）
+                        match_result = match_content(
+                            content=snippet,
+                            target_url=item_url,
+                            target_title=title
+                        )
+
+                        if match_result["matched"]:
                             return {
                                 "was_cited": True,
-                                "citation_url": item.get("url"),
+                                "citation_url": item_url,
                                 "citation_snippet": snippet[:500],
                                 "citation_position": idx + 1,
-                                "citation_relevance": len(common_words) / max(len(content_words), 1),
+                                "matched_by": match_result["matched_by"],
+                                "confidence": match_result["confidence"],
+                                "snippet": match_result.get("snippet"),
                             }
-                    
+
                     return {
                         "was_cited": False,
                     }

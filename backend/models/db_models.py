@@ -357,6 +357,12 @@ class CitationTrack(Base):
     scan_error = Column(Text, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, index=True)
     created_at = Column(DateTime, default=datetime.now, index=True)
+    # F8: 人工验证字段
+    verification_status = Column(String(32), nullable=False, default="unverified", index=True)  # unverified/user_verified/rejected
+    verification_platform = Column(String(64), nullable=True)
+    verification_evidence_url = Column(String(1000), nullable=True)
+    verification_evidence_note = Column(Text, nullable=True)
+    verified_at = Column(DateTime, nullable=True)
 
 
 class CitationHistory(Base):
@@ -374,6 +380,43 @@ class CitationHistory(Base):
     platform = Column(String(64), nullable=True)
     error_message = Column(Text, nullable=True)
     scanned_at = Column(DateTime, default=datetime.now, index=True)
+
+
+class Brand(Base):
+    """品牌档案模型。"""
+    __tablename__ = "brands"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    domain = Column(String(500), nullable=True)
+    logo_url = Column(String(1000), nullable=True)
+    description = Column(Text, nullable=True)  # 品牌简介（用于 GEO 引用识别）
+    social_links = Column(Text, nullable=True)  # JSON: {weibo, wechat, twitter, ...}
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    def to_dict(self):
+        import json
+        social = {}
+        if self.social_links:
+            try:
+                social = json.loads(self.social_links)
+            except (json.JSONDecodeError, TypeError):
+                pass
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "name": self.name,
+            "domain": self.domain,
+            "logo_url": self.logo_url,
+            "description": self.description,
+            "social_links": social,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
 
 
 class CompetitorProfile(Base):
@@ -1003,4 +1046,37 @@ class GeoCitabilityRun(Base):
         # 复合索引
         Index('idx_geo_citability_runs_user_url_analyzed', 'user_id', 'url_normalized', 'analyzed_at'),
         Index('idx_geo_citability_runs_user_label_analyzed', 'user_id', 'label', 'analyzed_at'),
+    )
+
+
+# =============================================================================
+# 内容标签模型
+# =============================================================================
+
+class ContentTag(Base):
+    """内容标签模型"""
+    __tablename__ = "content_tags"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    color = Column(String(20), nullable=True)  # 如 #FF5722
+    created_at = Column(DateTime, default=datetime.now)
+
+    __table_args__ = (
+        Index('idx_content_tags_user_name', 'user_id', 'name', unique=True),
+    )
+
+
+class ContentTagRelation(Base):
+    """内容-标签关联模型"""
+    __tablename__ = "content_tag_relations"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    content_id = Column(Integer, nullable=False, index=True)
+    tag_id = Column(Integer, ForeignKey('content_tags.id', ondelete='CASCADE'), nullable=False)
+    created_at = Column(DateTime, default=datetime.now)
+
+    __table_args__ = (
+        Index('idx_content_tag_relations_content_tag', 'content_id', 'tag_id', unique=True),
     )

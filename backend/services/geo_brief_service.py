@@ -14,6 +14,11 @@ from sqlalchemy.orm import Session
 from backend.models.db_models import GeoBrief
 from backend.models.schemas import BaseResponse
 
+try:
+    from backend.services.question_clusters import CLUSTERS, classify_question
+except ImportError:
+    from question_clusters import CLUSTERS, classify_question
+
 logger = logging.getLogger(__name__)
 
 
@@ -226,10 +231,40 @@ class GeoBriefService:
         ]
 
         if questions:
-            for i, q in enumerate(sorted(questions, key=lambda x: x.get("order", 0))):
-                lines.append(f"{i + 1}. {q.get('text', '')}")
-                if q.get("notes"):
-                    lines.append(f"   要点：{q['notes']}")
+            # F10: 按簇分组（检查是否有任何问题有 cluster 字段）
+            has_cluster = any("cluster" in q for q in questions)
+
+            if has_cluster:
+                # 按簇分节输出
+                from collections import defaultdict
+                clusters: Dict[str, List[Dict]] = defaultdict(list)
+
+                for q in questions:
+                    cluster = q.get("cluster", "other")
+                    clusters[cluster].append(q)
+
+                # 按簇顺序输出
+                for cluster_id in ["howto", "definition", "comparison", "reason", "cost", "level", "other"]:
+                    qs = sorted(clusters.get(cluster_id, []), key=lambda x: x.get("order", 0))
+                    if not qs:
+                        continue
+
+                    cluster_label = CLUSTERS.get(cluster_id, {}).get("label", "其他")
+                    lines.append(f"\n### {cluster_label}")
+                    for q in qs:
+                        source = q.get("source", "")
+                        source_note = ""
+                        if source == "ai_inferred":
+                            source_note = " *(AI 推测·未验证)*"
+                        lines.append(f"- {q.get('text', '')}{source_note}")
+                        if q.get("notes"):
+                            lines.append(f"  要点：{q['notes']}")
+            else:
+                # 保持原有输出（向后兼容）
+                for i, q in enumerate(sorted(questions, key=lambda x: x.get("order", 0))):
+                    lines.append(f"{i + 1}. {q.get('text', '')}")
+                    if q.get("notes"):
+                        lines.append(f"   要点：{q['notes']}")
         else:
             lines.append("(暂无问题)")
 

@@ -19,6 +19,11 @@ except ImportError:
     from services.event_tracker_service import EventTrackerService
     from models.event_models import EventNames
 
+try:
+    from backend.services.question_clusters import cluster_questions_with_counts
+except ImportError:
+    from question_clusters import cluster_questions_with_counts
+
 logger = logging.getLogger(__name__)
 
 
@@ -124,6 +129,16 @@ class KeywordResearchService:
                     "intent_distribution": results["intent_distribution"],
                     "categories_count": {k: len(v) for k, v in results["categories"].items()},
                 }
+            )
+        
+        # F10: 按意图簇分组问题
+        questions_for_clustering = [
+            {"text": kw, "source": "rule_expansion"}
+            for kw in category_keywords.get("question", [])
+        ]
+        if questions_for_clustering:
+            results["question_clusters"] = cluster_questions_with_counts(
+                questions_for_clustering, text_field="text"
             )
         
         return results

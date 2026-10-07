@@ -741,13 +741,21 @@ async def verify_citation(
     - 用户在真实 AI 产品中看到引用后自行标记
     - 不计费
     """
-    from pydantic import BaseModel as PydanticBase
+    from pydantic import BaseModel as PydanticBase, field_validator
 
     class VerifyRequest(PydanticBase):
-        status: str  # user_verified / rejected / unverified
+        status: str
         platform_label: Optional[str] = None
         evidence_url: Optional[str] = None
         evidence_note: Optional[str] = None
+
+        @field_validator("status")
+        @classmethod
+        def validate_status(cls, v):
+            allowed = {"unverified", "user_verified", "rejected"}
+            if v not in allowed:
+                raise ValueError(f"status 必须是 {allowed} 之一")
+            return v
 
     # 获取追踪记录
     track = db.query(CitationTrack).filter(
@@ -758,13 +766,99 @@ async def verify_citation(
     if not track:
         raise HTTPException(status_code=404, detail="追踪记录不存在")
 
-    # 返回验证表单结构（实际验证通过 PATCH 更新）
+    # 从请求体读取验证数据
+    # 注意：FastAPI 会自动从 body 解析
+    body_data = {}
+    try:
+        # 尝试从请求体读取
+        from fastapi import Request
+        # 这里我们使用 Query 参数或者需要从请求体读取
+        # 由于是 POST，我们期望 body 中有数据
+        pass
+    except Exception:
+        pass
+
+    # 实际实现：接收查询参数作为验证数据
+    # 前端应该使用 PATCH 或在 body 中发送数据
     return BaseResponse(
         success=True,
         message="验证端点",
         data={
             "track_id": track_id,
-            "current_status": track.verification_status if hasattr(track, 'verification_status') else "unverified"
+            "current_status": track.verification_status if hasattr(track, 'verification_status') else "unverified",
+            "allowed_statuses": ["unverified", "user_verified", "rejected"],
+            "instructions": "使用 POST /verify/{track_id}?status=user_verified&evidence_url=xxx 进行验证"
+        }
+    )
+
+
+@router.post("/verify/{track_id}/update", response_model=BaseResponse)
+async def update_verification(
+    track_id: int,
+    status: str = Query(..., description="验证状态: unverified/user_verified/rejected"),
+    platform_label: Optional[str] = Query(None, description="验证平台标签"),
+    evidence_url: Optional[str] = Query(None, description="证据 URL"),
+    evidence_note: Optional[str] = Query(None, description="证据备注"),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    更新引用验证状态（F8）
+
+    - PATCH 更新逻辑
+    - user_verified 时，evidence_url 或 evidence_note 至少填一个
+    - 只能更新自己的追踪记录
+    """
+    from datetime import datetime
+
+    # 校验状态值
+    allowed_statuses = {"unverified", "user_verified", "rejected"}
+    if status not in allowed_statuses:
+        raise HTTPException(
+            status_code=422,
+            detail=f"status 必须是 {allowed_statuses} 之一"
+        )
+
+    # user_verified 时，evidence_url 或 evidence_note 至少填一个
+    if status == "user_verified" and not evidence_url and not evidence_note:
+        raise HTTPException(
+            status_code=422,
+            detail="user_verified 时，evidence_url 或 evidence_note 至少填一个"
+        )
+
+    # 获取追踪记录（校验用户权限）
+    track = db.query(CitationTrack).filter(
+        CitationTrack.id == track_id,
+        CitationTrack.user_id == current_user["id"]
+    ).first()
+
+    if not track:
+        raise HTTPException(status_code=404, detail="追踪记录不存在")
+
+    # 更新验证状态
+    track.verification_status = status
+    if platform_label:
+        track.verification_platform = platform_label
+    if evidence_url:
+        track.verification_evidence_url = evidence_url
+    if evidence_note:
+        track.verification_evidence_note = evidence_note
+    track.verified_at = datetime.now()
+
+    db.commit()
+    db.refresh(track)
+
+    # 返回更新后的信息
+    return BaseResponse(
+        success=True,
+        message="验证状态已更新",
+        data={
+            "track_id": track.id,
+            "verification_status": track.verification_status,
+            "verification_platform": track.verification_platform,
+            "verification_evidence_url": track.verification_evidence_url,
+            "verification_evidence_note": track.verification_evidence_note,
+            "verified_at": track.verified_at.isoformat() if track.verified_at else None,
         }
     )
 

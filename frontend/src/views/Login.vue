@@ -338,8 +338,8 @@ const handleRegister = async () => {
         await userStore.register(registerForm);
         ElMessage.success("注册成功，欢迎！");
         registerVisible.value = false;
-      } catch (e: any) {
-        ElMessage.error((e && e.message) || '注册失败，请重试');
+      } catch (err) {
+        ElMessage.error((err && String(err.message)) || '注册失败，请重试');
       } finally {
         registerLoading.value = false;
       }

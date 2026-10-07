@@ -416,54 +416,6 @@ def test_collaboration_feature_disabled(app_with_user):
 
 
 # ============================================================================
-# S18: Realtime 测试
-# ============================================================================
-
-@pytest.mark.smoke
-def test_realtime_delivery_mode_polling():
-    """S18: Realtime 使用 snapshot_polling 模式"""
-    from backend.routers import realtime
-    from fastapi import FastAPI
-
-    app = FastAPI()
-    app.include_router(realtime.router)
-    app.dependency_overrides[get_current_user] = lambda: {
-        "id": 1, "username": "test", "email": "t@t.com",
-        "role": "user", "permissions": ["read"]
-    }
-    client = TestClient(app)
-
-    resp = client.get("/api/v1/realtime/traffic")
-    assert resp.status_code == 200
-
-    data = resp.json()
-    assert data.get("delivery_mode") == "snapshot_polling" or data.get("delivery") == "snapshot_polling"
-
-
-@pytest.mark.smoke
-def test_realtime_no_fake_visit_count():
-    """S18: Realtime 无假访客数"""
-    from backend.routers import realtime
-    from fastapi import FastAPI
-
-    app = FastAPI()
-    app.include_router(realtime.router)
-    app.dependency_overrides[get_current_user] = lambda: {
-        "id": 1, "username": "test", "email": "t@t.com",
-        "role": "user", "permissions": ["read"]
-    }
-    client = TestClient(app)
-
-    resp = client.get("/api/v1/realtime/traffic")
-    text = resp.text
-
-    # 常见假数据模式
-    assert "45230" not in text, "S18: 发现假访客数 45230"
-    assert "10000" not in text, "S18: 发现假访客数 10000"
-    assert "今日实时访客" not in text, "S18: 包含硬编码标签"
-
-
-# ============================================================================
 # S19: Citability 复测对比测试
 # ============================================================================
 

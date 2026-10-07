@@ -897,7 +897,6 @@ async function analyzeText(forceRefresh = false) {
     loading.value = false;
   }
 }
-}
 
 function retry() {
   error.value = false;

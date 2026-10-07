@@ -225,3 +225,259 @@ async def generate_content(
     except Exception as e:
         logger.error(f"生成内容失败: {e}")
         raise HTTPException(status_code=500, detail=f"生成失败: {str(e)}")
+
+
+# =============================================================================
+# 内容库多维度筛选
+# =============================================================================
+
+@router.get("/list", response_model=BaseResponse)
+async def get_content_list_filtered(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    status: Optional[str] = Query(None, description="状态: draft/published/pending"),
+    platform: Optional[str] = Query(None, description="平台: wechat/zhihu/xiaohongshu等"),
+    tag_id: Optional[int] = Query(None, description="标签ID"),
+    date_from: Optional[str] = Query(None, description="开始日期 YYYY-MM-DD"),
+    date_to: Optional[str] = Query(None, description="结束日期 YYYY-MM-DD"),
+    keyword: Optional[str] = Query(None, description="标题/内容关键词"),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    多维度筛选内容列表
+
+    支持：状态、平台、标签、日期范围、关键词筛选
+    """
+    try:
+        offset = (page - 1) * size
+        conditions = ["user_id = ?"]
+        params = [current_user["id"]]
+
+        if status:
+            conditions.append("status = ?")
+            params.append(status)
+
+        if platform:
+            conditions.append("platform = ?")
+            params.append(platform)
+
+        if date_from:
+            conditions.append("created_at >= ?")
+            params.append(f"{date_from} 00:00:00")
+
+        if date_to:
+            conditions.append("created_at <= ?")
+            params.append(f"{date_to} 23:59:59")
+
+        if keyword:
+            conditions.append("(title LIKE ? OR content LIKE ?)")
+            params.extend([f"%{keyword}%", f"%{keyword}%"])
+
+        where_clause = " AND ".join(conditions)
+
+        # 按标签筛选需要 JOIN
+        if tag_id:
+            where_clause = f"""
+                content_id IN (
+                    SELECT content_id FROM content_tag_relations WHERE tag_id = ?
+                ) AND {where_clause}
+            """
+            params = [tag_id] + params
+
+        # 获取总数
+        count_query = f"SELECT COUNT(*) as cnt FROM generated_content WHERE {where_clause}"
+        count_result = db_manager.execute_query(count_query, params)
+        total = count_result[0]["cnt"] if count_result else 0
+
+        # 获取内容列表
+        list_query = f"""
+            SELECT id, title, content, platform, status, word_count, 
+                   created_at, updated_at
+            FROM generated_content
+            WHERE {where_clause}
+            ORDER BY created_at DESC
+            LIMIT ? OFFSET ?
+        """
+        contents = db_manager.execute_query(list_query, params + [size, offset])
+
+        items = []
+        for c in contents:
+            # 获取标签
+            tag_query = """
+                SELECT t.id, t.name, t.color 
+                FROM content_tags t
+                JOIN content_tag_relations r ON t.id = r.tag_id
+                WHERE r.content_id = ?
+            """
+            tags = db_manager.execute_query(tag_query, [c["id"]])
+
+            items.append({
+                "id": c["id"],
+                "title": c.get("title") or "",
+                "content": c.get("content") or "",
+                "platform": c.get("platform") or "",
+                "status": c.get("status") or "draft",
+                "word_count": c.get("word_count") or 0,
+                "created_at": c.get("created_at"),
+                "updated_at": c.get("updated_at"),
+                "tags": [{"id": t["id"], "name": t["name"], "color": t.get("color")} for t in (tags or [])],
+            })
+
+        return BaseResponse(
+            message="获取成功",
+            data={"items": items, "total": total, "page": page, "size": size}
+        )
+    except Exception as e:
+        logger.error(f"获取内容列表失败: {e}")
+        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+
+
+# =============================================================================
+# 标签管理
+# =============================================================================
+
+@router.get("/tags", response_model=BaseResponse)
+async def list_tags(
+    current_user: dict = Depends(get_current_user),
+):
+    """获取用户的所有标签及统计"""
+    try:
+        query = """
+            SELECT t.id, t.name, t.color, t.created_at,
+                   COUNT(r.id) as content_count
+            FROM content_tags t
+            LEFT JOIN content_tag_relations r ON t.id = r.tag_id
+            WHERE t.user_id = ?
+            GROUP BY t.id
+            ORDER BY t.created_at DESC
+        """
+        tags = db_manager.execute_query(query, [current_user["id"]])
+
+        return BaseResponse(
+            message="获取成功",
+            data=[{
+                "id": t["id"],
+                "name": t["name"],
+                "color": t.get("color"),
+                "content_count": t["content_count"] or 0,
+                "created_at": t.get("created_at"),
+            } for t in (tags or [])]
+        )
+    except Exception as e:
+        logger.error(f"获取标签列表失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/tags", response_model=BaseResponse)
+async def create_tag(
+    name: str = Query(..., min_length=1, max_length=100),
+    color: Optional[str] = Query(None, description="颜色如 #FF5722"),
+    current_user: dict = Depends(get_current_user),
+):
+    """创建标签"""
+    try:
+        # 检查是否已存在
+        check_query = "SELECT id FROM content_tags WHERE user_id = ? AND name = ?"
+        existing = db_manager.execute_query(check_query, [current_user["id"], name])
+        if existing:
+            raise HTTPException(status_code=409, detail="标签已存在")
+
+        insert_query = """
+            INSERT INTO content_tags (user_id, name, color, created_at)
+            VALUES (?, ?, ?, datetime('now'))
+        """
+        result = db_manager.execute_update(insert_query, [current_user["id"], name, color])
+
+        return BaseResponse(
+            message="创建成功",
+            data={"id": result.lastrowid if hasattr(result, "lastrowid") else None, "name": name, "color": color}
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"创建标签失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/tags/{tag_id}", response_model=BaseResponse)
+async def delete_tag(
+    tag_id: int,
+    current_user: dict = Depends(get_current_user),
+):
+    """删除标签"""
+    try:
+        # 验证归属
+        check_query = "SELECT id FROM content_tags WHERE id = ? AND user_id = ?"
+        existing = db_manager.execute_query(check_query, [tag_id, current_user["id"]])
+        if not existing:
+            raise HTTPException(status_code=404, detail="标签不存在")
+
+        # 删除关联和标签（CASCADE 会自动删除关联）
+        db_manager.execute_update("DELETE FROM content_tags WHERE id = ?", [tag_id])
+
+        return BaseResponse(message="删除成功")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"删除标签失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.put("/contents/{content_id}/tags", response_model=BaseResponse)
+async def update_content_tags(
+    content_id: int,
+    tag_ids: List[int] = Query(..., description="标签ID列表"),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    更新内容的标签（批量替换）
+
+    - 先删除所有现有标签关联
+    - 再插入新的标签关联
+    """
+    try:
+        # 验证内容归属
+        check_query = "SELECT id FROM generated_content WHERE id = ? AND user_id = ?"
+        existing = db_manager.execute_query(check_query, [content_id, current_user["id"]])
+        if not existing:
+            raise HTTPException(status_code=404, detail="内容不存在")
+
+        # 删除现有标签关联
+        db_manager.execute_update(
+            "DELETE FROM content_tag_relations WHERE content_id = ?",
+            [content_id]
+        )
+
+        # 插入新标签关联
+        for tag_id in tag_ids:
+            # 验证标签归属
+            tag_check = db_manager.execute_query(
+                "SELECT id FROM content_tags WHERE id = ? AND user_id = ?",
+                [tag_id, current_user["id"]]
+            )
+            if not tag_check:
+                continue  # 跳过不属于自己的标签
+
+            db_manager.execute_update(
+                "INSERT OR IGNORE INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, datetime('now'))",
+                [content_id, tag_id]
+            )
+
+        # 返回更新后的标签列表
+        tag_query = """
+            SELECT t.id, t.name, t.color 
+            FROM content_tags t
+            JOIN content_tag_relations r ON t.id = r.tag_id
+            WHERE r.content_id = ?
+        """
+        tags = db_manager.execute_query(tag_query, [content_id])
+
+        return BaseResponse(
+            message="更新成功",
+            data={"content_id": content_id, "tags": [{"id": t["id"], "name": t["name"], "color": t.get("color")} for t in (tags or [])]}
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"更新内容标签失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
