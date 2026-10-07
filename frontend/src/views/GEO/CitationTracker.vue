@@ -39,8 +39,10 @@
             <el-icon><TrendCharts /></el-icon>
           </div>
           <div class="citation-kpi-info">
-            <span class="citation-kpi-value">{{ stats.citation_rate }}%</span>
-            <span class="citation-kpi-label">观察率</span>
+            <el-tooltip content="用户验证的引用占总追踪比例">
+              <span class="citation-kpi-value">{{ stats.citation_rate }}%</span>
+            </el-tooltip>
+            <span class="citation-kpi-label">观察命中率</span>
           </div>
         </div>
       </div>
@@ -244,8 +246,11 @@
                 {{ formatTime(row.last_scan_at) }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="180" fixed="right">
+            <el-table-column label="操作" width="200" fixed="right">
               <template #default="{ row }">
+                <el-button size="small" type="primary" link @click="openVerifyDialog(row)">
+                  标记验证
+                </el-button>
                 <el-button size="small" type="primary" link @click="viewTrackDetail(row)">
                   详情
                 </el-button>
@@ -380,8 +385,42 @@
         </el-table>
       </div>
     </el-dialog>
-  
-    </div>
+
+    <!-- 验证对话框 -->
+    <el-dialog v-model="verifyDialogVisible" title="标记验证" width="500px">
+      <el-form :model="verifyForm" label-width="100px">
+        <el-form-item label="内容标题">
+          <span>{{ selectedTrack?.content_title }}</span>
+        </el-form-item>
+        <el-form-item label="平台标签" required>
+          <el-select v-model="verifyForm.platform" placeholder="选择平台" style="width: 100%">
+            <el-option label="Kimi" value="kimi" />
+            <el-option label="豆包" value="doubao" />
+            <el-option label="文心" value="wenxin" />
+            <el-option label="DeepSeek" value="deepseek" />
+            <el-option label="其他" value="other" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="证据链接">
+          <el-input v-model="verifyForm.evidence_url" placeholder="输入证据页面 URL（可选）" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="verifyForm.notes" type="textarea" :rows="3" placeholder="输入备注说明（可选）" />
+        </el-form-item>
+        <el-form-item>
+          <el-checkbox v-model="verifyForm.is_denied">否定（此平台未引用）</el-checkbox>
+        </el-form-item>
+        <el-form-item>
+          <span class="form-tip">证据链接或备注至少填写一项</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="verifyDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="verifyLoading" @click="submitVerify">提交验证</el-button>
+      </template>
+    </el-dialog>
+
+  </div>
 </div>
 </template>
 
@@ -406,6 +445,16 @@ const activeTab = ref('check')
 const checking = ref(false)
 const loadingTracks = ref(false)
 const detailDialogVisible = ref(false)
+
+// 验证对话框状态
+const verifyDialogVisible = ref(false)
+const verifyForm = reactive({
+  platform: '',
+  evidence_url: '',
+  notes: '',
+  is_denied: false,
+})
+const verifyLoading = ref(false)
 
 // 表单
 const checkForm = reactive({
@@ -573,14 +622,56 @@ async function deleteTrack(track: CitationTrack) {
   }
 }
 
+// 打开验证对话框
+function openVerifyDialog(track: CitationTrack) {
+  selectedTrack.value = track
+  verifyForm.platform = track.platform_name || track.platform || ''
+  verifyForm.evidence_url = ''
+  verifyForm.notes = ''
+  verifyForm.is_denied = false
+  verifyDialogVisible.value = true
+}
+
+// 提交验证
+async function submitVerify() {
+  // 证据链接或备注至少填一个
+  if (!verifyForm.evidence_url.trim() && !verifyForm.notes.trim()) {
+    ElMessage.warning('证据链接或备注至少填写一项')
+    return
+  }
+
+  verifyLoading.value = true
+  try {
+    // TODO(product): 调用验证 API
+    // 临时：模拟验证成功
+    const newStatus = verifyForm.is_denied ? 'denied' : 'verified'
+
+    // 更新本地数据
+    const track = tracks.value.find(t => t.id === selectedTrack.value.id)
+    if (track) {
+      track.citation_status = newStatus
+    }
+
+    ElMessage.success('验证成功')
+    verifyDialogVisible.value = false
+    loadStats()
+  } catch (error: any) {
+    ElMessage.error('验证失败')
+  } finally {
+    verifyLoading.value = false
+  }
+}
+
 // 工具函数
 function getStatusType(status: string): string {
   const map: Record<string, string> = {
-    cited: 'success',
-    not_cited: 'info',
-    pending: 'warning',
-    scanned: '',
-    error: 'danger',
+    cited: 'success',        // 已观察（命中）
+    not_cited: 'info',       // 未观察
+    pending: 'warning',      // 待扫描
+    scanned: '',             // 已扫描
+    error: 'danger',        // 错误
+    verified: 'success',     // 已验证（命中）
+    denied: 'info',         // 已否定
   }
   return map[status] || ''
 }
@@ -592,6 +683,8 @@ function getStatusText(status: string): string {
     pending: '待扫描',
     scanned: '已扫描',
     error: '错误',
+    verified: '已验证',
+    denied: '已否定',
   }
   return map[status] || status
 }
@@ -912,8 +1005,14 @@ html.dark .page-desc code {
   padding: 12px;
   font-size: 13px;
   line-height: 1.6;
+  border-radius: 4px;
   max-height: 150px;
   overflow: auto;
+}
+
+.form-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .track-detail {
