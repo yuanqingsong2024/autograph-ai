@@ -3,6 +3,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from backend.models.db_models import Base, SavedKeyword
+from backend.routers.seo_keywords import _add_tracked_keyword, _get_tracked_keywords, _remove_tracked_keyword
 from backend.routers import seo_keywords
 
 
@@ -17,21 +18,29 @@ def db():
 
 @pytest.mark.asyncio
 async def test_track_keywords_are_persisted_and_user_scoped(db):
-    user = {"id": 7}
-    created = await seo_keywords.add_tracked_keyword("alpha", "https://a.test", user, db)
-    assert created.data["id"] == 1
-    rows = await seo_keywords.get_tracked_keywords(user, db)
-    assert rows.data["keywords"][0]["keyword"] == "alpha"
-    other = await seo_keywords.get_tracked_keywords({"id": 8}, db)
-    assert other.data["keywords"] == []
+    user_id = 7
+    # 使用新的辅助函数
+    created = await _add_tracked_keyword("alpha", user_id, db)
+    assert created["id"] == 1
+
+    # 使用新的辅助函数
+    rows = await _get_tracked_keywords(user_id, db)
+    assert rows["keywords"][0]["keyword"] == "alpha"
+
+    # 另一个用户应无数据
+    other = await _get_tracked_keywords(8, db)
+    assert other["keywords"] == []
 
 
 @pytest.mark.asyncio
 async def test_remove_tracked_keyword_only_removes_owned_row(db):
-    await seo_keywords.add_tracked_keyword("alpha", None, {"id": 7}, db)
-    await seo_keywords.add_tracked_keyword("other", None, {"id": 8}, db)
-    removed = await seo_keywords.remove_tracked_keyword(1, {"id": 7}, db)
-    assert removed.success is True
+    # 使用新的辅助函数
+    await _add_tracked_keyword("alpha", 7, db)
+    await _add_tracked_keyword("other", 8, db)
+
+    # 移除用户7的关键词
+    removed = await _remove_tracked_keyword(1, 7, db)
+    assert removed is True
     assert db.query(SavedKeyword).count() == 1
 
 

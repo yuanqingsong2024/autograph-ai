@@ -28,6 +28,10 @@ const { messageMock } = vi.hoisted(() => ({
   },
 }));
 
+// Mock CSS imports - 必须在导入组件之前
+vi.mock('/Volumes/software/new-code/autograph.ai/frontend/node_modules/element-plus/dist/index.css', () => ({}));
+vi.mock('/Volumes/software/new-code/autograph.ai/frontend/node_modules/element-plus/theme-chalk/base.css', () => ({}));
+
 // ---- 仅 mock 不可避免的 seam：路由 / API / 通知服务 / 主题系统 / element-plus 消息弹窗 ----
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>();

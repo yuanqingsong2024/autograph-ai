@@ -3,6 +3,10 @@ import { afterEach, vi } from 'vitest'
 
 enableAutoUnmount(afterEach)
 
+// Mock CSS imports - 解决 ESM 环境下的 CSS 加载问题
+vi.mock('element-plus/dist/index.css', () => ({}))
+vi.mock('element-plus/theme-chalk/base.css', () => ({}))
+
 // Mock localStorage for Vitest 4 jsdom
 const store: Record<string, string> = {}
 const mockLocalStorage = {
