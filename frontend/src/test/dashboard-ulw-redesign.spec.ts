@@ -92,6 +92,9 @@ function mountDashboard() {
       stubs: {
         PageTemplate: passThroughStub("PageTemplate"),
         PageCard: passThroughStub("PageCard"),
+        OverviewTab: { template: "<div data-testid='stats-grid' class='l-grid l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-1' />" },
+        AnalyticsTab: true,
+        RecommendationPanel: true,
       },
     },
   });
