@@ -433,7 +433,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { Key, Search, Refresh, InfoFilled, EditPen, Document, Plus } from '@element-plus/icons-vue'
+import { Key, Search, Refresh, InfoFilled, EditPen, Document, Plus, ArrowRight } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoKeywords } from '@/api/modules/seo'
 import { geoBriefs } from '@/api/modules/geoBriefs'
@@ -896,8 +896,6 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString('zh-CN')
 }
 
-}
-
 async function loadTrackedKeywords() {
   try {
     const res = await seoKeywords.getTracked()
@@ -1252,6 +1250,78 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* F10: 问题簇样式 */
+.question-cluster {
+  margin-bottom: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+}
+
+.cluster-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--el-fill-color-light);
+  cursor: pointer;
+  transition: background 0.2s;
+
+  &:hover {
+    background: var(--el-fill-color);
+  }
+}
+
+.cluster-arrow {
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+  transition: transform 0.2s;
+
+  &.collapsed {
+    transform: rotate(0deg);
+  }
+
+  &:not(.collapsed) {
+    transform: rotate(90deg);
+  }
+}
+
+.cluster-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.cluster-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-left: auto;
+}
+
+.cluster-questions {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* F10: AI 推测追问样式 */
+.ai-inference-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+}
+
+.ai-tip {
+  font-size: 12px;
+  color: var(--el-color-warning);
+  margin-left: auto;
 }
 
 .question-item {
