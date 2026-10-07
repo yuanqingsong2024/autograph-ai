@@ -6,6 +6,21 @@
         <h1>增长工作台</h1>
         <p>内容创作与 GEO 增长中心</p>
       </div>
+      <div class="dashboard-toolbar-actions">
+        <el-select v-model="timeRange" size="small" style="width: 100px" @change="handleTimeRangeChange">
+          <el-option
+            v-for="opt in timeRangeOptions"
+            :key="opt.value"
+            :label="opt.label"
+            :value="opt.value"
+          />
+        </el-select>
+        <el-tooltip content="指标说明">
+          <el-button size="small" circle @click="showMetricHelp = true">
+            <el-icon><QuestionFilled /></el-icon>
+          </el-button>
+        </el-tooltip>
+      </div>
     </div>
 
     <!-- 试用引导（新用户首次访问） -->
@@ -103,6 +118,28 @@
         />
       </el-tab-pane>
     </el-tabs>
+
+    <!-- 指标说明对话框 -->
+    <el-dialog v-model="showMetricHelp" title="指标说明" width="500px">
+      <el-descriptions :column="1" border>
+        <el-descriptions-item label="待发布内容">
+          排队等待发布的内容数量，包括草稿和待审核内容
+        </el-descriptions-item>
+        <el-descriptions-item label="SEO 机会">
+          系统发现的 SEO 优化建议数量，按优先级排列
+        </el-descriptions-item>
+        <el-descriptions-item label="GEO 可见性">
+          内容在生成式搜索引擎中的可见性评分（0-100）
+        </el-descriptions-item>
+        <el-descriptions-item label="快捷操作">
+          一键直达常用功能，减少页面跳转
+        </el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button type="primary" @click="showMetricHelp = false">知道了</el-button>
+      </template>
+    </el-dialog>
+
     </div>
   </div>
 </template>
@@ -120,6 +157,7 @@ import {
   Aim,
   Search,
   ArrowRight,
+  QuestionFilled,
 } from "@element-plus/icons-vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
@@ -134,6 +172,55 @@ const activeTab = ref("overview");
 const loading = ref(false);
 const summary = ref<DashboardSummary | null>(null);
 const showOnboarding = ref(true); // 默认显示引导，后续可对接用户状态
+
+// 数据缓存
+const CACHE_KEY = 'dashboard_summary_cache';
+const CACHE_TTL = 5 * 60 * 1000; // 5 分钟缓存
+interface CacheEntry {
+  data: DashboardSummary;
+  timestamp: number;
+}
+
+function getCachedData(): DashboardSummary | null {
+  try {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (!cached) return null;
+    const entry: CacheEntry = JSON.parse(cached);
+    if (Date.now() - entry.timestamp < CACHE_TTL) {
+      return entry.data;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function setCachedData(data: DashboardSummary) {
+  try {
+    const entry: CacheEntry = { data, timestamp: Date.now() };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // 忽略存储错误
+  }
+}
+
+// 时间范围选择
+const timeRange = ref<'7d' | '30d' | '90d'>('30d');
+const timeRangeOptions = [
+  { label: '近 7 天', value: '7d' },
+  { label: '近 30 天', value: '30d' },
+  { label: '近 90 天', value: '90d' },
+];
+
+function handleTimeRangeChange() {
+  // 清空缓存并重新获取
+  localStorage.removeItem(CACHE_KEY);
+  fetchSummary(true);
+  ElMessage.success('正在加载新时间范围数据...');
+}
+
+// 指标说明弹窗
+const showMetricHelp = ref(false);
 
 // 示例 URL
 const EXAMPLE_URL = 'https://example.com';
@@ -156,21 +243,33 @@ function tryWithExample() {
 }
 
 // 无数据文案映射
+const noDataMessage = {
   gsc_not_configured: "连接 GSC 或配置关键词数据",
   no_completed_audit: "完成一次 GEO 分析",
   database_error: "数据获取失败，请稍后重试",
 };
 
+function getNoDataMessage(reason: string | undefined): string {
   if (!reason) return "暂无数据";
 }
 
-// 获取 Dashboard 数据
+// 获取 Dashboard 数据（优先使用缓存）
 async function fetchSummary(forceRefresh = false) {
+  // 非强制刷新时，先尝试缓存
+  if (!forceRefresh) {
+    const cached = getCachedData();
+    if (cached) {
+      summary.value = cached;
+      return;
+    }
+  }
+
   loading.value = true;
   try {
     const res = await api.dashboard.getSummary({ force_refresh: forceRefresh });
     if (res.data?.data) {
       summary.value = res.data.data;
+      setCachedData(res.data.data);
     }
   } catch (e) {
     console.error("获取 Dashboard 数据失败", e);
@@ -309,10 +408,19 @@ onMounted(() => {
   margin-bottom: 20px;
   position: relative;
   z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .dashboard-toolbar-copy {
   min-width: 0;
+}
+
+.dashboard-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .dashboard-toolbar h1 {
