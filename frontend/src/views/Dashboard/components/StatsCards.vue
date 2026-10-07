@@ -1,5 +1,5 @@
 <template>
-  <div class="stats-overview">
+  <div class="stats-overview" data-testid="stats-grid">
     <!-- 骨架屏加载态 -->
     <template v-if="loading">
       <SkeletonCard v-for="i in 4" :key="i" class="stats-card-skeleton" />

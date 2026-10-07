@@ -71,27 +71,27 @@
           开始创作
         </el-button>
       </template>
-      <div class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions">
+      <div data-testid="quick-actions" class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions">
         <!-- 关键词研究 -->
-        <button type="button" role="button" class="quick-action" aria-label="关键词研究" @click="router.push('/seo/keywords')">
+        <button type="button" role="button" data-action="keywords" aria-label="关键词研究" @click="router.push('/seo/keywords')">
           <el-icon class="quick-action-icon"><Key /></el-icon>
           <span class="quick-action-title">关键词研究</span>
           <span class="quick-action-desc">发现增长机会</span>
         </button>
         <!-- AI 内容创作 -->
-        <button type="button" role="button" class="quick-action" aria-label="AI 内容创作" @click="goToCreationCenter">
+        <button type="button" role="button" data-action="creation" aria-label="AI 内容创作" @click="goToCreationCenter">
           <el-icon class="quick-action-icon"><EditPen /></el-icon>
           <span class="quick-action-title">AI 内容创作</span>
           <span class="quick-action-desc">批量生成内容</span>
         </button>
         <!-- GEO 优化评分 -->
-        <button type="button" role="button" class="quick-action" aria-label="GEO 优化评分" @click="router.push('/geo/dashboard')">
+        <button type="button" role="button" data-action="geo-score" aria-label="GEO 优化评分" @click="router.push('/geo/dashboard')">
           <el-icon class="quick-action-icon"><TrendCharts /></el-icon>
           <span class="quick-action-title">GEO 评分</span>
           <span class="quick-action-desc">分析可见性</span>
         </button>
         <!-- 发布与追踪 -->
-        <button type="button" role="button" class="quick-action" aria-label="发布与追踪" @click="router.push('/workspace')">
+        <button type="button" role="button" data-action="publish" aria-label="发布与追踪" @click="router.push('/workspace')">
           <el-icon class="quick-action-icon"><Promotion /></el-icon>
           <span class="quick-action-title">发布追踪</span>
           <span class="quick-action-desc">管理发布流程</span>
