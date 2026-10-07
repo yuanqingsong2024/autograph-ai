@@ -101,9 +101,15 @@
               <template #header>
                 <div class="card-header">
                   <span>审计概览</span>
-                  <el-tag :type="getGradeType(auditResult.summary.overall_grade)">
-                    等级 {{ auditResult.summary.overall_grade }}
-                  </el-tag>
+                  <div class="card-actions">
+                    <el-tag :type="getGradeType(auditResult.summary.overall_grade)">
+                      等级 {{ auditResult.summary.overall_grade }}
+                    </el-tag>
+                    <el-button size="small" type="primary" @click="exportReport" :loading="exporting">
+                      <el-icon v-if="!exporting"><Download /></el-icon>
+                      导出报告
+                    </el-button>
+                  </div>
                 </div>
               </template>
               <div class="overview-grid">
@@ -292,13 +298,14 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Cpu, Search, Link, DataLine, Document, Warning } from '@element-plus/icons-vue'
+import { Cpu, Search, Link, DataLine, Document, Warning, Download } from '@element-plus/icons-vue'
 import {
   geoAuditApi,
   type WebsiteAuditRequest,
   type CompetitorCompareRequest,
   getPriorityLabel,
-  getPriorityColor
+  getPriorityColor,
+  exportAuditReport
 } from '@/api/modules/geoAudit'
 import PageHeader from '@/components/PageHeader.vue'
 
@@ -323,6 +330,7 @@ const compareForm = reactive({
 // 加载状态
 const auditLoading = ref(false)
 const compareLoading = ref(false)
+const exporting = ref(false)
 
 // 结果数据
 const auditResult = ref<any>(null)
@@ -350,6 +358,35 @@ async function handleAudit() {
     ElMessage.error(error.response?.data?.detail || '审计失败')
   } finally {
     auditLoading.value = false
+  }
+}
+
+// 导出报告
+async function exportReport() {
+  if (!auditResult.value?.id) {
+    ElMessage.warning('暂无审计结果可导出')
+    return
+  }
+
+  exporting.value = true
+  try {
+    const blob = await exportAuditReport(auditResult.value.id, 'pdf')
+
+    // 创建下载链接
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `geo-audit-report-${auditResult.value.id}.pdf`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+
+    ElMessage.success('报告下载成功')
+  } catch (error: any) {
+    ElMessage.error('导出失败，请重试')
+  } finally {
+    exporting.value = false
   }
 }
 
@@ -525,6 +562,19 @@ function navigateToFix(item: FixItem) {
 .result-card {
   background: rgba(255, 255, 255, 0.95);
   border-radius: 12px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .overview-grid {

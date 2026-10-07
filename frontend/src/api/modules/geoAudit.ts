@@ -314,6 +314,22 @@ export function formatScore(score: number): string {
   return score.toFixed(0)
 }
 
+/**
+ * 导出审计报告
+ * @param auditId 审计任务 ID
+ * @param format 报告格式（pdf/html/docx）
+ */
+export async function exportAuditReport(
+  auditId: string | number,
+  format: 'pdf' | 'html' | 'docx' = 'pdf'
+): Promise<Blob> {
+  const response = await service.get(`/geo/audit/${auditId}/export`, {
+    params: { format },
+    responseType: 'blob',
+  })
+  return response.data
+}
+
 // ============================================================================
 // API 导出
 // ============================================================================
@@ -325,4 +341,5 @@ export const geoAuditApi = {
   compareCompetitors: compareWithCompetitors,
   quickCompare: quickCompetitorCompare,
   getContentTypes,
+  exportReport: exportAuditReport,
 }
