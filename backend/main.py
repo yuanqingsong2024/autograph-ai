@@ -97,8 +97,8 @@ from backend.routers import (
     crawler_management,
     temp_results,
     workflows,
-    # ws 已移除 - 客户端专用 WebSocket 功能
     rank_tracking,
+    recommendations,  # 推荐系统（空实现，保持前端兼容）
 )
 from backend.routers.seo_api_config import router as seo_api_config_router
 # 未注册路由（按需启用）
@@ -691,6 +691,9 @@ app.include_router(content_optimization.router, tags=["内容优化"])
 app.include_router(content_rewriting.router, tags=["内容改写"])
 app.include_router(content.router, tags=["内容管理"])
 app.include_router(dashboard.router, tags=["Dashboard"])
+
+# 推荐系统（空实现，保持前端兼容）
+app.include_router(recommendations.router, tags=["推荐系统"])
 
 # AI模型和API配置路由（路由内部已有 /api 前缀）
 app.include_router(ai_models.router, tags=["AI模型"])
