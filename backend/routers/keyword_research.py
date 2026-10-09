@@ -93,7 +93,9 @@ async def expand_keywords(
 
         # F10: 添加问题簇分类
         from backend.services.question_clusters import cluster_questions_with_counts
-        questions = result.get("categories", {}).get("questions", [])
+        # service 返回的是字符串列表，需要转换为字典列表
+        question_texts = result.get("categories", {}).get("question", [])
+        questions = [{"text": kw, "source": "rule_expansion"} for kw in question_texts]
         clustered = cluster_questions_with_counts(questions, text_field="text")
 
         # 合并簇信息到 result

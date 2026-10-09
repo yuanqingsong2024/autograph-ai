@@ -121,7 +121,7 @@ declare module 'vue' {
     OnboardingGuide: typeof import('./src/components/OnboardingGuide.vue')['default']
     OrganizationSwitcher: typeof import('./src/components/OrganizationSwitcher.vue')['default']
     PageCard: typeof import('./src/components/PageCard.vue')['default']
-    PageHeader: typeof import('./src/components/APIConfigNew/components/PageHeader.vue')['default']
+    PageHeader: typeof import('./src/components/PageHeader.vue')['default']
     PageLayout: typeof import('./src/components/PageLayout.vue')['default']
     PageTemplate: typeof import('./src/components/PageTemplate.vue')['default']
     PlatformButtonGroup: typeof import('./src/components/PlatformButtonGroup.vue')['default']

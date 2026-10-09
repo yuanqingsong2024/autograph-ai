@@ -125,10 +125,6 @@ class KeywordResearchService:
                 event_name=EventNames.KEYWORD_RESEARCH_COMPLETE,
                 seed_keyword=seed_keyword,
                 keywords_count=len(results["keywords"]),
-                properties={
-                    "intent_distribution": results["intent_distribution"],
-                    "categories_count": {k: len(v) for k, v in results["categories"].items()},
-                }
             )
         
         # F10: 按意图簇分组问题
