@@ -353,19 +353,6 @@ const routes = [
       },
       // 独立页面路由（提供完整功能，支持直接访问）
       {
-        path: "data-collection",
-        name: "DataCollection",
-        redirect: (to: RouteLocationNormalized) => ({
-          path: "creation-center",
-          query: { tab: "collection", ...to.query },
-        }),
-        meta: {
-          title: "数据采集",
-          icon: "Collection",
-          hideInMenu: true,
-        },
-      },
-      {
         path: "ai-generation",
         name: "AIGeneration",
         redirect: (to: RouteLocationNormalized) => ({

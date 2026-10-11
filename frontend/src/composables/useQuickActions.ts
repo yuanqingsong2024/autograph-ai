@@ -41,14 +41,6 @@ export function useQuickActions() {
         router.push({ path: "/creation-center", query: { tab: "generation" } }),
     },
     {
-      id: "data-collection",
-      label: "数据采集",
-      icon: "Collection",
-      tooltip: "采集新数据",
-      action: () =>
-        router.push({ path: "/creation-center", query: { tab: "collection" } }),
-    },
-    {
       id: "publish",
       label: "发布内容",
       icon: "Share",

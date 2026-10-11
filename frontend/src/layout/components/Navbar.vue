@@ -41,23 +41,6 @@
       <!-- Stats -->
       <div class="stats-container" style="-webkit-app-region: no-drag">
         <el-tooltip
-          :content="tooltipConfig.stats.dataCollection"
-          placement="bottom"
-          :effect="appStore.isDark ? 'dark' : 'light'"
-        >
-          <div class="stat-item modern-stat">
-            <div class="stat-icon data-collection">
-              <el-icon><Document /></el-icon>
-            </div>
-            <div class="stat-content">
-              <span class="stat-number">{{
-                formatNumber(userStats.dataCollectionCount || 0)
-              }}</span>
-            </div>
-          </div>
-        </el-tooltip>
-
-        <el-tooltip
           :content="tooltipConfig.stats.aiGeneration"
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
