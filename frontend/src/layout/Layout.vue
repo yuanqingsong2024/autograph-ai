@@ -47,18 +47,28 @@
       <div class="global-loading-spinner" aria-hidden="true"></div>
       <span class="global-loading-text">加载中...</span>
     </div>
+
+    <!-- Agent 智能助手 -->
+    <AgentLauncher />
+    <AgentPanel />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
+import { useAgentStore } from "@/stores/agent";
 import Sidebar from "./components/Sidebar.vue";
 import Navbar from "./components/Navbar.vue";
+import AgentLauncher from "@/components/Agent/AgentLauncher.vue";
+import AgentPanel from "@/components/Agent/AgentPanel.vue";
 
 const appStore = useAppStore();
 const userStore = useUserStore();
+const agentStore = useAgentStore();
+const router = useRouter();
 
 // 缓存的视图组件
 const cachedViews = computed(() => {
@@ -88,6 +98,35 @@ const checkUserStatus = async () => {
   }
 };
 
+// 更新 Agent 路由上下文
+function updateAgentRouteContext() {
+  const route = router.currentRoute.value;
+  const path = route.path;
+  const name = route.name as string | undefined;
+  const meta = route.meta;
+
+  // 根据路由确定模块
+  let module: 'dashboard' | 'creation' | 'seo' | 'geo' | 'settings' | 'other' = 'other';
+  if (path.startsWith('/dashboard') || path === '/') {
+    module = 'dashboard';
+  } else if (path.includes('/creation') || path.includes('/workspace')) {
+    module = 'creation';
+  } else if (path.includes('/seo')) {
+    module = 'seo';
+  } else if (path.includes('/geo')) {
+    module = 'geo';
+  } else if (path.includes('/settings')) {
+    module = 'settings';
+  }
+
+  agentStore.updateRouteContext({
+    path,
+    name,
+    title: (meta.title as string) || undefined,
+    module,
+  });
+}
+
 onMounted(() => {
   // 初始化应用
   appStore.initApp();
@@ -100,6 +139,14 @@ onMounted(() => {
 
   // 定期检查用户状态（每5分钟）
   const statusCheckInterval = setInterval(checkUserStatus, 5 * 60 * 1000);
+
+  // 路由变化时更新 Agent 上下文
+  router.afterEach(() => {
+    updateAgentRouteContext();
+  });
+
+  // 初始更新路由上下文
+  updateAgentRouteContext();
 
   // 清理定时器
   onUnmounted(() => {

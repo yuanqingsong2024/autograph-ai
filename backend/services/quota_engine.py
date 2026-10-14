@@ -63,6 +63,7 @@ class QuotaFeature:
     GEO_CHAT = "geo_chat"
     TECHNICAL_SEO = "technical_seo"
     EEAT_ANALYZE = "eeat_analyze"  # F6 新增
+    AGENT_CHAT = "agent_chat"  # Agent 智能助手
 
 
 # =============================================================================
@@ -83,6 +84,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "geo_chat": 30,          # TODO(product): 确认 free 档限制
         "technical_seo": 10,     # TODO(product): 确认 free 档限制
         "eeat_analyze": 10,      # TODO(product): 确认 free 档限制
+        "agent_chat": 20,        # Agent 智能助手配额
     },
     "pro": {
         "keyword_expand": -1,    # 不限
@@ -94,6 +96,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "geo_chat": -1,          # TODO(product): 确认 pro 档限制
         "technical_seo": -1,     # TODO(product): 确认 pro 档限制
         "eeat_analyze": -1,      # TODO(product): 确认 pro 档限制
+        "agent_chat": -1,        # Agent 智能助手不限
     },
     "agency": {
         "keyword_expand": -1,
@@ -105,6 +108,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "geo_chat": -1,
         "technical_seo": -1,
         "eeat_analyze": -1,
+        "agent_chat": -1,
     },
     "enterprise": {
         "keyword_expand": -1,
@@ -116,6 +120,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "geo_chat": -1,
         "technical_seo": -1,
         "eeat_analyze": -1,
+        "agent_chat": -1,
     },
 }
 

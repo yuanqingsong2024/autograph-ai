@@ -1,0 +1,172 @@
+<template>
+  <Teleport to="body">
+    <div
+      v-if="agentStore.visible || showButton"
+      class="agent-launcher"
+      :class="{ 'has-suggestions': hasSuggestions }"
+      :style="launcherStyle"
+    >
+      <!-- 悬浮按钮 -->
+      <el-tooltip
+        :content="tooltipContent"
+        placement="left"
+        :disabled="agentStore.visible"
+      >
+        <button
+          class="launcher-btn"
+          :class="{ 'is-active': agentStore.visible, 'is-loading': agentStore.sending }"
+          :aria-label="agentStore.visible ? '关闭 Agent 智能助手' : '打开 Agent 智能助手'"
+          @click="handleClick"
+        >
+          <!-- 关闭图标 -->
+          <el-icon v-if="agentStore.visible" :size="24"><Close /></el-icon>
+          <!-- 启动图标 -->
+          <el-icon v-else :size="24"><MagicStick /></el-icon>
+
+          <!-- 提示点 -->
+          <span v-if="hasSuggestions && !agentStore.visible" class="suggestion-dot"></span>
+        </button>
+      </el-tooltip>
+    </div>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+/**
+ * Agent 悬浮入口组件
+ * 位置：右下角，固定定位
+ */
+import { computed } from 'vue'
+import { Close, MagicStick } from '@element-plus/icons-vue'
+import { useAgentStore } from '@/stores/agent'
+
+// Store
+const agentStore = useAgentStore()
+
+// Props
+interface Props {
+  showButton?: boolean
+}
+const props = withDefaults(defineProps<Props>(), {
+  showButton: true,
+})
+
+// 是否有待处理建议
+const hasSuggestions = computed(() => {
+  // 检查是否有未读建议（简化版本）
+  return false
+})
+
+// 工具提示内容
+const tooltipContent = computed(() => {
+  if (agentStore.quotaExceeded) {
+    return 'AI 配额已用完'
+  }
+  return 'Agent 智能助手'
+})
+
+// 按钮样式
+const launcherStyle = computed(() => {
+  return {
+    '--launcher-size': '56px',
+    '--launcher-bottom': '24px',
+    '--launcher-right': '24px',
+  }
+})
+
+// 点击处理
+function handleClick() {
+  if (agentStore.sending) return
+  agentStore.togglePanel()
+}
+</script>
+
+<style scoped>
+.agent-launcher {
+  position: fixed;
+  bottom: var(--launcher-bottom, 24px);
+  right: var(--launcher-right, 24px);
+  z-index: 2000;
+}
+
+.launcher-btn {
+  width: var(--launcher-size, 56px);
+  height: var(--launcher-size, 56px);
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 4px 16px rgba(102, 126, 234, 0.3),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.launcher-btn:hover {
+  transform: scale(1.05);
+  box-shadow:
+    0 6px 20px rgba(102, 126, 234, 0.4),
+    0 3px 10px rgba(0, 0, 0, 0.15);
+}
+
+.launcher-btn:active {
+  transform: scale(0.98);
+}
+
+.launcher-btn:focus-visible {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+}
+
+.launcher-btn.is-active {
+  background: #f5f5f5;
+  color: #667eea;
+}
+
+.launcher-btn.is-loading {
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.launcher-btn.is-loading .el-icon {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 提示点 */
+.suggestion-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
+  background: #667eea;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+}
+
+/* 配额耗尽的提示点 */
+.agent-launcher.has-suggestions .suggestion-dot {
+  background: #f59e0b;
+}
+
+/* 深色主题 */
+:deep(.dark) .launcher-btn.is-active {
+  background: #2b3648;
+  color: #667eea;
+}
+</style>

@@ -51,6 +51,7 @@ class User(Base):
     publish_records = relationship("PublishRecord", back_populates="user")
     user_configs = relationship("UserConfig", back_populates="user")
     notifications = relationship("Notification", back_populates="user")
+    chat_sessions = relationship("ChatSession", back_populates="user")
 
 
 class UserConfig(Base):
@@ -1079,4 +1080,67 @@ class ContentTagRelation(Base):
 
     __table_args__ = (
         Index('idx_content_tag_relations_content_tag', 'content_id', 'tag_id', unique=True),
+    )
+
+
+# =============================================================================
+# Agent 智能助手会话模型
+# =============================================================================
+
+class ChatSession(Base):
+    """Agent 智能助手会话模型"""
+    __tablename__ = "chat_sessions"
+
+    id = Column(String(36), primary_key=True)  # UUID
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    organization_id = Column(Integer, nullable=True)
+    title = Column(String(200), nullable=False, default="新会话")
+    scope = Column(String(32), nullable=False, default="global_agent")
+    status = Column(String(16), nullable=False, default="active")  # active, archived, deleted
+    route_context = Column(Text, nullable=False, default="{}")  # JSON
+    message_count = Column(Integer, nullable=False, default=0)
+    last_message_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # 关系
+    user = relationship("User", back_populates="chat_sessions")
+    messages = relationship("ChatMessage", back_populates="session", cascade="all, delete-orphan", order_by="ChatMessage.created_at")
+
+    __table_args__ = (
+        Index('idx_chat_sessions_user_updated', 'user_id', 'updated_at'),
+        Index('idx_chat_sessions_org_updated', 'organization_id', 'updated_at'),
+    )
+
+
+class ChatMessage(Base):
+    """Agent 智能助手消息模型"""
+    __tablename__ = "chat_messages"
+
+    id = Column(String(36), primary_key=True)  # UUID
+    session_id = Column(String(36), ForeignKey('chat_sessions.id', ondelete='CASCADE'), nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    role = Column(String(16), nullable=False)  # user, assistant, system, tool
+    content = Column(Text, nullable=False)
+    message_type = Column(String(16), nullable=False, default="text")  # text, tool_call, tool_result, error
+    intent = Column(String(64), nullable=True)  # 意图分类
+    model = Column(String(128), nullable=True)  # 使用的模型
+    provider = Column(String(64), nullable=True)  # 模型供应商
+    tool_calls = Column(Text, nullable=False, default="[]")  # JSON 数组
+    attachments = Column(Text, nullable=False, default="[]")  # JSON 数组
+    suggestions = Column(Text, nullable=False, default="[]")  # JSON 数组
+    citations = Column(Text, nullable=False, default="[]")  # JSON 数组
+    prompt_tokens = Column(Integer, nullable=True)
+    completion_tokens = Column(Integer, nullable=True)
+    status = Column(String(16), nullable=False, default="completed")  # pending, completed, failed
+    error_code = Column(String(64), nullable=True)
+    created_at = Column(DateTime, default=func.now())
+
+    # 关系
+    user = relationship("User")
+    session = relationship("ChatSession", back_populates="messages")
+
+    __table_args__ = (
+        Index('idx_chat_messages_session_created', 'session_id', 'created_at'),
+        Index('idx_chat_messages_user_created', 'user_id', 'created_at'),
     )

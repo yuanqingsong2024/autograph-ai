@@ -36,6 +36,7 @@ import { monitoring } from "./modules/monitoringApi";
 import { geoWorkflow } from "./modules/geoWorkflow";
 import { batchPublish } from "./modules/batchPublish";
 import { dashboard } from "./modules/dashboard";
+import { agent } from "./modules/agent";
 
 // 基础设施（供外部直接使用 service 实例的场景）
 import { service, request } from "./client";
@@ -68,6 +69,7 @@ const api = {
   geoWorkflow,
   batchPublish,
   dashboard,
+  agent,
 };
 
 export { geo, brandProfiles, marketing };
