@@ -767,8 +767,8 @@ async function saveBrief() {
     })
     showBriefDialog.value = false
     ElMessage.success({ message: '已保存为 Brief', duration: 3000 })
-    // 可选：跳转到 Brief 列表
-    // router.push('/seo/briefs')
+    // 跳转到 Brief 列表
+    router.push('/seo/briefs')
   } catch (error: any) {
     ElMessage.error(error?.message || '保存失败')
   } finally {

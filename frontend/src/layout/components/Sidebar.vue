@@ -177,22 +177,34 @@
                 <span class="nav-text">可引用性评分</span>
               </el-tooltip>
             </router-link>
+            <router-link to="/geo/eeat" class="nav-item" :class="{ active: isActive('/geo/eeat') }" data-testid="nav-geo-eeat">
+              <el-icon class="nav-icon"><Medal /></el-icon>
+              <el-tooltip content="E-E-A-T 评估" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">E-E-A-T 评估</span>
+              </el-tooltip>
+            </router-link>
             <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
               <el-icon class="nav-icon"><Operation /></el-icon>
-              <el-tooltip :content="'GEO 分析'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip content="GEO 分析" :disabled="appStore.sidebar.opened" placement="right">
                 <span class="nav-text">GEO 分析</span>
               </el-tooltip>
             </router-link>
             <router-link to="/geo/optimize" class="nav-item" :class="{ active: isActive('/geo/optimize') }">
               <el-icon class="nav-icon"><MagicStick /></el-icon>
-              <el-tooltip :content="'GEO 优化'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip content="GEO 优化" :disabled="appStore.sidebar.opened" placement="right">
                 <span class="nav-text">GEO 优化</span>
               </el-tooltip>
             </router-link>
             <router-link to="/geo/schema" class="nav-item" :class="{ active: isActive('/geo/schema') }">
               <el-icon class="nav-icon"><DocumentChecked /></el-icon>
-              <el-tooltip :content="'Schema 生成器'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip content="Schema 生成器" :disabled="appStore.sidebar.opened" placement="right">
                 <span class="nav-text">Schema 生成器</span>
+              </el-tooltip>
+            </router-link>
+            <router-link to="/seo/briefs" class="nav-item" :class="{ active: isActive('/seo/briefs') }" data-testid="nav-seo-briefs">
+              <el-icon class="nav-icon"><Tickets /></el-icon>
+              <el-tooltip content="GEO Briefs" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO Briefs</span>
               </el-tooltip>
             </router-link>
           </div>
@@ -268,6 +280,8 @@ import {
   DocumentChecked,
   ArrowDown,
   ArrowRight,
+  Medal,
+  Tickets,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
