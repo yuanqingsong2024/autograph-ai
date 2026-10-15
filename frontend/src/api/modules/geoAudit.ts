@@ -157,6 +157,33 @@ export interface CitationReport {
   }[]
 }
 
+/** 证据页面 */
+export interface EvidencePage {
+  url: string
+  title?: string
+  snippet?: string
+}
+
+/** 修复目标 */
+export interface FixTarget {
+  route: string
+  query?: Record<string, string>
+}
+
+/** 修复清单项 */
+export interface FixItem {
+  issue_key: string
+  message: string
+  priority: 'high' | 'medium' | 'low'
+  dimension: string
+  dimension_label: string
+  affected_pages: number
+  pages_analyzed: number
+  evidence_pages: EvidencePage[]
+  fix_target: FixTarget
+  ranking_rule?: string
+}
+
 // ============================================================================
 // API 函数
 // ============================================================================
@@ -171,6 +198,8 @@ export async function auditWebsiteGeo(request: WebsiteAuditRequest): Promise<{
     domain: string
     audit_time: string
     summary: AuditSummary
+    fix_list: FixItem[]
+    ranking_rule: string
     common_issues: any[]
     top_issues: any[]
     prioritized_suggestions: Suggestion[]

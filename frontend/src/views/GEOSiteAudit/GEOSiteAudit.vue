@@ -170,38 +170,76 @@
               </div>
             </el-card>
 
-            <!-- 优先级优化建议 -->
+            <!-- 修复清单（fix_list） -->
             <el-card class="result-card" shadow="never">
               <template #header>
                 <div class="card-header">
-                  <span>优化建议</span>
-                  <el-tag type="info">{{ auditResult.prioritized_suggestions?.length || 0 }} 条</el-tag>
+                  <span>修复清单</span>
+                  <div class="fix-list-header-actions">
+                    <el-tag type="info">{{ auditResult.fix_list?.length || 0 }} 条</el-tag>
+                    <el-tooltip
+                      v-if="auditResult.ranking_rule"
+                      :content="auditResult.ranking_rule"
+                      placement="top"
+                      effect="light"
+                    >
+                      <el-icon class="ranking-info-icon"><InfoFilled /></el-icon>
+                    </el-tooltip>
+                  </div>
                 </div>
               </template>
-              <div class="suggestions-list">
-                <el-timeline>
-                  <el-timeline-item
-                    v-for="(suggestion, index) in auditResult.prioritized_suggestions"
-                    :key="index"
-                    :type="getPriorityType(suggestion.priority)"
-                    :hollow="true"
-                  >
-                    <div class="suggestion-item">
-                      <div class="suggestion-header">
-                        <el-tag :type="getPriorityType(suggestion.priority)" size="small">
-                          {{ getPriorityLabel(suggestion.priority) }}
-                        </el-tag>
-                        <span class="suggestion-title">{{ suggestion.title }}</span>
-                      </div>
-                      <p class="suggestion-desc">{{ suggestion.recommended_action }}</p>
-                      <div class="suggestion-meta">
-                        <span v-if="suggestion.estimated_impact">预估: {{ suggestion.estimated_impact }}</span>
-                        <span v-if="suggestion.effort">工作量: {{ suggestion.effort }}</span>
-                      </div>
-                    </div>
-                  </el-timeline-item>
-                </el-timeline>
+              <!-- 有修复项 -->
+              <div class="fix-list" v-if="auditResult.fix_list?.length">
+                <div
+                  v-for="(item, index) in auditResult.fix_list"
+                  :key="index"
+                  class="fix-item"
+                >
+                  <div class="fix-item-header">
+                    <el-tag :type="getFixPriorityType(item.priority)" size="small">
+                      {{ getFixPriorityLabel(item.priority) }}
+                    </el-tag>
+                    <el-tag type="info" size="small" plain>
+                      {{ item.dimension_label }}
+                    </el-tag>
+                    <span class="fix-item-impact">影响 {{ item.affected_pages }} / {{ item.pages_analyzed }} 个页面</span>
+                  </div>
+                  <div class="fix-item-message">{{ item.message }}</div>
+                  <div class="fix-item-evidence" v-if="item.evidence_pages?.length">
+                    <span class="evidence-label">证据页面：</span>
+                    <el-link
+                      v-for="(page, pIdx) in item.evidence_pages"
+                      :key="pIdx"
+                      :href="page.url"
+                      target="_blank"
+                      type="primary"
+                      :underline="false"
+                      class="evidence-link"
+                    >
+                      {{ page.title || getUrlPath(page.url) }}
+                    </el-link>
+                  </div>
+                  <div class="fix-item-actions">
+                    <el-button
+                      type="primary"
+                      size="small"
+                      @click="navigateToFix(item)"
+                    >
+                      去修 →
+                    </el-button>
+                  </div>
+                </div>
               </div>
+              <!-- 空态 -->
+              <el-empty
+                v-else
+                description="未发现可归类的问题"
+                :image-size="80"
+              >
+                <template #image>
+                  <el-icon :size="48" color="#909399"><CircleCheckFilled /></el-icon>
+                </template>
+              </el-empty>
             </el-card>
 
             <!-- 问题页面 -->
@@ -297,17 +335,21 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Cpu, Search, Link, DataLine, Document, Warning, Download } from '@element-plus/icons-vue'
+import { Cpu, Search, Link, DataLine, Document, Warning, Download, InfoFilled, CircleCheckFilled } from '@element-plus/icons-vue'
 import {
   geoAuditApi,
   type WebsiteAuditRequest,
   type CompetitorCompareRequest,
+  type FixItem,
   getPriorityLabel,
   getPriorityColor,
   exportAuditReport
 } from '@/api/modules/geoAudit'
 import PageHeader from '@/components/PageHeader.vue'
+
+const router = useRouter()
 
 // 页面头部统计
 const headerStats = computed(() => [
@@ -493,23 +535,20 @@ function getIssueKeyLabel(issueKey: string): string {
 /** 导航到修复页面 */
 function navigateToFix(item: FixItem) {
   const { route, query } = item.fix_target
-
-  // 根据路由映射到正确的路径
-  const routeMap: Record<string, string> = {
-    'schema': '/geo/schema',
-    'eeat': '/geo/eeat',
-    'citability': '/geo/citability',
-    'content_structure': '/seo/content',
-    'entity_optimization': '/seo/keywords',
-    'readability': '/seo/keywords'
-  }
-
-  const path = routeMap[route] || route
-
+  // 后端 fix_target.route 已返回完整路径（如 /geo/schema, /geo/eeat, /geo/citability）
   if (query) {
-    router.push({ path, query })
+    router.push({ path: route, query })
   } else {
-    router.push(path)
+    router.push(route)
+  }
+}
+
+/** 获取 URL 路径名（用于模板显示） */
+function getUrlPath(url: string): string {
+  try {
+    return new URL(url).pathname || url
+  } catch {
+    return url
   }
 }
 </script>
@@ -683,8 +722,75 @@ function navigateToFix(item: FixItem) {
   overflow-y: auto;
 }
 
+.fix-list-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ranking-info-icon {
+  cursor: help;
+  color: var(--el-text-color-secondary);
+}
+
 .fix-item {
-  padding: 8px 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter, #ebeef5);
+}
+
+.fix-item:last-child {
+  border-bottom: none;
+}
+
+.fix-item-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.fix-item-impact {
+  font-size: 12px;
+  color: var(--el-text-color-secondary, #909399);
+  margin-left: auto;
+}
+
+.fix-item-message {
+  font-size: 14px;
+  color: var(--el-text-color-primary, #303133);
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.fix-item-evidence {
+  background: var(--el-fill-color-lightest, #f5f7fa);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.evidence-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary, #909399);
+  flex-shrink: 0;
+}
+
+.evidence-link {
+  font-size: 12px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fix-item-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .fix-header {

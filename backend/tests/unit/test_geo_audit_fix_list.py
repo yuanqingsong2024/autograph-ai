@@ -317,3 +317,50 @@ class TestRankingRuleDescription:
         assert "priority" in rule
         assert "affected_pages" in rule
         assert "dimension_avg" in rule
+
+
+class TestNoGenericFillerSuggestions:
+    """F16: 验证不存在无证据的通用填充建议"""
+
+    def test_empty_issues_returns_empty(self):
+        """空 issues 返回空列表（无通用填充）"""
+        # 后端路由已设置 prioritized_suggestions: []，fix_list 只从真实 issues 构建
+        result = build_fix_list([])
+        assert result == []
+        assert len(result) == 0
+
+    def test_no_generic_filler_in_output(self):
+        """输出中不包含通用填充文案"""
+        # 通用填充文案：内容实体密度不足 / 缺少数据引用 / 结构化程度可提升
+        result = build_fix_list([])
+        # 验证空输入不会产出任何内容
+        assert result == []
+        # 如果有 issues 但无匹配，任何输出都应来自真实分析
+        pages_with_issues = [
+            {"url": "https://example.com/1", "suggestions": []},
+        ]
+        result = build_fix_list(pages_with_issues)
+        assert result == []  # 无建议时返回空，而非通用文案
+
+    def test_real_issues_only_no_filler(self):
+        """真实 issues 只产生真实建议，无通用填充"""
+        pages = [
+            {
+                "url": "https://example.com/1",
+                "suggestions": [
+                    {"type": "citation", "message": "缺少数据引用 3 处", "priority": "high"}
+                ]
+            }
+        ]
+        result = build_fix_list(pages)
+        # 应该有 1 条真实建议
+        assert len(result) == 1
+        # 验证不是通用填充文案（通用填充是：内容实体密度不足/缺少数据引用和来源标注/结构化程度可提升）
+        message = result[0]["message"]
+        assert "内容实体密度不足" not in message
+        assert "缺少数据引用和来源标注" not in message
+        assert "结构化程度可提升" not in message
+        # 验证有证据页面
+        assert len(result[0]["evidence_pages"]) > 0
+        # 验证 affected_pages 计数正确
+        assert result[0]["affected_pages"] == 1

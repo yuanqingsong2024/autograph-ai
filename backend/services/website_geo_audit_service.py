@@ -500,34 +500,6 @@ class WebsiteGEOAuditService:
                     "affected_pages": issue["affected_pages"][:3]
                 })
         
-        # 添加一般性建议
-        suggestions.extend([
-            {
-                "priority": "medium",
-                "category": "entity",
-                "issue": "内容实体密度不足",
-                "action": "增加品牌名、产品名、地理位置等实体的提及",
-                "impact": "提升 AI 引用机会",
-                "affected_pages": []
-            },
-            {
-                "priority": "medium",
-                "category": "citation",
-                "issue": "缺少数据引用和来源标注",
-                "action": "添加具体数据、统计数字和权威来源链接",
-                "impact": "增强内容可信度",
-                "affected_pages": []
-            },
-            {
-                "priority": "low",
-                "category": "structure",
-                "issue": "结构化程度可提升",
-                "action": "使用多级标题、列表、表格等结构化元素",
-                "impact": "改善 AI 内容解析",
-                "affected_pages": []
-            }
-        ])
-        
         return suggestions
 
     def _get_fix_action(self, issue_type: str) -> str:
