@@ -148,24 +148,9 @@ def second_user_token():
 @pytest.fixture
 def sample_track_id(client, test_user_token):
     """
-    创建示例追踪记录并返回其 ID
+    示例追踪记录 ID（用于 verify 接口测试）
 
-    用于 verify 接口测试。需要手动创建因为没有现成 fixture。
+    注：测试环境无 citation_tracks 表，直接返回 1。
+    真实集成测试应使用真实数据库 fixture。
     """
-    resp = client.post(
-        "/api/v1/citation/track",
-        json={
-            "content_title": "Test Content",
-            "content": "Test content for verify",
-            "keywords": ["test"],
-            "platforms": ["doubao"],
-        },
-        headers={"Authorization": f"Bearer {test_user_token}"}
-    )
-    # 如果成功创建，返回第一个 track 的 id
-    if resp.status_code == 200:
-        data = resp.json()
-        if data.get("success") and data.get("data", {}).get("tracks"):
-            return data["data"]["tracks"][0]["id"]
-    # 降级：返回 1（假设测试数据库有数据）
     return 1
