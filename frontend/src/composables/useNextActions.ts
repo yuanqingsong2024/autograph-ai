@@ -16,6 +16,7 @@ import { useRouter } from 'vue-router'
 import { service } from '@/api/client'
 import { geoBriefs } from '@/api/modules/geoBriefs'
 import { geoScore } from '@/api/modules/seoGrowth'
+import { websiteAudit } from '@/api/modules/websiteAudit'
 
 // 行动项类型
 export interface NextAction {
@@ -155,43 +156,46 @@ export function useNextActions() {
 
   /**
    * F17 修复：加载审计 fix_list 信号
-   * 从最近的网站审计任务获取 fix_count 和 top priority
+   * 从 website-audit 历史获取最近的审计报告，获取 issues 计数
+   * 不再使用不存在的 /geo-audit/recent
    */
   async function loadAuditSignals() {
     signals.value.citabilityLoading = true  // 复用 loading 状态
     try {
-      // 获取最近一次网站审计（通过列表接口或直接调用审计服务）
-      // 这里用 GET /geo-audit/website?recent=true 之类的接口
-      // 注：假设有 /geo-audit/recent 或类似端点返回最近的审计摘要
-      const response = await service.get('/geo-audit/recent', {
-        params: { limit: 1 }
-      }) as {
+      // 获取审计历史列表（最近 1 条）
+      const response = await websiteAudit.getHistory({ page: 1, page_size: 1 }) as {
         success: boolean
         data?: {
           items?: Array<{
-            fix_list?: Array<{ dimension: string; priority: string }>
-            fix_count?: number
+            id?: number
+            status?: string
+            issues_critical?: number
+            issues_warning?: number
+            issues_suggestion?: number
           }>
         }
       }
 
       if (response.success && response.data?.items?.length) {
         const latestAudit = response.data.items[0]
-        const fixList = latestAudit.fix_list || []
-        signals.value.auditFixCount = fixList.length
+        // 计算总问题数
+        const totalIssues =
+          (latestAudit.issues_critical || 0) +
+          (latestAudit.issues_warning || 0) +
+          (latestAudit.issues_suggestion || 0)
+        signals.value.auditFixCount = totalIssues
 
-        // 取最高优先级项
-        const highPriorityItems = fixList
-          .filter((item: any) => item.priority === 'high' || item.priority === 'p0')
-        if (highPriorityItems.length > 0) {
+        // 若有 critical 问题，设为高优先级
+        if (latestAudit.issues_critical && latestAudit.issues_critical > 0) {
           signals.value.auditTopPriority = {
-            dimension: highPriorityItems[0].dimension,
+            dimension: 'critical',
             route: '/geo/site-audit',
           }
         }
       }
+      // 无历史时保持 auditFixCount=0, auditTopPriority=null（诚实空态）
     } catch (err) {
-      // 审计信号加载失败不影响其他功能，静默处理
+      // 审计信号加载失败不影响其他功能，诚实空态
       console.warn('[NextActions] 加载审计信号失败:', err)
       signals.value.auditFixCount = 0
       signals.value.auditTopPriority = null
