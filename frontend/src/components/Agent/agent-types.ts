@@ -187,11 +187,73 @@ export const AgentErrorCodes = {
   INTENT_UNCLEAR: 'AGENT_INTENT_UNCLEAR',
   TOOL_NOT_ALLOWED: 'AGENT_TOOL_NOT_ALLOWED',
   CONFIRMATION_REQUIRED: 'AGENT_CONFIRMATION_REQUIRED',
+  CONFIRMATION_EXPIRED: 'AGENT_CONFIRMATION_EXPIRED',
+  CONFIRMATION_CONFLICT: 'AGENT_CONFIRMATION_CONFLICT',
   DUPLICATE_REQUEST: 'AGENT_DUPLICATE_REQUEST',
   INPUT_TOO_LONG: 'AGENT_INPUT_TOO_LONG',
 } as const
 
 export type AgentErrorCode = typeof AgentErrorCodes[keyof typeof AgentErrorCodes]
+
+// 风险等级
+export type RiskLevel = 'medium' | 'high' | 'critical'
+
+// 确认状态
+export type ConfirmationStatus = 'pending' | 'confirming' | 'confirmed' | 'cancelled' | 'expired' | 'failed'
+
+// 待确认项
+export interface PendingConfirmation {
+  id: string                    // confirmation_id
+  sessionId: string            // 会话 ID
+  messageId: string           // 关联消息 ID
+  toolId: string              // 工具 ID
+  toolName: string            // 工具名称
+  description: string          // 操作描述
+  params: Record<string, unknown>  // 参数摘要
+  riskLevel: RiskLevel        // 风险等级
+  expiresAt: number           // 过期时间戳（毫秒）
+  inputHash: string           // 输入哈希
+  createdAt: string           // 创建时间
+}
+
+// 确认请求
+export interface ConfirmationRequest {
+  confirmationId: string
+  action: 'confirm' | 'cancel'
+  idempotencyKey: string
+}
+
+// 确认响应
+export interface ConfirmationResponse {
+  success: boolean
+  data?: {
+    status: ConfirmationStatus
+    result?: Record<string, unknown>
+  }
+  error?: {
+    code: string
+    message: string
+  }
+}
+
+// 确认结果消息（展示用）
+export interface ConfirmationResultMessage {
+  type: 'confirmation_success' | 'confirmation_failed' | 'confirmation_cancelled'
+  toolName: string
+  result?: Record<string, unknown>
+  error?: {
+    code: string
+    message: string
+    canRetry: boolean
+  }
+}
+
+// 部分成功（content.publish）
+export interface PartialSuccess {
+  platform: string
+  status: 'success' | 'failed'
+  message?: string
+}
 
 // 面板状态
 export interface AgentPanelState {

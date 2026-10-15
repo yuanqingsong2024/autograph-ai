@@ -12,6 +12,9 @@ import type {
   MessageListResponse,
   SendMessageResponse,
   CapabilitiesResponse,
+  PendingConfirmation,
+  ConfirmationRequest,
+  ConfirmationResponse,
 } from "@/components/Agent/agent-types"
 
 // API 前缀
@@ -195,6 +198,104 @@ export async function confirmAction(
 }
 
 // ============================================================================
+// 确认操作（P1）
+// ============================================================================
+
+/**
+ * 获取待确认项列表
+ */
+export async function getPendingConfirmations(
+  sessionId: string
+): Promise<{ success: boolean; data?: PendingConfirmation[]; error?: { code: string; message: string } }> {
+  try {
+    const response = await service.get(
+      `${AGENT_API_PREFIX}/sessions/${sessionId}/confirmations/pending`
+    )
+    return {
+      success: true,
+      data: response.data?.data || [],
+    }
+  } catch (error: any) {
+    console.error("[Agent API] getPendingConfirmations failed:", error)
+    return {
+      success: false,
+      error: {
+        code: error.response?.data?.code || "API_ERROR",
+        message: error.response?.data?.message || "获取待确认项失败",
+      },
+    }
+  }
+}
+
+/**
+ * 提交确认（执行/取消）
+ */
+export async function submitConfirmation(
+  sessionId: string,
+  request: ConfirmationRequest
+): Promise<ConfirmationResponse> {
+  try {
+    const response = await service.post(
+      `${AGENT_API_PREFIX}/sessions/${sessionId}/confirmations`,
+      request
+    )
+    return response.data
+  } catch (error: any) {
+    console.error("[Agent API] submitConfirmation failed:", error)
+
+    // 处理确认相关错误码
+    if (error.response?.status === 409) {
+      const code = error.response?.data?.code
+      let message = error.response?.data?.message || "确认失败"
+
+      switch (code) {
+        case "AGENT_CONFIRMATION_EXPIRED":
+          message = "确认已过期，请重新发起"
+          break
+        case "AGENT_CONFIRMATION_CONFLICT":
+          message = "确认状态冲突，请刷新后重试"
+          break
+        case "AGENT_DUPLICATE_REQUEST":
+          // 幂等返回，视为成功
+          return {
+            success: true,
+            data: {
+              status: "confirmed",
+              result: error.response?.data?.result,
+            },
+          }
+        case "AGENT_CONFIRMATION_REQUIRED":
+          message = "该操作需要确认"
+          break
+      }
+
+      return {
+        success: false,
+        error: {
+          code,
+          message,
+        },
+      }
+    }
+
+    return {
+      success: false,
+      error: {
+        code: error.response?.data?.code || "API_ERROR",
+        message: error.response?.data?.message || "提交确认失败",
+      },
+    }
+  }
+}
+
+/**
+ * 生成幂等键
+ */
+export function generateIdempotencyKey(): string {
+  return `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`
+}
+
+// ============================================================================
 // 能力查询
 // ============================================================================
 
@@ -229,6 +330,9 @@ export const agent = {
   getSessionMessages,
   sendMessage,
   confirmAction,
+  getPendingConfirmations,
+  submitConfirmation,
+  generateIdempotencyKey,
   getCapabilities,
 }
 

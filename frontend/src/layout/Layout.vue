@@ -102,11 +102,11 @@ const checkUserStatus = async () => {
 function updateAgentRouteContext() {
   const route = router.currentRoute.value;
   const path = route.path;
-  const name = route.name as string | undefined;
+  const name = String(route.name || '');
   const meta = route.meta;
 
   // 根据路由确定模块
-  let module: 'dashboard' | 'creation' | 'seo' | 'geo' | 'settings' | 'other' = 'other';
+  let module = 'other';
   if (path.startsWith('/dashboard') || path === '/') {
     module = 'dashboard';
   } else if (path.includes('/creation') || path.includes('/workspace')) {
@@ -122,7 +122,7 @@ function updateAgentRouteContext() {
   agentStore.updateRouteContext({
     path,
     name,
-    title: (meta.title as string) || undefined,
+    title: meta.title ? String(meta.title) : undefined,
     module,
   });
 }

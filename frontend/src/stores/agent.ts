@@ -11,6 +11,7 @@ import type {
   QuickQuestion,
   AgentCapability,
   SendMessageRequest,
+  PendingConfirmation,
 } from '@/components/Agent/agent-types'
 import { agent } from '@/api/modules/agent'
 
@@ -44,13 +45,12 @@ export const useAgentStore = defineStore('agent', () => {
   const capabilities = ref<AgentCapability[]>([])
   const missingConfigs = ref<string[]>([])
 
-  // ==================== 待确认动作（P1 预留） ====================
-  const pendingConfirmation = ref<{
-    sessionId: string
-    messageId: string
-    toolId: string
-    description: string
-  } | null>(null)
+  // ==================== 待确认动作（P1） ====================
+  const pendingConfirmation = ref<PendingConfirmation | null>(null)
+  const confirming = ref(false)           // 确认中状态
+  const confirmationError = ref<string | null>(null)
+  // 幂等键缓存（用于重试）
+  const currentIdempotencyKey = ref<string | null>(null)
 
   // ==================== 快捷问题 ====================
   const quickQuestions: QuickQuestion[] = [
@@ -197,6 +197,9 @@ export const useAgentStore = defineStore('agent', () => {
         // 添加助手消息
         messages.value.push(result.data.assistantMessage)
 
+        // 检查是否需要确认（确认消息在消息列表中，通过 type 判断）
+        // 后端返回的确认消息会触发 pendingConfirmation 状态更新
+
         // 更新配额信息
         if (result.data.quota) {
           quotaRemaining.value = result.data.quota.remaining
@@ -231,6 +234,178 @@ export const useAgentStore = defineStore('agent', () => {
     }
 
     return null
+  }
+
+  // ==================== P1 确认操作 ====================
+
+  /**
+   * 加载待确认项（进入会话时调用）
+   */
+  async function loadPendingConfirmations() {
+    if (!activeSessionId.value) return
+
+    try {
+      const result = await agent.getPendingConfirmations(activeSessionId.value)
+      if (result.success && result.data && result.data.length > 0) {
+        // 取最新的待确认项
+        const latest = result.data.sort((a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )[0]
+        pendingConfirmation.value = latest
+      } else {
+        pendingConfirmation.value = null
+      }
+    } catch (error) {
+      console.error('[Agent Store] loadPendingConfirmations failed:', error)
+    }
+  }
+
+  /**
+   * 设置待确认项（从消息中解析）
+   */
+  function setPendingConfirmation(confirmation: PendingConfirmation | null) {
+    pendingConfirmation.value = confirmation
+    confirmationError.value = null
+  }
+
+  /**
+   * 确认执行操作
+   */
+  async function confirmAction(idempotencyKey?: string) {
+    if (!activeSessionId.value || !pendingConfirmation.value) return false
+
+    confirming.value = true
+    confirmationError.value = null
+
+    // 生成或复用幂等键
+    const key = idempotencyKey || currentIdempotencyKey.value || agent.generateIdempotencyKey()
+    currentIdempotencyKey.value = key
+
+    try {
+      const result = await agent.submitConfirmation(activeSessionId.value, {
+        confirmationId: pendingConfirmation.value.id,
+        action: 'confirm',
+        idempotencyKey: key,
+      })
+
+      if (result.success && result.data) {
+        // 确认成功，移除待确认状态
+        pendingConfirmation.value = null
+        currentIdempotencyKey.value = null
+
+        // 添加结果消息
+        if (result.data.result) {
+          const resultMessage: AgentMessage = {
+            id: `confirmation-result-${Date.now()}`,
+            sessionId: activeSessionId.value,
+            role: 'assistant',
+            content: formatConfirmationResult(result.data.result),
+            messageType: 'text',
+            toolCalls: [],
+            attachments: [],
+            suggestions: [],
+            citations: [],
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+          }
+          messages.value.push(resultMessage)
+        }
+
+        return true
+      } else if (result.error) {
+        confirmationError.value = result.error.message
+
+        // 检查是否是过期错误
+        if (result.error.code === 'AGENT_CONFIRMATION_EXPIRED') {
+          pendingConfirmation.value = null
+        }
+
+        return false
+      }
+    } catch (error) {
+      console.error('[Agent Store] confirmAction failed:', error)
+      confirmationError.value = '确认执行失败'
+      return false
+    } finally {
+      confirming.value = false
+    }
+
+    return false
+  }
+
+  /**
+   * 取消操作
+   */
+  async function cancelConfirmation() {
+    if (!activeSessionId.value || !pendingConfirmation.value) return false
+
+    confirming.value = true
+
+    try {
+      const result = await agent.submitConfirmation(activeSessionId.value, {
+        confirmationId: pendingConfirmation.value.id,
+        action: 'cancel',
+        idempotencyKey: agent.generateIdempotencyKey(),
+      })
+
+      if (result.success) {
+        // 取消成功，移除待确认状态
+        pendingConfirmation.value = null
+        currentIdempotencyKey.value = null
+
+        // 添加取消消息
+        const cancelMessage: AgentMessage = {
+          id: `cancelled-${Date.now()}`,
+          sessionId: activeSessionId.value,
+          role: 'assistant',
+          content: '操作已取消',
+          messageType: 'text',
+          toolCalls: [],
+          attachments: [],
+          suggestions: [],
+          citations: [],
+          status: 'completed',
+          createdAt: new Date().toISOString(),
+        }
+        messages.value.push(cancelMessage)
+
+        return true
+      }
+    } catch (error) {
+      console.error('[Agent Store] cancelConfirmation failed:', error)
+      confirmationError.value = '取消操作失败'
+    } finally {
+      confirming.value = false
+    }
+
+    return false
+  }
+
+  /**
+   * 重新发起操作（过期后）
+   */
+  function retryConfirmation() {
+    // 清除过期状态，等待用户重新触发
+    pendingConfirmation.value = null
+    confirmationError.value = null
+    currentIdempotencyKey.value = null
+  }
+
+  /**
+   * 格式化确认结果
+   */
+  function formatConfirmationResult(result: Record<string, unknown>): string {
+    // 根据结果类型格式化显示
+    if (result.success) {
+      return '操作执行成功'
+    } else if (result.partialSuccess) {
+      const partial = result.partialSuccess as Array<{ platform: string; status: string; message?: string }>
+      const successCount = partial.filter(p => p.status === 'success').length
+      return `部分成功：${successCount}/${partial.length} 个平台发布成功`
+    } else if (result.error) {
+      return `执行失败：${result.error}`
+    }
+    return '操作完成'
   }
 
   async function loadCapabilities() {
@@ -274,6 +449,9 @@ export const useAgentStore = defineStore('agent', () => {
     quotaExceeded.value = false
     quotaResetAt.value = null
     pendingConfirmation.value = null
+    confirming.value = false
+    confirmationError.value = null
+    currentIdempotencyKey.value = null
   }
 
   return {
@@ -292,7 +470,11 @@ export const useAgentStore = defineStore('agent', () => {
     quotaRemaining,
     capabilities,
     missingConfigs,
+    // P1 确认状态
     pendingConfirmation,
+    confirming,
+    confirmationError,
+    currentIdempotencyKey,
     quickQuestions,
 
     // 计算属性
@@ -319,6 +501,13 @@ export const useAgentStore = defineStore('agent', () => {
     // 消息操作
     sendMessage,
     loadCapabilities,
+
+    // P1 确认操作
+    loadPendingConfirmations,
+    setPendingConfirmation,
+    confirmAction,
+    cancelConfirmation,
+    retryConfirmation,
 
     // 初始化与重置
     initialize,

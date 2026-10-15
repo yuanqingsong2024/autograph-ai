@@ -118,6 +118,26 @@
           </div>
         </div>
 
+        <!-- P1 二次确认卡片 -->
+        <AgentConfirmationCard
+          v-if="agentStore.pendingConfirmation"
+          :confirmation="agentStore.pendingConfirmation"
+          :loading="agentStore.confirming"
+          class="confirmation-card-standalone"
+          @confirm="handleConfirm"
+          @cancel="handleCancel"
+          @retry="handleRetry"
+        />
+
+        <!-- 确认错误提示 -->
+        <div v-if="agentStore.confirmationError" class="confirmation-error">
+          <el-icon><CircleClose /></el-icon>
+          <span>{{ agentStore.confirmationError }}</span>
+          <el-button size="small" text @click="handleRetryFromError">
+            重试
+          </el-button>
+        </div>
+
         <!-- 快捷问题 -->
         <div v-if="agentStore.messages.length === 0" class="quick-questions">
           <el-button
@@ -193,6 +213,7 @@ import {
 } from '@element-plus/icons-vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import AgentSessionDrawer from './AgentSessionDrawer.vue'
+import AgentConfirmationCard from './AgentConfirmationCard.vue'
 import { useAgentStore } from '@/stores/agent'
 import type { SuggestionAction } from './agent-types'
 
@@ -291,6 +312,41 @@ async function handleDeleteSession(sessionId: string) {
 // 关闭面板
 function handleClose() {
   agentStore.hidePanel()
+}
+
+// ==================== P1 二次确认处理 ====================
+
+/**
+ * 确认执行操作
+ */
+async function handleConfirm(idempotencyKey: string) {
+  const success = await agentStore.confirmAction(idempotencyKey)
+  if (success) {
+    scrollToBottom()
+  }
+}
+
+/**
+ * 取消操作
+ */
+async function handleCancel() {
+  await agentStore.cancelConfirmation()
+  scrollToBottom()
+}
+
+/**
+ * 重新发起操作（过期后）
+ */
+function handleRetry() {
+  agentStore.retryConfirmation()
+}
+
+/**
+ * 从错误状态重试
+ */
+function handleRetryFromError() {
+  // 使用缓存的幂等键重试
+  agentStore.confirmAction()
 }
 
 // 滚动到底部
@@ -746,6 +802,31 @@ onUnmounted(() => {
   background: linear-gradient(135deg, #5a6fd6 0%, #6a4190 100%);
 }
 
+/* P1 二次确认卡片 */
+.confirmation-card-standalone {
+  margin: 12px 16px;
+  flex-shrink: 0;
+}
+
+/* 确认错误提示 */
+.confirmation-error {
+  padding: 8px 16px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid #fecaca;
+  flex-shrink: 0;
+}
+
+.dark-theme .confirmation-error {
+  background: #450a0a;
+  color: #fca5a5;
+  border-top-color: #7f1d1d;
+}
+
 /* 错误提示 */
 .error-hint {
   padding: 8px 16px;
@@ -756,6 +837,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   border-top: 1px solid #fecaca;
+  flex-shrink: 0;
 }
 
 .dark-theme .error-hint {
