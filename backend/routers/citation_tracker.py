@@ -93,6 +93,15 @@ class ObservationResponse(BaseModel):
     observed_at: Optional[str] = None
 
 
+# F14: 引用验证请求模型
+class CitationVerifyRequest(BaseModel):
+    """引用验证请求（F14 方案 A - JSON body）"""
+    status: str
+    platform_label: Optional[str] = None
+    evidence_url: Optional[str] = None
+    evidence_note: Optional[str] = None
+
+
 class VerificationResponse(BaseModel):
     """验证结果"""
     status: str  # unverified / user_verified / rejected
@@ -732,32 +741,19 @@ async def observe_citation(
 @router.post("/verify/{track_id}", response_model=BaseResponse)
 async def verify_citation(
     track_id: int,
+    request: CitationVerifyRequest,
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
-    人工验证引用（F8 新接口）
+    人工验证引用（F14 方案 A - JSON body 落库）
 
     - 用户在真实 AI 产品中看到引用后自行标记
     - 不计费
+    - 非本人 404
+    - 缺证据 422
     """
-    from pydantic import BaseModel as PydanticBase, field_validator
-
-    class VerifyRequest(PydanticBase):
-        status: str
-        platform_label: Optional[str] = None
-        evidence_url: Optional[str] = None
-        evidence_note: Optional[str] = None
-
-        @field_validator("status")
-        @classmethod
-        def validate_status(cls, v):
-            allowed = {"unverified", "user_verified", "rejected"}
-            if v not in allowed:
-                raise ValueError(f"status 必须是 {allowed} 之一")
-            return v
-
-    # 获取追踪记录
+    # 获取追踪记录（校验用户权限）
     track = db.query(CitationTrack).filter(
         CitationTrack.id == track_id,
         CitationTrack.user_id == current_user["id"]
@@ -766,28 +762,44 @@ async def verify_citation(
     if not track:
         raise HTTPException(status_code=404, detail="追踪记录不存在")
 
-    # 从请求体读取验证数据
-    # 注意：FastAPI 会自动从 body 解析
-    body_data = {}
-    try:
-        # 尝试从请求体读取
-        from fastapi import Request
-        # 这里我们使用 Query 参数或者需要从请求体读取
-        # 由于是 POST，我们期望 body 中有数据
-        pass
-    except Exception:
-        pass
+    # 校验状态值
+    allowed_statuses = {"unverified", "user_verified", "rejected"}
+    if request.status not in allowed_statuses:
+        raise HTTPException(
+            status_code=422,
+            detail=f"status 必须是 {allowed_statuses} 之一"
+        )
 
-    # 实际实现：接收查询参数作为验证数据
-    # 前端应该使用 PATCH 或在 body 中发送数据
+    # user_verified 时，evidence_url 或 evidence_note 至少填一个
+    if request.status == "user_verified" and not request.evidence_url and not request.evidence_note:
+        raise HTTPException(
+            status_code=422,
+            detail="user_verified 时，evidence_url 或 evidence_note 至少填一个"
+        )
+
+    # 更新验证状态（落库）
+    track.verification_status = request.status
+    if request.platform_label:
+        track.verification_platform = request.platform_label
+    if request.evidence_url:
+        track.verification_evidence_url = request.evidence_url
+    if request.evidence_note:
+        track.verification_evidence_note = request.evidence_note
+    track.verified_at = datetime.now()
+
+    db.commit()
+    db.refresh(track)
+
     return BaseResponse(
         success=True,
-        message="验证端点",
+        message="验证状态已更新",
         data={
-            "track_id": track_id,
-            "current_status": track.verification_status if hasattr(track, 'verification_status') else "unverified",
-            "allowed_statuses": ["unverified", "user_verified", "rejected"],
-            "instructions": "使用 POST /verify/{track_id}?status=user_verified&evidence_url=xxx 进行验证"
+            "track_id": track.id,
+            "verification_status": track.verification_status,
+            "verification_platform": track.verification_platform,
+            "verification_evidence_url": track.verification_evidence_url,
+            "verification_evidence_note": track.verification_evidence_note,
+            "verified_at": track.verified_at.isoformat() if track.verified_at else None,
         }
     )
 

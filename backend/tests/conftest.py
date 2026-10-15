@@ -125,9 +125,47 @@ def sample_collection_data():
 def auth_headers(client, sample_user_data):
     """
     获取认证头
-    
+
     注意：这是一个简化的实现，实际测试中可能需要模拟登录
     """
     # 返回带有测试 token 的 headers
     # 实际实现中应该通过登录获取真实 token
     return {"Authorization": "Bearer test_token"}
+
+
+@pytest.fixture
+def test_user_token():
+    """测试用户 token（用户1）"""
+    return "test_token_user_1"
+
+
+@pytest.fixture
+def second_user_token():
+    """第二个测试用户 token（用户2，用于跨用户测试）"""
+    return "test_token_user_2"
+
+
+@pytest.fixture
+def sample_track_id(client, test_user_token):
+    """
+    创建示例追踪记录并返回其 ID
+
+    用于 verify 接口测试。需要手动创建因为没有现成 fixture。
+    """
+    resp = client.post(
+        "/api/v1/citation/track",
+        json={
+            "content_title": "Test Content",
+            "content": "Test content for verify",
+            "keywords": ["test"],
+            "platforms": ["doubao"],
+        },
+        headers={"Authorization": f"Bearer {test_user_token}"}
+    )
+    # 如果成功创建，返回第一个 track 的 id
+    if resp.status_code == 200:
+        data = resp.json()
+        if data.get("success") and data.get("data", {}).get("tracks"):
+            return data["data"]["tracks"][0]["id"]
+    # 降级：返回 1（假设测试数据库有数据）
+    return 1
