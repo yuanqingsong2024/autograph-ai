@@ -1,0 +1,264 @@
+<template>
+  <div class="next-actions-panel">
+    <el-card class="panel-card" shadow="hover">
+      <template #header>
+        <div class="unified-card-header gradient-info">
+          <h3 class="header-title">
+            <el-icon><Guide /></el-icon>
+            建议下一步
+          </h3>
+          <div class="header-actions">
+            <el-tooltip content="基于你的使用情况推荐">
+              <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </div>
+        </div>
+      </template>
+
+      <!-- 加载状态 -->
+      <div v-if="loading" class="actions-loading">
+        <el-skeleton :rows="3" animated />
+      </div>
+
+      <!-- 行动列表 -->
+      <div v-else-if="actions.length > 0" class="actions-list">
+        <div
+          v-for="action in actions"
+          :key="action.id"
+          class="action-item"
+          @click="handleActionClick(action)"
+        >
+          <div class="action-icon">
+            <el-icon>
+              <component :is="getIcon(action.icon)" />
+            </el-icon>
+          </div>
+          <div class="action-content">
+            <h4 class="action-title">{{ action.title }}</h4>
+            <p class="action-reason">{{ action.reason }}</p>
+          </div>
+          <div class="action-arrow">
+            <el-icon><ArrowRight /></el-icon>
+          </div>
+        </div>
+      </div>
+
+      <!-- 空状态 -->
+      <el-empty
+        v-else
+        description="暂无建议"
+        :image-size="80"
+        class="empty-state"
+      >
+        <template #image>
+          <el-icon :size="60" color="var(--el-text-color-placeholder)">
+            <Guide />
+          </el-icon>
+        </template>
+      </el-empty>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import {
+  Guide,
+  ArrowRight,
+  QuestionFilled,
+  Aim,
+  DataLine,
+  Tools,
+  Document,
+  TrendCharts,
+  List,
+} from '@element-plus/icons-vue'
+import { useNextActions, type NextAction } from '@/composables/useNextActions'
+
+const {
+  loading,
+  actions,
+  loadSignals,
+  navigateToAction,
+} = useNextActions()
+
+// 图标映射
+const iconMap: Record<string, any> = {
+  Aim,
+  DataLine,
+  Tools,
+  Document,
+  TrendCharts,
+  List,
+}
+
+function getIcon(iconName: string) {
+  return iconMap[iconName] || List
+}
+
+function handleActionClick(action: NextAction) {
+  navigateToAction(action)
+}
+
+// 挂载时加载信号
+onMounted(() => {
+  loadSignals()
+})
+</script>
+
+<style scoped lang="scss">
+.next-actions-panel {
+  width: 100%;
+}
+
+.panel-card {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent;
+
+  :deep(.el-card__header) {
+    padding: 0 0 12px 0;
+    border-bottom: none;
+  }
+}
+
+.unified-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+
+  .el-icon {
+    font-size: 18px;
+    color: var(--action-primary);
+  }
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-icon {
+  font-size: 16px;
+  color: var(--text-muted);
+  cursor: help;
+}
+
+.gradient-info {
+  background: linear-gradient(135deg, rgba(64, 158, 255, 0.08), rgba(103, 194, 58, 0.08));
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.actions-loading {
+  padding: 16px 0;
+}
+
+.actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--action-primary);
+    background: var(--surface-sunken);
+    transform: translateX(4px);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--action-primary) 10%, transparent);
+
+    .action-arrow {
+      opacity: 1;
+      transform: translateX(4px);
+    }
+  }
+
+  &:active {
+    transform: translateX(2px) scale(0.99);
+  }
+}
+
+.action-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, var(--action-primary), var(--action-primary-active));
+  border-radius: 10px;
+  flex-shrink: 0;
+
+  .el-icon {
+    font-size: 20px;
+    color: #fff;
+  }
+}
+
+.action-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-title {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.action-reason {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.action-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  opacity: 0.5;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+
+  .el-icon {
+    font-size: 16px;
+  }
+}
+
+.empty-state {
+  padding: 24px 0;
+
+  :deep(.el-empty__description) {
+    margin-top: 8px;
+  }
+}
+</style>

@@ -1,12 +1,18 @@
 <template>
   <div class="overview-tab">
     <div class="main-content-area">
+      <!-- 建议下一步行动 -->
+      <NextActionsPanel
+        class="stagger-enter"
+        style="--stagger-index: 1"
+      />
+
       <!-- 美化的统计卡片 -->
       <StatsCards
         :stats="stats"
         :loading="loading"
         class="stagger-enter"
-        style="--stagger-index: 1"
+        style="--stagger-index: 2"
         @navigate="handleNavigate"
       />
 
@@ -15,7 +21,7 @@
         :stats="stats"
         :trend-period="trendPeriod"
         class="stagger-enter"
-        style="--stagger-index: 2"
+        style="--stagger-index: 3"
         @update:trend-period="trendPeriod = $event"
       />
 
@@ -24,14 +30,14 @@
         :activities="recentActivities"
         :system-status="systemStatus"
         class="stagger-enter"
-        style="--stagger-index: 3"
+        style="--stagger-index: 4"
         @refresh="refreshActivities"
       />
 
       <!-- 成本监控面板 - 使用Suspense包裹异步组件 -->
       <Suspense>
         <template #default>
-          <div class="stagger-enter" style="--stagger-index: 4">
+          <div class="stagger-enter" style="--stagger-index: 5">
             <CostMonitor :auto-refresh="true" :refresh-interval="60000" />
           </div>
         </template>
@@ -48,6 +54,7 @@ import { createLogger } from "@/utils/logger";
 const log = createLogger("OverviewTab");
 import { ref, computed, defineAsyncComponent } from "vue";
 import { useRouter } from "vue-router";
+import NextActionsPanel from "@/components/NextActionsPanel.vue";
 import { formatDate } from "@/utils";
 import { useDashboardData } from "../composables/useDashboardData";
 import StatsCards from "../components/StatsCards.vue";
