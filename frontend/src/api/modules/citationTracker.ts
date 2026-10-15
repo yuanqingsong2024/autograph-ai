@@ -10,7 +10,7 @@ export interface CitationTrack {
   content_url?: string
   platform: string
   platform_name: string
-  citation_status: 'pending' | 'scanned' | 'cited' | 'not_cited' | 'error'
+  citation_status: 'pending' | 'scanned' | 'cited' | 'not_cited' | 'error' | 'user_verified' | 'rejected'
   citation_count: number
   citation_url?: string
   citation_snippet?: string

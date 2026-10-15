@@ -9,6 +9,45 @@
       <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测；各平台 <code>supports_citation_check</code> 目前均为 false，并非官方 AI 引用监控 API。结果仅供参考。</p>
     </div>
 
+    <!-- Playbook 使用说明 -->
+    <el-collapse class="citation-playbook" model-value="[]">
+      <el-collapse-item title="观察 vs 验证 · 使用说明" name="playbook">
+        <div class="playbook-content">
+          <div class="playbook-section">
+            <h4>能做什么</h4>
+            <ul>
+              <li>通过网页检索（Jina Reader）观察你的内容是否被 AI 引用</li>
+              <li>记录观察到的引用片段和位置</li>
+              <li>人工标记验证：提供证据链接确认某平台确实引用了你的内容</li>
+            </ul>
+          </div>
+          <div class="playbook-section">
+            <h4>不能做什么</h4>
+            <ul>
+              <li>这不是官方 AI 引用监控 API</li>
+              <li>观察结果 ≠ 各平台官方引用率数据</li>
+              <li>无法保证覆盖所有 AI 模型的引用情况</li>
+            </ul>
+          </div>
+          <div class="playbook-section">
+            <h4>与可引用性评分的关系</h4>
+            <ul>
+              <li>「可引用性评分」衡量内容被引用的潜力（结构化、有引用价值）</li>
+              <li>「引用观察」记录实际被引用的证据</li>
+              <li>提高可引用性 ≠ 一定被引用，但有助于被考虑引用</li>
+            </ul>
+          </div>
+          <div class="playbook-section">
+            <h4>无 API Key 时</h4>
+            <ul>
+              <li>若未配置 Jina Reader API Key，观察请求可能返回 503 错误</li>
+              <li>此时请配置有效的 Jina API Key 后重试</li>
+            </ul>
+          </div>
+        </div>
+      </el-collapse-item>
+    </el-collapse>
+
     <!-- KPI 卡片 -->
     <div class="citation-kpi-grid" v-if="stats">
       <div class="citation-kpi-card">
@@ -393,7 +432,7 @@
           <span>{{ selectedTrack?.content_title }}</span>
         </el-form-item>
         <el-form-item label="平台标签" required>
-          <el-select v-model="verifyForm.platform" placeholder="选择平台" style="width: 100%">
+          <el-select v-model="verifyForm.platform_label" placeholder="选择平台" style="width: 100%">
             <el-option label="Kimi" value="kimi" />
             <el-option label="豆包" value="doubao" />
             <el-option label="文心" value="wenxin" />
@@ -437,6 +476,7 @@ import {
   deleteCitationTrack,
   getCitationStats,
   createCitationTrack,
+  verifyCitation,
 } from '@/api/modules/citationTracker'
 import type { AIPlatform, CitationTrack, CitationHistory } from '@/api/modules/citationTracker'
 
@@ -449,7 +489,7 @@ const detailDialogVisible = ref(false)
 // 验证对话框状态
 const verifyDialogVisible = ref(false)
 const verifyForm = reactive({
-  platform: '',
+  platform_label: '',
   evidence_url: '',
   notes: '',
   is_denied: false,
@@ -625,7 +665,7 @@ async function deleteTrack(track: CitationTrack) {
 // 打开验证对话框
 function openVerifyDialog(track: CitationTrack) {
   selectedTrack.value = track
-  verifyForm.platform = track.platform_name || track.platform || ''
+  verifyForm.platform_label = track.platform_name || track.platform || ''
   verifyForm.evidence_url = ''
   verifyForm.notes = ''
   verifyForm.is_denied = false
@@ -642,21 +682,22 @@ async function submitVerify() {
 
   verifyLoading.value = true
   try {
-    // TODO(product): 调用验证 API
-    // 临时：模拟验证成功
-    const newStatus = verifyForm.is_denied ? 'denied' : 'verified'
-
-    // 更新本地数据
-    const track = tracks.value.find(t => t.id === selectedTrack.value.id)
-    if (track) {
-      track.citation_status = newStatus
-    }
+    // 调用真 API，status 映射：verified → user_verified，denied → rejected
+    await verifyCitation(selectedTrack.value.id, {
+      status: verifyForm.is_denied ? 'rejected' : 'user_verified',
+      platform_label: verifyForm.platform_label || undefined,
+      evidence_url: verifyForm.evidence_url.trim() || undefined,
+      evidence_note: verifyForm.notes.trim() || undefined,
+    })
 
     ElMessage.success('验证成功')
     verifyDialogVisible.value = false
+    // 成功后刷新列表
+    loadTracks()
     loadStats()
   } catch (error: any) {
-    ElMessage.error('验证失败')
+    // 失败时不改变本地状态，只显示错误
+    ElMessage.error(error?.message || error?.response?.data?.detail || '验证失败')
   } finally {
     verifyLoading.value = false
   }
@@ -672,6 +713,8 @@ function getStatusType(status: string): string {
     error: 'danger',        // 错误
     verified: 'success',     // 已验证（命中）
     denied: 'info',         // 已否定
+    user_verified: 'success', // 用户已验证（命中）
+    rejected: 'info',        // 已拒绝/否定
   }
   return map[status] || ''
 }
@@ -685,6 +728,8 @@ function getStatusText(status: string): string {
     error: '错误',
     verified: '已验证',
     denied: '已否定',
+    user_verified: '已验证',
+    rejected: '已拒绝',
   }
   return map[status] || status
 }
@@ -745,6 +790,51 @@ onMounted(() => {
   background: #f1f3f4;
   color: #3c4043;
   font-size: 12px;
+}
+
+/* Playbook */
+.citation-playbook {
+  margin-bottom: 16px;
+}
+
+.citation-playbook .el-collapse-item__header {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.playbook-content {
+  padding: 4px 0;
+}
+
+.playbook-section {
+  margin-bottom: 16px;
+}
+
+.playbook-section:last-child {
+  margin-bottom: 0;
+}
+
+.playbook-section h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.playbook-section ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.playbook-section li {
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  line-height: 1.5;
+}
+
+.playbook-section li:last-child {
+  margin-bottom: 0;
 }
 
 /* KPI — unique citation-kpi-* (escape global .stat-card/.stat-icon) */
