@@ -97,10 +97,17 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """在线模式 — 连接数据库并执行迁移"""
+    section = config.get_section(config.config_ini_section, {})
+    # QA R9 BUG-047: PG 会话时区强制 UTC（迁移里的 server_default CURRENT_TIMESTAMP / 回填同样按 UTC）
+    try:
+        from backend.core.db_timezone import pg_utc_connect_args
+    except ImportError:  # pragma: no cover
+        from core.db_timezone import pg_utc_connect_args
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=pg_utc_connect_args(section.get("sqlalchemy.url", "")),
     )
     with connectable.connect() as connection:
         # PG 验证：部分 revision id 超过 alembic 默认 version_num VARCHAR(32)，

@@ -99,8 +99,14 @@ class UnifiedDatabaseManager:
         from sqlalchemy.ext.asyncio import AsyncSession
         
         # 同步引擎 - 统一命名为 engine
+        # QA R9 BUG-047: 会话时区强制 UTC，CURRENT_TIMESTAMP/now() 写入 UTC（见 core/db_timezone.py）
+        try:
+            from backend.core.db_timezone import pg_utc_connect_args
+        except ImportError:  # pragma: no cover
+            from core.db_timezone import pg_utc_connect_args
         self.engine = create_engine(
             self.config.postgresql_url,
+            connect_args=pg_utc_connect_args(self.config.postgresql_url),
             echo=False,
             pool_size=10,
             max_overflow=20,
@@ -111,6 +117,7 @@ class UnifiedDatabaseManager:
         # 异步引擎 - 统一命名为 async_engine
         self.async_engine = create_async_engine(
             self.config.postgresql_async_url,
+            connect_args=pg_utc_connect_args(self.config.postgresql_async_url),
             echo=False,
             pool_size=10,
             max_overflow=20,
