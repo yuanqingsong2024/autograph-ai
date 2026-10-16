@@ -40,9 +40,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    existing = _existing_columns()
-    drop = [name for name, _ in reversed(_COLUMNS) if name in existing]
-    if drop:
-        with op.batch_alter_table('agent_action_audit') as batch_op:
-            for name in drop:
-                batch_op.drop_column(name)
+    # 有意为空（no-op）：agent_action_audit 上新增的审计列在降级时保留，不做 drop_column。
+    # 这些列承载审计数据，删除会造成不可恢复的数据丢失；upgrade() 按列存在性幂等添加，
+    # 因此降级后再升级不会重复建列。
+    pass
