@@ -471,7 +471,7 @@ class NodeExecutor:
                 """
                 INSERT INTO publish_records
                 (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, created_at)
-                VALUES (?, NULL, ?, ?, ?, datetime('now'), ?, datetime('now'))
+                VALUES (?, NULL, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
                 """,
                 [user_id or 0, platform, platform_post_id, publish_status, error_message],
             )

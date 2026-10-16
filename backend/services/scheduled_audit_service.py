@@ -349,14 +349,15 @@ class AuditScheduler:
 
                 # 获取待执行的审计任务
                 from backend.core.database_config import db_manager
+                from backend.core.sql_time import utc_ago
 
                 upcoming = db_manager.execute_query("""
                     SELECT id FROM scheduled_audits
                     WHERE is_active = 1
-                    AND next_run_at <= datetime('now')
-                    AND (last_run_at IS NULL OR last_run_at < datetime('now', '-1 hour'))
+                    AND next_run_at <= CURRENT_TIMESTAMP
+                    AND (last_run_at IS NULL OR last_run_at < ?)
                     LIMIT 5
-                """)
+                """, [utc_ago(hours=1)])
 
                 for task_data in upcoming:
                     task_id = task_data.get('id')

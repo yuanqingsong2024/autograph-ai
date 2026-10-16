@@ -173,7 +173,7 @@ async def upload_avatar(
         # 更新数据库中的用户头像
         update_query = """
             UPDATE users 
-            SET avatar_url = ?, updated_at = datetime('now')
+            SET avatar_url = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """
         db_manager.execute_update(update_query, [avatar_url, current_user['id']])
@@ -181,7 +181,7 @@ async def upload_avatar(
         # 记录活动
         activity_query = """
             INSERT INTO user_activities (user_id, activity_type, title, description, created_at)
-            VALUES (?, 'update', '更新头像', ?, datetime('now'))
+            VALUES (?, 'update', '更新头像', ?, CURRENT_TIMESTAMP)
         """
         activity_description = f"上传了新的个人头像 (存储: {storage_type})"
         try:
@@ -309,7 +309,7 @@ async def update_profile(
             raise HTTPException(status_code=400, detail="没有提供要更新的字段")
         
         # 添加更新时间
-        update_fields.append("updated_at = datetime('now')")
+        update_fields.append("updated_at = CURRENT_TIMESTAMP")
         
         # 执行更新
         update_query = f"""
@@ -337,7 +337,7 @@ async def update_profile(
         # 记录活动
         activity_query = """
             INSERT INTO user_activities (user_id, activity_type, title, description, created_at)
-            VALUES (?, 'update', '更新资料', '修改了个人资料信息', datetime('now'))
+            VALUES (?, 'update', '更新资料', '修改了个人资料信息', CURRENT_TIMESTAMP)
         """
         try:
             db_manager.execute_update(activity_query, [current_user['id']])
@@ -541,7 +541,7 @@ async def change_password(
         # 更新密码
         update_query = """
             UPDATE users 
-            SET password_hash = ?, updated_at = datetime('now')
+            SET password_hash = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """
         db_manager.execute_update(update_query, [new_hash, current_user['id']])
@@ -549,7 +549,7 @@ async def change_password(
         # 记录活动
         activity_query = """
             INSERT INTO user_activities (user_id, activity_type, title, description, created_at)
-            VALUES (?, 'update', '修改密码', '成功修改了登录密码', datetime('now'))
+            VALUES (?, 'update', '修改密码', '成功修改了登录密码', CURRENT_TIMESTAMP)
         """
         try:
             db_manager.execute_update(activity_query, [current_user['id']])
@@ -612,7 +612,7 @@ async def update_preferences(
         # 保存到数据库
         update_query = """
             UPDATE users 
-            SET preferences = ?, updated_at = datetime('now')
+            SET preferences = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """
         db_manager.execute_update(update_query, [json.dumps(current_prefs), current_user['id']])

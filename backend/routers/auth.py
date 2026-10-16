@@ -121,7 +121,7 @@ async def login(user_login: UserLogin):
             raise HTTPException(status_code=401, detail="用户名或密码错误")
         
         # 更新最后登录时间
-        update_query = "UPDATE users SET last_login = datetime('now') WHERE id = ?"
+        update_query = "UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?"
         db_manager.execute_update(update_query, [user["id"]])
         
         # 创建JWT令牌
@@ -182,7 +182,7 @@ async def register(user_register: UserRegister):
         # 插入新用户
         insert_query = """
             INSERT INTO users (username, email, password_hash, full_name, is_active, is_admin, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'true', 'false', datetime('now'), datetime('now'))
+            VALUES (?, ?, ?, ?, 'true', 'false', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         db_manager.execute_update(insert_query, [
             user_register.username,

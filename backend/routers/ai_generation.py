@@ -177,7 +177,7 @@ async def generate_content(
             insert_query = """
                 INSERT INTO generated_contents 
                 (user_id, title, content, content_type, word_count, status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'completed', datetime('now'), datetime('now'))
+                VALUES (?, ?, ?, ?, ?, 'completed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             """
 
             db_manager.execute_update(insert_query, [
@@ -596,7 +596,7 @@ async def save_content_version(
         insert_query = """
             INSERT INTO document_versions 
             (content_id, user_id, version_name, content, title, summary, saved_at, is_auto_save)
-            VALUES (?, ?, ?, ?, ?, ?, datetime('now'), ?)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
         """
         
         db_manager.execute_update(insert_query, [
@@ -611,7 +611,7 @@ async def save_content_version(
         
         # 可选：如果不是自动保存，更新主表内容
         if not is_auto_save:
-            update_query = "UPDATE generated_contents SET content = ?, title = ?, updated_at = datetime('now') WHERE id = ?"
+            update_query = "UPDATE generated_contents SET content = ?, title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
             db_manager.execute_update(update_query, [content, title, content_id])
 
         return BaseResponse(

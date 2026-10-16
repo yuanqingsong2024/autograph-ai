@@ -261,7 +261,7 @@ class TrendingCrawler:
         query = """
             UPDATE trending_topics
             SET status = 'expired'
-            WHERE expires_at < datetime('now')
+            WHERE expires_at < CURRENT_TIMESTAMP
             AND status = 'active'
         """
         

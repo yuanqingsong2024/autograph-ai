@@ -412,11 +412,12 @@ async def get_content_stats():
                     COUNT(*) as count,
                     SUM(word_count) as words
                 FROM generated_contents 
-                WHERE user_id = ? AND created_at >= datetime('now', '-7 days')
+                WHERE user_id = ? AND created_at >= ?
                 GROUP BY DATE(created_at)
                 ORDER BY date
             """
-            trend_result = db_manager.execute_query(trend_query, [current_user["id"]])
+            from backend.core.sql_time import utc_ago
+            trend_result = db_manager.execute_query(trend_query, [current_user["id"], utc_ago(days=7)])
             
             content_stats["trend"] = []
             for row in trend_result:

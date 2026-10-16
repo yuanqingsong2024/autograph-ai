@@ -201,7 +201,7 @@ async def generate_content(
         insert_query = """
             INSERT INTO generated_content 
             (user_id, title, content, platform, status, word_count, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         db_result = db_manager.execute_update(
             insert_query,
@@ -384,7 +384,7 @@ async def create_tag(
 
         insert_query = """
             INSERT INTO content_tags (user_id, name, color, created_at)
-            VALUES (?, ?, ?, datetime('now'))
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
         """
         result = db_manager.execute_update(insert_query, [current_user["id"], name, color])
 
@@ -459,7 +459,7 @@ async def update_content_tags(
                 continue  # 跳过不属于自己的标签
 
             db_manager.execute_update(
-                "INSERT OR IGNORE INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, datetime('now'))",
+                "INSERT OR IGNORE INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
                 [content_id, tag_id]
             )
 

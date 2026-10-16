@@ -161,7 +161,7 @@ async def publish_content(
         insert_query = """
             INSERT INTO publish_records
             (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
-            VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?, datetime('now'))
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
         """
 
         db_manager.execute_update(
@@ -282,7 +282,7 @@ async def batch_publish_content(
                 insert_query = """
                     INSERT INTO publish_records
                     (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
-                    VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?, datetime('now'))
+                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
                 """
                 db_manager.execute_update(
                     insert_query,

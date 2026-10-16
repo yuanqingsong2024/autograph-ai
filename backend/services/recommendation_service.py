@@ -321,7 +321,7 @@ class RecommendationService:
             params.append(category)
         
         # 确保话题未过期
-        conditions.append("(expires_at IS NULL OR expires_at > datetime('now'))")
+        conditions.append("(expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)")
         
         where_clause = " AND ".join(conditions)
         
@@ -415,7 +415,9 @@ class RecommendationService:
             params.append(category)
         
         # 获取最近7天的话题
-        conditions.append("trending_at >= datetime('now', '-7 days')")
+        from backend.core.sql_time import utc_ago
+        conditions.append("trending_at >= ?")
+        params.append(utc_ago(days=7))
         
         where_clause = " AND ".join(conditions)
         

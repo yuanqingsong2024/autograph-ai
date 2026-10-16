@@ -93,7 +93,7 @@ def create_profile(user_id: int, name: str, organization_id: Optional[int] = Non
 
     rows = db_manager.execute_query(
         "INSERT INTO brand_profiles (user_id, organization_id, name, status, created_at, updated_at) "
-        "VALUES (?, ?, ?, 'active', datetime('now'), datetime('now')) RETURNING id",
+        "VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id",
         [user_id, organization_id, name or ""],
     )
     profile_id = int(rows[0]["id"]) if rows else 0
@@ -103,7 +103,7 @@ def create_profile(user_id: int, name: str, organization_id: Optional[int] = Non
         "(profile_id, version_no, change_note, one_liner, what_it_does, category, "
         " business_model, target_audience, personas, pain_points, competitors, "
         " differentiators, objections, customer_language, brand_voice, proof_points, goals, created_at) "
-        "VALUES (?, 1, '初始版本', '', '', '', '', '', '[]', '[]', '[]', '[]', '[]', '[]', '{}', '[]', '{}', datetime('now'))",
+        "VALUES (?, 1, '初始版本', '', '', '', '', '', '[]', '[]', '[]', '[]', '[]', '[]', '{}', '[]', '{}', CURRENT_TIMESTAMP)",
         [profile_id],
     )
     return get_profile(profile_id, user_id)
@@ -208,7 +208,7 @@ def publish_version(
 
     field_columns = [field for field in VERSION_FIELDS if field in fields]
     columns = ["profile_id", "version_no", "change_note", "created_at"] + field_columns
-    placeholders = ["?", "?", "?", "datetime('now')"] + ["?" for _ in field_columns]
+    placeholders = ["?", "?", "?", "CURRENT_TIMESTAMP"] + ["?" for _ in field_columns]
 
     values: List[Any] = [profile_id, next_version, change_note or ""]
     for field in field_columns:
@@ -223,7 +223,7 @@ def publish_version(
         values,
     )
     db_manager.execute_update(
-        "UPDATE brand_profiles SET name = ?, updated_at = datetime('now') WHERE id = ?",
+        "UPDATE brand_profiles SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
         [fields.get("name", ""), profile_id],
     )
     return get_profile(profile_id, user_id)
@@ -232,7 +232,7 @@ def publish_version(
 def archive_profile(profile_id: int, user_id: int) -> None:
     """归档（软删除）：置 status=archived。"""
     affected = db_manager.execute_update(
-        "UPDATE brand_profiles SET status = 'archived', updated_at = datetime('now') "
+        "UPDATE brand_profiles SET status = 'archived', updated_at = CURRENT_TIMESTAMP "
         "WHERE id = ? AND user_id = ?",
         [profile_id, user_id],
     )

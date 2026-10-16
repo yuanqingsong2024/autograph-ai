@@ -328,7 +328,7 @@ async def save_ai_models(
         # 如果设置为默认，先清除其他模型的默认状态
         if is_default:
             clear_default_query = """
-            UPDATE ai_model_configs SET is_default = 0, updated_at = datetime('now')
+            UPDATE ai_model_configs SET is_default = 0, updated_at = CURRENT_TIMESTAMP
             WHERE is_default = 1
             """
             db_manager.execute_update(clear_default_query, [])
@@ -339,7 +339,7 @@ async def save_ai_models(
             model_name, display_name, provider, api_key, secret_key, base_url,
             model_type, max_tokens, temperature, cost_per_1k_tokens,
             is_default, is_enabled, is_available, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         
         db_manager.execute_update(insert_query, [
@@ -422,14 +422,14 @@ async def update_ai_model(
         if config_data.get('is_default'):
             # 先清除其他模型的默认状态
             clear_default_query = """
-            UPDATE ai_model_configs SET is_default = 0, updated_at = datetime('now')
+            UPDATE ai_model_configs SET is_default = 0, updated_at = CURRENT_TIMESTAMP
             WHERE is_default = 1
             """
             db_manager.execute_update(clear_default_query, [])
             update_fields.append("is_default = 1")
         
         if update_fields:
-            update_fields.append("updated_at = datetime('now')")
+            update_fields.append("updated_at = CURRENT_TIMESTAMP")
             params.append(model_name)
             
             update_query = f"""

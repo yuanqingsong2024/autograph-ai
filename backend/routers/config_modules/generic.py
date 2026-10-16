@@ -103,7 +103,7 @@ async def create_or_update_user_config(
             # 更新现有配置
             update_query = """
             UPDATE user_configs 
-            SET config_value = ?, description = ?, updated_at = datetime('now')
+            SET config_value = ?, description = ?, updated_at = CURRENT_TIMESTAMP
             WHERE config_key = ? AND user_id = ?
             """
             
@@ -127,7 +127,7 @@ async def create_or_update_user_config(
             # 创建新配置
             insert_query = """
             INSERT INTO user_configs (config_key, config_value, description, user_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             """
             
             db_manager.execute_update(insert_query, [
@@ -364,7 +364,7 @@ async def save_config_by_type(
                 # 更新现有配置
                 update_query = """
                 UPDATE user_configs 
-                SET config_value = ?, updated_at = datetime('now')
+                SET config_value = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE config_key = ? AND user_id = ?
                 """
                 
@@ -377,7 +377,7 @@ async def save_config_by_type(
                 # 创建新配置
                 insert_query = """
                 INSERT INTO user_configs (config_key, config_value, user_id, created_at, updated_at)
-                VALUES (?, ?, ?, datetime('now'), datetime('now'))
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                 """
                 
                 db_manager.execute_update(insert_query, [

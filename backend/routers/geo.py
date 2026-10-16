@@ -858,16 +858,17 @@ async def get_tracked_brand_trend(
             raise HTTPException(status_code=404, detail="追踪品牌不存在")
         brand_name = brand_rows[0]["name"]
 
+        from backend.core.sql_time import utc_ago
         rows = db_manager.execute_query(
             """
             SELECT substr(created_at, 1, 10) as date, COUNT(*) as mentions
             FROM geo_brand_mentions
             WHERE user_id = ? AND brand_name = ?
-              AND created_at >= datetime('now', ?)
+              AND created_at >= ?
             GROUP BY substr(created_at, 1, 10)
             ORDER BY date
             """,
-            [current_user["id"], brand_name, f"-{days} days"],
+            [current_user["id"], brand_name, utc_ago(days=days)],
         )
         trend = [
             {"date": r["date"], "mentions": r["mentions"]}

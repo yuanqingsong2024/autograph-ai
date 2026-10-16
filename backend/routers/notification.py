@@ -111,7 +111,7 @@ async def mark_as_read(
         # 更新为已读
         update_query = """
             UPDATE notifications 
-            SET is_read = 1, updated_at = datetime('now')
+            SET is_read = 1, updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
         """
         
@@ -162,7 +162,7 @@ async def mark_all_as_read(current_user: dict = Depends(get_current_user)):
         # 更新所有未读通知为已读
         update_query = """
             UPDATE notifications 
-            SET is_read = 1, updated_at = datetime('now')
+            SET is_read = 1, updated_at = CURRENT_TIMESTAMP
             WHERE user_id = ? AND is_read = 0
         """
         
@@ -198,7 +198,7 @@ async def mark_notification_as_read(
         # 更新为已读
         update_query = """
             UPDATE notifications 
-            SET is_read = 1, updated_at = datetime('now')
+            SET is_read = 1, updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
         """
         
@@ -283,7 +283,7 @@ async def create_notification(
         insert_query = """
             INSERT INTO notifications 
             (user_id, title, content, type, priority, is_read, extra_data, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 0, ?, datetime('now'), datetime('now'))
+            VALUES (?, ?, ?, ?, ?, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         
         db_manager.execute_update(insert_query, [
