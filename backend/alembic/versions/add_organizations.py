@@ -45,13 +45,15 @@ def upgrade():
     )
 
     # 为 users 表添加 organization_id 外键
-    op.add_column('users', sa.Column('organization_id', sa.Integer(), nullable=True))
-    op.create_foreign_key(
-        'fk_users_organization',
-        'users', 'organizations',
-        ['organization_id'], ['id'],
-        ondelete='SET NULL'
-    )
+    # QA-1016 BUG-005: SQLite 不支持 ALTER 约束，用 batch 模式（PostgreSQL 上等价于直接 ALTER）
+    with op.batch_alter_table('users') as batch_op:
+        batch_op.add_column(sa.Column('organization_id', sa.Integer(), nullable=True))
+        batch_op.create_foreign_key(
+            'fk_users_organization',
+            'organizations',
+            ['organization_id'], ['id'],
+            ondelete='SET NULL'
+        )
 
     # 索引
     op.create_index('idx_org_members_org_id', 'organization_members', ['organization_id'])
@@ -63,7 +65,8 @@ def downgrade():
     op.drop_index('idx_users_org_id', table_name='users')
     op.drop_index('idx_org_members_user_id', table_name='organization_members')
     op.drop_index('idx_org_members_org_id', table_name='organization_members')
-    op.drop_constraint('fk_users_organization', 'users', type_='foreignkey')
-    op.drop_column('users', 'organization_id')
+    with op.batch_alter_table('users') as batch_op:
+        batch_op.drop_constraint('fk_users_organization', type_='foreignkey')
+        batch_op.drop_column('organization_id')
     op.drop_table('organization_members')
     op.drop_table('organizations')

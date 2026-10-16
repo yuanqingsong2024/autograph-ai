@@ -51,7 +51,8 @@ _db_url = os.getenv("DATABASE_URL", "").strip()
 # 优先使用 DATABASE_TYPE 判断
 if _db_type == "sqlite":
     # SQLite 模式，忽略 DATABASE_URL
-    _db_file = REPO_DIR / "database" / "autograph_ai.db"
+    # 与应用一致：允许 SQLITE_DATABASE_FILE 覆盖（QA-1016）
+    _db_file = os.getenv("SQLITE_DATABASE_FILE") or (REPO_DIR / "database" / "autograph_ai.db")
     DB_URL = f"sqlite:///{_db_file}"
 elif _db_type == "postgresql":
     _pg_host = os.getenv("PG_HOST", "localhost")
@@ -65,7 +66,8 @@ elif _db_url:
     DB_URL = _db_url
 else:
     # 默认 SQLite（开发环境）
-    _db_file = REPO_DIR / "database" / "autograph_ai.db"
+    # 与应用一致：允许 SQLITE_DATABASE_FILE 覆盖（QA-1016）
+    _db_file = os.getenv("SQLITE_DATABASE_FILE") or (REPO_DIR / "database" / "autograph_ai.db")
     DB_URL = f"sqlite:///{_db_file}"
 
 config.set_main_option("sqlalchemy.url", DB_URL)
