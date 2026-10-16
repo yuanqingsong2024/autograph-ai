@@ -102,6 +102,13 @@
               <el-icon class="nav-icon"><Key /></el-icon>
               <span class="nav-text">关键词研究</span>
             </router-link>
+            <!-- F13：Brief 由关键词研究保存后跳转，归入 SEO 组（QA-1016 BUG-009） -->
+            <router-link to="/seo/briefs" class="nav-item" :class="{ active: isActive('/seo/briefs') }" data-testid="nav-seo-briefs">
+              <el-icon class="nav-icon"><Tickets /></el-icon>
+              <el-tooltip content="GEO Briefs" :disabled="appStore.sidebar.opened" placement="right">
+                <span class="nav-text">GEO Briefs</span>
+              </el-tooltip>
+            </router-link>
             <router-link to="/seo/competitors" class="nav-item" :class="{ active: isActive('/seo/competitors') }">
               <el-icon class="nav-icon"><User /></el-icon>
               <span class="nav-text">竞品分析</span>
@@ -199,12 +206,6 @@
               <el-icon class="nav-icon"><DocumentChecked /></el-icon>
               <el-tooltip content="Schema 生成器" :disabled="appStore.sidebar.opened" placement="right">
                 <span class="nav-text">Schema 生成器</span>
-              </el-tooltip>
-            </router-link>
-            <router-link to="/seo/briefs" class="nav-item" :class="{ active: isActive('/seo/briefs') }" data-testid="nav-seo-briefs">
-              <el-icon class="nav-icon"><Tickets /></el-icon>
-              <el-tooltip content="GEO Briefs" :disabled="appStore.sidebar.opened" placement="right">
-                <span class="nav-text">GEO Briefs</span>
               </el-tooltip>
             </router-link>
           </div>
