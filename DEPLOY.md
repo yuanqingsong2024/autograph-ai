@@ -78,7 +78,7 @@ vercel login
 > **数据库时区（QA R9 BUG-047）**：应用的所有 PostgreSQL 连接（同步引擎、asyncpg 异步引擎、Alembic 迁移）在建立时都会强制会话 `timezone=UTC`（实现见 `backend/core/db_timezone.py`），因此原始 SQL 中的 `CURRENT_TIMESTAMP` / `now()` 写入的都是 UTC。库内时间列大多是 `timestamp without time zone`，存的是**不带时区的 UTC 时间**；统计接口的"今天"、按日趋势都按 UTC 计算。
 > - 无需修改服务器或数据库的 `timezone` 设置（即使是 `Asia/Shanghai` 也不影响应用写入）。
 > - 用 psql / BI 工具直接查询时，请先 `SET timezone TO 'UTC'`，或把这些列视为 UTC 解读。
-> - 如果使用 PgBouncer 的 transaction pooling，确认其允许启动参数 `options`（或在 PgBouncer 侧 `ignore_startup_parameters` 之外为该库配置 `timezone=UTC`）。
+> - 如果前面有 PgBouncer：它默认不接受 `options` 启动参数，请改为在数据库侧设置 `ALTER ROLE <app_user> SET timezone TO 'UTC'`（或 `ALTER DATABASE ... SET timezone TO 'UTC'`）。
 > - SQLite（开发环境）的 `CURRENT_TIMESTAMP` 本身就是 UTC，行为一致。
 
 ### 3.3 配置环境变量
