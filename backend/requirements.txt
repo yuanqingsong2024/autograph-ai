@@ -1,4 +1,4 @@
-fastapi>=0.109.0
+fastapi>=0.109.0,<0.120  # QA R7 BUG-046: 已验证 0.119.1（starlette 0.48.0）；0.143 行为有变化，升级需先跑全量测试再放宽上限
 uvicorn[standard]>=0.27.0
 python-multipart>=0.0.7
 pydantic[email]>=2.6.0

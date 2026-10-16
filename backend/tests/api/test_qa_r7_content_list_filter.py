@@ -13,9 +13,16 @@ def _mk(title, status, platform):
         "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [1, title, "body", status, platform])
 
 
-def test_single_list_route(app):
-    paths = [r for r in app.routes if getattr(r, "path", "") == "/api/v1/content/list" and "GET" in r.methods]
-    assert len(paths) == 1 and paths[0].endpoint.__name__ == "get_content_list_filtered"
+def test_list_route_is_filtered_version(client):
+    """QA R7 BUG-046: 行为断言（不依赖 FastAPI 路由内省 API）：/list 必须应用筛选并返回 tags 字段。"""
+    k = uuid.uuid4().hex[:8]
+    a = _mk(f"{k}-only", "pending", "xiaohongshu")
+    _mk(f"{k}-other", "draft", "xiaohongshu")
+    r = client.get("/api/v1/content/list", params={"keyword": k, "status": "pending"})
+    assert r.status_code == 200, r.text
+    items = r.json()["data"]["items"]
+    assert [i["id"] for i in items] == [a]  # 未筛选版本会把两条都返回
+    assert "tags" in items[0]  # 只有筛选版本返回 tags
 
 
 def test_list_filters(client):
