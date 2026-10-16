@@ -121,6 +121,14 @@ class CapabilitiesResponse(BaseModel):
 # API 端点
 # =============================================================================
 
+# AgentResponse.error_code -> HTTP 状态码（未列出的按 503 处理）
+_AGENT_ERROR_STATUS = {
+    "AGENT_INPUT_TOO_SHORT": 422,
+    "AGENT_INPUT_TOO_LONG": 422,
+    "AGENT_SESSION_NOT_FOUND": 404,
+    "AGENT_UNAVAILABLE": 503,
+}
+
 @router.post("/sessions", response_model=Dict[str, Any])
 async def create_session(
     request: CreateSessionRequest,
@@ -321,11 +329,14 @@ async def send_message(
         response = await runtime.run(agent_request)
 
         if not response.success:
-            return {
-                "success": False,
-                "error_code": response.error_code,
-                "error_message": response.error_message
-            }
+            # QA-1016 BUG-002: 失败不能再以 HTTP 200 返回
+            raise HTTPException(
+                status_code=_AGENT_ERROR_STATUS.get(response.error_code, 503),
+                detail={
+                    "error_code": response.error_code or "AGENT_UNAVAILABLE",
+                    "message": response.error_message,
+                },
+            )
 
         return {
             "success": True,
@@ -342,6 +353,8 @@ async def send_message(
             }
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"发送消息失败: {e}")
         raise HTTPException(status_code=503, detail={

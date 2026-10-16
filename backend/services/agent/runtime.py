@@ -186,7 +186,6 @@ class AgentRuntime:
                 # 特殊处理：content.publish 默认 fail-closed
                 if tool_id == "content.publish@v1" and not FeatureFlag.publish_enabled():
                     from .tools.write.publish_disabled import handle_publish_disabled
-                    from .tool_registry import AgentToolContext
                     ctx = AgentToolContext(
                         user_id=request.user_id,
                         organization_id=request.organization_id,
