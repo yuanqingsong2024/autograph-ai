@@ -222,25 +222,30 @@ class VersionService:
         diff_result = self._compute_diff(version_from_data, version_to_data)
         
         # 缓存对比结果
-        cache_insert = """
-            INSERT OR REPLACE INTO version_comparisons (
-                content_id, version_from, version_to,
-                diff_data, diff_summary,
-                additions_count, deletions_count, modifications_count,
-                created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """
-        
-        self.db.execute_update(cache_insert, [
-            content_id, version_from, version_to,
+        # QA R5 BUG-027: INSERT OR REPLACE 仅 SQLite 支持；改为可移植的“先更新、无则插入”
+        cache_values = [
             json.dumps(diff_result['diff_data']),
             diff_result['diff_summary'],
             diff_result['additions_count'],
             diff_result['deletions_count'],
             diff_result['modifications_count'],
-            datetime.now().isoformat()
-        ])
-        
+            datetime.now().isoformat(),
+        ]
+        updated = self.db.execute_update("""
+            UPDATE version_comparisons
+            SET diff_data = ?, diff_summary = ?, additions_count = ?, deletions_count = ?,
+                modifications_count = ?, created_at = ?
+            WHERE content_id = ? AND version_from = ? AND version_to = ?
+        """, cache_values + [content_id, version_from, version_to])
+        if not updated:
+            self.db.execute_update("""
+                INSERT INTO version_comparisons (
+                    diff_data, diff_summary,
+                    additions_count, deletions_count, modifications_count,
+                    created_at, content_id, version_from, version_to
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, cache_values + [content_id, version_from, version_to])
+
         return diff_result
     
     async def restore_version(

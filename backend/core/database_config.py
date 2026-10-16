@@ -247,6 +247,31 @@ class UnifiedDatabaseManager:
             session.commit()
             return result.rowcount
     
+    def execute_insert(self, query: str, params: Union[tuple, list] = None, id_column: str = "id"):
+        """执行 INSERT 并在同一事务内返回新行主键（QA R5 BUG-027）。
+
+        使用 ``INSERT ... RETURNING``（SQLite>=3.35 与 PostgreSQL 通用），替代 SQLite 专有且
+        跨连接无效的 last_insert_rowid 查询。
+        """
+        sql = query.rstrip().rstrip(";")
+        if "RETURNING" not in sql.upper():
+            sql = f"{sql} RETURNING {id_column}"
+        if self.db_type == 'sqlite':
+            with self.get_sqlite_connection() as conn:
+                row = conn.execute(sql, params or []).fetchone()
+                conn.commit()
+                return row[0] if row else None
+        from sqlalchemy import text
+        with self.get_postgresql_session() as session:
+            bind = {}
+            if params:
+                for i, p in enumerate(params):
+                    sql = sql.replace('?', f':param_{i}', 1)
+                    bind[f"param_{i}"] = p
+            row = session.execute(text(sql), bind).fetchone()
+            session.commit()
+            return row[0] if row else None
+
     def test_connection(self) -> bool:
         """测试数据库连接"""
         try:

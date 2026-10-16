@@ -459,7 +459,8 @@ async def update_content_tags(
                 continue  # 跳过不属于自己的标签
 
             db_manager.execute_update(
-                "INSERT OR IGNORE INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
+                "INSERT INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                "ON CONFLICT (content_id, tag_id) DO NOTHING"  # QA R5 BUG-027,
                 [content_id, tag_id]
             )
 

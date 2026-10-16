@@ -545,17 +545,10 @@ class RecommendationService:
         stats = await self._calculate_user_statistics(user_id)
         
         # 更新或插入用户画像
-        query = """
-            INSERT OR REPLACE INTO user_profiles (
-                user_id, content_type_preferences, platform_preferences,
-                category_preferences, creation_time_pattern,
-                total_contents, total_published, avg_content_quality,
-                active_days, last_active_at, profile_updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """
-        
-        self.db.execute_update(query, [
-            user_id,
+        # QA R5 BUG-027: INSERT OR REPLACE 仅 SQLite 支持（且 user_profiles 无 user_id 唯一约束，
+        # 原写法会不断插入新行）；改为可移植的“先按 user_id 更新、无则插入”
+        now_iso = datetime.now().isoformat()
+        values = [
             json.dumps(type_prefs),
             json.dumps(platform_prefs),
             json.dumps(category_prefs),
@@ -564,10 +557,27 @@ class RecommendationService:
             stats['total_published'],
             stats['avg_quality'],
             stats['active_days'],
-            datetime.now().isoformat(),
-            datetime.now().isoformat()
-        ])
-    
+            now_iso,
+            now_iso,
+        ]
+        updated = self.db.execute_update("""
+            UPDATE user_profiles SET
+                content_type_preferences = ?, platform_preferences = ?,
+                category_preferences = ?, creation_time_pattern = ?,
+                total_contents = ?, total_published = ?, avg_content_quality = ?,
+                active_days = ?, last_active_at = ?, profile_updated_at = ?
+            WHERE user_id = ?
+        """, values + [user_id])
+        if not updated:
+            self.db.execute_update("""
+                INSERT INTO user_profiles (
+                    content_type_preferences, platform_preferences,
+                    category_preferences, creation_time_pattern,
+                    total_contents, total_published, avg_content_quality,
+                    active_days, last_active_at, profile_updated_at, user_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, values + [user_id])
+
     async def _analyze_content_type_preferences(
         self,
         user_id: int

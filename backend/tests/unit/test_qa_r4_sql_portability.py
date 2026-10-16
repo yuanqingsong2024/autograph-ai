@@ -5,16 +5,18 @@ from pathlib import Path
 from backend.core.sql_time import utc_ago
 
 BACKEND = Path(__file__).resolve().parents[2]
+# QA R5 BUG-027: 同时禁止 INSERT OR IGNORE/REPLACE 与 last_insert_rowid()
+PATTERN = re.compile(r"datetime\(\s*'now'|INSERT\s+OR\s+(IGNORE|REPLACE)\b|last_insert_rowid\s*\(", re.I)
 SKIP = {"tests", "migrations", "alembic", "venv", ".venv", "__pycache__"}
 
 
-def test_no_sqlite_datetime_now_in_runtime_sql():
+def test_no_sqlite_only_sql_in_runtime_code():
     bad = []
     for p in BACKEND.rglob("*.py"):
         if SKIP & set(p.relative_to(BACKEND).parts) or p.name == "sql_time.py":
             continue
         for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
-            if re.search(r"datetime\(\s*'now'", line):
+            if PATTERN.search(line.split("#", 1)[0]):  # 忽略注释
                 bad.append(f"{p.relative_to(BACKEND)}:{i}")
     assert not bad, bad
 
@@ -36,3 +38,27 @@ def test_register_writes_real_db():
         })
     assert r.status_code == 200, r.text
     assert r.json()["user"]["username"] == name
+
+
+def test_execute_insert_returns_id_in_same_transaction():
+    """QA R5 BUG-027：RETURNING id 取代 last_insert_rowid()，SQLite/PG 通用。"""
+    from backend.core.database_config import db_manager
+    q = ("INSERT INTO generated_contents (user_id, title, content, status, created_at, updated_at) "
+         "VALUES (?, ?, ?, 'draft', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+    a = db_manager.execute_insert(q, [1, "r5-a", "x"])
+    b = db_manager.execute_insert(q, [1, "r5-b", "y"])
+    assert isinstance(a, int) and b == a + 1
+    assert db_manager.execute_query("SELECT title FROM generated_contents WHERE id = ?", [b])[0]["title"] == "r5-b"
+
+
+def test_tag_relation_insert_is_idempotent():
+    from backend.core.database_config import db_manager
+    tag = db_manager.execute_insert(
+        "INSERT INTO content_tags (user_id, name, color, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
+        [1, "r5-tag", "#000"])
+    sql = ("INSERT INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+           "ON CONFLICT (content_id, tag_id) DO NOTHING")
+    db_manager.execute_update(sql, [987654, tag])
+    db_manager.execute_update(sql, [987654, tag])
+    n = db_manager.execute_query("SELECT COUNT(*) AS n FROM content_tag_relations WHERE content_id = ?", [987654])[0]["n"]
+    assert n == 1

@@ -124,7 +124,7 @@ class TrendingRepository:
         批量插入或更新话题（基于 source + source_id 去重）
         
         **Property 3: Upsert prevents duplicate entries**
-        使用 INSERT OR REPLACE 确保同一 (source, source_id) 只有一条记录
+        使用 ON CONFLICT upsert 确保同一 (source, source_id) 只有一条记录
         
         Args:
             topics: 话题列表，每个话题包含：

@@ -286,7 +286,7 @@ async def create_notification(
             VALUES (?, ?, ?, ?, ?, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         
-        db_manager.execute_update(insert_query, [
+        notification_id = db_manager.execute_insert(insert_query, [
             current_user["id"],
             title,
             content,
@@ -294,11 +294,7 @@ async def create_notification(
             priority,
             json.dumps(extra_data)
         ])
-        
-        # 获取刚插入的记录ID
-        last_id_query = "SELECT last_insert_rowid() as id"
-        last_id_result = db_manager.execute_query(last_id_query)
-        notification_id = last_id_result[0]["id"] if last_id_result else None
+        # QA R5 BUG-027: 同一事务 RETURNING id，替代 last_insert_rowid()
         
         return BaseResponse(
             message="通知创建成功",

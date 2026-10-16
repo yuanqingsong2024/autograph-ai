@@ -180,22 +180,17 @@ async def generate_content(
                 VALUES (?, ?, ?, ?, ?, 'completed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             """
 
-            db_manager.execute_update(insert_query, [
+            content_id = db_manager.execute_insert(insert_query, [
                 current_user["id"],
                 title,
                 generated_content,
                 content_type,
                 word_count
             ])
-
-            # 获取刚插入的记录ID
-            last_id_query = "SELECT last_insert_rowid() as id"
-            last_id_result = db_manager.execute_query(last_id_query)
-            content_id = last_id_result[0]["id"] if last_id_result else None
+            # QA R5 BUG-027: 同一事务 RETURNING id，替代 last_insert_rowid()
         except Exception as db_error:
             logger.error(f"保存生成内容到数据库失败: {db_error}")
-            import random
-            content_id = random.randint(1000, 9999)
+            content_id = None  # QA R5: 不再返回随机伪造的 ID
 
         return BaseResponse(
             message="内容生成成功",
