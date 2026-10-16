@@ -471,6 +471,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
         401: ErrorCode.UNAUTHORIZED,
         403: ErrorCode.FORBIDDEN,
         404: ErrorCode.CONFIG_NOT_FOUND,
+        422: ErrorCode.VALIDATION_FAILED,  # QA-1016 BUG-011: 业务校验 422 不再报 INTERNAL_ERROR
         429: ErrorCode.RATE_LIMIT_EXCEEDED,
         500: ErrorCode.INTERNAL_ERROR,
         502: ErrorCode.SERVICE_CONNECTION_FAILED,
@@ -479,6 +480,14 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     }
     
     error_code = error_code_map.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
+    error_code_value = error_code.value
+    message = exc.detail or ErrorCode.get_user_message(error_code)
+    extra_content = {}
+    # 路由显式给出的业务错误码（detail={"error_code": ..., "message": ...}）优先保留
+    if isinstance(exc.detail, dict) and exc.detail.get("error_code"):
+        error_code_value = exc.detail["error_code"]
+        message = exc.detail.get("message") or ErrorCode.get_user_message(error_code)
+        extra_content["detail"] = exc.detail
     
     error_logger.warning(
         f"HTTPException: {exc.status_code} - {exc.detail}",
@@ -493,9 +502,10 @@ async def http_exception_handler(request: Request, exc: HTTPException):
         status_code=exc.status_code,
         content={
             "status": "error",
-            "error_code": error_code.value,
-            "message": exc.detail or ErrorCode.get_user_message(error_code),
-            "timestamp": datetime.now().isoformat()
+            "error_code": error_code_value,
+            "message": message,
+            "timestamp": datetime.now().isoformat(),
+            **extra_content,
         }
     )
 
