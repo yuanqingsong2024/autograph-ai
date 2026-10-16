@@ -720,6 +720,12 @@ class AuditPage(Base):
     geo_score = Column(Float, nullable=True)
     word_count = Column(Integer, default=0)
     issues = Column(Text, nullable=True)  # JSON 格式的问题列表
+    # QA R4 BUG-023: 服务写入、路由读取的字段此前未映射（/pages 500）
+    seo_result = Column(Text, nullable=True)  # JSON
+    geo_result = Column(Text, nullable=True)  # JSON
+    error_message = Column(Text, nullable=True)
+    crawled_at = Column(DateTime, nullable=True)
+    analyzed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
