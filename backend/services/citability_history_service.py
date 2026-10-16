@@ -270,8 +270,7 @@ class CitabilityHistoryService:
                 query = query.filter(GeoCitabilityRun.label == label)
             elif content_hash:
                 query = query.filter(GeoCitabilityRun.content_hash == content_hash)
-            else:
-                return [], 0
+            # QA-1016 BUG-006: 不带过滤条件时列出当前用户的全部记录（此前直接返回空）
 
             total = query.count()
             runs = (

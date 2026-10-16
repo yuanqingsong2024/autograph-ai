@@ -608,6 +608,8 @@ async def batch_analyze(
 @router.get("/history", response_model=dict)
 async def list_history(
     content_hash: Optional[str] = Query(None, description="按内容 hash 过滤"),
+    url: Optional[str] = Query(None, description="按 URL 过滤"),
+    label: Optional[str] = Query(None, description="按标签过滤"),
     limit: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -620,7 +622,10 @@ async def list_history(
     user_id = current_user.get('id', 1)
     history_service = CitabilityHistoryService(db, user_id)
 
+    # QA-1016 BUG-006: list_runs 已返回 dict 列表，不能再走 _run_to_dict（期望 ORM 对象）
     runs, total = history_service.list_runs(
+        url=url,
+        label=label,
         content_hash=content_hash,
         limit=limit
     )
@@ -628,7 +633,8 @@ async def list_history(
     return {
         "success": True,
         "data": {
-            "runs": [history_service._run_to_dict(run) for run in runs],
+            "runs": runs,
+            "items": runs,  # 前端 seoGrowth.history 读取 data.items
             "total": total,
             "limit": limit
         }
