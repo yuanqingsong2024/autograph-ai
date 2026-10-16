@@ -65,6 +65,8 @@
 | 对象存储 | MinIO（可选）/ Railway 内置 PostgreSQL | |
 | 部署 | Vercel（前端）+ Railway（后端 + PostgreSQL）| ~$10/月 |
 
+> 时间约定：数据库中的时间统一按 **UTC** 存储（PostgreSQL 连接强制会话 `timezone=UTC`，SQLite 的 `CURRENT_TIMESTAMP` 本身为 UTC），详见 [DEPLOY.md](DEPLOY.md#33-配置环境变量) 中的"数据库时区"说明。
+
 ### 系统架构
 
 ```
