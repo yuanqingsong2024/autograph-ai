@@ -562,15 +562,17 @@ class AgentRuntime:
                         parts.append(f"\n\n_{data['disclaimer']}_")
 
                 elif data.get("type") == "capabilities":
-                    if "message" in data:
-                        parts.append(f"\n\n{data['message']}")
+                    pass  # message 已在上方追加（QA-1016 R1 BUG-017）
 
                 # 导航结果
                 elif data.get("type") == "navigation":
-                    parts.append(data.get("message", "好的，正在打开..."))
+                    # QA-1016 R1 BUG-017: message 已在上方统一追加，这里只补默认文案
+                    if "message" not in data:
+                        parts.append("好的，正在打开...")
 
                 elif data.get("type") == "navigation_suggestions":
-                    parts.append(data.get("message", "以下是可用的功能："))
+                    if "message" not in data:
+                        parts.append("以下是可用的功能：")
 
             elif result.error:
                 parts.append(f"⚠️ {result.error}")

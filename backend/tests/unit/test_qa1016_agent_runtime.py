@@ -91,3 +91,25 @@ def test_router_maps_failures_to_http_status(monkeypatch, code, status):
         ))
     assert ei.value.status_code == status
     assert ei.value.detail["error_code"] == code
+
+
+@pytest.mark.parametrize("dtype", ["navigation", "navigation_suggestions", "capabilities"])
+def test_compose_does_not_duplicate_message(dtype):
+    """QA-1016 R1 BUG-017（R1-03）：导航类回复不重复。"""
+    from backend.services.agent import AgentRuntime
+    from backend.services.agent.tool_registry import ToolResult
+
+    msg = "好的，正在打开「关键词研究」"
+    text = AgentRuntime()._compose_tool_results([("x", ToolResult(success=True, data={"type": dtype, "message": msg}))])
+    assert text.count(msg) == 1
+
+
+def test_send_message_navigation_reply_not_duplicated(agent_db):
+    from backend.services.agent import AgentRuntime, AgentRequest
+
+    resp = asyncio.run(AgentRuntime().run(AgentRequest(
+        user_id=1, organization_id=None, session_id=None, content="帮我分析关键词 AI写作工具",
+    )))
+    content = (resp.assistant_message or {}).get("content", "")
+    lines = [l for l in content.splitlines() if l.strip()]
+    assert len(lines) == len(set(lines)), content
