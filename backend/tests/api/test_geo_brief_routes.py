@@ -10,6 +10,7 @@ GEO Brief 路由测试 - F2 功能测试
 - 转创作中心路由存在
 """
 
+from backend.tests.route_utils import flat_routes
 import pytest
 
 
@@ -20,7 +21,7 @@ class TestGeoBriefRoutes:
         """GEO Brief 核心路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         brief_paths = [p for p in paths if 'briefs' in p and 'geo' in p]
         
         assert len(brief_paths) > 0, "GEO Brief 路由未注册"
@@ -29,7 +30,7 @@ class TestGeoBriefRoutes:
         """GET /api/v1/geo/briefs - 列表路由"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         assert '/api/v1/geo/briefs' in paths
 
     def test_brief_create_post(self):
@@ -37,7 +38,7 @@ class TestGeoBriefRoutes:
         from backend.main import app
         
         # 检查路由存在（方法在路由定义中）
-        for route in app.routes:
+        for route in flat_routes(app):
             if hasattr(route, 'path') and route.path == '/api/v1/geo/briefs':
                 methods = getattr(route, 'methods', set())
                 assert 'POST' in methods, "创建路由缺少 POST 方法"
@@ -48,7 +49,7 @@ class TestGeoBriefRoutes:
         """GET /api/v1/geo/briefs/{id} - 详情路由"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         detail_paths = [p for p in paths if 'briefs' in p and '{brief_id}' in p]
         assert len(detail_paths) > 0, "详情路由未注册"
 
@@ -58,7 +59,7 @@ class TestGeoBriefRoutes:
         
         # 查找所有与 detail 路径相关的路由
         found_patch = False
-        for route in app.routes:
+        for route in flat_routes(app):
             if hasattr(route, 'path') and 'briefs' in route.path and '{brief_id}' in route.path:
                 methods = getattr(route, 'methods', set())
                 if 'PATCH' in methods:
@@ -71,7 +72,7 @@ class TestGeoBriefRoutes:
         from backend.main import app
         
         found_delete = False
-        for route in app.routes:
+        for route in flat_routes(app):
             if hasattr(route, 'path') and 'briefs' in route.path and '{brief_id}' in route.path:
                 methods = getattr(route, 'methods', set())
                 if 'DELETE' in methods:
@@ -83,7 +84,7 @@ class TestGeoBriefRoutes:
         """GET /api/v1/geo/briefs/{id}/export - 导出 Markdown"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         export_paths = [p for p in paths if 'briefs' in p and 'export' in p]
         assert len(export_paths) > 0, "导出路由未注册"
 
@@ -91,7 +92,7 @@ class TestGeoBriefRoutes:
         """POST /api/v1/geo/briefs/{id}/generation-seed - 转创作中心"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         seed_paths = [p for p in paths if 'briefs' in p and 'generation-seed' in p]
         assert len(seed_paths) > 0, "转创作中心路由未注册"
 
@@ -101,7 +102,7 @@ class TestGeoBriefRoutes:
         
         # 收集所有 brief 路由的 HTTP 方法
         found_methods = set()
-        for route in app.routes:
+        for route in flat_routes(app):
             if hasattr(route, 'path') and 'briefs' in route.path:
                 methods = getattr(route, 'methods', set())
                 found_methods.update(methods)

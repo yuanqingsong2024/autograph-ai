@@ -14,6 +14,7 @@
 - /geo-audit/citations → 410
 """
 
+from backend.tests.route_utils import flat_routes
 import pytest
 from unittest.mock import patch, MagicMock, AsyncMock
 from httpx import ASGITransport, AsyncClient
@@ -69,7 +70,7 @@ class TestCitationObservationRoutes:
         from backend.main import app
         
         # 确认路由存在
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         assert '/api/v1/geo-audit/citations' in paths or any('citations' in p for p in paths)
 
     def test_stats_no_citation_rate(self):
@@ -77,7 +78,7 @@ class TestCitationObservationRoutes:
         # 路由存在性测试
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         assert any('citation' in p and 'stats' in p for p in paths)
 
 
@@ -88,7 +89,7 @@ class TestCitationVerification:
         """3.5.3: verification 路由存在或计划实现"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         # 检查是否存在 verification 相关路由
         has_verification = any('citation' in p and 'verification' in p for p in paths)

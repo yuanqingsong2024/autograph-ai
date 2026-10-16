@@ -9,6 +9,7 @@ F14: Citation Verify API 测试（路由逻辑验证）
 
 注：DB 相关测试（404/422）需集成测试环境，本测试文件覆盖路由和模型逻辑。
 """
+from backend.tests.route_utils import flat_routes
 import pytest
 
 
@@ -18,7 +19,7 @@ class TestCitationVerifyRoute:
     def test_verify_route_exists(self):
         """路由存在：POST /citation/verify/{track_id}"""
         from backend.main import app
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         assert any('/citation/verify' in p for p in paths)
 
     def test_verify_request_model_has_correct_fields(self):

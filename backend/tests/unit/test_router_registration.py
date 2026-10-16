@@ -4,6 +4,7 @@
 运行方式: backend/venv/bin/python -m pytest backend/tests/unit/test_router_registration.py -v
 """
 
+from backend.tests.route_utils import flat_routes
 import pytest
 
 
@@ -16,7 +17,7 @@ class TestRouterRegistration:
         
         # 收集所有注册的路由路径
         registered_paths = set()
-        for route in app.routes:
+        for route in flat_routes(app):
             if hasattr(route, 'path'):
                 registered_paths.add(route.path)
         
@@ -57,7 +58,7 @@ class TestRouterRegistration:
         """GEO Score 路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         geo_score_paths = [p for p in paths if 'geo-score' in p]
         
         assert len(geo_score_paths) > 0, "GEO Score 路由未注册"
@@ -67,7 +68,7 @@ class TestRouterRegistration:
         """配额路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         quota_paths = [p for p in paths if 'quota' in p]
         
         assert len(quota_paths) > 0, "配额路由未注册"
@@ -77,7 +78,7 @@ class TestRouterRegistration:
         """依赖 google.auth 的路由可缺失但不影响核心功能"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         # 至少核心 GEO 功能要可用
         core_available = any('geo-score' in p for p in paths)
@@ -91,7 +92,7 @@ class TestGeoBriefRoutes:
         """GEO Brief 路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         brief_paths = [p for p in paths if 'briefs' in p]
         
         assert len(brief_paths) > 0, "GEO Brief 路由未注册"
@@ -101,7 +102,7 @@ class TestGeoBriefRoutes:
         """GEO Brief 列表路由支持分页"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         # 确认有 GET /api/v1/geo/briefs 路由
         briefs_get = [p for p in paths if p == '/api/v1/geo/briefs']
@@ -115,7 +116,7 @@ class TestEeatRoutes:
         """E-E-A-T 分析路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         assert '/api/v1/geo/eeat/analyze' in paths, "E-E-A-T 分析路由未注册"
 
@@ -123,7 +124,7 @@ class TestEeatRoutes:
         """E-E-A-T 清单路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         assert '/api/v1/geo/eeat/checklists' in paths, "E-E-A-T 清单路由未注册"
 
@@ -135,7 +136,7 @@ class TestSchemaRoutes:
         """Schema 生成路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         assert '/api/v1/geo/schema/generate' in paths, "Schema 生成路由未注册"
 
@@ -143,6 +144,6 @@ class TestSchemaRoutes:
         """Schema 验证路由已注册"""
         from backend.main import app
         
-        paths = [r.path for r in app.routes if hasattr(r, 'path')]
+        paths = [r.path for r in flat_routes(app) if hasattr(r, 'path')]
         
         assert '/api/v1/geo/schema/validate' in paths, "Schema 验证路由未注册"
