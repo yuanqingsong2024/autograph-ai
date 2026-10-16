@@ -386,11 +386,12 @@ async def create_tag(
             INSERT INTO content_tags (user_id, name, color, created_at)
             VALUES (?, ?, ?, CURRENT_TIMESTAMP)
         """
-        result = db_manager.execute_update(insert_query, [current_user["id"], name, color])
+        # QA R5 BUG-036: execute_update 只返回行数，改用 RETURNING 拿真实 id
+        tag_id = db_manager.execute_insert(insert_query, [current_user["id"], name, color])
 
         return BaseResponse(
             message="创建成功",
-            data={"id": result.lastrowid if hasattr(result, "lastrowid") else None, "name": name, "color": color}
+            data={"id": tag_id, "name": name, "color": color}
         )
     except HTTPException:
         raise
@@ -460,7 +461,7 @@ async def update_content_tags(
 
             db_manager.execute_update(
                 "INSERT INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
-                "ON CONFLICT (content_id, tag_id) DO NOTHING"  # QA R5 BUG-027,
+                "ON CONFLICT (content_id, tag_id) DO NOTHING",  # QA R5 BUG-027 / BUG-031
                 [content_id, tag_id]
             )
 
