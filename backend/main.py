@@ -239,6 +239,13 @@ async def lifespan(app: FastAPI):
             yield
             return
 
+        # QA R2: 启动时默认不访问外部站点（Reddit/Google Trends 等）。
+        # 需要后台定时刷新时显式设置 TRENDING_SCHEDULER_ENABLED=1。
+        if os.getenv("TRENDING_SCHEDULER_ENABLED", "").strip().lower() not in ("1", "true", "yes", "on"):
+            startup_logger.info("热门话题后台调度器未启用（设置 TRENDING_SCHEDULER_ENABLED=1 开启），启动不访问外部数据源")
+            yield
+            return
+
         # 初始化 TrendingRepository（数据库访问层）
         trending_repository = init_trending_repository()
         startup_logger.info("TrendingRepository 初始化完成")
@@ -257,9 +264,8 @@ async def lifespan(app: FastAPI):
             startup_logger.info("后台调度器：开始刷新热门话题数据到数据库")
             try:
                 topics = await unified_adapter.get_mixed_trending(limit=50)
-                # 保存到数据库
-                for topic in topics:
-                    await trending_repository.save_topic(topic.to_dict())
+                # 保存到数据库（QA R2: 仓储无 save_topic，使用批量 upsert_topics）
+                await trending_repository.upsert_topics([t.to_dict() for t in topics])
                 startup_logger.info(
                     f"后台调度器：刷新完成，获取 {len(topics)} 个话题"
                 )

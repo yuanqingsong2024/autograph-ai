@@ -216,6 +216,13 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8888
 ```
 
+> ⚠️ `pip install -r requirements.txt` **必须在 `backend/` 目录下执行**：其中的 `-e ../autograph-content-sdk`
+> 是相对当前工作目录解析的，在仓库根目录执行会找不到 SDK。
+> 在仓库根目录时请先 `cd backend` 再安装（或先单独执行 `pip install -e autograph-content-sdk`）。
+>
+> 热门话题后台调度器默认**不启用**，启动时不会访问 Reddit / Google Trends 等外部站点；
+> 需要定时刷新时设置环境变量 `TRENDING_SCHEDULER_ENABLED=1`（`SKIP_SCHEDULER` 仍可强制跳过）。
+
 **前端（新窗口）：**
 ```bash
 cd frontend
