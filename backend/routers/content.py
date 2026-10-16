@@ -72,7 +72,7 @@ async def get_content_list(
         raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
 
 
-@router.get("/{content_id}")
+@router.get("/{content_id:int}")  # QA R6: 避免吞掉 GET /tags
 async def get_content_detail(
     content_id: int,
     current_user: dict = Depends(get_current_user),
@@ -106,7 +106,7 @@ async def get_content_detail(
         raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
 
 
-@router.delete("/{content_id}")
+@router.delete("/{content_id:int}")
 async def delete_content(
     content_id: int,
     current_user: dict = Depends(get_current_user),
