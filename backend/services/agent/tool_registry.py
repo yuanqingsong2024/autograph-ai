@@ -294,6 +294,85 @@ class ToolRegistry:
             handle_capabilities_read
         )
 
+        # P1 写工具
+        from .tools.write import (
+            handle_save_draft,
+            handle_start_tracking,
+            handle_publish_disabled,
+        )
+
+        self.register_tool(
+            AgentToolSpec(
+                id="content.save_draft@v1",
+                name="保存内容草稿",
+                description="将生成的内容保存为草稿（不发布）",
+                category=ToolCategory.CONTENT,
+                read_only=False,
+                risk_level=RiskLevel.MEDIUM,
+                confirmation=ConfirmationType.ON_WRITE,
+                idempotency_required=True,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string", "description": "草稿标题"},
+                        "content": {"type": "string", "description": "正文"},
+                        "platform": {"type": "string", "description": "目标平台"},
+                        "content_type": {"type": "string", "description": "内容类型"},
+                        "brand_id": {"type": "integer", "description": "品牌档案 ID"},
+                    },
+                    "required": ["title", "content"],
+                },
+            ),
+            handle_save_draft,
+        )
+
+        self.register_tool(
+            AgentToolSpec(
+                id="citation.start_tracking@v1",
+                name="创建引用追踪",
+                description="为品牌/URL/关键词创建 AI 引用追踪",
+                category=ToolCategory.CITATION,
+                read_only=False,
+                risk_level=RiskLevel.HIGH,
+                confirmation=ConfirmationType.ON_WRITE,
+                idempotency_required=True,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "target_name": {"type": "string", "description": "品牌或目标名"},
+                        "target_url": {"type": "string", "description": "目标 URL"},
+                        "keywords": {"type": "array", "description": "关键词列表"},
+                        "brand_id": {"type": "integer", "description": "品牌档案 ID"},
+                        "platforms": {"type": "array", "description": "AI 平台列表"},
+                        "schedule": {"type": "string", "description": "扫描计划"},
+                    },
+                },
+            ),
+            handle_start_tracking,
+        )
+
+        self.register_tool(
+            AgentToolSpec(
+                id="content.publish@v1",
+                name="发布内容",
+                description="发布内容到外部平台（默认关闭，fail-closed）",
+                category=ToolCategory.CONTENT,
+                read_only=False,
+                risk_level=RiskLevel.CRITICAL,
+                confirmation=ConfirmationType.ALWAYS,
+                idempotency_required=True,
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "draft_id": {"type": "integer", "description": "草稿 ID"},
+                        "platform": {"type": "string", "description": "发布平台"},
+                    },
+                    "required": ["draft_id"],
+                },
+            ),
+            handle_publish_disabled,
+        )
+
         self._initialized = True
         logger.info(f"MVP 工具初始化完成，共 {len(self._tools)} 个工具")
 

@@ -11,13 +11,15 @@ Agent 智能助手服务
 - session_service.py: 会话和消息仓储
 - tools/: 工具实现
 """
-from .runtime import AgentRuntime
+from .runtime import AgentRuntime, AgentRequest, AgentResponse
 from .intent_router import IntentRouter
 from .tool_registry import ToolRegistry, get_tool_registry
 from .session_service import SessionService
 
 __all__ = [
     "AgentRuntime",
+    "AgentRequest",
+    "AgentResponse",
     "IntentRouter",
     "ToolRegistry",
     "get_tool_registry",

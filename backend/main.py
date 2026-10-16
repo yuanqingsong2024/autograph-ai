@@ -810,6 +810,13 @@ try:
 except ImportError as e:
     logger.warning(f"⚠️ quota 路由导入失败: {e}")
 
+# Agent 智能助手路由（router 内部已有 prefix="/api/v1/agent"）
+try:
+    from backend.routers import agent
+    _safe_include_router(agent.router, "Agent 智能助手")
+except ImportError as e:
+    logger.warning(f"⚠️ agent 路由导入失败: {e}")
+
 # GEO 搜索采样路由
 try:
     from backend.routers import geo_sampling
