@@ -133,6 +133,42 @@ class GeneratedContent(Base):
     versions = relationship("DocumentVersion", back_populates="content_ref", cascade="all, delete-orphan", order_by="desc(DocumentVersion.saved_at)")
 
 
+class GeneratedContentRecord(Base):
+    """AI 生成内容记录（表 generated_contents，QA R5 BUG-026）。
+
+    ai_generation / statistics / content_repository / recommendation / version_service 以原始 SQL 读写此表，
+    此前只存在于部分开发库中，新安装缺表导致 500。is_deleted 用整数 0/1（原始 SQL 以 = 0 比较）。
+    """
+    __tablename__ = 'generated_contents'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    title = Column(String(500), nullable=True)
+    content = Column(Text, nullable=True)
+    summary = Column(Text, nullable=True)
+    content_type = Column(String(50), nullable=True)
+    platform = Column(String(50), nullable=True)
+    target_platform = Column(String(50), nullable=True)
+    style = Column(String(50), nullable=True)
+    tags = Column(Text, nullable=True)
+    keywords = Column(Text, nullable=True)
+    extracted_keywords = Column(Text, nullable=True)
+    source_data_ids = Column(Text, nullable=True)
+    generation_params = Column(Text, nullable=True)
+    word_count = Column(Integer, default=0)
+    char_count = Column(Integer, default=0)
+    sentence_count = Column(Integer, default=0)
+    paragraph_count = Column(Integer, default=0)
+    quality_score = Column(Float, nullable=True)
+    quality_details = Column(Text, nullable=True)
+    seo_score = Column(Float, nullable=True)
+    seo_details = Column(Text, nullable=True)
+    status = Column(String(20), default='draft', index=True)
+    is_deleted = Column(Integer, default=0, nullable=True)
+    created_at = Column(DateTime, default=func.now(), index=True)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
 class DocumentVersion(Base):
     """文章版本和草稿记录模型"""
     __tablename__ = 'document_versions'
