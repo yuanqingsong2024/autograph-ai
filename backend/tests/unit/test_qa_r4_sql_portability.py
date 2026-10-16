@@ -21,3 +21,18 @@ def test_no_sqlite_datetime_now_in_runtime_sql():
 
 def test_utc_ago_format():
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", utc_ago(days=7))
+
+
+def test_register_writes_real_db():
+    """BUG-021：注册走真实测试库（SQLite 临时库 / PG 测试库），不 mock SQL。"""
+    import uuid
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    name = "r4_" + uuid.uuid4().hex[:8]
+    with TestClient(app) as c:
+        r = c.post("/api/auth/register", json={
+            "username": name, "email": f"{name}@example.com",
+            "password": "Password123!", "confirm_password": "Password123!",
+        })
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["username"] == name
