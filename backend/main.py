@@ -516,32 +516,8 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
 
 
-@app.exception_handler(Exception)
-async def general_exception_handler(request: Request, exc: Exception):
-    """
-    通用异常全局处理器
-
-    处理所有未捕获的异常，返回统一格式的错误响应
-    Validates: Requirements 4.2, 6.4
-    """
-    error_logger.exception(
-        f"Unhandled Exception: {type(exc).__name__} - {str(exc)}",
-        extra={
-            "path": request.url.path,
-            "method": request.method,
-            "exception_type": type(exc).__name__
-        }
-    )
-
-    return JSONResponse(
-        status_code=500,
-        content={
-            "status": "error",
-            "error_code": ErrorCode.INTERNAL_ERROR.value,
-            "message": "服务器内部错误，请稍后重试",
-            "timestamp": datetime.now().isoformat()
-        }
-    )
+# QA R7 BUG-042: 原 general_exception_handler 被下方同类型处理器覆盖从未生效，已删除；
+# 堆栈日志并入 rfc7807_exception_handler。
 
 
 @app.exception_handler(Exception)
@@ -561,8 +537,10 @@ async def rfc7807_exception_handler(request: Request, exc: Exception):
         correlation_id=correlation_id
     )
 
-    error_logger.error(
-        f"RFC7807 Error: {problem.error_code} - {problem.title}",
+    # QA R7 BUG-042: 用 exception 记录完整 Traceback（处理器在 except 之外被调用，显式传 exc_info）
+    error_logger.exception(
+        f"RFC7807 Error: {problem.error_code} - {problem.title}: {type(exc).__name__}: {exc}",
+        exc_info=(type(exc), exc, exc.__traceback__),
         extra={
             "correlation_id": correlation_id,
             "path": request.url.path,
