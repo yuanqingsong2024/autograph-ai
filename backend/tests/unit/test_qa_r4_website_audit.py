@@ -91,3 +91,12 @@ def test_pages_endpoints_return_analyzed_at_without_500(db, monkeypatch):
     failed = [p for p in items if p["status"] == "failed"][0]
     d2 = asyncio.run(router_mod.get_page_detail(report_id=rid, page_id=failed["id"], db=db, current_user=user))["data"]
     assert d2["error_message"] == "fetch failed"
+
+
+def test_report_for_failed_audit_says_failed(db, monkeypatch):
+    from fastapi import HTTPException
+    rid, _, _ = _run(db, monkeypatch, [False, False])
+    with pytest.raises(HTTPException) as ei:
+        asyncio.run(router_mod.get_audit_report(report_id=rid, db=db, current_user={"id": 1}))
+    assert ei.value.status_code == 400
+    assert "已失败" in ei.value.detail and "尚未完成" not in ei.value.detail

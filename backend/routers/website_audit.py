@@ -268,6 +268,13 @@ async def get_audit_report(
     if not report:
         raise HTTPException(status_code=404, detail="审计报告不存在")
 
+    if report.status == 'failed':
+        # QA R5: 失败任务给出准确提示，而不是“尚未完成”
+        reason = (report.error_message or '').strip()
+        raise HTTPException(
+            status_code=400,
+            detail="审计任务已失败，无可用报告" + (f"：{reason}" if reason else "")
+        )
     if report.status not in ('completed', 'partial'):
         raise HTTPException(
             status_code=400,
