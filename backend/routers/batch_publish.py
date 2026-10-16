@@ -111,8 +111,9 @@ async def batch_publish(
             options=options
         )
         
+        # QA R2 BUG-020: 顶层 success 与批次状态一致（整批失败时为 False）
         return {
-            "success": True,
+            "success": result.status.value != "failed",
             "data": BatchPublishResponse(
                 batch_id=result.batch_id,
                 status=result.status.value,

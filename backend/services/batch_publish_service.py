@@ -93,6 +93,17 @@ class BatchPublishService:
             self._content_adapter = ContentAdapter()
         return self._content_adapter
     
+    @staticmethod
+    def _mark_all_failed(result: "BatchPublishResult", platforms: list[str], error: str) -> None:
+        """QA R2 BUG-020: 整批失败时，未出结果的平台逐个记为失败，保证计数/结果与 status 一致。"""
+        done = {r.platform for r in result.results}
+        for platform in platforms:
+            if platform not in done:
+                result.results.append(PlatformPublishResult(platform=platform, success=False, error=error))
+        result.success_count = sum(1 for r in result.results if r.success)
+        result.failed_count = len(result.results) - result.success_count
+        result.status = BatchPublishStatus.FAILED if result.success_count == 0 else BatchPublishStatus.PARTIAL_FAILED
+
     async def publish_batch(
         self,
         content: dict[str, Any],
@@ -130,8 +141,8 @@ class BatchPublishService:
             result.status = BatchPublishStatus.VALIDATING
             validation_error = await self._validate_params(content, platforms, platform_configs)
             if validation_error:
-                result.status = BatchPublishStatus.FAILED
                 result.errors.append(validation_error)
+                self._mark_all_failed(result, platforms, validation_error)
                 result.completed_at = datetime.now()
                 return result
             
@@ -181,6 +192,7 @@ class BatchPublishService:
                         error=str(r)
                     ))
                     result.errors.append(f"{platform}: {str(r)}")
+                    result.failed_count += 1
                 else:
                     result.results.append(r)
                     if r.success:
@@ -199,8 +211,8 @@ class BatchPublishService:
             
         except Exception as e:
             logger.exception(f"批量发布异常 batch={batch_id}")
-            result.status = BatchPublishStatus.FAILED
             result.errors.append(str(e))
+            self._mark_all_failed(result, platforms, str(e))
         
         result.completed_at = datetime.now()
         logger.info(
