@@ -324,11 +324,8 @@ watch(
    ============================================================================ */
 .stats-overview {
   display: grid;
-  /* 使用CSS变量定义网格布局 - 主题无关 */
-  /* Keep the dashboard metrics compact and left-packed on wide screens. */
-  grid-template-columns: var(--stats-grid-columns, repeat(4, minmax(220px, 280px)));
+  /* QA R2 BUG-018: 列数由 l-grid / l-grid-{desktop,tablet,mobile}-N 类决定，此处不再覆盖 grid-template-columns */
   gap: var(--spacing-card-gap, 12px);
-  justify-content: start;
   padding: 0;
   margin: 0 !important;
 }
@@ -732,17 +729,7 @@ watch(
    响应式设计 - 使用CSS变量确保布局一致性
    需求: 3.1, 3.2, 3.3 - 布局属性通过CSS变量在:root中定义
    ============================================================================ */
-@media (max-width: 1200px) {
-  .stats-overview {
-    grid-template-columns: repeat(2, minmax(220px, 280px));
-  }
-}
-
 @media (max-width: 640px) {
-  .stats-overview {
-    grid-template-columns: 1fr;
-    gap: var(--spacing-card-gap, 12px);
-  }
 
   .stats-card {
     min-height: auto;

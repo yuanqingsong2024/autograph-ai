@@ -279,3 +279,18 @@ describe("Navbar 用户菜单：中文信息契约（契约 b）", () => {
     expect(options.cancelButtonText).toContain("取消");
   });
 });
+
+describe("QA R2 BUG-018：StatsCards scoped 样式不覆盖 l-grid 列定义", () => {
+  it("Given StatsCards.vue 样式，When 检查 .stats-overview，Then 不得设置 grid-template-columns", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const src = fs.readFileSync(
+      path.resolve(__dirname, "../views/Dashboard/components/StatsCards.vue"),
+      "utf8",
+    );
+    const style = src.slice(src.indexOf("<style"));
+    const blocks = style.match(/\.stats-overview\s*\{[^}]*\}/g) ?? [];
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks) expect(b).not.toMatch(/grid-template-columns/);
+  });
+});
