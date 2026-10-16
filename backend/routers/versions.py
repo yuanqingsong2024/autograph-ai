@@ -2,7 +2,7 @@
 内容版本控制 API 路由
 """
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
@@ -53,10 +53,31 @@ class VersionDetailResponse(BaseModel):
     change_summary: Optional[str]
     change_type: str
     changed_fields: List[str]
-    is_current: bool
-    is_published: bool
-    created_by: int
+    is_current: bool = False
+    is_published: bool = False
+    created_by: Optional[int] = None
     created_at: str
+
+    # QA R7 BUG-037: 列可为 NULL（历史数据 / 迁移补列），NULL 视为默认值，避免响应校验 500
+    @field_validator("is_current", "is_published", mode="before")
+    @classmethod
+    def _null_bool(cls, v):
+        return False if v is None else bool(int(v)) if isinstance(v, (int, str)) and str(v).isdigit() else v
+
+    @field_validator("word_count", mode="before")
+    @classmethod
+    def _null_int(cls, v):
+        return 0 if v is None else v
+
+    @field_validator("change_type", mode="before")
+    @classmethod
+    def _null_change_type(cls, v):
+        return v or "edited"
+
+    @field_validator("changed_fields", mode="before")
+    @classmethod
+    def _null_list(cls, v):
+        return v or []
 
 
 # 依赖注入

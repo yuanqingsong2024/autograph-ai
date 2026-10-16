@@ -69,15 +69,15 @@ class VersionService:
                 content_id, version, title, content, summary,
                 content_type, target_platform, writing_style, word_count,
                 change_summary, change_type, changed_fields,
-                is_current, created_by, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                is_current, is_published, created_by, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """
         
         self.db.execute_update(insert_query, [
             content_id, new_version, title, content, summary,
             content_type, target_platform, writing_style, word_count,
             change_summary, change_type, json.dumps(changed_fields),
-            1, created_by, datetime.now().isoformat()
+            1, 0, created_by, datetime.now().isoformat()  # QA R7 BUG-037: is_published 默认 0
         ])
         
         # 将其他版本设置为非当前版本
