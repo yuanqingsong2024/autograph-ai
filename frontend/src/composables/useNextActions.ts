@@ -358,9 +358,13 @@ export function useNextActions() {
     signals,
     actions: finalActions,
 
+    // 空态引导与规则函数（单测与面板复用，QA-1016 BUG-010）
+    emptyStateActions,
+
     // 方法
     loadSignals,
     navigateToAction,
+    generateActions,
 
     // 常量
     ACTION_IDS,
