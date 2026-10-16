@@ -20,13 +20,14 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: {
-      '@': resolve(import.meta.dirname, 'src'),
-      'vue-echarts': resolve(import.meta.dirname, 'src/test/__mocks__/vue-echarts.ts'),
-      'echarts': resolve(import.meta.dirname, 'src/test/__mocks__/echarts.ts'),
-      'element-plus/theme-chalk/base.css': resolve(import.meta.dirname, 'src/test/__mocks__/empty.ts'),
-      'element-plus/dist/index.css': resolve(import.meta.dirname, 'src/test/__mocks__/empty.ts'),
-    }
+    // 数组 + 正则：只拦截裸 'echarts'，'echarts/core' 等子路径仍解析到真实包
+    alias: [
+      { find: '@', replacement: resolve(import.meta.dirname, 'src') },
+      { find: /^vue-echarts$/, replacement: resolve(import.meta.dirname, 'src/test/__mocks__/vue-echarts.ts') },
+      { find: /^echarts$/, replacement: resolve(import.meta.dirname, 'src/test/__mocks__/echarts.ts') },
+      { find: 'element-plus/theme-chalk/base.css', replacement: resolve(import.meta.dirname, 'src/test/__mocks__/empty.ts') },
+      { find: 'element-plus/dist/index.css', replacement: resolve(import.meta.dirname, 'src/test/__mocks__/empty.ts') },
+    ]
   },
   optimizeDeps: {
     exclude: ['element-plus']
@@ -36,5 +37,7 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.ts',
     exclude: ['e2e/**', 'node_modules/**'],
+    // element-plus 的 ES 产物会 import .css，必须交给 vite 处理，否则 Node 报 Unknown file extension ".css"
+    server: { deps: { inline: [/element-plus/] } },
   },
 })
