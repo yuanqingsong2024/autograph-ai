@@ -12,7 +12,15 @@ import json
 import logging
 
 from sqlalchemy.orm import Session
-from sqlalchemy import and_
+from sqlalchemy import and_, func
+
+# QA R7: scheduled_audits.is_active 是 String(5)（'true'/'false'）。与布尔/整数直接比较在 PG 上报错，
+# 在 SQLite 上又匹配不到默认值 'true'。统一按字符串写入/比较。
+_ACTIVE_VALUES = ("true", "1")
+
+
+def _active_str(value: bool) -> str:
+    return "true" if value else "false"
 
 try:
     from backend.models.db_models import ScheduledAudit, ScheduledAuditRun, WebsiteAuditReport, Notification
@@ -103,7 +111,7 @@ class ScheduledAuditService:
         if max_pages is not None:
             task.max_pages = max_pages
         if is_active is not None:
-            task.is_active = is_active
+            task.is_active = _active_str(is_active)
 
         # 更新下次执行时间
         task.next_run_at = self._calculate_next_run(task.schedule_type, task.schedule_cron)
@@ -149,7 +157,8 @@ class ScheduledAuditService:
         )
 
         if is_active is not None:
-            query = query.filter(ScheduledAudit.is_active == is_active)
+            active_expr = func.lower(ScheduledAudit.is_active).in_(_ACTIVE_VALUES)
+            query = query.filter(active_expr if is_active else ~active_expr)
 
         return query.order_by(ScheduledAudit.created_at.desc()).all()
 
@@ -235,7 +244,7 @@ class ScheduledAuditService:
         """获取即将执行的审计任务"""
         return self.db.query(ScheduledAudit).filter(
             and_(
-                ScheduledAudit.is_active == True,
+                func.lower(ScheduledAudit.is_active).in_(_ACTIVE_VALUES),
                 ScheduledAudit.next_run_at <= datetime.now() + timedelta(minutes=5)
             )
         ).order_by(ScheduledAudit.next_run_at).limit(limit).all()
@@ -353,7 +362,7 @@ class AuditScheduler:
 
                 upcoming = db_manager.execute_query("""
                     SELECT id FROM scheduled_audits
-                    WHERE is_active = 1
+                    WHERE LOWER(is_active) IN ('true', '1')
                     AND next_run_at <= CURRENT_TIMESTAMP
                     AND (last_run_at IS NULL OR last_run_at < ?)
                     LIMIT 5

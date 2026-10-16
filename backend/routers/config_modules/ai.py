@@ -328,8 +328,8 @@ async def save_ai_models(
         # 如果设置为默认，先清除其他模型的默认状态
         if is_default:
             clear_default_query = """
-            UPDATE ai_model_configs SET is_default = 0, updated_at = CURRENT_TIMESTAMP
-            WHERE is_default = 1
+            UPDATE ai_model_configs SET is_default = FALSE, updated_at = CURRENT_TIMESTAMP
+            WHERE is_default = TRUE
             """
             db_manager.execute_update(clear_default_query, [])
         
@@ -339,13 +339,13 @@ async def save_ai_models(
             model_name, display_name, provider, api_key, secret_key, base_url,
             model_type, max_tokens, temperature, cost_per_1k_tokens,
             is_default, is_enabled, is_available, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         
         db_manager.execute_update(insert_query, [
             model_name, display_name, provider, encrypted_api_key, encrypted_secret_key,
             base_url, model_type, max_tokens, temperature, cost_per_1k_tokens,
-            1 if is_default else 0, 1 if is_enabled else 0
+            bool(is_default), bool(is_enabled)  # QA R7: PG 布尔列
         ])
         
         return {
@@ -401,7 +401,7 @@ async def update_ai_model(
         
         if 'is_enabled' in config_data:
             update_fields.append("is_enabled = ?")
-            params.append(1 if config_data['is_enabled'] else 0)
+            params.append(bool(config_data['is_enabled']))
         
         # 处理 API 密钥更新
         if 'api_key' in config_data and config_data['api_key']:
@@ -422,11 +422,11 @@ async def update_ai_model(
         if config_data.get('is_default'):
             # 先清除其他模型的默认状态
             clear_default_query = """
-            UPDATE ai_model_configs SET is_default = 0, updated_at = CURRENT_TIMESTAMP
-            WHERE is_default = 1
+            UPDATE ai_model_configs SET is_default = FALSE, updated_at = CURRENT_TIMESTAMP
+            WHERE is_default = TRUE
             """
             db_manager.execute_update(clear_default_query, [])
-            update_fields.append("is_default = 1")
+            update_fields.append("is_default = TRUE")
         
         if update_fields:
             update_fields.append("updated_at = CURRENT_TIMESTAMP")

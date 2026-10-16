@@ -554,8 +554,8 @@ async def add_brand_mention(
         db_manager.execute_update(
             """
             INSERT INTO geo_brand_mentions
-            (user_id, brand_name, platform, mention_type, context, source_url, mentioned_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (user_id, brand_name, platform, mention_type, context, source_url, sentiment, mentioned_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 current_user["id"],
@@ -564,6 +564,7 @@ async def add_brand_mention(
                 request.mention_type,
                 request.context or "",
                 request.source_url or "",
+                request.sentiment or "neutral",  # QA R7: 之前接收但未落库
                 datetime.now().isoformat(),
                 datetime.now().isoformat(),
             ]

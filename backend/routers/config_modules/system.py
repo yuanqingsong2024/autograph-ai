@@ -61,20 +61,17 @@ async def get_database_info_endpoint():
         # 获取数据库统计
         try:
             if db_info['is_sqlite']:
-                tables_result = db_manager.execute_query("SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence'")
-                table_count = len(tables_result)
-                
-                config_result = db_manager.execute_query("SELECT COUNT(*) as count FROM user_configs")
-                config_count = config_result[0]['count'] if config_result else 0
-                
-                content_result = db_manager.execute_query("SELECT COUNT(*) as count FROM generated_contents")
-                content_count = content_result[0]['count'] if content_result else 0
-                
+                tables_result = db_manager.execute_query("SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence'")  # sql-portability: sqlite-branch
             else:
-                # PostgreSQL统计（如果需要）
-                table_count = 0
-                config_count = 0
-                content_count = 0
+                # QA R7: PostgreSQL 也返回真实统计（原先固定为 0）
+                tables_result = db_manager.execute_query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+            table_count = len(tables_result)
+
+            config_result = db_manager.execute_query("SELECT COUNT(*) as count FROM user_configs")
+            config_count = config_result[0]['count'] if config_result else 0
+
+            content_result = db_manager.execute_query("SELECT COUNT(*) as count FROM generated_contents")
+            content_count = content_result[0]['count'] if content_result else 0
             
             db_info.update({
                 "table_count": table_count,

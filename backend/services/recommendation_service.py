@@ -726,7 +726,7 @@ class RecommendationService:
             
             # 计算平均质量
             quality_query = """
-                SELECT AVG(quality_score) as avg_quality
+                SELECT AVG(cs.quality_score) as avg_quality
                 FROM content_statistics cs
                 JOIN generated_contents gc ON cs.content_id = gc.id
                 WHERE gc.user_id = ?
