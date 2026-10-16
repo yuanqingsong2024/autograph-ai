@@ -5,6 +5,7 @@ SessionService - 会话和消息仓储
 """
 from __future__ import annotations
 
+from backend.core.db_path import get_sqlite_db_path
 import json
 import logging
 import uuid
@@ -94,8 +95,8 @@ class ChatMessageData:
 class SessionService:
     """会话服务"""
 
-    def __init__(self, db_path: str = "/Volumes/software/new-code/autograph.ai/database/autograph_ai.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: str | None = None):
+        self.db_path = db_path or get_sqlite_db_path()
 
     def _get_connection(self):
         """获取数据库连接"""

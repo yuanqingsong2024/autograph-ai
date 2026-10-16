@@ -8,6 +8,7 @@
 Requirements: 1.1, 2.4
 """
 
+from backend.core.db_path import get_sqlite_db_path
 import hashlib
 import logging
 import sqlite3
@@ -38,8 +39,7 @@ class TrendingRepository:
             db_path: 数据库路径，None 时使用默认路径
         """
         if db_path is None:
-            project_root = Path(__file__).parent.parent.parent
-            db_path = project_root / 'database' / 'autograph_ai.db'
+            db_path = get_sqlite_db_path()
         self.db_path = str(db_path)
         logger.info(f"TrendingRepository 初始化，数据库路径: {self.db_path}")
     

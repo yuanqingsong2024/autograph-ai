@@ -7,6 +7,7 @@ REQ-P1-001
 - 副作用: 写入 generated_content 表，状态=draft，不触发发布
 - 越权保护: 仅当前 user_id 名下创建；brand_id 必须属于当前用户
 """
+from backend.core.db_path import get_sqlite_db_path
 import logging
 import sqlite3
 import time
@@ -66,7 +67,7 @@ async def handle_save_draft(
         word_count = len(content)
 
         # 插入数据库
-        db_path = "/Volumes/software/new-code/autograph.ai/database/autograph_ai.db"
+        db_path = get_sqlite_db_path()
         conn = sqlite3.connect(db_path)
         cursor = conn.cursor()
 

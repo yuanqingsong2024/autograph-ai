@@ -9,6 +9,7 @@ ConfirmationService - 二次确认管理服务
 """
 from __future__ import annotations
 
+from backend.core.db_path import get_sqlite_db_path
 import hashlib
 import json
 import logging
@@ -106,8 +107,8 @@ class ConfirmationData:
 class ConfirmationService:
     """二次确认服务"""
 
-    def __init__(self, db_path: str = "/Volumes/software/new-code/autograph.ai/database/autograph_ai.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: str | None = None):
+        self.db_path = db_path or get_sqlite_db_path()
 
     def _get_connection(self):
         conn = sqlite3.connect(self.db_path)

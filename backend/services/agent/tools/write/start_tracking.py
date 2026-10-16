@@ -7,6 +7,7 @@ REQ-P1-002
 - 副作用: 创建 citation_tracks 记录；可能触发首次外部检索扫描
 - 越权保护: track 归属当前 user_id；brand_id 校验归属
 """
+from backend.core.db_path import get_sqlite_db_path
 import logging
 import sqlite3
 import time
@@ -75,7 +76,7 @@ async def handle_start_tracking(
             )
 
         # 校验 brand_id 归属（如果提供）
-        db_path = "/Volumes/software/new-code/autograph.ai/database/autograph_ai.db"
+        db_path = get_sqlite_db_path()
         conn = sqlite3.connect(db_path)
         cursor = conn.cursor()
 
