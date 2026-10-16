@@ -39,7 +39,25 @@ for _p in (_BACKEND_DIR, _PROJECT_ROOT):
 # =============================================================================
 import tempfile as _tempfile
 
-if not os.environ.get("AG_TEST_USE_REAL_DB"):
+_AG_TEST_PG_URL = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
+if _AG_TEST_PG_URL:
+    # QA R4: 用 PostgreSQL 跑测试。AG_TEST_DATABASE_URL 指向一个**专用的空测试库**
+    # （会执行 alembic upgrade head 并按模型补表）；CI 见 .github/workflows/backend-postgres.yml。
+    if not _AG_TEST_PG_URL.startswith("postgresql"):
+        raise RuntimeError("AG_TEST_DATABASE_URL 仅支持 postgresql:// URL")
+    os.environ["DATABASE_TYPE"] = "postgresql"
+    os.environ["DATABASE_URL"] = _AG_TEST_PG_URL
+    from alembic import command as _alembic_command
+    from alembic.config import Config as _AlembicConfig
+    _cfg = _AlembicConfig(os.path.join(_BACKEND_DIR, "alembic.ini"))
+    _cfg.set_main_option("script_location", os.path.join(_BACKEND_DIR, "alembic"))
+    _alembic_command.upgrade(_cfg, "head")
+    import sqlalchemy as _sa
+    from backend.models.db_models import Base as _Base
+    _eng = _sa.create_engine(_AG_TEST_PG_URL)
+    _Base.metadata.create_all(_eng)
+    _eng.dispose()
+elif not os.environ.get("AG_TEST_USE_REAL_DB"):
     _TEST_DB_DIR = _tempfile.mkdtemp(prefix="ag-pytest-")
     os.environ["DATABASE_TYPE"] = "sqlite"
     os.environ["SQLITE_DATABASE_FILE"] = os.path.join(_TEST_DB_DIR, "test_autograph.db")
