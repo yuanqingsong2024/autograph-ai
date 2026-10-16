@@ -17,7 +17,7 @@ export interface AuditStatus {
   id: number;
   url: string;
   domain: string;
-  status: "pending" | "running" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "partial" | "failed";
   total_pages: number;
   analyzed_pages: number;
   seo_score_avg: number;

@@ -1,0 +1,93 @@
+"""QA R4 BUG-022 / BUG-023 回归。"""
+import asyncio
+import json
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from backend.models.db_models import WebsiteAuditReport, AuditPage
+import backend.services.website_audit_service as was
+from backend.routers import website_audit as router_mod
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://")
+    WebsiteAuditReport.__table__.create(engine)
+    AuditPage.__table__.create(engine)
+    s = sessionmaker(bind=engine)()
+    yield s
+    s.close()
+
+
+class _Discovery:
+    URLS = ["https://example.com/a", "https://example.com/b"]
+
+    def __init__(self, url, max_pages):
+        pass
+
+    async def discover_from_sitemap(self):
+        return list(self.URLS)
+
+    async def discover_from_homepage(self):
+        return list(self.URLS)
+
+
+def _crawler(ok_flags):
+    class _C:
+        async def extract_batch(self, urls, progress_callback=None):
+            return [
+                {"title": "T", "content": "hello world " * 50, "word_count": 100} if ok
+                else {"error": "fetch failed"}
+                for ok, _ in zip(ok_flags, urls)
+            ]
+    return _C()
+
+
+def _run(db, monkeypatch, ok_flags):
+    monkeypatch.setattr(was, "WebsiteDiscovery", _Discovery)
+    svc = was.WebsiteAuditService()
+    svc.crawler = _crawler(ok_flags)
+    r = WebsiteAuditReport(user_id=1, url="https://example.com", domain="example.com", status="pending")
+    db.add(r)
+    db.commit()
+    result = asyncio.run(svc.start_audit(db, r.id, max_pages=2))
+    db.expire_all()
+    return r.id, result, db.get(WebsiteAuditReport, r.id)
+
+
+def test_zero_pages_analyzed_is_failed_with_null_scores(db, monkeypatch):
+    _, result, report = _run(db, monkeypatch, [False, False])
+    assert report.status == "failed" and result["status"] == "failed"
+    assert report.analyzed_pages == 0
+    assert report.seo_score_avg is None and report.geo_score_avg is None
+    assert report.error_message
+
+
+def test_some_pages_analyzed_is_partial(db, monkeypatch):
+    _, result, report = _run(db, monkeypatch, [True, False])
+    assert report.status == "partial" and result["status"] == "partial"
+    assert report.analyzed_pages == 1
+    assert report.seo_score_avg is not None
+
+
+def test_all_pages_analyzed_is_completed(db, monkeypatch):
+    _, _, report = _run(db, monkeypatch, [True, True])
+    assert report.status == "completed"
+
+
+def test_pages_endpoints_return_analyzed_at_without_500(db, monkeypatch):
+    rid, _, _ = _run(db, monkeypatch, [True, False])
+    user = {"id": 1}
+    out = asyncio.run(router_mod.get_audit_pages(
+        report_id=rid, page=1, page_size=20, sort_by="seo_score", order="asc", db=db, current_user=user))
+    items = out["data"]["items"] if "items" in out["data"] else out["data"]["pages"]
+    analyzed = [p for p in items if p["status"] == "analyzed"]
+    assert analyzed and analyzed[0]["analyzed_at"]
+    detail = asyncio.run(router_mod.get_page_detail(
+        report_id=rid, page_id=analyzed[0]["id"], db=db, current_user=user))["data"]
+    assert isinstance(detail["seo_result"], dict) and detail["analyzed_at"] and detail["crawled_at"]
+    failed = [p for p in items if p["status"] == "failed"][0]
+    d2 = asyncio.run(router_mod.get_page_detail(report_id=rid, page_id=failed["id"], db=db, current_user=user))["data"]
+    assert d2["error_message"] == "fetch failed"

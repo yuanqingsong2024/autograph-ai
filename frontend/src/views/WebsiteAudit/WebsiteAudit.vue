@@ -586,9 +586,9 @@ async function handleStartAudit() {
 function startStatusPolling() {
   stopStatusPolling();
   statusPollingTimer = setInterval(async () => {
-    if (!currentAudit.value || currentAudit.value.status === 'completed' || currentAudit.value.status === 'failed') {
+    if (!currentAudit.value || ['completed', 'partial', 'failed'].includes(currentAudit.value.status)) {
       stopStatusPolling();
-      if (currentAudit.value?.status === 'completed') {
+      if (currentAudit.value && ['completed', 'partial'].includes(currentAudit.value.status)) {
         await loadReport();
       }
       return;
@@ -602,7 +602,7 @@ function startStatusPolling() {
         if (newAudit) {
           currentAudit.value = newAudit;
           // 自动加载报告当完成时
-          if (newAudit.status === 'completed') {
+          if (['completed', 'partial'].includes(newAudit.status)) {
             await loadReport();
           }
         }
@@ -702,7 +702,7 @@ async function selectHistoryItem(item: AuditHistoryItem) {
     error_message: null,
   };
   
-  if (item.status === 'completed') {
+  if (['completed', 'partial'].includes(item.status)) {
     await loadReport();
   }
 }
@@ -728,6 +728,7 @@ function getStatusType(status: string): string {
     pending: 'info',
     running: 'warning',
     completed: 'success',
+    partial: 'warning',
     failed: 'danger',
   };
   return map[status] || 'info';
@@ -738,6 +739,7 @@ function getStatusText(status: string): string {
     pending: '等待中',
     running: '进行中',
     completed: '已完成',
+    partial: '部分完成',
     failed: '失败',
   };
   return map[status] || status;

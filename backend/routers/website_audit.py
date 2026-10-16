@@ -55,8 +55,8 @@ class WebsiteAuditStatusResponse(BaseModel):
     status: str
     total_pages: int
     analyzed_pages: int
-    seo_score_avg: float
-    geo_score_avg: float
+    seo_score_avg: Optional[float] = None
+    geo_score_avg: Optional[float] = None
     issues_critical: int
     issues_warning: int
     issues_suggestion: int
@@ -86,8 +86,8 @@ class WebsiteAuditReportResponse(BaseModel):
     status: str
     total_pages: int
     analyzed_pages: int
-    seo_score_avg: float
-    geo_score_avg: float
+    seo_score_avg: Optional[float] = None
+    geo_score_avg: Optional[float] = None
     issues_summary: dict
     report_data: Optional[dict]
     started_at: Optional[datetime]
@@ -235,8 +235,8 @@ async def get_audit_status(
             "status": report.status,
             "total_pages": report.total_pages,
             "analyzed_pages": report.analyzed_pages,
-            "seo_score_avg": float(report.seo_score_avg) if report.seo_score_avg else 0,
-            "geo_score_avg": float(report.geo_score_avg) if report.geo_score_avg else 0,
+            "seo_score_avg": float(report.seo_score_avg) if report.seo_score_avg is not None else None,
+            "geo_score_avg": float(report.geo_score_avg) if report.geo_score_avg is not None else None,
             "issues": {
                 "critical": report.issues_critical,
                 "warning": report.issues_warning,
@@ -268,7 +268,7 @@ async def get_audit_report(
     if not report:
         raise HTTPException(status_code=404, detail="审计报告不存在")
 
-    if report.status != 'completed':
+    if report.status not in ('completed', 'partial'):
         raise HTTPException(
             status_code=400,
             detail=f"审计任务尚未完成，当前状态: {report.status}"
@@ -287,8 +287,8 @@ async def get_audit_report(
             "total_pages": report.total_pages,
             "analyzed_pages": report.analyzed_pages,
             "scores": {
-                "seo_avg": float(report.seo_score_avg) if report.seo_score_avg else 0,
-                "geo_avg": float(report.geo_score_avg) if report.geo_score_avg else 0
+                "seo_avg": float(report.seo_score_avg) if report.seo_score_avg is not None else None,
+                "geo_avg": float(report.geo_score_avg) if report.geo_score_avg is not None else None
             },
             "issues_summary": {
                 "critical": report.issues_critical,
@@ -491,8 +491,8 @@ async def get_audit_history(
             "status": r.status,
             "total_pages": r.total_pages,
             "analyzed_pages": r.analyzed_pages,
-            "seo_score_avg": float(r.seo_score_avg) if r.seo_score_avg else None,
-            "geo_score_avg": float(r.geo_score_avg) if r.geo_score_avg else None,
+            "seo_score_avg": float(r.seo_score_avg) if r.seo_score_avg is not None else None,
+            "geo_score_avg": float(r.geo_score_avg) if r.geo_score_avg is not None else None,
             "issues_critical": r.issues_critical,
             "issues_warning": r.issues_warning,
             "issues_suggestion": r.issues_suggestion,

@@ -302,7 +302,7 @@ class WebsiteAuditService:
                         content=content.get('content', ''),
                         title=page.title
                     )
-                    page.seo_result = seo_result
+                    page.seo_result = json.dumps(seo_result, ensure_ascii=False, default=str)
                     page.seo_score = seo_result.get('score', 0)
                     all_seo_scores.append(page.seo_score)
 
@@ -311,7 +311,7 @@ class WebsiteAuditService:
                         content=content.get('content', ''),
                         title=page.title
                     )
-                    page.geo_result = geo_result
+                    page.geo_result = json.dumps(geo_result, ensure_ascii=False, default=str)
                     page.geo_score = geo_result.get('score', 0)
                     all_geo_scores.append(page.geo_score)
 
@@ -335,11 +335,18 @@ class WebsiteAuditService:
                 db.commit()
 
             # 更新报告
-            report.status = 'completed'
             report.completed_at = datetime.now()
             report.analyzed_pages = len([p for p in page_records if p.status == 'analyzed'])
-            report.seo_score_avg = float(sum(all_seo_scores) / len(all_seo_scores)) if all_seo_scores else 0.0
-            report.geo_score_avg = float(sum(all_geo_scores) / len(all_geo_scores)) if all_geo_scores else 0.0
+            # QA R4 BUG-022: 0 页分析成功 -> failed；部分成功 -> partial；分数无样本时为 None 而非 0.0
+            if report.analyzed_pages == 0:
+                report.status = 'failed'
+                report.error_message = report.error_message or '没有页面分析成功'
+            elif report.analyzed_pages < len(page_records):
+                report.status = 'partial'
+            else:
+                report.status = 'completed'
+            report.seo_score_avg = float(sum(all_seo_scores) / len(all_seo_scores)) if all_seo_scores else None
+            report.geo_score_avg = float(sum(all_geo_scores) / len(all_geo_scores)) if all_geo_scores else None
 
             # 统计问题
             report.issues_critical = len([i for i in all_issues if i.get('severity') == 'critical'])
@@ -351,8 +358,8 @@ class WebsiteAuditService:
                 "summary": {
                     "total_pages": report.total_pages,
                     "analyzed_pages": report.analyzed_pages,
-                    "seo_score_avg": round(float(report.seo_score_avg), 1),
-                    "geo_score_avg": round(float(report.geo_score_avg), 1),
+                    "seo_score_avg": round(float(report.seo_score_avg), 1) if report.seo_score_avg is not None else None,
+                    "geo_score_avg": round(float(report.geo_score_avg), 1) if report.geo_score_avg is not None else None,
                 },
                 "issues_by_type": self._group_issues_by_type(all_issues),
                 # 修复排序：critical > warning > suggestion
@@ -370,11 +377,11 @@ class WebsiteAuditService:
 
             return {
                 "report_id": report_id,
-                "status": "completed",
+                "status": report.status,
                 "total_pages": report.total_pages,
                 "analyzed_pages": report.analyzed_pages,
-                "seo_score_avg": float(report.seo_score_avg),
-                "geo_score_avg": float(report.geo_score_avg),
+                "seo_score_avg": report.seo_score_avg,
+                "geo_score_avg": report.geo_score_avg,
                 "issues": {
                     "critical": report.issues_critical,
                     "warning": report.issues_warning,
