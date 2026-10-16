@@ -136,7 +136,6 @@ class GeneratedContent(Base):
     
     user = relationship("User", back_populates="generated_content")
     publish_records = relationship("PublishRecord", back_populates="content")
-    versions = relationship("DocumentVersion", back_populates="content_ref", cascade="all, delete-orphan", order_by="desc(DocumentVersion.saved_at)")
 
 
 class GeneratedContentRecord(Base):
@@ -180,7 +179,8 @@ class DocumentVersion(Base):
     __tablename__ = 'document_versions'
     
     id = Column(Integer, primary_key=True, autoincrement=True)
-    content_id = Column(Integer, ForeignKey('generated_content.id'), nullable=False, index=True)
+    # QA R5 BUG-033: 版本属于 generated_contents（ai_generation 的内容表），而非 generated_content
+    content_id = Column(Integer, ForeignKey('generated_contents.id'), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     version_name = Column(String(100))
     content = Column(Text, nullable=False)
@@ -189,7 +189,7 @@ class DocumentVersion(Base):
     saved_at = Column(DateTime, default=func.now())
     is_auto_save = Column(Boolean, default=False)
     
-    content_ref = relationship("GeneratedContent", back_populates="versions")
+    content_ref = relationship("GeneratedContentRecord")
     user = relationship("User")
 
 
