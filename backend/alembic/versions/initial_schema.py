@@ -42,6 +42,11 @@ def _text_col(name: str, nullable=True, default=None):
     return sa.Column(name, sa.Text, nullable=nullable, default=default)
 
 
+def _pk_sql() -> str:
+    """原始 SQL 自增主键：SQLite 的 SERIAL 不是 rowid 别名，插入后 id 为 NULL（QA R4）。"""
+    return "SERIAL PRIMARY KEY" if op.get_bind().dialect.name == "postgresql" else "INTEGER PRIMARY KEY AUTOINCREMENT"
+
+
 def _bool_col(name: str, default=False):
     """Boolean column (Integer 0/1) with name."""
     return sa.Column(name, sa.Integer, default=1 if default else 0, nullable=False)
@@ -469,9 +474,9 @@ def _create_seo_quota():
 
 def _create_sql_only_tables():
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS data_collection_api_configs (
-            id SERIAL PRIMARY KEY,
+            id {_pk_sql()},
             user_id INTEGER NOT NULL,
             service_name VARCHAR(50) NOT NULL,
             api_key TEXT,
@@ -498,9 +503,9 @@ def _create_sql_only_tables():
     )
 
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS user_collection_preferences (
-            id SERIAL PRIMARY KEY,
+            id {_pk_sql()},
             user_id INTEGER NOT NULL UNIQUE,
             default_method VARCHAR(20) DEFAULT 'auto',
             remember_choice BOOLEAN DEFAULT true,
@@ -517,9 +522,9 @@ def _create_sql_only_tables():
     )
 
     op.execute(
-        """
+        f"""
         CREATE TABLE IF NOT EXISTS temp_collection_results (
-            id SERIAL PRIMARY KEY,
+            id {_pk_sql()},
             session_id VARCHAR(36) NOT NULL,
             user_id INTEGER NOT NULL,
             title TEXT NOT NULL,
