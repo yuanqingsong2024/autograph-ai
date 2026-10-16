@@ -25,6 +25,24 @@ import pytest
 # FeatureFlag 测试
 # =============================================================================
 
+EXTRA_SQL = ()
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _isolated_agent_db(tmp_path_factory):
+    """QA-1016: 用临时库代替开发机绝对路径。"""
+    import os
+    from backend.tests.agent_db import create_agent_db
+    db = create_agent_db(tmp_path_factory.mktemp("agentdb") / "agent.db", extra_sql=EXTRA_SQL)
+    old = os.environ.get("SQLITE_DATABASE_FILE")
+    os.environ["SQLITE_DATABASE_FILE"] = str(db)
+    yield db
+    if old is None:
+        os.environ.pop("SQLITE_DATABASE_FILE", None)
+    else:
+        os.environ["SQLITE_DATABASE_FILE"] = old
+
+
 class TestFeatureFlag:
     """测试功能开关"""
 
@@ -254,7 +272,8 @@ class TestConfirmationService:
 
     def _create_test_session(self):
         """创建测试会话"""
-        db_path = "/Volumes/software/new-code/autograph.ai/database/autograph_ai.db"
+        from backend.core.db_path import get_sqlite_db_path
+        db_path = get_sqlite_db_path()
         conn = sqlite3.connect(db_path)
         cursor = conn.cursor()
         session_id = str(uuidlib.uuid4())

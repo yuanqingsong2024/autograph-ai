@@ -23,6 +23,24 @@ import asyncio
 # QuotaFeature 测试
 # =============================================================================
 
+EXTRA_SQL = ()
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _isolated_agent_db(tmp_path_factory):
+    """QA-1016: 用临时库代替开发机绝对路径。"""
+    import os
+    from backend.tests.agent_db import create_agent_db
+    db = create_agent_db(tmp_path_factory.mktemp("agentdb") / "agent.db", extra_sql=EXTRA_SQL)
+    old = os.environ.get("SQLITE_DATABASE_FILE")
+    os.environ["SQLITE_DATABASE_FILE"] = str(db)
+    yield db
+    if old is None:
+        os.environ.pop("SQLITE_DATABASE_FILE", None)
+    else:
+        os.environ["SQLITE_DATABASE_FILE"] = old
+
+
 class TestQuotaFeature:
     """测试配额特性配置"""
 

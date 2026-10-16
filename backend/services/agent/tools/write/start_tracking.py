@@ -108,7 +108,8 @@ async def handle_start_tracking(
                     INSERT INTO citation_tracks (
                         user_id, content_url, content_title, content_hash,
                         tracking_keywords, platform, platform_name,
-                        citation_status, is_active, notes, created_at, updated_at
+                        citation_status, citation_count, verification_status,
+                        is_active, created_at
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     context.user_id,
@@ -119,11 +120,12 @@ async def handle_start_tracking(
                     platform,
                     platform.title(),  # platform_name
                     "pending",  # citation_status
+                    0,  # citation_count（NOT NULL，原生 SQL 不走 ORM 默认值）
+                    "unverified",  # verification_status（NOT NULL）
                     True,  # is_active
-                    f"通过 Agent 创建 (schedule={schedule})",
-                    now,
                     now,
                 ))
+                # QA-1016: notes/updated_at 不在 CitationTrack 模型与迁移中（仅部分旧库有），不再写入
                 track_id = cursor.lastrowid
                 track_ids.append(track_id)
 
