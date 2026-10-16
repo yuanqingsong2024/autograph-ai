@@ -92,7 +92,8 @@
 
 - 范围：Agent 后端接线相关（router/services/alembic confirmations/tests/verify 脚本/本轮 design+本报告）  
 - 排除：`workspace/`、`docs/design/iteration-3-*`、旧 iteration-3 handoff、`database/migrate_extend_*.py`  
-- SHA：见下方 git 实际输出（本报告写入后随 commit 一并入库）
+- SHA：`e091a402109c50a969fc23fee37ecdd3a38ebaff`
+- 相对 develop：超前 1 个提交（未 push）
 
 ---
 
