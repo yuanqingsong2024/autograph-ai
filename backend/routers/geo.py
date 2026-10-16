@@ -861,19 +861,17 @@ async def get_tracked_brand_trend(
         from backend.core.sql_time import utc_ago
         rows = db_manager.execute_query(
             """
-            SELECT substr(created_at, 1, 10) as date, COUNT(*) as mentions
+            SELECT created_at
             FROM geo_brand_mentions
             WHERE user_id = ? AND brand_name = ?
               AND created_at >= ?
-            GROUP BY substr(created_at, 1, 10)
-            ORDER BY date
             """,
             [current_user["id"], brand_name, utc_ago(days=days)],
         )
-        trend = [
-            {"date": r["date"], "mentions": r["mentions"]}
-            for r in rows
-        ]
+        # QA R7 BUG-043: substr(timestamp, ...) 在 PG 上不可用；在 Python 中按日聚合（两种方言一致）
+        from collections import Counter
+        counts = Counter(str(r["created_at"])[:10] for r in rows if r.get("created_at") is not None)
+        trend = [{"date": d, "mentions": n} for d, n in sorted(counts.items())]
         return BaseResponse(message="获取趋势成功", data={"trend": trend, "brand": brand_name})
     except HTTPException:
         raise
