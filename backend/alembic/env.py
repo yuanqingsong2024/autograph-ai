@@ -54,6 +54,9 @@ if _db_type == "sqlite":
     # 与应用一致：允许 SQLITE_DATABASE_FILE 覆盖（QA-1016）
     _db_file = os.getenv("SQLITE_DATABASE_FILE") or (REPO_DIR / "database" / "autograph_ai.db")
     DB_URL = f"sqlite:///{_db_file}"
+elif _db_type == "postgresql" and _db_url.startswith("postgres"):
+    # QA R4: DATABASE_TYPE=postgresql 且给了 DATABASE_URL 时以 URL 为准（与应用 database_config 一致）
+    DB_URL = _db_url
 elif _db_type == "postgresql":
     _pg_host = os.getenv("PG_HOST", "localhost")
     _pg_port = os.getenv("PG_PORT", "5432")
