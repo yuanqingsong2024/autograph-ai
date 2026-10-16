@@ -100,6 +100,19 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
+        # PG 验证：部分 revision id 超过 alembic 默认 version_num VARCHAR(32)，
+        # 在 PostgreSQL 上预先建表/放宽为 VARCHAR(255)，否则升级到长 id 时报 StringDataRightTruncation。
+        if connection.dialect.name == "postgresql":
+            from sqlalchemy import text as _text
+            connection.execute(_text(
+                "CREATE TABLE IF NOT EXISTS alembic_version ("
+                "version_num VARCHAR(255) NOT NULL, "
+                "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))"
+            ))
+            connection.execute(_text(
+                "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(255)"
+            ))
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
