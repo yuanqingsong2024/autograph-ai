@@ -1190,3 +1190,67 @@ class ChatMessage(Base):
         Index('idx_chat_messages_session_created', 'session_id', 'created_at'),
         Index('idx_chat_messages_user_created', 'user_id', 'created_at'),
     )
+
+
+# =============================================================================
+# QA R5 BUG-030: 原始 SQL 引用、但此前没有任何迁移创建的表（布尔语义列用 Integer 0/1，
+# 与原始 SQL 中 "= 1 / = 0" 的写法保持 SQLite/PostgreSQL 通用）
+# =============================================================================
+
+class ContentVersion(Base):
+    """generated_contents 的版本历史（services/version_service.py）。"""
+    __tablename__ = 'content_versions'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    content_id = Column(Integer, nullable=False, index=True)
+    version = Column(Integer, nullable=False)
+    title = Column(String(500), nullable=True)
+    content = Column(Text, nullable=True)
+    summary = Column(Text, nullable=True)
+    content_type = Column(String(50), nullable=True)
+    target_platform = Column(String(50), nullable=True)
+    writing_style = Column(String(50), nullable=True)
+    word_count = Column(Integer, default=0)
+    change_summary = Column(Text, nullable=True)
+    change_type = Column(String(30), nullable=True)
+    changed_fields = Column(Text, nullable=True)  # JSON
+    is_current = Column(Integer, default=0)
+    is_published = Column(Integer, default=0)
+    parent_version_id = Column(Integer, nullable=True)
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(String(64), nullable=True)  # 代码写入 ISO 字符串
+
+    __table_args__ = (Index('idx_content_versions_content_version', 'content_id', 'version'),)
+
+
+class VersionComparison(Base):
+    """版本对比缓存（services/version_service.py）。"""
+    __tablename__ = 'version_comparisons'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    content_id = Column(Integer, nullable=False)
+    version_from = Column(Integer, nullable=False)
+    version_to = Column(Integer, nullable=False)
+    diff_data = Column(Text, nullable=True)  # JSON
+    diff_summary = Column(Text, nullable=True)
+    additions_count = Column(Integer, default=0)
+    deletions_count = Column(Integer, default=0)
+    modifications_count = Column(Integer, default=0)
+    created_at = Column(String(64), nullable=True)  # 代码写入 ISO 字符串
+
+    __table_args__ = (Index('idx_version_comparisons_key', 'content_id', 'version_from', 'version_to'),)
+
+
+class ContentStatistic(Base):
+    """内容质量统计（recommendation_service 按 content_id 关联 generated_contents 求平均质量）。"""
+    __tablename__ = 'content_statistics'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    content_id = Column(Integer, nullable=False, index=True)
+    quality_score = Column(Float, nullable=True)
+    seo_score = Column(Float, nullable=True)
+    readability_score = Column(Float, nullable=True)
+    word_count = Column(Integer, default=0)
+    details = Column(Text, nullable=True)  # JSON
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())

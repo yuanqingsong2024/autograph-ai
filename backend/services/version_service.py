@@ -77,7 +77,7 @@ class VersionService:
             content_id, new_version, title, content, summary,
             content_type, target_platform, writing_style, word_count,
             change_summary, change_type, json.dumps(changed_fields),
-            True, created_by, datetime.now().isoformat()
+            1, created_by, datetime.now().isoformat()
         ])
         
         # 将其他版本设置为非当前版本
