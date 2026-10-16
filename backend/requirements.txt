@@ -7,6 +7,9 @@ alembic>=1.13.0
 greenlet>=3.0.0          # SQLAlchemy 异步会话关闭时需要
 # PostgreSQL 异步驱动（DATABASE_TYPE=postgresql 时需要）
 asyncpg>=0.29.0
+# PostgreSQL 同步驱动（QA R4 BUG-025）：postgresql:// 默认走 psycopg2；postgresql+psycopg:// 走 psycopg3
+psycopg[binary]>=3.2
+psycopg2-binary>=2.9.9
 # SQLite 异步驱动（DATABASE_TYPE=sqlite 时需要，默认）
 aiosqlite>=0.20.0
 python-dotenv>=1.0.1
