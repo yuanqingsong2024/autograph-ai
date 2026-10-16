@@ -6,17 +6,34 @@ from backend.core.sql_time import utc_ago
 
 BACKEND = Path(__file__).resolve().parents[2]
 # QA R5 BUG-027/032: 同时禁止 INSERT OR IGNORE/REPLACE、last_insert_rowid()、changes()
-PATTERN = re.compile(r"datetime\(\s*'now'|INSERT\s+OR\s+(IGNORE|REPLACE)\b|last_insert_rowid\s*\(|\bchanges\s*\(\s*\)", re.I)
-SKIP = {"tests", "migrations", "alembic", "venv", ".venv", "__pycache__"}
+PATTERN = re.compile(
+    r"datetime\(\s*'now'|INSERT\s+OR\s+(IGNORE|REPLACE)\b|last_insert_rowid\s*\(|\bchanges\s*\(\s*\)"
+    # QA R7: 其余 SQLite 专有函数/语法
+    r"|(?<![.\w])(date|time|datetime|strftime|julianday)\(\s*'now'"
+    r"|(?<![.\w])(strftime|julianday)\s*\("      # Python 的 obj.strftime(...) 有前导 '.'，不计
+    r"|\bsubstr\s*\(|\bifnull\s*\(|\bgroup_concat\s*\(|\binstr\s*\(|\btotal_changes\s*\("
+    r"|\brandomblob\s*\(|\bsqlite_master\b|\bPRAGMA\b",
+    re.I,
+)
+# 大小写敏感：仅匹配 SQL 关键字写法（避免误伤 SQLAlchemy 的 autoincrement=True / Path.glob）
+PATTERN_CS = re.compile(r"\bAUTOINCREMENT\b|\bGLOB\b")
+# 方言分支内合法使用时，在该行写 `# sql-portability: sqlite-branch`
+ALLOW_MARKER = "sql-portability: sqlite-branch"
+SKIP = {"tests", "migrations", "alembic", "venv", ".venv", "__pycache__", "scripts"}
+# 独立的一次性 SQLite 迁移脚本（不在运行时加载）
+SKIP_FILES = {"sql_time.py", "run_migration.py", "run_content_tags_migration.py"}
 
 
 def test_no_sqlite_only_sql_in_runtime_code():
     bad = []
     for p in BACKEND.rglob("*.py"):
-        if SKIP & set(p.relative_to(BACKEND).parts) or p.name == "sql_time.py":
+        if SKIP & set(p.relative_to(BACKEND).parts) or p.name in SKIP_FILES:
             continue
         for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
-            if PATTERN.search(line.split("#", 1)[0]):  # 忽略注释
+            if ALLOW_MARKER in line:
+                continue
+            code = line.split("#", 1)[0]  # 忽略注释
+            if PATTERN.search(code) or PATTERN_CS.search(code):
                 bad.append(f"{p.relative_to(BACKEND)}:{i}")
     assert not bad, bad
 

@@ -327,7 +327,7 @@ if __name__ == "__main__":
         # 测试基本查询
         try:
             if info['is_sqlite']:
-                result = execute_query("SELECT name FROM sqlite_master WHERE type='table'")
+                result = execute_query("SELECT name FROM sqlite_master WHERE type='table'")  # sql-portability: sqlite-branch
                 logger.info(f"📋 SQLite表数量: {len(result)}")
             else:
                 result = execute_query("SELECT tablename FROM pg_tables WHERE schemaname='public'")
