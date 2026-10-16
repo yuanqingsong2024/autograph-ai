@@ -9,6 +9,10 @@ BACKEND = Path(__file__).resolve().parents[2]
 
 
 def test_services_follow_sqlite_database_file(monkeypatch, tmp_path):
+    from backend.tests.agent_db import is_postgres_mode
+    if is_postgres_mode():
+        import pytest
+        pytest.skip("PG 模式下服务走应用引擎，db_path 为 None")
     db = str(tmp_path / "cfg.db")
     monkeypatch.setenv("SQLITE_DATABASE_FILE", db)
     assert SessionService().db_path == db

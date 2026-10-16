@@ -32,7 +32,12 @@ EXTRA_SQL = ()
 def _isolated_agent_db(tmp_path_factory):
     """QA-1016: 用临时库代替开发机绝对路径。"""
     import os
-    from backend.tests.agent_db import create_agent_db
+    from backend.tests.agent_db import create_agent_db, is_postgres_mode, seed_pg_users
+    if is_postgres_mode():
+        # QA R4: PG 模式使用应用配置的测试库（alembic 建表），仅预置用户
+        seed_pg_users()
+        yield None
+        return
     db = create_agent_db(tmp_path_factory.mktemp("agentdb") / "agent.db", extra_sql=EXTRA_SQL)
     old = os.environ.get("SQLITE_DATABASE_FILE")
     os.environ["SQLITE_DATABASE_FILE"] = str(db)
@@ -272,9 +277,8 @@ class TestConfirmationService:
 
     def _create_test_session(self):
         """创建测试会话"""
-        from backend.core.db_path import get_sqlite_db_path
-        db_path = get_sqlite_db_path()
-        conn = sqlite3.connect(db_path)
+        from backend.tests.agent_db import connect_test_db
+        conn = connect_test_db()
         cursor = conn.cursor()
         session_id = str(uuidlib.uuid4())
         now = datetime.now()

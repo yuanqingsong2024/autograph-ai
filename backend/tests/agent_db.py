@@ -38,3 +38,26 @@ def create_agent_db(db_file: Path, extra_sql=(), model_tables=("brand_profiles",
             conn.exec_driver_sql(stmt)
     engine.dispose()
     return db_file
+
+
+def is_postgres_mode() -> bool:
+    import os
+    return os.environ.get("DATABASE_TYPE", "").lower() == "postgresql"
+
+
+def seed_pg_users(max_id: int = 1000):
+    """QA R4: PG 模式下 Agent 服务走应用引擎（含 users 外键），预置 id 1..max_id 的测试用户。"""
+    from backend.core.compat_db import get_app_engine
+    with get_app_engine().begin() as conn:
+        conn.execute(sa.text(
+            "INSERT INTO users (id, username, email, password_hash, created_at, updated_at) "
+            "SELECT g, 'agent_test_' || g, 'agent_test_' || g || '@example.com', 'x', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+            "FROM generate_series(1, :n) AS g ON CONFLICT DO NOTHING"
+        ), {"n": max_id})
+        conn.execute(sa.text("SELECT setval('users_id_seq', GREATEST((SELECT MAX(id) FROM users), 1))"))
+
+
+def connect_test_db():
+    """测试里直接写库：PG 模式走应用引擎，SQLite 模式走 SQLITE_DATABASE_FILE。"""
+    from backend.core import compat_db
+    return compat_db.connect(compat_db.resolve_db_path())

@@ -7,7 +7,7 @@
 """
 
 import json
-import sqlite3
+from backend.core import compat_db
 from datetime import datetime
 from typing import Dict, List, Optional
 from pathlib import Path
@@ -19,16 +19,13 @@ class SimpleContentRepository:
     """简化的内容数据访问层"""
     
     def __init__(self, db_path: str = None):
-        if db_path is None:
-            # 默认数据库路径
-            project_root = Path(__file__).parent.parent.parent
-            db_path = project_root / 'data' / 'autograph.db'
-        self.db_path = str(db_path)
+        # QA R4 BUG-024: 不再硬编码 data/autograph.db；默认使用应用配置的数据库
+        self.db_path = compat_db.resolve_db_path(str(db_path) if db_path else None)
         self.stats_calculator = ContentStatsCalculator()
     
     def _get_connection(self):
         """获取数据库连接"""
-        return sqlite3.connect(self.db_path)
+        return compat_db.connect(self.db_path)
     
     def create_content(self, content_data: Dict) -> Dict:
         """创建新的生成内容记录"""

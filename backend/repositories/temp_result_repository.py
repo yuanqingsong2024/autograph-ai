@@ -10,7 +10,7 @@
 """
 
 import json
-import sqlite3
+from backend.core import compat_db
 import uuid
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any
@@ -36,16 +36,17 @@ class TempResultRepository:
             db_path: 数据库路径，如果为None则使用默认配置
         """
         self.db_manager = db_manager
+        # QA R4 BUG-024: 显式路径优先；否则 SQLite 用配置文件，PostgreSQL 走应用引擎
         if db_path:
             self.db_path = db_path
+        elif getattr(self.db_manager, "db_type", "sqlite") == "sqlite":
+            self.db_path = str(self.db_manager.config.sqlite_path)
         else:
-            self.db_path = self.db_manager.config.sqlite_path
-    
+            self.db_path = None
+
     def _get_connection(self):
-        """获取数据库连接"""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        """获取数据库连接（应用配置的 SQLAlchemy 引擎）"""
+        return compat_db.connect(self.db_path)
     
     def generate_session_id(self) -> str:
         """生成新的会话ID"""

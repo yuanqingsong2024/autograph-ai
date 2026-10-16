@@ -11,7 +11,7 @@ Requirements: 1.1, 2.4
 from backend.core.db_path import get_sqlite_db_path
 import hashlib
 import logging
-import sqlite3
+from backend.core import compat_db
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any
 from pathlib import Path
@@ -38,16 +38,13 @@ class TrendingRepository:
         Args:
             db_path: 数据库路径，None 时使用默认路径
         """
-        if db_path is None:
-            db_path = get_sqlite_db_path()
-        self.db_path = str(db_path)
+        # QA R4 BUG-024: SQLite 时为文件路径；PostgreSQL 时为 None（走应用引擎）
+        self.db_path = compat_db.resolve_db_path(str(db_path) if db_path else None)
         logger.info(f"TrendingRepository 初始化，数据库路径: {self.db_path}")
     
-    def _get_connection(self) -> sqlite3.Connection:
-        """获取数据库连接"""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+    def _get_connection(self) -> "compat_db.Connection":
+        """获取数据库连接（应用配置的 SQLAlchemy 引擎）"""
+        return compat_db.connect(self.db_path)
     
     async def get_all_topics(self, limit: int = 50) -> List[Dict[str, Any]]:
         """
@@ -179,12 +176,24 @@ class TrendingRepository:
                     continue
             
             query = """
-            INSERT OR REPLACE INTO trending_topics (
+            INSERT INTO trending_topics (
                 title, description, category, source, source_url,
                 source_id, heat_index, rank_position, trend, status,
                 trending_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+            ON CONFLICT (source, source_id) DO UPDATE SET
+                title = excluded.title,
+                description = excluded.description,
+                category = excluded.category,
+                source_url = excluded.source_url,
+                heat_index = excluded.heat_index,
+                rank_position = excluded.rank_position,
+                trend = excluded.trend,
+                status = 'active',
+                trending_at = excluded.trending_at,
+                updated_at = excluded.updated_at
             """
+            # QA R4 BUG-024: INSERT OR REPLACE 仅 SQLite 支持；ON CONFLICT 在 SQLite(>=3.24) 与 PostgreSQL 通用
             
             if params_list:
                 cursor.executemany(query, params_list)
@@ -376,7 +385,7 @@ class TrendingRepository:
         content = f"{platform}:{title}:{url}"
         return hashlib.md5(content.encode()).hexdigest()[:16]
     
-    def _row_to_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
+    def _row_to_dict(self, row) -> Dict[str, Any]:
         """
         将数据库行转换为字典
         

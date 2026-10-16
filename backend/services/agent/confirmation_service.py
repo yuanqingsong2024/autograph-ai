@@ -9,11 +9,10 @@ ConfirmationService - 二次确认管理服务
 """
 from __future__ import annotations
 
-from backend.core.db_path import get_sqlite_db_path
+from backend.core import compat_db
 import hashlib
 import json
 import logging
-import sqlite3
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -108,12 +107,11 @@ class ConfirmationService:
     """二次确认服务"""
 
     def __init__(self, db_path: str | None = None):
-        self.db_path = db_path or get_sqlite_db_path()
+        # QA R4 BUG-024: SQLite 时为文件路径；PostgreSQL 时为 None（走应用引擎）
+        self.db_path = compat_db.resolve_db_path(db_path)
 
     def _get_connection(self):
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return compat_db.connect(self.db_path)
 
     @staticmethod
     def hash_input(tool_input: Dict[str, Any]) -> str:

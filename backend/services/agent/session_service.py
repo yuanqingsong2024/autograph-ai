@@ -5,7 +5,7 @@ SessionService - 会话和消息仓储
 """
 from __future__ import annotations
 
-from backend.core.db_path import get_sqlite_db_path
+from backend.core import compat_db
 import json
 import logging
 import uuid
@@ -96,12 +96,12 @@ class SessionService:
     """会话服务"""
 
     def __init__(self, db_path: str | None = None):
-        self.db_path = db_path or get_sqlite_db_path()
+        # QA R4 BUG-024: SQLite 时为文件路径；PostgreSQL 时为 None（走应用引擎）
+        self.db_path = compat_db.resolve_db_path(db_path)
 
     def _get_connection(self):
-        """获取数据库连接"""
-        import sqlite3
-        return sqlite3.connect(self.db_path)
+        """获取数据库连接（应用配置的 SQLAlchemy 引擎，兼容 sqlite3 用法）"""
+        return compat_db.connect(self.db_path)
 
     async def create_session(
         self,
