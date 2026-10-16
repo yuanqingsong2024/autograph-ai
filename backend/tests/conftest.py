@@ -42,7 +42,7 @@ import tempfile as _tempfile
 _AG_TEST_PG_URL = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
 if _AG_TEST_PG_URL:
     # QA R4: 用 PostgreSQL 跑测试。AG_TEST_DATABASE_URL 指向一个**专用的空测试库**
-    # （会执行 alembic upgrade head 并按模型补表）；CI 见 .github/workflows/backend-postgres.yml。
+    # （会执行 alembic upgrade head 并按模型补表）；CI 见 .github/workflows/ci.yml 的 postgres-migrations 作业。
     if not _AG_TEST_PG_URL.startswith("postgresql"):
         raise RuntimeError("AG_TEST_DATABASE_URL 仅支持 postgresql:// URL")
     os.environ["DATABASE_TYPE"] = "postgresql"
