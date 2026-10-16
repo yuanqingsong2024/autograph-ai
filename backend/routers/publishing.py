@@ -139,13 +139,19 @@ async def publish_content(
                     platform_post_id = result.get("post_id")
                     publish_url = result.get("url")
                 else:
-                    logger.warning(f"平台 {platform} 暂无发布 Adapter，记录为成功")
+                    publish_status = "failed"
+                    error_message = f"no publish adapter for platform {platform}"
+                    logger.warning(f"平台 {platform} 暂无发布 Adapter，记录为失败")
             else:
-                logger.warning(f"平台 {platform} 未配置或未启用")
+                publish_status = "failed"
+                error_message = "platform not configured or not enabled"
+                logger.warning(f"平台 {platform} 未配置或未启用，记录为失败")
 
         except ImportError:
             # Publisher 模块尚未完全部署，降级为记录模式
-            logger.warning("发布 Publisher 模块未找到，使用记录模式")
+            publish_status = "failed"
+            error_message = "publisher module unavailable"
+            logger.warning("发布 Publisher 模块未找到，记录为失败")
         except Exception as pub_err:
             publish_status = "failed"
             error_message = str(pub_err)

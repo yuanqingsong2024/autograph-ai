@@ -71,27 +71,27 @@
           开始创作
         </el-button>
       </template>
-      <div data-testid="quick-actions" class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions">
+      <div class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions" data-testid="quick-actions">
         <!-- 关键词研究 -->
-        <button type="button" role="button" data-action="keywords" aria-label="关键词研究" @click="router.push('/seo/keywords')">
+        <button type="button" role="button" class="quick-action" data-action="keyword-research" aria-label="关键词研究" @click="router.push('/seo/keywords')">
           <el-icon class="quick-action-icon"><Key /></el-icon>
           <span class="quick-action-title">关键词研究</span>
           <span class="quick-action-desc">发现增长机会</span>
         </button>
         <!-- AI 内容创作 -->
-        <button type="button" role="button" data-action="creation" aria-label="AI 内容创作" @click="goToCreationCenter">
+        <button type="button" role="button" class="quick-action" data-action="ai-content-creation" aria-label="AI 内容创作" @click="goToCreationCenter">
           <el-icon class="quick-action-icon"><EditPen /></el-icon>
           <span class="quick-action-title">AI 内容创作</span>
           <span class="quick-action-desc">批量生成内容</span>
         </button>
         <!-- GEO 优化评分 -->
-        <button type="button" role="button" data-action="geo-score" aria-label="GEO 优化评分" @click="router.push('/geo/dashboard')">
+        <button type="button" role="button" class="quick-action" data-action="geo-optimization" aria-label="GEO 优化评分" @click="router.push('/geo/dashboard')">
           <el-icon class="quick-action-icon"><TrendCharts /></el-icon>
           <span class="quick-action-title">GEO 评分</span>
           <span class="quick-action-desc">分析可见性</span>
         </button>
         <!-- 发布与追踪 -->
-        <button type="button" role="button" data-action="publish" aria-label="发布与追踪" @click="router.push('/workspace')">
+        <button type="button" role="button" class="quick-action" data-action="publish-tracking" aria-label="发布与追踪" @click="router.push('/workspace')">
           <el-icon class="quick-action-icon"><Promotion /></el-icon>
           <span class="quick-action-title">发布追踪</span>
           <span class="quick-action-desc">管理发布流程</span>
@@ -242,18 +242,7 @@ function tryWithExample() {
   });
 }
 
-// 无数据文案映射
-const noDataMessage = {
-  gsc_not_configured: "连接 GSC 或配置关键词数据",
-  no_completed_audit: "完成一次 GEO 分析",
-  database_error: "数据获取失败，请稍后重试",
-};
-
-function getNoDataMessage(reason: string | undefined): string {
-  if (!reason) return "暂无数据";
-}
-
-// 获取 Dashboard 数据（优先使用缓存）
+// 获取 Dashboard 数据
 async function fetchSummary(forceRefresh = false) {
   // 非强制刷新时，先尝试缓存
   if (!forceRefresh) {

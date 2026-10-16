@@ -308,8 +308,8 @@ class TestPublishingRoutesIntegration:
         assert body["data"]["error"] == "Pending Review"
 
     @pytest.mark.asyncio
-    async def test_publish_success_in_record_mode(self, client, monkeypatch):
-        """测试发布在记录模式下成功返回"""
+    async def test_publish_unconfigured_platform_reports_failed(self, client, monkeypatch):
+        """测试平台未配置时如实返回 failed（不再记录假成功）"""
         http_client, app = client
 
         async def override_current_user():
@@ -345,9 +345,9 @@ class TestPublishingRoutesIntegration:
 
         assert response.status_code == 200
         body = response.json()
-        assert body["success"] is True
-        assert body["message"] == "发布成功"
-        assert body["data"]["status"] == "success"
+        assert body["message"].startswith("发布失败")
+        assert body["data"]["status"] == "failed"
+        assert body["data"]["error"]
         assert body["data"]["content_id"] == 11
         assert body["data"]["platform"] == "wechat"
 

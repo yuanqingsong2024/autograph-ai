@@ -2,7 +2,7 @@
  * E-E-A-T 清单 API 模块
  * F1 E-E-A-T 真清单与 Dashboard 去假 [AG-OPT-004]
  */
-import { service } from '@/api/client';
+import { service } from "../client";
 
 /** E-E-A-T 元数据 */
 export interface EEATMetadata {

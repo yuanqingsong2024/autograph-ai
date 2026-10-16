@@ -1,7 +1,7 @@
 """SEO keyword endpoints."""
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Body, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.middleware.auth_middleware import get_current_user
@@ -67,14 +67,17 @@ async def get_tracked_keywords(current_user: dict = Depends(get_current_user), d
 
 @router.post("/track", response_model=BaseResponse)
 async def add_tracked_keyword(
-    request: Dict[str, Any] = {},
+    request: Optional[Any] = Body(None),
     keyword: Optional[str] = Query(None),
     target_url: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # 支持 Query 和 Body 两种参数格式
-    actual_keyword = keyword or request.get("keyword")
+    # 支持 Query、Body(dict) 和直接传值(str) 三种参数格式
+    if isinstance(request, str):
+        actual_keyword = request
+    else:
+        actual_keyword = keyword or (request.get("keyword") if request else None)
     if not actual_keyword:
         raise HTTPException(status_code=400, detail="缺少 keyword 参数")
 

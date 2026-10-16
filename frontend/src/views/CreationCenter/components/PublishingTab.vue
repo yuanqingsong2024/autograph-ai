@@ -425,22 +425,20 @@ const handlePublish = async () => {
 
         clearInterval(progressInterval);
         platformStatus.progress = 100;
-        platformStatus.status = "success";
-        platformStatus.url =
-          response?.data?.url ||
-          response?.url ||
-          `https://example.com/${platformStatus.platform}`;
-      } catch (error) {
-        clearInterval(progressInterval);
-        // 模拟部分成功
-        const success = Math.random() > 0.3;
-        if (success) {
+
+        // 使用真实 API 响应数据
+        const apiStatus = response?.data?.status;
+        if (apiStatus === 'success') {
           platformStatus.status = "success";
-          platformStatus.url = `https://example.com/${platformStatus.platform}`;
+          platformStatus.url = response?.data?.url || response?.url || null;
         } else {
           platformStatus.status = "error";
-          platformStatus.error = error.message || "网络错误";
+          platformStatus.error = response?.data?.error_message || response?.data?.error || response?.message || "发布失败";
         }
+      } catch (error) {
+        clearInterval(progressInterval);
+        platformStatus.status = "error";
+        platformStatus.error = error?.response?.data?.error_message || error?.response?.data?.error || error.message || "网络错误";
       }
 
       // 短暂延迟，让用户看到进度
@@ -510,38 +508,38 @@ const handleRetry = async (platform) => {
   statusItem.progress = 0;
   statusItem.error = null;
 
-  try {
-    const progressInterval = setInterval(() => {
-      if (statusItem.progress < 90) {
-        statusItem.progress += 10;
-      }
-    }, 100);
+  const progressInterval = setInterval(() => {
+    if (statusItem.progress < 90) {
+      statusItem.progress += 10;
+    }
+  }, 100);
 
-    await api.publishing.publish({
+  try {
+    const response = await api.publishing.publish({
       content_id: form.value.contentId,
       platform: platform,
     });
 
     clearInterval(progressInterval);
     statusItem.progress = 100;
+
+    if (response?.data?.status !== "success") {
+      statusItem.status = "error";
+      statusItem.error = response?.data?.error || response?.message || "重试失败";
+      ElMessage.error(`${getPlatformName(platform)} 重试失败: ${statusItem.error}`);
+      return;
+    }
+
     statusItem.status = "success";
-    statusItem.url = `https://example.com/${platform}`;
+    statusItem.url = response?.data?.url || null;
 
     ElMessage.success(`${getPlatformName(platform)} 发布成功`);
     workflowStore.pipelineCounts.published++;
   } catch (error) {
-    // 模拟重试成功
-    const success = Math.random() > 0.2;
-    if (success) {
-      statusItem.status = "success";
-      statusItem.url = `https://example.com/${platform}`;
-      ElMessage.success(`${getPlatformName(platform)} 发布成功`);
-      workflowStore.pipelineCounts.published++;
-    } else {
-      statusItem.status = "error";
-      statusItem.error = "重试失败";
-      ElMessage.error(`${getPlatformName(platform)} 重试失败`);
-    }
+    clearInterval(progressInterval);
+    statusItem.status = "error";
+    statusItem.error = error?.response?.data?.error_message || error?.response?.data?.error || error.message || "重试失败";
+    ElMessage.error(`${getPlatformName(platform)} 重试失败`);
   }
 };
 
