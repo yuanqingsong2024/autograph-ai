@@ -588,6 +588,15 @@ allowed_cors_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 allowed_cors_headers = ["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"]
 allow_credentials = bool(origins) and origins != ["*"]
 
+# QA R7 BUG-038：未处理异常在此转为 500 响应且不再外抛，避免 uvicorn 关闭 keep-alive 连接。
+# 先于 CORS 注册 => 位于 CORS 内侧，500 响应同样带 CORS 头。
+try:
+    from middleware.catch_all_exceptions import CatchAllExceptionMiddleware  # noqa: E402
+except ImportError:  # pragma: no cover
+    from backend.middleware.catch_all_exceptions import CatchAllExceptionMiddleware  # noqa: E402
+
+app.add_middleware(CatchAllExceptionMiddleware, handler_lookup=lambda: app.exception_handlers.get(Exception))
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
