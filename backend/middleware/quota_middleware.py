@@ -193,12 +193,16 @@ def require_quota(
                     current=usage.get("used", 0),
                 )
 
-        # QA-1016 R1 BUG-016: 先扣后执行时，端点失败（5xx 或未处理异常）要退还配额
+        # QA-1016 R1 BUG-016 / R2 BUG-019: 先扣后执行；只要没有成功提供服务就退还。
+        # 端点抛出的任何异常（4xx 业务错误如 404/400/422、5xx、未处理异常、请求校验失败）
+        # 都退还；唯一例外是 429（配额/限流本身，不应"退还"）。
         try:
             yield info
         except Exception as exc:
             status = getattr(exc, "status_code", 500)
-            if isinstance(status, int) and status >= 500 and info.consumed:
+            if not isinstance(status, int):
+                status = 500
+            if status != 429 and info.consumed:
                 try:
                     await info.refund()
                 except Exception as refund_err:  # 退款失败不能掩盖原始错误
