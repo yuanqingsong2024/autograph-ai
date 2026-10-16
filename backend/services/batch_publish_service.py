@@ -306,14 +306,17 @@ class BatchPublishService:
             
             warnings = []
             
+            # QA-1016 BUG-014: platform_limits 的值是 PlatformLimit 数据类，不是 dict
+            limits = self.content_adapter.get_platform_info(platform)
+
             # 检查标题长度
-            title_limit = self.content_adapter.platform_limits.get(platform, {}).get("title_max", 999)
+            title_limit = limits["title_max"]
             if len(adapted.get("title", "")) > title_limit:
                 warnings.append(f"标题超过{title_limit}字限制")
             
-            # 检查内容长度
-            content_limit = self.content_adapter.platform_limits.get(platform, {}).get("content_max", 999999)
-            plain_content = adapted.get("content", "").replace("<[^>]+>", "")
+            # 检查内容长度（按去 HTML 后的纯文本计）
+            content_limit = limits["content_max"]
+            plain_content = self.content_adapter._strip_html(adapted.get("content", ""))
             if len(plain_content) > content_limit:
                 warnings.append(f"内容超过{content_limit}字限制")
             
