@@ -193,7 +193,17 @@ def require_quota(
                     current=usage.get("used", 0),
                 )
 
-        return info
+        # QA-1016 R1 BUG-016: 先扣后执行时，端点失败（5xx 或未处理异常）要退还配额
+        try:
+            yield info
+        except Exception as exc:
+            status = getattr(exc, "status_code", 500)
+            if isinstance(status, int) and status >= 500 and info.consumed:
+                try:
+                    await info.refund()
+                except Exception as refund_err:  # 退款失败不能掩盖原始错误
+                    logger.warning(f"配额退还失败 feature={feature}: {refund_err}")
+            raise
 
     return _quota_dependency
 

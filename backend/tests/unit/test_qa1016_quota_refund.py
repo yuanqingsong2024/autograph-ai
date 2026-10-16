@@ -1,0 +1,57 @@
+"""QA-1016 R1 BUG-016 回归（R1-02）：端点 5xx 失败时退还已扣配额，成功才计入。"""
+import asyncio
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from backend.middleware.auth_middleware import get_current_user
+from backend.middleware.quota_middleware import require_quota, resolve_quota_subject
+from backend.services.quota_engine import get_quota_engine
+
+FEATURE = "ai_generation"
+USER = {"id": 424242, "role": "user", "username": "quota_refund"}
+
+
+def _app():
+    app = FastAPI()
+
+    @app.post("/fail")
+    async def fail(q=Depends(require_quota(FEATURE))):
+        raise HTTPException(status_code=503, detail="暂无可用的AI模型")
+
+    @app.post("/bad")
+    async def bad(q=Depends(require_quota(FEATURE))):
+        raise HTTPException(status_code=400, detail="参数错误")
+
+    @app.post("/ok")
+    async def ok(q=Depends(require_quota(FEATURE))):
+        return {"ok": True}
+
+    async def user():
+        return USER
+
+    app.dependency_overrides[get_current_user] = user
+    return app
+
+
+def _used():
+    subject = resolve_quota_subject(USER["id"], USER)
+    usage = asyncio.run(get_quota_engine().get_usage(subject=subject.key, plan=subject.plan, feature=FEATURE))
+    return usage["used"]
+
+
+def test_5xx_refunds_and_success_consumes():
+    client = TestClient(_app(), raise_server_exceptions=False)
+    before = _used()
+    assert client.post("/fail").status_code == 503
+    assert client.post("/fail").status_code == 503
+    assert _used() == before
+    assert client.post("/ok").status_code == 200
+    assert _used() == before + 1
+
+
+def test_4xx_still_counts():
+    client = TestClient(_app(), raise_server_exceptions=False)
+    before = _used()
+    assert client.post("/bad").status_code == 400
+    assert _used() == before + 1
