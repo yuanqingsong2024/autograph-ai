@@ -5,6 +5,7 @@
 """
 import asyncio
 import json
+import logging
 from datetime import datetime
 from typing import Optional
 from urllib.parse import urlparse
@@ -30,6 +31,8 @@ except ImportError:
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo
 from backend.services.quota_engine import QuotaFeature
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/website-audit", tags=["Website Audit"])
 
@@ -122,11 +125,17 @@ def run_audit_task(report_id: int):
             service.start_audit(db, report_id)
         )
     except Exception as e:
-        report = db.query(WebsiteAuditReport).filter(WebsiteAuditReport.id == report_id).first()
-        if report:
-            report.status = 'failed'
-            report.error_message = str(e)
-            db.commit()
+        logger.error(f"审计后台任务异常 report_id={report_id}: {e}")
+        try:
+            db.rollback()
+            report = db.query(WebsiteAuditReport).filter(WebsiteAuditReport.id == report_id).first()
+            if report:
+                report.status = 'failed'
+                report.error_message = str(e)[:2000]
+                db.commit()
+        except Exception as inner:
+            db.rollback()
+            logger.error(f"标记审计失败状态时出错 report_id={report_id}: {inner}")
     finally:
         db.close()
 

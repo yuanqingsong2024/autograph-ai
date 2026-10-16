@@ -4,6 +4,7 @@
 提供网站发现、爬取、分析、报告生成的完整功能。
 """
 import asyncio
+import json
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -316,7 +317,8 @@ class WebsiteAuditService:
 
                     # 收集问题
                     issues = self._extract_issues(seo_result, geo_result)
-                    page.issues = issues
+                    # QA-1016 BUG-003: issues 是 Text 列，需序列化为 JSON
+                    page.issues = json.dumps(issues, ensure_ascii=False, default=str)
                     all_issues.extend([{**issue, "url": page.url} for issue in issues])
 
                     page.status = 'analyzed'
@@ -336,8 +338,8 @@ class WebsiteAuditService:
             report.status = 'completed'
             report.completed_at = datetime.now()
             report.analyzed_pages = len([p for p in page_records if p.status == 'analyzed'])
-            report.seo_score_avg = str(sum(all_seo_scores) / len(all_seo_scores) if all_seo_scores else 0)
-            report.geo_score_avg = str(sum(all_geo_scores) / len(all_geo_scores) if all_geo_scores else 0)
+            report.seo_score_avg = float(sum(all_seo_scores) / len(all_seo_scores)) if all_seo_scores else 0.0
+            report.geo_score_avg = float(sum(all_geo_scores) / len(all_geo_scores)) if all_geo_scores else 0.0
 
             # 统计问题
             report.issues_critical = len([i for i in all_issues if i.get('severity') == 'critical'])
@@ -345,7 +347,7 @@ class WebsiteAuditService:
             report.issues_suggestion = len([i for i in all_issues if i.get('severity') == 'suggestion'])
 
             # 存储完整报告数据
-            report.report_data = {
+            report_data = {
                 "summary": {
                     "total_pages": report.total_pages,
                     "analyzed_pages": report.analyzed_pages,
@@ -361,6 +363,8 @@ class WebsiteAuditService:
                 # 新增 fix_categories：按类别聚合的行动卡
                 "fix_categories": self._generate_fix_categories(all_issues),
             }
+            # QA-1016 BUG-003: report_data 是 Text 列（读取端 json.loads），需序列化
+            report.report_data = json.dumps(report_data, ensure_ascii=False, default=str)
 
             db.commit()
 
@@ -379,10 +383,14 @@ class WebsiteAuditService:
             }
 
         except Exception as e:
-            report.status = 'failed'
-            report.error_message = str(e)
-            db.commit()
             logger.error(f"网站审计失败: {e}")
+            # QA-1016 BUG-003: 失效会话必须先 rollback，否则写 failed 会再抛 PendingRollbackError
+            db.rollback()
+            report = db.query(WebsiteAuditReport).filter(WebsiteAuditReport.id == report_id).first()
+            if report:
+                report.status = 'failed'
+                report.error_message = str(e)[:2000]
+                db.commit()
             return {"error": str(e)}
 
     def _extract_issues(self, seo_result: Dict, geo_result: Dict) -> List[Dict]:
