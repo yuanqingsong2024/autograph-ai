@@ -32,6 +32,29 @@ for _p in (_BACKEND_DIR, _PROJECT_ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+# =============================================================================
+# 隔离测试库（QA-1016 R1）：测试不再读写仓库里的 database/autograph_ai.db，
+# 改用会话级临时 SQLite，并按 ORM 模型建全表（含 seo_quota / workspace_analysis_snapshots）。
+# 必须在导入 backend.core.database_config 之前设置环境变量。
+# =============================================================================
+import tempfile as _tempfile
+
+if not os.environ.get("AG_TEST_USE_REAL_DB"):
+    _TEST_DB_DIR = _tempfile.mkdtemp(prefix="ag-pytest-")
+    os.environ["DATABASE_TYPE"] = "sqlite"
+    os.environ["SQLITE_DATABASE_FILE"] = os.path.join(_TEST_DB_DIR, "test_autograph.db")
+    # 先跑完整 alembic 链（含仅迁移创建的表，如 workspace_analysis_snapshots），再按模型补齐
+    from alembic import command as _alembic_command
+    from alembic.config import Config as _AlembicConfig
+    _cfg = _AlembicConfig(os.path.join(_BACKEND_DIR, "alembic.ini"))
+    _cfg.set_main_option("script_location", os.path.join(_BACKEND_DIR, "alembic"))
+    _alembic_command.upgrade(_cfg, "head")
+    import sqlalchemy as _sa
+    from backend.models.db_models import Base as _Base
+    _eng = _sa.create_engine(f"sqlite:///{os.environ['SQLITE_DATABASE_FILE']}")
+    _Base.metadata.create_all(_eng)
+    _eng.dispose()
+
 from fastapi.testclient import TestClient
 
 

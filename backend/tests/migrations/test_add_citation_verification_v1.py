@@ -3,6 +3,9 @@ F8: 引用验证迁移测试
 
 测试 add_citation_verification_v1 迁移。
 """
+from pathlib import Path as _Path
+
+_MIGRATION_FILE = _Path(__file__).resolve().parents[2] / "alembic" / "versions" / "2026_10_01_add_citation_verification_v1.py"
 import pytest
 from alembic.config import Config
 from alembic import command
@@ -17,7 +20,7 @@ class TestCitationVerificationMigration:
     def test_migration_adds_columns(self):
         """迁移添加所需列"""
         # 读取迁移文件检查列名
-        migration_path = "backend/alembic/versions/2026_10_01_add_citation_verification_v1.py"
+        migration_path = str(_MIGRATION_FILE)
         with open(migration_path, 'r') as f:
             content = f.read()
 
@@ -39,7 +42,7 @@ class TestCitationVerificationMigration:
 
     def test_migration_has_downgrade(self):
         """迁移有 downgrade"""
-        migration_path = "backend/alembic/versions/2026_10_01_add_citation_verification_v1.py"
+        migration_path = str(_MIGRATION_FILE)
         with open(migration_path, 'r') as f:
             content = f.read()
 
@@ -48,7 +51,7 @@ class TestCitationVerificationMigration:
 
     def test_revision_chain(self):
         """revision 链正确"""
-        migration_path = "backend/alembic/versions/2026_10_01_add_citation_verification_v1.py"
+        migration_path = str(_MIGRATION_FILE)
         with open(migration_path, 'r') as f:
             content = f.read()
 

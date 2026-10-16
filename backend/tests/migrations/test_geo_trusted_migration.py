@@ -58,6 +58,8 @@ def sqlite_db(tmp_path):
     
     os.environ["DATABASE_TYPE"] = "sqlite"
     os.environ["DATABASE_URL"] = database_url
+    original_sqlite_file = os.environ.get("SQLITE_DATABASE_FILE")
+    os.environ["SQLITE_DATABASE_FILE"] = str(db_path)  # alembic env.py 在 sqlite 模式下读这个
     
     yield database_url, db_path
     
@@ -66,6 +68,10 @@ def sqlite_db(tmp_path):
         os.environ["DATABASE_TYPE"] = original_db_type
     if original_db_url:
         os.environ["DATABASE_URL"] = original_db_url
+    if original_sqlite_file is not None:
+        os.environ["SQLITE_DATABASE_FILE"] = original_sqlite_file
+    else:
+        os.environ.pop("SQLITE_DATABASE_FILE", None)
 
 
 def test_geo_trusted_migration_creates_all_tables(sqlite_db):
