@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List, Optional, Dict, Any
 import sys
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # 添加项目根目录到Python路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
@@ -483,7 +483,7 @@ async def get_generation_stats(
                 COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
                 COUNT(CASE WHEN status = 'draft' THEN 1 END) as drafts,
                 SUM(word_count) as total_words
-            FROM generated_content 
+            FROM generated_contents  -- QA R7 BUG-045: 与生成写入/列表同表
             WHERE user_id = ?
         """
 
@@ -500,12 +500,19 @@ async def get_generation_stats(
         success_rate = round(completed / total * 100, 1) if total > 0 else 0
 
         # 今日生成数
+        # QA R7 BUG-045: 不用 SQLite 专有的 date('now')；按 UTC 当日 [00:00, 次日 00:00) 区间比较（两种方言通用）
+        from datetime import timezone as _tz
+        _today = datetime.now(_tz.utc).replace(hour=0, minute=0, second=0, microsecond=0)
         today_query = """
             SELECT COUNT(*) as today_count 
-            FROM generated_content 
-            WHERE user_id = ? AND date(created_at) = date('now')
+            FROM generated_contents 
+            WHERE user_id = ? AND created_at >= ? AND created_at < ?
         """
-        today_result = db_manager.execute_query(today_query, [current_user["id"]])
+        today_result = db_manager.execute_query(today_query, [
+            current_user["id"],
+            _today.strftime("%Y-%m-%d %H:%M:%S"),
+            (_today + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),
+        ])
         today_count = today_result[0]["today_count"] if today_result else 0
 
         # 获取可用模型信息
