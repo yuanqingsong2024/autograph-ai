@@ -4,8 +4,11 @@ from datetime import datetime, timedelta, timezone
 
 from backend.core.database_config import db_manager
 
+from ._seed import ensure_user
+
 
 def test_brand_trend_groups_by_day(client):
+    ensure_user(1)
     name = f"brand-{uuid.uuid4().hex[:8]}"
     bid = db_manager.execute_insert(
         "INSERT INTO geo_tracked_brands (user_id, name, website, status) VALUES (?, ?, '', 'active')", [1, name])

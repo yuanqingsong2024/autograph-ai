@@ -1,8 +1,11 @@
 """QA R7 BUG-037：版本详情的 is_published/is_current 等为 NULL 时不应 500；新建版本写 is_published=0。"""
 from backend.core.database_config import db_manager
 
+from ._seed import ensure_user
+
 
 def _content():
+    ensure_user(1)
     return db_manager.execute_insert(
         "INSERT INTO generated_contents (user_id, title, content, status, created_at, updated_at) "
         "VALUES (?, ?, ?, 'draft', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [1, "d", "x"])

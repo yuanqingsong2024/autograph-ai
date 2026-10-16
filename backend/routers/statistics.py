@@ -109,10 +109,9 @@ async def get_user_stats(current_user: dict = Depends(get_current_user)):
         )
 
 @router.get("/overview")
-async def get_overview_stats():
+async def get_overview_stats(current_user: dict = Depends(get_current_user)):  # QA R7 BUG-044
     """获取统计概览"""
     try:
-        current_user = get_current_user()
         overview_stats = {}
         
         # 获取内容生成统计
@@ -188,10 +187,9 @@ async def get_overview_stats():
 
 @router.get("/getGrowthStats")
 @router.get("/growth")  # 前端期望的路径
-async def get_growth_stats():
+async def get_growth_stats(current_user: dict = Depends(get_current_user)):  # QA R7 BUG-044
     """获取增长统计"""
     try:
-        current_user = get_current_user()
         # 计算时间范围
         now = datetime.now()
         last_week = now - timedelta(days=7)
@@ -323,10 +321,9 @@ async def get_growth_stats():
         raise HTTPException(status_code=500, detail=f"获取增长统计失败: {str(e)}")
 
 @router.get("/content")
-async def get_content_stats():
+async def get_content_stats(current_user: dict = Depends(get_current_user)):  # QA R7 BUG-044
     """获取内容统计"""
     try:
-        current_user = get_current_user()
         
         # 获取内容详细统计
         content_stats = {}
@@ -350,7 +347,7 @@ async def get_content_stats():
                 content_stats["basic"] = {
                     "total_content": data["total_content"] or 0,
                     "total_words": data["total_words"] or 0,
-                    "avg_words": round(data["avg_words"] or 0, 2),
+                    "avg_words": round(float(data["avg_words"] or 0), 2),
                     "published_count": data["published_count"] or 0,
                     "draft_count": data["draft_count"] or 0
                 }
@@ -389,12 +386,12 @@ async def get_content_stats():
         try:
             platform_query = """
                 SELECT 
-                    platform,
+                    pr.platform AS platform,
                     COUNT(*) as count
                 FROM publish_records pr
-                JOIN generated_contents gc ON pr.content_id = gc.id
+                JOIN generated_content gc ON pr.content_id = gc.id
                 WHERE pr.user_id = ?
-                GROUP BY platform
+                GROUP BY pr.platform
             """
             platform_result = db_manager.execute_query(platform_query, [current_user["id"]])
             
@@ -422,7 +419,7 @@ async def get_content_stats():
             content_stats["trend"] = []
             for row in trend_result:
                 content_stats["trend"].append({
-                    "date": row["date"],
+                    "date": str(row["date"])[:10] if row["date"] is not None else None,
                     "count": row["count"],
                     "words": row["words"] or 0
                 })
@@ -445,7 +442,7 @@ async def get_content_stats():
             if quality_result and quality_result[0]["avg_quality"]:
                 data = quality_result[0]
                 content_stats["quality"] = {
-                    "avg_quality": round(data["avg_quality"], 2),
+                    "avg_quality": round(float(data["avg_quality"]), 2),
                     "high_quality": data["high_quality"] or 0,
                     "medium_quality": data["medium_quality"] or 0,
                     "low_quality": data["low_quality"] or 0

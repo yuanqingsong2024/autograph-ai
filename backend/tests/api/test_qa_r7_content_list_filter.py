@@ -3,8 +3,11 @@ import uuid
 
 from backend.core.database_config import db_manager
 
+from ._seed import ensure_user
+
 
 def _mk(title, status, platform):
+    ensure_user(1)
     return db_manager.execute_insert(
         "INSERT INTO generated_content (user_id, title, content, status, platform, created_at, updated_at) "
         "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [1, title, "body", status, platform])
