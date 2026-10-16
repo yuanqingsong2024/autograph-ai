@@ -1075,7 +1075,7 @@ class GeoCitabilityRun(Base):
     content_hash = Column(String(64), nullable=True, index=True)
     excerpt = Column(String(500), nullable=True)  # text 模式前 200 字
     score = Column(Float, nullable=False)
-    grade = Column(String(2), nullable=False)
+    grade = Column(String(20), nullable=False)  # QA R5 BUG-029: 评分器会写 'poor' 等词级等级
     breakdown_json = Column(Text, nullable=False)
     answer_block_score = Column(Float, nullable=True)
     self_containment_score = Column(Float, nullable=True)

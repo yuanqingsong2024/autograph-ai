@@ -281,8 +281,9 @@ async def analyze_geo_score(
             response_data['run_id'] = run_id
             response_data['previous_run_id'] = previous_run_id
         except Exception as e:
-            # 记录历史失败不影响评分返回
-            logger.warning(f"记录评分历史失败: {e}")
+            # QA R5 BUG-029: 历史写入失败要显式报错（外层会回退配额），不能返回 200 而库里 0 行
+            logger.error(f"记录评分历史失败: {e}")
+            raise HTTPException(status_code=500, detail=f"评分完成但保存历史失败: {e}")
 
         # 更新缓存
         _geo_score_cache[cache_key] = {
@@ -389,7 +390,9 @@ async def analyze_text_geo_score(
             response_data['run_id'] = run_id
             response_data['previous_run_id'] = previous_run_id
         except Exception as e:
-            logger.warning(f"记录评分历史失败: {e}")
+            # QA R5 BUG-029: 历史写入失败要显式报错（外层会回退配额），不能返回 200 而库里 0 行
+            logger.error(f"记录评分历史失败: {e}")
+            raise HTTPException(status_code=500, detail=f"评分完成但保存历史失败: {e}")
 
         return {
             "success": True,

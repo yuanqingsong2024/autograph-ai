@@ -92,6 +92,10 @@ def get_scorer_version() -> str:
         return "1.0.0"  # 占位符
 
 
+
+class CitabilityHistoryError(RuntimeError):
+    """评分历史写入失败。"""
+
 class CitabilityHistoryService:
     """Citability 评分历史服务"""
 
@@ -124,7 +128,10 @@ class CitabilityHistoryService:
         记录一次评分运行
 
         Returns:
-            新记录的 ID，失败返回 None
+            新记录的 ID
+
+        Raises:
+            CitabilityHistoryError: 写库失败（QA R5 BUG-029：不再静默返回 None）
         """
         try:
             url_normalized = normalize_url(url) if url else None
@@ -172,9 +179,9 @@ class CitabilityHistoryService:
             return run.id
 
         except Exception as e:
-            logger.warning(f"记录评分历史失败: {e}")
+            logger.error(f"记录评分历史失败: {e}")
             self.db.rollback()
-            return None
+            raise CitabilityHistoryError(f"记录评分历史失败: {e}") from e
 
     def _cleanup_old_runs(
         self,
