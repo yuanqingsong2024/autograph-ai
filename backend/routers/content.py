@@ -24,52 +24,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/content", tags=["内容管理"])
 
 
-@router.get("/list")
-async def get_content_list(
-    page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
-    current_user: dict = Depends(get_current_user),
-):
-    """获取生成内容列表"""
-    try:
-        offset = (page - 1) * size
-        
-        # 获取总数
-        count_query = "SELECT COUNT(*) as cnt FROM generated_content WHERE user_id = ?"
-        count_result = db_manager.execute_query(count_query, [current_user["id"]])
-        total = count_result[0]["cnt"] if count_result else 0
-        
-        # 获取内容列表
-        list_query = """
-            SELECT id, title, content, platform, status, word_count, 
-                   created_at, updated_at
-            FROM generated_content
-            WHERE user_id = ?
-            ORDER BY created_at DESC
-            LIMIT ? OFFSET ?
-        """
-        contents = db_manager.execute_query(list_query, [current_user["id"], size, offset])
-        
-        items = []
-        for c in contents:
-            items.append({
-                "id": c["id"],
-                "title": c.get("title") or "",
-                "content": c.get("content") or "",
-                "platform": c.get("platform") or "",
-                "status": c.get("status") or "draft",
-                "word_count": c.get("word_count") or 0,
-                "created_at": c.get("created_at"),
-                "updated_at": c.get("updated_at"),
-            })
-        
-        return BaseResponse(
-            message="获取成功",
-            data={"items": items, "total": total, "page": page, "size": size}
-        )
-    except Exception as e:
-        logger.error(f"获取内容列表失败: {e}")
-        raise HTTPException(status_code=500, detail=f"获取失败: {str(e)}")
+# QA R7 BUG-039: 原先此处的无筛选 GET /list 会遮蔽下方带筛选的同路径路由，已删除（保留筛选版）。
 
 
 @router.get("/{content_id:int}")  # QA R6: 避免吞掉 GET /tags
@@ -278,7 +233,7 @@ async def get_content_list_filtered(
         # 按标签筛选需要 JOIN
         if tag_id:
             where_clause = f"""
-                content_id IN (
+                id IN (
                     SELECT content_id FROM content_tag_relations WHERE tag_id = ?
                 ) AND {where_clause}
             """
