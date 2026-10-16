@@ -78,8 +78,12 @@ class Notification(Base):
     title = Column(String(200), nullable=False)
     content = Column(Text, nullable=False)
     type = Column(String(50), default='info')  # info, success, warning, error
-    is_read = Column(String(10), default='false')
+    is_read = Column(String(10), default='0')  # 文本 '0'/'1'（历史数据可能为 'false'/'true'）
+    # QA R5 BUG-028: /notification/create 写入的列
+    priority = Column(String(20), default='normal', nullable=True)
+    extra_data = Column(Text, nullable=True)  # JSON
     created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=True)
     
     user = relationship("User", back_populates="notifications")
 

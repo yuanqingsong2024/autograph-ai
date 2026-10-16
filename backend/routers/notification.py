@@ -20,6 +20,23 @@ from backend.core.database_config import db_manager
 from backend.models.schemas import BaseResponse
 from backend.middleware.auth_middleware import get_current_user
 
+
+# QA R5 BUG-028: is_read 为文本列（'0'/'1'，历史数据可能是 'false'/'true'），用可移植的文本比较
+UNREAD_SQL = "(is_read IS NULL OR is_read IN ('0', 'false', 'False'))"
+
+
+def _is_read(value) -> bool:
+    return str(value).strip().lower() in ("1", "true")
+
+
+def _load_json(value):
+    if not value:
+        return {}
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return {}
+
 router = APIRouter()
 
 @router.get("/health")
@@ -42,7 +59,7 @@ async def get_notification_list(
         params = [current_user["id"]]
         
         if unread_only:
-            where_conditions.append("is_read = 0")
+            where_conditions.append(UNREAD_SQL)
         
         where_clause = " AND ".join(where_conditions)
         
@@ -56,8 +73,8 @@ async def get_notification_list(
         
         # 获取通知列表
         list_query = f"""
-            SELECT id, title, content, type, is_read, 
-                   created_at
+            SELECT id, title, content, type, is_read, priority, extra_data,
+                   created_at, updated_at
             FROM notifications 
             WHERE {where_clause}
             ORDER BY created_at DESC 
@@ -74,10 +91,11 @@ async def get_notification_list(
                 "title": notification["title"],
                 "content": notification["content"],
                 "type": notification["type"],
-                "is_read": bool(notification["is_read"]) if notification["is_read"] else False,
+                "is_read": _is_read(notification["is_read"]),
                 "created_at": notification["created_at"],
-                "updated_at": notification["created_at"],
-                "extra_data": {}
+                "priority": notification.get("priority") or "normal",
+                "updated_at": notification.get("updated_at") or notification["created_at"],
+                "extra_data": _load_json(notification.get("extra_data")),
             })
         
         return BaseResponse(
@@ -111,7 +129,7 @@ async def mark_as_read(
         # 更新为已读
         update_query = """
             UPDATE notifications 
-            SET is_read = 1, updated_at = CURRENT_TIMESTAMP
+            SET is_read = '1', updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
         """
         
@@ -160,10 +178,10 @@ async def mark_all_as_read(current_user: dict = Depends(get_current_user)):
     """标记所有通知为已读"""
     try:
         # 更新所有未读通知为已读
-        update_query = """
+        update_query = f"""
             UPDATE notifications 
-            SET is_read = 1, updated_at = CURRENT_TIMESTAMP
-            WHERE user_id = ? AND is_read = 0
+            SET is_read = '1', updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = ? AND {UNREAD_SQL}
         """
         
         db_manager.execute_update(update_query, [current_user["id"]])
@@ -198,7 +216,7 @@ async def mark_notification_as_read(
         # 更新为已读
         update_query = """
             UPDATE notifications 
-            SET is_read = 1, updated_at = CURRENT_TIMESTAMP
+            SET is_read = '1', updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
         """
         
@@ -283,7 +301,7 @@ async def create_notification(
         insert_query = """
             INSERT INTO notifications 
             (user_id, title, content, type, priority, is_read, extra_data, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, '0', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         
         notification_id = db_manager.execute_insert(insert_query, [
@@ -317,11 +335,11 @@ async def get_notification_stats(current_user: dict = Depends(get_current_user))
     """获取通知统计"""
     try:
         # 获取通知统计
-        stats_query = """
+        stats_query = f"""
             SELECT 
                 COUNT(*) as total_notifications,
-                COUNT(CASE WHEN is_read = 0 THEN 1 END) as unread_count,
-                COUNT(CASE WHEN is_read = 1 THEN 1 END) as read_count,
+                COUNT(CASE WHEN {UNREAD_SQL} THEN 1 END) as unread_count,
+                COUNT(CASE WHEN NOT {UNREAD_SQL} THEN 1 END) as read_count,
                 COUNT(CASE WHEN priority = 'high' THEN 1 END) as high_priority_count
             FROM notifications 
             WHERE user_id = ?
