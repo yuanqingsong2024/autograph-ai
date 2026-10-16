@@ -597,6 +597,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 # F6: 配额异常处理器
 from core.exceptions import QuotaExceededError
+# QA-1016 BUG-013: 中间件/引擎抛的是 backend.core.exceptions.QuotaExceededError，
+# 与 core.exceptions.QuotaExceededError 在双导入路径下是两个不同的类，
+# 只注册一个会导致配额异常落到通用处理器返回 500。两个都注册。
+from backend.core.exceptions import QuotaExceededError as _BackendQuotaExceededError
 
 # =============================================================================
 # 配额异常全局处理器（F6）
@@ -629,6 +633,10 @@ async def quota_exceeded_handler(request: Request, exc: QuotaExceededError) -> J
             "timestamp": datetime.now().isoformat(),
         },
     )
+
+
+if _BackendQuotaExceededError is not QuotaExceededError:
+    app.add_exception_handler(_BackendQuotaExceededError, quota_exceeded_handler)
 
 
 # 启动自检（所有 QuotaFeature × plan 均有限额键）
