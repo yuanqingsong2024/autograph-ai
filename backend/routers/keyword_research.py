@@ -269,7 +269,7 @@ async def compare_keywords(
         "summary": {
             "easiest": None,
             "hardest": None,
-            "average_difficulty": 0,
+            "average_difficulty": None,
         }
     }
 
@@ -277,7 +277,9 @@ async def compare_keywords(
     for kw, result in zip(keywords, results):
         if isinstance(result, dict):
             comparison["keywords"].append(result)
-            valid_results.append(result)
+            # QA-1016 BUG-008: 无数据（difficulty_score=None）的关键词不参与排序/平均
+            if result.get("difficulty_score") is not None:
+                valid_results.append(result)
 
     if valid_results:
         # 找出最容易和最难的

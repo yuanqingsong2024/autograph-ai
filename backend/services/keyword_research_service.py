@@ -110,12 +110,20 @@ class KeywordResearchService:
         results["categories"] = {k: v[:max_results//4] for k, v in category_keywords.items()}
 
         # 计算意图分布
-        total = len(results["keywords"]) or 1
+        # QA-1016 BUG-007: 分子分母都基于截断后的 keywords，保证合计 ≤ 100%
+        kept = results["keywords"]
+        total = len(kept) or 1
+        kept_set = set(kept)
+
+        def _pct(category: str) -> float:
+            count = sum(1 for kw in category_keywords[category] if kw in kept_set)
+            return round(count / total * 100, 1)
+
         results["intent_distribution"] = {
-            "informational": len(category_keywords["question"]) / total * 100,
-            "navigational": len(category_keywords["exact_match"]) / total * 100,
-            "long_tail": len(category_keywords["long_tail"]) / total * 100,
-            "related": len(category_keywords["related"]) / total * 100,
+            "informational": _pct("question"),
+            "navigational": _pct("exact_match"),
+            "long_tail": _pct("long_tail"),
+            "related": _pct("related"),
         }
         
         # 记录完成事件
@@ -279,8 +287,9 @@ class KeywordResearchService:
         """
         result = {
             "keyword": keyword,
-            "difficulty_score": 0,
-            "difficulty_level": "",
+            "difficulty_score": None,
+            "difficulty_level": "未知",
+            "data_available": False,
             "factors": {},
             "recommendations": [],
             "analyzed_at": datetime.now().isoformat(),
@@ -314,6 +323,12 @@ class KeywordResearchService:
                         score
                     )
 
+            # QA-1016 BUG-008: 拿不到 SERP 数据时如实返回“数据不可用”，不输出 0 分/极易
+            if not search_results:
+                result["factors"] = difficulty_factors
+                result["message"] = "未获取到搜索结果数据，无法评估难度"
+                return result
+
             # 计算综合难度
             difficulty_score = min(100, (
                 difficulty_factors["result_count"] * 0.5 +
@@ -322,6 +337,7 @@ class KeywordResearchService:
             ))
 
             result["difficulty_score"] = int(difficulty_score)
+            result["data_available"] = True
             result["difficulty_level"] = self._get_difficulty_level(difficulty_score)
             result["factors"] = difficulty_factors
 
@@ -541,7 +557,10 @@ class KeywordResearchService:
         ]
         difficulties = await asyncio.gather(*difficulty_tasks, return_exceptions=True)
 
-        valid_difficulties = [d for d in difficulties if isinstance(d, dict)]
+        valid_difficulties = [
+            d for d in difficulties
+            if isinstance(d, dict) and d.get("difficulty_score") is not None
+        ]
         if valid_difficulties:
             avg_difficulty = sum(d["difficulty_score"] for d in valid_difficulties) / len(valid_difficulties)
             report["difficulty_analysis"] = {

@@ -49,7 +49,8 @@ export interface KeywordExpansionResult {
 /** 关键词难度分析结果 */
 export interface KeywordDifficultyResult {
   keyword: string
-  difficulty_score: number
+  difficulty_score: number | null  // null = 无 SERP 数据（QA-1016 BUG-008）
+  data_available?: boolean
   difficulty_level: 'easy' | 'medium' | 'hard'
   search_results_count: number
   top_domains: string[]
@@ -92,7 +93,7 @@ export interface KeywordCompareResult {
   summary: {
     easiest: string | null
     hardest: string | null
-    average_difficulty: number
+    average_difficulty: number | null
   }
 }
 
