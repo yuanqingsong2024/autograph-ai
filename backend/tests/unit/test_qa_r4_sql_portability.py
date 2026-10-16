@@ -5,8 +5,8 @@ from pathlib import Path
 from backend.core.sql_time import utc_ago
 
 BACKEND = Path(__file__).resolve().parents[2]
-# QA R5 BUG-027: 同时禁止 INSERT OR IGNORE/REPLACE 与 last_insert_rowid()
-PATTERN = re.compile(r"datetime\(\s*'now'|INSERT\s+OR\s+(IGNORE|REPLACE)\b|last_insert_rowid\s*\(", re.I)
+# QA R5 BUG-027/032: 同时禁止 INSERT OR IGNORE/REPLACE、last_insert_rowid()、changes()
+PATTERN = re.compile(r"datetime\(\s*'now'|INSERT\s+OR\s+(IGNORE|REPLACE)\b|last_insert_rowid\s*\(|\bchanges\s*\(\s*\)", re.I)
 SKIP = {"tests", "migrations", "alembic", "venv", ".venv", "__pycache__"}
 
 

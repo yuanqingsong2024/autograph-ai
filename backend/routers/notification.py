@@ -184,12 +184,8 @@ async def mark_all_as_read(current_user: dict = Depends(get_current_user)):
             WHERE user_id = ? AND {UNREAD_SQL}
         """
         
-        db_manager.execute_update(update_query, [current_user["id"]])
-        
-        # 获取更新的数量
-        count_query = "SELECT changes() as count"
-        count_result = db_manager.execute_query(count_query)
-        updated_count = count_result[0]["count"] if count_result else 0
+        # QA R5 BUG-032: 用 rowcount 取影响行数（SELECT changes() 仅 SQLite 且跨连接无效）
+        updated_count = db_manager.execute_update(update_query, [current_user["id"]])
         
         return BaseResponse(
             message="全部标记为已读成功",
@@ -238,12 +234,8 @@ async def clear_all_notifications(current_user: dict = Depends(get_current_user)
     try:
         # 删除当前用户的所有通知
         delete_query = "DELETE FROM notifications WHERE user_id = ?"
-        db_manager.execute_update(delete_query, [current_user["id"]])
-        
-        # 获取删除的数量
-        count_query = "SELECT changes() as count"
-        count_result = db_manager.execute_query(count_query)
-        deleted_count = count_result[0]["count"] if count_result else 0
+        # QA R5 BUG-032: 用 rowcount 取影响行数
+        deleted_count = db_manager.execute_update(delete_query, [current_user["id"]])
         
         return BaseResponse(
             message="通知已全部清空",
