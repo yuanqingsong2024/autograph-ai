@@ -44,6 +44,8 @@ class User(Base):
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
     last_login = Column(DateTime, nullable=True)
     organization_id = Column(Integer, nullable=True)  # 所属组织（迁移 add_organizations）
+    bio = Column(Text, nullable=True)  # QA R5 BUG-030: 个人简介（auth/user_profile 原始 SQL）
+    preferences = Column(Text, nullable=True)  # QA R5 BUG-030: JSON 偏好设置
     
     # 关系
     collected_data = relationship("CollectedData", back_populates="user")
@@ -621,6 +623,10 @@ class TrendingTopicModel(Base):
     status = Column(String(20), default='active')
     trending_at = Column(DateTime, nullable=True)
     expires_at = Column(DateTime, nullable=True)
+    # QA R5 BUG-030: 推荐/爬虫原始 SQL 读写的 JSON 文本列
+    keywords = Column(Text, nullable=True)
+    related_topics = Column(Text, nullable=True)
+    tags = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -1254,3 +1260,118 @@ class ContentStatistic(Base):
     details = Column(Text, nullable=True)  # JSON
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class CollectedContent(Base):
+    """采集内容（routers/statistics.py 统计计数）。"""
+    __tablename__ = 'collected_contents'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    title = Column(String(500), nullable=True)
+    content = Column(Text, nullable=True)
+    source = Column(String(50), nullable=True)
+    source_url = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+
+
+class TemplateCategory(Base):
+    """模板分类（recommendation_service 分类偏好）。"""
+    __tablename__ = 'template_categories'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(100), nullable=False)
+    description = Column(Text, nullable=True)
+    sort_order = Column(Integer, default=0)
+    created_at = Column(DateTime, default=func.now())
+
+
+class ContentTemplate(Base):
+    """内容模板（routers/templates.py）。"""
+    __tablename__ = 'content_templates'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    template_content = Column(Text, nullable=True)
+    variables = Column(Text, nullable=True)  # JSON
+    content_type = Column(String(50), nullable=True, index=True)
+    platform = Column(String(50), nullable=True)
+    style = Column(String(50), nullable=True)
+    category_id = Column(Integer, nullable=True)
+    is_active = Column(Integer, default=1)
+    is_system = Column(Integer, default=0)
+    usage_count = Column(Integer, default=0)
+    success_rate = Column(Float, default=0)
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class TemplateUsageLog(Base):
+    """模板使用记录（recommendation_service 分类偏好）。"""
+    __tablename__ = 'template_usage_logs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    template_id = Column(Integer, nullable=False)
+    content_id = Column(Integer, nullable=True)
+    success = Column(Integer, default=1)
+    used_at = Column(DateTime, default=func.now())
+
+
+class TopicUsageLog(Base):
+    """热点话题使用记录（recommendation_service）。"""
+    __tablename__ = 'topic_usage_logs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    topic_id = Column(Integer, nullable=True, index=True)
+    content_id = Column(Integer, nullable=True)
+    usage_type = Column(String(30), nullable=True)
+    success = Column(Integer, default=1)
+    used_at = Column(String(64), nullable=True)  # 代码写入 ISO 字符串
+
+
+class RecommendationLog(Base):
+    """推荐日志（recommendation_service）。"""
+    __tablename__ = 'recommendation_logs'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    topic_id = Column(Integer, nullable=True)
+    topic_title = Column(Text, nullable=True)
+    recommendation_type = Column(String(50), nullable=True)
+    score = Column(Float, nullable=True)
+    position = Column(Integer, nullable=True)
+    reason = Column(Text, nullable=True)
+    recommended_at = Column(String(64), nullable=True)  # 代码写入 ISO 字符串
+
+
+class UserActivity(Base):
+    """用户活动流水（routers/user_profile.py）。"""
+    __tablename__ = 'user_activities'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    activity_type = Column(String(50), nullable=True)
+    title = Column(String(200), nullable=True)
+    description = Column(Text, nullable=True)
+    metadata_json = Column('metadata', Text, nullable=True)  # 列名 metadata；属性名避开 Declarative 保留字
+    created_at = Column(DateTime, default=func.now())
+
+
+class KeywordQuickWin(Base):
+    """GSC Quick-Win 关键词（services/dashboard_summary_service.py）。"""
+    __tablename__ = 'keyword_quick_wins'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    keyword = Column(String(500), nullable=False)
+    page_url = Column(Text, nullable=True)
+    position = Column(Float, nullable=True)
+    impressions = Column(Integer, default=0)
+    clicks = Column(Integer, default=0)
+    ctr = Column(Float, nullable=True)
+    detected_date = Column(String(10), nullable=True, index=True)  # 'YYYY-MM-DD'，代码以字符串比较
+    created_at = Column(DateTime, default=func.now())
