@@ -177,13 +177,15 @@ describe('usePostGenerateSignals', () => {
         'fact-blocks',
         'self-contained-paras',
         'quotable-sentences',
+        // 新增 TL;DR 检测
+        'tldr-summary',
       ];
 
       expect(CHECKLIST_ITEMS.map(i => i.id)).toEqual(expectedIds);
     });
 
-    it('应有 14 个检查项（10 + 4 F11新增）', () => {
-      expect(CHECKLIST_ITEMS).toHaveLength(14);
+    it('应有 15 个检查项（10 + 4 F11新增 + 1 TL;DR）', () => {
+      expect(CHECKLIST_ITEMS).toHaveLength(15);
     });
   });
 
@@ -269,6 +271,52 @@ GEO（生成式引擎优化）是一种优化内容在 AI 搜索引擎中表现�
         const content = '<p>这</p><p>是</p><p>一</p><p>个</p><p>很</p><p>长</p>';
         const result = detectSignals(content);
         expect(['pass', 'fail']).toContain(result['quotable-sentences']);
+      });
+    });
+
+    describe('tldr-summary', () => {
+      it('文首含 TL;DR 标记应通过', () => {
+        const content = `# TL;DR
+这是一个简短总结。
+
+# 详细内容
+这是文章的主要内容。
+`.repeat(20);
+        const result = detectSignals(content);
+        expect(result['tldr-summary']).toBe('pass');
+      });
+
+      it('文首含中文摘要应通过', () => {
+        const content = `# 摘要
+本文介绍了 GEO 优化的重要性。
+
+# 正文
+${'这是一段正文内容。'.repeat(30)}`;
+        const result = detectSignals(content);
+        expect(result['tldr-summary']).toBe('pass');
+      });
+
+      it('文末含总结应通过', () => {
+        const content = `${'这是一段正文内容。'.repeat(30)}
+
+## 总结
+本文介绍了 GEO 优化的核心要点。`;
+        const result = detectSignals(content);
+        expect(result['tldr-summary']).toBe('pass');
+      });
+
+      it('无 TL;DR 或摘要应失败', () => {
+        const content = `# 主标题
+
+这是正文内容，不包含任何摘要或总结段落。${'这是更多正文。'.repeat(30)}`;
+        const result = detectSignals(content);
+        expect(result['tldr-summary']).toBe('fail');
+      });
+
+      it('应返回有效的信号状态', () => {
+        const content = '<p>普通内容</p>';
+        const result = detectSignals(content);
+        expect(['pass', 'fail']).toContain(result['tldr-summary']);
       });
     });
   });

@@ -316,28 +316,30 @@ export function useNextActions() {
 
   /**
    * 空态行动列表（无任何信号时）
+   * 与 Dashboard onboarding 区分：Dashboard 侧重"快速开始"，这里侧重"持续价值"
+   * 标题/reason 诚实，聚焦首胜而非功能罗列
    */
   const emptyStateActions = computed<NextAction[]>(() => [
     {
       id: 'empty_citability',
-      title: '评估内容可引用性',
-      reason: '输入正文 URL，了解内容在 AI 生成结果中的可见性',
+      title: '跑出可引用性基线',
+      reason: '输入 URL，获得内容在 AI 引用中的可见性评分与改进方向',
       route: '/geo/citability',
       priority: 1,
       icon: 'Aim',
     },
     {
       id: 'empty_brief',
-      title: '创建内容 Brief',
-      reason: '为内容创作建立方向指引，提升创作效率和质量',
+      title: '建立内容 Brief',
+      reason: '用关键词和 E-E-A-T 要点结构化创作方向，减少返工',
       route: '/seo/briefs',
       priority: 2,
       icon: 'Document',
     },
     {
       id: 'empty_audit',
-      title: '审计网站问题',
-      reason: '全面检查网站 SEO 和 GEO 问题，获得修复优先级',
+      title: '发现待修复问题',
+      reason: '扫描网站获取结构化问题清单，按优先级逐一处理',
       route: '/geo/site-audit',
       priority: 3,
       icon: 'Tools',

@@ -6,7 +6,7 @@
     <!-- 页面标题 -->
     <div class="page-title-bar">
       <h1>AI 引用追踪</h1>
-      <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测；各平台 <code>supports_citation_check</code> 目前均为 false，并非官方 AI 引用监控 API。结果仅供参考。</p>
+      <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测。各平台 <code>supports_citation_check</code> 目前均为 false，并非各平台官方引用接口。结果仅供参考。</p>
     </div>
 
     <!-- Playbook 使用说明 -->
@@ -24,8 +24,8 @@
           <div class="playbook-section">
             <h4>不能做什么</h4>
             <ul>
-              <li>这不是官方 AI 引用监控 API</li>
-              <li>观察结果 ≠ 各平台官方引用率数据</li>
+              <li>这不依赖各平台官方引用接口</li>
+              <li>观察结果 ≠ 各平台官方引用数据</li>
               <li>无法保证覆盖所有 AI 模型的引用情况</li>
             </ul>
           </div>
@@ -177,18 +177,16 @@
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="was_cited" label="状态" width="100">
+              <el-table-column prop="status" label="状态" width="100">
                 <template #default="{ row }">
-                  <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
-                    {{ row.was_cited ? '已观察' : '未观察' }}
+                  <el-tag :type="row.was_cited ? 'success' : row.status === 'error' ? 'danger' : 'info'" size="small">
+                    {{ row.was_cited ? '已观察' : row.status === 'error' ? '错误' : '未观察' }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="was_cited" label="状态" width="100">
+              <el-table-column prop="method" label="方法" width="100">
                 <template #default="{ row }">
-                  <el-tag :type="row.was_cited ? 'success' : 'info'" size="small">
-                    {{ row.was_cited ? '已观察' : '未观察' }}
-                  </el-tag>
+                  {{ row.method || '-' }}
                 </template>
               </el-table-column>
               <el-table-column prop="citation_position" label="位置" width="80">
@@ -468,7 +466,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { DataAnalysis, CircleCheck, TrendCharts, Monitor } from '@element-plus/icons-vue'
 import {
-  checkCitation,
+  observeCitation,
   getCitationPlatforms,
   getCitationTracks,
   getCitationTrackDetail,
@@ -582,31 +580,53 @@ async function handleCheck() {
     return
   }
 
+  // 最多 5 个关键词
+  const keywords = checkForm.keywords.slice(0, 5)
+
   checking.value = true
   try {
-    const res = await checkCitation({
-      title: checkForm.title,
-      content: checkForm.content,
-      platform: checkForm.platform || undefined,
-      keywords: checkForm.keywords.length > 0 ? checkForm.keywords : undefined,
+    const res = await observeCitation({
+      content_title: checkForm.title || '未命名内容',
+      content_url: undefined, // 用户未填则不传
+      tracking_keywords: keywords,
     })
 
     if (res.data) {
-      if (checkForm.platform) {
-        // 单平台检测
-        checkResults.value = [res.data]
-        summary.value = {
-          total_tracked: 1,
-        }
-      } else {
-        // 全平台检测
-        checkResults.value = res.data.results || []
-        summary.value = res.data.summary
+      const observation = res.data.observation
+      // 构造单条结果用于结果区展示
+      checkResults.value = [{
+        platform_name: observation.provider || 'AI 平台',
+        was_cited: observation.status === 'observed',
+        citation_position: undefined,
+        citation_relevance: observation.confidence === 'high' ? 1 : observation.confidence === 'low' ? 0.5 : undefined,
+        citation_snippet: observation.snippet || undefined,
+        scanned_at: observation.observed_at || new Date().toISOString(),
+        method: observation.method,
+        status: observation.status,
+        matched_by: observation.matched_by,
+        matched_url: observation.matched_url,
+      }]
+      summary.value = {
+        total_tracked: 1,
       }
-      ElMessage.success('检测完成')
+      // 展示 disclaimer
+      if (res.data.disclaimer) {
+        ElMessage.info(res.data.disclaimer)
+      }
+      // 观察结果文案
+      if (observation.status === 'observed') {
+        ElMessage.success('发现引用线索')
+      } else if (observation.status === 'not_observed') {
+        ElMessage.warning('未发现引用线索')
+      } else {
+        // error 态：后端会 throw，这里捕获后直接显示 error.message
+        ElMessage.error('观察失败')
+      }
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '检测失败')
+    // 错误态可见，不假成功 toast
+    const msg = error?.response?.data?.detail || error?.message || '观察失败'
+    ElMessage.error(msg)
   } finally {
     checking.value = false
   }

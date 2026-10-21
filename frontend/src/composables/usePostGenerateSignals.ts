@@ -7,7 +7,7 @@
  * @see §4.4 设计文档
  */
 
-export type SignalStatus = 'pass' | 'fail' | 'manual' | 'na';
+export type SignalStatus = 'pass' | 'fail' | 'manual' | 'na' | 'warn';
 
 export interface DetectionResult {
   [itemId: string]: SignalStatus;
@@ -36,12 +36,14 @@ export const CHECKLIST_ITEMS = [
   { id: 'fact-blocks', name: '事实块（数据+来源同段）', kind: 'auto' },
   { id: 'self-contained-paras', name: '段落自包含', kind: 'auto' },
   { id: 'quotable-sentences', name: '可摘句', kind: 'auto' },
+  // 新增：TL;DR / 摘要段检测
+  { id: 'tldr-summary', name: '含 TL;DR / 摘要', kind: 'auto' },
 ] as const;
 
 // F11: 清单分组定义
 export const CHECKLIST_GROUPS = [
   { id: 'basic', name: '基础检查', items: ['title-h1', 'answer-block', 'stats-data', 'sources', 'faq-section'] },
-  { id: 'ai-structure', name: 'AI 可读结构', items: ['first-sentence-direct', 'fact-blocks', 'self-contained-paras', 'quotable-sentences'] },
+  { id: 'ai-structure', name: 'AI 可读结构', items: ['first-sentence-direct', 'fact-blocks', 'self-contained-paras', 'quotable-sentences', 'tldr-summary'] },
   { id: 'publish', name: '发布检查', items: ['schema', 'author-date', 'images-alt', 'internal-links', 'word-count'] },
 ] as const;
 
@@ -307,7 +309,7 @@ function detectSelfContainedParas(content: string): SignalStatus {
   }).length;
 
   const ratio = pronounParaCount / paragraphs.length;
-  return ratio <= 0.2 ? 'pass' : 'warn';
+  return ratio <= 0.2 ? 'pass' : 'fail';
 }
 
 /**
@@ -334,6 +336,57 @@ function detectQuotableSentences(content: string): SignalStatus {
   }).length;
 
   return quotableCount >= 2 ? 'pass' : 'fail';
+}
+
+/**
+ * 检测 TL;DR / 摘要段（新增）
+ * 文首或文末存在 TL;DR / 摘要 / SUMMARY / 概要 等关键词段落
+ */
+function detectTldrSummary(content: string): SignalStatus {
+  const text = extractText(content);
+
+  // TL;DR 相关关键词
+  const tldrKeywords = [
+    // 英文
+    /tl;dr/i,
+    /tldr/i,
+    /summary/i,
+    /in summary/i,
+    /to summarize/i,
+    /in brief/i,
+    /key takeaways?/i,
+    /main points?/i,
+    /takeaway/i,
+    // 中文
+    /摘要/,
+    /概要/,
+    /总结/,
+    /总而言之/,
+    /综上所述/,
+    /简而言之/,
+    /核心要点/,
+    /要点如下/,
+    /本文要点/,
+    /文章摘要/,
+  ];
+
+  // 检查文首（前 500 字符）或文末（后 500 字符）
+  const head = text.substring(0, 500);
+  const tail = text.substring(Math.max(0, text.length - 500));
+
+  // 查找 TL;DR 标记（单独成段或行）
+  const tldrMarkerPattern = /^(?:[*#\-\s]*(?:tl;dr|tldr|summary|摘要|概要|总结|要点)[:：]?\s*)/im;
+  const headMatch = tldrMarkerPattern.test(head);
+  const tailMatch = tldrMarkerPattern.test(tail);
+
+  if (headMatch || tailMatch) return 'pass';
+
+  // 检查关键词段落
+  for (const kw of tldrKeywords) {
+    if (kw.test(head) || kw.test(tail)) return 'pass';
+  }
+
+  return 'fail';
 }
 
 /**
@@ -373,6 +426,7 @@ export function detectSignals(content: string, title?: string): DetectionResult 
   result['fact-blocks'] = detectFactBlocks(content);
   result['self-contained-paras'] = detectSelfContainedParas(content);
   result['quotable-sentences'] = detectQuotableSentences(content);
+  result['tldr-summary'] = detectTldrSummary(content);
 
   // 手动确认项
   result['schema'] = 'manual';

@@ -235,6 +235,52 @@ const ITEM_CONFIGS: ChecklistItemConfig[] = [
     hint: '建议 1500 字以上',
     // 无跳转动作
   },
+  // F11 AI 可读结构检测
+  {
+    id: 'first-sentence-direct',
+    label: '首句直接回答',
+    hint: '首句直接切入主题，避免指代词开头',
+    action: {
+      path: '/geo/citability',
+      actionLabel: '查看规则检测',
+    },
+  },
+  {
+    id: 'fact-blocks',
+    label: '事实块',
+    hint: '含数据+来源的段落，提升可信度',
+    action: {
+      path: '/geo/citability',
+      actionLabel: '查看规则检测',
+    },
+  },
+  {
+    id: 'self-contained-paras',
+    label: '段落自包含',
+    hint: '段落不依赖指代词，可独立理解',
+    action: {
+      path: '/geo/citability',
+      actionLabel: '查看规则检测',
+    },
+  },
+  {
+    id: 'quotable-sentences',
+    label: '可摘句',
+    hint: '存在含数据或定义的短句，便于 AI 引用',
+    action: {
+      path: '/geo/citability',
+      actionLabel: '查看规则检测',
+    },
+  },
+  {
+    id: 'tldr-summary',
+    label: '含 TL;DR / 摘要',
+    hint: '文首或文末包含摘要段落，帮助 AI 理解全文',
+    action: {
+      path: '/geo/citability',
+      actionLabel: '查看规则检测',
+    },
+  },
 ];
 
 // 状态
