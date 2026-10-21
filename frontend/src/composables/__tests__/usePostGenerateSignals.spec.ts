@@ -306,9 +306,11 @@ ${'这是一段正文内容。'.repeat(30)}`;
       });
 
       it('无 TL;DR 或摘要应失败', () => {
-        const content = `# 主标题
+        // 使用完全不含任何摘要关键词的测试内容
+        const filler = '这是一段正常的正文内容，用于填充字符数。GEO 是一种内容优化技术，值得深入研究。';
+        const content = `# 主文章
 
-这是正文内容，不包含任何摘要或总结段落。${'这是更多正文。'.repeat(30)}`;
+这是正文内容段落，不包含任何关键词标记。GEO 优化对于现代网站很重要。${filler}${filler}${filler}${filler}${filler}${filler}${filler}${filler}${filler}${filler}`;
         const result = detectSignals(content);
         expect(result['tldr-summary']).toBe('fail');
       });
