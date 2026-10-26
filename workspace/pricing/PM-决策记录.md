@@ -17,6 +17,62 @@
 - P1 验收：free/pro 新增第 1 个席位即拦截（0/0）；已有本人使用者不受影响
 - PRICING.md 已采用 `0 = 不提供该能力` 的机器可读表述
 
+**席位判定式（2026-10-27 修正，排除本人计数，全项目统一此式不再混用）**：
+```
+超限 = (active 成员数 - 1) > max_seats
+等价式（含本人）：active 成员数(含本人) > max_seats + 1
+```
+- max_seats=0：active=1（仅本人）→ 0>0 = False 允许；active=2 → 1>0 = True 拒绝（本人恒合法）
+- max_seats=10（agency）：排除本人后第 11 人 → 10>10 = False 允许；第 12 人 → 11>10 = True 拒绝
+- 语义依据：`max_seats=0`="仅保证当前使用者本人可访问"，约束的是"额外开放给谁的席位"，不是"组织总共能有几人"（与 PRICING.md limit_conventions.seats_zero_desc 一致）
+
+## 决策 14：发布额度计数主体（2026-10-27）
+
+**结论：按组织（organization）计数，方案 A —— `publish_records` 加 `organization_id` 字段 + 迁移。**
+
+结构性事实（实跑）：`publish_records` 表（db_models.py:196-212）只有 `user_id`，**无 `organization_id`**；另两维（网站 brand_profiles、席位 organization_members）均有 organization_id。
+
+理由：
+- 按用户计数会开「加人即放大额度」的口子：agency 10 席位 × 每用户 100 篇 = 1000 篇/月，与 Daniel「组织级承诺」（20 网站等）语义不符
+- 按组织计数与另两维一致；agency ¥299 成本敞口可控
+- 方案 A（加字段+迁移）比 B（join 反查，SQL 复杂易错）干净；C（按用户）与另两维不一致，否决
+- P1a 一并做：schema 迁移 + 存量回填（user_id → 所属 organization_id）
+
+## 决策 14b：批次上限与 free 发布 0（2026-10-27 确认）
+
+**确认**：
+1. agency `max_publish_per_month=-1`（不限月度总量）+ 单批≤50 篇（套餐无关硬上限）——发 200 篇需 4 批；**不限的是月度总量，单批上限依然生效** ✅
+2. free `max_publish_per_month=0`（禁用发布）确认为 Daniel 定稿意图（free 不含多平台发布权益，见 pricing.json excluded_features）；维持 0，不改数字。若产品侧存疑需回报 Daniel，工程不变。
+
+## 决策 14c：归档是否释放网站额度（指挥官要求补决策 14，2026-10-27）
+
+**结论：释放。** `brand_profiles.status='archived'` 不占 `max_websites` 额度。
+- 理由：archived = 用户主动停用/删除该站点；不释放囤积额度会逼用户「先删再建」循环，额度管理失去意义；brands 表 is_active=False 同一意图
+- 注意边界：**降级冻结 ≠ 归档**——降级后存量超配仅冻结新增（不自动 archived），与本文档「降级只冻结不删」一致
+- 计数口径同步：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND status='active'`（archived 不计）
+
+## 决策 14d：错误文案套餐名（2026-10-27 确认）
+
+**结论：两者都给**——message 中 `plan` 填**中文名**（免费版/专业版/代理版/企业版）给终端用户看；响应体另加 `plan_id`（free/pro/agency/enterprise）给前端做逻辑判断（frontend/src/utils/planNames.ts 单一事实源现成）。
+
+## 决策 15：席位计数口径 + OWNER 语义（2026-10-27 指挥官实跑修正）
+
+**事实修正**：
+- `OrganizationMember` 表**无 status/active/archived/pending 字段**（字段：id/org/user/role/invited_by/joined_at + UniqueConstraint(org,user)）；全仓 20 处使用点无一处过滤 status → **"active 成员数"不是可计算量**，可计算的是**该组织成员行数**
+- 邀请时即建行并 commit（organizations.py:164 同时设 user.organization_id）→ **计数 = 已邀请口径**（无"待接受"态）；这与"超席成员不移除、存量保留"意图一致
+- Role 枚举（core/organization_deps.py:30）：OWNER/ADMIN/MEMBER；创建组织者自动成为 OWNER（organizations.py:84）；**禁止移除 OWNER**（:195）→ 暗示可有多 OWNER
+
+**决策：席位数 = 该组织 membership 行数（含 OWNER+ADMIN+MEMBER，邀请即建行）；判定式「排除本人」= 排除该组织 role==OWNER 的一个或多个**：
+
+```
+超限 = (成员行数 - OWNER数) > max_seats
+等价式（含 OWNER）：成员行数 > max_seats + OWNER数
+```
+
+- max_seats=0：仅创建者（1 OWNER）→ (1-1)=0>0 False 允许邀第 1 人；2 行 → 1>0 True 拒绝
+- agency(10)：11 行（1 OWNER+10 member）→ 10>10 False 允许；12 行 → 11>10 True 拒绝
+- 排除 OWNER（而非"发起邀请者"）理由：语义稳定，不随谁点邀请变化；OWNER 即创建者，与"仅保证使用者本人"语义对齐
+
 ## 决策 2：agency 每月发布篇数
 
 **结论：保持 `agency.max_publish_per_month = -1`（不限）。**
@@ -99,31 +155,88 @@ P2 硬性任务范围：API key 签发/轮换/吊销、组织级鉴权/配额/�
 
 P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND status='active'`；拦截落在 `brand_profiles.py:61 POST /brand-profiles` 创建入口（及品牌创建辅助入口 brand.py:76，按同一组织口径）。
 
-## 决策 7：quota_engine 与定稿冲突（缺口 A）
+## 决策 7：quota_engine 与定稿冲突（缺口 A）+ 修正表述
 
-**结论：P0 阶段把「AI 生成次数」限额改为从 pricing.json 派生，月度口径；保留原按日 feature 作为内部过载保护，不改变对外限额。**
+**结论（修正后）：当前是「两套并行配额系统」，不是「月度对外 + 日度内部」双层模型。**
 
-现状冲突（实跑）：
-- `quota_engine.py:78` free `"ai_generation": 1`（按日/按次）、`:91` pro `"ai_generation": 100`；
-- 定稿：free 30 次/月、pro 1000 次/月。
+准确现状（2026-10-27 指挥官实跑修正）：
+- **系统① quota_engine**：自然月窗口（_monthly_key），feature 维度（9 个 QuotaFeature），Redis + DB 兜底；**对外 AI 生成限额已改由 pricing.json 派生**（`quota_engine.py:154 _load_pricing_derived_limits()`，提交 94c1045f，free=30/pro=1000/agency=5000/enterprise=-1）✅ 已完成，不再列为 P0 待办
+- **系统② seo_quota**：**按日窗口**的独立「每日内容优化次数」（seo_quota.py:38-50 `daily_optimize_limit`=1/10/100/100），走 seo_quota 表，独立按日重置（seo_quota.py:107）；与 quota_engine **完全不是同一套**
+- **不存在「月度对外 + 日度内部」的双层结构** —— 按日限制在 seo_quota 系统，不在 quota_engine
 
-迁移方案：
-1. **对外拦截**：`require_quota(AI_GENERATION)` 改读 `PricingService.get_plan_limits(plan)['max_ai_generation_per_month']`，按月窗口（自然月）计数，超过返回 429 PLAN_QUOTA_EXCEEDED；
-2. **保留按日保护**：原 `_DEFAULT_PLAN_LIMITS` 的按日值降级为内部过载保护（最高日额度），不直接作为对外定价上限；注释标注 `# internal daily guard, not pricing limit`；
-3. **双源消除**：`_DEFAULT_PLAN_LIMITS` 中 ai_generation 键改为从 pricing.json 派生（P0 实施），删除硬编码 1/100；其他 feature（keyword_expand/geo_score 等）按 pricing.json quota_features.by_plan 对齐后同理派生；
-4. 校验脚本 `test_pricing_consistency` 补充断言：quota_engine 的 ai_generation 与 pricing.json 一致（A 层交叉一致）。
+修正意义：P1b 的 AI 生成拦截应改 quota_engine（自然月 feature 维度）；内容优化日限制走 seo_quota，二者不混。
 
-**不采纳**「P0 不动、P1 再改」：免费版真实只能生成 1 次与定稿 30 次直接矛盾，P0 验收即失败。此决策列为 P0 必修。
+顺带清理项（指挥官兵跑发现，列 P1）：`content_optimize` 是**死键**——出现在 `_DEFAULT_PLAN_LIMITS`(free=10)，但不在 QuotaFeature 枚举、不在 pricing.json quota_features.enum、无任何路由使用。派生死键原样保留（null 不覆盖）；建议 P1 清理或补进 enum 说明。
 
-## 决策 8：agency 发布成本护栏（配合决策 2，-1 不限）
+迁移方案（保留原 3/4 条）：对外拦截改读 pricing.json 月度值；双源消除（已由 _load_pricing_derived_limits 完成）；校验脚本补 A 层断言。
+
+## 决策 8：agency 发布成本护栏（配合决策 2，-1 不限）+ 落点
 
 **结论：-1（不限）为定价；后端加工程护栏，不改变定价数字。**
 
-护栏方案（P1 实施，非定价）：
-1. 发布接口请求速率限制（每分钟最大发布请求数，防脚本刷）；
-2. 单次批量发布篇数上限（如 ≤50 篇/批，防止一次性全量导出打爆外部平台 API）；
-3. 发布失败率与告警：连续失败 / 外部平台 4xx/5xx 超阈值触发管理员告警；
-4. 月度发布量审计报表（观察 agency 实际发布量，为后续是否调整商业额度提供数据）——如严重超预期再走 Daniel 定价变更流程。
+护栏方案与落点（2026-10-27 指挥官明确）：
+- **P1a（随发布拦截一起）**：
+  1. 单次批量发布篇数上限（≤50 篇/批）——**套餐无关的硬上限**，防单次批量打爆外部平台 API；与 `max_publish_per_month`（月度总量）不同层，二者关系：单批上限防单次打爆、套餐上限管月度总量
+  2. 发布接口请求速率限制（每分钟最大发布请求数，防脚本刷）
+- **P2（与 Open API 交付一起）**：
+  3. 发布失败率与告警（连续失败 / 外部平台 4xx/5xx 超阈值触发管理员告警）
+  4. 月度发布量审计报表（观察 agency 实际发布量，为后续是否调整商业额度提供数据）
+
+## 决策 8b：未知 plan 值缺陷（org_context，指挥官兵跑发现，2026-10-27）
+
+**缺陷**：`backend/services/org_context.py:77-94 _normalize_plan` 注释「未知一律按 free」但**实现是「未知原样透传」**（`dict(legacy_pairs).get(key, key)`）；未知 plan 透传到 `QuotaEngine._get_quota_limit` → `PLAN_LIMITS.get(未知,{})` → `{}` → `.get(feature, 0)` → **0 = 全部禁用**（付费用户脏数据会直接失去配额，前端只显示"额度 0"且无法自助排查）。
+
+**产品结论**：P1 修实现（未知→按 free 处理）+ 告警日志；QA 验收用例按"未知 plan = 按 free 处理"设计（非"额度 0"）。
+
+## 决策 9：发布篇数计费口径（指挥官二问，2026-10-27）
+
+**结论：选 B —— 按 `content_id` 去重 + 自然月窗口。**
+- 「发布 100 篇」= 100 篇**内容**；一篇内容发 3 个平台记 1 次额度消耗（不是 3 次）。
+- 实现：按 `publish_records` 的 `content_id` 计数 + `created_at` 落在当月；`max_publish_per_month` 语义 = 当月去重后的内容数上限。
+- 理由：用户心智「发布 100 篇」是文章数；若按平台次数计，pro 的 100 次实际只剩 ~33 篇内容，口径不友好且与 Daniel 定稿意图（100 篇/月）不符。
+- 现有查询（publishing.py:335 / user_profile.py:393）为全量 COUNT 无月度窗口 → P1 需新建按月去重统计。
+
+## 决策 10：api_access 运营约束补充（指挥官三问，2026-10-27）
+
+**接受指挥官提出的运营约束：在 P2 交付 Open API 之前，`agency.capabilities.api_access=true` 只允许出现在「即将上线/规划中」语境，不得作为可售卖点对外承诺。**
+- 背景：代理版 ¥299 定稿权益含「完整 API」，当前交付为零 —— 「已卖出的商业承诺、销售侧无物可答」。
+- 处置：方案(b)（保持 true + P2 硬性前置）不变，补充此运营约束；写入 P2 派单硬性前置条件（架构师落架构文档 §13、PM 落定价说明）。
+- 若最终无法交付 → 必须回报 Daniel 重新定价确认，不由工程/销售自行降级或承诺。
+
+## 决策 11：批量发布入口绕过处理（指挥官实跑发现，2026-10-27）
+
+**结论：选方案 1（根治）—— batch_publish_service._publish_to_platform 改为统一走 publishing.py 的写库函数。**
+
+绕过事实（实跑确认）：
+- 全仓仅 3 处 INSERT INTO publish_records：publishing.py:162/:283 + workflow_engine.py:472
+- batch_publish_service.py 全文无 INSERT；_publish_to_platform(:254) 经 PublisherFactory.publish 真实发布但不落 publish_records → 真实绕过口
+- 若 P1 只在 publish_records 计数，用户可直接调 /api/v1/batch-publish 绕过发布配额
+
+处理：
+- 所有发布统一走 publishing.py 写库函数，计数口径一致，无绕过口
+- **拦截必须发生在实际发布动作之前**（指挥官技术底数 §7.3，同意）；若批量回归风险大需分阶段：P1a 先做「batch_publish.py:60 入口预检 + 统一写库」两步
+- batch 入口写库时必须补 content_id 关联（否则 B 口径在批量场景无法去重）
+
+## 决策 12：发布月度时间字段（2026-10-27）
+
+**结论：按 publish_time 优先，为空回退 created_at。**
+- publish_time 语义 = 实际发布时间（publishing.py 写入 CURRENT_TIMESTAMP）
+- 失败发布（无 publish_time）回退 created_at 计入：失败也消耗额度（内容已生成、配额已耗），统计覆盖「尝试发布」而非仅「成功发布」
+
+## 决策 13：发布计费口径最终确认（2026-10-27）
+
+**结论：方案 B（按 content_id 去重 + 自然月窗口），叠加决策 11 根治后统一写库。**
+- 「发布 100 篇」= 100 篇内容（发多平台记 1 次额度）
+- P1 需新建按月去重统计；batch 入口根治后须补 content_id 关联
+
+## P1 上线前置检查清单（2026-10-27 指挥官采纳）
+
+- [ ] **查存量 `Organization.plan` 实际分布**（personal/team 各多少行）——**需 Daniel 或有生产库权限者执行（只读查询，不改数据；本地 SQLite 0 行）**。SQL：
+  ```sql
+  SELECT plan, COUNT(*) FROM organizations GROUP BY plan ORDER BY 2 DESC;
+  ```
+  两类风险值：① personal/team 旧值（读取侧兼容映射需覆盖）② 既非旧值也非新四档的**脏值**（触发 org_context._normalize_plan 禁用缺陷，见决策 8b）。
+- [ ] 确认 `brand_profiles` 存量 count 与 `Organization` 归属可得（决策 6）；无 org 归属的旧 brands 数据处理（冻结展示 or 迁移）。
 
 ## P2 任务清单（由本决策产生）
 

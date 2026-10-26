@@ -664,3 +664,39 @@ pricing.json  ← 唯一事实源（唯一可编辑）
 - API / `pricing.json` / `PRICING.md` 三处 limits 键集一致，`test_api_plans_limits_keyset_exact` 断言「恰好 6 个 `max_*` 键」；
 - 免费版「网站审计 1 次/月」已可经 API 展示，定价页不再有展示缺口；
 - 若 @pm 未来裁决回退为 5 键，只改 `pricing_expectations.LIMIT_FIELDS` 与 `REQUIRED_API_LIMIT_KEYS` 一处（文件内注释已写明）。
+
+---
+
+## 15. 架构侧 P0 交付物索引（归档）
+
+### 15.1 架构侧历次提交（7d2d32bd..HEAD）
+
+| 提交 | 落地内容 |
+|---|---|
+| `7d2d32bd` | 唯一事实源首次入库：`pricing.json`（338 行，6 维 × 4 档）+ `PRICING.md`（148 行）+ 架构文档初版（§1-§14 骨架）+ 两份 md 8 列定价表 + workspace 决策文档 |
+| `338aafe5` | 两份派生文档（使用说明 / DEVELOPMENT_PLAN）定价表补第 6 维「网站审计/月」列（8 → 9 列）+ §14.1 补「派生表列完整性」规则 6 |
+| `2916631b` | price_display 终局裁决：free=¥0 / pro=¥99 / agency=¥299 / enterprise=定制（覆盖三方覆盖链，终止循环） |
+| `b932640a` | §9.2 G5/G7/G10/G11 状态同步为已落地；§10 定案为严格独立数组 |
+| `28625d95` | §14.1 末尾「上游权威」段 + `pricing.json` `metadata.authority`（追溯链：Daniel 原文 → pricing.json → 派生处），P0 最后一项 |
+| `efbebae5` | §10 双通道方案（G5 变体）——**后被 `8b0981bd` / `4b6eb06e` 作废**，最终回到严格独立数组（决策链留档：曾尝试「并回 feature_items」优化，被明令禁止） |
+| `8b0981bd` | G5 终版对齐（代码侧）——撤回双通道合并，恢复严格独立数组契约（架构师 §10.1）；与 `4b6eb06e`（文档侧）配套 |
+| `4b6eb06e` | G5 文档绝对终局——§10 更新为「严格独立数组 · 绝对终局」，作废 `efbebae5` 双通道版，冻结声明写入 §10.1 |
+
+> 其余架构侧成果由 @backend / @qa / @frontend 提交覆盖推进（如倒排修复 `8ef21e8d`、`f4328561` 撤回伪造记录等），本节列架构侧直接提交。
+
+### 15.2 P0 最终态快照
+
+- `pricing.json`：4 档 × 6 个 `max_*` 维度（含 `max_website_audit_per_month`）；price_display 终局 ¥0 / ¥99 / ¥299 / 定制（enterprise `price=null`）；
+- `PRICING.md`：9 列定价表（套餐/价格/周期/网站/AI 生成/关键词/发布/席位/网站审计/月）+ `max_*` 字段对照表；
+- §10：G5 定案 = **严格独立数组 · 绝对终局**（`feature_items` 只含包含项，`excluded_features` 独立承载排除项；`features` string[] 纯净是防错价底线；双通道版 `efbebae5` 已作废）；
+- §11：新旧 plan id 映射表（personal→pro / team→agency）+ 存量迁移清单（seo_quota / content_optimization / Organization.plan / SEOQuotaModel.plan）；
+- §12：额度维度语义约定（存量计数 vs 自然月周期计数 vs 按次功能额度；0=不提供 / -1=不限 / 正整数=上限）；
+- §13：PM 决策收口（`workspace/pricing/PM-决策记录.md`，**19 条**，含 P1 口径决策 8b/9/10/11/12/13/14/14b/14c/14d/15），pending → resolved 全部落地；
+- §14.1：唯一优先级规则 + 派生表列完整性 + **上游权威**（Daniel 原文为最高权威，冲突时回报 Daniel 重新确认）；
+- §14.3：三源一致性失败根因（enterprise price 归一化、API limits 短名别名）与修复记录 + G11 6 键收口。
+
+### 15.3 归属边界（只读约束）
+
+- 架构侧可写：`docs/design/architecture-pricing-p0.md`、`pricing.json`、`PRICING.md`（仅说明性 metadata，数值冻结）；
+- `backend/`（@backend）、`backend/tests/`（@qa）、`frontend/`（@frontend）不属于架构侧改写范围；`docs/使用说明.md` / `DEVELOPMENT_PLAN.md` 的定价表**已由 PM 统一落地**（`7d2d32bd` 8 列 → `338aafe5` 补第 6 维成 9 列），架构侧不代改；
+- push 由指挥官统一向 Daniel 申请授权，架构侧不自行 push。
