@@ -725,7 +725,7 @@ describe("OrganizationSwitcher 套餐名渲染（P0 收尾）", () => {
 // ---- P0 收尾：salesEmail 后端优先、无硬编码占位（9A.8） ----
 
 describe("联系销售邮箱来源（P0 收尾：后端优先、不硬编码假地址）", () => {
-  it("Pricing.vue 源码不再出现 sales@example.com 占位", async () => {
+  it("Pricing.vue 源码不出现硬编码销售邮箱（占位假地址零残留）", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     // vitest 的 import.meta.url 非 file scheme，改用 cwd 拼绝对路径
@@ -734,8 +734,12 @@ describe("联系销售邮箱来源（P0 收尾：后端优先、不硬编码假�
       "utf-8",
     );
 
-    expect(source).not.toContain("sales@example.com");
-    expect(source).not.toMatch(/sales@(?![a-z]+\.[a-z]+)/);
+    // 否定式断言：断言不出现 example 域占位，
+    // 避免把假地址字面量留在测试源码里（会被下一个占位值绕过）。
+    // 注意：mailto:${salesEmail.value} 是合理代码（computed 引用），不做否定断言
+    expect(source).not.toContain("example.com");
+    // 无邮箱时返回 null（不硬编码占位）
+    expect(source).toMatch(/\|\| null;/);
   });
 
   it("BILLING 类型声明了 contact_email 字段（后端脱敏来源）", async () => {
