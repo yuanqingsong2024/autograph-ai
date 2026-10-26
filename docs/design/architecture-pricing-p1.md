@@ -154,6 +154,8 @@ def get_limit(resource_dim: str) -> int:
 ```
 
 - 计数主体 = 组织（方案 A，PM 决策 14）；
+- **规范 feature 名 = `publish`**（2026-10-27 指挥官确认）：对应 `pricing.json` 的 `max_publish_per_month`，语义为**月度**去重内容数。**禁止使用 `publish_daily` 等别名**——「daily」与月度窗口语义冲突（PM 决策 9），会误导后人以为存在每日发布额度；已纳入 `scripts/p1a_contract_check.py` 契约检查；
+- **禁止传 `org_id=None` 或退化为按 user 计数**：发布额度计数主体必须为 `organization_id`（PM 决策 14 方案 A）。`org_id=None` 不会报错，但会使组织内多用户共享额度静默失效（2026-10-27 实跑发现实现曾传 `org_id=None`，已派单 @backend 修正）——组织内多用户共享额度是 Daniel 组织级承诺的根基；
 - **content_id 去重**（同一内容发布到多平台算 1 次，决策 9/13）；
 - 窗口 = 自然月（时区见 §10）；
 - `max_publish_per_month=0`（free）：不提供（特判，见 §4.4）；
@@ -194,10 +196,12 @@ if limit == 0:   return DISABLED    # 该维度不提供（free 发布、free/pr
 ### 5.1 发布维度迁移（P1a 一并做）
 
 1. `publish_records` 加 `organization_id`（FK organizations.id，nullable 起步）；
-2. Alembic 迁移 **在途（@backend 已开始）**；
-3. **存量回填口径以 @backend 实跑结论为准，文档不预设**（指挥官要求）：@backend 须确认写入点（`routers/publishing.py:162`/`:283`、`services/workflow_engine.py:472`）在写入时**是否已能拿到 organization_id**，以及 `generated_content` 是否可反查组织；回填按实跑结论定稿；
-4. **不可反查的存量 → 置 NULL + WARNING，不计入组织额度**（不臆造归属）；
-5. 回填完成后审计通过，视存量质量与决策考虑收紧 nullable。
+2. Alembic 迁移 **在途（@backend 进行中**，2026-10-27 实跑发现两处待修：`PRAGMA table_info` 是 SQLite 专有语法，生产 Postgres 会 `ProgrammingError`，须改用仓库既有约定 `sa.inspect(conn)`（范例 `bd5a042d4d5c_geo_trusted_closed_loop.py:136/160`）；缺索引创建与降级时的索引删除）；
+3. **`organization_id` 列建索引（2026-10-27 指挥官确认，架构同意）**：按组织计数是高**频查询**（每次发布都查 `COUNT(DISTINCT content_id) WHERE organization_id=:org`），无索引会全表扫；索引随迁移创建、随 downgrade 删除；
+4. **存量回填口径以 @backend 实跑结论为准，文档不预设**（指挥官要求）：@backend 须确认写入点（`routers/publishing.py:162`/`:283`、`services/workflow_engine.py:472`）在写入时**是否已能拿到 organization_id**，以及 `generated_content` 是否可反查组织；回填按实跑结论定稿；
+5. **不可反查的存量 → 置 NULL + WARNING，不计入组织额度**（不臆造归属）；
+6. `backend/migrations/011_add_publish_org_id.py` 属旧错目录（不参与 `alembic upgrade head`），由 @backend 删除，避免后人误以为迁移写在该处；
+7. 回填完成后审计通过，视存量质量与决策考虑收紧 nullable。
 
 > 注：`users` 表自带 `organization_id`（`db_models.py:46` User 模型），可作为回填的一个候选来源；但最终口径以 @backend 实跑结论为准。
 
