@@ -51,7 +51,7 @@
   "pricing": {
     "free": "免费版",
     "pro": "专业版",
-    "agency": "团队版",
+    "agency": "代理版",
     "enterprise": "企业版",
     "perMonth": "/月"
   }

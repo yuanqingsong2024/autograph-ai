@@ -5,7 +5,9 @@
       <div class="header-row">
         <div class="header-text">
           <h3 class="title">🛡️ SEO 套餐管理</h3>
-          <p class="desc">查看所有用户的 SEO 优化配额，并升级/降级其套餐。仅管理员可见。</p>
+          <p class="desc">
+            查看所有用户的 SEO 优化配额，并升级/降级其套餐。仅管理员可见。
+          </p>
         </div>
         <el-button :loading="loading" @click="refresh">
           <el-icon><Refresh /></el-icon>
@@ -16,18 +18,27 @@
 
     <!-- 用户配额表 -->
     <el-card class="table-card" shadow="never">
-      <el-table
-        :data="users"
-        v-loading="loading"
-        stripe
-        class="quota-table"
-      >
+      <el-table :data="users" v-loading="loading" stripe class="quota-table">
         <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="username" label="用户名" min-width="120" show-overflow-tooltip />
-        <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
+        <el-table-column
+          prop="username"
+          label="用户名"
+          min-width="120"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="email"
+          label="邮箱"
+          min-width="180"
+          show-overflow-tooltip
+        />
         <el-table-column label="当前套餐" width="120">
           <template #default="{ row }">
-            <el-tag :type="planTagType(row.seo_quota?.plan)" effect="dark" size="small">
+            <el-tag
+              :type="planTagType(row.seo_quota?.plan)"
+              effect="dark"
+              size="small"
+            >
               {{ planLabel(row.seo_quota?.plan) }}
             </el-tag>
           </template>
@@ -36,7 +47,9 @@
           <template #default="{ row }">
             <span v-if="row.seo_quota">
               {{ row.seo_quota.daily.used }} / {{ row.seo_quota.daily.limit }}
-              <span class="remaining-hint">（剩 {{ row.seo_quota.daily.remaining }}）</span>
+              <span class="remaining-hint"
+                >（剩 {{ row.seo_quota.daily.remaining }}）</span
+              >
             </span>
             <span v-else class="muted">—</span>
           </template>
@@ -44,8 +57,11 @@
         <el-table-column label="本月用量" width="140">
           <template #default="{ row }">
             <span v-if="row.seo_quota">
-              {{ row.seo_quota.monthly.used }} / {{ row.seo_quota.monthly.limit }}
-              <span class="remaining-hint">（剩 {{ row.seo_quota.monthly.remaining }}）</span>
+              {{ row.seo_quota.monthly.used }} /
+              {{ row.seo_quota.monthly.limit }}
+              <span class="remaining-hint"
+                >（剩 {{ row.seo_quota.monthly.remaining }}）</span
+              >
             </span>
             <span v-else class="muted">—</span>
           </template>
@@ -57,7 +73,7 @@
               :type="row.seo_quota.is_active ? 'success' : 'info'"
               size="small"
             >
-              {{ row.seo_quota.is_active ? '启用' : '停用' }}
+              {{ row.seo_quota.is_active ? "启用" : "停用" }}
             </el-tag>
             <span v-else class="muted">—</span>
           </template>
@@ -83,7 +99,10 @@
                 size="small"
                 type="primary"
                 :loading="saving && savingUserId === row.id"
-                :disabled="pendingPlan[row.id] === undefined || pendingPlan[row.id] === row.seo_quota?.plan"
+                :disabled="
+                  pendingPlan[row.id] === undefined ||
+                  pendingPlan[row.id] === row.seo_quota?.plan
+                "
                 @click="applyPlan(row.id)"
               >
                 应用
@@ -112,7 +131,11 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
 import { Refresh } from "@element-plus/icons-vue";
-import { useSEOQuotaAdmin, type UserQuotaRow } from "../composables/useSEOQuotaAdmin";
+import {
+  useSEOQuotaAdmin,
+  type UserQuotaRow,
+} from "../composables/useSEOQuotaAdmin";
+import { getPlanName, normalizePlanId } from "@/utils/planNames";
 
 const { users, total, loading, saving, savingUserId, fetchUsers, setUserPlan } =
   useSEOQuotaAdmin();
@@ -122,21 +145,24 @@ const pageSize = ref(20);
 // 每行待应用的套餐选择 { [userId]: plan }
 const pendingPlan = reactive<Record<number, string>>({});
 
+// 套餐下拉选项：value 必须与后端真实 plan id 对齐（free/pro/agency/enterprise）
+// ⚠️ 括号内的额度数字属于旧 quota 口径（按日维度），不在本次定价改造范围，保持原样
 const planOptions = [
   { value: "free", label: "免费版（1次/日，1次/月）" },
-  { value: "personal", label: "个人版（10次/日，30次/月）" },
-  { value: "team", label: "团队版（100次/日，300次/月）" },
+  { value: "pro", label: "专业版（10次/日，30次/月）" },
+  { value: "agency", label: "代理版（100次/日，300次/月）" },
+  { value: "enterprise", label: "企业版" },
 ];
 
+// 套餐名映射走单一事实源（utils/planNames.ts），兼容历史旧 id
 function planLabel(plan?: string): string {
-  if (plan === "personal") return "个人版";
-  if (plan === "team") return "团队版";
-  return "免费版";
+  return getPlanName(plan);
 }
 
 function planTagType(plan?: string): "primary" | "success" | "warning" {
-  if (plan === "team") return "success";
-  if (plan === "personal") return "primary";
+  const id = normalizePlanId(plan);
+  if (id === "agency" || id === "enterprise") return "success";
+  if (id === "pro") return "primary";
   return "warning";
 }
 

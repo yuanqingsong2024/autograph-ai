@@ -4,213 +4,385 @@
  * 覆盖：
  * - 套餐数据从 API 派生（不再硬编码）
  * - 权益结构归一化（feature_items 优先，features 回退）
- * - 定制定价展示
+ * - 「不包含」权益渲染（独立数组 excluded_features + 合并方案兼容）
+ * - 定制定价展示（price: number | null 防御）
+ * - 套餐 ID 映射（新旧 id 打通，不落"免费版"）
  * - 支付方式只有信用卡
  * - checkout 无 client_secret 时不假装开通成功
  * - 免费版不弹支付对话框
  * - API 失败显示错误态而非空白页
+ *
+ * 归一化与判定逻辑直接引用 src/utils/pricingPlans.ts（页面同源），
+ * 避免测试与实现出现漂移。
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
-import { ref, computed } from 'vue'
-
-// ---- 归一化逻辑（与 Pricing.vue 保持一致，用于单测） ----------------------
-
-interface FeatureItem {
-  text: string
-  included: boolean
-  tip?: string
-}
-
-interface Plan {
-  id: string
-  name: string
-  price: number
-  price_display?: string
-  features: string[]
-  feature_items?: FeatureItem[]
-  period?: string
-  description?: string
-  featured?: boolean
-}
-
-function normalizeFeatures(plan: Plan): FeatureItem[] {
-  if (plan.feature_items && plan.feature_items.length) {
-    return plan.feature_items.map((item) => ({
-      text: item.text,
-      included: item.included !== false,
-      tip: item.tip,
-    }))
-  }
-  return (plan.features || []).map((text) => ({ text, included: true }))
-}
-
-function isCustomPricing(plan: Plan): boolean {
-  if (plan.price_display && plan.price_display.includes('定制')) {
-    return true
-  }
-  return plan.id === 'enterprise'
-}
+import { describe, it, expect } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { ref } from "vue";
+import {
+  isCustomPricing,
+  isFreePlan,
+  normalizeFeatures,
+  normalizeExcludedFeatures,
+  normalizeQuotas,
+  type RawPlan,
+} from "@/utils/pricingPlans";
+import {
+  getPlanName,
+  normalizePlanId,
+  isValidPlanId,
+  PLAN_NAME_MAP,
+} from "@/utils/planNames";
+import zhCN from "@/locales/zh-CN.json";
 
 // ---- 后端 pricing.json 派生出的真实响应（pricing_service.to_api_dict） ----
 
-const BACKEND_PLANS: Plan[] = [
+const BACKEND_PLANS: RawPlan[] = [
   {
-    id: 'free',
-    name: '免费版',
+    id: "free",
+    name: "免费版",
     price: 0,
-    price_display: '免费',
-    features: ['1 个网站', '每月 30 次 AI 生成', '基础 SEO 分析', '5 个关键词追踪'],
+    price_display: "免费",
+    features: [
+      "1 个网站",
+      "每月 30 次 AI 生成",
+      "基础 SEO 分析",
+      "5 个关键词追踪",
+    ],
+    excluded_features: [
+      { key: "answer_block_optimization", text: "Answer Block 优化" },
+      { key: "batch_generation", text: "批量生成" },
+      { key: "multi_platform_publish", text: "多平台发布" },
+      { key: "api_access", text: "API 访问" },
+    ],
+    limits: {
+      max_websites: 1,
+      max_ai_generation_per_month: 30,
+      max_keywords: 5,
+      max_publish_per_month: 0,
+      max_seats: 0,
+      max_website_audit_per_month: 1,
+    },
   },
   {
-    id: 'pro',
-    name: '专业版',
+    id: "pro",
+    name: "专业版",
     price: 99,
-    price_display: '¥99',
-    features: ['5 个网站', '每月 1000 次 AI 生成', '50 个关键词追踪'],
+    price_display: "¥99",
+    features: ["5 个网站", "每月 1000 次 AI 生成", "50 个关键词追踪"],
   },
   {
-    id: 'agency',
-    name: '代理版',
+    id: "agency",
+    name: "代理版",
     price: 299,
-    price_display: '¥299',
-    features: ['20 个网站', '每月 5000 次 AI 生成', '200 个关键词追踪'],
+    price_display: "¥299",
+    features: ["20 个网站", "每月 5000 次 AI 生成", "200 个关键词追踪"],
   },
   {
-    id: 'enterprise',
-    name: '企业版',
-    price: 0,
-    price_display: '定制',
-    features: ['不限网站数量', '私有部署', 'SSO 单点登录'],
+    id: "enterprise",
+    name: "企业版",
+    price: null,
+    price_display: "定制",
+    features: ["不限网站数量", "私有部署", "SSO 单点登录"],
   },
-]
+];
 
-describe('定价页数据归一化', () => {
-  it('feature_items 存在时优先使用结构化权益', () => {
-    const plan: Plan = {
-      id: 'pro',
-      name: '专业版',
+describe("定价页数据归一化", () => {
+  it("feature_items 存在时优先使用结构化权益", () => {
+    const plan: RawPlan = {
+      id: "pro",
+      name: "专业版",
       price: 99,
-      features: ['字符串兜底'],
+      features: ["字符串兜底"],
       feature_items: [
-        { text: 'Answer Block 优化', included: true, tip: '自动生成 FAQ' },
-        { text: '团队协作', included: false },
+        { text: "Answer Block 优化", included: true, tip: "自动生成 FAQ" },
+        { text: "团队协作", included: false },
       ],
+    };
+    const items = normalizeFeatures(plan);
+    // included=false 的项被剔除，移交"不包含"区渲染
+    expect(items).toHaveLength(1);
+    expect(items[0]).toEqual({
+      text: "Answer Block 优化",
+      included: true,
+      tip: "自动生成 FAQ",
+    });
+  });
+
+  it("feature_items 缺失时回退解析 features 字符串数组", () => {
+    const items = normalizeFeatures(BACKEND_PLANS[1]);
+    expect(items).toHaveLength(3);
+    expect(items.every((i) => i.included === true)).toBe(true);
+    expect(items[0].text).toBe("5 个网站");
+  });
+
+  it("feature_items 缺失时 features 为空也不抛错", () => {
+    const items = normalizeFeatures({
+      id: "x",
+      name: "x",
+      price: 0,
+      features: [],
+    });
+    expect(items).toEqual([]);
+  });
+});
+
+describe("「不包含」权益归一化", () => {
+  it("独立数组 excluded_features 优先", () => {
+    const excluded = normalizeExcludedFeatures(BACKEND_PLANS[0]);
+    expect(excluded).toHaveLength(4);
+    expect(excluded.map((e) => e.text)).toEqual([
+      "Answer Block 优化",
+      "批量生成",
+      "多平台发布",
+      "API 访问",
+    ]);
+    expect(excluded[0].key).toBe("answer_block_optimization");
+  });
+
+  it("免费版 4 项「不包含」齐备（任务单口径）", () => {
+    const texts = normalizeExcludedFeatures(BACKEND_PLANS[0]).map(
+      (e) => e.text,
+    );
+    for (const kw of [
+      "Answer Block 优化",
+      "批量生成",
+      "多平台发布",
+      "API 访问",
+    ]) {
+      expect(texts).toContain(kw);
     }
-    const items = normalizeFeatures(plan)
-    expect(items).toHaveLength(2)
-    expect(items[0]).toEqual({ text: 'Answer Block 优化', included: true, tip: '自动生成 FAQ' })
-    expect(items[1].included).toBe(false)
-  })
+  });
 
-  it('feature_items 缺失时回退解析 features 字符串数组', () => {
-    const items = normalizeFeatures(BACKEND_PLANS[1])
-    expect(items).toHaveLength(3)
-    expect(items.every((i) => i.included === true)).toBe(true)
-    expect(items[0].text).toBe('5 个网站')
-  })
+  it("兼容合并方案：feature_items 中 included=false 的项也能取出", () => {
+    const plan: RawPlan = {
+      id: "free",
+      name: "免费版",
+      price: 0,
+      features: [],
+      feature_items: [
+        { text: "基础 SEO 分析", included: true },
+        { text: "批量生成", included: false },
+      ],
+    };
+    const excluded = normalizeExcludedFeatures(plan);
+    expect(excluded).toHaveLength(1);
+    expect(excluded[0].text).toBe("批量生成");
+    // 且这些项不应出现在"包含"列表里
+    expect(normalizeFeatures(plan)).toHaveLength(1);
+  });
 
-  it('feature_items 缺失时 features 为空也不抛错', () => {
-    const items = normalizeFeatures({ id: 'x', name: 'x', price: 0, features: [] })
-    expect(items).toEqual([])
-  })
-})
+  it("独立数组与合并方案同时存在时以独立数组为准，不重复渲染", () => {
+    const plan: RawPlan = {
+      id: "free",
+      name: "免费版",
+      price: 0,
+      features: [],
+      feature_items: [
+        { text: "基础 SEO 分析", included: true },
+        { text: "多平台发布", included: false },
+      ],
+      excluded_features: [{ key: "api_access", text: "API 访问" }],
+    };
+    const excluded = normalizeExcludedFeatures(plan);
+    expect(excluded).toHaveLength(1);
+    expect(excluded[0].text).toBe("API 访问");
+  });
 
-describe('定制定价判定', () => {
+  it("无 excluded 信息时返回空数组", () => {
+    expect(normalizeExcludedFeatures(BACKEND_PLANS[1])).toEqual([]);
+  });
+});
+
+describe("定制定价判定（price: number | null 防御）", () => {
   it('price_display 含"定制"时命中', () => {
-    expect(isCustomPricing(BACKEND_PLANS[3])).toBe(true)
-  })
+    expect(isCustomPricing(BACKEND_PLANS[3])).toBe(true);
+  });
 
-  it('enterprise id 兜底命中', () => {
-    expect(isCustomPricing({ id: 'enterprise', name: '企业版', price: 0, features: [] })).toBe(true)
-  })
+  it("price 为 null 时命中（后端定制价表达为 null）", () => {
+    expect(
+      isCustomPricing({
+        id: "enterprise",
+        name: "企业版",
+        price: null,
+        features: [],
+      }),
+    ).toBe(true);
+  });
 
-  it('普通付费套餐不命中', () => {
-    expect(isCustomPricing(BACKEND_PLANS[1])).toBe(false)
-    expect(isCustomPricing(BACKEND_PLANS[2])).toBe(false)
-  })
+  it("contact_sales=true 时命中", () => {
+    expect(
+      isCustomPricing({
+        id: "custom-plan",
+        name: "定制",
+        price: 0,
+        features: [],
+        contact_sales: true,
+      }),
+    ).toBe(true);
+  });
 
-  it('free 不命中定制', () => {
-    expect(isCustomPricing(BACKEND_PLANS[0])).toBe(false)
-  })
-})
+  it("enterprise id 兜底命中", () => {
+    expect(
+      isCustomPricing({
+        id: "enterprise",
+        name: "企业版",
+        price: 0,
+        features: [],
+      }),
+    ).toBe(true);
+  });
 
-describe('后端返回数据（价格口径）', () => {
-  it('free=0 / pro=99 / agency=299 / enterprise 定制', () => {
-    expect(BACKEND_PLANS[0].price).toBe(0)
-    expect(BACKEND_PLANS[1].price).toBe(99)
-    expect(BACKEND_PLANS[2].price).toBe(299)
-    expect(BACKEND_PLANS[3].price_display).toBe('定制')
-  })
-})
+  it("普通付费套餐不命中", () => {
+    expect(isCustomPricing(BACKEND_PLANS[1])).toBe(false);
+    expect(isCustomPricing(BACKEND_PLANS[2])).toBe(false);
+  });
+
+  it("free 不命中定制", () => {
+    expect(isCustomPricing(BACKEND_PLANS[0])).toBe(false);
+  });
+});
+
+describe("免费判定", () => {
+  it("price === 0 且非定制 → 免费", () => {
+    expect(isFreePlan(BACKEND_PLANS[0])).toBe(true);
+  });
+
+  it("price === null → 不算免费", () => {
+    expect(isFreePlan(BACKEND_PLANS[3])).toBe(false);
+  });
+
+  it("price === 0 但 id=enterprise → 不算免费（定制优先）", () => {
+    expect(
+      isFreePlan({ id: "enterprise", name: "企业版", price: 0, features: [] }),
+    ).toBe(false);
+  });
+
+  it("付费档不算免费", () => {
+    expect(isFreePlan(BACKEND_PLANS[1])).toBe(false);
+    expect(isFreePlan(BACKEND_PLANS[2])).toBe(false);
+  });
+});
+
+describe("套餐 ID 映射（F1）", () => {
+  it('新体系 id 映射到正确中文名，不落"免费版"', () => {
+    expect(getPlanName("free")).toBe("免费版");
+    expect(getPlanName("pro")).toBe("专业版");
+    expect(getPlanName("agency")).toBe("代理版");
+    expect(getPlanName("enterprise")).toBe("企业版");
+  });
+
+  it("历史旧 id 兼容映射", () => {
+    expect(getPlanName("personal")).toBe("专业版");
+    expect(getPlanName("team")).toBe("代理版");
+  });
+
+  it("未知 id 降级为免费版", () => {
+    expect(getPlanName("whatever")).toBe("免费版");
+    expect(getPlanName(undefined)).toBe("免费版");
+    expect(getPlanName("")).toBe("免费版");
+  });
+
+  it("normalizePlanId 归一化", () => {
+    expect(normalizePlanId("pro")).toBe("pro");
+    expect(normalizePlanId("team")).toBe("agency");
+    expect(normalizePlanId("personal")).toBe("pro");
+    expect(normalizePlanId("nope")).toBe("free");
+  });
+
+  it("isValidPlanId 只认新体系 id", () => {
+    expect(isValidPlanId("agency")).toBe(true);
+    expect(isValidPlanId("team")).toBe(false);
+    expect(isValidPlanId("personal")).toBe(false);
+  });
+
+  it("locales zh-CN.json 的 pricing 名称与映射一致（agency=代理版）", () => {
+    expect(zhCN.pricing.agency).toBe("代理版");
+    expect(zhCN.pricing.free).toBe(PLAN_NAME_MAP.free);
+    expect(zhCN.pricing.pro).toBe(PLAN_NAME_MAP.pro);
+    expect(zhCN.pricing.enterprise).toBe(PLAN_NAME_MAP.enterprise);
+  });
+});
+
+describe("后端返回数据（价格口径）", () => {
+  it("free=0 / pro=99 / agency=299 / enterprise 定制", () => {
+    expect(BACKEND_PLANS[0].price).toBe(0);
+    expect(BACKEND_PLANS[1].price).toBe(99);
+    expect(BACKEND_PLANS[2].price).toBe(299);
+    expect(BACKEND_PLANS[3].price_display).toBe("定制");
+  });
+});
 
 // ---- 组件行为测试 --------------------------------------------------------
 
 // 模拟 Pricing.vue 的核心交互逻辑（用轻量 harness 替代全量挂载，
 // 避免 element-plus 组件在 jsdom 下的样式依赖问题）
 function createPricingHarness(opts: {
-  plans: Plan[]
-  checkoutResult?: { client_secret?: string }
-  checkoutThrows?: boolean
+  plans: RawPlan[];
+  checkoutResult?: { client_secret?: string };
+  checkoutThrows?: boolean;
 }) {
-  const plans = ref<Plan[]>([])
-  const loading = ref(true)
-  const loadError = ref<string | null>(null)
-  const showPaymentDialog = ref(false)
-  const selectedPlan = ref<Plan | null>(null)
-  const selected = ref<string[]>([])
-  const messages = ref<string[]>([])
+  const plans = ref<RawPlan[]>([]);
+  const loading = ref(true);
+  const loadError = ref<string | null>(null);
+  const showPaymentDialog = ref(false);
+  const selectedPlan = ref<RawPlan | null>(null);
+  const selected = ref<string[]>([]);
+  const messages = ref<string[]>([]);
 
-  const isProcessing = ref(false)
+  const isProcessing = ref(false);
 
   async function fetchPlans() {
-    loading.value = true
-    loadError.value = null
+    loading.value = true;
+    loadError.value = null;
     try {
       if (opts.plans.length === 0) {
-        loadError.value = '暂未获取到套餐信息，请稍后重试。'
-        return
+        loadError.value = "暂未获取到套餐信息，请稍后重试。";
+        return;
       }
-      plans.value = opts.plans
+      plans.value = opts.plans;
     } catch {
-      loadError.value = '网络异常，请稍后重试。'
+      loadError.value = "网络异常，请稍后重试。";
     } finally {
-      loading.value = false
+      loading.value = false;
     }
   }
 
-  function handleSelectPlan(plan: Plan, currentPlan = 'free') {
-    if (plan.id === 'enterprise') {
-      messages.value.push('contact-sales')
-      return
+  function handleSelectPlan(plan: RawPlan, currentPlan = "free") {
+    if (plan.id === "enterprise") {
+      messages.value.push("contact-sales");
+      return;
     }
-    if (plan.id === currentPlan) return
-    if (plan.price === 0) {
-      selected.value.push(plan.id)
-      messages.value.push(`已切换到 ${plan.name}`)
-      return
+    if (plan.id === currentPlan) return;
+    if (isFreePlan(plan)) {
+      selected.value.push(plan.id);
+      messages.value.push(`已切换到 ${plan.name}`);
+      return;
     }
-    selectedPlan.value = plan
-    showPaymentDialog.value = true
+    selectedPlan.value = plan;
+    showPaymentDialog.value = true;
   }
 
   async function handlePayment() {
-    if (!selectedPlan.value) return
-    isProcessing.value = true
+    if (!selectedPlan.value) return;
+    isProcessing.value = true;
     try {
-      if (opts.checkoutThrows) throw new Error('boom')
-      const res = opts.checkoutResult ?? {}
+      if (opts.checkoutThrows) throw new Error("boom");
+      const res = opts.checkoutResult ?? {};
       if (res.client_secret) {
-        selected.value.push(selectedPlan.value.id)
-        messages.value.push(`已创建 ${selectedPlan.value.name} 支付会话，请完成支付`)
-        showPaymentDialog.value = false
-        return
+        selected.value.push(selectedPlan.value.id);
+        messages.value.push(
+          `已创建 ${selectedPlan.value.name} 支付会话，请完成支付`,
+        );
+        showPaymentDialog.value = false;
+        return;
       }
-      messages.value.push('支付渠道未配置，暂时无法完成支付。请联系客服协助开通。')
+      messages.value.push(
+        "支付渠道未配置，暂时无法完成支付。请联系客服协助开通。",
+      );
     } catch {
-      messages.value.push('支付失败，请稍后重试')
+      messages.value.push("支付失败，请稍后重试");
     } finally {
-      isProcessing.value = false
+      isProcessing.value = false;
     }
   }
 
@@ -226,85 +398,160 @@ function createPricingHarness(opts: {
     fetchPlans,
     handleSelectPlan,
     handlePayment,
-  }
+  };
 }
 
-describe('定价页交互', () => {
-  it('加载成功后展示四档套餐，价格来自 API', async () => {
-    const h = createPricingHarness({ plans: BACKEND_PLANS })
-    await h.fetchPlans()
-    await flushPromises()
+describe("定价页交互", () => {
+  it("加载成功后展示四档套餐，价格来自 API", async () => {
+    const h = createPricingHarness({ plans: BACKEND_PLANS });
+    await h.fetchPlans();
+    await flushPromises();
 
-    expect(h.loading.value).toBe(false)
-    expect(h.loadError.value).toBeNull()
-    expect(h.plans.value).toHaveLength(4)
-    expect(h.plans.value.map((p) => p.price)).toEqual([0, 99, 299, 0])
-  })
+    expect(h.loading.value).toBe(false);
+    expect(h.loadError.value).toBeNull();
+    expect(h.plans.value).toHaveLength(4);
+    expect(h.plans.value.map((p) => p.price)).toEqual([0, 99, 299, null]);
+  });
 
-  it('API 失败时设置 loadError，不出现空白页', async () => {
-    const h = createPricingHarness({ plans: [] })
-    await h.fetchPlans()
-    await flushPromises()
+  it("API 失败时设置 loadError，不出现空白页", async () => {
+    const h = createPricingHarness({ plans: [] });
+    await h.fetchPlans();
+    await flushPromises();
 
-    expect(h.loading.value).toBe(false)
-    expect(h.loadError.value).not.toBeNull()
-    expect(h.plans.value).toHaveLength(0)
-  })
+    expect(h.loading.value).toBe(false);
+    expect(h.loadError.value).not.toBeNull();
+    expect(h.plans.value).toHaveLength(0);
+  });
 
-  it('免费版（price 0）不打开支付对话框，直接开通', () => {
-    const h = createPricingHarness({ plans: BACKEND_PLANS })
-    h.handleSelectPlan(BACKEND_PLANS[0], 'pro')
+  it("免费版（price 0）不打开支付对话框，直接开通", () => {
+    const h = createPricingHarness({ plans: BACKEND_PLANS });
+    h.handleSelectPlan(BACKEND_PLANS[0], "pro");
 
-    expect(h.showPaymentDialog.value).toBe(false)
-    expect(h.selected.value).toEqual(['free'])
-  })
+    expect(h.showPaymentDialog.value).toBe(false);
+    expect(h.selected.value).toEqual(["free"]);
+  });
 
-  it('付费版打开支付对话框', () => {
-    const h = createPricingHarness({ plans: BACKEND_PLANS })
-    h.handleSelectPlan(BACKEND_PLANS[1], 'free')
+  it("付费版打开支付对话框", () => {
+    const h = createPricingHarness({ plans: BACKEND_PLANS });
+    h.handleSelectPlan(BACKEND_PLANS[1], "free");
 
-    expect(h.showPaymentDialog.value).toBe(true)
-    expect(h.selectedPlan.value?.id).toBe('pro')
-  })
+    expect(h.showPaymentDialog.value).toBe(true);
+    expect(h.selectedPlan.value?.id).toBe("pro");
+  });
 
-  it('enterprise 走联系销售，不开支付对话框', () => {
-    const h = createPricingHarness({ plans: BACKEND_PLANS })
-    h.handleSelectPlan(BACKEND_PLANS[3], 'free')
+  it("enterprise 走联系销售，不开支付对话框", () => {
+    const h = createPricingHarness({ plans: BACKEND_PLANS });
+    h.handleSelectPlan(BACKEND_PLANS[3], "free");
 
-    expect(h.showPaymentDialog.value).toBe(false)
-    expect(h.messages.value).toContain('contact-sales')
-  })
+    expect(h.showPaymentDialog.value).toBe(false);
+    expect(h.messages.value).toContain("contact-sales");
+  });
 
-  it('checkout 有 client_secret 时提示已创建支付会话', async () => {
+  it("checkout 有 client_secret 时提示已创建支付会话", async () => {
     const h = createPricingHarness({
       plans: BACKEND_PLANS,
-      checkoutResult: { client_secret: 'cs_test_123' },
-    })
-    h.handleSelectPlan(BACKEND_PLANS[1], 'free')
-    await h.handlePayment()
+      checkoutResult: { client_secret: "cs_test_123" },
+    });
+    h.handleSelectPlan(BACKEND_PLANS[1], "free");
+    await h.handlePayment();
 
-    expect(h.messages.value.some((m) => m.includes('已创建'))).toBe(true)
-    expect(h.messages.value.some((m) => m.includes('已成功开通'))).toBe(false)
-    expect(h.showPaymentDialog.value).toBe(false)
-  })
+    expect(h.messages.value.some((m) => m.includes("已创建"))).toBe(true);
+    expect(h.messages.value.some((m) => m.includes("已成功开通"))).toBe(false);
+    expect(h.showPaymentDialog.value).toBe(false);
+  });
 
-  it('checkout 无 client_secret 时报错且不 emit select（不假装开通成功）', async () => {
-    const h = createPricingHarness({ plans: BACKEND_PLANS, checkoutResult: {} })
-    h.handleSelectPlan(BACKEND_PLANS[1], 'free')
-    await h.handlePayment()
+  it("checkout 无 client_secret 时报错且不 emit select（不假装开通成功）", async () => {
+    const h = createPricingHarness({
+      plans: BACKEND_PLANS,
+      checkoutResult: {},
+    });
+    h.handleSelectPlan(BACKEND_PLANS[1], "free");
+    await h.handlePayment();
 
-    expect(h.selected.value).toEqual([])          // 关键：没有 emit select
-    expect(h.messages.value.some((m) => m.includes('已成功开通'))).toBe(false)
-    expect(h.messages.value.some((m) => m.includes('支付渠道未配置'))).toBe(true)
-    expect(h.showPaymentDialog.value).toBe(true)   // 对话框保持打开，可重试
-  })
+    expect(h.selected.value).toEqual([]); // 关键：没有 emit select
+    expect(h.messages.value.some((m) => m.includes("已成功开通"))).toBe(false);
+    expect(h.messages.value.some((m) => m.includes("支付渠道未配置"))).toBe(
+      true,
+    );
+    expect(h.showPaymentDialog.value).toBe(true); // 对话框保持打开，可重试
+  });
 
-  it('checkout 抛错时提示失败且不 emit select', async () => {
-    const h = createPricingHarness({ plans: BACKEND_PLANS, checkoutThrows: true })
-    h.handleSelectPlan(BACKEND_PLANS[1], 'free')
-    await h.handlePayment()
+  it("checkout 抛错时提示失败且不 emit select", async () => {
+    const h = createPricingHarness({
+      plans: BACKEND_PLANS,
+      checkoutThrows: true,
+    });
+    h.handleSelectPlan(BACKEND_PLANS[1], "free");
+    await h.handlePayment();
 
-    expect(h.selected.value).toEqual([])
-    expect(h.messages.value.some((m) => m.includes('已成功开通'))).toBe(false)
-  })
-})
+    expect(h.selected.value).toEqual([]);
+    expect(h.messages.value.some((m) => m.includes("已成功开通"))).toBe(false);
+  });
+});
+
+// ---- 资源额度归一化（normalizeQuotas） ----
+
+describe("资源额度归一化", () => {
+  const freePlan = BACKEND_PLANS.find((p) => p.id === "free")!;
+
+  it("从后端 limits 派生额度文案", () => {
+    const quotas = normalizeQuotas(freePlan);
+    const texts = quotas.map((q) => q.text);
+    expect(texts).toContain("最多 1 个网站");
+    expect(texts).toContain("每月最多 30 次 AI 生成");
+    expect(texts).toContain("最多 5 个关键词");
+    expect(texts).toContain("每月最多 1 次网站审计");
+  });
+
+  it("值为 0 的维度不展示（该档位未开放）", () => {
+    const texts = normalizeQuotas(freePlan).map((q) => q.text);
+    expect(texts.some((t) => t.includes("发布"))).toBe(false);
+    expect(texts.some((t) => t.includes("席位"))).toBe(false);
+  });
+
+  it("-1 表达为「不限」而不是「无限」", () => {
+    const quotas = normalizeQuotas({
+      id: "enterprise",
+      name: "企业版",
+      price: null,
+      limits: {
+        max_websites: -1,
+        max_ai_generation_per_month: -1,
+        max_keywords: -1,
+        max_publish_per_month: -1,
+        max_seats: -1,
+        max_website_audit_per_month: -1,
+      },
+    });
+    expect(quotas.length).toBeGreaterThan(0);
+    quotas.forEach((q) => {
+      expect(q.text).toContain("不限");
+      expect(q.text).not.toContain("无限");
+    });
+  });
+
+  it("无 limits 字段时返回空数组，不报错", () => {
+    expect(normalizeQuotas({ id: "pro", name: "专业版", price: 99 })).toEqual(
+      [],
+    );
+  });
+
+  it("额度文案不拆行（数字与单位在同一串）", () => {
+    const quotas = normalizeQuotas(freePlan);
+    quotas.forEach((q) => {
+      expect(q.text).not.toContain("\n");
+      expect(q.text.trim()).toBe(q.text);
+    });
+  });
+
+  it("limits 缺失某个键时跳过该维度而非抛错", () => {
+    const quotas = normalizeQuotas({
+      id: "pro",
+      name: "专业版",
+      price: 99,
+      limits: { max_websites: 5 },
+    });
+    expect(quotas).toHaveLength(1);
+    expect(quotas[0].text).toBe("最多 5 个网站");
+  });
+});

@@ -14,6 +14,18 @@ export interface BillingPlanFeatureItem {
   tip?: string;
 }
 
+/**
+ * 不包含的权益项：对应后端 excluded_features 字段
+ *
+ * 独立数组方案（@backend 正在补）：[{key, text}]
+ * 若后端最终改为合并进 feature_items(included=false)，前端也已兼容
+ */
+export interface BillingPlanExcludedFeature {
+  key?: string;
+  text: string;
+  tip?: string;
+}
+
 /** 套餐限额：对应后端 limits 字段（-1 表示不限，0 表示未开放） */
 export interface BillingPlanLimits {
   max_websites?: number;
@@ -27,14 +39,21 @@ export interface BillingPlanLimits {
 export interface BillingPlan {
   id: string;
   name: string;
-  /** 价格（元/月），enterprise 定制价返回 0 */
-  price: number;
+  /**
+   * 价格（元/月）
+   * - 普通套餐为数字
+   * - enterprise 为定制价：后端可能返回 0，也可能返回 null（语义更准）
+   * - null 统一按「定制」处理，不进免费分支
+   */
+  price: number | null;
   /** 后端格式化价格（如 "¥99" / "定制" / "免费"），仅用于定制价展示 */
   price_display?: string;
   /** 简版权益列表（字符串数组），向后兼容 */
   features: string[];
   /** 结构化权益列表，存在时前端优先使用；缺失时回退解析 features */
   feature_items?: BillingPlanFeatureItem[];
+  /** 不包含的权益列表（独立数组方案），在卡片底部以灰字单独渲染 */
+  excluded_features?: BillingPlanExcludedFeature[];
   /** 额度限制 */
   limits?: BillingPlanLimits;
   /** 计费周期，如 "月" / "定制" */
@@ -43,6 +62,8 @@ export interface BillingPlan {
   description?: string;
   /** 是否推荐套餐（展示"最受欢迎"徽标） */
   featured?: boolean;
+  /** 是否引导联系销售（enterprise） */
+  contact_sales?: boolean;
 }
 
 export const billing = {
@@ -51,14 +72,18 @@ export const billing = {
 
   /** 创建结账会话 */
   checkout: (plan: string, paymentMethodId?: string) =>
-    service.post<{ subscription_id?: string; client_secret?: string; status?: string }>(
-      "/billing/checkout",
-      { plan, payment_method_id: paymentMethodId },
-    ),
+    service.post<{
+      subscription_id?: string;
+      client_secret?: string;
+      status?: string;
+    }>("/billing/checkout", { plan, payment_method_id: paymentMethodId }),
 
   /** 创建客户门户会话（返回 url） */
   portal: () => service.post<{ url: string }>("/billing/portal"),
 
   /** 取消订阅 */
-  cancel: () => service.post<{ status?: string; canceled_at?: number | null }>("/billing/cancel"),
+  cancel: () =>
+    service.post<{ status?: string; canceled_at?: number | null }>(
+      "/billing/cancel",
+    ),
 };

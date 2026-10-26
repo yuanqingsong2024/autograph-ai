@@ -1,331 +1,445 @@
 <template>
   <div class="seo-optimize page-background">
-
     <div class="page-track">
-
-    <div class="seo-optimize-container">
-      <div class="main-content-area">
-        <PageHeader
-          title="SEO 内容优化"
-          subtitle="AI 驱动的内容优化，提升 SEO 与可读性，自动记录历史与配额"
-          :stats="headerStats"
-          :compact="true"
-        />
-      </div>
-
-      <div class="optimize-layout">
-        <!-- 左侧主区 -->
-        <div class="optimize-main">
-          <!-- 输入表单 -->
-          <el-card class="input-card" shadow="never">
-            <el-form :model="form" label-position="top">
-              <el-form-item label="内容标题">
-                <el-input v-model="form.title" placeholder="输入内容标题" clearable />
-              </el-form-item>
-              <el-form-item label="关键词">
-                <el-input v-model="form.keywords" placeholder="关键词，用逗号分隔" clearable />
-              </el-form-item>
-              <el-form-item label="原始内容">
-                <el-input
-                  v-model="form.content"
-                  type="textarea"
-                  :rows="8"
-                  placeholder="粘贴或输入要优化的内容文本"
-                  resize="vertical"
-                />
-              </el-form-item>
-              <el-form-item label="优化建议">
-                <el-input v-model="form.suggestions" type="textarea" :rows="3" placeholder="可参考的优化建议" />
-              </el-form-item>
-              <el-form-item label="优化类型">
-                <el-select v-model="form.optimization_type" placeholder="选择优化方向">
-                  <el-option label="综合优化（SEO + 可读性）" value="comprehensive" />
-                  <el-option label="仅 SEO 优化" value="seo" />
-                  <el-option label="仅可读性优化" value="readability" />
-                </el-select>
-              </el-form-item>
-              <el-form-item>
-                <div class="action-row">
-                  <el-button
-                    type="primary"
-                    :loading="seoStore.loadingOptimize"
-                    :disabled="!form.content.trim()"
-                    @click="handleOptimize"
-                  >
-                    <el-icon><MagicStick /></el-icon>
-                    开始优化
-                  </el-button>
-                  <el-tooltip
-                    v-if="seoStore.quota"
-                    content="今日剩余优化次数"
-                    placement="top"
-                  >
-                    <el-tag
-                      :type="seoStore.dailyRemaining > 0 ? 'success' : 'danger'"
-                      size="default"
-                      effect="plain"
-                    >
-                      今日剩余 {{ seoStore.dailyRemaining }} / {{ seoStore.dailyLimit }}
-                    </el-tag>
-                  </el-tooltip>
-                </div>
-              </el-form-item>
-            </el-form>
-          </el-card>
-
-          <!-- 优化结果 -->
-          <div class="result-section">
-            <SkeletonGrid
-              v-if="seoStore.loadingOptimize && !seoStore.hasOptimizeResult"
-              :count="2"
-              :columns="2"
-              :lines="6"
-              show-header
-            />
-            <el-empty
-              v-else-if="!seoStore.hasOptimizeResult"
-              description="输入内容后点击「开始优化」查看结果"
-            />
-            <div v-else class="result-content">
-              <!-- 分数对比 -->
-              <el-card class="score-compare-card" shadow="hover">
-                <div class="score-compare">
-                  <div class="compare-item">
-                    <div class="compare-label">优化前</div>
-                    <div class="compare-score" :class="scoreClass(seoStore.optimizeResult.before_score)">
-                      {{ seoStore.optimizeResult.before_score }}
-                    </div>
-                  </div>
-                  <el-icon class="compare-arrow"><Right /></el-icon>
-                  <div class="compare-item">
-                    <div class="compare-label">优化后</div>
-                    <div class="compare-score" :class="scoreClass(seoStore.optimizeResult.after_score)">
-                      {{ seoStore.optimizeResult.after_score }}
-                    </div>
-                  </div>
-                  <div class="compare-improvement" :class="improvementClass">
-                    <el-icon><CaretTop /></el-icon>
-                    +{{ seoStore.optimizeResult.improvement }}
-                  </div>
-                </div>
-                <div class="meta-row">
-                  <el-tag size="small" type="info">模型：{{ seoStore.optimizeResult.model_used }}</el-tag>
-                  <el-tag size="small" type="info">Tokens：{{ seoStore.optimizeResult.tokens_used }}</el-tag>
-                  <el-tag size="small" type="info">费用：¥{{ (seoStore.optimizeResult.cost || 0).toFixed(4) }}</el-tag>
-                </div>
-              </el-card>
-
-              <!-- 内容对比 -->
-              <div class="content-compare">
-                <el-card class="content-card" shadow="hover">
-                  <template #header>
-                    <span class="card-title">原始内容</span>
-                  </template>
-                  <el-input
-                    type="textarea"
-                    :rows="12"
-                    readonly
-                    :model-value="seoStore.optimizeResult.original_content"
-                    resize="none"
-                  />
-                </el-card>
-                <el-card class="content-card" shadow="hover">
-                  <template #header>
-                    <div class="card-header-row">
-                      <span class="card-title">优化后内容</span>
-                      <el-button text size="small" @click="copyOptimized">
-                        <el-icon><DocumentCopy /></el-icon>
-                        复制
-                      </el-button>
-                    </div>
-                  </template>
-                  <el-input
-                    type="textarea"
-                    :rows="12"
-                    readonly
-                    :model-value="seoStore.optimizeResult.optimized_content"
-                    resize="none"
-                  />
-                </el-card>
-              </div>
-            </div>
-          </div>
-
-          <!-- 历史记录 -->
-          <div class="history-section">
-            <div class="section-header">
-              <h2 class="section-title">
-                <el-icon><Document /></el-icon>
-                优化历史
-              </h2>
-              <el-button text @click="refreshHistory" :loading="seoStore.loadingHistory">
-                <el-icon><Refresh /></el-icon>
-                刷新
-              </el-button>
-            </div>
-
-            <SkeletonTable
-              v-if="seoStore.loadingHistory && seoStore.history.length === 0"
-              :rows="5"
-              :columns="7"
-              show-header
-              :column-widths="['15%', '15%', '10%', '10%', '10%', '15%', '25%']"
-            />
-            <el-empty
-              v-else-if="!seoStore.loadingHistory && seoStore.history.length === 0"
-              description="暂无优化历史"
-            />
-            <el-table
-              v-else
-              ref="historyTableRef"
-              :data="seoStore.history"
-              class="optimize-history"
-              stripe
-              @expand-change="onHistoryExpand"
-            >
-              <el-table-column prop="created_at" label="时间" min-width="140">
-                <template #default="{ row }">
-                  {{ formatTime(row.created_at) }}
-                </template>
-              </el-table-column>
-              <el-table-column prop="optimization_type" label="类型" min-width="100">
-                <template #default="{ row }">
-                  <el-tag size="small">{{ typeLabel(row.optimization_type) }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="before_score" label="优化前" width="80" />
-              <el-table-column prop="after_score" label="优化后" width="80" />
-              <el-table-column prop="improvement" label="改进" width="80">
-                <template #default="{ row }">
-                  <span :class="row.improvement >= 0 ? 'improve-good' : 'improve-bad'">
-                    {{ row.improvement >= 0 ? '+' : '' }}{{ row.improvement }}
-                  </span>
-                </template>
-              </el-table-column>
-              <el-table-column prop="model_used" label="模型" min-width="120" show-overflow-tooltip />
-              <el-table-column label="操作" width="160" fixed="right">
-                <template #default="{ row }">
-                  <el-button text size="small" @click="viewDetail(row.id)">
-                    <el-icon><View /></el-icon>
-                    详情
-                  </el-button>
-                  <el-button text size="small" type="danger" @click="handleDelete(row.id)">
-                    <el-icon><Delete /></el-icon>
-                    删除
-                  </el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-          </div>
+      <div class="seo-optimize-container">
+        <div class="main-content-area">
+          <PageHeader
+            title="SEO 内容优化"
+            subtitle="AI 驱动的内容优化，提升 SEO 与可读性，自动记录历史与配额"
+            :stats="headerStats"
+            :compact="true"
+          />
         </div>
 
-        <!-- 右侧配额面板 -->
-        <div class="optimize-side">
-          <el-card class="quota-card" shadow="never">
-            <template #header>
-              <div class="card-header-row">
-                <span class="card-title">
-                  <el-icon><Trophy /></el-icon>
-                  SEO 配额
-                </span>
-                <el-button text size="small" @click="seoStore.fetchQuota()" :loading="seoStore.loadingQuota">
+        <div class="optimize-layout">
+          <!-- 左侧主区 -->
+          <div class="optimize-main">
+            <!-- 输入表单 -->
+            <el-card class="input-card" shadow="never">
+              <el-form :model="form" label-position="top">
+                <el-form-item label="内容标题">
+                  <el-input
+                    v-model="form.title"
+                    placeholder="输入内容标题"
+                    clearable
+                  />
+                </el-form-item>
+                <el-form-item label="关键词">
+                  <el-input
+                    v-model="form.keywords"
+                    placeholder="关键词，用逗号分隔"
+                    clearable
+                  />
+                </el-form-item>
+                <el-form-item label="原始内容">
+                  <el-input
+                    v-model="form.content"
+                    type="textarea"
+                    :rows="8"
+                    placeholder="粘贴或输入要优化的内容文本"
+                    resize="vertical"
+                  />
+                </el-form-item>
+                <el-form-item label="优化建议">
+                  <el-input
+                    v-model="form.suggestions"
+                    type="textarea"
+                    :rows="3"
+                    placeholder="可参考的优化建议"
+                  />
+                </el-form-item>
+                <el-form-item label="优化类型">
+                  <el-select
+                    v-model="form.optimization_type"
+                    placeholder="选择优化方向"
+                  >
+                    <el-option
+                      label="综合优化（SEO + 可读性）"
+                      value="comprehensive"
+                    />
+                    <el-option label="仅 SEO 优化" value="seo" />
+                    <el-option label="仅可读性优化" value="readability" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item>
+                  <div class="action-row">
+                    <el-button
+                      type="primary"
+                      :loading="seoStore.loadingOptimize"
+                      :disabled="!form.content.trim()"
+                      @click="handleOptimize"
+                    >
+                      <el-icon><MagicStick /></el-icon>
+                      开始优化
+                    </el-button>
+                    <el-tooltip
+                      v-if="seoStore.quota"
+                      content="今日剩余优化次数"
+                      placement="top"
+                    >
+                      <el-tag
+                        :type="
+                          seoStore.dailyRemaining > 0 ? 'success' : 'danger'
+                        "
+                        size="default"
+                        effect="plain"
+                      >
+                        今日剩余 {{ seoStore.dailyRemaining }} /
+                        {{ seoStore.dailyLimit }}
+                      </el-tag>
+                    </el-tooltip>
+                  </div>
+                </el-form-item>
+              </el-form>
+            </el-card>
+
+            <!-- 优化结果 -->
+            <div class="result-section">
+              <SkeletonGrid
+                v-if="seoStore.loadingOptimize && !seoStore.hasOptimizeResult"
+                :count="2"
+                :columns="2"
+                :lines="6"
+                show-header
+              />
+              <el-empty
+                v-else-if="!seoStore.hasOptimizeResult"
+                description="输入内容后点击「开始优化」查看结果"
+              />
+              <div v-else class="result-content">
+                <!-- 分数对比 -->
+                <el-card class="score-compare-card" shadow="hover">
+                  <div class="score-compare">
+                    <div class="compare-item">
+                      <div class="compare-label">优化前</div>
+                      <div
+                        class="compare-score"
+                        :class="
+                          scoreClass(seoStore.optimizeResult.before_score)
+                        "
+                      >
+                        {{ seoStore.optimizeResult.before_score }}
+                      </div>
+                    </div>
+                    <el-icon class="compare-arrow"><Right /></el-icon>
+                    <div class="compare-item">
+                      <div class="compare-label">优化后</div>
+                      <div
+                        class="compare-score"
+                        :class="scoreClass(seoStore.optimizeResult.after_score)"
+                      >
+                        {{ seoStore.optimizeResult.after_score }}
+                      </div>
+                    </div>
+                    <div class="compare-improvement" :class="improvementClass">
+                      <el-icon><CaretTop /></el-icon>
+                      +{{ seoStore.optimizeResult.improvement }}
+                    </div>
+                  </div>
+                  <div class="meta-row">
+                    <el-tag size="small" type="info"
+                      >模型：{{ seoStore.optimizeResult.model_used }}</el-tag
+                    >
+                    <el-tag size="small" type="info"
+                      >Tokens：{{ seoStore.optimizeResult.tokens_used }}</el-tag
+                    >
+                    <el-tag size="small" type="info"
+                      >费用：¥{{
+                        (seoStore.optimizeResult.cost || 0).toFixed(4)
+                      }}</el-tag
+                    >
+                  </div>
+                </el-card>
+
+                <!-- 内容对比 -->
+                <div class="content-compare">
+                  <el-card class="content-card" shadow="hover">
+                    <template #header>
+                      <span class="card-title">原始内容</span>
+                    </template>
+                    <el-input
+                      type="textarea"
+                      :rows="12"
+                      readonly
+                      :model-value="seoStore.optimizeResult.original_content"
+                      resize="none"
+                    />
+                  </el-card>
+                  <el-card class="content-card" shadow="hover">
+                    <template #header>
+                      <div class="card-header-row">
+                        <span class="card-title">优化后内容</span>
+                        <el-button text size="small" @click="copyOptimized">
+                          <el-icon><DocumentCopy /></el-icon>
+                          复制
+                        </el-button>
+                      </div>
+                    </template>
+                    <el-input
+                      type="textarea"
+                      :rows="12"
+                      readonly
+                      :model-value="seoStore.optimizeResult.optimized_content"
+                      resize="none"
+                    />
+                  </el-card>
+                </div>
+              </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="history-section">
+              <div class="section-header">
+                <h2 class="section-title">
+                  <el-icon><Document /></el-icon>
+                  优化历史
+                </h2>
+                <el-button
+                  text
+                  @click="refreshHistory"
+                  :loading="seoStore.loadingHistory"
+                >
+                  <el-icon><Refresh /></el-icon>
                   刷新
                 </el-button>
               </div>
-            </template>
-            <div v-if="seoStore.loadingQuota && !seoStore.quota" class="quota-skeleton">
-              <el-skeleton :rows="4" animated />
-            </div>
-            <div v-else-if="seoStore.quota" class="quota-body">
-              <div class="plan-row">
-                <span class="plan-label">当前套餐</span>
-                <el-tag type="primary" effect="dark">{{ planLabel }}</el-tag>
-              </div>
-              <div class="quota-block">
-                <div class="quota-block-header">
-                  <span>今日优化</span>
-                  <span class="quota-remaining">{{ seoStore.dailyRemaining }} / {{ seoStore.dailyLimit }} 次</span>
-                </div>
-                <el-progress
-                  :percentage="dailyPercent"
-                  :color="quotaColor(dailyPercent)"
-                  :stroke-width="10"
-                  :show-text="false"
-                />
-              </div>
-              <div class="quota-block">
-                <div class="quota-block-header">
-                  <span>本月优化</span>
-                  <span class="quota-remaining">{{ seoStore.monthlyRemaining }} / {{ seoStore.monthlyLimit }} 次</span>
-                </div>
-                <el-progress
-                  :percentage="monthlyPercent"
-                  :color="quotaColor(monthlyPercent)"
-                  :stroke-width="10"
-                  :show-text="false"
-                />
-              </div>
-              <el-alert
-                v-if="!seoStore.quota.seo_quota.within_limit"
-                type="warning"
-                :closable="false"
-                show-icon
-                title="配额已用尽，请升级套餐或等待重置"
-                class="quota-alert"
-              />
-            </div>
-            <el-empty v-else description="暂无配额信息" :image-size="60" />
-          </el-card>
-        </div>
-      </div>
 
-      <!-- 详情弹窗 -->
-      <el-dialog
-        v-model="detailVisible"
-        title="优化历史详情"
-        width="70%"
-        top="6vh"
-        destroy-on-close
-      >
-        <div v-if="seoStore.loadingDetail" class="detail-skeleton">
-          <el-skeleton :rows="8" animated />
+              <SkeletonTable
+                v-if="seoStore.loadingHistory && seoStore.history.length === 0"
+                :rows="5"
+                :columns="7"
+                show-header
+                :column-widths="[
+                  '15%',
+                  '15%',
+                  '10%',
+                  '10%',
+                  '10%',
+                  '15%',
+                  '25%',
+                ]"
+              />
+              <el-empty
+                v-else-if="
+                  !seoStore.loadingHistory && seoStore.history.length === 0
+                "
+                description="暂无优化历史"
+              />
+              <el-table
+                v-else
+                ref="historyTableRef"
+                :data="seoStore.history"
+                class="optimize-history"
+                stripe
+                @expand-change="onHistoryExpand"
+              >
+                <el-table-column prop="created_at" label="时间" min-width="140">
+                  <template #default="{ row }">
+                    {{ formatTime(row.created_at) }}
+                  </template>
+                </el-table-column>
+                <el-table-column
+                  prop="optimization_type"
+                  label="类型"
+                  min-width="100"
+                >
+                  <template #default="{ row }">
+                    <el-tag size="small">{{
+                      typeLabel(row.optimization_type)
+                    }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column
+                  prop="before_score"
+                  label="优化前"
+                  width="80"
+                />
+                <el-table-column prop="after_score" label="优化后" width="80" />
+                <el-table-column prop="improvement" label="改进" width="80">
+                  <template #default="{ row }">
+                    <span
+                      :class="
+                        row.improvement >= 0 ? 'improve-good' : 'improve-bad'
+                      "
+                    >
+                      {{ row.improvement >= 0 ? "+" : "" }}{{ row.improvement }}
+                    </span>
+                  </template>
+                </el-table-column>
+                <el-table-column
+                  prop="model_used"
+                  label="模型"
+                  min-width="120"
+                  show-overflow-tooltip
+                />
+                <el-table-column label="操作" width="160" fixed="right">
+                  <template #default="{ row }">
+                    <el-button text size="small" @click="viewDetail(row.id)">
+                      <el-icon><View /></el-icon>
+                      详情
+                    </el-button>
+                    <el-button
+                      text
+                      size="small"
+                      type="danger"
+                      @click="handleDelete(row.id)"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      删除
+                    </el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </div>
+
+          <!-- 右侧配额面板 -->
+          <div class="optimize-side">
+            <el-card class="quota-card" shadow="never">
+              <template #header>
+                <div class="card-header-row">
+                  <span class="card-title">
+                    <el-icon><Trophy /></el-icon>
+                    SEO 配额
+                  </span>
+                  <el-button
+                    text
+                    size="small"
+                    @click="seoStore.fetchQuota()"
+                    :loading="seoStore.loadingQuota"
+                  >
+                    刷新
+                  </el-button>
+                </div>
+              </template>
+              <div
+                v-if="seoStore.loadingQuota && !seoStore.quota"
+                class="quota-skeleton"
+              >
+                <el-skeleton :rows="4" animated />
+              </div>
+              <div v-else-if="seoStore.quota" class="quota-body">
+                <div class="plan-row">
+                  <span class="plan-label">当前套餐</span>
+                  <el-tag type="primary" effect="dark">{{ planLabel }}</el-tag>
+                </div>
+                <div class="quota-block">
+                  <div class="quota-block-header">
+                    <span>今日优化</span>
+                    <span class="quota-remaining"
+                      >{{ seoStore.dailyRemaining }} /
+                      {{ seoStore.dailyLimit }} 次</span
+                    >
+                  </div>
+                  <el-progress
+                    :percentage="dailyPercent"
+                    :color="quotaColor(dailyPercent)"
+                    :stroke-width="10"
+                    :show-text="false"
+                  />
+                </div>
+                <div class="quota-block">
+                  <div class="quota-block-header">
+                    <span>本月优化</span>
+                    <span class="quota-remaining"
+                      >{{ seoStore.monthlyRemaining }} /
+                      {{ seoStore.monthlyLimit }} 次</span
+                    >
+                  </div>
+                  <el-progress
+                    :percentage="monthlyPercent"
+                    :color="quotaColor(monthlyPercent)"
+                    :stroke-width="10"
+                    :show-text="false"
+                  />
+                </div>
+                <el-alert
+                  v-if="!seoStore.quota.seo_quota.within_limit"
+                  type="warning"
+                  :closable="false"
+                  show-icon
+                  title="配额已用尽，请升级套餐或等待重置"
+                  class="quota-alert"
+                />
+              </div>
+              <el-empty v-else description="暂无配额信息" :image-size="60" />
+            </el-card>
+          </div>
         </div>
-        <div v-else-if="seoStore.historyDetail" class="detail-body">
-          <div class="detail-meta">
-            <el-tag size="small">{{ typeLabel(seoStore.historyDetail.optimization_type) }}</el-tag>
-            <el-tag size="small" type="info">{{ formatTime(seoStore.historyDetail.created_at) }}</el-tag>
-            <el-tag size="small" type="info">模型：{{ seoStore.historyDetail.model_used }}</el-tag>
+
+        <!-- 详情弹窗 -->
+        <el-dialog
+          v-model="detailVisible"
+          title="优化历史详情"
+          width="70%"
+          top="6vh"
+          destroy-on-close
+        >
+          <div v-if="seoStore.loadingDetail" class="detail-skeleton">
+            <el-skeleton :rows="8" animated />
           </div>
-          <div class="detail-scores">
-            <div class="detail-score-item">
-              <div class="ds-label">综合分</div>
-              <div>{{ seoStore.historyDetail.before_score }} → {{ seoStore.historyDetail.after_score }}</div>
+          <div v-else-if="seoStore.historyDetail" class="detail-body">
+            <div class="detail-meta">
+              <el-tag size="small">{{
+                typeLabel(seoStore.historyDetail.optimization_type)
+              }}</el-tag>
+              <el-tag size="small" type="info">{{
+                formatTime(seoStore.historyDetail.created_at)
+              }}</el-tag>
+              <el-tag size="small" type="info"
+                >模型：{{ seoStore.historyDetail.model_used }}</el-tag
+              >
             </div>
-            <div class="detail-score-item">
-              <div class="ds-label">SEO 分</div>
-              <div>{{ seoStore.historyDetail.before_seo_score }} → {{ seoStore.historyDetail.after_seo_score }}</div>
+            <div class="detail-scores">
+              <div class="detail-score-item">
+                <div class="ds-label">综合分</div>
+                <div>
+                  {{ seoStore.historyDetail.before_score }} →
+                  {{ seoStore.historyDetail.after_score }}
+                </div>
+              </div>
+              <div class="detail-score-item">
+                <div class="ds-label">SEO 分</div>
+                <div>
+                  {{ seoStore.historyDetail.before_seo_score }} →
+                  {{ seoStore.historyDetail.after_seo_score }}
+                </div>
+              </div>
+              <div class="detail-score-item">
+                <div class="ds-label">可读性分</div>
+                <div>
+                  {{ seoStore.historyDetail.before_readability_score }} →
+                  {{ seoStore.historyDetail.after_readability_score }}
+                </div>
+              </div>
             </div>
-            <div class="detail-score-item">
-              <div class="ds-label">可读性分</div>
-              <div>{{ seoStore.historyDetail.before_readability_score }} → {{ seoStore.historyDetail.after_readability_score }}</div>
+            <div class="detail-content-grid">
+              <div class="detail-content-block">
+                <div class="ds-label">原始内容</div>
+                <el-input
+                  type="textarea"
+                  :rows="10"
+                  readonly
+                  :model-value="seoStore.historyDetail.original_content"
+                  resize="none"
+                />
+              </div>
+              <div class="detail-content-block">
+                <div class="ds-label">优化后内容</div>
+                <el-input
+                  type="textarea"
+                  :rows="10"
+                  readonly
+                  :model-value="seoStore.historyDetail.optimized_content"
+                  resize="none"
+                />
+              </div>
             </div>
           </div>
-          <div class="detail-content-grid">
-            <div class="detail-content-block">
-              <div class="ds-label">原始内容</div>
-              <el-input type="textarea" :rows="10" readonly :model-value="seoStore.historyDetail.original_content" resize="none" />
-            </div>
-            <div class="detail-content-block">
-              <div class="ds-label">优化后内容</div>
-              <el-input type="textarea" :rows="10" readonly :model-value="seoStore.historyDetail.optimized_content" resize="none" />
-            </div>
-          </div>
-        </div>
-      </el-dialog>
+        </el-dialog>
+      </div>
     </div>
-  
-    </div>
-</div>
+  </div>
 </template>
 
 <script setup>
@@ -333,21 +447,34 @@ import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import { useWorkflowStore } from "@/stores/workflow";
 import { ElMessage } from "element-plus";
 import {
-  MagicStick, Right, CaretTop, DocumentCopy, Document, Refresh, View, Delete, Trophy,
+  MagicStick,
+  Right,
+  CaretTop,
+  DocumentCopy,
+  Document,
+  Refresh,
+  View,
+  Delete,
+  Trophy,
 } from "@element-plus/icons-vue";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import SkeletonTable from "@/components/SkeletonTable.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import { useSeoStore } from "@/stores/seo";
+import { getPlanName } from "@/utils/planNames";
 
 const seoStore = useSeoStore();
 const workflowStore = useWorkflowStore();
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: seoStore.quota?.daily_remaining ?? '-', label: '今日剩余', type: 'success' },
-  { value: planLabel.value, label: '当前套餐', type: 'primary' },
+  {
+    value: seoStore.quota?.daily_remaining ?? "-",
+    label: "今日剩余",
+    type: "success",
+  },
+  { value: planLabel.value, label: "当前套餐", type: "primary" },
 ]);
 
 const form = reactive({
@@ -361,13 +488,8 @@ const form = reactive({
 const detailVisible = ref(false);
 const historyTableRef = ref();
 
-const planLabel = computed(() => {
-  const plan = seoStore.planName;
-  if (plan === "personal") return "个人版";
-  if (plan === "team") return "团队版";
-  if (plan === "enterprise") return "企业版";
-  return "免费版";
-});
+// 套餐名映射走单一事实源（utils/planNames.ts），新 id 体系 free/pro/agency/enterprise
+const planLabel = computed(() => getPlanName(seoStore.planName));
 
 const dailyPercent = computed(() => {
   const limit = seoStore.dailyLimit;
@@ -415,7 +537,9 @@ function applyTableStagger() {
 }
 
 function refreshHistory() {
-  seoStore.fetchHistory({ limit: 20, offset: 0 }).then(() => applyTableStagger());
+  seoStore
+    .fetchHistory({ limit: 20, offset: 0 })
+    .then(() => applyTableStagger());
 }
 
 async function handleOptimize() {
@@ -425,7 +549,9 @@ async function handleOptimize() {
   });
   if (ok) {
     // 优化成功后刷新历史，使新记录出现
-    seoStore.fetchHistory({ limit: 20, offset: 0 }).then(() => applyTableStagger());
+    seoStore
+      .fetchHistory({ limit: 20, offset: 0 })
+      .then(() => applyTableStagger());
   }
 }
 
