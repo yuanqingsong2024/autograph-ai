@@ -490,13 +490,24 @@ class TestApiContract:
         assert plan["name"] == "代理版"
 
     def test_limits_include_frontend_aliases(self):
-        """测试 limits 使用 max_* 命名（口径唯一键集）"""
+        """
+        测试 limits 使用 max_* 命名且不含旧短名。
+
+        旧短名（sites / ai_generations_per_month / articles_per_month / keywords / seats）
+        已按定稿移除，此处显式断言"旧短名不存在"，防止回退。
+        """
         limits = self.svc.get_plan_limits("pro")
+        # 6 个 max_* 键齐全
         assert limits["max_websites"] == 5
         assert limits["max_ai_generation_per_month"] == 1000
         assert limits["max_keywords"] == 50
         assert limits["max_publish_per_month"] == 100
         assert limits["max_seats"] == 0
+        assert limits["max_website_audit_per_month"] == -1
+        # 旧短名不得出现
+        legacy = {"sites", "ai_generations_per_month", "articles_per_month", "keywords", "seats"}
+        assert not (legacy & set(limits.keys())), \
+            f"limits 不应包含旧短名: {legacy & set(limits.keys())}"
 
     def test_feature_items_structure(self):
         """测试 feature_items 为结构化权益列表"""

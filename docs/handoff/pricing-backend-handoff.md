@@ -153,6 +153,21 @@ backend/tests/{unit,integration,services,api}
 
 ### 8.0 T1–T5 逐项落地（每项独立 commit）
 
+> 2026-10-27 02:30 更新（T1 依据 orchestrator 单任务验收要求再次核实）：
+
+**T1 改动位置与行号（commit 61501710 + 本轮微调）**
+- `backend/services/billing/pricing_service.py`：
+  - `LIMIT_KEYS`（约 47-57 行）：6 键元组，含 `max_website_audit_per_month`；**无**旧短名映射表（`sites`/`ai_generations_per_month`/`articles_per_month`/`keywords`/`seats` 全部不输出）
+  - `_extract_limits()`（约 480-505 行）：只从 pricing.json 提取 `LIMIT_KEYS` 内的键
+  - `to_api_dict()`（约 150-155 行）：`"limits": {k: self.limits[k] for k in LIMIT_KEYS if k in self.limits}` —— 键集严格收敛为 6 个 max_*
+- `backend/tests/test_pricing_service.py`：
+  - `test_limits_keyset_exact`（约 301-312 行）：断言键集合 `== set(LIMIT_KEYS)`（6 键）
+  - `test_limits_include_frontend_aliases`（约 492-514 行）：断言 6 个 max_* 值 + **显式断言旧短名不存在**（`assert not (legacy & set(limits.keys()))`）
+  - `test_all_plans_have_all_limits`（约 405-410 行）：断言每个 plan 键集合与 LIMIT_KEYS 一致
+- `max_website_audit_per_month` 保留（free=1 / pro=-1 / agency=-1 / enterprise=-1）
+
+验证：`pytest backend/tests/test_pricing_service.py` → **41 passed**（0 失败）；`git show --stat` 仅含 pricing_service.py + test_pricing_service.py。
+
 | # | 任务 | 状态 | 落地位置 / 说明 |
 |---|------|------|------|
 | T1 | limits 只留 max_* 且保留 6 键 | ✅ 独立 commit | `pricing_service.py`：`LIMIT_KEYS` 增加 `max_website_audit_per_month`（定稿第 6 维度，free=1/pro=-1/agency=-1/enterprise=-1），`to_api_dict` 输出 6 个 max_* 键，无短名。测试 `test_limits_keyset_exact`/`test_all_plans_have_all_limits` 引用 LIMIT_KEYS 断言 |
