@@ -192,9 +192,9 @@ import {
   ArrowDown,
   Check,
   Plus,
-  Setting,
-  User
+  Setting
 } from '@element-plus/icons-vue'
+import { getPlanName } from "@/utils/planNames"
 
 // 类型定义
 interface Organization {
@@ -271,16 +271,8 @@ const inviteRules: FormRules = {
   ]
 }
 
-// 套餐名称
-const getPlanName = (plan: string): string => {
-  const names: Record<string, string> = {
-    free: '免费版',
-    pro: '专业版',
-    agency: '代理版',
-    enterprise: '企业版'
-  }
-  return names[plan] || plan
-}
+// 套餐名称（单一事实源：utils/planNames.ts，P0 定案）
+// 不在此维护本地映射表 —— 局部函数会遮蔽事实源 import
 
 // 套餐标签类型
 const getPlanType = (plan: string): 'primary' | 'success' | 'warning' | 'danger' | 'info' => {
