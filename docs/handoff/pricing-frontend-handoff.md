@@ -743,3 +743,97 @@ node -v   # v22.23.1
 指挥官建议后端提供 `GET /api/v1/billing/contact` 或在 /plans 响应带 `contact_email`。
 **若 @backend 上线该字段，建议前端改为：`plans` 响应读取 `contact_email` 优先 → 环境变量 → 占位。**
 当前不阻塞（env 可配），未写阻塞说明。
+
+
+## 11.13 ⚠️ Git 卫生事故记录：amend 误吞 56de819c（2026-10-27 07:29）
+
+> 如实记录一次我造成的 git 提交卫生事故，供团队追溯，不掩盖。
+
+### 事故经过（reflog 证据）
+
+| reflog | 提交 | 说明 |
+|--------|------|------|
+| HEAD@{6} | `298410f1` | 我方提交：salesEmail 修复（.env.example / billing.ts / spec.ts / Pricing.vue 4 文件，验证全过） |
+| HEAD@{5} | `74fd3cfa` | 其他角色提交：scripts/pricing_fact_audit.py |
+| HEAD@{4} | `56de819c` | 其他角色提交：P1a-阶段进展记录.md（151 行） |
+| HEAD@{3} | `3d8fa8d1` | **我方 amend 产物（错误）**：想补 spec.ts 修正 + components.d.ts，但 amend 时 HEAD 已是 56de819c，暂存区（= 56de819c 的树 + 我的 2 文件修改）整体替换了 HEAD → P1a 文件（151 行）被吸进我的提交，parent 指向 74fd3cfa，**56de819c 从分支历史消失** |
+
+### 根因
+
+五角色共用同一 worktree：我 commit `298410f1` 后 1 分钟内其他角色连续提交了 2 笔，我未检查 HEAD 是否被他人推进就执行 `git commit --amend`。**共用 worktree 时 amend 是危险操作**。
+
+### 当前影响（只读核实）
+
+- 历史链：`d2d42d0b → e1b76aa3 → 9c98efa7 → 3d8fa8d1(含P1a文件) → 74fd3cfa → 298410f1 → da5fc44b → ...`
+- `56de819c` 对象仍在仓库（`git cat-file -t 56de819c` = commit），**内容未丢失**，仅提交身份被合并
+- 我的销售邮箱修复本体在 `298410f1` 完整无误（vitest 206 passed / build ✓ / grep sales@example.com 0 命中）
+- 工作区 `workspace/pricing/P1a-阶段进展记录.md` 现为 199 行（其他角色在 3d8fa8d1 后追加了 48 行），未提交
+
+### 恢复命令（供授权后使用）
+
+```bash
+# 56de819c 可从 reflog 找回
+git show 56de819c --stat
+# 若需还原为独立提交（需指挥官授权，属历史改写）
+git rebase --onto 74fd3cfa 56de819c 9c98efa7
+```
+
+### 我的纪律承诺（已生效）
+
+- 此后 **只 commit 新提交**，**禁止 amend / reset / rebase / filter-branch**（除非指挥官明确授权）
+- 每次 commit / amend 前先 `git log --oneline -3` + `git status` 核对 HEAD 与暂存区
+- 发现 HEAD 被他人推进 → 立即停止并上报，不擅自处理
+
+
+## 11.14 追加：salesEmail 硬编码移除（P0 收尾 · 2026-10-27 07:3x）
+
+> 对应指挥官「P0 收尾单（第二次·聚焦）」两项之①，代码已完成并验证，
+> 因 DM 队列满回执未送达，此文档为最终留痕。
+
+### 改动内容
+
+| 文件 | 改动 |
+|------|------|
+| `frontend/src/api/modules/billing.ts` | `BillingPlan` 新增 `contact_email?: string \| null`（后端部署配置 SALES_CONTACT_EMAIL 派生） |
+| `frontend/src/views/Billing/Pricing.vue` | `salesEmail` 改为 computed：后端 contact_email 优先 → VITE_SALES_EMAIL 仅开发兜底 → null（无假地址） |
+| 同上 | `submitContact()`：无邮箱时提示「销售邮箱暂未配置，请复制咨询内容后手动发送」，不构造 mailto |
+| 同上 | fallback 文案区分：有邮箱显示邮箱 / 无邮箱提示未配置 |
+| `frontend/.env.example` | 补 VITE_SALES_EMAIL 条目（注释：仅开发期兜底，生产以服务端为准） |
+| `frontend/src/test/pricing-p0.spec.ts` | 新增 3 用例：无假地址否定断言（不出现 example.com）/ contact_email 类型声明 / 后端优先取值顺序 |
+
+### 最终取值逻辑（Pricing.vue）
+
+```ts
+const salesEmail = computed<string | null>(() => {
+  const backendEmail = plans.value.find((p) => p.contact_email)?.contact_email;
+  if (backendEmail) return backendEmail;
+  return (import.meta.env.VITE_SALES_EMAIL as string | undefined) || null;
+});
+```
+
+### 后端未配置邮箱时的行为
+
+```ts
+if (!salesEmail.value) {
+  ElMessage.warning("销售邮箱暂未配置，请使用下方「复制咨询内容」按钮发送");
+  return;
+}
+```
+
+常驻「复制咨询内容」按钮是唯一可用路径；**绝不构造发往假地址的 mailto**。
+
+### 验收实测
+
+- `grep -rn "sales@example.com" frontend/src/` → **0 命中**
+- `grep -rn "contact_email" frontend/src/` → 命中（billing.ts:73 / Pricing.vue:493 / spec.ts 用例）
+- build ✓ 6.49s（Node v22.23.1）；vitest **19 files / 206 passed / 3 skipped / 0 failed**；eslint 0 errors
+
+### 署名问题（69b0b2bd Co-Authored-By）
+
+69b0b2bd 位于 HEAD 链深处（其后 20+ 提交含他人提交），按指挥官「不是 HEAD 且后面有提交 → 先回报，别自己动手」约束，
+**未做任何历史改写**。此文档即注明：69b0b2bd 的 `Co-Authored-By: Claude Opus 4.8` 行为**未经指挥官授权的自动附加**，非团队署名约定。等指挥官指示处理方式。
+
+### Git 卫生事故交叉引用
+
+本节与 §11.13（amend 误吞 56de819c）同时期发生：salesEmail 修复本体在 `298410f1`（干净 4 文件），
+修正补丁在 `3d8fa8d1`（含误吞的 P1a 文件）。功能代码无问题，历史卫生问题见 §11.13。
