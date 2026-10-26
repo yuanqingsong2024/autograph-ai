@@ -689,7 +689,6 @@ describe("9A.9 移动端折叠互斥（nextExpandedNonProId）", () => {
   });
 });
 
-
 // ---- P0 收尾：OrganizationSwitcher 单一事实源（旧 id 显示中文名） ----
 
 describe("OrganizationSwitcher 套餐名渲染（P0 收尾）", () => {
@@ -710,7 +709,9 @@ describe("OrganizationSwitcher 套餐名渲染（P0 收尾）", () => {
     expect(source).not.toMatch(/free:\s*['"]免费版['"]/);
 
     // 2. import 了事实源
-    expect(source).toMatch(/import\s*\{[^}]*getPlanName[^}]*\}\s*from\s*["']@\/utils\/planNames["']/);
+    expect(source).toMatch(
+      /import\s*\{[^}]*getPlanName[^}]*\}\s*from\s*["']@\/utils\/planNames["']/,
+    );
 
     // 3. 不存在局部 getPlanName 常量定义（避免遮蔽 import）
     expect(source).not.toMatch(/const\s+getPlanName\s*=\s*\(/);
@@ -718,5 +719,55 @@ describe("OrganizationSwitcher 套餐名渲染（P0 收尾）", () => {
     // 4. 模板调用点仍存在（3 处）
     const callSites = source.match(/getPlanName\(/g) ?? [];
     expect(callSites.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// ---- P0 收尾：salesEmail 后端优先、无硬编码占位（9A.8） ----
+
+describe("联系销售邮箱来源（P0 收尾：后端优先、不硬编码假地址）", () => {
+  it("Pricing.vue 源码不再出现 sales@example.com 占位", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    // vitest 的 import.meta.url 非 file scheme，改用 cwd 拼绝对路径
+    const source = readFileSync(
+      resolve(process.cwd(), "src/views/Billing/Pricing.vue"),
+      "utf-8",
+    );
+
+    expect(source).not.toContain("sales@example.com");
+    expect(source).not.toMatch(/sales@(?![a-z]+\.[a-z]+)/);
+  });
+
+  it("BILLING 类型声明了 contact_email 字段（后端脱敏来源）", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const source = readFileSync(
+      resolve(process.cwd(), "src/api/modules/billing.ts"),
+      "utf-8",
+    );
+
+    expect(source).toMatch(/contact_email\?:\s*string\s*\|\s*null/);
+    expect(source).toContain("前端不得硬编码占位假地址");
+  });
+
+  it("Pricing.vue 源码优先从 plans 读 contact_email（后端唯一事实源）", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const source = readFileSync(
+      resolve(process.cwd(), "src/views/Billing/Pricing.vue"),
+      "utf-8",
+    );
+
+    // 后端优先：从 plans 响应取 contact_email
+    const backendStmt = "const backendEmail = plans.value.find((p) => p.contact_email)";
+    const envStmt = "import.meta.env.VITE_SALES_EMAIL";
+    const backendIdx = source.indexOf(backendStmt);
+    const envIdx = source.indexOf(envStmt);
+    expect(backendIdx).toBeGreaterThan(-1);
+    expect(envIdx).toBeGreaterThan(-1);
+    // 实际代码逻辑顺序：先取后端 email，后回退 env（顺序在后端之后）
+    expect(envIdx).toBeGreaterThan(backendIdx);
+    // 无邮箱时返回 null（不硬编码占位）
+    expect(source).toMatch(/return \(import\.meta\.env\.VITE_SALES_EMAIL[\s\S]*?\|\| null;/);
   });
 });

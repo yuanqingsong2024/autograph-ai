@@ -286,7 +286,10 @@
 
           <!-- mailto 不可用时的内联提示（§9A.8：常驻复制兜底） -->
           <div class="contact-fallback" data-testid="contact-copy-fallback">
-            <p>无法自动打开邮件客户端？请复制咨询内容发送至 {{ salesEmail }}</p>
+            <p v-if="salesEmail">
+              无法自动打开邮件客户端？请复制咨询内容发送至 {{ salesEmail }}
+            </p>
+            <p v-else>销售邮箱暂未配置，请复制咨询内容后手动发送</p>
             <el-button
               size="small"
               type="primary"
@@ -479,10 +482,18 @@ const isMobile = ref(false);
 /** 当前展开的非 Pro 卡 id（互斥，一次只展开一张） */
 const expandedNonProId = ref<string | null>(null);
 
-/** 销售邮箱（设计 §9A.8：从配置读取，前端不硬编码；缺省占位由部署配置覆盖） */
-const salesEmail =
-  (import.meta.env.VITE_SALES_EMAIL as string | undefined) ||
-  "sales@example.com";
+/**
+ * 销售邮箱（设计 §9A.8：后端配置读取、前端不硬编码）
+ * 优先级：
+ * 1. 后端 /plans 响应的 contact_email（唯一事实源，部署配置 SALES_CONTACT_EMAIL 派生）
+ * 2. VITE_SALES_EMAIL 仅作开发期兜底（生产以服务端为准，见 .env.example 注释）
+ * 3. 都没有 → null：绝不硬编码假地址，联系销售走「复制咨询内容」兜底
+ */
+const salesEmail = computed<string | null>(() => {
+  const backendEmail = plans.value.find((p) => p.contact_email)?.contact_email;
+  if (backendEmail) return backendEmail;
+  return (import.meta.env.VITE_SALES_EMAIL as string | undefined) || null;
+});
 
 function handleResize() {
   isMobile.value = window.matchMedia("(max-width: 640px)").matches;
@@ -560,11 +571,18 @@ async function submitContact() {
     return; // 校验失败，EP 已展示错误
   }
 
+  // 后端未配置销售邮箱（contact_email 为 null 且无开发兜底）→
+  // 绝不构造回落到假地址的 mailto，走「复制咨询内容」兜底路径
+  if (!salesEmail.value) {
+    ElMessage.warning("销售邮箱暂未配置，请使用下方「复制咨询内容」按钮发送");
+    return;
+  }
+
   contactSubmitting.value = true;
   try {
     const subject = encodeURIComponent("企业版定制咨询");
     const body = encodeURIComponent(buildMailtoBody());
-    const mailto = `mailto:${salesEmail}?subject=${subject}&body=${body}`;
+    const mailto = `mailto:${salesEmail.value}?subject=${subject}&body=${body}`;
 
     // MVP：直接尝试打开默认邮件客户端（无后端提交接口，不调用网络）。
     // Electron/WebView 无默认邮件客户端时 href 赋值不抛错但不会跳转，

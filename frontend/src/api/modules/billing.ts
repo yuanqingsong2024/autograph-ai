@@ -64,6 +64,13 @@ export interface BillingPlan {
   featured?: boolean;
   /** 是否引导联系销售（enterprise） */
   contact_sales?: boolean;
+  /**
+   * 销售联系邮箱（后端部署配置 SALES_CONTACT_EMAIL 派生）
+   * - 配置时为邮箱字符串
+   * - 未配置时为 null / 缺省 —— 前端不得硬编码占位假地址，
+   *   此时联系销售走「复制咨询内容」兜底路径
+   */
+  contact_email?: string | null;
 }
 
 export const billing = {
