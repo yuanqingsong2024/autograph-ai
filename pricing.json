@@ -16,7 +16,11 @@
         "question": "专业版是否提供团队席位？原口径「团队协作（3 人）」标注为规划中，已按规则剔除。",
         "architect_recommendation": 0,
         "rationale": "与免费版一致；规划中权益不进入正式套餐；前端对 0 的处理是「不展示该维度」，不会出现「最多 0 个席位」。",
-        "status": "pending"
+        "status": "resolved",
+        "decision_outcome": "保持 pro.max_seats = 0（不提供团队席位，仅使用者本人）",
+        "decided_by": "pm",
+        "decided_at": "2026-10-27",
+        "decision_ref": "workspace/pricing/PM-决策记录.md 决策 1"
       },
       {
         "id": "PM-D2",
@@ -25,7 +29,11 @@
         "question": "定稿只写「批量生成」，未限定发布篇数；是否收敛为与专业版同量级（100 篇/月）？",
         "architect_recommendation": -1,
         "rationale": "改数字等于擅自定口径，定稿未限定即按不限；但 agency 含批量生成 + 完整 API，不限发布存在成本敞口，需 PM 拍板后由架构改值。",
-        "status": "pending"
+        "status": "resolved",
+        "decision_outcome": "保持 agency.max_publish_per_month = -1（不限）；P1 增加发布速率/批量限制、审计与告警作为反滥用护栏（不改变业务额度）",
+        "decided_by": "pm",
+        "decided_at": "2026-10-27",
+        "decision_ref": "workspace/pricing/PM-决策记录.md 决策 2 + 决策 8"
       },
       {
         "id": "PM-D3",
@@ -34,7 +42,11 @@
         "question": "定稿授予代理版「完整 API」，但 Open API 实际交付状态需确认（前端原标注仅 health）。",
         "architect_recommendation": true,
         "rationale": "按定稿为 true；展示文案固定为「完整 API 访问」，不得带「实验/规划中」字样。若未交付，应由 PM 先变更定稿口径，架构再改为 false，实现侧不得私自降级。",
-        "status": "pending"
+        "status": "resolved",
+        "decision_outcome": "保持 agency.capabilities.api_access = true（遵守 Daniel 商业承诺）；「完整 Open API 交付」列为 P2 硬性前置任务，无法交付时须回报 Daniel 重新定价确认，不由工程自行降级",
+        "decided_by": "pm",
+        "decided_at": "2026-10-27",
+        "decision_ref": "workspace/pricing/PM-决策记录.md 决策 3"
       }
     ],
     "api_contract": {
@@ -42,11 +54,41 @@
       "limit_semantics": "0 = 不提供该能力 / 不承诺该维度；-1 = 不限；正整数 = 上限。存量额度（网站/关键词/席位）按 DB 实时 count 判定，周期额度（AI 生成/发布/审计）按自然月窗口计数。详见 §12。"
     },
     "derived_values_pending_confirmation": [
-      "pro.max_seats = 0（原「团队协作（3 人）」在前端标注为规划中，按「规划中权益不进入正式套餐」规则剔除，故 pro 不承诺团队席位）",
-      "free.max_seats = 0（定稿未列免费版席位，按不承诺处理）",
-      "pro.max_website_audit_per_month = -1（定稿未限定 pro 审计次数）",
-      "agency.max_publish_per_month = -1（定稿未限定发布篇数，因含批量生成）",
-      "agency.capabilities.api_access = true（定稿明确授予「完整 API」；需 PM 确认 Open API 交付状态，若未交付应降级为 false）"
+      {
+        "field": "pro.max_seats",
+        "value": 0,
+        "note": "原「团队协作（3 人）」为规划中权益，按「不进入正式套餐」规则剔除",
+        "status": "confirmed",
+        "confirm_ref": "workspace/pricing/PM-决策记录.md 决策 1"
+      },
+      {
+        "field": "free.max_seats",
+        "value": 0,
+        "note": "定稿未列免费版席位，按不承诺处理（仅使用者本人）",
+        "status": "confirmed",
+        "confirm_ref": "workspace/pricing/PM-决策记录.md 决策 1 + 决策 5"
+      },
+      {
+        "field": "pro.max_website_audit_per_month",
+        "value": -1,
+        "note": "定稿未限定 pro 审计次数，按不限处理",
+        "status": "confirmed_as_derived",
+        "confirm_ref": "workspace/pricing/PM-决策记录.md 决策 5（审计维度 free=1 / 其余 -1 保留，标注定稿外推）"
+      },
+      {
+        "field": "agency.max_publish_per_month",
+        "value": -1,
+        "note": "定稿未限定发布篇数，因含批量生成按不限处理；P1 用速率/批量限制 + 审计告警做反滥用护栏",
+        "status": "confirmed",
+        "confirm_ref": "workspace/pricing/PM-决策记录.md 决策 2 + 决策 8"
+      },
+      {
+        "field": "agency.capabilities.api_access",
+        "value": true,
+        "note": "定稿明确授予「完整 API」；Open API 交付列为 P2 硬性前置任务，无法交付须回报 Daniel 重新定价",
+        "status": "confirmed",
+        "confirm_ref": "workspace/pricing/PM-决策记录.md 决策 3"
+      }
     ]
   },
   "payment": {
@@ -67,7 +109,8 @@
     "unlimited_desc": "不限",
     "unset_desc": "定稿未规定，沿用现有 quota_engine 取值，待统一后写入本文件",
     "zero_desc": "不提供该能力（不承诺该维度），与「不限」语义不同",
-    "note": "limits 中不使用 null：0 表示不提供该能力，-1 表示不限，其余为正整数上限"
+    "seats_zero_desc": "max_seats 特例：0 = 仅使用者本人，不开放团队席位扩展（PM 决策 5，2026-10-27 评审确认）",
+    "note": "limits 中不使用 null：0 表示不提供该能力（-1 表示不限，其余为正整数上限）。max_seats=0 是特例，含义为「仅当前使用者本人，不开放团队席位扩展」，不等同于零容量禁用（参考 PRICING.md 取值约定与 workspace/pricing/PM-决策记录.md 决策 5）；审计维度（max_website_audit_per_month）free=1 / 其余 -1 为定稿外推，保留。"
   },
   "plans": [
     {
@@ -78,7 +121,7 @@
       "featured": false,
       "contact_sales": false,
       "price": 0,
-      "price_display": "¥0",
+      "price_display": "免费",
       "period": "永久",
       "period_display": "免费永久",
       "limits": {

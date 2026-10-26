@@ -34,7 +34,8 @@
 
 取值约定：`-1` = 不限；`0` = 不提供该能力（不承诺该维度）；正整数 = 上限。`limits` 中不使用 `null`。
 
-> ⚠️ `max_seats=0` 的语义（仅使用者本人）以 workspace/pricing/PM-决策记录.md 决策 1/5 为准；PRICING.md/pricing.json 的落盘改动由 @architect 按决策记录执行。
+> `max_seats` 特例：`0` = **仅当前使用者本人，不开放团队席位扩展**（不等同于零容量禁用）。此项已由 PM 决策 5 确认（决策人：诗韵，2026-10-27），依据 `workspace/pricing/PM-决策记录.md`。
+> 审计维度：`max_website_audit_per_month` free=1 / pro=-1 / agency=-1 / enterprise=-1 为**定稿外推**（来源：前端旧文案「审计每月 1 次」），按 PM 决策 5 保留现值；`PRICING.md` / `pricing.json` 已按该决策落盘。
 
 ## 2. 免费版（¥0）
 

@@ -582,17 +582,22 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 
 ---
 
-## 13. 待 PM 决策的 3 项（当前值已按定稿保持不变）
+## 13. PM 决策收口（2026-10-27 已全部裁决）
 
-已同步记录在 `pricing.json` 的 `metadata.pending_pm_decisions`，保持现状直到 PM 回复。
+PM 的 5 项决策已落盘于 `workspace/pricing/PM-决策记录.md`（决策人：诗韵）。**3 项原待决项全部裁决，且裁决结果与 `pricing.json` 现值一致，未产生任何数字变更**；`pricing.json` 的 `metadata.pending_pm_decisions` 已改为 `resolved` 并附 `decided_by` / `decided_at` / `decision_ref` 可追溯字段。
 
-| # | 字段 | 当前值 | 架构意见 | 理由 |
-|---|---|---:|---|---|
-| PM-D1 | `pro.max_seats` | `0` | **维持 0** | 与 free 档一致；「团队协作（3 人）」是规划中权益，按「规划中权益不进入正式套餐」规则剔除。且前端 `normalizeQuotas` 对 `0` 的处理是「不展示该维度」，不会出现「最多 0 个席位」这种怪文案 |
-| PM-D2 | `agency.max_publish_per_month` | `-1` | **先维持 -1，但需 PM 拍板** | 定稿只写「批量生成」未限定发布篇数，改数字等于擅自定口径。但 agency 档含批量生成 + 完整 API，不限发布存在成本敞口；若要收敛，建议与 pro 同量级（100 篇/月）并在定价页明示。PM 决策后由架构改值，**实现侧不得自改** |
-| PM-D3 | `agency.capabilities.api_access` | `true` | **维持 true（按定稿），但需确认交付状态** | 定稿明确授予 agency「完整 API」。前端展示文案固定为「完整 API 访问」，**不得带「实验 / 规划中」字样**。若 Open API 实际未交付（前端原标注「仅 health」），则属于对外承诺不实——此时应由 PM 先变更定稿口径，架构再把该值改为 `false`，**不在实现里私自降级** |
+| # | 字段 | 现值 | PM 裁决 | 决策引用 | 收口状态 |
+|---|---|---:|---|---|---|
+| PM-D1 | `pro.max_seats` | `0` | 保持 0（不提供团队席位，仅使用者本人） | PM 决策 1（+ 决策 5 语义） | ✅ 已裁决，值不变 |
+| PM-D2 | `agency.max_publish_per_month` | `-1` | 保持 -1（不限）；P1 增加发布速率/批量限制、审计与告警作反滥用护栏 | PM 决策 2 + 决策 8 | ✅ 已裁决，值不变 |
+| PM-D3 | `agency.capabilities.api_access` | `true` | 保持 true（遵守 Daniel 商业承诺）；「完整 Open API 交付」列为 P2 硬性前置任务，无法交付须回报 Daniel 重新定价，不由工程降级 | PM 决策 3 | ✅ 已裁决，值不变 |
+| 附加 | `max_website_audit_per_month` | `1/-1/-1/-1` | 保留现值，标注「定稿外推」（free=1 来自前端旧文案「审计每月 1 次」） | PM 决策 5 | ✅ 已裁决，值不变 |
 
-未决期间的处理原则：这三项**不得**被实现侧、测试脚本或任何派生文件私自改动；一致性校验脚本对这些字段的断言应与当前值一致（free/pro 的 `max_seats` 与 free 的 `max_publish_per_month` 属「不承诺」维度，`DASH_ACCEPTED = {0, None, -1, -1.0}`）。
+`pricing.json` 中 `metadata.derived_values_pending_confirmation` 五条已逐条标注：`confirmed`（被 PM 决策确认）或 `confirmed_as_derived`（审计维度定稿外推，按决策 5 保留），均附 `confirm_ref` 引用。
+
+`limit_conventions` 已补 `max_seats` 特例说明（`seats_zero_desc`：`0` = 仅当前使用者本人，不开放团队席位扩展）与 `note` 中「0/-1/正整数」语义、审计维度定稿外推说明，消除三义歧义；`PRICING.md` 取值约定同步写明 `max_seats=0` 特例与审计维度定稿外推，原悬空 TODO 已执行落地。
+
+裁决期间「实现侧、测试脚本或派生文件不得私自改动这些字段」的原则随收口解除，但数值本身仍属 Daniel 定稿冻结范围——**任何数字变更仍须走 Daniel 重新定价流程**。
 
 ---
 
