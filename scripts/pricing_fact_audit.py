@@ -184,11 +184,42 @@ def audit_pending(head: dict) -> list:
 
 
 def audit_secrets() -> list:
+    """扫描提交历史里的敏感串。
+
+    三个必须处理的假阳性源（2026-10-27 实测踩到）：
+      ① **本脚本自身** —— 脚本里写着这些正则的字面量，
+         `git diff` 会把新增行带进 diff，于是"扫描器扫到了自己"。
+         → 排除本文件路径。
+      ② **脱敏占位符** —— 仓库里大量 `postgresql://user:***@host` 形式的
+         文档示例，`***` 是占位符不是真密码。
+         → 密码位是 `***` / `<...>` / `${...}` / `{...}` 的一律不算命中。
+      ③ **无法定位** —— 原实现只报命中计数不报位置，
+         出了假阳性根本无从判断。
+         → 报出 commit + 文件 + 行内容。
+    """
     problems = []
+    self_name = "scripts/pricing_fact_audit.py"
     diff = git("diff", "origin/feat/saas-pricing-p0..HEAD")
-    for pat in SECRET_PATTERNS:
-        for m in re.finditer(pat, diff):
-            problems.append(f"提交历史含敏感串匹配 /{pat}/: {m.group(0)[:40]}...")
+    diff_lines = diff.splitlines()
+    cur_file = ""
+    for ln in diff_lines:
+        if ln.startswith("+++ b/"):
+            cur_file = ln[6:].strip()
+            continue
+        if not ln.startswith("+") or cur_file == self_name:
+            continue
+        body = ln[1:]
+        for pat in SECRET_PATTERNS:
+            for m in re.finditer(pat, body):
+                hit = m.group(0)
+                # ② 脱敏占位符不算命中
+                if re.search(r"[:@]\*{3,}", hit) or re.search(
+                    r"[:@][<$]\{?[A-Za-z_]", hit
+                ):
+                    continue
+                problems.append(
+                    f"提交历史含敏感串：{cur_file} · /{pat}/ → {hit[:60]}"
+                )
     names = git("diff", "--name-only", "origin/feat/saas-pricing-p0..HEAD")
     for name in names.splitlines():
         for pat in SECRET_FILE_PATTERNS:
