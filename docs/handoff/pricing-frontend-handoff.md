@@ -687,3 +687,59 @@ node -v   # v22.23.1
 ### 需 @backend 跟进（新）
 
 1. **销售邮箱配置端点**：设计 9A.8 要求邮箱从后端配置读取，当前后端无该端点，前端暂用 `VITE_SALES_EMAIL` env + 占位回退。建议后端提供（如 `/api/v1/billing/contact-config` 返回 `{ sales_email }`），前端改造很小。
+
+
+## 11.12 追加：9A.8/9A.9 补齐 + payment-methods 单卡（2026-10-27 第四轮）
+
+> 指挥官复核 81fdbbd9 后确认双区/不包含项已达标，但指出 3 项未覆盖；本轮补齐。
+
+### .payment-methods 单信用卡卡片布局（设计 §9A.3）✅
+
+- 原 `repeat(auto-fit, minmax(140px, 1fr))` grid **已删除**
+- 改为单卡：`.payment-methods { display:block }` + `.payment-method { width:100%; height:64px; display:flex; align-items:center; gap:12px; padding:0 16px }`
+- 选中态：主色边框 + `box-shadow: inset 0 0 0 2px var(--action-primary)`（2px 内描边）
+- 对话框内单张信用卡，默认选中（`selectedPayment = ref("card")`）
+
+### 9A.9 折叠高度过渡动画（180ms）✅
+
+- `plan-body` 包一层 `.plan-body-inner`（`min-height:0; overflow:hidden`）
+- 移动端 `.plan-body` 用 `grid-template-rows: 1fr → 0fr` 过渡，180ms ease-out
+- `v-show` 改为 class 驱动（`collapsed` class），使动画可播放
+- `prefers-reduced-motion` → `transition:none !important`（无动画直接切换）
+
+### data-testid 命名对齐（QA 可验证）
+
+| 元素 | data-testid |
+|------|-------------|
+| 折叠摘要条（可点按钮） | `plan-collapse-toggle-{planId}` |
+| 卡片正文（折叠/展开容器） | `plan-collapsed-{planId}` |
+| 资源额度区 | `plan-quotas` |
+| 不包含区 | `excluded-features` |
+| 联系销售表单各字段 | `contact-name` / `contact-company` / `contact-email` / `contact-message` |
+| 提交意向按钮 | `contact-submit` |
+| 复制兜底区 | `contact-copy-fallback` |
+
+### 9A.8 联系销售：mailto 不可用兜底完善 ✅
+
+- 原 `contactFallback` 条件 Alert（永远不会触发）改为**常驻复制兜底区**：
+  「无法自动打开邮件客户端？请复制咨询内容发送至 {{ salesEmail }}」+ 复制按钮
+  （`navigator.clipboard.writeText`，成功 Toast「已复制咨询内容」）
+- 校验失败 → EP 展示错误 + 弹窗**保持打开**（不关闭、不假成功）
+- 提交成功 → Toast + `window.location.href = mailto` + 关闭弹窗
+- **不再做假的 mailto 可用性检测**（浏览器无法可靠探测，改为常驻兜底更诚实）
+
+### 验证实测（本轮）
+
+| 项 | 结果 |
+|----|------|
+| build | ✅ ✓ built（prettier 后重跑） |
+| eslint 3 文件 | ✅ 0 errors / 3 warnings（defineEmits pre-existing） |
+| vitest 全量 | ✅ **202 passed / 3 skipped** |
+| QA 脚本 | ✅ **32 passed / 1 skipped / 0 failed**（@backend/@pm 增量推进，全绿） |
+
+### contact_email 来源（设计 §9A.8：前端不硬编码）
+
+当前：`import.meta.env.VITE_SALES_EMAIL`（.env.production 可配）→ 未配置回退占位 `sales@example.com`。
+指挥官建议后端提供 `GET /api/v1/billing/contact` 或在 /plans 响应带 `contact_email`。
+**若 @backend 上线该字段，建议前端改为：`plans` 响应读取 `contact_email` 优先 → 环境变量 → 占位。**
+当前不阻塞（env 可配），未写阻塞说明。

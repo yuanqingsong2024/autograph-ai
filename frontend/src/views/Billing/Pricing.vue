@@ -62,7 +62,7 @@
             v-if="isMobile && isCollapsiblePlan(plan)"
             class="plan-summary"
             :class="{ expanded: isPlanExpanded(plan) }"
-            :data-testid="`plan-summary-${plan.id}`"
+            :data-testid="`plan-collapse-toggle-${plan.id}`"
             :aria-expanded="isPlanExpanded(plan)"
             :aria-label="`展开${plan.name}详情`"
             type="button"
@@ -86,116 +86,119 @@
           <!-- 卡片正文（桌面端总是显示；移动端非 Pro 卡展开后显示） -->
           <div
             class="plan-body"
-            :data-testid="`plan-body-${plan.id}`"
-            v-show="
-              !isMobile || !isCollapsiblePlan(plan) || isPlanExpanded(plan)
-            "
+            :class="{
+              collapsed:
+                isMobile && isCollapsiblePlan(plan) && !isPlanExpanded(plan),
+            }"
+            :data-testid="`plan-collapsed-${plan.id}`"
           >
-            <div class="card-header">
-              <h3 class="plan-name">{{ plan.name }}</h3>
-              <p v-if="plan.description" class="plan-description">
-                {{ plan.description }}
-              </p>
-            </div>
-
-            <div class="card-price">
-              <template v-if="isCustomPricing(plan)">
-                <span class="price-amount">{{
-                  plan.price_display || "定制"
-                }}</span>
-                <p class="price-custom-sub">按部署规模与服务范围评估</p>
-              </template>
-              <template v-else-if="isFreePlan(plan)">
-                <span class="price-amount">免费</span>
-                <span class="price-period">永久使用</span>
-              </template>
-              <template v-else>
-                <span class="price-currency">{{ currencySymbol }}</span>
-                <span class="price-amount">{{ getPrice(plan.price) }}</span>
-                <span class="price-period">/ {{ plan.period || "月" }}</span>
-              </template>
-            </div>
-
-            <!-- 资源额度区（设计 §9A.1：数字高亮，独立于功能权益） -->
-            <div
-              v-if="plan.quotas.length"
-              class="plan-quotas"
-              data-testid="plan-quotas"
-            >
-              <p class="section-title">资源额度</p>
-              <div
-                v-for="(quota, idx) in plan.quotas"
-                :key="idx"
-                class="quota-item"
-              >
-                {{ quota.text }}
+            <div class="plan-body-inner">
+              <div class="card-header">
+                <h3 class="plan-name">{{ plan.name }}</h3>
+                <p v-if="plan.description" class="plan-description">
+                  {{ plan.description }}
+                </p>
               </div>
-            </div>
 
-            <!-- 功能权益区 -->
-            <div class="card-features">
-              <p v-if="plan.functionalFeatures.length" class="section-title">
-                功能权益
-              </p>
+              <div class="card-price">
+                <template v-if="isCustomPricing(plan)">
+                  <span class="price-amount">{{
+                    plan.price_display || "定制"
+                  }}</span>
+                  <p class="price-custom-sub">按部署规模与服务范围评估</p>
+                </template>
+                <template v-else-if="isFreePlan(plan)">
+                  <span class="price-amount">免费</span>
+                  <span class="price-period">永久使用</span>
+                </template>
+                <template v-else>
+                  <span class="price-currency">{{ currencySymbol }}</span>
+                  <span class="price-amount">{{ getPrice(plan.price) }}</span>
+                  <span class="price-period">/ {{ plan.period || "月" }}</span>
+                </template>
+              </div>
+
+              <!-- 资源额度区（设计 §9A.1：数字高亮，独立于功能权益） -->
               <div
-                v-for="(feature, idx) in plan.functionalFeatures"
-                :key="idx"
-                class="feature-item"
+                v-if="plan.quotas.length"
+                class="plan-quotas"
+                data-testid="plan-quotas"
               >
-                <el-icon class="feature-icon included"><Check /></el-icon>
-                <span>{{ feature.text }}</span>
-                <el-tooltip
-                  v-if="feature.tip"
-                  :content="feature.tip"
-                  placement="top"
+                <p class="section-title">资源额度</p>
+                <div
+                  v-for="(quota, idx) in plan.quotas"
+                  :key="idx"
+                  class="quota-item"
                 >
-                  <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-                </el-tooltip>
+                  {{ quota.text }}
+                </div>
               </div>
-            </div>
 
-            <!-- 不包含的权益（灰字区，弱视觉权重） -->
-            <div
-              v-if="plan.excludedFeatures.length"
-              class="excluded-features"
-              data-testid="excluded-features"
-            >
-              <p class="excluded-title">不包含</p>
-              <div
-                v-for="(feature, idx) in plan.excludedFeatures"
-                :key="idx"
-                class="feature-item excluded-item"
-              >
-                <el-icon class="feature-icon excluded"><Minus /></el-icon>
-                <span>{{ feature.text }}</span>
-                <el-tooltip
-                  v-if="feature.tip"
-                  :content="feature.tip"
-                  placement="top"
+              <!-- 功能权益区 -->
+              <div class="card-features">
+                <p v-if="plan.functionalFeatures.length" class="section-title">
+                  功能权益
+                </p>
+                <div
+                  v-for="(feature, idx) in plan.functionalFeatures"
+                  :key="idx"
+                  class="feature-item"
                 >
-                  <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-                </el-tooltip>
+                  <el-icon class="feature-icon included"><Check /></el-icon>
+                  <span>{{ feature.text }}</span>
+                  <el-tooltip
+                    v-if="feature.tip"
+                    :content="feature.tip"
+                    placement="top"
+                  >
+                    <el-icon class="tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </div>
               </div>
-            </div>
 
-            <div class="card-action">
-              <el-button
-                :type="plan.featured ? 'primary' : 'default'"
-                size="large"
-                :loading="loadingPlan === plan.id"
-                @click="handleSelectPlan(plan)"
+              <!-- 不包含的权益（灰字区，弱视觉权重） -->
+              <div
+                v-if="plan.excludedFeatures.length"
+                class="excluded-features"
+                data-testid="excluded-features"
               >
-                {{
-                  currentPlan === plan.id
-                    ? "当前方案"
-                    : plan.id === "enterprise"
-                      ? "联系销售"
-                      : "立即开通"
-                }}
-              </el-button>
-              <p v-if="currentPlan === plan.id" class="current-plan-text">
-                您正在使用此方案
-              </p>
+                <p class="excluded-title">不包含</p>
+                <div
+                  v-for="(feature, idx) in plan.excludedFeatures"
+                  :key="idx"
+                  class="feature-item excluded-item"
+                >
+                  <el-icon class="feature-icon excluded"><Minus /></el-icon>
+                  <span>{{ feature.text }}</span>
+                  <el-tooltip
+                    v-if="feature.tip"
+                    :content="feature.tip"
+                    placement="top"
+                  >
+                    <el-icon class="tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </div>
+              </div>
+
+              <div class="card-action">
+                <el-button
+                  :type="plan.featured ? 'primary' : 'default'"
+                  size="large"
+                  :loading="loadingPlan === plan.id"
+                  @click="handleSelectPlan(plan)"
+                >
+                  {{
+                    currentPlan === plan.id
+                      ? "当前方案"
+                      : plan.id === "enterprise"
+                        ? "联系销售"
+                        : "立即开通"
+                  }}
+                </el-button>
+                <p v-if="currentPlan === plan.id" class="current-plan-text">
+                  您正在使用此方案
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -281,15 +284,9 @@
             </el-form-item>
           </el-form>
 
-          <!-- mailto 不可用时的内联提示 -->
-          <el-alert
-            v-if="contactFallback"
-            class="contact-fallback"
-            type="warning"
-            :closable="false"
-            data-testid="contact-fallback"
-          >
-            <p>无法打开邮件客户端，请直接发送邮件至 {{ salesEmail }}</p>
+          <!-- mailto 不可用时的内联提示（§9A.8：常驻复制兜底） -->
+          <div class="contact-fallback" data-testid="contact-copy-fallback">
+            <p>无法自动打开邮件客户端？请复制咨询内容发送至 {{ salesEmail }}</p>
             <el-button
               size="small"
               type="primary"
@@ -298,7 +295,7 @@
             >
               复制咨询内容
             </el-button>
-          </el-alert>
+          </div>
         </div>
 
         <template #footer>
@@ -399,7 +396,6 @@ import {
   ElForm,
   ElFormItem,
   ElInput,
-  ElAlert,
 } from "element-plus";
 import {
   Check,
@@ -526,7 +522,6 @@ function togglePlan(planId: string) {
 // ---- 联系销售弹窗（设计 §9A.8）----
 const showContactDialog = ref(false);
 const contactSubmitting = ref(false);
-const contactFallback = ref(false);
 const contactFormRef = ref();
 const contactForm = ref({
   name: "",
@@ -559,7 +554,6 @@ function buildMailtoBody(): string {
 }
 
 async function submitContact() {
-  contactFallback.value = false;
   try {
     await contactFormRef.value.validate();
   } catch {
@@ -574,7 +568,7 @@ async function submitContact() {
 
     // MVP：直接尝试打开默认邮件客户端（无后端提交接口，不调用网络）。
     // Electron/WebView 无默认邮件客户端时 href 赋值不抛错但不会跳转，
-    // 故同时提供复制按钮作为兜底（contactFallback 提示，见 §9A.8）。
+    // 故弹窗常驻复制按钮作兜底（见 §9A.8）。
     window.location.href = mailto;
     ElMessage.success(
       "已为您打开邮件客户端，提交后销售将在 1 个工作日内联系您",
@@ -757,7 +751,6 @@ async function handlePayment() {
 function handleContactSales() {
   emit("contact-sales");
   showContactDialog.value = true;
-  contactFallback.value = false;
 }
 
 // 挂载时从后端获取套餐数据
@@ -798,6 +791,7 @@ onMounted(fetchPlans);
 .pricing-cards {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  align-items: stretch; /* 四列等高（设计 §9A.5） */
   gap: 24px;
   margin-bottom: 64px;
 }
@@ -1146,18 +1140,18 @@ onMounted(fetchPlans);
   font-size: 18px;
 }
 
+/* 支付方式单信用卡卡片（设计 §9A.3：100% 宽 / 64px 高，非网格） */
 .payment-methods {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
+  display: block;
 }
 
 .payment-method {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 16px;
+  gap: 12px;
+  width: 100%;
+  height: 64px;
+  padding: 0 16px;
   border: 1px solid var(--border-default);
   border-radius: 8px;
   cursor: pointer;
@@ -1171,6 +1165,7 @@ onMounted(fetchPlans);
 .payment-method.selected {
   border-color: var(--action-primary);
   background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 2px var(--action-primary);
 }
 
 .method-icon {
@@ -1266,6 +1261,22 @@ onMounted(fetchPlans);
     padding: 16px;
   }
 
+  /* 正文高度过渡：0fr → 1fr，180ms（§9A.9） */
+  .plan-body {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 180ms ease-out;
+  }
+
+  .plan-body.collapsed {
+    grid-template-rows: 0fr;
+  }
+
+  .plan-body-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
   /* 支付对话框宽度（§9A.5） */
   .pricing-page :deep(.el-dialog) {
     width: calc(100vw - 24px) !important;
@@ -1274,8 +1285,9 @@ onMounted(fetchPlans);
 
 /* 减少动态偏好：折叠切换不做动画（§9A.9） */
 @media (prefers-reduced-motion: reduce) {
-  .plan-summary {
-    transition: none;
+  .plan-summary,
+  .plan-body {
+    transition: none !important;
   }
 }
 </style>
