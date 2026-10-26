@@ -149,3 +149,51 @@ services/resource_quota_service.py:251: no such column: organization_id
 3. **脱敏占位符不是密钥** —— 仓库大量 `postgresql://user:***@host` 文档示例，`***`/`<...>`/`${...}` 须排除。
 4. **同向漂移时测试互证为绿** —— 多方一起写错口径时，交叉测试照样全绿；权威锚必须是 Daniel 原文。
 5. **一致 ≠ 正确** —— 架构文档与 PM 文档一致，但两者可能同时错；校验脚本的基准必须是**决策**而非文档。
+6. **⭐ 五个角色共用一个 worktree → `git add -A` 会互相吞文件**
+   实测：07:29:21 有一次 `git commit --amend`，把指挥官的两笔提交
+   （`56de819c` 进展记录 / `74fd3cfa` 审计脚本修复）吸进了 @frontend 的提交
+   `3d8fa8d1`，导致 `56de819c` 从分支历史上消失。
+   **内容零丢失**（已逐 blob 核实 `git diff` 一致，审计脚本实跑仍通过），
+   但**提交归属混乱**。
+   → **规则**：每个角色提交时**只 add 自己归属路径下的具体文件**，
+     逐行检查 `git diff --cached --stat`；**禁止** `git add -A` / `git commit -a`。
+   → 提交前自查：`git status --short` 里若出现**不属于自己**的路径，先确认再决定。
+7. **迁移用 `PRAGMA` 在生产 PG 上会炸** —— `PRAGMA table_info` 是 SQLite 专有语法。
+   仓库既有约定是用 `sa.inspect(op.get_bind())`（见 `bd5a042d4d5c_geo_trusted_closed_loop.py:136`），
+   跨库通用。**普通测试绿 ≠ 迁移写对了**：见 §七。
+
+---
+
+## 七、「迁移写了」和「迁移生效了」是两件事
+
+`backend/tests/conftest.py:69-73` 的顺序是：
+
+```python
+alembic upgrade head          # ← 先跑迁移
+...
+_Base.metadata.create_all     # ← 后跑 create_all
+```
+
+→ 模型里声明的新列会被 `create_all` **直接补上**，**掩盖迁移缺失**。
+所以普通测试全绿，迁移可能压根没写。
+
+**能抓迁移缺失的三处**（任一红即迁移有问题）：
+
+| 位置 | 机制 |
+|---|---|
+| `backend/tests/schema/test_raw_sql_explain.py` | 对**真实建出的库**做 EXPLAIN，不经 `create_all` 补列 |
+| `backend/tests/schema/test_schema_parity.py` 的 `fresh_inspector` | **独立建库、只跑 alembic**、不跑 `create_all` |
+| CI `.github/workflows/ci.yml` 的 `postgres-migrations` | `alembic upgrade head` on **Postgres**（`AG_TEST_DATABASE_URL`），不跑 `create_all` |
+
+**本轮实证**：@backend 已把迁移写进正确目录（`backend/alembic/versions/2026_10_27_p1a_publish_org_id.py`，
+挂链 `geo_mentions_sentiment_v1`，带 `downgrade()`，回填口径正确），
+但用了 `PRAGMA table_info` → **SQLite 下能跑，PG 上会 `ProgrammingError`**。
+→ 已派单改为 `sa.inspect()`。
+
+**验收迁移的顺序**：
+1. 目录对（`backend/alembic/versions/`）—— `backend/migrations/` 是不参与 `alembic upgrade head` 的旧机制
+2. 挂 head 对（`down_revision` = 当前真实 head）
+3. **跨库兼容**（`sa.inspect`，不用 `PRAGMA` / SQLite 专有语法）
+4. 带 `downgrade()`，且与 `upgrade()` **对称**（加了索引就要在 downgrade 删索引）
+5. 独立建库 + 只跑 alembic → 列确实存在
+6. **PG 上实跑过一次**（没有 PG 就明确说"待 CI 验证"，不要假装验过）
