@@ -14,6 +14,7 @@
 | `scripts/p1a_stage_gate.py`（接入第 4 道） | `04a336e4` | 编排四道门禁 | 0=可提交，1=阻断 |
 | `scripts/pricing_fact_audit.py`（补入库） | `7a51d9c9` | 定价事实源审计（Daniel 原文为锚） | 0=可 push，1=阻断 |
 | `scripts/pricing_fact_audit.py`（假阳性修复） | `74fd3cfa` | 敏感串扫描排除自匹配 + 脱敏占位符 | 0=通过，1=阻断 |
+| `scripts/pricing_fact_audit.py`（**扫描重构**） | `768a33ba` | 敏感串扫描改为结构化判定，消除第三类假阳性 | 0=通过，1=阻断 |
 
 ### 为什么加「架构文档口径校验」这道门禁
 
@@ -36,13 +37,15 @@
 ## 二、当前四道门禁实跑结果
 
 ```
-❌ 门禁未通过（3/4 项失败）  退出码 1
+❌ 门禁未通过（2/4 项失败）  退出码 1
 
 ① 契约符合度        ❌  6/11 项不符
 ② 定价事实源审计    ✅  退出码 0
 ③ 架构文档口径      ✅  6/6 一致
-④ P0 基线          ❌  10 failed, 1042 passed, 34 skipped, 2 xfailed
+④ P0 基线          ❌  7 failed, 1045 passed, 34 skipped, 2 xfailed
 ```
+
+> **本轮变化**：② 定价审计由 ❌ 翻 ✅（`768a33ba` 修复第三类假阳性）；④ P0 基线 10 → 7 failed（迁移落地见效，schema 三失败全消）。
 
 ### ① 契约符合度：6 项不符（较上轮 7 项改善）
 
@@ -161,6 +164,19 @@ services/resource_quota_service.py:251: no such column: organization_id
 7. **迁移用 `PRAGMA` 在生产 PG 上会炸** —— `PRAGMA table_info` 是 SQLite 专有语法。
    仓库既有约定是用 `sa.inspect(op.get_bind())`（见 `bd5a042d4d5c_geo_trusted_closed_loop.py:136`），
    跨库通用。**普通测试绿 ≠ 迁移写对了**：见 §七。
+8. **⭐ 否定字符类里不能塞多个特殊字符** —— `[^:***@\s]+` 里的 `*` 是**字面量**，
+   不是"零个或多个"。这个模式看起来像"匹配除 `: * @ 空白外的字符"，
+   实际语义却是"匹配除 `: * @ 空白外"——写成 `[^:*@\s]+` 才对。
+   **实战代价**：URL 模式实际匹配不到 `user:pass@` 形态，
+   叠加靠正则猜测的排除逻辑 → 把文档里"在讲这个模式"的行当成真密钥，误报阻断 push。
+   → **改法**：不要用正则去"猜"这是不是真值，**改用结构化解析**：
+     把模式拆成 (正则, 类别)，按类别取**捕获组**（密码位 / value）单独判定。
+9. **⭐ 判"这是模式字面量还是真值"要看上下文，不能只看单行** ——
+   真实 PEM 私钥的 `-----BEGIN PRIVATE KEY-----` 行**也是行尾即止**，
+   所以"这一行后面还有没有内容"不是判据；
+   正确判据是**下一行是否紧跟 base64 密钥体**。
+   同理，URL 判据要看**密码位**是否占位符（`***` / `${VAR}` / `{var}` / `your_xxx`），
+   而不是看整串。
 
 ---
 
@@ -197,3 +213,59 @@ _Base.metadata.create_all     # ← 后跑 create_all
 4. 带 `downgrade()`，且与 `upgrade()` **对称**（加了索引就要在 downgrade 删索引）
 5. 独立建库 + 只跑 alembic → 列确实存在
 6. **PG 上实跑过一次**（没有 PG 就明确说"待 CI 验证"，不要假装验过）
+
+---
+
+## 八、⭐ 本轮关键发现：后端与 QA **同步停在了同一套旧形态 API** 上
+
+这是本轮最重要的发现 —— 如果不点破，双方会各自"改到自认为对"，然后再来一轮来回。
+
+| | 模块名 | 统一入口 | 签名 | 维度名 |
+|---|---|---|---|---|
+| **契约要求** | `resource_quota.py` | 三个独立 checker | `(db, org_id, plan_id, ...)` | `publish` |
+| **@backend 实现** | `resource_quota_service.py` | `check_resource_quota(db, feature, org_id, limit, delta)` | limit 由调用方传 | `publish_daily` |
+| **@qa 测试** | `resource_quota_service` | `check_resource_quota(db, "publish_daily", 1, org_id, 1)` | 同上 | `publish_daily` |
+
+**两边互相"对上"了，但都偏离契约** —— 所以 `scripts/p1a_contract_check.py` 报 6 项不符，
+而双方各自跑自己的测试都可能觉得没问题。
+
+### 契约的唯一形态（已派单，两边同步改）
+
+```python
+check_website_quota(db, org_id: int, plan_id: str) -> (allowed, usage, limit, reason)
+check_seat_quota(db, org_id: int, plan_id: str, *, exclude_owner: bool = True) -> (allowed, usage, limit, reason)
+check_publish_quota(db, org_id: int, plan_id: str, month_start: datetime, amount: int = 1) -> (allowed, usage, limit, reason)
+```
+
+- **第 3 参是 `plan_id` 不是 `limit`** —— 额度必须内部查 `pricing.json`。
+  调用方传 limit 必然传错，且绕过唯一事实源。
+- **返回 4 元组**，`reason` 是英文机器码（`LIMIT_REACHED` / `BATCH_TOO_LARGE`），中文文案走 `message`。
+- **`publish_daily` 是错名** —— `pricing.json` 里是 `max_publish_per_month`（**月度**），
+  叫 daily 会与 PM 决策 9（自然月窗口）冲突。
+
+---
+
+## 九、⭐ P0 基线 7 failed 的归属拆解（实跑取证）
+
+```
+7 failed, 1045 passed, 34 skipped, 2 xfailed
+```
+
+| # | 用例 | 根因 | 归属 |
+|---|---|---|---|
+| 1-6 | `test_publishing.py` 4 个 + `test_publishing_routes.py` 1 个 + `test_qa_r2_batch_publish_status.py` 1 个 | **同根因**：`publishing.py:221-224` 的 `except Exception → HTTPException(500)` 把 `PlanLimitExceededError` 吃成 500；且这 6 个用例的测试组织 plan 是 free（`max_publish_per_month=0`）→ 被 P1a 正确拦截 | @backend 修 500→429；@qa 改夹具 plan 为 pro |
+| 7 | `test_quota_gate.py::test_normalize_plan_legacy_mapping` | `_normalize_plan` 已按 PM 决策 8b 改为「未知 plan → 降级 free + warning」，断言编码的是**旧语义** | @qa 改期望值，**不删断言** |
+
+### 关键定性：这不是"新功能把老功能测崩了"
+
+这 6 个用例的**本意**是测「平台未配置 / 适配器失败 → 返回 failed 状态」，
+与配额拦截是两件独立的事。它们红是因为**夹具选的 plan 不合适**，
+不是断言写错，更不是应该回退 P1a 拦截。
+
+**改法**：改**夹具的 plan**（free → pro），不改断言的期望值。
+→ 已同时派单 @backend 与 @qa，两边各改自己地盘上的东西。
+
+### 附带发现：`org_id=None` 架空了 PM 决策 14
+
+`publishing.py:119` 预检写的是 `org_id=None` → **根本没按组织计数**，
+等于把「发布额度按组织计（PM 决策 14 方案 A）」架空了。已在派单中要求改为取当前登录上下文的 `organization_id`。
