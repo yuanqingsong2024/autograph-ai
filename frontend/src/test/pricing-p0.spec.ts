@@ -688,3 +688,35 @@ describe("9A.9 移动端折叠互斥（nextExpandedNonProId）", () => {
     expect(nextExpandedNonProId(null, "pro")).toBeNull();
   });
 });
+
+
+// ---- P0 收尾：OrganizationSwitcher 单一事实源（旧 id 显示中文名） ----
+
+describe("OrganizationSwitcher 套餐名渲染（P0 收尾）", () => {
+  it("组件源码使用事实源 import，无本地映射表（旧 id 显示中文名）", async () => {
+    // 挂载会因 element-plus 按需组件样式路径（es/components/*/style/css）
+    // 在 vitest ESM 环境不可解析而失败（历史已知问题），
+    // 故改为源码级断言：验证组件不再自带映射表、已 import 事实源。
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    // vitest 的 import.meta.url 非 file scheme，改用 cwd 拼绝对路径
+    const source = readFileSync(
+      resolve(process.cwd(), "src/components/OrganizationSwitcher.vue"),
+      "utf-8",
+    );
+
+    // 1. 不再有本地映射表（const names: Record<string, string> 或 free: "免费版"）
+    expect(source).not.toMatch(/const\s+names\s*:/);
+    expect(source).not.toMatch(/free:\s*['"]免费版['"]/);
+
+    // 2. import 了事实源
+    expect(source).toMatch(/import\s*\{[^}]*getPlanName[^}]*\}\s*from\s*["']@\/utils\/planNames["']/);
+
+    // 3. 不存在局部 getPlanName 常量定义（避免遮蔽 import）
+    expect(source).not.toMatch(/const\s+getPlanName\s*=\s*\(/);
+
+    // 4. 模板调用点仍存在（3 处）
+    const callSites = source.match(/getPlanName\(/g) ?? [];
+    expect(callSites.length).toBeGreaterThanOrEqual(3);
+  });
+});
