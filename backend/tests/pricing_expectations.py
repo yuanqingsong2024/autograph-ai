@@ -171,7 +171,7 @@ ENTERPRISE_PRICE_NORMALIZED = "定制"
 
 #: price_display 必须包含的文案（按 plan）
 EXPECTED_PRICE_DISPLAY: Dict[str, str] = {
-    "free": "免费",
+    "free": "¥0",
     "pro": "99",
     "agency": "299",
     "enterprise": "定制",

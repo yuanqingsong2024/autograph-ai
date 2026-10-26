@@ -555,6 +555,7 @@ def parse_md_pricing_table(text: str) -> Dict[str, Dict[str, Any]]:
         "max_keywords": col("关键词"),
         "max_seats": col("席位", "成员", "坐席"),
         "max_publish_per_month": col("发布"),
+        "max_website_audit_per_month": col("网站审计", "审计"),
     }
     # 只有表格确实存在该列时才记录，避免"列缺失"被误当成"值 = 定制"
     has_period_col = idx_period is not None
@@ -594,6 +595,31 @@ def parse_md_pricing_table(text: str) -> Dict[str, Dict[str, Any]]:
     if legacy_rows:
         rows.setdefault("__legacy__", {}).update({"rows": legacy_rows})
     return rows
+
+
+def find_md_pricing_table_headers(text: str) -> Optional[List[str]]:
+    """定位文档中定价表（含「价格」列、首列为套餐/方案）的表头列名。"""
+    for line in text.splitlines():
+        if "|" not in line:
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if "价格" in cells and cells and (
+            "套餐" in cells[0] or "方案" in cells[0] or "名称" in cells[0]
+        ):
+            return cells
+    return None
+
+
+def _doc_limits_coverage_from_rows(
+    rows: Dict[str, Dict[str, Any]],
+) -> Dict[str, Dict[str, Any]]:
+    """从套餐表行提取各档的 limits 覆盖（去掉 __legacy__ 键）。"""
+    out: Dict[str, Dict[str, Any]] = {}
+    for pid, row in rows.items():
+        if pid == "__legacy__":
+            continue
+        out[pid] = dict(row.get("limits", {}))
+    return out
 
 
 def parse_md_limits_field_table(text: str) -> Dict[str, Dict[str, Any]]:
@@ -1323,6 +1349,119 @@ def test_doc_tables_match_pricing_json(doc_path, pricing_json_plans):
         pytest.fail(
             f"[{doc_path.name}] 套餐表与 pricing.json 不一致\n"
             + "\n".join(f"    - {v}" for v in violations)
+        )
+
+
+# =============================================================================
+# 新增校验 6：派生文档列完整性（防"双方只实现到同一处"的自洽盲区）
+# =============================================================================
+#
+# 背景：`test_doc_tables_match_pricing_json` 只比对文档表格里**存在**的列，
+# 若某维列整体缺失（如「网站审计/月」），该测试会静默跳过那列 → 两个文档
+# 一起缺列时测试仍绿，形成自洽盲区。本用例要求**所有展示定价表的派生文档**
+# 必须覆盖 pricing.json limits 的**全部** `max_*` 维度。
+
+@pytest.mark.smoke
+@pytest.mark.parametrize(
+    "doc_path", [USER_MANUAL, DEV_PLAN, PRICING_MD],
+    ids=["使用说明.md", "DEVELOPMENT_PLAN.md", "PRICING.md"],
+)
+def test_derived_pricing_docs_cover_all_limit_dimensions(doc_path, pricing_json_plans):
+    """新增校验 6：派生文档的定价表必须覆盖 pricing.json 全部 limits 维度。
+
+    判定口径：
+    - 表头列数/列名不足 → 报「缺第 N 列」并列出实际列名
+    - 列够但某档数值与 pricing.json 不一致 → 报具体档位与期望/实际值
+    - 识别两种合法覆盖形式：
+      1. 表格内列（表头含对应中文列名）
+      2. 独立字段对照表（PRICING.md 的 `max_*` 字段对照表，表格本身可缺列）
+    """
+    assert doc_path.exists(), (
+        f"[{doc_path.name}] 文件不存在: {doc_path}\n"
+        f"    说明: 属 P0 口径范围，缺失应判定为失败"
+    )
+    text = _read_text(doc_path)
+
+    json_by_id = {p.get("id"): p for p in pricing_json_plans}
+    json_limits = {
+        pid: extract_limits(plan) for pid, plan in json_by_id.items()
+    }
+
+    # 独立字段对照表（PRICING.md 形如 `| max_* 字段 | 免费版 | ... |`）
+    field_rows = parse_md_limits_field_table(text)
+
+    violations: List[str] = []
+
+    # ① 表格内列覆盖（复用 parse_md_pricing_table 已解析的 limits，保证列名匹配一致）
+    rows = parse_md_pricing_table(text)
+    row_limits = _doc_limits_coverage_from_rows(rows)
+    headers = find_md_pricing_table_headers(text) or []
+
+    # 每档表格内覆盖的字段集（取所有档并集）
+    inline_covered_fields = set()
+    for pid, limits in row_limits.items():
+        inline_covered_fields.update(limits.keys())
+
+    # ② 独立字段对照表覆盖的维度
+    field_table_covers = {
+        f for f in LIMIT_FIELDS if f in field_rows
+    }
+
+    # PRICING.md 允许用独立字段对照表覆盖；另外两份文档要求表格内列齐全
+    allow_field_table = doc_path == PRICING_MD
+    uncovered = [
+        f for f in LIMIT_FIELDS
+        if f not in inline_covered_fields
+        and not (allow_field_table and f in field_table_covers)
+    ]
+    if uncovered:
+        missing_labels = [LIMIT_LABELS.get(f, f) for f in uncovered]
+        violations.append(
+            f"定价表未覆盖 limits 维度: {missing_labels}\n"
+            f"    表头列名: {headers}\n"
+            f"    （PRICING.md 允许用独立字段对照表覆盖: 已覆盖 {sorted(field_table_covers)}）"
+        )
+
+    # ③ 数值逐档比对（表格内列或独立字段对照表均可取值）
+    for pid in EXPECTED_PLAN_IDS:
+        if pid not in json_limits:
+            continue
+        plan_name = EXPECTED_PLAN_NAMES[pid]
+        for field in LIMIT_FIELDS:
+            expected = json_limits[pid].get(field)
+            actual = None
+            source = ""
+            raw_inline = row_limits.get(pid, {}).get(field)
+            raw_field = None
+            if field in field_rows and plan_name in field_rows[field]:
+                raw_field = field_rows[field][plan_name]
+            # 优先表格内列总数；其次独立字段对照表
+            if raw_inline is not None:
+                actual = norm_limit(raw_inline)
+                source = "表格内列"
+            elif raw_field is not None:
+                actual = norm_limit(raw_field)
+                source = "字段对照表"
+            # 注意：norm_limit('-1') → None（不限）是**合法值**，不代表"无值"；
+            # 是否"无法取得"只看原文是否取到。
+            if raw_inline is None and raw_field is None:
+                if not (allow_field_table and field in field_table_covers):
+                    violations.append(
+                        f"{plan_name}.{LIMIT_LABELS.get(field, field)}: 无法取得文档值"
+                    )
+                continue
+            if expected is not None and actual != expected:
+                violations.append(
+                    f"{plan_name}.{LIMIT_LABELS.get(field, field)}: "
+                    f"文档值应 = {expected!r}（同 pricing.json），实际 {actual!r}（{source}）"
+                )
+
+    if violations:
+        pytest.fail(
+            f"[{doc_path.name}] 派生文档定价表未完整覆盖 pricing.json limits\n"
+            + "\n".join(f"    - {v}" for v in violations)
+            + "\n    说明: 展示定价表的文档必须覆盖全部 max_* 维度；"
+              f"缺列或数值不一致都会判失败"
         )
 
 

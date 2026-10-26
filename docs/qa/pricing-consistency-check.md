@@ -249,6 +249,32 @@ python3.12 -m pytest backend/tests/test_pricing_consistency.py -v
 表格解析兼容：套餐名可在任意列、价格可带周期后缀（`¥99/月` → `99`）、
 表格**没有**某列时**跳过**该列比对（列缺失 ≠ 值为「定制」）。
 
+### 6.8b 新增校验 6：派生文档列完整性（防自洽盲区）
+
+| 校验项 | 覆盖 |
+|---|---|
+| `test_derived_pricing_docs_cover_all_limit_dimensions[使用说明.md]` | 展示定价表的派生文档必须覆盖 pricing.json 全部 limits 维度 |
+| `test_derived_pricing_docs_cover_all_limit_dimensions[DEVELOPMENT_PLAN.md]` | 同上 |
+| `test_derived_pricing_docs_cover_all_limit_dimensions[PRICING.md]` | 同上（PRICING.md 允许用独立字段对照表覆盖） |
+
+**设计动机**：`test_doc_tables_match_pricing_json` 只比对文档表格里**存在**的列——
+若某维列整体缺失（如「网站审计/月」），该测试会静默跳过那列 → 两份文档一起缺列时
+测试仍绿，形成**自洽盲区**（双方都只实现到同一处）。本用例要求**所有展示定价表的
+派生文档必须覆盖 pricing.json limits 的**全部** `max_*` 维度**。
+
+**判定口径**：
+- 表头列数/列名不足 → 报「定价表未覆盖 limits 维度: [...]」并列出实际表头列名
+- 列够但某档数值与 pricing.json 不一致 → 报具体档位 + 期望/实际值 + 取值来源
+- **识别两种合法覆盖形式**：
+  1. 表格内列（表头含对应中文列名，与 `LIMIT_LABELS` 一致）
+  2. 独立字段对照表（PRICING.md 的 `max_*` 字段对照表，表格本身可缺列）
+- `norm_limit('-1') → None`（不限）是**合法值**，不代表「无值」；
+  「无法取得文档值」只在原文确实取不到时才报。
+
+**反向验证（已实跑）**：临时删掉使用说明.md/DEVELOPMENT_PLAN.md 表头的
+「网站审计/月」列 → 该用例红（`未覆盖 limits 维度: ['网站审计/月']` +
+每档「无法取得文档值」）；还原 → 全绿 ✅
+
 ### 6.9 A 层三处交叉 + 前端 + 措辞 + 支付 + 自检
 
 | 校验项 | 覆盖 |
