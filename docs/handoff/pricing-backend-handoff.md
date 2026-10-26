@@ -149,6 +149,22 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
+> 2026-10-27 02:20 追加：T1–T5 拆单交付说明（orchestrator 第 4 轮派单）
+
+### 8.0 T1–T5 逐项落地（每项独立 commit）
+
+| # | 任务 | 状态 | 落地位置 / 说明 |
+|---|------|------|------|
+| T1 | limits 只留 max_* 且保留 6 键 | ✅ 独立 commit | `pricing_service.py`：`LIMIT_KEYS` 增加 `max_website_audit_per_month`（定稿第 6 维度，free=1/pro=-1/agency=-1/enterprise=-1），`to_api_dict` 输出 6 个 max_* 键，无短名。测试 `test_limits_keyset_exact`/`test_all_plans_have_all_limits` 引用 LIMIT_KEYS 断言 |
+| T2 | excluded_features 透出 | ✅ 已有（9070e1cc 起） | 每 plan 均含 `excluded_features` 键（free 恰 4 项 answer_block_optimization/batch_generation/multi_platform_publish/api_access，其余空数组）；`_extract_features` 不丢弃 included=false（保留于 feature_items）；且按 architect 建议 4 项不含项合并进 feature_items(included=false) |
+| T3 | enterprise.price=null + price_display 统一 | ✅ 已有 | `enterprise.price=None`（number\|null），`price_display='定制'`；free `price_display='¥0'`/pro `'¥99'`/agency `'¥299'`。前端 `isCustomPricing()` 走 price_display 判定，无需前端配合 |
+| T4 | 文档两处定价表 | ✅ 已有 | `docs/使用说明.md` 表格已为新口径（免费版¥0/专业版¥99/代理版¥299/企业版定制），`test_doc_tables_match_pricing_json` 2 passed |
+| T5 | seo_quota 旧 id + fail-fast + 夹具 | ✅ 已有 | `seo_quota.py` PLAN_LIMITS 已用 pro/agency 键（旧 id 仅作运行时归一化映射 `_LEGACY_ID_MAPPING`，不对外暴露）；`billing.py` 模块级 import；`main.py` lifespan 启动加载（211-218）；夹具无团队版/个人版/旧价 19（测试用 111 作偏离样例） |
+
+### 8.0a 已知待 @qa 同步（不算后端失败）
+
+`test_api_plans_limits_keyset_exact` 当前失败，因 QA 期望表 `REQUIRED_API_LIMIT_KEYS` 仍为 5 键，而后端已按 orchestrator 要求输出 6 键（含 max_website_audit_per_month）。这是 **QA 期望表需补第 6 键**（orchestrator 已协调 @qa），非后端缺陷。后端侧 41 个 pricing_service 测试全绿。
+
 > 本节为 2026-10-27 修复单的逐项核验记录。核验基准：当前 worktree HEAD = `9070e1cc`。
 
 | # | 修复项 | 状态 | 落地位置与实测 |
