@@ -119,6 +119,7 @@ class PlanSpec:
     description: Optional[str] = None
     featured: bool = False
     contact_sales: bool = False
+    contact_email: Optional[str] = None      # 销售联系邮箱（部署配置，见 _sales_contact_email）
     features: List[str] = field(default_factory=list)            # 简版字符串数组（向后兼容）
     feature_items: List[Dict[str, Any]] = field(default_factory=list)  # 结构化权益
     excluded_features: List[Dict[str, Any]] = field(default_factory=list)  # 不含能力
@@ -149,6 +150,7 @@ class PlanSpec:
             "tagline": self.tagline,
             "featured": self.featured,
             "contact_sales": self.contact_sales,
+            "contact_email": self.contact_email,
             "features": list(self.features),
             "feature_items": [dict(item) for item in self.feature_items],
             "excluded_features": [dict(item) for item in self.excluded_features],
@@ -278,15 +280,39 @@ class PricingService:
 
         return plans
 
+    @staticmethod
+    def _sales_contact_email() -> Optional[str]:
+        """
+        读取销售联系邮箱（部署配置，非定价口径）。
+
+        运营邮箱属于**部署配置**，因此不写入 pricing.json（唯一事实源只承载
+        价格 / 权益 / 额度）。来源优先级：
+          1. 环境变量 SALES_CONTACT_EMAIL
+          2. 未配置 → None（前端自行降级，不返回假邮箱）
+        """
+        raw = os.environ.get("SALES_CONTACT_EMAIL")
+        if not raw:
+            return None
+        email = str(raw).strip()
+        return email or None
+
     def _normalize_plan(self, plan_id: str, entry: Dict[str, Any]) -> PlanSpec:
         """归一化单个套餐定义"""
         name = entry.get("name") or plan_id
         price = self._extract_price(plan_id, entry)
         is_custom = self._is_custom_price(plan_id, entry, price)
         features, feature_items = self._extract_features(entry)
-        # 独立数组契约（架构师定案 G5）：features/feature_items 只含「包含项」，
-        # excluded_features 独立承载「不含项」，同一权益不得同时出现在两个数组。
+        # 双通道契约（架构师 §10 修订定案）：
+        # - features string[] 必须纯净（只含 included=true 项，_extract_features 已保证）
+        # - feature_items 允许附带 included=false 项（excluded 合并进来，防御性冗余，
+        #   消费方必须过滤；前端 normalizeFeatures 已做 included!==false 判定）
+        # - excluded_features 独立数组保留（主契约，程序化消费方使用）
         excluded_features = self._extract_excluded_features(entry)
+        feature_items = feature_items + [
+            {"key": item.get("key"), "text": str(item["text"]), "included": False}
+            for item in excluded_features
+            if item.get("text")
+        ]
         limits = self._extract_limits(entry)
         capabilities = self._extract_capabilities(entry)
         period = self._normalize_period(entry.get("period"))
@@ -303,6 +329,7 @@ class PricingService:
             description=entry.get("description") or entry.get("tagline"),
             featured=bool(entry.get("featured", False)),
             contact_sales=bool(entry.get("contact_sales", False)),
+            contact_email=self._sales_contact_email(),
             features=features,
             feature_items=feature_items,
             excluded_features=excluded_features,
@@ -487,9 +514,10 @@ class PricingService:
         """
         提取 limits。
 
-        API 响应只输出 5 个口径键（max_* ），保证四处口径一致；
-        pricing.json 中可能存在的额外维度（如 max_website_audit_per_month）
-        不对外暴露，避免口径分裂。
+        API 响应输出 LIMIT_KEYS 定义的 6 个口径键（max_* ），值与唯一事实源
+        pricing.json 一致（0=不提供 / -1=不限）；不输出非口径键，避免口径分裂。
+        注意：max_website_audit_per_month 是定稿第 6 维度（free=1/pro=-1/agency=-1/enterprise=-1），
+        **只透出、不拦截**（P1 拦截五项：网站/生成/关键词/发布/席位）。
         """
         raw_limits = entry.get("limits")
         if raw_limits is None:

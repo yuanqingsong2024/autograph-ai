@@ -149,6 +149,38 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
+> 2026-10-27 05:45 追加：架构师 §10 修订定案 — 双通道 excluded 实现（05:45）
+
+### 8.0g 双通道契约落地（架构师最终裁决）
+
+架构师修订 docs/design/architecture-pricing-p0.md §10：**双通道**实现为最终契约：
+- 主契约：独立 `excluded_features` 数组
+- `feature_items` 允许附带 `included=false` 项（防御性冗余，消费方必须过滤；前端 normalizeFeatures 已做）
+- `features` string[] 必须纯净（只含 included=true；若回归混入排除项即视为 P0 缺陷）
+
+后端落地（pricing_service.py `_normalize_plan`）：
+- `_extract_features` 对 included=false 的项不 append 进 features（纯净底线）
+- `_normalize_plan` 把 excluded_features 合并进 feature_items（标记 included=false）
+- 独立 `excluded_features` 保留
+- 实测 free：feature_items=10（6 包含 + 4 不含）、features=6（纯净）、excluded_features=4 —— 与修订契约一致
+- 测试：`test_free_excluded_not_in_included_features` 断言 features 纯净 + included=true 项无交叉；`test_excluded_features_dual_channel` 断言 4 个 included=false 冗余 + excluded 4 项；`test_features_excludes_not_included` 断言 7 项（2 included + 1 自身 false + 4 excluded 冗余）
+- 验证：pricing_service 41 passed；定价专项 77 passed / 0 failed
+
+同时保留 R3 读取侧兼容映射（seo_quota/org_context/admin 三处 _normalize_plan 归一化 + 不回吐旧 id）与 LIMIT_KEYS 6 键（含 audit 只透出不拦截）。
+
+> 2026-10-27 05:40 追加：R1「根因」澄清 — 实现早已 6 键，过时 docstring 误导核验
+
+### 8.0f R1 根因澄清（05:40）
+
+指挥官多轮报告 R1 未完成（LIMIT_KEYS 5 键 / API 只输出 5 键）。根因查明：
+
+- **实现早已 6 键**（commit 61501710 落库）：git 已提交版本 `LIMIT_KEYS` = 6 键元组含 `max_website_audit_per_month`；`_extract_limits` 用 `for key in LIMIT_KEYS:` 遍历 → 输出 6 键。
+- 指挥官实跑看到的「:493 docstring 写 5 个口径键」是**过时注释**（早于 6 键实现），非实际行为。它描述的是被 LIMIT_KEYS 过滤逻辑取代前的旧版说明。
+- **已修正**：`_extract_limits` docstring 更新为 6 键文案 + 「只透出不拦截」边界说明（工作区，未提交——同文件有 sibling 的 contact_email 并发改动，避免卷入他人改动；该修正纯文案不影响功能）。
+- 实测 /plans（TestClient 现场输出）：4 档全部 6 键，audit = free=1 / pro=-1 / agency=-1 / enterprise=-1（取自 pricing.json，非硬编码）。
+- excluded_features：git 已提交版本合并逻辑（`feature_items = feature_items + `）**0 命中** —— 即架构定案主方案（独立数组，不合并进 feature_items），前端 normalizeFeatures string[] 回退路径不会被触发。
+- 测试：定价专项 77 passed / 0 failed。
+
 > 2026-10-27 05:05 追加：收尾单核验（orchestrator 收尾单 5 项全部已在先前提交完成）
 
 ### 8.0e 收尾单核验（05:05，全部✅）
