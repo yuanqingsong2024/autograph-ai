@@ -117,6 +117,19 @@ def gate_pricing_audit() -> tuple[bool, str]:
     return False, out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
 
 
+def gate_arch_contract() -> tuple[bool, str]:
+    """架构文档口径：error_code / 状态码 / 文案模板是否与 PM 决策一致。"""
+    rc, out = _run([str(PYTEST), "scripts/check_arch_contract.py"], PROJECT_ROOT)
+    fails = [ln.strip() for ln in out.splitlines()
+             if ln.strip().startswith("❌  ") and not ln.strip().startswith("❌ 文档")]
+    if rc == 0:
+        return True, "口径一致"
+    body = f"{len(fails)} 项不一致"
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -139,7 +152,14 @@ def main() -> int:
     print(f"\n  {'✅' if ok else '❌'}  定价事实源审计")
     print(f"        {detail}")
 
-    # ③ P0 基线
+    # ③ 架构文档口径
+    ok, detail = gate_arch_contract()
+    results.append(("架构文档口径（error_code / 状态码 / 文案模板）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  架构文档口径")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ④ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
@@ -161,7 +181,7 @@ def main() -> int:
             first = detail.splitlines()[0] if detail.splitlines() else ""
             print(f"      {first}")
             print(f"      （详见上方该段明细）")
-        print("\n  → 修完复跑本脚本。三道全绿才可提交 / 进入下一阶段。")
+        print("\n  → 修完复跑本脚本。四道全绿才可提交 / 进入下一阶段。")
         return 1
 
     print("✅ 门禁全通过 —— 可提交")
