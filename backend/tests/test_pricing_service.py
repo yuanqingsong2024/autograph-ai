@@ -516,6 +516,26 @@ class TestApiContract:
             text_fields |= {i.get("text", "") for i in plan.get("excluded_features", [])}
             assert "sales@test.example" not in text_fields
 
+    def test_price_display_fallback_uses_currency_symbol(self):
+        """
+        兜底口径：pricing.json 缺 price_display 时，用「¥ + 数字」而非旧口径「免费」。
+
+        终局裁决：四档统一「¥+数字」语言（free=¥0 / pro=¥99 / agency=¥299），
+        enterprise=定制。此测试防止将来某档缺显式 price_display 时回落旧口径造成分裂。
+        """
+        data = json.loads(json.dumps(VALID_PRICING))
+        for p in data["plans"]:
+            p.pop("price_display", None)  # 模拟缺显式字段
+        path = write_pricing(data, self.tmp.name)
+        svc = PricingService(pricing_file=path)
+        for plan in svc.get_plans():
+            if plan["id"] == "enterprise":
+                assert plan["price_display"] == "定制"
+            else:
+                assert plan["price_display"] == f"¥{plan['price']}", \
+                    f"{plan['id']} 兜底 price_display 应为 ¥{plan['price']}，实际 {plan['price_display']!r}"
+                assert plan["price_display"] != "免费"
+
     def test_features_non_empty(self):
         """测试每个 plan 都有 features"""
         for plan in self.svc.get_plans():

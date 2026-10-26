@@ -395,8 +395,7 @@ class PricingService:
             return str(raw_display)
         if is_custom:
             return CUSTOM_PRICE_DISPLAY
-        if price == 0:
-            return "免费"
+        # 兜底：统一「¥ + 数字」口径（与终局裁决一致），不再回退旧口径「免费」
         return f"{CURRENCY_SYMBOL}{price}"
 
     def _extract_excluded_features(self, entry: Dict[str, Any]) -> List[Dict[str, Any]]:
