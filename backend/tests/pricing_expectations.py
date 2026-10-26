@@ -66,7 +66,7 @@ SEMANTIC_VALUES = {
 STRICT_SEMANTICS = False
 
 # =============================================================================
-# 唯一口径：5 项资源上限
+# 唯一口径：5 项资源上限（P1 拦截维度）+ 第 6 维透出
 # =============================================================================
 
 #: 口径表明确的 6 项资源上限（顺序即报告展示顺序）
@@ -74,6 +74,12 @@ STRICT_SEMANTICS = False
 #: 注：第 6 维 `max_website_audit_per_month` 是 orchestrator T1 拆单（2026-10-27 第 4 轮）
 #: 定稿维度（free=1 / pro=-1 / agency=-1 / enterprise=-1），QA 期望表已同步；
 #: 若 PM 裁决后口径回退为 5 键，只改这里 + REQUIRED_API_LIMIT_KEYS 一处。
+#:
+#: **P1 拦截 vs 六维透出的区分**：Daniel 定稿表格列的「网站/生成/关键词/发布/席位」
+#: **5 项**是 P1 阶段要做配额拦截的维度；`max_website_audit_per_month` 是定稿正文
+#: 提到的**第 6 项额度**（免费版「审计每月 1 次」），P0/P1 阶段只要求**正确透出**，
+#: 不需要像前 5 项那样做硬拦截。本表把 6 项都作为 limits 期望值校验（保持四/六处
+#: 口径一致），但**不要**把它当成第 6 个拦截维度去改前端/后端的拦截逻辑。
 LIMIT_FIELDS: List[str] = [
     "max_websites",
     "max_ai_generation_per_month",
@@ -165,7 +171,7 @@ ENTERPRISE_PRICE_NORMALIZED = "定制"
 
 #: price_display 必须包含的文案（按 plan）
 EXPECTED_PRICE_DISPLAY: Dict[str, str] = {
-    "free": "¥0",
+    "free": "免费",
     "pro": "99",
     "agency": "299",
     "enterprise": "定制",
