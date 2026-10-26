@@ -151,13 +151,13 @@ backend/tests/{unit,integration,services,api}
 
 > 本节为 2026-10-27 修复单的逐项核验记录。核验基准：当前 worktree HEAD = `9070e1cc`。
 
-| # | 修复项 | 状态 | 实测输出（GET /api/v1/billing/plans） |
+| # | 修复项 | 状态 | 落地位置与实测 |
 |---|--------|------|------|
-| F1 | enterprise.price 表达「定制」 | ✅ 方案 (a) | `price: null` + `price_display: "定制"`。前端 `billing.ts` 的 `price` 类型已为 `number \| null`；`isCustomPricing()` 判定走 `price_display`，不受影响。**前端无需再改** |
-| F2 | limits 只保留 5 个 max_* 键 | ✅ | 四档均为 `['max_websites','max_ai_generation_per_month','max_keywords','max_publish_per_month','max_seats']`，**无短名**（sites / ai_generations_per_month / articles_per_month / seats 已全部移除，无 LEGACY 映射表输出） |
-| F3 | free 的 price_display 口径 | ⚠️ 见下方分歧记录 | 当前输出 `free: "免费"`，与仓库规格（architect 的 `pricing_expectations.py::EXPECTED_PRICE_DISPLAY["free"]="免费"`、测试 `test_price_display_matches_expected` 断言「应含免费」）一致 |
-| F4 | 三源 limits 交叉一致 | ✅ | pricing.json / PRICING.md / /plans 三方 limits 交叉比对全部通过（`test_three_sources_cross_consistent_limits`） |
-| F5 | excluded_features 透出 | ✅ | free 恰 4 项 `['answer_block_optimization','batch_generation','multi_platform_publish','api_access']`；pro/agency/enterprise 为空数组 `[]`。结构 `[{"key":..., "text":...}]` |
+| F1 | enterprise.price 表达「定制」 | ✅ 方案 (a) | `pricing_service.py`：`_extract_price()` / `_is_custom_price()` / `to_api_dict()`。响应 `price: null` + `price_display: "定制"`。前端 `billing.ts` 的 `price` 类型为 `number \| null`；`isCustomPricing()` 走 `price_display`，不受影响。验证：`test_api_plans_matches_canonical`、`test_enterprise_price_expression` 通过 |
+| F2 | limits 只保留 5 个 max_* 键 | ✅ | `pricing_service.py`：`LIMIT_KEYS`（5 键常量）+ `_extract_limits()`（仅取 5 键）+ `to_api_dict()`（严格 dict 推导）。短名映射已全部移除（grep sites 零命中）。验证：`test_api_plans_limits_keyset_exact`、`test_limits_no_legacy_aliases` 通过 |
+| F3 | free 的 price_display 统一为 ¥0 | ✅ 见 8.1 | `pricing.json`（源，architect 文件，工作区改动）+ `pricing_expectations.py`（期望表，工作区改动）+ `test_pricing_service.py`（fixture+断言，已提交 3a075017）。后端传输层无需改。验证：`test_price_display_matches_expected`、`test_free_price_zero` 通过 |
+| F4 | 三源 limits 交叉一致 | ✅ | `pricing_service.py` 输出侧已与 pricing.json 一致；`test_three_sources_cross_consistent_limits` 通过，当前无差异清单 |
+| F5 | excluded_features 透出 + 测试 | ✅ | `pricing_service.py`：新增 `_extract_excluded_features()` + `to_api_dict()` 透出；`test_pricing_service.py` 新增 3 个测试（`test_free_excluded_features_exact` / `test_other_plans_excluded_features_empty` / `test_free_excluded_not_in_included_features`，提交于 3a075017）。free 恰 4 项 key 正确，其余为空数组 |
 
 ### 8.1 F3 决策落地：free.price_display 统一为 ¥0
 
