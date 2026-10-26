@@ -282,6 +282,18 @@ class PricingService:
         is_custom = self._is_custom_price(plan_id, entry, price)
         features, feature_items = self._extract_features(entry)
         excluded_features = self._extract_excluded_features(entry)
+        # 前端 normalizeFeatures() 优先读 feature_items：把「不含项」合并进去并标记
+        # included=false，前端渲染时自动出「✗」行（零改动）。独立 excluded_features
+        # 字段同时保留，供需要程序化判断的消费方使用。
+        feature_items = feature_items + [
+            {
+                "key": item.get("key"),
+                "text": str(item["text"]),
+                "included": False,
+            }
+            for item in excluded_features
+            if item.get("text")
+        ]
         limits = self._extract_limits(entry)
         capabilities = self._extract_capabilities(entry)
         period = self._normalize_period(entry.get("period"))
@@ -338,15 +350,8 @@ class PricingService:
                 ) from e
 
         if isinstance(raw_price, (int, float)):
-            value = int(raw_price)
-            # 兼容以"分"为单位（金额 >= 1000 且能整除 100）
-            if value >= 1000 and value % 100 == 0:
-                logger.warning(
-                    "套餐 '%s' 价格 %s 疑似以分为单位，已按元换算为 %s",
-                    plan_id, value, value // 100,
-                )
-                return value // 100
-            return value
+            # 价格单位统一为元（schema 定稿：price 单位为元，非分）
+            return int(raw_price)
 
         raise PricingConfigError(f"套餐 '{plan_id}' 价格类型非法: {type(raw_price).__name__}")
 

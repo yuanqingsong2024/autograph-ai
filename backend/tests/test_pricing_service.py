@@ -350,11 +350,30 @@ class TestPricingPrices:
         """F5：free 的 4 项不含能力不得出现在 included 权益里"""
         plan = self.svc.get_plan("free")
         excluded_texts = {e["text"] for e in plan["excluded_features"]}
+        # feature_items 现在会合并 included=false 的「不含项」，只统计 included=true
         included_texts = set(plan["features"]) | {
             item["text"] for item in plan["feature_items"]
+            if item.get("included", True)
         }
         overlap = excluded_texts & included_texts
         assert not overlap, f"不含能力出现在包含权益中: {overlap}"
+
+    def test_excluded_items_merged_into_feature_items(self):
+        """architect 建议：不含项合并进 feature_items 且 included=false"""
+        plan = self.svc.get_plan("free")
+        feature_items = plan["feature_items"]
+        excluded_keys = {e["key"] for e in plan["excluded_features"]}
+        merged = [
+            item for item in feature_items
+            if item.get("included") is False and item.get("key") in excluded_keys
+        ]
+        assert len(merged) == len(excluded_keys), \
+            f"feature_items 应包含 {len(excluded_keys)} 个 included=false 项，实际 {len(merged)}"
+        for item in merged:
+            assert item["included"] is False
+            assert item["text"]
+        # 且这些 included=false 项不在 features 字符串数组里
+        assert all(item["text"] not in plan["features"] for item in merged)
 
     def test_all_prices_match_canonical(self):
         """测试所有价格与定稿一致"""
@@ -494,7 +513,7 @@ class TestApiContract:
             assert isinstance(item["included"], bool)
 
     def test_features_excludes_not_included(self):
-        """测试 features 只包含 included=true 的权益"""
+        """测试 features 只包含 included=true 的权益；feature_items 保留完整列表（含 included=false 与 excluded 合并项）"""
         data = json.loads(json.dumps(VALID_PRICING))
         for p in data["plans"]:
             p["features"].append({"key": "extra", "text": "不包含项", "included": False})
@@ -502,8 +521,11 @@ class TestApiContract:
         svc = PricingService(pricing_file=path)
         plan = svc.get_plan("free")
         assert "不包含项" not in plan["features"]
-        # 但 feature_items 保留完整列表（前端可渲染置灰项）
-        assert len(plan["feature_items"]) == 3
+        # feature_items = 2 个 included + 1 个 included=false + 4 个 excluded 合并项
+        assert len(plan["feature_items"]) == 7
+        # 前端渲染置灰：included=false 的项应存在
+        false_items = [i for i in plan["feature_items"] if i.get("included") is False]
+        assert len(false_items) == 5
 
     def test_singleton_behavior(self):
         """测试单例模式"""

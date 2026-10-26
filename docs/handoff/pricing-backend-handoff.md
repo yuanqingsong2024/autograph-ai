@@ -172,6 +172,17 @@ backend/tests/{unit,integration,services,api}
 
 **并发冲突记录（2026-10-27 01:31）**：核验期间发现 `pricing.json` 被另一进程（sibling subagent）短暂改为 `pro.price=199`（违反 Daniel 定稿 99，触发 fail-fast 启动失败）。已恢复为 99 并验证。请各角色注意：`pricing.json` 是唯一事实源，任何改动需经 architect 确认，勿在核验脚本中直接改写。
 
+### 8.1b architect schema 定稿收敛（2026-10-27 01:50，commit 见 git log）
+按 architect 消息逐条对齐：
+
+1. **价格单位**：`_extract_price()` 删除「>=1000 且 %100==0 时按分换算」启发式——schema 定稿 price 单位是元，该启发式会在将来 ¥1000 套餐被静默 ÷100 变 ¥10。现直接 `int(raw_price)`。
+2. **excluded_features 合并进 feature_items**：`_normalize_plan()` 在归一化层把 excluded 项显式合并进 feature_items 并标记 `included=false`（前端 normalizeFeatures() 优先读 feature_items，渲染 included=false 自动出「✗」行，零前端改动）。独立 `excluded_features` 字段同时保留（供程序化消费方）。实测：free 的 feature_items=10（6 包含 + 4 不含），excluded_features=4。
+3. **period/description/featured/capabilities**：均已解析并输出（`_normalize_plan` 中 period 走别名归一化「月/永久/定制」，period_display 原样透传，description 回落 tagline，featured/contact_sales/capabilities 透传）——architect 指出的缺失项在提交版中已存在。
+4. **enterprise.price**：保持 `null`（QA canonical `ENTERPRISE_PRICE_ACCEPTED={None,0}` 兼容，前端 billing.ts 已 `number|null`）；price_display 透传 json 的「定制」。
+5. 测试新增：`test_excluded_items_merged_into_feature_items`（不含项合并进 feature_items 且 included=false）；`test_features_excludes_not_included` 更新为断言 7 项（2 included + 1 false + 4 excluded 合并）。
+
+本地实测：定价专项 71 passed / 1 skipped；全量 1042 passed / 35 skipped / 2 xfailed。
+
 ### 8.2 完整响应示例（free 档，实测）
 
 ```json
@@ -179,7 +190,7 @@ backend/tests/{unit,integration,services,api}
   "id": "free",
   "name": "免费版",
   "price": 0,
-  "price_display": "免费",
+  "price_display": "¥0",
   "period": "永久",
   "period_display": "免费永久",
   "description": "适合个人体验与单站点试用",
@@ -189,7 +200,11 @@ backend/tests/{unit,integration,services,api}
   "features": ["1 个网站", "每月 30 次 AI 生成", "基础 SEO 分析"],
   "feature_items": [
     {"key": "websites", "text": "1 个网站", "included": true},
-    {"key": "ai_generation", "text": "每月 30 次 AI 生成", "included": true}
+    {"key": "ai_generation", "text": "每月 30 次 AI 生成", "included": true},
+    {"key": "answer_block_optimization", "text": "Answer Block 优化", "included": false},
+    {"key": "batch_generation", "text": "批量生成", "included": false},
+    {"key": "multi_platform_publish", "text": "多平台发布", "included": false},
+    {"key": "api_access", "text": "API 访问", "included": false}
   ],
   "excluded_features": [
     {"key": "answer_block_optimization", "text": "Answer Block 优化"},
