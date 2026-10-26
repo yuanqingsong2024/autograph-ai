@@ -149,6 +149,30 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
+> 2026-10-27 03:02 追加：architect 定案 G5/G7/G10 落地说明（架构师消息核定）
+
+### 8.0b G5/G7/G10 定案落地（architect 架构文档 §9.2/§12）
+
+**G5（excluded_features 独立数组定案）** — backend/services/billing/pricing_service.py
+- `_normalize_plan()`（281-310 行）：**移除**了此前「合并进 feature_items(included=false)」的逻辑（architect 定案：features/feature_items 只含包含项，同一权益不得同时出现在两个数组）；excluded_features 独立透出
+- `to_api_dict()`（154 行）`"excluded_features": [dict(item) for item in self.excluded_features]`
+- 实测：free feature_items=6（只含包含项）+ excluded_features=4（answer_block_optimization/batch_generation/multi_platform_publish/api_access），两数组无交叉；pro/agency/enterprise excluded=0
+- 测试：`test_excluded_features_independent_array`（断言 feature_items 不混入 excluded key、excluded 独立 4 项）
+
+**G7（seo_quota 键迁移）** — backend/services/seo_quota.py（已在 9070e1cc 提交）
+- `PLAN_LIMITS` 键为 free/pro/agency/enterprise；旧 id 仅存于 `_LEGACY_ID_MAPPING`（tuple 形式，运行时把存量 personal→pro、team→agency 归一化，不对外暴露）
+- `_normalize_plan_id()` 读写双向归一化
+
+**G10（quota_engine 数值归口 pricing.json）** — backend/services/quota_engine.py
+- 新增 `_load_pricing_derived_limits()`（128-172 行）：从仓库根 pricing.json 的 quota_features.by_plan 派生默认限额；非 null 为定稿值覆盖，null 沿用存量；pricing.json 缺失回退存量并告警（不抛错——fail-fast 由 pricing_service 启动路径承担）
+- `_load_plan_limits()` 改为在派生表上应用 QUOTA_LIMITS_JSON 覆盖
+- `_project_root_dir()` 修正仓库根推断（向上找含 pricing.json 的目录，兼容 worktree/主仓）
+- 派生实测：free ai_generation=30/website_audit=1（原 1/3）、pro=1000（原 100）、agency=5000；geo_score=10/keyword_expand=5/agent_chat=20 为 null 沿用存量
+- 受影响测试更新（quota 行为断言改为动态读取 `QuotaEngine.PLAN_LIMITS`，不再硬编码 1/100）：test_quota_gate.py（5 处）、test_quota_engine_gap010.py（2 处）、test_smoke_core.py（1 处）
+- 架构师更正确认：quota_engine 已是自然月窗口（key `quota:{subject}:{feature}:{YYYY-MM}`），G10 为数值错配而非「按次 vs 按月」维度错配；0=-1 语义见架构 §12
+
+验证：定价专项 **74 passed**（含 QA 补第 6 键后 keyset 断言）、全量 **1045 passed / 34 skipped / 2 xfailed**。
+
 > 2026-10-27 02:20 追加：T1–T5 拆单交付说明（orchestrator 第 4 轮派单）
 
 ### 8.0 T1–T5 逐项落地（每项独立 commit）

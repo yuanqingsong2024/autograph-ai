@@ -28,6 +28,32 @@ from threading import Lock
 _backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _project_root = os.path.dirname(_backend_dir)
 
+def _project_root_dir() -> str:
+    """
+    推断仓库根目录（含 pricing.json 的目录）。
+
+    quota_engine.py 位于 <repo>/backend/services/ 下，向上三级即仓库根：
+      <repo>/backend/services/quota_engine.py
+       -> <repo>/backend/services
+       -> <repo>/backend
+       -> <repo>
+    优先用 pricing.json 实际存在的位置兜底（兼容 worktree 与主仓）。
+    """
+    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if os.path.exists(os.path.join(base, "pricing.json")):
+        return base
+    # 兜底：向上找第一个含 pricing.json 的目录（兼容 main.py 里 backend/ 相对布局）
+    cursor = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(5):
+        cursor = os.path.dirname(cursor)
+        if os.path.exists(os.path.join(cursor, "pricing.json")):
+            return cursor
+    return base
+
+
+_project_root = _project_root_dir()
+
+# 把仓库根与 backend 目录加入 sys.path（与项目中其他模块一致，供 `from backend.*` 导入）
 for _p in [_project_root, _backend_dir]:
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -125,15 +151,48 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
 }
 
 
+def _load_pricing_derived_limits() -> Dict[str, Dict[str, int]]:
+    """
+    从仓库根 pricing.json 的 quota_features.by_plan 派生默认限额（G10 定稿）。
+
+    规则：
+    - by_plan 中非 null 的值（含 -1 不限）为定稿口径，覆盖存量默认值
+    - null 表示「定稿未规定」，沿用 _DEFAULT_PLAN_LIMITS 存量值
+    - pricing.json 缺失/解析失败：回退存量默认值并告警（不抛错——
+      定价 fail-fast 已由 pricing_service 在启动路径承担，此处为配额运行时兜底）
+    """
+    result = {plan: dict(feats) for plan, feats in _DEFAULT_PLAN_LIMITS.items()}
+    try:
+        pricing_path = os.path.join(_project_root, "pricing.json")
+        with open(pricing_path, encoding="utf-8") as f:
+            data = json.load(f)
+        by_plan = (data.get("quota_features") or {}).get("by_plan") or {}
+    except (OSError, json.JSONDecodeError) as e:
+        logger.warning(f"pricing.json 读取失败（{e}），配额限额沿用存量默认值")
+        return result
+
+    for plan, features in by_plan.items():
+        if plan not in result:
+            result[plan] = {}
+        for feature, value in features.items():
+            if value is not None:
+                result[plan][feature] = int(value)
+    return result
+
+
+# 定稿派生后的限额表（模块加载时读取一次；QUOTA_LIMITS_JSON 可在其上覆盖）
+_DERIVED_PLAN_LIMITS: Dict[str, Dict[str, int]] = _load_pricing_derived_limits()
+
+
 def _load_plan_limits() -> Dict[str, Dict[str, int]]:
-    """从环境变量 QUOTA_LIMITS_JSON 加载限额覆盖，失败回退默认"""
+    """在 pricing.json 派生表基础上应用 QUOTA_LIMITS_JSON 环境覆盖，失败回退派生表"""
     raw = os.getenv("QUOTA_LIMITS_JSON", "")
     if not raw:
-        return _DEFAULT_PLAN_LIMITS
+        return _DERIVED_PLAN_LIMITS
     try:
         override = json.loads(raw)
         # 深度合并：plan → feature 覆盖
-        result = {plan: dict(_DEFAULT_PLAN_LIMITS.get(plan, {})) for plan in _DEFAULT_PLAN_LIMITS}
+        result = {plan: dict(_DERIVED_PLAN_LIMITS.get(plan, {})) for plan in _DERIVED_PLAN_LIMITS}
         for plan, features in override.items():
             if plan in result:
                 result[plan].update(features)
@@ -142,8 +201,8 @@ def _load_plan_limits() -> Dict[str, Dict[str, int]]:
         logger.info(f"已加载 QUOTA_LIMITS_JSON 覆盖，共 {len(result)} 个 plan")
         return result
     except json.JSONDecodeError as e:
-        logger.warning(f"QUOTA_LIMITS_JSON 解析失败，回退默认限额: {e}")
-        return _DEFAULT_PLAN_LIMITS
+        logger.warning(f"QUOTA_LIMITS_JSON 解析失败，回退派生限额: {e}")
+        return _DERIVED_PLAN_LIMITS
 
 
 # =============================================================================

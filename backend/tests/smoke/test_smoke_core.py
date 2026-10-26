@@ -355,9 +355,11 @@ def test_quota_exceeded_error_code(reset_quota):
 
     async def run_test():
         engine = QuotaEngine(redis_enabled=False, environment="development")
+        limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
 
-        # 消耗完 ai_generation 配额
-        await engine.consume_or_raise(1, "free", "ai_generation", 1)
+        # 消耗完 ai_generation 配额（G10：free=30，来自 pricing.json 派生）
+        for _ in range(limit):
+            await engine.consume_or_raise(1, "free", "ai_generation", 1)
 
         # 再次调用应抛出配额超限
         with pytest.raises(QuotaExceededError) as exc_info:

@@ -20,23 +20,31 @@ def _reset():
 async def test_users_do_not_share_count():
     """用户不共享计数 - 不同用户有独立的配额计数"""
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    
-    # 用户1 扣减 (free.ai_generation = 1)
+    limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+    assert limit > 0
+
+    # 用户1 消耗一次
     ok1, rem1, _ = await engine.check_and_decrement("user:1", "free", "ai_generation", 1)
     assert ok1 is True
-    
+
     # 用户2 应该不受用户1影响（自己的独立计数）
     ok2, rem2, _ = await engine.check_and_decrement("user:2", "free", "ai_generation", 1)
     assert ok2 is True
-    
-    # 用户1 再扣减应该失败（free.ai_generation = 1，已用完）
+
+    # 用户1 消耗完剩余额度后应失败（不因用户2的操作而减少）
+    for _ in range(limit - 1):
+        ok, _, _ = await engine.check_and_decrement("user:1", "free", "ai_generation", 1)
+        assert ok is True
     ok3, rem3, _ = await engine.check_and_decrement("user:1", "free", "ai_generation", 1)
     assert ok3 is False  # 已超限
-    
-    # 用户2 第二次扣减也应该失败
+
+    # 用户2 也消耗完自己的独立额度后应失败
+    for _ in range(limit - 1):
+        ok, _, _ = await engine.check_and_decrement("user:2", "free", "ai_generation", 1)
+        assert ok is True
     ok4, rem4, _ = await engine.check_and_decrement("user:2", "free", "ai_generation", 1)
     assert ok4 is False  # 已超限
-    
+
     # 不同 feature 不共享计数
     ok5, rem5, _ = await engine.check_and_decrement("user:1", "free", "geo_score", 1)
     assert ok5 is True  # geo_score 是独立 feature
@@ -63,9 +71,10 @@ async def test_quota_exceeded_error_code():
     
     # 触发配额超额
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    
+    limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+
     # 先消费完
-    for _ in range(1):  # free.ai_generation = 1
+    for _ in range(limit):
         await engine.consume_or_raise("user:99", "free", "ai_generation", 1)
     
     # 再次消费应该抛出 QuotaExceededError
@@ -81,18 +90,19 @@ async def test_quota_exceeded_error_code():
 async def test_different_features_have_separate_limits():
     """不同 feature 有独立限额"""
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    
-    # ai_generation 限额为 1
-    ok1, _, _ = await engine.check_and_decrement("user:10", "free", "ai_generation", 1)
-    assert ok1 is True
-    
+    ai_limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+
+    # ai_generation 消耗完
+    for _ in range(ai_limit):
+        ok, _, _ = await engine.check_and_decrement("user:10", "free", "ai_generation", 1)
+        assert ok is True
     ok2, _, _ = await engine.check_and_decrement("user:10", "free", "ai_generation", 1)
     assert ok2 is False
-    
+
     # geo_score 是独立限额，应该还有额度
     ok3, rem3, _ = await engine.check_and_decrement("user:10", "free", "geo_score", 1)
     assert ok3 is True
-    assert rem3 > 0  # geo_score 限额是 10
+    assert rem3 > 0  # geo_score 限额>0（存量为 10）
 
 
 @pytest.mark.asyncio
@@ -100,20 +110,22 @@ async def test_different_plans_have_separate_limits():
     """不同 plan 有独立限额"""
     # 每个测试用独立引擎，避免内存共享
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    
-    # free 档 ai_generation = 1
-    ok_free, _, _ = await engine.check_and_decrement("user:20", "free", "ai_generation", 1)
-    assert ok_free is True
-    
+    free_limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+    pro_limit = QuotaEngine.PLAN_LIMITS["pro"]["ai_generation"]
+
+    # free 档 ai_generation 消耗完
+    for _ in range(free_limit):
+        ok, _, _ = await engine.check_and_decrement("user:20", "free", "ai_generation", 1)
+        assert ok is True
     ok_free2, _, _ = await engine.check_and_decrement("user:20", "free", "ai_generation", 1)
     assert ok_free2 is False  # 超限
     
-    # pro 档 ai_generation = 100，应该还有额度
+    # pro 档 ai_generation 应该还有额度
     # 注意：不同 plan 用不同 subject 避免内存 key 冲突
     ok_pro, rem_pro, _ = await engine.check_and_decrement("org:20", "pro", "ai_generation", 1)
     assert ok_pro is True
-    # pro.ai_generation = 100, 只扣了 1
-    assert rem_pro >= 99
+    # pro.ai_generation 远大于 free（G10 派生），只扣了 1
+    assert rem_pro >= pro_limit - 1
 
 
 @pytest.mark.asyncio
@@ -139,9 +151,10 @@ async def test_quota_exceeded_response_format():
     from backend.core.exceptions import QuotaExceededError
     
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    
+    limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+
     # 消费完配额
-    for _ in range(1):
+    for _ in range(limit):
         await engine.consume_or_raise("user:50", "free", "ai_generation", 1)
     
     # 触发超额

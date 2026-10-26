@@ -284,19 +284,9 @@ class PricingService:
         price = self._extract_price(plan_id, entry)
         is_custom = self._is_custom_price(plan_id, entry, price)
         features, feature_items = self._extract_features(entry)
+        # 独立数组契约（架构师定案 G5）：features/feature_items 只含「包含项」，
+        # excluded_features 独立承载「不含项」，同一权益不得同时出现在两个数组。
         excluded_features = self._extract_excluded_features(entry)
-        # 前端 normalizeFeatures() 优先读 feature_items：把「不含项」合并进去并标记
-        # included=false，前端渲染时自动出「✗」行（零改动）。独立 excluded_features
-        # 字段同时保留，供需要程序化判断的消费方使用。
-        feature_items = feature_items + [
-            {
-                "key": item.get("key"),
-                "text": str(item["text"]),
-                "included": False,
-            }
-            for item in excluded_features
-            if item.get("text")
-        ]
         limits = self._extract_limits(entry)
         capabilities = self._extract_capabilities(entry)
         period = self._normalize_period(entry.get("period"))

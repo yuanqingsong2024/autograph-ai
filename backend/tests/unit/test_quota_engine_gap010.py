@@ -18,11 +18,17 @@ def _reset():
 @pytest.mark.asyncio
 async def test_free_tier_over_quota_rejected_memory():
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    # free.ai_generation limit = 1
-    ok, rem, info = await engine.check_and_decrement(1, "free", "ai_generation", 1)
-    assert ok is True
-    assert info["backend"] == "memory"
+    # free.ai_generation 限额来自 pricing.json 派生（G10：当前 30）
+    limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+    assert limit > 0, "free.ai_generation 应为有限正数（定稿 30）"
 
+    # 消耗完限额
+    for _ in range(limit):
+        ok, rem, info = await engine.check_and_decrement(1, "free", "ai_generation", 1)
+        assert ok is True
+        assert info["backend"] == "memory"
+
+    # 超限额扣减应被拒绝
     ok2, rem2, info2 = await engine.check_and_decrement(1, "free", "ai_generation", 1)
     assert ok2 is False
     assert info2["remaining"] == 0
@@ -31,7 +37,9 @@ async def test_free_tier_over_quota_rejected_memory():
 @pytest.mark.asyncio
 async def test_consume_or_raise_quota_exceeded_code():
     engine = QuotaEngine(redis_enabled=False, environment="development")
-    await engine.consume_or_raise(9, "free", "ai_generation", 1)
+    limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+    for _ in range(limit):
+        await engine.consume_or_raise(9, "free", "ai_generation", 1)
     with pytest.raises(QuotaExceededError) as ei:
         await engine.consume_or_raise(9, "free", "ai_generation", 1)
     assert ei.value.code == "QUOTA_EXCEEDED"
