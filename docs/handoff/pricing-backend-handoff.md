@@ -149,7 +149,20 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
-> 2026-10-27 04:40 追加：R3 范围扩大（PM 决策 4 生效）落地说明
+> 2026-10-27 05:05 追加：收尾单核验（orchestrator 收尾单 5 项全部已在先前提交完成）
+
+### 8.0e 收尾单核验（05:05，全部✅）
+
+1. **VALID_PLANS 写入侧白名单** ✅ — `backend/routers/content_optimization.py:250` = `("free","pro","agency","enterprise")`；`:315` 错误提示用 `', '.join(VALID_PLANS)` 动态生成（自动显示新 4 档）。管理员不能再把用户设成 personal/team
+2. **读取侧兼容映射生效路径** ✅ — 三个读取点均归一化：
+   - `seo_quota.py` `_normalize_plan_id()`：`get_quota_status`(:154)、`set_plan`(:235)、`list_all_quota_status`(:284) 全部经它读取/落库
+   - `org_context.py` `_normalize_plan()`(:77)：resolve_quota_subject 读 org.plan 时归一化（配额判定路径）
+   - `admin.py`：两处管理端展示 `_normalize_plan(org.plan)`（:98/:171），存量 personal/team 正确显示为 pro/agency，不回吐旧 id
+3. **全文搜 personal/team 无写入侧遗漏** ✅ — 命中均为合法语境：QA 测试文件的豁免正则/扫描逻辑、org_context 归一化映射（tuple）、test_quota_gate 的映射断言、pricing_expectations 的 LEGACY_PLAN_IDS 定义。无任何写入侧残留
+4. **test_seo_quota.py 夹具** ✅ — `:48/:67` 已用 plan="pro"；`:57 old_id="personal"` 是**明确的兼容映射测试**（测试名 test_set_plan_normalizes_legacy_id、docstring「历史 plan id 写入时归一化为新口径」、断言 status["plan"]=="pro"）。QA 扫描豁免兼容映射语境（test_no_legacy_plan_id_usage 实测 1 passed）
+5. **R1 审计维度** ✅（commit 61501710）— `LIMIT_KEYS`（47-58 行）= 6 键含 max_website_audit_per_month；实测每档 limits 含 audit（free=1/pro=-1/agency=-1/enterprise=-1）；只透出不拦截
+
+**验证**：`test_no_legacy_plan_id_usage` 1 passed；`test_pricing_service.py + test_seo_quota.py` 46 passed；定价专项 75 passed / 2 failed（2 失败为 QA 文档列名校验，涉及使用说明.md/DEVELOPMENT_PLAN.md 表格，另行派人处理）。
 
 ### 8.0d R3 扩大：读取侧兼容映射 + 终局裁决口径（04:40）
 
