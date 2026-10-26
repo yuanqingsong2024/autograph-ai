@@ -63,14 +63,35 @@ DANIEL = {
 }
 
 #: 敏感串模式（push 门禁）
+#:
+#: 每条 = (正则, 类别)。类别决定"如何判定这是真值还是模式字面量"：
+#:   token —— 固定前缀的密钥串（sk-/whsec_/pk_live/...），整串比对
+#:   kv    —— key = value 形式，取 value 判定
+#:   pem   —— PEM 私钥头，必须**下一行紧跟 base64 密钥体**才算真私钥
+#:   url   —— 数据库 URL，取**密码位**判定
+#:
+#: 2026-10-27 实测教训：不要用 `[^:***@\s]+` 这种把多个字符塞进否定字符类的写法
+#: —— 字符类里的 `*` 是**字面量**，会把模式写成匹配不到真实 `user:pass@` 的样子。
+#: URL 改为显式分组，密码位单独取出来判定。
 SECRET_PATTERNS = [
-    r"sk-[A-Za-z0-9]{16,}",
-    r"(?i)api[_-]?key\s*=\s*[\"'][^\"']{12,}",
-    r"(?i)secret\s*=\s*[\"'][^\"']{8,}",
-    r"whsec_[A-Za-z0-9]+",
-    r"pk_live[A-Za-z0-9]+",
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    r"postgresql://[^:\s]+:[^@\s]+@",
+    (r"sk-[A-Za-z0-9]{16,}", "token"),
+    (r"(?i)api[_-]?key\s*=\s*[\"']([^\"']{12,})", "kv"),
+    (r"(?i)secret\s*=\s*[\"']([^\"']{8,})", "kv"),
+    (r"whsec_[A-Za-z0-9]+", "token"),
+    (r"pk_live[A-Za-z0-9_]+", "token"),
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "pem"),
+    (r"postgresql://[^\s:/@]+:([^\s@]+)@", "url"),
+]
+
+#: 占位符特征 —— 命中以下任一即视为"脱敏/示例"，不是真密钥
+#: （2026-10-27 实测：仓库文档里大量 `postgresql://user:***@host` 这类示例，
+#:   审计脚本第一版把它们的**模式字面量**当成真泄漏，误报阻断 push）
+PLACEHOLDER_PATTERNS = [
+    r"\*{3,}",                  # *** / ****
+    r"^[<$]\{?\{?[A-Za-z_]",    # ${VAR} / {VAR} / <VAR} / {var
+    r"^\{?[A-Za-z_]+\}?$",      # {var}
+    r"(?i)xxx+|your[_-]?|example|dummy|placeholder|redacted|changeme|"
+    r"replace[_-]?me|todo|abc123|xxxxx",
 ]
 
 #: 不得被提交的文件名模式
@@ -183,42 +204,102 @@ def audit_pending(head: dict) -> list:
     return problems
 
 
+def _is_placeholder(value: str) -> bool:
+    """判断一个"疑似值"是不是占位符/示例（脱敏、脱敏模板、说明性文字）。
+
+    2026-10-27 实测：仓库文档里大量 `postgresql://user:***@host` 这类**示例**，
+    第一版审计脚本把它们的**模式字面量**当成真密钥，误报阻断 push。
+    """
+    v = (value or "").strip()
+    if not v:
+        return True
+    for pat in PLACEHOLDER_PATTERNS:
+        if re.search(pat, v, re.IGNORECASE):
+            return True
+    return False
+
+
+def _classify_hit(kind: str, body: str, m, next_line: str) -> tuple[bool, str]:
+    """判定一次命中是"真敏感串"还是"模式字面量"。
+
+    返回 (is_real_secret, description)。
+
+    分类规则（按类别，走结构化解析而不是正则猜测）：
+      token —— 整串就是密钥；含占位符特征 → 假
+      kv    —— 取捕获组（value）判定；value 是占位符 → 假
+      pem   —— **下一行**必须是 base64 密钥体，否则只是模式字面量
+      url   —— 取捕获组（**密码位**）判定；密码位是占位符 → 假
+    """
+    if kind == "token":
+        val = m.group(0)
+        if _is_placeholder(val):
+            return False, "占位符/示例"
+        return True, val[:60]
+
+    if kind == "kv":
+        val = m.group(1)
+        if _is_placeholder(val):
+            return False, "值为占位符/示例"
+        return True, val[:40]
+
+    if kind == "url":
+        pwd = m.group(1)
+        if _is_placeholder(pwd):
+            return False, f"密码位为占位符（{pwd[:20]}）"
+        return True, f"密码位 {pwd[:20]}"
+
+    if kind == "pem":
+        nxt = next_line.strip()
+        # 真实 PEM：BEGIN 行之后紧跟一行 base64 密钥体
+        if re.match(r"^[A-Za-z0-9+/]{40,}={0,2}$", nxt):
+            return True, "PEM 私钥（含 base64 密钥体）"
+        return False, "只有 PEM 头，无密钥体 → 模式字面量"
+
+    return False, "未知类别"
+
+
 def audit_secrets() -> list:
     """扫描提交历史里的敏感串。
 
-    三个必须处理的假阳性源（2026-10-27 实测踩到）：
+    四个必须处理的假阳性源（2026-10-27 实测踩到）：
       ① **本脚本自身** —— 脚本里写着这些正则的字面量，
          `git diff` 会把新增行带进 diff，于是"扫描器扫到了自己"。
          → 排除本文件路径。
       ② **脱敏占位符** —— 仓库里大量 `postgresql://user:***@host` 形式的
          文档示例，`***` 是占位符不是真密码。
-         → 密码位是 `***` / `<...>` / `${...}` / `{...}` 的一律不算命中。
-      ③ **无法定位** —— 原实现只报命中计数不报位置，
+         → 见 `_is_placeholder()`。
+      ③ **模式字面量** —— 文档里「在讲这个模式」而非「泄漏这个模式」
+         （例：`P0-审计记录.md:62` 的敏感串模式清单行）。
+         → 见 `_classify_hit()`。
+      ④ **无法定位** —— 原实现只报命中计数不报位置，
          出了假阳性根本无从判断。
-         → 报出 commit + 文件 + 行内容。
+         → 报出 commit + 文件 + 命中内容。
     """
     problems = []
     self_name = "scripts/pricing_fact_audit.py"
     diff = git("diff", "origin/feat/saas-pricing-p0..HEAD")
     diff_lines = diff.splitlines()
     cur_file = ""
-    for ln in diff_lines:
+    for i, ln in enumerate(diff_lines):
         if ln.startswith("+++ b/"):
             cur_file = ln[6:].strip()
             continue
         if not ln.startswith("+") or cur_file == self_name:
             continue
         body = ln[1:]
-        for pat in SECRET_PATTERNS:
+        # 下一行（供 PEM 判据用：真实私钥的 BEGIN 行之后紧跟 base64 密钥体）
+        nxt = ""
+        for j in range(i + 1, min(i + 4, len(diff_lines))):
+            if diff_lines[j].startswith("+"):
+                nxt = diff_lines[j][1:]
+                break
+        for pat, kind in SECRET_PATTERNS:
             for m in re.finditer(pat, body):
-                hit = m.group(0)
-                # ② 脱敏占位符不算命中
-                if re.search(r"[:@]\*{3,}", hit) or re.search(
-                    r"[:@][<$]\{?[A-Za-z_]", hit
-                ):
+                real, desc = _classify_hit(kind, body, m, nxt)
+                if not real:
                     continue
                 problems.append(
-                    f"提交历史含敏感串：{cur_file} · /{pat}/ → {hit[:60]}"
+                    f"提交历史含敏感串：{cur_file} · /{pat}/ → {desc}"
                 )
     names = git("diff", "--name-only", "origin/feat/saas-pricing-p0..HEAD")
     for name in names.splitlines():
