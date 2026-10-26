@@ -2,14 +2,47 @@
  * 计费管理 API 模块
  *
  * 对应后端 /api/v1/billing/* 端点（套餐 / 结账 / 门户 / 取消订阅）
+ *
+ * 定价数据由后端 pricing.json 单一来源派生，前端不硬编码价格。
  */
 import { service } from "../client";
+
+/** 结构化权益项：对应后端 feature_items 字段（可选，前端优先使用） */
+export interface BillingPlanFeatureItem {
+  text: string;
+  included: boolean;
+  tip?: string;
+}
+
+/** 套餐限额：对应后端 limits 字段（-1 表示不限，0 表示未开放） */
+export interface BillingPlanLimits {
+  max_websites?: number;
+  max_ai_generation_per_month?: number;
+  max_keywords?: number;
+  max_publish_per_month?: number;
+  max_seats?: number;
+  [key: string]: number | undefined;
+}
 
 export interface BillingPlan {
   id: string;
   name: string;
+  /** 价格（元/月），enterprise 定制价返回 0 */
   price: number;
+  /** 后端格式化价格（如 "¥99" / "定制" / "免费"），仅用于定制价展示 */
+  price_display?: string;
+  /** 简版权益列表（字符串数组），向后兼容 */
   features: string[];
+  /** 结构化权益列表，存在时前端优先使用；缺失时回退解析 features */
+  feature_items?: BillingPlanFeatureItem[];
+  /** 额度限制 */
+  limits?: BillingPlanLimits;
+  /** 计费周期，如 "月" / "定制" */
+  period?: string;
+  /** 套餐描述（后端 tagline） */
+  description?: string;
+  /** 是否推荐套餐（展示"最受欢迎"徽标） */
+  featured?: boolean;
 }
 
 export const billing = {

@@ -15,8 +15,25 @@
       </div>
     </div>
 
+    <!-- 加载骨架 -->
+    <div v-if="loading" class="pricing-skeleton" data-testid="pricing-skeleton">
+      <div v-for="n in skeletonCount" :key="n" class="skeleton-card">
+        <el-skeleton :rows="5" animated />
+      </div>
+    </div>
+
+    <!-- 加载失败 -->
+    <div v-else-if="loadError" class="pricing-error" data-testid="pricing-error">
+      <el-icon class="error-icon"><WarningFilled /></el-icon>
+      <h3 class="error-title">定价信息加载失败</h3>
+      <p class="error-desc">{{ loadError }}</p>
+      <el-button type="primary" :loading="loading" @click="fetchPlans">
+        重新加载
+      </el-button>
+    </div>
+
     <!-- 套餐卡片 -->
-    <div class="pricing-cards">
+    <div v-else class="pricing-cards">
       <div
         v-for="plan in plans"
         :key="plan.id"
@@ -24,28 +41,32 @@
         :class="{ featured: plan.featured, enterprise: plan.id === 'enterprise' }"
       >
         <div v-if="plan.featured" class="featured-badge">最受欢迎</div>
-        
+
         <div class="card-header">
           <h3 class="plan-name">{{ plan.name }}</h3>
-          <p class="plan-description">{{ plan.description }}</p>
+          <p v-if="plan.description" class="plan-description">{{ plan.description }}</p>
         </div>
 
         <div class="card-price">
-          <template v-if="plan.price === 0">
+          <template v-if="isCustomPricing(plan)">
+            <span class="price-amount">{{ plan.price_display || '定制' }}</span>
+            <span class="price-period">联系我们</span>
+          </template>
+          <template v-else-if="plan.price === 0">
             <span class="price-amount">免费</span>
             <span class="price-period">永久使用</span>
           </template>
           <template v-else>
             <span class="price-currency">{{ currencySymbol }}</span>
             <span class="price-amount">{{ getPrice(plan.price) }}</span>
-            <span class="price-period">/ {{ plan.period }}</span>
+            <span class="price-period">/ {{ plan.period || '月' }}</span>
           </template>
         </div>
 
         <div class="card-features">
           <div
-            v-for="feature in plan.features"
-            :key="feature.text"
+            v-for="(feature, idx) in plan.featureItems"
+            :key="idx"
             class="feature-item"
             :class="{ disabled: !feature.included }"
           >
@@ -65,7 +86,9 @@
             :loading="loadingPlan === plan.id"
             @click="handleSelectPlan(plan)"
           >
-            {{ currentPlan === plan.id ? '当前方案' : '立即开通' }}
+            {{ currentPlan === plan.id
+              ? '当前方案'
+              : (plan.id === 'enterprise' ? '联系销售' : '立即开通') }}
           </el-button>
           <p v-if="currentPlan === plan.id" class="current-plan-text">您正在使用此方案</p>
         </div>
@@ -155,6 +178,9 @@
 <script setup lang="ts">
 /**
  * 定价套餐页面
+ *
+ * 定价数据完全来自后端 GET /api/v1/billing/plans，
+ * 前端不硬编码任何价格与权益口径。
  */
 import { ref, computed, onMounted } from 'vue'
 import {
@@ -167,6 +193,7 @@ import {
   ElTooltip,
   ElDialog,
   ElDivider,
+  ElSkeleton,
   ElMessage
 } from 'element-plus'
 import {
@@ -174,11 +201,10 @@ import {
   Close,
   QuestionFilled,
   CreditCard,
-  Wallet,
-  Goods,
-  Shop
+  WarningFilled
 } from '@element-plus/icons-vue'
 import { billing } from '@/api/modules/billing'
+import type { BillingPlan, BillingPlanFeatureItem } from '@/api/modules/billing'
 
 // Props
 interface Props {
@@ -197,105 +223,33 @@ const emit = defineEmits<{
   (e: 'contact-sales'): void
 }>()
 
+/** 前端视图模型套餐 */
+interface PlanView extends BillingPlan {
+  /** 结构化权益（已归一化，优先取 feature_items，回退解析 features） */
+  featureItems: BillingPlanFeatureItem[]
+}
+
 // 状态
 const currency = ref('CNY')
 const loadingPlan = ref<string | null>(null)
 const showPaymentDialog = ref(false)
-const selectedPlan = ref<any>(null)
+const selectedPlan = ref<PlanView | null>(null)
 const selectedPayment = ref('card')
 const isProcessing = ref(false)
 const activeFaq = ref('1')
 
-// 套餐数据
-const plans = ref([
-  {
-    id: 'free',
-    name: '免费版',
-    description: '适合个人博主入门',
-    price: 0,
-    period: '永久',
-    featured: false,
-    features: [
-      { text: '5 个网站', included: true },
-      { text: '100 次/月 AI 生成', included: true },
-      { text: '基础 SEO 分析', included: true },
-      { text: '5 个关键词追踪', included: true },
-      { text: 'GEO 评分', included: true },
-      { text: '高级 SEO 分析', included: false },
-      { text: 'Answer Block 优化', included: false },
-      { text: '团队协作', included: false },
-      { text: 'API 访问', included: false },
-      { text: '优先支持', included: false }
-    ]
-  },
-  {
-    id: 'pro',
-    name: '专业版',
-    description: '适合专业内容创作者',
-    price: 99,
-    period: '月',
-    featured: true,
-    features: [
-      { text: '无限网站', included: true },
-      { text: '1000 次/月 AI 生成', included: true },
-      { text: '高级 SEO 分析', included: true },
-      { text: '50 个关键词追踪', included: true },
-      { text: 'GEO 评分 + 优化', included: true },
-      { text: 'Answer Block 优化', included: true, tip: '自动生成 FAQ 和 HowTo Schema' },
-      { text: '团队协作（3 人）', included: false, tip: '规划中：持久化未落地，暂未开放' },
-      { text: '基础 API 访问', included: false, tip: 'Open API 仍为实验（仅 health），未正式交付' },
-      { text: '优先邮件支持', included: false },
-      { text: '私有部署', included: false }
-    ]
-  },
-  {
-    id: 'agency',
-    name: '代理版',
-    description: '适合代理机构和团队',
-    price: 299,
-    period: '月',
-    featured: false,
-    features: [
-      { text: '无限网站', included: true },
-      { text: '5000 次/月 AI 生成', included: true },
-      { text: '高级 SEO 分析', included: true },
-      { text: '200 个关键词追踪', included: true },
-      { text: 'GEO 评分 + 优化', included: true },
-      { text: 'Answer Block 优化', included: true },
-      { text: '团队协作（10 人）', included: false, tip: '规划中：持久化未落地，暂未开放' },
-      { text: '完整 API 访问', included: false, tip: 'Open API 仍为实验（仅 health），未正式交付' },
-      { text: '优先支持', included: true },
-      { text: '私有部署', included: false }
-    ]
-  },
-  {
-    id: 'enterprise',
-    name: '企业版',
-    description: '适合大型企业',
-    price: 0,
-    period: '定制',
-    featured: false,
-    features: [
-      { text: '无限网站', included: true },
-      { text: '无限 AI 生成', included: true },
-      { text: '高级 SEO 分析', included: true },
-      { text: '无限关键词追踪', included: true },
-      { text: 'GEO 评分 + 优化', included: true },
-      { text: 'Answer Block 优化', included: true },
-      { text: '无限团队成员', included: true },
-      { text: '完整 API 访问', included: false, tip: 'Open API 仍为实验（仅 health），未正式交付' },
-      { text: '7x24 专属支持', included: true },
-      { text: '私有部署', included: true, tip: '支持本地部署和定制开发' }
-    ]
-  }
-])
+/** 套餐数据（来自 API） */
+const plans = ref<PlanView[]>([])
+/** 首次加载中（显示骨架） */
+const loading = ref(true)
+/** 加载失败信息 */
+const loadError = ref<string | null>(null)
+/** 骨架卡片数量 */
+const skeletonCount = 4
 
-// 支付方式
+// 支付方式（仅信用卡）
 const paymentMethods = ref([
-  { id: 'card', name: '信用卡', icon: CreditCard },
-  { id: 'wallet', name: '钱包', icon: Wallet },
-  { id: 'wechat', name: '微信支付', icon: Goods },
-  { id: 'alipay', name: '支付宝', icon: Shop }
+  { id: 'card', name: '信用卡', icon: CreditCard }
 ])
 
 // 常见问题
@@ -318,7 +272,7 @@ const faqs = ref([
   {
     id: '4',
     question: '支持哪些支付方式？',
-    answer: '我们支持信用卡（Visa、Mastercard、American Express）、微信支付、支付宝以及银行转账。'
+    answer: '我们支持信用卡支付（Visa、Mastercard、American Express）。'
   },
   {
     id: '5',
@@ -338,18 +292,85 @@ function getPrice(price: number): number {
   return price
 }
 
-function handleSelectPlan(plan: any) {
+/**
+ * 是否为定制定价套餐（企业版等）
+ * 后端 price_display 为 "定制" 时命中；也兼容 id === 'enterprise'
+ */
+function isCustomPricing(plan: BillingPlan): boolean {
+  if (plan.price_display && plan.price_display.includes('定制')) {
+    return true
+  }
+  return plan.id === 'enterprise'
+}
+
+/**
+ * 归一化权益结构
+ * 优先使用后端 feature_items；缺失时回退解析 features 字符串数组
+ */
+function normalizeFeatures(plan: BillingPlan): BillingPlanFeatureItem[] {
+  if (plan.feature_items && plan.feature_items.length) {
+    return plan.feature_items.map((item) => ({
+      text: item.text,
+      included: item.included !== false,
+      tip: item.tip,
+    }))
+  }
+
+  // 回退：把 string[] 拆成结构化项
+  return (plan.features || []).map((text) => ({
+    text,
+    included: true,
+  }))
+}
+
+/**
+ * 从后端拉取套餐
+ */
+async function fetchPlans() {
+  loading.value = true
+  loadError.value = null
+
+  try {
+    const res = await billing.plans()
+    // 响应拦截器已解包 body，这里兼容 { plans: [...] } 与 { data: { plans: [...] } } 两种形态
+    const list = res?.plans || res?.data?.plans || []
+
+    if (!Array.isArray(list) || list.length === 0) {
+      loadError.value = '暂未获取到套餐信息，请稍后重试。'
+      plans.value = []
+      return
+    }
+
+    plans.value = list.map((plan) => ({
+      ...plan,
+      price: typeof plan.price === 'number' ? plan.price : 0,
+      featureItems: normalizeFeatures(plan),
+    }))
+  } catch (err: any) {
+    console.error('[Pricing] fetchPlans failed:', err)
+    const detail = err?.response?.data?.detail
+    loadError.value =
+      (typeof detail === 'object' && detail?.message) ||
+      err?.message ||
+      '网络异常，请稍后重试。'
+    plans.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSelectPlan(plan: PlanView) {
   if (plan.id === 'enterprise') {
     handleContactSales()
     return
   }
-  
+
   if (plan.id === props.currentPlan) {
     return
   }
 
   if (plan.price === 0) {
-    // 免费版直接切换
+    // 免费版直接切换，不走 checkout
     loadingPlan.value = plan.id
     setTimeout(() => {
       emit('select', plan.id)
@@ -365,20 +386,24 @@ function handleSelectPlan(plan: any) {
 }
 
 async function handlePayment() {
+  if (!selectedPlan.value) return
+
   isProcessing.value = true
-  
+
   try {
     const res = await billing.checkout(selectedPlan.value.id)
-    // 支付会话已创建，跳转到 Stripe 支付页
-    if (res?.client_secret) {
+
+    // 仅当后端返回 client_secret 时才视为已创建支付会话
+    // 响应拦截器已解包 body，兼容 { client_secret } 与 { data: { client_secret } }
+    if (res?.client_secret || res?.data?.client_secret) {
       emit('select', selectedPlan.value.id)
       ElMessage.success(`已创建 ${selectedPlan.value.name} 支付会话，请完成支付`)
       showPaymentDialog.value = false
-    } else {
-      emit('select', selectedPlan.value.id)
-      ElMessage.success(`已成功开通 ${selectedPlan.value.name}`)
-      showPaymentDialog.value = false
+      return
     }
+
+    // 无 client_secret：支付未配置，绝不能假装开通成功
+    ElMessage.error('支付渠道未配置，暂时无法完成支付。请联系客服协助开通。')
   } catch (err: any) {
     const detail = err?.response?.data?.detail
     const message = typeof detail === 'object' && detail
@@ -396,22 +421,8 @@ function handleContactSales() {
   ElMessage.info('请联系我们获取企业版报价')
 }
 
-// 挂载时从后端获取套餐价格，覆盖硬编码（后端未配置时保持默认）
-onMounted(async () => {
-  try {
-    const res = await billing.plans()
-    if (res?.plans?.length) {
-      const priceMap = Object.fromEntries(res.plans.map((p: { id: string; price: number }) => [p.id, p.price]))
-      plans.value.forEach((p) => {
-        if (priceMap[p.id] !== undefined && p.id !== 'enterprise') {
-          p.price = priceMap[p.id]
-        }
-      })
-    }
-  } catch {
-    // 后端不可用时保留本地套餐数据
-  }
-})
+// 挂载时从后端获取套餐数据
+onMounted(fetchPlans)
 </script>
 
 <style scoped>
@@ -452,14 +463,64 @@ onMounted(async () => {
   margin-bottom: 64px;
 }
 
+/* 加载骨架 */
+.pricing-skeleton {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-bottom: 64px;
+}
+
+.skeleton-card {
+  background: white;
+  border-radius: var(--radius-lg, 16px);
+  padding: 32px;
+  box-shadow: var(--shadow-md);
+}
+
+/* 加载失败 */
+.pricing-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 64px 32px;
+  margin-bottom: 64px;
+  background: white;
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.pricing-error .error-icon {
+  font-size: 48px;
+  color: var(--el-color-danger);
+}
+
+.pricing-error .error-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-strong);
+  margin: 0;
+}
+
+.pricing-error .error-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
 @media (max-width: 1024px) {
-  .pricing-cards {
+  .pricing-cards,
+  .pricing-skeleton {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
 @media (max-width: 640px) {
-  .pricing-cards {
+  .pricing-cards,
+  .pricing-skeleton {
     grid-template-columns: 1fr;
   }
 }
@@ -659,7 +720,7 @@ onMounted(async () => {
 
 .payment-methods {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
 
