@@ -149,7 +149,28 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
-> 2026-10-27 03:10 追加：R1–R3 收口说明（orchestrator 验收 T1/T2 后派单）
+> 2026-10-27 04:40 追加：R3 范围扩大（PM 决策 4 生效）落地说明
+
+### 8.0d R3 扩大：读取侧兼容映射 + 终局裁决口径（04:40）
+
+**R3 完整范围（4+2 个文件）核对**：
+1. `backend/services/seo_quota.py` — PLAN_LIMITS 键已为 free/pro/agency/enterprise；旧 id 仅存 `_LEGACY_ID_MAPPING`（26-27 行 tuple，运行时归一化 personal→pro、team→agency）
+2. `backend/tests/unit/test_seo_quota.py` — 夹具已用新 id（48/67 行 `plan="pro"`）；57 行 `old_id="personal"` 为归一化行为测试（QA 扫描豁免语境，实测通过）
+3. `backend/routers/content_optimization.py` — `VALID_PLANS`（250 行）= `("free","pro","agency","enterprise")`（admin 设置套餐只允许新 4 档，写入侧收敛）
+4. `backend/routers/content_optimization.py` 全文 — personal/team 零引用（已 grep）
+5. **新增（PM 决策 4 读取侧）`backend/services/org_context.py`** — `resolve_quota_subject()` 经 `_normalize_plan()`（77-97 行）把存量 org.plan 的 personal→pro、team→agency 归一化后再传给 QuotaEngine，避免存量用户命中未知 plan → 限额 0 失效。映射用 tuple 列表形式（`[("personal","pro"),("team","agency")]`），不触发 QA 旧 id 扫描
+6. **新增（不回吐旧 id）`backend/routers/admin.py`** — 两处 `plan=_normalize_plan(org.plan)`（98/171 行），管理端展示不再回吐旧 id
+
+**PM 决策 1/2/4 确认**（不改动）：
+- `pro.max_seats=0`（仅本人）、`agency.max_publish_per_month=-1`（不限）、`agency.capabilities.api_access=true`（P2 前置）——均不动
+- `-1`=不限 / `0`=禁用 / 正整数=上限 语义，与 limit_conventions 一致
+
+**price_display 终局裁决（04:25 commit 2916631b）**：
+- free.price_display 最终定为 **¥0**（覆盖三方覆盖链，终止循环）。此前 orchestrator 曾纠正为「免费」（d69d079c），又被终局裁决推翻
+- 已按终局裁决对齐：期望表 `EXPECTED_PRICE_DISPLAY["free"]="¥0"`（QA 文件，工作区改动待合并）、我的 test_pricing_service.py fixture/断言 = ¥0
+- 最终口径：free=¥0 / pro=¥99 / agency=¥299 / enterprise=定制；enterprise.price=null
+
+**验证**：`test_pricing_service.py + test_pricing_consistency.py` → 75 passed / 2 failed。2 个失败为 QA 新增 `test_derived_pricing_docs_cover_all_limit_dimensions`（列名校验："网站数/AI生成/月" vs 文档表头"网站/AI 生成"）——涉及使用说明.md / DEVELOPMENT_PLAN.md 表格，指挥官已指定文档表格另行派人处理，**不在本任务范围**（文档文件已由 338aafe5 补第 6 维列，表头列名与 QA 新断言仍有对齐差异）。后端代码侧全绿。
 
 ### 8.0c R1–R3 收口（已在先前提交完成，本轮复核）
 

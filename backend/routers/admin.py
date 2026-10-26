@@ -21,6 +21,7 @@ from backend.models.db_models import User
 from backend.models.organization_models import Organization, OrganizationMember
 from backend.core.database import SessionLocal
 from backend.middleware.auth_middleware import get_current_user
+from backend.services.org_context import _normalize_plan
 
 router = APIRouter(prefix="/api/v1/admin", tags=["管理后台"])
 
@@ -94,7 +95,7 @@ async def list_users(
             if u.organization_id:
                 org = db.query(Organization).filter(Organization.id == u.organization_id).first()
                 if org:
-                    plan = org.plan
+                    plan = _normalize_plan(org.plan)
             result.append(AdminUserResponse(
                 id=u.id,
                 username=u.username,
@@ -167,7 +168,7 @@ async def list_organizations(
             result.append(AdminOrgResponse(
                 id=org.id,
                 name=org.name,
-                plan=org.plan,
+                plan=_normalize_plan(org.plan),
                 member_count=member_count,
                 created_at=str(org.created_at) if org.created_at else None,
             ))

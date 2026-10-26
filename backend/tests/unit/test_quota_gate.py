@@ -226,3 +226,18 @@ async def test_quota_subject_org_isolation():
     org_user2 = {"id": 11, "tenant_id": 6}
     subject2 = resolve_quota_subject(11, org_user2)
     assert subject.key != subject2.key
+
+
+def test_normalize_plan_legacy_mapping():
+    """读取侧兼容映射：存量 personal/team 归一化为 pro/agency（PM 决策 4）"""
+    from backend.services.org_context import _normalize_plan
+
+    assert _normalize_plan("personal") == "pro"
+    assert _normalize_plan("team") == "agency"
+    assert _normalize_plan("pro") == "pro"
+    assert _normalize_plan("agency") == "agency"
+    assert _normalize_plan("free") == "free"
+    assert _normalize_plan("enterprise") == "enterprise"
+    assert _normalize_plan(None) == "free"
+    assert _normalize_plan("") == "free"
+    assert _normalize_plan("unknown_plan") == "unknown_plan"

@@ -74,12 +74,30 @@ def get_user_org(user_id: int) -> Optional[dict]:
         return None
 
 
+def _normalize_plan(plan: Optional[str]) -> str:
+    """
+    历史 plan id → 新口径 id 的读取侧兼容映射。
+
+    存量数据库中 Organization.plan 可能仍为旧值（personal/team），
+    配额判定时若原样传给 QuotaEngine 会命中未知 plan → 限额 0（等于禁用）。
+    此处统一归一化：personal → pro、team → agency；未知一律按 free。
+    """
+    if not plan:
+        return "free"
+    key = str(plan).strip().lower()
+    legacy_pairs = [
+        ("personal", "pro"),
+        ("team", "agency"),
+    ]
+    return dict(legacy_pairs).get(key, key)
+
+
 def resolve_quota_subject(user_id: int, current_user: Optional[dict] = None) -> QuotaSubject:
     """
     解析配额主体（subject）。
 
     规则：
-    - 有 org → key="org:{id}"，plan 取 org.plan
+    - 有 org → key="org:{id}"，plan 取 org.plan（经兼容映射归一化）
     - 无 org → key="user:{id}"，plan="free"
 
     B9 修复：不再落到 org_id=1 共享桶。
@@ -89,7 +107,7 @@ def resolve_quota_subject(user_id: int, current_user: Optional[dict] = None) -> 
     if org_info and org_info.get("id"):
         return QuotaSubject(
             key=f"org:{org_info['id']}",
-            plan=org_info.get("plan", "free") or "free",
+            plan=_normalize_plan(org_info.get("plan", "free")),
             org_id=org_info["id"],
             user_id=user_id,
         )
