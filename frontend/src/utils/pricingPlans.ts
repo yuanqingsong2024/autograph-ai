@@ -137,7 +137,7 @@ export function normalizeExcludedFeatures(
  *
  * 文案规范见 docs/design/ui-design-pricing-p0.md §9A.1 / §9A.6：
  * 直接展示带数字的硬额度（如"最多 5 个网站"），企业版用"不限"，
- * 避免"无限"表述。数字与单位不得拆行。
+ * 不使用表示无穷的字样。数字与单位不得拆行。
  */
 export interface PlanQuotaItem {
   /** 数值，-1 表示不限 */
@@ -223,4 +223,92 @@ export function normalizeQuotas(plan: RawPlan): PlanQuotaItem[] {
   }
 
   return items;
+}
+
+/**
+ * 额度类文案特征词
+ *
+ * 用于把 feature_items 拆成「资源额度」与「功能权益」两区（设计 §9A.1）：
+ * 额度类是带数字的硬额度（如"最多 5 个网站""每月 1000 次 AI 生成"），
+ * 功能类是能力描述（如"基础 SEO 分析""Answer Block 优化"）。
+ * 由于后端 feature_items 可能混排两者，这里按关键词启发式归类。
+ */
+const QUOTA_KEYWORDS = [
+  "网站",
+  "AI 生成",
+  "关键词",
+  "发布",
+  "席位",
+  "审计",
+] as const;
+
+function isQuotaLikeText(text: string): boolean {
+  return QUOTA_KEYWORDS.some((kw) => text.includes(kw));
+}
+
+/**
+ * 归一化「功能权益」（不含额度类）
+ *
+ * 设计 §9A.1：额度数字区与功能权益区分离。
+ * 从 feature_items 中剔除带硬额度数字的条目，避免与 normalizeQuotas 重复。
+ */
+export function normalizeFunctionalFeatures(
+  plan: RawPlan,
+): BillingPlanFeatureItem[] {
+  return normalizeFeatures(plan).filter((item) => !isQuotaLikeText(item.text));
+}
+
+/**
+ * 移动端折叠摘要文案（设计 §9A.9）
+ *
+ * 规则：最多 2 个关键额度（网站 + 生成次数），用 `·` 分隔；
+ * 企业版显示 `定制 · 不限资源`；无 limits 时回退为价格行。
+ */
+export function normalizeSummary(plan: RawPlan): string {
+  const limits: Record<string, number> = plan.limits || {};
+  const pick = (...keys: string[]): number | undefined => {
+    for (const k of keys) {
+      const v = limits[k];
+      if (typeof v === "number") return v;
+    }
+    return undefined;
+  };
+
+  // 企业版固定"定制 · 不限资源"（设计 §9A.9 表格）
+  if (isCustomPricing(plan)) return "定制 · 不限资源";
+
+  const websites = pick("max_websites");
+  const generations = pick(
+    "max_ai_generation_per_month",
+    "ai_generation_per_month",
+  );
+
+  const parts: string[] = [];
+  if (websites !== undefined && websites !== 0) {
+    parts.push(websites < 0 ? "不限网站" : `${websites} 网站`);
+  }
+  if (generations !== undefined && generations !== 0) {
+    parts.push(generations < 0 ? "不限生成" : `${generations} 次/月 生成`);
+  }
+
+  if (parts.length) return parts.join(" · ");
+  if (isFreePlan(plan)) return "免费";
+  // 回退：用价格展示文案（可能为 null/缺失），避免硬编码具体金额
+  return plan.price_display || "查看详情";
+}
+
+/**
+ * 移动端折叠互斥逻辑（设计 §9A.5 / §9A.9）
+ *
+ * - pro 卡固定展开，不受互斥影响
+ * - 其余卡一次只展开一张：展开新卡时旧卡自动收起
+ * - 点击已展开的卡 → 收起（返回 null）
+ */
+export function nextExpandedNonProId(
+  current: string | null,
+  target: string,
+): string | null {
+  if (target === "pro") return current;
+  if (current === target) return null;
+  return target;
 }

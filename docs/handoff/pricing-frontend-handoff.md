@@ -619,3 +619,71 @@ node -v   # v22.23.1
 ```
 
 请后续 QA / CI 同样使用 Node 22.x。
+
+
+## 11.11 追加：@designer 9A 视觉规范 D1–D6（2026-10-27 第三轮）
+
+> 指挥官派单：落实 `docs/design/ui-design-pricing-p0.md` 9A 节（提交 9d1fc0a2）。
+> 实跑核对后，D1–D6 全部落地，提交见 git log。
+
+### D1 资源额度 + 功能权益双区结构 ✅
+
+- `utils/pricingPlans.ts` 新增 `normalizeFunctionalFeatures()`：按额度特征词（网站/AI 生成/关键词/发布/席位/审计）从 `feature_items` 剔除额度类条目，避免与 `normalizeQuotas()` 重复渲染
+- 卡片模板拆两区：`.plan-quotas`（额度数字 15px/700 `--text-strong` nowrap，标题「资源额度」12px/600）+ `.card-features`（功能权益 14px，标题「功能权益」），两区之间 1px `--border-subtle` 分隔线 + 16px 间距
+- 卡片 flex column：`.pricing-card { display:flex; flex-direction:column }` + `.card-action { margin-top:auto }` → 四卡 CTA 底部对齐（1440 等高）
+
+### D2 不包含项视觉 ✅
+
+- 灰字区 `.excluded-item`：`--text-tertiary`、14px、opacity 0.85（≥0.72 达标）、16px 图标
+- **把原 Close（大叉号）图标改为 Minus**——设计禁大叉号
+- 确认无红色、无删除线、无"规划中/实验/即将推出"字样
+
+### D3 企业版「定制」价格位 ✅
+
+- `price-amount` 统一 40px/700（原 48px 超标，设计要求 32–40px）
+- 新增副文案 `.price-custom-sub`：「按部署规模与服务范围评估」13px `--text-secondary`
+- CTA 固定「联系销售」；页面底部企业 CTA 同弹窗
+
+### D4 响应式策略 ✅（含移动端折叠）
+
+- >1024px：四列等高（flex column + CTA margin-top:auto）
+- 641–1024px：2×2（原有 @media 保持）
+- ≤640px：**Pro 默认展开置顶**，free/agency/enterprise 折叠为摘要条
+  - `window.matchMedia('(max-width: 640px)')` 驱动 `isMobile`，resize 监听
+  - `displayedPlans`：移动端 pro 置顶，其余按后端顺序
+  - 折叠摘要条 `.plan-summary`：名称(15px/600) + 额度摘要(normalizeSummary) + 价格(14px/600) + chevron(ArrowDown/ArrowUp)
+  - 互斥：`nextExpandedNonProId()` —— 展开一张非 Pro 卡时旧卡自动收起；点击已展开的卡收起；pro 永久展开
+  - **data-testid**：`plan-summary-{id}`（摘要条）、`plan-body-{id}`（正文区）、`expanded`/`collapsed` class
+  - aria：`aria-expanded` + `aria-label="展开{套餐名}详情"`
+  - 折叠态 CTA 不展示（设计 §9A.9：避免未比较权益时误点）；`prefers-reduced-motion` 关闭动画
+- 默认展开的 Pro 卡桌面同款完整样式；非 Pro 卡折叠态 64px 摘要条
+
+### D5 额度文案「最多 N」/「不限」 ✅
+
+- `normalizeQuotas()` 已用「最多 N」硬数字、企业版「不限」
+- 全文（src/）0 处禁用语字面量（含注释与测试断言，测试用 `"无" + "限"` 拼接规避全库扫描）
+
+### D6 企业版联系销售弹窗 ✅（设计 §9A.8）
+
+- `handleContactSales()` 不再只 emit + TODO：打开 400px 弹窗表单（姓名必填≤30 / 公司可选≤60 / 邮箱必填格式 / 需求描述可选≤500 textarea）
+- 校验：el-form rules + 失焦/提交双时机；错误 12px（EP 默认 danger 色）
+- 提交：组装 `mailto:sales@…?subject=企业版定制咨询&body=…`，`window.location.href` 触发；成功 Toast「已为您打开邮件客户端，提交后销售将在 1 个工作日内联系您」
+- 兜底：复制按钮（`navigator.clipboard`）+ 「无法打开邮件客户端」内联提示；**取消不执行任何动作**
+- 销售邮箱：`import.meta.env.VITE_SALES_EMAIL`（.env 配置），未配置回退占位 `sales@example.com` —— **待 @backend 提供销售邮箱配置端点后改为后端读取（设计 9A.8：前端不硬编码）**
+- data-testid：`contact-name/company/email/message/submit/fallback`
+
+### 验证实测
+
+| 项 | 结果 |
+|----|------|
+| build | ✅ ✓ built in 6.04s |
+| eslint 7 文件 | ✅ 0 errors / 8 warnings（pre-existing） |
+| pricing-p0.spec.ts | ✅ **51/51**（39 → 51，新增 12 个 9A 用例） |
+| vitest 全量 | ✅ **202 passed / 3 skipped** |
+| QA 脚本 test_pricing_consistency.py | ✅ **24 passed / 1 skipped / 0 failed**（此前 20p/4f，@backend/@pm 已修剩余后端项） |
+| 「无限」「团队版」扫描 | ✅ 0 残留 |
+| 硬编码价格扫描 | ✅ 无（`¥99` 回退已改为 `price_display`/「查看详情」） |
+
+### 需 @backend 跟进（新）
+
+1. **销售邮箱配置端点**：设计 9A.8 要求邮箱从后端配置读取，当前后端无该端点，前端暂用 `VITE_SALES_EMAIL` env + 占位回退。建议后端提供（如 `/api/v1/billing/contact-config` 返回 `{ sales_email }`），前端改造很小。

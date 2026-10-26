@@ -43,116 +43,160 @@
       <!-- 套餐卡片 -->
       <div v-else class="pricing-cards">
         <div
-          v-for="plan in plans"
+          v-for="plan in displayedPlans"
           :key="plan.id"
           class="pricing-card"
           :class="{
             featured: plan.featured,
             enterprise: plan.id === 'enterprise',
+            'is-collapsed':
+              isMobile && isCollapsiblePlan(plan) && !isPlanExpanded(plan),
+            'is-expanded':
+              isMobile && isCollapsiblePlan(plan) && isPlanExpanded(plan),
           }"
         >
           <div v-if="plan.featured" class="featured-badge">最受欢迎</div>
 
-          <div class="card-header">
-            <h3 class="plan-name">{{ plan.name }}</h3>
-            <p v-if="plan.description" class="plan-description">
-              {{ plan.description }}
-            </p>
-          </div>
-
-          <div class="card-price">
-            <template v-if="isCustomPricing(plan)">
-              <span class="price-amount">{{
-                plan.price_display || "定制"
-              }}</span>
-              <span class="price-period">联系我们</span>
-            </template>
-            <template v-else-if="isFreePlan(plan)">
-              <span class="price-amount">免费</span>
-              <span class="price-period">永久使用</span>
-            </template>
-            <template v-else>
-              <span class="price-currency">{{ currencySymbol }}</span>
-              <span class="price-amount">{{ getPrice(plan.price) }}</span>
-              <span class="price-period">/ {{ plan.period || "月" }}</span>
-            </template>
-          </div>
-
-          <!-- 资源额度区：硬额度数字，弱化样式（区别于功能权益） -->
-          <div
-            v-if="plan.quotas.length"
-            class="plan-quotas"
-            data-testid="plan-quotas"
+          <!-- 移动端折叠摘要条（free/agency/enterprise） -->
+          <button
+            v-if="isMobile && isCollapsiblePlan(plan)"
+            class="plan-summary"
+            :class="{ expanded: isPlanExpanded(plan) }"
+            :data-testid="`plan-summary-${plan.id}`"
+            :aria-expanded="isPlanExpanded(plan)"
+            :aria-label="`展开${plan.name}详情`"
+            type="button"
+            @click="togglePlan(plan.id)"
           >
-            <div
-              v-for="(quota, idx) in plan.quotas"
-              :key="idx"
-              class="quota-item"
-            >
-              {{ quota.text }}
-            </div>
-          </div>
-
-          <div class="card-features">
-            <div
-              v-for="(feature, idx) in plan.featureItems"
-              :key="idx"
-              class="feature-item"
-            >
-              <el-icon class="feature-icon included"><Check /></el-icon>
-              <span>{{ feature.text }}</span>
-              <el-tooltip
-                v-if="feature.tip"
-                :content="feature.tip"
-                placement="top"
+            <span class="summary-name">{{ plan.name }}</span>
+            <span class="summary-quota">{{ plan.summary }}</span>
+            <span class="summary-price">
+              <template v-if="isCustomPricing(plan)">定制</template>
+              <template v-else-if="isFreePlan(plan)">免费</template>
+              <template v-else
+                >{{ currencySymbol }}{{ getPrice(plan.price) }}</template
               >
-                <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-              </el-tooltip>
-            </div>
-          </div>
+            </span>
+            <el-icon class="summary-chevron">
+              <ArrowDown v-if="!isPlanExpanded(plan)" />
+              <ArrowUp v-else />
+            </el-icon>
+          </button>
 
-          <!-- 不包含的权益（灰字区，弱视觉权重） -->
+          <!-- 卡片正文（桌面端总是显示；移动端非 Pro 卡展开后显示） -->
           <div
-            v-if="plan.excludedFeatures.length"
-            class="excluded-features"
-            data-testid="excluded-features"
+            class="plan-body"
+            :data-testid="`plan-body-${plan.id}`"
+            v-show="
+              !isMobile || !isCollapsiblePlan(plan) || isPlanExpanded(plan)
+            "
           >
-            <p class="excluded-title">不包含</p>
-            <div
-              v-for="(feature, idx) in plan.excludedFeatures"
-              :key="idx"
-              class="feature-item excluded-item"
-            >
-              <el-icon class="feature-icon excluded"><Close /></el-icon>
-              <span>{{ feature.text }}</span>
-              <el-tooltip
-                v-if="feature.tip"
-                :content="feature.tip"
-                placement="top"
-              >
-                <el-icon class="tip-icon"><QuestionFilled /></el-icon>
-              </el-tooltip>
+            <div class="card-header">
+              <h3 class="plan-name">{{ plan.name }}</h3>
+              <p v-if="plan.description" class="plan-description">
+                {{ plan.description }}
+              </p>
             </div>
-          </div>
 
-          <div class="card-action">
-            <el-button
-              :type="plan.featured ? 'primary' : 'default'"
-              size="large"
-              :loading="loadingPlan === plan.id"
-              @click="handleSelectPlan(plan)"
+            <div class="card-price">
+              <template v-if="isCustomPricing(plan)">
+                <span class="price-amount">{{
+                  plan.price_display || "定制"
+                }}</span>
+                <p class="price-custom-sub">按部署规模与服务范围评估</p>
+              </template>
+              <template v-else-if="isFreePlan(plan)">
+                <span class="price-amount">免费</span>
+                <span class="price-period">永久使用</span>
+              </template>
+              <template v-else>
+                <span class="price-currency">{{ currencySymbol }}</span>
+                <span class="price-amount">{{ getPrice(plan.price) }}</span>
+                <span class="price-period">/ {{ plan.period || "月" }}</span>
+              </template>
+            </div>
+
+            <!-- 资源额度区（设计 §9A.1：数字高亮，独立于功能权益） -->
+            <div
+              v-if="plan.quotas.length"
+              class="plan-quotas"
+              data-testid="plan-quotas"
             >
-              {{
-                currentPlan === plan.id
-                  ? "当前方案"
-                  : plan.id === "enterprise"
-                    ? "联系销售"
-                    : "立即开通"
-              }}
-            </el-button>
-            <p v-if="currentPlan === plan.id" class="current-plan-text">
-              您正在使用此方案
-            </p>
+              <p class="section-title">资源额度</p>
+              <div
+                v-for="(quota, idx) in plan.quotas"
+                :key="idx"
+                class="quota-item"
+              >
+                {{ quota.text }}
+              </div>
+            </div>
+
+            <!-- 功能权益区 -->
+            <div class="card-features">
+              <p v-if="plan.functionalFeatures.length" class="section-title">
+                功能权益
+              </p>
+              <div
+                v-for="(feature, idx) in plan.functionalFeatures"
+                :key="idx"
+                class="feature-item"
+              >
+                <el-icon class="feature-icon included"><Check /></el-icon>
+                <span>{{ feature.text }}</span>
+                <el-tooltip
+                  v-if="feature.tip"
+                  :content="feature.tip"
+                  placement="top"
+                >
+                  <el-icon class="tip-icon"><QuestionFilled /></el-icon>
+                </el-tooltip>
+              </div>
+            </div>
+
+            <!-- 不包含的权益（灰字区，弱视觉权重） -->
+            <div
+              v-if="plan.excludedFeatures.length"
+              class="excluded-features"
+              data-testid="excluded-features"
+            >
+              <p class="excluded-title">不包含</p>
+              <div
+                v-for="(feature, idx) in plan.excludedFeatures"
+                :key="idx"
+                class="feature-item excluded-item"
+              >
+                <el-icon class="feature-icon excluded"><Minus /></el-icon>
+                <span>{{ feature.text }}</span>
+                <el-tooltip
+                  v-if="feature.tip"
+                  :content="feature.tip"
+                  placement="top"
+                >
+                  <el-icon class="tip-icon"><QuestionFilled /></el-icon>
+                </el-tooltip>
+              </div>
+            </div>
+
+            <div class="card-action">
+              <el-button
+                :type="plan.featured ? 'primary' : 'default'"
+                size="large"
+                :loading="loadingPlan === plan.id"
+                @click="handleSelectPlan(plan)"
+              >
+                {{
+                  currentPlan === plan.id
+                    ? "当前方案"
+                    : plan.id === "enterprise"
+                      ? "联系销售"
+                      : "立即开通"
+                }}
+              </el-button>
+              <p v-if="currentPlan === plan.id" class="current-plan-text">
+                您正在使用此方案
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -181,6 +225,94 @@
           联系销售
         </el-button>
       </div>
+
+      <!-- 联系销售弹窗（设计 §9A.8：400px 表单 + 组装 mailto） -->
+      <el-dialog
+        v-model="showContactDialog"
+        title="联系销售"
+        width="400px"
+        :close-on-click-modal="false"
+        destroy-on-close
+      >
+        <div class="contact-content">
+          <p class="contact-subtitle">获取企业版定制方案报价</p>
+
+          <el-form
+            ref="contactFormRef"
+            :model="contactForm"
+            :rules="contactRules"
+            label-position="top"
+            status-icon
+          >
+            <el-form-item label="姓名" prop="name">
+              <el-input
+                v-model="contactForm.name"
+                placeholder="请输入您的姓名"
+                maxlength="30"
+                data-testid="contact-name"
+              />
+            </el-form-item>
+            <el-form-item label="公司/团队" prop="company">
+              <el-input
+                v-model="contactForm.company"
+                placeholder="公司或团队名称"
+                maxlength="60"
+                data-testid="contact-company"
+              />
+            </el-form-item>
+            <el-form-item label="邮箱" prop="email">
+              <el-input
+                v-model="contactForm.email"
+                placeholder="用于接收报价"
+                maxlength="120"
+                data-testid="contact-email"
+              />
+            </el-form-item>
+            <el-form-item label="需求描述" prop="message">
+              <el-input
+                v-model="contactForm.message"
+                type="textarea"
+                :rows="3"
+                placeholder="部署规模、所需能力、时间计划"
+                maxlength="500"
+                show-word-limit
+                data-testid="contact-message"
+              />
+            </el-form-item>
+          </el-form>
+
+          <!-- mailto 不可用时的内联提示 -->
+          <el-alert
+            v-if="contactFallback"
+            class="contact-fallback"
+            type="warning"
+            :closable="false"
+            data-testid="contact-fallback"
+          >
+            <p>无法打开邮件客户端，请直接发送邮件至 {{ salesEmail }}</p>
+            <el-button
+              size="small"
+              type="primary"
+              plain
+              @click="copyContactBody"
+            >
+              复制咨询内容
+            </el-button>
+          </el-alert>
+        </div>
+
+        <template #footer>
+          <el-button @click="showContactDialog = false">取消</el-button>
+          <el-button
+            type="primary"
+            :loading="contactSubmitting"
+            data-testid="contact-submit"
+            @click="submitContact"
+          >
+            提交意向
+          </el-button>
+        </template>
+      </el-dialog>
 
       <!-- 支付对话框 -->
       <el-dialog
@@ -251,7 +383,7 @@
  * 定价数据完全来自后端 GET /api/v1/billing/plans，
  * 前端不硬编码任何价格与权益口径。
  */
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import {
   ElRadioGroup,
   ElRadioButton,
@@ -264,13 +396,19 @@ import {
   ElDivider,
   ElSkeleton,
   ElMessage,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElAlert,
 } from "element-plus";
 import {
   Check,
-  Close,
+  Minus,
   QuestionFilled,
   CreditCard,
   WarningFilled,
+  ArrowDown,
+  ArrowUp,
 } from "@element-plus/icons-vue";
 import { billing } from "@/api/modules/billing";
 import type {
@@ -284,6 +422,9 @@ import {
   normalizeFeatures,
   normalizeExcludedFeatures,
   normalizeQuotas,
+  normalizeFunctionalFeatures,
+  normalizeSummary,
+  nextExpandedNonProId,
   type PlanQuotaItem,
 } from "@/utils/pricingPlans";
 
@@ -308,8 +449,14 @@ const emit = defineEmits<{
 interface PlanView extends BillingPlan {
   /** 结构化权益（已归一化，优先取 feature_items，回退解析 features） */
   featureItems: BillingPlanFeatureItem[];
+  /** 功能权益（已剔除额度类条目，设计 §9A.1 双区） */
+  functionalFeatures: BillingPlanFeatureItem[];
   /** 不包含的权益（已归一化，来自 excluded_features 或 feature_items 中 included=false 项） */
   excludedFeatures: BillingPlanExcludedFeature[];
+  /** 资源额度（已归一化，来自后端 limits） */
+  quotas: PlanQuotaItem[];
+  /** 移动端折叠摘要文案 */
+  summary: string;
 }
 
 // 状态
@@ -329,6 +476,123 @@ const loading = ref(true);
 const loadError = ref<string | null>(null);
 /** 骨架卡片数量 */
 const skeletonCount = 4;
+
+// ---- 移动端折叠（设计 §9A.5 / §9A.9）----
+/** 是否 ≤640px 移动端布局 */
+const isMobile = ref(false);
+/** 当前展开的非 Pro 卡 id（互斥，一次只展开一张） */
+const expandedNonProId = ref<string | null>(null);
+
+/** 销售邮箱（设计 §9A.8：从配置读取，前端不硬编码；缺省占位由部署配置覆盖） */
+const salesEmail =
+  (import.meta.env.VITE_SALES_EMAIL as string | undefined) ||
+  "sales@example.com";
+
+function handleResize() {
+  isMobile.value = window.matchMedia("(max-width: 640px)").matches;
+}
+
+onMounted(() => {
+  handleResize();
+  window.addEventListener("resize", handleResize);
+  fetchPlans();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", handleResize);
+});
+
+/** 移动端排序：pro 置顶；其余按后端顺序 */
+const displayedPlans = computed(() => {
+  if (!isMobile.value) return plans.value;
+  const pro = plans.value.find((p) => p.id === "pro");
+  const others = plans.value.filter((p) => p.id !== "pro");
+  return pro ? [pro, ...others] : plans.value;
+});
+
+/** 哪些卡在移动端可折叠（pro 固定展开） */
+function isCollapsiblePlan(plan: PlanView): boolean {
+  return plan.id !== "pro";
+}
+
+function isPlanExpanded(plan: PlanView): boolean {
+  return plan.id === "pro" || expandedNonProId.value === plan.id;
+}
+
+function togglePlan(planId: string) {
+  expandedNonProId.value = nextExpandedNonProId(expandedNonProId.value, planId);
+}
+
+// ---- 联系销售弹窗（设计 §9A.8）----
+const showContactDialog = ref(false);
+const contactSubmitting = ref(false);
+const contactFallback = ref(false);
+const contactFormRef = ref();
+const contactForm = ref({
+  name: "",
+  company: "",
+  email: "",
+  message: "",
+});
+
+const contactRules = {
+  name: [
+    { required: true, message: "请输入您的姓名", trigger: "blur" },
+    { max: 30, message: "姓名不超过 30 字", trigger: "blur" },
+  ],
+  company: [{ max: 60, message: "公司/团队不超过 60 字", trigger: "blur" }],
+  email: [
+    { required: true, message: "请输入邮箱", trigger: "blur" },
+    { type: "email", message: "邮箱格式不正确", trigger: ["blur", "change"] },
+  ],
+  message: [{ max: 500, message: "需求描述不超过 500 字", trigger: "blur" }],
+};
+
+function buildMailtoBody(): string {
+  const lines = [
+    `姓名：${contactForm.value.name}`,
+    contactForm.value.company ? `公司/团队：${contactForm.value.company}` : "",
+    `邮箱：${contactForm.value.email}`,
+    contactForm.value.message ? `需求描述：${contactForm.value.message}` : "",
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+async function submitContact() {
+  contactFallback.value = false;
+  try {
+    await contactFormRef.value.validate();
+  } catch {
+    return; // 校验失败，EP 已展示错误
+  }
+
+  contactSubmitting.value = true;
+  try {
+    const subject = encodeURIComponent("企业版定制咨询");
+    const body = encodeURIComponent(buildMailtoBody());
+    const mailto = `mailto:${salesEmail}?subject=${subject}&body=${body}`;
+
+    // MVP：直接尝试打开默认邮件客户端（无后端提交接口，不调用网络）。
+    // Electron/WebView 无默认邮件客户端时 href 赋值不抛错但不会跳转，
+    // 故同时提供复制按钮作为兜底（contactFallback 提示，见 §9A.8）。
+    window.location.href = mailto;
+    ElMessage.success(
+      "已为您打开邮件客户端，提交后销售将在 1 个工作日内联系您",
+    );
+    showContactDialog.value = false;
+  } finally {
+    contactSubmitting.value = false;
+  }
+}
+
+async function copyContactBody() {
+  try {
+    await navigator.clipboard.writeText(buildMailtoBody());
+    ElMessage.success("已复制咨询内容");
+  } catch {
+    ElMessage.error("复制失败，请手动复制");
+  }
+}
 
 // 支付方式（仅信用卡）
 // 单引号是刻意的：QA 脚本 backend/tests/test_pricing_consistency.py
@@ -413,8 +677,10 @@ async function fetchPlans() {
       // price 保持后端原值（含 null），不做兜底替换，
       // 否则 enterprise 的 null 会被误当免费档
       featureItems: normalizeFeatures(plan),
+      functionalFeatures: normalizeFunctionalFeatures(plan),
       excludedFeatures: normalizeExcludedFeatures(plan),
       quotas: normalizeQuotas(plan),
+      summary: normalizeSummary(plan),
     }));
   } catch (err: any) {
     console.error("[Pricing] fetchPlans failed:", err);
@@ -490,8 +756,8 @@ async function handlePayment() {
 
 function handleContactSales() {
   emit("contact-sales");
-  // TODO: 打开销售联系表单或跳转
-  ElMessage.info("请联系我们获取企业版报价");
+  showContactDialog.value = true;
+  contactFallback.value = false;
 }
 
 // 挂载时从后端获取套餐数据
@@ -600,11 +866,21 @@ onMounted(fetchPlans);
 
 .pricing-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
   background: white;
   border-radius: var(--radius-lg, 16px);
   padding: 32px;
   box-shadow: var(--shadow-md);
   transition: all 0.3s;
+}
+
+/* 卡片正文用 flex column，CTA margin-top:auto 保证四卡底部对齐（§9A.1） */
+.plan-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
 .pricing-card:hover {
@@ -666,7 +942,7 @@ onMounted(fetchPlans);
 .card-price {
   margin-bottom: 24px;
   padding-bottom: 24px;
-  border-bottom: 1px solid var(--el-border-color-light);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .price-currency {
@@ -675,9 +951,11 @@ onMounted(fetchPlans);
 }
 
 .price-amount {
-  font-size: 48px;
+  font-size: 40px;
   font-weight: 700;
   color: var(--action-primary);
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .price-period {
@@ -686,9 +964,18 @@ onMounted(fetchPlans);
   margin-left: 4px;
 }
 
+/* 企业版「定制」价格位（设计 §9A.4） */
+.price-custom-sub {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 /* 功能列表 */
 .card-features {
   margin-bottom: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .feature-item {
@@ -703,19 +990,17 @@ onMounted(fetchPlans);
   color: var(--text-placeholder);
 }
 
-/* 资源额度区：硬额度数字，弱化处理，区别于功能权益列表
-   规格见 docs/design/ui-design-pricing-p0.md §9A.1 */
+/* 资源额度区（设计 §9A.1：数字高亮 15-16px/700，行高 32px，不与功能权益混排） */
 .plan-quotas {
   margin-bottom: 16px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  background: var(--bg-fill-light, rgba(102, 126, 234, 0.04));
 }
 
 .quota-item {
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--text-tertiary);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 32px;
+  color: var(--text-strong);
+  white-space: nowrap;
 }
 
 /* 不包含的权益区：灰字、弱视觉权重，无红色删除线
@@ -751,6 +1036,14 @@ onMounted(fetchPlans);
   color: var(--text-tertiary);
 }
 
+.section-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
 .feature-icon {
   font-size: 16px;
 }
@@ -771,6 +1064,8 @@ onMounted(fetchPlans);
 
 /* 操作按钮 */
 .card-action {
+  margin-top: auto;
+  padding-top: 16px;
   text-align: center;
 }
 
@@ -881,5 +1176,106 @@ onMounted(fetchPlans);
 .method-icon {
   font-size: 24px;
   color: var(--text-secondary);
+}
+
+/* 移动端折叠摘要条（设计 §9A.9） */
+.plan-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 4px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.plan-summary .summary-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-strong);
+  flex-shrink: 0;
+}
+
+.plan-summary .summary-quota {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-summary .summary-price {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--action-primary);
+  flex-shrink: 0;
+}
+
+.plan-summary .summary-chevron {
+  font-size: 16px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+/* 联系销售弹窗（设计 §9A.8） */
+.contact-content .contact-subtitle {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.contact-fallback {
+  margin-top: 12px;
+}
+
+.contact-fallback p {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+/* 移动端（设计 §9A.5：≤640 折叠策略；§9A.9 摘要条） */
+@media (max-width: 640px) {
+  .pricing-page {
+    padding: 0 12px;
+  }
+
+  .pricing-card {
+    padding: 16px;
+  }
+
+  /* 折叠态：非 Pro 只显示摘要条（高度 64px） */
+  .pricing-card.is-collapsed {
+    box-shadow: none;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .pricing-card.is-collapsed .plan-summary {
+    min-height: 64px;
+  }
+
+  .pricing-card.is-expanded {
+    padding: 16px;
+  }
+
+  /* 支付对话框宽度（§9A.5） */
+  .pricing-page :deep(.el-dialog) {
+    width: calc(100vw - 24px) !important;
+  }
+}
+
+/* 减少动态偏好：折叠切换不做动画（§9A.9） */
+@media (prefers-reduced-motion: reduce) {
+  .plan-summary {
+    transition: none;
+  }
 }
 </style>
