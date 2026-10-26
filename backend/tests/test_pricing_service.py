@@ -487,6 +487,44 @@ class TestApiContract:
             assert isinstance(plan["limits"], dict)
             assert isinstance(plan["price_display"], str)
 
+    def test_contact_email_field_present(self, monkeypatch):
+        """
+        测试 contact_email 顶层字段存在且来自环境变量 SALES_CONTACT_EMAIL。
+
+        - 未配置时返回 None（不硬编码假邮箱，前端自行降级）
+        - 配置后返回环境变量值
+        """
+        from backend.services.billing import pricing_service as ps_mod
+
+        # 未配置 → None
+        monkeypatch.delenv("SALES_CONTACT_EMAIL", raising=False)
+        ps_mod.PricingService.reset_instance()
+        try:
+            plans = PricingService(pricing_file=self.path).get_plans()
+        finally:
+            ps_mod.PricingService.reset_instance()
+        for plan in plans:
+            assert "contact_email" in plan, f"plan {plan['id']} 缺 contact_email 字段"
+            assert plan["contact_email"] is None
+
+        # 配置 → 环境变量值
+        monkeypatch.setenv("SALES_CONTACT_EMAIL", "sales@test.example")
+        ps_mod.PricingService.reset_instance()
+        try:
+            plans = PricingService(pricing_file=self.path).get_plans()
+        finally:
+            ps_mod.PricingService.reset_instance()
+        for plan in plans:
+            assert plan["contact_email"] == "sales@test.example"
+
+    def test_contact_email_not_in_features_arrays(self):
+        """contact_email 不在 features/feature_items/excluded_features（部署配置与权益文案分离）"""
+        for plan in self.svc.get_plans():
+            text_fields = set(plan.get("features", []))
+            text_fields |= {i["text"] for i in plan.get("feature_items", [])}
+            text_fields |= {i.get("text", "") for i in plan.get("excluded_features", [])}
+            assert "sales@test.example" not in text_fields
+
     def test_features_non_empty(self):
         """测试每个 plan 都有 features"""
         for plan in self.svc.get_plans():
