@@ -85,7 +85,7 @@
 | `featured` | bool | 是否高亮推荐卡（pro = true） |
 | `contact_sales` | bool | 是否引导联系销售（enterprise = true） |
 | `price` | int \| null | 每月价格（分或元，全仓统一用元）。`null` = 定制不公开 |
-| `price_display` | string | **展示用字符串**（"¥0" / "¥99" / "¥299" / "定制"）。前端直接渲染，避免前端重复做格式化 |
+| `price_display` | string | **展示用字符串**（"免费" / "¥99" / "¥299" / "定制"）。前端直接渲染，避免前端重复做格式化 |
 | `period` | `month` \| null | 计费周期 |
 | `period_display` | string | 展示用周期后缀（"免费永久" / "/月" / "定制"） |
 | `limits` | object | 资源上限，见 3.3。**P1 额度拦截直接消费** |
@@ -167,7 +167,7 @@ private_deployment, sso, sla
 | | 免费版 | 专业版 | 代理版 | 企业版 |
 |---|---|---|---|---|
 | `price` | 0 | 99 | 299 | `null`（定制） |
-| `price_display` | ¥0 | ¥99 | ¥299 | 定制 |
+| `price_display` | 免费 | ¥99 | ¥299 | 定制 |
 | `period` | 永久 | 月 | 月 | 定制 |
 | `max_websites` | 1 | 5 | 20 | -1 |
 | `max_ai_generation_per_month` | 30 | 1000 | 5000 | -1 |
