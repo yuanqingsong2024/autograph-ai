@@ -1,0 +1,148 @@
+# 定价统一 — 后端交接说明（P0 — /plans 端点从唯一源派生）
+
+> **本文档**：`docs/handoff/pricing-backend-handoff.md`
+> **分支**：`feat/saas-pricing-p0`
+> **仓库**：`/Volumes/software/new-code/autograph-pricing`
+> **关联**：`docs/handoff/pricing-frontend-handoff.md`（前端侧改造）、`pricing.json`（唯一事实源）
+
+## 1. 交付概览
+
+| 项 | 内容 |
+|----|------|
+| 目标 | `GET /api/v1/billing/plans` 从硬编码改为从仓库根 `pricing.json` 派生 |
+| 价格 | free ¥0 / pro ¥99 / agency ¥299 / enterprise 定制（Daniel 定稿） |
+| 新增文件 | `backend/services/billing/pricing_service.py`、`backend/tests/test_pricing_service.py` |
+| 改动文件 | `backend/routers/billing.py`、`backend/main.py`、`backend/services/seo_quota.py`、`backend/routers/content_optimization.py` 及配套测试 |
+| 测试结果 | 定价相关 59 passed / 1 skipped；后端全量 828 passed / 32 skipped / 2 xfailed |
+
+## 2. 接口契约
+
+### 2.1 请求
+
+```
+GET /api/v1/billing/plans
+```
+
+无需认证、无查询参数。
+
+### 2.2 响应结构
+
+```json
+{
+  "plans": [
+    {
+      "id": "pro",
+      "name": "专业版",
+      "price": 99,
+      "price_display": "¥99",
+      "period": "月",
+      "period_display": "/月",
+      "description": "适合专业内容创作者与多站点运营",
+      "tagline": "适合专业内容创作者与多站点运营",
+      "featured": true,
+      "contact_sales": false,
+      "features": ["5 个网站", "每月 1000 次 AI 生成", "..."],
+      "feature_items": [
+        {"text": "5 个网站", "included": true, "tip": "可绑定 5 个已验证站点"}
+      ],
+      "excluded_features": [],
+      "capabilities": {"advanced_seo": true},
+      "limits": {
+        "max_websites": 5,
+        "max_ai_generation_per_month": 1000,
+        "max_keywords": 50,
+        "max_publish_per_month": 100,
+        "max_seats": 0
+      }
+    }
+  ]
+}
+```
+
+### 2.3 字段说明
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `id` | string | 套餐 ID：`free` / `pro` / `agency` / `enterprise` |
+| `name` | string | 套餐中文名（agency = 「代理版」） |
+| `price` | number \| **null** | 元/月。**enterprise 为 `null`**（定制价），前端据 `price_display` 判定定制 |
+| `price_display` | string | 展示文案，直接取自 `pricing.json`：`免费` / `¥99` / `¥299` / `定制` |
+| `period` | string \| null | 归一化周期：`永久` / `月` / `定制` |
+| `features` | string[] | **仅含 `included: true` 的权益文本**，保持前端 `BillingPlan` 兼容 |
+| `feature_items` | object[] | 完整结构化权益 `[{text, included, tip?}]`，含置灰项 |
+| `excluded_features` | object[] | 不含能力 `[{key, text}]`，免费版 4 项，其余为空数组 |
+| `limits` | object | **恰好 5 个 `max_*` 键**，enterprise 全为 `-1`（不限） |
+
+### 2.4 兼容性说明（重要）
+
+- **`price` 改为可空**：enterprise 的 `price` 为 `null`（此前为 `0`）。前端 `BillingPlan.price` 已由前端侧同步改为 `number | null`，`isCustomPricing` 判定走 `price_display`，不受影响。
+- **`limits` 键集严格收敛**：只输出 5 个 `max_*` 键，**不再输出** `sites` / `ai_generations_per_month` / `articles_per_month` / `seats` 等旧短名，也不输出 `max_website_audit_per_month` 等扩展维度，保证四处口径一致。
+- `features` 保持 string 数组（`BillingPlan` 必需字段），结构化信息由 `feature_items` 承载。
+
+## 3. 改动点明细
+
+| 文件 | 改动 |
+|------|------|
+| `backend/services/billing/pricing_service.py` | **新增**。定价加载层：启动加载 `pricing.json`（仓库根），提供 `get_plans()` / `get_plan(plan_id)` / `get_plan_limits(plan_id)`，另附 `get_plan_price()` / `is_unlimited()`。含归一化层（周期别名、价格类型、权益结构、limits 键集）与校验层（套餐齐全、价格符合定稿） |
+| `backend/routers/billing.py` | `GET /plans` 移除硬编码四档，改为 `get_pricing_service().get_plans()`。**其余端点（`/checkout` `/portal` `/cancel` `/webhook`）未改动** |
+| `backend/main.py` | `lifespan` 启动时加载定价配置，**fail-fast**：缺失/解析失败直接抛错终止启动，不静默回退旧价 |
+| `backend/services/seo_quota.py` | `PLAN_LIMITS` 的旧 plan id（personal / team）统一为新口径（pro / agency），并补 `enterprise`；新增 `_normalize_plan_id()`，对**存量数据库中的旧 id 做读/写归一化**（写：落库前归一化；读：返回值归一化），避免老数据额度回落到 free |
+| `backend/routers/content_optimization.py` | `VALID_PLANS` 由 `("free","personal","team")` 改为 `("free","pro","agency","enterprise")` |
+| `backend/tests/test_pricing_service.py` | **新增** 35 个用例：4 档价格、limits 完整性/键集精确性、fail-fast 五种场景、API 契约形状 |
+| `backend/tests/unit/test_seo_quota.py` | 用例改用新 plan id；新增「历史 id 归一化」用例 |
+| `backend/tests/integration/test_content_optimization_routes.py` | 用例 plan 值改用新 id；非法套餐用例改用 `unknown_plan` |
+| `backend/tests/test_pricing_consistency.py` | **一处误报修正**：`test_no_legacy_price_values` 增加「AI 模型计费单价语境」排除（`input_price` / `output_price`，单位为元/百万 token，非套餐定价），避免 `migrations/010_create_ai_providers.py` 的 `output_price: 2.19` 被误判为旧价 19 |
+
+### 3.1 为什么 seo_quota 需要兼容映射
+
+`seo_quota` 表的 `plan` 字段存量数据仍是旧 id。若直接改名，存量用户会命中 `_default_limits` 的 `free` 兜底，额度从 30/月 掉到 1/月 —— 属于线上可见的功能回退。
+
+因此采用**双轨**策略：
+
+- 代码里的 plan id 全部使用新口径（消除口径不一致）；
+- 旧 id 仅以 `_LEGACY_ID_MAPPING` 数据形式保留，用于运行时归一化，**不作为 plan id 对外暴露**；
+- `set_plan()` 落库前归一化，后续读取返回新口径值。
+
+存量数据的物理迁移（`UPDATE seo_quota SET plan=...`）不在本次范围，可后续单独执行一次性迁移脚本。
+
+## 4. 验收标准逐条对照
+
+| # | 验收项 | 状态 | 验证方式 |
+|---|--------|------|---------|
+| 1 | 新建 `pricing_service.py`，从仓库根 `pricing.json` 加载 | ✅ | `backend/services/billing/pricing_service.py`（601 行） |
+| 2 | `/plans` 返回 free 0 / pro 99 / agency 299 / enterprise 定制 | ✅ | TestClient 实测：`('free',0,'免费') ('pro',99,'¥99') ('agency',299,'¥299') ('enterprise',None,'定制')` |
+| 3 | 每 plan 带 limits，5 维度齐全，enterprise 为 -1 | ✅ | enterprise 实测 `{max_websites:-1, max_ai_generation_per_month:-1, max_keywords:-1, max_publish_per_month:-1, max_seats:-1}` |
+| 4 | 响应结构兼容前端 `BillingPlan` | ✅ | `id/name` 为 str，`price` 为 int\|null，`features` 为 string[] |
+| 5 | `pricing.json` 缺失或解析失败时 fail-fast 启动失败 | ✅ | 5 种场景实测全部抛 `PricingConfigError`：文件缺失 / JSON 语法错 / 缺 plans 键 / 缺必需套餐 / 价格偏离定稿 |
+| 6 | pytest 通过 | ✅ | 定价相关 59 passed 1 skipped；后端全量 828 passed 32 skipped 2 xfailed |
+| 7 | `/checkout` `/portal` `/cancel` `/webhook` 未回归 | ✅ | 全量测试通过；`stripe_service.price_ids` 已是新 4 档且走环境变量，**未触碰任何密钥、未改 live mode** |
+
+## 5. 测试结果
+
+```
+# 定价专项
+backend/tests/test_pricing_consistency.py   24 passed, 1 skipped
+backend/tests/test_pricing_service.py       35 passed
+────────────────────────────────────────────
+合计                                        59 passed, 1 skipped
+
+# 后端全量回归
+backend/tests/{unit,integration,services,api}
+                                       828 passed, 32 skipped, 2 xfailed in 29.70s
+```
+
+`test_pricing_consistency.py` 中的 1 个 skipped 为 architect 定义的「PM 裁决前不启用严格语义」开关（`STRICT_SEMANTICS = False`），非后端引入。
+
+## 6. 已知事项与后续建议
+
+1. **enterprise `price` 为 `null`**：与前端 `BillingPlan.price: number | null` 对齐；若前端未同步该类型，需前端侧调整。
+2. **存量 `seo_quota.plan` 数据未物理迁移**：运行时已归一化，不影响功能；若需彻底清理可执行一次性 `UPDATE`。
+3. **`pricing.json` 变更需重启后端生效**：定价在启动时加载（fail-fast 设计），避免运行期出现半新半旧的口径。
+4. **`max_website_audit_per_month` 等扩展维度不对外暴露**：`pricing.json` 中存在但 API 的 `limits` 不输出（键集严格为 5 项）。若后续额度引擎需要，建议另设内部接口，不混入对外 `limits`。
+5. **AI 模型单价误报修正**：本次在 `test_no_legacy_price_values` 中加了 `input_price`/`output_price` 语境排除。若 architect 后续重构该测试，请保留此排除逻辑，否则 `backend/migrations/010_create_ai_providers.py` 会持续误报。
+
+## 7. 与其他角色的接口
+
+- **@architect**：`pricing.json` 已按其 schema 落地并被后端消费；`period` 归一化兼容 `month` / `permanent` / `custom` 及其中文形式，schema 变更只需调整 `pricing_service._normalize_plan` / `_normalize_limits`。
+- **@frontend**：`/plans` 响应新增 `price_display` / `feature_items` / `excluded_features` / `limits` / `period` / `description` / `featured` / `contact_sales`；`price` 可为 `null`；`limits` 键集为 5 个 `max_*`。
+- **@pm / @orchestrator**：价格与定稿逐项一致，四档口径已在 pricing.json、PRICING.md、PRICING.md 表格、后端 API 四处收敛。

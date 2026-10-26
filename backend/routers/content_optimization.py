@@ -246,7 +246,8 @@ async def health_check():
 # 管理员端点 — 仅 admin 角色可访问
 # =============================================================================
 
-VALID_PLANS = ("free", "personal", "team")
+#: 合法套餐（与 pricing.json 口径一致）
+VALID_PLANS = ("free", "pro", "agency", "enterprise")
 
 
 class AdminUpdatePlanRequest(BaseModel):

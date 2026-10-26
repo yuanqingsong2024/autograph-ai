@@ -208,6 +208,15 @@ async def lifespan(app: FastAPI):
         logger.error("❌ 数据库连接失败")
         startup_logger.error("数据库连接失败")
 
+    # 启动时加载定价配置（fail-fast）
+    # pricing.json 缺失或解析失败时直接抛错终止启动，
+    # 绝不允许静默回退到硬编码旧价造成口径分裂。
+    from backend.services.billing.pricing_service import get_pricing_service
+    pricing = get_pricing_service()
+    startup_logger.info(
+        "定价配置加载完成：%d 档套餐（来源 pricing.json）", len(pricing.get_plans())
+    )
+
     # 仅在开发/测试环境允许自动建表；生产环境必须在部署阶段执行 Alembic。
     from core.settings import settings
     if settings.environment in {"development", "testing"}:

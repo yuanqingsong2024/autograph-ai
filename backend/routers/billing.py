@@ -160,12 +160,13 @@ async def stripe_webhook(
 
 @router.get("/plans")
 async def list_plans() -> Dict[str, list]:
-    """获取可用套餐列表"""
-    return {
-        "plans": [
-            {"id": "free", "name": "免费版", "price": 0, "features": ["5 关键词/天", "1 AI 生成/天"]},
-            {"id": "pro", "name": "专业版", "price": 19, "features": ["不限关键词", "100 AI 生成/月", "GEO 追踪"]},
-            {"id": "agency", "name": "团队版", "price": 99, "features": ["不限一切", "5 团队成员", "白标"]},
-            {"id": "enterprise", "name": "企业版", "price": 499, "features": ["不限一切", "SSO", "SLA", "私有部署"]},
-        ]
-    }
+    """
+    获取可用套餐列表
+
+    定价数据来自仓库根目录 pricing.json（唯一事实源），不硬编码。
+    pricing.json 缺失或解析失败时服务启动即失败（fail-fast），不会静默回退旧价。
+    """
+    from backend.services.billing.pricing_service import get_pricing_service
+
+    pricing = get_pricing_service()
+    return {"plans": pricing.get_plans()}

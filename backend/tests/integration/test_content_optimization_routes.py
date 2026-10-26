@@ -343,7 +343,7 @@ class TestSEOQuotaAdminRoutesIntegration:
                 return [
                     {
                         "user_id": 1,
-                        "plan": "team",
+                        "plan": "agency",
                         "is_active": True,
                         "within_limit": True,
                         "daily": {"used": 5, "limit": 100, "remaining": 95},
@@ -424,7 +424,7 @@ class TestSEOQuotaAdminRoutesIntegration:
         users = data["data"]["users"]
         assert len(users) == 2
         assert users[0]["username"] == "alice"
-        assert users[0]["seo_quota"]["plan"] == "team"
+        assert users[0]["seo_quota"]["plan"] == "agency"
         assert users[1]["username"] == "bob"
         assert users[1]["seo_quota"]["plan"] == "free"
 
@@ -442,14 +442,14 @@ class TestSEOQuotaAdminRoutesIntegration:
         async with admin_client as client:
             response = await client.put(
                 "/api/v1/content-optimization/admin/users/2/plan",
-                json={"plan": "personal", "is_active": True},
+                json={"plan": "pro", "is_active": True},
             )
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
         assert data["message"] == "套餐更新成功"
         assert data["data"]["user_id"] == 2
-        assert data["data"]["seo_quota"]["plan"] == "personal"
+        assert data["data"]["seo_quota"]["plan"] == "pro"
 
     @pytest.mark.asyncio
     async def test_admin_set_plan_invalid_plan(self, admin_client):
@@ -457,7 +457,7 @@ class TestSEOQuotaAdminRoutesIntegration:
         async with admin_client as client:
             response = await client.put(
                 "/api/v1/content-optimization/admin/users/2/plan",
-                json={"plan": "enterprise", "is_active": True},
+                json={"plan": "unknown_plan", "is_active": True},
             )
         assert response.status_code == 400
         assert "非法套餐" in response.json()["detail"]
@@ -468,7 +468,7 @@ class TestSEOQuotaAdminRoutesIntegration:
         async with non_admin_client as client:
             response = await client.put(
                 "/api/v1/content-optimization/admin/users/2/plan",
-                json={"plan": "personal", "is_active": True},
+                json={"plan": "pro", "is_active": True},
             )
         assert response.status_code == 403
         assert "需要管理员权限" in response.json()["detail"]

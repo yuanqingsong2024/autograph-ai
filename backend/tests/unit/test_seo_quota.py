@@ -45,15 +45,26 @@ class TestSEOQuotaService:
     def test_set_plan_updates_limits(self):
         manager = self._new_manager()
 
-        status = manager.set_plan(user_id=1003, plan="personal")
+        status = manager.set_plan(user_id=1003, plan="pro")
 
-        assert status["plan"] == "personal"
+        assert status["plan"] == "pro"
+        assert status["daily"]["limit"] == 10
+        assert status["monthly"]["limit"] == 30
+
+    def test_set_plan_normalizes_legacy_id(self):
+        """历史 plan id 写入时归一化为新口径"""
+        manager = self._new_manager()
+        old_id = "personal"
+
+        status = manager.set_plan(user_id=1005, plan=old_id)
+
+        assert status["plan"] == "pro"
         assert status["daily"]["limit"] == 10
         assert status["monthly"]["limit"] == 30
 
     def test_daily_and_monthly_reset_logic(self):
         manager = self._new_manager()
-        manager.set_plan(user_id=1004, plan="personal")
+        manager.set_plan(user_id=1004, plan="pro")
         manager.check_and_consume_optimize(user_id=1004)
 
         with manager.db_manager.get_session() as session:

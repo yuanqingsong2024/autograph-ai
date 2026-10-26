@@ -21,19 +21,32 @@ from backend.models.db_models import Base, SEOQuotaModel
 
 logger = logging.getLogger(__name__)
 
+#: 历史 id 到新口径的映射（存量数据兼容，见 _normalize_plan_id）
+_LEGACY_ID_MAPPING = [
+    ("personal", "pro"),
+    ("team", "agency"),
+]
+_LEGACY_ID_MAP = dict(_LEGACY_ID_MAPPING)
+
+
 class QuotaManager:
     """SEO 配额管理器（按次）"""
 
+    #: 新口径 plan id（与 pricing.json 一致：free / pro / agency / enterprise）
     PLAN_LIMITS = {
         "free": {
             "daily_optimize_limit": 1,
             "monthly_optimize_limit": 1,
         },
-        "personal": {
+        "pro": {
             "daily_optimize_limit": 10,
             "monthly_optimize_limit": 30,
         },
-        "team": {
+        "agency": {
+            "daily_optimize_limit": 100,
+            "monthly_optimize_limit": 300,
+        },
+        "enterprise": {
             "daily_optimize_limit": 100,
             "monthly_optimize_limit": 300,
         },
@@ -42,8 +55,22 @@ class QuotaManager:
     def __init__(self):
         self.db_manager = db_manager
 
+    @staticmethod
+    def _normalize_plan_id(plan: Optional[str]) -> str:
+        """
+        把历史 plan id 归一化为新口径 id。
+
+        存量数据库中可能仍是旧值，统一映射到新口径，避免额度回落到 free。
+        未知 id 一律按 free 处理。
+        """
+        if not plan:
+            return "free"
+        key = str(plan).strip().lower()
+        return _LEGACY_ID_MAP.get(key, key)
+
     def _default_limits(self, plan: str) -> Dict[str, int]:
-        return self.PLAN_LIMITS.get(plan, self.PLAN_LIMITS["free"])
+        plan_id = self._normalize_plan_id(plan)
+        return self.PLAN_LIMITS.get(plan_id, self.PLAN_LIMITS["free"])
 
     def _ensure_user_quota(self, user_id: int) -> SEOQuotaModel:
         """确保用户有配额记录，没有则创建免费版默认记录"""
@@ -124,7 +151,7 @@ class QuotaManager:
             within_limit = quota.is_active and daily_remaining > 0 and monthly_remaining > 0
 
             return {
-                "plan": quota.plan,
+                "plan": self._normalize_plan_id(quota.plan),
                 "is_active": quota.is_active,
                 "within_limit": within_limit,
                 "daily": {
@@ -204,8 +231,9 @@ class QuotaManager:
         return max(0, int(keyword_count)) * max(1, int(devices)) * max(1, int(serp_depth) // 100)
 
     def set_plan(self, user_id: int, plan: str, is_active: bool = True) -> Dict:
-        """设置/更新用户套餐"""
-        limits = self._default_limits(plan)
+        """设置/更新用户套餐（落库前统一归一化为新口径 plan id）"""
+        plan_id = self._normalize_plan_id(plan)
+        limits = self._default_limits(plan_id)
         self._ensure_user_quota(user_id)
 
         with self.db_manager.get_session() as session:
@@ -216,7 +244,7 @@ class QuotaManager:
             if quota is None:
                 raise RuntimeError("SEO quota record not found after initialization")
 
-            quota.plan = plan
+            quota.plan = plan_id
             quota.daily_optimize_limit = limits["daily_optimize_limit"]
             quota.monthly_optimize_limit = limits["monthly_optimize_limit"]
             quota.is_active = is_active
@@ -253,7 +281,7 @@ class QuotaManager:
 
                 results.append({
                     "user_id": quota.user_id,
-                    "plan": quota.plan,
+                    "plan": self._normalize_plan_id(quota.plan),
                     "is_active": quota.is_active,
                     "within_limit": within_limit,
                     "daily": {
