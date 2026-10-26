@@ -1,0 +1,478 @@
+# 架构设计文档 — P1 额度拦截
+
+- 仓库：`/Volumes/software/new-code/autograph-pricing`（worktree，分支 `feat/saas-pricing-p0`；P1 同 worktree）
+- 文档归属：@architect（本文件）
+- 依据：`workspace/pricing/P1-派单依据.md`、`P1-技术底数.md`、`P1a-实现契约.md`、`P1-测试策略预研.md`、`PM-决策记录.md`（21 条决策）
+- 状态：**P1 唯一权威口径**（P0 见 `architecture-pricing-p0.md`；`workspace/pricing/` 过程记录不具权威）
+- 校验脚本：`scripts/p1a_contract_check.py`（机械提取 @backend 实现与 @qa 断言的契约逐项比对，只读；退出码 0=符合 / 1=阻断）
+
+---
+
+## 1. P1 目标与范围
+
+### 1.1 为什么需要 P1
+
+P0 完成定价口径统一（事实源 + 派生链 + 展示），但额度当前**只透出、不拦截**：
+
+- `max_websites` / `max_seats` / `max_publish_per_month` 在 backend 仅 5 处 grep 命中，**全部是 `pricing_service.py:51/54/55` 的透出**；
+- `QuotaFeature` 枚举 9 项（`geo_score` / `website_audit` / `keyword_expand` / `ai_generation` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat`）中**没有 publish / website / seat**。
+
+超出套餐的行为不受限。
+
+### 1.2 P1 分两期（已定）
+
+| 期 | 维度 | 机制 | 拆分理由 |
+|---|---|---|---|
+| **P1a** | 资源总量型 2 维 + 发布月度：**网站 / 席位 / 发布** | 新增资源总量型子系统（DB COUNT + DB 层保护） | agency「20 个网站」是核心卖点且当前零管控，敞口最大 |
+| **P1b** | 频次型 + 存量：**AI 生成 / 审计 / 关键词** | 复用现有 `quota_engine` 频次型机制 + 关键词存量归属链 | 机制现成，仅需补映射层 |
+
+> **边界更正（2026-10-27 指挥官与 PM 对齐后）**：关键词维度**移出 P1a、归 P1b**。理由（实跑硬事实）：
+> 1. `saved_keywords`（`seo_keywords.py:23-29` 写入 `SavedKeyword`）**无 `organization_id`**（`db_models.py:339` 字段仅 `id/user_id/project_id/keyword/search_volume/difficulty/tags`）——按组织计数需加列+迁移+回填，而回填**不可解**（`user_id → 组织` 非唯一：一个用户可能属多组织、成员可跨组织）；
+> 2. 发布维度能按组织算是因为 `publish_records.organization_id` 写入时就有；`saved_keywords` 是历史存量——这是**数据问题，不是工程量问题**；
+> 3. 按用户计数会开「加人即放大额度」的口子，与 PM 决策 14 拒绝发布维度的**同一条理由**；两维用不同主体会自相矛盾；
+> 4. 语义上关键词是用户级工具（「我的关键词」），与品牌/网站（组织级资产）性质不同。
+>
+> **关键词 P1b 必须与发布维度同批做**——两者都要解决 `organization_id` 归属链，`publish_records.organization_id` 迁移是该链第一环，关键词迁移应复用。
+
+### 1.3 架构级结论（最核心判断）
+
+> **P1a = 新增一个正交的「资源总量型」子系统，不改 `quota_engine` 的频次型机制；两套机制物理隔离，不合并。**
+
+- 频次型：自然月窗口内次数消耗（Redis Lua 原子计数）——现有 `quota_engine`；
+- 资源总量型：当前占有量（**DB COUNT + DB 层并发保护**）——P1 新建 `resource_quota.py`；
+- 两者判定方式、数据源、并发手段、0/-1 语义完全不同，混用会引入难以排查的耦合。
+
+### 1.4 三套并行配额系统（必须物理隔离）
+
+| 系统 | 文件 | 机制 | 用途 | P1 归属 |
+|---|---|---|---|---|
+| 频次型 | `backend/services/quota_engine.py` | Redis Lua 跨进程原子 + 自然月窗口（`_monthly_key`） | AI 生成 / 审计等 | **P1b** |
+| 按日型 | `backend/services/seo_quota.py` | 独立表 + 按日重置（`daily_optimize_limit` 1/10/100/100） | 历史遗留 SEO 配额 | 不动（非 P1 目标） |
+| 资源总量型 | `backend/services/resource_quota.py`（**新建**） | DB COUNT + DB 层保护 | 网站 / 席位 / 发布（月度去重） | **P1a** |
+| 存量型（关键词） | `seo_keywords` / `saved_keywords` | 存量归属链（随发布迁移同批） | 关键词追踪数 | **P1b**（与发布同批，复用 `publish_records.organization_id` 迁移链） |
+
+**红线**：不改 `quota_engine.py` 的频次型机制；`seo_quota.py` 非 P1 目标、不并入新系统。
+
+---
+
+## 2. 两套机制对照表
+
+| 维度 | 频次型（现有 quota_engine） | 资源总量型（P1 新增 resource_quota） |
+|---|---|---|
+| 代表维度 | AI 生成 / 审计 / GEO 等 feature（频次） | 网站 / 席位 / 发布（月度去重）；关键词存量经归属链复用 |
+| 判定对象 | 某 feature 窗口内累计次数 | 当前占有量（count） |
+| 数据源 | Redis 计数器（或内存兜底） | **DB COUNT** |
+| 窗口 | 自然月（`_monthly_key` = `date.today().strftime('%Y-%m')`，服务器本地日期） | 无窗口（实时占有量）；发布维度按自然月去重 |
+| 并发手段 | Redis `r.eval(lua)` 原子；内存 `asyncio.Lock`（仅单进程） | **必须 DB 层保护**（裸 COUNT 竞态不可接受） |
+| 超限表现 | 429 + `quota_exceeded_handler` | 同 429 + 扩展错误字段（§6） |
+| 0 语义 | `0` = 禁用 | `0` = 不提供该能力（特判，§4.4） |
+| -1 语义 | 不限 | 不限 |
+
+**关键差异**：频次型消耗「次数」（创建第 6 个网站是「被拒绝」，不是「扣一次」）；资源总量型是占有量判定，两者不得共用计数器。
+
+---
+
+## 3. key 映射层（feature 枚举 ↔ pricing.json key）
+
+### 3.1 为什么必须有一层映射（陷阱①）
+
+- 限额表 key = **feature 名**：`ai_generation`（`QuotaFeature` / `quota_engine.PLAN_LIMITS`）；
+- 事实源 key = **资源维度名**：`max_ai_generation_per_month`（`pricing.json` limits）。
+
+直接 `limits.get(feature, 0)` → 查不到即返回 `0 = 禁用`（**静默失效，不是报错**）。
+
+### 3.2 完整映射表（逐行核对用）
+
+| `QuotaFeature` 枚举 / 限额表 key | `pricing.json` limits key | 语义 | P1 期 | 缺失时行为 |
+|---|---|---|---|---|
+| `ai_generation` | `max_ai_generation_per_month` | AI 生成次数（自然月） | P1b（频次型） | 抛错 |
+| `website_audit` | `max_website_audit_per_month` | 审计次数（自然月） | P1b（频次型） | 抛错 |
+| `keyword_expand` | `max_keywords` | 关键词追踪数（存量） | P1b（与发布同批，归属链复用） | 抛错 |
+| （无枚举） | `max_websites` | 网站数（存量） | P1a（资源总量型） | 抛错 |
+| （无枚举） | `max_publish_per_month` | 发布去重内容数（自然月） | P1a（资源总量型） | 抛错 |
+| （无枚举） | `max_seats` | 席位（存量，排除 OWNER） | P1a（资源总量型） | 抛错 |
+| `geo_score` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat` | `quota_features.by_plan` 对应键（null=沿用存量） | 其他频次功能 | 沿用现有 | 沿用存量（null） |
+
+**六个 `max_*` 维度归属（P1 版）**：`max_websites` / `max_seats` / `max_publish_per_month` → **P1a**（资源总量型：网站、席位、发布月度去重）；`max_ai_generation_per_month` / `max_website_audit_per_month` / `max_keywords` → **P1b**（AI 生成 / 审计频次型 + 关键词存量）。`max_website_audit_per_month` 在 P0 仅透出不拦截，P1b 纳入频次管控。
+
+### 3.3 未知 key 处理（硬规则）
+
+> **未知 key 必须抛错（fail-fast），不得静默返回 0。**
+
+```python
+def get_limit(resource_dim: str) -> int:
+    try:
+        return pricing_json_limits[resource_dim]
+    except KeyError:
+        raise PricingConfigError(f"未知资源维度: {resource_dim}")
+```
+
+### 3.4 验证方法（防止「映射错 = 静默禁用」）
+
+1. **机械校验脚本**：`scripts/p1a_contract_check.py`（只读）从 @backend 实现与 @qa 断言双侧提取契约逐项比对，退出码 0=符合 / 1=阻断（双向反向验证过，可直接作为 CI 前哨）；
+2. **启动自检扩展**：`run_quota_self_check()` / `validate_plan_limits()` 增加「每个 P1 维度 key 都能在 `pricing.json` limits 中找到」的断言，找不到即**启动失败**（fail-fast）；
+3. **QA 断言**：每个维度 checker 单测必须包含「缺失 key 应抛错」负例——若实现改用 `limits.get(key, 0)` 静默返回 0，该负例会红。
+
+---
+
+## 4. 三维判定式与边界
+
+> 以 `PM-决策记录.md` 与 `P1a-实现契约.md` 为准（已拍板）。
+
+### 4.1 席位（PM 决策 15，已终局）
+
+```
+超限 = (成员行数 - OWNER 数) > max_seats
+等价 = 成员行数 > max_seats + OWNER 数
+```
+
+- **排除 OWNER**（值 `"owner"` 小写，`Role.OWNER.value`）而非「发起邀请者」——语义稳定；
+- **role 值陷阱**：`class Role(str, Enum): OWNER = "owner"`（`backend/core/organization_deps.py:30-33`），库存小写；写 `role == "OWNER"` → OWNER 数恒 0 → 额度静默算错（不报错，最难发现的一类 bug）；
+- `max_seats=0`（free/pro，仅本人）：1 OWNER → `(1-1)=0>0` False 允许；2 行 → `1>0` True 拒绝；
+- `max_seats=10`（agency）：11 行 → `10>10` False 允许；12 行 → `11>10` True 拒绝；
+- `max_seats=-1`（enterprise）：不限。
+
+**计数注意**：`organization_members` **无 status 字段**（仅 `UniqueConstraint('organization_id','user_id')`），且 `organizations.py:164` **邀请时即建行**（无「待接受」态）→ 计数 = **已邀请成员行数**。
+
+### 4.2 网站（PM 决策 6 + 14c）
+
+```
+超限 = COUNT(*) FROM brand_profiles WHERE organization_id=:org AND status='active' > max_websites
+```
+
+- **计数主表 = `brand_profiles`**（PM 决策 A）：有 `organization_id` + `status` active/archived + 版本管理；
+- **不查 `brands` 表**（`db_models.py:428` `Brand` 无 `organization_id`；前端创建走 `/brand-profiles`；算入会造成「brand_profiles 建 1 个 + brands 旧数据 N 个」的口径混乱）；
+- **存量 `brands` 数据 → 冻结展示 or 迁移，P1 前由 @backend 评估后报指挥官——文档标「待评估」，不预设**；
+- **归档（archived）释放额度**（PM 决策 14c）：不计数；
+- `max_websites=1`（free）：2 个 active → 拒绝；`-1`（enterprise）：不限。
+
+### 4.3 发布（PM 决策 9/13/14/14b）
+
+```
+超限 = COUNT(DISTINCT content_id) FROM publish_records
+         WHERE organization_id=:org AND 月度窗口(created_at) > max_publish_per_month
+```
+
+- 计数主体 = 组织（方案 A，PM 决策 14）；
+- **content_id 去重**（同一内容发布到多平台算 1 次，决策 9/13）；
+- 窗口 = 自然月（时区见 §10）；
+- `max_publish_per_month=0`（free）：不提供（特判，见 §4.4）；
+- `=100`（pro）：第 101 个去重内容拒绝；
+- `-1`（agency/enterprise）：不限，但 P1 配套发布速率/批量限制护栏（PM 决策 8）。
+
+### 4.4 0 / -1 特判（统一规则）
+
+```
+if limit == -1: return UNLIMITED   # 不限，永不拒绝
+if limit == 0:   return DISABLED    # 该维度不提供（free 发布、free/pro 席位扩展）
+```
+
+- `0` 与 `-1` 语义不同，**不得互换**：`0` 是该能力不提供，`-1` 是不限；
+- 用户可见提示必须区分「已达上限」与「该套餐不提供此能力」。
+
+### 4.5 关键词（P1b，与发布同批）
+
+```
+超限 = COUNT(saved_keywords WHERE organization_id=:org) > max_keywords
+```
+
+- 计数主体 = 组织（P1 目标），但 **`saved_keywords` 目前无 `organization_id`**（`db_models.py:339`），历史存量回填**不可解**（`user_id → 组织` 非唯一）；
+- 处置：随发布维度同批解决归属链（复用 `publish_records.organization_id` 迁移），**回填口径以 @backend 实跑结论为准**——文档不预设「按 user 还是按 org」最终口径；
+- `max_keywords=5`（free）：第 6 个 → 拒绝；`-1`（enterprise）：不限；
+- 语义为「用户级工具」，但额度主体按组织计（与发布维度同理由，防「加人即放大」）。
+
+---
+
+## 5. 数据源与迁移
+
+| 维度 | 计数源表 | 关键字段 | 现状/缺口 |
+|---|---|---|---|
+| 网站 | `brand_profiles` | `organization_id` + `status`(active/archived) + 版本管理 | ✅ 字段齐全；计数 = active 行数；归档释放 |
+| 席位 | `organization_members` | `organization_id` / `user_id` / `role` + `UniqueConstraint(org,user)` | ⚠️ 无 status → 仅成员行数；邀请即建行 → 已邀请口径 |
+| 发布 | `publish_records` | `user_id` + `content_id`（FK `generated_content.id`）、**无 `organization_id`** | ❌ 需加字段 + 迁移 + 回填（决策 14 方案 A） |
+
+### 5.1 发布维度迁移（P1a 一并做）
+
+1. `publish_records` 加 `organization_id`（FK organizations.id，nullable 起步）；
+2. Alembic 迁移 **在途（@backend 已开始）**；
+3. **存量回填口径以 @backend 实跑结论为准，文档不预设**（指挥官要求）：@backend 须确认写入点（`routers/publishing.py:162`/`:283`、`services/workflow_engine.py:472`）在写入时**是否已能拿到 organization_id**，以及 `generated_content` 是否可反查组织；回填按实跑结论定稿；
+4. **不可反查的存量 → 置 NULL + WARNING，不计入组织额度**（不臆造归属）；
+5. 回填完成后审计通过，视存量质量与决策考虑收紧 nullable。
+
+> 注：`users` 表自带 `organization_id`（`db_models.py:46` User 模型），可作为回填的一个候选来源；但最终口径以 @backend 实跑结论为准。
+
+### 5.2 席位维度（无需 schema 改变，仅口径）
+
+- 计数 = 行数 - OWNER 数（§4.1）；role 小写比较；
+- 无 status → 无需迁移，仅判定式处理。
+
+### 5.3 存量 `Organization.plan` 分布未知
+
+- 本地 SQLite `organizations` 表 0 行，真实分布须查生产 Postgres（**只读查询不由本阶段角色代劳**）；
+- 处置：上线前由数据侧提供分布快照；实现侧以 `_normalize_plan`（未知 → free + WARNING，PM 决策 8b）兜底，不阻塞 P1a。
+
+### 5.4 存量 `brands` 数据处置（P1 前待评估）
+
+- `brands` 表（`db_models.py:428` `Brand`）无 `organization_id`，`status` 语义与 `brand_profiles` 不同；
+- 前端当前创建走 `/brand-profiles`，`brands` 为历史遗留——冻结展示 or 迁移由 @backend 评估后报指挥官；
+- **文档不预设**：不计入额度判定（避免与 brand_profiles 双重计数），但展示层口径待评估后定。
+
+---
+
+## 6. 错误契约（扩展现有机制，不新造）
+
+### 6.1 现有机制（已确认）
+
+| 层 | 位置 | 内容 |
+|---|---|---|
+| 异常基座 | `backend/core/exceptions.py:18` `AppException.to_dict()` | `{code, message, details}` |
+| 异常类 | `exceptions.py:162` `QuotaExceededError` | 专用配额异常 |
+| handler | `backend/main.py:623` `quota_exceeded_handler` | 429 + `error_code`/`message`/`data{quota_type, limit, current, reset_at, plan, upgrade_url}` |
+| 前端消费 | `frontend/src/api/modules/data-collection-error-handler.ts:420` | `error.code \|\| error.errorCode` |
+| 启动自检 | `quota_engine.py:508 run_quota_self_check()` → `validate_plan_limits()` | 扩展，不重写 |
+
+> **403 handler 新增（PM 决策 B1）**：现有 `quota_exceeded_handler` 是 **429（频次型语义）**，资源总量型（网站/席位/关键词存量）需要**独立的 403 handler**，**不复用 429 handler**——429 语义是「稍后重试」，但「套餐只支持 1 个网站」重试无效，必须 403 + 升级引导。新增 403 handler **复用 `AppException.to_dict()` 结构，不新造错误机制**。
+
+### 6.2 P1 扩展字段
+
+| 字段 | 现状 | P1 要求 |
+|---|---|---|
+| `data.plan` | 英文 plan id 或空 | 填**中文套餐名**（`专业版`） |
+| `data.plan_id` | 无 | **新增**：英文 id（供 `utils/planNames.ts` 的 `normalizePlanId` 消费） |
+| `message` | 可能含英文 feature 名 | **不得含英文 feature 名**（`website`/`websites`/`publish`/`seat`/`ai_generation` 等单复数一律不得出现，QA 已断言） |
+| `upgrade_url` | 无 | 付费档拒绝时：`/pricing?upgrade={plan_id}`（升级引导） |
+| `contact_sales` | 无 | enterprise 拒绝时：`true`（配合后端 `contact_email` 透出；未配置为 `None`） |
+
+### 6.3 error_code 枚举（PM 决策 B1/B2 定案）
+
+| 枚举 | 含义 |
+|---|---|
+| `QUOTA_EXCEEDED` | 现有（频次型配额超限）——**429** |
+| `PLAN_QUOTA_EXCEEDED` | **频次配额超限（AI 生成 / 发布 / 审计月度）→ 429**（PM 决策 B2，与现有 handler 及决策 14d 一致） |
+| `PLAN_LIMIT_EXCEEDED` | **资源总量超限（网站 / 席位 / 关键词存量）→ 403**（PM 决策 B1） |
+| `PLAN_FREEZED` | 冻结态（降级后超限部分冻结，可查看/编辑不可新增）——PM 新增 |
+
+### 6.4 reason / message 语义分层（PM 定稿）
+
+- `reason` = **英文机器码**：`LIMIT_REACHED` / `BATCH_TOO_LARGE` / `PLAN_LIMIT_EXCEEDED` / `PLAN_QUOTA_EXCEEDED` / `PLAN_FREEZED`；
+- `message` = **中文人话**，`reason` 与 `message` 语义分层，`message` **不得含英文 feature 名**；
+- 套餐名用**中文名**（免费版 / 专业版 / 代理版 / 企业版），`detail` 同时带 `plan_id`（机器可读，前端展示用中文名）。
+
+### 6.5 错误文案三档模板（PM 定稿，照抄）
+
+1. **资源总量型（403 `PLAN_LIMIT_EXCEEDED`）**：
+   `您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。升级套餐可解锁更多。`
+2. **频次型（429 `PLAN_QUOTA_EXCEEDED`）**：
+   `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`
+3. **冻结态（降级后，PM 新增）**：
+   `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。升级即可恢复。`
+
+配套约束：
+
+- 资源名用中文（`网站` / `席位` / `关键词` / `发布` / `AI 生成`），**不用英文 feature 名**；
+- 付费档拒绝响应带 `upgrade_url`；enterprise 拒绝带 `contact_sales`（见 §6.2）；
+- 前端带可点击「升级套餐」按钮。**P1 只做字段 + 按钮，不强制改流程**（PM 决策 B3）；
+- **归档释放额度**：`status='archived'` 不占额度（与决策 14c 一致）；⚠️ **「降级冻结」≠「把存量变 archived」**——降级冻结的是**新增操作**，存量保持可查看/编辑（PM 决策 B4）；
+- P1 只做单主体（`organization_id`）计数，防滥用列 P2（PM 决策 B5）。
+
+---
+
+## 7. 拦截点清单（每维度唯一拦截点 + 唯一持久化落点）
+
+> **QA A 层断言基础**：「用量来源表必须是该动作唯一的持久化落点」。**拦截必须发生在实际动作之前**。此表是 @backend 接线与 @qa 断言读线的同一依据。
+
+### 7.1 发布维度（4 入口 / 3 写库 / 1 绕过口）
+
+| 入口 | 位置 | 写 `publish_records`？ | P1 处理 |
+|---|---|---|---|
+| 单篇发布 | `routers/publishing.py:162`（INSERT） | ✅ | 拦截 + 原样写库 |
+| 批量发布 | `routers/publishing.py:283`（INSERT） | ✅ | 拦截 + 原样写库 |
+| 工作流发布 | `services/workflow_engine.py:472`（INSERT） | ✅ | 拦截 + 原样写库 |
+| **批量接口绕过口** | `routers/batch_publish.py:60` → `services/batch_publish_service._publish_to_platform` | ❌ **全文无 INSERT → 绕过额度** | **决策 11 方案 1 根治**：统一走 `publishing.py` 写库 + 补 `content_id` 关联 |
+
+- **唯一拦截点**：发布统一写库服务层（P1 目标集中处），不逐入口各自判（防遗漏第三个绕过口）；
+- **唯一持久化落点**：`publish_records`（含新 `organization_id`）；任何发布动作最终必须写此表，绕过口根治后无第二落点；
+- **绕过口封堵**：batch_publish 不再直连 `_publish_to_platform` 独立写平台，改为调用统一发布服务（写 `publish_records` 后再发平台），使「发布动作 → publish_records 行」成为唯一路径。
+
+### 7.2 网站维度
+
+| 项 | 位置 |
+|---|---|
+| 唯一拦截点 | `brand_profiles.py:61 POST /brand-profiles`（及辅助入口 `brand.py:76`，同组织口径）——**动作前拦截** |
+| 唯一持久化落点 | `brand_profiles`（`status='active'` 计） |
+| 归档 | 归档动作释放额度（决策 14c），归档入口属持久化落点管理 |
+
+### 7.3 席位维度
+
+| 项 | 位置 |
+|---|---|
+| 唯一拦截点 | 组织成员邀请/加入入口（`organizations.py:164` 邀请即建行）——邀请前判定 |
+| 唯一持久化落点 | `organization_members` |
+| 判定 | `(行数 - OWNER数) > max_seats`；OWNER 小写 value |
+
+### 7.4 关键词维度（P1b，与发布同批）
+
+| 项 | 位置 |
+|---|---|
+| 唯一拦截点 | `seo_keywords.py:23-29` `_add_tracked_keyword`（写入 `SavedKeyword`）——动作前判定 |
+| 唯一持久化落点 | `saved_keywords`（`organization_id` 加列随发布迁移同批） |
+| 归属链 | 复用 `publish_records.organization_id` 迁移链；回填口径以 @backend 实跑为准（不预设） |
+| 判定 | `COUNT(saved_keywords WHERE organization_id=:org) > max_keywords` |
+
+> 另三张关键词表无组织维度、**不作计数源**：`GSCKeywordSnapshot`(:808 按 `property_url`)、`KeywordQuickWin`(:1365 按 `user_id`)、`TrackedKeyword`(`rank_tracking_models.py:64` 按 `config_id` → `rank_tracking_configs`(:19 仅 `user_id`))。
+
+---
+
+## 8. 并发与事务边界
+
+### 8.1 结构性事实
+
+| 环境 | 机制 | 原子性 |
+|---|---|---|
+| 生产 Redis（频次型） | `r.eval(lua)` | ✅ 跨进程 |
+| 内存 fallback（频次型） | `asyncio.Lock` | ❌ 仅单进程 |
+| **SQLite 测试库** | 不支持 `FOR UPDATE` | ❌ 行锁不可用 |
+
+### 8.2 资源总量型 DB 层保护方案（定案）
+
+> **不接受裸 COUNT 竞态。** count=limit-1 的 DB 状态下两个并发请求同时 count 会双放行。DB 层保护做法（按部署形态选）：
+
+1. **事务 + 条件写入（SQLite 可用）**：把「判定 + 写入」放进同一事务；写入语句带条件（`INSERT ... WHERE NOT EXISTS(超限)` 或先占位后校验），任一步失败整体回滚，不产生半写入；
+2. **行锁（Postgres 生产）**：`SELECT ... FOR UPDATE` 锁组织行后再 count——生产可用；SQLite 不可用；
+3. **应用层串行化兜底**：按 `organization_id` 一把进程级锁（`asyncio.Lock`）——仅兜底，不替代 DB 层；
+4. **并发不变量**：同一时刻只有一次「判定 + 落点写入」成功；成功路径不加额外锁，超限路径返回 429 非阻塞。
+
+**锁粒度**：按 organization_id 维度（每 org 一把，避免全局串行化拖慢全站）。
+
+**失败回滚**：判定与写入同一事务；任一步失败整体回滚（如 publish_records 已 INSERT 但未通过校验 → 回滚，不残留）。
+
+**QA 确定性测法（已采纳）**：造 count=limit-1 的 DB 状态 → 连调两次 checker → 断言第二次 False（非并发也能确定性验证边界）。
+
+---
+
+## 9. 迁移与存量数据边界
+
+- **发布回填**：见 §5.1（`user_id → users.organization_id` 首选；content 反查兜底；仍 NULL → 置 NULL + WARNING，不臆造）；
+- **发布回填口径以 @backend 实跑结论为准**（§5.1，不预设）：写入点是否已能拿到 organization_id、`generated_content` 是否可反查组织，待 @backend 回报后定稿；
+- **存量 plan 分布**：本地 SQLite 0 行，真实分布属生产 Postgres——**只读查询不由本阶段角色代劳**，需数据侧提供快照；实现侧以 `_normalize_plan`（未知 → free + WARNING）兜底；
+- **迁移窗口**：P1a 上线前完成 `publish_records.organization_id` 迁移 + 回填 + 审计；回填完成前发布维度按「关联不上不计入组织额度 + WARNING」处理；
+- **不变量**：任何迁移不得改变既有业务行为（老数据仍可读），只补计数口径。
+
+---
+
+## 10. 时区（PM 待定项：候选方案 + 各自影响，交裁决）
+
+**现状**：`quota_engine._monthly_key` 用服务器本地日期 `date.today().strftime('%Y-%m')`，非 UTC；后端已建 `_month_start_utc()`——**两套时区口径并存本身是风险点**。
+
+| 候选 | 方案 | 影响 |
+|---|---|---|
+| **A（现状）** | 沿用服务器本地日期 | 单实例单时区无感知；跨时区/多实例部署时月度窗口漂移（不同实例可能不同月）；与 `_month_start_utc()` 语义分裂 |
+| **B（可配置，架构推荐）** | 月度窗口基准时区做成**配置项**（env，默认沿用服务器本地以兼容现状，生产推荐显式设为 UTC 或 Asia/Shanghai） | 消除两套口径；一次性配置后行为稳定；发布维度与频次型**共用同一配置**（避免同月两套边界） |
+| **C（直接切 UTC）** | 无条件切 UTC | 行为一次性变化（历史窗口可能叠加/跳变）；若生产未同时配置则与现状不一致 |
+
+**裁决点**：PM 未拍板。架构建议 **B（可配置）**；在裁决前，发布维度月度去重与频次型沿用同一时区来源（都与 `quota_engine` 对齐），避免 P1a 内部再分裂。此决策不阻塞 P1a 实现（发布维度实现先按配置读取，默认值即现状行为，裁决后改配置即可）。
+
+---
+
+## 11. Stripe webhook（商业漏洞，P1 必修）
+
+### 11.1 两处漏洞（都要改）
+
+| 分支 | 位置 | 现状 | 修复 |
+|---|---|---|---|
+| `_handle_subscription_created` | `stripe_service.py:173-197`（`org.plan = subscription.get("metadata",{}).get("plan", "pro")`） | 缺 plan 默认 **pro** → 免费用户被升 pro | 默认 **free** + WARNING |
+| `_handle_subscription_updated` | `stripe_service.py:199-...`（`if new_plan: org.plan = new_plan`） | 未知值直接写入（如 `"vip"`） | 未知 plan → **free** + WARNING（PM 决策 8b） |
+
+### 11.2 不要动的
+
+- `create_subscription`（`:95`）——正常路径总带 `metadata={"org_id":..., "plan": plan}`，安全。
+
+### 11.3 类名陷阱
+
+文件 `stripe_service.py`，类名是 **`BillingService`**（`:26`），工厂 `get_billing_service()`（`:231`）。**没有 `StripeService` 类**——引用必须用 `BillingService`（QA 曾因此误写 4 个假红灯）。
+
+---
+
+## 12. 归属边界（多角色同仓铁律）
+
+| 路径 | 归属 |
+|---|---|
+| `docs/design/architecture-pricing-p1.md`（本文件） | ✅ @architect |
+| `pricing.json` / `PRICING.md` / `architecture-pricing-p0.md` | @architect —— **本单不动** |
+| `backend/services/resource_quota.py` + `backend/**` | @backend |
+| `backend/tests/**` | @qa |
+| `frontend/**` | @frontend |
+| `docs/使用说明.md` / `DEVELOPMENT_PLAN.md` | PM（P0 已 9 列收口，P1 不动） |
+| `workspace/pricing/` | 工作记录（P1 权威以本文档 + `P1a-实现契约.md` + `PM-决策记录.md` 为准） |
+
+**铁律**：不 commit、不 push（指挥官统一提交并统一申请 push 授权）；显式 `git add` 指定文件，禁 `git add -A`。
+
+---
+
+## 13. 附录：`P1a-实现契约.md` 12 节对照
+
+| `P1a-实现契约.md` 节 | 本文档对应 |
+|---|---|
+| 一、checker 签名 | §4（判定式） |
+| 二、三维判定式 | §4 |
+| 三、role 小写 | §4.1 |
+| 四、错误契约 | §6 |
+| 五、未知 plan | §9 / §11.1 |
+| 六、Stripe webhook | §11 |
+| 七、批量发布绕过 | §7.1 |
+| 八、publish_records.organization_id | §5.1 |
+| 九、并发 | §8 |
+| 十、时区 | §10 |
+| 十一、归属边界 | §12 |
+| 十二、QA 测试文件 | §3.4 验证 / §8.2 测法 |
+
+---
+
+## 14. 派生规则（P1 版）
+
+沿用 P0 §14.1 精神，P1 专属补强：
+
+1. `pricing.json` 仍是**唯一机器可读事实源**；`PRICING.md` / API / 前端 / 文档均为派生；
+2. 派生处不得出现价格、权益、额度**字面量**（后端禁止硬编码金额/额度，前端禁止硬编码 plans，文档禁止手写价格表）；
+3. 派生定价表必须覆盖 `pricing.json` `limits` 的**全部 6 个 `max_*` 维度**（列完整性，少一列即派生缺陷）；
+4. **上游权威**：`pricing.json` 与其上游（Daniel 商业口径原文）冲突时，**以 Daniel 原文为准并回报 Daniel 重新确认**（P0 曾发生多方同向漂移，此规则是追溯链兜底）；
+5. P1 新增：**映射层本身也是派生**——feature 枚举 ↔ limits key 的映射表必须与 `pricing.json` 键集一致，未知 key 抛错（§3.3），任意新增维度必须同步映射表与自检；
+6. 额度「只透出不拦截」的 P0 现状，随 P1a 逐维度变为「管控」——每个维度切换后须回归验证（透出仍正确、拦截生效、无绕过口）。
+
+---
+
+## 15. 交付物索引（P1 阶段）
+
+### 15.1 本阶段架构侧产出
+
+| 编号 | 文件/提交 | 落地内容 |
+|---|---|---|
+| P1-D1 | `docs/design/architecture-pricing-p1.md`（本文件，工作区待提交） | P1 唯一权威：范围 / 两套机制 / 映射层 / 三维判定式 / 错误契约 / 拦截点 / 并发 / 迁移 / 时区 / Stripe / 边界 / 派生规则 |
+| P1-D2 | `workspace/pricing/` 各过程记录（指挥官 / PM / @qa 产出） | 过程记录，不具权威 |
+
+> P1a 实现与测试由 @backend / @qa 提交，落地后在本文档追加索引（编号 / 提交哈希 / 落地内容一一对应）。
+
+### 15.2 P1a 前置检查清单（对齐 PM 决策记录）
+
+- [ ] 映射层全量覆盖：9 个 QuotaFeature + 资源总量维度 ↔ 事实源键；未知 key fail-fast 自检（§3）；
+- [ ] 发布 4 入口统一写 `publish_records`（绕过口已根治，决策 11 方案 1）；关键词 `saved_keywords` 归属链同批（§7.4）；
+- [ ] `publish_records.organization_id` 迁移 + 回填（口径以 @backend 实跑为准，NULL+WARNING）+ 审计；
+- [ ] 网站判定用 `brand_profiles status='active'`（不查 `brands`）；存量 `brands` 处置由 @backend 评估后报指挥官；
+- [ ] Stripe 两分支未知 plan → free + WARNING（`create_subscription` 不动）；
+- [ ] 网站创建/归档、成员邀请/剔除、发布、关键词四拦截点接线；role 小写比较；
+- [ ] 错误契约：403 `PLAN_LIMIT_EXCEEDED`（资源总量）/ 429 `PLAN_QUOTA_EXCEEDED`（频次）/ `PLAN_FREEZED`（冻结）；`data.plan` 中文名 / `data.plan_id` / upgrade_url / contact_sales；message 无英文 feature 名（§6）；
+- [ ] DB 层并发保护 + 确定性并发测试（count=limit-1 连调两次第二次拒绝）；
+- [ ] 时区配置项按 PM 裁决落地（§10）；未裁决前与现有频次型同源对齐；
+- [ ] 机械校验 `scripts/p1a_contract_check.py` 退出码 0。
+
+---
+
+## 16. 与既有文档的关系
+
+| 文档 | 作用 |
+|---|---|
+| `architecture-pricing-p0.md` | P0 口径（定价事实源 / 派生链 / 展示 / §14 派生规则 / §15 交付索引），P1 的上游；本次未改 |
+| `workspace/pricing/P1-派单依据.md` / `P1-技术底数.md` / `P1-测试策略预研.md` | 指挥官 / @qa 过程记录，**非权威**，以本文档为准 |
+| `workspace/pricing/P1a-实现契约.md` | 已拍板实现契约（checker 签名、判定式、归属边界），本文档对齐引用 |
+| `workspace/pricing/PM-决策记录.md` | 21 条产品决策权威来源，本文档逐条对齐 |
+| `scripts/p1a_contract_check.py` | 契约机械校验（双向反向验证过），作为 §3.4 验证方法落地形态 |
