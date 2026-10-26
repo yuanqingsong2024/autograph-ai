@@ -285,10 +285,10 @@ python3.12 -m pytest backend/tests/test_pricing_consistency.py -v
 
 | 场景 | 注入内容 | 结果 |
 |---|---|---|
-| 基线 | 无 | `32 passed, 1 skipped`，exit=0 |
-| 变异 1 | `pricing.json` pro.price `99 → 199` | **exit=1**，`[pricing.json] pro.price 不一致`；连带 `[使用说明.md]`、`[DEVELOPMENT_PLAN.md]` 与 pricing.json 不一致 |
+| 基线 | 无 | `33 passed, 0 skipped`，exit=0 |
+| 变异 1 | `pricing.json` pro.price `99 → 199` | **exit=1**，`[pricing.json] pro.price 不一致`；同时连带 `[使用说明.md]`、`[DEVELOPMENT_PLAN.md]` 与 pricing.json 不一致 |
 | 变异 2 | `PRICING.md` 代理版 `¥299 → ¥399` | **exit=1**，`[PRICING.md] agency.price 不一致` |
-| 还原 | — | 回到 `32 passed, 1 skipped`，exit=0 |
+| 还原 | — | 回到 `33 passed, 0 skipped`，exit=0 |
 
 **结论：红灯 = 真实问题，绿灯 = 真的一致。**
 
@@ -341,7 +341,7 @@ skipped: test_frontend_vue_plans_match_canonical
 
 ## 9.5 剩余失败清单与责任人（当前状态：全绿，追溯用）
 
-> 截至 2026-10-27 第 5 轮：`32 passed / 1 skipped / 0 failed`。
+> 截至 2026-10-27 第 6 轮（收尾）：`33 passed / 0 skipped / 0 failed`。
 > 本表记录此前各轮扫描失败项的**最终归属与处置结果**，供后续回归与追溯。
 > 若未来出现这些测试变红，先按「归属」找对应角色，勿擅自放宽断言。
 

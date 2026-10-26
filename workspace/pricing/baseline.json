@@ -1,0 +1,42 @@
+{
+  "summary": {
+    "failed": 0,
+    "passed": 33,
+    "skipped": 0
+  },
+  "exit_code": 0,
+  "failed": [],
+  "passed": [
+    "test_api_plans_endpoint_reachable",
+    "test_api_plans_expose_excluded_features",
+    "test_api_plans_free_excluded_features_exact",
+    "test_api_plans_limits_keyset_exact",
+    "test_api_plans_matches_canonical",
+    "test_api_plans_other_plans_excluded_features_empty",
+    "test_canonical_spec_selfcheck",
+    "test_doc_tables_match_pricing_json",
+    "test_enterprise_price_expression",
+    "test_free_excluded_items_not_in_free_features",
+    "test_frontend_vue_has_no_hardcoded_price",
+    "test_frontend_vue_plans_match_canonical",
+    "test_mutation_detects_excluded_features_violation",
+    "test_mutation_detects_inconsistency",
+    "test_mutation_detects_legacy_identifier_scanning",
+    "test_mutation_detects_limits_keyset_violation",
+    "test_no_legacy_plan_id_usage",
+    "test_no_legacy_plan_names",
+    "test_no_legacy_price_values",
+    "test_no_planning_or_experiment_wording_in_features",
+    "test_only_credit_card_payment_method",
+    "test_price_display_matches_expected",
+    "test_pricing_json_exists",
+    "test_pricing_json_matches_canonical",
+    "test_pricing_md_exists",
+    "test_pricing_md_field_table_matches_pricing_json",
+    "test_pricing_md_matches_canonical",
+    "test_three_sources_cross_consistent_limits"
+  ],
+  "skipped": [],
+  "details": {},
+  "note": "基线快照：P0 定价口径统一完成后应为全绿（failed=0）。每次改动后重新生成并 diff，若 failed 集合新增即为引入了新的口径不一致。"
+}
