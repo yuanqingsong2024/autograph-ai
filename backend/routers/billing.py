@@ -18,6 +18,7 @@ for _p in [_project_root, _backend_dir]:
         sys.path.insert(0, _p)
 
 from backend.middleware.auth_middleware import get_current_user
+from backend.services.billing.pricing_service import get_pricing_service
 from backend.services.billing.stripe_service import get_billing_service, BillingService
 
 router = APIRouter(prefix="/api/v1/billing", tags=["计费管理"])
@@ -164,9 +165,8 @@ async def list_plans() -> Dict[str, list]:
     获取可用套餐列表
 
     定价数据来自仓库根目录 pricing.json（唯一事实源），不硬编码。
-    pricing.json 缺失或解析失败时服务启动即失败（fail-fast），不会静默回退旧价。
+    pricing.json 缺失或解析失败时服务启动即失败（fail-fast，见 main.py lifespan），
+    不会静默回退旧价。
     """
-    from backend.services.billing.pricing_service import get_pricing_service
-
     pricing = get_pricing_service()
     return {"plans": pricing.get_plans()}

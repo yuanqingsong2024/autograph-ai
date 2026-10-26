@@ -535,6 +535,39 @@ class TestApiContract:
         assert s1 is s2
         PricingService.reset_instance()
 
+    def test_startup_fail_fast_missing_file(self, tmp_path, monkeypatch):
+        """
+        启动级 fail-fast：定价文件缺失时 get_pricing_service() 必须抛错。
+
+        对应 main.py lifespan 的启动加载路径：pricing.json 缺失 → 启动即失败，
+        不允许 skip 或静默回退默认值。
+        """
+        from backend.services.billing import pricing_service as ps_mod
+
+        missing = os.path.join(str(tmp_path), "missing_pricing.json")
+        monkeypatch.setattr(ps_mod.PricingService, "_default_pricing_file",
+                            staticmethod(lambda: missing))
+        ps_mod.PricingService.reset_instance()
+        with pytest.raises(PricingConfigError) as exc:
+            ps_mod.get_pricing_service()
+        assert "不存在" in str(exc.value)
+        ps_mod.PricingService.reset_instance()
+
+    def test_startup_fail_fast_bad_json(self, tmp_path, monkeypatch):
+        """启动级 fail-fast：定价文件损坏时 get_pricing_service() 必须抛错"""
+        from backend.services.billing import pricing_service as ps_mod
+
+        bad = os.path.join(str(tmp_path), "bad_pricing.json")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("{ this is not valid json ")
+        monkeypatch.setattr(ps_mod.PricingService, "_default_pricing_file",
+                            staticmethod(lambda: bad))
+        ps_mod.PricingService.reset_instance()
+        with pytest.raises(PricingConfigError) as exc:
+            ps_mod.get_pricing_service()
+        assert "解析失败" in str(exc.value)
+        ps_mod.PricingService.reset_instance()
+
     def test_dict_features_supported(self):
         """测试 features 为 [{text, included}] 结构时也能归一化"""
         data = json.loads(json.dumps(VALID_PRICING))

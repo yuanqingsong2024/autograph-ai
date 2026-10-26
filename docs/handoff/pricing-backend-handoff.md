@@ -84,11 +84,11 @@ GET /api/v1/billing/plans
 | 文件 | 改动 |
 |------|------|
 | `backend/services/billing/pricing_service.py` | **新增**。定价加载层：启动加载 `pricing.json`（仓库根），提供 `get_plans()` / `get_plan(plan_id)` / `get_plan_limits(plan_id)`，另附 `get_plan_price()` / `is_unlimited()`。含归一化层（周期别名、价格类型、权益结构、limits 键集）与校验层（套餐齐全、价格符合定稿） |
-| `backend/routers/billing.py` | `GET /plans` 移除硬编码四档，改为 `get_pricing_service().get_plans()`。**其余端点（`/checkout` `/portal` `/cancel` `/webhook`）未改动** |
-| `backend/main.py` | `lifespan` 启动时加载定价配置，**fail-fast**：缺失/解析失败直接抛错终止启动，不静默回退旧价 |
+| `backend/routers/billing.py` | `GET /plans` 移除硬编码四档，改为 `get_pricing_service().get_plans()`；`get_pricing_service` 用**模块级 import**（位于文件头，与 stripe_service 并列），无循环依赖。**其余端点（`/checkout` `/portal` `/cancel` `/webhook`）未改动** |
+| `backend/main.py` | `lifespan` 启动时加载定价配置，**fail-fast**：缺失/解析失败直接抛错终止启动，不静默回退旧价（main.py:211-218 `get_pricing_service()`） |
 | `backend/services/seo_quota.py` | `PLAN_LIMITS` 的旧 plan id（personal / team）统一为新口径（pro / agency），并补 `enterprise`；新增 `_normalize_plan_id()`，对**存量数据库中的旧 id 做读/写归一化**（写：落库前归一化；读：返回值归一化），避免老数据额度回落到 free |
 | `backend/routers/content_optimization.py` | `VALID_PLANS` 由 `("free","personal","team")` 改为 `("free","pro","agency","enterprise")` |
-| `backend/tests/test_pricing_service.py` | **新增** 38 个用例：4 档价格、limits 完整性/键集精确性、fail-fast 五种场景、API 契约形状、excluded_features 精确性（F5：free 恰 4 项 key、其余为空、不含项不得出现在 included 权益） |
+| `backend/tests/test_pricing_service.py` | **新增** 41 个用例：4 档价格、limits 完整性/键集精确性、fail-fast 加载失败五种场景 + 启动级 fail-fast（缺失/损坏 pricing.json 时 get_pricing_service() 抛错）+ excluded_features 精确性（F5：free 恰 4 项 key、其余为空、不含项不得出现在 included 权益）、API 契约形状 |
 | `backend/tests/unit/test_seo_quota.py` | 用例改用新 plan id；新增「历史 id 归一化」用例 |
 | `backend/tests/integration/test_content_optimization_routes.py` | 用例 plan 值改用新 id；非法套餐用例改用 `unknown_plan` |
 | `backend/tests/test_pricing_consistency.py` | **一处误报修正**：`test_no_legacy_price_values` 增加「AI 模型计费单价语境」排除（`input_price` / `output_price`，单位为元/百万 token，非套餐定价），避免 `migrations/010_create_ai_providers.py` 的 `output_price: 2.19` 被误判为旧价 19 |
@@ -122,7 +122,7 @@ GET /api/v1/billing/plans
 ```
 # 定价专项
 backend/tests/test_pricing_consistency.py   24 passed, 1 skipped
-backend/tests/test_pricing_service.py       38 passed
+backend/tests/test_pricing_service.py       41 passed
 ────────────────────────────────────────────
 合计                                        62 passed, 1 skipped
 
@@ -182,6 +182,16 @@ backend/tests/{unit,integration,services,api}
 5. 测试新增：`test_excluded_items_merged_into_feature_items`（不含项合并进 feature_items 且 included=false）；`test_features_excludes_not_included` 更新为断言 7 项（2 included + 1 false + 4 excluded 合并）。
 
 本地实测：定价专项 71 passed / 1 skipped；全量 1042 passed / 35 skipped / 2 xfailed。
+
+### 8.1c fail-fast 真实生效核验（orchestrator 第 3 次催办新增项，2026-10-27 02:05）
+
+1. **启动加载位置**：`backend/main.py:211-218`（lifespan 内）——启动时调用 `get_pricing_service()`，pricing.json 缺失/解析失败/价格偏离定稿时抛 `PricingConfigError` 终止启动，**不是**首次访问 /plans 才失败。已 grep 验证 main.py 存在该调用。
+2. **billing.py 模块级 import**：`get_pricing_service` 已移到文件头模块级 import（billing.py:21），与 stripe_service 并列，实测无循环依赖问题（TestClient 启动 + /plans 200 验证通过）。
+3. **新增测试**（test_pricing_service.py，提交内）：
+   - `test_startup_fail_fast_missing_file`：定价文件缺失 → `get_pricing_service()` 抛 PricingConfigError，错误含「不存在」
+   - `test_startup_fail_fast_bad_json`：定价文件损坏 → 抛 PricingConfigError，错误含「解析失败」
+   - 均为 pytest.raises 断言（硬失败），无 skip 无静默回退。
+4. 实测：删除 pricing.json 场景下 fail-fast 触发（此前 5 项验证脚本逐一实测过：缺失/解析失败/缺套餐/价格偏离均抛错）。
 
 ### 8.2 完整响应示例（free 档，实测）
 
