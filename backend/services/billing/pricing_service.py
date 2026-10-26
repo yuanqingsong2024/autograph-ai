@@ -302,17 +302,10 @@ class PricingService:
         price = self._extract_price(plan_id, entry)
         is_custom = self._is_custom_price(plan_id, entry, price)
         features, feature_items = self._extract_features(entry)
-        # 双通道契约（架构师 §10 修订定案）：
-        # - features string[] 必须纯净（只含 included=true 项，_extract_features 已保证）
-        # - feature_items 允许附带 included=false 项（excluded 合并进来，防御性冗余，
-        #   消费方必须过滤；前端 normalizeFeatures 已做 included!==false 判定）
-        # - excluded_features 独立数组保留（主契约，程序化消费方使用）
+        # 严格独立数组契约（架构师 §10.1 终版定案）：
+        # features/feature_items 只含「包含项」，excluded_features 独立承载「不含项」，
+        # 同一权益不得同时出现在两个数组；features string[] 纯净是防错价的绝对底线。
         excluded_features = self._extract_excluded_features(entry)
-        feature_items = feature_items + [
-            {"key": item.get("key"), "text": str(item["text"]), "included": False}
-            for item in excluded_features
-            if item.get("text")
-        ]
         limits = self._extract_limits(entry)
         capabilities = self._extract_capabilities(entry)
         period = self._normalize_period(entry.get("period"))

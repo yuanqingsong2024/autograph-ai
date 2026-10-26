@@ -342,22 +342,19 @@ class TestPricingPrices:
                 f"{pid} excluded_features 应为空数组，实际 {plan['excluded_features']}"
 
     def test_free_excluded_not_in_included_features(self):
-        """双通道契约：free 的 4 项不含能力不得出现在 included 权益（features 纯净 + feature_items included=true 项）"""
+        """严格独立数组契约：free 的 4 项不含能力不得出现在 included 权益（features + feature_items 纯净）"""
         plan = self.svc.get_plan("free")
         excluded_texts = {e["text"] for e in plan["excluded_features"]}
         # features string[] 必须纯净：绝不含 excluded 项
         assert not (excluded_texts & set(plan["features"])), \
             f"features 混入了不含项: {excluded_texts & set(plan['features'])}"
-        # feature_items 的 included=true 项不得含 excluded 文本（含 excluded 项的只有 included=false 冗余）
-        included_texts = {
-            item["text"] for item in plan["feature_items"]
-            if item.get("included", True)
-        }
-        assert not (excluded_texts & included_texts), \
-            f"包含权益混入了不含项: {excluded_texts & included_texts}"
+        # feature_items 只含包含项：全部文本不得含 excluded
+        all_texts = {item["text"] for item in plan["feature_items"]}
+        assert not (excluded_texts & all_texts), \
+            f"feature_items 混入了不含项: {excluded_texts & all_texts}"
 
-    def test_excluded_features_dual_channel(self):
-        """架构师 §10 修订定案：双通道 — excluded_features 独立数组 + feature_items 含 included=false 冗余"""
+    def test_excluded_features_independent_array(self):
+        """架构师 §10.1 终版定案：严格独立数组 — features/feature_items 只含包含项，excluded_features 独立"""
         plan = self.svc.get_plan("free")
         feature_items = plan["feature_items"]
         excluded_keys = {e["key"] for e in plan["excluded_features"]}
@@ -365,18 +362,12 @@ class TestPricingPrices:
         assert len(plan["excluded_features"]) == 4
         for item in plan["excluded_features"]:
             assert item["key"] and item["text"]
-        # 防御性冗余：feature_items 含 4 个 included=false 项（与 excluded 的 key 对应）
+        # feature_items 中不得出现 excluded 的 key（同一权益不得同时出现在两个数组）
         merged = [
             item for item in feature_items
-            if item.get("included") is False and item.get("key") in excluded_keys
+            if item.get("key") in excluded_keys
         ]
-        assert len(merged) == 4, \
-            f"feature_items 应含 4 个 included=false 冗余项，实际 {len(merged)}"
-        for item in merged:
-            assert item["included"] is False
-            assert item["text"]
-        # features string[] 纯净：不含 included=false 项的文本
-        assert all(item["text"] not in plan["features"] for item in merged)
+        assert not merged, f"feature_items 混入了不含项: {[i.get('text') for i in merged]}"
 
     def test_all_prices_match_canonical(self):
         """测试所有价格与定稿一致"""
@@ -565,7 +556,7 @@ class TestApiContract:
             assert isinstance(item["included"], bool)
 
     def test_features_excludes_not_included(self):
-        """测试 features 纯净（只含 included=true）；feature_items 双通道（included=true + excluded 冗余 included=false）"""
+        """测试 features 纯净（只含 included=true）；feature_items 只含包含项（严格独立数组）"""
         data = json.loads(json.dumps(VALID_PRICING))
         for p in data["plans"]:
             p["features"].append({"key": "extra", "text": "不包含项", "included": False})
@@ -573,10 +564,10 @@ class TestApiContract:
         svc = PricingService(pricing_file=path)
         plan = svc.get_plan("free")
         assert "不包含项" not in plan["features"]
-        # feature_items = 2 个 included + 1 个 included=false（自身标记）+ 4 个 excluded 冗余 = 7
-        assert len(plan["feature_items"]) == 7
+        # feature_items = 2 个 included + 1 个 included=false（仅数据源自身标记；excluded 不并入）
+        assert len(plan["feature_items"]) == 3
         false_items = [i for i in plan["feature_items"] if i.get("included") is False]
-        assert len(false_items) == 5  # 1 个自身 + 4 个 excluded 冗余
+        assert len(false_items) == 1
         # excluded_features 独立透出
         assert len(plan["excluded_features"]) == 4
 
