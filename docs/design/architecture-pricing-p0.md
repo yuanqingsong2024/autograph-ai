@@ -446,6 +446,8 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 2. `excluded_features` 只含「不包含项」，结构 `[{key, text}]`（可选 `tip`）；`features` 与 `excluded_features` 严格互斥；
 3. `feature_items` 允许同时携带 `included=true` 与 `included=false` 项（兼容冗余），**消费方必须按 `included` 过滤**——渲染主权益列表时过滤掉 `included === false`，否则会把排除项当包含项展示（前端 `normalizeFeatures` 已做 `.filter(item => item.included !== false)`）。
 
+> **契约级防御（2026-10-27 确认双通道无错价路径后补充）**：`features` string[] 仅作**向后兼容快照**，只含「包含项」，**不得作为排除项判断依据**；任何消费方必须优先 `feature_items`（按 `included` 过滤）或 `excluded_features`。当前 `feature_items` 恒非空（由 pricing.json 的 `features` 生成），前端 `normalizeFeatures` 在 `feature_items` 非空时绝不走 string[] 回退路径，故「排除项被当包含权益展示」在当前实现下**无触发路径**。未来若新增只读 `features` string[] 的消费方，风险在消费方而非数据，需按本条约束实现。
+
 > 实现现状（@backend 已落地，2026-10-27 确认）：`_normalize_plan()` 显式把 `excluded_features` 合并进 `feature_items`（`included=false`），同时保留独立 `excluded_features`。free 档实测：`feature_items` = 10（6 包含 + 4 不含）、`features` string[] = 6（纯净）、`excluded_features` = 4。功能正确，前端零改动，测试全绿；本文档据此修订，不再要求拆分回纯独有数组。
 
 ### 10.2 理由
