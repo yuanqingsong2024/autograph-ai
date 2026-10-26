@@ -44,7 +44,7 @@ VALID_PRICING = {
             "featured": False,
             "contact_sales": False,
             "price": 0,
-            "price_display": "¥0",
+            "price_display": "免费",
             "period": "永久",
             "period_display": "免费永久",
             "limits": {
@@ -263,10 +263,10 @@ class TestPricingPrices:
         assert [p["id"] for p in plans] == list(EXPECTED_PLAN_IDS)
 
     def test_free_price_zero(self):
-        """测试 free 价格为 0，price_display 为 ¥0（与 pro 的 ¥99 风格一致）"""
+        """测试 free 价格为 0，price_display 为「免费」（QA 口径，非 ¥0 风格）"""
         plan = self.svc.get_plan("free")
         assert plan["price"] == 0
-        assert plan["price_display"] == "¥0"
+        assert plan["price_display"] == "免费"
 
     def test_pro_price_99(self):
         """测试 pro 价格为 99"""

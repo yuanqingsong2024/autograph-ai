@@ -149,6 +149,33 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
+> 2026-10-27 03:10 追加：R1–R3 收口说明（orchestrator 验收 T1/T2 后派单）
+
+### 8.0c R1–R3 收口（已在先前提交完成，本轮复核）
+
+**R1（max_website_audit_per_month 透出）** ✅ — backend/services/billing/pricing_service.py
+- `LIMIT_KEYS`（47-57 行）：6 键元组，含 `max_website_audit_per_month`（第 6 维度，free=1 / pro=-1 / agency=-1 / enterprise=-1）
+- `to_api_dict()`（153 行）：`"limits": {k: self.limits[k] for k in LIMIT_KEYS if k in self.limits}`
+- 实测 /plans：每档 limits 含 audit 键；**P0 只透出不拦截**（audit 不在 P1 拦截五项内）
+- 注意：指挥官核验到的是旧快照（:48-54 五元组），当前文件已是 6 键（提交于 61501710）
+
+**R2（三条旧断言）** ✅ — backend/tests/test_pricing_service.py
+- `test_free_plan_limits`（419 行）：`max_ai_generation_per_month == 30`（定稿值，原写死 5）
+- `test_billingplan_required_fields`（462-474 行）：enterprise `price is None` 接受（`int | None`），其余档仍 int —— **未**把 enterprise 改回 0
+- `test_limits_include_frontend_aliases`（492-514 行）：显式断言旧短名不存在（`assert not (legacy & set(limits.keys()))`，legacy={sites, ai_generations_per_month, articles_per_month, keywords, seats}）+ 补 audit == -1
+- `test_limits_keyset_exact`（301-312 行）断言键集 == set(LIMIT_KEYS)
+
+**R3（seo_quota 旧 plan id）** ✅ — backend/services/seo_quota.py + backend/tests/unit/test_seo_quota.py
+- `PLAN_LIMITS`（35-52 行）：键为 free/pro/agency/enterprise；**personal/team 已不再作为 PLAN_LIMITS 键**（旧 id 只存在于 `_LEGACY_ID_MAPPING` tuple，见 26-27 行，运行时归一化 personal→pro、team→agency，不对外暴露）
+- 测试夹具：`set_plan(user_id=1003, plan="pro")` / `=1004, plan="pro"`（48/67 行）；57 行 `old_id="personal"` 是**归一化行为测试**（输入旧 id 验证输出 pro），QA 扫描 `test_no_legacy_plan_id_usage` 实测通过（变量赋值语境不触发 plan id 扫描）
+- 内存额度：pro=10/日+30/月、agency=100/日+300/月（现值对应，数值口径待 PM 确认）
+
+**price_display 现状（按 QA 口径保持，不改成 ¥0）** ✅
+- free "免费" / pro "¥99" / agency "¥299" / enterprise "定制"；enterprise.price=None
+- 指挥官已纠正其自身的「¥0」指令为错误指令，要求保持现状
+
+验证：`pytest backend/tests/test_pricing_service.py backend/tests/unit/test_seo_quota.py` → **46 passed**；`test_no_legacy_plan_id_usage` → 1 passed；定价专项 74 passed；全量 1045 passed / 34 skipped / 2 xfailed。
+
 > 2026-10-27 03:02 追加：architect 定案 G5/G7/G10 落地说明（架构师消息核定）
 
 ### 8.0b G5/G7/G10 定案落地（architect 架构文档 §9.2/§12）
@@ -215,6 +242,8 @@ backend/tests/{unit,integration,services,api}
 | F5 | excluded_features 透出 + 测试 | ✅ | `pricing_service.py`：新增 `_extract_excluded_features()` + `to_api_dict()` 透出；`test_pricing_service.py` 新增 3 个测试（`test_free_excluded_features_exact` / `test_other_plans_excluded_features_empty` / `test_free_excluded_not_in_included_features`，提交于 3a075017）。free 恰 4 项 key 正确，其余为空数组 |
 
 ### 8.1 F3 决策落地：free.price_display 统一为 ¥0
+
+> **⛔ 2026-10-27 03:12 更正（orchestrator 最新指令）**：§8.1 所述「统一为 ¥0」是 orchestrator 早期派单中的指令，已被其本人**判定为错误指令**。QA 期望表口径为 free 含「免费」、enterprise 含「定制」。最终口径：`free="免费" / pro="¥99" / agency="¥299" / enterprise="定制"`（不变更），§8.0c 已记录。下方历史内容仅作变更过程存档，**以下文中「¥0」改动已全部回滚**（pricing.json 与期望表已恢复「免费」）。
 
 修复单要求「统一为 ¥0」。已按**从唯一源派生**的方式落地，保持测试全绿：
 
