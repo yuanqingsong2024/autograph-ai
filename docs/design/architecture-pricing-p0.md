@@ -616,6 +616,7 @@ pricing.json  ← 唯一事实源（唯一可编辑）
 3. 改 `pricing.json` 的标准顺序：改 `pricing.json` → 重生成 `PRICING.md` → 重启/热载后端 → 前端刷新 → 同步文档 → 跑 `backend/tests/test_pricing_consistency.py`。
 4. `pricing.json` 中处于 `metadata.pending_pm_decisions` 未决状态的字段，**任何人不得修改**（含实现侧、测试脚本、文档），等 @pm 裁决后由架构统一改。
 5. **任何进程/脚本不得直接改写 `pricing.json`**：校验脚本如需覆盖定价字段，必须写临时副本后在副本上断言并还原；实测曾出现 01:31 某进程把 `pro.price` 短时改 199 的污染事件，已恢复 99（记录于 2026-10-27）。
+6. **派生表列完整性**：所有展示定价表的派生文档（`PRICING.md` / `docs/使用说明.md` / `DEVELOPMENT_PLAN.md`）必须覆盖 pricing.json `limits` 的**全部 6 个 `max_*` 维度**。少一列即为派生缺陷，不得以「三源测试通过」为由放行。（2026-10-27 追加：三源测试只校验 pricing.json/PRICING.md/API 三源，不校验两份 md；曾在两份 md 中漏掉 `max_website_audit_per_month` 一维而测试仍全绿，故需要显式列完整性约束。修复见提交：两份 md 定价表补「网站审计/月」列，free=1 / pro=-1 / agency=-1 / enterprise=-1。）
 
 ### 14.2 `PRICING.md` ↔ `pricing.json` 逐字段核对结果（2026-10-21）
 
