@@ -44,7 +44,7 @@ VALID_PRICING = {
             "featured": False,
             "contact_sales": False,
             "price": 0,
-            "price_display": "免费",
+            "price_display": "¥0",
             "period": "永久",
             "period_display": "免费永久",
             "limits": {
@@ -59,6 +59,12 @@ VALID_PRICING = {
             "features": [
                 {"key": "websites", "text": "1 个网站", "included": True},
                 {"key": "ai_generation", "text": "每月 30 次 AI 生成", "included": True},
+            ],
+            "excluded_features": [
+                {"key": "answer_block_optimization", "text": "Answer Block 优化"},
+                {"key": "batch_generation", "text": "批量生成"},
+                {"key": "multi_platform_publish", "text": "多平台发布"},
+                {"key": "api_access", "text": "API 访问"},
             ],
         },
         {
@@ -257,10 +263,10 @@ class TestPricingPrices:
         assert [p["id"] for p in plans] == list(EXPECTED_PLAN_IDS)
 
     def test_free_price_zero(self):
-        """测试 free 价格为 0"""
+        """测试 free 价格为 0，price_display 为 ¥0（与 pro 的 ¥99 风格一致）"""
         plan = self.svc.get_plan("free")
         assert plan["price"] == 0
-        assert plan["price_display"] == "免费"
+        assert plan["price_display"] == "¥0"
 
     def test_pro_price_99(self):
         """测试 pro 价格为 99"""
@@ -316,6 +322,39 @@ class TestPricingPrices:
         for plan in self.svc.get_plans():
             assert "excluded_features" in plan
             assert isinstance(plan["excluded_features"], list)
+
+    def test_free_excluded_features_exact(self):
+        """F5：free 的 excluded_features 恰好 4 项且 key 正确"""
+        plan = self.svc.get_plan("free")
+        excluded = plan["excluded_features"]
+        assert len(excluded) == 4, f"free excluded_features 应为 4 项，实际 {len(excluded)}"
+        keys = sorted(e["key"] for e in excluded)
+        assert keys == sorted([
+            "answer_block_optimization",
+            "batch_generation",
+            "multi_platform_publish",
+            "api_access",
+        ]), f"free excluded_features key 集不正确: {keys}"
+        for item in excluded:
+            assert isinstance(item.get("text"), str) and item["text"], \
+                f"excluded_features 项必须有 text: {item}"
+
+    def test_other_plans_excluded_features_empty(self):
+        """F5：pro/agency/enterprise 的 excluded_features 为空数组"""
+        for pid in ["pro", "agency", "enterprise"]:
+            plan = self.svc.get_plan(pid)
+            assert plan["excluded_features"] == [], \
+                f"{pid} excluded_features 应为空数组，实际 {plan['excluded_features']}"
+
+    def test_free_excluded_not_in_included_features(self):
+        """F5：free 的 4 项不含能力不得出现在 included 权益里"""
+        plan = self.svc.get_plan("free")
+        excluded_texts = {e["text"] for e in plan["excluded_features"]}
+        included_texts = set(plan["features"]) | {
+            item["text"] for item in plan["feature_items"]
+        }
+        overlap = excluded_texts & included_texts
+        assert not overlap, f"不含能力出现在包含权益中: {overlap}"
 
     def test_all_prices_match_canonical(self):
         """测试所有价格与定稿一致"""
