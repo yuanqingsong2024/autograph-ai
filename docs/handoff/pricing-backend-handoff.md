@@ -149,6 +149,18 @@ backend/tests/{unit,integration,services,api}
 
 ## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
 
+> 2026-10-27 07:00 追加：分支同步阻塞报告（前端联调依赖）
+
+### 8.0h 分支同步状态（07:00，需指挥官决策）
+
+前端 @frontend 报告 `origin/feat/saas-pricing-p0` 最新提交仍为 `5b5220e7`（1:50 前端 9A 补齐），**本地 HEAD（8ef21e8d）领先远程 28 个提交**——后端所有落地（contact_email、G5 严格独立数组、G10 派生、LIMIT_KEYS 6 键、R 系列、读取侧兼容映射、fail-fast、price_display 终局 ¥0）均在本地未推送。
+
+- 我有 remote：`github`（yuanqingsong2024/autograph-ai）+ `origin`（gitee moments_of_eternity/autograph.ai）
+- 指挥官此前多次明确「❌ 不要 push」——按规则未执行推送
+- 前端因远程无最新后端，QA 脚本跑的是旧后端，联调无法闭环
+
+**待指挥官决策**：是否允许 push 本地 feat/saas-pricing-p0 → 远程（建议先确认 28 个提交中无未授权内容，含 @architect/@qa 的并发提交如 2916631b/317a8fad/4b6eb06e 等）。
+
 > 2026-10-27 05:45 追加：架构师 §10 修订定案 — 双通道 excluded 实现（05:45）
 
 ### 8.0g 双通道契约落地（架构师最终裁决）
@@ -215,7 +227,7 @@ backend/tests/{unit,integration,services,api}
 - 已按终局裁决对齐：期望表 `EXPECTED_PRICE_DISPLAY["free"]="¥0"`（QA 文件，工作区改动待合并）、我的 test_pricing_service.py fixture/断言 = ¥0
 - 最终口径：free=¥0 / pro=¥99 / agency=¥299 / enterprise=定制；enterprise.price=null
 
-**验证**：`test_pricing_service.py + test_pricing_consistency.py` → 75 passed / 2 failed。2 个失败为 QA 新增 `test_derived_pricing_docs_cover_all_limit_dimensions`（列名校验："网站数/AI生成/月" vs 文档表头"网站/AI 生成"）——涉及使用说明.md / DEVELOPMENT_PLAN.md 表格，指挥官已指定文档表格另行派人处理，**不在本任务范围**（文档文件已由 338aafe5 补第 6 维列，表头列名与 QA 新断言仍有对齐差异）。后端代码侧全绿。
+**验证**：`test_pricing_service.py + test_pricing_consistency.py` → 75 passed / 2 failed。2 个失败为 @qa 新增 `test_derived_pricing_docs_cover_all_limit_dimensions`（校验 6）的**测试类型比较 bug**：`inline_value` 未套 `norm_limit()`（期望 int `1` vs 实际字符串 `'1'`，数值相同类型不同致假阳性）；三份文档（使用说明.md / DEVELOPMENT_PLAN.md / PRICING.md）8 列表值逐档与 pricing.json 一致、**文档侧零问题**。修复属 @qa 测试侧（`inline_value` 套 `norm_limit()`），不属后端范围。后端代码侧全绿。
 
 ### 8.0c R1–R3 收口（已在先前提交完成，本轮复核）
 
