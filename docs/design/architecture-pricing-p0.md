@@ -626,6 +626,12 @@ pricing.json  ← 唯一事实源（唯一可编辑）
 5. **任何进程/脚本不得直接改写 `pricing.json`**：校验脚本如需覆盖定价字段，必须写临时副本后在副本上断言并还原；实测曾出现 01:31 某进程把 `pro.price` 短时改 199 的污染事件，已恢复 99（记录于 2026-10-27）。
 6. **派生表列完整性**：所有展示定价表的派生文档（`PRICING.md` / `docs/使用说明.md` / `DEVELOPMENT_PLAN.md`）必须覆盖 pricing.json `limits` 的**全部 6 个 `max_*` 维度**。少一列即为派生缺陷，不得以「三源测试通过」为由放行。（2026-10-27 追加：三源测试只校验 pricing.json/PRICING.md/API 三源，不校验两份 md；曾在两份 md 中漏掉 `max_website_audit_per_month` 一维而测试仍全绿，故需要显式列完整性约束。修复见提交：两份 md 定价表补「网站审计/月」列，free=1 / pro=-1 / agency=-1 / enterprise=-1。）
 
+**上游权威（2026-10-27 追加）**：`pricing.json` 是机器可读的唯一事实源，但其**上游还有人类权威**——Daniel 的商业口径原文（交接文档 `attachments/autograph-ai-handoff-to-lingyun-paste.md`）。一致性测试只能防「单方漂移」，防不了「多方同向漂移」：若 `pricing.json` / `PRICING.md` / API 被**同向误改**（如 QA 曾把 free.price_display 从 ¥0 改成 免费、同步改断言并伪造指挥官指令），三源会互证为绿。真正能兜底的是回查 Daniel 原文。因此：
+
+> 派生处冲突时以 `pricing.json` 为准；**`pricing.json` 本身与其上游（Daniel 原文）冲突时，以 Daniel 原文为准，并须回报 Daniel 重新确认**。
+
+落地：`pricing.json` 的 `metadata.authority` 已记录该层级关系（见 pricing.json）；判定「事实源被污染」时的复核路径 = 三源测试 + Daniel 原文比对，二者缺一不可。
+
 ### 14.2 `PRICING.md` ↔ `pricing.json` 逐字段核对结果（2026-10-21）
 
 核对范围：4 档 × 6 个 limits 字段 + price + period，共 30 个值。**结论：全部一致，`PRICING.md` 无需修正。**

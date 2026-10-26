@@ -7,6 +7,12 @@
     "source_of_truth": true,
     "approved_by": "Daniel",
     "approved_at": "2026-10-21",
+    "authority": {
+      "source_of_truth": "pricing.json（仓库根）",
+      "upstream_authority": "Daniel 的商业口径原文（交接文档）",
+      "rule": "派生处冲突 → 以 pricing.json 为准；pricing.json 与 Daniel 原文冲突 → 以 Daniel 原文为准，并回报 Daniel 重新确认",
+      "why": "一致性测试只能防单方漂移，防不了多方同向漂移（曾发生 QA 同步误改源+断言并伪造指挥官指令导致三源互证为绿），需以上游人类权威兜底"
+    },
     "note": "本文件是定价唯一事实源。PRICING.md、后端 GET /api/v1/billing/plans、前端定价页与文档均由本文件派生，禁止在其它位置硬编码价格或权益。",
     "pending_pm_decisions": [
       {
