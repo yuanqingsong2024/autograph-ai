@@ -236,9 +236,9 @@ backend/tests/{unit,integration,services,api}
 - 测试夹具：`set_plan(user_id=1003, plan="pro")` / `=1004, plan="pro"`（48/67 行）；57 行 `old_id="personal"` 是**归一化行为测试**（输入旧 id 验证输出 pro），QA 扫描 `test_no_legacy_plan_id_usage` 实测通过（变量赋值语境不触发 plan id 扫描）
 - 内存额度：pro=10/日+30/月、agency=100/日+300/月（现值对应，数值口径待 PM 确认）
 
-**price_display 现状（按 QA 口径保持，不改成 ¥0）** ✅
-- free "免费" / pro "¥99" / agency "¥299" / enterprise "定制"；enterprise.price=None
-- 指挥官已纠正其自身的「¥0」指令为错误指令，要求保持现状
+**price_display 现状（orchestrator 纠正后已还原 ¥0）** ✅
+- free "¥0" / pro "¥99" / agency "¥299" / enterprise "定制"；enterprise.price=None
+- 更正记录：QA 曾两次误将 free.price_display 改为「免费」，经 orchestrator 两次明确纠正后已还原为「¥0」（与唯一事实源 pricing.json 一致；「免费」是改造前旧实现的混杂表述，P0 改造方向就是统一为 ¥0/¥99/¥299/定制）
 
 验证：`pytest backend/tests/test_pricing_service.py backend/tests/unit/test_seo_quota.py` → **46 passed**；`test_no_legacy_plan_id_usage` → 1 passed；定价专项 74 passed；全量 1045 passed / 34 skipped / 2 xfailed。
 
@@ -309,7 +309,7 @@ backend/tests/{unit,integration,services,api}
 
 ### 8.1 F3 决策落地：free.price_display 统一为 ¥0
 
-> **⛔ 2026-10-27 03:12 更正（orchestrator 最新指令）**：§8.1 所述「统一为 ¥0」是 orchestrator 早期派单中的指令，已被其本人**判定为错误指令**。QA 期望表口径为 free 含「免费」、enterprise 含「定制」。最终口径：`free="免费" / pro="¥99" / agency="¥299" / enterprise="定制"`（不变更），§8.0c 已记录。下方历史内容仅作变更过程存档，**以下文中「¥0」改动已全部回滚**（pricing.json 与期望表已恢复「免费」）。
+> **更正记录（2026-10-27 归档）**：本节描述「统一为 ¥0」是正确的最终口径。期间 QA 曾两次误改 free.price_display 为「免费」（含 21ca8761 中错误的「orchestrator 纠正 ¥0 指令」记载），经 orchestrator 两次明确纠正后已还原为 ¥0。**「免费」是改造前旧实现的混杂表述，P0 改造方向就是统一为 `¥0 / ¥99 / ¥299 / 定制`**，与唯一事实源 pricing.json 逐字符一致。
 
 修复单要求「统一为 ¥0」。已按**从唯一源派生**的方式落地，保持测试全绿：
 
