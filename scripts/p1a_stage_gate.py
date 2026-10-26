@@ -1,0 +1,173 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源」三道检查
+
+为什么需要这道门禁
+------------------
+P1a 阶段有两个独立的失败模式，任何单一测试都盖不住：
+
+1. **实现 vs 断言走偏** —— @backend 的 checker 与 @qa 的测试用例签名/语义不一致。
+   表现：QA 的用例整文件 `importorskip` 跳过（看起来是绿的），或大批 fail。
+   → 由 `scripts/p1a_contract_check.py` 覆盖（11 项机械比对）。
+
+2. **实现 vs P0 基线被打破** —— 后端在途改动打挂 P0 老用例。
+   典型真实案例（2026-10-27）：`publishing.py` 加发布额度预检后，
+   `free.max_publish_per_month = 0` 让 4 个 P0 发布用例全被拦死，
+   且超限被报成 **HTTP 500** 而不是 403/429。
+   → 由本脚本的 P0 基线段覆盖。
+
+3. **定价事实源被污染** —— 有人在 P1 改造中顺手改了 `pricing.json`。
+   → 由 `scripts/pricing_fact_audit.py` 覆盖。
+
+**本脚本不新增测试、不改任何测试文件**，只编排已有检查并汇总结论。
+
+用法
+----
+    python scripts/p1a_stage_gate.py            # 完整门禁（P0 基线较慢）
+    python scripts/p1a_stage_gate.py --fast     # 跳过 P0 基线全量，只跑契约 + 审计
+    python scripts/p1a_contract_check.py        # 单独跑契约检查
+
+退出码
+------
+    0 = 全部通过（可提交 / 可进入下一阶段）
+    1 = 有门禁失败（阻断）
+
+环境
+----
+    需要后端 venv 的 python。worktree 内无 venv，请用：
+    /Volumes/software/new-code/autograph.ai/backend/venv/bin/python
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+BACKEND = PROJECT_ROOT / "backend"
+PYTEST = BACKEND / "venv" / "bin" / "python"
+if not PYTEST.exists():
+    PYTEST = Path(sys.executable)
+
+# P1a 新增的 5 个测试文件 —— 它们是本阶段产物，刻意处于红灯态，
+# 不应计入 P0 基线（否则 P0 基线永远无法变绿，失去门禁意义）。
+P1A_TEST_FILES = [
+    "backend/tests/unit/test_p1a_error_contract.py",
+    "backend/tests/unit/test_p1a_publish_consistency.py",
+    "backend/tests/unit/test_p1a_resource_quota.py",
+    "backend/tests/unit/test_p1a_stripe_webhook.py",
+    "backend/tests/unit/test_p1a_unknown_plan.py",
+]
+
+
+def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=1800)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired:
+        return 124, "TIMEOUT: 超过 1800 秒"
+
+
+def gate_p0_baseline() -> tuple[bool, str]:
+    """P0 基线：排除 P1a 新文件后，全量必须 0 failed。"""
+    cmd = [str(PYTEST), "-m", "pytest", "backend/tests/", "-q", "--no-header", "-p", "no:cacheprovider"]
+    for f in P1A_TEST_FILES:
+        cmd += ["--ignore", f]
+    rc, out = _run(cmd, PROJECT_ROOT)
+
+    summary = ""
+    failed_list = []
+    for line in out.splitlines():
+        if " failed" in line and ("passed" in line or "skipped" in line):
+            summary = line.strip()
+        if line.startswith("FAILED "):
+            failed_list.append(line.strip())
+
+    if rc == 0:
+        return True, summary or "全绿"
+    detail = summary or f"pytest 退出码 {rc}"
+    if failed_list:
+        detail += "\n    失败用例:\n" + "\n".join("      " + f for f in failed_list[:30])
+        if len(failed_list) > 30:
+            detail += f"\n      ...（另有 {len(failed_list) - 30} 条）"
+    return False, detail
+
+
+def gate_contract() -> tuple[bool, str]:
+    """契约符合度：@backend 实现 vs @qa 断言的 11 项机械比对。"""
+    rc, out = _run([str(PYTEST), "scripts/p1a_contract_check.py"], PROJECT_ROOT)
+    # 只取「❌  [NN] 标题」格式的行；忽略脚本自己输出的汇总行（形如 "❌ 7/11 项不符合契约"）
+    fails = [ln.strip() for ln in out.splitlines()
+             if ln.strip().startswith("❌  [") and "] " in ln]
+    if rc == 0:
+        return True, "11/11 符合"
+    body = f"{len(fails)} 项不符"
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
+def gate_pricing_audit() -> tuple[bool, str]:
+    """定价事实源：唯一事实源零漂移、决策收口、敏感串零命中。"""
+    rc, out = _run([str(PYTEST), "scripts/pricing_fact_audit.py"], PROJECT_ROOT)
+    if rc == 0:
+        return True, "审计通过（零漂移 / 决策收口 / 敏感串零命中）"
+    return False, out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
+    args = ap.parse_args()
+
+    print("═══ P1a 阶段门禁 ═══\n")
+
+    results: list[tuple[str, bool, str]] = []
+
+    # ① 契约符合度（最快，先跑）
+    ok, detail = gate_contract()
+    results.append(("契约符合度（实现 vs QA 断言）", ok, detail))
+    print(f"  {'✅' if ok else '❌'}  契约符合度")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ② 定价事实源
+    ok, detail = gate_pricing_audit()
+    results.append(("定价事实源审计", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  定价事实源审计")
+    print(f"        {detail}")
+
+    # ③ P0 基线
+    if args.fast:
+        print("\n  ⏭  P0 基线（--fast 已跳过）")
+        results.append(("P0 基线", True, "已跳过"))
+    else:
+        print("\n  ⏳  P0 基线全量（较慢，跑完 1000+ 用例）...")
+        ok, detail = gate_p0_baseline()
+        results.append(("P0 基线", ok, detail))
+        print(f"  {'✅' if ok else '❌'}  P0 基线")
+        for ln in detail.splitlines():
+            print(f"        {ln}")
+
+    print("\n" + "═" * 60)
+    failed = [r for r in results if not r[1]]
+    if failed:
+        print(f"❌ 门禁未通过（{len(failed)}/{len(results)} 项失败）\n")
+        for name, _, detail in failed:
+            print(f"  ▸ {name}")
+            # 明细已在上面各段打印过，这里不重复列，只给首行摘要
+            first = detail.splitlines()[0] if detail.splitlines() else ""
+            print(f"      {first}")
+            print(f"      （详见上方该段明细）")
+        print("\n  → 修完复跑本脚本。三道全绿才可提交 / 进入下一阶段。")
+        return 1
+
+    print("✅ 门禁全通过 —— 可提交")
+    print("  → 下一步：pytest backend/tests/unit/test_p1a_*.py（本阶段产物，应转绿）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
