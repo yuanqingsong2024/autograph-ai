@@ -394,13 +394,13 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 | G2 | API 响应缺字段 | ✅ **已落地并实测通过** | @backend | `to_api_dict()` 已含 `description`/`featured`/`period`/`period_display`/`feature_items`/`excluded_features`/`capabilities`/`limits` |
 | G3 | `period` 未透传 | ✅ **已落地并实测通过** | @backend | 已解析并返回 `永久`/`月`/`月`/`定制` |
 | G4 | 前端 `limits` 键名不一致 | ✅ **已落地并实测通过** | @frontend | `frontend/src/api/modules/billing.ts` 已用 `max_*`；后端 `to_api_dict` 只输出 `max_*` 键（不再输出短名别名） |
-| G5 | 免费版 4 项「不包含」不显示 | ✅ **已通过（已落地）** | @backend（前端零改动） | `to_api_dict()` 已输出独立 `excluded_features` 数组：free 恰好 4 项（`answer_block_optimization` / `batch_generation` / `multi_platform_publish` / `api_access`），pro/agency/enterprise 为空数组，与 §10 定案一致；前端 `normalizeExcludedFeatures` 已就绪。⚠️ **保留风险论述**：实现时严禁把排除项并入 `feature_items`/`features` —— `features: string[]` 无法表达 `included` 语义，string[] 回退路径会把「API 访问」当免费版**包含的权益**展示，这是最高风险的错价，后续改代码必须参照 §10 |
+| G5 | 免费版 4 项「不包含」不显示 | ✅ **已通过（严格独立数组终版落地）** | @backend（前端零改动） | `to_api_dict()` 输出独立 `excluded_features` 数组：free 恰好 4 项（`answer_block_optimization` / `batch_generation` / `multi_platform_publish` / `api_access`），pro/agency/enterprise 为空数组；`features` / `feature_items` 只含「包含项」、两数组 key 零交叉（提交 94c1045f 撤回早期双通道合并，测试 `test_excluded_features_independent_array` 覆盖）。⚠️ **保留风险论述**：`features: string[]` 无法表达 `included` 语义，string[] 回退路径会把「API 访问」当免费版**包含的权益**展示——这是最高风险的错价，后续改代码必须参照 §10 |
 | G6 | 支付方式 4 项 | ✅ **已落地并实测通过** | @frontend | `Pricing.vue` 的 `paymentMethods` 只剩 `card` |
-| G7 | 旧 id / 旧名残留 | 🟡 前端已落地，**后端仍残留** | @backend | 前端 3 处（`locales/zh-CN.json`、`Optimize.vue`、`SEOQuotaAdmin.vue`）已改为新体系；**残留**：`backend/services/seo_quota.py:32,36` 的 `PLAN_LIMITS` 仍用 `personal`/`team`，写入新 id 会回落 free 档额度 → §11.3 / §12.3 |
+| G7 | 旧 id / 旧名残留 | ✅ **已通过（全部落地）** | @backend | 前端 3 处（`locales/zh-CN.json` / `Optimize.vue` / `SEOQuotaAdmin.vue`）已改新体系；后端 `seo_quota.py` PLAN_LIMITS 键已迁移为 free/pro/agency/enterprise（旧 id 仅存于 `_LEGACY_ID_MAPPING`，读写双向归一化 personal→pro、team→agency）；`content_optimization.py:249` VALID_PLANS 已改为新四档。详见 §11.3 |
 | G8 | 新旧 plan id 不一致 | ✅ **已落地并实测通过** | @frontend | `frontend/src/utils/planNames.ts` 提供 `LEGACY_PLAN_ID_MAP` + `normalizePlanId`；`Optimize.vue:366` 已改用 `getPlanName()`。映射表见 §11 |
 | G9 | 文档旧口径 | 🔴 **真实待修** | @pm / 文档负责人 | `docs/使用说明.md:224-226`、`DEVELOPMENT_PLAN.md:119-122` 仍为旧口径；**可直接替换的表格文本见 §6.4.1** |
-| G10 | 额度维度冲突 | 🔴 **真实待修** | @backend（数值待 @pm 裁决） | `quota_engine` 实为**自然月窗口**（`quota:{subject}:{feature}:{YYYY-MM}`，下月 1 号重置），冲突是**数值错配**（free `ai_generation: 1` vs 定稿 30）**叠加** `seo_quota` 的「次/日+次/月」双窗口与旧 id；`_DEFAULT_PLAN_LIMITS` 目前仍是 Python 侧第二份硬编码，未从 `pricing.json` 派生。语义约定见 §12 |
-| G11 | API 不透传第 6 个 limits 字段 | ✅ **已定案（不透传）** | @backend | 后端已确认：`limits` 对外只输出 5 个 `max_*` 键（键集严格，不多不少），`max_website_audit_per_month` 作为扩展维度**不透传**。`pricing.json` / `PRICING.md` 保留该字段（定稿同源），三源校验不受影响。**遗留**：免费版「网站审计 1 次/月」不在定价页展示，是否需要在配额区/定价页补展示属 PM 决策（不阻塞 P0）。详见 §14.3 |
+| G10 | 额度维度冲突 | ✅ **已通过（数值归口落地）** | @backend（数值口径依定稿） | `quota_engine._load_pricing_derived_limits()` 从 pricing.json `quota_features.by_plan` 派生默认限额（非 null 覆盖存量、null 沿用、缺失告警回退，fail-fast 由 pricing_service 启动路径承担）；顺带修正 `_project_root_dir()` 定位。实测 free ai_generation 1→30 / website_audit 3→1、pro 100→1000、agency →5000。语义约定见 §12 |
+| G11 | API limits 第 6 维 | ✅ **已通过（6 键收口落地）** | @backend | `LIMIT_KEYS` 已扩为 6 键含 `max_website_audit_per_month`（free=1/pro=-1/agency=-1/enterprise=-1），QA `REQUIRED_API_LIMIT_KEYS` 同步 6 键；API / pricing.json / PRICING.md 键集一致，「免费版网站审计 1 次/月」可展示。详见 §14.3 |
 
 > 本节已按 @backend/@frontend 的实跑结果订正。首版曾把 G1/G2/G3/G4/G6 标为阻断项，依据的是改造前的代码快照，现已作废。
 
@@ -419,20 +419,21 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 
 ---
 
-## 10. G5 定案：`excluded_features` 独立数组（含双通道实现说明）
+## 10. G5 定案：`excluded_features` 独立数组（严格独立数组，已落地）
 
-### 10.1 结论与最终契约（2026-10-27 修订）
+### 10.1 结论与最终契约（2026-10-27 三轮修订收口）
 
-**主契约 = 独立 `excluded_features` 数组**；同时允许后端在 `feature_items` 中附带 `included=false` 标记项作为**兼容冗余**（双通道）。`features` string[] **必须保持纯净**，只含「包含项」——这是防错价的绝对底线。
+**契约 = 独立 `excluded_features` 数组**：`features` / `feature_items` 只含「包含项」，`excluded_features` 独立承载「不含项」，同一权益不得同时出现在两个数组。`features` string[] **必须保持纯净**，只含「包含项」——这是防错价的绝对底线。
+
+> 修订历史：① 初版定案为独立数组；② @backend 曾按早期建议实现双通道（`feature_items` 附带 `included=false` 标记），文档一度接受；③ **2026-10-27 终版：@backend 按定案撤回合并逻辑（提交 94c1045f）**，回到严格独立数组——`feature_items` 只含包含项，`excluded_features` 独立 4 项，两数组 key 零交叉。以本版为准。
 
 `GET /api/v1/billing/plans` 的套餐元素契约：
 
 ```jsonc
 {
   "features": ["1 个网站", "每月 30 次 AI 生成"],              // string[]，必须只含「包含项」（绝对底线）
-  "feature_items": [                                          // 主通道：包含项；可附带 included=false 标记项
-    { "key": "websites", "text": "1 个网站", "included": true },
-    { "key": "api_access", "text": "API 访问", "included": false }
+  "feature_items": [                                          // 只含「包含项」（严格独立数组）
+    { "key": "websites", "text": "1 个网站", "included": true }
   ],
   "excluded_features": [                                      // 「不包含」独立数组（程序化消费方主用）
     { "key": "answer_block_optimization", "text": "Answer Block 优化" }
@@ -444,19 +445,19 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 
 1. **`features` string[] 只能包含「包含项」，不得混入排除项**——绝对底线，违反即错价（string[] 回退路径会把「API 访问」当免费版包含权益展示）；
 2. `excluded_features` 只含「不包含项」，结构 `[{key, text}]`（可选 `tip`）；`features` 与 `excluded_features` 严格互斥；
-3. `feature_items` 允许同时携带 `included=true` 与 `included=false` 项（兼容冗余），**消费方必须按 `included` 过滤**——渲染主权益列表时过滤掉 `included === false`，否则会把排除项当包含项展示（前端 `normalizeFeatures` 已做 `.filter(item => item.included !== false)`）。
+3. `feature_items` 只含「包含项」（`included=true`）——实现层已不再输出 `included=false` 项；消费方即使不做过滤也不会错价（防御纵深）。
 
-> **契约级防御（2026-10-27 确认双通道无错价路径后补充）**：`features` string[] 仅作**向后兼容快照**，只含「包含项」，**不得作为排除项判断依据**；任何消费方必须优先 `feature_items`（按 `included` 过滤）或 `excluded_features`。当前 `feature_items` 恒非空（由 pricing.json 的 `features` 生成），前端 `normalizeFeatures` 在 `feature_items` 非空时绝不走 string[] 回退路径，故「排除项被当包含权益展示」在当前实现下**无触发路径**。未来若新增只读 `features` string[] 的消费方，风险在消费方而非数据，需按本条约束实现。
+> **契约级防御（终版）**：`features` string[] 仅作**向后兼容快照**，只含「包含项」，**不得作为排除项判断依据**；任何消费方必须优先 `feature_items` / `excluded_features`。当前实现 `feature_items` 恒非空（由 pricing.json 的 `features` 生成），且不含 `included=false` 项，故「排除项被当包含权益展示」**无触发路径**。未来若新增消费方，仍须遵守「排除项判断一律走 `excluded_features`」。
 
-> 实现现状（@backend 已落地，2026-10-27 确认）：`_normalize_plan()` 显式把 `excluded_features` 合并进 `feature_items`（`included=false`），同时保留独立 `excluded_features`。free 档实测：`feature_items` = 10（6 包含 + 4 不含）、`features` string[] = 6（纯净）、`excluded_features` = 4。功能正确，前端零改动，测试全绿；本文档据此修订，不再要求拆分回纯独有数组。
+> 实现现状（@backend 已落地，2026-10-27 终版确认）：`_normalize_plan()` 不再合并排除项——`features` / `feature_items` 只含「包含项」，`excluded_features` 独立数组。free 档实测：`feature_items` = 6（纯包含项）+ `excluded_features` = 4（answer_block_optimization / batch_generation / multi_platform_publish / api_access），两数组 key 零交叉；pro/agency/enterprise `excluded_features` = 空。测试 `test_excluded_features_independent_array` 断言 feature_items 不混入 excluded key。
 
 ### 10.2 理由
 
 1. **前端已按独立数组实现并有单测**：`frontend/src/utils/pricingPlans.ts` 的 `normalizeExcludedFeatures` 注释明确「独立数组方案 ← 当前主方案」，契约也写在该文件头部；`frontend/src/test/pricing-p0.spec.ts` 已覆盖。主契约保持独立数组，不随实现双通道而改变。
 2. **`features: string[]` 是向后兼容字段，无法表达 `included` 语义**。它是**绝对底线**：排除项一旦混入，前端 `normalizeFeatures` 的 string[] 回退路径会把「API 访问」当成**免费版包含的权益**展示——这是最严重的错价风险，也直接违反验收项「免费版明确不含 API」。当前实现 `_extract_features` 对 `included` 为 false 的项不 append 进 `features`，底线守住。
 3. **视觉分组语义**：@designer 要求排除项「不用红色删除线，用灰色」，且需要弱视觉权重。前端把排除项渲染进独立「不包含」灰字区（`.excluded-features`），不进入主权益列表。
-4. **双通道不会重复渲染**（已经实现验证）：前端 `normalizeExcludedFeatures` 优先读独立数组；`normalizeFeatures` 过滤 `included === false`。因此 `feature_items` 中的标记项不会进入主列表，也不与灰字区重复。
-5. **为什么允许 feature_items 带 included=false 冗余**：`feature_items` 是结构化数组且自带 `included` 标记，语义无损；对只读 `feature_items` 的消费方（不读独立数组）能正确识别排除项，是防御性冗余。真正危险的是无损的 `features` string[]，所以底线约束只落在它上面。
+4. **前端渲染正确（已实现验证）**：前端 `normalizeExcludedFeatures` 读独立 `excluded_features` 渲染灰字区，`normalizeFeatures` 读 `feature_items` 渲染主权益，二者不重复。
+5. **严格独立数组是最简契约**：`feature_items` 只含包含项后，消费方无需 `included` 过滤即可安全渲染主列表；排除项判断唯一入口是 `excluded_features`。曾短暂存在的「双通道」是防御性冗余，终版撤回以保持单一职责，减少误导。
 
 ### 10.3 后端改动（@backend 已落地）
 
@@ -465,7 +466,7 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 1. `PlanSpec` 增加 `excluded_features: List[Dict[str, str]]` ✅；
 2. `_normalize_plan()` 解析 `entry.get("excluded_features")`（缺省空列表），保留 `key` 与 `text` ✅；
 3. `to_api_dict()` 增加 `"excluded_features": [dict(i) for i in self.excluded_features]` ✅；
-4. `feature_items` 显式合并排除项并标记 `included=false`（双通道，已确认可接受）；
+4. `feature_items` **不合并排除项**（严格独立数组，终版已撤回双通道，提交 94c1045f）；
 5. `features` string[] **保持纯净**（只收录 `included` 为 true 的项）——**一旦回归混入即视为 P0 缺陷**。
 
 前端**零改动**：`Pricing.vue` 已渲染 `plan.excludedFeatures` 区块（`.excluded-features` / `--text-placeholder` 灰色，无红色删除线）。
@@ -644,9 +645,9 @@ pricing.json  ← 唯一事实源（唯一可编辑）
 | 企业版价格归一化不一致 | `pricing.json` 为 `price: null`（归一化为「定制」），API 曾回落为 `price: 0`（归一化为 0）→ 三源比较不等 | `pricing_service` 改为 `price: Optional[int]`，定制档保持 `None`，由 `price_display` 承载展示文案 | ✅ 已修复 |
 | API limits 只输出短名别名 | API 曾输出 `sites`/`ai_generations_per_month` 等别名，校验脚本按 `max_*` 取值时判定「字段缺失」 | `to_api_dict()` 改为只输出 `LIMIT_KEYS`（`max_*`） | ✅ 已修复 |
 
-**G11 处置现状（@backend 已定案，2026-10-27 确认）**：
+**G11 处置现状（@backend 已落地，2026-10-27 终版确认）**：
 
-- 后端确认 `to_api_dict()` 的 `limits` **只输出 5 个 `max_*` 键**（键集严格，`test_api_plans_limits_keyset_exact` 断言不允许旧短名也不允许额外维度），`max_website_audit_per_month` 作为扩展维度**不透传**；
-- `pricing.json` / `PRICING.md` **保留**该字段（与 Daniel 定稿「免费版审计 1 次/月」同源），三源交叉校验只比对 5 个口径键，因此不会失败；
-- **遗留**：前端 `normalizeQuotas()` 读不到 `limits.max_website_audit_per_month`，定价页不展示「网站审计 1 次/月」。是否要在配额区/定价页补充展示该权益，属 @pm 决策（不影响 P0 验收）；
-- 结论：该字段**不得**被实现侧从 `pricing.json` / `PRICING.md` 删除——它是定稿权益的事实源；不透传只是 API 键集策略，不等同于删除口径。
+- **6 键收口落地**：`pricing_service.LIMIT_KEYS` 已扩为 6 键，含 `max_website_audit_per_month`（free=1 / pro=-1 / agency=-1 / enterprise=-1）；QA `REQUIRED_API_LIMIT_KEYS` 同步 6 键（提交 61501710「T1 limits 6 键收口」+ ba750af5「期望表补第6维」）；
+- API / `pricing.json` / `PRICING.md` 三处 limits 键集一致，`test_api_plans_limits_keyset_exact` 断言「恰好 6 个 `max_*` 键」；
+- 免费版「网站审计 1 次/月」已可经 API 展示，定价页不再有展示缺口；
+- 若 @pm 未来裁决回退为 5 键，只改 `pricing_expectations.LIMIT_FIELDS` 与 `REQUIRED_API_LIMIT_KEYS` 一处（文件内注释已写明）。
