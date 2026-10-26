@@ -394,7 +394,7 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 | G2 | API 响应缺字段 | ✅ **已落地并实测通过** | @backend | `to_api_dict()` 已含 `description`/`featured`/`period`/`period_display`/`feature_items`/`excluded_features`/`capabilities`/`limits` |
 | G3 | `period` 未透传 | ✅ **已落地并实测通过** | @backend | 已解析并返回 `永久`/`月`/`月`/`定制` |
 | G4 | 前端 `limits` 键名不一致 | ✅ **已落地并实测通过** | @frontend | `frontend/src/api/modules/billing.ts` 已用 `max_*`；后端 `to_api_dict` 只输出 `max_*` 键（不再输出短名别名） |
-| G5 | 免费版 4 项「不包含」不显示 | ✅ **已通过（双通道终局版，契约冻结）** | @backend（前端零改动） | `to_api_dict()` 输出独立 `excluded_features` 数组（free 恰 4 项，pro/agency/enterprise 空）+ `feature_items` 附带 `included=false` 冗余（防御性，消费方过滤）+ `features` string[] 纯净（提交 9d90b93f）。⚠️ **保留风险论述**：`features: string[]` 无法表达 `included` 语义，string[] 回退路径会把「API 访问」当免费版**包含的权益**展示——这是最高风险的错价，实现已守住（`_extract_features` 不 append `included=false` 项），后续改代码必须参照 §10 |
+| G5 | 免费版 4 项「不包含」不显示 | ✅ **已通过（严格独立数组 · 绝对终局）** | @backend（前端零改动） | `to_api_dict()` 输出独立 `excluded_features` 数组（free 恰 4 项，pro/agency/enterprise 空）；`features` / `feature_items` 只含「包含项」、两数组 key 零交叉（提交 8b0981bd 绝对终局；`test_excluded_features_independent_array` 覆盖）。⚠️ **保留风险论述**：`features: string[]` 无法表达 `included` 语义，string[] 回退路径会把「API 访问」当免费版**包含的权益**展示——这是最高风险的错价，实现已守住（`_extract_features` 不 append `included=false` 项），后续改代码必须参照 §10 |
 | G6 | 支付方式 4 项 | ✅ **已落地并实测通过** | @frontend | `Pricing.vue` 的 `paymentMethods` 只剩 `card` |
 | G7 | 旧 id / 旧名残留 | ✅ **已通过（全部落地）** | @backend | 前端 3 处（`locales/zh-CN.json` / `Optimize.vue` / `SEOQuotaAdmin.vue`）已改新体系；后端 `seo_quota.py` PLAN_LIMITS 键已迁移为 free/pro/agency/enterprise（旧 id 仅存于 `_LEGACY_ID_MAPPING`，读写双向归一化 personal→pro、team→agency）；`content_optimization.py:249` VALID_PLANS 已改为新四档。详见 §11.3 |
 | G8 | 新旧 plan id 不一致 | ✅ **已落地并实测通过** | @frontend | `frontend/src/utils/planNames.ts` 提供 `LEGACY_PLAN_ID_MAP` + `normalizePlanId`；`Optimize.vue:366` 已改用 `getPlanName()`。映射表见 §11 |
@@ -419,13 +419,15 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 
 ---
 
-## 10. G5 定案：`excluded_features` 独立数组（严格独立数组，已落地）
+## 10. G5 定案：`excluded_features` 独立数组（严格独立数组 · 绝对终局）
 
-### 10.1 结论与最终契约（2026-10-27 三轮修订收口）
+### 10.1 结论与最终契约（2026-10-27 五轮修订，绝对终局冻结）
 
-**契约 = 独立 `excluded_features` 数组**：`features` / `feature_items` 只含「包含项」，`excluded_features` 独立承载「不含项」，同一权益不得同时出现在两个数组。`features` string[] **必须保持纯净**，只含「包含项」——这是防错价的绝对底线。
+**契约 = 严格独立 `excluded_features` 数组**：`features` / `feature_items` 只含「包含项」，`excluded_features` 独立承载「不含项」，同一权益不得同时出现在两个数组。`features` string[] **必须保持纯净**，只含「包含项」——这是防错价的绝对底线。
 
-> 修订历史：① 初版定案为独立数组；② @backend 曾按早期建议实现双通道（`feature_items` 附带 `included=false` 标记），文档一度接受；③ **2026-10-27 终版：@backend 按定案撤回合并逻辑（提交 94c1045f）**，回到严格独立数组——`feature_items` 只含包含项，`excluded_features` 独立 4 项，两数组 key 零交叉。以本版为准。
+> **绝对终局冻结声明（2026-10-27）**：`excluded` 形态已来回切换 4 次（独立数组→双通道→独立数组→双通道→独立数组），根因是多方基于不同文档快照/消息时序交叉实现，每次切换都造成返工。**经架构最终裁决：以当前 HEAD（提交 8b0981bd，严格独立数组）为唯一真值，契约绝对冻结**——后端、前端、QA、架构任一方均不得再以任何历史快照为依据改动形态；如需变更必须先由 PM 提出新定稿并经架构统一裁决。本版覆盖 efbebae5（双通道冻结版，作废）。
+
+> 修订历史（留档）：① 初版定案独立数组；② 后端按早期建议实现双通道；③ 94c1045f 撤回合并回到独立数组；④ 9d90b93f 在旧快照基础上恢复双通道（文档临时接受 efbebae5）；⑤ **8b0981bd 按终版再次撤回合并，回到严格独立数组——本版即最终**。
 
 `GET /api/v1/billing/plans` 的套餐元素契约：
 
@@ -457,7 +459,7 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 2. **`features: string[]` 是向后兼容字段，无法表达 `included` 语义**。它是**绝对底线**：排除项一旦混入，前端 `normalizeFeatures` 的 string[] 回退路径会把「API 访问」当成**免费版包含的权益**展示——这是最严重的错价风险，也直接违反验收项「免费版明确不含 API」。当前实现 `_extract_features` 对 `included` 为 false 的项不 append 进 `features`，底线守住。
 3. **视觉分组语义**：@designer 要求排除项「不用红色删除线，用灰色」，且需要弱视觉权重。前端把排除项渲染进独立「不包含」灰字区（`.excluded-features`），不进入主权益列表。
 4. **前端渲染正确（已实现验证）**：前端 `normalizeExcludedFeatures` 读独立 `excluded_features` 渲染灰字区，`normalizeFeatures` 读 `feature_items` 渲染主权益，二者不重复。
-5. **双通道是最终冻结形态**：`feature_items` 含 `included=false` 冗余项后，前端 `normalizeFeatures` 过滤（已实现）即可安全渲染主列表；`excluded_features` 仍是排除项判断的唯一程序化入口。两种形态功能等价，双通道为当前实现（9d90b93f），**契约冻结，不再来回切换**。
+5. **严格独立数组是绝对终局形态**：`feature_items` 只含包含项后，消费方无需 `included` 过滤即可安全渲染主列表；排除项判断唯一程序化入口是 `excluded_features`。两种形态功能等价，但独立数组语义最简；已与当前 HEAD（8b0981bd）对齐，**绝对冻结，任何一方不得再改**。
 
 ### 10.3 后端改动（@backend 已落地）
 
@@ -466,7 +468,7 @@ rg -n '¥?499|¥?999|price: 19|"price": 19|团队版|个人版|不限关键词|�
 1. `PlanSpec` 增加 `excluded_features: List[Dict[str, str]]` ✅；
 2. `_normalize_plan()` 解析 `entry.get("excluded_features")`（缺省空列表），保留 `key` 与 `text` ✅；
 3. `to_api_dict()` 增加 `"excluded_features": [dict(i) for i in self.excluded_features]` ✅；
-4. `feature_items` **合并排除项并标记 `included=false`**（双通道，提交 9d90b93f；消费方必须过滤，前端已做）；
+4. `feature_items` **不合并排除项**（严格独立数组，提交 8b0981bd 绝对终局；`feature_items` 只含 `included=true` 项）；
 5. `features` string[] **保持纯净**（只收录 `included` 为 true 的项）——**一旦回归混入即视为 P0 缺陷**。
 
 前端**零改动**：`Pricing.vue` 已渲染 `plan.excludedFeatures` 区块（`.excluded-features` / `--text-placeholder` 灰色，无红色删除线）。
