@@ -146,3 +146,67 @@ backend/tests/{unit,integration,services,api}
 - **@architect**：`pricing.json` 已按其 schema 落地并被后端消费；`period` 归一化兼容 `month` / `permanent` / `custom` 及其中文形式，schema 变更只需调整 `pricing_service._normalize_plan` / `_normalize_limits`。
 - **@frontend**：`/plans` 响应新增 `price_display` / `feature_items` / `excluded_features` / `limits` / `period` / `description` / `featured` / `contact_sales`；`price` 可为 `null`；`limits` 键集为 5 个 `max_*`。
 - **@pm / @orchestrator**：价格与定稿逐项一致，四档口径已在 pricing.json、PRICING.md、PRICING.md 表格、后端 API 四处收敛。
+
+## 8. 修复单核验（orchestrator F1–F5，commit 9070e1cc）
+
+> 本节为 2026-10-27 修复单的逐项核验记录。核验基准：当前 worktree HEAD = `9070e1cc`。
+
+| # | 修复项 | 状态 | 实测输出（GET /api/v1/billing/plans） |
+|---|--------|------|------|
+| F1 | enterprise.price 表达「定制」 | ✅ 方案 (a) | `price: null` + `price_display: "定制"`。前端 `billing.ts` 的 `price` 类型已为 `number \| null`；`isCustomPricing()` 判定走 `price_display`，不受影响。**前端无需再改** |
+| F2 | limits 只保留 5 个 max_* 键 | ✅ | 四档均为 `['max_websites','max_ai_generation_per_month','max_keywords','max_publish_per_month','max_seats']`，**无短名**（sites / ai_generations_per_month / articles_per_month / seats 已全部移除，无 LEGACY 映射表输出） |
+| F3 | free 的 price_display 口径 | ⚠️ 见下方分歧记录 | 当前输出 `free: "免费"`，与仓库规格（architect 的 `pricing_expectations.py::EXPECTED_PRICE_DISPLAY["free"]="免费"`、测试 `test_price_display_matches_expected` 断言「应含免费」）一致 |
+| F4 | 三源 limits 交叉一致 | ✅ | pricing.json / PRICING.md / /plans 三方 limits 交叉比对全部通过（`test_three_sources_cross_consistent_limits`） |
+| F5 | excluded_features 透出 | ✅ | free 恰 4 项 `['answer_block_optimization','batch_generation','multi_platform_publish','api_access']`；pro/agency/enterprise 为空数组 `[]`。结构 `[{"key":..., "text":...}]` |
+
+### 8.1 F3 分歧记录（需要 @orchestrator 决策）
+
+修复单要求「统一为 `¥0`」，但**当前仓库规格为「免费」**：
+
+- 唯一源 `pricing.json` 的 `free.price_display = "免费"`（architect 产出，未授权改动）
+- architect 的期望文件 `backend/tests/pricing_expectations.py:157-162`：`EXPECTED_PRICE_DISPLAY = {"free": "免费", "pro": "99", "agency": "299", "enterprise": "定制"}`
+- 一致性测试 `test_price_display_matches_expected` 的断言是「应含 keyword」（`free` 必须含「免费」）；若改为 `¥0` 该测试会失败
+- 前端 `Pricing.vue` 的 `price===0` 分支自己渲染「免费」字样，**不依赖 price_display**，改不改都不影响显示
+
+**建议**：维持「免费」（与唯一源、规格文件、测试三方一致）。若决策层坚持「¥0」，属于规格变更，需按顺序：architect 改 `pricing.json` 与 `pricing_expectations.py` → 后端随规格改 → 前端文案确认。后端已备好该改法的归一化点（`_build_price_display` 中 `price==0` 分支）。
+
+### 8.2 完整响应示例（free 档，实测）
+
+```json
+{
+  "id": "free",
+  "name": "免费版",
+  "price": 0,
+  "price_display": "免费",
+  "period": "永久",
+  "period_display": "免费永久",
+  "description": "适合个人体验与单站点试用",
+  "tagline": "适合个人体验与单站点试用",
+  "featured": false,
+  "contact_sales": false,
+  "features": ["1 个网站", "每月 30 次 AI 生成", "基础 SEO 分析"],
+  "feature_items": [
+    {"key": "websites", "text": "1 个网站", "included": true},
+    {"key": "ai_generation", "text": "每月 30 次 AI 生成", "included": true}
+  ],
+  "excluded_features": [
+    {"key": "answer_block_optimization", "text": "Answer Block 优化"},
+    {"key": "batch_generation", "text": "批量生成"},
+    {"key": "multi_platform_publish", "text": "多平台发布"},
+    {"key": "api_access", "text": "API 访问"}
+  ],
+  "capabilities": {"basic_seo": true, "geo_score": true},
+  "limits": {
+    "max_websites": 1,
+    "max_ai_generation_per_month": 30,
+    "max_keywords": 5,
+    "max_publish_per_month": 0,
+    "max_seats": 0
+  }
+}
+```
+
+### 8.3 skipped 测试说明
+
+修复单提到「3 个 skipped 恢复执行」。当前实测**仅 1 个 skipped**（`test_pricing_consistency.py:1369`：Pricing.vue 已改为纯 API 派生、无静态 plans 数组，静态比对跳过——属**设计如此**，非环境问题）。pricing.json 缺失 / 端点不可用 / PRICING.md 无对照表的 3 个 skip 场景在当前 worktree 均已不存在（文件齐全、端点可用、对照表已产出），对应测试全部实际执行。若在另一环境仍见 3 skipped，说明该环境的文件/代码版本早于 9070e1cc。
+
