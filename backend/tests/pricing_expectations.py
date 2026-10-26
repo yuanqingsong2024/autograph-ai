@@ -15,23 +15,23 @@ PM 裁决落地后，**只需修改本文件**即可让校验脚本收紧为严�
 | `SEMANTIC_LIMITED` | 有限额上限 | 正整数 |
 | `SEMANTIC_SELF_ONLY` | 仅使用者本人，不开放团队席位扩展 | `0`（仅 seats 维度） |
 
-## 待 PM 裁决项（当前按"倾向"填写，标注 ⏳）
+## 待 PM 裁决项（已裁决：PM 决策 5 于 2026-10-27 落地，全部闭合 ✅）
 
-| 项 | 当前取值 | 状态 |
+| 项 | 最终取值 | 状态 |
 |---|---|---|
-| `free.max_publish_per_month` | `0`（禁用） | ⏳ 待 PM 确认 |
-| `agency.max_publish_per_month` | `-1`（不限） | ⏳ 待 PM 确认是否应为 `100`（同 pro） |
-| `free.max_seats` / `pro.max_seats` | `0`（仅本人） | ⏳ 待 PM 确认 |
-| `enterprise.price` | 接受 `null` 或 `0` | ⏳ 待 @backend 定案后收紧 |
+| `free.max_publish_per_month` | `0`（禁用） | ✅ PM 决策 5 |
+| `agency.max_publish_per_month` | `-1`（不限） | ✅ PM 决策 5 |
+| `free.max_seats` / `pro.max_seats` | `0`（仅本人） | ✅ PM 决策 5 |
+| `enterprise.price` | `null`（`Optional[int]`），price_display='定制' | ✅ 架构 §10 + PM 决策 3 |
 
-## 收紧方式
+## 收紧方式（已执行）
 
-裁决完成后，把下面的 `STRICT_SEMANTICS` 改为 `True`，
-并把 `EXPECTED_LIMITS` 中对应项的期望值改准，脚本即刻变严格。
+PM 决策 5 裁决后：`STRICT_SEMANTICS = True`，`EXPECTED_LIMITS` 已填准，
+`ENTERPRISE_PRICE_ACCEPTED` 收紧为 `{None}`。脚本现为**严格断言**：
+口径表每个字段精确匹配，不再走 `DASH_ACCEPTED` 容忍集合。
 
-在 `STRICT_SEMANTICS = False` 期间，口径表中标为 `DASH`（`-`）的字段
-允许多种表示（`0` / `null` / `-1` / `1`），但**实际取值会被记录并输出**，
-不会静默放过。
+**严格模式下的失败信息**仍会输出「期望值 + 语义标签」——如
+`0（禁用/不提供）` vs `0（仅使用者本人）` 语义不同，一眼可辨。
 """
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ SEMANTIC_VALUES = {
     SEMANTIC_SELF_ONLY: {0, 1},
 }
 
-#: 严格模式开关。PM 裁决落地后置 True。
-STRICT_SEMANTICS = False
+#: 严格模式开关。PM 裁决落地后置 True。（已由 PM 决策 5 裁决：2026-10-27 收紧为严格断言）
+STRICT_SEMANTICS = True
 
 # =============================================================================
 # 唯一口径：5 项资源上限（P1 拦截维度）+ 第 6 维透出
@@ -112,8 +112,8 @@ EXPECTED_LIMITS: Dict[str, Dict[str, Tuple[Any, str]]] = {
         "max_websites": (1, SEMANTIC_LIMITED),
         "max_ai_generation_per_month": (30, SEMANTIC_LIMITED),
         "max_keywords": (5, SEMANTIC_LIMITED),
-        "max_publish_per_month": (0, SEMANTIC_DISABLED),      # ⏳ 待 PM 确认
-        "max_seats": (0, SEMANTIC_SELF_ONLY),                  # ⏳ 待 PM 确认
+        "max_publish_per_month": (0, SEMANTIC_DISABLED),      # PM 决策 5：免费版不提供发布能力
+        "max_seats": (0, SEMANTIC_SELF_ONLY),                  # PM 决策 5：仅使用者本人
         "max_website_audit_per_month": (1, SEMANTIC_LIMITED),  # T1 定稿
     },
     "pro": {
@@ -121,14 +121,14 @@ EXPECTED_LIMITS: Dict[str, Dict[str, Tuple[Any, str]]] = {
         "max_ai_generation_per_month": (1000, SEMANTIC_LIMITED),
         "max_keywords": (50, SEMANTIC_LIMITED),
         "max_publish_per_month": (100, SEMANTIC_LIMITED),
-        "max_seats": (0, SEMANTIC_SELF_ONLY),                  # ⏳ 待 PM 确认
+        "max_seats": (0, SEMANTIC_SELF_ONLY),                  # PM 决策 5：仅使用者本人
         "max_website_audit_per_month": (-1, SEMANTIC_UNLIMITED),  # T1 定稿
     },
     "agency": {
         "max_websites": (20, SEMANTIC_LIMITED),
         "max_ai_generation_per_month": (5000, SEMANTIC_LIMITED),
         "max_keywords": (200, SEMANTIC_LIMITED),
-        "max_publish_per_month": (-1, SEMANTIC_UNLIMITED),     # ⏳ 待 PM 确认是否应为 100
+        "max_publish_per_month": (-1, SEMANTIC_UNLIMITED),     # PM 决策 5：不限
         "max_seats": (10, SEMANTIC_LIMITED),
         "max_website_audit_per_month": (-1, SEMANTIC_UNLIMITED),  # T1 定稿
     },
@@ -163,8 +163,10 @@ EXPECTED_PRICES: Dict[str, Any] = {
     "enterprise": "定制",
 }
 
-#: enterprise 的 price 允许的数值表达（null 或 0）
-ENTERPRISE_PRICE_ACCEPTED: set = {None, 0}
+#: enterprise 的 price 允许的数值表达（PM 决策 3 + 架构 §10：收紧为仅 null）
+#:
+#: `Optional[int]` 保持 `None` 是正确实现：回落成 0 会被前端当免费档渲染。
+ENTERPRISE_PRICE_ACCEPTED: set = {None}
 
 #: enterprise 的 price 在跨源比对时的归一目标（null / 0 / "定制" 视为同一语义）
 ENTERPRISE_PRICE_NORMALIZED = "定制"

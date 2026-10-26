@@ -723,10 +723,17 @@ def check_limit_against_expected(source: str, plan_id: str, field: str, actual: 
         return
 
     if STRICT_SEMANTICS:
-        if actual != expected_value:
+        # actual 已经过 extract_limits → norm_limit 归一化（-1/不限 → None）。
+        # 期望值也需用同一归一化再比较，否则 -1（期望不限）vs None（实际不限）会误报。
+        # 但 SEMANTIC_LIMITED 的正整数期望值（如 0/1/5/100/1000/200）不受影响。
+        expected_norm = norm_limit(expected_value)
+        if actual != expected_norm:
             fail_mismatch(
-                source, f"{plan_id}.{field} ({label})", expected_value, actual,
-                f"期望语义: {SEMANTIC_LABELS.get(semantic, semantic)}",
+                source, f"{plan_id}.{field} ({label})",
+                f"{expected_value} / 语义 {SEMANTIC_LABELS.get(semantic, semantic)}",
+                actual,
+                f"严格模式已开启，期望语义: {SEMANTIC_LABELS.get(semantic, semantic)}；"
+                f"实际 {actual!r}（注意 -1 与 null 均表示不限，已归一为 None）",
             )
         return
 

@@ -347,21 +347,25 @@ skipped: test_frontend_vue_plans_match_canonical
 
 ---
 
-## 9. PM 裁决落地后如何收紧
+## 9. PM 裁决落地后如何收紧（已执行完毕：2026-10-27 PM 决策 5）
 
-当前 `pricing_expectations.py` 中 `STRICT_SEMANTICS = False`，
-口径表里标 `DASH`（`-`）的字段用容忍集合（`0` / `null` / `-1` / `1`）。
+PM 决策 5 已落地，以下收紧**已全部完成**：
 
-裁决完成后：
+1. ✅ `STRICT_SEMANTICS = True`（`pricing_expectations.py`）
+2. ✅ `EXPECTED_LIMITS` 期望值精确化：
+   - `free.max_publish_per_month = 0`（SEMANTIC_DISABLED）
+   - `agency.max_publish_per_month = -1`（SEMANTIC_UNLIMITED）
+   - `free/pro.max_seats = 0`（SEMANTIC_SELF_ONLY）
+3. ✅ `ENTERPRISE_PRICE_ACCEPTED` 收紧为 `{None}`（`Optional[int]`，price_display 必须含「定制」）
 
-1. 在 `pricing_expectations.py` 把 `STRICT_SEMANTICS` 改为 `True`；
-2. 把 `EXPECTED_LIMITS` 中对应项的期望值改准
-   （当前倾向：`free.max_publish_per_month=0`、`agency.max_publish_per_month=-1`、
-   `free/pro.max_seats=0`）；
-3. 若 `enterprise.price` 定案为 `null` 或 `0`，
-   把 `ENTERPRISE_PRICE_ACCEPTED` 收紧为单值集合。
+**只改 `pricing_expectations.py` 一处，断言逻辑不动。**
 
-**只改这一个文件，断言逻辑不动。**
+严格模式下失败信息输出「期望值 + 语义标签」：`0（禁用/不提供）` 与 `0（仅本人）`
+语义不同一眼可辨。实现细节：期望值也经 `norm_limit` 归一化再比较
+（`-1` 与 `null` 均表示不限，归一为同一语义），避免 `-1（期望）vs None（实际）` 误报；
+`SEMANTIC_LIMITED` 的正整数不受影响。
+
+> 若未来 PM 再裁决调整语义，仍遵循「只改此期望表」原则。
 
 ---
 
