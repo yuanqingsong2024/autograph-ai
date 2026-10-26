@@ -1,0 +1,316 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+P1a checker 契约符合度检查（机械扫描，不依赖 @backend 提交）
+
+用途
+----
+P1a 的 checker 有**两方契约**：@backend 的实现 vs @qa 的测试断言（`backend/tests/unit/test_p1a_resource_quota.py`）。
+两侧任何一方改动都可能让契约走偏，而「测试全绿」在本阶段**不可信**（模块不存在时整文件 skip，看起来是绿的）。
+
+本脚本从两侧源码**机械提取**契约并逐项比对，输出可直接执行的差异清单。
+
+用法
+----
+    python scripts/p1a_contract_check.py
+    python scripts/p1a_contract_check.py --verbose
+
+退出码
+------
+    0 = 全部符合
+    1 = 有不符合项（阻断）
+
+注意：本脚本**只读**，不修改任何文件；不替代 @qa 的 pytest 断言。
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+BACKEND_CANDIDATES = [
+    PROJECT_ROOT / "backend/services/resource_quota.py",
+    PROJECT_ROOT / "backend/services/resource_quota_service.py",
+]
+QA_TEST = PROJECT_ROOT / "backend/tests/unit/test_p1a_resource_quota.py"
+
+
+# ---------------------------------------------------------------- 提取
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def extract_backend_module() -> tuple[Path | None, str]:
+    """定位后端实现文件，返回 (路径, 源码)。优先 QA 期望的路径。"""
+    for cand in BACKEND_CANDIDATES:
+        if cand.exists():
+            return cand, _read(cand)
+    return None, ""
+
+
+def extract_qa_calls(qa_src: str) -> dict[str, list[str]]:
+    """从 QA 测试源码提取各 checker 的实际调用实参形态。"""
+    out: dict[str, list[str]] = {}
+    for m in re.finditer(r"check_(website|seat|publish)_quota\(([^)]*)\)", qa_src):
+        args = " ".join(m.group(2).split())
+        out.setdefault(f"check_{m.group(1)}_quota", []).append(args)
+    return out
+
+
+def extract_qa_limits(qa_src: str) -> list[str]:
+    return re.findall(r"assert limit == (\d+)", qa_src)
+
+
+def extract_qa_reasons(qa_src: str) -> list[str]:
+    return sorted(set(re.findall(r'== "([A-Z][A-Z_]{3,})"', qa_src)))
+
+
+def backend_signature(src: str, fname: str) -> str:
+    m = re.search(rf"def {fname}\((.*?)\)\s*->\s*([A-Za-z\[\]\., ]+):", src, re.S)
+    if not m:
+        return ""
+    params = " ".join(m.group(1).split())
+    ret = " ".join(m.group(2).split())
+    return f"({params}) -> {ret}"
+
+
+def backend_signature_safe(src: str, fname: str) -> str:
+    """用 AST 提取签名（最可靠，兼容多行/带类型标注/默认参数）。"""
+    import ast
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return ""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == fname:
+            a = node.args
+            parts: list[str] = []
+            pos = list(a.posonlyargs) + list(a.args)
+            defaults = list(a.defaults)
+            n_def = len(defaults)
+            for idx, arg in enumerate(pos):
+                if arg.arg in ("self", "cls"):
+                    continue
+                seg = arg.arg
+                if arg.annotation is not None:
+                    seg += f": {_ast_unparse(arg.annotation)}"
+                if idx >= len(pos) - n_def:
+                    seg += f" = {_ast_unparse(defaults[idx - (len(pos) - n_def)])}"
+                parts.append(seg)
+            if a.vararg:
+                parts.append("*" + a.vararg.arg)
+            if a.kwarg:
+                parts.append("**" + a.kwarg.arg)
+            ret = _ast_unparse(node.returns) if node.returns is not None else ""
+            return f"({', '.join(parts)}) -> {ret}"
+    return ""
+
+
+def _ast_unparse(node) -> str:
+    import ast
+    try:
+        return ast.unparse(node)
+    except Exception:  # pragma: no cover
+        return "?"
+
+
+# ---------------------------------------------------------------- 契约定义
+# 每项：(编号, 标题, 判定函数)
+# 判定函数签名: (backend_src, qa_src, backend_sig, module_path) -> (符合: bool, 说明)
+
+def c01_module_path(b, q, sig, path):
+    want = "backend/services/resource_quota.py"
+    if path is None:
+        return False, "未找到后端实现文件"
+    if path.name == "resource_quota.py":
+        return True, f"{path.name} ✅"
+    return False, (
+        f"文件名应为 resource_quota.py（QA import: backend.services.resource_quota），"
+        f"当前 {path.name} → QA 整文件 skip，17 个用例不会执行"
+    )
+
+
+def c02_four_tuple(b, q, sig, path):
+    if not sig:
+        return False, "未找到签名"
+    ret = sig.split("->", 1)[-1] if "->" in sig else ""
+    if "Tuple[bool, int, int, str]" in ret or "tuple[bool, int, int, str]" in ret:
+        return True, "4 元组 (allowed, usage, limit, reason) ✅"
+    # 兜底：返回类型里应有 4 个成分且含 str
+    if ret.count(",") >= 2 and "str" in ret.lower():
+        return True, f"疑似 4 元组: {ret.strip()[:60]}"
+    return False, (
+        f"返回值应为 4 元组 (allowed, usage, limit, reason)，当前: {ret.strip()[:70] or '未知'}"
+    )
+
+
+def c03_plan_id_param(b, q, sig, path):
+    if not sig:
+        return False, "未找到签名"
+    if "plan_id" not in sig:
+        return False, f"第 3 参应为 plan_id（额度内部查 pricing.json），当前: {sig[:80]}"
+    return True, "plan_id ✅"
+
+
+def c04_exclude_owner(b, q, sig, path):
+    m = re.search(r"def check_seat_quota\((.*?)\)\s*->", b, re.S)
+    if not m:
+        return False, "未找到 check_seat_quota"
+    params = m.group(1)
+    if "exclude_owner" not in params:
+        return False, "check_seat_quota 必须接受 exclude_owner 关键字参数（QA 显式传 exclude_owner=True）"
+    return True, "exclude_owner ✅"
+
+
+def c05_month_start_datetime(b, q, sig, path):
+    if not sig:
+        return False, "未找到签名"
+    if "month_start" not in sig:
+        return False, "check_publish_quota 第 4 参应为 month_start（QA 传 datetime）"
+    if "datetime" not in b:
+        return False, "month_start 应为 datetime 类型（QA fixture 传 datetime.datetime）"
+    return True, "month_start(datetime) ✅"
+
+
+def c06_amount_param(b, q, sig, path):
+    if not sig:
+        return False, "未找到签名"
+    if "amount" not in sig:
+        return False, "check_publish_quota 第 5 参应为 amount（QA 传 amount=1 / amount=51）"
+    return True, "amount ✅"
+
+
+def c07_unlimited_minus_one(b, q, sig, path):
+    """最关键：limit == -1 必须特判为「不限」，否则 enterprise 全被拒。"""
+    hit = False
+    for line in b.splitlines():
+        s = line.strip()
+        if re.search(r"(limit|current|max_\w+)\s*==\s*-1", s) or re.search(r"-1\s*==\s*(limit|current)", s):
+            hit = True
+            break
+    if not hit:
+        return False, (
+            "缺少 limit == -1（不限）特判 —— (current+1) <= -1 恒为 False，"
+            "会导致 enterprise 定制档全部被拒绝（P0 商业事故级）"
+        )
+    return True, "limit==-1 特判 ✅"
+
+
+def c08_batch_50(b, q, sig, path):
+    hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
+    if not hit:
+        return False, "缺少单批 ≤50 拦截（PM 决策 14b，QA 断言 reason == 'BATCH_TOO_LARGE'）"
+    return True, "单批≤50 ✅"
+
+
+def c09_reason_codes(b, q, sig, path):
+    want = extract_qa_reasons(q)
+    missing = [w for w in want if w not in b]
+    if missing:
+        return False, f"缺少 QA 断言的 reason 枚举码: {missing}"
+    return True, f"reason 码 {want} ✅"
+
+
+def c10_role_lowercase(b, q, sig, path):
+    bad = re.findall(r'role\s*==\s*["\']OWNER["\']', b)
+    if bad:
+        return False, "role == 'OWNER'（大写）永远匹配不上 → OWNER 数恒为 0 → 席位额度静默算错"
+    if "owner" not in b.lower():
+        return False, "未见 owner 相关处理"
+    return True, "role 小写 ✅"
+
+
+def c11_no_delta_default(b, q, sig, path):
+    """QA 调用形态不含 delta → 实现有 delta 关键字但无默认值也可，但默认值必须是 1 或 0。"""
+    m = re.search(r"def check_\w+_quota\((.*?)\)\s*->", b, re.S)
+    if not m:
+        return True, ""
+    if "delta" in m.group(1) and "delta: int = " not in m.group(1):
+        return False, "delta 必须有默认值（QA 调用不传 delta）"
+    return True, "delta 有默认值 ✅"
+
+
+CONTRACT = [
+    ("01", "模块路径 = resource_quota.py", "", c01_module_path),
+    ("02", "返回 4 元组 (allowed, usage, limit, reason)", "website", c02_four_tuple),
+    ("03", "第 3 参 = plan_id（额度内部查 pricing.json）", "website", c03_plan_id_param),
+    ("04", "check_seat_quota 有 exclude_owner 关键字参数", "seat", c04_exclude_owner),
+    ("05", "check_publish_quota 第 4 参 = month_start(datetime)", "publish", c05_month_start_datetime),
+    ("06", "check_publish_quota 第 5 参 = amount", "publish", c06_amount_param),
+    ("07", "limit == -1 特判为「不限」【最关键】", "", c07_unlimited_minus_one),
+    ("08", "单批 ≤50 拦截 + BATCH_TOO_LARGE", "", c08_batch_50),
+    ("09", "reason 枚举码覆盖 QA 断言", "", c09_reason_codes),
+    ("10", "role 比较用小写 'owner'", "", c10_role_lowercase),
+    ("11", "delta 有默认值（QA 不传）", "", c11_no_delta_default),
+]
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--verbose", action="store_true")
+    args = ap.parse_args()
+
+    print("═══ P1a checker 契约符合度检查 ═══\n")
+
+    path, bsrc = extract_backend_module()
+    qsrc = _read(QA_TEST)
+
+    if path is None:
+        print("❌ 未找到 backend/services/resource_quota*.py —— @backend 尚未创建实现文件")
+        return 1
+    if not qsrc:
+        print("❌ 未找到 QA 测试文件 backend/tests/unit/test_p1a_resource_quota.py")
+        return 1
+
+    print(f"  后端实现: {path.relative_to(PROJECT_ROOT)}")
+    print(f"  QA 测试  : {QA_TEST.relative_to(PROJECT_ROOT)}\n")
+
+    calls = extract_qa_calls(qsrc)
+    if args.verbose:
+        print("── QA 实际调用形态 ──")
+        for k, vs in calls.items():
+            for v in vs:
+                print(f"    {k}({v})")
+        print(f"  QA 断言的 limit 值: {extract_qa_limits(qsrc)}")
+        print(f"  QA 断言的 reason 码: {extract_qa_reasons(qsrc)}\n")
+
+    sigs = {f"check_{d}_quota": (backend_signature(bsrc, f"check_{d}_quota")
+                                 or backend_signature_safe(bsrc, f"check_{d}_quota"))
+            for d in ("website", "seat", "publish")}
+
+    failures = []
+    for num, title, target, fn in CONTRACT:
+        sig = sigs.get(f"check_{target}_quota", "") if target else ""
+        ok, detail = fn(bsrc, qsrc, sig, path)
+        mark = "✅" if ok else "❌"
+        print(f"  {mark}  [{num}] {title}")
+        if detail:
+            print(f"          {detail}")
+        if not ok:
+            failures.append((num, title, detail))
+
+    print()
+    if failures:
+        print(f"❌ {len(failures)}/{len(CONTRACT)} 项不符合契约：")
+        for num, title, detail in failures:
+            print(f"   [{num}] {title}")
+            if detail:
+                print(f"        → {detail}")
+        print("\n  这些差异会让 QA 的 17 个用例 fail 或整文件 skip。")
+        print("  修完请复跑本脚本 + pytest backend/tests/unit/test_p1a_resource_quota.py")
+        return 1
+
+    print(f"✅ 全部 {len(CONTRACT)} 项符合契约")
+    print("  下一步：pytest backend/tests/unit/test_p1a_resource_quota.py（应显示 collected 17 items）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
