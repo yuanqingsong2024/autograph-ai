@@ -44,13 +44,16 @@ for _p in [_project_root, _backend_dir]:
 # 定价文件位置：仓库根目录 pricing.json
 PRICING_FILE_NAME = "pricing.json"
 
-# 额度维度（5 个资源维度，enterprise 用 -1 表示不限）
+# 额度维度（6 个资源维度，enterprise 用 -1 表示不限）
+# 注意：max_website_audit_per_month 是定稿第 6 维度（free=1/pro=-1/agency=-1/enterprise=-1），
+# QA 的 REQUIRED_API_LIMIT_KEYS 已要求 API 键集与此一致。
 LIMIT_KEYS = (
     "max_websites",
     "max_ai_generation_per_month",
     "max_keywords",
     "max_publish_per_month",
     "max_seats",
+    "max_website_audit_per_month",
 )
 
 # 固定的四档套餐（顺序即展示顺序）

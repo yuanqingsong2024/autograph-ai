@@ -299,14 +299,9 @@ class TestPricingPrices:
             assert plan["price_display"]
 
     def test_limits_keyset_exact(self):
-        """测试 limits 键集合恰好是 5 个 max_* 键"""
-        expected = {
-            "max_websites",
-            "max_ai_generation_per_month",
-            "max_keywords",
-            "max_publish_per_month",
-            "max_seats",
-        }
+        """测试 limits 键集合恰好是 6 个 max_* 键（含 max_website_audit_per_month）"""
+        expected = set(LIMIT_KEYS)
+        assert "max_website_audit_per_month" in expected, "定稿第 6 维度应存在"
         for plan in self.svc.get_plans():
             assert set(plan["limits"].keys()) == expected, \
                 f"plan {plan['id']} limits 键集合不精确: {sorted(plan['limits'].keys())}"
@@ -402,8 +397,8 @@ class TestPricingLimits:
     def teardown_method(self):
         self.tmp.cleanup()
 
-    def test_all_plans_have_five_limits(self):
-        """测试每个 plan 都有 5 个额度维度"""
+    def test_all_plans_have_all_limits(self):
+        """测试每个 plan 都有全部额度维度（6 个 max_*）"""
         for plan in self.svc.get_plans():
             limits = plan["limits"]
             assert set(limits.keys()) == set(LIMIT_KEYS), \
