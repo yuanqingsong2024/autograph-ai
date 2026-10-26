@@ -1,0 +1,338 @@
+{
+  "schema_version": "1.0.0",
+  "pricing_version": "1.0.0",
+  "updated_at": "2026-10-21",
+  "currency": "CNY",
+  "metadata": {
+    "source_of_truth": true,
+    "approved_by": "Daniel",
+    "approved_at": "2026-10-21",
+    "note": "本文件是定价唯一事实源。PRICING.md、后端 GET /api/v1/billing/plans、前端定价页与文档均由本文件派生，禁止在其它位置硬编码价格或权益。",
+    "pending_pm_decisions": [
+      {
+        "id": "PM-D1",
+        "field": "pro.max_seats",
+        "current_value": 0,
+        "question": "专业版是否提供团队席位？原口径「团队协作（3 人）」标注为规划中，已按规则剔除。",
+        "architect_recommendation": 0,
+        "rationale": "与免费版一致；规划中权益不进入正式套餐；前端对 0 的处理是「不展示该维度」，不会出现「最多 0 个席位」。",
+        "status": "pending"
+      },
+      {
+        "id": "PM-D2",
+        "field": "agency.max_publish_per_month",
+        "current_value": -1,
+        "question": "定稿只写「批量生成」，未限定发布篇数；是否收敛为与专业版同量级（100 篇/月）？",
+        "architect_recommendation": -1,
+        "rationale": "改数字等于擅自定口径，定稿未限定即按不限；但 agency 含批量生成 + 完整 API，不限发布存在成本敞口，需 PM 拍板后由架构改值。",
+        "status": "pending"
+      },
+      {
+        "id": "PM-D3",
+        "field": "agency.capabilities.api_access",
+        "current_value": true,
+        "question": "定稿授予代理版「完整 API」，但 Open API 实际交付状态需确认（前端原标注仅 health）。",
+        "architect_recommendation": true,
+        "rationale": "按定稿为 true；展示文案固定为「完整 API 访问」，不得带「实验/规划中」字样。若未交付，应由 PM 先变更定稿口径，架构再改为 false，实现侧不得私自降级。",
+        "status": "pending"
+      }
+    ],
+    "api_contract": {
+      "excluded_features": "独立数组方案为唯一契约：features / feature_items 只含「包含项」，excluded_features 只含「不包含项」，同一权益不得同时出现在两个数组。详见 docs/design/architecture-pricing-p0.md §10。",
+      "limit_semantics": "0 = 不提供该能力 / 不承诺该维度；-1 = 不限；正整数 = 上限。存量额度（网站/关键词/席位）按 DB 实时 count 判定，周期额度（AI 生成/发布/审计）按自然月窗口计数。详见 §12。"
+    },
+    "derived_values_pending_confirmation": [
+      "pro.max_seats = 0（原「团队协作（3 人）」在前端标注为规划中，按「规划中权益不进入正式套餐」规则剔除，故 pro 不承诺团队席位）",
+      "free.max_seats = 0（定稿未列免费版席位，按不承诺处理）",
+      "pro.max_website_audit_per_month = -1（定稿未限定 pro 审计次数）",
+      "agency.max_publish_per_month = -1（定稿未限定发布篇数，因含批量生成）",
+      "agency.capabilities.api_access = true（定稿明确授予「完整 API」；需 PM 确认 Open API 交付状态，若未交付应降级为 false）"
+    ]
+  },
+  "payment": {
+    "currency": "CNY",
+    "payment_methods": [
+      {
+        "id": "card",
+        "display_name": "信用卡",
+        "supported": true
+      }
+    ],
+    "note": "支付方式仅保留信用卡。钱包、微信支付、支付宝不在正式口径内。"
+  },
+  "limit_conventions": {
+    "numeric": "正整数表示上限次数或数量",
+    "unlimited": -1,
+    "unset": null,
+    "unlimited_desc": "不限",
+    "unset_desc": "定稿未规定，沿用现有 quota_engine 取值，待统一后写入本文件",
+    "zero_desc": "不提供该能力（不承诺该维度），与「不限」语义不同",
+    "note": "limits 中不使用 null：0 表示不提供该能力，-1 表示不限，其余为正整数上限"
+  },
+  "plans": [
+    {
+      "id": "free",
+      "name": "免费版",
+      "tagline": "适合个人体验与单站点试用",
+      "sort_order": 1,
+      "featured": false,
+      "contact_sales": false,
+      "price": 0,
+      "price_display": "¥0",
+      "period": "永久",
+      "period_display": "免费永久",
+      "limits": {
+        "max_websites": 1,
+        "max_ai_generation_per_month": 30,
+        "max_keywords": 5,
+        "max_publish_per_month": 0,
+        "max_seats": 0,
+        "max_website_audit_per_month": 1
+      },
+      "capabilities": {
+        "basic_seo": true,
+        "advanced_seo": false,
+        "geo_score": true,
+        "geo_optimization": false,
+        "answer_block_optimization": false,
+        "trend_tracking": false,
+        "traffic_alert": false,
+        "batch_generation": false,
+        "multi_platform_publish": false,
+        "api_access": false,
+        "white_label": false,
+        "priority_support": false,
+        "dedicated_support_24x7": false,
+        "private_deployment": false,
+        "sso": false,
+        "sla": false
+      },
+      "features": [
+        { "key": "websites", "text": "1 个网站", "included": true },
+        { "key": "ai_generation", "text": "每月 30 次 AI 生成", "included": true },
+        { "key": "basic_seo", "text": "基础 SEO 分析", "included": true },
+        { "key": "keywords", "text": "5 个关键词追踪", "included": true },
+        { "key": "geo_score", "text": "GEO 只看分（仅评分，不含优化）", "included": true },
+        { "key": "website_audit", "text": "网站审计 1 次/月", "included": true }
+      ],
+      "excluded_features": [
+        { "key": "answer_block_optimization", "text": "Answer Block 优化" },
+        { "key": "batch_generation", "text": "批量生成" },
+        { "key": "multi_platform_publish", "text": "多平台发布" },
+        { "key": "api_access", "text": "API 访问" }
+      ],
+      "notes": null
+    },
+    {
+      "id": "pro",
+      "name": "专业版",
+      "tagline": "适合专业内容创作者与多站点运营",
+      "sort_order": 2,
+      "featured": true,
+      "contact_sales": false,
+      "price": 99,
+      "price_display": "¥99",
+      "period": "月",
+      "period_display": "/月",
+      "limits": {
+        "max_websites": 5,
+        "max_ai_generation_per_month": 1000,
+        "max_keywords": 50,
+        "max_publish_per_month": 100,
+        "max_seats": 0,
+        "max_website_audit_per_month": -1
+      },
+      "capabilities": {
+        "basic_seo": true,
+        "advanced_seo": true,
+        "geo_score": true,
+        "geo_optimization": true,
+        "answer_block_optimization": true,
+        "trend_tracking": true,
+        "traffic_alert": true,
+        "batch_generation": false,
+        "multi_platform_publish": true,
+        "api_access": false,
+        "white_label": false,
+        "priority_support": false,
+        "dedicated_support_24x7": false,
+        "private_deployment": false,
+        "sso": false,
+        "sla": false
+      },
+      "features": [
+        { "key": "websites", "text": "5 个网站", "included": true },
+        { "key": "ai_generation", "text": "每月 1000 次 AI 生成", "included": true },
+        { "key": "keywords", "text": "50 个关键词追踪", "included": true },
+        { "key": "advanced_seo", "text": "高级 SEO 分析", "included": true },
+        { "key": "geo_optimization", "text": "GEO 优化", "included": true },
+        { "key": "answer_block_optimization", "text": "Answer Block 优化", "included": true },
+        { "key": "trend_tracking", "text": "趋势追踪", "included": true },
+        { "key": "traffic_alert", "text": "流量预警", "included": true },
+        { "key": "publishing", "text": "发布 100 篇/月", "included": true }
+      ],
+      "excluded_features": [],
+      "notes": "多平台发布按「发布 100 篇/月」额度计。原前端标注为规划中的「团队协作」与实验状态的「API 访问」不进入正式套餐。"
+    },
+    {
+      "id": "agency",
+      "name": "代理版",
+      "tagline": "适合代理机构和交付团队",
+      "sort_order": 3,
+      "featured": false,
+      "contact_sales": false,
+      "price": 299,
+      "price_display": "¥299",
+      "period": "月",
+      "period_display": "/月",
+      "limits": {
+        "max_websites": 20,
+        "max_ai_generation_per_month": 5000,
+        "max_keywords": 200,
+        "max_publish_per_month": -1,
+        "max_seats": 10,
+        "max_website_audit_per_month": -1
+      },
+      "capabilities": {
+        "basic_seo": true,
+        "advanced_seo": true,
+        "geo_score": true,
+        "geo_optimization": true,
+        "answer_block_optimization": true,
+        "trend_tracking": true,
+        "traffic_alert": true,
+        "batch_generation": true,
+        "multi_platform_publish": true,
+        "api_access": true,
+        "white_label": true,
+        "priority_support": true,
+        "dedicated_support_24x7": false,
+        "private_deployment": false,
+        "sso": false,
+        "sla": false
+      },
+      "features": [
+        { "key": "websites", "text": "20 个网站", "included": true },
+        { "key": "ai_generation", "text": "每月 5000 次 AI 生成", "included": true },
+        { "key": "keywords", "text": "200 个关键词追踪", "included": true },
+        { "key": "seats", "text": "10 个团队席位", "included": true },
+        { "key": "api_access", "text": "完整 API 访问", "included": true },
+        { "key": "white_label", "text": "白标", "included": true },
+        { "key": "batch_generation", "text": "批量生成", "included": true },
+        { "key": "priority_support", "text": "优先支持", "included": true }
+      ],
+      "excluded_features": [],
+      "notes": "定稿明确授予「完整 API」。Open API 交付状态需 PM 确认，若尚未正式交付需将 capabilities.api_access 降级为 false 并从 features 移除。"
+    },
+    {
+      "id": "enterprise",
+      "name": "企业版",
+      "tagline": "适合大型企业私有部署与合规要求",
+      "sort_order": 4,
+      "featured": false,
+      "contact_sales": true,
+      "price": null,
+      "price_display": "定制",
+      "period": "定制",
+      "period_display": "定制",
+      "limits": {
+        "max_websites": -1,
+        "max_ai_generation_per_month": -1,
+        "max_keywords": -1,
+        "max_publish_per_month": -1,
+        "max_seats": -1,
+        "max_website_audit_per_month": -1
+      },
+      "capabilities": {
+        "basic_seo": true,
+        "advanced_seo": true,
+        "geo_score": true,
+        "geo_optimization": true,
+        "answer_block_optimization": true,
+        "trend_tracking": true,
+        "traffic_alert": true,
+        "batch_generation": true,
+        "multi_platform_publish": true,
+        "api_access": false,
+        "white_label": true,
+        "priority_support": true,
+        "dedicated_support_24x7": true,
+        "private_deployment": true,
+        "sso": true,
+        "sla": true
+      },
+      "features": [
+        { "key": "websites", "text": "不限网站数量", "included": true },
+        { "key": "ai_generation", "text": "不限 AI 生成次数", "included": true },
+        { "key": "keywords", "text": "不限关键词追踪", "included": true },
+        { "key": "seats", "text": "不限团队席位", "included": true },
+        { "key": "private_deployment", "text": "私有部署", "included": true },
+        { "key": "sso", "text": "SSO 单点登录", "included": true },
+        { "key": "sla", "text": "SLA 服务等级协议", "included": true },
+        { "key": "dedicated_support_24x7", "text": "7×24 专属支持", "included": true }
+      ],
+      "excluded_features": [],
+      "notes": "定制报价，价格不公开（price 为 null，展示用 price_display）。定稿未授予 API 访问，capabilities.api_access 为 false。"
+    }
+  ],
+  "quota_features": {
+    "note": "按后端 QuotaFeature 枚举对齐。计费周期为自然月，与 limits.max_ai_generation_per_month 一致。-1 表示不限，null 表示定稿未规定、沿用 quota_engine 现有值。",
+    "enum": [
+      "geo_score",
+      "website_audit",
+      "keyword_expand",
+      "ai_generation",
+      "citation_check",
+      "geo_chat",
+      "technical_seo",
+      "eeat_analyze",
+      "agent_chat"
+    ],
+    "by_plan": {
+      "free": {
+        "geo_score": null,
+        "website_audit": 1,
+        "keyword_expand": null,
+        "ai_generation": 30,
+        "citation_check": null,
+        "geo_chat": null,
+        "technical_seo": null,
+        "eeat_analyze": null,
+        "agent_chat": null
+      },
+      "pro": {
+        "geo_score": -1,
+        "website_audit": -1,
+        "keyword_expand": -1,
+        "ai_generation": 1000,
+        "citation_check": -1,
+        "geo_chat": -1,
+        "technical_seo": -1,
+        "eeat_analyze": -1,
+        "agent_chat": -1
+      },
+      "agency": {
+        "geo_score": -1,
+        "website_audit": -1,
+        "keyword_expand": -1,
+        "ai_generation": 5000,
+        "citation_check": -1,
+        "geo_chat": -1,
+        "technical_seo": -1,
+        "eeat_analyze": -1,
+        "agent_chat": -1
+      },
+      "enterprise": {
+        "geo_score": -1,
+        "website_audit": -1,
+        "keyword_expand": -1,
+        "ai_generation": -1,
+        "citation_check": -1,
+        "geo_chat": -1,
+        "technical_seo": -1,
+        "eeat_analyze": -1,
+        "agent_chat": -1
+      }
+    }
+  }
+}
