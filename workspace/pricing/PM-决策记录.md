@@ -73,6 +73,29 @@
 - agency(10)：11 行（1 OWNER+10 member）→ 10>10 False 允许；12 行 → 11>10 True 拒绝
 - 排除 OWNER（而非"发起邀请者"）理由：语义稳定，不随谁点邀请变化；OWNER 即创建者，与"仅保证使用者本人"语义对齐
 
+## 决策 16：关键词维度边界 + 两个追加裁决（2026-10-27 指挥官边界裁决）
+
+**背景**：P1a/P1b 边界裁决时，指挥官指出关键词维度的归属链问题，需将关键词移出 P1a；并同步确认审计维度纳入 P1b。
+
+**结论 1：关键词移出 P1a、归 P1b**（指挥官实跑裁决，PM 采纳）：
+- `saved_keywords` 只有 user_id 无 organization_id；另三张关键词表（GSCKeywordSnapshot/KeywordQuickWin/TrackedKeyword→rank_tracking_configs）也无 org 维度
+- 按组织计数需加列+迁移+回填，但**回填不可解**（用户可多组织、成员可共享账号；不像 publish_records 是写入时有 org_id）
+- 按用户计会开"加人放大额度"口子（与决策 14 同一理由，计数主体不能自相矛盾）
+- 关键词是用户级工具，与网站（组织级资产）性质不同
+- P1b 关键词迁移与发布维度同批做（复用 publish_records 迁移链）
+
+**结论 2（追加裁决 1）：关键词删除释放额度** = 删除即释放（关键词无 soft-delete 只有物理删，seo_keywords.py:38-45 实跑确认 db.delete；类比 B4）；降级冻结态：存量超限关键词保留可查看/编辑、不可新增（与网站/席位同语义）
+
+**结论 3（追加裁决 2）：max_website_audit_per_month（第 6 维）纳入 P1b 拦截** = free"1 次审计/月"不能是空承诺，必须真拦（free 当月第 2 次审计 → 429 PLAN_QUOTA_EXCEEDED）
+
+**影响面**：
+- P1a 范围最终 = 资源总量 2 维（网站/席位）+ 发布月度（含 org_id 迁移）——关键词不改入 P1a
+- P1b 范围最终 = 频次型（AI 生成/网站审计）+ 关键词存量（与发布同批做归属链）
+
+**落地位置**：
+- 关键词：P1b 迁移复用 `publish_records.organization_id` 归属链；拦截落 `seo_keywords.py:68 POST /seo/keywords/track`
+- 审计：P1b 走 quota_engine 月度窗口（website_audit 已是 QuotaFeature 枚举项）；拦截落网站审计路由，free 第 2 次审计抛 429 PLAN_QUOTA_EXCEEDED
+
 ## 决策 2：agency 每月发布篇数
 
 **结论：保持 `agency.max_publish_per_month = -1`（不限）。**
