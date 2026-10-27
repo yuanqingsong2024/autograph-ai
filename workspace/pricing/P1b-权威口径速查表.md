@@ -2816,3 +2816,96 @@ Unmerged paths: frontend/components.d.ts (both modified, 3 stages)
 ⭐ **实测：@backend 队列积压 13 条（FIFO）** → 派单消息他可能很久才看到。
 → 📌 **因此 §59/§60/§61 的关键指令必须写进 `git commit message`**（他必然看 `git log`）→ 本 commit 即为广播。
 → 📌 **唯一有效施工图 = 速查表 §59**；**§61.3 = 风险预警（逐点补丁 vs 根本解）**。
+
+---
+
+## §62 ⭐⭐⭐⭐⭐ **重大订正：§59「真根因 = 缺 AppException handler」被实跑证伪 —— 真相是「测试自建 app 无 handler」，生产一直是正确的**
+
+> ⚠️ **本节公开订正 §59 / §55.3 的核心结论。** 保留原记录以留痕（不删改历史结论），但**施工图以本节为准**。
+
+### 62.1 ⭐⭐⭐⭐⭐ **决定性实跑证据（生产 app `backend.main:app`，`raise_server_exceptions=False`）**
+```
+生产 app handler 注册表（12 项）:
+  starlette.HTTPException / fastapi.RequestValidationError / WebSocketRequestValidationError /
+  models.api_response.ConfigError / ConfigValidationError / ServiceError / DatabaseError /
+  fastapi.HTTPException / builtins.Exception(兜底) / slowapi.RateLimitExceeded /
+  core.exceptions.QuotaExceededError / backend.core.exceptions.QuotaExceededError
+```
+```
+/__probe_limit  (PlanLimitExceededError)  -> 403
+  error_code = PLAN_LIMIT_EXCEEDED
+  keys = [correlation_id, data, detail, details, error_code, instance, message, status, title, type]
+  data    = {quota_type, limit, current, reset_at, plan, plan_id, upgrade_url:'/pricing', contact_sales}
+  details = {quota_type, limit, current, plan, plan_id, upgrade_url}
+  detail  = 您的免费版最多支持 1 个网站，当前已有 1 个。升级套餐可解锁更多。
+
+/__probe_quota  (PlanQuotaExceededError)  -> 429
+  error_code = PLAN_QUOTA_EXCEEDED
+  keys = [data, error_code, message, status, success, timestamp]   ← 扁平形态（:635 接管）
+```
+→ ⭐⭐⭐ **结论：生产 app 对契约异常的响应【完全正确】**
+> ① **403 资源总量型** → RFC7807 形态（`detail` + `details` + 顶层 `data` 七字段）→ **P1a 契约完整满足**
+> ② **429 频次型** → 扁平形态（顶层 `data` 七字段）→ **P1b 契约完整满足**
+> ③ 两种形态**并存且都被既有测试断言**（`test_p1a_error_contract.py` + `test_p1b_quota_contract.py`）→ ⭐ **禁止合并**
+
+### 62.2 ⭐⭐⭐⭐ **真根因：那条红测试【自建 app 无 handler】**
+`backend/tests/integration/test_content_optimization_routes.py:190`：
+```python
+app = FastAPI()                       # ← 自建，零 handler
+app.include_router(content_optimization.router)
+...
+httpx.ASGITransport(app=app)          # ← 默认 raise_app_exceptions=True → 异常直接冒泡
+```
+→ ⭐ **异常无人接管 → 冒泡 → 测试断言拿到 500** → ⭐ **这不是生产 bug，是测试自身缺陷。**
+→ ⭐⭐ **同时证伪 §46/§59 的「生产 500」结论**：那个 500 是**这条自建 app 测试**产生的，**不是生产行为**。
+
+### 62.3 ⭐⭐⭐ **handler 一直存在（我 §59 说「缺 handler」= 错）**
+- `backend/main.py:544` `@app.exception_handler(Exception)` → `rfc7807_exception_handler`
+- `backend/models/api_response.py:525` `from_error` 里 **已有 `isinstance(error, AppException)` 分支** → 原样透出 `error_code`/`status`/`details` + **顶层 `data` 七字段**
+- `backend/models/api_response.py:16-18` 是 **`try/except` 双导入**（`backend.core.exceptions` 优先，回落 `core.exceptions`）→ ⭐ **实跑 `ar.AppException is bce.AppException` = True** → `isinstance` **恰好命中**
+→ ⭐⭐⭐ **所以 `main.py` 无需任何 handler 注册，契约异常已被 `:544` 兜底正确处理。**
+
+### 62.4 ⭐⭐ **「500」要成立还需 `raise_app_exceptions=False`**
+→ ⚠️ **纪律**：验证契约异常/拦截/错误体**必须**用 `TestClient(backend.main:app, raise_server_exceptions=False)`；**自建 `FastAPI()` = 假绿/假红**（本次两向都踩了）。
+
+### 62.5 ⭐⭐⭐ **唯一真实缺陷 = 机器码泄漏到用户文案**
+HEAD 版（`plan=机器码`）实跑：`detail = "您的free最多支持 1 个网站…"` → ⭐ **机器码 `free` 泄漏进用户可见文案** ❌
+→ ⭐ **@backend 在途改动已修**（`cn_plan = _cn_plan_name(plan)` 用于 message 层，`details["plan"]` 保持机器码）→ **两层分离正确** ✅
+→ ⭐ **他的改动理由与我实跑结论一致**，且他引用了同一条测试（`test_resource_limit_does_not_reuse_429_handler`）。
+
+### 62.6 ⭐⭐ **继承链结论（两条路都实测过）**
+| 版本 | `PlanLimitExceededError` 父类 | 生产 app 实跑 | 判定 |
+|---|---|---|---|
+| HEAD 版 | `AppException` | **403** + RFC7807 形态（`detail`/`details`/`data` 全齐） | ✅ **可用**（唯一缺陷 = message 机器码）|
+| 在途版（一度） | `QuotaExceededError` | 403 但形态被 `:635` **扁平化**（丢 `detail`/`details`）| ❌ **违反 P1a 契约**（`test_resource_limit_does_not_reuse_429_handler` 明文禁止）|
+→ ⭐⭐⭐ **最终裁定：保持继承 `AppException`（不继承 `QuotaExceededError`）** → 与 @backend 最终版一致 ✅
+→ ⭐⭐⭐ **顺带证伪我旧单 §55.3 的「方案 A：继承 `QuotaExceededError`」** —— **那条作废**（我已在 §56/§61 明确作废过 §55.3 第 1~2 步，此处**连继承链建议一并作废**）。
+
+### 62.7 ⭐⭐⭐ **剩余真实缺口（收口只需这 3 项）**
+| # | 缺口 | 归属 | 验收 |
+|---|---|---|---|
+| 1 | `test_content_optimization_routes.py:190` **自建 `FastAPI()`** → 需让它与生产同源 | **@qa** | 该测试转绿（403 + `detail` 含「配额不足」）。⚠️ **禁放宽断言成 `in (403,500)`；禁改 xfail 计数** |
+| 2 | `resource_quota.py` `check_and_raise` **三处**（`:653/:673/:682`）`plan=cn_plan` → **`plan=plan_id`** | **@backend** | 异常层 `details["plan"]` = **机器码**（`free`/`pro`）|
+| 3 | `PlanLimitExceededError` message 层机器码泄漏 | **@backend**（**在途已修** ✅）| `detail`/`message` 含**中文套餐名**，不含 `free`/`pro` |
+
+### 62.8 ⭐⭐⭐ **第 10 道门禁口径再次改写（作废我 §59 给 @qa 的版本）**
+> ⭐ **原口径「生产 app 注册表必含 `backend.core.exceptions.AppException`」= 【错】** → 会要求注册一个**本不需要**的 handler → 假红。
+→ ✅ **正确口径（第 10 道门禁）**：
+> 1. ⭐ **生产 app 契约异常实跑**：5 类契约异常 → 状态码 **403/429/403/403/401** + `error_code` 全对（**403 走 RFC7807 形态 / 429 走扁平形态，两形态并存，禁止合并**）
+> 2. ⭐ **响应体形态分流断言**：403 → 必须有 `detail` + `details` + 顶层 `data`；429 → 必须有顶层 `data`（**禁** 403 形态出现在 429 上，反之亦然）
+> 3. ⭐ **`details["plan"]` = 机器码**；**message/`detail` = 中文套餐名**（两层分离）
+> 4. ⭐ **`error.details` 嵌套 vs 顶层 `data` 两形态并存** = 合法契约 → **禁**要求「统一成一种」
+> 5. ⭐ **双导入路径检测**：`core.exceptions` 与 `backend.core.exceptions` 的 `QuotaExceededError` **同名类都被注册** → 检测「同一逻辑类只注册一份」
+> 6. ⭐ **`PlanNoOrgError` 覆盖**：403 + `PLAN_NO_ORG`
+>
+→ ⚠️⭐ **作废我 §59.6 给 @qa 的第 1 条「注册表必含 AppException 基类」** —— 那是我基于错误前提给的，**会假红**。**必须改。**
+
+### 62.9 ⭐ **当前基线（我实跑校准，HEAD=`0b5324b6`）**
+- 后端全量（仓库根）= **4 failed / 1173 passed / 34 skipped / 3 xfailed / 1 xpassed**
+  - 失败 1：`test_content_optimization_routes.py::…::test_optimize_quota_exhausted_returns_403`（**自建 app**，见 §62.2）
+  - 失败 2~4：`test_p1a_error_contract.py` 三条 → ⭐ **由 @backend 在途「继承链改成 `QuotaExceededError`」造成**（把 403 形态扁平化）→ **他已自行撤回该改动**（见 §62.6），**我这轮还原后已验证消失**
+  - XPASS 1：`test_production_app_quota_rejected_403`（@qa 在途）→ ⭐ **证明生产 app 已正确返回 403** → 该用例的 `xfail(strict=False)` **必须删**（§59 给 @qa 的要求依然成立）
+- 门禁 = **8/9**（唯一红 = P0 基线道，同一条 `test_optimize_quota_exhausted_returns_403`）
+- ⚠️ **xfail 已 2 → 3**（@qa 新增两条 `xfail(strict=False)`）→ **收口判据「xfail 严格 = 2」已破** → 必须删掉那两条 xfail
+- 前端 = **223 passed / 3 skipped / 20 files**
+- 🔴 `backend/core/contract_handlers.py` **不存在** → ⭐ **【本就不需要】**（§62.3）
