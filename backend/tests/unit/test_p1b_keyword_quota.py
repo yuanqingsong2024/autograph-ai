@@ -303,19 +303,32 @@ def test_session_context_org_parsing_returns_real_org_id():
 
 
 def test_org_parsing_failure_logs_error_not_silent():
-    """归属解析失败必须抛错或记 ERROR 级日志——禁 except→None 静默降级（速查表 §11.6 新增 AC）。"""
+    """归属解析失败必须记日志（PM 决策 25：WARNING + 结构化字段 user_id/reason），禁 except→None 静默。
+
+    ⚠️ 口径（pm 决策 25 + 第 9 道门禁 [4] 段）：`ALLOWED_ORG_LOG_LEVELS = {warning, warn}`，
+    且必须含结构化字段（user_id= / reason=）——@backend 已落地
+    `logger.warning("组织归属解析失败 user_id=%s reason=org_resolve_error error=%s", user_id, e)`。
+    ❌ 不得是无日志的裸 return None（静默降级）。
+    """
     from backend.services import org_context
 
-    # 无 execute_query 接口的对象（如 Session）调用 → 当前静默 None + WARNING
-    # 正确行为：抛错或 ERROR 级日志（可定位），禁止无声判「无组织」
     src = open("backend/services/org_context.py", encoding="utf-8").read()
-    # 断言 :104 附近不得是「except Exception → return None」静默（允许 raise / logger.error）
     import re
     # 找 get_user_org_by_db 内的 except
     m = re.search(r"def get_user_org_by_db.*?(?=\ndef |\Z)", src, re.S)
     body = m.group(0) if m else ""
-    assert "logger.error" in body or "raise " in body, (
-        "get_user_org_by_db 解析失败必须抛错或记 ERROR 级日志，禁止 except→None 静默降级"
+    # 决策 25：except 分支必须谱 warning/warn 日志 + 结构化字段（user_id + reason）
+    has_log = bool(re.search(r"logger\.(warning|warn)\s*\(", body))
+    has_fields = bool(
+        re.search(r"user_id\s*=", body)
+        or re.search(r"[\"']user_id[\"']\s*:", body)
+        or re.search(r"reason\s*=", body)
+    )
+    assert has_log, (
+        "get_user_org_by_db 解析失败必须记 WARNING 日志（pm 决策 25），禁止 except→None 静默降级"
+    )
+    assert has_fields, (
+        "WARNING 日志必须含结构化字段（user_id= / reason=），否则无法定位（决策 25）"
     )
 
 
