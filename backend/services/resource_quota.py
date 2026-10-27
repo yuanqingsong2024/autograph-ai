@@ -45,15 +45,14 @@ from backend.core.exceptions import QuotaExceededError, AppException  # noqa: E4
 # =============================================================================
 
 # 套餐中文名 / 维度中文名（错误文案用，不得含英文 feature 名）
-# FEATURE_NAMES_CN 唯一来源在 resource_quota_service（门禁第 7 道：service 层单点定义，
-# 本模块经 _cn_feature_name() 延迟引用，避免循环 import）
+# PLAN_NAMES_CN / FEATURE_NAMES_CN 唯一来源均在 resource_quota_service；本模块
+# 经延迟引用避免循环 import，确保 handler 与 checker 使用同一份映射。
 
-PLAN_NAMES_CN: Dict[str, str] = {
-    "free": "免费版",
-    "pro": "专业版",
-    "agency": "代理版",
-    "enterprise": "企业版",
-}
+
+def _cn_plan_name(plan_id: str) -> str:
+    """套餐中文名（唯一来源：resource_quota_service.PLAN_NAMES_CN）。"""
+    from backend.services.resource_quota_service import PLAN_NAMES_CN
+    return PLAN_NAMES_CN.get(plan_id, plan_id)
 
 
 def _cn_feature_name(feature) -> str:
@@ -503,7 +502,7 @@ def check_and_raise(
     if allowed:
         return
 
-    cn_plan = PLAN_NAMES_CN.get(plan_id, plan_id)
+    cn_plan = _cn_plan_name(plan_id)
     cn_feature = _cn_feature_name(feature)
 
     if reason == REASON_NO_ORG:
