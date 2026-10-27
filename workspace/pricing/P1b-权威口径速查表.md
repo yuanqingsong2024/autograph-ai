@@ -959,3 +959,64 @@ P1a 旧契约 `test_error_response_has_plan_name_chinese:63`
 
 `exceptions.py` / `quota_middleware.py` / `quota_engine.py` / `resource_quota.py` / `resource_quota_service.py`
 合计 **+41 / -7**（`git diff --stat` 实测）→ 要求把 §24 修正一并入这批 commit。
+
+---
+
+## §26 PM 决策 20 核销 + project_id 终裁（指挥官实跑四路证据）+ 决策 20/29 无冲突
+
+> 触发：@pm 回执「PM 裁决：P1b 计数权威源已定（乙）+ project_id 澄清，落盘决策 20（ee944792）」
+
+### 26.1 决策 20 已入库核验
+
+`ee944792` 实跑 `git merge-base --is-ancestor ee944792 HEAD` → **YES 在祖先链** ✅
+内容核对 = 「乙（Redis 判 + DB 兜底校准，权威源 = DB）」，与回执一致。
+
+### 26.2 ⭐ 决策 20 与架构 §6.10 / 决策 29 = 同一结论，无冲突
+
+| 出处 | 表述 |
+|---|---|
+| 决策 20（PM） | Redis 判 + DB 兜底校准；**权威源 = DB**；拒绝甲（纯 Redis，丢数=额度虚高）；Redis=性能层 / DB=持久层 |
+| 决策 29 + 架构 §6.10（@architect `efbd20aa`） | B 形态 = DB 权威源优先；DB 写失败 ≠ 消耗成功；**判定依据 = DB 权威值**；Redis 失败只记 ERROR；重建路径 P1b 必做 |
+
+→ **产品语义表述 + 架构实现约束 = 同一结论**，可合并落盘。
+⚠️ @architect 补充（必须保留）：「判定依据落在权威源上」比「DB 先行写」更根本 ——
+**只调换写入顺序 ≠ 落地 B 形态**。决策 20 的「Redis 判通过就放过」式实现**不满足** §6.10。
+
+### 26.3 决策 20 的三条可验证落地口径（防变口号）
+
+1. **重建幂等**：Redis 清空后从 `quota_usage` 重建，重建值 **==** DB 当月累计（否则额度虚高）
+2. **丢数恢复**：模拟 Redis 丢数/重启后，消耗判定**不得**放行超过 DB 权威累计的量
+3. **DB 写失败**：`quota_usage` 写失败时**不得**返回消费成功
+   → ⚠️ 现状 `quota_engine.py::_persist_usage` 的 except 仍只 `logger.error`（**A 形态，未落地**）= P1b 批次 2 剩余项
+
+### 26.4 ⭐ project_id 终裁 = 死列（指挥官实跑四路独立证据）
+
+PM 提问「project_id 实际写入来源」→ 答案：**无任何生产写入来源**。
+
+| 证据 | 内容 |
+|---|---|
+| ① 唯一写入方法零调用方 | `repositories/keyword_research_repository.py:43 save_keywords`（`:80` 赋 `SavedKeyword.project_id`）→ 全仓 grep（backend/ + frontend/，.py/.vue/.ts/.js）**只匹配定义本身，零生产调用** |
+| ② 生产写入路径不写它 | `routers/seo_keywords.py:23 _add_tracked_keyword` = `SavedKeyword(user_id=…, keyword=…, tags="[]")` → **只写 user_id/keyword/tags** |
+| ③ 实际库数据 | `autograph_ai.db` → `saved_keywords` **15 行**，`project_id` 非空 **0 行**（全 NULL） |
+| ④ 前端零命中 | `frontend/src/` grep `project_id` → **0 命中** |
+
+→ **归属链最终结论 = 决策 16（维持）**：
+- 首选源 `organization_members`（UniqueConstraint(org,user)）→ 回落 `users.organization_id`
+- **`project_id` 不作为归属链**（死列，无需再确认业务语义 —— 已确认无写入方）
+- 不可解 → 留 NULL + WARNING，**不得按 user 计**（否则额度可被绕过）
+- **不复用 `publish_records` 的写入时 org 链**（发布=写入时 org；关键词=历史数据）→ P1b 单独定义
+
+⚠️ **指挥官自我更正（错误17）**：PM 回执提到我曾说「走 project_id → 组织第二归属链，比 user 反查更可解」——
+该判断基于错误前提，**予以撤回**。PM 原有结论（决策 21 结论 2）正确。
+
+### 26.5 PM 决策 20/21/22 与本次回执的重复性说明
+
+实跑发现：PM 回执所述的「project_id 澄清」**决策 21 结论 2 已落盘**（三重证据：死代码/前端不传/无 projects 表），
+且**决策 22 已确认** `saved_keywords` 真实写入路径 = `_add_tracked_keyword`、无 project_id。
+→ 本次回执**不新增口径**，属对已裁结论的复述 + 决策 20 的确认。**无冲突。**
+
+### 26.6 P1b 完整单时机
+
+PM 建议「等 P1a 收口后一次性给完整单」→ 指挥官裁定：**不等**。
+@backend 的 P1b 批次 2 已在执行（T2 频次型错误体 5/5 已绿，T3 进行中），§23/§24 已逐条派单。
+→ **P1b 完整单现在下**，剩余项一次说清：T3 四处落点 + T4 三条 + B 形态三条 + 重建路径 + §24 修正 + 命名清理。
