@@ -29,25 +29,6 @@ from backend.core.database_config import db_manager
 from backend.services import resource_quota_service as rq
 
 
-def _ensure_publish_org_column():
-    """确保 publish_records.organization_id 列存在（幂等）。
-
-    @backend 的迁移 011_add_publish_org_id.py 是独立脚本，未纳入 alembic 链，
-    conftest 的临时测试库（alembic upgrade head + create_all）不会包含该列。
-    本 helper 在测试内幂等补列，否则发布维度用例无法构造数据。
-    若后续迁移纳入 alembic，本 helper 自动空转（列已存在）。
-    """
-    try:
-        db_manager.execute_update(
-            "ALTER TABLE publish_records ADD COLUMN organization_id INTEGER"
-        )
-    except Exception:
-        pass  # 列已存在 → 幂等
-
-
-_ensure_publish_org_column()
-
-
 # ---------------------------------------------------------------------------
 # 真实插库 fixtures（SQLite；测试后不回滚依赖清理，这里用唯一 org_id 隔离）
 # ---------------------------------------------------------------------------
