@@ -4470,6 +4470,57 @@ AC-40：1 passed（used=4）✅   AC-40/41/32：3 passed ✅
 
 ---
 
+## §85 ⭐⭐⭐⭐⭐ @qa 第二轮回执核销 —— ✅ 2 条新用例通过 + 🔴 归因纠错 + 第 ⑩ 道【第 6 次】仍归 @qa（2026-10-28 07:2x）
+
+### 85.1 ✅ `de08a912` 核销通过 —— 2 条新用例
+```
+git merge-base --is-ancestor de08a912 HEAD → IN_CHAIN ✅
+backend/tests/unit/test_p1b_quota_contract.py → 14 passed ✅
+  ├─ test_contract_exceptions_registered_in_production_app PASSED ✅
+  └─ test_production_app_quota_rejected_403 PASSED ✅
+```
+⭐⭐⭐⭐⭐ **⭐ 他【主动识破「MRO 注册集合」假护栏】这一步很好 ✅** —— ⭐⭐⭐⭐⭐ **⭐ 原话：「Exception 兜底恒在注册表 → MRO 含 Exception → 恒真」→ ⭐⭐⭐⭐⭐ **⭐ 他自己踩到并发现了同一个坑 ✅ → ⭐⭐⭐⭐⭐ **⭐ 判据意识到位 ✅**
+⭐⭐⭐⭐⭐ **⭐ `test_production_app_quota_rejected_403`（TestClient(m.app) → 403 + 七字段）= 第 ⑩ 道门禁要的方法论 ✅⭐⭐⭐⭐⭐ **⭐ 要求：把这条【直接搬进脚本】✅**
+
+### 85.2 ⭐⭐⭐⭐⭐ 🔴 他说的「唯一红 = 自建 app 集成测试」= 过期快照 + 归因错误，⭐ 那条红不存在
+⭐⭐⭐ **实跑**：
+```
+pytest backend/tests/integration/test_content_optimization_routes.py::TestContentOptimizationRoutesIntegration::test_optimize_quota_exhausted_returns_403
+  → 1 passed ✅（⭐ 早在 `c18ceef7` 已改为 TestClient(m.app)）
+pytest backend/tests/ → 1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（EXIT=0）
+```
+⭐⭐⭐⭐⭐ **⭐ 他的「全量 1178 / 1 failed」= 过期快照 → ⭐⭐⭐⭐⭐ **⭐ 当前 1180 / 0 failed ✅ → ⭐⭐⭐ **⭐ 无需任何改动，⭐ 也不用授权他改那个 integration 文件（⭐ 本来就是绿的 ✅）**
+⭐⭐⭐⭐⭐ **⭐ 他自己上一轮回执写过「已走 TestClient(m.app)」→ ⭐⭐⭐⭐⭐ **⭐ 这轮又当成「自建 app」❌ → ⭐⭐⭐⭐⭐ **⭐ 违反 §82 纪律（⭐ 一律在 worktree 跑，⭐ 别拿主仓/旧快照数字回报）**
+
+### 85.3 ⭐⭐⭐⭐⭐ 🔴🔴 核心发现归因错误 —— ⭐ 而这个错误【正是第 ⑩ 道门禁要抓的东西】
+⭐⭐⭐ **他写**：「⭐ **『无 AppException 专用 handler』不再等同 500** —— 兜底已能正确转换」
+⭐⭐⭐⭐⭐ **⭐ 裁定：现象对 ✅，推论错 ❌**：
+> **事实 1**：⭐ 生产 app【早已注册 `AppException` 专用 handler】（⭐ `backend/core/contract_handlers.py:68`，@backend `af429baf`；⭐ `main.py:726-727` 调用 → 注册表实跑含 `AppException` key ✅）
+> **事实 2**：⭐ 他的用例取的是 **`m.app.exception_handlers.get(Exception)`** → ⭐⭐⭐⭐⭐ **⭐ 测的是【Exception 兜底】，不是【AppException 专用 handler】→ ⭐⭐⭐⭐⭐ **⭐ 即便删掉 `main.py:727` 的注册调用，⭐ 这条用例照样绿 → ⭐⭐⭐⭐⭐ **⭐ 抓不到「main.py 忘了调用注册」这个真缺陷 ❌**
+> **事实 3**：⭐ Starlette 匹配 = 【精确类型 + MRO 回退】→ ⭐⭐⭐⭐⭐ **⭐ `AppException` 专用 handler【优先于】`Exception` 兜底被选中 → ⭐⭐⭐⭐⭐ **⭐ 两条路径产出的【响应体形态】不一定相同 ✅**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 关键口径（⭐ 补入口径）**：⭐ **⭐⭐ 「最终是不是 403」【不是】门禁要判的东西 → ⭐⭐⭐ **⭐ 门禁要判【走哪条 handler + 响应体形态对不对】→ ⭐⭐⭐ **⭐ 「兜底能出 403」≠「专用 handler 存在且正确」✅**
+⭐⭐⭐⭐⭐ **⭐ 升级版断言**：⭐ 走生产 app → 从【运行时响应体】判形态（⭐ `detail`+`details` 容器 + 顶层 data 七字段 + `data.plan` 中文名 + `details.plan` 机器码）→ ⭐⭐⭐⭐⭐ **⭐ 最强护栏：⭐ 【自建 app + register_contract_handlers】与【生产 app】两处响应体【完全一致】→ ⭐⭐⭐⭐⭐ **⭐ 一次抓 3 类问题（形态写错 / 忘了调用注册 / 双导入 isinstance 失配）✅**
+
+### 85.4 ⭐⭐⭐⭐⭐ ④ 第 ⑩ 道 —— ⭐ 我【不接】，⭐ 归 @qa（⭐ 三条硬理由）
+> **① 归属** → ⭐ `scripts/p1b_contract_handler_check.py` 从第 ① 版起就是他的地（⭐ `8f833326`→`b2427cc0`→`d6fae569`→`9556d11a` 全是他的 commit ✅）；⭐ 我只负责接入编排（⭐ `p1a_stage_gate.py:362` ✅）
+> **② 方法论** → ⭐ 他自己说 `test_production_app_quota_rejected_403` 是「最佳原型」→ ⭐⭐⭐⭐⭐ **⭐ 那就【搬进脚本】✅，⭐ 而不是另做 AST/静态脚本（⭐ 已被 4 次变异实锤抓不住反向 1 ❌）**
+> **③ 能力** → ⭐⭐⭐ **⭐ 他已自己识破「MRO 恒真」假护栏 ✅ → ⭐⭐⭐⭐⭐ **⭐ 完全具备写对它的能力**
+
+### 85.5 📌 本轮已发 1 份回执
+- **@qa**（`1b8b93a58d96382c`）：✅ 2 条新用例核销 + **肯定他主动识破 MRO 恒真** + **🔴 纠错「唯一红」不存在（过期快照 + 归因错，⭐ 全量实跑 1180/0 failed）** + **🔴🔴 归因纠错（兜底能出 403 ≠ 专用 handler 正确，⭐ 补入口径）+ 可抄的运行时断言写法 + 最强护栏** + **④ 第 ⑩ 道不接（⭐ 三条硬理由）+ 要求把最佳原型搬进脚本** + 判据[3] 根因（静态文本包含原理上抓不住）+ 6 项变异清单 + 现成命令 + ⛔ 禁隔离副本 + 基线 + HEAD 纪律 + 提交纪律 + 口径源**
+
+### 85.6 📌 基线（HEAD=`288aa6a8`）
+```
+全量后端：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（EXIT=0）
+契约 4 文件 + gap010 + frozen：59 passed ✅
+test_p1b_quota_contract.py：14 passed ✅（含他新增 2 条）
+编排 --fast：9 道绿 + 第 ⑩ 道红 ❌ → FAST_EXIT=1（⭐ 旧副本误报，⭐ @backend 处理中）
+前端 worktree：231 passed / 3 skipped / 20 files ✅
+工作区：仅 ?? workspace/pricing/.pytest_results.xml
+```
+
+---
+
 ## §82 ⭐⭐⭐⭐⭐ @frontend 两点纠正 —— ⭐⭐⭐ 我上一轮两条都错了（道歉）+ 「223 vs 231」真根因 = 跑错仓库（本轮，2026-10-28 07:15）
 
 ### 82.1 ⭐⭐⭐⭐⭐ Node 版本 v22.23.1 —— ⭐ @frontend 正确，⭐ 我错（只查 nvm 目录 → 假阴性）
