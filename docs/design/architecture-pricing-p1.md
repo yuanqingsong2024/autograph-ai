@@ -312,11 +312,20 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 
 ### 6.7 响应体统一形态（403/429 一致，2026-10-27 终审裁定）
 
-> 实现曾出现两条路径响应体不一致：429 为 `{success, status, error_code, message, data:{...}}`（符合契约），403 走 RFC7807 `{type, title, status, detail, error_code, details:{...}}`——`data` 字段缺失导致前端 `error-handler.ts:333` 读不到 `message`，`upgrade_url` / `plan_id` 也取不到，升级引导链路在 403 上断裂。
+> **已实现（2026-10-27 指挥官实跑确认，本文档追认既有实现）**：403 与 429 **同形** = RFC7807 结构 + **顶层提升 `message` / `data` 对齐 429 形态**。
 
-- **统一为**：`{success, status, error_code, message, data:{...}}`（429 与 403 同形）；
-- 403 路径**补中文替换**（或由 `PlanLimitExceededError` 直接生成中文默认 message，如 `website 已达上限` → `网站已达上限`）——`message` 不得含英文 feature 名（QA 红灯 `test_limit_error_message_has_chinese_plan_and_no_english` 覆盖）；
+- **实现方式**：403 仍走 RFC7807（`main.py:533 rfc7807_exception_handler` 是**兜底路径，不可拆掉**——拆掉会牵连所有未捕获异常），但 `api_response.py:525` `AppException` 分支的 `to_dict()` **已把 `extra` 里的 `data` / `message` 提升到顶层**，保留 `title` / `detail` / `details` 兼容；
+- **实证响应体**（`RFC7807ProblemDetails.from_error(...).to_dict()`）顶层 keys：`correlation_id / data / detail / details / error_code / instance / message / status / title / type`——`error_code` / `message` / `data` 齐备，403 与 429 同形；
+- **前端读取**：`error-handler.ts:428` 读 `data?.error_code`、`:491` 读 `data?.upgrade_url` → 升级引导链路在 403 上可用；
+- `message` 不得含英文 feature 名（QA 红灯 `test_limit_error_message_has_chinese_plan_and_no_english` 覆盖）；
 - 保持复用 `AppException.to_dict()` 结构，不新造错误机制。
+
+### 6.8 裸 `HTTPException` 错误体（P1b 事项，不压 P1a）
+
+- **现状**：`main.py:476 http_exception_handler`（裸 `HTTPException`）返回 `{status, error_code, message, timestamp}`——**无 `data`** → 前端读不到 `upgrade_url` / `plan_id`，升级引导断；
+- **影响面**：仅不使用 `AppException`、改用裸 `HTTPException(403/429)` 的路径受影响；P1a 契约内 8 档全部走 `AppException` 子类（`PlanLimitExceededError` / `PlanFrozenError` / `PlanNoOrgError` / `PlanIdentityMissingError`）→ **契约路径不受影响**；
+- **防护已就位**：@backend 已把 `batch_operations.py` 4 处裸 `HTTPException(403)` 改为 `PlanNoOrgError`（`ea584147`）；门禁第 7 道已加 `[5]` 段专门拦截「路由层裸 HTTPException 表达无组织归属」（`1fd743b1`）→ 绕过被堵死；
+- **处置**：裸 `HTTPException` 处理器补 `data` 列为 **P1b「全站错误体统一」** 条目（与 PM 决策 24-26 同批：`quota_usage` 权威源表 / WARNING 暴露 / 定价页文案并入 P1b），**不动 `main.py` 全局处理器**（避免引入回归）。
 
 ---
 
