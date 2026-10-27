@@ -1,0 +1,278 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+P1a 第 7 道门禁：文案 / 错误码逐档一致性
+
+背景（指挥官 2026-10-27 实跑发现）：
+  契约 §4.1「文案定稿」要求 6 档文案**逐档固定**，但实现与契约有 6 处漂移，
+  且 `PLAN_FROZEN` / `PLAN_FREEZED` 拼写不一致、冻结态整档零实现。
+  既有 6 道门禁都**不查实现文案**（check_arch_contract.py 只查文档），
+  → 这类漂移完全逃逸。
+
+本门禁做三件事（全部静态，不依赖运行时/数据库）：
+  [1] FEATURE_NAMES_CN 定稿校验：值必须与契约 §4.1 表格逐字一致，且唯一来源在 service 层
+  [2] 6 档文案模板校验：实现源码里必须能逐字找到契约模板的关键片段
+  [3] error_code 拼写校验：实现里必须用 PLAN_FREEZED（不得出现 PLAN_FROZEN）
+
+退出码：0 = 符合；1 = 阻断
+
+用法：
+    python scripts/p1a_message_contract_check.py
+"""
+
+import ast
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PY = ROOT / "backend"
+QUOTA = PY / "services" / "resource_quota.py"
+QUOTA_SERVICE = PY / "services" / "resource_quota_service.py"
+
+# ─────────────────────────────────────────────────────────────
+# 契约 §4.1 定稿（权威来源：workspace/pricing/P1a-实现契约.md §4.1）
+# ─────────────────────────────────────────────────────────────
+
+# feature -> 资源名（不带「数量/篇数/次数/席位」后缀）
+FEATURE_NAMES_CN_CONTRACT = {
+    "website": "网站",
+    "websites": "网站",
+    "publish": "发布",
+    "publishes": "发布",
+    "publishing": "发布",
+    "seat": "席位",
+    "seats": "席位",
+    "ai_generation": "AI 生成",
+    "website_audit": "网站审计",
+    "keyword_expand": "关键词扩展",
+}
+
+# 6 档文案模板 —— 用「必须逐字出现的关键片段」表示
+# 片段刻意选在模板的**字面骨架**上，去掉 {变量} 部分。
+MESSAGE_TEMPLATES = [
+    {
+        "id": "① 资源总量型超限",
+        "must": ["最多支持", "个", "，当前已有", "个。"],
+        "tail": "升级套餐可解锁更多。",
+        "note": "您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。",
+    },
+    {
+        "id": "② 功能未包含(limit==0)",
+        "must": ["不包含"],
+        "tail": "升级到更高套餐即可使用。",
+        "note": "您的{套餐名}不包含{资源}，",
+    },
+    {
+        "id": "③ 不设上限(limit==-1)",
+        "must": ["对", "不设上限"],
+        "tail": None,
+        "note": "您的{套餐名}对{资源}不设上限。",
+    },
+    {
+        "id": "④ 频次型用尽(429)",
+        "must": ["本月", "次", "额度已用完", "已用"],
+        "tail": "额度将于下月1日重置，或升级套餐立即提升。",
+        "note": "您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。",
+    },
+    {
+        "id": "⑤ 单批超限",
+        "must": ["单批发布最多", "篇", "当前批次"],
+        "tail": "请分批发布。",
+        "note": "单批发布最多{N}篇，当前批次{M}篇。",
+    },
+    {
+        "id": "⑥ 冻结态(403 PLAN_FREEZED)",
+        "must": ["已降级至", "超出上限", "已冻结", "可查看/编辑", "无法新增"],
+        "tail": "升级即可恢复。",
+        "note": "您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。",
+    },
+]
+
+# 已知「禁止出现的错误措辞」—— 实现里出现即判漂移
+FORBIDDEN_PHRASES = [
+    ("套餐无关硬上限", "第 ⑤ 档模板无此括号说明"),
+    ("套餐最多支持", "「{套餐名}」后不得再跟「套餐」"),
+    ("套餐不包含", "「{套餐名}」后不得再跟「套餐」"),
+    ("套餐对", "「{套餐名}」后不得再跟「套餐」"),
+    ("套餐的", "「{套餐名}」后不得再跟「套餐」"),
+]
+
+# 带后缀的资源名（终审定稿要求不带）
+FORBIDDEN_RESOURCE_NAMES = ["网站数量", "发布篇数", "团队席位", "AI 生成次数", "网站审计次数", "关键词扩展数"]
+
+
+def read(path: Path) -> str:
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8")
+
+
+def parse_dict_literal(src: str, const_name: str):
+    """在源码中找出 `const_name = { ... }` 的字面量 dict。"""
+    try:
+        tree = ast.parse(src)
+    except SyntaxError as e:
+        return None, f"语法错误: {e}"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name) and tgt.id == const_name:
+                    try:
+                        return ast.literal_eval(node.value), None
+                    except (ValueError, SyntaxError):
+                        return None, None
+    return None, None
+
+
+def collect_string_literals(src: str):
+    """收集源码里所有字符串字面量（拼接后的 f-string 也会被 ast 拆成多个片段）。"""
+    frags = []
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return frags
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            frags.append(node.value)
+    return frags
+
+
+def main() -> int:
+    print("═══ 第 7 道门禁：文案 / 错误码逐档一致性 ═══\n")
+    print(f"契约权威源：workspace/pricing/P1a-实现契约.md §4.1")
+    print(f"实现模块：  backend/services/resource_quota.py (+ resource_quota_service.py)\n")
+
+    failures = []
+
+    quota_src = read(QUOTA)
+    svc_src = read(QUOTA_SERVICE)
+
+    if not quota_src:
+        print(f"❌ 找不到实现文件 {QUOTA}")
+        return 1
+    if not svc_src:
+        print(f"❌ 找不到实现文件 {QUOTA_SERVICE}")
+        return 1
+
+    # ── [1] FEATURE_NAMES_CN 定稿 ─────────────────────────────
+    print("── [1] FEATURE_NAMES_CN 定稿校验 ──")
+    d, err = parse_dict_literal(svc_src, "FEATURE_NAMES_CN")
+    if err:
+        print(f"❌ {QUOTA_SERVICE.name} 解析失败：{err}")
+        failures.append("service 层 FEATURE_NAMES_CN 无法解析")
+    elif d is None:
+        print(f"❌ {QUOTA_SERVICE.name} 里找不到 FEATURE_NAMES_CN 字典字面量")
+        failures.append("service 层缺 FEATURE_NAMES_CN")
+    else:
+        bad = []
+        for feat, expect in FEATURE_NAMES_CN_CONTRACT.items():
+            got = d.get(feat)
+            if got is None:
+                bad.append(f"缺 key `{feat}`（应为 `{expect}`）")
+            elif got != expect:
+                bad.append(f"`{feat}` = `{got}`，应为 `{expect}`")
+        # 终审定稿的复数键必须归一到单数映射值
+        for feat in ("websites", "publishes", "seats"):
+            if feat in d and d[feat] != d.get(feat.rstrip("s")):
+                bad.append(f"复数键 `{feat}` 未归一（应等于单数键的值）")
+        if bad:
+            for b in bad:
+                print(f"   ❌ {b}")
+            failures.append(f"FEATURE_NAMES_CN 定稿不符（{len(bad)} 项）")
+        else:
+            print(f"   ✅ 定稿一致（{len(FEATURE_NAMES_CN_CONTRACT)} 个 feature）")
+
+    # resource_quota.py 内不得再有一份重复的 FEATURE_NAMES_CN（唯一来源原则）
+    d2, _ = parse_dict_literal(quota_src, "FEATURE_NAMES_CN")
+    if d2 is not None:
+        print("   ❌ resource_quota.py 内存在重复的 FEATURE_NAMES_CN —— 应从 service 层 import（唯一来源原则）")
+        failures.append("FEATURE_NAMES_CN 存在第二份定义（应唯一来源）")
+    else:
+        print("   ✅ resource_quota.py 无重复定义（唯一来源在 service 层）")
+
+    # 带后缀的资源名
+    hit = [w for w in FORBIDDEN_RESOURCE_NAMES if w in quota_src or w in svc_src]
+    if hit:
+        for w in hit:
+            print(f"   ❌ 出现带后缀资源名 `{w}`（终审定稿要求不带「数量/篇数/次数/席位」后缀）")
+        failures.append("资源名带后缀")
+    else:
+        print("   ✅ 无带后缀资源名")
+
+    # ── [2] 6 档文案模板 ─────────────────────────────────────
+    print("\n── [2] 6 档文案模板校验 ──")
+    all_frags = collect_string_literals(quota_src) + collect_string_literals(svc_src)
+    blob = "\n".join(all_frags)
+    # 拼接后的完整源码（f-string 分片拼回也靠 blob；为稳妥同时用源码正文做「跨片拼接」检查）
+    full = quota_src + "\n" + svc_src
+
+    def has(fragment: str) -> bool:
+        """片段可能在 f-string 里被拆成多片（如 f"您的{plan}" + "套餐..."），
+        故同时检查：① 字面量 blob 里直接含 ② 源码去掉换行/引号后含。"""
+        if fragment in blob:
+            return True
+        squashed = re.sub(r'["\'\s\n]+', "", full)
+        return re.sub(r'["\'\s\n]+', "", fragment) in squashed
+
+    for tpl in MESSAGE_TEMPLATES:
+        missing = [m for m in tpl["must"] if not has(m)]
+        tail_ok = True if tpl["tail"] is None else has(tpl["tail"])
+        if missing or not tail_ok:
+            detail = []
+            if missing:
+                detail.append("缺片段 " + "、".join(f"`{m}`" for m in missing))
+            if not tail_ok:
+                detail.append(f"缺尾部 `{tpl['tail']}`")
+            print(f"   ❌ {tpl['id']}：{'；'.join(detail)}")
+            print(f"      契约：{tpl['note']}")
+            failures.append(f"文案漂移：{tpl['id']}")
+        else:
+            print(f"   ✅ {tpl['id']}")
+
+    # 禁止措辞
+    print("\n── [2b] 禁止措辞校验 ──")
+    bad_phrase = False
+    for phrase, why in FORBIDDEN_PHRASES:
+        if phrase in full:
+            print(f"   ❌ 出现 `{phrase}` —— {why}")
+            bad_phrase = True
+    if not bad_phrase:
+        print("   ✅ 无禁止措辞")
+
+    # ── [3] error_code 拼写 ──────────────────────────────────
+    print("\n── [3] error_code 拼写校验 ──")
+    if "PLAN_FROZEN" in full:
+        print("   ❌ 实现里出现 `PLAN_FROZEN` —— 权威口径是 `PLAN_FREEZED`（带 D）")
+        failures.append("error_code 拼写错误 PLAN_FROZEN")
+    else:
+        print("   ✅ 未出现错误的 `PLAN_FROZEN`")
+    if "PLAN_FREEZED" in full:
+        print("   ✅ 已使用 `PLAN_FREEZED`")
+    else:
+        print("   ❌ 实现里找不到 `PLAN_FREEZED`（冻结态整档未实现？）")
+        failures.append("缺 PLAN_FREEZED")
+
+    # 冻结态是否真的会被 raise（不是只有类定义）
+    raise_found = re.search(r"raise\s+PlanFrozenError\s*\(", full)
+    if not raise_found:
+        print("   ❌ 全仓没有 `raise PlanFrozenError(` —— 冻结态不可达（只有类定义）")
+        failures.append("冻结态不可达（零 raise）")
+    else:
+        print("   ✅ 存在 `raise PlanFrozenError(`")
+
+    # ── 结论 ─────────────────────────────────────────────────
+    print("\n" + "═" * 60)
+    if failures:
+        print(f"❌ 发现 {len(failures)} 项文案/错误码一致性问题：")
+        for f in failures:
+            print(f"   ▸ {f}")
+        print("═" * 60)
+        return 1
+    print("✅ 文案 / 错误码逐档一致性通过")
+    print("═" * 60)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

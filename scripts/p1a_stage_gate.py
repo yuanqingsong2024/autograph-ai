@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源 + 架构口径 + 测试卫生 + 预检主体一致性」六道检查
+P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源 + 架构口径 + 测试卫生 + 预检主体一致性 + 文案/错误码逐档一致性」七道检查
 
 为什么需要这道门禁
 ------------------
@@ -177,6 +177,24 @@ def gate_quota_subject() -> tuple[bool, str]:
     return False, body
 
 
+def gate_message_contract() -> tuple[bool, str]:
+    """文案 / 错误码逐档一致性：6 档文案 + FEATURE_NAMES_CN 定稿 + error_code 拼写。
+
+    为什么单独设一道：既有门禁**都不查实现文案**（check_arch_contract.py 只查文档），
+    2026-10-27 实跑发现 6 档文案逐档漂移 + PLAN_FROZEN/PLAN_FREEZED 拼写不一致 +
+    冻结态整档零实现 —— 全部逃逸。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1a_message_contract_check.py"], PROJECT_ROOT)
+    if rc == 0:
+        return True, "文案 / 错误码逐档一致（6 档 + 资源名定稿 + 拼写）"
+    fails = [ln.strip() for ln in out.splitlines()
+             if "▸" in ln and ln.strip().startswith("▸")]
+    body = f"{len(fails)} 项不一致" if fails else (out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}")
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -220,7 +238,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑥ P0 基线
+    # ⑥ 文案 / 错误码逐档一致性
+    ok, detail = gate_message_contract()
+    results.append(("文案 / 错误码逐档一致性", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  文案 / 错误码逐档一致性")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑦ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
