@@ -276,3 +276,4 @@ organization_members 首选（UniqueConstraint(org,user)）
 5. 迁移单 head、可升降级
 6. 提交规范：只 add 归属文件、禁 git add -A、不 push（五角色 worktree）
 7. P1b 门禁建议：P1a 门禁 7 道 + 新增「quota_usage 写入约束」「归属唯一入口」检查
+8. **新增 P1b 门禁 `scripts/p1b_quota_contract_check.py` 并纳入 stage_gate 编排**（指挥官实跑发现：P1a 第 7 道门禁 `p1a_message_contract_check.py:271-273` 只扫 resource_quota 路径，频次型 QuotaExceededError 路径完全无门禁保护——第 4 档模板在 resource_quota.py 存在→门禁绿，但频次型实际产出不同）。门禁 5 段要求见 `P1b-权威口径速查表.md` §5.3
