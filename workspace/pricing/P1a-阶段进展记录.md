@@ -2835,3 +2835,47 @@ batch_id 有值 → 按批次去重；无值 → 退回按行计 1 次 → **存
 PM 决策 1~20 全部落盘 ✅
 HEAD 6c4c23fd
 ```
+
+
+---
+
+## 二十四、2026-10-27 19:35 · PM 决策 21 + @frontend 交付核验 + @backend 主单停滞
+
+### ⭐ PM 决策 21（质量高：接受我的判定 + 用实跑三重证据否掉 project_id）
+- **结论 1**：`PLAN_IDENTITY_MISSING` = 401 **接受指挥官判定**。PM 补充了更好的依据：
+  `batch_publish.py:120 user_id=int(current_user["id"])` 来自 `Depends(get_current_user)` → **正常认证流程下不会缺失**（Depends 先验）→ 缺失是**防御路径** → 正确动作是刷新登录态 → 401。
+- **结论 2**：`saved_keywords.project_id` **不可用**（实跑三重证据）：
+  ① `save_keywords`（`keyword_research_repository.py:43`）**全仓零调用 = 死代码** → project_id 从未被写入
+  ② 前端不传（grep 零命中）③ **无 projects 表**（59 表 0 命中）、无外键
+  → **project_id 与组织无任何关系**，P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
+  → 附：PM 提醒「saved_keywords 实际写入路径待确认，若是死代码可能根本无存量」→ **P1b 开工时必须复核**
+→ ⭐ **这条解除了 P1b 的关键不确定性**（归属链从「二选一待定」变成「organization_members 已定」）
+
+### ⭐ @frontend `4de38da7` 交付，我实跑核验通过
+- `error-handler.ts` +173 行 / 新增测试 `error-handler-p1a.spec.ts` +201 行
+- **5 个 error_code 全部接上**：`PLAN_QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED` / `PLAN_NO_ORG` / `PLAN_IDENTITY_MISSING`
+- 我实跑：**20 files / 222 passed / 3 skipped** ✅（Node 22.22.1）
+- ⚠️ **环境坑（已存记忆）**：默认 shell node=v20.12.0 → vitest/rolldown 报 `ERR_INVALID_ARG_VALUE (styleText 'underline','gray')`（Node 22+ 才有）→ 需 `export PATH="/Users/yuanqingsong/.nvm/versions/node/v22.22.1/bin:$PATH"`；前端脚本是 `npm run test`（**无** `test:unit` —— 我派单时写错，已纠正）
+- 在途补充了第 8 档（我后加的那档）→ 响应及时
+
+### @backend `d7fbddd8`：A/C 两项我实跑核对通过 ✅
+- **A 迁移回填改 organization_members 同源** —— 我核实 `org_context.py:27-40` 确实「优先 OrganizationMember，无则 User.organization_id」→ 迁移与运行时同源 ✅；多组织按 `joined_at` 最早 + WARNING；解析不出留 NULL 不按 user 计 ✅
+- **C 未知 feature 静默放行 → raise ValueError** —— 修掉「拼错 feature 名绕过全部配额检查」的真实漏洞 ✅（架构 §3.3）
+- ✅ **改已提交迁移可接受**：P1a 未上线部署过，无生产环境跑过该 revision；且 `alembic heads` 仍单 head（他已 fresh DB 验证）
+
+### 🔴 @backend **主单三件一件未落地**（额外项做了，主单停滞）
+```
+batch_id 补列 / 计数口径  → grep batch_id 零命中；:309 仍是 COALESCE(content_id, -id)
+契约第 7/8 档              → PlanNoOrgError / PlanIdentityMissingError 零命中
+组织级 ownership          → grep -c "model.organization_id ==" = 0
+```
+→ 已发**最后定稿派单**：三件的做法我全部写死（照做即可，不再自行决策），**并替他定了主单 3 = 路径 1**（P1a 只改 PublishRecord 路径，另两表留 TODO 归 P1b）→ 免去他再问一轮。
+→ 唯一还需他回的：主单 1「整数批次号」的具体取法（约束已给三条）。
+
+### 状态
+```
+门禁 7/7 全绿 ✅ ｜ 全量 1133 passed ✅ ｜ P1a 81 passed ✅ ｜ 前端 222 passed ✅
+PM 决策 1~21 全部落盘 ✅
+P1a 剩余：@backend 三件主单
+HEAD d7fbddd8
+```
