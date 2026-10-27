@@ -319,7 +319,10 @@ class TestAIGenerationRoutesIntegration:
         monkeypatch.setattr(
             ai_generation.db_manager,
             "execute_query",
-            lambda query, params=None: [{"id": 888}],
+            lambda query, params=None: (
+                [{"usage_count": 0}] if "from quota_usage" in (query or "").lower()
+                else [{"id": 888}]
+            ),
         )
         monkeypatch.setattr(ai_generation.db_manager, "execute_update", lambda query, params: 1)
 

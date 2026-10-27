@@ -31,6 +31,9 @@ class FakeDbManager:
     def execute_query(self, query: str, params=None):
         self.queries.append((query, params))
         lower = (query or "").lower()
+        # quota_usage 权威读取（B 形态：memory/redis 均走 DB 权威判定）
+        if "from quota_usage" in lower:
+            return [{"usage_count": 0}]
         # 用户→组织归属查询（get_user_org_id）
         if "from users" in lower and "organization_id" in lower:
             return [{"organization_id": self._org_id}] if self._org_id else []
@@ -370,11 +373,12 @@ class TestPublishContent:
         assert getattr(exc, "code", None) == "PLAN_QUOTA_EXCEEDED", (
             f"error_code 应为 PLAN_QUOTA_EXCEEDED，实际 {getattr(exc, 'code', None)}"
         )
-        # 套餐额度拦截生效（@orchestrator 2026-10-27 派单 §五）：
-        # data.plan=免费版（中文）+ 结构化字段（quota_type/limit/current）+ 中文文案（正则，不写死旧文案）
+        # 套餐额度拦截生效（@orchestrator 2026-10-27 派单 §五；§24 订正版两层语义）：
+        # **异常对象层** details.plan = 机器码（free/pro/...，exceptions.py 产出）——
+        # 响应体 data.plan 中文名由 main.py handler 转换（两者各管一段）
         details = getattr(exc, "details", None) or {}
-        assert details.get("plan") == "免费版", (
-            f"data.plan 应为免费版，实际 {details.get('plan')!r}"
+        assert details.get("plan") == "free", (
+            f"异常层 details.plan 应为机器码 free（§24，非中文名），实际 {details.get('plan')!r}"
         )
         assert details.get("quota_type") in ("publish", "website", "seat"), (
             f"data.quota_type 应为英文 machine code，实际 {details.get('quota_type')!r}"

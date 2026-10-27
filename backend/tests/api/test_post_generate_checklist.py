@@ -23,6 +23,9 @@ class TestPostGenerateChecklist:
         app.dependency_overrides[get_current_user] = override_current_user
 
         def mock_execute_query(query, params=None):
+            # B 形态：quota_usage 权威读取返回契约形态（缺该列 → KeyError → 500）
+            if "from quota_usage" in (query or "").lower():
+                return [{"usage_count": 0}]
             return [{"id": 1}]
 
         monkeypatch.setattr(ai_generation.db_manager, "execute_query", mock_execute_query)
