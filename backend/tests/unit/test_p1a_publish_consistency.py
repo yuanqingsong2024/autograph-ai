@@ -20,6 +20,13 @@ P1a A 层发布入口一致性测试（指挥官派单 §四）
 1. 4 个入口最终都会产生 publish_records 行（含批量入口 —— 当前绕过口为**预期红灯**）
 2. 批量入口写库带 content_id（每篇文章一个 content_id，一篇发多平台 content_id 相同）
 3. 单篇/批量发布后行数 = 实际发布次数（不重复计数）
+
+种子数据 id 段声明（测试卫生门禁 [3] 要求）：
+- 本文件 INSERT OR IGNORE 使用的 id 均为**本文件独占段**，与其他测试文件无交集：
+  - org 段：800_555_001 / 800_123_456（迁移断言专用）
+  - user 段：900_555_001 / 900_123_456（可写可读 / 回填断言专用，ghost = uid+54321 仍属本段）
+- 各用例在 finally 中对称清理（DELETE），不残留共享库。
+- ⚠️ 独占前提：不使用共享 id（如 1/2），不依赖时间戳/随机数生成 id。
 """
 import pytest
 from fastapi.testclient import TestClient

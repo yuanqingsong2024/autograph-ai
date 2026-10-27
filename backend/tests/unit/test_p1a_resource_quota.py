@@ -61,7 +61,7 @@ import itertools as _itertools
 #:   前提：org id 必须**本用例独占**，才允许 `_insert_organization` 做 upsert（见该函数注释）。
 _ORG_SEQ = _itertools.count(1)
 #: 独占段：800_000_001 起。全仓 grep 确认无人使用 800 段（2026-10-27），
-#: 与 r2 的 999000001 段、org_user_id 的 900_900_000 段、seed_members 的 900_100_000 段均区隔。
+#: 与 r2 的独立临时用户段、org_user_id 的 900 9 段、seed_members 的 900 1 段均区隔。
 #: ⚠️ 此段为本文件独占，是 _insert_organization 的 upsert 不会改写他人行的**硬前提**。
 _ORG_BASE = 800_000_000
 
