@@ -1158,3 +1158,87 @@ check_resource_quota (db, feature: 'str', user_id: 'int', org_id: 'Optional[int]
 一个据此重问已答问题，一个据此判定契约已废弃。
 → 校验链固定为：**Daniel 原文 → `pricing.json` → 派生文档 → 运行时反射/实跑**，
   **任何一环不得跳过，也不得以「文件里写着」为准**。
+
+---
+
+## 二十六、全量基线复跑：1 failed 的根因是「测试数据污染」，铁证在库里
+
+### ① 三轮实跑（同一 commit、同一工作区）
+
+| 范围 | 结果 |
+|---|---|
+| `backend/tests/`（全量） | **1 failed / 1113 passed / 34 skipped / 2 xfailed** |
+| `backend/tests/unit/` | **483 passed / 30 skipped** ✅ |
+| `backend/tests/unit/test_quota_gate.py`（整文件） | **11 passed** ✅ |
+| `test_quota_subject_user_isolation`（单跑） | **1 passed** ✅ |
+
+→ **单跑绿、全量红 = 污染**，且污染源在 `backend/tests/unit/` **之外**。
+
+### ② ⭐ 铁证：直接查 pytest 的会话级临时库
+
+`conftest.py` 用 `_tempfile.mkdtemp(prefix="ag-pytest-")` 建**会话级**临时 SQLite（每次进程一个新库，无事务回滚）。
+全量跑完后直查该库：
+```
+$ sqlite3 <tmp>/test_autograph.db "SELECT id, username, organization_id FROM users WHERE id <= 3;"
+1|smoke_user_1|1          ← username 是 smoke_user_1，不是 test_user
+```
+
+### ③ 完整因果链（三方闭环）
+
+| # | 文件:行 | 行为 |
+|---|---|---|
+| ① | `backend/tests/api/test_qa_r6_endpoint_smoke.py:16` | 种 `users(id=1, username='smoke_user_1', organization_id=1)`，**不清除** |
+| ② | `backend/tests/unit/test_qa_r2_batch_publish_status.py:33-37` | `INSERT INTO users ... ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id` → **改写 ① 那行** |
+| ③ | 同文件 `finally` 清理 | `DELETE FROM users WHERE id = 1 AND username = 'test_user'` → **匹配不到 `smoke_user_1`，删不掉 → 污染永久留存** |
+| ④ | `backend/tests/unit/test_quota_gate.py:191` | 断言 `subject1.key == "user:1"`；`get_user_org`（`org_context.py:23`，**两分支**：先 `OrganizationMember` 后 `User.organization_id`）查到 `organization_id=1` → 实际 `org:1` → **红** |
+
+**元凶是 `ON CONFLICT DO UPDATE`** —— 它会**改写别人已存在的行**，而清理条件用 `username` 匹配 → 删不掉。
+
+### ④ ⚠️ @qa **已诊断过这个 bug，但没修根因**
+
+`test_qa_r2_batch_publish_status.py:25` 注释原文：
+> `test_quota_subject_user_isolation`（期望 user:1）在全量时序下变 org:1（**门禁复现过**）
+
+→ 诊断正确，但只做了「临时 seed + finally 清理」，**未解决 `ON CONFLICT` 副作用 + 清理条件不匹配**两个根因
+→ 后果：**时序依赖**，偶发红 → 最消耗信任的一类红
+
+### ⑤ 派单内容
+
+- ② 改为 `INSERT OR IGNORE` + 备份还原 / 或用**专属不冲突 user_id**（如 900001）并同步 `current_user`
+- ① 种子用**专属 id 段**（`id=1` 是高危 id，多处硬编码 `{"id": 1}`）+ 对称清理
+- ④ 让用例**不依赖外部状态**（自建隔离数据 / 换不被种数据的 id）
+- ⚠️ **明令禁止**把断言改成 `startswith("org:")` 之类来「变绿」→ 那是改断言换绿
+- 验收 = **连跑 3 次全量**确认稳定绿
+
+### ⑥ 同轮其他门禁状态
+
+| 门禁 | 结果 |
+|---|---|
+| 契约符合度 | **14/15**（唯一红 [15] = `publishing.py:282` 判 `len(platforms)` 平台数 → @backend 改） |
+| 架构口径 | **6/6** ✅（一条非阻断提示：PM 预研的 feature 归类含关键词 → 实查预研文档 `:31` **有脚注**说明关键词在 P1b → 是**门禁解析器读不懂脚注**，非笔误） |
+| 定价事实源审计 | **退出码 0** ✅ |
+| P1a 汇总 | **61 passed / 0 failed** ✅（上轮文案红灯已转绿；已核对**断言未被削弱**） |
+| 全量 | 1 failed / 1113 passed ← 本节根因 |
+| push 差距 | 领先 origin **69** commit，落后 **0** |
+
+### 踩坑第 22 条
+
+⭐⭐⭐ **「单跑绿、全量红」= 污染，且必须直接查库取证，不能靠推理定位**。
+
+- 推理链会走偏：我先后怀疑过 pytest-randomly、临时库复用、`_seed_websites` 的 `user_id=1` ——
+  都**没复现**
+- 破案手段只有一个：**全量跑完后直接 `sqlite3` 查那个临时库的 `users` 表** → 看到 `1|smoke_user_1|1` 才锁定
+- 定位到「`ON CONFLICT(id) DO UPDATE` 改写了别人已有的行 + 清理条件按 username 匹配删不掉」
+
+→ 判据：**测试污染类问题，取证到「库里的实际残留行」才算定位完成**；
+  靠读代码猜污染源会反复走偏（本次误判 3 次）。
+
+### 踩坑第 23 条
+
+⭐⭐ **`ON CONFLICT DO UPDATE` 在测试里是「静默改写他人数据」的陷阱**。
+
+- `INSERT OR IGNORE` = 不碰已有行 ✅
+- `ON CONFLICT DO UPDATE` = **改写已有行**，且若清理条件与写入标记不一致 → **污染永久留存**
+- 叠加「id=1 这类被大量硬编码的 id」→ 破坏面被放大
+- 判据：测试种子数据**优先用不冲突的专属 id 段**（如 `900001+`），
+  清理条件必须与写入标记**同源**（同一常量），并在 teardown 后**自证已删**
