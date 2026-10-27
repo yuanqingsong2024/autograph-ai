@@ -2581,3 +2581,55 @@ P1a 测试数 **65 → 69 passed** ✅
 门禁 7/7 全绿 ✅ ｜ 全量 1122 passed ✅ ｜ P1a 69 passed ✅ ｜ 在途 0 ✅
 HEAD 00cd7383
 ```
+
+
+---
+
+## 十九、2026-10-27 17:40 · PM 决策 18/19 落地 + 门禁红因定位（唯一红源=@qa 在途文件）
+
+### ⭐ 用户本人提交 `ed8ae81e`（403 响应体对齐 429 契约形态）
+- `api_response.py` AppException 分支：顶层补 `message` + `data`（quota_type/limit/current/reset_at/plan/plan_id/upgrade_url/contact_sales），保留 title/detail/details 兼容 → 前端 error-handler 统一读 `data?.message` + `data.<plan_id|upgrade_url>`，**升级引导链路恢复**
+- `main.py` `_message_contains_feature`：删 publishing 冗余（publish 已覆盖）、补 website_audit/keyword（P1b 维度）
+- 实测 403/429 响应体逐字段断言 ALL PASS；全量 1122 passed
+- 我核实：前端目前**不读** `reset_at` / `PLAN_*` 码 → 无破坏性 ✅；`reset_at: ""` 是**待接线占位**（details 里本就无该字段），非 bug
+
+### ⭐ PM 决策 18（ownership 口径）—— 我全盘采纳
+**结论：乙（组织级 ownership，与额度口径一致）** —— 同组织内任意成员可管理本组织记录，跨组织严格隔离。
+实现要点：过滤由 `model.user_id == user_id` 改为 `model.organization_id == get_user_org_id(...)`；无组织走 `REASON_NO_ORG` 分支。
+→ 已派 @backend（4 处过滤：`:134-135` / `:215-217` / `:309-310` / `:441-442`）。
+⚠️ **关键坑（已预警）**：`PublishRecord` 有 `organization_id` ✅，但 `GeneratedContent` / `CollectedData` **大概率没有** →
+**禁止**「有就按组织、没有就按用户」的静默双口径（等于决策没落地），拿不准必须**停下报我**。
+
+### ⭐ PM 决策 19（78 路由 + 第 8 道门禁节奏）—— 我全盘采纳
+- **结论 1**：78 路由归**独立 P0.5**，不并入 P1a（P1a 只修 batch_operations.py = 致命项）
+- **结论 2**：第 8 道门禁 = P0.5 前**只做清单报告脚本**（首跑红 78 处会让团队习惯性忽略红灯 —— PM 认可我的顾虑），P0.5 修完升级为正式门禁
+- **结论 3**：`REASON_NO_ORG` 错误码 = **403 `PLAN_NO_ORG`**（契约第 7 档确认）→ 已并入 @backend 派单
+
+### 阻塞说明.md 已实跑核对：3 条中 2 条**已过时**（@backend 已修）
+| 阻塞项 | 实跑结果 | 结论 |
+|---|---|---|
+| ① 011 迁移未入 alembic 链 | `backend/alembic/versions/2026_10_27_p1a_publish_org_id.py` **已在链**，`alembic heads` = 单 head `p1a_publish_org_id_v1` | ✅ 已过时 |
+| ② 多篇发布入口无预检 | publishing **5** / batch_operations **2** / workflow_engine **2** / batch_publish **1** 次预检调用 | ✅ 已过时 |
+| ③ QA 测试内 ALTER 补丁 | `test_p1a_resource_quota.py:32 _ensure_publish_org_column` **仍在** | ⚠️ 冗余，待 @qa 清理 |
+
+### 🔴 门禁红 → 精确定位（唯一红源）
+```
+门禁：❌ P0 基线（pytest 退出码 1）
+全量：1122 passed / 34 skipped / 2 xfailed / 22 errors
+排除 @qa 在途文件后：1122 passed  ← 只有他的文件红
+```
+@qa 新建 `backend/tests/unit/test_p1a_batch_operations_auth.py`（`??` 在途未提交）有 **22 个 error**，两个**测试自身**的 bug：
+1. `content_type` 传 `'publish_record'` → 枚举真值是 **`'publishing'`**（`batch_operations.py:35-40`；注意枚举有 `template` 但 `model_map` 只映射 3 个）
+2. fixture 建 `GeneratedContent` 缺 `updated_at`（NOT NULL 约束）
+→ 已精准反馈 @qa，并同步「按**组织级**预期写用例」（决策 18）。
+
+### 当前状态
+```
+门禁 6/7（唯一红 = @qa 在途文件，他正在修）
+全量 1122 passed（排除在途）｜ P1a 69 passed ｜ 在途 1（@qa 的测试文件）
+HEAD c0889598（用户本人提交）
+```
+
+### 📌 派单状态
+- @backend：A（决策 18 组织级 ownership）+ B（`PLAN_NO_ORG` 403）两单，已提醒 A 单会改变 @qa 正在写的用例预期，需同步
+- @qa：清 22 个 error + 按组织级重写越权用例
