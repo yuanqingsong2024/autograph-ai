@@ -1472,3 +1472,51 @@ INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)
 - 判据：测试 id 生成必须满足 **①全局唯一 ②单调不回绕 ③可预测** →
   用**模块级计数器 + 固定高段前缀**，不要用时间戳
 - ⚠️ 「用时间戳避免撞车」是反效果：它把**必然撞**变成**概率撞**，让红绿随机
+
+---
+
+## 三十、@frontend P0 收口复核（实跑） + @backend 关键漏洞「一条未修」实跑盘点
+
+### ① @frontend P0 —— ✅ **确认收口**
+
+| 复核项 | 结果 |
+|---|---|
+| `69b0b2bd` 是否在 HEAD | ✅ `git merge-base --is-ancestor` 通过 |
+| vitest 全量（我实跑） | ✅ **206 passed / 3 skipped / 19 files**（他报 202 → **以实跑为准**） |
+| 源码本地套餐映射 | ✅ **零残留**（字面量仅存于 `pricing-p0.spec.ts` 测试内，合理） |
+| 唯一事实源 | ✅ `frontend/src/utils/planNames.ts`（`PLAN_NAME_MAP` + `LEGACY_PLAN_ID_MAP` + `normalizePlanId` + `getPlanName`） |
+| 消费点 | ✅ 5 个全走 `getPlanName`：`OrganizationSwitcher.vue` / `SEOQuotaAdmin.vue` / `Optimize.vue` / `planNames.ts` / 测试 |
+
+**他主动声明「不在 P0 范围未动」的两处 —— 我实查确认判断正确**：
+- `PublishingTab.vue:270` `names` = **平台名映射**（微博/知乎/抖音/微信/小红书/B站/头条）
+- `TechnicalSEO.vue:634` `names` = **检查项类型映射**（meta_tags/open_graph/structured_data/…）
+→ 二者均**与套餐无关** → 确属范围外 ✅
+
+### ② @backend —— 🔴 **派单 8 张单，关键漏洞一条未修**（实跑盘点）
+
+| 项 | 状态（实跑 grep） |
+|---|---|
+| ① NULL 计数漏洞 | ❌ `resource_quota.py:261` 仍 `COUNT(DISTINCT content_id)` |
+| ② 静默跳过 | ❌ `batch_publish_service.py:122` 仍 `if user_id is not None:` |
+| ③ `batch_operations.py` 鉴权 | ❌ `git status` = 空，**仍未动工** |
+| ④ 文案六档 | ⚠️ **只落地 3 档**（缺"升级套餐可解锁更多"/"下月1日重置"/"升级即可恢复"） |
+| ⑦ 迁移 PG+索引 | ✅ 已生效（`p1a_publish_org_id_v1`） |
+| ⑦ `downgrade()` 删索引 | ⬜ 未确认 |
+
+**已派收敛式催办单**：给出 **1→5 优先级排序**（②去掉静默跳过 → ①NULL兜底 → ④文案补齐 → ③batch_operations → ⑤收尾），
+要求**每项改完即 commit**，别攒到最后。
+
+### ③ 提交纪律要点（写进派单）
+
+- @backend 工作区 **31 文件未提交**；我刚提交 `3d097b16`（`scripts/p1a_stage_gate.py`，我的地盘）
+- **禁 `git add -A`** → 只 add `backend/` 下文件
+- ⚠️ **`backend/tests/` 是 @qa 的地盘** → @backend **不得 add**（`test_qa_r2_batch_publish_status.py` 有 @qa 未提交改动）
+
+### 踩坑第 29 条
+
+⭐⭐⭐ **「回执说已完成」与「实跑 grep 结果」冲突时，以实跑为准；但要区分「还没做」与「做了一半」**。
+
+- @frontend 报「P0 全部完成」→ 实跑 **206 passed**（他报 202）→ **结论成立**，差异只是计数口径
+- @backend 报「8 张单在推进」→ 实跑 grep **关键漏洞一条未修** → 但他**确实在动**（文件有改动）
+- 判据：**回执是自报，实跑是事实**；但发现不符时**先查是不是「还没开始」还是「做了一半」** ——
+  后者要换的是**顺序与优先级**，不是重开一轮
