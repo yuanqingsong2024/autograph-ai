@@ -237,6 +237,85 @@ def c11_no_delta_default(b, q, sig, path):
     return True, "delta 有默认值 ✅"
 
 
+def c12_no_user_id_fallback(b, q, sig, path):
+    """【⭐ 本轮实跑发现的额度绕过路径】发布额度**只允许按组织计数**。
+
+    2026-10-27 实跑发现实现里曾有：
+        if org_id:
+            check_publish_quota(...)      # 按组织计（正确）
+        else:
+            "WHERE user_id = ?"           # ← 静默降级为按用户计
+    组织内 3 人各发 20 篇 = 60 篇，按用户计只记 20 篇 → 超额发布不被拦截。
+    这类代码**不会报错**，只会静默失效，只能靠机械扫描拦住。
+
+    权威依据：`docs/design/architecture-pricing-p1.md:158`
+    「禁止传 `org_id=None` 或退化为按 user 计数」。
+    """
+    # 找发布计数相关的 SQL 片段
+    offenders = []
+    for m in re.finditer(r"SELECT\s+COUNT\(DISTINCT\s+content_id\)[^;]{0,400}?", b, re.S | re.I):
+        frag = m.group(0)
+        if re.search(r"\buser_id\b", frag, re.I):
+            offenders.append(" ".join(frag.split())[:110])
+    # 也检查直接出现 publish_records + user_id 的组合
+    for m in re.finditer(r"publish_records[^;]{0,300}?user_id[^;]{0,120}", b, re.S | re.I):
+        frag = " ".join(m.group(0).split())[:110]
+        if frag not in offenders:
+            offenders.append(frag)
+    if offenders:
+        return False, "发布计数出现按 user_id 的兜底路径（组织内多成员会低估用量 → 超额不被拦截）：" + \
+            " | ".join(offenders[:2])
+    return True, "发布计数仅按 organization_id ✅"
+
+
+def c13_no_hardcoded_utc_month(b, q, sig, path):
+    """【架构 §10】月度窗口时区必须可配置，默认沿用现状（服务器本地日期）。
+
+    硬编码 UTC 会与 `quota_engine._monthly_key`（用 `date.today()`，服务器本地日期）
+    不同源 → 同一自然月出现两个不同的"月初"，额度在月初错乱重置。
+
+    权威依据：`docs/design/architecture-pricing-p1.md` §10 时区专章
+    「做成可配置，默认值 = 现状行为（服务器本地日期）」。
+
+    **判据粒度**：只抓**月度窗口上下文**里的 UTC —— 即同一行/邻行出现
+    `month` / `day=1` / `月初` / `month_start` 等月度语义。
+    这样 UTC 只用于审计日志等非月度用途时不会误报
+    （豁免粒度必须精确 —— 不做整文件级别的粗放豁免）。
+    """
+    # ① 函数名级：`_month_start_utc` 本身就是月度 + UTC 的组合，无需上下文
+    offenders = []
+    for m in re.finditer(r"_month_start_utc", b):
+        line_start = b.rfind("\n", 0, m.start()) + 1
+        line_end = b.find("\n", m.end())
+        line = b[line_start:line_end if line_end > 0 else len(b)].strip()
+        offenders.append(f"函数名硬编码 UTC: {line[:90]}")
+
+    # ② 表达式级：必须落在月度语义上下文里才判红
+    month_ctx = re.compile(
+        r"month|day\s*=\s*1|月初|月度|month_start|period_start", re.I)
+    for pat, why in [
+        (r"datetime\.now\(timezone\.utc\)", "硬编码 timezone.utc"),
+        (r"datetime\.utcnow\(", "硬编码 utcnow"),
+        (r"utcfromtimestamp\(", "硬编码 utcfromtimestamp"),
+    ]:
+        for m in re.finditer(pat, b, re.I):
+            line_start = b.rfind("\n", 0, m.start()) + 1
+            line_end = b.find("\n", m.end())
+            line = b[line_start:line_end if line_end > 0 else len(b)].strip()
+            # 看这一行 + 前后两行是否有月度语义
+            ctx_start = b.rfind("\n", 0, max(0, line_start - 200))
+            ctx_end = b.find("\n", min(len(b), line_end + 200))
+            ctx = b[ctx_start if ctx_start > 0 else 0: ctx_end if ctx_end > 0 else len(b)]
+            if month_ctx.search(ctx):
+                offenders.append(f"{why}（月度窗口上下文）: {line[:80]}")
+
+    if offenders:
+        return False, ("月度窗口硬编码 UTC，须与 quota_engine._monthly_key 同源"
+                       "（架构 §10：可配置 + 默认沿用现状服务器本地日期）："
+                       + " | ".join(offenders[:2]))
+    return True, "月度窗口时区与 _monthly_key 同源 ✅"
+
+
 CONTRACT = [
     ("01", "模块路径 = resource_quota.py", "", c01_module_path),
     ("02", "返回 4 元组 (allowed, usage, limit, reason)", "website", c02_four_tuple),
@@ -249,6 +328,8 @@ CONTRACT = [
     ("09", "reason 枚举码覆盖 QA 断言", "", c09_reason_codes),
     ("10", "role 比较用小写 'owner'", "", c10_role_lowercase),
     ("11", "delta 有默认值（QA 不传）", "", c11_no_delta_default),
+    ("12", "发布计数禁用 user_id 兜底（组织计数唯一）", "", c12_no_user_id_fallback),
+    ("13", "月度窗口不硬编码 UTC（同源 _monthly_key）", "", c13_no_hardcoded_utc_month),
 ]
 
 
