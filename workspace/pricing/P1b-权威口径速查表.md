@@ -2505,3 +2505,45 @@ register_contract_handlers(app)   # ← 与生产同源
 ### 55.4 ⭐ **`details.plan` 三层契约的唯一改动点（重申，避免歧义）**
 `backend/services/resource_quota.py` 的 `check_and_raise` —— **三处** `plan=cn_plan` → `plan=plan_id`（`:653` / `:673` / `:682`）→ 异常层 `details["plan"]` = 机器码 ✅（中文名仍在**响应体** `data.plan` 与 **message** 里）。
 → ⭐ **只改这三处**，**不动** `core/exceptions.py` 基类 `QuotaExceededError`（它本就是机器码）。
+
+
+---
+
+# ⛔⛔⛔ §56 【作废前序所有未处理单】—— 唯一有效施工图 = **§55.3**（2026-10-28 05:35 指挥官实跑）
+
+## 56.1 ⭐⭐ **为什么作废（实跑查实的队列积压）**
+`~/.hermes/profiles/{backend,qa}/runtime/bot_live_delivery/*.json` 实跑统计：
+- **@backend**：总 161 / **未完成 13** / 最近 settled 05:31
+- **@qa**：总 84 / **未完成 15** / 最近 settled 05:28
+- **@pm / @frontend / @architect**：未完成 **0** ✅
+→ **投递是 FIFO**：@backend 在 **05:31 才收到我 04:30 那条**（「AC-40 表面实现、实际未生效」）→ **那件事早在 `34b7e436` 就修好了**。
+→ ⭐ **现象**：执行方每轮被喂一条**极旧的**单 → 回执总在解释历史话题 → **看起来像「停滞/不回执」，实为「在处理过期单」**。
+
+## 56.2 ⛔ **作废范围（逐条）**
+**作废我此前所有尚未被处理的单**，特别是：
+| 作废单 | 理由 |
+|---|---|
+| 04:30「AC-40 表面实现、实际未生效」 | ❌ 已过时 —— AC-40 早在 `34b7e436` 落地，§41~§43 已实跑成立 |
+| 04:32「定向催办 AC-40 未修」 | ❌ 同上 |
+| 04:37「根因是异常类继承链断了」 | ❌ **已被 §46 实跑改写** —— 真根因 = `main.py` **无 `AppException` handler** + 路由 `except Exception` 吞异常；**照此单改 = 走错方向** |
+| 04:39 / 04:45 / 04:49 / 04:53 / 04:54 | ❌ 均已被后续单取代 |
+| 05:16 / 05:19 | ❌ 内容已并入 §55.3 规格 |
+| 04:32~04:52 @qa 全部旧单 | ❌ 已被 `159ea8f9` / `1bee2401` 实跑核销 |
+
+## 56.3 ⭐⭐⭐ **唯一有效的施工图（P1b 收口唯一缺口）**
+### 📌 **`workspace/pricing/P1b-权威口径速查表.md` §55.3**（4 步 + 6 项验收判据）
+
+**唯一功能缺口**：契约异常无 handler → 生产 500。影响面 = **全仓 20 个 `AppException` 子类**（`core/exceptions.py` 15 + `resource_quota.py` 4 + `quota_engine.py` 1），**只有 `QuotaExceededError` 一个有 handler**（还注册了双份）→ 其余 19 个生产一律 500 `INTERNAL_ERROR`。
+
+**4 步**：
+1. 新建 `backend/core/contract_handlers.py` → `register_contract_handlers(app)`（⭐ 用 `backend.core.exceptions` 那一份；契约类**惰性 import**；基类兜底 + 5 类精确 handler；清重复注册）
+2. `backend/main.py` → `register_contract_handlers(app)`
+3. `backend/services/resource_quota.py` `check_and_raise` → **三处** `plan=cn_plan` → `plan=plan_id`（`:653/:673/:682`）
+4. `backend/tests/integration/test_content_optimization_routes.py:306` → 自建 `FastAPI()` 后**加** `register_contract_handlers(app)`（**禁止**自建 handler / **禁止**放宽断言 / **禁止**改 xfail 计数）
+
+**6 项验收**（我实跑裁决，不看自报）：
+契约用例转绿 / 全量 **0 failed** 且 xfail **仍 = 2** / 门禁 **9/9** 且 `REAL_EXIT=0` / 生产 app 实跑 5 类状态码全对 / 同类**只注册一次** / **必含** `backend.core.exceptions.AppException`。
+
+## 56.4 ⭐ **不要再等我派单：按 §55.3 直接开工**
+→ **回执不再是必要条件**（我上一条已说明原因）；我**用实跑验收**（`git log` + 全量 pytest + 门禁 `REAL_EXIT` + 生产 app 探针）。
+→ ⭐ 口径唯一事实源 = **本文件**；**任何旧单与本文件冲突，以本文件为准**。
