@@ -213,6 +213,7 @@ REASON_LIMIT_EXCEEDED = "LIMIT_REACHED"
 REASON_BATCH_TOO_LARGE = "BATCH_TOO_LARGE"
 REASON_PLAN_DISABLED = "FEATURE_DISABLED"
 REASON_UNKNOWN_PLAN = "UNKNOWN_PLAN"
+REASON_NO_ORG = "NO_ORG"
 
 # 单批上限（PM 决策 8/14b：套餐无关的硬上限）
 MAX_BATCH_SIZE = 50
@@ -437,6 +438,11 @@ def check_resource_quota(
     """
     if org_id is None:
         org_id = get_user_org_id(db, user_id)
+    if feature == "publish" and org_id is None:
+        # PM 决策 14 方案 A：发布额度只允许按组织计数（user_id 兜底 = 额度绕过漏洞）。
+        # org_id 解析失败/未加入组织 → 显式拒绝，不做按用户计数降级，也不静默放行。
+        logger.warning("发布配额检查缺少 org_id（user_id=%s）：按组织计数是唯一口径，拒绝", user_id)
+        return False, 0, 0, REASON_NO_ORG
     plan_id = get_org_plan(db, org_id) if org_id else "free"
 
     if feature == "website":
@@ -471,18 +477,31 @@ def check_and_raise(
     """
     if org_id is None:
         org_id = get_user_org_id(db, user_id)
+    org_id_missing = (feature == "publish" and org_id is None)
+    if org_id_missing:
+        # PM 决策 14 方案 A：发布额度必须按组织计数；org_id None 时不做 user_id
+        # 兜底（会静默绕过配额），显式拒绝。
+        logger.warning("配额检查缺少 org_id（user_id=%s）：按组织计数是唯一口径，拒绝", user_id)
     plan_id = get_org_plan(db, org_id) if org_id else "free"
 
     allowed, usage, limit, reason = check_resource_quota(
         db, feature, user_id, org_id, delta
     )
+    if org_id_missing:
+        allowed = False
+        reason = REASON_NO_ORG
     if allowed:
         return
 
     cn_plan = PLAN_NAMES_CN.get(plan_id, plan_id)
     cn_feature = _cn_feature_name(feature)
 
-    if reason == REASON_BATCH_TOO_LARGE:
+    if reason == REASON_NO_ORG:
+        message = (
+            f"当前账号未归属任何组织，无法按组织额度发布；当前套餐不包含发布额度，"
+            f"请联系管理员加入组织后重试。"
+        )
+    elif reason == REASON_BATCH_TOO_LARGE:
         message = (
             f"单批发布最多 {MAX_BATCH_SIZE} 篇，当前批次 {delta} 篇。请分批发布。"
         )

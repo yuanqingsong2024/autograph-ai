@@ -20,6 +20,7 @@ from backend.services.resource_quota import (  # noqa: F401
     REASON_LIMIT_EXCEEDED,
     REASON_BATCH_TOO_LARGE,
     REASON_PLAN_DISABLED,
+    REASON_NO_ORG,
     MAX_BATCH_SIZE,
     PlanLimitExceededError,
     PlanQuotaExceededError,
