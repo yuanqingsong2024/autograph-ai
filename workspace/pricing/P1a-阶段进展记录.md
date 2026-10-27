@@ -2879,3 +2879,61 @@ PM 决策 1~21 全部落盘 ✅
 P1a 剩余：@backend 三件主单
 HEAD d7fbddd8
 ```
+
+
+---
+
+## 二十五、2026-10-27 19:50 · @frontend 第 8 档闭环 + saved_keywords 归属链实证（修正 PM 决策 21 前提）
+
+### ✅ @frontend `45fcd611`：第 8 档做完整了（我实跑 16 用例全绿）
+- `ServerErrorCode` 加 `PLAN_IDENTITY_MISSING` + `SERVER_ERROR_CODE_MAP` 映射 + `ERROR_MESSAGES` 配置
+- ⭐ **新增真实可点的「重新登录」按钮**（`data-testid="relogin-link"`, `href="/login"`）——
+  刻意用 `window.location.href` 而非 router/store，**避免 utils 层循环依赖**（`error-handler.ts` 在 utils 层，router 依赖 utils）→ 决策正确
+- ⭐ **修正 `upgrade_url` 读取边界**（他主动做的）：仅升级类错误（`QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED`）
+  才读 `data.upgrade_url`；后端对非升级错误也会统一填 `upgrade_url="/pricing"` → **语义是认证问题，不该生成升级按钮**
+  → 这条正是我在早期派单里点过的「升级引导链路」问题，**他把它做成了精确的边界控制而非无脑读取** ✅
+- 我实跑：`npx vitest run src/test/error-handler-p1a.spec.ts` → **16 passed** ✅（Node 22.22.1）
+- build ✓ 6.36s；eslint 0 errors（10 warnings 为 pre-existing）
+- → **前端侧 P1a 全部完成**：5 个 error_code 全接 + 第 8 档交互闭环
+
+### 🔴 @backend 主单三件仍零进展（连续第 2 轮）
+```
+batch_id 补列 → 零命中 ｜ 计数 SQL :309 仍是 COALESCE(content_id, -id)
+第 7/8 档     → PlanNoOrgError / PlanIdentityMissingError 零命中
+组织级        → model.organization_id == 计数 = 0
+```
+→ **改变了派单策略**：从「催进度 + 给设计」改为「**给零决策成本的完整规格**」——
+我实测定位到行、确认了签名（`AppException(message, code, status_code, details)`、
+`_build_error_details(quota_type, limit, current, plan, plan_id)` **无 action 参数**），
+把三件的**完整可照抄代码骨架 + 精确改动行号 + 验收命令**一次发给 @backend，要求「照抄即完成，不再做设计决策」，
+并建议顺序 **主单 2 → 主单 3 → 主单 1**（2/3 改动小互不冲突，1 涉迁移最复杂）。
+
+### ⭐⭐ saved_keywords 归属链实证 —— **修正 PM 决策 21 的一个隐含前提**（P1b 关键）
+PM 决策 21 断言「`save_keywords` 全仓零调用 = 死代码 → `project_id` 从未被写入 → 不可用」。**结论正确，但前提需修正**：
+- **死的是 `save_keywords` 这个方法**（`keyword_research_repository.py:69-78`）✅
+- **但表和拦截点是活的**：
+  ① **真实写入路径** = `backend/routers/seo_keywords.py:23-29` `_add_tracked_keyword`（`SavedKeyword(user_id=..., keyword=..., tags="[]")`）
+  ② 该路由**已挂载**（`backend/main.py:819`）→ **就是架构文档 §7.4 说的「唯一拦截点」** ✅ 架构文档无误
+- ⭐ **存量 = 0 行**（实跑主库 `database/autograph_ai.db`）：
+  ```
+  saved_keywords 总行数: 0 ｜ 有 project_id: 0 ｜ 有 intent/difficulty: 0
+  ```
+  → PM 提醒的「若是死代码可能根本无存量」**被证实** ✅
+  → ⭐ **对 P1b 的直接影响**：决策 16 的「幂等回填」**不需要做**（无存量可回填）
+     → P1b 只需「补 `organization_id` 列 + 写入点补齐」，**比原计划少一半工作量**
+     → 且**不必写回填脚本** → 少一个「存量数据被改写」的审计风险面
+  → P1b 拦截改造面**很小**（唯一拦截点 `_add_tracked_keyword` 一处）
+- ⚠️ **第三点（超出决策 21 范围，已交 PM 裁决）**：关键词追踪**前端完全未接入**——
+  `find frontend/src -path "*seo*" -name "*.vue"` **零命中**（`/seo/keywords` 页面文件不存在）；
+  `frontend/src/api/` 对 `/api/v1/seo/keywords/*` 调用**零命中**；
+  仅 `Sidebar.vue:101` 有导航链接指向 `/seo/keywords` → **点进去是 404**
+  → 产品层含义：`max_keywords` 额度项**目前无真实用户入口** → P1b 拦的是用户触达不到的功能
+  → 已交 @pm 裁决三选项：A 只做后端 / B 连前端页面 / C 暂缓 `max_keywords`
+
+### 状态
+```
+门禁 7/7 全绿 ✅ ｜ 后端 1133 passed ✅ ｜ 前端 222 passed ✅（16 用例单跑复核）
+PM 决策 1~21 落盘 ✅ ｜ @frontend 交付完成 ✅
+P1a 剩余：@backend 三件主单（已发零决策成本定稿规格）
+HEAD 0104659a（+45fcd611 @frontend）
+```
