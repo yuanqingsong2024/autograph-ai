@@ -1640,3 +1640,88 @@ $ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
 - 判据：**先问「这个入口一次消费几篇」，再判 delta 对错**
   → 单篇内容发 N 个平台 = **1 篇**（不是 N 篇）
   → 多篇内容 × N 个平台 = **M 篇**（不是 M×N 篇，按篇数去重口径）
+
+---
+
+## 三十三、@frontend P0 回执实跑复核：**内容全对，结论错一笔** + 陈旧构建产物定位
+
+### ① 成立的部分（实跑确认）
+
+| 复核项 | 结果 |
+|---|---|
+| `69b0b2bd` / `52383a6f` / `b956298c` 在 HEAD | ✅ 全部 `merge-base --is-ancestor` 通过 |
+| `npx vite build` | ✅ **BUILD_EXIT=0**，零 error 零 warning |
+| `npx vitest run` | ✅ 19 files / **206 passed** / 3 skipped（他报 203 → 计数口径差异，以实跑为准） |
+| `OrganizationSwitcher` 本地映射 | ✅ grep 0 命中 |
+| `frontend/src/components` 源码 | ✅ 零本地映射 |
+
+→ **P0 源码改造确认通过** ✅
+
+### ② ❌ 他的结论「下一个人 build 不会冒出额外 diff」**被实跑证伪**
+
+我按他 06:45 的做法清缓存重跑 build：
+```bash
+cd frontend && rm -rf node_modules/.vite && npx vite build
+→ git status -- frontend/  →  M frontend/components.d.ts
+```
+→ **确实冒出新 diff**（-20 扁平短别名 + `PageHeader` 改指顶层）
+
+### ③ ⭐ 根因：`components.d.ts` 是**被跟踪的自动生成产物**，HEAD 里存的是**陈旧版本**
+
+`frontend/vite.config.mjs:59-66`：
+```js
+Components({ resolvers:[ElementPlusResolver()], dts: true,
+  exclude:[/[/\\]components[/\\]RichTextEditor[/\\].*/],
+  directoryAsNamespace: true,   ← 现配置：组件名 = 目录路径拼接
+  collapseSamePrefixes: true })
+```
+→ 现配置只生成 `ChartsBarChart` / `BatchOperationsBatchActionBar` 这类**带目录前缀**的名字
+→ HEAD 里的产物**仍保留 `BarChart` / `BatchActionBar` / `ConfigForm` 等扁平短别名**
+  → 那是**加 `directoryAsNamespace` 之前**的配置生成的 → **配置改了，产物没重新生成并提交**
+→ `.gitignore` **没有**排除 `components.d.ts` → 它被跟踪 → 任何人 build 都会看到脏 diff
+
+**他说的「PageHeader 变更已在 743abdf8 或更早收口（HEAD 版本已含）」不成立**：
+```
+$ git ls-tree HEAD frontend/src/components/APIConfigNew/components/PageHeader.vue
+  100644 blob 12aba7718...   ← HEAD 仍指向 APIConfigNew 下的
+顶层 frontend/src/components/PageHeader.vue 与之并存（7e549436 引入）
+→ collapseSamePrefixes 选了顶层那个 → 故 diff 出现指向变更
+```
+
+→ **结论**：他描述的 diff **内容全对**，但**「下一个人不会再冒出」是错的** —— 存量就是陈旧产物。
+→ 处置：@frontend 补一笔「重新生成 + 提交」，验收 = **再 build 一次 `git status -- frontend/` 全空**。
+
+### ④ 附带实跑发现
+
+`ShortcutsHelp` / `BatchActionBar` / `BatchConfirmDialog` 源码引用次数 **0**（其余 2~10 次）
+→ 新产物会移除它们 → **正确行为**（未被使用的组件不该登记）
+→ 已要求 @frontend 先 grep 确认「真无引用」—— 若有引用却未登记则是真 bug，报我，不自行改源码
+
+### ⑤ 认可他对「挂载级渲染测试」的判断
+
+element-plus 按需组件的 style/css 在 vitest ESM 下的问题（历史已知）
+→ **不要求补挂载级测试** ✅ 源码断言是可接受替代 ✅
+→ 最终验收时**由我在浏览器人工确认** dropdown 内旧 id 显示中文名 —— **不用他做**
+
+### 踩坑第 33 条
+
+⭐⭐⭐ **回执的「内容」与「结论」可信度不同 —— 内容可实测，结论常是推测**。
+
+- 他列的 diff 内容（-20 短别名、PageHeader 改顶层）→ **实测完全一致** ✅
+- 但「下一个人 build 不会冒出额外 diff」是**他的推测**（他想表达「我已经收干净了」）→ **被实跑证伪** ❌
+- 判据：**复核代理回执时，把「事实陈述」与「结论/保证」分开对待**
+  - 事实陈述 → 逐条实测
+  - 结论/保证（「不会…」「已经…」「以后…」）→ **必须自己复现那个动作**（如自己 build 一次）
+- 同源于踩坑 29（回执是自报，实跑是事实）—— 本条更细：**连自报的事实也要复现，连自报的保证更必须复现**
+
+### 踩坑第 34 条
+
+⭐⭐⭐ **被跟踪的自动生成产物 = 定时炸弹**。
+
+- `components.d.ts`（unplugin-vue-components 生成）被 git 跟踪
+- 生成它的**配置**改了（加 `directoryAsNamespace`），**产物**没重新生成 → HEAD 里是陈旧版
+- 后果：每个 build 的人都会看到脏 diff → 容易误判为「谁改了源码」→ 引发无谓的排查与互相指责
+- 判据：**凡是被跟踪的自动生成产物，要么每次构建都重新生成并提交，要么干脆 gitignore 掉**
+  → 当前项目选了「跟踪」，那就必须保证「配置变更」与「产物重生成」**同一次提交**
+- 通用信号：**「我 build 一下没产生 diff」这种保证，只有在你自己的环境成立**
+  → 必须换一个干净环境复现（本轮我就是这么证伪的）
