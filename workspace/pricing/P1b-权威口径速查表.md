@@ -743,3 +743,45 @@ redis_enabled = False
 ✅ 契约符合度  ✅ 定价事实源审计  ✅ 架构文档口径  ✅ 测试卫生
 ✅ 预检主体一致性  ✅ 文案/错误码逐档一致性  ✅ 路由鉴权覆盖  ✅ P0 基线
 ```
+
+
+---
+
+## 22. ⭐ P1b 当前瓶颈定位：@backend 批次 2 是唯一关键路径（2026-10-28 03:35）
+
+### 22.1 @qa 的 4 个 P1b 测试文件已入库 → 验收信号已明确
+实跑：`backend/tests/unit/test_p1b_{keyword_quota,org_unification,quota_contract,quota_usage}.py` → **16 passed / 18 xfailed / 0 failed / 0 xpassed**。
+
+**18 个 xfail 全部是「真实待实现项」的指针，不是测试坏了。** 且与指挥官派给 @backend 的缺口清单**逐条一致**（双方独立写出的清单吻合 → 口径没跑偏）。
+
+→ **验收信号（不必另写测试）**：**18 条 xfail 全部转 passed = P1b 批次 2 完成**。
+
+| 组 | 文件 | 条数 | 指向 |
+|---|---|---|---|
+| T3 关键词 | `test_p1b_keyword_quota.py` | 10 | `SavedKeyword.organization_id` 缺列/迁移 / `_get_tracked_keywords` 按 user_id 过滤 / `POST /track` 无额度校验 / `quota_engine` 无 keyword 限额 / 删除后额度释放未接线 / **Session 语境静默返回 None（§11）** / `org_context:104` 静默降级 / 跨组织隔离未接线 |
+| T4 归属统一 | `test_p1b_org_unification.py` | 3 | `get_user_org` 无 `ORDER BY joined_at ASC` / 两路径多组织选择不一致 / `get_user_org_by_db` 硬编码 `plan='free'` |
+| T2 频次型错误体 | `test_p1b_quota_contract.py` | 3 | `exceptions.py:166` 英文 feature 名 / `QuotaExceededError` 无 plan / `quota_middleware` 未传 plan |
+| 其他 | `test_p1b_quota_contract.py` | 2 | `FEATURE_NAMES_CN` 缺 keyword / `LIMIT_KEY_TO_FEATURE` 缺 3 映射 |
+
+### 22.2 @qa 的两处已核验改进
+1. **`require_quota` 断言已改为语义断言** ✅（`:131-147`）：`"db" not in names` + 无 `get_db` + `len(params) <= 3`（允许 `feature/amount/mode`）→ **不再硬编码 2 参**（第三方加正常扩展参数不该让测试红）。
+2. **8 个 xpassed 已归零** → 之前记录在 §17 附近的「8 xpassed」风险点已消除 ✅。
+
+### 22.3 ⭐ @qa 交接文档的高价值经验（值得推广）
+`workspace/pricing/P1b-测试交接-qa.md` 记录了一条**真做出来**的教训：
+> 「`test_quota_usage_atomic_increment_accumulates` 最初用**测试自写 SQL** 直接插库 → 变异 B/D 抓不到（用例绿）。改为**走实现路径**（consume_or_raise）后变异被抓。**关键用例必须走实现路径，否则变异失效。**」
+→ 与本速查表 §0 的「禁止读码即断言」同源：**断言必须打在实现路径上，否则变异自测形同虚设。**
+
+### 22.4 ⚠️ 我的一次越界（已确认无损害）
+`c5ca1cba` 的 commit message 只写了门禁相关，但文件列表含 @qa 的 **4 个测试文件 + `P1b-测试交接-qa.md`** —— 原因是**并发 index 污染**（@qa 同时在 `git add`），我的 `git add` 只列了 4 个我自己的文件，但提交时 index 里已有他的。
+→ 已 `git diff` 逐字核对：**内容与磁盘完全一致，我未改一个字** ✅。
+→ **纪律（补强）**：并发提交时，**提交前必须 `git diff --cached --stat` 核对文件清单**，发现别人的文件要**先 `git reset <该文件>` 撤出 index** 再提交。
+
+### 22.5 @backend 回执全部过期（他回的是 P1a 旧快照）
+| 项 | 他回执 | 实跑 |
+|---|---|---|
+| 后端全量 | 1118 passed | **1150 passed / 0 failed / 34 skipped / 20 xfailed** |
+| 门禁 | 7/7 | **8/8 全绿** |
+| 阶段 | 「P1a 后端侧就绪验收」 | P1a 早已收口；**卡在 P1b 批次 2** |
+
+→ 已发**逐条销账单**（18 条 xfail = 18 条待实现项）+ B 形态（DB 权威源优先）三条硬语义 + 重建路径 P1b 必做 + 硬边界（禁改 `pricing.json` / `backend/tests/`，禁 `git add -A`）。
