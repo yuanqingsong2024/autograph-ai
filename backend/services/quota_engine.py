@@ -265,6 +265,7 @@ class QuotaEngine:
         redis_url: Optional[str] = None,
         redis_enabled: Optional[bool] = None,
         environment: Optional[str] = None,
+        db=None,
     ):
         self.redis_url = redis_url or os.getenv("REDIS_URL") or self._url_from_env()
         if redis_enabled is None:
@@ -279,6 +280,13 @@ class QuotaEngine:
         # B 形态（决策 29 / 架构 §6.10）：quota_usage 为权威源。
         # 表可用性探测结果缓存（测试最小库可能无表 → 回退旧逻辑；勿每次查询）。
         self._usage_table_ok: Optional[bool] = None
+        # DB 可注入（AC-46 根治 AC-34 双导入路径脆弱性）：
+        # 默认 backend.core.database_config.db_manager；测试可 QuotaEngine(db=fake)
+        # 注入 fake，不再依赖 mock.patch 命中哪份模块副本。
+        if db is None:
+            from backend.core.database_config import db_manager
+            db = db_manager
+        self._db = db
 
     @staticmethod
     def _url_from_env() -> str:
@@ -324,8 +332,7 @@ class QuotaEngine:
         if self._usage_table_ok is not None:
             return self._usage_table_ok
         try:
-            from backend.core.database_config import db_manager
-            db_manager.execute_query("SELECT 1 FROM quota_usage LIMIT 1")
+            self._db.execute_query("SELECT 1 FROM quota_usage LIMIT 1")
             self._usage_table_ok = True
         except Exception:
             self._usage_table_ok = False
@@ -339,8 +346,6 @@ class QuotaEngine:
         集成测试会 monkeypatch execute_query 返回 mock 数据（如 ai_generation
         路由的 [{'id': 888}]），权威判定走公共门面会被 mock 污染 → KeyError。
         """
-        from backend.core.database_config import db_manager
-
         st, sid = self._parse_subject(subject)
         month = date.today().strftime("%Y-%m")
         sql = (
@@ -348,7 +353,7 @@ class QuotaEngine:
             "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?"
         )
         params = [st, sid, feature, month]
-        rows = _db_query_rows(db_manager, sql, params)
+        rows = _db_query_rows(self._db, sql, params)
         return int(rows[0]["usage_count"]) if rows else 0
 
     async def rebuild_cache_from_db(self) -> int:
@@ -363,13 +368,11 @@ class QuotaEngine:
         Returns:
             回填的 key 数（0 = 无 quota_usage 表 / 无当月记录）
         """
-        from backend.core.database_config import db_manager
-
         if not self._usage_table_available():
             return 0
         month = date.today().strftime("%Y-%m")
         rows = _db_query_rows(
-            db_manager,
+            self._db,
             "SELECT subject_type, subject_id, feature, SUM(usage_count) AS total "
             "FROM quota_usage WHERE month = ? "
             "GROUP BY subject_type, subject_id, feature",
@@ -605,15 +608,13 @@ class QuotaEngine:
         调用方按未消耗处理（重试/降级）。禁止 A 形态的「吞异常仅 logger.error」。
         subject 形如 'org:123' / 'user:456'（resolve_quota_subject 产出）。
         """
-        from backend.core.database_config import db_manager
-
         subject_type, subject_id = self._parse_subject(subject)
         month = date.today().strftime("%Y-%m")
 
         # 原子自增 + 唯一键冲突自增（PG / SQLite 均支持 ON CONFLICT DO UPDATE）；
         # created_at/updated_at 由迁移 server_default 填充（PG now() / SQLite CURRENT_TIMESTAMP），
         # 避免 SQLite 专用 datetime('now') 在 PG 上炸
-        db_manager.execute_update(
+        self._db.execute_update(
             """
             INSERT INTO quota_usage
                 (subject_type, subject_id, feature, month, usage_count)
@@ -664,11 +665,9 @@ class QuotaEngine:
         """
         if self._usage_table_available():
             try:
-                from backend.core.database_config import db_manager
-
                 st, sid = self._parse_subject(subject)
                 month = date.today().strftime("%Y-%m")
-                db_manager.execute_update(
+                self._db.execute_update(
                     "UPDATE quota_usage SET usage_count = "
                     "CASE WHEN usage_count - ? < 0 THEN 0 ELSE usage_count - ? END "
                     "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?",
