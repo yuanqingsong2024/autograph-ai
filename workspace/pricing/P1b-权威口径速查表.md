@@ -3355,3 +3355,77 @@ P1b 4 文件 = 46 passed / 0 failed / 0 xfail / 0 xpass   (test_p1b_quota_contra
 | **3** | @backend 零鉴权批 2（monitoring / seo_api_config / trending 约 16 条）｜@backend 收银台 `except Exception` 子集（§3） | @backend |
 | **4** | @backend 零鉴权批 3（约 27 条散点）→ **显式清零**（AC-P2-07）｜@backend 结构债（§6 双导入 / §7 双副本 / §8 死代码 / §9 冻结态 / §10 redis 复跑）｜@qa 对应测试 | @backend / @qa |
 → ⭐ **前端 P2 无独立项**；零鉴权加 `Depends` 若需前端配合（token 过期/401 跳转），由指挥官届时协调 @frontend。
+
+---
+
+## §71 —— @backend `9ec767f5` 核销 + ⭐⭐⭐「修复的是防御性加固，非线上正在发生的泄漏」精确裁定
+
+> 快照时刻：2026-10-28 06:26（HEAD=`9ec767f5`）｜**本节所有数字均为指挥官实跑，非角色回执转述**
+
+### §71.1 提交核销（技术部分 ✅）
+
+| 项 | 实跑结果 |
+|---|---|
+| commit | `9ec767f5` 「fix(p1b): PlanFrozenError message 机器码泄漏修复（§24 两层语义）」 |
+| 改动 | `backend/services/resource_quota.py` **单文件 +3/-1**（commit message 含实测证据：message='您已降级至免费版…' / details.plan='free'） |
+| 契约测试回归 | `test_p1a_error_contract.py` + `test_p1b_quota_contract.py` + `test_p1b_keyword_quota.py` + `test_p1b_org_unification.py` = **56 passed** ✅ |
+| 提交纪律 | ✅ 单文件、✅ commit message 有证据、✅ 未 amend、未碰他人文件 |
+
+### §71.2 ⭐⭐⭐ 精确裁定：**修复本身正确，但【不是线上正在发生的泄漏】——我此前的措辞不精确，在此订正**
+
+**@backend 原 commit message 与我 §71 前一版核销措辞**都写「机器码泄漏修复」→ ⭐⭐⭐ **实跑取证后必须降级为「防御性加固」**：
+
+**取证 1 —— 全仓 `PlanFrozenError` 构造点只有 2 处：**
+```
+backend/services/resource_quota.py:662   ← 生产唯一调用点
+backend/tests/unit/test_p1b_quota_contract.py:305  ← 测试，传 plan="免费版"（已是中文名）
+```
+
+**取证 2 —— 生产唯一调用点 `:662` 传的是 `plan=cn_plan`（已是中文名）：**
+```python
+# resource_quota.py:639   cn_plan = _cn_plan_name(plan_id)   ← 先把机器码转中文名
+# resource_quota.py:662   raise PlanFrozenError(..., plan=cn_plan, plan_id=plan_id)
+```
+→ ⭐⭐⭐ **所以旧版 `f"您已降级至{plan or '当前'}"` 在生产路径上收到的已经是「免费版」这种中文名 → 旧版【并不会】漏出机器码。**
+
+**取证 3 —— 旧版确实存在「若直接传机器码就会漏」的脆弱性**（用 `git show 9ec767f5^` 取出旧版实跑字面拼接）：
+```
+OLD message: 您已降级至pro，当前网站超出上限（1/1）。…   ← 含英文机器码 True
+```
+→ ⭐⭐ **旧版【若】被直接传入机器码就会漏 → 修复消除了这个脆弱点 → 但当前【没有】任何生产路径会这么传。**
+
+**裁定**：
+- ⭐⭐⭐ **修复 = ✅ 正确、值得保留**（消除脆弱点、符合 §24 两层语义、与 `PlanLimitExceededError` 模式一致、零副作用）
+- ⭐⭐⭐ **但严重度 = 防御性加固（P3），不是「线上正在泄漏机器码」的 P1/P2 缺陷**
+- ⭐⭐⭐ **我此前核销措辞「原来直接插原始 plan，若传机器码就会漏出」= 条件句成立、但省略了「生产路径当前不传机器码」这一前提 → 措辞不精确，此处订正。**
+- ⭐⭐⭐ **后续口径统一用「防御性加固」**，不再表述为「泄漏修复」。
+
+### §71.3 🔴 派生缺口：**没有任何测试锁定这个修复 → 会回归**
+
+实跑 `grep -rn "PlanFrozenError\|降级至" backend/tests/`：
+- `test_p1a_frozen_state.py:111` 断言 `_re.search(r"已降级至.+超出上限", msg)` → ⭐⭐⭐ **只断言「含『已降级至…超出上限』这个【模式】」，不校验套餐名是中文还是机器码** → ⭐ **中文名和机器码都能通过**
+- `test_p1b_quota_contract.py:305` 传 `plan="免费版"` → ⭐ **本身就是中文名 → 天然测不出机器码泄漏**
+- ⭐⭐⭐ **结论：把 `:192` 的 `cn_plan = _cn_plan_name(plan)` 改回 `plan`，现有测试【全绿】→ 该修复无回归防护。**
+
+⭐ **处置：@qa 补一条锁测试**（见 §71.4），锁「直接传机器码 `plan="pro"` → message 必须含「专业版」且【不含】`pro`；同时 `details["plan"]` 仍为机器码」。
+
+### §71.4 派单：@qa 补 `PlanFrozenError` 机器码锁测试
+
+📌 **落点**：`backend/tests/unit/test_p1a_frozen_state.py` 或新建独立文件
+📌 **断言**：
+- `PlanFrozenError(quota_type="website", limit=5, current=6, plan="pro", plan_id="pro")`
+  → `message` 含「专业版」且 **不含** `pro`
+  → `details["plan"] == "pro"`（**机器码**）、`details["plan_id"] == "pro"`
+  → `details` 里有 `plan`（机器码）**且** `message` 里有中文名 → **两层语义分离**
+📌 **必须做变异自测**（临时目录副本，绝不动工作区）：
+- 变异① `:192` 的 `cn_plan = _cn_plan_name(plan)` → 改回 `plan` → **必须转红**（证明白名转换是断言真正在拦）
+- 变异② 删掉 `:192` 整行 → **必须转红**
+- 变异③ `details` 里 `plan` 改中文名 → **必须转红**（证机器码层也在拦）
+📌 **⛔ 禁止**用 `xfail` 掩盖；**⛔ 禁止**改 `test_p1a_frozen_state.py:111` 那条既有断言去迁就实现。
+
+### §71.5 状态更新
+
+- ✅ @backend `9ec767f5` 核销通过（单文件、零副作用、契约测试 56 passed）
+- 🔴 @qa 第 10 道门禁仍未改为运行时（实跑 `grep -c TestClient` = **0**）→ 已在跟进单中给出完整 6 条口径 + 三处硬伤取证
+- 🔴 @qa 待补 `PlanFrozenError` 机器码锁测试（§71.4）
+- ⏳ @backend P2 批次 1 两件（生产库只读核验 + 中间件 503）在途
