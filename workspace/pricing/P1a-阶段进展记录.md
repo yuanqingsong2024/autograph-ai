@@ -2059,3 +2059,99 @@ assert limit == -1, "agency 月度总量不限"                               # 
 → 判据：**当缺陷的「绿」依赖于执行时刻/顺序时，任何基于「跑出来是绿的」的验收都无效** → 必须把「不变量」写进检测脚本（如「种子 id 不得来自时间戳」）。
 → 判据二：**检测脚本的输入是「代码模式」而不是「运行结果」** —— 所以它不会漏掉「这次没撞上」的漏检。
 → 同源于踩坑 35（连跑 N 次全绿对概率性缺陷零证据）—— 本条给出**正解**：不是「跑更多次」，而是「**改判据、让缺陷不可能发生**」。
+
+## 三十八、⭐⭐ @architect / @pm 双回执复核：**两份都是「旧基线重做已落盘的活」** + 一条**归属链口径不一致**新发现
+
+### 一、@architect 回执复核
+
+| 主张 | 实跑 | 判定 |
+|---|---|---|
+| HEAD = `658d3254` | `git merge-base --is-ancestor 658d3254 HEAD` → **是祖先** | ⚠️ 旧基线（落后 9+ commit） |
+| 文档 `?? docs/design/architecture-pricing-p1.md`（未提交） | `git ls-files` → **已入库**；`git status --porcelain -- docs/design/` → **空** | ❌ 不成立 |
+| 文档 426 行 | `wc -l` → **509 行** | ❌ 是旧版本 |
+| §3.2 映射表 7 行 / §7 拦截点清单 | 逐条核对与现文档一致 | ✅ 内容无误 |
+
+→ 结论：**旧版本（426 行）已被补强版（509 行）覆盖，他基于旧基线重做**；工作区干净 → **无覆盖、无冲突、无破坏** ✅（同 §三十一/三十二的前两次模式，第三次）。
+→ 他的**新发现成立** ✅：实跑确认 `backend/models/db_models.py:46` `User.organization_id = Column(Integer, nullable=True)` 确实存在 → 「`user_id → users.organization_id` 回填首选」的方向**技术上可行**（但见下方第三节的口径问题）。
+
+### 二、@pm 回执复核
+
+| 主张 | 实跑 | 判定 |
+|---|---|---|
+| `PM-决策记录.md` 261 行、**未 commit** | `git ls-files` → **已入库**；265 行；工作区干净 | ❌「未 commit」不成立（他报的是旧基线） |
+| `requirement-agent-p1-quota.md` 251 行、未 commit | **已入库**；253 行 | ❌ 同上 |
+| 决策共 20 项（含决策 16） | `grep "^## 决策"` → 决策 1..16 + 8/8b/14/14b/14c/14d = **20 条** | ✅ 成立 |
+| 裁决 1：关键词删除即释放 | 决策 16 结论 2 ✅ 逐字一致 | ✅ 已入库 |
+| 裁决 2：`max_website_audit_per_month` 纳入 P1b 拦截 | 决策 16 结论 3 ✅ 逐字一致 | ✅ 已入库 |
+| 四条理由（saved_keywords 只有 user_id、回填不可解、按用户计开口子、用户级语义） | 全部成立（见下方实测） | ✅ |
+
+→ 结论：**PM 侧无待办，全部已入库**；两条裁决已落盘。
+
+### 三、⭐⭐ 新发现：**`saved_keywords` 的「第二条归属链」不成立；且发布维度的回填口径与运行时口径不一致**
+
+@pm 补充建议：「`saved_keywords` 还有 `project_id`，project→org 映射可作为第二条备选归属链（比 user 反查更可解）」。
+
+**实跑核实 → 该建议不成立**：
+
+| 核查 | 实跑结果 |
+|---|---|
+| `saved_keywords.project_id` 存在？ | ✅ `db_models.py:345` `project_id = Column(Integer, nullable=True, index=True)` |
+| 有 `projects` 表吗？ | ❌ **全仓 `db_models.py` 40 个 `__tablename__` 中无 `projects`**；`grep -rn "projects" backend/models/` → 0 命中 |
+| `project_id` 有外键约束吗？ | ❌ `Column(Integer, nullable=True, index=True)` —— **无 `ForeignKey`** |
+| `project_id` 在代码里怎么用？ | `keyword_research_repository.py` 共 6 处，**全部只作筛选条件**（`filter(SavedKeyword.project_id == project_id)`），从不反查任何实体 |
+
+→ 结论：`project_id` 是一个**悬空列**（无目标表、无外键、代码中只作筛选）→ **不存在 project→org 映射链** → 该建议**不可用**。
+→ 但 PM 的**核心结论（关键词归 P1b、按组织计不可解）依然成立** —— 依据是「`saved_keywords` 无 org 列 + `project_id` 无映射表 + 按用户计开口子」三条，与 project_id 建议无关。
+
+### 四、⭐⭐⭐ 更重要的发现：**发布维度的「回填口径」与「运行时口径」是两套**
+
+这是 @architect 建议的回填链与运行时计数链**不一致**导致的真实风险：
+
+| 环节 | 用的字段 | 位置 |
+|---|---|---|
+| **存量回填** | `publish_records.user_id → users.organization_id` | `2026_10_27_p1a_publish_org_id.py:34-40`（SQL 子查询） |
+| **运行时计数** | `publish_records.organization_id`（回填后的列） | `resource_quota.py:262` `WHERE organization_id = ?` |
+| **运行时解析组织** | **优先 `organization_members`**（`UniqueConstraint(org,user)` → 一个用户可在多组织） | `org_context.py:38-45` |
+
+**`users.organization_id` 是弱引用**（实跑确认）：
+- `organizations.py:212` 移除成员时 → `user.organization_id = None`
+- `organizations.py:88/183` 加入/切换组织时 → `user.organization_id = org.id`（**覆盖旧值**）
+
+→ 危害：**存量回填把历史发布记录归到「用户当前所在组织」**，而不是「发布当时所在组织」→
+① 用户换过组织 → 历史发布被算到新组织头上（**新组织被冤枉超限**，老组织额度被虚低）
+② 用户已离开组织 → `users.organization_id` 为 NULL → **回填为 NULL → 该发布不计入任何组织**（可白嫖）
+③ 用户在多组织 → 运行时取 `organization_members` 的 `.first()`，回填取 `users.organization_id` → **同一用户两套归属**（口径自相矛盾）
+
+→ 修复建议（已并入 @backend 单）：
+- 回填改为 **`organization_members` 优先**（与 `org_context` 运行时口径一致），取该用户**唯一**的组织；多组织时按「取最早加入（`joined_at` 最小）`organization_members`」或「仍为 `users.organization_id` 的那个」并 **WARNING 记录歧义**，**不臆造**
+- 仍回填不出（无任何成员关系）→ 保持 NULL + WARNING（沿用现有原则），**不得按 user 计**（决策 14 要求组织主体）
+
+### 五、给 @backend 的追加修复项（并入其修复单）
+
+| # | 位置 | 问题 | 期望 |
+|---|---|---|---|
+| A | `alembic/versions/2026_10_27_p1a_publish_org_id.py:34-40` | 回填用 `users.organization_id`（弱引用 + 与运行时口径不一致） | 改用 `organization_members` 优先 + 歧义 WARNING；仍 NULL 保持 NULL |
+| B | `resource_quota.py:406-407` | `org_id=None` 静默降级为按 user 计数 | 架构 P1 §3.3 明文禁传 `org_id=None`；应**显式报错**而非静默降级 |
+| C | `resource_quota.py:422` | 未知 feature → **直接放行** | 拼错 feature 名会静默放行所有配额检查 → 应**抛错**（架构 §3.3「未知 key 抛错」） |
+
+### 踩坑第 43 条
+
+⭐⭐⭐ **「迁移回填」是一次性的、不可重跑的决策 —— 它把「当前状态」写成了「历史事实」**。
+
+- 回填 SQL 用 `users.organization_id`，运行时解析用 `organization_members` → **两套口径**
+- 而 `users.organization_id` 是**弱引用**（离开置 None / 切换被覆盖）→ 回填结果 = 「用户**现在**在哪个组织」，不是「记录**当时**属于哪个组织」
+- 判据：**凡是用「可变引用」做「一次性历史回填」，必须先问「这个引用在记录发生时是否等于目标归属」**
+  → 若不等（弱引用 / 可变 / 可被覆盖 / 可被清空）→ 回填必然漂移
+  → 正确做法：回填源必须是**不可变的关系事实**（成员关系表 + 时间戳），或**明写「这是近似归属」并留 WARNING 通道**
+→ 同源于踩坑 29（`COUNT(DISTINCT x)` 忽略 NULL）—— 本条更上：**口径与数据一样要审，写入路径和回填路径必须同源**。
+
+### 踩坑第 44 条
+
+⭐⭐ **「补充建议」要逐条实跑核实，不能因为「主结论对」就整条接受**。
+
+- @pm 的**主结论**（关键词归 P1b、按组织计不可解）✅ 成立
+- @pm 的**补充建议**（`project_id` 可作第二条归属链）❌ **不成立** —— `project_id` 无目标表、无外键、代码中只作筛选条件
+- 若不核实就采纳 → P1b 会去实现一条**不存在的映射链** → 返工
+
+→ 判据：**回执里「结论」与「建议」是两种不同强度的断言** —— 结论要复核，建议更要复核（建议往往更具体、更容易错，因为它描述的是**尚未写的代码**）。
+→ 同源于踩坑 47（回执的「结论」比「内容」更易出错）—— 本条补充：**「建议」的出错概率比「结论」更高**。
