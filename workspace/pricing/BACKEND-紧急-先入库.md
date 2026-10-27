@@ -235,3 +235,60 @@ cd /Volumes/software/new-code/autograph-pricing
 分档轴 = **额度类别（资源总量型 vs 频次型）**，不是 `usage >= limit`。
 - `website` / `seat` → 资源总量型 → 403 `PLAN_LIMIT_EXCEEDED`
 - `publish` → 频次型（月度）→ 429 `PLAN_QUOTA_EXCEEDED`
+
+
+---
+
+## 六、🔴🔴 追加第 7 项（14:30 实跑新发现 · 最高优先级之一）
+
+### 冻结态（`PLAN_FROZEN`）在实现里**完全不可达**
+
+实跑证据（`grep -rn "PlanFrozenError" backend/`）：
+```
+backend/services/resource_quota.py:163        class PlanFrozenError(AppException):   ← 只有类定义
+backend/services/resource_quota_service.py:26  PlanFrozenError,                       ← 只是 import
+backend/tests/unit/test_p1a_error_contract.py:115  PlanFrozenError,                   ← 只有 import
+```
+→ **全仓零个 `raise PlanFrozenError(...)`**，也**没有任何冻结态判定逻辑**（`grep "frozen\|降级"` 在 `resource_quota.py` / `resource_quota_service.py` / `org_context.py` 里只命中「未知 plan 按 free 降级」，与冻结态无关）。
+
+`check_and_raise` 只有**两个** raise 分支（`resource_quota.py:497-514`）：
+- `feature == "publish"` → `PlanQuotaExceededError`（429）
+- 其余 → `PlanLimitExceededError`（403）
+
+→ **契约第 6 档（冻结态 403 `PLAN_FROZEN`）是空实现**，不只是文案不符。
+
+### 需要你实现两件事
+
+#### (1) 冻结态**判定逻辑**（当前完全没有）
+
+判定口径（PM 决策 15 席位 OWNER 同源思路 + 契约第 6 档语义）：
+> 组织**已降级**（`organizations.plan` 变更导致现套餐上限低于当前存量），
+> 且**存量超出新上限** → 该组织进入**降级冻结态**。
+
+判定实现要点：
+- 查 `organizations` 当前 `plan` → 取该 plan 的 `limits`（网站数 / 席位数）
+- 查该组织的**实际存量**（网站数 = `brand_profiles` 中该 org 的 `status='active'` 数；席位数 = `organization_members` 行数 − OWNER 数）
+- 若 `存量 > 上限` → 冻结态
+- 冻结态下：
+  - **新增**被拒 → 抛 `PlanFrozenError`（403 `PLAN_FROZEN`），文案用契约第 6 档
+  - **查看 / 编辑存量** → **放行**（不是全禁）
+- ⚠️ **未知 plan 仍按 free 降级 + WARNING**（决策 8b）—— 与冻结态**不是一回事**，别混。
+
+#### (2) 冻结态**文案**（契约第 6 档，照抄）
+```
+您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。
+升级即可恢复。
+```
+
+### 判定放在哪一层（避免重复实现）
+建议在 `resource_quota_service.py` 里加一个**统一的冻结态判定函数**（例如 `check_frozen_state(db, org_id, feature)`），
+`check_and_raise` 内部**先判冻结态 → 再判额度**。这样：
+- 6 档文案口径一致（都在 service 层拼）
+- `FEATURE_NAMES_CN` 单一来源（service 层）自然成立
+
+### ⚠️ 别把冻结态塞进「资源总量型超限」分支
+现状 `resource_quota.py:486` 的 `usage >= limit` 分支**就是资源总量型超限**（该走第 ① 档文案），
+但它现在用的是**第 ④ 档（频次型用尽）的文案** —— 这正是漂移之一。修正后：
+- `usage >= limit`（资源总量型）→ 第 ① 档文案 + 403 `PLAN_LIMIT_EXCEEDED`
+- 频次型用尽（第 ④ 档）→ 需要**另一个判定入口**（当前 `publish` 走 `PlanQuotaExceededError`，但文案是资源总量型那套）
+  → 请理清：**频次型（publish 月度）的「额度已用完」判定在哪一行？** 如果目前没有独立判定，请在实现里显式区分开（可用 `quota_type`/维度分支，不要用 `usage >= limit` 同时表达两件事）。
