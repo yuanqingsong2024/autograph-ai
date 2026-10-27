@@ -381,3 +381,55 @@ get_user_org_by_db 查询失败: 'Session' object has no attribute 'execute_quer
 - AC-14「走 org_context.get_user_org_by_db」→ 改为「**走与 `get_user_org_by_db` 同源 SQL 逻辑的 Session 兼容解析**（`ORDER BY joined_at ASC`），并**断言返回值非 None**（有组织用户不得为 None）→ 防静默失败」
 - AC-30「resolve_quota_subject 改走 get_user_org_by_db」→ 改为「`get_user_org` 补 `ORDER BY joined_at ASC`」（`f87365c1` 已采纳，见 §5.3 修订）
 - 新增 AC：**「组织解析失败必须抛错或记 ERROR 级日志，禁止 `except → None` 静默降级」**（针对 `:104` 静默吞异常）
+
+
+---
+
+## 12. ⭐⭐ 指挥官自我更正：关键词超限**不是**频次型 —— 属资源总量型（403）
+
+> **本节作废速查表与派单中「关键词按频次型 429 + 第 4 档模板」的说法。**
+> 依据：PM 需求文档 §3.3（`P1b-需求文档.md`）+ 我实跑 `resource_quota.py`。
+
+### 12.1 为什么是总量型
+关键词限额 = **存量追踪个数**（free 5 / pro 50 / agency 200 / enterprise -1），**不是**「每月 N 次」。
+→ 语义与 `website`（1 个网站）、`seat`（N 个席位）同类 → 应走 **`resource_quota` 资源总量型路径**。
+
+### 12.2 正确的错误契约（PM §3.3，与 P1a 契约第 1/2 档一致）
+| 项 | 值 |
+|---|---|
+| 错误码 | **`PLAN_LIMIT_EXCEEDED`** |
+| 状态码 | **403**（不是 429） |
+| 文案 | `您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。升级套餐可解锁更多。`（资源=关键词） |
+| 无组织 | `PLAN_NO_ORG` 403 |
+| 身份缺失 | `PLAN_IDENTITY_MISSING` 401 |
+| 冻结态 | `PLAN_FREEZED` 403（拒新增，存量可查看/编辑/删除 —— 决策 17「可缩不可扩」） |
+| 删除 | **立即释放**（物理删，DB COUNT 实时） |
+
+### 12.3 ⭐ 实现要点（我实跑 `resource_quota.py` 得到，PM 文档未覆盖）
+1. `RESOURCE_FEATURES`（`:263`）现 = `{"website","websites","seat","seats"}` → **必须补 `keyword`**（否则 feature 合法性校验不通过）
+2. ⭐ **`check_resource_quota` 的分发是 if/elif 硬编码**（`:517-537`）：
+   ```python
+   if feature == "website": ...
+   elif feature == "seat": ...
+   elif feature == "publish": ...
+   else:
+       raise ValueError(f"未知资源总量 feature 名: {feature!r}（合法: website/seat/publish）")
+   ```
+   → **只改 `RESOURCE_FEATURES` 不够**，**必须加 `elif feature == "keyword"` 分支** + 新增 `count_saved_keywords(db, org_id)`（`COUNT(*) FROM saved_keywords WHERE organization_id = ?`）
+   → 否则直接 `ValueError` **硬崩 500**（不是静默放行，但同样是错的）
+3. `check_and_raise`（`:541-`）按 feature 决定 403/429 → `keyword` 应落 **403 `PLAN_LIMIT_EXCEEDED`**（与 website/seat 同分支）
+4. `LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（PM §3.2 已写 ✅）
+5. 关键词**计数口径 = `organization_id`**（不是 `user_id`）→ 必须在 `count_saved_keywords` 里按 org 过滤
+6. `plan_id` 由 `get_org_plan(db, org_id)` 查 `organizations` 表（真实值）→ 与 keyword 限额映射一致 ✅
+
+### 12.4 派单更正（已发 @backend / @qa）
+- @backend 批次 3：「`POST /seo/keywords/track` 加额度校验」→ 应为**走 `resource_quota.check_and_raise(db, "keyword", ...)`**（或等价），错误码 **403 `PLAN_LIMIT_EXCEEDED`**，文案照 12.2
+  → ❌ **不是**我原先写的「频次型 `QuotaExceededError` + 429 + 第 4 档模板」
+- @qa T3：关键词超限断言改为 **403 + `PLAN_LIMIT_EXCEEDED` + 文案含「最多支持 5 个关键词，当前已有 5 个」**
+  → ❌ 不是 429 `QUOTA_EXCEEDED`
+- @frontend 任务 2：关键词页超限提示 → 后端会给 **403 `PLAN_LIMIT_EXCEEDED`**（前端 `error-handler.ts` 的 `SERVER_ERROR_CODE_MAP` 已含此码 ✅），**不是** 429 `QUOTA_EXCEEDED`
+  → 派单里写的「429 + QUOTA_EXCEEDED」**作废**
+
+### 12.5 仍需 PM 补的 2 处
+1. **AC-14**（`:174`）仍写「走 org_context.get_user_org_by_db」→ **会静默失败**（见 §11：`org_context.py:104` `except → None`；`seo_keywords.py` 的 db 全是 Session）→ 须改为「Session 兼容同源 SQL 解析 + 断言非 None」
+2. **§3.2 的「RESOURCE_FEATURES 加 keyword」不够** → 须补「`check_resource_quota` 加 `elif feature == "keyword"` 分支 + `count_saved_keywords`」（见 12.3.2）
