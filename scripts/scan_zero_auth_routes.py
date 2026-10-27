@@ -113,9 +113,29 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--strict", action="store_true", help="有零鉴权路由则退出码 1")
     ap.add_argument("--baseline", action="store_true", help="与已记录基线对比，有新增则退出码 1")
+    ap.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="把当前扫描结果写入基线文件（用于修完路由后刷新基线）",
+    )
     args = ap.parse_args()
 
     r = scan()
+
+    if args.write_baseline:
+        bp = REPO / "workspace" / "pricing" / "zero-auth-baseline.json"
+        bp.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "total_routes": r["total_routes"],
+            "with_auth": r["with_auth"],
+            "zero_auth": r["zero_auth"],
+            "zero_files": r["zero_files"],
+            "files": r["files"],
+        }
+        bp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"✅ 基线已更新：{bp}")
+        print(f"   zero_auth = {r['zero_auth']} / total_routes = {r['total_routes']}")
+        return 0
 
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))

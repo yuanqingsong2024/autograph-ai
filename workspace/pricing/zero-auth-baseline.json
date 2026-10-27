@@ -1,4 +1,33 @@
 {
+  "total_routes": 535,
+  "with_auth": 462,
+  "zero_auth": 73,
+  "zero_files": [
+    "ai_generation.py",
+    "ai_models.py",
+    "api_config.py",
+    "api_keys.py",
+    "batch_operations.py",
+    "batch_publish.py",
+    "content_optimization.py",
+    "content_rewriting.py",
+    "crawler_monitoring.py",
+    "geo.py",
+    "geo_publish.py",
+    "geo_sampling.py",
+    "geo_workflow.py",
+    "monitoring.py",
+    "seo_api_config.py",
+    "sort_order.py",
+    "statistics.py",
+    "storage.py",
+    "templates.py",
+    "trending.py",
+    "usage_and_cost.py",
+    "versions.py",
+    "workflows.py",
+    "workspace.py"
+  ],
   "files": [
     {
       "file": "__init__.py",
@@ -120,37 +149,12 @@
     {
       "file": "batch_operations.py",
       "routes": 6,
-      "with_auth": 0,
-      "zero_auth": 6,
+      "with_auth": 5,
+      "zero_auth": 1,
       "public": false,
       "zero_detail": [
         {
-          "line": 432,
-          "method": "GET",
-          "func": "health_check"
-        },
-        {
-          "line": 438,
-          "method": "POST",
-          "func": "batch_delete"
-        },
-        {
-          "line": 496,
-          "method": "POST",
-          "func": "batch_publish"
-        },
-        {
-          "line": 544,
-          "method": "POST",
-          "func": "batch_update"
-        },
-        {
-          "line": 591,
-          "method": "POST",
-          "func": "validate_batch_operation"
-        },
-        {
-          "line": 627,
+          "line": 746,
           "method": "GET",
           "func": "get_supported_operations"
         }
@@ -164,7 +168,7 @@
       "public": false,
       "zero_detail": [
         {
-          "line": 293,
+          "line": 320,
           "method": "GET",
           "func": "health_check"
         }
@@ -1057,34 +1061,5 @@
       "public": false,
       "zero_detail": []
     }
-  ],
-  "total_routes": 535,
-  "with_auth": 457,
-  "zero_auth": 78,
-  "zero_files": [
-    "ai_generation.py",
-    "ai_models.py",
-    "api_config.py",
-    "api_keys.py",
-    "batch_operations.py",
-    "batch_publish.py",
-    "content_optimization.py",
-    "content_rewriting.py",
-    "crawler_monitoring.py",
-    "geo.py",
-    "geo_publish.py",
-    "geo_sampling.py",
-    "geo_workflow.py",
-    "monitoring.py",
-    "seo_api_config.py",
-    "sort_order.py",
-    "statistics.py",
-    "storage.py",
-    "templates.py",
-    "trending.py",
-    "usage_and_cost.py",
-    "versions.py",
-    "workflows.py",
-    "workspace.py"
   ]
 }

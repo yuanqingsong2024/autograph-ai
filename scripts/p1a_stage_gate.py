@@ -265,6 +265,32 @@ def gate_message_contract() -> tuple[bool, str]:
     return False, body
 
 
+def gate_zero_auth_regression():
+    """第 8 道门禁：路由鉴权覆盖（相对基线**无新增** = 绿）。
+
+    口径（PM 决策 19 结论 2，2026-10-27）：
+    - 78 条零鉴权路由归**独立 P0.5** 阶段，不并入 P1a/P1b；
+    - P0.5 完成前，这道门禁**只做「相对基线无新增」判定**，
+      **不因绝对数（当前 73）判红** —— 首跑红 78 处会让门禁长期红着，
+      团队习惯性忽略红灯（与「随机红」同害）。P0.5 修完才升级为绝对数正式门禁。
+
+    为什么必须有这道：决策 19 已要求「固化为只读清单报告脚本」，
+    但**只做脚本 = 没人跑** → 新增零鉴权路由会静默增加（安全债无声累积）。
+    """
+    rc, out = _run(
+        [str(PYTEST), "scripts/scan_zero_auth_routes.py", "--baseline"], PROJECT_ROOT
+    )
+    if rc == 0:
+        m = re.search(r"当前\s*(\d+)\s*个", out)
+        n = m.group(1) if m else "?"
+        return True, f"相对基线无新增零鉴权路由（当前 {n} 个，P0.5 期间不做绝对数判定）"
+    fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("❌")]
+    body = f"{len(fails)} 项新增零鉴权路由"
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -315,7 +341,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑦ P0 基线
+    # ⑦ 路由鉴权覆盖（相对基线无新增 = 绿；绝对数判定留到 P0.5 完成后）
+    ok, detail = gate_zero_auth_regression()
+    results.append(("路由鉴权覆盖（相对基线无新增）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  路由鉴权覆盖")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑧ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))

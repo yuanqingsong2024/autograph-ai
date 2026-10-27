@@ -1,0 +1,279 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+P1b T1 —— quota_usage 表 + 双写（决策 24 + 指挥官约束，最危险一处）
+
+被测契约（P1b-需求文档.md §2 + P1b-权威口径速查表.md §3 事项②）：
+- 表结构：id / subject_type('org'|'user') / subject_id / feature / month('YYYY-MM')
+          / usage_count / updated_at；UNIQUE(subject_type, subject_id, feature, month)
+- ① 双写挂统一消耗逻辑 consume_or_raise（quota_engine.py:390）——与 backend 选择无关
+- ② usage_count 原子自增（SET usage_count = usage_count + :delta，禁读-改-写）；
+  唯一键冲突时自增（不是 INSERT 冲突忽略）
+- ③ 消耗点全成功或全回滚（DB 写失败 → 本次消费也回滚，不留半截状态）
+- ④ Redis 重建复用 _monthly_key 生成函数
+- ⚠️ 头号防线：memory 模式（REDIS_ENABLE 默认 false）下也必须写 DB——
+  否则权威源恒 0 → 额度永不超 = 静默失效
+
+测试卫生：独占 id 段 997_500_xxx 起（全仓唯一，P1a 各文件已用 800/900/997_300/999 段）；
+teardown 自证清理。@backend 实现未落地 → xfail(strict=False)，落地后转绿。
+"""
+import asyncio
+import datetime
+import itertools as _itertools
+import os
+
+import pytest
+
+from backend.core.database_config import db_manager
+
+#: 独占段：997_500_001 起（P1b T1 专用；与 r2 的 999 段、bo 的 997_300 段、org 的 800/900 段均区隔）
+_SUBJ_SEQ = _itertools.count(1)
+_SUBJ_BASE = 997_500_000
+
+
+def _next_subject_id():
+    return _SUBJ_BASE + next(_SUBJ_SEQ)
+
+
+def _current_month() -> str:
+    return datetime.date.today().strftime("%Y-%m")
+
+
+@pytest.fixture(autouse=True)
+def _cleanup_quota_usage():
+    """teardown 自证已删：清理本文件独占段的 quota_usage 行。"""
+    yield
+    db_manager.execute_update(
+        "DELETE FROM quota_usage WHERE subject_id >= ? AND subject_id < ?",
+        [_SUBJ_BASE + 1, _SUBJ_BASE + 10_000],
+    )
+    rows = db_manager.execute_query(
+        "SELECT COUNT(*) c FROM quota_usage WHERE subject_id >= ? AND subject_id < ?",
+        [_SUBJ_BASE + 1, _SUBJ_BASE + 10_000],
+    )
+    assert rows[0]["c"] == 0, "teardown 未清干净 quota_usage，会污染后续用例"
+
+
+# ---------------------------------------------------------------------------
+# 表结构与迁移
+# ---------------------------------------------------------------------------
+
+def test_quota_usage_table_exists_with_required_columns():
+    """quota_usage 表存在且字段齐全（subject_type/subject_id/feature/month/usage_count/updated_at）。"""
+    rows = db_manager.execute_query("PRAGMA table_info(quota_usage)")
+    assert rows, "quota_usage 表应存在"
+    cols = {r["name"] for r in rows}
+    for required in ("subject_type", "subject_id", "feature", "month", "usage_count", "updated_at"):
+        assert required in cols, f"quota_usage 缺列 {required}"
+
+
+def test_quota_usage_unique_constraint_on_subject_feature_month():
+    """唯一约束 (subject_type, subject_id, feature, month)：重复写同一组合 → 不新增行，usage_count 自增。"""
+    sid = _next_subject_id()
+    month = _current_month()
+    db_manager.execute_update(
+        "INSERT INTO quota_usage (subject_type, subject_id, feature, month, usage_count, updated_at) "
+        "VALUES ('org', ?, 'ai_generation', ?, 1, datetime('now'))",
+        [sid, month],
+    )
+    # 同一组合再写 → 必须自增（不新增行）
+    db_manager.execute_update(
+        "INSERT INTO quota_usage (subject_type, subject_id, feature, month, usage_count, updated_at) "
+        "VALUES ('org', ?, 'ai_generation', ?, 1, datetime('now')) "
+        "ON CONFLICT(subject_type, subject_id, feature, month) "
+        "DO UPDATE SET usage_count = usage_count + excluded.usage_count",
+        [sid, month],
+    )
+    rows = db_manager.execute_query(
+        "SELECT COUNT(*) c FROM quota_usage WHERE subject_id = ?", [sid]
+    )
+    assert rows[0]["c"] == 1, "唯一键冲突应自增而非新增行"
+    row = db_manager.execute_query(
+        "SELECT usage_count FROM quota_usage WHERE subject_id = ?", [sid]
+    )[0]
+    assert row["usage_count"] == 2, "usage_count 应自增到 2"
+
+
+def test_quota_usage_atomic_increment_accumulates():
+    """原子自增累计：同 subject+feature 连续消耗 N 次 → usage_count == N。
+
+    ⚠️ 走 **quota_engine.consume_or_raise 实现路径**（不是测试自写 SQL）——
+    变异自测证明：改坏实现的 upsert（DO NOTHING / 覆盖为 1）时本用例必须红。
+    ⚠️ 不做线程并发硬测——SQLite 单写者模型下并发写会被串行化，且锁行为 flaky
+    （P1a 教训：不依赖 SQLite 锁的脆弱行为）。
+    原子性由 SQL 形态保证（`usage_count = usage_count + delta` 单语句），
+    门禁 [4] 段扫描该形态；运行时测「N 次消耗累计 == N」——足以抓出
+    「INSERT 冲突忽略（漏计）」「每次覆盖为 1」「读-改-写丢更新」类 bug。
+    """
+    import asyncio
+
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        sid = _next_subject_id()
+        month = _current_month()
+        n = 20
+
+        for _ in range(n):
+            asyncio.run(engine.consume_or_raise(f"org:{sid}", "pro", "ai_generation", 1))
+
+        row = db_manager.execute_query(
+            "SELECT usage_count, month FROM quota_usage WHERE subject_id = ? AND feature = 'ai_generation'",
+            [sid],
+        )
+        assert row and row[0]["usage_count"] == n, (
+            f"N 次消耗应累计 {n}（实现路径原子自增），实际 {row}"
+        )
+        assert row[0]["month"] == month
+    finally:
+        reset_quota_engine_for_tests()
+
+
+# ---------------------------------------------------------------------------
+# memory 模式双写（头号防线）
+# ---------------------------------------------------------------------------
+
+def test_memory_mode_writes_quota_usage_db():
+    """memory 模式（REDIS_ENABLE=0 默认）下消耗一次 → quota_usage 表确实有记录（防静默失效）。"""
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        sid = _next_subject_id()
+        month = _current_month()
+
+        async def _consume():
+            await engine.consume_or_raise(f"org:{sid}", "pro", "ai_generation", 1)
+
+        asyncio.run(_consume())
+
+        rows = db_manager.execute_query(
+            "SELECT subject_type, subject_id, feature, month, usage_count "
+            "FROM quota_usage WHERE subject_id = ? AND feature = 'ai_generation'",
+            [sid],
+        )
+        assert rows, "memory 模式消耗后 quota_usage 必须有记录（权威源不得恒空）"
+        assert rows[0]["subject_type"] == "org"
+        assert rows[0]["month"] == month
+        assert rows[0]["usage_count"] == 1
+    finally:
+        reset_quota_engine_for_tests()
+
+
+def test_consume_or_raise_repeated_increments_db():
+    """连续消耗同一组合 → quota_usage.usage_count 逐次自增（不是恒 1 / 不是新行）。"""
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        sid = _next_subject_id()
+
+        async def _consume(n):
+            for _ in range(n):
+                await engine.consume_or_raise(f"org:{sid}", "pro", "website_audit", 1)
+
+        asyncio.run(_consume(3))
+        rows = db_manager.execute_query(
+            "SELECT usage_count FROM quota_usage WHERE subject_id = ? AND feature = 'website_audit'",
+            [sid],
+        )
+        assert rows and rows[0]["usage_count"] == 3, f"连续消耗应累计 3，实际 {rows}"
+    finally:
+        reset_quota_engine_for_tests()
+
+
+# ---------------------------------------------------------------------------
+# 失败路径
+# ---------------------------------------------------------------------------
+
+def test_consume_failure_does_not_write_quota_usage():
+    """消耗失败（超额抛错）→ 不写 quota_usage（失败的消耗不得计数）。"""
+    from backend.core.exceptions import QuotaExceededError
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        sid = _next_subject_id()
+        limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+
+        async def _consume_all():
+            for _ in range(limit):
+                await engine.consume_or_raise(f"org:{sid}", "free", "ai_generation", 1)
+            with pytest.raises(QuotaExceededError):
+                await engine.consume_or_raise(f"org:{sid}", "free", "ai_generation", 1)
+
+        asyncio.run(_consume_all())
+        rows = db_manager.execute_query(
+            "SELECT usage_count FROM quota_usage WHERE subject_id = ? AND feature = 'ai_generation'",
+            [sid],
+        )
+        assert rows and rows[0]["usage_count"] == limit, "失败的消耗不应写入 quota_usage"
+    finally:
+        reset_quota_engine_for_tests()
+
+
+# ---------------------------------------------------------------------------
+# 跨月
+# ---------------------------------------------------------------------------
+
+def test_month_rollover_creates_new_row():
+    """month 跨月切换 → 新月份新行（不累加到上月）。"""
+    sid = _next_subject_id()
+    last_month = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
+    this_month = _current_month()
+    assert last_month != this_month
+
+    for month in (last_month, this_month):
+        db_manager.execute_update(
+            "INSERT INTO quota_usage (subject_type, subject_id, feature, month, usage_count, updated_at) "
+            "VALUES ('org', ?, 'ai_generation', ?, 1, datetime('now'))",
+            [sid, month],
+        )
+    rows = db_manager.execute_query(
+        "SELECT month, usage_count FROM quota_usage WHERE subject_id = ? AND feature = 'ai_generation' ORDER BY month",
+        [sid],
+    )
+    assert len(rows) == 2, "跨月应产生两个独立行"
+    assert rows[0]["month"] == last_month and rows[1]["month"] == this_month
+
+
+# ---------------------------------------------------------------------------
+# alembic
+# ---------------------------------------------------------------------------
+
+def test_alembic_single_head_and_upgrade_isolated_db():
+    """隔离库 alembic upgrade 成功，且 alembic heads 只有一个 head（接在 p1a_publish_batch_id_v1 之后）。"""
+    import tempfile
+    from alembic.config import Config as _AlembicConfig
+    from alembic.script import ScriptDirectory
+
+    _cfg = _AlembicConfig("backend/alembic.ini")
+    _cfg.set_main_option("script_location", "backend/alembic")
+    script = ScriptDirectory.from_config(_cfg)
+    heads = script.get_heads()
+    assert len(heads) == 1, f"alembic heads 必须单 head，实际 {heads}"
+
+    # 隔离库 upgrade（模拟 conftest 机制，但用独立 DB 文件）
+    with tempfile.TemporaryDirectory() as tmp:
+        db_file = os.path.join(tmp, "p1b_isolated.db")
+        old = os.environ.get("SQLITE_DATABASE_FILE")
+        os.environ["SQLITE_DATABASE_FILE"] = db_file
+        try:
+            from alembic import command as _alembic_command
+            _alembic_command.upgrade(_cfg, "head")
+        finally:
+            if old is None:
+                os.environ.pop("SQLITE_DATABASE_FILE", None)
+            else:
+                os.environ["SQLITE_DATABASE_FILE"] = old
+
+        import sqlite3
+        conn = sqlite3.connect(db_file)
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(quota_usage)")]
+        conn.close()
+        assert cols, "隔离库 upgrade 后 quota_usage 应存在"
