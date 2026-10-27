@@ -1379,3 +1379,27 @@ class KeywordQuickWin(Base):
     ctr = Column(Float, nullable=True)
     detected_date = Column(String(10), nullable=True, index=True)  # 'YYYY-MM-DD'，代码以字符串比较
     created_at = Column(DateTime, default=func.now())
+
+
+class QuotaUsage(Base):
+    """频次型配额持久化权威源（P1b 决策 24）。
+
+    双写挂 quota_engine.consume_or_raise（memory/redis 均写，消费成功才写）。
+    唯一键 (subject_type, subject_id, feature, month)：冲突时原子自增 usage_count。
+    subject_type: 'org' / 'user'；subject_id: 对应 id；month: 'YYYY-MM'。
+    """
+
+    __tablename__ = 'quota_usage'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    subject_type = Column(String(10), nullable=False)
+    subject_id = Column(Integer, nullable=False)
+    feature = Column(String(50), nullable=False)
+    month = Column(String(7), nullable=False)  # 'YYYY-MM'
+    usage_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint('subject_type', 'subject_id', 'feature', 'month', name='uq_quota_usage_subject_feature_month'),
+    )

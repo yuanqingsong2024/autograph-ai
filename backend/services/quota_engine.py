@@ -387,6 +387,42 @@ class QuotaEngine:
                 "reset_at": self._get_reset_date().isoformat(),
             }
 
+    def _persist_usage(self, subject: str, feature: str, amount: int) -> None:
+        """P1b 决策 24：quota_usage 持久化双写（memory/redis 均写，消费成功才调）。
+
+        原子自增：SET usage_count = usage_count + delta（禁读-改-写竞态）。
+        唯一键冲突走 UPSERT 自增（PG: ON CONFLICT DO UPDATE；SQLite: ON CONFLICT DO UPDATE）。
+        挂载点 = consume_or_raise 成功路径（超额抛错时不写）。
+        subject 形如 'org:123' / 'user:456'（resolve_quota_subject 产出）。
+        """
+        try:
+            from backend.core.database_config import db_manager
+
+            subject_type = "user"
+            subject_id = 0
+            if ":" in subject:
+                st, sid = subject.split(":", 1)
+                subject_type = st or "user"
+                subject_id = int(sid) if sid.isdigit() else 0
+            month = date.today().strftime("%Y-%m")
+
+            # 原子自增 + 唯一键冲突自增（PG / SQLite 均支持 ON CONFLICT DO UPDATE）；
+            # created_at/updated_at 由迁移 server_default 填充（PG now() / SQLite CURRENT_TIMESTAMP），
+            # 避免 SQLite 专用 datetime('now') 在 PG 上炸
+            db_manager.execute_update(
+                """
+                INSERT INTO quota_usage
+                    (subject_type, subject_id, feature, month, usage_count)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(subject_type, subject_id, feature, month)
+                DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count
+                """,
+                [subject_type, subject_id, feature, month, amount],
+            )
+        except Exception as exc:
+            # 双写失败不影响主消费判定（配额已扣）；记 ERROR 便于运维发现权威源缺口
+            logger.error("quota_usage 持久化失败 subject=%s feature=%s: %s", subject, feature, exc)
+
     async def consume_or_raise(
         self, subject: str, plan: str, feature: str, amount: int = 1
     ) -> Dict[str, Any]:
@@ -401,6 +437,8 @@ class QuotaEngine:
                 current=int(info.get("used", 0)),
             )
         info["remaining"] = remaining
+        # P1b 决策 24：消费成功才写 quota_usage（memory/redis 均写，防权威源恒空）
+        self._persist_usage(subject, feature, amount)
         return info
 
     async def refund(self, subject: str, feature: str, amount: int = 1) -> None:
