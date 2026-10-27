@@ -465,3 +465,29 @@ self.backend = "redis" if self.redis_enabled else "memory"
 
 ### ④ Redis 重建口径
 Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, SUM(usage_count) FROM quota_usage WHERE subject_type=? AND subject_id=? AND month=? GROUP BY feature` → **写回 Redis 的 key 必须与现有 key 生成规则完全一致**（复用 `quota_engine` 现有 key 函数，不要另写）。
+
+
+---
+
+## 指挥官补充：第 6 项「裸 HTTPException 补 data」真实范围（2026-10-28 实跑核定）
+
+> 架构 §6.7 提的是「全站 403/429 响应体统一」。**实跑核定后，真实范围比预想小得多** —— 架构原文会误导实现，故在此定范围。
+
+### 实跑数据：全仓裸 `HTTPException(403/429)` 共 **22 处**
+| 类别 | 数量 | 是否需要 `data.upgrade_url` | 处置 |
+|---|---|---|---|
+| **额度语义** | **1 处** —— `backend/routers/content_optimization.py:90`「SEO 优化配额不足，请升级套餐或等待重置」 | ✅ **需要**（前端要拿升级引导） | ⭐ **P1b 唯一必改项** |
+| 权限/冲突语义 | 21 处（`auth.py:353` 无权查看 / `admin.py:60,66` 需要管理员 / `templates.py:91,95` / `geo_score.py:670,703` / `gsc_auth.py:154` / `file_storage.py:29` / `organization_deps.py:91,134` / `organizations.py:147,198,229` / `share_link.py:266` / `middleware/auth_middleware.py:81` / `usage_and_cost.py:500`） | ❌ **不需要**（权限问题本就不该引导升级） | **不改**（加了反而误导用户去升级套餐） |
+
+### ⭐ 结论：第 6 项 ≠ 「全站错误体统一」
+- **不做**：改 `main.py:476 http_exception_handler` 全局处理器 → 风险高（影响所有未捕获路径），且 21 处权限类错误**本就不该带升级引导**，加了是**语义错误**。
+- **要做**：只把 `content_optimization.py:90` 这**1 处**额度语义改为契约内的 `PlanLimitExceededError`（403 `PLAN_LIMIT_EXCEEDED`），复用现成错误类 → 自动获得 `data.{quota_type,limit,current,plan,plan_id,upgrade_url}` → 前端 `error-handler.ts:491` 读得到升级引导。
+- **风险**：改 `main.py` 全局处理器 = 高；改 1 处路由 = 低。**范围必须收窄到 1 处**。
+
+### ⚠️ 但有个前置问题需 @pm 拍板（影响这 1 处怎么改）
+`content_optimization.py:89` 的额度检查走的是 **`quota_manager.check_and_consume_optimize(user_id)`**（**用户级**、另一套 quota manager），**不是** P1a 的 `resource_quota`（组织级）。
+→ 这处配额**口径与 P1a 不一致**：它是**用户级**，而 P1a 全线是**组织级**（决策 14 方案 A / 决策 18）。
+→ 两种改法：
+- **甲**：把这处**接入 P1a 组织级 `resource_quota`** → 口径统一，但属**额度口径变更**（用户级→组织级），需 PM 确认 + @qa 改断言；
+- **乙**：保留用户级 quota manager，只把**错误抛出方式**换成 `PlanLimitExceededError`（补 `data` + 契约错误码）→ 口径不变、风险低，但**与 P1a 组织级口径仍不一致**（作为 P1b 遗留项记录）。
+→ **需 PM 拍板甲/乙**；无论甲乙，**错误码与文案必须走契约**（`PLAN_LIMIT_EXCEEDED` 403 / 资源总量型文案模板）。
