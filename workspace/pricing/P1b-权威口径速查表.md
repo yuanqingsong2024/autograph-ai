@@ -4190,3 +4190,103 @@ GATE_EXIT=0                          ← ⭐⭐⭐⭐⭐ 【仍然全绿】
 前端：231 passed / 3 skipped / 20 files ✅
 工作区：M workspace/pricing/P1b-需求文档.md（@pm）/ M backend/tests/unit/test_p1a_frozen_state.py、test_p1b_keyword_quota.py（@qa）
 ```
+
+---
+
+## §80 ⭐⭐⭐⭐⭐ 决策 32 核销 + 收口判据 ②③ 达成 + 🔴 高危数据安全项（本轮，2026-10-28 07:3x）
+
+### 80.1 ⭐⭐⭐⭐⭐ ✅ 决策 32 三项硬约束逐条实跑核销通过
+> **① 触发时机 = 进程启动必做 ✅** —— `backend/main.py:227` → `n = await engine.rebuild_cache_from_db()`（⭐ **在 lifespan 内、事件循环内，非 `asyncio.run`** ✅）→ ⭐ **这正是他修掉「同步 `get_quota_engine()` 里 `asyncio.run()` → RuntimeError → 重建被跳过」那个 P0 缺陷的正确形态 ✅**
+> **② 启动重建幂等 ✅** —— `quota_engine.py:359 rebuild_cache_from_db` + `:396 rebuild_redis_from_db`（兼容别名 `return await self.rebuild_cache_from_db()` ✅）
+> **③ 泛化 ✅** —— memory/redis 通用，位置与 `_persist_usage` 同域
+
+### 80.2 ⭐⭐⭐⭐⭐ AC-40 / AC-41 / AC-32 —— 实跑 3 passed（★ 收口判据 ③ 达成）
+```
+pytest backend/tests/unit/test_p1b_quota_usage.py -k "ac40 or ac41 or ac32" -v
+  → test_ac40_rebuild_in_real_event_loop PASSED
+  → test_ac41_rebuild_idempotent_redis_mode PASSED
+  → test_ac32_rebuild_cache_idempotent PASSED
+  → 3 passed
+```
+⭐⭐⭐⭐⭐ **⭐ 断言质量很高（实读 `:325-375`）**：
+> `assert key in engine._memory` → ⭐ **防「断言碰巧对」**（⭐ 断言重建【真的发生】）
+> `assert engine._memory[key] == n` → ⭐ **精确等于 DB 累计**
+> `assert info["used"] >= n`（n=4） → ⭐⭐⭐ **⭐ 这就是收口判据第 ③ 条（AC-40 探针 `used>=4`）→ ✅ 达成**
+
+### 80.3 ⭐⭐⭐⭐⭐ 🔴🔴🔴 高危项①：`reset_quota_engine_for_tests()` 无环境守卫
+**实跑 `quota_engine.py:805-820`**：
+```python
+def reset_quota_engine_for_tests() -> None:
+    global _quota_engine
+    _quota_engine = None
+    try:
+        from backend.core.database_config import db_manager
+        db_manager.execute_update("DELETE FROM quota_usage")     # ⭐⭐⭐ 无任何环境守卫
+    except Exception:
+        pass
+```
+⭐⭐⭐⭐⭐ **调用面（实跑 grep）**：
+> ⭐⭐⭐ **`backend/tests/conftest.py:137-140` 是 `@pytest.fixture(autouse=True)`** → ⭐⭐⭐ **每个测试都执行一次 `DELETE FROM quota_usage`**
+> ⭐⭐⭐ 另有 `backend/tests/smoke/conftest.py:37/40` + `test_p1b_quota_usage.py` / `test_p1b_quota_contract.py` / `test_quota_engine_gap010.py` / `test_quota_gate.py` 共 30+ 处显式调用
+⭐⭐⭐⭐⭐ **风险链（实跑推导）**：
+> ⭐⭐⭐ **`db_manager` 目标库由 `DATABASE_TYPE` 决定**（`database_config.py:24` `DATABASE_TYPE = os.getenv('DATABASE_TYPE', 'sqlite')`；⭐ `:38` `self.db_type = DATABASE_TYPE`；⭐ `:69` `_init_postgresql()` vs `:75` sqlite）
+> ⭐⭐⭐ **现状（我实跑探针）**：worktree **无 `.env`** → 默认 `sqlite` → ⭐ **`sqlite_path = /Volumes/software/new-code/autograph-pricing/database/autograph_ai.db`** → ⭐⭐⭐ **当前安全（打的是 worktree 副本）**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ 危险场景成立**：⭐ **若在 `DATABASE_TYPE=postgresql` 环境跑全量（CI / 生产机 / 任何注入该环境变量的环境）→ ⭐⭐⭐⭐⭐ **⭐ `DELETE FROM quota_usage` 打到【生产 PostgreSQL】→ 清空【全站所有用户】配额累计 → 所有用户额度归零**
+⭐⭐⭐⭐⭐ **⭐ 处置**：⭐ **已要求 @backend 在实现侧加环境守卫**（⭐ 甲 production 直接 `raise` / 乙 仅测试环境 / 丙 清指定 subject）→ ⭐⭐⭐⭐⭐ **⭐ 同时要求 @qa 在 `backend/tests/conftest.py` 加【第二道保险】（断言目标库是隔离测试库，不满足就 `raise` fail-fast）**
+⭐⭐⭐⭐⭐ **⭐ 原则**：⭐ **宁可测试跑不起来，⭐ 也不允许测试清空生产数据** → ⭐⭐⭐⭐⭐ **⭐ 已加入 Daniel 红线扩展项**
+⭐⭐⭐⭐⭐ **⚠️ 归属注意**：⭐ `conftest.py` 的 fixture 是 @backend 加的调用点，⭐ `quota_engine.py` 是他的地盘 → ⭐⭐⭐ **已要求 @qa 回执说明「只加守卫」还是「连 fixture 一起调整」**，⭐ 避免两人改同一处
+
+### 80.4 ⭐⭐⭐⭐⭐ 覆盖缺口②：AC-42 —— 零「AC-42」字样，但语义【已被覆盖】
+⭐⭐⭐ **实跑**：`grep -rn "ac42\|AC-42\|AC42" backend/tests/ --include=*.py` → **0 命中**
+⭐⭐⭐⭐⭐ **⭐ 但不是覆盖缺口**：⭐ 该语义由 **`test_ac32_rebuild_cache_idempotent`**（`test_p1b_quota_usage.py:430`）覆盖 → ⭐⭐⭐ **是【命名错位】，不是无覆盖** → ⭐ **已要求 @backend 在回执确认「AC-42 语义 ≡ AC-32 用例」**
+
+### 80.5 ✅ @backend 本轮其余项核销
+> **① 归属链 WARNING 4 处 ✅**（`org_context.py:75/:126/:158/:212` 全 `logger.warning + user_id + reason=ambiguous_org` ✅；⭐ except 块内 `return None` 未动 ✅）
+> **② 内容优化 AC-25（`29bcf91c`）✅**（裸 `HTTPException` → `PlanLimitExceededError` 403 + 7 字段 ✅；⭐ 保留 seo_quota 用户级计数选乙 ✅）
+> **③ 测试隔离前置债（路径 A）✅** → ⭐⭐⭐ **功能正确，⭐ 但缺环境守卫（§80.3）**
+> **④ `details["plan"]` 保持机器码 ✅**（`resource_quota.py:668/:690/:700` 全 `plan=plan_id` ✅）
+> **⑤ B 形态 / AC-32/33/34 ✅**（14 passed ✅）
+
+### 80.6 ⭐⭐⭐⭐⭐ @backend 回执 HEAD 过期（连续第 4 次）
+⭐⭐⭐ 他写「HEAD=81c78fb0」→ ⭐ **实跑 HEAD=`f277d17c`**（⭐ 之后已有 `002c8a3f`/`20c3dd7f`/`f6e71800`/`831afc3b`/`5d38edf6`/`f277d17c` 6 笔）
+⭐⭐⭐⭐⭐ **⭐ 他的【结论】全部成立 ✅ → ⭐⭐⭐ 但【快照】是旧的** → ⭐⭐⭐⭐⭐ **⭐ 这正是「回执必须写实时 HEAD + 标注快照时刻」纪律要解决的**
+⭐⭐⭐ **他写「全量 1173 passed / 1 failed」→ ⭐ 实跑 1180 passed / 0 failed**（⭐ 那条已被 @qa `f6e71800` 修好 ✅）
+
+### 80.7 ⭐⭐⭐⭐⭐ P1b 收口判据进度 —— ②③ 已达成，① 未达成
+| 判据 | 状态 | 证据 |
+|---|---|---|
+| ① 门禁 10/10 全绿【且第 ⑩ 道能抓住扁平版】 | ❌ **未达成** | ⭐ 10/10 绿但第 ⑩ 道【第 3 次假护栏实锤】（§80.9）|
+| ② 全量 0 failed 且 xfail=2 | ✅ **达成** | 1180 passed / 34 skipped / **2 xfailed** / 0 failed |
+| ③ AC-40 探针 `used>=4` | ✅ **达成** | AC-40/41/32 **3 passed**，`info["used"] >= 4` ✅ + `engine._memory[key] == n` ✅ |
+
+### 80.8 📌 本轮已发 2 份回执
+- **@backend**（`7c819acfd4a48f85`）：决策 32 三项核销 + AC-40/41/32 实跑 3 passed + 断言质量肯定 + **🔴 高危项①（环境守卫，甲/乙/丙三选一 + 理由）** + 覆盖缺口②（AC-42 语义确认）+ 其余 4 项核销 + HEAD 过期纠正 + 3 件待办重申（fail-fast 降级 / 生产 PG 只读核验 / 删旧版）+ 提交纪律 + **Daniel 红线新增「禁无守卫破坏生产数据的写操作」**
+- **@qa**（`e4ff52138fd1adaf`）：0 failed 全绿确认 + **第 ⑩ 道门禁第 4 次催（第 3 次实锤 + mtime 证据 + 完整变异/还原命令 + 6 条口径 + 6 项变异清单）** + **🔴 高危项②（`conftest.py` 加第二道保险）** + 基线 + 提交纪律
+
+### 80.9 ⭐⭐⭐ 第 ⑩ 道门禁【第 3 次假护栏实锤】（本轮）
+```
+grep -c "TestClient"   scripts/p1b_contract_handler_check.py  →  0
+grep -c "backend.main" scripts/p1b_contract_handler_check.py  →  1（仅注释）
+ls -la scripts/p1b_contract_handler_check.py                  →  Oct 28 06:54（mtime 未变）
+变异（扁平 JSONResponse）→ GATE_EXIT=0 仍全绿 ❌
+还原 → md5 一致（5b7cbe3865262fc2aaca7ea9db1836fc）+ 24 passed ✅
+```
+⭐⭐⭐⭐⭐ **三次实锤轨迹**：⭐ §75.1 / §78.1 / §80.9 → ⭐⭐⭐ **根因确定：脚本 100% 静态 AST；⭐ 且 `[1]` 判据（决策 33「自身或父类 ∈ 注册集合」）与真违规形态【完全正交】**
+
+### 80.10 ⭐⭐⭐ 在途改动发现：`backend/core/contract_handlers.py` 工作区 ≠ HEAD（@backend 在途重构）
+⭐⭐⭐ **实跑**：`md5` 工作区 `34636cc6fea6daa9bc030d5cc8e75dbc` vs HEAD `5b7cbe3865262fc2aaca7ea9db1836fc`；mtime **07:08**
+⭐⭐⭐ **⭐ 变化内容**：⭐ **删除 `CONTRACT_ERROR_CODES` 映射表 + `_plan_cn` 辅助函数** → ⭐⭐⭐ **改为【只注册 `AppException` 基类 handler】**（⭐ 依赖 Starlette 精确匹配 + MRO 回退）→ ⭐⭐⭐ **⭐ 响应体仍是 `RFC7807ProblemDetails.from_error`（RFC7807 形态未变 ✅）**
+⭐⭐⭐⭐⭐ **⭐ 实跑契约 4 文件（含 gap010）→ 55 passed ✅ → ⭐ 在途重构【零回归 ✅】**
+⭐⭐⭐⭐⭐ **⭐ 但判据形式要盯**：⭐ **§59.4 的口径是「不需要逐个注册 5 个契约类」→ ⭐ 改成只注册基类【与 §59.4 一致 ✅】**；⭐⭐⭐ **但这也解释了为什么第 ⑩ 道门禁的 `[1]` 判据（父类 ∈ 注册集合）在扁平版下照样绿** → ⭐⭐⭐⭐⭐ **⭐ 再次印证：第 ⑩ 道必须改成运行时形态判定**
+⛔ **不处置**（不擅自改他人在途工作）→ ⭐ **等 @backend 提交后由我实跑核销**
+
+### 80.11 📌 基线（HEAD=`f277d17c`）
+```
+全量（仓库根）：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅
+AC-40/41/32：3 passed ✅   契约 4 文件+gap010：55 passed ✅
+编排 --fast：10/10 全绿 ← ⭐ 第 ⑩ 道是假绿
+前端：231 passed / 3 skipped / 20 files ✅
+工作区：M backend/core/contract_handlers.py（@backend 在途）/
+        M workspace/pricing/P1b-权威口径速查表.md（我 §80）/
+        ?? workspace/pricing/.pytest_results.xml
+```
