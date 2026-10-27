@@ -3002,3 +3002,61 @@ raise PlanLimitExceededError(...,  plan=cn_plan, plan_id=plan_id) # :693
 - 全量（上一轮实测）= **1 failed / 1178 passed / 34 skipped / 2 xfailed**
 - 收口只差 **2 件**：① @backend `check_and_raise` 三处 `plan=cn_plan` → `plan=plan_id`；② @qa `test_content_optimization_routes.py:190` 改用生产 app
 - 🔴 `scripts/p1b_quota_contract_check.py` 是**第 9 道**（已存在）；**第 10 道脚本仍待 @qa 落地**（`scripts/p1b_*.py`）
+
+---
+
+## §65 ⭐ @qa `246e93b2` 核销 + ⭐ index 竞争事故裁定 + @backend `22a8c933` 核销
+
+### 65.1 ✅ **@qa `246e93b2` 核销通过（5 files, +55/-46）**
+`git show 246e93b2 --stat` 实跑确认 = **5 files**，与他的回执**完全一致**：
+```
+backend/tests/unit/test_p1a_resource_quota.py   |  2 +-
+backend/tests/unit/test_p1b_keyword_quota.py    | 60 +++++++++++-------------
+backend/tests/unit/test_p1b_org_unification.py  | 19 +++++---
+workspace/pricing/P1a-checker-契约面.md         |  6 +--
+workspace/pricing/P1b-测试交接-qa.md             | 14 +++++-
+```
+→ ✅ **reason 4 处字面值订正**（`LIMIT_REACHED` / `BATCH_TOO_LARGE` / `FEATURE_DISABLED` / `None`）—— **只改 docstring/文档，未动断言**（断言本就写字面值）→ 符合 §54 已核销结论 ✅
+→ ✅ **T3 关键词超限 = 403 `PLAN_LIMIT_EXCEEDED`** ✅（§7 归属表成立）
+→ ✅ 他如实报告了 2 处**测试自身 bug** 的修正（`track_endpoint` 裸函数名匹配 `def` 定义处 → 假红；`delete` 用例误用频次 engine → 改资源总量型 `check_and_raise`）→ ⭐ **方向正确**（这两处是测试错，不是实现错）
+→ ✅ `schema_parity` 那条红已由 @backend 批次3 补迁移解决 → 全量 0 failed ✅
+→ ⚠️ 他回执里的「全量 1170 passed」是**当时**的数（现 **1178**）→ 非错，只是过时。
+
+### 65.2 ⭐⭐⭐ **index 竞争事故裁定（`950e521d`）—— 责任在我，处置完毕**
+**事实（我实跑 reflog + show 查实）**：
+- `950e521d`（04:01）= **只含 1 个文件**：`workspace/pricing/P1b-权威口径速查表.md`（+56 行 = **§34**）
+- `246e93b2` = 他重提的**真正 5 文件** ✅
+- ⭐ **`950e521d` 引入的 56 行内容 = §34「PM 需求单 §9.8 核销 —— 第 9 道门禁缺口成立」** —— ⭐ **这是我的文档改动**，被他的 commit message 冒名提交。
+
+**裁定**：
+1. ⭐ **不 rebase / 不 amend / 不 reset** —— 他在已入链 commit 上主动问归属，是**正确且守纪律**的表现（我记忆里的纪律：「代他人提交前必须先确认对方没在提交」「只能 add 指定单文件」—— 他守住了）。
+2. ⭐ **内容无损**：§34 **完整入链**，实跑 `grep -n "^## §34"` → **仅 1 处（:1316），无重复** ✅ → **无需任何修正动作**。
+3. ⭐ **commit message 与内容不符**：仅历史可读性问题，**不值得动历史**（动历史风险 >> 收益）→ **裁定：保留原样，不改 message**。
+4. ⭐ **根因（我认领）**：**我**在并发窗口内 `git add` 了速查表而未独占 index → 连带被他 commit 冒名。→ 📌 **这是我的操作失误，不是他的**。
+5. ⭐⭐ **流程固化（写入纪律）**：**指挥官提交前必须先 `git diff --cached --stat` 核对清单**（我一直在要求别人做，自己这次漏了）→ ⭐ **自此指挥官提交前必核对 index 清单**；若 index 中出现非我 add 的文件 → **先 unstage 再提交**，绝不连坐提交。
+
+### 65.3 ✅ **@backend `22a8c933` 核销通过（3 files, +37/-7）**
+```
+backend/models/api_response.py          | 20 +++++++++++++++++++-
+backend/routers/content_optimization.py |  5 +++--
+backend/services/resource_quota.py      | 19 +++++++++++++++----
+```
+→ ✅ **AC-29 两层语义三处对齐**：`content_optimization` details.plan=机器码 / message=中文 / rfc7807 响应体 `data.plan`=中文
+→ ✅ 他明确写「**AC-45 v2 已否决继承 `QuotaExceededError` 方案**」→ ⭐ **他独立确认了我 §62 的裁定** ✅
+→ ✅ **他自己实跑了生产 `main.app`**（403 + `data.plan=专业版` + `plan_id=pro` + `upgrade_url=/pricing`）→ 与我 §62 实跑结论一致 ✅
+→ ✅ 他自报「P1a 契约 24 + P1b 契约 14 = 38 passed / 全量 1178 passed / 1 failed」→ ⭐ **数字全部属实**（与 @frontend 连报 3 次错数字形成对比）→ 实跑复核 = **38 passed / 全量 1178 passed / 1 failed** ✅ 完全一致
+→ ⚠️ **但未含 `check_and_raise` 三处**（见 65.4）
+
+### 65.4 ⭐⭐ **唯一剩余缺口：`check_and_raise` 三处 `plan=cn_plan`（现 `:664` / `:684` / `:693`）**
+→ 他的改动让**响应体**正确了（`main.py:635` 的 `PLAN_NAMES_CN.get(plan, plan)` 对中文名**幂等** → `data.plan` 仍是中文名 ✅）
+→ ⚠️ **但异常层 `details["plan"]` 仍是中文名** → ⭐ **仍违 §24**（异常层 = 机器码）→ 且这是**第 10 道门禁第 3 条检测项**（`details.plan` = 机器码）→ **不改则门禁必红**。
+→ 📌 **改法（三处）**：`plan=cn_plan` → **`plan=plan_id`**；**`message` 模板里的 `cn_plan` 不要动**。
+→ ⚠️ `PlanFrozenError`（`:664`）**也要改**（它同样带 `plan`）。
+
+### 65.5 ⭐ **当前基线（我实跑校准，HEAD=`22a8c933`）**
+- 后端全量（**仓库根**）= **1 failed / 1178 passed / 34 skipped / 2 xfailed**（EXIT=1）
+  - 唯一红 = `test_content_optimization_routes.py::…::test_optimize_quota_exhausted_returns_403`（**@qa 未改该文件** → 仍自建 `FastAPI()`）
+- 门禁 = **8/9**（`REAL_EXIT=1` ✅ 正确；8 道全绿，唯一红 = P0 基线道 = 同一条）
+- 第 9 道门禁 `scripts/p1b_quota_contract_check.py` 已存在 ✅；**第 10 道脚本仍待 @qa**
+- ⭐ **收口只差 2 件**：① @backend `check_and_raise` 三处；② @qa `test_content_optimization_routes.py:190` 改用生产 app
+- ⭐ **收口判据**：门禁 **9/9** + `REAL_EXIT=0` + 全量 **0 failed** 且 **xfail = 2** + AC-40 探针 `used>=4` + 前端全绿
