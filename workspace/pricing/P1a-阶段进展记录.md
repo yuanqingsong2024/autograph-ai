@@ -2937,3 +2937,63 @@ PM 决策 1~21 落盘 ✅ ｜ @frontend 交付完成 ✅
 P1a 剩余：@backend 三件主单（已发零决策成本定稿规格）
 HEAD 0104659a（+45fcd611 @frontend）
 ```
+
+
+---
+
+## 二十六、2026-10-27 20:05 · ⚠️ 指挥官两次事实性失误自查修正（**原结论作废**）
+
+> 本节的目的：**防止错误结论留在交接文档里误导 P1b**。任何读到 P1b 交接材料的人，请**以本节为准**。
+
+### ❌ 失误 1（已在第二十五节修正，此处标注作废）
+- **作废结论**：「`save_keywords` 死代码 → `saved_keywords` 表无写入路径」
+- **实际**：
+  - 死的是 `keyword_research_repository.py:69-78` 的 `save_keywords` **方法**（带 `project_id`）✅
+  - **表是活的**：`backend/routers/seo_keywords.py:23-29` `_add_tracked_keyword` 是真实写入路径，
+    该路由**已挂载**（`backend/main.py:819`）→ **正是架构文档 §7.4 的「唯一拦截点」** ✅ 架构文档无误
+- **仍然有效**：⭐ **存量 0 行**（实跑主库 `database/autograph_ai.db`：`saved_keywords` 总行数 0 / `project_id` 0）
+  → **决策 16 的「幂等回填」不需要做** ✅（这条不受失误影响）
+
+### ❌ 失误 2（**本节更正**）
+- **作废结论**：「关键词追踪前端完全未接入 / 侧边栏点进去 404 / `max_keywords` 拦的是用户触不到的功能」
+- **根因**：我用 `find frontend/src -path "*seo*" -name "*.vue"` 检索 → **真实目录名是大写 `SEO`** →
+  `-path "*seo*"` 大小写不敏感匹配失败 → 我据此误判「页面文件不存在」。**PM 决策 22 也踩了同一个坑**（组件不存在）。
+- **实际（逐条实跑）**：
+  | 项 | 实际 | 证据 |
+  |---|---|---|
+  | 页面组件 | ✅ 存在 40,011 字节 | `frontend/src/views/SEO/Keywords.vue` |
+  | 路由 | ✅ 已注册（懒加载） | `router/index.ts:23` `const SeoKeywords = () => import("@/views/SEO/Keywords.vue")`；`:176-178` |
+  | 前端 API | ✅ 完整 | `api/modules/seo.ts:237 getTracked` / `:240 addTracked` / `:244 removeTracked` |
+  | 组件实际调用 | ✅ 在用 | `Keywords.vue:818 trackKeyword()` / `:901 seoKeywords.getTracked()` |
+  | 前后端路径 | ✅ 对齐 | 前端 baseURL `/api/v1` + `/seo/keywords/*` ↔ 后端 prefix `/api/v1/seo/keywords` |
+  | 前端 build | ✅ 成功 | `npm run build` → built in 6.52s |
+  → **侧边栏「关键词研究」进得去、能看追踪列表、能加/删关键词** → 「404」结论**作废**
+
+### ⭐ 附带的决定性发现：**P1b 前端零额外工作量**
+追了两套 axios 实例的响应拦截器，**两套都接了 P1a 的错误契约**：
+- `frontend/src/api/client.ts:48-84` `createResponseInterceptor` → `:78` `showFriendlyError(err, {context, showActions: true})`
+- `frontend/src/utils/request.ts:83-118` → `:111` `showFriendlyError(error, {context:"请求", showActions:true})`
+→ `Keywords.vue:820 addTracked()` 走 `api/client.ts` 的 service →
+将来 P1b 拦截返回 403 `PLAN_LIMIT_EXCEEDED` 时，**全局拦截器自动弹带「升级套餐」按钮的友好提示**
+→ **P1b 不需要动任何前端代码** ✅
+
+### 📌 PM 决策 22 修正建议（已提请 @pm 确认，其余结论全部保持有效）
+- ❌ 删「前端接入另立任务」（前端已接入）
+- ✅ 改为「P1b 前端零改动 —— 超限提示由 P1a 已建成的全局错误契约自动承载」
+- ✅ 决策 22 的其余结论**全部有效**：选 A（只做后端拦截+归属）／否决 B／否决 C
+  （C 的理由「后端拦截是上线前置，防止直接 API 调用绕过」**更被前端有入口这一事实加强**）／死代码留桩／存量 0 免回填
+
+### 🔴 @backend 进度（20:05 核对）
+- ✅ `26dd1ff5` api_response 注释 `PLAN_FROZEN` → `PLAN_FREEZED` 拼写订正（主单 2 的一部分）
+- ❌ 三件主单主体**仍零进展**：`batch_id` 0 命中 ｜ 计数 SQL `:309` 仍是 `COALESCE(content_id, -id)` ｜
+  `PlanNoOrgError`/`PlanIdentityMissingError` 0 命中 ｜ `organization_id ==` 计数 0
+→ 已发出「零决策成本定稿规格」（含完整可照抄代码骨架 + 精确行号 + 验收命令 + 建议顺序 2→3→1）
+
+### 状态
+```
+门禁 7/7 全绿 ✅（REAL_EXIT=0）｜ 后端 1133 passed / 34 skipped / 2 xfailed ✅
+前端 222 passed / 3 skipped ✅ + build 6.52s ✅
+Stripe webhook 单跑 9 passed ✅（阻塞说明第5节已过时）
+PM 决策 1~22 落盘 ✅（决策22 事实层待确认修正）
+HEAD 26dd1ff5
+```
