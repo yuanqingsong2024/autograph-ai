@@ -484,3 +484,67 @@ if not PYTEST.exists():
 - **「打印了 ❌」≠「返回了失败退出码」** —— 每条失败路径都要用 `> /dev/null 2>&1; echo "REAL_EXIT=$?"` 验真值
 - **变异自测必须用 `/tmp` 隔离副本**（技能 `gate-script-self-test-safety`）
 - **门禁脚本自身也可能有 bug** → 门禁红时**先实跑复现**，再判定是不是代码回归（本节即实例）
+
+
+---
+
+## 14. ⭐ reason 枚举「常量名 ≠ 字面值」陷阱（2026-10-28 实跑确认，@backend 与 @qa 各说一半）
+
+### 14.1 实跑真相（`backend/services/resource_quota.py:266-270` 运行时反射）
+```
+REASON_LIMIT_EXCEEDED  = 'LIMIT_REACHED'      <-- 常量名 != 字面值
+REASON_PLAN_DISABLED   = 'FEATURE_DISABLED'   <-- 常量名 != 字面值
+REASON_BATCH_TOO_LARGE = 'BATCH_TOO_LARGE'
+REASON_NO_ORG          = 'NO_ORG'
+REASON_UNKNOWN_PLAN    = 'UNKNOWN_PLAN'
+```
+→ **对外契约面（断言、文档）一律用字面值**：`'LIMIT_REACHED'` / `'FEATURE_DISABLED'`。
+→ 常量名故意与错误码 `PLAN_LIMIT_EXCEEDED` 区分开，所以字面值不叫 `LIMIT_EXCEEDED`。
+
+### 14.2 为什么会各说一半
+| 来源 | 说的 | 对不对 |
+|---|---|---|
+| @backend | `LIMIT_REACHED` / `FEATURE_DISABLED` | ✅ 字面值 |
+| @qa | `LIMIT_EXCEEDED` / `PLAN_DISABLED` | ✅ 常量名（但不是返回值） |
+| `resource_quota.py:14` 模块 docstring | `LIMIT_EXCEEDED` / `PLAN_DISABLED` | ❌ **写错** |
+| `test_p1a_resource_quota.py:12` docstring | 同上 | ❌ **写错** |
+
+→ **两人都没说错，文档错了。** 已让 @qa 改 4 处（契约面文档 3 处 + 测试 docstring 1 处），**只改 docstring 不改断言**。
+
+### 14.3 ⭐ P1b 关键词走总量型 → reason 应为
+- 达上限 → **`'LIMIT_REACHED'`**
+- limit==0（功能未包含）→ **`'FEATURE_DISABLED'`**
+
+## 15. ⭐ P1b 测试 **id 段隔离铁律**（P1a 定下，@qa 首次违反 → 门禁「测试卫生」红）
+
+### 15.1 已占用 id 段（实跑统计）
+| id 段 | 归属文件 |
+|---|---|
+| `997_300_xxx` | `backend/tests/unit/test_p1a_batch_operations_auth.py` |
+| `999_000_xxx` / `999000xxx` | `backend/tests/unit/test_qa_r2_batch_publish_status.py` |
+| `997_300_001` / `999000001` | ⛔ **@qa 新建 `test_p1b_quota_usage.py` 撞了这两个** |
+
+### 15.2 后果
+门禁第 4 道「测试卫生」红：
+```
+❌ [2] id 段 997300001 被多个测试文件使用 → 跨文件撞车：
+   test_p1a_batch_operations_auth.py, test_p1b_quota_usage.py
+❌ [2] id 段 999000001 被多个测试文件使用 → 跨文件撞车：
+   test_p1b_quota_usage.py, test_qa_r2_batch_publish_status.py
+```
+→ 撞车 = **测试之间可能互相污染数据**（同一 id 在不同文件里指向不同业务对象）→ 用例红绿不可信。
+
+### 15.3 新文件 id 段分配规则（P1b 统一）
+| 文件 | 建议 id 段 |
+|---|---|
+| `test_p1b_quota_usage.py` | **`997_400_xxx`**（P1b 专用段） |
+| `test_p1b_quota_contract.py` | `997_401_xxx` |
+| `test_p1b_keyword_quota.py` | `997_402_xxx` |
+→ 规则：**每个新测试文件用独立段，段内自增**；❌ 不得复用 `997_300_xxx` / `999_000_xxx`。
+
+## 16. ⭐ alembic 单 head 核验（P1b 新迁移）
+
+@backend 的 `backend/alembic/versions/2026_10_28_p1b_quota_usage.py`：
+- `revision = "p1b_quota_usage_v1"`、`down_revision = "p1a_publish_batch_id_v1"` → **挂对** ✅
+- 实跑 `alembic heads`（隔离库 `SQLITE_DATABASE_FILE`）→ **`p1b_quota_usage_v1 (head)` 单 head** ✅
+- 链路：`p1b_quota_usage_v1` → `p1a_publish_batch_id_v1` → `p1a_org_ownership_v1` → `p1a_publish_org_id_v1` → `geo_mentions_sentiment_v1` ✅
