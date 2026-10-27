@@ -320,6 +320,113 @@ def test_quota_usage_reset_clears_db_rows():
     finally:
         reset_quota_engine_for_tests()
 
+
+@pytest.mark.asyncio
+async def test_ac40_rebuild_in_real_event_loop():
+    """AC-40 启动重建必须在「真实事件循环」内生效（防表面实现）。
+
+    ⚠️ @orchestrator 实跑抓到的 P0 缺陷：@backend 曾把启动重建放同步 get_quota_engine()
+    里用 asyncio.run() → 在 FastAPI 运行中事件循环内调 → RuntimeError → 重建被跳过
+    （used=1 应为 4 = AC-40 表面实现）。@backend 已改：main.py lifespan 在事件循环内
+    await rebuild_cache_from_db()，get_quota_engine 不自行 asyncio.run。
+
+    本用例模拟真实事件循环（pytest-asyncio async def，等价 FastAPI lifespan）：
+    1) 写 DB 累计 N（真实 consume）
+    2) 新建引擎 + 在**同一个 async def** 内 await rebuild_cache_from_db()
+    3) await check_and_decrement → info['used'] >= N（重启后额度不丢）
+    4) 断言重建真的发生：engine._memory 含该 subject key（防「断言碰巧对」）
+    """
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        # 前置引擎：消费 N 次 → DB 累计 N（真实路径）
+        engine0 = QuotaEngine(redis_enabled=False, environment="development")
+        if not engine0._usage_table_available():
+            pytest.skip("quota_usage 表不可用（测试库未建表）→ B 形态不生效，跳过")
+        sid = _next_subject_id()
+        subject = f"org:{sid}"
+        key = engine0._monthly_key(subject, "ai_generation")
+        n = 4
+        for _ in range(n):
+            await engine0.consume_or_raise(subject, "free", "ai_generation", 1)
+
+        # 模拟「重启」：全新引擎（内存空，等价新进程）
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+
+        # ⭐ 在真实事件循环内 await 重建（非同步 asyncio.run —— 那会假绿/崩）
+        n_back = await engine.rebuild_cache_from_db()
+        assert n_back >= 1, f"重建应回填 key（AC-40），实际返回 {n_back}"
+        # 防「断言碰巧对」：重建后 memory 缓存必须含该 subject 的 key
+        assert key in engine._memory, "重建后 engine._memory 应含该 subject key（AC-40 真的发生）"
+        assert engine._memory[key] == n, (
+            f"重建后 memory 应 == DB 累计 {n}（AC-40 核心），实际 {engine._memory.get(key)}"
+        )
+
+        # 重启后继续消费：used 应 >= 重启前累计 n（额度不丢）
+        ok, remaining, info = await engine.check_and_decrement(subject, "free", "ai_generation", 1)
+        assert ok is True, "重启后首次消费应允许（额度未丢）"
+        assert info["used"] >= n, (
+            f"重启后 used 应 >= 重启前累计 {n}（AC-40），实际 {info['used']}"
+        )
+    finally:
+        reset_quota_engine_for_tests()
+
+
+@pytest.mark.asyncio
+async def test_ac41_rebuild_idempotent_redis_mode():
+    """AC-41 重建幂等（非 2N）—— redis 模式显式覆盖（AC-32 已覆盖 memory）。
+
+    ⚠️ @orchestrator 要求分别覆盖 memory/redis 两模式。redis 模式用假 redis
+    （AsyncMock 防 coroutine 泄漏）+ monkeypatch _get_redis：
+    重建两次 → 计数**相同**（SET 覆盖，非 INCRBY 累加成 2N）。
+    """
+    import unittest.mock as mock
+
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    class _FakeRedis:
+        def __init__(self):
+            self._store = {}
+
+        async def incrby(self, key: str, amount: int) -> int:
+            self._store[key] = self._store.get(key, 0) + amount
+            return self._store[key]
+
+        async def set(self, key: str, value: int) -> None:
+            self._store[key] = value
+
+    reset_quota_engine_for_tests()
+    try:
+        fake = _FakeRedis()
+        # 前置引擎（memory 写 DB）
+        engine0 = QuotaEngine(redis_enabled=False, environment="development")
+        if not engine0._usage_table_available():
+            pytest.skip("quota_usage 表不可用（测试库未建表）→ B 形态不生效，跳过")
+        sid = _next_subject_id()
+        subject = f"org:{sid}"
+        key = engine0._monthly_key(subject, "ai_generation")
+        n = 3
+        for _ in range(n):
+            await engine0.consume_or_raise(subject, "free", "ai_generation", 1)
+
+        # redis 模式引擎（假 redis；rebuild 走 SET 覆盖）
+        engine = QuotaEngine(redis_enabled=True, environment="development")
+        with mock.patch.object(engine, "_get_redis", new=mock.AsyncMock(return_value=fake)):
+            # 重建第一次
+            n1 = await engine.rebuild_cache_from_db()
+            assert n1 >= 1, f"redis 模式重建应回填 key，实际 {n1}"
+            assert fake._store.get(key) == n, (
+                f"重建后 redis 计数应 == DB 累计 {n}，实际 {fake._store.get(key)}"
+            )
+            # 重建第二次 → 相同（非 2N）
+            await engine.rebuild_cache_from_db()
+            assert fake._store.get(key) == n, (
+                f"二次重建应保持 {n}（AC-41 幂等，非 2N），实际 {fake._store.get(key)}"
+            )
+    finally:
+        reset_quota_engine_for_tests()
+
 def test_ac32_rebuild_cache_idempotent():
     """AC-32 重建幂等：缓存清空 → 从 quota_usage 重建 == DB 累计；再重建仍相同（非 2N）。
 
