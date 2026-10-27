@@ -150,7 +150,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（P1b 资源总量型必需，否则按 0 禁用误拒；RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用；`ai_generation`/`website_audit` 频次型走 quota_engine 路径，resource_quota 补映射列 P2（不阻塞 P1b）
 - ⚠️ **实现约束（指挥官实跑 resource_quota.py）**：仅补 `RESOURCE_FEATURES`（:263）**不足**——`check_resource_quota`（:496-537/517-537）的分发是 if/elif 硬编码（website/seat/publish + else `raise ValueError` → **500 硬崩**）。必须：① `RESOURCE_FEATURES` 补 `keyword`；② `check_resource_quota` 新增 `elif feature == "keyword"` 分支；③ 新增 `count_saved_keywords(db, org_id)`（`COUNT(*) FROM saved_keywords WHERE organization_id = ?`）；④ `check_and_raise`（:541-）`keyword` 落 **403 `PLAN_LIMIT_EXCEEDED`**（与 website/seat 同分支，非 429）
 - ⚠️ **限额源**：`limits.max_keywords = 5/50/200/-1`（pro=50、agency=200）为关键词存量**唯一权威源**；`quota_features.by_plan.keyword_expand = None/-1/-1/-1`（free=None、pro+ 不限）是「关键词扩展」功能、**不是**存量关键词限额——**禁止用 keyword_expand 做 P1b 关键词存量拦截**（实跑 2026-10-28）
-- 存量 0 行 → **无需回填**（实跑确认 database/autograph_ai.db saved_keywords=0）
+- **存量（2026-10-28 实跑修正）**：**真实运行库**（autograph.ai 主仓 `database/autograph_ai.db`）`saved_keywords` = **15 行**、`project_id` 非空 0 行（全 NULL）；autograph-pricing 仓库内副本库为 0 行（误导此前「0 行」记录）。→ **无回填来源**：15 行均为历史数据、无 organization_id/project_id 归属 → **回填不可解 → 按决策 16 留 NULL + WARNING**（不得按 user 计）；仅新建写入点才带 org。**无需写回填脚本**（不是因 0 行，而是因无解）
 - 死代码 `repository.save_keywords`（带 project_id）**留桩不处理**
 
 ### 3.3 错误契约

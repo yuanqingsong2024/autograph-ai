@@ -345,6 +345,13 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - **产品语义**：额度是**可对账的商业承诺**，准确性优先于性能；Redis 是性能层、DB 是持久层，二者职责分离
 - **落点**：写入 P1b 契约与门禁——「Redis 判 + DB 兜底校准 + 权威源 DB」；QA 需测 Redis 重建/丢数恢复场景
 
+**三条可验证口径（指挥官 2026-10-28 补，防口号化）**：
+1. **重建路径幂等**：Redis 清空后从 `quota_usage` 重建，重建值 == DB 当月累计（否则额度虚高）
+2. **丢数恢复**：模拟 Redis 丢数（清空/重启）后，消耗判定不得放行超过 DB 权威累计的量
+3. **DB 写失败不得返回成功**：`quota_usage` 写失败时不得返回消费成功（§6.10 语义①）——现状 `quota_engine._persist_usage` except 仍只 logger.error（A 形态），**P1b 批次 2 必改**
+
+**与架构 §6.10 关系（指挥官 2026-10-28 澄清）**：决策 20 = §6.10 B 形态的**产品语义表述**（同一结论两种表述）；实现上**判定必须读 DB 权威值**（quota_usage 当月累计 vs plan limit），非「Redis 判通过就放过、DB 只在校准时用」——只调换写入顺序 ≠ 落地 B 形态
+
 ## 决策 21：第 8 档错误码 PLAN_IDENTITY_MISSING（401）+ project_id 终裁（2026-10-27）
 
 **背景**：指挥官 `79e744de` 将 publish_batch 的 user_id 改必填（堵住静默跳过预检的绕过口），但错误码复用 429（「本月额度已用完」误导用户等重置）；需定独立错误码。同时 P1b 关键词归属链的 project_id 可行性需终裁。
@@ -356,12 +363,14 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - 契约错误码 8 档：PLAN_LIMIT_EXCEEDED 403 / PLAN_QUOTA_EXCEEDED 429 / PLAN_FREEZED 403 / PLAN_NO_ORG 403 / **PLAN_IDENTITY_MISSING 401** / PLAN_FROZEN→已订正 / 其余平台错误
 - QA 需覆盖：normal 流程不触发（回归）；防御场景 current_user 无 id 键 → 401
 
-### 结论 2：saved_keywords.project_id 终裁 = 不可用（实跑三重证据）
+### 结论 2：saved_keywords.project_id 终裁 = 不可用（实跑四路证据，指挥官 2026-10-28 补强）
 - ① `save_keywords`（keyword_research_repository.py:43）**全仓零调用**（仅定义，死代码）→ project_id **从未被实际写入**
 - ② 前端不传 project_id（grep frontend/src 零命中）→ 无外部来源
 - ③ 无 projects 表（59 表 0 命中）、无外键 → 无关联实体
-- → **project_id 与组织无任何关系**，不构成第二归属链；P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
-- 附：saved_keywords 实际写入路径待确认（seo_keywords.py 拦截点 /keywords/track 落表）——P1b 开工时以实际写入路径为准核对**（若是死代码，saved_keywords 可能根本无存量，需复核）**
+- ④ **真实运行库实证（指挥官补）**：autograph.ai 主仓 `database/autograph_ai.db` `saved_keywords` = **15 行、project_id 非空 0 行（全 NULL）** → 生产路径（seo_keywords.py:23 `_add_tracked_keyword`）从不写 project_id，仅写 user_id/keyword/tags
+- → **project_id 是死列（无任何写入来源），与组织无任何关系，不构成第二归属链**（指挥官的「project_id → 组织第二归属链」建议已撤回）；P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
+- 附 1：saved_keywords 存量 = 15 行（真实运行库）——非 0 行（autograph-pricing 仓库内副本库是 0 行，此前误读）；15 行均无 org 归属 → 回填不可解，按决策 16 留 NULL + WARNING，无需回填脚本（不是因 0 行，而是因无解）
+- 附 2：`repository.save_keywords` 死代码留桩（已确认 43 行方法无调用方）
 
 ## 决策 22：P1b 关键词追踪范围（saved_keywords 存量 0 + 前端已接入，2026-10-27，二次修订）
 
