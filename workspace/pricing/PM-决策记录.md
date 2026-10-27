@@ -344,3 +344,21 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - **拒绝丙（纯 DB）**：AI 生成高频，每次 COUNT 有 DB 压力；且与 quota_engine 现有架构冲突（已 Redis 化），改造面大
 - **产品语义**：额度是**可对账的商业承诺**，准确性优先于性能；Redis 是性能层、DB 是持久层，二者职责分离
 - **落点**：写入 P1b 契约与门禁——「Redis 判 + DB 兜底校准 + 权威源 DB」；QA 需测 Redis 重建/丢数恢复场景
+
+## 决策 21：第 8 档错误码 PLAN_IDENTITY_MISSING（401）+ project_id 终裁（2026-10-27）
+
+**背景**：指挥官 `79e744de` 将 publish_batch 的 user_id 改必填（堵住静默跳过预检的绕过口），但错误码复用 429（「本月额度已用完」误导用户等重置）；需定独立错误码。同时 P1b 关键词归属链的 project_id 可行性需终裁。
+
+### 结论 1：PLAN_IDENTITY_MISSING = 401（接受指挥官判定）
+- 语义：user_id 缺失 = 当前用户上下文不完整（身份不可用），属**认证问题**，引导用户**重新登录**（非升级/等重置）
+- 判定依据（实跑）：`batch_publish.py:120 user_id=int(current_user["id"])` 来自 Depends(get_current_user)——正常认证流程下 user_id 不会缺失（Depends 先验）；缺失是防御路径，正确动作是刷新登录态
+- 与 403 PLAN_NO_ORG 区分：403 = 已认证但无组织归属（引导加入组织/升级）；401 = 连身份都没有（引导重新登录）——两种引导不同，不能混用
+- 契约错误码 8 档：PLAN_LIMIT_EXCEEDED 403 / PLAN_QUOTA_EXCEEDED 429 / PLAN_FREEZED 403 / PLAN_NO_ORG 403 / **PLAN_IDENTITY_MISSING 401** / PLAN_FROZEN→已订正 / 其余平台错误
+- QA 需覆盖：normal 流程不触发（回归）；防御场景 current_user 无 id 键 → 401
+
+### 结论 2：saved_keywords.project_id 终裁 = 不可用（实跑三重证据）
+- ① `save_keywords`（keyword_research_repository.py:43）**全仓零调用**（仅定义，死代码）→ project_id **从未被实际写入**
+- ② 前端不传 project_id（grep frontend/src 零命中）→ 无外部来源
+- ③ 无 projects 表（59 表 0 命中）、无外键 → 无关联实体
+- → **project_id 与组织无任何关系**，不构成第二归属链；P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
+- 附：saved_keywords 实际写入路径待确认（seo_keywords.py 拦截点 /keywords/track 落表）——P1b 开工时以实际写入路径为准核对**（若是死代码，saved_keywords 可能根本无存量，需复核）**
