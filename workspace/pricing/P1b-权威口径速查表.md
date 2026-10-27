@@ -1754,3 +1754,50 @@ AC-43 路径 A：`reset_quota_engine_for_tests()` 改为**清 `quota_usage` 表*
 | AC-40 探针 | ❌ `used=1`（应 4）|
 | 事项③ | ❌ 仍裸 `HTTPException(403)` |
 | 门禁 | 9/9 全绿（**未覆盖 AC-40 与 xfail 数**）|
+
+## §43 ⭐⭐⭐ **AC-40 实跑成立**（`used=4`）+ **AC-29 实跑成立**（响应体层）→ 抓出 @qa 的 xfail 是**测错层**造成的假缺口
+
+### 43.1 ⭐ AC-40 **实跑成立**（我复刻 `main.py` lifespan 的调用方式做探针）
+@backend 已按**方案 A** 修（`asyncio.run` 已删除）：
+- `backend/main.py:222-230`（lifespan 内）：`engine = get_quota_engine()` → `n = await engine.rebuild_cache_from_db()` → 记 INFO；**`except` 仅 WARNING 不阻断启动** ✅
+- `backend/services/quota_engine.py:730-733`：`get_quota_engine()` docstring 已改为「只返回单例，不自行 asyncio.run（在 FastAPI 事件循环内调 asyncio.run 会崩循环）」✅
+- 位置正确：在「数据库连接正常」(:207) 与「定价配置加载完成」(:216) **之后** ✅
+
+⭐ **实跑探针 `probe_ac40_v2.py`**（隔离临时库，DB 预置 `usage_count=3`，**严格复刻 lifespan 的两行调用**）：
+```
+启动重建回填 key 数 = 1
+重建后 memory 缓存 = {'quota:org:777:ai_generation:2026-10': 3}
+消费 1 次后 used = 4  remaining=26  backend=memory
+✅ AC-40 成立 —— 重启后 used=4 >= 4（DB 的 3 未丢，无白拿满额）
+幂等：第一次={'quota:org:777:ai_generation:2026-10': 4}  第二次={...: 4}  -> ✅ 相同（非 2N）
+```
+→ ⭐ **AC-40 ✅ + AC-41 ✅（幂等非 2N）** —— 本轮最关键的一块**已闭合**。
+
+### 43.2 ⭐⭐ AC-29 **实跑成立**（响应体层）→ @qa 的 xfail 是**测错层**的假缺口
+@qa 在途把 `test_frequency_exceeded_data_plan_is_real_tier` 改成断言 `data.get("plan") == "专业版"` 并打上 xfail，理由「AC-29 未落地」。
+⭐ **实跑 `probe_ac29.py`**（直接调用 `main.quota_exceeded_handler`）：
+```
+异常对象 details.plan     = 'pro'        <- §24: 必须是机器码 pro ✅
+响应体 data.plan          = '专业版'      <- AC-29: 必须是中文名 ✅
+响应体 data.plan_id       = 'pro'        <- 机器码 ✅
+响应体 data.upgrade_url   = '/pricing'   ✅
+响应体 error_code         = 'QUOTA_EXCEEDED'
+响应体 message            = '您的专业版本月 1000 次AI 生成额度已用完（已用 1001/1000）。额度将于下月1日重置，或升级套餐立即提升。'
+✅ AC-29 成立（响应体层）
+```
+→ ⭐ **`main.py:654-655` 的 `plan_cn = PLAN_NAMES_CN.get(plan, plan) if plan else ...` 完全正确** → 响应体层**本来就成立**。
+→ ⚠️ **@qa 测的是「异常对象的 `exc.details`」**（那是 §24 规定的**机器码层**）→ **测错了对象** → 得出「未落地」的错误结论 → 又用 xfail 掩盖 → **全量 xfailed 2→3**。
+→ ⭐ **正确做法**：AC-29 的验收点应在 **handler 的 JSONResponse 输出**（响应体层）。已把 `probe_ac29.py` 的口径交给 @qa 复用。
+
+### 43.3 ⚠️ 仍未做：**事项③** `content_optimization.py:90`
+实查仍是裸 `raise HTTPException(status_code=403, detail="SEO 优化配额不足，请升级套餐或等待重置")` → **AC-25~27 未落地**。
+
+### 43.4 当前硬证据
+| 项 | 实跑 |
+|---|---|
+| 后端全量（仓库根）| **1169 passed / 34 skipped / 3 xfailed**（EXIT=0）—— ⚠️ xfail 多出的那条 = @qa 测错层 |
+| AC-40 探针 | ✅ `used=4`（应 4）|
+| AC-41 幂等 | ✅ 重建两次相同（非 2N）|
+| AC-29 探针 | ✅ 响应体 `data.plan='专业版'` / `details.plan='pro'` |
+| 事项③ | ❌ 仍裸 `HTTPException(403)` |
+| 门禁 | 9/9 全绿 |
