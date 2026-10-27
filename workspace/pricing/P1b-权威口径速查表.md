@@ -2412,3 +2412,96 @@ FAILED backend/tests/unit/test_p1b_quota_usage.py::test_ac34_db_write_failure_ra
 - P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
 - 前端 = 223 passed / 3 skipped / 20 files
 - 门禁 = **8/9**（唯一红 = P0 基线）
+
+
+---
+
+## §55 交付通道实况（**不是**投递失败）+ 契约 handler 完整可执行规格（2026-10-28 05:30 实跑）
+
+### 55.1 ⭐⭐ **投递通道实况：消息【已送达】，不是 queue_full 失败**
+我之前判断「@backend 10 次回执被 queue_full 吞掉」→ **本轮实跑修正**：
+- `~/.hermes/profiles/backend/runtime/bot_live_delivery/*.json` 共 **160 条**：`settled` **145** / `queued` **14** / `claimed` **1**
+- 我的 05:19 / 05:23 两单 → **状态 `settled`** → **消息确实进了他的收件箱** ✅
+- ⭐ **真正的现象是「他不再回执」**，不是「消息没到」→ **责任在我**：我把「无回执」误读为「无派单」→ 实际是他**读了但没回**（或他的回执路径坏了）。
+- ⚠️ **教训（写入长期约束）**：**`queued` 不等于「未送达」**；判定派单是否落地，要看 `bot_live_delivery/*.json` 的 `status` 字段，**不能只看 `message_agent` 返回的 `queued`**。
+
+### 55.2 ⭐ **当前 HEAD 与基线（我实跑校准，HEAD=`1bee2401`）**
+- 全量（**从仓库根**）= **1 failed / 1173 passed / 34 skipped / 2 xfailed**
+  - 唯一红 = `backend/tests/integration/test_content_optimization_routes.py::TestContentOptimizationRoutesIntegration::test_optimize_quota_exhausted_returns_403`
+- ⭐ **该测试 `:306` 自建 `FastAPI()`** → **@backend 改 `main.py` 救不了它** → 必须走 AC-46「抽 `register_contract_handlers(app)`，生产与测试同源」
+- 门禁 = **8/9**（`REAL_EXIT=1`，唯一红 = P0 基线 = 同一条）
+- 前端 = 223 passed / 3 skipped / 20 files
+- `main.py` mtime = 04:31（**早于我第 5 次重发**）→ @backend **尚未动 handler**；`grep AppException backend/main.py` = **0**
+
+### 55.3 ⭐⭐⭐ **契约 handler 完整可执行规格（@backend 可直接照做，无需再问）**
+
+**第 1 步 —— 新建 `backend/core/contract_handlers.py`**（归 @backend，`backend/core/` 是他的地盘）：
+```python
+# backend/core/contract_handlers.py
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from backend.core.exceptions import AppException, PLAN_NAMES_CN
+
+# 4 个契约类的精确状态码 + error_code
+_CONTRACT_STATUS = {
+    "PlanLimitExceededError":    (403, "PLAN_LIMIT_EXCEEDED"),
+    "PlanQuotaExceededError":    (429, "PLAN_QUOTA_EXCEEDED"),
+    "PlanFrozenError":           (403, "PLAN_FREEZED"),
+    "PlanNoOrgError":            (403, "PLAN_NO_ORG"),
+    "PlanIdentityMissingError":  (401, "PLAN_IDENTITY_MISSING"),
+}
+
+def register_contract_handlers(app: FastAPI) -> None:
+    # ① 基类兜底：覆盖全仓 20 个 AppException 子类
+    @app.exception_handler(AppException)
+    async def _app_exception_handler(request: Request, exc: AppException):
+        name = type(exc).__name__
+        status, code = _CONTRACT_STATUS.get(name, (500, "INTERNAL_ERROR"))
+        if name not in _CONTRACT_STATUS:
+            status = getattr(exc, "status_code", 500) or 500
+            code = getattr(exc, "error_code", None) or "INTERNAL_ERROR"
+        return JSONResponse(status_code=status, content={
+            "success": False,
+            "error_code": code,
+            "message": str(exc),
+            "data": {"plan_id": exc.details.get("plan"), "plan": PLAN_NAMES_CN.get(exc.details.get("plan"), exc.details.get("plan"))},
+        })
+    # ② 4 个契约类精确 handler（覆盖基类兜底的 500 默认值）
+    for exc_name, (status, code) in _CONTRACT_STATUS.items():
+        ...
+```
+⭐ **要点**：
+- **必须**用 `backend.core.exceptions` 那一份 `AppException`（**双导入路径**：`core.exceptions` 是另一个模块对象 → 注册错 = 假绿）
+- 契约异常类定义在 `backend/services/resource_quota.py` → handler 里**惰性 import**（避免循环依赖）
+- `data.plan` = **中文名** / `data.plan_id` = **机器码**（§24 三层契约）
+- `details["plan"]` 异常层 = **机器码**（`check_and_raise` 传 `plan=plan_id`，`:653/:673/:682` 三处现仍 `plan=cn_plan`）
+- **清掉重复注册**：`core.exceptions.QuotaExceededError` 与 `backend.core.exceptions.QuotaExceededError` 现在注册了两遍 → 只保留 `backend.core.*` 那份
+
+**第 2 步 —— `backend/main.py` 调用**：
+```python
+from backend.core.contract_handlers import register_contract_handlers
+# app 创建之后、任何路由注册之前
+register_contract_handlers(app)
+```
+
+**第 3 步 —— @qa 改那条红测试（`:306`）**：
+```python
+from backend.core.contract_handlers import register_contract_handlers
+app = FastAPI()
+register_contract_handlers(app)   # ← 与生产同源
+```
+（**禁止**继续自建 handler；**禁止**把断言放宽成 `in (403, 500)`）
+
+**第 4 步 —— 验收（我实跑，不是自报）**：
+| 项 | 判据 |
+|---|---|
+| 契约 403 用例 | `test_optimize_quota_exhausted_returns_403` **转绿** |
+| 全量 | **0 failed** / xfail **仍 = 2** |
+| 门禁 | **9/9 全绿** 且 `REAL_EXIT=0` |
+| 生产 app 实跑 | `TestClient(backend.main:app, raise_server_exceptions=False)` → 4 类契约异常各抛一次 → 403/429/403/403/401 + error_code 对 |
+| 重复注册 | `app.exception_handlers` 中同一异常类**只出现一次** |
+| 基类覆盖 | `app.exception_handlers` 中**必须**含 `backend.core.exceptions.AppException` |
+
+### 55.4 ⭐ **`details.plan` 三层契约的唯一改动点（重申，避免歧义）**
+`backend/services/resource_quota.py` 的 `check_and_raise` —— **三处** `plan=cn_plan` → `plan=plan_id`（`:653` / `:673` / `:682`）→ 异常层 `details["plan"]` = 机器码 ✅（中文名仍在**响应体** `data.plan` 与 **message** 里）。
+→ ⭐ **只改这三处**，**不动** `core/exceptions.py` 基类 `QuotaExceededError`（它本就是机器码）。
