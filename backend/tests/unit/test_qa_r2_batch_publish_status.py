@@ -7,9 +7,37 @@ CONTENT = {"title": "QA", "content": "QA 正文"}
 
 
 def test_unconfigured_platforms_counts_match_failed_status():
-    res = asyncio.run(BatchPublishService().publish_batch(
-        content=CONTENT, platforms=["zhihu", "wechat"], platform_configs={},
-    ))
+    # P1a 方案 A（@orchestrator 协调）：79e744de 后 publish_batch 的 user_id 必填（缺失抛
+    # PlanQuotaExceededError 429）—— 修掉静默跳过预检的真实额度绕过口（PM 决策 14 方案 A）。
+    # 本用例测「平台未配置 → 整批 failed，results/计数与 status 一致」（BUG-020 回归），
+    # **不是额度拦截**（额度拦截由 test_p1a_* 系列负责）→ 补 pro 组织 + 临时用户使预检放行，
+    # 断言一字不动。范式照抄 test_router_top_level_success_false_when_failed：
+    # 独立临时 ID 999000001（不碰 id=1——避免污染 test_quota_subject_user_isolation）。
+    _TMP_UID = 999_000_002
+    _TMP_ORG = 999_000_002
+    from backend.core.database_config import db_manager
+    db_manager.execute_update(
+        "INSERT INTO organizations (id, name, plan) VALUES (?, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET plan=excluded.plan",
+        [_TMP_ORG, "r2-test-org-b", "pro"],
+    )
+    db_manager.execute_update(
+        "INSERT INTO users "
+        "(id, username, password_hash, organization_id, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+        "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
+        [_TMP_UID, f"r2_test_b_{_TMP_UID}", "x", _TMP_ORG],
+    )
+    try:
+        res = asyncio.run(BatchPublishService().publish_batch(
+            content=CONTENT, platforms=["zhihu", "wechat"], platform_configs={},
+            user_id=_TMP_UID,
+        ))
+    finally:
+        # 清理：只删自己的临时数据，绝不触碰 id=1
+        db_manager.execute_update("DELETE FROM users WHERE id = ?", [_TMP_UID])
+        db_manager.execute_update("DELETE FROM organizations WHERE id = ?", [_TMP_ORG])
+
     assert res.status.value == "failed"
     assert res.total == 2
     assert res.failed_count == 2 and res.success_count == 0
