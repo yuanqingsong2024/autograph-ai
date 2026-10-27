@@ -1,0 +1,201 @@
+/**
+ * error-handler P1a 错误契约测试
+ *
+ * 覆盖：
+ * - 429 PLAN_QUOTA_EXCEEDED → QUOTA_EXCEEDED（额度型，升级引导）
+ * - 403 PLAN_LIMIT_EXCEEDED / PLAN_FREEZED / PLAN_NO_ORG → 细分类型
+ * - 裸 403（无 error_code）仍为 PERMISSION_DENIED（不回退既有行为）
+ * - error_code 优先级高于 HTTP status
+ * - upgrade_url / contact_sales / limit / current / plan / reset_at 渲染
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { showFriendlyError } from "@/utils/error-handler";
+
+// Mock element-plus 通知/消息（不渲染真实 UI）
+vi.mock("element-plus", () => ({
+  ElMessage: vi.fn(),
+  ElMessageBox: { confirm: vi.fn() },
+  ElNotification: vi.fn(),
+}));
+
+import { ElNotification, ElMessage } from "element-plus";
+
+function extractNotification() {
+  const call = (ElNotification as unknown as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[0];
+  return call ?? null;
+}
+
+function planQuotaError(overrides: Record<string, unknown> = {}) {
+  return {
+    response: {
+      status: 429,
+      data: {
+        error_code: "PLAN_QUOTA_EXCEEDED",
+        title: "本月额度已用完",
+        detail: "您专业版本月 30 次 AI 生成额度已用完（已用 30/30）",
+        status: 429,
+        data: {
+          quota_type: "ai_generation",
+          limit: 30,
+          current: 30,
+          reset_at: "",
+          plan: "专业版",
+          plan_id: "pro",
+          upgrade_url: "/pricing?upgrade=pro",
+          contact_sales: null,
+        },
+        ...overrides,
+      },
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("P1a 错误契约 · 429 额度超限", () => {
+  it("PLAN_QUOTA_EXCEEDED 映射为 QUOTA_EXCEEDED，标题为额度语境", () => {
+    showFriendlyError(planQuotaError());
+    const n = extractNotification();
+    expect(n?.title).toBe("本月额度已用完");
+    expect(n?.type).toBe("warning");
+  });
+
+  it("升级套餐按钮 href 使用 data.upgrade_url", () => {
+    showFriendlyError(planQuotaError());
+    const n = extractNotification();
+    expect(n?.dangerouslyUseHTMLString).toBe(true);
+    expect(n?.message).toContain('data-testid="upgrade-link"');
+    expect(n?.message).toContain('href="/pricing?upgrade=pro"');
+    expect(n?.message).toContain("升级套餐");
+  });
+
+  it("额度语境填入已用 x/y 与套餐名", () => {
+    showFriendlyError(planQuotaError());
+    const n = extractNotification();
+    expect(n?.message).toContain("已用 30/30");
+    expect(n?.message).toContain("当前套餐：专业版");
+  });
+
+  it("reset_at 非空时提示重置时间", () => {
+    showFriendlyError(
+      planQuotaError({
+        data: {
+          ...planQuotaError().response.data.data,
+          reset_at: "2026-11-01",
+        },
+      }),
+    );
+    const n = extractNotification();
+    expect(n?.message).toContain("额度将于 2026-11-01 重置");
+  });
+
+  it("未带 upgrade_url 时降级为 /pricing", () => {
+    showFriendlyError(
+      planQuotaError({
+        data: {
+          ...planQuotaError().response.data.data,
+          upgrade_url: undefined,
+        },
+      }),
+    );
+    const n = extractNotification();
+    expect(n?.message).toContain('href="/pricing"');
+  });
+});
+
+describe("P1a 错误契约 · 403 细分", () => {
+  function forbiddenError(
+    errorCode: string,
+    data: Record<string, unknown> = {},
+  ) {
+    return {
+      response: {
+        status: 403,
+        data: { error_code: errorCode, detail: "test", data },
+      },
+    };
+  }
+
+  it("PLAN_LIMIT_EXCEEDED → 资源超限型（升级引导）", () => {
+    showFriendlyError(
+      forbiddenError("PLAN_LIMIT_EXCEEDED", {
+        upgrade_url: "/pricing?upgrade=agency",
+      }),
+    );
+    const n = extractNotification();
+    expect(n?.title).toBe("资源总量超限");
+    expect(n?.message).toContain('href="/pricing?upgrade=agency"');
+  });
+
+  it("PLAN_FREEZED → 冻结型（升级解锁）", () => {
+    showFriendlyError(
+      forbiddenError("PLAN_FREEZED", { upgrade_url: "/pricing?upgrade=pro" }),
+    );
+    const n = extractNotification();
+    expect(n?.title).toBe("套餐已冻结");
+    expect(n?.message).toContain("升级套餐");
+  });
+
+  it("PLAN_NO_ORG → 无组织型（联系管理员，无升级按钮）", () => {
+    showFriendlyError(forbiddenError("PLAN_NO_ORG"));
+    const n = extractNotification();
+    expect(n?.title).toBe("尚未加入组织");
+    expect(n?.message).not.toContain('data-testid="upgrade-link"');
+    expect(n?.message).toContain("请联系管理员将您加入组织");
+  });
+
+  it("裸 403（无 error_code）仍为 PERMISSION_DENIED", () => {
+    showFriendlyError({
+      response: { status: 403, data: { detail: "forbidden" } },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("权限不足");
+  });
+});
+
+describe("P1a 错误契约 · 优先级与既有行为", () => {
+  it("error_code 优先于 HTTP status（429 账号但错误码为 500 语义 → 走 error_code）", () => {
+    // 实测：错误码来自顶层 error_code，status 是 500 也可被细分覆盖
+    showFriendlyError({
+      response: {
+        status: 500,
+        data: {
+          error_code: "PLAN_QUOTA_EXCEEDED",
+          data: { upgrade_url: "/pricing?upgrade=pro" },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("本月额度已用完");
+  });
+
+  it("非 P1a 错误（无 error_code）行为不变：403 权限、404 资源、422 校验", () => {
+    showFriendlyError({ response: { status: 404, data: {} } });
+    expect(extractNotification()?.title).toBe("资源不存在");
+    vi.clearAllMocks();
+    showFriendlyError({ response: { status: 422, data: {} } });
+    expect(extractNotification()?.title).toBe("数据验证失败");
+  });
+
+  it("detail 消息保留（兼容非 P1a 错误）", () => {
+    showFriendlyError({
+      response: { status: 400, data: { detail: "自定义校验消息" } },
+    });
+    const n = extractNotification();
+    expect(n?.message).toContain("自定义校验消息");
+  });
+
+  it("showActions:false 时走 ElMessage 简单提示", () => {
+    // 无 actions 路径由 showActions:false 触发（ElMessage 简单提示）；
+    // 默认 showActions:true 且有 actions 配置的错误走 ElNotification（上方用例覆盖）
+    showFriendlyError(
+      { response: { status: 400, data: { detail: "test" } } },
+      { showActions: false },
+    );
+    expect(ElMessage).toHaveBeenCalled();
+    expect(ElNotification).not.toHaveBeenCalled();
+  });
+});

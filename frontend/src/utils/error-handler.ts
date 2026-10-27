@@ -8,10 +8,21 @@ import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 // ==================== 类型定义 ====================
 
 /** HTTP 状态码映射 */
-type HttpStatus = 400 | 401 | 403 | 404 | 422 | 500 | 502 | 503 | 504;
+type HttpStatus = 400 | 401 | 403 | 404 | 422 | 429 | 500 | 502 | 503 | 504;
 
 /** 错误代码 */
-type ErrorCode = "ECONNABORTED" | "NETWORK_ERROR" | "ERR_NETWORK" | "ERR_TIMEOUT";
+type ErrorCode =
+  | "ECONNABORTED"
+  | "NETWORK_ERROR"
+  | "ERR_NETWORK"
+  | "ERR_TIMEOUT";
+
+/** 服务端业务错误码（P1a 额度/套餐契约，见 api_response.py AppException） */
+type ServerErrorCode =
+  | "PLAN_QUOTA_EXCEEDED"
+  | "PLAN_LIMIT_EXCEEDED"
+  | "PLAN_FREEZED"
+  | "PLAN_NO_ORG";
 
 /** 错误消息配置 */
 interface ErrorMessageConfig {
@@ -22,11 +33,30 @@ interface ErrorMessageConfig {
   duration: number;
 }
 
+/** P1a 额度错误附带数据（后端 data 字段） */
+interface QuotaErrorData {
+  quota_type?: string;
+  limit?: number;
+  current?: number;
+  reset_at?: string;
+  plan?: string;
+  plan_id?: string;
+  upgrade_url?: string;
+  contact_sales?: string | null;
+}
+
 /** HTTP 错误（axios 形状） */
 interface HttpErrorLike {
   response?: {
     status?: number;
-    data?: { detail?: string; message?: string };
+    data?: {
+      detail?: string;
+      message?: string;
+      /** 服务端业务错误码（P1a 契约，顶层） */
+      error_code?: string;
+      /** P1a 额度错误附带数据（可在顶层或嵌在 data 内） */
+      data?: QuotaErrorData;
+    };
   };
   code?: string;
   message?: string;
@@ -209,6 +239,39 @@ const ERROR_MESSAGES = {
     duration: 8000,
   },
 
+  // P1a 套餐额度错误（后端 error_code 细分，见 api_response.py AppException）
+  QUOTA_EXCEEDED: {
+    title: "本月额度已用完",
+    message: "您当前套餐的本月额度已用完",
+    actions: ["升级套餐以立即提升额度"],
+    type: "warning",
+    duration: 10000,
+  },
+
+  PLAN_LIMIT_EXCEEDED: {
+    title: "资源总量超限",
+    message: "您的套餐资源总量已达上限",
+    actions: ["升级套餐以增加资源额度"],
+    type: "warning",
+    duration: 8000,
+  },
+
+  PLAN_FREEZED: {
+    title: "套餐已冻结",
+    message: "您的套餐已降级，超出额度的资源已被冻结",
+    actions: ["升级套餐以解锁全部资源"],
+    type: "warning",
+    duration: 8000,
+  },
+
+  PLAN_NO_ORG: {
+    title: "尚未加入组织",
+    message: "您当前没有所属组织，无法执行此操作",
+    actions: ["请联系管理员将您加入组织"],
+    type: "warning",
+    duration: 8000,
+  },
+
   // 数据采集错误
   COLLECTION_ERROR: {
     title: "数据采集失败",
@@ -284,12 +347,32 @@ function getErrorTypeByStatus(status: number): string {
     403: "PERMISSION_DENIED",
     404: "NOT_FOUND",
     422: "VALIDATION_ERROR",
+    429: "QUOTA_EXCEEDED",
     500: "SERVER_ERROR",
     502: "SERVER_ERROR",
     503: "SERVER_ERROR",
     504: "TIMEOUT_ERROR",
   };
   return statusMap[status] || "BUSINESS_ERROR";
+}
+
+/**
+ * 按服务端业务错误码映射错误类型（P1a 额度/套餐契约）
+ *
+ * 优先级高于 HTTP 状态码：后端错误响应形如
+ * { error_code, data: { quota_type, limit, current, upgrade_url, ... } }，
+ * 同一状态码（如 403）可能承载多种产品语义，必须按 error_code 细分。
+ */
+const SERVER_ERROR_CODE_MAP: Record<ServerErrorCode, string> = {
+  PLAN_QUOTA_EXCEEDED: "QUOTA_EXCEEDED",
+  PLAN_LIMIT_EXCEEDED: "PLAN_LIMIT_EXCEEDED",
+  PLAN_FREEZED: "PLAN_FREEZED",
+  PLAN_NO_ORG: "PLAN_NO_ORG",
+};
+
+function getErrorTypeByServerCode(code: string | undefined): string | null {
+  if (!code) return null;
+  return SERVER_ERROR_CODE_MAP[code as ServerErrorCode] || null;
 }
 
 /**
@@ -322,6 +405,7 @@ export function showFriendlyError(
   // 确定错误类型
   let errorType = "BUSINESS_ERROR";
   let customMessage: string | null = null;
+  let quotaData: QuotaErrorData | null = null;
 
   const err = error as HttpErrorLike;
 
@@ -329,8 +413,13 @@ export function showFriendlyError(
     // HTTP错误
     const status = err.response.status;
     const data = err.response.data;
-    errorType = getErrorTypeByStatus(status ?? 0);
+    // P1a 契约：error_code 优先于 HTTP status（同一状态码承载多种产品语义，
+    // 如 403 可能是 PLAN_LIMIT_EXCEEDED / PLAN_FREEZED / PLAN_NO_ORG）
+    const serverCode = data?.error_code;
+    const serverType = getErrorTypeByServerCode(serverCode);
+    errorType = serverType || getErrorTypeByStatus(status ?? 0);
     customMessage = (data?.detail || data?.message) as string | null;
+    quotaData = data?.data || null;
   } else if (err.code) {
     // 网络错误
     errorType = getErrorTypeByCode(err.code) || "NETWORK_ERROR";
@@ -358,12 +447,58 @@ export function showFriendlyError(
     fullMessage += `\n详细信息：${customMessage}`;
   }
 
+  // P1a 额度语境：填入 data 字段（已用 x/y、套餐名、重置时间）
+  if (quotaData) {
+    const detailParts: string[] = [];
+    if (
+      typeof quotaData.current === "number" &&
+      typeof quotaData.limit === "number"
+    ) {
+      detailParts.push(`已用 ${quotaData.current}/${quotaData.limit}`);
+    }
+    if (quotaData.plan) {
+      detailParts.push(`当前套餐：${quotaData.plan}`);
+    }
+    if (quotaData.reset_at) {
+      detailParts.push(`额度将于 ${quotaData.reset_at} 重置`);
+    }
+    if (detailParts.length > 0) {
+      fullMessage += `\n${detailParts.join("；")}`;
+    }
+  }
+
+  // 升级 / 联系销售 按钮（P1a 引导）
+  // 注：PLAN_NO_ORG 是「加入组织」场景，不走升级引导（无 upgrade_url 时
+  //     也不额外生成 /pricing 按钮，避免误导用户去升级）
+  const isUpgradeError = [
+    "QUOTA_EXCEEDED",
+    "PLAN_LIMIT_EXCEEDED",
+    "PLAN_FREEZED",
+  ].includes(errorType);
+  const upgradeUrl =
+    quotaData?.upgrade_url || (isUpgradeError ? "/pricing" : null);
+  const contactSales = quotaData?.contact_sales;
+
   // 显示错误通知
   if (showActions && errorConfig.actions && errorConfig.actions.length > 0) {
     // 使用通知显示，包含操作建议
     const actionsHtml = errorConfig.actions
       .map((action: string, index: number) => `${index + 1}. ${action}`)
       .join("<br>");
+
+    const actionBarHtml = [
+      upgradeUrl
+        ? `<a class="el-button el-button--primary el-button--small" data-testid="upgrade-link" href="${upgradeUrl}" style="text-decoration:none; margin-right:8px;">升级套餐</a>`
+        : "",
+      contactSales
+        ? `<a class="el-button el-button--default el-button--small" data-testid="contact-sales-link" href="mailto:${contactSales}" style="text-decoration:none; margin-right:8px;">联系销售</a>`
+        : "",
+      onRetry
+        ? '<button class="el-button el-button--default el-button--small" onclick="window.retryLastOperation()">重试</button>'
+        : "",
+    ]
+      .filter(Boolean)
+      .join("");
 
     (ElNotification as unknown as (opts: ElNotificationOptions) => void)({
       title: errorConfig.title,
@@ -375,8 +510,10 @@ export function showFriendlyError(
           <div style="margin-top: 5px; font-size: 12px; line-height: 1.6;">
             ${actionsHtml}
           </div>
+          <div style="margin-top: 10px;">
+            ${actionBarHtml}
+          </div>
         </div>
-        ${onRetry ? '<div style="margin-top: 10px;"><button class="el-button el-button--primary el-button--small" onclick="window.retryLastOperation()">重试</button></div>' : ""}
       `,
       type: errorConfig.type,
       duration: errorConfig.duration,
@@ -402,6 +539,7 @@ export function showFriendlyError(
     context,
     error,
     message: fullMessage,
+    quotaData,
   });
 }
 
@@ -410,10 +548,7 @@ export function showFriendlyError(
  * @param {string} message - 成功消息
  * @param {Object} options - 配置选项
  */
-export function showSuccess(
-  message: string,
-  options: ShowSuccessOptions = {},
-) {
+export function showSuccess(message: string, options: ShowSuccessOptions = {}) {
   const { duration = 3000, showClose = true } = options;
 
   ElMessage({
@@ -466,10 +601,7 @@ export function showWarning(message: string, actions: string[] = []) {
  * @param {string} message - 确认消息
  * @param {Object} options - 配置选项
  */
-export function showConfirm(
-  message: string,
-  options: ShowConfirmOptions = {},
-) {
+export function showConfirm(message: string, options: ShowConfirmOptions = {}) {
   const {
     title = "确认操作",
     confirmButtonText = "确定",
@@ -477,11 +609,13 @@ export function showConfirm(
     type = "warning",
   } = options;
 
-  return (ElMessageBox.confirm as unknown as (
-    message: string,
-    title: string,
-    options: ShowConfirmOptions,
-  ) => Promise<unknown>)(message, title, {
+  return (
+    ElMessageBox.confirm as unknown as (
+      message: string,
+      title: string,
+      options: ShowConfirmOptions,
+    ) => Promise<unknown>
+  )(message, title, {
     confirmButtonText,
     cancelButtonText,
     type,
@@ -504,8 +638,7 @@ export function handleApiError(
   if (error === "cancel") {
     return;
   }
-  const errMsg =
-    error instanceof Error ? error.message : String(error ?? "");
+  const errMsg = error instanceof Error ? error.message : String(error ?? "");
   if (errMsg === "cancel") {
     return;
   }
