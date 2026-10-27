@@ -2460,3 +2460,36 @@ pytest backend/tests/unit/test_p1a_*.py -q  →  65 passed
 `2e9bc26a`（错误契约扩展 + 未知 plan 归一化 + Stripe webhook 安全默认 + 自检扩展）
 `813c4192`（三维拦截接入路由 + 批量入口根治 + 写库带 org_id）
 `332c6f41`（文案/错误码对齐契约 §4.1：FEATURE_NAMES_CN 定稿去后缀 + 唯一来源 service 层 + PLAN_FREEZED）
+
+
+---
+
+## 十六、2026-10-27 16:20 · 门禁保持 7/7 全绿 + 门禁自身漏洞修正
+
+### ⭐ 发现并修正**门禁自身的漏洞**（第 7 道）
+`p1a_message_contract_check.py` 的「禁止措辞」检出项**未计入 `failures`** → **检出却仍报绿**（假阴性）。
+- 触发：@backend 新增 `REASON_NO_ORG` 分支时文案含 `套餐不包含` → 门禁打印了 ❌ 但退出码仍是 0
+- 修正：commit `f7e58a96`（检出即计入 failures）→ 修正后立即正确判红，@backend 随即修掉措辞（`1b53caaf`）
+- **教训**：门禁自身的失败路径也必须自测 —— 「打印了错误」≠「返回了失败」
+
+### @backend 新增第 7 档（`REASON_NO_ORG`）
+`80ee2cbe`：发布额度**强制按组织计数**（PM 决策 14 方案 A）—— `publish` 的 `org_id=None` **显式拒绝**（`REASON_NO_ORG`），不再按 user_id 静默降级。
+- 理由：`resource_quota.py` 原本 `if org_id is None: org_id = get_user_org_id(...)` → user_id 为 0 时解析不出组织 → **按 user 计数或整体跳过** = 额度绕过漏洞
+- 文案：`当前账号未归属任何组织，无法按组织额度发布；请联系管理员加入组织后重试。`
+- ⚠️ 这是一份**契约 6 档之外的新档位** → 需在契约 §4.1 补第 7 档（@backend 侧已合规，门禁 7/7 仍全绿）
+
+### @qa 断言增强
+`4fc04103`：free 档发布拦截断言增强 —— 断言 `data.plan` / 结构化字段 / 中文**正则**（不写死旧文案）→ 与「文案逐档固定但套餐名/数量动态」的口径相容 ✅
+
+### 当前状态（16:20 实跑）
+```
+门禁 7/7 全绿 ✅ ｜ P1a 自身测试 65 passed ✅ ｜ 在途文件：仅 scripts/（门禁自身，已入库）
+P0 基线全量 1118 passed ✅
+```
+
+### 🔴 仍待完成（两单在途，均已派）
+1. **`batch_operations.py` 5 项**（@backend）：4 个 POST 路由零鉴权 + `delete_items_by_type:184` 无 ownership → **可删任意用户的 `publish_records` → 计数归零 = 免费版无限发布**（实跑确认 `get_current_user` 在该文件零命中）
+2. **冻结态集成用例**（@qa）：现 65 个 P1a 测试中**无冻结态触发用例**（仅断言 `PlanFrozenError.__name__` 存在）
+
+### ⓘ 核实：PM 决策编号**无跳号**
+实跑 `grep "^## 决策"` → 决策 1~17 连续（含 8b / 14b / 14c / 14d 子决策）。PM 自述「决策 22」为**误记**（实际 17 项 + 子决策），非缺陷。
