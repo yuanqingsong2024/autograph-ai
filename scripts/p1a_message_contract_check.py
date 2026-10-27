@@ -97,6 +97,16 @@ MESSAGE_TEMPLATES = [
         "tail": "请联系管理员加入组织后重试。",
         "note": "当前账号未归属任何组织，无法按组织额度{动作}；请联系管理员加入组织后重试。",
     },
+    {
+        # 第 8 档（2026-10-27 补）：publish_batch 的 user_id 改必填后，
+        # 「缺身份」分支原本复用 PlanQuotaExceededError(429) → 前端显示「等下月重置」，
+        # 而用户该做的是**重新登录**。归因是认证问题 → 必须 401 PLAN_IDENTITY_MISSING。
+        # 不得复用 429（白等一个计费周期）/ 403 PLAN_NO_ORG（引导不同：加入组织 vs 重新登录）。
+        "id": "⑧ 身份缺失(401 PLAN_IDENTITY_MISSING)",
+        "must": ["当前请求缺少用户身份", "无法进行额度校验", "请重新登录后重试"],
+        "tail": "请重新登录后重试。",
+        "note": "当前请求缺少用户身份，无法进行额度校验；请重新登录后重试。",
+    },
 ]
 
 # 已知「禁止出现的错误措辞」—— 实现里出现即判漂移
@@ -362,6 +372,80 @@ def main() -> int:
         failures.append("REASON_NO_ORG 仍走 429 通道")
     else:
         print("   ✅ `REASON_NO_ORG` 不再落 429 通道")
+
+    # ── [5] 第 7 档在路由层不得被裸 HTTPException 绕过 ──────────────────────
+    # 背景（指挥官 2026-10-27 实跑发现 @backend 在途代码）：
+    #   `raise HTTPException(status_code=403, detail="当前账号未归属任何组织…")`
+    #   → main.py:485 的 error_code_map 把 403 映射成 **FORBIDDEN**（不是 PLAN_NO_ORG）
+    #   → 响应体只有 {status, error_code, message, timestamp}，**没有 data 字段**
+    #   → 前端读不到 data.upgrade_url / data.plan_id
+    #   → 第 7 档在这类入口整档失效，用户看不到「请加入组织」的引导。
+    # 只有 `raise PlanNoOrgError(` 才走 AppException 分支 → 产出 PLAN_NO_ORG + data。
+    print("\n── [5] 第 7 档路由层可达性（不得被裸 HTTPException 绕过）──")
+    router_hits = []
+    for rpath in sorted((PY / "routers").glob("*.py")):
+        rsrc = read(rpath)
+        if not rsrc:
+            continue
+        for m in re.finditer(r"HTTPException\s*\(", rsrc):
+            seg = rsrc[m.start():m.start() + 400]
+            # 只看紧邻的 status_code/detail 是否表达「未归属任何组织」
+            if "未归属任何组织" in seg or "未加入组织" in seg:
+                line_no = rsrc[:m.start()].count("\n") + 1
+                router_hits.append(f"{rpath.name}:{line_no}")
+    if router_hits:
+        for h in router_hits:
+            print(f"   ❌ {h} 用裸 `HTTPException(...)` 表达「未归属任何组织」→ error_code 会变成 FORBIDDEN 且无 data 字段")
+        failures.append(
+            f"第7档被裸 HTTPException 绕过（{len(router_hits)} 处）—— 须改用 `raise PlanNoOrgError(`"
+        )
+    else:
+        print("   ✅ 路由层无裸 `HTTPException` 表达「未归属任何组织」（均走 PlanNoOrgError）")
+
+    # ── [6] 第 8 档 PLAN_IDENTITY_MISSING 可达性（401，不是 429）────────────
+    # 为什么单列：第 8 档归因是**认证问题**（请求没带身份），
+    # 历史上它复用 PlanQuotaExceededError(429) → 前端显示「本月额度已用完，等下月重置」，
+    # 而用户该做的是**重新登录** → 白等一个计费周期。
+    # 同时不得复用 403 PLAN_NO_ORG（第 7 档引导「加入组织」，语义不同）。
+    print("\n── [6] 第 8 档 PLAN_IDENTITY_MISSING 可达性校验 ──")
+    # ⚠️ 检查范围必须含 batch_publish_service.py —— `raise PlanIdentityMissingError(` 在那里，
+    #    而 `full` 只含 resource_quota.py + resource_quota_service.py（类定义所在）。
+    bps = read(PY / "services" / "batch_publish_service.py")
+    scope = full + "\n" + bps
+    if "PLAN_IDENTITY_MISSING" not in full:
+        print("   ❌ 实现里找不到 `PLAN_IDENTITY_MISSING`（第 8 档整档未实现？）")
+        failures.append("缺 PLAN_IDENTITY_MISSING")
+    else:
+        print("   ✅ 已使用 `PLAN_IDENTITY_MISSING`")
+    if re.search(r"raise\s+PlanIdentityMissingError\s*\(", scope):
+        print("   ✅ 存在 `raise PlanIdentityMissingError(`（第 8 档可达）")
+    else:
+        print("   ❌ 全仓没有 `raise PlanIdentityMissingError(` —— 第 8 档不可达（只有类定义）")
+        failures.append("第8档不可达（零 raise PlanIdentityMissingError）")
+    # 第 8 档必须是 401，且不得落进 429 通道
+    # ⚠️ 实现里 401 可能写成 int（`401,`）或 str（`"401",`）—— 两种都要认
+    idm = re.search(r"class\s+PlanIdentityMissingError[\s\S]{0,1200}?super\(\)\.__init__\(", full)
+    if idm:
+        seg = full[idm.start():idm.start() + 1200]
+        if re.search(r'["\']?401["\']?\s*,', seg):
+            print("   ✅ 第 8 档 status_code = 401")
+        else:
+            print("   ❌ 第 8 档 status_code 不是 401")
+            failures.append("第8档 status_code 非 401")
+        if "PLAN_IDENTITY_MISSING" in seg:
+            print("   ✅ 第 8 档 error_code = PLAN_IDENTITY_MISSING")
+        else:
+            print("   ❌ 第 8 档 error_code 不是 PLAN_IDENTITY_MISSING")
+            failures.append("第8档 error_code 错")
+    else:
+        print("   ❌ 找不到 `class PlanIdentityMissingError` 定义")
+        failures.append("第8档类定义缺失")
+    # 缺身份分支不得再抛 429（检查范围 scope 已含 batch_publish_service.py）
+    if re.search(r"user_id\s+is\s+None[\s\S]{0,400}PlanQuotaExceededError\s*\(", scope):
+        print("   ❌ 「缺身份」分支仍抛 `PlanQuotaExceededError`（429）—— 应为 401 PLAN_IDENTITY_MISSING")
+        failures.append("缺身份分支仍走 429 通道")
+    else:
+        print("   ✅ 「缺身份」分支不落 429 通道")
 
     # ── 结论 ─────────────────────────────────────────────────
     print("\n" + "═" * 60)
