@@ -1472,3 +1472,60 @@ QUOTA_SERVICE = services/resource_quota_service.py
     ▸ 归属链 WARNING 口径不符（3 项）
 ```
 → 其余 8 道全绿；第 9 道的红 = **真实实现缺口**（非误报），由 @backend 在 P1b 收口时修。
+
+## §37 ⭐⭐ B 形态三条硬语义实跑核销（AC-32/33/34 全部成立）+ ⭐ 抓出 **memory 模式重启丢额度** 真缺口
+
+### 37.1 @backend 的 B 形态实现（工作区在途，未提交）
+`backend/services/quota_engine.py`（+207/-36）：
+| 符号 | 行 | 作用 |
+|---|---|---|
+| `_usage_table_available()` | 280 | 探测 `quota_usage` 表可用性（缓存结果） |
+| `_get_db_usage()` | 292 | 读当月累计（**权威值**），表不存在→抛错 |
+| `rebuild_redis_from_db()` | 308 | Redis 重建（复用 `_monthly_key`），返回回填 key 数 |
+| `_persist_usage()` | 528 | UPSERT 原子自增 |
+| `check_and_decrement()` | 377 | 双分支：**redis 模式 DB 权威判定** / **memory 模式内存判定 + write-through** |
+
+### 37.2 ⭐ 三条硬语义**实跑全部成立**（隔离库，非采信代码自证）
+| AC | 语义 | 实跑结果 | 结论 |
+|---|---|---|---|
+| **AC-32** | 重建幂等 | 重建 1 次 → `{quota:org:777:ai_generation:2026-10: 3}`；重建 2 次 → **值相同**（非 2N） | ✅ 成立 |
+| **AC-33** | 丢数恢复 | 缓存空 + DB=5 → 消费 `used=6`（按 DB 权威 5+1，非缓存 0+1） | ✅ 成立 |
+| **AC-34** | DB 写失败不得返回成功 | 只读库 → `OperationalError: attempt to write a readonly database` **上抛**，不放行 | ✅ 成立 |
+
+⚠️ 第一次探测我用了错误签名（`check_and_decrement(..., limit=30)`）→ 抛 `TypeError` → **AC-34 的「✅」曾是假阳性**；改用真实签名 `check_and_decrement(subject, plan, feature, amount=1)`（限额由 plan 内部推导）后重跑，AC-34 才是**真异常**成立。
+→ **纪律**：断言「✅」前必须确认异常类型是**目标异常**，不是 API 用错导致的 TypeError。
+
+### 37.3 ⭐⭐ 真缺口：memory 模式「重启丢额度」
+`REDIS_ENABLE` **默认 false**（`quota_engine.py:229-231`）= **线上默认配置** → 走 memory 分支：
+```
+memory 分支 = _memory_check_and_decrement(...)   ← 判定依据 = 进程内内存计数
+            + _persist_usage(...)  write-through 写 DB
+```
+→ ⭐ **DB 只被写、不被读**（`_get_db_usage` 只在 redis 分支调用）→ 判定与权威源脱钩。
+
+**实跑复现**（隔离库）：
+```
+[进程 A] 消费 3 次 → used=3 remaining=27 backend=memory；DB usage_count = 3
+[进程 B = 重启后] 内存归零，DB 仍有 3 → 再消费 1 次 → used=1 remaining=29 backend=memory
+DB 最终 usage_count = 4   ← DB 记着 4，但判定只按内存的 1
+```
+→ ❌ **线上默认配置下，用户每次进程重启都能白拿一份满额免费额度**（free 30 次/月的额度形同无限）。
+
+### 37.4 这是**设计取舍 vs 产品口径**的冲突，需 PM 拍板
+@backend 的注释写明动机：「memory 后端（单进程内唯一一致源）保持内存判定 + write-through 持久化到 DB（防权威源恒空）」；
+据其会话记录，动机之一是「memory 模式保持内存判定（进程内唯一一致源）+ write-through 写 DB；redis/生产模式走 DB 权威判定」，
+并称这样「既满足 B 形态硬语义（DB 失败上抛、DB 权威累积、Redis 可重建），又不破坏 P0 基线」。
+→ ⚠️ 但**「DB 权威累积」在 memory 模式并未成立**（DB 只写不读）。
+→ ⚠️ 他提到的「跨文件测试污染」（旧测试用低值 user id 1/2/9 在共享测试库互相污染）是**真实约束**，不能简单推翻。
+
+⭐ **三个候选方向（供 PM 拍板，我不擅自定）**：
+- **甲**：memory 模式也用 DB 权威判定（读 `_get_db_usage`），内存仅作缓存 → 语义最正确，但会撞上跨文件测试污染 → 需配套**测试隔离**（每测试独立库/事务回滚）
+- **乙**：保持内存判定，但**启动时从 DB 重建内存计数**（即 memory 模式的 rebuild，等价于把 `rebuild_redis_from_db` 泛化为 `rebuild_cache_from_db`）→ 解决「重启丢额度」，测试污染影响面小
+- **丙**：线上强制 `REDIS_ENABLE=true`（生产本来就该用 Redis），memory 模式仅作开发回退 → 但**开发/测试环境仍会丢**，且需 Daniel 侧配置变更（不在我权限内）
+
+→ ⭐ **共同前提**：无论选哪个，**必须有「启动时重建内存计数」这一步**，否则进程重启必丢。
+
+### 37.5 未纳入本节的项（避免范围蔓延）
+- `rebuild_redis_from_db` 在 memory 模式直接 `return 0`（`:317` 短路）—— 这是**「Redis 重建」**的语义，非「内存重建」；若走 37.4 乙方案，需新增 memory 侧重建
+- 生产 PG 库是否跑过 alembic 迁移 = **待核项**（@backend 只读核验中）
+- 内容优化那处裸 HTTPException（`content_optimization.py:90`）= 未动
