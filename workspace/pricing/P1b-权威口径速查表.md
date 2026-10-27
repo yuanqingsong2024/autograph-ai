@@ -433,3 +433,54 @@ get_user_org_by_db 查询失败: 'Session' object has no attribute 'execute_quer
 ### 12.5 仍需 PM 补的 2 处
 1. **AC-14**（`:174`）仍写「走 org_context.get_user_org_by_db」→ **会静默失败**（见 §11：`org_context.py:104` `except → None`；`seo_keywords.py` 的 db 全是 Session）→ 须改为「Session 兼容同源 SQL 解析 + 断言非 None」
 2. **§3.2 的「RESOURCE_FEATURES 加 keyword」不够** → 须补「`check_resource_quota` 加 `elif feature == "keyword"` 分支 + `count_saved_keywords`」（见 12.3.2）
+
+
+---
+
+## 13. ⭐⭐ 门禁「P0 基线」假红根因 = **门禁脚本自身的解释器探测 bug**（2026-10-28 指挥官实跑发现并修复）
+
+### 13.1 现象
+`python3 scripts/p1a_stage_gate.py` → **REAL_EXIT=1**，报「❌ P0 基线 / pytest 退出码 1」，
+但**代码其实全绿**：
+- 手动跑同样命令（排除 5 个 P1a 文件）→ **1069 passed / 34 skipped / 2 xfailed / 0 failed** ✅
+- P1a 核心测试 `test_p1a_resource_quota.py` + `test_quota_gate.py` → **25 passed** ✅
+- `git log 88d18e10..HEAD` → **空**（无 backend 代码提交，不是回归）
+
+### 13.2 根因（`scripts/p1a_stage_gate.py:52-55` 原代码）
+```python
+PYTEST = BACKEND / "venv" / "bin" / "python"
+if not PYTEST.exists():
+    PYTEST = Path(sys.executable)      # ← 盲信 sys.executable，不验证它有 pytest
+```
+- **git worktree 内没有 venv**（venv 在主仓 `/Volumes/software/new-code/autograph.ai/backend/venv`）
+  → 脚本自己的 docstring 第 38-39 行就写明了要用主仓 venv，但**代码没实现这个回落**
+- → 回落 `sys.executable` = `/opt/miniconda3/bin/python3` → **`ModuleNotFoundError: No module named pytest`**
+- → pytest 退出码 1 → 门禁「P0 基线」**假红**
+
+### 13.3 ⚠️ 影响面（比想象的大）
+**之前所有「门禁 7/7 全绿」的报告都建立在「用带 pytest 的解释器手工跑」之上**，
+而**脚本自身用 `sys.executable` 跑会红** → 任何角色按 docstring 之外的正常方式调用门禁都会看到假红，
+并可能据此**误判为回归 → 无谓返工**。这是**门禁自身可信度**问题，不是产品问题。
+
+### 13.4 修复（已落盘 `scripts/p1a_stage_gate.py`）
+- 新增 `_find_pytest_python()`：按候选顺序探测，**以「能 `import pytest`」为准**，不再盲信路径存在
+  1. `backend/venv/bin/python`（worktree 内 venv，若有）
+  2. `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`（主仓 venv）
+  3. `sys.executable`
+- 支持环境变量 `HERMES_PYTEST_PYTHON` 覆盖，且**覆盖时也校验**（不存在 / 无 pytest → 明确报错退出）
+- 全部候选都不可用 → `SystemExit` 明确报错（不静默退化）
+
+### 13.5 变异自测记录（隔离副本 `/tmp/gate_probe_pytest2`，**工作区未动**）
+| 变异 | 期望 | 实测 |
+|---|---|---|
+| 候选解释器全无 pytest | 非 0 | **REAL_EXIT=1** ✅ |
+| `HERMES_PYTEST_PYTHON` → 无 pytest 的解释器 | 非 0 | **REAL_EXIT=1** ✅ |
+| `HERMES_PYTEST_PYTHON` → 不存在的路径 | 非 0 | **REAL_EXIT=1** ✅ |
+| 正常路径（系统 python3 跑脚本） | 0 | **REAL_EXIT=0，门禁 7/7 全绿** ✅ |
+
+⚠️ 变异自测第一版又踩「`| tail` 吞退出码」→ 改用 `> /tmp/xx.txt 2>&1; echo "REAL_EXIT=$?"` 后才是真值。
+
+### 13.6 ⭐ 门禁纪律再确认
+- **「打印了 ❌」≠「返回了失败退出码」** —— 每条失败路径都要用 `> /dev/null 2>&1; echo "REAL_EXIT=$?"` 验真值
+- **变异自测必须用 `/tmp` 隔离副本**（技能 `gate-script-self-test-safety`）
+- **门禁脚本自身也可能有 bug** → 门禁红时**先实跑复现**，再判定是不是代码回归（本节即实例）

@@ -41,6 +41,7 @@ P1a 阶段有两个独立的失败模式，任何单一测试都盖不住：
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -49,9 +50,54 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BACKEND = PROJECT_ROOT / "backend"
-PYTEST = BACKEND / "venv" / "bin" / "python"
-if not PYTEST.exists():
-    PYTEST = Path(sys.executable)
+
+
+def _find_pytest_python() -> Path:
+    """探测可用的 Python 解释器（必须能 import pytest）。
+
+    ⚠️ 曾经的 bug：只找 `backend/venv/bin/python`，而 git worktree 里**没有** venv
+    （venv 在主仓 `/Volumes/software/new-code/autograph.ai/backend/venv`）→
+    回落到 `sys.executable`（可能是 /opt/miniconda3/bin/python3，**没有 pytest**）
+    → pytest 报 `ModuleNotFoundError: No module named pytest`，退出码 1
+    → 「P0 基线」门禁**假红**，而代码其实全绿。
+
+    修法：按候选顺序探测，**以「能 import pytest」为准**，不再盲信路径存在。
+    """
+    candidates = [
+        BACKEND / "venv" / "bin" / "python",                       # worktree 内 venv（若有）
+        Path("/Volumes/software/new-code/autograph.ai/backend/venv/bin/python"),  # 主仓 venv
+        Path(sys.executable),                                     # 当前解释器
+    ]
+    for c in candidates:
+        if not c.exists():
+            continue
+        try:
+            r = subprocess.run(
+                [str(c), "-c", "import pytest"], capture_output=True, timeout=60
+            )
+            if r.returncode == 0:
+                return c
+        except Exception:
+            continue
+    raise SystemExit(
+        "❌ 找不到带 pytest 的 Python 解释器。请设置环境变量 HERMES_PYTEST_PYTHON，"
+        "或安装 backend 依赖。候选："
+        + ", ".join(str(c) for c in candidates)
+    )
+
+
+_env_pytest = os.environ.get("HERMES_PYTEST_PYTHON")
+if _env_pytest:
+    # 显式指定也校验：指定了却跑不了 pytest = 假红，且错误信息会被淹没在 pytest 输出里
+    _p = Path(_env_pytest)
+    if not _p.exists():
+        raise SystemExit(f"❌ HERMES_PYTEST_PYTHON 指向的解释器不存在: {_p}")
+    _chk = subprocess.run([str(_p), "-c", "import pytest"], capture_output=True, timeout=60)
+    if _chk.returncode != 0:
+        raise SystemExit(f"❌ HERMES_PYTEST_PYTHON 指向的解释器无法 import pytest: {_p}")
+    PYTEST = _p
+else:
+    PYTEST = _find_pytest_python()
 
 # P1a 新增的 5 个测试文件 —— 它们是本阶段产物，刻意处于红灯态，
 # 不应计入 P0 基线（否则 P0 基线永远无法变绿，失去门禁意义）。
