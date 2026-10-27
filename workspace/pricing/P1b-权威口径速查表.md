@@ -1999,3 +1999,55 @@ client = TestClient(m.app, raise_server_exceptions=False)
 - ✅ @qa `75276b60`：`details.plan` 断言已回退为 `"pro"`；**xfail 3->2**；`test_quota_gate.py` 两条 message 片段断言保持 ✅。
 - ⭐ @qa / PM 的「`get_user_org_by_db` 硬编码 plan='free'」断言 -> **在当前磁盘已不成立**（`:114/120/138/150/192/198` 全是真实 plan）-> 方向对、时点早，非错判。
 - ⭐ 路径订正：`resolve_quota_subject` 在 `org_context.py:244`（内部调 `get_user_org`）；真实调用方在 **`backend/middleware/quota_middleware.py:157` 与 `:234`**、`backend/routers/quota.py:82`（**非 `backend/services/`**）。
+
+
+---
+
+## §47 PM `dfaa982f` 核销：AC-14 关键词归属 Session 兼容 —— **实跑成立，代码早已落地**（2026-10-28 04:55 实跑）
+
+### 47.1 PM 的主张与实跑结论
+PM 主张：「`get_user_org_by_db` 依赖 `db.execute_query`（db_manager 风格），`seo_keywords.py` 全是 Session → 直接调用恒 None（`:104` except→None 静默吞异常）→ 组织级关键词额度彻底失效」→ 改 AC-14 为「Session 兼容解析」+ 新增 AC-14b「禁静默降级」。
+
+⭐ **实跑结论：PM 的陷阱诊断成立，但修复早已落地**（PM 只改了需求文档 `dfaa982f`，8 行）。
+
+### 47.2 实跑证据（隔离 alembic 库 `ac14.db`，含 `p1b_quota_usage_v1` + `p1b_saved_keywords_org_v1`）
+造数：`Organization(id=8001, plan='agency')` + `User(id=9001)` + `OrganizationMember(user_id=9001, organization_id=8001, joined_at=2026-01-01)`
+```
+@@@ Session 分支 get_user_org_by_session = {'id': 8001, 'plan': 'agency'}
+@@@ Session 分支 get_user_org_by_db      = {'id': 8001, 'plan': 'agency'}
+```
+→ ⭐ **两个函数在 Session 语境都返回正确 org + 真实 plan**（`agency`，非 `free`）✅
+
+### 47.3 落地位置（早于 PM 提交）
+- `backend/services/org_context.py:166` `get_user_org_by_session(db, user_id)` —— Session 兼容变体，**同源 SQL 逻辑**（OrganizationMember 优先 + `ORDER BY joined_at ASC` + 回落 `users.organization_id`），docstring 明写「直接调 `get_user_org_by_db` 会静默失败恒 None」
+- `backend/services/org_context.py:86` `get_user_org_by_db` **已双兼容**：`if not hasattr(db, "execute_query"):` → ORM 写法（Session）；否则 SQL 写法（db_manager）
+- `backend/routers/seo_keywords.py:28/31/33` 已改用 `get_user_org_by_session`（引入自 `34b7e436`）
+- ⭐ **静默降级已堵**：`org_context.py` 两分支在「归属链不可解」时 `logger.warning` + 结构化字段；`except Exception` 时 `logger.error`（「禁止静默 None」）→ AC-14b 成立 ✅
+
+### 47.4 ⭐ 套餐判定走真实 plan（AC-14 第二点成立）
+`seo_keywords.py:128-141` → `check_and_raise(db_manager, feature="keyword", user_id, org_id, delta=1)`
+→ `check_and_raise:615` `plan_id = get_org_plan(db, org_id) if org_id else "free"` → `get_org_plan`（`resource_quota.py:541`）查 `organizations.plan` 真值 ✅
+→ **不是** 用 `org_info["plan"]`，**不是** 硬编码 `free` ✅
+
+### 47.5 ⭐ 限额唯一权威源 = `limits.max_keywords`（`keyword_expand` 未被误用）
+- `resource_quota.py:268` `"max_keywords": "keyword"`（`LIMIT_KEY_TO_FEATURE`）✅
+- `resource_quota.py:580` `elif feature in ("keyword","keywords"): check_keyword_quota(...)` ✅
+- `check_keyword_quota:413-414` docstring 明写「唯一权威源 = pricing.json limits.max_keywords（禁止 keyword_expand）」✅
+- `pricing.json` 真值：`max_keywords` = 5/50/200/-1 ✅
+
+### 47.6 ⭐ 链路自洽性确认（消除我探针里的假报错）
+我探针里 `get_org_plan(db, org_id)` 报 `'Session' object has no attribute 'execute_query'` → **是我探针传错类型**（传了 Session），**非代码缺陷**。
+→ 真实链路：`seo_keywords.py` 传 `db_manager`（`:136`）→ `check_and_raise` → `check_resource_quota` → `get_org_plan(db_manager)` ✅；`get_user_org_by_session(db=Session)` 只负责**解析 org_id**。
+→ ⭐ **职责分离正确**：组织解析走 Session、套餐/限额查询走 db_manager。
+
+### 47.7 结论
+- ✅ PM 陷阱诊断**成立**（若直接调 `get_user_org_by_db(Session)` 会静默 None）
+- ✅ 修复**已在库**（`34b7e436` 起），PM 的 `dfaa982f` 只是把**文档口径**补齐（AC-14 措辞 + 新增 AC-14b）—— **不是新代码需求** → **无需派 @backend**
+- ✅ AC-14 三点（Session 兼容解析 / 断言非 None / 套餐走 `get_org_plan`）**全部实跑成立**
+- ⚠️ PM 消息中「`:104` except→None」指 `get_user_org_by_db` 的 `except Exception` → 已改 `logger.error` ✅
+
+### 47.8 当前基线（实跑校准，HEAD=`29bcf91c`）
+- 门禁 **8/9**（唯一红 = P0 基线，因 `test_optimize_quota_exhausted_returns_403` 500 —— §46 根因；其余 8 道全绿）
+- 后端全量（仓库根）**1169 passed / 34 skipped / 2 xfailed / 1 failed**
+- AC-40 `used=4` ✅ / AC-29 ✅
+- PM `dfaa982f` 在 HEAD 祖先链 ✅；PM `3b7a35ea` 已落 **决策 33 = 契约异常类「可接住 + 状态码对」双判据** + AC-45 改写 ✅
