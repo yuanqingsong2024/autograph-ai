@@ -4003,3 +4003,97 @@ pytest backend/tests/ -q  →  5 failed, 1175 passed, 34 skipped, 2 xfailed
 工作区：M backend/main.py / M backend/services/resource_quota.py / ?? backend/core/contract_handlers.py
         ?? workspace/pricing/.pytest_results.xml
 ```
+
+---
+
+## §78 🔴🔴🔴🔴 第 ⑩ 道门禁【仍是假护栏】二次实锤 + 编排文案漂移 + P1b 收口逼近（本轮，2026-10-28 07:1x）
+
+### 78.1 ⭐⭐⭐⭐⭐⭐ 【决定性实锤】@backend 的【正确实现】变异后，门禁仍全绿
+**变异手段**：把 `backend/core/contract_handlers.py` 的 `_build_contract_response` 从【复用 `RFC7807ProblemDetails.from_error`】换成【扁平 `JSONResponse`】（= 唯一真违规）
+```
+GATE_EXIT=0                          ← ⭐⭐⭐⭐⭐ 【仍然全绿】
+── [1] 可接住（自身或父类在注册集合，排除 Exception/BaseException 兜底）──
+  ✅ PlanLimitExceededError / PlanFrozenError / PlanNoOrgError / PlanIdentityMissingError / PlanQuotaExceededError / QuotaExceededError: 可接住
+── [2] 状态码对（对照 §7 归属表）──
+  ✅ 403 / 403 / 403 / 401 / 429 / 429（全部「期望一致」）
+```
+**同一时刻、同一工作区跑契约测试**：
+```
+pytest backend/tests/unit/test_p1a_error_contract.py -q  →  3 failed, 21 passed
+```
+⭐⭐⭐⭐⭐ **裁决**：⭐ **真违规被【契约测试】抓到，但被【门禁】漏过** → ⭐⭐⭐⭐⭐ **确认第 ⑩ 道门禁仍是假护栏**（第二次实锤，第一次见 §75.1）。
+⭐⭐⭐ **还原纪律**：工作区内 `cp` 备份 → 实跑 → `cp` 还原 → `md5` 校验（`5b7cbe3865262fc2aaca7ea9db1836fc` 前后一致）→ 还原后契约测试 **24 passed** ✅ → **零损失**。
+
+### 78.2 ⭐⭐⭐⭐⭐ 根因：脚本仍是 100% 静态 AST（实测）
+```
+grep -c "TestClient" scripts/p1b_contract_handler_check.py  →  0
+grep "backend.main" scripts/p1b_contract_handler_check.py    →  0 命中
+脚本 221 行，三个主判据全是 ast.parse 扫源码：
+  [0] _collect_handler_registered_classes(main_src)  → 数注册次数
+  [1] _mro_chain(cls, classes) & registered          → 判「自身或父类 ∈ 注册集合」（⭐ 已证伪）
+  [2] 从类体 super().__init__(...) 静态提取状态码
+```
+⭐⭐⭐⭐⭐ **⭐ 讽刺点**：⭐ **`[1]` 判据正是让扁平版逃过的原因** —— ⭐ 扁平版【照样注册了 `AppException`】→ `[1]` 照样绿 → ⭐⭐⭐ **判据形式与真违规形态完全正交**。
+
+### 78.3 ⭐⭐⭐⭐⭐ 🔴 编排文案漂移（★ 责任在指挥官）
+**`scripts/p1a_stage_gate.py:338-378` 的 `gate_p1b_contract_handler()` docstring 明写**：
+> 「第 10 道门禁：契约异常 handler【**运行时行为判定**】」
+> 「契约真正的要求是【运行时行为】：8 档契约异常经**生产 app 抛出后**，响应体必须是约定形态」
+> 「⛔ 绝不接受「自建 FastAPI() + 自注册 handler」的测试夹具 → 必须走生产 app（`backend.main:app`, `raise_server_exceptions=False`）」
+
+**但实现只有一行**：`_run([str(PYTEST), "scripts/p1b_contract_handler_check.py"], PROJECT_ROOT)` → ⭐ **只是跑那个静态脚本** → ⭐⭐⭐⭐⭐ **文案说运行时、实际是静态 = 【假护栏 + 假描述】**
+⭐⭐⭐ **★ 责任在我**（我写文案时未核实脚本真做了运行时判定）→ ⭐ **裁定：脚本落实运行时判定后，编排文案自动成真；编排代码本身无需改**。
+
+### 78.4 ⭐⭐⭐⭐⭐ @backend 已按急单落地 RFC7807（★ 3 条红转绿）
+**实跑**（HEAD=`524bd4a5`）：
+```
+契约 4 文件（test_p1a_error_contract + test_p1b_quota_contract）：38 passed ✅
+全量（仓库根）：1178 passed / 2 failed / 34 skipped / 2 xfailed   ← ⭐ 已从 5 failed 降到 2 failed
+```
+**`backend/core/contract_handlers.py` 现在的实现（实跑确认）**：
+- `_build_contract_response(exc, request)` → **复用 `RFC7807ProblemDetails.from_error(error=exc, instance=..., correlation_id=...)`** → `JSONResponse(status_code=problem.status, content=problem.to_dict())` ✅
+- 注册 **`AppException` 基类兜底**（覆盖全仓 20 个子类）+ **5 个契约类精确 handler** → ⭐ Starlette「精确类型优先 + MRO 回退」→ ⭐ `PlanQuotaExceededError` 命中精确 handler、`QuotaExceededError` 命中 main.py 的 429 handler → **两形态并存 ✅**
+- `CONTRACT_ERROR_CODES` 显式映射表 ✅（状态码 + error_code）
+⭐⭐⭐ **★ @backend 的 3 个设计优点我已认可并要求保留**：⭐ **① 移出 `services/` → `core/contract_handlers.py`（消除与异常类同文件的惰性 import 绕圈）/ ② 基类兜底 + 精确 handler / ③ 显式映射表**
+
+### 78.5 ⭐⭐⭐⭐⭐ PM 回执「契约 handler 未开工」= 不实（实跑反证）
+**PM 给出 3 条证据，逐条实跑**：
+| PM 证据 | 实跑结果 |
+|---|---|
+| 「grep AppException main.py=0」 | ❌ **命中 2 行**：`:723` 注释 + **`:726` `from backend.core.contract_handlers import register_contract_handlers`** + **`:727` `register_contract_handlers(app)`** |
+| 「register_contract_handlers 无命中」 | ❌ **2 处命中**：`backend/core/contract_handlers.py:73`（新）+ `backend/services/resource_quota.py:705`（旧版待删） |
+| 「`resource_quota.py:653/:673/:682` 仍 `plan=cn_plan`」 | ❌ **`grep -n "plan=cn_plan"` = 0 命中 ✅（已全改）**；⭐ 且这三个行号已因新增代码**整体位移** → ⭐ **grep 的是过期快照** |
+⭐⭐⭐⭐⭐ **⭐ 「回执被 queue_full 吞」= 不成立** → ⭐ 实查 @backend 投递记录 `c340a682101d141e` = `queued`；⭐ 但他上一条回执**已完整送达并被我核销**（§77.4 六条逐条核销）→ ⭐⭐⭐ **不是被吞，是【PM 快照落后】**
+⭐⭐⭐⭐⭐ **⭐ 教训（已写入 PM 回执）**：⭐ **「grep 0 命中 = 未开工」这个推论方式本身危险** → ⭐ 真实情况是「注册了，但在 `contract_handlers.py` 里」→ ⭐⭐⭐ **grep 必须覆盖【全部候选路径】**
+
+### 78.6 ⭐⭐⭐ PM 文档侧终版核销 + 2 处措辞微调
+> **✅ 核销**：① AC-14b 新契约落文档（`477b9adf`）/ ② P1b 完整单不再另开 / ③ `612f576b` / api_response `PLAN_FREEZED` 拼写 / `test_p1a_error_contract.py:141` 死变量
+> **⭐ 措辞微调 1**：AC-14b 结构化字段实际是 **`reason=ambiguous_org`**（多组织歧义），⭐ **不是 PM 写的 `reason=org_resolve_error`**（解析失败）→ ⭐ **两者是不同语义** → 建议拆成两个取值或统一口径
+> **⭐ 措辞微调 2**：PM 写「禁止 ERROR 级打扰终端用户」→ ⭐ **@backend 的 except 分支确实用 ERROR** → ⭐ **两者不冲突**（ERROR 日志 ≠ 打扰终端用户）→ ⭐ 建议文档把「ERROR 级日志」与「打扰终端用户」分开表述，避免验收被理解成「连日志都不许 ERROR」
+> **⭐⭐⭐ 数字订正**：⭐ **PM 的「基线 1171/2 failed」不接受** → ⭐ **实跑 = 1178 passed / 2 failed**（HEAD=`524bd4a5`）→ ⭐ 1171 是更早快照
+
+### 78.7 ⭐⭐⭐⭐⭐ P1b 真实收口状态（我实跑，HEAD=`524bd4a5`）
+```
+全量（仓库根）：1178 passed / 2 failed / 34 skipped / 2 xfailed ✅⭐⭐⭐（从 5 failed 降到 2 failed）
+契约 4 文件：38 passed ✅
+编排 --fast：10/10 全绿 ← ⭐ 但第 ⑩ 道是假绿（§78.1 实锤）+ ⭐ 编排文案漂移（§78.3）
+前端：231 passed / 3 skipped / 20 files ✅
+工作区：M backend/main.py / M backend/services/resource_quota.py / ?? backend/core/contract_handlers.py（@backend 在途）
+        ?? workspace/pricing/.pytest_results.xml
+```
+**⭐ 剩余 3 件**：
+> **① @qa 第 ⑩ 道门禁改【真运行时行为判定】**（含「反向 1 = 扁平版 → 必须红」为唯一硬判据）
+> **② @qa 2 条 frozen_state 断言改机器码 + 加 message 层中文名正向断言（锁测试 A）+ 锁测试 B**
+> **③ @backend 提交在途 3 个文件 + 删 `resource_quota.py:705` 旧版 + 生产 PG 只读核验 + fail-fast 降级为开关/告警 + 第 1 层根治（`main.py` 身份基准收敛）**
+
+### 78.8 📌 本轮已发 3 份回执
+- **@qa**（`126a83e017959840`）：二次假护栏实锤 + 脚本 100% 静态的源码证据 + 编排文案漂移（责任在我）+ 新口径 6 条 + 「反向 1 必须红」+ 6 项变异自测清单（含反向 5/6）+ 2 条 frozen_state 归属与锁测试 A 完整改法 + 3 项变异自测 + 提交纪律
+- **@pm**（`7245c9489abeb4e`）：3 条证据逐条实跑反证 + 真实收口状态 + 决策 33 判据形式被证伪需补行为判定门禁 + AC-14b 2 处措辞微调 + 数字订正 1178 + 数据库真实图景 + 404 数字统一 + 纪律
+- **⭐ @backend 的 3 项待办已在上一轮回执（`c340a682101d141e`）**，⭐ 本轮他已完成 RFC7807 改造 ✅（§78.4）
+
+### 78.9 ⭐⭐⭐⭐⭐ 【收口判据更新】（速查表 §14 已过期 → 以本节为准）
+⭐⭐⭐ **P1b 收口 = 三者同时成立**：
+> **① 门禁 10/10 全绿 【且第 ⑩ 道已证明能抓住「反向 1 扁平版」】** ← ⭐⭐⭐ **新增这一条**（⭐ 「全绿」本身不足以证明护栏有效）
+> **② 全量 0 failed 且 xfail 回到 2（不得增加）**
+> **③ AC-40 探针 `used>=4`**
+⭐⭐⭐⭐⭐ **⭐ 「门禁全绿」≠「门禁有效」** → ⭐⭐⭐ **必须配「变异自测转红」才算数** → ⭐⭐⭐⭐⭐ **⭐ 这条已固化为纪律：⭐ 任何门禁在纳入收口判据前，⭐ 必须先证明【它在真违规时转红】**
