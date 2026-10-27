@@ -155,3 +155,40 @@ full = quota_src + "\n" + svc_src
 - 退出码必须**真返回非 0**（禁 `| tail` 吞退出码；用 `> /dev/null 2>&1; echo "REAL_EXIT=$?"`）；
 - 读文件必须防竞态（`_wait_file_stable()`）；
 - **契约先定档 → 实现落地 → 再加门禁校验**（新档位严格按此序，避免红久被忽略）。
+
+
+---
+
+## 6. 关键词维度（事项 ④）实跑补充 —— 3 个 PM 需求文档未覆盖的实现细节
+
+> 派单给 @backend 前必看。这 3 条不写清楚，实现会「加了额度但拦不住」。
+
+### 6.1 `SavedKeyword` 模型现状（实跑 `backend/models/db_models.py:342-360`）
+```python
+class SavedKeyword(Base):
+    __tablename__ = "saved_keywords"
+    id, user_id(index), project_id(index, nullable), keyword(index),
+    search_volume, difficulty, cpc, competition, intent, tags,
+    location_code, location_name, language_code, created_at(index)
+```
+→ 🔴 **无 `organization_id` 列** → P1b 需补列 + 索引 + 迁移（`p1b_saved_keywords_org_v1`）。
+→ ⚠️ 现有 `project_id` **决策 21 已明确否定**其作归属链（`saved_keywords` 的 `project_id` 是历史残留，非组织归属）→ **不要复用 `project_id`**，新增独立 `organization_id`。
+
+### 6.2 🔴 统计口径必须同步切换（**最易漏、后果最严重**）
+实跑 `backend/routers/seo_keywords.py:35`：
+```python
+rows = db.query(SavedKeyword).filter(SavedKeyword.user_id == user_id)...
+```
+→ 现有查询**按 `user_id` 过滤**。
+→ ⚠️ **只加 `organization_id` 列 + 只在写入时填，但统计/校验仍按 `user_id` 过滤** → 「组织级最多 5 个关键词」会退化成「**每个用户**各 5 个」→ **多用户组织可无限加关键词 = 额度绕过口**（与 P1a 已堵的「按 user_id 静默降级」同类漏洞）。
+→ ✅ **必须**：额度校验与统计查询**一律按 `organization_id`**（组织级口径，决策 18 口径 = 组织级）；`user_id` 仅作审计字段保留。
+→ ⭐ 判定归属：写入时用 `org_context.get_user_org_by_db`（决策 23 唯一入口）取 org；**取不到 → `organization_id = NULL` + `logger.warning(reason=ambiguous_org)`，不拒、不按 user 计**（决策 25）。
+
+### 6.3 拦截点现状（实跑 `seo_keywords.py:60-84`）
+- `GET  /seo/keywords/track` → `_get_tracked_keywords(user_id, db)`（`:62-65`）—— **无额度校验**（读操作，本来也不需要）
+- `POST /seo/keywords/track` → `add_tracked_keyword`（`:66-84`）→ `_add_tracked_keyword(actual_keyword, _user_id(current_user), db)`（`:82`）—— 🔴 **无任何额度校验** → **P1b 唯一拦截点 = 这里**
+- `_add_tracked_keyword`（`:23-29`）：`SavedKeyword(user_id=user_id, keyword=keyword.strip(), tags="[]")` → **需补 `organization_id=`**
+→ ⚠️ 该路由**同时接受 Query / Body(dict) / 直传(str) 三种入参**（`:77-81` 兼容逻辑）→ 校验插在 `_add_tracked_keyword` **之前**（在 `add_tracked_keyword` 内、解析出 `actual_keyword` 之后），避免三处重复。
+
+### 6.4 关键词删除立即释放额度（决策 16）
+`_remove_tracked_keyword`（`:38+`）是**物理删除**（无 soft-delete 字段）→ DB COUNT 实时 → 删除即释放 ✅，与网站/席位同语义。**无需额外处理**，但验收标准要显式覆盖（AC-13）。
