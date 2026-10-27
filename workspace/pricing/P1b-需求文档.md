@@ -292,6 +292,12 @@ organization_members 首选（UniqueConstraint(org,user)）
 ## 11. ⭐ P1b 最高优先级：B 形态三条硬语义（决策 29 + 架构 §6.10）
 
 > **P1b 最后一块硬骨头**：`quota_engine.py:_persist_usage` 现仍 A 形态（DB 写失败只 logger.error 仍返回消费成功）+ 无 Redis→DB 幂等重建路径 → 未落地 B 形态 = 权威源 DB 未真正生效。
+> ⚠️ **指挥官 2026-10-28 变异实测证伪**（隔离副本模拟 DB 写失败）：`消费仍返回成功 = {'limit':30, 'used':1, 'remaining':29, 'backend':'memory'}`——代码自证 `quota_engine.py:423-424` except 注释「双写失败不影响主消费判定（配额已扣）」= **明确 A 形态**；`grep rebuild|restore|_load_from_db|reconstruct|recover quota_engine.py` → **0 命中**（重建/恢复路径零实现）。
+
+**三个硬前提**：
+1. **生产库迁移流程确认（缺陷一，P0）**：`_persist_usage` 依赖 `quota_usage` 表——但**实际运行库 `backend/autograph_ai.db` 无此表**（未跑 alembic）→ 每次消费抛 `no such table` 只留 ERROR → 权威源恒空。**生产部署必须跑 `alembic upgrade head`**（两个 P1b 迁移：`p1b_quota_usage_v1` + `p1b_saved_keywords_org_v1`）；验收 = 部署后 `\dt quota_usage` 存在
+2. **memory 路径硬前提（缺陷二）**：`QUOTA_REDIS_ENABLED` 默认 false → 走 memory fallback → **B 形态必须在内存路径上也正确**（否则线上默认配置 = 重启即丢 = 用户白用）
+3. **B 形态第 3 条**（DB 写失败不得返回成功）当前证伪（A 形态残留）→ 批次 2 必改
 
 **三条硬语义（单列为最高优先级，防口号化）**：
 1. **重建路径幂等**：Redis 清空后从 `quota_usage` 重建，重建值 == DB 当月累计（否则额度虚高）
@@ -302,14 +308,26 @@ organization_members 首选（UniqueConstraint(org,user)）
 - [ ] AC-32：Redis 清空后重建值 == quota_usage 当月累计（幂等）
 - [ ] AC-33：模拟 Redis 丢数后，消耗判定不放行超过 DB 权威累计的量
 - [ ] AC-34：quota_usage 写失败 → 消费请求返回失败（不返回成功），前端收到可重试/降级信号
+- [ ] AC-35：生产部署流程跑 `alembic upgrade head` 后 `quota_usage` 表存在（缺陷一）
 
-## 12. 剩余未落地项清单（P1b 收尾）
+## 12. 剩余未落地项清单（P1b 收尾，按优先级排序）
 
-| # | 项 | 归属 | 优先级 | 状态 |
+**P0（阻塞交付）**：
+| # | 项 | 归属 | 状态 | 验收 |
 |---|---|---|---|---|
-| 1 | **B 形态落地**（§11 三条硬语义）| @backend | P0 最高 | ⚠️ 进行中（A 形态残留）|
-| 2 | xfailed：删除后额度释放（走实时 COUNT）| @backend | P0 | ⏳ 2 条 xfailed 之一 |
-| 3 | xfailed：`get_user_org` 补 `ORDER BY joined_at ASC` | @backend | P0 | ⏳ 2 条 xfailed 之二 |
-| 4 | 定价页文案（Pricing.vue，Daniel 口径）| @frontend | P1 | 🔄 执行中 |
-| 5 | 冻结态验收归 P2（决策 31）| — | P2 | ✅ 已排除 |
-| 6 | 无效断言修复（@qa 唯一红，变异自测已证假护栏）| @qa | P0 | ⏳ 修中 |
+| 1 | **生产库迁移流程确认**（缺陷一：实际运行库无 quota_usage 表）| @backend/部署 | ⚠️ | AC-35：alembic upgrade head 后表存在 |
+| 2 | **B 形态三语义落地**（重建幂等 / 丢数恢复 / DB 写失败不得返回成功）——memory 路径也要正确（缺陷二硬前提）| @backend | ⚠️ A 形态残留 | AC-32~34 |
+| 3 | 归属链 WARNING 口径落地（决策 25：logger.warning + 结构化字段，非静默 None）| @backend | ⏳ | AC-14/14b + WARNING 字段校验 |
+| 4 | xfailed：删除后额度释放（实时 COUNT）| @backend | ⏳ | AC-13 |
+| 5 | xfailed：`get_user_org` 补 `ORDER BY joined_at ASC` | @backend | ⏳ 进行中 | AC-30 |
+| 6 | 无效断言修复（@qa 唯一红，变异自测已证假护栏）| @qa | ⏳ | 变异自测 REAL_EXIT=1 才同步还原 |
+
+**P1（非阻塞但需完成）**：
+| # | 项 | 归属 | 状态 | 验收 |
+|---|---|---|---|---|
+| 7 | 定价页文案（Pricing.vue，Daniel 口径）——**不属于**「前端零改动」（§10 区分）| @frontend | 🔄 执行中 | AC-21~24 |
+
+**P2（已排除/延后）**：
+| # | 项 | 归属 | 状态 | 验收 |
+|---|---|---|---|---|
+| 8 | 冻结态验收（决策 31）| — | ✅ 已排除 | 4 xfailed 保留作 P2 触发标记 |
