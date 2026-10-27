@@ -115,22 +115,39 @@ class BatchPublishService:
         """
         批量发布内容到多个平台
 
-        P1a：若传入 user_id，发布前执行发布额度预检（check_resource_quota），
-        超限抛 PLAN_LIMIT_EXCEEDED（拦截必须在发布动作之前）。
+        P1a：发布前执行发布额度预检（check_resource_quota），超限抛
+        PLAN_QUOTA_EXCEEDED（429，发布属频次型；拦截必须在发布动作之前）。
+        user_id 必填 —— 缺失时显式拒绝，不得静默跳过额度预检（静默跳过 =
+        批量发布完全不计额度的绕过口，PM 决策 14 方案 A）。
         """
-        # P1a：发布额度预检（checker 可独立调用；user_id 为 None 时跳过，兼容旧调用）
-        if user_id is not None:
-            from backend.core.database_config import db_manager
-            from backend.services.resource_quota import check_and_raise, get_user_org_id
+        # P1a：发布额度预检（checker 可独立调用；user_id 必填）
+        from backend.services.resource_quota import (
+            check_and_raise,
+            get_user_org_id,
+            PlanQuotaExceededError,
+        )
 
-            _real_org = get_user_org_id(db_manager, user_id)
-            check_and_raise(
-                db_manager,
-                feature="publish",
-                user_id=user_id,
-                org_id=_real_org,
-                delta=1,
+        if user_id is None:
+            logger.error("publish_batch 缺少 user_id —— 额度预检必须按组织执行，拒绝发布")
+            raise PlanQuotaExceededError(
+                quota_type="publish",
+                limit=0,
+                current=0,
+                plan="",
+                plan_id="free",
+                message="当前请求缺少用户身份，无法进行发布额度校验。请重新登录后重试。",
             )
+
+        from backend.core.database_config import db_manager
+
+        _real_org = get_user_org_id(db_manager, user_id)
+        check_and_raise(
+            db_manager,
+            feature="publish",
+            user_id=user_id,
+            org_id=_real_org,
+            delta=1,
+        )
         if options is None:
             options = BatchOptions()
         
