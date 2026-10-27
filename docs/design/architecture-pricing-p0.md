@@ -691,7 +691,7 @@ pricing.json  ← 唯一事实源（唯一可编辑）
 - §10：G5 定案 = **严格独立数组 · 绝对终局**（`feature_items` 只含包含项，`excluded_features` 独立承载排除项；`features` string[] 纯净是防错价底线；双通道版 `efbebae5` 已作废）；
 - §11：新旧 plan id 映射表（personal→pro / team→agency）+ 存量迁移清单（seo_quota / content_optimization / Organization.plan / SEOQuotaModel.plan）；
 - §12：额度维度语义约定（存量计数 vs 自然月周期计数 vs 按次功能额度；0=不提供 / -1=不限 / 正整数=上限）；
-- §13：PM 决策收口（`workspace/pricing/PM-决策记录.md`，**19 条**，含 P1 口径决策 8b/9/10/11/12/13/14/14b/14c/14d/15），pending → resolved 全部落地；
+- §13：PM 决策收口（`workspace/pricing/PM-决策记录.md`，**20 条**，含 P1 口径决策 8b/9/10/11/12/13/14/14b/14c/14d/15/**16**），pending → resolved 全部落地；
 - §14.1：唯一优先级规则 + 派生表列完整性 + **上游权威**（Daniel 原文为最高权威，冲突时回报 Daniel 重新确认）；
 - §14.3：三源一致性失败根因（enterprise price 归一化、API limits 短名别名）与修复记录 + G11 6 键收口。
 
