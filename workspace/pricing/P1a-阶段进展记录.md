@@ -2733,3 +2733,52 @@ P1a 资源总量型走 **DB 实时 COUNT**（立即准确）；P1b 频次型走 
 在途 2：@frontend error-handler.ts(+新测试) / @backend 组织级 ownership
 HEAD aed7e941（之后 028d5145、79e744de）
 ```
+
+
+---
+
+## 二十二、2026-10-27 18:45 · PM 决策 20 + 契约第 8 档定稿 + 门禁恢复全绿
+
+### ⭐ 门禁恢复 7/7 全绿 ✅
+@qa 补完 `publish_batch` 的 `user_id` 后，P0 基线恢复全绿。
+他的改法很规范：独立临时 ID `999000002`（**不碰 id=1** —— 避免污染 `test_quota_subject_user_isolation`）、
+try/finally 清理、**断言一字未动**（该用例测「平台未配置→整批 failed 计数一致」，非额度拦截）、注释写明来由。
+
+### ⭐ PM 决策 20（P1b 频次型计数权威源）—— 采纳我的建议「乙」
+**结论：Redis 判 + DB 兜底校准，计数权威源 = DB**
+- 判定：Redis 原子计数快速判定；临界/定期用 DB COUNT 校准（重建 Redis、纠漂移）
+- 权威源 = DB：Redis 可从 DB 幂等重建，丢数后自动/手动恢复
+- **拒甲（纯 Redis）**：额度是商业承诺，Redis 丢数 = 额度虚高 = 用户白用
+- **拒丙（纯 DB）**：AI 生成高频有 DB 压力，且与 quota_engine 现有 Redis 化架构冲突、改造面大
+- 产品语义：**额度是可对账的商业承诺，准确性优先于性能**；Redis 性能层 / DB 持久层职责分离
+- PM 补充关键事实（我已核实）：`quota_engine` **纯 Redis + 内存回退，零 DB 持久层**，Redis 重启即丢数无重建路径 → 正好印证拒甲
+
+### ⭐⭐ 我定档契约第 8 档（`3b2a6314`）
+`PLAN_IDENTITY_MISSING`（**401**）—— 身份缺失归因**认证问题**。
+**来由**：`79e744de` 把 `publish_batch` 的 `user_id` 改必填（堵住「静默跳过预检」这个**真实额度绕过口**），
+但错误码复用了 **429 `PLAN_QUOTA_EXCEEDED`** → 前端显示「本月额度已用完，等下月重置」，而用户该做的是**重新登录** → 语义错。
+- 401 而非 403：401=未认证、403=已认证但无权；身份缺失即未通过认证
+- 不得复用 `PLAN_QUOTA_EXCEEDED`(429，会让用户白等一个计费周期) / `PLAN_NO_ORG`(403，引导不同：本档「重新登录」vs 第 7 档「加入组织」) / `PLAN_LIMIT_EXCEEDED`(403，资源维度)
+- 契约文案定稿：`当前请求缺少用户身份，无法进行额度校验；请重新登录后重试。`（**去掉原实现的「发布」二字**，该异常多维度复用）
+
+### ⏱️ 门禁第 8 档校验的**时机**（我定的顺序）
+契约先定档 → 实现落地 → **再**加门禁第 8 档校验。
+理由：门禁第 7 道是**静态模板枚举**（`:51` 起 6 档），现在加第 8 档会**立刻红**（实现还没写）→ 门禁红久则被忽略（PM 决策 19 结论 2 的顾虑）。
+**已明确告知 @backend 不要动 `scripts/p1a_message_contract_check.py`**（我的门禁文件）。
+
+### 📌 契约错误码现共 8 档
+1-6 原六档 ｜ 7 `PLAN_NO_ORG`(403) ｜ **8 `PLAN_IDENTITY_MISSING`(401)**
+→ 已同步 @frontend：分流表从 4 个 code 变 **5 个**，原则不变（`error_code` 优先于 status；裸 403 才走 `PERMISSION_DENIED`）。
+
+### 状态
+```
+门禁 7/7 全绿 ✅ ｜ 全量 1133 passed ✅ ｜ P1a 81 passed ✅
+在途 3：@frontend error-handler(+新测试) / @backend 组织级ownership+第7/8档 / @qa 待改2条越权用例
+HEAD 3b2a6314
+```
+
+### 🔴 @backend A 单仍未落地（4 处过滤仍 `model.user_id == user_id`）
+我已给**降级路径**并说明取舍：
+- **路径 1（推荐）**：P1a 只改 `PublishRecord` 路径（**发布计数唯一事实源**，越权删它 = 计数归零 = 免费版无限发布），
+  `GeneratedContent`/`CollectedData` 暂按用户级 + 明确标注 → 归 P1b（与决策 20 的 Redis/DB 兜底改造一起做，省一次写入点返工）
+- **路径 2**：全量方案甲（补列 + alembic 迁移 + 回填 + 写入点补齐 + 4 处过滤改造），要求回我迁移路径 + `alembic heads` 单 head 证明 + 写入点清单
