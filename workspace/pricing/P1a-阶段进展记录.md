@@ -1867,3 +1867,74 @@ cmd > /dev/null 2>&1; echo "EXIT=$?"  # ✅ $? = cmd 的退出码
 - 本轮在 `p1a_contract_check.py` 又抓到 3 处「17」
 - 规律：**只要「N」是「会变的量」（项数、用例数、文件数、断言数），它就该是动态的**
 - 审法：`grep -rnE "[0-9]+ (个|项|条|items|passed)" scripts/` 逐个判断「这个 N 变不变」
+
+---
+
+## 三十六、⭐⭐⭐ @backend 的 P1a 实现**全部未入库**（`??` 未跟踪）→ 记忆里的「已入库」是**错的**
+
+### ① 实跑发现
+
+```
+$ git status --porcelain | grep "^??"
+?? backend/alembic/versions/2026_10_27_p1a_publish_org_id.py   ← 迁移！
+?? backend/services/resource_quota.py                          ← 核心实现！
+?? backend/services/resource_quota_service.py
+?? workspace/pricing/.pytest_results.xml
+?? workspace/pricing/P1a-checker-契约面.md
+?? workspace/pricing/backend-fix-verification.md
+```
+→ **@backend 的 P1a 核心产出（资源额度服务 + 迁移）一次都没提交**（`git log -- backend/services/` 近 20 条**无他的提交**）
+
+### ② ⭐ 我此前记忆里的「迁移已入库 ✅」是**错的**
+
+我在前几轮记过「迁移 PG 兼容 + 索引 ✅ 已生效」→ 实跑 `git ls-files backend/alembic/versions/` **不含** `2026_10_27_p1a_publish_org_id.py`
+→ **我犯的错**：`git status --porcelain -- <file>` 返回空，我就判定「已入库」
+→ **但 `??`（未跟踪）和空输出在肉眼扫过时容易混淆** → 必须用 `git ls-files <path>` 判定「是否已入库」
+→ 更正：迁移是**未入库**状态（`??`）
+
+### ③ 已修改文件规模（`git diff --stat -- backend/`）
+```
+14 files changed, 369 insertions(+), 42 deletions(-)
+```
+→ 主仓 14 个文件在途未提交，**这是本轮最大的单点风险**
+
+### ④ @backend `batch_operations.py` 11:15 的新改动：方向对，但有 5 个问题
+
+**做对的**：
+- ✅ 加了 `check_and_raise(..., delta=len(ids))` → 能过契约 [16]（`delta` 口径正确：一篇发多平台只计 1 篇 → 消耗 `len(ids)` 篇）
+- ✅ 写库补了 `organization_id`
+
+**5 个问题**：
+| # | 问题 | 严重度 |
+|---|---|---|
+| 1 | `org_id=None` —— 架构明文禁传；实际会退回「按 user 计数」 | 🔴 严重 |
+| 2 | `user_id=int(options.get("user_id", 0))` —— **从请求体取身份**，默认 `0` 假用户，可冒充 | 🔴 严重 |
+| 3 | 该路由仍**零鉴权** —— `ids` 无 ownership 校验，可发别人的内容 | 🔴 严重 |
+| 4 | `delete_items_by_type` 仍**无 ownership** → 可删**任意用户** PublishRecord → **计数清零 = 白嫖** | 🔴 最严重 |
+| 5 | 函数体内 import + 循环内重复查 SQL（N 次查询） | 🟡 低 |
+
+→ 已发纠正单，要求**先别 commit**，按 5 步改：解析真实身份 → ownership 校验 → 用真实 `org_id` 预检 → `delete_items_by_type` 加归属限定 → 查库提到循环外
+→ **关键提醒**：「过 [16] ≠ 安全」—— [16] 只查「有没有预检 + delta 对不对」，**查不出 `org_id=None` 和「无鉴权」**
+
+### 踩坑第 39 条
+
+⭐⭐⭐ **判定「某文件是否已入库」必须用 `git ls-files`，不能用 `git status --porcelain` 的「空输出」代替**。
+
+| 判据 | 含义 | 可靠性 |
+|---|---|---|
+| `git ls-files <path>` **有输出** | 已入库（被跟踪） | ✅ 唯一可靠 |
+| `git status --porcelain -- <path>` **空** | 工作区与索引一致 —— **可能已入库，也可能从未入库** | ❌ 有歧义 |
+| `git status --porcelain -- <path>` = `??` | **未跟踪**（从未入库） | ✅ 明确 |
+
+→ 危害：`??` 行在长列表里极易被漏看 → 我据此**误记「迁移已入库」**，进而**误判风险已消除**
+→ 判据：**凡是要断言「某文件已在版本控制里」，一律 `git ls-files` 核对**；`git status` 只用来回答「工作区有没有未提交改动」
+
+### 踩坑第 40 条
+
+⭐⭐⭐ **「门禁过了」不等于「实现安全」—— 门禁的检查维度是有限的**。
+
+- 契约 [16] 查的是：多篇入口**有没有预检** + **delta 对不对**
+- 它**查不出**：`org_id=None` / 身份从请求体取 / 无鉴权 / 无 ownership
+- 判据：**每次新增门禁项时，明确写下「这一项能抓什么、抓不到什么」**
+  → 写进脚本注释（本轮 [16] 已写）→ **执行方才知道不能拿「[16] 过了」当收工标准**
+→ 同源于踩坑 31（负向检查可被「删除功能」骗绿）—— 本条更上：**正向通过也可能是假绿**
