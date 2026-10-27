@@ -2117,3 +2117,50 @@ PM 主张：「`get_user_org_by_db` 依赖 `db.execute_query`（db_manager 风�
 - ✅ @backend `2b6af534`：quota_engine 补 keyword 键（5/50/200/-1）✅
 - ✅ @qa `9299db98`：track_endpoint 断言改 AST 定位（修假护栏）✅
 - ⚠️ **@backend 的 6 次回执均 `queue_full`** → 他**未收到**我催办单全文 → 需重发关键信息（尤其 48.3 的分层正解 + 48.4 实现要求）
+
+
+---
+
+## §49 @frontend `6d750992` 核销 + 契约 handler 仍未开工（2026-10-28 05:20 实跑）
+
+### 49.1 ✅ @frontend 订正核销通过（实跑证实）
+`6d750992`（在 HEAD 祖先链）两处订正**全部实跑证实**：
+① **档位订正为 403**：`frontend/src/views/SEO/Keywords.vue:825-826` 注释已是「P1b：关键词追踪超限 = 403 PLAN_LIMIT_EXCEEDED（资源总量型：存量个数上限，文案『最多支持 N 个』，非频次型 429 QUOTA_EXCEEDED）」→ **代码逻辑未动** ✅
+② **free 档 0 值不渲染**：`frontend/src/utils/pricingPlans.ts::normalizeQuotas` 实查 6 处全为 `if (xxx !== undefined && xxx !== 0)`（`:172/:183/:194/:202/:210/:218`）→ free 档 `max_publish_per_month=0`、`max_seats=0` **整行跳过** → 页面只显示网站 1 / AI 30 / 关键词 5 / 审计 1 → **符合 Daniel 口径** ✅
+→ ⭐ `showFriendlyError` 按 `error_code` 分流（不按 429 特判）✅（`frontend/src/utils/error-handler.ts`）
+
+### 49.2 ⭐ @frontend 报的测试数字过时（我实跑裁决）
+他报「**222 passed**」→ ⭐ **我实跑（Node v22.22.1，`npm run test`）= `Test Files 20 passed / Tests 223 passed | 3 skipped (226)`** → **223**，他报 222 **数字过时**（与前序 219→223 同类）。
+→ ⭐ **订正内容本身全对，只是数字错** → 不影响验收。
+
+### 49.3 🔴 契约 handler 仍未开工（HEAD=`305d94ca` 实跑）
+```
+grep -c "AppException" backend/main.py          → 0
+grep -rn "register_contract_handlers" backend/   → 无命中
+resource_quota.py:100/:166/:193/:221 4 类仍直接继承 AppException
+```
+→ ⭐ **原因已查明（非停滞）**：@backend 最近 **6 次回执全部 `queue_full`**（证据落盘 `dm-rbta2rqv.txt` / `dm-cipqxogd.txt`）→ **我的催办单他多半也没收到** → 已重发批次 3 单（含队列故障说明 + 口径澄清）。
+
+### 49.4 ⭐⭐ 口径钉死（避免与 @backend 互相误解 —— 重要）
+@backend 收到的「批次 2 止损单」说「**撤回**我 §24 裁定中的『改 exceptions.py details.plan』」→ ⭐ **只针对基类 `exceptions.py:190` 那一处**（基类本就产出机器码，且 @qa `is_real_tier` 断言它）。
+→ ⭐ **§24 原则本身没变**：异常层 `details.plan` = **机器码**。
+→ ⭐ **问题不在基类（A），而在 `resource_quota.py` 的两条覆盖路径（B/C）** —— 且 **A/B/C 同属异常层 `exc.details`**，不是「各自断言层不同」（已纠正 @backend 的误解）。
+→ ⭐ **正解 = 分层**：
+| 层 | 字段 | 值 | 产出方 |
+|---|---|---|---|
+| 异常层 | `details.plan` | **机器码** | `check_and_raise` 传 `plan=plan_id`（**唯一改动点**）|
+| 异常层 | `details.plan_id` | 机器码 | 同上 |
+| 响应体 | `data.plan` | **中文名** | handler `main.py:645-655`（**已有，不改**）|
+| 响应体 | `data.plan_id` | 机器码 | handler（已有）|
+| 消息 | `message` | **中文名** | `check_and_raise` 用 `cn_plan`（**保持不变**）|
+→ ⭐ **不会打红任何现有断言**：`is_real_tier` 断言的是 **A 路径**（`engine.consume_or_raise` → 基类），本就是机器码，**B/C 路径它没断言**。
+→ ⭐ 与 @backend 上轮「基类不动」的主张**完全一致**，不冲突。
+
+### 49.5 ✅ PM `305d94ca` §9 第 9 条 = AC-46 落地细则（原文约束 @backend 实现形态）
+> **契约 handler 必须以可复用函数形式提供**：如 `register_contract_handlers(app)` —— ① 生产 `backend/main.py` 调用 ② @qa 测试也调用同一函数（测试与生产同源）—— **禁止只写 `main.py` 内联 handler**（否则 @qa 自建 app 测试永远接不上，本次 500 根因会重演）
+
+### 49.6 当前基线（HEAD=`305d94ca` 实跑）
+- 门禁 **8/9**（唯一红 = P0 基线，因那条 500）
+- 后端全量（**从仓库根**）**1169 passed / 34 skipped / 2 xfailed / 1 failed**
+- P1b+P1a **117 passed** / AC-40 `used=4` ✅ / AC-29 ✅
+- 前端 **223 passed / 3 skipped / 20 files**（@frontend 报 222 → 过时）
