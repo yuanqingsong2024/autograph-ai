@@ -138,7 +138,9 @@ def test_error_code_constants_defined():
 
 #: 资源总量型维度（403）与频次配额型维度（429）的映射 —— 供 A 层断言钉死区分
 RESOURCE_LIMIT_DIMENSIONS = {"website", "seat"}
-QUOTA_DIMENSIONS = {"publish", "publish_daily"}
+#: P1b 命名对齐：残留死变量 QUOTA_DIMENSIONS（含错名 publish_daily）已清理——
+#: 规范 feature 名 = publish（架构 cee153e2 / 契约 [08]）；频次型维度见 P1b 测试系列
+QUOTA_DIMENSIONS = {"publish"}
 
 
 @pytest.fixture

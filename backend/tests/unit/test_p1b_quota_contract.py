@@ -91,19 +91,15 @@ def test_frequency_exceeded_data_plan_nonempty():
     assert details.get("upgrade_url"), "details.upgrade_url 非空"
 
 
-@pytest.mark.xfail(
-    reason="AC-29 未落地：quota_engine 抛 QuotaExceededError 时 middleware 传 plan=subject.plan（英文 pro），"
-    "data.plan 尚未转中文名「专业版」；@backend 已裁定按 AC-29 改（工作区 5 文件 M 未提交）",
-    strict=False,
-)
 def test_frequency_exceeded_data_plan_is_real_tier():
-    """造 pro 组织触发超限 → data.plan 是中文套餐名 + data.plan_id 是英文机器码（AC-29）。
+    """造 pro 组织触发超限 → 异常对象 details.plan = 机器码 'pro'（非硬编码 free）。
 
-    ⚠️ 权威口径（P1b-需求文档.md AC-29 + PM-决策记录.md 缺口2）：
-    - data.plan = **中文名**（免费版/专业版/代理版/企业版）—— 前端 planNames.ts 展示用
-    - data.plan_id = **英文机器码**（free/pro/agency/enterprise）—— 前端映射键
-    两者语义不同，不可互换。同时防 get_user_org_by_db 硬编码 plan='free' 那个坑：
-    plan 必须来自 organizations 表的真实套餐（pro → 中文名「专业版」）。
+    ⚠️ 两层语义（@orchestrator 裁定统一口径，撤回此前"应改中文名"要求）：
+    - **异常对象** `details.plan` = 英文机器码（pro）—— exceptions.py 产出，本用例断言此层
+    - **响应体** `data.plan` = 中文名（专业版）—— main.py handler 转换（已存在，独立一层）
+    两者各管一段：details.plan 保持机器码（否则打红这条）；响应体 data.plan 由 handler 转中文。
+    同时防 get_user_org_by_db 硬编码 plan='free' 那个坑：plan 必须来自 organizations 表
+    的真实套餐（pro → 机器码 'pro'）。
     """
     from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
     from backend.services.resource_quota import get_org_plan
@@ -130,11 +126,11 @@ def test_frequency_exceeded_data_plan_is_real_tier():
             with pytest.raises(QuotaExceededError) as ei:
                 asyncio.run(engine.consume_or_raise(f"org:{org_id}", "pro", "ai_generation", 1))
             data = ei.value.details
-            # AC-29：data.plan = 中文名（专业版）；data.plan_id = 英文机器码（pro）
-            assert data.get("plan") == "专业版", (
-                f"details.plan 应为中文套餐名「专业版」（AC-29），实际 {data.get('plan')!r}"
+            # 异常层：details.plan = 机器码 pro（exceptions.py）；响应体中文名由 handler 转换
+            assert data.get("plan") == "pro", (
+                f"details.plan 应为机器码 pro（异常层，非硬编码 free），实际 {data.get('plan')!r}"
             )
-            assert data.get("plan_id") == "pro", f"details.plan_id 应为英文机器码 pro，实际 {data.get('plan_id')!r}"
+            assert data.get("plan_id") == "pro", f"details.plan_id 应为机器码 pro，实际 {data.get('plan_id')!r}"
         finally:
             db_manager.execute_update("DELETE FROM organizations WHERE id = ?", [org_id])
             db_manager.execute_update("DELETE FROM quota_usage WHERE subject_id = ?", [org_id])
