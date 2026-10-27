@@ -323,9 +323,19 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 ### 6.8 裸 `HTTPException` 错误体（P1b 事项，不压 P1a）
 
 - **现状**：`main.py:476 http_exception_handler`（裸 `HTTPException`）返回 `{status, error_code, message, timestamp}`——**无 `data`** → 前端读不到 `upgrade_url` / `plan_id`，升级引导断；
-- **影响面**：仅不使用 `AppException`、改用裸 `HTTPException(403/429)` 的路径受影响；P1a 契约内 8 档全部走 `AppException` 子类（`PlanLimitExceededError` / `PlanFrozenError` / `PlanNoOrgError` / `PlanIdentityMissingError`）→ **契约路径不受影响**；
+- **影响面（2026-10-27 指挥官实跑收窄）**：全仓裸 `HTTPException(403/429)` 共 **22 处，其中仅 1 处是额度语义**（`content_optimization.py:90`），其余 21 处为权限/冲突语义（**不该带升级引导**）→ 范围收窄到 1 处；P1a 契约内 8 档全部走 `AppException` 子类（`PlanLimitExceededError` / `PlanFrozenError` / `PlanNoOrgError` / `PlanIdentityMissingError`）→ **契约路径不受影响**；
 - **防护已就位**：@backend 已把 `batch_operations.py` 4 处裸 `HTTPException(403)` 改为 `PlanNoOrgError`（`ea584147`）；门禁第 7 道已加 `[5]` 段专门拦截「路由层裸 HTTPException 表达无组织归属」（`1fd743b1`）→ 绕过被堵死；
 - **处置**：裸 `HTTPException` 处理器补 `data` 列为 **P1b「全站错误体统一」** 条目（与 PM 决策 24-26 同批：`quota_usage` 权威源表 / WARNING 暴露 / 定价页文案并入 P1b），**不动 `main.py` 全局处理器**（避免引入回归）。
+
+### 6.9 限额权威源与映射完整性（架构级约束，2026-10-27 指挥官实跑补强）
+
+> 🔴 实跑发现**限额双源冲突**——不修会造成「同一用户从发布入口按 30 次拦、从 AI 生成入口按 1 次拦」的口径分裂。以下两条为**架构级不变量**。
+
+1. **限额权威源唯一**：所有额度检查（资源总量型 + 频次型）**统一读 `billing.pricing_service.get_plan_limits()`**（其数据源 = `pricing.json`，Daniel 定稿 ✅）；`quota_engine.PLAN_LIMITS`（`:105-150`，全是 `TODO(product): 确认` 占位值）标记为 **deprecated，不得作为判定依据**。已知差异（pricing.json 权威 vs quota_engine 占位）：free `ai_generation` 30 vs **1**、free `website_audit` 1 vs **3**、free `max_publish_per_month` 0 vs **无此键**、free `max_keywords` 5 vs 键名 `keyword_expand`、pro `ai_generation` 1000 vs **100**、agency `ai_generation` 5000 vs **-1**；
+2. **feature ↔ limits 键映射完整性（双向全覆盖）**：
+   - `resource_quota.py:249-253` `LIMIT_KEY_TO_FEATURE` 现缺 `ai_generation` / `website_audit`（`:262` `FREQUENCY_FEATURES` 已含）→ `get_limit_for_feature`（`:277-281`）走「未知 feature → 按 0 禁用」→ **AI 生成/网站审计一旦接线就被当 0 配额全拒**（静默，最险）;
+   - **启动自检不变量**：`set(LIMIT_KEY_TO_FEATURE.values()) ⊇ set(FREQUENCY_FEATURES ∪ RESOURCE_FEATURES)` 且 `set(LIMIT_KEY_TO_FEATURE) == set(pricing_service.LIMIT_KEYS)`（6 维），不满足 → **拒绝启动**（或强告警，@pm 定）——比门禁更早拦截，防「限额缺失静默变 0」；
+3. **`quota_engine` 旧 10 feature 归属（@pm 裁定中，结果出来补映射表）**：旧 key `ai_generation` / `keyword_expand` / `content_optimize` / `geo_score` / `website_audit` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat`——其中 7 个（`content_optimize` / `geo_score` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat`）在 pricing.json 6 维中**无对应**；@pm 裁定（归入某维 / 暂不纳入 / 新增维度）后，将映射表补入本节，避免文档与实现再次漂移。
 
 ---
 
