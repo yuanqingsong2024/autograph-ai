@@ -208,6 +208,27 @@ class PlanNoOrgError(AppException):
             _build_error_details(quota_type, 0, 0, "", ""),
         )
 
+
+class PlanIdentityMissingError(AppException):
+    """身份缺失（401 PLAN_IDENTITY_MISSING）—— 请求未带用户身份，无法进行额度校验
+
+    契约第 8 档（PM 决策 19 结论）：认证问题（没带身份）→ 401，非 403。
+    不得复用 PLAN_QUOTA_EXCEEDED（429 让用户白等计费周期）/ PLAN_NO_ORG（403 引导加入组织）。
+    引导「重新登录」，尾部不追加升级引导。
+    """
+
+    def __init__(
+        self,
+        *,
+        message: Optional[str] = None,
+    ):
+        super().__init__(
+            message or "当前请求缺少用户身份，无法进行额度校验；请重新登录后重试。",
+            "PLAN_IDENTITY_MISSING",
+            401,
+            _build_error_details("", 0, 0, "", ""),
+        )
+
 # =============================================================================
 # 月度窗口时区（架构 §10 方案 B：可配置 + 默认沿用现状服务器本地日期）
 # =============================================================================

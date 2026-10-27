@@ -124,18 +124,14 @@ class BatchPublishService:
         from backend.services.resource_quota import (
             check_and_raise,
             get_user_org_id,
-            PlanQuotaExceededError,
+            PlanIdentityMissingError,
         )
 
         if user_id is None:
             logger.error("publish_batch 缺少 user_id —— 额度预检必须按组织执行，拒绝发布")
-            raise PlanQuotaExceededError(
-                quota_type="publish",
-                limit=0,
-                current=0,
-                plan="",
-                plan_id="free",
-                message="当前请求缺少用户身份，无法进行发布额度校验。请重新登录后重试。",
+            # 契约第 8 档：缺身份 = 认证问题 → 401 PLAN_IDENTITY_MISSING（不是 429）
+            raise PlanIdentityMissingError(
+                message="当前请求缺少用户身份，无法进行额度校验；请重新登录后重试。",
             )
 
         from backend.core.database_config import db_manager

@@ -525,7 +525,7 @@ class RFC7807ProblemDetails:
         elif isinstance(error, AppException):
             # AppException 及其子类（如 PlanLimitExceededError）自带 code/status/details，
             # 需原样透出（P1a 错误契约：PLAN_LIMIT_EXCEEDED 403 / PLAN_FREEZED 403 /
-            # PLAN_NO_ORG 403 等）。
+            # PLAN_NO_ORG 403 / PLAN_IDENTITY_MISSING 401 等）。
             # P1a 追加：顶层补 message/data 对齐 429 形态（前端 error-handler 统一读
             # data?.message + data.<plan_id|upgrade_url>；保留 title/detail/details 兼容）。
             _details = getattr(error, "details", None) or {}
