@@ -524,15 +524,32 @@ class RFC7807ProblemDetails:
             )
         elif isinstance(error, AppException):
             # AppException 及其子类（如 PlanLimitExceededError）自带 code/status/details，
-            # 需原样透出（P1a 错误契约：PLAN_LIMIT_EXCEEDED 403 / PLAN_FROZEN 403 等）
+            # 需原样透出（P1a 错误契约：PLAN_LIMIT_EXCEEDED 403 / PLAN_FROZEN 403 等）。
+            # P1a 追加：顶层补 message/data 对齐 429 形态（前端 error-handler 统一读
+            # data?.message + data.<plan_id|upgrade_url>；保留 title/detail/details 兼容）。
+            _details = getattr(error, "details", None) or {}
+            _msg = getattr(error, "message", "请求失败")
             return cls(
                 error_code=getattr(error, "code", "INTERNAL_ERROR"),
-                title=getattr(error, "message", "请求失败"),
-                detail=getattr(error, "message", "请求失败"),
+                title=_msg,
+                detail=_msg,
                 status=getattr(error, "status_code", 500),
                 instance=instance,
                 correlation_id=correlation_id,
-                extra={"details": getattr(error, "details", None) or {}},
+                extra={
+                    "details": _details,
+                    "message": _msg,
+                    "data": {
+                        "quota_type": _details.get("quota_type", ""),
+                        "limit": _details.get("limit", 0),
+                        "current": _details.get("current", 0),
+                        "reset_at": "",
+                        "plan": _details.get("plan", ""),
+                        "plan_id": _details.get("plan_id", ""),
+                        "upgrade_url": _details.get("upgrade_url", "/pricing"),
+                        "contact_sales": _details.get("contact_sales"),
+                    },
+                },
             )
         else:
             return cls(

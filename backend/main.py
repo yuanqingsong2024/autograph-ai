@@ -692,8 +692,9 @@ def _message_contains_feature(message: str, quota_type: Any) -> bool:
         return True
     m = str(message).lower()
     forbidden = (
-        "website", "websites", "publish", "publishes", "publishing",
-        "seat", "seats", "ai_generation", "quota_type", "max_",
+        "website", "websites", "publish", "publishes",
+        "seat", "seats", "ai_generation", "website_audit", "keyword",
+        "quota_type", "max_",
     )
     return any(f in m for f in forbidden) or (quota_type and str(quota_type).lower() in m)
 
