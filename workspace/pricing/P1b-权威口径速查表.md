@@ -2211,3 +2211,53 @@ resource_quota.py:100/:166/:193/:221 4 类仍直接继承 AppException
 - 后端全量（仓库根）= **1169 passed / 34 skipped / 2 xfailed / 1 failed**
 - P1b+P1a **117 passed** / AC-40 `used=4` ✅ / AC-29 ✅
 - 前端 **223 passed / 3 skipped / 20 files**（@frontend 报 222 → 过时）
+
+
+---
+
+## §51 ⭐⭐ 抓出 B 形态落地后暴露的**全局 db_manager 单例污染**（4 failed 稳定复现）+ PM 决策 30/31 核销（2026-10-28 05:55 实跑）
+
+### 51.1 ⭐⭐ 新根因：`quota_engine` 的 DB 权威源读取被**业务路由测试的 monkeypatch 污染**
+**现象**：全量 pytest **稳定 4 failed**（连跑两跑失败集合完全一致，非随机）：
+```
+FAILED backend/tests/api/test_post_generate_checklist.py::TestPostGenerateChecklist::test_ai_generation_returns_content_fields
+FAILED backend/tests/integration/test_ai_generation_routes.py::TestAIGenerationRoutesIntegration::test_generate_content_success
+FAILED backend/tests/integration/test_content_optimization_routes.py::TestContentOptimizationRoutesIntegration::test_optimize_quota_exhausted_returns_403   ← 契约 handler（已知）
+FAILED backend/tests/unit/test_p1b_quota_usage.py::test_ac34_db_write_failure_raises_not_success   ← @qa 在途新用例
+```
+**实跑定位链**（每一步都实跑，非读码断言）：
+1. `quota_engine.py:319 _get_db_usage` → `rows[0]["usage_count"]` → **`KeyError: 'usage_count'`**
+2. 运行时库与表结构**均正常**：pytest 内探针确认 `db_type=sqlite`、`sqlite_path=<临时库>/test_autograph.db`、`PRAGMA table_info(quota_usage)` = `['id','subject_type','subject_id','feature','month','usage_count','created_at','updated_at']` ✅ → **不是库/迁移问题**
+3. `execute_query` 的 SQLite/PG 两个分支**都返回 `List[Dict]`** ✅ → **不是返回值类型问题**
+4. ⭐ **真凶**：`quota_engine._get_db_usage` 里 `from backend.core.database_config import db_manager` → **同一个模块级单例**，被业务测试整函数替换：
+   - `backend/tests/integration/test_ai_generation_routes.py:319-323` → `monkeypatch.setattr(ai_generation.db_manager, "execute_query", lambda query, params=None: [{"id": 888}])` → **无条件返回 `{"id":888}`，缺 `usage_count`** → KeyError → 500
+   - `backend/tests/api/test_post_generate_checklist.py:25-29` → `mock_execute_query` → `return [{"id": 1}]` → 同因
+   - ⭐ 对比：同文件其他用例的 mock 有 `return []` fallback（如 `:398-401`、`:444-469`）→ **fallback 为 `[]` 时 `rows` 为空 → 返回 0，不报错** → 这解释了为什么只有部分用例红。
+5. ⭐ **这是既存缺陷**（**单跑也红**，与 @qa 在途改动无关）：B 形态把 `quota_usage` 变成**权威判定源**后，业务测试对全局 `db_manager` 的粗粒度替换**第一次真正影响到额度判定路径**。
+
+### 51.2 ⭐ 归属与修法（属 @qa，`backend/tests/`）
+- **修法 A（推荐）**：让 mock 对 **`quota_usage` 查询**显式返回权威形态（`[{"usage_count": N}]`）或 `[]`，即在 mock 内按 query 分支，**不要无条件返回业务行**。
+  → 理由：mock 与真实 `execute_query` 的契约 = 「按 query 返回对应列的行」，无条件返回 `{"id":...}` 本身就是**契约不符的 mock**。
+- **修法 B**：把 `quota_engine` 的 DB 访问改为**可注入**（如 `QuotaEngine(db=...)`）→ 属实现侧（@backend），**成本更高，列为 P2 备选**。
+- ⚠️ **禁止**：为了让测试变绿而放宽 `_get_db_usage` 的取键（如 `rows[0].get("usage_count", 0)`）→ 那是**把 mock 污染伪装成 0 额度** = 静默放行超限 → **违反 AC-33「宁严勿松」**，我**明确否决**。
+- ⭐ 另：`test_ac34_db_write_failure_raises_not_success`（@qa 在途）单跑绿、全量红 → 同一污染机制（`mock.patch` 类方法 + 全局单例），需一并处理。
+
+### 51.3 ✅ PM `979e54f9`（决策 30/31）核销 —— 在祖先链
+`git merge-base --is-ancestor 979e54f9 HEAD` → **YES** ✅；`165e656f`（§7 补 §24 三层契约）→ **YES** ✅（我上轮请他落的「三层契约」**已落** ✅）。
+- **决策 30**：`/operations` 白名单（`batch_operations.py:746-762` 返回纯静态元数据）✅ + **P0.5 验收口径 = 基线是「待修清单」(73 条) → 修完显式清零升级为绝对数门禁** ✅ → **「不靠修完自动刷新」的门禁纪律正确**，我采纳。
+- **决策 31**：冻结态归 P2 ✅（理由：无真实降级入口 + 非 Daniel 承诺 + 不稀释 P1b 焦点）→ 但 ⚠️ **他引用的数字不成立**，见 51.4。
+
+### 51.4 ⚠️ PM 决策 31 引用的「4 个冻结态 xfailed」**数字与归属都不成立**（实跑裁决）
+- 他写「指挥官实跑全量 20 xfailed 里 4 个冻结态用例」→ ⭐ **我实跑（仓库根）= `2 xfailed`**，且两条**都是** `backend/tests/integration/test_publishing_routes.py::test_publish_blocked_by_approval_status` / `test_batch_publish_blocked_by_approval_status` → 理由是「**approval_status 审批工作流未实现**」，**与冻结态（PlanFrozenError）完全无关**。
+- ⭐ **「20 xfailed」也不成立** → 实跑是 **2**（且 `pytest -rxX` 打印的 XFAIL 仅这 2 条）。
+- ⭐ **冻结态用例的真实状态**：`PlanFrozenError` **有类定义无 raise 路径**（`resource_quota.py:166`）—— 这一条他写对了 ✅；只是「4 个 xfailed 用例」的载体**不存在**。
+- → **决策 31 的结论（冻结态归 P2）我仍采纳**，但**依据数字需订正**：不是「4 个 xfailed 待转绿」，而是「**契约第 6 档零实现（P2 新建）**」。
+- ⭐ **收口判据里的 xfail=2 依然成立**（与冻结态无关，是审批流）→ **xfail 数不得增加**这条约束**不受影响**。
+
+### 51.5 当前基线（HEAD=`e43b52de` 实跑，仓库根）
+- 全量 = **4 failed / 1169 passed / 34 skipped / 2 xfailed**（连跑两跑一致）
+  - ① 契约 403（已知，@backend）+ ②③ **db_manager mock 污染（新增，归 @qa）** + ④ AC-34（@qa 在途，同机制）
+- P0 基线（排除 5 个 P1a 文件）= **1 failed / 1155 passed / 34 skipped / 2 xfailed**（唯一红 = 契约 403）
+- P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
+- 前端 = **223 passed / 3 skipped / 20 files**
+- 门禁 = **8/9**（唯一红 = P0 基线）
