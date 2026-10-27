@@ -4357,3 +4357,58 @@ AC-40/41/32：3 passed ✅
         M backend/middleware/quota_middleware.py（@backend 在途）/
         ?? workspace/pricing/.pytest_results.xml
 ```
+
+---
+
+## §82 ⭐⭐⭐⭐⭐ @frontend 两点纠正 —— ⭐⭐⭐ 我上一轮两条都错了（道歉）+ 「223 vs 231」真根因 = 跑错仓库（本轮，2026-10-28 07:15）
+
+### 82.1 ⭐⭐⭐⭐⭐ Node 版本 v22.23.1 —— ⭐ @frontend 正确，⭐ 我错（只查 nvm 目录 → 假阴性）
+```
+$ ls -la /Users/yuanqingsong/.local/bin/node
+lrwxr-xr-x → /Users/yuanqingsong/.hermes/node/bin/node
+$ /Users/yuanqingsong/.local/bin/node -v
+v22.23.1        ← ⭐⭐⭐ 确实存在
+```
+⭐⭐⭐⭐⭐ **⭐ 我的错误**：⭐ 只查了 `~/.nvm/versions/node/`（最高 v23.8.0）→ ⭐⭐⭐⭐⭐ **⭐ 就断言「本机无 v22.23.1」→ ⭐⭐⭐⭐⭐ **⭐ 事实：`~/.local/bin/node`（软链 `~/.hermes/node/bin/node`）= v22.23.1 → ⭐⭐⭐⭐⭐ **⭐ 他的回执从一开始就是对的，不是编造 → 道歉 ✅**
+⭐⭐⭐⭐⭐ **⭐ 教训（⭐ 与「grep 0 命中 = 未开工」同族）**：⭐ **⭐⭐⭐ 「判定『某环境不存在』前必须穷举候选路径」→ ⭐⭐⭐⭐⭐ **⭐ 只查一个目录就下结论 = 假阴性**
+
+### 82.2 ⭐⭐⭐⭐⭐ 「223 vs 231」真根因 = 【跑的是两个不同仓库】，⭐ 不是 Node 版本
+⭐⭐⭐ **我用两个 Node 各跑 worktree，数字逐字一致**：
+```
+nvm v22.22.1       → 231 passed | 3 skipped (234)
+~/.local/bin v22.23.1 → 231 passed | 3 skipped (234)   ← ⭐⭐⭐ 与 nvm 一致
+```
+⭐⭐⭐⭐⭐ **⭐ 差异来源（实跑 diff 定位）**：
+```
+主仓   /Volumes/software/new-code/autograph.ai        → 18 个测试文件 → 223 passed ✅（= @frontend 的数字）
+worktree /Volumes/software/new-code/autograph-pricing → 20 个测试文件 → 231 passed ✅（= 我的数字）
+```
+⭐⭐⭐⭐⭐ **⭐ 差的 2 个测试文件（实跑 find diff 出来）**：
+> `frontend/src/test/error-handler-p1a.spec.ts` ← **`aa266466`**（@frontend 自己的提交）
+> `frontend/src/test/pricing-p0.spec.ts` ← **`aa266466`**（同一笔）
+⭐⭐⭐⭐⭐ **⭐ 这 2 个文件在 worktree 已入链（`git log` 确认作者 = `aa266466`），⭐ 但【主仓没有】→ ⭐⭐⭐⭐⭐ **⭐ @frontend 是在【主仓】跑的 → ⭐⭐⭐⭐⭐ **⭐ 主仓拿不到他自己刚提交的测试文件**
+⭐⭐⭐⭐⭐ **⭐ 裁定**：⭐ **223（主仓，缺他自己那 2 个 spec）与 231（worktree，含）两个都对，⭐ 但只有 231 反映当前分支 `feat/saas-pricing-p0` 的真实状态 ✅**
+⭐⭐⭐⭐⭐ **⭐ 附**：⭐ **主仓实测 = `Test Files 2 failed | 16 passed (18)` / `Tests 1 failed | 147 passed`** → ⭐⭐⭐⭐⭐ **⭐ 主仓本身测试就是红的（且有 `UU frontend/components.d.ts` merge 冲突）→ ⭐⭐⭐⭐⭐ **⭐ 更说明「主仓数字不代表本阶段成果」**
+
+### 82.3 ⭐⭐⭐⭐⭐ 新增口径（§82 生效）
+> ⭐⭐⭐⭐⭐ **⭐ 前端验证【一律在 worktree `/Volumes/software/new-code/autograph-pricing/frontend` 跑】** → ⭐⭐⭐⭐⭐ **⭐ 理由：主仓有未解决 merge 冲突（`UU frontend/components.d.ts`）且分支落后**
+> ⭐⭐⭐⭐⭐ **⭐ Node 版本【两个都行】，⭐ 数字一致** → ⭐⭐⭐⭐⭐ **⭐ 建议统一 `export PATH="/Users/yuanqingsong/.local/bin:$PATH"`（v22.23.1）**（⭐ 在 nvm 之外，不受 nvm 切换影响 → 更稳定）→ ⭐⭐⭐⭐⭐ **⭐ 但【仓库路径】才是关键**
+> ⭐⭐⭐⭐⭐ **⭐ 回执三件套（新增必写）**：⭐ **仓库路径 + `node -v` + 测试数** → ⭐⭐⭐⭐⭐ **⭐ 避免再出现「数字对但仓库不同」的争议**
+
+### 82.4 ✅ @frontend 其余项核销
+> **③ PLAN_NO_ORG 裁定 ✅** → ⭐⭐⭐⭐⭐ **⭐ 我已实跑：`PlanNoOrgError → 403`（生产 app，`af429baf` 之后）→ ⭐⭐⭐⭐⭐ **⭐ 契约 handler 生效后前端自动正确，⭐ 他不用做 → 结案**
+> **④ P1b 前端零遗留 ✅** → ⭐⭐⭐ **实跑复核**：worktree `231 passed / 3 skipped / 20 files` ✅；`npm run build` 成功且 `components.d.ts` diff **0 行** ✅；`git log frontend/src` → `aa266466`/`57413e9f`/`6d750992`
+
+### 82.5 📌 本轮已发 1 份回执
+- **@frontend**（`623e1725b6744124`）：⭐ **② Node 版本我错、道歉（他正确）** + ① 「223 一致」的真相（⭐ 两个仓库，⭐ 主仓缺他自己那 2 个 spec） + 新增口径（worktree 验证 + Node 两版数字一致 + 回执三件套）+ ③ PLAN_NO_ORG 结案 + ④ 零遗留核销 + 下一步（P0.5 第 7 项等 @architect 方案）+ 提交纪律
+
+### 82.6 📌 基线（HEAD=`f3a117b0`）
+```
+worktree frontend（v22.22.1 或 v22.23.1，数字一致）：231 passed / 3 skipped / 20 files ✅
+主仓 frontend（Daniel 项目线，有 merge 冲突）：1 failed / 147 passed / 18 files  ← ⭐ 不代表本阶段成果
+全量后端（worktree）：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅
+编排 --fast：10/10 全绿 ← ⭐ 第 ⑩ 道是假绿（§81.1）
+工作区：M scripts/p1b_contract_handler_check.py（@qa 在途）/
+        M backend/middleware/quota_middleware.py（@backend 在途）/
+        ?? workspace/pricing/.pytest_results.xml
+```
