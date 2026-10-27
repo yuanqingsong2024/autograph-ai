@@ -79,6 +79,8 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 - [ ] AC-29：data.plan（免费版/专业版中文名）/ data.plan_id（free/pro/agency/enterprise）非空，前端 planNames.ts 映射正常（决策 27 缺口 2）
 - [ ] AC-30：`get_user_org` 补 `ORDER BY joined_at ASC` 后，实跑验证多组织用户两条路径选到同一 org（用户态矩阵：users 有值 / 只有 member / 都无 / 多组织 → 与 P1a 资源总量型同主体）；`require_quota` 依赖签名与 17 个频次路由**零变更**（决策 27 缺口 3）
 - [ ] AC-31：AC-1~7 回归（错误码/文案/值不变的前提）
+- [ ] **AC-38：频次型文案模板唯一来源（指挥官 2026-10-28 第 9 道门禁补强）**——模板放 service 层唯一处（`_build_frequency_message`），`exceptions.py` 与 `resource_quota.py` 共用（惰性 import 避免循环依赖）；**不传 message 的 fallback 路径也必须输出中文套餐名**——直接消灭双份实现的可能性（比「两份模板行为一致」更硬）
+- [ ] **AC-39：归属链不可解 = WARNING + 结构化字段（决策 25 门禁化）**——`get_user_org` / `get_user_org_by_db` / `get_user_org_by_session` 三处函数级回落链末尾 `return None` 之前必须有 `logger.warning(..., extra={"user_id": ..., "reason": "ambiguous_org"})`；**`except` 块内的 `return None` 不在范围内**（no such table=合法容错，其他异常=真失败 ERROR 语义）；**不做告警中心**
 
 ### 1.6 ⭐ 真缺口实施细节：频次型错误契约三缺口修复（决策 27，验收标准见 §1.5 AC-28~AC-31）
 
@@ -280,7 +282,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 5. 迁移单 head、可升降级
 6. 提交规范：只 add 归属文件、禁 git add -A、不 push（五角色 worktree）
 7. P1b 门禁建议：P1a 门禁 7 道 + 新增「quota_usage 写入约束」「归属唯一入口」检查
-8. **新增 P1b 门禁 `scripts/p1b_quota_contract_check.py` 并纳入 stage_gate 编排**（指挥官实跑发现：P1a 第 7 道门禁 `p1a_message_contract_check.py:271-273` 只扫 resource_quota 路径，频次型 QuotaExceededError 路径完全无门禁保护——第 4 档模板在 resource_quota.py 存在→门禁绿，但频次型实际产出不同）。门禁 5 段要求见 `P1b-权威口径速查表.md` §5.3
+8. **✅ 已闭合：P1b 门禁 `scripts/p1b_quota_contract_check.py` 已建成并接入 stage_gate（指挥官补建 a3ac1886，第 9 道，现共 9 道）**——本节原为「建议新增」，现已由指挥官建成：检测 4 项（频次型模板唯一来源 / 机器码不泄漏 / raise 点显式传中文 / 归属链不可解 WARNING），双向自测通过（存在合规解），当前红 3 项 = @backend 真实现缺口（双份模板 / 模板泄漏机器码 / 归属链 3 处静默 return None）。**无需再重复要求建门禁**；门禁 5 段要求见 `P1b-权威口径速查表.md` §5.3 + 门禁踩坑记录 §36.4（源码扫描型断言也易踩同类坑）
 
 ## 10. ⭐ 两件事的明确区分（指挥官 2026-10-28 终版核销，防漏做）
 
