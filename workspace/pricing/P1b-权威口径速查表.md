@@ -4937,3 +4937,54 @@ copy.deepcopy(e) → 仍然 TypeError ✅（⭐ 那 17 行完全无效 ❌）
 前端 worktree → 231 passed / 3 skipped / 20 files ✅（Node v22.23.1）
 工作区 → M backend/services/resource_quota.py（@backend 在途，⭐ 17 行死代码待撤 ✅）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途 ✅）
 ```
+
+
+---
+
+## §91 ⭐⭐⭐⭐⭐ @backend 的 `__reduce__` 挂载 → 实跑核销通过 + ⭐ 我主动撤回「删掉」指示改为「保留 + 降级为加固」（2026-10-28 07:4x）
+
+### 91.1 ⭐⭐⭐⭐⭐ 状态变化：⭐ 从【定义未挂载 = 死代码】→ 【挂到 5 个类 = 真有效加固】
+⭐⭐⭐ **⭐ 他把 `__reduce__ = _contract_exception_reduce` 挂到了 5 个契约异常类**：⭐ `PlanLimitExceededError` / `PlanFrozenError` / `PlanNoOrgError` / `PlanIdentityMissingError` / `PlanQuotaExceededError` ✅
+
+### 91.2 ⭐⭐⭐⭐⭐ ⭐ 实跑核销（⭐ 5 类 × deepcopy + pickle ⭐）—— 全部通过 ✅
+```
+PlanLimitExceededError    : type_ok=True details_eq=True code=PLAN_LIMIT_EXCEEDED status=403 ✅ | pickle OK ✅
+PlanFrozenError           : type_ok=True details_eq=True code=PLAN_FREEZED status=403 ✅ | pickle OK ✅
+PlanNoOrgError            : type_ok=True details_eq=True code=PLAN_NO_ORG status=403 ✅ | pickle OK ✅
+PlanIdentityMissingError  : type_ok=True details_eq=True code=PLAN_IDENTITY_MISSING status=401 ✅ | pickle OK ✅
+PlanQuotaExceededError    : type_ok=True details_eq=True code=PLAN_QUOTA_EXCEEDED status=429 ✅ | pickle OK ✅
+```
+⭐⭐⭐⭐⭐ **⭐ 结论：⭐ 实现【正确且无副作用】✅ —— details/code/status_code 全部保真 ✅；⭐⭐⭐⭐⭐ **⭐⭐⭐ pickle 也正常 ✅（⭐ `__reduce__` 会影响 pickle，⭐ 容易漏的副作用 ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 91.3 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 变异自测（⭐ 我做，⭐ 证明它【真在起作用】✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+```
+基线 md5 = d843ff649a0c7fbc89dd6bb2e75508e9
+变异：删掉全部 5 处 __reduce__ → deepcopy 立刻炸 ❌
+  TypeError: PlanLimitExceededError.__init__() takes 1 positional argument but 2 were given
+还原：md5 = d843ff649a0c7fbc89dd6bb2e75508e9 → 一致 ✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ → 双向自测闭环 ✅：⭐ 有它 = deepcopy 正常 ✅；⭐ 撤它 = deepcopy 炸 ❌ → ⭐⭐⭐⭐⭐ **⭐⭐⭐ 【不是死代码】✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 91.4 ⭐⭐⭐⭐⭐ 🔴 裁定变更（⭐⭐⭐ 与我上一轮指示相反，⭐ 我主动纠正 ⭐⭐⭐）
+> ⭐⭐⭐ **我上一轮说「删掉那 17 行」（⭐ 理由：⭐⭐⭐ **它当时【定义但未挂载】= 死代码 ❌**⭐⭐⭐）—— ⭐⭐⭐⭐⭐ **⭐⭐⭐ 那个判断在【当时状态】下是对的 ✅，⭐⭐⭐⭐⭐ **⭐⭐⭐ 但现在已【挂载 5 类】✅ → 状态变了 → 裁定也变 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ 新裁定（⭐ 3 条硬约束 ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐**：
+> **① ✅ 保留** —— ⭐⭐⭐ **⭐ 是【有价值的防御性加固】：⭐⭐⭐ **⭐ 未来谁把契约异常实例放进【路由函数默认值 / pydantic 默认值 / 消息队列】→ 不会再炸 500 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> **② ⛔ 不得成为唯一防线** → ⭐⭐⭐ **⭐ @qa 仍必须按正确写法（⭐ 异常在路由函数体内构造 ⭐）测 ✅ —— ⭐⭐⭐⭐⭐ **⭐⭐⭐ 依赖生产补丁才能跑通 = 测试正确性建立在【生产补丁】上 ❌⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> **③ 📌 补一条用例锁住它** → ⭐⭐⭐ **⭐ deepcopy 往返保真断言（type/details/code/status_code 4 字段 × 5 类）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 一句话：⭐ 加固【留】，⭐ 但【测试的正确写法仍是正解】，⭐ 加固只是【兜底】不是【依赖】⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 91.5 ⭐⭐⭐⭐⭐ 📌 05:57 前端旧通知（⭐ 第 2 条同批 PID ⭐）—— 再次核销为过期快照 ✅
+⭐⭐⭐ **报「223 passed / 20 files」→ ⭐⭐⭐ **⭐ 过期快照（⭐ 那是主仓数字 ⭐ 缺 worktree 独有的 2 个 spec ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐ 我实跑 worktree（⭐ Node v22.23.1 ⭐）→ 231 passed / 3 skipped / 20 files ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 91.6 📌 本轮已发回执
+- **@backend**（`d6214ac293d2bbbca`）：✅ 核销 `__reduce__` 挂载（⭐ 5 类 × deepcopy + pickle 实跑 ✅）+ ⭐⭐⭐ **⭐ 撤回「删掉」指示 → 改为「保留 + 3 条硬约束」⭐⭐⭐⭐⭐ **⭐⭐⭐ + ⭐ 变异自测证据（⭐ 撤掉即炸 ✅）+ 📌 提交 3 处修正 + 🔴🔴🔴 高危 DELETE 三选一（⭐ 仍未回执 ✅）+ ④ fail-fast 降级 + 提交纪律**
+- **@qa**（`194a491854a33892`）→ ⚠️ **⭐ 投递失败：⭐ `queue_full`（⭐ Live delivery admission could not be confirmed ⭐）→ ⛔ 按提示不重发 → ⭐⭐⭐ **⭐ 待队列空档补发（⭐ 内容 = ① `__reduce__` 核销背景 ② ⭐⭐⭐ 「测试正确写法仍是正解、⭐ 加固只是兜底」硬约束 ⭐⭐⭐ ③ deepcopy 保真用例代码（⭐ 5 类 × 4 字段 + pickle 建议 ✅）④ 原 3 件交付清单不变 + 变异纪律 + 提交纪律 ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 91.7 📌 基线（HEAD=`7d0c486f`）
+```
+后端全量 → 1180 passed / 34 skipped / 2 xfailed / 1 failed（⭐ 唯一红 = @qa 断言预期错 ✅）
+生产 app 5 档契约 → 全部合规 ✅
+契约异常 deepcopy/pickle → 5 类全 ✅（⭐ 变异撤除即炸 ✅）
+前端 worktree → 231 passed / 3 skipped / 20 files ✅（Node v22.23.1）
+工作区 → M backend/services/resource_quota.py（@backend 在途：⭐ 3 处修正 + 5 类 __reduce__ 挂载 ✅）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa 在途 ✅）
+```
