@@ -363,16 +363,21 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - → **project_id 与组织无任何关系**，不构成第二归属链；P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
 - 附：saved_keywords 实际写入路径待确认（seo_keywords.py 拦截点 /keywords/track 落表）——P1b 开工时以实际写入路径为准核对**（若是死代码，saved_keywords 可能根本无存量，需复核）**
 
-## 决策 22：P1b 关键词追踪范围（saved_keywords 存量 0 + 前端未接入，2026-10-27）
+## 决策 22：P1b 关键词追踪范围（saved_keywords 存量 0 + 前端已接入，2026-10-27，二次修订）
 
-**背景（实跑确认）**：
+**背景（实跑确认，2026-10-27 晚更正）**：
 - `saved_keywords` 主库存量 **0 行**（database/autograph_ai.db，总行数 0、project_id 0）——无需回填
 - 真实写入路径唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（无 project_id），挂载 main.py:819 —— 架构 §7.4「唯一拦截点」正确；repository `save_keywords`（带 project_id）是死代码
-- 前端：router/index.ts:176 定义 `/seo/keywords` 路由指向 `SeoKeywords`，但**组件不存在**（find/import/views 零命中）→ 用户点侧边栏链接 404；但 `seo.ts:237-241` API（getTracked/track）与 `stores/seo` store 已存在、有测试
+- **前端已完整接入（更正此前「组件不存在/404」的误判，根因：`find -path "*seo*"` 大小写不敏感匹配失败，实际目录是大写 `SEO`）**：
+  - 页面组件 `frontend/src/views/SEO/Keywords.vue`（40,011 字节）✅ 存在
+  - 路由 `router/index.ts:23` 动态 import + `:176-178` path:"seo/keywords" ✅ 已注册
+  - API `seo.ts:237-241`（getTracked / POST track / DELETE track/{id}）✅ 完整
+  - 组件调用 `Keywords.vue:818 trackKeyword` / `:901 getTracked` ✅ 在用
+  - 走统一 service（`client.ts` 拦截器 `showFriendlyError` 全局生效）
 
-**结论：选 A（P1b 只做后端拦截 + 归属；前端接入另立任务）**：
+**结论：选 A 修正版（P1b 只做后端拦截 + 归属；前端不需要另立任务，只需确认超限提示生效）**：
 - P1b 范围：`_add_tracked_keyword` 补 `organization_id`（get_user_org_id 取）+ `max_keywords` 拦截（P1b）+ 归属链（决策 16：organization_members 首选）
-- 否决 B（连前端页面一起做）：工作量显著变大、且该功能当前无真实用户，优先级不支持
-- 否决 C（暂缓 max_keywords）：决策 16 已定审计纳入 P1b（free 空承诺不能留），关键词维度虽无前端入口但**后端拦截是上线前置**（防止直接 API 调用绕过），不能因前端缺失而暂缓
-- 前端接入（SeoKeywords 页面）→ **另立任务**（优先级 P2，与 Open API 无关，纯功能补全）
+- **「前端接入另立任务」撤回**——前端已接入，无此需求；真正需确认的是：`Keywords.vue` 的额度超限提示是否走 P1a 已建 `error-handler.ts` 契约（该文件已映射 PLAN_LIMIT_EXCEEDED/PLAN_QUOTA_EXCEEDED/PLAN_FREEZED 三种码 + upgrade 动作，client.ts 拦截器全局引用 → **大概率已自动生效，P1b 前端零额外工作量**；开工时核实即可）
+- 否决 B（连前端页面做）：不必要（已接入），仅「超限提示产品化呈现」（额度说明+升级按钮）若核实未生效再补，工作量小
+- 否决 C（暂缓 max_keywords）：关键词有真实用户入口（页面存在、可加/删追踪），**max_keywords 拦截是真需求不是空承诺**；后端拦截是上线前置（防直接 API 调用绕过）
 - 附带：死代码 `repository.save_keywords` **留桩不处理**（删除会扩大 diff；P1b 后续清理项）
