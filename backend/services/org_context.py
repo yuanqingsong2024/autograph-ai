@@ -69,6 +69,12 @@ def get_user_org(user_id: int) -> Optional[dict]:
                     }
                 return {"id": org_id, "plan": "free"}
 
+            # 决策 25：归属链不可解（OrganizationMember 与 users.organization_id 均无归属）
+            # → WARNING + 结构化字段（禁静默 return None）
+            logger.warning(
+                "组织归属不可解 user_id=%s reason=ambiguous_org（OrganizationMember 与 users.organization_id 均无归属）",
+                user_id,
+            )
             return None
         finally:
             db.close()
@@ -112,6 +118,11 @@ def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
             if org_id:
                 org = db.query(Organization).filter(Organization.id == org_id).first()
                 return {"id": int(org_id), "plan": getattr(org, "plan", "free") or "free"}
+            # 决策 25：归属链不可解（Session 分支）
+            logger.warning(
+                "组织归属不可解 user_id=%s reason=ambiguous_org（Session 分支：OrganizationMember 与 users.organization_id 均无归属）",
+                user_id,
+            )
             return None
 
         # db_manager：SQL 写法（OrganizationMember 优先 + ORDER BY，回落 users）
@@ -139,6 +150,11 @@ def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
                 "plan": rows[0].get("plan") or "free",
             }
 
+        # 决策 25：归属链不可解（db_manager 分支）
+        logger.warning(
+            "组织归属不可解 user_id=%s reason=ambiguous_org（db_manager 分支：OrganizationMember 与 users.organization_id 均无归属）",
+            user_id,
+        )
         return None
     except Exception as e:
         # 表不存在（测试最小库）/ 查询失败 → ERROR 级日志（P1b §11.6：禁止静默 None），
@@ -181,6 +197,11 @@ def get_user_org_by_session(db, user_id: int) -> Optional[dict]:
             org = db.query(Organization).filter(Organization.id == org_id).first()
             return {"id": int(org_id), "plan": getattr(org, "plan", "free") or "free"}
 
+        # 决策 25：归属链不可解（Session 兼容分支）
+        logger.warning(
+            "组织归属不可解 user_id=%s reason=ambiguous_org（Session 兼容分支：OrganizationMember 与 users.organization_id 均无归属）",
+            user_id,
+        )
         return None
     except Exception as e:
         # 表不存在（最小库：:memory: 仅建 SavedKeyword，或无 org 表）→ 返回 None

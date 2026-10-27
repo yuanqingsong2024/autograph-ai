@@ -234,6 +234,9 @@ class QuotaEngine:
         self._memory: Dict[str, int] = {}
         self._memory_lock = Lock()
         self.backend = "redis" if self.redis_enabled else "memory"
+        # B 形态（决策 29 / 架构 §6.10）：quota_usage 为权威源。
+        # 表可用性探测结果缓存（测试最小库可能无表 → 回退旧逻辑；勿每次查询）。
+        self._usage_table_ok: Optional[bool] = None
 
     @staticmethod
     def _url_from_env() -> str:
@@ -255,6 +258,79 @@ class QuotaEngine:
     def _monthly_key(self, subject: str, feature: str) -> str:
         """生成月度配额 key（subject 支持 org:{id} / user:{id}）"""
         return f"quota:{subject}:{feature}:{date.today().strftime('%Y-%m')}"
+
+    # ------------------------------------------------------------------
+    # B 形态（决策 29 / 架构 §6.10）：quota_usage = 权威源
+    # ------------------------------------------------------------------
+    def _parse_subject(self, subject) -> Tuple[str, int]:
+        """'org:123' / 'user:456' / 纯 int（旧调用，user:{n}）→ (subject_type, subject_id)"""
+        if isinstance(subject, int):
+            return "user", subject
+        if not isinstance(subject, str):
+            return "user", 0
+        if ":" in subject:
+            st, sid = subject.split(":", 1)
+            st = st or "user"
+            try:
+                return st, int(sid)
+            except ValueError:
+                return st, 0
+        return "user", 0
+
+    def _usage_table_available(self) -> bool:
+        """quota_usage 表是否可用（探测一次并缓存；测试最小库可能无表）"""
+        if self._usage_table_ok is not None:
+            return self._usage_table_ok
+        try:
+            from backend.core.database_config import db_manager
+            db_manager.execute_query("SELECT 1 FROM quota_usage LIMIT 1")
+            self._usage_table_ok = True
+        except Exception:
+            self._usage_table_ok = False
+        return self._usage_table_ok
+
+    def _get_db_usage(self, subject: str, feature: str) -> int:
+        """读 quota_usage 当月累计（权威值）—— B 形态判定依据。
+
+        表不存在 → 抛错（由调用方决定回退）；无行 → 0。
+        """
+        from backend.core.database_config import db_manager
+
+        st, sid = self._parse_subject(subject)
+        month = date.today().strftime("%Y-%m")
+        rows = db_manager.execute_query(
+            "SELECT usage_count FROM quota_usage "
+            "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?",
+            [st, sid, feature, month],
+        )
+        return int(rows[0]["usage_count"]) if rows else 0
+
+    async def rebuild_redis_from_db(self) -> int:
+        """Redis 重建（决策 24 / 架构 §6.10，P1b 必做）：从 quota_usage 聚合月度累计，
+        复用 _monthly_key 生成函数回填 Redis。返回回填 key 数。
+
+        B 形态正确性的前提：Redis 可从 DB 幂等重建（崩溃后缓存空 → 重建恢复）。
+        不新建对账表（PM §3.1）。调用方在 Redis 连接可用后显式调用（启动/定时/故障后）。
+        """
+        from backend.core.database_config import db_manager
+
+        if not self.redis_enabled or not self._usage_table_available():
+            return 0
+        month = date.today().strftime("%Y-%m")
+        rows = db_manager.execute_query(
+            "SELECT subject_type, subject_id, feature, SUM(usage_count) AS total "
+            "FROM quota_usage WHERE month = ? "
+            "GROUP BY subject_type, subject_id, feature",
+            [month],
+        )
+        r = await self._get_redis()
+        n = 0
+        for row in rows:
+            subject = f"{row['subject_type']}:{row['subject_id']}"
+            key = self._monthly_key(subject, row["feature"])
+            await r.set(key, int(row["total"]))
+            n += 1
+        return n
 
     async def _get_quota_limit(self, subject: str, plan: str, feature: str) -> int:
         """获取 feature 在当前 plan 的限额（-1=不限，0=禁用）
@@ -302,7 +378,10 @@ class QuotaEngine:
         self, subject: str, plan: str, feature: str, amount: int = 1
     ) -> Tuple[bool, int, Dict[str, Any]]:
         """
-        原子性检查并扣减配额
+        B 形态原子性检查并扣减配额（决策 29 / 架构 §6.10）。
+
+        ⚠️ 顺序：DB quota_usage 权威判定 → 未超限先写 DB（失败上抛=未消耗）→
+        成功后刷 Redis/memory 缓存（Redis 失败仅 ERROR，可由 DB 幂等重建）。
 
         Args:
             subject: 配额主体标识（"org:{id}" 或 "user:{id}"）
@@ -325,8 +404,66 @@ class QuotaEngine:
                 "reset_at": self._get_reset_date().isoformat(),
             }
 
+        # ---- B 形态：DB 权威判定（quota_usage 当月累计 vs plan limit）----
+        # 仅 redis 后端（多实例共享）以 DB 为判定权威源；memory 后端（单进程内
+        # 唯一一致源）保持内存判定 + write-through 持久化到 DB（防权威源恒空）。
+        db_table_ok = self._usage_table_available()
+        if db_table_ok and self.redis_enabled:
+            try:
+                db_used = self._get_db_usage(subject, feature)
+            except Exception as exc:
+                # DB 读失败：权威源不可用 → 不得静默放行，上抛（调用方按未消耗处理）
+                logger.error("quota_usage 读取失败 subject=%s feature=%s: %s", subject, feature, exc)
+                raise
+
+            # 硬语义 2：额度判定依据 = DB 权威值（不是 Redis 余额）
+            if limit > 0 and db_used + amount > limit:
+                remaining = max(limit - db_used, 0)
+                return False, remaining, {
+                    "limit": limit,
+                    "used": db_used,
+                    "remaining": remaining,
+                    "backend": "db_authority",
+                    "reset_at": self._get_reset_date().isoformat(),
+                }
+
+            # 未超限 → 先写 DB（硬语义 1：DB 写失败 ≠ 消耗成功 → 上抛）
+            try:
+                self._persist_usage(subject, feature, amount)
+            except Exception as exc:
+                logger.error("quota_usage 持久化失败（消耗未成功）subject=%s feature=%s: %s", subject, feature, exc)
+                raise
+
+            # DB 写成功 → 刷 Redis 缓存（Redis 失败仅 ERROR，可由 DB 重建）
+            new_used = db_used + amount
+            remaining = (limit - new_used) if limit > 0 else 999999999
+            cache_backend = "db_authority"
+            try:
+                r = await self._get_redis()
+                await r.incrby(key, amount)
+                cache_backend = "redis"
+            except Exception as exc:
+                # 硬语义 3：Redis 失败只记 ERROR，允许缓存丢失（DB 可重建）
+                logger.error("Redis 缓存刷新失败（DB 已写，可重建）subject=%s: %s", subject, exc)
+
+            return True, remaining, {
+                "limit": limit,
+                "used": new_used,
+                "remaining": remaining,
+                "backend": cache_backend,
+                "reset_at": self._get_reset_date().isoformat(),
+            }
+
+        # ---- memory 后端（redis_enabled=False）----
         if not self.redis_enabled:
             success, remaining, used = self._memory_check_and_decrement(key, limit, amount)
+            # 消费成功 → 写 DB（write-through 权威源；DB 写失败 ≠ 消耗成功 → 上抛）
+            if success and db_table_ok:
+                try:
+                    self._persist_usage(subject, feature, amount)
+                except Exception as exc:
+                    logger.error("quota_usage 持久化失败（消耗未成功）subject=%s feature=%s: %s", subject, feature, exc)
+                    raise
             return success, remaining, {
                 "limit": limit,
                 "used": used,
@@ -335,6 +472,7 @@ class QuotaEngine:
                 "reset_at": self._get_reset_date().isoformat(),
             }
 
+        # ---- 表不存在（测试最小库 / 未迁移环境）→ 回退旧逻辑（Redis 判定）----
         # Redis 路径
         try:
             r = await self._get_redis()
@@ -388,45 +526,49 @@ class QuotaEngine:
             }
 
     def _persist_usage(self, subject: str, feature: str, amount: int) -> None:
-        """P1b 决策 24：quota_usage 持久化双写（memory/redis 均写，消费成功才调）。
+        """P1b 决策 24 + B 形态（决策 29/架构 §6.10）：quota_usage 持久化（权威源写入）。
 
         原子自增：SET usage_count = usage_count + delta（禁读-改-写竞态）。
-        唯一键冲突走 UPSERT 自增（PG: ON CONFLICT DO UPDATE；SQLite: ON CONFLICT DO UPDATE）。
-        挂载点 = consume_or_raise 成功路径（超额抛错时不写）。
+        唯一键冲突走 UPSERT 自增（PG/SQLite: ON CONFLICT DO UPDATE）。
+        ⚠️ B 形态硬语义 1：DB 写失败 ≠ 消耗成功 —— 失败**上抛**（不得静默成功），
+        调用方按未消耗处理（重试/降级）。禁止 A 形态的「吞异常仅 logger.error」。
         subject 形如 'org:123' / 'user:456'（resolve_quota_subject 产出）。
         """
-        try:
-            from backend.core.database_config import db_manager
+        from backend.core.database_config import db_manager
 
-            subject_type = "user"
-            subject_id = 0
-            if ":" in subject:
-                st, sid = subject.split(":", 1)
-                subject_type = st or "user"
-                subject_id = int(sid) if sid.isdigit() else 0
-            month = date.today().strftime("%Y-%m")
+        subject_type, subject_id = self._parse_subject(subject)
+        month = date.today().strftime("%Y-%m")
 
-            # 原子自增 + 唯一键冲突自增（PG / SQLite 均支持 ON CONFLICT DO UPDATE）；
-            # created_at/updated_at 由迁移 server_default 填充（PG now() / SQLite CURRENT_TIMESTAMP），
-            # 避免 SQLite 专用 datetime('now') 在 PG 上炸
-            db_manager.execute_update(
-                """
-                INSERT INTO quota_usage
-                    (subject_type, subject_id, feature, month, usage_count)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(subject_type, subject_id, feature, month)
-                DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count
-                """,
-                [subject_type, subject_id, feature, month, amount],
-            )
-        except Exception as exc:
-            # 双写失败不影响主消费判定（配额已扣）；记 ERROR 便于运维发现权威源缺口
-            logger.error("quota_usage 持久化失败 subject=%s feature=%s: %s", subject, feature, exc)
+        # 原子自增 + 唯一键冲突自增（PG / SQLite 均支持 ON CONFLICT DO UPDATE）；
+        # created_at/updated_at 由迁移 server_default 填充（PG now() / SQLite CURRENT_TIMESTAMP），
+        # 避免 SQLite 专用 datetime('now') 在 PG 上炸
+        db_manager.execute_update(
+            """
+            INSERT INTO quota_usage
+                (subject_type, subject_id, feature, month, usage_count)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(subject_type, subject_id, feature, month)
+            DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count
+            """,
+            [subject_type, subject_id, feature, month, amount],
+        )
+        # DB 写成功后再刷 Redis 缓存（失败仅 ERROR；缓存可由 DB 幂等重建）
+        if self.redis_enabled:
+            try:
+                r = self._get_redis()
+                # 同步执行需 await 版本由调用方（check_and_decrement）处理；
+                # 此处仅在 memory 后端标记缓存由 check_and_decrement 统一刷新。
+            except Exception as exc:
+                logger.error("Redis 缓存刷新失败（DB 已写，可重建）: %s", exc)
 
     async def consume_or_raise(
         self, subject: str, plan: str, feature: str, amount: int = 1
     ) -> Dict[str, Any]:
-        """扣减成功返回配额信息；超额抛出 QuotaExceededError(QUOTA_EXCEEDED)。"""
+        """扣减成功返回配额信息；超额抛出 QuotaExceededError(QUOTA_EXCEEDED)。
+
+        B 形态（决策 29/架构 §6.10）：DB 写入已由 check_and_decrement 在判定后
+        「先写 DB」完成——此处不再重复 _persist_usage（避免双写）。
+        """
         success, remaining, info = await self.check_and_decrement(
             subject, plan, feature, amount
         )
@@ -439,17 +581,31 @@ class QuotaEngine:
                 plan_id=plan,
             )
         info["remaining"] = remaining
-        # P1b 决策 24：消费成功才写 quota_usage（memory/redis 均写，防权威源恒空）
-        self._persist_usage(subject, feature, amount)
         return info
 
     async def refund(self, subject: str, feature: str, amount: int = 1) -> None:
         """
         回退配额（端点抛 5xx 时调用）。
 
-        内存后端：DECRBY 下限 0。
-        Redis 后端：DECRBY 下限 0（Lua 保证）。
+        B 形态（决策 29/架构 §6.10）：DB quota_usage 权威源**对称递减**（下限 0，
+        用 CASE 保 PG/SQLite 兼容，不落负数）→ 再回退 Redis/memory 缓存。
+        DB 递减失败记 ERROR（不掩盖原端点错误）；缓存失败仅 ERROR。
         """
+        if self._usage_table_available():
+            try:
+                from backend.core.database_config import db_manager
+
+                st, sid = self._parse_subject(subject)
+                month = date.today().strftime("%Y-%m")
+                db_manager.execute_update(
+                    "UPDATE quota_usage SET usage_count = "
+                    "CASE WHEN usage_count - ? < 0 THEN 0 ELSE usage_count - ? END "
+                    "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?",
+                    [amount, amount, st, sid, feature, month],
+                )
+            except Exception as exc:
+                logger.error("quota_usage 回退失败 subject=%s feature=%s: %s", subject, feature, exc)
+
         key = self._monthly_key(subject, feature)
 
         if not self.redis_enabled:
@@ -472,9 +628,24 @@ class QuotaEngine:
             # 回退失败不抛异常（避免掩盖原错误）
 
     async def get_usage(self, subject: str, plan: str, feature: str) -> Dict[str, Any]:
-        """获取当前配额使用情况"""
+        """获取当前配额使用情况（B 形态：DB quota_usage 权威值，Redis 仅读加速）。"""
         key = self._monthly_key(subject, feature)
         limit = await self._get_quota_limit(subject, plan, feature)
+
+        if self._usage_table_available():
+            try:
+                db_used = self._get_db_usage(subject, feature)
+                return {
+                    "feature": feature,
+                    "used": db_used,
+                    "limit": limit,
+                    "remaining": limit - db_used if limit < 999999999 else limit,
+                    "reset_at": self._get_reset_date().isoformat(),
+                    "is_unlimited": limit == 999999999,
+                    "backend": "db_authority",
+                }
+            except Exception as exc:
+                logger.error("quota_usage 读取失败 subject=%s: %s", subject, exc)
 
         if not self.redis_enabled or self.backend.startswith("memory"):
             with self._memory_lock:

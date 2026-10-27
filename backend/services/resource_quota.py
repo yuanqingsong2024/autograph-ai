@@ -132,7 +132,12 @@ class PlanLimitExceededError(AppException):
 
 
 class PlanQuotaExceededError(QuotaExceededError):
-    """频次配额超限（429 PLAN_QUOTA_EXCEEDED）—— 本月额度用完（兼容既有语义）"""
+    """频次配额超限（429 PLAN_QUOTA_EXCEEDED）—— 本月额度用完（兼容既有语义）
+
+    P1b 第 9 道门禁 [1]/[2]：message 模板**唯一来源收敛到基类 QuotaExceededError**
+    （exceptions.py，PLAN_NAMES_CN 转换中文名）——本类不自拼含机器码的模板，
+    仅覆盖 code / details（_build_error_details 7 字段）。
+    """
 
     def __init__(
         self,
@@ -144,13 +149,17 @@ class PlanQuotaExceededError(QuotaExceededError):
         plan_id: str = "",
         message: Optional[str] = None,
     ):
-        super().__init__(quota_type=quota_type, limit=limit, current=current)
-        self.code = "PLAN_QUOTA_EXCEEDED"
-        cn_feature = _cn_feature_name(quota_type)
-        self.message = message or (
-            f"您的{plan or '当前'}本月 {limit} 次{cn_feature}额度已用完（已用 {current}/{limit}）。"
-            f"额度将于下月1日重置，或升级套餐立即提升。"
+        # 委托基类生成 message（唯一来源；plan 经 PLAN_NAMES_CN 转中文名）
+        super().__init__(
+            quota_type=quota_type,
+            limit=limit,
+            current=current,
+            plan=plan,
+            plan_id=plan_id,
         )
+        self.code = "PLAN_QUOTA_EXCEEDED"
+        if message:
+            self.message = message
         self.details = _build_error_details(quota_type, limit, current, plan, plan_id)
 
 
