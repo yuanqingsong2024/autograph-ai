@@ -305,16 +305,21 @@ class QuotaEngine:
         )
         return int(rows[0]["usage_count"]) if rows else 0
 
-    async def rebuild_redis_from_db(self) -> int:
-        """Redis 重建（决策 24 / 架构 §6.10，P1b 必做）：从 quota_usage 聚合月度累计，
-        复用 _monthly_key 生成函数回填 Redis。返回回填 key 数。
+    async def rebuild_cache_from_db(self) -> int:
+        """缓存重建（PM 决策 32 选乙 / 架构 §6.10，P1b 必做）：从 quota_usage 聚合
+        月度累计，复用 _monthly_key 生成函数回填**当前后端缓存**（memory / redis）。
 
-        B 形态正确性的前提：Redis 可从 DB 幂等重建（崩溃后缓存空 → 重建恢复）。
-        不新建对账表（PM §3.1）。调用方在 Redis 连接可用后显式调用（启动/定时/故障后）。
+        这是 `rebuild_redis_from_db` 的泛化版（§39.1：memory/redis 通用）。
+        幂等（AC-41）：SET 覆盖（非 INCRBY），重建两次结果相同（非 2N）。
+        触发（AC-40/42）：进程启动必做（get_quota_engine 首次创建后调用）；
+        定时/故障后可选。不新建对账表（PM §3.1）。
+
+        Returns:
+            回填的 key 数（0 = 无 quota_usage 表 / 无当月记录）
         """
         from backend.core.database_config import db_manager
 
-        if not self.redis_enabled or not self._usage_table_available():
+        if not self._usage_table_available():
             return 0
         month = date.today().strftime("%Y-%m")
         rows = db_manager.execute_query(
@@ -323,14 +328,23 @@ class QuotaEngine:
             "GROUP BY subject_type, subject_id, feature",
             [month],
         )
-        r = await self._get_redis()
         n = 0
         for row in rows:
             subject = f"{row['subject_type']}:{row['subject_id']}"
             key = self._monthly_key(subject, row["feature"])
-            await r.set(key, int(row["total"]))
+            total = int(row["total"])
+            if self.redis_enabled:
+                r = await self._get_redis()
+                await r.set(key, total)
+            else:
+                with self._memory_lock:
+                    self._memory[key] = total
             n += 1
         return n
+
+    # 兼容别名（旧名；语义同 rebuild_cache_from_db）
+    async def rebuild_redis_from_db(self) -> int:
+        return await self.rebuild_cache_from_db()
 
     async def _get_quota_limit(self, subject: str, plan: str, feature: str) -> int:
         """获取 feature 在当前 plan 的限额（-1=不限，0=禁用）
@@ -712,7 +726,12 @@ _quota_engine: Optional[QuotaEngine] = None
 
 
 def get_quota_engine() -> QuotaEngine:
-    """获取配额引擎单例（开发环境内存隔离，生产 Redis 安全）"""
+    """获取配额引擎单例（开发环境内存隔离，生产 Redis 安全）
+
+    启动重建（PM 决策 32 选乙 / AC-40）由 main.py lifespan 在事件循环内
+    await rebuild_cache_from_db() 完成——本函数只返回单例，不自行 asyncio.run
+    （在 FastAPI 事件循环内调 asyncio.run 会崩）。
+    """
     global _quota_engine
     if _quota_engine is None:
         try:
@@ -728,9 +747,21 @@ def get_quota_engine() -> QuotaEngine:
 
 
 def reset_quota_engine_for_tests() -> None:
-    """测试辅助：清空单例"""
+    """测试辅助：清空单例 + 清 quota_usage 表（PM 决策 32 §39.2/AC-43，路径 A）。
+
+    测试隔离前置债：只 reset 单例不清 DB 表 → 前序测试残留会在「启动重建」
+    （get_quota_engine 首次创建）时被灌进缓存 → 污染断言（test_users_do_not_share_count
+    等「从 0 开始」用例红）。
+    仅测试调用（backend/tests 的 autouse fixture），生产不调用；不碰 @qa 测试文件。
+    """
     global _quota_engine
     _quota_engine = None
+    try:
+        from backend.core.database_config import db_manager
+        db_manager.execute_update("DELETE FROM quota_usage")
+    except Exception:
+        # 最小库无表：忽略（测试可能未建表）
+        pass
 
 
 # =============================================================================

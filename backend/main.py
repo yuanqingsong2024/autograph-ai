@@ -218,6 +218,17 @@ async def lifespan(app: FastAPI):
         "定价配置加载完成：%d 档套餐（来源 pricing.json）", len(pricing.get_plans())
     )
 
+    # PM 决策 32 选乙（AC-40）：启动重建 quota 缓存（memory/redis 通用）——
+    # 从 quota_usage 聚合月度累计回填缓存，进程重启不丢额度、不白拿满额。
+    # 在事件循环内 await（不能在 get_quota_engine 里 asyncio.run，会崩循环）。
+    try:
+        from backend.services.quota_engine import get_quota_engine
+        engine = get_quota_engine()
+        n = await engine.rebuild_cache_from_db()
+        startup_logger.info("quota 缓存启动重建完成（回填 %d 个 key）", n)
+    except Exception as exc:
+        startup_logger.warning("quota 缓存启动重建失败（回退空缓存）: %s", exc)
+
     # 仅在开发/测试环境允许自动建表；生产环境必须在部署阶段执行 Alembic。
     from core.settings import settings
     if settings.environment in {"development", "testing"}:
