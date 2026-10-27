@@ -170,6 +170,10 @@ async def test_quota_exceeded_response_format():
         error_msg = str(e.detail) if hasattr(e, "detail") else str(e)
         assert "AI 生成" in error_msg, f"message 应含中文资源名（P1b T2）：{error_msg}"
         assert "额度已用完" in error_msg, f"message 应含契约模板片段：{error_msg}"
+        assert "已用" in error_msg, f"message 应含已用计数片段：{error_msg}"
+        assert "额度将于下月1日重置，或升级套餐立即提升。" in error_msg, (
+            f"message 应含重置引导片段：{error_msg}"
+        )
         assert "ai_generation" not in error_msg, f"message 不得含英文 feature 名（P1b T2）：{error_msg}"
 
 
