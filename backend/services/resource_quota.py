@@ -471,8 +471,9 @@ def check_resource_quota(
             db, org_id, plan_id, delta=delta
         )
     else:
-        logger.warning("未知资源总量 feature %r，放行", feature)
-        return True, 0, -1, None
+        # 架构 §3.3：未知 feature = 配置错误，抛错而非静默放行。
+        # 静默放行会让拼错的 feature 名绕过所有配额检查（额度漏洞）。
+        raise ValueError(f"未知资源总量 feature 名: {feature!r}（合法: website/seat/publish）")
 
     return allowed, usage, limit, reason
 
