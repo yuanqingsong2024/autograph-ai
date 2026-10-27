@@ -1872,3 +1872,42 @@ raise PlanLimitExceededError(
 → ⭐ 检测思路（建议交 @architect 或 @backend 实现，**我的门禁脚本任何人不得改动**）：
   扫描 `backend/services/resource_quota.py` 等处定义的**契约内异常类**（`code` 属于 8 档错误码的）→
   断言其在 `main.py` 的 `exception_handler` / `add_exception_handler` 注册集合中**有对应类或父类被注册** → 否则红。
+
+## §45 ⭐⭐ PM 决策 27 缺口 3 修订核销 —— 修订方案**已落地**；PM 待派的 4 项**全部已实现**（无需再派）
+
+### 45.1 ✅ PM 修订方案（`88d18e10`，已在 HEAD 祖先）核销
+PM **否决**了「改走 `get_user_org_by_db`」，改为「**统一多组织选择口径**：`get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`」——**零签名变更、零路由影响、保留真实 plan**。
+⭐ **实跑核销成立**：
+- `org_context.py:43` / `:107` / `:187` **三处**均已是 `.order_by(OrganizationMember.joined_at.asc())` ✅
+- `org_context.py:132` db_manager 分支 `"WHERE m.user_id = ? ORDER BY m.joined_at ASC LIMIT 1"` ✅
+- `org_context.py:94-95` 注释明写「多组织按 joined_at ASC 取最早（与迁移回填同源）；**返回真实 plan（不再硬编码 free）**」✅
+
+⭐ **PM 的「事实澄清」全部实跑成立**：
+- `resolve_quota_subject` 确实定义在 **`org_context.py:244-270`**，内部 `:254` 调 `get_user_org(user_id)` → **不是第三套解析、与 `get_user_org` 同源** ✅
+  （调用方：`backend/middleware/quota_middleware.py:157` 与 `:234`、`backend/routers/quota.py:82` —— 注意**真实路径是 `backend/middleware/`**，不是 `backend/services/`）
+- `get_user_org_by_db` **已不再硬编码 `plan='free'`**：`:114/:120/:138/:150/:192/:198` 全部改为 `getattr(org, "plan", "free") or "free"` 或 `member_rows[0].get("plan")` → **真实 plan** ✅
+  → ⚠️ PM 原信中「`get_user_org_by_db` 返回 dict 硬编码 plan='free'（付费用户被按 free 拦）」**在当前磁盘上已不成立**（该问题在更早的提交里已修）→ 他的认领**方向对但时点早**。
+
+### 45.2 ⭐ PM 待派的 4 项 —— **实跑全部已实现，无需再派**
+| PM 要派的 | 实跑状态 |
+|---|---|
+| §1.6 三缺口 | ✅ 已落地（第 9 道门禁 [1][2][4] 全绿）|
+| §2 `quota_usage` 双写 | ✅ 已落地（`_persist_usage` UPSERT 原子自增 + `_get_db_usage` + `rebuild_cache_from_db`）|
+| 关键词维度 | ✅ 已落地（`LIMIT_KEY_TO_FEATURE` 三映射齐全 `:266-268`：`max_ai_generation_per_month`/`max_website_audit_per_month`/`max_keywords`→`keyword`）|
+| `get_user_org` ORDER BY | ✅ 已落地（见 45.1）|
+→ ⭐ **结论：不需要为这 4 项再派 @backend**（避免重复劳动与在途冲突）。
+
+### 45.3 🔴 唯一真缺口仍在：**继承链 + `details.plan`**（@backend 尚未修）
+实查：
+- `resource_quota.py:100` `class PlanLimitExceededError(AppException)` → **仍不继承 `core.exceptions.QuotaExceededError`** → 落 `Exception` handler → **500**
+- `content_optimization.py:106` `plan=_cn_plan_name(_status_plan)` → **仍传中文名** → 违反 §24
+- ⭐ `resource_quota.py:134` `class PlanQuotaExceededError(QuotaExceededError)` → **已继承** ✅（说明 @backend 已懂这个模式，只是 `PlanLimitExceededError` 漏了）
+- @backend 已在途给 `FEATURE_NAMES_CN` 补 `"content_optimize": "SEO 优化"` ✅（`resource_quota_service.py` +1 行）—— 方向对
+
+全量现状：**1169 passed / 34 skipped / 2 xfailed / 1 failed**（唯一失败 = 那条 500，EXIT=1）。
+
+### 45.4 ⭐ 关于「P1a 无缺陷」的确认
+PM 称「P1a 无缺陷（`get_user_org_id` 只取 id、plan 由 `get_org_plan` 查真值）」—— ⭐ **实跑成立**：
+`resource_quota.py:528-538` `get_user_org_id` 只返回 `int(org["id"])`，**不取 plan**；`get_org_plan`（`:540+`）独立查 `organizations.plan` 并经 `_normalize_plan` 归一 → **无硬编码 free 路径** ✅
+→ 但 ⚠️ `get_user_org_id` 的实现是**薄委托 `get_user_org_by_db`**（`:535-537`）—— 与 PM 新方案「统一用 `get_user_org` 的 ORDER BY 口径」**存在口径分叉风险**：
+  `get_user_org_by_db`（`:130`）用 SQL `ORDER BY m.joined_at ASC` ✅ 与 `get_user_org` 同源 → **实际一致**，无缺陷。✅
