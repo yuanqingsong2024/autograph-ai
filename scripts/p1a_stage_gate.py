@@ -291,6 +291,50 @@ def gate_zero_auth_regression():
     return False, body
 
 
+def gate_p1b_quota_contract() -> tuple[bool, str]:
+    """第 9 道门禁：P1b 频次型单一模板 + 机器码不泄漏 + 归属链 WARNING 口径。
+
+    为什么必须有这道（PM 需求单 §9.8 承认的缺口，指挥官 2026-10-28 实跑确认）：
+    - 第 7 道门禁（p1a_message_contract_check.py）**只扫两个文件**
+      （services/resource_quota.py + services/resource_quota_service.py），
+      `grep -c exceptions` = **0** → `backend/core/exceptions.py` 完全逃逸；
+    - 而频次型（429）文案模板在仓里有**两份独立实现**：
+        · core/exceptions.py    QuotaExceededError      → PLAN_NAMES_CN.get(plan, plan)  ← 中文名
+        · services/resource_quota.py PlanQuotaExceededError → f"您的{plan or '当前'}..."  ← 机器码
+      → 直接构造后者且不传 message 时，**英文机器码 `pro` 会漏进用户可见文案**；
+    - 决策 25（归属链不可解需 WARNING + 结构化字段）此前**无任何门禁守护**，
+      静默 return None 会让「数据治理异常」变成无声失败。
+
+    注：本门禁**当前是红的**（3 项：模板双份 / 机器码泄漏 / WARNING 口径），
+    属实现缺口，由 @backend 在 P1b 收口时修（不是门禁误报）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1b_quota_contract_check.py"], PROJECT_ROOT)
+    if rc == 0:
+        return True, "频次型单一模板 / 机器码不泄漏 / 归属链 WARNING 口径均符合"
+    # ⭐ 只取**结论段**的失败条目。
+    #   上方各检测节的 "   ▸ xxx:ClassName" 是子项明细（缩进后同样以 ▸ 开头），
+    #   直接全文匹配会重复计数（实测 5 项 vs 实际 3 项）。
+    #   结论段以「❌ 发现 N 项」开头，失败条目紧随其后的 "   ▸ " 行。
+    fails = []
+    in_concl = False
+    for ln in out.splitlines():
+        s = ln.strip()
+        if s.startswith("❌ 发现"):
+            in_concl = True
+            continue
+        if in_concl:
+            if s.startswith("▸"):
+                fails.append(s)
+            elif s.startswith("═"):
+                break
+    body = f"{len(fails)} 项 P1b 契约不一致" if fails else (
+        out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+    )
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -348,7 +392,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑧ P0 基线
+    # ⑧ P1b 频次型单一模板 + 机器码不泄漏 + 归属链 WARNING 口径
+    ok, detail = gate_p1b_quota_contract()
+    results.append(("P1b 频次型契约（单一模板/机器码/WARNING）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  P1b 频次型契约一致性")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑨ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))

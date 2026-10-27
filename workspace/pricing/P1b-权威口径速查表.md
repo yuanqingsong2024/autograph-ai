@@ -1407,3 +1407,68 @@ SQLITE_DATABASE_FILE = Path(os.getenv("SQLITE_DATABASE_FILE", str(_default_sqlit
 - §33.2「实际运行库没有 quota_usage 表 → 双写持续静默失败」→ **撤回**（错库）
 - §33.3 B 形态第 3 条的**实跑证伪** → **仍然成立** ✅（该探测用 `SQLITE_DATABASE_FILE=/tmp/b3.db` 隔离副本，与库路径无关；且**代码自证** `quota_engine.py:423-424` except 仅 `logger.error`）
 - §33.4 三条口径「重建/丢数零实现」→ **仍然成立** ✅（`grep` 与库无关）
+
+## §36 ⭐⭐ 第 9 道门禁建成（PM §9.8 缺口）—— 含**我自己门禁的三处假阴性修复**
+
+### 36.1 缺口确认（实跑）
+第 7 道门禁 `scripts/p1a_message_contract_check.py` 只扫两个文件：
+```
+QUOTA        = services/resource_quota.py
+QUOTA_SERVICE = services/resource_quota_service.py
+```
+`grep -c exceptions` → **0** → `backend/core/exceptions.py` **完全逃逸**。
+
+### 36.2 频次型模板**双份实现**（行为不一致）
+| 位置 | 类 | 套餐名处理 | 结果 |
+|---|---|---|---|
+| `backend/core/exceptions.py:163-193` | `QuotaExceededError` | `PLAN_NAMES_CN.get(plan, plan) or "当前"` | ✅ 中文名 |
+| `backend/services/resource_quota.py:130-158` | `PlanQuotaExceededError` | `f"您的{plan or '当前'}..."` | ❌ **机器码 `pro` 泄漏** |
+
+→ 生产路径当前**安全**（`resource_quota.py:660` 显式传 `cn_plan` + `message`），
+  但「直接构造类且不传 message」的 fallback 分支**从未被测到**（现有测试全传中文 `plan="专业版"`）。
+
+### 36.3 归属链 WARNING 口径（决策 25）—— 3 个真缺口
+`org_context.py` 三处「回落链走完仍无解」全是**静默 `return None`**：
+| 函数 | 行（实跑） | 现状 |
+|---|---|---|
+| `get_user_org` | 72 | 静默 return None，无日志 |
+| `get_user_org_by_db` | 142 | 静默 return None，无日志 |
+| `get_user_org_by_session` | 184 | 静默 return None，无日志 |
+→ 决策 25 要求：WARNING + 结构化字段（`user_id`/`keyword_id`/`reason=ambiguous_org`）
+
+### 36.4 ⭐⭐ 我自己门禁的三处假阴性（自测发现，必须记录）
+| # | 缺陷 | 现象 | 修法 |
+|---|---|---|---|
+| 1 | `class_body` 按「下一个 top-level def/class」切分 | 把 `__init__` **整个切掉** → 扫 `self.message` 永远扫不到 | 改用 `ast` 的 `node.end_lineno` 精确取范围 |
+| 2 | 只认 `ast.Name` 的赋值 target | `self.message` 是 `ast.Attribute` → **整段扫描静默失效** | 同时认 `ast.Attribute` 的 `.attr` |
+| 3 | `fstring_vars` 靠源码片段重解析 | 隐式拼接的 f-string 重解析后 `JoinedStr` 拆散 → `vars=set()` | **直接在原 AST 节点上遍历** |
+| 4 | `fstring_vars` 不展开 BoolOp | `{plan or '当前'}` 里的 `plan` 不是裸 Name → 漏检 | 递归展开 BoolOp/IfExp/Call/Tuple |
+| 5 | 归属链按「函数内最后一个 return None」取 | 把 `except` 里的容错/真失败**误判**成静默失败 → 2 个假阳性 | 按**祖先链**判定（是否在 `ExceptHandler` 内） |
+| 6 | 结构化字段只认 `user_id\s*=` | 漏掉 `extra={"user_id": uid}`（无 `=` 号）→ **合法代码被误判红** | 追加 `["']user_id["']\s*:` 等三种写法 |
+
+→ ⭐ **教训固化**：门禁自己也会假阴性/假阳性，**必须双向自测**：
+   ① 注入 bug → 必须转红 ② 改成合规 → 必须转绿（`REAL_EXIT=0`）
+   只做 ① 会造出「永远红着」或「永远绿着」的门禁。
+
+### 36.5 第 9 道门禁的 4 项检测
+1. **频次型模板唯一来源** —— 仓内不得有第 2 份实现
+2. **机器码不泄漏** —— f-string 不得直接插入 `plan`/`plan_id`（`cn_plan`/`cn_feature` 视为已转换）
+3. **raise 点必须显式传 message / 中文套餐名**（不得走会泄漏的 fallback）
+4. **归属链不可解 = WARNING + 结构化字段**（决策 25）
+
+### 36.6 自测结果（隔离副本，工作区无痕）
+| 变异 | 期望 | 实际 |
+|---|---|---|
+| 机器码 `{plan or '当前'}` → `{cn_plan}` | §[2] 转绿 | ✅ 转绿 |
+| 还原成机器码 | §[2] 转红 | ✅ 转红 |
+| `logger.error` → `logger.warning` | §[4] 级别项转绿、仍报缺字段 | ✅ 一致 |
+| 三处全合规（模板收敛 + cn_plan + WARNING） | **REAL_EXIT=0** | ✅ **0** |
+
+### 36.7 当前门禁状态：**9 道，第 9 道红（3 项真缺口）**
+```
+❌ P1b 频次型契约一致性
+    ▸ 频次型模板有 2 份实现（双份实现风险）
+    ▸ 频次型 message 模板泄漏机器码
+    ▸ 归属链 WARNING 口径不符（3 项）
+```
+→ 其余 8 道全绿；第 9 道的红 = **真实实现缺口**（非误报），由 @backend 在 P1b 收口时修。
