@@ -279,3 +279,37 @@ organization_members 首选（UniqueConstraint(org,user)）
 6. 提交规范：只 add 归属文件、禁 git add -A、不 push（五角色 worktree）
 7. P1b 门禁建议：P1a 门禁 7 道 + 新增「quota_usage 写入约束」「归属唯一入口」检查
 8. **新增 P1b 门禁 `scripts/p1b_quota_contract_check.py` 并纳入 stage_gate 编排**（指挥官实跑发现：P1a 第 7 道门禁 `p1a_message_contract_check.py:271-273` 只扫 resource_quota 路径，频次型 QuotaExceededError 路径完全无门禁保护——第 4 档模板在 resource_quota.py 存在→门禁绿，但频次型实际产出不同）。门禁 5 段要求见 `P1b-权威口径速查表.md` §5.3
+
+## 10. ⭐ 两件事的明确区分（指挥官 2026-10-28 终版核销，防漏做）
+
+| 事 | 范围 | 状态 |
+|---|---|---|
+| 「P1b **前端零改动**」 | 错误契约 / 拦截 / 归属提示（4 个 axios 实例全部接了 showFriendlyError：client.ts:67/:78 覆盖 service+aiService、utils/request.ts:94/:111、utils/api/request.ts:87/:104；关键词 track 403 → error-handler.ts:252 自动弹「升级套餐以增加资源额度」，端到端已闭合验证） | ✅ **成立**（决策 22） |
+| 「P1b **定价页文案**」 | Daniel 口径商业文案（free ¥0 / 套餐中文名 / 只留信用卡）| 🔄 **仍在 @frontend 执行中，不属于决策 22「前端零改动」范围——防止误当零改动漏做** |
+
+> ⚠️ 实现与验收时**必须区分**：错误契约相关 = 零改动（前端已有）；Pricing.vue 商业文案 = 实质交付（@frontend 执行中）。
+
+## 11. ⭐ P1b 最高优先级：B 形态三条硬语义（决策 29 + 架构 §6.10）
+
+> **P1b 最后一块硬骨头**：`quota_engine.py:_persist_usage` 现仍 A 形态（DB 写失败只 logger.error 仍返回消费成功）+ 无 Redis→DB 幂等重建路径 → 未落地 B 形态 = 权威源 DB 未真正生效。
+
+**三条硬语义（单列为最高优先级，防口号化）**：
+1. **重建路径幂等**：Redis 清空后从 `quota_usage` 重建，重建值 == DB 当月累计（否则额度虚高）
+2. **丢数恢复**：模拟 Redis 丢数（清空/重启）后，消耗判定不得放行超过 DB 权威累计的量
+3. **DB 写失败不得返回成功**：`quota_usage` 写失败时不得返回消费成功（§6.10 语义①）——现状 `_persist_usage` except 仍只 logger.error（A 形态），**批次 2 必改**
+
+**验收**：
+- [ ] AC-32：Redis 清空后重建值 == quota_usage 当月累计（幂等）
+- [ ] AC-33：模拟 Redis 丢数后，消耗判定不放行超过 DB 权威累计的量
+- [ ] AC-34：quota_usage 写失败 → 消费请求返回失败（不返回成功），前端收到可重试/降级信号
+
+## 12. 剩余未落地项清单（P1b 收尾）
+
+| # | 项 | 归属 | 优先级 | 状态 |
+|---|---|---|---|---|
+| 1 | **B 形态落地**（§11 三条硬语义）| @backend | P0 最高 | ⚠️ 进行中（A 形态残留）|
+| 2 | xfailed：删除后额度释放（走实时 COUNT）| @backend | P0 | ⏳ 2 条 xfailed 之一 |
+| 3 | xfailed：`get_user_org` 补 `ORDER BY joined_at ASC` | @backend | P0 | ⏳ 2 条 xfailed 之二 |
+| 4 | 定价页文案（Pricing.vue，Daniel 口径）| @frontend | P1 | 🔄 执行中 |
+| 5 | 冻结态验收归 P2（决策 31）| — | P2 | ✅ 已排除 |
+| 6 | 无效断言修复（@qa 唯一红，变异自测已证假护栏）| @qa | P0 | ⏳ 修中 |
