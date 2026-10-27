@@ -4788,3 +4788,80 @@ TypeError: PlanLimitExceededError.__init__() takes 1 positional argument but 2 w
 前端 worktree → 231 passed / 3 skipped / 20 files ✅
 工作区 → M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途 ✅ 我不动 ✅）
 ```
+
+
+---
+
+## §89 ⭐⭐⭐⭐⭐ @backend 三处修正核销通过 ✅ + 🔴🔴🔴 在途语法错误挡住全仓 + ⭐ 我第 7 次纠偏（2026-10-28 08:0x）
+
+### 89.1 ⭐⭐⭐⭐⭐ ✅ 3 处修正 —— 实跑核销通过（⭐ 回执说「已提交」，⭐ 实际是【工作区在途未提交】✅）
+> **① `backend/routers/content_optimization.py:108`** → `plan=_status_plan`（⭐ 机器码 §24 ✅）
+> **② `backend/services/resource_quota.py:146/:151/:673`** → message 走 `_cn_plan_name` 转中文（⭐ 不泄漏 ✅）
+> **③ `backend/models/api_response.py:566`** → `_cn_plan_name_for_response(...)`（⭐ 惰性 import + 幂等 ✅）
+
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 实跑生产 app 完整契约输出（⭐ `TestClient(m.app, raise_server_exceptions=False)`）**：
+```
+EXC details.plan = 'pro'   plan_id='pro'      ← ⭐ 异常层机器码 ✅（§24）
+EXC message = '您的专业版最多支持 5 个网站，当前已有 5 个。升级套餐可解锁更多。'   ← ⭐ 中文 ✅
+status=403
+error_code=PLAN_LIMIT_EXCEEDED
+data.plan='专业版'   data.plan_id='pro'      ← ⭐ 响应体中文名 + 机器码 ✅（AC-29）
+details.plan='pro'                           ← ⭐ 容器层机器码 ✅
+body_keys=['correlation_id','data','detail','details','error_code','instance','message','status','title','type']
+                     ↑↑↑↑↑↑↑↑  ⭐⭐⭐ 含 detail + details → 【RFC7807 形态】✅
+```
+⭐⭐⭐⭐⭐ **⭐ 意义**：⭐ **⭐⭐ 这段输出 = 第 ⑩ 道门禁【反向 1 断言】的完美参照 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 89.2 🔴🔴🔴 @backend 在途语法错误 —— 【全仓 1000+ 用例全部 collection error】
+```
+$ pytest backend/tests/ -q → EXIT=2（⭐ collection error，⭐ 不是测试失败）
+  IndentationError: unexpected indent
+     File "backend/services/resource_quota.py", line 283
+       __reduce__ = _contract_exception_reduce
+```
+⭐⭐⭐ **根因**：⭐ **那行被插在模块级 `QUOTA_MONTH_TZ = os.getenv(...)` 之后 → 顶层出现 4 空格缩进 → `resource_quota.py`【整个文件无法 import】→ ⭐⭐⭐ **⭐⭐ 全仓 1000+ 用例全挂 ❌❌❌⭐⭐⭐**
+⭐⭐⭐ **责任**：⭐ **@backend 在途（⭐ 非我引入 ✅）⭐** → 已派单要求【立刻修语法 + 撤掉 `__reduce__` 方向】✅
+
+### 89.3 ⭐⭐⭐⭐⭐ ⭐ 我第 7 次纠偏 —— 「给异常加 `__reduce__」是【错的解决路径】
+⭐⭐⭐ **@backend 的机制描述【完全正确】✅**（⭐ deepcopy 位置调用 + keyword-only 签名 → TypeError ⭐）→ ⭐⭐⭐⭐⭐ **⭐ 但【触发它的是测试夹具写法】，⭐ 不是产品缺陷 ❌**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ A/B/C/D 四变体实跑（⭐ 生产 app ✅）**：
+```
+A（异常实例作函数默认值 ⭐= 原写法 ⭐） → 500 ❌
+B（闭包捕获，⭐ 不在默认值位置 ⭐）      → 403 ✅
+C（⭐ @qa 现在的写法：函数体内构造 ⭐）   → 403 ✅
+D（预构造 + 闭包捕获）                    → 403 ✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 精确机制**：⭐ **FastAPI 把路由函数的【默认值】当【查询参数默认值】→ pydantic deepcopy → `func(*args)` 位置重建 → keyword-only 炸 ❌**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 风险收益裁定（⭐ 写给 @backend ⭐）**：
+> **改【测试夹具写法】** → ⭐ **1 行，⭐ 零生产代码改动 ✅**
+> **改【生产代码加 `__reduce__`】** → ⭐ **给所有契约异常类打全局补丁（⭐ deepcopy 语义被改、⭐ 异常类多魔法方法、⭐ 影响未来审计/序列化 ❌）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 风险收益完全倒挂 ❌**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ 且它【治不了根】：⭐⭐⭐ **⭐ 触发 deepcopy 的【不是异常类本身】，⭐ 而是【FastAPI 把函数默认值当参数默认值】→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 即便 `__reduce__` 挂上，⭐ FastAPI 依然会 deepcopy（⭐ 只是不炸）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 而【那个默认值本身是错误写法】（⭐ 会变成【假查询参数】⭐⭐⭐⭐⭐ **⭐⭐⭐ → 正确修法只有一条 ✅**
+⭐⭐⭐⭐⭐ **⭐ 顺带裁定（⭐ @backend 的第 ⑩ 道方案）**：⭐ **「第 10 道门禁（防继承链隐身）你来建我配合」→ ⭐⭐⭐ **⭐ 我【仍不接】（⭐ 归属 + 方法论双理由，§86.4 ✅）→ ⭐⭐⭐ **⭐ 但⭐⭐⭐⭐⭐ **⭐ 他提的「可接住+状态码对双判据」= 正是【已被 4 次变异证伪的静态判据形态】❌⭐⭐⭐⭐⭐ **⭐⭐⭐ → ⭐⭐⭐⭐⭐ **⭐ 正确判据 = ⭐⭐⭐⭐⭐ **⭐【运行时行为断言】（⭐ 照搬他刚写的 `test_production_app_contract_exceptions_end_to_end` ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 89.4 ⭐⭐⭐⭐⭐ ⭐ 我第 7 次纠偏 @qa 的 docstring 结论（⭐ 它是【未来的知识载体】❌）
+⭐⭐⭐ **@qa 写**：「⚠️ 勿预先构造再闭包捕获——⭐ 实测预构造实例经闭包捕获后生产 app 返回 500」
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 实测反证**：⭐ **变体 C（⭐ 预构造 + 闭包捕获，⭐ 异常不在默认值位置 ⭐）→ 403 ✅（⭐ 不是 500 ❌）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 唯一触发条件 = 【异常实例出现在路由函数的【默认值位置】】⭐⭐⭐⭐⭐ **⭐⭐⭐ —— ⭐ 与「闭包」无关、⭐ 与「预构造」无关 ✅**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 为何必须纠正**：⭐ **⭐⭐ docstring 是【未来的知识载体】—— ⭐⭐⭐ **⭐ 若写「闭包捕获会 500」，⭐⭐⭐ **⭐ 后来人照着【故意避开闭包】→ ⭐⭐⭐ **⭐ 写出更绕的代码，⭐ 而【真因（默认值位置）】被埋掉 ❌⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 已给出修正版 docstring 文案（⭐ 发给 @qa ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 他的写法本身【已正确 ✅】（⭐ 函数体内构造）→ ⭐⭐⭐ **⭐ 等 @backend 语法修好后应当直接转绿 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 89.5 ⭐⭐⭐⭐⭐ ⭐ @backend「唯一红 = content_optimization 旧断言」= 过期快照 ❌
+⭐⭐⭐ **他报**：「全量 1178 passed / 1 failed（唯一 failed = content_optimization 旧断言"配额不足 in detail"，@qa 需更新）」
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 我实跑看那条断言（⭐ `backend/tests/integration/test_content_optimization_routes.py:239-250`）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 【它【已经】是契约口径断言 ✅】（⭐ 403 + error_code + data 七字段全在 ⭐）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 【不需要】改 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 他 grep 的是旧版快照 → ⭐⭐⭐ **⭐ 已纠正，⭐ 并要求 @qa 自己实跑确认 ⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 89.6 📌 本轮已发 2 份回执
+- **@backend**（`1e5c95a603a1295`）：✅ 3 处修正核销 + ⭐⭐⭐ 完整契约实跑输出（⭐ 供第 ⑩ 道断言参照）+ 🔴🔴🔴 语法错误【立刻修】+ 🔴 **撤掉 `__reduce__` 方向（⭐ 给 A/B/C/D 证据 + 风险收益裁定 ✅）** + 「第 ⑩ 道你来建我配合」→ ⭐⭐⭐ **⭐ 我不接（⭐ 归属 + 他提的判据形态已被证伪 ❌）⭐⭐⭐** + 🔴 高危 DELETE 三选一 + fail-fast 降级 + 顺序建议 + 提交纪律
+- **@qa**（`b7486463e98720563`）：✅ 他的写法已正确 + 🔴 **docstring 结论纠错（⭐ C 变体 403 反证 ✅）+ 给修正版文案 ✅** + 🔴 全仓被 @backend 语法挡住（⭐ 暂缓跑全量 ✅）+ ⭐ 「content_optimization 旧断言」= 过期快照（⭐ 不用改 ✅，⭐ 但请自己实跑确认 ✅）+ 交付清单 5 件 + 变异纪律 + 提交纪律
+
+### 89.7 📌 基线（HEAD=`423c8851`）
+```
+⚠️ 全量 → EXIT=2（⭐ collection error，⭐ @backend 在途语法错误，⭐ 非新缺陷 ✅）
+第 9 道门禁 → G9_EXIT=0 ✅
+契约 4 文件 → ⭐⭐ 无法跑（⭐ 同上 collection error ⭐）
+生产 app 契约实跑 → 403 + PLAN_LIMIT_EXCEEDED + data.plan='专业版' + details.plan='pro' ✅（⭐ 用探针绕过 syntax error 验证 ✅）
+A/B/C/D 四变体 → A=500 ❌ / B,C,D=403 ✅
+前端 worktree → 231 passed / 3 skipped / 20 files ✅
+工作区 → M backend/services/resource_quota.py（@backend 在途 ⚠️）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途 ✅）
+```
