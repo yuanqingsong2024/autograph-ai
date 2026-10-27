@@ -643,3 +643,112 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 **门的分层（再次印证 §十五的教训）**：签名门禁绿 ≠ 调用点对。
 本轮 4 条红里，**2 条是签名/元组形态**（门禁能抓，已补 [14]），
 **2 条是调用点与产品语义**（门禁抓不到，靠人工定性 + 派单）。
+
+---
+
+## 十九、⭐⭐⭐ 发布路径全景审计：实测是**五条**，不是三条
+
+**触发**：为核实「批量发布 `content_id=NULL`」这一条线，我把**所有**发布/批量路由完整过了一遍
+（不是 grep 关键词，是逐个 router 打开读）。结果发现**第三条路径**（`batch_operations.py`），
+再往下发现第四条、第五条。
+
+### 全表
+
+| # | 端点 | 文件:行 | 鉴权 | 额度预检 | 落 `organization_id` | `content_id` | 真发布? | 结论 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `POST /publishing/publish` | `publishing.py:73` | ✅ | ✅ `:118` | ❌ **`org_id=None`** | ✅ | ✅ | 降级按用户计 |
+| 2 | `POST /publishing/batch-publish` | `publishing.py:232` | ✅ | ✅ `:256` | ❌ **`org_id=None`** | ✅（单篇） | ✅ | 降级按用户计；单批判 `len(platforms)>50` 语义可疑 |
+| 3 | `POST /batch-publish/publish` | `batch_publish.py:64` | ✅ | ⚠️ `:121` 静默跳过 | ✅ `:136` | ❌ **NULL** | ✅ | 口径免费（§十四） |
+| 4 | `POST /batch/publish` | `batch_operations.py:473` | ❌ **无** | ❌ **无** | ❌ **无** | ✅ | ❌ **只写 pending** | ⭐⭐⭐ **最严重** |
+| 5 | `POST /publishing/*`（工作流） | `workflow_engine.py:472` | ✅ | ❌ **无** | ✅ | ❌ NULL | ✅ | ⭐ 额度绕过口 |
+| — | 写库点 | `publishing.py:162/:180/:283`、`batch_publish.py:127-150`、`batch_operations.py:262`、`workflow_engine.py:472` | | | | | | 6 处写入 |
+
+### 路径 4 的三个独立缺陷（`batch_operations.py`）
+
+**(a) 零鉴权** —— 全部 6 个路由（`/delete` `/publish` `/update` `/validate` `/operations` `/health`）
+均无 `Depends(get_current_user)`。
+已排除「全局中间件兜底」的可能：
+- `backend/middleware/auth_middleware.py` 的 `AuthMiddleware` **只是 `get_current_user` 的
+  依赖注入辅助类，不是 BaseHTTPMiddleware**，`main.py` 未注册它
+- `main.py` 的中间件只有 `CORSMiddleware` / `CatchAllExceptionMiddleware` / `APIVersionCompatMiddleware`
+→ **任何未登录请求可调 `/api/v1/batch/publish`**
+
+**(b) 无 ownership 校验** —— `delete_items_by_type`（`:151`）只按 `model.id == item_id` 查；
+`validate_ids_sync`（`:95`）只校验 ID 存在性。
+`get_model_for_content_type` 可操作 `CollectedData` / `GeneratedContent` / **`PublishRecord`**
+→ ⭐ **可删掉发布记录 = 直接绕过发布额度**（删了就不计数）
+
+**(c) 不落 `organization_id` + 不预检** → 对按组织计数的额度**完全隐形**
+
+**(d) 根本不发布** —— `status="pending"`，**从未调用任何平台发布 API**，
+只是写记录 + 把 `content.status = "published"`
+→ **消耗了额度、却没有真正发布**。比"免费"更荒谬。
+
+**前端确实在用它**：`frontend/src/composables/useBatchOperations.ts:243` →
+`frontend/src/api/modules/system.ts:35` → `POST /batch/publish`（传 `ids` + `platforms`）
+
+### 路径 5（`workflow_engine.py:472`）—— 之前漏掉的额度绕过口
+
+工作流发布**落库了 `organization_id`**（`:475-480` 查 `users.organization_id`），
+但**全文无任何额度预检** → 走工作流发布**完全不扣发布额度**。
+且 `content_id` 写死 `NULL`（SQL 里显式 `VALUES (..., NULL, ...)`）。
+
+### 路径 2 的单批上限语义问题
+
+`publishing.py:279` 判的是 `len(platforms) > 50`（**平台数**），
+而 PM 决策 14b 说的是「单批 ≤50」，契约 [08] 说的是**篇数**。
+按决策 13（一篇内容发多平台记 1 次），单批上限若指「篇数」，
+则此处应判**内容篇数**而非平台数。**已列入待裁决清单**。
+
+### 前端另两个批量入口的现状
+
+- `BatchPublishDialog.vue` → 调 `/batch-publish/publish`（路径 3），
+  但**全仓无引用**（孤儿组件），且 `content_id: props.contentId ?? null` → 恒为 null
+- `frontend/src/api/modules/content.ts:41` → `POST /publishing/batch-publish`（路径 2），
+  **URL 正确**（`main.py:747` 前缀 `/api/v1/publishing`），此前怀疑不成立，**不发单**
+
+---
+
+## 二十、⭐⭐⭐ 全仓鉴权扫描：52 个路由零鉴权
+
+扫描方式：对 `backend/routers/*.py` 逐文件统计 `@router.` 数量与
+`get_current_user` / `require_role` / `get_optional_user` 出现次数。
+
+```
+⚠️  batch_operations.py    : 6 个路由, 0 处鉴权   ← 已派 @backend 本轮处理
+⚠️  content_rewriting.py   : 6 个路由, 0 处鉴权
+⚠️  crawler_monitoring.py  : 13 个路由, 0 处鉴权
+⚠️  monitoring.py          : 6 个路由, 0 处鉴权
+⚠️  seo_api_config.py      : 5 个路由, 0 处鉴权
+⚠️  sort_order.py          : 3 个路由, 0 处鉴权
+⚠️  storage.py             : 6 个路由, 0 处鉴权
+⚠️  versions.py            : 7 个路由, 0 处鉴权
+```
+
+共 **52 个路由**无鉴权。**远超 P1a 范围**（P1a 是额度拦截，不是安全加固）。
+已单独向 Daniel 汇报，并请 @pm 决定：列入 P1a / 独立安全任务 / 另立 P0.5 阶段。
+
+**分类备注**（待 @pm 逐个定性）：
+- `monitoring.py` / `crawler_monitoring.py` / `storage.py` / `versions.py` —— 可能全是
+  内部管理接口，**应加管理角色鉴权**而非用户鉴权
+- `content_rewriting.py` / `seo_api_config.py` / `sort_order.py` —— 含用户数据读写，
+  **需用户鉴权 + ownership 校验**
+- `batch_operations.py` —— **必须立刻修**（可删发布记录绕过额度）
+
+### 踩坑第 11 条
+
+⭐⭐ **「grep 关键词找写库点」会漏**。
+本轮前几轮我用 `grep -rn "PublishRecord("` 找写库点，
+结果只找到 1 处 —— 因为其余 5 处**全部用裸 SQL `INSERT INTO publish_records`**（`db_manager.execute_update`），
+ORM 构造器一个都没用。**ORM 与裸 SQL 两套写法混用**，grep 只认一种必然漏。
+→ 修正做法：**按「路由文件逐个打开读」审计，而不是按关键词 grep**。
+→ 同理，本轮的 `sys.path` / `fileConfig` 教训一致：**静态检索有系统性盲区，必须实跑交叉验证。**
+
+### 踩坑第 12 条
+
+⭐⭐ **「同一功能存在两套路由实现」是重大信号**。
+`batch_publish.py`（前缀 `/batch-publish`）与 `batch_operations.py`（前缀 `/batch`）
+是**同一个「批量发布」功能的两套独立实现**，路径相近（`/batch-publish/publish` vs `/batch/publish`），
+极易混淆 —— 我自己在核查前端 URL 时就一度把两者搞混。
+→ 一套有鉴权一套没有；一套走 `PublisherFactory` 真发布一套只写 pending 记录。
+→ 教训：**发现疑似重复实现时，必须把两套都完整读完再做判断**，不能只改看起来在用的那套。
