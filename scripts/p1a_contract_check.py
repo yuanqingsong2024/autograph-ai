@@ -137,18 +137,97 @@ def c01_module_path(b, q, sig, path):
     )
 
 
+def _tuple_arity(ret: str) -> int:
+    """从返回类型标注里数出元组成分个数。取不到返回标注时返回 -1。
+
+    注意：不能用 `Tuple\\[([^\\]]*)\\]` —— Optional[str] 里的 ']' 会提前截断，
+    把 5 元组数成 4（反向验证时抓出过一次）。改为括号配平扫描。
+    """
+    if not ret:
+        return -1
+    m = re.search(r"[Tt]uple\[", ret)
+    if not m:
+        return -1
+    start = m.end()          # '[' 之后的位置
+    depth = 1
+    parts: list[str] = []
+    buf: list[str] = []
+    i = start
+    while i < len(ret):
+        ch = ret[i]
+        if ch in "[(":
+            depth += 1
+        elif ch in "])":
+            depth -= 1
+            if depth == 0:
+                parts.append("".join(buf))
+                break
+        if depth == 1 and ch == ",":
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    parts = [p.strip() for p in parts if p.strip()]
+    return len(parts)
+
+
 def c02_four_tuple(b, q, sig, path):
     if not sig:
         return False, "未找到签名"
     ret = sig.split("->", 1)[-1] if "->" in sig else ""
+    arity = _tuple_arity(ret)
+    if arity == 4:
+        return True, "4 元组 (allowed, usage, limit, reason) ✅"
+    if arity > 0:
+        # 明确写了元组长度但不是 4 —— 精确判红（本轮盲区教训：
+        # 旧版兜底 `ret.count(",") >= 2 and "str" in ret` 会把 5 元组也判绿）
+        return False, (
+            f"返回值应为 4 元组 (allowed, usage, limit, reason)，"
+            f"当前是 {arity} 元组: {ret.strip()[:70]}"
+        )
+    # 兜底：没有可解析的返回标注 → 看是否写了 4 个 return 分支
     if "Tuple[bool, int, int, str]" in ret or "tuple[bool, int, int, str]" in ret:
         return True, "4 元组 (allowed, usage, limit, reason) ✅"
-    # 兜底：返回类型里应有 4 个成分且含 str
     if ret.count(",") >= 2 and "str" in ret.lower():
         return True, f"疑似 4 元组: {ret.strip()[:60]}"
     return False, (
         f"返回值应为 4 元组 (allowed, usage, limit, reason)，当前: {ret.strip()[:70] or '未知'}"
     )
+
+
+def c14_unified_entrypoint(b, q, sig, path):
+    """总入口 check_resource_quota 也必须 4 元组 + 参数名 delta。
+
+    本轮盲区教训：[02] 只查三个新 checker（check_website/seat/publish_quota），
+    没查总入口 check_resource_quota —— 而总入口才是路由实际调用的函数，
+    它一度返回 5 元组 (allowed, usage, limit, reason, plan_id)，
+    门禁全绿但 QA 全部解包失败。
+    """
+    m = re.search(r"def check_resource_quota\((.*?)\)\s*->\s*([A-Za-z\[\]\., ]+):", b, re.S)
+    if not m:
+        return False, "未找到总入口 check_resource_quota"
+    params = " ".join(m.group(1).split())
+    ret = " ".join(m.group(2).split())
+    arity = _tuple_arity(ret)
+    if arity != 4:
+        return False, (
+            f"总入口 check_resource_quota 返回值应为 4 元组 "
+            f"(allowed, usage, limit, reason)，当前 {arity if arity > 0 else '未知'} 元组: "
+            f"{ret.strip()[:70] or '未标注'}"
+        )
+    # 参数名统一 delta（QA 调用 check_resource_quota(..., delta=1)）
+    if "delta" not in params:
+        return False, (
+            f"总入口 check_resource_quota 的扣减参数名应为 delta"
+            f"（QA 调用形态 delta=1），当前参数: {params[:80]}"
+        )
+    if re.search(r"\bamount\b", params):
+        return False, (
+            f"总入口参数名应统一为 delta，不应出现 amount（两套名字并存会致 "
+            f"TypeError: unexpected keyword argument）：{params[:80]}"
+        )
+    return True, "总入口 4 元组 + delta ✅"
 
 
 def c03_plan_id_param(b, q, sig, path):
@@ -180,11 +259,24 @@ def c05_month_start_datetime(b, q, sig, path):
 
 
 def c06_amount_param(b, q, sig, path):
+    """check_publish_quota 第 5 参（扣减数）参数名统一为 delta。
+
+    指挥官裁决（2026-10-27）：delta / amount 两套名字并存会致
+    TypeError: unexpected keyword argument，故统一为 delta
+    （与 QA 调用形态、门禁 [11] 文字一致）。
+    """
     if not sig:
         return False, "未找到签名"
-    if "amount" not in sig:
-        return False, "check_publish_quota 第 5 参应为 amount（QA 传 amount=1 / amount=51）"
-    return True, "amount ✅"
+    if "delta" not in sig:
+        return False, (
+            f"check_publish_quota 第 5 参应为 delta（扣减数，QA 传 delta=1 / delta=51），"
+            f"当前: {sig[:80]}"
+        )
+    if re.search(r"\bamount\b", sig):
+        return False, (
+            f"参数名应统一为 delta，不应出现 amount（两套名字并存会致 TypeError）：{sig[:80]}"
+        )
+    return True, "delta ✅"
 
 
 def c07_unlimited_minus_one(b, q, sig, path):
@@ -322,7 +414,7 @@ CONTRACT = [
     ("03", "第 3 参 = plan_id（额度内部查 pricing.json）", "website", c03_plan_id_param),
     ("04", "check_seat_quota 有 exclude_owner 关键字参数", "seat", c04_exclude_owner),
     ("05", "check_publish_quota 第 4 参 = month_start(datetime)", "publish", c05_month_start_datetime),
-    ("06", "check_publish_quota 第 5 参 = amount", "publish", c06_amount_param),
+    ("06", "check_publish_quota 第 5 参 = delta（扣减数）", "publish", c06_amount_param),
     ("07", "limit == -1 特判为「不限」【最关键】", "", c07_unlimited_minus_one),
     ("08", "单批 ≤50 拦截 + BATCH_TOO_LARGE", "", c08_batch_50),
     ("09", "reason 枚举码覆盖 QA 断言", "", c09_reason_codes),
@@ -330,6 +422,7 @@ CONTRACT = [
     ("11", "delta 有默认值（QA 不传）", "", c11_no_delta_default),
     ("12", "发布计数禁用 user_id 兜底（组织计数唯一）", "", c12_no_user_id_fallback),
     ("13", "月度窗口不硬编码 UTC（同源 _monthly_key）", "", c13_no_hardcoded_utc_month),
+    ("14", "总入口 check_resource_quota 也 4 元组 + delta", "", c14_unified_entrypoint),
 ]
 
 
