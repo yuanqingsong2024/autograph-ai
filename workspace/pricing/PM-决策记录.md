@@ -377,7 +377,7 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 
 **结论：选 A 修正版（P1b 只做后端拦截 + 归属；前端不需要另立任务，只需确认超限提示生效）**：
 - P1b 范围：`_add_tracked_keyword` 补 `organization_id`（get_user_org_id 取）+ `max_keywords` 拦截（P1b）+ 归属链（决策 16：organization_members 首选）
-- **「前端接入另立任务」撤回**——前端已接入，无此需求；真正需确认的是：`Keywords.vue` 的额度超限提示是否走 P1a 已建 `error-handler.ts` 契约（该文件已映射 PLAN_LIMIT_EXCEEDED/PLAN_QUOTA_EXCEEDED/PLAN_FREEZED 三种码 + upgrade 动作，client.ts 拦截器全局引用 → **大概率已自动生效，P1b 前端零额外工作量**；开工时核实即可）
-- 否决 B（连前端页面做）：不必要（已接入），仅「超限提示产品化呈现」（额度说明+升级按钮）若核实未生效再补，工作量小
+- **「前端接入另立任务」撤回**——前端已接入，无此需求；**P1b 前端零改动（已实证，非推测）**：额度超限提示由 P1a 已建成的**全局错误契约自动承载**——`client.ts:48-84` createResponseInterceptor（:78 showFriendlyError showActions:true，seo.ts 走此实例）+ `request.ts:83-118`（:111 showFriendlyError showActions:true）双拦截器均已接；`error-handler.ts:252-263` 已映射 PLAN_LIMIT_EXCEEDED/PLAN_QUOTA_EXCEEDED/PLAN_FREEZED 三种码 + upgrade 动作 → P1b 后端返回 403 时前端自动弹「升级套餐」提示
+- 否决 B（连前端页面做）：不必要（已接入且全局契约已承载提示），仅若需「额度说明展示」可后续优化，非 P1b 阻塞
 - 否决 C（暂缓 max_keywords）：关键词有真实用户入口（页面存在、可加/删追踪），**max_keywords 拦截是真需求不是空承诺**；后端拦截是上线前置（防直接 API 调用绕过）
 - 附带：死代码 `repository.save_keywords` **留桩不处理**（删除会扩大 diff；P1b 后续清理项）
