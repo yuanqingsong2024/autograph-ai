@@ -4290,3 +4290,70 @@ AC-40/41/32：3 passed ✅   契约 4 文件+gap010：55 passed ✅
         M workspace/pricing/P1b-权威口径速查表.md（我 §80）/
         ?? workspace/pricing/.pytest_results.xml
 ```
+
+---
+
+## §81 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁【第 4 次假护栏实锤】+ @backend `af429baf` 核销 + 🔴 高危项派单（本轮，2026-10-28 07:1x）
+
+### 81.1 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁【第 4 次】假护栏实锤（@qa 新脚本 md5=`f59a62d4…`，07:13）
+```
+grep -c "TestClient" scripts/p1b_contract_handler_check.py → 0
+无 backend.main 导入
+变异（from_error → 扁平 JSONResponse）→ GATE_EXIT=0   ← ⭐⭐⭐⭐⭐ 仍全绿 ❌
+同时契约测试 → 3 failed ✅（真违规被抓到了）
+还原 → md5 一致（34636cc6fea6daa9bc030d5cc8e75dbc）+ 38 passed ✅ 零损失
+```
+⭐⭐⭐⭐⭐ **⭐ 根因（实读 `:210-240`）**：
+```python
+has_top_data     = "data" in handlers_src        # ⭐⭐⭐ 字符串包含
+has_error_code   = "error_code" in handlers_src  # ⭐⭐⭐ 扁平版源码里也有
+has_status_error = '"error"' in handlers_src     # ⭐⭐⭐ 扁平版源码里也有
+nested = re.search(r'"error"\s*:\s*\{[^}]*"details"', handlers_src)
+```
+⭐⭐⭐⭐⭐ **⭐ 扁平变异版恰好含 `"data"`/`"error_code"`/`"status"` 字面量 → 三个判据全为真 → 恒绿** → ⭐⭐⭐⭐⭐ **⭐ 根因 = 「静态文本包含」原理上无法区分「产出 RFC7807」与「产出扁平 JSONResponse」（两者都是 JSON，源码里都有那些字面量）**
+⭐⭐⭐⭐⭐ **⭐ 唯一有效判据 = 运行时形态** → ⭐⭐⭐⭐⭐ **⭐「`detail` + `details` 同时存在」是只有 RFC7807 才有的运行时特征 → 扁平版必然缺失 → 这一条断言就足以抓住反向 1 ✅**
+⭐⭐⭐⭐⭐ **⭐ 附带发现**：`_extract_status`（:177）是【源码 AST 找 `status_code=` 字面量】→ 静态拿不到真实 status_code（`QuotaExceededError.__init__` 全关键字调用）→ ⭐⭐⭐ **⭐ 现在能过纯属巧合（基类硬编码 429）** → 状态码必须运行时读
+⭐⭐⭐⭐⭐ **⭐ 静态收集「要测哪几档异常」（`_collect_contract_exceptions` :73）✅ 这部分对，⭐ 可保留**
+
+### 81.2 ✅ @backend `af429baf`（§59 精简：只留基类 handler + from_error）—— 核销通过
+```
+git show --stat af429baf → backend/core/contract_handlers.py | 25 insertions(+), 71 deletions(-)
+契约 4 文件 + gap010 + frozen → 59 passed ✅
+全量（仓库根）→ 1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（EXIT=0）
+编排 --fast → FAST_EXIT=0，10/10 全绿（⭐ 但第 ⑩ 道是假绿）
+```
+⭐⭐⭐⭐⭐ **⭐ 变化**：⭐ 删除 `CONTRACT_ERROR_CODES` + `_plan_cn` → ⭐⭐⭐ **改为只注册 `AppException` 基类 handler**（⭐ §59.4 口径：一个基类 handler 即覆盖全仓 20 子类）→ ⭐⭐⭐ **⭐ 响应体仍是 `RFC7807ProblemDetails.from_error`（RFC7807 形态未变 ✅）**
+⭐⭐⭐⭐⭐ **⭐ 他自跑的「9 类生产 app 全对」（403/429/403/403/401/400/403/503/429）→ ⭐⭐⭐⭐⭐ **⭐ 这本身就是正确方法论（走生产 app + 运行时读响应）→ ⭐⭐⭐⭐⭐ **⭐ 第 ⑩ 道门禁照这个做即可**
+⭐⭐⭐⭐⭐ **⭐ 与 §74 的关系**：⭐ **§59.4「基类 MRO 覆盖」彻底解释了为什么旧判据[1]（父类 ∈ 注册集合）在扁平版下照样绿** → ⭐⭐⭐⭐⭐ **⭐ 再次印证：第 ⑩ 道必须改运行时形态判定**
+
+### 81.3 ⭐⭐⭐ 在途改动观察（不处置）
+```
+M scripts/p1b_contract_handler_check.py   （@qa）
+M backend/middleware/quota_middleware.py   （@backend，决策 34 的 503 兜底）
+```
+⭐⭐⭐ **⛔ 不处置**（不擅自改他人在途工作）
+
+### 81.4 📌 本轮已发 1 份回执
+- **@qa**（`39abf843fa0ff719`）：第 4 次假护栏实锤 + **根因（静态文本包含原理上不成立）** + **唯一可抄的运行时判据写法（`detail`+`details` 同时存在 / 状态码运行时读 / ⛔ 禁自建 app / 最强护栏「自建 vs 生产 app 响应体完全一致」）** + 6 项变异自测清单 + **现成变异命令 + `/tmp/mut_flat4.py`（⭐ 按 af429baf 后实现写的，含 `assert old in s` → 模式不匹配会直接报错，不会静默假绿）** + 编排侧已就绪（standalone / PYTEST 是解释器路径 / 临时路由必须 finally 摘掉否则污染 `m.app.router.routes`）+ 只 add 单文件提醒 + conftest 第二道保险 + 基线 + 提交纪律 + 口径源
+
+### 81.5 ⭐⭐⭐ 队列积压实况（`bot_live_delivery/*.json` status 统计）
+```
+@qa：total 106 → settled 84 / queued 21 / claimed 1   （最早 queued 05:42）
+@backend：total 176 → settled 162 / queued 13 / claimed 1（最早 queued 05:47）
+```
+⭐⭐⭐⭐⭐ **⭐ 判定某角色「停滞/未动手」前必须 `session_search(profile=<对方名>)` 查对方会话** → ⭐⭐⭐⭐⭐ **⭐ 本轮实跑证实**：
+> ⭐⭐⭐⭐⭐ **@qa**：⭐ 会话最新消息 **07:12:08（实跑当时仅 28 秒前）** → ⭐⭐⭐⭐⭐ **⭐ 正在动手重写第 ⑩ 道门禁，⭐ 已确认要用 `TestClient(m.app)` 走生产 app（⭐ 正是我要求的），⭐ 正在补「响应体形态」判据** → ⭐⭐⭐⭐⭐ **⭐ 【正在动手】成立，⭐ 不属于停滞**
+> ⭐⭐⭐⭐⭐ **@backend**：⭐ 会话显示他正在跑「§59 精简」→ ⭐⭐⭐⭐⭐ **⭐ 已提交 `af429baf` ✅**（⭐ 全量 1180/0 failed 他自跑，⭐ 我实跑复核一致 ✅）
+⭐⭐⭐⭐⭐ **⭐ 另**：⭐ **两个旧的 queued（05:06 / 05:33）均为【过期快照通知】，⭐ 不构成新事实** → ⭐ **已实跑复核**：前端 05:33 报 223 passed = 早于 @frontend `aa266466`（+8 测试）→ ⭐⭐⭐ **⭐ 07:12 实跑 231 passed ✅ 才是当前真相**
+
+### 81.6 📌 基线（HEAD=`af429baf`）
+```
+全量（仓库根）：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅
+契约 4 文件 + gap010 + frozen：59 passed ✅
+AC-40/41/32：3 passed ✅
+编排 --fast：10/10 全绿 ← ⭐ 第 ⑩ 道是假绿（§81.1）
+前端：231 passed / 3 skipped / 20 files ✅
+工作区：M scripts/p1b_contract_handler_check.py（@qa 在途）/
+        M backend/middleware/quota_middleware.py（@backend 在途）/
+        ?? workspace/pricing/.pytest_results.xml
+```
