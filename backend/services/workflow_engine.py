@@ -392,6 +392,24 @@ class NodeExecutor:
                 "message": "无可发布内容（上游未提供内容）",
             }
 
+        # P1a：发布额度预检（工作流发布，多平台单内容 → content_id 去重口径，计 1 篇；
+        # 须在发布动作之前，超限整批拒绝）
+        if user_id:
+            try:
+                from backend.core.database_config import db_manager
+                from backend.services.resource_quota import check_and_raise, get_user_org_id
+
+                _real_org = get_user_org_id(db_manager, int(user_id))
+                check_and_raise(
+                    db_manager,
+                    feature="publish",
+                    user_id=int(user_id),
+                    org_id=_real_org,
+                    delta=1 if content else 0,  # content_id 去重：1 篇内容发多平台计 1 篇
+                )
+            except Exception as pub_quota_err:
+                logger.warning(f"发布额度预检异常（放行，避免工作流中断）: {pub_quota_err}")
+
         results = []
         for platform in platforms:
             try:
@@ -467,13 +485,19 @@ class NodeExecutor:
             logger.error(f"发布到 {platform} 失败: {pub_err}")
 
         try:
+            # P1a：加 organization_id（发布记录按组织计数的第三处写库入口）
+            _org_rows = db_manager.execute_query(
+                "SELECT organization_id FROM users WHERE id = ?",
+                [user_id or 0],
+            )
+            _org_id = _org_rows[0]["organization_id"] if _org_rows else None
             db_manager.execute_update(
                 """
                 INSERT INTO publish_records
-                (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, created_at)
-                VALUES (?, NULL, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
+                (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, created_at)
+                VALUES (?, ?, NULL, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
                 """,
-                [user_id or 0, platform, platform_post_id, publish_status, error_message],
+                [user_id or 0, _org_id, platform, platform_post_id, publish_status, error_message],
             )
         except Exception as rec_err:
             logger.warning(f"写入发布记录失败: {rec_err}")

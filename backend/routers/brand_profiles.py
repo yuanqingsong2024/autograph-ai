@@ -63,9 +63,22 @@ async def create_brand_profile(
     request: BrandProfileCreateRequest,
     current_user: dict = Depends(get_current_user),
 ):
-    """创建品牌档案（自动生成初始版本 v1）。"""
+    """创建品牌档案（自动生成初始版本 v1）。创建前校验网站额度（P1a）。"""
+    user_id = int(current_user["id"])
+    # P1a：创建前校验网站数量额度（组织维度优先；无组织个人按 user 计）
+    from backend.core.database_config import db_manager
+    from backend.services.resource_quota import check_and_raise
+
+    check_and_raise(
+        db_manager,
+        feature="website",
+        user_id=user_id,
+        org_id=request.organization_id,
+        delta=1,
+    )
+
     profile = brand_profile_service.create_profile(
-        user_id=int(current_user["id"]),
+        user_id=user_id,
         name=request.name,
         organization_id=request.organization_id,
     )

@@ -16,6 +16,7 @@ from datetime import datetime
 sys.path.append(os.path.join(os.path.dirname(__file__), "../../"))
 
 from backend.core.database_config import db_manager
+from backend.core.exceptions import AppException
 from backend.models.schemas import BaseResponse
 from backend.middleware.auth_middleware import get_current_user
 
@@ -63,6 +64,8 @@ async def get_platforms(current_user: dict = Depends(get_current_user)):
 
         return BaseResponse(message="获取平台列表成功", data=platforms)
 
+    except AppException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取平台列表失败: {str(e)}")
 
@@ -111,6 +114,18 @@ async def publish_content(
         except Exception as filter_err:
             logger.warning(f"内容安全检查异常: {filter_err}")
 
+        # P1a：发布额度预检（必须在发布动作之前——超限的那一篇不得发出）
+        from backend.services.resource_quota import check_and_raise, get_user_org_id
+
+        _real_org = get_user_org_id(db_manager, int(current_user["id"]))
+        check_and_raise(
+            db_manager,
+            feature="publish",
+            user_id=int(current_user["id"]),
+            org_id=_real_org,
+            delta=1,
+        )
+
         # 尝试调用真实发布 Adapter
         publish_status = "success"
         error_message = None
@@ -157,17 +172,25 @@ async def publish_content(
             error_message = str(pub_err)
             logger.error(f"发布到 {platform} 失败: {pub_err}")
 
-        # 保存发布记录
+        # 保存发布记录（P1a：加 organization_id 列，预检已在发布动作前完成）
+        # 解析用户所属组织（publish_records.organization_id，PM 决策 14 按组织计数）
+        _org_rows = db_manager.execute_query(
+            "SELECT organization_id FROM users WHERE id = ?",
+            [int(current_user["id"])],
+        )
+        _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+
         insert_query = """
             INSERT INTO publish_records
-            (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
-            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
+            (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
         """
 
         db_manager.execute_update(
             insert_query,
             [
                 current_user["id"],
+                _org_id,
                 content_id,
                 platform,
                 platform_post_id,
@@ -201,6 +224,8 @@ async def publish_content(
 
     except HTTPException:
         raise
+    except AppException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"发布失败: {str(e)}")
 
@@ -229,6 +254,18 @@ async def batch_publish_content(
 
         content_data = content_result[0]
 
+        # P1a：批量发布前预检（一次校验；content_id 去重口径：一篇发多平台记 1 次）
+        from backend.services.resource_quota import check_and_raise, get_user_org_id
+
+        _real_org = get_user_org_id(db_manager, int(current_user["id"]))
+        check_and_raise(
+            db_manager,
+            feature="publish",
+            user_id=int(current_user["id"]),
+            org_id=_real_org,
+            delta=1,
+        )
+
         # 尝试获取平台配置
         platform_configs = {}
         try:
@@ -241,6 +278,10 @@ async def batch_publish_content(
             platform_configs = all_configs.get("platforms", {})
         except Exception as cfg_err:
             logger.warning(f"获取平台配置失败: {cfg_err}")
+
+        # 单批 ≤50 硬上限（PM 决策 8/14b，套餐无关）——按「篇数」判定，
+        # 由 resource_quota.check_publish_quota 的 delta 承担（checker 内 BATCH_TOO_LARGE）
+        # （平台数不限单批；单批篇数上限在 checker 侧）
 
         # 批量发布（逐平台执行）
         results = []
@@ -277,17 +318,24 @@ async def batch_publish_content(
                 error_message = str(pub_err)
                 logger.error(f"发布到 {platform} 失败: {pub_err}")
 
-            # 保存发布记录
+            # 保存发布记录（P1a：加 organization_id；预检已在批量入口完成）
             try:
+                _org_rows = db_manager.execute_query(
+                    "SELECT organization_id FROM users WHERE id = ?",
+                    [int(current_user["id"])],
+                )
+                _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+
                 insert_query = """
                     INSERT INTO publish_records
-                    (user_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
-                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
+                    (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
                 """
                 db_manager.execute_update(
                     insert_query,
                     [
                         current_user["id"],
+                        _org_id,
                         content_id,
                         platform,
                         platform_post_id,
@@ -314,6 +362,8 @@ async def batch_publish_content(
         )
 
     except HTTPException:
+        raise
+    except AppException:
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"批量发布失败: {str(e)}")
@@ -373,6 +423,8 @@ async def get_publish_list(
             data={"items": items, "total": total, "page": page, "size": size},
         )
 
+    except AppException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取发布记录失败: {str(e)}")
 
@@ -399,6 +451,8 @@ async def delete_publish_record(
         return BaseResponse(message="删除成功", data={"id": record_id})
 
     except HTTPException:
+        raise
+    except AppException:
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
@@ -469,6 +523,8 @@ async def get_publish_stats(current_user: dict = Depends(get_current_user)):
             },
         )
 
+    except AppException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取发布统计失败: {str(e)}")
 
@@ -561,5 +617,7 @@ async def get_publish_stats_overview(current_user: dict = Depends(get_current_us
             },
         )
 
+    except AppException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取发布统计概览失败: {str(e)}")

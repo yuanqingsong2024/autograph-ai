@@ -109,20 +109,28 @@ class BatchPublishService:
         content: dict[str, Any],
         platforms: list[str],
         platform_configs: dict[str, dict[str, Any]],
-        options: Optional[BatchOptions] = None
+        options: Optional[BatchOptions] = None,
+        user_id: Optional[int] = None,
     ) -> BatchPublishResult:
         """
         批量发布内容到多个平台
-        
-        Args:
-            content: 内容数据 {title, content}
-            platforms: 目标平台列表
-            platform_configs: 各平台配置
-            options: 发布选项
-            
-        Returns:
-            BatchPublishResult: 发布结果
+
+        P1a：若传入 user_id，发布前执行发布额度预检（check_resource_quota），
+        超限抛 PLAN_LIMIT_EXCEEDED（拦截必须在发布动作之前）。
         """
+        # P1a：发布额度预检（checker 可独立调用；user_id 为 None 时跳过，兼容旧调用）
+        if user_id is not None:
+            from backend.core.database_config import db_manager
+            from backend.services.resource_quota import check_and_raise, get_user_org_id
+
+            _real_org = get_user_org_id(db_manager, user_id)
+            check_and_raise(
+                db_manager,
+                feature="publish",
+                user_id=user_id,
+                org_id=_real_org,
+                delta=1,
+            )
         if options is None:
             options = BatchOptions()
         

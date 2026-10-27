@@ -142,9 +142,21 @@ async def invite_member(
     member: OrganizationMember = Depends(get_organization_member),
     db=Depends(get_db)
 ):
-    """邀请成员加入组织"""
+    """邀请成员加入组织（邀请前校验席位额度，P1a）"""
     if member.role not in [Role.OWNER.value, Role.ADMIN.value]:
         raise HTTPException(status_code=403, detail={"error_code": "E2203", "message": "需要管理员或所有者权限"})
+
+    # P1a：邀请前校验席位额度（(成员行数 - 排除OWNER数) > max_seats 则拒绝）
+    from backend.core.database_config import db_manager
+    from backend.services.resource_quota import check_and_raise
+
+    check_and_raise(
+        db_manager,
+        feature="seat",
+        user_id=member.user_id,
+        org_id=org.id,
+        delta=1,
+    )
 
     user = db.query(User).filter(User.email == request.email).first()
     if not user:

@@ -87,6 +87,19 @@ async def create_brand(
     import json
     from datetime import datetime
 
+    # P1a：创建前校验网站数量额度（brand 无 organization_id，按 user 维度计）
+    from backend.core.database_config import db_manager
+    from backend.services.resource_quota import check_and_raise, get_user_org_id
+
+    _real_org = get_user_org_id(db_manager, int(current_user["id"]))
+    check_and_raise(
+        db_manager,
+        feature="website",
+        user_id=int(current_user["id"]),
+        org_id=_real_org,
+        delta=1,
+    )
+
     social_json = json.dumps(request.social_links) if request.social_links else None
 
     brand = Brand(

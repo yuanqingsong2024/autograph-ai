@@ -226,15 +226,30 @@ async def delete_items_by_type(ids: List[int], content_type: ContentType, force:
 async def publish_items(ids: List[int], platforms: List[str], options: Dict[str, Any]) -> BatchOperationResult:
     """
     批量发布项目
-    
+
     Args:
         ids: 内容ID列表（GeneratedContent 的 ID）
         platforms: 平台列表
         options: 发布选项
-        
+
     Returns:
         操作结果
     """
+    # P1a：发布额度预检（多篇 × 多平台 → 消耗 len(ids) 篇，content_id 去重口径，
+    # 一篇发多平台只计 1 篇；须在发布动作之前，超限整批拒绝）
+    if ids:
+        from backend.core.database_config import db_manager
+        from backend.services.resource_quota import check_and_raise, get_user_org_id
+
+        _real_org = get_user_org_id(db_manager, int(options.get("user_id", 0)) if isinstance(options, dict) else 0)
+        check_and_raise(
+            db_manager,
+            feature="publish",
+            user_id=int(options.get("user_id", 0)) if isinstance(options, dict) else 0,
+            org_id=_real_org,
+            delta=len(ids),
+        )
+
     success_count = 0
     failed_count = 0
     errors = []
@@ -257,10 +272,19 @@ async def publish_items(ids: List[int], platforms: List[str], options: Dict[str,
                     })
                     continue
                 
+                # P1a：发布记录按组织计数（PM 决策 14 方案 A）——解析用户所属组织
+                from backend.core.database_config import db_manager
+                _org_rows = db_manager.execute_query(
+                    "SELECT organization_id FROM users WHERE id = ?",
+                    [content.user_id],
+                )
+                _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+
                 # 为每个平台创建发布记录
                 for platform in platforms:
                     publish_record = PublishRecord(
                         user_id=content.user_id,
+                        organization_id=_org_id,
                         content_id=item_id,
                         platform=platform,
                         status="pending",

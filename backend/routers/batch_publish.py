@@ -7,7 +7,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
+import logging
 
+logger = logging.getLogger(__name__)
+
+from backend.core.exceptions import AppException
 from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter(prefix="/api/v1/batch-publish", tags=["批量发布"])
@@ -102,14 +106,49 @@ async def batch_publish(
                 adaptive_content=request.options.adaptive_content
             )
         
-        # 执行批量发布
+        # P1a：批量发布前预检（现在由 service.publish_batch 内部完成，此处传 user_id）
+        # 单批 ≤50 硬上限（PM 决策 8/14b，套餐无关）——按「篇数」判定，
+        # 由 resource_quota.check_publish_quota 的 delta 承担（checker 内 BATCH_TOO_LARGE）
+        # （平台数不限单批；单批篇数上限在 checker 侧）
+
         service = BatchPublishService()
         result = await service.publish_batch(
             content=content,
             platforms=request.platforms,
             platform_configs=platform_configs,
-            options=options
+            options=options,
+            user_id=int(current_user["id"]),
         )
+
+        # P1a：统一写库（根治绕过——原 service 不写 publish_records）
+        # 说明：batch 入口无 content_id（前端仅传 title/content），写入时 content_id=NULL，
+        #       由后端在发布成功后按 batch 决定是否回填（去重口径依赖 content_id，
+        #       无 content_id 时按 1 次计，能防绕过但去重粒度受限——P2 可改进）。
+        try:
+            from backend.core.database_config import db_manager
+            _org_rows = db_manager.execute_query(
+                "SELECT organization_id FROM users WHERE id = ?",
+                [int(current_user["id"])],
+            )
+            _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+            for r in result.results:
+                db_manager.execute_update(
+                    """
+                    INSERT INTO publish_records
+                    (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, created_at)
+                    VALUES (?, ?, NULL, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
+                    """,
+                    [
+                        int(current_user["id"]),
+                        _org_id,
+                        r.platform,
+                        r.post_id,
+                        "success" if r.success else "failed",
+                        r.error,
+                    ],
+                )
+        except Exception as write_err:
+            logger.warning(f"批量发布写库失败: {write_err}")
         
         # QA R2 BUG-020: 顶层 success 与批次状态一致（整批失败时为 False）
         return {
@@ -135,6 +174,8 @@ async def batch_publish(
             ).model_dump()
         }
         
+    except AppException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"批量发布失败: {str(e)}")
 
