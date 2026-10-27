@@ -491,3 +491,64 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 - **甲**：把这处**接入 P1a 组织级 `resource_quota`** → 口径统一，但属**额度口径变更**（用户级→组织级），需 PM 确认 + @qa 改断言；
 - **乙**：保留用户级 quota manager，只把**错误抛出方式**换成 `PlanLimitExceededError`（补 `data` + 契约错误码）→ 口径不变、风险低，但**与 P1a 组织级口径仍不一致**（作为 P1b 遗留项记录）。
 → **需 PM 拍板甲/乙**；无论甲乙，**错误码与文案必须走契约**（`PLAN_LIMIT_EXCEEDED` 403 / 资源总量型文案模板）。
+
+
+---
+
+## 🔴 指挥官实跑发现：P1b 头号阻塞 —— **限额双源且数值冲突**（2026-10-28）
+
+> 写 P1b 需求单前必读。**若不先统一，P1b 会按错误额度拦截**（用户被限在错误数字上）。
+
+### 两个限额来源
+| 来源 | 位置 | 性质 |
+|---|---|---|
+| **A. `pricing.json`** | 仓库根 | ✅ **Daniel 定稿唯一口径**（P0 已统一过） |
+| **B. `quota_engine.py` 硬编码 `PLAN_LIMITS`** | `backend/services/quota_engine.py:105-150` | 🔴 **占位值，全是 `TODO(product): 确认`** |
+
+### 实跑对比（free 档）
+| 维度 | pricing.json（权威） | quota_engine 硬编码 | 差异 |
+|---|---|---|---|
+| `ai_generation` | **30** | **1** | 🔴 **差 30 倍** |
+| `website_audit` | **1** | **3** | 🔴 **反了** |
+| `keywords` | **5** | 键名 `keyword_expand`: 5 | ⚠️ 键名不一致 |
+| `publish` | **0** | **无此键** | 🔴 缺失 |
+| `seats` | **0** | **无此键** | 🔴 缺失 |
+| `websites` | **1** | **无此键** | 🔴 缺失（但 P1a 用 pricing_service 派生 → OK） |
+
+### 其他档位也冲突
+| 档 | 维度 | pricing.json | quota_engine |
+|---|---|---|---|
+| pro | `ai_generation` | **1000** | 100（🔴 10 倍） |
+| agency | `ai_generation` | **5000** | -1 不限（🔴） |
+
+### 关键事实（好消息）
+- **P1a 走的是 pricing.json**：`resource_quota.get_limits_for_plan` → `billing.pricing_service.get_pricing_service().get_plan_limits(plan_id)` ✅ **P1a 已是单一权威源**（`pricing_service.LIMIT_KEYS` 6 维完整）
+- 🔴 **但 `quota_engine.PLAN_LIMITS` 是另一套**（feature 名 key：`keyword_expand`/`content_optimize`/`geo_score`/`citation_check`/`geo_chat`/`technical_seo`/`eeat_analyze`/`agent_chat`，**10 个**），与 pricing.json 的 6 维**不是同一套命名空间**。
+
+### ⭐ P1b 必须先做的一件事（新增第 0 项）
+**统一限额权威源**：`quota_engine` 的频次型检查**必须改读 `pricing_service.get_plan_limits()`**（与 P1a 同源），**删除/弃用硬编码 `PLAN_LIMITS`**。
+→ 否则：同一用户从「发布入口」被按 pricing.json 的 30 次拦，从「AI 生成入口」被按硬编码的 1 次拦 → **口径分裂**。
+→ ⚠️ **红线**：这是**额度口径变更**，必须 @pm 拍板（哪些 feature 保留、10 个旧 key 如何映射到 6 维）。
+
+### 映射草案（供 @pm 裁定，非结论）
+| pricing.json 6 维 | quota_engine 旧 key（10 个） | 处置建议 |
+|---|---|---|
+| `max_ai_generation_per_month` | `ai_generation` | ✅ 直接对应 |
+| `max_website_audit_per_month` | `website_audit` | ✅ 直接对应 |
+| `max_keywords` | `keyword_expand` | ✅ 对应（改键名） |
+| `max_publish_per_month` | *(无)* | ✅ 新增 |
+| `max_websites` | *(无)* | ✅ 新增（P1a 已有） |
+| `max_seats` | *(无)* | ✅ 新增（P1a 已有） |
+| — | `content_optimize` / `geo_score` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat` | ❓ **7 个 feature 无对应维度** → 需 PM 定：① 归入某个维度？② 暂不纳入额度（P2）？③ 新增维度（**改 pricing.json = 改定价，红线**）？ |
+
+### ⚠️ 另有一个 P1b 关键缺口（我实跑确认）
+`resource_quota.LIMIT_KEY_TO_FEATURE`（`:251-255`）**只有 3 个键**：
+```python
+{"max_websites": "website", "max_publish_per_month": "publish", "max_seats": "seat"}
+```
+→ `FREQUENCY_FEATURES`（`:262`）虽已含 `ai_generation` / `website_audit`，但 **`FEATURE_TO_LIMIT_KEY` 查不到这两个** → `get_limit_for_feature` 会走 `:283` 的「未知 feature → 按 0 禁用」分支 → **AI 生成 / 网站审计会被当成 0 配额直接拒**！
+→ **P1b 必须补 3 个映射**：`max_ai_generation_per_month → ai_generation`、`max_website_audit_per_month → website_audit`、`max_keywords → keyword`（键名待 PM 定）。
+→ ⚠️ 且 `saved_keywords` 的 feature 名到底是 `keyword` 还是 `keyword_expand`，**需 PM 统一**（影响文案「{资源}」= 关键词）。
+
+### 📌 结论：P1b 需求单必须新增第 0 项「限额权威源统一」
+否则第 1 项「频次型额度真实生效」会带着错误数值上线 —— **比不做更糟**（用户按错误额度被拦，且不自知）。
