@@ -61,6 +61,7 @@ FEATURE_NAMES_CN = {
     "ai_generation": "AI 生成",
     "geo_score": "GEO 评分",
     "website_audit": "网站审计",
+    "keyword": "关键词",
     "keyword_expand": "关键词扩展",
     "citation_check": "引用检查",
     "geo_chat": "GEO 对话",

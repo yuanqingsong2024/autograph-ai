@@ -191,6 +191,7 @@ def require_quota(
                     quota_type=feature,
                     limit=usage.get("limit", 0),
                     current=usage.get("used", 0),
+                    plan=subject.plan,
                 )
 
         # QA-1016 R1 BUG-016 / R2 BUG-019: 先扣后执行；只要没有成功提供服务就退还。

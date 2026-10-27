@@ -160,14 +160,39 @@ class RateLimitExceededError(AppException):
 
 
 class QuotaExceededError(AppException):
-    """超出配额限制"""
-    def __init__(self, quota_type: str, limit: int, current: int):
-        super().__init__(
-            f"{quota_type}配额已用尽",
-            "QUOTA_EXCEEDED",
-            429,
-            {"quota_type": quota_type, "limit": limit, "current": current}
+    """频次配额超限（429 QUOTA_EXCEEDED）—— 本月额度用完（契约第 4 档文案）。
+
+    P1b T2：message 用中文资源名 + 中文套餐名（不得含英文 feature 名）；
+    data.plan / data.plan_id 非空（前端 planNames.ts 映射需要），由配额引擎传入真实套餐。
+    """
+
+    def __init__(
+        self,
+        quota_type: str,
+        limit: int,
+        current: int,
+        plan: str = "",
+        plan_id: str = "",
+    ):
+        from backend.services.resource_quota_service import FEATURE_NAMES_CN, PLAN_NAMES_CN
+
+        cn_feature = FEATURE_NAMES_CN.get(str(quota_type), "额度")
+        cn_plan = PLAN_NAMES_CN.get(plan, plan) or "当前"
+        message = (
+            f"您的{cn_plan}本月 {limit} 次{cn_feature}额度已用完（已用 {current}/{limit}）。"
+            f"额度将于下月1日重置，或升级套餐立即提升。"
         )
+        # 机器码（quota_type/plan/plan_id）保留英文；文案（message）用中文
+        details = {
+            "quota_type": quota_type,
+            "limit": limit,
+            "current": current,
+            "plan": plan or "free",
+            "plan_id": plan_id or plan or "free",
+            "upgrade_url": "/pricing",
+            "contact_sales": None,
+        }
+        super().__init__(message, "QUOTA_EXCEEDED", 429, details)
 
 
 class FileUploadError(AppException):

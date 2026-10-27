@@ -435,6 +435,8 @@ class QuotaEngine:
                 quota_type=feature,
                 limit=int(info.get("limit", 0)),
                 current=int(info.get("used", 0)),
+                plan=plan,
+                plan_id=plan,
             )
         info["remaining"] = remaining
         # P1b 决策 24：消费成功才写 quota_usage（memory/redis 均写，防权威源恒空）

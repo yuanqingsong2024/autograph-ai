@@ -637,9 +637,11 @@ async def quota_exceeded_handler(request: Request, exc: QuotaExceededError) -> J
     # （后端真实调用点会传 plan/plan_id；兜底保证响应形态不破）
     if not plan_id:
         plan_id = "free"
-    if not plan:
-        from backend.services.resource_quota_service import PLAN_NAMES_CN
-        plan = PLAN_NAMES_CN.get(plan_id, plan_id)
+    # P1b T2：details.plan 是英文机器码（free/pro/... 供 exc 层/校验用），
+    # HTTP 用户可见层必须转中文套餐名（P1a 契约：data.plan 为中文名）。
+    from backend.services.resource_quota_service import PLAN_NAMES_CN
+    plan_cn = PLAN_NAMES_CN.get(plan, plan) if plan else PLAN_NAMES_CN.get(plan_id, plan_id)
+    plan = plan_cn
 
     # 用户可读 message：中文模板 + 套餐名 + 当前用量 + 上限 + 升级提示
     # 绝不拼接 quota_type（quota_type 是英文 feature 名，不得出现在用户可见文案）

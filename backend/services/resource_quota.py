@@ -252,6 +252,11 @@ LIMIT_KEY_TO_FEATURE: Dict[str, str] = {
     "max_websites": "website",
     "max_publish_per_month": "publish",
     "max_seats": "seat",
+    # P1b T2：频次型/关键词限额映射（pricing_service.LIMIT_KEYS 有 6 维，
+    # 未映射的 feature 在 get_limit_for_feature 走「未知 → 0 禁用」= 接线即全拒）
+    "max_ai_generation_per_month": "ai_generation",
+    "max_website_audit_per_month": "website_audit",
+    "max_keywords": "keyword",
 }
 
 FEATURE_TO_LIMIT_KEY: Dict[str, str] = {v: k for k, v in LIMIT_KEY_TO_FEATURE.items()}
