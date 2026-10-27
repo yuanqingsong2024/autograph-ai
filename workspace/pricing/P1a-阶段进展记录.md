@@ -3041,3 +3041,79 @@ HEAD 26dd1ff5
 P1a 剩余：@backend —— 第 8 档 PLAN_IDENTITY_MISSING(401) + batch_id 计数口径 + 组织级 ownership
 HEAD 2f8ead03
 ```
+
+
+---
+
+## 二十八、2026-10-27 21:30 · 门禁补第 7 档 + 组织级改造在途 + 🔴 发现「组织解析双函数不同源」隐患
+
+### ✅ 门禁第 7 道补第 7 档 `PLAN_NO_ORG` 校验（`ac01cf65`）
+新增三查（全部静态，不依赖运行时）：
+1. **文案逐字**：`MESSAGE_TEMPLATES` 加第 7 档 → must 片段 `当前账号未归属任何组织` / `无法按组织额度` / `请联系管理员加入组织后重试`
+2. **可达性**：`raise PlanNoOrgError(` 必须存在（防「只有类定义、零 raise」→ 整档不可达）
+3. **不落 429 通道**：正则 `REASON_NO_ORG[\s\S]{0,400}PlanQuotaExceededError\(` 必须**不**命中
+   （防历史上「`REASON_NO_ORG` 构造完 message 却落进频次型 429」这个真实缺陷回归）
+
+**⭐ 失败路径自测（三变异全中，REAL_EXIT=1；还原后 0；`git diff` 空）**：
+| 变异 | 门禁输出 | 退出码 |
+|---|---|---|
+| `raise PlanNoOrgError(` → `return PlanNoOrgError(` | ❌ 第 7 档不可达（零 raise） | **1** ✅ |
+| 文案「未归属任何组织」→「未加入组织」 | ❌ 缺片段 `当前账号未归属任何组织` | **1** ✅ |
+| `raise PlanNoOrgError(` → `raise PlanQuotaExceededError(` | ❌ 不可达 + ❌ 仍走 429 通道 | **1** ✅ |
+→ 门禁第 8 档校验**待实现落地后再加**（按「契约先定档 → 实现落地 → 再加门禁」，避免门禁长期红）
+
+### ✅ 第 7 档**运行时**行为核验（门禁只查静态源码，运行时另跑）
+```
+code = PLAN_NO_ORG ｜ status_code = 403
+message = 当前账号未归属任何组织，无法按组织额度发布；请联系管理员加入组织后重试。
+contract_match = True（与契约 §4.1 逐字一致）
+website → …无法按组织额度创建网站… ｜ seat → …无法按组织额度添加成员…
+details_keys = [contact_sales, current, limit, plan, plan_id, quota_type, upgrade_url]
+```
+→ **文案/状态码/details 三重对齐契约** ✅
+
+### 🔴🔴 发现「组织解析双函数不同源」隐患（本轮最重要的发现）
+| 函数 | 解析口径 | 权威性 |
+|---|---|---|
+| `backend/services/org_context.py:23` `get_user_org(user_id)` | **OrganizationMember 优先** → 回落 `User.organization_id`；多组织按 `joined_at` 最早 + WARNING | ✅ 决策 16 口径 |
+| `backend/services/resource_quota.py:449` `get_user_org_id(db, user_id)` | **只查** `SELECT organization_id FROM users WHERE id = ?` | ❌ 不同源 |
+
+→ **后果**：用户只在 `organization_members` 有登记、`users.organization_id` 为 NULL 时 →
+  迁移回填（`d7fbddd8` 已改 `organization_members` 同源）**正确回填**，
+  但**运行时** `get_user_org_id` 返回 **None** → 判定「无组织归属」→ **403 全量误拒**
+  → 即「**回填对了、运行时却认不出组织**」——跨组织过滤对这类用户全部误拒。
+→ **实跑评估当前影响（主库 `database/autograph_ai.db`）**：
+  ```
+  users 总数: 2 ｜ users.organization_id 非空: 2
+  organization_members 总数: 0
+  有 member 但 users.organization_id 为空: 0
+  ```
+  → **当前无实际影响**（两函数结果一致）→ 严重程度 **中（现在不炸，上线会炸）**
+→ ⭐ **收口要求**：P1a 内**统一到一个函数**（推荐 `org_context.get_user_org`，决策 16 权威口径），
+  并让 `resource_quota.get_user_org_id` 委托给它或同源改写。
+  ⚠️ 注意签名差异：`resource_quota` 版接受 `db`（`db.execute_query`），`org_context` 版**自开 SessionLocal** → 需加一个接受 db 的变体或改查询方式。
+
+### 📌 @backend 组织级改造在途（我实跑核验，函数层已正确）
+`backend/routers/batch_operations.py` 在途 diff 已核验：
+- 4 个函数新增 `org_id` 参数；过滤统一 `query.filter(model.organization_id == org_id)` ✅
+- `org_id is None` → `raise PermissionError("无组织归属，无权删除/更新")` → **不回退用户级、不看全部数据** ✅（决策 18 硬要求）
+- `validate_ids_sync` 同步改为组织级 ✅
+- `publish_items` 预检用 `_real_org = org_id if org_id is not None else get_user_org_id(...)` ✅
+- ⚠️ **路由层尚未取/传 org_id** → 当前所有请求 `org_id` 恒 None → 门禁 P0 基线红 4 条
+  （`test_cannot_delete_other_users_record` / `test_delete_own_record_succeeds` /
+   `test_partial_success_own_and_other_mixed` / `test_delete_own_record_releases_monthly_quota`
+   → errors 全是「无组织归属，无权删除」）
+→ 已发提醒：① 路由层取一次 org_id 透传；② **组织解析双函数必须同源**（上面第 2 条）
+→ 另：`test_cannot_delete_other_users_record` / `test_partial_success_own_and_other_mixed`
+  在 org_id 传上后**仍会红**（@qa fixture 里 A/B **同属组织 997_300_100**，编码的是用户级语义）
+  → 决策 18 下「同组织可管理」→ **已让 @qa 改为「跨组织他人」+ 补「同组织成员可管理」正面用例**
+  → **明确禁止 @backend 为让旧用例变绿而回退组织级**。
+
+### 状态
+```
+门禁 7 道全绿（文案门禁含第7档）✅ ｜ 全量 1133 passed ✅（@backend 在途改造期间 P0 基线红4条，属在途）
+契约第 7 档 PLAN_NO_ORG(403) 静态+运行时双核验通过 ✅
+PM 决策 1~22 落盘 ✅ ｜ @frontend 完成 ✅
+P1a 剩余：@backend —— 第8档(401) + batch_id 计数口径 + 组织级ownership（进行中）+ 组织解析同源统一
+HEAD ac01cf65
+```
