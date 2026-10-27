@@ -4714,3 +4714,77 @@ import backend.main as m
 前端 worktree → 231 passed / 3 skipped / 20 files ✅
 工作区 → M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途）+ ?? .pytest_results.xml
 ```
+
+
+---
+
+## §88 ⭐⭐⭐⭐⭐ TypeError 真根因定位（⭐ A/B 变体实跑证实）+ ⭐ 我自己第 6 次纠正 @backend 的排查方向（2026-10-28 07:5x）
+
+### 88.1 ⭐⭐⭐⭐⭐ 症状
+```
+TypeError: PlanLimitExceededError.__init__() takes 1 positional argument but 2 were given
+  pydantic/_internal/_fields.py:716 resolve_default_value
+  → _utils.py:354 smart_deepcopy
+  → copy.py:253  y = func(*args)
+  → fastapi/dependencies/utils.py:771 _get_multidict_value
+  → fastapi/_compat/v2.py:104 get_default
+```
+⭐⭐⭐ **触发点**：⭐ `backend/tests/unit/test_p1b_quota_contract.py::test_production_app_contract_exceptions_end_to_end`（⭐ @qa in 途）
+⭐⭐⭐ **影响**：⭐⭐⭐ **该用例红 → 编排完整跑 P0 基线段红 → 编排 exit=1**
+
+### 88.2 ⭐⭐⭐⭐⭐ 真根因（⭐ A/B 变体实跑证实 ✅）
+⭐⭐⭐ **不是**签名问题，**不是**双导入路径失配 → ⭐⭐⭐⭐⭐ **⭐ 是【异常实例被放在路由函数的【默认参数值】位置】**
+⭐⭐⭐ **机制**：⭐ **FastAPI 把函数默认值当【查询参数默认值】→ pydantic 去 deepcopy 它 → deepcopy 用【位置参数】重建 `func(*args)` → 而 `PlanLimitExceededError.__init__` 是 keyword-only（`*`）→ TypeError ❌**
+⭐⭐⭐⭐⭐ **⭐ A/B 实跑证据（⭐ 生产 app，⭐ `TestClient(m.app, raise_server_exceptions=False)`）**：
+```
+变体 A（异常实例作函数默认值）：async def boom_a(exc=PlanLimitExceededError(...)): raise exc
+  → 500 ❌（正是该 TypeError）
+变体 B（闭包捕获，不作默认值）：_e = PlanLimitExceededError(...); async def boom_b(): raise _e
+  → 403 ✅（契约正确 ✅）
+```
+⭐⭐⭐⭐⭐ **⭐ 归属**：⭐ **【测试夹具写法问题】，⭐ 不是产品缺陷 ✅ → ⭐⭐⭐⭐⭐ **⭐ 不需改 `backend/services/resource_quota.py` 的签名 ✅**
+⭐⭐⭐⭐⭐ **⭐ 修正写法**：⭐ **工厂函数 + 闭包 → 路由函数【无参数】⭐⭐⭐ **⭐ 核心：⭐⭐⭐ **⭐【异常实例绝不能出现在路由函数签名/默认值里】✅**
+
+### 88.3 ⭐⭐⭐⭐⭐ ⭐ 我第 6 次纠正 @backend 的排查方向（⭐ 他正在往【双导入路径】挖 → 会走偏 ❌）
+⭐⭐⭐ **@backend 会话实证**：⭐ 「@qa 测试 import 的 PlanLimitExceededError 来自 `backend.services.resource_quota`… 但报 takes 1 positional argument… 这暗示**测试实际构造时用了位置参数**（⭐ 推测 @qa 在途改了测试）」→ ⭐⭐⭐⭐⭐ **⭐ 他的推测【不成立】✅ → 我实跑证明：⭐⭐⭐ **⭐ 签名【就是】keyword-only，⭐ 手动 keyword 构造完全正常 ✅ → ⭐⭐⭐⭐⭐ **⭐ 问题在【默认值位置】，⭐ 不在签名 ✅**
+⭐⭐⭐⭐⭐ **⭐ 我也实跑核销了双导入路径（⭐ 此刻【不是】根因 ✅）**：⭐ **生产 app 注册表 `AppException` key 存在 ✅ → handler fn = `_contract_base_handler` ✅ → `isinstance` 匹配正常 ✅**
+⭐⭐⭐⭐⭐ **⭐ 已派 2 份回执纠偏（⭐ 均 queued ✅）**：
+> **@backend**（`c4822a4e68dd4e5f`）：⭐ 真根因 + A/B 证据 + 「【不用】改签名 ✅」+ 「【不用】挖双导入路径 ✅」+ 编排两个 exit=1 原因不同 + 🔴 高危 DELETE 三选一 + fail-fast 降级 两件仍未回执（⭐ 明确「不催你停手，⭐ 两条并行 ✅」）
+> **@qa**（`6e6334a5625839bf`）：⭐ 真根因 + A/B 证据 + ⭐⭐⭐ **直接给修正写法（⭐ 工厂函数 + 闭包 ✅）** + 「这条红【也是】编排完整跑的唯一红 ⭐」+ 5 类状态码链路是通的（⭐ 断言逻辑本身没问题 ✅）+ 🔴 **sys.path 硬约束（⭐ 两条路径 + `raise_server_exceptions=False` ✅）** + 交付清单 4 件**
+
+### 88.4 ⭐⭐⭐⭐⭐ 编排诚实性改造（提交 `34b98dc2`，⭐ 只含 `scripts/p1a_stage_gate.py` 1 文件 ✅）
+> **修 1**：⭐ docstring「运行时行为判定」实为静态 → 如实描述
+> **修 2**：⭐ 绿时汇总「运行时行为…均符合」（⭐ 静态下是假话 ❌）→ 「第 ⑩ 道静态检查通过」
+> **修 3**：⭐ ⭐⭐ 新增【只读诚实性检查】→ 纯静态则标注「门禁全绿 ≠ 门禁有效」⚠️
+> **修 4**：⭐ ⭐⭐⭐⭐ 新增【收口级阻断】→ 纯静态时编排【不再宣告】「✅ 门禁全通过 —— 可提交」→ exit=1 ✅
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 意义**：⭐ **⭐⭐ 「门禁全绿 = 门禁有效」这个误判，⭐⭐⭐ 从【口头纪律】变成【代码层面不可能误读】✅**
+
+### 88.5 ⭐⭐⭐⭐⭐ ⭐ 我自己刚犯了【同款坏模式】→ 自曝并改掉（⭐ 值得单列）
+⭐⭐⭐ **我第一版诚实性检查**：⭐ `"TestClient" in src` / `"backend.main" in src`（⭐ 计数 > 0 就算运行时）→ ⭐⭐⭐⭐⭐ **⭐ 这正是我反复批评 @qa 的【同款文本包含式假护栏】❌ → ⭐⭐⭐⭐⭐ **⭐ 且更糟：⭐ 脚本里一句注释提到 TestClient 就会假绿 ✅←❌**
+⭐⭐⭐⭐⭐ **⭐ 已改成**：⭐ **判据 = 「有【非注释行】含 `backend.main`」→ 命中才算运行时 ✅**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 新增口径（⭐ 已入速查表）**：⭐ **⭐⭐ 「本人在任何新写的检查里用文本包含式判据 = 重犯 §86.2 已证伪的错」✅⭐⭐⭐⭐⭐ **⭐⭐⭐ 且：⭐⭐⭐ **⭐【检查的判据本身】必须行为级，⭐ 而不是【检测代码里有没有某个词】✅⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐ 这条对我和 @qa 同等适用 ✅**
+
+### 88.6 ⭐⭐⭐⭐⭐ 🔴 变异自测发现：⭐ @qa 的运行时改造会【直接崩】而非判红
+```
+变异：往 scripts/p1b_contract_handler_check.py 加 `import backend.main as _m_probe`
+  → md5 0ab4ff12dd184b9b81d55dab90ab4367（生效 ✅）
+  → 编排 → ❌ 第 ⑩ 道红：ModuleNotFoundError: No module named 'backend'
+还原：md5 回 0090ea91885b6bf78c6bb6c84c438814 ✅ 一致 → git status 干净 ✅
+```
+⭐⭐⭐⭐⭐ **⭐ 根因**：⭐ **脚本只定义了 `ROOT`/`PY` 常量，⭐【没有 `sys.path.insert(...)`】→ ⭐⭐⭐⭐⭐ **⭐ 加 `import backend.main` 会崩 ❌ → ⭐⭐⭐⭐⭐ **⭐ 已把正确写法发给 @qa（⭐ 两条路径都加 ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐ 诚实性检查的【放行路径】尚未正向验证（⭐ 因脚本跑不起来）→ ⭐⭐⭐⭐⭐ **⭐ 待 @qa 加好 sys.path 后重跑，⭐ 必须见 exit=0 + 「门禁全通过」才算双向自测完成 ⚠️**
+
+### 88.7 📌 本轮提交
+- `34b98dc2`（⭐ 只含 `scripts/p1a_stage_gate.py` ✅）
+- `180689e7`（⭐ §87 记档 ✅）
+- `9bfaf4b3`（⭐ §86 记档 ✅）
+- `e1efa582`（⭐ §85 记档 ✅）
+
+### 88.8 📌 基线（HEAD=`180689e7`）
+```
+编排 --fast → FAST_EXIT=1（⭐ 唯一原因 = 第 ⑩ 道纯静态 → 诚实性阻断 ✅ 非实现红）
+编排完整 → 唯一红 = @qa in 途夹具写法（P0 基线段，⭐ §88.2 根因 ✅）
+全量后端 → 1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（@qa in 途前实跑）
+契约 4 文件 + gap010 + frozen → 59 passed ✅
+前端 worktree → 231 passed / 3 skipped / 20 files ✅
+工作区 → M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途 ✅ 我不动 ✅）
+```
