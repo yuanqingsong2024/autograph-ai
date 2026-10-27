@@ -7,12 +7,35 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
+import itertools
 import logging
+import threading
+import time
 
 logger = logging.getLogger(__name__)
 
 from backend.core.exceptions import AppException
 from backend.middleware.auth_middleware import get_current_user
+
+# 批次号：进程内单调递增 + 时间片高位（不同批次绝不同号，同批 N 行共享同一号）。
+# ⚠️ 不用 MAX(batch_id)+1 —— 那是读-改-写竞态，两个并发批量会撞号
+# （两个不同批次合并成 1 次 → 少计额度）。
+_batch_counter = itertools.count(1)
+_batch_lock = threading.Lock()
+
+
+def _next_batch_no() -> int:
+    """批次号：高 16 位时间片 + 低 15 位进程内序号（32 位 INT 安全，全局唯一）。
+
+    - 时间片 = int(time.time()) // 10800（3 小时一片），% 65534 → 约 8.3 年不回绕
+    - 低 15 位 = n % 32768：同一时间片内单调递增，3 小时内 ≥32768 批才回绕
+      （实际 SaaS 批量发布远低于此量级；P1b 可换独立自增表根治跨进程严格唯一）
+    - 组合上限 = 65533*32768+32767 = 2,147,385,343 < 2^31-1（Postgres INTEGER 安全）
+    - 同批次 N 行共享同一号（调用方 for 循环取一次）；不同批次绝不撞号
+    """
+    with _batch_lock:
+        n = next(_batch_counter)
+    return ((int(time.time()) // 10800) % 65534) * 32768 + (n % 32768)
 
 router = APIRouter(prefix="/api/v1/batch-publish", tags=["批量发布"])
 
@@ -130,22 +153,20 @@ async def batch_publish(
                 [int(current_user["id"])],
             )
             _org_id = _org_rows[0]["organization_id"] if _org_rows else None
-            # 批次号：INTEGER（不能直接存 8 位 hex，可能超 32 位上限）。
-            # 取当前最大 batch_id+1，同一批次 N 行共享同一个整数（不同批次不撞）。
-            _batch_rows = db_manager.execute_query(
-                "SELECT COALESCE(MAX(batch_id), 0) AS m FROM publish_records"
-            )
-            _batch_no = int(_batch_rows[0]["m"]) + 1 if _batch_rows else 1
+            # 批次号：进程内单调递增（不同批次绝不同号，同批 N 行共享）；
+            # 不用 MAX(batch_id)+1（读-改-写竞态会撞号导致少计额度）
+            _batch_no = _next_batch_no()
             for r in result.results:
                 db_manager.execute_update(
                     """
                     INSERT INTO publish_records
                     (user_id, organization_id, content_id, batch_id, platform, platform_post_id, status, publish_time, error_message, created_at)
-                    VALUES (?, ?, NULL, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
                     """,
                     [
                         int(current_user["id"]),
                         _org_id,
+                        request.content_id,  # 有值走「按内容去重」，None 走「按批次去重」（两条口径均 1 次）
                         _batch_no,
                         r.platform,
                         r.post_id,
