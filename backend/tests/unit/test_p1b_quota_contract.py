@@ -271,3 +271,110 @@ def test_p1a_error_codes_regression():
     assert e.code == "PLAN_NO_ORG" and e.status_code == 403
     e = PlanIdentityMissingError(message="当前请求缺少用户身份")
     assert e.code == "PLAN_IDENTITY_MISSING" and e.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# 生产 app handler 注册（第 10 道门禁检测原型 —— §46 真根因：AppException 无 handler）
+# ---------------------------------------------------------------------------
+
+def test_contract_exceptions_registered_in_production_app():
+    """8 档契约异常类抛经生产 app 必须返回契约状态码（非 500）—— 第 10 道门禁检测原型。
+
+    ⚠️ 行为断言（§46.8 纪律：验证异常/拦截/错误体必须用生产 app）：
+    生产 app（main.py）的 Exception 兜底 handler（rfc7807_exception_handler :544）通过
+    `RFC7807ProblemDetails.from_error(exc)` 读取 AppException 的 code/status_code/details，
+    能正确生成 403/429 契约响应（实测 content_optimization 403 + 七字段 ✅）。
+    因此「无 AppException 专用 handler」不等同 500 —— 关键是兜底能否正确转换。
+    本用例断言：4 个契约异常类经生产 app 兜底后返回**契约状态码**（非 500 INTERNAL_ERROR）。
+    """
+    import backend.main as m
+
+    handler = m.app.exception_handlers.get(Exception)
+    assert handler is not None, "生产 app 必须注册 Exception 兜底 handler（rfc7807）"
+
+    from backend.services.resource_quota import (
+        PlanFrozenError,
+        PlanIdentityMissingError,
+        PlanLimitExceededError,
+        PlanNoOrgError,
+    )
+
+    # 构造各契约异常（各自携带 code/status_code/details）
+    cases = [
+        (PlanLimitExceededError(quota_type="website", limit=5, current=5, plan="专业版", plan_id="pro"), 403),
+        (PlanFrozenError(quota_type="website", limit=5, current=6, plan="免费版", plan_id="free"), 403),
+        (PlanNoOrgError(quota_type="publish", action="发布"), 403),
+        (PlanIdentityMissingError(message="当前请求缺少用户身份"), 401),
+    ]
+    for exc, expect_status in cases:
+        import asyncio
+
+        # 构造最小 request（rfc7807 handler 读 request.url.path / request.method）
+        class _R:
+            url = type("URL", (), {"path": "/api/v1/test"})()
+            method = "POST"
+        resp = asyncio.run(handler(_R(), exc))
+        assert resp.status_code == expect_status, (
+            f"{type(exc).__name__} 经生产 app 兜底应返回 {expect_status}，"
+            f"实际 {resp.status_code}（§46：契约错误被报成 500 = 缺陷）"
+        )
+
+
+def test_production_app_quota_rejected_403():
+    """走**生产 app**（TestClient(m.app)）真实请求：配额不足 → 403 PLAN_LIMIT_EXCEEDED + 七字段。
+
+    ⚠️ 纪律（§46.8）：验证异常/拦截/错误体必须用生产 app —— 自建 FastAPI + 自注册 handler
+    会假绿（漏掉「异常类能否被接住」）。@backend 已修 Exception 兜底（rfc7807_exception_handler
+    经 RFC7807ProblemDetails.from_error 读取 AppException 的 code/status_code/details）→
+    本用例转绿（403 + PLAN_LIMIT_EXCEEDED + 七字段）。
+    """
+    from fastapi.testclient import TestClient
+
+    import backend.main as m
+    import backend.routers.content_optimization as content_optimization
+
+    class _MockQuotaManager:
+        def check_and_consume_optimize(self, user_id):
+            return False, {
+                "plan": "free",
+                "within_limit": False,
+                "daily": {"used": 1, "limit": 1, "remaining": 0},
+                "monthly": {"used": 1, "limit": 1, "remaining": 0},
+            }
+
+    async def _mock_current_user():
+        return {
+            "id": 997_600_999,
+            "username": "ac29-p1b",
+            "email": "ac29@example.com",
+            "role": "user",
+            "permissions": ["read", "write"],
+        }
+
+    # 用生产 app + 依赖覆盖（保持真实 handler 链）
+    m.app.dependency_overrides[content_optimization.get_current_user] = _mock_current_user
+    try:
+        orig_qm = content_optimization.get_quota_manager
+        orig_opt = content_optimization.get_content_optimizer
+        content_optimization.get_quota_manager = lambda: _MockQuotaManager()
+        content_optimization.get_content_optimizer = lambda: object()
+        try:
+            with TestClient(m.app, raise_server_exceptions=False) as client:
+                resp = client.post(
+                    "/api/v1/content-optimization/optimize",
+                    json={"content": "原文", "optimization_type": "comprehensive"},
+                )
+        finally:
+            content_optimization.get_quota_manager = orig_qm
+            content_optimization.get_content_optimizer = orig_opt
+    finally:
+        m.app.dependency_overrides.pop(content_optimization.get_current_user, None)
+
+    # 期望：403 PLAN_LIMIT_EXCEEDED + 七字段（当前 @backend 未修 handler → 500，红=真实缺口）
+    assert resp.status_code == 403, f"生产 app 配额不足应 403，实际 {resp.status_code}（§46：无 AppException handler→500）"
+    body = resp.json()
+    err = body.get("error", body)
+    assert err.get("code") == "PLAN_LIMIT_EXCEEDED" or body.get("error_code") == "PLAN_LIMIT_EXCEEDED"
+    data = body.get("data", {})
+    for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
+        assert field in data, f"响应体 data 缺 {field}：{body}"
