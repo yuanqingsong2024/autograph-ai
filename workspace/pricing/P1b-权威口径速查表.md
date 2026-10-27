@@ -1652,3 +1652,55 @@ DB 最终 = 4
 | 2 | **AC-43 测试隔离**（乙重建读 DB → 会读脏值） | @backend（`reset_quota_engine_for_tests`）| 全量 0 failed + 顺序无关 |
 | 3 | **内容优化裸 HTTPException**（`content_optimization.py:90`）| @backend | AC-25~27 |
 | 4 | CWD 依赖 5 条测试 | @qa（非阻塞）| 后续改绝对路径 |
+
+## §41 ⭐⭐⭐ PM 裁定 5 点核销 + 抓出 **AC-40 启动重建「表面实现、实际未生效」**的 P0 级缺陷
+
+### 41.1 ✅ PM 5 点裁定核销（`0982cea5`，已在 HEAD 祖先里）
+| # | 裁定 | 核销 |
+|---|---|---|
+| 1 | 频次型 `resolve_quota_subject` 改走 `org_context.get_user_org_by_db`（决策 23 唯一入口）| ✅ 派 @backend |
+| 2 | 关键词 feature 名 = `keyword` | ✅ **已落地**：`resource_quota.py:268` `"max_keywords": "keyword"`（`LIMIT_KEY_TO_FEATURE`）|
+| 3 | 事项⑦ = 乙（`content_optimization.py:90` 只换 `PlanLimitExceededError`）| ✅ 派 @backend |
+| 4 | 频次型文案照契约第 3 档逐字（`PLAN_NAMES_CN`）| ✅ 已落地（`ae96a5b8` 基类收敛）|
+| 5 | P0.5 不并入 P1b = 确认 | ✅ 记入 §8 排除 |
+
+### 41.2 ⭐ PM 的「`keyword_expand` ≠ `max_keywords`」= **实跑证实成立**（防 @backend 踩坑有效）
+`pricing.json` 实跑（`plans` 是 **list** 不是 dict）：
+| 档 | `limits.max_keywords` | `quota_features.by_plan.keyword_expand` |
+|---|---|---|
+| free | **5** | **null** |
+| pro | **50** | **-1** |
+| agency | **200** | **-1** |
+| enterprise | **-1** | **-1** |
+→ ✅ **确认是两个量**：`keyword_expand` = 「关键词扩展」功能（频次型，不限）；`max_keywords` = **存量关键词限额**（资源总量型）。
+→ ⚠️ **P1b 关键词存量拦截必须以 `max_keywords` 为源**；若错用 `keyword_expand` → **pro 从 50 变不限、agency 从 200 变不限** = 直接开闸放量。
+→ ✅ **当前代码是对的**：`LIMIT_KEY_TO_FEATURE["max_keywords"] = "keyword"`。
+
+### 41.3 🔴🔴🔴 **抓出 P0 级缺陷：AC-40「表面实现、实际未生效」**
+@backend 在途实现（`quota_engine.py`）：`rebuild_cache_from_db`（:308 泛化，幂等 SET ✅）+ 钩子放在 **`get_quota_engine()`**（:746-752）+ AC-43 路径 A（`reset_quota_engine_for_tests` 清表 ✅）。
+→ **代码看起来完全正确**（我逐行读过：泛化 ✅ / 幂等 SET 非 INCRBY ✅ / 失败仅 WARNING 不阻断启动 ✅ / AC-43 路径 A ✅ / 兼容别名 ✅）。
+
+⭐ **但实跑打脸**（隔离临时库，DB 预置 `usage_count=3`）：
+```
+启动重建 quota 缓存失败（回退空缓存）: asyncio.run() cannot be called from a running event loop
+RuntimeWarning: coroutine 'QuotaEngine.rebuild_cache_from_db' was never awaited
+  启动重建后 memory 缓存: {}
+  消费1次后 used = 1 backend = memory     ← ❌ 应为 4
+```
+→ **根因**：`get_quota_engine()` 是**同步函数**，但用 `asyncio.run()` 调异步的 `rebuild_cache_from_db`。
+  **在真实 FastAPI 生命周期里，`get_quota_engine()` 几乎必然被运行中的事件循环内调用** → `asyncio.run()` 抛
+  `RuntimeError: cannot be called from a running event loop` → **重建被跳过**，且异常被 `except` 吞成一条 WARNING。
+→ ⚠️ **后果 = AC-40 完全未生效**：进程重启后仍 `used=1` → **用户每次重启白拿满额额度**（原缺陷原封不动，只是多了一条 WARNING 日志）。
+→ ⭐ **这是「代码自证 ≠ 实跑」的教科书案例**：实现、注释、幂等语义、容错设计全部正确，**唯独没在真实事件循环里跑过**。
+
+### 41.4 ⭐ 正确修法（供 @backend 参考，最终以他的判断为准）
+- **方案 A（推荐）**：钩子放 **FastAPI lifespan**（`main.py:188` `async def lifespan`）→ 那里**本来就在事件循环内** → 直接 `await engine.rebuild_cache_from_db()`；
+  `get_quota_engine()` 里的 `asyncio.run()` **删掉**（或降级为「无运行中事件循环时才用」的兜底）。
+- **方案 B**：`get_quota_engine()` 内用 `asyncio.get_running_loop()` 检测 → 有则**建 task 延后执行**、无则 `asyncio.run()`（但此时机不可控，**不推荐**）。
+- **方案 C**：把重建做成**同步**方法（内部用同步 DB API + 同步缓存写）→ 任何上下文都能调。
+→ ⚠️ **无论哪种，必须有「真实事件循环内」**的实跑验证（AC-40 的验收脚本必须模拟 FastAPI lifespan，而非在同步上下文里调）。
+
+### 41.5 ⚠️ 另一条待验（我尚未实跑，交由 @backend 自行验证）
+AC-43 路径 A：`reset_quota_engine_for_tests()` 改为**清 `quota_usage` 表** → 需确认
+① 清理 SQL 对 **PG 与 SQLite 都安全**（生产不调用该函数，但测试库可能是 PG）
+② **不会误清非测试库**（该函数仅测试调用，但要确认无生产代码路径调用它）
