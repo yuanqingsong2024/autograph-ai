@@ -3490,3 +3490,180 @@ OLD message: 您已降级至pro，当前网站超出上限（1/1）。…   ← 
 - ⭐ **`check_and_raise` 真实路径**（`monkeypatch get_org_plan → "pro"` + `check_resource_quota → LIMIT_REACHED`）→ `details.plan == "pro"`（机器码）、`details.plan_id == "pro"`
 - ⭐ **响应体层**：`data.plan == "专业版"`（中文名）、`data.plan_id == "pro"` → ⭐ **两层语义分离同时成立**
 - ⭐⭐⭐ **变异自测**：把 `plan=plan_id` 改回 `plan=cn_plan` → **必须转红**（否则断言不设防）
+## §73 —— ⭐⭐⭐⭐⭐ P1b 全量收口（1180 passed / 0 failed）+ ⭐⭐⭐⭐⭐「注册 `AppException` handler 不是违规」重大订正（我与 PM 各判错一次）+ P0.5 清单交叉验证
+
+### §73.1 ✅ 全量实跑基线（仓库根跑，HEAD=`bb082ce2`）
+
+```
+1180 passed, 34 skipped, 2 xfailed, 0 failed      ← 0 failed ✅
+xfail 数 = 2（未增加）✅   XPASS = 0 ✅
+```
+
+⭐⭐⭐ **P1b 收口判据三件套**：
+| 判据 | 值 | 状态 |
+|---|---|---|
+| 门禁 | **9 绿 / 1 红**（第 ⑩ 道待 @qa 重写判据） | ⏳ |
+| 全量 | **1180 passed / 0 failed / 2 xfailed / 0 XPASS** | ✅ |
+| AC-40 探针 | `used>=4` | ✅（此前已验收） |
+
+⭐⭐⭐⭐⭐ **唯一红已消**：`test_publishing.py:376`（@qa 提交 `bb082ce2` 改为断言机器码 `'free'`）→ ✅ **测对了层**（§42.4 口径：异常对象层 = 机器码）。
+
+⭐⭐⭐ **收口残余 = 只剩第 ⑩ 道门禁**（编排已接入 `dbaa21b8`，⏳ 检测逻辑待 @qa 重写为运行时行为判定）。
+
+---
+
+### §73.2 ⭐⭐⭐⭐⭐【重大订正】「注册 `AppException` handler」本身【不是】违规 —— 我与 @pm 各判错一次
+
+⭐⭐⭐⭐⭐ **决定性对照实验**（隔离副本，⛔ 工作区未动；两种 handler 实现，同一位置）：
+
+| handler 实现 | 实跑结果 |
+|---|---|
+| **A. 复用 `RFC7807ProblemDetails.from_error` → `problem.to_dict()`**（@backend AC-46，`2517f505`） | ✅ **38 passed** |
+| **B. 扁平 `JSONResponse(status_code=exc.status_code, content={...})`** | ❌ **5 failed** |
+
+**B 版打红的 5 条**：`test_resource_limit_does_not_reuse_429_handler` / `test_limit_error_message_has_chinese_plan_and_no_english` / `test_rejection_detail_has_upgrade_url` / `test_pricing_json_frequency_limits` / `test_production_app_quota_rejected_403`
+
+⭐⭐⭐⭐⭐ **核心结论**：
+> ✅ **「注册一个【复用 `from_error`、产出 RFC7807 完整形态】的 `AppException` handler」= 合法且正确**
+> ⛔ **「注册一个【产出扁平形态】的 `AppException` handler」= 违规**
+> ⭐⭐⭐⭐⭐ **差异在【handler 内部产出什么形态】，不在【有没有注册】**
+
+⭐⭐⭐⭐⭐ **为什么 `from_error` 版无害**：它与 `main.py:544` `Exception` 兜底 → `api_response.py:492 from_error` 的 `AppException` 分支产出**完全相同**的形态 → 注册它只是**把同一条路径提前**，不改结果。
+
+⭐⭐⭐⭐⭐ **为什么扁平版违规**：扁平形态**丢掉了 `detail` + `details`** → 破坏「403 = RFC7807 / 429 = 扁平」两形态并存契约。
+
+⭐⭐⭐⭐⭐ **我犯的错（记档）**：我先前给 @qa 的 **AC-P2-01b 反向禁令**（「注册表**不得**出现 `AppException`」）**过严、会误伤正确实现** → ✅ **已撤回**（已发紧急订正单给 @qa / @pm）。
+⭐⭐⭐⭐⭐ **@pm 犯的错（记档）**：`P2-需求文档.md:30/:35/:37/:180` 四处写「注册 AppException handler → 破坏形态 → 打红 3 条」→ ⭐ **需限定为「扁平形态」**；⭐ **「打红 3 条」实为 5 条**（B 版实跑值）。
+
+⭐⭐⭐⭐⭐ **§59 第 1~2 步、§63「注册 AppException = 违规」一律以本节为准作废。**
+
+---
+
+### §73.3 ⭐⭐⭐ 生产 app 运行时形态实测（HEAD=`2517f505`，`TestClient(backend.main:app, raise_server_exceptions=False)`）
+
+```
+PlanLimitExceededError    → 403  PLAN_LIMIT_EXCEEDED     RFC7807（detail + details + 顶层 data）
+PlanFrozenError           → 403  PLAN_FROZEN              RFC7807
+PlanNoOrgError            → 403  PLAN_NO_ORG               RFC7807
+PlanIdentityMissingError  → 401  PLAN_IDENTITY_MISSING    RFC7807
+PlanQuotaExceededError    → 429  PLAN_QUOTA_EXCEEDED       扁平（顶层 data，无 detail）
+```
+⭐ 顶层 `data` 七字段 = `quota_type` / `limit` / `current` / `reset_at` / `plan` / `plan_id` / `upgrade_url`
+⭐ 两层语义：`data.plan` = 中文名（`专业版`）/ `data.plan_id` = 机器码（`pro`）/ `details.plan` = 机器码（`pro`）
+
+⭐⭐⭐ **注意**：`PlanFrozenError` 那档的 `details.plan` **仍是中文名**（`resource_quota.py:662` 派生缺口，@backend 待改）→ ⭐⭐⭐ **门禁若断言「所有 8 档 `details.plan` 都是机器码」→ 现在会红** → ⭐ **正确做法：门禁先锁响应体层（`data.plan` 中文名 + `data.plan_id` 机器码，现在就对）**；⭐ **`details.plan` 机器码那条等 @backend 修完 `:662` 再启用**；⭐⭐⭐ **⛔ 禁止用 xfail 提前占位**（⭐ 用「等修完再加断言」代替）。
+
+---
+
+### §73.4 ⭐⭐⭐ 第 ⑩ 道门禁的最终口径（6 条，取代此前所有版本）
+
+⭐⭐⭐⭐⭐ **总原则：必须是【运行时行为判定】，不是「注册表里必须/不得出现某类」的静态判定。**
+
+1. **形态**（主判据）：403 = RFC7807（`detail` + `details` + 顶层 `data`）；429 = 扁平（只有顶层 `data`，无 `detail`）→ ⭐⭐⭐ **两形态并存是契约，禁止合并**
+2. **状态码对**：`PlanLimitExceeded`→403 / `PlanFrozen`→403 / `PlanNoOrg`→403 / `PlanIdentityMissing`→**401** / `PlanQuotaExceeded`→**429**（429 档由 `quota_exceeded_handler` 接住，⛔ 别动）
+3. **顶层 `data` 七字段齐全**
+4. **两层语义分离**：`data.plan` 中文名 / `data.plan_id` 机器码 / `details.plan` 机器码（后者待 `:662` 修完）
+5. **夹具**：⛔ **绝不接受「自建 `FastAPI()` + 自注册 handler」** → 必须走 `backend.main:app`；⭐⭐⭐ **但自建 app 夹具【可以】调 `register_contract_handlers(app)` 一行接入**（⭐ 这就是 AC-46「测试与生产同源」的意义）
+6. **⛔ 禁止静态扫 `status_code`** → `status_code` 是 `__init__` 传给 `super().__init__` 的**实例属性**；且 `QuotaExceededError.__init__` 是**全关键字调用**，`status_code=429` 硬编码在**基类** `exceptions.py:195` → 子类里根本没有第 3 个位置实参 → ⭐⭐⭐ **静态原理上无解**（⭐ 「提取不到 → 静默 None」比红更危险）
+
+⭐⭐⭐ **双向自测（失败路径必须复制到临时目录做副本再变异，⛔ 不改工作区）**：
+| 变异 | 期望 |
+|---|---|
+| 正向：当前正确实现（`2517f505`） | **EXIT=0** ✅ |
+| 反向 1：换成**扁平 `JSONResponse` 版** handler | **必须红**（现成样本 `/tmp/g10_violation`，实跑恰好 3 failed） |
+| 反向 2：handler 去掉 `details` | **必须红**（判据 1） |
+| 反向 3：`PlanIdentityMissingError` 状态码改 403 | **必须红**（判据 2） |
+| 反向 4：`data.plan` 改机器码 / 去掉 `plan_id` | **必须红**（判据 3/4） |
+
+⭐⭐⭐⭐⭐ **⚠️ 既有判据 [1]「自身或父类 ∈ main.py 注册表」已证伪** → ⛔ **作废**（⛔ 若保留 → 永远红）；⭐⭐⭐ **变异样本①必须改成「注册扁平版」**（⭐ **⛔ 不要用「注册 handler」本身当违规样本** → 会固化已证伪的旧规格）。
+
+---
+
+### §73.5 ⭐⭐⭐⭐⭐ P0.5 清单交叉验证（@architect `cc54975e` + `df8c43cd`）—— 第三方独立复核我本轮纠错
+
+⭐⭐⭐⭐⭐ **@architect 独立实跑复核出的数字与结论，与我完全一致**（⭐ **这是对我本轮「注册 handler 不是违规」纠错的第三方交叉验证**）：
+
+| 项 | @architect 实跑 | 我实跑 | 一致 |
+|---|---|---|---|
+| 零鉴权路由 | 80 文件 / 535 路由 / 带鉴权 462 / **零鉴权 73** | 同 | ✅ |
+| `except Exception`（routers/） | **404** | 404 | ✅ |
+| 契约可达性机制 | `main.py:544` 兜底 → `api_response.py:492 from_error` AppException 分支 | 同 | ✅ |
+| 判据形态 | ⭐ **「判据不是『异常类是否继承已注册 handler 类』」**（引 §62/§67） | 同 | ✅ |
+| `AppException` 注册红线 | ⭐ **「注册后响应形态变扁平」**（`2517f505` 复用 `from_error` 保持 RFC7807 → 不红） | 同 | ✅ |
+| 已作废方向 | ① 继承链（打红 9 条）② 扁平形态注册 ③ 两形态合并 | 同 | ✅ |
+
+⭐⭐⭐ **清单产出**：`workspace/pricing/P0.5-路由层改造清单.md`（234 行，6 大块：零鉴权 3 批分组 / 404 处分布 + 收银台子集 / 契约可达性 / 大改落点 + 红线 / 双导入路径 / 风险矩阵）
+
+⭐⭐⭐⭐⭐ **⭐ 他独立得出「注册 handler 不是违规」这个结论**（`df8c43cd` 专门补了 nuance）→ ⭐⭐⭐ **我的纠错得到第二方确认**（第一方 = @backend 实跑 38 passed）。
+
+⚠️ **两处待修（不阻塞，@architect 自行修订）**：
+- ⭐ `:174` / `:212` 写「打红 **3** 条」→ ⭐⭐⭐ **实跑 B 版 = 5 条**
+- ⭐ `:212` 措辞「作废的方向 = 扁平形态注册」→ ⭐⭐⭐ **更准确的表述：「作废的是『注册扁平形态』；注册 `from_error` 版 = 合法正确」**（⭐ §73.2）
+
+⭐⭐⭐ **P0.5 分批方案（@architect 设计，⏳ 待 PM 拍板）**：批次 1 = 5 个零鉴权文件加鉴权（73→40）｜批次 2 = 收银台子集 `except Exception`（`billing.py:79` P0 公开端点 + `usage_and_cost.py` 13 处 P1）｜批次 3 = 其余 390 处延后
+⭐⭐⭐ **`billing.py:79` = P0 理由**（@architect 判定，我认同）：**唯一公开端点**（无鉴权白名单）→ 异常裸抛 500 用户直接可见
+
+---
+
+### §73.6 ⭐⭐⭐ PM 文档数字自相矛盾（已发订正单）
+
+⭐⭐⭐⭐⭐ **「246 处」是抄入的旧数** → ⭐⭐⭐ **正确值 = 404**（routers 目录）：
+```
+routers 'except Exception'（全形态）   = 404 ✅ 唯一正确值
+routers 'except Exception:'（精确冒号） =  36
+backend 全仓（含 tests）                = 367
+routers 唯一文件数                      =  58 个文件
+```
+⭐⭐⭐ **PM 自己的 `PM-决策记录.md:783`/`:790` 写的都是 404** ✅，⭐⭐⭐ **但 `:805` 写「247 处」** → ⭐⭐⭐ **同一份文档里三个数字（404/247/246）自相矛盾** → ⭐⭐⭐ **全文统一为 404**（⭐ 否则 P2 执行者按 247 核会漏 157 处）。
+
+⭐⭐⭐ **`PM-决策记录.md:804` 仍写「生产全部 500」** → ⭐⭐⭐ 已被 `P2-需求文档.md:25` 证伪 → ⭐⭐⭐ **需加批注**（⭐ 保留历史条目，不删）。
+
+⭐⭐⭐ **PM 回执快照过期史**：`8bc0d95a`（落后 4）→ `72e4f063`（落后 66）→ `75276b60`（落后 58）→ `66718fd8`（**落后 53**）→ ⭐⭐⭐ **连续第 4 次**。
+
+---
+
+### §73.7 ⭐⭐⭐ @frontend 任务裁定向（⭐ 避免重复劳动）
+
+⭐⭐⭐⭐⭐ **PM 要求派「定价页文案重做」单，但 PM 自己的需求文档 `:350` 写**：「定价页文案 … ✅ **已完结核销（57413e9f 链 + 仅信用卡实跑）**，无需派单｜AC-21~24 已由历史提交覆盖」
+⭐⭐⭐ **且 PM 上一轮说「⑥ 是序号笔误，实际指 @backend」→ 两轮自相矛盾**。
+
+⭐⭐⭐ **裁定：⛔ 不派重做单** → ✅ **派「回归确认 + 补缺口」单**。
+⭐⭐⭐ **我已实跑 AC-21~24 现状**：
+- **AC-21** 四档限额与 `pricing.json` **逐项对齐** ✅（free 1/30/5/0/0/1；pro 5/1000/50/100/0/-1；agency 20/5000/200/-1/10/-1；enterprise 全 -1）
+- **AC-24** `frontend/src/` **零命中**「完整 API」✅
+- **AC-22** `error-handler.ts:491` `quotaData?.upgrade_url || "/pricing"` 在位 ✅
+- **AC-23** 后端 `pricing_service` 已产出 `excluded_features` + `backend/tests/test_pricing_service.py:321` 有断言 → ⭐ **前端渲染侧待 @frontend 确认**
+
+⭐⭐⭐ **给 @frontend 的关键提醒**：
+- ⭐ **「上限 -1」要渲染成「不限」不是「-1」**（enterprise 全 -1；pro/agency 审计 -1；agency 发布 -1）
+- ⭐⭐⭐ **前端读法应统一读【顶层 `data】`**（403 与 429 两形态的 `data` 都在顶层）→ ⭐ **若代码里有「读 `detail.data`」分支 = 错的**
+- ⭐⭐⭐ **前端映射靠 `plan_id`（机器码）不是 `plan`**（⭐ `details.plan` 在 `PlanFrozenError` 档仍是中文名 → ⭐ **绝不能用 `details.plan` 做判断**）
+- ⛔ **严禁批量替换「微信/支付宝」** → ⭐ 那些命中是**发布渠道名 / 微信生态 / 图表标签**（PlatformConfig 的 AppID/AppSecret），与支付方式无关
+- ⭐⭐⭐ **Node 版本真值 = `v22.22.1`**（⭐ nvm 只有 v22.11.0 / v22.20.0 / v22.22.1 / v23.8.0，**无 v22.23.1** → @frontend 已连续第 5 次报不存在的版本）；⭐ 测试脚本 = `npm run test`（⛔ 不是 `test:unit`）
+
+---
+
+### §73.8 ⭐ 收口状态与剩余待办
+
+| 项 | 状态 | 责任 |
+|---|---|---|
+| 全量 1180 passed / 0 failed / 2 xfailed | ✅ | — |
+| 门禁 ①~⑨ | ✅ 全绿 | — |
+| **门禁 ⑩（契约 handler 运行时行为）** | ⏳ **红** | @qa 重写判据（§73.4 六条口径已发） |
+| `test_publishing.py:376` 改断言 | ✅ `bb082ce2` | @qa |
+| 两条锁测试（`test_p1a_frozen_state.py:111` / `test_p1b_quota_contract.py:305`） | ⏳ 待补 | @qa |
+| `resource_quota.py:662` `PlanFrozenError(plan=cn_plan)` 派生缺口 | ⏳ 待改 | @backend |
+| QuotaEngine DB 可注入（根治 AC-34 双导入路径） | ⏳ 在途 | @backend |
+| P2 批次 1（生产库只读核验 / 中间件 503 兜底 = 决策 34「甲」） | ⏳ **已第 3 次催办** | @backend |
+| P0.5 清单 | ✅ 已交（234 行）｜⏳ 2 处措辞待修 | @architect |
+| P2 需求文档 4 处订正（AC-P2-01b / 03 / §13 / 404 数字） | ⏳ 待修 | @pm |
+| `PLAN_NAMES_CN` 双副本漂移 | 📌 记 P2 | @architect |
+| 双导入路径全仓性隐患 | 📌 记 P2（根治 = `QuotaEngine(db=...)`） | @backend |
+| 主仓 `autograph.ai` merge 冲突（`components.d.ts`） | ⛔ **不处置**（Daniel 的 openseo-mcp 项目线） | — |
+
+⭐⭐⭐⭐⭐ **⛔ 两条作废方向（别踩）**：
+1. ⛔ 「让 `PlanLimitExceededError` 继承 `QuotaExceededError`」→ 实跑打红 **9** 条（PM 方案 Z 已否决）
+2. ⛔ 「注册【产出扁平形态】的 `AppException` handler」→ 实跑打红 **5** 条
+⭐⭐⭐⭐⭐ **✅ 合法正确**：「注册【复用 `from_error`、产出 RFC7807 完整形态】的 `AppException` handler」
+
+⭐⭐⭐⭐⭐ **口径优先级**：速查表 **§73** > §72 > §71 > §70 > §69 > §68 > §67 > §62 > §63~§66 >（作废）§59 / §55.3 / §64.3 / **§73.2 的旧表述**
