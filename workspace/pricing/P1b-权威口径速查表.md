@@ -785,3 +785,92 @@ redis_enabled = False
 | 阶段 | 「P1a 后端侧就绪验收」 | P1a 早已收口；**卡在 P1b 批次 2** |
 
 → 已发**逐条销账单**（18 条 xfail = 18 条待实现项）+ B 形态（DB 权威源优先）三条硬语义 + 重建路径 P1b 必做 + 硬边界（禁改 `pricing.json` / `backend/tests/`，禁 `git add -A`）。
+
+---
+
+## §23 P1b 批次 2 中期核验（T2 已全绿，T3/T4 未动，B 形态未落地）
+
+> 核验时点：HEAD `62ee4485`，工作区含 @backend 未提交改动 5 文件
+> （`backend/core/exceptions.py`、`backend/middleware/quota_middleware.py`、
+> `backend/services/quota_engine.py`、`backend/services/resource_quota.py`、
+> `backend/services/resource_quota_service.py`）
+> 核验方式：**实跑** `pytest backend/tests/unit/test_p1b_*.py`（4 文件）
+
+### 23.1 ⭐ 指挥官误判纠正（重要方法论）
+
+先前依据 **git 状态**（工作区无 `resource_quota.py` 未提交改动）判定
+「@backend 一条都没做」—— **该判定错误**。
+
+`session_search(profile=backend)` 证实：@backend **正在实时编辑**批次 2，
+只是**尚未提交**。其会话中已落地 3 处 patch（`exceptions.py` 中文化、
+`quota_engine.py` 传 plan、`quota_middleware.py` 传 plan）。
+
+**纪律强化**：判定「停滞/未动手」**必须** `session_search` 查对方会话，
+git 状态**只能作为辅证**。本条与既有教训「只��� git 误判」互为镜像：
+那次是**该动没动**被误判为停滞，这次是**正在动**被误判为没动。
+
+### 23.2 实跑结果：18 xfail → 13 xfailed + 5 xpassed
+
+| 项 | 数 | 状态 |
+|---|---|---|
+| P1b 4 文件总用例 | 34 | 16 passed / 13 xfailed / 5 xpassed |
+| T2 频次型错误体 | 5 | ✅ **全绿**（xfail → XPASS） |
+| T3 关键词 | 10 | ❌ 全红 |
+| T4 归属统一 | 3 | ❌ 全红 |
+
+**T2 五条已绿**（@backend 本轮成果，实跑确认）：
+1. `test_frequency_exceeded_message_no_english_feature` XPASS
+2. `test_frequency_exceeded_data_plan_nonempty` XPASS
+3. `test_frequency_exceeded_data_plan_is_real_tier` XPASS
+4. `test_feature_names_cn_has_keyword` XPASS（`FEATURE_NAMES_CN["keyword"]="关键词"` 已加，`resource_quota_service.py:64`）
+5. `test_limit_key_to_feature_extended` XPASS（`LIMIT_KEY_TO_FEATURE` 已补 3 映射，`resource_quota.py:251-260`）
+
+### 23.3 T3 关键词 10 条 —— 全红的具体缺口
+
+| 用例 | 缺口 | 权威口径 |
+|---|---|---|
+| `test_saved_keyword_has_organization_id_column` | `SavedKeyword` 无 `organization_id` 列 | 需加列 + 索引 + 迁移 |
+| `test_saved_keywords_table_has_org_column` | `saved_keywords` 表无该列 | 同上 |
+| `test_org_level_count_two_members_three_each` | `_get_tracked_keywords` 仍按 `user_id` 过滤 | 必须改按 org 计（否则额度可被多用户绕过） |
+| `test_free_sixth_keyword_rejected_chinese_message` | `POST /seo/keywords/track` 无额度校验 | 超限 = 403 `PLAN_LIMIT_EXCEEDED` +「最多支持 N 个」 |
+| `test_keyword_limit_pro_50_not_keyword_expand` | `quota_engine` 无 `keyword` feature 限额 | `PLAN_LIMITS` 须有 `keyword`：free 5 / pro 50 / agency 200 / enterprise -1 |
+| `test_delete_keyword_releases_quota` | 删除后额度释放未接线 | 删除须回退计数 |
+| `test_session_context_org_parsing_returns_real_org_id` | Session 语境 `get_user_org_by_db` 静默返回 None | §11 陷阱：必须 Session 兼容同源 SQL |
+| `test_org_parsing_failure_logs_error_not_silent` | `org_context.py:104` `except → None` 静默降级 | 解析失败必须抛错或记 ERROR |
+| `test_cross_org_isolation` | 跨组织隔离未接线 | 按 org 隔离 |
+| `test_track_endpoint_quota_check_before_write` | 校验须在写入**之前** | 先校验后写 |
+
+### 23.4 T4 归属统一 3 条 —— 全红
+
+| 用例 | 缺口 |
+|---|---|
+| `test_get_user_org_has_order_by_joined_at` | `get_user_org` 的 `OrganizationMember` 查询**无** `ORDER BY joined_at ASC`（`org_context.py:23` 起；`:90` 那处是 `get_user_org_by_db` 内部，已有 ORDER BY） |
+| `test_multi_org_user_both_paths_same_org` | 两路径多组织选择不一致 |
+| `test_get_user_org_by_db_returns_real_plan` | `get_user_org_by_db` 返回 dict 硬编码 `plan='free'` |
+
+**正解（PM 决策 14 + §7）**：**只给 `get_user_org` 补 `ORDER BY joined_at ASC`**，
+**不改走 `get_user_org_by_db`**（该函数与 Session 不兼容，§11 静默失败）。
+
+### 23.5 ⭐ B 形态（架构 §6.10）尚未落地
+
+`quota_engine.py::_persist_usage`（`:390-425`）现状：
+
+```python
+except Exception as exc:
+    # 双写失败不影响主消费判定（配额已扣）；记 ERROR 便于运维发现权威源缺口
+    logger.error("quota_usage 持久化失败 ...")
+```
+
+→ **仍是 A 形态**（DB 写失败仍返回消费成功）。B 形态三条硬语义**一条未落地**：
+
+1. ❌ DB 写失败 ≠ 消耗成功（不得返回成功，禁止静默成功）
+2. ❌ 额度判定依据 = DB 权威值（`quota_usage` 当月累计 vs plan limit，**不是** Redis 余额）
+3. ❌ Redis 失败只记 ERROR，允许缓存丢失（此条已符合）
+4. ❌ **重建路径（Redis ← DB 幂等重建）未实现** —— P1b 必做（不新建对账表）
+
+### 23.6 硬边界（重申）
+
+- 禁改 `pricing.json`（`limits.max_keywords` 已含 5/50/200/-1，禁动会触发零漂移门禁红）
+- 禁改 `backend/tests/**`（@qa 地盘）
+- 禁 `git add -A` / `git add .`；提交前必须 `git diff --cached --stat` 核对清单
+- `quota_engine` 的 `keyword_expand`（关键词**扩展功能**，另一语义）与 `max_keywords`（关键词**存量追踪**）**禁止混用**（§15 / 决策 15）
