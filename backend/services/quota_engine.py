@@ -28,6 +28,35 @@ from threading import Lock
 _backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _project_root = os.path.dirname(_backend_dir)
 
+
+def _db_query_rows(db_manager, sql: str, params=None) -> list:
+    """底层连接读 SQL（B 形态权威判定专用）。
+
+    ⚠️ 不经 db_manager.execute_query 公共门面 —— 集成测试会 monkeypatch
+    execute_query 返回 mock 数据（如 ai_generation 路由的 [{'id': 888}]），
+    权威判定走公共门面会被 mock 污染 → KeyError('usage_count')。
+    SQLite：走 get_sqlite_connection（sqlite3 直连）；PG：走 get_postgresql_session。
+    返回 list[dict]（与 execute_query 同构，键为列名）。
+    """
+    if db_manager.db_type == "sqlite":
+        conn = db_manager.get_sqlite_connection()
+        try:
+            cursor = conn.execute((sql or "") if params is None else sql, params or ())
+            cols = [d[0] for d in cursor.description] if cursor.description else []
+            return [dict(zip(cols, row)) for row in cursor.fetchall()]
+        finally:
+            conn.close()
+    # PostgreSQL：SQLAlchemy session 底层执行
+    from sqlalchemy import text
+
+    session = db_manager.get_postgresql_session()
+    try:
+        rows = session.execute(text(sql), params or {})
+        return [dict(r._mapping) for r in rows]
+    finally:
+        session.close()
+
+
 def _project_root_dir() -> str:
     """
     推断仓库根目录（含 pricing.json 的目录）。
@@ -306,16 +335,20 @@ class QuotaEngine:
         """读 quota_usage 当月累计（权威值）—— B 形态判定依据。
 
         表不存在 → 抛错（由调用方决定回退）；无行 → 0。
+        ⚠️ 用**底层连接**读取（不经 db_manager.execute_query 公共门面）：
+        集成测试会 monkeypatch execute_query 返回 mock 数据（如 ai_generation
+        路由的 [{'id': 888}]），权威判定走公共门面会被 mock 污染 → KeyError。
         """
         from backend.core.database_config import db_manager
 
         st, sid = self._parse_subject(subject)
         month = date.today().strftime("%Y-%m")
-        rows = db_manager.execute_query(
+        sql = (
             "SELECT usage_count FROM quota_usage "
-            "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?",
-            [st, sid, feature, month],
+            "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?"
         )
+        params = [st, sid, feature, month]
+        rows = _db_query_rows(db_manager, sql, params)
         return int(rows[0]["usage_count"]) if rows else 0
 
     async def rebuild_cache_from_db(self) -> int:
@@ -335,7 +368,8 @@ class QuotaEngine:
         if not self._usage_table_available():
             return 0
         month = date.today().strftime("%Y-%m")
-        rows = db_manager.execute_query(
+        rows = _db_query_rows(
+            db_manager,
             "SELECT subject_type, subject_id, feature, SUM(usage_count) AS total "
             "FROM quota_usage WHERE month = ? "
             "GROUP BY subject_type, subject_id, feature",
@@ -432,10 +466,12 @@ class QuotaEngine:
             }
 
         # ---- B 形态：DB 权威判定（quota_usage 当月累计 vs plan limit）----
-        # 仅 redis 后端（多实例共享）以 DB 为判定权威源；memory 后端（单进程内
-        # 唯一一致源）保持内存判定 + write-through 持久化到 DB（防权威源恒空）。
+        # ⭐ 所有路径（memory/redis）在表可用时都以 DB 为判定权威源——这是
+        # AC-33 硬语义 2（缓存丢数后判定仍用 DB 者，宁严勿松）的结构性保证；
+        # 缓存（memory/redis）只作读加速，失败可由 DB 幂等重建。AC-43 已让
+        # 测试 reset 清表，P0 旧测试"从 0 开始"语义得到隔离保障。
         db_table_ok = self._usage_table_available()
-        if db_table_ok and self.redis_enabled:
+        if db_table_ok:
             try:
                 db_used = self._get_db_usage(subject, feature)
             except Exception as exc:
@@ -443,7 +479,7 @@ class QuotaEngine:
                 logger.error("quota_usage 读取失败 subject=%s feature=%s: %s", subject, feature, exc)
                 raise
 
-            # 硬语义 2：额度判定依据 = DB 权威值（不是 Redis 余额）
+            # 硬语义 2：额度判定依据 = DB 权威值（不是缓存余额）
             if limit > 0 and db_used + amount > limit:
                 remaining = max(limit - db_used, 0)
                 return False, remaining, {
@@ -461,17 +497,22 @@ class QuotaEngine:
                 logger.error("quota_usage 持久化失败（消耗未成功）subject=%s feature=%s: %s", subject, feature, exc)
                 raise
 
-            # DB 写成功 → 刷 Redis 缓存（Redis 失败仅 ERROR，可由 DB 重建）
+            # DB 写成功 → 刷缓存（memory 或 Redis；失败仅 ERROR，可由 DB 重建）
             new_used = db_used + amount
             remaining = (limit - new_used) if limit > 0 else 999999999
             cache_backend = "db_authority"
             try:
-                r = await self._get_redis()
-                await r.incrby(key, amount)
-                cache_backend = "redis"
+                if self.redis_enabled:
+                    r = await self._get_redis()
+                    await r.incrby(key, amount)
+                    cache_backend = "redis"
+                else:
+                    with self._memory_lock:
+                        self._memory[key] = new_used
+                    cache_backend = "memory"
             except Exception as exc:
-                # 硬语义 3：Redis 失败只记 ERROR，允许缓存丢失（DB 可重建）
-                logger.error("Redis 缓存刷新失败（DB 已写，可重建）subject=%s: %s", subject, exc)
+                # 硬语义 3：缓存失败只记 ERROR，允许丢失（DB 可重建）
+                logger.error("配额缓存刷新失败（DB 已写，可重建）subject=%s: %s", subject, exc)
 
             return True, remaining, {
                 "limit": limit,
@@ -481,16 +522,10 @@ class QuotaEngine:
                 "reset_at": self._get_reset_date().isoformat(),
             }
 
-        # ---- memory 后端（redis_enabled=False）----
+        # ---- 表不存在（测试最小库 / 未迁移环境）→ 回退旧逻辑 ----
+        # memory 后端（redis_enabled=False）：内存判定（无法写 DB）
         if not self.redis_enabled:
             success, remaining, used = self._memory_check_and_decrement(key, limit, amount)
-            # 消费成功 → 写 DB（write-through 权威源；DB 写失败 ≠ 消耗成功 → 上抛）
-            if success and db_table_ok:
-                try:
-                    self._persist_usage(subject, feature, amount)
-                except Exception as exc:
-                    logger.error("quota_usage 持久化失败（消耗未成功）subject=%s feature=%s: %s", subject, feature, exc)
-                    raise
             return success, remaining, {
                 "limit": limit,
                 "used": used,
@@ -499,8 +534,7 @@ class QuotaEngine:
                 "reset_at": self._get_reset_date().isoformat(),
             }
 
-        # ---- 表不存在（测试最小库 / 未迁移环境）→ 回退旧逻辑（Redis 判定）----
-        # Redis 路径
+        # ---- 表不存在 + redis 后端 → Redis 路径 ----
         try:
             r = await self._get_redis()
             lua_script = """
