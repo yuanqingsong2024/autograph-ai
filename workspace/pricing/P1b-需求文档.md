@@ -33,6 +33,8 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 | enterprise | -1 | -1 |
 
 > 注意：pricing.json `limits` 键名 = `max_ai_generation_per_month`（非 ai_generation）；`quota_features.by_plan` 用 `ai_generation` 枚举名。**key 映射层必须走架构 §3 的映射表，禁止硬编码。**
+>
+> ✅ **运行时限额源确认（指挥官实跑 445a43ca）**：`quota_engine.py:158-188 _load_pricing_derived_limits()` 从 pricing.json `quota_features.by_plan` 派生，`:219 PLAN_LIMITS = _load_plan_limits()` → **运行时 free ai_generation=30 ✅ website_audit=1 ✅（与上表一致，无双源冲突）**。`_DEFAULT_PLAN_LIMITS` 仅回落兜底值，非权威，勿据此改代码或定价。启动自检 `validate_plan_limits()`/`run_quota_self_check()`（quota_engine.py:530-585）已含 pricing.json 键对齐 fail-fast ✅ 无需新增。
 
 ### 1.2 拦截点（唯一，接线已存在——指挥官实跑确认）
 
@@ -146,7 +148,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - `saved_keywords` 补 `organization_id` 列 + 索引（迁移 `p1b_saved_keywords_org_v1`）
 - 写入点唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（补 `organization_id`，从 get_user_org_by_db 取）
 - 拦截：`seo_keywords.py:68`（POST /seo/keywords/track）接 `max_keywords` 额度校验（free=5 / pro=50 / agency=200 / enterprise=-1）
-- **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（资源总量型 403，RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用
+- **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（P1b 资源总量型必需，否则按 0 禁用误拒；RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用；`ai_generation`/`website_audit` 频次型走 quota_engine 路径，resource_quota 补映射列 P2（不阻塞 P1b）
 - 存量 0 行 → **无需回填**（实跑确认 database/autograph_ai.db saved_keywords=0）
 - 死代码 `repository.save_keywords`（带 project_id）**留桩不处理**
 

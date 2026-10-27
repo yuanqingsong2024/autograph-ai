@@ -679,10 +679,9 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 
 **背景**：resource_quota `LIMIT_KEY_TO_FEATURE`（:249-253）仅 3 键（max_websites/max_publish_per_month/max_seats）；quota_engine 旧键 `keyword_expand` 含义=关键词扩展（非存量关键词），与 max_keywords 键名不一致。
 
-**结论 1：LIMIT_KEY_TO_FEATURE 补 3 键（P1b 资源总量型需要；频次型走 quota_engine 路径则 3 键不阻塞——指挥官实跑确认）**：
-- `max_ai_generation_per_month → ai_generation`
-- `max_website_audit_per_month → website_audit`
-- `max_keywords → keyword`
+**结论 1：频次型只走 quota_engine 路径（指挥官建议采纳）；resource_quota 补映射仅 keyword 属 P1b 必需、ai_generation/website_audit 列 P2**：
+- **P1b 频次型（AI 生成/网站审计）只走 quota_engine 路径**（已接、值正确、改造小）→ resource_quota 的 `LIMIT_KEY_TO_FEATURE` 补 `ai_generation`/`website_audit` 映射**不阻塞**，列 P2（如后续 resource_quota 也要管频次型再补）
+- **P1b 资源总量型关键词必需补**：`max_keywords → keyword`（否则 get_limit_for_feature 走「未知 → 0 禁用」误拒）
 - RESOURCE_FEATURES 加 `keyword`（关键词存量属资源总量型 403）；FREQUENCY_FEATURES 保持 ai_generation/website_audit
 
 **结论 2：saved_keywords 存量计数 feature 名统一 = `keyword`**（用户可见 {资源}=关键词）：
