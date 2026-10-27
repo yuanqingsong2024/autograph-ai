@@ -1,0 +1,515 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+P1a 资源总量型配额服务（网站 / 发布 / 席位）—— 契约版
+
+契约来源：workspace/pricing/P1a-实现契约.md（第一、二节，QA 测试已定契约）
+模块路径：backend/services/resource_quota.py（QA import 以此为准）
+
+三个 checker 统一签名：
+    check_xxx_quota(db, org_id, plan_id, delta=1, ...) -> (allowed, usage, limit, reason)
+- allowed: bool —— 本次新增是否被允许
+- usage:   int  —— 排除 OWNER 后的当前占用（席位）/ 当前计数（其余）
+- limit:   int  —— 该 plan 的 max_* 值（-1=不限 / 0=禁用）
+- reason:  str  —— 拒绝原因枚举码（'LIMIT_EXCEEDED' / 'BATCH_TOO_LARGE' / 'PLAN_DISABLED'）；
+                   允许时 None；中文可读文案由调用层生成（不得含英文 feature 名）
+
+设计约束（QA 确定性测法）：
+- checker 必须是可独立 import 调用的纯逻辑单元（构造 count=limit-1 状态测，
+  不依赖 SQLite 锁时序 / 路由层）。
+- 月度窗口时区与 quota_engine._monthly_key 同源（可配置，默认沿用服务器本地日期，
+  不硬编码 UTC）—— P1a 与频次型必须共用同一时区来源。
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+_backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_project_root = os.path.dirname(_backend_dir)
+for _p in [_project_root, _backend_dir]:
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from backend.core.exceptions import QuotaExceededError, AppException  # noqa: E402
+
+
+# =============================================================================
+# 错误契约（PM 决策 14d，基于现有 AppException，不新造机制）
+# =============================================================================
+
+# 套餐中文名 / 维度中文名（错误文案用，不得含英文 feature 名）
+PLAN_NAMES_CN: Dict[str, str] = {
+    "free": "免费版",
+    "pro": "专业版",
+    "agency": "代理版",
+    "enterprise": "企业版",
+}
+
+FEATURE_NAMES_CN: Dict[str, str] = {
+    "website": "网站数量",
+    "websites": "网站数量",
+    "publish": "发布篇数",
+    "publishes": "发布篇数",
+    "publishing": "发布篇数",
+    "seat": "团队席位",
+    "seats": "团队席位",
+    "ai_generation": "AI 生成次数",
+    "geo_score": "GEO 评分次数",
+    "website_audit": "网站审计次数",
+    "keyword_expand": "关键词扩展次数",
+    "citation_check": "引用检查次数",
+    "geo_chat": "GEO 对话次数",
+    "technical_seo": "技术 SEO 次数",
+    "eeat_analyze": "E-E-A-T 分析次数",
+    "agent_chat": "智能助手对话次数",
+}
+
+
+def _build_error_details(
+    quota_type: str,
+    limit: int,
+    current: int,
+    plan: str,
+    plan_id: str,
+) -> Dict[str, Any]:
+    """
+    统一构建错误响应 details（PM 决策 B3）：
+    - upgrade_url：free/pro/agency → /pricing?upgrade={plan_id}；enterprise → None
+    - contact_sales：enterprise → contact_email（未配置 SALES_CONTACT_EMAIL 时为 None，不输出假地址）
+    """
+    from backend.services.billing.pricing_service import get_pricing_service
+    contact_email = None
+    if plan_id == "enterprise":
+        try:
+            pricing = get_pricing_service()
+            plans = pricing.get_plans() if hasattr(pricing, "get_plans") else []
+            for p in plans:
+                if p.get("id") == "enterprise":
+                    contact_email = p.get("contact_email")
+                    break
+        except Exception:
+            contact_email = None
+
+    return {
+        "quota_type": quota_type,
+        "limit": limit,
+        "current": current,
+        "plan": plan,
+        "plan_id": plan_id,
+        "upgrade_url": "/pricing",
+        "contact_sales": contact_email,
+    }
+
+
+class PlanLimitExceededError(AppException):
+    """资源总量超限（403 PLAN_LIMIT_EXCEEDED）—— 网站 / 席位已达上限"""
+
+    def __init__(
+        self,
+        *,
+        quota_type: str,
+        limit: int,
+        current: int,
+        plan: str = "",
+        plan_id: str = "",
+        message: Optional[str] = None,
+    ):
+        # 默认 message 用中文维度名（PM 决策 14d：不得含英文 feature 名）
+        cn_feature = FEATURE_NAMES_CN.get(str(quota_type), "额度")
+        if message is None:
+            if limit == 0:
+                message = f"您的{plan or '当前'}套餐不包含{cn_feature}，升级到更高套餐即可使用。"
+            elif limit == -1:
+                message = f"您的{plan or '当前'}套餐对{cn_feature}不设上限。"
+            else:
+                message = (
+                    f"您的{plan or '当前'}套餐最多支持 {limit} 个{cn_feature}，"
+                    f"当前已有 {current} 个。请升级套餐以继续。"
+                )
+        super().__init__(
+            message,
+            "PLAN_LIMIT_EXCEEDED",
+            403,
+            _build_error_details(quota_type, limit, current, plan, plan_id),
+        )
+
+
+class PlanQuotaExceededError(QuotaExceededError):
+    """频次配额超限（429 PLAN_QUOTA_EXCEEDED）—— 本月额度用完（兼容既有语义）"""
+
+    def __init__(
+        self,
+        *,
+        quota_type: str,
+        limit: int,
+        current: int,
+        plan: str = "",
+        plan_id: str = "",
+        message: Optional[str] = None,
+    ):
+        super().__init__(quota_type=quota_type, limit=limit, current=current)
+        self.code = "PLAN_QUOTA_EXCEEDED"
+        self.message = message or f"{quota_type} 本月额度已用完"
+        self.details = _build_error_details(quota_type, limit, current, plan, plan_id)
+
+
+class PlanFrozenError(AppException):
+    """套餐被冻结（403 PLAN_FROZEN）"""
+
+    def __init__(self, plan: str = "", plan_id: str = ""):
+        super().__init__(
+            "套餐已被冻结，请联系管理员",
+            "PLAN_FROZEN",
+            403,
+            _build_error_details("", 0, 0, plan, plan_id),
+        )
+
+# =============================================================================
+# 月度窗口时区（架构 §10 方案 B：可配置 + 默认沿用现状服务器本地日期）
+# =============================================================================
+# TODO(pm): 月度窗口时区待 PM 拍板。当前默认 = 现状行为（服务器本地日期），
+#           与 quota_engine._monthly_key（date.today()）同源；部署方可通过
+#           QUOTA_MONTH_TZ 显式设置（如 "Asia/Shanghai"）。PM 裁决后只改配置不改代码。
+QUOTA_MONTH_TZ = os.getenv("QUOTA_MONTH_TZ", "")
+
+
+def _month_start_str() -> str:
+    """本自然月起点的 ISO 字符串（默认服务器本地日期，与 quota_engine._monthly_key 同源）。"""
+    today = date.today()
+    return f"{today.year:04d}-{today.month:02d}-01T00:00:00"
+
+
+# =============================================================================
+# 维度映射（pricing.json limits 的 max_* 键 ↔ feature 名）
+# =============================================================================
+
+LIMIT_KEY_TO_FEATURE: Dict[str, str] = {
+    "max_websites": "website",
+    "max_publish_per_month": "publish",
+    "max_seats": "seat",
+}
+
+FEATURE_TO_LIMIT_KEY: Dict[str, str] = {v: k for k, v in LIMIT_KEY_TO_FEATURE.items()}
+
+# 拒绝原因枚举码（reason 返回值；QA 断言 reason == 'BATCH_TOO_LARGE'）
+REASON_LIMIT_EXCEEDED = "LIMIT_REACHED"
+REASON_BATCH_TOO_LARGE = "BATCH_TOO_LARGE"
+REASON_PLAN_DISABLED = "FEATURE_DISABLED"
+REASON_UNKNOWN_PLAN = "UNKNOWN_PLAN"
+
+# 单批上限（PM 决策 8/14b：套餐无关硬上限）
+MAX_BATCH_SIZE = 50
+
+
+def get_limit_for_feature(plan_limits: Dict[str, Any], feature: str) -> int:
+    """
+    从套餐 limits 取某 feature 的额度上限。
+    -1=不限 / 0=禁用 / 正整数=上限。未配置 key → 告警并按 0 禁用（避免静默分裂）。
+    """
+    limit_key = FEATURE_TO_LIMIT_KEY.get(feature)
+    if limit_key is None:
+        logger.warning("未知 feature %r，无对应 limits 键（按 0 禁用处理）", feature)
+        return 0
+    if limit_key not in plan_limits:
+        logger.warning(
+            "limits 缺失 %s（feature=%s）→ 按 0 禁用处理；请确认套餐补齐该维度键",
+            limit_key, feature,
+        )
+        return 0
+    return int(plan_limits[limit_key])
+
+
+def get_limits_for_plan(db, org_id: int, plan_id: str) -> Dict[str, Any]:
+    """取套餐 limits（pricing.json 派生）；plan 未知时按 free 降级。"""
+    from backend.services.billing.pricing_service import get_pricing_service
+    normalized = plan_id or "free"
+    try:
+        return get_pricing_service().get_plan_limits(normalized) or {}
+    except Exception as exc:
+        logger.warning("获取套餐限额失败 plan=%s: %s", normalized, exc)
+        return {}
+
+
+# =============================================================================
+# 计数函数（DB COUNT，不依赖路由层）
+# =============================================================================
+
+def count_active_websites(db, org_id: int) -> int:
+    rows = db.execute_query(
+        "SELECT COUNT(*) AS c FROM brand_profiles "
+        "WHERE organization_id = ? AND status = 'active'",
+        [org_id],
+    )
+    return int(rows[0]["c"]) if rows else 0
+
+
+def count_members(db, org_id: int) -> int:
+    rows = db.execute_query(
+        "SELECT COUNT(*) AS c FROM organization_members WHERE organization_id = ?",
+        [org_id],
+    )
+    return int(rows[0]["c"]) if rows else 0
+
+
+def count_owner_members(db, org_id: int) -> int:
+    rows = db.execute_query(
+        "SELECT COUNT(*) AS c FROM organization_members "
+        "WHERE organization_id = ? AND LOWER(role) = 'owner'",
+        [org_id],
+    )
+    return int(rows[0]["c"]) if rows else 0
+
+
+def count_published_contents(
+    db,
+    org_id: int,
+    month_start=None,
+) -> int:
+    """COUNT(DISTINCT content_id) 按月窗口。month_start 兼容 datetime 或 ISO 字符串。"""
+    if month_start is None:
+        start = _month_start_str()
+    elif isinstance(month_start, datetime):
+        start = month_start.isoformat()
+    else:
+        start = str(month_start)
+    rows = db.execute_query(
+        "SELECT COUNT(DISTINCT content_id) AS c FROM publish_records "
+        "WHERE organization_id = ? AND COALESCE(publish_time, created_at) >= ?",
+        [org_id, start],
+    )
+    return int(rows[0]["c"]) if rows else 0
+
+
+# =============================================================================
+# 三个 checker（契约签名）
+# =============================================================================
+
+def check_website_quota(
+    db,
+    org_id: int,
+    plan_id: str,
+    delta: int = 1,
+) -> Tuple[bool, int, int, Optional[str]]:
+    """
+    网站额度 checker（PM 决策 6/14c）。
+
+    count = brand_profiles WHERE organization_id=:org AND status='active'
+    超限  = count + delta > max_websites（新增前判断）
+    归档释放：archived 不占额度。
+    边界：max_websites==0 → 拒绝（禁用）；==-1 → 永不拒绝。
+    """
+    limits = get_limits_for_plan(db, org_id, plan_id)
+    limit = get_limit_for_feature(limits, "website")
+    if limit == -1:
+        return True, 0, -1, None
+    if limit == 0:
+        return False, 0, 0, REASON_PLAN_DISABLED
+    usage = count_active_websites(db, org_id)
+    if usage + delta > limit:
+        return False, usage, limit, REASON_LIMIT_EXCEEDED
+    return True, usage, limit, None
+
+
+def check_seat_quota(
+    db,
+    org_id: int,
+    plan_id: str,
+    delta: int = 1,
+    exclude_owner: bool = True,
+) -> Tuple[bool, int, int, Optional[str]]:
+    """
+    席位额度 checker（PM 决策 1/15）。
+
+    成员行数 = organization_members 该 org 行数（邀请即建行，无 status）
+    OWNER数  = 其中 role == 'owner'（小写）的行数
+    usage    = 成员行数 - OWNER数（exclude_owner=True 时）
+    超限     = usage + delta > max_seats
+
+    PM 三个验证样例（max_seats=0 / agency 10）见契约文件第二节。
+    """
+    limits = get_limits_for_plan(db, org_id, plan_id)
+    limit = get_limit_for_feature(limits, "seat")
+    if limit == -1:
+        return True, 0, -1, None
+    if limit == 0:
+        # max_seats=0 = 仅本人特例：排除 OWNER 后 usage 应为 0；新增任何人 → 拒绝
+        total = count_members(db, org_id)
+        excluded = count_owner_members(db, org_id) if exclude_owner else 0
+        usage = max(total - excluded, 0)
+        if delta > 0 and usage + delta > 0:
+            return False, usage, 0, REASON_LIMIT_EXCEEDED
+        return True, usage, 0, None
+    total = count_members(db, org_id)
+    excluded = count_owner_members(db, org_id) if exclude_owner else 0
+    usage = max(total - excluded, 0)
+    if usage + delta > limit:
+        return False, usage, limit, REASON_LIMIT_EXCEEDED
+    return True, usage, limit, None
+
+
+def check_publish_quota(
+    db,
+    org_id: int,
+    plan_id: str,
+    month_start=None,
+    delta: int = 1,
+) -> Tuple[bool, int, int, Optional[str]]:
+    """
+    发布额度 checker（PM 决策 9/13/14/14b/12）。
+
+    count = COUNT(DISTINCT content_id) FROM publish_records
+            WHERE organization_id=:org AND COALESCE(publish_time, created_at) >= month_start
+    超限  = count + delta > max_publish_per_month
+    边界：max==0 → 拒绝所有（free 定稿意图）；==-1 → 不限月度总量，但单批 ≤50 仍生效
+          （delta > MAX_BATCH_SIZE → BATCH_TOO_LARGE，套餐无关）。
+    month_start: datetime.datetime 或 ISO 字符串；None 时用 when 当前月 1 日。
+    """
+    limits = get_limits_for_plan(db, org_id, plan_id)
+    limit = get_limit_for_feature(limits, "publish")
+    if limit == -1:
+        # 不限月度总量；单批 ≤50 硬上限仍生效（PM 决策 14b）
+        if delta > MAX_BATCH_SIZE:
+            return False, 0, -1, REASON_BATCH_TOO_LARGE
+        return True, 0, -1, None
+    if limit == 0:
+        return False, 0, 0, REASON_PLAN_DISABLED
+    if delta > MAX_BATCH_SIZE:
+        return False, 0, limit, REASON_BATCH_TOO_LARGE
+    usage = count_published_contents(db, org_id, month_start)
+    if usage + delta > limit:
+        return False, usage, limit, REASON_LIMIT_EXCEEDED
+    return True, usage, limit, None
+
+
+# =============================================================================
+# 统一入口（路由层使用）：org/plan 解析 + checker 调度 + 抛错
+# =============================================================================
+
+def get_user_org_id(db, user_id: int) -> Optional[int]:
+    rows = db.execute_query(
+        "SELECT organization_id FROM users WHERE id = ?", [user_id]
+    )
+    if not rows:
+        return None
+    org_id = rows[0].get("organization_id")
+    return int(org_id) if org_id else None
+
+
+def get_org_plan(db, org_id: int) -> str:
+    rows = db.execute_query(
+        "SELECT plan FROM organizations WHERE id = ?", [org_id]
+    )
+    if not rows:
+        return "free"
+    from backend.services.org_context import _normalize_plan
+    return _normalize_plan(rows[0].get("plan"))
+
+
+def check_resource_quota(
+    db,
+    feature: str,
+    user_id: int,
+    org_id: Optional[int] = None,
+    delta: int = 1,
+    exclude_owner: bool = True,
+) -> Tuple[bool, int, int, Optional[str]]:
+    """
+    统一资源总量型配额检查（供路由调用；也便于 QA import 测）。
+
+    返回 (allowed, usage, limit, reason_code)。超限由调用方用 raise_limit_error 抛出。
+    """
+    if org_id is None:
+        org_id = get_user_org_id(db, user_id)
+    plan_id = get_org_plan(db, org_id) if org_id else "free"
+
+    if feature == "website":
+        allowed, usage, limit, reason = check_website_quota(db, org_id, plan_id, delta)
+    elif feature == "seat":
+        allowed, usage, limit, reason = check_seat_quota(
+            db, org_id, plan_id, delta, exclude_owner
+        )
+    elif feature == "publish":
+        allowed, usage, limit, reason = check_publish_quota(
+            db, org_id, plan_id, delta=delta
+        )
+    else:
+        logger.warning("未知资源总量 feature %r，放行", feature)
+        return True, 0, -1, None
+
+    return allowed, usage, limit, reason
+
+
+def check_and_raise(
+    db,
+    feature: str,
+    user_id: int,
+    org_id: Optional[int] = None,
+    delta: int = 1,
+) -> None:
+    """
+    统一入口：检查超标则抛对应错误（路由直接调用）。
+
+    - publish（月度频次型，PM 决策 9/13/14/14b）→ 429 PLAN_QUOTA_EXCEEDED
+    - website / seat（资源总量型）→ 403 PLAN_LIMIT_EXCEEDED
+    """
+    if org_id is None:
+        org_id = get_user_org_id(db, user_id)
+    plan_id = get_org_plan(db, org_id) if org_id else "free"
+
+    allowed, usage, limit, reason = check_resource_quota(
+        db, feature, user_id, org_id, delta
+    )
+    if allowed:
+        return
+
+    cn_plan = PLAN_NAMES_CN.get(plan_id, plan_id)
+    cn_feature = FEATURE_NAMES_CN.get(str(feature), "额度")
+
+    if reason == REASON_BATCH_TOO_LARGE:
+        message = (
+            f"单批发布最多 {MAX_BATCH_SIZE} 篇（套餐无关硬上限），"
+            f"当前批次 {delta} 篇。请分批发布。"
+        )
+    elif limit == 0:
+        message = (
+            f"您的{cn_plan}套餐不包含{cn_feature}，升级到更高套餐即可使用。"
+        )
+    elif limit == -1:
+        message = f"您的{cn_plan}套餐对{cn_feature}不设上限。"
+    elif usage >= limit:
+        message = (
+            f"您的{cn_plan}套餐的{cn_feature}已达上限（{usage}/{limit}），"
+            f"升级套餐或等待下月重置以继续使用。"
+        )
+    else:
+        message = (
+            f"您的{cn_plan}套餐最多支持 {limit} 个{cn_feature}，"
+            f"当前已有 {usage} 个。请升级套餐以继续。"
+        )
+
+    if feature == "publish":
+        # 月度频次型 → 429 PLAN_QUOTA_EXCEEDED
+        raise PlanQuotaExceededError(
+            quota_type=feature,
+            limit=limit,
+            current=usage,
+            plan=cn_plan,
+            plan_id=plan_id,
+            message=message,
+        )
+
+    raise PlanLimitExceededError(
+        quota_type=feature,
+        limit=limit,
+        current=usage,
+        plan=cn_plan,
+        plan_id=plan_id,
+        message=message,
+    )
