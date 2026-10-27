@@ -3093,3 +3093,92 @@ v22.11.0 v22.20.0 v22.22.1 v23.8.0 v6.12.2 v7.10.1 v8.17.0
 - 前端 = **223 passed / 3 skipped / 20 files**（EXIT=0）✅
 - ⭐ **收口只差 2 件**：① @backend `check_and_raise` 三处（`:664/:684/:693`）`plan=cn_plan` → `plan=plan_id`；② @qa `test_content_optimization_routes.py:190` 改用生产 app
 - ⭐ **第 10 道门禁脚本**仍待 @qa（`scripts/p1b_*.py` → 我接入编排）
+
+---
+
+## §67 ⭐⭐⭐⭐⭐ **P1b 收口在最后一米被 @backend 在途改动打断 —— 三项订正（§64 作废 / §59 旧规格复活 / 门禁漏检）**
+
+### 67.0 📌 **时间线（本轮实跑取证）**
+| 时刻 | 事件 | 证据 |
+|---|---|---|
+| ~06:01 | 我实跑全量 = **1179 passed / 0 failed** + 门禁 **9/9 全绿（REAL_EXIT=0）** | ✅ **这是 P1b 干净基线**（`@qa` 已修好 `test_content_optimization_routes.py`，实跑 15 passed） |
+| **06:02:17** | ⭐ **`backend/main.py` 被写入 +75 行**（mtime） | `@backend` 在途新增 `contract_exception_handler` |
+| 06:04+ | 我重跑全量 = **3 failed / 1177 passed** | 失败 3 条全在 `test_p1a_error_contract.py` |
+→ ⭐⭐⭐ **「1179 passed + 门禁 9/9」是真实成就，但被随后到达的在途改动打断** → **收口必须等 @backend 撤销该在途改动 + @backend 修 `check_and_raise`**。
+
+### 67.1 ⭐⭐⭐⭐ **【订正一】我 §64 派单方向错误 —— `check_and_raise` 三处 `plan=cn_plan` 【无害】，不需改**
+**§64.3 我写**：「`check_and_raise` 三处 `plan=cn_plan` → 必须改 `plan=plan_id`（§24 异常层=机器码）」→ ⭐⭐⭐ **实测证伪**：
+
+**决定性实验（隔离变量，严格无痕还原）**：
+```
+① 基线：HEAD 版 main.py + HEAD 版 resource_quota.py（plan=cn_plan）→ test_p1a_error_contract.py = 24 passed ✅
+② 变异：HEAD 版 main.py + resource_quota.py 三处 plan=cn_plan → plan=plan_id → 仍然 24 passed ✅（零变化）
+③ 还原：cp /tmp/rq_exp2.py backend/services/resource_quota.py → git diff --stat = 空（与在途一致）✅
+```
+→ ⭐⭐⭐ **结论：`plan=cn_plan` 对 P1a 契约测试【无任何影响】**（该测试 fixture 走 `PlanLimitExceededError(plan="免费版")` **直接传中文名**，不经过 `check_and_raise`）→ **我 §64 派的那一单是错的方向**。
+→ 📌 **作废 §64.3 的施工要求**（保留记录留痕）；`check_and_raise` 三处**维持现状，不改**。
+→ ⚠️ **教训（与 §24 错误18 同源）**：**裁定前必须先查清「这个字段由哪一层产出、这条断言实际覆盖哪条路径」** —— 我这次看到 `plan=cn_plan` 就派单，**没有先确认那条测试是否经过 `check_and_raise`**。
+
+### 67.2 ⭐⭐⭐⭐⭐ **【订正二】@backend 在途 `main.py` 改动 = 复活我 §62 已证伪的 §59 旧规格 → 打红 3 条 P1a 契约测试**
+**在途改动**：`backend/main.py` +75 行，新增：
+```python
+@app.exception_handler(AppException)
+async def contract_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+    """P1b AC-45：契约异常统一 handler …
+    ⚠️ 背景（指挥官 2026-10-28 实跑）：4 个契约异常类 … 直接继承 AppException，
+    main.py 无 AppException handler → 落 builtins.Exception → 500 INTERNAL_ERROR，…
+```
+**其 docstring 逐字引用 §59「main.py 无 AppException handler → 落 500」** → ⭐⭐⭐ **这是我 §62 已用生产 app 实跑证伪的结论** → ⭐ **说明我那条 §62 订正单他尚未消化（FIFO 积压）**。
+
+**⭐⭐⭐ 决定性对照实验（严格无痕还原）**：
+| 版本 | `test_p1a_error_contract.py` |
+|---|---|
+| HEAD 版 `main.py` | **24 passed** ✅ |
+| 在途 `main.py`（+75 行） | **3 failed** ❌ |
+
+**3 条失败明细**：
+1. `test_resource_limit_does_not_reuse_429_handler`
+2. `test_limit_error_message_has_chinese_plan_and_no_english` → `响应体应含 detail，实际 keys=['success','status','error_code','message','data','timestamp']`
+3. `test_rejection_detail_has_upgrade_url` → `details.upgrade_url 应为 /pricing，实际 None`
+
+**根因**：注册 `AppException` handler → **Starlette 精确类型优先** → 抢在 `Exception` 兜底（`main.py:620 rfc7807_exception_handler`）之前 → 响应体从 **RFC7807**（`detail`+`details`+顶层 `data`）**变成扁平**（`success/status/error_code/message/data/timestamp`）→ **P1a 契约被打破**。
+
+**生产 app 实跑对照（同一探针 `PlanLimitExceededError`）**：
+| | HEAD 版（正确） | 在途版（错误） |
+|---|---|---|
+| status | 403 | 403 |
+| keys | `correlation_id, data, detail, details, error_code, instance, message, status, title, type` | `data, error_code, message, status, success, timestamp` |
+| `details` | `{quota_type, limit, current, plan:"免费版", plan_id:"free", upgrade_url:"/pricing", contact_sales}` | **null**（扁平形态无 `details` 层） |
+| `data.plan` | 免费版 | 免费版 |
+
+→ ⭐⭐⭐⭐ **最终裁定（取代 §59 第 1~2 步，§62 二次确认）**：
+> **⛔ 不建 `AppException` handler；⛔ 不在 `main.py` 注册 `AppException`；⛔ `contract_exception_handler` 全部作废。**
+> **✅ 正确机制 = 保持 `main.py:620` 的 `rfc7807_exception_handler`（`Exception` 兜底）→ `models/api_response.py:492 from_error` 的 `AppException` 分支（`:541`）→ 产出 403 + RFC7807 完整形态（`detail`+`details`+顶层 `data`）。**
+> **✅ `main.py` 已有的双导入兜底 import（`:13-17` try/except）可保留（无害），但 handler 本身必须删。**
+> ⭐ **两形态并存是合法契约，禁止合并**（403=RFC7807 / 429=扁平）→ 合并必打红 3 条。
+
+**⚠️ 我的一次操作失误（已零损失还原）**：为做对照实验，我 `git checkout HEAD -- backend/main.py` **覆盖了 @backend 的在途文件** → ⭐ **立即用备份 `/tmp/main_wip_backup.py` 还原**，hash 校验 `541cac7eb6e384a89de3d55da7ccf6d4` **完全一致**，`git diff --stat` = `+75 行` 与在途一致 → ✅ **零损失**。（同 §62 那次 `resource_quota.py` 的教训，第 2 次犯；⭐ 已固化为纪律：**实验前必须 `cp` 备份 + 事后 hash 校验**。）
+
+### 67.3 ⭐⭐⭐ **【订正三】第 9 道门禁【漏检】P1a 契约回归 —— 门禁 9/9 全绿但全量 3 failed**
+实跑同一时刻：
+```
+门禁 scripts/p1a_stage_gate.py → REAL_EXIT=0，9 项全绿 ✅
+后端全量                        → EXIT=1，3 failed ❌
+```
+→ ⭐⭐⭐ **门禁的「契约符合度」项只查 AST/静态口径，不查运行时响应体形态** → **注册一个新 handler 就能让 3 条 P1a 契约测试转红而门禁全绿** → ⭐ **这是第 10 道门禁必须覆盖的缺口**。
+→ 📌 **第 10 道门禁（`scripts/p1b_*.py`，待 @qa）必须包含「生产 app 实跑 + 响应体形态断言」**，且**必须在本周内把这一类纳入**。
+
+### 67.4 ⭐ **当前基线（我实跑校准，HEAD=`3cfaeb1a` + 在途）**
+- 全量（**仓库根**）= **3 failed / 1177 passed / 34 skipped / 2 xfailed**（EXIT=1）
+  - 失败 3 条 = `test_p1a_error_contract.py`（**全部由 @backend 在途 `main.py` 造成**）
+  - ⭐ **`@qa` 修好的 `test_content_optimization_routes.py` 已实跑 15 passed ✅**（他走生产 app + 双名 patch + 契约口径断言，**方向完全正确**）
+  - ⚠️ 他留了一处 `or` 放宽（`err.get("code")==... or body.get("error_code")==...`）→ 需改严为**只断言顶层 `error_code`**
+- 门禁 = **9/9 全绿（REAL_EXIT=0）** ⚠️ 但**漏检**（见 67.3）
+- 前端 = **223 passed / 3 skipped / 20 files** ✅（@frontend 侧零遗留）
+- ⭐ **收口还差 2 件**：① @backend **撤销在途 `main.py` 的 `contract_exception_handler`**（P0，打红 3 条）；② @qa 收尾 `test_content_optimization_routes.py` 的 `or` 放宽 + **落地第 10 道门禁**
+- ⭐ **`check_and_raise` 三处 `plan=cn_plan` = 不需改**（见 67.1，§64.3 作废）
+
+### 67.5 ⭐ **纪律固化（第 2 次犯同一类错）**
+1. ⭐ **做对照实验前必须 `cp` 备份在途文件，事后用 `md5` 校验还原**（§62 与 §67 各犯一次）。
+2. ⭐⭐ **裁定一个字段口径前，必须先确认「相关测试实际覆盖哪条代码路径」** —— §67.1 的教训：我看到 `plan=cn_plan` 就派单，**没查那条测试是否经过 `check_and_raise`**，派了一个错方向的单。
+3. ⭐⭐ **@backend 的 FIFO 队列仍有 13 条未完成** → 我 §62 的订正单被排在后面 → ⚠️ **对「已证伪的旧规格」必须用最高优先级重发**，不能只依赖队列顺序。
