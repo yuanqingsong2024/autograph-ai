@@ -7,6 +7,8 @@ P0 定价事实源审计脚本（push 前门禁 / 长期回归）
 1. 核对仓库根 `pricing.json` 与 **Daniel 商业口径原文**（逐字转录于 DANIEL 块）逐字段一致
 2. 核对 `pricing.json` 相对**首次入库 commit** 的额度数值是否发生漂移
 3. 扫描 commit 历史中是否混入密钥/敏感串
+4. **实跑后端 `PricingService.get_plans()`，核对 `/plans` 派生结果与 `pricing.json` 逐项一致**
+   （派生链漂移：事实源没变，但后端实现算出了别的数 → 用户看到的价与事实源脱节）
 
 为什么需要它
 ------------
@@ -309,6 +311,68 @@ def audit_secrets() -> list:
     return problems
 
 
+def audit_backend_derivation(head: dict) -> list:
+    """核对后端 GET /plans 的派生结果与 pricing.json 逐项一致。
+
+    为什么需要：pricing.json 是唯一事实源，但**派生链**（后端 API / 前端页 / PRICING.md）
+    各有实现，任何一方的实现漂移都会让「用户看到的价」与「事实源」脱节。
+    本项**实跑**后端 PricingService.get_plans()，逐档逐字段比对，而不是静态 grep。
+
+    覆盖：4 档 × (name/price/price_display + 6 个 max_* 维度 + features + excluded_features + capabilities)
+    """
+    try:
+        import os
+        sys.path.insert(0, str(REPO))
+        os.environ.setdefault("DATABASE_TYPE", "sqlite")
+        from backend.services.billing.pricing_service import get_pricing_service
+        api = {p["id"]: p for p in get_pricing_service().get_plans()}
+    except Exception as exc:  # 导入失败 → 报问题，不静默放过
+        return [f"[6] 后端 /plans 派生校验无法执行：{type(exc).__name__}: {exc}"]
+
+    DIMS = (
+        "max_websites",
+        "max_ai_generation_per_month",
+        "max_keywords",
+        "max_publish_per_month",
+        "max_seats",
+        "max_website_audit_per_month",
+    )
+
+    def norm(v):
+        """features/excluded_features 在 json 里是 {key,text}，在 API 里是 str。"""
+        return v if isinstance(v, str) else (v.get("text") or v.get("key"))
+
+    problems = []
+    src = by_id(head)
+    for plan_id, sp in src.items():
+        gp = api.get(plan_id)
+        if gp is None:
+            problems.append(f"[6] 后端 /plans 缺少档位 {plan_id}")
+            continue
+        for k in ("name", "price", "price_display"):
+            if sp.get(k) != gp.get(k):
+                problems.append(f"[6] {plan_id}.{k} 漂移：json={sp.get(k)!r} vs api={gp.get(k)!r}")
+        alimits = gp.get("limits") or {}
+        for d in DIMS:
+            if sp.get("limits", {}).get(d) != alimits.get(d):
+                problems.append(
+                    f"[6] {plan_id}.{d} 漂移：json={sp.get('limits', {}).get(d)!r} vs api={alimits.get(d)!r}"
+                )
+        fj = [norm(f) for f in sp.get("features", [])]
+        fa = [norm(f) for f in gp.get("features", [])]
+        if fj != fa:
+            problems.append(f"[6] {plan_id}.features 漂移：\n      json={fj}\n      api ={fa}")
+        ej = [norm(f) for f in sp.get("excluded_features", [])]
+        ea = [norm(f) for f in gp.get("excluded_features", [])]
+        if ej != ea:
+            problems.append(f"[6] {plan_id}.excluded_features 漂移：\n      json={ej}\n      api ={ea}")
+        cj = {k for k, v in (sp.get("capabilities") or {}).items() if v}
+        ca = {k for k, v in (gp.get("capabilities") or {}).items() if v}
+        if cj != ca:
+            problems.append(f"[6] {plan_id}.capabilities 漂移：仅 json 有 {sorted(cj - ca)}；仅 api 有 {sorted(ca - cj)}")
+    return problems
+
+
 def main() -> int:
     # 审计对象 = 工作区实际文件（覆盖已提交 + 未提交）
     # 基线     = git 历史中的首次入库版本
@@ -353,14 +417,23 @@ def main() -> int:
     else:
         print("  ✅ pricing.json 无未提交改动")
 
-    problems = p1 + p2 + p3 + p4
+    print("\n【6】后端 /plans 派生一致性（实跑 PricingService.get_plans）")
+    p6 = audit_backend_derivation(head)
+    if p6:
+        for msg in p6:
+            print(f"  ❌ {msg}")
+    else:
+        print("  → ✅ 4 档 × (name/price/price_display + 6 维度 + features + excluded + capabilities) 逐项一致")
+    print("  → " + ("✅ 零漂移" if not p6 else f"❌ {len(p6)} 处漂移"))
+
+    problems = p1 + p2 + p3 + p4 + p6
     print("\n" + "═" * 60)
     if problems:
         for p in problems:
             print("  ❌", p)
         print(f"\n❌ 审计未通过：{len(problems)} 项问题 —— 阻断 push")
         return 1
-    print("✅ 审计全部通过 —— 无额度漂移、无敏感串、决策已收口")
+    print("✅ 审计全部通过 —— 无额度漂移、无敏感串、决策已收口、派生链一致")
     return 0
 
 
