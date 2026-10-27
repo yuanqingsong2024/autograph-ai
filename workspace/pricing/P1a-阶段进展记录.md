@@ -2633,3 +2633,55 @@ HEAD c0889598（用户本人提交）
 ### 📌 派单状态
 - @backend：A（决策 18 组织级 ownership）+ B（`PLAN_NO_ORG` 403）两单，已提醒 A 单会改变 @qa 正在写的用例预期，需同步
 - @qa：清 22 个 error + 按组织级重写越权用例
+
+
+---
+
+## 二十、2026-10-27 18:00 · @qa 鉴权测试交付 + 归属链调研 + 前端错误契约缺口
+
+### ⭐ @qa 交付 `9d64496d` + `5a040dcf`（11 用例，我实跑 11 passed ✅）
+`backend/tests/unit/test_p1a_batch_operations_auth.py`：
+- A 鉴权：4 个 POST（delete/publish/update/validate）无认证 → 401/403（独立 app 隔离 conftest autouse）
+- B 越权：删他人 publish_records → **记录保留** + failed_count=1 + 「记录不存在或无权访问」
+- 伪造 `options.user_id=999` → 不回退（仅登录用户生效）
+- C 正常路径：删自己 success=1/failed=0 + 真删；混合 ids 部分成功 1/1
+- **D 计数不被绕过（核心）**：`test_delete_own_record_releases_monthly_quota`（before==2 → 删自己 → after==1 ✅）
+  与 `test_delete_other_record_does_not_change_quota`（越权删 → after==2 ✅）
+→ **直接锁死「越权删 → 计数归零 → 免费版无限发布」这个洞** ✅
+另 `5a040dcf`：越权记录计入 failed+errors（QA 契约语义对齐）
+
+### ⭐ 我替 @backend 做完归属链调研（解除 A 单阻塞）
+```
+PublishRecord      → organization_id ✅ 有（决策14，alembic 2026_10_27_p1a_publish_org_id.py 已在链，单 head）
+GeneratedContent  → ❌ 无 organization_id、无 project_id
+CollectedData     → ❌ 无 organization_id、无 project_id
+users.organization_id → 归属链源头（:46）
+get_user_org_id (resource_quota.py:421-428) = SELECT organization_id FROM users WHERE id=?
+```
+**关键推论**：`users.organization_id` 本身即组织归属链 → 无需加列也能实现组织级过滤（JOIN users）。
+**但我不推荐 JOIN 方案**（换组后历史归属被改写 = 审计风险；与 P1b 关键词归属链范式不一致）→
+**裁决方案甲**：给两张表补 `organization_id` 列 + **alembic 迁移**（接在 `p1a_publish_org_id_v1` 之后，保持单 head）+ 幂等回填 + 索引 + **写入点补齐**（否则新数据 NULL）+ 4 处过滤改 `filter(model.organization_id == org_id)` + `org_id is None` → 走 `REASON_NO_ORG`（403）**不静默空集**。
+⚠️ 特别提醒：**不能再放 `backend/migrations/011_*.py` 独立脚本**（已转 alembic），且要 `alembic heads` 确认**不产生分叉**。
+
+### 🔴 发现前端真实缺口（已派 @frontend，P1a 商业化最后一米）
+实跑 `frontend/src/utils/error-handler.ts`（581 行全局统一错误处理）：
+1. **429 完全无映射** → `HttpStatus`（`:11`）无 429、`statusMap`（`:281-291`）无 429 → **P1a 频次型超限落 `BUSINESS_ERROR` 兜底**（用户看不到额度语境）。而 429 正是「撞额度→引导升级」的**变现入口**。
+2. **`upgrade_url` 全仓零引用** → 后端 `ed8ae81e` 已输出 `data.upgrade_url`（`/pricing?upgrade={plan_id}`），前端**完全没读** → **升级引导链路断在最后一米**。
+3. **403 一律 `PERMISSION_DENIED`** → 但 403 现在有 3 种产品含义（`PLAN_LIMIT_EXCEEDED` 资源超限 / `PLAN_FREEZED` 降级冻结 / `PLAN_NO_ORG` 无组织），语义与引导全错。
+→ 派单要求：429 映射 + **按 `error_code` 优先分流**（优先于 status）+ 读 `data.upgrade_url/contact_sales/plan/limit/current` + 403 细分三种，**保留**裸 403 的 `PERMISSION_DENIED`。
+✅ 已核实 `error-handler.ts:333` 的 `data?.detail || data?.message` **兼容**用户 `ed8ae81e` 的新契约形态，无需改动。
+
+### 用户本人两笔提交（我都实跑核对）
+- `ed8ae81e`（403 响应体对齐 429 契约形态 + `_message_contains_feature` 补 website_audit/keyword）✅ 扎实
+- `107e0915`（`PLAN_NAMES_CN` 唯一来源统一到 `resource_quota_service`，删除第二份 dict，经 `_cn_plan_name()` 延迟引用避免循环 import）✅ 杜绝口径分裂
+
+### 当前状态
+```
+门禁 7/7 全绿 ✅（@qa 22 error 已清）｜ 全量 1133 passed ✅（1122+11）｜ 在途 1（@frontend error-handler.ts）
+HEAD 9d64496d
+```
+
+### 📌 派单状态
+- @backend：A（决策 18 组织级 ownership，方案甲已裁决）+ B（`PLAN_NO_ORG` 403）—— 已明确 A 单会改动 @qa 的 2 条用例预期，改完需立即回我同步
+- @frontend：P1a 前端错误契约接线（429 + error_code 分流 + upgrade_url）
+- @qa：等 @backend A 单落地后改 2 条用例为组织级预期
