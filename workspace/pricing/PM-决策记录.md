@@ -396,3 +396,42 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - 签名差异：resource_quota 版接受 db，org_context 版自开 SessionLocal → @backend 需做一个接受 db 的变体
 - 落地核验：两个函数在多种用户态下返回值一致（users 有值 / 只有 member / 都无 / 多组织）
 - **P1b 前置**：关键词归属链（决策 16）落地时复用唯一入口，禁止再出现第三套解析
+
+## 决策 24：P1b 频次型 DB 权威源表 = 新建 quota_usage（2026-10-27，P1a 收口后）
+
+**背景（实跑确认）**：决策 20 定「频次型权威源 = DB」。排查候选表：
+- `quota_usage` 表**不存在**（指挥官候选之一，作废）
+- `ai_usage_records`（ai_usage_records 表）= **token 计费明细**（provider/model/prompt_tokens/cost），无 organization_id，语义=LLM 调用计费 ≠ 额度消耗
+- `feature_usage`（feature_usage）无 organization_id，仅聚合统计
+- `resource_quota` 是**检查器**，无存储列（指挥官候选「复用其计数列」不成立）
+- `ai_quotas`（ai_quotas）= 配额设置（daily/monthly_limit），非用量
+
+**结论：新建专用 `quota_usage` 表（subject 通用计数）**：
+- 表结构建议：`id / subject_type(org|user) / subject_id / feature(ai_generation|website_audit) / month(YYYY-MM) / usage_count / updated_at`，唯一约束 `(subject_type, subject_id, feature, month)`
+- **写入时机 = 额度消耗点**（与 Redis INCR 同点双写）→ Redis 与 DB 天然一致，Redis 可从 DB 幂等重建（决策 20）
+- 统一覆盖 **AI 生成 + 网站审计** 两个 P1b 频次维度（一张表，不每维度建表）
+- 与 Redis key 同构（subject/feature/month）→ 重建逻辑简单
+- 否决备选「ai_usage_records 加 org 列」：语义混杂（计费 vs 额度），且审计维度无此表
+- 迁移：新表自增，无存量负担（audit 无存量、saved_keywords 0 行同理）
+- 落点：P1b 契约与门禁——quota_usage 为唯一权威源表；QA 测 Redis 重建/丢数恢复（从 quota_usage COUNT 重建）
+
+## 决策 25：P1b 关键词归属链确认 + WARNING 暴露形式（2026-10-27）
+
+**归属链（确认，决策 21 基础上补全）**：
+- 回落链 = **organization_members 首选 → users.organization_id 回落 → 不可解留 NULL**
+- 不可解场景：用户多组织（无唯一 org）或只经 member 登记但 users.organization_id 为空且无 member → 留 NULL + WARNING
+- 补充事实（实跑）：saved_keywords 当前 0 行（无回填负担）；写入点唯一 seo_keywords.py:23-29；前端已接入（Keywords.vue 存在，P1b 前端零工作量——双拦截器已接 showFriendlyError）
+
+**WARNING 暴露形式 = logger.warning 为主（决策 8b 同款精神）**：
+- 主通道：`logger.warning` 带结构化字段（user_id / keyword_id / reason=ambiguous_org）——与 org_context._normalize_plan「未知 plan 按 free + WARNING」一致
+- 可选补充：响应头 `X-Quota-Warning: ambiguous-org`（调用方可感知、不打扰用户），P1b 实现时评估，非必需
+- **不做**管理端专用告警表/告警中心（频率极低、0 存量，P1b 范围外；如后续运营需要再单独立项）
+- 产品语义：不可解是**数据治理异常**（非用户操作错误），静默失败不可取但也不该打扰终端用户；日志+结构化字段足够运营追溯
+
+## 决策 26：定价页文案时机 = 并入 P1b（2026-10-27）
+
+**结论：Pricing.vue 对外文案并入 P1b 一起做，不在 P1a 阶段做**（同意指挥官倾向）：
+- 理由 1：P1a 收口，P1b 才让 AI 生成/审计拦截**真实生效**——现在改「升级解锁更多」会是「说了但没实现」的落差（free 审计 1 次还没真拦、free AI 30 次还没真拦）
+- 理由 2：P1b 套餐权益最终定稿后一次性对外，避免反复改文案（P1a 已改一轮接线，文案等权益）
+- 例外：`api_access`「完整 API」表述（决策 10/运营约束）= **P2 前置**，随 P2 一并处理，也不在 P1a
+- 落点：P1b 需求单含「Pricing.vue 额度权益文案最终定稿 + 与 error-handler 升级引导一致」；@frontend 已完成接线（5 error_code + 第 8 档 401 按钮），P1b 仅文案
