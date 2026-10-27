@@ -77,9 +77,15 @@
 - 关键词是用户级工具，与网站（组织级资产）性质不同
 - P1b 关键词迁移与发布维度同批做（复用 publish_records 迁移链）
 
+**P1b 归属链补充（2026-10-27 指挥官实跑，修正此前 project_id 建议）**：
+- `saved_keywords.project_id`（db_models.py:345）是**悬空列**：无 `projects` 表（59 个表 0 命中）、无外键、6 处使用全部只作筛选条件 → **不存在 project→org 映射链**，此前"project_id 作第二条归属链"的建议作废
+- **关键词归属链首选源 = `organization_members`**（UniqueConstraint(org,user)，一用户可属多组织），非 `users.organization_id`（弱引用：离开组织置 None、切换被覆盖）
+- 迁移设计：以 organization_members 为准；**多组织歧义显式定义**——不可解留 NULL + WARNING，**不得按 user 计**（与决策 14 同理）
+
 **结论 2（追加裁决 1）：关键词删除释放额度** = 删除即释放（关键词无 soft-delete 只有物理删，seo_keywords.py:38-45 实跑确认 db.delete；类比 B4）；降级冻结态：存量超限关键词保留可查看/编辑、不可新增（与网站/席位同语义）
 
 **结论 3（追加裁决 2）：max_website_audit_per_month（第 6 维）纳入 P1b 拦截** = free"1 次审计/月"不能是空承诺，必须真拦（free 当月第 2 次审计 → 429 PLAN_QUOTA_EXCEEDED）
+- 补充：`website_audit` 已是 QuotaFeature 枚举项（衔接成本低）；但 free=1 目前仍是**定稿外推**（源自前端旧文案），P1b 真拦前建议先把该值写进 `pricing.json` 显式字段（否则"三处交叉一致"校验一直当外推项处理）——落盘由 @architect 执行
 
 **影响面**：
 - P1a 范围最终 = 资源总量 2 维（网站/席位）+ 发布月度（含 org_id 迁移）——关键词不改入 P1a
