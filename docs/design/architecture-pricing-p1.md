@@ -271,13 +271,41 @@ if limit == 0:   return DISABLED    # 该维度不提供（free 发布、free/pr
 3. **冻结态（降级后，PM 新增）**：
    `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。升级即可恢复。`
 
-配套约束：
+### 6.6 补充文案档（2026-10-27 终审裁定，@backend 按此实现）
 
-- 资源名用中文（`网站` / `席位` / `关键词` / `发布` / `AI 生成`），**不用英文 feature 名**；
+PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不设上限」与「最多支持 N 个」语义完全不同，统一套模板会误导）：
+
+4. **功能未包含（`limit == 0`）**：
+   `您的{套餐名}不包含{资源}，升级到更高套餐即可使用。`
+5. **不设上限（`limit == -1`）**：
+   `您的{套餐名}对{资源}不设上限。`
+6. **单批超限（`BATCH_TOO_LARGE`，套餐无关硬上限）**：
+   `单批发布最多 {N} 篇，当前批次 {M} 篇。请分批发布。`
+
+**升级引导尾部用句（裁定）**：
+
+- 资源总量型/功能未包含：尾部统一 `升级套餐可解锁更多。`（或按档位改用 `升级到更高套餐即可使用。`）——两种措辞均可用，但**同一档内保持一致**，不逐请求变化；
+- 不设上限档：不追加升级引导（无需升级）；
+- 冻结态：`升级即可恢复。`
+
+配套约束（终审定稿）：
+
+- **`FEATURE_NAMES_CN` 定稿**（`resource_quota_service.py` 唯一来源，删除 `resource_quota.py` 内联重复映射）：
+  `website → 网站`、`publish → 发布`、`seat → 席位`、`ai_generation → AI 生成`、`website_audit → 网站审计`、`keyword_expand → 关键词扩展`
+  —— 模板本身已有 `{N}个` / `{N}次` 提供量词，资源名不再带「数量/篇数/次数/席位」后缀，避免「1 个网站数量」式别扭；复数键（websites/publishes/seats）统一归单数映射；
+- **`data.quota_type` 保留英文 machine code（确认）**：机器可读字段用英文 feature 名（`website` / `publish` / `seat`），用户可见文案用中文 `message`——前端 `planNames.ts` 靠 `plan_id` 做展示映射，不依赖 quota_type；
 - 付费档拒绝响应带 `upgrade_url`；enterprise 拒绝带 `contact_sales`（见 §6.2）；
 - 前端带可点击「升级套餐」按钮。**P1 只做字段 + 按钮，不强制改流程**（PM 决策 B3）；
 - **归档释放额度**：`status='archived'` 不占额度（与决策 14c 一致）；⚠️ **「降级冻结」≠「把存量变 archived」**——降级冻结的是**新增操作**，存量保持可查看/编辑（PM 决策 B4）；
 - P1 只做单主体（`organization_id`）计数，防滥用列 P2（PM 决策 B5）。
+
+### 6.7 响应体统一形态（403/429 一致，2026-10-27 终审裁定）
+
+> 实现曾出现两条路径响应体不一致：429 为 `{success, status, error_code, message, data:{...}}`（符合契约），403 走 RFC7807 `{type, title, status, detail, error_code, details:{...}}`——`data` 字段缺失导致前端 `error-handler.ts:333` 读不到 `message`，`upgrade_url` / `plan_id` 也取不到，升级引导链路在 403 上断裂。
+
+- **统一为**：`{success, status, error_code, message, data:{...}}`（429 与 403 同形）；
+- 403 路径**补中文替换**（或由 `PlanLimitExceededError` 直接生成中文默认 message，如 `website 已达上限` → `网站已达上限`）——`message` 不得含英文 feature 名（QA 红灯 `test_limit_error_message_has_chinese_plan_and_no_english` 覆盖）；
+- 保持复用 `AppException.to_dict()` 结构，不新造错误机制。
 
 ---
 
