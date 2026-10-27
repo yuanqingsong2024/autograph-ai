@@ -1077,3 +1077,87 @@ PM 建议「等 P1a 收口后一次性给完整单」→ 指挥官裁定：**不
 
 `PLAN_NO_ORG` 兼容依赖 @backend 组织级 ownership（决策 18，他正在改 `backend/main.py`）→ 上线后需 @frontend 实跑确认走「联系管理员」而非「升级套餐」
 （原则：**构建成功 ≠ 用户体验正确**）。
+
+## §28 【已订正·错误19】冻结态已实现 —— 我的「零实现」断言不实
+
+> ⚠️ 我此前断言「全仓零个 `raise PlanFrozenError`」= **误判**（我看的是旧 checkout 行号）。
+> @backend 提出纠正，实跑复核后**他主张成立**，我撤回断言。
+
+### 28.1 冻结态实跑证据
+
+| 项 | 位置 | 状态 |
+|---|---|---|
+| `PlanFrozenError` 类 | `backend/core/exceptions.py:157-178`（完整冻结态文案） | ✅ |
+| `raise PlanFrozenError(...)` | `backend/services/resource_quota.py:595`（`check_and_raise` 的 `elif usage > limit:` 分支） | ✅ 可达 |
+
+### 28.2 频次型 vs 冻结态：语义分离（✅ 不共用条件）
+
+| 类型 | 判定位置 | 条件 | 错误码 |
+|---|---|---|---|
+| 频次型（publish） | `check_publish_quota` `resource_quota.py:394-398` | `usage + delta > limit` | **429** `PLAN_QUOTA_EXCEEDED` |
+| 冻结态（website/seat 存量超限） | `check_and_raise` `resource_quota.py:595` | `usage > limit` | **403** `PLAN_FREEZED` |
+
+→ 冻结态定义上需「已降级导致存量超限」，实现按「当前 plan 存量 > limit」判定 → **实质等价**（降级后即命中）✅
+
+### 28.3 裁定
+- 冻结态**已实现，无需任何改动**
+- ⭐ **PM 决策 31**：冻结态验收归 **P2**（Daniel 口径无「降级冻结」对外承诺）→ 实现已在库 = **P2 不需重做**，仅验收归属变更
+- ⭐ 我此前「20 个 xfailed 含冻结态」的说法**不成立** —— 实跑 XFAIL 清单里**无冻结态用例**（那批含 approval_status 审批工作流用例，与冻结态无关）
+
+---
+
+## §29 ⭐ 源码扫描型断言是假护栏（变异自测实证）
+
+**案例**：`backend/tests/unit/test_p1b_keyword_quota.py::test_track_endpoint_quota_check_before_write`
+
+### 29.1 现象
+- 全量跑**红**：`AssertionError: 额度校验必须出现在写入 _add_tracked_keyword 之前`
+- 但 @backend 实现**正确**（`seo_keywords.py:135` `check_and_raise` → `:143` 写入，顺序正确）
+
+### 29.2 根因
+`src.find("_add_tracked_keyword")` 命中**第一个**出现 = **函数定义处（`:24`）**，非调用处（`:143`）→ `prefix` 不含校验。
+
+### 29.3 ⭐ 变异自测（决定性证据）
+把 `check_and_raise` 整块移到写入**之后**（明确 bug）→ 该测试**依然 1 passed**
+→ **断言完全无效**：既造成假红，又**漏掉真 bug**。
+
+### 29.4 规则（写入速查表，长期生效）
+1. ⭐ **源码扫描型断言（`find`/`index` 找字符串）默认视为无效护栏**，优先改用 **AST** 定位调用节点
+2. ⭐ 任何「顺序类」断言必须做**变异自测**：故意破坏顺序 → 断言必须转红
+3. 变异自测**必须在隔离副本**做（技能 `gate-script-self-test-safety`），不得污染工作区
+
+---
+
+## §30 P1b 阶段盘点（实跑，2026-10-28 03:5x）
+
+### 30.1 基线
+
+| 范围 | 结果 |
+|---|---|
+| 全量 `backend/tests/` | **1166 passed / 1 failed** / 34 skipped / 4 xfailed / 1 xpassed |
+| `test_p1b_*.py` + `test_p1a_*.py` | **114 passed / 2 xfailed / 1 xpassed** |
+| schema 目录 | **4 passed**（3 条 schema 红已全消，@backend 补迁移 `p1b_saved_keywords_org_v1`，单 head ✅） |
+| 门禁 | 前端 8 道中 7 道绿；P0 基线道因那 1 条无效断言红 |
+
+### 30.2 @backend `34b7e436` 核销（已落地 ✅）
+- `backend/alembic/versions/2026_10_28_p1b_saved_keywords_org.py` → head `p1b_saved_keywords_org_v1`（单 head）
+- `seo_keywords.py` 组织级改造：`_add_tracked_keyword` 写 `organization_id`（用 `get_user_org_by_session` 避开 Session 不兼容）+ 解析失败抛错不静默降级 / `_get_tracked_keywords` 按 org 过滤、无组织回落 user / `_remove_tracked_keyword` 按 org / `POST /track` 写入前 `check_and_raise(db_manager, feature="keyword")`
+- 迁移：nullable + 索引，**存量不回填**（不可解 → NULL + WARNING，禁按 user 计）
+
+### 30.3 剩余 2 条 xfailed（最后 2 条）
+```
+XFAIL test_p1b_keyword_quota.py::test_delete_keyword_releases_quota
+      → 关键词额度须走实时 COUNT（count_saved_keywords），删除即自动释放；禁手工减计数
+XFAIL test_p1b_org_unification.py::test_get_user_org_has_order_by_joined_at
+      → get_user_org 补 ORDER BY joined_at ASC；只补 ORDER BY，禁改走 get_user_org_by_db（Session 不兼容会静默 None）
+XPASS test_p1b_org_unification.py::test_get_user_org_by_db_returns_real_plan
+      → @qa 去 xfail 标记（已落地）
+```
+
+### 30.4 未落地
+- **B 形态**（架构 §6.10 / 决策 29）：`_persist_usage`（`quota_engine.py:385-450`）仍 A 形态（DB 写失败只 logger.error 仍返回成功）+ 无 Redis→DB 幂等重建路径
+- **P1b 定价页文案**（@frontend，Daniel 口径 / 只留信用卡 / 禁改 `pricing.json`）
+- **冻结态验收**归 P2（决策 31）
+
+### 30.5 关键 HEAD
+`52130bea`（@backend 交接文档）/ `34b7e436`（关键词组织归属与额度拦截）/ `9b173180`（@qa 关键词更正为资源总量型）/ `a5a15b0b`（§24 订正）
