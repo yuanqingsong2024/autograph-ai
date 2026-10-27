@@ -471,6 +471,23 @@ def check_publish_quota(
 # =============================================================================
 
 def get_user_org_id(db, user_id: int) -> Optional[int]:
+    """用户所属组织 id（与 org_context.get_user_org 同源：OrganizationMember 优先）。
+
+    决策 16/18 权威口径：优先查 organization_members（邀请即建行），
+    回落 users.organization_id（弱引用，可能过期/置 NULL）。
+    两者都无 → None（无组织，走 REASON_NO_ORG 语义）。
+    """
+    try:
+        member_rows = db.execute_query(
+            "SELECT organization_id FROM organization_members "
+            "WHERE user_id = ? ORDER BY joined_at ASC LIMIT 1",
+            [user_id],
+        )
+        if member_rows and member_rows[0].get("organization_id"):
+            return int(member_rows[0]["organization_id"])
+    except Exception:
+        pass  # 表不存在（测试最小库）或查询失败 → 回落 users
+
     rows = db.execute_query(
         "SELECT organization_id FROM users WHERE id = ?", [user_id]
     )
