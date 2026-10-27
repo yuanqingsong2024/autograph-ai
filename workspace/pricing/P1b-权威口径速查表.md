@@ -2164,3 +2164,50 @@ resource_quota.py:100/:166/:193/:221 4 类仍直接继承 AppException
 - 后端全量（**从仓库根**）**1169 passed / 34 skipped / 2 xfailed / 1 failed**
 - P1b+P1a **117 passed** / AC-40 `used=4` ✅ / AC-29 ✅
 - 前端 **223 passed / 3 skipped / 20 files**（@frontend 报 222 → 过时）
+
+
+---
+
+## §50 P0 基线红已收敛为 1 条 = 唯一功能缺口；`components.d.ts` 污染根因定位（2026-10-28 05:35 实跑）
+
+### 50.1 ⭐⭐ P0 基线：@qa 阻塞说明的「5-6 failed / subject 共享污染」已**不成立**
+@qa `阻塞说明-P1b-qa.md` 归因「@backend 在途 `quota_engine.py` 改 B 形态 → `quota_usage` 表共享污染 → P0 老测试 5-6 failed」。
+→ ⭐ **我实跑 P0 基线（仓库根，排除 5 个 P1a 文件）= `1 failed, 1155 passed, 34 skipped, 2 xfailed`**。
+→ ⭐ **唯一失败 = `backend/tests/integration/test_content_optimization_routes.py::TestContentOptimizationRoutesIntegration::test_optimize_quota_exhausted_returns_403`**（`assert 500 == 403`）。
+→ ⭐ **结论：污染源已消失**（那些在途改动已提交进 HEAD，工作区已无 `backend/services/` 的 M）→ **@qa 的阻塞说明归因已过期**，不必再等 @backend 的测试隔离方案。
+→ ⭐ **P0 基线的红 = 全量的红 = 同一条** → 全局仅剩 **1 个功能缺口**（契约 handler），且**同时**是门禁唯一红。
+
+### 50.2 ⭐⭐ `components.d.ts` 反复污染的**根因**（不是谁手滑 —— 是配置漂移）
+**现象**：我方工作区 `frontend/components.d.ts` 反复出现 `+17/-1` 的扁平别名 diff。
+**实跑定位**（两个配置的 `Components()` 选项不一致）：
+```js
+// frontend/vite.config.mjs:59-66   ← build 用
+Components({ resolvers:[ElementPlusResolver()], dts:true,
+  exclude:[/[/\]components[/\]RichTextEditor[/\].*/],
+  directoryAsNamespace: true,        // ← 有
+  collapseSamePrefixes: true })      // ← 有
+
+// frontend/vitest.config.mts:17-20  ← test 用
+Components({ resolvers:[ElementPlusResolver()], dts:true })   // ← 三项全缺 ❌
+```
+→ ⭐ **`npm run test`（vitest）会用无 namespace 的配置重新生成 `components.d.ts`**，把 `BarChart` / `BatchActionBar` / `BatchConfirmDialog` / `BatchSelector` / `ConfigForm` / `CrawlerConfigDialog` / `CrawlerSection` 等扁平短别名写回去 → **直接覆盖 Daniel 亲自提交的 `1d8a9826`**（该提交说明明确：「已启用 directoryAsNamespace:true + collapseSamePrefixes:true，**只会生成带目录前缀的名字**；重新生成后**清除 17 个扁平短别名**」）。
+→ ⭐ **这就是它在多轮里反复出现的原因** —— 每次跑前端测试都复现。
+→ ⭐ **修法**：`vitest.config.mts` 的 `Components()` 对齐 `vite.config.mjs`（三个选项补齐，`collapseSamePrefixes` 依赖 `directoryAsNamespace`，**必须成对**）。
+→ ⭐ **验收判据 = 跑完 `npm run test` 后 `git diff --stat frontend/components.d.ts` 为 0 行**（只改配置不实跑 = 没修）。
+→ ✅ 已派 @frontend 修（`frontend/**` 属其地盘）；`components.d.ts` **不提交**（Daniel 亲自提交的，保持现状，指挥官不擅动）。
+→ ⭐ 长期隐患：双配置漂移（vite/vitest）应在 P2 统一治理（可选由 @architect 出手）。
+
+### 50.3 ⭐ 契约 handler 仍未开工（HEAD=`928b15c3` 实跑）
+```
+grep -c "AppException" backend/main.py            → 0
+grep -rn "register_contract_handlers" backend/     → 无命中
+resource_quota.py:100/:166/:193/:221 4 类仍直接继承 AppException
+```
+→ @backend 最近 **6 次回执全部 `queue_full`** → 已重发批次 3 单。
+
+### 50.4 当前基线（HEAD=`928b15c3` 实跑）
+- **P0 基线（仓库根，排除 5 个 P1a 文件）= 1 failed / 1155 passed / 34 skipped / 2 xfailed**（唯一红 = 契约 403 那条）
+- 门禁 **8/9**（唯一红 = P0 基线，同一条 500）
+- 后端全量（仓库根）= **1169 passed / 34 skipped / 2 xfailed / 1 failed**
+- P1b+P1a **117 passed** / AC-40 `used=4` ✅ / AC-29 ✅
+- 前端 **223 passed / 3 skipped / 20 files**（@frontend 报 222 → 过时）
