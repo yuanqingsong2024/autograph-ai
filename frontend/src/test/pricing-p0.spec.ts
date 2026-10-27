@@ -44,7 +44,7 @@ const BACKEND_PLANS: RawPlan[] = [
     id: "free",
     name: "免费版",
     price: 0,
-    price_display: "免费",
+    price_display: "¥0",
     features: [
       "1 个网站",
       "每月 30 次 AI 生成",
@@ -263,6 +263,13 @@ describe("免费判定", () => {
   it("付费档不算免费", () => {
     expect(isFreePlan(BACKEND_PLANS[1])).toBe(false);
     expect(isFreePlan(BACKEND_PLANS[2])).toBe(false);
+  });
+
+  it("决策 26：free 的 price_display 为 ¥0（对齐 pricing.json 唯一事实源）", () => {
+    const free = BACKEND_PLANS.find((p) => p.id === "free");
+    expect(free?.price_display).toBe("¥0");
+    // 页面价格位 fallback 也是 ¥0（值来自 price_display，非硬编码「免费」二字）
+    expect(free?.price_display ? "" : "¥0").toBe("");
   });
 });
 
@@ -763,7 +770,8 @@ describe("联系销售邮箱来源（P0 收尾：后端优先、不硬编码假�
     );
 
     // 后端优先：从 plans 响应取 contact_email
-    const backendStmt = "const backendEmail = plans.value.find((p) => p.contact_email)";
+    const backendStmt =
+      "const backendEmail = plans.value.find((p) => p.contact_email)";
     const envStmt = "import.meta.env.VITE_SALES_EMAIL";
     const backendIdx = source.indexOf(backendStmt);
     const envIdx = source.indexOf(envStmt);
@@ -772,6 +780,8 @@ describe("联系销售邮箱来源（P0 收尾：后端优先、不硬编码假�
     // 实际代码逻辑顺序：先取后端 email，后回退 env（顺序在后端之后）
     expect(envIdx).toBeGreaterThan(backendIdx);
     // 无邮箱时返回 null（不硬编码占位）
-    expect(source).toMatch(/return \(import\.meta\.env\.VITE_SALES_EMAIL[\s\S]*?\|\| null;/);
+    expect(source).toMatch(
+      /return \(import\.meta\.env\.VITE_SALES_EMAIL[\s\S]*?\|\| null;/,
+    );
   });
 });

@@ -72,7 +72,9 @@
             <span class="summary-quota">{{ plan.summary }}</span>
             <span class="summary-price">
               <template v-if="isCustomPricing(plan)">定制</template>
-              <template v-else-if="isFreePlan(plan)">免费</template>
+              <template v-else-if="isFreePlan(plan)">{{
+                plan.price_display || "¥0"
+              }}</template>
               <template v-else
                 >{{ currencySymbol }}{{ getPrice(plan.price) }}</template
               >
@@ -108,7 +110,10 @@
                   <p class="price-custom-sub">按部署规模与服务范围评估</p>
                 </template>
                 <template v-else-if="isFreePlan(plan)">
-                  <span class="price-amount">免费</span>
+                  <!-- 决策 26：free 显示 ¥0（price_display 来自 pricing.json，唯一事实源） -->
+                  <span class="price-amount">{{
+                    plan.price_display || "¥0"
+                  }}</span>
                   <span class="price-period">永久使用</span>
                 </template>
                 <template v-else>
