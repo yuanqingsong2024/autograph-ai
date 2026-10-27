@@ -292,7 +292,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - ❌ 全站裸 HTTPException 统一改造（范围收窄到 content_optimization.py:90 一处，其余 21 处不动）
 - ❌ content_optimization 用户级→组织级口径变更（甲方案，P1b 范围外，记遗留项）
 - ❌ **冻结态实现（契约第 6 档，决策 31：归 P2）**——Daniel 口径无此对外承诺，当前 4 个 xfailed 用例保留作 P2 触发标记；契约第 6 档文案模板保留（P2 按决策 17 口径实现）
-- ❌ **全站 `except Exception → HTTPException(500)` 246 处（决策 33：记 P2 遗留）**——P1b 只修 content_optimization.py:142 一处（已加 except AppException: raise）；其余 246 处系系统级技术债，P2 统一治理（符合「22 处裸 HTTPException 只改 1 处」既定范围）
+- ❌ **全站 `except Exception → HTTPException(500)` 404 处（决策 33：记 P2 遗留）**——P1b 只修 content_optimization.py:142 一处（已加 except AppException: raise）；其余 404 处系系统级技术债，P2 统一治理（符合「22 处裸 HTTPException 只改 1 处」既定范围；收银台子集优先，见决策 35）
 
 ## 9. 交付要求（给 @backend / @frontend / @qa）
 
