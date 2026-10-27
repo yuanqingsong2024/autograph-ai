@@ -325,13 +325,22 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - **现状**：`main.py:476 http_exception_handler`（裸 `HTTPException`）返回 `{status, error_code, message, timestamp}`——**无 `data`** → 前端读不到 `upgrade_url` / `plan_id`，升级引导断；
 - **影响面（2026-10-27 指挥官实跑收窄）**：全仓裸 `HTTPException(403/429)` 共 **22 处，其中仅 1 处是额度语义**（`content_optimization.py:90`），其余 21 处为权限/冲突语义（**不该带升级引导**）→ 范围收窄到 1 处；P1a 契约内 8 档全部走 `AppException` 子类（`PlanLimitExceededError` / `PlanFrozenError` / `PlanNoOrgError` / `PlanIdentityMissingError`）→ **契约路径不受影响**；
 - **防护已就位**：@backend 已把 `batch_operations.py` 4 处裸 `HTTPException(403)` 改为 `PlanNoOrgError`（`ea584147`）；门禁第 7 道已加 `[5]` 段专门拦截「路由层裸 HTTPException 表达无组织归属」（`1fd743b1`）→ 绕过被堵死；
-- **处置**：裸 `HTTPException` 处理器补 `data` 列为 **P1b「全站错误体统一」** 条目（与 PM 决策 24-26 同批：`quota_usage` 权威源表 / WARNING 暴露 / 定价页文案并入 P1b），**不动 `main.py` 全局处理器**（避免引入回归）。
+- **处置（2026-10-27 定稿）**：**仅 `content_optimization.py:90` 一处补 `data`**（走契约错误 `PlanLimitExceededError`，带 upgrade_url/plan_id），**其余 21 处权限/冲突语义不改**（给权限错误加升级引导是语义错误）；**不动 `main.py:476` 全局处理器**（与指挥官落盘 `9970823b` 一致）。P1b「全站错误体统一」条目保留但不含该 22 处改造——只约束未来新增路由统一走 `AppException`。
 
 ### 6.9 限额权威源与映射完整性（架构级约束，2026-10-27/28 指挥官实跑补强 + 自我更正 `445a43ca`）
 
 > ⚠️ **修订历史**：本节初版（2026-10-27）曾按「限额双源冲突」写了两条不变量——指挥官实跑后自我更正（`445a43ca`）：**双源冲突不成立**（`quota_engine` 运行时已从 pricing.json 派生，值正确）；**7 feature 无对应不成立**（`quota_features.by_plan` 9 维全齐）。以下为**以实跑为准的定稿**，切勿按初版实现。
 
 1. **限额权威源（已统一，无需改造）**：`quota_engine.py:158-188` `_load_pricing_derived_limits()` 从 `pricing.json` 的 `quota_features.by_plan` 派生限额；`:219` `PLAN_LIMITS = _load_plan_limits()`（derived 优先，`:199` 覆盖）。实跑（`get_quota_engine().PLAN_LIMITS`，`REDIS_ENABLE=false`）：free `ai_generation=30` / `website_audit=1`、pro `ai_generation=1000`、agency `ai_generation=5000`、enterprise `-1` —— **与 pricing.json 完全一致**。`_DEFAULT_PLAN_LIMITS`（`:104` 中 `ai_generation: 1`）仅对 pricing.json 中 `null`（定稿未规定）项生效，是**回落兜底值**，非运行时值——**「差 30 倍 / 反了」对比表作废，禁止据此改任何代码或定价**；
+
+> **双路径拦截对照表（2026-10-27 指挥官实跑确认，防后续维护者误判）**：
+> | 路径 | 入口 | 限额来源 | 覆盖维度 | 归属主体 |
+> |---|---|---|---|---|
+> | **资源总量型（P1a）** | `resource_quota` → `batch_publish` / `batch_operations` | `billing.pricing_service.get_plan_limits()`（pricing.json `limits`） | website / publish / seat | **组织级**（决策 23 `org_context.get_user_org_by_db`） |
+> | **频次型（P1b）** | `quota_middleware.require_quota` → `quota_engine.consume_or_raise` | `quota_engine.PLAN_LIMITS`（**pricing.json `quota_features.by_plan` 派生**） | ai_generation / website_audit / keyword_expand / geo_score / citation_check / geo_chat / technical_seo / eeat_analyze / agent_chat | `resolve_quota_subject(user_id, current_user)`（**用户/组织混合**，与决策 23 是否同源待 @pm 裁定） |
+>
+> → 两条路径**限额同源（pricing.json，已满足）但归属主体可能不同源**——P1b 唯一真缺口之一：**归属主体必须统一到 `org_context.get_user_org_by_db`（待 @pm 裁定）**。
+
 2. **feature ↔ limits 键映射（唯一成立缺口，`resource_quota` 侧）**：`resource_quota.py:249-253` `LIMIT_KEY_TO_FEATURE` 仅 3 键（`max_websites`/`max_publish_per_month`/`max_seats`）→ `ai_generation` / `website_audit` / `keyword*` 查不到 → `get_limit_for_feature`（`:277-281`）走「未知 feature → 按 0 禁用」——**但影响面须区分两条路径**：
    - `quota_engine` 路径（`require_quota` 依赖，`ai_generation.py:62` / `geo_audit.py:84` / `website_audit.py:154` / `keyword_research.py:74` / `geo.py:1000`）→ 限额来自 `quota_engine.PLAN_LIMITS`（pricing.json 派生）→ **正常**，额度真实生效；
    - `resource_quota` 路径（P1a 网站/发布/席位）→ 3 键齐全 → **正常**；
