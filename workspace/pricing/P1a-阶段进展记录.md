@@ -1398,3 +1398,77 @@ Running upgrade p1a_publish_org_id_v1 -> P1a：publish_records 增加 organizati
 - ⚠️ 这类「降级说明」型注释尤其危险：它把**未实现**描述成**已实现的降级**
 - 判据：**凡见到「兼容 / 降级 / 暂按 X 计 / 粒度受限」这类措辞，一律实跑验证**
   —— 这是自我降级的措辞模式，应触发取证
+
+---
+
+## 二十九、全量 3 次连跑：污染链已修好，但暴露「随机红」——测试 id 不唯一 + seed 不幂等
+
+### ① 3 次实跑结果
+
+```
+第1次：1114 passed, 34 skipped, 2 xfailed   ✅
+第2次：1114 passed, 34 skipped, 2 xfailed   ✅
+第3次：1 failed, 1113 passed                ❌
+```
+唯一红：`backend/tests/unit/test_p1a_resource_quota.py::TestPublishQuota::test_publish_batch_over_50_rejected`
+
+### ② ✅ 确认 @qa 上一轮修复**有效**
+
+`test_qa_r2_batch_publish_status.py` 改为专属 id 段（999000001）+ 清理同源 + 不再改写 `id=1`
+→ 原唯一红 `test_quota_subject_user_isolation` **已稳定转绿** ✅
+
+### ③ ⭐ 新根因：**测试 org_id 不唯一 + seed 不幂等**（随机红机制）
+
+`test_p1a_resource_quota.py:53-58`
+```python
+def _next_org_id():
+    return int(datetime.datetime.now().timestamp() * 1000) % 1000000
+```
+→ **毫秒时间戳取模** → 同一毫秒多次 fixture 取值**撞同一 id**
+→ 且 `% 1000000` **约每 1000 秒回绕** → **跨测试文件也会碰撞**
+
+`test_p1a_resource_quota.py:67-72`
+```python
+INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)
+```
+→ **已存在时 plan 不会被改写** → 用例拿到**上一次的 plan**
+
+`test_publish_batch_over_50_rejected:273-292` 断言 `limit == -1`（agency）
+→ 若 org 已存在且 plan 不是 agency（如上次被插成 pro）→ `limit`=100 ≠ -1 → **红**
+→ 表现 = **有时绿有时红**，取决于执行时序落在哪一毫秒
+
+### ④ 修法（已派 @qa）
+
+| # | 修法 |
+|---|---|
+| A | `org_id` 改**全局唯一 + 单调 + 无回绕**（模块级 `itertools.count` + `900_000_000` 段），不用时间戳 |
+| B | `_insert_organization` 改**真幂等 upsert**（`ON CONFLICT(id) DO UPDATE SET plan=excluded.plan`）—— ⚠️ **前提是 id 独占**，注释须写明 |
+| C | 同文件其他 `INSERT OR IGNORE` 逐一确认「表 + id 是否独占」 |
+| D | teardown 后**自证已删**（查 COUNT==0，否则 `pytest.fail`）→ 污染当场暴露 |
+
+⚠️ **B 是踩坑 23 的「安全用法」**：上一轮禁的是「改写**他人**行」；这里改写的是**本用例独占**的 id
+→ **前提是 A 成立**（id 独占）才允许 upsert → **前提必须写进注释**，否则后人误用。
+
+### ⑤ 判据：「有时绿有时红」的测试 = 缺陷，不能靠「再跑一次就绿」结案
+
+生产 CI 上它会**随机挂**，且会掩盖真问题（本例就差点被当成「@qa 还没修完」而误判）。
+
+### 踩坑第 27 条
+
+⭐⭐⭐ **`INSERT OR IGNORE` + 共享 id = 静默沿用旧行**。
+
+- `INSERT OR IGNORE` 在测试里看似「幂等安全」，实则**在 id 冲突时保留旧数据**
+- 配合「毫秒时间戳取模」这类**不唯一 id 生成** → 用例读到**别人的 plan** → 随机红
+- 判据：**seed 用 `OR IGNORE` 时，必须证明该 id 在全库范围独占**；
+  否则用 `ON CONFLICT DO UPDATE` 显式写清要哪个值
+- 同源于踩坑 23（`ON CONFLICT DO UPDATE` 改写他人行）——
+  **两者的分界就是「id 是否独占」**：独占 → upsert 安全；不独占 → 两者都危险
+
+### 踩坑第 28 条
+
+⭐⭐⭐ **「不唯一 id 生成器」是测试随机红的头号来源**。
+
+- `int(time.time()*1000) % 1000000` 看着「够随机」，实则**同毫秒必撞 + 定期回绕**
+- 判据：测试 id 生成必须满足 **①全局唯一 ②单调不回绕 ③可预测** →
+  用**模块级计数器 + 固定高段前缀**，不要用时间戳
+- ⚠️ 「用时间戳避免撞车」是反效果：它把**必然撞**变成**概率撞**，让红绿随机
