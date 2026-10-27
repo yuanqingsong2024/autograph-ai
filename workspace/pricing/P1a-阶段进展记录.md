@@ -2193,3 +2193,148 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 → 判据：**「有没有」可以用截断输出；「有多少」必须用 `grep -c` / `wc -l` 等计数命令，或不用管道截断**
 → 推论：**同源于踩坑 42 的元规则 —— 任何「我数出来的数字」在写进文档前要用第二方式复核**，尤其当这个数字来自「我顺手数的」而不是「任务要求的」。
+
+### 三十八·再补：⭐⭐⭐ 契约 [16] 转绿了 —— 但**转绿不等于修好**（踩坑 40 又一次印证）
+
+12:40 复跑门禁：**契约符合度由 15/16 转绿为 16/16**（此前 [16] 红的两个多篇发布入口，现已加预检）。实跑核实**是真修，不是糊弄**：
+
+| 文件 | 预检调用 | delta | 语义判断 |
+|---|---|---|---|
+| `backend/routers/batch_operations.py:242-249` | `check_and_raise(db_manager, feature="publish", ...)` | `delta=len(ids)` | ✅ 多篇 × 多平台 → 消耗 `len(ids)` 篇（**不是**笛卡尔积），口径正确 |
+| `backend/services/workflow_engine.py:400-407` | `check_and_raise(...)` | `delta=1 if content else 0` | ✅ 内容去重后 1 篇发多平台计 1 篇，口径正确 |
+
+**但纠正单里的 5 个问题，一个都没改**（实跑 `batch_operations.py:235-250`）：
+
+```python
+check_and_raise(
+    db_manager,
+    feature="publish",
+    user_id=int(options.get("user_id", 0)) if isinstance(options, dict) else 0,  # ② 身份仍从请求体取，默认 0 = 假用户
+    org_id=None,                                                            # ① 架构 P1 §3.3 明文禁传 org_id=None
+    delta=len(ids),
+)
+```
+- ③ 该文件 `Depends` **仅 import 了一次**（`from fastapi import APIRouter, HTTPException, Depends`）→ **零处使用** → 仍**无鉴权**
+- ④ 循环内 `db.query(GeneratedContent).filter(...id == item_id)` → **无 ownership 校验** → 可发别人内容
+- ⑤ 仍写 `status="pending"` 不真发布
+
+#### ⭐⭐⭐ 复合放大效应：「预检真跑了，但按错误的主体计数」
+
+`org_id=None` → `check_and_raise` → `check_resource_quota` → `resource_quota.py:406-407`：
+```python
+if org_id is None:
+    org_id = get_user_org_id(db, user_id)   # 静默降级为按 user 计数
+```
+→ 预检**确实执行了**（不是空壳）✅ 但：
+① 计数主体是 **user** 而非**组织** → 与决策 14（组织主体）**直接冲突**；`user_id` 默认 **0** → 极可能落到「无组织 → 降级 free」→ **按 free 套餐额度判**（free `max_publish_per_month=0`）→ 恒拒绝，或因 `get_user_org_id(0)` 返回 None 而**跳过判定**
+② 无鉴权 → 任何人都能触发这个预检
+③ 无 ownership → 可拿别人的 content 去消耗**自己组织**的额度（或反之）
+
+→ **这正是踩坑 40 的教科书案例**：门禁 [16] 只查「有没有预检调用 + delta 对不对」，**查不出预检的主体对不对、鉴权有没有、ownership 有没有**。
+→ **「[16] 绿了」不能作为 `batch_operations.py` 收工的标准** —— 已在给 @backend 的单里明写。
+
+#### 门禁能力边界的补充
+
+现有 5 道门禁的覆盖面对照：
+
+| 门禁 | 能抓 | **抓不到** |
+|---|---|---|
+| 契约 [16] | 有没有预检、delta 对不对 | 预检**主体**对不对（org_id 是不是 None）、有没有鉴权、有没有 ownership |
+| 零鉴权扫描 | 「零鉴权路由数量」相对基线**增加** | 已存在的 78 个零鉴权路由本身（基线只是防新增） |
+| 架构口径 | 文档与 PM 决策是否一致 | 实现是否照文档做 |
+| 测试卫生 | 随机红根因 | 业务逻辑正确性 |
+| 定价审计 | 事实源零漂移 | 拦截是否真的生效 |
+
+→ **结论：门禁是「必要不充分」的**。跨切面安全（鉴权 / ownership / 主体正确性）**目前没有门禁覆盖** → 修复项 B（`org_id=None` 显式报错）+ 修复项 A（回填口径）落地后，建议再补一道**「预检主体一致性」**检查（扫 `check_and_raise`/`check_resource_quota` 调用点，断言不传 `org_id=None`）—— 属 P1a 收尾候选。
+
+### 三十八·三补：⭐⭐⭐⭐ 新增第 6 道门禁「预检主体一致性」—— 抓出 **6 处 `org_id=None`**
+
+#### 一、触发经过
+
+12:40 契约 [16] **转绿**（`batch_operations.py` / `workflow_engine.py` 都加了预检，delta 口径正确）→ 我按踩坑 40 的纪律去查「[16] 查不到什么」→ 发现**纠正单 5 项一个没改**，且存在**复合放大效应**：预检真跑了，但**主体是错的**。
+
+```python
+# backend/routers/batch_operations.py:242-249
+check_and_raise(
+    db_manager,
+    feature="publish",
+    user_id=int(options.get("user_id", 0)) if isinstance(options, dict) else 0,  # 身份来自请求体，默认 0
+    org_id=None,                                                            # ← 静默降级为按 user 计数
+    delta=len(ids),
+)
+```
+```python
+# backend/services/resource_quota.py:406-407
+if org_id is None:
+    org_id = get_user_org_id(db, user_id)   # ← 计数主体由「组织」悄悄变成「用户」
+```
+→ 与 **PM 决策 14（发布额度按组织计数）直接冲突**；`user_id` 默认 **0** → `get_user_org_id(0)` 极可能返回 None → 判定可能被**整体跳过**；叠加无鉴权 + 无 ownership → 可用别人的 content 消耗自己组织的额度。
+
+#### 二、新增 `scripts/p1a_quota_subject_check.py`（`6b28e724`）
+
+AST 扫 `backend/{routers,services,core}/*.py` 的全部
+`check_and_raise` / `check_resource_quota` / `check_publish_quota` / `check_website_quota` / `check_seat_quota`
+调用点，断言**无一以 `org_id=None` 关键字实参调用**。
+
+**首跑抓到 6 处**（P1a 重大问题，比 `batch_operations.py` 那 5 项更广）：
+
+| # | 位置 | 说明 |
+|---|---|---|
+| 1 | `backend/routers/batch_operations.py:244` | 批量发布（ids×platforms） |
+| 2 | `backend/routers/brand.py:94` | 品牌档案创建 |
+| 3 | `backend/routers/publishing.py:120` | 单篇发布 |
+| 4 | `backend/routers/publishing.py:259` | 批量发布（多平台） |
+| 5 | `backend/services/batch_publish_service.py:126` | 批量发布服务层 |
+| 6 | `backend/services/workflow_engine.py:402` | 工作流发布 |
+
+→ **这 6 处全部按 user 计数** → 整个 P1a 的「组织主体」口径**在代码层从未真正生效过**。
+
+#### 三、反向验证 3/3
+
+| 场景 | 期望 | 实跑 |
+|---|---|---|
+| 首跑 | 6 处真实违规 | ✅ 精确到行 |
+| 注入 `from ... import check_and_raise as _cra` 别名调用 | 报 7 处 | ✅ 精确指出 `org_context.py:134`（首版**未解析别名 → 漏检**，已修） |
+| 还原 | 基线回 6 处、@backend 未提交改动无损 | ✅ `diff` 完全一致 |
+
+#### 四、判据两处修正（避免误报 —— 记录重点）
+
+| 问题 | 首版判据 | 为什么错 | 修正 |
+|---|---|---|---|
+| 「省略 `org_id`」被当违规 | 只要调用点没有 `org_id` 关键字实参就算违规 | 位置传参 `check_resource_quota(db, feature, user_id, org_id, delta)` **合法**；首版误报 `resource_quota.py` 内部 4 处函数互调（三个 checker 的 `org_id` 是**必填位置参数**） | **只判「关键字实参 `org_id=None`」** |
+| 别名导入绕过 | 只匹配 `func.attr` / `func.id` | `from ... import check_and_raise as _cra` → `_cra` 不在白名单 → **漏检** | 解析 `ast.ImportFrom` 的 `asname` |
+
+#### 五、门禁覆盖面总表（6 道）
+
+| 门禁 | 能抓 | **抓不到** |
+|---|---|---|
+| 契约 [1]–[16] | 签名/枚举/文案/多篇 delta | 实现语义、主体、鉴权、ownership |
+| 定价审计 6 项 | 事实源零漂移（含**实跑**后端 `/plans`） | 拦截是否真生效 |
+| 架构口径 6 项 | 文档 ↔ PM 决策一致 | 实现是否照文档做 |
+| 测试卫生 4 项 | 随机红根因 | 业务逻辑正确性 |
+| 零鉴权扫描 | 零鉴权路由**数量**相对基线增加 | 已存在的 78 个零鉴权路由本身 |
+| **预检主体（本轮）** | **`org_id=None` 调用点** | 显式传变量时其值是否为 None（静态不可判） |
+
+→ **门禁是「必要不充分」的** —— 跨切面安全（鉴权 / ownership / 主体正确性）**长期没有门禁覆盖**，本轮补上了主体这一维。
+
+### 踩坑第 46 条
+
+⭐⭐⭐ **「门禁转绿」和「问题修好」是两件事 —— 转绿时必须回头查「这一项查不到什么」**。
+
+- 契约 [16] 由红转绿，我第一反应是「@backend 修好了」→ 实跑发现**纠正单 5 项一个没改**
+- 差别只在 [16] 检查的那两个维度（有没有预检 + delta 对不对）**恰好被修了**
+- 而 [16] 查不到的四个维度（**主体 / 鉴权 / ownership / 真发布**）**原封不动**
+
+→ 判据：**验收任何一条「由红转绿」的门禁项时，必须显式回答「它查不到什么，那部分现在是什么状态」** —— 答案不能是「大概也修了吧」，必须是**实跑核实**。
+→ 推论：**门禁项转绿是「必要条件达成」的信号，不是「收工」信号**。→ 同源于踩坑 40（门禁过了 ≠ 实现安全）—— 本条给出**操作化的做法**：在门禁脚本注释里写清「本项能抓什么 / 抓不到什么」，转绿时逐条回查「抓不到的那部分」。
+
+### 踩坑第 47 条
+
+⭐⭐⭐ **检测器要防「绕过自己」，而不只是「匹配已知形态」**。
+
+- 我的主体检测器首版按「调用点没有 `org_id` 关键字实参就算违规」判 → 位置传参被误报
+- 修正后又发现：**别名导入可绕过**（`from ... import check_and_raise as _cra` → 名字不在白名单 → 漏检）
+- 若不做反向验证，这个盲区会**长期静默** —— 而「绕过检测器」恰恰是执行方最可能无意中做的事
+
+→ 判据：**检测器的反向验证必须包含「变体注入」** —— 不只注入「教科书写法」，还要注入**等价但形态不同**的写法（别名、位置传参、字符串拼接、lambda 包装）。
+→ 推论：**「检测器报红」证明「存在该形态」；「检测器不报红」不证明「不存在」** —— 所以门禁必须写明它的**已知盲区**（本项已写：显式传变量时其值是否为 None，静态不可判）。
