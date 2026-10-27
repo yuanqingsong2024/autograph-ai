@@ -289,6 +289,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 6. 提交规范：只 add 归属文件、禁 git add -A、不 push（五角色 worktree）
 7. P1b 门禁建议：P1a 门禁 7 道 + 新增「quota_usage 写入约束」「归属唯一入口」检查
 8. **✅ 已闭合：P1b 门禁 `scripts/p1b_quota_contract_check.py` 已建成并接入 stage_gate（指挥官补建 a3ac1886，第 9 道，现共 9 道）**——本节原为「建议新增」，现已由指挥官建成：检测 4 项（频次型模板唯一来源 / 机器码不泄漏 / raise 点显式传中文 / 归属链不可解 WARNING），双向自测通过（存在合规解），当前红 3 项 = @backend 真实现缺口（双份模板 / 模板泄漏机器码 / 归属链 3 处静默 return None）。**无需再重复要求建门禁**；门禁 5 段要求见 `P1b-权威口径速查表.md` §5.3 + 门禁踩坑记录 §36.4（源码扫描型断言也易踩同类坑）
+9. **契约 handler 必须以可复用函数形式提供（AC-46 落地细则，指挥官 2026-10-28 建议）**：如 `register_contract_handlers(app)` —— ① 生产 `backend/main.py` 调用 ② @qa 测试也调用同一函数（测试与生产同源，一行接上，解决自建 app 假绿）——**禁止只写 `main.py` 内联 handler**（否则 @qa 自建 app 测试永远接不上，本次 500 根因会重演）
 
 ## 10. ⭐ 两件事的明确区分（指挥官 2026-10-28 终版核销，防漏做）
 
