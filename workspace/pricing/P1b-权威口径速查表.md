@@ -2764,3 +2764,55 @@ PM 裁定：**选甲**（中间件层保持 raise + 外层兜底返 **503**，�
 - 门禁 = **8/9**（唯一红 = P0 基线 = 同一条）
 - 🔴 `backend/core/contract_handlers.py` **不存在** / `main.py` 的 `AppException` = **0** / `register_contract_handlers` 全仓零命中 / `resource_quota.py:653/673/682` 仍 `plan=cn_plan`
 - 队列积压：@backend **13** / @qa **14** / @frontend **0** ✅ / @pm **0** ✅
+
+---
+
+## §61 ⭐⭐⭐ 在途施工核验：@backend 已按 §59 开工，但**正在做「逐点补丁」而非「根本解」** —— 风险预警
+
+### 61.1 ✅ **复核通过：§59 核心论断成立（严谨 grep）**
+> ⚠️ 上一轮我用 `grep -c "AppException"` 下结论；本轮**补 grep `register_exception_handlers`**（这才是 §59 的核心论断）→ 双零命中，结论成立 ✅
+```
+worktree backend/main.py:
+  register_exception_handlers  → 0 命中
+  AppException                 → 0 命中
+  已注册 handler: ConfigError(:368) / ConfigValidationError(:392) / ServiceError(:426) /
+                  DatabaseError(:457) / HTTPException(:487) / Exception(:544) /
+                  RateLimitExceeded(:620) / QuotaExceededError(:635) /
+                  _BackendQuotaExceededError(:716)
+```
+→ ⭐⭐⭐ **真根因成立：`register_exception_handlers(app)` 早已写好（`core/exceptions.py:265`）但 `main.py` 从未调用。**
+
+### 61.2 ⭐ **在途施工快照（我实跑 `git status` / `git diff`）**
+工作区 **3 个 M**（**@backend + @qa 同时在途**）：
+| 文件 | 归属 | 内容 | 评价 |
+|---|---|---|---|
+| `backend/routers/content_optimization.py` | @backend | `plan=_cn_plan_name(_status_plan)` → **`plan=_status_plan`**（机器码） | ✅ **正确**，符合 §59 缺口② |
+| `backend/services/resource_quota.py` | @backend | `PlanLimitExceededError.__init__` 新增 `cn_plan = _cn_plan_name(plan)`，message 层用中文名 | ✅ **方向正确**（message=中文名 / details=机器码，两层分离正确） |
+| `backend/tests/unit/test_p1b_quota_contract.py` | @qa | +106 行 | @qa 在途（AC-29 端到端用例） |
+
+### 61.3 ⭐⭐⭐ **风险：逐点补丁 ≠ 根本解（必须纠正）**
+@backend 当前改的是**单个路由**（`content_optimization.py:90`）→ 修完它，**该路由**返回 403 ✅
+→ ⭐⭐ **但其余 19 个 `AppException` 子类仍落 500**（生产 app 注册表无 `AppException` 基类 handler）→ **这不是「契约 handler 落地」，这是「一个路由打补丁」**。
+→ 📌 **必须做**：`main.py` 调 `register_contract_handlers(app)`（§59 第 1~2 步）→ **一次性覆盖全部 20 个子类**。
+→ ⚠️ **风险二**：若他沿「逐个注册异常类」路线（我旧单 §55.3 的方案 B），会**注册不全**且**维护成本高**。
+→ 📌 **正解**（Starlette 按精确类型 + MRO 回退）：**只注册基类 `backend.core.exceptions.AppException`** → 覆盖 20 个子类 → 不需逐个注册。
+
+### 61.4 ⭐ **当前实跑基线（HEAD=`47117bea`，含在途 M）**
+- 唯一红测试仍 **红**（`assert 500 == 403`）→ 因 `main.py` 未接 handler ✅ 符合预期
+- `test_p1b_quota_contract.py` = **12 passed**（HEAD 版本）/ @qa 在途 +106 行
+- 🔴 `backend/core/contract_handlers.py` **不存在** / `register_contract_handlers` 全仓零命中
+- 🔴 `resource_quota.py:653/:673/:682` 仍 `plan=cn_plan`（§59 缺口② **未完成**）
+- 门禁 **8/9** / 全量 **1 failed**（唯一红 = 同一条）
+
+### 61.5 ⭐ **主仓 `autograph.ai` 有未解决 merge 冲突 —— 不处置**
+```
+branch research/openseo-mcp-2026-10-25
+Unmerged paths: frontend/components.d.ts (both modified, 3 stages)
+```
+→ 属 **Daniel 另一条项目线**（openseo-mcp），与 P1b 无关 → ⛔ **不处置、不提交、不还原**（不擅自处置别人的在途工作）。
+→ ⚠️ 但记录：主仓 `backend/services/quota_engine.py` / `backend/tests/unit/test_qa1016_quota_refund.py` / `frontend/package*.json` 处于 **staged** 状态 → **不得**被 P1b 相关提交误带。
+
+### 61.6 ⭐⭐ **广播策略升级：git commit message 作为可靠通道**
+⭐ **实测：@backend 队列积压 13 条（FIFO）** → 派单消息他可能很久才看到。
+→ 📌 **因此 §59/§60/§61 的关键指令必须写进 `git commit message`**（他必然看 `git log`）→ 本 commit 即为广播。
+→ 📌 **唯一有效施工图 = 速查表 §59**；**§61.3 = 风险预警（逐点补丁 vs 根本解）**。
