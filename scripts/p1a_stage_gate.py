@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源 + 架构口径 + 测试卫生」五道检查
+P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源 + 架构口径 + 测试卫生 + 预检主体一致性」六道检查
 
 为什么需要这道门禁
 ------------------
@@ -161,6 +161,22 @@ def gate_test_hygiene() -> tuple[bool, str]:
     return False, body
 
 
+def gate_quota_subject() -> tuple[bool, str]:
+    """预检主体一致性：额度预检必须按**组织**计数，不得传 org_id=None。
+
+    为什么单独设一道：契约 [16] 只查「有没有预检 + delta 对不对」，
+    查不出预检的**主体**对不对（踩坑 40 + 实跑证伪）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1a_quota_subject_check.py"], PROJECT_ROOT)
+    if rc == 0:
+        return True, "预检主体一致（无 org_id=None 调用点）"
+    fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("❌ backend")]
+    body = f"{len(fails)} 处 org_id=None" if fails else out.strip().splitlines()[-1]
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -197,7 +213,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑤ P0 基线
+    # ⑤ 预检主体一致性（org_id=None → 计数主体由组织变用户）
+    ok, detail = gate_quota_subject()
+    results.append(("预检主体一致性（org_id 不得为 None）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  预检主体一致性")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑥ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
@@ -219,7 +242,9 @@ def main() -> int:
             first = detail.splitlines()[0] if detail.splitlines() else ""
             print(f"      {first}")
             print(f"      （详见上方该段明细）")
-        print("\n  → 修完复跑本脚本。四道全绿才可提交 / 进入下一阶段。")
+        print(
+            f"\n  → 修完复跑本脚本。全部 {len(results)} 道全绿才可提交 / 进入下一阶段。"
+        )
         return 1
 
     print("✅ 门禁全通过 —— 可提交")
