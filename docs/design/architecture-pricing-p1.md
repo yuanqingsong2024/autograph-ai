@@ -260,6 +260,8 @@ if limit == 0:   return DISABLED    # 该维度不提供（free 发布、free/pr
 | `PLAN_LIMIT_EXCEEDED` | **资源总量超限（网站 / 席位 / 关键词存量）→ 403**（PM 决策 B1） |
 | `PLAN_FREEZED` | 冻结态（降级后超限部分冻结，可查看/编辑不可新增）——PM 新增 |
 
+> **拼写防错锚点（2026-10-27 指挥官实跑确认）**：权威拼写 = **`PLAN_FREEZED`（带 D）**——架构文档 / PM 需求（`requirement-agent-p1-quota.md:158`）/ 门禁（`scripts/check_arch_contract.py:61`）三处一致；实现曾写 `PLAN_FROZEN`（`resource_quota.py:169`，无 D，@backend 已派修正）、契约曾写 `PLAN_FROZEN`（`P1a-实现契约.md:134`）。**实现必须与此拼写完全一致**（`PLAN_FREEZED`，非 `PLAN_FROZEN`）。
+
 ### 6.4 reason / message 语义分层（PM 定稿）
 
 - `reason` = **英文机器码**：`LIMIT_REACHED` / `BATCH_TOO_LARGE` / `PLAN_LIMIT_EXCEEDED` / `PLAN_QUOTA_EXCEEDED` / `PLAN_FREEZED`；
@@ -356,6 +358,21 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 | 判定 | `COUNT(saved_keywords WHERE organization_id=:org) > max_keywords` |
 
 > 另三张关键词表无组织维度、**不作计数源**：`GSCKeywordSnapshot`(:808 按 `property_url`)、`KeywordQuickWin`(:1365 按 `user_id`)、`TrackedKeyword`(`rank_tracking_models.py:64` 按 `config_id` → `rank_tracking_configs`(:19 仅 `user_id`))。
+
+### 7.5 冻结态判定机制（`PLAN_FREEZED`，2026-10-27 指挥官实跑补强——实现零 raise 完全不可达，需补判定逻辑）
+
+> 实跑事实：全仓 `raise PlanFrozenError(...)` 零命中（仅 `resource_quota.py:163` 类定义 + `resource_quota_service.py:26` import）；`check_and_raise` 只有 publish→429 / 其余→403 两个分支 → **文档有冻结态、实现无**。本节省补「机制骨架」，产品口径标注待 @pm 裁决。
+
+1. **判定函数位置（建议）**：统一放 `resource_quota_service.py`（如 `check_frozen_state(db, org_id, feature)`）；`check_and_raise` 内**先判冻结态 → 再判额度**；
+2. **判定输入**：组织当前 `plan` → 该 plan 的 `limits`（网站数 / 席位数）；组织**实际存量**（网站 = 该 org `brand_profiles` 中 `status='active'` 数；席位 = `organization_members` 行数 − OWNER 数，决策 15）；
+3. **判定条件**：`存量 > 上限` → 冻结态；
+4. **冻结态行为**：**新增被拒**（403 `PLAN_FREEZED`）；**查看/编辑/删除存量放行**（⚠️ 删除必须放行——否则用户永远解不开超限）；
+5. **与「未知 plan 按 free 降级 + WARNING」（决策 8b）严格区分**：那是**脏数据兜底**，不是冻结态——未知 plan 只降级计数口径，不触发冻结文案；
+6. **写入侧口径**（承接 §5.1 第 7 条）：每个写入 `publish_records` 的点必须传**真实 org_id**，不得依赖事后回填；
+7. **待 @pm 裁决的 3 个候选**（机制骨架保留，产品口径由 @pm 定）：
+   - **触发时机**：A 读取时实时判定（无状态、无需迁移）/ B 降级时标记（需字段 + 迁移）/ C 两者——**A 与「未知 plan 降级兜底」天然区分**（实时判定不落状态），倾向 A，待裁决；
+   - **冻结哪些部分**：A 冻结新增不冻结存量 / B 冻结超出的那部分（需定排序规则）；
+   - **降级来源**：A 仅 Stripe webhook / B 任何导致上限降低的变更。
 
 ---
 
@@ -486,6 +503,8 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 | P1-D1 | `docs/design/architecture-pricing-p1.md`（本文件，工作区待提交） | P1 唯一权威：范围 / 两套机制 / 映射层 / 三维判定式 / 错误契约 / 拦截点 / 并发 / 迁移 / 时区 / Stripe / 边界 / 派生规则 |
 | P1-D2 | `workspace/pricing/` 各过程记录（指挥官 / PM / @qa 产出） | 过程记录，不具权威 |
 
+> **门禁演进预留（2026-10-27）**：指挥官拟新增第 7 道门禁「错误码逐档一致性」——运行时探针（造 6 档场景 → 比对 `message` 与契约模板 + 校验 `error_code` 拼写），弥补 `check_arch_contract.py` 只查文档不查实现的盲区（正是该盲区让「实现 `PLAN_FROZEN` 拼错」与「冻结态零实现」未被抓到）。建议并入现有 `p1a_stage_gate.py` 第 4 道之后作为第 5 道，与架构口径门禁并列；落地后在本节登记门禁编号与提交哈希。
+
 > P1a 实现与测试由 @backend / @qa 提交，落地后在本文档追加索引（编号 / 提交哈希 / 落地内容一一对应）。
 
 ### 15.2 P1a 前置检查清单（对齐 PM 决策记录）
@@ -497,6 +516,7 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - [ ] Stripe 两分支未知 plan → free + WARNING（`create_subscription` 不动）；
 - [ ] 网站创建/归档、成员邀请/剔除、发布、关键词四拦截点接线；role 小写比较；
 - [ ] 错误契约：403 `PLAN_LIMIT_EXCEEDED`（资源总量）/ 429 `PLAN_QUOTA_EXCEEDED`（频次）/ `PLAN_FREEZED`（冻结）；`data.plan` 中文名 / `data.plan_id` / upgrade_url / contact_sales；message 无英文 feature 名（§6）；
+- [ ] 冻结态判定机制接线：`check_frozen_state`（先判冻结态 → 再判额度）；存量 > 上限 → 403 `PLAN_FREEZED`；查看/编辑/删除存量放行（§7.5）；拼写 `PLAN_FREEZED` 非 `PLAN_FROZEN`（§6.3 防错锚点）；
 - [ ] DB 层并发保护 + 确定性并发测试（count=limit-1 连调两次第二次拒绝）；
 - [ ] 时区配置项按 PM 裁决落地（§10）；未裁决前与现有频次型同源对齐；
 - [ ] 机械校验 `scripts/p1a_contract_check.py` 退出码 0。
