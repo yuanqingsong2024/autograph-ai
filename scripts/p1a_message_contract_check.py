@@ -284,6 +284,7 @@ def main() -> int:
         if phrase in full:
             print(f"   ❌ 出现 `{phrase}` —— {why}")
             bad_phrase = True
+            failures.append(f"禁止措辞 `{phrase}`：{why}")
     if not bad_phrase:
         print("   ✅ 无禁止措辞")
 
