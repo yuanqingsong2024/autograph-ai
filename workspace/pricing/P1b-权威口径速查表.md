@@ -3667,3 +3667,123 @@ routers 唯一文件数                      =  58 个文件
 ⭐⭐⭐⭐⭐ **✅ 合法正确**：「注册【复用 `from_error`、产出 RFC7807 完整形态】的 `AppException` handler」
 
 ⭐⭐⭐⭐⭐ **口径优先级**：速查表 **§73** > §72 > §71 > §70 > §69 > §68 > §67 > §62 > §63~§66 >（作废）§59 / §55.3 / §64.3 / **§73.2 的旧表述**
+## §74 —— ⭐⭐⭐⭐⭐⭐ 【重大发现】「生产 500」的机制【终于找到真根因】：不是缺 handler，而是**双导入路径导致 `isinstance` 失配**
+
+### §74.1 ⭐⭐⭐⭐⭐ 决定性实锤（生产 app 实跑，HEAD=`326c01b3`）
+
+⭐⭐⭐ **同一份 `backend/core/exceptions.py`，被加载成【两个模块对象】**：
+```
+core.database_config          file: .../backend/core/database_config.py
+backend.core.database_config  file: .../backend/core/database_config.py
+same module object?  False
+same db_manager?     False      ← 两套 db_manager 单例
+db_manager class same? False   ← 连类都不是同一个
+exceptions same module? False
+```
+
+⭐⭐⭐⭐⭐ **用同一个 `AppException` 基类造两个子类，走生产 app 实跑**：
+
+| 抛出的异常来自 | 实跑结果 |
+|---|---|
+| `backend.core.exceptions.AppException` 子类 | ✅ **403** + RFC7807（10 键：`data` / `details` / `detail` / `error_code` / …） |
+| `core.exceptions.AppException` 子类 | ❌ **500** `INTERNAL_ERROR`，**`data` 与 `details` 全丢**（7 键） |
+
+⭐⭐⭐⭐⭐ **根因**：`backend/models/api_response.py:492 from_error` 的 `elif isinstance(error, AppException):`（`:541`）→ **只认 `backend.core` 那一份** → `core` 版异常**失配** → 落 `else` 兜底 → **500 + 七字段全丢**。
+
+⭐⭐⭐⭐⭐ **`from_error` 直接调用对照**（不经 HTTP）：
+| 输入 | `status` | `data` |
+|---|---|---|
+| `backend.core` 版 AppException | **403** | 完整七字段（`plan='专业版'` / `plan_id='pro'`） |
+| `core` 版 AppException | **500** | **None** |
+
+---
+
+### §74.2 ⭐⭐⭐⭐⭐ 【重要澄清】生产当前【没有】500 —— 但不是因为「缺 handler」
+
+⭐⭐⭐ **为什么现在安全**（两条实跑依据）：
+1. `api_response.py:15-18` 是 **`try: from backend.core.exceptions import AppException` / `except ImportError: from core.exceptions import ...`** → ⭐ **生产 `backend.core` 那份能 import 成功** → 实际用的就是 `backend.core` 版 → ⭐ **`from_error` 识别正常**
+2. `main.py:623-628` **双注册**（`core.exceptions.QuotaExceededError` 与 `backend.core.exceptions.QuotaExceededError` 各注册一次，⭐ 注释已写明「双导入路径下是两个不同的类，只注册一个会导致 500」）
+
+⭐⭐⭐⭐⭐ **⭐ 裁定**：
+> ✅ **PM 说的「4 契约类 → 生产 500」【不成立】** —— AC-46（`2517f505`）已落地 + 实跑 403 正确
+> ⭐⭐⭐ **但「500 的机制」【真实存在】**，触发条件 = **有人从 `core.exceptions` 导入并抛出异常**
+> ⭐⭐⭐⭐⭐ **→ 这是一个【结构性隐患】，不是「已发生的线上缺陷」** —— 但它【离变成线上缺陷只有一行 import 之遥】
+
+⭐⭐⭐⭐⭐ **⚠️ §59/§62/§67 三次「生产 500 证伪」的结论【仍然成立】**（契约 4 类走 `backend.core` → 403 ✅）；⭐⭐⭐ **但本节把「500 怎么可能发生」的机制【补全了】** → ⭐⭐⭐ **不是推翻，是补全。**
+
+---
+
+### §74.3 ⭐⭐⭐⭐⭐ 双导入路径的仓级规模（实跑统计）
+
+| 指标 | 数值 |
+|---|---|
+| `from backend.core.*` 导入 | **204 处** |
+| `from core.*` 导入（无 `backend` 前缀） | **74 处** |
+| 用 `core.*` 的文件数 | **38 个** |
+| `backend/core/` 是否 symlink | ❌ 否（真实目录） |
+
+⭐⭐⭐⭐⭐ **`core.*` 覆盖的关键文件（含核心！）**：
+- `backend/main.py`（`:44/:45/:46/:135/:579/:623`）
+- `backend/models/api_response.py`（`:16/:18`）
+- `backend/core/database_config.py`、`backend/core/compat_db.py`、`backend/core/organization_deps.py`、`backend/core/settings.py`（**core 包内部自己也用 `core.*` 导入**）
+- `backend/tests/conftest.py`
+- `backend/routers/` **12 个文件**：`keyword_research` / `report_export` / `geo_score` / `temp_results`(×2) / `competitor_analysis` / `workspace_import` / `gsc_auth` / `templates` / `workflows` / `versions` / `technical_seo` / `website_audit` / `ai_providers` / `brand`
+- `backend/services/` **6 个文件**：`website_audit_service` / `workflow_engine`(×2) / `event_tracker_service` / `scheduled_audit_service` / `rank_tracking_service` / `seo_api_config`(×2)
+
+⭐⭐⭐⭐⭐ **⭐ 具体的活雷（两套单例）**：
+- `main.py:135` `from core.database_config import db_manager` → **core 版单例**
+- `quota_engine.py:97` `from backend.core.exceptions import ...` → **backend 版**
+- → ⭐⭐⭐ **`main.py` 与 `quota_engine` 用的【不是同一个 `db_manager` 单例】** → ⭐ **这正是 AC-34 双导入路径脆弱性的结构性来源**
+- → ⭐⭐⭐⭐⭐ **@backend 的 `ca574350`（QuotaEngine DB 可注入）= 【正确的根治方向】**（`self._db` 可注入 → 测试不再依赖 patch 命中哪份副本），⭐⭐⭐ **但他只根治了 `quota_engine` 一个点，⭐ 仓级 74 处 `core.*` 导入仍未统一**
+
+---
+
+### §74.4 ⭐⭐⭐⭐⭐ 建议的根治方案（分两层，避免大爆炸）
+
+⭐⭐⭐ **第 1 层（零风险，立即做）**：⭐⭐⭐ **统一「异常类与 `db_manager` 的【身份基准】」**
+> → **口径**：⭐ **凡是被 `main.py` 的 handler 注册表接住的异常类，一律必须从 `backend.core.exceptions` 导入**；⭐ **凡是被 `from_error` 的 `isinstance` 判定的，一律必须与 `api_response.py` 同源**（= `backend.core`）
+> → ⭐⭐⭐ **具体动作**：⭐ **`main.py:623` 的 `from core.exceptions import QuotaExceededError` 改为 `from backend.core.exceptions import QuotaExceededError`**（⭐ 因为 `:627` 已经单独注册了 backend 版，⭐ **core 版那个注册其实【多余】** → ⭐ **改完后 `main.py` 与 `api_response.py` / `quota_engine` / `resource_quota` 全部同源** → ⭐⭐⭐ **失配风险从根上消除）
+> → ⭐⭐⭐ **⚠️ 但这是 @backend 地盘（`backend/main.py`），⭐ 且会改变注册表内容 → ⭐ 必须先跑契约测试 + 全量验证**
+
+⭐⭐⭐ **第 2 层（P0.5 内做，治本）**：⭐⭐⭐ **仓级统一导入前缀**
+> → ⭐⭐⭐ **`backend/` 内所有 `from core.*` 改为 `from backend.core.*`**（74 处 / 38 文件）
+> → ⭐⭐⭐⭐⭐ **⚠️ 风险点**：`backend/tests/conftest.py` 也用 `core.*` → ⭐ **改测试导入路径可能影响 sys.path 假设** → ⭐ **必须逐文件改 + 每改一批跑一次全量**
+> → ⭐⭐⭐⭐⭐ **⭐ 收益**：⭐ **一次消除两套 `db_manager` 单例 + 两套异常类 + 全部 isinstance 失配**；⭐ **P0.5 大改路由层（新增大量路由/DB 调用）时，这是【补齐的正确时机】**（⭐ **@architect 的 P0.5 清单 §5 已列「双导入路径 / 重复副本」** → ⭐⭐⭐ **建议纳入 P0.5 批次 1**）
+> → ⭐⭐⭐⭐⭐ **⭐ 根治理本**（可选，更彻底）：⭐ **`backend/core/` 改为真正的包唯一入口**（⭐ `backend/` 加 `__init__.py` + 全部相对导入），⭐ 但改动面大 → ⭐ **记 P2**
+
+⭐⭐⭐⭐⭐ **⚠️ 一条纪律**：⭐⭐⭐ **禁止用「把 `sys.path` 去掉 `backend/`」来「解决」双导入** → ⭐ **那会让 `from core.*` 直接 ImportError** → ⭐ **74 处全炸** → ⭐ **必须逐文件改前缀**
+
+⭐⭐⭐⭐⭐ **⭐ 应该加一条门禁**：⭐ **「仓内不得同时出现 `from core.*` 与 `from backend.core.*`」**（⭐ 静态可扫，⭐⭐⭐ **且它是【行为缺陷的机械代理指标】**）→ ⭐ **建议列入 P0.5 门禁**（@architect 出规则、@backend 改、@qa 建门禁）
+
+---
+
+### §74.5 ⭐⭐⭐ PM 本轮回执核销（快照 `305d94ca`，**落后 56 个 commit**）
+
+| PM 主张 | 裁定 |
+|---|---|
+| ① 「⑥ 无」→ 整体核销结案 | ✅ **成立**（早期序号笔误，3 点裁定本就只到 ⑤） |
+| ② §9 补第 9 条（handler 可复用函数） | ✅ **成立且已落地**（`305d94ca` 落盘 + `2517f505` 实现） |
+| ③ 第 10 道门禁按默认推进 | ✅ **已完成编排接入**（`dbaa21b8`）｜⏳ 检测逻辑待 @qa 重写 |
+| ③ 「246 处 P2」 | ⏰ **数字错** → ⭐ **正确值 = 404**（§73.6） |
+| ③ AC-46 / AC-14 / §3.2 keyword 约束 | ✅ 全部成立、已结案 |
+| **④ 「收口硬阻塞 = 4 契约类仍继承 AppException + main.py 无 AppException handler → 生产 500」** | ⛔ **【已过时且不成立】** → ⭐ **`main.py:721-722` 已注册 `register_contract_handlers(app)`**（`2517f505`）→ ⭐ **实跑 `app.exception_handlers` = 13 个，其中 `_contract_exception_handler` 已注册** → ⭐ **契约 4 文件 56 passed + 生产 403 正确** |
+
+⭐⭐⭐⭐⭐ **⭐ PM 这个错误的方向很有价值**：⭐ **「生产 500」这个直觉【指向了一个真实的结构性隐患】**（双导入路径 isinstance 失配）→ ⭐⭐⭐ **只是根因不是「缺 handler」** → ⭐⭐⭐⭐⭐ **→ PM 的直觉催生了本节这个发现（§74）**，⭐ **「错误的方向 + 正确的怀疑」= 可取的调查线索。**
+
+⭐⭐⭐ **过期快照史（连续第 5 次）**：`8bc0d95a`(4) → `72e4f063`(66) → `75276b60`(58) → `66718fd8`(53) → `305d94ca`(56)
+
+---
+
+### §74.6 ⭐ 收口状态更新
+
+| 项 | 状态 |
+|---|---|
+| 全量 | ✅ **1180 passed / 34 skipped / 2 xfailed / 0 failed / 0 XPASS**（`ca574350` QuotaEngine 改造后零回归） |
+| 契约 4 文件 | ✅ **56 passed** |
+| 门禁 ①~⑨ | ✅ 全绿 |
+| 门禁 ⑩ | ⏳ 红（@qa 重写判据中，§73.4 六条口径已发） |
+| **双导入路径根治** | 🔴 **新增 P0.5 批次 1 项**（§74.4） |
+| `main.py:623` core 版 `QuotaExceededError` 注册 | 📌 多余，收敛后可删（§74.4 第 1 层） |
+| `resource_quota.py:662` `PlanFrozenError(plan=cn_plan)` | ⏳ 待 @backend 改 |
+
+⭐⭐⭐⭐⭐ **口径优先级**：速查表 **§74** > §73 > §72 > §71 > §70 > §69 > §68 > §67 > §62 > §63~§66 >（作废）§59/§55.3/§64.3
