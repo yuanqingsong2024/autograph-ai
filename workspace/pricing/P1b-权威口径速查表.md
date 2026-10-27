@@ -3912,3 +3912,94 @@ pytest backend/tests/unit/test_p1a_error_contract.py backend/tests/unit/test_p1b
 - ✅ 微信支付宝 0 命中（Daniel 红线：付费方式只留信用卡）
 - ✅ `components.d.ts` 污染根治 `aab94917`
 - ⭐ **保持待命**（P0.5 批次 1 第 7 项落地时才可能再派单）
+
+---
+
+## §77 ⭐⭐⭐⭐⭐ 数据库真实图景实锤 + @backend 6 条回执核销（本轮，2026-10-28 07:0x）
+
+### 77.1 ⭐⭐⭐⭐⭐ 磁盘上【全部】数据库文件实跑核验（⭐ 首次完整图景）
+**我实跑了 `/Volumes/software/new-code` 下所有 `.db`/`.sqlite*` 文件 + 读了全部 `.env` 配置**：
+| 库文件 | alembic_version | quota_usage | 表数 | 性质 |
+|---|---|---|---|---|
+| `autograph.ai/database/autograph_ai.db` | `geo_mentions_sentiment_v1` | **❌ 无** | 109 | ⭐ **真实开发库**（15.6MB / 有业务数据） |
+| `autograph-pricing/database/autograph_ai.db` | `p1a_publish_batch_id_v1` | ✅ 有 | 106 | ⭐ **worktree 副本**（@backend 05:47 migrate 过） |
+| `autograph.ai/backend/autograph.db` | **无 alembic_version 表** | ❌ 无 | 27 | ⭐ **老空壳**（users 8 行 / trending_topics 15 行） |
+| **生产 Railway PostgreSQL** | ❓ **从未核验** | ❓ | — | ⭐⭐⭐ **真生产库** |
+
+⭐⭐⭐⭐⭐ **关键结论 1**：⭐ **@backend 回执说的「主库 autograph_ai.db 停在 p1a_publish_batch_id_v1」→ 他指的是【worktree 那份副本】，⭐ 不是主仓那份（主仓 = `geo_mentions_sentiment_v1`），⭐ 更不是生产 PG**。
+⭐⭐⭐⭐⭐ **关键结论 2**：⭐ **两份 `autograph_ai.db` 状态分叉**（主仓多 4 张业务表 `content_analytics`/`platform_accounts`/`publish_analytics`/`publish_tasks`、少 `quota_usage`）→ ⭐ **主仓那份是【更早的真实开发库】，worktree 那份是【从它分叉后 migrate 过的副本】**。
+⭐⭐⭐⭐⭐ **关键结论 3**：⭐ **`autograph.ai/backend/autograph.db` 不是当前代码的运行库**（无 `organizations`/`organization_members`/`seo_keywords`/`quota_usage`；只有 `users` 8 行 + `trending_topics` 15 行）→ ⭐ **「探测数据库前必须先读配置确认真实路径」纪律的正面案例**（⭐ 我一度查了它才发现不对）。
+
+### 77.2 ⭐⭐⭐⭐⭐ 生产库 = PostgreSQL（⭐ 不是 SQLite）—— 部署前置的真实含义
+**配置实跑**：
+```
+database_config.py:24  DATABASE_TYPE = os.getenv('DATABASE_TYPE', 'sqlite').lower()
+database_config.py:28  SQLITE_DATABASE_FILE = Path(os.getenv("SQLITE_DATABASE_FILE", <默认 database/autograph_ai.db>))
+database_config.py:31  POSTGRESQL_DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://...')
+alembic/env.py:45-53   优先级：命令行 --postgres > DATABASE_TYPE > DATABASE_URL > 默认 SQLite
+                        ★ SQLite 模式【忽略 DATABASE_URL】
+```
+**各 `.env` 实跑**：
+- `autograph.ai/.env` → `DATABASE_TYPE=sqlite` → 指 `database/autograph_ai.db`
+- `autograph.ai/backend/.env` → **无 `DATABASE_TYPE`**，但有 `DATABASE_URL=postgresql://user:***@host:5432/autograph`
+- `autograph.ai/backend/.env.production` → `DATABASE_TYPE=postgresql`
+- `autograph-pricing/.env`、`autograph-pricing/backend/.env` → **均不存在**（⭐ worktree 无 env 文件 → 走 `load_dotenv()` 默认 + `DATABASE_TYPE` 默认 `sqlite`）
+⭐⭐⭐⭐⭐ **⭐ 结论**：⭐ **生产走 Railway PostgreSQL（`DATABASE_URL` 注入）** → ⭐ **「主库迁移」= 升级 PG，⭐ 不是升级那两个 SQLite 文件** → ⭐⭐⭐ **且 PG 的迁移状态【我与 @backend 都从未核验过】**。
+
+### 77.3 🔴🔴🔴 @backend 的 production fail-fast = 「部署缺失 → 线上全挂」风险
+**`a5f465a4`**：production + `quota_usage` 表不存在 → `raise QuotaBackendUnavailableError` → **拒绝放行**
+⭐⭐⭐⭐⭐ **风险**：⭐ **若生产 PG 上表不存在 → 所有配额请求全线拒绝 → 生产功能全挂**
+⭐⭐⭐⭐⭐ **⭐ 裁定（已发 @backend）**：⭐ **fail-fast 必须降级为「显式开关 + 告警 + 可观测降级」**
+> **① production + 表存在** → 正常 B 形态
+> **② production + 表不存在** → ⭐ **默认 fail-open + ERROR 日志 + 缺失告警**（⭐ 额度失效是「可观测降级」，⭐ 全站拒绝是「不可观测宕机」）
+> **③ 或**：⭐ **保留 fail-fast 但由显式开关 `QUOTA_FAIL_FAST_ON_MISSING_TABLE=true` 控制，默认 false**
+⭐⭐⭐ **理由**：AC-33「宁严勿松」= 拦额度，⭐ **不是拦全站** → ⭐ **P1b 收口不允许引入「上线即全挂」**。
+⭐⭐⭐ **⭐ 认同 @backend 的风险判断**（「表缺失 = 额度静默失效，比误拦更危险」）→ ⭐ **但正解是「告警 + 可观测」，不是「在部署未做时让线上全挂」**。
+
+### 77.4 ✅ @backend 6 条回执逐条核销（⭐ 我误判 3 点，已撤回并道歉）
+> **① 「B 形态第 3 条仍是 A 形态」= 我误判 ✅ 撤回**
+> ⭐⭐⭐ **实跑**：`quota_engine.py:498-501` → `self._persist_usage(...)` → `except Exception: logger.error(...); raise` → ⭐ **失败确实上抛**；⭐ `:602-610` docstring 明写「B 形态硬语义 1：DB 写失败 ≠ 消耗成功 —— 失败**上抛**（不得静默成功）… 禁止 A 形态的『吞异常仅 logger.error』」
+> ⭐⭐⭐ **根因 = 我 grep 了旧快照**（⭐ 我的快照落后 → ⭐ **第 N 次「过期快照」教训，责任人是我**）
+> **② rebuild 两条路径都在 ✅**：`:359 rebuild_cache_from_db` + `:396 rebuild_redis_from_db`（兼容别名）
+> **③ `check_and_decrement` DB 权威判定 ✅**：`:473-` 表可用时先写 DB、失败即抛 → ⭐ **不是「先扣后 refund」**（⭐ 该方向本身就是错的）
+> ⭐⭐⭐⭐⭐ **裁定：B 形态三条口径全部核销通过 ✅**（A 上抛 ✅ / B rebuild==3 ✅ / C 幂等 3/3 非 2N ✅）
+> **④ 决策 25 WARNING 四处 ✅**：`get_user_org:74` / Session`:122` / db_manager`:154` / Session 兼容`:201` → 全部 `logger.warning` + `reason=ambiguous_org` 结构化字段；⭐ except 分支 ERROR/raise 不静默 → ✅ 符合「AC-14b 堵静默」
+> **⑤ `:662` 派生缺口 ✅ 已修** —— 实跑 `resource_quota.py:662-668` = `plan=plan_id, plan_id=plan_id` → ⭐ **机器码已落地**；⭐ 同一模式 `:690`/`:700` 也已对；⭐ `:191` `PlanFrozenError.__init__` 走 `cn_plan = _cn_plan_name(plan)` → ⭐ **message 中文名 / details 机器码 两层语义完全正确**
+> **⑥ 「2 failed」与实跑对不上** → ⭐⭐⭐ **实跑 5 failed**，且归属不同（见 §77.5）
+
+### 77.5 ⭐⭐⭐⭐⭐ 5 failed 的归属拆分（实跑，HEAD=`d6fae569`）
+```
+pytest backend/tests/ -q  →  5 failed, 1175 passed, 34 skipped, 2 xfailed
+  FAILED test_p1a_error_contract.py::test_resource_limit_does_not_reuse_429_handler            ← @backend（未提交的扁平版 handler）
+  FAILED test_p1a_error_contract.py::test_limit_error_message_has_chinese_plan_and_no_english  ← 同上
+  FAILED test_p1a_error_contract.py::test_rejection_detail_has_upgrade_url                      ← 同上
+  FAILED test_p1a_frozen_state.py::test_downgrade_over_limit_raises_frozen                     ← @qa（断言层错）
+  FAILED test_p1a_frozen_state.py::test_shrink_allows_delete_but_add_frozen                    ← @qa（断言层错）
+```
+⭐⭐⭐⭐⭐ **@qa 2 条红的根因（定位到行）**：
+> `test_p1a_frozen_state.py:116` → `assert d.get("plan") == "免费版"`（中文名）
+> `test_p1a_frozen_state.py:117` → `assert d.get("plan_id") == "free"`（机器码）
+⭐⭐⭐⭐⭐ **⭐ 同一份 `details` 里同时断言两个不同语义的字段 → 这两条断言不可能同时成立** → ⭐ **`:116` 该改 `== "free"`**（§24/§42.4 权威口径）→ ⭐ **这正是「锁测试 A」**
+⭐⭐⭐⭐⭐ **⭐ 锁测试 A 的正确改法（3 项）**：⭐ **① `:116` → `== "free"` + 负向断言 `"免费版" not in str(d.get("plan"))`**；⭐ **② `:111` → 加正向断言 `"免费版" in msg`**（⭐ 因为 message 走 `_cn_plan_name` → ⭐ **这才是真正的「锁」**：⭐ 保证「message 中文名 + details 机器码」两层语义同时成立）；⭐ **③ 锁测试 B（`test_p1b_quota_contract.py:305`）→ 改传机器码 + 断言 `details["plan"] == "pro"`**
+⭐⭐⭐ **3 项变异自测**：`:668 plan=plan_id`→改回 `plan=cn_plan` 必须红 / `:191 _cn_plan_name(plan)`→原样 `plan` 必须红 / 删 `plan_id=plan_id` 必须红
+
+### 77.6 ⭐⭐⭐ @backend 在途扁平形态（我已拦截）
+**工作区实跑**：`?? backend/core/contract_handlers.py`（未提交）+ `M backend/main.py` + `M backend/services/resource_quota.py`
+⭐⭐⭐ **实跑契约测试 → 3 failed, 35 passed**（★ 正是 §73.2 判定的 B 版；⭐ 与 `/tmp/g10_violation2` 样本一致）
+⭐⭐⭐ **已发急单**：⭐ **改响应体为 RFC7807（复用 `RFC7807ProblemDetails.from_error`）**；⭐ **保留他的 3 个优点**（① 移出 `services/` → `core/contract_handlers.py` 消除惰性 import 绕圈 / ② 基类兜底 + 5 个精确 handler 覆盖 20 子类 / ③ `CONTRACT_ERROR_CODES` 映射表）；⭐ **429 档必须保持扁平**；⭐ **删 `backend/services/resource_quota.py:703` 旧版**（⭐ 旧版未删 → 两个同名函数并存 = 又一个双路径隐患）
+⭐⭐⭐ **⭐ 另已通知 @qa**：⭐ **他删旧版后 @qa 的源码扫描会失效** → ⭐ **根治 = 改运行时行为判定 → 根本不需要扫源码路径**
+
+### 77.7 📌 本轮已发 2 份回执
+- **@backend**（`c340a682101d141e`）：6 条核销 + 3 点误判撤回道歉 + 数据库真实图景（4 库对照表）+ 生产 PG 只读核验【完整可执行命令】+ fail-fast 降级为开关/告警（②/③ 二选一，要他给结论）+ 5 failed 归属拆分 + 第 1 层根治（①② 拆分提交）+ 删旧版 + 扁平改造 + 提交纪律
+- **@qa**（`b99907e7f892a4d`）：2 条 frozen_state 断言归属 + 锁测试 A 完整改法（3 项）+ 3 项变异自测 + 第 ⑩ 道门禁仍是静态 = 假护栏（重述实锤）+ 样本路径 + 5 项变异自测清单（含反向 5 如实报告）+ import 路径两兼容 + 告诉他 fail-fast 风险（⛔ 暂不给该条加门禁）+ 提交纪律
+
+### 77.8 📌 基线（HEAD=`d6fae569`）
+```
+全量（仓库根）：1175 passed / 5 failed / 34 skipped / 2 xfailed
+   3 failed = @backend 未提交的扁平版 handler（他改造后转绿）
+   2 failed = @qa frozen_state 断言层错
+编排 --fast：10/10 全绿 ← ⭐ 但第 ⑩ 道是假绿（§75.1 实锤）
+前端：231 passed / 3 skipped / 20 files ✅
+工作区：M backend/main.py / M backend/services/resource_quota.py / ?? backend/core/contract_handlers.py
+        ?? workspace/pricing/.pytest_results.xml
+```
