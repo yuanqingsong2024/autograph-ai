@@ -4647,3 +4647,70 @@ async def _contract_base_handler(request, exc: AppException) -> JSONResponse:
 前端 worktree → 231 passed / 3 skipped / 20 files ✅
 工作区 → M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途）+ ?? .pytest_results.xml
 ```
+
+
+---
+
+## §87 ⭐⭐⭐⭐⭐ 编排诚实性改造 —— 【门禁全绿 ≠ 门禁有效】从「口头纪律」变成「代码阻断」+ 🔴 发现 @qa 运行时改造会崩（2026-10-28 07:4x）
+
+### 87.1 ⭐⭐⭐⭐⭐ 完整编排唯一红的真相（⭐ @backend 独立发现，⭐ 我实跑确认）
+⭐⭐⭐ **@backend 会话实证**：「门禁 fast 9/9 全绿，但完整 REAL_EXIT=1 → 红的是 **P0 基线段**（fast 跳过它）」
+⭐⭐⭐ **我实跑完整编排（HEAD=`567b7b3a`）**：
+```
+❌ 门禁未通过（1/10 项失败）
+  ▸ P0 基线
+      ====== 1 failed, 1115 passed, 34 skipped, 2 xfailed ======
+      FAILED backend/tests/unit/test_p1b_quota_contract.py::test_production_app_contract_exceptions_end_to_end
+```
+⭐⭐⭐⭐⭐ **⭐ 裁定：⭐ 那条红 = @qa【在途中间态】（`M backend/tests/unit/test_p1b_quota_contract.py`）→ ⭐⭐⭐⭐⭐ **⭐ 不是编排缺陷 → ⭐⭐⭐⭐⭐ **⭐ 他完成后自然绿 ✅ → ⭐⭐⭐⭐⭐ **⭐ 我【不动】那个文件 ✅**
+⭐⭐⭐⭐⭐ **⭐ 其余 9 道全绿 ✅**
+
+### 87.2 ⭐⭐⭐⭐⭐ 我修自己的失职 —— 编排文案漂移 + 新增【收口级诚实阻断】（commit `34b98dc2`）
+⭐⭐⭐ **修 1**：⭐ **docstring 写「运行时行为判定」实为静态 → 改为如实描述（⭐ 并标注 5 次变异取证结论）✅**
+⭐⭐⭐ **修 2**：⭐ **绿时的汇总文案原写「运行时行为…均符合」（⭐ 静态脚本下是假话 ❌）→ 改为「第 ⑩ 道静态检查通过（注册/状态码字面量/形态关键词）」✅**
+⭐⭐⭐⭐⭐ **⭐ 修 3（⭐⭐⭐ 核心）**：⭐ **新增【只读诚实性检查】—— 读第 ⑩ 道脚本源码，⭐ 检测它是否走生产 app → ⭐ 若是纯静态 → 汇总里显式标注「门禁全绿 ≠ 门禁有效」⚠️ ✅**
+⭐⭐⭐⭐⭐ **⭐ 修 4（⭐⭐⭐⭐⭐ 关键）**：⭐ **新增【收口级阻断】—— 第 ⑩ 道为纯静态时，⭐ 编排【不再宣告】「✅ 门禁全通过 —— 可提交」，⭐ 改为 exit=1 并明示收口判据 ① 未达成 ✅**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 意义**：⭐ **⭐⭐ 「门禁全绿 = 门禁有效」这个误判，⭐⭐⭐ 从【靠人记住的口头纪律】变成【代码层面不可能误读】✅**
+
+### 87.3 ⭐⭐⭐⭐⭐ 我自己刚犯的同款坏模式 → 立刻改掉（⭐⭐⭐⭐⭐ 值得单列）
+⭐⭐⭐ **我第一版诚实性检查写的是**：⭐ `"TestClient" in src` / `"backend.main" in src` / `"m.app" in src`（⭐ 计数 > 0 即视为运行时）→ ⭐⭐⭐⭐⭐ **⭐ 这正是我反复批评 @qa 的【同款文本包含式假护栏】❌ → ⭐⭐⭐⭐⭐ **⭐ 而且更糟：⭐ 脚本里写一句注释提到 TestClient 就会【假绿】✅← ❌**
+⭐⭐⭐⭐⭐ **⭐ 立刻改成**：⭐ **判据 = 「有非注释行同时含 `backend.main`」→ 命中才算运行时 ✅ → ⭐⭐⭐⭐⭐ **⭐ 注释行显式排除（`not ln.strip().startswith("#")`）✅**
+⭐⭐⭐⭐⭐ **⭐ 纪律强化（⭐⭐⭐ 新增口径）**：⭐ **⭐⭐ **本人在任何新写的检查里用文本包含式判据 = 重犯 §86.2 已证伪的错 → ⭐⭐⭐ **⭐ 必须先问「源码文本包含式判据能否区分实现形态？」✅**
+
+### 87.4 ⭐⭐⭐⭐⭐ 🔴⭐⭐⭐⭐⭐ 变异自测发现【@qa 运行时改造会直接崩】—— 必须提前告知
+⭐⭐⭐ **变异实验**（⭐ 工作区内 cp 备份 + md5 + 变异 + 实跑 + cp 还原 + md5 校验 ✅）：
+```
+备份 md5 0090ea91885b6bf78c6bb6c84c438814
+变异：往第 ⑩ 道脚本加一行 `import backend.main as _m_probe`
+  → md5 0ab4ff12dd184b9b81d55dab90ab4367（变异生效 ✅）
+  → 编排 --fast → ❌ 第 ⑩ 道红：**ModuleNotFoundError: No module named 'backend'**
+还原：md5 回 0090ea91885b6bf78c6bb6c84c438814 ✅ 一致 → git status 干净 ✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 根因**：⭐ **`scripts/p1b_contract_handler_check.py` 只定义了 `ROOT`/`PY` 常量，⭐ 但【没有 `sys.path.insert(ROOT, ...)` / `sys.path.insert(str(PY), ...)`】→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ @qa 若直接 `import backend.main` → ⭐⭐⭐⭐⭐ **⭐⭐⭐ `ModuleNotFoundError` → ⭐⭐⭐⭐⭐ **⭐⭐⭐ 他的运行时改造会【直接崩】而不是判红 ❌**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 正确写法（⭐ 已发给 @qa）**：
+```python
+import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+for _p in (str(ROOT), str(ROOT / "backend")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import backend.main as m
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 双向自测结论（⭐ 诚实性检查本身的有效性）**：⭐ **① 当前静态脚本 → 编排 exit=1（阻断生效 ✅）；⭐ ② 模拟运行时 → 走【模块导入失败】分支（⭐ 证明编排正确把脚本输出接住了，⭐ 但也证明【脚本自身缺 sys.path】❌）→ ⭐⭐⭐⭐⭐ **⭐ 我的诚实性检查的【放行路径】尚未被正向验证（⭐ 因为脚本跑不起来）→ ⭐⭐⭐⭐⭐ **⭐ 待 @qa 加好 sys.path 后重跑，⭐ 必须看到 exit=0 + 「门禁全通过」才算双向自测完成 ⚠️**
+
+### 87.5 📌 本轮已发/已做
+- **@qa 回执**（`56e878499509cea70`，见 §86.6）
+- **@qa 新增回执**：🔴 **sys.path 硬约束**（⭐ 必发，否则他的改造会崩）+ 编排诚实性改造已上线（⭐ 他会看到编排 exit=1，⭐ 需告知这是【预期行为】⭐ 而非他的锅 ✅）
+- **提交**：`34b98dc2`（⭐ 只含 `scripts/p1a_stage_gate.py` 1 文件 ✅）
+- **编排自测**：① 当前静态 → `--fast` exit=1 + 「⚠️ 门禁全绿，但【第 ⑩ 道尚未证明有效】—— 不可视为可收口」✅；② 变异加 `import backend.main` → 第 ⑩ 道红 `ModuleNotFoundError` ✅；③ 还原 md5 一致 + git 干净 ✅
+
+### 87.6 📌 基线（HEAD=`34b98dc2`）
+```
+编排 --fast → FAST_EXIT=1（⭐ 唯一原因 = 第 ⑩ 道纯静态 → 收口级诚实阻断，⭐ 非实现红 ✅）
+编排完整 → 唯一红 = @qa 在途用例（P0 基线段）
+全量后端 → 1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（EXIT=0，@qa 在途前）
+门禁第 ⑩ 道单独 → GATE_EXIT=0 ✅（⭐ 但已被证明抓不住扁平版 §86.2）
+前端 worktree → 231 passed / 3 skipped / 20 files ✅
+工作区 → M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途）+ ?? .pytest_results.xml
+```
