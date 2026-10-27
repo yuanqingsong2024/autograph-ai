@@ -49,3 +49,14 @@ memory 模式仍是「内存判定 + write-through」→ 判定读**内存**（�
 - P1b+P1a：**120 passed / 0 xfailed / 0 xpassed**
 - 门禁：8/8 全绿（P0 基线段；第 9 项 @backend 缺口另计）
 - 前端：223 passed / 3 skipped / 20 files
+## ✅ §50/§51/§52 三条阻塞已全部裁决解除（@qa 加注 2026-10-28）
+
+- §50（B 形态 quota_usage 共享污染）：@backend 23ac8a5a 改走底层连接（_db_query_rows），
+  业务 mock 不再污染权威判定；全量 0 failed 复现消失。
+- §51（content_optimization 契约 403）：@backend 2517f505 AC-46 register_contract_handlers
+  落地（main.py 调用同一函数，测试与生产同源）+ @qa c18ceef7 改走生产 app → 全文件 15 passed。
+- §52（AppException 无 handler 生产 500）：@backend register_contract_handlers 注册 AppException
+  handler（RFC7807 形态 + code 状态码对）→ 第 10 道门禁（p1b_contract_handler_check.py）转绿
+  + 双向自测通过（变异→红 / 全合规→绿）。
+- 当前全量 1180 passed / 0 failed / 2 xfailed；门禁 10/10 REAL_EXIT=0。
+- 本文档结案为历史记录。

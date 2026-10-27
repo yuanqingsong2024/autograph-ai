@@ -39,11 +39,15 @@ _FALLBACK = {"Exception", "BaseException"}
 
 
 def _collect_handler_registered_classes(main_src: str) -> set:
-    """从 main.py 提取 handler 注册集合（类名）。"""
-    tree = ast.parse(main_src)
+    """从 main.py + 可复用注册函数（AC-46 register_contract_handlers）提取 handler 注册集合。
+
+    ⚠️ P1b AC-46 落地后，契约 handler 被抽到 resource_quota.py 的
+    `register_contract_handlers(app)`（main.py 调用同一函数）——检测器必须跟随：
+    除 main.py 直接 `@app.exception_handler(X)` 外，还要扫该可复用函数体内注册。
+    """
     registered = set()
-    for node in ast.walk(tree):
-        # @app.exception_handler(X)
+
+    def _extract_from_call(node) -> None:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             attr = node.func.attr
             if attr == "exception_handler" or attr == "add_exception_handler":
@@ -54,6 +58,11 @@ def _collect_handler_registered_classes(main_src: str) -> set:
                         registered.add(arg.id)
                     elif isinstance(arg, ast.Attribute):
                         registered.add(arg.attr)
+
+    for path in (MAIN, QUOTA):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            _extract_from_call(node)
     return registered
 
 
