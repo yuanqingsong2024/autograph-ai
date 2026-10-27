@@ -2685,3 +2685,51 @@ HEAD 9d64496d
 - @backend：A（决策 18 组织级 ownership，方案甲已裁决）+ B（`PLAN_NO_ORG` 403）—— 已明确 A 单会改动 @qa 的 2 条用例预期，改完需立即回我同步
 - @frontend：P1a 前端错误契约接线（429 + error_code 分流 + upgrade_url）
 - @qa：等 @backend A 单落地后改 2 条用例为组织级预期
+
+
+---
+
+## 二十一、2026-10-27 18:25 · 门禁红 1 条根因定位 + PM 补发 + P1b 前置裁决
+
+### 🔴 门禁红 1 条（已定位，非回归）
+```
+失败：test_qa_r2_batch_publish_status.py::test_unconfigured_platforms_counts_match_failed_status
+错误：PlanQuotaExceededError: publish配额已用尽
+全量：1067 passed / 1 failed
+```
+**根因**：用户本人 `79e744de`「publish_batch user_id 必填 —— 去掉 if user_id is not None 静默跳过额度预检」
+→ 改前 `user_id is None` **静默跳过**预检 = **批量发布零拦截绕过口**（违反决策 14 方案 A「预检必须无例外」）；
+→ 改后显式抛 429。**方向正确，不许回退** ✅
+→ 该用例（`:9-17`）直接调服务层**不传 user_id** → 必被拦。**已派 @qa 补 user_id**（照同文件 `test_router_top_level...`（`:20-46`）既有 pro 组织范式 + 独立临时 ID 999000001 + 绝不触碰 id=1 的清理逻辑），**断言一个字都不许动**（该用例测「平台未配置→整批 failed 计数一致」，非额度拦截）。
+
+### ⚠️ 我发现并上报的语义问题（待契约定档）
+`79e744de` 的 `user_id is None` 分支抛 `PlanQuotaExceededError`（**429「额度用完」**），
+但语义是「**无法进行校验**（缺身份）」→ 429 会让前端显示「等下月重置」，用户困惑（实际该重新登录）。
+→ **不是**契约第 7 档 `PLAN_NO_ORG`（那是「账号没加入组织」），是「请求缺用户身份」→ 接近**认证问题**。
+→ 处置候选：甲 复用 `PLAN_NO_ORG`(403) / 乙 新增第 8 档 `PLAN_IDENTITY_MISSING`。**待我裁决后再派**。
+
+### ⭐ @pm 投递因 queue_full 未送达（内容我已收到）→ 已补发，且两条口径实跑核实**均成立**
+| PM 口径 | 实跑结果 | 处置 |
+|---|---|---|
+| ⓪ P1b 频次型走 quota_engine（方案 A） | `quota_engine.py:256`「subject 支持 org:{id} / user:{id}」+ `:308` | ✅ **采纳** |
+| ⓪ 关键词删除立即释放额度 | DB COUNT 实时 → 物理删即少 1，与网站/席位同语义 | ✅ **采纳** |
+| `publish_daily` 错名 | 全仓仅 `test_p1a_error_contract.py:141`，且是**死变量**（定义未用） | ✅ 记入 P1b 命名对齐 |
+| 「6 文件已入 df38a75c，基于旧快照」 | `git show --stat df38a75c` → **6 文件 986 行确已入库** ✅ | **他误判，无需重做** |
+
+### 🔴 已请 @pm 裁决（P1b 契约结构，**必须他定**）
+P1a 资源总量型走 **DB 实时 COUNT**（立即准确）；P1b 频次型走 **quota_engine/Redis**（计数器）→ **判定时机与权威源不同**。
+- 甲 纯 Redis（性能好，**Redis 丢数 = 额度虚高 → 用户白用**）
+- 乙 Redis 判 + DB 兜底校验（准但复杂）← **我倾向**
+- 丙 纯 DB（统一但 AI 高频有 DB 压力）
+→ 一致性要求会写进**契约和门禁**，故必须 PM 定。
+
+### 用户本人新提交（我都实跑核对）
+- `79e744de`（publish_batch user_id 必填，堵绕过口）✅ 方向对
+- `028d5145`（`FREQUENCY_FEATURES = {publish, publishes, ai_generation, website_audit}` / `RESOURCE_FEATURES = {website, websites, seat, seats}`，P1b 可扩展）✅ 我核实两组与契约维度一致
+
+### 状态
+```
+门禁 6/7（唯一红 = @qa 待补 user_id，已派）｜ P1a 81 passed ｜ 全量 1133 passed
+在途 2：@frontend error-handler.ts(+新测试) / @backend 组织级 ownership
+HEAD aed7e941（之后 028d5145、79e744de）
+```
