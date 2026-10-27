@@ -137,14 +137,15 @@ organization_members 首选（UniqueConstraint(org,user)）
 → 不可解（多组织无唯一 org / 无 member 且 users.organization_id 空）→ 留 NULL + logger.warning
 ```
 
-- **必须复用 `org_context.get_user_org_by_db`**（决策 23 唯一权威入口，P1b 禁止写第三套 org 解析）
+- **必须复用 `org_context.get_user_org_by_db` 的同源 SQL 逻辑**（决策 23 唯一权威入口口径：OrganizationMember 优先 → users 回落 → ORDER BY joined_at ASC；P1b 禁止写第三套 org 解析）
+- ⚠️ **Session 兼容陷阱（指挥官实跑 82dae77b）**：`get_user_org_by_db` 依赖 `db.execute_query(sql, params)`（db_manager 风格），而 `seo_keywords.py` 的 db 是 Session（`.query`）→ 直接调用恒 None（`except → None` 静默吞异常，无 traceback）→ 组织级额度彻底失效。**P1b 关键词解析必须用 Session 兼容实现**（同源 SQL 直接执行，或 db_manager 变体），并**断言返回非 None**（有组织用户）
 - 不可解时 WARNING 形式 = `logger.warning` 带结构化字段（user_id / keyword_id / reason=ambiguous_org），可选响应头 `X-Quota-Warning: ambiguous-org`（实现时评估）
 - **不做**管理端告警表/告警中心
 
 ### 3.2 表与拦截点
 
 - `saved_keywords` 补 `organization_id` 列 + 索引（迁移 `p1b_saved_keywords_org_v1`）
-- 写入点唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（补 `organization_id`，从 get_user_org_by_db 取）
+- 写入点唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（补 `organization_id`，从 **Session 兼容组织解析** 取——同源 SQL ORDER BY joined_at ASC，非直接调 get_user_org_by_db）
 - 拦截：`seo_keywords.py:68`（POST /seo/keywords/track）接 `max_keywords` 额度校验（free=5 / pro=50 / agency=200 / enterprise=-1）
 - **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（P1b 资源总量型必需，否则按 0 禁用误拒；RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用；`ai_generation`/`website_audit` 频次型走 quota_engine 路径，resource_quota 补映射列 P2（不阻塞 P1b）
 - ⚠️ **限额源**：`limits.max_keywords = 5/50/200/-1`（pro=50、agency=200）为关键词存量**唯一权威源**；`quota_features.by_plan.keyword_expand = None/-1/-1/-1`（free=None、pro+ 不限）是「关键词扩展」功能、**不是**存量关键词限额——**禁止用 keyword_expand 做 P1b 关键词存量拦截**（实跑 2026-10-28）
@@ -171,7 +172,8 @@ organization_members 首选（UniqueConstraint(org,user)）
 
 - [ ] AC-12：free 第 6 个关键词新增 → 403 `PLAN_LIMIT_EXCEEDED`，文案「免费版最多支持 5 个关键词，当前已有 5 个」
 - [ ] AC-13：删除关键词后，额度立即释放（同用户可再新增至上限）
-- [ ] AC-14：关键词归属正确写入 organization_id（走 org_context.get_user_org_by_db）
+- [ ] AC-14：关键词归属正确写入 `organization_id` —— 走**与 `org_context.get_user_org_by_db` 同源 SQL 逻辑的 Session 兼容解析**（同一段 SQL、`ORDER BY joined_at ASC`），**并断言返回非 None**（有组织用户不得为 None → 防静默失败）；套餐判定**不得**用 `get_user_org_by_db` 返回的 `plan`（硬编码 `"free"`），必须走 `resource_quota.get_org_plan(db, org_id)` 查 `organizations` 表的真实 plan
+- [ ] **AC-14b：组织解析失败必须抛错或记 ERROR 级日志，禁止 `except → None` 静默降级**（`org_context.py:104` 现状是静默吞异常——Session 语境下调 `get_user_org_by_db` 恒 None，无 traceback 会让额度绕过且 QA 难测；P1b 新增解析必须显式失败）
 - [ ] AC-15：多组织用户（不可解）→ 记录 organization_id=NULL + logger.warning(reason=ambiguous_org)，不拒、不按 user 计
 - [ ] AC-16：前端 Keywords.vue 超限提示由全局错误契约承载（P1b 前端零改动，已验证双拦截器 client.ts:78 / request.ts:111）
 
