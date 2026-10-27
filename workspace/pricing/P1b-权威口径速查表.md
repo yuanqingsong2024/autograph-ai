@@ -1368,3 +1368,42 @@ raise PlanQuotaExceededError(quota_type=feature, limit=limit, current=usage,
 5. **B 形态三态**：`_persist_usage` 的 DB 写失败**不得返回消费成功** + 存在 Redis←DB 幂等重建路径（对应 AC-32/33/34）
 
 ⭐ **纪律沿用**：契约先定档 → 实现落地 → 再加门禁；门禁**必须自测失败路径**（隔离副本变异，`REAL_EXIT` 必须非 0，禁改工作区文件）。
+
+## §35 ⭐⭐ 指挥官自我纠正（错误20）—— 「实际运行库没有 quota_usage 表」结论**建立在错误的库上**，撤回
+
+### 35.1 我犯的错误
+§33.2 我写「实跑 `backend/autograph_ai.db` → 无 quota_usage 表 → 双写持续静默失败」——
+⭐ **这个库路径是错的**。真实默认路径在 `backend/core/database_config.py:27`：
+```python
+_default_sqlite_path = Path(__file__).parent.parent.parent / "database" / "autograph_ai.db"
+SQLITE_DATABASE_FILE = Path(os.getenv("SQLITE_DATABASE_FILE", str(_default_sqlite_path)))
+```
+→ 真实默认 = **`backend/database/autograph_ai.db`**，而我探的是 **`backend/autograph_ai.db`**。
+
+⚠️ 更糟的是：**`backend/autograph_ai.db` 这个 0 字节文件是我自己在 03:41 用 `sqlite3.connect()` 探测时自动创建的**（sqlite 会凭空建库）→
+→ 我不但探错了库，**还污染了工作区**（已 `rm` 删除，`git status` 已干净）。
+
+### 35.2 真实数据库环境（实跑核验）
+| 位置 | 内容 | 状态 |
+|---|---|---|
+| `/Volumes/software/new-code/autograph.ai/.env` | `DATABASE_TYPE=sqlite` | ✅ |
+| `/Volumes/software/new-code/autograph.ai/backend/.env` | `DATABASE_URL=postgresql://***@host:5432/autograph` | ⭐ **PG 主机是 `host`（远端），库名 `autograph`** |
+| `backend/database/autograph_ai.db`（worktree + 主仓） | **NOT EXIST** | — |
+| `/Volumes/software/new-code/autograph.ai/backend/autograph.db` | 26 表 / 417KB / **无 `alembic_version`** | **历史旧库**（无 `saved_keywords`/`seo_quota`/`quota_usage`）|
+
+→ ⭐ **结论修正**：
+1. **「生产库没有 quota_usage 表」→ 撤回**（结论建立在错误库上，**证据不成立**）
+2. **「双写持续静默失败」→ 撤回**（同因）
+3. **「生产实际走 PostgreSQL（远端 host）」** —— 与 §33 之前所有 sqlite 观测无关，**sqlite 观测不能代表生产**
+4. ⚠️ 仍未解决的真问题：**生产 PG 库是否跑过 alembic 迁移？** → 需 @backend 用**只读**方式核验（如 `alembic current` / 查 `alembic_version` 表），**不得改生产库**
+
+### 35.3 ⭐ 方法论固化（长期生效）
+1. ⭐ **探测数据库前必须先确认路径来源**（读 `database_config.py` / `.env`），**禁凭目录名猜**（worktree 里 `backend/` 下有多个 `.db`）
+2. ⭐ **`sqlite3.connect()` 会创建空库** → 探测前先 `os.path.exists()`；**探测目标不存在时禁止 connect**（否则凭空造出 0 字节库污染工作区）
+3. ⭐ **「某表不存在」的结论必须标明查的是哪个库**（路径 + 大小 + 表数），否则不可采信
+4. ⭐ **多环境项目**（sqlite 本地 + PG 生产）→ **sqlite 观测不可外推到生产**；生产结论必须来自**只读**核验
+
+### 35.4 §33 需修订的条目
+- §33.2「实际运行库没有 quota_usage 表 → 双写持续静默失败」→ **撤回**（错库）
+- §33.3 B 形态第 3 条的**实跑证伪** → **仍然成立** ✅（该探测用 `SQLITE_DATABASE_FILE=/tmp/b3.db` 隔离副本，与库路径无关；且**代码自证** `quota_engine.py:423-424` except 仅 `logger.error`）
+- §33.4 三条口径「重建/丢数零实现」→ **仍然成立** ✅（`grep` 与库无关）
