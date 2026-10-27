@@ -87,6 +87,16 @@ MESSAGE_TEMPLATES = [
         "tail": "升级即可恢复。",
         "note": "您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。",
     },
+    {
+        # 第 7 档（2026-10-27 补）：PM 决策 14 方案 A —— 发布额度只按组织计数，
+        # org_id 解析不出时「显式拒绝」而非按 user_id 静默降级（后者 = 额度绕过口）。
+        # 归因是「账号没加入组织」（该去加入组织），不是配额用尽（该等下月/升级），
+        # 因此必须是 403 PLAN_NO_ORG，不能复用 429 PLAN_QUOTA_EXCEEDED。
+        "id": "⑦ 无组织归属(403 PLAN_NO_ORG)",
+        "must": ["当前账号未归属任何组织", "无法按组织额度", "请联系管理员加入组织后重试"],
+        "tail": "请联系管理员加入组织后重试。",
+        "note": "当前账号未归属任何组织，无法按组织额度{动作}；请联系管理员加入组织后重试。",
+    },
 ]
 
 # 已知「禁止出现的错误措辞」—— 实现里出现即判漂移
@@ -330,6 +340,28 @@ def main() -> int:
             failures.append("冻结态走了独立错误码（当前口径不新增）")
         else:
             print("   ✅ 无独立 `raise PlanFrozenError(`（走 PLAN_LIMIT_EXCEEDED 同通道）")
+
+    # ── [4] 第 7 档 PLAN_NO_ORG 可达性（无组织归属 → 403，不是 429）──────────
+    # 为什么单列一节：第 7 档是「归属缺失」维度，与「配额用尽(429)」/「资源超限(403)」都不同。
+    # 历史上它复用 PlanQuotaExceededError(429) —— 前端会误显示「本月额度已用完」，
+    # 而用户该做的是「加入组织」。语义错会直接误导付费用户。
+    print("\n── [4] 第 7 档 PLAN_NO_ORG 可达性校验 ──")
+    if "PLAN_NO_ORG" not in full:
+        print("   ❌ 实现里找不到 `PLAN_NO_ORG`（第 7 档整档未实现？）")
+        failures.append("缺 PLAN_NO_ORG")
+    else:
+        print("   ✅ 已使用 `PLAN_NO_ORG`")
+    if re.search(r"raise\s+PlanNoOrgError\s*\(", full):
+        print("   ✅ 存在 `raise PlanNoOrgError(`（第 7 档可达）")
+    else:
+        print("   ❌ 全仓没有 `raise PlanNoOrgError(` —— 第 7 档不可达（只有类定义）")
+        failures.append("第7档不可达（零 raise PlanNoOrgError）")
+    # REASON_NO_ORG 分支不得再落进频次型 429 通道
+    if re.search(r"REASON_NO_ORG[\s\S]{0,400}PlanQuotaExceededError\s*\(", full):
+        print("   ❌ `REASON_NO_ORG` 分支仍会抛 `PlanQuotaExceededError`（429）—— 应为 403 PLAN_NO_ORG")
+        failures.append("REASON_NO_ORG 仍走 429 通道")
+    else:
+        print("   ✅ `REASON_NO_ORG` 不再落 429 通道")
 
     # ── 结论 ─────────────────────────────────────────────────
     print("\n" + "═" * 60)
