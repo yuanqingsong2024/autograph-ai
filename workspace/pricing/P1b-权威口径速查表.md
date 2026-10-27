@@ -231,3 +231,52 @@ def resolve_quota_subject(user_id, current_user=None) -> QuotaSubject:
 **方案二**：让 `get_user_org_by_db` 也返回**真实 plan**（查 `organizations` 表）→ 两个函数返回**完全等价** → 消除「plan 硬编码 free」这个未来隐患（虽然 P1a 当前不受影响）。
 → 建议**方案一 + 方案二都做**（都是小改动，方案二消除隐患），但**必须 @pm 拍板**（涉及 `org_context.py` 语义）。
 ⚠️ 无论哪方案，**都不得引入第三套组织解析**；改动后必须实跑验证「多组织用户两条路径选到同一 org」。
+
+
+---
+
+## 8. ⛔ 决策 27 缺口 3「统一改走 `get_user_org_by_db`」—— 实施成本远高于预期，指挥官建议改方案
+
+> 派单前必须澄清，否则 @backend 会踩到一个**破坏性签名变更**。
+
+### 8.1 实跑事实：`quota_middleware` **没有任何 db 句柄**
+`backend/middleware/quota_middleware.py`：
+- `:39` `from fastapi import Depends, HTTPException`；`:46` `from backend.services.org_context import resolve_quota_subject, QuotaSubject`
+- `:157` `subject = resolve_quota_subject(user_id, current_user)`
+- `require_quota`（`:112`）的内部依赖**只有** `current_user: dict = Depends(get_current_user)` → **没有 `db`**
+- `grep -n "Depends(get_db)\|db:" backend/middleware/quota_middleware.py` → **无命中**
+
+### 8.2 `get_user_org_by_db` 需要 `db.execute_query` 接口（P1a 的 db_manager 风格）
+`backend/services/org_context.py:77-106`：
+```python
+def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
+    # docstring: db 需提供 execute_query(sql, params) -> list[dict] 接口（兼容 db_manager）
+    member_rows = db.execute_query(
+        "SELECT organization_id FROM organization_members "
+        "WHERE user_id = ? ORDER BY joined_at ASC LIMIT 1", [user_id])
+```
+→ **不是 SQLAlchemy Session 接口**（Session 用 `db.query(...)`）。
+
+### 8.3 🔴 因此按决策 27 原方案实施 = **破坏性改动**
+要让 `require_quota` 改调 `get_user_org_by_db`，必须：
+1. 给 `require_quota` 内部依赖**新增 `db: Session = Depends(get_db)`** → **FastAPI 依赖签名变更**；
+2. 该中间件被 **9 个频次 feature 的 17 个路由**使用（`ai_generation.py:62`/`geo.py:1000`/`keyword_research.py:74,324`/`geo_audit.py:84`/`website_audit.py:154`/`geo_score.py:175,316`/`citation_tracker.py:132,636`/`technical_seo.py:115,164,289`/`geo_eeat.py:86,240`/`seo_chat.py:55`/`agent.py:304`）→ **全部受影响**；
+3. Session 与 db_manager 两套 db 接口**不能互换** → 需额外适配层或让 `get_user_org_by_db` 同时支持 Session；
+4. 还要处理 `get_user_org_by_db` 返回的 `plan` **硬编码 `"free"`**（`org_context.py:87`/`:98`）→ 频次型需要**真实 plan**（`resolve_quota_subject` 现在正是从 `Organization.plan` 取的真实值）→ 换过去会**丢掉真实 plan**，除非同时改 `get_user_org_by_db` 去查 `organizations` 表。
+
+### 8.4 ⭐ 指挥官建议：**方案一（只改查询顺序）** 替代原方案
+真实问题只有一个：**多组织时两条路径选哪个 org 不一致**。
+| | `get_user_org`（频次型走这条） | `get_user_org_by_db`（P1a 走这条） |
+|---|---|---|
+| 多组织选择 | `.first()` 🔴 **无 ORDER BY**，顺序不定 | `ORDER BY joined_at ASC LIMIT 1` ✅ 与迁移回填同源 |
+| plan | ✅ 真实 `org.plan` | 硬编码 `"free"`（P1a 另用 `get_org_plan` 取真值 → 无害） |
+| db 接口 | Session（`.query`） | db_manager（`.execute_query`） |
+→ ✅ **方案一**：给 `get_user_org` 的 OrganizationMember 查询补 **`ORDER BY joined_at ASC`**（与 `get_user_org_by_db` 及迁移回填**完全同源**）
+→ **改动面：1 处查询 + 1 处 import 排序**，**零签名变更、零路由影响、零 db 接口适配**、保留真实 plan ✅
+→ ✅ **方案二（可选，消除隐患）**：让 `get_user_org_by_db` 也返回**真实 plan**（查 `organizations` 表）→ 两函数返回**完全等价** → 未来谁用都不踩坑
+→ ⚠️ **无论哪方案：不得引入第三套组织解析**；改完**必须实跑验证「多组织用户两条路径选到同一 org」**（AC-30 保留，验收方式按方案一调整）。
+
+### 8.5 📌 建议的决策 27 缺口 3 修订措辞
+原文：「统一改走 `org_context.get_user_org_by_db`（PM 裁定，决策 27）」
+建议改为：
+> 「**统一多组织选择口径**：频次型 `get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`，与 `get_user_org_by_db` 及迁移回填同源（决策 27 修订）。**不改 `require_quota` 签名、不换 db 接口**（避免 17 个频次路由的破坏性变更 + 丢失真实 plan）。可选：`get_user_org_by_db` 补返回真实 plan。」
