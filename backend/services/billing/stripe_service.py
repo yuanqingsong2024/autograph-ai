@@ -8,8 +8,11 @@ Stripe 支付服务
 
 import os
 import sys
+import logging
 from typing import Optional, Dict, Any
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 _backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _project_root = os.path.dirname(_backend_dir)
@@ -181,7 +184,26 @@ class BillingService:
             org = db.query(Organization).filter(Organization.id == int(org_id)).first()
             if org:
                 org.stripe_subscription_id = subscription["id"]
-                org.plan = subscription.get("metadata", {}).get("plan", "pro")
+                # 安全默认（P1 商业漏洞修复 + PM 决策 8b）：
+                # - metadata 缺 plan / 空串 → 保持原值 + 告警（不得默认 pro）
+                # - 未知 plan 值 → 按 free 归一化 + 告警（降级但不沉默）
+                from backend.services.org_context import _normalize_plan
+                new_plan = subscription.get("metadata", {}).get("plan")
+                if not new_plan:
+                    logger.warning(
+                        "Stripe webhook 订阅事件缺 metadata.plan（subscription=%s），"
+                        "org_id=%s 套餐保持原值并记录——不再默认 pro",
+                        subscription.get("id"), org_id,
+                    )
+                else:
+                    normalized = _normalize_plan(new_plan)
+                    if normalized != str(new_plan).strip():
+                        logger.warning(
+                            "Stripe webhook 收到未知 plan %r，已按 free 归一化处理"
+                            "（subscription=%s, org_id=%s）—— PM 决策 8b",
+                            new_plan, subscription.get("id"), org_id,
+                        )
+                    org.plan = normalized
                 db.commit()
         finally:
             db.close()
@@ -198,7 +220,16 @@ class BillingService:
             if org:
                 new_plan = subscription.get("metadata", {}).get("plan")
                 if new_plan:
-                    org.plan = new_plan
+                    # PM 决策 8b：未知 plan 归一化为 free + 告警（不得原样写入脏值）
+                    from backend.services.org_context import _normalize_plan
+                    normalized = _normalize_plan(new_plan)
+                    if normalized != str(new_plan).strip():
+                        logger.warning(
+                            "Stripe webhook 订阅更新收到未知 plan %r，已按 free 归一化"
+                            "（subscription=%s, org_id=%s）—— PM 决策 8b",
+                            new_plan, subscription.get("id"), org_id,
+                        )
+                    org.plan = normalized
                     db.commit()
         finally:
             db.close()

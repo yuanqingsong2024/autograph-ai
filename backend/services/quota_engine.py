@@ -90,6 +90,10 @@ class QuotaFeature:
     TECHNICAL_SEO = "technical_seo"
     EEAT_ANALYZE = "eeat_analyze"  # F6 新增
     AGENT_CHAT = "agent_chat"  # Agent 智能助手
+    # P1a 新增：资源总量型维度（website / publish / seat）
+    WEBSITE = "website"
+    PUBLISH_DAILY = "publish"
+    SEAT = "seat"
 
 
 # =============================================================================
@@ -253,9 +257,26 @@ class QuotaEngine:
         return f"quota:{subject}:{feature}:{date.today().strftime('%Y-%m')}"
 
     async def _get_quota_limit(self, subject: str, plan: str, feature: str) -> int:
-        """获取 feature 在当前 plan 的限额（-1=不限，0=禁用）"""
-        limits = self.PLAN_LIMITS.get(plan, {}).get(feature, 0)
-        return 999999999 if limits == -1 else limits
+        """获取 feature 在当前 plan 的限额（-1=不限，0=禁用）
+
+        P1a 陷阱①修复：区分「未配置 key」与「0=禁用」——查不到 key 时打 warning
+        （而非静默当 0 禁用），避免新增 feature 忘加键导致用户额度静默归零。
+        """
+        plan_limits = self.PLAN_LIMITS.get(plan)
+        if plan_limits is None:
+            logger.warning(
+                "未知 plan %r 在 quota_engine.PLAN_LIMITS 中无配置（按 free 兜底）", plan
+            )
+            plan_limits = self.PLAN_LIMITS.get("free", {})
+        if feature not in plan_limits:
+            logger.warning(
+                "feature %r 在 plan %r 的 PLAN_LIMITS 中缺失（按 0=禁用处理；"
+                "新增 feature 必须为全部套餐补键，否则静默禁用——见启动自检）",
+                feature, plan,
+            )
+            return 0
+        value = plan_limits[feature]
+        return 999999999 if value == -1 else int(value)
 
     def _memory_check_and_decrement(
         self, key: str, limit: int, amount: int
@@ -511,9 +532,18 @@ def validate_plan_limits() -> list[str]:
 
     返回错误列表；空列表表示全部通过。
     用于测试或启动时自检，防止再次出现 B9（缺键导致全员 429）。
+
+    P1a 扩展：
+    - 排除资源总量型 feature（website / publish / seat）——它们不走
+      quota_engine.PLAN_LIMITS（走 pricing_service 的 limits），自检对频次型生效。
+    - 新增「键对齐」检查：pricing.json 派生的限额表，其 plan × feature 键集合
+      必须与 QuotaFeature（频次型）完全对齐；缺键即 fail-fast（陷阱①防静默禁用）。
     """
     errors = []
-    features = [v for k, v in QuotaFeature.__dict__.items() if not k.startswith("_")]
+    features = [
+        v for k, v in QuotaFeature.__dict__.items()
+        if not k.startswith("_") and v not in ("website", "publish", "seat")
+    ]
     plans = list(_DEFAULT_PLAN_LIMITS.keys())
     limits = QuotaEngine.PLAN_LIMITS
 
@@ -522,6 +552,23 @@ def validate_plan_limits() -> list[str]:
         for feature in features:
             if feature not in plan_limits:
                 errors.append(f"PLAN_LIMITS['{plan}']['{feature}'] 缺失")
+
+    # P1a：键对齐检查——频次型 feature 必须全部在 PLAN_LIMITS 各 plan 中（陷阱①）
+    try:
+        from backend.services.billing.pricing_service import get_pricing_service
+        from backend.services.resource_quota_service import FEATURE_TO_LIMIT_KEY
+        pricing = get_pricing_service()
+        for plan in plans:
+            plan_limits = pricing.get_plan_limits(plan) or {}
+            for feature in features:
+                limit_key = FEATURE_TO_LIMIT_KEY.get(feature)
+                if limit_key and limit_key not in plan_limits:
+                    errors.append(
+                        f"pricing.json limits['{plan}']['{limit_key}'] 缺失"
+                        f"（feature={feature} 将按 0=禁用处理——须补齐）"
+                    )
+    except Exception as exc:  # pragma: no cover
+        errors.append(f"pricing.json 键对齐自检异常: {exc}")
 
     return errors
 

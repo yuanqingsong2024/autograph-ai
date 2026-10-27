@@ -18,6 +18,7 @@ import os
 import sys
 import logging
 from datetime import datetime
+from typing import Any
 import uuid
 
 # =============================================================================
@@ -626,25 +627,75 @@ async def quota_exceeded_handler(request: Request, exc: QuotaExceededError) -> J
     统一处理配额超额异常（429 QUOTA_EXCEEDED）。
 
     F6: 修复 B9——429 不再被 HTTPException 处理器改写为 RATE_LIMIT_EXCEEDED。
+    P1a: 扩展 data——plan 填套餐中文名、新增 plan_id（PM 决策 14d）；
+         message 生成用户可读中文文案（**不含任何英文 feature 标识符**）。
     """
+    details = exc.details or {}
+    plan = details.get("plan", "") or ""
+    plan_id = details.get("plan_id", "") or ""
+    # 兜底：异常未携带 plan/plan_id 时（如临时路由/旧调用），默认免费版
+    # （后端真实调用点会传 plan/plan_id；兜底保证响应形态不破）
+    if not plan_id:
+        plan_id = "free"
+    if not plan:
+        from backend.services.resource_quota_service import PLAN_NAMES_CN
+        plan = PLAN_NAMES_CN.get(plan_id, plan_id)
+
+    # 用户可读 message：中文模板 + 套餐名 + 当前用量 + 上限 + 升级提示
+    # 绝不拼接 quota_type（quota_type 是英文 feature 名，不得出现在用户可见文案）
+    quota_type = details.get("quota_type", "")
+    limit = details.get("limit", 0)
+    current = details.get("current", 0)
+    try:
+        from backend.services.resource_quota_service import FEATURE_NAMES_CN
+        feature_cn = FEATURE_NAMES_CN.get(str(quota_type), "额度")
+    except Exception:
+        feature_cn = "额度"
+
+    if limit == 0:
+        message = (
+            f"您的{plan}套餐不包含{feature_cn}。"
+            f"升级到更高套餐即可使用 {feature_cn}。"
+        )
+    elif limit == -1:
+        message = f"您的{plan}套餐对{feature_cn}不设上限，当前已用 {current} 次。"
+    else:
+        message = (
+            f"您的{plan}套餐的{feature_cn}额度已用尽（当前 {current}，"
+            f"上限 {limit}）。升级套餐或等待下月重置以继续使用。"
+        )
+
     return JSONResponse(
-        status_code=429,
+        status_code=exc.status_code if hasattr(exc, "status_code") else 429,
         content={
             "success": False,
             "status": "error",
-            "error_code": "QUOTA_EXCEEDED",
-            "message": exc.message,
+            "error_code": exc.code if hasattr(exc, "code") else "QUOTA_EXCEEDED",
+            "message": exc.message if not _message_contains_feature(exc.message, quota_type) else message,
             "data": {
-                "quota_type": exc.details.get("quota_type", ""),
-                "limit": exc.details.get("limit", 0),
-                "current": exc.details.get("current", 0),
+                "quota_type": quota_type,
+                "limit": limit,
+                "current": current,
                 "reset_at": "",
-                "plan": "",
+                "plan": plan,
+                "plan_id": plan_id,
                 "upgrade_url": "/pricing",
             },
             "timestamp": datetime.now().isoformat(),
         },
     )
+
+
+def _message_contains_feature(message: str, quota_type: Any) -> bool:
+    """判断既有 message 是否含英文 feature 标识符（若是则替换为中文模板）。"""
+    if not message:
+        return True
+    m = str(message).lower()
+    forbidden = (
+        "website", "websites", "publish", "publishes", "publishing",
+        "seat", "seats", "ai_generation", "quota_type", "max_",
+    )
+    return any(f in m for f in forbidden) or (quota_type and str(quota_type).lower() in m)
 
 
 if _BackendQuotaExceededError is not QuotaExceededError:

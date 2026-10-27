@@ -12,6 +12,11 @@ from enum import Enum
 from fastapi import HTTPException
 import logging
 
+try:
+    from backend.core.exceptions import AppException
+except ImportError:  # pragma: no cover
+    from core.exceptions import AppException
+
 logger = logging.getLogger(__name__)
 
 
@@ -516,6 +521,18 @@ class RFC7807ProblemDetails:
                 status=error.status_code,
                 instance=instance,
                 correlation_id=correlation_id
+            )
+        elif isinstance(error, AppException):
+            # AppException 及其子类（如 PlanLimitExceededError）自带 code/status/details，
+            # 需原样透出（P1a 错误契约：PLAN_LIMIT_EXCEEDED 403 / PLAN_FROZEN 403 等）
+            return cls(
+                error_code=getattr(error, "code", "INTERNAL_ERROR"),
+                title=getattr(error, "message", "请求失败"),
+                detail=getattr(error, "message", "请求失败"),
+                status=getattr(error, "status_code", 500),
+                instance=instance,
+                correlation_id=correlation_id,
+                extra={"details": getattr(error, "details", None) or {}},
             )
         else:
             return cls(

@@ -76,11 +76,14 @@ def get_user_org(user_id: int) -> Optional[dict]:
 
 def _normalize_plan(plan: Optional[str]) -> str:
     """
-    历史 plan id → 新口径 id 的读取侧兼容映射。
+    历史 plan id → 新口径 id 的读取侧兼容映射（PM 决策 4/8b）。
 
     存量数据库中 Organization.plan 可能仍为旧值（personal/team），
     配额判定时若原样传给 QuotaEngine 会命中未知 plan → 限额 0（等于禁用）。
-    此处统一归一化：personal → pro、team → agency；未知一律按 free。
+    此处统一归一化：
+      - personal → pro、team → agency
+      - 未知/空/None → free（降级但不沉默：打 warning 便于发现脏数据）
+      - 大小写/空白变体：先小写+strip 再映射（P1 定案）
     """
     if not plan:
         return "free"
@@ -89,7 +92,14 @@ def _normalize_plan(plan: Optional[str]) -> str:
         ("personal", "pro"),
         ("team", "agency"),
     ]
-    return dict(legacy_pairs).get(key, key)
+    mapped = dict(legacy_pairs).get(key, key)
+    # 未知 plan（既非新四档也非旧值）→ 按 free 降级 + 告警（PM 决策 8b）
+    if mapped not in ("free", "pro", "agency", "enterprise"):
+        logger.warning(
+            "未知 plan %r 归一化为 free（来源可能是存量脏数据，需排查）", plan
+        )
+        return "free"
+    return mapped
 
 
 def resolve_quota_subject(user_id: int, current_user: Optional[dict] = None) -> QuotaSubject:
