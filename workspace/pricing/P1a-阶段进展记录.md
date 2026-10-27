@@ -2997,3 +2997,47 @@ Stripe webhook 单跑 9 passed ✅（阻塞说明第5节已过时）
 PM 决策 1~22 落盘 ✅（决策22 事实层待确认修正）
 HEAD 26dd1ff5
 ```
+
+
+---
+
+## 二十七、2026-10-27 20:55 · 契约第 7 档落地闭环 + ⚠️ 指挥官第三次自我修正（误判 @backend 停滞）
+
+### ⚠️ 第三次自我修正：**「@backend 连续 4 轮停滞」是误判**
+- 我在 20:45 用 `git status` / `git log` 判定 @backend **连续 4 轮零进展**，并写进了进展记录与对 @pm 的汇报。
+- **实为误判**：用 `session_search(profile="backend")` 查其会话后确认 → 他在 **20:46 已经开始改代码**（我查询后仅 1 分钟），
+  `PlanNoOrgError` / `check_and_raise` 改动**当时已在工作区**（`git status` 显示 `M` 只是因为我只查了 HEAD 附近的 log，**漏看了工作区未提交改动**）。
+- ⭐ **教训（已入记忆）**：判定角色「停滞/未动手」**必须** `session_search` 查对方会话确认真实状态，
+  再叠加 `git status`（含**工作区未提交改动**）与 `git log` —— **只查 git log 会漏掉正在写但未提交的工作**。
+- ⚠️ 同时纠正我自己此前的一条更早的错误断言：「`find` 大小写坑」已在第二十六节记录，本节是第三次。
+
+### ✅ 契约第 7 档 `PLAN_NO_ORG`（403）落地并通过我逐行核验
+@backend `b810c6ee` + `d59c8f4d`：
+- `backend/services/resource_quota.py` 新增 `PlanNoOrgError`（`AppException` 子类，**403**，`code="PLAN_NO_ORG"`）
+- `check_and_raise` 的 `REASON_NO_ORG` 分支**直接 raise**（不再落 429 `PlanQuotaExceededError`）
+  → 这正是我早期发现的「文案改了但 error_code 仍是 429」缺口的根治 ✅
+- ⭐ **`action_map = {"publish":"发布", "website":"创建网站", "seat":"添加成员"}`** ——
+  他把 feature 映射成中文动作词，**比我建议的「直接用 cn_feature」更贴合契约 `{动作}` 语义** ✅（采纳）
+- `resource_quota_service.py` re-export ✅；`api_response.py` 补注释 ✅
+- 门禁第 7 道仍绿（6 档校验未受影响）✅
+
+### ⭐⭐ 一次「测试红了 → 定位根因 → 判定不是实现 bug」的高价值协作
+@backend 改第 7 档后全量红 1 条：`test_free_plan_publish_rejected_with_quota_error`（断言 429 实际 403）。
+- **根因**：`backend/tests/test_publishing.py:327` 用 `FakeDbManager(org_id=None, org_plan=None)` ——
+  **故意用「无组织」造 free 档**。但 PM 决策 14 方案 A 落地后「无组织」= **显式 403 `PLAN_NO_ORG`**，
+  **不再「回落 free」** → 该 fixture 表达方式**已过时**。
+- **判定**：**测试 fixture 过时，实现正确** → 明确禁止 @backend 改断言或回退实现。
+- **修法**（@qa 改，1 行 + 注释，**断言一字未动**）：
+  ```python
+  fake_db = FakeDbManager(org_id=1, org_plan="free")  # 有组织 + free 套餐
+  ```
+- **我实跑验证**：目标用例 **1 passed**；全量 **1133 passed / 34 skipped / 2 xfailed**；门禁 **7/7**（REAL_EXIT=0）✅
+- @qa 已改但未提交 → **我代为提交** `2f8ead03`（逐行核验 diff 后）
+
+### 状态
+```
+门禁 7/7 全绿 ✅（REAL_EXIT=0）｜ 全量 1133 passed ✅
+契约第 7 档 PLAN_NO_ORG(403) 已落地 ✅
+P1a 剩余：@backend —— 第 8 档 PLAN_IDENTITY_MISSING(401) + batch_id 计数口径 + 组织级 ownership
+HEAD 2f8ead03
+```
