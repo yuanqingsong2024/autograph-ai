@@ -203,6 +203,7 @@ class PublishRecord(Base):
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     organization_id = Column(Integer, nullable=True)  # P1a 决策14：按组织计数（存量回填见迁移）
     content_id = Column(Integer, ForeignKey('generated_content.id'))
+    batch_id = Column(Integer, nullable=True)  # P1a PM 拍板：批次标识（INTEGER，batch 入口 NULL content_id 时按批次去重计数）
     platform = Column(String(50))
     platform_post_id = Column(String(100))
     status = Column(String(20), default='pending')

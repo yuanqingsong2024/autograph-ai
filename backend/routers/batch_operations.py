@@ -545,10 +545,10 @@ async def batch_delete(
         # 决策 18：组织级 ownership——解析当前用户所属组织（一次），
         # 无组织归属 → 403 PLAN_NO_ORG（走 REASON_NO_ORG 语义，不看全部数据）
         from backend.core.database_config import db_manager
-        from backend.services.resource_quota import get_user_org_id
+        from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+            raise PlanNoOrgError(quota_type="publish", action="删除")
 
         # 执行删除（组织级：同组织成员可删，跨组织由 delete_items_by_type
         # 内部过滤并逐个计入 failed + errors）
@@ -607,10 +607,10 @@ async def batch_publish(
         # 决策 18：组织级 ownership——解析当前用户所属组织（一次）；
         # 无组织归属 → 403（publish_items 内预检也会因 org_id=None 拒绝）
         from backend.core.database_config import db_manager
-        from backend.services.resource_quota import get_user_org_id
+        from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+            raise PlanNoOrgError(quota_type="publish", action="发布")
 
         # 执行发布（current_user 为鉴权后身份，额度预检不再信任客户端 options）
         result = await publish_items(
@@ -667,10 +667,10 @@ async def batch_update(
         
         # 决策 18：组织级 ownership——解析当前用户所属组织（一次）
         from backend.core.database_config import db_manager
-        from backend.services.resource_quota import get_user_org_id
+        from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+            raise PlanNoOrgError(quota_type="publish", action="更新")
 
         # 执行更新（组织级：同组织成员可更新，跨组织由 update_items
         # 内部过滤并逐个计入 failed + errors）
@@ -723,10 +723,10 @@ async def validate_batch_operation(
     try:
         # 决策 18：组织级 ownership
         from backend.core.database_config import db_manager
-        from backend.services.resource_quota import get_user_org_id
+        from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+            raise PlanNoOrgError(quota_type="publish", action="校验")
         validation = await validate_ids(ids, content_type, int(current_user["id"]), _org_id)
         
         return {

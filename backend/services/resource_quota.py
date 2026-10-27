@@ -339,14 +339,17 @@ def count_published_contents(
 ) -> int:
     """COUNT(DISTINCT content_id) 按月窗口。month_start 兼容 datetime 或 ISO 字符串。
 
-    NULL 安全口径（PM 决策 13 + 指挥官实跑实证）：
+    NULL 安全口径（PM 决策 13 + PM 拍板升级）：
     `COUNT(DISTINCT x)` 忽略 NULL（标准 SQL 行为）—— batch 入口 content_id 可选
     （BatchPublishRequest.content_id: Optional[int]），不兜底会导致批量发布完全免费。
-    因此用 `COALESCE(content_id, -id)`：有值时按内容去重（决策 13），
-    NULL 时按记录行兜底计 1 次；  -id 保证与真实 content_id（正整数）不冲突。
 
-    口径副作用：一篇批量内容发 3 个平台 = 3 次（而非决策 13 的 1 次）。
-    宁可多计不可漏计（PM 拍板中，若定别的口径再改）。
+    计数键 = `COALESCE(content_id, -COALESCE(batch_id, id))`：
+    - content_id 有值 → 按内容去重（决策 13，一篇发多平台记 1 次）
+    - content_id NULL + batch_id 有值（batch 入口，INTEGER 批次号）→ 按批次去重
+      （同一批次发 3 平台只计 1 次，消除旧 -id 口径「批量更费额度」的副作用）
+    - 双保险：batch_id 也 NULL（存量行/无批次）→ 退回按行计 1 次（不漏计）
+
+    注意：batch_id 必须是 INTEGER（TEXT hex 取负会塌成 0，灾难性少计）。
     """
     if month_start is None:
         start = _month_start_str()
@@ -355,7 +358,7 @@ def count_published_contents(
     else:
         start = str(month_start)
     rows = db.execute_query(
-        "SELECT COUNT(DISTINCT COALESCE(content_id, -id)) AS c FROM publish_records "
+        "SELECT COUNT(DISTINCT COALESCE(content_id, -COALESCE(batch_id, id))) AS c FROM publish_records "
         "WHERE organization_id = ? AND COALESCE(publish_time, created_at) >= ?",
         [org_id, start],
     )
@@ -439,7 +442,7 @@ def check_publish_quota(
     """
     发布额度 checker（PM 决策 9/13/14/14b/12）。
 
-    count = COUNT(DISTINCT content_id) FROM publish_records
+    count = COUNT(DISTINCT COALESCE(content_id, -COALESCE(batch_id, id))) FROM publish_records
             WHERE organization_id=:org AND COALESCE(publish_time, created_at) >= month_start
     超限  = count + delta > max_publish_per_month
     边界：max==0 → 拒绝所有（free 定稿意图）；==-1 → 不限月度总量，但单批 ≤50 仍生效

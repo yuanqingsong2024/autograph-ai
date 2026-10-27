@@ -122,8 +122,7 @@ async def batch_publish(
 
         # P1a：统一写库（根治绕过——原 service 不写 publish_records）
         # 说明：batch 入口无 content_id（前端仅传 title/content），写入时 content_id=NULL，
-        #       由后端在发布成功后按 batch 决定是否回填（去重口径依赖 content_id，
-        #       无 content_id 时按 1 次计，能防绕过但去重粒度受限——P2 可改进）。
+        #       由后端按批次标识去重计数（PM 拍板：batch_id INTEGER 兜底，见计数 SQL）。
         try:
             from backend.core.database_config import db_manager
             _org_rows = db_manager.execute_query(
@@ -131,16 +130,23 @@ async def batch_publish(
                 [int(current_user["id"])],
             )
             _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+            # 批次号：INTEGER（不能直接存 8 位 hex，可能超 32 位上限）。
+            # 取当前最大 batch_id+1，同一批次 N 行共享同一个整数（不同批次不撞）。
+            _batch_rows = db_manager.execute_query(
+                "SELECT COALESCE(MAX(batch_id), 0) AS m FROM publish_records"
+            )
+            _batch_no = int(_batch_rows[0]["m"]) + 1 if _batch_rows else 1
             for r in result.results:
                 db_manager.execute_update(
                     """
                     INSERT INTO publish_records
-                    (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, created_at)
-                    VALUES (?, ?, NULL, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
+                    (user_id, organization_id, content_id, batch_id, platform, platform_post_id, status, publish_time, error_message, created_at)
+                    VALUES (?, ?, NULL, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP)
                     """,
                     [
                         int(current_user["id"]),
                         _org_id,
+                        _batch_no,
                         r.platform,
                         r.post_id,
                         "success" if r.success else "failed",
