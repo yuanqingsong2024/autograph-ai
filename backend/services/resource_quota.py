@@ -683,7 +683,9 @@ def check_and_raise(
             quota_type=feature,
             limit=limit,
             current=usage,
-            plan=cn_plan,
+            # §24 订正版：异常层 details.plan = 机器码（plan_id）；中文名只进 message
+            # （handler 层 PLAN_NAMES_CN 转换响应体 data.plan，前端靠 plan_id 映射）
+            plan=plan_id,
             plan_id=plan_id,
             message=message,
         )
@@ -692,7 +694,8 @@ def check_and_raise(
         quota_type=feature,
         limit=limit,
         current=usage,
-        plan=cn_plan,
+        # §24 订正版：异常层 details.plan = 机器码（plan_id）；中文名只进 message
+        plan=plan_id,
         plan_id=plan_id,
         message=message,
     )
