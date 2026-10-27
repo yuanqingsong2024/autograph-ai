@@ -280,8 +280,45 @@ def test_alembic_single_head_and_upgrade_isolated_db():
 
 
 # ---------------------------------------------------------------------------
-# B 形态硬语义（AC-32/33/34 —— PM 需求单 §14 / 速查表 §39）
+# 测试隔离前置债（PM 决策 32 §39.2/AC-43 —— @orchestrator 派单补）
 # ---------------------------------------------------------------------------
+
+def test_quota_usage_reset_clears_db_rows():
+    """reset_quota_engine_for_tests() 必须清空 quota_usage 表（PM 决策 32 路径 A）。
+
+    ⚠️ 测试隔离前置债：只重置单例（_quota_engine=None）不清 quota_usage 表 →
+    DB 侧跨测试残留 → 一旦切 redis/DB 权威判定模式，共用低值 subject 的老测试
+    必红（test_users_do_not_share_count 等「从 0 开始」用例）。
+    本用例锁住「reset 必须清表」不回退。
+    """
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        # 前置：写入几行 quota_usage（走真实实现路径 consume_or_raise）
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        if not engine._usage_table_available():
+            pytest.skip("quota_usage 表不可用（测试库未建表）→ 本用例不适用")
+        sid = _next_subject_id()
+        async def _consume():
+            await engine.consume_or_raise(f"org:{sid}", "free", "ai_generation", 1)
+        asyncio.run(_consume())
+        rows_before = db_manager.execute_query(
+            "SELECT COUNT(*) c FROM quota_usage WHERE subject_id = ?", [sid]
+        )
+        assert rows_before[0]["c"] == 1, f"前置写入应存在 1 行，实际 {rows_before[0]['c']}"
+
+        # 关键断言：reset 后 quota_usage 表必须清空
+        reset_quota_engine_for_tests()
+        rows_after = db_manager.execute_query(
+            "SELECT COUNT(*) c FROM quota_usage WHERE subject_id = ?", [sid]
+        )
+        assert rows_after[0]["c"] == 0, (
+            "reset_quota_engine_for_tests() 必须清空 quota_usage 表（PM 决策 32 路径 A），"
+            f"实际残留 {rows_after[0]['c']} 行——测试隔离前置债未还，redis 模式切换会复现 P0 污染"
+        )
+    finally:
+        reset_quota_engine_for_tests()
 
 def test_ac32_rebuild_cache_idempotent():
     """AC-32 重建幂等：缓存清空 → 从 quota_usage 重建 == DB 累计；再重建仍相同（非 2N）。
