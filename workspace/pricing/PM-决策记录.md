@@ -332,3 +332,15 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 **结论 3（连带）：REASON_NO_ORG 错误码 = 403 PLAN_NO_ORG（契约第 7 档确认）**：
 - 当前实现仍落 429 PLAN_QUOTA_EXCEEDED（只改了文案没改 code）——@backend 待改，与契约第 7 档对齐
 - 语义：无组织归属属资源维度缺失（非频次超限），403 正确
+
+## 决策 20：P1b 频次型计数权威源（2026-10-27，指挥官架构权衡提问）
+
+**背景**：P1b 频次型（AI 生成/审计）已定走 quota_engine（方案 A，决策 7 物理隔离）；P1a 资源总量型（网站/席位/发布）走 DB 实时 COUNT。两者判定时机不同：DB 实时=立即准确；Redis 计数器=存在漂移/丢数风险（Redis 重启、过期）。实跑确认：quota_engine 纯 Redis + 内存回退，**零 DB 持久层**（无 SQL/会话）——Redis 重启即丢数，无重建路径。
+
+**结论：乙（Redis 判 + DB 兜底校准），计数权威源 = DB**：
+- **判定路径**：Redis 原子计数做快速判定（低延迟、多实例安全）；**临界/定期**用 DB COUNT 校准（重建 Redis 计数、纠正漂移）
+- **权威源 = DB**：Redis 与 DB 不一致时以 DB 为准；Redis 数据可从 DB 重建（幂等），丢数后自动/手动恢复
+- **拒绝甲（纯 Redis）**：额度是商业承诺，Redis 丢数 = 额度虚高 = 用户白用，不可接受
+- **拒绝丙（纯 DB）**：AI 生成高频，每次 COUNT 有 DB 压力；且与 quota_engine 现有架构冲突（已 Redis 化），改造面大
+- **产品语义**：额度是**可对账的商业承诺**，准确性优先于性能；Redis 是性能层、DB 是持久层，二者职责分离
+- **落点**：写入 P1b 契约与门禁——「Redis 判 + DB 兜底校准 + 权威源 DB」；QA 需测 Redis 重建/丢数恢复场景
