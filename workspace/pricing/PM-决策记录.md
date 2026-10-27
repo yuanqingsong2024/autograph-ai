@@ -778,6 +778,25 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 
 **附带发现（知会，不拍板）**：`get_user_org` 已成生产死代码（生产零调用方，剩测试引用）→ 归 P2 清理（删函数 + 改测试），本阶段不动，避免动 @qa 地盘
 
+## 决策 35：P2 范围边界（2026-10-28，P1b 收口后拍板）
+
+**背景**：指挥官 P1b 收口宣告 + P2 待办清单（§68.5，12 项，3 优先级），问「第 1 项（零鉴权 73 条）和第 2 项（246 处 except Exception）工作量都很大——本阶段全做还是先做收银台/付费相关子集」。实跑数据：零鉴权 73 条/24 文件（content_rewriting 6/6、crawler_monitoring 13/13、monitoring 6/6、seo_api_config 5/5、storage 6/6、sort_order 3/3 全裸——多为批量写/删/配置类）；except Exception 全仓 routers 实际 **404 处**（billing 仅 1 处）。
+
+**结论 1：零鉴权 73 条 = P2 全做（不可只做子集）**：
+- 零鉴权是**安全基线**，任何遗漏都是白嫖/数据破坏口——决策 30 已定「修完显式清零」，必须全清
+- 但**按安全优先级分 3 批**：批 1 批量写/删/配置类（content_rewriting/crawler_monitoring/storage/sort_order/workspace）→ 批 2 数据读取/统计类（monitoring/seo_api_config/trending）→ 批 3 剩余散点（api_config/api_keys/batch_operations:1 等）
+- 每一批独立验收（第 10 道门禁扫描归零推进），全部修完 = 显式清零 = 决策 30 收口
+
+**结论 2：except Exception 404 处 = 「收银台/付费相关」子集优先，其余延后**：
+- **P2 第一优先级子集**：billing / payment / subscription / usage_and_cost / 支付回调相关路由的 except Exception —— 付费用户失败看不到原因 = 收入损失 + 信任损失，优先治理
+- 其余 400+ 处（内部工具/后台/CMS/导入导出）记 **P2 延后批次**（系统级技术债，与 22 处裸 HTTPException 同精神：只改影响用户的）
+- 每处修法统一：`except AppException: raise`（契约异常直达）+ `except Exception → HTTPException(500)` 带结构化日志（不再吞栈）
+
+**结论 3：P2 第一优先级 5 项顺序（安全/收入优先）**：① 零鉴权 73 条（全做 3 批）② 收银台子集 except Exception ③ 中间件 503 兜底（决策 34 实施）④ 第 10 道门禁（P2 开工前落地，防改 main.py 无人守门）⑤ 生产库迁移只读核验
+**结论 4：第 10 道门禁 = P2 开工前置**（必须先落地，否则 P2 改 main.py 无人守门——指挥官判断正确，采纳）
+
+**验收判据**（P2 整体）：① 门禁全绿（含第 10 道）+ REAL_EXIT=0 ② 后端全量 0 failed 且 xfail 严格=2 ③ 前端 npm run test 全绿 ④ 零鉴权路由数=0（显式清零）⑤ 新增/修改门禁附「变异样本转红 + 正常路径 REAL_EXIT=0 证据」
+
 ## 决策 33：契约异常类「可接住 + 状态码对」双判据（2026-10-28 根因改写 v2，§46，PM 采纳）
 
 **背景（指挥官实跑生产 app，§46 落盘 3132af85）**：原判断「继承链问题」（AC-45 v1）不成立——方案 Z（让 PlanLimitExceededError 继承 QuotaExceededError）会命中 quota_exceeded_handler → 返回 429 频次型文案 → 违反 §7 归属表，已否决。**真根因**：
