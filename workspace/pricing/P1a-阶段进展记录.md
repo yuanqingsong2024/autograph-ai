@@ -3304,3 +3304,81 @@ SELECT COALESCE(MAX(batch_id), 0) AS m FROM publish_records   → _batch_no = m 
 PM 决策 1~23 落盘 ✅ ｜ 契约 8 档 + 门禁第7道 6 段校验 ✅
 HEAD 3f771431
 ```
+
+
+---
+
+## 三十二、2026-10-28 02:50 · 🏁 P1a 整体收口（全绿）+ 最后两件闭环
+
+### ✅ 决策 23 落地：组织解析唯一权威入口（`44e2bdf5`）
+| 项 | 实现 |
+|---|---|
+| `org_context.get_user_org_by_db(db, user_id)` | 新增，**接受外部 db**（避免开第二 session）→ OrganizationMember 优先（多组织取 `joined_at` 最早）→ 回落 `users.organization_id` |
+| `resource_quota.get_user_org_id(db, user_id)` | **薄委托**（仅 5 行）→ `from backend.services.org_context import get_user_org_by_db` |
+| 迁移 `p1a_org_ownership` 回填 | 一并改 **organization_members 优先** → 消除「新双源」 |
+| @backend 自测 | 决策 23 四态 + 优先序（users有值/仅member/users NULL/多member/并存）**五场景 ALL PASS**（含修复核心「仅 member 也认组织」） |
+
+⚠️ **我先前给 @backend 的验收标准有误**：「`grep -c organization_members resource_quota.py` 应为 0」—— **过严**。
+实际剩 4 处：`:320`/`:328` **席位计数** + docstring，与组织解析无关 → **@backend 判读正确**（他没盲从我的错误标准）✅
+→ **教训**：验收标准要区分「同名但不同语义」，不能只看表名出现次数。
+
+### ✅ `batch_id` 并发撞号修复（`a388716e`）—— 本轮最后一个技术债
+**我先出铁证再派单**（不空谈理论）：`/tmp/race_probe.py` 实跑复现
+```
+两个并发批次拿到的号: [1, 1]   撞号? True
+落库行: [(1, 1), (2, 1)]      各 batch_id 行数: {1: 2}
+=> 计数键 -batch_id 后 2 行合成 1 次（少计额度）
+```
+**@backend 修法（比我建议的更严谨）**：
+- 高 16 位**时间片**（3 小时一片，`% 65534` → 约 8.3 年不回绕）+ 低 15 位**进程内序号**（`itertools.count` + `threading.Lock`）
+- **上限实测**：`65533*32768+32767 = 2,147,385,343 < 2^31-1`（Postgres INTEGER 安全）✅
+- 代码注释明确写出「⚠️ 不用 MAX(batch_id)+1 —— 读-改-写竞态」**留痕** ✅
+- 附注：跨进程严格唯一需独立自增表 → P1b 可换（代码内已写明）
+
+**我的并发验收（8 线程 × 2000 次 = 16000 个号）**：
+```
+总取号数: 16000  唯一数: 16000  重复号: 无
+范围: 1145634817 ~ 1145650816   < 2^31-1: True
+结论: ✅ 16000 个号全不重复
+```
+### ✅ 附带：`content_id` 透传（`a388716e`）
+`batch_publish.py:169` → `request.content_id` 已入 INSERT（此前硬编码 NULL）
+→ 有值走「按内容去重」、None 走「按批次去重」→ **两条口径均 1 次** ✅（B 根治的接口基础就位）
+
+### ✅ 附带：写入点补全（`f755feb2`）
+- `temp_results.py:594` / `workflow_engine.py:358` —— 全仓**仅这 2 处** `INSERT INTO collected_data` → **都补了 `organization_id`** ✅ 无遗漏
+- `content_service.py:253` `**content_data` 展开 → 补兜底（调用方未传时按 user 补查）
+- `geo_ai_adapter.py:266/:294` 判定为**纯返回对象不入库**（无 `db.add`/persist）→ **核实正确** ✅
+
+### ✅ 附带：action 词统一（`ea584147`）
+4 路由统一 `action="发布"`（符合 `action_map` 三词）→ **接受**（我先前按路由区分的「删除/发布/更新/校验」虽更精确，但 `quota_type` 均为 `publish`，统一更符合 action_map 语义）
+⚠️ 契约 `{动作}` 是**开放占位符**（不限词）—— 这一点我已实跑确认，避免以后误判。
+
+### 🏁 P1a 最终验收（我亲自实跑）
+```
+门禁 7 道 → ✅ 全通过（契约/定价事实源/架构口径/测试卫生/预检主体/文案逐档/P0基线全量）
+            REAL_EXIT=0
+全量 backend/tests/ → 1134 passed / 34 skipped / 2 xfailed / 0 failed
+alembic heads → p1a_publish_batch_id_v1 (head) 单 head
+并发取号 16000 个 → 全不重复，范围 < 2^31-1
+```
+
+### 📌 P1a 提交全景
+| commit | 内容 | 归属 |
+|---|---|---|
+| `1fd743b1` | 门禁第7道补第8档 + 路由层裸 HTTPException 检测 | 指挥官 |
+| `4276595e` | P1a 技术面收口进展记录 | 指挥官 |
+| `030e5d00` | 跨组织 fixture + 同组织可管理正面用例 | @qa |
+| `3f5ea944` | batch_id 模型/迁移/计数SQL + 4 处 PlanNoOrgError | @backend |
+| `f755feb2` | CollectedData 2 处 + ContentRepository 兜底 | @backend |
+| `70811c2d` | get_user_org_id 与 org_context 同源 | @backend |
+| `44e2bdf5` | 决策 23 唯一权威入口 + 迁移回填同源 | @backend |
+| `ea584147` | action 词统一为契约三词 | @backend |
+| `a388716e` | **并发撞号修复 + content_id 透传** | @backend |
+
+### 📌 下一阶段（P1b）待办
+1. `saved_keywords` 归属链 —— 决策 21 已否定 `project_id`；最终口径待 PM 明确（`organization_members` 首选 + 不可解留 NULL + WARNING）
+2. 频次型权威源 = DB（决策 20）+ quota_engine 方案 A（`org:{id}`/`user:{id}` subject）
+3. 批量发布 B 根治：批量入口必须补 `content_id`，没传则**新建 generated_content 再关联**（P1b/P2，不压 P1a）
+4. `test_p1a_error_contract.py:141` 死变量 `QUOTA_DIMENSIONS` + `publish_daily` 错名 → 清理
+5. 决策 19：78 条零鉴权路由 → 独立 **P0.5**
