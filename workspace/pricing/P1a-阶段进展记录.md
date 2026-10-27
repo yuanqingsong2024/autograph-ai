@@ -442,3 +442,46 @@ content_id: Optional[int] = None    # ← 可选
   我推荐 **A 止血 + B 根治（P1b/P2）**
 - **门禁**：暂不新增检查项 —— 纯 `content_id` 去重（决策 13）与 `COALESCE` 兜底（安全）字面冲突，
   **等 PM 拍板后再定门禁怎么写**（不写一条会误伤正确实现的检查）
+
+---
+
+## 十五、⭐⭐⭐ 入口侧三处「静默失效」（契约检查查不出，实跑才发现）
+
+契约检查只查**函数签名**，但真正让额度失效的是**调用点**。本轮实跑 `publishing.py` / `batch_publish_service.py` 才发现三处：
+
+### ① 两处都传 `org_id=None`（决策 14 的降级路径）
+
+```python
+# publishing.py:118 / batch_publish_service.py:126
+check_and_raise(db_manager, feature="publish", user_id=..., org_id=None, delta=1)
+```
+→ 走按用户计的降级路径，**组织内多成员共享额度失效**。
+架构禁令见 `docs/design/architecture-pricing-p1.md:158`。
+
+### ② `batch_publish_service.py:121` —— 又一个静默跳过
+
+```python
+if user_id is not None:
+    ...check_and_raise(...)
+# user_id 为 None → 整个额度检查被跳过，直接发布
+```
+与 `org_id=None` **同类**：静默失效，用户可借此绕过。
+→ 取不到身份应当**报错**，不能**静默跳过**。
+
+### ③ `delta=1` —— 批量发布按 N 个平台算，只扣 1
+
+批量发布是 N 个平台（`platforms: list[str]`），预检 `delta=1` → 只扣 1 次额度。
+→ 单批 ≤50 篇的拦截（PM 决策 14b）**根本没生效**。
+→ 扣减数必须 = 实际发布记录条数。
+
+### ④ error_code 语义错（注释层面）
+
+`batch_publish_service.py:120` 注释写「超限抛 PLAN_LIMIT_EXCEEDED」——
+但**发布月度属频次型**，按 PM 决策 B2 必须是 **429 `PLAN_QUOTA_EXCEEDED`**。
+资源总量型（网站/席位/关键词）才用 403 `PLAN_LIMIT_EXCEEDED`。
+
+### 教训
+
+**契约门禁查签名，查不出调用点的语义。**
+签名对了但传 `org_id=None`、传 `delta=1`、包在 `if x is not None:` 里 —— 门禁全绿，实际额度仍可被绕过。
+→ 额度类改造必须**同时**有「签名门禁」+「调用点人工/脚本复核」。
