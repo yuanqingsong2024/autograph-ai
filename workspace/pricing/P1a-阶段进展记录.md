@@ -835,3 +835,106 @@ Starlette 的 handler 查找是 **MRO 顺序**（不是注册顺序），
 且同一个 handler 内部还可能对不同异常类型走不同分支。
 → 正确做法：**实跑真实 app，看最终 HTTP 状态码和响应体**。
 → 本轮我就是因为停在「落到 RFC7807 通用 handler」而误判成 500。
+
+---
+
+## 二十二、⭐⭐ 端到端实跑核验 403/429 出口：发现**两条路径两种响应体结构**
+
+### 实跑方法（真实 app，非推理）
+
+在 `backend.main` 的真实 app 上挂两个临时路由，分别抛两种异常，用 `TestClient` 取**实际响应体**：
+
+| | HTTP | `error_code` | 顶层 `message` | 顶层 `data.*` |
+|---|---|---|---|---|
+| 403 `PlanLimitExceededError` | **403** ✅ | `PLAN_LIMIT_EXCEEDED` ✅ | ❌ **无**（只有 `title`/`detail`） | ❌ **无**（是 `details`） |
+| 429 `PlanQuotaExceededError` | **429** ✅ | `PLAN_QUOTA_EXCEEDED` ✅ | ✅ | ✅ |
+
+403 实际响应体（RFC7807 格式）：
+```json
+{ "type": "https://autograph.ai/errors/PLAN_LIMIT_EXCEEDED",
+  "title": "您的免费版套餐最多支持 1 个网站数量，当前已有 2 个。",
+  "status": 403, "detail": "...", "error_code": "PLAN_LIMIT_EXCEEDED",
+  "details": { "quota_type": "website", "limit": 1, "current": 2,
+               "plan": "免费版", "plan_id": "free", "upgrade_url": "/pricing" } }
+```
+
+### 前端读不到 403 的文案（实查代码）
+
+`frontend/src/utils/error-handler.ts:333`（通用错误提示入口）：
+```ts
+const data = err.response.data;
+customMessage = (data?.detail || data?.message) as string | null;
+```
+→ **只读顶层 `detail` / `message`**。403 顶层两者皆无（只有 `title`）→ `customMessage = null`
+→ **用户看不到「您的免费版套餐最多支持 1 个网站数量，当前已有 2 个」**。
+
+`frontend/src/utils/data-collection-error-handler.ts:404` 更直白：
+```ts
+case 403: return this.getErrorConfig("PERMISSION_DENIED");   // 额度超限 → 当成"权限不足"
+case 429: return this.getErrorConfig("RATE_LIMIT_EXCEEDED");  // 额度超限 → 当成"请求过于频繁"
+```
+→ **引导用户的动作完全错**，且 `upgrade_url` / `plan_id` 在 403 路径拿不到
+→ **「升级套餐可解锁更多」的商业引导链路在 403 上断了**。
+
+### 契约要求
+
+`P1a-实现契约.md:109-140` §四 只规定一种形态：
+顶层 `error_code` + `message` + `data.{quota_type,limit,current,reset_at,plan,plan_id,upgrade_url}`。
+429 ✅；403 ❌。
+
+### 中文替换逻辑只覆盖 429 路径
+
+`main.py:689` 的 `_message_contains_feature` + 中文模板，**只在 `quota_exceeded_handler`（429）里**。
+403 走 `api_response.py` 的 `AppException` 分支 → **原样透出 `exc.message`**。
+→ `PlanLimitExceededError` 未传 message 时默认 `f"{quota_type} 已达上限"` = **「website 已达上限」**
+→ 英文 feature 名暴露给用户。
+→ QA 的红灯用例 `test_limit_error_message_has_chinese_plan_and_no_english` 抓的正是这个。
+
+### ⚠️ 依赖链（关键，之前没人说清）
+
+`git show HEAD:backend/models/api_response.py` → **基线版没有 `AppException` 分支**。
+→ `PlanLimitExceededError` 只继承 `AppException`（`Exception` 分支无专属 handler）
+→ **必须依赖 @backend 新增的 `api_response.py` 改动，403 出口才能透出 403**
+→ **他若不提交这个文件，403 退化为 500**。已在他派单中点名。
+
+### 附带：文案措辞与架构文档 §6.5 有 3 处分歧
+
+| 项 | 架构文档（PM 定稿照抄） | 实现 |
+|---|---|---|
+| 尾部 | 「升级套餐可解锁更多。」 | 「请升级套餐以继续。」 |
+| `limit==0` / `limit==-1` / 单批超限 | 模板**无此三档** | 各自另起一句 |
+| 资源名 | 「网站 / 席位 / 关键词 / 发布 / AI 生成」 | `FEATURE_NAMES_CN` = 「网站数量 / 发布篇数 / 团队席位 / AI 生成次数」→ 套模板得「1 个**网站数量**」 |
+
+→ 已派 @architect 裁决（4 个问题）。文案是**对外口径**，我不自行决定。
+
+### 附带：`FEATURE_NAMES_CN` 缺 P1b 维度
+
+现有 10 项里有 `ai_generation` / `website_audit` / `keyword_expand` 等 ✅，
+但 `main.py:695` 的 `_message_contains_feature` 的 `forbidden` 列表
+**缺 `website_audit` / `keyword`** → P1b 上线后英文名会漏检。已提。
+
+### 附带：@backend 的 `workspace/pricing/backend-fix-verification.md` 已过期
+
+该文件是 **P0 时期**（2026-10-27 01:54，HEAD `1131cb49`）的产物，
+内容是「指挥官报告与实际不符，请查你的环境」。
+- 当时我的环境确实有问题（硬编码主仓路径 + `fileConfig` 禁用 logger），已在 `f4770d1a` 修好
+- 但该文档**引用的是已不存在的 HEAD**，且 §1/§2 写「limits 键数 = 5」
+  → **现在是 6 个 `max_*` 维度**（加了 `max_website_audit_per_month`）
+→ **留着会误导后来人**（会以为存在「环境不一致」问题）。已让 @backend 自行清理或标注废弃。
+
+### 踩坑第 15 条
+
+⭐⭐ **「同一条错误链路」可能有多个出口，必须逐个实跑取响应体**。
+本轮 403 和 429 都"抛配额异常"，但走**两个不同 handler**、输出**两种结构**。
+只测其中一个 → 另一条的问题完全看不见。
+→ 判据：凡涉及错误契约，**必须对每个 error_code / status_code 组合各跑一次真实请求**，
+断言 HTTP 状态码 **+ 响应体顶层字段名 + 嵌套字段名**（字段名不同前端就读不到）。
+→ 同类教训第 3 轮出现：单跑绿 / 全量红 → 「夹具顺序」也是「出口组合」问题。
+
+### 踩坑第 16 条
+
+⭐⭐ **「响应体结构对」≠「前端读得到」**。
+403 路径的 `details.quota_type` / `details.upgrade_url` 都在，
+但前端读的是**顶层** `data.*` / `message` → 字段**位置**不对 = 读不到。
+→ 判据：跨端契约必须**同时**核对「后端输出结构」和「前端读取位置」，
+且要用**字段路径**（`data.upgrade_url`）而非字段名清单来表述。
