@@ -1520,3 +1520,48 @@ INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)
 - @backend 报「8 张单在推进」→ 实跑 grep **关键漏洞一条未修** → 但他**确实在动**（文件有改动）
 - 判据：**回执是自报，实跑是事实**；但发现不符时**先查是不是「还没开始」还是「做了一半」** ——
   后者要换的是**顺序与优先级**，不是重开一轮
+
+---
+
+## 三十一、@architect 二次「产出已完成文档」—— 实跑确认：285 行初版早已入库，且已被两次补强
+
+### ① 实跑核查
+
+```
+$ git rev-list --count 743abdf8..HEAD   →  44          ← 他又落后 44 个 commit
+$ wc -l docs/design/architecture-pricing-p1.md  →  509
+$ git status --porcelain -- docs/design/architecture-pricing-p1.md  →  (空)  ← 工作区干净
+$ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
+  26106290  错误文案终审裁定（补充三档文案 + FEATURE_NAMES_CN 定稿 + 403/429 统一）
+  cee153e2  补强（feature 名=publish、禁 org_id=None、建索引、迁移 PRAGMA 修正）
+  da5fc44b  P1 架构权威文档（285 行初版 = 他这次做的那个）
+```
+→ **他这次的「产出」= `da5fc44b`（早已入库）** → 工作区干净 → **没有覆盖、没有破坏** ✅
+→ 内容已被**两次补强**，比他的初版**更完备** ✅
+
+### ② ✅ 上一单（19→20 条 + 补决策 16）**已完成入库**
+
+`architecture-pricing-p0.md:694` 现为「**20 条**，含 … 15/**16**」✅ **确认通过**。
+
+### ③ ⭐ 他的回执里**一处过时自述**（文档对，认知旧）
+
+他写 `website_audit` = 「只透出不拦截（P0 结论）」→ 实际文档 §3.2 已写 **P1b（频次型）**，
+关键词同 P1b（与 @pm 决策 16 一致）✅ → **文档不用改，改认知**。
+他写「`resource_quota.py` 尚未创建」→ 实际已存在（17744 字节，@backend 09:46 写，未入库）
+→ 文档按「新增正交子系统」表述**无问题** ✅
+
+### ④ 判据：**回执说「我做了 X」时，先查 X 是否已是 HEAD 的一部分**
+
+- 两次连续出现：@backend 报「方案 v3.1」实为旧基线；@architect 报「P1 架构设计单完成」实为旧基线
+- 共同症状：**回执里的 `git log --oneline -1` 停在 3 天前的 commit**
+- ⚠️ 他们**没有造成破坏**（工作区干净、只读核对为主）→ 但**会浪费一整个工作回合**
+- 处置：**不重开一轮**，只发「基线 + 只读复核」单 → 让他把回合用在**核对**而非**重做**
+
+### 踩坑第 30 条
+
+⭐⭐⭐ **代理回执里的 `git log --oneline -1` 是最可靠的「过期信号」**。
+
+- 比「他说完成了什么」更早暴露问题的，是**他报的那个 commit 是不是当前的 HEAD**
+- 本轮 @backend 报 `28625d95`、@architect 报 `743abdf8` → 都差 40+ commit
+- 判据：**看到回执里的 HEAD，先跑 `git rev-list --count <他的HEAD>..HEAD`**；
+  >0 → 他的认知滞后 → 派单第一句就纠正基线，**并把任务从「做」改成「核对」**
