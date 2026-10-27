@@ -1911,3 +1911,91 @@ PM 称「P1a 无缺陷（`get_user_org_id` 只取 id、plan 由 `get_org_plan` �
 `resource_quota.py:528-538` `get_user_org_id` 只返回 `int(org["id"])`，**不取 plan**；`get_org_plan`（`:540+`）独立查 `organizations.plan` 并经 `_normalize_plan` 归一 → **无硬编码 free 路径** ✅
 → 但 ⚠️ `get_user_org_id` 的实现是**薄委托 `get_user_org_by_db`**（`:535-537`）—— 与 PM 新方案「统一用 `get_user_org` 的 ORDER BY 口径」**存在口径分叉风险**：
   `get_user_org_by_db`（`:130`）用 SQL `ORDER BY m.joined_at ASC` ✅ 与 `get_user_org` 同源 → **实际一致**，无缺陷。✅
+
+
+---
+
+## §46 ⭐⭐⭐ 真根因改写：不是「继承链」，是「`AppException` 无 handler」+「路由 except Exception 吞异常」（2026-10-28 04:40 实跑）
+
+### 46.1 触发事件
+@backend 在途版本加了 `except AppException: raise`（`content_optimization.py:143`），但 **继承链**（`PlanLimitExceededError` 仍直接继承 `AppException`）与 **`details.plan` 传中文名** 两点未改。
+指挥官用 **生产 app**（`backend.main:app`）实跑，裁决 = **500 `INTERNAL_ERROR`**。
+
+### 46.2 决定性证据：生产 app 的 handler 注册表
+```
+已注册 handler 的异常类型：
+    starlette.exceptions.HTTPException
+    fastapi.exceptions.RequestValidationError
+    fastapi.exceptions.WebSocketRequestValidationError
+    models.api_response.ConfigError
+    models.api_response.ConfigValidationError
+    models.api_response.ServiceError
+    models.api_response.DatabaseError
+    fastapi.exceptions.HTTPException
+    builtins.Exception          <- 兜底
+    slowapi.errors.RateLimitExceeded
+    core.exceptions.QuotaExceededError
+    backend.core.exceptions.QuotaExceededError
+```
+-> **`main.py` 无任何 `AppException` handler**（`grep -n "AppException" backend/main.py` **零命中**）
+-> `PlanLimitExceededError` 即使被路由 `except AppException: raise` 放行，**也无 handler 可接 -> 落 `builtins.Exception` -> 500**。
+
+### 46.3 生产 app 实跑输出（补 `seo_quota` 表 + patch `services.seo_quota.get_quota_manager`）
+```
+@@@ 生产 app 实跑 status = 500
+@@@ error_code = INTERNAL_ERROR
+@@@ message = '优化失败: 您的免费版最多支持 1 个SEO 优化，当前已有 1 个。升级套餐可解锁更多。'
+@@@ data keys = []          <- 七字段全丢
+@@@ data.plan = None
+@@@ data.plan_id = None
+```
+-> message 是**资源总量型文案** -> 证明抛的确实是 `PlanLimitExceededError`，只是**无 handler**。
+
+### 46.4 ⭐ 缺陷面比「继承链」大 4 倍：4 个契约异常类全部无 handler
+`backend/services/resource_quota.py`：
+| 类 | 行 | 基类 | 状态 |
+|---|---|---|---|
+| `PlanLimitExceededError` | `:100` | `AppException` | 🔴 无 handler -> 500 |
+| `PlanQuotaExceededError` | `:134` | `QuotaExceededError` | ✅ 已注册（`main.py:635`+`:716`）|
+| `PlanFrozenError` | `:166` | `AppException` | 🔴 无 handler -> 500 |
+| `PlanNoOrgError` | `:193` | `AppException` | 🔴 无 handler -> 500 |
+| `PlanIdentityMissingError` | `:221` | `AppException` | 🔴 无 handler -> 500 |
+-> ⭐ **§7 拒绝路径归属表的 403/401 档（`PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED` / `PLAN_NO_ORG` / `PLAN_IDENTITY_MISSING`）在生产全部返回 500** -> 契约整条线没接上。
+
+### 46.5 ⭐ 第二层元凶：路由级 `except Exception` 兜底（247 处）
+`backend/routers/` 内 `except Exception as e: raise HTTPException(status_code=500, ...)` 共 **247 处**。
+-> 本次 `content_optimization.py:142` 一处把契约异常吞成 500（@backend 已加 `except AppException: raise` 修掉）。
+-> ⚠️ **P1b 范围内只有这 1 处需处理**（PM 决策：22 处裸 HTTPException 只改 1 处）；
+-> ⚠️ 其余 246 处是**系统级技术债** -> 记 **P2 遗留项**，不改。
+
+### 46.6 ⭐ 方案 Z 已被否决（重要纠错）
+「让 `PlanLimitExceededError` 继承 `QuotaExceededError`」**不可行**：
+`quota_exceeded_handler` 是**频次型 429** 语义（生成「本月 N 次…额度已用完」文案），
+而 `PlanLimitExceededError` 是**资源总量型 403** -> 复用会返回 **429** -> **违反 §7 拒绝路径归属表**。
+-> ⭐ 正确方向 = **给 `AppException` 建统一契约 handler**（按 `exc.code` 映射状态码/响应体）
+或 **为 4 个类各注册 handler**；已交 @backend 选型。
+
+### 46.7 ⭐ 第 10 道门禁的检测目标因此收窄（重要）
+第 9 道门禁（`scripts/p1b_quota_contract_check.py`）4 项检测全不涉及「异常类能否被 handler 接住」-> **本次缺陷它查不出来**。
+-> ⭐ **第 10 道门禁 = 检测「契约异常类自身或父类在 `main.py` 的 handler 注册集合中」**：
+  - 扫描 8 档契约错误码（`PLAN_LIMIT_EXCEEDED` / `PLAN_QUOTA_EXCEEDED` / `QUOTA_EXCEEDED` / `PLAN_FREEZED` / `PLAN_NO_ORG` / `PLAN_IDENTITY_MISSING` / `BATCH_TOO_LARGE`）
+  - 断言每个对应异常类**自身或父类**出现在 `backend/main.py` 的 `@app.exception_handler(...)` / `app.add_exception_handler(...)` 注册集合中
+  - 否则红
+-> **归属待 @pm 拍板**（已问 @pm / @backend / @qa）。
+
+### 46.8 ⭐ 验收方法论教训（写入门禁/派单纪律）
+**「自建 `FastAPI()` + 自己注册 handler」的验证 = 假绿。**
+@backend 的 AC-25 验证脚本用自建 app + 自注册 handler -> 报「我的实现 OK，是测试夹具问题」-> 实为生产 500。
+-> ⭐ **纪律**：验证异常/拦截/错误体，**必须用生产 app**：
+```python
+from fastapi.testclient import TestClient
+import backend.main as m
+client = TestClient(m.app, raise_server_exceptions=False)
+```
+
+### 46.9 本轮其他核销
+- ✅ PM `88d18e10` 决策 27 缺口 3 修订（`get_user_org` 补 `ORDER BY joined_at ASC`）**实跑核销成立**（`org_context.py:43/107/187` + `:132` SQL 版）；**PM 待派的 4 项全部已落地，无需再派**。
+- ✅ PM `cb0ac71f` 已补 **AC-45**（契约异常类继承链约束）-> 需按 §46.6 修订为「可被 handler 接住」而非「继承链」。
+- ✅ @qa `75276b60`：`details.plan` 断言已回退为 `"pro"`；**xfail 3->2**；`test_quota_gate.py` 两条 message 片段断言保持 ✅。
+- ⭐ @qa / PM 的「`get_user_org_by_db` 硬编码 plan='free'」断言 -> **在当前磁盘已不成立**（`:114/120/138/150/192/198` 全是真实 plan）-> 方向对、时点早，非错判。
+- ⭐ 路径订正：`resolve_quota_subject` 在 `org_context.py:244`（内部调 `get_user_org`）；真实调用方在 **`backend/middleware/quota_middleware.py:157` 与 `:234`**、`backend/routers/quota.py:82`（**非 `backend/services/`**）。
