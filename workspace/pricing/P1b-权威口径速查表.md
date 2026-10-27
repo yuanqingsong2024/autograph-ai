@@ -1801,3 +1801,74 @@ AC-43 路径 A：`reset_quota_engine_for_tests()` 改为**清 `quota_usage` 表*
 | AC-29 探针 | ✅ 响应体 `data.plan='专业版'` / `details.plan='pro'` |
 | 事项③ | ❌ 仍裸 `HTTPException(403)` |
 | 门禁 | 9/9 全绿 |
+
+## §44 ⭐⭐ 事项③ 改完后**实测 500** —— 抓出**双导入路径陷阱**（`PlanLimitExceededError` 不继承 `QuotaExceededError`）
+
+### 44.1 事件
+@backend 把 `content_optimization.py:90` 的裸 `HTTPException(403)` 改成契约内 `PlanLimitExceededError` ✅ 方向正确；
+@qa 已把 `details.plan` 断言**回退为 `"pro"`** ✅（§24 恢复正确，`:22` 只剩 docstring 里的历史说明文字，非 xfail 装饰器）。
+⭐ 全量从 `1169 passed / 3 xfailed` 变为 **`1169 passed / 2 xfailed / 1 failed`** → xfail 已回到 2 ✅，但**新红 1 条**：
+```
+backend/tests/integration/test_content_optimization_routes.py::test_optimize_quota_exhausted_returns_403
+    assert response.status_code == 403
+E   assert 500 == 403
+```
+
+### 44.2 🔴 根因（实跑铁证，不是推测）
+```
+PlanLimitExceededError MRO: ['PlanLimitExceededError', 'AppException', 'Exception', 'BaseException', 'object']
+  isinstance QuotaExceededError = False
+  code = PLAN_LIMIT_EXCEEDED   status = 403
+  details keys = ['contact_sales','current','limit','plan','plan_id','quota_type','upgrade_url']
+```
+→ `PlanLimitExceededError` 定义在 **`backend/services/resource_quota.py:100`**，直接继承 `AppException`，
+   **不继承 `backend/core/exceptions.py:162` 的 `QuotaExceededError`**。
+→ 而 `backend/main.py` 只注册了两个 handler：
+  - `main.py:635` `@app.exception_handler(QuotaExceededError)`（= `core.exceptions` 那个）
+  - `main.py:716` `app.add_exception_handler(_BackendQuotaExceededError, ...)`（双导入路径兜底）
+→ **两个都不是 `PlanLimitExceededError` 的父类** → 落到 `main.py:544` 的 `Exception` handler → **500**。
+→ ⚠️ 这正是 `main.py:625-628` 注释里点名的「**双导入路径**」陷阱（当时为 `QuotaExceededError` 打过补丁），**同一个坑换了个类**。
+
+### 44.3 ⚠️⭐ 第二个问题（同一处改动引入）：`details["plan"]` 变成了**中文名** → 违反 §24
+@backend 的调用：
+```python
+raise PlanLimitExceededError(
+    quota_type="content_optimize", limit=..., current=...,
+    plan=_cn_plan_name(_status_plan),   # ← 中文名！
+    plan_id=_status_plan,                # ← 机器码
+)
+```
+实跑确认：`details.plan = '免费版'`、`details.plan_id = 'free'`。
+→ ⭐ §24 订正版规定：**异常 `details["plan"]` = 机器码**；**中文名只在响应体层**由 `main.py:654` 的 `PLAN_NAMES_CN.get(plan, plan)` 转换。
+→ ⚠️ `details.plan` 已是中文名 → 若 handler 直接把 `details["plan"]` 放进响应体 → 响应体 `data.plan` 会是中文名 ✅ 看似对，
+   但 `plan_id` 兜底逻辑与 `PLAN_NAMES_CN.get(plan, plan)` 映射会**失真**（`PLAN_NAMES_CN` 键是 `pro` 而非「专业版」）。
+→ ⭐ **正确口径**：`PlanLimitExceededError(plan=<机器码>)` → details.plan=机器码 → handler 转中文名。
+
+### 44.4 ⭐ 修复方案（两个都要，缺一不可）
+**① 继承链**：让 `PlanLimitExceededError`（及 `PlanQuotaExceededError`）能被 handler 接住。
+   - ⭐ **方案 A（推荐）**：`PlanLimitExceededError` 改为继承 **`core.exceptions.QuotaExceededError`**（或至少继承一个被 `main.py` 注册的基类），
+     同时**保留自己的 `code="PLAN_LIMIT_EXCEEDED"` 与 `status=403`**（基类是 429 `QUOTA_EXCEEDED` → 必须覆盖）。
+   - **方案 B**：`main.py` **再注册** `PlanLimitExceededError` / `PlanQuotaExceededError` / `PlanFrozenError` / `PlanNoOrgError` 等 → 但**每个类都要单独 handler** → 维护成本高、易漏。
+   - ⭐ **A 更稳**（一处改动覆盖全部子类）。
+**② `details["plan"]` 传机器码**：`plan=_status_plan`（机器码），中文名交给 handler 层转换。
+
+⚠️ **改继承链后必须实跑回归**：`main.py:635` 的 handler 对所有 `QuotaExceededError` 子类生效 → 若 `PlanQuotaExceededError`（429）也继承它，
+   需确认 `code` / `status_code` / `details` 三者都仍是各自契约值（`PLAN_QUOTA_EXCEEDED` 429 / `PLAN_LIMIT_EXCEEDED` 403），
+   且 **第 9 道门禁 [1][2][3] 仍绿**。
+
+### 44.5 当前硬证据
+| 项 | 实跑 |
+|---|---|
+| 后端全量（仓库根）| **1169 passed / 34 skipped / 2 xfailed / 1 failed**（EXIT=1）|
+| 失败用例 | `test_content_optimization_routes.py::test_optimize_quota_exhausted_returns_403` → **500 ≠ 403** |
+| xfail | ✅ **回到 2**（只剩两条 `approval_status` 审批工作流未实现）|
+| AC-40 探针 | ✅ `used=4`；幂等 ✅ 相同（非 2N）|
+| AC-29 探针 | ✅ 响应体 `data.plan='专业版'` / `details.plan='pro'` |
+| 门禁 | 9/9 全绿（**覆盖不到这类「异常类继承链」问题** → 见 §44.6）|
+| 事项③ | ⚠️ 方向对但**未生效**（500）|
+
+### 44.6 ⭐ 建议新增第 10 道门禁：**「契约内异常类必须能被 handler 接住」**
+当前 9 道门禁**没有一道**能发现「抛的异常类不被 `main.py` 注册的 handler 覆盖」→ 只能靠集成测试撞出来（本次即是）。
+→ ⭐ 检测思路（建议交 @architect 或 @backend 实现，**我的门禁脚本任何人不得改动**）：
+  扫描 `backend/services/resource_quota.py` 等处定义的**契约内异常类**（`code` 属于 8 档错误码的）→
+  断言其在 `main.py` 的 `exception_handler` / `add_exception_handler` 注册集合中**有对应类或父类被注册** → 否则红。
