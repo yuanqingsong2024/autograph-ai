@@ -270,7 +270,7 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - [ ] personal/team → pro/agency 兼容迁移完成后，清理旧名与旧 id
 - [ ] 免费版「不包含」4 项在定价页灰字渲染（G5/excluded_features 透出，P0 必修，非 P2）
 
-## 决策 17：降级冻结态（PLAN_FROZEN）产品口径（指挥官实跑发现，2026-10-27）
+## 决策 17：降级冻结态（PLAN_FREEZED）产品口径（指挥官实跑发现，2026-10-27）
 
 **背景事实（实跑确认）**：`PlanFrozenError` 全仓零 `raise`（仅类定义 resource_quota.py:163 + 测试 import），`check_and_raise` 仅两个分支（publish→429、其余→403）——**契约第 6 档「冻结态」在代码里完全不可达**，但决策 15 / 契约 / 文案模板第 6 档均要求存在。
 
@@ -295,9 +295,13 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - 统一语义：**「可缩不可扩」** —— 一切减少存量的操作（删除/移除）放行，一切增加存量的操作（新增/邀请）冻结
 
 ### 错误契约（冻结态）
-- `PLAN_FROZEN`（或沿用 `PLAN_LIMIT_EXCEEDED` 403 语义）？→ **沿用 PLAN_LIMIT_EXCEEDED 403**（冻结本质是资源维度超限的拒新增，与资源总量型同通道；不新增错误码，避免前端兼容面扩大）
+- **错误码 = `PLAN_FREEZED`（403）**（2026-10-27 指挥官纠错后裁定，替换此前「沿用 PLAN_LIMIT_EXCEEDED」的初稿）：
+  - 理由 1：L-09 验收标准（本需求文档 :227）已写 `PLAN_FREEZED`，且它是逐条验收项——改决策 17 与改 L-09 等效，L-09 不改
+  - 理由 2：**前端必须区分两种 403**——普通资源超限（`您的专业版最多支持 5 个网站…`+`升级套餐可解锁更多。`）vs 降级冻结（`您已降级至免费版，当前网站超出上限（3/1）。超限部分已冻结：可查看/编辑，但无法新增。`+`升级即可恢复。`），文案与引导完全不同；共用 `PLAN_LIMIT_EXCEEDED` 前端只能靠字符串匹配才能区分（脆），且「超限部分已冻结」拿到不到结构化信号
+  - 理由 3：前端目前零 `PLAN_FREEZED` 映射（grep frontend/src/ 零命中）——是**新增分支**，不是「改已有分支语义」，「避免兼容面扩大」成本实际很小
+  - 附：实现侧的 `PLAN_FROZEN`（resource_quota.py:169）是拼写错误，一并改 `PLAN_FREEZED`
 - 文案模板第 6 档已定：`您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。` + `升级即可恢复。`
 
 ### 落点
 - 修复规格已由指挥官写入 `workspace/pricing/BACKEND-紧急-先入库.md`（6ea4bb7b）派 @backend；本决策为判定口径输入
-- P1a 收口门禁增加：冻结态可达性（存在真实 raise 路径 + 集成用例断言 PLAN_LIMIT_EXCEEDED 403）
+- P1a 收口门禁增加：冻结态可达性（存在真实 raise 路径 + 集成用例断言 **PLAN_FREEZED 403**）；禁止 `PLAN_FROZEN` 拼写残留
