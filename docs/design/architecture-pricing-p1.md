@@ -354,6 +354,47 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
      - **缺口 1：message 含英文 feature 名**——exceptions.py:166 `f"{quota_type}配额已用尽"` → 用户看到 `ai_generation配额已用尽`，违反 §6.7「message 不得含英文 feature 名」。修法：`QuotaExceededError` 接收**中文资源名**（复用 `FEATURE_NAMES_CN` 唯一来源：`ai_generation`→`AI 生成`、`website_audit`→`网站审计`）+ 套餐名（`PLAN_NAMES_CN`），`data.quota_type` **保持英文**；
      - **缺口 2：`data.plan` / `data.plan_id` 空串**——前端 `planNames.ts` 靠 `plan_id` 映射套餐名 → 空串展示不出被哪档限制。修法：`quota_middleware` 构造 `QuotaExceededError` 时把 `subject.plan`（`resolve_quota_subject` 已返回）传入 → 填入 `data.plan` / `data.plan_id`。
 
+### 6.10 双写一致性与权威源（P1b，2026-10-28 架构裁定）
+
+> **背景（指挥官实跑隔离库，`43d6c114` 速查表 17）**：@backend 批次 1 已落地 `_persist_usage()`（`quota_engine.py:389-425`，挂 `consume_or_raise` 成功路径，memory/redis 均写）：① memory 消耗 1 次 → `quota_usage` 表写入 ✅；② 再消耗 2 次 → `usage_count=3` 原子自增正确 ✅；③ **DB 写失败 → `consume_or_raise` 仍返回成功、DB 计数不动** ⚠️ —— PM 需求 §2.2 ③「消耗点全成功或全回滚」**未落地**。
+
+#### 6.10.1 形态裁定：**选 B（DB 权威源优先）**
+
+| 形态 | 顺序 | DB/Redis 失败后果 | 风险方向 | 裁定 |
+|---|---|---|---|---|
+| A（当前） | 先扣 Redis/memory → 后写 DB | DB 少计（实际消耗 4、DB 记 3） | 用户可多用一点、权威源长期漂移，需对账/补偿（当前没有） | ❌ 
+| **B** | **先写 DB（权威落账）→ 后刷 Redis** | **DB 写成功即消耗成功**；Redis 失败仅缓存丢（可由 DB 重建） | **不会多计、不误拦付费用户** | ✅ **采纳** |
+| C | 跨存储真事务（全成功或全回滚） | 最强一致 | 要求 Redis 与 DB **跨存储事务**（SQLite/PG 下 Redis 难参与本地事务） | ❌ 不现实 |
+
+**裁定理由（架构级）**：
+1. **与决策 24 自洽**：「Redis 重建必须复用现有 key 生成函数」→ 语义上 **DB 是权威源，Redis 只是缓存/加速层**——B 让权威源先落账，Redis 失败不破坏一致性；
+2. **失败方向正确**：B 的失败方向 = 「少扣缓存」（Redis 丢，可由 DB 重建），而非「多记权威」（A 的 DB 少计 / 反向 C 的 Redis 失败误拦）——**不会误拦付费用户**；
+3. **无需跨存储事务**：避免 C 的不可行性——「DB 写成功即消耗成功」把事务边界收缩到单一存储（DB），Redis 异步刷。
+
+#### 6.10.2 B 形态的完整语义（@backend 批次 2 目标形态）
+
+- **执行顺序**：额度判定（**以 DB `quota_usage` 当月累计为准**，Redis 仅读加速、失败回退 DB）→ 未超限 → **先写 DB（原子自增 `ON CONFLICT DO UPDATE`，已实现）** → 成功后刷/扣 Redis → **Redis 失败仅 `logger.error`（缓存丢失可由 DB 幂等重建，不影响消耗成功语义）**；
+- **DB 写失败 ≠ 消耗成功**：DB 写失败 = 消耗**未落账** → `consume_or_raise` 不得返回成功（应抛错/返回失败，调用方按未消耗处理：重试或降级）——**禁止静默成功**（否则权威源与实际消耗永久分裂，退化为 A）；
+- **额度判定依据 = DB 权威值**：超限判定基于 `quota_usage` 当月累计 vs plan limit（而非 Redis 余额）——这是「B 不误拦」的**结构性保证**，不依赖「重建」的偶然性；
+- **当前实现的差距**：`_persist_usage` 现捕获所有异常仅 `logger.error`（A 形态）→ 批次 2 需改为「DB 失败上抛/失败返回」，并调整 `check_and_decrement`/`consume_or_raise` 顺序为 DB 先行。
+
+#### 6.10.3 PM 需求 §2.2 ③ 新表述（转 @pm 修订）
+
+> **原**：「消耗点全成功或全回滚」
+> **建议改为**：「**权威源 DB 写成功即视为消耗成功**；Redis（缓存层）扣减失败记 ERROR 且允许缓存丢失（可由 DB 幂等重建，key 生成函数复用决策 24 约定）；**DB 写失败视为消耗未成功**（不得返回成功，调用方重试/降级）」
+
+#### 6.10.4 对账/重建路径：**P1b 落地**（不留 P3）
+
+- 理由：B 形态正确性的前提 = 「Redis 可从 DB 重建」——**重建逻辑不落地则 B 不完整**（Redis 崩溃后缓存全空 → 每次判定回退 DB → 正确但慢，且「Redis 可重建」承诺悬空）；
+- 范围（决策 24 已限定）：重建 = 从 `quota_usage` 聚合月度累计、复用现有 key 生成函数回填 Redis；**不新建对账表**（PM §3.1「不做管理端告警表/告警中心」）。
+
+#### 6.10.5 失败可观测性
+
+- 保持 `logger.error` 级（`quota_engine.py:424` 现有）✅；
+- **增加可观测指标/告警钩子**（如 Prometheus counter `quota_persist_failures{feature,subject_type}`）——**不新建告警表**（PM §3.1 已定）。
+
+> 边界：本裁定只改架构文档 §6.10；`pricing.json`（Daniel 口径）、`backend/**`（@backend）、`workspace/pricing/`（指挥官/PM）均不动。
+
 ---
 
 ## 7. 拦截点清单（每维度唯一拦截点 + 唯一持久化落点）
