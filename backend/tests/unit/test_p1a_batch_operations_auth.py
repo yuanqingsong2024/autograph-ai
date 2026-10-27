@@ -84,12 +84,17 @@ def authed_client(raw_app):
 # ---------------------------------------------------------------------------
 
 def _seed_users_and_orgs():
-    """创建用户 A / 用户 B 且同属一个 pro 组织（删除后组织额度需释放）。"""
-    org = 997_300_100
+    """创建跨组织用户集（PM 决策 18：ownership = 组织级）
+
+    - 组织 A 997_300_100（pro）→ 用户 A 997_300_001 / 用户 B 997_300_002（同组织）
+    - 组织 B 997_300_200（free）→ 用户 C 997_300_003（跨组织）
+    目的：越权 = **跨组织**才被拒；同组织成员可管理（决策 18 核心语义）。
+    """
+    org_a = 997_300_100
     db_manager.execute_update(
         "INSERT INTO organizations (id, name, plan) VALUES (?, ?, ?) "
         "ON CONFLICT(id) DO UPDATE SET plan=excluded.plan",
-        [org, "bo-test-org", "pro"],
+        [org_a, "bo-test-org", "pro"],
     )
     for uid in (997_300_001, 997_300_002):
         db_manager.execute_update(
@@ -97,35 +102,49 @@ def _seed_users_and_orgs():
             "(id, username, password_hash, organization_id, created_at, updated_at) "
             "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
             "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
-            [uid, f"bo_user_{uid}", "x", org],
+            [uid, f"bo_user_{uid}", "x", org_a],
         )
+    # 组织 B + 用户 C（跨组织）
+    org_b = 997_300_200
+    db_manager.execute_update(
+        "INSERT INTO organizations (id, name, plan) VALUES (?, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET plan=excluded.plan",
+        [org_b, "bo-test-org-2", "free"],
+    )
+    db_manager.execute_update(
+        "INSERT INTO users "
+        "(id, username, password_hash, organization_id, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+        "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
+        [997_300_003, "bo_user_997_300_003", "x", org_b],
+    )
 
 
-def _seed_publish_record(rid, uid, content_id=None):
-    """向 publish_records 插入一条记录（归属 uid）。content_id 可选（NULL 兜底计 1 次口径）。"""
+def _seed_publish_record(rid, uid, content_id=None, org_id=997_300_100):
+    """向 publish_records 插入一条记录。默认组织 A；可传 org_id 造跨组织记录。"""
     db_manager.execute_update(
         "INSERT INTO publish_records "
         "(id, user_id, organization_id, content_id, platform, status, created_at) "
         "VALUES (?, ?, ?, ?, 'weibo', 'success', datetime('now'))",
-        [rid, uid, 997_300_100, content_id if content_id is not None else None],
+        [rid, uid, org_id, content_id if content_id is not None else None],
     )
 
 
-def _seed_generated_content(cid, uid):
-    """向 generated_content 插入一条记录（归属 uid）。"""
+def _seed_generated_content(cid, uid, org_id=997_300_100):
+    """向 generated_content 插入一条记录。organization_id 为决策 18 组织级归属（迁移已落地）。"""
     db_manager.execute_update(
-        "INSERT INTO generated_content (id, user_id, title, content, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, datetime('now'), datetime('now'))",
-        [cid, uid, f"gc-{cid}", "正文"],
+        "INSERT INTO generated_content "
+        "(id, user_id, organization_id, title, content, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+        [cid, uid, org_id, f"gc-{cid}", "正文"],
     )
 
 
 def _cleanup_all():
-    db_manager.execute_update("DELETE FROM publish_records WHERE organization_id = 997_300_100")
-    # generated_content 无 organization_id 列：按 user_id 清理（仅测试用户段）
-    db_manager.execute_update("DELETE FROM generated_content WHERE user_id IN (997_300_001, 997_300_002)")
-    db_manager.execute_update("DELETE FROM users WHERE id IN (997_300_001, 997_300_002)")
-    db_manager.execute_update("DELETE FROM organizations WHERE id = 997_300_100")
+    db_manager.execute_update("DELETE FROM publish_records WHERE organization_id IN (997_300_100, 997_300_200)")
+    db_manager.execute_update("DELETE FROM generated_content WHERE user_id IN (997_300_001, 997_300_002, 997_300_003)")
+    db_manager.execute_update("DELETE FROM users WHERE id IN (997_300_001, 997_300_002, 997_300_003)")
+    db_manager.execute_update("DELETE FROM organizations WHERE id IN (997_300_100, 997_300_200)")
 
 
 @pytest.fixture(autouse=True)
@@ -157,10 +176,14 @@ def test_post_requires_auth(client, path):
 # ---------------------------------------------------------------------------
 
 def test_cannot_delete_other_users_record(authed_client):
-    """用户 A 删除用户 B 的 publish_records → 记录未删 + failed_count + errors 提示无权"""
+    """用户 A 删除**跨组织**用户 C 的 publish_records → 记录未删 + failed_count + errors 提示无权
+
+    PM 决策 18（ownership = 组织级）：同组织成员可管理；**跨组织严格隔离**。
+    这里 C（997_300_003）属组织 B（997_300_200），与 A（组织 A 997_300_100）跨组织 → 必须被拒。
+    """
     _seed_users_and_orgs()
     rid = 997_300_300
-    _seed_publish_record(rid, uid=997_300_002)  # B 的记录
+    _seed_publish_record(rid, uid=997_300_003, org_id=997_300_200)  # C 的记录（跨组织）
 
     resp = authed_client.post(
         "/api/v1/batch/delete",
@@ -175,14 +198,18 @@ def test_cannot_delete_other_users_record(authed_client):
 
     # 记录仍在（未被 A 删）
     rows = db_manager.execute_query("SELECT id FROM publish_records WHERE id = ?", [rid])
-    assert rows, "用户 A 不应删掉用户 B 的记录"
+    assert rows, "用户 A 不应删掉跨组织用户 C 的记录"
 
 
 def test_cannot_publish_other_users_content(authed_client):
-    """用户 A 尝试发布用户 B 的 GeneratedContent → 被拒（越权）"""
+    """用户 A 尝试发布**跨组织**用户 C 的 GeneratedContent → 被拒（越权）
+
+    PM 决策 18（ownership = 组织级）：同组织成员可发布；**跨组织严格隔离**。
+    C 属组织 B（997_300_200），与 A 跨组织 → 必须被拒。
+    """
     _seed_users_and_orgs()
     cid = 997_300_201
-    _seed_generated_content(cid, uid=997_300_002)
+    _seed_generated_content(cid, uid=997_300_003, org_id=997_300_200)  # C 的内容（跨组织）
 
     resp = authed_client.post(
         "/api/v1/batch/publish",
@@ -191,21 +218,25 @@ def test_cannot_publish_other_users_content(authed_client):
     body = resp.json()
     assert resp.status_code == 200, f"响应应成功返回结果，实际 {body}"
     data = body.get("result", body)
-    assert data.get("success_count", 0) == 0, "他人内容不应发布成功"
+    assert data.get("success_count", 0) == 0, "跨组织内容不应发布成功"
 
 
 def test_forged_options_user_id_ignored(authed_client):
-    """伪造 options.user_id=999 → 仍只影响登录用户自己的数据（不回退）"""
+    """伪造 options.user_id=999 → 仍只影响登录用户组织的记录（不回退）
+
+    PM 决策 18 组织级下：A（组织 A）可处理同组织 B 的内容，但**跨组织 C 的内容绝不入列**。
+    伪造 user_id 不能扩大处理范围到其他组织。
+    """
     _seed_users_and_orgs()
     cid_a = 997_300_202
-    cid_b = 997_300_203
-    _seed_generated_content(cid_a, uid=997_300_001)  # A 的
-    _seed_generated_content(cid_b, uid=997_300_002)  # B 的
+    cid_c = 997_300_203
+    _seed_generated_content(cid_a, uid=997_300_001)  # A 的（组织 A）
+    _seed_generated_content(cid_c, uid=997_300_003, org_id=997_300_200)  # C 的（跨组织）
 
     resp = authed_client.post(
         "/api/v1/batch/publish",
         json={
-            "ids": [cid_a, cid_b],
+            "ids": [cid_a, cid_c],
             "content_type": "ai_generation",
             "platforms": ["weibo"],
             "options": {"user_id": 999},  # 伪造
@@ -214,8 +245,7 @@ def test_forged_options_user_id_ignored(authed_client):
     body = resp.json()
     assert resp.status_code == 200, f"响应应成功返回结果，实际 {body}"
     data = body.get("result", body)
-    # options.user_id 不可信；只应处理当前登录用户（A）的记录
-    # （无法确认具体 success 数因发布依赖平台配置，但 B 的记录绝不入列 → 不抛越权错）
+    # options.user_id 不可信；跨组织内容（C）绝不入列 → 不抛越权错、不发布跨组织内容
     assert "errors" in data or "success_count" in data, f"响应应含结构化结果，实际 {data}"
 
 
@@ -244,12 +274,16 @@ def test_delete_own_record_succeeds(authed_client):
 
 
 def test_partial_success_own_and_other_mixed(authed_client):
-    """混合 ids（自己的 + 别人的）→ success_count==1、failed_count==1、语义各自正确"""
+    """混合 ids（自己的 + **跨组织**的）→ success_count==1、failed_count==1、语义各自正确
+
+    PM 决策 18（组织级）：同组织全成功；**跨组织**才计入 failed。
+    own 属组织 A（A 可删）；other 属组织 B（C 的，跨组织）→ 被拒计入 failed。
+    """
     _seed_users_and_orgs()
     rid_own = 997_300_302
     rid_other = 997_300_303
     _seed_publish_record(rid_own, uid=997_300_001)
-    _seed_publish_record(rid_other, uid=997_300_002)
+    _seed_publish_record(rid_other, uid=997_300_003, org_id=997_300_200)  # C 的（跨组织）
 
     resp = authed_client.post(
         "/api/v1/batch/delete",
@@ -258,12 +292,12 @@ def test_partial_success_own_and_other_mixed(authed_client):
     body = resp.json()
     data = body.get("result", body)
     assert data.get("success_count") == 1, f"自己的记录应删除成功，实际 {data}"
-    assert data.get("failed_count") == 1, f"他人的记录应失败计入，实际 {data}"
+    assert data.get("failed_count") == 1, f"跨组织的记录应失败计入，实际 {data}"
 
     own = db_manager.execute_query("SELECT id FROM publish_records WHERE id = ?", [rid_own])
     other = db_manager.execute_query("SELECT id FROM publish_records WHERE id = ?", [rid_other])
     assert not own, "自己的记录应已删"
-    assert other, "他人的记录应保留"
+    assert other, "跨组织的记录应保留"
 
 
 # ---------------------------------------------------------------------------
@@ -293,25 +327,54 @@ def test_delete_own_record_releases_monthly_quota(authed_client):
 
 
 def test_delete_other_record_does_not_change_quota(authed_client):
-    """反向：A 删 B 的记录 → 组织计数不变（锁住「越权删→计数归零→免费版无限发布」洞）"""
+    """反向：A 删**跨组织** C 的记录 → **组织 B 计数不变**（锁「越权删→计数归零→免费版无限发布」洞）
+
+    PM 决策 18 组织级：跨组织删除被拒 → 组织 B（997_300_200）的发布计数必须不变。
+    """
     from backend.services.resource_quota import count_published_contents
 
     _seed_users_and_orgs()
     rid_own = 997_300_306
     rid_other = 997_300_307
     _seed_publish_record(rid_own, uid=997_300_001, content_id=5101)
-    _seed_publish_record(rid_other, uid=997_300_002, content_id=5102)
+    _seed_publish_record(rid_other, uid=997_300_003, org_id=997_300_200, content_id=5102)  # C 的（组织 B）
 
-    before = count_published_contents(db_manager, 997_300_100, None)
-    assert before == 2
+    before_b = count_published_contents(db_manager, 997_300_200, None)
+    assert before_b == 1
 
     resp = authed_client.post(
         "/api/v1/batch/delete",
         json={"ids": [rid_other], "content_type": "publishing", "force": True},
     )
     assert resp.status_code == 200
-    after = count_published_contents(db_manager, 997_300_100, None)
-    assert after == 2, f"越权删除不应改变组织计数，实际 {after}"
+    after_b = count_published_contents(db_manager, 997_300_200, None)
+    assert after_b == 1, f"越权删除不应改变跨组织计数，实际 {after_b}"
+
+    rows = db_manager.execute_query("SELECT id FROM publish_records WHERE id = ?", [rid_other])
+    assert rows, "跨组织记录应保留（未被删）"
+
+
+def test_can_delete_same_org_members_record(authed_client):
+    """同组织成员可管理（PM 决策 18：ownership = 组织级）—— A 可删同组织 B 的记录
+
+    决策 18 核心语义的正面用例：额度按组织扣，权限也按组织判。
+    B（997_300_002）与 A 同属组织 A（997_300_100）→ A 有权删 B 的记录。
+    """
+    _seed_users_and_orgs()
+    rid = 997_300_308
+    _seed_publish_record(rid, uid=997_300_002)  # B 的记录（同组织 A）
+
+    resp = authed_client.post(
+        "/api/v1/batch/delete",
+        json={"ids": [rid], "content_type": "publishing", "force": True},
+    )
+    body = resp.json()
+    assert resp.status_code == 200
+    data = body.get("result", body)
+    assert data["success_count"] == 1, "同组织成员应可管理（组织级 ownership）"
+    assert data["failed_count"] == 0
+    rows = db_manager.execute_query("SELECT id FROM publish_records WHERE id = ?", [rid])
+    assert not rows, "同组织成员的记录应已被删除（决策 18）"
 
 
 def json_dump_errors(errors):
