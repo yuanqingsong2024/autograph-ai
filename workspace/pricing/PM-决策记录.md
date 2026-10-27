@@ -686,7 +686,8 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 
 **结论 2：saved_keywords 存量计数 feature 名统一 = `keyword`**（用户可见 {资源}=关键词）：
 - 原 quota_engine 旧键 `keyword_expand`（关键词扩展）弃用/改名，不混用
-- 中文资源名（FEATURE_NAMES_CN）补 `keyword → 关键词`；「关键词扩展」如仍存在归 P2 待评估，不再与存量关键词混用
+- **决定性证据（实跑 2026-10-28）**：`pricing.json quota_features.by_plan.keyword_expand = None/-1/-1/-1`（free=None、pro+ 不限），而 `limits.max_keywords = 5/50/200/-1`（pro=50、agency=200）→ **keyword_expand 是「关键词扩展」功能、不含 pro/agency 档位，与存量关键词限额（max_keywords）完全是两个量**；P1b 关键词存量拦截必须以 `max_keywords`（5/50/200/-1）为源，走 resource_quota 路径 + 补 `max_keywords → keyword` 映射，**禁止错用 keyword_expand**
+- 中文资源名（FEATURE_NAMES_CN）补 `keyword → 关键词`；「关键词扩展」功能若需额度化归 P2 待评估（届时再定），不再与存量关键词混用
 
 **结论 3：7 个旧 feature（content_optimize/geo_score/citation_check/geo_chat/technical_seo/eeat_analyze/agent_chat）不纳入 P1b**（指挥官撤回裁定需求，P1b 范围 = 6 维）：
 - pricing.json 6 维是 Daniel 定稿口径；新增维度=改定价=红线

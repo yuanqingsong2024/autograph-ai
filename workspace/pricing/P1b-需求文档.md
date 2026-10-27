@@ -149,6 +149,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - 写入点唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（补 `organization_id`，从 get_user_org_by_db 取）
 - 拦截：`seo_keywords.py:68`（POST /seo/keywords/track）接 `max_keywords` 额度校验（free=5 / pro=50 / agency=200 / enterprise=-1）
 - **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（P1b 资源总量型必需，否则按 0 禁用误拒；RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用；`ai_generation`/`website_audit` 频次型走 quota_engine 路径，resource_quota 补映射列 P2（不阻塞 P1b）
+- ⚠️ **限额源**：`limits.max_keywords = 5/50/200/-1`（pro=50、agency=200）为关键词存量**唯一权威源**；`quota_features.by_plan.keyword_expand = None/-1/-1/-1`（free=None、pro+ 不限）是「关键词扩展」功能、**不是**存量关键词限额——**禁止用 keyword_expand 做 P1b 关键词存量拦截**（实跑 2026-10-28）
 - 存量 0 行 → **无需回填**（实跑确认 database/autograph_ai.db saved_keywords=0）
 - 死代码 `repository.save_keywords`（带 project_id）**留桩不处理**
 
