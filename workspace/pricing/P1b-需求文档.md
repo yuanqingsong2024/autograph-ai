@@ -265,6 +265,17 @@ organization_members 首选（UniqueConstraint(org,user)）
 
 > ⚠️ **不得复用 429 频次码表达 403 资源问题**（P1a 已踩：PlanIdentityMissingError 曾错落 429 通道，门禁 [6] 段专门加了「不得落 429」校验）
 
+**§24 三层契约（2026-10-28 指挥官实跑铁证 A/B/C 后固化，唯一改动点 = check_and_raise 传 plan_id 机器码）**：
+
+| 层 | 字段 | 值 | 现状 |
+|---|---|---|---|
+| 异常层 | `exc.details.plan` | **机器码**（free/pro/agency/enterprise）| 🔴 实跑 B/C 路径传中文名（PlanQuotaExceededError='专业版'、PlanLimitExceededError='免费版'）——**唯一需改**：check_and_raise 传 `plan=plan_id` 而非 `plan=cn_plan` |
+| 响应体 | `data.plan` | **中文名**（handler main.py:645-655 已转，不改）| ✅ 已有 |
+| 响应体 | `data.plan_id` | 机器码 | ✅ 已有 |
+| 消息 | `message` | **中文名**（不变）| ✅ 已有 |
+
+> 实跑证据：A 基类 QuotaExceededError details.plan='pro'（机器码 ✅，@qa is_real_tier 断言它）；B PlanQuotaExceededError='专业版' 🔴；C PlanLimitExceededError='免费版' 🔴——**A/B/C 同属异常层 exc.details**，此分层修复**不会打红任何现有断言**（is_real_tier 只断言 A 路径）。
+
 ## 8. 明确排除项（防范围蔓延）
 
 - ❌ P0.5 鉴权加固（78 零鉴权路由，决策 19）——独立阶段，**不并入 P1b**
