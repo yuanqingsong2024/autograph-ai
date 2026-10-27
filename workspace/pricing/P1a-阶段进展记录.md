@@ -1242,3 +1242,71 @@ $ sqlite3 <tmp>/test_autograph.db "SELECT id, username, organization_id FROM use
 - 叠加「id=1 这类被大量硬编码的 id」→ 破坏面被放大
 - 判据：测试种子数据**优先用不冲突的专属 id 段**（如 `900001+`），
   清理条件必须与写入标记**同源**（同一常量），并在 teardown 后**自证已删**
+
+---
+
+## 二十七、实跑比对 @backend 的文案实现：6 档 3 档不符 + 1 个结构性口径错误
+
+### ① 逐档比对（权威 = 实现契约 §4.1 / 架构 §6.5+§6.6）
+
+| 档位 | 权威模板 | @backend 09:46 版 | 判定 |
+|---|---|---|---|
+| 资源总量型超限 | `您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。升级套餐可解锁更多。` | `您的{cn_plan}套餐最多支持 {limit} 个{cn_feature}，当前已有 {usage} 个。请升级套餐以继续。` | ❌ 多「套餐」二字 + 尾部不同 |
+| 功能未包含（0） | `您的{套餐名}不包含{资源}，升级到更高套餐即可使用。` | `您的{cn_plan}套餐不包含…` | ❌ 多「套餐」 |
+| 不设上限（-1） | `您的{套餐名}对{资源}不设上限。` | 同 | ✅ |
+| 频次型用尽（429） | `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。` | 落 `usage >= limit` 分支：`…已达上限（{usage}/{limit}），升级套餐或等待下月重置以继续使用。` | ❌ 四项皆错 |
+| 单批超限 | `单批发布最多{N}篇，当前批次{M}篇。请分批发布。` | 多「（套餐无关硬上限）」括号 | ⚠️ 需逐字一致 |
+| 冻结态 | `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。升级即可恢复。` | **无分支**（`PlanFrozenError` 类已定义未用） | ❌ 缺 |
+
+### ② ⭐ 结构性错误：他用 `usage >= limit` 分档，权威是**按额度类别**分档
+
+他的分支：`REASON_BATCH_TOO_LARGE` → `limit==0` → `limit==-1` → `usage>=limit` → `else`
+
+**问题**：权威分档轴是**额度类别**，不是数值大小：
+
+| 类别 | 维度 | 重置 | 尾部 |
+|---|---|---|---|
+| 资源总量型 | 网站 / 席位 | **不按月重置** | `升级套餐可解锁更多。` |
+| 频次型 | **发布（月度）** / AI 生成 / 网站审计 | 自然月重置 | `额度将于下月1日重置，或升级套餐立即提升。` |
+
+→ **网站/席位与发布共用 `usage>=limit` 分支** → 资源总量型会说出「等待下月重置」→ **语义误导**
+（存量累积型**没有**"下月重置"这回事）
+
+→ 改法：按 feature 判类别
+```python
+FREQUENCY_FEATURES = {"publish", "ai_generation", "website_audit"}
+RESOURCE_FEATURES  = {"website", "seat"}
+```
+判定优先级：`BATCH_TOO_LARGE` → `limit==0` → `limit==-1` → 类别分支
+
+### ③ ⭐ `FEATURE_NAMES_CN` 仍是两份，且**不能反向 import**
+
+实测两份定义：
+```
+backend/services/resource_quota.py:55          FEATURE_NAMES_CN = {...}
+backend/services/resource_quota_service.py:50  FEATURE_NAMES_CN = {...}
+```
+
+⚠️ **依赖方向是单向的**：`resource_quota_service.py` = `from resource_quota import (...)`（re-export）
+→ **`resource_quota.py` 反向 import `resource_quota_service.py` 会成环**
+→ 正解：**唯一来源定在 `resource_quota.py`**，删掉 `resource_quota_service.py:50` 那份、改为 re-export
+→ `main.py` 的 import 路径**不用改**（它 import 的就是 `resource_quota_service`）
+
+→ **教训：删重复定义前必须先看依赖方向**，否则会把「删重复」做成「造循环 import」
+
+### ④ 已改对的部分（保持）
+
+- ✅ `check_and_raise` 按 feature 分流：publish → `PlanQuotaExceededError`(429) / 其他 → `PlanLimitExceededError`(403)
+  → **`PlanQuotaExceededError` 终于被引用**（此前「类定义了但生产代码零引用」已解除）
+- ✅ `publishing.py` 已落 `organization_id`（决策 14 方向正确）
+- ✅ `amount` → `delta`（门禁 [06][14] 转绿）
+
+### 踩坑第 24 条
+
+⭐⭐⭐ **文案实现的分档轴要看权威怎么分，不要按数值大小自己发明分支**。
+
+- 我第一反应也是「`usage>=limit` 是已达上限，`else` 是还能加」→ 看起来自洽
+- 但权威分档轴是**额度类别**（资源总量型 / 频次型）→ 两套轴**语义不同**
+- 判据：**遇到「超限文案」这类分档实现，先确认权威的「分档依据是什么」**——
+  本例是「资源名 + 尾部引导」成对出现，尾部措辞本身就隐含了类别（"下月重置" 只对频次型成立）
+- 与踩坑 19/20/22 同源：**别用自己的直觉替代对权威口径的核对**
