@@ -1020,3 +1020,51 @@ PM 提问「project_id 实际写入来源」→ 答案：**无任何生产写入
 PM 建议「等 P1a 收口后一次性给完整单」→ 指挥官裁定：**不等**。
 @backend 的 P1b 批次 2 已在执行（T2 频次型错误体 5/5 已绿，T3 进行中），§23/§24 已逐条派单。
 → **P1b 完整单现在下**，剩余项一次说清：T3 四处落点 + T4 三条 + B 形态三条 + 重建路径 + §24 修正 + 命名清理。
+
+---
+
+## §27 @frontend P1a 接线核销 + components.d.ts 主张证伪（实跑三次）
+
+> 触发：@frontend 回执「P1a 前端错误契约接线完成 ✅（4de38da7）」
+
+### 27.1 接线成立（实跑核验）
+
+- `frontend/src/utils/error-handler.ts`：`:244 QUOTA_EXCEEDED` / `:252 PLAN_LIMIT_EXCEEDED` / `:260 PLAN_FREEZED` / `:268 PLAN_NO_ORG`；`:22-25` ErrorCode 联合类型；`:376-377` SERVER_ERROR_CODE_MAP
+- 分流优先级：**error_code → HTTP status 兜底 → axios code → message 关键词** ✅
+- `PLAN_NO_ORG` **不生成升级按钮**（避免误导）✅
+- `4de38da7` 在祖先链 ✅（含 `error-handler.ts` + 新增 `src/test/error-handler-p1a.spec.ts`）
+- upgrade_url / contact_sales / 额度语境（current/limit/plan/reset_at）✅
+
+### 27.2 ⚠️ 订正：前端基线 = 222，不是 219
+
+@frontend 回执写「219 passed / 3 skipped」同时写「新增 13 用例」→ 数字自相矛盾。
+实跑（Node v22.22.1）：**20 files / 222 passed / 3 skipped (225)**；
+`--reporter=verbose` 确认 `error-handler-p1a.spec.ts` **已被收集**（单跑 16 passed）。
+→ **222 已含他的 16 个用例**；219 是加新用例**之前**的数。
+
+### 27.3 ⭐ components.d.ts —— @frontend 主张被实跑三重证伪，裁定保持 HEAD
+
+@frontend 主张：「扁平别名被源码模板真实使用 → 1d8a9826 清除版是不完整产物 → 应提交含扁平别名的版本」。
+
+| 证伪 | 实跑证据 |
+|---|---|
+| ① 全是**局部 import**，不需全局登记 | `RichTextEditorAdvanced.vue:89` / `QuickActionPanel.vue:48` / `APIConfigNew/index.vue:107-113` / `GEOChat.vue:132-133` 均为局部 import；`BatchActionBar` **全仓 0 命中** |
+| ② 「build 会重新生成含扁平别名版本」不成立 | 连跑 **2 次** `npm run build`，每次后 `git status --short frontend/components.d.ts` **恒为空**；文件恒等于 HEAD（142 条 `typeof import`，无裸 `BarChart`/`MarkdownPreview`/`GuidePanel`/`TabHeader`） |
+| ③ typecheck 无组件解析错误 | 报错全是既存业务类型错误（`views/Settings/**`、`views/WebsiteAudit/**`），**无一条**与 components.d.ts 相关 |
+
+**裁定**：`frontend/components.d.ts` **保持 HEAD（1d8a9826）不动**。
+- 该文件是**构建产物**（`Components({ dts: true, collapseSamePrefixes: true })` 自动重写），非手写源码
+- 未来 build 若又冒出扁平别名 diff → **不提交**，直接 `git checkout -- frontend/components.d.ts` 还原
+- 根因：那个 diff 是**陈旧残留**（早于 `1d8a9826` 的某次 build 留下的），已被 build 自动清除
+- 根治（可选，不阻塞）：CI 加一步「build 后还原 components.d.ts」
+
+### 27.4 P1b 前端派单（范围很小）
+
+- P1b 前端**零额外工作量**：双 axios 拦截器均已调 `showFriendlyError(err, {showActions:true})` → P1a 的 4 个 errorType 自动覆盖 P1b 新增错误码
+- 仅两件事：① 复核 `QUOTA_EXCEEDED`（429，契约第 4 档）直抛时也命中额度语境（`:359` 已有 `429: "QUOTA_EXCEEDED"` ✅，需实跑确认）② **P1b 定价页文案**（决策 26）：`frontend/src/views/SEO/Pricing.vue` 按 Daniel 口径 —— 免费版 ¥0（1 网站 / 30 次 AI 生成 / 基础 SEO / 5 关键词追踪 / 审计 1 次）、pro ¥99、agency ¥299、enterprise 定制；付费方式**只留信用卡**
+- 禁改 `pricing.json`（有零漂移门禁）；禁碰 `components.d.ts`
+
+### 27.5 待复核风险
+
+`PLAN_NO_ORG` 兼容依赖 @backend 组织级 ownership（决策 18，他正在改 `backend/main.py`）→ 上线后需 @frontend 实跑确认走「联系管理员」而非「升级套餐」
+（原则：**构建成功 ≠ 用户体验正确**）。
