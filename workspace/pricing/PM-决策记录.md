@@ -552,3 +552,58 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 
 ### 📌 结论：P1b 需求单必须新增第 0 项「限额权威源统一」
 否则第 1 项「频次型额度真实生效」会带着错误数值上线 —— **比不做更糟**（用户按错误额度被拦，且不自知）。
+
+
+---
+
+## ⛔ 指挥官自我更正（2026-10-28）：上文「P1b 头号阻塞：限额双源冲突」**大部分不成立**
+
+> **我读完源码即下结论，未实跑 → 结论错误。实跑后必须更正。** 下面这份更正是**以实跑事实为准**，PM/架构师请以此为准，**不要按上文第 0 项实现**。
+
+### ① 「限额双源冲突」❌ **不成立**
+`quota_engine.py:158-188` 有 `_load_pricing_derived_limits()`，从 `pricing.json` 的 **`quota_features.by_plan`** 派生限额表；`:188` `_DERIVED_PLAN_LIMITS`；`:219` `PLAN_LIMITS = _load_plan_limits()`（derived 优先，`:199` 覆盖）。
+
+**实跑验证**（`get_quota_engine().PLAN_LIMITS`，`REDIS_ENABLE=false`）：
+| feature | free | pro | agency | enterprise |
+|---|---|---|---|---|
+| `ai_generation` | **30** ✅ | 1000 ✅ | 5000 ✅ | -1 ✅ |
+| `website_audit` | **1** ✅ | -1 | -1 | -1 |
+| `keyword_expand` | 5 | -1 | -1 | -1 |
+| `geo_score` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat` | 有值 | 有值 | 有值 | 有值 |
+
+→ **运行时限额与 pricing.json 完全一致**，我先前读到的 `ai_generation: 1` 是 `_DEFAULT_PLAN_LIMITS`（`:104`）的**回落兜底值**，只对 `pricing.json` 里 `null`（=定稿未规定）的项生效。
+→ ⭐ **所以「第 0 项：统一限额权威源」不需要做 —— 已统一。** 上文表格中的「差 30 倍 / 反了」**作废**。
+
+### ② 「7 个 feature 无对应维度」❌ **不成立**
+`pricing.json` 的 `quota_features.by_plan` **9 维全齐**（`geo_score`/`website_audit`/`keyword_expand`/`ai_generation`/`citation_check`/`geo_chat`/`technical_seo`/`eeat_analyze`/`agent_chat`），无遗漏 → 上文「需 PM 裁定归入/新增维度」**作废**。
+
+### ③ 「需加启动自检」❌ **已有**
+`quota_engine.py:530-585`：
+- `validate_plan_limits()`：频次型 feature × plan 键齐全性 + **`pricing.json` 键对齐 fail-fast**（`FEATURE_TO_LIMIT_KEY` 取到的 `limit_key` 不在 `plan_limits` 即报错，注释明写「将按 0=禁用处理——须补齐」）；
+- `run_quota_self_check()`：启动自检，失败打 `[F6 自检失败]` 并返回 False。
+→ 我建议的架构级不变量**已实现**，无需新增。
+
+### ✅ 唯一**成立**的缺口（保留）
+`resource_quota.LIMIT_KEY_TO_FEATURE`（`:249-253`）只有 3 键：
+```python
+{"max_websites": "website", "max_publish_per_month": "publish", "max_seats": "seat"}
+```
+→ `ai_generation` / `website_audit` / `keyword*` **查不到** → `get_limit_for_feature`（`:277-281`）走「未知 feature → **按 0 禁用**」分支。
+→ ⚠️ **但影响面需区分两条路径**（这是关键，避免误判严重性）：
+| 路径 | 限额来源 | 现状 |
+|---|---|---|
+| **`quota_engine` 路径**（`require_quota` 依赖）→ `ai_generation.py:62` / `geo_audit.py:84` / `website_audit.py:154` / `keyword_research.py:74` / `geo.py:1000` 等 | `quota_engine.PLAN_LIMITS`（pricing.json 派生） | ✅ **正常**，额度真实生效、值正确 |
+| **`resource_quota` 路径**（P1a 的网站/发布/席位）→ `batch_publish` / `batch_operations` | `resource_quota` + `pricing_service.get_plan_limits()` | ✅ 正常（3 键齐全） |
+→ ⭐ **结论**：**P1b 的频次型额度「拦截」本身已经接好了且值正确**（PM 需求文档 §1.2 说「网站审计未接」是**错的**，实跑 `geo_audit.py:84` 与 `website_audit.py:154` **均已接** `require_quota`）。
+→ ⚠️ **真正缺的不是「接线」，而是**：
+1. **持久化权威源**：现在只写 Redis/memory（`quota_engine`），**没有 `quota_usage` 表** → 重启丢数、Redis 挂了额度归零、无法对账；
+2. **组织级归属**：`resolve_quota_subject(user_id, current_user)` 是**用户/组织混合**解析，与 P1a 组织级口径（决策 23 `org_context.get_user_org_by_db`）是否同源需 @pm 确认；
+3. **错误契约**：`require_quota` 抛的是 `quota_engine` 自己的异常，**是否已映射到 P1a 契约 8 档**（`PLAN_QUOTA_EXCEEDED` 429）需实跑确认 —— 若未映射，则频次型超限**错误码/文案与契约不一致**（前端升级引导可能对不上）。
+4. `resource_quota` 侧那 3 个缺失映射（若 P1b 要让**资源总量型**也支持 `ai_generation`/`website_audit`/`keyword` 三维）**才需要补**；若 P1b 频次型**只走 quota_engine 路径**，则这 3 个映射**不阻塞**（但 `FEATURE_TO_LIMIT_KEY` 与 `FEATURE_NAMES_CN` 的中文资源名仍需统一 `keyword` vs `keyword_expand`）。
+
+### 📌 结论
+- ❌ **撤回**上文「第 0 项：统一限额权威源」—— 已统一，不需要做。
+- ❌ **撤回**上文「7 个 feature 待 PM 裁定」—— 不需要裁定。
+- ⚠️ **上文那张「差 30 倍 / 反了」的对比表作废** —— 那是 `_DEFAULT_PLAN_LIMITS` 回落值，非运行时值。**请勿据此改任何代码或定价。**
+- ✅ 保留上文「决策 24 双写约束」（Redis 可关闭 → 挂 `consume_or_raise` / 原子自增 / 唯一键冲突自增 / 重建复用现有 key）—— 这条**独立成立**。
+- ✅ 保留上文「第 6 项真实范围 = 只改 `content_optimization.py:90` 这 1 处，不动 `main.py:476` 全局处理器」—— 这条**独立成立**。
