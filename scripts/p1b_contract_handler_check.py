@@ -33,6 +33,7 @@ PY = ROOT / "backend"
 MAIN = PY / "main.py"
 EXCEPTIONS = PY / "core" / "exceptions.py"
 QUOTA = PY / "services" / "resource_quota.py"
+CONTRACT_HANDLERS = PY / "core" / "contract_handlers.py"
 
 #: 兜底异常（恒在注册表；可接住判据必须排除，否则恒真 = 假护栏）
 _FALLBACK = {"Exception", "BaseException"}
@@ -62,7 +63,7 @@ def _collect_handler_registered_classes(main_src: str) -> dict:
                     elif isinstance(arg, ast.Attribute):
                         counts[arg.attr] += 1
 
-    for path in (MAIN, QUOTA):
+    for path in (MAIN, QUOTA, CONTRACT_HANDLERS):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             _extract_from_call(node)
@@ -205,6 +206,39 @@ def main() -> int:
         else:
             failures.append(f"{cls_name}: status_code={actual} ≠ 期望 {expect_status}")
             print(f"  ❌ {cls_name}: status_code={actual} ≠ 期望 {expect_status}")
+
+    # ── [3] 响应体形态（§59.6 新增判据：顶层 error_code + status:"error" + 顶层
+    #      data 七字段；禁 error.details 嵌套形态）──
+    print("\n── [3] 响应体形态（§59.6：顶层 error_code/status/data 七字段，禁 error.details 嵌套）──")
+    handlers_src = ""
+    for path in (MAIN, QUOTA, CONTRACT_HANDLERS):
+        try:
+            t = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        if "content={" in t or "content=problem.to_dict()" in t or '"data"' in t:
+            handlers_src += t
+    if not handlers_src:
+        failures.append("未找到响应体构造源码（content=...）")
+        print("  ❌ 未找到响应体构造源码")
+    else:
+        # 顶层 data + error_code + status:"error" 形态
+        has_top_data = "data" in handlers_src
+        has_error_code = "error_code" in handlers_src
+        has_status_error = '"error"' in handlers_src or "'error'" in handlers_src
+        # 禁 error.details 嵌套（AppException.to_dict 的 {"error":{"code","details"...}} 形态）
+        nested = re.search(r'"error"\s*:\s*\{[^}]*"details"', handlers_src)
+        if has_top_data and has_error_code and has_status_error and not nested:
+            print("  ✅ 响应体为契约形态（顶层 error_code/status/data）")
+        else:
+            failures.append(
+                f"响应体形态不符：top_data={has_top_data} error_code={has_error_code} "
+                f"status_error={has_status_error} nested={bool(nested)}"
+            )
+            print(
+                f"  ❌ 响应体形态不符（§59.6）：顶层 data={has_top_data} / error_code={has_error_code} "
+                f"/ status:error={has_status_error} / error.details 嵌套={bool(nested)}"
+            )
 
     # ── 结论 ──
     print("\n" + "═" * 60)
