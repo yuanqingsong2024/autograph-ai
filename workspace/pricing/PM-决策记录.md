@@ -435,3 +435,33 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - 理由 2：P1b 套餐权益最终定稿后一次性对外，避免反复改文案（P1a 已改一轮接线，文案等权益）
 - 例外：`api_access`「完整 API」表述（决策 10/运营约束）= **P2 前置**，随 P2 一并处理，也不在 P1a
 - 落点：P1b 需求单含「Pricing.vue 额度权益文案最终定稿 + 与 error-handler 升级引导一致」；@frontend 已完成接线（5 error_code + 第 8 档 401 按钮），P1b 仅文案
+
+
+---
+
+## 指挥官补充：决策 24 双写约束（2026-10-28 实跑确认，P1b 实现时必须遵守）
+
+> 本节由指挥官实跑 `backend/services/quota_engine.py` 后补入，补充决策 24 的实现约束。**不改决策本身，只补「怎么写才不会错」。**
+
+### ① Redis 可关闭 → 双写不能只挂在 redis 分支
+`quota_engine.py:228-236`：
+```python
+raw = os.getenv("REDIS_ENABLE", os.getenv("REDIS_ENABLED", "false"))
+redis_enabled = str(raw).lower() in ("1", "true", "yes", "on")
+self.backend = "redis" if self.redis_enabled else "memory"
+```
+→ **`REDIS_ENABLE` 默认 false → 默认走 `memory` 后端**（进程内 `self._memory` 字典，**重启即丢**）。
+→ ⚠️ 若双写只写在 redis 分支 → **memory 模式下 `quota_usage` 永远为空 → 权威源恒 0 → 额度永不超**（静默失效，最危险）。
+→ **约束**：DB 写入点必须挂在**与 backend 选择无关的统一消耗逻辑**上 —— `quota_engine.py:390 consume_or_raise` 是统一入口，双写挂这里。
+
+### ② 计数必须原子自增 + 消耗点原子性
+「与 Redis INCR 同点双写」→ 若 INCR 成功但 DB 写失败，重试会**重复计数**。
+→ **约束**：
+- `quota_usage.usage_count` 用 `UPDATE ... SET usage_count = usage_count + :delta WHERE <唯一键>` 的**原子自增**，**禁止读-改-写**；
+- 消耗点必须**要么全成功要么全回滚**（同一 DB 事务内完成校验+自增；Redis 写放在事务提交后，或接受 Redis 为可重建缓存、DB 为准）。
+
+### ③ 唯一约束的幂等语义
+唯一键 `(subject_type, subject_id, feature, month)` 命中时执行 `+delta` 自增（**不是** INSERT 冲突忽略 —— 冲突忽略会导致第二次消耗不计数 = 漏计）。
+
+### ④ Redis 重建口径
+Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, SUM(usage_count) FROM quota_usage WHERE subject_type=? AND subject_id=? AND month=? GROUP BY feature` → **写回 Redis 的 key 必须与现有 key 生成规则完全一致**（复用 `quota_engine` 现有 key 函数，不要另写）。
