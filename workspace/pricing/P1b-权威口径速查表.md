@@ -2584,3 +2584,14 @@ register_contract_handlers(app)   # ← 与生产同源
 - 前端 = **223 passed / 3 skipped / 20 files**；跑完 `components.d.ts` diff = **0 行** ✅
 - 门禁 = **8/9**（唯一红 = P0 基线 = 同一条）
 - 🔴 契约 handler 仍未开工：`backend/core/contract_handlers.py` **不存在** / `main.py` 的 `AppException` = **0** / `register_contract_handlers` 全仓**零命中** / `resource_quota.py:653/673/682` 仍 `plan=cn_plan`
+
+
+### 57.5 ⭐ **裁定：@frontend 的「PLAN_NO_ORG 实跑待办」不成立 —— 现在就能实跑，且不是待办**
+他写「@backend 上线组织级 ownership 后，我会实跑确认 403 PLAN_NO_ORG 走『联系管理员』而非升级按钮 → 届时补一次验证」→ **实跑证伪了这个前提**：
+- ⭐ **`PlanNoOrgError` 已有 4 条真实 raise 路径**（不是「等上线」）：
+  `backend/routers/batch_operations.py:548-551 / :610-613 / :670-673 / :726-729`（批量发布，四处）
+  + `backend/services/resource_quota.py:633`（`check_and_raise` 内部）
+- ⭐ **前端已完整处理**：`frontend/src/utils/error-handler.ts:268`（`PLAN_NO_ORG` 配置）+ `:379` + `:481` 注释「PLAN_NO_ORG 是『加入组织』场景，不走升级引导」+ 单测 `frontend/src/test/error-handler-p1a.spec.ts:142-143`「PLAN_NO_ORG → 无组织型（联系管理员，无升级按钮）」
+→ ⭐ **结论**：① 这**不是待办**，是**现在就能实跑**的验证；② 它**依赖契约 handler 落地**（现在 `batch_operations.py` 的 `PlanNoOrgError` 会落 **500**，因为 `main.py` 无 `AppException` handler）→ 修完 handler 后自然变成 403 → 前端走「联系管理员」；
+→ ⭐ **不是「等组织级 ownership 上线」** —— `organization_id` 缺失**当下**就是 raise 条件。
+→ 📌 **并入第 10 道门禁的实跑校验清单**：5 类契约异常里必须包含 `PlanNoOrgError` → 403 + `PLAN_NO_ORG`。
