@@ -119,3 +119,39 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 3. **事项 ⑦** 甲 / 乙？
 4. **事项 ①** 的频次型文案是否照契约第 3 档模板逐字实现（含「{套餐名}」需 `plan_id`→中文套餐名映射）？
 5. **P0.5**（决策 19，78 条零鉴权路由）**不并入 P1b**，独立阶段 —— 确认？
+
+
+---
+
+## 5. ⭐ P1b 必须新增门禁（否则改了没保护）
+
+### 5.1 现状：P1a 第 7 道门禁**只扫资源总量型实现**
+`scripts/p1a_message_contract_check.py:271-273`：
+```python
+all_frags = collect_string_literals(quota_src) + collect_string_literals(svc_src)
+blob = "\n".join(all_frags)
+full = quota_src + "\n" + svc_src
+```
+→ `quota_src` = `resource_quota.py`、`svc_src` = `resource_quota_service.py`。
+→ **频次型实现（`backend/core/exceptions.py` / `backend/middleware/quota_middleware.py`）完全不在扫描范围** → 实跑 `grep -rn "exceptions.py\|quota_middleware" scripts/p1a_*.py` **无命中**。
+
+### 5.2 后果：第 4 档（频次型用尽）模板**名义存在、实际未落地**
+- 门禁第 4 档模板 = `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。` —— 在 `resource_quota.py` 里有 → **门禁绿** ✅
+- 但**频次型实际走** `QuotaExceededError`（`backend/core/exceptions.py:162-170`）→ 产出 `'ai_generation配额已用尽'` → **与第 4 档模板差距极大**，且**门禁看不见** ❌
+→ ⭐ 这是典型的「**门禁绿 ≠ 功能对**」：P1a 的门禁只证明了**资源总量型**那条路走对了。
+
+### 5.3 P1b 新门禁建议（指挥官维护，仿第 7 道结构）
+新增 `scripts/p1b_quota_contract_check.py`，至少 4 段：
+| 段 | 检查 | 依据 |
+|---|---|---|
+| `[1]` | `QuotaExceededError` 的 message **不得直接插值 `quota_type`**（禁止 `f"{quota_type}配额已用尽"` 形态）→ 必须走中文资源名 | 契约「message 不得含英文 feature 名」+ §6.7 |
+| `[2]` | 频次型 message 必须含第 4 档骨架片段：`本月` / `次` / `额度已用完` / `已用` + 尾部 `额度将于下月1日重置，或升级套餐立即提升。` | 契约第 4 档（`MESSAGE_TEMPLATES[3]`） |
+| `[3]` | 频次型 `data` 必须含 `plan` / `plan_id`（**非空**）+ `upgrade_url` 非空 + `quota_type` 为**英文 machine code** | 实跑发现 `plan`/`plan_id` 为空串 |
+| `[4]` | `quota_usage` 写入点必须在 `consume_or_raise` 路径上（memory 模式也写 DB）+ `usage_count` 原子自增（禁读-改-写）+ 唯一键冲突走自增 | 决策 24 + 指挥官约束 |
+| `[5]` | 组织归属唯一入口：频次型 `resolve_quota_subject` **必须**走 `org_context.get_user_org_by_db`（禁止第二套解析） | 决策 23 |
+
+### 5.4 门禁纪律（沿用 P1a 教训）
+- **失败路径必须自测**（`copytree` 到 `/tmp` 做隔离副本再变异，**绝不动工作区文件**）；
+- 退出码必须**真返回非 0**（禁 `| tail` 吞退出码；用 `> /dev/null 2>&1; echo "REAL_EXIT=$?"`）；
+- 读文件必须防竞态（`_wait_file_stable()`）；
+- **契约先定档 → 实现落地 → 再加门禁校验**（新档位严格按此序，避免红久被忽略）。
