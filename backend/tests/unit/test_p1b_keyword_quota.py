@@ -302,6 +302,35 @@ def test_session_context_org_parsing_returns_real_org_id():
         session.close()
 
 
+def test_org_parsing_returns_real_plan_not_hardcoded_free():
+    """Session 解析返回**真实套餐** plan（防硬编码 free 回归）—— PM §47 期望值。
+
+    ⚠️ §47 实跑（隔离库造 agency 组织 + OrganizationMember）：
+    get_user_org_by_session = {'id': 8001, 'plan': 'agency'}
+    get_user_org_by_db      = {'id': 8001, 'plan': 'agency'}
+    → 两者均返回真实 plan（非硬编码 free）。@backend 已落地：
+    get_user_org_by_session（:176，同源 SQL + ORDER BY joined_at ASC）+
+    get_user_org_by_db 双兼容（:89，if not hasattr(db,'execute_query') → ORM 分支）。
+    本用例断言：Session 解析返回的 plan 是 seed 的真实套餐（agency），
+    同时锁「Session 静默 None」与「硬编码 free」两个回归。
+    """
+    from backend.services.org_context import get_user_org_by_db, get_user_org_by_session
+
+    org_id, user_ids = _seed_org_and_users(org_plan="agency", n_users=1)
+    session = SessionLocal()
+    try:
+        # 两条 Session 兼容解析路径都必须返回真实 plan（agency，非 free）
+        for fn in (get_user_org_by_db, get_user_org_by_session):
+            info = fn(session, user_ids[0])
+            assert info is not None, f"{fn.__name__} Session 解析不得为 None（§11 静默失败）"
+            assert int(info["id"]) == org_id, f"{fn.__name__} 应返回真实 org：{info}"
+            assert info.get("plan") == "agency", (
+                f"{fn.__name__} 应返回真实套餐 plan='agency'（非硬编码 free），实际 {info.get('plan')!r}"
+            )
+    finally:
+        session.close()
+
+
 def test_org_parsing_failure_logs_error_not_silent():
     """归属解析失败必须记日志（PM 决策 25：WARNING + 结构化字段 user_id/reason），禁 except→None 静默。
 
