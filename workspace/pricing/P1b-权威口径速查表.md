@@ -1212,3 +1212,50 @@ api/modules/seo.ts:241  service.post('/seo/keywords/track')
 2. 剩余 2 条 xfailed：删除后额度释放（须**实时 COUNT**）/ `get_user_org` 补 `ORDER BY joined_at ASC`
 3. 定价页文案（@frontend）
 4. 冻结态验收归 P2（决策 31）
+
+## §32 假护栏第二次变异自测（源码扫描型断言的隐蔽失效）+ P1b 收口盘点
+
+### 32.1 ⭐ 案例二：@qa 修复后**仍然无效**（比原版更隐蔽）
+
+**原版**：`src.find("_add_tracked_keyword")` → 命中**函数定义处**（`:24`）→ prefix 无校验 → **假红**
+**修复版**（@qa 改）：`src.find("await _add_tracked_keyword(")` → 命中**调用处**（`:143`）→ 方向正确
+
+⭐ **但变异自测证明仍无效**：
+把 `check_and_raise` 整块移到写入**之后**（`:136` 写入 / `:137` 校验，明确 bug）→ **测试依然 1 passed**。
+
+**根因**：`prefix = src[:add_pos]` 截取**文件前部全部内容**，其中
+`seo_keywords.py:130` 的 `from backend.services.resource_quota import check_and_raise`
+**import 语句本身就含 `check_and_raise` 字符串** → `any(k in prefix ...)` **恒为真** → **顺序完全没被校验**。
+
+⚠️ 比原版更隐蔽：原版至少会因「prefix 无校验」而红；现在**无论顺序如何都绿**。
+
+### 32.2 ⭐ 规则升级（§29 的补充）
+1. **`import` 语句会把函数名字符串带进 prefix** → 用 `in` 做子串判定的扫描型断言，在有 import 的文件里**几乎必然恒真**
+2. ✅ **正解 = AST**：`ast.parse` → `ast.walk` 找 `ast.Call` 节点 → 按 `lineno` 比顺序
+   （AST 方案下 `import` **不产生 `ast.Call` 节点** → 天然免疫）
+3. ⭐ **变异自测是唯一验收标准**：故意破坏顺序 → 断言必须转红。**「测试绿」不等于「护栏有效」**
+4. 变异自测**必须用隔离副本**（技能 `gate-script-self-test-safety`），不得污染工作区
+
+### 32.3 @qa 本轮推进核销（全部成立 ✅）
+- 去掉大量 xfail 标记（T3 关键词系列全绿）
+- ⭐ 新增收紧断言 `assert reason == "LIMIT_REACHED"`（**字面值**，不用常量名）→ 对外契约面正确写法
+- `test_delete_keyword_releases_quota` 改走**资源总量型** `resource_quota.check_and_raise`（原为频次型 `quota_engine.consume_or_raise`）→ **口径正确**（§12 关键词 = 资源总量型），且物理删除 + 实时 COUNT = **删除即释放**（无需手工减计数）
+- 门禁 → **8/8 全绿**（我实跑，P0 基线道「全绿」）
+
+### 32.4 P1b 收口盘点（实跑）
+
+| 范围 | 结果 |
+|---|---|
+| 门禁 | **8/8 全绿** ✅ |
+| 全量 `backend/tests/` | **0 failed**（门禁 P0 基线道全绿） |
+| `test_p1b_*.py` + `test_p1a_*.py` | **115 passed / 1 xfailed / 1 xpassed** |
+| 剩余 xfailed | 1 条：`test_get_user_org_has_order_by_joined_at`（`get_user_org` 补 `ORDER BY joined_at ASC`）→ @backend |
+| 剩余 xpassed | 1 条：`test_get_user_org_by_db_returns_real_plan`（已落地）→ @qa 去标记 |
+| ⭐ 假绿待修 | `test_track_endpoint_quota_check_before_write`（断言恒真）→ @qa 改 AST |
+
+### 32.5 未落地（仅剩 B 形态 + 文案）
+1. ⭐ **B 形态**（架构 §6.10 / 决策 29）：`_persist_usage`（`quota_engine.py:385-450`）仍 A 形态（DB 写失败只 `logger.error` 仍返回消费成功）+ 无 Redis→DB 幂等重建路径
+   - 三条口径：**重建幂等** / **丢数恢复（宁可偏严不可偏松）** / **DB 写失败不得返回成功**
+   - 硬前提：`QUOTA_REDIS_ENABLED` 默认 false → 必须在**内存回退路径**上也正确
+2. **P1b 定价页文案**（@frontend）
+3. 冻结态验收归 P2（决策 31）
