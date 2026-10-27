@@ -135,6 +135,72 @@ role = Column(String(50), nullable=False, default='member')
 
 **`message` 写法**：套餐名 + 当前用量 + 上限 + 升级提示。
 
+### 4.1 ⭐ 文案定稿（@architect 终审裁定，提交 `26106290`，架构文档 §6.5/§6.6）
+
+**逐档固定，实现时照抄，不要自造措辞**：
+
+| 档位 | `message` 模板 | 尾部升级引导 |
+|---|---|---|
+| 资源总量型超限（`limit > 0` 且已超） | `您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。` | `升级套餐可解锁更多。` |
+| 功能未包含（`limit == 0`） | `您的{套餐名}不包含{资源}，` | `升级到更高套餐即可使用。` |
+| 不设上限（`limit == -1`） | `您的{套餐名}对{资源}不设上限。` | **不追加**（无需升级） |
+| 频次型用尽（429） | `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。` | `额度将于下月1日重置，或升级套餐立即提升。` |
+| 单批超限（429 + `BATCH_TOO_LARGE`） | `单批发布最多{N}篇，当前批次{M}篇。` | `请分批发布。` |
+| 冻结态（403 `PLAN_FROZEN`） | `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。` | `升级即可恢复。` |
+
+> ⚠️ 架构文档 §6.6 原文「两种措辞均可用，但同一档内保持一致」**已被指挥官收紧为「逐档固定」**
+> —— 理由：档位是代码分支，确定性映射才能保证同一错误每次文案一致（前端可测、日志可 grep、用户可预期）。
+> **实现方不得留 `if/else` 随机选措辞。**
+
+**`{资源}` = `FEATURE_NAMES_CN` 的值**（定稿）：
+
+| feature | 资源名 | | feature | 资源名 |
+|---|---|---|---|---|
+| `website` / `websites` | **网站** | | `ai_generation` | **AI 生成** |
+| `publish` / `publishes` / `publishing` | **发布** | | `website_audit` | **网站审计** |
+| `seat` / `seats` | **席位** | | `keyword_expand` | **关键词扩展** |
+
+- **不带「数量 / 篇数 / 次数 / 席位」后缀** —— 模板已有 `{N}个` / `{N}次` 提供量词
+  → 避免「1 个**网站数量**」式别扭表达
+- **唯一来源 = `backend/services/resource_quota_service.py` 的 `FEATURE_NAMES_CN`**
+  → **禁止**在 `resource_quota.py` 内联第二份映射
+- **`{套餐名}`** = 中文名：免费版 / 专业版 / 代理版 / 企业版
+
+### 4.2 ⭐ `data.quota_type` 保留英文（终审确认）
+
+- `data.quota_type` = 英文 machine code（`website` / `publish` / `seat`）✅ **不要改**
+- 理由：机器可读字段用英文，用户可见文案用中文；前端 `planNames.ts` 靠 `plan_id` 做展示映射，**不依赖 quota_type**
+
+### 4.3 ⭐ 403/429 响应体统一形态（终审裁定，架构文档 §6.7）
+
+**统一为**（403 与 429 同形）：
+```json
+{ "success": false, "status": "error", "error_code": "...",
+  "message": "中文文案",
+  "data": { "quota_type": "website", "limit": 1, "current": 2, "reset_at": "",
+            "plan": "免费版", "plan_id": "free", "upgrade_url": "/pricing" } }
+```
+
+- 403 路径**必须**有顶层 `error_code` / `message` / `data`
+  → 否则前端 `frontend/src/utils/error-handler.ts:333`（读 `data?.detail || data?.message`）读不到文案，
+  `upgrade_url` / `plan_id` 也取不到 → **升级引导链路断裂**
+- 403 路径**必须补中文替换**，或由 `PlanLimitExceededError` 直接生成中文默认 message
+  （默认 `f"{quota_type} 已达上限"` = 「website 已达上限」→ 违反「message 不得含英文 feature 名」）
+- **复用 `AppException.to_dict()` 结构，不新造错误机制**
+- 现有 `details` / `title` / `status` 字段**不删**（向后兼容），但顶层三个字段**必须有**
+
+### 4.4 403/429 的 error_code 分流（PM 决策 B1/B2）
+
+| 维度 | 类别 | `error_code` | HTTP |
+|---|---|---|---|
+| 网站 / 席位 | 资源总量型 | `PLAN_LIMIT_EXCEEDED` | **403** |
+| **发布（月度）** | 频次型 | `PLAN_QUOTA_EXCEEDED` | **429** |
+| 关键词（P1b） | 资源总量型 | `PLAN_LIMIT_EXCEEDED` | 403 |
+| AI 生成 / 网站审计（P1b） | 频次型 | `PLAN_QUOTA_EXCEEDED` | 429 |
+
+→ `check_and_raise` **必须按 feature 分流抛异常类**，不得一律抛 `PlanLimitExceededError`。
+→ `PlanQuotaExceededError` 类已定义（`resource_quota.py:75`）但**生产代码零引用** —— 必须用上。
+
 ---
 
 ## 五、未知 plan 处理（PM 决策 8b）
