@@ -352,16 +352,36 @@ def test_track_endpoint_quota_check_before_write():
     """POST /seo/keywords/track 的额度校验插在入参解析之后、写入之前。
 
     三种入参形态（Query / Body(dict) / 直传 str）都被拦截（速查表 §6.3）。
+
+    ⚠️ 用 **AST 定位调用节点**（不用字符串 find）——@orchestrator 变异自测证明：
+    字符串扫描是假护栏（`src.find("await _add_tracked_keyword(")` 匹配到 :143 调用，
+    但 prefix 里可能混入其他位置的字样；且把校验移到写入后字符串扫描不红）。
+    AST 按**调用节点精确行号**排序，变异（校验移到写入后）必然被测红。
     """
+    import ast
+
     src = open("backend/routers/seo_keywords.py", encoding="utf-8").read()
-    # 校验必须在 _add_tracked_keyword（写入）调用之前
-    # ⚠️ 用「await _add_tracked_keyword(」找**调用处**（勿用 src.find 裸函数名——
-    #    会匹配到 :24 的 def 定义处，定义之前自然无校验 → 假红）
-    add_pos = src.find("await _add_tracked_keyword(")
-    # 校验调用应在写入之前（require_quota / check_and_raise / check_and_decrement / consume_or_raise）
-    if add_pos < 0:
-        pytest.fail("找不到 _add_tracked_keyword 调用")
-    prefix = src[:add_pos]
-    assert any(k in prefix for k in ("require_quota", "check_and_raise", "check_and_decrement", "consume_or_raise")), (
-        "额度校验必须出现在写入 _add_tracked_keyword 之前（三形态入参共用一处校验）"
+    tree = ast.parse(src)
+
+    quota_call_names = ("check_and_raise", "require_quota", "check_and_decrement", "consume_or_raise")
+
+    # 收集 _add_tracked_keyword 的**调用节点** lineno（不含 def 定义节点）
+    write_calls = []
+    quota_calls = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            f = node.func
+            name = getattr(f, "attr", None) or getattr(f, "id", None)
+            if name == "_add_tracked_keyword":
+                write_calls.append(node.lineno)
+            elif name in quota_call_names:
+                quota_calls.append(node.lineno)
+    # 全文件 AST 收集调用节点：写入 = _add_tracked_keyword(...)（:143），
+    # 校验 = check_and_raise(...)（:135）—— min(quota) < min(write) 即校验在写入前
+    assert write_calls, "找不到 _add_tracked_keyword 调用节点（AST）"
+    assert quota_calls, "找不到额度校验调用节点（check_and_raise 等，AST）"
+    # 校验调用必须出现在写入调用之前（至少有一条 quota 调用早于第一处写入）
+    assert min(quota_calls) < min(write_calls), (
+        f"额度校验行 {sorted(quota_calls)} 必须早于写入行 {sorted(write_calls)}"
+        "（三形态入参共用一处校验；变异自测：校验移到写入后必须红）"
     )
