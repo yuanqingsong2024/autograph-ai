@@ -189,20 +189,45 @@ async def test_quota_gate_covers_all_features():
 
 @pytest.mark.asyncio
 async def test_quota_subject_user_isolation():
-    """验证配额主体是用户而非组织时的隔离"""
+    """验证配额主体是用户而非组织时的隔离
+
+    加固（@orchestrator 2026-10-27）：本用例依赖真实 DB 状态（resolve_quota_subject 会查
+    users.organization_id），全量时序下可能被其他测试种数据影响（曾现 org:1 污染）。
+    改为**自建隔离数据**：临时把 user 1 / user 2 的组织归属置 NULL，断言后对称恢复。
+    """
+    from backend.core.database_config import db_manager
     from backend.services.org_context import resolve_quota_subject
-    
-    # 模拟普通用户（非组织成员）
-    user1 = {"id": 1, "tenant_id": None}
-    subject1 = resolve_quota_subject(1, user1)
-    assert subject1.key == "user:1"
-    assert subject1.plan == "free"
-    
-    # 用户2 应该有不同的配额
-    user2 = {"id": 2, "tenant_id": None}
-    subject2 = resolve_quota_subject(2, user2)
-    assert subject2.key == "user:2"
-    assert subject1.key != subject2.key
+
+    # 备份当前组织归属（可能有其他测试设置过），断言期间置 NULL 保证无影响
+    orig = {}
+    for uid in (1, 2):
+        rows = db_manager.execute_query(
+            "SELECT organization_id FROM users WHERE id = ?", [uid]
+        )
+        orig[uid] = rows[0]["organization_id"] if rows else None
+    try:
+        for uid in (1, 2):
+            db_manager.execute_update(
+                "UPDATE users SET organization_id = NULL WHERE id = ?", [uid]
+            )
+        # 模拟普通用户（非组织成员）
+        user1 = {"id": 1, "tenant_id": None}
+        subject1 = resolve_quota_subject(1, user1)
+        assert subject1.key == "user:1"
+        assert subject1.plan == "free"
+
+        # 用户2 应该有不同的配额
+        user2 = {"id": 2, "tenant_id": None}
+        subject2 = resolve_quota_subject(2, user2)
+        assert subject2.key == "user:2"
+        assert subject1.key != subject2.key
+    finally:
+        # 对称恢复：还原原组织归属，避免影响其他测试
+        for uid, org in orig.items():
+            if org is not None:
+                db_manager.execute_update(
+                    "UPDATE users SET organization_id = ? WHERE id = ?", [org, uid]
+                )
 
 
 @pytest.mark.asyncio

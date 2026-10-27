@@ -12,6 +12,14 @@ from backend.core.database_config import db_manager
 
 @pytest.fixture(autouse=True)
 def _ensure_user_1():
+    """确保用户 1 存在（endpoint smoke 依赖）。
+
+    注意：本 fixture 种 id=1 的 user，但**不带 organization_id 列**（默认 NULL）——
+    避免污染 `test_quota_subject_user_isolation`（期望 user:1 无组织）。
+    teardown 对称清理自己种的行（用专属 username 标记 `smoke_user_1` 精确删除，
+    不误删其他测试创建的同 id 行），防止会话级临时库残留。
+    """
+    created = False
     if not db_manager.execute_query("SELECT id FROM users WHERE id = ?", [1]):
         uname = "smoke_user_1"
         db_manager.execute_update(
@@ -19,10 +27,16 @@ def _ensure_user_1():
             "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             [1, uname, f"{uname}@example.com", "x"],
         )
+        created = True
         if db_manager.db_type == "postgresql":  # 显式 id 插入后推进序列，避免后续自增撞主键
             db_manager.execute_query(
                 "SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users))")
     yield
+    if created:
+        # 对称清理：只删自己种的行（username 精确标记），不动其他测试的数据
+        db_manager.execute_update(
+            "DELETE FROM users WHERE id = 1 AND username = 'smoke_user_1'"
+        )
 
 
 def _ok(resp):
