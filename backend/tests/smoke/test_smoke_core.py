@@ -9,6 +9,7 @@
 import json
 import re
 import pytest
+from pathlib import Path
 from unittest.mock import MagicMock, patch, AsyncMock
 from fastapi.testclient import TestClient
 from fastapi import FastAPI
@@ -280,7 +281,9 @@ def test_citation_tracker_no_official_claim():
     # 引用监测功能检查：搜索源码中是否有"官方引用"等禁止词汇
     import os
 
-    citation_file = "/Volumes/software/new-code/autograph.ai/backend/routers/citation_tracker.py"
+    citation_file = str(
+        Path(__file__).resolve().parent.parent.parent / "routers" / "citation_tracker.py"
+    )
     if os.path.exists(citation_file):
         with open(citation_file, "r") as f:
             content = f.read()
@@ -458,7 +461,7 @@ def test_no_fake_scores_in_routers():
     """S20: 后端 routers 无硬编码样例分（已知 F1 未合入，此测试标记需 F1）"""
     import os
 
-    base_dir = "/Volumes/software/new-code/autograph.ai/backend/routers"
+    base_dir = str(Path(__file__).resolve().parent.parent.parent / "routers")
 
     # 检查的假数据模式（这些是 F1 需要修复的）
     fake_patterns = [

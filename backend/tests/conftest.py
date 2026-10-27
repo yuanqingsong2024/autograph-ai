@@ -33,6 +33,38 @@ for _p in (_BACKEND_DIR, _PROJECT_ROOT):
         sys.path.insert(0, _p)
 
 # =============================================================================
+# 兜底断言：sys.path 前部不得出现「主仓绝对路径」（@orchestrator f4770d1a 后加）
+#
+# 背景：test_agent.py / test_agent_p1.py 曾硬编码
+#   sys.path.insert(0, "/Volumes/software/new-code/autograph.ai")
+# 把主仓代码插到 sys.path 最前 → worktree 里跑全量时 `backend.*` 解析到**主仓**，
+# 主仓没有 `_normalize_plan` 等 P1a 新符号 → ImportError / 行为错乱，且结果与
+# 执行顺序强相关（flaky）。本断言在任何测试执行前 fail-fast：
+# 但凡 sys.path 含主仓路径，立即报错并提示用动态推导（os.path.abspath(__file__)）。
+# =============================================================================
+_MAIN_REPO_ROOT = "/Volumes/software/new-code/autograph.ai"
+_MAIN_REPO_BACKEND = os.path.join(_MAIN_REPO_ROOT, "backend")
+_MAIN_REPO_HARDCODE_SET = (_MAIN_REPO_ROOT, _MAIN_REPO_BACKEND)
+
+
+def _assert_no_main_repo_in_syspath() -> None:
+    for _p in sys.path:
+        # 仅拦截「精确等于主仓根 / 主仓 backend 目录」的 sys.path 项——
+        # 它们会把 backend 包解析到主仓（test_agent.py 曾 insert(0, 这两者））。
+        # ⚠️ 不得用 `in` 匹配：主仓 venv 的 site-packages
+        #   （.../autograph.ai/backend/venv/lib/python3.12/site-packages）是合法依赖路径
+        #   （@orchestrator 指定用主仓 venv 跑测试），含主仓前缀但必须放行。
+        if _p in _MAIN_REPO_HARDCODE_SET:
+            raise RuntimeError(
+                "sys.path 含主仓绝对路径（{!r}）——在 worktree 中会把 backend 包解析到主仓，"
+                "导致 P1a 新代码失效且测试与执行顺序强相关（flaky）。"
+                "请删除硬编码 insert，改用 backend/tests/conftest.py 的动态路径推导。".format(_p)
+            )
+
+
+_assert_no_main_repo_in_syspath()
+
+# =============================================================================
 # 隔离测试库（QA-1016 R1）：测试不再读写仓库里的 database/autograph_ai.db，
 # 改用会话级临时 SQLite，并按 ORM 模型建全表（含 seo_quota / workspace_analysis_snapshots）。
 # 必须在导入 backend.core.database_config 之前设置环境变量。
