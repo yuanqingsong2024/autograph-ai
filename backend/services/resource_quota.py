@@ -180,6 +180,34 @@ class PlanFrozenError(AppException):
             _build_error_details(quota_type, limit, current, plan, plan_id),
         )
 
+
+class PlanNoOrgError(AppException):
+    """账号未归属任何组织（403 PLAN_NO_ORG）—— 组织主体缺失，直接拒
+
+    与策略性超限（PLAN_LIMIT_EXCEEDED / PLAN_QUOTA_EXCEEDED）不同的维度：
+    用户没加入组织 = 账号问题（该去加入组织），不是额度/配额问题（该等下月/升级）。
+    前端据此显示「请加入组织」，不得误显示「额度已用完」。
+    """
+
+    def __init__(
+        self,
+        *,
+        quota_type: str,
+        action: str = "发布",
+        message: Optional[str] = None,
+    ):
+        if message is None:
+            message = (
+                f"当前账号未归属任何组织，无法按组织额度{action}；"
+                f"请联系管理员加入组织后重试。"
+            )
+        super().__init__(
+            message,
+            "PLAN_NO_ORG",
+            403,
+            _build_error_details(quota_type, 0, 0, "", ""),
+        )
+
 # =============================================================================
 # 月度窗口时区（架构 §10 方案 B：可配置 + 默认沿用现状服务器本地日期）
 # =============================================================================
@@ -513,8 +541,12 @@ def check_and_raise(
     cn_feature = _cn_feature_name(feature)
 
     if reason == REASON_NO_ORG:
-        message = (
-            f"当前账号未归属任何组织，无法按组织额度发布；请联系管理员加入组织后重试。"
+        # 账号未归属组织 = 组织主体缺失（403 PLAN_NO_ORG），不是额度/配额超限。
+        # 前端据此显示「请加入组织」，不得误显示「额度已用完」（429 语义）。
+        action_map = {"publish": "发布", "website": "创建网站", "seat": "添加成员"}
+        raise PlanNoOrgError(
+            quota_type=feature,
+            action=action_map.get(feature, "执行此操作"),
         )
     elif reason == REASON_BATCH_TOO_LARGE:
         message = (

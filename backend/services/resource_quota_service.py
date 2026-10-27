@@ -25,6 +25,7 @@ from backend.services.resource_quota import (  # noqa: F401
     PlanLimitExceededError,
     PlanQuotaExceededError,
     PlanFrozenError,
+    PlanNoOrgError,
     get_limit_for_feature,
     get_limits_for_plan,
     count_active_websites,
