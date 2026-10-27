@@ -761,5 +761,6 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 1. 触发时机 = **进程启动必做**（核心）；定时/故障后可选（memory 单进程运行期不丢，@backend 视成本定，启动钩子必须有）
 2. **启动重建幂等**：重建两次结果相同（非 2N，与 AC-32 同语义）
 3. 泛化 rebuild_cache_from_db（memory/redis 通用，复用 _monthly_key + DB 聚合）
+4. **测试隔离 = 前置项（指挥官 2026-10-28 补）**：乙的重建会读 DB → 必须保证测试环境 DB 干净（reset_quota_engine_for_tests 只重置单例不清 quota_usage 表、conftest 未清理 DB 侧 → 老测试共用低值 subject 会读脏）；否则重建把脏值灌进内存
 
-**验收**：AC-40（重启后判定 >= 重启前额度、不得白拿满额）/ AC-41（重建幂等非 2N）/ AC-42（可选：定时/故障后重建行为一致）——已写入 P1b 需求文档 §14
+**验收**：AC-40（重启后判定 >= 重启前额度、不得白拿满额）/ AC-41（重建幂等非 2N）/ AC-42（可选：定时/故障后重建行为一致）/ **AC-43（测试隔离前置：全量 pytest 0 failed + test_users_do_not_share_count 与 gap010/smoke_core 同跑仍绿、顺序无关）**——已写入 P1b 需求文档 §14

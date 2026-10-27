@@ -385,3 +385,4 @@ organization_members 首选（UniqueConstraint(org,user)）
 - [ ] AC-40：memory 默认模式（REDIS_ENABLE=false）下，进程重启后消费判定 >= 重启前额度（从 quota_usage 重建），**不得白拿满额**
 - [ ] AC-41：启动重建幂等：重建两次内存计数相同（非 2N）
 - [ ] AC-42：（可选）定时/故障后重建若实现：行为与启动重建一致（幂等 + 不丢不重）
+- [ ] **AC-43：测试隔离（前置项，指挥官 2026-10-28 补）**——`quota_usage` 表在**测试**环境下必须按测试隔离（清表或独立库/事务回滚），使共用 subject 的老测试不受前序用例残留影响；**触发条件**：引入「启动时从 DB 重建计数」（方向乙）即必须；**背景**：`reset_quota_engine_for_tests()`（quota_engine.py:730-733）只重置单例不清表，conftest.py:134-140 autouse fixture 未清理 DB 侧 → 老测试共用低值 subject（user:1/2、int 1/9）会读脏；**验收**：全量 `pytest backend/tests/ -q` **0 failed**，且 `test_users_do_not_share_count`（test_quota_gate.py）在**与 gap010/smoke_core 同跑**时仍为绿（顺序无关）
