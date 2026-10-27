@@ -381,3 +381,18 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - 否决 B（连前端页面做）：不必要（已接入且全局契约已承载提示），仅若需「额度说明展示」可后续优化，非 P1b 阻塞
 - 否决 C（暂缓 max_keywords）：关键词有真实用户入口（页面存在、可加/删追踪），**max_keywords 拦截是真需求不是空承诺**；后端拦截是上线前置（防直接 API 调用绕过）
 - 附带：死代码 `repository.save_keywords` **留桩不处理**（删除会扩大 diff；P1b 后续清理项）
+
+## 决策 23：组织解析唯一入口（双源统一，2026-10-27，指挥官架构级发现）
+
+**背景（实跑确认）**：存在**两个不同源的 org 解析函数**：
+- `org_context.get_user_org(user_id)`（org_context.py:23）= **OrganizationMember 优先 → 回落 User.organization_id**（决策 16 权威口径）
+- `resource_quota.get_user_org_id(db, user_id)`（resource_quota.py:449）= **只查 users.organization_id**（非权威）
+- 后果：用户仅 OrganizationMember 有登记、users.organization_id 为 NULL 时——迁移回填（d7fbddd8 已按决策 16 同源）正确、运行时 get_user_org_id 返回 None → 403 全量误拒（「回填对了、运行时却认不出组织」）
+- 当前主库：users=2、organization_members=0 → **无实际影响，上线会炸**（严重度中）
+
+**结论：`org_context.get_user_org` 定为组织解析唯一权威入口，`resource_quota.get_user_org_id` 改为薄委托**：
+- 所有维度（网站/席位/发布/关键词）统一走唯一入口 → 归属链一致，P1b 关键词归属不会复制此坑
+- `resource_quota.get_user_org_id` 保留签名（接受 db 参数）仅为兼容，内部委托 org_context 等效逻辑（需后端提供接受 db 的变体，因 org_context 版自开 SessionLocal）
+- 签名差异：resource_quota 版接受 db，org_context 版自开 SessionLocal → @backend 需做一个接受 db 的变体
+- 落地核验：两个函数在多种用户态下返回值一致（users 有值 / 只有 member / 都无 / 多组织）
+- **P1b 前置**：关键词归属链（决策 16）落地时复用唯一入口，禁止再出现第三套解析
