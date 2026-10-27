@@ -2951,3 +2951,54 @@ XFAIL test_publishing_routes.py::…::test_batch_publish_blocked_by_approval_sta
 - 🔴 `backend/core/contract_handlers.py` **不存在** → ⭐ **【本就不需要】**（§62.3）
 - 队列积压：@backend **14** / @qa **14** / @frontend **0** ✅ / @pm **0** ✅
 - 主仓 `autograph.ai` 未解决 merge 冲突（`components.d.ts`，Daniel 的 openseo-mcp 项目线）→ ⛔ **不处置**
+
+---
+
+## §64 ⭐⭐ @backend `api_response.py` 在途改动核销（高质量，补上我漏掉的一环）+ 双映射副本隐患
+
+### 64.1 ✅ **@backend 在途 `backend/models/api_response.py` 核销通过（实跑 38 passed，零副作用）**
+他新增 `_cn_plan_name_for_response(plan)` → 在 **`from_error` 的 `data.plan` 处**做中文名转换：
+```python
+"plan": _cn_plan_name_for_response(_details.get("plan", "")),
+```
+→ ⭐⭐⭐ **这是正解，且比我原方案更根本**：
+> 我 §59/§62 让「改 `check_and_raise` 传机器码 + 在 handler 层查表转中文名」→ 他改成**在唯一的响应体构造点（`from_error`）统一转换** → ⭐ **对所有 `AppException` 生效**（不只 `PlanLimitExceededError`）→ **一处改动覆盖全部契约异常**。
+→ ⭐ 且他明确写了「`details.plan` 保持机器码（§24）；此处仅响应体展示层转换」→ **两层分离正确**。
+→ ⭐ 且「对已传中文名的调用方幂等」→ 兼容旧调用点。
+
+**实跑验证**：
+```
+backend/tests/unit/test_p1a_error_contract.py + test_p1b_quota_contract.py  ->  38 passed ✅
+```
+→ ⭐ **零副作用**（这正是我担心的「改 `from_error` 会打红既有断言」→ 未发生）。
+
+### 64.2 ⭐⭐⭐ **新发现：`PLAN_NAMES_CN` 存在【两份副本】**
+实跑：
+```
+backend.services.resource_quota_service.PLAN_NAMES_CN = {free:免费版, pro:专业版, agency:代理版, enterprise:企业版}
+backend.services.resource_quota.PLAN_NAMES_CN           -> IMPORT-ERROR（该模块【没有】此常量）
+SAME OBJECT? False   EQUAL? False
+```
+→ ⭐ **结构事实**：`PLAN_NAMES_CN` **只定义在 `resource_quota_service.py`**（= re-export 垫片里**自己定义的一份**，不是从 `resource_quota` 转出）；
+→ 而 `backend/services/resource_quota.py` 里的 `_cn_plan_name(plan)` 是**另一份本地实现**；
+→ ⭐⭐ **两份映射副本** → ⚠️ **漂移风险**：改一处漏一处 → 响应体中文名与异常 message 中文名会不一致。
+→ 📌 **建议（记 P1b 收口后 / P2）**：把 `PLAN_NAMES_CN` 与 `FEATURE_NAMES_CN` **收敛到单一权威模块**（建议 `backend/services/resource_quota.py`），`resource_quota_service.py` 只做 re-export（它本来就是垫片）。→ ⭐ **本轮不必动**（避免扩大在途面），但**记 P2**。
+
+### 64.3 ⭐⭐⭐ **唯一剩余缺口：`check_and_raise` 三处仍传中文名**
+实跑 `backend/services/resource_quota.py`（在途行号 `:664` / `:684` / `:693`）：
+```python
+raise PlanFrozenError(...,      plan=cn_plan, plan_id=plan_id)   # :664
+raise PlanQuotaExceededError(..., plan=cn_plan, plan_id=plan_id) # :684
+raise PlanLimitExceededError(...,  plan=cn_plan, plan_id=plan_id) # :693
+```
+→ `cn_plan` = 本地 `_cn_plan_name(plan)` = **中文名** → ⚠️ **违 §24**（异常层 `details["plan"]` 必须是**机器码**）→ ⭐ **响应体 `data.plan` 已是中文名（他的 `from_error` 改动）→ `details.plan` 是中文名 → **两层语义错位**：异常层泄漏中文名。
+→ 📌 **改法（三处）**：`plan=cn_plan` → **`plan=plan_id`**（机器码）。
+> ⭐ 改动后：`details["plan"] = 'free'`（机器码）→ `from_error` 转中文名 → `data.plan = '免费版'` ✅；`message` 已用 `cn_plan` → 仍是中文名 ✅ → **三层分层完全成立**。
+> ⭐ **注意 `PlanFrozenError`（:664）也要改** —— 它同样带 `plan`。
+
+### 64.4 ⭐ **当前基线（我实跑校准，HEAD=`de08a912`，含在途）**
+- 契约测试 = **38 passed** ✅（`test_p1a_error_contract.py` + `test_p1b_quota_contract.py`）
+- 门禁 = **8/9**（`REAL_EXIT=1` ✅ 正确）；唯一红 = `test_content_optimization_routes.py::…::test_optimize_quota_exhausted_returns_403`（**@qa 未改该文件** → 仍自建 `FastAPI()`）
+- 全量（上一轮实测）= **1 failed / 1178 passed / 34 skipped / 2 xfailed**
+- 收口只差 **2 件**：① @backend `check_and_raise` 三处 `plan=cn_plan` → `plan=plan_id`；② @qa `test_content_optimization_routes.py:190` 改用生产 app
+- 🔴 `scripts/p1b_quota_contract_check.py` 是**第 9 道**（已存在）；**第 10 道脚本仍待 @qa 落地**（`scripts/p1b_*.py`）
