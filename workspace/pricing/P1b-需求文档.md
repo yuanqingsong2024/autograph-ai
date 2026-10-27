@@ -84,6 +84,7 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
   ① **可接住**：契约异常类自身或父类必须出现在 `backend/main.py` 的 handler 注册集合中（`@app.exception_handler(...)`），否则落 Exception handler → **500**（本次根因：main.py 无 AppException handler，PlanLimitExceededError/PlanFrozenError/PlanNoOrgError/PlanIdentityMissingError 全继承 AppException → 生产全部 500 INTERNAL_ERROR，§7 的 403/401 整条线没接上）
   ② **状态码对**：接住后对 PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG 返回 **403**、PLAN_IDENTITY_MISSING 返回 **401**、PLAN_QUOTA_EXCEEDED/QUOTA_EXCEEDED 返回 **429**（不得复用频次型 handler 表达资源型，防 §7 归属漂移）
   - 验证必须用**生产 app**：`TestClient(backend.main.app, raise_server_exceptions=False)`（自建 FastAPI + 自己注册 handler = 假绿，AC-29 handler 用例同律）；**背景**：实跑生产 app 抛 PlanLimitExceededError → status=500、error_code=INTERNAL_ERROR、data keys=[]（七字段全丢）
+- [ ] **AC-46（指挥官建议加，治本「自建 app 假绿」）：契约 handler 必须可复用（注册逻辑可被测试 import），测试与生产同源**——AC-29/AC-45 验证必须用生产 app（`TestClient(backend.main.app, raise_server_exceptions=False)`），禁止「自建 FastAPI + 自己注册 handler」（@backend AC-25 曾踩：报「实现 OK 测试夹具问题」实为生产 500）；handler 注册逻辑放可 import 模块（非 main.py 启动副作用），测试直接复用生产注册
 - [ ] **AC-39：归属链不可解 = WARNING + 结构化字段（决策 25 门禁化）**——`get_user_org` / `get_user_org_by_db` / `get_user_org_by_session` 三处函数级回落链末尾 `return None` 之前必须有 `logger.warning(..., extra={"user_id": ..., "reason": "ambiguous_org"})`；**`except` 块内的 `return None` 不在范围内**（no such table=合法容错，其他异常=真失败 ERROR 语义）；**不做告警中心**
 
 ### 1.6 ⭐ 真缺口实施细节：频次型错误契约三缺口修复（决策 27，验收标准见 §1.5 AC-28~AC-31）
