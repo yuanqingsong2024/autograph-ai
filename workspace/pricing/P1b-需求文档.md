@@ -76,7 +76,7 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 - [ ] AC-6：Redis 不可用/关闭（memory 模式）时，DB 权威源仍正确计数拦截（指挥官约束①）
 - [ ] AC-7：Redis 重启丢数后，从 quota_usage COUNT 幂等重建（决策 20/24；QA 测重建场景）
 - [ ] AC-28：频次型超限响应 message 全中文（含「AI 生成/网站审计」资源名），无英文 feature 名（硬红线；决策 27 缺口 1）
-- [ ] AC-29：data.plan（免费版/专业版中文名）/ data.plan_id（free/pro/agency/enterprise）非空，前端 planNames.ts 映射正常（决策 27 缺口 2）
+- [ ] **AC-29（验收点 = 响应体层，2026-10-28 指挥官澄清）**：响应体 `data.plan`（免费版/专业版中文名）/ `data.plan_id`（free/pro/agency/enterprise）非空，前端 planNames.ts 映射正常（决策 27 缺口 2）——**验收对象 = 全局 handler 的 JSON 输出**（`main.py:630+` quota_exceeded_handler：`plan = details.get("plan")` 取机器码 → `PLAN_NAMES_CN.get(plan)` 转中文名），**不是异常对象 `details.plan`**（details.plan 保持机器码，若已是中文名则 handler 的 PLAN_NAMES_CN 映射会失真）；@qa 断言须测 handler 层 JSONResponse，**不得把 details.plan 断言为中文名**（§24 订正版 a5a15b0b）
 - [ ] AC-30：`get_user_org` 补 `ORDER BY joined_at ASC` 后，实跑验证多组织用户两条路径选到同一 org（用户态矩阵：users 有值 / 只有 member / 都无 / 多组织 → 与 P1a 资源总量型同主体）；`require_quota` 依赖签名与 17 个频次路由**零变更**（决策 27 缺口 3）
 - [ ] AC-31：AC-1~7 回归（错误码/文案/值不变的前提）
 - [ ] **AC-38：频次型文案模板唯一来源（指挥官 2026-10-28 第 9 道门禁补强）**——模板放 service 层唯一处（`_build_frequency_message`），`exceptions.py` 与 `resource_quota.py` 共用（惰性 import 避免循环依赖）；**不传 message 的 fallback 路径也必须输出中文套餐名**——直接消灭双份实现的可能性（比「两份模板行为一致」更硬）
