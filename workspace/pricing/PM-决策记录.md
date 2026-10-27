@@ -305,3 +305,30 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 ### 落点
 - 修复规格已由指挥官写入 `workspace/pricing/BACKEND-紧急-先入库.md`（6ea4bb7b）派 @backend；本决策为判定口径输入
 - P1a 收口门禁增加：冻结态可达性（存在真实 raise 路径 + 集成用例断言 **PLAN_FREEZED 403**）；禁止 `PLAN_FROZEN` 拼写残留
+
+## 决策 18：发布记录 ownership 口径（2026-10-27，指挥官 @backend batch_operations 鉴权后提问）
+
+**背景**：额度/计数口径 = **组织级**（决策 14，PublishRecord.organization_id 已加）；但权限/ownership 口径 = **用户级**（batch_operations.py 4 处过滤 `model.user_id == user_id`）。同组织内 A 发的记录 B 删不了，额度却扣在组织头上。
+
+**结论：乙（组织级 ownership，与额度口径一致）**：
+- 同组织内任意成员可管理本组织记录（查看/删除/更新），跨组织严格隔离
+- 理由：额度已按组织算，权限若按用户算会造成「额度团队共享、记录却互不可见」的不一致体验；@backend 已有 get_user_org_id，改造成本低
+- 附：「严于额度」的现状（用户级）不构成越权漏洞，不阻塞 P1a；乙为 P1b/后续统一口径方向
+- 实现要点：过滤条件由 `model.user_id == user_id` 改为 `model.organization_id == get_user_org_id(...)`；无组织（None）走 REASON_NO_ORG 分支
+
+## 决策 19：78 个零鉴权路由 + 第 8 道门禁节奏（2026-10-27，指挥官实跑扫描）
+
+**背景**：全仓 78 个路由 / 24 个文件零鉴权（batch_operations.py 已修，其余 74 个仍裸奔）。
+
+**结论 1：78 路由归独立 P0.5「鉴权加固」阶段，不并入 P1a**：
+- P1a 收口只修 batch_operations.py（致命项：删 publish_records = 计数归零 = 免费无限发布）；其余 74 路由 P1a 收口后立即启动，与 P1b 并行或紧随
+- 理由：插进 P1a 拖慢收口且验收失焦；但安全债不能拖，P0.5 设独立门禁
+
+**结论 2：第 8 道门禁「路由鉴权覆盖」= P0.5 前只做「清单报告」，P0.5 修完升级为正式门禁**：
+- 首跑红 78 处会让门禁长期红着，团队习惯性忽略红灯（与「随机红」同害）——指挥官顾虑正确
+- 现在：78 路由扫描固化为**只读清单报告脚本**（列出无鉴权路由+文件+严重度），作为 P0.5 验收基线
+- P0.5 修完：该判定升级为正式门禁（届时全绿才有意义）；78 个问题机械可追踪
+
+**结论 3（连带）：REASON_NO_ORG 错误码 = 403 PLAN_NO_ORG（契约第 7 档确认）**：
+- 当前实现仍落 429 PLAN_QUOTA_EXCEEDED（只改了文案没改 code）——@backend 待改，与契约第 7 档对齐
+- 语义：无组织归属属资源维度缺失（非频次超限），403 正确
