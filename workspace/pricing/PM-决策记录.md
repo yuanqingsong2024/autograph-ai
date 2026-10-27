@@ -698,3 +698,16 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 - P2 做功能额度化评估时再定（届时走定价流程）
 
 **落点**：§3.2 feature 映射已写入 P1b 需求文档；FEATURE_NAMES_CN 唯一来源补 keyword；@backend 实现时 LIMIT_KEY_TO_FEATURE 按需补键
+
+## 决策 29：P1b 双写一致性 = B 形态（DB 权威源优先）（2026-10-28，@architect 依实跑裁定建议，PM 采纳）
+
+**背景（@architect 实跑隔离库，架构 §6.10）**：@backend 批次 1 已落地 `_persist_usage()`（quota_engine.py:390，挂 consume_or_raise 成功路径，memory/redis 均写）：① memory 消耗 1 次→quota_usage 写入 ✅ ② 再耗 2 次→usage_count=3 原子自增 ✅ ③ **DB 写失败→consume_or_raise 仍返回成功、DB 计数不动** ⚠️——需求 §2.2 原③「消耗点全成功或全回滚」未落地，且**跨存储（Redis+DB）无法真事务化**（SQLite/PG 下 Redis 无法参与本地事务）。
+
+**结论：采纳 B 形态（DB 权威源优先），修订需求文档 §2.2③**：
+- **DB 写成功即视为消耗成功**；Redis（缓存层）扣减失败记 ERROR 且允许缓存丢失（可由 DB 幂等重建，key 复用决策 24 约定）
+- **DB 写失败视为消耗未成功**（不得返回成功，调用方重试/降级）
+- **额度判定依据 = DB 权威值**：超限判定基于 quota_usage 当月累计 vs plan limit（而非 Redis 余额）——「B 不误拦」的结构性保证
+- 替代原「全成功或全回滚」（跨存储不可行）；失败方向 = 少扣缓存（可由 DB 重建）→ 不误拦付费用户；不会「多计权威」→ 不漏拦
+- 当前差距（@backend 批次 2）：_persist_usage 现捕获所有异常仅 logger.error（A 形态）→ 需改为「DB 失败上抛/失败返回」+ check_and_decrement/consume_or_raise 顺序 DB 先行
+- 重建逻辑（Redis 可从 DB 重建）为 B 完整前提：不落地则 B 不完整（Redis 崩溃后缓存全空→回退 DB 正确但慢，且「可重建」承诺悬空）——P1b 必做
+- 落点：架构 §6.10（efbd20aa）已裁定；需求文档 §2.2③ 已修订；@backend 批次 2 按 B 形态实现

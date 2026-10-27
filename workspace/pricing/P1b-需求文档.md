@@ -112,7 +112,7 @@ CREATE INDEX idx_quota_usage_lookup ON quota_usage(subject_type, subject_id, fea
 
 - **① 双写挂统一消耗逻辑（与 backend 选择无关）**：`quota_engine.py:228-236` `REDIS_ENABLE` **默认 false** → 默认走 **memory 后端**（进程内字典，重启即丢）。若 DB 双写只挂 redis 分支 → memory 模式下 quota_usage 永远为空 → 权威源恒 0 → 额度永不超（静默失效，最危险）。**双写必须挂在统一消耗逻辑 `quota_engine.py:390 consume_or_raise`**
 - **② 原子自增（禁读-改-写）**：`usage_count` 用 `SET usage_count = usage_count + :delta` 原子自增；**唯一键 `(subject_type,subject_id,feature,month)` 冲突时自增**（不是 INSERT 冲突忽略——那样第二次消耗会漏计）；不存在则 INSERT 初始 delta
-- **③ 消耗点全成功或全回滚**：同一事务内，或先 DB 后 Redis 且失败可重放——防重放重复计数
+- **③ 权威源 DB 写成功即视为消耗成功**（架构 §6.10 B 形态裁定，efbd20aa）：**DB 写成功即消耗成功**；Redis（缓存层）扣减失败记 ERROR 且允许缓存丢失（可由 DB 幂等重建，key 生成函数复用决策 24 约定）；**DB 写失败视为消耗未成功**（不得返回成功，调用方重试/降级）——替代原「消耗点全成功或全回滚」（跨存储 Redis+DB 无法真事务化，B 形态失败方向=少扣缓存、可由 DB 重建，不误拦付费用户）
 - **④ Redis 重建复用现有 key 生成函数**（quota_engine.py:256 `_monthly_key`，subject 支持 org:{id}/user:{id}），不要另写
 
 ### 2.3 迁移
