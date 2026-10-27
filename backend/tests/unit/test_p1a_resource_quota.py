@@ -204,9 +204,9 @@ class TestSeatQuota:
     def test_seat_free_max_zero_owner_only_allowed(self, org_id):
         """free.max_seats=0（仅本人）：delta=0（不加人，状态检查）→ 允许；delta=1（加 1 人）→ 拒绝
 
-        注意：直接调 check_seat_quota 验证 PM 判定式（(成员-OWNER) > max_seats）。
-        统一入口 check_resource_quota 对 limit==0 会短路「0=禁用」，与 PM 决策 5 的
-        seats=0「仅本人」特例语义冲突 —— 该差异已记录到 workspace/pricing/阻塞说明.md。
+        直接调 check_seat_quota 验证 PM 判定式（(成员-OWNER) > max_seats）。
+        注：@backend 已修复统一入口（check_resource_quota 的 seat 分支不再对 limit==0 短路为
+        「0=禁用」），本用例按 4 元组解包契约形态（allowed, usage, limit, reason）直调 checker。
         """
         _insert_organization(org_id, "free")
         _seed_members(org_id, owners=1, members=0)
