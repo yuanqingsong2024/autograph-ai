@@ -147,8 +147,14 @@ full = quota_src + "\n" + svc_src
 | `[1]` | `QuotaExceededError` 的 message **不得直接插值 `quota_type`**（禁止 `f"{quota_type}配额已用尽"` 形态）→ 必须走中文资源名 | 契约「message 不得含英文 feature 名」+ §6.7 |
 | `[2]` | 频次型 message 必须含第 4 档骨架片段：`本月` / `次` / `额度已用完` / `已用` + 尾部 `额度将于下月1日重置，或升级套餐立即提升。` | 契约第 4 档（`MESSAGE_TEMPLATES[3]`） |
 | `[3]` | 频次型 `data` 必须含 `plan` / `plan_id`（**非空**）+ `upgrade_url` 非空 + `quota_type` 为**英文 machine code** | 实跑发现 `plan`/`plan_id` 为空串 |
+> → 且 `plan` 必须是**真实套餐**（来自 `resource_quota.get_org_plan` 查 `organizations` 表），**不得**取 `get_user_org_by_db` 的硬编码 `"free"` |
 | `[4]` | `quota_usage` 写入点必须在 `consume_or_raise` 路径上（memory 模式也写 DB）+ `usage_count` 原子自增（禁读-改-写）+ 唯一键冲突走自增 | 决策 24 + 指挥官约束 |
 | `[5]` | 组织归属唯一入口：频次型 `resolve_quota_subject` **必须**走 `org_context.get_user_org_by_db`（禁止第二套解析） | 决策 23 |
+
+> ⚠️ **[5] 段已于 2026-10-28 修订（指挥官自我更正）** —— 原文要求「频次型 `resolve_quota_subject` 改走 `get_user_org_by_db`」**作废**（该方案会踩 4 个坑：中间件无 db 句柄 / `execute_query` 与 Session 接口不兼容 / 丢真实 plan / 破坏 17 个频次路由签名）。
+> **正解（方案一，`f87365c1` 已采纳）**：给 `org_context.get_user_org` 的 OrganizationMember 查询补 **`ORDER BY joined_at ASC`**，与 `get_user_org_by_db` 及迁移回填同源 → 多组织时两条路径选到**同一 org**。
+> → 门禁 `[5]` 段应校验：**`get_user_org` 的查询含 `ORDER BY joined_at ASC`**，且 `require_quota` 的依赖签名**未变更**（不得引入 `Depends(get_db)`）。
+> → 同时**禁止** `get_user_org_by_db` 继续硬编码 `plan="free"`（可选方案二：补返回真实 plan）。
 
 ### 5.4 门禁纪律（沿用 P1a 教训）
 - **失败路径必须自测**（`copytree` 到 `/tmp` 做隔离副本再变异，**绝不动工作区文件**）；
