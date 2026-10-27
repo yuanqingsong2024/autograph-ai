@@ -822,8 +822,9 @@ async function trackKeyword(keyword: string) {
     ElMessage.success(`「${keyword}」已加入追踪`)
     await loadTrackedKeywords()
   } catch (error: any) {
-    // P1b：额度超限（429 QUOTA_EXCEEDED）走 showFriendlyError → 中文提示 +
-    // 「升级套餐」按钮（error-handler 已按 error_code 分流并读取 upgrade_url）
+    // P1b：关键词追踪超限 = 403 PLAN_LIMIT_EXCEEDED（资源总量型：存量个数上限，
+    // 文案「最多支持 N 个」，非频次型 429 QUOTA_EXCEEDED）→ 走 showFriendlyError
+    // 按 error_code 分流 → 中文提示 + 「升级套餐」按钮（error-handler 已接线）
     showFriendlyError(error, { context: '添加关键词追踪' })
   }
 }
