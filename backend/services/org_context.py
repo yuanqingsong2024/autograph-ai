@@ -260,8 +260,11 @@ def resolve_quota_subject(user_id: int, current_user: Optional[dict] = None) -> 
     - 无 org → key="user:{id}"，plan="free"
 
     B9 修复：不再落到 org_id=1 共享桶。
+    PM 决策 27 结论 3 / 决策 23（唯一权威入口）：组织解析统一走
+    org_context.get_user_org_by_db（db_manager 形态，与 P1a 各调用方同源）。
     """
-    org_info = get_user_org(user_id)
+    from backend.core.database_config import db_manager
+    org_info = get_user_org_by_db(db_manager, user_id)
 
     if org_info and org_info.get("id"):
         return QuotaSubject(
