@@ -131,7 +131,7 @@ role = Column(String(50), nullable=False, default='member')
 | `data.plan` | **中文套餐名**：免费版 / 专业版 / 代理版 / 企业版 |
 | `data.plan_id` | **英文 id**：free / pro / agency / enterprise（供前端 `utils/planNames.ts` 的 `normalizePlanId` 消费） |
 | `message` | **不得含任何英文 feature 名**：`website` / `websites` / `publish` / `publishes` / `seat` / `seats` / `ai_generation` 等一律不得出现（QA 对单数+复数**都**做了断言） |
-| `error_code` | 保持 `QUOTA_EXCEEDED`；可扩展 `PLAN_QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FROZEN` |
+| `error_code` | 保持 `QUOTA_EXCEEDED`；可扩展 `PLAN_QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED` |
 
 **`message` 写法**：套餐名 + 当前用量 + 上限 + 升级提示。
 
@@ -146,7 +146,7 @@ role = Column(String(50), nullable=False, default='member')
 | 不设上限（`limit == -1`） | `您的{套餐名}对{资源}不设上限。` | **不追加**（无需升级） |
 | 频次型用尽（429） | `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。` | `额度将于下月1日重置，或升级套餐立即提升。` |
 | 单批超限（429 + `BATCH_TOO_LARGE`） | `单批发布最多{N}篇，当前批次{M}篇。` | `请分批发布。` |
-| 冻结态（403 `PLAN_FROZEN`） | `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。` | `升级即可恢复。` |
+| 冻结态（403 `PLAN_FREEZED`） | `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。` | `升级即可恢复。` |
 
 > ⚠️ 架构文档 §6.6 原文「两种措辞均可用，但同一档内保持一致」**已被指挥官收紧为「逐档固定」**
 > —— 理由：档位是代码分支，确定性映射才能保证同一错误每次文案一致（前端可测、日志可 grep、用户可预期）。
