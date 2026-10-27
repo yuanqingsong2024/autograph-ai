@@ -292,3 +292,47 @@ backend/tests/unit/test_p1a_error_contract.py:115  PlanFrozenError,             
 - `usage >= limit`（资源总量型）→ 第 ① 档文案 + 403 `PLAN_LIMIT_EXCEEDED`
 - 频次型用尽（第 ④ 档）→ 需要**另一个判定入口**（当前 `publish` 走 `PlanQuotaExceededError`，但文案是资源总量型那套）
   → 请理清：**频次型（publish 月度）的「额度已用完」判定在哪一行？** 如果目前没有独立判定，请在实现里显式区分开（可用 `quota_type`/维度分支，不要用 `usage >= limit` 同时表达两件事）。
+
+
+---
+
+## 七、🔴 追加第 8 项：`PLAN_FROZEN` 拼写错误（应为 `PLAN_FREEZED`）
+
+实跑全仓对照，**权威口径 = `PLAN_FREEZED`（带 D）**：
+
+| 位置 | 写法 | 判定 |
+|---|---|---|
+| `workspace/pricing/requirement-agent-p1-quota.md:158` | `PLAN_FREEZED` | ✅ 权威（PM 需求） |
+| `workspace/pricing/P1a-实现契约.md:134` | `PLAN_FROZEN` | ❌ 契约里也写错了 |
+| `docs/design/architecture-pricing-p1.md:261` | `PLAN_FREEZED` | ✅ 架构 |
+| `scripts/check_arch_contract.py:61` | `PLAN_FREEZED` | ✅ 门禁脚本 |
+| `backend/services/resource_quota.py:169` | **`PLAN_FROZEN`** | ❌ **实现（错的）** |
+| `backend/models/api_response.py:527`（注释） | `PLAN_FROZEN` | ❌ 注释（错的） |
+| `backend/tests/unit/test_p1a_error_contract.py:10,121` | `PLAN_FREEZED` | ✅ 测试（对的） |
+
+→ **实现与测试不一致** → 冻结态真上线时，前端按 `PLAN_FREEZED` 判定会**匹配不到** `PLAN_FROZEN`。
+
+**要求**：实现里统一改为 `PLAN_FREEZED`。
+（契约 §4 表格里那个 `PLAN_FROZEN` 也建议一并订正，但**契约文件不属于你的改动范围** —— 请**不要**去改 `workspace/pricing/P1a-实现契约.md`，我来改。）
+
+⚠️ 为什么门禁没抓到：`scripts/check_arch_contract.py` 只查**文档**里有没有 `PLAN_FREEZED`，**不查实现** → 这是门禁覆盖盲区。
+
+---
+
+## 八、📋 本轮全部修复项汇总（请按此顺序）
+
+| # | 项 | 严重度 | 状态 |
+|---|---|---|---|
+| 1 | **19 个文件入库**（15 M + 4 `??`） | 🔴 最高 | 待你 |
+| 2 | `batch_operations.py` 5 项（鉴权/身份来源/ownership/删除越权） | 🔴 严重 | 待你 |
+| 3 | **冻结态 `PLAN_FROZEN` 判定逻辑 + 文案**（零实现） | 🔴 严重 | 待你（口径待 @pm 裁决） |
+| 4 | **6 档文案逐档漂移** | 🟠 中 | 规格已给 |
+| 5 | **`FEATURE_NAMES_CN` 终审定稿未落地**（两处都旧版） | 🟠 中 | 规格已给 |
+| 6 | `PLAN_FROZEN` → `PLAN_FREEZED` 拼写 | 🟠 中 | 待你 |
+| 7 | 频次型（publish 月度）「额度已用完」**独立判定**缺失 | 🟠 中 | 待你回答 |
+| 8 | 修复项 A（回填口径 = 运行时口径） | 🟠 中 | 规格已给 |
+| 9 | 修复项 B（`org_id=None` 静默降级） | ✅ **已完成** | 第 5 道门禁已转绿 |
+| 10 | 修复项 C（未知 feature 直接放行） | 🟠 中 | 待你 |
+| 11 | 6 处 `org_id=None` 调用点 | ✅ **已完成** | 已核实是真修复 |
+
+**第 3 项在等 @pm 裁决**（触发时机 A/B/C、冻结哪些部分、降级来源）—— 你可以**先做第 4/5/6/7 项**，第 3 项等我转达裁决后再动。
