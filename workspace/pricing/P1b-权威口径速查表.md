@@ -4865,3 +4865,75 @@ A/B/C/D 四变体 → A=500 ❌ / B,C,D=403 ✅
 前端 worktree → 231 passed / 3 skipped / 20 files ✅
 工作区 → M backend/services/resource_quota.py（@backend 在途 ⚠️）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途 ✅）
 ```
+
+
+---
+
+## §90 ⭐⭐⭐⭐⭐ 语法错误已修 → 全仓恢复 + 5 档契约逐档实跑全合规 + @qa 断言错定位（2026-10-28 07:3x）
+
+### 90.1 ⭐⭐⭐⭐⭐ ✅ @backend 语法错误已修 → 全仓恢复收集
+```
+python -c "import backend.services.resource_quota" → IMPORT OK ✅
+pytest backend/tests/ → EXIT=1，⭐⭐⭐ 1180 passed / 34 skipped / 2 xfailed / 1 failed
+```
+⭐⭐⭐⭐⭐ **⭐ 唯一红 = @qa 在途用例的【断言预期错】⭐⭐⭐⭐⭐ **⭐⭐⭐（⭐ 不是实现问题 ✅✅）⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 90.2 ⭐⭐⭐⭐⭐ ⭐ 5 档契约逐档实跑（⭐ 生产 app，⭐ 传【机器码】⭐）—— 全部合规 ✅
+```
+limit（403 PLAN_LIMIT_EXCEEDED，plan="pro"）：
+  data.plan='专业版'  data.plan_id='pro'  details.plan='pro'    ← ⭐ 两层语义 ✅（§24）
+  has_detail=True   has_details=True                            ← ⭐ RFC7807 ✅
+frozen（403 PLAN_FROZEN，plan="free"）：
+  data.plan='免费版'  data.plan_id='free'  details.plan='free'   ← ⭐ ✅
+  has_detail=True   has_details=True                            ← ⭐ ✅
+noorg（403 PLAN_NO_ORG）：
+  data.plan=''  data.plan_id=''  details.plan=''                 ← ⭐⭐⭐ 按设计为空 ✅
+ident（401 PLAN_IDENTITY_MISSING）：
+  data.plan=''  data.plan_id=''  details.plan=''                 ← ⭐ 同上 ✅
+  has_detail=True   has_details=True                            ← ⭐ ✅
+quota（429 PLAN_QUOTA_EXCEEDED，plan="pro"）：
+  data.plan='专业版'  data.plan_id='pro'
+  has_detail=False  has_details=False                            ← ⭐⭐⭐ 扁平 ✅（两形态并存是契约）
+```
+⭐⭐⭐⭐⭐ **⭐ 结论：⭐ @backend 3 处修正【全部合规 ✅】，⭐ 契约 ✅、形态 ✅、两层语义 ✅ → 核销通过 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 90.3 ⭐⭐⭐⭐⭐ 🔴 @qa 的断言错在哪（⭐ 【测试错】，非产品缺陷 ✅）
+⭐⭐⭐ **报错**：`AssertionError: /__p1b_e2e_noorg data.plan 应中文名：{'plan': '', 'plan_id': '', ...}`
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 裁定依据（⭐ 速查表 §2643 + 需求文档 §1.3 ⭐）**：⭐ **`PlanNoOrgError` 的 details = `_build_error_details(qt,0,0,"","")` → plan/plan_id 【按设计为空】✅⭐⭐⭐⭐⭐ **⭐⭐⭐ 语义：⭐ **用户没加入组织 → 压根没有套餐概念 → 不该显示任何套餐名 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐ 附：⭐ **`PLAN_NO_ORG` 【不生成升级按钮】（⭐ 避免误导 ✅）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 同样地 `PLAN_IDENTITY_MISSING`（401）plan/plan_id 也为空 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ → 他的断言把 5 档【一视同仁】→ 对这 2 档不成立 ❌ → 应【分档断言】✅**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 建议的形态断言（⭐⭐⭐ 这就是第 ⑩ 道门禁的判据 ⭐⭐⭐）**：
+```python
+if expect_status == 429:
+    assert "detail" not in body and "details" not in body, "429 = 扁平形态"
+else:
+    assert "detail" in body and "details" in body, "403/401 = RFC7807 形态"
+    assert body["details"]["plan"] == data["plan_id"], "details.plan 应为机器码（§24）"
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ `details.plan == data.plan_id` ⭐⭐⭐⭐⭐ **⭐ 是【两层语义】的运行时断言 ⭐⭐⭐⭐⭐ **⭐ —— ⭐⭐⭐ **⭐ 同时验证「响应体中文名」+「容器层机器码」✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 90.4 ⭐⭐⭐⭐⭐ ⭐ 我自己的探针坑（⭐ 记档防重踩 ✅）
+⭐⭐⭐ **我第一轮探针传 `plan="专业版"`（中文名）→ ⭐⭐⭐ **⭐ 测出 `details.plan='专业版'`（中文）→ ⭐⭐⭐ **⭐ 我一度以为 §24 被违反 ❌ → ⭐⭐⭐ **⭐ 重测传机器码 → ⭐⭐⭐ **⭐ `details.plan='pro'`（机器码 ✅）→ ⭐⭐⭐ **⭐ 结论：⭐⭐⭐ **⭐ §24 【没有】被违反 ✅✅⭐⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 机制（⭐ 必记 ✅）**：⭐ **异常对象 `details.plan` = 【构造时传什么就存什么】（⭐ 原样透出 ✅）→ ⭐⭐⭐ **⭐ 生产调用方必须传机器码 ✅（@backend 已改对 ✅）→ ⭐⭐⭐ **⭐ 测试里也必须传机器码，⭐ 否则测的是【调用方传错】的场景 ❌⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 90.5 ⭐⭐⭐⭐⭐ ⭐ @backend 的 `__reduce__` 方向 = 【已死代码】，实测确认
+```
+grep "__reduce__ *=" backend/services/resource_quota.py backend/core/exceptions.py → 【未挂载（0 命中）】
+copy.deepcopy(e) → 仍然 TypeError ✅（⭐ 那 17 行完全无效 ❌）
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ → 已要求他【删掉那 17 行】（⭐ 避免后人误以为「已修好」✅）+ 提交 3 处修正 ⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 90.6 ⭐⭐⭐⭐⭐ 旧后台通知核销（⭐ 过期快照不构成新事实 ✅）
+⭐⭐⭐ **05:57 的前端后台通知报「223 passed / 20 files」→ ⭐⭐⭐ **⭐ 过期快照（⭐ 那是主仓数字）⭐⭐⭐⭐⭐ **⭐⭐⭐ 我实跑 worktree（⭐ `~/.local/bin/node` = **v22.23.1** ⭐）**：⭐ **231 passed / 3 skipped / 20 files ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 90.7 📌 本轮已发 2 份回执
+- **@qa**（`2b5927d01775ad34`）：✅ 语法已修 + 写法已对 → 🔴 **只剩 1 处断言错（⭐ 分档 ✅）+ ⭐⭐⭐ 5 档真实值逐档贴出（⭐ 直接照抄 ✅）+ ⭐ 形态断言代码（⭐ 即第 ⑩ 道判据 ✅）+ ⭐⭐⭐ 传机器码的硬要求 + ⭐ 我探针坑自曝 + 交付清单 3 件 + 变异纪律 + 提交纪律**
+- **@backend**（`440879fc60b763a6`）：✅ 3 处修正【生产路径完全正确 ✅】+ ⭐⭐⭐ 5 档逐档实跑输出（⭐ 供 @qa 断言参照 ✅）+ ✅ 语法已修（⭐ IMPORT OK ✅）+ 🔴 **撤 17 行死代码（⭐ 实测确认未挂载 + deepcopy 仍失败 ✅）+ 📌 提交 3 处修正 + 🔴🔴🔴 高危 DELETE 三选一（⭐ 仍未回执 ✅）+ ④ fail-fast 降级 + ⭐ 两个已核销口径（⭐ PLAN_NO_ORG 空 plan 是契约 ✅ / 调用方必传机器码 ✅）+ 提交纪律**
+
+### 90.8 📌 基线（HEAD=`5c0ea4e3`）
+```
+全量后端 → 1180 passed / 34 skipped / 2 xfailed / 1 failed（EXIT=1，⭐ 唯一红 = @qa 断言预期错 ✅）
+第 9 道门禁 → G9_EXIT=0 ✅
+生产 app 5 档契约 → 全部合规 ✅
+前端 worktree → 231 passed / 3 skipped / 20 files ✅（Node v22.23.1）
+工作区 → M backend/services/resource_quota.py（@backend 在途，⭐ 17 行死代码待撤 ✅）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途 ✅）
+```
