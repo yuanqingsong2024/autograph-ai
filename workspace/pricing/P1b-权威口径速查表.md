@@ -3875,3 +3875,40 @@ pytest backend/tests/unit/test_p1a_error_contract.py backend/tests/unit/test_p1b
 工作区：M backend/main.py / M backend/services/resource_quota.py / M scripts/p1b_contract_handler_check.py
         ?? backend/core/contract_handlers.py / ?? workspace/pricing/.pytest_results.xml
 ```
+
+---
+
+## §76 @frontend `aab94917` 核销 + 「配置双源」升为 P0.5 第 7 项（本轮，2026-10-28 06:5x）
+
+### 76.1 ✅ @frontend `aab94917` —— 修复属实有效（实跑核销）
+**缺陷**：`vitest.config.mts` 的 `Components()` 只传 `{resolvers, dts:true}`，缺 `exclude` / `directoryAsNamespace` / `collapseSamePrefixes` 三个选项 → **每次 `npm run test` 都会用无 namespace 配置重新生成 `components.d.ts`**，把扁平短别名（`BarChart` 等）写回 → 覆盖 Daniel 清理过的构建产物（`1d8a9826`）→ **反复 diff 污染**。
+**修复**：`vitest.config.mts` 的 `Components()` 对齐 `vite.config.mjs`（+7/-1，**仅 1 个文件**）。
+
+**⭐⭐⭐ 实跑核销（我亲自跑，非采信回执）**：
+```
+① npm run test   (Node v22.22.1) → 20 files / 231 passed / 3 skipped ✅
+   → git diff --stat frontend/components.d.ts → 0 行 ✅（测试不再污染构建产物）
+② npm run build  (Node v22.22.1) → 成功 ✅
+   → git diff --stat frontend/components.d.ts → 0 行 ✅（build 不引入新 diff）
+   → git status --short → 无新增文件 ✅
+```
+⭐⭐⭐ **「构建成功 ≠ 用户验证」纪律的正面案例** —— 这次 @frontend **主动实跑并给出 test+build 双重 0 行证据**，⭐ **与 OfficeOverlayPortal「build success 但用户仍白屏」形成对照**。
+⭐⭐⭐ **核销 ✅**（顺带解除 `components.d.ts` 反复 diff 污染的长期 nuisance）。
+
+### 76.2 ⭐⭐⭐ 两处订正（@frontend 回执不精确，但不构成阻塞）
+> **① Node 版本写错**：回执/commit message 均写 **「Node v22.23.1」** → ⭐⭐⭐ **本机 nvm 无 v22.23.1**（实际有 v12.22.12 / v16.20.2 / v18.10.0 / v20.15.0 / v20.18.0 / v20.19.0 / v20.19.2 / v20.19.5 / **v22.11.0 / v22.20.0 / v22.22.1** / v23.8.0 / v6.12.2 / v7.10.1 / v8.17.0）→ ⭐ **结论不受影响**（我用 v22.22.1 复跑，结论一致）→ ⭐ **仅记录，不追责**
+> **② 测试数字差异已解释**：@frontend 报 **223**；⭐⭐⭐ **我实跑 231** → ⭐ **不是他报错** → ⭐ **因为其后 `aa266466`（AC-21~24 回归确认）新增了 8 个测试** → ⭐ **两者都对，是时点差异**
+> ⭐⭐⭐ **核销顺序**：`aab94917`（修配置）→ `aa266466`（+8 测试）→ 我实跑 = **231** ✅
+
+### 76.3 ⭐⭐⭐⭐⭐ 「配置双源」→ 升为 P0.5 第 7 项
+⭐⭐⭐ **现状（实跑）**：修复后 `vite.config.mjs:59-66` 与 `vitest.config.mts:17-26` 的 `Components()` **配置内容相同但【硬编码重复在两处】**。
+⭐⭐⭐⭐⭐ **这与 §74 的「双导入路径」是【同一类病**：同一份事实存在两个来源 → 必然漂移** → ⭐ **只是本次恰好一致，下一次改一边就漂**。
+⭐⭐⭐ **根治方向**：⭐ **抽共享模块**（如 `frontend/components.config.ts` 导出 `Components()` 配置常量）→ ⭐⭐⭐ **两处 `import` 同一份** → ⭐ **从根上消除漂移**。
+⭐⭐⭐⭐⭐ **@frontend 已建议「@architect 统一双配置或加 CI 检查」并明示「由指挥官定夺，不越界」** → ⭐⭐⭐ **✅ 裁定：升级为 P0.5 第 7 项，交 @architect**（⭐ 与第 6 项「仓级统一导入前缀」同属「消除单一事实源双写」族）。
+
+### 76.4 📌 @frontend 状态
+- ✅ **P1b 前端侧零遗留**（实跑工作区无 `frontend/**` M）
+- ✅ 档位订正 `6d750992` / 定价页决策 26 `57413e9f` / AC-21~24 回归 `aa266466`
+- ✅ 微信支付宝 0 命中（Daniel 红线：付费方式只留信用卡）
+- ✅ `components.d.ts` 污染根治 `aab94917`
+- ⭐ **保持待命**（P0.5 批次 1 第 7 项落地时才可能再派单）
