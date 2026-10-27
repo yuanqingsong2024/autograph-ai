@@ -498,8 +498,7 @@ def check_and_raise(
 
     if reason == REASON_NO_ORG:
         message = (
-            f"当前账号未归属任何组织，无法按组织额度发布；当前套餐不包含发布额度，"
-            f"请联系管理员加入组织后重试。"
+            f"当前账号未归属任何组织，无法按组织额度发布；请联系管理员加入组织后重试。"
         )
     elif reason == REASON_BATCH_TOO_LARGE:
         message = (
