@@ -36,14 +36,23 @@ def upgrade() -> None:
                 sa.Column("organization_id", sa.Integer(), nullable=True),
             )
 
-        # 存量回填：user_id → users.organization_id（幂等：仅回填 NULL 行；
-        # 取不到组织（已离开/从未入会）保持 NULL，不猜测、不回退用户级）
+        # 存量回填：organization_members 优先（PM 决策 23 唯一权威口径，与
+        # publish_records 回填 p1a_publish_org_id_v1 同源）；多组织按 joined_at 最早
+        # 取；解析不出（已离开/从未入会）保持 NULL，不猜测、不回退用户级
+        # 幂等：仅回填 organization_id IS NULL 的行；SQLite / PG 兼容（标量子查询）
         conn.execute(
             sa.text(
-                f"UPDATE {table} SET organization_id = "
-                "(SELECT u.organization_id FROM users u WHERE u.id = "
-                f"{table}.user_id) "
-                "WHERE organization_id IS NULL"
+                f"""
+                UPDATE {table}
+                SET organization_id = (
+                    SELECT om.organization_id
+                    FROM organization_members om
+                    WHERE om.user_id = {table}.user_id
+                    ORDER BY om.joined_at ASC
+                    LIMIT 1
+                )
+                WHERE organization_id IS NULL
+                """
             )
         )
 

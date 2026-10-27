@@ -74,6 +74,39 @@ def get_user_org(user_id: int) -> Optional[dict]:
         return None
 
 
+def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
+    """组织解析（接受外部 session/db_manager 的变体）—— PM 决策 23 唯一权威口径。
+
+    与 get_user_org 同源（OrganizationMember 优先，回落 User.organization_id）
+    供 resource_quota 等内部调用方使用，避免重复开 SessionLocal。
+    db 需提供 execute_query(sql, params) -> list[dict] 接口（兼容 db_manager）。
+    返回 None 表示用户无组织（个人用户）。
+    """
+    try:
+        # 优先查 organization_members（邀请即建行；多组织按 joined_at 最早，
+        # 与迁移回填口径一致）
+        member_rows = db.execute_query(
+            "SELECT organization_id FROM organization_members "
+            "WHERE user_id = ? ORDER BY joined_at ASC LIMIT 1",
+            [user_id],
+        )
+        if member_rows and member_rows[0].get("organization_id"):
+            return {"id": int(member_rows[0]["organization_id"]), "plan": "free"}
+
+        # 回落 User.organization_id（弱引用，可能过期/置 NULL）
+        rows = db.execute_query(
+            "SELECT organization_id FROM users WHERE id = ?", [user_id]
+        )
+        if rows and rows[0].get("organization_id"):
+            return {"id": int(rows[0]["organization_id"]), "plan": "free"}
+
+        return None
+    except Exception as e:
+        # 表不存在（测试最小库）/ 查询失败 → 留 None（无组织语义，不猜测）
+        logger.warning(f"get_user_org_by_db 查询失败: {e}")
+        return None
+
+
 def _normalize_plan(plan: Optional[str]) -> str:
     """
     历史 plan id → 新口径 id 的读取侧兼容映射（PM 决策 4/8b）。
