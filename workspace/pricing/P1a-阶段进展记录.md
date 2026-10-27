@@ -485,3 +485,80 @@ if user_id is not None:
 **契约门禁查签名，查不出调用点的语义。**
 签名对了但传 `org_id=None`、传 `delta=1`、包在 `if x is not None:` 里 —— 门禁全绿，实际额度仍可被绕过。
 → 额度类改造必须**同时**有「签名门禁」+「调用点人工/脚本复核」。
+
+---
+
+## 十六、⭐⭐⭐ 两处测试基础设施缺陷（本轮定位，均已修，提交 `f4770d1a`）
+
+起因：全量跑出现「**单跑绿、全量红**」的用例 → 逐层二分定位到两个**互相独立**的污染源。
+
+### ① `alembic/env.py` —— `fileConfig` 禁用 logger，导致 caplog 失效
+
+```python
+# backend/alembic/env.py:78-79（修复前）
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+```
+
+`logging.config.fileConfig()` 的 **`disable_existing_loggers` 默认为 `True`** →
+**禁用所有已存在的 logger**。
+
+**污染链**：
+```
+test_schema_parity.py 的 fresh_inspector fixture
+  → 执行 alembic upgrade head
+    → 触发 alembic/env.py
+      → fileConfig(...) 禁用全部 logger
+        → 后续 caplog 断言全部失效
+```
+**实证**：`test_normalize_plan_unknown_logs_warning` 单跑绿（8 passed）、全量红
+（`assert any(r.levelno >= logging.WARNING for r in records)` 失败）。
+
+**修复**：`fileConfig(config.config_file_name, disable_existing_loggers=False)`（1 行）。
+**验证**：`schema_parity + unknown_plan` 由 1 failed → **11 passed**。
+
+### ② `test_agent.py` / `test_agent_p1.py` —— 硬编码主仓绝对路径
+
+```python
+sys.path.insert(0, "/Volumes/software/new-code/autograph.ai")
+sys.path.insert(0, "/Volumes/software/new-code/autograph.ai/backend")
+```
+插到 `sys.path` **最前** → `backend` 包被解析到**主仓**代码，而非当前 worktree。
+
+**实证**：
+```
+ImportError: cannot import name '_normalize_plan' from 'backend.services.org_context'
+  (/Volumes/software/new-code/autograph.ai/backend/services/org_context.py)
+```
+—— 路径是主仓。主仓无该符号，worktree `org_context.py:77` 有 →
+**worktree 的 P1a 新代码在这些测试里全部失效**。
+
+**修复**：删硬编码，路径改由 `backend/tests/conftest.py:28-33` 动态推导
+（conftest 本就用 `os.path.abspath(__file__)` 正确处理，这两个文件没跟上）。
+
+**验证**：`test_agent.py + test_agent_p1.py + test_p1a_unknown_plan.py`
+由 **8 failed** → **72 passed**。
+
+### ⭐ 修好污染源后，真红灯才浮出来
+
+修复 ① 之后，原本被 `fileConfig` 掩盖的一条**真 bug** 露出：
+```
+test_p1a_error_contract.py::test_limit_error_message_has_chinese_plan_and_no_english
+AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'website 已达上限'
+```
+这正是契约要求的「`message` 必须中文且不含英文 feature 名」→ **改实现，不改断言**。
+
+> **教训**：「单跑绿」不等于「对」；「全量红」的第一嫌疑是**测试污染**，不是实现错。
+> 而**修好污染源后浮现的红，才是真的红** —— 之前被掩盖的失败才是最危险的。
+
+### ⭐ `sys.path` 硬编码是结构性隐患
+
+只要有文件把**主仓绝对路径** `insert(0, ...)`，worktree 跑全量时 `backend.*` 的解析
+就取决于「谁先被 import」→ 结果与执行顺序强相关 → flaky。
+已请 @qa 扫全仓，并在 `conftest.py` 加兜底断言（检测到主仓路径即 fail）。
+
+### 越界修改的处理
+
+`backend/tests/` 属 @qa、`backend/alembic/env.py` 属 @backend。
+本轮为解除阻塞**代改并立即提交**，随后**分别通知归属人复核**（可要求回退）。
+提交 `f4770d1a` 只含这 3 个文件，不含任何 P1a 额度逻辑。
