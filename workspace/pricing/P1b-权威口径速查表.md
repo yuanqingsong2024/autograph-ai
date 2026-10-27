@@ -2595,3 +2595,31 @@ register_contract_handlers(app)   # ← 与生产同源
 → ⭐ **结论**：① 这**不是待办**，是**现在就能实跑**的验证；② 它**依赖契约 handler 落地**（现在 `batch_operations.py` 的 `PlanNoOrgError` 会落 **500**，因为 `main.py` 无 `AppException` handler）→ 修完 handler 后自然变成 403 → 前端走「联系管理员」；
 → ⭐ **不是「等组织级 ownership 上线」** —— `organization_id` 缺失**当下**就是 raise 条件。
 → 📌 **并入第 10 道门禁的实跑校验清单**：5 类契约异常里必须包含 `PlanNoOrgError` → 403 + `PLAN_NO_ORG`。
+
+
+---
+
+## §58 @backend `ef5b75d0`（决策 27 结论 3）核销 + ⭐⭐ 中间件层 raise 爆炸半径（新发现，需 PM 拍板）
+
+### 58.1 ✅ **核销通过（实跑）**
+- **改动**：`backend/services/org_context.py:266` `resolve_quota_subject` → `from backend.core.database_config import db_manager` + `get_user_org_by_db(db_manager, user_id)`（**不再自开 `SessionLocal` 的 `get_user_org`**）→ 决策 23 唯一权威入口 ✅
+- **无双单例隐患**：`get_user_org_by_db(db, user_id)` 接收 db 参数 → 用**传入的**单例 → 不产生 §52 的「两个 `db_manager`」问题 ✅
+- **实跑**：`pytest -k "org_unification or quota_gate or quota_refund or resolve_quota_subject"` → **20 passed** ✅（他自报「20 passed」**属实** —— 与 @frontend 的编造数字不同，本条可信）
+- 全量 = **1 failed / 1175 passed / 34 skipped / 2 xfailed**（唯一红 = 契约 403）✅
+
+### 58.2 ⭐⭐ **新发现①：`get_user_org` 已成【生产死代码】，但测试仍在覆盖它**
+实跑 `grep "get_user_org"`（排除 `get_user_org_by*`）→ **零命中**（`backend/services/org_context.py:23` 是定义；`test_p1b_org_unification.py:121` 是唯一引用点，**但它被 `get_user_org_by` 的正则漏掉了 grep**）。
+→ ⚠️ **实跑复核**：`grep -rn "get_user_org" backend/ --include=*.py | grep -v get_user_org_by` → **零命中** → ⭐ **`get_user_org` 在生产代码中已无调用方**（定义仍在 `:23`，只有测试引用）。
+→ 📌 **归 P2 清理**（删函数 + 改测试）—— **本阶段不动**，避免动 @qa 地盘测试。
+
+### 58.3 ⭐⭐⭐ **新发现②：中间件层 raise 的爆炸半径 —— 需 @pm 拍板**
+**行为变更**：`resolve_quota_subject` 从 `get_user_org`（except→None 降级）改为 `get_user_org_by_db`（决策 25：**真失败 `raise`**）。
+**调用方是中间件与预检**（实跑 grep）：
+- `backend/middleware/quota_middleware.py:157` / `:234` → **配额中间件**
+- `backend/routers/quota.py:82` → 配额查询路由
+→ ⭐ **后果**：DB 抖动（真失败，非 `no such table`）→ 中间件 `raise` → **整个请求 500**，而不是降级为 user 级 free 继续服务。
+→ ⭐ **方向判断**：与决策 25 一致（**禁静默降级**、可定位）→ **不是错误**；但**中间件层**的爆炸半径（一次 DB 抖动 = 全站 500）与「路由层抛契约异常 = 明确 4xx」的语境**不同**。
+→ 📌 **请 @pm 拍板口径（二选一，我建议甲）**：
+> **甲（建议）**：中间件层**保持 raise**（可定位优先）→ 但**必须**在中间件外层包一层兜底 → 返回 **503 `PLAN_IDENTITY_MISSING`/服务不可用**而非 500，**不静默降级**（禁把 DB 故障当成「无组织 → free 桶」放行）。
+> **乙**：中间件层恢复「except→降级 user 级 free」→ 与决策 25 冲突，**不推荐**（DB 故障时按 user 计 = 额度语义错误，且可能白给额度）。
+→ ⭐ **无论甲乙，禁「DB 故障 → 按 free 桶放行」** —— 那是把故障当业务态，会静默放行超限（违 AC-33「宁严勿松」）。
