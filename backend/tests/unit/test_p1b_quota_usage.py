@@ -277,3 +277,159 @@ def test_alembic_single_head_and_upgrade_isolated_db():
         cols = [r[1] for r in conn.execute("PRAGMA table_info(quota_usage)")]
         conn.close()
         assert cols, "隔离库 upgrade 后 quota_usage 应存在"
+
+
+# ---------------------------------------------------------------------------
+# B 形态硬语义（AC-32/33/34 —— PM 需求单 §14 / 速查表 §39）
+# ---------------------------------------------------------------------------
+
+def test_ac32_rebuild_cache_idempotent():
+    """AC-32 重建幂等：缓存清空 → 从 quota_usage 重建 == DB 累计；再重建仍相同（非 2N）。
+
+    走真实实现路径：consume_or_raise（写 DB）→ 清空 memory（模拟缓存丢数）→
+    rebuild_cache_from_db() → memory == DB 累计 → 再重建一次仍相同
+    （SET 覆盖幂等，不得 INCRBY 累加成 2N）。
+    """
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        sid = _next_subject_id()
+        subject = f"org:{sid}"
+        key = engine._monthly_key(subject, "ai_generation")
+        n = 5
+
+        async def _consume():
+            for _ in range(n):
+                await engine.consume_or_raise(subject, "free", "ai_generation", 1)
+
+        asyncio.run(_consume())  # DB=n
+
+        # 模拟缓存丢数（进程重启等）：清空 memory 缓存
+        with engine._memory_lock:
+            engine._memory.clear()
+
+        n1 = asyncio.run(engine.rebuild_cache_from_db())
+        assert n1 >= 1, f"重建应回填 key，实际返回 {n1}"
+        assert engine._memory.get(key) == n, (
+            f"重建后 memory 应 == DB 累计 {n}，实际 {engine._memory.get(key)}"
+        )
+
+        # 再重建一次 → 仍 == n（幂等 SET 覆盖，非 2N）
+        asyncio.run(engine.rebuild_cache_from_db())
+        assert engine._memory.get(key) == n, (
+            f"二次重建应保持 {n}（幂等，不得累加成 2N），实际 {engine._memory.get(key)}"
+        )
+    finally:
+        reset_quota_engine_for_tests()
+
+
+def test_ac33_cache_loss_recovery_db_authority():
+    """AC-33 丢数恢复：redis 缓存 < DB 累计 → 判定用 DB 权威值（宁严勿松，不得放行超 DB 累计）。
+
+    ⚠️ 测 **redis 后端**（B 形态 DB 权威判定只对 redis 生效，quota_engine.py:438）：
+    memory 后端是「内存判定 + write-through」（运行中内存单调不减，丢数只能靠重启→AC-32 重建），
+    故 AC-33 的「缓存<DB」场景只适用于 redis（缓存只是影子，判定必须读 DB）。
+
+    构造（fake redis）：redis 缓存值远小于 DB 累计（如 redis=1，DB=limit-1）→
+    push 到 DB=limit（成功）→ 再消耗必须拒绝（尽管按 redis 缓存判据 1+1<=limit 会放行）。
+    """
+    from backend.core.exceptions import QuotaExceededError
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    class _FakeRedis:
+        """最小 fake：只实现 B 形态 redis 分支用到的 incrby（缓存影子）。"""
+        def __init__(self):
+            self._store = {}
+
+        async def incrby(self, key: str, amount: int) -> int:
+            self._store[key] = self._store.get(key, 0) + amount
+            return self._store[key]
+
+    reset_quota_engine_for_tests()
+    try:
+        fake = _FakeRedis()
+        engine = QuotaEngine(redis_enabled=True, environment="development")
+        # 防止真连 redis：_get_redis 返回 fake（async 方法 → 用 AsyncMock，避免 coroutine 泄漏 warning）
+        import unittest.mock as mock
+        with mock.patch.object(
+            engine, "_get_redis", new=mock.AsyncMock(return_value=fake)
+        ):
+            sid = _next_subject_id()
+            subject = f"org:{sid}"
+            key = engine._monthly_key(subject, "ai_generation")
+            limit = QuotaEngine.PLAN_LIMITS["free"]["ai_generation"]
+            assert limit > 1
+
+            async def _setup():
+                for _ in range(limit - 1):
+                    await engine.consume_or_raise(subject, "free", "ai_generation", 1)
+
+            asyncio.run(_setup())  # DB=limit-1
+
+            # 模拟 redis 缓存丢数：把缓存值压到远小于 DB（redis=1，DB=limit-1）
+            fake._store[key] = 1
+            db_used_before = db_manager.execute_query(
+                "SELECT usage_count FROM quota_usage WHERE subject_id = ? AND feature = 'ai_generation'",
+                [sid],
+            )[0]["usage_count"]
+            assert db_used_before == limit - 1, f"DB 应为 {limit-1}，实际 {db_used_before}"
+
+            # DB=limit-1：最后一格仍可消费（DB 权威判据允许；redis 影子被同步刷到 limit）
+            async def _consume():
+                return await engine.consume_or_raise(subject, "free", "ai_generation", 1)
+
+            asyncio.run(_consume())  # DB → limit，成功
+
+            # DB=limit：再消费必须拒绝（判定读 DB=limit，虽 redis 缓存=2 会误放行 → 正是要锁的）
+            with pytest.raises(QuotaExceededError):
+                asyncio.run(_consume())
+    finally:
+        reset_quota_engine_for_tests()
+
+
+def test_ac34_db_write_failure_raises_not_success():
+    """AC-34 DB 写失败不得返回成功：quota_usage 写失败 → 消费必须失败（B 形态硬语义 1）。
+
+    制造 DB 写失败（monkeypatch execute_update 抛错）→ consume_or_raise 必须抛错，
+    ❌ 不得返回成功（A 形态残留：'used':1,'remaining':29 = 静默成功）。
+
+    ⚠️ 必须 mock **实例属性**（mock.patch.object(db_manager, ...)）而非类属性：
+    其他 tests（如 integration/test_auth_routes）会用 monkeypatch.setattr 在 db_manager
+    实例上设置 execute_update 实例属性 → 实例属性优先于类属性 → patch 类（
+    UnifizedDatabaseManager.execute_update）会被实例残留属性掩盖 → 不生效（假护栏）。
+    """
+    import unittest.mock as mock
+
+    from backend.core.exceptions import QuotaExceededError
+    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+
+    reset_quota_engine_for_tests()
+    try:
+        engine = QuotaEngine(redis_enabled=False, environment="development")
+        if not engine._usage_table_available():
+            pytest.skip("quota_usage 表不可用（测试库未建表）→ B 形态不生效，跳过")
+
+        sid = _next_subject_id()
+        subject = f"org:{sid}"
+
+        async def _consume():
+            return await engine.consume_or_raise(subject, "free", "ai_generation", 1)
+
+        # 正常基线：一次成功（前置保证）
+        base = asyncio.run(_consume())
+        assert base.get("used", 0) >= 1
+
+        # 制造 DB 写失败 → 消费必须失败（B 形态硬语义 1：DB 写失败 ≠ 消耗成功）
+        # ⚠️ patch 实例属性（db_manager 实例），与 auth 测试的 monkeypatch 同层，
+        #    不会被跨文件实例属性残留掩盖。
+        with mock.patch.object(
+            db_manager,
+            "execute_update",
+            side_effect=RuntimeError("simulated quota_usage write failure"),
+        ):
+            with pytest.raises(RuntimeError, match="simulated quota_usage write failure"):
+                asyncio.run(_consume())
+    finally:
+        reset_quota_engine_for_tests()
