@@ -98,7 +98,15 @@ def _build_error_details(
 
 
 class PlanLimitExceededError(AppException):
-    """资源总量超限（403 PLAN_LIMIT_EXCEEDED）—— 网站 / 席位已达上限"""
+    """资源总量超限（403 PLAN_LIMIT_EXCEEDED）—— 网站 / 席位已达上限
+
+    ⚠️ 保持继承 AppException（P1a 契约）：rfc7807 handler 的 from_error
+    AppException 分支**按契约原样透出**（error_code=PLAN_LIMIT_EXCEEDED、
+    status=403、data 七字段 upgrade_url/plan/plan_id 等）——前端 error-handler
+    统一读 data.*。不要继承 QuotaExceededError（429 handler）——P1a 契约测试
+    test_resource_limit_does_not_reuse_429_handler 明确要求资源限制**不复用**
+    429 handler（响应形态不同：RFC7807 detail 标题 vs 429 data 形态）。
+    """
 
     def __init__(
         self,
@@ -113,14 +121,17 @@ class PlanLimitExceededError(AppException):
         # 默认 message 用中文维度名（PM 决策 14d：不得含英文 feature 名；
         # 契约 §4.1「{套餐名}后不得再跟『套餐』」）
         cn_feature = _cn_feature_name(quota_type)
+        # §24 两层语义：details.plan 保持**机器码**（调用方传 free/pro/...），
+        # message 层必须过 PLAN_NAMES_CN 转中文名（对已验证的中文名幂等）
+        cn_plan = _cn_plan_name(plan) or "当前"
         if message is None:
             if limit == 0:
-                message = f"您的{plan or '当前'}不包含{cn_feature}，升级到更高套餐即可使用。"
+                message = f"您的{cn_plan}不包含{cn_feature}，升级到更高套餐即可使用。"
             elif limit == -1:
-                message = f"您的{plan or '当前'}对{cn_feature}不设上限。"
+                message = f"您的{cn_plan}对{cn_feature}不设上限。"
             else:
                 message = (
-                    f"您的{plan or '当前'}最多支持 {limit} 个{cn_feature}，"
+                    f"您的{cn_plan}最多支持 {limit} 个{cn_feature}，"
                     f"当前已有 {current} 个。升级套餐可解锁更多。"
                 )
         super().__init__(

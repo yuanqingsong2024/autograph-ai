@@ -99,12 +99,13 @@ async def optimize_content(
             _used = max(_daily.get("used", 0), _monthly.get("used", 0))
             _limit = max(_daily.get("limit", 0), _monthly.get("limit", 0))
             from backend.services.resource_quota import PlanLimitExceededError
-            from backend.services.resource_quota import _cn_plan_name
             raise PlanLimitExceededError(
                 quota_type="content_optimize",
                 limit=int(_limit),
                 current=int(_used),
-                plan=_cn_plan_name(_status_plan),
+                # §24 订正版：details.plan = 机器码（free/pro/...）；中文名由
+                # main.py handler 层 PLAN_NAMES_CN 转换（响应体 data.plan）。
+                plan=_status_plan,
                 plan_id=_status_plan,
             )
 

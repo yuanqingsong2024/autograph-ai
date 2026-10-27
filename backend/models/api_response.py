@@ -20,6 +20,22 @@ except ImportError:  # pragma: no cover
 logger = logging.getLogger(__name__)
 
 
+def _cn_plan_name_for_response(plan: str) -> str:
+    """响应体层 data.plan 中文名（AC-29）。
+
+    details.plan 保持机器码（§24）；此处仅响应体展示层转换——
+    与 main.py quota_exceeded_handler 的 PLAN_NAMES_CN.get(plan, plan) 同语义。
+    对已传中文名的调用方幂等（PLAN_NAMES_CN.get(中文名) 不存在 → 返回原名）。
+    """
+    if not plan:
+        return plan
+    try:
+        from backend.services.resource_quota_service import PLAN_NAMES_CN
+        return PLAN_NAMES_CN.get(plan, plan)
+    except Exception:
+        return plan
+
+
 class ErrorCode(Enum):
     """
     统一错误码定义
@@ -545,7 +561,9 @@ class RFC7807ProblemDetails:
                         "limit": _details.get("limit", 0),
                         "current": _details.get("current", 0),
                         "reset_at": "",
-                        "plan": _details.get("plan", ""),
+                        # AC-29 响应体层：data.plan 中文名（details 保持机器码 §24，
+                        # 与 quota_exceeded_handler 的 PLAN_NAMES_CN 转换同语义）
+                        "plan": _cn_plan_name_for_response(_details.get("plan", "")),
                         "plan_id": _details.get("plan_id", ""),
                         "upgrade_url": _details.get("upgrade_url", "/pricing"),
                         "contact_sales": _details.get("contact_sales"),
