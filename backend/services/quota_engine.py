@@ -181,6 +181,19 @@ def _load_pricing_derived_limits() -> Dict[str, Dict[str, int]]:
         for feature, value in features.items():
             if value is not None:
                 result[plan][feature] = int(value)
+
+    # P1b 关键词（决策 28）：quota_engine 侧也补 keyword 键（free 5/pro 50/agency 200/
+    # enterprise -1），与 resource_quota 权威源（pricing.json limits.max_keywords）
+    # 对齐——「都加，不冲突」；不走 quota_engine 频次路径时无行为影响。
+    try:
+        plans = data.get("plans") or []
+        for p in plans:
+            pid = p.get("id")
+            limits = p.get("limits") or {}
+            if pid in result and "max_keywords" in limits:
+                result[pid]["keyword"] = int(limits["max_keywords"])
+    except (TypeError, ValueError):
+        logger.warning("pricing.json limits.max_keywords 派生 keyword 键失败（沿用存量）")
     return result
 
 
