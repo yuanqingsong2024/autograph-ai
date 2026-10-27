@@ -2909,3 +2909,45 @@ HEAD 版（`plan=机器码`）实跑：`detail = "您的free最多支持 1 个�
 - ⚠️ **xfail 已 2 → 3**（@qa 新增两条 `xfail(strict=False)`）→ **收口判据「xfail 严格 = 2」已破** → 必须删掉那两条 xfail
 - 前端 = **223 passed / 3 skipped / 20 files**
 - 🔴 `backend/core/contract_handlers.py` **不存在** → ⭐ **【本就不需要】**（§62.3）
+
+---
+
+## §63 ⭐ @qa 消化订正核销通过（xfail 全删 → 硬断言）+ 当前基线
+
+### 63.1 ✅ **@qa 在途代码核销（实跑通过）**
+`backend/tests/unit/test_p1b_quota_contract.py`（+110 行，在途）：
+| 项 | 状态 |
+|---|---|
+| ⭐ **两条 `xfail` 全删** | ✅ 计数 = **0** → **硬断言** |
+| ⭐ `test_contract_exceptions_registered_in_production_app` 改为**直接调用生产 app 的 `Exception` 兜底 handler**（`m.app.exception_handlers.get(Exception)`）→ 断言 4 类契约异常返回 **403/403/403/401** | ✅ **比原版更强**（原来是查注册表里有没有类，现在是**行为断言**） |
+| ⭐ 认知已更新：docstring 明确写「**『无 AppException 专用 handler』不等同 500 —— 关键是兜底能否正确转换**」 | ✅ 与 §62 完全一致 |
+| ✅ `test_production_app_quota_rejected_403` 走**生产 app** `TestClient(m.app, raise_server_exceptions=False)` + 依赖覆盖 | ✅ 正确 |
+
+### 63.2 ⭐⭐⭐ **全量基线（我实跑校准，HEAD=`5afdd299`，含在途）**
+```
+1 failed / 1178 passed / 34 skipped / 2 xfailed     (EXIT=1)
+XFAIL test_publishing_routes.py::…::test_publish_blocked_by_approval_status
+XFAIL test_publishing_routes.py::…::test_batch_publish_blocked_by_approval_status
+```
+→ ⭐⭐⭐ **xfail 已回到 2** ✅（@qa 删掉他新增的两条）→ ⭐ **收口判据「xfail 严格 = 2」恢复成立**
+→ ⭐ **XPASS 已消失** ✅（不再靠 `xfail(strict=False)` 掩盖）
+→ ⭐ **1178 passed**（较 §62.9 的 1175 **+3**）
+→ ❌ **唯一红** = `test_content_optimization_routes.py::TestContentOptimizationRoutesIntegration::test_optimize_quota_exhausted_returns_403`
+> 该文件**尚未被 @qa 修改**（`git diff` 空）→ 它在 `:190` **自建 `FastAPI()`** → 零 handler → 异常冒泡 → 500（**§62.2 已定性：测试自身缺陷，非生产 bug**）
+
+### 63.3 ⭐ **剩余 2 项（收口只差这两件）**
+| # | 内容 | 归属 | 验收 |
+|---|---|---|---|
+| 1 | `test_content_optimization_routes.py:190` 改用**生产 app**（照他自己 `test_production_app_quota_rejected_403` 的模式 ✅）→ 转绿 | **@qa** | 全量 **0 failed** |
+| 2 | `resource_quota.py` `check_and_raise` 三处（**现 `:664` / `:684` / `:693`**，行号因在途改动位移）`plan=cn_plan` → **`plan=plan_id`** | **@backend** | 异常层 `details["plan"]` = **机器码**（`free`/`pro`），`message`/`detail` = **中文套餐名** |
+
+### 63.4 ⭐ **第 10 道门禁（第 10 道脚本）仍待 @qa 落地**
+→ 检测逻辑按 **§62.8 的 6 条**（**不是** §59.6）→ 脚本放 `scripts/p1b_*.py` → 交我接入编排。
+→ ⭐ **双向自测**：变异 → 转红 → 无痕还原；全合规 → `REAL_EXIT=0`。
+→ ⭐ 失败路径自测**用临时目录副本，绝不动工作区文件**。
+
+### 63.5 ⭐ 门禁状态
+- 门禁 = **8/9**（唯一红 = P0 基线道 = 同一条 `test_optimize_quota_exhausted_returns_403`）
+- 🔴 `backend/core/contract_handlers.py` **不存在** → ⭐ **【本就不需要】**（§62.3）
+- 队列积压：@backend **14** / @qa **14** / @frontend **0** ✅ / @pm **0** ✅
+- 主仓 `autograph.ai` 未解决 merge 冲突（`components.d.ts`，Daniel 的 openseo-mcp 项目线）→ ⛔ **不处置**
