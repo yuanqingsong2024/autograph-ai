@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from backend.core.database import (
     get_db, CollectedData, GeneratedContent, PublishRecord
 )
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -92,15 +93,21 @@ def get_model_for_content_type(content_type: ContentType):
 
 # ==================== 辅助函数 ====================
 
-def validate_ids_sync(db: Session, ids: List[int], content_type: ContentType) -> Dict[str, Any]:
+def validate_ids_sync(
+    db: Session,
+    ids: List[int],
+    content_type: ContentType,
+    user_id: Optional[int] = None,
+) -> Dict[str, Any]:
     """
     验证ID列表的有效性（同步版本）
-    
+
     Args:
         db: 数据库会话
         ids: ID列表
         content_type: 内容类型
-        
+        user_id: 当前登录用户（非 None 时校验归属，只允许操作自己名下的记录）
+
     Returns:
         验证结果
     """
@@ -112,14 +119,26 @@ def validate_ids_sync(db: Session, ids: List[int], content_type: ContentType) ->
             "valid_count": 0,
             "invalid_count": len(ids)
         }
-    
-    # 查询数据库中存在的ID
-    existing_ids = db.query(model.id).filter(model.id.in_(ids)).all()
+
+    # 归属校验：模型必须存在 user_id 字段（CollectedData/GeneratedContent/PublishRecord 均有）
+    if user_id is not None and not hasattr(model, "user_id"):
+        return {
+            "valid_ids": [],
+            "invalid_ids": ids,
+            "valid_count": 0,
+            "invalid_count": len(ids)
+        }
+
+    # 查询数据库中存在的ID（当前用户名下，避免越权操作他人数据）
+    query = db.query(model.id)
+    if user_id is not None:
+        query = query.filter(model.user_id == user_id)
+    existing_ids = query.filter(model.id.in_(ids)).all()
     existing_id_set = {row[0] for row in existing_ids}
-    
+
     valid_ids = [id for id in ids if id in existing_id_set]
     invalid_ids = [id for id in ids if id not in existing_id_set]
-    
+
     return {
         "valid_ids": valid_ids,
         "invalid_ids": invalid_ids,
@@ -128,14 +147,19 @@ def validate_ids_sync(db: Session, ids: List[int], content_type: ContentType) ->
     }
 
 
-async def validate_ids(ids: List[int], content_type: ContentType) -> Dict[str, Any]:
+async def validate_ids(
+    ids: List[int],
+    content_type: ContentType,
+    user_id: Optional[int] = None,
+) -> Dict[str, Any]:
     """
     验证ID列表的有效性（异步包装）
-    
+
     Args:
         ids: ID列表
         content_type: 内容类型
-        
+        user_id: 当前登录用户（非 None 时校验归属）
+
     Returns:
         验证结果
     """
@@ -143,12 +167,17 @@ async def validate_ids(ids: List[int], content_type: ContentType) -> Dict[str, A
     db_gen = get_db()
     db = next(db_gen)
     try:
-        return validate_ids_sync(db, ids, content_type)
+        return validate_ids_sync(db, ids, content_type, user_id)
     finally:
         db.close()
 
 
-async def delete_items_by_type(ids: List[int], content_type: ContentType, force: bool = False) -> BatchOperationResult:
+async def delete_items_by_type(
+    ids: List[int],
+    content_type: ContentType,
+    force: bool = False,
+    user_id: Optional[int] = None,
+) -> BatchOperationResult:
     """
     根据类型删除项目
     
@@ -156,7 +185,8 @@ async def delete_items_by_type(ids: List[int], content_type: ContentType, force:
         ids: ID列表
         content_type: 内容类型
         force: 是否强制删除
-        
+        user_id: 当前登录用户（非 None 时校验归属，只允许删自己名下的记录）
+
     Returns:
         操作结果
     """
@@ -180,8 +210,11 @@ async def delete_items_by_type(ids: List[int], content_type: ContentType, force:
     try:
         for item_id in ids:
             try:
-                # 查找并删除记录
-                item = db.query(model).filter(model.id == item_id).first()
+                # 查找记录（仅当前用户名下，避免越权删除他人数据）
+                query = db.query(model)
+                if user_id is not None and hasattr(model, "user_id"):
+                    query = query.filter(model.user_id == user_id)
+                item = query.filter(model.id == item_id).first()
                 if item:
                     db.delete(item)
                     success_count += 1
@@ -190,7 +223,7 @@ async def delete_items_by_type(ids: List[int], content_type: ContentType, force:
                     failed_count += 1
                     errors.append({
                         "id": item_id,
-                        "error": "记录不存在"
+                        "error": "记录不存在或无权访问"
                     })
             except Exception as e:
                 failed_count += 1
@@ -223,7 +256,12 @@ async def delete_items_by_type(ids: List[int], content_type: ContentType, force:
     )
 
 
-async def publish_items(ids: List[int], platforms: List[str], options: Dict[str, Any]) -> BatchOperationResult:
+async def publish_items(
+    ids: List[int],
+    platforms: List[str],
+    options: Dict[str, Any],
+    user_id: Optional[int] = None,
+) -> BatchOperationResult:
     """
     批量发布项目
 
@@ -231,21 +269,26 @@ async def publish_items(ids: List[int], platforms: List[str], options: Dict[str,
         ids: 内容ID列表（GeneratedContent 的 ID）
         platforms: 平台列表
         options: 发布选项
+        user_id: 当前登录用户（P1a 额度预检与沉淀记录使用；优先于 options 传入值）
 
     Returns:
         操作结果
     """
     # P1a：发布额度预检（多篇 × 多平台 → 消耗 len(ids) 篇，content_id 去重口径，
     # 一篇发多平台只计 1 篇；须在发布动作之前，超限整批拒绝）
-    if ids:
+    # user_id 偏好：显式实参 > options 透传（options 来自客户端，不可信，仅作兼容）
+    _uid = user_id if user_id is not None else (
+        int(options.get("user_id", 0)) if isinstance(options, dict) else 0
+    )
+    if ids and _uid:
         from backend.core.database_config import db_manager
         from backend.services.resource_quota import check_and_raise, get_user_org_id
 
-        _real_org = get_user_org_id(db_manager, int(options.get("user_id", 0)) if isinstance(options, dict) else 0)
+        _real_org = get_user_org_id(db_manager, _uid)
         check_and_raise(
             db_manager,
             feature="publish",
-            user_id=int(options.get("user_id", 0)) if isinstance(options, dict) else 0,
+            user_id=_uid,
             org_id=_real_org,
             delta=len(ids),
         )
@@ -261,13 +304,16 @@ async def publish_items(ids: List[int], platforms: List[str], options: Dict[str,
     try:
         for item_id in ids:
             try:
-                # 检查内容是否存在
-                content = db.query(GeneratedContent).filter(GeneratedContent.id == item_id).first()
+                # 检查内容是否存在（仅当前用户名下，避免越权发布他人内容）
+                query = db.query(GeneratedContent)
+                if _uid:
+                    query = query.filter(GeneratedContent.user_id == _uid)
+                content = query.filter(GeneratedContent.id == item_id).first()
                 if not content:
                     failed_count += 1
                     errors.append({
                         "id": item_id,
-                        "error": "内容不存在",
+                        "error": "内容不存在或无权访问",
                         "platforms": platforms
                     })
                     continue
@@ -334,7 +380,12 @@ async def publish_items(ids: List[int], platforms: List[str], options: Dict[str,
     )
 
 
-async def update_items(ids: List[int], content_type: ContentType, updates: Dict[str, Any]) -> BatchOperationResult:
+async def update_items(
+    ids: List[int],
+    content_type: ContentType,
+    updates: Dict[str, Any],
+    user_id: Optional[int] = None,
+) -> BatchOperationResult:
     """
     批量更新项目
     
@@ -342,7 +393,8 @@ async def update_items(ids: List[int], content_type: ContentType, updates: Dict[
         ids: ID列表
         content_type: 内容类型
         updates: 更新字段
-        
+        user_id: 当前登录用户（非 None 时校验归属，只允许更新自己名下的记录）
+
     Returns:
         操作结果
     """
@@ -384,7 +436,11 @@ async def update_items(ids: List[int], content_type: ContentType, updates: Dict[
     try:
         for item_id in ids:
             try:
-                item = db.query(model).filter(model.id == item_id).first()
+                # 查找记录（仅当前用户名下，避免越权更新他人数据）
+                query = db.query(model)
+                if user_id is not None and hasattr(model, "user_id"):
+                    query = query.filter(model.user_id == user_id)
+                item = query.filter(model.id == item_id).first()
                 if item:
                     for key, value in safe_updates.items():
                         if hasattr(item, key):
@@ -395,7 +451,7 @@ async def update_items(ids: List[int], content_type: ContentType, updates: Dict[
                     failed_count += 1
                     errors.append({
                         "id": item_id,
-                        "error": "记录不存在"
+                        "error": "记录不存在或无权访问"
                     })
             except Exception as e:
                 failed_count += 1
@@ -437,7 +493,10 @@ async def health_check():
 
 
 @router.post("/delete", response_model=BatchOperationResponse)
-async def batch_delete(request: BatchDeleteRequest):
+async def batch_delete(
+    request: BatchDeleteRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """
     批量删除
     
@@ -459,17 +518,20 @@ async def batch_delete(request: BatchDeleteRequest):
     try:
         start_time = datetime.now()
         
-        # 验证ID
-        validation = await validate_ids(request.ids, request.content_type)
+        # 验证ID（仅当前用户名下）
+        validation = await validate_ids(
+            request.ids, request.content_type, int(current_user["id"])
+        )
         
         if validation["invalid_count"] > 0:
             logger.warning(f"发现无效ID: {validation['invalid_ids']}")
         
-        # 执行删除
+        # 执行删除（仅当前用户名下）
         result = await delete_items_by_type(
             validation["valid_ids"],
             request.content_type,
-            request.force
+            request.force,
+            int(current_user["id"]),
         )
         
         # 计算耗时
@@ -495,7 +557,10 @@ async def batch_delete(request: BatchDeleteRequest):
 
 
 @router.post("/publish", response_model=BatchOperationResponse)
-async def batch_publish(request: BatchPublishRequest):
+async def batch_publish(
+    request: BatchPublishRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """
     批量发布
     
@@ -513,11 +578,12 @@ async def batch_publish(request: BatchPublishRequest):
     try:
         start_time = datetime.now()
         
-        # 执行发布
+        # 执行发布（current_user 为鉴权后身份，额度预检不再信任客户端 options）
         result = await publish_items(
             request.ids,
             request.platforms,
-            request.options or {}
+            request.options or {},
+            int(current_user["id"]),
         )
         
         # 计算耗时
@@ -543,7 +609,10 @@ async def batch_publish(request: BatchPublishRequest):
 
 
 @router.post("/update", response_model=BatchOperationResponse)
-async def batch_update(request: BatchUpdateRequest):
+async def batch_update(
+    request: BatchUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """
     批量更新
     
@@ -561,14 +630,17 @@ async def batch_update(request: BatchUpdateRequest):
     try:
         start_time = datetime.now()
         
-        # 验证ID
-        validation = await validate_ids(request.ids, request.content_type)
+        # 验证ID（仅当前用户名下）
+        validation = await validate_ids(
+            request.ids, request.content_type, int(current_user["id"])
+        )
         
-        # 执行更新
+        # 执行更新（仅当前用户名下）
         result = await update_items(
             validation["valid_ids"],
             request.content_type,
-            request.updates
+            request.updates,
+            int(current_user["id"]),
         )
         
         # 计算耗时
@@ -593,7 +665,8 @@ async def batch_update(request: BatchUpdateRequest):
 async def validate_batch_operation(
     ids: List[int],
     content_type: ContentType,
-    operation: OperationType
+    operation: OperationType,
+    current_user: dict = Depends(get_current_user),
 ):
     """
     验证批量操作
@@ -609,7 +682,7 @@ async def validate_batch_operation(
         验证结果
     """
     try:
-        validation = await validate_ids(ids, content_type)
+        validation = await validate_ids(ids, content_type, int(current_user["id"]))
         
         return {
             "valid": validation["invalid_count"] == 0,
