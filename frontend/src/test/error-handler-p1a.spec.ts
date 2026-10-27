@@ -199,3 +199,48 @@ describe("P1a 错误契约 · 优先级与既有行为", () => {
     expect(ElNotification).not.toHaveBeenCalled();
   });
 });
+
+describe("P1a 错误契约 · 第 8 档 PLAN_IDENTITY_MISSING（401 重新登录）", () => {
+  function identityMissingError() {
+    return {
+      response: {
+        status: 401,
+        data: {
+          error_code: "PLAN_IDENTITY_MISSING",
+          message: "当前请求缺少用户身份，无法进行额度校验；请重新登录后重试。",
+          data: {
+            quota_type: "",
+            limit: 0,
+            current: 0,
+            reset_at: "",
+            plan: "",
+            plan_id: "",
+            upgrade_url: "/pricing",
+            contact_sales: null,
+          },
+        },
+      },
+    };
+  }
+
+  it("PLAN_IDENTITY_MISSING → 身份缺失型（重新登录引导）", () => {
+    showFriendlyError(identityMissingError());
+    const n = extractNotification();
+    expect(n?.title).toBe("身份信息缺失");
+    expect(n?.message).toContain("重新登录");
+  });
+
+  it("非升级引导：不生成 upgrade-link 按钮", () => {
+    showFriendlyError(identityMissingError());
+    const n = extractNotification();
+    expect(n?.message).not.toContain('data-testid="upgrade-link"');
+  });
+
+  it("生成真实可点的重新登录按钮（href=/login）", () => {
+    showFriendlyError(identityMissingError());
+    const n = extractNotification();
+    expect(n?.message).toContain('data-testid="relogin-link"');
+    expect(n?.message).toContain('href="/login"');
+    expect(n?.message).toContain("重新登录");
+  });
+});

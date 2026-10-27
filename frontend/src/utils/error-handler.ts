@@ -22,7 +22,8 @@ type ServerErrorCode =
   | "PLAN_QUOTA_EXCEEDED"
   | "PLAN_LIMIT_EXCEEDED"
   | "PLAN_FREEZED"
-  | "PLAN_NO_ORG";
+  | "PLAN_NO_ORG"
+  | "PLAN_IDENTITY_MISSING";
 
 /** 错误消息配置 */
 interface ErrorMessageConfig {
@@ -272,6 +273,14 @@ const ERROR_MESSAGES = {
     duration: 8000,
   },
 
+  PLAN_IDENTITY_MISSING: {
+    title: "身份信息缺失",
+    message: "当前请求缺少用户身份，无法进行额度校验，请重新登录后重试",
+    actions: ["点击重新登录，恢复会话后重试"],
+    type: "warning",
+    duration: 8000,
+  },
+
   // 数据采集错误
   COLLECTION_ERROR: {
     title: "数据采集失败",
@@ -368,6 +377,7 @@ const SERVER_ERROR_CODE_MAP: Record<ServerErrorCode, string> = {
   PLAN_LIMIT_EXCEEDED: "PLAN_LIMIT_EXCEEDED",
   PLAN_FREEZED: "PLAN_FREEZED",
   PLAN_NO_ORG: "PLAN_NO_ORG",
+  PLAN_IDENTITY_MISSING: "PLAN_IDENTITY_MISSING",
 };
 
 function getErrorTypeByServerCode(code: string | undefined): string | null {
@@ -467,17 +477,24 @@ export function showFriendlyError(
     }
   }
 
-  // 升级 / 联系销售 按钮（P1a 引导）
-  // 注：PLAN_NO_ORG 是「加入组织」场景，不走升级引导（无 upgrade_url 时
-  //     也不额外生成 /pricing 按钮，避免误导用户去升级）
+  // 升级 / 联系销售 / 重新登录 按钮（P1a 引导）
+  // 注1：PLAN_NO_ORG 是「加入组织」场景，不走升级引导
+  // 注2：仅升级类错误（额度/资源/冻结）读取 data.upgrade_url——后端在
+  //      PLAN_IDENTITY_MISSING 等非升级错误里也会统一填 upgrade_url="/pricing"，
+  //      但该语义是「认证问题」，不应生成升级按钮（避免误导用户去升级）
   const isUpgradeError = [
     "QUOTA_EXCEEDED",
     "PLAN_LIMIT_EXCEEDED",
     "PLAN_FREEZED",
   ].includes(errorType);
-  const upgradeUrl =
-    quotaData?.upgrade_url || (isUpgradeError ? "/pricing" : null);
+  const upgradeUrl = isUpgradeError
+    ? quotaData?.upgrade_url || "/pricing"
+    : null;
   const contactSales = quotaData?.contact_sales;
+  // PLAN_IDENTITY_MISSING：认证问题 → 重新登录（非升级、非加入组织），
+  // 与现有 Navbar 的登录跳转同款（window.location.href = "/login"），
+  // 不依赖 router/store 避免 utils 层循环依赖
+  const isLoginRequired = errorType === "PLAN_IDENTITY_MISSING";
 
   // 显示错误通知
   if (showActions && errorConfig.actions && errorConfig.actions.length > 0) {
@@ -492,6 +509,9 @@ export function showFriendlyError(
         : "",
       contactSales
         ? `<a class="el-button el-button--default el-button--small" data-testid="contact-sales-link" href="mailto:${contactSales}" style="text-decoration:none; margin-right:8px;">联系销售</a>`
+        : "",
+      isLoginRequired
+        ? '<a class="el-button el-button--primary el-button--small" data-testid="relogin-link" href="/login" style="text-decoration:none; margin-right:8px;">重新登录</a>'
         : "",
       onRetry
         ? '<button class="el-button el-button--default el-button--small" onclick="window.retryLastOperation()">重试</button>'
