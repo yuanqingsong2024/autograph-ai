@@ -177,6 +177,11 @@ services/resource_quota_service.py:251: no such column: organization_id
    正确判据是**下一行是否紧跟 base64 密钥体**。
    同理，URL 判据要看**密码位**是否占位符（`***` / `${VAR}` / `{var}` / `your_xxx`），
    而不是看整串。
+10. **⭐⭐ 注释不能替代实跑验证 —— 注释与实现相反比没写注释更危险** ——
+    `batch_publish.py:128-130` 注释明写「无 content_id 时**按 1 次计**，能防绕过」，
+    实测是 **0 次计**（`COUNT(DISTINCT x)` 忽略 NULL）。
+    后人（包括我第一遍读代码时）会据此认为"已处理"，**不会再去验 SQL 语义**。
+    → 读到"已处理""已防绕过"这类注释，一律**自己跑一遍**确认。
 
 ---
 
@@ -382,3 +387,58 @@ Daniel 原文 > pricing.json > PM 决策记录 > 架构文档 > 技术底数 / �
 | 发布维度规范 feature 名 = **`publish`** | — | 不再叫 `publish_daily` |
 
 ---
+
+---
+
+## 十四、⭐⭐⭐ 实跑实证：批量发布当前**完全免费**（本轮最重要的安全发现）
+
+### 证据链
+
+**① 代码里的注释说「按 1 次计」**（`backend/routers/batch_publish.py:128-130`）：
+> 无 content_id 时**按 1 次计**，能防绕过但去重粒度受限——P2 可改进
+
+**② 但实测是 0 次计** —— SQLite 实跑（构造 10 条 `content_id=NULL` + 4 条有值的记录）：
+```
+COUNT(DISTINCT content_id)               = 4    ← 决策 13 的口径
+   （10 条 NULL 记录 一条都没算进去）
+COUNT(*)                                  = 16
+COUNT(DISTINCT COALESCE(content_id,-id))  = 14   ← NULL 按行兜底
+```
+
+**③ SQL 语义**：`COUNT(DISTINCT x)` **忽略 NULL** —— 标准 SQL 行为，非实现 bug。
+
+**④ 结论**：批量发布写入的 `publish_records` 记录 `content_id=NULL` → **全部不被计数** → **批量发布完全免费**。
+
+### 为什么这比"绕过口"更严重
+
+原问题（PM 决策 11）：batch 入口**不写** `publish_records` → 计数看不到。
+**现在 @backend 已把写库统一了**（`batch_publish.py:127-150` 有 `INSERT INTO publish_records`），
+**但口径本身仍让批量发布免费** —— 修写库**解决不了**这个问题。
+
+### 根因：`content_id` 传不传取决于前端行为
+
+`BatchPublishRequest`（`backend/routers/batch_publish.py:27`）：
+```python
+content_id: Optional[int] = None    # ← 可选
+```
+
+| 前端行为 | 写入 | 当前计数 | 结果 |
+|---|---|---|---|
+| 传了 `content_id` | 有值 | 1 次/篇 | ✅ |
+| **没传**（只有 title/content） | `NULL` | **0 次** | ❌ **免费** |
+
+**同一功能，额度消耗取决于前端传不传参，差 N 倍** —— 这是**安全漏洞**，不是口径细节。
+
+### ⭐ 教训：注释与实现相反，比没写注释更危险
+
+代码注释明说"按 1 次计"，后人（包括我第一遍读代码时）会据此认为**已处理**，
+不会再去验 SQL 语义。**注释不能替代实跑验证。**
+
+### 处置
+
+- **@backend**：先按 `COUNT(DISTINCT COALESCE(content_id, -id))` 安全兜底（宁可多计不可漏计），
+  并修正那条错误注释
+- **@pm**：拍板终局口径（A 兜底 / B 根治补 `content_id` / C 口径分裂），
+  我推荐 **A 止血 + B 根治（P1b/P2）**
+- **门禁**：暂不新增检查项 —— 纯 `content_id` 去重（决策 13）与 `COALESCE` 兜底（安全）字面冲突，
+  **等 PM 拍板后再定门禁怎么写**（不写一条会误伤正确实现的检查）
