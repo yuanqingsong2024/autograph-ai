@@ -659,3 +659,38 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 | 2 plan/plan_id 填充 | `backend/middleware/quota_middleware.py:182-196`（构造 `QuotaExceededError` 处） | @backend |
 | 3 归属统一 | `quota_middleware.resolve_quota_subject` → 改走 `org_context.get_user_org_by_db` | @backend（PM 裁定后） |
 | 中文资源名来源 | `resource_quota_service.FEATURE_NAMES_CN`（**唯一来源**，`resource_quota.py:60` 是委托引用） | 复用，勿新建 |
+
+## 决策 27：P1b 频次型错误契约三缺口（2026-10-27 指挥官实跑核定，替换过时「第 0 项」）
+
+**背景更正（指挥官实跑推翻上轮「第 0 项限额双源冲突」前提）**：
+- ❌ 撤回「第 0 项统一限额权威源」：`quota_engine.PLAN_LIMITS` 实际是 **pricing.json 派生**（`_DEFAULT_PLAN_LIMITS` 仅回落值），运行时值正确（free ai=30/audit=1 等）——「差 30 倍/反了」对比表作废，**勿改代码或定价**
+- ❌ 撤回「7 个旧 feature 待裁定」：P1b 范围 = 6 维，7 个旧 feature 不纳入（无需裁定）
+- ✅ 保留「决策 24 双写约束」「第 6 项范围=content_optimization.py:90 一处」
+- 但实跑发现**频次型错误契约三个真缺口**（上方 633-653 行详述）
+
+**结论（三缺口裁定）**：
+1. **message 中文（硬红线）**：`QuotaExceededError` 改用中文资源名（复用 `resource_quota_service.FEATURE_NAMES_CN` 唯一来源：ai_generation→AI 生成、website_audit→网站审计）+ 套餐名（PLAN_NAMES_CN），生成 `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`；`data.quota_type` **保持英文** machine code。**禁止英文 feature 名出现在 message**
+2. **plan/plan_id 填充**：`quota_middleware` 构造 `QuotaExceededError` 时把 `subject.plan`（resolve_quota_subject 已返回）传入 → `data.plan`（中文名）/`data.plan_id`（free/pro/...）非空——前端 planNames.ts 依赖 plan_id 映射，空串展示不出套餐名
+3. **归属统一（PM 裁定）**：`resolve_quota_subject`（用户/组织混合）→ **统一改走 `org_context.get_user_org_by_db`**（决策 23 唯一权威入口）→ P1b 频次型与 P1a 资源型同主体，杜绝「两条路径两个归属导致额度分裂」
+
+**落点**：替代 P1b 需求文档原「第 0 项」；写入 P1b 事项 1 的真缺口内容（非接线——接线已存在）；@backend 按上表派单
+
+## 决策 28：feature 映射补键 + keyword 键名统一（2026-10-27，指挥官上轮裁定点收口）
+
+**背景**：resource_quota `LIMIT_KEY_TO_FEATURE`（:249-253）仅 3 键（max_websites/max_publish_per_month/max_seats）；quota_engine 旧键 `keyword_expand` 含义=关键词扩展（非存量关键词），与 max_keywords 键名不一致。
+
+**结论 1：LIMIT_KEY_TO_FEATURE 补 3 键（P1b 资源总量型需要；频次型走 quota_engine 路径则 3 键不阻塞——指挥官实跑确认）**：
+- `max_ai_generation_per_month → ai_generation`
+- `max_website_audit_per_month → website_audit`
+- `max_keywords → keyword`
+- RESOURCE_FEATURES 加 `keyword`（关键词存量属资源总量型 403）；FREQUENCY_FEATURES 保持 ai_generation/website_audit
+
+**结论 2：saved_keywords 存量计数 feature 名统一 = `keyword`**（用户可见 {资源}=关键词）：
+- 原 quota_engine 旧键 `keyword_expand`（关键词扩展）弃用/改名，不混用
+- 中文资源名（FEATURE_NAMES_CN）补 `keyword → 关键词`；「关键词扩展」如仍存在归 P2 待评估，不再与存量关键词混用
+
+**结论 3：7 个旧 feature（content_optimize/geo_score/citation_check/geo_chat/technical_seo/eeat_analyze/agent_chat）不纳入 P1b**（指挥官撤回裁定需求，P1b 范围 = 6 维）：
+- pricing.json 6 维是 Daniel 定稿口径；新增维度=改定价=红线
+- P2 做功能额度化评估时再定（届时走定价流程）
+
+**落点**：§3.2 feature 映射已写入 P1b 需求文档；FEATURE_NAMES_CN 唯一来源补 keyword；@backend 实现时 LIMIT_KEY_TO_FEATURE 按需补键

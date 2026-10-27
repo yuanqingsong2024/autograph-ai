@@ -34,12 +34,15 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 
 > 注意：pricing.json `limits` 键名 = `max_ai_generation_per_month`（非 ai_generation）；`quota_features.by_plan` 用 `ai_generation` 枚举名。**key 映射层必须走架构 §3 的映射表，禁止硬编码。**
 
-### 1.2 拦截点（唯一）
+### 1.2 拦截点（唯一，接线已存在——指挥官实跑确认）
 
 | 维度 | 唯一拦截点 | 现状 |
 |---|---|---|
-| AI 生成 | `backend/routers/ai_generation.py:62` `Depends(require_quota(QuotaFeature.AI_GENERATION))` | ✅ 已接（P1a），P1b 接 quota_usage 权威源 |
-| 网站审计 | `backend/routers/geo_audit.py:80` `audit_website_geo` | ❌ 未接，P1b 新增 `Depends(require_quota(QuotaFeature.WEBSITE_AUDIT))` |
+| AI 生成 | `backend/routers/ai_generation.py:62` `Depends(require_quota(QuotaFeature.AI_GENERATION))` | ✅ **已接**（指挥官实跑确认值正确：free 30/audit 1 等来自 pricing.json 派生） |
+| 网站审计 | `backend/routers/geo_audit.py:84` + `website_audit.py:154`（均 `require_quota`） | ✅ **已接**（指挥官实跑确认，修正此前「未接」误判） |
+| 关键词存量 | `seo_keywords.py:68`（P1b 新增拦截点） | ❌ 待接（P1b） |
+
+> ⚠️ **接线不是 P1b 事项 1 的内容**（已存在且值正确）。P1b 事项 1 = **错误契约三缺口修复**（见 §1.6）+ quota_usage 持久化权威源（§2）。
 
 ### 1.3 错误契约（复用契约 8 档，不新造码）
 
@@ -70,6 +73,22 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 - [ ] AC-5：跨月重置：当月用尽后，下月 1 日第 1 次请求放行（自然月窗口）
 - [ ] AC-6：Redis 不可用/关闭（memory 模式）时，DB 权威源仍正确计数拦截（指挥官约束①）
 - [ ] AC-7：Redis 重启丢数后，从 quota_usage COUNT 幂等重建（决策 20/24；QA 测重建场景）
+
+### 1.6 ⭐ 真缺口：频次型错误契约三缺口修复（决策 27，P1b 事项 1 实际内容）
+
+**背景（指挥官实跑确认）**：频次型接线已存在且值正确（§1.2），但**错误响应体有 3 个缺口**：
+
+| # | 缺口 | 现状 | 修法 |
+|---|---|---|---|
+| 1 | **message 含英文 feature 名（硬红线）** | `exceptions.py:166` → `f"{quota_type}配额已用尽"` → 用户看到「ai_generation配额已用尽」→ 违反架构 §6.7「message 不得含英文 feature 名」+ 契约第 3 档文案 | `QuotaExceededError` 接收**中文资源名**（复用 `resource_quota_service.FEATURE_NAMES_CN` 唯一来源：ai_generation→AI 生成、website_audit→网站审计）+ 套餐名（PLAN_NAMES_CN），生成 `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`；`data.quota_type` **保持英文** machine code |
+| 2 | **data.plan/plan_id 空字符串** | 响应体 data={'plan':'','plan_id':'',...} → 前端 planNames.ts 靠 plan_id 映射，空串展示不出「免费版/专业版」 | `quota_middleware:182-196` 构造 QuotaExceededError 时把 `subject.plan`（resolve_quota_subject 已返回）传入 → data.plan（中文名）/data.plan_id 非空 |
+| 3 | **归属解析不同源** | `quota_middleware.resolve_quota_subject`（用户/组织混合）≠ 决策 23 唯一入口 `org_context.get_user_org_by_db`（组织级）→ 两条路径可能归属不同主体 → 额度分裂 | **统一改走 `org_context.get_user_org_by_db`**（PM 裁定，决策 27） |
+
+**验收标准（追加）**：
+- [ ] AC-28：频次型超限响应 message 全中文（含「AI 生成/网站审计」资源名），无英文 feature 名（硬红线）
+- [ ] AC-29：data.plan（免费版/专业版中文名）/ data.plan_id（free/pro/agency/enterprise）非空，前端 planNames.ts 映射正常
+- [ ] AC-30：resolve_quota_subject 改走 org_context.get_user_org_by_db（多种用户态实跑：users 有值/只有 member/都无/多组织 → 与 P1a 资源型同主体）
+- [ ] AC-31：AC-1~7 回归（错误码/文案/值不变的前提）
 
 ## 2. quota_usage 表 + 迁移
 
@@ -127,6 +146,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - `saved_keywords` 补 `organization_id` 列 + 索引（迁移 `p1b_saved_keywords_org_v1`）
 - 写入点唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（补 `organization_id`，从 get_user_org_by_db 取）
 - 拦截：`seo_keywords.py:68`（POST /seo/keywords/track）接 `max_keywords` 额度校验（free=5 / pro=50 / agency=200 / enterprise=-1）
+- **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（资源总量型 403，RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用
 - 存量 0 行 → **无需回填**（实跑确认 database/autograph_ai.db saved_keywords=0）
 - 死代码 `repository.save_keywords`（带 project_id）**留桩不处理**
 
