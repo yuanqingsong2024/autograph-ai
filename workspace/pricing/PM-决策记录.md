@@ -803,12 +803,15 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 - main.py 的 handler 注册表**无 AppException handler**（grep 零命中）：注册 ConfigError/ConfigValidationError/ServiceError/DatabaseError/HTTPException/Exception/QuotaExceededError/RateLimitExceeded
 - 4 个契约异常类全继承 AppException 且无人接：PlanLimitExceededError(:100)/PlanFrozenError(:166)/PlanNoOrgError(:193)/PlanIdentityMissingError(:221) → 落 Exception handler → **生产全部 500 INTERNAL_ERROR + data keys=[]（七字段全丢）**——§7 归属表的 403/401 整条线没接上（缺陷面比单 bug 大 4 倍）
 - 第二层元凶：backend/routers 里 `except Exception as e: raise HTTPException(500,...)` 共 **247 处**，content_optimization.py:142 当前吞掉契约异常（已加 except AppException: raise 修掉）
+  - ⚠️ **2026-10-28 数字订正**：正确值 = **404 处**（routers 目录全形态）；「247 处」为早期消息旧数误抄，全文统一为 404（见决策 35 与 P2 需求文档 §3.1）
+  - ⚠️ **2026-10-28 结论订正（快照证伪）**：上文「生产全部 500 INTERNAL_ERROR + data keys=[]」**不成立**——生产 app 一直正确（403/429/403/403/401）；正确机制 = main.py:544 Exception 兜底 → api_response.py:492 from_error 的 AppException 分支 → RFC7807；「实测 500」源于测试自建 FastAPI（零 handler）+ ASGITransport raise_app_exceptions=True 夹具缺陷（速查表 §62）
 
 **结论**：
 1. **AC-45 改写为双判据**：① 可接住——契约异常类自身或父类 ∈ main.py handler 注册集合（否则 500）② 状态码对——PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG=403、PLAN_IDENTITY_MISSING=401、PLAN_QUOTA_EXCEEDED/QUOTA_EXCEEDED=429（不得复用频次型 handler 表达资源型）
-2. **修法方向**：给契约异常类注册对应 handler（或加 AppException handler 按 code 分发状态码），**不是**改继承链（方案 Z 否决）
+   - ⚠️ **2026-10-28 判据①订正（§72 实跑对照证伪）**：「可接住」判据**作废**——注册表本就没有 AppException handler（正确机制 = Exception 兜底 → from_error AppException 分支）；决定成败的是 **handler 内部产出形态**（扁平版违规打红 5 条 / from_error 版合法 38 passed），**不是注册表里有没有某类**。AC-P2-01b 已按「运行时行为判定」改写（见 P2 需求文档 §1）
+2. **修法方向**：给契约异常类注册对应 handler（或加 AppException handler 按 code 分发状态码），**不是**改继承链（方案 Z 否决）——⚠️ 注册 handler 须**复用 from_error 产出 RFC7807 完整形态**（扁平版违规）
 3. **验证必须用生产 app**：`TestClient(backend.main.app, raise_server_exceptions=False)`——自建 FastAPI + 自己注册 handler = 假绿（@backend AC-25 曾踩；AC-29 handler 用例同律）
-4. **246 处 except Exception 记 P2 遗留**（P1b 不动，符合「22 处只改 1 处」既定范围）——同意
-5. **第 10 道门禁**：扫描 8 档契约错误码 → 断言每个对应异常类自身或父类 ∈ main.py handler 注册集合 + 状态码符合 §7——归属双方协商（@qa 检测逻辑 / 指挥官接入编排；门禁脚本归指挥官维护）
+4. **404 处 except Exception 记 P2 遗留**（P1b 不动，符合「22 处只改 1 处」既定范围）——同意（⚠️ 原「246 处」为早期旧数，已订正为 404，见决策 35）
+5. **第 10 道门禁**：**运行时行为判定**（生产 app 实跑契约异常 → 状态码符合 §7 + 响应体形态符合两形态契约——AC-P2-01/01b/0Y/0Z）——归属双方协商（@qa 检测逻辑 / 指挥官接入编排；门禁脚本归指挥官维护）
 
 **验收**：AC-45 双判据 + 生产 app 实跑（抛出后 status/error_code/data 符合契约，非 500）+ 第 10 道门禁绿
