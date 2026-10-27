@@ -337,10 +337,12 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
    - `resource_quota` 路径（P1a 网站/发布/席位）→ 3 键齐全 → **正常**；
    - → P1b 仅当要让**资源总量型**也支持 `ai_generation`/`website_audit`/`keyword` 三维时才需补 `LIMIT_KEY_TO_FEATURE`；P1b 频次型只走 `quota_engine` 路径则**不阻塞**（但 `FEATURE_TO_LIMIT_KEY` 与 `FEATURE_NAMES_CN` 中文资源名仍需统一 `keyword` vs `keyword_expand`）；
 3. **启动自检（已存在，无需新增）**：`quota_engine.py:530-585` `validate_plan_limits()`（频次型 feature × plan 键齐全性 + pricing.json 键对齐 fail-fast）+ `run_quota_self_check()`（启动自检，失败打 `[F6 自检失败]`）——早期「建议加启动自检不变量」作废；
-4. **P1b 频次型真正缺的三项**（非「接线」——PM 需求 §1.2「网站审计未接」实跑为误判，`geo_audit.py:84` / `website_audit.py:154` **均已接** `require_quota`）：
+4. **P1b 频次型真正缺的三项**（非「接线」——PM 需求 §1.2「网站审计未接」实跑为误判，`geo_audit.py:84` / `website_audit.py:154` **均已接** `require_quota`；P1b 拆单唯一事实来源 = `workspace/pricing/P1b-权威口径速查表.md`，指挥官维护 `6b5a2eb5`）：
    - **持久化权威源**：现只写 Redis/memory，**无 `quota_usage` 表** → 重启丢数、Redis 挂额度归零、无法对账（PM 决策 24 双写约束独立成立：Redis 可关闭 → 挂 `consume_or_raise` / 原子自增 / 唯一键冲突自增 / 重建复用现有 key）；
-   - **组织级归属同源**：`resolve_quota_subject(user_id, current_user)` 用户/组织混合解析，与 P1a 组织级口径（决策 23 `org_context.get_user_org_by_db`）是否同源待 @pm 确认；
-   - **错误契约映射**：`require_quota` 抛 `quota_engine` 自己的异常，是否已映射 P1a 契约 8 档（`PLAN_QUOTA_EXCEEDED` 429）待实跑确认——若未映射，频次型超限错误码/文案与契约不一致，前端升级引导可能对不上。
+   - **组织级归属同源（已实跑确认不同源，`4033fefd` 缺口 3）**：`quota_middleware` 用 `resolve_quota_subject(user_id, current_user)`（用户/组织混合解析），P1a 资源总量型用 `org_context.get_user_org_by_db`（决策 23 唯一权威入口）→ 同一用户两条路径可能归属**不同主体** → 额度分裂；**需 @pm 裁定统一到 `get_user_org_by_db`**；
+   - **错误契约映射（已实跑确认，`4033fefd`）**：链路 `require_quota`（quota_middleware.py:112）→ `resolve_quota_subject` → `consume_or_raise`（quota_engine.py:390）→ 超额抛 `QuotaExceededError`（exceptions.py:162-170）→ RFC7807。**已合规**：`QUOTA_EXCEEDED` 429 ✅（契约第 3 档）、`data.quota_type` 英文 ✅、`data.upgrade_url='/pricing'` ✅（前端 error-handler.ts:491 读得到）、顶层含 error_code/message/data/status ✅。**两个具体缺口**：
+     - **缺口 1：message 含英文 feature 名**——exceptions.py:166 `f"{quota_type}配额已用尽"` → 用户看到 `ai_generation配额已用尽`，违反 §6.7「message 不得含英文 feature 名」。修法：`QuotaExceededError` 接收**中文资源名**（复用 `FEATURE_NAMES_CN` 唯一来源：`ai_generation`→`AI 生成`、`website_audit`→`网站审计`）+ 套餐名（`PLAN_NAMES_CN`），`data.quota_type` **保持英文**；
+     - **缺口 2：`data.plan` / `data.plan_id` 空串**——前端 `planNames.ts` 靠 `plan_id` 映射套餐名 → 空串展示不出被哪档限制。修法：`quota_middleware` 构造 `QuotaExceededError` 时把 `subject.plan`（`resolve_quota_subject` 已返回）传入 → 填入 `data.plan` / `data.plan_id`。
 
 ---
 
