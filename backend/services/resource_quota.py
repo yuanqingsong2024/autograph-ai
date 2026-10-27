@@ -207,6 +207,12 @@ LIMIT_KEY_TO_FEATURE: Dict[str, str] = {
 
 FEATURE_TO_LIMIT_KEY: Dict[str, str] = {v: k for k, v in LIMIT_KEY_TO_FEATURE.items()}
 
+# 额度类别（PM 决策 B1/B2；架构 §6.5）—— 按类别选文案模板与异常类型
+# 频次型（自然月重置 → 429 PLAN_QUOTA_EXCEEDED）：发布月度（P1a）+ AI 生成/网站审计（P1b）
+# 资源总量型（存量累积 → 403 PLAN_LIMIT_EXCEEDED）：网站/席位
+FREQUENCY_FEATURES = {"publish", "publishes", "ai_generation", "website_audit"}
+RESOURCE_FEATURES = {"website", "websites", "seat", "seats"}
+
 # 拒绝原因枚举码（reason 返回值；QA 断言 reason == 'BATCH_TOO_LARGE'）
 REASON_LIMIT_EXCEEDED = "LIMIT_REACHED"
 REASON_BATCH_TOO_LARGE = "BATCH_TOO_LARGE"
@@ -528,7 +534,7 @@ def check_and_raise(
             plan=cn_plan,
             plan_id=plan_id,
         )
-    elif feature == "publish":
+    elif feature in FREQUENCY_FEATURES:
         message = (
             f"您的{cn_plan}本月 {limit} 次{cn_feature}额度已用完（已用 {usage}/{limit}）。"
             f"额度将于下月1日重置，或升级套餐立即提升。"
@@ -539,8 +545,8 @@ def check_and_raise(
             f"当前已有 {usage} 个。升级套餐可解锁更多。"
         )
 
-    if feature == "publish":
-        # 月度频次型 → 429 PLAN_QUOTA_EXCEEDED
+    if feature in FREQUENCY_FEATURES:
+        # 频次型（发布月度等）→ 429 PLAN_QUOTA_EXCEEDED
         raise PlanQuotaExceededError(
             quota_type=feature,
             limit=limit,
