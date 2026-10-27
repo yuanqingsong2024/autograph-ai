@@ -438,6 +438,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import { seoKeywords } from '@/api/modules/seo'
 import { geoBriefs } from '@/api/modules/geoBriefs'
 import { ElMessage } from 'element-plus'
+import { showFriendlyError } from '@/utils/error-handler'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -821,7 +822,9 @@ async function trackKeyword(keyword: string) {
     ElMessage.success(`「${keyword}」已加入追踪`)
     await loadTrackedKeywords()
   } catch (error: any) {
-    ElMessage.error(error?.message || '添加追踪失败')
+    // P1b：额度超限（429 QUOTA_EXCEEDED）走 showFriendlyError → 中文提示 +
+    // 「升级套餐」按钮（error-handler 已按 error_code 分流并读取 upgrade_url）
+    showFriendlyError(error, { context: '添加关键词追踪' })
   }
 }
 
