@@ -1,0 +1,121 @@
+# P1b 权威口径速查表（指挥官维护 · 2026-10-28）
+
+> ⭐ **本表是 P1b 拆单的唯一事实来源**。与 `P1b-需求文档.md` 冲突时**以本表为准**（需求文档 §1.2 / §6 尚未按实跑修订）。
+> 所有结论均有**实跑证据**，非读码推断。证据命令见 `workspace/pricing/PM-决策记录.md`（自我更正节 + 频次型缺口节）。
+
+---
+
+## 0. 一句话现状
+
+P1a 已收口。**P1b 频次型额度的「拦截接线」早已完成且限额值正确** —— P1b 要做的不是接线，而是
+**① 补持久化权威源（`quota_usage` 表）② 补频次型错误体的两个字段 ③ 统一组织归属 ④ 关键词维度接线 ⑤ 定价页文案**。
+
+---
+
+## 1. ❌ 已撤回的结论（**勿据此实现**）
+
+| 撤回项 | 错在哪 | 实跑证据 |
+|---|---|---|
+| 「限额双源冲突，free `ai_generation` 硬编码 1 vs pricing 30，差 30 倍」 | `quota_engine.py:158-188` `_load_pricing_derived_limits()` 从 pricing.json `quota_features.by_plan` **派生**；`:219 PLAN_LIMITS = _load_plan_limits()`（derived 优先）→ **运行时 free `ai_generation=30` ✅ `website_audit=1` ✅** | `get_quota_engine().PLAN_LIMITS` 实跑输出 |
+| 「需新增第 0 项：统一限额权威源」 | **已统一** | 同上 |
+| 「`quota_features` 7 个 feature 无对应维度，需裁定」 | pricing.json `quota_features.by_plan` **9 维全齐** | 实跑打印全表 |
+| 「需加启动自检（键缺失 fail-fast）」 | **已存在**：`quota_engine.py:530-585` `validate_plan_limits()`（含 pricing.json 键对齐 fail-fast）+ `run_quota_self_check()` | 读码确认 |
+| 「频次型 `data` 缺 `upgrade_url` → 升级引导断」 | `api_response.py` RFC7807 层已补齐 → `upgrade_url='/pricing'` ✅ | 实跑响应体 |
+
+---
+
+## 2. ✅ 实跑确认的**真实**拦截现状
+
+### 2.1 频次型链路（**已接通，值正确**）
+```
+require_quota(feature, amount)          backend/middleware/quota_middleware.py:112
+  → resolve_quota_subject(user_id, current_user)      ← 用户/组织混合解析（缺口 ③）
+  → quota_engine.consume_or_raise()       backend/services/quota_engine.py:390
+  → 超额抛 QuotaExceededError              backend/core/exceptions.py:162-170
+  → AppException → RFC7807 处理器
+```
+已接 `require_quota` 的路由（实跑全量 grep）：
+
+| feature | 路由 |
+|---|---|
+| `ai_generation` | `ai_generation.py:62`、`geo.py:1000`、`keyword_research.py:324` |
+| `website_audit` | `geo_audit.py:84`（`amount=1` + `:157 refund()`）、`website_audit.py:154` |
+| `keyword_expand` | `keyword_research.py:74` |
+| `geo_score` | `geo_score.py:175`(manual)、`:316` |
+| `citation_check` | `citation_tracker.py:132`、`:636` |
+| `technical_seo` | `technical_seo.py:115`、`:164`、`:289` |
+| `eeat_analyze` | `geo_eeat.py:86`、`:240` |
+| `geo_chat` | `seo_chat.py:55` |
+| `agent_chat` | `agent.py:304` |
+
+> ⚠️ **需求文档 §1.2 写「网站审计 ❌ 未接」是错的** —— `geo_audit.py:84` 与 `website_audit.py:154` **均已接**。
+
+### 2.2 限额运行时值（实跑，`REDIS_ENABLE=false`）
+| feature | free | pro | agency | enterprise |
+|---|---|---|---|---|
+| `ai_generation` | 30 | 1000 | 5000 | -1 |
+| `website_audit` | 1 | -1 | -1 | -1 |
+| `keyword_expand` | 5 | -1 | -1 | -1 |
+| `geo_score` | 10 | -1 | -1 | -1 |
+| `citation_check` | 20 | -1 | -1 | -1 |
+| `geo_chat` | 30 | -1 | -1 | -1 |
+| `technical_seo` | 10 | -1 | -1 | -1 |
+| `eeat_analyze` | 10 | -1 | -1 | -1 |
+| `agent_chat` | 20 | -1 | -1 | -1 |
+| `website`/`publish`/`seat` | — | — | — | — （**P1a 走 `resource_quota`，不用 quota_engine** ✅ 不冲突） |
+
+### 2.3 双路径对照（**限额同源，归属可能不同源**）
+| 路径 | 入口 | 限额来源 | 维度 | 归属主体 |
+|---|---|---|---|---|
+| 资源总量型 | `resource_quota`（P1a） | `pricing_service.get_plan_limits()` | website / publish / seat | **组织级** `org_context.get_user_org_by_db`（决策 23 唯一入口） |
+| 频次型 | `quota_middleware.require_quota` | `quota_engine.PLAN_LIMITS`（**pricing.json 派生**） | 9 个频次 feature | `resolve_quota_subject`（**用户/组织混合**）⚠️ 缺口 ③ |
+
+---
+
+## 3. 🔴 P1b 必做项（按此拆单）
+
+### 事项 ①：频次型错误体两个字段（**硬红线，优先做**）
+实跑 `QuotaExceededError(quota_type="ai_generation", limit=30, current=30)` 的响应体：
+```
+error_code = QUOTA_EXCEEDED   status = 429        ← 契约第 3 档 ✅
+message    = 'ai_generation配额已用尽'             ← 🔴 含英文 feature 名，违反契约
+data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':'',
+              'plan':'','plan_id':'','upgrade_url':'/pricing','contact_sales':None}
+                                            ↑↑        ← 🔴 空串
+```
+| 缺口 | 位置 | 修法 |
+|---|---|---|
+| **message 含英文 feature 名** | `backend/core/exceptions.py:166` `f"{quota_type}配额已用尽"` | 传**中文资源名**（复用 `resource_quota_service.FEATURE_NAMES_CN` **唯一来源**：`ai_generation`→`AI 生成`、`website_audit`→`网站审计`）+ **套餐名**（`PLAN_NAMES_CN`）→ 按契约第 3 档模板：`您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`　⚠️ `data.quota_type` **保持英文**不变 |
+| **`plan`/`plan_id` 空串** | `backend/middleware/quota_middleware.py:182-196`（构造 `QuotaExceededError` 处） | 把 `subject.plan`（`resolve_quota_subject` 已返回）传入 → 填 `data.plan`/`data.plan_id` → 前端 `planNames.ts` 才能映射套餐名 |
+
+### 事项 ②：`quota_usage` 表 + 双写（决策 24）
+表结构、迁移、验收标准见 `P1b-需求文档.md` §2。**指挥官附加硬约束**（已落 `839bddc6`）：
+- **双写必须挂 `quota_engine.py:390 consume_or_raise`**（与 backend 选择无关）—— `REDIS_ENABLE` 默认 false → 默认 **memory 后端**（进程内字典，重启即丢）；只在 redis 分支写 DB → memory 模式权威源恒空 = **额度永不超**（静默失效）；
+- `usage_count` 用 `SET usage_count = usage_count + :delta` **原子自增**（禁读-改-写）；
+- 唯一键 `(subject_type,subject_id,feature,month)` 冲突时**自增**（不是 INSERT 冲突忽略 —— 那样第二次消耗漏计）；
+- Redis 重建必须**复用现有 key 生成函数**（勿另写）。
+
+### 事项 ③：组织归属统一（**待 @pm 裁定后动**）
+`resolve_quota_subject` → 改走 `org_context.get_user_org_by_db`（决策 23 唯一入口，禁止第三套组织解析）。
+
+### 事项 ④：关键词维度接线（`saved_keywords`）
+见需求文档 §3。**待 @pm 定 feature 名**：`keyword` vs `keyword_expand`（影响文案「{资源}」= 关键词 / 关键词扩展）。
+
+### 事项 ⑤：批量发布 B 根治
+见需求文档 §4。`batch_publish.py:169` 已透传 `content_id` ✅。
+
+### 事项 ⑥：定价页文案
+见需求文档 §5。`Pricing.vue` 四档权益数字与 pricing.json 一致（AI 30/1000/5000、审计 1/-1/-1、关键词 5/50/200、网站 1/5/20、席位 0/0/10）。
+
+### 事项 ⑦：裸 `HTTPException` —— **范围 = 1 处**
+全仓裸 `HTTPException(403/429)` **22 处**，**仅 `content_optimization.py:90` 是额度语义**（`quota_manager.check_and_consume_optimize(user_id)`，**用户级**、与 P1a 组织级口径不一致）；其余 21 处是权限/冲突语义（**不该带升级引导**）→ **不动 `main.py:476` 全局处理器**。
+⚠️ 这 1 处需 @pm 拍板：**甲**=接入 P1a 组织级 `resource_quota`（口径统一）｜**乙**=只换错误类型为 `PlanLimitExceededError`（补 `data`，口径不变、留 P1b 遗留项）。
+
+---
+
+## 4. 需 @pm 裁定的 5 点
+1. **事项 ③** 归属是否统一到 `org_context.get_user_org_by_db`？
+2. **事项 ④** feature 名 = `keyword` 还是 `keyword_expand`？
+3. **事项 ⑦** 甲 / 乙？
+4. **事项 ①** 的频次型文案是否照契约第 3 档模板逐字实现（含「{套餐名}」需 `plan_id`→中文套餐名映射）？
+5. **P0.5**（决策 19，78 条零鉴权路由）**不并入 P1b**，独立阶段 —— 确认？
