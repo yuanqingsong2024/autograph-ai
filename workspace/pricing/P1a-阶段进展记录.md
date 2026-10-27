@@ -1725,3 +1725,74 @@ element-plus 按需组件的 style/css 在 vitest ESM 下的问题（历史已�
   → 当前项目选了「跟踪」，那就必须保证「配置变更」与「产物重生成」**同一次提交**
 - 通用信号：**「我 build 一下没产生 diff」这种保证，只有在你自己的环境成立**
   → 必须换一个干净环境复现（本轮我就是这么证伪的）
+
+---
+
+## 三十四、@qa `b7d04a55` 复核 + 全量 3 连跑 1118 ✅ + 随机红根因仍未修（第三张催办单）
+
+### ① @qa `b7d04a55` 复核：断言**加强**非削弱 ✅ 合规
+
+```
+test_publish_batch_over_50_rejected:
+  旧：走 check_resource_quota 间接路径，只断言 limit == -1
+  新：直调 check_publish_quota(db_manager, org_id, "agency", None, 51) 契约形态
+      + assert allowed is False
+      + assert reason == "BATCH_TOO_LARGE"   ← 加强
+      + assert usage == 0                   ← 加强
+      + 位置传参，不依赖参数名漂移
+```
+→ **未走「改断言换绿」红线** ✅（踩坑 29 的分界：加强 ✅ / 削弱 ❌）
+
+### ② 全量 3 次连跑：**1118 passed / 34 skipped / 2 xfailed** ×3 ✅（较上轮 1114 +4 = @qa 新增断言）
+
+### ③ ⭐ 但**随机红根因原封不动** —— 3 次全绿是**运气**
+
+```python
+:53  def _next_org_id():
+:54      return int(datetime.datetime.now().timestamp() * 1000) % 1000000   ← 未动
+:67  def _insert_organization(org_id, plan):
+:69      "INSERT OR IGNORE INTO organizations (id, name, plan) ..."          ← 未动
+```
+→ 根因是**概率性碰撞**（同毫秒必撞 + 约 1000 秒回绕 + `OR IGNORE` 沿用旧 plan）
+→ 单文件 6/6 绿 + 全量 3/3 绿 **不能证明修好** —— 只是这几次没撞上
+→ 派单 @qa 修 A/B/C/D 四处（独占段单调计数器 + 真幂等 upsert + 其他 `OR IGNORE` 确认 + teardown 自证）
+→ **硬指标：连跑 5 次全量 0 failed** + `grep timestamp()` 0 命中 + 独占段无冲突
+
+### ④ @backend **第三张催办单**：策略从「5 项并行」改为「一次一项」
+
+实跑证据（11:01）：
+```
+①COALESCE(content_id)          → 0  ❌
+②if user_id is not None        → 1  ❌（静默跳过仍在）
+③batch_operations.py 未提交    → 0 行 ❌（mtime 昨晚 23:46）
+④文案三档关键词                → 0  ❌
+⑤workflow_engine 预检          → 0  ❌
+mtime: resource_quota 09:46 / batch_publish_service 09:03 / batch_operations 23:46
+```
+→ **5 项一条未改，mtime 停滞 1~2 小时**
+→ **策略变更**：前两轮派单列 5 项让他按序改 → 他**并行摊开，每项只动开头** → 本轮切成
+  **一个个 3~5 行小补丁，一次只做一个，做完立即 commit，我再发下一个**
+→ 本单只发**任务 1**（`batch_publish_service.py` 去掉 `if user_id is not None` 静默跳过 + 禁传 `org_id=None`）
+→ 明确禁他碰 `workflow_engine.py`（`M` 状态，他自己在改）直到下一张单
+
+### 踩坑第 35 条
+
+⭐⭐⭐ **「连跑 N 次全绿」≠「随机红修好了」** —— 概率性缺陷必须**消除概率**，不能靠「多跑几次没撞上」下结论。
+
+- 随机红的本质 = **缺陷必现，概率触发**
+- 连跑 3 次全绿只说明「这 3 次没触发」→ 若触发概率是 1/3，你可能连跑 3 次全绿再连跑 1 次就红
+- 判据：**根因是概率性时，必须消除概率本身**（独占 id + 幂等写入），而不是**增加采样次数**
+- 判别信号：看到「连跑 N 次都绿」这个结论时，**先问「缺陷是确定性的还是概率性的」**
+  - 确定性 → 连跑 N 次绿 = 真修好 ✅
+  - 概率性 → 连跑 N 次绿 = **没证据** ❌（本轮就是）
+
+### 踩坑第 36 条
+
+⭐⭐ **对「停滞型执行方」要缩任务粒度，而不是加催办次数**。
+
+- 派单 1（列 5 项）→ 无动
+- 派单 2（列 5 项 + 强调）→ 无动（mtime 停滞 1~2h）
+- 派单 3（**只给 1 个 3~5 行补丁**）→ ✅ 这是有效剂量
+- 规律：**执行方停滞时，问题往往不在「他不想做」而在「任务单太大导致并行摊开、每项都只做了开头」**
+  → 正确处方：**缩小任务单 + 要求做完即 commit + 我逐个发**
+  → 错误处方：**再催一次、加重语气、列更多项**（本轮前两次派单就犯了这个错）
