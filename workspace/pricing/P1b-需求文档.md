@@ -89,10 +89,12 @@ CREATE TABLE quota_usage (
 CREATE INDEX idx_quota_usage_lookup ON quota_usage(subject_type, subject_id, feature, month);
 ```
 
-### 2.2 写入约束（指挥官两条硬要求，必须满足）
+### 2.2 写入约束（指挥官 9970823b/839bddc6 实跑核定，必须满足）
 
-- **① Redis 可关闭 → 双写挂统一消耗逻辑**：`quota_engine.py:228-236` backend 可为 redis/memory；「与 Redis INCR 同点双写」必须挂在**统一的消耗逻辑**（与 backend 选择无关），memory 模式也必须写 DB——否则 memory 模式 DB 权威源为空、额度恒不超
-- **② 幂等原子自增**：quota_usage 用 `usage_count = usage_count + delta` 的**原子自增**（SQL `UPDATE ... SET usage_count = usage_count + 1`，不存在则 INSERT 初始 delta），**不是读改写**；消耗点要么全成功要么全回滚（同一事务内，或先 DB 后 Redis 且失败可重放）——防重放重复计数
+- **① 双写挂统一消耗逻辑（与 backend 选择无关）**：`quota_engine.py:228-236` `REDIS_ENABLE` **默认 false** → 默认走 **memory 后端**（进程内字典，重启即丢）。若 DB 双写只挂 redis 分支 → memory 模式下 quota_usage 永远为空 → 权威源恒 0 → 额度永不超（静默失效，最危险）。**双写必须挂在统一消耗逻辑 `quota_engine.py:390 consume_or_raise`**
+- **② 原子自增（禁读-改-写）**：`usage_count` 用 `SET usage_count = usage_count + :delta` 原子自增；**唯一键 `(subject_type,subject_id,feature,month)` 冲突时自增**（不是 INSERT 冲突忽略——那样第二次消耗会漏计）；不存在则 INSERT 初始 delta
+- **③ 消耗点全成功或全回滚**：同一事务内，或先 DB 后 Redis 且失败可重放——防重放重复计数
+- **④ Redis 重建复用现有 key 生成函数**（quota_engine.py:256 `_monthly_key`，subject 支持 org:{id}/user:{id}），不要另写
 
 ### 2.3 迁移
 
@@ -102,9 +104,9 @@ CREATE INDEX idx_quota_usage_lookup ON quota_usage(subject_type, subject_id, fea
 ### 2.4 验收标准
 
 - [ ] AC-8：迁移可正向 + 降级（upgrade + downgrade）
-- [ ] AC-9：消耗点原子自增并发安全（QA 并发场景：同组织同 feature 同时扣减，计数精确）
-- [ ] AC-10：memory 模式（QUOTA_REDIS_ENABLED=0）下 AI 生成仍正确写 quota_usage 并拦截（约束①）
-- [ ] AC-11：Redis 丢数 → 从 quota_usage 重建 Redis key（决策 20/24）
+- [ ] AC-9：消耗点原子自增并发安全（QA 并发场景：同组织同 feature 同时扣减，计数精确；唯一键冲突自增不漏计）
+- [ ] AC-10：memory 模式（QUOTA_REDIS_ENABLED=0，默认）下 AI 生成仍正确写 quota_usage 并拦截（约束①，静默失效防线）
+- [ ] AC-11：Redis 丢数 → 从 quota_usage COUNT 幂等重建（复用 _monthly_key 生成函数，决策 20/24）
 
 ## 3. 关键词归属链（saved_keywords）
 
@@ -193,24 +195,44 @@ organization_members 首选（UniqueConstraint(org,user)）
 - [ ] AC-23：免费版「不包含」4 项灰字渲染（G5/excluded_features 透出，P0 已建，回归确认）
 - [ ] AC-24：页面无「完整 API」已交付表述（P2 前）
 
-## 6. 裸 HTTPException 补 data（全站错误体统一）
+## 6. 内容优化配额错误体修正（范围=1 处，非全站）
 
-### 6.1 范围（架构 §6.7 扩展；main.py:476 全局处理器）
+### 6.1 真实范围（指挥官实跑核定 9970823b）
 
-- 全站裸 `HTTPException`（无 data 的错误体）补 `data` 字段，与 P1a 错误体统一（success/status/error_code/message/data）
-- 目标：前端错误契约可统一消费所有错误（含非额度错误）
+**全仓裸 HTTPException(403/429) 共 22 处（排除测试）**，分类：
+- **额度语义仅 1 处**：`content_optimization.py:90`「SEO 优化配额不足，请升级套餐或等待重置」→ **需要补 data.upgrade_url** → **P1b 唯一必改项**
+- **权限/冲突语义 21 处**（auth.py:353 / admin.py:60,66 / templates.py:91,95 / geo_score.py:670,703 / gsc_auth.py:154 / file_storage.py:29 / organization_deps.py:91,134 / organizations.py:147,198,229 / share_link.py:266 / auth_middleware.py:81 / usage_and_cost.py:500 等）→ **不需要 upgrade_url（权限类加升级引导是语义错误：「需要管理员权限，请升级套餐」荒谬）→ 不改**
+- **不动 main.py:476 全局处理器**（影响所有未捕获路径，回归风险高）→ 范围收窄到 1 处路由
 
-### 6.2 风险与回归
+### 6.2 前置拍板（甲/乙，PM 裁定：**选乙**）
 
-- **回归风险**：动 `main.py` 全局处理器，需全量回归（P0 基线 1134 用例）
-- 建议：P1b 做，但**独立提交、独立验证**（不与其他 P1b 改动混提交）
+**背景**：content_optimization.py:89 额度检查走 `quota_manager.check_and_consume_optimize(user_id)`（seo_quota.py:171）= **用户级**、另一套 quota manager（seo_quota 表 daily+monthly 双窗口），**不是** P1a 组织级 resource_quota。
+
+- **甲**：接入 P1a 组织级 resource_quota → 口径统一（用户级→组织级），但属**额度口径变更**，需 @qa 改断言 + 改 seo_quota 表结构/迁移，**P1b 范围蔓延**
+- **乙（PM 裁定）**：保留用户级 quota manager 计数，**只把错误抛出方式换成契约内 `PlanLimitExceededError`**（403 `PLAN_LIMIT_EXCEEDED`，自动获得 `data.{quota_type,limit,current,plan,plan_id,upgrade_url}`）→ 口径不变、风险低
+  - 用户级/组织级口径不一致记为 **P1b 遗留项**（该功能是 SEO 优化次数，非 P1a 四维主路径；后续统一时并入相应阶段）
+  - 错误码与文案**必须走契约**：`PLAN_LIMIT_EXCEEDED` 403 + 资源总量型文案模板，含两条禁止措辞（「{套餐名}后不得再跟套餐」「资源名不带数量/篇数/次数/席位后缀」）
 
 ### 6.3 验收标准
 
-- [ ] AC-25：全站错误响应体统一（抽查 5 类裸 HTTPException → 均含 data 字段）
-- [ ] AC-26：P0 基线全量回归 0 failed（1134 passed 不降）
+- [ ] AC-25：content_optimization.py:90 配额不足 → 403 `PLAN_LIMIT_EXCEEDED`，响应体含 data.{quota_type,limit,current,plan,plan_id,upgrade_url}，文案走资源总量型模板（资源=SEO 优化次数）
+- [ ] AC-26：其余 21 处权限/冲突裸 HTTPException **不改**（回归确认无行为变化）
+- [ ] AC-27：main.py:476 全局处理器不动（P0 基线全量回归 0 failed）
 
-## 7. 明确排除项（防范围蔓延）
+## 7. 拒绝路径归属（三档不得混，P1a 教训固化）
+
+| 场景 | 档位 | error_code | HTTP | 文案模板 |
+|---|---|---|---|---|
+| 频次用尽（AI 生成 / 网站审计） | 频次型 | `PLAN_QUOTA_EXCEEDED` | 429 | 契约第 2 档 |
+| 资源总量超（网站/席位/关键词） | 资源总量型 | `PLAN_LIMIT_EXCEEDED` | 403 | 契约第 1 档 |
+| 无组织归属 | 第 7 档 | `PLAN_NO_ORG` | 403 | 契约第 7 档 |
+| 缺身份 | 第 8 档 | `PLAN_IDENTITY_MISSING` | 401 | 契约第 8 档 |
+| 降级后存量超上限 | 冻结态 | `PLAN_FREEZED` | 403 | 契约第 3 档 |
+| 批量单批超限 | 套餐无关硬上限 | `BATCH_TOO_LARGE` | 400/403 | 契约第 6 档 |
+
+> ⚠️ **不得复用 429 频次码表达 403 资源问题**（P1a 已踩：PlanIdentityMissingError 曾错落 429 通道，门禁 [6] 段专门加了「不得落 429」校验）
+
+## 8. 明确排除项（防范围蔓延）
 
 - ❌ P0.5 鉴权加固（78 零鉴权路由，决策 19）——独立阶段，**不并入 P1b**
 - ❌ Open API / api_access 对外文案（决策 10）——P2 前置
@@ -219,13 +241,15 @@ organization_members 首选（UniqueConstraint(org,user)）
 - ❌ 死代码 repository.save_keywords 删除（留桩）
 - ❌ 新造错误码（复用契约 8 档；确需新码先提指挥官定档）
 - ❌ 速率限制/QPS 限流（决策 8 修订：单独需求，需另出需求说明）
+- ❌ 全站裸 HTTPException 统一改造（范围收窄到 content_optimization.py:90 一处，其余 21 处不动）
+- ❌ content_optimization 用户级→组织级口径变更（甲方案，P1b 范围外，记遗留项）
 
-## 8. 交付要求（给 @backend / @frontend / @qa）
+## 9. 交付要求（给 @backend / @frontend / @qa）
 
 1. **拦截点唯一 + 落点唯一**（架构 §7 格式）
 2. **错误码 + 文案复用契约 8 档**，不得新造码
-3. **边界三路径归档清晰**（免费 0 配额 / 冻结态 / 无组织）
-4. **明确排除项**（§7）——防止范围蔓延
+3. **边界三路径归档清晰**（免费 0 配额 / 冻结态 / 无组织，见 §7 表）
+4. **明确排除项**（§8）——防止范围蔓延
 5. 迁移单 head、可升降级
 6. 提交规范：只 add 归属文件、禁 git add -A、不 push（五角色 worktree）
 7. P1b 门禁建议：P1a 门禁 7 道 + 新增「quota_usage 写入约束」「归属唯一入口」检查
