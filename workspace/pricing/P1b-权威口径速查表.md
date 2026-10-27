@@ -914,3 +914,48 @@ P1a 旧契约 `test_error_response_has_plan_name_chinese:63`
 
 - `data.plan`（中文名）与 `data.plan_id`（机器码）**语义不同，不可互换** —— 前端 `planNames.ts` 靠 `plan_id` 映射出中文名。
 - 冲突的根源是「同一个字段被两份契约用不同语义表达」；裁定依据 = **AC-29（PM 需求文档）**，且与 P1a 旧契约同向 → 三方统一到 AC-29。
+
+---
+
+## §25 P1a 批量发布免费漏洞 —— @backend 核销（实跑校准）+ 两处自我更正
+
+> 触发：@backend 回执「批量发布免费漏洞核销」
+
+### 25.1 核销结果：两项成立，指挥官此前读到旧版
+
+| 项 | @backend 主张 | 实跑核验 | 结论 |
+|---|---|---|---|
+| ① | `count_published_contents` 已用 `COUNT(DISTINCT COALESCE(content_id, -id))` 兜底 | `resource_quota.py:340-358` 实为**三段式** `COALESCE(content_id, -COALESCE(batch_id, id))`（content_id → batch_id → id） | ✅ **成立且优于我记忆中的版本**；指挥官读到旧版，已自我更正 |
+| ③ | `batch_publish_service.py` 静默跳过已修 | commit `79e744de`；`:130` 显式抛错 + `logger.error` | ✅ 属实 |
+| ④⑤ | org_id 三处传 `_real_org`；迁移 downgrade 已 `drop_index`；单批篇数由 checker 承担 | 未逐条复验，按 @backend 结论采信 | 采信 |
+
+### 25.2 ⭐ 两处过期数字（指挥官实跑为准）
+
+- @backend 报「1132 passed / 1 failed」→ **实跑 1148 passed / 2 failed / 34 skipped / 17 xfailed / 5 xpassed**
+- @backend 报「唯一失败 = @qa 测试缺 user_id，请协调 @qa」→ **不成立**：
+  - 实跑 `pytest -k unconfigured_platforms` → **1 passed**
+  - commit `953a9c13 test(p1a): r2 发布用例补 user_id` → **@qa 已自行补齐**，冲突自解
+- 当前仅剩 2 failed = **§24 裁定的 `data.plan` 口径两条**（非本单范围）
+
+### 25.3 §24 尚未执行（当前 2 failed 根因）
+
+- `backend/core/exceptions.py:190` 仍 `"plan": plan or "free"`（英文机器码）→ 违反 AC-29
+- `backend/services/resource_quota.py::_build_error_details:64-99` 仍 `"plan": plan` 直传英文 → **子类路径同样错**
+- → 两条路径（基类 + `_build_error_details`）必须**一并**改为「`data.plan` 中文名 / `data.plan_id` 机器码」
+
+### 25.4 硬约束（重申）
+
+`test_message_has_no_english_feature_name`（P1a 严格契约）要求 message **不得含英文 feature 名**
+→ **禁止**为让 `test_quota_gate.py:170` 旧断言通过而在文案里加「配额」二字或塞 `ai_generation`；
+该旧断言由 @qa 更新为**校验新契约模板**（不放宽到恒绿）。
+
+### 25.5 T3 关键词仍 0 落地（实跑确认）
+
+`backend/services/` + `backend/routers/` 中 `count_saved_keywords` **0 命中**；
+`resource_quota.py` 内除 `LIMIT_KEY_TO_FEATURE` 的 `max_keywords` 映射外**无 keyword 分支**。
+→ 4 处落点与 §23 相同，不变。
+
+### 25.6 @backend P1b 五个文件仍未提交
+
+`exceptions.py` / `quota_middleware.py` / `quota_engine.py` / `resource_quota.py` / `resource_quota_service.py`
+合计 **+41 / -7**（`git diff --stat` 实测）→ 要求把 §24 修正一并入这批 commit。
