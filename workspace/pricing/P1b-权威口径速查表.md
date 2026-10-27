@@ -1529,3 +1529,46 @@ DB 最终 usage_count = 4   ← DB 记着 4，但判定只按内存的 1
 - `rebuild_redis_from_db` 在 memory 模式直接 `return 0`（`:317` 短路）—— 这是**「Redis 重建」**的语义，非「内存重建」；若走 37.4 乙方案，需新增 memory 侧重建
 - 生产 PG 库是否跑过 alembic 迁移 = **待核项**（@backend 只读核验中）
 - 内容优化那处裸 HTTPException（`content_optimization.py:90`）= 未动
+
+## §38 ⭐⭐ @qa 阻塞说明交叉验证 —— 裁决「污染」是**中间态**而非当前事实 + 定位真正的**前置工程债**
+
+### 38.1 事件
+@qa 写 `workspace/pricing/阻塞说明-P1b-qa.md`（未提交）报：门禁 P0 基线 **5-6 failed**，
+根因 = @backend 在途 B 形态引入 DB 权威源后，**共享 subject 在 `quota_usage` 表里跨测试累积**。
+他明确指出 **「归属：@backend 实现侧」**、**「QA 不越界修 backend/services/」**、自己的 P1b 4 文件 36 passed 不受影响
+→ ⭐ **他的定位与我 §37.4 独立记录的「跨文件测试污染」完全吻合**（两个角色、不同角度、同一结论）→ **机制可信**。
+
+### 38.2 ⭐ 但我实跑裁决：他的数字**已过时**（中间态）
+| 场景 | @qa 报告 | 我实跑（同一工作区，同一 HEAD 前） |
+|---|---|---|
+| 后端全量 | 门禁 P0 基线 5-6 failed | ✅ **1170 passed / 0 failed / 34 skipped / 2 xfailed**（exit 0）|
+| `test_users_do_not_share_count` 单跑 | 1 passed | ✅ 1 passed |
+| 污染链复现（gap010 + smoke_core + quota_gate）| 红 | ✅ **33 passed**（未复现）|
+
+→ **裁决**：@backend 的「1170 passed」为**真**；@qa 的「5-6 failed」是其报告时点的**中间态**（B 形态改造过程中）。
+→ ⚠️ **但他的根因分析不是错的** —— 是「已消失的隐患」，不是「错诊」。
+
+### 38.3 ⭐ 为什么污染当前不复现（关键机制）
+B 形态**只在 redis 模式**用 DB 权威判定（`quota_engine.py:411` `if db_table_ok and self.redis_enabled:`）；
+memory 模式仍是「内存判定 + write-through」→ 判定读**内存**（每测试被 autouse fixture 清零）→ **DB 残留不影响判定**。
+→ ⚠️ **这正是 §37.3「memory 模式重启丢额度」的同一个根因的另一面**：
+   **memory 模式的「不受污染」是用「判定不看 DB」换来的** —— 两者是同一枚硬币。
+
+### 38.4 ⭐ 真正的**前置工程债**（切 redis/甲方案前必须先还）
+`reset_quota_engine_for_tests()`（`quota_engine.py:730-733`）**只重置单例**：
+```python
+def reset_quota_engine_for_tests() -> None:
+    global _quota_engine
+    _quota_engine = None
+```
+→ **不清 `quota_usage` 表**。
+`conftest.py:134-140` 的 autouse fixture 只调它 → **DB 侧跨测试残留无人清理**。
+→ ⭐ **一旦切到 redis 模式（DB 权威判定），所有共用低值 subject 的老测试必红**：
+   `user:1`（`test_quota_gate.py:27`）/ `user:2`（`:31`）/ int `1`（`test_smoke_core.py:365,389`、`test_quota_engine_gap010.py:27`）/ int `9`（`gap010:42`）
+→ ✅ **因此 PM 拍板 memory 方案时，「测试隔离（清 quota_usage 表）」应作为该方案的前置验收项一并写进 AC**，
+   否则切过去就是「门禁 P0 基线红」的重演。
+
+### 38.5 对 @qa 的处置
+- ⭐ **他的阻塞说明内容有效**（根因机制 + 归属判断 + 不越界的处理都正确）→ **我采纳**，已落盘本节
+- ⚠️ 但**数字过时** → 需他**复跑确认后更新**，避免后续有人按「5-6 failed」误判 @backend
+- 建议他改标题为「**已解除**（中间态）+ 根因分析留档」，并把「测试隔离方案」写成**对 PM 拍板的前置建议**（而非「阻塞」）
