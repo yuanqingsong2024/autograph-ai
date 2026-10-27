@@ -345,6 +345,64 @@ def c15_batch_limit_by_article_not_platform(b, q, sig, path):
     return True, "单批上限按篇数判定 ✅"
 
 
+# ---------------------------------------------------------------------------
+# [16] 多篇发布入口必须把「本次实际篇数」作为 delta 传给额度 checker
+# ---------------------------------------------------------------------------
+# 背景（踩坑 25 教训）：[15] 只做**负向检查**（禁 len(platforms)）+ 只看 resource_quota.py，
+# 分辨不出「把判定下移到 checker」与「直接删掉判定」。
+# 本项是**正向断言**：确认每个「一次会发多篇」的入口，确实把篇数传下去了。
+#
+# 口径区分（实跑确认，勿混淆）：
+#   - `publishing.py` / `batch_publish.py` = **单篇内容发多平台** → 一次消耗 1 篇 → delta=1 正确
+#   - `batch_operations.py` 的 `publish_items(ids, platforms)` = **多篇 × 多平台** → 消耗 len(ids) 篇
+#     ⚠️ 若按平台数记笛卡尔积，篇数会成倍放大
+MULTI_ARTICLE_ENTRYPOINTS = {
+    "backend/routers/batch_operations.py": "batch_operations 批量发布（ids × platforms）",
+    "backend/services/workflow_engine.py": "工作流发布",
+}
+
+
+def c16_multi_article_entrypoint_delta(b, q, sig, path):
+    """多篇发布入口必须显式传递真实篇数（delta=len(ids) 之类），不得恒为 1 或完全不预检。"""
+    offenders = []
+    for rel, label in MULTI_ARTICLE_ENTRYPOINTS.items():
+        fpath = PROJECT_ROOT / rel
+        if not fpath.exists():
+            offenders.append(f"{rel}: 文件不存在（无法核查 {label}）")
+            continue
+        src = _read(fpath)
+        if not src:
+            offenders.append(f"{rel}: 文件为空")
+            continue
+        has_checker = (
+            "check_and_raise" in src
+            or "check_resource_quota" in src
+            or "check_publish_quota" in src
+        )
+        if not has_checker:
+            offenders.append(
+                f"{rel}: {label} 完全没有额度预检调用（check_and_raise/check_resource_quota/"
+                f"check_publish_quota 均无）→ 多篇发布不受额度约束"
+            )
+            continue
+        # 有预检：delta 必须是「随篇数变化」的表达式，不能恒为 1
+        deltas = re.findall(r"delta\s*=\s*([^,\n\)]+)", src)
+        if not deltas:
+            offenders.append(f"{rel}: 有预检但未显式传 delta（将走默认值 1 → 多篇只扣 1）")
+            continue
+        if all(d.strip() == "1" for d in deltas):
+            offenders.append(
+                f"{rel}: delta 恒为 1（{', '.join(d.strip() for d in deltas)}）"
+                f"→ {label} 一次发多篇却只扣 1 篇额度"
+            )
+    if offenders:
+        return False, (
+            "多篇发布入口必须把实际篇数传给额度 checker（delta=len(ids) 之类），"
+            "且必须有预检调用: " + " | ".join(offenders[:3])
+        )
+    return True, "多篇入口均传递真实篇数 ✅"
+
+
 def c09_reason_codes(b, q, sig, path):
     want = extract_qa_reasons(q)
     missing = [w for w in want if w not in b]
@@ -467,6 +525,7 @@ CONTRACT = [
     ("13", "月度窗口不硬编码 UTC（同源 _monthly_key）", "", c13_no_hardcoded_utc_month),
     ("14", "总入口 check_resource_quota 也 4 元组 + delta", "", c14_unified_entrypoint),
     ("15", "单批上限按「篇数」判定（非平台数）", "", c15_batch_limit_by_article_not_platform),
+    ("16", "多篇发布入口传真实篇数（delta≠1）+ 有预检", "", c16_multi_article_entrypoint_delta),
 ]
 
 
