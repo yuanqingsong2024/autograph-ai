@@ -548,7 +548,7 @@ async def batch_delete(
         from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise PlanNoOrgError(quota_type="publish", action="删除")
+            raise PlanNoOrgError(quota_type="publish", action="发布")
 
         # 执行删除（组织级：同组织成员可删，跨组织由 delete_items_by_type
         # 内部过滤并逐个计入 failed + errors）
@@ -670,7 +670,7 @@ async def batch_update(
         from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise PlanNoOrgError(quota_type="publish", action="更新")
+            raise PlanNoOrgError(quota_type="publish", action="发布")
 
         # 执行更新（组织级：同组织成员可更新，跨组织由 update_items
         # 内部过滤并逐个计入 failed + errors）
@@ -726,7 +726,7 @@ async def validate_batch_operation(
         from backend.services.resource_quota import get_user_org_id, PlanNoOrgError
         _org_id = get_user_org_id(db_manager, int(current_user["id"]))
         if _org_id is None:
-            raise PlanNoOrgError(quota_type="publish", action="校验")
+            raise PlanNoOrgError(quota_type="publish", action="发布")
         validation = await validate_ids(ids, content_type, int(current_user["id"]), _org_id)
         
         return {
