@@ -63,6 +63,7 @@ FEATURE_NAMES_CN = {
     "website_audit": "网站审计",
     "keyword": "关键词",
     "keyword_expand": "关键词扩展",
+    "content_optimize": "SEO 优化",
     "citation_check": "引用检查",
     "geo_chat": "GEO 对话",
     "technical_seo": "技术 SEO",

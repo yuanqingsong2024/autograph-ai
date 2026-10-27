@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 from backend.middleware.auth_middleware import get_current_user, require_admin
 from backend.core.database_config import db_manager
+from backend.core.exceptions import AppException
 from backend.models.schemas import BaseResponse
 from services.content_optimizer import get_content_optimizer
 from services.seo_quota import get_quota_manager
@@ -87,7 +88,25 @@ async def optimize_content(
         quota_manager = get_quota_manager()
         allowed, quota_status = quota_manager.check_and_consume_optimize(current_user["id"])
         if not allowed:
-            raise HTTPException(status_code=403, detail="SEO 优化配额不足，请升级套餐或等待重置")
+            # P1b 需求文档 §6（AC-25）：配额不足 → 契约内 PlanLimitExceededError
+            # （403 PLAN_LIMIT_EXCEEDED + data.{quota_type,limit,current,plan,plan_id,upgrade_url}，
+            # 资源总量型模板：资源=SEO 优化次数）。保留 seo_quota 用户级计数（PM 选乙）。
+            # data.plan 用用户级真实 plan（seo_quota 表），非硬编码。
+            _status_plan = quota_status.get("plan") or "free"
+            _daily = quota_status.get("daily") or {}
+            _monthly = quota_status.get("monthly") or {}
+            # 语义：同时受日窗与月窗限制；取「更接近上限」的窗口展示
+            _used = max(_daily.get("used", 0), _monthly.get("used", 0))
+            _limit = max(_daily.get("limit", 0), _monthly.get("limit", 0))
+            from backend.services.resource_quota import PlanLimitExceededError
+            from backend.services.resource_quota import _cn_plan_name
+            raise PlanLimitExceededError(
+                quota_type="content_optimize",
+                limit=int(_limit),
+                current=int(_used),
+                plan=_cn_plan_name(_status_plan),
+                plan_id=_status_plan,
+            )
 
         optimizer = get_content_optimizer()
         result = await optimizer.optimize_content(
@@ -120,6 +139,11 @@ async def optimize_content(
             },
         )
     except HTTPException:
+        raise
+    except AppException:
+        # 契约异常（403/429/401 等）不得被 except Exception 吞成 500 ——
+        # P1a 教训：publishing.py 曾把 PlanLimitExceededError 转 500。
+        # 让全局 AppException handler（main.py）统一处理。
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"优化失败: {str(e)}")
