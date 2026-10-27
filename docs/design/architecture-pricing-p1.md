@@ -198,12 +198,16 @@ if limit == 0:   return DISABLED    # 该维度不提供（free 发布、free/pr
 1. `publish_records` 加 `organization_id`（FK organizations.id，nullable 起步）；
 2. Alembic 迁移 **在途（@backend 进行中**，2026-10-27 实跑发现两处待修：`PRAGMA table_info` 是 SQLite 专有语法，生产 Postgres 会 `ProgrammingError`，须改用仓库既有约定 `sa.inspect(conn)`（范例 `bd5a042d4d5c_geo_trusted_closed_loop.py:136/160`）；缺索引创建与降级时的索引删除）；
 3. **`organization_id` 列建索引（2026-10-27 指挥官确认，架构同意）**：按组织计数是高**频查询**（每次发布都查 `COUNT(DISTINCT content_id) WHERE organization_id=:org`），无索引会全表扫；索引随迁移创建、随 downgrade 删除；
-4. **存量回填口径以 @backend 实跑结论为准，文档不预设**（指挥官要求）：@backend 须确认写入点（`routers/publishing.py:162`/`:283`、`services/workflow_engine.py:472`）在写入时**是否已能拿到 organization_id**，以及 `generated_content` 是否可反查组织；回填按实跑结论定稿；
-5. **不可反查的存量 → 置 NULL + WARNING，不计入组织额度**（不臆造归属）；
-6. `backend/migrations/011_add_publish_org_id.py` 属旧错目录（不参与 `alembic upgrade head`），由 @backend 删除，避免后人误以为迁移写在该处；
-7. 回填完成后审计通过，视存量质量与决策考虑收紧 nullable。
+4. **存量回填口径（2026-10-27 指挥官实跑补充判定，修复项 A 派 @backend）**：
+   - **回填主体 = `organization_members` 优先（与运行时同源）**——运行时组织解析走 `org_context.py:38-45` 优先 `organization_members`（UniqueConstraint(org,user) 允许多组织）；
+   - 一个用户属多组织时，按 `joined_at` 最小取并 **WARNING 记录歧义**；
+   - **`users.organization_id` 是弱引用，不作为回填首选**：`organizations.py:212` 移除成员置 None、`:88/:183` 加入/切换组织覆盖旧值——与运行时口径（organization_members）不一致，会造成「换过组织的用户历史发布被算到新组织头上 / 已离开用户回填 NULL 白嫖 / 多组织用户两套归属」三类错账；
+   - **回填源优先级（三档）**：① `organization_members`（首选，与运行时同源）→ ② `users.organization_id`（兜底，弱引用）→ ③ 均解析不出时置 NULL + WARNING，**不得按 user 计**（PM 决策 14 要求组织主体）；
+5. `backend/migrations/011_add_publish_org_id.py` 属旧错目录（不参与 `alembic upgrade head`），由 @backend 删除，避免后人误以为迁移写在该处；
+6. 回填完成后审计通过，视存量质量与决策考虑收紧 nullable。
+7. **写入侧口径（2026-10-27 指挥官第 6 道门禁 `p1a_quota_subject_check.py` 实跑补强）**：**所有写入 `publish_records` 的点必须传真实 `organization_id`，不得为 `None`，不得依赖事后回填**——门禁首跑抓到 6 处 `org_id=None`（`routers/batch_operations.py:244`、`routers/brand.py:94`、`routers/publishing.py:120`/`:259`、`services/batch_publish_service.py:126`、`services/workflow_engine.py:402`），后果是 `resource_quota.py:406-407` 的 `if org_id is None: org_id = get_user_org_id(db, user_id)` 静默降级为按 user 计数，P1a 组织主体口径（PM 决策 14）在代码层从未真正生效；写入点清单：`routers/publishing.py:162`（单篇）/`:283`（批量）、`services/workflow_engine.py:472`（工作流）、`routers/batch_publish.py`（`content_id=NULL` 硬写那条）、`routers/batch_operations.py`（批量发布）；
 
-> 注：`users` 表自带 `organization_id`（`db_models.py:46` User 模型），可作为回填的一个候选来源；但最终口径以 @backend 实跑结论为准。
+> 注：回填是一次性、不可重跑的决策——它把「当前状态」写成了「历史事实」。选择与运行时同源的 `organization_members` 是保证「回填口径 = 运行时口径」的关键。
 
 ### 5.2 席位维度（无需 schema 改变，仅口径）
 
@@ -384,8 +388,8 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 
 ## 9. 迁移与存量数据边界
 
-- **发布回填**：见 §5.1（`user_id → users.organization_id` 首选；content 反查兜底；仍 NULL → 置 NULL + WARNING，不臆造）；
-- **发布回填口径以 @backend 实跑结论为准**（§5.1，不预设）：写入点是否已能拿到 organization_id、`generated_content` 是否可反查组织，待 @backend 回报后定稿；
+- **发布回填**：见 §5.1（**`organization_members` 优先，与运行时同源**；多组织按 `joined_at` 最小取 + WARNING 歧义；`users.organization_id` 弱引用不作为首选；仍 NULL → 置 NULL + WARNING，不臆造；**不得按 user 计**）；
+- **发布回填口径已定稿（2026-10-27 指挥官实跑确认，修复项 A）**：回填主体 = `organization_members`，不再「待 @backend 回报后定稿」；
 - **存量 plan 分布**：本地 SQLite 0 行，真实分布属生产 Postgres——**只读查询不由本阶段角色代劳**，需数据侧提供快照；实现侧以 `_normalize_plan`（未知 → free + WARNING）兜底；
 - **迁移窗口**：P1a 上线前完成 `publish_records.organization_id` 迁移 + 回填 + 审计；回填完成前发布维度按「关联不上不计入组织额度 + WARNING」处理；
 - **不变量**：任何迁移不得改变既有业务行为（老数据仍可读），只补计数口径。
