@@ -765,6 +765,19 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 
 **验收**：AC-40（重启后判定 >= 重启前额度、不得白拿满额）/ AC-41（重建幂等非 2N）/ AC-42（可选：定时/故障后重建行为一致）/ **AC-43（测试隔离前置：全量 pytest 0 failed + test_users_do_not_share_count 与 gap010/smoke_core 同跑仍绿、顺序无关）**——已写入 P1b 需求文档 §14
 
+## 决策 34：中间件层 raise 口径 = 甲（503 不降级）（2026-10-28，PM 拍板）
+
+**背景（指挥官实跑核销 @backend ef5b75d0）**：`resolve_quota_subject` 从 `get_user_org`（except→None 降级）改为 `get_user_org_by_db`（决策 25：真失败 raise）——决策 23 唯一权威入口 ✅。调用方是**中间件与预检**（quota_middleware.py:157/:234、routers/quota.py:82）→ DB 抖动（真失败，非 no such table）→ 中间件 raise → 整请求 500，而非降级 user 级 free。
+
+**结论：选甲（中间件层保持 raise + 外层兜底返回 503，不静默降级）**：
+- 理由 1：决策 25 已定「禁静默降级、可定位」——乙（恢复 except→降级 user 级 free）直接违背决策 25，且 DB 故障时按 user 计 = 额度语义错误
+- 理由 2：**DB 故障是服务不可用（503），不是业务拒绝（403/429）**——503 语义准确（"服务暂时不可用，请稍后重试"），500 更接近 bug；运维上 503 可触发重试/负载均衡，500 触发 bug 告警
+- 理由 3：**不把故障当业务态**——若 DB 故障降级到 free 桶放行，会静默放行超限（违 AC-33「宁严勿松」）
+- 实现：中间件层保持 raise（可定位优先）；中间件外层（或全局 handler）兜底捕获 → **返回 503**（非 500）；禁止降级 user 级 free
+- 落点：@backend 实现中间件外层兜底；QA 测 DB 抖动场景 → 503（非 500、非降级放行）
+
+**附带发现（知会，不拍板）**：`get_user_org` 已成生产死代码（生产零调用方，剩测试引用）→ 归 P2 清理（删函数 + 改测试），本阶段不动，避免动 @qa 地盘
+
 ## 决策 33：契约异常类「可接住 + 状态码对」双判据（2026-10-28 根因改写 v2，§46，PM 采纳）
 
 **背景（指挥官实跑生产 app，§46 落盘 3132af85）**：原判断「继承链问题」（AC-45 v1）不成立——方案 Z（让 PlanLimitExceededError 继承 QuotaExceededError）会命中 quota_exceeded_handler → 返回 429 频次型文案 → 违反 §7 归属表，已否决。**真根因**：
