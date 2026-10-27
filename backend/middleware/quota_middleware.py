@@ -154,7 +154,14 @@ def require_quota(
             raise HTTPException(status_code=401, detail="未认证")
 
         # 解析配额主体（org 或 user）
-        subject = resolve_quota_subject(user_id, current_user)
+        # PM 决策 34（§60）：组织解析真失败 = 服务不可用 → 503（可重试/负载均衡），
+        # 非 500（bug 告警）。不静默降级（禁「按 free 桶放行」= 违 AC-33）。
+        # 仅兜「真失败」（决策 25 的 no such table 等可降级情形不兜 —— 测试库缺表）。
+        try:
+            subject = resolve_quota_subject(user_id, current_user)
+        except Exception:
+            logger.exception("解析配额主体失败 user_id=%s → 503", user_id)
+            raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")
 
         # 获取引擎单例
         engine = get_quota_engine()
@@ -232,6 +239,9 @@ async def check_quota(current_user: dict, feature: str, amount: int = 1) -> Dict
         raise HTTPException(status_code=401, detail="未认证")
 
     subject = resolve_quota_subject(user_id, current_user)
+    # PM 决策 34（§60）：解析真失败 → 503（服务不可用），非 500；不静默降级
+    if subject is None:
+        raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")
     engine = get_quota_engine()
     return await engine.get_usage(
         subject=subject.key,
