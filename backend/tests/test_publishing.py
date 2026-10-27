@@ -317,14 +317,12 @@ class TestPublishContent:
         发布月度超限属**频次型**（429），不是资源总量型（403）。
         本用例断言 free 档发布必须抛"明确的配额拒绝"（带 status_code 的异常类），
         绝不是 500 系统错误 —— 防住「商业限制被报成系统故障」的回归。
-
-        TDD 说明：当前 @backend 的 check_and_raise 统一抛 403 PLAN_LIMIT_EXCEEDED
-        （资源型入口未按维度分流），与指挥官口径「发布=频次型=429」不一致 → **预期红灯**，
-        等 @backend 按 403/429 口径拆分后转绿。
         """
         from backend.routers.publishing import publish_content
 
-        fake_db = FakeDbManager(org_id=None, org_plan=None)  # 无组织 → 回落 free
+        # PM 决策 14 方案 A：发布额度只按组织计数，org_id 解析不出 → 显式 403 PLAN_NO_ORG
+        # （不再回落 free）→ 造 free 档必须「有组织 + free 套餐」
+        fake_db = FakeDbManager(org_id=1, org_plan="free")
         fake_filter = MagicMock()
         fake_filter.check_content.return_value = (True, [])
         fake_platform = MagicMock()
