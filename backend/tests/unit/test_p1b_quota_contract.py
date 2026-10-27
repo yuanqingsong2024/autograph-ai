@@ -138,6 +138,38 @@ def test_frequency_exceeded_data_plan_is_real_tier():
         reset_quota_engine_for_tests()
 
 
+@pytest.mark.asyncio
+async def test_ac29_handler_layer_plan_chinese_name():
+    """AC-29 响应体层：quota_exceeded_handler 输出 data.plan = 中文名 / data.plan_id = 机器码。
+
+    ⚠️ 两层语义（§24 订正版）：
+    - 异常对象 `exc.details.plan` = 机器码（pro）—— exceptions.py 产出
+    - 响应体 `data.plan` = 中文名（专业版）—— main.py handler 用 PLAN_NAMES_CN 转换
+    本用例测 **handler 层**（端到端：构造异常 → handler → JSONResponse），
+    并同时断言异常层保持机器码，两层各管一段。
+    """
+    import json
+
+    import backend.main as m
+    from backend.core.exceptions import QuotaExceededError
+
+    exc = QuotaExceededError(
+        quota_type="ai_generation", limit=1000, current=1001, plan="pro", plan_id="pro"
+    )
+    resp = await m.quota_exceeded_handler(None, exc)
+    body = json.loads(resp.body)
+
+    # 异常层：details.plan = 机器码（§24，handler 依赖它做映射）
+    assert exc.details.get("plan") == "pro", f"异常层 details.plan 应为机器码 pro：{exc.details}"
+    # 响应体层：data.plan = 中文名 / data.plan_id = 机器码（AC-29）
+    assert body["data"]["plan"] == "专业版", f"响应体 data.plan 应为中文名「专业版」：{body['data']}"
+    assert body["data"]["plan_id"] == "pro", f"响应体 data.plan_id 应为机器码 pro：{body['data']}"
+    assert body["data"]["upgrade_url"] == "/pricing"
+    # 响应体 error_code/message 契约
+    assert body.get("error_code") == "QUOTA_EXCEEDED" or body.get("error", {}).get("code") == "QUOTA_EXCEEDED"
+    assert "您的专业版本月 1000 次" in resp.body.decode(), "message 应含中文套餐名 + 用量"
+
+
 def test_frequency_exceeded_data_quota_type_machine_code():
     """data.quota_type 为英文 machine code（ai_generation 等，非中文）。"""
     from backend.core.exceptions import QuotaExceededError
