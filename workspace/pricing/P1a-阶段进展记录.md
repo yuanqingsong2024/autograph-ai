@@ -2540,3 +2540,44 @@ P1a 测试数 **65 → 69 passed** ✅
 `get_current_user` 在该文件**零命中**；`:244` 身份取自请求体 `options["user_id"]`。
 **击穿 P1a 核心目标**：`publish_records` 是发布月度计数唯一事实源，而 `delete_items_by_type:184` 无 ownership 校验
 → 任意 ids 可删 `publish_records` → **计数归零 = 免费版无限发布** → 前面所有额度工作被这一个洞抵消。
+
+
+---
+
+## 十八、2026-10-27 17:25 · batch_operations 鉴权核验通过 + 收口仅差两件
+
+### ⭐ @backend `batch_operations.py` 5 项鉴权 —— 我逐行核验通过（`00cd7383`）
+之前 `get_current_user` 零命中，本轮 4 个 POST 路由全部接入。实跑核验：
+- 4 路由鉴权齐备：`:498` / `:562` / `:614` / `:669`（`/delete` `/publish` `/update` `/validate`）
+- **ownership 过滤真实生效**（先 filter 再查，无权 → 计入 `errors` 且**不删**）：
+  - `:215-217` 删除 `model.user_id == user_id`
+  - `:134-135` 校验存在性 `model.user_id == user_id`
+  - `:309-310` 发布 `GeneratedContent.user_id == _uid`
+  - `:441-442` 更新 `model.user_id == user_id`
+- **`:281` 的 `options.get("user_id")` 回退不可达** → 调用点 `:586` **总是**传 `int(current_user["id"])`（显式实参优先）✅
+- `PublishRecord` 在 `get_model_for_content_type` 覆盖内（`:89`）→ **发布记录删除路径已受保护** ✅
+- 门禁 7/7 全绿 ✅ ｜ 全量 **1122 passed**（1118+4）✅
+
+### ⚠️ 发现口径不一致（交 @pm 裁决，不阻塞收口）
+- 额度口径 = **组织级**（`PublishRecord.organization_id`，决策 14 方案 A）
+- 权限口径 = **用户级**（4 处 `model.user_id == user_id`）
+→ 同组织内 A 发的记录 B 删不了，但额度扣在组织头上。
+**不构成越权漏洞**（严于额度），我倾向改组织级（与额度一致），待 @pm 拍板。
+
+### 🔴 收口还差两件
+1. **@backend**：`REASON_NO_ORG` **只改了文案**（`:509-512`），error_code 仍落 429 `PLAN_QUOTA_EXCEEDED`；
+   `PlanNoOrgError` / `PLAN_NO_ORG` 全仓**零命中** → 契约第 7 档（`00bfdd17`）未落地。
+   另文案硬编码「发布」，需**参数化 `{动作}`**（该分支被网站/席位/AI 生成复用）。
+2. **@qa**：`batch_operations` **零测试覆盖**（`grep -rln "batch_operations" backend/tests/` 零命中）→
+   刚加的 5 项鉴权**无任何回归防护**。已派 9 条用例（鉴权 4 / 越权 3 / 正常路径 2 / **计数不被绕过 2**，第 9 条直接锁死「越权删 → 计数归零 → 免费版无限发布」这个洞）。
+
+### @pm 三项待拍板（已发）
+① 78 个零鉴权路由 → 独立 P0.5（推荐）/ 并入 P1a / 只修 P1a 相关的
+② 第 8 道门禁「路由鉴权覆盖」→ 现在加（长期红）/ P0.5 后 / 先只出清单报告
+③ ownership 用户级 vs 组织级 → 甲/乙（我倾向乙）
+
+### 状态
+```
+门禁 7/7 全绿 ✅ ｜ 全量 1122 passed ✅ ｜ P1a 69 passed ✅ ｜ 在途 0 ✅
+HEAD 00cd7383
+```
