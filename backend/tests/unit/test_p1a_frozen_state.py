@@ -110,10 +110,10 @@ def _assert_frozen(exc_info):
     msg = str(exc.message)
     assert _re.search(r"已降级至.+超出上限", msg), f"message 应含\"超出上限\"，实际 {msg!r}"
     assert _re.search(r"冻结", msg), f"message 应含\"冻结\"，实际 {msg!r}"
-    # 结构化字段
+    # 结构化字段（§24 订正版：异常对象层 details.plan = 机器码；响应体 data.plan 才转中文）
     d = exc.details or {}
     assert d.get("quota_type") == "website", f"quota_type 应为 website（英文 machine code），实际 {d.get('quota_type')!r}"
-    assert d.get("plan") == "免费版", f"plan 应为免费版，实际 {d.get('plan')!r}"
+    assert d.get("plan") == "free", f"异常层 details.plan 应为机器码 free（§24），实际 {d.get('plan')!r}"
     assert d.get("plan_id") == "free", f"plan_id 应为 free，实际 {d.get('plan_id')!r}"
 
 

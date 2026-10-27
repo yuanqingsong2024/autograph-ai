@@ -332,32 +332,42 @@ def test_org_parsing_returns_real_plan_not_hardcoded_free():
 
 
 def test_org_parsing_failure_logs_error_not_silent():
-    """归属解析失败必须记日志（PM 决策 25：WARNING + 结构化字段 user_id/reason），禁 except→None 静默。
+    """归属解析失败：WARNING + 结构化字段 + 真失败 raise（PM 决策 25 / AC-14b §54）。
 
-    ⚠️ 口径（pm 决策 25 + 第 9 道门禁 [4] 段）：`ALLOWED_ORG_LOG_LEVELS = {warning, warn}`，
-    且必须含结构化字段（user_id= / reason=）——@backend 已落地
-    `logger.warning("组织归属解析失败 user_id=%s reason=org_resolve_error error=%s", user_id, e)`。
-    ❌ 不得是无日志的裸 return None（静默降级）。
+    ⚠️ 新 AC-14b 契约（@orchestrator §54 裁定）：
+    ① 必须记 WARNING 级日志 + 结构化字段（user_id= / reason=org_resolve_error / error=）
+    ② 禁止 except→None 静默降级（无日志裸 return None）
+    ③ 禁止 ERROR 级打扰终端用户（决策 25：WARNING 是上限）
+    ④ 容错白名单：仅 no such table → 显式 return None；其余真失败 → raise
+    ⚠️ 断言不写 "raise "（带尾空格）——永远匹配不到裸 raise → 用 \braise\b。
     """
-    from backend.services import org_context
+    import re
 
     src = open("backend/services/org_context.py", encoding="utf-8").read()
-    import re
-    # 找 get_user_org_by_db 内的 except
+    # 找 get_user_org_by_db 内的函数体
     m = re.search(r"def get_user_org_by_db.*?(?=\ndef |\Z)", src, re.S)
     body = m.group(0) if m else ""
-    # 决策 25：except 分支必须谱 warning/warn 日志 + 结构化字段（user_id + reason）
+
+    # ① WARNING 日志（决策 25 ALLOWED_ORG_LOG_LEVELS = {warning, warn}）
     has_log = bool(re.search(r"logger\.(warning|warn)\s*\(", body))
-    has_fields = bool(
-        re.search(r"user_id\s*=", body)
-        or re.search(r"[\"']user_id[\"']\s*:", body)
-        or re.search(r"reason\s*=", body)
-    )
     assert has_log, (
         "get_user_org_by_db 解析失败必须记 WARNING 日志（pm 决策 25），禁止 except→None 静默降级"
     )
-    assert has_fields, (
-        "WARNING 日志必须含结构化字段（user_id= / reason=），否则无法定位（决策 25）"
+    # ② 结构化字段（user_id= / reason=org_resolve_error / error=）
+    has_user_id = bool(re.search(r"user_id\s*=", body) or re.search(r"[\"']user_id[\"']\s*:", body))
+    has_reason = bool(re.search(r"reason\s*=", body) or re.search(r"reason", body))
+    assert has_user_id and has_reason, (
+        "WARNING 日志必须含结构化字段（user_id= / reason=org_resolve_error），否则无法定位（决策 25）"
+    )
+    # ③ 禁止 logger.error（决策 25：WARNING 是上限，不打扰终端用户）
+    has_error_log = bool(re.search(r"logger\.error\s*\(", body) or re.search(r"logger\.exception\s*\(", body))
+    assert not has_error_log, (
+        "归属解析失败不得记 ERROR/exception 级日志（决策 25 口径，WARNING 是上限）"
+    )
+    # ④ 真失败分支必须 raise（\braise\b 匹配裸 raise；no such table 容错除外）
+    has_raise = bool(re.search(r"\braise\b", body))
+    assert has_raise, (
+        "get_user_org_by_db 真失败分支必须 raise（仅 no such table 显式容错 return None；其余上抛）"
     )
 
 
