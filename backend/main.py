@@ -632,8 +632,12 @@ from backend.core.exceptions import QuotaExceededError as _BackendQuotaExceededE
 
 from fastapi.responses import JSONResponse
 
-@app.exception_handler(QuotaExceededError)
-async def quota_exceeded_handler(request: Request, exc: QuotaExceededError) -> JSONResponse:
+# P1b AC-46：清理双导入重复注册 —— 只保留 backend.core.exceptions 那份
+# （:716 `_BackendQuotaExceededError`；core.exceptions 是另一个模块对象，
+# 生产实际抛的是 backend 份（resource_quota/quota_engine 均 import backend 份）。
+# 函数保留供 :716 注册使用。
+# @app.exception_handler(QuotaExceededError)   ← 已移除（core 份重复注册）
+async def quota_exceeded_handler(request: Request, exc) -> JSONResponse:
     """
     统一处理配额超额异常（429 QUOTA_EXCEEDED）。
 
@@ -715,10 +719,11 @@ def _message_contains_feature(message: str, quota_type: Any) -> bool:
 if _BackendQuotaExceededError is not QuotaExceededError:
     app.add_exception_handler(_BackendQuotaExceededError, quota_exceeded_handler)
 
-# P1b AC-46：契约异常统一 handler（AppException 子类可接住 + 状态码对）。
-# 注册为可复用函数（register_contract_handlers）——@qa 测试自建 app 时可一行接入，
-# 测试与生产同源（治本「自建 app 假绿」）。
-from backend.services.resource_quota import register_contract_handlers
+# P1b AC-46：契约异常统一 handler（可复用、测试与生产同源）——
+# 注册 AppException 基类兜底（覆盖全仓 20 个子类）+ 5 个契约类精确 handler。
+# @qa 测试自建 app 可 `from backend.core.contract_handlers import
+# register_contract_handlers; register_contract_handlers(app)` 一行接入。
+from backend.core.contract_handlers import register_contract_handlers
 register_contract_handlers(app)
 
 

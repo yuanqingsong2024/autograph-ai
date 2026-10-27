@@ -663,7 +663,9 @@ def check_and_raise(
             quota_type=feature,
             limit=limit,
             current=usage,
-            plan=cn_plan,
+            # §24 订正版：异常层 details.plan = 机器码（plan_id）；message 由
+            # PlanFrozenError 内部 _cn_plan_name 转中文
+            plan=plan_id,
             plan_id=plan_id,
         )
     elif feature in FREQUENCY_FEATURES:
