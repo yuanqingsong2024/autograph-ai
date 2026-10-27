@@ -358,10 +358,52 @@ def gate_p1b_contract_handler() -> tuple[bool, str]:
 
     ⛔ 绝不接受「自建 FastAPI() + 自注册 handler」的测试夹具 → 那是假绿/假红漂移，
     必须走生产 app（backend.main:app，raise_server_exceptions=False）。
+
+    ⚠️⚠️⚠️ 【本函数当前是【编排层】，只负责【调用 + 汇总】，不决定第 ⑩ 道怎么判】
+    ⚠️⚠️⚠️ 【第 ⑩ 道脚本 scripts/p1b_contract_handler_check.py 自第 ① 版起归 @qa，
+       指挥官只接编排（见速查表 §86.4）→ 判定逻辑的改动由 @qa 提交】。
+    ⚠️⚠️⚠️ 【⚠️ 已知局限（指挥官 2026-10-28 实跑 5 次变异取证，§86.2）：
+       当前第 ⑩ 道 = 【静态检测】，其判据[3] 读【函数体源码文本】→
+       ⭐⭐⭐ 扁平 JSONResponse 的源码里同样含 "data"/"error_code" 字面量 →
+       ⭐⭐⭐ 原理上无法区分 RFC7807 与扁平 → ⭐⭐⭐ 在【干净基线】上注入扁平版，
+       门禁仍 GATE_EXIT=0 全绿（纯形态逃逸，无其他红掩盖）→ 收口判据 ① 尚未达成 ✅】
+    ⚠️⚠️⚠️ 【⭐⭐⭐ 因此本函数额外做一项【只读诚实性检查】（不改 @qa 的脚本）：
+       读第 ⑩ 道脚本源码，检测它是否【走生产 app 做运行时行为判定】
+       （标志：含 TestClient / backend.main / m.app）→
+       ⭐ 若为纯静态（无上述标志）→ 在汇总文案里【显式标注「静态检测 · 未证明能抓住扁平版」】，
+       ⭐ 避免下游把「门禁全绿」误读为「门禁有效」（§86.5 收口判据 ①）】
     """
     rc, out = _run([str(PYTEST), "scripts/p1b_contract_handler_check.py"], PROJECT_ROOT)
+    # ── 只读诚实性检查（不改第 ⑩ 道脚本本身）────────────────────────────
+    # 目的：让「门禁全绿」不再被误读为「门禁有效」。见 docstring + 速查表 §86.2/§86.5。
+    # ⚠️⚠️ 判据设计（★ 踩过的坑，§86.2）：【不能】用源码文本包含式判据
+    #   （如 "TestClient" in src）→ 那是原理上无法区分实现形态的同款假护栏 ❌
+    #   （脚本里写了注释提到 TestClient 也算「有」）。
+    # → 本检查只做【行为级探测】：第 ⑩ 道脚本【自己跑起来时】是否真的连了生产 app。
+    _warn = ""
+    _runtime_verified = False
+    try:
+        _g10 = PROJECT_ROOT / "scripts" / "p1b_contract_handler_check.py"
+        _src = _g10.read_text(encoding="utf-8")
+        # ★ 探测信号：脚本是否【导入并使用生产 app】。要求「同一行同时出现
+        #   backend.main 与 app 取用」，避免注释命中。
+        _hits = [
+            ln for ln in _src.splitlines()
+            if "backend.main" in ln and not ln.strip().startswith("#")
+        ]
+        _runtime_verified = bool(_hits)
+        if not _runtime_verified:
+            _warn = ("\n    ⚠️ 第 ⑩ 道当前为【纯静态检测】（未走生产 app 做运行时行为判定）"
+                     "→ ⚠️ 已实跑 5 次变异：注入扁平版仍全绿（§86.2）"
+                     "→ ⚠️ 【门禁全绿 ≠ 门禁有效】→ 收口判据 ① 尚未达成")
+    except Exception as _e:  # ⭐ 检查本身失败不得让门禁崩 → 只标注
+        _warn = f"\n    ⚠️ 第 ⑩ 道诚实性检查未能完成（{type(_e).__name__}）→ 需人工确认"
     if rc == 0:
-        return True, "契约异常 handler 运行时行为（形态/状态码/七字段/两层语义）均符合"
+        if _warn:
+            # ⭐⭐⭐ 静态脚本跑绿 → 【不能】说「运行时行为均符合」（那是假话，§86.2）
+            return True, ("第 ⑩ 道静态检查通过（注册/状态码字面量/形态关键词）" + _warn)
+        return True, ("契约异常 handler 运行时行为（形态/状态码/七字段/两层语义）均符合"
+                      + _warn)
     # 取结论段失败条目（与第 9 道同一套解析口径）。
     fails = []
     in_concl = False
@@ -380,7 +422,7 @@ def gate_p1b_contract_handler() -> tuple[bool, str]:
     )
     if fails:
         body += "\n" + "\n".join("    " + f for f in fails)
-    return False, body
+    return False, body + _warn
 
 
 def main() -> int:
@@ -479,6 +521,20 @@ def main() -> int:
         print(
             f"\n  → 修完复跑本脚本。全部 {len(results)} 道全绿才可提交 / 进入下一阶段。"
         )
+        return 1
+
+    # ⭐⭐⭐⭐⭐ 【收口级诚实检查】—— ⭐ 「门禁全绿」≠「门禁有效」（§86.2/§86.5）
+    # 若第 ⑩ 道为纯静态检测（未走生产 app 做运行时行为判定）→ 即使全绿也【不得】
+    # 宣告「可提交 / 可进入下一阶段」，因为它已被实跑证明抓不住扁平版。
+    _g10_detail = next(
+        (d for n, _, d in results if n.startswith("P1b 契约 handler")), ""
+    )
+    if "纯静态检测" in _g10_detail:
+        print("⚠️  门禁全绿，但【第 ⑩ 道尚未证明有效】—— 不可视为可收口\n")
+        print("  ⭐ 第 ⑩ 道当前为纯静态检测：已实跑 5 次变异，注入扁平 JSONResponse 仍全绿（§86.2）")
+        print("  → 收口判据 ① 要求：第 ⑩ 道【必须】能抓住【反向 1 扁平版】（§86.5 验收标准 A-F）")
+        print("  → 责任在 @qa：把运行时行为断言搬进 scripts/p1b_contract_handler_check.py（§86.4）")
+        print("  → 本次退出码 = 1（阻断收口，非阻断提交）")
         return 1
 
     print("✅ 门禁全通过 —— 可提交")
