@@ -657,7 +657,7 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 |---|---|---|
 | 1 message 中文 | `backend/core/exceptions.py:162-170`（`QuotaExceededError`） | @backend |
 | 2 plan/plan_id 填充 | `backend/middleware/quota_middleware.py:182-196`（构造 `QuotaExceededError` 处） | @backend |
-| 3 归属统一 | `quota_middleware.resolve_quota_subject` → 改走 `org_context.get_user_org_by_db` | @backend（PM 裁定后） |
+| 3 归属统一 | `org_context.get_user_org` 补 **ORDER BY joined_at ASC**（与 get_user_org_by_db 同源）；不改 require_quota 签名/不换 db 接口；可选：get_user_org_by_db 补返回真实 plan | @backend |
 | 中文资源名来源 | `resource_quota_service.FEATURE_NAMES_CN`（**唯一来源**，`resource_quota.py:60` 是委托引用） | 复用，勿新建 |
 
 ## 决策 27：P1b 频次型错误契约三缺口（2026-10-27 指挥官实跑核定，替换过时「第 0 项」）
@@ -668,10 +668,14 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 - ✅ 保留「决策 24 双写约束」「第 6 项范围=content_optimization.py:90 一处」
 - 但实跑发现**频次型错误契约三个真缺口**（上方 633-653 行详述）
 
-**结论（三缺口裁定）**：
+**结论（三缺口裁定，缺口 3 已于 2026-10-28 修订为统一多组织选择口径）**：
 1. **message 中文（硬红线）**：`QuotaExceededError` 改用中文资源名（复用 `resource_quota_service.FEATURE_NAMES_CN` 唯一来源：ai_generation→AI 生成、website_audit→网站审计）+ 套餐名（PLAN_NAMES_CN），生成 `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`；`data.quota_type` **保持英文** machine code。**禁止英文 feature 名出现在 message**
 2. **plan/plan_id 填充**：`quota_middleware` 构造 `QuotaExceededError` 时把 `subject.plan`（resolve_quota_subject 已返回）传入 → `data.plan`（中文名）/`data.plan_id`（free/pro/...）非空——前端 planNames.ts 依赖 plan_id 映射，空串展示不出套餐名
-3. **归属统一（PM 裁定）**：`resolve_quota_subject`（用户/组织混合）→ **统一改走 `org_context.get_user_org_by_db`**（决策 23 唯一权威入口）→ P1b 频次型与 P1a 资源型同主体，杜绝「两条路径两个归属导致额度分裂」
+3. **归属统一（修订版：统一多组织选择口径，非改走 get_user_org_by_db）**：
+   - **原方案（已否决）**：resolve_quota_subject 改走 `org_context.get_user_org_by_db`——指挥官实跑发现 4 个问题：① quota_middleware 无 db 句柄（需新增 Depends(get_db)，FastAPI 签名变更）② 影响 9 feature 17 路由 ③ 两套 db 接口不互换（db_manager vs SQLAlchemy Session）④ get_user_org_by_db 返回 dict 硬编码 plan="free"（会丢真实 plan → 付费用户被按 free 拦）
+   - **修订方案（决策）**：`org_context.get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`，与 `get_user_org_by_db`（:90 已有 ORDER BY joined_at ASC LIMIT 1）及迁移回填同源——**不改 require_quota 签名、不换 db 接口**（零破坏）；可选：get_user_org_by_db 补返回真实 plan
+   - **事实澄清**：resolve_quota_subject 本身在 org_context.py:138-164 且已调 get_user_org → **不是第三套解析，同源**；P1a get_user_org_id 只取 id，plan 由独立 get_org_plan 查 organizations 表 → **P1a 无缺陷**
+   - 改动面：**1 处查询加 ORDER BY + 1 处 import 排序**，零签名变更、零路由影响、保留真实 plan
 
 **落点**：替代 P1b 需求文档原「第 0 项」；写入 P1b 事项 1 的真缺口内容（非接线——接线已存在）；@backend 按上表派单
 

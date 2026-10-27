@@ -66,7 +66,7 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 | 已登录但无组织 | `PLAN_NO_ORG` 403 | 归属缺失 |
 | 未登录/无身份 | `PLAN_IDENTITY_MISSING` 401 | 认证缺失 |
 
-### 1.5 验收标准
+### 1.5 验收标准（统一编号序列）
 
 - [ ] AC-1：free 用户当月第 31 次 AI 生成请求 → 429 `PLAN_QUOTA_EXCEEDED`，中文文案含「免费版本月 30 次 AI 生成额度已用完」，detail 含 plan_id=free、usage=30、limit=30
 - [ ] AC-2：free 用户当月第 2 次网站审计 → 429 `PLAN_QUOTA_EXCEEDED`（free=1 审计/月）
@@ -75,8 +75,12 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 - [ ] AC-5：跨月重置：当月用尽后，下月 1 日第 1 次请求放行（自然月窗口）
 - [ ] AC-6：Redis 不可用/关闭（memory 模式）时，DB 权威源仍正确计数拦截（指挥官约束①）
 - [ ] AC-7：Redis 重启丢数后，从 quota_usage COUNT 幂等重建（决策 20/24；QA 测重建场景）
+- [ ] AC-8：频次型超限响应 message 全中文（含「AI 生成/网站审计」资源名），无英文 feature 名（硬红线；决策 27 缺口 1）
+- [ ] AC-9：data.plan（免费版/专业版中文名）/ data.plan_id（free/pro/agency/enterprise）非空，前端 planNames.ts 映射正常（决策 27 缺口 2）
+- [ ] AC-10：多组织用户两条路径（频次型/资源型）选到同一 org（实跑验证，决策 27 缺口 3——统一多组织选择口径）
+- [ ] AC-11：AC-1~7 回归（错误码/文案/值不变的前提）
 
-### 1.6 ⭐ 真缺口：频次型错误契约三缺口修复（决策 27，P1b 事项 1 实际内容）
+### 1.6 ⭐ 真缺口实施细节：频次型错误契约三缺口修复（决策 27，验收标准见 §1.5 AC-8~AC-11）
 
 **背景（指挥官实跑确认）**：频次型接线已存在且值正确（§1.2），但**错误响应体有 3 个缺口**：
 
@@ -84,13 +88,7 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 |---|---|---|---|
 | 1 | **message 含英文 feature 名（硬红线）** | `exceptions.py:166` → `f"{quota_type}配额已用尽"` → 用户看到「ai_generation配额已用尽」→ 违反架构 §6.7「message 不得含英文 feature 名」+ 契约第 3 档文案 | `QuotaExceededError` 接收**中文资源名**（复用 `resource_quota_service.FEATURE_NAMES_CN` 唯一来源：ai_generation→AI 生成、website_audit→网站审计）+ 套餐名（PLAN_NAMES_CN），生成 `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`；`data.quota_type` **保持英文** machine code |
 | 2 | **data.plan/plan_id 空字符串** | 响应体 data={'plan':'','plan_id':'',...} → 前端 planNames.ts 靠 plan_id 映射，空串展示不出「免费版/专业版」 | `quota_middleware:182-196` 构造 QuotaExceededError 时把 `subject.plan`（resolve_quota_subject 已返回）传入 → data.plan（中文名）/data.plan_id 非空 |
-| 3 | **归属解析不同源** | `quota_middleware.resolve_quota_subject`（用户/组织混合）≠ 决策 23 唯一入口 `org_context.get_user_org_by_db`（组织级）→ 两条路径可能归属不同主体 → 额度分裂 | **统一改走 `org_context.get_user_org_by_db`**（PM 裁定，决策 27） |
-
-**验收标准（追加）**：
-- [ ] AC-28：频次型超限响应 message 全中文（含「AI 生成/网站审计」资源名），无英文 feature 名（硬红线）
-- [ ] AC-29：data.plan（免费版/专业版中文名）/ data.plan_id（free/pro/agency/enterprise）非空，前端 planNames.ts 映射正常
-- [ ] AC-30：resolve_quota_subject 改走 org_context.get_user_org_by_db（多种用户态实跑：users 有值/只有 member/都无/多组织 → 与 P1a 资源型同主体）
-- [ ] AC-31：AC-1~7 回归（错误码/文案/值不变的前提）
+| 3 | **归属解析多组织选择不一致** | `quota_middleware.resolve_quota_subject` 走 `org_context.get_user_org`（:41 `.first()` **无 ORDER BY**，多组织顺序不定）；P1a `get_user_org_by_db` 用 `ORDER BY joined_at ASC LIMIT 1` → 同一多组织用户两条路径可能选到不同 org → 额度分裂 | **统一多组织选择口径（决策 27 修订）**：`get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`（与 get_user_org_by_db 及迁移回填同源）；**不改 require_quota 签名、不换 db 接口**（避免 17 个频次路由破坏性变更 + 丢失真实 plan——get_user_org_by_db 返回 dict 硬编码 plan="free"）；可选：get_user_org_by_db 补返回真实 plan |
 
 ## 2. quota_usage 表 + 迁移
 
