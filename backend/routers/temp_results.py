@@ -576,14 +576,25 @@ async def retain_collection_results(
         retained_ids = []
         
         import uuid
-        
+
+        # P1a 决策 18：归属当前用户组织（无组织/无 users 表 → 留 NULL，不猜测）
+        _org_id = None
+        try:
+            _org_rows = db_manager.execute_query(
+                "SELECT organization_id FROM users WHERE id = ?",
+                [user_id],
+            )
+            _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+        except Exception:
+            _org_id = None
+
         for temp_result in temp_results:
             # 插入到 collected_data 表
             insert_query = """
             INSERT INTO collected_data (
-                user_id, code, title, content, platform, url,
+                user_id, organization_id, code, title, content, platform, url,
                 keywords, status, collected_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id
             """
             
@@ -597,6 +608,7 @@ async def retain_collection_results(
             
             inserted_records = db_manager.execute_query(insert_query, (
                 user_id,
+                _org_id,
                 unique_code,
                 temp_result.get('title', ''),
                 temp_result.get('content', ''),

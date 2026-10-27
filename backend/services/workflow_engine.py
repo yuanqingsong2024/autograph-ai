@@ -338,18 +338,31 @@ class NodeExecutor:
         tags = params.get("tags", [])
         tags_json = json.dumps(tags, ensure_ascii=False) if tags else None
 
+        # P1a 决策 18：归属用户组织（无组织/无 users 表 → 留 NULL，不猜测）
+        _wf_user_id = params.get("user_id", 1)
+        _org_id = None
+        try:
+            _org_rows = db_manager.execute_query(
+                "SELECT organization_id FROM users WHERE id = ?",
+                [_wf_user_id],
+            )
+            _org_id = _org_rows[0]["organization_id"] if _org_rows else None
+        except Exception:
+            _org_id = None
+
         for item in items:
             try:
                 import uuid
                 code = f"WF-{int(datetime.now().timestamp())}-{uuid.uuid4().hex[:6]}"
                 query = """
                 INSERT INTO collected_data (
-                    user_id, code, title, content, platform, url,
+                    user_id, organization_id, code, title, content, platform, url,
                     keywords, tags, status, collected_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """
                 db_manager.execute_query(query, (
                     params.get("user_id", 1),
+                    _org_id,
                     code,
                     item.get("title", ""),
                     item.get("content", ""),

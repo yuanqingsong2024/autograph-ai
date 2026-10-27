@@ -250,6 +250,16 @@ class ContentRepository:
     
     def create_content(self, content_data: Dict[str, Any]) -> GeneratedContent:
         """创建内容记录"""
+        # P1a 决策 18：若调用方未传 organization_id，尝试按 user 补查
+        # （新数据不留 NULL，保证组织级过滤对新记录生效）
+        if content_data.get("organization_id") is None:
+            from backend.models.db_models import User
+            _uid = content_data.get("user_id")
+            if _uid:
+                _u = self.db.query(User).filter(User.id == _uid).first()
+                if _u and _u.organization_id is not None:
+                    content_data = dict(content_data)
+                    content_data["organization_id"] = _u.organization_id
         db_content = GeneratedContent(**content_data)
         self.db.add(db_content)
         self.db.commit()
