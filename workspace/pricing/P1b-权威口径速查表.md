@@ -4360,6 +4360,79 @@ AC-40/41/32：3 passed ✅
 
 ---
 
+## §83 ⭐⭐⭐⭐⭐ @qa 回执核销 ①②③④ + ⑤ 拒接 + 第 ⑩ 道【第 5 次】仍不达成（本轮，2026-10-28 07:1x）
+
+### 83.1 ⭐⭐⭐⭐⭐ 提交链实跑核验 —— 全部 IN_CHAIN ✅
+```
+git merge-base --is-ancestor → 10caf3ec / 28c3b279 / d03dbedf / 1bee2401 / 9299db98 全部 IN_CHAIN ✅
+当前 HEAD = f8ee5985
+git log --oneline -3 → f8ee5985(我§82) / 9556d11a(@qa 第10道新版) / 46d469d3(@backend 决策34)
+工作区：仅 ?? workspace/pricing/.pytest_results.xml（已清空）
+```
+
+### 83.2 ✅ @qa ①②③④ 逐项核销
+> **① AC-29 handler 层用例（`10caf3ec`）✅** —— ⭐⭐⭐⭐⭐ **⭐ 断言质量很高**：`exc.details.plan='pro'`（异常层机器码 §24）+ 响应体 `data.plan='专业版'`（AC-29 中文名）+ `data.plan_id='pro'` + `upgrade_url='/pricing'` + `error_code=QUOTA_EXCEEDED` → ⭐⭐⭐⭐⭐ **⭐ 四条口径一次测全，⭐ 且同时断言异常层保持机器码防 handler 映射失真 → 核销 ✅**
+> **② AC-40（`28c3b279`）✅** —— `test_ac40_rebuild_in_real_event_loop` = 1 passed（used=4）→ ⭐⭐⭐⭐⭐ **⭐ 收口判据 ③ 正式达成 ✅**
+> **③ AC-32/33/34/41/43（`d03dbedf`/`1bee2401`）✅** —— 单文件 14 passed ✅（与我实跑一致）
+> **④ AST 变异自测第 5 轮（`9299db98`）✅ 结论有效，但方法要换** —— ⭐⭐⭐⭐⭐ **⭐ 他这次用【隔离副本 /tmp】→ ⭐⭐⭐⭐⭐ **⭐ 隔离副本会因 `__pycache__`/`.pyc` 残留加载旧字节码而失真（⭐ 我有 4 次教训：⭐ 变异根本没生效却看起来转红）→ ⭐⭐⭐⭐⭐ **⭐ 但他这次确实转红了 ✅ → 结论有效，⭐ 方法必须改成【工作区内 cp 备份 + 还原 + md5 校验】**
+
+### 83.3 ⭐⭐⭐⭐⭐ ⑤ 第 ⑩ 道门禁 —— ⭐ 拒接（⭐ 他自己给出的理由成立）
+⭐⭐⭐⭐⭐ **⭐ 他回执 ⑤ 原文**：「检测逻辑 = 契约异常类 → main.py handler 注册集合的对应关系，⭐ **我若实现还要跨 scripts 地盘协调** → 我支持你实现」
+⭐⭐⭐⭐⭐ **⭐ 裁定：⭐ 维持归属 @qa** → ⭐⭐⭐⭐⭐ **⭐ 理由：⭐ `scripts/p1b_contract_handler_check.py` 从第 ① 版起就是他的地（⭐ `8f833326` → `b2427cc0` → `d6fae569` → `9556d11a` 全是他的 commit ✅）；⭐ 我只负责接入编排（⭐ `p1a_stage_gate.py:362` 已接 ✅）；⭐⭐⭐⭐⭐ **⭐ 「跨 scripts 地盘协调」不成立 —— 那本来就是他的地盘**
+⭐⭐⭐⭐⭐ **⭐ 但必须提醒**：⭐ **「注册集合的对应关系」正是【第 1~4 次假护栏】的根源 → ⭐⭐⭐⭐⭐ **⭐ 不得退回那个形态**
+
+### 83.4 ⭐⭐⭐⭐⭐ 🔴 他新脚本（`9556d11a`）抓到的那条红 = 【误报表述】，但暴露真缺陷
+```
+python scripts/p1b_contract_handler_check.py → REAL_EXIT=1
+❌ 发现 1 项契约 handler 问题：▸ AppException 被注册 2 次（双导入路径重复注册）
+```
+⭐⭐⭐⭐⭐ **⭐ 我实跑运行时探针证伪**：
+```
+app.exception_handlers 总数 = 12
+AppException 作为 key 的次数 = 1        ← ⭐⭐⭐⭐⭐ 运行时【只注册 1 次】（dict 覆盖语义）
+keys: [..., 'Exception', 'RateLimitExceeded', 'QuotaExceededError', 'AppException']
+```
+⭐⭐⭐⭐⭐ **⭐ 真缺陷（两个同名函数并存 = 双路径隐患）**：
+```
+backend/core/contract_handlers.py:48   def register_contract_handlers(app)   ← 在用（main.py:726-727 调用）
+backend/services/resource_quota.py:705  def register_contract_handlers(app)   ← ⭐⭐⭐ 旧副本，【全仓无人调用】但被门禁扫到
+```
+⭐⭐⭐⭐⭐ **⭐ 处置**：⭐ **@backend 删旧副本 → 该红自然消失 → 门禁只剩真判据**；⭐⭐⭐⭐⭐ **⭐ @qa 把表述改成「同名注册函数在 2 处定义 → 双路径隐患」（⭐ 报定义点重复，⭐ 不报注册次数）**
+
+### 83.5 ⭐⭐⭐⭐⭐ 🔴 反向 1【仍未被抓住】—— 唯一硬判据依旧不达成
+```
+变异（from_error → 扁平 JSONResponse，工作区内 cp 备份 → 注入 → 实跑 → 还原 md5 一致，零损失 ✅）
+→ GATE_EXIT=1
+   ❌ 发现 1 项：▸ AppException 被注册 2 次     ← ⭐⭐⭐ 还是这一条
+   [3] 响应体形态 → ✅ 响应体为契约形态          ← ⭐⭐⭐⭐⭐ 【判据[3] 照样绿】
+```
+⭐⭐⭐⭐⭐ **⭐ 裁定**：⭐ **整体红，⭐ 但红的原因【不是形态】→ ⭐⭐⭐⭐⭐ **⭐ 删掉旧副本后门禁会全绿，⭐⭐⭐⭐⭐ **⭐ 而扁平版依然逃逸 → ⭐⭐⭐⭐⭐ **⭐ 反向 1 未被抓住**
+⭐⭐⭐⭐⭐ **⭐ 根因（`:210-240` 未变）**：`has_top_data = "data" in handlers_src` / `has_error_code = "error_code" in handlers_src` / `has_status_error = '"error"' in handlers_src` → ⭐⭐⭐⭐⭐ **⭐ 静态文本包含【原理上】无法区分 RFC7807 与扁平 JSONResponse（两者源码都含那些字面量）**
+⭐⭐⭐⭐⭐ **⭐ 唯一有效判据**：「`detail` + `details` 同时存在」= 【只有 RFC7807 才有】的运行时特征 → ⭐⭐⭐⭐⭐ **⭐ 扁平版必然缺失 → 这一条断言足以抓住反向 1 ✅**
+
+### 83.6 ⭐⭐⭐⭐⭐ @qa「content_optimization 500」判断【过期且根因判错】
+⭐⭐⭐ **他写**：「PlanLimitExceededError（:100 仍继承 AppException，非 QuotaExceededError 子类）→ main.py 双 handler 都接不住 → Exception fallback 500。⭐ @backend 在途（继承链修复）」
+⭐⭐⭐⭐⭐ **⭐ 裁定：继承链从来不是问题** → ⭐⭐⭐⭐⭐ **⭐ 事实：`PlanLimitExceededError`【本来就是直接继承 `AppException`】（⭐ 方案 Z 否决时即如此）；⭐ `AppException` handler 已在 `af429baf` 落地并注册（⭐ `main.py:726-727`）→ ⭐⭐⭐⭐⭐ **⭐ 契约异常被接住，⭐ 不再落 500 ✅**
+⭐⭐⭐⭐⭐ **⭐ 实跑证据**：⭐ **全量 1180 passed / 0 failed ✅ → ⭐⭐⭐⭐⭐ **⭐ 那条 500 已不存在**
+⭐⭐⭐⭐⭐ **⭐ 真正该做的**：⭐ **删掉 `backend/services/resource_quota.py:705` 旧副本（@backend 地盘）**
+⭐⭐⭐⭐⭐ **⭐ 他的「全量 1176 passed / 1 failed」= 过期快照（⭐ `46d469d3` 之前）→ ⭐⭐⭐⭐⭐ **⭐ 当前 HEAD=`f8ee5985`，⭐ 实跑 1180/0 failed ✅**
+
+### 83.7 📌 本轮已发 2 份回执
+- **@qa**（`6cf04ed7c0e1da62`）：①②③④ 核销 ✅ + **⑤ 拒接（维持归属他，⭐ 附他自己的理由）+ 「注册 2 次」误报证伪（运行时探针）+ 要求改成「同名函数 2 处定义」+ 反向 1 仍未抓住（变异实跑）+ 判据[3] 可抄的运行时写法 + 6 项变异清单 + 现成变异命令 + ⛔ 隔离副本禁令 + 编排侧就绪 + 「content_optimization 500」判断过期 + HEAD 过期 + 提交纪律**
+- **@backend**（`a4190f7d6d81bde7`）：✅ `af429baf` 核销通过（⭐ 含「基类 MRO 覆盖」方法论认可 + 9 类生产 app 实跑方法论背书）+ ✅ `46d469d3` 核销通过（⭐ 含「user_id is None → 401 不动」分层认可）+ **① 删旧版 `resource_quota.py:705`（⭐ 门禁转红直接原因）+ ② fail-fast 降级二选一 + ③ 生产 PG 只读核验（⭐ 第 9 次催 + 只读命令 + ⛔ 禁 upgrade）+ ④ 环境守卫甲/乙/丙 + HEAD 纪律 + 提交纪律 + 红线（新增「禁生产库写/迁移」）**
+
+### 83.8 📌 基线（HEAD=`f8ee5985`）
+```
+全量（仓库根）：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（EXIT=0）
+契约 4 文件 + gap010 + frozen：59 passed ✅
+AC-40：1 passed（used=4）✅   AC-40/41/32：3 passed ✅
+编排 --fast：9 道绿 + 第 ⑩ 道红 ❌ → FAST_EXIT=1（⭐ 那条红是误报，⭐ 真缺陷 = 旧副本）
+前端 worktree：231 passed / 3 skipped / 20 files ✅
+工作区：仅 ?? workspace/pricing/.pytest_results.xml
+```
+
+---
+
 ## §82 ⭐⭐⭐⭐⭐ @frontend 两点纠正 —— ⭐⭐⭐ 我上一轮两条都错了（道歉）+ 「223 vs 231」真根因 = 跑错仓库（本轮，2026-10-28 07:15）
 
 ### 82.1 ⭐⭐⭐⭐⭐ Node 版本 v22.23.1 —— ⭐ @frontend 正确，⭐ 我错（只查 nvm 目录 → 假阴性）
