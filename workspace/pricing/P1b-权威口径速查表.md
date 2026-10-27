@@ -2623,3 +2623,101 @@ register_contract_handlers(app)   # ← 与生产同源
 > **甲（建议）**：中间件层**保持 raise**（可定位优先）→ 但**必须**在中间件外层包一层兜底 → 返回 **503 `PLAN_IDENTITY_MISSING`/服务不可用**而非 500，**不静默降级**（禁把 DB 故障当成「无组织 → free 桶」放行）。
 > **乙**：中间件层恢复「except→降级 user 级 free」→ 与决策 25 冲突，**不推荐**（DB 故障时按 user 计 = 额度语义错误，且可能白给额度）。
 → ⭐ **无论甲乙，禁「DB 故障 → 按 free 桶放行」** —— 那是把故障当业务态，会静默放行超限（违 AC-33「宁严勿松」）。
+
+---
+
+## §59 ⭐⭐⭐⭐ **施工规格重大改写 —— 真相不是「缺 handler」，是「已有 handler 从未被调用」**
+
+### 59.1 ⭐⭐⭐⭐ **决定性实跑发现（推翻我 §55.3 的前提）**
+`backend/core/exceptions.py` **早就写好了**：
+- `:216` `async def app_exception_handler(request, exc: AppException)` → 用 `exc.status_code` + `exc.to_dict()`
+- `:265` `def register_exception_handlers(app)` → `:273` **`app.add_exception_handler(AppException, app_exception_handler)`** ✅
+- `:274` HTTPException、`:275` Exception 兜底
+→ ⭐⭐⭐ **但 `main.py` 从未调用 `register_exception_handlers(app)`**（实跑 grep `main.py` 零命中）→ **基类 handler 存在但从未生效** = 生产 20 个 `AppException` 子类全落 500 的**真根因**。
+
+### 59.2 ⭐ **契约类自带正确状态码（实跑逐个验证）**
+| 异常类 | `code` | `status_code` | `details` 七字段 |
+|---|---|---|---|
+| `PlanLimitExceededError` | `PLAN_LIMIT_EXCEEDED` | **403** | ✅ 齐 |
+| `PlanFrozenError` | `PLAN_FREEZED` | **403** | ✅ 齐 |
+| `PlanNoOrgError` | `PLAN_NO_ORG` | **403** | ✅ 齐（`_build_error_details(qt,0,0,"","")`） |
+| `PlanIdentityMissingError` | `PLAN_IDENTITY_MISSING` | **401** | ✅ 齐 |
+| `PlanQuotaExceededError` | 继承 `QuotaExceededError` | 429 | ✅ |
+→ ⭐ **状态码与 error_code 无需任何改动** —— 只差「被接住 + 映射成契约形态」。
+
+### 59.3 ⚠️⭐ **两个真实缺口（唯一要改的）**
+**缺口① 响应体形态不符**：`AppException.to_dict()`（`:52`）返回
+`{"success": False, "error": {"code", "message", "details", "timestamp"}}`
+→ **`details` 嵌在 `error` 里**，而 PM 契约要求**顶层** `data`（`data.plan` / `data.plan_id` / `data.upgrade_url` / `data.quota_type` / `data.limit` / `data.current` / `data.reset_at`）+ 顶层 `error_code` + `status: "error"`。
+⭐ **现成的正确模板就在 `main.py:636` `quota_exceeded_handler`**（`:681-696` 构造顶层 `data` 七字段）→ **泛化它，不要另写一套**。
+
+**缺口② `details["plan"]` 是中文名**（实跑：`PlanLimitExceededError(plan="免费版", plan_id="free")` → `details.plan = "免费版"`）→ 违反 §24「异常层 = 机器码」。
+→ 唯一改动点 = `backend/services/resource_quota.py` `check_and_raise` **三处** `plan=cn_plan` → `plan=plan_id`（`:653/:673/:682`）；中文名由**响应体层**用 `PLAN_NAMES_CN` 转换（`main.py:654` 已有同款逻辑）。
+
+### 59.4 ⭐⭐ **双导入路径的真相（比 §53 更精确）**
+实跑生产 app 注册表（12 项）：
+```
+core.exceptions.QuotaExceededError            -> quota_exceeded_handler
+backend.core.exceptions.QuotaExceededError    -> quota_exceeded_handler     ← 两个不同类都注册了
+```
+→ `main.py:623` `from core.exceptions import QuotaExceededError` + `:627` `from backend.core.exceptions import QuotaExceededError as _BackendQuotaExceededError` → **两个模块对象**。
+⭐ `main.py:715` 的 `if _BackendQuotaExceededError is not QuotaExceededError:` → 实跑 `is` 判定为 **True**（同 id）→ **该分支不执行** → 所以 `backend.core` 那份**没**被 `:716` 注册；注册的是别处（`core.exceptions` 那份）。
+→ 📌 **施工时**：注册 `backend.core.exceptions.AppException`（**基类**）+ 只保留**一份** `QuotaExceededError` 注册 → **清重复**。
+→ ⭐ **通用规则**（写进门禁）：**基类 handler 一注册即覆盖全部子类**（Starlette 按 MRO 回退）→ **不需要逐个注册 5 个契约类**，只需 ① 基类 + ② 契约形态映射。
+
+### 59.5 ⭐⭐⭐ **改写后的施工图（取代 §55.3 的第 1~2 步；第 3~4 步不变）**
+**第 1 步 —— 新建 `backend/core/contract_handlers.py`（范围比原规格小）**
+```python
+# backend/core/contract_handlers.py
+from datetime import datetime
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from backend.core.exceptions import AppException, QuotaExceededError, register_exception_handlers
+from backend.services.resource_quota_service import PLAN_NAMES_CN
+
+def register_contract_handlers(app: FastAPI) -> None:
+    # 契约异常统一处理：基类 AppException 兜底 + 契约形态响应体。
+    # 必须用 backend.core.exceptions 这一份（双导入路径的另一个模块对象注册不到）。
+    register_exception_handlers(app)          # 复用已有：AppException 基类 + HTTPException + Exception
+
+    @app.exception_handler(AppException)
+    async def _contract_handler(request: Request, exc: AppException):
+        d = exc.details or {}
+        plan_id = d.get("plan_id") or d.get("plan") or "free"
+        plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)     # 响应体层转中文名（§24）
+        quota_type = d.get("quota_type", "")
+        limit = d.get("limit", 0); current = d.get("current", 0)
+        return JSONResponse(status_code=exc.status_code, content={
+            "success": False, "status": "error",
+            "error_code": exc.code, "message": exc.message,
+            "data": {"quota_type": quota_type, "limit": limit, "current": current,
+                     "reset_at": d.get("reset_at", ""),
+                     "plan": plan_cn, "plan_id": plan_id,
+                     "upgrade_url": d.get("upgrade_url") or "/pricing",
+                     "contact_sales": d.get("contact_sales")},
+            "timestamp": datetime.now().isoformat(),
+        })
+```
+**第 2 步 —— `backend/main.py` 调用**
+```python
+from backend.core.contract_handlers import register_contract_handlers
+register_contract_handlers(app)     # app 创建后、路由注册前
+```
+**第 3 步 —— `resource_quota.py` `check_and_raise` 三处 `plan=cn_plan` → `plan=plan_id`（`:653/:673/:682`）**
+**第 4 步 —— @qa 改 `test_content_optimization_routes.py:306` → 自建 `FastAPI()` 后加 `register_contract_handlers(app)`**
+
+### 59.6 ⭐ **验收判据（在 §55.3 基础上修订）**
+| 项 | 判据 | 变化 |
+|---|---|---|
+| 契约 403 用例 | 转绿 | 不变 |
+| 全量 | **0 failed** / xfail **仍 = 2** | 不变 |
+| 门禁 | **9/9** + `REAL_EXIT=0` | 不变 |
+| 生产 app 实跑 | 5 类契约异常 → 403/429/403/403/401 + `error_code` 对 | 不变 |
+| **基类覆盖** | 注册表**必须**含 `backend.core.exceptions.AppException` | 不变 |
+| **重复注册** | 同一异常类**只一次** | 不变 |
+| ⭐ **新增：响应体形态** | 顶层 `error_code` + `status:"error"` + 顶层 `data` 七字段（`plan` 中文名 / `plan_id` 机器码 / `upgrade_url`）—— **禁** `error.details` 嵌套形态 | **新增** |
+| ⭐ **新增：`details.plan`** | 异常层 `details["plan"]` = **机器码**（`free`/`pro`），中文名只在响应体 `data.plan` | **新增** |
+
+### 59.7 ⭐ **@qa 在途 AC-29 用例（实跑 12 passed ✅）**
+`backend/tests/unit/test_p1b_quota_contract.py` 新增 `test_ac29_handler_layer_plan_chinese_name` → 断言 `exc.details["plan"] == "pro"`（机器码）+ 响应体 `data.plan == "专业版"` / `data.plan_id == "pro"` / `data.upgrade_url == "/pricing"` + message 含中文套餐名。
+→ ⭐ **方向完全正确**（与 §59.3 缺口②一致）→ 但它直接调 `m.quota_exceeded_handler(None, exc)`（**绕过注册表**）→ 是**单元级**验证，**不证明生产注册正确** → ⭐ **必须再补「生产 app 端到端」断言**（走 `register_contract_handlers` 后的 `TestClient`）。
