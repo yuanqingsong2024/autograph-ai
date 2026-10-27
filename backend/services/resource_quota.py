@@ -699,3 +699,42 @@ def check_and_raise(
         plan_id=plan_id,
         message=message,
     )
+
+def register_contract_handlers(app) -> None:
+    """P1b AC-46：契约异常统一 handler（可复用、测试与生产同源）。
+
+    背景：4 个契约异常类（PlanLimitExceededError / PlanFrozenError /
+    PlanNoOrgError / PlanIdentityMissingError）直接继承 AppException；
+    生产 rfc7807 handler（builtins.Exception 兜底）的 from_error AppException
+    分支能正确接住（RFC7807 形态 + data 七字段 + 状态码对），但自建 FastAPI
+    的测试无法复用 → 假绿/假红漂移。
+
+    本函数注册 AppException handler（FastAPI 按最具体类型优先匹配）：
+    - PlanLimitExceededError/PlanFrozenError/PlanNoOrgError/PlanIdentityMissingError
+      → 本 handler（RFC7807 形态 + code 状态码对 403/403/403/401）
+    - QuotaExceededError/PlanQuotaExceededError → 仍被 main.py 的
+      quota_exceeded_handler（更具体）接住（429 语义），不受影响
+    - 其余 AppException 子类 → 由 from_error 按自带 code/status 透出
+
+    用法：main.py 启动调用一次（生产）；@qa 测试自建 app 时调用同一函数
+    （一行接上，测试与生产同源，治本「自建 app 假绿」）。
+    """
+    import uuid
+
+    from fastapi.responses import JSONResponse
+
+    from backend.core.exceptions import AppException
+    from backend.models.api_response import RFC7807ProblemDetails
+
+    @app.exception_handler(AppException)
+    async def _contract_exception_handler(request, exc: AppException) -> JSONResponse:
+        problem = RFC7807ProblemDetails.from_error(
+            error=exc,
+            instance=str(request.url.path),
+            correlation_id=str(uuid.uuid4()),
+        )
+        return JSONResponse(
+            status_code=problem.status,
+            content=problem.to_dict(),
+            headers={"X-Correlation-ID": problem.correlation_id},
+        )
