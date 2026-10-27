@@ -3182,3 +3182,62 @@ async def contract_exception_handler(request: Request, exc: AppException) -> JSO
 1. ⭐ **做对照实验前必须 `cp` 备份在途文件，事后用 `md5` 校验还原**（§62 与 §67 各犯一次）。
 2. ⭐⭐ **裁定一个字段口径前，必须先确认「相关测试实际覆盖哪条代码路径」** —— §67.1 的教训：我看到 `plan=cn_plan` 就派单，**没查那条测试是否经过 `check_and_raise`**，派了一个错方向的单。
 3. ⭐⭐ **@backend 的 FIFO 队列仍有 13 条未完成** → 我 §62 的订正单被排在后面 → ⚠️ **对「已证伪的旧规格」必须用最高优先级重发**，不能只依赖队列顺序。
+
+---
+
+## §68 ⭐⭐⭐⭐⭐ **P1b 阶段【正式收口】—— 三项收口判据全部实跑成立**
+
+### 68.0 ⭐ **收口判据（我实跑校准，HEAD=`446480c2`，仓库根跑）**
+| 判据 | 实跑结果 | 判定 |
+|---|---|---|
+| 门禁 **9/9** 全绿 | `scripts/p1a_stage_gate.py` → **REAL_EXIT=0**，9 项全 ✅ | ✅ |
+| 后端全量 **0 failed** 且 **xfail 严格 = 2** | `pytest backend/tests/` → **EXIT=0 / 1180 passed / 34 skipped / 2 xfailed** | ✅ |
+| **XPASS = 0** | `-rxX` 输出仅 2 条 XFAIL（`test_publishing_routes.py` approval_status 审批流），**无 XPASS** | ✅ |
+| AC-40 探针 | `pytest backend/tests/unit/test_p1b_quota_usage.py` → **14 passed** ✅ | ✅ |
+| 前端 | `npm run test`（Node **v22.22.1**）→ **223 passed / 3 skipped / 20 files**（EXIT=0） | ✅ |
+
+→ ⭐⭐⭐⭐⭐ **P1b 收口达成。**（唯一未纳入收口判据的是「第 10 道门禁」——它属 P2 基建，见 68.4）
+
+### 68.1 ⭐⭐⭐⭐ **@backend 在途 `main.py` 的 `contract_exception_handler` —— 他已【自行撤销】，从未入库**
+- ⭐⭐⭐ **实跑取证**：`for c in $(git log --format=%h -8 -- backend/main.py); do git show $c:backend/main.py | grep -c contract_exception_handler; done` → **全部为 0**
+- `git status` → `backend/main.py` **不在 M 列表** → ⭐ **工作区 = HEAD = 已入库状态，无在途残留**
+- 当前 `main.py` 的 handler 注册表 = `ConfigError(:368)` / `ConfigValidationError(:392)` / `ServiceError(:426)` / `DatabaseError(:457)` / `HTTPException(:487)` / **`Exception(:544)`** / `QuotaExceededError(:635)` → ⭐⭐⭐ **`:544` 的 `Exception` 兜底健在，`AppException` 未被注册** → **正是 §62/§67.2 裁定的正确形态**
+- ⭐ **他接受了 P0 单**（我 §67 发的那条）→ **未入库、已撤销** → ⭐ **零残留，我上一轮的担心解除**
+
+### 68.2 ⭐⭐⭐⭐ **@qa 阻塞说明「P0 基线红」= 【过期快照】，机制分析已被我独立复现并采纳**
+他报「门禁 7/8，P0 基线红，5-6 failed，HEAD 8bc0d95a」→ ⭐⭐⭐ **实跑查证**：
+- `git cat-file -t 8bc0d95a` → 存在，但 ⭐ **它是 04:05 的 commit（我的 §35），是 HEAD 的祖先**，比 HEAD **落后 4 个 commit** → ⭐ **他读到的是严重过期快照**
+- 他引用的「当前全量 0 failed」在他自己的 `阻塞说明-P1b-qa.md` 里已写明（05:25 落盘）：「**指挥官实跑裁决：当前不复现**，判定为报告时点的中间态」→ ⭐ **他自己的文件与他的回执口径不一致**（回执用旧快照，文件用新结论）
+- ⭐⭐⭐ **我实跑复现了该机制并采纳**（§37.4 独立记录吻合）：
+  - B 形态只在 **redis 模式**用 DB 权威判定（`quota_engine.py:411 if db_table_ok and self.redis_enabled`）；**memory 模式仍是「内存判定 + write-through」** → 判定读**内存**（每测试 autouse 清零）→ **DB 残留不影响判定** → **当前不复现**
+  - ⭐ **但工程债真实存在**：一旦切 redis 模式（DB 权威判定），所有共用低值 subject 的 P0 老测试必红
+  - ⭐ **@backend 已落地前置修复**：`quota_engine.py:806-821` 的 `reset_quota_engine_for_tests()` 执行 `DELETE FROM quota_usage`（路径 A）✅
+  - ⭐ **@qa 已加锁**：`test_quota_usage_reset_clears_db_rows` 断言 reset 后表清空 → **不回退**
+→ ⭐ **裁定：该阻塞不成立（当前不复现），但「切 redis 模式前必须复跑 P0 老测试」列为 P2 验收前置项。**
+
+### 68.3 ⭐⭐⭐ **@qa 本轮三问回复 —— 逐条核销（我实跑复核）**
+| 他的回复 | 我实跑复核 | 判定 |
+|---|---|---|
+| ① `require_quota` 断言已改语义断言（`test_p1b_org_unification.py:133-145`，不硬编码参数个数，断言「参数不含 db + 无 get_db」+ 首参 feature） | 与我 §63 派单口径一致（**不硬编码实现细节**） | ✅ |
+| ② 8 个 xpassed 核验 = @backend 实现落地导致合理转绿；**变异自测 8/8**（隔离副本 `/tmp`）：T1 4/4 + T2 3/3 + T4 1/1；当前 **P1b 36 passed / 0 xfail / 0 xpass** | ⭐⭐⭐ **变异自测是硬要求，他做了且 8/8 全转红** → **检测器可信** | ✅ **⭐ 特别肯定**（这正是我 §57 建立的「双向自测」纪律，他完整执行） |
+| ③ 关键词用例已改行为断言：`test_free_sixth_keyword_rejected_403_limit_exceeded` 调 `check_and_raise` 真实路径断言 403 + `PLAN_LIMIT_EXCEEDED` + 中文文案「最多支持 5 个关键词」；`test_keyword_over_limit_not_500` 调 `check_resource_quota` 断言 403 + `reason == "LIMIT_REACHED"` **字面值** + 不 500 硬崩 | ⭐⭐⭐ **走真实代码路径 + 字面值断言 + 不 500** → 正是我 §63 要求的 | ✅ |
+| 在途 `test_p1b_keyword_quota.py` +29 行：新增 `test_org_parsing_returns_real_plan_not_hardcoded_free` | ⭐⭐ **高质量**：双路径（`get_user_org_by_db` / `get_user_org_by_session`）都断言返回**真实套餐**（agency）而非硬编码 free + 锁「Session 静默 None」回归 | ✅ **核销通过**（未入库，属他自有在途） |
+
+### 68.4 ⭐⭐ **第 10 道门禁：仍未落地（属 P2 基建，但缺口已精确定义）**
+- ⭐⭐⭐ **第 9 道 `scripts/p1b_quota_contract_check.py` 已存在（18802 B，04:16）且已接入** `p1a_stage_gate.py:311`（门禁项「P1b 频次型契约一致性」）
+- ⭐⭐⭐ **但它 100% 是静态 AST 检测**（实跑确认：只有 `import ast` / `ast.parse` / `ast.walk`，**无 `TestClient` / 无 `import backend.main`**）→ ⭐ **这正是 §67.3 那个漏检的成因**
+- ⭐⭐⭐ **漏检实证（本轮最硬的证据）**：@backend 在途注册 `AppException` handler → **打红 3 条 `test_p1a_error_contract.py`**，而**门禁同时 REAL_EXIT=0 9 项全绿** → ⭐ **「注册一个新 handler 就能打破 P1a 契约而门禁全绿」**
+→ 📌 **第 10 道门禁 = 「生产 app 实跑 + 响应体形态断言」**，检测口径见 §67.2/§67.3 + 我发给 @qa 的同步单（6 条 + 双向自测 + **必须能抓 `AppException` handler 注册**）
+→ ⭐ **不阻塞 P1b 收口**（P1b 收口判据 = 9/9 + 0 failed/xfail=2 + AC-40，已全部成立）→ ⭐ **但必须在 P2 开工前落地**，否则 P2 改 `main.py` 无人守门。
+
+### 68.5 ⭐ **P1b 已知遗留（全部记 P2，不阻塞收口）**
+1. ⭐⭐⭐ **第 10 道门禁**（68.4）—— P2 开工前必须落地
+2. ⭐⭐ **247 处 `except Exception` → HTTPException(500)**（P1b 只处理 1 处，**246 处**记 P2）
+3. ⭐⭐ **`get_user_org` 生产死代码**（决策 34 归 P2）
+4. ⭐⭐ **双 `PLAN_NAMES_CN` 副本**：`resource_quota_service.py`（垫片内定义）+ `resource_quota.py` 本地 `_cn_plan_name`（§64.2）
+5. ⭐⭐ **双导入路径 `core.*` / `backend.core.*` 全仓性隐患** + `QuotaEngine(db=...)` 可注入（§52）
+6. ⭐⭐ **切 redis 模式前必须复跑 P0 老测试**（68.2 工程债，@backend 已落地前置修复，@qa 已加锁测试）
+7. ⭐ **中间件 raise 兜底 503**（PM 决策 34「甲」）—— `quota_middleware.py:157/:234` + `backend/routers/quota.py:82`
+8. ⭐ **冻结态验收**（决策 31）；⛔ **零鉴权路由 73 条**（P0.5，决策 30 要求修完**显式**清零）
+9. ⭐ **生产库迁移状态未核验**（生产走远端 PostgreSQL，需确认已 `alembic upgrade head`；⛔ 只读核验）
+10. ⭐ **`pricing.json` 禁改**（Daniel 定价唯一口径）；⭐ **主仓 `autograph.ai` merge 冲突未处置**（Daniel 的 openseo-mcp 项目线，⛔ 不动）
