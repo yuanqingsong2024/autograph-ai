@@ -607,3 +607,55 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 - ⚠️ **上文那张「差 30 倍 / 反了」的对比表作废** —— 那是 `_DEFAULT_PLAN_LIMITS` 回落值，非运行时值。**请勿据此改任何代码或定价。**
 - ✅ 保留上文「决策 24 双写约束」（Redis 可关闭 → 挂 `consume_or_raise` / 原子自增 / 唯一键冲突自增 / 重建复用现有 key）—— 这条**独立成立**。
 - ✅ 保留上文「第 6 项真实范围 = 只改 `content_optimization.py:90` 这 1 处，不动 `main.py:476` 全局处理器」—— 这条**独立成立**。
+
+
+---
+
+## 🔴 指挥官实跑核定：频次型超限错误的**两个真缺口**（P1b 事项 1 的实际内容）
+
+> 上一节「更正」之后继续实跑 `quota_engine` / `quota_middleware` / `exceptions.py` / `api_response.py` 得到的确定结论。**这一节是 P1b 必须做、且必须做对的部分。**
+
+### 链路（实跑确认）
+`require_quota(feature, amount)`（`backend/middleware/quota_middleware.py:112`）
+→ `resolve_quota_subject(user_id, current_user)`（**用户/组织混合解析**）
+→ `quota_engine.consume_or_raise()`（`quota_engine.py:390`）
+→ 超额抛 `QuotaExceededError`（`backend/core/exceptions.py:162-170`）→ `AppException` → RFC7807 处理器。
+
+### 实跑响应体（`QuotaExceededError(quota_type="ai_generation", limit=30, current=30)`）
+```
+顶层 keys = ['data','detail','details','error_code','instance','message','status','title','type']
+error_code = QUOTA_EXCEEDED      status = 429
+message    = 'ai_generation配额已用尽'
+data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':'',
+              'plan':'','plan_id':'','upgrade_url':'/pricing','contact_sales':None}
+```
+
+### ✅ 已合规的部分
+| 项 | 结论 |
+|---|---|
+| 错误码 | `QUOTA_EXCEEDED` 429 = **契约第 3 档** ✅ |
+| 状态码 | 429 ✅ |
+| `data.quota_type` | 英文 machine code ✅（架构 §6.6 要求） |
+| `data.upgrade_url` | `'/pricing'` ✅ **升级引导链未断**（前端 `error-handler.ts:491` 读得到） |
+| 响应体顶层 | 含 `error_code`/`message`/`data`/`status` ✅ |
+
+### 🔴 缺口 1：**message 含英文 feature 名**（违反契约，硬红线）
+`exceptions.py:166` → `f"{quota_type}配额已用尽"` → 实际用户看到 **`ai_generation配额已用尽`**。
+→ 违反架构 §6.7「**message 不得含英文 feature 名**」+ 契约第 3 档文案模板 `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`
+→ **修法**：`QuotaExceededError` 接收**中文资源名**（复用 `resource_quota_service.FEATURE_NAMES_CN` **唯一来源**：`ai_generation`→`AI 生成`、`website_audit`→`网站审计`）与**套餐名**（`PLAN_NAMES_CN`），生成中文 message；`data.quota_type` **保持英文**不变。
+
+### 🔴 缺口 2：**`data.plan` / `data.plan_id` 是空字符串**
+→ 前端 `planNames.ts` **靠 `plan_id` 映射套餐名** → 空串 → 展示不出「免费版/专业版」→ 用户不知道自己被哪档限制。
+→ **修法**：`quota_middleware` 构造 `QuotaExceededError` 时把 `subject.plan`（`resolve_quota_subject` 已返回 `plan`）传进去 → 填入 `data.plan` / `data.plan_id`。
+
+### 🔴 缺口 3（归属）：`resolve_quota_subject` 与决策 23 唯一入口**不同源**
+`quota_middleware` 用 `resolve_quota_subject(user_id, current_user)`（用户/组织混合），P1a 资源总量型用 `org_context.get_user_org_by_db`（组织级，决策 23 唯一权威入口）。
+→ 同一用户两条路径可能归属到**不同主体** → 额度分裂。**需 @pm 裁定统一到 `get_user_org_by_db`。**
+
+### 📌 修复归属（供 @backend 派单参考）
+| 缺口 | 文件 | 归属角色 |
+|---|---|---|
+| 1 message 中文 | `backend/core/exceptions.py:162-170`（`QuotaExceededError`） | @backend |
+| 2 plan/plan_id 填充 | `backend/middleware/quota_middleware.py:182-196`（构造 `QuotaExceededError` 处） | @backend |
+| 3 归属统一 | `quota_middleware.resolve_quota_subject` → 改走 `org_context.get_user_org_by_db` | @backend（PM 裁定后） |
+| 中文资源名来源 | `resource_quota_service.FEATURE_NAMES_CN`（**唯一来源**，`resource_quota.py:60` 是委托引用） | 复用，勿新建 |
