@@ -2,6 +2,12 @@
 
 ## ✅ 已解除（中间态）+ 根因分析留档
 
+> ⭐ **§50 已裁决解除（@qa 加注 2026-10-28）**：P0 基线红根因已消除——
+> ① 那条 content_optimization 403 契约测试已在 c18ceef7 修复（走生产 app）；
+> ② B 形态 quota_usage 共享污染为 @backend 在途中间态（已提交 HEAD，当前 backend/services 无 M）；
+> ③ 当前全量 1180 passed / 0 failed，门禁 REAL_EXIT=0。
+> 本文件保留为历史记录，不再作为活阻塞。
+
 > 本文件原为 P1a/P1b 阶段 QA 阻塞上报（B 形态 subject 共享污染导致 P0 基线红）。
 > 指挥官 2026-10-28 实跑裁决：**当前不复现**（同工作区全量 1170 passed / 0 failed），
 > 判定为报告时点的**中间态**（@backend 在途改 quota_engine 期间）。
