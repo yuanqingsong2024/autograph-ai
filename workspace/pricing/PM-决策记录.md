@@ -362,3 +362,17 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - ③ 无 projects 表（59 表 0 命中）、无外键 → 无关联实体
 - → **project_id 与组织无任何关系**，不构成第二归属链；P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
 - 附：saved_keywords 实际写入路径待确认（seo_keywords.py 拦截点 /keywords/track 落表）——P1b 开工时以实际写入路径为准核对**（若是死代码，saved_keywords 可能根本无存量，需复核）**
+
+## 决策 22：P1b 关键词追踪范围（saved_keywords 存量 0 + 前端未接入，2026-10-27）
+
+**背景（实跑确认）**：
+- `saved_keywords` 主库存量 **0 行**（database/autograph_ai.db，总行数 0、project_id 0）——无需回填
+- 真实写入路径唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（无 project_id），挂载 main.py:819 —— 架构 §7.4「唯一拦截点」正确；repository `save_keywords`（带 project_id）是死代码
+- 前端：router/index.ts:176 定义 `/seo/keywords` 路由指向 `SeoKeywords`，但**组件不存在**（find/import/views 零命中）→ 用户点侧边栏链接 404；但 `seo.ts:237-241` API（getTracked/track）与 `stores/seo` store 已存在、有测试
+
+**结论：选 A（P1b 只做后端拦截 + 归属；前端接入另立任务）**：
+- P1b 范围：`_add_tracked_keyword` 补 `organization_id`（get_user_org_id 取）+ `max_keywords` 拦截（P1b）+ 归属链（决策 16：organization_members 首选）
+- 否决 B（连前端页面一起做）：工作量显著变大、且该功能当前无真实用户，优先级不支持
+- 否决 C（暂缓 max_keywords）：决策 16 已定审计纳入 P1b（free 空承诺不能留），关键词维度虽无前端入口但**后端拦截是上线前置**（防止直接 API 调用绕过），不能因前端缺失而暂缓
+- 前端接入（SeoKeywords 页面）→ **另立任务**（优先级 P2，与 Open API 无关，纯功能补全）
+- 附带：死代码 `repository.save_keywords` **留桩不处理**（删除会扩大 diff；P1b 后续清理项）
