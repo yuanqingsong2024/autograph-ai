@@ -752,3 +752,86 @@ ORM 构造器一个都没用。**ORM 与裸 SQL 两套写法混用**，grep 只�
 极易混淆 —— 我自己在核查前端 URL 时就一度把两者搞混。
 → 一套有鉴权一套没有；一套走 `PublisherFactory` 真发布一套只写 pending 记录。
 → 教训：**发现疑似重复实现时，必须把两套都完整读完再做判断**，不能只改看起来在用的那套。
+
+---
+
+## 二十一、⭐⭐ 403/429 分流缺口：契约违反（`PlanQuotaExceededError` 定义了却零引用）
+
+**发现路径**：核实 @qa 新增的 `test_free_plan_publish_rejected_with_quota_error` 红灯时，
+顺藤摸瓜查 `check_and_raise` 的实现。
+
+### 缺口
+
+`backend/services/resource_quota.py:387` 的 `check_and_raise` 末尾**一律**：
+```python
+raise PlanLimitExceededError(quota_type=feature, limit=limit, current=usage, ...)
+```
+→ 不按 feature 分流。`publish`（频次型）也抛 403。
+
+`PlanQuotaExceededError`（429）**类已定义好，但整个后端零引用**：
+- `resource_quota.py:75` 定义
+- `resource_quota_service.py:25` re-export
+- `backend/tests/unit/test_p1a_error_contract.py` import
+→ **除了测试，没有任何生产代码会抛它**。
+
+### 契约要求（`P1a-实现契约.md:236-241`）
+
+| 资源 | error_code | HTTP |
+|---|---|---|
+| 网站 / 席位 | `PLAN_LIMIT_EXCEEDED` | 403 |
+| **发布（月度）** | **`PLAN_QUOTA_EXCEEDED`** | **429** |
+| 关键词 / AI 生成 / 网站审计（P1b） | 按类型 | 403 / 429 |
+
+PM 决策 B1/B2 同此。**实现不符合契约** → @qa 的红灯用例正确。
+
+### 我实跑核实的两个前提（都已确认，不需再验）
+
+**(a) 对外出口本身是通的** —— 用真实 `backend/main.py` 的 handler 表实跑判定：
+
+```
+PlanLimitExceededError  -> rfc7807_exception_handler -> 403 PLAN_LIMIT_EXCEEDED ✅
+PlanQuotaExceededError  -> quota_exceeded_handler      -> 429 PLAN_QUOTA_EXCEEDED ✅
+```
+
+`backend/models/api_response.py:525-537` 的 `AppException` 分支原样透出
+`code` / `status_code` / `details` → **只要在 `check_and_raise` 里选对异常类，对外自动正确，
+不用动 `main.py`**。
+
+> ⚠️ 我在核查过程中一度**误判**为「所有配额错误都返回 500」，理由是
+> 「`AppException` 没注册专属 handler → 落到 `Exception`（RFC7807）」。
+> 实际 Starlette 是**按 MRO 查找**（`starlette/_exception_handler.py::_lookup_exception_handler`：
+> `for cls in type(exc).__mro__`），而 RFC7807 handler 内部又有 `AppException` 分支正确透出状态码。
+> → **教训：不能只看「落到哪个 handler」，要看「该 handler 内部怎么处理」**。
+> 这与「不能只看注释」「不能只看单行 grep」是同一类教训。
+
+**(b) `PlanQuotaExceededError` 构造签名**与 `PlanLimitExceededError` 一致，继承 `QuotaExceededError`
+→ 自动走 `main.py:624` 的 429 handler ✅
+
+### 附带发现
+
+- `check_and_raise` 的 message 三个分支（`limit==0` / `limit==-1` / else）
+  **全是资源总量型措辞**（「最多支持 N 个」「不包含」）→ 发布维度须换频次型模板
+- **两份映射**：`check_and_raise:406-416` 内联了一份 `plan→中文名` / `feature→中文名` 映射，
+  而 `resource_quota_service.py` 里有 `PLAN_NAMES_CN` / `FEATURE_NAMES_CN`（`main.py:643` 在用）
+  → **第二份映射应删**，统一用 `resource_quota_service` 那份
+
+### 已派 @backend（第 1 优先级）
+
+按 feature 分流：`website/seat` → 403；`publish` → 429；P1b 的 `ai_generation`/`website_audit` → 429。
+并同步修 docstring（当前写着「统一抛 PLAN_LIMIT_EXCEEDED」，分流后就是错的）。
+
+### 踩坑第 13 条
+
+⭐⭐ **「类定义了」不等于「类被用了」**。
+`PlanQuotaExceededError` 定义得清清楚楚、还被 QA 测试 import 并断言继承关系 ——
+**看起来"这个错误码已经实现了"**，实际生产代码零引用。
+→ 判据：**必须 grep 生产代码（排除 tests/）的引用点**，光看类定义和测试会得出完全错误的结论。
+→ 同类判据：「测试文件被引用」也不能证明「功能被使用」。
+
+### 踩坑第 14 条
+
+⭐⭐ **判断异常出口不能停在「落到哪个 handler」**。
+Starlette 的 handler 查找是 **MRO 顺序**（不是注册顺序），
+且同一个 handler 内部还可能对不同异常类型走不同分支。
+→ 正确做法：**实跑真实 app，看最终 HTTP 状态码和响应体**。
+→ 本轮我就是因为停在「落到 RFC7807 通用 handler」而误判成 500。
