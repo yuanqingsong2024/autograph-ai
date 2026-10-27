@@ -45,6 +45,9 @@ from backend.core.exceptions import QuotaExceededError, AppException  # noqa: E4
 # =============================================================================
 
 # 套餐中文名 / 维度中文名（错误文案用，不得含英文 feature 名）
+# FEATURE_NAMES_CN 唯一来源在 resource_quota_service（门禁第 7 道：service 层单点定义，
+# 本模块经 _cn_feature_name() 延迟引用，避免循环 import）
+
 PLAN_NAMES_CN: Dict[str, str] = {
     "free": "免费版",
     "pro": "专业版",
@@ -52,24 +55,11 @@ PLAN_NAMES_CN: Dict[str, str] = {
     "enterprise": "企业版",
 }
 
-FEATURE_NAMES_CN: Dict[str, str] = {
-    "website": "网站数量",
-    "websites": "网站数量",
-    "publish": "发布篇数",
-    "publishes": "发布篇数",
-    "publishing": "发布篇数",
-    "seat": "团队席位",
-    "seats": "团队席位",
-    "ai_generation": "AI 生成次数",
-    "geo_score": "GEO 评分次数",
-    "website_audit": "网站审计次数",
-    "keyword_expand": "关键词扩展次数",
-    "citation_check": "引用检查次数",
-    "geo_chat": "GEO 对话次数",
-    "technical_seo": "技术 SEO 次数",
-    "eeat_analyze": "E-E-A-T 分析次数",
-    "agent_chat": "智能助手对话次数",
-}
+
+def _cn_feature_name(feature) -> str:
+    """维度中文名（唯一来源：resource_quota_service.FEATURE_NAMES_CN）。"""
+    from backend.services.resource_quota_service import FEATURE_NAMES_CN
+    return FEATURE_NAMES_CN.get(str(feature), "额度")
 
 
 def _build_error_details(
@@ -121,17 +111,18 @@ class PlanLimitExceededError(AppException):
         plan_id: str = "",
         message: Optional[str] = None,
     ):
-        # 默认 message 用中文维度名（PM 决策 14d：不得含英文 feature 名）
-        cn_feature = FEATURE_NAMES_CN.get(str(quota_type), "额度")
+        # 默认 message 用中文维度名（PM 决策 14d：不得含英文 feature 名；
+        # 契约 §4.1「{套餐名}后不得再跟『套餐』」）
+        cn_feature = _cn_feature_name(quota_type)
         if message is None:
             if limit == 0:
-                message = f"您的{plan or '当前'}套餐不包含{cn_feature}，升级到更高套餐即可使用。"
+                message = f"您的{plan or '当前'}不包含{cn_feature}，升级到更高套餐即可使用。"
             elif limit == -1:
-                message = f"您的{plan or '当前'}套餐对{cn_feature}不设上限。"
+                message = f"您的{plan or '当前'}对{cn_feature}不设上限。"
             else:
                 message = (
-                    f"您的{plan or '当前'}套餐最多支持 {limit} 个{cn_feature}，"
-                    f"当前已有 {current} 个。请升级套餐以继续。"
+                    f"您的{plan or '当前'}最多支持 {limit} 个{cn_feature}，"
+                    f"当前已有 {current} 个。升级套餐可解锁更多。"
                 )
         super().__init__(
             message,
@@ -156,19 +147,38 @@ class PlanQuotaExceededError(QuotaExceededError):
     ):
         super().__init__(quota_type=quota_type, limit=limit, current=current)
         self.code = "PLAN_QUOTA_EXCEEDED"
-        self.message = message or f"{quota_type} 本月额度已用完"
+        cn_feature = _cn_feature_name(quota_type)
+        self.message = message or (
+            f"您的{plan or '当前'}本月 {limit} 次{cn_feature}额度已用完（已用 {current}/{limit}）。"
+            f"额度将于下月1日重置，或升级套餐立即提升。"
+        )
         self.details = _build_error_details(quota_type, limit, current, plan, plan_id)
 
 
 class PlanFrozenError(AppException):
-    """套餐被冻结（403 PLAN_FROZEN）"""
+    """套餐被冻结（403 PLAN_FREEZED）—— 降级后存量超限，冻结新增"""
 
-    def __init__(self, plan: str = "", plan_id: str = ""):
+    def __init__(
+        self,
+        *,
+        quota_type: str,
+        limit: int,
+        current: int,
+        plan: str = "",
+        plan_id: str = "",
+        message: Optional[str] = None,
+    ):
+        cn_feature = _cn_feature_name(quota_type)
+        if message is None:
+            message = (
+                f"您已降级至{plan or '当前'}，当前{cn_feature}超出上限（{current}/{limit}）。"
+                f"超限部分已冻结：可查看/编辑，但无法新增。升级即可恢复。"
+            )
         super().__init__(
-            "套餐已被冻结，请联系管理员",
-            "PLAN_FROZEN",
+            message,
+            "PLAN_FREEZED",
             403,
-            _build_error_details("", 0, 0, plan, plan_id),
+            _build_error_details(quota_type, limit, current, plan, plan_id),
         )
 
 # =============================================================================
@@ -204,7 +214,7 @@ REASON_BATCH_TOO_LARGE = "BATCH_TOO_LARGE"
 REASON_PLAN_DISABLED = "FEATURE_DISABLED"
 REASON_UNKNOWN_PLAN = "UNKNOWN_PLAN"
 
-# 单批上限（PM 决策 8/14b：套餐无关硬上限）
+# 单批上限（PM 决策 8/14b：套餐无关的硬上限）
 MAX_BATCH_SIZE = 50
 
 
@@ -470,28 +480,36 @@ def check_and_raise(
         return
 
     cn_plan = PLAN_NAMES_CN.get(plan_id, plan_id)
-    cn_feature = FEATURE_NAMES_CN.get(str(feature), "额度")
+    cn_feature = _cn_feature_name(feature)
 
     if reason == REASON_BATCH_TOO_LARGE:
         message = (
-            f"单批发布最多 {MAX_BATCH_SIZE} 篇（套餐无关硬上限），"
-            f"当前批次 {delta} 篇。请分批发布。"
+            f"单批发布最多 {MAX_BATCH_SIZE} 篇，当前批次 {delta} 篇。请分批发布。"
         )
     elif limit == 0:
         message = (
-            f"您的{cn_plan}套餐不包含{cn_feature}，升级到更高套餐即可使用。"
+            f"您的{cn_plan}不包含{cn_feature}，升级到更高套餐即可使用。"
         )
     elif limit == -1:
-        message = f"您的{cn_plan}套餐对{cn_feature}不设上限。"
-    elif usage >= limit:
+        message = f"您的{cn_plan}对{cn_feature}不设上限。"
+    elif usage > limit:
+        # 降级后存量已超限 → 冻结态（403 PLAN_FREEZED，PM 决策 B1/B2）
+        raise PlanFrozenError(
+            quota_type=feature,
+            limit=limit,
+            current=usage,
+            plan=cn_plan,
+            plan_id=plan_id,
+        )
+    elif feature == "publish":
         message = (
-            f"您的{cn_plan}套餐的{cn_feature}已达上限（{usage}/{limit}），"
-            f"升级套餐或等待下月重置以继续使用。"
+            f"您的{cn_plan}本月 {limit} 次{cn_feature}额度已用完（已用 {usage}/{limit}）。"
+            f"额度将于下月1日重置，或升级套餐立即提升。"
         )
     else:
         message = (
-            f"您的{cn_plan}套餐最多支持 {limit} 个{cn_feature}，"
-            f"当前已有 {usage} 个。请升级套餐以继续。"
+            f"您的{cn_plan}最多支持 {limit} 个{cn_feature}，"
+            f"当前已有 {usage} 个。升级套餐可解锁更多。"
         )
 
     if feature == "publish":
