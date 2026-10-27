@@ -148,6 +148,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - 写入点唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（补 `organization_id`，从 **Session 兼容组织解析** 取——同源 SQL ORDER BY joined_at ASC，非直接调 get_user_org_by_db）
 - 拦截：`seo_keywords.py:68`（POST /seo/keywords/track）接 `max_keywords` 额度校验（free=5 / pro=50 / agency=200 / enterprise=-1）
 - **feature 映射（决策 28）**：`LIMIT_KEY_TO_FEATURE` 补 `max_keywords → keyword`（P1b 资源总量型必需，否则按 0 禁用误拒；RESOURCE_FEATURES 加 keyword）；`saved_keywords` 存量计数 feature 名 = **`keyword`**（用户可见 {资源}=关键词）——原 quota_engine 旧键 `keyword_expand`（含义=关键词扩展，非存量关键词）弃用/改名，不混用；`ai_generation`/`website_audit` 频次型走 quota_engine 路径，resource_quota 补映射列 P2（不阻塞 P1b）
+- ⚠️ **实现约束（指挥官实跑 resource_quota.py）**：仅补 `RESOURCE_FEATURES`（:263）**不足**——`check_resource_quota`（:496-537/517-537）的分发是 if/elif 硬编码（website/seat/publish + else `raise ValueError` → **500 硬崩**）。必须：① `RESOURCE_FEATURES` 补 `keyword`；② `check_resource_quota` 新增 `elif feature == "keyword"` 分支；③ 新增 `count_saved_keywords(db, org_id)`（`COUNT(*) FROM saved_keywords WHERE organization_id = ?`）；④ `check_and_raise`（:541-）`keyword` 落 **403 `PLAN_LIMIT_EXCEEDED`**（与 website/seat 同分支，非 429）
 - ⚠️ **限额源**：`limits.max_keywords = 5/50/200/-1`（pro=50、agency=200）为关键词存量**唯一权威源**；`quota_features.by_plan.keyword_expand = None/-1/-1/-1`（free=None、pro+ 不限）是「关键词扩展」功能、**不是**存量关键词限额——**禁止用 keyword_expand 做 P1b 关键词存量拦截**（实跑 2026-10-28）
 - 存量 0 行 → **无需回填**（实跑确认 database/autograph_ai.db saved_keywords=0）
 - 死代码 `repository.save_keywords`（带 project_id）**留桩不处理**
