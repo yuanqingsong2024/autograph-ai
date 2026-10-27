@@ -187,9 +187,22 @@ class TestContentOptimizationRoutesIntegration:
 
     @pytest.mark.asyncio
     async def test_optimize_quota_exhausted_returns_403(self, monkeypatch):
-        """测试配额不足返回 403"""
-        app = FastAPI()
-        app.include_router(content_optimization.router)
+        """测试配额不足返回 403（生产 app 路径，契约口径）
+
+        ⚠️ §46.8 纪律（@orchestrator 实跑定位）：原自建 FastAPI() 无 main.py handler
+        注册 → PlanLimitExceededError（@backend AC-25 契约化后）落到 Exception 兜底 500。
+        → 改为走**生产 app**（TestClient(m.app)），验证：路由抛契约异常 → 生产 handler
+        （rfc7807_exception_handler 经 RFC7807ProblemDetails.from_error 读 AppException
+        的 code/status_code/details）→ 403 PLAN_LIMIT_EXCEEDED + 七字段。
+
+        注意：路由 `from services.seo_quota import get_quota_manager`（非 backend.services），
+        → 需同时 patch services.seo_quota 与 content_optimization 两个名字。
+        """
+        from fastapi.testclient import TestClient
+
+        import backend.main as m
+        import backend.routers.content_optimization as co
+        import services.seo_quota as sq
 
         async def mock_current_user():
             return {
@@ -209,21 +222,38 @@ class TestContentOptimizationRoutesIntegration:
                     "monthly": {"used": 1, "limit": 1, "remaining": 0},
                 }
 
-        monkeypatch.setattr(content_optimization, "get_content_optimizer", lambda: object())
-        monkeypatch.setattr(content_optimization, "get_quota_manager", lambda: MockQuotaManager())
-        app.dependency_overrides[content_optimization.get_current_user] = mock_current_user
+        # 双名 patch（路由 from services.seo_quota import get_quota_manager）
+        monkeypatch.setattr(sq, "get_quota_manager", lambda: MockQuotaManager())
+        monkeypatch.setattr(co, "get_quota_manager", lambda: MockQuotaManager())
+        monkeypatch.setattr(co, "get_content_optimizer", lambda: object())
+        m.app.dependency_overrides[co.get_current_user] = mock_current_user
+        try:
+            with TestClient(m.app, raise_server_exceptions=False) as client:
+                response = client.post(
+                    "/api/v1/content-optimization/optimize",
+                    json={"content": "原文", "optimization_type": "comprehensive"},
+                )
+        finally:
+            m.app.dependency_overrides.pop(co.get_current_user, None)
 
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app),
-            base_url="http://test",
-        ) as client:
-            response = await client.post(
-                "/api/v1/content-optimization/optimize",
-                json={"content": "原文", "optimization_type": "comprehensive"},
-            )
-
-        assert response.status_code == 403
-        assert "配额不足" in response.json()["detail"]
+        # —— 契约口径断言（§46/AC-25）——
+        assert response.status_code == 403, (
+            f"配额不足应 403，实际 {response.status_code}"
+        )
+        body = response.json()
+        err = body.get("error", body)
+        assert err.get("code") == "PLAN_LIMIT_EXCEEDED" or body.get("error_code") == "PLAN_LIMIT_EXCEEDED", (
+            f"error_code 应为 PLAN_LIMIT_EXCEEDED：{body}"
+        )
+        data = body.get("data", {})
+        for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
+            assert field in data, f"data 缺字段 {field}：{body}"
+        assert data["plan"] == "免费版", f"data.plan 应为中文名（免费版）：{data}"
+        assert data["plan_id"] == "free", f"data.plan_id 应为机器码（free）：{data}"
+        assert data["upgrade_url"] == "/pricing"
+        # message 不含英文 feature 标识符（契约：文案全中文）
+        msg = body.get("message", "")
+        assert "content_optimize" not in msg, f"message 不得含英文 feature 名：{msg}"
 
     @pytest.mark.asyncio
     async def test_get_history_success(self, test_client):
