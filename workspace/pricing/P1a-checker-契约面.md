@@ -42,7 +42,7 @@ def check_and_raise(db, feature: str, user_id: int, org_id: Optional[int] = None
 ## §2 ② 返回值结构
 
 - 三个 checker **与统一入口均为 4 元组**：`(allowed: bool, usage: int, limit: int, reason: Optional[str])`
-- `reason` 是**英文机器码**：`"LIMIT_EXCEEDED"` / `"BATCH_TOO_LARGE"` / `"PLAN_DISABLED"` / `None`（允许）；中文文案走 `message`
+- `reason` 是**英文机器码**：`"LIMIT_REACHED"` / `"BATCH_TOO_LARGE"` / `"FEATURE_DISABLED"` / `None`（允许）；中文文案走 `message`
 - `check_and_raise` 负责抛错（PlanLimitExceededError=403 / PlanQuotaExceededError=429 / PlanFrozenError=403）
 
 ## §3 ③ 判定式边界（QA 用例实际断言，与契约一致）
@@ -59,9 +59,9 @@ def check_and_raise(db, feature: str, user_id: int, org_id: Optional[int] = None
 
 | 场景 | QA 用例 | 预期 |
 |---|---|---|
-| `max_websites == 0` | check_website_quota 内 `limit==0 → return False, 0, 0, PLAN_DISABLED` | **拒绝所有新增**（0=禁用语义） |
+| `max_websites == 0` | check_website_quota 内 `limit==0 → return False, 0, 0, FEATURE_DISABLED` | **拒绝所有新增**（0=禁用语义） |
 | `max_websites == -1` | `test_website_enterprise_unlimited`（enterprise 全 -1） | **永不拒绝**（`limit==-1 → return True`）；用例断言 10 个 active 仍 allowed=True |
-| `max_publish_per_month == 0` | `test_publish_free_zero_rejected`（free 档） | **拒绝所有发布**（`limit==0 → False, PLAN_DISABLED`） |
+| `max_publish_per_month == 0` | `test_publish_free_zero_rejected`（free 档） | **拒绝所有发布**（`limit==0 → False, FEATURE_DISABLED`） |
 | `max_seats == 0` | `test_seat_free_max_zero_owner_only_allowed` | **仅本人特例**（PM 决策 5）：排除 OWNER 后 usage=0，delta=0 允许 / delta=1 拒绝 |
 
 ## §5 ⑤ 发布去重口径

@@ -9,7 +9,7 @@ P1a 资源总量型 3 维 —— checker 纯逻辑单元测试（适配 @backend
     check_website_quota(db, org_id, plan_id, delta=1)
     check_seat_quota(db, org_id, plan_id, delta=1, exclude_owner=True)
     check_publish_quota(db, org_id, plan_id, month_start=None, delta=1)
-reason 为英文机器码（"LIMIT_EXCEEDED" / "BATCH_TOO_LARGE" / "PLAN_DISABLED" / None），中文文案走 message。
+reason 为英文机器码（"LIMIT_REACHED" / "BATCH_TOO_LARGE" / "FEATURE_DISABLED" / None），中文文案走 message。
 统一入口 feature ∈ {"website", "seat", "publish"}（架构 cee153e2：发布维度规范名 = publish）。
 
 覆盖：

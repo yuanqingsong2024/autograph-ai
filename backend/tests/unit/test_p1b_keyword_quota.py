@@ -94,7 +94,6 @@ def test_saved_keyword_has_organization_id_column():
     assert any("organization" in i for i in idxs), f"缺 organization_id 索引，现有：{sorted(idxs)}"
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：saved_keywords 表无 organization_id 列", strict=False)
 def test_saved_keywords_table_has_org_column():
     """隔离库中 saved_keywords 表含 organization_id 列（迁移 p1b_saved_keywords_org_v1）。"""
     rows = db_manager.execute_query("PRAGMA table_info(saved_keywords)")
@@ -106,7 +105,6 @@ def test_saved_keywords_table_has_org_column():
 # 组织级计数（2 人各 3 个 → 组织总量 6，不是每人各算 3）
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：_get_tracked_keywords 仍按 user_id 过滤", strict=False)
 def test_org_level_count_two_members_three_each():
     """同一组织 2 成员各存 3 个关键词 → 组织总量 6（组织级口径，非每人 3）。"""
     from backend.routers.seo_keywords import _get_tracked_keywords
@@ -135,7 +133,6 @@ def test_org_level_count_two_members_three_each():
 # 第 6 个被中文拦截（free=5）
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：POST /seo/keywords/track 无额度校验", strict=False)
 def test_free_sixth_keyword_rejected_403_limit_exceeded():
     """free 组织存满 5 个后第 6 个被拦截：403 + PLAN_LIMIT_EXCEEDED + 中文文案（资源总量型）。
 
@@ -169,7 +166,6 @@ def test_free_sixth_keyword_rejected_403_limit_exceeded():
         session.close()
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：check_resource_quota 无 keyword 分支（调 keyword 会 ValueError→500）", strict=False)
 def test_keyword_over_limit_not_500():
     """关键词超限不会硬崩 500：check_resource_quota 加 elif keyword 分支（速查表 §12.3.2）。
 
@@ -192,11 +188,12 @@ def test_keyword_over_limit_not_500():
         )
         assert allowed is False, "第 6 个应被拒（allowed=False）"
         assert limit == 5 and usage == 5, f"limit/usage 应为 5/5，实际 {usage}/{limit}"
+        # reason 字面值（⚠️ 用字面值，不用常量名）：达上限 → LIMIT_REACHED
+        assert reason == "LIMIT_REACHED", f"reason 应为 LIMIT_REACHED（字面值），实际 {reason!r}"
     finally:
         session.close()
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：count_saved_keywords 未实现（按 organization_id 过滤）", strict=False)
 def test_count_saved_keywords_by_org():
     """计数口径：count_saved_keywords 按 organization_id 过滤（COUNT(*) WHERE organization_id=?）。"""
     from backend.services.resource_quota import count_saved_keywords
@@ -221,7 +218,6 @@ def test_count_saved_keywords_by_org():
         session.close()
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：keyword 未入 resource_quota 限额源", strict=False)
 def test_keyword_limit_pro_50_not_keyword_expand():
     """pro 组织限额 50（max_keywords，resource_quota 权威源）——不是 keyword_expand（-1 会静默不限）。
 
@@ -255,40 +251,37 @@ def test_keyword_limit_pro_50_not_keyword_expand():
 # 删除释放
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：删除后额度释放未接线", strict=False)
 def test_delete_keyword_releases_quota():
-    """删除关键词后额度释放：存 5 个删 1 个 → 能再存 1 个。"""
-    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+    """删除关键词后额度释放：存 5 个删 1 个 → 能再存 1 个（资源总量型路径）。
+
+    ⚠️ 关键词 = 资源总量型（速查表 §12）：额度校验走 resource_quota.check_and_raise，
+    ❌ 不是 quota_engine.consume_or_raise（频次型）。物理删除 → DB COUNT 实时 → 删除即释放。
+    """
+    from backend.services.resource_quota import check_and_raise
     from backend.routers.seo_keywords import _add_tracked_keyword, _remove_tracked_keyword
 
     org_id, user_ids = _seed_org_and_users(org_plan="free", n_users=1)
-    reset_quota_engine_for_tests()
+    session = SessionLocal()
     try:
-        engine = QuotaEngine(redis_enabled=False, environment="development")
-        session = SessionLocal()
-        try:
-            import asyncio
-            kw_ids = []
-            for _ in range(5):
-                asyncio.run(engine.consume_or_raise(f"org:{org_id}", "free", "keyword", 1))
-                r = asyncio.run(_add_tracked_keyword(f"kw-{org_id}-d{_}", user_ids[0], session))
-                kw_ids.append(r["id"])
+        import asyncio
+        kw_ids = []
+        # 用 check_and_raise（资源总量型）校验 → 写入
+        for _ in range(5):
+            check_and_raise(db_manager, "keyword", user_ids[0], org_id=org_id)
+            r = asyncio.run(_add_tracked_keyword(f"kw-{org_id}-d{_}", user_ids[0], session))
+            kw_ids.append(r["id"])
 
-            # 删 1 个 → 释放 1 额度 → 可再存 1
-            assert asyncio.run(_remove_tracked_keyword(kw_ids[0], user_ids[0], session)) is True
-            ok, _, _ = asyncio.run(engine.check_and_decrement(f"org:{org_id}", "free", "keyword", 1))
-            assert ok is True, "删除后应释放额度"
-        finally:
-            session.close()
+        # 删 1 个 → 释放 1 额度 → check_and_raise 应放行（能再存 1）
+        assert asyncio.run(_remove_tracked_keyword(kw_ids[0], user_ids[0], session)) is True
+        check_and_raise(db_manager, "keyword", user_ids[0], org_id=org_id)  # 不应抛错
     finally:
-        reset_quota_engine_for_tests()
+        session.close()
 
 
 # ---------------------------------------------------------------------------
 # 归属链（§11 静默失败陷阱）
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：Session 语境 get_user_org_by_db 静默返回 None（§11 陷阱）", strict=False)
 def test_session_context_org_parsing_returns_real_org_id():
     """Session 语境下解析返回真实 org id（非 None）—— 防 §11 静默失败。
 
@@ -309,7 +302,6 @@ def test_session_context_org_parsing_returns_real_org_id():
         session.close()
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：org_context :104 except→None 静默降级", strict=False)
 def test_org_parsing_failure_logs_error_not_silent():
     """归属解析失败必须抛错或记 ERROR 级日志——禁 except→None 静默降级（速查表 §11.6 新增 AC）。"""
     from backend.services import org_context
@@ -331,7 +323,6 @@ def test_org_parsing_failure_logs_error_not_silent():
 # 跨组织隔离
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：跨组织隔离未接线", strict=False)
 def test_cross_org_isolation():
     """组织 B 的用户看不到组织 A 的关键词（跨组织严格隔离）。"""
     from backend.routers.seo_keywords import _get_tracked_keywords
@@ -357,7 +348,6 @@ def test_cross_org_isolation():
 # 拦截点位置（三形态）
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：POST /seo/keywords/track 无额度校验", strict=False)
 def test_track_endpoint_quota_check_before_write():
     """POST /seo/keywords/track 的额度校验插在入参解析之后、写入之前。
 
@@ -365,11 +355,13 @@ def test_track_endpoint_quota_check_before_write():
     """
     src = open("backend/routers/seo_keywords.py", encoding="utf-8").read()
     # 校验必须在 _add_tracked_keyword（写入）调用之前
-    add_pos = src.find("_add_tracked_keyword")
-    # 校验调用应在写入之前（require_quota / check_and_decrement / consume_or_raise）
+    # ⚠️ 用「await _add_tracked_keyword(」找**调用处**（勿用 src.find 裸函数名——
+    #    会匹配到 :24 的 def 定义处，定义之前自然无校验 → 假红）
+    add_pos = src.find("await _add_tracked_keyword(")
+    # 校验调用应在写入之前（require_quota / check_and_raise / check_and_decrement / consume_or_raise）
     if add_pos < 0:
         pytest.fail("找不到 _add_tracked_keyword 调用")
     prefix = src[:add_pos]
-    assert any(k in prefix for k in ("require_quota", "check_and_decrement", "consume_or_raise")), (
+    assert any(k in prefix for k in ("require_quota", "check_and_raise", "check_and_decrement", "consume_or_raise")), (
         "额度校验必须出现在写入 _add_tracked_keyword 之前（三形态入参共用一处校验）"
     )

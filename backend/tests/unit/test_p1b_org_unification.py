@@ -91,16 +91,19 @@ def _seed_multi_org_user(n=2):
 # get_user_org 补 ORDER BY joined_at ASC
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T4 未落地：get_user_org 的 OrganizationMember 查询无 ORDER BY", strict=False)
 def test_get_user_org_has_order_by_joined_at():
-    """get_user_org 的 OrganizationMember 查询含 ORDER BY joined_at ASC（速查表 §5.3 [5]）。"""
+    """get_user_org 的 OrganizationMember 查询含 ORDER BY joined_at ASC（速查表 §5.3 [5]）。
+
+    ⚠️ @backend 已落地（org_context.py:43 链式 `.order_by(OrganizationMember.joined_at.asc())`）——
+    断言同时接受链式与 SQL 直写两种形态。
+    """
     src = open("backend/services/org_context.py", encoding="utf-8").read()
     m = re.search(r"def get_user_org\(.*?(?=\ndef |\Z)", src, re.S)
     body = m.group(0) if m else ""
     assert body.count("OrganizationMember") > 0, "get_user_org 应查询 OrganizationMember"
-    assert "joined_at" in body and "ORDER BY" in body, (
-        "OrganizationMember 查询必须 ORDER BY joined_at ASC（与 get_user_org_by_db 同源）"
-    )
+    # 链式 .order_by(joined_at.asc()) 或 SQL ORDER BY 均可
+    has_order = (".order_by(" in body and "joined_at" in body) or ("ORDER BY" in body and "joined_at" in body)
+    assert has_order, "OrganizationMember 查询必须按 joined_at 排序（与 get_user_org_by_db 同源）"
 
 
 def test_multi_org_user_both_paths_same_org():
@@ -175,9 +178,11 @@ def test_frequency_router_signatures_unchanged():
 # get_user_org_by_db 不硬编码 plan='free'（方案二，可选但消除隐患）
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T4 未落地：get_user_org_by_db 返回 dict 硬编码 plan='free'", strict=False)
 def test_get_user_org_by_db_returns_real_plan():
-    """get_user_org_by_db 返回真实 plan（不再硬编码 'free'）—— 速查表 §8.4 方案二。"""
+    """get_user_org_by_db 返回真实 plan（不再硬编码 'free'）—— 速查表 §8.4 方案二。
+
+    @backend 已落地：org_context 返回真实 plan（组织 plan 查询）。seed 的 org_ids[0] 是 pro。
+    """
     from backend.services.org_context import get_user_org_by_db
 
     user_id, org_ids = _seed_multi_org_user(n=1)
