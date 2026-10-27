@@ -9,7 +9,7 @@ P1a 阶段有两个独立的失败模式，任何单一测试都盖不住：
 
 1. **实现 vs 断言走偏** —— @backend 的 checker 与 @qa 的测试用例签名/语义不一致。
    表现：QA 的用例整文件 `importorskip` 跳过（看起来是绿的），或大批 fail。
-   → 由 `scripts/p1a_contract_check.py` 覆盖（11 项机械比对）。
+   → 由 `scripts/p1a_contract_check.py` 覆盖（机械比对，项数见脚本自身汇总行）。
 
 2. **实现 vs P0 基线被打破** —— 后端在途改动打挂 P0 老用例。
    典型真实案例（2026-10-27）：`publishing.py` 加发布额度预检后，
@@ -41,6 +41,7 @@ P1a 阶段有两个独立的失败模式，任何单一测试都盖不住：
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -96,14 +97,28 @@ def gate_p0_baseline() -> tuple[bool, str]:
 
 
 def gate_contract() -> tuple[bool, str]:
-    """契约符合度：@backend 实现 vs @qa 断言的 11 项机械比对。"""
+    """契约符合度：@backend 实现 vs @qa 断言的机械比对（项数动态解析，勿硬编码）。"""
     rc, out = _run([str(PYTEST), "scripts/p1a_contract_check.py"], PROJECT_ROOT)
-    # 只取「❌  [NN] 标题」格式的行；忽略脚本自己输出的汇总行（形如 "❌ 7/11 项不符合契约"）
+    # 只取「❌  [NN] 标题」格式的行；忽略脚本自己输出的汇总行（形如 "❌ 7/15 项不符合契约"）
     fails = [ln.strip() for ln in out.splitlines()
              if ln.strip().startswith("❌  [") and "] " in ln]
+    # 项数从脚本自身的汇总行动态解析（如 "✅ 全部 15 项符合契约" / "❌ 1/15 项不符合契约"）
+    # ⚠️ 硬编码项数会在加检查项后骗人（曾出现「11/11 符合」而实际是 14/15）
+    total = None
+    m = re.search(r"(\d+)\s*项不符合契约", out)
+    if m:
+        total = int(m.group(1))
+    if total is None:
+        m = re.search(r"全部\s*(\d+)\s*项符合契约", out)
+        if m:
+            total = int(m.group(1))
+    if total is None:
+        # 兜底：数一遍带编号的检查项行
+        total = len(re.findall(r"^\s*[✅❌]\s*\[\d+\]", out, re.M)) or None
+    total_s = str(total) if total is not None else "?"
     if rc == 0:
-        return True, "11/11 符合"
-    body = f"{len(fails)} 项不符"
+        return True, f"{total_s}/{total_s} 符合"
+    body = f"{len(fails) if fails else '?'}/{total_s} 项不符"
     if fails:
         body += "\n" + "\n".join("    " + f for f in fails)
     return False, body
