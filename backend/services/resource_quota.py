@@ -263,9 +263,9 @@ FEATURE_TO_LIMIT_KEY: Dict[str, str] = {v: k for k, v in LIMIT_KEY_TO_FEATURE.it
 
 # 额度类别（PM 决策 B1/B2；架构 §6.5）—— 按类别选文案模板与异常类型
 # 频次型（自然月重置 → 429 PLAN_QUOTA_EXCEEDED）：发布月度（P1a）+ AI 生成/网站审计（P1b）
-# 资源总量型（存量累积 → 403 PLAN_LIMIT_EXCEEDED）：网站/席位
+# 资源总量型（存量累积 → 403 PLAN_LIMIT_EXCEEDED）：网站/席位/关键词（P1b §12 更正）
 FREQUENCY_FEATURES = {"publish", "publishes", "ai_generation", "website_audit"}
-RESOURCE_FEATURES = {"website", "websites", "seat", "seats"}
+RESOURCE_FEATURES = {"website", "websites", "seat", "seats", "keyword"}
 
 # 拒绝原因枚举码（reason 返回值；QA 断言 reason == 'BATCH_TOO_LARGE'）
 REASON_LIMIT_EXCEEDED = "LIMIT_REACHED"
@@ -315,6 +315,20 @@ def count_active_websites(db, org_id: int) -> int:
     rows = db.execute_query(
         "SELECT COUNT(*) AS c FROM brand_profiles "
         "WHERE organization_id = ? AND status = 'active'",
+        [org_id],
+    )
+    return int(rows[0]["c"]) if rows else 0
+
+
+def count_saved_keywords(db, org_id: int) -> int:
+    """关键词存量计数（P1b §3.3/§12）：按 organization_id 过滤（组织级口径）。
+
+    ⚠️ 只加列不改查询 = 额度绕过口（「组织级 5 个」退化成「每人各 5 个」）——
+    统计必须按组织，与列表两侧口径一致。
+    """
+    rows = db.execute_query(
+        "SELECT COUNT(*) AS c FROM saved_keywords "
+        "WHERE organization_id = ?",
         [org_id],
     )
     return int(rows[0]["c"]) if rows else 0
@@ -373,6 +387,33 @@ def count_published_contents(
 # =============================================================================
 # 三个 checker（契约签名）
 # =============================================================================
+
+def check_keyword_quota(
+    db,
+    org_id: int,
+    plan_id: str,
+    delta: int = 1,
+) -> Tuple[bool, int, int, Optional[str]]:
+    """
+    关键词存量额度 checker（P1b §12：资源总量型，非频次型）。
+
+    count = saved_keywords WHERE organization_id=:org（组织级口径，决策 18）
+    超限  = count + delta > max_keywords（新增前判断）
+    删除立即释放（物理删，DB COUNT 实时）。
+    边界：max_keywords==0 → 拒绝（禁用）；==-1 → 永不拒绝。
+    限额唯一权威源 = pricing.json limits.max_keywords（禁止 keyword_expand ——
+    keyword_expand 是「关键词扩展」功能限额，pro/agency 档 -1，误用会静默不限）。
+    """
+    limits = get_limits_for_plan(db, org_id, plan_id)
+    limit = get_limit_for_feature(limits, "keyword")
+    if limit == -1:
+        return True, 0, -1, None
+    if limit == 0:
+        return False, 0, 0, REASON_PLAN_DISABLED
+    usage = count_saved_keywords(db, org_id)
+    allowed = usage + delta <= limit
+    return allowed, usage, limit, REASON_LIMIT_EXCEEDED if not allowed else None
+
 
 def check_website_quota(
     db,
@@ -530,10 +571,14 @@ def check_resource_quota(
         allowed, usage, limit, reason = check_publish_quota(
             db, org_id, plan_id, delta=delta
         )
+    elif feature in ("keyword", "keywords"):
+        allowed, usage, limit, reason = check_keyword_quota(
+            db, org_id, plan_id, delta
+        )
     else:
         # 架构 §3.3：未知 feature = 配置错误，抛错而非静默放行。
         # 静默放行会让拼错的 feature 名绕过所有配额检查（额度漏洞）。
-        raise ValueError(f"未知资源总量 feature 名: {feature!r}（合法: website/seat/publish）")
+        raise ValueError(f"未知资源总量 feature 名: {feature!r}（合法: website/seat/publish/keyword）")
 
     return allowed, usage, limit, reason
 

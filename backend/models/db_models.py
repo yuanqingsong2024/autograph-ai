@@ -345,6 +345,7 @@ class SavedKeyword(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
+    organization_id = Column(Integer, nullable=True, index=True)  # P1b §3.2：组织级 ownership（决策 18）
     project_id = Column(Integer, nullable=True, index=True)
     keyword = Column(String(255), nullable=False, index=True)
     search_volume = Column(Integer, nullable=True)

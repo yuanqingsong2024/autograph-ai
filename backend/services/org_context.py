@@ -24,7 +24,8 @@ def get_user_org(user_id: int) -> Optional[dict]:
     """
     获取用户所属的组织信息。
 
-    优先从 OrganizationMember 查询，若无则查 User.organization_id。
+    优先从 OrganizationMember 查询（多组织按 joined_at 最早，与 get_user_org_by_db
+    及迁移回填同源），若无则查 User.organization_id。
     返回 None 表示用户无组织（个人用户）。
     """
     try:
@@ -34,10 +35,12 @@ def get_user_org(user_id: int) -> Optional[dict]:
 
         db = SessionLocal()
         try:
-            # 优先查 OrganizationMember
+            # 优先查 OrganizationMember（多组织按 joined_at 最早 —— 决策 27 修订：
+            # 与 get_user_org_by_db / 迁移回填同源，避免两条路径选到不同 org）
             member = (
                 db.query(OrganizationMember)
                 .filter(OrganizationMember.user_id == user_id)
+                .order_by(OrganizationMember.joined_at.asc())
                 .first()
             )
             if member and member.organization_id:
@@ -77,34 +80,116 @@ def get_user_org(user_id: int) -> Optional[dict]:
 def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
     """组织解析（接受外部 session/db_manager 的变体）—— PM 决策 23 唯一权威口径。
 
-    与 get_user_org 同源（OrganizationMember 优先，回落 User.organization_id）
+    与 get_user_org 同源（OrganizationMember 优先，回落 Organization_id），
     供 resource_quota 等内部调用方使用，避免重复开 SessionLocal。
-    db 需提供 execute_query(sql, params) -> list[dict] 接口（兼容 db_manager）。
+    **双兼容**（P1b §11 陷阱修复）：
+    - db_manager（有 execute_query）→ SQL 写法
+    - SQLAlchemy Session（无 execute_query）→ ORM 写法（seo_keywords 等路由）
+    多组织按 joined_at ASC 取最早（与迁移回填同源）；返回真实 plan（不再硬编码 free，
+    一并查 organizations.plan；P1b T4 方案二）。
     返回 None 表示用户无组织（个人用户）。
     """
     try:
-        # 优先查 organization_members（邀请即建行；多组织按 joined_at 最早，
-        # 与迁移回填口径一致）
+        # SQLAlchemy Session：直接走 ORM（与 get_user_org 同逻辑）
+        if not hasattr(db, "execute_query"):
+            from backend.models.organization_models import OrganizationMember, Organization
+            from backend.models.db_models import User
+
+            member = (
+                db.query(OrganizationMember)
+                .filter(OrganizationMember.user_id == user_id)
+                .order_by(OrganizationMember.joined_at.asc())
+                .first()
+            )
+            if member and member.organization_id:
+                org = db.query(Organization).filter(Organization.id == member.organization_id).first()
+                return {
+                    "id": int(member.organization_id),
+                    "plan": getattr(org, "plan", "free") or "free",
+                }
+            user = db.query(User).filter(User.id == user_id).first()
+            org_id = getattr(user, "organization_id", None) if user else None
+            if org_id:
+                org = db.query(Organization).filter(Organization.id == org_id).first()
+                return {"id": int(org_id), "plan": getattr(org, "plan", "free") or "free"}
+            return None
+
+        # db_manager：SQL 写法（OrganizationMember 优先 + ORDER BY，回落 users）
         member_rows = db.execute_query(
-            "SELECT organization_id FROM organization_members "
-            "WHERE user_id = ? ORDER BY joined_at ASC LIMIT 1",
+            "SELECT m.organization_id, o.plan FROM organization_members m "
+            "LEFT JOIN organizations o ON o.id = m.organization_id "
+            "WHERE m.user_id = ? ORDER BY m.joined_at ASC LIMIT 1",
             [user_id],
         )
         if member_rows and member_rows[0].get("organization_id"):
-            return {"id": int(member_rows[0]["organization_id"]), "plan": "free"}
+            return {
+                "id": int(member_rows[0]["organization_id"]),
+                "plan": member_rows[0].get("plan") or "free",
+            }
 
-        # 回落 User.organization_id（弱引用，可能过期/置 NULL）
         rows = db.execute_query(
-            "SELECT organization_id FROM users WHERE id = ?", [user_id]
+            "SELECT u.organization_id, o.plan FROM users u "
+            "LEFT JOIN organizations o ON o.id = u.organization_id "
+            "WHERE u.id = ?",
+            [user_id],
         )
         if rows and rows[0].get("organization_id"):
-            return {"id": int(rows[0]["organization_id"]), "plan": "free"}
+            return {
+                "id": int(rows[0]["organization_id"]),
+                "plan": rows[0].get("plan") or "free",
+            }
 
         return None
     except Exception as e:
-        # 表不存在（测试最小库）/ 查询失败 → 留 None（无组织语义，不猜测）
-        logger.warning(f"get_user_org_by_db 查询失败: {e}")
+        # 表不存在（测试最小库）/ 查询失败 → ERROR 级日志（P1b §11.6：禁止静默 None），
+        # 返回 None（无组织语义）。勿把「解析失败」当作「无组织」静默吞掉。
+        logger.error("get_user_org_by_db 查询失败: %s", e)
         return None
+
+
+def get_user_org_by_session(db, user_id: int) -> Optional[dict]:
+    """组织解析（SQLAlchemy Session 兼容变体）—— P1b §3.1（关键词维度）。
+
+    ⚠️ seo_keywords 等路由的 db 是 SQLAlchemy Session（.query 接口），**没有**
+    execute_query 方法（§11 静默失败陷阱：直接调 get_user_org_by_db 会恒返回
+    None → organization_id 恒 NULL → 组织级关键词额度彻底失效）。
+
+    与 get_user_org_by_db **共用同一段 SQL 逻辑**（OrganizationMember 优先 +
+    ORDER BY joined_at ASC，回落 users.organization_id），仅查询写法不同。
+    只返回 dict（与 get_user_org 同 shape）；套餐判定另走 resource_quota.get_org_plan。
+
+    ⚠️ 解析失败**必须抛错或 ERROR 级日志**（禁止静默降级 None —— 否则额度失效
+    无感知）。仅表不存在且调用方显式容错的最小库场景才返回 None。
+    """
+    try:
+        from backend.models.organization_models import OrganizationMember, Organization
+        from backend.models.db_models import User
+
+        member = (
+            db.query(OrganizationMember)
+            .filter(OrganizationMember.user_id == user_id)
+            .order_by(OrganizationMember.joined_at.asc())
+            .first()
+        )
+        if member and member.organization_id:
+            org = db.query(Organization).filter(Organization.id == member.organization_id).first()
+            return {"id": int(member.organization_id), "plan": getattr(org, "plan", "free") or "free"}
+
+        user = db.query(User).filter(User.id == user_id).first()
+        org_id = getattr(user, "organization_id", None) if user else None
+        if org_id:
+            org = db.query(Organization).filter(Organization.id == org_id).first()
+            return {"id": int(org_id), "plan": getattr(org, "plan", "free") or "free"}
+
+        return None
+    except Exception as e:
+        # 表不存在（最小库：:memory: 仅建 SavedKeyword，或无 org 表）→ 返回 None
+        # （P0 既有语义：无组织用户按 user_id 回落）。这是显式容错场景，
+        # 其余异常视为真失败 → ERROR + raise（禁静默降级）。
+        if "no such table" in str(e).lower():
+            return None
+        logger.exception("get_user_org_by_session 组织解析失败: %s", e)
+        raise
 
 
 def _normalize_plan(plan: Optional[str]) -> str:
