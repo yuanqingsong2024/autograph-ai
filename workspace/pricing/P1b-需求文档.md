@@ -360,3 +360,28 @@ organization_members 首选（UniqueConstraint(org,user)）
 
 - `seo_quota` 用户级 unique（user_id unique index）→ 同一组织多个成员各有一份 → **与 quota_usage 组织级频次额度不冲突**（不同 feature 维度）
 - **若将来把 seo 优化也纳入组织级**：需**另立改造**，不在 P1b（记 P2 评估）
+
+## 14. ⭐ memory 模式「重启丢额度」决策（决策 32，2026-10-28 PM 拍板）
+
+**背景（指挥官实跑复现）**：`REDIS_ENABLE` 默认 false（quota_engine.py:229-231）= **线上默认配置** → 走 memory 分支：判定依据 = 进程内内存计数（`_memory_check_and_decrement` + write-through 写 DB，:411 注释明写「memory 后端保持内存判定 + write-through 持久化到 DB（防权威源恒空）」）。**DB 只被写、不被 read**（`_get_db_usage` 只在 redis 分支与 get_usage 调）→ 判定与权威源脱钩。实跑：进程 A 消费 3 次（used=3，DB=3）→ 进程 B（重启）内存归零 DB=3 → 消费 1 次 → used=1（应由 DB 权威算出 4）→ **每次重启白拿一份满额免费额度**（free 30 次/月形同无限）。
+
+**候选评估**：
+- 甲（memory 也用 DB 权威判定）：语义最正确，但撞跨文件测试污染（旧测试低值 user id 1/2/9 共享测试库）→ 需配套测试隔离（@qa 改基建，周期长）
+- **乙（保持内存判定 + 启动时从 DB 重建内存计数）**：`rebuild_redis_from_db`（:308）泛化为 `rebuild_cache_from_db`（memory/redis 通用）+ 启动钩子；改动小、不撞测试污染、不依赖 Daniel 改生产配置
+- 丙（生产强制 REDIS_ENABLE=true）：需改生产配置（Daniel 侧操作，PM/工程无权）
+
+**结论：选乙** ✅：
+- 理由 1：直接解决**线上默认配置**的丢额度问题（不改生产配置、不需要 Daniel 动手）
+- 理由 2：改动量最小（泛化 rebuild + 启动钩子），不破坏 P0 基线
+- 理由 3：DB 权威语义目标达成——**启动时以 DB 为准校正，之后内存为准**（单进程内内存唯一一致源 = @backend 设计意图）
+- 残留风险：进程运行期间 DB 被外部改动（多实例）内存不跟随 → memory 本为单进程语义，不构成问题
+
+**乙的硬约束（必答触发时机 + 幂等）**：
+1. **触发时机 = 进程启动必做**（核心，解决重启丢额度）；**定时/故障后可选**（memory 单进程语义下运行期不丢，仅多进程/异常场景需要——@backend 视成本决定，至少启动钩子必须有）
+2. **启动重建必须幂等**：重建两次结果相同，不得把内存累加成 2N（与 AC-32 同语义）
+3. 泛化：`rebuild_redis_from_db` → `rebuild_cache_from_db`（memory/redis 通用，复用 `_monthly_key` 与 DB 聚合逻辑）
+
+**验收**：
+- [ ] AC-40：memory 默认模式（REDIS_ENABLE=false）下，进程重启后消费判定 >= 重启前额度（从 quota_usage 重建），**不得白拿满额**
+- [ ] AC-41：启动重建幂等：重建两次内存计数相同（非 2N）
+- [ ] AC-42：（可选）定时/故障后重建若实现：行为与启动重建一致（幂等 + 不丢不重）
