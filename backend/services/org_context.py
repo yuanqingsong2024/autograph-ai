@@ -79,7 +79,10 @@ def get_user_org(user_id: int) -> Optional[dict]:
         finally:
             db.close()
     except Exception as e:
-        logger.warning(f"获取用户组织信息失败: {e}")
+        logger.warning(
+            "组织归属解析失败 user_id=%s reason=org_resolve_error error=%s",
+            user_id, e,
+        )
         return None
 
 
@@ -157,10 +160,17 @@ def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
         )
         return None
     except Exception as e:
-        # 表不存在（测试最小库）/ 查询失败 → ERROR 级日志（P1b §11.6：禁止静默 None），
-        # 返回 None（无组织语义）。勿把「解析失败」当作「无组织」静默吞掉。
-        logger.error("get_user_org_by_db 查询失败: %s", e)
-        return None
+        # 归属解析失败（PM 决策 25：WARNING + 结构化字段，不打扰终端用户）
+        # 分流：
+        #   · no such table（测试最小库/未迁移）→ 显式容错，返回 None（无组织语义）
+        #   · 其他真失败 → 上抛（可定位，禁止静默降级）
+        logger.warning(
+            "组织归属解析失败 user_id=%s reason=org_resolve_error error=%s",
+            user_id, e,
+        )
+        if "no such table" in str(e).lower():
+            return None
+        raise
 
 
 def get_user_org_by_session(db, user_id: int) -> Optional[dict]:
