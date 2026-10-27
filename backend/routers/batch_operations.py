@@ -98,6 +98,7 @@ def validate_ids_sync(
     ids: List[int],
     content_type: ContentType,
     user_id: Optional[int] = None,
+    org_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     验证ID列表的有效性（同步版本）
@@ -106,7 +107,8 @@ def validate_ids_sync(
         db: 数据库会话
         ids: ID列表
         content_type: 内容类型
-        user_id: 当前登录用户（非 None 时校验归属，只允许操作自己名下的记录）
+        user_id: 当前登录用户（保留兼容；决策 18 后不再作为主过滤条件）
+        org_id: 当前登录用户所属组织（决策 18：组织级 ownership 主过滤条件）
 
     Returns:
         验证结果
@@ -120,8 +122,8 @@ def validate_ids_sync(
             "invalid_count": len(ids)
         }
 
-    # 归属校验：模型必须存在 user_id 字段（CollectedData/GeneratedContent/PublishRecord 均有）
-    if user_id is not None and not hasattr(model, "user_id"):
+    # 决策 18：组织必须存在，且模型必须支持组织过滤（三表均有 organization_id）
+    if org_id is None or not hasattr(model, "organization_id"):
         return {
             "valid_ids": [],
             "invalid_ids": ids,
@@ -129,10 +131,9 @@ def validate_ids_sync(
             "invalid_count": len(ids)
         }
 
-    # 查询数据库中存在的ID（当前用户名下，避免越权操作他人数据）
+    # 查询数据库中存在的ID（组织级：同组织任意成员可操作，跨组织严格隔离）
     query = db.query(model.id)
-    if user_id is not None:
-        query = query.filter(model.user_id == user_id)
+    query = query.filter(model.organization_id == org_id)
     existing_ids = query.filter(model.id.in_(ids)).all()
     existing_id_set = {row[0] for row in existing_ids}
 
@@ -151,6 +152,7 @@ async def validate_ids(
     ids: List[int],
     content_type: ContentType,
     user_id: Optional[int] = None,
+    org_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     验证ID列表的有效性（异步包装）
@@ -158,7 +160,8 @@ async def validate_ids(
     Args:
         ids: ID列表
         content_type: 内容类型
-        user_id: 当前登录用户（非 None 时校验归属）
+        user_id: 当前登录用户（保留兼容；决策 18 后不作主过滤）
+        org_id: 当前登录用户所属组织（决策 18：组织级 ownership）
 
     Returns:
         验证结果
@@ -167,7 +170,7 @@ async def validate_ids(
     db_gen = get_db()
     db = next(db_gen)
     try:
-        return validate_ids_sync(db, ids, content_type, user_id)
+        return validate_ids_sync(db, ids, content_type, user_id, org_id)
     finally:
         db.close()
 
@@ -177,6 +180,7 @@ async def delete_items_by_type(
     content_type: ContentType,
     force: bool = False,
     user_id: Optional[int] = None,
+    org_id: Optional[int] = None,
 ) -> BatchOperationResult:
     """
     根据类型删除项目
@@ -185,7 +189,8 @@ async def delete_items_by_type(
         ids: ID列表
         content_type: 内容类型
         force: 是否强制删除
-        user_id: 当前登录用户（非 None 时校验归属，只允许删自己名下的记录）
+        user_id: 当前登录用户（保留兼容；决策 18 后不作主过滤）
+        org_id: 当前登录用户所属组织（决策 18：组织级 ownership）
 
     Returns:
         操作结果
@@ -210,10 +215,13 @@ async def delete_items_by_type(
     try:
         for item_id in ids:
             try:
-                # 查找记录（仅当前用户名下，避免越权删除他人数据）
+                # 查找记录（组织级：同组织任意成员可删，跨组织严格隔离）
                 query = db.query(model)
-                if user_id is not None and hasattr(model, "user_id"):
-                    query = query.filter(model.user_id == user_id)
+                if org_id is not None and hasattr(model, "organization_id"):
+                    query = query.filter(model.organization_id == org_id)
+                elif org_id is None:
+                    # 无组织归属 → 一律无权（不回退用户级、不看全部数据）
+                    raise PermissionError("无组织归属，无权删除")
                 item = query.filter(model.id == item_id).first()
                 if item:
                     db.delete(item)
@@ -261,6 +269,7 @@ async def publish_items(
     platforms: List[str],
     options: Dict[str, Any],
     user_id: Optional[int] = None,
+    org_id: Optional[int] = None,
 ) -> BatchOperationResult:
     """
     批量发布项目
@@ -270,6 +279,7 @@ async def publish_items(
         platforms: 平台列表
         options: 发布选项
         user_id: 当前登录用户（P1a 额度预检与沉淀记录使用；优先于 options 传入值）
+        org_id: 当前登录用户所属组织（决策 18：组织级 ownership；无组织 → 拒绝）
 
     Returns:
         操作结果
@@ -284,7 +294,7 @@ async def publish_items(
         from backend.core.database_config import db_manager
         from backend.services.resource_quota import check_and_raise, get_user_org_id
 
-        _real_org = get_user_org_id(db_manager, _uid)
+        _real_org = org_id if org_id is not None else get_user_org_id(db_manager, _uid)
         check_and_raise(
             db_manager,
             feature="publish",
@@ -292,6 +302,7 @@ async def publish_items(
             org_id=_real_org,
             delta=len(ids),
         )
+        org_id = _real_org
 
     success_count = 0
     failed_count = 0
@@ -304,10 +315,19 @@ async def publish_items(
     try:
         for item_id in ids:
             try:
-                # 检查内容是否存在（仅当前用户名下，避免越权发布他人内容）
+                # 检查内容是否存在（组织级：同组织任意成员可发布本组织内容，跨组织隔离）
                 query = db.query(GeneratedContent)
-                if _uid:
-                    query = query.filter(GeneratedContent.user_id == _uid)
+                if org_id is not None:
+                    query = query.filter(GeneratedContent.organization_id == org_id)
+                else:
+                    # 无组织归属 → 一律无权（不回退用户级）
+                    failed_count += 1
+                    errors.append({
+                        "id": item_id,
+                        "error": "当前账号未归属任何组织，无权发布",
+                        "platforms": platforms
+                    })
+                    continue
                 content = query.filter(GeneratedContent.id == item_id).first()
                 if not content:
                     failed_count += 1
@@ -385,6 +405,7 @@ async def update_items(
     content_type: ContentType,
     updates: Dict[str, Any],
     user_id: Optional[int] = None,
+    org_id: Optional[int] = None,
 ) -> BatchOperationResult:
     """
     批量更新项目
@@ -393,7 +414,8 @@ async def update_items(
         ids: ID列表
         content_type: 内容类型
         updates: 更新字段
-        user_id: 当前登录用户（非 None 时校验归属，只允许更新自己名下的记录）
+        user_id: 当前登录用户（保留兼容；决策 18 后不作主过滤）
+        org_id: 当前登录用户所属组织（决策 18：组织级 ownership）
 
     Returns:
         操作结果
@@ -436,10 +458,12 @@ async def update_items(
     try:
         for item_id in ids:
             try:
-                # 查找记录（仅当前用户名下，避免越权更新他人数据）
+                # 查找记录（组织级：同组织任意成员可更新，跨组织严格隔离）
                 query = db.query(model)
-                if user_id is not None and hasattr(model, "user_id"):
-                    query = query.filter(model.user_id == user_id)
+                if org_id is not None and hasattr(model, "organization_id"):
+                    query = query.filter(model.organization_id == org_id)
+                elif org_id is None:
+                    raise PermissionError("无组织归属，无权更新")
                 item = query.filter(model.id == item_id).first()
                 if item:
                     for key, value in safe_updates.items():
@@ -518,14 +542,22 @@ async def batch_delete(
     try:
         start_time = datetime.now()
         
-        # 执行删除（仅当前用户名下；越权/不存在的记录由 delete_items_by_type
-        # 内部按 user_id 过滤并逐个计入 failed + errors —— 不预先丢弃，
-        # 保证「他人的记录」也能被正确计数而非静默跳过）
+        # 决策 18：组织级 ownership——解析当前用户所属组织（一次），
+        # 无组织归属 → 403 PLAN_NO_ORG（走 REASON_NO_ORG 语义，不看全部数据）
+        from backend.core.database_config import db_manager
+        from backend.services.resource_quota import get_user_org_id
+        _org_id = get_user_org_id(db_manager, int(current_user["id"]))
+        if _org_id is None:
+            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+
+        # 执行删除（组织级：同组织成员可删，跨组织由 delete_items_by_type
+        # 内部过滤并逐个计入 failed + errors）
         result = await delete_items_by_type(
             request.ids,
             request.content_type,
             request.force,
             int(current_user["id"]),
+            _org_id,
         )
         
         # 计算耗时
@@ -572,12 +604,21 @@ async def batch_publish(
     try:
         start_time = datetime.now()
         
+        # 决策 18：组织级 ownership——解析当前用户所属组织（一次）；
+        # 无组织归属 → 403（publish_items 内预检也会因 org_id=None 拒绝）
+        from backend.core.database_config import db_manager
+        from backend.services.resource_quota import get_user_org_id
+        _org_id = get_user_org_id(db_manager, int(current_user["id"]))
+        if _org_id is None:
+            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+
         # 执行发布（current_user 为鉴权后身份，额度预检不再信任客户端 options）
         result = await publish_items(
             request.ids,
             request.platforms,
             request.options or {},
             int(current_user["id"]),
+            _org_id,
         )
         
         # 计算耗时
@@ -624,13 +665,21 @@ async def batch_update(
     try:
         start_time = datetime.now()
         
-        # 执行更新（仅当前用户名下；越权/不存在的记录由 update_items
-        # 内部按 user_id 过滤并逐个计入 failed + errors —— 不预先丢弃）
+        # 决策 18：组织级 ownership——解析当前用户所属组织（一次）
+        from backend.core.database_config import db_manager
+        from backend.services.resource_quota import get_user_org_id
+        _org_id = get_user_org_id(db_manager, int(current_user["id"]))
+        if _org_id is None:
+            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+
+        # 执行更新（组织级：同组织成员可更新，跨组织由 update_items
+        # 内部过滤并逐个计入 failed + errors）
         result = await update_items(
             request.ids,
             request.content_type,
             request.updates,
             int(current_user["id"]),
+            _org_id,
         )
         
         # 计算耗时
@@ -672,7 +721,13 @@ async def validate_batch_operation(
         验证结果
     """
     try:
-        validation = await validate_ids(ids, content_type, int(current_user["id"]))
+        # 决策 18：组织级 ownership
+        from backend.core.database_config import db_manager
+        from backend.services.resource_quota import get_user_org_id
+        _org_id = get_user_org_id(db_manager, int(current_user["id"]))
+        if _org_id is None:
+            raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+        validation = await validate_ids(ids, content_type, int(current_user["id"]), _org_id)
         
         return {
             "valid": validation["invalid_count"] == 0,

@@ -153,14 +153,20 @@ async def generate_content(
             )
 
         word_count = len(generated_content)
+        # P1a 决策 18：新数据落组织归属（无组织 → 留 NULL，不猜测）
+        _org_rows = db_manager.execute_query(
+            "SELECT organization_id FROM users WHERE id = ?",
+            [current_user["id"]],
+        )
+        _org_id = _org_rows[0]["organization_id"] if _org_rows else None
         insert_query = """
             INSERT INTO generated_content 
-            (user_id, title, content, platform, status, word_count, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            (user_id, organization_id, title, content, platform, status, word_count, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
         db_result = db_manager.execute_update(
             insert_query,
-            [current_user["id"], generated_title, generated_content, platform, "draft", word_count],
+            [current_user["id"], _org_id, generated_title, generated_content, platform, "draft", word_count],
         )
 
         return BaseResponse(

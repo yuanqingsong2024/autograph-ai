@@ -89,14 +89,27 @@ async def handle_save_draft(
             tags = "[]"
             source_ids_str = ",".join(str(x) for x in source_data_ids) if source_data_ids else None
 
+            # P1a 决策 18：新数据落组织归属（无组织/无 users 表（测试最小库）→ 留 NULL，不猜测）
+            _org_id = None
+            try:
+                cursor.execute(
+                    "SELECT organization_id FROM users WHERE id = ?",
+                    (context.user_id,),
+                )
+                _row = cursor.fetchone()
+                _org_id = _row[0] if _row and _row[0] is not None else None
+            except Exception:
+                _org_id = None
+
             cursor.execute("""
                 INSERT INTO generated_content (
-                    user_id, title, content, summary, tags, platform,
+                    user_id, organization_id, title, content, summary, tags, platform,
                     content_type, style, status, source_data_ids, word_count,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 context.user_id,
+                _org_id,
                 title,
                 content,
                 content[:200] if len(content) > 200 else content,

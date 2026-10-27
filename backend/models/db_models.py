@@ -101,6 +101,7 @@ class CollectedData(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     code = Column(String(50), unique=True, nullable=False)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    organization_id = Column(Integer, nullable=True)  # P1a 决策18：组织级 ownership（存量回填见迁移）
     title = Column(String(500), nullable=False)
     content = Column(Text)
     platform = Column(String(50))
@@ -121,6 +122,7 @@ class GeneratedContent(Base):
     
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    organization_id = Column(Integer, nullable=True)  # P1a 决策18：组织级 ownership（存量回填见迁移）
     title = Column(String(500), nullable=False)
     content = Column(Text, nullable=False)
     summary = Column(Text)

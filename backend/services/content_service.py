@@ -69,8 +69,15 @@ class ContentService:
                 request.keywords
             )
             
+            # P1a 决策 18：新数据落组织归属（无组织 → 留 NULL，不猜测）
+            from backend.models.db_models import User
+            _u = self.db.query(User).filter(User.id == user_id).first()
+            _org_id = _u.organization_id if _u else None
+
             # 创建数据库记录
             db_content = GeneratedContent(
+                user_id=user_id,
+                organization_id=_org_id,
                 title=request.title,
                 content=request.content,
                 content_type=request.content_type,
