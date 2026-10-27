@@ -4573,3 +4573,77 @@ worktree frontend（v22.22.1 或 v22.23.1，数字一致）：231 passed / 3 ski
         M backend/middleware/quota_middleware.py（@backend 在途）/
         ?? workspace/pricing/.pytest_results.xml
 ```
+
+
+---
+
+## §86 ⭐⭐⭐⭐⭐ ⭐ 决定性实锤 —— 第 ⑩ 道门禁在【干净基线】上第 5 次逃逸 + ⭐⭐⭐ 变异正确落点已实测（2026-10-28 07:3x）
+
+### 86.1 ⭐⭐⭐⭐⭐ 旧副本已删 → 基线干净 ✅
+```
+git log -1 → 567b7b3a  fix(p1b): 删除 resource_quota.py 旧版 register_contract_handlers
+grep "def register_contract_handlers" backend/services/resource_quota.py backend/core/contract_handlers.py
+  → 只有 backend/core/contract_handlers.py:48 ✅
+基线门禁 → GATE_EXIT=0 ✅（⭐ 那条「注册 2 次」误报红已消失 ✅）
+```
+
+### 86.2 ⭐⭐⭐⭐⭐ 第 5 次实锤（⭐ 决定性 —— 干净基线 + 变异生效已校验）
+```
+基线：md5 34636cc6fea6daa9bc030d5cc8e75dbc → 门禁 GATE_EXIT=0 ✅
+变异（/tmp/mut_flat4.py，_build_contract_response 换扁平 JSONResponse）：
+  → md5 27316bce1a2fb6056f64e938014b56af ✅（变异生效）
+  → 门禁 GATE_EXIT=0 ❌❌❌ 仍全绿
+  → 判据[3] 输出「✅ 响应体为契约形态（顶层 error_code/status/data）」❌ 假绿
+还原：cp 回来 → md5 34636cc6fea6daa9bc030d5cc8e75dbc ✅ 一致 → git status 无残留 ✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 这次是【纯形态逃逸】→ ⭐⭐⭐⭐⭐ **⭐ 没有任何别的红掩盖 ✅ → ⭐⭐⭐⭐⭐ **⭐ 收口判据 ① 仍 ❌**
+⭐⭐⭐⭐⭐ **⭐ 根因（⭐ 判据[3] 的原理缺陷）**：⭐ **⭐⭐ 判据[3] 读【函数体源码文本】→ ⭐⭐⭐⭐⭐ **⭐ 扁平版的源码里同样含 `"data"` / `"error_code"` / `"status"` 字面量 → ⭐⭐⭐⭐⭐ **⭐ 原理上无法区分 RFC7807 与扁平 JSONResponse ❌**
+⭐⭐⭐⭐⭐ **⭐ ⛔ 变异【必须逐项独立跑】（⭐ 第 4 次踩过的坑）**：⭐ **⭐⭐ 「删 main.py 注册调用」会先让判据[1] 红 → ⭐⭐⭐⭐⭐ **⭐ 会【掩盖】形态逃逸 → ⭐⭐⭐⭐⭐ **⭐ 两个变异绝不能混在一次 ✅**
+
+### 86.3 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 变异的【正确落点】已实测 —— ⭐ 运行时断言【确实能抓住反向 1】✅
+```
+变异后同时跑契约测试 → FAILED ::test_production_app_contract_exceptions_end_to_end → 1 failed, 14 passed
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ 证据链闭环 ✅**：⭐ **静态门禁 → 抓不住 ❌｜运行时行为断言 → 抓得住 ✅**
+⭐⭐⭐⭐⭐ **⭐ → 第 ⑩ 道门禁的正确形态已被现成用例证明可行 ✅ → 只需把运行时断言搬进脚本 ✅**
+⭐⭐⭐⭐⭐ **⭐ 注**：⭐ 还原后该用例仍 1 failed → ⭐⭐⭐⭐⭐ **⭐ 那是 @qa in 途版本（`M backend/tests/unit/test_p1b_quota_contract.py`）的中间态，⭐ 非变异残留 ✅**
+
+### 86.4 ⭐⭐⭐⭐⭐ 生产 app 注册表实跑（⭐ 供判据[1] 改运行时读取 ✅）
+```
+m.app.exception_handlers keys:
+['HTTPException','RequestValidationError','WebSocketRequestValidationError',
+ 'ConfigError','ConfigValidationError','ServiceError','DatabaseError',
+ 'HTTPException','Exception','RateLimitExceeded','QuotaExceededError','AppException']
+
+AppException present: True
+AppException handler fn: _contract_base_handler   ← ⭐ 专用 handler【确实在】✅
+Exception handler fn:  rfc7807_exception_handler  ← ⭐ Exception 兜底（⭐ @qa 那条用例测的是这个 ❌）
+
+@app.exception_handler(AppException)
+async def _contract_base_handler(request, exc: AppException) -> JSONResponse:
+    return _build_contract_response(exc, request)
+```
+⭐⭐⭐⭐⭐ **⭐ 口径闭环**：⭐ **⭐⭐ 「兜底能出 403」≠「专用 handler 存在且正确」✅ → ⭐⭐⭐⭐⭐ **⭐ 门禁要判【走哪条 handler + 响应体形态】✅**
+⭐⭐⭐⭐⭐ **⭐ 最强护栏**：⭐ **【自建 app + register_contract_handlers】与【生产 app】两处响应体【完全一致】→ ⭐⭐⭐⭐⭐ **⭐ 一次抓 3 类问题（形态写错 / 忘了调用注册 / 双导入 isinstance 失配）✅**
+
+### 86.5 📌 第 ⑩ 道门禁【验收标准】（⭐ 写死，⭐ 免来回 ✅）
+| 项 | 变异 | 期望 |
+|---|---|---|
+| A | 当前正确实现 | `GATE_EXIT=0` ✅ |
+| **B（⭐⭐⭐ 唯一硬判据）** | **扁平化 `_build_contract_response`** | **`GATE_EXIT=1` 且【红的原因 = 形态】** |
+| C | 删 `main.py:727` `register_contract_handlers(app)` | `GATE_EXIT=1` |
+| D | `main.py` 改 `from core.exceptions import ...`（§74） | `GATE_EXIT=1` |
+| E | 逐项独立跑 | 每次贴【变异前后 md5 + GATE_EXIT + 红的原因】 |
+| F | ⛔ 不用隔离副本 | 工作区内 cp 备份 + `git checkout HEAD --` + cp 还原 + md5 校验 |
+
+### 86.6 📌 本轮已发 1 份回执
+- **@qa**（`56e878499509cea70`）：① 旧副本已删 → 干净基线 ✅（⭐ 含「注册 2 次」误报红已消失）② **干净基线上第 5 次逃逸实锤（⭐ 纯形态逃逸，无掩盖）** ③ **⭐⭐⭐ 变异正确落点已实测：运行时断言确实能抓住反向 1 ✅**（⭐ 静态抓不住 / 运行时抓得住 → 证据链闭环）④ ⭐⭐⭐ 变异【必须逐项独立】（⭐ 删注册调用会先红判据[1] → 掩盖形态逃逸）⑤ ⭐⭐⭐ 验收标准 A-F 写死 ⑥ ⭐⭐⭐ 生产 app 注册表实跑数据（⭐ 供判据[1] 改运行时读；⭐ 提醒他那条用例取的是 `.get(Exception)` = 兜底）⑦ in 途文件我不动 + 基线 + 提交纪律**
+
+### 86.7 📌 基线（HEAD=`567b7b3a`）
+```
+门禁第 ⑩ 道 → GATE_EXIT=0 ✅（干净基线）
+全量后端（仓库根）→ 1180 passed / 34 skipped / 2 xfailed / 0 failed ✅（EXIT=0）
+契约 4 文件 + gap010 + frozen → 59 passed ✅
+前端 worktree → 231 passed / 3 skipped / 20 files ✅
+工作区 → M backend/tests/unit/test_p1b_quota_contract.py（@qa in 途）+ ?? .pytest_results.xml
+```
