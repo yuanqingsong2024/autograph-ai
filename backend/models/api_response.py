@@ -546,6 +546,9 @@ class RFC7807ProblemDetails:
             # data?.message + data.<plan_id|upgrade_url>；保留 title/detail/details 兼容）。
             _details = getattr(error, "details", None) or {}
             _msg = getattr(error, "message", "请求失败")
+            # §59.5：data.plan_id 兜底 free（identity/noorg 等无套餐上下文的档）；
+            # data.plan 由 plan_id 转中文名（§24 两层契约）
+            _plan_id = _details.get("plan_id") or _details.get("plan") or "free"
             return cls(
                 error_code=getattr(error, "code", "INTERNAL_ERROR"),
                 title=_msg,
@@ -563,8 +566,8 @@ class RFC7807ProblemDetails:
                         "reset_at": "",
                         # AC-29 响应体层：data.plan 中文名（details 保持机器码 §24，
                         # 与 quota_exceeded_handler 的 PLAN_NAMES_CN 转换同语义）
-                        "plan": _cn_plan_name_for_response(_details.get("plan", "")),
-                        "plan_id": _details.get("plan_id", ""),
+                        "plan": _cn_plan_name_for_response(_plan_id),
+                        "plan_id": _plan_id,
                         "upgrade_url": _details.get("upgrade_url", "/pricing"),
                         "contact_sales": _details.get("contact_sales"),
                     },
