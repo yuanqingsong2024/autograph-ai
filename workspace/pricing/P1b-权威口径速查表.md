@@ -2372,3 +2372,43 @@ FAILED backend/tests/unit/test_p1b_quota_usage.py::test_ac34_db_write_failure_ra
 > **注册 `AppException` 基类 handler 作为兜底**（覆盖 19 个未注册子类 → 按 `exc.status_code` / `exc.code` 映射），**同时**为 4 个**契约类**注册**更精确的 handler**（403/403/403/401）—— FastAPI/Starlette 的 handler 按**异常类型精确匹配 + MRO 回退**，故基类 handler 不会覆盖子类的精确 handler。
 → ⭐ **注意双导入路径**：注册时**必须用 `backend.core.exceptions.AppException`**（生产 app 实际用的那一份），并**顺手清掉 `core.exceptions.QuotaExceededError` 的重复注册**（否则同一异常走两条分支）。
 → ⭐ **验收**：4 个契约类 + 3 个通用类（`BadRequestError`/`ForbiddenError`/`QuotaBackendUnavailableError`）**共 7 类**，每类在**生产 app**（`TestClient(backend.main:app, raise_server_exceptions=False)`）上跑一次，输出 `status / error_code / data.keys()`。
+
+
+---
+
+## §54 PM `612f576b` 核销 + P1b 完整单 6 项落点实跑核销 + AC-14b 决策冲突裁定（2026-10-28 06:10 实跑）
+
+### 54.1 ✅ PM `612f576b` 核销（`git merge-base --is-ancestor` → YES 在祖先链）
+- **决策 16 四路证据**（`project_id` 死列）✅ 采信：save_keywords 无调用方 / `_add_tracked_keyword` 不写它 / 真实运行库 15 行全 NULL / 前端 0 命中 → **`project_id` 不构成第二归属链** ✅
+- ⭐ **存量修正（他主动订正自己的误读）** ✅：真实运行库 = **15 行、project_id 非空 0**（他此前误读的是 autograph-pricing 仓库内副本库 = 0 行）→ 结论改为「**15 行历史数据无 org 归属 → 回填不可解 → 留 NULL + WARNING；无需回填脚本（不是因 0 行，而是因无解）**」→ **主动订正，方向正确** ✅
+- **决策 20 补强** ✅：与架构 §6.10 = 「同一结论两种表述」（产品语义 vs 实现语义）+ 三条可验证口径写入 + 采纳我补充的「**判定必须读 DB 权威值**（只调换写入顺序 ≠ 落地 B 形态）」✅
+
+### 54.2 ⭐⭐ **P1b 完整单 6 项落点 —— 逐项实跑核销通过**
+| 落点 | 实跑证据 | 结论 |
+|---|---|---|
+| **T3 关键词 4 落点** | `resource_quota.py:261-268` `LIMIT_KEY_TO_FEATURE` = `max_websites→website` / `max_publish_per_month→publish` / `max_seats→seat` / `max_website_audit_per_month→website_audit` / `max_keywords→keyword`；`:276 FREQUENCY_FEATURES` / `:277 RESOURCE_FEATURES`（含 `keyword`） | ✅ |
+| **T4 归属 3 条** | `org_context.py:43` / `:110` / `:197` 三处 `.order_by(OrganizationMember.joined_at.asc())` + `:135` SQL 版 `"WHERE m.user_id = ? ORDER BY m.joined_at ASC LIMIT 1"` | ✅ 四处同源一致 |
+| **B 形态 3 条** | @qa `d03dbedf` 新增 `test_ac32_rebuild_cache_idempotent`(:286) / `test_ac33_cache_loss_recovery_db_authority`(:328) / `test_ac34_db_write_failure_raises_not_success`(:392) | ✅ |
+| **命名清理** | `publish_daily` 全仓 grep（backend+frontend）→ **零命中**（仅 `test_p1a_error_contract.py:141` 注释提及「已清理」） | ✅ |
+| **§24 修正** | PM `165e656f` 已把三层契约写入需求文档 §7 | ✅ |
+| **api_response PLAN_FROZEN 拼写** | 实查 `resource_quota.py:187` = `"PLAN_FREEZED"` ✅（正确拼写）；`api_response.py:527` 注释亦为 `PLAN_FREEZED` ✅ | ✅ **PM 点名的待修项已由 @qa 修完** |
+| **test_p1a_error_contract.py:141 死变量** | 实查：注释已改写为「P1b 命名对齐：残留死变量 QUOTA_DIMENSIONS（含错名 publish_daily）已清理」+ `QUOTA_DIMENSIONS = {"publish"}` | ✅ **已清理** |
+→ ⭐ **PM 点名的两条待修项（@backend 的 api_response 拼写、@qa 的死变量）实跑均已完成** —— 他的知识状态**已过时**，但**无实际欠账** ✅
+
+### 54.3 ⭐⭐ **AC-14b 决策冲突 → 我裁定（PM 决策 25 更新 AC-14b）**
+**现象**：@backend 在途改 `backend/services/org_context.py`（工作区 M）：
+- `:81-85` `get_user_org` except → `logger.warning("组织归属解析失败 user_id=%s reason=org_resolve_error error=%s", ...)`
+- `:163-173` `get_user_org_by_db` except → `logger.warning(结构化)` + **分流**：`"no such table"` → `return None`；**其他真失败 → `raise`**
+**@qa 的 `test_org_parsing_failure_logs_error_not_silent`(:317) 断言**：`"logger.error" in body or "raise " in body` → **红**（当前是 `logger.warning` + 裸 `raise`，`"raise "` 带空格不匹配裸 `raise`）。
+→ ⭐ **裁定：PM 决策 25（WARNING + 结构化字段 + 显式上抛）** 是**更新** AC-14b（原 AC-14b 写「抛错**或** ERROR 级日志」）→ **@backend 的在途改动符合决策 25**；**@qa 的断言过时**，应改为断言 **「WARNING + 结构化字段（`reason=org_resolve_error` + `user_id=`）+ 真失败路径 `raise`」**。
+→ ⚠️ **不是**「回退 @backend 到 `logger.error`」—— 那会违反决策 25（不打扰终端用户 + 结构化字段）。
+→ ⭐ **附带修正**：断言里的 `"raise "`（带尾空格）**永远匹配不到裸 `raise`** → 即使 @backend 写 `raise` 也匹配 → 这是**断言写法缺陷**，一并改。
+
+### 54.4 当前基线（我实跑校准，HEAD=`d03dbedf`）
+- 全量（**从仓库根**）= **2 failed / 1171 passed / 34 skipped / 2 xfailed**
+  - ① `test_content_optimization_routes.py::test_optimize_quota_exhausted_returns_403` → **契约 handler（@backend，第 5 次重发）**
+  - ② `test_p1b_keyword_quota.py::test_org_parsing_failure_logs_error_not_silent` → **AC-14b 断言过时（归 @qa，见 54.3）**
+- 契约 handler：`main.py` 的 `AppException` 计数 = **0**；`register_contract_handlers` 全仓无命中；`resource_quota.py:653/673/682` 仍 `plan=cn_plan` → **未开工**
+- P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
+- 前端 = 223 passed / 3 skipped / 20 files
+- 门禁 = **8/9**（唯一红 = P0 基线）
