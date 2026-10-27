@@ -1312,3 +1312,59 @@ ERROR quota_usage 持久化失败 subject=org:999 feature=ai_generation: no such
 ### 33.7 PM 回执中的过期数字
 - PM 报「1134 passed / 门禁 7 道全绿」→ 实跑 **门禁 8/8 全绿**（第 8 道「路由鉴权覆盖」是其后新增）
 - PM 报「saved_keywords 0 行」→ 实跑历史值 15 行（决策 16/26 已修正过为 15）；**该口径以 §11 为准，不影响决策**
+
+## §34 PM 需求单 §9.8 核销 —— 第 9 道门禁缺口**成立**（频次型模板双份实现，门禁只扫一份）
+
+PM 需求单 commit `07086eb8`（§10 前端零改动区分 / §11 B 形态三条硬语义 + AC-32~34 / §12 剩余项清单）→ **内容与指挥官裁定一致，接收**。
+
+### 34.1 ⭐ PM 主张的缺口 —— 实跑成立
+`scripts/p1a_message_contract_check.py`（第 7 道）只扫两个文件：
+```python
+QUOTA = PY / "services" / "resource_quota.py"
+QUOTA_SERVICE = PY / "services" / "resource_quota_service.py"
+```
+→ `grep -n "exceptions" scripts/p1a_message_contract_check.py` → **0 命中** = **不扫 `backend/core/exceptions.py`**
+
+而频次型模板有**两份实现**：
+| # | 位置 | 内容 |
+|---|---|---|
+| ① | `backend/core/exceptions.py:181-183` | `cn_plan = PLAN_NAMES_CN.get(plan, plan)` → 中文套餐名 |
+| ② | `backend/services/resource_quota.py:150-152` | `f"您的{plan or '当前'}..."` → **直接用入参 plan，未过 PLAN_NAMES_CN** |
+
+→ **② 无任何门禁保护** ✅ PM 主张成立
+
+### 34.2 ⭐ 双份实现的**行为差异**（实跑，非静态推断）
+```
+[exceptions.QuotaExceededError]      code=QUOTA_EXCEEDED 429
+   message = 您的专业版本月 30 次AI 生成额度已用完（已用 30/30）。额度将于下月1日重置，或升级套餐立即提升。
+[resource_quota.PlanQuotaExceededError] code=PLAN_QUOTA_EXCEEDED 429
+   message = 您的pro本月 30 次AI 生成额度已用完（已用 30/30）。…        ← ⚠️ 机器码泄漏进用户文案
+```
+→ ② 的 fallback 分支**会把机器码 `pro` 写进用户可见文案**（违反 §24「文案不得含英文机器码」）
+
+### 34.3 ⭐ 当前**生产路径安全**（指挥官自我更正，避免误报）
+`resource_quota.py:660`（`PlanQuotaExceededError` **唯一**生产 raise 点）：
+```python
+raise PlanQuotaExceededError(quota_type=feature, limit=limit, current=usage,
+                             plan=cn_plan, plan_id=plan_id, message=message)
+```
+→ **显式传中文 `cn_plan` + 显式传 `message`** → ② 的 fallback 分支**不生效** → **线上文案正确** ✅
+→ 唯一 raise 点确认：全仓 `PlanQuotaExceededError(` 生产代码仅 `resource_quota.py:660`；其余 3 处全在 `backend/tests/**`（@qa 地盘）
+→ `quota_middleware.py:190` 走 `exceptions` 版（文案正确）
+
+### 34.4 ⭐ 为什么现有测试**测不到**这个差异
+`backend/tests/unit/test_p1b_quota_contract.py:71/:225` 与 `test_p1a_error_contract.py:181/:312` 全部**手动传中文** `plan="专业版"` / `plan="免费版"` → **从不传机器码** → ② 的 fallback 路径**从未被测到**。
+→ 裁定：**这是待落地的门禁缺口（潜在陷阱），不是线上 Bug**。修法二选一（由 @backend 定）：
+- 统一 ② → ② 内部也过 `PLAN_NAMES_CN`（**推荐**：单点对齐，与 ① 行为一致）
+- 或 ② 强制 `plan` 必须为中文名（不合法则抛错）
+⛔ 两种修法都必须配门禁（第 9 道）防回退。
+
+### 34.5 第 9 道门禁要求（指挥官自建，PM §9.8 建议采纳）
+`scripts/p1b_quota_contract_check.py` + 纳入 `p1a_stage_gate.py` 编排，**至少 5 段**：
+1. **双份模板一致性**：① `exceptions.py` 与 ② `resource_quota.py` 的频次型模板**逐字一致**（或 ② 已单点对齐 ①）
+2. **文案禁机器码**：所有用户可见 message 不得含 `free/pro/agency/enterprise` 等机器码（唯一来源 `PLAN_NAMES_CN`）
+3. **quota_usage 写入约束**：`quota_usage` 表存在 + UPSERT 原子自增 + 唯一键 `(subject_type, subject_id, feature, month)`
+4. **归属唯一入口**：组织解析只走 `org_context` 唯一入口（`get_user_org` / `get_user_org_by_session`），禁散落自造 SQL
+5. **B 形态三态**：`_persist_usage` 的 DB 写失败**不得返回消费成功** + 存在 Redis←DB 幂等重建路径（对应 AC-32/33/34）
+
+⭐ **纪律沿用**：契约先定档 → 实现落地 → 再加门禁；门禁**必须自测失败路径**（隔离副本变异，`REAL_EXIT` 必须非 0，禁改工作区文件）。
