@@ -1259,3 +1259,56 @@ api/modules/seo.ts:241  service.post('/seo/keywords/track')
    - 硬前提：`QUOTA_REDIS_ENABLED` 默认 false → 必须在**内存回退路径**上也正确
 2. **P1b 定价页文案**（@frontend）
 3. 冻结态验收归 P2（决策 31）
+
+## §33 ⭐ PM 决策 24/25/26 核销 + B 形态实跑证伪（权威源恒空）
+
+### 33.1 决策 24 核销 —— `quota_usage` 表**已存在**（PM「表不存在」是排查时点早于落地）
+| 项 | 位置 | 状态 |
+|---|---|---|
+| 模型 | `backend/models/db_models.py:1385-1405` `class QuotaUsage` | ✅ |
+| 字段 | `subject_type / subject_id / feature / month / usage_count` + `created_at/updated_at` | ✅ **与决策 24 口径逐字吻合** |
+| 唯一约束 | `uq_quota_usage_subject_feature_month` | ✅ |
+| 迁移 | `backend/alembic/versions/2026_10_28_p1b_quota_usage.py`（`revision=p1b_quota_usage_v1`）| ✅ `if TABLE not in ...` 幂等建表 |
+| 双写 | `quota_engine.py:390-424` `_persist_usage`（UPSERT `ON CONFLICT ... DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count`）| ✅ 原子自增，禁读-改-写竞态 |
+| 挂载点 | `quota_engine.py:442-443` `consume_or_raise` **成功路径**才写（超额抛错不写）| ✅ |
+
+### 33.2 ⭐⭐ 缺陷一：实际运行库**没有 quota_usage 表** → 双写持续静默失败
+实跑 `backend/autograph_ai.db`：`select name from sqlite_master where name like 'quota%'` → **空**
+→ `_persist_usage` 每次消费都抛 `no such table: quota_usage` → 只留 ERROR 日志 → **权威源恒空**
+→ ⭐ 这正是 B 形态要解决的问题本身（决策 20 乙：权威源 = DB），**不是环境问题，是真缺陷**。
+
+### 33.3 ⭐⭐ 缺陷二：B 形态第 3 条实跑证伪（仍是 A 形态）
+变异实测（隔离副本 / `/tmp/b3.db`）：
+```
+[setup] quota_usage 表不可用 -> 模拟 DB 写失败
+ERROR quota_usage 持久化失败 subject=org:999 feature=ai_generation: no such table: quota_usage
+>>> 消费仍返回成功 = {'limit': 30, 'used': 1, 'remaining': 29, 'backend': 'memory', ...}
+```
+→ **DB 写失败，消费仍返回成功** = **A 形态，缺陷确认** ✅ 实跑证据
+→ 代码自证：`quota_engine.py:423-424` except 分支注释「双写失败不影响主消费判定（配额已扣）」= **明确是 A 形态设计**
+
+### 33.4 B 形态三条口径 —— 现状盘点
+
+| 口径 | 状态 | 证据 |
+|---|---|---|
+| 1. 重建幂等 | ❌ **零实现** | `grep rebuild|restore|_load_from_db|reconstruct|recover quota_engine.py` → **0 命中** |
+| 2. 丢数恢复 | ❌ **零实现** | 同上；且实际库无表 → 无从恢复 |
+| 3. DB 写失败不得返回成功 | ❌ **未落地** | §33.3 实跑证伪 |
+
+⭐ **硬前提**：`QUOTA_REDIS_ENABLED` 默认 **false** → 走 memory fallback 路径 → B 形态必须在**内存路径**上也正确（不能只在 Redis 开时正确）
+
+### 33.5 决策 25 核销（saved_keywords 归属链 + WARNING）
+- 回落链：`organization_members` 首选 → `users.organization_id` 回落 → **不可解留 NULL + WARNING** ✅ 与 §11 / 决策 16 一致
+- WARNING 形式：**`logger.warning` 为主** + 结构化字段（`user_id` / `keyword_id` / `reason=ambiguous_org`），同款精神 = 决策 8b「未知 plan 按 free + WARNING」
+- ❌ **不做**管理端告警表 / 告警中心（P1b 范围外）
+- 产品语义：不可解 = **数据治理异常**（非用户操作错误）→ 静默失败不可取，但**不打扰终端用户**
+- ⚠️ 需补：`get_user_org_by_session` / `get_user_org` 的 except 分支当前是 `logger.error` 或静默 → 必须落到 **WARNING + 结构化字段** 口径
+
+### 33.6 决策 26 核销（定价页文案并入 P1b）
+- 理由成立：P1b 才让 AI 生成/审计拦截真实生效 → 避免「说了但没实现」落差 ✅
+- @frontend 接线已完成（5 error_code + 第 8 档 401 重新登录按钮）→ P1b **仅文案** ✅
+- `api_access` 表述随 P2 前置
+
+### 33.7 PM 回执中的过期数字
+- PM 报「1134 passed / 门禁 7 道全绿」→ 实跑 **门禁 8/8 全绿**（第 8 道「路由鉴权覆盖」是其后新增）
+- PM 报「saved_keywords 0 行」→ 实跑历史值 15 行（决策 16/26 已修正过为 15）；**该口径以 §11 为准，不影响决策**
