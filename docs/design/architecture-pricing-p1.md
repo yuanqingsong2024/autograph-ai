@@ -522,7 +522,7 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - [ ] 网站创建/归档、成员邀请/剔除、发布、关键词四拦截点接线；role 小写比较；
 - [ ] 错误契约：403 `PLAN_LIMIT_EXCEEDED`（资源总量）/ 429 `PLAN_QUOTA_EXCEEDED`（频次）/ `PLAN_FREEZED`（冻结）；`data.plan` 中文名 / `data.plan_id` / upgrade_url / contact_sales；message 无英文 feature 名（§6）；
 - [ ] 冻结态判定机制接线：`check_frozen_state`（先判冻结态 → 再判额度）；存量 > 上限 → 403 `PLAN_FREEZED`；查看/编辑/删除存量放行（§7.5）；拼写 `PLAN_FREEZED` 非 `PLAN_FROZEN`（§6.3 防错锚点）；
-- [ ] 无组织归属档：403 `PLAN_NO_ORG`（契约 §4.1 第 7 档，2026-10-27 补）——发布额度强制按组织计数时 org_id 解析不出 → 显式拒绝，不得复用 `PLAN_QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED`（契约 `00bfdd17`）；
+- [ ] 无组织归属档：`PLAN_NO_ORG`（403，契约 §4.1 第 7 档，2026-10-27 补）——发布额度强制按组织计数时 org_id 解析不出 → 显式拒绝，不得复用频次型/资源总量型错误码（契约 `00bfdd17`）；
 - [ ] 禁止措辞：message 中「{套餐名}」后不得再跟「套餐」；资源名不带「数量/篇数/次数/席位」后缀（契约 §4.1 终审定稿 `26106290`）；
 - [ ] DB 层并发保护 + 确定性并发测试（count=limit-1 连调两次第二次拒绝）；
 - [ ] 时区配置项按 PM 裁决落地（§10）；未裁决前与现有频次型同源对齐；
