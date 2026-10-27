@@ -302,3 +302,30 @@ def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
 ### 9.3 两条 `pytest.ini` 必须同步（已有注释约束，勿破坏）
 根 `pytest.ini:2-3` 原文：「QA R7 BUG-041：从仓库根目录直接运行 `pytest`（无参数）时只收集 backend/tests。其余选项与 backend/pytest.ini 保持一致（**修改时请同步两处**）。」
 → ⚠️ 若 P1b 新增测试目录/标记，**两处 ini 都要改**，否则根跑与 backend 跑收集数分叉。
+
+
+---
+
+## 10. ⭐ 前端测试基线口径（P1b 验收用）
+
+### 10.1 权威基线 = **222 passed / 3 skipped（20 个测试文件）/ 0 failed**
+| 命令 | Node | 结果 |
+|---|---|---|
+| `cd frontend && npm run test` | v22.22.1 | **222 passed / 3 skipped (225)，20 文件全通过** ✅ |
+| `cd frontend && npx vitest run` | v22.23.1 | **222 passed / 3 skipped (225)** ✅ |
+| `cd frontend && npx vitest run` | v20.19.5 | **222 passed / 3 skipped (225)** ✅ |
+→ `package.json` scripts：`"test": "vitest run"` → **与 `npx vitest run` 完全等价** ✅
+
+### 10.2 ⚠️ 见过 **206 passed / 19 文件** 但**无法复现**（是瞬时状态，不是配置差异）
+曾出现一次 `npx vitest run` → 19 文件 / 206 passed。逐一复跑（Node v22.22.1 / v22.23.1 / v20.19.5 × `npm run test` / `npx vitest run`）**全部 222 passed / 20 文件**。
+→ 判定为**跑在旧 HEAD 或文件改动中间态**。
+→ ⚠️ **教训**：看到前端/后端用例数与基线不符时，**先复跑再下结论**（同「1114 vs 1134」那次一样）—— 不要直接当作回归。
+
+### 10.3 Node 版本提醒（历史坑，仍有效）
+- 本机**没有** v20.12.0（历史记录里的版本号不准）；现有 v20.19.5 / v22.22.1 / v22.23.1 等。
+- 但 **vitest/rolldown 在 Node 20.x 下曾报 `ERR_INVALID_ARG_VALUE (styleText 'underline','gray')`** → 用 Node 22+ 跑最稳。
+- 派单给 @frontend 时**必须写明**：`export PATH="/Users/yuanqingsong/.nvm/versions/node/v22.22.1/bin:$PATH"` 且脚本是 **`npm run test`**（**不是** `test:unit` —— 该脚本不存在）。
+
+### 10.4 P1b 前端验收标准建议
+> 「前端 `npm run test` **0 failed**，且 222 基线不降」+ 新增 P1b 用例（定价页文案）后总数 ≥ 222。
+> 权威源 = `workspace/pricing/P1b-权威口径速查表.md`（本节），不写死散落在消息里。
