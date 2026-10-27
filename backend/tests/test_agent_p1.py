@@ -15,8 +15,8 @@ import sqlite3
 import uuid as uuidlib
 from datetime import datetime, timedelta
 
-sys.path.insert(0, "/Volumes/software/new-code/autograph.ai")
-sys.path.insert(0, "/Volumes/software/new-code/autograph.ai/backend")
+# 路径由 backend/tests/conftest.py 动态推导（勿硬编码仓库绝对路径：
+# 会把主仓代码插到 sys.path 最前，导致 worktree 的 backend 包被解析到主仓）
 
 import pytest
 

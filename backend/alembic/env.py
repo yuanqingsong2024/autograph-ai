@@ -76,7 +76,9 @@ else:
 config.set_main_option("sqlalchemy.url", DB_URL)
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # disable_existing_loggers=False：fileConfig 默认 True，会禁用所有已存在的 logger，
+    # 导致后续测试的 caplog 捕获失效（alembic upgrade head 触发 → 测试顺序依赖）。
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # autogenerate 需要的 metadata
 target_metadata = Base.metadata
