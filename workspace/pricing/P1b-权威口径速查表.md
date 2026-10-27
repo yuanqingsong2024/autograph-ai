@@ -586,3 +586,51 @@ redis_enabled = False
 - SQLite 3.51.2 支持 `ON CONFLICT ... DO UPDATE`；冲突自增实测 = 3 ✅
 - `alembic heads` = **单 head** `p1b_quota_usage_v1` ✅
 - `quota_engine` 无 FastAPI 依赖注入上下文 → 用 `db_manager` 写，**未改 `require_quota` 签名** ✅ 符合约束
+
+
+---
+
+## 18. ⭐ 测试卫生门禁 [2] 项误报根因与修复（2026-10-28 指挥官实跑）
+
+### 18.1 现象
+门禁「测试卫生」报 2 条**跨文件撞车**：
+```
+❌ [2] id 段 997300001 被多个测试文件使用 → test_p1a_batch_operations_auth.py, test_p1b_quota_usage.py
+❌ [2] id 段 999000001 被多个测试文件使用 → test_p1b_quota_usage.py, test_qa_r2_batch_publish_status.py
+```
+但 @qa 的 `test_p1b_quota_usage.py:29` 实际写的是：
+```
+#: 独占段：997_500_001 起（P1b T1 专用；与 r2 999_000_001、bo 997_300_001、org 800/900 段均区隔）
+```
+→ 那是**一句「我不用这些段」的说明性注释**，却被判成「本文件使用了 999_000_001 / 997_300_001」。
+
+### 18.2 根因
+`scripts/qa_test_hygiene_check.py::_id_segments()` 用**原始文本正则** `ID_SEGMENT_RE.finditer(src)` 扫描 → **注释与 docstring 里的数字一律计入**。
+→ 与检测器自身 `[4]` 项（`sys.path` 硬编码主仓路径）**明确跳过注释行**的处理**不一致** —— 同一文件内两套标准。
+→ 后果：测试作者越认真写「区隔说明」越触发假红。**假红 = 门禁被忽略**，正是本门禁要防的失败模式。
+
+### 18.3 修复
+`_id_segments()` 改走 **AST**：
+- 只取**代码节点**里的 `ast.Constant`（注释根本不在 AST → 自动排除）
+- 排除**docstring** 节点（模块/类/函数的第一个字符串表达式）
+- `int` 常量按值判定（`10**8 <= val < 10**12` = 9~12 位高段种子 id）
+- `str` 常量**仍然**扫描（SQL 字面量里的 id 段是真种子，必须抓）
+- AST 解析失败 → 返回空集（宁可漏报不可误报）
+
+### 18.4 变异自测（隔离副本 `/tmp/hygiene_mutate.py`，**未改工作区文件**）
+| 场景 | 期望 | 实测 |
+|---|---|---|
+| 基线（干净） | rc=0 | rc=0，[2] 条数 0 ✅ |
+| **A** 两文件**代码里**用同一整数 id 段 | 必须报 | rc=1，命中 `997111000` ✅ |
+| **B** 注释/docstring 里提及他人 id 段 | **不得报** | rc=0，误报 0 条 ✅ |
+| **C** 两文件**字符串 SQL 字面量**同 id 段 | 必须报 | rc=1，命中 `997333001` ✅ |
+
+→ 3/3 通过 —— **不是把门禁改成永远绿**，真冲突仍被抓住。
+
+### 18.5 修复后门禁
+`python3 scripts/p1a_stage_gate.py` → **7/7 全绿，REAL_EXIT=0** ✅
+
+### 18.6 ⚠️ 另一个必须记的教训：本轮两次「假红」都是**快照漂移**
+- 「P0 基线」红 → 我实跑全量 **1140 passed / 0 failed**；门禁再跑又绿 → 原因是 @qa **正在实时编辑**测试文件，我读到的是**中间态**。
+- `test_p1b_org_unification.py::test_require_quota_signature_no_db_depends` 失败 → 该用例断言 `len(params)==2`，而真实 `require_quota` 是 **3 参**（`feature, amount, mode='auto'`）→ 断言与实现不符；**但单跑又通过** → 同属中间态漂移。
+→ **纪律**：判定「某角色停滞/写坏」前，先 `git status` + 文件 mtime 确认对方**是否正在写**；本轮 @qa 4 个新文件在 03:06~03:17 连续更新中。

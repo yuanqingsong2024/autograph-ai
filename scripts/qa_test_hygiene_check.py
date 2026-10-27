@@ -97,12 +97,57 @@ def _has_timestamp_id_generator(src):
 
 
 def _id_segments(src):
-    """收集文件里形如 900_000_001 的高段 id 常量。"""
+    """收集文件里形如 900_000_001 的高段 id 常量（种子数据专用段）。
+
+    ⭐ **只认「实际代码里出现的 id 段」，不认注释与 docstring 里的**（2026-10-28 修）。
+    为什么：真实案例 —— 测试文件在注释里写「独占段 997_500_001 起（与 r2 999_000_001、
+    bo 997_300_001 区隔）」，本意是**声明自己不用**那些段；但文本扫描把这句声明
+    里的 999_000_001 / 997_300_001 当成"本文件使用了这些段" → 误报跨文件撞车。
+    → 假红会让门禁被忽略（这正是本门禁要防的失败模式），必须精确。
+
+    实现：走 AST，只取**代码节点**里的数字/字符串常量，并排除 docstring
+    （注释根本不在 AST 里 → 自动排除）。AST 解析失败 → 返回空集（宁可漏报不可误报）。
+    """
     out = set()
-    for m in ID_SEGMENT_RE.finditer(src):
-        norm = m.group(1).replace("_", "")
-        if len(norm) >= 9:
-            out.add(norm)
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return out
+
+    # 收集 docstring 节点（模块/类/函数的第一个字符串表达式）→ 排除
+    doc_nodes = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        body = getattr(node, "body", None)
+        if not body:
+            continue
+        first = body[0]
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            doc_nodes.add(id(first.value))
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Constant):
+            continue
+        if id(node) in doc_nodes:
+            continue
+        val = node.value
+        if isinstance(val, bool):
+            continue
+        if isinstance(val, int):
+            # 9~12 位整数 = 高段种子 id（对应 997_500_000 写法）
+            if 10**8 <= val < 10**12:
+                out.add(str(val))
+        elif isinstance(val, str):
+            # 字符串里的 id 段（SQL 字面量等）仍需检测
+            for m in ID_SEGMENT_RE.finditer(val):
+                norm = m.group(1).replace("_", "")
+                if len(norm) >= 9:
+                    out.add(norm)
     return out
 
 
