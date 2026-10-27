@@ -51,9 +51,20 @@ _ensure_publish_org_column()
 # ---------------------------------------------------------------------------
 # 真实插库 fixtures（SQLite；测试后不回滚依赖清理，这里用唯一 org_id 隔离）
 # ---------------------------------------------------------------------------
+import itertools as _itertools
+
+#: 全局唯一、单调、绝不碰撞的测试 org_id 生成器。
+#: 为什么不用时间戳取模（原实现 `int(now.timestamp()*1000) % 1000000`）：
+#:   1) 同一毫秒内多次取值会拿到同一个 id（fixture 并发/同批构造碰撞）；
+#:   2) `% 1000000` 约每 1000 秒回绕 → 跨测试文件也碰撞。
+#: 改用模块级计数器 + 进程内独占前缀段（900_000_000 起，与 900001 段、999000001 段区隔）；
+#:   前提：org id 必须**本用例独占**，才允许 `_insert_organization` 做 upsert（见该函数注释）。
+_ORG_SEQ = _itertools.count(1)
+_ORG_BASE = 900_000_000
+
 
 def _next_org_id():
-    return int(datetime.datetime.now().timestamp() * 1000) % 1000000
+    return _ORG_BASE + next(_ORG_SEQ)
 
 
 @pytest.fixture
@@ -67,8 +78,12 @@ def org_user_id(org_id):
 
 
 def _insert_organization(org_id, plan):
+    # 真幂等 upsert（不是 INSERT OR IGNORE）：id 由 _ORG_SEQ 独占、本用例私有，
+    # 因此 DO UPDATE SET plan/name 改写的一定是自己刚建/已建的行，不会污染他人数据。
+    # 前提（务必保持）：org_id 必须来自 _next_org_id（独占段），不得复用共享 id（如 1/2）。
     db_manager.execute_update(
-        "INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)",
+        "INSERT INTO organizations (id, name, plan) VALUES (?, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET plan=excluded.plan, name=excluded.name",
         [org_id, f"test-org-{org_id}", plan],
     )
 
@@ -77,6 +92,13 @@ def _cleanup_org(org_id):
     for table in ("publish_records", "organization_members", "brand_profiles"):
         db_manager.execute_update(f"DELETE FROM {table} WHERE organization_id = ?", [org_id])
     db_manager.execute_update("DELETE FROM organizations WHERE id = ?", [org_id])
+    # teardown 自证已清干净：残留即刻暴露，而不是拖到别的文件炸
+    for table in ("publish_records", "organization_members", "brand_profiles"):
+        rows = db_manager.execute_query(
+            f"SELECT COUNT(*) AS c FROM {table} WHERE organization_id = ?", [org_id]
+        )
+        if rows and int(rows[0]["c"]) > 0:
+            pytest.fail(f"teardown 未清干净：{table} 仍残留 organization_id={org_id} 的 {rows[0]['c']} 行")
 
 
 @pytest.fixture(autouse=True)
