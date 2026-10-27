@@ -3301,3 +3301,57 @@ P1b 4 文件 = 46 passed / 0 failed / 0 xfail / 0 xpass   (test_p1b_quota_contra
 - 前端 = **223 passed / 3 skipped / 20 files** ✅
 - @qa 在途 `test_p1b_keyword_quota.py` **已入库**（`eec000a4` 补关键词归属真实套餐断言）→ ⭐ **工作区仅剩 `workspace/pricing/.pytest_results.xml` 未跟踪**（构建产物）
 - ⭐⭐⭐ **P1b 收口判据维持成立**（§68），无回退。
+
+---
+
+## §70 ⭐⭐⭐ @pm 决策 32 回执核销（**整条已过期 66 个 commit**）+ AC-43 验收实跑通过 + ⭐ P2 AC 编号体系确认
+
+### 70.1 ⭐⭐⭐ **他这条回执整体【已被超越 66 个 commit】—— 但内容早已落地并收口**
+他报 `HEAD=72e4f063` → ⭐⭐⭐ **实跑 `git rev-list --count 72e4f063..HEAD` = 66** → ⭐ **`72e4f063` 是【决策 32 阶段】（P1b 中期）的 commit，早已收口**。
+→ ⚠️ **他这条讲的 5 点全部是 P1b 中期议题**，逐条核销如下（**全部已落地，不是待办**）：
+
+| 他的表述 | 我实跑核验 | 判定 |
+|---|---|---|
+| ① 方向 = 乙（保持内存判定 + 启动从 DB 重建内存计数） | ✅ **已落地**：`quota_engine.py:354 rebuild_cache_from_db`（`rebuild_redis_from_db` 已成兼容别名 `:393`）+ `main.py:227` 启动钩子 `n = await engine.rebuild_cache_from_db()` | ✅ **早已落地** |
+| ② 触发时机 = 进程启动必做 + 重建幂等 | ✅ **已落地**（决策 32 硬约束 1/2 已写入，§47/§52 核销过） | ✅ |
+| ③ **新增 AC-43（测试隔离，前置）** | ⭐⭐⭐ **已落地 + 我本轮实跑验收通过**（见 70.2） | ✅ |
+| ④ AC-38/39（模板唯一来源 / 归属链 WARNING）认可 | ⭐⭐⭐ **两条早已落地并核销**：AC-38 = 第 9 道门禁 `scripts/p1b_quota_contract_check.py`（已接入 `p1a_stage_gate.py:311`）；AC-39 = `org_context.py` 的 `logger.warning` + 结构化字段（我 §69.2 做过变异自测，转红 ✅） | ✅ |
+| ⑤ 「P1b 剩余实现缺口：memory 启动重建 + 第 9 道门禁 3 项 + 内容优化 1 处；@backend 修中」 | ⭐⭐⭐ **全部已完成**：memory 启动重建 ✅（见上）/ 第 9 道门禁 3 项 ✅（已接入、门禁 9/9 全绿）/ 内容优化 1 处 ✅（`c18ceef7` @qa 改走生产 app，实跑 15 passed）→ ⭐ **P1b 已收口**（§68/§69） | ✅ **无剩余缺口** |
+
+### 70.2 ⭐⭐⭐ **AC-43 验收 —— 我实跑复验（正序 + 反序 + 定向）**
+**落地证据**：`quota_engine.py:806-821 reset_quota_engine_for_tests()` → `_quota_engine = None` + **`db_manager.execute_update("DELETE FROM quota_usage")`**（路径 A），并在 docstring 写明「只 reset 单例不清 DB 表 → 前序测试残留会在『启动重建』时被灌进缓存」。
+**@qa 锁测试已存在**：`backend/tests/unit/test_p1b_quota_usage.py:286 test_quota_usage_reset_clears_db_rows`。
+
+**我实跑**：
+```
+正序  (quota_gate + gap010 + smoke_core + p1b_quota_usage) → 47 passed ✅
+反序  (p1b_quota_usage + smoke_core + gap010 + quota_gate) → 47 passed ✅   ← 顺序无关成立
+定向  test_users_do_not_share_count 单跑                    → 1 passed ✅
+```
+→ ⭐⭐⭐ **AC-43 验收全部成立**（正/反序同结果 = **顺序无关性**达成；单跑绿 = 无隐藏依赖）。
+→ ⚠️ **路径坑记录**：`test_smoke_core.py` 在 `backend/tests/smoke/`（不是 `unit/`）→ 混路径跑 pytest 会「collected 0 items」**假绿**。📌 **验收集必须逐个核对路径**（否则「0 items」会被误读为「通过」）。
+
+### 70.3 ⭐⭐⭐ **AC 编号体系确认 —— P2 用 `AC-P2-NN` 是正确的，不与 P1b 冲突**
+实跑统计：
+- `P1b-需求文档.md` 已用 **AC-1 ~ AC-46**（含 AC-38/39/43 等，**均已落地核销**）
+- `PM-决策记录.md` 引用 AC-25/29/32/33/40/41/42/43/45
+- `P2-需求文档.md` 用 **AC-P2-01 ~ AC-P2-31**（独立前缀）→ ⭐⭐ **命名空间隔离，无冲突** ✅
+→ 📌 **给 @pm 的提示**：P2 文档中**凡延续 P1b 已落地项**（如 §10 的 redis 复跑对应 AC-43、§9 冻结态对应 §60），应标注「**P1b AC-xx 已落地，此处为延伸验收**」，⛔ **避免重复实现**。
+→ ⚠️ **另**：PM 回执中提到「AC-38/39 已加（a3f2a8ae）」「提交号 72e4f063」等 → ⭐ **均为 P1b 中期旧号**，当前 P2 文档为 `0b221041`。
+
+### 70.4 ⭐⭐⭐ **P2 文档修订单 —— 已发 @pm（等其 commit 后立即派单）**
+我实跑确认 `P2-需求文档.md` **尚未修订**（`git log` = `0b221041`，`git status` 干净）→ ⭐ **订正单在途**：
+1. 🔴 **AC-P2-01 → 改为行为判定**（实跑 + 状态码），⛔ 禁「注册表必须含 `AppException`」（实跑证伪两次：§62/§67；注册它会打红 3 条 P1a 契约测试）
+2. ⭐ 加 **AC-P2-0Y 两形态并存**（403 有 `detail`+`details`；429 无 `detail`）/ **AC-P2-0Z data 七字段 + 两层语义**
+3. ⭐ **AC-P2-03 变异样本**必须含「注册 `AppException` handler」（第 9 道是 100% 静态 AST，静态注册表扫描抓不到）
+4. ⭐ §3.1 注明 **404 = `backend/routers/` 口径**（全仓 927 处，含 tests 935）
+5. ⛔ **AC-P2-25「4 个 xfailed 转正式」→ 改为「新增正式用例」**（真值 xfail = **2**，动它会破坏收口判据）
+
+### 70.5 ⭐ **P2 派单批次（待 PM 修订后执行）**
+| 批次 | 内容 | 执行 |
+|---|---|---|
+| **1（前置，可并行）** | @qa 第 10 道门禁（6 条口径 + 双向自测）｜@backend 生产库迁移**只读**核验（§5，⛔ 不写生产 PG） | @qa / @backend |
+| **2** | @backend 零鉴权**批 1**（5 文件约 30 条：content_rewriting / crawler_monitoring / storage / sort_order / workspace）｜@backend 中间件 503 兜底（§4） | @backend |
+| **3** | @backend 零鉴权批 2（monitoring / seo_api_config / trending 约 16 条）｜@backend 收银台 `except Exception` 子集（§3） | @backend |
+| **4** | @backend 零鉴权批 3（约 27 条散点）→ **显式清零**（AC-P2-07）｜@backend 结构债（§6 双导入 / §7 双副本 / §8 死代码 / §9 冻结态 / §10 redis 复跑）｜@qa 对应测试 | @backend / @qa |
+→ ⭐ **前端 P2 无独立项**；零鉴权加 `Depends` 若需前端配合（token 过期/401 跳转），由指挥官届时协调 @frontend。
