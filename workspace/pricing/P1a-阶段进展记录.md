@@ -2399,3 +2399,64 @@ pytest backend/tests -q  → 1118 passed, 34 skipped, 2 xfailed (37.56s)
 
 ### 未整改项（@backend，优先级 2-3）
 `batch_operations.py` 5 项仍全部未动：无 `Depends(get_current_user)` / 身份取自请求体 `options["user_id"]` / 无 ownership 校验 / `delete_items_by_type` 可删任意用户记录（计数清零白嫖）。
+
+
+---
+
+## 十五、⭐ 里程碑：P1a 门禁 **7/7 全绿**（2026-10-27 16:00）
+
+### 门禁从 1/6 失败 → **7/7 全通过**
+```
+✅ 契约符合度 16/16        ✅ 定价事实源审计 6 项    ✅ 架构文档口径 6/6
+✅ 测试卫生（@qa 修好）     ✅ 预检主体一致性          ✅ P0 基线全量（1118 passed）
+✅ 文案 / 错误码逐档一致性（第 7 道，指挥官新加）
+```
+
+### 第 7 道门禁：`scripts/p1a_message_contract_check.py`（commit `632e0d7d` / `0ecc44cd`）
+**为什么加**：既有 6 道门禁**都不查实现文案**（`check_arch_contract.py` 只查文档）→ 实跑发现的 6 档文案漂移、`PLAN_FROZEN`/`PLAN_FREEZED` 拼写不一致、冻结态整档零实现，**全部逃逸**。
+
+**判定内容**（全部静态 AST，不依赖运行时/数据库）：
+1. `FEATURE_NAMES_CN` 逐 key 比对契约 §4.1 终审定稿（去后缀）+ 复数键归一 + **唯一来源在 service 层**（AST 检测第二份定义）
+2. 6 档文案**逐档**要求关键片段 + 尾部升级引导存在
+3. **禁止措辞**：`套餐无关硬上限` / `套餐最多支持` / `套餐不包含` / `套餐对` / `套餐的`
+4. **禁止带后缀资源名**：`网站数量` / `发布篇数` / `团队席位` / `AI 生成次数` …
+5. `PLAN_FROZEN` 出现即判错（权威 = `PLAN_FREEZED`）
+6. **冻结态可达性**：必须存在 `raise PlanFrozenError(`（不只是类定义）
+
+**⭐ 冻结态错误码口径改为动态读 PM 决策记录** —— 口径是产品决策，可能变，门禁必须**跟随权威源**而非硬编码：
+```
+PM 决策 17「错误码 = `PLAN_FREEZED`（403）」 → policy=FROZEN_CODE（要求独立码 + raise 路径）
+PM 决策 17「沿用 `PLAN_LIMIT_EXCEEDED`」      → policy=REUSE_LIMIT（要求无独立码 + 无独立 raise）
+```
+两种决定门禁都能正确判定，改决策不用改门禁。
+
+### 冻结态（`PLAN_FREEZED`）产品口径已由 @pm 裁决（决策 17）
+- 触发时机 = **A 读取时实时判定**（无状态、无需迁移、降级立刻生效）
+- 降级来源 = **B 任何导致上限降低的变更**（Stripe webhook + 人工改 `organizations.plan` + 套餐定义下调）
+- 冻结行为 = **A 冻结新增放行存量** + 删除/移除放行（**「可缩不可扩」**）
+- 错误码 = **`PLAN_FREEZED`（403）** —— 与需求文档 L-09 / 契约 §4.1 / 架构 §7.5 / @qa 断言**四方一致**（PM 采纳了指挥官的三条理由）
+
+实现已对齐（`resource_quota.py:495` `usage > limit` → 冻结态；`usage == limit` → 普通超限；边界正确）。
+
+### 契约订正
+`workspace/pricing/P1a-实现契约.md:134,149` —— `PLAN_FROZEN` → `PLAN_FREEZED`（commit `3d9ed431`）。契约本身写错了，已订正。
+
+### P1a 自身测试全绿
+```
+pytest backend/tests/unit/test_p1a_*.py -q  →  65 passed
+```
+
+### 🔴 剩余缺口（收口前必须处理）
+1. **`batch_operations.py` 5 项未修**（@backend 已收最后一单）：
+   - 4 个 POST 路由**零鉴权**（`/delete` `/publish` `/update` `/validate`）
+   - `delete_items_by_type:184` **无 ownership 校验** → 可删任意用户记录
+   - **对 P1a 的致命影响**：`publish_records` 是发布月度计数唯一事实源 → 删记录 = 计数归零 = **免费版无限发布** → 整个 P1a 发布维度 429 拦截形同虚设
+   - `:244` 身份取自**请求体 `options["user_id"]`** → 可伪造 org 身份绕过预检
+2. **冻结态零测试覆盖**（@qa 已收单）：现仅断言 `PlanFrozenError.__name__` 存在，无真实触发用例；PM 决策 17 §落点要求「集成用例断言 `PLAN_FREEZED` 403」
+3. **78 个零鉴权路由 / 24 文件** —— 待 @pm 拍板是否独立 P0.5（当前只修 P1a 直接相关的 `batch_operations.py`）
+
+### @backend 已入库的主要修复
+`7c4d3733`（资源总量型 checker + 契约模块 + publish_records org_id 迁移）
+`2e9bc26a`（错误契约扩展 + 未知 plan 归一化 + Stripe webhook 安全默认 + 自检扩展）
+`813c4192`（三维拦截接入路由 + 批量入口根治 + 写库带 org_id）
+`332c6f41`（文案/错误码对齐契约 §4.1：FEATURE_NAMES_CN 定稿去后缀 + 唯一来源 service 层 + PLAN_FREEZED）
