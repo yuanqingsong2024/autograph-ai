@@ -3429,3 +3429,64 @@ OLD message: 您已降级至pro，当前网站超出上限（1/1）。…   ← 
 - 🔴 @qa 第 10 道门禁仍未改为运行时（实跑 `grep -c TestClient` = **0**）→ 已在跟进单中给出完整 6 条口径 + 三处硬伤取证
 - 🔴 @qa 待补 `PlanFrozenError` 机器码锁测试（§71.4）
 - ⏳ @backend P2 批次 1 两件（生产库只读核验 + 中间件 503）在途
+
+---
+
+## §72 —— @backend 在途 `check_and_raise` 两处 `plan=cn_plan` → `plan=plan_id`：【核销通过 ✅，修的是真 bug】
+
+> 快照时刻：2026-10-28 06:32（HEAD=`a8c5b7a4`，@backend 改动在途未提交）｜**全部数字为指挥官实跑**
+
+### §72.1 改动内容
+
+`backend/services/resource_quota.py` 两处 raise（资源型 403 / 频次型 429）：
+```python
+-            plan=cn_plan,
++            # §24 订正版：异常层 details.plan = 机器码（plan_id）；中文名只进 message
++            # （handler 层 PLAN_NAMES_CN 转换响应体 data.plan，前端靠 plan_id 映射）
++            plan=plan_id,
+             plan_id=plan_id,
+```
+
+### §72.2 ⭐⭐⭐ 决定性 A/B 实跑（同一工作区、备份 + checkout + 还原 md5 校验）
+
+探针：`monkeypatch get_org_plan → "pro"`、`check_resource_quota → (False, 1, 1, "LIMIT_REACHED")` → 走 `check_and_raise` 真实路径取 `details.plan`：
+
+| 版本 | `details.plan` | `details.plan_id` | §24 口径（`details.plan` 必须=机器码） |
+|---|---|---|---|
+| **A. HEAD（`plan=cn_plan`）** | **`'专业版'`（中文名）** | `'pro'` | ❌ **违反** |
+| **B. 在途（`plan=plan_id`）** | **`'pro'`（机器码）** | `'pro'` | ✅ **正确** |
+
+→ ⭐⭐⭐⭐⭐ **结论：@backend 这次改动【正确】，且修的是【真 bug】—— HEAD 上 `details.plan` 确实漏出中文名。**
+
+**机制链（实跑读源码确认）**：
+1. `check_and_raise:639` `cn_plan = _cn_plan_name(plan_id)` → 中文名（`'专业版'`）
+2. `:662` `PlanFrozenError(plan=cn_plan, ...)` → ⭐ **`details.plan` = 中文名** ❌（同源问题，@backend 尚未改这处）
+3. `:686` `PlanQuotaExceededError(plan=cn_plan, ...)` → 基类 `QuotaExceededError.__init__:195` → `details = {"plan": plan or "free", ...}` → **原样透传中文名** ❌
+4. `:696` `PlanLimitExceededError(plan=cn_plan, ...)` → `_build_error_details:92` `"plan": plan` → **原样透传中文名** ❌
+5. ⭐⭐⭐ **而响应体层 `api_response.py:566` 用 `_cn_plan_name_for_response(details["plan"])` 查 `PLAN_NAMES_CN`** → 传中文名时 `PLAN_NAMES_CN.get("专业版","专业版")` 幂等返回「专业版」→ ⭐ **响应体看起来对，但 `details.plan` 这一层已经污染** → ⚠️ **任何 `PLAN_NAMES_CN` 里没有的中文名/别名都会漏出**
+
+### §72.3 ⭐ 与 §64.3 的关系（必须说清，避免后续误读）
+
+- **§64.3 作废的是「把 `plan=cn_plan` 改成 `plan=plan_id`」这条【派单】** —— 当时我的理由是「message 层不该含中文名」→ ⭐ **实跑证伪**：那条测试的 fixture 直接传 `plan="免费版"`，**不经过 `check_and_raise`** → 改前改后都 24 passed，零变化。
+- ⭐⭐⭐ **但【结论】在今天这次实测中【成立】**：HEAD 的 `details.plan` 确实 = 中文名（违反 §24 订正版「异常对象 `details.plan` = 机器码」）→ ⭐ **@backend 这次是从 §24 订正版的正确理由出发，落点与 §64.3 字面相同**。
+- ⭐⭐⭐ **裁决**：⛔ **§64.3「不必改」这句【作废】**（那是基于当时那条测试不覆盖的判断）；✅ **本次改动【核销通过】，且是真实的口径修复**，不是重复劳动。
+
+### §72.4 ⚠️ 派生缺口（@backend 需一并处理）
+
+`:662` 的 `PlanFrozenError(plan=cn_plan, ...)` **同类问题仍在**（`details.plan` = 中文名）→ ⭐ **需一并改为 `plan=plan_id`**。
+⭐⭐⭐ **注意 §71**：@backend 刚在 `9ec767f5` 把 `PlanFrozenError` 的 **message 层**改成 `cn_plan = _cn_plan_name(plan)` —— ⭐ **这是【不同层】，不冲突**：message 层要中文名、`details` 层要机器码，正是 §24 两层语义。
+
+### §72.5 ⚠️ 方法论教训（⭐⭐⭐ 新增，重要）
+
+⭐⭐⭐⭐⭐ **「隔离副本 A/B 对照实验」会因 `.pyc` 缓存失真 → 结论可能【与真实相反】**
+- 本轮第一次 A/B：用 `shutil.copytree(..., ignore_patterns("__pycache__","*.pyc"))` 造副本 → ⭐ **两版实测都返回 `'pro'`** → 差点得出「改动无差异、冗余」的错误结论
+- ⭐⭐⭐ **真因**：副本里 `backend/services/__pycache__` 被复制/残留 → Python 加载了**旧的 `.pyc`** → 改的 `.py` 没生效
+- ⭐⭐⭐ **正确做法（本轮已采用并验证）**：**在同一工作区内做 A/B** → `cp` 备份在途文件 → `git checkout HEAD -- <file>` → 实跑 → `cp` 还原 → ⭐ **`md5` 校验还原一致**（本轮 `7ab82336637696452dfd864bbe93a66d` 前后一致 ✅，零损失）
+- ⭐⭐⭐ **推广**：⭐ **隔离副本必须显式 `find <副本> -name "__pycache__" -prune -exec rm -rf {} +` + `find ... -name "*.pyc" -delete`**；⭐ **涉及「改代码后行为是否变化」的对照实验，一律优先用「工作区内备份/checkout/还原 + md5」**，不用隔离副本
+
+### §72.6 验收要求（补给 @qa）
+
+⭐⭐⭐ **`details.plan` 必须有测试锁定**（当前 55 passed 里**没有**一条能抓住 §72.2 的 A 差异）：
+- ⭐ **`check_and_raise` 真实路径**（`monkeypatch get_org_plan → "pro"` + `check_resource_quota → LIMIT_REACHED`）→ `details.plan == "pro"`（机器码）、`details.plan_id == "pro"`
+- ⭐ **响应体层**：`data.plan == "专业版"`（中文名）、`data.plan_id == "pro"` → ⭐ **两层语义分离同时成立**
+- ⭐⭐⭐ **变异自测**：把 `plan=plan_id` 改回 `plan=cn_plan` → **必须转红**（否则断言不设防）
