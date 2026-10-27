@@ -247,7 +247,7 @@ P1 需要的是 **资源维度**（存量计数：websites/keywords/seats 为累
 | 存量超配用户 | 冻结语义复杂 | 全局开关 `quota.freeze.on_upgrade_check=false` 兼容期 |
 | 批量发布部分成功 | 语义歧义 | 整批拒绝并提示 |
 | brand vs brand_profile 双表 | 网站计数口径不唯一 | 确认主表后统一 |
-| pro.max_seats=0（仅使用者本人） | 若按"0=禁用全部席位"实现会拦死本人 | 已列 L-05；须按修正判定式 `(active 成员数 - 1) > max_seats` 实现（本人恒合法）|
+| pro.max_seats=0（仅使用者本人） | 若按"0=禁用全部席位"实现会拦死本人 | 已列 L-05；须按**决策 15**判定式 `(成员行数 - OWNER数) > max_seats` 实现（OWNER 恒合法）|
 | 自然月 vs 订阅周期 | 免费版无订阅锚定 | 明确自然月（本文件） |
 | quota_engine 双源 | 与 pricing.json 冲突 | P0 完成数值对齐/派生后关闭 _DEFAULT_PLAN_LIMITS |
 
