@@ -302,6 +302,49 @@ def c08_batch_50(b, q, sig, path):
     return True, "单批≤50 ✅"
 
 
+def c15_batch_limit_by_article_not_platform(b, q, sig, path):
+    """单批上限必须按「篇数」判定，不得按「平台数」（PM 决策 8 护栏 + 14b）。
+
+    背景：PM 决策记录 :202「单次批量发布**篇数**上限（≤50 **篇**/批）」、
+    :44「单批≤50 **篇**（套餐无关硬上限）」—— 口径是篇数，不是平台数。
+
+    盲区：原 [08] 只检查 `resource_quota.py` 里有没有 `BATCH_TOO_LARGE` 字样，
+    **不检查判定对象**，且**完全看不到发布路由文件**。
+    → `publishing.py` 用 `len(platforms) > 50`（平台数）判单批上限，门禁照样判绿。
+    """
+    offenders = []
+
+    # ① 发布路由里不得用「平台数」判单批上限
+    for rel in (
+        "backend/routers/publishing.py",
+        "backend/routers/batch_publish.py",
+        "backend/routers/batch_operations.py",
+    ):
+        fpath = PROJECT_ROOT / rel
+        if not fpath.exists():
+            continue
+        src = _read(fpath)
+        for m in re.finditer(r"len\(\s*platforms\s*\)\s*[><=]+", src):
+            line_start = src.rfind("\n", 0, m.start()) + 1
+            line_end = src.find("\n", m.end())
+            line = src[line_start:line_end if line_end > 0 else len(src)].strip()
+            offenders.append(f"{rel}: 单批上限按平台数判定: {line[:80]}")
+        # 文案若说「个平台」也算可疑（PM 口径是「篇」）
+        for m in re.finditer(r"单批[^\n]{0,20}个平台", src):
+            offenders.append(f"{rel}: 单批上限文案用「个平台」（PM 口径是「篇」）: {m.group(0)[:60]}")
+
+    # ② resource_quota 侧必须按 delta（本次消耗篇数）判
+    if not re.search(r"delta\s*>\s*MAX_BATCH_SIZE|delta\s*>=\s*MAX_BATCH_SIZE", b):
+        offenders.append("resource_quota.py: 未见按 delta（本次消耗篇数）判定单批上限")
+
+    if offenders:
+        return False, (
+            "单批上限必须按「篇数」判定（PM 决策 8 护栏 :202 / 14b :44），"
+            "不得按平台数: " + " | ".join(offenders[:3])
+        )
+    return True, "单批上限按篇数判定 ✅"
+
+
 def c09_reason_codes(b, q, sig, path):
     want = extract_qa_reasons(q)
     missing = [w for w in want if w not in b]
@@ -423,6 +466,7 @@ CONTRACT = [
     ("12", "发布计数禁用 user_id 兜底（组织计数唯一）", "", c12_no_user_id_fallback),
     ("13", "月度窗口不硬编码 UTC（同源 _monthly_key）", "", c13_no_hardcoded_utc_month),
     ("14", "总入口 check_resource_quota 也 4 元组 + delta", "", c14_unified_entrypoint),
+    ("15", "单批上限按「篇数」判定（非平台数）", "", c15_batch_limit_by_article_not_platform),
 ]
 
 
