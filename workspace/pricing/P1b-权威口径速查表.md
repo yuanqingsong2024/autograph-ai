@@ -1161,3 +1161,54 @@ XPASS test_p1b_org_unification.py::test_get_user_org_by_db_returns_real_plan
 
 ### 30.5 关键 HEAD
 `52130bea`（@backend 交接文档）/ `34b7e436`（关键词组织归属与额度拦截）/ `9b173180`（@qa 关键词更正为资源总量型）/ `a5a15b0b`（§24 订正）
+
+## §31 PM 决策 22 终版核销 —— 「P1b 前端零改动」成立（实测 + 范围区分）
+
+**PM 提交**：`b3342cb6`（决策 22 终版，+2/-2，已核销；在祖先链 ✅）
+
+### 31.1 四个 axios 实例全部接入错误契约（实跑，比 PM 证据覆盖面更大）
+
+| 文件 | 行号 | 实例 | 契约 |
+|---|---|---|---|
+| `frontend/src/api/client.ts` | `:67`(401) / `:78` | `service` + `aiService` | `showFriendlyError(showActions:true)` ✅ |
+| `frontend/src/utils/request.ts` | `:94` / `:111` | `service` | ✅ |
+| `frontend/src/utils/api/request.ts` | `:87` / `:104` | `service` | ✅ |
+
+→ **无 axios 实例漏接** → 「P1b 前端零改动」结论稳固 ✅
+
+### 31.2 关键词链路端到端闭合（P1b 新增 403 的实际落点）
+
+```
+api/modules/seo.ts:241  service.post('/seo/keywords/track')
+  → api/client.ts service → 响应拦截器
+  → error-handler.ts:252  PLAN_LIMIT_EXCEEDED
+  → 标题「资源总量超限」+ 动作「升级套餐以增加资源额度」
+  → :487 在升级引导名单内 ✅
+```
+→ 后端抛 403 `PLAN_LIMIT_EXCEEDED` 时前端**自动弹升级引导**（决策 22 否决 B「前端另立任务」的核心依据）✅
+
+### 31.3 第 8 档前后端闭环（PM 只确认前端侧，指挥官补验后端）
+
+| 层 | 位置 | 状态 |
+|---|---|---|
+| 后端异常类 | `backend/services/resource_quota.py:212-227`（`code="PLAN_IDENTITY_MISSING"`, `status_code=401`）| ✅ |
+| 后端 raise 点 | `backend/services/batch_publish_service.py:133` | ✅ |
+| 前端映射 | `error-handler.ts:276` errorType + `:494-497` `isLoginRequired` → **引导重新登录** | ✅ |
+
+### 31.4 ⭐⭐ 范围区分（防止再被混为一谈）
+
+| 结论 | 范围 | 状态 |
+|---|---|---|
+| 「P1b 前端**零改动**」 | 错误契约 / 拦截 / 归属提示 | ✅ 成立 |
+| 「P1b **定价页文案**」 | Daniel 口径商业文案（free ¥0 / 套餐中文名 / **只留信用卡**）| 🔄 @frontend 执行中，**不属于**「零改动」范围 |
+
+### 31.5 指挥官认领的事实性失误
+- `save_keywords`（repository 死代码函数名）≠ `saved_keywords`（表名）—— 术语混用
+- `find` 大小写坑（`find` vs `FIND` / `saved_keywords` vs `SaveKeywords`）
+→ 均记入进展记录，不留误导。
+
+### 31.6 P1b 剩余未落地（截至本节）
+1. ⭐ **B 形态**（架构 §6.10 / 决策 29）：`_persist_usage`（`quota_engine.py:385-450`）仍 A 形态 + 无 Redis→DB 幂等重建路径 —— **最后一块硬骨头**
+2. 剩余 2 条 xfailed：删除后额度释放（须**实时 COUNT**）/ `get_user_org` 补 `ORDER BY joined_at ASC`
+3. 定价页文案（@frontend）
+4. 冻结态验收归 P2（决策 31）
