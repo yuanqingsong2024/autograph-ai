@@ -1,0 +1,300 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+P1a 资源总量型 3 维 —— checker 纯逻辑单元测试（适配 @backend 真实接口）
+
+被测接口（backend/services/resource_quota_service.py，已实现）：
+    check_resource_quota(db_manager, feature, user_id, org_id, delta=1)
+        → (allowed: bool, current: int, limit: int, plan_id: str)
+    check_website_quota(db_manager, org_id, limit, delta=1)
+    check_seat_quota(db_manager, org_id, limit, delta=1)
+    check_publish_quota(db_manager, org_id, limit, month_start, delta=1)
+
+覆盖：
+- 网站（max_websites）：brand_profiles 按 org + status='active' 计数；archived 释放
+- 席位（max_seats）：`(成员行数 - 排除OWNER数) > max_seats`；max_seats=0 仅本人特例
+- 发布（max_publish_per_month）：COUNT(DISTINCT content_id) 按月窗口；content_id 去重
+
+确定性测法（指挥官采纳）：
+> 构造「DB 里 count = limit-1」的状态 + 连续调两次 checker，断言第二次 False。
+不依赖 SQLite 锁的脆弱行为。造数即真实插库（SQLite），符合被测代码真实路径。
+"""
+import datetime
+
+import pytest
+
+from backend.core.database_config import db_manager
+from backend.services import resource_quota_service as rq
+
+
+def _ensure_publish_org_column():
+    """确保 publish_records.organization_id 列存在（幂等）。
+
+    @backend 的迁移 011_add_publish_org_id.py 是独立脚本，未纳入 alembic 链，
+    conftest 的临时测试库（alembic upgrade head + create_all）不会包含该列。
+    本 helper 在测试内幂等补列，否则发布维度用例无法构造数据。
+    若后续迁移纳入 alembic，本 helper 自动空转（列已存在）。
+    """
+    try:
+        db_manager.execute_update(
+            "ALTER TABLE publish_records ADD COLUMN organization_id INTEGER"
+        )
+    except Exception:
+        pass  # 列已存在 → 幂等
+
+
+_ensure_publish_org_column()
+
+
+# ---------------------------------------------------------------------------
+# 真实插库 fixtures（SQLite；测试后不回滚依赖清理，这里用唯一 org_id 隔离）
+# ---------------------------------------------------------------------------
+
+def _next_org_id():
+    return int(datetime.datetime.now().timestamp() * 1000) % 1000000
+
+
+@pytest.fixture
+def org_id():
+    return _next_org_id()
+
+
+@pytest.fixture
+def org_user_id(org_id):
+    return org_id + 900000
+
+
+def _insert_organization(org_id, plan):
+    db_manager.execute_update(
+        "INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)",
+        [org_id, f"test-org-{org_id}", plan],
+    )
+
+
+def _cleanup_org(org_id):
+    for table in ("publish_records", "organization_members", "brand_profiles"):
+        db_manager.execute_update(f"DELETE FROM {table} WHERE organization_id = ?", [org_id])
+    db_manager.execute_update("DELETE FROM organizations WHERE id = ?", [org_id])
+
+
+@pytest.fixture(autouse=True)
+def _setup_cleanup(org_id):
+    yield
+    _cleanup_org(org_id)
+
+
+def _seed_websites(org_id, count):
+    for i in range(count):
+        db_manager.execute_update(
+            "INSERT INTO brand_profiles (user_id, organization_id, name, status) "
+            "VALUES (?, ?, ?, 'active')",
+            [1, org_id, f"wp-{org_id}-{i}"],
+        )
+
+
+def _archive_one_website(org_id):
+    rows = db_manager.execute_query(
+        "SELECT id FROM brand_profiles WHERE organization_id = ? AND status='active' LIMIT 1",
+        [org_id],
+    )
+    if rows:
+        db_manager.execute_update(
+            "UPDATE brand_profiles SET status='archived' WHERE id = ?", [rows[0]["id"]]
+        )
+
+
+def _seed_members(org_id, owners, members):
+    uid = org_id + 100000 + (int(datetime.datetime.now().microsecond) % 50000)
+    for _ in range(owners):
+        db_manager.execute_update(
+            "INSERT INTO organization_members (organization_id, user_id, role) VALUES (?, ?, 'owner')",
+            [org_id, uid],
+        )
+        uid += 1
+    for _ in range(members):
+        db_manager.execute_update(
+            "INSERT INTO organization_members (organization_id, user_id, role) VALUES (?, ?, 'member')",
+            [org_id, uid],
+        )
+        uid += 1
+
+
+def _seed_publish(org_id, contents, with_publish_time=True):
+    now = datetime.datetime.utcnow().isoformat()
+    month_start = datetime.datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+    for cid, platform in contents:
+        if with_publish_time:
+            db_manager.execute_update(
+                "INSERT INTO publish_records (user_id, organization_id, content_id, platform, "
+                "status, publish_time, created_at) VALUES (?, ?, ?, ?, 'success', ?, ?)",
+                [1, org_id, cid, platform, now, now],
+            )
+        else:
+            # 失败发布：publish_time=NULL，created_at 在当月初（确保计入月度窗口）
+            db_manager.execute_update(
+                "INSERT INTO publish_records (user_id, organization_id, content_id, platform, "
+                "status, publish_time, created_at) VALUES (?, ?, ?, ?, 'failed', NULL, ?)",
+                [1, org_id, cid, platform, month_start],
+            )
+
+
+# ---------------------------------------------------------------------------
+# 网站维度（PM 决策 6 + 14c）
+# ---------------------------------------------------------------------------
+
+class TestWebsiteQuota:
+    def test_website_first_allowed(self, org_id):
+        _insert_organization(org_id, "free")
+        allowed, current, limit, reason = rq.check_resource_quota(
+            db_manager, "website", 1, org_id, 1
+        )
+        assert allowed is True
+        assert limit == 1
+        assert current == 0
+
+    def test_website_at_limit_rejects_next(self, org_id):
+        """确定性并发：count=limit-1 → 第 limit 个允许 → 第 limit+1 个拒绝"""
+        _insert_organization(org_id, "free")
+        ok1, _, _, _ = rq.check_resource_quota(db_manager, "website", 1, org_id, 1)
+        assert ok1 is True
+        _seed_websites(org_id, 1)  # 模拟已创建 1 个（count=limit）
+        ok2, _, _, _ = rq.check_resource_quota(db_manager, "website", 1, org_id, 1)
+        assert ok2 is False, "count=limit 时下一次创建应拒绝"
+
+    def test_website_archived_releases_quota(self, org_id):
+        """PM 决策 14c：archived 不占 max_websites"""
+        _insert_organization(org_id, "free")
+        _seed_websites(org_id, 1)
+        ok1, _, _, _ = rq.check_resource_quota(db_manager, "website", 1, org_id, 1)
+        assert ok1 is False  # 1 active 已到 free 上限
+        _archive_one_website(org_id)
+        ok2, current, _, _ = rq.check_resource_quota(db_manager, "website", 1, org_id, 1)
+        assert ok2 is True and current == 0, "归档后应释放额度"
+
+    def test_website_enterprise_unlimited(self, org_id):
+        _insert_organization(org_id, "enterprise")
+        _seed_websites(org_id, 10)
+        allowed, _, limit, _ = rq.check_resource_quota(db_manager, "website", 1, org_id, 1)
+        assert allowed is True
+        assert limit == -1
+
+
+# ---------------------------------------------------------------------------
+# 席位维度（PM 决策 1 + 14 派生；排除 OWNER）
+# ---------------------------------------------------------------------------
+
+class TestSeatQuota:
+    def test_seat_agency_eleventh_allowed(self, org_id):
+        """agency(10) 排除 OWNER：第 11 人允许"""
+        _insert_organization(org_id, "agency")
+        _seed_members(org_id, owners=1, members=9)   # 排除 OWNER 后 9=limit-1
+        allowed, current, limit, _ = rq.check_resource_quota(db_manager, "seat", 1, org_id, 1)
+        assert allowed is True
+        assert limit == 10
+        assert current == 9
+
+    def test_seat_agency_twelfth_rejected(self, org_id):
+        """排除 OWNER 后 count=10=limit → 第 11 个新增拒绝（含等号）"""
+        _insert_organization(org_id, "agency")
+        _seed_members(org_id, owners=1, members=10)
+        allowed, current, _, _ = rq.check_resource_quota(db_manager, "seat", 1, org_id, 1)
+        assert allowed is False, "count=limit 时新增应拒绝"
+        assert current == 10
+
+    def test_seat_free_max_zero_owner_only_allowed(self, org_id):
+        """free.max_seats=0（仅本人）：delta=0（不加人，状态检查）→ 允许；delta=1（加 1 人）→ 拒绝
+
+        注意：直接调 check_seat_quota 验证 PM 判定式（(成员-OWNER) > max_seats）。
+        统一入口 check_resource_quota 对 limit==0 会短路「0=禁用」，与 PM 决策 5 的
+        seats=0「仅本人」特例语义冲突 —— 该差异已记录到 workspace/pricing/阻塞说明.md。
+        """
+        _insert_organization(org_id, "free")
+        _seed_members(org_id, owners=1, members=0)
+        allowed0, current0, limit, reason0 = rq.check_seat_quota(
+            db_manager, org_id, "free", 0, True
+        )
+        assert allowed0 is True, "仅本人（OWNER）状态应允许"
+        assert limit == 0
+        assert current0 == 0
+        allowed1, _, _, _ = rq.check_seat_quota(
+            db_manager, org_id, "free", 1, True
+        )
+        assert allowed1 is False, "max_seats=0 时试图新增 1 人应拒绝"
+
+    def test_seat_free_two_members_rejected(self, org_id):
+        """free.max_seats=0：OWNER+1 成员 → 拒绝"""
+        _insert_organization(org_id, "free")
+        _seed_members(org_id, owners=1, members=1)
+        allowed, _, _, _ = rq.check_resource_quota(db_manager, "seat", 1, org_id, 1)
+        assert allowed is False, "max_seats=0 时新增 1 席位应拒绝"
+
+    def test_seat_concurrency_second_rejected(self, org_id):
+        """确定性并发：count=limit-1（排除 OWNER 后 9=9）→ 第二次新增拒绝"""
+        _insert_organization(org_id, "agency")
+        _seed_members(org_id, owners=1, members=9)
+        ok1, _, _, _ = rq.check_resource_quota(db_manager, "seat", 1, org_id, 1)
+        assert ok1 is True
+        _seed_members(org_id, owners=1, members=10)  # 模拟并发已插入 1 行（重置后 10 个成员）
+        ok2, _, _, _ = rq.check_resource_quota(db_manager, "seat", 1, org_id, 1)
+        assert ok2 is False, "并发第二个应拒绝（资源总量型特有）"
+
+
+# ---------------------------------------------------------------------------
+# 发布维度（PM 决策 9/13/14/14b）
+# ---------------------------------------------------------------------------
+
+class TestPublishQuota:
+    def test_publish_distinct_content_dedupe(self, org_id):
+        """决策 9/13：content_id 去重——一篇发 3 平台记 1 次"""
+        _insert_organization(org_id, "pro")
+        _seed_publish(org_id, [(1, "weibo"), (1, "wechat"), (2, "x"), (2, "weibo")])
+        allowed, current, limit, _ = rq.check_resource_quota(db_manager, "publish", 1, org_id, 1)
+        assert limit == 100
+        assert current == 2, "content_id 去重后 current 应为 2"
+
+    def test_publish_free_zero_rejected(self, org_id):
+        """决策 14b：free.max_publish=0 → 一律拒绝"""
+        _insert_organization(org_id, "free")
+        allowed, current, limit, _ = rq.check_resource_quota(db_manager, "publish", 1, org_id, 1)
+        assert allowed is False
+        assert limit == 0
+
+    def test_publish_at_limit_rejects_next(self, org_id):
+        """确定性并发：count=99（=limit-1）→ 第 100 允许 → 第 101 拒绝"""
+        _insert_organization(org_id, "pro")
+        _seed_publish(org_id, [(i, "weibo") for i in range(99)])
+        ok1, _, limit, _ = rq.check_resource_quota(db_manager, "publish", 1, org_id, 1)
+        assert ok1 is True
+        assert limit == 100
+        _seed_publish(org_id, [(999, "weibo")])  # 模拟第 100 篇已写入
+        ok2, _, _, _ = rq.check_resource_quota(db_manager, "publish", 1, org_id, 1)
+        assert ok2 is False, "count=limit 时下一批应拒绝"
+
+    def test_publish_batch_over_50_rejected(self, org_id):
+        """PM 决策 14b：单批 ≤50（套餐无关硬上限）——agency 月度 -1（不限总量）仍须拒绝单批 51
+
+        契约形态（scripts/p1a_contract_check.py [01][03][06][08]）：
+          check_publish_quota(db, org_id, plan_id, month_start, amount) -> (allowed, usage, limit, reason)
+        直接调 checker（不绕统一入口），确保测到真实路径。
+        PM 决策记录 :44 / :192：不限的是**月度总量**，单批上限依然生效——发 200 篇需 4 批。
+        """
+        from backend.services.resource_quota import check_publish_quota
+
+        _insert_organization(org_id, "agency")
+        # 位置参数传值（第 5 参 = delta/amount，@backend 参数名在途漂移——不依赖关键字名）
+        allowed, usage, limit, reason = check_publish_quota(
+            db_manager, org_id, "agency", None, 51
+        )
+        assert allowed is False, "单批 51 篇应拒绝（BATCH_TOO_LARGE，套餐无关）"
+        assert limit == -1, "agency 月度总量不限（max_publish_per_month=-1）"
+        assert usage == 0
+        assert reason == "BATCH_TOO_LARGE", (
+            f"reason 应为 BATCH_TOO_LARGE（契约 [08]），实际 {reason!r}"
+        )
+
+    def test_publish_time_preferred_over_created_at(self, org_id):
+        """决策 12：publish_time 优先，为空回退 created_at（失败也计入）"""
+        _insert_organization(org_id, "pro")
+        _seed_publish(org_id, [(1, "weibo")], with_publish_time=False)
+        allowed, current, _, _ = rq.check_resource_quota(db_manager, "publish", 1, org_id, 1)
+        assert current == 1, "created_at 回退应计入月度窗口"

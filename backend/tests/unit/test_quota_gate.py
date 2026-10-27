@@ -228,8 +228,13 @@ async def test_quota_subject_org_isolation():
     assert subject.key != subject2.key
 
 
-def test_normalize_plan_legacy_mapping():
-    """读取侧兼容映射：存量 personal/team 归一化为 pro/agency（PM 决策 4）"""
+def test_normalize_plan_legacy_mapping(caplog):
+    """读取侧兼容映射：存量 personal/team 归一化为 pro/agency（PM 决策 4）
+
+    未知 plan 按 PM 决策 8b 降级为 free 并产生告警（降级但不沉默）。
+    """
+    import logging
+
     from backend.services.org_context import _normalize_plan
 
     assert _normalize_plan("personal") == "pro"
@@ -240,4 +245,12 @@ def test_normalize_plan_legacy_mapping():
     assert _normalize_plan("enterprise") == "enterprise"
     assert _normalize_plan(None) == "free"
     assert _normalize_plan("") == "free"
-    assert _normalize_plan("unknown_plan") == "unknown_plan"
+    # PM 决策 8b：未知 plan 按 free 降级 + 告警（原断言 "unknown_plan" 编码的是决策 8b 之前的旧语义）
+    # 注：项目 logging Formatter 给 levelname 加 ANSI 颜色码（\x1b[33mWARNING\x1b[0m），
+    #     故用 levelno（数值）判断级别，不用 levelname 字符串。
+    with caplog.at_level("WARNING", logger="backend.services.org_context"):
+        assert _normalize_plan("unknown_plan") == "free"
+    assert any(
+        r.levelno == logging.WARNING and "未知 plan" in r.getMessage()
+        for r in caplog.records
+    ), "PM 决策 8b：未知 plan 降级必须产生 warning 告警（降级但不沉默）"

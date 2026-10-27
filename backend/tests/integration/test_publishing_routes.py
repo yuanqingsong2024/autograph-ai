@@ -316,12 +316,21 @@ class TestPublishingRoutesIntegration:
             return {"id": 3}
 
         def mock_execute_query(query, params):
-            if "FROM generated_content" in query:
+            lower = (query or "").lower()
+            if "from generated_content" in lower:
                 return [{
                     "title": "已审批文章",
                     "content": "正文内容",
                     "approval_status": "approved",
                 }]
+            # P1a 方案 A：预检链（get_user_org_id → get_org_plan → count_*）需返回
+            # pro 组织归属，否则 user 3 回落 free → max_publish=0 被拦（非本用例意图）。
+            if "from users" in lower and "organization_id" in lower:
+                return [{"organization_id": 1}]
+            if "from organizations" in lower and "plan" in lower:
+                return [{"plan": "pro"}]
+            if lower.lstrip().startswith("select count("):
+                return [{"c": 0}]
             return []
 
         class MockContentFilter:

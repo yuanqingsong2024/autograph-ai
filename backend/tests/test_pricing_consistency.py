@@ -1068,7 +1068,7 @@ def _is_plan_id_context(line: str, legacy_id: str) -> bool:
         return False  # 兼容映射：存量数据读取侧的必要实现，不是残留
     patterns = [
         rf"plan\s*[:=]{{1,2}}\s*['\"]{legacy_id}['\"]",
-        rf"""['"]{legacy_id}['"]\s*:\s*[{{\[0-9"'\-]""",
+        rf"""['\"]{legacy_id}['\"]\s*:\s*[{{\\[0-9\"'\-]""",
         rf"plan_id\s*[:=]{{1,2}}\s*['\"]{legacy_id}['\"]",
         rf"PLAN_LIMITS[^\n]*{legacy_id}",
         rf"planLabel[^\n]*{legacy_id}",
@@ -1080,12 +1080,49 @@ def _is_plan_id_context(line: str, legacy_id: str) -> bool:
     return False
 
 
+#: 前端测试「兼容映射测试块」的标题标记：命中则对该块内旧 plan id 行豁免。
+#:
+#: 背景（@orchestrator 2026-10-27 实跑）：@frontend 在 pricing-p0.spec.ts 故意用
+#: `plan: "personal"` / `plan: "team"` 构造**旧组织数据**，验证 normalizePlanId /
+#: getPlanName 的读取侧兼容映射（personal→pro、team→agency）。这些是**合法测试数据**，
+#: 不是残留。但整目录豁免会放过"前端测试里真出现旧 id 残留"的情况，故采用**块级豁免**：
+#: 仅豁免标题含兼容映射标记的 it/describe 块；其余块（含全部生产代码）仍严格扫描。
+_FRONTEND_COMPAT_TEST_BLOCK_MARKERS = (
+    "normalizePlanId", "getPlanName", "isValidPlanId",
+    "旧 plan id", "旧 id", "兼容", "legacy", "Legacy", "LEGACY",
+)
+
+
+def _extract_test_block_title(line: str) -> Optional[str]:
+    """从 it(/describe(/test( 行提取测试块标题（首个字符串参数）；非块标题行返回 None。"""
+    m = re.search(r"\b(?:it|describe|test)\s*\(\s*(['\"])(?P<title>.*?)\1", line)
+    return m.group("title") if m else None
+
+
 @pytest.mark.smoke
 def test_no_legacy_plan_id_usage():
     """新增校验 2：全库不应再把 personal / team 当作 plan id 使用"""
     violations: List[str] = []
     for path, content in iter_scan_files(PLAN_ID_SCAN_EXEMPT_PATHS):
+        rel = path.relative_to(PROJECT_ROOT)
+        rel_str = str(rel)
+        # 仅前端测试目录启用块级豁免；其余路径一律严格扫描
+        frontend_test = rel_str.startswith("frontend/src/test/")
+        block_compat: bool = False  # 当前 it/describe 块是否为兼容映射测试块
         for lineno, line in _comment_stripped_lines(path, content):
+            if frontend_test:
+                title = _extract_test_block_title(line)
+                if title is not None:
+                    # 遇新测试块标题 → 更新块兼容状态
+                    block_compat = any(
+                        m in title for m in _FRONTEND_COMPAT_TEST_BLOCK_MARKERS
+                    )
+                elif line.strip().endswith("});"):
+                    # 测试块闭合 → 重置（避免上一个兼容块状态泄漏到后续普通块）
+                    block_compat = False
+                if block_compat:
+                    # 前端兼容映射测试块内：旧 plan id 是合法测试数据，豁免
+                    continue
             low = line.lower()
             for legacy_id in LEGACY_PLAN_IDS:
                 if legacy_id not in low:
@@ -1094,7 +1131,6 @@ def test_no_legacy_plan_id_usage():
                     continue  # 普通业务词，跳过
                 if any(ctx in line for ctx in _PLAN_ID_ALLOWLIST_CONTEXT):
                     continue
-                rel = path.relative_to(PROJECT_ROOT)
                 violations.append(
                     f"{rel}:{lineno}: 旧 plan id '{legacy_id}' → {line.strip()[:110]}"
                 )

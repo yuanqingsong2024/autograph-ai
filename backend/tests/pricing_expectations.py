@@ -287,6 +287,13 @@ SCAN_EXEMPT_PATHS: Dict[str, str] = {
 #:
 #: 注意：`backend/tests` **不**在 plan id 豁免里 —— 测试代码引用旧 plan id
 #: 同样是残留，需与生产代码一并整改。
+#:
+#: 注意：`frontend/src/test` **也不**在此目录豁免表 —— 前端测试故意用旧 plan id
+#: 构造数据验证 normalizePlanId 兼容映射（personal→pro / team→agency，
+#: PM 决策 4 读取侧兼容）属合法测试姿势，但为防「测试里真残留旧 id 不被发现」，
+#: 采用**块级豁免**（仅在 it/describe 标题含兼容映射标记的块内放行），
+#: 逻辑见 test_pricing_consistency.py 的 _FRONTEND_COMPAT_TEST_BLOCK_MARKERS。
+#: 生产代码（frontend/src 非 test）不受任何豁免，旧 id 残留必红。
 PLAN_ID_SCAN_EXEMPT_PATHS: Dict[str, str] = {
     "workspace": "QA 报告引用旧 id 描述待修项",
     "docs/design": "架构方案文档列出待清理的旧 id",

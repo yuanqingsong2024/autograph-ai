@@ -11,14 +11,35 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 
 class FakeDbManager:
-    """用于测试的假数据库管理器"""
+    """用于测试的假数据库管理器
 
-    def __init__(self):
+    方案 A（2026-10-27 @orchestrator 协调）：4 个发布流程用例原本用 free 档账号，
+    `free.max_publish_per_month = 0`（Daniel 定稿）会被 P1a 发布额度预检拦下。
+    测试意图是「发布流程分支」（未配置/无适配器/成功/失败），不是「额度拦截」——
+    额度拦截由 test_p1a_* 系列单独覆盖。故本 fake_db 预置一个 **pro 套餐组织**
+    （用户 1 → 组织 1 → plan='pro'），并让 COUNT 查询返回 0（本月未发布），
+    使预检放行。其余查询保持原默认行为。
+    """
+
+    def __init__(self, org_id=1, org_plan="pro"):
         self.queries = []
         self.update_records = []
+        # 方案 A：预置 pro 套餐组织（用户 1 属于组织 1）；free 变体传 (None, None) 回落免费档
+        self._org_id = org_id
+        self._org_plan = org_plan
 
     def execute_query(self, query: str, params=None):
         self.queries.append((query, params))
+        lower = (query or "").lower()
+        # 用户→组织归属查询（get_user_org_id）
+        if "from users" in lower and "organization_id" in lower:
+            return [{"organization_id": self._org_id}] if self._org_id else []
+        # 组织→套餐查询（get_org_plan）
+        if "from organizations" in lower and "plan" in lower:
+            return [{"plan": self._org_plan}] if self._org_plan else []
+        # COUNT 聚合查询（count_*：brand_profiles / publish_records）
+        if lower.lstrip().startswith("select count("):
+            return [{"c": 0}]
         return [{"title": "t", "content": "c"}]
 
     def execute_update(self, query: str, params=None):
@@ -116,8 +137,8 @@ class TestPublishContent:
 
         assert len(fake_db.update_records) == 1
         query, params = fake_db.update_records[0]
-        assert params[5] == "platform not configured or not enabled"
-        assert params[4] == "failed"
+        assert params[6] == "platform not configured or not enabled"
+        assert params[5] == "failed"
 
     async def test_configured_but_no_adapter_returns_failed(
         self,
@@ -158,8 +179,8 @@ class TestPublishContent:
 
         assert len(fake_db.update_records) == 1
         query, params = fake_db.update_records[0]
-        assert "no publish adapter" in params[5]
-        assert params[4] == "failed"
+        assert "no publish adapter" in params[6]
+        assert params[5] == "failed"
 
     async def test_adapter_returns_success(
         self,
@@ -210,7 +231,7 @@ class TestPublishContent:
 
         assert len(fake_db.update_records) == 1
         query, params = fake_db.update_records[0]
-        assert params[4] == "success"
+        assert params[5] == "success"
 
     async def test_adapter_returns_failure(
         self,
@@ -256,8 +277,8 @@ class TestPublishContent:
 
         assert len(fake_db.update_records) == 1
         query, params = fake_db.update_records[0]
-        assert "认证失败" in params[5]
-        assert params[4] == "failed"
+        assert "认证失败" in params[6]
+        assert params[5] == "failed"
 
     async def test_missing_content_id_raises_400(self):
         """测试缺少 content_id 时抛出 400 错误"""
@@ -288,3 +309,66 @@ class TestPublishContent:
             await publish_content({}, current_user={"id": 1})
 
         assert exc_info.value.status_code == 400
+
+    async def test_free_plan_publish_rejected_with_quota_error(self):
+        """指挥官口径（2026-10-27）：free 档发布 → 明确额度拒绝（429 PLAN_QUOTA_EXCEEDED，非 500）
+
+        free.max_publish_per_month = 0（Daniel 定稿）：免费版不能发布。
+        发布月度超限属**频次型**（429），不是资源总量型（403）。
+        本用例断言 free 档发布必须抛"明确的配额拒绝"（带 status_code 的异常类），
+        绝不是 500 系统错误 —— 防住「商业限制被报成系统故障」的回归。
+
+        TDD 说明：当前 @backend 的 check_and_raise 统一抛 403 PLAN_LIMIT_EXCEEDED
+        （资源型入口未按维度分流），与指挥官口径「发布=频次型=429」不一致 → **预期红灯**，
+        等 @backend 按 403/429 口径拆分后转绿。
+        """
+        from backend.routers.publishing import publish_content
+
+        fake_db = FakeDbManager(org_id=None, org_plan=None)  # 无组织 → 回落 free
+        fake_filter = MagicMock()
+        fake_filter.check_content.return_value = (True, [])
+        fake_platform = MagicMock()
+        fake_platform.get_user_platform_configs.return_value = {
+            "platforms": {
+                "weibo": {
+                    "configured": True,
+                    "enabled": True,
+                    "platform_info": {"name": "微博"},
+                }
+            }
+        }
+
+        with patch(
+            "backend.services.sqlite_platform_config_service.SQLitePlatformConfigService",
+            return_value=fake_platform,
+        ):
+            with patch(
+                "backend.services.content_filter.get_content_filter",
+                return_value=fake_filter,
+            ):
+                with patch.object(
+                    __import__(
+                        "backend.routers.publishing", fromlist=["db_manager"]
+                    ),
+                    "db_manager",
+                    fake_db,
+                ):
+                    with pytest.raises(Exception) as exc_info:
+                        await publish_content(
+                            {"content_id": 1, "platform": "weibo"},
+                            current_user={"id": 1},
+                        )
+
+        exc = exc_info.value
+        # 必须是明确的额度拒绝（带 status_code 的异常类），不是 500 系统错误
+        status = getattr(exc, "status_code", None)
+        assert status is not None, (
+            f"free 档发布应抛带 status_code 的配额异常（非 500），实际 {type(exc).__name__}"
+        )
+        # 指挥官口径：发布月度超限属频次型 → 429（不是 403 资源型）
+        assert status == 429, (
+            f"发布月度超限属频次型 → 应 429，实际 {status}"
+        )
+        assert getattr(exc, "code", None) == "PLAN_QUOTA_EXCEEDED", (
+            f"error_code 应为 PLAN_QUOTA_EXCEEDED，实际 {getattr(exc, 'code', None)}"
+        )
