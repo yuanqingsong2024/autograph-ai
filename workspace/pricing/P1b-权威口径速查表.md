@@ -874,3 +874,43 @@ except Exception as exc:
 - 禁改 `backend/tests/**`（@qa 地盘）
 - 禁 `git add -A` / `git add .`；提交前必须 `git diff --cached --stat` 核对清单
 - `quota_engine` 的 `keyword_expand`（关键词**扩展功能**，另一语义）与 `max_keywords`（关键词**存量追踪**）**禁止混用**（§15 / 决策 15）
+
+---
+
+## §24 data.plan 口径裁定（P1a/P1b 冲突 —— 两边都错，权威口径=AC-29）
+
+> 触发：@backend 改 `QuotaExceededError` 后全量 **2 failed**（实跑复现）
+> - `test_p1a_error_contract.py::test_error_response_has_plan_name_chinese`
+> - `test_quota_gate.py::test_quota_exceeded_response_format`
+
+### 24.1 权威口径（两处独立文档一致）
+
+| 字段 | 值 | 来源 |
+|---|---|---|
+| `data.plan` | **套餐中文名**（免费版/专业版/代理版/企业版） | 需求文档 **AC-29** + 决策记录缺口 2 修法（`:673`） |
+| `data.plan_id` | **机器码**（free/pro/agency/enterprise） | 同上 |
+
+P1a 旧契约 `test_error_response_has_plan_name_chinese:63`
+`assert data.plan in ("免费版","专业版","代理版","企业版","定制")` → **与 AC-29 同向，正确，不得改动**。
+
+### 24.2 三方偏差（全部为真问题，已各自发单）
+
+| 方 | 偏差 | 处置 |
+|---|---|---|
+| @backend | `data.plan` 填 `plan or "free"` = **英文机器码** → 违反 AC-29，打红 P1a | 改为 `data.plan = PLAN_NAMES_CN[plan]`（中文名）、`data.plan_id = plan`（英文） |
+| @qa | 新断言 `data.plan == "pro"` → 与 AC-29 相反 | 改 `data.plan == "专业版"` 且 `data.plan_id == "pro"` |
+| @qa | P1a 旧断言要求 message 含 `'ai_generation'`/`'配额'`/`'exceeded'` → 与 P1b 新模板「额度已用完」冲突 | 改为校验**新契约模板**（含「额度已用完」「已用」「额度将于下月1日重置，或升级套餐立即提升。」且不含英文 feature 名） |
+
+### 24.3 ⭐ 硬约束：不得为迁就旧断言往文案塞英文
+
+`test_message_has_no_english_feature_name`（P1a 严格契约）要求 message **不得含英文 feature 名**。
+→ **禁止**在 `QuotaExceededError` 文案里加「配额」二字或塞 `ai_generation` 来满足旧断言 —— 那会直接打红 P1a 严格契约。
+
+### 24.4 `PlanQuotaExceededError` 子类同步
+
+该类走 `_build_error_details(...)`（`resource_quota.py`），details 的 `data.plan` 同样必须中文名 + `plan_id` 机器码，**一并对齐**（否则出现「基类对了、子类错」的分裂契约）。
+
+### 24.5 关联结论
+
+- `data.plan`（中文名）与 `data.plan_id`（机器码）**语义不同，不可互换** —— 前端 `planNames.ts` 靠 `plan_id` 映射出中文名。
+- 冲突的根源是「同一个字段被两份契约用不同语义表达」；裁定依据 = **AC-29（PM 需求文档）**，且与 P1a 旧契约同向 → 三方统一到 AC-29。
