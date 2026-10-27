@@ -548,3 +548,41 @@ REASON_UNKNOWN_PLAN    = 'UNKNOWN_PLAN'
 - `revision = "p1b_quota_usage_v1"`、`down_revision = "p1a_publish_batch_id_v1"` → **挂对** ✅
 - 实跑 `alembic heads`（隔离库 `SQLITE_DATABASE_FILE`）→ **`p1b_quota_usage_v1 (head)` 单 head** ✅
 - 链路：`p1b_quota_usage_v1` → `p1a_publish_batch_id_v1` → `p1a_org_ownership_v1` → `p1a_publish_org_id_v1` → `geo_mentions_sentiment_v1` ✅
+
+
+---
+
+## 17. ⭐ P1b 批次 1 双写实跑验收（2026-10-28 指挥官实跑，隔离库）
+
+### 17.1 @backend 实现位置与做法
+- `backend/services/quota_engine.py:389-425` 新增 `_persist_usage(subject, feature, amount)`
+- 挂载点 `:440` `consume_or_raise` 成功路径 → **memory / redis 都写** ✅
+- 原子自增用 `ON CONFLICT(subject_type,subject_id,feature,month) DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count` ✅（不是 INSERT 冲突忽略）
+- 失败处理 `:424`：`logger.error(...)`，**不回滚**
+
+### 17.2 实跑结果（隔离库 `SQLITE_DATABASE_FILE`，`QUOTA_REDIS_ENABLED=0`）
+```
+redis_enabled = False
+① memory 模式消耗 1 次 → quota_usage: [('org',123,'ai_generation','2026-10',1)]   ✅
+② 再消耗 2 次 → usage_count = 3（1+2）                                          ✅ 原子自增，不丢不重
+③ DB 写失败 → consume_or_raise 仍返回「成功」，DB 计数停在 3 不变                  ⚠️
+```
+→ **① 是「静默失效防线」**（决策 24 最危险失效模式：memory 默认模式下 quota_usage 恒空 → 额度永不超）→ **通过** ✅
+→ **② 原子自增 + 唯一键冲突自增** → **通过** ✅
+→ **③ 消耗点全成功或全回滚（PM §2.2 约束 ③）→ 未落地**（当前只实现 ①②）
+
+### 17.3 ③ 的三种形态（**@architect 裁定中**，我倾向 B）
+| 形态 | 顺序 | DB/Redis 失败后果 | 风险方向 |
+|---|---|---|---|
+| **A（当前）** | 先扣 Redis/memory → 后写 DB | DB 少计 | 权威源长期漂移；用户可多用一点（不误拦） |
+| **B（我倾向）** | 先写 DB（权威）→ 后扣 Redis | Redis 失败 → 缓存丢失 | 与决策 24「Redis 可从 DB 幂等重建」自洽 → 天然一致、无需回滚、**不多计** |
+| **C** | 严格全成功或全回滚 | 需跨存储真事务 | SQLite/PG 下 Redis 难参与本地事务 → 成本高 |
+
+→ **裁定结果以 `docs/design/architecture-pricing-p1.md` 新增节（§6.10）为准**；@pm 需据此修订 §2.2 ③ 措辞。
+
+### 17.4 其他实跑核验 ✅
+- `db_manager.execute_update` 存在（`backend/core/database_config.py:172`）
+- PG 分支**有** `?` → `:param_N` 转换（`:243-248`）→ **双库兼容** ✅
+- SQLite 3.51.2 支持 `ON CONFLICT ... DO UPDATE`；冲突自增实测 = 3 ✅
+- `alembic heads` = **单 head** `p1b_quota_usage_v1` ✅
+- `quota_engine` 无 FastAPI 依赖注入上下文 → 用 `db_manager` 写，**未改 `require_quota` 签名** ✅ 符合约束
