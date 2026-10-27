@@ -2782,3 +2782,56 @@ HEAD 3b2a6314
 - **路径 1（推荐）**：P1a 只改 `PublishRecord` 路径（**发布计数唯一事实源**，越权删它 = 计数归零 = 免费版无限发布），
   `GeneratedContent`/`CollectedData` 暂按用户级 + 明确标注 → 归 P1b（与决策 20 的 Redis/DB 兜底改造一起做，省一次写入点返工）
 - **路径 2**：全量方案甲（补列 + alembic 迁移 + 回填 + 写入点补齐 + 4 处过滤改造），要求回我迁移路径 + `alembic heads` 单 head 证明 + 写入点清单
+
+
+---
+
+## 二十三、2026-10-27 19:00 · PM 拍板 batch_id 兜底 + 我实测出硬前提并纠正两处误判
+
+### PM 拍板内容
+「A 先止血（P1a 落地）+ B 根治（P1b/P2），但 A 的兜底键从 `-id` 改为 `-batch_id`」+ 文案模板/定价页归属确认 + 决策 11/12/13 现状确认。
+
+### ⭐ 我实跑纠正 PM 两处基于旧快照的判断
+| PM 判断 | 实跑结果 | 结论 |
+|---|---|---|
+| 「content_id=NULL 批量免费」 | `resource_quota.py:296-309` 已是 `COALESCE(content_id, -id)` → NULL 行**按行计 1 次**，不漏计 | **不成立**（他复现的是朴素写法 `COUNT(DISTINCT content_id)`） |
+| 「注释与实现相反（声称按1次计、实际0次）」 | `:293-300` 注释**明确写了**「NULL 时按记录行兜底计 1 次」+「口径副作用：一篇批量发 3 平台 = 3 次」+「宁可多计不可漏计」 | **不成立**（注释与实现**一致**，副作用是已声明的） |
+| 「兜底键改 -batch_id 消除批量更费额度」 | 方向**正确** | ✅ **采纳**（这正是消除已声明副作用的正解） |
+
+### ⭐⭐ 我实测出 PM 方案的**硬前提**（决定成败）
+直接用 SQLite 实测 `COALESCE(content_id, -batch_id)`：
+```
+batch_id='a3f2b1c9'(TEXT) → -batch_id = 0   ← 所有批次全塌成 0
+→ 3 个不同批次的 NULL 行 → COUNT(DISTINCT)=1（应=3）  ← 灾难性少计（比现状更糟）
+batch_id=1001 (INTEGER)   → 1001,1001,1002 → COUNT(DISTINCT)=3 ✅
+```
+**而 `batch_publish_service.py:154` 的 `batch_id = str(uuid4())[:8]` 是 TEXT（8 位 hex）**
+→ **方案成立前提 = `publish_records.batch_id` 以 INTEGER 落库**；直接存 hex 字符串会**比现状更糟**。
+→ 已在派单中指定：落库用**整数批次号**（同批次 N 行共享同一整数、不同批次不撞），并明确 `str(uuid4())[:8]` **不可直接当整数**（hex 前缀超有符号 32 位上限）。
+
+### ⭐ 我加的**双保险硬要求**（PM 未提，但不做会出事）
+PM 的 `COALESCE(content_id, -batch_id)` 在**存量行**上退化：`content_id` NULL 且 `batch_id` NULL → `COALESCE(NULL,NULL)`=NULL → `COUNT(DISTINCT)` **忽略** → **存量行全部漏计**。
+→ **我定的最终口径**：
+```sql
+COUNT(DISTINCT COALESCE(content_id, -COALESCE(batch_id, id)))
+```
+batch_id 有值 → 按批次去重；无值 → 退回按行计 1 次 → **存量零回填即正确**，不用写危险 UPDATE 回填脚本。
+
+### 🔴 我发现 B 根治的**前置是死代码**（已提请 PM 注意）
+`batch_publish.py:115-121` 的 `service.publish_batch(...)` **没传 `request.content_id`**（虽然 `BatchPublishRequest.content_id` 字段存在），
+且 `:139` 的 INSERT **硬编码 `content_id = NULL`** →
+→ **前端即使传了 content_id 也会被丢掉**，全部落 NULL 路径
+→ PM 的 B 根治第一条「前端传 content_id → 关联已有内容」**当前根本无法生效** → 已在派单中让 @backend 顺带确认（**P1a 不改**，归 P1b B 根治，避免范围蔓延）。
+
+### 派给 @backend 的完整清单（P1a 剩余三件）
+1. **本单**：`publish_records` 补 `batch_id`（INTEGER, nullable，alembic 链内，**单 head**，存量不回填）+ `batch_publish.py:134-149` INSERT 带同批次同整数 + `resource_quota.py:309` 改口径 + **同步 `:291-300` 与 `:393-394` 的 docstring**（否则又变成「注释与实现相反」）
+   ⚠️ 不动 `batch_operations`（那里 content_id 有值，不受影响）
+2. **契约第 7 档** `PLAN_NO_ORG`(403) + **第 8 档** `PLAN_IDENTITY_MISSING`(401)
+3. **A 单 组织级 ownership** —— 等他回「路径 1 / 路径 2」
+
+### 状态
+```
+门禁 7/7 全绿 ✅ ｜ 全量 1133 passed ✅ ｜ P1a 81 passed ✅
+PM 决策 1~20 全部落盘 ✅
+HEAD 6c4c23fd
+```
