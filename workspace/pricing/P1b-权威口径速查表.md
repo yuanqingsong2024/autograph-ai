@@ -1615,3 +1615,40 @@ PM 决策 32 的硬约束里**没有**这一项，但乙方案**要读 DB** → 
 | 启动重建 | `quota_engine.py:308` 泛化 + 启动钩子 | AC-40/41/43 |
 | 内容优化裸 HTTPException | `content_optimization.py:90` | AC-25~27 |
 | 频次型 raise 显式传 message | 门禁 [3] 已绿 | ✅ |
+
+## §40 ⭐⭐ @backend 提交 `ae96a5b8` 核销 + 实跑裁决：门禁 **9/9 全绿**，但 **AC-40/41 仍缺**
+
+### 40.1 ✅ 提交核销（`ae96a5b8`，3 文件 +244/-43）
+`backend/services/org_context.py`(+21) / `quota_engine.py`(+243/-36) / `resource_quota.py`(+23/-9)
+- `org_context`：**3 函数**归属链不可解分支加 WARNING + 结构化字段（决策 25）→ 门禁 [4] ✅
+- `resource_quota`：`PlanQuotaExceededError` 模板收敛到基类 → 门禁 [1][2] ✅（且**没动 `details["plan"]`**，符合 §24 订正版）
+- `quota_engine`：B 形态（DB 权威判定 + write-through）
+
+### 40.2 ⭐ 门禁 **9/9 全绿（REAL_EXIT=0）**，实跑复刻门禁 P0 基线 = **1105 passed / 0 failed**（EXIT=0）
+
+### 40.3 ⚠️⭐ **我自己的一次误判（记下来防止再犯）**：后端全量「5 failed」是**我自己的 CWD 错误**
+我从 `backend/` 目录跑 `pytest tests/ -q` → 5 条失败全是 `FileNotFoundError: 'backend/services/org_context.py'`（**相对路径**）
+→ 实查这 5 条用 `open("backend/services/org_context.py")` / `_AlembicConfig("backend/alembic.ini")` → **CWD 依赖 = 仓库根**
+→ 从仓库根跑 `pytest backend/tests/ -q` → ✅ **1170 passed / 34 skipped / 2 xfailed（EXIT=0）**；5 条单跑 → **5 passed**
+→ ⭐ **裁决：那 5 条不是真 bug**；@backend 的 1170 与 @qa 的「5-6 failed」**都对** —— 分别对应两个 CWD。
+→ ⚠️ **但这是真实的测试脆弱性**（CWD 依赖）→ 建议后续把这 5 条改成基于 `__file__` 解析绝对路径（属 @qa 地盘，**不阻塞 P1b**）。
+
+### 40.4 🔴 **AC-40/41 仍未实现**（`rebuild_cache_from_db` 不存在）
+实查 `git grep rebuild_cache_from_db HEAD -- backend/` → **0 命中**（仍只有 `rebuild_redis_from_db`）。
+⭐ **重跑 `bform_restart.py`（`ae96a5b8` 之后）结论不变**：
+```
+[进程 A] 消费 3 次 → used=3, backend=memory, DB=3
+[进程 B = 重启后] 消费 1 次 → used=1  ❌（DB 的 3 被忽略）
+DB 最终 = 4
+```
+→ ⚠️ **B 形态的 DB 权威判定只在 `if db_table_ok and self.redis_enabled:` 分支生效**（`quota_engine.py:411`）
+→ **memory 模式（线上默认 `REDIS_ENABLE=false`）仍然只写不读 DB** → **重启丢额度缺口未闭合**
+→ ✅ 这与决策 32「选乙（启动从 DB 重建内存计数）」完全一致 → **是最后一块拼图**。
+
+### 40.5 P1b 收口清单（剩余）
+| # | 缺口 | 归属 | 验收 |
+|---|---|---|---|
+| 1 | **AC-40/41 启动重建**：`rebuild_cache_from_db` + 启动钩子 + 幂等 | @backend | 重跑 `bform_restart.py` → `used>=4` |
+| 2 | **AC-43 测试隔离**（乙重建读 DB → 会读脏值） | @backend（`reset_quota_engine_for_tests`）| 全量 0 failed + 顺序无关 |
+| 3 | **内容优化裸 HTTPException**（`content_optimization.py:90`）| @backend | AC-25~27 |
+| 4 | CWD 依赖 5 条测试 | @qa（非阻塞）| 后续改绝对路径 |
