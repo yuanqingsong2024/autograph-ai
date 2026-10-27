@@ -4899,7 +4899,13 @@ quota（429 PLAN_QUOTA_EXCEEDED，plan="pro"）：
 
 ### 90.3 ⭐⭐⭐⭐⭐ 🔴 @qa 的断言错在哪（⭐ 【测试错】，非产品缺陷 ✅）
 ⭐⭐⭐ **报错**：`AssertionError: /__p1b_e2e_noorg data.plan 应中文名：{'plan': '', 'plan_id': '', ...}`
-⭐⭐⭐⭐⭐ **⭐⭐⭐ 裁定依据（⭐ 速查表 §2643 + 需求文档 §1.3 ⭐）**：⭐ **`PlanNoOrgError` 的 details = `_build_error_details(qt,0,0,"","")` → plan/plan_id 【按设计为空】✅⭐⭐⭐⭐⭐ **⭐⭐⭐ 语义：⭐ **用户没加入组织 → 压根没有套餐概念 → 不该显示任何套餐名 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐ 附：⭐ **`PLAN_NO_ORG` 【不生成升级按钮】（⭐ 避免误导 ✅）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 同样地 `PLAN_IDENTITY_MISSING`（401）plan/plan_id 也为空 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐⭐⭐⭐⭐ 【§90.3 这条裁定已于 §92 【推翻并订正】—— ⭐⭐⭐ 当时我把【异常对象层】与【响应体层】搞混了 ❌⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ 订正后（⭐ 权威 = §59.5 施工图 `:2686` ⭐）：⭐⭐⭐ **⭐⭐⭐ `plan_id = d.get("plan_id") or d.get("plan") or "free"` → ⭐⭐⭐ **⭐⭐⭐ 响应体 `data.plan` / `data.plan_id` 对【noorg / identity】两档【兜底 free】✅⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ 【两层语义】（⭐⭐⭐ 订正后的完整口径 ⭐⭐⭐⭐⭐ **⭐⭐⭐**：
+> ⭐⭐⭐ **⭐ 【异常对象层】`exception.details.plan` / `details.plan_id` = 【原样透出】（⭐ noorg/identity = 【空串】✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐ **⭐ 【响应体层】`body.data.plan` / `body.data.plan_id` = ⭐⭐⭐ **⭐⭐⭐ 有值时 = 中文名 + 机器码 ✅；⭐⭐⭐⭐⭐ **⭐⭐⭐ 空值时【兜底 free】（⭐ `data.plan='免费版'` / `data.plan_id='free'`）✅⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 所以「noorg 无套餐语义」的语义【落在【异常层 details】✅】，⭐⭐⭐ 而【响应体层】仍给 free ⭐⭐⭐⭐⭐ **⭐⭐⭐ 两者【不矛盾】✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐⭐⭐ 而且：⭐ **`PLAN_NO_ORG` 【不生成升级按钮】（⭐ 避免误导 ✅）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 这是【前端 error-handler 层】的规则（⭐ `error-handler.ts:268` + `:481` ⭐），⭐⭐⭐⭐⭐ **⭐⭐⭐ 与【响应体 data.plan 兜底 free】是【两件不同的事】⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
 ⭐⭐⭐⭐⭐ **⭐⭐⭐ → 他的断言把 5 档【一视同仁】→ 对这 2 档不成立 ❌ → 应【分档断言】✅**
 ⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 建议的形态断言（⭐⭐⭐ 这就是第 ⑩ 道门禁的判据 ⭐⭐⭐）**：
 ```python
@@ -4987,4 +4993,76 @@ PlanQuotaExceededError    : type_ok=True details_eq=True code=PLAN_QUOTA_EXCEEDE
 契约异常 deepcopy/pickle → 5 类全 ✅（⭐ 变异撤除即炸 ✅）
 前端 worktree → 231 passed / 3 skipped / 20 files ✅（Node v22.23.1）
 工作区 → M backend/services/resource_quota.py（@backend 在途：⭐ 3 处修正 + 5 类 __reduce__ 挂载 ✅）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa 在途 ✅）
+```
+
+
+---
+
+## §92 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 【§90.3 裁定推翻并订正】—— 我把【异常对象层】与【响应体层】搞混了 ❌（2026-10-28 07:5x）
+
+### 92.1 ⭐⭐⭐⭐⭐ 【触发】@backend 在途改 `api_response.py` 加 `_plan_id ... or "free"` 兜底 → ⭐⭐⭐ **与我在 §90 给 @qa 的表冲突** → ⭐⭐⭐⭐⭐ **⭐ 我实跑复核 → ⭐⭐⭐⭐⭐ **⭐ 结论：⭐ 【@backend 是对的，⭐ 我 §90 是错的】❌⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 92.2 ⭐⭐⭐⭐⭐ ⭐ 权威原文（⭐⭐⭐ 我自己的速查表 §59.5 施工图 `:2686` ⭐⭐⭐⭐⭐ **⭐⭐⭐**）
+```python
+plan_id = d.get("plan_id") or d.get("plan") or "free"      # ← §59.5 施工图原文 ✅
+plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 响应体层转中文名（§24）✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ → 【响应体层兜底 free】是【设计如此】✅ —— 我 §90 说「plan 空是设计」→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 【我把「异常对象层空」错误推广到「响应体层空」了 ❌】⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 92.3 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 订正后的【完整两层语义】（⭐ 唯一权威口径 ⭐⭐⭐⭐⭐ **⭐⭐⭐**
+| 层 | 字段 | noorg / identity 档的值 | 有套餐档的值 |
+|---|---|---|---|
+| ⭐ **异常对象层** | `exception.details.plan` / `.plan_id` | ⭐⭐ **空串** ✅（⭐ 原样透出 ✅） | ⭐⭐ **机器码** ✅（`pro`/`free`） |
+| ⭐ **响应体层** | `body.data.plan` / `.plan_id` | ⭐⭐ **`'免费版'` / `'free'`** ✅（⭐⭐⭐ **兜底 free** ✅） | ⭐⭐ **中文名 + 机器码** ✅ |
+| ⭐⭐⭐ **语义** | ⭐⭐⭐ **「无套餐概念」这个语义落在【异常层 details】✅；⭐⭐⭐ 而【响应体层】仍给 free ⭐⭐⭐ —— ⭐⭐⭐ 两者【不矛盾】✅⭐⭐⭐** |
+
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐⭐⭐ 而且：⭐ `PLAN_NO_ORG` 【不生成升级按钮】（⭐ 避免误导 ✅）→ ⭐⭐⭐⭐⭐ **⭐⭐⭐ 那是【前端 error-handler 层】的规则（⭐ `error-handler.ts:268` + `:481` ⭐），⭐⭐⭐⭐⭐ **⭐⭐⭐ 与【响应体 `data.plan` 兜底 free】是【两件不同的事】⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 92.4 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 5 档最终实跑值（⭐ 生产 app，⭐ ⭐⭐⭐ **含 @backend 在途改动**⭐⭐⭐⭐⭐ **⭐⭐⭐**）
+```
+/__pb_limit : 403 PLAN_LIMIT_EXCEEDED      data.plan='专业版' data.plan_id='pro'  details.plan='pro'  details.plan_id='pro'  detail✅ details✅
+/__pb_frozen: 403 PLAN_FREEZED             data.plan='免费版' data.plan_id='free' details.plan='free' details.plan_id='free' detail✅ details✅
+/__pb_noorg : 403 PLAN_NO_ORG              data.plan='免费版' data.plan_id='free' details.plan=''      details.plan_id=''      detail✅ details✅
+/__pb_ident : 401 PLAN_IDENTITY_MISSING    data.plan='免费版' data.plan_id='free' details.plan=''      details.plan_id=''      detail✅ details✅
+/__pb_quota : 429 PLAN_QUOTA_EXCEEDED      data.plan='专业版' data.plan_id='pro'  （无 details 容器）                          detail❌ details❌
+```
+⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐⭐⭐ ⭐ 顺带订正另一处：⭐ `PlanFrozenError.code` = **`PLAN_FREEZED`**（⭐ 不是 `PLAN_FROZEN` ✅ —— 代码 `resource_quota.py:219` ✅、⭐ 契约 §59.2 ✅、⭐ 测试 `test_p1a_frozen_state.py:107` ✅ 三处一致 ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐⭐⭐ **⭐⭐⭐**
+
+### 92.5 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 我预演断言时【自曝 2 个坑】（⭐ 免得 @qa 照抄踩 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐ **坑①**：⭐⭐⭐ **⭐ 我第一次写的断言把机器码写死成 `"pro"` → ⭐⭐⭐ **⭐ frozen 档（`free`）被我自己判红 ❌⭐⭐⭐⭐⭐ **⭐⭐⭐** → ⭐⭐⭐ **⭐ 修正：⭐ 期望机器码【随档位参数化】✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐ **坑②**：⭐⭐⭐ **⭐ 我第二次把 `error_code` 写成 `PLAN_FROZEN` → ⭐⭐⭐ **⭐ 被代码纠正（权威 = `PLAN_FREEZED` ✅）⭐⭐⭐⭐⭐ **⭐⭐⭐** → ⭐⭐⭐ **⭐⭐⭐ 【再次验证我 §92.4 的纪律：⭐ 契约代码是权威，⭐ 我的记忆不可靠 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+> ⭐⭐⭐⭐⭐ **⭐⭐⭐ ⭐ 预演通过后的【可照抄断言】（⭐⭐⭐ 已实跑 5 档全绿 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**）：
+> ```python
+> # ⭐ CASES = [(path, exp_status, exp_code, exp_machine_code, exp_cn_name), ...]
+> if exp_status == 429:
+>     assert data.get("plan_id") == exp_mc, f"{pathname} plan_id：{data}"
+> elif exp_mc == "free" and exp_no_pkg:      # ⭐ noorg / identity（⭐ 响应体兜底 free ✅）
+>     assert data.get("plan") == "免费版", f"{pathname} 响应体兜底 free：{data}"
+>     assert data.get("plan_id") == "free", f"{pathname} 响应体兜底 free：{data}"
+>     assert body["details"]["plan"] == "", f"{pathname} 异常层应原样空：{body}"
+> else:
+>     assert data.get("plan") == exp_cn, f"{pathname} data.plan 应中文名：{data}"
+>     assert data.get("plan_id") == exp_mc, f"{pathname} data.plan_id 应机器码：{data}"
+>     assert body["details"]["plan"] == data["plan_id"] == exp_mc, f"{pathname} details.plan 应机器码（§24）：{body}"
+> # ⭐ 形态断言（⭐⭐⭐ 第 ⑩ 道门禁的唯一有效判据 ⭐⭐⭐⭐⭐ **⭐⭐⭐**）
+> if exp_status == 429:
+>     assert "detail" not in body and "details" not in body, "429 = 扁平形态"
+> else:
+>     assert "detail" in body and "details" in body, "403/401 = RFC7807 形态"
+> ```
+
+### 92.6 ⭐⭐⭐⭐⭐ 📌 本轮动作
+- ✅ **§90.3 已就地标注「被 §92 推翻」**（⭐ 文档不留错误知识 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**）
+- ⏳ **@qa 补发纠正（⭐ 队列满 2 次失败，⭐ 待补 ⭐⭐⭐⭐⭐ **⭐⭐⭐**）** —— ⭐⭐⭐ **⭐ 队列里 `2b5927d0`（§90 那份）含【错误值】→ ⭐⭐⭐ **⭐ 必须用本节口径覆盖它 ⭐⭐⭐⭐⭐ **⭐⭐⭐**
+- ✅ **@backend 在途改动 = 正确** → ⭐⭐⭐ **⭐ 不干预，⭐ 并告知其核销 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**
+- 📌 **编排现状**：⭐ `p1a_stage_gate.py --fast` → **9 道全绿 ✅ + ⚠️ 诚实性警告 ✅ + exit=1 ✅**（⭐ §87 改造生效 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**）
+
+### 92.7 📌 基线（HEAD=`98837a19`）
+```
+后端全量 → 1180 passed / 34 skipped / 2 xfailed / 1 failed（⭐ 唯一红 = @qa 在途用例 ✅）
+编排 --fast → REAL_EXIT=1（⭐ 9 绿 + ⚠️ 第⑩道纯静态 ✅⭐⭐⭐⭐⭐ **⭐⭐⭐**）
+生产 app 5 档契约 → ⭐ 全部合规 ✅（⭐ 含 @backend 在途 api_response 兜底 free ⭐）
+契约异常 deepcopy/pickle → 5 类全 ✅
+前端 worktree → 231 passed / 3 skipped / 20 files ✅（Node v22.23.1）
+工作区 → M backend/models/api_response.py（@backend 在途 ✅ 正确）+ M backend/services/resource_quota.py（@backend 在途 ✅）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa 在途 ✅）
 ```
