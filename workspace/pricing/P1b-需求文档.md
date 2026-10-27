@@ -183,7 +183,11 @@ organization_members 首选（UniqueConstraint(org,user)）
 - [ ] AC-12：free 第 6 个关键词新增 → 403 `PLAN_LIMIT_EXCEEDED`，文案「免费版最多支持 5 个关键词，当前已有 5 个」
 - [ ] AC-13：删除关键词后，额度立即释放（同用户可再新增至上限）
 - [ ] AC-14：关键词归属正确写入 `organization_id` —— 走**与 `org_context.get_user_org_by_db` 同源 SQL 逻辑的 Session 兼容解析**（同一段 SQL、`ORDER BY joined_at ASC`），**并断言返回非 None**（有组织用户不得为 None → 防静默失败）；套餐判定**不得**用 `get_user_org_by_db` 返回的 `plan`（硬编码 `"free"`），必须走 `resource_quota.get_org_plan(db, org_id)` 查 `organizations` 表的真实 plan
-- [ ] **AC-14b（新，2026-10-28 指挥官裁定更新）：组织归属解析失败 → 必须记 WARNING 级日志 + 结构化字段，禁止静默降级**——`logger.warning("组织归属解析失败 user_id=%s reason=org_resolve_error error=%s", ...)`；**禁止** except→None 静默降级；**禁止**用 ERROR 级打扰终端用户（决策 25）；**容错白名单**：仅 `no such table`（测试最小库/未迁移）→ 显式 `return None`（无组织语义）；**其余真失败 → `raise`**（可定位，禁止静默）；原 AC-14b「抛错或 ERROR 级日志」表述已由决策 25 更新（@backend 已按 :81-85/:163-173 实现）
+- [ ] **AC-14b（新，2026-10-28 指挥官裁定更新 + 措辞微调）：组织归属解析失败 → WARNING/ERROR 分级 + 结构化字段，禁止静默降级**——
+  - **语义拆分（两个 reason 取值）**：`reason=ambiguous_org`（**多组织歧义**，归属链正常走到多组织末尾 → WARNING + `logger.warning(extra={"user_id":..., "reason":"ambiguous_org"})`）；`reason=org_resolve_error`（**解析失败**，异常路径 → ERROR/raise 可定位）
+  - **ERROR 日志 ≠ 打扰终端用户（分开表述）**：日志允许 ERROR 级（运维可定位）；决策 25 禁的是**给终端用户弹错误**（响应不可变 500/静默），不是禁 ERROR 日志
+  - **禁止 except→None 静默降级**；**容错白名单**：仅 `no such table`（测试最小库/未迁移）→ 显式 `return None`（无组织语义）；**其余真失败 → raise**（可定位，禁止静默）
+  - 注：@backend 已落地 4 处 WARNING（get_user_org:74 / Session:122 / db_manager:154 / Session 兼容:201），except 分支 ERROR/raise 不静默 ✅
 - [ ] AC-15：多组织用户（不可解）→ 记录 organization_id=NULL + logger.warning(reason=ambiguous_org)，不拒、不按 user 计
 - [ ] AC-16：前端 Keywords.vue 超限提示由全局错误契约承载（P1b 前端零改动，已验证双拦截器 client.ts:78 / request.ts:111）
 

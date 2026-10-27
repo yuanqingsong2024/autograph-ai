@@ -780,7 +780,7 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 
 ## 决策 35：P2 范围边界（2026-10-28，P1b 收口后拍板）
 
-**背景**：指挥官 P1b 收口宣告 + P2 待办清单（§68.5，12 项，3 优先级），问「第 1 项（零鉴权 73 条）和第 2 项（246 处 except Exception）工作量都很大——本阶段全做还是先做收银台/付费相关子集」。实跑数据：零鉴权 73 条/24 文件（content_rewriting 6/6、crawler_monitoring 13/13、monitoring 6/6、seo_api_config 5/5、storage 6/6、sort_order 3/3 全裸——多为批量写/删/配置类）；except Exception 全仓 routers 实际 **404 处**（billing 仅 1 处）。
+**背景**：指挥官 P1b 收口宣告 + P2 待办清单（§68.5，12 项，3 优先级），问「第 1 项（零鉴权 73 条）和第 2 项（except Exception，当时记 246 处，实跑正确值 404 处）工作量都很大——本阶段全做还是先做收银台/付费相关子集」。实跑数据：零鉴权 73 条/24 文件（content_rewriting 6/6、crawler_monitoring 13/13、monitoring 6/6、seo_api_config 5/5、storage 6/6、sort_order 3/3 全裸——多为批量写/删/配置类）；except Exception 全仓 routers 实际 **404 处**（billing 仅 1 处）。
 
 **结论 1：零鉴权 73 条 = P2 全做（不可只做子集）**：
 - 零鉴权是**安全基线**，任何遗漏都是白嫖/数据破坏口——决策 30 已定「修完显式清零」，必须全清
@@ -802,8 +802,8 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 **背景（指挥官实跑生产 app，§46 落盘 3132af85）**：原判断「继承链问题」（AC-45 v1）不成立——方案 Z（让 PlanLimitExceededError 继承 QuotaExceededError）会命中 quota_exceeded_handler → 返回 429 频次型文案 → 违反 §7 归属表，已否决。**真根因**：
 - main.py 的 handler 注册表**无 AppException handler**（grep 零命中）：注册 ConfigError/ConfigValidationError/ServiceError/DatabaseError/HTTPException/Exception/QuotaExceededError/RateLimitExceeded
 - 4 个契约异常类全继承 AppException 且无人接：PlanLimitExceededError(:100)/PlanFrozenError(:166)/PlanNoOrgError(:193)/PlanIdentityMissingError(:221) → 落 Exception handler → **生产全部 500 INTERNAL_ERROR + data keys=[]（七字段全丢）**——§7 归属表的 403/401 整条线没接上（缺陷面比单 bug 大 4 倍）
-- 第二层元凶：backend/routers 里 `except Exception as e: raise HTTPException(500,...)` 共 **247 处**，content_optimization.py:142 当前吞掉契约异常（已加 except AppException: raise 修掉）
-  - ⚠️ **2026-10-28 数字订正**：正确值 = **404 处**（routers 目录全形态）；「247 处」为早期消息旧数误抄，全文统一为 404（见决策 35 与 P2 需求文档 §3.1）
+- 第二层元凶：backend/routers 里 `except Exception as e: raise HTTPException(500,...)` 共 **404 处**，content_optimization.py:142 当前吞掉契约异常（已加 except AppException: raise 修掉）
+  - ⚠️ **2026-10-28 数字订正**：正确值 = **404 处**（routers 目录全形态）；早期消息「247 处」为旧数误抄，全文统一为 404（见决策 35 与 P2 需求文档 §3.1）
   - ⚠️ **2026-10-28 结论订正（快照证伪）**：上文「生产全部 500 INTERNAL_ERROR + data keys=[]」**不成立**——生产 app 一直正确（403/429/403/403/401）；正确机制 = main.py:544 Exception 兜底 → api_response.py:492 from_error 的 AppException 分支 → RFC7807；「实测 500」源于测试自建 FastAPI（零 handler）+ ASGITransport raise_app_exceptions=True 夹具缺陷（速查表 §62）
 
 **结论**：
