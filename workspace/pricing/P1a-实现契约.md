@@ -13,9 +13,15 @@ allowed, usage, limit, reason = check_xxx_quota(db, org_id, plan_id, ...)
 
 | 函数 | 必需关键字参数 | 返回 4 元组 |
 |---|---|---|
-| `check_website_quota` | `db, org_id, plan_id` | `(allowed: bool, usage: int, limit: int, reason: str)` |
-| `check_seat_quota` | `db, org_id, plan_id, exclude_owner=True` | 同上 |
-| `check_publish_quota` | `db, org_id, plan_id, content_ids: list` | 同上 |
+| `check_website_quota` | `db, org_id, plan_id, delta=1` | `(allowed: bool, usage: int, limit: int, reason: str)` |
+| `check_seat_quota` | `db, org_id, plan_id, delta=1, exclude_owner=True` | 同上 |
+| `check_publish_quota` | `db, org_id, plan_id, delta=1, month_start=datetime` | 同上 |
+| **`check_resource_quota`（总入口）** | `db, feature, user_id, org_id=None, delta=1` | **同 4 元组**（门禁 [14] 校验） |
+
+> **参数名统一为 `delta`**（指挥官裁决 2026-10-27）：`delta` / `amount` 两套名字并存会致
+> `TypeError: unexpected keyword argument`。契约门禁 [06] / [14] 已按此校验。
+> **所有 checker（含总入口 `check_resource_quota`）一律返回 4 元组** —— 总入口是路由
+> 实际调用的函数，此前门禁漏查导致它一度返回 5 元组、QA 全部解包失败。
 
 - `usage` = 排除 OWNER 后的当前占用（席位维度）／当前计数（其余维度）
 - `limit` = 该 plan 的 `max_*` 值
