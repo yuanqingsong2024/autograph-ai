@@ -192,3 +192,42 @@ rows = db.query(SavedKeyword).filter(SavedKeyword.user_id == user_id)...
 
 ### 6.4 关键词删除立即释放额度（决策 16）
 `_remove_tracked_keyword`（`:38+`）是**物理删除**（无 soft-delete 字段）→ DB COUNT 实时 → 删除即释放 ✅，与网站/席位同语义。**无需额外处理**，但验收标准要显式覆盖（AC-13）。
+
+
+---
+
+## 7. 归属统一（事项 ③）—— 我把「不同源」的说法收窄为**一个精确差异**
+
+> 上一节我说频次型与 P1a「组织归属不同源」—— 实跑后发现**不够准确**。以下是精确事实。
+
+### 7.1 事实修正：`resolve_quota_subject` **本身就在 `org_context.py`**，且已调 `get_user_org`
+实跑 `backend/services/org_context.py:138-164`：
+```python
+def resolve_quota_subject(user_id, current_user=None) -> QuotaSubject:
+    org_info = get_user_org(user_id)          # ← 决策 23 的入口之一
+    if org_info and org_info.get("id"):
+        return QuotaSubject(key=f"org:{org_info['id']}", plan=_normalize_plan(org_info.get("plan","free")), ...)
+    return QuotaSubject(key=f"user:{user_id}", plan="free", org_id=None, user_id=user_id)
+```
+→ **不是「第三套解析」**，它复用 `get_user_org` ✅。**「必须改走 `get_user_org_by_db`」这个说法要收窄** —— 两者本就同源（OrganizationMember 优先 → users.organization_id 回落），差别只在**取哪个函数**，不是「有没有统一」。
+
+### 7.2 ✅ P1a 无缺陷（我先前的担心不成立，已排除）
+`get_user_org_by_db` 返回的 dict 里 `plan` **硬编码 `"free"`**（`org_context.py:87`/`:98`）—— 但 **P1a 不依赖它取 plan**：
+- `resource_quota.get_user_org_id`（`:473-485`）只取 `org["id"]` → **只用于解析 org_id**；
+- plan 由**独立函数** `get_org_plan(db, org_id)`（`:487-493`）直接 `SELECT plan FROM organizations WHERE id = ?` + `_normalize_plan` → **真实 plan**。
+→ 职责分离正确（**组织解析管 org_id，plan 单独查**）→ **P1a 无缺陷，无需返工** ✅
+
+### 7.3 🔴 唯一**真实**的差异（精确表述）
+| | `get_user_org`（**频次型走这条**） | `get_user_org_by_db`（**P1a 走这条**） |
+|---|---|---|
+| 组织选择（多组织时） | `db.query(OrganizationMember).filter(user_id==...).first()` —— 🔴 **无 ORDER BY**，命中哪一行取决于 DB 默认顺序 | `ORDER BY joined_at ASC LIMIT 1` —— ✅ **多组织取最早，与迁移回填同源** |
+| plan | ✅ 真实 `org.plan` | 硬编码 `"free"`（P1a 另用 `get_org_plan` 取真值 → 无害） |
+| db | 自开 `SessionLocal` | 外部传入（`db_manager`） |
+→ ⚠️ **口径风险**：同一用户若属多个组织，频次型按「DB 返回的第一行」计数、资源总量型按「joined_at 最早」计数 → **可能落到不同 org → 额度分裂**。
+→ 实测影响：主库 `organization_members` **0 行**、`users.organization_id` 2 行且均非空 → **当前真实数据不触发**（与决策 23 落地时的结论一致），但**多组织场景下会触发**。
+
+### 7.4 ✅ 建议改法（精确到行，@pm 裁定后由 @backend 执行）
+**方案一（推荐，最小改动）**：把 `get_user_org` 的多组织选择改为 **`ORDER BY joined_at ASC`**（与 `get_user_org_by_db` 及迁移回填**完全同源**）→ 只改 1 处查询顺序，**不引入第二套解析**，与决策 23「唯一权威入口」精神一致。
+**方案二**：让 `get_user_org_by_db` 也返回**真实 plan**（查 `organizations` 表）→ 两个函数返回**完全等价** → 消除「plan 硬编码 free」这个未来隐患（虽然 P1a 当前不受影响）。
+→ 建议**方案一 + 方案二都做**（都是小改动，方案二消除隐患），但**必须 @pm 拍板**（涉及 `org_context.py` 语义）。
+⚠️ 无论哪方案，**都不得引入第三套组织解析**；改动后必须实跑验证「多组织用户两条路径选到同一 org」。
