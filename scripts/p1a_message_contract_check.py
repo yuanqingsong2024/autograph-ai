@@ -102,6 +102,46 @@ FORBIDDEN_PHRASES = [
 FORBIDDEN_RESOURCE_NAMES = ["网站数量", "发布篇数", "团队席位", "AI 生成次数", "网站审计次数", "关键词扩展数"]
 
 
+def decide_frozen_code_policy() -> tuple[str, str]:
+    """从 PM 决策记录读「冻结态 error_code」的唯一口径。
+
+    为什么动态读：PM 决策 17 与其需求文档 L-09 对冻结态 error_code 有冲突
+    （决策 17 说「沿用 PLAN_LIMIT_EXCEEDED 不新增码」，L-09 写「被拦（PLAN_FREEZED）」）。
+    口径是产品决策，可能变 —— 门禁必须**跟随权威源**，不能硬编码，否则改一次决策就要改门禁。
+
+    返回 (policy, evidence)：
+      policy = "FROZEN_CODE"   → 冻结态用独立 error_code `PLAN_FREEZED`
+      policy = "REUSE_LIMIT"   → 冻结态沿用 `PLAN_LIMIT_EXCEEDED`（不新增码）
+    """
+    dec = read(ROOT / "workspace" / "pricing" / "PM-决策记录.md")
+    if not dec:
+        return "FROZEN_CODE", "未找到 PM 决策记录，按契约 §4.1 默认口径 `PLAN_FREEZED`"
+
+    # 决策 17 的「错误契约（冻结态）」小节
+    m = re.search(r"###\s*错误契约（冻结态）(.*?)(?=\n###|\n##|$)", dec, re.S)
+    sec = m.group(1) if m else ""
+
+    # 决策 17 原文形如：
+    #   `PLAN_FREEZED`（或沿用 `PLAN_LIMIT_EXCEEDED` 403 语义）？→ **沿用 PLAN_LIMIT_EXCEEDED 403**
+    # → 结论以「→」之后的实际取值为准（前面是选项列举）
+    # 新写法（PM 2026-10-27 终裁）：`错误码 = \`PLAN_FREEZED\`（403）`（403）
+    m_frozen = re.search(r"错误码\s*=\s*\**\s*`?PLAN_FREEZED", sec)
+    if m_frozen:
+        return "FROZEN_CODE", "PM 决策 17 §错误契约：冻结态错误码 = `PLAN_FREEZED`（403）"
+    # 初稿写法：`…？→ **沿用 PLAN_LIMIT_EXCEEDED 403**`
+    concl = re.search(r"→\s*\**\s*沿用\s*`?PLAN_LIMIT_EXCEEDED", sec)
+    if concl:
+        return "REUSE_LIMIT", "PM 决策 17 §错误契约结论：沿用 `PLAN_LIMIT_EXCEEDED` 403（不新增错误码）"
+    if "沿用" in sec and "PLAN_LIMIT_EXCEEDED" in sec and "PLAN_FREEZED" not in sec:
+        return "REUSE_LIMIT", "PM 决策 17 §错误契约：沿用 `PLAN_LIMIT_EXCEEDED` 403（不新增错误码）"
+
+    # 若决策记录里显式写了沿用
+    if re.search(r"冻结态.*沿用\s*`?PLAN_LIMIT_EXCEEDED", dec):
+        return "REUSE_LIMIT", "PM 决策记录：冻结态沿用 `PLAN_LIMIT_EXCEEDED` 403"
+
+    return "FROZEN_CODE", "PM 决策记录未要求沿用 `PLAN_LIMIT_EXCEEDED` → 冻结态用独立 `PLAN_FREEZED`（契约 §4.1 口径）"
+
+
 def read(path: Path) -> str:
     if not path.exists():
         return ""
@@ -173,9 +213,16 @@ def main() -> int:
             elif got != expect:
                 bad.append(f"`{feat}` = `{got}`，应为 `{expect}`")
         # 终审定稿的复数键必须归一到单数映射值
-        for feat in ("websites", "publishes", "seats"):
-            if feat in d and d[feat] != d.get(feat.rstrip("s")):
-                bad.append(f"复数键 `{feat}` 未归一（应等于单数键的值）")
+        # ⚠️ 不能用 rstrip("s")（会剥掉尾部连续 s：publishes → publishe）
+        PLURAL_TO_SINGULAR = {
+            "websites": "website",
+            "publishes": "publish",
+            "publishing": "publish",
+            "seats": "seat",
+        }
+        for feat, singular in PLURAL_TO_SINGULAR.items():
+            if feat in d and singular in d and d[feat] != d[singular]:
+                bad.append(f"复数键 `{feat}` = `{d[feat]}`，未归一（应等于 `{singular}` = `{d[singular]}`）")
         if bad:
             for b in bad:
                 print(f"   ❌ {b}")
@@ -241,25 +288,47 @@ def main() -> int:
         print("   ✅ 无禁止措辞")
 
     # ── [3] error_code 拼写 ──────────────────────────────────
-    print("\n── [3] error_code 拼写校验 ──")
-    if "PLAN_FROZEN" in full:
-        print("   ❌ 实现里出现 `PLAN_FROZEN` —— 权威口径是 `PLAN_FREEZED`（带 D）")
-        failures.append("error_code 拼写错误 PLAN_FROZEN")
-    else:
-        print("   ✅ 未出现错误的 `PLAN_FROZEN`")
-    if "PLAN_FREEZED" in full:
-        print("   ✅ 已使用 `PLAN_FREEZED`")
-    else:
-        print("   ❌ 实现里找不到 `PLAN_FREEZED`（冻结态整档未实现？）")
-        failures.append("缺 PLAN_FREEZED")
+    print("\n── [3] error_code 拼写 / 冻结态可达性校验 ──")
+    policy, evidence = decide_frozen_code_policy()
+    print(f"   口径来源：{evidence}")
+    print(f"   生效口径：{policy}")
 
-    # 冻结态是否真的会被 raise（不是只有类定义）
-    raise_found = re.search(r"raise\s+PlanFrozenError\s*\(", full)
-    if not raise_found:
-        print("   ❌ 全仓没有 `raise PlanFrozenError(` —— 冻结态不可达（只有类定义）")
-        failures.append("冻结态不可达（零 raise）")
+    if policy == "FROZEN_CODE":
+        # 冻结态用独立 error_code PLAN_FREEZED
+        if "PLAN_FROZEN" in full:
+            print("   ❌ 实现里出现 `PLAN_FROZEN` —— 权威口径是 `PLAN_FREEZED`（带 D）")
+            failures.append("error_code 拼写错误 PLAN_FROZEN")
+        else:
+            print("   ✅ 未出现错误的 `PLAN_FROZEN`")
+        if "PLAN_FREEZED" in full:
+            print("   ✅ 已使用 `PLAN_FREEZED`")
+        else:
+            print("   ❌ 实现里找不到 `PLAN_FREEZED`（冻结态整档未实现？）")
+            failures.append("缺 PLAN_FREEZED")
+        raise_found = re.search(r"raise\s+PlanFrozenError\s*\(", full)
+        if not raise_found:
+            print("   ❌ 全仓没有 `raise PlanFrozenError(` —— 冻结态不可达（只有类定义）")
+            failures.append("冻结态不可达（零 raise）")
+        else:
+            print("   ✅ 存在 `raise PlanFrozenError(`")
     else:
-        print("   ✅ 存在 `raise PlanFrozenError(`")
+        # 冻结态沿用 PLAN_LIMIT_EXCEEDED 403 → 不应有独立错误码 / 独立 raise 路径
+        if "PLAN_FROZEN" in full:
+            print("   ❌ 实现里出现 `PLAN_FROZEN` —— 该拼写从未被任何权威源使用")
+            failures.append("error_code 拼写错误 PLAN_FROZEN")
+        else:
+            print("   ✅ 未出现 `PLAN_FROZEN`")
+        if "PLAN_FREEZED" in full:
+            print("   ❌ 实现里出现 `PLAN_FREEZED` —— 当前口径为「沿用 PLAN_LIMIT_EXCEEDED 不新增码」")
+            failures.append("多余的 PLAN_FREEZED（当前口径不新增错误码）")
+        else:
+            print("   ✅ 未新增 `PLAN_FREEZED` 错误码（符合「沿用 PLAN_LIMIT_EXCEEDED」）")
+        raise_found = re.search(r"raise\s+PlanFrozenError\s*\(", full)
+        if raise_found:
+            print("   ❌ 存在独立 `raise PlanFrozenError(` —— 当前口径要求沿用 `PLAN_LIMIT_EXCEEDED` 同通道")
+            failures.append("冻结态走了独立错误码（当前口径不新增）")
+        else:
+            print("   ✅ 无独立 `raise PlanFrozenError(`（走 PLAN_LIMIT_EXCEEDED 同通道）")
 
     # ── 结论 ─────────────────────────────────────────────────
     print("\n" + "═" * 60)
