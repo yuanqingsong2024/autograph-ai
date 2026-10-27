@@ -2051,3 +2051,69 @@ PM 主张：「`get_user_org_by_db` 依赖 `db.execute_query`（db_manager 风�
 - 后端全量（仓库根）**1169 passed / 34 skipped / 2 xfailed / 1 failed**
 - AC-40 `used=4` ✅ / AC-29 ✅
 - PM `dfaa982f` 在 HEAD 祖先链 ✅；PM `3b7a35ea` 已落 **决策 33 = 契约异常类「可接住 + 状态码对」双判据** + AC-45 改写 ✅
+
+
+---
+
+## §48 ⭐⭐ 契约 handler 尚未落地 + ⭐ `details.plan` 两层路径不一致（实跑裁决，2026-10-28 05:05）
+
+### 48.1 现状（HEAD=`29dbe06e` 实跑）
+- `backend/main.py` `grep "AppException"` → **零命中**（无 handler）
+- `resource_quota.py:100/:166/:193/:221` 4 个契约异常类**全部直接继承 `AppException`** → 生产全部 **500 `INTERNAL_ERROR`**
+- ⭐ 契约 handler **尚未开工**（@backend 会话确认在等后台任务，**其 6 次回执均 `queue_full`** → 他实际上没收到我的催办单全文）
+
+### 48.2 ⭐⭐ 实跑裁决：两条路径 `details.plan` 语义不一致（新发现，@backend 主张只对了一半）
+实跑（直接构造三个异常实例）：
+```
+@@@ A 基类 QuotaExceededError  details.plan = 'pro'      plan_id = 'pro'
+@@@ B PlanQuotaExceededError   details.plan = '专业版'   plan_id = 'pro'
+@@@ C PlanLimitExceededError   details.plan = '免费版'   plan_id = 'free'
+@@@ C code = PLAN_LIMIT_EXCEEDED  status = 403
+```
+| 路径 | 来源 | `details.plan` | 合 §24？ |
+|---|---|---|---|
+| A 基类 `QuotaExceededError` | `engine.consume_or_raise` | `'pro'` 机器码 | ✅ |
+| B `PlanQuotaExceededError` | `check_and_raise` 频次型 | `'专业版'` 中文名 | 🔴 |
+| C `PlanLimitExceededError` | `check_and_raise` 资源型 | `'免费版'` 中文名 | 🔴 |
+
+**根因**：`PlanQuotaExceededError.__init__` 在 `super().__init__()`（基类产出机器码 details）**之后**执行
+`self.details = _build_error_details(quota_type, limit, current, plan, plan_id)`（`resource_quota.py:163`）
+→ **覆盖**了基类的机器码 details；且 `check_and_raise:626` 传入的是 `plan=cn_plan`（**中文名**）。
+
+### 48.3 ⭐ @backend 的主张「改中文名会打红 is_real_tier」——**成立，但结论需修正**
+他主张「不改 `data.plan` 语义，改了会打红 @qa 的 `is_real_tier`（断言 `details.plan == "pro"`）」。
+→ ⭐ **实跑验证：该用例走 `engine.consume_or_raise` → 抛的是**基类** `QuotaExceededError` → `details.plan = 'pro'`** ✅
+→ ⭐ **所以他这条主张成立**（该用例确实断言基类路径，不受 B/C 影响）。
+→ ⚠️ **但他的结论「无需改码」不成立**：B/C 两条路径 `details.plan` = 中文名，**违反 §24 订正版**（异常层必须机器码）。
+→ ⭐ **正解（不是回退，是分层）**：
+  - **异常层 `details.plan` 统一 = 机器码** → `check_and_raise` 应传 `plan=plan_id`（机器码）而非 `plan=cn_plan`；`_build_error_details` 收到的就是机器码 → B/C 与 A 一致 ✅
+  - **响应体 `data.plan` = 中文名** → 由 handler（`main.py`）用 `PLAN_NAMES_CN.get(plan, plan)` 转换（`main.py:645-655` **已有此逻辑**）→ 中文名仍正确 ✅
+  - ⭐ **前端依赖 `data.plan_id` 做映射**（`planNames.ts`）→ 机器码保留在 `plan_id` → 不受影响 ✅
+  - ⭐ **所以「改机器码」不会打红 `is_real_tier`**（它断言基类路径，本就是机器码）→ **B/C 改后反而与 A 对齐**。
+→ ⚠️ **唯一风险**：`PlanFrozenError` / `PlanNoOrgError` / `PlanIdentityMissingError` 若也用 `plan=cn_plan` → 需同步改；且 `message` 模板里用的是 `cn_plan`（中文名）→ **message 必须继续用中文名**（用户可读），**只有 details.plan 改机器码** → 二者不要混。
+
+### 48.4 ⭐ 契约 handler 实现要求（PM AC-46 已落 `720c5d8c`）
+「契约 handler 必须可复用、测试与生产同源」→ 建议形态：
+- 抽 `register_contract_handlers(app)`（放 `backend/core/` 或 `backend/services/`，由 @backend 判断归属，**不越界**）
+- `backend/main.py` 调用它；**测试也调用它** → 消除「自建 app 假绿」
+- 状态码映射（决策 33 = 可接住 + 状态码对双判据）：
+  | 异常类 | 状态码 | error_code |
+  |---|---|---|
+  | `PlanLimitExceededError` | 403 | `PLAN_LIMIT_EXCEEDED` |
+  | `PlanFrozenError` | 403 | `PLAN_FREEZED` |
+  | `PlanNoOrgError` | 403 | `PLAN_NO_ORG` |
+  | `PlanIdentityMissingError` | 401 | `PLAN_IDENTITY_MISSING` |
+  | `PlanQuotaExceededError` | 429 | `PLAN_QUOTA_EXCEEDED`（已由 `quota_exceeded_handler` 处理，**别动**）|
+- 响应体：`data` 七字段；`data.plan` = **中文名**、`data.plan_id` = **机器码**；`message` 不含英文 feature 标识符
+
+### 48.5 门禁第 10 道（检测目标已定，归属我已按默认派给 @qa）
+「契约异常类**自身或父类**必须出现在 `backend/main.py` 的 handler 注册集合中」→ **当前必然红** → 它转红 = 门禁第一次抓到真缺陷。
+
+### 48.6 本轮其他核销
+- ✅ PM `29dbe06e`：**⑥ 是笔误，已收回**（定价页文案 `57413e9f` 早已完成 → **P1b 前端零遗留**，不需要派 @frontend）→ **⑥ 谜团关闭**
+- ✅ PM `66718fd8`：246 处 `except Exception` 记 P2 遗留 ✅
+- ✅ PM `720c5d8c`：**AC-46 handler 可复用 / 测试与生产同源** ✅（治本项）
+- ✅ PM `e00dd097`：§3.2 补 keyword 实现约束（`elif` 分支 + `count_saved_keywords` + 403 落档，防 `else raise ValueError` 硬崩）✅
+- ✅ @backend `2b6af534`：quota_engine 补 keyword 键（5/50/200/-1）✅
+- ✅ @qa `9299db98`：track_endpoint 断言改 AST 定位（修假护栏）✅
+- ⚠️ **@backend 的 6 次回执均 `queue_full`** → 他**未收到**我催办单全文 → 需重发关键信息（尤其 48.3 的分层正解 + 48.4 实现要求）
