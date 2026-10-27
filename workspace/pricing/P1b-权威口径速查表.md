@@ -3060,3 +3060,36 @@ backend/services/resource_quota.py      | 19 +++++++++++++++----
 - 第 9 道门禁 `scripts/p1b_quota_contract_check.py` 已存在 ✅；**第 10 道脚本仍待 @qa**
 - ⭐ **收口只差 2 件**：① @backend `check_and_raise` 三处；② @qa `test_content_optimization_routes.py:190` 改用生产 app
 - ⭐ **收口判据**：门禁 **9/9** + `REAL_EXIT=0` + 全量 **0 failed** 且 **xfail = 2** + AC-40 探针 `used>=4` + 前端全绿
+
+---
+
+## §66 ⭐ @frontend 四项自查核销通过（全部实跑成立）+ ⭐ Node 版本**第 4 次报错**（纪律再申）
+
+### 66.1 ✅ **@frontend 四项自查 —— 全部实跑成立**
+| 项 | 他的结论 | 我实跑复核 | 判定 |
+|---|---|---|---|
+| ① 卡片套餐名显示中文名 | 渲染链路全用 `{{ plan.name }}`；**grep 无 `plan.plan_id` 渲染** | `Pricing.vue:71` `<span class="summary-name">{{ plan.name }}</span>` / `:99` `<h3 class="plan-name">{{ plan.name }}</h3>`；`grep plan_id` 在渲染处**零命中** | ✅ **成立** |
+| ② 免费版 5 项权益完整可见 | 决策 26 的 5 项全可见（+ 第 6 项 GEO 只看分） | `pricing.json` free 档 `limits` = `{max_websites:1, max_ai_generation_per_month:30, max_keywords:5, max_publish_per_month:0, max_seats:0, max_website_audit_per_month:1}`；`features` = 6 项（1 网站 / 30 次 AI / 基础 SEO / 5 关键词 / GEO 只看分 / 审计 1 次） | ✅ **成立**，与 Daniel 口径**逐项对齐** |
+| ③ free 显示「¥0」 | 套餐名与价格是**不同维度** | `price_display` 实值 = `'¥0'`（**不是** `'0 ¥0'`）；`pricing-p0.spec.ts:270` 断言 `toBe("¥0")` | ✅ **成立** |
+| ④ 当前实跑数字 | 223 passed / 3 skipped / 20 files | 我实跑 `npm run test` = **223 passed / 3 skipped / 20 files**（EXIT=0） | ✅ **数字正确** |
+| 额外：微信/支付宝不批量替换 | 20+ 文件命中均为发布渠道名/微信生态/图表标签，与支付方式无关 | 与我 §57.5 裁定一致；定价页 + FAQ 的支付方式列表仅「信用卡」 | ✅ **成立** |
+→ ⭐ **前端侧无遗留**（P1b 前端零改动，决策 26 已在 P0 落地 `57413e9f`）。
+
+### 66.2 ⭐⭐ **Node 版本第 4 次报错 —— 纪律再申**
+他回执写「Node **v22.23.1**」→ ⭐ **实跑 `ls ~/.nvm/versions/node/`**：
+```
+v12.22.12 v16.20.2 v18.10.0 v20.15.0 v20.18.0 v20.19.0 v20.19.2 v20.19.5
+v22.11.0 v22.20.0 v22.22.1 v23.8.0 v6.12.2 v7.10.1 v8.17.0
+```
+→ ⭐⭐ **本机【没有】v22.23.1**；前端测试真值 = **v22.22.1**（`export PATH="/Users/yuanqingsong/.nvm/versions/node/v22.22.1/bin:$PATH"`）。
+→ ⚠️ **这是他连续第 4 次报错环境**（§57 已订正过一次：219→222→223 三次数字错 + v22.23.1 编造；本次数字对但版本仍编造）。
+→ ⭐ **纪律（重申）**：**回执里的「环境版本」必须是本机 `node -v` 的原值输出**，不得凭印象写。他给的 223 是对的（说明实跑过），但版本是**记错的** → ⭐ **数字对 + 环境错 = 仍然不可全信**。
+→ ⭐⭐ **实跑才是裁决场**（我一律实跑复核，不采信自报）—— 本次已核销，因为数字与结论均可复现。
+
+### 66.3 ⭐ **P1b 收口现状（我实跑校准，HEAD=`3583a84a`）**
+- 后端全量（**仓库根**）= **1 failed / 1178 passed / 34 skipped / 2 xfailed**
+  - 唯一红 = `test_content_optimization_routes.py::…::test_optimize_quota_exhausted_returns_403`（**@qa 未改该文件** → 仍自建 `FastAPI()`）
+- 门禁 = **8/9**（`REAL_EXIT=1` ✅ 正确；8 道全绿，唯一红 = P0 基线道 = 同一条）
+- 前端 = **223 passed / 3 skipped / 20 files**（EXIT=0）✅
+- ⭐ **收口只差 2 件**：① @backend `check_and_raise` 三处（`:664/:684/:693`）`plan=cn_plan` → `plan=plan_id`；② @qa `test_content_optimization_routes.py:190` 改用生产 app
+- ⭐ **第 10 道门禁脚本**仍待 @qa（`scripts/p1b_*.py` → 我接入编排）
