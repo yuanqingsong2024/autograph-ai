@@ -44,6 +44,7 @@ import argparse
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -132,8 +133,31 @@ def gate_pricing_audit() -> tuple[bool, str]:
     return False, out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
 
 
+def _wait_file_stable(path: Path, tries: int = 5, delay: float = 0.4) -> bool:
+    """等待文件内容稳定（连读两次大小+mtime 相同）。
+
+    为什么需要：多人同仓并行时，门禁可能读到**正在被写入**的文件
+    → 产生假红/假绿（2026-10-27 实跑踩到：@architect 写架构文档中途跑门禁 → 假红）。
+    """
+    if not path.exists():
+        return True
+    last = None
+    for _ in range(tries):
+        try:
+            st = path.stat()
+            cur = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            return True
+        if cur == last:
+            return True
+        last = cur
+        time.sleep(delay)
+    return False
+
+
 def gate_arch_contract() -> tuple[bool, str]:
     """架构文档口径：error_code / 状态码 / 文案模板是否与 PM 决策一致。"""
+    _wait_file_stable(PROJECT_ROOT / "docs" / "design" / "architecture-pricing-p1.md")
     rc, out = _run([str(PYTEST), "scripts/check_arch_contract.py"], PROJECT_ROOT)
     fails = [ln.strip() for ln in out.splitlines()
              if ln.strip().startswith("❌  ") and not ln.strip().startswith("❌ 文档")]
