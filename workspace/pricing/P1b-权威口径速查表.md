@@ -2261,3 +2261,56 @@ FAILED backend/tests/unit/test_p1b_quota_usage.py::test_ac34_db_write_failure_ra
 - P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
 - 前端 = **223 passed / 3 skipped / 20 files**
 - 门禁 = **8/9**（唯一红 = P0 基线）
+
+
+---
+
+## §52 ⭐⭐⭐ 抓出**双导入路径**根因（`backend.core.*` vs `core.*` = 两套类 + 两个 db_manager 单例）（2026-10-28 05:50 实跑）
+
+### 52.1 ⭐⭐ @backend 的根治修复**已生效**（4 failed → 2 failed）
+@backend 在途改动（`backend/services/quota_engine.py` 工作区 M）：新增模块级 `_db_query_rows(db_manager, sql, params)`（`:32-57`）——
+**B 形态权威判定改走底层连接**（SQLite `get_sqlite_connection` 直连 / PG `get_postgresql_session`），**不再经 `db_manager.execute_query` 公共门面** → 业务路由测试对 `execute_query` 的 monkeypatch **不再污染权威判定**。
+→ ⭐ **实跑验证**：全量从 `4 failed / 1169 passed` → **`2 failed / 1171 passed`**；AI 生成那两条（`test_post_generate_checklist.py::test_ai_generation_returns_content_fields`、`test_ai_generation_routes.py::test_generate_content_success`）**已全绿** ✅。
+→ ⭐ **我上轮给 @qa 的「修法 A（改 mock 契约）」作废** —— @backend 的方案更根本，**@qa 无需改那些 mock**。
+→ ⭐ `_db_query_rows` 实现正确：SQLite 用 `sqlite3.Row` + `dict(zip(cols,row))`（与 `execute_query` 同构）；PG 用 `text(sql)` + `_mapping` ✅。
+
+### 52.2 ⭐⭐⭐ 剩余 2 条红的**真根因 = 双导入路径**（不是 AC-34 测试设计错）
+**现象**：全量 = 2 failed
+```
+FAILED backend/tests/integration/test_content_optimization_routes.py::...::test_optimize_quota_exhausted_returns_403   ← 契约 handler（@backend 待办）
+FAILED backend/tests/unit/test_p1b_quota_usage.py::test_ac34_db_write_failure_raises_not_success                      ← 本节根因
+```
+**AC-34 的红**：报 `Failed: DID NOT RAISE RuntimeError` → 它 `mock.patch("backend.core.database_config.UnifiedDatabaseManager.execute_update", side_effect=RuntimeError(...))` 期望写 DB 抛错，但**写 DB 照常成功**（`used=2`）。
+**我实跑逐层排除**（每步都实跑）：
+1. ⭐ `mock.patch` 目标与实际调用**类名相同**、文件相同 → 不是 target 拼错
+2. ⭐ `_usage_table_available()` 全量时 **True** ✅（探针打印）→ 不是表可用性问题
+3. ⭐ `free.ai_generation` limit = **30**（探针打印 `_DEFAULT_PLAN_LIMITS`）→ 不是「第二次已超限」
+4. ⭐ `check_and_decrement` 走的是 **B 形态分支**（`backend='memory'` 是 `cache_backend` 标记，**不是**「表不存在回退分支」—— 我一度误读此处）
+5. ⭐⭐ **实锤双导入路径**（pytest 内探针）：
+```
+@@@ backend.core.database_config file: /Volumes/.../backend/core/database_config.py
+@@@ core.database_config      file: /Volumes/.../backend/core/database_config.py     ← 同一文件！
+@@@ same class: False          ← 同一文件被加载成两个模块 → 两个不同的类对象
+@@@ db_manager id: 4450206256
+@@@ sys.modules has core.database_config: True
+```
+（进程外探针亦实锤：`a.db_manager is b.db_manager` → **False**；两个 `UnifiedDatabaseManager` 类 `is` 比较 → **False**）
+→ ⭐ **根因**：`backend.core.database_config` 与 `core.database_config` 是**两个独立模块对象**，各自持有**独立的 `UnifiedDatabaseManager` 类**和**独立的 `db_manager` 单例** → `mock.patch` 只能 patch 到其中**一个** → 另一个实例的 `execute_update` 照常执行 → **不抛错** → `DID NOT RAISE`。
+→ ⭐ **这也解释了「各目录单跑全绿、全量合并才红」**：pytest 的 `rootdir`/conftest 导入顺序决定了**两个模块都被加载**，谁先被 import 取决于收集顺序 → patch 目标与实际使用的那份**不匹配**。
+→ ⚠️ **注意**：这不是 AC-34 的设计错，**是全仓性的导入路径分裂**（`main.py:625-628` 早有注释点名此坑）。
+
+### 52.3 ⭐ 修法（归属分层）
+- **立即（归 @qa）**：AC-34 的 patch 目标改为**同时覆盖两份**（或 patch **实例** `db_manager.execute_update` 而非类方法）：
+  → 稳妥形态 = patch **实际被使用的那份单例的实例属性**：`monkeypatch.setattr(quota_engine.db_manager, "execute_update", ...)`（`quota_engine` 内 `from backend.core.database_config import db_manager` 的那一份）。
+  → ⚠️ **但更稳的是让实现侧提供可注入点**（见下）。
+- **根治（归 @backend，建议本轮 P1b 收口后 / P2）**：`quota_engine` 的 DB 访问改为**可注入**（`QuotaEngine(db=...)`），测试注入自己的 fake → **不再依赖「patch 到哪个模块副本」**。
+  → ⭐ 我已把「修法 B」列为 P2 备选；现在建议**升为 P1b 收口前必做**，因为它同时消解 AC-34 的脆弱性。
+- ⭐ **验收仍必须实跑全量**（单跑绿不算数）—— 判据：**全量 0 failed（除契约 403 那条）+ xfail 仍为 2**。
+
+### 52.4 当前基线（HEAD=`718c52d3` 实跑，仓库根）
+- 全量 = **2 failed / 1171 passed / 34 skipped / 2 xfailed**
+  - ① 契约 403（`main.py` 无 `AppException` handler + `content_optimization.py:142` 吞异常）→ **@backend**
+  - ② AC-34（双导入路径 → patch 目标不匹配）→ **@qa**（+ @backend 根治建议）
+- P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
+- 前端 = **223 passed / 3 skipped / 20 files**；`components.d.ts` 污染已由 `aab94917` 消除 ✅
+- 门禁 = **8/9**（唯一红 = P0 基线，同一条 500）
