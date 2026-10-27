@@ -283,7 +283,17 @@ def count_published_contents(
     org_id: int,
     month_start=None,
 ) -> int:
-    """COUNT(DISTINCT content_id) 按月窗口。month_start 兼容 datetime 或 ISO 字符串。"""
+    """COUNT(DISTINCT content_id) 按月窗口。month_start 兼容 datetime 或 ISO 字符串。
+
+    NULL 安全口径（PM 决策 13 + 指挥官实跑实证）：
+    `COUNT(DISTINCT x)` 忽略 NULL（标准 SQL 行为）—— batch 入口 content_id 可选
+    （BatchPublishRequest.content_id: Optional[int]），不兜底会导致批量发布完全免费。
+    因此用 `COALESCE(content_id, -id)`：有值时按内容去重（决策 13），
+    NULL 时按记录行兜底计 1 次；  -id 保证与真实 content_id（正整数）不冲突。
+
+    口径副作用：一篇批量内容发 3 个平台 = 3 次（而非决策 13 的 1 次）。
+    宁可多计不可漏计（PM 拍板中，若定别的口径再改）。
+    """
     if month_start is None:
         start = _month_start_str()
     elif isinstance(month_start, datetime):
@@ -291,7 +301,7 @@ def count_published_contents(
     else:
         start = str(month_start)
     rows = db.execute_query(
-        "SELECT COUNT(DISTINCT content_id) AS c FROM publish_records "
+        "SELECT COUNT(DISTINCT COALESCE(content_id, -id)) AS c FROM publish_records "
         "WHERE organization_id = ? AND COALESCE(publish_time, created_at) >= ?",
         [org_id, start],
     )
