@@ -219,11 +219,16 @@ if limit == 0:   return DISABLED    # 该维度不提供（free 发布、free/pr
 - 本地 SQLite `organizations` 表 0 行，真实分布须查生产 Postgres（**只读查询不由本阶段角色代劳**）；
 - 处置：上线前由数据侧提供分布快照；实现侧以 `_normalize_plan`（未知 → free + WARNING，PM 决策 8b）兜底，不阻塞 P1a。
 
-### 5.4 存量 `brands` 数据处置（P1 前待评估）
+### 5.4 存量 `brands` 数据处置（已定稿 2026-10-27，选 B：保持现状）
 
-- `brands` 表（`db_models.py:428` `Brand`）无 `organization_id`，`status` 语义与 `brand_profiles` 不同；
-- 前端当前创建走 `/brand-profiles`，`brands` 为历史遗留——冻结展示 or 迁移由 @backend 评估后报指挥官；
-- **文档不预设**：不计入额度判定（避免与 brand_profiles 双重计数），但展示层口径待评估后定。
+- `brands` 表（`db_models.py:429-442` `Brand`：`id / user_id / name / domain / logo_url / description / social_links / is_active`）**无 `organization_id`**；
+- `brands` **不是可弃的历史表**：前端 10+ 处使用（`frontend/src/api/modules/geo_trusted.ts:409-556`）——`/geo-promotion/brands` 增删改查 + **GEO 知识库 / 问答集 / 引用识别**都挂在 brand 上（品牌简介用于 GEO 引用识别）→ **冻结展示（隐藏入口保留数据）会破坏 GEO 知识库链路，不可行**；
+- **裁定（架构评估，候选 B）**：`brands` **保持现状（仅 `user_id`）**，不计入额度判定；
+  - 理由 1：额度口径只用 `brand_profiles status='active'`（§4.2），**不查 `brands`** → `brands` 缺 `organization_id` **不影响任何拦截逻辑**；
+  - 理由 2：加 `organization_id` 也**不改变额度口径**（`max_websites` 仍只按 brand_profiles 计，§4.2 不变）→ 无 P1a 必须做的理由；
+  - 理由 3：`brands` 正在被 GEO 链路高频使用，加列 + 回填（`user_id → users.organization_id → organization_members`）是一次有风险 schema 变更；且 `user_id → 组织` 非唯一（与 `saved_keywords` 回填同坑，决策 16）——**不为「将来可能」提前改造**（YAGNI）；
+  - 代价记录：将来若要把 `brands` 纳入额度口径，仍需补归属链——与关键词同批复用 `publish_records.organization_id` 迁移链即可，届时另立方案；
+- **归档语义沿用 B4**：`brand_profiles.status='archived'` 不占额度；`brands.is_active` 与额度无关（只影响 GEO 展示）。
 
 ---
 
@@ -503,7 +508,7 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 | P1-D1 | `docs/design/architecture-pricing-p1.md`（本文件，工作区待提交） | P1 唯一权威：范围 / 两套机制 / 映射层 / 三维判定式 / 错误契约 / 拦截点 / 并发 / 迁移 / 时区 / Stripe / 边界 / 派生规则 |
 | P1-D2 | `workspace/pricing/` 各过程记录（指挥官 / PM / @qa 产出） | 过程记录，不具权威 |
 
-> **门禁演进预留（2026-10-27）**：指挥官拟新增第 7 道门禁「错误码逐档一致性」——运行时探针（造 6 档场景 → 比对 `message` 与契约模板 + 校验 `error_code` 拼写），弥补 `check_arch_contract.py` 只查文档不查实现的盲区（正是该盲区让「实现 `PLAN_FROZEN` 拼错」与「冻结态零实现」未被抓到）。建议并入现有 `p1a_stage_gate.py` 第 4 道之后作为第 5 道，与架构口径门禁并列；落地后在本节登记门禁编号与提交哈希。
+> **门禁已落地登记（2026-10-27）**：第 7 道门禁「错误码逐档一致性」= `scripts/p1a_message_contract_check.py`（commit `632e0d7d`，登记于 `0ecc44cd`，已接入 `p1a_stage_gate.py`）——运行时探针（造 6 档场景 → 比对 `message` 与契约模板 + 校验 `error_code` 拼写），弥补 `check_arch_contract.py` 只查文档不查实现的盲区（正是该盲区让「实现 `PLAN_FROZEN` 拼错」与「冻结态零实现」未被抓到）。当前 7 道门禁全绿（契约符合度 16/16 · 定价审计 6 项 · 架构口径 6/6 · 测试卫生 · 预检主体一致性 · 文案/错误码逐档一致性 · P0 基线全量）。
 
 > P1a 实现与测试由 @backend / @qa 提交，落地后在本文档追加索引（编号 / 提交哈希 / 落地内容一一对应）。
 
@@ -512,11 +517,13 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - [ ] 映射层全量覆盖：9 个 QuotaFeature + 资源总量维度 ↔ 事实源键；未知 key fail-fast 自检（§3）；
 - [ ] 发布 4 入口统一写 `publish_records`（绕过口已根治，决策 11 方案 1）；关键词 `saved_keywords` 归属链同批（§7.4）；
 - [ ] `publish_records.organization_id` 迁移 + 回填（口径以 @backend 实跑为准，NULL+WARNING）+ 审计；
-- [ ] 网站判定用 `brand_profiles status='active'`（不查 `brands`）；存量 `brands` 处置由 @backend 评估后报指挥官；
+- [ ] 网站判定用 `brand_profiles status='active'`（不查 `brands`）；存量 `brands` 处置已定稿 = 保持现状（§5.4，选 B：不冻结展示、不考虑额度、不加 organization_id）；
 - [ ] Stripe 两分支未知 plan → free + WARNING（`create_subscription` 不动）；
 - [ ] 网站创建/归档、成员邀请/剔除、发布、关键词四拦截点接线；role 小写比较；
 - [ ] 错误契约：403 `PLAN_LIMIT_EXCEEDED`（资源总量）/ 429 `PLAN_QUOTA_EXCEEDED`（频次）/ `PLAN_FREEZED`（冻结）；`data.plan` 中文名 / `data.plan_id` / upgrade_url / contact_sales；message 无英文 feature 名（§6）；
 - [ ] 冻结态判定机制接线：`check_frozen_state`（先判冻结态 → 再判额度）；存量 > 上限 → 403 `PLAN_FREEZED`；查看/编辑/删除存量放行（§7.5）；拼写 `PLAN_FREEZED` 非 `PLAN_FROZEN`（§6.3 防错锚点）；
+- [ ] 无组织归属档：403 `PLAN_NO_ORG`（契约 §4.1 第 7 档，2026-10-27 补）——发布额度强制按组织计数时 org_id 解析不出 → 显式拒绝，不得复用 `PLAN_QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED`（契约 `00bfdd17`）；
+- [ ] 禁止措辞：message 中「{套餐名}」后不得再跟「套餐」；资源名不带「数量/篇数/次数/席位」后缀（契约 §4.1 终审定稿 `26106290`）；
 - [ ] DB 层并发保护 + 确定性并发测试（count=limit-1 连调两次第二次拒绝）；
 - [ ] 时区配置项按 PM 裁决落地（§10）；未裁决前与现有频次型同源对齐；
 - [ ] 机械校验 `scripts/p1a_contract_check.py` 退出码 0。
