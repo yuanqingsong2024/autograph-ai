@@ -764,3 +764,19 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 4. **测试隔离 = 前置项（指挥官 2026-10-28 补）**：乙的重建会读 DB → 必须保证测试环境 DB 干净（reset_quota_engine_for_tests 只重置单例不清 quota_usage 表、conftest 未清理 DB 侧 → 老测试共用低值 subject 会读脏）；否则重建把脏值灌进内存
 
 **验收**：AC-40（重启后判定 >= 重启前额度、不得白拿满额）/ AC-41（重建幂等非 2N）/ AC-42（可选：定时/故障后重建行为一致）/ **AC-43（测试隔离前置：全量 pytest 0 failed + test_users_do_not_share_count 与 gap010/smoke_core 同跑仍绿、顺序无关）**——已写入 P1b 需求文档 §14
+
+## 决策 33：契约异常类「可接住 + 状态码对」双判据（2026-10-28 根因改写 v2，§46，PM 采纳）
+
+**背景（指挥官实跑生产 app，§46 落盘 3132af85）**：原判断「继承链问题」（AC-45 v1）不成立——方案 Z（让 PlanLimitExceededError 继承 QuotaExceededError）会命中 quota_exceeded_handler → 返回 429 频次型文案 → 违反 §7 归属表，已否决。**真根因**：
+- main.py 的 handler 注册表**无 AppException handler**（grep 零命中）：注册 ConfigError/ConfigValidationError/ServiceError/DatabaseError/HTTPException/Exception/QuotaExceededError/RateLimitExceeded
+- 4 个契约异常类全继承 AppException 且无人接：PlanLimitExceededError(:100)/PlanFrozenError(:166)/PlanNoOrgError(:193)/PlanIdentityMissingError(:221) → 落 Exception handler → **生产全部 500 INTERNAL_ERROR + data keys=[]（七字段全丢）**——§7 归属表的 403/401 整条线没接上（缺陷面比单 bug 大 4 倍）
+- 第二层元凶：backend/routers 里 `except Exception as e: raise HTTPException(500,...)` 共 **247 处**，content_optimization.py:142 当前吞掉契约异常（已加 except AppException: raise 修掉）
+
+**结论**：
+1. **AC-45 改写为双判据**：① 可接住——契约异常类自身或父类 ∈ main.py handler 注册集合（否则 500）② 状态码对——PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG=403、PLAN_IDENTITY_MISSING=401、PLAN_QUOTA_EXCEEDED/QUOTA_EXCEEDED=429（不得复用频次型 handler 表达资源型）
+2. **修法方向**：给契约异常类注册对应 handler（或加 AppException handler 按 code 分发状态码），**不是**改继承链（方案 Z 否决）
+3. **验证必须用生产 app**：`TestClient(backend.main.app, raise_server_exceptions=False)`——自建 FastAPI + 自己注册 handler = 假绿（@backend AC-25 曾踩；AC-29 handler 用例同律）
+4. **246 处 except Exception 记 P2 遗留**（P1b 不动，符合「22 处只改 1 处」既定范围）——同意
+5. **第 10 道门禁**：扫描 8 档契约错误码 → 断言每个对应异常类自身或父类 ∈ main.py handler 注册集合 + 状态码符合 §7——归属双方协商（@qa 检测逻辑 / 指挥官接入编排；门禁脚本归指挥官维护）
+
+**验收**：AC-45 双判据 + 生产 app 实跑（抛出后 status/error_code/data 符合契约，非 500）+ 第 10 道门禁绿
