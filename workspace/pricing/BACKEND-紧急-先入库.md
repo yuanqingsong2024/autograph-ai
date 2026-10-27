@@ -173,3 +173,65 @@ if org_id is None:
 
 ### 📌 追加消息（12:55 · 指挥官）
 如果你此前读过这份单但没有动作 —— 请**先做入库**（第 1 批 + 第 2 批），再修「6 处 org_id=None」与 A/B/C。
+
+# 📋 @backend 文案修复规格（逐档差异表 · 13:15 指挥官实跑产出）
+
+> 权威来源：`workspace/pricing/P1a-实现契约.md` §4.1–4.4（@architect 终审裁定 `26106290`，架构文档 §6.5/§6.6）
+> 你的实现：`backend/services/resource_quota.py`（`check_and_raise` 的 message 分支）
+> ⚠️ **逐档固定，实现时照抄，不要自造措辞。** 契约明文：架构原文「两种措辞均可用，但同一档内保持一致」**已被收紧为「逐档固定」**（确定性映射 → 前端可测、日志可 grep、用户可预期）。**实现方不得留 `if/else` 随机选措辞。**
+
+## 一、逐档差异表（6 档）
+
+| 档位 | 契约模板（照抄） | 你的当前实现 | 差异 |
+|---|---|---|---|
+| ① 资源总量型超限<br>`limit > 0` 且已超 | `您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。`<br>尾部：`升级套餐可解锁更多。` | `您的{cn_plan}套餐最多支持 {limit} 个{cn_feature}，当前已有 {usage} 个。请升级套餐以继续。` | ❌ 多「套餐」<br>❌ 尾部措辞不符（契约是「升级套餐可解锁更多。」） |
+| ② 功能未包含<br>`limit == 0` | `您的{套餐名}不包含{资源}，`<br>尾部：`升级到更高套餐即可使用。` | `您的{cn_plan}套餐不包含{cn_feature}，升级到更高套餐即可使用。` | ❌ 多「套餐」 |
+| ③ 不设上限<br>`limit == -1` | `您的{套餐名}对{资源}不设上限。`<br>尾部：**不追加** | `您的{cn_plan}套餐对{cn_feature}不设上限。` | ❌ 多「套餐」 |
+| ④ 频次型用尽<br>429 `PLAN_QUOTA_EXCEEDED` | `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。`<br>尾部：`额度将于下月1日重置，或升级套餐立即提升。` | `您的{cn_plan}套餐的{cn_feature}已达上限（{usage}/{limit}），升级套餐或等待下月重置以继续使用。` | ❌ **整个模板不同**（这是「已达上限」，不是「本月 N 次额度已用完」）<br>❌ 尾部措辞不符 |
+| ⑤ 单批超限<br>`BATCH_TOO_LARGE` | `单批发布最多{N}篇，当前批次{M}篇。`<br>尾部：`请分批发布。` | `单批发布最多 {MAX_BATCH_SIZE} 篇（套餐无关硬上限），当前批次 {delta} 篇。请分批发布。` | ❌ 多「（套餐无关硬上限）」 |
+| ⑥ 冻结态<br>403 `PLAN_FROZEN` | `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。`<br>尾部：`升级即可恢复。` | `PlanFrozenError` 硬编码「套餐已被冻结，请联系管理员」 | ❌ **模板完全不同**（未按「已降级至…超限部分已冻结」表达） |
+
+**另有 2 条尾部升级引导在全仓零命中**（实跑 `grep` 确认）：
+- `升级套餐可解锁更多。` → **未实现**
+- `升级即可恢复。` → **未实现**
+- `额度将于下月1日重置，或升级套餐立即提升。` → **未实现**
+
+## 二、⭐ `FEATURE_NAMES_CN` 未按终审定稿落地（两处都是旧版）
+
+终审定稿（契约 §4.1 + 架构 §6.6 `:296-298` 明文）：
+> `website → 网站`、`publish → 发布`、`seat → 席位`、`ai_generation → AI 生成`、`website_audit → 网站审计`、`keyword_expand → 关键词扩展`
+> **不带「数量 / 篇数 / 次数 / 席位」后缀** —— 模板已有 `{N}个` / `{N}次` 提供量词 → 避免「1 个**网站数量**」式别扭表达
+
+你的实现（**两个文件都还是带后缀的旧版**）：
+```python
+# backend/services/resource_quota.py:55
+"website": "网站数量", "publish": "发布篇数", "seat": "团队席位", "ai_generation": "AI 生成次数", ...
+# backend/services/resource_quota_service.py:50
+"website": "网站数量", "publish": "发布篇数", "seat": "团队席位", ...
+```
+
+**要求**：
+1. `FEATURE_NAMES_CN` 的**唯一来源 = `backend/services/resource_quota_service.py`**（契约 §4.1 明文）
+2. `resource_quota.py` 内的内联重复映射**删除**，改为从 service 层 import
+3. 值改为定稿：`网站` / `发布` / `席位` / `AI 生成` / `网站审计` / `关键词扩展`（复数键归单数映射）
+4. ⚠️ 改完后文案会变成「您的免费版不包含发布，升级到更高套餐即可使用。」—— 请实跑一次确认无别扭表达
+
+## 三、ⓘ 一条**已正确**的（不用改）
+
+`data.quota_type` 保留**英文 machine code**（`publish` / `website` / `seat`）✅ —— 你的实现正确，**不要改成中文**。
+
+## 四、实跑验收
+
+```bash
+cd /Volumes/software/new-code/autograph-pricing
+/Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py --fast
+```
+⚠️ 注意：**当前门禁没有覆盖文案逐档一致性**（架构口径门禁只查文档 ↔ PM 决策，查不到实现文案）。
+→ 所以文案必须**自证**：改完后跑一次真实请求，看响应体 `message` 是否与契约模板逐字一致。
+（我用的探针方式：真实 app 上挂临时路由 → `check_and_raise` → 真实 handler → 打印 `response.json()`。）
+
+## 五、别忘了 §6.6 的档位划分轴
+
+分档轴 = **额度类别（资源总量型 vs 频次型）**，不是 `usage >= limit`。
+- `website` / `seat` → 资源总量型 → 403 `PLAN_LIMIT_EXCEEDED`
+- `publish` → 频次型（月度）→ 429 `PLAN_QUOTA_EXCEEDED`
