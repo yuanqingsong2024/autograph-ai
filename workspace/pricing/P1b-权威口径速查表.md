@@ -1572,3 +1572,46 @@ def reset_quota_engine_for_tests() -> None:
 - ⭐ **他的阻塞说明内容有效**（根因机制 + 归属判断 + 不越界的处理都正确）→ **我采纳**，已落盘本节
 - ⚠️ 但**数字过时** → 需他**复跑确认后更新**，避免后续有人按「5-6 failed」误判 @backend
 - 建议他改标题为「**已解除**（中间态）+ 根因分析留档」，并把「测试隔离方案」写成**对 PM 拍板的前置建议**（而非「阻塞」）
+
+## §39 ⭐⭐ PM 拍板「决策 32」= **选乙** + 揭出拍板遗漏的**测试隔离前置债**
+
+### 39.1 拍板结果（`634f5e51`，决策 32 + 需求单 §14 + AC-40/41/42）
+**选乙**：保持内存判定 + **进程启动时从 DB 重建内存计数**。
+三条硬约束（已逐条转为验收口径派给 @backend）：
+1. **触发时机 = 进程启动必做**（核心）；定时/故障后**可选**
+2. **启动重建幂等**：重建两次结果相同（**非 2N**，与 AC-32 同语义）
+3. **泛化 `rebuild_redis_from_db`（:308）→ `rebuild_cache_from_db`**（memory/redis 通用，复用 `_monthly_key` + DB 聚合）
+
+验收：**AC-40**（重启后判定 >= 重启前额度，不得白拿满额）/ **AC-41**（重建幂等非 2N）/ **AC-42**（可选，定时/故障后行为一致）
+
+### 39.2 ⭐⭐ 拍板**遗漏的前置债**：「测试隔离」
+PM 决策 32 的硬约束里**没有**这一项，但乙方案**要读 DB** → 必然踩到：
+- `reset_quota_engine_for_tests()`（`quota_engine.py:730-733`）**只重置单例**（`_quota_engine = None`），**不清 `quota_usage` 表**
+- `backend/tests/conftest.py:134-140` 的 autouse fixture 只调它 → **DB 侧跨测试残留无人清理**
+→ ⚠️ **后果**：测试触发启动重建 → 把**前序测试残留**灌进内存计数 → **污染测试**
+  （`test_quota_gate.py::test_users_do_not_share_count` 断言「从 0 开始」会红）
+
+⭐ **已提请 PM 补 AC-43（前置项）**：
+> `quota_usage` 表在**测试**环境下必须按测试隔离（清表 / 独立库 / 事务回滚三者之一）；
+> **触发**：AC-40 实现时必须同步满足；
+> **验收**：全量 `pytest backend/tests/ -q` **0 failed**，且 `test_users_do_not_share_count` 与 gap010/smoke_core **同跑**仍绿（**顺序无关**）。
+
+⭐ **已给 @backend 三条落地路径**（他选一条）：**A（推荐）** `reset_quota_engine_for_tests()` 内一并清 `quota_usage` 表（测试环境专用函数，生产不调用，**不碰 @qa 地盘**）/ **B** `conftest.py` autouse fixture 清表（要改 @qa 地盘）/ **C** 重建只读指定 subject（语义偏离「从 DB 重建」）
+
+### 39.3 ✅ @backend 第 9 道门禁修复**已实跑转绿 2 项**（我实跑，非回执）
+`resource_quota.py` 在途改动：`PlanQuotaExceededError` **继承 `QuotaExceededError`** → 委托基类生成 message
+（模板**唯一来源** + `PLAN_NAMES_CN` 转中文名）→ 只覆盖 `code`/`details`。
+```
+✅ 频次型模板唯一来源（1 份）
+✅ 频次型 message 模板未直接插入机器码
+❌ 归属链 WARNING 口径不符（3 项）  ← 剩这一项
+```
+⭐ **特别肯定**：他**没动 `details["plan"]`**（保持机器码）→ **完全符合 §24 订正版** → 没有打红 @qa 的 `details.plan == "pro"` 断言。
+
+### 39.4 当前剩余缺口（全部在 @backend 一人）
+| 缺口 | 位置 | 验收 |
+|---|---|---|
+| 归属链 WARNING（3 处） | `org_context.py:72/142/184` | 门禁 [4] 转绿 |
+| 启动重建 | `quota_engine.py:308` 泛化 + 启动钩子 | AC-40/41/43 |
+| 内容优化裸 HTTPException | `content_optimization.py:90` | AC-25~27 |
+| 频次型 raise 显式传 message | 门禁 [3] 已绿 | ✅ |
