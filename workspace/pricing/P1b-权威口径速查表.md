@@ -634,3 +634,29 @@ redis_enabled = False
 - 「P0 基线」红 → 我实跑全量 **1140 passed / 0 failed**；门禁再跑又绿 → 原因是 @qa **正在实时编辑**测试文件，我读到的是**中间态**。
 - `test_p1b_org_unification.py::test_require_quota_signature_no_db_depends` 失败 → 该用例断言 `len(params)==2`，而真实 `require_quota` 是 **3 参**（`feature, amount, mode='auto'`）→ 断言与实现不符；**但单跑又通过** → 同属中间态漂移。
 → **纪律**：判定「某角色停滞/写坏」前，先 `git status` + 文件 mtime 确认对方**是否正在写**；本轮 @qa 4 个新文件在 03:06~03:17 连续更新中。
+
+
+---
+
+## 19. ⭐ 本轮指挥官两次自我更正（防同类误报）
+
+### 19.1 错误 15：@frontend 派单里的「档位」写错（已发紧急更正）
+我最早给 @frontend 的 P1b 派单写「关键词额度超限 = 429 `QUOTA_EXCEEDED` + 第 4 档频次型模板」→ **错**。
+正确口径（@pm §3.3 + 我实跑 `resource_quota.py` 复核）：关键词是**存量个数**上限 → **资源总量型 403 `PLAN_LIMIT_EXCEEDED`** + 文案「**最多支持 N 个**」。
+→ 已在 §12 落盘；已向 @backend / @qa / @frontend / @pm 四方发更正。
+⚠️ **@frontend 的 `ba88f333` 代码本身没错**（`showFriendlyError` 按 `error_code` 分流，403 已在升级引导名单 `error-handler.ts:486-488`）→ **只需改注释/文档措辞**，不要改调用方式。
+
+### 19.2 错误 16：给 @frontend 派了个**假活**（已撤回）
+我写「free 档『发布/月 = 0』『席位 = 0』若渲染成『0 次/0 席位』会误导用户，请改成不渲染」。
+→ **实跑 `frontend/src/utils/pricingPlans.ts::normalizeQuotas` 后撤回**：6 个维度**全部**有 `!== 0` 过滤
+（`:172` websites / `:183` generations / `:194` keywords / `:200` publish / `:210` seats / `:220` audit）
+→ free 档那两个 0 值维度**确实不渲染**，`P1b-实现交接-frontend.md` 表里 `—(0)` 的标注是**准确的**。
+**教训**：派单前必须把「我要他改的那个函数」**实跑读一遍**，不能只看交接文档的表格就推断渲染行为 → 否则会让对方白改一轮。
+
+### 19.3 ⭐ 另一条纪律（本轮新增）
+判定「某角色写坏了 / 卡住了」前，**必须先 `git status` + 看文件 mtime** 确认对方**是否正在实时编辑**。
+本轮 @qa 的 4 个新 P1b 测试文件在 **03:06~03:17 连续更新**，我期间读到的：
+- 「P0 基线红（1 failed, `test_require_quota_signature_no_db_depends`）」
+- 「`require_quota` 签名断言 2 参 vs 实际 3 参」
+都是**中间态快照** → 重跑即绿。
+→ 正确姿势：先 `ls -la` 看 mtime + `git status` → 确认文件已稳定（mtime 不再变化）再下结论。
