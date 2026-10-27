@@ -3787,3 +3787,91 @@ exceptions same module? False
 | `resource_quota.py:662` `PlanFrozenError(plan=cn_plan)` | ⏳ 待 @backend 改 |
 
 ⭐⭐⭐⭐⭐ **口径优先级**：速查表 **§74** > §73 > §72 > §71 > §70 > §69 > §68 > §67 > §62 > §63~§66 >（作废）§59/§55.3/§64.3
+
+---
+
+## §75 🔴🔴🔴🔴 门禁假护栏实锤 + @backend 在途扁平形态拦截（本轮，2026-10-28 06:5x）
+
+### 75.1 ⭐⭐⭐⭐⭐ 【第 ⑩ 道门禁 = 假护栏】决定性实锤
+**变异手段**：把 `register_contract_handlers` 内部换成【扁平 `JSONResponse` 版】（= 真违规样本）
+```
+GATE_EXIT=0          ← 仍然全绿！
+  ✅ PlanLimitExceededError: 可接住（['AppException'] 被注册）
+  ✅ PlanFrozenError / PlanNoOrgError / PlanIdentityMissingError: 同上
+  ✅ PlanQuotaExceededError / QuotaExceededError: ['AppException', 'QuotaExceededError']
+```
+**根因**：判据[1]「自身或父类 ∈ main.py 注册表」**只检查「有没有注册」，完全不检查「注册后产出什么形态」** → **恰好漏掉唯一那个真违规**。
+**还原**：工作区内 `cp` 备份 + `git checkout HEAD --` + 实跑 + `cp` 还原 + `md5` 校验（`6f27557cc08ea5ee6afbd69c96a02096` 前后一致）、`git diff` 为空 → **零损失 ✅**。
+
+### 75.2 ⭐⭐⭐⭐⭐ 「注册 AppException handler」这条旧判据被【彻底证伪】的补充证据
+- @qa 脚本 docstring 第 6 行：「main.py 无任何 AppException handler → …落兜底 → 500」= **§59 旧结论，已证伪**
+- ⭐⭐⭐ **「注册表里没有它」≠「接不住」** → 无 handler 时 `main.py:544` 兜底 → `api_response.py:492 from_error` 仍产出正确 RFC7807
+- ⭐⭐⭐⭐⭐ **反向变异 5 因此有双重价值**：删掉 `register_contract_handlers(app)` 调用 → 门禁**必须仍绿**（因为兜底接住了）→ ⭐⭐⭐ **这本身就是旧判据[1] 的反证**
+- ⭐⭐⭐⭐⭐ **假护栏比没护栏更坏** —— 它会让人以为「注册了 handler 就一定对」→ ⭐ **正在把已证伪的旧规格固化成门禁基线** → 🔴 **必须改运行时行为判定**
+
+### 75.3 ⭐⭐⭐⭐⭐ @backend 在途新实现 = 【扁平形态】→ 契约测试恰好 3 failed
+**@backend 新建 `backend/core/contract_handlers.py`（在途未提交）**：
+```
+_build_contract_response → {success, status, error_code, message, data, timestamp}
+                              ↑ 无 detail、无 details
+```
+**实跑**：
+```
+pytest backend/tests/unit/test_p1a_error_contract.py backend/tests/unit/test_p1b_quota_contract.py -q
+→ 3 failed, 35 passed
+   FAILED test_resource_limit_does_not_reuse_429_handler
+   FAILED test_limit_error_message_has_chinese_plan_and_no_english
+   FAILED test_rejection_detail_has_upgrade_url
+```
+**根因**：测试断言 `body.get("details") is not None`，扁平版没有 `details` → 红。
+⭐⭐⭐ **这恰好是 §73.2 判定的 B 版**（扁平 handler → 打红 5 条；本次子集跑出 3 条，与 `/tmp/g10_violation2` 样本一致）。
+
+### 75.4 ⭐⭐⭐ @backend 这版的【设计意图是对的】—— 保留，只改响应体构造
+**做对 3 件事（已认可）**：
+1. ⭐ **移出 `backend/services/` → 新建 `backend/core/contract_handlers.py`** → 解决「`register_contract_handlers` 与契约异常类同文件 → 惰性 import 绕圈」隐患
+2. ⭐ **注册 `AppException` 基类兜底（覆盖全仓 20 个子类）+ 5 个契约类精确 handler** → 比原版只注册基类更完备
+3. ⭐ **显式 `CONTRACT_ERROR_CODES` 映射表（状态码 + error_code）** → 正好实现 §73.4 判据 ②，且**可被门禁静态校验**
+
+**唯一要改**：`_build_contract_response` → 复用 `RFC7807ProblemDetails.from_error`（⭐ `2517f505` 那版实跑 38 passed ✅ = 零风险）；⭐ 需多传 `request` 拿 `instance`；⭐ 若某类 `status_code` 不准 → 用 `CONTRACT_ERROR_CODES` 覆盖。
+
+### 75.5 ⭐⭐⭐⭐⭐ 429 档必须保持【扁平】—— 两形态并存是契约
+**@backend docstring 判断正确**：`QuotaExceededError`（429）由 `main.py` 的 `quota_exceeded_handler` 接住 → Starlette **精确类型优先 + MRO 回退** → `PlanQuotaExceededError` 命中精确 handler、`QuotaExceededError` 命中 main.py 的 → **两不冲突**。
+⭐⭐⭐⭐⭐ **但必须实跑验证 429 档仍是扁平**（⭐ 若精确 handler 把 `PlanQuotaExceededError` 也变 RFC7807 → **破坏「两形态并存」→ 打红 P1a 契约测试**）。
+
+### 75.6 🔴🔴🔴 @backend 删旧版 → @qa 脚本会【必然失效】
+- `backend/services/resource_quota.py:703` 仍有旧 `register_contract_handlers`（在途 M）
+- ⭐⭐⭐⭐⭐ **@qa 的 `scripts/p1b_contract_handler_check.py` 当前正是扫这个路径找注册集合** → **他删掉 → @qa 扫不到 → 脚本失效**
+- ⭐⭐⭐ **根治**：判据改运行时行为判定 → **根本不需要扫任何源码路径** → 该失效问题自动消解
+
+### 75.7 ⭐⭐⭐⭐⭐ 假护栏变异样本（已备好，待 @qa 交付时使用）
+- `/tmp/g10_violation2/`（隔离副本，含 `backend/` + `scripts/` + `pricing.json`，已清 `__pycache__`/`*.pyc`，已注入扁平版）
+- ⭐⭐⭐⭐⭐ **样本有效性已实跑**：`pytest backend/tests/unit/test_p1a_error_contract.py -q` → **3 failed, 21 passed**
+- `/tmp/mut_flat2.py` 注入脚本（含 `assert old in s` 模式断言）
+- ⭐⭐⭐ **旧样本 `/tmp/g10_violation/`**（更早的扁平版注入）
+- ⭐⭐⭐⭐⭐ **⚠️ 隔离副本会因 `__pycache__`/`.pyc` 残留加载旧字节码 → 变异不生效 → 结论失真** → ⭐ **涉及「改代码后行为是否变化」的对照实验，一律用「工作区内 `cp` 备份 → `git checkout HEAD --` → 实跑 → `cp` 还原 → `md5` 校验」**
+
+### 75.8 ⭐⭐⭐⭐⭐ 「PYTEST 是解释器路径」—— 编排本身无误（我本轮差点误判自己）
+- 查 `scripts/p1a_stage_gate.py:85-105` 确认：**`PYTEST` = Python 解释器路径**，不是 pytest 命令
+- ⭐⭐⭐ **编排 `[python, "scripts/xxx.py"]` = 直接跑 standalone 脚本 = ✅ 正确方式**
+- ⭐⭐⭐ **是我手动试的 `python -m pytest scripts/xxx.py` 才错**（→ collected 0 items → exit 5）
+- ⭐⭐⭐⭐⭐ **通用教训**：**门禁脚本是 standalone 脚本，不是 pytest 文件** → ⛔ 不得用 pytest 跑（收口判据纪律已补）
+
+### 75.9 ✅ @frontend 核销：前端零遗留
+- **回执**（`settled`）：「P1b 前端侧零遗留」—— 档位订正 `6d750992` / 定价页决策 26 `57413e9f` / 微信支付宝 0 命中
+- ⭐⭐⭐⭐⭐ **实跑核销**：工作区 `git status --short` → **无任何 `frontend/**` M** → ✅ 零遗留属实（此前 3 个 M 已消失）
+- ⭐⭐⭐⭐⭐ **实跑前端测试**：`npm run test`（Node v22.22.1）→ **231 passed / 3 skipped / 20 files** ✅
+  （⭐ @frontend 回执写 223 → 数字已增长，仍全绿）
+
+### 75.10 📌 本轮已发急单
+- **@backend**（`c5ca56821510b38c`）：改响应体形态为 RFC7807 + 保留其 3 项优点 + 验 5 档形态 + 429 保持扁平 + 删旧版 + 重申 `:662` 派生缺口 + P2 批次 1 第 5 次催 + 第 1 层根治（`main.py` 身份基准收敛）动作 ①/② 拆分 + 提交纪律（3 个在途文件）
+- **@qa**（`4141b9501402e3374`）：门禁改运行时行为判定 6 条口径 + 5 项变异自测清单（含反向 5 证伪旧判据[1]）+ 样本路径 + @backend 删旧版致其脚本失效的通知 + import 路径两兼容 + 两条锁测试 + standalone 形态纪律
+
+### 75.11 📌 基线（HEAD=`f7c3c5bb`）
+```
+全量（仓库根）：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅
+契约 4 文件：56 passed ✅（@backend 在途扁平版状态下 → 3 failed ⚠️）
+前端：231 passed / 3 skipped / 20 files ✅
+编排 --fast：10/10 全绿 ← ⭐ 但第 ⑩ 道是假绿（§75.1 实锤）
+工作区：M backend/main.py / M backend/services/resource_quota.py / M scripts/p1b_contract_handler_check.py
+        ?? backend/core/contract_handlers.py / ?? workspace/pricing/.pytest_results.xml
+```
