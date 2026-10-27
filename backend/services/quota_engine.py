@@ -522,7 +522,17 @@ class QuotaEngine:
                 "reset_at": self._get_reset_date().isoformat(),
             }
 
-        # ---- 表不存在（测试最小库 / 未迁移环境）→ 回退旧逻辑 ----
+        # ---- 表不存在（测试最小库 / 未迁移环境）----
+        # ⚠️ 权威源缺失策略（决策 20 乙 B 形态）：
+        #   · production → **拒绝放行**（fail-fast）——quota_usage 是权威源，
+        #     表缺失 = 无法记账 = 额度静默失效（重启即丢/用户白用），比误拦更危险
+        #   · development/testing → 回退旧逻辑（内存/Redis 判定）——最小库测试兼容
+        if self.environment == "production":
+            logger.error("quota_usage 表不存在（生产环境）→ 拒绝配额放行，请先执行 alembic upgrade head")
+            raise QuotaBackendUnavailableError(
+                "配额权威源（quota_usage 表）缺失，请执行 alembic upgrade head 后重试"
+            )
+
         # memory 后端（redis_enabled=False）：内存判定（无法写 DB）
         if not self.redis_enabled:
             success, remaining, used = self._memory_check_and_decrement(key, limit, amount)
