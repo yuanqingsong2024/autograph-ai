@@ -25,6 +25,7 @@ P1a 的 checker 有**两方契约**：@backend 的实现 vs @qa 的测试断言�
 from __future__ import annotations
 
 import argparse
+import ast
 import re
 import sys
 from pathlib import Path
@@ -36,6 +37,28 @@ BACKEND_CANDIDATES = [
     PROJECT_ROOT / "backend/services/resource_quota_service.py",
 ]
 QA_TEST = PROJECT_ROOT / "backend/tests/unit/test_p1a_resource_quota.py"
+
+
+def count_qa_cases() -> int:
+    """动态统计 QA 测试文件里的用例数（AST 解析，认 test_ 开头的函数/方法）。
+
+    用途：提示语里若写死「17 个用例」，QA 增删用例会立刻过时并误导人
+    （与 stage_gate 硬编码「11/11」同型问题）。取不到时返回 -1 表示未知。
+    """
+    try:
+        tree = ast.parse(QA_TEST.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return -1
+    total = 0
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            total += 1
+    return total
+
+
+def _qa_cases_text() -> str:
+    n = count_qa_cases()
+    return f"{n} 个用例" if n >= 0 else "全部用例"
 
 
 # ---------------------------------------------------------------- 提取
@@ -133,7 +156,7 @@ def c01_module_path(b, q, sig, path):
         return True, f"{path.name} ✅"
     return False, (
         f"文件名应为 resource_quota.py（QA import: backend.services.resource_quota），"
-        f"当前 {path.name} → QA 整文件 skip，17 个用例不会执行"
+        f"当前 {path.name} → QA 整文件 skip，{_qa_cases_text()}不会执行"
     )
 
 
@@ -580,12 +603,12 @@ def main() -> int:
             print(f"   [{num}] {title}")
             if detail:
                 print(f"        → {detail}")
-        print("\n  这些差异会让 QA 的 17 个用例 fail 或整文件 skip。")
+        print(f"\n  这些差异会让 QA 的 {_qa_cases_text()} fail 或整文件 skip。")
         print("  修完请复跑本脚本 + pytest backend/tests/unit/test_p1a_resource_quota.py")
         return 1
 
     print(f"✅ 全部 {len(CONTRACT)} 项符合契约")
-    print("  下一步：pytest backend/tests/unit/test_p1a_resource_quota.py（应显示 collected 17 items）")
+    print(f"  下一步：pytest backend/tests/unit/test_p1a_resource_quota.py（应显示 collected {_qa_cases_text().replace(' 个用例',' items')}）")
     return 0
 
 
