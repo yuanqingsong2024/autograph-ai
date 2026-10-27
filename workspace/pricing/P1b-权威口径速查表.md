@@ -877,43 +877,52 @@ except Exception as exc:
 
 ---
 
-## §24 data.plan 口径裁定（P1a/P1b 冲突 —— 两边都错，权威口径=AC-29）
+## §24 data.plan 口径 —— 【已订正】正解 = 两层语义分离（响应体中文名 / 异常 details 机器码）
 
-> 触发：@backend 改 `QuotaExceededError` 后全量 **2 failed**（实跑复现）
-> - `test_p1a_error_contract.py::test_error_response_has_plan_name_chinese`
-> - `test_quota_gate.py::test_quota_exceeded_response_format`
+> ⚠️ **本节初版裁定有误，经实跑查清后订正（2026-10-28）。**
+> 初版结论「改 `exceptions.py` 的 `details["plan"]` 为中文名」= **错**（会打红 @qa 已转绿断言）。
+> 下方 §24.1~§24.4 为**订正版**，**以订正版为准**。
 
-### 24.1 权威口径（两处独立文档一致）
+### 24.1 ⭐ 真实机制（实跑查清）
 
-| 字段 | 值 | 来源 |
-|---|---|---|
-| `data.plan` | **套餐中文名**（免费版/专业版/代理版/企业版） | 需求文档 **AC-29** + 决策记录缺口 2 修法（`:673`） |
-| `data.plan_id` | **机器码**（free/pro/agency/enterprise） | 同上 |
+`data.plan` 有**两层**，产出方不同，语义不同：
 
-P1a 旧契约 `test_error_response_has_plan_name_chinese:63`
-`assert data.plan in ("免费版","专业版","代理版","企业版","定制")` → **与 AC-29 同向，正确，不得改动**。
+| 层 | plan 的值 | 产出方 | 状态 |
+|---|---|---|---|
+| **响应体** `data.plan` | **中文名**（免费版/专业版/…） | `backend/main.py:630-643` handler 侧 `PLAN_NAMES_CN.get(plan, plan) if plan else PLAN_NAMES_CN.get(plan_id, plan_id)` | ✅ 早已实现 |
+| 响应体 `data.plan_id` | 机器码（free/pro/…） | 同上 | ✅ |
+| **异常对象** `details.plan` | **机器码**（pro） | `backend/core/exceptions.py:190` `"plan": plan or "free"` | ✅ 正确，**不改** |
+| 异常对象 `details.plan_id` | 机器码 | `exceptions.py:191` | ✅ |
 
-### 24.2 三方偏差（全部为真问题，已各自发单）
+**根因（初版误判来源）**：初版把「响应体的 `data.plan`」与「`QuotaExceededError.details` 字典里的 `plan`」当成同一个东西。
+两者是**不同对象**：响应体经过 handler 转换；`details` 是异常内部字段，`quota_type`/`plan`/`plan_id` **按机器码语义**（不进用户文案）。
 
-| 方 | 偏差 | 处置 |
-|---|---|---|
-| @backend | `data.plan` 填 `plan or "free"` = **英文机器码** → 违反 AC-29，打红 P1a | 改为 `data.plan = PLAN_NAMES_CN[plan]`（中文名）、`data.plan_id = plan`（英文） |
-| @qa | 新断言 `data.plan == "pro"` → 与 AC-29 相反 | 改 `data.plan == "专业版"` 且 `data.plan_id == "pro"` |
-| @qa | P1a 旧断言要求 message 含 `'ai_generation'`/`'配额'`/`'exceeded'` → 与 P1b 新模板「额度已用完」冲突 | 改为校验**新契约模板**（含「额度已用完」「已用」「额度将于下月1日重置，或升级套餐立即提升。」且不含英文 feature 名） |
+### 24.2 P1a 那 2 条为何转绿（真实原因）
 
-### 24.3 ⭐ 硬约束：不得为迁就旧断言往文案塞英文
+| 测试 | 转绿原因 |
+|---|---|
+| `test_p1a_error_contract.py::test_error_response_has_plan_name_chinese` | `main.py` handler 早已做 plan→中文名转换（**不是**靠改 `exceptions.py`） |
+| `test_quota_gate.py::test_quota_exceeded_response_format` | @qa 更新断言：改为校验新契约模板 + **显式断言「不含英文 feature 名」**（收紧，非放水）✅ |
 
-`test_message_has_no_english_feature_name`（P1a 严格契约）要求 message **不得含英文 feature 名**。
-→ **禁止**在 `QuotaExceededError` 文案里加「配额」二字或塞 `ai_generation` 来满足旧断言 —— 那会直接打红 P1a 严格契约。
+### 24.3 @qa 断言的正确写法（**保持不动**）
 
-### 24.4 `PlanQuotaExceededError` 子类同步
+```python
+data = ei.value.details          # ← 异常对象 details
+assert data.get("plan") == "pro"       # 机器码 ✅
+assert data.get("plan_id") == "pro"    # 机器码 ✅
+```
+⛔ **禁止**把 `exceptions.py` 的 `details["plan"]` 改成中文名 —— 会打红这条。
 
-该类走 `_build_error_details(...)`（`resource_quota.py`），details 的 `data.plan` 同样必须中文名 + `plan_id` 机器码，**一并对齐**（否则出现「基类对了、子类错」的分裂契约）。
+### 24.4 硬约束（保留）
 
-### 24.5 关联结论
+`test_message_has_no_english_feature_name`（P1a 严格契约）：message **不得含英文 feature 名**
+→ 禁止为迁就旧断言往文案塞 `ai_generation` 或加「配额」二字。
 
-- `data.plan`（中文名）与 `data.plan_id`（机器码）**语义不同，不可互换** —— 前端 `planNames.ts` 靠 `plan_id` 映射出中文名。
-- 冲突的根源是「同一个字段被两份契约用不同语义表达」；裁定依据 = **AC-29（PM 需求文档）**，且与 P1a 旧契约同向 → 三方统一到 AC-29。
+### 24.5 关联
+
+- PM 需求文档 **AC-29**「data.plan（中文名）/ data.plan_id（机器码）非空」→ 指的是**响应体**，与 §24.1 一致 ✅
+- `P1a-checker-契约面.md` / `PM-决策记录.md:673` 同指响应体 ✅
+- **错误18（指挥官）**：§24 初版把响应体与异常 details 混为一谈 → 已订正。教训：**裁定前必须先查清「这个字段由哪一层产出」**，不能只看字段名。
 
 ---
 
