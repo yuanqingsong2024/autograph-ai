@@ -335,3 +335,49 @@ def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
 ### 10.4 P1b 前端验收标准建议
 > 「前端 `npm run test` **0 failed**，且 222 基线不降」+ 新增 P1b 用例（定价页文案）后总数 ≥ 222。
 > 权威源 = `workspace/pricing/P1b-权威口径速查表.md`（本节），不写死散落在消息里。
+
+
+---
+
+## 11. ⭐⭐ P1b 关键词侧「必须复用 get_user_org_by_db」= **静默失败陷阱**（2026-10-28 指挥官实跑发现）
+
+### 11.1 实跑证据（`backend/services/org_context.py:77-107`）
+`get_user_org_by_db(db, user_id)` 依赖 **`db.execute_query(sql, params)`**（db_manager 风格，`?` 占位符），
+且 `:104` 有 **`except Exception → return None`**（表不存在/查询失败 → 判「无组织」）。
+
+用 **SQLAlchemy Session** 调用 → **静默失败**：
+```
+Session 有 execute_query 吗: False
+get_user_org_by_db 查询失败: 'Session' object has no attribute 'execute_query'
+用 Session 调 get_user_org_by_db -> None        ← 无异常、无 traceback，只有一条 WARNING
+```
+
+### 11.2 P1a 路径**无缺陷**（已逐调用方核验 ✅）
+全部 P1a 生产调用方传的都是 **`db_manager`**（`backend/core/database_config.py`）→ **有** `execute_query` → 正常：
+- `batch_operations.py:297/549/611/671/727`、`publishing.py:120/260`、`brand.py:94`
+- `workflow_engine.py:415`、`batch_publish_service.py:139`、`resource_quota.py:510/550`
+→ P1a **无需返工**（此前担心「Session 语境下判无组织」**不成立**）。
+
+### 11.3 ⚠️ 但 P1b 关键词侧**必踩**（PM 文档 AC-14 / §2 归属链要求「走 get_user_org_by_db」）
+`backend/routers/seo_keywords.py` 的 db 是 **`db: Session = Depends(get_db)`**（`:60/68/84` 全部是 Session）
+→ 若照 PM 文档直接调 `get_user_org_by_db(db, user_id)` → **恒返回 None** →
+- 关键词写入 `organization_id` 恒为 NULL → **组织级 5 个关键词额度彻底失效**（每人可各 5 个 = 绕过）
+- 列表/计数查询若也按 org 过滤 → 恒查不到 → 额度用量恒 0 → **永不拦截**
+- **无 traceback**，仅 `:106` 一条 WARNING → 极易被 QA 漏测
+
+### 11.4 P1b 正确做法（三选一，禁止直接照抄 PM 文档 AC-14）
+| 方案 | 做法 | 评价 |
+|---|---|---|
+| **A（推荐）** | 关键词侧**不用** `get_user_org_by_db`；改为调 `resource_quota.get_user_org_id(db, user_id)` 的 **Session 兼容版**——即在 `org_context` 新增一个 Session 版解析（如 `get_user_org_by_session`），与 `get_user_org_by_db` **共用同一段 SQL 逻辑**（`ORDER BY joined_at ASC`） | ✅ 决策 23「唯一入口」得以保留（共用 SQL 逻辑 = 同一口径），且不引入接口不兼容 |
+| B | 关键词路由改用 `db_manager` 替换 Session | ❌ 事务边界改变、与 `SavedKeyword` 的 Session 写入不同源，易出「写入 A 库、查询 B 库」 |
+| C | 照 PM 文档直接调 `get_user_org_by_db(Session, ...)` | ❌ **静默 None**，禁止 |
+
+### 11.5 ⚠️ `get_user_org_by_db` 的 `plan` 硬编码 `"free"`（`:94`/`:101`）
+若关键词额度需按**真实套餐**（free 5 / pro 50 / agency 200）判定，**不能**用 `get_user_org_by_db` 返回的 plan
+→ 必须另用 `resource_quota.get_org_plan(db, org_id)`（查 `organizations` 表，`:486-493`）或等价真实查询。
+→ 这也意味着：**若采用方案 A，Session 版解析应只返回 `id`，plan 仍走 `get_org_plan`** → 口径与 P1a 完全一致 ✅
+
+### 11.6 对 PM 需求文档的修订要求（待 @pm 落）
+- AC-14「走 org_context.get_user_org_by_db」→ 改为「**走与 `get_user_org_by_db` 同源 SQL 逻辑的 Session 兼容解析**（`ORDER BY joined_at ASC`），并**断言返回值非 None**（有组织用户不得为 None）→ 防静默失败」
+- AC-30「resolve_quota_subject 改走 get_user_org_by_db」→ 改为「`get_user_org` 补 `ORDER BY joined_at ASC`」（`f87365c1` 已采纳，见 §5.3 修订）
+- 新增 AC：**「组织解析失败必须抛错或记 ERROR 级日志，禁止 `except → None` 静默降级」**（针对 `:104` 静默吞异常）
