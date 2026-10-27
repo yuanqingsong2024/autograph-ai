@@ -518,17 +518,11 @@ async def batch_delete(
     try:
         start_time = datetime.now()
         
-        # 验证ID（仅当前用户名下）
-        validation = await validate_ids(
-            request.ids, request.content_type, int(current_user["id"])
-        )
-        
-        if validation["invalid_count"] > 0:
-            logger.warning(f"发现无效ID: {validation['invalid_ids']}")
-        
-        # 执行删除（仅当前用户名下）
+        # 执行删除（仅当前用户名下；越权/不存在的记录由 delete_items_by_type
+        # 内部按 user_id 过滤并逐个计入 failed + errors —— 不预先丢弃，
+        # 保证「他人的记录」也能被正确计数而非静默跳过）
         result = await delete_items_by_type(
-            validation["valid_ids"],
+            request.ids,
             request.content_type,
             request.force,
             int(current_user["id"]),
@@ -630,14 +624,10 @@ async def batch_update(
     try:
         start_time = datetime.now()
         
-        # 验证ID（仅当前用户名下）
-        validation = await validate_ids(
-            request.ids, request.content_type, int(current_user["id"])
-        )
-        
-        # 执行更新（仅当前用户名下）
+        # 执行更新（仅当前用户名下；越权/不存在的记录由 update_items
+        # 内部按 user_id 过滤并逐个计入 failed + errors —— 不预先丢弃）
         result = await update_items(
-            validation["valid_ids"],
+            request.ids,
             request.content_type,
             request.updates,
             int(current_user["id"]),
