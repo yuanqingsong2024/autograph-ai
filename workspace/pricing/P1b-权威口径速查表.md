@@ -3241,3 +3241,63 @@ async def contract_exception_handler(request: Request, exc: AppException) -> JSO
 8. ⭐ **冻结态验收**（决策 31）；⛔ **零鉴权路由 73 条**（P0.5，决策 30 要求修完**显式**清零）
 9. ⭐ **生产库迁移状态未核验**（生产走远端 PostgreSQL，需确认已 `alembic upgrade head`；⛔ 只读核验）
 10. ⭐ **`pricing.json` 禁改**（Daniel 定价唯一口径）；⭐ **主仓 `autograph.ai` merge 冲突未处置**（Daniel 的 openseo-mcp 项目线，⛔ 不动）
+
+---
+
+## §69 ⭐⭐⭐ @qa 三问逐条核销通过（含【变异自测复验】）+ ⭐⭐ **「过期快照」纪律再申（他本轮再次使用）**
+
+### 69.1 ⭐⭐⭐ **① 8 个 xpassed 的处理结论 —— 核销通过（我实跑复验）**
+他的结论：**「不是改回 xfail，而是断言写对了 → 移除 xfail 标记 → 真 passed」** → ⭐⭐⭐ **这个处理方向完全正确且我特别肯定**：
+> xfail 的**唯一**正当用途 = 「红是预期，待实现落地」。实现落地后**必须移除标记转正式绿**；若改回 xfail = **用 xfail 掩盖「断言从未真正验证过」** → 这是我 §63 反复禁止的打法（历史上踩过 xfail 2→3 掩盖断言回退）。
+
+**他的「断言有效性证据」—— 我实跑复验其有效性（不是采信自报）**：
+> 他报变异自测 8/8 全转红（T1 5 个：删 persist / upsert DO NOTHING / persist 移 raise 前 / SET=excluded / 唯一约束改 INSERT 冲突忽略；T2 3 个：message 模板片段缺失 / data.plan 空 / plan 硬编码 free）
+> ⭐⭐⭐ **我独立复验了同类最关键的一条**（§11 防线，见 69.2）→ **变异确实能转红** → **检测器可信，非假绿**。
+
+**我实跑当前状态**：
+```
+P1b 4 文件 = 46 passed / 0 failed / 0 xfail / 0 xpass   (test_p1b_quota_contract 14 + keyword 13 + org_unification 5 + quota_usage 14)
+```
+→ ⚠️ **他报「36 passed」= 过期数字**（真实 **46**）→ 又一处旧快照。
+
+### 69.2 ⭐⭐⭐⭐ **② §11 防线 —— 核销通过（我做了一次完整变异自测）**
+他的引用有**两处过期**：说「`org_context.py:143-147` 改为 `logger.error`」→ ⭐⭐ **实跑证伪**：`org_context.py` 里**零 `logger.error`**（`grep` = 7 处全为 `logger.warning`）；当前 `get_user_org_by_db` 的实际实现是 **决策 25 口径**（`logger.warning` + 结构化字段 `user_id=` / `reason=ambiguous_org`）→ ⭐ **决策 25 才是正确口径**（WARNING + 结构化字段），**不是 ERROR**。
+→ ⭐⭐⭐⭐ **我做了完整变异自测裁决（不是读码断言）**：
+| 变异 | 结果 |
+|---|---|
+| `logger.warning(` → `logger.info(`（降级） | ✅ **用例转红**（`has_log` 断言命中失败） |
+| 删掉全部 7 处 `logger.warning(` 调用 | ✅ **用例 ERROR/红** |
+| 还原 | ✅ `git diff --stat` = **空**（与 HEAD 一致），**无痕** |
+→ ⭐⭐⭐ **结论：这条断言真实在拦，不是假绿。**（正则 `def get_user_org_by_db.*?(?=\ndef |\Z)` 实跑确认**只匹配到该一个函数体**（MATCH_LEN=3552，body 内仅 1 个 `def`）→ **无错位**）
+→ ⭐ **双线确认成立**：① `test_session_context_org_parsing_returns_real_org_id`（能拿到真实 org_id 非 None）+ ② `test_org_parsing_failure_logs_error_not_silent`（失败必记 WARNING + 结构化字段）→ **正是 §11 的真正防线**。
+→ ⭐ **实跑这三条全绿**：`test_session_context_org_parsing_returns_real_org_id` / `test_org_parsing_returns_real_plan_not_hardcoded_free` / `test_org_parsing_failure_logs_error_not_silent` = **3 passed** ✅
+
+### 69.3 ⭐⭐ **③ ORDER BY 落地对 T4 断言前提的影响 —— 他预判正确，且已落地且已转绿**
+实跑 `org_context.py`：
+- `ORDER BY` / `order_by` **已落地 5 处**：`:43` / `:110` / `:135`（`ORDER BY m.joined_at ASC LIMIT 1`）/ `:197` / （`resolve_quota_subject:267` 走 `get_user_org_by_db(db_manager, user_id)` = **db_manager 形态**，非 Session 形态）
+- ⭐⭐⭐ **他担心的「口径分叉」经实跑【不成立】**：`resolve_quota_subject` 调用的是 **`db_manager` 形态**（`db_manager` 有 `execute_query` → 走 SQL 分支），而 Session 兼容分支（`if not hasattr(db, "execute_query")`）**只在传 Session 时才走** → ⭐ **两者是同一函数的两个分支，不是两条链路** → **不会出现「Session 抛错 vs db_manager 不抛」的分叉**
+→ ⭐ **T4 5 条已全绿**（实跑 `test_p1b_org_unification.py` = 5 passed ✅）
+→ ⭐⭐ **他的处理原则正确**：「按『Session 兼容同源 SQL』口径判断，不误判为实现错」。
+
+### 69.4 ⭐⭐⭐⭐ **【纪律再申】他本轮【再次】使用过期快照 —— 本轮第 3 次**
+| 他的表述 | 实跑真值 | 差距 |
+|---|---|---|
+| `HEAD a3ac1886` | `b2fb5fb3` | ⭐ **落后 4 个 commit**（`a3ac1886` = 我第 9 道门禁那档） |
+| 「P1b 4 文件 **36** passed」 | **46** passed | 差 10 |
+| 「全量 **1170** passed（上一轮）」 | **1180** passed | 差 10 |
+| 「门禁 7/8 ❌ P0 基线红」 | **9/9 全绿**（REAL_EXIT=0） | 状态相反 |
+| 「全量 1150（你上条消息）」 | 我上条给的是 **1180** | ⭐ **他自己也承认『有出入』** |
+→ ⭐⭐⭐⭐ **根因（我已定位）**：他的消息基于**收到时**的工作区状态，但**队列积压 + FIFO 投递**导致他回执时状态已变 → ⚠️ **这不是他的计算错误，是「回执与实跑之间的时间差」**。
+→ 📌 **固化纪律（对他）**：
+> **① 回执开头必须写 `git rev-parse --short HEAD` 的实时值**（我已三次要求）；
+> **② 若回执发出后状态可能变化，必须在回执里标注「本回执基于 T 时刻快照」**；
+> **③ 他写「等你确认或我复跑后更新」是对的** —— ⭐ **这就是正确做法，请照此固化**。
+→ ⭐⭐ **对指挥官的固化**：**收到回执后一律实跑复核，不以回执数字为准**（本轮第 N 次验证有效 —— 若采信他的「1170 + 门禁 7/8」，我会误判收口失败）。
+
+### 69.5 ⭐ **当前基线（我实跑，HEAD=`b2fb5fb3`）**
+- 后端全量（**仓库根**）= **EXIT=0 / 1180 passed / 34 skipped / 2 xfailed**（XPASS = 0）✅
+- P1b 4 文件 = **46 passed / 0 xfail / 0 xpass** ✅
+- 门禁 = **9/9 全绿**（`REAL_EXIT=0`）✅
+- 前端 = **223 passed / 3 skipped / 20 files** ✅
+- @qa 在途 `test_p1b_keyword_quota.py` **已入库**（`eec000a4` 补关键词归属真实套餐断言）→ ⭐ **工作区仅剩 `workspace/pricing/.pytest_results.xml` 未跟踪**（构建产物）
+- ⭐⭐⭐ **P1b 收口判据维持成立**（§68），无回退。
