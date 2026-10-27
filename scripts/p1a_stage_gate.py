@@ -335,6 +335,54 @@ def gate_p1b_quota_contract() -> tuple[bool, str]:
     return False, body
 
 
+def gate_p1b_contract_handler() -> tuple[bool, str]:
+    """第 10 道门禁：契约异常 handler【运行时行为判定】（AC-46 / PM 决策 33）。
+
+    为什么必须有这道（指挥官 2026-10-28~29 实跑取证）：
+    - 第 9 道门禁（p1b_quota_contract_check.py）是**100% 静态 AST** → 只能查源码文本，
+      **查不出运行时响应体形态**（RFC7807 vs 扁平）→ 形如「注册了一个产出扁平形态的
+      AppException handler」的违规实现会**逃过全部 9 道门禁**；
+    - 契约真正的要求是【运行时行为】：8 档契约异常经生产 app 抛出后，
+      响应体必须是约定形态（403 = RFC7807：`detail` + `details` + 顶层 `data`；
+      429 = 扁平：顶层 `data`，无 `detail`）、状态码对、顶层 `data` 七字段齐全、
+      两层语义分离（`data.plan` 中文名 / `details.plan` 机器码）。
+
+    ⚠️ 判定必须是【行为判定】，不能是「注册表里必须/不得出现某类」：
+    - 「注册一个【复用 from_error、产出 RFC7807】的 AppException handler」= ✅ 合法正确
+      （@backend 的 AC-46 实现，实跑 38 passed）；
+    - 「注册一个【产出扁平 JSONResponse】的 AppException handler」= ⛔ 违规（实跑 5 failed）。
+    → 差异在【handler 内部产出什么形态】，不在【有没有注册】。
+    静态扫「类属性 status_code」更是原理上无解：`status_code` 是 `__init__` 传给
+    `super().__init__` 的【实例属性】，且 `QuotaExceededError.__init__` 用全关键字调用
+    → 子类里根本没有第 3 个位置实参。
+
+    ⛔ 绝不接受「自建 FastAPI() + 自注册 handler」的测试夹具 → 那是假绿/假红漂移，
+    必须走生产 app（backend.main:app，raise_server_exceptions=False）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1b_contract_handler_check.py"], PROJECT_ROOT)
+    if rc == 0:
+        return True, "契约异常 handler 运行时行为（形态/状态码/七字段/两层语义）均符合"
+    # 取结论段失败条目（与第 9 道同一套解析口径）。
+    fails = []
+    in_concl = False
+    for ln in out.splitlines():
+        s = ln.strip()
+        if s.startswith("❌ 发现"):
+            in_concl = True
+            continue
+        if in_concl:
+            if s.startswith("▸"):
+                fails.append(s)
+            elif s.startswith("═"):
+                break
+    body = f"{len(fails)} 项契约 handler 运行时行为不符合" if fails else (
+        out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+    )
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -399,7 +447,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑨ P0 基线
+    # ⑩ P1b 契约异常 handler 运行时行为（AC-46）
+    ok, detail = gate_p1b_contract_handler()
+    results.append(("P1b 契约 handler 运行时行为", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  P1b 契约 handler 运行时行为")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑪ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
