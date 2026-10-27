@@ -126,6 +126,8 @@ CREATE INDEX idx_quota_usage_lookup ON quota_usage(subject_type, subject_id, fea
 - [ ] AC-9：消耗点原子自增并发安全（QA 并发场景：同组织同 feature 同时扣减，计数精确；唯一键冲突自增不漏计）
 - [ ] AC-10：memory 模式（QUOTA_REDIS_ENABLED=0，默认）下 AI 生成仍正确写 quota_usage 并拦截（约束①，静默失效防线）
 - [ ] AC-11：Redis 丢数 → 从 quota_usage COUNT 幂等重建（复用 _monthly_key 生成函数，决策 20/24）
+- [ ] **AC-36：UPSERT 双库兼容（PG + SQLite）**——生产=PostgreSQL、测试=SQLite 双轨；`ON CONFLICT(...) DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count` **在两种后端都成立**（SQLite 3.24+ 支持，指挥官实跑 SQLite 3.51.2 ✅；`db_manager.execute_update` 的 `?`→`:param_N` PG 占位符转换 ✅ 已核验）——AC-9/10/11 必在双库各跑一遍
+- [ ] **AC-37：生产 PG 迁移状态 = 待核项（只读核验，不猜结论）**——禁止对生产 PG 执行任何写操作（Daniel 红线：不擅自上线、不擅自切 live）；核验方式：只读查询 `quota_usage` / `saved_keywords` 表是否存在、alembic 版本号；是「待核」不是「已落地」
 
 ## 3. 关键词归属链（saved_keywords）
 
@@ -331,3 +333,28 @@ organization_members 首选（UniqueConstraint(org,user)）
 | # | 项 | 归属 | 状态 | 验收 |
 |---|---|---|---|---|
 | 8 | 冻结态验收（决策 31）| — | ✅ 已排除 | 4 xfailed 保留作 P2 触发标记 |
+
+## 13. ⭐ 数据库双轨 + 两表职责边界（指挥官 2026-10-28 实跑，纳入需求单）
+
+### 13.1 数据库环境双轨（不是单一 sqlite）
+
+| 轨 | 配置 | 说明 |
+|---|---|---|
+| 本地 | `autograph.ai/.env` `DATABASE_TYPE=sqlite` | 默认 sqlite 路径 = backend/database/autograph_ai.db（database_config.py:27） |
+| 生产 | `autograph.ai/backend/.env` `DATABASE_URL=postgresql://***@host:5432/autograph` | **生产实际走 PostgreSQL（远端 host）** |
+
+→ ⚠️ **任何 sqlite 上的观测都不能代表生产**（指挥官已撤回「生产库无 quota_usage 表」的误判——原探错库路径，速查表 §35 自我纠正）；UPSERT 语法与迁移状态必须在 PG 侧核验（AC-36/37）
+
+### 13.2 两表职责边界（防未来混淆）
+
+| 表 | 语义 | 层级 | feature 维度 |
+|---|---|---|---|
+| `seo_quota`（db_models.py:714-729）| **SEO 优化**按次配额（daily + monthly 双窗口）| **用户级**（user_id unique）| seo 优化（content_optimize）|
+| `quota_usage`（决策 24/29）| **频次型额度**持久化权威源 | **主体级**（subject_type=org/user + subject_id）| ai_generation / website_audit / keyword |
+
+→ **两者 feature 维度不同，不是同一维度的双源，不构成冲突**；「内容优化 1 处改契约异常」选乙保留 seo_quota 计数有实体支撑（用户级 unique 表存在 ✅）
+
+### 13.3 用户级/组织级遗留项判据
+
+- `seo_quota` 用户级 unique（user_id unique index）→ 同一组织多个成员各有一份 → **与 quota_usage 组织级频次额度不冲突**（不同 feature 维度）
+- **若将来把 seo 优化也纳入组织级**：需**另立改造**，不在 P1b（记 P2 评估）
