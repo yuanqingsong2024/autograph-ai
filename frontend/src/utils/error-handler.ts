@@ -4,6 +4,7 @@
  */
 
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
+import { getPlanName } from "@/utils/planNames";
 
 // ==================== 类型定义 ====================
 
@@ -466,8 +467,14 @@ export function showFriendlyError(
     ) {
       detailParts.push(`已用 ${quotaData.current}/${quotaData.limit}`);
     }
-    if (quotaData.plan) {
-      detailParts.push(`当前套餐：${quotaData.plan}`);
+    // 套餐名：优先用 plan_id 经 getPlanName 映射（机器码 → 中文名，契约 §72：
+    // 前端映射靠 plan_id 而非 data.plan——后端 details.plan 可能为机器码待改），
+    // fallback 后端已给中文名（data.plan）
+    const planCn = quotaData.plan_id
+      ? getPlanName(quotaData.plan_id)
+      : quotaData.plan;
+    if (planCn) {
+      detailParts.push(`当前套餐：${planCn}`);
     }
     if (quotaData.reset_at) {
       detailParts.push(`额度将于 ${quotaData.reset_at} 重置`);

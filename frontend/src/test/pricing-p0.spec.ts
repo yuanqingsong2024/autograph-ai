@@ -72,6 +72,14 @@ const BACKEND_PLANS: RawPlan[] = [
     price: 99,
     price_display: "¥99",
     features: ["5 个网站", "每月 1000 次 AI 生成", "50 个关键词追踪"],
+    limits: {
+      max_websites: 5,
+      max_ai_generation_per_month: 1000,
+      max_keywords: 50,
+      max_publish_per_month: 100,
+      max_seats: 0,
+      max_website_audit_per_month: -1,
+    },
   },
   {
     id: "agency",
@@ -79,6 +87,14 @@ const BACKEND_PLANS: RawPlan[] = [
     price: 299,
     price_display: "¥299",
     features: ["20 个网站", "每月 5000 次 AI 生成", "200 个关键词追踪"],
+    limits: {
+      max_websites: 20,
+      max_ai_generation_per_month: 5000,
+      max_keywords: 200,
+      max_publish_per_month: -1,
+      max_seats: 10,
+      max_website_audit_per_month: -1,
+    },
   },
   {
     id: "enterprise",
@@ -86,6 +102,14 @@ const BACKEND_PLANS: RawPlan[] = [
     price: null,
     price_display: "定制",
     features: ["不限网站数量", "私有部署", "SSO 单点登录"],
+    limits: {
+      max_websites: -1,
+      max_ai_generation_per_month: -1,
+      max_keywords: -1,
+      max_publish_per_month: -1,
+      max_seats: -1,
+      max_website_audit_per_month: -1,
+    },
   },
 ];
 
@@ -783,5 +807,62 @@ describe("联系销售邮箱来源（P0 收尾：后端优先、不硬编码假�
     expect(source).toMatch(
       /return \(import\.meta\.env\.VITE_SALES_EMAIL[\s\S]*?\|\| null;/,
     );
+  });
+});
+
+// ---- P1b 回归确认 · AC-21 四档限额与 pricing.json 一致 + -1→不限 ----
+
+describe("AC-21 回归：四档额度渲染与 pricing.json 一致", () => {
+  it("free：1 网站 / 30 AI 生成 / 5 关键词 / 1 审计（发布与席位 0 不渲染）", () => {
+    const free = BACKEND_PLANS.find((p) => p.id === "free")!;
+    const quotas = normalizeQuotas(free);
+    const texts = quotas.map((q) => q.text);
+    expect(texts).toEqual([
+      "最多 1 个网站",
+      "每月最多 30 次 AI 生成",
+      "最多 5 个关键词",
+      "每月最多 1 次网站审计",
+    ]);
+    expect(texts.some((t) => t.includes("发布"))).toBe(false);
+    expect(texts.some((t) => t.includes("席位"))).toBe(false);
+  });
+
+  it("pro：5 网站 / 1000 生成 / 50 关键词 / 100 发布；审计 -1 → 不限", () => {
+    const pro = BACKEND_PLANS.find((p) => p.id === "pro")!;
+    const texts = normalizeQuotas(pro).map((q) => q.text);
+    expect(texts).toContain("最多 5 个网站");
+    expect(texts).toContain("每月最多 1000 次 AI 生成");
+    expect(texts).toContain("最多 50 个关键词");
+    expect(texts).toContain("每月最多 100 篇发布");
+    expect(texts).toContain("不限网站审计");
+    expect(texts.some((t) => t === "-1")).toBe(false);
+  });
+
+  it("agency：20 网站 / 5000 生成 / 200 关键词 / 10 席位；发布与审计 -1 → 不限", () => {
+    const agency = BACKEND_PLANS.find((p) => p.id === "agency")!;
+    const texts = normalizeQuotas(agency).map((q) => q.text);
+    expect(texts).toContain("最多 20 个网站");
+    expect(texts).toContain("每月最多 5000 次 AI 生成");
+    expect(texts).toContain("最多 200 个关键词");
+    expect(texts).toContain("最多 10 个席位");
+    expect(texts).toContain("不限发布篇数");
+    expect(texts).toContain("不限网站审计");
+    expect(texts.some((t) => t === "-1")).toBe(false);
+  });
+
+  it("enterprise：全维度不限（-1 → 不限，绝不显示 -1）", () => {
+    const enterprise = BACKEND_PLANS.find((p) => p.id === "enterprise")!;
+    const texts = normalizeQuotas(enterprise).map((q) => q.text);
+    expect(texts.length).toBeGreaterThanOrEqual(5);
+    texts.forEach((t) => expect(t).toContain("不限"));
+    expect(texts.some((t) => t === "-1" || t.includes("-1"))).toBe(false);
+  });
+
+  it("所有四档：任何渲染文本不含裸 -1", () => {
+    for (const plan of BACKEND_PLANS) {
+      for (const q of normalizeQuotas(plan)) {
+        expect(q.text).not.toMatch(/-1/);
+      }
+    }
   });
 });

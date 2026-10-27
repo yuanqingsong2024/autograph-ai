@@ -244,3 +244,67 @@ describe("P1a 错误契约 · 第 8 档 PLAN_IDENTITY_MISSING（401 重新登录
     expect(n?.message).toContain("重新登录");
   });
 });
+
+describe("P1b 回归确认 · AC-22 两形态 data 读取 + plan_id 映射", () => {
+  it("403 RFC7807 形态：顶层 data 读取正确（含 plan_id 中文映射）", () => {
+    // RFC7807: { detail, details, data: {...} } —— 前端读顶层 data
+    showFriendlyError({
+      response: {
+        status: 403,
+        data: {
+          error_code: "PLAN_LIMIT_EXCEEDED",
+          detail: "您的免费版最多支持 5 个关键词，当前已有 5 个",
+          data: {
+            plan_id: "free",
+            limit: 5,
+            current: 5,
+            upgrade_url: "/pricing?upgrade=pro",
+          },
+        },
+      },
+    });
+    const n = extractNotification();
+    // 无 detail.data 分支：套餐名经 plan_id 映射为中文「免费版」
+    expect(n?.message).toContain("当前套餐：免费版");
+    expect(n?.message).not.toContain("当前套餐：free");
+    // 升级按钮
+    expect(n?.message).toContain('data-testid="upgrade-link"');
+  });
+
+  it("429 扁平形态：同样从顶层 data 读取（无 detail 也无妨）", () => {
+    // 扁平: { error_code, message, data: {...} }（无 detail 字段）
+    showFriendlyError({
+      response: {
+        status: 429,
+        data: {
+          error_code: "PLAN_QUOTA_EXCEEDED",
+          message: "您专业版本月 30 次 AI 生成额度已用完",
+          data: {
+            plan_id: "pro",
+            limit: 30,
+            current: 30,
+            upgrade_url: "/pricing?upgrade=pro",
+          },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("本月额度已用完");
+    expect(n?.message).toContain("已用 30/30");
+    expect(n?.message).toContain("当前套餐：专业版");
+  });
+
+  it("data.plan 缺省时 fallback 后端中文名（无 plan_id）", () => {
+    showFriendlyError({
+      response: {
+        status: 429,
+        data: {
+          error_code: "PLAN_QUOTA_EXCEEDED",
+          data: { plan: "代理版", limit: 5000, current: 5001 },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.message).toContain("当前套餐：代理版");
+  });
+});
