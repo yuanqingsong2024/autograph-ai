@@ -267,6 +267,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - ❌ 速率限制/QPS 限流（决策 8 修订：单独需求，需另出需求说明）
 - ❌ 全站裸 HTTPException 统一改造（范围收窄到 content_optimization.py:90 一处，其余 21 处不动）
 - ❌ content_optimization 用户级→组织级口径变更（甲方案，P1b 范围外，记遗留项）
+- ❌ **冻结态实现（契约第 6 档，决策 31：归 P2）**——Daniel 口径无此对外承诺，当前 4 个 xfailed 用例保留作 P2 触发标记；契约第 6 档文案模板保留（P2 按决策 17 口径实现）
 
 ## 9. 交付要求（给 @backend / @frontend / @qa）
 
