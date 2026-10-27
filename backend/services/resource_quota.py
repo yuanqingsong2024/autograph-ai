@@ -188,9 +188,11 @@ class PlanFrozenError(AppException):
         message: Optional[str] = None,
     ):
         cn_feature = _cn_feature_name(quota_type)
+        # §24 两层语义：details.plan 保持机器码；message 层过 PLAN_NAMES_CN 转中文
+        cn_plan = _cn_plan_name(plan) or "当前"
         if message is None:
             message = (
-                f"您已降级至{plan or '当前'}，当前{cn_feature}超出上限（{current}/{limit}）。"
+                f"您已降级至{cn_plan}，当前{cn_feature}超出上限（{current}/{limit}）。"
                 f"超限部分已冻结：可查看/编辑，但无法新增。升级即可恢复。"
             )
         super().__init__(
