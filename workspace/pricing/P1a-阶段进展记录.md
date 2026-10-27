@@ -3117,3 +3117,67 @@ PM 决策 1~22 落盘 ✅ ｜ @frontend 完成 ✅
 P1a 剩余：@backend —— 第8档(401) + batch_id 计数口径 + 组织级ownership（进行中）+ 组织解析同源统一
 HEAD ac01cf65
 ```
+
+
+---
+
+## 二十九、2026-10-27 22:10 · ⛔ 拦截「裸 HTTPException 绕过第 7 档」+ 组织级改造已生效 + @qa 3 条红根因定位
+
+### 🔴🔴 本轮最重要的拦截：@backend 在途代码用**裸 `HTTPException(403)` 表达「未归属任何组织」→ 绕过契约第 7 档**
+`backend/routers/batch_operations.py` **4 处**（`:551` / `:613` / `:673` / `:729`）：
+```python
+raise HTTPException(status_code=403, detail="当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。")
+```
+**实跑 `backend/main.py:476-530` 的 `http_exception_handler` 确认三重后果**：
+1. `error_code_map`（`:485`）把 403 映射成 **`FORBIDDEN`** → **不是 `PLAN_NO_ORG`**
+2. 响应体只有 `{status, error_code, message, timestamp}` → **没有 `data` 字段**
+   → 前端读不到 `data.upgrade_url` / `data.plan_id`
+3. `message` 也**不等于契约文案**（契约第 7 档逐字：「当前账号未归属任何组织，无法按组织额度{动作}；请联系管理员加入组织后重试。」）
+→ **等于第 7 档在这 4 个入口整档失效** → 用户看不到「请加入组织」引导。
+→ **修法**：`raise PlanNoOrgError(quota_type="publish", action="发布")`（`resource_quota.py:184` 已落地，走 AppException 分支 → `PLAN_NO_ORG` + 403 + 逐字文案 + 7 字段 details）
+→ 已发纠正单给 @backend。
+
+### ✅ 门禁第 7 道加第 5 项校验（先暂存，等 @backend 修完一起提交）
+新增 **[5] 第 7 档路由层可达性**：扫描 `backend/routers/*.py`，若出现
+`HTTPException(` 且其后 400 字符内含「未归属任何组织」/「未加入组织」→ ❌ 失败。
+**实跑命中 4 处**（`batch_operations.py:551/613/673/729`）→ `REAL_EXIT=1` ✅
+→ 因 @backend 在途代码未修，**门禁改动已 `git stash` 暂存**（避免门禁长期红；PM 决策 19 顾虑 2）。
+
+### ✅ 组织级 ownership 改造**已生效**（我实跑确认）
+`backend/routers/batch_operations.py` 4 个路由均已取 org_id 并透传：
+`:549` / `:611` / `:671` / `:727` → `get_user_org_id(db_manager, int(current_user["id"]))`
+→ **运行时行为验证**：`test_partial_success_own_and_other_mixed` 实际返回
+`{'success_count': 2, 'failed_count': 0, 'total_count': 2, 'errors': []}`
+→ **同组织成员可管理** = PM 决策 18 正确落地 ✅
+→ 迁移 `2026_10_27_p1a_org_ownership.py` **fresh 实跑到单 head `p1a_org_ownership_v1`** ✅（@backend 实跑）
+→ 写入点补齐中：`backend/routers/content.py`、`backend/services/agent/tools/write/save_draft.py`、`backend/services/content_service.py`
+（方案甲全量版：`GeneratedContent`/`CollectedData` 补 `organization_id`）
+
+### 📌 全量测试现状（我实跑）
+```
+3 failed, 1130 passed, 34 skipped, 2 xfailed
+FAILED test_p1a_batch_operations_auth.py::test_cannot_delete_other_users_record
+FAILED test_p1a_batch_operations_auth.py::test_partial_success_own_and_other_mixed
+FAILED test_p1a_batch_operations_auth.py::test_delete_other_record_does_not_change_quota
+```
+**3 条红的唯一根因**（我逐行读完 fixture 定位）：`test_p1a_batch_operations_auth.py:86-101`
+`_seed_users_and_orgs()` 造的用户 A(997_300_001) 与 B(997_300_002) **同属组织 997_300_100**
+→ 决策 18（组织级）下 A 有权删 B 的记录 → 用例编码「用户级」语义 → **红得对**。
+→ 已派 @qa 精确修法：**「越权」= 跨组织**（新增 org2 997_300_200 + 跨组织用户 C 997_300_003）
+  ① 3 条用例的「他人」数据换成跨组织用户 C
+  ② ⭐ **补正面用例**「同组织成员可管理」（决策 18 核心行为此前零覆盖）
+  ③ `_cleanup_all()` 同步清理 org2 / C
+→ 并明确禁止 @qa 为让用例变绿而把语义改成「同组织也该被拒」（与决策 18 相反）。
+
+### ✅ `test_save_draft_success` 我实跑 → **1 passed** ✅
+（@backend 改动过程中的瞬时失败，已自愈，@qa 不必处理）
+
+### 状态
+```
+门禁 7 道全绿 ✅（第7道第5项校验暂存中，待 @backend 修完提交）
+全量 1130 passed + 3 failed（3 条为 @qa 待改语义用例，属预期红）
+@frontend 完成 ✅ ｜ PM 决策 1~23 落盘 ✅
+@backend 在途：4 处裸 HTTPException 待改 PlanNoOrgError + 写入点补齐 + 迁移
+@qa 在途：3 条用例改语义 + 补正面用例
+HEAD 5687393c
+```
