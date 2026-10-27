@@ -2314,3 +2314,61 @@ FAILED backend/tests/unit/test_p1b_quota_usage.py::test_ac34_db_write_failure_ra
 - P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
 - 前端 = **223 passed / 3 skipped / 20 files**；`components.d.ts` 污染已由 `aab94917` 消除 ✅
 - 门禁 = **8/9**（唯一红 = P0 基线，同一条 500）
+
+
+---
+
+## §53 ⭐⭐⭐ 契约 handler 缺口的**影响面 = 全仓 20 个 `AppException` 子类**（不止 4 个契约类）（2026-10-28 06:00 实跑）
+
+### 53.1 ⭐⭐⭐ 生产 app handler 注册表铁证（实跑打印，HEAD=`c6f07482`）
+```
+@@@ starlette.exceptions.HTTPException
+@@@ fastapi.exceptions.RequestValidationError
+@@@ fastapi.exceptions.WebSocketRequestValidationError
+@@@ models.api_response.ConfigError
+@@@ models.api_response.ConfigValidationError
+@@@ models.api_response.ServiceError
+@@@ models.api_response.DatabaseError
+@@@ fastapi.exceptions.HTTPException
+@@@ builtins.Exception          ← 兜底
+@@@ slowapi.errors.RateLimitExceeded
+@@@ core.exceptions.QuotaExceededError           ← 双导入路径的【另一份】
+@@@ backend.core.exceptions.QuotaExceededError  ← 双导入路径的【这一份】
+```
+→ ⭐⭐ **无 `backend.core.exceptions.AppException` handler** → **基类缺席**。
+→ ⭐⭐ **同时实锤双导入路径**：`core.exceptions.QuotaExceededError` 与 `backend.core.exceptions.QuotaExceededError` 是**两个不同类**（同名），**都被注册了** —— 因为源码里写了两遍注册语句。
+
+### 53.2 ⭐⭐ 缺陷面 = **20 个** `AppException` 子类（远大于「4 个契约类」）
+实跑全仓 grep `class .*(AppException)`：
+- `backend/core/exceptions.py`（**15 个**）：`BadRequestError`(:82) / `UnauthorizedError`(:88) / `ForbiddenError`(:94) / `NotFoundError`(:100) / `ConflictError`(:109) / `ValidationError`(:115) / `InternalServerError`(:123) / `DatabaseError`(:129) / `ExternalServiceError`(:136) / `ServiceUnavailableError`(:142) / `RateLimitExceededError`(:151) / `QuotaExceededError`(:162) / `FileUploadError`(:198) / `AIServiceError`(:209)
+- `backend/services/resource_quota.py`（**4 个契约类**）：`PlanLimitExceededError`(:100) / `PlanFrozenError`(:166) / `PlanNoOrgError`(:193) / `PlanIdentityMissingError`(:221)
+- `backend/services/quota_engine.py`（**1 个，新出现**）：`QuotaBackendUnavailableError`(:100) ← @backend 本轮为「生产表缺失 fail-fast」新增，**同样继承 `AppException`** → **同样落 500**
+→ ⭐ **合计 20 个**，其中**只有 `QuotaExceededError` 一个有 handler**（且注册了两份）→ **其余 19 个在生产一律 500 `INTERNAL_ERROR`**。
+
+### 53.3 ⭐⭐ 实跑证据：自建 app 探针（3 类异常全部 500）
+```
+@@@ /probe  status=500 body=Internal Server Error   ← BadRequestError(AppException)
+@@@ /probe2 status=500 body=Internal Server Error   ← ForbiddenError(AppException)
+@@@ /probe3 status=500 body=Internal Server Error   ← PlanLimitExceededError(AppException)
+```
+→ ⭐ **即使自建 app 也不例外**（没有 handler 就是 500）→ 证明这不是「生产 app 特有」，而是**从未注册过**。
+
+### 53.4 ✅ 现状收敛（我实跑，HEAD=`c6f07482`）
+- 全量 = **1 failed / 1172 passed / 34 skipped / 2 xfailed**（@qa 已修 AC-34 → 那条转绿 ✅）
+- **唯一红 = 契约 403**（`test_optimize_quota_exhausted_returns_403`）→ **收口硬阻塞，仍在 @backend 一人**
+- P1b+P1a = 117 passed / AC-40 `used=4` ✅ / AC-29 ✅
+- 前端 = 223 passed / 3 skipped / 20 files
+- 门禁 = **8/9**（唯一红 = P0 基线，同一条 500）
+
+### 53.5 ⭐ @backend 的回执**与实跑不一致**（需订正）
+他报「全量 2 failed」两条归因为：
+① `test_content_optimization_routes` = 「"配额不足 in detail" 旧断言 vs AC-25 契约」→ ⭐ **实跑证伪**：失败是 **`assert 500 == 403`**（`PlanLimitExceededError` 抛出后无 handler → 500），**不是** detail 文案断言。
+② `test_ac34_db_write_failure_raises_not_success` = 「ai_generation 实例属性 monkeypatch 残留遮蔽 mock.patch 类方法」→ ⭐ **方向对但表述不准**：真因是**双导入路径**（§52.2 实锤：两个模块对象 → 两个类 → 两个 `db_manager` 单例 → patch 只命中一份）。**该条现已转绿**（@qa 修）。
+→ ⭐ 他的「回执 10 次 `queue_full` 被拒、全部落盘 `dm-*.txt`」→ **他的消息我全部未收到** → 已再次重发。
+
+### 53.6 ⭐ 对 @backend 的实现要求**升级**（第 5 次要求同一件事，口径不变）
+**不是「只加 4 个契约类的 handler」，而是「注册 `AppException` 基类 handler，一次覆盖 20 个子类」** —— 但**必须保留 §7 归属表的差异化状态码**：
+→ ⭐ **选型建议（我给 @backend 的推荐）**：
+> **注册 `AppException` 基类 handler 作为兜底**（覆盖 19 个未注册子类 → 按 `exc.status_code` / `exc.code` 映射），**同时**为 4 个**契约类**注册**更精确的 handler**（403/403/403/401）—— FastAPI/Starlette 的 handler 按**异常类型精确匹配 + MRO 回退**，故基类 handler 不会覆盖子类的精确 handler。
+→ ⭐ **注意双导入路径**：注册时**必须用 `backend.core.exceptions.AppException`**（生产 app 实际用的那一份），并**顺手清掉 `core.exceptions.QuotaExceededError` 的重复注册**（否则同一异常走两条分支）。
+→ ⭐ **验收**：4 个契约类 + 3 个通用类（`BadRequestError`/`ForbiddenError`/`QuotaBackendUnavailableError`）**共 7 类**，每类在**生产 app**（`TestClient(backend.main:app, raise_server_exceptions=False)`）上跑一次，输出 `status / error_code / data.keys()`。
