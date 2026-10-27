@@ -3244,3 +3244,63 @@ HEAD 5687393c
 @frontend 完成 ✅ ｜ PM 决策 1~23 落盘 ✅
 HEAD 1fd743b1
 ```
+
+
+---
+
+## 三十一、2026-10-28 01:40 · ✅ P1a 技术面收口（门禁 7/7 + 全量 1134 passed）+ batch_id 落地核验
+
+### ✅ @backend 4 处裸 `HTTPException` → `PlanNoOrgError`（在途改完）
+`backend/routers/batch_operations.py` `:551` / `:613` / `:673` / `:729` 全部改为：
+```python
+raise PlanNoOrgError(quota_type="publish", action="执行此操作")
+```
+→ **门禁第 7 道第 5 项校验转绿** ✅（我实跑 `REAL_EXIT=0`）
+→ **文案核验**：`action="执行此操作"` → 「当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。」
+  ⚠️ 我曾以为契约 `{动作}` 只允许三个词（发布/创建网站/添加成员）→ **实跑核验后自我修正**：
+  契约 `{动作}` 是**开放占位符**，不限词；且这 4 个路由是删除/发布/更新/校验**批量操作**，
+  用「发布」反而不准确 → **「执行此操作」更贴切，保留不改**。
+
+### ✅ `batch_id` 计数口径落地核验（逐行）
+| 项 | 落地 | 核验 |
+|---|---|---|
+| `publish_records.batch_id` | `Column(Integer, nullable=True)` | ✅ INTEGER（TEXT 会让 `-batch_id`=0 → 全批次塌成 1 次） |
+| 迁移 | `p1a_publish_batch_id_v1`，`Revises: p1a_org_ownership_v1` | ✅ 单 head、存量不回填 |
+| 计数 SQL | `COUNT(DISTINCT COALESCE(content_id, -COALESCE(batch_id, id)))` | ✅ 含存量兜底（否则 `COALESCE(NULL,NULL)`=NULL → 被 DISTINCT 忽略 → **存量全漏计**） |
+| docstring | `:346` 已同步新口径 | ✅ 注释不再与实现相反 |
+| 存量数据 | 实跑主库 `batch_id` 全 NULL | ✅ 兜底退回按行计，零回填即正确 |
+
+**@backend 自跑三场景断言（我核对，覆盖完整）**：同批次 3 平台=1 次 ✅ / 不同批次 2 篇=2 次 ✅ / 存量 2 行各计 1 ✅ / 同 content_id 2 平台去重=1 ✅（决策 13）
+
+### 🔴 我实跑读出的并发隐患（已派 @backend 修，最后一件）
+```python
+SELECT COALESCE(MAX(batch_id), 0) AS m FROM publish_records   → _batch_no = m + 1
+```
+→ **读-改-写** → 并发批量发布同时读到 `MAX=5` → **都拿 6** → 两个**不同批次共享同一 batch_id**
+→ 计数键把它们**合并成 1 次** → **少计额度**（同组织两人同时批量发布即触发）
+→ 修法（已给）：进程内单调递增 + 时间戳高位（不依赖 MAX），或 `publish_batches` 自增表（最严谨）
+→ **硬约束**：同批 N 行共享同号、不同批次绝不撞号
+
+### ✅ @qa 测试改造（12 条）—— 逐行核验，质量高
+`backend/tests/unit/test_p1a_batch_operations_auth.py`（+103/-40）：
+1. fixture 新增**组织 B `997_300_200` + 跨组织用户 C `997_300_003`**；A/B 同组织场景**保留**（现具正面意义）
+2. `_seed_publish_record` / `_seed_generated_content` 支持 `org_id` 参数化
+3. 5 条用例的「他人」改用**跨组织 C**（cannot_delete / partial_success / quota不变 / cannot_publish / forged_user_id）
+4. ⭐ **新增正面用例 `test_can_delete_same_org_members_record`** —— 决策 18 核心行为（组织级可管理）**此前零覆盖**
+5. `test_delete_other_record_does_not_change_quota` 补「记录应保留」断言 → 锁死「越权删→计数归零→免费版无限发布」
+6. `_cleanup_all` 同步清理 org2 / C
+→ **断言的成功/失败语义一字未放宽**（只精确化「他人」定义）；未删任何用例；未动 backend 实现
+
+### ✅ 最终验收实跑（我亲自跑）
+```
+门禁 7 道 → ✅ 全通过（契约16/16 / 定价事实源 / 架构口径 / 测试卫生 / 预检主体 / 文案逐档 / P0基线全量）
+            REAL_EXIT=0
+全量 backend/tests/ → 1134 passed / 34 skipped / 2 xfailed / 0 failed
+```
+### 📌 状态
+```
+@frontend 完成 ✅ ｜ @qa 完成待提交（已通知提交，注意只 add 自己文件）
+@backend 仅剩：batch_id 并发撞号（最后一件）+ 提交在途改动
+PM 决策 1~23 落盘 ✅ ｜ 契约 8 档 + 门禁第7道 6 段校验 ✅
+HEAD 3f771431
+```
