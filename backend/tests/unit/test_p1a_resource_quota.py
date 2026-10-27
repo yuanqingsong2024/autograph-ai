@@ -3,12 +3,14 @@
 """
 P1a 资源总量型 3 维 —— checker 纯逻辑单元测试（适配 @backend 真实接口）
 
-被测接口（backend/services/resource_quota_service.py，已实现）：
-    check_resource_quota(db_manager, feature, user_id, org_id, delta=1)
-        → (allowed: bool, current: int, limit: int, plan_id: str)
-    check_website_quota(db_manager, org_id, limit, delta=1)
-    check_seat_quota(db_manager, org_id, limit, delta=1)
-    check_publish_quota(db_manager, org_id, limit, month_start, delta=1)
+被测接口（backend/services/resource_quota.py，已实现；resource_quota_service.py 为 re-export 兼容层）：
+    check_resource_quota(db, feature, user_id, org_id=None, delta=1, exclude_owner=True)
+        -> (allowed: bool, usage: int, limit: int, reason: Optional[str])
+    check_website_quota(db, org_id, plan_id, delta=1)
+    check_seat_quota(db, org_id, plan_id, delta=1, exclude_owner=True)
+    check_publish_quota(db, org_id, plan_id, month_start=None, delta=1)
+reason 为英文机器码（"LIMIT_EXCEEDED" / "BATCH_TOO_LARGE" / "PLAN_DISABLED" / None），中文文案走 message。
+统一入口 feature ∈ {"website", "seat", "publish"}（架构 cee153e2：发布维度规范名 = publish）。
 
 覆盖：
 - 网站（max_websites）：brand_profiles 按 org + status='active' 计数；archived 释放
@@ -274,7 +276,8 @@ class TestPublishQuota:
         """PM 决策 14b：单批 ≤50（套餐无关硬上限）——agency 月度 -1（不限总量）仍须拒绝单批 51
 
         契约形态（scripts/p1a_contract_check.py [01][03][06][08]）：
-          check_publish_quota(db, org_id, plan_id, month_start, amount) -> (allowed, usage, limit, reason)
+          check_publish_quota(db, org_id, plan_id, month_start, delta) -> (allowed, usage, limit, reason)
+          —— 单批篇数 = delta（第 5 参，@backend 参数名在途 delta↔amount，测试用位置参数传值）
         直接调 checker（不绕统一入口），确保测到真实路径。
         PM 决策记录 :44 / :192：不限的是**月度总量**，单批上限依然生效——发 200 篇需 4 批。
         """
