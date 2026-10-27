@@ -372,3 +372,21 @@ class TestPublishContent:
         assert getattr(exc, "code", None) == "PLAN_QUOTA_EXCEEDED", (
             f"error_code 应为 PLAN_QUOTA_EXCEEDED，实际 {getattr(exc, 'code', None)}"
         )
+        # 套餐额度拦截生效（@orchestrator 2026-10-27 派单 §五）：
+        # data.plan=免费版（中文）+ 结构化字段（quota_type/limit/current）+ 中文文案（正则，不写死旧文案）
+        details = getattr(exc, "details", None) or {}
+        assert details.get("plan") == "免费版", (
+            f"data.plan 应为免费版，实际 {details.get('plan')!r}"
+        )
+        assert details.get("quota_type") in ("publish", "website", "seat"), (
+            f"data.quota_type 应为英文 machine code，实际 {details.get('quota_type')!r}"
+        )
+        assert "limit" in details and "current" in details, (
+            f"data 应含 limit/current 结构化字段，实际 keys={list(details.keys())}"
+        )
+        # 中文文案用正则（不写死旧文案；涵盖 free 无组织时的「无法按组织额度发布」契约文案）
+        import re as _re
+        msg = str(getattr(exc, "message", "") or "")
+        assert _re.search(r"不包含|最多支持|额度已用完|无法按组织额度发布", msg), (
+            f"message 应为中文额度/组织拒绝文案（正则匹配），实际 {msg!r}"
+        )
