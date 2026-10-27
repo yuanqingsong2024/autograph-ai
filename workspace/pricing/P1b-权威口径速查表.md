@@ -280,3 +280,25 @@ def get_user_org_by_db(db, user_id: int) -> Optional[dict]:
 原文：「统一改走 `org_context.get_user_org_by_db`（PM 裁定，决策 27）」
 建议改为：
 > 「**统一多组织选择口径**：频次型 `get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`，与 `get_user_org_by_db` 及迁移回填同源（决策 27 修订）。**不改 `require_quota` 签名、不换 db 接口**（避免 17 个频次路由的破坏性变更 + 丢失真实 plan）。可选：`get_user_org_by_db` 补返回真实 plan。」
+
+
+---
+
+## 9. ⭐ 测试基线口径（P1b 验收「全量回归不降」用）
+
+### 9.1 两种跑法**收集数一致**，权威基线 = **1134 passed / 34 skipped / 2 xfailed**（共 1170 collected）
+| 跑法 | 命令 | collected | 结果 |
+|---|---|---|---|
+| 仓库根 | `python -m pytest backend/tests/ -q` | **1170** | **1134 passed / 34 skipped / 2 xfailed / 0 failed** |
+| backend 目录 | `cd backend && python -m pytest tests/ -q` | **1170** | **1134 passed / 34 skipped / 2 xfailed / 0 failed** |
+→ **两种跑法完全等价**（根 `pytest.ini` 与 `backend/pytest.ini` 的 `testpaths` 分别是 `backend/tests` 与 `tests`，其余选项一致）→ **无「哪个权威」的问题**。
+→ ⚠️ 曾出现过的「1114 passed」（根跑）是**更早时点**的旧 HEAD 数字，**不是跑法差异** —— 见到 1114 先核 `git log -1` 再判断。
+
+### 9.2 门禁**不依赖**硬编码用例数（已实跑确认）
+- `scripts/p1a_stage_gate.py` 的「P0 基线」段是**跑已有 P0 用例判红绿**（失败即阻断），**不比对数量** → 用例增减不会误红 ✅
+- `scripts/pricing_fact_audit.py` 的 `BASELINE_COMMIT = "7d2d32bd"` 是**定价 JSON 的基线提交**，与测试数无关 ✅
+→ 所以「P1b 全量回归不降」的验收应写成 **「全量 0 failed，且 P1a 门禁 7/7 仍全绿」**（不写死 1134 这个数，避免 @qa 增删用例后误判）。
+
+### 9.3 两条 `pytest.ini` 必须同步（已有注释约束，勿破坏）
+根 `pytest.ini:2-3` 原文：「QA R7 BUG-041：从仓库根目录直接运行 `pytest`（无参数）时只收集 backend/tests。其余选项与 backend/pytest.ini 保持一致（**修改时请同步两处**）。」
+→ ⚠️ 若 P1b 新增测试目录/标记，**两处 ini 都要改**，否则根跑与 backend 跑收集数分叉。
