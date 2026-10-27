@@ -16,7 +16,13 @@ export default defineConfig({
     }),
     Components({
       resolvers: [ElementPlusResolver()],
-      dts: true
+      dts: true,
+      // 对齐 vite.config.mjs 的构建配置：RichTextEditor 显式导出、目录命名空间、
+      // 折叠同前缀 —— 否则 vitest 会用无 namespace 配置重新生成 components.d.ts，
+      // 把扁平短别名写回（覆盖 build 清理过的产物，产生反复 diff 污染）
+      exclude: [/[/\\]components[/\\]RichTextEditor[/\\].*/],
+      directoryAsNamespace: true,
+      collapseSamePrefixes: true
     }),
   ],
   resolve: {
