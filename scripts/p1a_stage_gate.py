@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源」三道检查
+P1a 阶段门禁：一次跑完「P0 基线 + 契约符合度 + 定价事实源 + 架构口径 + 测试卫生」五道检查
 
 为什么需要这道门禁
 ------------------
@@ -145,6 +145,22 @@ def gate_arch_contract() -> tuple[bool, str]:
     return False, body
 
 
+def gate_test_hygiene() -> tuple[bool, str]:
+    """测试卫生：机械检测随机红（flaky）根因。
+
+    为什么单独设一道：随机红缺陷**不改变退出码逻辑**，只让结果与执行顺序/时刻相关 →
+    常规跑一遍是绿的，「连跑 N 次全绿」对概率性缺陷零证据（踩坑 35）→ 必须机械检测。
+    """
+    rc, out = _run([str(PYTEST), "scripts/qa_test_hygiene_check.py"], PROJECT_ROOT)
+    if rc == 0:
+        return True, "卫生检查通过（无时间戳 id / 无 id 段冲突 / 无静默沿用旧行）"
+    fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("❌ [")]
+    body = f"{len(fails)} 项卫生问题" if fails else out.strip().splitlines()[-1]
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return False, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -174,7 +190,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ④ P0 基线
+    # ④ 测试卫生（随机红根因的机械检测）
+    ok, detail = gate_test_hygiene()
+    results.append(("测试卫生（随机红根因检测）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  测试卫生")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑤ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
