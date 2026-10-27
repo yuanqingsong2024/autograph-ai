@@ -4097,3 +4097,96 @@ grep "backend.main" scripts/p1b_contract_handler_check.py    →  0 命中
 > **② 全量 0 failed 且 xfail 回到 2（不得增加）**
 > **③ AC-40 探针 `used>=4`**
 ⭐⭐⭐⭐⭐ **⭐ 「门禁全绿」≠「门禁有效」** → ⭐⭐⭐ **必须配「变异自测转红」才算数** → ⭐⭐⭐⭐⭐ **⭐ 这条已固化为纪律：⭐ 任何门禁在纳入收口判据前，⭐ 必须先证明【它在真违规时转红】**
+
+---
+
+## §79 ⭐⭐⭐⭐⭐ P1b 测试面 0 failed 全绿 + 第 ⑩ 道门禁【第三次】假护栏实锤（本轮，2026-10-28 07:2x）
+
+### 79.1 ⭐⭐⭐⭐⭐ P1b 测试面【完全收口】（我实跑，HEAD=`20c3dd7f`）
+```
+pytest backend/tests/ -q（仓库根）  →  1180 passed, 34 skipped, 2 xfailed, 0 failed   (EXIT=0) ✅
+契约 4 文件（test_p1a_error_contract + test_p1b_quota_contract） → 38 passed ✅
+编排 --fast → 10/10 全绿 ✅
+前端 → 231 passed / 3 skipped / 20 files ✅
+```
+⭐⭐⭐⭐⭐ **⭐ xfail 仍为 2（未增加）✅** → ⭐⭐⭐⭐⭐ **⭐ 收口判据 ② 已达成**（⭐ 全量 0 failed 且 xfail=2）
+⭐⭐⭐⭐⭐ **⭐ 变化轨迹**：5 failed（§77）→ 2 failed（§78）→ **0 failed（本节）**
+
+### 79.2 ⭐⭐⭐⭐⭐ 【第三次】假护栏实锤 —— 第 ⑩ 道门禁仍未重写
+⭐⭐⭐ **实跑证据**：
+```
+grep -c "TestClient"   scripts/p1b_contract_handler_check.py  →  0
+grep -c "backend.main" scripts/p1b_contract_handler_check.py  →  1（仅注释，非 import）
+ls -la scripts/p1b_contract_handler_check.py  →  Oct 28 06:54   ← ⭐ mtime 未变 = 仍是旧静态版
+```
+⭐⭐⭐⭐⭐ **变异实跑**（工作区内 `cp` 备份 → 注入扁平版 → 实跑 → `cp` 还原 → `md5` 校验）：
+```
+GATE_EXIT=0                          ← ⭐⭐⭐⭐⭐ 【仍然全绿】
+  ✅ PlanIdentityMissingError: status_code = 401（期望 401）
+  ✅ PlanQuotaExceededError: status_code = 429（期望 429）
+  ✅ QuotaExceededError: status_code = 429（期望 429）
+✅ 契约异常类全部可接住且状态码对（PM 决策 33）
+```
+⭐⭐⭐ **还原校验**：⭐ `md5` 前后一致（`5b7cbe3865262fc2aaca7ea9db1836fc`）+ `git status` 空 + 还原后契约测试 **24 passed** ✅ → **零损失**
+⭐⭐⭐⭐⭐ **⭐ 三次实锤同一假护栏**：⭐ §75.1（第一次）/ §78.1（第二次）/ §79.2（第三次）→ ⭐⭐⭐⭐⭐ **⭐ 根因确定 = 脚本仍是 100% 静态 AST；⭐ 且 `[1]` 判据（决策 33 的「自身或父类 ∈ 注册集合」）与真违规形态【完全正交】→ ⭐⭐⭐ **扁平版照样注册了 `AppException` → `[1]` 照样绿**
+
+### 79.3 ⭐⭐⭐⭐⭐ 编排文案漂移（★ 责任在指挥官，已向 @qa 说明）
+`scripts/p1a_stage_gate.py:338-378` 的 `gate_p1b_contract_handler()` docstring 明写「运行时行为判定」「必须走生产 app `backend.main:app`」→ ⭐ **实现只有 `_run([PYTEST, "scripts/p1b_contract_handler_check.py"])` → ⭐⭐⭐ 文案与行为脱节**
+⭐⭐⭐ **★ 我写文案时未核实脚本真做了运行时判定 → 责任在我** → ⭐ **裁定：脚本落实运行时判定后文案自动成真；⭐ 编排代码无需改**
+
+### 79.4 ✅ @backend `002c8a3f`（AC-46 落地）核销通过 —— 实跑证据
+- `backend/core/contract_handlers.py` → `_build_contract_response` **复用 `RFC7807ProblemDetails.from_error`** → ✅ RFC7807 形态正确
+- 注册 **`AppException` 基类兜底**（覆盖全仓 20 子类）+ **5 个契约类精确 handler** → ⭐ Starlette「精确类型优先 + MRO 回退」→ ⭐ `PlanQuotaExceededError` 命中精确 handler / `QuotaExceededError` 命中 main.py 的 429 handler → ⭐ **两形态并存 ✅**
+- `main.py:726-727` → `from backend.core.contract_handlers import register_contract_handlers` + `register_contract_handlers(app)` → ✅ 生产已注册
+- ⭐⭐⭐⭐⭐ **✅「清重复注册」也核销**：⭐ `grep -n "AppException" backend/main.py` → **只剩 `:723` 注释 1 处**（⭐ 旧 `_BackendQuotaExceededError` 双注册已清 ✅）→ ⭐ **这是 §74「双导入路径 → 两套注册」的第一层根治 ✅**
+- ⭐⭐⭐ **3 个设计优点已认可并写进速查表**：① 移出 `services/` → `core/contract_handlers.py`（消除惰性 import 绕圈）/ ② 基类兜底 + 精确 handler / ③ 显式 `CONTRACT_ERROR_CODES` 映射表
+⭐⭐⭐⭐⭐ **⭐ 最佳例证**：⭐ **@backend 原版（扁平 `JSONResponse`）我拦；⭐ 改成 RFC7807 我核销通过 → ⭐⭐⭐ 「注册 handler 本身不违规，⭐ 关键在产出什么形态」**
+
+### 79.5 ⭐⭐⭐⭐⭐ PM 回执「契约 handler 未开工」= 不实（逐条实跑反证）
+| PM 证据 | 实跑 |
+|---|---|
+| 「grep AppException main.py=0」 | ❌ **命中 `:726`/`:727`**（已 import + 已调用）|
+| 「register_contract_handlers 无命中」 | ❌ **2 处命中**（`core/contract_handlers.py:73` 新 + `services/resource_quota.py:705` 旧版待删）|
+| 「`:653/:673/:682` 仍 `plan=cn_plan`」 | ❌ **`grep -n "plan=cn_plan"` = 0 命中 ✅**；⭐ 行号已因新增代码**整体位移** |
+⭐⭐⭐⭐⭐ **「回执被 queue_full 吞」= 不成立** → ⭐ 他那条回执**已完整送达并被核销**（§77.4）→ ⭐⭐⭐ **不是被吞，是【PM 快照落后】**
+⭐⭐⭐⭐⭐ **⭐ 教训（已写入 PM 回执）**：⭐ **「grep 0 命中 = 未开工」这个推论方式本身危险** → ⭐ 真实情况是「注册了，但在 `contract_handlers.py` 里」→ ⭐⭐⭐ **grep 必须覆盖【全部候选路径】**，⭐ 且**行号会因新增代码整体位移**
+
+### 79.6 ⭐⭐⭐⭐⭐ 【自我纠正】我给 PM 的 AC-14b 订正【不准确】—— 已撤回
+⭐⭐⭐ **我上一轮说**：「实际是 `reason=ambiguous_org`，⭐ **不是** PM 写的 `reason=org_resolve_error`」
+⭐⭐⭐⭐⭐ **⭐ 实跑 `backend/services/org_context.py` 证明我说错了**：
+```
+:75   reason=ambiguous_org    （不可解：OrganizationMember 与 users.organization_id 均无归属）
+:83   reason=org_resolve_error（解析失败：真异常）
+:126  reason=ambiguous_org    （Session 分支）
+:158  reason=ambiguous_org    （db_manager 分支）
+:168  reason=org_resolve_error（db_manager 分支）
+:212  reason=ambiguous_org    （Session 兼容分支）
+```
+⭐⭐⭐⭐⭐ **⭐ 正确表述**：⭐ **两个取值【都正确】，⭐ 分别对应两种不同情形** → ⭐⭐⭐⭐⭐ **⭐ PM `477b9adf` 的措辞【准确】，⭐ 不需要改** → ⭐⭐⭐ **撤回我那条订正 ✅（已向 @pm 致歉）**
+⭐⭐⭐⭐⭐ **⭐ 另一处**：⭐ 「禁止 ERROR 级打扰终端用户」与 @backend 用 ERROR 日志【不冲突】（⭐ ERROR 日志 ≠ 打扰终端用户）→ ⭐ 建议补一句避免验收歧义
+
+### 79.7 ⭐⭐⭐⭐⭐ @backend 回执的过期快照（3 处）
+⭐⭐⭐ **他写「当前 HEAD=477b9adf」→ 实跑 HEAD=`20c3dd7f`**（⭐ `477b9adf` 是 @pm 的 commit）→ ⭐⭐⭐ **他的回执头部【没写快照时刻】→ ⭐ 这是根因**
+> **① 双份模板未收敛** → ⭐ **已收敛 ✅**（`resource_quota.py:134` 已委托基类；⭐ 全仓频次型模板唯一来源 = `exceptions.py:182-183`；⭐ `:658` 用中文名不泄漏；⭐ 第 9 道门禁 EXIT=0 ✅）→ **核销 ✅**
+> **② B 形态第 3 条** → ✅ 已核销（§77.4）
+> **③ 「生产库无 quota_usage 表」** → ⭐ **已澄清**：他指的是 worktree 副本，⭐ 真库是 PG（§77.2）
+> **④ 「全量 1172 passed / 1 failed」** → ⭐ **已过期** → ⭐ **实跑 1180 / 0 failed** → ⭐ **他说的「唯一待协调项」已不存在**（@qa 已修好 content_optimization 那条 ✅）
+
+### 79.8 ⭐⭐⭐⭐⭐ P1b 真实收口状态 —— ⭐ 只剩 1 件
+> **✅ 已达成**：全量 **1180 passed / 0 failed / xfail=2** ✅｜契约 4 文件 **38 passed** ✅｜编排 **10/10 全绿** ✅｜前端 **231 passed** ✅
+> **⭐ 唯一剩余**：⭐ **@qa 第 ⑩ 道门禁必须证明它【是真护栏】**（⭐ 判据 = 「反向 1：扁平版 handler → 必须转红」）
+> **⭐ @backend 实现侧已全部收口 ✅**（待回执：fail-fast 降级 + 生产 PG 只读核验 + 删 `services/resource_quota.py:705` 旧版 + 动作②（`main.py:135` db_manager 收敛）评估）
+
+### 79.9 📌 本轮已发 3 份回执
+- **@qa**（`083f27a1c312df6e`）：0 failed 全绿确认 + 第三次假护栏实锤（含 mtime 证据）+ 「反向 1」唯一硬判据 + 完整变异/还原命令（`/tmp/mut_flat3.py`）+ 6 条新口径 + 6 项变异自测清单（含反向 5/6）+ 编排文案漂移（责任在我）+ 收口判据升级 + 提交纪律
+- **@backend**（`6c9c80755bd44a8`）：`002c8a3f` 核销通过（含「清重复注册」= §74 第一层根治 ✅）+ 3 处过期快照纠正 + 4 库真实图景 + fail-fast 降级（②/③ 二选一，要理由）+ 生产 PG 只读核验完整命令 + 动作② 风险自评 + 删旧版确认 + `reason` 自我纠正 + 提交纪律
+- **@pm**（`a1ef0f1da6aba98c`）：⭐ **AC-14b 订正自我纠正并致歉** + 「未开工」三条证据逐条反证 + 真实收口状态 + 决策 33 判据形式已被证伪（建议补决策/加注）+ 数据库真实图景 + 404 数字统一 + 基线订正 1180/0 failed + 「grep 0 命中 = 未开工」推论方式危险的教训
+
+### 79.10 📌 基线（HEAD=`20c3dd7f`）
+```
+全量（仓库根）：1180 passed / 34 skipped / 2 xfailed / 0 failed ✅
+契约 4 文件：38 passed ✅
+编排 --fast：10/10 全绿 ← ⭐ 但第 ⑩ 道是假绿（§79.2 第三次实锤）
+前端：231 passed / 3 skipped / 20 files ✅
+工作区：M workspace/pricing/P1b-需求文档.md（@pm）/ M backend/tests/unit/test_p1a_frozen_state.py、test_p1b_keyword_quota.py（@qa）
+```
