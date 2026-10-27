@@ -165,9 +165,12 @@ async def test_quota_exceeded_response_format():
         # 验证错误属性包含必要字段
         assert e.code == "QUOTA_EXCEEDED"
         assert e.status_code == 429
-        # 验证错误消息包含关键信息
-        error_msg = str(e.detail) if hasattr(e, 'detail') else str(e)
-        assert "ai_generation" in error_msg or "配额" in error_msg or "exceeded" in error_msg.lower()
+        # 验证错误消息包含关键信息（P1b T2 契约：message 已中文化——
+        # 含中文资源名「AI 生成」+ 契约模板片段，❌ 不再含英文 feature 名 ai_generation）
+        error_msg = str(e.detail) if hasattr(e, "detail") else str(e)
+        assert "AI 生成" in error_msg, f"message 应含中文资源名（P1b T2）：{error_msg}"
+        assert "额度已用完" in error_msg, f"message 应含契约模板片段：{error_msg}"
+        assert "ai_generation" not in error_msg, f"message 不得含英文 feature 名（P1b T2）：{error_msg}"
 
 
 @pytest.mark.asyncio

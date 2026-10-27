@@ -7,7 +7,8 @@ P1b T3 —— 关键词维度（最容易被绕过的一处，速查表 §6 + §
 - SavedKeyword 补 organization_id 列 + 索引（p1b_saved_keywords_org_v1 迁移）
 - 统计口径按 organization_id（组织级，决策 18 口径）；user_id 仅审计字段
 - free 组织限额 5（max_keywords）；pro=50；agency=200（⚠️ 不是 keyword_expand 的 -1）
-- 第 6 个被中文文案拦截：429 + QUOTA_EXCEEDED + message 含「关键词」不含 keyword
+- 第 6 个被拦截：403 + PLAN_LIMIT_EXCEEDED + 中文文案「最多支持 5 个关键词，当前已有 5 个」
+  （⚠️ 速查表 §12 更正：关键词 = 存量追踪个数 = **资源总量型**，非频次型 429）
 - 删除立即释放额度（物理删除）
 - 归属链：写 org_context.get_user_org_by_db 同源 SQL 逻辑的 Session 兼容解析；
   有组织用户解析结果**不得为 None**（§11：Session 调 get_user_org_by_db 恒 None = 静默失败）
@@ -83,7 +84,6 @@ def _seed_org_and_users(org_plan="free", n_users=2):
 # 模型 / 迁移
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T3 未落地：SavedKeyword 无 organization_id 列", strict=False)
 def test_saved_keyword_has_organization_id_column():
     """SavedKeyword 模型含 organization_id 列 + 索引。"""
     from backend.models.db_models import SavedKeyword
@@ -136,51 +136,119 @@ def test_org_level_count_two_members_three_each():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.xfail(reason="P1b T3 未落地：POST /seo/keywords/track 无额度校验", strict=False)
-def test_free_sixth_keyword_rejected_chinese_message():
-    """free 组织存满 5 个后第 6 个被拦截：429 + QUOTA_EXCEEDED + message 含「关键词」不含 keyword。"""
-    from backend.services.quota_engine import QuotaEngine, reset_quota_engine_for_tests
+def test_free_sixth_keyword_rejected_403_limit_exceeded():
+    """free 组织存满 5 个后第 6 个被拦截：403 + PLAN_LIMIT_EXCEEDED + 中文文案（资源总量型）。
+
+    ⚠️ 指挥官自我更正（速查表 §12）：关键词限额 = 存量追踪个数 → **资源总量型**，
+    与 website/seat 同类 → 403 PLAN_LIMIT_EXCEEDED（❌ 不是 429 QUOTA_EXCEEDED）。
+    文案：您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。升级套餐可解锁更多。
+    """
+    from backend.services.resource_quota import check_and_raise
     from backend.routers.seo_keywords import _add_tracked_keyword
 
     org_id, user_ids = _seed_org_and_users(org_plan="free", n_users=1)
-    reset_quota_engine_for_tests()
+    session = SessionLocal()
     try:
-        session = SessionLocal()
-        try:
-            # 存满 5 个（用引擎消耗额度，模拟 POST /track 的校验）
-            engine = QuotaEngine(redis_enabled=False, environment="development")
-            import asyncio
-            for _ in range(5):
-                ok, _, _ = asyncio.run(engine.check_and_decrement(f"org:{org_id}", "free", "keyword", 1))
-                assert ok is True, "free 前 5 个关键词应允许"
-                await_res = asyncio.run(_add_tracked_keyword(f"kw-{org_id}-{_}", user_ids[0], session))
-                assert await_res["id"], "关键词应已写入"
+        import asyncio
+        # 存满 5 个（每次先过额度校验再写入）
+        for i in range(5):
+            check_and_raise(db_manager, "keyword", user_ids[0], org_id=org_id)
+            r = asyncio.run(_add_tracked_keyword(f"kw-{org_id}-{i}", user_ids[0], session))
+            assert r["id"], "关键词应已写入"
 
-            # 第 6 个 → 429 QUOTA_EXCEEDED
-            from backend.core.exceptions import QuotaExceededError
-            with pytest.raises(QuotaExceededError) as ei:
-                asyncio.run(engine.consume_or_raise(f"org:{org_id}", "free", "keyword", 1))
-            assert ei.value.code == "QUOTA_EXCEEDED"
-            assert ei.value.status_code == 429
-            assert "关键词" in ei.value.message, f"message 应含中文「关键词」：{ei.value.message}"
-            assert "keyword" not in ei.value.message.lower().replace("关键词", ""), (
-                f"message 不应含英文 keyword：{ei.value.message}"
-            )
-        finally:
-            session.close()
+        # 第 6 个 → 403 PLAN_LIMIT_EXCEEDED（非 429 / 非 500）
+        from backend.services.resource_quota import PlanLimitExceededError
+        with pytest.raises(PlanLimitExceededError) as ei:
+            check_and_raise(db_manager, "keyword", user_ids[0], org_id=org_id)
+        assert ei.value.code == "PLAN_LIMIT_EXCEEDED"
+        assert ei.value.status_code == 403
+        assert "最多支持 5 个关键词" in ei.value.message, f"文案应含限额：{ei.value.message}"
+        assert "当前已有 5 个" in ei.value.message, f"文案应含当前值：{ei.value.message}"
+        assert "升级套餐可解锁更多" in ei.value.message, f"文案应含升级引导：{ei.value.message}"
     finally:
-        reset_quota_engine_for_tests()
+        session.close()
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：quota_engine 无 keyword feature 限额", strict=False)
+@pytest.mark.xfail(reason="P1b T3 未落地：check_resource_quota 无 keyword 分支（调 keyword 会 ValueError→500）", strict=False)
+def test_keyword_over_limit_not_500():
+    """关键词超限不会硬崩 500：check_resource_quota 加 elif keyword 分支（速查表 §12.3.2）。
+
+    ⚠️ 只改 RESOURCE_FEATURES 不够——else 分支 raise ValueError → 500 硬崩。
+    断言：第 6 个关键词返回 403（不是 500），error_code=PLAN_LIMIT_EXCEEDED。
+    """
+    from backend.services.resource_quota import check_resource_quota
+
+    org_id, user_ids = _seed_org_and_users(org_plan="free", n_users=1)
+    session = SessionLocal()
+    try:
+        import asyncio
+        from backend.routers.seo_keywords import _add_tracked_keyword
+        for i in range(5):
+            asyncio.run(_add_tracked_keyword(f"kw-{org_id}-{i}", user_ids[0], session))
+
+        # 直接调 check_resource_quota 的 keyword 分支 → 不得 raise ValueError（500 硬崩）
+        allowed, usage, limit, reason = check_resource_quota(
+            db_manager, "keyword", user_ids[0], org_id=org_id
+        )
+        assert allowed is False, "第 6 个应被拒（allowed=False）"
+        assert limit == 5 and usage == 5, f"limit/usage 应为 5/5，实际 {usage}/{limit}"
+    finally:
+        session.close()
+
+
+@pytest.mark.xfail(reason="P1b T3 未落地：count_saved_keywords 未实现（按 organization_id 过滤）", strict=False)
+def test_count_saved_keywords_by_org():
+    """计数口径：count_saved_keywords 按 organization_id 过滤（COUNT(*) WHERE organization_id=?）。"""
+    from backend.services.resource_quota import count_saved_keywords
+
+    org_a, users_a = _seed_org_and_users(org_plan="free", n_users=2)
+    org_b, users_b = _seed_org_and_users(org_plan="pro", n_users=1)
+    session = SessionLocal()
+    try:
+        import asyncio
+        from backend.routers.seo_keywords import _add_tracked_keyword
+        # 组织 A 2 个成员各存 2 个 = 4；组织 B 存 1 个
+        for uid in users_a:
+            for k in range(2):
+                asyncio.run(_add_tracked_keyword(f"a-{uid}-{k}", uid, session))
+        asyncio.run(_add_tracked_keyword(f"b-{users_b[0]}", users_b[0], session))
+
+        cnt_a = count_saved_keywords(db_manager, org_a)
+        cnt_b = count_saved_keywords(db_manager, org_b)
+        assert cnt_a == 4, f"组织 A 计数应为 4（2人×2），实际 {cnt_a}"
+        assert cnt_b == 1, f"组织 B 计数应为 1，实际 {cnt_b}"
+    finally:
+        session.close()
+
+
+@pytest.mark.xfail(reason="P1b T3 未落地：keyword 未入 resource_quota 限额源", strict=False)
 def test_keyword_limit_pro_50_not_keyword_expand():
-    """pro 组织限额 50（max_keywords）——不是 keyword_expand（-1 会静默不限）。"""
-    from backend.services.quota_engine import QuotaEngine
+    """pro 组织限额 50（max_keywords，resource_quota 权威源）——不是 keyword_expand（-1 会静默不限）。
 
-    assert QuotaEngine.PLAN_LIMITS["pro"]["keyword"] == 50, (
-        f"pro.keyword 应为 50，实际 {QuotaEngine.PLAN_LIMITS['pro'].get('keyword')}"
+    ⚠️ 速查表 §12/需求 §3.2：关键词存量限额唯一权威源 = pricing.json limits.max_keywords
+    （free=5/pro=50/agency=200/enterprise=-1）；quota_features.keyword_expand 是「关键词扩展」
+    功能不是存量限额，禁止混用。
+    """
+    import json
+    import pathlib
+
+    repo_root = pathlib.Path(__file__).resolve().parents[3]
+    with open(repo_root / "pricing.json", encoding="utf-8") as f:
+        pricing = json.load(f)
+    plans = {p["id"]: p for p in pricing["plans"]}
+    assert plans["pro"]["limits"]["max_keywords"] == 50
+    assert plans["agency"]["limits"]["max_keywords"] == 200
+    assert plans["free"]["limits"]["max_keywords"] == 5
+    assert plans["enterprise"]["limits"]["max_keywords"] == -1
+
+    # LIMIT_KEY_TO_FEATURE 必须含 max_keywords -> keyword（决策 28）
+    from backend.services.resource_quota import LIMIT_KEY_TO_FEATURE
+    assert LIMIT_KEY_TO_FEATURE.get("max_keywords") == "keyword", (
+        f"LIMIT_KEY_TO_FEATURE 缺 max_keywords->keyword，现有：{LIMIT_KEY_TO_FEATURE}"
     )
-    assert QuotaEngine.PLAN_LIMITS["agency"]["keyword"] == 200
-    assert QuotaEngine.PLAN_LIMITS["free"]["keyword"] == 5
+    # keyword 必须入 RESOURCE_FEATURES（否则 feature 合法性校验不通过）
+    from backend.services.resource_quota import RESOURCE_FEATURES
+    assert "keyword" in RESOURCE_FEATURES, f"RESOURCE_FEATURES 缺 keyword，现有：{RESOURCE_FEATURES}"
 
 
 # ---------------------------------------------------------------------------

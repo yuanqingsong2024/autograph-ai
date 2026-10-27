@@ -4,6 +4,19 @@
 > 需求文档：`workspace/pricing/P1b-需求文档.md`
 > 本文件记录：每个 AC 对应用例编号、实跑证据、变异自测记录、已知未覆盖项。
 
+## 0.1 ⚠️ 指挥官自我更正（速查表 §12，2026-10-28）—— 关键词超限 = 资源总量型
+
+原派单写「free 存满 5 个后第 6 个被 429 + QUOTA_EXCEEDED 拦截」——**已作废**。
+正确口径（PM §3.3 + 指挥官实跑 resource_quota.py）：
+- 关键词限额 = **存量追踪个数**（free 5 / pro 50 / agency 200 / enterprise -1）→ **资源总量型**
+- 错误码 **PLAN_LIMIT_EXCEEDED**（403），❌ 不是 QUOTA_EXCEEDED（429）
+- 文案：`您的{套餐名}最多支持{N}个{资源}，当前已有{M}个。升级套餐可解锁更多。`
+- 实现要点：`RESOURCE_FEATURES` 补 keyword **且** `check_resource_quota` 加 `elif feature == "keyword"` 分支
+  + `count_saved_keywords(db, org_id)`（按 organization_id COUNT）——否则 else 分支 ValueError → 500 硬崩
+- 限额权威源 = pricing.json `limits.max_keywords`（resource_quota 路径），❌ 不是 quota_engine / keyword_expand
+- 删除立即释放（物理删，与 website/seat 同语义）
+- T2（频次型 AI 生成/网站审计）**不受影响**，仍 429 频次型 ✅
+
 ## 0. 概览
 
 | 批次 | 测试文件 | 用例数 | 状态（2026-10-28 实跑） |
@@ -77,8 +90,10 @@
 | 模型列 | `test_saved_keyword_has_organization_id_column` | SavedKeyword.organization_id 列 + 索引（p1b_saved_keywords_org_v1） |
 | 表列 | `test_saved_keywords_table_has_org_column` | PRAGMA 含 organization_id |
 | 组织级计数（速查表 §6.2） | `test_org_level_count_two_members_three_each` | 2 人×3 → 组织总量 6（非每人 3）→ `_get_tracked_keywords` 必须按 organization_id 过滤 |
-| 第 6 个中文拦截 | `test_free_sixth_keyword_rejected_chinese_message` | free 存满 5 → 第 6 个 429 + QUOTA_EXCEEDED + message 含「关键词」不含 keyword |
-| pro=50（§6 陷阱） | `test_keyword_limit_pro_50_not_keyword_expand` | PLAN_LIMITS pro.keyword==50 / agency==200 / free==5（⚠️ 不是 keyword_expand -1） |
+| 第 6 个 403（§12 更正） | `test_free_sixth_keyword_rejected_403_limit_exceeded` | free 存满 5 → 第 6 个 **403 + PLAN_LIMIT_EXCEEDED**（❌ 非 429）+ 文案「最多支持 5 个关键词，当前已有 5 个」+「升级套餐可解锁更多」 |
+| 不硬崩 500（§12.3.2） | `test_keyword_over_limit_not_500` | `check_resource_quota(db, "keyword", ...)` 不得 raise ValueError（500）→ allowed=False/limit=5/usage=5 |
+| pro=50（§6 陷阱 + §12） | `test_keyword_limit_pro_50_not_keyword_expand` | pricing.json limits.max_keywords：pro=50/agency=200/free=5/enterprise=-1 + LIMIT_KEY_TO_FEATURE.max_keywords→keyword + RESOURCE_FEATURES 含 keyword（⚠️ 不是 keyword_expand -1；resource_quota 权威源，非 quota_engine） |
+| 计数口径（§12.3.5） | `test_count_saved_keywords_by_org` | count_saved_keywords 按 organization_id：组织 A 2人×2=4、组织 B 1=1 |
 | 删除释放（AC-13） | `test_delete_keyword_releases_quota` | 存 5 删 1 → 能再存 1 |
 | Session 归属链（§11 陷阱） | `test_session_context_org_parsing_returns_real_org_id` | Session 语境下 get_user_org_by_db 返回真实 org（非 None）→ 需 Session 兼容解析 |
 | 无静默降级（§11.6） | `test_org_parsing_failure_logs_error_not_silent` | 解析失败必须抛错或 logger.error（禁 except→None） |

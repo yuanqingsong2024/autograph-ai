@@ -103,13 +103,12 @@ def test_get_user_org_has_order_by_joined_at():
     )
 
 
-@pytest.mark.xfail(reason="P1b T4 未落地：两路径多组织选择不一致（get_user_org 无 ORDER BY）", strict=False)
 def test_multi_org_user_both_paths_same_org():
     """多组织用户：get_user_org 与 get_user_org_by_db 选到同一 org（额度分裂防线）。
 
-    种子插入顺序与 joined_at 顺序相反 → 若 get_user_org 无 ORDER BY（.first()），
-    会选插入序第一个（较晚 org）；get_user_org_by_db（ORDER BY）选最早 → 不一致 → 红。
-    @backend 落地 ORDER BY joined_at ASC 后两路径一致 → 绿。
+    @backend 已落地 get_user_org 的 ORDER BY joined_at ASC（org_context.py:43）。
+    种子插入顺序与 joined_at 顺序相反 —— 若无 ORDER BY，.first() 会选插入序第一个
+    （较晚 org）→ 与 get_user_org_by_db（最早）不一致 → 红（能区分实现）。
     """
     from backend.services.org_context import get_user_org, get_user_org_by_db
 

@@ -51,7 +51,6 @@ def _cleanup_p1b_t2():
 # 缺口 1：message 不含英文 feature 名 + 契约模板
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T2 未落地：QuotaExceededError(exceptions.py) message 仍含英文 feature 名", strict=False)
 def test_frequency_exceeded_message_no_english_feature():
     """频次型超限 message 不含任何英文 feature 名（正则断言，防 ai_generation/website_audit）。
 
@@ -81,7 +80,6 @@ def test_plan_quota_exceeded_message_matches_contract_template():
 # 缺口 2：data.plan / data.plan_id 非空 + 真实套餐
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T2 未落地：QuotaExceededError data.plan/plan_id 空串", strict=False)
 def test_frequency_exceeded_data_plan_nonempty():
     """频次型超限 data.plan / data.plan_id 非空（前端 planNames.ts 映射需要）。"""
     from backend.core.exceptions import QuotaExceededError
@@ -93,7 +91,6 @@ def test_frequency_exceeded_data_plan_nonempty():
     assert details.get("upgrade_url"), "details.upgrade_url 非空"
 
 
-@pytest.mark.xfail(reason="P1b T2 未落地：真实套餐 plan 未传入（硬编码 free 坑）", strict=False)
 def test_frequency_exceeded_data_plan_is_real_tier():
     """造 pro 组织触发超限 → data.plan 必须是 pro（不得硬编码 free）。
 
@@ -153,7 +150,6 @@ def test_feature_names_cn_mapping():
     assert FEATURE_NAMES_CN.get("website_audit") == "网站审计"
 
 
-@pytest.mark.xfail(reason="P1b T3 未落地：FEATURE_NAMES_CN 尚无 keyword（只有 keyword_expand）", strict=False)
 def test_feature_names_cn_has_keyword():
     """FEATURE_NAMES_CN 应含 keyword→关键词（P1b T3 关键词维度需要）。"""
     assert FEATURE_NAMES_CN.get("keyword") == "关键词", (
@@ -165,7 +161,6 @@ def test_feature_names_cn_has_keyword():
 # LIMIT_KEY_TO_FEATURE 补齐 + 限额对齐 pricing.json
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason="P1b T2 未落地：LIMIT_KEY_TO_FEATURE 只有 3 映射", strict=False)
 def test_limit_key_to_feature_extended():
     """LIMIT_KEY_TO_FEATURE 补 3 映射：ai_generation/website_audit/keyword。"""
     assert LIMIT_KEY_TO_FEATURE.get("max_ai_generation_per_month") == "ai_generation"
