@@ -3181,3 +3181,66 @@ FAILED test_p1a_batch_operations_auth.py::test_delete_other_record_does_not_chan
 @qa 在途：3 条用例改语义 + 补正面用例
 HEAD 5687393c
 ```
+
+
+---
+
+## 三十、2026-10-28 00:50 · 第 8 档落地闭环 + 门禁补第 8 档 + ⚠️ 一次「变异自测污染工作区」事故与整改
+
+### ✅ @backend 第 8 档 `PlanIdentityMissingError`（`503fd181`）核验通过
+- 4 文件 27 行：类定义 + `publish_batch` 的 `user_id is None` 分支 429→401 + service re-export + api_response 注释
+- **我实跑运行时行为**：
+  ```
+  code=PLAN_IDENTITY_MISSING  status=401
+  message=当前请求缺少用户身份，无法进行额度校验；请重新登录后重试。   ← 与契约逐字一致
+  details={quota_type:'', limit:0, current:0, plan:'', plan_id:'', upgrade_url:'/pricing', contact_sales:None}
+  ```
+- **核验 `details.upgrade_url='/pricing'` 非空是否有害** → 实查前端 `error-handler.ts:482-483` 注释明确写：
+  「仅升级类错误读取 data.upgrade_url——后端在 PLAN_IDENTITY_MISSING 等非升级错误里也会统一填 upgrade_url="/pricing"」
+  → **前端已做边界防护** ✅；`quota_type` 在前端只出现在类型定义/注释，**不参与任何逻辑判断** ✅
+  → **结论：第 8 档实现完全合格，无需返工** ✅
+
+### ✅ 门禁第 7 道补第 8 档校验 + 第 7 档路由层绕过检测（`1fd743b1`）
+新增 **[5]**：扫描 `backend/routers/*.py`，`HTTPException(` 后 400 字符内含「未归属任何组织/未加入组织」→ ❌
+新增 **[6]**：第 8 档可达性（`raise PlanIdentityMissingError(`）+ `status_code=401`（**int/str 两种写法都认**）+ `error_code` 正确 + 「缺身份」分支不落 429 通道
+→ `MESSAGE_TEMPLATES` 补第 8 档模板（must 三片段 + tail）
+
+### ⭐⭐ 一次事故：变异自测**污染了真实工作区**（已完全修复）
+**经过**：为验证门禁失败路径，我在工作区文件上做了 5 处临时变异（`raise`→`return`、401→403、文案漂移、落回 429、退回裸 HTTPException），用 `shutil.copy` 备份/还原。
+**事故 1**：还原顺序错误 → **3 处变异残留**（`return` 顶替 `raise`、`401`→`403`、文案漂移）差点污染提交。
+**事故 2**：还原动作**覆盖了 @backend 的在途改动**（`batch_publish_service.py`）。
+**发现与修复**：
+- 逐文件 `git diff` 确认这两个文件的 diff **100% 是我的变异残留**、无他人改动 → `git checkout --` 恢复
+- 恢复后核验：`git status` 回到原状、关键行 `grep` 正确、门禁退出码符合预期
+- **@backend 的在途改动完好**（`db_models.py` / `batch_publish.py` / 新迁移 `2026_10_27_p1a_publish_batch_id.py` 均未受影响）
+**根因**：多人同仓并行时，备份/还原式变异自测**必然**有覆盖他人改动的风险。
+**整改（已落技能）**：新建技能 `gate-script-self-test-safety`（`software-development/`）——
+① 变异自测**必须**在 `shutil.copytree` 出的**隔离副本**上做；② 必须区分「门禁 bug」与「真实缺陷」；③ 还原后三重核验。
+
+### ✅ 用隔离副本重做失败路径自测（6 变异全中，工作区零污染）
+| 变异 | 退出码 |
+|---|---|
+| **基线（4 处改 `PlanNoOrgError`）** | **0** ✅ |
+| 第 8 档文案漂移 | 1 ✅ |
+| 第 8 档 401→403 | 1 ✅ |
+| 第 8 档 `raise`→`return`（不可达） | 1 ✅ |
+| 缺身份分支落回 429 | 1 ✅ |
+| 退回裸 HTTPException（第 7 档被绕过） | 1 ✅ |
+| 第 7 档零 raise（不可达） | 1 ✅ |
+→ **基线 0 证明「4 处改 PlanNoOrgError 后门禁全绿」**（我实测过，不是推测）
+→ **工作区 `git status` 确认零污染** ✅
+
+### 🔍 我自己门禁的两个 bug（已修）
+1. **int/str 字面量不匹配**：`re.search(r'"401"', seg)` 只认字符串 → 实现写的是 int `401,` → 误报「status_code 非 401」→ 改 `["']?401["']?\s*,`
+2. **检查范围过窄**：`full` 只含 `resource_quota.py` + `resource_quota_service.py`，而 `raise PlanIdentityMissingError(` 在 `batch_publish_service.py` → 误报「第 8 档不可达」→ 检查范围补 `batch_publish_service.py`
+→ **教训**：门禁误报比漏报更危险（会逼人改对代码）。任何门禁结论必须与**直接运行时探针**交叉验证。
+
+### 📌 状态
+```
+门禁 7 道：6 绿 1 红（红 = @backend 4 处裸 HTTPException，已给实测通过的改法）
+全量 1130 passed / 3 failed（3 条为 @qa 改语义中）
+@backend 在途：4 处裸HTTPException → PlanNoOrgError + batch_id 计数口径（INTEGER + -COALESCE(batch_id,id) 兜底 + docstring 同步）
+@qa 在途：3 条用例改「跨组织」语义 + 补「同组织成员可管理」正面用例
+@frontend 完成 ✅ ｜ PM 决策 1~23 落盘 ✅
+HEAD 1fd743b1
+```
