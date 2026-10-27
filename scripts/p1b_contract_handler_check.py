@@ -38,14 +38,17 @@ QUOTA = PY / "services" / "resource_quota.py"
 _FALLBACK = {"Exception", "BaseException"}
 
 
-def _collect_handler_registered_classes(main_src: str) -> set:
-    """从 main.py + 可复用注册函数（AC-46 register_contract_handlers）提取 handler 注册集合。
+def _collect_handler_registered_classes(main_src: str) -> dict:
+    """从 main.py + 可复用注册函数（AC-46 register_contract_handlers）提取 handler 注册。
 
     ⚠️ P1b AC-46 落地后，契约 handler 被抽到 resource_quota.py 的
     `register_contract_handlers(app)`（main.py 调用同一函数）——检测器必须跟随：
     除 main.py 直接 `@app.exception_handler(X)` 外，还要扫该可复用函数体内注册。
+    返回 dict[class_name → 注册次数]（次 > 1 = 重复注册，如 QuotaExceededError 双导入两份）。
     """
-    registered = set()
+    from collections import Counter
+
+    counts = Counter()
 
     def _extract_from_call(node) -> None:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
@@ -55,15 +58,15 @@ def _collect_handler_registered_classes(main_src: str) -> set:
                 if args:
                     arg = args[0]
                     if isinstance(arg, ast.Name):
-                        registered.add(arg.id)
+                        counts[arg.id] += 1
                     elif isinstance(arg, ast.Attribute):
-                        registered.add(arg.attr)
+                        counts[arg.attr] += 1
 
     for path in (MAIN, QUOTA):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             _extract_from_call(node)
-    return registered
+    return counts
 
 
 def _collect_contract_exceptions() -> dict:
@@ -117,8 +120,20 @@ def main() -> int:
     failures = []
 
     main_src = MAIN.read_text(encoding="utf-8")
-    registered = _collect_handler_registered_classes(main_src)
-    print(f"main.py handler 注册集合（类名）: {sorted(registered)}")
+    registered_counts = _collect_handler_registered_classes(main_src)
+    registered = set(registered_counts)
+    print(f"main.py + register_contract_handlers handler 注册（类名→次数）: {dict(registered_counts)}")
+
+    # ── [0] 重复注册检测（如 QuotaExceededError 双导入被注册两遍）──
+    print("\n── [0] 重复注册检测（同一类注册 >1 次 = 双导入/重复）──")
+    for cls_name, cnt in sorted(registered_counts.items()):
+        if cls_name in _FALLBACK:
+            continue
+        if cnt > 1:
+            failures.append(f"{cls_name} 被注册 {cnt} 次（双导入路径重复注册）")
+            print(f"  ❌ {cls_name}: 注册 {cnt} 次（应 1 次；双导入路径的独立模块对象各注册一份）")
+        else:
+            print(f"  ✅ {cls_name}: 注册 {cnt} 次")
 
     classes = _collect_contract_exceptions()
 
