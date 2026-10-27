@@ -80,6 +80,7 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 - [ ] AC-30：`get_user_org` 补 `ORDER BY joined_at ASC` 后，实跑验证多组织用户两条路径选到同一 org（用户态矩阵：users 有值 / 只有 member / 都无 / 多组织 → 与 P1a 资源总量型同主体）；`require_quota` 依赖签名与 17 个频次路由**零变更**（决策 27 缺口 3）
 - [ ] AC-31：AC-1~7 回归（错误码/文案/值不变的前提）
 - [ ] **AC-38：频次型文案模板唯一来源（指挥官 2026-10-28 第 9 道门禁补强）**——模板放 service 层唯一处（`_build_frequency_message`），`exceptions.py` 与 `resource_quota.py` 共用（惰性 import 避免循环依赖）；**不传 message 的 fallback 路径也必须输出中文套餐名**——直接消灭双份实现的可能性（比「两份模板行为一致」更硬）
+- [ ] **AC-45：契约异常类必须继承 core.exceptions 已注册基类（2026-10-28 事项③ 500 根因追出）**——契约 8 档错误码对应异常类（PlanLimitExceededError/PlanQuotaExceededError/PlanNoOrgError/PlanIdentityMissingError/PlanFrozenError 等）**必须继承 `backend/core/exceptions.py` 的已注册基类**（如 QuotaExceededError），使每个类**自身或父类**能被 main.py 的 exception_handler 接住（否则落 Exception handler → 500 而非契约 403/429）；保留各自的 code/status/details；**背景**：resource_quota.py:100 PlanLimitExceededError 直接继承 AppException，而 main.py 只注册 QuotaExceededError/:635 与 _BackendQuotaExceededError/:716 → 实测 500 ≠ 403（同「双导入路径」坑换类重演）
 - [ ] **AC-39：归属链不可解 = WARNING + 结构化字段（决策 25 门禁化）**——`get_user_org` / `get_user_org_by_db` / `get_user_org_by_session` 三处函数级回落链末尾 `return None` 之前必须有 `logger.warning(..., extra={"user_id": ..., "reason": "ambiguous_org"})`；**`except` 块内的 `return None` 不在范围内**（no such table=合法容错，其他异常=真失败 ERROR 语义）；**不做告警中心**
 
 ### 1.6 ⭐ 真缺口实施细节：频次型错误契约三缺口修复（决策 27，验收标准见 §1.5 AC-28~AC-31）
