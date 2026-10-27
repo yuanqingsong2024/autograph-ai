@@ -1310,3 +1310,91 @@ backend/services/resource_quota_service.py:50  FEATURE_NAMES_CN = {...}
 - 判据：**遇到「超限文案」这类分档实现，先确认权威的「分档依据是什么」**——
   本例是「资源名 + 尾部引导」成对出现，尾部措辞本身就隐含了类别（"下月重置" 只对频次型成立）
 - 与踩坑 19/20/22 同源：**别用自己的直觉替代对权威口径的核对**
+
+---
+
+## 二十八、实跑抓证：批量发布「完全免费」漏洞原封不动，且注释与事实相反
+
+### ① 触发契机
+
+契约门禁 [15] 突然从红转绿（14/15 → **15/15**）→ 但 `publishing.py` 里
+**既无 `MAX_BATCH_SIZE` 也无 `len(platforms)`** → 疑似「删掉功能换绿」→ 实跑核查。
+
+### ② 核查结论一：他删 `publishing.py` 的 `len(platforms) > 50` 是**对的**
+
+`publishing.py:237` 的批量路径是**单 `content_id` 发多平台**（一次 1 篇）
+→ 原判定用的是**平台数**，与决策 8 护栏 `:202` / 14b `:44`（**≤50 篇**）不符 → 确实该删
+→ 他把判定**下移**到 `resource_quota.check_publish_quota` 的 `delta` 判定，**方向正确** ✅
+→ 注释「平台数不限单批；单批篇数上限在 checker 侧」准确，保留
+
+### ③ ⭐ 核查结论二：**商业漏洞原封不动**，且注释与事实相反
+
+他的注释（`batch_publish.py`）：
+> 「batch 入口无 content_id（前端仅传 title/content），写入时 content_id=NULL，
+> 由后端在发布成功后按 batch 决定是否回填（去重口径依赖 content_id，
+> **无 content_id 时按 1 次计，能防绕过但去重粒度受限**）——P2 可改进。」
+
+**实跑铁证**（真实 app + 真实 alembic 迁移 + 真实计数函数，灌 10 条 `content_id=NULL`）：
+```
+COUNT(DISTINCT content_id) = 0        ← 10 条发布记录，一条都没计上
+实际行数 COUNT(*)            = 10
+check_publish_quota -> allowed=True  usage=0  limit=100  reason=None
+```
+→ **发了 10 篇，额度计数仍是 0** → **完全免费**
+→ 注释说「能防绕过但粒度受限」→ **事实是「一点都没防住」**
+
+### ④ 三处根因（缺一不可）
+
+| # | 位置 | 问题 |
+|---|---|---|
+| ① | `resource_quota.py:260-264` `count_published_contents` | `COUNT(DISTINCT content_id)` **忽略 NULL**（SQL 语义）→ 而 `batch_publish.py` 写库**硬写 NULL** |
+| ② | `batch_publish.py` 写库段 | `VALUES (?, ?, NULL, ...)` → **无 content_id**；PM 决策 11+13 明写「batch 入口写库**必须补 content_id 关联**」 |
+| ③ | `batch_publish_service.py:121` | `if user_id is not None:` → 不传就**静默跳过额度预检** |
+
+### ⑤ 修法（已派单）
+
+1. 计数兜住 NULL：`COUNT(DISTINCT COALESCE(content_id, -id))` 或 `COUNT(DISTINCT content_id) + COUNT(*) WHERE content_id IS NULL`
+   （两者口径差异我早前实测过：4 / 16 / 14 → 必须写 docstring + 加测试）
+2. batch 写库**补 content_id**（根治 = 统一走 `publishing.py` 写库函数，决策 11 方案 1）
+3. **去掉 `if user_id is not None` 静默跳过** → `user_id` 必填，缺则抛错（拦截必须无例外）
+4. 附：`org_id=None` 全部改显式传（架构 `cee153e2` 明令禁传）
+5. 附：**每个多篇入口必须传真实篇数** → 当前都传 `delta=1` → **单批 50 篇上限从未生效**
+
+### ⑥ 顺带确认：迁移已生效 ✅
+
+实跑 alembic 输出：
+```
+Running upgrade p1a_publish_org_id_v1 -> P1a：publish_records 增加 organization_id + 索引
+```
+→ **PG 兼容 bug（PRAGMA）已修、索引已建** ✅（仍需确认 `downgrade()` 删索引）
+
+### ⑦ ⚠️ 门禁盲区再确认：契约 [15] 只做**负向检查**
+
+`c15_batch_limit_by_article_not_platform` 的实现：
+- ① 禁 `len(platforms)` 参与判定（**负向**）
+- ② 禁「个平台」文案（**负向**）
+- ③ `resource_quota.py` 必须有 `delta > MAX_BATCH_SIZE`（**正向，但只看这一个文件**）
+
+→ **完全不管 `publishing.py` / `batch_publish.py` 里还有没有单批上限判定**
+→ 本次是「**下移到 checker**」才恰好正确；若是「**直接删掉**」门禁同样会绿
+→ **判据：门禁的「负向检查」天然可被「删功能」骗过 —— 必须配一条正向断言**
+
+### 踩坑第 25 条
+
+⭐⭐⭐ **「门禁突然变绿」要当成可疑信号，先查是不是把功能删了换来的**。
+
+- 本轮 [15] 从红转绿，我第一反应是「他改对了」
+- 实跑核查发现：虽然这次是**下移**（正确），但**门禁本身分辨不出「下移」与「删除」**
+- 判据：**门禁转绿时，要能指出「正向的代码路径在哪一行」**；
+  说不出来 → 就是删了 → 必须人工核查
+- 同源于踩坑 42（签名门禁查不出调用点语义）——**机械门禁的共同盲区是「存在性」而非「正确性」**
+
+### 踩坑第 26 条
+
+⭐⭐⭐ **「注释说做了」不等于「做了」—— 且注释可能比代码更乐观**。
+
+- 注释：「无 content_id 时按 1 次计，能防绕过但去重粒度受限」
+- 事实：`COUNT(DISTINCT content_id)` **忽略 NULL** → **一次都没计**
+- ⚠️ 这类「降级说明」型注释尤其危险：它把**未实现**描述成**已实现的降级**
+- 判据：**凡见到「兼容 / 降级 / 暂按 X 计 / 粒度受限」这类措辞，一律实跑验证**
+  —— 这是自我降级的措辞模式，应触发取证
