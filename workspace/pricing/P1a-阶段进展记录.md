@@ -1074,3 +1074,87 @@ hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
 
 → 这与踩坑 17（问 PM 前先 grep 决策记录全文）同源：
 **决策记录是多人共写的活文档，PM 自己也可能引入与自身其他决策冲突的表述。**
+
+---
+
+## 二十五、@backend 方案 v3.1 回执核对：根因是「基线落后 37 个 commit」
+
+### 事件
+
+@backend 回报「方案 v3.1 更新完成 — 环境已确认 + Q7 措辞修正 + Q8 预留」，
+并附「环境确认」：`pwd = /Volumes/software/new-code/autograph-pricing`（正确 worktree）、
+`git log --oneline -1 = 28625d95`「与你 HEAD 一致，非旧快照」。
+
+### ⭐ 核查结论：他基于 **P0 末期**的基线在设计 P1 方案
+
+```
+实际 HEAD = 3c047497
+28625d95 落后 HEAD = 37 个 commit（git rev-list --count 28625d95..HEAD）
+```
+
+`28625d95` = 「docs(pricing): 补上游权威追溯链 — §14.1 …（P0 最后一项）」。
+
+### 后果：他问的两个问题**早已有答案**
+
+| 他的问题 | 实际早已拍板 | 在哪个 commit |
+|---|---|---|
+| Q7 排除本人口径「待 PM 定（建议 role==OWNER）」 | **决策 15** 已定 `(成员行数 - OWNER数) > max_seats` | `df38a75c`（在 28625d95 **之后**） |
+| Q8 发布计数「按你方案 A 预留 subject_type ∈ {user, org}」 | **决策 14** 已定 = 方案 A（按组织），**不需要双分支预留** | `df38a75c` |
+
+→ **且他的实现已经是对的**：`check_seat_quota` 内部就是 `count_members` - `count_owner_members`（决策 15 的式子）；
+`check_publish_quota` docstring 就是 `WHERE organization_id=:org`（决策 14 的式子）。
+→ **他只是基于旧基线重新问了一遍已答的问题**，并准备做「双口径预留」这种已被否决的额外工作。
+
+### 他漏掉的 37 个 commit 里的关键裁定
+
+`df38a75c`（PM 决策 1-16）、`658d3254`（关键词移出 P1a）、`cee153e2`（feature=`publish` / 禁 `org_id=None` /
+建索引 / 迁移 PRAGMA 修正）、`9c98efa7`（审计维度入 P1b）、`26106290`（@architect 文案终审）、
+`22e4d2cd`（门禁 [15]）、`131fac79`（契约 §4.1-4.4）、`3c047497`（决策 1 倒退记录）。
+
+### ⭐ 同一轮内，@qa 也踩了同一个坑（互相印证）
+
+@qa 的 `workspace/pricing/P1a-checker-契约面.md` §0 写「**指挥官契约是早期草案，已过时**」，
+并列出「模块路径 / checker 签名 / 返回值 / 入口形态」四项分歧。
+
+**实跑反射证伪四项全错**：
+```
+check_website_quota (db, org_id: 'int', plan_id: 'str', delta: 'int' = 1) -> Tuple[bool, int, int, Optional[str]]
+check_seat_quota     (db, org_id: 'int', plan_id: 'str', delta: 'int' = 1, exclude_owner: 'bool' = True) -> Tuple[bool, int, int, Optional[str]]
+check_publish_quota  (db, org_id: 'int', plan_id: 'str', month_start=None, delta: 'int' = 1) -> Tuple[bool, int, int, Optional[str]]
+check_resource_quota (db, feature: 'str', user_id: 'int', org_id: 'Optional[int]' = None, delta: 'int' = 1, exclude_owner: 'bool' = True) -> Tuple[bool, int, int, Optional[str]]
+```
+
+- `resource_quota_service.py` 现在**只是 re-export 兼容层**（`from backend.services.resource_quota import (...)`）
+- QA 读的「3 元组 / 无 `exclude_owner` / 无 `reason` / 参数名 `db_manager`」是**兼容层的旧内容**
+- **QA 自己的用例就在按 4 元组解包**（`:148` / `:213`）且断言 `reason == REASON_BATCH_TOO_LARGE`（`:284`）
+  → **他的用例证明契约已落地**，而他却在文档里判定契约是草案
+
+### 踩坑第 20 条
+
+⭐⭐⭐ **「回执里附了 git HEAD」不等于「基线是最新的」—— 要看它落后多少**。
+
+- @backend 说「`28625d95` 与你 HEAD 一致，非旧快照」→ 实测**落后 37 个 commit**
+- 判据：不能只看 `git log --oneline -1` 的**值**，要看 **`git rev-list --count <他的HEAD>..HEAD`**
+  → 落后数为 0 才算同步；>0 就必须让他 `git fetch` 后重来
+- 连带效应：**他基于旧基线提出的「待定问题」可能早已拍板** →
+  派单前必须核对「他问的每个问题在决策记录里的状态」，否则会让他**做已被否决的额外工作**
+  （本例：Q8 的「双口径预留」）
+
+### 踩坑第 21 条
+
+⭐⭐ **「兼容层/转发层」的内容不是「实现」—— 读它会读到旧契约**。
+
+- `resource_quota_service.py` 名为 service，实为 `from backend.services.resource_quota import (...)` 的 re-export
+- @qa 读它 → 看到 3 元组旧签名 → 判定「契约是草案」→ 写下错误文档
+- 判据：**判定「真实契约」必须做运行时反射**（`inspect.signature`），
+  不能靠读源码/读转发层；转发层的历史内容会长期滞留
+- 同源于踩坑 10（注释不可替代实跑）与踩坑 14（「类定义了」≠「类被用了」）：
+  **静态阅读与自述都可能过期，运行时才是事实**
+
+### ⭐ 一句话教训
+
+**「三方一致」既可能是真一致，也可能是三方同向污染**（@backend 自己提的）——
+本轮两次独立命中「同向污染」：@backend 与 @qa 各自拿**同一个旧快照**（`28625d95`），
+一个据此重问已答问题，一个据此判定契约已废弃。
+→ 校验链固定为：**Daniel 原文 → `pricing.json` → 派生文档 → 运行时反射/实跑**，
+  **任何一环不得跳过，也不得以「文件里写着」为准**。
