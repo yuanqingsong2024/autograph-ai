@@ -660,3 +660,43 @@ redis_enabled = False
 - 「`require_quota` 签名断言 2 参 vs 实际 3 参」
 都是**中间态快照** → 重跑即绿。
 → 正确姿势：先 `ls -la` 看 mtime + `git status` → 确认文件已稳定（mtime 不再变化）再下结论。
+
+
+---
+
+## 20. ⭐ 双写一致性最终裁定 = **B 形态（DB 权威源优先）**（2026-10-28 闭环）
+
+### 20.1 裁定链（三份文件闭环，冲突时以架构 §6.10 为准）
+| 文件 | commit | 角色 |
+|---|---|---|
+| `docs/design/architecture-pricing-p1.md` §6.10 | `efbd20aa` | @architect 裁定 |
+| `workspace/pricing/PM-决策记录.md` 决策 29 | `1f77aaa0` | @pm 采纳并落决策 |
+| `workspace/pricing/P1b-需求文档.md` §2.2 ③ | `1f77aaa0` | @pm 修订措辞 |
+
+### 20.2 B 形态语义（@backend 批次 2 目标形态）
+**执行顺序**：额度判定（**以 DB `quota_usage` 当月累计为准**，Redis 仅读加速、失败回退 DB）→ 未超限 → **先写 DB**（`ON CONFLICT DO UPDATE` 原子自增，@backend 已实现 ✅）→ 成功后刷/扣 Redis → **Redis 失败仅 `logger.error`**。
+
+**三条硬语义**：
+1. ⭐ **DB 写失败 ≠ 消耗成功** —— 不得返回成功，调用方按未消耗处理（重试/降级）→ **禁止静默成功**（否则退化为 A 形态，权威源与实际消耗永久分裂）
+2. ⭐ **额度判定依据 = DB 权威值** —— 超限判定基于 `quota_usage` 当月累计 vs plan limit（**不是** Redis 余额）→ 「B 不误拦付费用户」的**结构性保证**，不依赖「重建」的偶然性
+3. **Redis 失败只记 ERROR**，允许缓存丢失（可由 DB 幂等重建，key 复用决策 24 约定）
+
+**@backend 当前差距**：`_persist_usage`（`quota_engine.py:389-425`）捕获所有异常仅 `logger.error`（= A 形态）→ 需改为「DB 失败上抛/失败返回」+ `check_and_decrement`/`consume_or_raise` 顺序 **DB 先行**。
+
+### 20.3 PM §2.2 ③ 新表述（**已落盘**，以文档为准）
+> **权威源 DB 写成功即视为消耗成功**；Redis（缓存层）扣减失败记 ERROR 且允许缓存丢失（可由 DB 幂等重建，key 生成函数复用决策 24 约定）；**DB 写失败视为消耗未成功**（不得返回成功，调用方重试/降级）。
+（原「消耗点全成功或全回滚」作废 —— 跨存储 Redis+DB 无法真事务化。）
+
+### 20.4 重建路径：**P1b 必做，不留 P3**
+- 重建 = 从 `quota_usage` 聚合月度累计 → **复用现有 key 生成函数**回填 Redis
+- **不新建对账表**（PM §3.1「不做管理端告警表/告警中心」）
+- 理由：B 正确性的前提 = 「Redis 可从 DB 重建」→ 不落地则 Redis 崩溃后缓存全空，「可重建」承诺悬空
+
+### 20.5 可观测性
+保持 `logger.error` 级 ✅ + 增加指标/告警钩子（如 `quota_persist_failures{feature,subject_type}`）→ **不新建告警表**。
+
+### 20.6 ⭐ @architect 补上了我漏掉的一点（记下来）
+我给 @architect 的三形态对比里，**没提「额度判定依据应该用 DB 还是 Redis」**。
+@architect 补的 §20.2 语义 2 是**比「谁先写」更根本**的一条：只要判定依据是 Redis 余额，**即便 DB 先行写**，Redis 与 DB 的瞬时不一致仍会导致误判（Redis 落后 → 少拦；Redis 超前 → 多拦/误拦）。
+→ **判定依据必须落在权威源（DB）上**，「DB 先行写」只是必要条件，**不是充分条件**。
+→ 记入速查表，避免后续只做「调换写入顺序」就以为 B 形态落地了。
