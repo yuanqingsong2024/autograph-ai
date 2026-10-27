@@ -2721,3 +2721,46 @@ register_contract_handlers(app)     # app 创建后、路由注册前
 ### 59.7 ⭐ **@qa 在途 AC-29 用例（实跑 12 passed ✅）**
 `backend/tests/unit/test_p1b_quota_contract.py` 新增 `test_ac29_handler_layer_plan_chinese_name` → 断言 `exc.details["plan"] == "pro"`（机器码）+ 响应体 `data.plan == "专业版"` / `data.plan_id == "pro"` / `data.upgrade_url == "/pricing"` + message 含中文套餐名。
 → ⭐ **方向完全正确**（与 §59.3 缺口②一致）→ 但它直接调 `m.quota_exceeded_handler(None, exc)`（**绕过注册表**）→ 是**单元级**验证，**不证明生产注册正确** → ⭐ **必须再补「生产 app 端到端」断言**（走 `register_contract_handlers` 后的 `TestClient`）。
+
+---
+
+## §60 PM 决策 34（中间件 raise 口径 = 甲）核销 + @qa `10caf3ec` 核销 + ⭐ 两项新增派单
+
+### 60.1 ✅ **PM 决策 34 核销通过（`3be4c09a`，实跑）**
+PM 裁定：**选甲**（中间件层保持 raise + 外层兜底返 **503**，不静默降级）。
+⭐ **PM 的理由 2 比我的原建议更准确**，采纳并补录：
+> **DB 故障是服务不可用（503），不是业务拒绝（403/429）** —— 503 语义准确（「服务暂时不可用，请稍后重试」）；**500 更接近 bug**；运维上 **503 可触发重试/负载均衡，500 触发 bug 告警**。
+→ 其余三条（违决策 25 / 不把故障当业务态 / 禁静默放行超限）与我的判断一致 ✅
+→ ⭐ **落地分工（PM 已写明）**：@backend 实现中间件外层兜底；@qa 测 DB 抖动场景 → 503（非 500、非降级放行）。
+→ ⭐ **附带发现（PM 已知会，不拍板）**：`get_user_org` 生产死代码 → 归 P2，本阶段不动 ✅
+
+### 60.2 ⭐ **503 兜底的精确落点（我实跑定位）**
+`backend/middleware/quota_middleware.py`：
+- `:157` `subject = resolve_quota_subject(user_id, current_user)`（**auto 模式扣费前**）
+- `:234` `subject = resolve_quota_subject(user_id, current_user)`（**查询用量**）
+→ ⭐ 这两处是 `resolve_quota_subject` 的中间件调用点 → **在这两处（或统一的外层 helper）包 try/except**：
+> 捕获归属解析的**真失败**（非 `no such table`）→ 抛 **HTTPException(503, "服务暂时不可用，请稍后重试")** 或抛一个 `AppException`（`status_code=503`）→ ⭐ **由 §59 的契约 handler 统一渲染**（`exc.status_code` = 503）→ **禁降级 user 级 free**。
+→ ⭐ 注意顺序：`:152` 的 `user_id is None → 401` **不动**（那是缺身份 = 401 `PLAN_IDENTITY_MISSING` 语义，与 DB 故障 503 无关）。
+
+### 60.3 ✅ **@qa `10caf3ec` 核销通过（实跑 12 passed ✅）**
+`backend/tests/unit/test_p1b_quota_contract.py` 新增 `test_ac29_handler_layer_plan_chinese_name` → 断言：
+- 异常层 `exc.details["plan"] == "pro"`（**机器码**）
+- 响应体 `body["data"]["plan"] == "专业版"`（**中文名**）/ `data["plan_id"] == "pro"` / `data["upgrade_url"] == "/pricing"`
+- `message` 含中文套餐名 + 用量
+→ ⭐ **方向完全正确**（与 §59.3 缺口② 一致）→ **唯一缺口**：它直接调 `m.quota_exceeded_handler(None, exc)`（**绕过注册表**）→ 是**单元级**验证，**不证明生产注册正确** → 📌 **必须补「生产 app 端到端」用例**（走 `register_contract_handlers` 后的 `TestClient`）。
+
+### 60.4 ⭐⭐ **当前 3 项在途（全部与 §59/§60 相关）**
+| # | 归属 | 内容 | 依据 |
+|---|---|---|---|
+| 1 | **@backend** | 契约 handler（4 步施工图）+ `check_and_raise` 三处 `plan=plan_id` + 中间件 503 兜底 | §55.3 → **§59 改写** + §60.2 |
+| 2 | **@qa** | `:306` 改调 `register_contract_handlers` + AC-29 端到端用例 + **DB 抖动 → 503** 用例 + 第 10 道门禁（6 项检测口径） | §59.6 + §60.1 |
+| 3 | **@backend** | 清理 `QuotaExceededError` **重复注册**（实跑：两个不同类都被注册） | §59.4 |
+→ ⭐ **收口判据不变**：门禁 **9/9** + `REAL_EXIT=0` + 全量 **0 failed** 且 xfail **仍 = 2** + 契约用例转绿。
+
+### 60.5 ⭐ **当前基线（我实跑校准，HEAD=`a1cf8f0b`）**
+- 后端全量（**仓库根**）= **1 failed / 1175 passed / 34 skipped / 2 xfailed**（唯一红 = 契约 403）
+- `test_p1b_quota_contract.py` = **12 passed** ✅
+- 前端 = **223 passed / 3 skipped / 20 files**
+- 门禁 = **8/9**（唯一红 = P0 基线 = 同一条）
+- 🔴 `backend/core/contract_handlers.py` **不存在** / `main.py` 的 `AppException` = **0** / `register_contract_handlers` 全仓零命中 / `resource_quota.py:653/673/682` 仍 `plan=cn_plan`
+- 队列积压：@backend **13** / @qa **14** / @frontend **0** ✅ / @pm **0** ✅
