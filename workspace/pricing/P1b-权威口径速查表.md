@@ -5959,3 +5959,96 @@ require_quota_500 → 503 服务暂时不可用                      ✅
 - ✅ **只读清单**可以启动（⛔ 只读、零写、零风险，且它是 P2 批次 3/4 的输入）
 - ⛔ **P0.5 的【改造】部分暂不启动** —— 理由：⭐ **甲（DELETE 守卫）+ 丙（缺列）未修**时启动 P0.5 改造，会在**有已知生产级缺陷的地基上叠新改造** → 故障归因会变得极难。
 - ⭐⭐⭐⭐⭐ **纪律**：「只读清单先行」是个好折中，但**「地基未固化就叠改造」是 P1a→P1b→P2 反复踩过的坑**（每一轮都在补上一轮的地基债）。
+
+
+---
+
+## §105 本轮核销（2026-10-28 08:30~09:00）
+
+### 105.1 @pm `fb1f2de4` 四项修订 → **全部核销 ✅**
+| 修订 | 核销 |
+|---|---|
+| ① 继承链作废确认 | ✅ 穷举 `workspace/pricing/*.md` 5 份 → 命中全是「方案 Z 已否决/不要继承」的**禁止性表述**，无「要求继承」残留 |
+| ② §1.1「生产全部 500」订正 | ✅ 已改为「已实跑证伪——生产 app 一直正确（403/429/403/403/401）；正确机制 = main.py:544 Exception 兜底 → api_response.py:492 from_error 的 AppException 分支 → RFC7807；仅存问题 = 无运行时门禁守护」→ **本条目 = 建防回归门禁，非修 500** |
+| ③ §13 防复发 | ✅ 已加，作废对象**精确到「注册扁平版 AppException handler」**，合法版（`from_error` 产出 RFC7807）明确为 ✅ |
+| ④ AC-P2-04 改防回归 | ✅ 标注「已通过（实跑证据见 §72）+ 持续守护」 |
+
+⭐ **表扬**：@pm 做了**穷举并区分「禁止性表述 vs 要求性表述」** —— 比我要求的更严格。
+
+### 105.2 ⛔ 抓出 @pm 回执第 4 段复述已作废的 01b（**第 3 次复发**）
+- @pm 回执原文：「判据需按 AC-P2-01 行为判定 + **01b 反向禁令**重写」
+- ⛔ **01b 早已作废**（`P2-需求文档.md:35` 已是订正版 + §14 第 0 条作废声明）
+- ⭐⭐⭐⭐⭐ **根因是结构性的，不是记忆问题** —— 「文档正文」与「回执文字」是两条独立写作路径，改文档时同步了，写回执时凭记忆复述
+- ⭐⭐⭐⭐⭐ **我的解法（结构性，非提醒式）**：**作废条目的编号自带代际标记** → `AC-P2-01b（⛔ 已作废，勿用）`、`AC-45（v1 ⛔ 已作废）` + `AC-45（v2 ✅ 生效）` 两行并存 → **靠编号自解释**，不靠记忆
+- ⭐ 同思路已提给 @architect（`P1b-需求文档.md` / `P0.5-路由层改造清单.md` 里的作废条目编号也加代际标记）
+
+### 105.3 ⛔ 拦下会打回假护栏的派单
+- @pm 想让 @qa「按 01b 重写第 ⑩ 道门禁」
+- ⭐ **实跑核销**：第 ⑩ 道**已经是行为判定形态**（EXIT=0，5 档形态全对），且**已做过双向变异自测**（变异 A → EXIT=1 抓 8 项 / 变异 B → EXIT=1 抓 1 项）
+- ⛔ **照旧规格重写 = 把它打回静态检测 = 假护栏**（§86.2 我付了一整轮代价换来的教训）→ 已明确告知 @qa **不要做**
+
+### 105.4 ⭐⭐⭐⭐⭐ 甲守卫（`reset_quota_engine_for_tests`）→ **核销通过 ✅**
+**五路对照实跑（子进程隔离、零污染工作区）+ PG 分支单独实跑 = 6/6 全对**：
+```
+✅ A 正常测试库(ag-pytest- 临时目录 + alembic p1b_*) → 放行
+✅ B 非测试目录                              → RAISE（守卫①）
+✅ C  历史库(alembic=p1a_*)                   → RAISE（守卫②）
+✅ C2 无 alembic_version 表                  → RAISE（守卫②）
+✅ C3 库在别处（真实路径穿越）               → RAISE（守卫①）
+✅ 守卫③ PG 非测试库 → RAISE（不是静默跳过）✅
+```
+- ⭐ **守卫③ 消息核销**：「拒绝在非测试 PostgreSQL 库上执行 DELETE FROM quota_usage（生产库数据保护）」→ 显式 raise，符合硬要求第 ③ 条
+- ⭐ **结构核销**：`raise` 在 `try` 外（只有真正 DELETE 时的「最小库无表」才容错）
+- ⭐ **realpath 已落地**：`os.path.realpath(dirname(path))` + `basename().startswith("ag-pytest-")` → 我用 realpath 路径（`/private/var/...`）喂进去确认放行
+  - ⭐⭐ **若没做 realpath，macOS 上 `/var` vs `/private/var` 会直接误判** → 我的第一版探针就踩了这个坑
+- ⭐ 守卫判据来自 @architect `a1f08c77`（架构与 @backend 同一套禁写两套）→ **达成**
+
+### 105.5 ⛔⛔⛔ 纪律事件：变异自测落在**生产代码**上 → 1192 errors
+- 08:47 我跑后端全量，撞上 @backend 的变异窗口 → **1192 errors**（守卫①被临时变异成 `if False:  # MUTATION`）
+- ⭐ **动机是对的**（守卫失效路径必须证明）→ 这正是我要求的双向变异自测
+- ⭐⭐⭐⭐⭐ **但守卫代码 = 生产代码**：变异版留在工作区的任何一刻，任何并发实跑/CI 都会撞上 → **1192 errors 就是代价**
+- ⭐ **我的方案（已提给 @backend + @architect 裁定）**：**抽纯函数 + 纯函数级单测**
+  - 生产代码只留一行调用 → 失败路径自测**零生产代码改动**
+  - 单测**可进 CI** → 守卫的「有效」变成**永久守护**而非一次性取证（呼应「门禁全绿 ≠ 门禁有效」）
+  - 守卫逻辑可被 @qa 独立审（纯函数、无 IO、易读）
+- ⭐ **判据**：改 `scripts/` 下门禁脚本我已默许（工具非生产路径）；⛔ **`backend/` 下任何一行都不能留变异**
+
+### 105.6 ⭐⭐⭐⭐⭐ 双导入路径坐实（层 2 未根治）
+- 实跑：`backend.core.exceptions.QuotaExceededError` **≠** `core.exceptions.QuotaExceededError`（`SAME = False`）→ **同一个类被加载两次**
+- ⚠️ **FastAPI 按类精确匹配 handler** → 从 `core.exceptions` 抛出的异常 → 匹配不上 `backend.core` 份的 handler → 落 `main.py:544` Exception 兜底 → **500**
+- ⭐ `main.py:627` 已用 `backend.core.exceptions`（身份基准正确）+ `:719` 注册正确 → **生产侧安全**
+- ⭐ 全仓 `from core.*` / `import core.*`（排除 tests）= **44 处** → 层 2 根治待做（@architect 只读清单 ③）
+
+### 105.7 ⭐⭐⭐⭐⭐ 我本轮探针自曝第 4 次（老坑第三次踩到同款）
+- 我一度以为 **429 档 500**（内存里 429 档一直是正确的）→ 查下去发现**是我的探针把异常实例放在路由函数默认值位置** → FastAPI 当查询参数解析 → 落兜底 500
+- ⭐ **修正后实跑 = 429 正确**：扁平 7 字段 + `reset_at='2026-11-01'` + `plan='专业版'` + `plan_id='pro'` + 无 `contact_sales` ✅
+- ⭐⭐⭐⭐⭐ **教训固化为固定检查项**：探针里异常/依赖对象**绝不能放路由函数默认值位置**（FastAPI 会当请求参数解析）
+- ⭐ 探针自曝累计：路由路径错 / import 路径错 / `side_effect` 签名错 / 中间件形态错 / **异常放默认参数位置**
+
+### 105.8 ⭐ 丁（`reset_at`）→ **核销通过 ✅**
+- 4 档 403/401 的 `reset_at` 全部 = `'2026-11-01'`（真实下月 1 日，与 `quota_engine._get_reset_date()` 同语义）
+- ⭐ 429 档实测：`status=429` + 扁平 7 字段 + `reset_at='2026-11-01'` + `plan='专业版'` + `plan_id='pro'` + **无 `contact_sales`** ✅ 全部符合 @pm 口径
+- 归口：异常层 `details.reset_at` 填真实值 → 响应层透出（`api_response.from_error` / `main.quota_exceeded_handler`）
+
+### 105.9 ⭐ 乙（4xx→503）→ **核销通过 ✅**（`e0d1fd50`）
+四处落点全生效（`router_403=403` / `router_500=503` / `check_quota_*` / `require_quota_*`），结构正确（`except HTTPException: raise` 严格在 `except Exception` 之前）。
+
+### 105.10 ⭐ 前端（`f209d70e`）→ **核销通过 ✅**
+实跑 **20 files / 240 passed / 3 skipped**（Node v22.23.1，`npm run test`）→ 无回归。
+
+### 105.11 🔴 **新增真回归：守卫 docstring 里的「PRAGMA」命中 SQL 可移植性测试**
+- 后端全量重跑：**1181 passed / 1 failed / 34 skipped / 2 xfailed**（撞变异窗口那次 1192 errors 不算数）
+- ❌ `backend/tests/unit/test_qa_r4_sql_portability.py::test_no_sqlite_only_sql_in_runtime_code`
+  - `AssertionError: ['services/quota_engine.py:822']`
+- ⭐ **根因**：`quota_engine.py:822` 在**守卫的 docstring 散文**里写了「④ 禁 PRAGMA」→ 该测试的正则 `\bPRAGMA\b` 只剥 `#` 行注释，**不认 docstring** → 散文被当代码扫
+- ⭐⭐⭐⭐⭐ **这是一条通用的假阳性模式**：「文档性禁用词」写进 docstring → 被源码正则扫命中
+- ⭐ **修法**：① docstring 里把「PRAGMA」写成拆开形式（如 `PRA-GMA` 会难看）→ 更好的做法是**在同行加 `# sql-portability: sqlite-branch` 之类的豁免标记**（该测试已支持 `ALLOW_MARKER`）；② 或守卫文档移到模块级注释而非 docstring；③ 或该测试扩展为跳过 docstring
+- ⭐ **归属**：`backend/tests/` 属 @qa，⛔ 我不替 @qa 改测试；⭐ 但根因在 @backend 的 docstring → **两边都要动，最小改动 = @backend 改 docstring 措辞**（不碰 @qa 的测试）
+- ⭐ **门禁 11/11 全绿 ✅（REAL_EXIT=0）** —— 说明**门禁目前不覆盖这类「docstring 散文命中源码正则」问题** → 可考虑加第 ⑫ 道门禁候选
+
+### 105.12 当前状态
+- **HEAD** = `404746a0`（另有 @backend 在途 `backend/services/quota_engine.py` 未提交）
+- **门禁** = 11/11 全绿 ✅（`REAL_EXIT=0`）
+- **后端全量** = 1181 passed / 1 failed（PRAGMA 散文回归）/ 34 skipped / 2 xfailed
+- **前端** = 20 files / 240 passed / 3 skipped ✅
+- ⛔ **丙（`saved_keywords` 缺 `organization_id` 列）仍未开工** → 当前唯一生产级缺陷
