@@ -193,7 +193,7 @@ class TestContentOptimizationRoutesIntegration:
         注册 → PlanLimitExceededError（@backend AC-25 契约化后）落到 Exception 兜底 500。
         → 改为走**生产 app**（TestClient(m.app)），验证：路由抛契约异常 → 生产 handler
         （rfc7807_exception_handler 经 RFC7807ProblemDetails.from_error 读 AppException
-        的 code/status_code/details）→ 403 PLAN_LIMIT_EXCEEDED + 七字段。
+        的 code/status_code/details）→ 403 PLAN_LIMIT_EXCEEDED + 7 键基线（403 档含 contact_sales）。
 
         注意：路由 `from services.seo_quota import get_quota_manager`（非 backend.services），
         → 需同时 patch services.seo_quota 与 content_optimization 两个名字。

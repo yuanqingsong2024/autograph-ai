@@ -11,7 +11,7 @@
 
 判据（与第 10 道门禁同源，§92.5 形态断言）：
 - 403 + error_code=PLAN_FREEZED
-- RFC7807 形态：detail + details + 顶层 data 七字段
+- RFC7807 形态：detail + details + 顶层 data 7 键基线（403 档含 contact_sales）
 - 两层语义：data.plan 中文名（免费版）+ data.plan_id 机器码（free）+ details.plan 机器码
 - 冻结文案：message 含「降级」「冻结」（PM 决策 B1/B2 可缩不可扩语义）
 
