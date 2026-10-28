@@ -152,6 +152,8 @@ async def get_cost_summary(
         
     except ValueError as e:
         raise HTTPException(status_code=400, detail=f"日期格式错误: {str(e)}")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"获取成本汇总失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -192,6 +194,8 @@ async def get_cost_trend(
             }
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"获取成本趋势失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -274,6 +278,8 @@ async def generate_cost_report(
         
     except ValueError as e:
         raise HTTPException(status_code=400, detail=f"月份格式错误，应为YYYY-MM: {str(e)}")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"生成成本报告失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -352,6 +358,8 @@ async def get_cost_alerts(
             }
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"获取成本告警失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -375,6 +383,8 @@ async def get_alert_config(
                 "alert_email": ""
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -400,6 +410,8 @@ async def update_alert_config(
             "data": config.dict()
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"更新告警配置失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -438,6 +450,8 @@ async def record_cost(
             "message": "成本记录已添加"
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"记录成本失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -489,6 +503,8 @@ async def estimate_cost(
             }
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"估算成本失败: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -517,6 +533,8 @@ async def check_quota(
             "success": True,
             "data": quota_status
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"检查配额失败: {str(e)}")
 
@@ -545,6 +563,8 @@ async def set_quota(
             "data": quota,
             "message": "配额设置成功"
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"设置配额失败: {str(e)}")
 
@@ -598,6 +618,8 @@ async def get_cost_analysis(
                 "cost_trend": stats['daily']
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"成本分析失败: {str(e)}")
 
@@ -632,5 +654,7 @@ async def get_token_summary(
                 "this_month": month_stats['total']
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取摘要失败: {str(e)}")

@@ -9,6 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 import sys
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 _backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _project_root = os.path.dirname(_backend_dir)
@@ -167,6 +170,14 @@ async def list_plans() -> Dict[str, list]:
     定价数据来自仓库根目录 pricing.json（唯一事实源），不硬编码。
     pricing.json 缺失或解析失败时服务启动即失败（fail-fast，见 main.py lifespan），
     不会静默回退旧价。
+
+    公开端点（无需登录）：异常时不得泄露内部细节（堆栈/SQL/表名/异常原文）。
     """
-    pricing = get_pricing_service()
-    return {"plans": pricing.get_plans()}
+    try:
+        pricing = get_pricing_service()
+        return {"plans": pricing.get_plans()}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("获取套餐列表失败: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail="服务暂时不可用")
