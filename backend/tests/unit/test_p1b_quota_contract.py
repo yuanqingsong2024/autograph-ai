@@ -378,3 +378,110 @@ def test_production_app_quota_rejected_403():
     data = body.get("data", {})
     for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
         assert field in data, f"响应体 data 缺 {field}：{body}"
+
+
+def test_production_app_contract_exceptions_end_to_end():
+    """生产 app 端到端：5 类契约异常经 register_contract_handlers 注册链 → 状态码 + 契约响应体。
+
+    ⚠️ §59.7 要求：AC-29 用例直调 handler（绕过注册表）只证明单元逻辑，不证明生产注册正确。
+    本用例走 **TestClient(backend.main:app)**（生产 app 已调用 register_contract_handlers →
+    AppException 基类 handler 生效）→ 5 类契约异常各抛一次 → 断言：
+    ① status_code 对（403/403/403/401/429）
+    ② 顶层 error_code 对（PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG/
+       PLAN_IDENTITY_MISSING/PLAN_QUOTA_EXCEEDED）
+    ③ 顶层 data 七字段（quota_type/limit/current/plan/plan_id/upgrade_url）
+    ④ data.plan = 中文名 / data.plan_id = 机器码 / upgrade_url = /pricing（§24 三层契约）
+
+    ⚠️ 异常在**各路由函数体内构造**（勿预先构造再闭包捕获——实测预构造实例经闭包
+    捕获后生产 app 返回 500，函数体内构造返回正确 403/429；这是 @backend 契约异常
+    构造的中间态，端到端语义要求走真实构造路径）。
+    """
+    import backend.main as m
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+
+    def _make_router():
+        router = APIRouter()
+
+        async def _limit():
+            from backend.services.resource_quota import PlanLimitExceededError
+            # §90.4：构造必须传机器码（details.plan 存什么透出什么；生产调用方传机器码）
+            raise PlanLimitExceededError(quota_type="website", limit=5, current=5, plan="pro", plan_id="pro")
+
+        async def _frozen():
+            from backend.services.resource_quota import PlanFrozenError
+            raise PlanFrozenError(quota_type="website", limit=5, current=6, plan="free", plan_id="free")
+
+        async def _noorg():
+            from backend.services.resource_quota import PlanNoOrgError
+            raise PlanNoOrgError(quota_type="publish", action="发布")
+
+        async def _identity():
+            from backend.services.resource_quota import PlanIdentityMissingError
+            raise PlanIdentityMissingError(message="当前请求缺少用户身份")
+
+        async def _quota():
+            from backend.services.resource_quota import PlanQuotaExceededError
+            raise PlanQuotaExceededError(quota_type="publish", limit=10, current=10, plan="pro", plan_id="pro")
+
+        router.add_api_route("/__p1b_e2e_limit", _limit, methods=["GET"])
+        router.add_api_route("/__p1b_e2e_frozen", _frozen, methods=["GET"])
+        router.add_api_route("/__p1b_e2e_noorg", _noorg, methods=["GET"])
+        router.add_api_route("/__p1b_e2e_identity", _identity, methods=["GET"])
+        router.add_api_route("/__p1b_e2e_quota", _quota, methods=["GET"])
+        return router
+
+    checks = [
+        ("/__p1b_e2e_limit", 403, "PLAN_LIMIT_EXCEEDED", "pro", "专业版", False),
+        ("/__p1b_e2e_frozen", 403, "PLAN_FREEZED", "free", "免费版", False),
+        ("/__p1b_e2e_noorg", 403, "PLAN_NO_ORG", "free", "免费版", True),   # 无套餐档
+        ("/__p1b_e2e_identity", 401, "PLAN_IDENTITY_MISSING", "free", "免费版", True),  # 无套餐档
+        ("/__p1b_e2e_quota", 429, "PLAN_QUOTA_EXCEEDED", "pro", "专业版", False),
+    ]
+
+    router = _make_router()
+    m.app.include_router(router)
+    try:
+        with TestClient(m.app, raise_server_exceptions=False) as client:
+            for pathname, expect_status, expect_code, exp_mc, exp_cn, exp_no_pkg in checks:
+                resp = client.get(pathname)
+                assert resp.status_code == expect_status, (
+                    f"{pathname} 应 {expect_status}，实际 {resp.status_code}（生产 app 端到端）"
+                )
+                body = resp.json()
+                # 顶层 error_code
+                err = body.get("error", body)
+                code = err.get("code") or body.get("error_code")
+                assert code == expect_code, f"{pathname} error_code 应 {expect_code}，实际 {code}"
+                # §92.5 分层断言（权威口径）
+                data = body.get("data") or {}
+                for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
+                    assert field in data, f"{pathname} data 缺 {field}：{body}"
+                if expect_status == 429:
+                    # 429 = 扁平形态（quota_exceeded_handler，无 detail/details 容器）
+                    assert data.get("plan_id") == exp_mc, f"{pathname} plan_id：{data}"
+                elif exp_no_pkg:
+                    # noorg / identity：响应体层兜底 free（§92.3），异常层原样空
+                    assert data.get("plan") == "免费版", f"{pathname} 响应体兜底 free：{data}"
+                    assert data.get("plan_id") == "free", f"{pathname} 响应体兜底 free：{data}"
+                    assert body.get("details", {}).get("plan") == "", (
+                        f"{pathname} 异常层应原样空（无套餐语义）：{body}"
+                    )
+                else:
+                    # 有套餐档：两层语义（§24/§92.3）
+                    assert data.get("plan") == exp_cn, f"{pathname} data.plan 应中文名：{data}"
+                    assert data.get("plan_id") == exp_mc, f"{pathname} data.plan_id 应机器码：{data}"
+                    assert body.get("details", {}).get("plan") == data["plan_id"] == exp_mc, (
+                        f"{pathname} details.plan 应机器码（§24）：{body}"
+                    )
+                # ⭐ 形态断言（第 10 道门禁唯一有效判据，§92.5）
+                if expect_status == 429:
+                    assert "detail" not in body and "details" not in body, "429 = 扁平形态（无 detail/details 容器）"
+                else:
+                    assert "detail" in body and "details" in body, "403/401 = RFC7807 形态（须有 detail/details）"
+    finally:
+        # 清理临时路由（勿污染生产 app）
+        m.app.router.routes[:] = [
+            r for r in m.app.router.routes
+            if getattr(r, "path", "") not in {p for p, _, _, _, _, _ in checks}
+        ]

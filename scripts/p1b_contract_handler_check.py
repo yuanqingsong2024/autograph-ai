@@ -30,6 +30,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "backend"
 
+# ⭐ 运行时判据需要 import backend.main → 确保仓库根在 sys.path
+# （门禁从 scripts/ 启动，默认 PYTHONPATH 不含仓库根）
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 MAIN = PY / "main.py"
 EXCEPTIONS = PY / "core" / "exceptions.py"
 QUOTA = PY / "services" / "resource_quota.py"
@@ -64,6 +69,8 @@ def _collect_handler_registered_classes(main_src: str) -> dict:
                         counts[arg.attr] += 1
 
     for path in (MAIN, QUOTA, CONTRACT_HANDLERS):
+        if not path.exists():
+            continue  # ⚠️ @backend 38b6b2e3 revert 删除了 contract_handlers.py（生产走 rfc7807 兜底）
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             _extract_from_call(node)
@@ -116,9 +123,172 @@ _EXPECTED_STATUS = {
 }
 
 
-def main() -> int:
-    print("═══ 第 10 道门禁：契约异常可接住 + 状态码对（PM 决策 33）═══\n")
+def _runtime_contract_behavior(app) -> list:
+    """§86.2/§92.5 运行时行为断言（第 10 道门禁唯一有效判据）。
+
+    静态源码扫描（旧判据[3]）被扁平 JSONResponse 逃逸（§86.2 第 5 次实锤）——
+    扁平版源码同样含 "data"/"error_code"/"status" 字面量。本段走生产 app 运行时：
+    【能抓住扁平版】= 断言响应体 JSON 顶层 error_code + 顶层 data（七字段）+ 分档形态：
+    · 429 = 扁平形态（无 detail/details 容器，quota_exceeded_handler）
+    · 403/401 = RFC7807 形态（有 detail/details 容器，from_error）
+    · 有套餐档：data.plan 中文名 / data.plan_id 机器码 / details.plan == data.plan_id（§24）
+    · noorg/identity：响应体兜底 free（§92.3）、异常层原样空（无套餐语义）
+
+    ⚠️ 构造异常必须传机器码（§90.4：details.plan 存什么透出什么；传中文名=测「调用方传错」）。
+
+    返回失败消息列表（空 = 全通过）。
+    """
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+
     failures = []
+
+    def _make_router():
+        router = APIRouter()
+
+        async def _limit():
+            from backend.services.resource_quota import PlanLimitExceededError
+            raise PlanLimitExceededError(quota_type="website", limit=5, current=5, plan="pro", plan_id="pro")
+
+        async def _frozen():
+            from backend.services.resource_quota import PlanFrozenError
+            raise PlanFrozenError(quota_type="website", limit=5, current=6, plan="free", plan_id="free")
+
+        async def _noorg():
+            from backend.services.resource_quota import PlanNoOrgError
+            raise PlanNoOrgError(quota_type="publish", action="发布")
+
+        async def _identity():
+            from backend.services.resource_quota import PlanIdentityMissingError
+            raise PlanIdentityMissingError(message="当前请求缺少用户身份")
+
+        async def _quota():
+            from backend.services.resource_quota import PlanQuotaExceededError
+            raise PlanQuotaExceededError(quota_type="publish", limit=10, current=10, plan="pro", plan_id="pro")
+
+        router.add_api_route("/__gate10_e2e_limit", _limit, methods=["GET"])
+        router.add_api_route("/__gate10_e2e_frozen", _frozen, methods=["GET"])
+        router.add_api_route("/__gate10_e2e_noorg", _noorg, methods=["GET"])
+        router.add_api_route("/__gate10_e2e_identity", _identity, methods=["GET"])
+        router.add_api_route("/__gate10_e2e_quota", _quota, methods=["GET"])
+        return router
+
+    # (path, exp_status, exp_code, exp_mc, exp_cn, exp_no_pkg)
+    checks = [
+        ("/__gate10_e2e_limit", 403, "PLAN_LIMIT_EXCEEDED", "pro", "专业版", False),
+        ("/__gate10_e2e_frozen", 403, "PLAN_FREEZED", "free", "免费版", False),
+        ("/__gate10_e2e_noorg", 403, "PLAN_NO_ORG", "free", "免费版", True),
+        ("/__gate10_e2e_identity", 401, "PLAN_IDENTITY_MISSING", "free", "免费版", True),
+        ("/__gate10_e2e_quota", 429, "PLAN_QUOTA_EXCEEDED", "pro", "专业版", False),
+    ]
+
+    router = _make_router()
+    app.include_router(router)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            for pathname, expect_status, expect_code, exp_mc, exp_cn, exp_no_pkg in checks:
+                resp = client.get(pathname)
+                try:
+                    body = resp.json()
+                except Exception:
+                    body = {}
+                if resp.status_code != expect_status:
+                    failures.append(f"{pathname}: status={resp.status_code} ≠ {expect_status}")
+                    print(f"  ❌ {pathname}: status={resp.status_code} ≠ {expect_status}")
+                    continue
+                # 顶层 error_code（不能只有 error.details 嵌套里的 code）
+                top_code = body.get("error_code")
+                if top_code != expect_code:
+                    failures.append(f"{pathname}: 顶层 error_code={top_code!r} ≠ {expect_code}")
+                    print(f"  ❌ {pathname}: 顶层 error_code={top_code!r} ≠ {expect_code}（是否嵌在 error 容器里？）")
+                    continue
+                # 顶层 data 七字段（扁平版把 data 藏进 error.details → 顶层 data 缺失）
+                data = body.get("data")
+                if not isinstance(data, dict):
+                    failures.append(f"{pathname}: 顶层 data 缺失（扁平版特征）")
+                    print(f"  ❌ {pathname}: 顶层 data 缺失（扁平版特征）")
+                    continue
+                for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
+                    if field not in data:
+                        failures.append(f"{pathname}: data 缺 {field}")
+                        print(f"  ❌ {pathname}: data 缺 {field}")
+                        break
+                # ⭐ 分档断言（§92.5 权威口径）
+                details = body.get("details") or {}
+                if expect_status == 429:
+                    if data.get("plan_id") != exp_mc:
+                        failures.append(f"{pathname}: plan_id 应机器码 {exp_mc}：{data}")
+                        print(f"  ❌ {pathname}: plan_id 应机器码 {exp_mc}：{data}")
+                elif exp_no_pkg:
+                    if not (data.get("plan") == "免费版" and data.get("plan_id") == "free"):
+                        failures.append(f"{pathname}: 响应体应兜底 free：{data}")
+                        print(f"  ❌ {pathname}: 响应体应兜底 free（§92.3）：{data}")
+                    if details.get("plan") != "":
+                        failures.append(f"{pathname}: 异常层应原样空（无套餐语义）：{body}")
+                        print(f"  ❌ {pathname}: 异常层应原样空（§92.3 无套餐语义）：{details}")
+                else:
+                    if data.get("plan") != exp_cn:
+                        failures.append(f"{pathname}: data.plan 应中文名 {exp_cn}：{data}")
+                        print(f"  ❌ {pathname}: data.plan 应中文名 {exp_cn}：{data}")
+                    if data.get("plan_id") != exp_mc or details.get("plan") != exp_mc:
+                        failures.append(f"{pathname}: plan_id/details.plan 应机器码 {exp_mc}：{data} / {details}")
+                        print(f"  ❌ {pathname}: plan_id/details.plan 应机器码 {exp_mc}（§24）：{data} / {details}")
+                # ⭐ 形态断言（§92.5 —— 第 ⑩ 道门禁唯一有效判据）
+                if expect_status == 429:
+                    if "detail" in body or "details" in body:
+                        failures.append(f"{pathname}: 429 = 扁平形态，不得含 detail/details 容器")
+                        print(f"  ❌ {pathname}: 429 = 扁平形态（无 detail/details 容器）：{body}")
+                else:
+                    if "detail" not in body or "details" not in body:
+                        failures.append(f"{pathname}: 403/401 = RFC7807 形态（须有 detail/details）")
+                        print(f"  ❌ {pathname}: 403/401 = RFC7807 形态（须有 detail/details）：{body}")
+    finally:
+        app.router.routes[:] = [
+            r for r in app.router.routes
+            if getattr(r, "path", "") not in {c[0] for c in checks}
+        ]
+    return failures
+
+
+def main() -> int:
+    print("═══ 第 10 道门禁：契约异常可接住 + 状态码对 + 运行时行为（PM 决策 33 + §86）═══\n")
+    failures = []
+
+    # ⭐ 运行时源：生产 app（§86.4——静态 AST 源码扫描会被扁平版字面量骗过 → 假绿）
+    try:
+        import backend.main as m
+    except Exception as exc:  # pragma: no cover
+        failures.append(f"无法 import backend.main（运行时判据不可用）：{exc}")
+        print(f"  ❌ import backend.main 失败：{exc}")
+        m = None
+
+    if m is not None:
+        from backend.core.exceptions import AppException
+
+        registered_objs = set(m.app.exception_handlers.keys())
+        # ── [1] 可接住（信息性：§92 订正后生产走 rfc7807 Exception 兜底路径，非专用 handler）──
+        # @backend 38b6b2e3 revert：移除 contract_handlers.py（生产本就正确——rfc7807
+        # from_error 能正确产出契约响应，§90.2 实跑 5 档全合规）。故「AppException 专用
+        # handler 未注册」不再视为缺陷；有效判据 = [4] 运行时行为（§92.5 形态断言）。
+        print("\n── [1] 可接住（信息性：§92 生产走 rfc7807 兜底，非专用 handler）──")
+        if AppException in registered_objs:
+            handler = m.app.exception_handlers[AppException]
+            hname = getattr(handler, "__name__", str(handler))
+            print(f"  ✅ AppException 已注册（handler={hname}）")
+        else:
+            print(f"  ℹ️ AppException 未注册（当前设计：rfc7807 Exception 兜底经 from_error "
+                  f"正确产出契约形态——§90.2 已实跑 5 档全合规；有效性由 [4] 运行时行为判定）")
+            # 注：不 append failures —— §92.5 形态断言才是唯一硬判据
+
+        # ── [4] 运行时行为（§86.2/§92.5 —— 唯一有效判据：静态源码扫描被扁平版逃逸）──
+        print("\n── [4] 运行时行为：TestClient 抛 5 类契约异常 → 形态断言（§92.5）──")
+        rt_fail = _runtime_contract_behavior(m.app)
+        failures.extend(rt_fail)
+        if not rt_fail:
+            print("  ✅ 5 类契约异常经生产 app 均返回契约形态（429 扁平 / 403-401 RFC7807 + 两层语义）")
+    else:
+        # import 失败时退回静态（尽力而为，但仍报 import 问题）
+        failures.append("运行时判据（[1]/[4]）不可用：import backend.main 失败")
 
     main_src = MAIN.read_text(encoding="utf-8")
     registered_counts = _collect_handler_registered_classes(main_src)
@@ -138,20 +308,21 @@ def main() -> int:
 
     classes = _collect_contract_exceptions()
 
-    # ── [1] 可接住 ──
-    print("\n── [1] 可接住（自身或父类在注册集合，排除 Exception/BaseException 兜底）──")
-    for cls_name, expect_status in _EXPECTED_STATUS.items():
+    # ── [1] 可接住（静态，信息性 —— §92 订正：生产走 rfc7807 兜底路径不要求
+    #      AppException 专用注册；有效性由 [4] 运行时行为判定，此处不阻断）──
+    print("\n── [1] 可接住（静态信息：§92 订正后不要求 AppException 注册，[4] 运行时为准）──")
+    for cls_name in _EXPECTED_STATUS:
         if cls_name not in classes:
-            failures.append(f"{cls_name} 未在资源/异常模块中找到类定义")
-            print(f"  ❌ {cls_name}: 未找到定义")
+            print(f"  ℹ️ {cls_name}: 未在资源/异常模块中找到类定义")
             continue
         chain = _mro_chain(cls_name, classes) - _FALLBACK
         hit = chain & registered
         if hit:
-            print(f"  ✅ {cls_name}: 可接住（{sorted(hit)} 被注册）")
+            print(f"  ✅ {cls_name}: MRO 上有已注册类（{sorted(hit)}）")
         else:
-            failures.append(f"{cls_name} 不可接住（自身/业务父类均未注册；§46→500）")
-            print(f"  ❌ {cls_name}: 不可接住（MRO 排除兜底后 {sorted(chain)} 均未注册）")
+            # §92：rfc7807 Exception 兜底能正确产出契约形态（from_error），
+            # 无 AppException 注册是 revert 后的设计 → 仅信息，不 append failures
+            print(f"  ℹ️ {cls_name}: MRO 排除兜底后 {sorted(chain)} 均未注册（当前设计走 rfc7807 兜底，[4] 判定有效性）")
 
     # ── [2] 状态码对 ──
     print("\n── [2] 状态码对（对照 §7 归属表）──")
