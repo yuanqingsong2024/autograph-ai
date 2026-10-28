@@ -335,6 +335,37 @@ def gate_p1b_quota_contract() -> tuple[bool, str]:
     return False, body
 
 
+def gate_alembic_head() -> tuple[bool, str]:
+    """第 11 道门禁：迁移链【单 head】（防未来再次分叉）。
+
+    为什么必须有这道（指挥官 2026-10-28 实跑取证，§100.2）：
+    - 主仓与 worktree 的 alembic 迁移文件是**两份**；合并时若 `down_revision`
+      接错 → 出现**第二个 head** → `alembic upgrade head` 报
+      `Multiple head revisions are present` → 上线流程中断。
+    - @architect §17.4.2 已实跑确认「当前合并不会产生多 head」，但那是
+      **一次性结论** → 需要门禁**持续守护**。
+
+    ⚠️⚠️⚠️ 判据设计（★ 踩过的坑，§100.2）：
+    - ⛔ 禁静态正则扫 `down_revision` —— 主仓那些迁移用**元组形式**
+      `down_revision = ("a","b")` 或 `None` → 正则只抓第一个 token →
+      会把正常迁移误判成独立 root → **假红**。指挥官本人第一轮就这么算错。
+    - ⛔ 禁源码文本包含式判据（数 `revision =` 出现次数）—— 原理上无法区分
+      「一个 head」与「一个 head + 一个孤立 root」。
+    - ✅ 唯一正确判据 = `alembic heads` **亲跑的真实输出** → 解析 revision 行。
+
+    ⚠️ 本函数只负责【调用 + 汇总】；判定逻辑在
+    `scripts/p1a_alembic_head_check.py`（指挥官自建，第 ⑪ 道脚本）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1a_alembic_head_check.py"], PROJECT_ROOT)
+    fails = [ln for ln in out.splitlines() if ln.strip().startswith("❌")]
+    body = f"{len(fails)} 项迁移链不一致" if fails else (
+        out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+    )
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return rc == 0, body
+
+
 def gate_p1b_contract_handler() -> tuple[bool, str]:
     """第 10 道门禁：契约异常 handler【运行时行为判定】（AC-46 / PM 决策 33）。
 
@@ -496,7 +527,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑪ P0 基线
+    # ⑪ 迁移链单 head（alembic heads 亲跑输出判定，防未来再次分叉）
+    ok, detail = gate_alembic_head()
+    results.append(("迁移链单 head", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  迁移链单 head")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑫ P0 基线
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
