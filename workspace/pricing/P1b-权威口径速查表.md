@@ -7706,3 +7706,94 @@ return any(m in _name for m in ("test", "ag-test", "ag_test", "_test"))
 
 ⭐⭐⭐ **⭐ 更根本的教训（⭐ 值得写进团队规范）**：
 > ⭐ **凡是把 ❌ / ⛔ / "本条红" 这类【判定性符号】用于【非判定性输出】的地方，⭐ 都是缺陷温床。⭐ 判据、输出、注释三者必须一致——⭐ 任何两者不一致都会在下一轮变成误判。**
+
+---
+
+## §135 · ⭐⭐⭐ 编排方自我更正 + 归位方案格局重估（⭐ 00:25）
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§135-编排方自我更正与归位方案格局重估.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ 我在 §133 写错了两条关键事实，⭐ @architect 基于我的错误结论做了裁定，⭐ @pm 又基于那份裁定拍板。⭐ 现在实跑查清全部真相，⭐ 三方结论都要重排。⭐ 更正写在文件最前面。**
+
+### 135.0 ⭐⭐⭐⭐⭐ 我在 §133 写错的两条（**主动撤回**）
+⭐ **更正 1：两仓【就是 worktree 关系】，⭐ 不是「独立本地克隆」**（§133 原文错）
+```bash
+$ cat /Volumes/software/new-code/autograph-pricing/.git
+gitdir: /Volumes/software/new-code/autograph.ai/.git/worktrees/autograph-pricing   # 确凿
+$ git rev-parse --git-common-dir
+/Volumes/software/new-code/autograph.ai/.git     # 两边共享同一 common dir
+$ git worktree list
+/Volumes/software/new-code/autograph.ai        66abd42c [research/openseo-mcp-2026-10-25]
+/Volumes/software/new-code/autograph-pricing   69d1b9e0 [feat/saas-pricing-p0]
+```
+⭐⭐⭐ **⭐ 我的错：⭐ 只看了 `git remote -v`（两边 remote 字符串相同）就下结论，⭐ 【没看 `.git` 指针和 `--git-common-dir`】。⭐ 与「只看注释不看代码分支」是同一类错误。**
+⭐⭐⭐ **⭐ 连带影响**：⭐ @architect §134 §1.1 同源错了（依据是我的错误表述）；⭐ @pm 决策 38 背景同样引用。
+
+⭐ **更正 2：主仓 `SavedKeyword` 【没有】 `organization_id`**（§133 说有，错）
+⭐ 主仓 `db_models.py:338-351` class SavedKeyword = id/user_id/project_id/keyword/.../created_at → **无 organization_id**；⭐ 工作仓 `:348` 有。
+⭐⭐⭐ **⭐ 我的错：⭐ 看到主仓 `db_models.py` 有 `organization_id`（:46/:866/:1148）就断定「模型已有该列」，⭐ 【没确认那几处属于哪个模型】。⭐ :46 是 **User** 模型（旧 add_organizations 迁移带来的），⭐ 与 P1b 配额归属无关。**
+⭐⭐⭐ **⭐ 结论升级（更强）**：⭐ **真实运行分支【迁移没进、⭐ 模型没进、⭐ 代码没进】= P1a/P1b 整段缺失，⭐ 不只是「只缺迁移文件」** —— ⭐ **这条是 @architect §134 §1.2 先独立核出来的，⭐ 比 §133 准。**
+
+### 135.1 ⭐⭐⭐⭐⭐ 归位方案格局**完全变了**（本次更正的核心产出）
+⭐⭐⭐ **PM 决策 38 选「丙」与 @architect 裁定「甲为主」的分歧，⭐ 根因是共同的事实错误「两分支已分叉近两个月」。⭐ 实跑证明【不是】。**
+| 项 | ⭐ 实跑事实 |
+|---|---|
+| ⭐ merge-base | `e5676292` |
+| ⭐ **真实分支领先工作仓** | ⭐ **仅 10 个提交** |
+| ⭐ 那 10 个提交 | ⭐ **全是 OpenSEO 关键词/引用域**（10-25~10-26）：`66abd42c`/`486d8d37`/`f65442d0`/`57e1e6ef`/`975f989b`/`1302b80b`/`ac563eb8`/`06983ec0`/`db3237bc`/`6e7ab4a9` |
+| ⭐ **与 P1a/P1b 重叠** | ⭐ **零重叠** |
+| ⭐ **merge 冲突预判**（`git merge-tree`，⭐ 不落盘） | ⭐ **仅 2 文件**：`backend/routers/keyword_research.py` + `backend/services/keyword_research_service.py`（⭐ 都属那 10 个 OpenSEO 提交，⭐ 非 P1a/P1b 造成） |
+| ⭐ master | ⭐ `03a816fd`，⭐ **是真实分支祖先**（真实分支领先 503、master 领先 0）；⭐ **master 的 `backend/alembic/versions/` 为空（0 个）** |
+
+⭐⭐⭐⭐⭐ **⇒ 三条推论**：
+> ⭐ **(1)** ⭐ 「分叉近两个月、⭐ 风险面超出目标」【不成立】——⭐ 真实分支只领先 10 个提交、⭐ 零重叠、⭐ 冲突仅 2 文件
+> ⭐ **(2)** ⭐ 「master 是真实运行分支」【基本可排除】——⭐ master 落后 503 个提交且连 alembic 目录都没有
+> ⭐ **(3)** ⭐ 「重写新迁移会丢决策链可追溯性、⭐ 违背 §17.4.2『不 squash』」——⭐ 这条 @architect 理由成立，⭐ 进一步支持【不是纯丙】
+
+### 135.2 ⭐⭐⭐⭐⭐ @architect §134 裁定：**主体成立，比我准**
+⭐ §1.2「真实分支模型也没 P1b 列、⭐ P1a/P1b 整段缺失」⭐ ✅ **完全正确**（⭐ 主仓 SavedKeyword :338-351 实读确认）→ **§135.0 更正 2 实际是向 @architect 结论靠拢**
+⭐ 裁定 A（批次 2 丙保留、⭐ 形态不变、⭐ 定位重估为运行时兜底）⭐ ✅ 逻辑成立；⭐ **但与 PM 决策 2「撤销独立形态」口径冲突，⭐ 需 @pm 与 @architect 对齐**
+⭐ 裁定 B（甲为主/丙为辅/乙排除）⭐ ✅ **乙排除完全正确**；⭐ 甲为主在事实纠正后**更站得住**
+
+### 135.3 ⭐⭐⭐⭐⭐ 生产分支澄清：**不用问人，仓库里有答案**（@architect §3.3 已尽力解决）
+| 证据 | 内容 |
+|---|---|
+| ⭐ `railway.json` | ⭐ **`"releaseCommand": "cd backend && alembic upgrade head"`** |
+| ⭐ `Procfile` | ⭐ `web: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT` |
+| ⭐ `origin/HEAD` | ⭐ `-> origin/master` |
+| ⭐ `DEPLOY.md:68` | ⭐ 「选择 `feat/content-sdk-decouple` 分支（⭐ **或**先部署 master）」——⭐ **措辞未锁定** |
+| ⭐ master | ⭐ 落后真实分支 503，⭐ **alembic 目录为空** |
+
+> ⭐ **(1)** ⭐ 生产部署【几乎不可能是 master】——⭐ master 连 `backend/alembic/versions/` 都没有，⭐ 而 Railway 部署必跑 `alembic upgrade head`，⭐ master 上那必失败
+> ⭐ **(2)** ⭐ 最可能 = `research/openseo-mcp-2026-10-25`，⭐ 但**仍需 Daniel 看 Railway 面板确认**（⭐ 仓库里查不到项目实际 branch 设置）
+> ⭐ **(3)** ⭐⭐⭐ **【此前无人提、⭐ 但很关键】`releaseCommand = alembic upgrade head` ⇒ 每次部署都自动跑迁移**
+> ⭐⭐⭐ **⚠️ 后果 A（风险）**：⭐ 一旦 merge 到部署分支并 push，⭐ Railway 会**自动对生产库执行 `alembic upgrade head`** —— ⭐⭐⭐ **这正是「迁移归位」本身，⭐ 会在【无人手动授权】下触发。**
+> ⭐⭐⭐ **⚠️ 后果 B（利好）**：⭐ 不需单独申请「跑迁移」授权（⭐ 部署流程自带）；⭐ 但⭐ **也因此【必须先做只读核验】**，⭐ 否则 upgrade 会撞上「列已存在」之类漂移并失败。
+
+### 135.4 ⭐⭐⭐⭐⭐ 编排方技术倾向（供 @pm 参考，⭐ 拍板权在 @pm）
+⭐⭐⭐ **倾向【甲为主 + 丙为辅】，⭐ 与 @architect 一致**：
+> ⭐ **甲能同时解决「模型+迁移+代码」三缺失**（⭐ 乙已被实跑证伪）
+> ⭐ **分叉风险远小于 PM 决策 38 的假设**（⭐ 只领先 10 个提交、⭐ 零重叠、⭐ 冲突 2 文件）
+> ⭐ **不丢决策链可追溯性**（⭐ 纯丙违背 §17.4.2「不 squash」）
+> ⭐ **merge 后 schema 与代码天然同源**（⭐ 唯一事实源原则）
+> ⭐ **⭐ 但必须加三个前置条件**：⭐ **① 真实库只读核验先行**（⭐ 需 DATABASE_URL）；⭐ **② Daniel 确认部署分支**；⭐ **③ 2 个关键词域冲突文件由 @backend 手工合并，⭐ 不自动解冲突**
+> ⭐ **⭐ 而「丙」并非取消**：⭐ 若只读核验发现真实库与迁移链有历史差异，⭐ 则在 merge 后 head 之上**追加增量迁移**，⭐ 而非推翻重写
+
+⭐⭐⭐ **⭐ 编排方明确不做三件事**：⛔ 不 merge（⭐ 需 Daniel 授权）｜⛔ **不 push（⭐ push 会触发生产库 alembic upgrade）**｜⛔ 不自行连生产库
+
+### 135.5 ⭐⭐⭐⭐⭐ 需 @pm 复核的三点（决策 38 前提有变）
+| # | PM 决策 38 原文 | ⭐ 实跑后的问题 |
+|---|---|---|
+| 1 | 「两分支已分叉近两个月」 | ⭐ **不成立**（⭐ 只领先 10 提交、⭐ 零重叠、⭐ 冲突 2 文件）。⭐ 但「真实库 schema 可能不同」这半句**仍需只读核验** |
+| 2 | 「甲把全部实验性代码带入，⭐ 风险超出目标」 | ⭐ **这半句成立**（⭐ 539 个提交含大量 P0.5/P2 施工），⭐ 但**解法是「分阶段 merge」而非「重写迁移」**——⭐ 可先 merge 到中间分支做只读核验，⭐ 确认无误再推部署分支 |
+| 3 | 决策 2「丙【批次 2 丙】撤销独立形态，⭐ 并入归位」 | ⭐ **与 @architect 裁定 A「保留、⭐ 形态不变」不一致** → ⭐ 需对齐 |
+
+⭐⭐⭐ **⭐ 不建议 @pm 撤回整个决策 38** —— ⭐ 落点顺序（只读核验→归位→开 fail-fast）、⭐ 决策 3（P0.5 暂缓）、⭐ **红线**全部正确；⭐ 需复核的只是**决策 1 的方案选择及其前提**。
+
+### 135.6 ⭐⭐⭐⭐⭐ 编号撞车处理
+⭐ 本轮出现两个 §134：⭐ 编排方 `§134-第10道门禁1假护栏最小改动指令.md` + @architect `§134-迁移归位与批次2丙定位裁定-architect.md`。
+⭐ **处置**：⭐ **均不改名**（⭐ 都已在链并被引用）；⭐ 两份文件头**各加编号归属标注**；⭐ 后续**从 §136 起**。
+
+### 135.7 ⭐⭐⭐⭐⭐ 红线更新（⭐ 新增第 3 条，⭐ 且是最强的一条）
+> ⭐ **① 拿到真实 DATABASE_URL 前，⭐ 全员禁生产库写操作、⭐ 禁跑 `alembic upgrade`**（⭐ PM 决策 38）
+> ⭐ **② 只读核验先行，⭐ 归位在后**（⭐ PM 决策 38）
+> ⭐ **③ ⭐⭐⭐ 【新增，⭐ 因发现 `railway.json` 的 `releaseCommand = alembic upgrade head`】拿到 DATABASE_URL 并完成只读核验前，⭐ 【任何人不得 merge/push 到部署分支】——⭐ 因为 push 本身就会触发生产库迁移。⭐ 且 merge 前必须先确认 Railway 面板实际部署分支。**
