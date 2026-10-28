@@ -873,3 +873,49 @@ def _guard_delete_target() -> None:
 - **不采用单一门禁硬压两阶段**：否则会在已知债务尚未完成时持续报红，掩盖新增真实回归。
 
 > **过期数字提醒（2026-10-28）**：P0.5 速查清单的零鉴权原始基线 73 条已过期；当前门禁实跑 = **69 条**（@backend 在途已修 4 条）。后续范围计算以 `scripts/scan_zero_auth_routes.py` 实跑结果为准，不按旧数硬编码。
+
+### 17.7 双导入根治落点说明（@architect 地盘：env.py + core/__init__.py，2026-10-28 定稿）
+
+> 权威文件：`workspace/pricing/P2-双导入根治-architect落点.md`（`61439cca`）。背景：`core.*` 44 处已由 @backend 件 3 收敛至 2 处（`1097d8c7`/`c7f87ba4`/`5fd321d1`）；实测 `limiter`/`AppException`/`db_manager` 三个 `is` 全 False（双单例坐实）；同类问题还有 `services.*` 90 处（纯仓库根 import 即 `ModuleNotFoundError`）。
+
+#### 17.7.1 落点一：`backend/alembic/env.py`（定稿方案，@backend 照做）
+
+- **现状**：`:107` `from core.db_timezone import pg_utc_connect_args`（core.* 残留 1 处），依赖「backend/ 在 sys.path」才可导入；
+- **为何必须先改（顺序铁律）**：根治 = 统一 `backend.*` 单一命名；但不先解决「脚本怎么 import 到 backend 包」→ 所有 alembic 迁移从「双模块」变「找不到模块」→ 全崩；
+- **定稿**（顶部加 sys.path 注入，`:107` 改 `backend.core`）：
+
+```python
+# backend/alembic/env.py 顶部
+import sys, pathlib
+_ROOT = pathlib.Path(__file__).resolve().parents[2]   # 仓库根（backend/alembic/env.py → parents[2]）
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+# ...（后续）from backend.core.db_timezone import pg_utc_connect_args
+```
+
+- **约束**：⛔ 禁写死主仓绝对路径（`/Volumes/.../autograph.ai`）——必须 pathlib 动态推导；`backend/tests/conftest.py:36-60` 有同类守卫，写死会直接报错；
+- **验收**：空库 `alembic upgrade head` 从零跑通 + `alembic heads` 仍单 head（第 ⑪ 道门禁会查）。
+
+#### 17.7.2 落点二：`backend/core/__init__.py` 路线裁定 = **乙（消灭 `core.*` 顶层名，单一命名）**
+
+| 路线 | 做法 | 裁定 |
+|---|---|---|
+| 甲 | `__init__.py` 用 importlib 把每个子模块 alias 成两份路径同一对象 | ❌ **否**：core/ 现有 20 子模块，需枚举登记，**新增子模块易漏**（漏一个 = 双模块复现）——结构性风险，靠「有人记得登记」维持 |
+| **乙（推荐）** | **不做模块归一，直接消灭 `core.*` 顶层名**，全部统一 `backend.core.*`，脚本侧靠 sys.path 注入仓库根 | ✅ **采纳** |
+| 丙 | 只加「⛔ 禁止以顶层名 core 导入」门禁断言 | ⚪ 可作乙落地后的补充护栏，**不替代乙**（只防新增不治存量） |
+
+**理由（乙）**：
+1. **「单一命名」物理上不可能写错**——甲依赖「有人记得在 `__init__.py` 登记新子模块」，而乙下新增代码只能写 `backend.core.*`，没有第二形态可选；
+2. **与全仓已推进方向一致**——@backend 件 3 已把 44 处 `core.*` → `backend.core.*`（剩 2 处 fallback 属 @backend）；90 处 `services.*` 也在改；**乙是终点态，甲是过渡魔法**——做乙不必再做甲，做甲还要回来做乙；
+3. **脚本侧可统一**——alembic env.py / migrations / scripts 靠 sys.path 注入仓库根（17.7.1 模式），与 pytest 的 conftest 守卫同源，不引入第三种机制。
+
+**落地形态**：core/ 下所有模块唯一命名 `backend.core.xxx`；`__init__.py` 保持简单（docstring 声明「本包仅通过 `backend.core` 导入，禁止顶层 `core` 名」即可，不加 importlib 魔法）；门禁可后续加「禁止 `import core` 顶层名」断言（防新增，乙完成后自然为零）。
+
+#### 17.7.3 与 @backend 步骤 2/3 顺序
+
+1. **env.py 定稿（本说明）** → @backend 实施（含 sys.path 注入 + :107 改 backend.core）；
+2. **@backend 步骤 2**：90 处 `services.*` → `backend.services.*`；
+3. **@backend 步骤 3**：migrations/scripts sys.path 注入 + 2 处 fallback（main.py:636 / api_response.py:14-18）；
+4. **整体验收**：`rg 'from core\.|import core\.' backend/ --glob '*.py'`（排除 docstring）= 0；`rg 'from services\.' backend/` = 0；空库 `alembic upgrade head` 跑通；`alembic heads` 单 head（第⑪道）；全量 pytest 绿。
+
+**边界**：routers/services 90 处 + migrations/scripts sys.path + 2 处 fallback = @backend（他在做）；env.py + core/__init__.py = @architect 已定稿；两方不互相派活，协调由指挥官。
