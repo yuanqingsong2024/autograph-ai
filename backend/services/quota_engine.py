@@ -809,11 +809,66 @@ def reset_quota_engine_for_tests() -> None:
     （get_quota_engine 首次创建）时被灌进缓存 → 污染断言（test_users_do_not_share_count
     等「从 0 开始」用例红）。
     仅测试调用（backend/tests 的 autouse fixture），生产不调用；不碰 @qa 测试文件。
+
+    ⚠️ P2 批次2 甲：环境守卫（四硬要求，方案已定）——本函数会执行
+    DELETE FROM quota_usage，绝不允许误打生产库：
+    ① SQLite 目标库路径必须位于 ag-pytest- 前缀临时目录（os.path.realpath
+       比对防 ../ 穿越）；
+    ② 目标库 alembic_version 不含 p1b_* → 视为历史库 → 禁 DELETE（历史库的
+       quota_usage 可能是唯一业务数据）；
+    ③ 目标是 PostgreSQL → 显式 raise（静默跳过会让「配额隔离失效」表现为断言
+       莫名失败，几乎无法排查；显式 raise 才能让 CI 立刻红）。仅当
+       AG_TEST_DATABASE_URL 明确指向测试库（URL 带显式测试标识）才允许 DELETE。
+    ④ 禁 SQLite 独有 table_info 改表（SQLite/PG 双兼容用 SQLAlchemy 反射 / SELECT）。
     """
     global _quota_engine
     _quota_engine = None
+
+    from backend.core.database_config import db_manager
+
+    if db_manager.db_type == "postgresql":
+        _url = (getattr(db_manager, "postgresql_url", "") or "").lower()
+        _test_url = (os.getenv("AG_TEST_DATABASE_URL", "") or "").lower()
+        # 仅当 URL 显式指向测试库才允许 DELETE（QA 自建测试库）；
+        # 其余 PostgreSQL 一律 raise —— 静默跳过会让配额隔离失效难以排查。
+        if not _test_url or _url != _test_url:
+            raise RuntimeError(
+                "reset_quota_engine_for_tests 拒绝在非测试 PostgreSQL 库上执行 "
+                "DELETE FROM quota_usage（生产库数据保护，P2 批次2 甲守卫）"
+            )
+        try:
+            db_manager.execute_update("DELETE FROM quota_usage")
+        except Exception:
+            # 最小库无表：忽略（测试可能未建表）
+            pass
+        return
+
+    # SQLite 分支
+    _path = os.path.realpath(str(db_manager.sqlite_path))
+    _dir = os.path.realpath(os.path.dirname(_path))
+    # ① 目标库路径必须位于 ag-pytest- 前缀临时目录内（防 ../ 穿越）
+    # ⚠️ 守卫检查必须在 try 外：raise 必须上抛（任务书「不是静默跳过」），
+    #    只有真正执行 DELETE 时的「最小库无表」才容错忽略。
+    _dir_name = os.path.basename(_dir)
+    if not _dir_name.startswith("ag-pytest-"):
+        raise RuntimeError(
+            f"reset_quota_engine_for_tests 拒绝删除非测试库 {_path}："
+            f"目标目录 {_dir} 不是 ag-pytest- 前缀临时目录（P2 批次2 甲守卫）"
+        )
+    # ② alembic_version 不含 p1b_* → 历史库 → 禁 DELETE
     try:
-        from backend.core.database_config import db_manager
+        _row = db_manager.execute_query(
+            "SELECT version_num FROM alembic_version", []
+        )
+    except Exception:
+        _row = []
+    _ver = (_row[0].get("version_num", "") if _row else "") or ""
+    if "p1b_" not in _ver:
+        raise RuntimeError(
+            f"reset_quota_engine_for_tests 拒绝删除历史库 {_path}："
+            f"alembic_version={_ver!r} 不含 p1b_*（P2 批次2 甲守卫）"
+        )
+    try:
         db_manager.execute_update("DELETE FROM quota_usage")
     except Exception:
         # 最小库无表：忽略（测试可能未建表）
