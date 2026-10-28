@@ -5509,3 +5509,81 @@ worktree                     → + 2026_10_27_p1a_org_ownership.py
 | @qa | 86 settled / 27 queued / 1 claimed | 第 ⑩ 道 `eb3aaf7a` 已交；P2 任务 D/E/F 走文件通道（`§95`） |
 | @architect | 63 settled + 1 claimed | §17 已交；🆕 三个裁定（历史库自愈落点 / 主仓合并链 / 守卫基线）+ 双导入顺序耦合 |
 | @frontend | 48 settled + 1 claimed | 🟡 在途 6 文件待收尾；P2 J/M 未见 |
+
+
+---
+
+## §100 ⭐⭐⭐⭐⭐ @architect §17.4 核销 + AC-46 重建核销 + 「接管」暂缓（2026-10-28 09:05）
+
+### 100.1 ✅ @architect `3e2ee200` §17.4 —— 5 项裁定全部采纳
+
+| 裁定 | 核销 |
+|---|---|
+| ① 历史库自愈落**丙**（独立 `backend/core/schema_bootstrap.py` + lifespan 调用） | ✅ 采纳（判据 `sa.inspect` 判列存在 / 禁 PRAGMA / nullable 与迁移一致） |
+| ② 主仓合并：**直接拷 5 个文件不 squash** + 走 PR | ✅ 采纳（⛔ 主仓 `openseo-mcp` 有 merge 冲突 → 必须走 PR） |
+| ③ 守卫基线纳 `p1b_*` 判定 | ✅ 采纳（历史库 `quota_usage` 可能是唯一数据） |
+| ④ 顺序：schema_bootstrap → 双导入收敛 | ✅ 采纳（⭐「中间态约束」：schema_bootstrap 从第一行用 `backend.core.*`，**不让它成为双导入的第 38 个文件**） |
+| ⑤ §14 补「历史库场景」方法论 | ✅ 采纳（已进 §98.2） |
+
+⭐⭐⭐⭐⭐ **他写的三条可验证判据全部到位**（§69.1/§67.3 教训落地）：① 造无 `organization_id` 列的库 → 启动 → 该列出现 ② 正常库启动 → 无多余 DDL ③ 单测幂等。
+
+### 100.2 ⭐⭐⭐⭐⭐ 「不会产生多 head」—— @architect 正确，**我第一轮静态分析算错了**
+
+**我的错误过程**：用正则扫 `down_revision` → 得出「主仓有 6 个独立 root → 合并后 6 个 head」。
+⭐ **根因**：主仓那些迁移的 `down_revision` 用**元组形式** `("a","b")` 或 `None` → 我的正则只抓第一个 token → 误判为 root。
+
+**alembic 亲跑裁决**（主仓 30 个 + worktree 5 个 p1a/p1b 拷进临时目录，临时 `env.py`/`alembic.ini`）：
+```
+=== 合并后 alembic heads（alembic 亲跑） ===
+p1b_saved_keywords_org_v1 (head)          ← 单一 head ✅
+=== 对照：worktree 自身 heads ===
+p1b_saved_keywords_org_v1 (head)
+```
+✅ **@architect 结论正确**：`geo_mentions_sentiment_v1 → p1a_publish_org_id_v1 → p1a_org_ownership_v1 → p1a_publish_batch_id_v1 → p1b_quota_usage_v1 → p1b_saved_keywords_org_v1`，**down_revision 完美衔接**。
+
+⭐⭐⭐⭐⭐ **纪律（已发 @architect）**：**判「多 head / 单 head」必须 `alembic heads` 亲跑**，⛔ 禁静态正则扫 `down_revision`（元组/None 形式会误判）。⭐ **第 ⑪ 道门禁也必须用 alembic 真实输出**，⛔ 不能用源码文本包含式判据（与 §86.2 同源）。
+
+### 100.3 ✅ @backend 在途 AC-46 重建 —— 实跑核销通过（未提交状态）
+
+**实跑（生产 app 运行时注册表）**：
+```
+TOTAL: 12
+APPEXC: ['QuotaExceededError', 'AppException']     ← AppException 专用 handler 已注册 ✅
+```
+**门禁第 ⑩ 道实跑**：`python scripts/p1b_contract_handler_check.py` → **EXIT=0** ✅
+⭐⭐⭐⭐⭐ **与 §97.2 判据一致**：注册的是**复用 `from_error` 产出 RFC7807 完整形态**的 handler → **合法且正确**（非「产出扁平形态」违规版）。
+⭐ `main.py:726-727` import + 调用已恢复 → 正常 import（12 handler）→ **无 ImportError 风险** ✅
+⭐ **§98.5 缺口已闭合**（AC-46「已回退需重做」→ 已重做）→ 已通知 @pm 可改标注。
+
+⚠️ **提交状态**：`M backend/main.py` + `?? backend/core/contract_handlers.py`（新文件，两者都要 add）→ 已提醒 `git diff --cached --stat` 核对（HEAD `b04d53a3` 是 @qa 的）。
+
+### 100.4 ⭐⭐⭐⭐⭐ 「接管缺陷②」本轮【暂缓】—— 理由记录
+
+§96.4 声明过「下一轮仍未动 → 指挥官直接接管缺陷②」。⭐ **本轮暂缓**：
+- ⭐ 我用 `session_search(profile=backend)` + `git status` 实查 → **他正在活跃重建 AC-46**（08:14 写文件）
+- ⭐ **撞车风险 > 收益** → 改为派单要求「给明确时间线」，由我决定是否接管
+- ⭐⭐⭐⭐⭐ **纪律**：「声明的兜底」不构成「可以随时动手」的授权 —— 判定他人是否在动手，**必须实查会话 + 工作区**，⛔ 不能只看 git log（他重建的 `contract_handlers.py` 是 untracked，git log 完全看不出他在动）。
+
+### 100.5 ⭐ conftest 实际结构（实读，`backend/tests/conftest.py:74-95`）
+
+```python
+_AG_TEST_PG_URL = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
+if _AG_TEST_PG_URL:                      # ← PG 测试库路径（CI postgres-migrations 作业）
+    os.environ["DATABASE_TYPE"] = "postgresql"; os.environ["DATABASE_URL"] = _AG_TEST_PG_URL
+elif not os.environ.get("AG_TEST_USE_REAL_DB"):
+    _TEST_DB_DIR = _tempfile.mkdtemp(prefix="ag-pytest-")
+    os.environ["SQLITE_DATABASE_FILE"] = os.path.join(_TEST_DB_DIR, "test_autograph.db")
+```
+⭐⭐⭐⭐⭐ **DELETE 守卫的判据依据**（比「路径含 test」更准）：SQLite 目标库必须位于 **`ag-pytest-` 前缀的临时目录内** → 正是 conftest 创建的隔离测试库。
+⭐ **造「历史库」的方法** = `SQLITE_DATABASE_FILE` 指到一个自建旧库（⛔ 禁动 conftest —— 属 @qa）。
+⭐ **注意**：CI 存在 **PG 测试库** 路径 → 守卫的 PG 分支**在 CI 上是真会被触发的**，⛔ 不能只测本地 sqlite。
+
+### 100.6 四路队列快照（09:05）
+
+| 角色 | 队列 | 状态 |
+|---|---|---|
+| @pm | 125 settled | ✅ 订正已交（`d05354d3`：§14.0 作废声明 + reset_at 甲 + contact_sales + AC-46 回退标注 → ⭐ AC-46 已重做，⏰ 可更新该标注） |
+| @backend | 170 settled / 16 queued / 1 claimed | 🟡 **在途重建 AC-46**（未提交）；三件待办待时间线 |
+| @qa | 86 settled / 27 queued / 1 claimed | `b04d53a3` 403 断言改严 + 双导入重复注册检测 ✅ |
+| @architect | 63 settled / 1 claimed | ✅ §17.4 已交（`3e2ee200`） |
+| @frontend | 48 settled / 1 queued / 1 claimed | 🟡 在途 6 文件待收尾 |
