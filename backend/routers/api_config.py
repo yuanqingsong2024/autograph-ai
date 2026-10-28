@@ -187,7 +187,7 @@ async def get_supported_services(current_user: dict = Depends(get_current_user))
 async def get_api_config(
     service: str,
     config_manager: ConfigManager = Depends(get_config_manager),
-    current_user: dict = Depends(get_current_user_optional)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     获取指定服务的API配置
@@ -488,7 +488,7 @@ async def delete_api_config(
 @router.get("")
 async def list_api_configs(
     config_manager: ConfigManager = Depends(get_config_manager),
-    current_user: dict = Depends(get_current_user_optional)
+    current_user: dict = Depends(get_current_user)
 ):
     """获取所有API配置状态"""
     try:
