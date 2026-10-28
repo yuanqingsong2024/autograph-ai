@@ -246,7 +246,7 @@ async def get_api_config(
 async def save_api_config(
     request: APIConfigRequest,
     config_manager: ConfigManager = Depends(get_config_manager),
-    current_user: dict = Depends(get_current_user_optional)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     保存API配置
@@ -321,7 +321,8 @@ async def save_api_config(
 @router.post("/test")
 async def test_api_config(
     request: APIConfigTestRequest,
-    config_manager: ConfigManager = Depends(get_config_manager)
+    config_manager: ConfigManager = Depends(get_config_manager),
+    current_user: dict = Depends(get_current_user)
 ):
     """
     测试API配置
@@ -367,7 +368,7 @@ async def test_api_config(
 async def test_saved_api_config(
     service: str,
     config_manager: ConfigManager = Depends(get_config_manager),
-    current_user: dict = Depends(get_current_user_optional)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     测试已保存的API配置（使用数据库中的真实密钥）
@@ -448,7 +449,8 @@ async def test_saved_api_config(
 @router.delete("/{service}")
 async def delete_api_config(
     service: str,
-    config_manager: ConfigManager = Depends(get_config_manager)
+    config_manager: ConfigManager = Depends(get_config_manager),
+    current_user: dict = Depends(get_current_user)
 ):
     """
     删除API配置
