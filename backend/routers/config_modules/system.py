@@ -2,7 +2,8 @@
 系统信息模块
 包含系统信息、数据库信息和健康检查
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from backend.middleware.auth_middleware import get_current_user
 from datetime import datetime
 import platform
 import logging
@@ -15,11 +16,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     return {"status": "ok", "time": datetime.now().isoformat()}
 
 @router.get("/system/info", response_model=BaseResponse)
-async def get_system_info():
+async def get_system_info(current_user: dict = Depends(get_current_user)):
     """获取系统信息"""
     try:
         # 系统基本信息
@@ -53,7 +54,7 @@ async def get_system_info():
         )
 
 @router.get("/database-info", response_model=BaseResponse)
-async def get_database_info_endpoint():
+async def get_database_info_endpoint(current_user: dict = Depends(get_current_user)):
     """获取数据库信息"""
     try:
         db_info = get_database_info()
