@@ -1145,3 +1145,20 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - 实跑核实：GET /api/v1/ai/providers（:47）/ {provider_id}（:61）/ {provider_id}/models（:166）均用 get_current_user_optional，返回 provider 配置含 API Key/base_url 视图 → **非无害读** → 决策 43 Q-a「按数据私有性」豁免规则不适用 → 必须强制鉴权
 - 契约 Q1 前端拦截器实测 ⇒ 改强制不断流；与编排方 §201 判据升级一致（静态探针对 GET 全盲 ⇒ GET 越权靠运行时探针 ⇒ 已实测匿名 200 ⇒ 必须修）
 - **12 条全强制（B1 写侧 9 + GET 读侧 3）**——零鉴权批次不再有「读侧是否豁免」悬而未决项
+
+## 决策 47：幽灵凭据「仅登记不删」登记字段口径（2026-10-29，编排方 §206 后补裁）
+
+**背景**：§203 + 决策 46 附记已定「幽灵 `.gsc_token_1.json` 不删只登记（需 Daniel 授权）」，但登记字段未定。实跑核实：gsc_auth.py 用 `.gsc_token_{user_id}.json` 模式（:179/:224/:258），假依赖恒 1 → 产生 `.gsc_token_1.json` 幽灵凭据。⚠️ 若孤儿凭据登记进白名单登记表 → 两种语义混表 → 门禁「公开理由非空」校验会把孤儿凭据误判为「公开声明」→ 污染门禁判据。
+
+**裁 1（位置）：独立登记文件** ✅：`workspace/pricing/gsc-orphan-credentials.md`，⛔ 不进白名单登记表（白名单表是【路由】的公开性声明，语义不同；防门禁误判）
+
+**裁 2（字段 5 项）** ✅：
+1. `路径`（如 `.gsc_token_1.json` 或实际相对路径）
+2. `归属 user_id`（恒 1 = 假依赖产物）
+3. `发现方式`（可选值：GSC state 映射恒为 1 / 专项实施时扫描发现 / 人工确认）
+4. `处置`（固定文案「待授权后删除」——⛔ 删文件需 Daniel 授权，红线语境不越权）
+5. `授权状态`（待 Daniel / 已授权 / 已删除——状态机追踪）
+
+**裁 3（触发时机）：@backend GSC 专项实施时发现即登记** ✅：不单独派排查（避免空转）；专项改完 6 端点后顺带扫描 `.gsc_token_*` 残留并登记
+
+**落点**：@backend 在 GSC 专项实施时创建登记文件并填行；@qa 白名单登记表不含孤儿凭据（语义隔离）；Daniel 授权后由 @backend/@architect 执行删除并更新授权状态列
