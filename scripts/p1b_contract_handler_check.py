@@ -424,9 +424,11 @@ def main() -> int:
             failures.append(f"{cls_name}: status_code={actual} ≠ 期望 {expect_status}")
             print(f"  ❌ {cls_name}: status_code={actual} ≠ 期望 {expect_status}")
 
-    # ── [3] 响应体形态（§59.6 新增判据：顶层 error_code + status:"error" + 顶层
-    #      data 七字段；禁 error.details 嵌套形态）──
-    print("\n── [3] 响应体形态（§59.6：顶层 error_code/status/data 七字段，禁 error.details 嵌套）──")
+    # ── [3] 响应体形态（信息性：静态文本扫描抓不住运行时形态，[4] 运行时为准）──
+    # ⚠️ §86.2/§83 实锤 5 次：静态文本扫描【原理上抓不住运行时形态】——扁平版
+    # JSONResponse 源码里同样含 "data"/"error_code"/"status" 字面量 → has_* 恒真
+    # = 假护栏。本段仅信息打印，不 append failures；唯一硬判据 = [4] 运行时。
+    print("\n── [3] 响应体形态（信息性：静态文本扫描抓不住运行时形态，[4] 运行时为准）──")
     handlers_src = ""
     for path in (MAIN, QUOTA, CONTRACT_HANDLERS):
         try:
@@ -435,26 +437,17 @@ def main() -> int:
             continue
         if "content={" in t or "content=problem.to_dict()" in t or '"data"' in t:
             handlers_src += t
-    if not handlers_src:
-        failures.append("未找到响应体构造源码（content=...）")
-        print("  ❌ 未找到响应体构造源码")
-    else:
-        # 顶层 data + error_code + status:"error" 形态
+    if handlers_src:
         has_top_data = "data" in handlers_src
         has_error_code = "error_code" in handlers_src
         has_status_error = '"error"' in handlers_src or "'error'" in handlers_src
-        # 禁 error.details 嵌套（AppException.to_dict 的 {"error":{"code","details"...}} 形态）
         nested = re.search(r'"error"\s*:\s*\{[^}]*"details"', handlers_src)
         if has_top_data and has_error_code and has_status_error and not nested:
-            print("  ✅ 响应体为契约形态（顶层 error_code/status/data）")
+            print("  ✅ 源码含顶层 error_code/status/data（信息性；有效性由 [4] 运行时判定）")
         else:
-            failures.append(
-                f"响应体形态不符：top_data={has_top_data} error_code={has_error_code} "
-                f"status_error={has_status_error} nested={bool(nested)}"
-            )
             print(
-                f"  ❌ 响应体形态不符（§59.6）：顶层 data={has_top_data} / error_code={has_error_code} "
-                f"/ status:error={has_status_error} / error.details 嵌套={bool(nested)}"
+                f"  ⚠️ 源码形态信息：top_data={has_top_data} error_code={has_error_code} "
+                f"status_error={has_status_error} nested={bool(nested)}（不阻断；[4] 运行时为准）"
             )
 
     # ── 结论 ──
