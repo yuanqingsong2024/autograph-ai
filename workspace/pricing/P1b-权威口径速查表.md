@@ -5066,3 +5066,65 @@ plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 响应体层转
 前端 worktree → 231 passed / 3 skipped / 20 files ✅（Node v22.23.1）
 工作区 → M backend/models/api_response.py（@backend 在途 ✅ 正确）+ M backend/services/resource_quota.py（@backend 在途 ✅）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa 在途 ✅）
 ```
+
+
+---
+
+## §93 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁改造核销 + 收口判据①达成（2026-10-28 08:05）
+
+### 93.1 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁 = 运行时行为判据（@qa 改造，指挥官实跑核销）
+
+**改造前**：判据[3] = 源码文本扫描 → **第 5 次实锤假护栏**（干净基线注入扁平版仍 `GATE_EXIT=0`）。
+
+**改造后**（`scripts/p1b_contract_handler_check.py`）：
+- **[4] 运行时行为（唯一有效判据）** = 生产 app `TestClient(m.app, raise_server_exceptions=False)`
+  → 临时挂 5 条路由抛 5 类契约异常 → 断言响应体形态
+- **[1] 可接住 → 降级为信息性**（§92 订正：`38b6b2e3` revert 删 `contract_handlers.py` 后，
+  生产走 `main.py:544` 的 `Exception` 兜底 → `from_error` 的 AppException 分支 → 403/401，
+  故「AppException 专用 handler 未注册」不是缺陷）
+- ⭐ 脚本**已加** `sys.path.insert(0, str(ROOT))`（否则 `import backend.main` → `ModuleNotFoundError` 直接崩）
+
+### 93.2 ⭐⭐⭐⭐⭐ 双向变异自测（收口判据①的核心证明）
+
+| 方向 | 注入点 | 变异内容 | 门禁结果 |
+|---|---|---|---|
+| **A = 反向 1（扁平版）** | `backend/models/api_response.py` AppException 分支 `extra` | `{"details": _details, ...}` → `{"error": {"details": _details}, ...}` | ✅ **EXIT=1，抓 8 项** |
+| **B = 形态合并违规** | `backend/main.py` `quota_exceeded_handler`（429） | 加顶层 `"detail"` + `"details"` | ✅ **EXIT=1，抓 1 项** |
+
+⭐ 两次均「工作区内 cp 备份 → 实跑 → cp 还原 → md5 校验」：
+`api_response.py` = `3dd0ce4079dde5b6a311c98b2edf1ea3` ✅ / `main.py` = `3f66953b5e2f68bcc8544e227ce23674` ✅
+
+⭐⭐⭐⭐⭐ **收口判据① 达成**：门禁 10/10 且第 ⑩ 道在真违规时转红。
+
+### 93.3 ⭐⭐⭐⭐⭐ 判据[3] 仍待降级（假护栏第 6 次实例）
+
+判据[3] 仍是源码文本扫描（`"data" in handlers_src` / `re.search(r'"error"\s*:\s*\{[^}]*"details"')`）。
+⭐⭐⭐⭐ **文本包含式判据在原理上无法区分 RFC7807 与扁平 JSONResponse** —— 真正抓住变异 A 的是 [4]。
+**裁定：[3] 应降级为信息性输出或删除**，让 [4] 成为唯一形态判据（已通知 @qa，文件通道 `§93-第10道门禁核销通知.md`）。
+
+### 93.4 ⭐⭐⭐⭐⭐ 5 档运行时权威值（门禁[4] 内置断言，指挥官复核一致）
+
+| 档 | status | error_code | `data.plan` | `data.plan_id` | `details.plan` | 形态 |
+|---|---|---|---|---|---|---|
+| limit | 403 | `PLAN_LIMIT_EXCEEDED` | '专业版' | 'pro' | 'pro' | RFC7807 ✅ |
+| frozen | 403 | **`PLAN_FREEZED`** | '免费版' | 'free' | 'free' | RFC7807 ✅ |
+| noorg | 403 | `PLAN_NO_ORG` | '免费版' | 'free' | **''** | RFC7807 ✅ |
+| ident | 401 | `PLAN_IDENTITY_MISSING` | '免费版' | 'free' | **''** | RFC7807 ✅ |
+| quota | 429 | `PLAN_QUOTA_EXCEEDED` | '专业版' | 'pro' | — | **扁平** ✅ |
+
+### 93.5 📌 基线（HEAD=`61be45b7`）
+```
+第 ⑩ 道门禁 → EXIT=0 ✅（运行时 5 档形态断言全过 ✅）
+编排 --fast  → 10 道全绿 ✅ + GATE_EXIT=0 ✅（⭐ 诚实性阻断随 [4] 有效而解除 ✅）
+变异 A/B     → 均 EXIT=1 ✅（还原 md5 一致 ✅）
+工作区 → M scripts/p1b_contract_handler_check.py（@qa 在途）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa 在途）
+```
+
+### 93.6 ⭐⭐⭐⭐⭐ 收口判据进度
+
+| 判据 | 状态 | 依据 |
+|---|---|---|
+| ① 门禁 10/10 且第 ⑩ 道抓反向 1 | ✅ **达成** | §93.2 双向变异自测 |
+| ② 全量 0 failed 且 xfail=2 | ✅ 达成（1181 passed / 0 failed / 2 xfailed） | 独立实跑 |
+| ③ AC-40 used=4 | ✅ 达成 | 独立实跑 |
+
