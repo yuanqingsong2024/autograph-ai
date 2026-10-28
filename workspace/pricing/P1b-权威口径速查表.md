@@ -6724,3 +6724,54 @@ def _has_test_marker(url: str) -> bool:
 | 后端全量 | ⭐ **1178 passed / 6 failed**（⭐ 6 红 = @qa 在途） |
 | 前端 | ⭐ 20 files / 240 passed ✅ |
 | 零鉴权 | ⭐ 40 |
+
+---
+
+## §116 · 守卫纯函数重构评审：⭐⭐⭐⭐⭐ 「优雅重构」最容易丢判据（2026-10-28 13:50）
+
+### 116.1 ⭐⭐⭐⭐⭐ 事件链
+- ⭐ @backend `22630661`：⭐ **把守卫抽成独立纯函数 `backend/core/quota_reset_guard.py`**（⭐ `check_reset_safety(sqlite_path, db_type, alembic_version, test_pg_url) -> None`）→ ⭐ **重构质量很高**：⭐ 纯函数内无 IO / 无 env / 无文件系统｜realpath 内置（含 macOS `/var`→`/private/var` 坑）｜docstring 完整｜⭐ **零生产代码变异** ✅
+- ⭐⭐⭐⭐⭐ **⭐ 但【丢了一条判据】** → ⭐ 我 13:40 实跑复现攻击路径。
+
+### 116.2 ⭐⭐⭐⭐⭐ 丢的是「URL 相等」
+⭐ **原判据 = 两条件**：⭐ ① `AG_TEST_DATABASE_URL` == 当前库 URL　⭐ ② 且库名含 test 标识
+⭐ **新纯函数只剩 ②** → ⭐ **签名里没有「当前库 URL」入参 → ⭐ 物理上无法判 ①**。
+
+⭐ **实跑复现**：
+```python
+check_reset_safety(sqlite_path=None, db_type="postgresql", alembic_version="p1b_x",
+                   test_pg_url="postgresql://u:p@h:5432/other_test_db")
+# → 不 raise    ← 当前库是 prod-host/autograph
+```
+⭐⭐⭐⭐⭐ **⭐ 攻击路径**：⭐ `AG_TEST_DATABASE_URL` = 任意含 `test` 库名的库 + `DATABASE_URL` = 生产库 → ⭐ **守卫放行 → `DELETE FROM quota_usage` 打生产库 → 清空全站配额数据（不可逆）**。
+
+### 116.3 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 核心教训（⭐⭐⭐ 本轮最值钱的一条）
+⭐⭐⭐⭐⭐ **⭐ 「把逻辑抽成纯函数」这个重构动作，⭐ 天然会让人重新决定「函数需要知道什么」→ ⭐ 而这一步【极易静默丢判据】，⭐ 因为【原实现的判据散落在调用点的上下文里】。**
+⭐⭐⭐⭐⭐ **⭐ 具体形态**：⭐ 原实现是「在 `reset_quota_engine_for_tests` 里读 `db_manager.postgresql_url` 与 env 比较」→ ⭐ 抽成纯函数后，⭐ 那个「当前库 URL」**不再被显式需要** → ⭐ 抽的人自然只把「看起来是判据的」参数塞进去（`test_pg_url`）→ ⭐ **「相等」这条判据随之消失**。
+⭐⭐⭐⭐⭐ **⭐ 通用防线（⭐ 必须固化成流程）**：
+1. ⭐ **重构安全检查清单 = 【逐条比对「重构前的判据集合」vs「重构后的判据集合」】** → ⭐ **不是看新代码「有没有 raise」，⭐ 是看【每一条原有判据在新结构里还有没有对应的判断】**。
+2. ⭐ ⭐⭐ **⭐ 对「守卫/安全检查」类代码，⭐ 尤其要数【判据条数】**：⭐ 原 4 条硬要求 → 重构后必须还是 4 条 → ⭐ **数一遍**。
+3. ⭐⭐⭐ **⭐ 判据若依赖「两个对象之间的关系」（A == B），⭐ 纯函数签名里【必须同时有 A 和 B 两个入参】** → ⭐ **只传一个 = 关系判据必然丢失**。⭐ ⭐⭐ **⭐ 这条可直接当检查项：「新签名能否表达原判据？」→ 表达不了 = 丢判据。**
+
+### 116.4 ⭐⭐⭐⭐⭐ 「相等性由 conftest 保证」= 假论证
+⭐ @backend 的注释理由：⭐「相等性由 conftest 结构保证（DATABASE_URL 与 AG_TEST_DATABASE_URL 同源设置）」→ ⭐ **三个反驳**：
+1. ⭐ **守卫的作用就是防「环境被改错」** → ⭐ **「由 conftest 保证」= 假设环境正确 = 守卫没做它该做的事**；⭐ 守卫若只防「配置写错」，⭐ 真正致命的「连到了生产库」反而放行。
+2. ⭐ **「同源设置」≠「同一个库」** → ⭐ `.../autograph` + `.../other_test_db` = 同源不同库 → ⭐ **正是复现路径**。
+3. ⭐⭐⭐ **⭐ 注释不是省略，⭐ 是【签名缺参数】** → ⭐ **改注释没用，⭐ 得加参数。**
+
+### 116.5 ⭐⭐⭐⭐⭐ 处置裁定
+- ⭐ **落点 `backend/core/quota_reset_guard.py` = 批准 ✅**（⭐ 我先前「放 core 需报我」是**流程要求**非否决；⭐ 守卫是跨模块契约，⭐ 放 core 让 services/ 与 tests/ 都能引、⭐ 不制造反向依赖）
+- ⭐ **函数名 `check_reset_safety` 优于我的 `_assert_safe_to_reset`** → ⭐ **采纳他的命名 ✅**（⭐ @architect `714eeafb` 写的就是这个名字 → ⭐ 他俩本来就对齐 → ⭐ 我的命名建议作废）
+- ⭐ **纠正派单**：`workspace/pricing/P2-守卫纯函数-签名纠正-给backend.md`（⭐ 130 行，commit `422e7594`）→ ⭐ 含 7 条验收判据（⭐ **第 ③ 条 = 两者不相等 → raise**）
+
+### 116.6 ⭐⭐⭐⭐⭐ 给 @qa 的影响（⭐ 签名变了，⭐ 必须同步）
+- ⭐ **@qa 之前收到的签名（`fe706eeb88b2118f99648f395b181ef4920c72c355aee6ce24266a73ae58485c5`）= `_assert_safe_to_reset(db_type, sqlite_path, alembic_ver, pg_url, ag_test_url)` → ⭐⭐⭐ **已过期**（⭐ 那是 @backend 的中间版本）。
+- ⭐ **最终签名（待 @backend 补 `current_pg_url` 后定稿）** = `check_reset_safety(sqlite_path, db_type, alembic_version, test_pg_url, current_pg_url=None)`（⭐ 在 `backend/core/quota_reset_guard.py`）。
+- ⭐⭐⭐ **⭐ 纪律**：⭐ **@qa 必须等 @backend 补完参数并【入链】后再写单测** → ⭐ **对着过期签名写的单测会白做**（⭐ 也会误判「守卫有漏洞」）。
+
+### 116.7 ⭐⭐⭐⭐⭐ 通用检查项（⭐ 已写进 `gate-script-self-test-safety`）
+⭐⭐⭐ **⭐ 对任何「安全守卫 / 校验函数」的重构，⭐ 复核清单 =**：
+- [ ] ⭐ **逐条列出重构前的判据条数**（⭐ 例：守卫四硬要求 = 4 条）
+- [ ] ⭐ **逐条确认新结构里还有对应判断**
+- [ ] ⭐ **凡判据涉及「两个对象的关系」，⭐ 新签名必须同时含这两个对象**
+- [ ] ⭐ **拿「攻击路径」而不是「正常路径」去测**（⭐ 正常路径全绿 ≠ 安全）
