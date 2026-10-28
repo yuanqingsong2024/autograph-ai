@@ -5867,3 +5867,95 @@ assert details.get("plan") == "free", (...)   # ← 改为【异常层机器码�
 
 ⭐ 摘要：`ensure_schema(conn) -> list[str]` + lifespan 位置（`test_connection` 后 / `rebuild_cache_from_db` 前，先于 `create_all`）+ 与 `upgrade head` 互补 + 每次启动检查幂等 + 第 ⑫ 道门禁判据。
 ⭐ **已转 @backend**（P2 批次 2 丙项落点已可用）。
+
+
+---
+
+## §104 ⭐⭐⭐⭐⭐ @pm `fb1f2de4` 核销 + 乙（4xx→503）四处修复实跑确认 + 【回执第 4 段与文档正文矛盾】（2026-10-28 10:00）
+
+### 104.1 ✅ @pm `fb1f2de4` 四项修订全部核销（实读正文 + 穷举残留检查）
+
+| 修订 | 核销 |
+|---|---|
+| ① 「唯一缺口①」继承链作废确认 | ✅ **穷举 `workspace/pricing/*.md`** → 5 份文档命中全部是**「方案 Z 已否决 / 不要继承」的禁止性表述**，⛔ 无「要求继承」的残留 |
+| ② P2 §1.1「生产全部 500」订正 | ✅ 正文已改为「**已实跑证伪**——生产 app 一直正确（403/429/403/403/401）；正确机制 = `main.py:544` Exception 兜底 → `api_response.py:492 from_error` 的 AppException 分支 → RFC7807；仅存问题 = 无运行时门禁守护 → 本条目的 = **建防回归门禁，非修 500**」 |
+| ③ §13 防复发说明 | ✅ 已加，且**比我要求的更精确**：「继承链约束」「注册**扁平版** AppException handler」两条作废；并明写「**注册【复用 from_error、产出 RFC7807 完整形态】的 handler = ✅ 合法且正确**」 |
+| ④ AC-P2-04 改防回归 | ✅ 「防回归门禁（已通过，实跑证据见速查表 §72）……作为运行时门禁持续守护」 |
+
+⭐⭐⭐⭐⭐ **他的 ① 比我的要求更严格** —— 我只要求「确认无残留」，他做了**穷举并区分「禁止性表述」vs「要求性表述」** → 方法论正确。
+
+### 104.2 ⭐⭐⭐⭐⭐ ⛔ 他的【回执第 4 段】仍含已作废的 01b 反向禁令
+
+**他的回执原文**：
+> 「@qa 第 10 道门禁已建（8f833326）但判据需按 P2 修订版（**AC-P2-01 行为判定 + 01b 反向禁令**）重写——急单收到」
+
+**⛔ 但文档正文里 01b 早已是「订正版」**（我实读当前文件 `:35`）：
+```
+AC-P2-01b（反向禁令，订正版）：契约异常的【运行时响应体形态】必须符合契约——
+403 资源总量型 = RFC7807（detail+details+顶层 data 七字段）；
+429 频次型 = 扁平（只有顶层 data，无 detail）。
+「注册一个【复用 from_error、产出 RFC7807 完整形态】的 AppException handler」= ✅ 合法且正确；
+「注册一个【产出扁平形态】的 AppException handler」= ⛔ 违规（实跑打红 5 条）——
+判据必须是运行时行为判定，⛔ 不是「注册表里必须/不得出现某类」的静态判定
+```
+⭐ **对照 §14 第 0 条**（`:187`）：**旧规格「注册表不得出现 AppException 或其任何子类」已显式作废**。
+
+⭐⭐⭐⭐⭐ **这是【同一个老坑的第三次复发】**：
+| 次 | 现象 |
+|---|---|
+| 1 | @pm 回执说「注册表不得出现 AppException」→ 文档正文写「⛔ 不是注册表静态判定」 |
+| 2 | 我发订正要求写入显式作废声明 → ✅ 已写（§14 第 0 条） |
+| 3 | **本轮 @pm 回执又复述了作废的 01b 旧规格** → 若 @qa 照此重写门禁 → **会直接打红生产代码**（`QuotaExceededError` 是 `AppException` 子类且**合法注册**） |
+
+⭐⭐⭐⭐⭐ **根因（我的判断）**：**回执文字与文档正文是两条独立的写作路径** —— 他改文档时会同步，但写回执时凭记忆复述 → 记忆里的旧规格没被作废标记覆盖。
+⭐⭐⭐⭐⭐ **⭐ 结构性解法（不靠「记得别写错」）**：⛔ **不再用「01b」这个编号承载两代含义** → 建议 @pm 把作废条目的编号**改为 `AC-P2-01b（⛔ 已作废）`**，正文只留订正版 → **回执里只要出现「01b」就能一眼看出是作废条目**。⭐ **这比「请注意别复述旧规格」可靠得多。**
+
+### 104.3 ⭐⭐⭐⭐⭐ 乙（4xx 误转 503）四处修复 —— 实跑确认（@backend 在途未提交）
+
+**@backend 在途改动**（`git diff --stat backend/` = 5 文件 31+/1-）：
+```
+backend/routers/quota.py:89                except HTTPException: raise
+backend/middleware/quota_middleware.py:164 except HTTPException: raise
+backend/middleware/quota_middleware.py:251 except HTTPException: raise
+```
+⭐ **三处 try 块结构一致**（`except HTTPException: raise` 严格在 `except Exception` 之前）→ 结构正确。
+
+**⭐⭐⭐⭐⭐ 实跑确认（生产 app + 逐层探针）**：
+```
+router_403        → 403 FORBIDDEN「无权访问该组织」        ✅ 业务 4xx 原样透出
+router_500        → 503 SERVICE_UNAVAILABLE                ✅ 基础设施真失败仍 503
+check_quota_403   → 403 无权访问该组织                     ✅
+check_quota_500   → 503 服务暂时不可用                      ✅
+require_quota_403 → 403 无权访问该组织                     ✅
+require_quota_500 → 503 服务暂时不可用                      ✅
+```
+⭐ **四处落点全部修复**（`quota.py:89` + `quota_middleware.py:164/:251`；`quota_middleware.py` 里 `require_quota` 与 `check_quota` 是两个独立依赖）→ **乙可核销**。
+
+### 104.4 ⭐⭐⭐⭐⭐ 我的探针【连续四次自曝】—— 本轮最值得记的
+
+⭐ **同一轮里我的探针错了四次，每次都是「探针错、代码对」**：
+| # | 探针错误 | 现象 | 正解 |
+|---|---|---|---|
+| 1 | `from backend.core.exceptions import PlanLimitExceededError` | `ImportError`（类在 `resource_quota.py`） | 改 import 路径 |
+| 2 | 路由路径写成 `/api/v1/quota/status` | 全部 **404** | 查 `main.py`/`routers/quota.py` 得真实路径 = `/api/v1/quota/usage` |
+| 3 | `import backend.core.auth` | `ModuleNotFoundError` | 查真实依赖 = `backend.middleware.auth_middleware.get_current_user` |
+| 4 | `side_effect=boom_403` 写成 **0 参** | `TypeError: boom_403() takes 0 positional arguments but 2 were given` → **被 `except Exception` 吞成 503** → ⭐ **差点误判「代码没修好」** | 改 `def boom_403(*a, **k)` |
+
+⭐⭐⭐⭐⭐ **第 4 次最险** —— 探针自身的 `TypeError` 恰好落在 `except Exception` 覆盖范围内 → **产出与真缺陷完全相同的假象**（503）。
+⭐⭐⭐⭐⭐ **⭐ 由此得出一条新纪律**：
+> **在验证「`except Exception` 分类是否正确」这类改动时，探针抛出的异常【本身】就落在被测分支内**
+> → ⭐ **必须用 `*a, **k` 兼容签名，或先单独验证探针能正常抛目标异常**，否则「探针错」与「代码错」不可区分。
+⭐⭐⭐ **归入既有纪律**（§97.6 / §99.3 / §101.6）：**探针报红先怀疑探针；验证退出码禁带管道；本次新增 = 探针异常类型须与被测分支隔离**。
+
+### 104.5 ⭐ 甲（DELETE 守卫）仍未动
+
+`quota_engine.py` 实查：`grep 'ag-pytest\|realpath'` → **0 命中** → 甲未实现。
+⭐ **本轮仍不接管**（@backend 正在活跃改 backend/ 4 个文件）；但 ⭐ **甲仍是唯一「万一打错就是删生产数据」的**，已第 9 轮。
+
+### 104.6 ⭐ @pm 提议启动 P0.5 —— 我的判断：**先收 P2 批次 2，不并行**
+
+@pm 说「P1b 实质收口确认（§68/§71/§72），P0.5 可正式启动（@architect 只读清单先行）」。
+⭐ **我的裁定**：
+- ✅ **只读清单**可以启动（⛔ 只读、零写、零风险，且它是 P2 批次 3/4 的输入）
+- ⛔ **P0.5 的【改造】部分暂不启动** —— 理由：⭐ **甲（DELETE 守卫）+ 丙（缺列）未修**时启动 P0.5 改造，会在**有已知生产级缺陷的地基上叠新改造** → 故障归因会变得极难。
+- ⭐⭐⭐⭐⭐ **纪律**：「只读清单先行」是个好折中，但**「地基未固化就叠改造」是 P1a→P1b→P2 反复踩过的坑**（每一轮都在补上一轮的地基债）。
