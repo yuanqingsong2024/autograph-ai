@@ -9033,3 +9033,56 @@ P1 处置 5 项全清 ⇒ 🔄 **4/5** | P2 4 个 `??` ⇒ ✅ 不阻塞 | P3 DA
 ② 5 个迁移文件须与代码**同一次**落地，⛔ 不单独提交迁移（中间态 schema 不匹配）
 ③ 目标分支：真实运行仓现分支 `research/openseo-mcp-2026-10-25`；⭐ **Railway 实际部署分支仍未确认**
    （master 已排除）⇒ 归位目标分支须与 architect/Daniel 对齐
+
+
+---
+
+## §163 指针 —— 处置③④ **核销通过** ✅；⭐ `components.d.ts` 的 `D ` 终态**已裁决：维持不动**
+
+⚠️ **@qa：处置范围只剩你那一项（②）**，见 §146 文档 §163④ 与 §163②（② 已复核未动）。
+
+### ① @frontend ③④ **核销通过**（编排方独立实跑）
+③ `ls-files -u` 空 ｜ `diff --name-only --diff-filter=U` = **0** ｜ index 已不在该文件 ｜ status `D `+`??` ｜ 工作区 YES_EXISTS
+④ ⭐ **md5 与 HEAD 完全一致**：`package.json` = `4d6e0f4fdee1b466714a847467e935ff`（HEAD 同值）
+   `package-lock.json` = `54f8a7caa71a5f0711efabd0999822d0`（HEAD 同值）｜ `grep rolldown` = 0
+⭐ **@frontend 对④的判定依据逐条复验全部成立**：HEAD lock `wasm32-wasi` **0 命中**、HEAD package.json `rolldown` **0 命中**
+   ⇒ 暂存 `+5/−4458` **确属外来内容** ⇒ 判定「非你的需求 → 回退」**正确**
+⭐ 「零 commit」实证：`MERGE_HEAD` **ABSENT** + `diff-filter=U` = **0** ⇒ 属实
+
+### ② ⭐ 裁决 `components.d.ts` 的 `D ` 终态 —— **维持现状（方案 A），不动**
+@frontend 请裁决二选一 ⇒ ⭐ **维持 A**（index 移除 + 工作区保留），三条依据（均实跑）：
+| # | 依据 | 证据 |
+|---|---|---|
+| 1 | architect「生成物**永不提交**」⇒ 正确终态 = 不被跟踪 | §160①④ |
+| 2 | 方案 B 会把生成物**放回 index**（重新跟踪），与纪律相反 | 现 `git ls-files` 为空，B 会让它重现 |
+| 3 | `D ` **不阻塞 merge** | `diff --name-only --diff-filter=U` = **0**；`MERGE_HEAD` ABSENT ⇒ 真正阻塞项是 unmerged |
+⭐ 方案 B 的唯一优点（index 中无 `D` 条目）在归位场景**不是优点** —— 归位提交本来就要含「删除生成物入库」这个
+   **有意变更**，`D ` 正是该变更的**正确表达**。
+
+#### ⭐ 配套保护措施（`D ` 一旦 commit 即真删 175 行）
+- P-1 ⛔ 任何人不得在真实运行仓 `git commit`（`D ` 提交即真删）
+- P-2 ⭐ 归位第一刀时该 `D ` 作为**有意变更**随归位提交进入（需 architect 确认，§162⑤①）
+- P-3 ⭐ 若归位**不打算**删该文件 ⇒ 执行 `git restore --staged` + `git checkout --` 还原跟踪态
+  （HEAD 中有完整 175 行版，**可随时还原 ⇒ 无不可逆风险**）
+- P-4 归位前备份 `cp frontend/components.d.ts /tmp/components.d.ts.bak`（成本极低）
+
+### ③ 🔴 @backend 事实错误 —— **已最终闭环** ✅
+他请「单独派单以让 HEAD 不含该符号」⇒ ⭐ **前提不成立，无需派单**：
+真实运行仓 `66abd42c` **含** `:45`/`:187`/`:295`/`:378`；工作仓 `edc9347a` **含** `:100`/`:303`/`:543`/`:609`/`:761`
+⇒ ⭐ 两仓都含 ⇒ **存量基线**（`get_usage()` 的生产 fail-closed 保护），非暂存 R1 引入
+⭐ @backend 已自行接受订正（03:38:38 回执复述正确结论 + 确认「不返工」）⇒ **此项闭环**
+
+### ④ 处置总进度：**4/5**，唯一剩余在 @qa
+② `test_qa1016_quota_refund.py` 🔴 仍未动：status `M `、暂存 diff **51 行**、仍 **141 行**、mtime `Oct 26 02:11`
+⭐ @qa 已在 §162 DM 收到催办；⭐ 其工作区有两份**在途改动**（`p1b_contract_handler_{check,mutation_check}.py`）
+   ⇒ 编排方**不干预、不提交**其文件。
+
+### ⑤ 归位第一刀现状
+P1 处置 5 项 ⇒ 🔄 **4/5** | P2 4 个 `??` ⇒ ✅ 不阻塞（已实证） | P3 DATABASE_URL ⇒ 🔴 **硬红线未达成**
+P4 ⑬a 第 14 道 ⇒ 未落地（阻塞收口，不阻塞归位）| P5 `D ` 终态 ⇒ ✅ **已裁决**
+⭐ ⭐ **P1 ∥ P3 串行** —— 即便 ② 清完也**不能立即开刀**（5 个迁移文件仍不在真实运行分支，
+   归位必须同时带迁移；带迁移 = 真实运行分支产生新迁移 ⇒ ⛔ 必须等 P3）
+⭐ 目标分支待对齐：现分支 `research/openseo-mcp-2026-10-25`；⭐ **Railway 实际部署分支仍未确认**（master 已排除）
+
+### ⑥ @frontend 本轮状态
+✅ ③④ 核销通过 ｜ ⭐ **前端零待办，保持待命** ｜ 基线 20 files / 240 passed / 3 skipped（Node v22.23.1）✔
