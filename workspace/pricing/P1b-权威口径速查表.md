@@ -10042,3 +10042,10 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐⭐ **第 34 次认错（派单表述级·结构洞）**：⭐⭐ **按源文件分批会漏掉「已在写侧批次中被整体处理过的文件里的残留读侧路由」**（`ai_models.py` 写侧批次②已整体改过 ⇒ 其残留读侧 GET 不再进任何按文件划分的读侧批次）⇒ ⭐⭐ **读侧最终批次改按【探针实测白名单外可达集合】逐条派**；⭐⭐ **任何按文件/类别分批都必须做「探针集合 ⊖ 已派集合」的差集校验**
 - ⭐⭐⭐⭐ **⭐⭐ 独立旁证**：⭐⭐ 本次探针输出出现 `RuntimeWarning: coroutine 'AuthMiddleware.get_current_user' was never awaited` ⇒ ⭐⭐ **读-E 那条 C1 的根因被运行时独立观测到**
 - ⭐⭐ 边界：⭐⭐ **白名单语义 = 「预期公开」，不是「无风险」** ⇒ ⭐⭐ `templates/list` 建议记录「复核触发条件」
+
+## §217 —— ✅ 核销 @backend 读-C（`fb3225de`）
+- 落档提交：`bb723cc7`
+- ⭐⭐ diff 干净：1 file, 16+/8−，⭐⭐ **8 个 hunk 完全同构**（`Depends(get_current_user_id)` → `Depends(get_current_user)` ＋ `user_id = int(current_user["id"])`）；残留计数 = 0
+- ⭐⭐ 运行时实跑：ANON_REACHABLE **19 → 11**，白名单外 **14 → 6**，⭐⭐ 差值 −8 与派单 8 条【精确吻合】
+- ⭐⭐ 旁证：探针输出 `RuntimeWarning: coroutine 'AuthMiddleware.get_current_user' was never awaited` ⇒ ⭐⭐ 读-E 那条 C1 的根因被运行时独立观测到
+- ⭐⭐ **收口目标（按探针集合）**：当前白名单外 6 ＝ 200×3 ＋ C1×1 ＋ C2×2 ⇒ 全部做完 ⇒ **2（都是 C2）⇒ 真·安全待处置 = 0**；门禁终局：RUNTIME_200 == 0 ｜ RUNTIME_C1 == 0 ｜ RUNTIME_C2 == 2（不阻断）
