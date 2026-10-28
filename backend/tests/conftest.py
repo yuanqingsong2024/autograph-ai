@@ -131,6 +131,35 @@ def mock_user():
     return {"id": 1, "role": "admin", "tenant_id": 1, "username": "test_user"}
 
 
+@pytest.fixture
+def auth_user_override():
+    """P2 零鉴权批 1+（可复制鉴权测试范式，§2 形态甲）：
+
+    路由已加 `Depends(get_current_user)` 后，测试需要提供合法身份。
+    返回 (get_current_user, override_lambda)：
+    - 用法甲（本仓库集成测试多数形态）：finder = 自建 app → 显式
+      `app.dependency_overrides[get_current_user] = override`
+    - 用法乙（批 2/3 还有 ~40 条路由要加鉴权）：每个测试文件贴一次本
+      fixture 依赖 + 一行 override，避免 40 份重复代码。
+
+    返回 override **函数**（不是 dict）——FastAPI dependency_overrides 的
+    key 必须与路由里 `Depends(get_current_user)` 是【同一个函数对象】；
+    value 是同步/异步均可的返回用户 dict 的 callable。
+    """
+    from backend.middleware.auth_middleware import get_current_user
+
+    def _override():
+        return {
+            "id": 1,
+            "username": "tester",
+            "email": "tester@example.com",
+            "role": "user",
+            "permissions": ["read", "write"],
+        }
+
+    return get_current_user, _override
+
+
 @pytest.fixture(autouse=True)
 def reset_quota_engine():
     """每个测试后重置配额引擎，避免测试间状态污染

@@ -11,14 +11,13 @@ from fastapi import FastAPI
 import httpx
 import pytest
 
-from backend.middleware.auth_middleware import get_current_user
 from backend.routers import content_rewriting
 
 
 class TestContentRewritingRoutesIntegration:
     """内容改写路由集成测试"""
 
-    def _make_client(self, monkeypatch, *, authenticated: bool):
+    def _make_client(self, monkeypatch, *, authenticated: bool, auth_override=None):
         """构造隔离测试客户端（照抄仓库既有鉴权测试形态：test_geo_eeat.py）。
 
         P2 批次3 零鉴权改造：content_rewriting 全部路由已加
@@ -26,18 +25,21 @@ class TestContentRewritingRoutesIntegration:
         authenticated=True 时 override 提供合法身份（业务 happy-path）；
         authenticated=False 时不 override → 未提供身份 → 必须 401
         （「鉴权生效」的可回归契约断言，⛔ 禁止测试环境跳过后门）。
+
+        auth_override 接受 conftest 的 auth_user_override fixture 返回的
+        (get_current_user, override_lambda) —— P2 批 2/3 还有 ~40 条路由
+        要加鉴权，统一走共享 fixture（形态甲，避免每文件重复贴 9 行）。
+        返回 (client, app)：app 显式暴露给 fixture 做 override 清理，
+        ⛔ 不摸 ASGITransport 的私有 `_transport` 属性（v2 文件 ⚠️3）。
         """
         app = FastAPI()
         app.include_router(content_rewriting.router)
 
-        if authenticated:
-            app.dependency_overrides[get_current_user] = lambda: {
-                "id": 1,
-                "username": "owner",
-                "role": "user",
-            }
+        if authenticated and auth_override is not None:
+            get_current_user, override = auth_override
+            app.dependency_overrides[get_current_user] = override
 
-        class MockRewriter:
+        class MockRewriter:  # noqa: F811
             async def rewrite(self, content, style="professional", preserve_meaning=True):
                 return {
                     "success": True,
@@ -79,25 +81,34 @@ class TestContentRewritingRoutesIntegration:
             content_rewriting, "get_content_rewriter", lambda: MockRewriter()
         )
 
-        return httpx.AsyncClient(
+        client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
         )
+        # ⭐ 显式返回 (client, app)：app 供 fixture 做 override 清理，⛔ 不摸私有 _transport
+        return client, app
 
     @pytest.fixture
-    def test_client(self, monkeypatch):
-        """已鉴权客户端：override get_current_user 提供合法身份。"""
-        client = self._make_client(monkeypatch, authenticated=True)
+    def test_client(self, monkeypatch, auth_user_override):
+        """已鉴权客户端：override get_current_user 提供合法身份（共享 fixture 形态甲）。
+
+        auth_override 来自 conftest 的 auth_user_override（P2 零鉴权批 1+ 范式，
+        批 2/3 ~40 条路由复用同一 fixture）。app 由 _make_client 显式返回，
+        ⛔ 不摸 ASGITransport 私有属性；yield 后清理 override 防污染。
+        """
+        client, app = self._make_client(
+            monkeypatch, authenticated=True, auth_override=auth_user_override
+        )
         yield client
-        # ⛔ 清理 override，防污染其他测试（照抄 test_geo_eeat.py 形态）
-        app = client._transport.app
-        from backend.middleware.auth_middleware import get_current_user as _gcu
-        app.dependency_overrides.pop(_gcu, None)
+        # 清理 override，防污染其他测试（照抄 test_geo_eeat.py 形态）
+        get_current_user, _ = auth_user_override
+        app.dependency_overrides.pop(get_current_user, None)
 
     @pytest.fixture
     def unauth_client(self, monkeypatch):
         """未鉴权客户端：不 override → Depends(get_current_user) 真实生效。"""
-        return self._make_client(monkeypatch, authenticated=False)
+        client, _app = self._make_client(monkeypatch, authenticated=False)
+        return client
 
     @pytest.mark.asyncio
     async def test_rewrite_success(self, test_client):
