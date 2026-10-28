@@ -7,6 +7,7 @@ SEO API 配置路由
 """
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException
+from backend.middleware.auth_middleware import get_current_user
 from pydantic import BaseModel
 
 try:
@@ -54,7 +55,7 @@ class SetupGuideResponse(BaseModel):
 
 
 @router.get("/", response_model=List[ApiConfigResponse])
-async def get_all_api_configs() -> List[ApiConfigResponse]:
+async def get_all_api_configs(current_user: dict = Depends(get_current_user)) -> List[ApiConfigResponse]:
     """
     获取所有 SEO API 配置状态
     
@@ -79,7 +80,7 @@ async def get_all_api_configs() -> List[ApiConfigResponse]:
 
 
 @router.get("/{provider}", response_model=ApiConfigResponse)
-async def get_api_config(provider: str) -> ApiConfigResponse:
+async def get_api_config(provider: str, current_user: dict = Depends(get_current_user)) -> ApiConfigResponse:
     """
     获取指定 API 提供商的配置
     
@@ -105,7 +106,7 @@ async def get_api_config(provider: str) -> ApiConfigResponse:
 
 
 @router.get("/{provider}/status", response_model=ApiStatusResponse)
-async def check_api_status(provider: str) -> ApiStatusResponse:
+async def check_api_status(provider: str, current_user: dict = Depends(get_current_user)) -> ApiStatusResponse:
     """
     检查 API 状态
     
@@ -122,7 +123,7 @@ async def check_api_status(provider: str) -> ApiStatusResponse:
 
 
 @router.get("/{provider}/setup-guide", response_model=SetupGuideResponse)
-async def get_setup_guide(provider: str) -> SetupGuideResponse:
+async def get_setup_guide(provider: str, current_user: dict = Depends(get_current_user)) -> SetupGuideResponse:
     """
     获取 API 配置指南
     
@@ -139,7 +140,7 @@ async def get_setup_guide(provider: str) -> SetupGuideResponse:
 
 
 @router.get("/providers/list")
-async def list_providers() -> Dict[str, Any]:
+async def list_providers(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     获取支持的 API 提供商列表
     

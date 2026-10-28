@@ -2,6 +2,7 @@
 内容版本控制 API 路由
 """
 from fastapi import APIRouter, HTTPException, Depends
+from backend.middleware.auth_middleware import get_current_user
 from pydantic import BaseModel, field_validator
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -257,7 +258,7 @@ async def cleanup_old_versions(
 
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """健康检查"""
     return {
         "status": "healthy",

@@ -98,7 +98,7 @@ def _check_template_ownership(template_id: int, current_user: dict) -> dict:
 
 
 @router.get("/categories")
-async def get_categories():
+async def get_categories(current_user: dict = Depends(get_current_user)):
     """获取模板分类列表"""
     try:
         # 返回预定义的分类
@@ -205,7 +205,7 @@ async def get_templates(
 
 
 @router.get("/{template_id}")
-async def get_template(template_id: int):
+async def get_template(template_id: int, current_user: dict = Depends(get_current_user)):
     """获取模板详情"""
     try:
         query = """

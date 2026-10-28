@@ -11,7 +11,7 @@ from enum import Enum
 import logging
 
 from backend.services.usage_tracker import get_usage_tracker, UsageTracker
-from backend.middleware.auth_middleware import get_current_user_optional
+from backend.middleware.auth_middleware import get_current_user_optional, get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -462,7 +462,8 @@ async def estimate_cost(
     service: str = Query(..., description="服务名称"),
     platform_count: int = Query(1, ge=1, description="平台数量"),
     items_per_platform: int = Query(10, ge=1, description="每平台采集数量"),
-    use_ai_optimization: bool = Query(False, description="是否使用AI优化")
+    use_ai_optimization: bool = Query(False, description="是否使用AI优化"),
+    current_user: dict = Depends(get_current_user),
 ):
     """估算采集成本"""
     try:

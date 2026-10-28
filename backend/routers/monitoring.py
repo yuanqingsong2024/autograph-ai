@@ -3,7 +3,8 @@
 提供监控指标和健康检查接口
 """
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Depends
+from backend.middleware.auth_middleware import get_current_user
 from typing import Optional, Dict, Any
 from datetime import datetime
 import logging
@@ -58,7 +59,7 @@ def check_redis_health() -> tuple[bool, Optional[str]]:
 
 
 @router.get("/api/v1/monitoring/health")
-async def health_check() -> Dict[str, Any]:
+async def health_check(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     健康检查接口
     
@@ -118,7 +119,8 @@ async def health_check() -> Dict[str, Any]:
 
 @router.get("/api/v1/monitoring/metrics")
 async def get_metrics(
-    service: Optional[str] = Query(None, description="服务名称过滤")
+    service: Optional[str] = Query(None, description="服务名称过滤"),
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
     获取监控指标
@@ -149,7 +151,8 @@ async def get_metrics(
 
 @router.get("/api/v1/monitoring/cost-summary")
 async def get_cost_summary(
-    period: str = Query("month", description="时间周期: day 或 month")
+    period: str = Query("month", description="时间周期: day 或 month"),
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
     获取成本摘要
@@ -180,7 +183,8 @@ async def get_cost_summary(
 
 @router.get("/api/v1/monitoring/alerts")
 async def get_alerts(
-    limit: int = Query(10, description="返回数量限制", ge=1, le=100)
+    limit: int = Query(10, description="返回数量限制", ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
     获取告警列表
@@ -211,7 +215,7 @@ async def get_alerts(
 
 
 @router.get("/api/v1/monitoring/system-info")
-async def get_system_info() -> Dict[str, Any]:
+async def get_system_info(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     获取系统信息
     
@@ -278,7 +282,8 @@ async def get_system_info() -> Dict[str, Any]:
 
 @router.post("/api/v1/monitoring/reset-metrics")
 async def reset_metrics(
-    period: str = Query("day", description="重置周期: day 或 month")
+    period: str = Query("day", description="重置周期: day 或 month"),
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
     重置监控指标（管理员功能）

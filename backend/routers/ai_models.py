@@ -9,7 +9,7 @@ from datetime import datetime
 from backend.services.ai_model_manager import get_model_manager, initialize_model_manager
 from backend.services.ai_adapters.base_adapter import AIModelError
 from backend.services.usage_tracker import get_usage_tracker
-from backend.middleware.auth_middleware import get_current_user_optional
+from backend.middleware.auth_middleware import get_current_user, get_current_user_optional
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai-models"])
 
@@ -254,7 +254,7 @@ async def get_usage_statistics(
 
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """健康检查"""
     try:
         manager = get_model_manager()

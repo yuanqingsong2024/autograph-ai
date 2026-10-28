@@ -744,7 +744,7 @@ async def validate_batch_operation(
 
 
 @router.get("/operations")
-async def get_supported_operations():
+async def get_supported_operations(current_user: dict = Depends(get_current_user)):
     """
     获取支持的批量操作列表
     

@@ -40,7 +40,7 @@ _ai_tasks_store = {}
 
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """健康检查"""
     model_manager = get_model_manager()
     models_count = len(model_manager.adapters)
@@ -732,7 +732,7 @@ async def optimize_image_prompt(
 
 
 @router.get("/config/styles")
-async def get_writing_styles():
+async def get_writing_styles(current_user: dict = Depends(get_current_user)):
     """获取写作风格列表（单一来源：SDK ContentGenerator）"""
     styles = get_content_generator().get_styles()
 

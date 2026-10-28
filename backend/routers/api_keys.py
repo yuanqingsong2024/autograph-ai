@@ -193,7 +193,7 @@ async def set_default_key(
 
 
 @router.get("/providers/list")
-async def get_providers():
+async def get_providers(current_user: dict = Depends(get_current_user)):
     """获取支持的提供商列表"""
     providers = [
         {

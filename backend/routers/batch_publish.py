@@ -318,6 +318,6 @@ def _get_platform_limits(platform: str) -> dict:
 
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """健康检查"""
     return {"status": "ok", "service": "batch-publish"}

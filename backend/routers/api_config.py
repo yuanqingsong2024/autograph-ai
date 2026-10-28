@@ -22,7 +22,7 @@ from backend.models.api_response import (
     ConfigValidationError,
     ConfigError
 )
-from backend.middleware.auth_middleware import get_current_user_optional
+from backend.middleware.auth_middleware import get_current_user, get_current_user_optional
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +151,7 @@ class APIConfigTestRequest(BaseModel):
 
 
 @router.get("/services")
-async def get_supported_services():
+async def get_supported_services(current_user: dict = Depends(get_current_user)):
     """获取支持的服务列表"""
     services = [
         {

@@ -29,7 +29,7 @@ router = APIRouter(prefix="/workflows", tags=["工作流管理"])
 
 
 @router.get("/meta/node-types")
-async def get_node_types():
+async def get_node_types(current_user: dict = Depends(get_current_user)):
     """获取可用的节点类型列表"""
     return {
         "status": "success",

@@ -471,7 +471,7 @@ async def get_content_stats(current_user: dict = Depends(get_current_user)):  # 
         raise HTTPException(status_code=500, detail=f"获取内容统计失败: {str(e)}")
 
 @router.get("/growth-stats")
-async def get_growth_stats_api():
+async def get_growth_stats_api(current_user: dict = Depends(get_current_user)):
     """获取增长率统计信息"""
     try:
         # 这里应该从数据库计算实际增长率

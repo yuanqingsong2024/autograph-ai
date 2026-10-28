@@ -118,6 +118,7 @@ async def get_trending_topics(
         le=100,
         description="返回数量，默认 20，最大 100"
     ),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取热门话题
@@ -202,7 +203,7 @@ async def get_trending_topics(
 
 
 @router.get("/sources", response_model=List[SourceStatus])
-async def get_available_sources():
+async def get_available_sources(current_user: dict = Depends(get_current_user)):
     """
     获取可用的数据源
 
@@ -233,7 +234,7 @@ async def get_available_sources():
 
 
 @router.get("/health", response_model=HealthCheckResponse)
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """
     健康检查
 
@@ -296,6 +297,7 @@ async def analyze_topics(
 async def refresh_trending_topics(
     platform: Optional[str] = Query(None, description="指定平台刷新，为空则全部"),
     limit: int = Query(20, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     手动刷新热门话题
@@ -327,7 +329,7 @@ async def refresh_trending_topics(
 
 
 @router.get("/trends/{keyword}")
-async def get_keyword_trends(keyword: str, limit: int = Query(10, ge=1, le=50)):
+async def get_keyword_trends(keyword: str, limit: int = Query(10, ge=1, le=50), current_user: dict = Depends(get_current_user)):
     """
     获取关键词相关趋势
 
