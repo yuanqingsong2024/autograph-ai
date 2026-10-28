@@ -9992,3 +9992,20 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
   - ⭐⭐ `:460` estimate **已是强鉴权 ⇒ 排除**；⭐⭐ §206 的「B5 六条」**已过期**（真实 8 条）
   - ⭐⭐ 弱点：`usage_and_cost.py:62` 的 `get_current_user_id` 是弱依赖 ⇒ 匿名恒以**用户 1** 读成本/配额数据
 - ⭐⭐ 门禁第 7 道断言清单（10 项）：`STATIC_PENDING==0` / `INTERSECTION==0` / `RUNTIME_OUTSIDE<=N` / `RUNTIME_200<=M` / `RUNTIME_500_C1` 独立线 / `GSC_CRED_USER_SCOPED==0`（串号结构断言）/ **关键路由单条 `==401`** / 每数标判据名 / 固定 DB 前置条件 / 变异 A·B·C（⭐⭐ C 只能用运行时探针判定）
+
+## §212.1 —— ✅ 核销读-B（`ce8bbd76`）＋ ✅ 核销 @qa `d469b302`（第⑩ 道 `break`→`continue`）＋ ⭐⭐ 当前真值
+- 落档提交：`da5c3ee1`
+- ✅ 读-B 核销：独立实跑探针 ⇒ `ANON_REACHABLE = 19`，`api-config` 两条已消失 ✅，`ai/providers` 也已消失 ✅（读-A 保持有效）
+- ✅ @qa `d469b302` 核销：隔离副本（`git archive HEAD` ＋ `pricing.json` ＋ 清 `__pycache__`）｜阳性对照 exit=0 ✅
+  变异（同时删 `api_response.py` 最终装配点 `:565` `reset_at` ＋ `:571` `contact_sales`）⇒ `REAL_EXIT=1` ✅ ⇒ **两字段各报 8 条 ⇒ `continue` 修法真实有效**
+- ⭐⭐ **当前真值（编排方 06:1x 实跑）**：
+  ```
+  APIRoute_TOTAL = 560 ｜ 静态 ZERO = 11（全白名单内）｜ 静态待处置 = 0
+  运行时可达总数（含白名单）= 19 ｜ ⭐⭐ 白名单外 = 14
+  白名单外明细：ai/usage/statistics(200)｜cost-stats×8(200)｜gsc/status(200)｜templates/list(200)
+                ｜content-optimization/admin/users(500 真·C1)｜gsc/connect(500 C2)｜gsc/sites(500 C2)
+  ⇒ ⭐⭐ 真·安全待处置 = 14 − 1（templates/list 待白名单登记）= 13
+  ```
+- ⭐⭐ **口径订正**：§207 / §210 的「白名单外 16」**口径已变**（那时 `api-config` 2 条 ＋ `ai/providers` 3 条仍在）⇒ **旧数字作废**
+- ⭐⭐ **且 §210 已证「同一份代码两次跑出 21 与 19」⇒ 这个数不是稳定量 ⇒ 只能作单调上界 ＋ 门禁必须固定 DB 前置条件**
+- ⭐⭐ **收口路径**：读-C −8｜读-D −2｜读-E −1｜白名单登记 −1 ⇒ **全做完 ⇒ 白名单外可达 = 0 且 C1 500 归零**
