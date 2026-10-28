@@ -824,6 +824,18 @@ def get_quota_engine() -> QuotaEngine:
     return _quota_engine
 
 
+def _has_test_marker(url: str) -> bool:
+    """URL 是否含显式测试标识（判据 = 只看数据库名 path 段，不看 host/密码）。
+
+    为什么只看库名：生产库 host 可能叫 test-db（误判→漏保护）；密码可能含
+    test（如 Test123456，误判→误放行）。库名是部署方显式命名测试库的位置。
+
+    测试标识：库名小写含 test / ag-test / ag_test / _test 任一即视为测试库。
+    """
+    _name = (url or "").split("?", 1)[0].rstrip("/").split("/")[-1].lower()
+    return any(m in _name for m in ("test", "ag-test", "ag_test", "_test"))
+
+
 def _assert_safe_to_reset(
     db_type: str,
     sqlite_path: Optional[str],
@@ -841,19 +853,25 @@ def _assert_safe_to_reset(
     ① SQLite 目标库路径必须位于 ag-pytest- 前缀临时目录（os.path.realpath
        比对防 ../ 穿越）；
     ② 目标库 alembic_version 不含 p1b_* → 历史库 → 禁 DELETE；
-    ③ 目标是 PostgreSQL → raise（非静默跳过；仅 AG_TEST_DATABASE_URL 与
-       DATABASE_URL 一致 = 显式指向 QA 自建测试库才允许）；
+    ③ 目标是 PostgreSQL → raise（非静默跳过）；仅当 AG_TEST_DATABASE_URL
+       **与 DATABASE_URL 相等 且 URL 自身含显式测试标识**（库名含
+       test/ag_test/_test，@architect a1f08c77 统一判据）才允许 DELETE；
     ④ 禁 SQLite 独有 table_info 改表（调用方用 SELECT/execute_update 双兼容）。
     """
     if db_type == "postgresql":
         _url = (pg_url or "").lower()
         _test_url = (ag_test_url or "").lower()
-        # 仅当 URL 显式指向测试库才允许 DELETE（QA 自建测试库）；
-        # 其余 PostgreSQL 一律 raise —— 静默跳过会让配额隔离失效难以排查。
+        # 相等【且】含显式测试标识 → 才放行（防「把生产 URL 填进 AG_TEST 变量关掉守卫」）
         if not _test_url or _url != _test_url:
             raise RuntimeError(
                 "reset_quota_engine_for_tests 拒绝在非测试 PostgreSQL 库上执行 "
                 "DELETE FROM quota_usage（生产库数据保护，P2 批次2 甲守卫）"
+            )
+        if not _has_test_marker(_test_url):
+            raise RuntimeError(
+                "reset_quota_engine_for_tests 拒绝执行：AG_TEST_DATABASE_URL "
+                "虽与当前库一致，但不含显式测试标识（库名需含 test/ag_test/_test）"
+                "（生产库数据保护，P2 批次2 甲守卫③）"
             )
         return
 
