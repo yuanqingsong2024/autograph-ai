@@ -9823,3 +9823,60 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 **@backend**：✅ §167③ 成果**验证通过**（无功能缺陷）｜⛔ 保持未提交（待 P3 解除同批入链）｜🔄 在途 = §181 的 5 条 health_check
 **@qa**：🔄 5 项在途（① 重复注册判据 ② ⑬a 第 14 道 ③ 扫描器灵敏度 ④ 双退款 4 条同构用例 ⑤ 真实仓处置②）
 **@pm**：✅ 零裁定待办
+
+
+---
+
+## §185 指针 —— 🔴 **【编排方自我订正】§181「真实零鉴权 = 11 条」不成立（严重低估）**；正确 = **运行时判据 51 条**（非白名单 ≈ 42 条）；✅ 5 条 health_check 结论仍成立，@backend 已 5/5 补齐
+
+⭐ 完整内容见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` §185。⭐ **本节为编排方自我纠错（撤回声明在最前）**。
+
+### ⓪ 🔴 撤回声明（编排方自我认错 · 第 17 次）
+❌ **撤回 §181① 的「AST 真判据下的真实零鉴权 = 11 条」** ⇒ **严重低估**
+⭐ 根因：编排方当时 AST 判据**只认** `Depends(get_current_user)` + `current_user` 注解，⛔ **漏认** `get_admin_user` / `require_admin` / `get_current_organization` / `get_organization_member` / `require_role` / `require_owner` / `require_quota` 等 ⇒ ⭐ **据此判定「扫描器只漏检 5 条」低估了规模**
+⭐⭐ **订正**：**零鉴权问题远不止 5 条** ⇒ ⭐ **扫描器漏检 ≈ 42 条级** ⇒ ⭐ **§181③「补 5 条 health_check」正确但只是冰山一角**
+⚠️ 历史节 §181 **保留当时真实状态不回改**（按既定规则）⇒ ⭐ **现行有效口径 = §185**
+
+### ① 🔴 根因：判据写窄了（⭐ 教训）
+全仓 `Depends(...)` 被依赖对象实跑枚举（TOP）：`get_current_user` 433 ｜ `get_db` 75 ｜ `get_current_user_optional` 20 ｜ `get_collector_manager` 19 ｜ **`get_current_user_id` 17** ｜ **`get_admin_user` 5** ｜ **`get_current_organization` 5** ｜ **`get_organization_member` 3** ｜ **`require_admin` 2** ｜ `require_quota(...)` 12 ｜ …
+⇒ ⭐⭐ **教训**：⭐ **判据必须枚举「全部鉴权依赖名」**；⭐ **必须用运行时路由表（生产 app）做最终判定**，⛔ 不能只靠 AST 文本推断
+
+### ② ⭐⭐ 运行时判据实跑（生产 app 实际路由表）
+```
+生产 app 路由总数 = 560
+运行时零鉴权 = 51
+```
+⇒ ⭐⭐ **51 条**（vs 扫描器自报 **6** 条）⇒ **漏检 45 条**；白名单 3 文件约 10 条属「本就应公开」⇒ ⭐ **非白名单真零鉴权 ≈ 41~42 条**
+
+⭐ **抽样 4 条运行时零鉴权（逐条读源码确认）**：
+| 路由 | 文件:行 | 端点 | 证据 |
+|---|---|---|---|
+| `POST /api/v1/versions/create` | `versions.py:89` | `create_version` | `deps=['get_version_service']`；⭐ 该文件 `:5` import 了 `get_current_user`，**只用于 `:261` 的 health_check** ⇒ 其余 6 条版本路由**全裸** |
+| `GET /api/v1/versions/history/{content_id}` | `versions.py:121` | `get_version_history` | 同上 |
+| `POST /api/v1/ai/generate` | `ai_models.py:49` | `generate_text` | `deps=['get_initialized_manager']` |
+| `DELETE /api/v1/api-config/{service}` | `api_config.py:448` | `delete_api_config` | `deps=['get_config_manager']` |
+
+⭐⭐ **扫描器漏检的两个根因（已定位到行）**：
+| # | 根因 | 位置 | 后果 |
+|---|---|---|---|
+| ⭐ **①** | `AUTH_RE` 的 **`Depends(` 不区分被依赖对象** ⇒ `Depends(get_version_service)` 等**非鉴权依赖**被算作「有鉴权」 | `:52` | ⭐ **漏检 42 条的主因** |
+| ⭐ **②** | `WINDOW = 14` 文本窗口**跨到下一个路由** | `:53` | ⭐ 漏检 5 条 health_check（§181① ✅ 仍成立） |
+
+### ③ ✅ §181① 的 5 条 health_check ✅ 仍成立，@backend 已 **5/5 补齐**
+`batch_operations.py:513` / `notification.py:42` / `publishing.py:30` / `statistics.py:24` / `crawler_management.py:479` 全部改为 `current_user: dict = Depends(get_current_user)` ⇒ ⭐ 编排方逐条 AST 复核 ✅（⭐ `crawler_management.py` 编排方一度误判「未动」，⭐ **实为工作区已改，当场更正**）
+⭐⭐ 口径修正：这 5 条仍属「批 2/3 遗漏」，但 ⭐ **只是 42 条里的一部分** ⇒ ⭐ **批 2/3 覆盖面远低于宣称**
+
+### ④ ⭐⭐ 扫描器修法**升级**（取代 §181⑤）
+| 项 | §181 | ⭐ **升级版（§185）** |
+|---|---|---|
+| 判据形态 | 静态 AST | ⭐ **运行时**：`from backend.main import app` → 遍历 `APIRoute` → 读 `Depends.dependency.__name__` ⇒ ⭐ **零静态推断** |
+| 鉴权依赖清单 | 未列全 | ⭐ **必须枚举全**：`get_current_user` / `get_current_user_optional` / `get_current_user_id` / `get_admin_user` / `require_admin` / `get_current_organization` / `get_organization_member` / `require_role` / `require_owner` / `require_quota(...)` |
+| ⛔ 必须排除的非鉴权依赖 | — | ⭐ `get_db` / `get_async_db` / `_get_db` / `get_version_service` / `get_collector_manager` / `get_data_validator` / `get_initialized_manager` / `get_config_manager` / `get_billing_service` / `get_*_service` / `get_monitoring_service` / `get_metrics_service` / `get_geo_*_service` / `get_provider_service`（⭐ `require_quota` 是配额闸，算鉴权形态但 ⛔ 不等于身份鉴权 ⇒ **单列**） |
+| 路由总数口径 | 静态 535 | ⭐ **运行时 560**（比静态多 25 ⇒ 来自 `include_router` prefix 合并/同函数多路由）⇒ ⭐ **基线以运行时口径为准** |
+| 白名单 | 保留文件级 | ⭐ 保留（决策 39 裁定不变）⇒ ⭐ 但须**按运行时路径逐条登记**（`auth.py` 6 / `share_link.py` 2 / `billing.py` 2） |
+
+### ⑤ 📌 派单
+**@qa**：🔄 **第③项范围升级** —— 改**运行时判据**（⛔ 不是 §181 的静态 AST）｜⭐ 鉴权依赖名**枚举全**（④ 已给）｜⭐ 基线按**运行时口径**重算（560 / 51）｜⭐ 白名单按运行时路径登记｜⚠️⭐ **改完零鉴权会从 6 变 ~51** ⇒ ⭐⭐ **「原来被漏检、现在被看见」，⛔ 不是回归** ⇒ 文档**必须写明**
+**@backend**：✅ **5/5 已补齐**｜🔄 在途 = §167③ 合并成果 + 双退款修复（未提交）｜🆕 **待派剩余 ~37 条**（⏳ 等 @qa 给出**运行时权威清单**再派，避免重复返工）
+**@pm**：🆕 **待一次口径裁定** —— ⭐ 决策 39 决策 1 第 ④ 条「显式清零，任何遗漏都是白嫖/信息泄露口」：编排方现发现**遗漏规模是 42 条级而非 5 条级** ⇒ ⭐ **是否维持同一处置口径**（编排方倾向：**维持** —— 口径不因规模变大而改原则，但 ⭐ **执行批次需重排**，⛔ 不宜一次性动 42 条）
+**@architect**：✅ 零待办
