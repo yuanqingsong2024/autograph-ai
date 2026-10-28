@@ -342,20 +342,18 @@ def main() -> int:
         # @backend 38b6b2e3 revert：移除 contract_handlers.py（生产本就正确——rfc7807
         # from_error 能正确产出契约响应，§90.2 实跑 5 档全合规）。故「AppException 专用
         # handler 未注册」不再视为缺陷；有效判据 = [4] 运行时行为（§92.5 形态断言）。
-        print("\n── [1] 可接住（运行时注册表：AppException 专用 handler 必须存在，§85 验收 C）──")
+        print("\n── [1] 可接住（信息性：§126 终版订正——注册表内容不再是判据，[4] 运行时为准）──")
         if AppException in registered_objs:
             handler = m.app.exception_handlers[AppException]
             hname = getattr(handler, "__name__", str(handler))
-            print(f"  ✅ AppException 已注册（handler={hname}）")
+            print(f"  ℹ️ AppException 已注册（handler={hname}）——合法实现路径之一")
         else:
-            failures.append(
-                "AppException 专用 handler 未注册（§85 验收 C：main.py 必须调用 "
-                "register_contract_handlers(app)；仅 Exception 兜底不够——专用 handler "
-                "的 RFC7807 形态是契约的一部分）"
-            )
+            # §126.1：注册与不注册都是【合法】实现（A 版注册 handler / B 版靠
+            # Exception 兜底 + from_error 均产出 RFC7807）→ 不再阻断。
+            # 有效判据 = [4] 运行时行为形态断言（扁平/B 版会被抓）。
             print(
-                "  ❌ AppException 专用 handler 未注册（§85 验收 C：生产 app 必须带 "
-                "专用 handler；删 register 调用 → 本条红）"
+                "  ℹ️ AppException 未注册（当前走 Exception 兜底 + from_error —— "
+                "合法实现路径；有效性由 [4] 运行时行为判定，此处仅信息）"
             )
 
         # ── [4] 运行时行为（§86.2/§92.5 —— 唯一有效判据：静态源码扫描被扁平版逃逸）──
