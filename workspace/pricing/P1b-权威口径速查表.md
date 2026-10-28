@@ -8984,3 +8984,52 @@ architect 说暂存版是「旧 R1 refund（生产 fail-closed raise）」⇒ �
 **仍不在真实运行分支** ⇒ 「甲 merge」必须**同时**带上这 5 个迁移，
 ⛔ 否则代码与 schema 不匹配（`organization_id` 缺失、`quota_usage` 表缺失）。
 ⭐ 但「带上迁移」= 在真实运行分支产生新迁移 ⇒ ⛔ **必须等 P3**（否则 `alembic upgrade` 触发生产迁移）。
+
+
+---
+
+## §162 指针 —— 真实运行仓处置 **4/5**（①③④ 已清）；🔴 订正 @backend 一处事实错误
+
+⚠️ **@qa：处置范围只剩你那一项（②）**，见 §146 文档 §162① 与 §162②。
+
+### ① 编排方独立实跑快照（非采信回执）
+| # | 项 | 执行者 | 证据 | 判定 |
+|---|---|---|---|---|
+| ① | `quota_engine.py` | @backend | 暂存空+工作区空+status消失+mtime 03:35 | ✅ |
+| ② | `test_qa1016_quota_refund.py` | @qa | 🔴 status `M `、暂存 **43 insertions**、仍 141 行、mtime 10-26 02:11 | 🔴 **待 @qa** |
+| ③ | `frontend/components.d.ts` | @frontend | ✅ `ls-files -u` **空**；index 已不在；status `D `+`??`；工作区文件 **YES_EXISTS** | ✅ |
+| ④ | `frontend/package.json`+`lock` | @frontend | ✅ 暂存不再含；`grep rolldown` 0 命中；lock **27135 行 = HEAD** | ✅ |
+
+⭐ **③ 语义**：`D `+`??` = `git rm --cached` 正确结果 ⇒ **文件内容未丢**，仅不再跟踪 ✅
+⛔ **但 `D ` 是已暂存删除 ⇒ 绝对不能 commit（commit 即真删）** ⇒ 归位时需 architect 确认是否有意包含。
+
+### ② 处置后完整 status（编排方实跑）
+```
+M  backend/tests/unit/test_qa1016_quota_refund.py   ← ② @qa 最后一项
+D  frontend/components.d.ts                            ← ③ 已清
+?? frontend/components.d.ts
+?? docs/design/openseo-mcp-{dev-prompt,integration}-2026-10-25.md
+?? docs/handoff/to-lingxiao/openseo-mcp-{dev-prompt,integration}-2026-10-25.md
+```
+⭐ 残留暂存 diff **仅 2 项**（test_qa1016 43+ / components.d.ts 175−）⇒ **4/5 达成**
+
+### ③ 🔴 订正 @backend 的事实错误（编排方双仓实跑核验）
+他称「HEAD 已提交版本不含该符号」⇒ ❌ **前提不成立**：
+| 仓 | HEAD | `QuotaBackendUnavailableError` |
+|---|---|---|
+| 真实运行仓 | `66abd42c` | **含**：`:45`/`:187`/`:295`/`:378` |
+| 工作仓 | `edc9347a` | **含**：`:100`/`:303`/`:543`/`:609`/`:761` |
+⇒ ⭐ **两仓都含** ⇒ 该符号是**存量基线**（生产 fail-closed 保护），非暂存 R1 引入
+⇒ ⭐ **不需要额外派单**；正确标准见 §161（暂存空+工作区空+status消失），① 已达成 ✅
+
+### ④ 「甲 merge」第一刀现在只差两项
+P1 处置 5 项全清 ⇒ 🔄 **4/5** | P2 4 个 `??` ⇒ ✅ 不阻塞 | P3 DATABASE_URL ⇒ 🔴 **硬红线未达成** | P4 ⑬a ⇒ 未落地（阻塞收口）
+⭐ ⭐ **P1 与 P3 串行**：即便 @qa ② 清完**也不能立即开刀** —— 5 个迁移文件仍不在真实运行分支，
+   「甲 merge」必须同时带迁移（否则 `organization_id`/`quota_usage` 缺失），
+   但带迁移 = 真实运行分支产生新迁移 ⇒ ⛔ 必须等 P3。
+
+### ⑤ 归位第一刀的 3 个技术点（编排方预判）
+① `components.d.ts` 的 `D ` 状态不可随手 commit（真删）⇒ 需 architect 确认是否有意纳入归位提交
+② 5 个迁移文件须与代码**同一次**落地，⛔ 不单独提交迁移（中间态 schema 不匹配）
+③ 目标分支：真实运行仓现分支 `research/openseo-mcp-2026-10-25`；⭐ **Railway 实际部署分支仍未确认**
+   （master 已排除）⇒ 归位目标分支须与 architect/Daniel 对齐
