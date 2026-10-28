@@ -7797,3 +7797,87 @@ $ git worktree list
 > ⭐ **① 拿到真实 DATABASE_URL 前，⭐ 全员禁生产库写操作、⭐ 禁跑 `alembic upgrade`**（⭐ PM 决策 38）
 > ⭐ **② 只读核验先行，⭐ 归位在后**（⭐ PM 决策 38）
 > ⭐ **③ ⭐⭐⭐ 【新增，⭐ 因发现 `railway.json` 的 `releaseCommand = alembic upgrade head`】拿到 DATABASE_URL 并完成只读核验前，⭐ 【任何人不得 merge/push 到部署分支】——⭐ 因为 push 本身就会触发生产库迁移。⭐ 且 merge 前必须先确认 Railway 面板实际部署分支。**
+
+---
+
+## §136 · PM 回执核销 + reset_at 门禁断言派工（⭐ 00:55）
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§136-PM回执核销与reset_at门禁断言派工.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ PM 那条回执的三项修订【全部已在文档生效、⭐ 不需重做】；⭐ 唯一问题是【AC-46 一处过时表述】；⭐ 而它提的 reset_at 甲方案【其实早已落地】——⭐ 实跑 5 档全非空，⭐ 现在就能加门禁断言。**
+
+### 136.0 ⭐⭐⭐⭐⭐ 那条回执是**旧快照**
+⭐ @pm 报「实时 HEAD=d05354d3」，⭐ 那个提交的时间是 **2026-10-28 08:12:54**（⭐ 当时确实实时，⭐ 但距今 16 小时）。⭐ **当前 HEAD = `d621bbb5`。**
+⭐⭐⭐ **⇒ 内容不是编造，⭐ 是【没消费到后续进展】；⭐ 但具体状态判断需逐条核实。**
+
+### 136.1 ⭐⭐⭐⭐⭐ 三项修订 —— **全部已在文档生效**
+| @pm 修订 | 实跑复核 | 裁决 |
+|---|---|---|
+| ⭐ ① 旧规格作废声明（§14.0） | ⭐ `P2-需求文档.md:44` 已含 | ✅ 生效 |
+| ⭐ ② `reset_at` 裁定 = 甲 | ⭐ `:42` 已含 | ✅ 生效（⭐ 且甲方案**已落地**） |
+| ⭐ ③ `contact_sales` 仅 403 档 | ⭐ `:43` 已含 | ✅ 生效 |
+| ⭐ ④ AC-46 回退标注 | ⭐ `:44` 已含 | ⚠️ 标注有误（136.2） |
+⭐⭐⭐ **⇒ 净结论：⭐ 本次回执【没有产生新施工需求】。**
+
+### 136.2 ⭐⭐⭐⭐⭐ AC-46 订正：「当前代码不存在」是 07:44~08:16 过时状态
+```bash
+$ grep -n 'register_contract_handlers' backend/main.py
+747:from backend.core.contract_handlers import register_contract_handlers
+748:register_contract_handlers(app)
+$ grep -n 'exception_handler(AppException)' backend/core/contract_handlers.py
+81:    @app.exception_handler(AppException)
+```
+⭐ **因果链**：`2517f505`（首落地）→ `38b6b2e3`（**07:44** revert，⭐ 确实删了）→ **`3ef5de8e`（08:16）已恢复** → `dfaca527`（补引导注释）
+⭐⭐⭐⭐⭐ **⭐ 关键：⭐ @pm 自己的文档正文 `:44` 就写对了，⭐ 只有回执文字用了旧状态。⭐ 这正是它承诺要修的那类问题（「回执文字必须与文档正文一致」），⭐ 这次是它自己的实例。**
+⭐ **建议**：⭐ `:44` 的「（2026-10-28 指挥官实跑最新）」→ ⭐ **去掉时间戳**（⭐ 会再次过期），⭐ 改成「⭐ 以 `git log -S 'register_contract_handlers(app)' -- backend/main.py` 为准」。
+
+### 136.3 ⭐⭐⭐⭐⭐ ⭐⭐⭐ `reset_at` 甲方案**早已落地**（@pm 误读了默认值）
+⭐ @pm 说「api_response.py:566 / main.py:696 硬编码 `""`」——⭐ **误读**：
+```
+backend/services/resource_quota.py:108   "reset_at": _next_month_first(),     ← 真实值（已填）
+backend/services/quota_engine.py:468,493,525,558,569  "reset_at": self._get_reset_date().isoformat(),  ← 真实 ISO ×9
+backend/models/api_response.py:566       "reset_at": _details.get("reset_at", ""),   ← 透传+默认值，★不是硬编码
+backend/main.py:715                      "reset_at": details.get("reset_at", ""),    ← 同上
+```
+⭐⭐⭐⭐⭐ **决定性实跑（打生产 app，⭐ 5 档全测）**：
+```
+limit     status=403 reset_at='2026-11-01'  ISO_OK  data_keys=8
+frozen    status=403 reset_at='2026-11-01'  ISO_OK  data_keys=8
+noorg     status=403 reset_at='2026-11-01'  ISO_OK  data_keys=8
+identity  status=401 reset_at='2026-11-01'  ISO_OK  data_keys=8
+quota     status=429 reset_at='2026-11-01'  ISO_OK  data_keys=7
+```
+⭐⭐⭐ **⇒ 甲方案【已完成】，⭐ 5 档全非空可解析，⭐ 「门禁要求非空且可解析 ISO」【现在就能加】。**
+⭐⭐⭐ **⭐ 顺带发现**：⭐ **429 档 data 只有 7 键（比 403 少 1）** —— 429 不填 `contact_sales`（⭐ PM 已裁定）⇒ ⭐ **新断言【不要把 `contact_sales` 列为必填】**。
+
+### 136.4 ⭐⭐⭐⭐⭐ 门禁现状：`reset_at` **当前无人把关**
+⭐ [4] 的字段断言只查 **6 个**：`("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url")` —— ⭐ **缺 `reset_at`**，⭐ 而 PM 决策 25 七项判据明确含「⑥ `reset_at` 非空」。
+⭐⭐⭐ **⭐ 顺带订正措辞：⭐ 「data 七字段」与代码不符（⭐ 实际 6 个）；⭐ 加了 `reset_at` 才是 7 个。**
+
+### 136.5 ⭐⭐⭐⭐⭐ 派工（⭐ 已投 @qa，⭐ 与 §134 合并成一条）
+⭐ **两件事、⭐ 顺序不可反**：⭐ ① §134 的 [1] 降级（3 行）→ ② [4] 加 `reset_at` 断言 → ③ 连跑 5 组。
+⭐⭐⭐ **⭐ 顺序约束原因**：⭐ 若先加断言而 [1] 未降级，⭐ 变异 A 会走 main.py Exception 兜底路径，⭐ **那条路径的 `data.reset_at` 未单独验证**，⭐ 可能红。
+⭐ **断言代码（⭐ @qa 可直接抄）**：
+```python
+                # ⭐ reset_at 必须非空且可解析为 ISO 时间（PM 决策 25 七项判据之一）
+                reset_at = data.get("reset_at")
+                if not reset_at:
+                    failures.append(f"{pathname}: reset_at 为空（§25 七项判据：真实重置时间）")
+                    print(f"  ❌ {pathname}: reset_at 为空（应填真实重置时间）")
+                else:
+                    try:
+                        datetime.fromisoformat(str(reset_at))
+                    except (TypeError, ValueError):
+                        failures.append(f"{pathname}: reset_at 非 ISO 时间：{reset_at!r}")
+                        print(f"  ❌ {pathname}: reset_at 非 ISO 时间：{reset_at!r}")
+```
+⭐ **验收从 4 组扩到 5 组**（⭐ 新增第 5 组 = 变异 D）：`| resource_quota.py:108 的 _next_month_first() 返回 "" | REAL_EXIT=1，5 档均报「reset_at 为空」 |`
+⭐⭐⭐ **⭐ 第 5 组是关键：⭐ 不做它就只是「加了个绿断言」，⭐ 不知道它【真的会抓】——⭐ 这正是本轮反复踩的坑（假护栏 vs 无效护栏）。**
+⭐ **不要动清单新增第 6 条**：⛔ 不要把 `contact_sales` 加进必填字段列表（⭐ 429 档不提供，⭐ 加了会红）。
+
+### 136.6 ⭐⭐⭐⭐⭐ 前端侧：**零改动**（@pm 待确认项已核实）
+⭐ `error-handler.ts:10` `formatResetAt` + `error-handler-p1a.spec.ts:455` 「P2 · 额度重置时间 reset_at 格式化（PM 甲方案，需吃 ISO 串）」+ `:466` 已测 ISO 串；⭐ `:482` 的 `reset_at: ""` **只是夹具输入值**，⭐ **没有任何对空串的特判**。
+⭐ **`contact_sales` 同理**：`pricingPlans.ts:55` / `error-handler.ts:514` → ⭐ 429 档缺它前端能正常处理。
+
+### 136.7 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 两条通用纪律（⭐ 本轮实证，已提请 @pm 采纳）
+> ⭐ **① 回执里凡引用「当前状态」，⭐ 附上 HEAD 短 hash。** —— ⭐ 本轮实证：⭐ @pm 回执【内容大多正确】，⭐ 但「当前代码不存在」是 **07:44~08:16 的过时状态**，⭐⭐⭐ **而它【自己的文档正文是对的】。⭐ 回执文字与文档正文不一致时，⭐ 编排方无法从回执判断哪边更新。**
+> ⭐ **② 看到「当前 X 不存在 / 当前已 Y」这类断言，⭐ 第一反应应是「⭐ 它说的是哪个 HEAD？」** —— ⭐ 先 `git log --format='%h %ad' --date=format:'%H:%M' -1 <hash>` 确认时间，⭐ 再决定要不要核实。
