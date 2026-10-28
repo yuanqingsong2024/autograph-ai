@@ -616,3 +616,74 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 | `workspace/pricing/P1a-实现契约.md` | 已拍板实现契约（checker 签名、判定式、归属边界），本文档对齐引用 |
 | `workspace/pricing/PM-决策记录.md` | 21 条产品决策权威来源，本文档逐条对齐 |
 | `scripts/p1a_contract_check.py` | 契约机械校验（双向反向验证过），作为 §3.4 验证方法落地形态 |
+
+---
+
+## 17. P2 架构侧方案（G/H/I，2026-10-28 裁定）
+
+> **口径事实源**：`workspace/pricing/P2-需求文档.md`（PM 定稿 AC-P2-01~31）+ `P1b-权威口径速查表.md`（§0~§93，冲突时以速查表为准）。
+> **本节省为架构侧方案/口径裁定**：`backend/services/**`/`backend/models/**`/`backend/alembic/**` 属 @backend，落地代码由其执行；@architect 不直接改。
+
+### 17.1 任务 G：双 PLAN_NAMES_CN 副本收敛（AC-P2-19 / AC-P2-20）
+
+#### 17.1.1 现状实跑（2026-10-28）
+
+- **唯一定义已成立**：`backend/services/resource_quota_service.py:46` 是 `PLAN_NAMES_CN` 全仓唯一字典定义（free→免费版 / pro→专业版 / agency→代理版 / enterprise→企业版）；
+- **委托引用已成立**：`backend/services/resource_quota.py:52-55` 的 `_cn_plan_name()` 函数内 `from backend.services.resource_quota_service import PLAN_NAMES_CN`（**函数内延迟 import**，避免模块顶层循环依赖），返回 `PLAN_NAMES_CN.get(plan_id, plan_id)`；
+- 引用方（7 文件）：`exceptions.py` / `main.py` / `api_response.py` / `content_optimization.py` / `resource_quota_service.py` / `resource_quota.py` / `test_p1b_quota_contract.py`——**均无第二份字典定义**。
+
+#### 17.1.2 裁定
+
+- **AC-P2-19 已满足（无需代码改动，仅需测试锁）**：唯一来源 = `resource_quota_service.PLAN_NAMES_CN`；委托引用方式 = `_cn_plan_name()` 函数内延迟 import（保持，符合循环依赖规避）；
+- **AC-P2-20（漂移测试）待加**（归属 @qa 加测试，@architect 出规格）：
+  - 测试 1（同源断言）：`resource_quota._cn_plan_name("free") == resource_quota_service.PLAN_NAMES_CN["free"]`，且遍历 4 档（free/pro/agency/enterprise）都相等——**代码级阻断**（非源码文本包含式判据）；
+  - 测试 2（行为断言）：`resource_quota` 抛 `PlanLimitExceededError(plan_id="free")` → 响应体 `data.plan == "免费版"`（运行时行为，走生产 app TestClient，`raise_server_exceptions=False`）；
+  - **不要求**新增「改一处→两路径同步」的变异测试（成本 > 收益），用测试 1 的同源断言即可防回归。
+
+### 17.2 任务 H：生产库迁移状态核验的架构/口径裁定（配合 @backend 任务 C）
+
+#### 17.2.1 实跑证据（2026-10-28，本地源码树）
+
+- **alembic 链单一 head**：`p1b_saved_keywords_org_v1`（39 个版本，无分叉）；
+- **P1b 两迁移预期序列**（供只读比对）：
+  ```
+  ... → p1a_publish_org_id_v1 → p1a_org_ownership_v1 → p1a_publish_batch_id_v1
+       → p1b_quota_usage_v1 → p1b_saved_keywords_org_v1 (HEAD)
+  ```
+  - `p1b_quota_usage_v1`（`2026_10_28_p1b_quota_usage.py`）= 建 `quota_usage` 表（决策 24 权威源）；
+  - `p1b_saved_keywords_org_v1`（`2026_10_28_p1b_saved_keywords_org.py`）= `saved_keywords.organization_id` 列 + 索引 + 回填；
+- **生产 PG 需核对**：`alembic_version` 表当前版本是否 = `p1b_saved_keywords_org_v1`（已上线）或至少 ≥ `p1b_quota_usage_v1`（部分上线）；
+- **@backend 只读探测顺序**：先读 `backend/core/database_config.py` 确认真实 `DATABASE_URL` 路径（⛔ 禁凭目录名猜）→ 只读 `SELECT version_num FROM alembic_version` → 比对上述序列。⛔ 严禁对生产 PG 做任何写操作。
+
+#### 17.2.2 「待 Daniel 授权」上线计划裁定
+
+- **若生产版本 < `p1b_quota_usage_v1`（未迁移）**：
+  1. **方案形态**：准备一次性上线包（`alembic upgrade head` 针对生产 PG），但 **⛔ 不执行**——由 Daniel 亲手在授权窗口执行（Daniel 红线：不擅自上线/切 live）；
+  2. **前置验收（Daniel 执行前）**：本地/隔离库全量回归绿（已 1181 passed）+ 门禁全绿 + `alembic upgrade head --sql` 生成 SQL 审阅（只读、不连生产）；
+  3. **上线后验收（@backend 只读）**：`alembic_version` = `p1b_saved_keywords_org_v1`，`quota_usage` 表存在、`saved_keywords.organization_id` 列存在；
+  4. **回滚路径**：`alembic downgrade p1a_publish_batch_id_v1`（回到 P1a 链尾）——仅在 Daniel 决策下执行，不默认准备。
+
+### 17.3 任务 I：双导入路径根治分批评估（AC-P2-16~18）
+
+#### 17.3.1 现状（实跑）
+
+- `from backend.core.*` = 204 处；`from core.*` = 73 处 / 37 文件；`backend/core/` 4 文件自循环（settings/organization_deps/database_config/compat_db）；
+- 真根因：同一份 `backend/core/exceptions.py` 被加载成两个模块对象 → `api_response.py:541 isinstance` 只认 `backend.core` 版 → `core.*` 路径抛异常 → **500 + data/details 全丢**（§74 实锤）；
+- 根治方向 = 仓级统一前缀 `from core.*` → `from backend.core.*`（73 处/37 文件）。
+
+#### 17.3.2 分批方案（评估 + 影响面 + 回归风险）
+
+| 批 | 内容 | 影响面 | 回归风险 | 依赖 |
+|---|---|---|---|---|
+| 批 1（零风险） | `main.py:135` `db_manager` 收敛 + `main.py:623` core 版 `QuotaExceededError` 收敛 | main.py 2 行 | 低（改动最小，先消除单例分裂第一现场） | 无 |
+| 批 2 | `backend/core/` 包内部 4 文件自循环收敛到 `backend.core` | core 包 4 文件 | 中（包内部相互引用，需从最底层 settings 开始） | 批 1 完成 |
+| 批 3 | services/ 8 文件（含 `workflow_engine` ×2 / `website_audit_service` 等）收敛 | services 8 文件 | 中（服务层被多处引用，需每批改完跑全量） | 批 2 完成 |
+| 批 4 | routers/ 14 文件收敛 | routers 14 文件 | 中高（路由层改动面大，需逐路由回归） | @backend 高危 DELETE 守卫先落地（防误删/越权放大） |
+| 批 5（收尾） | 全仓复扫 `rg -c "from core\."` = 0 + `pytest` 全量 | 全仓 | 低（机械验证） | 批 1-4 完成 |
+
+#### 17.3.3 关键约束
+
+- **⛔ 禁止用「去掉 sys.path 里的 backend/」解决**（73 处 `from core.*` 直接 ImportError 全炸）——必须逐文件改前缀；
+- **⛔ 过程中禁止新增第三方导入路径**（不引入 `services.xxx` 等新形态，统一 `backend.*`）；
+- **每批验收**：该批文件 `rg -c "from core\."` = 0 + 改完跑全量 pytest（防 mock 污染）；
+- **与 P0.5 批次 1 第 6 项关系**：本任务 I = P0.5 批次 1 第 6 项的详细分批落地评估，归属 @backend 执行、@qa 加门禁（与第⑩道同批接入 `p1a_stage_gate.py`）。
