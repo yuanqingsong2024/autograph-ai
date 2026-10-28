@@ -254,6 +254,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { User, Lock, Message } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
+import { resolveRedirectTarget } from "@/utils/navigation";
 
 const route = useRoute();
 const router = useRouter();
@@ -325,17 +326,10 @@ const handleLogin = async () => {
       try {
         await userStore.login(loginForm);
         // 登录成功后回跳 redirect（守卫/拦截器在未登录时已把目标路径放入 query）；
-        // 无 redirect 或非站内路径时回首页，避免开放重定向
+        // resolveRedirectTarget 仅接受站内绝对路径（防开放重定向），无 redirect 回首页
         const redirectTarget = route.query.redirect;
-        const fallback = "/";
         setTimeout(() => {
-          const target =
-            typeof redirectTarget === "string" &&
-            redirectTarget.startsWith("/") &&
-            !redirectTarget.startsWith("//")
-              ? redirectTarget
-              : fallback;
-          router.push(target);
+          router.push(resolveRedirectTarget(redirectTarget));
         }, 500);
       } catch (e) {
         log.error("Login Error:", e);

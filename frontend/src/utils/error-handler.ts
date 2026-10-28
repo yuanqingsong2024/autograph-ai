@@ -6,6 +6,18 @@
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { getPlanName } from "@/utils/planNames";
 
+/**
+ * 格式化额度重置时间（reset_at）。
+ * 后端契约（P2 §四）：甲方案 = 填真实重置时间 ISO 串；未配置时仍可能为空串。
+ * 前端安全处理：空串/非法值 → 返回 null 不展示；ISO 串 → 格式化为「M 月 D 日」。
+ */
+function formatResetAt(resetAt?: string): string | null {
+  if (!resetAt) return null;
+  const date = new Date(resetAt);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+}
+
 // ==================== 类型定义 ====================
 
 /** HTTP 状态码映射 */
@@ -477,8 +489,9 @@ export function showFriendlyError(
     if (planCn) {
       detailParts.push(`当前套餐：${planCn}`);
     }
-    if (quotaData.reset_at) {
-      detailParts.push(`额度将于 ${quotaData.reset_at} 重置`);
+    const resetAtText = formatResetAt(quotaData.reset_at);
+    if (resetAtText) {
+      detailParts.push(`额度将于 ${resetAtText} 重置`);
     }
     if (detailParts.length > 0) {
       fullMessage += `\n${detailParts.join("；")}`;

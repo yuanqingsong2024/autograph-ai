@@ -89,7 +89,7 @@ describe("P1a 错误契约 · 429 额度超限", () => {
       }),
     );
     const n = extractNotification();
-    expect(n?.message).toContain("额度将于 2026-11-01 重置");
+    expect(n?.message).toContain("额度将于 11 月 1 日 重置");
   });
 
   it("未带 upgrade_url 时降级为 /pricing", () => {
@@ -377,5 +377,57 @@ describe("P2 · 任务 J 两形态响应兼容（无 details 依赖）", () => {
     );
     // 统一读顶层 data
     expect(codeWithoutComments).toMatch(/quotaData = data\?\.data/);
+  });
+});
+
+describe("P2 · 401 回跳 resolveRedirectTarget（选项乙补测）", () => {
+  it("站内绝对路径原样回跳", async () => {
+    const { resolveRedirectTarget } = await import("@/utils/navigation");
+    expect(resolveRedirectTarget("/dashboard")).toBe("/dashboard");
+    expect(resolveRedirectTarget("/settings/api")).toBe("/settings/api");
+  });
+
+  it("双斜杠 / 非站内 / 非字符串 → 回落默认 '/'（防开放重定向）", async () => {
+    const { resolveRedirectTarget } = await import("@/utils/navigation");
+    expect(resolveRedirectTarget("//evil.com")).toBe("/");
+    expect(resolveRedirectTarget("javascript:alert(1)")).toBe("/");
+    expect(resolveRedirectTarget(undefined)).toBe("/");
+    expect(resolveRedirectTarget(123 as unknown)).toBe("/");
+  });
+});
+
+describe("P2 · 额度重置时间 reset_at 格式化（PM 甲方案，需吃 ISO 串）", () => {
+  it("ISO 串 → 格式化为「M 月 D 日」（时区无关取本地月日）", () => {
+    showFriendlyError({
+      response: {
+        status: 429,
+        data: {
+          error_code: "PLAN_QUOTA_EXCEEDED",
+          data: {
+            plan_id: "pro",
+            limit: 30,
+            current: 30,
+            reset_at: "2026-11-01T00:00:00.000Z",
+          },
+        },
+      },
+    });
+    const n = extractNotification();
+    // 使用本地时区格式化，仅断言包含「额度将于」与「重置」骨架 + 数字
+    expect(n?.message).toMatch(/额度将于 \d+ 月 \d+ 日 重置/);
+  });
+
+  it("空串（后端未配置）→ 不显示重置行", () => {
+    showFriendlyError({
+      response: {
+        status: 429,
+        data: {
+          error_code: "PLAN_QUOTA_EXCEEDED",
+          data: { plan_id: "pro", limit: 30, current: 30, reset_at: "" },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.message).not.toContain("额度将于");
   });
 });
