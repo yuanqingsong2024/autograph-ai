@@ -101,10 +101,7 @@ def run_migrations_online() -> None:
     """在线模式 — 连接数据库并执行迁移"""
     section = config.get_section(config.config_ini_section, {})
     # QA R9 BUG-047: PG 会话时区强制 UTC（迁移里的 server_default CURRENT_TIMESTAMP / 回填同样按 UTC）
-    try:
-        from backend.core.db_timezone import pg_utc_connect_args
-    except ImportError:  # pragma: no cover
-        from core.db_timezone import pg_utc_connect_args
+    from backend.core.db_timezone import pg_utc_connect_args
     connectable = engine_from_config(
         section,
         prefix="sqlalchemy.",

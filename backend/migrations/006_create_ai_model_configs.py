@@ -12,12 +12,12 @@ import os
 import sys
 from pathlib import Path
 
-# 添加项目根目录到Python路径
-project_root = Path(__file__).parent.parent
+# 添加项目根目录到Python路径（仓库根，双导入收敛：core/services 统一 backend.* 前缀）
+project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from sqlalchemy import text
-from core.database import engine, SessionLocal
+from backend.core.database import engine, SessionLocal
 from dotenv import load_dotenv
 
 # 加载环境变量
