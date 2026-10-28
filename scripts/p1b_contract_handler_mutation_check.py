@@ -82,6 +82,21 @@ def _run_gate(copy_root: pathlib.Path) -> tuple[int, str]:
     return proc.returncode, (proc.stdout or "")
 
 
+def _run_pytest(copy_root: pathlib.Path, node_id: str) -> tuple[int, str]:
+    """在副本根跑单个 pytest 节点（变异 E/F/G 用：重复注册测试期望 FAILED）。"""
+    env = dict(**__import__("os").environ)
+    env["PYTHONPATH"] = f"{copy_root}:{copy_root / 'backend'}:{SDK_DIR}"
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", node_id, "-q", "--no-header",
+         "-p", "no:cacheprovider", "--tb=no", "-W", "ignore::DeprecationWarning"],
+        cwd=copy_root,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    return proc.returncode, (proc.stdout or "")
+
+
 def _mutate(path: pathlib.Path, old: str, new: str) -> None:
     """锚点断言 + 替换（防静默失败：锚点不在 → 直接报错）。"""
     src = path.read_text(encoding="utf-8")
@@ -209,13 +224,51 @@ def run() -> int:
             print(f"        （红条数 = {n}，含 reset_at/contact_sales 断言命中）")
         shutil.rmtree(root, ignore_errors=True)
 
+        # ── 变异 E/F/G（§144）：重复注册判据防假绿 —— 注入「物理副本双注册」→
+        #    test_no_duplicate_registration_across_dual_imports 必须 FAILED。
+        #    §144 实锤：旧判据用 "core.exceptions" in module 识别双份 → 对新模块名
+        #    （F）/物理副本（G）假绿。修后判据 = 类名 + 源码内容 sha256 → 三变异全红。──
+        DUP_TEST = "backend/tests/unit/test_p1b_quota_contract.py::test_no_duplicate_registration_across_dual_imports"
+        dup_cases = [
+            # (label, 副本文件路径, 注入 import 语句, 注入注册语句)
+            ("E", "backend/core/exceptions_alias.py",
+             "from backend.core.exceptions_alias import QuotaExceededError as _CoreQuotaExceededError",
+             "app.add_exception_handler(_CoreQuotaExceededError, quota_exceeded_handler)"),
+            ("F", "backend/core/exc_dup.py",
+             "from backend.core.exc_dup import QuotaExceededError as _DupQuotaExceededError",
+             "app.add_exception_handler(_DupQuotaExceededError, quota_exceeded_handler)"),
+            ("G", "backend/exceptions.py",
+             "from backend.exceptions import QuotaExceededError as _HistQuotaExceededError",
+             "app.add_exception_handler(_HistQuotaExceededError, quota_exceeded_handler)"),
+        ]
+        for label, dup_path, imp_stmt, reg_stmt in dup_cases:
+            root = _make_copy(tmp)
+            # 物理副本：复制 exceptions.py 到目标路径（E/F/G 三种形态）
+            src_exc = root / "backend" / "core" / "exceptions.py"
+            dst_exc = root / dup_path
+            dst_exc.parent.mkdir(parents=True, exist_ok=True)
+            dst_exc.write_bytes(src_exc.read_bytes())
+            # 注入：main.py 的 register_contract_handlers(app) 之后加 import + 注册
+            main_py = root / "backend" / "main.py"
+            _mutate(
+                main_py,
+                "register_contract_handlers(app)",
+                f"{imp_stmt}\n{reg_stmt}\nregister_contract_handlers(app)",
+            )
+            rc, out = _run_pytest(root, DUP_TEST)
+            status = "✅" if rc != 0 else "❌（漏检=假绿）"
+            print(f"变异 {label}  重复注册物理副本   → pytest_rc={rc}  期望FAILED  {status}")
+            if rc == 0:
+                problems.append(f"变异 {label} 期望重复注册测试 FAILED，实际 passed（判据未识破物理副本）")
+            shutil.rmtree(root, ignore_errors=True)
+
     print()
     if problems:
         print("❌ 变异自测未通过：")
         for p in problems:
             print(f"  ▸ {p}")
         return 1
-    print("✅ 变异自测全部符合期望（阳性对照绿 + A 绿 + B/C 红且红在正确原因）—— 门禁有效")
+    print("✅ 变异自测全部符合期望（阳性对照绿 + A 绿 + B/C 红 + D/E/F/G 红且红在正确原因）—— 门禁有效")
     return 0
 
 
