@@ -8327,3 +8327,60 @@ contact_sales 在 429 档必须【键不存在】，不是值为 None
 | ⭐ 6 | ⭐ **归位（甲：分阶段 merge）** | ⭐ @backend + @architect | ⭐⭐⭐ 等第5项 |
 ⭐⭐⭐⭐⭐ **⭐⭐ 第 5 项是整个归位链的【唯一外部依赖】——⭐ 编排方这边【已无技术阻塞】，⭐ 剩下的是【凭据与授权】。⭐**
 ⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 而在等 DATABASE_URL 的同时，⭐【可验证的部分】全部可以继续推进：⭐ 门禁链（⭐ 已闭环）、⭐ 契约断言（⭐ 第2项）、⭐ P2批次2甲/乙（⭐ 第3项）。⭐⭐ ⭐ ⇒ 【不必把可验证的部分押在不可验证的部分上】。⭐**
+
+---
+
+## §143 · ⭐⭐⭐ 门禁断言盲区实锤 —— 「顶层 data 七字段 ✅ 已覆盖」是复述注释，不是断言事实
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§143-门禁断言盲区实锤-七字段未兑现.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ 变异法实锤 —— ⭐ 门禁【删掉 `reset_at` 与 `contact_sales` 后依然 REAL_EXIT=0 全绿】，⭐ ⇒ 对这两个字段【完全没有断言】。⭐**
+
+### 143.1 ⭐⭐⭐⭐⭐ 决定性证据（⭐ 隔离副本，⭐ ⛔ 不碰工作区）
+⭐ **变异 D2（⭐ 最终装配点 `backend/models/api_response.py` 删两字段）：⭐**
+```
+limit  status=403 keys=[current,limit,plan,plan_id,quota_type,upgrade_url]  reset_at=False contact_sales=False
+noorg  status=403 keys=[current,limit,plan,plan_id,quota_type,upgrade_url]  reset_at=False contact_sales=False
+quota  status=429 keys=[current,limit,plan,plan_id,quota_type,reset_at,upgrade_url] reset_at=True contact_sales=False
+门禁同一副本：REAL_EXIT=0   ← ⭐⭐⭐ 全绿
+```
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 门禁 `scripts/p1b_contract_handler_check.py:283` 的断言 tuple 只有 6 个字段：⭐**
+```python
+for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
+```
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ `reset_at` 与 `contact_sales` 【完全不在断言范围】。⭐ 「七字段」只写在脚本注释里。⭐**
+
+### 143.2 ⭐⭐⭐⭐⭐ 字段来源全景（⭐ 本轮新查明）
+| 档位 | 路径 | `reset_at` 来源 | `contact_sales` 来源 |
+|---|---|---|---|
+| ⭐ 403 | RFC7807 `from_error` | ⭐ `api_response.py:565`（⭐ **D2 打点**） | ⭐ `api_response.py:571`（⭐ **D2 打点**） |
+| ⭐ 403 | 异常层 details | `resource_quota.py:108` `_next_month_first()` | `resource_quota.py:107` `contact_email` |
+| ⭐ 429 | 扁平 `quota_exceeded_handler` | `main.py:715` / `exceptions.py:198` `_reset.isoformat()` | ⭐ ⭐ **无（⭐ 键不存在，⭐ 符合口径）⭐** |
+| ⭐ 401 | RFC7807 | `api_response.py:565` | `api_response.py:571` |
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 正确打点是【最终装配点】，⭐ 不是异常构造点 —— ⭐ 异常构造点被响应层 `.get(..., 默认值)` 兜底了。⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ 精确口径：⭐ `contact_sales` 在 403 档的值是 None 或 email 字符串（⭐ 取决于 `SALES_CONTACT_EMAIL` 是否配置）；⭐ 在 429 档【键必须不存在】。⭐⭐**
+
+### 143.3 ⭐⭐⭐⭐⭐ 与 §141 口径的关系
+✅ 一致，⭐ 且本轮把口径从「文档声明」升级为「机器可验证的断言缺口」。
+⭐ 403=8键/429=7键 ✅ 实跑复核通过｜`reset_at` ISO 日期串 ✅ 来源已查明｜`contact_sales` 429 档无键 ✅ 实跑复核通过
+
+### 143.4 ⭐⭐⭐⭐⭐ 派单（⭐ @qa，⭐ §141.5 加强版）
+⭐ **必改 3 处：⭐**
+1. ⭐ `scripts/p1b_contract_handler_check.py:283` —— tuple 6→7（⭐ 加 `reset_at`）+ ⭐ 分档加 `contact_sales`（⭐ 403 必须有键，⭐ 429 必须无键）；⭐ `reset_at` 要断言【非空 + 可 `date.fromisoformat()` 解析】（⭐ 键存在但值为 `""` 也是缺陷）
+2. ⭐ `backend/tests/unit/test_p1b_quota_contract.py:402` —— 同口径补齐
+3. ⭐ `scripts/p1b_contract_handler_mutation_check.py` —— ⭐⭐ 加【变异 D】（⭐ 删 `api_response.py` 两字段 ⇒ 门禁必须红）+ ⭐⭐ 补【阳性对照】（⭐ 锚点不命中必须报错退出，⭐ 不能静默通过）
+⭐⭐⭐⭐⭐ **⭐⭐ ⚠️ 变异 D 打点【必须】是 `api_response.py`（⭐ 最终装配点），⭐ 【禁止】打 `resource_quota.py` —— ⭐ 打错会得到「变异生效但门禁仍绿」的【假阴性】，⭐ 误判「门禁不用改」。⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 变异 D 【必须红】。⭐ 如果它绿了，⭐ 说明打点位置错了（⭐ 回 §143.4 重来）⭐ —— 【不要】把它改成"期望 0"来"通过"。⭐⭐ ⭐**
+
+### 143.5 ⭐⭐⭐⭐⭐ 编排方纪律复盘
+⭐⭐⭐⭐⭐ **⭐⭐ 【本轮方法论收获】：⭐ 「回执说已覆盖」≠「代码已断言」。⭐⭐**
+⭐⭐⭐⭐⭐ qa 回执「顶层 data 七字段 ✅ 已全覆盖」—— ⭐ 这句【本身不是编造】，⭐ qa 读到的是【脚本注释里的「顶层 data 七字段」】，⭐ 且 qa 自己也跑过 MUT_EXIT=0 的三变异（⭐ 但那三个【没有一个动这两个字段】）。⭐⭐ 两件事都「为真」，⭐ 拼在一起却导出【假结论】。
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 已落 `gate-script-self-test-safety` skill 新规则：⭐ 「A passing mutation suite proves the gate catches【what the suite mutates】, not that the gate asserts【everything】. ⭐ 断言覆盖面必须【独立枚举 + 逐字段变异】验证，⭐ 不能用【脚本注释】或【已有变异全绿】推断。」⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ 这条与 §141.10 是同一族：⭐ 【注释、文档、回执都是【意图】，⭐ 只有变异法能证明【事实】】。⭐⭐**
+
+### 143.6 ⭐⭐⭐⭐⭐ 当前状态
+```
+后端全量 1217 passed/0failed/34skipped/2xfailed ✅  门禁⑩ GATE10_EXIT=0 ✅
+门禁fast FAST_EXIT=0(13道) ✅  变异自测 MUT_EXIT=0(A绿B红C红) ✅  ← ⭐ 但缺变异 D
+卫生 0 ✅  审计 0 ✅  契约 40 passed ✅  工作区完全干净 ✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 下一步只有一件事：⭐ @qa 补 2 个字段的断言 + 变异 D。⭐⭐ 这一步做完，⭐ 「七字段」才从【注释里的字】变成【机器守得住的契约】。⭐⭐**
