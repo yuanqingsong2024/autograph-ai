@@ -10137,3 +10137,14 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐ **归属澄清**：⭐⭐ PM 决策 50 落点写「@qa 改探针 v3」，⭐⭐ 但该文件属编排方且 DM 已写「⛔ 不要改它」⇒ ⭐⭐ **编排方自己实现 v4**，⭐⭐ 交付【已验证判据】给 @qa 接门禁
 - 🔴 **读-G 仍未修**：⭐⭐ `a7bba215` 未改 `gsc_auth.py` ⇒ ⭐⭐ 假依赖探针仍报 `FAKE get_current_user_id @ gsc_auth.py:59` + 2 条 PROTECTED ⇒ ⭐⭐ **唯一剩余真缺陷（P0）**
 - ⭐⭐ 门禁第 7 道（决策 50 裁 2）：⭐⭐ 断言 A「白名单外**安全类** == 0」（⭐⭐ 现为 0）＋ 断言 B「白名单外 == 0」（⭐⭐ 需读-G 修完 `/connect`）⇒ ⭐⭐ 两断言**禁相加**
+
+## §228 —— 🔴 `c7e70ee7` 回归用例对原缺陷【零鉴别力】｜⭐⭐ 原缺陷精确条件已订正
+- 落档提交：`08fc638d`
+- ⭐⭐⭐⭐ **`c7e70ee7` 的 3 条用例在【原缺陷形态】下依然「3 passed」⇒ 假绿 ⇒ 零鉴别力**（⭐⭐ 编排方 06:4x 实测）
+  - ⭐⭐ 根因：⭐⭐ `dependency_overrides[get_current_user]` **短路了整条依赖链** ⇒ 守卫拿到 dict ⇒ 永远走不到「依赖对象是 coroutine」那条路；⭐⭐ 匿名用例也因 `get_current_user` 先抛 401 而根本没进守卫函数体
+- ⭐⭐⭐⭐ **⭐⭐ 订正原缺陷的精确条件（比原说法窄得多）**：⭐⭐ **不是「class body」本身有问题**，⭐⭐ 而是「class body 内的 `Depends(X)`，X 是【同一个 class 内定义的 staticmethod】」⇒ 描述符未绑定 ⇒ 500；⭐⭐ class body 内引用**模块级真函数**⇒ **HTTP 200，完全正常**
+  - ⭐⭐ ⇒ ⭐⭐ @backend 的修法（整体移出 class）**结论正确、修法正确** ✅（⭐⭐ 只是原先对根因描述过宽）
+- ⭐⭐⭐⭐ **有鉴别力的判据 A（已实测三变体对照 ✅）**：`inspect.signature(guard).parameters["current_user"].default.dependency` ⇒ `assert inspect.iscoroutinefunction(call)`
+  - ⭐⭐ 真缺陷 ⇒ `call` 是 `<staticmethod(...)>` ⇒ `iscoroutinefunction = False` ⇒ **报红** ✅｜正确写法 ⇒ 真函数 ⇒ `True` ⇒ 保持绿 ✅
+- 🔴 **另一处独立发现**：⭐⭐ admin 身份打 `/api/v1/content-optimization/admin/users` ⇒ **500**「'str' object has no attribute 'isoformat'」⇒ ⭐⭐ **不是鉴权缺陷**（守卫已放行）而是业务代码异常 ⇒ ⭐⭐ 探针 v4 会把它归 C1 ⇒ ⭐⭐ **C1 需再分一层（守卫崩溃 vs 业务异常）** ⇒ ⭐⭐ 待裁
+- ⭐⭐ ⭐⭐ 顺带：⭐⭐ `c7e70ee7` 的「admin → 200」用例在**当前代码**上其实**不成立**（实跑是 500）⇒ ⭐⭐ 也是零鉴别力的一部分
