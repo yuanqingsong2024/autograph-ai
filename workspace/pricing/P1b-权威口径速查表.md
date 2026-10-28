@@ -820,7 +820,7 @@ redis_enabled = False
 `quota_engine.py` 传 plan、`quota_middleware.py` 传 plan）。
 
 **纪律强化**：判定「停滞/未动手」**必须** `session_search` 查对方会话，
-git 状态**只能作为辅证**。本条与既有教训「只��� git 误判」互为镜像：
+git 状态**只能作为辅证**。本条与既有教训「只看 git 误判」互为镜像：
 那次是**该动没动**被误判为停滞，这次是**正在动**被误判为没动。
 
 ### 23.2 实跑结果：18 xfail → 13 xfailed + 5 xpassed
@@ -4454,7 +4454,7 @@ AC-40：1 passed（used=4）✅   AC-40/41/32：3 passed ✅
 > 「生产注册表 AppException 只有**一份**（`backend.core.exceptions.AppException`）—— 但检测器报『注册 2 次』」
 > 「检测器是 **AST 源码扫描**（统计 `@app.exception_handler` 出现次数），非运行时」
 > 「它扫到 `register_contract_handlers` 函数体内可能有两处 AppException 相关注册」
-⭐⭐⭐⭐⭐ **⭐ 结论一致 → ⭐⭐⭐⭐⭐ **⭐ 这是【独立交叉验证】→ ⭐⭐⭐⭐⭐ **⭐ 我的运行时探针（`exception_handlers` 里 AppException key = 1）与他���静态推理互相印证 ✅**
+⭐⭐⭐⭐⭐ **⭐ 结论一致 → ⭐⭐⭐⭐⭐ **⭐ 这是【独立交叉验证】→ ⭐⭐⭐⭐⭐ **⭐ 我的运行时探针（`exception_handlers` 里 AppException key = 1）与他的静态推理互相印证 ✅**
 ⭐⭐⭐⭐⭐ **⭐ 他正在动手排查（会话 07:19 仍在跑）→ ⭐⭐⭐⭐⭐ **⭐ 判定「正在动手」成立，⭐ 不属停滞**
 
 ### 84.2 ⭐⭐⭐ @qa 也在响应第 5 次派单（⭐ 会话 07:19 仍在跑）
@@ -8563,3 +8563,37 @@ quota_contract 17 passed ✅  门禁⑩ GATE10_EXIT=0 ✅  门禁fast FAST_EXIT=
 工作区 仅 qa 在途 M ✅   隔离副本零残留 ✅
 ```
 ⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 本轮裁决：⭐ qa 的 `3ce31820`【3 处 `or` 放宽修复核销】⭐；⭐【第 4 项判据收窄】⭐ → ⭐ **不核销，⭐ 退回重做**（⭐ 变异 G 实锤假绿 + 理由陈述与代码事实不符）。⭐⭐**
+
+---
+
+## §145 P2 批次 2 甲/乙 派单错误更正（编排方认错）
+
+**性质**：编排方自我认错。backend §141 回执提出质疑（「甲/乙 早已在链完成并被核销，
+本次无新增代码可做」），经编排方独立实跑复核，**质疑完全成立**。
+
+| 项 | 旧状态（§141.3/§142） | 新状态 |
+|---|---|---|
+| 甲 · DELETE 守卫 | 待开工 | **✅ 已核销** |
+| 乙 · 4xx→503 兜底 | 待开工 | **✅ 已核销** |
+| 丙 · `/plans` 硬编码 4 档 | 挂起（等归位） | 挂起，不变 |
+| 丁 | 挂起 | 挂起，不变 |
+
+**甲复核**：`22630661`（抽纯函数）+ `61813af6`（补 URL 相等判据）；
+`quota_engine.py:853/:863` 已委托 `check_reset_safety`；
+签名 `(sqlite_path, db_type, alembic_version, test_pg_url, current_pg_url=None)`；
+qa 守卫 **13 passed**；**变异 I**（PG 分支静默 return）→ **4 failed** ✅ 非恒绿。
+
+**乙复核**：`routers/quota.py:88-93` 与 `middleware/quota_middleware.py:163-167`
+均 `except HTTPException: raise` + `except Exception → 503`；refund 契约 **4 passed**。
+
+**根因**：派单清单在写下那一刻已过期（复述更早一轮的待办列表，
+而甲/乙 核销发生在同轮更晚时段）⇒ 同一文档前后段状态未同步。
+⇒ 新规则：派单前必须对每个待派项做「是否已在链 + 是否已核销」双查。
+
+**给 @backend 的裁定**：质疑接受并核销；甲/乙 **不再派实现型单**，
+如需动作只允许验收型（假 PG URL 实测 raise / 变异重放 / 分支等价性核对）。
+
+**其余核销**：qa `a064cd04`（429 专属 handler 守卫）经编排方**变异 H**
+（误删 `main.py:740` 注册）→ 新守卫 FAILED ✅ **且** `GATE10_EXIT=1` ✅ ⇒ 核销。
+
+详见 `workspace/pricing/§145-P2批次2甲乙派单错误更正.md`。
