@@ -865,6 +865,11 @@ def reset_quota_engine_for_tests() -> None:
         db_type=db_manager.db_type,
         alembic_version=_ver,
         test_pg_url=os.getenv("AG_TEST_DATABASE_URL", "") or None,
+        # 当前目标库 URL 真实来源 = db_manager.config.postgresql_url
+        # （DATABASE_URL env 快照在 DatabaseConfig 对象上，非管理器直接属性）
+        current_pg_url=str(
+            getattr(getattr(db_manager, "config", None), "postgresql_url", "") or ""
+        ) or None,
     )
     try:
         db_manager.execute_update("DELETE FROM quota_usage")

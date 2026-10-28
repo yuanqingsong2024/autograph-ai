@@ -51,22 +51,34 @@ def check_reset_safety(
     db_type: str,                    # "sqlite" / "postgresql"
     alembic_version: Optional[str],  # 目标库 alembic_version（无版本表则 None/""）
     test_pg_url: Optional[str],      # AG_TEST_DATABASE_URL（无则 None）
+    current_pg_url: Optional[str] = None,  # ⭐ 当前目标库 URL（PG 时必填；防「test_url 指向别的库」攻击路径）
 ) -> None:
     """守卫判据。不满足抛 RuntimeError；满足无返回值。
 
     - realpath 在纯函数内部做（macOS /var → /private/var 坑；调用方直传
       db_manager.sqlite_path 即可）→ 单测可直接喂「穿越路径」测守卫①
-    - PG 目标 → 只判 URL（相等 【且】 含显式测试标识）
+    - PG 目标 → 判 URL（test_url 非空 → current_url 非空 → **两者相等** →
+      库名含显式测试标识），短路顺序即判据顺序
     - SQLite 目标 → 判路径 + alembic_version
     """
     if db_type == "postgresql":
-        # 相等性由 conftest 结构保证（DATABASE_URL 与 AG_TEST_DATABASE_URL 同源
-        # 设置）；纯函数只需判：test_pg_url 非空 且 显式测试标识。
-        # 「生产库 URL 冒充测试 URL」= 库名无 test/ag_test/_test → 本分支拦截。
+        # 相等性必须由纯函数判（「由 conftest 保证」= 假设环境正确，守卫就没
+        # 做它该做的事）——AG_TEST_DATABASE_URL 指向任意含 test 的库名 +
+        # DATABASE_URL 指向生产库 = 攻击路径，必须拦。
         if not test_pg_url:
             raise RuntimeError(
                 "reset_quota_engine_for_tests 拒绝执行：AG_TEST_DATABASE_URL 未设置"
                 "（生产库数据保护，P2 批次2 甲守卫③）"
+            )
+        if not current_pg_url:
+            raise RuntimeError(
+                "reset_quota_engine_for_tests 拒绝执行：无法确认当前目标库 URL"
+                "（生产库数据保护，P2 批次2 甲守卫③）"
+            )
+        if test_pg_url.strip().lower() != current_pg_url.strip().lower():
+            raise RuntimeError(
+                "reset_quota_engine_for_tests 拒绝执行：AG_TEST_DATABASE_URL 与"
+                "当前目标库 URL 不一致（生产库数据保护，P2 批次2 甲守卫③）"
             )
         if not _has_test_marker(test_pg_url):
             raise RuntimeError(
