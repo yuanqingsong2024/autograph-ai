@@ -6,10 +6,11 @@ Autograph AI 后端服务入口
 微信公众号自动发文系统 API
 """
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
+from backend.middleware.auth_middleware import get_current_user
 import uvicorn
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
@@ -995,7 +996,7 @@ async def health_check():
 
 # 系统信息
 @app.get("/api/system/info")
-async def get_system_info():
+async def get_system_info(current_user: dict = Depends(get_current_user)):
     """获取系统信息"""
     import platform
     from datetime import datetime, timedelta
@@ -1028,7 +1029,7 @@ async def get_system_info():
 
 # 根路径
 @app.get("/")
-async def root():
+async def root(current_user: dict = Depends(get_current_user)):
     return {"message": "Welcome to Autograph AI API"}
 
 if __name__ == "__main__":

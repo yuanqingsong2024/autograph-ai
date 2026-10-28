@@ -37,7 +37,25 @@ import main
 
 @pytest.fixture
 async def client():
-    """创建主应用异步测试客户端"""
+    """创建主应用异步测试客户端（已鉴权：override get_current_user）
+
+    ⚠️ P2 零鉴权批次⑤：main.app 的 `/` 与 `/api/system/info` 已加
+    `Depends(get_current_user)`（@backend 落地，正确安全改动）→ 未 override
+    会 401。照 conftest auth_user_override 范式提供身份；yield 后清理
+    override 防污染其他用 main.app 的测试。
+    """
+    from backend.middleware.auth_middleware import get_current_user
+
+    def _override():
+        return {
+            "id": 1,
+            "username": "tester",
+            "email": "tester@example.com",
+            "role": "user",
+            "permissions": ["read", "write"],
+        }
+
+    app.dependency_overrides[get_current_user] = _override
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport,
@@ -45,6 +63,7 @@ async def client():
         follow_redirects=False,
     ) as client:
         yield client
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 class TestSystemRoutesIntegration:
