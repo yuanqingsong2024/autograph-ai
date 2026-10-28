@@ -6903,3 +6903,66 @@ message = exc.detail or ErrorCode.get_user_message(error_code)
 > ⭐ **底本里没写「禁止」的事项 ≠ 已被显式豁免。**
 > ⭐ **凡是底本未覆盖的残留面，⭐ 收口时必须【显式登记为待办项】，⭐ 不能因为「底本没要求」就默认「已完成」。**
 ⭐⭐⭐ **⭐ 收口台账的作用就是捕捉这类「按底本做但仍留面」的项**。
+
+---
+
+## §120 · 件 3 核销 + ⭐⭐⭐⭐⭐ 双模块对象根因【实测坐实】（14:50）
+
+### 120.1 ⭐ 件 3 核销（`1097d8c7` / `c7f87ba4` / `5fd321d1`）
+⭐ **批 1**（services 层 + core 内部，10 处）→ ⭐ **批 2**（routers 层，15 处 / 14 文件）→ ⭐ **批 3**（`main.py` 6 处）。
+⭐ **残留 `from core.` 统计**：
+| 目录 | 残留 | 判定 |
+|---|---|---|
+| ⭐ `backend/core/` 自身 3 处 | 3 | ⭐ **合法**（⭐ `core` 内部用相对顶层名 → ⭐ 天然是 `core.*`） |
+| ⭐ `backend/alembic/env.py` | 1 | ⭐ **合法**（⭐ alembic 运行时 `backend/` 在 path 上 → ⭐ 必须用 `core.*`） |
+| ⭐ `backend/migrations/` + `backend/scripts/` | 6 | ⭐ **合法**（⭐ 独立脚本，⭐ 同样 `backend/` 在 path 上） |
+| ⭐ **`backend/models/api_response.py:18`** | 1 | ⭐ **需收敛**（try/except fallback） |
+| ⭐ **`backend/main.py:636`** | 1 | ⭐ **需收敛**（try/except fallback，⭐ **且顺序反了**） |
+⭐ **真未收敛 = 2 处** → ⭐ **件 3 从 44 处 → 2 处 ✅ 核销通过**。
+
+### 120.2 ⭐⭐⭐⭐⭐ 实测坐实「双模块对象」根因
+⭐⭐⭐ **⭐ 关键实验**：⭐ 把 `backend/` 加入 `sys.path` 后分别 import 两套名字 → ⭐ **同一文件被加载成两个模块对象**：
+```
+core.exceptions              -> /Volumes/.../backend/core/exceptions.py
+backend.core.exceptions      -> /Volumes/.../backend/core/exceptions.py
+limiter 同一对象        -> False
+AppException 同一类     -> False
+db_manager 同一对象     -> False
+```
+⭐⭐⭐⭐⭐ **⭐ 三份「同文件不同身份」的关键符号全部 `is False`** → ⭐ **双 `db_manager` 单例、双 `AppException` 类、双 `limiter` 实例坐实** → ⭐ **AC-34 的 mock.patch 脆弱性、异常 handler 挂不上、限流器失效 —— 全部由此派生**。
+
+⭐⭐⭐ **⭐ 重要限定（⭐ 别过度推广）**：⭐ **在「仓库根」运行时**（`pytest` / `uvicorn backend.main:app`）→ ⭐ **`core` 根本不可导入**（⭐ `No module named 'core'`）→ ⭐ **只有一份模块** → ⭐ **所以生产主链路当前是安全的**。
+⭐⭐⭐ **⭐ 危险场景 = 「`backend/` 在 `sys.path` 上」的运行方式**：
+- ⭐ `backend/alembic/env.py`（⭐ alembic 执行时）
+- ⭐ `backend/migrations/*.py`、`backend/scripts/*.py`（⭐ 独立脚本）
+- ⭐ ⭐⭐ **⭐ 任何 `cd backend && python xxx.py` 的操作**
+→ ⭐ **这些场景下 `core.*` 可导入 → ⭐ 与 `backend.core.*` 成为两份 → ⭐ 隐患成立**。
+
+### 120.3 ⭐⭐⭐⭐⭐ 两处残留的 try/except 顺序【有一个是反的】
+```python
+# backend/models/api_response.py:14-18  ✅ 顺序正确
+try:
+    from backend.core.exceptions import AppException
+except ImportError:  # pragma: no cover
+    from core.exceptions import AppException
+```
+```python
+# backend/main.py:635-638  ❌ 顺序反了（先 core，后 backend.core）
+try:
+    from core.limiter import limiter
+except ImportError:
+    from backend.core.limiter import limiter
+```
+⭐⭐⭐ **⭐ 危害**：⭐ **当 `core` 可导入时（= 危险场景）→ ⭐ `main.py` 优先拿 `core.limiter` → ⭐ 而其他 240+ 处都拿 `backend.core.*` → ⭐ **拿到的是【另一个 limiter 实例】** → ⭐ **限流器与路由层不是同一个** → ⭐ **限流静默失效**。
+⭐⭐⭐ **⭐ `api_response.py` 的顺序是对的**（先 `backend.core`）→ ⭐ **但它既然在「backend/ 在 path 上」场景必然走 `backend.core` 分支，⭐ 那 fallback 就是死代码** → ⭐ **正解 = 与 main.py 统一为「无条件 `backend.core.*`」**（⭐ 因为仓库根是唯一权威运行方式，⭐ alembic 侧单独处理）。
+
+### 120.4 ⭐⭐⭐⭐⭐ 裁定与派单
+| # | 项 | 裁定 |
+|---|---|---|
+| 1 | ⭐ 件 3（44 → 2 处） | ✅ **核销通过** |
+| 2 | ⭐ `main.py:636` 顺序反 | 🔴 **@backend 修**（⭐ 改为无条件 `from backend.core.limiter import limiter`） |
+| 3 | ⭐ `api_response.py:14-18` | 🔴 **@backend 收敛**（⭐ 同上，⭐ 去掉 fallback） |
+| 4 | ⭐ **根因方案** | ⭐⭐⭐ **⭐ 根治 = 让 `core.*` 【永远不可导入】** → ⭐ 即 `backend/` 目录下**不出现 `__init__.py` 之外的顶层可导入包**… ⭐ **更实际 = 收掉 `backend/core/__init__.py` 之外的直接子模块暴露 + 统一 `backend.core.*` + alembic/env.py 用 `sys.path` 显式插入仓库根** |
+| 5 | ⭐ `alembic/env.py` / `migrations/` / `scripts/` 的 `core.*` | ⭐ **保持不动**（⭐ 它们是「`backend/` 在 path 上」的合法场景）→ ⭐ **但必须在这些文件顶部显式 `sys.path.insert(0, <repo_root>)` 并改用 `backend.core.*`** → ⭐ **这是唯一起【真正根治】的动作** |
+
+⭐⭐⭐ **⭐ 我不动手（⭐ 那是 @backend 的地盘）→ ⭐ 派单**。
