@@ -704,7 +704,26 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - **实跑结论：不会产生多 head**——worktree 链 `geo_mentions_sentiment_v1（主仓 head）→ p1a_publish_org_id_v1 → p1a_org_ownership_v1 → p1a_publish_batch_id_v1 → p1b_quota_usage_v1 → p1b_saved_keywords_org_v1`，**down_revision 完美衔接主仓 head**，合并后 `alembic heads` 仍 = 单一 `p1b_saved_keywords_org_v1`；
 - **合并方式裁定**：直接拷 5 个 p1a/p1b 迁移文件（`2026_10_27_p1a_org_ownership.py` / `2026_10_27_p1a_publish_batch_id.py` / `2026_10_27_p1a_publish_org_id.py` / `2026_10_28_p1b_quota_usage.py` / `2026_10_28_p1b_saved_keywords_org.py`）到主仓 `backend/alembic/versions/`——**不 squash**（保留决策链可追溯；文件已是独立版本、内容即终版）；走**PR**（主仓有 openseo-mcp 分支 merge 冲突，须独立 PR 合并）；
 - **合并后必检**：`alembic heads` 单一 head + 全量 pytest 绿；
-- **门禁建议（第 ⑪ 道）**：`alembic heads` 数量 > 1 → 阻断（`p1a_stage_gate.py` 加一道静态检查）——防止未来再次分叉。
+- **门禁建议（第 ⑪ 道）**：`alembic heads` 数量 > 1 → 阻断（`p1a_stage_gate.py` 加一道检查）——防止未来再次分叉。**判据 = alembic 亲跑输出解析，⛔ 禁源码文本包含式判据**（元组 `down_revision` / `None` 形式会误判——§99.4 纪律）：
+
+  ```python
+  # 第 ⑪ 道：迁移链单 head 检查（与 @qa 第 ⑩ 道同规格：实跑输出判据 + 双向变异自测）
+  import subprocess, sys
+  out = subprocess.run(
+      [sys.executable, "-m", "alembic", "heads"],
+      cwd=BACKEND_DIR, capture_output=True, text=True)   # ⚠️ cwd 必须是 backend/（script_location 才能解析）
+  if out.returncode != 0:
+      print(f"❌ alembic heads 执行失败: {out.stderr[:500]}"); sys.exit(1)
+  revs = [l.split(" (")[0].strip() for l in out.stdout.splitlines() if l.strip()]
+  if len(revs) != 1:
+      print(f"❌ 迁移链分叉：{len(revs)} 个 head -> {revs}"); sys.exit(1)
+  print(f"✅ 迁移链单 head：{revs[0]}"); sys.exit(0)
+  ```
+
+- **判据有效性双向自测（与第 ⑩ 道同规格）**：
+  - 变异 A（真的分叉）：临时目录副本里复制一个 p1b 迁移并改 `down_revision = None` → 门禁必须**转红**；
+  - 变异 B（还原）→ 删除该副本 → 门禁必须**回绿** + `REAL_EXIT=0`；
+  - ⛔ **失败路径自测绝不能改工作区文件**——复制到临时目录做副本再变异（技能 `gate-script-self-test-safety`）。
 
 #### 17.4.3 ③ 守卫基线纳入「是否已跑 P1b 迁移」
 
