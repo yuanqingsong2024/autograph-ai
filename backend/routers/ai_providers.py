@@ -14,7 +14,7 @@ import logging
 from backend.core.database import AsyncSessionLocal
 from backend.services.ai_provider_service import AIProviderService
 from backend.services.config_manager import config_manager
-from backend.middleware.auth_middleware import get_current_user_optional
+from backend.middleware.auth_middleware import get_current_user, get_current_user_optional
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ async def get_provider(
 @router.post("", summary="创建自定义供应商", status_code=status.HTTP_201_CREATED)
 async def create_provider(
     data: Dict[str, Any],
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -91,7 +91,7 @@ async def create_provider(
 async def update_provider(
     provider_id: int,
     data: Dict[str, Any],
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -107,7 +107,7 @@ async def update_provider(
 @router.delete("/{provider_id}", summary="删除自定义供应商")
 async def delete_provider(
     provider_id: int,
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -124,7 +124,7 @@ async def delete_provider(
 async def toggle_provider(
     provider_id: int,
     data: Dict[str, Any],
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -143,7 +143,7 @@ async def toggle_provider(
 @router.post("/{provider_id}/test", summary="测试供应商连接")
 async def test_provider(
     provider_id: int,
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -180,7 +180,7 @@ async def list_models(
 async def add_model(
     provider_id: int,
     data: Dict[str, Any],
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -198,7 +198,7 @@ async def update_model(
     provider_id: int,
     model_id: int,
     data: Dict[str, Any],
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -215,7 +215,7 @@ async def update_model(
 async def delete_model(
     provider_id: int,
     model_id: int,
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -233,7 +233,7 @@ async def toggle_model(
     provider_id: int,
     model_id: int,
     data: Dict[str, Any],
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -253,7 +253,7 @@ async def toggle_model(
 async def set_default_model(
     provider_id: int,
     model_id: int,
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
