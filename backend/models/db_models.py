@@ -124,7 +124,7 @@ class GeneratedContentRecord(Base):
     __tablename__ = 'generated_contents'
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, nullable=True, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=True, index=True)  # BUG-040: 补 FK 供 ORM 关系
     title = Column(String(500), nullable=True)
     content = Column(Text, nullable=True)
     summary = Column(Text, nullable=True)
@@ -151,9 +151,7 @@ class GeneratedContentRecord(Base):
     created_at = Column(DateTime, default=func.now(), index=True)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
-    user = relationship("User", back_populates="generated_contents",
-                        primaryjoin="foreign(GeneratedContentRecord.user_id)==User.id",
-                        viewonly=True)
+    user = relationship("User", back_populates="generated_contents")
     publish_records = relationship("PublishRecord", back_populates="content")
 
 
