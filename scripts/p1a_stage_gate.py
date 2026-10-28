@@ -456,6 +456,37 @@ def gate_p1b_contract_handler() -> tuple[bool, str]:
     return False, body + _warn
 
 
+def gate_schema_bootstrap() -> tuple[bool, str]:
+    """第 ⑫ 道门禁：历史库自愈契约（`ensure_schema` 返回值语义）。
+
+    为什么必须有这道（指挥官 2026-10-28 实跑取证，§110.1）：
+    - P2 批次 2「丙」修了一个**生产级缺陷**：历史库 `saved_keywords` 缺
+      `organization_id` 列 → 4 个使用点报 `OperationalError: no such column`
+      → Daniel 定的 free 档「5 关键词追踪」硬指标**无法计量**；
+    - ⭐⭐⭐ 自愈契约的关键语义 = 「**返回值空列表 = 无需变更**」
+      —— 这是幂等判据，也是「自愈有没有真的跑」的唯一可观测信号；
+      一旦被破坏（改成永远返回空列表 / 只查列不执行 DDL / 篡改 alembic_version），
+      历史库会**静默不再自愈** → 缺陷复发且**无任何报错**。
+
+    ⭐⭐⭐ 判据是【行为判定】（脚本内实现，指挥官自建）：
+    造一个**真的缺列**的历史库 → 跑真实 `ensure_schema(conn)` →
+    断言 ① 返回非空且含 ADD COLUMN ② 列确实被加上 ③ 二次调用返回空列表
+    ④ `alembic_version` 未被改动。
+    ⛔ 禁源码文本包含式判据（证明不了「真执行了 DDL」，且会命中 docstring 散文）。
+
+    ⚠️ 本函数只负责【调用 + 汇总】；判定逻辑在
+    `scripts/p1a_schema_bootstrap_check.py`（指挥官自建，第 ⑫ 道脚本）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1a_schema_bootstrap_check.py"], PROJECT_ROOT)
+    fails = [ln for ln in out.splitlines() if ln.strip().startswith("❌")]
+    body = f"{len(fails)} 项历史库自愈契约不符合" if fails else (
+        out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+    )
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return rc == 0, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -534,7 +565,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑫ P0 基线
+    # ⑫ 历史库自愈契约（丙的守护门禁）
+    ok, detail = gate_schema_bootstrap()
+    results.append(("历史库自愈契约（ensure_schema 返回值语义）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  历史库自愈契约")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑬ P0 基线（最后一项；「道」的编号体系 = ①~⑫ 门禁 + 本项）
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
