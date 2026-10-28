@@ -163,7 +163,7 @@ def run() -> int:
             print(f"        （红条数 = {n}，含形态断言命中）")
         shutil.rmtree(root, ignore_errors=True)
 
-        # ── 变异 C：顶层 data 改嵌套（应红，且红在对的原因）──
+        # ── 变异 C：顶层 data 改嵌套（应红）──
         root = _make_copy(tmp)
         ch = root / "backend" / "core" / "contract_handlers.py"
         _mutate(
@@ -181,6 +181,32 @@ def run() -> int:
         else:
             n = out.count("❌")
             print(f"        （红条数 = {n}，含嵌套形态断言命中）")
+        shutil.rmtree(root, ignore_errors=True)
+
+        # ── 变异 D（§143）：删 api_response.py 最终装配点 reset_at + contact_sales。
+        #    必须红（证明 7 键基线 / 分档断言真实生效）；绿 = 断言没打对（应回 §2 重来）──
+        root = _make_copy(tmp)
+        ar = root / "backend" / "models" / "api_response.py"
+        _mutate(
+            ar,
+            '                        "reset_at": _details.get("reset_at", ""),\n',
+            "                        # MUTATION-D: reset_at 已删\n",
+        )
+        _mutate(
+            ar,
+            '                        "contact_sales": _details.get("contact_sales"),\n',
+            "                        # MUTATION-D: contact_sales 已删\n",
+        )
+        rc, out = _run_gate(root)
+        status = "✅" if rc != 0 else "❌（漏检）"
+        print(f"变异 D  api_response 删两字段 → REAL_EXIT={rc}  期望非0  {status}")
+        if rc == 0:
+            problems.append(f"变异 D 期望 REAL_EXIT≠0，实际 0 —— 打点位置错？应删 api_response.py 装配点")
+        elif "❌" not in out:
+            problems.append("变异 D 红，但没有 ❌ 条目 —— 可能红在错误的原因上（副本缺配置假红？）")
+        else:
+            n = out.count("❌")
+            print(f"        （红条数 = {n}，含 reset_at/contact_sales 断言命中）")
         shutil.rmtree(root, ignore_errors=True)
 
     print()
