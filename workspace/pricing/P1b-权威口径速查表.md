@@ -6775,3 +6775,57 @@ check_reset_safety(sqlite_path=None, db_type="postgresql", alembic_version="p1b_
 - [ ] ⭐ **逐条确认新结构里还有对应判断**
 - [ ] ⭐ **凡判据涉及「两个对象的关系」，⭐ 新签名必须同时含这两个对象**
 - [ ] ⭐ **拿「攻击路径」而不是「正常路径」去测**（⭐ 正常路径全绿 ≠ 安全）
+
+---
+
+## §117 · 13:50 收口前状态快照（⭐ 批次 3 剩余工作全景）
+
+### 117.1 ⭐⭐⭐⭐⭐ 门禁 = 13 道，全绿（⭐ 13:45 实跑 REAL_EXIT=0）
+| 道 | 内容 | 脚本 | 有效性证明 |
+|---|---|---|---|
+| ①~⑨ | P0/P1 既有九道 | `p1a_stage_gate.py` | 既有 |
+| ⑩ | P1b 契约 handler 运行时行为 | `p1b_contract_handler_check.py`（@qa） | ⭐ 隔离副本注入扁平版 → 15 项全红 |
+| ⑪ | 迁移链单 head | `p1a_alembic_head_check.py` | ⭐ 变异 `down_revision=None` → REAL_EXIT=1 |
+| ⑫ | 历史库自愈契约 | `p1a_schema_bootstrap_check.py` | ⭐ 三层：脚本/副本/编排级 REAL_EXIT=1 |
+| ⑬ | 函数内同名 import 遮蔽 | `p1a_import_shadow_check.py` | ⭐ 注入真 bug → **报错行号 205 = 真实崩溃行号 205** |
+⭐⭐⭐ **⭐ 第 ⑬ 道是「真实故障一一对应」型证明，⭐ 是目前最强的一条**。
+
+### 117.2 ⭐⭐⭐⭐⭐ 全量基线（13:00-13:45 实跑）
+| 项 | 值 |
+|---|---|
+| 后端全量 | ⭐ **1178 passed / 6 failed / 34 skipped / 2 xfailed** |
+| ⭐ 6 红 | ⭐ `test_content_rewriting_routes.py` 6 条（`401 == 200`）→ ⭐ **@qa 在途**（⭐ 解法我已实跑：6 passed / +401 用例 = 7 passed） |
+| 前端 | ⭐ **20 files / 240 passed / 3 skipped** ✅ |
+| 零鉴权 | ⭐ 73 → 69 → **40** |
+| 定价事实源审计 | ⭐ AUDIT_EXIT=0 ✅ |
+| @backend 在途 | ⭐ `backend/routers/billing.py` / `usage_and_cost.py`（= 件 1 收银台） |
+
+### 117.3 ⭐⭐⭐⭐⭐ 收口判据（@pm 决策 37 = 甲）
+| # | 判据 | 状态 |
+|---|---|---|
+| ① | ⭐ 当期所有已接入门禁全绿 + 每道都有有效性证明记录 | ✅ **13/13 全绿，13 道全部有证明** |
+| ② | ⭐ 全量 0 failed 且 xfail 严格 = 2 | ⭐ **差 @qa 那 6 条**（xfail 当前 = 2 ✅） |
+| ③ | ⭐ AC-40 `used>=4` | ✅ |
+
+### 117.4 ⭐⭐⭐ 批次 3 四件状态
+| 件 | 内容 | 负责人 | 状态 |
+|---|---|---|---|
+| ⭐ 件 4 | 前端配置双源消除 | @frontend | ✅ **完成并核销**（`e47a3879`） |
+| ⭐ 件 2 | 零鉴权批 1（33 条） | @backend | ✅ **完成并核销**（`1884b438`） |
+| ⭐ 件 1 | 收银台 14 处 `except Exception` → HTTPException(500) | @backend | ⏳ **在途**（工作区 `billing.py` / `usage_and_cost.py` 已改） |
+| ⭐ 件 2 | 零鉴权批 2/3（还剩 40 条） | @backend | ⏳ 在途 |
+| ⭐ 件 3 | 导入前缀 44 处 | @backend | ⏳ 在途 |
+| ⭐ 守卫 | 纯函数 + ③ 双条件 | @backend | ⏳ **重构丢了一条判据**（§116）→ 已派纠正（`422e7594`） |
+| ⭐ 测试 | 6 条 content_rewriting | @qa | ⏳ 在途（⭐ 派单 `26ae338f`） |
+
+### 117.5 ⭐⭐⭐⭐⭐ 未闭环的高风险项（⭐ 收口前必须清）
+| # | 项 | 风险 | 谁 |
+|---|---|---|---|
+| 1 | ⭐ **守卫丢「URL 相等」判据** | 🔴🔴🔴 **生产库 DELETE 路径** | @backend（`422e7594`） |
+| 2 | ⭐ **AC-P2-14b 生产 PG `quota_usage` 未核验** | 🔴🔴 fail-open 默认开 | @pm → Daniel 授权 |
+| 3 | ⭐ 零鉴权还剩 40 条 | 🔴 | @backend |
+| 4 | ⭐ 404 处 `except Exception` → HTTPException(500) | 🔴 | @backend（件 1） |
+| 5 | ⭐ 双导入路径 44 处 | 🟠 双 `db_manager` 单例隐患 | @backend（件 3） |
+| 6 | ⭐ 主仓 `alembic/versions/` 无 p1a/p1b 迁移 | 🟠 合并双 head 风险 | ⭐ 合并时处理 |
+| 7 | ⭐ 主仓真实开发库仍缺 `organization_id` | 🟠 丙的自愈只在 worktree 生效 | ⭐ 合并后自愈 |
+| 8 | ⭐ 门禁不检查 xfail 数 | 🟠 | ⭐ 我加（批次 4） |
