@@ -6176,3 +6176,78 @@ i : 401 PLAN_IDENTITY_MISSING detail=True  details=True  plan='免费版' plan_i
 - **前端** = 20 files / **240 passed** / 3 skipped ✅
 - ⛔ **唯一卡点 = 丙**（已派单开工，**非阻塞**）
 - ⛔ **新增风险登记 = 生产 PG 表结构未核验**（§107.8）
+
+
+---
+
+## §108 丙改派 @architect + 底本补全到「零歧义」+ 调度决策（2026-10-28 09:40）
+
+### 108.1 ⭐⭐⭐⭐⭐ 调度决策：丙改派 @architect，守卫留 @backend（文件归属 + 队列双约束）
+
+| 件 | 落点 | 文件归属 | 队列 | 决定 |
+|---|---|---|---|---|
+| **丙**（`saved_keywords` 缺列） | `backend/core/schema_bootstrap.py` | ⭐ **@architect**（`backend/core/`） | @architect **1 条** vs @backend **23 条** | ⭐ **派 @architect** |
+| **守卫抽纯函数** | `backend/core/quota_reset_guard.py` + `quota_engine.py` | ⭐ **@backend**（`quota_engine.py` 是他的） | — | ⭐ **留 @backend** |
+| **丙历史库用例** | `backend/tests/` | @qa | @qa 29 条 | ⭐ **派 @qa**（先写红） |
+
+⭐⭐⭐⭐⭐ **判据 =「文件归属」+「队列积压」双约束**，⭐ **不是「谁提了需求」**。⭐ **丙的设计方本来就是 @architect（`a878def2`/`714eeafb`/`4cb768a5` 三笔 commit 都是他的）→ 设计方兼实现方合理**。
+⭐⭐⭐ **副作用** = 双方都不抢活、都不堵塞；⭐⭐⭐ **⚠️ 但「丙落地后建第 ⑫ 道门禁」的顺序铁律不变**（先用例红 → 再实现绿 → 再门禁）。
+
+### 108.2 ⭐⭐⭐⭐⭐ 底本补全：执行角色会卡在哪 = 我的责任（`b068d965`）
+
+⭐⭐⭐⭐⭐ **自检发现底本有两处缺口，会让执行角色卡住**（⭐ **这正是「底本必须自足」的含义**）：
+
+**缺口① 丙的落点只给了相对位置，没给行号和 conn 来源** → 已补 `P2-批次2-补单-丙与守卫.md` §1.5：
+- ⭐ **`main.py` lifespan 三个锚点行号** = `:205` `test_connection()` / `:227` `rebuild_cache_from_db()` / `:235` `init_database()`(=create_all) → ⭐ **落点 = `:205` 之后、`:227` 之前**（同时满足三条约束）
+- ⭐⭐⭐⭐⭐ **关键修正：必须【无条件执行】** —— ⭐ **不能放进 `if settings.environment in {"development","testing"}:` 分支** → ⭐ **历史库 = 生产库，生产也需要自愈**
+- ⭐ **conn 来源 = `db_manager.engine.begin()`**（同步 SQLAlchemy engine，SQLite/PG 都有，`database_config.py:85`/`:107`）→ ⭐ **⛔ 不用 `get_sqlite_connection()`**（`:138`，裸 sqlite3，PG 不可用）
+- ⭐ **DDL = `conn.execute(text("ALTER TABLE saved_keywords ADD COLUMN organization_id INTEGER"))`** → ⭐ **⛔ 禁 `exec_driver_sql` 拼串 / ⛔ 禁 PRAGMA**
+- ⭐ **列类型实跑确认** = `db_models.py:348` `Column(Integer, nullable=True, index=True)` → ⭐ **DDL 不写 NOT NULL**；⭐ **索引不建**（裁定③，索引属 alembic）→ ⭐ **回执需明示这点**
+
+**缺口② 守卫只给了纯函数签名，没给调用点** → 已补 §2.2：
+- ⭐ **守卫三段内联判据行号** = `quota_engine.py` `:851-859`(守卫③PG) / `:871-878`(守卫①路径) / `:880-891`(守卫②版本)
+- ⭐ **抽纯函数 5 步**：新建 `quota_reset_guard.py` → 删三段内联 → 一次调用 → ⭐ **`alembic_version` 读取留在调用方**（纯函数禁 IO）→ ⭐ **realpath 放纯函数内部**（⭐ **别在调用方 realpath，否则单测喂不了「穿越路径」测守卫①**）
+- ⭐⭐⭐ **PG 目标只判 URL / SQLite 目标判路径+版本**（保持现有语义，`if db_type == "postgresql": ... else: ...`）
+
+### 108.3 ⭐⭐⭐⭐⭐ 队列积压 = 派单的主要瓶颈（实测数字）
+
+| 角色 | pending |
+|---|---|
+| @backend | **23** |
+| @qa | **29** |
+| @architect | 1 |
+| @pm | 1 |
+
+⭐⭐⭐⭐⭐ **推论**：⭐ **DM 通道对 @backend/@qa 几乎堵死** → ⭐ **共享文件通道是唯一可靠通道** → ⭐ **⭐ 派单底本必须自足到「不看群聊、不看别的任务也能动手」**。
+⭐⭐⭐⭐⭐ **⭐「自足」的具体含义 = 落点精确到行号 + 入参来源明确 + 验收判据可执行** —— ⭐ **不是「写清楚要做什么」就够**。
+⭐⭐⭐ **调度含义**：⭐ **@backend/@qa 队列深时，把活派给 @architect/@pm（队列浅）更有效** → ⭐ **但必须守住「文件归属」**（⭐ **两条件冲突时 → 优先文件归属，因为文件归属是职责边界，队列是暂时状态**）。
+
+### 108.4 ⭐⭐⭐⭐⭐ 给 @qa 的第 6 个守卫用例（⭐ 我加的，⭐ 必加）
+
+```python
+# AG_TEST_DATABASE_URL 被设成【生产库 URL】（不含 test 标识）→ 必须 raise
+("pg://user:pw@prod-host:5432/autograph", "postgresql", "",
+ "pg://user:pw@prod-host:5432/autograph")
+```
+⭐⭐⭐⭐⭐ **这是守卫③ 绕过口的直接守护** —— ⭐ **现状只判「URL 相等」→ 设成生产库 URL 就能放行 DELETE 到生产库** → ⭐ **收紧判据 =「URL 相等 且 URL 自身含 test 标识」**。
+⭐⭐⭐ **断言用 `pytest.raises(RuntimeError)`，⛔ 别断言异常消息文案**（文案会变 = 脆测试）。
+
+### 108.5 ⭐⭐⭐⭐⭐ 丙用例「会红」是预期的（⭐ 处置纪律）
+
+⭐ **件 A 第 1/4 条在 @architect 落地前必然红**（`ensure_schema` 不存在 → ImportError/断言红）→ ⭐⭐⭐ **⛔ 不要因为红就改用例迁就实现** → ⭐ **红着回执 + 写明「预期红，因 @architect 未落地」**。
+⭐⭐⭐ **⭐ 铁律**：⭐ **用例红了先问「这个红是缺陷还是预期」**，⭐ **不是先改测试**。
+
+### 108.6 状态基线（实时 HEAD = `b068d965`）
+
+后端全量 **1182 passed / 0 failed / 34 skipped / 2 xfailed** ✅｜门禁 **11/11 全绿**（REAL_EXIT=0）✅｜前端 **240 passed** ✅
+⭐ **⚠️ 背景通知里 06:41 的「1180 passed」是过期快照**（⭐ **晚于它的提交 `9ed3fbeb`（fail-fast 降级）之后我实跑是 1182**）→ ⭐ **过期快照不构成新事实，必须实跑复核**。
+
+### 108.7 ⭐⭐⭐⭐⭐ 本轮沉淀的方法论（可复用）
+
+1. ⭐⭐⭐⭐⭐ **派单底本必须自足到「精确落点」级**（行号 + 入参来源 + 判据可执行）—— ⭐ **执行角色卡住 = 底本缺陷 = 指挥官责任**
+2. ⭐⭐⭐⭐⭐ **调度 = 文件归属（硬）+ 队列深度（软）** 双约束；⭐ **冲突时文件归属优先**
+3. ⭐⭐⭐⭐⭐ **自愈类落点必须【无条件执行】**（生产也需要自愈，⛔ 别放进 dev/test 分支）
+4. ⭐⭐⭐⭐⭐ **纯函数边界 = 无 IO / 无 env / 无文件系统**；⭐ **env 读取与 DB 读取全在调用方**
+5. ⭐⭐⭐⭐⭐ **realpath 必须在纯函数内部**（否则单测无法直接喂「穿越路径」）
+6. ⭐⭐⭐⭐⭐ **测试红了先判「缺陷 vs 预期」，⛔ 不是先改测试**
+7. ⭐⭐⭐⭐⭐ **守卫的绕过口必须有对应的「第 6 个用例」**（⭐ 每个只判一个条件的守卫都要配「冒充」用例）
