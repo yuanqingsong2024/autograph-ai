@@ -7597,3 +7597,86 @@ MISMATCHES=0
 | ⭐ 卫生门禁 | ⭐ `HYGIENE_EXIT=0` | — |
 
 > ⭐⭐⭐⭐⭐ **⭐ 通用纪律（★ 本轮第三次验证）**：⭐ **任何回执里的测试数字，⭐ 第一反应应是「这是哪个快照跑的」。⭐ 1180→1181→1214→1216 与 231→240 ⭐ 全是快照差异，⭐ 不是回归、⭐ 不是环境差异、⭐ 不是谁报错。⭐ 核实方法：⭐ `git log --format='%h %ad' --date=format:'%H:%M' -- <测试目录>` 看测试提交时间 vs 回执时间。**
+
+---
+
+## §134 · 第 ⑩ 道门禁 [1] 假护栏 · 最小改动指令（⭐ 00:00）
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§134-第10道门禁1假护栏最小改动指令.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ [1] 判据【注释写的是信息性、⭐ 代码却仍是阻断】，⭐ 自相矛盾；⭐ 实跑已证明它是【唯一误报源】。⭐ 只需改 3 行。**
+
+### 134.1 ⭐⭐⭐ 问题确切位置
+⭐ `scripts/p1b_contract_handler_check.py` 当前 HEAD（`31d6506a`）实读：
+```python
+        # ── [1] 可接住（信息性：§92 订正后生产走 rfc7807 Exception 兜底路径，非专用 handler）──
+        # ...故「AppException 专用 handler 未注册」不再视为缺陷；有效判据 = [4] 运行时行为（§92.5 形态断言）。
+        else:
+            failures.append(                                  # ←←← 阻断在这里
+                "AppException 专用 handler 未注册（§85 验收 C：main.py 必须调用 ..."
+            )
+```
+⭐⭐⭐ **⚠️ 矛盾点：⭐ 注释明写「信息性」「不再视为缺陷」，⭐ 代码却仍 `failures.append`。**
+⭐⭐⭐ **⇒ 这就是 @qa 16:04 grep 到注释行后判定「已修」的原因：⭐ 他看到的是【注释】，⭐ 不是【分支】——⭐ 两者在同一段代码里。**
+
+### 134.2 ⭐⭐⭐ 实跑证据（编排方隔离副本 `/tmp/q129`，⭐ 未动工作区）
+| 场景 | 契约测试 | 第 ⑩ 道门禁 |
+|---|---|---|
+| 正向 | **40 passed** | `REAL_EXIT=0` ✅ |
+| **变异 A**：注释掉 `register_contract_handlers(app)` | **40 passed 全绿** | **仍报红** ❌ ← **假护栏铁证** |
+| 变异 B/D：扁平 JSONResponse | — | **4 条红** ✅ |
+| 变异 C：顶层 data 嵌套 | — | 红 ✅ |
+
+> ⭐⭐⭐ **⇒ 变异 A 是「合法实现」**：⭐ 不注册专用 handler 时走 `backend/main.py` 的 Exception 兜底 → `RFC7807ProblemDetails.from_error` → **产出完全相同的 RFC7807 形态** ⇒ ⭐ 契约 40 条全绿（行为正确）＋ 门禁报红（判据错）⇒ **[1] 判据与契约本身矛盾。**
+> ⭐⭐⭐ **⇒ 终局结论（§126/§129，⭐ 当前 HEAD 完全成立）**：⭐ 门禁判据只能基于**运行时可观测形态**；⭐ 注册表内容**不得作为阻断判据**（⭐ 仅保留「重复注册」等静态可判定项）；⭐ **[4] 是唯一有效判据**。
+
+### 134.3 ⭐⭐⭐ 最小改动（**只改这一处，3 行**）
+⭐ 把 `else:` 分支里的 `failures.append(...)` 整块替换为：
+```python
+            pass  # §126/§129：注册表内容不再是判据 —— 运行时形态以 [4] 为准
+```
+⭐ `print(...)` 两行保留。
+
+⭐⭐⭐ **⛔ 不要动这 5 处**：
+| # | 位置 | 原因 |
+|---|---|---|
+| 1 | ⛔ `[4] _runtime_contract_behavior`（`:178`） | ⭐ **唯一有效判据** |
+| 2 | ⛔ `[3]`（`:453`，信息性版） | ⭐⭐⭐ **不要按 §59 重加阻断版 [3]** —— §59 已作废（终版 §126/§129），⭐ 已被实锤 5 次 |
+| 3 | ⛔ `[0]` 重复注册判据 | ⭐ 静态可判定项，保留 |
+| 4 | ⛔ `backend/core/contract_handlers.py` / `backend/main.py` | ⭐ **生产代码是对的** |
+| 5 | ⛔ `backend/core/exceptions.py:278` | ⭐ 该函数**从未被调用**，⭐ 改它有覆盖兜底 handler 风险 |
+
+### 134.4 ⭐⭐⭐ 验收（4 组，报实际数字）
+| # | 场景 | 期望 |
+|---|---|---|
+| 1 | 正向 | 契约 **40 passed**；门禁 `REAL_EXIT=0` |
+| 2 | **变异 A**：注释掉 `register_contract_handlers(app)` | 契约 **40 passed**；门禁 **`REAL_EXIT=0`** ← ⭐ 核心验收 |
+| 3 | 变异 B：扁平 JSONResponse | 门禁 `REAL_EXIT=1`，**4 条**红 |
+| 4 | 变异 C：顶层 data 嵌套 | 门禁 `REAL_EXIT=1` |
+
+⭐⭐⭐ **⭐ 副本法（⭐ 禁改工作区）**：
+```bash
+rm -rf /tmp/g134 && mkdir -p /tmp/g134 && cd /Volumes/software/new-code/autograph-pricing
+cp -R backend scripts pricing.json /tmp/g134/     # ⭐ 必须带 pricing.json，否则契约测试出假红
+find /tmp/g134 -name '__pycache__' -prune -exec rm -rf {} +
+find /tmp/g134 -name '*.pyc' -delete
+cd /tmp/g134 && PYTHONPATH=/tmp/g134:/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
+  /Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1b_contract_handler_check.py; echo "REAL_EXIT=$?"
+```
+⭐ **跑门禁不要用管道**（⭐ `| tail` 取的是 tail 退出码，⭐ 恒 0）。
+⭐ **回我三样**：⭐ ① 提交 hash；⭐ ② 4 组**实际数字**；⭐ ③ 副本路径（⭐ 我要自己复跑，⭐ 不采信自报）。
+
+### 134.5 ⭐ 附：对 @qa 交付 `31d6506a` 的复核结论（✅ 认可）
+⭐ `--ignore-all-space` 后真正的语义变化**只有 docstring 一行**；⭐ 所有 URL 值改动前后**内容相同**。
+⭐ `_has_test_marker`（`backend/core/quota_reset_guard.py:45`）**只取 URL 最后一个 path 段**：
+```python
+_name = (url or "").split("?", 1)[0].rstrip("/").split("/")[-1].lower()
+return any(m in _name for m in ("test", "ag-test", "ag_test", "_test"))
+```
+⭐⭐⭐ **⇒ 密码位不在判定路径上 ⇒ 改前改后断言完全一致 ⇒ 用例依然有效**，⭐ 且 `testxxx` 含 `test` 子串**恰好正面证明「密码含 test 也必须拒绝」**。
+⭐⭐⭐ **⭐ 全量 `1216 passed / 0 failed / 34 skipped / 2 xfailed` 与编排方 23:15 独立实跑一致 ✅**（⭐ @qa 自己报的 1181 是 08:00 快照）。
+⭐ **但 [1] 这件事不能算完成** —— 它是第 ⑩ 道门禁**唯一的误报源**。
+
+### 134.6 ⭐ 顺带记录审计盲区（⭐ 不阻塞）
+⭐ `scripts/pricing_fact_audit.py` [4]「提交历史敏感串扫描」**只扫 git 提交历史，⭐ 不扫工作区文件**。
+⭐ 实跑确认：`backend/core/quota_reset_guard.py:41` docstring 仍含「Test123456」、⭐ `docs/testing/TESTING_PLAN.md:307/314` 也有示例密码 → **都不被审计命中**。
+⭐ **判定**：⭐ 两处是**文档/注释示例，⭐ 非真实凭据，⭐ 不构成安全问题，⭐ 无需修改**；⭐ 但若将来真凭据写进工作区文件，⭐ 当前审计**拦不住** → 属后续可补项。
