@@ -1014,3 +1014,24 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - ② api_config.py:207 自承「未登录不会报错」→ 已列入 B2 施工依据，修复时移除该注释
 
 **落点**：@backend 下批派单 = A 类剩余 29 条（crawler 施工中）+ B 类 17 条（B1 优先——AI 供应商配置风险最高）；@qa 判据升级（optional + 写方法 ⇒ 非鉴权，按依赖对象身份）后探针基线 = 46；P3 仍挂起（红线未解除）
+
+## 决策 42：GSC OAuth state 伪校验 —— 独立专项 + P1 优先级 + /callback 白名单（2026-10-29，编排方 §196.1 实读后拍板）
+
+**背景（实跑核实）**：`gsc_auth.py:58-66` `get_current_user_id()` = **假依赖**（无参数、恒 return 1、完全不读 JWT/header）；`:141` callback 与 `:149-154` state 校验两侧 user_id 都来自该假依赖 ⇒ `1 != 1` 恒不触发 = **伪校验**——GSC 授权从未真正绑定真实用户，任何拿到合法 state 的人可完成 OAuth 交换且凭据写入「用户 1」目录。另两个结构性问题：`_oauth_states`（:31）= 进程内存 dict（多 worker 下 connect/callback 跨进程 ⇒ 误报 400）；state 客户端可见（防篡改/防重放仅靠 pop + 内存存在性）。
+
+**裁 1（范围归属）：甲 + 丙组合 = 采纳** ✅：
+- **P0.5 只做已派的 B4 两条 POST 加 `Depends(get_current_user)`**（disconnect :246 / test :289，已在链不改）
+- **另立独立专项**（不进 P0.5 批次）：修法 = OAuth 绑定设计（state 存真实 user / 一次性令牌 / 签名无状态），非「给路由加 Depends」；流程：@architect 契约（已派）→ @pm 裁方案 → @backend 落地
+- ⛔ **否决乙**（并入 B4 批次：修法完全不同，混批污染验收判据边界）；丙（最小止血：/connect state 绑真实 user）作为专项首步参考，但解不掉多 worker 内存 dict 问题
+
+**裁 2（优先级）：🟠 P1** ✅ 与编排方建议一致：
+- 零鉴权 40~46 条是「已存在的匿名可执行漏洞」（攻击面敞开）= 同批 P0 优先；GSC OAuth 需「用户先发起授权流程」⇒ 攻击前置条件更多 ⇒ 非同一量级紧急
+- P1 = 本轮 P0.5 收口后启动（专项契约 @architect 先出，不阻塞零鉴权施工）
+
+**裁 3（白名单）：`/api/v1/gsc/callback` 必须保持公开可达 + 进白名单（走甲，但登记理由按专项语义）** ✅：
+- ⛔ **明确裁定：@backend 本批不得碰 `/callback`**（改了就断 OAuth；已同步到 B4 派单边界）
+- `/callback` = OAuth 回调（浏览器跳转不带 Authorization 头）= **设计上必须公开**（与 /api/health 同类）
+- **白名单登记**：`/api/v1/gsc/callback` 进白名单，理由模板 = 「OAuth 回调，设计上必须公开（浏览器跳转无 Authorization 头）；专项完成后改从 state 反查真实 user（去假依赖）——⛔ 本批次不得加 Depends 亦不得去除其假依赖之外的改动」
+- ⚠️ 编排方走乙的推演结论采纳：若专项把 /callback 假依赖去掉 → 变成无身份依赖 GET → 会按 A 类被探针报 → **必须预先进白名单**（否则专项做完仍反复报）；白名单登记表（@qa）同步此条
+
+**回归边界**：本单不阻塞施工——零鉴权 40~46 条已派 @backend（B4 只改 2 条 POST，⛔ 不碰 /callback）；@architect 契约单已派；本裁定只影响专项范围不换批次边界
