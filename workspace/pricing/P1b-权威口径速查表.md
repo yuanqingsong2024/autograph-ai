@@ -8137,3 +8137,20 @@ data["contact_sales"] 仅403档存在；429档【必须键不存在】（不是 
 ⭐ 运行时 403 档 data **8 键**（含 `reset_at='2026-11-01'`+`contact_sales`）｜⭐ 429 档 **7 键**（含 `reset_at`，⭐ **无 `contact_sales`**）
 ⭐⭐⭐ **在途未提交（⭐ 编排方不碰）：⭐** `scripts/p1b_contract_handler_check.py` + `backend/tests/unit/test_p2_quota_reset_guard.py`（@qa [1] 降级）｜⭐ `P2-归位准备-01-...md`（@backend 吸收 §139 补遗）
 ⭐⭐⭐ **红线维持不变：⭐** ① 无 DATABASE_URL 前禁生产写/禁 `alembic upgrade`/禁 merge-push 部署分支 ② `railway.json` releaseCommand ⇒ **push 即触发生产迁移** ③ 生产 PG 连不通 ⇒ 待 Daniel 提供 DATABASE_URL + 只读核验授权
+
+### 141.6 ⭐⭐⭐⭐⭐ 【补记】@qa `21bd4027` [1] 降级已落地 —— **编排方独立实跑通过 ✅**
+⭐ 提交隔离正确：⭐ 只含 `scripts/p1b_contract_handler_check.py` 一个文件（7+/9-），⭐ 未夹带文档也未夹带他的另一处在途 ✅
+⭐⭐⭐ **编排方实跑：⭐ 门禁 `REAL_EXIT=0` / ❌ 计数 0 / 契约 40 passed (4.27s) / `p1a_stage_gate --fast` `FAST_EXIT=0`** ✅
+⭐ 门禁输出确认 [1] 与 [3] 均为信息性（⭐ 「ℹ️ AppException 已注册（handler=_contract_base_handler）——合法实现路径之一」），⭐ **唯一硬判据是 [4]** ✅
+⭐⭐⭐⭐⭐ **⭐ 「全量 1217 passed」比基线 1216 多 1 —— 不是回归，⭐ 是他把【未提交的在途改动】算进了全量：⭐ `test_p2_quota_reset_guard.py` 在途新增 `test_case_insensitive_url_equal_allowed`。⭐ 实跑该文件 13 passed ✅ / 敏感串审计 AUDIT_EXIT=0 ✅ / 卫生门禁 HYGIENE_EXIT=0 ✅ / 密码位是 `***` ✅。⭐ ⇒ 「1217」是他工作区真值，⭐ 已提交代码基线仍是 1216。⭐ 与 §132「快照差异 ≠ 回归」同源。⭐**
+
+### 141.7 ⭐⭐⭐⭐⭐ 【补记】@backend `45f798b1` 复核 —— 通过，⭐ 但仍漏 1 处「丙」
+⭐ 做对三处：⭐ ① 准备-01 §2.1 把「按迁移缺失推」改为**实跑确认**（真实分支 :97/:118/:196 无 organization_id）✅ ② §3.1 P0 定价统一改写为整套语义 + 显式补 Railway 部署核对项 ✅ ③ 准备-02/03 用全称+丙-迁/丙-兜限定且语义正确 ✅
+⭐ **仍漏**：⭐ 准备-01 行 141 裸「丙」（`待拍板：甲/乙/丙 + 2 冲突文件合并`）⇒ 应为「甲/乙/丙-迁」。⭐ 实跑确认准备-01 的 `丙-迁` 命中数 = 0 ⇒ 只差这一处
+
+### 141.8 ⭐⭐⭐⭐⭐ 【补记】「七字段」在 PM 文档是【两处】，⭐ 不止决策 25
+| 文件 | 行 | 原文 |
+|---|---|---|
+| ⭐ `PM-决策记录.md` | :804 | ⭐ 「500 INTERNAL_ERROR + data keys=[]（**七字段**全丢）」 |
+| ⭐ `P2-需求文档.md` | :36 | ⭐ 「403 = RFC7807（detail+details+**顶层 data 七字段**）；429 = 扁平」 |
+⭐⭐⭐⭐⭐ **⭐ `P2-需求文档.md:36` 的 AC-P2-01b 更关键** —— 它是**验收标准**，⭐ 措辞会被 QA 逐条对照。⭐ 同句已区分「403 资源总量型」与「429 频次型」，⭐ 只是「七字段」这个数字对两者不通用。⭐ 建议改为「403 档 8 键（含 contact_sales）/ 429 档 7 键（不含）」。⭐**
