@@ -14,7 +14,7 @@ import logging
 from backend.core.database import AsyncSessionLocal
 from backend.services.ai_provider_service import AIProviderService
 from backend.services.config_manager import config_manager
-from backend.middleware.auth_middleware import get_current_user, get_current_user_optional
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def ok(data=None, message: str = "success") -> Dict:
 
 @router.get("", summary="获取所有供应商列表（含模型树）")
 async def list_providers(
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -58,7 +58,7 @@ async def list_providers(
 @router.get("/{provider_id}", summary="获取单个供应商详情")
 async def get_provider(
     provider_id: int,
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
@@ -163,7 +163,7 @@ async def test_provider(
 @router.get("/{provider_id}/models", summary="获取供应商下的模型列表")
 async def list_models(
     provider_id: int,
-    current_user: Any = Depends(get_current_user_optional),
+    current_user: dict = Depends(get_current_user),
     service: AIProviderService = Depends(_get_provider_service),
 ):
     try:
