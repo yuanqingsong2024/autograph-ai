@@ -238,9 +238,12 @@ async def check_quota(current_user: dict, feature: str, amount: int = 1) -> Dict
     if user_id is None:
         raise HTTPException(status_code=401, detail="未认证")
 
-    subject = resolve_quota_subject(user_id, current_user)
-    # PM 决策 34（§60）：解析真失败 → 503（服务不可用），非 500；不静默降级
-    if subject is None:
+    # PM 决策 34（§60 / P2 §4）：解析真失败 → 503（服务不可用），非 500；不静默降级。
+    # no such table 已在 org_context 内部容错（返回 None → 走 user subject），不会抛到此处。
+    try:
+        subject = resolve_quota_subject(user_id, current_user)
+    except Exception:
+        logger.exception("解析配额主体失败 user_id=%s → 503（check_quota）", user_id)
         raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")
     engine = get_quota_engine()
     return await engine.get_usage(

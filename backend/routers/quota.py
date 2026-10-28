@@ -7,7 +7,7 @@ F6: 配额统一闸 [AG-OPT-008]
 import logging
 from typing import List, Dict, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from backend.middleware.auth_middleware import get_current_user
@@ -79,7 +79,13 @@ async def get_quota_usage(
             message="未认证",
         )
 
-    subject = resolve_quota_subject(user_id, current_user)
+    # PM 决策 34（P2 §4）：解析真失败 → 503（服务不可用），非 500；不静默降级。
+    # no such table 已在 org_context 内部容错（返回 None → 走 user subject），不会抛到此处。
+    try:
+        subject = resolve_quota_subject(user_id, current_user)
+    except Exception:
+        logger.exception("解析配额主体失败 user_id=%s → 503（quota/usage）", user_id)
+        raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")
     engine = get_quota_engine()
 
     # 遍历所有 feature
