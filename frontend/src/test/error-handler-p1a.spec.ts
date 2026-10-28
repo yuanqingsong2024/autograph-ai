@@ -353,15 +353,74 @@ describe("P2 · 任务 L 冻结态 UI 表达", () => {
   });
 });
 
-describe("P2 · 任务 J 两形态响应兼容（无 details 依赖）", () => {
-  it("源码不得读取 details 容器（429 扁平版无 details，读取即 undefined）", async () => {
+describe("P2 · 任务 J 两形态响应兼容（运行时行为为主判据）", () => {
+  // ⭐ 主判据 = 运行时行为断言（§86.2/§99.3 铁律）：
+  // 喂 429 扁平响应（顶层只有 error_code + data，无 detail、无 details 容器）
+  // → 通知的配额文案必须来自顶层 data 字段，不能是 undefined/空
+  it("429 扁平响应：配额文案来自顶层 data（无 detail/details 也能读全）", () => {
+    showFriendlyError({
+      response: {
+        status: 429,
+        data: {
+          error_code: "PLAN_QUOTA_EXCEEDED",
+          // ⛔ 无 detail、无 details 容器 —— 严格扁平
+          data: {
+            quota_type: "generation",
+            limit: 30,
+            current: 30,
+            plan_id: "pro",
+            upgrade_url: "/pricing?upgrade=pro",
+          },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("本月额度已用完");
+    // 额度语境来自 data：已用 30/30（current/limit）
+    expect(n?.message).toContain("已用 30/30");
+    // 套餐名经 plan_id 映射（data.plan_id = "pro" → 专业版）
+    expect(n?.message).toContain("当前套餐：专业版");
+    // 升级引导来自 data.upgrade_url
+    expect(n?.message).toContain('data-testid="upgrade-link"');
+    expect(n?.message).toContain('href="/pricing?upgrade=pro"');
+    // 绝不能出现 undefined / null 占位泄漏
+    expect(n?.message).not.toContain("undefined");
+    expect(n?.message).not.toContain("null");
+  });
+
+  it("403 RFC7807 响应：同样从顶层 data 读取（detail 只在顶层，不嵌套）", () => {
+    showFriendlyError({
+      response: {
+        status: 403,
+        data: {
+          error_code: "PLAN_LIMIT_EXCEEDED",
+          detail: "您的免费版最多支持 5 个关键词，当前已有 5 个",
+          details: { plan: "free" }, // RFC7807 容器——但前端不依赖它
+          data: {
+            quota_type: "keyword",
+            limit: 5,
+            current: 5,
+            plan_id: "free",
+            upgrade_url: "/pricing?upgrade=pro",
+          },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("资源总量超限");
+    expect(n?.message).toContain("已用 5/5");
+    expect(n?.message).toContain("当前套餐：免费版");
+    expect(n?.message).toContain('data-testid="upgrade-link"');
+    // 顶层 detail 只作消息来源，不作配额数据来源
+    expect(n?.message).not.toContain("undefined");
+  });
+
+  // ⭐ 辅助判据（仅补充，不承担主判定）：源码不硬编码 details 读取路径。
+  // 相对 process.cwd() 解析路径（CI 可移植），失败仅告警不由它定生死
+  it("（辅助）源码中 quotaData 统一赋值自顶层 data", async () => {
     const src = await import("node:fs").then((fs) =>
-      fs.readFileSync(
-        "/Volumes/software/new-code/autograph-pricing/frontend/src/utils/error-handler.ts",
-        "utf-8",
-      ),
+      fs.readFileSync("src/utils/error-handler.ts", "utf-8"),
     );
-    // 只允许注释提及 details；代码路径不得读取 details.plan 等
     const codeWithoutComments = src
       .split("\n")
       .filter(
@@ -372,10 +431,7 @@ describe("P2 · 任务 J 两形态响应兼容（无 details 依赖）", () => {
           !l.trim().startsWith("*/"),
       )
       .join("\n");
-    expect(codeWithoutComments).not.toMatch(
-      /quotaData\s*=\s*[^;]*details|details\?\.plan|details\.plan/,
-    );
-    // 统一读顶层 data
+    // 辅助：统一读顶层 data（主判据已由上面两个运行时用例承担）
     expect(codeWithoutComments).toMatch(/quotaData = data\?\.data/);
   });
 });
