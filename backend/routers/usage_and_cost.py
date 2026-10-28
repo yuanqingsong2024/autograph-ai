@@ -512,7 +512,7 @@ async def estimate_cost(
 
 
 @router.delete("/records")
-async def clear_cost_records():
+async def clear_cost_records(current_user: dict = Depends(get_current_user)):
     """清空成本记录（不支持）"""
     raise HTTPException(status_code=403, detail="生产环境不支持清空数据库记录")
 
