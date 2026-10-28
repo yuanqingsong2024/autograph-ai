@@ -10182,3 +10182,23 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
   - ⭐⭐ 编排方独立读源码核实 ⇒ **@qa 判断正确** ⇒ ⭐⭐ §183 的 `:307` 口径**作废**
   - ⭐⭐⭐⭐ ⭐⭐ 由此加规范：⭐⭐ **派单口径本身也会错 ⇒ 必须允许执行方在回执里纠正，⭐⭐ 且必须独立核实后采信**
 - ⭐⭐ 当前真值（⭐⭐ 2026-10-29 07:05 CST）：⭐⭐ 全量 **1296 passed / 0 failed / 34 skipped / 2 xfailed**｜⭐⭐ 门禁 fast **14/14 rc=0**｜⭐⭐ 探针 289/7/281/1，C1=0，**GUARD_DEP_VIOLATION=0** ⇒ ⭐⭐ **真·安全待处置 = 0**
+
+## §232 —— 🔴 门禁第 8 道红因定位：⭐⭐ **判据宇宙错配**（baseline 与判据不同版本）｜✅ @backend 读-G（P0）端到端已验证通过
+- 落档提交：`90d9510e`（详档：`workspace/pricing/§232-门禁第8道红因定位-判据宇宙错配.md`）
+- ⭐⭐⭐ **一句话**：⭐⭐ 门禁红 **不是代码缺陷、也不是门禁误报** ⇒ ⭐⭐ 是 **baseline（AST 宇宙）与判据（运行时宇宙）不在同一宇宙**
+  - ⭐⭐ baseline = **535 路由 / 80 文件 / 无 main.py**（AST 版，HEAD=`7204667c`）｜⭐⭐ 判据 = **560 路由 / 81 文件 / 有 main.py**（⭐⭐ **@qa 在途未提交**的运行时版，mtime 07:08:53）
+  - ⭐⭐ ⇒ 「main.py 新增 / 4 个文件消失 / billing.py +1」全是**宇宙错配**的账面差
+- ⭐⭐⭐ **决定性实验（编排方 07:10 工作区内存态，⭐⭐ 零文件写入）**：⭐⭐ 12 条零鉴权**全部**是白名单内公开路由（auth 6 / billing 2 / gsc callback 1 / share 2 / health 1）⇒ ⭐⭐ **用同一判据重算 baseline ⇒ 新增 = 0、文件消失 = 0** ⇒ ⭐⭐ **门禁红 100% 来自错配**
+- ⭐⭐⭐⭐ **鉴别力实测（⭐⭐ 证明修法不导致假绿）**：⭐⭐ 内存态注入真缺陷（`/gsc/sites` 依赖树清空）⇒ ⭐⭐ `zero_auth 12→13`，⭐⭐ 门禁**仍报红** `gsc_auth.py 0→1` ✅ ⇒ ⭐⭐ 重算 baseline 不削弱门禁
+- ⭐⭐ **修法（两件都在 @qa 手上，⭐⭐ 编排方不代做）**：
+  - ⭐⭐ ① **`is_public` 现在是死变量**（⭐⭐ `scan_zero_auth_routes.py` 算了但没用，⭐⭐ 路径级白名单被无视）⇒ ⭐⭐ 修法 = `else: if not is_public:` 才计零鉴权
+  - ⭐⭐ ② `PUBLIC_PATHS` 补 `/api/v1/gsc/callback`（⭐⭐ PM 决策 50 裁 4 + 架构契约「不得改强制鉴权，否则 OAuth 断流」）+ `/api/v1/templates/list`（⭐⭐ PM 决策 42 Q-g 全站共享目录）
+  - ⭐⭐ ③ **同判据重算 baseline**（⭐⭐ 铁律：⭐⭐ 必须在①②提交后；⭐⭐ ⛔ 不得直接 `--write-baseline` 覆盖；⭐⭐ 重算后**必须断言 `zero_auth == 0`**）
+  - ⭐⭐ ④ `PUBLIC_ROUTES["billing.py"]` 理由补「含 Stripe webhook（签名校验）」（⭐⭐ 运行时判据下 billing 零鉴权 = 2，⭐⭐ AST 版基线只记 1）
+  - ⭐⭐ ⑤ **判据文件 + baseline 必须同一提交**（⭐⭐ 否则又是一次宇宙错配）
+- ✅ **@backend 读-G（P0）端到端验证通过（编排方 07:11 实跑，生产 app）**：
+  - ⭐⭐ 匿名 `GET /gsc/connect` ⇒ **401**（缺陷形态 500）｜⭐⭐ 匿名 `GET /gsc/callback?code=attacker&state=bogus` ⇒ **400**（缺陷形态**可写 `.gsc_token_1.json`**）｜⭐⭐ `/gsc/sites` ⇒ **401**｜⭐⭐ `/gsc/status` ⇒ **401**
+  - ⭐⭐ 四条行为**修复形态 vs 缺陷形态可区分** ⇒ ⭐⭐ **有鉴别力 ✅**；⭐⭐ `get_current_user` 返回体含 `"id"`（`auth_middleware.py:51-57`）⇒ ⭐⭐ `int(current_user["id"])` 不会 KeyError
+  - ⭐⭐ 实现与 §230 参考修法**四处逐条对上**（删假依赖 / connect 挂 get_current_user / callback 身份来自 state / init_gsc_client→get_gsc_client_for_user）✅
+- ⭐⭐ **当前真值（⭐⭐ 2026-10-29 07:11 CST）**：⭐⭐ 真·安全待处置（白名单外零鉴权）= **0** ✅（未变）｜⭐⭐ 门禁第 8 道 = 🔴 红（根因 = 判据宇宙错配）｜⭐⭐ 第 7/9/10… = ✅ 绿｜⭐⭐ 全量基线 1296 passed / 0 failed / 34 skipped / 2 xfailed（⭐⭐ @backend 在途后未变）
+- ⭐⭐ **已知后续（登记，非阻断）**：⭐⭐ `_oauth_states` 仍是进程内存 dict 无 TTL（⭐⭐ 架构契约已定 Redis + TTL 10min ⇒ **多 worker 误报 400**）｜⭐⭐ 幽灵 `.gsc_token_1.json` 不删只登记（⭐⭐ PM 决策 46 裁 3 ⇒ 需 Daniel 授权）
