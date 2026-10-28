@@ -29,13 +29,13 @@ try:
     )
 except ImportError:
     from middleware.auth_middleware import get_current_user
-    from services.collectors.unified_trending_adapter import (
+    from backend.services.collectors.unified_trending_adapter import (
         get_unified_adapter,
         init_unified_adapter,
         DataSource,
         TrendingTopic as AdapterTopic,
     )
-    from services.hot_topic_analysis_service import (
+    from backend.services.hot_topic_analysis_service import (
         get_hot_topic_analysis_service,
         HotTopicAnalysisResponse,
     )

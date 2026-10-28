@@ -12,7 +12,7 @@ from pydantic import BaseModel
 try:
     from backend.services.seo_api_config import SeoApiConfigService, ApiConfig
 except ImportError:
-    from services.seo_api_config import SeoApiConfigService, ApiConfig
+    from backend.services.seo_api_config import SeoApiConfigService, ApiConfig
 
 router = APIRouter(tags=["SEO API 配置"])
 

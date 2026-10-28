@@ -19,7 +19,7 @@ except ImportError:
 try:
     from backend.services.keyword_research_service import KeywordResearchService
 except ImportError:
-    from services.keyword_research_service import KeywordResearchService
+    from backend.services.keyword_research_service import KeywordResearchService
 
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo

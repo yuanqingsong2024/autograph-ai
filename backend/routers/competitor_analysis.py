@@ -19,7 +19,7 @@ except ImportError:
 try:
     from backend.services.competitor_analysis_service import CompetitorAnalysisService
 except ImportError:
-    from services.competitor_analysis_service import CompetitorAnalysisService
+    from backend.services.competitor_analysis_service import CompetitorAnalysisService
 
 router = APIRouter(prefix="/api/v1/competitors", tags=["竞争对手分析"])
 

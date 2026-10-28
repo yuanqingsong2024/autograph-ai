@@ -108,7 +108,7 @@ async def generate_content(
         try:
             from backend.services.content_generator import get_content_generator
         except ImportError:
-            from services.content_generator import get_content_generator
+            from backend.services.content_generator import get_content_generator
 
         generator = get_content_generator()
         if not generator.has_available_model():

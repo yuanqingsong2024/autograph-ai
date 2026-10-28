@@ -130,7 +130,7 @@ class SkillWorkflowExecutor:
     ) -> dict[str, Any]:
         """执行 SEO 分析任务。"""
         try:
-            from services.seo_analyzer import SEOAnalyzer
+            from backend.services.seo_analyzer import SEOAnalyzer
         except ImportError:
             from backend.services.seo_analyzer import SEOAnalyzer
 
@@ -158,7 +158,7 @@ class SkillWorkflowExecutor:
     ) -> dict[str, Any]:
         """执行 GEO 优化任务。"""
         try:
-            from services.geo_optimizer_engine import GEOOptimizerEngine
+            from backend.services.geo_optimizer_engine import GEOOptimizerEngine
         except ImportError:
             from backend.services.geo_optimizer_engine import GEOOptimizerEngine
 
@@ -184,7 +184,7 @@ class SkillWorkflowExecutor:
     ) -> dict[str, Any]:
         """执行内容生成任务。"""
         try:
-            from services.content_generator import get_content_generator
+            from backend.services.content_generator import get_content_generator
         except ImportError:
             from backend.services.content_generator import get_content_generator
 

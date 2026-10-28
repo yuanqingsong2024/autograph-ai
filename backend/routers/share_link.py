@@ -16,7 +16,7 @@ except ImportError:
 try:
     from backend.services.share_link_service import ShareLinkService
 except ImportError:
-    from services.share_link_service import ShareLinkService
+    from backend.services.share_link_service import ShareLinkService
 
 router = APIRouter(prefix="/api/v1/share", tags=["报告分享"])
 

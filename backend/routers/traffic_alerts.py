@@ -19,7 +19,7 @@ try:
         trend_result_to_dict
     )
 except ImportError:
-    from services.traffic_alert_detector import (
+    from backend.services.traffic_alert_detector import (
         TrafficAlertDetector,
         alert_to_dict,
         trend_result_to_dict

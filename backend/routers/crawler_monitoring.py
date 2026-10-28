@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 import logging
 
 from backend.middleware.auth_middleware import get_current_user
-from services.crawlers.health_monitor import get_health_monitor_manager
-from services.crawlers.alert_notifier import get_alert_notifier_manager, AlertLevel
-from services.crawlers.log_query_service import (
+from backend.services.crawlers.health_monitor import get_health_monitor_manager
+from backend.services.crawlers.alert_notifier import get_alert_notifier_manager, AlertLevel
+from backend.services.crawlers.log_query_service import (
     get_log_query_service,
     LogQueryParams,
     LogLevel,

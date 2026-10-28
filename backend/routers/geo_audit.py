@@ -27,12 +27,12 @@ try:
     from backend.services.competitor_geo_monitor import CompetitorGEOMonitor
     from backend.services.geo_audit_fix_list import build_fix_list, compute_dimension_avgs, get_ranking_rule_description
 except ImportError:
-    from services.quota_engine import QuotaFeature
-    from services.website_geo_audit_service import WebsiteGEOAuditService
-    from services.geo_optimizer_engine import GEOOptimizerEngine
-    from services.ai_citation_detector import AICitationDetector, detect_content_citations
-    from services.competitor_geo_monitor import CompetitorGEOMonitor
-    from services.geo_audit_fix_list import build_fix_list, compute_dimension_avgs, get_ranking_rule_description
+    from backend.services.quota_engine import QuotaFeature
+    from backend.services.website_geo_audit_service import WebsiteGEOAuditService
+    from backend.services.geo_optimizer_engine import GEOOptimizerEngine
+    from backend.services.ai_citation_detector import AICitationDetector, detect_content_citations
+    from backend.services.competitor_geo_monitor import CompetitorGEOMonitor
+    from backend.services.geo_audit_fix_list import build_fix_list, compute_dimension_avgs, get_ranking_rule_description
 
 router = APIRouter(prefix="/api/v1/geo-audit", tags=["GEO 审计"])
 

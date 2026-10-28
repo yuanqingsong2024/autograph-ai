@@ -43,7 +43,7 @@ class ModelManagerAIAdapter:
         # 也让注入 manager 的测试/定制场景完全绕开该依赖。
         manager = self._model_manager
         if manager is None:
-            from services.ai_model_manager import get_model_manager
+            from backend.services.ai_model_manager import get_model_manager
             manager = get_model_manager()
         # 透传 kwargs（如 model=、user_id=）给后端 AIModelManager；
         # optimizer/rewriter 不传额外 kwargs，行为不受影响。
@@ -64,7 +64,7 @@ class ModelManagerAIAdapter:
         """多轮对话（ChatCapable 协议）"""
         manager = self._model_manager
         if manager is None:
-            from services.ai_model_manager import get_model_manager
+            from backend.services.ai_model_manager import get_model_manager
             manager = get_model_manager()
         return await manager.chat(
             messages=messages,
@@ -84,7 +84,7 @@ class ModelManagerAIAdapter:
         """图片生成（ImageCapable 协议）"""
         manager = self._model_manager
         if manager is None:
-            from services.ai_model_manager import get_model_manager
+            from backend.services.ai_model_manager import get_model_manager
             manager = get_model_manager()
         return await manager.generate_image(
             prompt=prompt,

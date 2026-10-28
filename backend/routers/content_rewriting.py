@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from backend.middleware.auth_middleware import get_current_user
-from services.content_rewriter import get_content_rewriter
+from backend.services.content_rewriter import get_content_rewriter
 
 router = APIRouter(prefix="/api/v1/content-rewriting", tags=["content-rewriting"])
 

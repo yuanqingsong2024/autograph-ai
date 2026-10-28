@@ -18,7 +18,7 @@ from datetime import datetime
 
 try:
     from backend.core.database_config import db_manager
-    from services.workflow_engine import WorkflowEngine, DAGParser
+    from backend.services.workflow_engine import WorkflowEngine, DAGParser
 except ImportError:
     from backend.core.database_config import db_manager
     from backend.services.workflow_engine import WorkflowEngine, DAGParser

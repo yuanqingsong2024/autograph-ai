@@ -11,9 +11,9 @@ from datetime import datetime
 
 # 支持相对导入和绝对导入
 try:
-    from services.config_manager import ConfigManager
-    from services.collector_manager import CollectorManager, CollectorStrategy
-    from services.data_validator import DataValidator
+    from backend.services.config_manager import ConfigManager
+    from backend.services.collector_manager import CollectorManager, CollectorStrategy
+    from backend.services.data_validator import DataValidator
     from middleware.auth_middleware import get_current_user
     from repositories.temp_result_repository import TempResultRepository
 except ImportError:

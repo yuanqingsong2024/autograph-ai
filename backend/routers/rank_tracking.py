@@ -18,7 +18,7 @@ except ImportError:
 try:
     from backend.services.rank_tracking_service import RankTrackingService
 except ImportError:
-    from services.rank_tracking_service import RankTrackingService
+    from backend.services.rank_tracking_service import RankTrackingService
 
 router = APIRouter(prefix="/api/v1/rank-tracking", tags=["排名追踪"])
 

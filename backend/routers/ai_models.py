@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
-from services.ai_model_manager import get_model_manager, initialize_model_manager
-from services.ai_adapters.base_adapter import AIModelError
+from backend.services.ai_model_manager import get_model_manager, initialize_model_manager
+from backend.services.ai_adapters.base_adapter import AIModelError
 from backend.services.usage_tracker import get_usage_tracker
 from backend.middleware.auth_middleware import get_current_user_optional
 

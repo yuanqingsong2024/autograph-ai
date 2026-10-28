@@ -69,7 +69,7 @@ class HotTopicAnalysisService:
 
     def __init__(self, generator: Any = None):
         if generator is None:
-            from services.content_generator import get_content_generator
+            from backend.services.content_generator import get_content_generator
 
             generator = get_content_generator()
         self.generator = generator

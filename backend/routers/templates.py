@@ -7,7 +7,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 import json
-from services.template_service import TemplateService
+from backend.services.template_service import TemplateService
 from backend.core.database_config import db_manager
 from backend.middleware.auth_middleware import get_current_user, get_current_user_optional
 

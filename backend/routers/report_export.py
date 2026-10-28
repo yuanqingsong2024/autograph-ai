@@ -21,7 +21,7 @@ except ImportError:
 try:
     from backend.services.report_export_service import ReportExportService, export_to_excel, export_to_pdf
 except ImportError:
-    from services.report_export_service import ReportExportService, export_to_excel, export_to_pdf
+    from backend.services.report_export_service import ReportExportService, export_to_excel, export_to_pdf
 
 import json
 import io

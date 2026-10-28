@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 import logging
 
-from services.api_key_manager import get_api_key_manager
+from backend.services.api_key_manager import get_api_key_manager
 from backend.middleware.auth_middleware import get_current_user
 
 router = APIRouter(prefix="/api/v1/keys", tags=["api-keys"])

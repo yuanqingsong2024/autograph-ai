@@ -9,7 +9,7 @@ from typing import Dict, Optional
 
 from autograph_content_sdk import ContentRewriter as SDKContentRewriter
 
-from services.sdk_bridge import ModelManagerAIAdapter
+from backend.services.sdk_bridge import ModelManagerAIAdapter
 
 
 class ContentRewriter:

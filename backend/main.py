@@ -268,8 +268,8 @@ async def lifespan(app: FastAPI):
     try:
         # 导入调度器和服务
         try:
-            from services.background_scheduler import init_scheduler, shutdown_scheduler
-            from services.collectors.unified_trending_adapter import init_unified_adapter
+            from backend.services.background_scheduler import init_scheduler, shutdown_scheduler
+            from backend.services.collectors.unified_trending_adapter import init_unified_adapter
             from repositories.trending_repository import init_trending_repository
         except ImportError:
             from backend.services.background_scheduler import init_scheduler, shutdown_scheduler

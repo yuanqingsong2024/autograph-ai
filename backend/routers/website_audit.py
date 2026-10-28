@@ -26,7 +26,7 @@ except ImportError:
 try:
     from backend.services.website_audit_service import WebsiteAuditService
 except ImportError:
-    from services.website_audit_service import WebsiteAuditService
+    from backend.services.website_audit_service import WebsiteAuditService
 
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo

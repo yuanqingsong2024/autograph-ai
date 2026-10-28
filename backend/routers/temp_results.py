@@ -11,7 +11,7 @@ import json
 from datetime import datetime
 
 try:
-    from services.collector_manager import CollectorManager
+    from backend.services.collector_manager import CollectorManager
     from middleware.auth_middleware import get_current_user
     from repositories.temp_result_repository import TempResultRepository
     from backend.core.database_config import db_manager

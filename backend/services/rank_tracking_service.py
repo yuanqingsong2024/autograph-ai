@@ -24,9 +24,9 @@ try:
 except ImportError:
     from backend.core.database import get_db
     from repositories.rank_tracking_repository import RankTrackingRepository
-    from services.seo_quota import SEOQuotaService
-    from services.event_tracker_service import EventTrackerService
-    from services.serp_api_client import create_serp_client, SerpProvider
+    from backend.services.seo_quota import SEOQuotaService
+    from backend.services.event_tracker_service import EventTrackerService
+    from backend.services.serp_api_client import create_serp_client, SerpProvider
     from models.event_models import EventNames
 
 logger = logging.getLogger(__name__)

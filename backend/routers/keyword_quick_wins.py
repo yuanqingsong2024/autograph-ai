@@ -14,7 +14,7 @@ except ImportError:
 try:
     from backend.services.quick_win_detector import QuickWinDetector, quick_win_summary_to_dict
 except ImportError:
-    from services.quick_win_detector import QuickWinDetector, quick_win_summary_to_dict
+    from backend.services.quick_win_detector import QuickWinDetector, quick_win_summary_to_dict
 
 router = APIRouter(prefix="/api/v1/keywords/quick-wins", tags=["Quick-Win 关键词"])
 

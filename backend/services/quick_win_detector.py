@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 try:
     from backend.services.google_search_console import GoogleSearchConsoleClient
 except ImportError:
-    from services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.google_search_console import GoogleSearchConsoleClient
 
 __all__ = ["QuickWinDetector", "QuickWinResult"]
 

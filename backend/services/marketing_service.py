@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from autograph_content_sdk import MarketingGenerator
 
-from services.sdk_bridge import ModelManagerAIAdapter
+from backend.services.sdk_bridge import ModelManagerAIAdapter
 
 
 class MarketingService:
@@ -19,7 +19,7 @@ class MarketingService:
 
     def has_available_model(self) -> bool:
         """是否有可用 AI 模型（供路由 503 预检）。"""
-        from services.ai_model_manager import get_model_manager
+        from backend.services.ai_model_manager import get_model_manager
 
         return bool(get_model_manager().adapters)
 

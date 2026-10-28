@@ -14,7 +14,7 @@ except ImportError:
 try:
     from backend.services.seo_chatbot import SEOChatbot, message_to_dict
 except ImportError:
-    from services.seo_chatbot import SEOChatbot, message_to_dict
+    from backend.services.seo_chatbot import SEOChatbot, message_to_dict
 
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo

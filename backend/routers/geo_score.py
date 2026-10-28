@@ -31,7 +31,7 @@ except ImportError:
 try:
     from backend.services.citability_history_service import CitabilityHistoryService
 except ImportError:
-    from services.citability_history_service import CitabilityHistoryService
+    from backend.services.citability_history_service import CitabilityHistoryService
 
 # 数据库依赖
 try:

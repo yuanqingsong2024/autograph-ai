@@ -19,7 +19,7 @@ except ImportError:
 try:
     from backend.services.technical_seo_service import TechnicalSEOAuditService
 except ImportError:
-    from services.technical_seo_service import TechnicalSEOAuditService
+    from backend.services.technical_seo_service import TechnicalSEOAuditService
 
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo

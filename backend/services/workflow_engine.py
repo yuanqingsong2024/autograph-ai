@@ -188,7 +188,7 @@ class NodeExecutor:
     async def _exec_collect(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """数据采集节点"""
         try:
-            from services.collector_manager import CollectorManager
+            from backend.services.collector_manager import CollectorManager
         except ImportError:
             from backend.services.collector_manager import CollectorManager
 
@@ -211,7 +211,7 @@ class NodeExecutor:
 
     async def _exec_ai_generate(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """AI 文本生成节点"""
-        from services.content_generator import get_content_generator
+        from backend.services.content_generator import get_content_generator
 
         params = node.params
         # 从上游节点获取内容，或使用 params 中的 prompt
@@ -245,7 +245,7 @@ class NodeExecutor:
 
     async def _exec_ai_image(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """AI 图片生成节点"""
-        from services.content_generator import get_content_generator
+        from backend.services.content_generator import get_content_generator
 
         params = node.params
         prompt = params.get("prompt", "")
@@ -461,8 +461,8 @@ class NodeExecutor:
             from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
         except ImportError:
             from backend.core.database_config import db_manager
-            from services.publishers.publisher_factory import PublisherFactory
-            from services.sqlite_platform_config_service import SQLitePlatformConfigService
+            from backend.services.publishers.publisher_factory import PublisherFactory
+            from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
 
         publish_status = "success"
         error_message = None
@@ -532,7 +532,7 @@ class NodeExecutor:
             raise ValueError("Skill 节点缺少 intent 参数")
 
         if self._skill_executor is None:
-            from services.skills.skill_workflow_executor import get_skill_executor
+            from backend.services.skills.skill_workflow_executor import get_skill_executor
             self._skill_executor = get_skill_executor()
             self._skill_executor.initialize()
 
@@ -561,7 +561,7 @@ class NodeExecutor:
         keywords = params.get("keywords", [])
 
         try:
-            from services.seo_analyzer import SEOAnalyzer
+            from backend.services.seo_analyzer import SEOAnalyzer
         except ImportError:
             from backend.services.seo_analyzer import SEOAnalyzer
 
@@ -590,7 +590,7 @@ class NodeExecutor:
         title = params.get("title", "")
 
         try:
-            from services.geo_optimizer_engine import GEOOptimizerEngine
+            from backend.services.geo_optimizer_engine import GEOOptimizerEngine
         except ImportError:
             from backend.services.geo_optimizer_engine import GEOOptimizerEngine
 
@@ -615,7 +615,7 @@ class NodeExecutor:
                 keywords = analysis.get("keywords", []) if isinstance(analysis, dict) else []
                 prompt = f"{prompt}\n\n目标关键词: {', '.join(keywords)}"
 
-        from services.content_generator import get_content_generator
+        from backend.services.content_generator import get_content_generator
 
         generator = get_content_generator()
         model_id = params.get("model_id") or generator.default_model
@@ -645,7 +645,7 @@ class NodeExecutor:
             elif isinstance(upstream, str):
                 content = upstream
 
-        from services.skills.skill_workflow_executor import get_skill_executor
+        from backend.services.skills.skill_workflow_executor import get_skill_executor
         executor = get_skill_executor()
         executor.initialize()
 

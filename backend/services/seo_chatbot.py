@@ -18,10 +18,10 @@ try:
     from backend.services.quick_win_detector import QuickWinDetector
     from backend.services.traffic_alert_detector import TrafficAlertDetector
 except ImportError:
-    from services.google_search_console import GoogleSearchConsoleClient
-    from services.gsc_data_store import GSCDataStore
-    from services.quick_win_detector import QuickWinDetector
-    from services.traffic_alert_detector import TrafficAlertDetector
+    from backend.services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.gsc_data_store import GSCDataStore
+    from backend.services.quick_win_detector import QuickWinDetector
+    from backend.services.traffic_alert_detector import TrafficAlertDetector
 
 __all__ = ["SEOChatbot", "ChatIntent", "ChatMessage"]
 

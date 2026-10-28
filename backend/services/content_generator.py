@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from autograph_content_sdk import ContentGenerator as SDKContentGenerator
 
-from services.sdk_bridge import ModelManagerAIAdapter
+from backend.services.sdk_bridge import ModelManagerAIAdapter
 
 
 class ContentGenerator:
@@ -24,7 +24,7 @@ class ContentGenerator:
         惰性 import ai_model_manager，避免其可选适配器依赖在缺包时
         拖累本模块的 import。
         """
-        from services.ai_model_manager import get_model_manager
+        from backend.services.ai_model_manager import get_model_manager
 
         return bool(get_model_manager().adapters)
 
@@ -34,7 +34,7 @@ class ContentGenerator:
 
         惰性 import，同上。
         """
-        from services.ai_model_manager import get_model_manager
+        from backend.services.ai_model_manager import get_model_manager
 
         return get_model_manager().default_model
 

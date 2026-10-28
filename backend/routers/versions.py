@@ -7,7 +7,7 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime
 
 from backend.core.database_config import db_manager
-from services.version_service import VersionService
+from backend.services.version_service import VersionService
 
 router = APIRouter(prefix="/api/v1/versions", tags=["versions"])
 

@@ -12,9 +12,9 @@ from backend.middleware.auth_middleware import get_current_user, require_admin
 from backend.core.database_config import db_manager
 from backend.core.exceptions import AppException
 from backend.models.schemas import BaseResponse
-from services.content_optimizer import get_content_optimizer
-from services.seo_quota import get_quota_manager
-from services.usage_tracker import get_usage_tracker
+from backend.services.content_optimizer import get_content_optimizer
+from backend.services.seo_quota import get_quota_manager
+from backend.services.usage_tracker import get_usage_tracker
 
 router = APIRouter(prefix="/api/v1/content-optimization", tags=["content-optimization"])
 

@@ -1026,7 +1026,7 @@ async def optimize_geo_with_ai(
 
         # 检查是否有可用的 AI 模型
         try:
-            from services.ai_model_manager import get_model_manager
+            from backend.services.ai_model_manager import get_model_manager
             manager = get_model_manager()
             if not manager.has_available_model():
                 raise HTTPException(

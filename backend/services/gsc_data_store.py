@@ -16,7 +16,7 @@ try:
     from backend.services.google_search_console import GoogleSearchConsoleClient
 except ImportError:
     from models.db_models import GSCSnapshot, GSCKeywordSnapshot, TrafficAlert as AlertModel
-    from services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.google_search_console import GoogleSearchConsoleClient
 
 __all__ = ["GSCDataStore", "AlertStore"]
 

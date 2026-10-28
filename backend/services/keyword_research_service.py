@@ -16,7 +16,7 @@ try:
     from backend.services.event_tracker_service import EventTrackerService
     from backend.models.event_models import EventNames
 except ImportError:
-    from services.event_tracker_service import EventTrackerService
+    from backend.services.event_tracker_service import EventTrackerService
     from models.event_models import EventNames
 
 try:

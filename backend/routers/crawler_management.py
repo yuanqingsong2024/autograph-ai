@@ -9,9 +9,9 @@ import logging
 import time
 
 try:
-    from services.config_manager import ConfigManager
-    from services.collector_manager import CollectorManager
-    from services.data_validator import DataValidator
+    from backend.services.config_manager import ConfigManager
+    from backend.services.collector_manager import CollectorManager
+    from backend.services.data_validator import DataValidator
     from middleware.auth_middleware import get_current_user
 except ImportError:
     from backend.services.config_manager import ConfigManager
