@@ -17,7 +17,7 @@ reset_quota_engine_for_tests 守卫纯函数单测（P2 批次2 甲 · @orchestr
 
 import pytest
 
-from backend.core.quota_reset_guard import check_reset_safety
+from backend.core.quota_reset_guard import check_reset_safety, _has_test_marker
 
 
 def _tmp_path(name="test_autograph.db"):
@@ -143,7 +143,7 @@ class TestPostgresBranch:
 
     def test_test_marker_in_dbname_allowed(self):
         """库名含 test 标识（_test/ag-test 等）→ 放行（host/密码含 test 不算）。"""
-        for dbname in ("ag_test_db", "qa_test", "tmp_test", "mytest"):
+        for dbname in ("ag_test_db", "qa_test", "tmp_test", "mytest", "autograph_test"):
             url = f"postgresql://u:p@prod-host:5432/{dbname}"
             check_reset_safety(
                 sqlite_path=None,
@@ -152,3 +152,39 @@ class TestPostgresBranch:
                 test_pg_url=url,
                 current_pg_url=url,
             )  # 无异常 = 通过
+    def test_password_contains_test_but_dbname_not_raises(self):
+        """密码含 Test（如 Test123456）但库名无 test → 必须拒绝（只认库名标识）。"""
+        with pytest.raises(RuntimeError, match="测试标识"):
+            check_reset_safety(
+                sqlite_path=None,
+                db_type="postgresql",
+                alembic_version=None,
+                test_pg_url="postgresql://u:Test123456@prod-host:5432/production",
+                current_pg_url="postgresql://u:Test123456@prod-host:5432/production",
+            )
+        with pytest.raises(RuntimeError, match="测试标识"):
+            check_reset_safety(
+                sqlite_path=None,
+                db_type="postgresql",
+                alembic_version=None,
+                test_pg_url="postgresql://u:mytestpass@prod-host:5432/myapp",
+                current_pg_url="postgresql://u:mytestpass@prod-host:5432/myapp",
+            )
+
+    def test_has_test_marker_only_checks_dbname(self):
+        """_has_test_marker 纯函数直接单测（交叉复核：直接 import，零 mock）。"""
+        for url in (
+            "postgresql://u:p@host:5432/autograph_test",
+            "postgresql://u:p@host:5432/ag_test_db",
+            "postgresql://u:p@host:5432/qa_test",
+        ):
+            assert _has_test_marker(url) is True, f"库名含 test 应为 True：{url}"
+        for url in (
+            "postgresql://u:Test123456@prod-host:5432/production",
+            "postgresql://u:mytestpass@prod-host:5432/myapp",
+            "postgresql://u:p@test-host:5432/production",
+            "postgresql://u:p@prod-host:5432/autograph",
+        ):
+            assert _has_test_marker(url) is False, f"库名无 test 应为 False：{url}"
+        assert _has_test_marker(None) is False
+        assert _has_test_marker("") is False
