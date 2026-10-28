@@ -42,9 +42,20 @@ class MockPlatformConfigService:
 
 @pytest.fixture
 async def client():
-    """创建发布路由测试应用"""
+    """创建发布路由测试应用（已鉴权：override get_current_user 提供合法身份）。
+
+    ⚠️ P2 零鉴权批 1：publishing 路由已加 `Depends(get_current_user)`（@backend 落地，
+    正确安全改动）→ 自建 app 不 override 会 401（test_health_check 曾 401 == 200 红）。
+    ‖ 照仓库既有范式（test_geo_eeat.py / §141 conftest auth_user_override）提供身份。
+    """
     app = FastAPI()
     app.include_router(publishing.router, prefix="/api/publishing")
+    # ⭐ 已鉴权：覆盖 get_current_user（合法身份），与路由内 Depends 同一函数对象
+    from backend.middleware.auth_middleware import get_current_user
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": 7, "username": "publisher", "email": "publisher@example.com",
+        "role": "user", "permissions": ["read", "write"],
+    }
     transport = httpx.ASGITransport(app=app)
 
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
