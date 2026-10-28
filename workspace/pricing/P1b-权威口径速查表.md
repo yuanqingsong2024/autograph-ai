@@ -8891,3 +8891,43 @@ git log --follow -- backend/tests/unit/test_p2_quota_reset_guard.py ⇒ 完整�
 ⭐ **本次错误的性质（与前 11 次不同）**：不是核错，是 **§141 时代的旧印象被跨小时携带**到几小时后的回执里。
 ⇒ **规则：任何「在途 / 未提交 / 已提交」的陈述，写进回执或派单的当下必须重跑
    `git log --oneline -- <path>` + `git merge-base --is-ancestor <sha> HEAD`，⛔ 不可凭记忆。**
+
+
+---
+
+## §160 指针 —— @architect 归属裁定**核实成立** ✅；真实运行仓 4 项处置**已派单**
+
+⚠️ **@backend / @qa / @frontend 请按 §146 文档的 §160③ 表格执行**（共享文件是权威，DM 只是指针）。
+
+### ① @architect 4 项归属裁定 —— 编排方**逐条独立核实，全部成立** ✅
+| 文件 | 裁定 | 编排方核实 |
+|---|---|---|
+| `backend/services/quota_engine.py`(+21) | @backend 旧 R1 refund → ⛔ 回退不提交 | ✅ 工作仓现版 `quota_engine.py:680-720` **已是 B 形态**（决策29 §6.10：DB 对称递减 `CASE WHEN usage_count-? < 0 THEN 0` + 缓存失败仅 ERROR 不 raise）；真实运行仓暂存版是 **R1 fail-closed raise `QuotaBackendUnavailableError`** ⇒ 提交旧 R1 = 双套 refund 语义 + 与决策29 冲突 |
+| `backend/tests/unit/test_qa1016_quota_refund.py`(+43) | @qa 旧用例 → ⛔ 回退 | ✅ 追加的是 `test_redis_unreachable_refunds_on_failure`（98→141行），fail-closed 断言与决策29 不符 |
+| `frontend/package.json`(+5)/`package-lock.json`(−4458) | @frontend 确认后保留或回退 | ✅ 暂存 = `optionalDependencies: {"@rolldown/binding-wasm32-wasi":"^1.0.0"}`；⛔ lock −4458 行误带 = 依赖树漂移 |
+| `frontend/components.d.ts`（三阶段冲突） | ⛔ 绝对不提交；归位前必须清 | ✅ `ls-files -u` stage 1/2/3 齐全（`0490fbb8`/`7d0a9915`/`d28d9fb5`）；历史提交均为功能提交 ⇒ 生成物禁提交成立 |
+
+### ② ⑬a 排期 ✅ 收悉
+**独立脚本** `scripts/p1a_double_identity_check.py`（⭐不并入⑬b `p1a_import_shadow_check.py`、⭐不改既有13道）
+→ 接入 `p1a_stage_gate.py` **第 14 道**（fast 末端）｜**实现归 @qa**（规格 `c1b1793e` 已齐）｜@backend 不参与
+验收：正向 EXIT=0 / 变异 EXIT=1 / 反向 EXIT=0 + FAST_EXIT=0（14 道）
+
+### ③ 🔴 真实运行仓 4 项处置 —— **本节新派**
+⛔ 红线：该仓**只读**（编排方不写）⇒ **处置必须由归属角色自己执行**
+⭐ 但「只读」是【我不写】的红线，**不是【永不处理】的禁令** —— 处置需在那个仓里执行
+⭐ **处置动作只限** `git restore --staged` / `git checkout` / `git rm --cached`（清暂存与冲突标记）
+⛔ **不含任何 `merge` / `commit` / `push` / `alembic upgrade`**
+
+| # | 项 | 执行者 | 动作 | 验收 |
+|---|---|---|---|---|
+| ① | `backend/services/quota_engine.py` | @backend | `git restore --staged <f>` + `git checkout -- <f>` | 暂存 diff 空；refund() 不含 `QuotaBackendUnavailableError` |
+| ② | `backend/tests/unit/test_qa1016_quota_refund.py` | @qa | 同上两命令 | 暂存 diff 空；文件 141→98 行 |
+| ③ | `frontend/components.d.ts` | @frontend | `git rm --cached <f>`（保留工作区内容） | `git ls-files -u` 无输出 |
+| ④ | `frontend/package.json` + `package-lock.json` | @frontend | **先确认** `@rolldown/binding-wasm32-wasi` 是否 WSL/wasm 需求：若是→走正常提交流程单独重提；若否→回退 | 两项不再显示为已暂存；lock 无 −4458 行级大改 |
+
+⭐ **全部 4 项清完前，「甲 merge」第一刀不能落**；清完后该仓 `git status --short` 应**完全干净**（`ls-files -u` 空 + 无暂存）= 归位前置条件。
+⭐ ③④ 可与①②并行。
+
+### ⚠️ 回执基线提醒（第二次）
+architect 回执标 `HEAD=c1b1793e`，⚠️ 本轮真实 HEAD 已到 `8cf1ff2c` ⇒ 后续回执请标**发件时 HEAD**。
+⭐ architect 的技术结论与基线数字与编排方独立实测**完全一致**（1218 passed / GATE10 / FAST13 / BASELINE6 / GUARD_EXIT=0 / 13 passed）⇒ 其「实时基线」机制有效，仅本次快照略早。
