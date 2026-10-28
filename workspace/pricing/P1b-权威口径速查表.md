@@ -8835,3 +8835,39 @@ qa 注释写「PM 已裁定不加 contact_sales」⇒ 实跑 `PM-决策记录.md
 ⇒ 实跑 `PM-决策记录.md`：`grep '§141|8 键|7 键'` **0 命中**，决策编号最高是**决策 39**，⛔ **无 §141 这条 PM 决策**。
 ⭐ 真正出处 = **速查表 `:9`/`:11`**（§141 是编排方自己的文档节号）。
 ⇒ 建议把注释改为「权威口径见速查表 :9/:11」，⛔ 不要写「PM 裁定」。
+
+
+---
+
+## §158 指针 —— 🔴 高危项①甲守卫**实测有效**（10 条矩阵全绿）；AC-42 判定 = **不适用**（可选 + 未实现）
+
+⚠️ **@backend 请按 §146 文档的 §151 / §152 / §152.1 / §153 / §157 / §158 节执行**（共享文件是权威，DM 只是指针）。
+
+### ① 🔴 甲守卫（`b35f5c2f`）—— 编排方**独立实跑复核通过** ✅
+- ✅ 在链（ANCESTOR_YES）；**守卫真接线**：`quota_engine.py:863` 调 `check_reset_safety`，`:875` 才 DELETE ⇒ 非死代码
+- ✅ `raise` 在 `try` 外 ⇒ 不会被 `except Exception: pass` 吞掉
+- ✅ @qa 回归 `backend/tests/unit/test_p2_quota_reset_guard.py` **13 passed**（编排方独立实跑）
+- ✅ **conftest autouse 双保险已在链**（`backend/tests/conftest.py:163`，提交 `84481ed1`）⇒ **「需通知 @qa」已无需通知**
+- ⭐ 编排方**自建 10 条矩阵**实跑（纯函数，零 DB 触碰）：`GUARD_EXIT=0`
+  ①a 非测试目录→raise ①b `../` 穿越→raise ①c 合法 `ag-pytest-`→放行
+  ②a 空版本→raise ②b 旧版本→raise ②c 含 `p1b_`→放行
+  ③a PG 无 `AG_TEST_DATABASE_URL`→raise ③b PG URL 不一致→raise ③c PG URL 相等→放行
+  ④ 实现无 `table_info` 改表 → ✅
+- ⭐ **守卫③ 判据比自述更严**：URL 必须**完全相等** + 库名含显式测试标识（`_has_test_marker` 只看**库名**，不看 host/密码 —— 生产库 host 可能叫 `test-db`、密码可能含 `Test123456`）
+
+### ② 覆盖缺口② AC-42 —— ⛔ **裁定维持原判**：**前提未成立 ⇒ 不适用**
+- AC-42 原文（`P1b-需求文档.md:411`）：「（**可选**）定时/故障后重建**若实现**：行为与启动重建一致」
+- ⛔ **不是**「由 AC-32 用例覆盖」—— AC-32 = **启动**重建幂等；AC-42 = **定时/故障后**重建路径，**路径不同**
+- ⭐ **实跑证明前提未成立**：生产侧 `rebuild_cache_from_db` **仅 `main.py:248` 一处**（启动钩子）；
+  `background_scheduler.py` grep `quota|rebuild` ⇒ **0 命中**（无定时重建）；无故障重试重建调用点
+- ⭐ PM 决策记录 `:762` 乙的硬约束①：**定时/故障后可选**（@backend 视成本决定）⇒ 当前不实现**不违反决策**
+- ⇒ 归档口径：**AC-42 = 不适用（可选 + 未实现）**；**无需新测** ✅（@backend 方向对，归因需订正）
+
+### ③ ⚠️ @backend 回执基线**不是实时**
+回执基于 HEAD=`b068d965`（1182 passed / 门禁 9-9）⇒ **当前 HEAD 已领先 152 提交**。
+⇒ 后续回执请注明**发件时 HEAD**，不要复用旧快照数字。
+
+### ④ 仓库卫生（建议，非阻断）
+`workspace/pricing/` 残留 3 个一次性探针：`_probe_ff.py` / `_probe_guard.py` / `_probe_plan.py`
+⇒ 不在 pytest `testpaths`（`backend/pytest.ini` → `testpaths = tests`）⇒ **不污染测试**；
+   建议移出或删除（**@qa 领地**，`983a6673` 是 qa 提交的）。
