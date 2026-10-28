@@ -1223,3 +1223,21 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - 与决策 46 裁 3 索取向衔接：本口径不改变 P3 四样索取
 
 **落点**：@qa 探针 v3 加 C1/C2/C3 分类 + 关键词清单文件 + 双断言（A 安全类 0 / B 白名单外 0 并列禁相加）；@backend 读-G 施工（/connect 强制 + /callback state 身份）；白名单 12 登记
+
+## 决策 51：守卫崩溃分类再分一层（结构性判据为主的组合）+ 业务代码 500 归属（2026-10-29，探针 v4 三组鉴别力验证后拍板）
+
+**背景（实跑核实）**：决策 50 已实现（探针 v4 = 6b60de99，C1/C2/C3 三分 + 独立关键词清单 + 清单失效自报警；三组鉴别力验证全红 M1-M3）。但发现 C1 名字与语义不成立：admin 身份 GET /content-optimization/admin/users ⇒ 500（`'str' object has no attribute 'isoformat'`）= **业务代码异常非守卫崩溃**（守卫已放行 = 读-E 修法正确），但探针 v4 因文案不含配置关键词归入 C1_GUARD_CRASH ⇒ 门禁断 C1==0 会把业务异常也判红 = 假红风险。另「class body 陷阱」过宽订正：精确条件 =「class body 内 Depends(X)，X 是同一 class 内定义的 staticmethod」；@backend 修法（整体移出 class）结论对无需返工。**守卫崩溃有结构性判据**（inspect.signature(guard).parameters[...].default.dependency → inspect.iscoroutinefunction(call)，真缺陷时 call 是 <staticmethod> = False）——不靠文案匹配，三变体对照有鉴别力。
+
+**裁 1：C1 再分层 = （c）+（b）组合：门禁断【守卫依赖对象身份违例 == 0】（结构性），500 分类降为监控清单** ✅ 与编排方倾向一致：
+- **守卫崩溃 = 结构性判据独立断言**：`inspect.iscoroutinefunction(dependency.call) == False` 且该依赖是鉴权守卫 ⇒ 违例 → 门禁断 **GUARD_DEP_VIOLATION == 0**（不靠 500 文案匹配，精确可自动）
+- **500 分类（C1/C2/C3）保留作监控清单**（不断言、列出供人工判因）——决策 50 裁 1 的 C1_GUARD_CRASH 断言形态**修订**为「GUARD_DEP_VIOLATION == 0（结构性）+ 500 监控清单（列项不断言）」
+- 验收：@backend 新回归用例 c7e70ee7 对该缺陷零鉴别力（缺陷下仍 3 passed = 假绿）→ **补判据 A 断言**（dependency 对象 iscoroutinefunction 校验，不改修法）
+- 与决策 50 关系：裁 2 双断言 A/B 保留（白名单外安全类 == 0 / 白名单外 == 0 并列禁相加）；仅 C1 断言形态从「文案分类」改「结构性判据」
+
+**裁 2：业务代码 500（admin/users quota 列表序列化）= 归属 (a) 既存缺陷，另开低优先批次** ✅：
+- 触发条件 = 仅 admin 身份可达（非 admin 403 / 匿名 401）→ **不影响零鉴权口径**，匿名探针看不到
+- **归属：P2 低优先批次**（既存业务缺陷，与读侧无关）；编排方已通知 @backend 该「admin → 200」回归用例实际不成立（实跑 500）→ 改断言真实行为（断言 500 或先修后断言 200，由 @backend 施工时定）
+- ⛔ 不归读侧当前批次（防混批掩盖进度）；不归 @qa 用例（缺陷不在测试侧）
+- **判据 A 补充**：@backend 的 c7e70ee7 回归用例需补「dependency 对象 iscoroutinefunction == True」断言（当前零鉴别力 = 假绿，缺陷形态下仍 3 passed）
+
+**落点**：@qa 探针 v4 加 GUARD_DEP_VIOLATION 结构性断言（iscoroutinefunction 校验）+ 500 三分降监控清单；@backend 读-G 继续 + admin/users 业务 500 登记 P2 低优先批次 + 回归用例改真实行为断言 + 补判据 A；决策 50 裁 1 C1_GUARD_CRASH 断言形态修订
