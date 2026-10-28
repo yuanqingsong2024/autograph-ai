@@ -24,7 +24,7 @@
 | 模型 | 真实分支 | 工作仓 | 差异 |
 |---|---|---|---|
 | `SavedKeyword`（db_models.py:338-351） | **无 `organization_id`** | :348 有 `organization_id = Column(Integer, nullable=True, index=True)` | P1b §3.2（决策 18）列缺失 |
-| `GeneratedContent` / `CollectedData` / `PublishRecord` | 无 `organization_id`（未逐行核，按迁移缺失推） | 有（P1a/P1b 决策 18 组织级 ownership） | P1a 组织归属缺失 |
+| `GeneratedContent` / `CollectedData` / `PublishRecord` | **无 `organization_id`（实跑确认）**：真实分支 db_models.py 中 CollectedData 类 :97、GeneratedContent 类 :118、PublishRecord 类 :196，均无该列；:46/:866/:1148 的 organization_id 属于 Organization 及其他模型（§139 补正一，指挥官实跑 + 本清单核对一致） | 有（P1a/P1b 决策 18 组织级 ownership） | P1a 组织归属缺失 |
 | `QuotaUsage` | **无此类** | 有（P1b quota_usage DB 权威表） | 无 DB 持久化配额表 |
 
 ### 2.2 迁移层：P1a/P1b 迁移零存在
@@ -44,7 +44,7 @@
 | `services/quota_engine.py` | ⚠️ **有（旧版 478 行）** | 新版 940 行 | 旧版 = Redis/memory 双后端（`:6-8` REDIS_ENABLE）；**无 quota_usage DB 持久化、无 consume_or_raise 契约结构、无 reset_quota_engine_for_tests**。`run_quota_self_check` 存在（main.py:646 可 import） |
 | `services/resource_quota.py` | **0** | 有（625 行契约版） | P1a 资源总量型契约缺失 |
 | `services/resource_quota_service.py` | **0** | 有（69 行兼容层） | 缺失 |
-| `services/pricing_service.py` | **0** | 有 | P0 定价统一缺失（注意：`git ls-tree worktree backend/services/` 亦未见，但 billing 路由存在 /plans 旧实现；需归位时确认 pricing_service 实际位置） |
+| `services/pricing_service.py` | **0**（真实分支连 `pricing.json` 都没有，仅前端有 Billing/Pricing.vue） | 有，实际路径 `backend/services/billing/pricing_service.py`（§139 实跑确认） | P0 定价统一缺失（详见 §3.1 整套语义，非单文件） |
 | `services/org_context.py` | ⚠️ **有（旧版）** | 新版 | 真实分支的 org_context 无 `get_user_org_by_db` 组织归属唯一入口（P1b 决策判定）；main 引用行为待核 |
 | `services/schema_bootstrap.py` | **0** | 有 | 历史库自愈缺失 |
 | `core/quota_reset_guard.py` | **0** | 有 | 守卫缺失 |
@@ -78,8 +78,20 @@
 
 归位 = 把工作仓（feat/saas-pricing-p0）的 P0/P1a/P1b/P2 成果合并到真实分支（research/openseo-mcp-2026-10-25）。真实分支将获得：
 
-### 3.1 P0 定价统一
-- `billing.py` /plans 从 `pricing.json` 派生（P0 已核销）
+### 3.1 P0 定价统一（不是只新增 service 文件）
+
+归位后必须整体获得「**4 档硬编码 → `pricing.json` 唯一事实源 + fail-fast + 异常不泄露**」语义：
+
+- **真实分支现状**：`backend/routers/billing.py:161-172` 的 `/plans` 直接硬编码 free/pro/agency/enterprise 四档价格与 features；真实分支仓库根也**没有 `pricing.json`**。
+- **工作仓归位后形态**：`pricing.json` 为唯一事实源；`backend/services/billing/pricing_service.py` 负责读取/解析；`/plans` 通过 `get_pricing_service().get_plans()` 返回，不保留旧硬编码。
+- **fail-fast**：`pricing.json` 缺失或解析失败时，main.py lifespan 启动失败，不静默回退旧价格。
+- **异常安全**：`/plans` 对业务 `HTTPException` 原样传播；其他异常记录服务端日志并返回通用 500（「服务暂时不可用」），不向客户端泄露内部路径、SQL、密钥或堆栈。
+- **部署核对（必须单独验收）**：Railway 部署产物必须包含仓库根 `pricing.json`；因 `railway.json` 的 `releaseCommand = "cd backend && alembic upgrade head"` 后会启动服务，pricing.json 缺失会触发 lifespan fail-fast，导致部署失败。归位/部署前必须检查构建上下文、打包忽略规则和运行目录均能读取 `/app/pricing.json`（不得把 pricing.json 仅留在本地工作仓）。
+
+归位清单：
+1. 合并 `pricing.json`（根目录唯一事实源）与 `backend/services/billing/pricing_service.py`（实际路径在 `services/billing/`，不是 services 根目录）。
+2. 合并 billing `/plans` 路由改造和 main.py lifespan fail-fast。
+3. 部署前只读检查 Railway 产物是否含 `pricing.json`；未确认前不得 push 部署分支。
 
 ### 3.2 P1a 发布额度拦截（组织级）
 - `services/resource_quota_service.py` + `services/resource_quota.py`（625 行契约版）

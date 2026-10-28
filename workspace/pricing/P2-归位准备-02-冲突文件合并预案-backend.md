@@ -91,10 +91,17 @@
 
 ## 3. 合并执行前置条件（⛔ 不满足不执行）
 
-1. **P0 裁定**（@pm）：分支归位方案最终拍板（§135 已摆事实）
+1. **P0 裁定**（@pm）：分支归位方案最终拍板（§135/§139：主方案 = 甲（分阶段 merge）；丙-迁（增量迁移/追加迁移）为**辅助**，**不在 merge 前重写**；乙正式排除；红线③ = 交付顺序第 0 步）
 2. **P0 红线③**：拿到真实 DATABASE_URL + 只读核验完成前，**任何人不得 merge/push 部署分支**（railway releaseCommand 自动 alembic upgrade head）
 3. **工作仓全量绿**作为合并后基线（当前 1216 passed / 0 failed）
 4. 合并后先 `git diff` 复核无 P1a/P1b 代码丢失、无双导入残留（`rg '^(from core\.|from services\.)' backend/ -g '!tests/**'` = 0）
+5. **丙-迁 的正确语义**：如只在只读核验中发现「历史库 schema 与迁移链存在差异」（如真实库已有 P1a/P1b 表但无迁移标记），才在 merge 之后的 head 上**追加**一个增量迁移；**⛔ 不得在 merge 前凭空猜真实库 schema 重写迁移**（Daniel 未授权时物理上无法读取真实库）
+
+## 3.5 归位完成后丙-兜（schema_bootstrap.ensure_schema）的终态
+
+- `schema_bootstrap.ensure_schema`（丙-兜，runtime 自愈）在迁移归位**完成前**是「防摔垫」：历史库缺列时先兜底自愈，保证服务可启动、契约可验证。
+- **归位完成后**：迁移链已完整（p1b_saved_keywords_org_v1 等已 apply），丙-兜应**收敛为幂等空转**——对已含 organization_id 的库执行 `ensure_schema` 应返回空列表（无任何变更）、不改变 alembic_version、对正常生产库零副作用。
+- **验证一次，标记收敛**：在归位后的 staging/只读核验中执行一次 `ensure_schema`，确认幂等空转后记录结果；它不是交付主路径，不允许在正常迁移链完整时主动修改 schema。
 
 ## 4. 我（@backend）的边界
 

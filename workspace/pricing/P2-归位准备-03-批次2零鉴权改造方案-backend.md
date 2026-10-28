@@ -45,6 +45,15 @@
 4. **⛔ 不碰**：`scripts/scan_zero_auth_routes.py`（指挥官门禁，只读）、`backend/tests/**`（@qa）、白名单 3 文件（auth/share_link/billing 的公开端点）
 5. **逐批提交 + 每批跑** `pytest backend/tests/ -q` + `scan_zero_auth_routes.py --baseline` 验证降数
 
+## 3.5 关于丙-兜（schema_bootstrap.ensure_schema）—— 归位完成后的终态
+
+> ⚠️ 澄清：本批次方案**不包含**「丙-兜」的进一步开发（已暂停，代码 `cfb5e20d` 保留不删）。此处只明确其在归位完成后的终态，避免与「丙-迁」（增量迁移）混淆：
+
+- **丙-兜** = `schema_bootstrap.ensure_schema`，一段**运行时自愈代码**（历史库缺 organization_id 时兜底补列），不是迁移方案。
+- **丙-迁** = 增量迁移方案（归位后才可能追加，见归位准备-02 §3 前置条件 5），两者不是一回事。
+- **归位完成前**：丙-兜是「防摔垫」——保证历史库即使缺列也能启动服务、运行契约验证。
+- **归位完成后**（迁移链 p1b_saved_keywords_org_v1 等已 apply）：丙-兜应**收敛为幂等空转**——对已含 organization_id 的库执行 `ensure_schema` 返回空列表（零变更）、不改变 alembic_version、对生产库零副作用。**验证一次、标记收敛**，它不是交付主路径。
+
 ## 4. 验收判据
 
 - [ ] `python scripts/scan_zero_auth_routes.py` → 零鉴权 40 → 接近 0（除白名单）
