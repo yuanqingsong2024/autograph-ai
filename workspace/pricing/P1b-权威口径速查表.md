@@ -10148,3 +10148,37 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
   - ⭐⭐ 真缺陷 ⇒ `call` 是 `<staticmethod(...)>` ⇒ `iscoroutinefunction = False` ⇒ **报红** ✅｜正确写法 ⇒ 真函数 ⇒ `True` ⇒ 保持绿 ✅
 - 🔴 **另一处独立发现**：⭐⭐ admin 身份打 `/api/v1/content-optimization/admin/users` ⇒ **500**「'str' object has no attribute 'isoformat'」⇒ ⭐⭐ **不是鉴权缺陷**（守卫已放行）而是业务代码异常 ⇒ ⭐⭐ 探针 v4 会把它归 C1 ⇒ ⭐⭐ **C1 需再分一层（守卫崩溃 vs 业务异常）** ⇒ ⭐⭐ 待裁
 - ⭐⭐ ⭐⭐ 顺带：⭐⭐ `c7e70ee7` 的「admin → 200」用例在**当前代码**上其实**不成立**（实跑是 500）⇒ ⭐⭐ 也是零鉴别力的一部分
+
+## §229 —— ⛔ 第 37 次自我认错（判据级）：撤回 §228 核心发现｜⭐⭐ 探针 v5（结构性守卫依赖判据）
+- 落档提交：`aaac36e0`（探针 v5 = `45fc85ff`）
+- ⛔⛔⛔ **撤回 §228 第一部分**：「`c7e70ee7` 零鉴别力 ⇒ 假绿」= **错误**
+  - ⭐⭐⭐⭐ **用真实历史版本 `git show a7bba215^:backend/middleware/auth_middleware.py` 做锚点** ⇒ 缺陷形态下 **3 FAILED** ⇒ **有鉴别力** ✅
+  - ⭐⭐⭐⭐ ⭐⭐ **我方根因**：⭐⭐ §228 的变异**没命中缺陷**（搬回 class body 后依赖仍解析到模块级真函数 ⇒ 形态正常 ⇒ 恒绿）⇒ ⭐⭐ **假变异**
+  - ⭐⭐⭐⭐⭐⭐ **新铁律（已入 skill `references/false-mutation.md`）**：⭐⭐ **变异后测试仍绿 ⇏ 测试无鉴别力**
+    ⇒ ⭐⭐ 必须先**直接探测症状本身**验证锚点命中；⭐⭐ 锚点优先级 = `git show <修复提交>^:<file>` > 最小复现 > ⛔手改结构
+- ✅ **§228 第二、三部分仍成立**：⭐⭐ 原缺陷精确条件 = 「class body 内 `Depends(X)`，X 是【同一个 class 内定义的 staticmethod】」；⭐⭐ 判据 A（依赖对象 `iscoroutinefunction`）
+- ✅ **核销 @backend 两个提交（⭐⭐ 均有鉴别力 ✅）**：`4e529050`（C1 改最小端点；缺陷形态 3 FAILED / 修复形态 3 passed）｜`ba09fadc`（B5 匿名 401 × 14；缺陷形态 7 条全 FAILED / 修复形态 14 passed）
+- ⭐⭐⭐⭐ **探针 v5（`45fc85ff`）＝ PM 决策 51 裁 1 落地**：⭐⭐ 新增**结构性**判据 `GUARD_DEP_VIOLATION`（遍历 FastAPI dependant 树 ⇒ `type(call) in (staticmethod, classmethod)`）⇒ **不靠文案/状态码**
+  - ⭐⭐ 判据必须限定【鉴权守卫节点】（⭐⭐ 否则 `get_db`/`HTTPBearer` 实例 ⇒ **37 条误报**；⭐⭐ 限定后 **0 条** ✅）
+  - ⭐⭐ 覆盖面自证内置：⭐⭐ 输出 `guards_seen` ⇒ **空列表 ⇒ 空扫 ⇒ 结论无效**（⭐⭐ 不是「无违例」）
+  - ⭐⭐ 鉴别力两态：⭐⭐ 修复形态 **0**（绿）｜⭐⭐ 历史缺陷形态 **4**（报红）✅
+- ⭐⭐ 归属：⭐⭐ 决策 51 落点写「@qa 探针 v4 加」⇒ ⭐⭐ 但探针属编排方且已对 @qa 声明「⛔ 不要改它」⇒ ⭐⭐ **编排方自行实现 v5** 后交付 @qa（⭐⭐ 派单可抄判据）
+
+## §230 —— 🔴 读-G（P0）实锤：⭐⭐ 匿名可写 `.gsc_token_1.json`（全员共用）＋ state 校验对真实用户恒失败｜⭐⭐ 参考修法已验证
+- 落档提交：`32e0c6b1`
+- ⭐⭐⭐⭐ **决定性证据（隔离副本 `/tmp/g230_mut` 实测，⭐⭐ 编排方【未代做】、⭐⭐ 未碰工作区）**：
+  - ① 匿名 `/connect` ⇒ ⭐⭐ `_oauth_states` 写入 `{'user_id': 1, …}`（⭐⭐ 假依赖恒 1）⇒ ⭐⭐ **匿名成功发起 OAuth**
+  - ② 匿名 `/callback?code=attacker&state=<该 state>` ⇒ ⭐⭐⭐⭐ **磁盘出现 `.gsc_token_1.json`**（⭐⭐ 写盘发生在 500 之前 ⇒ **攻击成立**）
+  - ③ ⭐⭐⭐⭐ **第二个独立缺陷**：⭐⭐ state 绑 user 7 ⇒ `/callback` **403「用户不匹配」** ⇒ ⭐⭐ state 校验**只可能对 user_id=1 通过** ⇒ ⭐⭐ **合法用户全被挡在门外**
+- ⭐⭐⭐⭐ **参考修法三处改动（已两态验证 ✅）**：
+  - ⭐⭐ ① 删假依赖 `get_current_user_id`（恒 1）｜⭐⭐ ② `/connect` 改挂 `Depends(get_current_user)`；⭐⭐ `/callback` **不挂**（OAuth 回调无 Authorization 头）⇒ 身份【来自 state】（⭐⭐ 决策 50 裁 4）｜⭐⭐ ③ `/callback` 内 `init_gsc_client` ⇒ `get_gsc_client_for_user(user_id)`（⭐⭐ **纯新建，不写全局单例** ⇒ 不串号）
+  - ⭐⭐ 源码事实：⭐⭐ `get_gsc_client_for_user`（`:517`）纯新建；⭐⭐ `get_gsc_client_safe`（`:546`）未连接返 None（⭐⭐ 是 `/status`/`/sites` 用的，⭐⭐ **不要混用**）
+  - ⭐⭐ 实测：⭐⭐ 修好版 = 匿名 `/connect` **401**｜无效 state **400**｜state 绑 user 7 ⇒ **200** + `.gsc_token_7.json` + `get_gsc_client_for_user(7)`；⭐⭐ 原形态 = **500** / **403** / 无 token 文件 ⇒ **判据有鉴别力** ✅
+
+## §231 —— ✅ 核销 @qa `d772483e`（双退款 4 条回归）｜⭐⭐ 采信 @qa 对 §183 派单口径的纠正
+- 落档提交：`e582cb55`
+- ⭐⭐ 鉴别力独立实测：⭐⭐ 锚点 `git show f05aa581^:backend/middleware/quota_middleware.py`（⭐⭐ 已核该文件内**无 `_refunded`** ⇒ 锚点有效）⇒ 缺陷形态 **4 FAILED**（⭐⭐ 目标红法，⭐⭐ 非 collection error）/ 修复形态 **25 passed** / 还原后 **clean** ⇒ ⭐⭐ **核销通过，零订正** ✅
+- ⭐⭐⭐⭐ **采信 @qa 对我派单口径的纠正（⭐⭐ 成立 ✅）**：⭐⭐ §183 写 `geo_score :307`，⭐⭐ @qa 指出 `:307` **无双退路径**（`consume()` 在**成功路径末尾** ⇒ 异常时 `consumed=False` ⇒ `refund()` 空操作 ⇒ 用例会**恒绿**）⇒ 改 `:404`（auto 模式，⭐⭐ 异常路径确有双退语义）
+  - ⭐⭐ 编排方独立读源码核实 ⇒ **@qa 判断正确** ⇒ ⭐⭐ §183 的 `:307` 口径**作废**
+  - ⭐⭐⭐⭐ ⭐⭐ 由此加规范：⭐⭐ **派单口径本身也会错 ⇒ 必须允许执行方在回执里纠正，⭐⭐ 且必须独立核实后采信**
+- ⭐⭐ 当前真值（⭐⭐ 2026-10-29 07:05 CST）：⭐⭐ 全量 **1296 passed / 0 failed / 34 skipped / 2 xfailed**｜⭐⭐ 门禁 fast **14/14 rc=0**｜⭐⭐ 探针 289/7/281/1，C1=0，**GUARD_DEP_VIOLATION=0** ⇒ ⭐⭐ **真·安全待处置 = 0**
