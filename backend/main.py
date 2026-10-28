@@ -740,8 +740,9 @@ def _message_contains_feature(message: str, quota_type: Any) -> bool:
 app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
 
 # P1b AC-46：契约异常统一 handler（可复用、测试与生产同源）——
-# @qa 测试自建 app 可 `from backend.core.contract_handlers import
-# register_contract_handlers; register_contract_handlers(app)` 一行接入。
+# ⛔ 禁止测试自建 app —— 契约测试必须走 backend.main:app（自建 app 的
+# handler 集合与生产不同，测的不是生产行为 = 假绿路径，§46.8 禁止）。
+# @qa 端到端用例用 TestClient(backend.main.app) 复用同一注册表。
 # 复用 from_error 产出 RFC7807 完整形态（与 Exception 兜底同形态，合法正确）。
 from backend.core.contract_handlers import register_contract_handlers
 register_contract_handlers(app)
