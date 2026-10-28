@@ -22,7 +22,7 @@ from backend.middleware.auth_middleware import get_current_user
 router = APIRouter()
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """健康检查"""
     return {"status": "ok", "message": "统计服务正常"}
 

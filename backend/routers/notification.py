@@ -40,7 +40,7 @@ def _load_json(value):
 router = APIRouter()
 
 @router.get("/health")
-async def health_check():
+async def health_check(current_user: dict = Depends(get_current_user)):
     """健康检查"""
     return {"status": "ok", "message": "通知服务正常"}
 

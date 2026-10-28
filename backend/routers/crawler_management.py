@@ -477,7 +477,7 @@ async def get_crawler_statistics(
 
 # 保留原有的兼容接口
 @router.get("/")
-async def get_status():
+async def get_status(current_user: dict = Depends(get_current_user)):
     """获取服务状态"""
     return {
         "status": "success",
