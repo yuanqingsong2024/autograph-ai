@@ -744,6 +744,39 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - **与历史库自愈同套判定**：守卫与 schema_bootstrap 都用「alembic_version / sa.inspect 判列存在」做前置，不重复造轮子；
 - **可验证判据**：造 `alembic_version = p1a_publish_batch_id_v1` 的库 → 守卫拒绝 DELETE（exit≠0）；正常库 → 允许。
 
+#### 17.4.3-b 守卫四硬要求 + 统一判据（2026-10-28 指挥官合并需求，@backend/@architect 同一套，禁写两套）
+
+> 指挥官已把 `reset_quota_engine_for_tests` 无环境守卫与 schema_bootstrap 合并为一个待办（避免 @backend 写两套）。**本段为架构侧统一判据，@backend 实现、@qa 门禁引用**。实跑依据：`backend/tests/conftest.py:74-95`（`AG_TEST_DATABASE_URL` 设则走 PG；否则 SQLite 于 `ag-pytest-` 前缀临时目录）。
+
+1. **SQLite 目标库路径**：须在 **`ag-pytest-` 前缀临时目录内**（`os.path.realpath` 比对防穿越）——比「路径含 test」更准；
+2. **`alembic_version` 不含 `p1b_*` → 视为历史库 → 禁 DELETE**（`quota_usage` 可能是唯一数据）；
+3. **目标是 PostgreSQL 时 `raise` 而非静默跳过**——静默跳过会让「配额隔离失效」表现为断言莫名失败、几乎无法排查；
+4. **显式测试标识口子（与 @backend 对齐的唯一判据）**：`AG_TEST_DATABASE_URL` 明确指向 **QA 自建测试库**时允许 DELETE——判据 = 环境变量存在 + **库名含显式 `test` 标识**（`dbname` 小写含 `"test"`；⛔ 不含 `test` 的 URL 一律 raise，即使设了变量——防误指向生产/共享库）。统一实现骨架：
+
+```python
+def _guard_delete_target() -> None:
+    """reset_quota_engine_for_tests DELETE 前置守卫（架构 §17.4.3-b，@backend/@qa 同一套判据）"""
+    import os
+    # ① 目标库 alembic_version 前置（历史库禁删）
+    from backend.core.database_config import db_manager
+    row = db_manager.execute_query("SELECT version_num FROM alembic_version")  # 只读
+    ver = (row[0][0] if row else "") or ""
+    if "p1b_" not in ver:
+        raise RuntimeError("历史库未跑 P1b 迁移，禁止 DELETE quota_usage")
+    # ② SQLite：路径必须在 ag-pytest- 前缀临时目录内（realpath 防穿越）
+    sqlite_path = os.environ.get("SQLITE_DATABASE_FILE", "")
+    if sqlite_path and "ag-pytest-" not in os.path.realpath(sqlite_path):
+        raise RuntimeError(f"SQLite 目标库不在 ag-pytest- 临时目录: {sqlite_path}")
+    # ③ PG：显式测试标识才放行，否则 raise（不静默跳过）
+    pg_url = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
+    db_type = os.environ.get("DATABASE_TYPE", "").lower()
+    if db_type == "postgresql" or pg_url:
+        dbname = (pg_url.split("/")[-1] or "").split("?")[0].lower()
+        if not (pg_url and "test" in dbname):
+            raise RuntimeError(f"PG 目标库无显式测试标识，禁止 DELETE: {pg_url or '(DATABASE_TYPE=postgresql)'}")
+    # 通过 → 允许 DELETE
+```
+
 #### 17.4.4 任务 I 顺序耦合裁定：schema 自愈（§17.4.1）先于导入收敛（§17.3）
 
 - **裁定**：**先做 schema_bootstrap 自愈，再做双导入收敛**（两者都动 `main.py`，同批或明确先后）：
