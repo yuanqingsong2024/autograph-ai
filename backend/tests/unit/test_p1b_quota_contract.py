@@ -174,6 +174,38 @@ async def test_ac29_handler_layer_plan_chinese_name():
     assert "您的专业版本月 1000 次" in resp.body.decode(), "message 应含中文套餐名 + 用量"
 
 
+def test_quota_exceeded_has_dedicated_handler_not_stolen():
+    """429 守卫（§130 派单）：QuotaExceededError 必须注册 quota_exceeded_handler，
+    不得被 AppException 基类 handler 抢走（Starlette 精确匹配优先的隐式约定
+    需要测试钉住）。
+
+    实测（副本验证）：误删 main.py:740 的
+    `add_exception_handler(QuotaExceededError, quota_exceeded_handler)` 后，
+    PlanQuotaExceededError 会漂到 AppException 基类 handler（from_error）→
+    **状态码仍 429、error_code 仍对，但形态从扁平漂移成 RFC7807**
+    （出现 detail/details 容器）——即「429 语义静默漂移」，端到端形态断言
+    能抓，但失效定位不直接。本条注册表级断言让「删注册 → 立刻红」。
+    """
+    import backend.main as m
+    from backend.core.exceptions import QuotaExceededError
+
+    handler = m.app.exception_handlers.get(QuotaExceededError)
+    assert handler is not None, (
+        "QuotaExceededError 未注册专用 handler —— 429 会漂到 AppException 基类"
+        "（main.py:740 注册被误删？）"
+    )
+    assert getattr(handler, "__name__", "") == "quota_exceeded_handler", (
+        f"QuotaExceededError handler 应为 quota_exceeded_handler，实际 {handler!r}"
+    )
+    # handler 可调用性 + 签名（防止有人注册了一个错误的 callable）
+    import inspect
+    assert callable(handler), "quota_exceeded_handler 应可调用"
+    sig = inspect.signature(handler)
+    assert len(sig.parameters) >= 2, (
+        f"quota_exceeded_handler 签名应 (request, exc)，实际 {sig}"
+    )
+
+
 def test_frequency_exceeded_data_quota_type_machine_code():
     """data.quota_type 为英文 machine code（ai_generation 等，非中文）。"""
     from backend.core.exceptions import QuotaExceededError
