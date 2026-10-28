@@ -824,75 +824,6 @@ def get_quota_engine() -> QuotaEngine:
     return _quota_engine
 
 
-def _has_test_marker(url: str) -> bool:
-    """URL 是否含显式测试标识（判据 = 只看数据库名 path 段，不看 host/密码）。
-
-    为什么只看库名：生产库 host 可能叫 test-db（误判→漏保护）；密码可能含
-    test（如 Test123456，误判→误放行）。库名是部署方显式命名测试库的位置。
-
-    测试标识：库名小写含 test / ag-test / ag_test / _test 任一即视为测试库。
-    """
-    _name = (url or "").split("?", 1)[0].rstrip("/").split("/")[-1].lower()
-    return any(m in _name for m in ("test", "ag-test", "ag_test", "_test"))
-
-
-def _assert_safe_to_reset(
-    db_type: str,
-    sqlite_path: Optional[str],
-    alembic_ver: str,
-    pg_url: str = "",
-    ag_test_url: str = "",
-) -> None:
-    """守卫纯函数：判断目标库是否允许执行 DELETE FROM quota_usage（P2 批次2 甲）。
-
-    ⛔ 违反任一守卫 → raise RuntimeError（生产库数据保护，绝不静默跳过）。
-    独立纯函数：失败路径自测 = 纯函数级单测（backend/tests 直接 import 喂
-    参数组合断言 raise/不 raise），⛔ 严禁在生产代码上做变异（并发实跑会撞）。
-
-    守卫四硬要求：
-    ① SQLite 目标库路径必须位于 ag-pytest- 前缀临时目录（os.path.realpath
-       比对防 ../ 穿越）；
-    ② 目标库 alembic_version 不含 p1b_* → 历史库 → 禁 DELETE；
-    ③ 目标是 PostgreSQL → raise（非静默跳过）；仅当 AG_TEST_DATABASE_URL
-       **与 DATABASE_URL 相等 且 URL 自身含显式测试标识**（库名含
-       test/ag_test/_test，@architect a1f08c77 统一判据）才允许 DELETE；
-    ④ 禁 SQLite 独有 table_info 改表（调用方用 SELECT/execute_update 双兼容）。
-    """
-    if db_type == "postgresql":
-        _url = (pg_url or "").lower()
-        _test_url = (ag_test_url or "").lower()
-        # 相等【且】含显式测试标识 → 才放行（防「把生产 URL 填进 AG_TEST 变量关掉守卫」）
-        if not _test_url or _url != _test_url:
-            raise RuntimeError(
-                "reset_quota_engine_for_tests 拒绝在非测试 PostgreSQL 库上执行 "
-                "DELETE FROM quota_usage（生产库数据保护，P2 批次2 甲守卫）"
-            )
-        if not _has_test_marker(_test_url):
-            raise RuntimeError(
-                "reset_quota_engine_for_tests 拒绝执行：AG_TEST_DATABASE_URL "
-                "虽与当前库一致，但不含显式测试标识（库名需含 test/ag_test/_test）"
-                "（生产库数据保护，P2 批次2 甲守卫③）"
-            )
-        return
-
-    # SQLite 分支
-    _path = os.path.realpath(str(sqlite_path))
-    _dir = os.path.realpath(os.path.dirname(_path))
-    # ① 目标库路径必须位于 ag-pytest- 前缀临时目录内（防 ../ 穿越）
-    _dir_name = os.path.basename(_dir)
-    if not _dir_name.startswith("ag-pytest-"):
-        raise RuntimeError(
-            f"reset_quota_engine_for_tests 拒绝删除非测试库 {_path}："
-            f"目标目录 {_dir} 不是 ag-pytest- 前缀临时目录（P2 批次2 甲守卫）"
-        )
-    # ② alembic_version 不含 p1b_* → 历史库 → 禁 DELETE
-    if "p1b_" not in (alembic_ver or ""):
-        raise RuntimeError(
-            f"reset_quota_engine_for_tests 拒绝删除历史库 {_path}："
-            f"alembic_version={alembic_ver!r} 不含 p1b_*（P2 批次2 甲守卫）"
-        )
-
-
 def reset_quota_engine_for_tests() -> None:
     """测试辅助：清空单例 + 清 quota_usage 表（PM 决策 32 §39.2/AC-43，路径 A）。
 
@@ -917,7 +848,10 @@ def reset_quota_engine_for_tests() -> None:
 
     from backend.core.database_config import db_manager
 
-    # 守卫判定委托纯函数（P2 批次2 甲；失败路径自测 = 纯函数级单测）
+    # 守卫判定委托纯函数（backend/core/quota_reset_guard.py；P2 批次2 甲；
+    # 失败路径自测 = 纯函数级单测，零生产代码变异）
+    from backend.core.quota_reset_guard import check_reset_safety
+
     _ver = ""
     try:
         _row = db_manager.execute_query(
@@ -926,12 +860,11 @@ def reset_quota_engine_for_tests() -> None:
         _ver = (_row[0].get("version_num", "") if _row else "") or ""
     except Exception:
         _ver = ""
-    _assert_safe_to_reset(
+    check_reset_safety(
+        sqlite_path=str(getattr(db_manager, "sqlite_path", "") or "") or None,
         db_type=db_manager.db_type,
-        sqlite_path=str(getattr(db_manager, "sqlite_path", "") or ""),
-        alembic_ver=_ver,
-        pg_url=str(getattr(db_manager, "postgresql_url", "") or ""),
-        ag_test_url=str(os.getenv("AG_TEST_DATABASE_URL", "") or ""),
+        alembic_version=_ver,
+        test_pg_url=os.getenv("AG_TEST_DATABASE_URL", "") or None,
     )
     try:
         db_manager.execute_update("DELETE FROM quota_usage")
