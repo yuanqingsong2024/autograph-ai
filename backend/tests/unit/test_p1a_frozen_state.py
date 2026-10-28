@@ -228,3 +228,41 @@ def test_frozen_message_machine_code_never_leaks():
     msg2 = str(err2.message)
     assert "免费版" in msg2, f"中文名入参 message 应含「免费版」，实际 {msg2!r}"
     assert "free" not in msg2, f"message 不得出现机器码 plan_id，实际 {msg2!r}"
+
+
+def test_check_and_raise_frozen_passes_machine_code_plan(org_id):
+    """锁测试 A（@orchestrator 派单）：check_and_raise 冻结分支真实路径传参 = 机器码。
+
+    ⚠️ 防回归点：`backend/services/resource_quota.py:699` `raise PlanFrozenError(plan=plan_id)`
+    —— 若被改回 `plan=cn_plan`（中文名），spy 捕获到 plan="免费版" → 本条转红。
+    （message 层中文名由 PlanFrozenError 内部 _cn_plan_name 转换，details 层必须机器码）
+    """
+    import backend.services.resource_quota as _rq
+
+    captured = {}
+
+    class _SpyPlanFrozenError(PlanFrozenError):
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+            super().__init__(**kwargs)
+
+    _rq.PlanFrozenError = _SpyPlanFrozenError
+    try:
+        # 与 test_downgrade_over_limit_raises_frozen 同构：pro(5) → free(1) 降级冻结
+        _insert_organization(org_id, "pro")
+        _seed_websites(org_id, 5)
+        _insert_organization(org_id, "free")
+        with pytest.raises(PlanFrozenError):
+            check_and_raise(db_manager, "website", 1, org_id, delta=1)
+    finally:
+        _rq.PlanFrozenError = PlanFrozenError
+        _cleanup_org(org_id)
+
+    # ⭐ 关键：check_and_raise 传给 PlanFrozenError 的 plan 必须是机器码（plan_id=free）
+    assert captured.get("plan") == "free", (
+        f"check_and_raise 冻结分支应传机器码 plan='free'（§24；改回 cn_plan=中文名会破坏两层语义），"
+        f"实际 {captured.get('plan')!r}"
+    )
+    assert captured.get("plan_id") == "free", (
+        f"plan_id 应传 free，实际 {captured.get('plan_id')!r}"
+    )
