@@ -73,7 +73,15 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
 
     counts = Counter()
 
-    def _build_alias_map(tree):
+    # ⭐ 跨文件别名缺口修复（@orchestrator §批次3 派单 1）：别名 import 可能
+    # 在文件 A、注册在文件 B（如 resource_quota.py 定义 register_contract_handlers
+    # 内部用 main.py 导入的别名）→ 每文件独立建 map 会漏判。正解 = 先聚合所有
+    # 被扫文件的 import 别名 → 全局 map（别名 → 真实类名），再统一扫描注册。
+    # ⚠️ 同名别名映射到不同真实类时取「最后写入」（与实际导入语义一致——
+    #    Python 后 import 覆盖前 import；注册处使用哪个取决于后续绑定）。
+    global_alias: dict[str, str] = {}
+
+    def _build_alias_map(tree) -> dict[str, str]:
         """扫描 ImportFrom/Import，建 {使用名 → 真实类名} 映射。
 
         - `from core.exceptions import QuotaExceededError as QE` → {"QE": "QuotaExceededError"}
@@ -91,7 +99,7 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
                 pass
         return alias
 
-    def _extract_from_call(node, alias) -> None:
+    def _extract_from_call(node) -> None:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             attr = node.func.attr
             if attr == "exception_handler" or attr == "add_exception_handler":
@@ -100,17 +108,24 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
                     arg = args[0]
                     if isinstance(arg, ast.Name):
                         # 别名（双导入路径）→ 解析回真实类名；无映射保持原名
-                        counts[alias.get(arg.id, arg.id)] += 1
+                        counts[global_alias.get(arg.id, arg.id)] += 1
                     elif isinstance(arg, ast.Attribute):
                         counts[arg.attr] += 1
 
+    # 第一遍：聚合所有文件的 import 别名 → 全局 map（跨文件共享）
     for path in paths:
         if not path.exists():
             continue  # ⚠️ @backend 38b6b2e3 revert 删除了 contract_handlers.py（生产走 rfc7807 兜底）
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        alias = _build_alias_map(tree)
+        global_alias.update(_build_alias_map(tree))
+
+    # 第二遍：统一扫描注册（用全局 map 解析别名）
+    for path in paths:
+        if not path.exists():
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            _extract_from_call(node, alias)
+            _extract_from_call(node)
     return counts
 
 
