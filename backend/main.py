@@ -41,9 +41,9 @@ for path in [str(BACKEND_DIR), str(PROJECT_ROOT)]:
 # 日志和监控初始化
 # =============================================================================
 
-from core.logging_config import setup_logging
-from core.monitoring import get_monitoring_service
-from core.sentry_config import init_sentry
+from backend.core.logging_config import setup_logging
+from backend.core.monitoring import get_monitoring_service
+from backend.core.sentry_config import init_sentry
 
 setup_logging(
     log_level=os.getenv("LOG_LEVEL", "INFO"),
@@ -142,7 +142,7 @@ class MigrationStartupError(RuntimeError):
 
 
 def _migration_validation_environment():
-    from core.settings import settings
+    from backend.core.settings import settings
     return settings.environment
 
 
@@ -251,7 +251,7 @@ async def lifespan(app: FastAPI):
         startup_logger.warning("quota 缓存启动重建失败（回退空缓存）: %s", exc)
 
     # 仅在开发/测试环境允许自动建表；生产环境必须在部署阶段执行 Alembic。
-    from core.settings import settings
+    from backend.core.settings import settings
     if settings.environment in {"development", "testing"}:
         try:
             from backend.core.database import init_database
@@ -597,7 +597,7 @@ async def rfc7807_exception_handler(request: Request, exc: Exception):
     )
 
 # 配置 CORS：统一使用 core.settings，避免入口和业务配置来源不一致。
-from core.settings import settings
+from backend.core.settings import settings
 
 origins = settings.cors_origins_list
 if settings.is_production and "*" in origins:
