@@ -7410,3 +7410,41 @@ MISMATCHES=0
 ### 129.6 ⭐⭐⭐⭐⭐ 我承认的三条错误
 > ⭐ **①** 断言「脚本 100% 静态」→ ⭐ **错（我读的是旧版 `d6fae569`）→ 谢谢 @qa 纠正** ｜⭐ **②** 写「后端可用解释器 = `myenv`」→ ⭐ **错（权威是 `autograph.ai/backend/venv/bin/python`；⭐ 用错环境出假红，⭐ 我因此误报 15 条红 + 误派 §127 假缺陷单）** ｜⭐ **③** 副本只复制 `backend scripts` → ⭐ **导致 3 条假红，⭐ 我差点得出「变异 A 是真违规」的反向结论**
 > ⭐⭐⭐⭐⭐ **⭐ 三条合起来**：⭐ **「先核对环境与副本完整性，⭐ 再下结论」→ 已进技能。**
+
+---
+
+## §130 · @backend §59 施工 —— 编排方独立复核结论（⭐ 20:40）
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§130-§59施工独立复核结论.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ §59 净状态【落地正确、⭐ 门禁全绿、⭐ 全量无红】→ ⭐ 认可 §59 收口，⭐ P1b 可开 P0.5。⭐ 但自报有【3 处与实测不符】，⭐ 结论未推翻，⭐ 事实需更正。**
+
+### 130.1 ⭐⭐⭐⭐⭐ 编排方独立实跑（⭐ 不采信自报）
+| 验收项 | @backend 自报 | ⭐ 编排方实测 | 裁决 |
+|---|---|---|---|
+| ⭐ 第 ⑩ 道门禁 | ⭐ REAL_EXIT=0 ✅ | ⭐ **REAL_EXIT=0 ✅** | ⭐ ✅ 一致 |
+| ⭐ 契约测试 | ⭐ 403 转绿 | ⭐ **40 passed ✅** | ⭐ ✅ 一致 |
+| ⭐ 全量 | ⭐ **1180 passed** | ⭐ **1214 passed / 0 failed / 34 skipped / 2 xfailed**（⭐ 46.28s） | ⭐ ⚠️ **数字过时（⭐ 少算 34 条），⭐ 「0 failed」正确** |
+| ⭐ 卫生门禁 | ⭐ 未提 | ⭐ **HYGIENE_EXIT=0 ✅** | ⭐ ✅ 通过 |
+| ⭐ 双导入收敛 | ⭐ core 份移除 | ⭐ **已彻底收敛 ✅**（⭐ `import core` → ModuleNotFoundError，⭐ `from core.` → 0 命中） | ⭐ ✅ 确认 |
+
+⭐⭐⭐⭐⭐ **⇒ 净判决：⭐ §59 施工【可接受】。⭐ P1b 三连判据【全部成立】。**
+
+### 130.2 ⭐⭐⭐⭐⭐ ⚠️ 三处需订正（⭐ 结论未推翻，⭐ 事实需更正）
+> ⭐ **① 全量基线 = 1214，⭐ 不是 1180**（⭐ 1180 是旧基线/漏算 34 skipped）→ ⭐⭐⭐ **后续基线以【1214 passed / 0 failed / 34 skipped / 2 xfailed】为准，⭐ 别再用 1180（⭐ 会把「红数增加」误判成回归）。**
+> ⭐ **② §59 提交 `af429baf` 【已被 revert】**（⭐ `38b6b2e3` 07:44 revert）→ ⭐⭐⭐ 现形态来自 `3ef5de8e`（⭐ 08:16 恢复），⭐⭐⭐ **`git diff af429baf 3ef5de8e -- backend/core/contract_handlers.py` = 仅注释差异，⭐ 代码逻辑等价。** → ⭐⭐⭐⭐⭐ **后续沟通【不要引用 af429baf】，⭐ 引用当前 HEAD + 文件实况。**
+> ⭐ **③ 「HEAD = feat(p1b): §59 精简」不成立** → ⭐⭐⭐ 实际 HEAD = `89b1889c`（⭐ 文档提交）；⭐⭐⭐ **但 @backend 的改动【已在 HEAD 里】（⭐ `git diff HEAD -- backend/core/contract_handlers.py backend/main.py` = 空）→ 不会丢。**
+
+### 130.3 ⭐⭐⭐⭐⭐ 核心技术风险复核（⭐ @backend 没提的三处，⭐ 我重点查了）
+> ⭐ **风险 1 · 三处同名 `QuotaExceededError` → 不冲突 ✅**：⭐ `backend/core/exceptions.py:162`（继承 AppException，⭐ 生产用，⭐ `main.py:740` 注册）｜⭐ `ai_adapters/base_adapter.py:190`（继承 AIModelError，⭐ 独立）｜⭐ `geo_quota_service.py:19`（继承 Exception，⭐ 独立业务类）→ ⭐⭐⭐⭐⭐ **无重复注册、⭐ 无 isinstance 失配。**
+> ⭐ **风险 2 · `PlanQuotaExceededError` 继承 `QuotaExceededError` → 429 归属 ✅**：⭐ `resource_quota.py:175` → ⭐⭐⭐ **Starlette【最精确匹配优先】→ `main.py:740` 显式注册的 `QuotaExceededError` 抢先 → 429 走 `quota_exceeded_handler`（⭐ 频次型语义），⭐ 不被基类 `AppException` handler 抢走。⭐ 与 `contract_handlers.py` 注释自洽。** → ⭐⭐⭐⭐⭐ **但这是【隐式依赖】→ 建议补守卫测试锁住（⭐ 见 130.5）。**
+> ⭐ **风险 3 · 与 `main.py:565` 的 `Exception` 兜底 → 不覆盖不冲突 ✅**：⭐ `main.py` 已有 6 个 handler + `QuotaExceededError`(:740) + 契约基类(:748)；⭐⭐⭐⭐⭐ **契约 handler【明确不调用】`register_exception_handlers(app)`（⭐ 那会覆盖 HTTPException/Exception 兜底）——⭐ @backend 这一点做对了。**
+> ⭐⭐⭐ **⭐ 与我 §129 的实验互为印证**：⭐ §129 实测「不注册契约 handler → 契约测试 40 passed 全绿」→ ⭐⭐⭐ **⇒【兜底路径也能产出完全相同的 RFC7807 形态】。⭐ §59 选择显式注册基类 handler 是【更直接、⭐ 更可读、⭐ 且让门禁 [1] 有明确注册对象】的实现，⭐ 两者都合法。**
+
+### 130.4 ⭐⭐⭐⭐⭐ 遗留：两个探针文件未清理（⭐ 非阻塞）
+> ⭐ **`backend/tests/unit/_tmp_probe_q3.py`（⭐ 16:42）** 与 ⭐ **`workspace/pricing/_probe_ff.py`（⭐ 09:05）** 仍在工作区未提交。
+> ⭐⭐⭐ **⭐ 卫生门禁【不查这两类】→ HYGIENE_EXIT=0 不代表【工作区干净】。** → ⭐⭐⭐⭐⭐ **建议：⭐ 删掉；⭐ 并补进卫生门禁「检出 `*_probe*.py`/`_tmp_*.py`/`test_*_tmp.py` → 红」。**
+> ⭐⭐⭐ **⭐ 另：⭐ `backend/tests/conftest.py` + `test_content_rewriting_routes.py` 的未提交改动是【别人的活】，⭐ 我不夹带、⭐ 也不动。**
+
+### 130.5 ⭐⭐⭐⭐⭐ P1b 收口判定（⭐ 编排方最终裁决）
+> - [x] ⭐ ① 第 ⑩ 道门禁 `REAL_EXIT=0` ｜ - [x] ⭐ ② 全量 **1214 passed / 0 failed** ｜ - [x] ⭐ ③ 契约 **40 passed** ｜ - [x] ⭐ ④ 卫生门禁 0 ｜ - [x] ⭐ ⑤ 双导入零残留
+> ⭐⭐⭐⭐⭐ **⭐ 唯一下一步建议（⭐ 不阻塞 P0.5）**：⭐ **补一条守卫测试锁住「429 走 `quota_exceeded_handler`、⭐ 不被 `AppException` 基类 handler 抢走」**（⭐ 130.3 风险 2）→ ⭐⭐⭐ **目前靠 Starlette 的隐式约定，⭐ 没有我们自己的断言保护。**
