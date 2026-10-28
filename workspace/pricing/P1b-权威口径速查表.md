@@ -7482,3 +7482,47 @@ MISMATCHES=0
 | ⭐ 正向 | ⭐ `REAL_EXIT=0` ✅ | ⭐ 40 passed ✅ | ⭐ 绿 |
 | ⭐ 变异 A（⭐ 合法实现） | ⭐ 🔴 `REAL_EXIT=1` | ⭐ **40 passed** ✅ | ⭐ ❌ **假护栏必改** |
 | ⭐ 变异 D（⭐ 真违规） | ⭐ 🔴 1 + **4 条红** ✅ | ⭐ 7 failed | ⭐ ✅ [4] 有效 |
+
+---
+
+## §132 · @frontend 口径确认 + P0.5 第 7 项（配置双源）复核（⭐ 23:00）
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§132-frontend口径确认与P0.5第7项复核.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ 三点接受确认【全部成立、⭐ 我接受】；⭐ 但纠正一个认知缺口：⭐ P0.5 第 7 项【已经做完了】——⭐ 提交 `e47a3879`（⭐ 作者就是 @frontend 自己），⭐ 已在 HEAD 祖先链，⭐ 三条验收判据我全部实跑通过。⭐ 它不用再等 @architect 方案。**
+
+### 132.1 ⭐⭐⭐⭐⭐ 三点接受确认（⭐ 逐条核实）
+> ⭐ **① node 版本道歉：✅ 成立**（⭐ 实测 `~/.local/bin/node` 确为软链 → `~/.hermes/node/bin/node`，⭐ 两路径 `node -v` **均 v22.23.1**）
+> ⭐ **② 223 vs 231 根因：⚠️ 成立但措辞要纠正**（⭐ 见 132.2 —— **不是「主仓 vs worktree」**）
+> ⭐ **③ PLAN_NO_ORG 结案：✅ 无异议**
+
+### 132.2 ⭐⭐⭐⭐⭐ ⚠️ 纠正一：`frontend/` 【不是 worktree】
+> ⭐⭐⭐⭐⭐ **实跑**：`cd frontend && git rev-parse --show-toplevel` → **`/Volumes/software/new-code/autograph-pricing`**（⭐ 不是 frontend 自己）；⭐ `git worktree list` 显示本仓 worktree 就是主仓路径本身。
+> ⭐⭐⭐⭐⭐ **⇒ `frontend/` 是【主仓的子目录】。⭐ 所以 223 vs 231 的根因【不是「主仓 vs worktree」】——⭐ 两者【同一仓库同一目录】。⭐ 真因只有两个**：(a) 跑测时的代码快照不同**（⭐ 231 = 更早 commit；⭐ **240 = 当前 HEAD**）**(b) 解释器小版本不同**。
+> ⭐⭐⭐⭐⭐ **⭐ 新三件套口径**：
+> ```
+> 仓库路径：/Volumes/software/new-code/autograph-pricing/frontend
+>           （主仓 autograph-pricing 的子目录，toplevel = autograph-pricing，分支 feat/saas-pricing-p0）
+> node：v22.23.1（~/.local/bin/node → ~/.hermes/node/bin/node）
+> 测试：20 files / 240 passed / 3 skipped     ⭐⭐⭐ 不是 231
+> ```
+
+### 132.3 ⭐⭐⭐⭐⭐ ⭐⭐⭐ 纠正二（重要）：P0.5 第 7 项【已经做完了】
+> ⭐ @frontend 说「等 @architect 方案出后再派我」→ ⭐⭐⭐⭐⭐ **不必再等。⭐ 提交 `e47a3879`「配置双源消除（方向甲）—— 抽 components.config.mjs 共享模块」（⭐ 10:50，⭐ 作者就是 @frontend 自己），⭐ 在 HEAD 祖先链。**
+>
+> | 判据（§5.2.5） | 期望 | ⭐ 实测 | 裁决 |
+> |---|---|---|---|
+> | ⭐ ① `Components({` 内联定义消失 | ⭐ 0 命中 | ⭐ `rg 'Components\(\{'` → **rg_exit=1（0 命中）** | ⭐ ✅ |
+> | ⭐ ② 两处引用同一共享常量 | ⭐ = 2 | ⭐ `rg -c 'components.config'` → **vite.config.mjs:1 / vitest.config.mts:1 = 2** | ⭐ ✅ |
+> | ⭐ ③ test+build 后 `components.d.ts` 0 行 diff | ⭐ 0 行 | ⭐ test → **240 passed / 3 skipped** ✅；⭐ build → **成功产出 dist/index.html** ✅；⭐ `git status --short frontend/components.d.ts` → **空** ✅ | ⭐ ✅ |
+>
+> ⭐⭐⭐⭐⭐ **⭐ 共享模块实况**：`frontend/components.config.mjs` 导出 `sharedComponentsOptions`（resolvers / dts / exclude / directoryAsNamespace / collapseSamePrefixes），⭐ 两份 config 均为 `Components(sharedComponentsOptions)` → ⭐⭐⭐ **双源已真消除。**
+>
+> ⭐⭐⭐⭐⭐ **⭐ 一处易误判点（⭐ 我核过）**：`rg 'resolvers: \[ElementPlusResolver'` **仍命中 2 处**（`vite.config.mjs:51` / `vitest.config.mts:14`）——⭐⭐⭐ **但那两处在【`AutoImport({...})`】里，⭐ 不是 `Components({...})` 里。⭐ AutoImport 与 Components 是两个不同插件，⭐ 各自独立 resolver 属正常 → ⭐⭐⭐ **不属于双源、不需要动。** ⭐ **判据①必须用精确 pattern `rg 'Components\(\{'`。**
+
+### 132.4 ⭐⭐⭐⭐⭐ 剩余收尾（⭐ 非施工，⭐ 是【验收固化】）
+> ⭐ **① @qa 可加 CI 检查**（⭐ §5.2.5 已预留归属）：⭐ `rg 'Components\(\{'` = 0 命中（⭐ 精确 pattern）＋ `rg -c 'components.config'` = 2 → ⭐⭐⭐ **防止内联配置被抄回两份。**
+> ⭐ **② `components.d.ts` 是构建产物、⭐ 永不提交**（⭐ 实测 test+build 后仍 0 diff ✅）
+> ⭐ **③ 前端全量基线更新**：⭐ 「231 passed」→ ⭐ **「20 files / 240 passed / 3 skipped」**
+
+### 132.5 ⭐⭐⭐⭐⭐ 工作区状态
+> ⭐ `git status --short` → **空**（⭐⭐⭐ 完全干净，⭐ 本轮只做只读核对 + 跑 test/build）；⭐ HEAD = `c6c3094d`；⭐ ⭐⭐ **上轮提到的两个探针文件已清理 ✅**
