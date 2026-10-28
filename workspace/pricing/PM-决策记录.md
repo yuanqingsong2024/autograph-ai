@@ -1179,3 +1179,21 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - 与编排方倾向的关系：编排方倾向「status 改强制 + sites 维持 optional」——我裁定**两者都强制**（sites 返回的站点列表同样是用户私有数据，optional 下匿名仍可探测「用户 1 的 GSC 站点」= 越权读），依据决策 43 Q-a 优先级高于契约旧口径
 
 **落点**：@backend 按读-A~读-E 批次施工（读-E C1 独立验收；读-D sites/status 改强制）；@qa 门禁第 7 道基线换新（STATIC_PENDING == 0）+ 运行时探针三档 + 白名单 11→13 登记；前端无改动
+
+## 决策 49：GSC 串号缺陷定级（P0 独立验收）+ /test 同批修（2026-10-29，编排方决策 48 理由层订正后拍板）
+
+**背景（实跑核实）**：决策 48 裁 2 的实跑证据段「两者都挂假依赖读 `.gsc_token_{user_id}.json`」**仅 /status 成立**——/sites（gsc_auth.py:281）用 `get_gsc_client()`（google_search_console.py:531）→ `get_default_gsc_client()`（:523）→ `GoogleSearchConsoleClient()` 无参 → settings 无 gsc_token_path（:57 默认 `.gsc_token.json`）→ **读全局默认凭据，没用 user_id**。由此暴露更深的缺陷：已登录用户看到的是全局凭据的站点，不是自己的 ⇒ **串号**；且 `init_gsc_client`（:536）写全局单例 `_gsc_client` ⇒ 用户 A 调 /status ⇒ 用户 B 调 /sites 拿到 A 的站点。**已登录路径上「改强制鉴权」挡不住串号 ⇒ 只做鉴权会掩盖缺陷**。
+
+**裁 1：串号缺陷 = 独立验收项，定级 P0** ✅ 与编排方建议一致：
+- **定级 P0**：已登录用户间泄露他人数据（用户 A 的站点/凭据暴露给用户 B）= 数据隔离破坏，高于匿名越权
+- **独立验收项（不许并入读-D 的「改强制」计数）**：否则「改强制」做完、串号还在、批次被判通过 = 机制性假绿（本节发现的本质）
+- 验收判据：模拟两个不同 user_id 用户 → A 连接 GSC → B 调 /sites /status → **B 必须拿不到 A 的站点/状态**（返回 B 自己的或未连接）；@qa 补端到端用例
+
+**裁 2：/test（POST，已强鉴权但读全局凭据）同批修** ✅ 与编排方建议一致：
+- /test（gsc_auth.py:303）用 `get_gsc_client()` = 全局凭据，同一根因 → 同批修（否则下轮重新发现）
+- **修法（可抄已验证）**：/sites + /test 改 `get_gsc_client_for_user(user_id)`（:517，函数已存在但全仓 0 调用）；/status 禁 `init_gsc_client`（写全局单例污染其他用户）改 `get_gsc_client_safe(user_id)`（:546，mcp_integration 6 处既有范式，天然处理「未连接 ⇒ None」）；未连接返回 `[]` 而非 500
+- 契约补口径：@architect 契约建议补「GSC 客户端必须按 user_id 取凭据，不得使用全局默认客户端」（契约未覆盖此事实）
+
+**批次重叠确认（无需裁定）** ✅：gsc/connect 与 gsc/sites 500 来自同一根因（require_admin coroutine 未 await）+ 读侧鉴权缺失 ⇒ 按【修复动作】归批按【路由】去重计数 ⇒ 验收口径「该批路由不再出现在白名单外可达」天然去重 ⇒ 现有口径已正确（仅记录）；读-E 3 条同一修复（require_admin 正确写法）一刀清 3 条
+
+**落点**：@backend 读-D 施工追加「按用户取凭据」（串号 P0 独立验收）；@qa 补串号端到端用例 + 门禁第 7 道新基线；@architect 契约补「按 user_id 取凭据」口径
