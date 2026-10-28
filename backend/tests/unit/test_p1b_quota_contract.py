@@ -370,11 +370,17 @@ def test_production_app_quota_rejected_403():
     finally:
         m.app.dependency_overrides.pop(content_optimization.get_current_user, None)
 
-    # 期望：403 PLAN_LIMIT_EXCEEDED + 七字段（当前 @backend 未修 handler → 500，红=真实缺口）
+    # 期望：403 PLAN_LIMIT_EXCEEDED + 七字段 + 顶层契约形态（§59/§92：顶层 error_code + data；
+    #    RFC7807 形态下 status 字段 = 数字 HTTP 状态码（403），非字符串 "error"）
     assert resp.status_code == 403, f"生产 app 配额不足应 403，实际 {resp.status_code}（§46：无 AppException handler→500）"
     body = resp.json()
-    err = body.get("error", body)
-    assert err.get("code") == "PLAN_LIMIT_EXCEEDED" or body.get("error_code") == "PLAN_LIMIT_EXCEEDED"
+    # ⚠️ §59 契约要求顶层 error_code + 顶层 data——禁「error.code 嵌套也放行」的 or 放宽
+    #   （AppException.to_dict 的 {"error":{"code":...}} 嵌套形态会被放过，抓不到 §59 缺口①）
+    assert body.get("error_code") == "PLAN_LIMIT_EXCEEDED", (
+        f"顶层 error_code 应为 PLAN_LIMIT_EXCEEDED（禁 error.details 嵌套形态）：{body}"
+    )
+    # RFC7807 形态：status = HTTP 数字状态码；且不得有扁平 "error" 嵌套容器
+    assert "error" not in body, f"不得出现扁平 error 容器（RFC7807 顶层 error_code 形态）：{body}"
     data = body.get("data", {})
     for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
         assert field in data, f"响应体 data 缺 {field}：{body}"
@@ -485,3 +491,28 @@ def test_production_app_contract_exceptions_end_to_end():
             r for r in m.app.router.routes
             if getattr(r, "path", "") not in {p for p, _, _, _, _, _ in checks}
         ]
+
+
+def test_no_duplicate_registration_across_dual_imports():
+    """重复注册检测：注册表不得同时出现 core.exceptions 与 backend.core.exceptions 同名类。
+
+    ⚠️ §59.4/§92 双导入路径：core.exceptions 与 backend.core.exceptions 是两个独立
+    模块对象 → 同名类（如 QuotaExceededError）若都注册 = 重复注册（维护隐患，且说明
+    双导入路径未收敛）。@backend 已整改后应只注册一份。
+    """
+    import backend.main as m
+
+    registered = list(m.app.exception_handlers.keys())
+    names = {}
+    for cls in registered:
+        module = getattr(cls, "__module__", "")
+        # 只盯契约相关模块（core.exceptions / backend.core.exceptions 的同名类）
+        if "core.exceptions" in module:
+            base = getattr(cls, "__name__", "")
+            # 按类名聚合：检查是否同一名字出现≥2次（跨模块）
+            names.setdefault(base, set()).add(module)
+
+    dup = {name: mods for name, mods in names.items() if len(mods) > 1}
+    assert not dup, (
+        f"重复注册（双导入路径同名类各注册一份）：{dup}——§59.4 要求只注册一份"
+    )
