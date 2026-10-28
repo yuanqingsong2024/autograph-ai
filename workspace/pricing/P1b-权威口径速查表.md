@@ -8647,3 +8647,37 @@ grep -rn 'from core\.' backend/ --include='*.py' | grep -v '/tests/' | wc -l   #
    ⚠️ 按**文件路径**分组抓不住变异 G（物理副本路径不同）⇒ 只能用内容哈希
 
 详见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md`。
+
+
+---
+
+## §147 —— architect `4cb768a5` 旧回执核销 + P0.5 §1.2 双导入基线订正（编排方实跑，2026-10-29）
+
+### ① `4cb768a5` 回执 = 旧快照（10-28 09:02:56），落后 HEAD 142 个提交
+`1182 passed`→现 **1218**；`门禁 11/11`→现 **13 道**；「丙 @backend 已开工」→丙**已完成**（`cfb5e20d`）。
+
+### ② 丙四条裁定逐条实跑 —— 全符合 ✅
+`backend/core/schema_bootstrap.py`：`:69` 方言中立 `ALTER TABLE ADD COLUMN` + `text()` ·
+`:53/:71/:73` 返回实际执行 DDL 列表（空=无变更，二次调用空=幂等）· `:67` 只管列存在不管类型 · 全文件无 `alembic_version`。
+`test_p2_q2_schema_bootstrap.py` **5 passed**；`main.py:228-240` 无条件执行 / 先于 `create_all` / 先于 `rebuild_cache_from_db` / 失败 `raise`。
+
+### ③ ⚠️ P0.5 §1.2 基线订正（现值，**勿再用旧数**）
+| 旧（P0.5:191/:192） | 新（实跑） |
+|---|---|
+| `from core.*` 全仓 72 处 → 层2 = **44 处/34 文件** | 排除 tests 后**仅 7 处**，全在 `try/except ImportError` 回退内（`compat_db.py:42,227` / `database_config.py:106` / `settings.py:10`(docstring) / `main.py:638`）+ 2 脚本 |
+| `main.py` **8 处** `core.*` | 生产 app 路径**仅 `main.py:638` 一处**（回退内） |
+| 「`:135` db_manager / `:623` core 版 QuotaExceededError（429 失配）」 | **已不存在**（`f2923095` + `c7f87ba4` 已收敛 89 处 + 15 处） |
+| 「🔴🔴 全仓性结构隐患 / 生产 500 真根因」 | **✅ 已根治**：生产 app `sys.modules` 中 `core.*` = **空列表**，`settings`/`db_manager` 各单一实例 ⇒ isinstance 失配风险不存在 |
+
+### ④ architect 实际待办 2 项（他 `4cb768a5` 后无提交；§146 DM 01:52 后才送达 ⇒ 其「无待办」基于旧认知）
+1. **⑬a 门禁设计**（PM 决策 39 决策 3）：运行时判据（生产 app 启动后 `sys.modules` 无 `core.*` 键）+ 7 处 fallback 豁免清单；
+   ⛔ 静态 grep 会误报 7 处；⭐ **必须绕过 `conftest.py:29-33` 的 `sys.path` 注入**（否则 `core.*` 可解析 ⇒ 必假绿）
+2. **P0.5 清单订正**（见 ③）
+
+### ⑤ ⑬b ≠ ⑬a
+`scripts/p1a_import_shadow_check.py`（`12374937`，AST 级，已接入编排 `p1a_stage_gate.py:490`→`:607`，门禁 12→13 道）
+查的是「**函数内同名 import 遮蔽 → UnboundLocalError**」，**不是** `core.*` 影子 ⇒ ⛔ 不得复用做 ⑬a。
+
+### ⑥ 并行观察（编排方实跑工作区）
+@backend 零鉴权批2/3 在途（19 个 routers 文件；`monitoring.py` 6 条已加 `Depends(get_current_user)`，写法与派单一致 ✅）；
+@architect 同步在改 P0.5（已吸收 §146 零鉴权基线订正 ✅）⇒ 两人并行无冲突，编排方提交仅夹带自己路径。
