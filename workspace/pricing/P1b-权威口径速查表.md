@@ -5129,3 +5129,24 @@ plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 响应体层转
 | ② 全量 0 failed 且 xfail=2 | ✅ 达成（**1181 passed / 34 skipped / 2 xfailed / 0 failed**） | 独立实跑 |
 | ③ AC-40 used=4 | ✅ 达成 | 独立实跑 |
 
+
+
+### 93.7 ⭐⭐⭐⭐⭐ P1b 收口判据三条全部达成（2026-10-28 08:07）
+
+| 判据 | 状态 | 依据 |
+|---|---|---|
+| ① 门禁 10/10 且第 ⑩ 道抓反向 1 | ✅ | §93.2 双向变异自测（A/B 均 EXIT=1） |
+| ② 全量 0 failed 且 xfail=2 | ✅ | 1181 passed / 34 skipped / 2 xfailed / 0 failed（44.11s） |
+| ③ AC-40 used=4 | ✅ | 独立实跑 |
+
+⭐⭐⭐⭐⭐ **P1b 收口条件已满足。** 待 @qa 提交第 ⑩ 道门禁改造 + deepcopy 用例后正式收口，
+然后进 **P2**（PM `P2-需求文档.md`，AC-P2-01~31；决策 35 = P2 分 3 批）。
+
+⭐⭐⭐ 遗留（不阻塞 P1b 收口，转 P2 或单独跟踪）：
+- 🔴 `reset_quota_engine_for_tests` 无环境守卫 `DELETE FROM quota_usage`（@backend 甲/乙/丙三选一，未回执）
+- 🔴 `a5f465a4` fail-fast 需降级为「显式开关 + 告警 + 可观测降级」（@backend，未回执）
+- 🔴 判据[3] 仍为源码文本扫描 → 建议降级为信息性（@qa，已在 §93 通知）
+- 🔴 双导入路径层 2 根治（全仓 74 处 `core.*` → `backend.core.*`，@backend 评估中）
+- 🔴 生产 Railway PostgreSQL 迁移状态未核验（⛔ 只读）
+- 🔴 零鉴权路由 73 条待 P2；404 处 `except Exception` → HTTPException(500)
+- 🔴 配置双源（`vite.config.mjs:59-66` vs `vitest.config.mts:17-26`，P0.5 第 7 项）
