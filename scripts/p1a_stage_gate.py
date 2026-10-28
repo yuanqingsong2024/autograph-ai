@@ -518,6 +518,36 @@ def gate_import_shadow() -> tuple[bool, str]:
     return rc == 0, body
 
 
+def gate_double_identity() -> tuple[bool, str]:
+    """第 ⑭ 道门禁：双身份（core.* 影子）运行时判据（P0.5 §5.1 / PM 决策 39 决策 3）。
+
+    判据（@architect 定稿 c1b1793e，§147）：生产 app 导入上下文内启动后，
+    断言 `sys.modules` 无任何 `core` / `core.*` 键 —— 直接测「生产路径无双身份」。
+    背景：双导入路径（backend.core.* vs core.*）原被疑为「生产 500 真根因」，
+    2026-10-29 实跑证伪（生产 sys.modules 无 core.*）；残余 7 处 `from core.*`
+    全在 try/except ImportError 回退内（fallback 豁免清单）→ 生产永不触发。
+    本道防【未来新增】顶层 core.* 导入。
+
+    ⛔ 环境约束（触犯 = 假绿）：判据脚本独立成进程（不经 pytest 收集器），
+    以生产方式加载 `backend.main` —— conftest.py:29-33 会把 backend/ 插进
+    sys.path 使裸 core.* 可解析 → pytest 下必然假绿，故绝不在 pytest 夹具里跑。
+    边界：`import backend.main` 前置失败（@backend 中间态）→ PRE_IMPORT_FAILED
+    单独阻断（代码健康问题 ≠ 双身份，但同样不放行）。
+
+    ⚠️ 本函数只负责【调用 + 汇总】；判定逻辑在
+    `scripts/p1a_double_identity_check.py`（@qa 自建，第 ⑭ 道脚本）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1a_double_identity_check.py"], PROJECT_ROOT)
+    fails = [ln.strip() for ln in out.splitlines()
+             if ln.strip().startswith(("DOUBLE_IDENTITY_VIOLATION", "PRE_IMPORT_FAILED"))]
+    body = "; ".join(fails) if fails else (
+        out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+    )
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return rc == 0, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -610,7 +640,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑭ P0 基线（最后一项；「道」的编号体系 = ①~⑬ 门禁 + 本项）
+    # ⑭ 双身份（core.* 影子）运行时判据（P0.5 §5.1 / PM 决策 39 决策 3）
+    ok, detail = gate_double_identity()
+    results.append(("双身份运行时判据（core.* 影子）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  双身份运行时判据")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑮ P0 基线（最后一项；fast 模式跳过；「道」的编号体系 = ①~⑭ 门禁 + 本项）
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
