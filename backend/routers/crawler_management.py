@@ -35,7 +35,8 @@ async def collect_from_crawler(
     platform: str = Query(..., description="平台名称"),
     count: int = Query(default=20, ge=1, le=100, description="采集数量"),
     collector: CollectorManager = Depends(get_collector_manager),
-    validator: DataValidator = Depends(get_data_validator)
+    validator: DataValidator = Depends(get_data_validator),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     使用爬虫采集数据
@@ -102,7 +103,8 @@ async def collect_from_crawler(
 
 @router.get("/health")
 async def health_check(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     健康检查 - 测试所有适配器连接（API和爬虫）
@@ -265,7 +267,8 @@ async def health_check(
 
 @router.post("/reset-stats")
 async def reset_statistics(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """重置统计信息"""
     try:
@@ -286,7 +289,8 @@ async def update_crawler_config(
     enabled: Optional[bool] = Query(None, description="是否启用"),
     rate_limit: Optional[int] = Query(None, ge=1, le=60, description="每分钟请求数"),
     cache_ttl: Optional[int] = Query(None, ge=0, le=3600, description="缓存时间(秒)"),
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     更新爬虫配置
@@ -345,7 +349,8 @@ async def update_crawler_config(
 @router.post("/crawler/enable/{platform}")
 async def enable_crawler(
     platform: str,
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     启用爬虫
@@ -380,7 +385,8 @@ async def enable_crawler(
 @router.post("/crawler/disable/{platform}")
 async def disable_crawler(
     platform: str,
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     禁用爬虫
@@ -415,7 +421,8 @@ async def disable_crawler(
 @router.get("/crawler/statistics")
 async def get_crawler_statistics(
     platform: Optional[str] = Query(None, description="平台名称，不指定则返回所有平台"),
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取爬虫统计信息
@@ -488,7 +495,8 @@ async def get_status(current_user: dict = Depends(get_current_user)):
 
 @router.get("/stats")
 async def get_stats(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """获取统计信息"""
     try:
@@ -511,7 +519,8 @@ async def get_stats(
 async def test_crawler(
     platform: str,
     count: int = Query(default=5, ge=1, le=10, description="测试采集数量"),
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     测试单个平台爬虫
@@ -586,7 +595,8 @@ async def test_crawler(
 @router.post("/crawler/test-connection/{platform}")
 async def test_crawler_connection(
     platform: str,
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     测试爬虫连接
@@ -647,7 +657,8 @@ async def test_crawler_connection(
 
 @router.post("/crawler/test-all")
 async def test_all_crawlers(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     测试所有爬虫连接
