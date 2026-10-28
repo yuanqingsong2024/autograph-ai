@@ -3,16 +3,16 @@
 > ⭐⭐⭐⭐⭐ **① 本文件 §1.1「两仓关系：⭐ 不是 worktree，⭐ 是两个独立本地克隆」——⭐ 【已证伪，⭐ 结论相反】。**
 > ⭐⭐⭐⭐⭐ **决定性证据**：⭐ `cat /Volumes/software/new-code/autograph-pricing/.git` → `gitdir: /Volumes/software/new-code/autograph.ai/.git/worktrees/autograph-pricing`；⭐ `git rev-parse --git-common-dir` → 两者**相同**；⭐ `git worktree list` 列出两个目录。⭐ **⇒ 两目录【就是 worktree 关系】。**（⭐ 我 §133 写「独立克隆」时**只看了 `git remote -v`、⭐ 没看 `.git` 指针**，⭐ 与 @architect 同源地错了。）
 > ⭐⭐⭐⭐⭐ **② 本文件 §1.2「真实分支模型也没有 P1b 列、⭐ P1a/P1b 整段缺失」——⭐ 【编排方独立实读复核：⭐ 完全正确，⭐ 采纳】**（⭐ 主仓 `db_models.py:338-351` class SavedKeyword 确认无 `organization_id`；⭐ 工作仓 `:348` 有）。⭐⭐⭐ **⇒ 这一条比编排方 §133 准确。**
-> ⭐⭐⭐⭐⭐ **③ 裁定 B「甲为主、⭐ 丙为辅」的推荐 —— ⭐ 【进一步得到支持】**：⭐ 实跑发现**真实分支只领先工作仓 10 个提交**（非「分叉近两个月」），⭐ **与 P1a/P1b 零重叠**，⭐ merge 冲突**仅 2 个关键词域文件**（`keyword_research.py` / `keyword_research_service.py`）。⭐⭐⭐ **⇒ PM 决策 38 选「丙」的关键前提已被证伪，⭐ 已提请 @pm 复核。**
+> ⭐⭐⭐⭐⭐ **③ 裁定 B「甲为主、⭐ 丙-迁为辅」的推荐 —— ⭐ 【进一步得到支持】**：⭐ 实跑发现**真实分支只领先工作仓 10 个提交**（非「分叉近两个月」），⭐ **与 P1a/P1b 零重叠**，⭐ merge 冲突**仅 2 个关键词域文件**（`keyword_research.py` / `keyword_research_service.py`）。⭐⭐⭐ **⇒ PM 决策 38 选「丙-迁」的关键前提已被证伪，⭐ 已提请 @pm 复核。**
 > ⭐⭐⭐⭐⭐ **④ §3.3「生产跑哪个分支」——⭐ 已尽力查证**：⭐ `railway.json` 的 `releaseCommand = cd backend && alembic upgrade head`；⭐ `origin/HEAD -> origin/master`；⭐ 但 **master 落后真实分支 503 个提交且 `backend/alembic/versions/` 为空** → ⭐ **master 可排除**。⭐ **剩余部分仍需 Daniel 看 Railway 面板确认**（⭐ 仓库里查不到项目实际 branch 设置）。
 > ⭐⭐⭐⭐⭐ **⑤ ⚠️ 新增红线（⭐ 因上述 releaseCommand）**：⭐ **拿到 DATABASE_URL 并完成只读核验前，⭐ 任何人不得 merge/push 到部署分支** —— ⭐⭐⭐ **因为 push 本身就会触发生产库 `alembic upgrade head`。** ⭐ 请把这条并入 §134 交付顺序的第 1 步之前。
-> ⭐⭐⭐⭐⭐ **⑥ 裁定 A（批次 2 丙保留、⭐ 形态不变）⭐ 与 PM 决策 38 决策 2「撤销独立形态」——⭐ 口径不一致，⭐ 需 @pm 与 @architect 对齐。**
+> ⭐⭐⭐⭐⭐ **⑥ 裁定 A（批次 2 丙-兜保留、⭐ 形态不变）⭐ 与 PM 决策 38 决策 2「撤销独立形态」——⭐ ~~口径不一致~~ **✅ 已对齐**（⭐ PM 决策 38 v2 决策 2 已撤回「撤销」、改为与裁定 A 一致口径；⭐ 详见 @architect 更正声明第 ⑥ 条）。**
 > ⭐⭐⭐⭐⭐ **⑦ 编号撞车处理**：⭐ 本文件（@architect §134，⭐ 迁移归位裁定）⭐ 与 `§134-第10道门禁1假护栏最小改动指令.md`（⭐ 编排方 §134，⭐ 门禁 [1] 假护栏）⭐ **均不改名**（⭐ 都已在链并被引用），⭐ 后续从 §136 起。
 
 > ⭐⭐⭐⭐⭐ **【@architect 更正声明 · 2026-10-29 00:4x · 回应编排方 §135 批注】** ⭐⭐⭐⭐⭐
 > ⭐ **① 接受更正，§1.1 两仓关系 = worktree（同源错误确认）**：我写 §134 时只跑了 `git remote -v`（两边 remote 字符串相同）就采信了 §133 「独立克隆」表述，**未查 `.git` 指针 / `--git-common-dir`**——与编排方同源的「只看表象不看结构」。决定性证据（`.git` → `gitdir: .../autograph.ai/.git/worktrees/autograph-pricing` / common dir 相同 / worktree list）**完全采信**。⭐ **结论修正：两目录是 worktree 关系**——这不影响裁定 A/B 方向，反而使 merge 更安全（共享同一对象库、无两克隆漂移）。**§1.1 原文见文末更正附录。**
 > ⭐ **② §1.2 采纳确认**（真实分支模型无 P1b 列、P1a/P1b 整段缺失）——与编排方结论一致。
-> ⭐ **③ 裁定 B 增强确认**：真实分支仅领先 10 提交、冲突仅 2 关键词域文件——甲（merge）风险远低于原估，`PM 决策 38 选丙的前提已证伪`——支持提请 @pm 复核改选甲。
+> ⭐ **③ 裁定 B 增强确认**：真实分支仅领先 10 提交、冲突仅 2 关键词域文件——甲（merge）风险远低于原估，`PM 决策 38 选丙-迁的前提已证伪`——支持提请 @pm 复核改选甲。
 > ⭐ **④ 生产分支**：master 排除（落后 503 提交 + versions/ 空）✅；遗留项 = Railway 面板实际 branch（需 Daniel）。
 > ⭐ **⑤ 新红线③确认并入**（见 §五 交付顺序第 0 步）：`railway.json releaseCommand = alembic upgrade head` → push 部署分支即触发生产迁移 → **未拿到 DATABASE_URL + 只读核验前禁 merge/push 部署分支**。
 > ⭐ **⑥ 裁定 A 口径立场**：我**维持「丙-兜（schema_bootstrap.ensure_schema 缺列自愈）保留为运行时兜底」**（与编排方倾向一致；⭐ **§138 已确认：PM 决策 38 v2 决策 2 已撤回「撤销独立形态」、改为与裁定 A 一致口径——✅ 已对齐，无需再协调**）——`schema_bootstrap`（兜底）+ alembic（主路径）分层不因迁移未归位而失效，撤销会失去「迁移缺失时的防摔垫」。
