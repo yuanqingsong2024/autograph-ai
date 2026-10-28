@@ -119,6 +119,10 @@
 
 **③ raise 位置归因订正（架构师原文修订）**：真实运行仓 **HEAD 版 `refund()` 本来就不 raise**（except 仅 `logger.error` + 注释「回退失败不抛异常」）；**fail-closed 的 raise 在 `get_usage()`（`:377-378`）不在 refund()**。工作仓现版 `refund()`（`:680-720`）= **B 形态增强版**：比 HEAD 多出 **DB `quota_usage` 对称递减**（`CASE WHEN usage_count-? < 0 THEN 0 ELSE usage_count-? END`，DB 失败仅 ERROR 不掩盖原错误）——这才是与决策 29 §6.10 的**实质差异**。「回退不提交」结论**不变**（暂存 R1 = 第三种变体：无 DB 对称递减 + 与 HEAD 语义重复）——仅修订叙述，不改处置。
 
+**④ ⭐ components.d.ts `D ` 终态裁定（§162 编排方裁决 A + 架构落档）**：**维持 `D `（staged deletion），归位提交有意包含「删除 `frontend/components.d.ts` 入库」这个变更**。核验事实：工作仓（merge 源）**实际跟踪**该文件（`ls-files` = 1，历史 `1d8a9826` 「重新生成 components.d.ts」）——「生成物永不提交」纪律的精确口径 = **不随意提交其改动 / 保持 test+build 后 0 diff**，非「不跟踪」；真实运行仓 HEAD 含 175 行版（`cat-file -e` 通过 ⇒ **随时可还原，无不可逆风险**）。裁定依据：① 归位 merge 时工作仓版会合并入真实运行分支 → 保留 `D ` 并在归位提交显式删除 = 纠正「生成物入库」的历史遗留，逻辑一致；② 真实运行分支作为生产分支，跟踪构建产物 = 每次 build 必然 diff 噪声 → 归位窗口是纠正最佳时机；③ `D ` 不阻塞 merge（diff-filter=U = 0）→ 无技术阻碍。⛔ **配套保护**：任何人不得在真实运行仓 `git commit`（`D ` 提交即真删）；归位前 `cp frontend/components.d.ts /tmp/components.d.ts.bak`；归位后建议 `.gitignore` 加 `frontend/components.d.ts`（防重建跟踪）。
+
+**⑤ ⭐ P1∥P3 串行确认 + 归位前置（§162 编排方前置表 + 架构确认）**：确认 **P1（仓干净）→ P3（DB 核验）串行，不可并行**——已落档交付顺序第 0.5 步；编排方前置表：P1 处置 5 项全清（🔄 4/5，②@qa 最后一项）/ P2 4 个 `??` docs 登记（✅ 不阻塞，diff-filter=U=0 实证）/ P3 Daniel DATABASE_URL + 只读核验授权（🔴 硬红线）/ P4 ⑬a 第 14 道落地（🔄 未落地·阻塞收口·不阻塞归位）/ P5 components.d.ts `D ` 终态（✅ 已裁决 = 维持 D，见 ④）/ P6 目标分支确认（🔴 待 Daniel：Railway 实际部署分支，master 已排除）——全部确认。
+
 ---
 
 ## 五、风险与依赖
@@ -129,6 +133,6 @@
 | 真实 `DATABASE_URL` + 迁移授权 | Daniel | 🔴 阻塞 P0（当前占位符） |
 | 迁移归位方案拍板 | @pm（本裁定输入） | ⏳ 待拍板 |
 | 丙-兜代码 | @architect（已实现 `cfb5e20d`） | ✅ 保留待部署 |
-| 主仓合并 | Daniel（须授权 push/合并） | ⏳ 待 P1 仓干净（§160③ 派单）+ P3 迁移授权（§161 串行铁律） |
+| 主仓合并 | Daniel（须授权 push/合并） | ⏳ 待 P1 仓干净（§160③ 派单）+ P3 迁移授权（§161 串行铁律）+ P6 Railway 目标分支确认 |
 
 > **Daniel 红线全程适用**：不碰支付密钥/身份验证；不擅自切 live/上线；迁移执行须在其授权窗口；当前只读核验。
