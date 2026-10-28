@@ -101,12 +101,23 @@
 ## 四、交付顺序（供 @pm 拍板参考）
 
 0. **⭐ 新红线③（§135 ⑤ 并入）**：`railway.json` 的 `releaseCommand = cd backend && alembic upgrade head` → **push 到部署分支即自动触发生产迁移** → **拿到 DATABASE_URL 并完成只读核验前，任何人不得 merge/push 到部署分支**（无人手动授权下触发迁移 = 撞「列已存在」等漂移失败）；
+0.5. **⭐§161 订正：仓干净 ≠ 可开刀 —— P1/P3 串行铁律**：§160③ 处置（@backend/@qa/@frontend 清暂存）只解决「仓干净」，**不解决「迁移缺失」**——实跑确认 5 个 P1a/P1b 迁移文件（2026_10_27_p1a_org_ownership / _publish_batch_id / _publish_org_id / 2026_10_28_p1b_quota_usage / _p1b_saved_keywords_org）**在真实运行分支仍全部不存在**（❌ ×5，66abd42c）⇒「甲 merge」必须**同时**带上这 5 个迁移，⛔ 否则代码与 schema 不匹配（organization_id 缺失 / quota_usage 表缺失）——**但**「带迁移」= 真实运行分支产生新迁移 → `railway.json releaseCommand = alembic upgrade head` ⇒ **push 即触发生产迁移** ⇒ ⛔ **必须先 P3（Daniel 提供真实 DATABASE_URL + 只读核验授权）** → 在 P3 前带迁移 = 生产事故。⭐ **因此「仓干净」清完后也不能立即 merge**：唯一合法开刀点 = P3 完成之后（红线③ + 迁移授权齐备）；此为 **P1（仓干净）→ P3（DB 核验）串行**，不可并行；
 1. **P0 前置**：澄清真实生产分支（@orchestrator 已查：master 排除——落后 503 提交 + versions/ 空；遗留 = Railway 面板实际 branch，需 Daniel）→ Daniel 提供 `DATABASE_URL` + 只读核验；
 2. **方案定稿**：@pm 按本裁定（甲为主、丙-迁为辅、乙排除）+ 分支澄清拍板（PM 决策 38「选丙-迁」前提已证伪，已提请复核改选甲）；
 3. **归位执行**：@backend 按选定方案执行（merge 或重写增量），**只读核验先行**；
 4. **迁移跑通**：真实库 `alembic heads` 单 head + `alembic_version` 正确 + 表/列齐；
 5. **丙-兜收敛**：迁移跑通后 schema_bootstrap 幂等空转（兜底验证一次，标记收敛）；
 6. **P0.5 批次 1 重启**（地基固化后）。
+
+---
+
+## 4.5 ⭐§161 增补裁定（编排方钉正后回执）
+
+**① 仓干净判据精确化（防误判）**：`git status --short` 完全干净**不可达**（untracked 文档常驻）——正确判据 = **处置范围 5 项全清**：`git ls-files -u` 空（无未解决冲突）+ `git diff --cached --stat` 不含这 5 个路径（quota_engine / test_qa1016 / components.d.ts / package.json+lock）。另有 4 个 `??` docs（`docs/design|handoff/to-lingxiao/openseo-mcp-*`）归属未裁定 → **不擅自处置、仅登记**；untracked 不阻塞 merge（除非目标分支新增同名文件）→ **不构成归位阻塞**。
+
+**② 归因精确化（§160③① 验收标准② 的自我订正）**：验收标准 = 暂存 diff 空 + 工作区 diff 空 + status 消失（⚠️ 不是「refund() 不含 QuotaBackendUnavailableError」——该类在真实运行仓 HEAD 版就存在：`:45` 定义 / `:187` / `:295` / `:378`，为**存量基线**，非暂存 R1 引入）。
+
+**③ raise 位置归因订正（架构师原文修订）**：真实运行仓 **HEAD 版 `refund()` 本来就不 raise**（except 仅 `logger.error` + 注释「回退失败不抛异常」）；**fail-closed 的 raise 在 `get_usage()`（`:377-378`）不在 refund()**。工作仓现版 `refund()`（`:680-720`）= **B 形态增强版**：比 HEAD 多出 **DB `quota_usage` 对称递减**（`CASE WHEN usage_count-? < 0 THEN 0 ELSE usage_count-? END`，DB 失败仅 ERROR 不掩盖原错误）——这才是与决策 29 §6.10 的**实质差异**。「回退不提交」结论**不变**（暂存 R1 = 第三种变体：无 DB 对称递减 + 与 HEAD 语义重复）——仅修订叙述，不改处置。
 
 ---
 
@@ -118,6 +129,6 @@
 | 真实 `DATABASE_URL` + 迁移授权 | Daniel | 🔴 阻塞 P0（当前占位符） |
 | 迁移归位方案拍板 | @pm（本裁定输入） | ⏳ 待拍板 |
 | 丙-兜代码 | @architect（已实现 `cfb5e20d`） | ✅ 保留待部署 |
-| 主仓合并 | Daniel（须授权 push/合并） | ⏳ 待归位方案 |
+| 主仓合并 | Daniel（须授权 push/合并） | ⏳ 待 P1 仓干净（§160③ 派单）+ P3 迁移授权（§161 串行铁律） |
 
 > **Daniel 红线全程适用**：不碰支付密钥/身份验证；不擅自切 live/上线；迁移执行须在其授权窗口；当前只读核验。
