@@ -29,8 +29,25 @@ def test_no_sqlite_only_sql_in_runtime_code():
     for p in BACKEND.rglob("*.py"):
         if SKIP & set(p.relative_to(BACKEND).parts) or p.name in SKIP_FILES:
             continue
+        # ⚠️ §P2 批次2 裁定：docstring/注释散文不是代码——用 ast 取 docstring 行号排除，
+        #    避免「规则的书面的说明被当成违反规则」（如守卫 docstring 写「禁 PRAGMA」）。
+        #    （根治「散文 ≠ 代码」的通用能力，非为单条豁免打补丁。）
+        import ast as _ast
+        try:
+            tree = _ast.parse(p.read_text(encoding="utf-8", errors="ignore"))
+        except SyntaxError:
+            tree = None
+        doc_lines: set[int] = set()
+        if tree is not None:
+            for node in _ast.walk(tree):
+                if isinstance(node, (_ast.Module, _ast.ClassDef, _ast.FunctionDef, _ast.AsyncFunctionDef)):
+                    ds = _ast.get_docstring(node, clean=False)
+                    if ds:
+                        lineno = (node.body[0].lineno if hasattr(node.body[0], "lineno") else node.lineno)
+                        for _ln in range(lineno, lineno + ds.count("\n") + 1):
+                            doc_lines.add(_ln)
         for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
-            if ALLOW_MARKER in line:
+            if ALLOW_MARKER in line or i in doc_lines:
                 continue
             code = line.split("#", 1)[0]  # 忽略注释
             if PATTERN.search(code) or PATTERN_CS.search(code):
