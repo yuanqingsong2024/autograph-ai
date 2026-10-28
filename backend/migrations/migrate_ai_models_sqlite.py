@@ -14,10 +14,10 @@ import sqlite3
 from pathlib import Path
 from datetime import datetime
 
-# 添加项目根目录到Python路径
+# 添加项目根目录到Python路径（仓库根；不注入 backend/ —— 避免 services/core
+# 双命名加载成第二份模块对象）
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
-sys.path.insert(0, str(project_root / 'backend'))
 
 from dotenv import load_dotenv
 
@@ -31,7 +31,7 @@ else:
 
 # 导入配置管理器用于加密
 try:
-    from services.config_manager import ConfigManager
+    from backend.services.config_manager import ConfigManager
     config_manager = ConfigManager()
 except Exception as e:
     print(f"❌ 无法导入ConfigManager: {e}")

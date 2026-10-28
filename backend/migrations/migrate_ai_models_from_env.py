@@ -13,14 +13,14 @@ import sys
 from pathlib import Path
 from datetime import datetime
 
-# 添加项目根目录到Python路径
-project_root = Path(__file__).parent.parent
+# 添加项目根目录到Python路径（仓库根，双导入收敛：services.core 统一 backend.* 前缀）
+project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from sqlalchemy import text
-from core.database import SessionLocal
+from backend.core.database import SessionLocal
 from dotenv import load_dotenv
-from services.config_manager import ConfigManager
+from backend.services.config_manager import ConfigManager
 
 # 加载环境变量
 env_path = project_root / '.env'
