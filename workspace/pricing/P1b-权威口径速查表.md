@@ -9198,3 +9198,30 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 
 ### ③ @pm 零技术待办（health_check 已裁定 ｜ 七字段已重订 ｜ 决策 38v2 已通过）
 ⭐ §142.7 原则继续适用：「**不必把可验证的部分押在不可验证的部分上**」
+
+
+---
+
+## §167 指针 —— 补派 @backend：**2 个冲突文件手工合并**（决策 38 落点项，有预案但**从未正式派单**）
+
+⭐ **完整派单见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` 的 §167**（共享文件是权威）。
+
+### ① 缺口（编排方独立实跑）
+决策 38 落点明写「2 个关键词域冲突文件由 **@backend 手工合并，不自动解冲突**」（PM-决策记录 `:863`），
+⭐ **但从未以派单形式发出** ⇒ @backend 只写了**预案**（`P2-归位准备-02-冲突文件合并预案-backend.md`），未收到执行指令。
+
+⭐ **编排方第 5 处独立复核**（`git merge-tree`，base 由 `git merge-base` 实算）：
+真三方差异段落**恰好 2 处** —— `backend/routers/keyword_research.py`（`ec6170d4`/`e23322f6`/`3c796449`）
+与 `backend/services/keyword_research_service.py`（`e2fb4bb2`/`cdf31d3c`/`1d9f3372`）
+⇒ ✅ 与决策 38 / §135 / §138 / 速查表 `:7758` **4 处独立记载完全一致**
+⭐ 其余 37 处 = 单边新增的文档 diff 噪音，**非冲突** ⇒ ⛔ 不构成额外工作量
+
+### ② 派单要点
+⭐ **只做「合并成果」，⛔ 不做「归位执行」**（§161 P1 ∥ P3 串行铁律：唯一合法开刀点 = P3 完成之后）
+⛔ 禁：真实运行仓 `git merge` / `commit` / `push` / `alembic upgrade` / 生产库写操作
+✅ 允许：工作仓产出 2 个合并文件 + py_compile + 定向测试 + 逐条差异说明
+⭐ 底本（沿用 @backend 自有预案）：`routers/keyword_research.py` ⇒ **工作仓版为底**（双导入收敛 + 配额 refund 完整）
+｜`services/keyword_research_service.py` ⇒ **真实分支版为底**（775 行功能最全）
+✅ 验收 8 条（含：两侧语义均未丢 / 全量仍 1218 passed / ⭐ 成果不得直接 commit 到 `feat/saas-pricing-p0` / 红线自证）
+📄 产出：`workspace/pricing/P2-归位准备-03-冲突文件合并成果-backend.md`
+⛔ 阻塞：底本冲突 / 需动主线其他文件 / 无法定位定向测试 ⇒ 写 `阻塞说明-P2批次2-backend.md`，⛔ 不得放宽断言
