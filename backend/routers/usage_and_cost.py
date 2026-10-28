@@ -11,7 +11,7 @@ from enum import Enum
 import logging
 
 from backend.services.usage_tracker import get_usage_tracker, UsageTracker
-from backend.middleware.auth_middleware import get_current_user_optional, get_current_user
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -57,13 +57,6 @@ class SetQuotaRequest(BaseModel):
     monthly_cost_limit: Optional[float] = None
     alert_threshold: Optional[float] = None
     is_active: Optional[bool] = None
-
-
-async def get_current_user_id(current_user: Optional[dict] = Depends(get_current_user_optional)) -> int:
-    """获取当前用户ID依赖 (可选认证，未登录时返回默认用户ID=1)"""
-    if current_user is None:
-        return 1  # 默认用户ID
-    return int(current_user['id'])
 
 
 # =============================================================================
