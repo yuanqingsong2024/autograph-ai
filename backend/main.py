@@ -132,7 +132,7 @@ from backend.routers import (
 )
 # user_profile 路由（router 内部已有 prefix="/api/v1/user"，注册时不加额外 prefix）
 from backend.routers.user_profile import router as user_profile_router
-from core.database_config import db_manager
+from backend.core.database_config import db_manager
 
 logger.info("✅ 路由模块加载完成")
 
