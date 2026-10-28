@@ -319,7 +319,7 @@ def test_contract_exceptions_registered_in_production_app():
     ⚠️ 行为断言（§46.8 纪律：验证异常/拦截/错误体必须用生产 app）：
     生产 app（main.py）的 Exception 兜底 handler（rfc7807_exception_handler :544）通过
     `RFC7807ProblemDetails.from_error(exc)` 读取 AppException 的 code/status_code/details，
-    能正确生成 403/429 契约响应（实测 content_optimization 403 + 七字段 ✅）。
+    能正确生成 403/429 契约响应（实测 content_optimization 403 + 7 键基线 ✅）。
     因此「无 AppException 专用 handler」不等同 500 —— 关键是兜底能否正确转换。
     本用例断言：4 个契约异常类经生产 app 兜底后返回**契约状态码**（非 500 INTERNAL_ERROR）。
     """
@@ -357,12 +357,12 @@ def test_contract_exceptions_registered_in_production_app():
 
 
 def test_production_app_quota_rejected_403():
-    """走**生产 app**（TestClient(m.app)）真实请求：配额不足 → 403 PLAN_LIMIT_EXCEEDED + 七字段。
+    """走**生产 app**（TestClient(m.app)）真实请求：配额不足 → 403 PLAN_LIMIT_EXCEEDED + 7 键基线。
 
     ⚠️ 纪律（§46.8）：验证异常/拦截/错误体必须用生产 app —— 自建 FastAPI + 自注册 handler
     会假绿（漏掉「异常类能否被接住」）。@backend 已修 Exception 兜底（rfc7807_exception_handler
     经 RFC7807ProblemDetails.from_error 读取 AppException 的 code/status_code/details）→
-    本用例转绿（403 + PLAN_LIMIT_EXCEEDED + 七字段）。
+    本用例转绿（403 + PLAN_LIMIT_EXCEEDED + 7 键基线）。
     """
     from fastapi.testclient import TestClient
 
@@ -406,7 +406,7 @@ def test_production_app_quota_rejected_403():
     finally:
         m.app.dependency_overrides.pop(content_optimization.get_current_user, None)
 
-    # 期望：403 PLAN_LIMIT_EXCEEDED + 七字段 + 顶层契约形态（§59/§92：顶层 error_code + data；
+    # 期望：403 PLAN_LIMIT_EXCEEDED + 7 键基线 + 顶层契约形态（§59/§92：顶层 error_code + data；
     #    RFC7807 形态下 status 字段 = 数字 HTTP 状态码（403），非字符串 "error"）
     assert resp.status_code == 403, f"生产 app 配额不足应 403，实际 {resp.status_code}（§46：无 AppException handler→500）"
     body = resp.json()
@@ -418,12 +418,13 @@ def test_production_app_quota_rejected_403():
     # RFC7807 形态：status = HTTP 数字状态码；且不得有扁平 "error" 嵌套容器
     assert "error" not in body, f"不得出现扁平 error 容器（RFC7807 顶层 error_code 形态）：{body}"
     data = body.get("data", {})
-    # ⭐ §141 口径：本测试为固定 403 档（resp.status_code == 403 已断言）→ 8 键含
-    # contact_sales（enterprise 专属升级按钮字段）；429 档 7 键无此键由门禁/端到端覆盖
-    expect_keys = ("quota_type", "limit", "current", "plan", "plan_id",
-                   "upgrade_url", "reset_at", "contact_sales")
+    # ⭐ §141.5 口径：本测试为固定 403 档（resp.status_code == 403 已断言）→ 7 键基线
+    # （quota_type/limit/current/reset_at/plan/plan_id/upgrade_url）+ 403 独有
+    # contact_sales；429 档无 contact_sales 由门禁/端到端覆盖
+    expect_keys = ("quota_type", "limit", "current", "reset_at", "plan", "plan_id",
+                   "upgrade_url", "contact_sales")
     for field in expect_keys:
-        assert field in data, f"响应体 data 缺 {field}（403 档 8 键）：{body}"
+        assert field in data, f"响应体 data 缺 {field}（403 档 7 键基线 + contact_sales）：{body}"
     # ⭐ reset_at 非空且可解析 ISO（PM 决策 25）
     import datetime as _dt
     assert data.get("reset_at"), f"reset_at 应非空：{data}"
@@ -439,7 +440,8 @@ def test_production_app_contract_exceptions_end_to_end():
     ① status_code 对（403/403/403/401/429）
     ② 顶层 error_code 对（PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG/
        PLAN_IDENTITY_MISSING/PLAN_QUOTA_EXCEEDED）
-    ③ 顶层 data 七字段（quota_type/limit/current/plan/plan_id/upgrade_url）
+    ③ 顶层 data 7 键基线（quota_type/limit/current/reset_at/plan/plan_id/upgrade_url）
+       + 403 档独有 contact_sales（429 档无此键）
     ④ data.plan = 中文名 / data.plan_id = 机器码 / upgrade_url = /pricing（§24 三层契约）
 
     ⚠️ 异常实例【绝不能出现在路由函数的签名/默认值位置】——FastAPI 会把函数默认值
@@ -508,8 +510,10 @@ def test_production_app_contract_exceptions_end_to_end():
                 )
                 # §92.5 分层断言（权威口径）
                 data = body.get("data") or {}
-                for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
-                    assert field in data, f"{pathname} data 缺 {field}：{body}"
+                # 7 键基线（403/429 共有）：quota_type/limit/current/reset_at/plan/plan_id/upgrade_url
+                for field in ("quota_type", "limit", "current", "reset_at",
+                              "plan", "plan_id", "upgrade_url"):
+                    assert field in data, f"{pathname} data 缺 {field}（7 键基线）：{body}"
                 if expect_status == 429:
                     # 429 = 扁平形态（quota_exceeded_handler，无 detail/details 容器）
                     assert data.get("plan_id") == exp_mc, f"{pathname} plan_id：{data}"
@@ -545,6 +549,18 @@ def test_production_app_contract_exceptions_end_to_end():
                     assert "detail" not in body and "details" not in body, "429 = 扁平形态（无 detail/details 容器）"
                 else:
                     assert "detail" in body and "details" in body, "403/401 = RFC7807 形态（须有 detail/details）"
+                # ⭐ §141.5：reset_at 非空 ISO + contact_sales 分档（403 有 / 429 必须键不存在）
+                import datetime as _dt
+                assert data.get("reset_at"), f"{pathname} reset_at 应非空：{data}"
+                _dt.date.fromisoformat(str(data["reset_at"])[:10])
+                if expect_status == 429:
+                    assert "contact_sales" not in data, (
+                        f"{pathname} 429 档不得含 contact_sales 键（PM 裁定）：{data}"
+                    )
+                else:
+                    assert "contact_sales" in data, (
+                        f"{pathname} 403/401 档应含 contact_sales 键（enterprise 专属字段）：{data}"
+                    )
     finally:
         # 清理临时路由（勿污染生产 app）
         m.app.router.routes[:] = [
