@@ -218,6 +218,27 @@ async def lifespan(app: FastAPI):
         "定价配置加载完成：%d 档套餐（来源 pricing.json）", len(pricing.get_plans())
     )
 
+    # P2 批次 2 丙（架构 §17.4.1-b）：历史库缺列自愈（无条件执行，先于 create_all）
+    # ⭐ 必须在 create_all 之前：否则 create_all 按当前模型建出带新列的表 →
+    #    ensure_schema 永远判「列已存在」→ 自愈形同虚设；
+    # ⭐ 必须在 rebuild_cache_from_db 之前：缓存重建读 quota_usage / saved_keywords，
+    #    历史库缺列会导致重建失败；
+    # ⭐ 生产环境也必须生效（历史库 = 生产库）→ 不放 development/testing 分支。
+    # db_manager 来自模块级 :135（同一份，勿重复局部 import 造成遮蔽）
+    from backend.core.schema_bootstrap import ensure_schema
+
+    try:
+        with db_manager.engine.begin() as conn:  # begin() 自动提交，方言中立
+            _applied_schema_ddl = ensure_schema(conn)
+        if _applied_schema_ddl:
+            startup_logger.info("schema 自愈执行 DDL: %s", _applied_schema_ddl)
+        else:
+            startup_logger.info("schema 自愈检查通过（无缺列）")
+    except Exception as exc:
+        # 自愈失败必须 fail-fast（继续跑 = 带着缺陷跑，额度静默失效）
+        startup_logger.error("schema 自愈失败: %s", exc, exc_info=True)
+        raise
+
     # PM 决策 32 选乙（AC-40）：启动重建 quota 缓存（memory/redis 通用）——
     # 从 quota_usage 聚合月度累计回填缓存，进程重启不丢额度、不白拿满额。
     # 在事件循环内 await（不能在 get_quota_engine 里 asyncio.run，会崩循环）。
