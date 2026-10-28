@@ -81,8 +81,13 @@ async def get_quota_usage(
 
     # PM 决策 34（P2 §4）：解析真失败 → 503（服务不可用），非 500；不静默降级。
     # no such table 已在 org_context 内部容错（返回 None → 走 user subject），不会抛到此处。
+    # ⚠️ HTTPException 继承自 Exception → 必须先 except HTTPException: raise
+    #    原样透出业务 4xx（如 403 无权访问组织），否则被吞成 503 → 客户端把
+    #    「没权限」读成「服务端挂了可无限重试」→ 重试风暴（P2 批次2 乙）。
     try:
         subject = resolve_quota_subject(user_id, current_user)
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("解析配额主体失败 user_id=%s → 503（quota/usage）", user_id)
         raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")

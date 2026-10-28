@@ -157,8 +157,12 @@ def require_quota(
         # PM 决策 34（§60）：组织解析真失败 = 服务不可用 → 503（可重试/负载均衡），
         # 非 500（bug 告警）。不静默降级（禁「按 free 桶放行」= 违 AC-33）。
         # 仅兜「真失败」（决策 25 的 no such table 等可降级情形不兜 —— 测试库缺表）。
+        # ⚠️ HTTPException 继承自 Exception → 先 except HTTPException: raise
+        #    原样透出业务 4xx（如 403 无权访问组织），否则被吞成 503 → 重试风暴（P2 批次2 乙）。
         try:
             subject = resolve_quota_subject(user_id, current_user)
+        except HTTPException:
+            raise
         except Exception:
             logger.exception("解析配额主体失败 user_id=%s → 503", user_id)
             raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")
@@ -240,8 +244,12 @@ async def check_quota(current_user: dict, feature: str, amount: int = 1) -> Dict
 
     # PM 决策 34（§60 / P2 §4）：解析真失败 → 503（服务不可用），非 500；不静默降级。
     # no such table 已在 org_context 内部容错（返回 None → 走 user subject），不会抛到此处。
+    # ⚠️ HTTPException 继承自 Exception → 必须先 except HTTPException: raise
+    #    原样透出业务 4xx（如 403 无权访问组织），否则被吞成 503 → 重试风暴（P2 批次2 乙）。
     try:
         subject = resolve_quota_subject(user_id, current_user)
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("解析配额主体失败 user_id=%s → 503（check_quota）", user_id)
         raise HTTPException(status_code=503, detail="服务暂时不可用，请稍后重试")
