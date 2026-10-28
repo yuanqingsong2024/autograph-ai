@@ -402,9 +402,11 @@ def test_production_app_contract_exceptions_end_to_end():
     ③ 顶层 data 七字段（quota_type/limit/current/plan/plan_id/upgrade_url）
     ④ data.plan = 中文名 / data.plan_id = 机器码 / upgrade_url = /pricing（§24 三层契约）
 
-    ⚠️ 异常在**各路由函数体内构造**（勿预先构造再闭包捕获——实测预构造实例经闭包
-    捕获后生产 app 返回 500，函数体内构造返回正确 403/429；这是 @backend 契约异常
-    构造的中间态，端到端语义要求走真实构造路径）。
+    ⚠️ 异常实例【绝不能出现在路由函数的签名/默认值位置】——FastAPI 会把函数默认值
+    当查询参数默认值，pydantic 去 deepcopy 它 → deepcopy 用位置参数重建 → 契约异常
+    __init__ 是 keyword-only → TypeError → 500。
+    ✅ 本用例在【各路由函数体内构造】异常（等价于闭包捕获，均不在默认值位置），
+    实测两种写法（函数体内构造 / 闭包捕获）都返回正确 403/429。
     """
     import backend.main as m
     from fastapi import APIRouter
