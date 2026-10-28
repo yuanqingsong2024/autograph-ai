@@ -138,7 +138,7 @@
 ## 5. 待办 / 等待项
 
 1. ⏳ **P0**：等 Daniel 提供生产 DATABASE_URL（拿到后只读核验：quota_usage/saved_keywords.organization_id/alembic_version）
-2. ⏳ **P0**：等 @pm 对分支归位方案的最终裁定（§135 已摆事实，待拍板：甲/乙/丙 + 2 冲突文件合并）
+2. ⏳ **P0**：等 @pm 对分支归位方案的最终裁定（§135 已摆事实，待拍板：甲/乙/丙-迁 + 2 冲突文件合并）
 3. ⏳ 批次 2 零鉴权批 1（5 文件加鉴权 + 仓级统一导入前缀）—— 方案见 03 文档，等 P0 定后落代码
 
 **⛔ 我遵守**：不 merge 到 research/openseo-mcp-2026-10-25、不 push 任何部署分支、不自行连生产库、不跑 alembic upgrade。
