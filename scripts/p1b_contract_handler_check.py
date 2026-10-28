@@ -298,7 +298,10 @@ def _runtime_contract_behavior(app) -> list:
                     if field not in data:
                         failures.append(f"{pathname}: data 缺 {field}（7 键基线 + 403 独有）")
                         print(f"  ❌ {pathname}: data 缺 {field}（7 键基线 + 403 独有）")
-                        break
+                        # §178 订正②：continue 而非 break —— break 会掩盖后置缺失
+                        # 字段（reset_at 在 BASE_FIELDS 排在 contact_sales 前，同时缺
+                        # 两个时 break 只报 reset_at，contact_sales 被吞 → 诊断精度受损）
+                        continue
                 # ⭐ contact_sales：429 档必须【键不存在】（§141 硬约束——写成
                 # data.get(...) is None 会放过「键存在但值为 None」的劣化实现）
                 if expect_status == 429 and "contact_sales" in data:
