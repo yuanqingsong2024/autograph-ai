@@ -1241,3 +1241,24 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - **判据 A（增强项，非补漏）**：@backend 的 c7e70ee7 回归用例**对原缺陷已有鉴别力**（编排方复核）；可增强为显式补「dependency 对象 iscoroutinefunction == True」断言（防御性加固，不改变 c7e70ee7 有效性——§228 结论已撤回）
 
 **落点**：探针 v5（45fc85ff，编排方实现）GUARD_DEP_VIOLATION 结构性断言（遍历 FastAPI dependant 树取守卫子依赖 call 对象，type in (staticmethod, classmethod)，限定鉴权守卫节点防 37 条误报，GUARDS_SEEN 空集自证）+ 500 三分降监控清单；@backend 读-G 继续 + admin/users 业务 500 登记 P2 低优先批次（回归用例改真实行为 4e529050 已完成）+ 判据 A 增强项（可选）；决策 50 裁 1 C1_GUARD_CRASH 断言形态修订
+
+## 决策 52：GSC A 层（state 泄露 ⇒ 凭据覆盖）优先级 = 甲·收口后立即做 + 泄露缓解先行（2026-10-29，§233 拆分 A/B 层后拍板）
+
+**背景（§233 权威文件实读）**：编排方第 41 次认错（派单倾向「推进候选乙」被 @architect 论证证伪——候选乙签名只验「本服务器签发」不验「同一浏览器会话」⇒ 不根治 A 层）。A/B 层拆分：**A 层**（与竞态无关）= state 泄露 ⇒ 攻击者单请求 `GET /callback?code=<攻击者>&state=<受害者>` ⇒ user_id=受害者 ⇒ 写 `.gsc_token_{user_id}.json` ⇒ **受害者账号被绑定到攻击者 GSC**，不需要任何竞态，GETDEL/Lua 修不了；**B 层**（竞态特有）= Redis GET+DEL 非原子 ⇒ 并发消费非 None=2 ⇒ 静默双向成功接管（@backend 在途 GETDEL/Lua）。A 层根治 = **state 绑定浏览器会话**（/connect 种 httpOnly cookie 存 state 指纹，/callback 校验 cookie 与 state 绑定），属新设计需前端 cookie 通道。风险前提：state = `secrets.token_urlsafe(32)` 不可猜测 ⇒ **不可主动利用，仅可泄露后利用**（Referer/日志/浏览器历史/用户转发）。
+
+**裁 1：A 层优先级 = 甲（本轮收口后立即做，紧跟 B 层修法一并提交）** ✅ 与编排方倾向一致：
+- 理由：① 避免二次返工——B 层修法已在改 `_consume_oauth_state`，A 层根治同样动这套 state 逻辑，同批提交最多一次返工；② A 层执行不依赖 P3（GSC 专项批次内安排，归位第一刀仍等 P3）
+- 执行形态：安排在 GSC 专项批次（@backend §233 B 层 GETDEL/Lua 之后接 A 层 state 绑定会话），与读-G（/connect 强制 + /callback state 身份）衔接
+- ⛔ 否决丙（仅泄露缓解不根治：会话绑定有前端配合成本，但 A 层 P0 危害不能停在缓解层——缓解作为先行手段见裁 3）、否决丁（仅登记不排期）
+
+**裁 2：定级 + 负责人**：
+- **定级 = P0**（跨账户绑定 = 最高等级数据隔离破坏；注明触发前提 = state 泄露——不可猜测不可主动利用，但一旦泄露即 P0 危害；风险表登记 P0·前提泄露）
+- **负责人 = @backend 主修（state 绑定逻辑）+ @frontend 配合（httpOnly cookie 通道）**——根治涉及前端 cookie 通道（/connect 种 cookie / callback 校验），需前端配合；@architect 契约修订补充（state 绑定浏览器会话设计）
+
+**裁 3：泄露缓解三件套先行 = 是** ✅（与甲兼容，成本低立竿见影）：
+- ① 日志脱敏：state 值不得进日志（现有 gsc_auth 日志若打印 state 需脱敏）
+- ② Referer 清理：/callback 响应防 Referer 泄露（state 不在可被第三方 Referer 携带的位置）
+- ③ URL 回传：state 通过 POST body/cookie 传递（不再 URL query 回显），或 /connect 返回 auth_url 时避免 state 在可记录链路明文
+- 执行：B 层提交时顺带（@backend），本批落地；不阻塞 A 层根治排期
+
+**落点**：@backend = B 层 GETDEL/Lua（在途）→ 泄露缓解三件套（顺带）→ A 层 state 绑定会话（GSC 专项批次）；@frontend = cookie 通道配合（A 层）；@architect = 契约补充 state 绑定会话设计；风险表登记 A 层 P0·前提泄露
