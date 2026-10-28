@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from backend.middleware.auth_middleware import get_current_user
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
@@ -245,7 +246,7 @@ async def gsc_status(
 
 @router.post("/disconnect")
 async def gsc_disconnect(
-    user_id: int = Depends(get_current_user_id),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     断开 GSC 连接
@@ -253,6 +254,7 @@ async def gsc_disconnect(
     删除保存的 OAuth 凭证。
     """
     import os
+    user_id = int(current_user["id"])
     token_path = f".gsc_token_{user_id}.json"
 
     if os.path.exists(token_path):
@@ -288,7 +290,7 @@ async def list_gsc_sites(
 
 @router.post("/test")
 async def test_gsc_connection(
-    user_id: int = Depends(get_current_user_id),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     测试 GSC 连接
