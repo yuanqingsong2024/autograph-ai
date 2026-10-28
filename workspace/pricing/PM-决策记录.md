@@ -815,3 +815,19 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 5. **第 10 道门禁**：**运行时行为判定**（生产 app 实跑契约异常 → 状态码符合 §7 + 响应体形态符合两形态契约——AC-P2-01/01b/0Y/0Z）——归属双方协商（@qa 检测逻辑 / 指挥官接入编排；门禁脚本归指挥官维护）
 
 **验收**：AC-45 双判据 + 生产 app 实跑（抛出后 status/error_code/data 符合契约，非 500）+ 第 10 道门禁绿
+
+## 决策 36：第⑬道门禁时机 + 生产 PG 核验授权路径（2026-10-28，P2 批次 3 派单后拍板）
+
+**背景**：指挥官完成批次 3 四件派单（收银台 except Exception 14 处 / 零鉴权批 2-3 24 文件 / 仓级统一导入前缀 44 处 / 前端配置双源 1 新文件），并自建第⑫道门禁（schema bootstrap 行为型，3 变异全捕获，门禁 11→12）。提两项决策：第⑬道门禁时机、生产 PG 核验授权路径。
+
+**决策 1：第⑬道门禁拆两轨，全部现在建**：
+- **⑬a（重复 import 前缀，件 3 完成后生效）**：`from core.*` 与 `from backend.core.*` 同时出现的静态扫描——**等件 3 完成后建**（落地前会误报 44 处，阶段性误报无意义）；件 3 收口判据 = `rg -c "from core\." backend/` = 0 + `core.exceptions.QuotaExceededError is backend.core.exceptions.QuotaExceededError` = True
+- **⑬b（函数体内重复 import，现在建，与件 3 无关）**：AST 分析「函数作用域局部绑定名 ∩ 模块级绑定名 ≠ ∅ 且模块级名在函数体内有使用 → 违规」——防 `UnboundLocalError`（生产 app 启动即崩；@backend 给丙的底本中真实犯过此错）
+- 理由：⑬b 是独立缺陷类（函数体内 import 遮蔽），等件 3 无必要；⑬a 需依赖件 3 消除误报基线
+
+**决策 2：生产 PG `quota_usage` 核验 = 走 Daniel 授权路径（选 ①）**：
+- ⛔ 不接受「按生产表大概率存在接受风险登记为已知未闭项」（fail-open 额度静默失效是 P2 生产侧收口的硬前提，不能挂已知未闭项放过）
+- 处置：向 Daniel 请求**只读凭据**（只读核验 quota_usage/saved_keywords 表结构 + alembic 版本）→ 表缺 → **Daniel 授权执行** `alembic upgrade head`（⛔ 严禁写操作）→ 核验通过 → 开启 `QUOTA_FAIL_FAST_ON_MISSING_TABLE=true`
+- @backend 五重只读核验结论接受（本机无生产库凭据）；此决策 = 产品侧明确「此项必须走 Daniel，不挂起不放过」，已登记 AC-P2-14/15/14b 挂起条件
+
+**落点**：第⑬a 门禁件 3 完成后建 / 第⑬b 门禁现在建（@qa 检测 + 指挥官编排）；生产核验 Daniel 授权路径（@backend 只读 + Daniel 迁移 + @backend 开关）
