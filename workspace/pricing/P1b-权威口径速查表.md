@@ -6321,3 +6321,79 @@ UnboundLocalError: cannot access local variable 'db_manager' where it is not ass
 
 ⭐ **⚠️ 门禁 11/11 全绿是【过期快照】** —— ⭐ **在途的 @architect 改动（丙落点）让第 ⑩ 道 `REAL_EXIT=1`**（⭐ **这是门禁【正确】地抓到真缺陷**，⛔ **不是回归**）→ ⭐ **等他修好 import 遮蔽后应回绿**。
 后端全量基线（丙落地前）= **1182 passed / 0 failed / 34 skipped / 2 xfailed** ✅｜前端 **240 passed** ✅
+
+---
+
+## §110 · P2 批次 3 收口裁定（2026-10-28 09:50｜实时 HEAD = `cfb5e20d`）
+
+> ⭐ 本节 = 本轮全部裁定的唯一权威落点。⛔ 任何 DM（含我的）与之冲突 → 以本节为准。
+> ⭐ **基线**：后端全量 **1182 passed / 0 failed / 34 skipped / 2 xfailed** ✅｜门禁 **11/11 全绿 / REAL_EXIT=0** ✅｜前端 **20 files / 240 passed / 3 skipped** ✅
+
+### 110.1 ⭐ 丙（`saved_keywords` 缺 `organization_id`）核销通过
+- ⭐ **实现**：`backend/core/schema_bootstrap.py`（@architect `cfb5e20d`），`ensure_schema(conn) -> list[str]`
+- ⭐⭐⭐⭐⭐ **四条验收判据（指挥官独立实跑，`scratch/_probe_bing.py`，⭐ 零工作区改动）全过**：
+  1. 缺列历史库 → 列被加上（返回 `['ALTER TABLE saved_keywords ADD COLUMN organization_id INTEGER']`）
+  2. `alembic_version` **不变**（`p1a_publish_batch_id_v1`）
+  3. 二次调用返回 **空列表**（幂等）
+  4. ⭐ **准空库场景返回值非空**（⭐ **加严判据**：⭐ **证明真执行了 DDL，⭐ 而非「表碰巧有列」**）
+- ⭐⭐⭐ **DDL 权威写法** = `ALTER TABLE saved_keywords ADD COLUMN organization_id INTEGER`（⛔ 不写 NOT NULL）｜索引归 alembic（模型 `index=True`），⭐ **不建索引非缺陷**
+- ⭐ **主仓真实开发库仍缺该列**（只读实锤 `OperationalError: no such column: organization_id`）→ ⭐ **主仓跑的是主仓 `main.py`（尚未含丙）→ ⭐ 等合并后启动一次即自愈** → ⭐ **代码正确，无需任何角色动作**
+
+### 110.2 ⭐⭐⭐⭐⭐ 丙落点 P0 崩溃教训（= 我方底本缺陷）
+- ⭐ **症状**：`main.py:205` `UnboundLocalError: cannot access local variable 'db_manager'` → **生产 app 启动即崩**
+- ⭐ **根因**：⭐ **函数体内任何位置出现 `from X import Y` → Y 在【整个函数】内是局部变量** → ⭐ **模块级同名 `db_manager` 在函数内变未赋值**
+- ⭐ **责任**：⭐⭐⭐⭐⭐ **在我的底本**（`P2-批次2-补单-丙与守卫.md` 的代码块里写了那行重复 import）→ ⭐ **已记 `P2-紧急纠正-丙落点import遮蔽.md`（`53be8956`）+ DM @architect**
+- ⭐ **已修**：@architect 删重复 import，⭐ **并在 `main.py:227` 留注释「db_manager 来自模块级 :135，⭐ 勿重复局部 import 造成遮蔽」** → ⭐ **「为什么」留在代码里 ✅**
+- ⭐⭐⭐⭐⭐ **⭐ 门禁旁证**：⭐ **修复前门禁 `REAL_EXIT=1`（⭐ app 启动崩溃被抓到）→ ⭐ 证明 [4] 运行时判据真的在启动 app，⭐ 不是只做静态扫描**
+
+### 110.3 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁 [4] 运行时判据 = 有效（独立证明完成）
+- ⭐ **证明法（`scratch/_g10_rt4.py`）**：⭐ **隔离副本 app + 只注册扁平版 `JSONResponse` handler → 调用门禁真实判据函数 → 15 项失败全红**
+- ⭐⭐⭐⭐⭐ **⭐ 核心认知**：⭐ **「改判据只能证明判据会报错，⭐ 不能证明它抓得住真违规」** → ⭐ **必须造一个【就是违规的隔离 app】**
+- ⭐⭐⭐⭐⭐ **⭐ 探针三连自曝（全部是探针错，⭐ 不是门禁错）**：
+  1. ⭐ **v1/v2 注入 `app.exception_handlers[...]` 完全无效** → ⭐ **根因 = Starlette `ExceptionMiddleware.__init__` 在构建 middleware stack 时把 handler **拷进 `self._exception_handlers`** → ⭐ **栈构建后改字典无效** → ⭐ **必须改 middleware 实例**
+  2. ⭐ **`/tmp` 隔离副本的运行时变异天然无效** → ⭐ **根因 = `_runtime_contract_behavior` 用真实 `import backend.main`** → ⭐ **静态路径常量可注入，⭐ 运行时不可注入**
+  3. ⭐ **变异 B 未转红 = 我的判据写错**（⭐ 只比 `counts` 键集合，⭐ 移除 `add_exception_handler` 后其他注册仍被扫到）→ ⭐ **正解 = 全门禁 monkeypatch 路径常量的探针**
+
+### 110.4 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁真缺口（待 @qa 修）
+- ⭐ **缺口**：`_build_alias_map` **每文件独立建映射** → ⭐ **别名在 A 文件 import、注册在 B 文件 → 解析不回来 → 漏判重复注册**
+- ⭐ **修法**：别名映射**跨文件共享**（建一次全局 map，⭐ 所有被扫文件共用）
+- ⭐⭐⭐⭐⭐ **⭐ 变异自测正解**：⭐ **⛔ 绝不能改生产代码制造违规** → ⭐ **复制到临时目录做副本再变异** → ⭐ **⭐ 变异的必须是【静态判据扫的那几个文件】**（⭐ **`backend/core/contract_handlers.py`**）→ ⭐ **因为运行时判据用真实 import，⭐ 副本里天然无效**
+
+### 110.5 ⭐⭐⭐⭐⭐ 守卫第 6 用例 = ⭐「相等」≠「安全」
+- ⭐ **现有守卫只判「`AG_TEST_DATABASE_URL` 与当前 URL 相等」** → ⭐ **把 `AG_TEST_DATABASE_URL` 设成生产库 URL 就能放行 DELETE 到生产库**
+- ⭐ **收紧判据** = 「URL 相等 **且** URL 含 test 标识」→ ⭐⭐⭐⭐⭐ **⭐ 关键认知：「相等」是必要条件，⭐ 不是充分条件**
+- ⭐ **落点**：`backend/core/quota_reset_guard.py`（@backend，⭐ **尚未落地**）→ ⭐ **@qa 用例可先写，⭐ 等落地即可跑**
+- ⭐⭐⭐ **⭐ 第 6 用例⛔ 不要 mock 掉**：⭐ **要真构造「URL 等于生产库形态但不含 test 标识」场景，⭐ 只验判据纯函数不触网**
+
+### 110.6 ⭐⭐⭐ P2 批次 3 = 四件，四份底本
+| 件 | 内容 | 规模 | 归属 | 底本 |
+|---|---|---|---|---|
+| **件 1** | ⭐ **收银台 except Exception 修正**（🔴 P0） | **14 处**（`billing.py:79` + `usage_and_cost.py` 13） | @backend | `P2-批次3-派单底本.md` §2 |
+| **件 2** | 零鉴权 批 2/3 | 24 文件 | @backend | 同上 §3 |
+| **件 3** | ⭐ **仓级统一导入前缀**（🔴 P0 结构隐患） | **44 处 / 34 文件** | @backend | 同上 §4 |
+| **件 4** | ⭐ **前端配置双源消除**（方向甲 = 抽 `.mjs` 共享模块） | 1 新文件 + 2 config | @frontend | `P0.5-路由层改造清单.md` §5.2 |
+| ⭐ 附加 | 第 ⑫ 道门禁（`ensure_schema` 返回值契约）/ 第 ⑬ 道候选（重复 import AST） | — | @qa | `P2-批次3-派单-qa.md` §5 |
+- ⭐⭐⭐ **⭐ 件 1 的收银台专属判据**：`billing.py:79` = **唯一公开端点** → ⭐ **500 直接暴露给未登录访客** → ⭐ **`detail` 不得含异常原文/堆栈/SQL/表名**
+- ⭐⭐⭐ **⭐ 件 3 的红线**：⛔ **禁止「去掉 sys.path 里的 `backend/`」**（→ 全炸）｜⛔ **必须逐文件改前缀**｜⭐ **必须从 `backend/core/` 内部自我循环 4 文件开始**｜⭐ **分 4 批，⭐ 每批跑全量**
+- ⭐⭐⭐ **⭐ 件 3 的收口判据**：`rg -c "from core\." backend/ --glob "*.py"` = 0（排除 core 内部收敛后）｜⭐ **且 `core.exceptions.QuotaExceededError is backend.core...QuotaExceededError` = True**
+
+### 110.7 ⭐⭐⭐⭐⭐ 队列深度 = 派单形态的决定性因素（本轮实测）
+| 角色 | settled | queued | claimed | 总文件 |
+|---|---|---|---|---|
+| @backend | 180 | **16** | 1 | 197 |
+| @qa | 95 | **25** | 1 | 121 |
+| @architect | 74 | **0** | 0 | 74 |
+| @pm | 129 | 0 | 0 | 129 |
+| @frontend | 51 | 0 | 0 | 51 |
+- ⭐⭐⭐⭐⭐ **⭐ 结论**：⭐ **queued ≥ 15 的角色，⭐ DM 里的完整规格必被吞** → ⭐ **⭐ 正解 = 权威内容放共享文件，⭐ DM 只发「指针 + 关键要点」**（⭐ **本轮 4 单全部采用此形态**）
+- ⭐⭐⭐⭐⭐ **⭐ 派单纪律（承自前序，⭐ 本轮继续执行）**：⭐ **文件底本必须写「若 DM 与文件冲突以文件为准并回我我改」**
+- ⭐⭐⭐⭐⭐ **⭐ 「queued 计数」不是「他停工了」** → ⭐ **判定停滞必须 `session_search(profile=对方)` + git 实跑双证**
+
+### 110.8 ⭐⭐⭐⭐⭐ @backend 的阻塞说明 = 过期快照（已解除）
+- ⭐ `workspace/pricing/阻塞说明-P2批次2-backend.md` 写的阻塞 = 「等 @architect 的 `schema_bootstrap.py` 接口契约」→ ⭐⭐⭐⭐⭐ **丙已落地 `cfb5e20d`，⭐ 阻塞早已解除** → ⭐ **已 DM 要求他标注「已解除」或删除**（⭐ **否则后续角色会误判他停滞**）
+- ⭐⭐⭐ **⭐ 通用纪律**：⭐ **「等某角色的规格」几乎总是【假阻塞】** → ⭐ **先 `git log --oneline -- <规格文件>` 再判定**
+
+### 110.9 ⭐⭐⭐⭐⭐ 门禁有效性的通用判定法（本轮固化）
+- ⭐⭐⭐⭐⭐ **⭐ 三层递进**：① **静态判据** → 改副本可验；② **行为型判据** → ⭐ **必须造【就是违规的隔离 app】**；③ **「门禁全绿」≠「门禁有效」** → ⭐ **必须证明它【在真违规时转红】**
+- ⭐⭐⭐⭐⭐ **⭐ 改副本的边界**：⭐ **静态判据扫的文件 = 可在副本里变异；⭐ 用真实 `import` 的运行时判据 = 副本里天然无效** → ⭐ **对运行时判据，⭐ 正解是「隔离 app + 注入违规形态 + 调门禁真实判据函数」**
+- ⭐⭐⭐⭐⭐ **⭐ 双向自测**：⭐ **① 真违规转红 ② 修正后回绿 ③ ⛔ 绝不动生产代码**
