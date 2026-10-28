@@ -7193,3 +7193,176 @@ MISMATCHES=0
 ⭐ 测试卫生门禁（⭐ 第 ⑥ 道）**能检测跨文件撞车**，⭐ 但**只报「撞了」，⭐ 不报「可用段是什么」** → ⭐ @qa 撞了就得自己去猜空闲段。
 ⭐⭐⭐ **⭐ 改进（⭐ 下一批做，⭐ 归 @qa 改该脚本）**：⭐ **门禁报错时【顺带列出全仓已占用段 + 建议空闲段】** → ⭐ **⭐ 从「报问题」升级为「报问题 + 给答案」**。
 ⭐⭐⭐ **⭐ 通用原则**：⭐ **⭐ 门禁的报错信息应该是【可执行的】**，⭐ 而不只是【正确的】** → ⭐ **「A 与 B 撞车」正确但不可执行；⭐「A 与 B 撞车，请把 A 改成 997_900_000」才可执行**。
+
+---
+
+## §126 · ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁【判据订正终版】—— 运行时形态为准，⭐ 注册表内容不是判据（2026-10-28 17:50）
+
+> ⭐⭐⭐ **⭐ 本节是 §85 / §92 的【最终订正】，⭐ 取代此前所有关于「AppException handler 是否必须注册」的表述。**
+> ⭐ **判据全文见 `workspace/pricing/§126-第10道门禁判据订正终版.md`；⭐ 派单见 `§126-派单-qa-门禁判据订正.md`。**
+
+### 126.1 ⭐⭐⭐⭐⭐ 我自曝：我自己写成了假护栏
+⭐ 我此前给 @qa 的判据「注册表【不得】出现 `AppException`」→ ⭐⭐⭐ **过严，⭐ 会误伤正确实现。**
+⭐⭐⭐⭐⭐ **而且我派出去的那版门禁脚本（`8f833326`）实测【就真的在误伤】。**
+
+⭐⭐⭐⭐⭐ **教训（⭐ 补进技能）**：
+> ⭐ **判据强度必须与「实现方案自由度」解耦。** 当存在【两种都合法】的实现路径时（A：注册基类 handler；B：靠 `Exception` 兜底 + `from_error`），⭐ **判据不能只认其中一种** → ⭐ 否则它【不是护栏，是绊线】。
+> ⭐⭐⭐ **正确做法 = 判【对外可观测的行为】，不判【实现细节的形态】。**
+
+### 126.2 ⭐⭐⭐⭐⭐ 决定成败的不是「有没有注册 handler」，而是「handler 内部产出什么形态」
+| handler 实现 | 实跑结果 |
+|---|---|
+| ⭐ **A（@backend 版）**：`from_error(...)` → `problem.to_dict()` | ✅ **38 passed** |
+| ⭐ **B（扁平版）**：`JSONResponse(status_code=..., content={"error_code":...})` | ❌ **5 failed** |
+
+⭐⭐⭐⭐⭐ **⇒ 注册一个【复用 `from_error`、产出 RFC7807 完整形态】的 handler = ✅ 合法且正确（⭐ AC-46「测试与生产同源」的正确实现）。**
+⭐⭐⭐⭐⭐ **⇒ 「禁止注册 handler」是错的判据；⭐ 这也解释了为什么「静态注册表扫描」原理上就抓不到真回归。**
+
+### 126.3 ⭐⭐⭐⭐⭐ 我对本机门禁脚本的 3 个隔离变异实跑（⭐ 副本，⛔ 工作区未动，⭐ 已还原）
+| 变异 | 按终版判据应否报红 | **当前脚本实跑** | 判定 |
+|---|---|---|---|
+| ⭐ **A：不注册 handler** | ⭐ **不应红** | 🔴 **红**（[1] 注册表判据） | ⭐⭐⭐⭐⭐ **假护栏 → 必须改** |
+| ⭐ **B：扁平形态** | ⭐ **应红** | 🟢 **红**（[4]，4 条） | ✅ 有效 |
+| ⭐ **C：data 嵌套** | ⭐ **应红** | 🟢 **红**（[4]，4 条） | ✅ 有效 |
+
+⭐⭐⭐⭐⭐ **⇒ 变异 A 下 [4] 运行时全绿、⭐ 但 [1] 报红 → ⭐ [1] 会因「实现路径不同」报红，⭐ 而非因「行为错了」报红。**
+
+### 126.4 ⭐⭐⭐⭐⭐ 终版判据（⭐ 6 条）
+> ⭐ **判据 = 【运行时行为】，⭐ 静态只做辅助。**
+> ① **运行时状态码**：实跑 5 类契约异常 → **403 / 429 / 403 / 403 / 401** + `error_code` 全对
+> ② **两形态并存**：**403** → `detail` + `details` + **顶层 `data`**；**429** → **顶层 `data`** 且**无** `detail`。⭐⭐⭐ **禁统一成一种**
+> ③ **顶层 `data` 七字段齐全**：`quota_type, limit, current, reset_at, plan, plan_id, upgrade_url`（+`contact_sales`）
+> ④ **两层语义分离**：`data.plan` = 中文名；`data.plan_id` = 机器码；`message`/`detail` = 中文套餐名
+> ⑤ ⭐⭐⭐⭐⭐ **注册表内容不再是判据** → ⭐ **无论有没有 `AppException` handler，①~④ 必须全部成立**（⭐ 这才是 AC-46 的正确测法）
+> ⑥ **双导入路径重复注册**（⭐ 保留静态可做）
+
+⭐⭐⭐⭐⭐ **对 @backend 的最终表述**：
+> ⭐ **「不要注册【产出扁平形态】的 `AppException` handler」**；⭐ **注册一个【复用 `from_error`、产出 RFC7807 完整形态】的 handler = ✅ 合法且正确。**
+
+### 126.5 ⭐⭐⭐⭐⭐ 双向自测（⭐ 缺一不可）
+> ⭐ **① 变异自测**（每条转红 + 全部无痕还原）：⭐⭐⭐⭐⭐ **handler 内部改扁平 → 必须转红**（⭐ 实测红 4~5 条，⭐ **这才是有效变异样本**）/ `from_error` 的 AppException 分支删掉或改 500 / 403↔429 互换 / 顶层 `data` 改嵌套 / `data.plan` 改机器码 / 删 `detail` / 加重复注册 / 多重形态错叠加
+> ⭐ **② 合规路径**：⭐⭐⭐⭐⭐ **当前工作区 → 必须 `REAL_EXIT=0`**；⭐⭐⭐⭐⭐ **⭐ 变异 A（不注册 handler）→ 【也必须绿】**（⭐ 两种实现都合法）
+> ⭐⭐⭐ **只做 ① 不做 ② = 无法排除「永远红」的假检测器** → ⭐⭐⭐ **我此前那版（`8f833326`）就是活例子。**
+
+⭐⭐⭐⭐⭐ **⭐ 变异样本定位纠正**：⭐ **我此前给的 `/tmp/g10_violation`（注入扁平 handler）依然有效，⭐ 但它证明的是「形态错会被抓」，⭐ 而不是「注册 handler 就违规」** → ⭐⭐⭐ **请作【形态错变异样本】使用，⛔ 不要作「合规基线」。**
+
+### 126.6 ⭐⭐⭐ 当前基线（⭐ 我本机实跑 17:29-18:10）
+| 项 | 实跑结果 |
+|---|---|
+| ⭐ 第 ⑩ 道门禁（基线） | ⭐ **REAL_EXIT=0** ✅ |
+| ⭐ 第 ⑩ 道门禁（变异 A） | ⭐ **REAL_EXIT=1** 🔴 ⭐ **← 假护栏，⭐ 归 @qa 改** |
+| ⭐ 第 ⑥ 道测试卫生门禁 | ⭐ **REAL_EXIT=0** ✅ |
+| ⭐ @qa P2 Q1/Q2/Q4 单测 | ⭐ **16 passed** ✅ |
+| ⭐ `@backend` AC-46 | ⭐ ✅ **已在链**（`backend/core/contract_handlers.py:56` + `backend/main.py:747-748`） |
+| ⭐ 后端全量 | ⭐ **1197 passed / 15 failed / 34 skipped / 2 xfailed** |
+
+⭐⭐⭐ **⭐ 那 15 红与本次订正无关，⭐ 根因统一 = 「AI 模型适配器未配置」**（⭐ `AIModelError: 模型 qwen-turbo 不存在`）：6 红 content_rewriting 集成 + 8 红 workflow_engine/content_generator_service + 1 红 quota_refund → ⭐ **归 @backend**。
+
+### 126.7 ⭐⭐⭐⭐⭐ 环境提示（⭐ 避免重复踩坑）
+> ⭐⭐⭐⭐⭐ **🔴 19:30 订正**：⭐ **权威解释器 = `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`**（⭐ **不是** `myenv` → ⭐ `myenv` 依赖版本不同 → ⭐ **产生假红**：⭐ 我用它跑出 15 failed，⭐ 换权威 venv = **1214 passed / 0 failed**）。
+> ⭐⭐⭐ **⚠️ 必须带 `PYTHONPATH=<repo>/autograph-content-sdk`**，⭐ 否则 `import backend.main` 报 `No module named 'autograph_content_sdk'` → ⭐ **运行时判据【假红】**。
+> ⭐⭐⭐ **⚠️ `/opt/miniconda3/bin/python3`（base）、`/opt/homebrew/bin/python3.x`、`/usr/bin/python3`（3.9）都不可用**（⭐ 缺依赖 / 语法过旧）。
+> ```bash
+> cd /Volumes/software/new-code/autograph-pricing
+> export PYTHONPATH="$PWD/autograph-content-sdk"
+> PY=/Volumes/software/new-code/autograph.ai/backend/venv/bin/python
+> $PY scripts/p1b_contract_handler_check.py
+> $PY scripts/qa_test_hygiene_check.py
+> $PY -m pytest backend/tests -q
+> ```
+
+---
+
+## §127 · ⭐⭐⭐ 派单 @backend —— 422 请求校验失败【未退还配额】（⭐ 全量唯一真红，⭐ 19:15）
+
+> ⭐⭐⭐ **⭐ 派单全文 = `workspace/pricing/§127-派单-backend-422退款缺陷.md`（⭐ 判据以它为准）。**
+
+### 127.1 ⭐⭐⭐⭐⭐ 实跑证据
+> ⭐ `backend/tests/unit/test_qa1016_quota_refund.py:74` → `assert _used() == before` → **`assert 1 == 0`**
+> ⭐⭐⭐ **同文件另外 3 条退款用例全绿** → ⭐⭐⭐ **⇒ 不是「退款机制整体坏了」，⭐ 是【422 这一条路径没走到退款分支】。**
+
+### 127.2 ⭐⭐⭐⭐⭐ 全量基线订正（⭐⭐⭐ 重要，⭐ 别被旧数字误导）
+| 时间 | 实跑 | 说明 |
+|---|---|---|
+| 18:08 | ⭐ **1197 passed / 15 failed** | ⭐⭐⭐ **⭐ 那 14 条红 = 【本机解释器缺 AI 适配器依赖】**（⭐ `AIModelError: 模型 qwen-turbo 不存在`；⭐ 缺 `dashscope` / `zhipuai` / `volcenginesdkarkruntime` / `google-generativeai`）→ ⭐⭐⭐ **补装后自然消失 → 【不是代码缺陷】** |
+| **19:10** | ⭐ **1213 passed / 1 failed / 34 skipped / 2 xfailed** | ⭐⭐⭐⭐⭐ **⭐ 这才是真基线。⭐ 只剩 1 条真缺陷（422 退款）** |
+
+⭐⭐⭐⭐⭐ **⇒ 那 14 条【不是缺陷，⭐ 不用管】；⭐ 只剩这 1 条。**
+
+### 127.3 ⭐⭐⭐ 根因定位（⭐ 我定位到行，⭐ 但修法归 @backend 实跑确认）
+> ⭐ **退款逻辑 = `backend/middleware/quota_middleware.py:208-222`**（⭐ `except Exception` → `status != 429 and info.consumed` → `await info.refund()`）
+> ⭐⭐⭐⭐⭐ **⇒ 422 的特殊性 = 【异常发生在端点之前】（⭐ FastAPI 校验失败在依赖实例化之前）→ ⭐ `require_quota` 可能根本没被实例化 → ⭐⭐⭐ **但 `before`/`after` 确实差 1 → ⭐ 矛盾点未解。**
+> ⭐⭐⭐⭐⭐ **⭐ 派单里我明确要求：⭐ 修法必须【可解释】（⭐ 说清「到底哪一行扣了配额」）→ ⭐⭐⭐ **⛔ 不要盲改 `except` 分支（⭐ 那里逻辑看着是对的）。**
+
+### 127.4 ⭐⭐⭐ 验收判据
+> ⭐ ① `test_request_validation_422_refunds` 转绿 ｜ ⭐ ② **新增回归用例锁住「校验失败不扣配额」**（⭐ id 段 `998_400_000`）｜ ⭐ ③ **全量 `0 failed`** ｜ ⭐ ④ **三条原有退款用例仍全绿**（⭐ 不许改坏）｜ ⭐ ⑤ ⛔ 禁改断言 / xfail / skip / 删用例
+> ⭐⭐⭐ **⭐ 边界**：⭐ 修 `backend/middleware/quota_middleware.py` + `backend/services/quota_engine.py`（⭐ @backend 地盘）；⭐ 回归用例落 `backend/tests/unit/`（⭐ ⚠️ **@qa 地盘** → ⭐⭐⭐ **⭐ 请写完交我转交 @qa，⭐ 或回执里注明「已写在哪，请 @qa 复核」**）
+
+### 127.5 ⭐⭐⭐ 环境提示（⭐ 已为 @backend 装好）
+> ⭐ **`/opt/miniconda3/envs/myenv/bin/python` 已装齐 `backend/requirements.txt` 全部依赖**（⭐ 含 `aiohttp` / `bs4` / `feedparser` / `dashscope` / `zhipuai`）→ ⭐⭐⭐ **⭐ 那 14 条依赖型红【已自然消失】，⭐ 不必再查。**
+> ⭐⭐⭐ **⚠️ 必须带 `PYTHONPATH=<repo>/autograph-content-sdk`**。
+
+---
+
+## §127 · 🔴🔴🔴 【已撤回】422 退款「缺陷」= ⭐ 我犯的错是【用了非权威环境就下结论】
+
+> ⭐⭐⭐⭐⭐ **🔴 撤回**：⭐ **§127 派单已作废，⭐ @backend 无需做任何改动。⭐ 撤回说明 = `workspace/pricing/§127-撤回说明-422非缺陷.md`。**
+
+### 127.1 ⭐⭐⭐⭐⭐ 实跑对照（⭐ 同一 commit `704e3b64`、⭐ 同一测试文件）
+| 环境 | 结果 |
+|---|---|
+| ⭐⭐⭐ **权威 venv**（`/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`） | ⭐ **4 passed** ✅ ／⭐ 全量 **1214 passed / 0 failed / 34 skipped / 2 xfailed** ✅ |
+| ⭐ 我临时搭的解释器（`/opt/miniconda3/envs/myenv/bin/python`） | ⭐ 1 failed ／⭐ 全量 1213 passed / 1 failed |
+
+⭐⭐⭐⭐⭐ **⇒ 差异来自【环境】，⭐ 不来自代码。⭐ 全仓后端当前【零红】。**
+
+### 127.2 ⭐⭐⭐⭐⭐ 我犯的错（⭐ 自曝，⭐ 两处同类错误）
+> ⭐ **错误 1**：⭐ 首次跑出 15 failed → ⭐ 我判「14 条 = 缺 AI 适配器依赖」→ ⭐⭐⭐ **⭐ 结论碰巧对，⭐ 但推理过程错（⭐ 「补依赖后绿」≠「根因是缺依赖」）**
+> ⭐ **错误 2**：⭐ 剩下 1 条我判「真实缺陷」→ ⭐⭐⭐ **⭐ 完全错了 → ⭐ 也是环境差异**
+
+⭐⭐⭐⭐⭐ **⭐ 纪律（⭐ 已补进技能）**：
+> ⭐⭐⭐ **⭐ 报「有 N 条红」之前，⭐ 必须先问：「同一个 commit，⭐ 用【权威环境】跑，⭐ 还红吗？」⭐ 不红 = 我错了。**
+> ⭐⭐⭐ **⭐ 「我实跑出红了」≠「代码有缺陷」—— ⭐ 红可能来自：环境 / 依赖 / 测试隔离 / 顺序依赖 / 解释器版本。**
+
+### 127.3 ⭐⭐⭐⭐⭐ 环境口径（⭐ 全队统一权威）
+> ⭐⭐⭐⭐⭐ **⭐ 权威解释器 = `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`**（⭐ **不是** `~/.hermes` 下的 python，⭐ **不是** conda base，⭐ **不是** homebrew，⭐⭐⭐ **⭐ 也不是 `myenv`**）
+> ```bash
+> cd /Volumes/software/new-code/autograph-pricing
+> export PYTHONPATH="$PWD/autograph-content-sdk"
+> PY=/Volumes/software/new-code/autograph.ai/backend/venv/bin/python
+> $PY -m pytest backend/tests -q
+> ```
+> ⭐⭐⭐ **⚠️ 不可用**：`/opt/miniconda3/bin/python3`（缺依赖）｜`/opt/homebrew/bin/python3.x`（缺 aiosqlite）｜`/usr/bin/python3`（3.9 语法过旧）｜⭐⭐⭐ **`myenv`（⭐ 版本差异 → 假红）**
+
+---
+
+## §128 · ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁【假护栏】决定性实锤 + 【非权威环境】误报自曝（2026-10-28 19:20-19:52）
+
+> ⭐⭐⭐⭐⭐ **⭐ 本节是 §126 的【补充章节】：⭐ 记录「我已替 @qa 跑完的 3 个变异」+「⭐ 我犯的第二次错（非权威环境）」+「⭐ 解除阻塞的零审批执行方式」。**
+
+### 128.1 ⭐⭐⭐⭐⭐ 我替 @qa 跑完的 3 个变异（⭐ 别重复跑）
+| # | 变异 | 门禁实跑（HEAD=`704e3b64`） | 还原 |
+|---|---|---|---|
+| ⭐ **A** | 注释掉 `register_contract_handlers(app)` | ⭐ **`REAL_EXIT=1`**｜⭐ **唯一红 = [1] 注册表判据**；⭐⭐⭐ **[4] 运行时全绿** | ✅ |
+| ⭐ **B** | handler 内部改扁平 `JSONResponse` | ⭐ **`REAL_EXIT=1`**｜⭐ **4 条红**（「顶层 data 缺失（扁平版特征）」） | ✅ |
+| ⭐ **C** | 顶层 `data` 改嵌套 | ⭐ **`REAL_EXIT=1`**｜⭐ **4 条红**（`status=500 ≠ 403`×3 / `≠ 401`×1） | ✅ |
+
+⭐⭐⭐⭐⭐ **⇒ 决定性结论**：⭐ **变异 A 下 [4] 全绿、[1] 报红 → ⭐ [1] 是【绊线】不是护栏。⭐ 变异 B/C 被 [4] 精准抓住 → ⭐ [4] 有效，⭐ 保留。**
+⭐⭐⭐⭐⭐ **⇒ @qa 改造范围很小**：⭐ **① 删/降级 [1] 阻断判据（`:325-340`）｜② 确认 [4] 覆盖终版 ①~④｜③ 补 mutation 自测脚本。⭐ ①② 已验证，⭐ 不用重跑。**
+
+### 128.2 ⭐⭐⭐⭐⭐ 我犯的第二次错：⭐ 用【非权威环境】就下结论
+> ⭐⭐⭐ **⭐ 首次全量跑出 15 failed → 我判「缺 AI 适配器依赖」→ 补依赖后绿 → ⭐⭐⭐ **结论碰巧对，⭐ 推理是错的**。**
+> ⭐⭐⭐ **⭐ 剩下 1 条我判「真实缺陷」并派单 @backend → ⭐⭐⭐ **完全错了** → ⭐ 换权威 venv = **1214 passed / 0 failed** → ⭐⭐⭐ **已撤回（§127）。**
+> ⭐⭐⭐⭐⭐ **⭐ 纪律（⭐ 已进技能）**：⭐ **报「有 N 条红」前必须先问：「同 commit，⭐ 权威环境跑，⭐ 还红吗？」⭐ 不红 = 我错了。**
+
+⭐⭐⭐⭐⭐ **⭐ 权威解释器 = `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`**（⭐ **不是** `myenv` / conda base / homebrew / `/usr/bin/python3`）
+⭐⭐⭐⭐⭐ **⭐ 当前真基线 = 后端全量 **1214 passed / 0 failed / 34 skipped / 2 xfailed**；⭐ 门禁 `--fast` = **GATE_EXIT=0**（13 道全绿）**
+
+### 128.3 ⭐⭐⭐⭐⭐ 解除阻塞：⭐ 变异自测的【零审批执行方式】
+⭐⭐⭐⭐⭐ **⭐ 背景**：⭐ @qa 的「临时改工作区生产文件做变异」命令触发审批 → ⭐ **卡 20+ 分钟** → ⭐ 整条工作流停在一个【本不需要人做】的决定上。
+⭐⭐⭐⭐⭐ **⭐ 解法（⭐ 已发 @qa）**：⭐ **隔离副本法** → ⭐ `cp -R backend scripts /tmp/g126_probe/` → ⭐ **必清 `__pycache__`/`*.pyc`（⭐ 否则 Python 加载旧字节码 → 变异不生效 → 结论失真）** → ⭐ **在副本里变异 + 跑副本脚本** → ⭐ **用完 `rm -rf`**。
+> ⭐⭐⭐⭐⭐ **⭐ 关键点**：⭐ 门禁脚本用 `ROOT = Path(__file__).resolve().parent.parent` → ⭐ **副本下自动指向副本根，⭐ 不用改路径** → ⭐⭐⭐ **⇒ 副本法几乎总是比看起来便宜。**
+⭐⭐⭐⭐⭐ **⭐ 方法 C（⭐ 落点建议）**：⭐ `scripts/p1b_contract_handler_mutation_check.py`（⭐ 脚本内自建副本 + 变异 + 跑 + 清理）→ ⭐⭐⭐ **一次落地 → 从「一次性取证」变成「永久守护」**（⭐ @architect 要求「守卫的守护者应该是测试角色」）
+
+### 128.4 ⭐⭐⭐ 编排侧核实（⭐ 无脱节）
+⭐⭐⭐ **⭐ `scripts/p1a_stage_gate.py:370-391` 的 `gate_p1b_contract_handler()` docstring 已明写**：⭐ 「判定必须是【行为判定】，⭐ 不能是『注册表里必须/不得出现某类』」+「⛔ 绝不接受自建 FastAPI() 夹具 → 必须走生产 app」+「脚本自第 ① 版起归 @qa，⭐ 本函数只负责【调用 + 汇总】」→ ⭐⭐⭐ **⭐ 编排文案与 §126 终版一致，⭐ 我这边不需要改。**
