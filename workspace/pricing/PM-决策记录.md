@@ -897,3 +897,18 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 - 与决策 36 ⑬a 衔接：静态扫描降级为信息性，主判据 = 运行时；与第⑩道门禁方法论一致（行为判定优先于静态扫描）
 
 **落点**：批 2 已派（monitoring/seo_api_config/trending 16 条整文件加鉴权）；批 3 按决策 1/2 派单（24 条全加鉴权，无一进白名单）；⑬a 判据改运行时需与 @architect 同步设计；P0.5 清单 §1.2 批次分组过时需 @architect 更新基线
+
+## P3 追踪：归位链唯一外部依赖（2026-10-29 起挂起，责任方 @pm → Daniel）
+
+**状态：🔴 未达成（Daniel 待办）** —— 依据速查表 :8326 / §142.7 第 5 项 / §146 §166②；全程受红线③约束
+
+**需向 Daniel 索取三样（缺一不可）**：
+1. **真实生产 DATABASE_URL** —— 用于只读核验 alembic_version / organization_id 缺列 / quota_usage 表存在性
+2. **只读核验授权** —— 明确「可连、可 SELECT、禁任何写/ALTER/DDL」+ 可核验账号（若生产账号仅写权限 → 申请只读账号 GRANT SELECT ON ALL TABLES，⛔ 不用主账号核验）
+3. **Railway 实际部署分支**（master 已排除）—— 决定归位落点
+
+**红线（已转达）**：无 DATABASE_URL 前禁生产库写操作 / 禁 alembic upgrade / 禁 merge/push 部署分支（railway.json releaseCommand 触发迁移）；带迁移归位提交需 P3 解除后才可落（P1 ∥ P3 串行铁律）
+
+**凭据纪律**：⛔ DATABASE_URL 值不进入任何文档/聊天正文；走安全通道直接给 @architect + @backend（指定接收方）；共享文件只记「已获取/未获取」，值一律 [REDACTED]
+
+**回执三项（本 PM 持续维护）**：① 三样各自状态：均未获取 ② 卡点：Daniel 侧（我方无凭据、无部署面板访问权；无替代路径——不猜地址不擅自切 live，如实上报）③ 若获取：授权范围 + 接收方（届时更新本追踪）
