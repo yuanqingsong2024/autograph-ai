@@ -487,6 +487,37 @@ def gate_schema_bootstrap() -> tuple[bool, str]:
     return rc == 0, body
 
 
+def gate_import_shadow() -> tuple[bool, str]:
+    """第 ⑬ 道门禁：函数内同名 import 遮蔽（AST 级，架构 §17.5）。
+
+    为什么必须有这道（指挥官 2026-10-28 实跑取证，§110.2）：
+    - P2 批次 2「丙」落地时，指挥官给的派单底本里写了
+      `from backend.core.database_config import db_manager`，
+      而 `backend/main.py` 的模块级【已经】import 了同名 `db_manager`；
+    - ⭐⭐⭐ Python 语义：**函数体内任何位置出现 `from X import Y`，Y 在【整个函数】内
+      即局部变量** → 重复 import 会把模块级同名变量变成未赋值 →
+      `UnboundLocalError` → **生产 app 启动即崩**（实测 main.py:205 崩溃）；
+    - ⭐⭐⭐ 这个陷阱 **读代码看不出来**，⭐ 而且**它会从派单底本里被引进**。
+
+    ⭐⭐⭐ 判据是【AST 级】（架构 §17.5，@architect 出规格）：
+    违规 = 函数内 import 了某名 + 该名在【本函数内被 Load 且 Load 早于 import 行】
+    → 这才是 Python 真实的 UnboundLocalError 条件。
+    ⛔ 禁「函数内有同名 import 就报红」→ 大量合法代码会被误报。
+    ⛔ 禁源码文本包含式判据。
+
+    ⚠️ 本函数只负责【调用 + 汇总】；判定逻辑在
+    `scripts/p1a_import_shadow_check.py`（指挥官自建，第 ⑬ 道脚本）。
+    """
+    rc, out = _run([str(PYTEST), "scripts/p1a_import_shadow_check.py"], PROJECT_ROOT)
+    fails = [ln for ln in out.splitlines() if ln.strip().startswith("❌")]
+    body = f"{len(fails)} 项函数内同名 import 遮蔽" if fails else (
+        out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+    )
+    if fails:
+        body += "\n" + "\n".join("    " + f for f in fails)
+    return rc == 0, body
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -572,7 +603,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑬ P0 基线（最后一项；「道」的编号体系 = ①~⑫ 门禁 + 本项）
+    # ⑬ 函数内同名 import 遮蔽（AST 级，架构 §17.5）
+    ok, detail = gate_import_shadow()
+    results.append(("函数内同名 import 遮蔽（AST 级）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  函数内同名 import 遮蔽")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑭ P0 基线（最后一项；「道」的编号体系 = ①~⑬ 门禁 + 本项）
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
