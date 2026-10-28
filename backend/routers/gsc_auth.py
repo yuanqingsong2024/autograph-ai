@@ -214,23 +214,23 @@ async def gsc_callback(
 
 @router.get("/status", response_model=GSCConnectionStatus)
 async def gsc_status(
-    user_id: int = Depends(get_current_user_id),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取 GSC 连接状态
 
     检查用户是否已连接 Google Search Console。
     """
-    token_path = f".gsc_token_{user_id}.json"
-    import os
-
-    if not os.path.exists(token_path):
-        return GSCConnectionStatus(connected=False)
-
+    user_id = int(current_user["id"])
     try:
-        from backend.services.google_search_console import init_gsc_client
+        # 决策 49 串号 P0 修复：禁 init_gsc_client（写全局单例 → 污染其他用户）
+        # 改 get_gsc_client_safe（按用户取凭据，未连接返回 None）
+        from backend.services.google_search_console import get_gsc_client_safe
 
-        client = init_gsc_client(token_path=token_path)
+        client = get_gsc_client_safe(user_id)
+        if client is None:
+            return GSCConnectionStatus(connected=False)
+
         sites = await client.list_sites()
 
         return GSCConnectionStatus(
@@ -268,17 +268,26 @@ async def gsc_disconnect(
 
 @router.get("/sites", response_model=list[GSCSite])
 async def list_gsc_sites(
-    user_id: int = Depends(get_current_user_id),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     列出 GSC 中的网站
 
     返回用户在 Google Search Console 中验证的所有网站。
     """
-    try:
-        from backend.services.google_search_console import get_gsc_client
+    user_id = int(current_user["id"])
+    # 未连接（无该用户 token）→ 返回 [] 而非 500（决策 49 口径）
+    import os
+    if not os.path.exists(f".gsc_token_{user_id}.json"):
+        return []
 
-        client = get_gsc_client()
+    try:
+        # 决策 49 串号 P0 修复：get_gsc_client() 读全局默认凭据 → 改
+        # get_gsc_client_for_user（按用户取凭据，全仓既有正确范式供调用）
+        from backend.services.google_search_console import get_gsc_client_for_user
+
+        client = get_gsc_client_for_user(user_id)
+
         sites = await client.list_sites()
 
         return [GSCSite(**site) for site in sites]
@@ -297,10 +306,22 @@ async def test_gsc_connection(
 
     验证 GSC API 连接是否正常工作。
     """
-    try:
-        from backend.services.google_search_console import get_gsc_client
+    user_id = int(current_user["id"])
+    # 未连接（无该用户 token）→ 返回未连接信息（决策 49 口径：不因全局凭据误判）
+    import os
+    if not os.path.exists(f".gsc_token_{user_id}.json"):
+        return {
+            "success": False,
+            "message": "GSC 未连接",
+            "site_count": 0,
+        }
 
-        client = get_gsc_client()
+    try:
+        # 决策 49 串号 P0 修复：get_gsc_client() 读全局默认凭据 → 改
+        # get_gsc_client_for_user（按用户取凭据，与 sites/status 同批）
+        from backend.services.google_search_console import get_gsc_client_for_user
+
+        client = get_gsc_client_for_user(user_id)
 
         # 尝试列出网站
         sites = await client.list_sites()
