@@ -49,7 +49,8 @@ async def get_initialized_manager():
 @router.post("/generate")
 async def generate_text(
     request: GenerateRequest,
-    manager = Depends(get_initialized_manager)
+    manager = Depends(get_initialized_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     生成文本
@@ -81,7 +82,8 @@ async def generate_text(
 @router.post("/chat")
 async def chat(
     request: ChatRequest,
-    manager = Depends(get_initialized_manager)
+    manager = Depends(get_initialized_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     对话生成
@@ -112,7 +114,8 @@ async def chat(
 
 @router.get("/models")
 async def get_available_models(
-    manager = Depends(get_initialized_manager)
+    manager = Depends(get_initialized_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取所有可用的AI模型列表
@@ -142,7 +145,8 @@ async def get_available_models(
 @router.get("/models/{model}/info")
 async def get_model_info(
     model: str,
-    manager = Depends(get_initialized_manager)
+    manager = Depends(get_initialized_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取指定模型的详细信息
@@ -166,7 +170,8 @@ async def get_model_info(
 @router.post("/models/{model}/test")
 async def test_model(
     model: str,
-    manager = Depends(get_initialized_manager)
+    manager = Depends(get_initialized_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     测试模型连接
@@ -199,7 +204,8 @@ async def test_model(
 @router.post("/models/default")
 async def set_default_model(
     model: str = Body(..., embed=True),
-    manager = Depends(get_initialized_manager)
+    manager = Depends(get_initialized_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     设置默认模型
