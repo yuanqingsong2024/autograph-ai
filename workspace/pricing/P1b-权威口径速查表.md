@@ -5265,3 +5265,87 @@ BODY: {"error_code":"SERVICE_UNAVAILABLE","message":"服务暂时不可用，请
 
 **缺陷① → 缺陷② → 零鉴权批 1**。
 ⭐ 缺陷② = **不可逆数据风险**（清生产库），已连续 5 轮催办 → **下一轮仍未动则由指挥官直接接管**（以 @backend 提交身份做最小改动），裁定写入本表供其 review。
+
+
+---
+
+## §97 ⭐⭐⭐⭐⭐ P2 需求文档 `b29a07a7` 核销（2026-10-28 08:20）
+
+### 97.1 ✅ 文档正文 6 项修订全部认可
+
+① AC-P2-01 行为判定 ✅ ② AC-P2-0Y 两形态并存 ✅ ③ AC-P2-0Z 两层语义 ✅
+④ AC-P2-03 变异自测含「注册 from_error 版 → 必须绿」反检 ✅（比原稿更严谨）
+⑤ §3.1 404 口径（routers 层排除 venv）✅ ⑥ AC-P2-25 改「新增」✅
+
+⭐ 数字认账：73/24/535/462 全对；`except Exception` 404（我旧记 247 错）；决策 35 分级合理。
+
+### 97.2 🔴🔴🔴 回执文字与文档正文矛盾（已发订正）
+
+⚠️ **回执**说「AC-P2-01b：main.py 注册表**不得出现 AppException 或其子类**」；
+⭐ **文档正文 `:35`** 实际说「注册 from_error 版 = ✅ 合法；产出扁平形态 = ⛔ 违规；⛔ 不是注册表静态判定」。
+
+⭐ **文档正文对，回执文字错** —— §92 已裁定「注册表不得出现 AppException」**作废**。
+
+⭐⭐⭐⭐⭐ **实跑证据（生产 app 运行时注册表）**：
+```
+TOTAL_HANDLERS: 11
+APPEXCEPTION_HANDLERS: ['QuotaExceededError']  -> quota_exceeded_handler
+ALL_KEYS: [..., 'Exception', 'RateLimitExceeded', 'QuotaExceededError']
+```
+→ **`QuotaExceededError`（`AppException` 子类）合法注册在生产注册表中** → 若按回执文字做门禁 = **直接打红生产代码（假红）**。
+
+⭐ 处置：要求 @pm 在文档加显式声明「⛔ 旧反向禁令作废」+ 新判据一律 = 运行时响应体形态。
+
+### 97.3 🔴🔴 真缺口：`reset_at` 恒为空字符串
+
+⭐ **`reset_at` 被 AC-P2-0Z 列入七字段，但生产实跑五档全是 `""`**：
+| 档 | status | `data.reset_at` |
+|---|---|---|
+| limit / frozen / noorg / identity | 403/403/403/401 | `""` |
+| quota | 429 | `""` |
+
+**根因**：`api_response.py:566` 与 `main.py:696` **硬编码 `""`**；但 `quota_engine.py` 的 `_get_reset_date().isoformat()` **有真实值**（9 处：`:468/:493/:525/:547/:582/:599/:713/:728/:748`）。
+→ **`reset_at` 是「字段在、值永远空」的假字段**。
+
+⭐ **裁定待 @pm 择一**：
+- **甲（推荐）**：修代码填真实重置时间（引擎已有来源）—— 归 @backend，需打通 `quota_engine → resource_quota → handler` 链
+- **乙**：改规格 —— 降级为「可为空字符串的占位字段」+ 文档写明「本期不提供真实重置时间」
+
+⭐⭐⭐ **门禁不得要求 `reset_at` 非空**（否则现在就打红）；若走甲才要求「非空且可解析为 ISO 时间」。
+
+### 97.4 ⭐ 429 档与 403 档字段集不一致（待 @pm 确认是否有意）
+
+- **403 档 4 档 = 8 字段**：`quota_type, limit, current, reset_at, plan, plan_id, upgrade_url, contact_sales`
+- **429 档 = 7 字段**：**缺 `contact_sales`**
+⭐ 根因：429 走 `main.py:686` `quota_exceeded_handler`（独立构造），403 走 `api_response.py` `from_error`（有 `contact_sales`）。
+⭐ `contact_sales` 仅 enterprise 填（`_build_error_details:78` 只在 `plan_id=="enterprise"`）→ **429 缺它大概率合理**（频次型与套餐无关）→ 需在文档写明。
+
+### 97.5 ⭐ `2517f505` / AC-46 落地状态（实跑）
+
+```
+main.py 里 register_contract_handlers / contract_handlers 引用 → 0 命中（已清干净）
+backend/core/contract_handlers.py → 文件不存在
+生产 app import → IMPORT_OK，11 个 handler
+```
+✅ **无 ImportError 崩溃风险**（`38b6b2e3` revert 时已连 import+调用一并清）。
+⚠️ ⭐ **AC-46「可复用函数 `register_contract_handlers(app)`」在当前代码里已不存在** → 若 P2 门禁按 AC-46 校验「生产与测试同源」，**实现侧需重做**（属 @backend）→ 需求文档须标注「已回退，需重做」。
+
+### 97.6 ⭐⭐⭐⭐⭐ 五档最终权威值（**本轮生产 app 实跑复测**）
+
+| 档 | status | error_code | `data.plan` | `data.plan_id` | `data` 字段数 | `detail` | `details` |
+|---|---|---|---|---|---|---|---|
+| limit | 403 | `PLAN_LIMIT_EXCEEDED` | 专业版 | pro | 8 | ✅ | ✅ |
+| frozen | 403 | `PLAN_FREEZED` | 免费版 | free | 8 | ✅ | ✅ |
+| noorg | 403 | `PLAN_NO_ORG` | 免费版 | free | 8 | ✅ | ✅ |
+| identity | 401 | `PLAN_IDENTITY_MISSING` | 免费版 | free | 8 | ✅ | ✅ |
+| quota | 429 | `QUOTA_EXCEEDED` | — | — | 7（缺 contact_sales） | ❌ | ❌ |
+
+⭐⭐⭐⭐⭐ **我自己的探针两次犯错（已自曝订正）**：
+1. 首版 429 探针传 `QuotaExceededError(message=...)` → 500 `INTERNAL_ERROR` → 误以为代码有 bug。真相 = 签名是 `(quota_type, limit, current, plan, plan_id)`，传 `message=` → TypeError。**重测 → 429 正确**。
+2. `patch.object(路由模块, "get_current_user")` 不生效（路由 `Depends()` 已绑定原函数对象）→ 仍 401。**正解 = `app.dependency_overrides[get_current_user]`**。
+⭐⭐⭐⭐⭐ **判据：发给他人的断言代码必须先预演实跑；探针报红先怀疑探针本身。**
+
+### 97.7 批次调整（已发 @pm）
+
+- **调整 1**：@backend `4f7a5c92` 核销 4 通过 / 2 缺陷（4xx 误转 503 已复现；DELETE 无守卫第 5 轮）→ **已直接指定「甲」方案**（守卫四要求：PG 目标必须 `raise` 不静默跳过 / SQLite 校验测试标识 / 无法判定保守 raise）
+- **调整 2**：「生产库迁移只读核验」**提到最高优先**（守卫做完，判定基线需要那份只读事实）
