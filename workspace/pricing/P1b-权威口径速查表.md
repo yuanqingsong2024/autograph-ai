@@ -6489,3 +6489,64 @@ UnboundLocalError: cannot access local variable 'db_manager' where it is not ass
       /Volumes/software/new-code/autograph.ai/backend/venv/bin/python -m py_compile "$f" || echo "SYNTAX ERR: $f"
   done
   ```
+
+---
+
+## §112 · 归属裁定的通用形态：「等在途改动做完」通常是错的归类（2026-10-28 12:20）
+
+> ⭐ 本节 = §111 之后的新裁定。⛔ 任何 DM 与之冲突 → 以本节为准。
+
+### 112.1 ⭐⭐⭐⭐⭐ 场景：@qa 把 6 条测试红归为「@backend 在途改动，等他改完」
+- ⭐ **@qa 的原话**（回执里）：⭐「6 failed 全部 = test_content_rewriting_routes.py（401 == 200）→ ⭐ **根因 = @backend 1884b438「零鉴权批 1」路由加鉴权，⭐ 集成测试未适配 → ⭐ **归 @backend P2 在途**」
+- ⭐ **表面对的**：⭐ **生产改动确实是 @backend 做的**。
+- ⭐⭐⭐⭐⭐ **⭐ 错在**：⭐ **把「加鉴权」当成了【临时在途状态】，⭐ 而它其实是 P2 的【既定目标】** → ⭐ **测试侧必须适配，⭐ 而且必须【现在】适配**。
+- ⭐⭐⭐⭐⭐ **⭐ 判别法（可复用）**：⭐ **问「这个生产改动【会不会被回退】？」
+  - ⭐ **会回退**（真·在途、临时、可能要放弃）→ ⭐ **测试确实该等**。
+  - ⭐ **不会回退**（是目标的一部分、方向已定）→ ⭐ **⭐ 立刻适配，⭐ 别等**。
+  ⭐ **本次 = 不会回退**（零鉴权是 P2 件 2 的核心目标，⭐ 还有 40 条要加）→ ⭐ **立刻适配**。
+
+### 112.2 ⭐⭐⭐⭐⭐ 更深一层：⭐ 不只是「改 6 条」，⭐ 是「建立范式」
+⭐ **算一下未来工作量**：⭐ **批 2/3 还有 ~40 条路由要加鉴权** → ⭐ **若每加一条就逐文件适配一次** → ⭐ **同一个坑踩 40 次** → ⭐ **每条都要重新发明「怎么在测试里造身份」**。
+⭐⭐⭐⭐⭐ **⭐ 正解 = 一次性建立【共享 fixture】**（⭐ 建议落 `backend/tests/conftest.py`）→ ⭐ **后续 40 条一行搞定**。
+⭐⭐⭐ **⭐ 通用原则**：⭐ **当「同类工作还会重复 N 次」时，⭐ 第一个实例的任务就该带「抽成范式」的交付要求，⭐ 而不只是「把这次修好」**。
+
+### 112.3 ⭐⭐⭐⭐⭐ 解法必须【实跑验证后】再派单（⭐ 禁「读码即断言」）
+⭐ **我在 @qa 地盘做的验证（⭐ 零污染）**：
+1. ⭐ **工作区内复制**原测试文件 → 只改 fixture → 实跑 → **删副本** → **核验 `git status --short backend/tests/` 输出为空**
+2. ⭐ **验证 1** = 只加 `dependency_overrides` → ⭐ **6 passed** ✅
+3. ⭐ **验证 2** = 再加一条「无身份 → 401」断言 → ⭐ **7 passed** ✅
+⭐⭐⭐ **⭐ 两次验证都在【临时副本】上做，⭐ 未碰 @qa 的文件、⭐ 未碰生产代码**。
+⭐⭐⭐ **⭐ 派单底本里直接贴【可抄代码】+【实跑输出】** → ⭐ **@qa 不必自己试错** → ⭐ **这是「底本自足到精确落点级」的延伸：⭐ 底本自足到【可执行代码级】**。
+
+### 112.4 ⭐⭐⭐⭐⭐ 解法的「为什么能生效」必须写清（⭐ 否则会被人改坏）
+```python
+app = FastAPI()                       # fixture 自建的 app
+app.include_router(content_rewriting.router)
+app.dependency_overrides[get_current_user] = lambda: {...}
+```
+⭐ **生效的两个必要条件**：
+1. ⭐ **override 的 key 与路由里 `Depends` 的对象是【同一个函数对象】** → ⭐ `content_rewriting.py:8` 是 `from backend.middleware.auth_middleware import get_current_user` → ⭐ **必须是这个完整路径**（⭐ ⛔ 写成 `from middleware.auth_middleware import ...` 就不是同一对象 → ⭐ override 失效 → ⭐ 又变成 401）
+2. ⭐ **override 要打在【该 app 实例】上** → ⭐ 自建 app 就打自建 app（⭐ 不是生产 app）
+⭐⭐⭐ **⭐ 且这写法是仓库既有范式**（⭐ `rg -l dependency_overrides backend/tests/` → **20 个文件**）→ ⭐ **不是自创 ✅**
+
+### 112.5 ⭐⭐⭐⭐⭐ 探针取 app 的方式要干净
+- ⭐ **我探针里用过** `test_client._transport.app` → ⭐ **能跑通，⭐ 但摸私有属性不干净**。
+- ⭐⭐⭐ **⭐ 正解（已写进派单）**：⭐ **若抽共享 fixture → ⭐ fixture 显式 `yield client, app`** → ⭐ **测试里不摸私有属性**。
+- ⭐ **通用纪律**：⭐ **探针可以粗糙，⭐ 派单里给的范式要干净**（⭐ 探针只求拿到证据，⭐ 范式要长期维护）。
+
+### 112.6 ⭐⭐⭐⭐⭐ 派单落点
+- ⭐ **`workspace/pricing/P2-批次3-加鉴权测试红-给qa-v2.md`**（⭐ 138 行，commit `26ae338f`）→ ⭐ **v1（`3cfc21c4`）保留不删**（⭐ 记录演化过程）
+- ⭐ **v2 相对 v1 的增量**：⭐ **① 归属纠正**｜⭐ **② 已实跑验证的可抄代码 + 实跑输出**｜⭐ **③ 共享 fixture 建议（含 40 条的量级理由）**｜⭐ **④ 「无身份→401」契约断言的可抄形态**｜⭐ **⑤ 取 app 的干净写法**｜⭐ **⑥ 既有范式出处（20 个文件）**
+
+### 112.7 ⭐⭐⭐⭐⭐ 顺带发现（⭐ 不阻塞，⭐ 已告知 @backend）
+- ⭐ `backend/routers/content_rewriting.py:9` = `from services.content_rewriter import get_content_rewriter`（⭐ **单数 `services.`，⭐ 非 `backend.services.`**）→ ⭐ **属件 3「44 处导入前缀统一」范围** → ⭐ **批 3 一起收**。
+- ⭐⭐⭐ **⭐ 这正是「件 3 存在」的又一个实例** → ⭐ **双导入路径的根因（两个模块对象 → 两个 db_manager 单例）⭐ 还在 44 处等着收敛**。
+
+### 112.8 ⭐⭐⭐⭐⭐ 12:10 实跑基线
+| 项 | 值 |
+|---|---|
+| 门禁 | ⭐ **13/13 全绿 ✅**（⭐ 第 ⑫ 道 `a9e4e9ed` + ⭐ 第 ⑬ 道 `12374937`，⭐ 语法错已修 → 第 ⑩ 道转绿） |
+| 后端全量 | ⭐ **1178 passed / 6 failed / 34 skipped / 2 xfailed**（⭐ 6 红 = 待 @qa） |
+| 前端 | ⭐ 20 files / 240 passed / 3 skipped ✅ |
+| 零鉴权 | ⭐ 73 → 69 → **40** |
+| DM 队列 | ⭐ @backend queued 12 / @qa queued 22（⭐ 深度大 → ⭐ 权威内容一律落文件、DM 只发指针 ✅） |
