@@ -25,10 +25,10 @@ from backend.core.database_config import db_manager
 from backend.middleware.auth_middleware import get_current_user
 
 
-#: 独占 id 段（997_800_001 起，避开 batch 997_300 / T3 997_700）
+#: 独占 id 段（997_900_001 起，避开 997_300/500/600/700/800 已被占用的段）
 def _next_uid():
     _c["uid"] += 1
-    return 997_800_000 + _c["uid"]
+    return 997_900_000 + _c["uid"]
 
 
 _c = {"uid": 0}
@@ -130,9 +130,9 @@ def test_batch1_route_requires_auth(method, path, raw_client):
 
 @pytest.fixture
 def org_seed():
-    """跨组织种子：org A=997_800_100（pro）/ uA=997_800_001；org B=997_800_200 / uB=997_800_002。"""
-    org_a, org_b = 997_800_100, 997_800_200
-    ua, ub = 997_800_001, 997_800_002
+    """跨组织种子：org A=997_900_100（pro）/ uA=997_900_001；org B=997_900_200 / uB=997_900_002。"""
+    org_a, org_b = 997_900_100, 997_900_200
+    ua, ub = 997_900_001, 997_900_002
     _seed_org(org_a, "pro")
     _seed_org(org_b, "free")
     _seed_user(ua, org_a, "q3-user-a")
