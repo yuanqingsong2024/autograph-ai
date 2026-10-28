@@ -86,10 +86,12 @@ def test_execute_insert_returns_id_in_same_transaction():
 
 
 def test_tag_relation_insert_is_idempotent():
+    import uuid
     from backend.core.database_config import db_manager
+    name = "r5-tag-" + uuid.uuid4().hex[:8]
     tag = db_manager.execute_insert(
         "INSERT INTO content_tags (user_id, name, color, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
-        [1, "r5-tag", "#000"])
+        [1, name, "#000"])
     sql = ("INSERT INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
            "ON CONFLICT (content_id, tag_id) DO NOTHING")
     db_manager.execute_update(sql, [987654, tag])
