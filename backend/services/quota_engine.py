@@ -526,15 +526,37 @@ class QuotaEngine:
             }
 
         # ---- 表不存在（测试最小库 / 未迁移环境）----
-        # ⚠️ 权威源缺失策略（决策 20 乙 B 形态）：
-        #   · production → **拒绝放行**（fail-fast）——quota_usage 是权威源，
-        #     表缺失 = 无法记账 = 额度静默失效（重启即丢/用户白用），比误拦更危险
+        # ⚠️ 权威源缺失策略（决策 20 乙 B 形态 + 指挥官 §76 裁定）：
+        #   · production + 表存在 → 正常 B 形态（DB 权威）—— 上面已走
+        #   · production + 表不存在 → **默认 fail-open + ERROR 日志 + 可观测告警**
+        #     （放行但记 error + quota_usage 缺失告警）。理由：额度失效是
+        #     「可观测的降级」，全站拒绝是「不可观测的宕机」；P1b 收口不允许
+        #     引入「上线即全挂」风险（部署未做 = 表不在 → fail-fast 会把部署
+        #     缺失变成线上全挂，违背 AC-33「宁严勿松=拦额度不是拦全站」）
+        #   · 显式开关 QUOTA_FAIL_FAST_ON_MISSING_TABLE=true → 切回 fail-fast
+        #     （指挥官 §76 方案③：核验 PG 表在 → 打开；表不在 → 先迁移再打开）
         #   · development/testing → 回退旧逻辑（内存/Redis 判定）——最小库测试兼容
         if self.environment == "production":
-            logger.error("quota_usage 表不存在（生产环境）→ 拒绝配额放行，请先执行 alembic upgrade head")
-            raise QuotaBackendUnavailableError(
-                "配额权威源（quota_usage 表）缺失，请执行 alembic upgrade head 后重试"
+            _ff = os.getenv("QUOTA_FAIL_FAST_ON_MISSING_TABLE", "").lower()
+            if _ff in ("1", "true", "yes", "on"):
+                logger.error("quota_usage 表不存在（生产环境 + QUOTA_FAIL_FAST_ON_MISSING_TABLE=true）→ 拒绝配额放行，请先执行 alembic upgrade head")
+                raise QuotaBackendUnavailableError(
+                    "配额权威源（quota_usage 表）缺失，请执行 alembic upgrade head 后重试"
+                )
+            logger.error(
+                "quota_usage 表不存在（生产环境）→ FAIL-OPEN 放行 + 告警：请立即执行 "
+                "alembic upgrade head，否则额度无法持久化（重启即丢/用户白用）"
             )
+            # 放行但不再 DB 记账：走内存判定（可观测降级；缺失告警已在上方 ERROR）
+            if not self.redis_enabled:
+                success, remaining, used = self._memory_check_and_decrement(key, limit, amount)
+                return success, remaining, {
+                    "limit": limit,
+                    "used": used,
+                    "remaining": remaining,
+                    "backend": "memory_fallback",
+                    "reset_at": self._get_reset_date().isoformat(),
+                }
 
         # memory 后端（redis_enabled=False）：内存判定（无法写 DB）
         if not self.redis_enabled:
