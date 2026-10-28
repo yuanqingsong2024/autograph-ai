@@ -4,7 +4,8 @@ Google Search Console OAuth 认证路由
 提供 GSC OAuth 授权流程的 API 端点。
 """
 import logging
-from datetime import datetime
+import json
+import time
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,11 +26,54 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/gsc", tags=["Google Search Console"])
 
 # ============================================================================
-# OAuth 状态管理
+# OAuth 状态管理（契约 b7f0d48e 候选甲：Redis + TTL + 原子消费 + 降级）
 # ============================================================================
 
-# 简单的内存存储，生产环境应使用 Redis
-_oauth_states: dict[str, dict] = {}
+# Redis 优先（key=gsc:oauth:state:{state}，value={user_id, issued_at}，TTL=10min）
+# Redis 不可用 → fail-open 进程内存（同 quota_engine 语义）＋ 显著缩短 TTL ＋ 明确日志
+_oauth_states: dict[str, dict] = {}  # 降级专用：进程内存
+_OAUTH_STATE_TTL_SECONDS = 600  # Redis TTL：10 分钟（契约 §2.1⑧）
+_OAUTH_STATE_MEMORY_TTL_SECONDS = 60  # 降级：进程内存 TTL 显著缩短（10min → 60s）
+
+
+def _state_redis_key(state: str) -> str:
+    return f"gsc:oauth:state:{state}"
+
+
+async def _store_oauth_state(state: str, user_id: int) -> None:
+    """写入 OAuth state：Redis 优先；不可用 → fail-open 进程内存降级"""
+    payload = {"user_id": user_id, "issued_at": time.time()}
+    try:
+        from backend.core.redis_config import get_redis
+        r = await get_redis()
+        await r.setex(_state_redis_key(state), _OAUTH_STATE_TTL_SECONDS, json.dumps(payload))
+        return
+    except Exception as e:
+        logger.warning(f"GSC OAuth: Redis 不可用，降级进程内存存储（TTL 缩短至 {_OAUTH_STATE_MEMORY_TTL_SECONDS}s）: {e}")
+    _oauth_states[state] = payload
+
+
+async def _consume_oauth_state(state: str) -> Optional[dict]:
+    """原子消费 OAuth state（GET + DEL 一次性，防重放）；Redis 不可用 → 内存降级"""
+    try:
+        from backend.core.redis_config import get_redis
+        r = await get_redis()
+        raw = await r.get(_state_redis_key(state))
+        if raw is None:
+            return None
+        await r.delete(_state_redis_key(state))  # 原子消费：防重放
+        payload = json.loads(raw)
+        if time.time() - float(payload["issued_at"]) > _OAUTH_STATE_TTL_SECONDS:
+            return None
+        return payload
+    except Exception as e:
+        logger.warning(f"GSC OAuth: Redis 不可用，降级进程内存消费: {e}")
+    payload = _oauth_states.pop(state, None)
+    if payload is None:
+        return None
+    if time.time() - float(payload["issued_at"]) > _OAUTH_STATE_MEMORY_TTL_SECONDS:
+        return None
+    return payload
 
 
 class GSCSite(BaseModel):
@@ -78,11 +122,8 @@ async def gsc_connect(
     # 生成状态码防止 CSRF
     state = secrets.token_urlsafe(32)
 
-    # 存储状态
-    _oauth_states[state] = {
-        "user_id": user_id,
-        "created_at": datetime.now().isoformat(),
-    }
+    # 存储状态（契约候选甲：Redis key=gsc:oauth:state:{state}，TTL=10min；不可用降级内存）
+    await _store_oauth_state(state, user_id)
 
     # 构建授权 URL
     from google_auth_oauthlib.flow import Flow
@@ -141,11 +182,11 @@ async def gsc_callback(
     处理 Google OAuth 授权回调，交换授权码获取访问令牌。
     §230 读-G P0：身份来自 state（PM 决策 50 裁 4），不再与请求头假依赖比对。
     """
-    # 验证 state
-    if state not in _oauth_states:
+    # 验证 state（契约候选甲：Redis 原子消费 GET+DEL 防重放；降级内存 + 缩短 TTL）
+    stored_state = await _consume_oauth_state(state)
+    if stored_state is None:
         raise HTTPException(status_code=400, detail="无效的 OAuth 状态")
 
-    stored_state = _oauth_states.pop(state)
     user_id = int(stored_state["user_id"])
 
     try:
