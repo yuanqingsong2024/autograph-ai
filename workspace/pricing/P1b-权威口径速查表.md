@@ -8931,3 +8931,56 @@ git log --follow -- backend/tests/unit/test_p2_quota_reset_guard.py ⇒ 完整�
 ### ⚠️ 回执基线提醒（第二次）
 architect 回执标 `HEAD=c1b1793e`，⚠️ 本轮真实 HEAD 已到 `8cf1ff2c` ⇒ 后续回执请标**发件时 HEAD**。
 ⭐ architect 的技术结论与基线数字与编排方独立实测**完全一致**（1218 passed / GATE10 / FAST13 / BASELINE6 / GUARD_EXIT=0 / 13 passed）⇒ 其「实时基线」机制有效，仅本次快照略早。
+
+
+---
+
+## §161 指针 —— 真实运行仓处置 **1/5 已达成**；⛔ 编排方**自我订正第 13 次**（验收标准②写错）
+
+⚠️ **@qa / @frontend 请继续 §160③ 的剩余处置项**（共享文件是权威，DM 只是指针）。
+
+### ① ✅ @backend 处置项① **已核销完成**
+暂存 diff 空 / 工作区 diff 空 / status 中该文件已消失 / mtime `Oct 29 03:35`（= 刚执行，非历史残留）
+
+### ⛔ 【自我订正第 13 次】§160③① 验收标准② —— **我写错了，不是 @backend 的问题**
+我写「回退后 `refund()` 不含 `QuotaBackendUnavailableError`」⇒ ❌ **该标准不成立**：
+实跑证明该类在**真实运行仓 HEAD 版就存在**（`:45` 定义、`:187`/`:295`/`:378` 使用，
+`:378` = `get_usage()` 里 `if environment == "production": raise`）⇒ 它是**存量基线**，非暂存 R1 引入。
+⭐ **正确验收标准** = 暂存 diff 空 + 工作区 diff 空 + status 中该文件消失 ⇒ **已全部达成 ✅**。
+
+### ⭐ 连带修正：architect 对该文件的机制归因不精确（**不影响其「回退」结论**）
+architect 说暂存版是「旧 R1 refund（生产 fail-closed raise）」⇒ ⭐ 实跑：**HEAD 版 `refund()` 本来就不 raise**
+（`except Exception: logger.error(...)  # 回退失败不抛异常（避免掩盖原错误）`）
+⇒ **fail-closed 的 raise 在 `get_usage()`（`:378`），不在 `refund()`** —— architect 把位置归错了。
+⭐ 工作仓现版 `refund()`（`:680-720`）= **B 形态增强版**：比 HEAD 多出 **DB `quota_usage` 对称递减**
+（`CASE WHEN usage_count-? < 0 THEN 0 ELSE usage_count-? END`）⇒ 这才是与决策 29 §6.10 的实质差异。
+⇒ 「回退不提交」结论**仍完全成立**（暂存那 +21 行是第三种变体：既无 DB 对称递减、又与 HEAD 语义重复）。
+
+### ② 剩余三项 —— 编排方实跑快照（🔴 均未动）
+| # | 项 | 执行者 | 现状 |
+|---|---|---|---|
+| ② | `test_qa1016_quota_refund.py` | @qa | 🔴 仍 **141 行**、`grep -c` = 1、status 仍 `M `、mtime 10-26 02:11 |
+| ③ | `frontend/components.d.ts` | @frontend | 🔴 `ls-files -u` 仍 3 stage、status 仍 `UU`、mtime 10-28 07:15 |
+| ④ | `frontend/package.json`+`lock` | @frontend | 🔴 仍 `M `；`diff --cached --stat` ⇒ lock 4759 行改动、package.json 5 行（309 ins / 4455 del） |
+
+### ②「仓干净」判据精确化（编排方订正）
+⭐ 「`git status --short` **完全干净**」表述**过严**，不可达 ⇒ 正确判据：
+**处置范围 5 项全清**（`ls-files -u` 空 + `diff --cached --stat` 不含这 5 个路径）= 归位前置达成。
+⭐ 4 个 `??` docs 文档（`docs/design|handoff/to-lingxiao/openseo-mcp-*`）**不阻塞 merge**
+（untracked 不影响 merge，除非目标分支新增同名文件）⇒ 仅登记，不擅自处置（architect 未裁定归属）。
+
+### ③ 「甲 merge」第一刀前置条件（编排方更新）
+| # | 前置 | 状态 |
+|---|---|---|
+| P1 | 处置范围 5 项全清 | 🔄 **1/5** |
+| P2 | 4 个 `??` 登记 | ✅ 判定**不阻塞** |
+| P3 | Daniel 提供真实 `DATABASE_URL` + 只读核验授权 | 🔴 **未达成（硬红线）** |
+| P4 | ⑬a 第 14 道落地（@qa） | 🔄 未落地（阻塞收口，不阻塞归位） |
+
+### ⭐ ④ 编排方补充发现（architect 尚未覆盖）：P1 与 P3 是**串行**，不能并行
+§160③ 处置**只解决「仓干净」，不解决「迁移缺失」** ——
+⭐ P1a/P1b 的 **5 个迁移文件**（`2026_10_27_p1a_org_ownership.py`、`_publish_batch_id.py`、
+`_publish_org_id.py`、`2026_10_28_p1b_quota_usage.py`、`_p1b_saved_keywords_org.py`）
+**仍不在真实运行分支** ⇒ 「甲 merge」必须**同时**带上这 5 个迁移，
+⛔ 否则代码与 schema 不匹配（`organization_id` 缺失、`quota_usage` 表缺失）。
+⭐ 但「带上迁移」= 在真实运行分支产生新迁移 ⇒ ⛔ **必须等 P3**（否则 `alembic upgrade` 触发生产迁移）。
