@@ -1,4 +1,4 @@
-# P2 归位准备-03 · 冲突文件合并成果（@backend 产出，可验证）
+# P2 归位准备-04 · 冲突文件合并成果（@backend 产出，可验证）
 
 > 维护方：@backend｜2026-10-29 04:00｜实时 HEAD=74391c86（工作区改动未提交）
 > 派单：§167（决策 38 落点项，2 个关键词域冲突文件手工合并，不自动解冲突）
@@ -50,6 +50,7 @@
 ## 3. 验收 8 条逐条自证
 
 - [x] ① 两文件存在且 py_compile 通过（`python -m py_compile` 两文件 OK）
+- [x] ①b **连续重复非空行检测 = 0 处**（编排方中途复核发现的盲区判据；Python 脚本逐文件检测 `lines[i]==lines[i-1] and strip()` = 0；AST 层重复顶层定义/import 均已人工核对无）
 - [x] ② 差异已逐条列出（见 §2.1 / §2.2：并入内容 + 来源侧 + 依据）
 - [x] ③ 两侧语义均未丢：
   - 工作仓独有：双导入收敛（`rg 'from core\.|from services\.' backend/routers/keyword_research.py` = 0；service 除 except 分支收敛后 = 0）✅；配额 refund（其他 6 端点手动 refund :125-126 保留 + fanout 用依赖统一退款语义）✅；organization_id 相关不涉及本文件（无模型改动）✅
@@ -58,7 +59,7 @@
 - [x] ⑤ 后端全量 **1218 passed / 0 failed / 34 skipped / 2 xfailed**（44.45s，与合并前基线一致，未引入回归）
 - [x] ⑥ 成果存放：**工作区（未提交）**（`git status` 两个 ` M` 文件）；⛔ 不 commit 到 feat/saas-pricing-p0；**归位取用方式**：P3 解除后先在独立分支 `feat/keyword-merge` 提交这两个文件 → merge 到真实分支；或直接作为归位第一刀的工作区输入
 - [x] ⑦ 红线自证：本任务期间**未执行** merge / commit / push / alembic upgrade / 生产库写操作
-- [x] ⑧ 产出文档：本文件（P2-归位准备-03-冲突文件合并成果-backend.md）
+- [x] ⑧ 产出文档：本文件（P2-归位准备-04-冲突文件合并成果-backend.md）
 
 ## 4. 门禁与验证汇总
 
