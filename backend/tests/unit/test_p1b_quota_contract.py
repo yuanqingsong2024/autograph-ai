@@ -305,8 +305,8 @@ def test_contract_exceptions_registered_in_production_app():
 
     # 构造各契约异常（各自携带 code/status_code/details）
     cases = [
-        (PlanLimitExceededError(quota_type="website", limit=5, current=5, plan="专业版", plan_id="pro"), 403),
-        (PlanFrozenError(quota_type="website", limit=5, current=6, plan="免费版", plan_id="free"), 403),
+        (PlanLimitExceededError(quota_type="website", limit=5, current=5, plan="pro", plan_id="pro"), 403),
+        (PlanFrozenError(quota_type="website", limit=5, current=6, plan="free", plan_id="free"), 403),
         (PlanNoOrgError(quota_type="publish", action="发布"), 403),
         (PlanIdentityMissingError(message="当前请求缺少用户身份"), 401),
     ]

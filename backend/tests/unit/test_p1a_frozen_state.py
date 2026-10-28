@@ -106,14 +106,17 @@ def _assert_frozen(exc_info):
     # 错误码必须是 PLAN_FREEZED（不是 PLAN_FROZEN，也不是 PLAN_LIMIT_EXCEEDED）
     assert exc.code == "PLAN_FREEZED", f"code 应为 PLAN_FREEZED，实际 {exc.code!r}"
     assert exc.status_code == 403, f"冻结态应 403，实际 {exc.status_code}"
-    # 中文文案：关键片段正则（套餐名/数量动态，不写死全等）
+    # 中文文案层必须是中文套餐名；details 层则必须保留机器码（§24 两层语义）
     msg = str(exc.message)
+    assert "免费版" in msg, f"message 层应含中文套餐名「免费版」，实际 {msg!r}"
+    assert "free" not in msg, f"message 层不得泄漏机器码 free，实际 {msg!r}"
     assert _re.search(r"已降级至.+超出上限", msg), f"message 应含\"超出上限\"，实际 {msg!r}"
     assert _re.search(r"冻结", msg), f"message 应含\"冻结\"，实际 {msg!r}"
-    # 结构化字段（§24 订正版：异常对象层 details.plan = 机器码；响应体 data.plan 才转中文）
+    # 结构化字段（§24：异常对象 details.plan/plan_id = 机器码；响应体 data.plan 才转中文）
     d = exc.details or {}
     assert d.get("quota_type") == "website", f"quota_type 应为 website（英文 machine code），实际 {d.get('quota_type')!r}"
     assert d.get("plan") == "free", f"异常层 details.plan 应为机器码 free（§24），实际 {d.get('plan')!r}"
+    assert "免费版" not in str(d.get("plan")), f"details.plan 不得为中文名，实际 {d.get('plan')!r}"
     assert d.get("plan_id") == "free", f"plan_id 应为 free，实际 {d.get('plan_id')!r}"
 
 

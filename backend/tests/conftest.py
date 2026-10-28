@@ -133,7 +133,48 @@ def mock_user():
 
 @pytest.fixture(autouse=True)
 def reset_quota_engine():
-    """每个测试后重置配额引擎，避免测试间状态污染"""
+    """每个测试后重置配额引擎，避免测试间状态污染
+
+    ⚠️ 双重保险（QA 2026-10-28，@orchestrator 高危项派单）：
+    `reset_quota_engine_for_tests()` 内部执行 `DELETE FROM quota_usage`（无环境守卫），
+    若在 `DATABASE_TYPE=postgresql` 环境跑全量（CI / 生产机）→ 会打到生产 PostgreSQL
+    → 清空全站用户配额数据。宁可测试跑不起来，也不允许测试清空生产数据。
+    → 本 fixture 执行前必须确认目标库是【隔离的测试库】，否则 fail-fast。
+    """
+    from backend.core.database_config import DATABASE_TYPE, SQLITE_DATABASE_FILE, db_manager
+    import os as _os
+
+    # 守卫 1：仅允许 sqlite 测试库，或显式专用测试 PG（AG_TEST_DATABASE_URL）。
+    # 禁止在生产 PostgreSQL 上执行清表（reset_quota_engine_for_tests 会
+    # DELETE FROM quota_usage 全表）。
+    _dedicated_test_pg = _os.getenv("AG_TEST_DATABASE_URL", "").strip()
+    if DATABASE_TYPE != "sqlite" and not _dedicated_test_pg:
+        raise RuntimeError(
+            f"[{__name__}] 测试禁用非 sqlite 数据库：DATABASE_TYPE={DATABASE_TYPE}。"
+            "reset_quota_engine_for_tests 会 DELETE FROM quota_usage，禁止触碰生产库。"
+            "（显式专用测试 PG 需设置 AG_TEST_DATABASE_URL）"
+        )
+    # 守卫 2：sqlite 路径必须是隔离测试库（不得指向仓库外的生产库）
+    # 允许：显式 SQLITE_DATABASE_FILE（CI/本地临时库）、路径含 tmp/test、位于当前仓库
+    # 根内（测试用的 worktree 副本 database/autograph_ai.db）；拒绝仓库外生产库。
+    import tempfile
+    from pathlib import Path
+    import os as _os
+    _db_file = Path(SQLITE_DATABASE_FILE)
+    _repo_root = Path(__file__).resolve().parent.parent.parent
+    _is_explicit_test_path = (
+        _os.getenv("SQLITE_DATABASE_FILE") is not None
+        or "tmp" in str(_db_file).lower()
+        or "test" in str(_db_file).lower()
+        or str(_db_file).startswith(tempfile.gettempdir())
+    )
+    _is_within_repo = str(_db_file.resolve()).startswith(str(_repo_root.resolve()))
+    if not _is_explicit_test_path and not _is_within_repo:
+        raise RuntimeError(
+            f"[{__name__}] 测试库路径指向仓库外（疑似生产库）：{_db_file}。"
+            "reset_quota_engine_for_tests 会清空 quota_usage，禁止触碰生产库。"
+        )
+
     from backend.services.quota_engine import reset_quota_engine_for_tests
     reset_quota_engine_for_tests()
     yield
