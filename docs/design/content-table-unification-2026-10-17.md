@@ -1,7 +1,7 @@
 # 设计：generated_content / generated_contents 内容表统一（BUG-040）
 
 - 日期：2026-10-17
-- 状态：提案（**本轮不做重构**，仅文档）
+- 状态：已实施（fix/content-table-unify，BUG-040）
 - 相关：QA R5 BUG-026（补建 generated_contents）、BUG-033（document_versions 外键改指 generated_contents）
 
 ## 1. 背景

@@ -31,10 +31,11 @@ def test_stats_match_list(client, fresh_user):
         db_manager.execute_insert(
             "INSERT INTO generated_contents (user_id, title, content, word_count, status, created_at, updated_at) "
             "VALUES (?, 't', 'c', ?, ?, ?, ?)", [uid, wc, st, s, s])
-    # 单数表里的数据不应计入
-    db_manager.execute_insert(
-        "INSERT INTO generated_content (user_id, title, content, created_at, updated_at) "
-        "VALUES (?, 'x', 'y', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [uid])
+    # BUG-040：统一后只有 generated_contents；软删行不应计入 list/stats（list 过滤 is_deleted）
+    gone = db_manager.execute_insert(
+        "INSERT INTO generated_contents (user_id, title, content, word_count, status, is_deleted, created_at, updated_at) "
+        "VALUES (?, 'x', 'y', 1, 'draft', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [uid])
+    assert gone
 
     st = client.get("/api/v1/ai-generation/stats")
     assert st.status_code == 200, st.text
