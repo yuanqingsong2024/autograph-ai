@@ -844,3 +844,28 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 - 配套纪律：门禁新增必须符合「先证明有效性再接入 + 不引入假阳性」（第⑬道基线假阳性 90→135→65→16→0 四轮收敛为范例）
 
 **落点**：P2 收口 = 批次 3 四件全完成 + 全量 0 failed 时一次性总收口；判据①按新口径（当期已接入门禁全绿 + 每道有效性证明记录）
+
+## 决策 38：P1a/P1b 迁移归位 + 批次 2 丙口径 + P0.5 暂缓（2026-10-28 23:xx，指挥官 P0 升级发现）
+
+**背景（指挥官独立核实 + §133 落盘 0637bbb0）**：
+- **两仓关系澄清**：remote 相同（autograph-ai.git），**分支不同**——`autograph-pricing` = `feat/saas-pricing-p0`（本轮 P1a/P1b 全部工作在此）；`autograph.ai` = `research/openseo-mcp-2026-10-25`（**真实运行目录**）。**不是 worktree，是两个独立克隆 + 不同分支**
+- **迁移从未进入真实运行分支**：主仓 34 个迁移 vs 工作仓 39 个，差 5 个 = P1a 三件（org_ownership/publish_batch_id/publish_org_id）+ P1b 两件（quota_usage/saved_keywords_org）全在工作仓
+- **后果**：① 真实运行库从未跑 P1a/P1b → 生产 quota_usage/saved_keywords.organization_id/publish 字段都不存在；② 主仓模型已有 organization_id 但迁移没建 → schema 漂移；③ 批次 2 丙（saved_keywords 缺列自愈）落点在 schema_bootstrap.py，可能是在给「从未存在的迁移」打补丁
+- **开发库 schema 与迁移链已脱节**（@backend 挖出：quota_usage/saved_keywords 表是 create_all 建的，非迁移建）
+- **硬阻塞**：真实 DATABASE_URL 未获取（占位符 host/ping 失败/railway 未登录/psycopg2 无法解析 host）——@backend 如实上报未编造、未切 live、未写操作，做法正确
+
+**决策 1：迁移归位方案 = 丙（重写为新迁移，以真实库实际 schema 为基准）**：
+- 理由：两分支已分叉近两个月，真实运行库当前 schema 与 P1a/P1b 假设可能不同；甲（merge feat/saas-pricing-p0）把本轮全部实验性代码一并带入，风险超出「让迁移到位」目标；乙（cherry-pick 5 文件）真实运行分支模型还无 organization_id → 迁移建列 ORM 不用，后续再改
+- **前置**：@architect 先给技术可行性意见（§134 已请）：丙的定位裁定 + 三个迁移归位方案技术倾向
+- **重写原则**：以真实库**只读核验**后的实际 schema 为基准（⛔ 只读，不写；真实 DATABASE_URL 需 Daniel 提供）
+- **产品口径补充**：迁移归位是「让 P1a/P1b 的额度体系在生产真实生效」的必经路径，产品目标确定（free 30 生成/5 关键词等硬指标必须能计量），仅实现路径待 §134 定
+
+**决策 2：批次 2 丙（saved_keywords 缺列自愈）口径 = 撤销独立形态，并入归位方案一并解决**：
+- 前提变化：整批迁移从未进真实运行分支 → 「给从未存在的迁移打补丁」的独立自愈无意义
+- 处置：**暂缓独立开发**；等归位方案（决策 1 + §134）落地后，以真实库 schema 为基准重估（自愈 logic 是否还需要、是否需要并入新迁移）——不与归位方案并行，避免浪费
+
+**决策 3：P0.5 批次 1 改造暂缓 = 确认**：
+- 认可指挥官的优先级调整（地基未固化前不叠改造）；@frontend 批次 1 清单已备待命（① 5 个零鉴权文件加鉴权 + ⑥ 仓级统一导入前缀），等迁移归位 + Daniel 授权后再启动
+- 与决策 35 结论 4（第 10 道门禁开工前置）一致，但进一步：**迁移归位先于 P0.5 改造**
+
+**落点**：@architect §134 技术意见 → 定迁移归位执行方案 → Daniel 提供真实 DATABASE_URL + 授权（只读核验 → 归位迁移 → 开启 fail-fast）；在那之前全员不得执行生产库写操作、不得跑 alembic upgrade
