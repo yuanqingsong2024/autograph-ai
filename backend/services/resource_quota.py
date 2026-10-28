@@ -109,23 +109,6 @@ def _build_error_details(
     }
 
 
-def _rebuild_contract_exception(cls, state):
-    """契约异常 deepcopy 重建辅助（绕开 keyword-only __init__）。
-
-    copy.deepcopy 默认 __reduce__ 会位置调用 cls(*state_attrs) —— 契约类
-    __init__ 是 keyword-only（* 分隔），deepcopy 报
-    'takes 1 positional argument but 2 were given'（生产 app 端到端链触发）。
-    用 __new__ + __dict__.update 绕过构造器。
-    """
-    obj = cls.__new__(cls)
-    obj.__dict__.update(state)
-    return obj
-
-
-def _contract_exception_reduce(self):
-    return (_rebuild_contract_exception, (self.__class__, self.__dict__))
-
-
 class PlanLimitExceededError(AppException):
     """资源总量超限（403 PLAN_LIMIT_EXCEEDED）—— 网站 / 席位已达上限
 
@@ -169,7 +152,6 @@ class PlanLimitExceededError(AppException):
             403,
             _build_error_details(quota_type, limit, current, plan, plan_id),
         )
-    __reduce__ = _contract_exception_reduce
 
 
 class PlanQuotaExceededError(QuotaExceededError):
@@ -202,7 +184,6 @@ class PlanQuotaExceededError(QuotaExceededError):
         if message:
             self.message = message
         self.details = _build_error_details(quota_type, limit, current, plan, plan_id)
-    __reduce__ = _contract_exception_reduce
 
 
 class PlanFrozenError(AppException):
@@ -232,7 +213,6 @@ class PlanFrozenError(AppException):
             403,
             _build_error_details(quota_type, limit, current, plan, plan_id),
         )
-    __reduce__ = _contract_exception_reduce
 
 
 class PlanNoOrgError(AppException):
@@ -261,7 +241,6 @@ class PlanNoOrgError(AppException):
             403,
             _build_error_details(quota_type, 0, 0, "", ""),
         )
-    __reduce__ = _contract_exception_reduce
 
 
 class PlanIdentityMissingError(AppException):
@@ -283,7 +262,6 @@ class PlanIdentityMissingError(AppException):
             401,
             _build_error_details("", 0, 0, "", ""),
         )
-    __reduce__ = _contract_exception_reduce
 
 # =============================================================================
 # 月度窗口时区（架构 §10 方案 B：可配置 + 默认沿用现状服务器本地日期）
