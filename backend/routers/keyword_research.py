@@ -3,11 +3,15 @@
 
 提供关键词挖掘、竞争度分析、分组等功能。
 """
-from typing import List, Optional
+import logging
+import re
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 try:
     from backend.middleware.auth_middleware import get_current_user
@@ -20,6 +24,12 @@ try:
     from backend.services.keyword_research_service import KeywordResearchService
 except ImportError:
     from backend.services.keyword_research_service import KeywordResearchService
+
+# F10 规则分类器（与本模块 fanout 使用同一套 7 簇分类法）
+from backend.services.question_clusters import classify_question
+
+# AI 生成薄壳（SDK → sdk_bridge → AIModelManager），与 routers/ai_generation.py 同一调用链
+from backend.services.content_generator import get_content_generator
 
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo
@@ -316,6 +326,41 @@ class FanoutItem(BaseModel):
     verified: bool = False
 
 
+# F10 意图簇定义（与 services/question_clusters.py 的分类法同构）
+FANOUT_CLUSTER_LABELS: Dict[str, str] = {
+    "howto": "怎么做/步骤",
+    "definition": "是什么/定义",
+    "comparison": "对比/选型",
+    "reason": "原因/为什么",
+    "cost": "成本/价格",
+    "level": "入门/进阶",
+    "other": "其他",
+}
+
+# 模型输出的行首格式：`<簇ID>|<问题>` 或 `<簇ID>：<问题>`
+_FANOUT_LINE_RE = re.compile(
+    r"^\s*(?:\d+[.、)]\s*)?"
+    r"(?P<cluster>[a-z]+)\s*[|｜:：]\s*"
+    r"(?P<text>.+?)\s*$",
+    re.IGNORECASE,
+)
+
+# 问题形状校验：长度区间 + 问号/疑问词
+_FANOUT_QUESTION_WORDS = (
+    "吗", "呢", "怎么", "如何", "什么", "哪些", "哪个", "为什么", "为何",
+    "多少", "几", "是否", "能否", "会不会", "哪种", "何时", "哪里", "谁",
+)
+
+
+def _looks_like_question(text: str) -> bool:
+    """判断文本是否为问句（保留原 F10 校验语义并扩充疑问词覆盖）。"""
+    if not (4 <= len(text) <= 60):
+        return False
+    if "？" in text or "?" in text:
+        return True
+    return any(word in text for word in _FANOUT_QUESTION_WORDS)
+
+
 @router.post("/questions/fanout", response_model=dict)
 async def fanout_questions(
     request: FanoutRequest,
@@ -334,11 +379,8 @@ async def fanout_questions(
     - **existing_questions**: 已有问题（用于去重）
     - **max_per_cluster**: 每簇最多生成数量（1-5，默认 3）
     """
-    import re
-
     # 验证簇
-    valid_clusters = {"howto", "definition", "comparison", "reason", "cost", "level", "other"}
-    invalid_clusters = [c for c in request.clusters if c not in valid_clusters]
+    invalid_clusters = [c for c in request.clusters if c not in FANOUT_CLUSTER_LABELS]
     if invalid_clusters:
         raise HTTPException(
             status_code=422,
@@ -352,70 +394,33 @@ async def fanout_questions(
             detail="max_per_cluster 不能超过 5"
         )
 
+    # 无模型可用时提前失败：与 routers/ai_generation.py 的 503 契约保持一致。
+    # 抛在 try 之外，交由 require_quota 依赖统一退还配额。
+    generator = get_content_generator()
+    if not generator.has_available_model():
+        raise HTTPException(
+            status_code=503,
+            detail="暂无可用的AI模型，请先在设置中配置AI模型API密钥"
+        )
+
     try:
-        # 构建提示词
-        cluster_labels = {
-            "howto": "怎么做/步骤",
-            "definition": "是什么/定义",
-            "comparison": "对比/选型",
-            "reason": "原因/为什么",
-            "cost": "成本/价格",
-            "level": "入门/进阶",
-            "other": "其他",
-        }
-        cluster_list = ", ".join([cluster_labels.get(c, c) for c in request.clusters])
+        prompt = _build_fanout_prompt(request)
 
-        prompt = f"""你是一个 SEO 问题生成助手。基于种子关键词「{request.seed_keyword}」，请为以下意图簇各生成 1-3 个用户可能会搜索的问题。
+        # 调用真实模型（复用 backend/services/content_generator.py 薄壳）
+        raw = await generator.generate_text(
+            prompt=prompt,
+            max_tokens=1200,
+            temperature=0.7,
+            user_id=current_user.get("id"),
+        )
+        generated_text = str((raw or {}).get("content", ""))
 
-要求：
-1. 每个问题必须以问句形式（包含？或疑问词）
-2. 问题长度 4-60 字
-3. 不要重复已有问题：{request.existing_questions}
-4. 只输出问题，每行一个，不要编号，不要解释
-
-意图簇：{cluster_list}
-
-输出格式：
-问题1
-问题2
-...
-"""
-
-        # 调用 AI 生成（复用现有模型调用）
-        # TODO(product): 确认可复用的 service 函数
-        generated_text = await _call_ai_generation(prompt)
-
-        # 解析结果
-        lines = generated_text.strip().split("\n")
-        items = []
-        existing_set = set(request.existing_questions)
-
-        for line in lines:
-            line = line.strip()
-            # 过滤非问题行
-            if not line or len(line) < 4 or len(line) > 60:
-                continue
-            # 必须包含问号或疑问词
-            if "？" not in line and "?" not in line:
-                # 检查疑问词
-                question_words = ["吗", "呢", "怎么", "如何", "什么", "哪些", "几个", "为什"]
-                if not any(qw in line for qw in question_words):
-                    continue
-
-            # 去重
-            if line in existing_set:
-                continue
-
-            # 分配到簇（简化：都分配到第一个请求的簇）
-            items.append(FanoutItem(
-                cluster=request.clusters[0],
-                text=line,
-                source="ai_inferred",
-                verified=False,
-            ))
-
-        # 限制每簇数量
-        items = items[:request.max_per_cluster * len(request.clusters)]
+        items = _parse_fanout_items(
+            generated_text,
+            request.clusters,
+            request.existing_questions,
+            request.max_per_cluster,
+        )
 
         return {
             "success": True,
@@ -426,26 +431,98 @@ async def fanout_questions(
         }
 
     except HTTPException:
-        await quota.refund()
+        # 配额退还由 require_quota 依赖在 yield 退出时统一处理（避免与端点内
+        # 手动 refund 叠加造成双重退款）。
         raise
     except Exception as e:
-        await quota.refund()
+        logger.error(f"F10 fanout 模型调用失败: {e}")
         raise HTTPException(
             status_code=502,
             detail=f"MODEL_OUTPUT_INVALID: {str(e)}"
         )
 
 
-async def _call_ai_generation(prompt: str) -> str:
-    """
-    调用 AI 生成（复用现有实现）
+def _build_fanout_prompt(request: FanoutRequest) -> str:
+    """构建提示词：要求模型按 `<簇ID>|<问题>` 逐行输出，便于解析真实簇归属。"""
+    cluster_list = ", ".join(
+        f"{c}（{FANOUT_CLUSTER_LABELS.get(c, c)}）" for c in request.clusters
+    )
+    existing = "、".join(request.existing_questions) if request.existing_questions else "（无）"
 
-    TODO(product): 实施前确认可复用的 service 函数
-    """
-    # 临时实现：返回示例问题
-    # 实际应复用 backend/services/ai_generation_service.py
-    return """SEO 优化第一步做什么？
-GEO 和 SEO 哪个效果好？
-做 GEO 需要多少钱？
-SEO 入门要多久？
+    return f"""你是一个 SEO 问题生成助手。基于种子关键词「{request.seed_keyword}」，为下列每个意图簇各生成最多 {request.max_per_cluster} 个用户可能会搜索的问题。
+
+意图簇：{cluster_list}
+
+要求：
+1. 每行一个问题，格式必须是：<簇ID>|<问题文本>（簇ID 只能取自上面列表）
+2. 问题必须以问句形式（包含？或疑问词）
+3. 问题长度 4-60 字
+4. 不要重复已有问题：{existing}
+5. 只输出问题行，不要编号，不要解释
+
+输出示例：
+howto|如何从零开始做SEO优化？
+cost|SEO优化一般需要多少钱？
 """
+
+
+def _parse_fanout_items(
+    generated_text: str,
+    requested_clusters: List[str],
+    existing_questions: List[str],
+    max_per_cluster: int,
+) -> List[FanoutItem]:
+    """
+    解析模型输出为推测项。
+
+    簇归属优先级：
+      1. 模型显式标注的 `<簇ID>|<问题>`（模型知道自己写的是哪一簇）
+      2. 行内无法解析出簇 ID 时，回退到 F10 规则分类器 classify_question
+         （与 question_clusters.py 同一套 7 簇分类法）
+
+    仅保留请求中指定的簇；每簇最多 max_per_cluster 条。
+    """
+    requested = set(requested_clusters)
+    existing_set = {q.strip() for q in existing_questions if q and q.strip()}
+    seen: Set[str] = set()
+    per_cluster: Dict[str, int] = {}
+    items: List[FanoutItem] = []
+
+    for raw_line in (generated_text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        cluster: Optional[str] = None
+        text = line
+
+        match = _FANOUT_LINE_RE.match(line)
+        if match:
+            candidate = match.group("cluster").lower()
+            if candidate in requested:
+                cluster = candidate
+                text = match.group("text").strip()
+
+        if cluster is None:
+            # 模型未按格式标注簇 ID：回退到规则分类器判定意图簇
+            cluster = classify_question(text)
+            if cluster not in requested:
+                continue
+
+        if not _looks_like_question(text):
+            continue
+        if text in existing_set or text in seen:
+            continue
+        if per_cluster.get(cluster, 0) >= max_per_cluster:
+            continue
+
+        seen.add(text)
+        per_cluster[cluster] = per_cluster.get(cluster, 0) + 1
+        items.append(FanoutItem(
+            cluster=cluster,
+            text=text,
+            source="ai_inferred",
+            verified=False,
+        ))
+
+    return items
