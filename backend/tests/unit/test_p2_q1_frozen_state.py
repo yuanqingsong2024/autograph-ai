@@ -68,6 +68,15 @@ def test_frozen_state_production_app_403_contract():
             data = body.get("data") or {}
             for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
                 assert field in data, f"data 缺字段 {field}：{body}"
+            # ⭐ @pm 七项判据第 6 项：data.reset_at 非空且可解析为 ISO 时间
+            # （P2 丁：reset_at 恒 "" 假字段已修 → 真实重置时间，非空且可解析）
+            _ra = data.get("reset_at") or ""
+            assert _ra, f"data.reset_at 应为非空真实重置时间（P2 丁修复），实际 {_ra!r}"
+            import datetime as _dt
+            try:
+                _dt.date.fromisoformat(str(_ra)[:10])
+            except ValueError as _e:
+                raise AssertionError(f"data.reset_at 应可解析为 ISO 日期：{_ra!r}（{_e}）")
 
             # ③ 两层语义（§24）：data.plan 中文名 / data.plan_id + details.plan 机器码
             assert data["plan"] == "免费版", f"data.plan 应中文名「免费版」：{data}"

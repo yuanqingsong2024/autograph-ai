@@ -35,6 +35,9 @@ def _make_historical_db(tmp_path):
                 ")"
             )
         )
+        # 历史库版本基线：自愈只能补列，禁止篡改 alembic_version（验收判据②）。
+        conn.execute(sa.text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)"))
+        conn.execute(sa.text("INSERT INTO alembic_version(version_num) VALUES ('p1a_publish_batch_id_v1')"))
     return engine, db_file
 
 
@@ -84,6 +87,31 @@ def test_ensure_schema_idempotent(tmp_path):
     assert second == [], f"幂等：第二次应为空列表（无多余 DDL），实际 {second}"
 
     # 列仍存在
+    assert "organization_id" in _columns_of(engine, "saved_keywords")
+    engine.dispose()
+
+
+def test_ensure_schema_does_not_touch_alembic_version(tmp_path):
+    """验收判据②：自愈【只补列，不改 alembic_version】（schema_bootstrap 与
+    alembic upgrade head 互补，不替代）。"""
+    from backend.core.schema_bootstrap import ensure_schema
+
+    engine, db_file = _make_historical_db(tmp_path)
+
+    def _version():
+        with engine.connect() as conn:
+            row = conn.execute(sa.text("SELECT version_num FROM alembic_version")).fetchone()
+            return row[0] if row else None
+
+    before = _version()
+    with engine.begin() as conn:
+        applied = ensure_schema(conn)
+    after = _version()
+
+    # 版本不变（原值保留）
+    assert before == "p1a_publish_batch_id_v1"
+    assert after == before, f"自愈后 alembic_version 应不变：before={before} after={after}"
+    # 列确实补上了（自愈生效）
     assert "organization_id" in _columns_of(engine, "saved_keywords")
     engine.dispose()
 
