@@ -708,6 +708,11 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
   - 开发/测试：create_all 建全量新库 → schema_bootstrap 运行时判列全存在 → 零 DDL（幂等）；历史库（create_all 之前的旧库）→ schema_bootstrap 补缺列。
 - **④ 幂等性**：**每次启动都检查**（不做「只跑一次」的版本标记）——理由：① `sa.inspect` 判列存在成本极低（启动一次）；② 「版本标记只跑一次」需要额外状态表/字段，本身又是新的迁移面；③ 每次检查天然幂等（无列 → 加列；有列 → 跳过），满足 §17.4.1 判据③。**自愈动作本身幂等**：`ALTER TABLE ... ADD COLUMN` 只在列不存在时执行（inspect 先行），重复启动不重复加列。
 - **⑤ 与双导入顺序（§17.4.4）**：schema_bootstrap 模块从第一行用 `from backend.core.schema_bootstrap import ensure_schema`（单一 `backend.core.*` 形态，其内部依赖也全 `backend.core.*`）——不让它成为双导入第 38 个文件；第 ⑫ 道门禁（历史库缺列自愈守卫）判据 = 造无列库 → `ensure_schema` 返回含 `ALTER TABLE` 的列表 → 再调用返回空列表（幂等）；⛔ 失败路径自测用临时目录副本，禁改工作区。
+- **⑥ 「丙」验收判据（2026-10-28 指挥官问询补，历史库场景三断言）**：
+  1. **自愈生效**：造无 `organization_id` 列的 `saved_keywords` 库（历史库场景，⛔ 测试库 create_all 全新测不出）→ 启动 app / 调 `ensure_schema` → `PRAGMA table_info(saved_keywords)` **有该列**；
+  2. **alembic_version 不变**：自愈后 `alembic_version` 仍 = 原值（如 `p1a_publish_batch_id_v1`）——schema_bootstrap 只补列，⛔ 不改版本（与 §17.4.1-b ③「不替代 upgrade head」一致）；
+  3. **幂等**：二次调用 `ensure_schema` → 返回空列表（无多余 DDL，不重复加列）→ 不报错；
+  - **验收命令形态**：造历史库 → `pytest backend/tests/...历史库用例` → 三断言全绿；⛔ 1182 全量 passed 不算数（测试库全新，永远有列）。
 
 #### 17.4.2 ② 迁移文件合并进主仓的路径（双 head 风险裁定）
 
@@ -751,7 +756,40 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 1. **SQLite 目标库路径**：须在 **`ag-pytest-` 前缀临时目录内**（`os.path.realpath` 比对防穿越）——比「路径含 test」更准；
 2. **`alembic_version` 不含 `p1b_*` → 视为历史库 → 禁 DELETE**（`quota_usage` 可能是唯一数据）；
 3. **目标是 PostgreSQL 时 `raise` 而非静默跳过**——静默跳过会让「配额隔离失效」表现为断言莫名失败、几乎无法排查；
-4. **显式测试标识口子（与 @backend 对齐的唯一判据）**：`AG_TEST_DATABASE_URL` 明确指向 **QA 自建测试库**时允许 DELETE——判据 = 环境变量存在 + **库名含显式 `test` 标识**（`dbname` 小写含 `"test"`；⛔ 不含 `test` 的 URL 一律 raise，即使设了变量——防误指向生产/共享库）。统一实现骨架：
+4. **显式测试标识口子（与 @backend 对齐的唯一判据）**：`AG_TEST_DATABASE_URL` 明确指向 **QA 自建测试库**时允许 DELETE——判据 = 环境变量存在 + **库名含显式 `test` 标识**（`dbname` 小写含 `"test"`；⛔ 不含 `test` 的 URL 一律 raise，即使设了变量——防误指向生产/共享库）。
+
+#### 17.4.3-c ⭐ 守卫抽纯函数 + 单测（2026-10-28 指挥官结构性改进裁定，硬要求）
+
+> **背景**：@backend 双向变异自测把变异落在生产代码（`quota_engine.py` 写 `if False:  # MUTATION`）→ 08:47 全量 1192 errors。动机对（失败路径必须证明）、落点错（守卫=生产代码，变异版留工作区即污染并发实跑/CI）。
+> **裁定**：守卫逻辑**必须抽纯函数**，失败路径自测变成**纯函数级单测**（零生产代码改动、可进 CI 永久守护、@qa 可独立审）。
+
+- **纯函数签名（硬要求）**：
+  ```python
+  def check_reset_safety(
+      sqlite_path: str | None,        # SQLite 目标库绝对路径（无则 None）
+      db_type: str,                   # "sqlite" / "postgresql"
+      alembic_version: str | None,    # 目标库 alembic_version（无版本表则 None/""）
+      test_pg_url: str | None,        # AG_TEST_DATABASE_URL 显式配置（无则 None）
+  ) -> None:
+      """守卫判据（架构 §17.4.3-b/c）。判据不满足抛 RuntimeError；满足无返回值。"""
+  ```
+  - 生产代码只有一行调用：`check_reset_safety(...)`（抛异常即拒绝，`reset_quota_engine_for_tests` 调它后再 DELETE）；
+  - **⛔ 纯函数内不允许 IO/文件系统/env 读取**——所有判据入参由调用方（守卫入口）填好，保证单测可纯内存构造；
+  - **单测（backend/tests/，可进 CI 永久守护）**：
+    ```python
+    @pytest.mark.parametrize("sqlite_path,db_type,ver,test_pg_url", [
+        ("/tmp/ag-pytest-x/test.db", "sqlite", "p1b_xxx", None),   # ✅ 放行
+        ("/tmp/other/test.db",       "sqlite", "p1b_xxx", None),   # raise 守卫①
+        ("/tmp/ag-pytest-x/test.db", "sqlite", "p1a_xxx", None),   # raise 守卫②
+        ("/tmp/ag-pytest-x/test.db", "sqlite", "",       None),    # raise 守卫②
+        (None, "postgresql", "", None),                            # raise 守卫③
+    ])
+    def test_guard(...): ...
+    ```
+- **守卫③ URL 收紧判据（2026-10-28 追加）**：`AG_TEST_DATABASE_URL` 仅「URL 相等」不够（设成生产库 URL 就放行）→ **必须 URL 相等 且 URL 自身含显式测试标识**（库名/host 含 `test`/`qa`/`tmp` 之一，判据与 §17.4.3-b 第 4 条同源：`dbname` 小写含 `test` 或 host 含 `test`/`qa`/`tmp`；⛔ 两者都不含 → raise）。
+- **验收**：① 单测 5 用例全绿（parametrize 覆盖放行/①②③各 raise）② 变异自测零生产代码改动（纯单测天然满足 gate-script-self-test-safety）③ CI 集成后成为守卫「有效」的永久守护（非一次性取证）。
+
+> **演进说明（2026-10-28）**：下方 `_guard_delete_target` 为 §17.4.3-b 初版骨架，已被 §17.4.3-c 纯函数 `check_reset_safety` **取代为新硬要求**（@backend 已实现守卫，按纯函数签名演进即可；旧骨架保留作判据可读参考，⛔ 不按旧骨架实现新调用）。
 
 ```python
 def _guard_delete_target() -> None:
