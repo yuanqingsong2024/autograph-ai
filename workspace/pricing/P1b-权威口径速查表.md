@@ -6966,3 +6966,50 @@ except ImportError:
 | 5 | ⭐ `alembic/env.py` / `migrations/` / `scripts/` 的 `core.*` | ⭐ **保持不动**（⭐ 它们是「`backend/` 在 path 上」的合法场景）→ ⭐ **但必须在这些文件顶部显式 `sys.path.insert(0, <repo_root>)` 并改用 `backend.core.*`** → ⭐ **这是唯一起【真正根治】的动作** |
 
 ⭐⭐⭐ **⭐ 我不动手（⭐ 那是 @backend 的地盘）→ ⭐ 派单**。
+
+---
+
+## §121 · ⭐⭐⭐⭐⭐ 「双命名收敛」还有另一半：`services.*` 90 处（15:25）
+
+### 121.1 ⭐⭐⭐⭐⭐ 实测发现
+⭐ 件 3 把 `core.*` 从 44 处收敛到 2 处 ✅（§120），⭐⭐⭐ **⭐ 但同类的 `services.*` 还有 90 处**：
+```
+backend/routers/content_rewriting.py:9       from services.content_rewriter import get_content_rewriter
+backend/routers/content_optimization.py:15   from services.content_optimizer import get_content_optimizer
+backend/routers/content_optimization.py:16   from services.seo_quota import get_quota_manager
+backend/routers/content_optimization.py:17   from services.usage_tracker import get_usage_tracker
+backend/routers/templates.py:10              from services.template_service import TemplateService
+backend/routers/crawler_monitoring.py:11     from services.crawlers.health_monitor import ...
+backend/routers/trending.py:32               from services.collectors.unified_trending_adapter import ...
+...（合计 90 处）
+```
+
+### 121.2 ⭐⭐⭐⭐⭐ 实测：⭐ 仓库根场景【直接崩】
+⭐⭐⭐ **⭐ 我在纯仓库根（⭐ **不加** `backend/` 到 `sys.path`）执行 `import backend.routers.content_rewriting` → 直接**：
+```
+ModuleNotFoundError: No module named 'services'
+```
+⭐⭐⭐⭐⭐ **⭐ 这说明这 90 处 import 【只在 pytest 下成立】** —— ⭐ 因为 `backend/tests/conftest.py:32-33` **把 `backend/` 塞进了 `sys.path`** → ⭐ `services.*` 才可解析。
+⭐⭐⭐⭐⭐ **⭐ 后果**：
+| 场景 | 结果 |
+|---|---|
+| ⭐ `pytest`（仓库根） | ✅ 通过（⭐ conftest 救了） |
+| ⭐ `uvicorn backend.main:app`（仓库根） | ❓ **需实测** → ⭐ 若 `backend/` 不在 path → ⭐ **服务起不来** |
+| ⭐ `python -c "import backend.routers.content_rewriting"`（仓库根） | ❌ **崩**（⭐ 我实测） |
+| ⭐ `alembic upgrade`（⭐ `backend/` 在 path 上） | ✅ 通过 |
+⭐⭐⭐ **⭐ 与 `core.*` 完全同源的问题，⭐ 只是更严重** → ⭐ `core.*` 我实测在仓库根**不可导入**（⭐ 所以只影响 alembic/脚本场景）；⭐ `services.*` 在仓库根**也不可导入**（⭐ 影响面更大）。
+
+### 121.3 ⭐⭐⭐⭐⭐ 与 §120 的关系（⭐ 根因统一）
+⭐⭐⭐ **⭐ 两件事是同一个根因的两种表现**：
+- ⭐ **`core.*` / `services.*` 是「顶层名」** → ⭐ **只有 `backend/` 在 `sys.path` 上时才可导入** → ⭐ **此时它们与 `backend.core.*` / `backend.services.*` 成为两个模块对象**。
+- ⭐⭐⭐ **⭐ 根治方向 = 统一到 `backend.*` 单一命名** → ⭐ **且【必须同时】处理「那些脚本怎么 import 到 `backend` 包」** → ⭐ **否则脚本会从「双模块」变成「找不到模块」**。
+⭐⭐⭐ **⭐ 正确顺序（⭐ 关键）**：
+1. ⭐ **先**给所有「`backend/` 在 path 上」的场景（alembic/env.py、migrations/、scripts/）**显式把仓库根加进 `sys.path`**（⭐ 这样它们能 import `backend.*`）
+2. ⭐ **再**把 90 处 `from services.` 收敛为 `from backend.services.`
+3. ⭐ **再**收敛 `core.*` 剩余 2 处 + `main.py` / `api_response.py` 的 try/except fallback
+4. ⭐ **再**做**反向验证**：⭐ 在「仓库根 + 脚本目录」两种 `sys.path` 组合下，⭐ 断言 `services.X is backend.services.X` → ⭐ **且全量 pytest 0 failed**
+⭐⭐⭐ **⭐ 反序做（先改 import 不改 sys.path）→ ⭐ 脚本全崩** → ⭐ **这是必须写进派单的顺序铁律**。
+
+### 121.4 ⭐⭐⭐ 归属
+- ⭐ **`backend/routers/**`、`backend/services/**` = @backend** → ⭐ **由 @backend 执行**（⭐ 我已在其派单文件 `P2-件3收口与双导入根治-给backend.md` 追加本节）
+- ⭐ **`backend/alembic/env.py` = @architect**（⭐ `backend/core/` 与架构文档同属他）→ ⭐⭐⭐ **⭐ 需要一次 @backend ↔ @architect 的落点协调** → ⭐ **我出协调裁定**，⭐ 不让两个执行角色互相派活。
