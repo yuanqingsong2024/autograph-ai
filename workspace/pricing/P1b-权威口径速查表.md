@@ -6578,10 +6578,10 @@ app.dependency_overrides[get_current_user] = lambda: {...}
 
 | URL | 应 | 理由 |
 |---|---|---|
-| `postgresql://u:<密码>@h:5432/autograph_test` | ✅ 放行 | 库名含 `test` |
+| `postgresql://u:***@h:5432/autograph_test` | ✅ 放行 | 库名含 `test` |
 | `postgresql://u:p@h:5432/ag_test_db` | ✅ 放行 | 库名含 `ag_test` |
-| `postgresql://u:<密码>@h:5432/autograph` | ⛔ 拒绝 | 库名无标识 |
-| `postgresql://u:<密码>@h:5432/autograph` | ⛔ 拒绝 | ⭐ **密码含 test 不算** |
+| `postgresql://u:***@h:5432/autograph` | ⛔ 拒绝 | 库名无标识 |
+| `postgresql://u:***@h:5432/autograph` | ⛔ 拒绝 | ⭐ **密码含 test 不算** |
 | `postgresql://u:p@test-db-host:5432/autograph` | ⛔ 拒绝 | ⭐ **host 含 test 不算** |
 
 ⭐⭐⭐⭐⭐ **⭐ 两条禁令（⭐ 都是真实踩坑形态）**：
