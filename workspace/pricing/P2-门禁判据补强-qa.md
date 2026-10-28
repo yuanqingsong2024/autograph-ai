@@ -1,8 +1,9 @@
 # P2-门禁判据补强（@qa 统一结论文档）
 
-> QA 2026-10-29 06:20 CST。仓库：`/Volumes/software/new-code/autograph-pricing`
-> 发件时 HEAD：`fb3225de`（含 @backend 决策48 读-C 等在链）
-> 权威派单：`workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` §168③ / §179 / §216
+> QA 2026-10-29 07:40 CST（更新：追加 §181③ 运行时判据升级 + 门禁第 7 道假绿根因）
+> 仓库：`/Volumes/software/new-code/autograph-pricing`
+> 发件时 HEAD：`b7212af3`
+> 权威派单：`workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` §168③ / §179 / §181③ / §191 / §216
 > 前置核销：阳性对照（§141.3，6fef06bc）、7 键基线 + contact_sales（74391c86 等）
 
 ## 0. 一句话
@@ -149,3 +150,72 @@ d469b302  §178 订正② break→continue（字段独立报出）
 无。未触发电告栏阻塞条件：inspect.getsource 稳定可取（H2 实证）；⑬a 用生产导入
 上下文未妥协 pytest 夹具；零鉴权数字**未上升**（文本 6 → AST 9，auth.py 白名单内
 判据改进，非白名单保持 0），无「无法逐条判定」问题。未放宽任何断言、未扩白名单。
+
+---
+
+## 8. ③ 扫描器运行时判据升级（§181③ 编排方第 17 次自我订正）—— 追加章节
+
+### 8.1 为什么 AST 版判据仍不够（§181③ 订正根因①）
+`scan_zero_auth_routes.py` 的 AST 版（§216 交付）判据 = 参数默认值 `Depends(...)`，
+**不区分被依赖对象** ⇒ `Depends(get_version_service)` / `Depends(get_collector_manager)`
+等**非鉴权依赖**全被算作「有鉴权」⇒ 漏检 42 条级。
+编排方第 17 次自我订正：§181 原判「真实零鉴权 = 11 条」**不成立（严重低估）**，
+运行时判据下真相是 **51**（旧快照 HEAD=becaaec5 时代；当前 HEAD 已变，见 §8.4）。
+
+### 8.2 运行时判据（复用 probe_zero_auth_runtime.py，单点维护）
+- `scripts/scan_zero_auth_routes.py` 判据**直接复用** `scripts/probe_zero_auth_runtime.py`
+  （编排方 c16aaf0d 已提交）：`from backend.main import app` → 遍历 `APIRoute` →
+  端点签名参数 `Depends.dependency.__name__` 命中鉴权依赖名集合 ⇒ 有鉴权。
+- 鉴权依赖名全集（§185④）：get_current_user / get_current_user_optional /
+  get_current_user_id / get_admin_user / require_admin / get_current_organization /
+  get_organization_member / require_role / require_owner + `require_*` 前缀。
+- §195（PM 决策 41）升级：写操作（POST/PUT/DELETE/PATCH）上
+  get_current_user_optional / get_current_user_id **不算鉴权**。
+- ⛔ 非鉴权依赖自动排除（get_version_service / get_*_service / get_db /
+  get_config_manager / get_collector_manager 等）—— 修复根因①。
+- 只统计 `fastapi.routing.APIRoute`（排除 Starlette 内置 Route /docs 等 4 条）。
+
+### 8.3 白名单：运行时路径 + 逐条理由（PM 决策 40 Q3）
+⛔ 不用文件级（静态口径 auth 3/billing 1/share 2 ≠ 运行时 6/2/2）、
+⛔ 不用末段名匹配（`/api/v1/auth/verify-token` 末段带连字符匹配不上）。
+`PUBLIC_PATHS` 逐条登记（当前 HEAD 12 条零鉴权全命中）：api/health + auth 6 +
+billing 2 + gsc/callback 1 + share 2。
+
+### 8.4 ⭐ 真实数字（当前 HEAD=b7212af3，2026-10-29 07:2x 实跑）
+```
+probe_zero_auth_runtime.py：APIRoute_TOTAL = 560 / ZERO_AUTH = 12
+scan_zero_auth_routes.py（复用 probe）：total 560 / with_auth 548 / zero_auth 12
+zero_files = []（12 条零鉴权全部命中路径级白名单 ⇒ 真零鉴权 = 0）
+```
+⭐ 关键：**编排方消息引用的「51」是旧快照（HEAD=becaaec5 时代）**。当前 HEAD
+@backend 已补齐大量鉴权（读-E/F/G 批次 + §232 核销），**编排方自己的 §232
+提交也确认 baseline = 560/548/12/0/81** ⇒ 当前真值 = 12（全白名单）。
+**6 → 12 是「原来被漏检、现在被看见」，⛔ 不是回归**（路径级白名单外真零鉴权 = 0）。
+
+### 8.5 ⭐ 门禁第 7 道（gate_zero_auth_regression）原本「假绿」根因
+- 原判据 = 「相对基线无新增」（:269 docstring 明写「P0.5 完成前不因绝对数判红」）
+- 原基线 = 静态 535/6 ⇒ 假基线（运行时真相 51）
+- 基线按文件比 `zero_auth` 计数 ⇒ 文件计数没增就绿 ⇒ 真实零鉴权涨到 51 门禁照样绿
+⇒ **不是「没发现问题」，是「判据看不见问题」** —— 与扫描器漏检同一个洞。
+
+### 8.6 T1 已兑现（本轮）
+| 项 | 状态 |
+|---|---|
+| ① 扫描器加运行时判据（复用 probe，单一实现） | ✅ 本轮重写 |
+| ② 白名单改运行时路径级逐条（PUBLIC_PATHS 12 条） | ✅ 本轮 |
+| ③ 基线刷新 --write-baseline（560/548/12/0/81） | ✅ 本轮 |
+| 判据自身回归用例（防判据写窄） | ✅ test_probe_zero_auth_judgment.py（24 passed） |
+| 门禁 fast 全绿（第 7 道 --baseline 相对判据开始有牙齿） | ✅ FAST_EXIT=0 |
+
+⛔ T2（绝对数断言 = 非白名单 0 才绿）**暂缓上线**：@backend 41 条施工中，绝对数
+中途上线会让每批都红（违反决策 19 原意「别让门禁习惯性红」）。待施工完成再上。
+
+### 8.7 判据自身回归用例（防「判据写窄」）
+`backend/tests/unit/test_probe_zero_auth_judgment.py`（24 passed）：
+- 鉴权依赖名全集合参数化（get_admin_user / require_admin / get_current_organization /
+  require_role / require_owner）—— 若判据写窄（只认 get_current_user）⇒ 红
+- 非鉴权依赖排除参数化（get_version_service / get_*_service / get_db 等）⇒ 红
+- §195 写操作 + optional 不算（POST/PUT/DELETE/PATCH 参数化）⇒ 红
+- 读操作 + optional 算（GET/HEAD 参数化）⇒ 红
+- require_* 前缀一律算鉴权 ⇒ 红
+- 白名单完整路径登记（verify-token 连字符用例）⇒ 红

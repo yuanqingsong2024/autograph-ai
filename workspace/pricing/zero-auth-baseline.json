@@ -1,19 +1,11 @@
 {
-  "total_routes": 535,
-  "with_auth": 526,
-  "zero_auth": 9,
+  "total_routes": 560,
+  "with_auth": 548,
+  "zero_auth": 12,
   "zero_files": [],
   "files": [
     {
-      "file": "__init__.py",
-      "routes": 0,
-      "with_auth": 0,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "admin.py",
+      "file": "ai.py",
       "routes": 5,
       "with_auth": 5,
       "zero_auth": 0,
@@ -21,9 +13,33 @@
       "zero_detail": []
     },
     {
-      "file": "agent.py",
-      "routes": 9,
-      "with_auth": 9,
+      "file": "system.py",
+      "routes": 3,
+      "with_auth": 3,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "platforms.py",
+      "routes": 3,
+      "with_auth": 3,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "generic.py",
+      "routes": 11,
+      "with_auth": 11,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "publishing.py",
+      "routes": 13,
+      "with_auth": 13,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
@@ -37,7 +53,7 @@
       "zero_detail": []
     },
     {
-      "file": "ai_models.py",
+      "file": "data_collection.py",
       "routes": 8,
       "with_auth": 8,
       "zero_auth": 0,
@@ -45,25 +61,33 @@
       "zero_detail": []
     },
     {
-      "file": "ai_providers.py",
-      "routes": 13,
-      "with_auth": 13,
+      "file": "crawler_management.py",
+      "routes": 12,
+      "with_auth": 12,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
     },
     {
-      "file": "api_config.py",
-      "routes": 7,
-      "with_auth": 7,
+      "file": "temp_results.py",
+      "routes": 11,
+      "with_auth": 11,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
     },
     {
-      "file": "api_keys.py",
-      "routes": 6,
-      "with_auth": 6,
+      "file": "statistics.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "notification.py",
+      "routes": 11,
+      "with_auth": 11,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
@@ -73,42 +97,56 @@
       "routes": 8,
       "with_auth": 2,
       "zero_auth": 6,
-      "public": true,
+      "public": false,
       "zero_detail": [
         {
-          "line": 96,
+          "path": "/api/v1/auth/health",
           "method": "GET",
-          "func": "health_check"
+          "deps": [],
+          "public": true
         },
         {
-          "line": 101,
+          "path": "/api/v1/auth/login",
           "method": "POST",
-          "func": "login"
+          "deps": [],
+          "public": true
         },
         {
-          "line": 157,
+          "path": "/api/v1/auth/register",
           "method": "POST",
-          "func": "register"
+          "deps": [],
+          "public": true
         },
         {
-          "line": 233,
+          "path": "/api/v1/auth/verify-token",
           "method": "GET",
-          "func": "verify_token"
+          "deps": [],
+          "public": true
         },
         {
-          "line": 292,
+          "path": "/api/v1/auth/verify-token",
           "method": "POST",
-          "func": "verify_token_post"
+          "deps": [],
+          "public": true
         },
         {
-          "line": 337,
+          "path": "/api/v1/auth/logout",
           "method": "POST",
-          "func": "logout"
+          "deps": [],
+          "public": true
         }
       ]
     },
     {
-      "file": "batch_operations.py",
+      "file": "user_profile.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "templates.py",
       "routes": 6,
       "with_auth": 6,
       "zero_auth": 0,
@@ -116,71 +154,9 @@
       "zero_detail": []
     },
     {
-      "file": "batch_publish.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "billing.py",
-      "routes": 5,
-      "with_auth": 4,
-      "zero_auth": 1,
-      "public": true,
-      "zero_detail": [
-        {
-          "line": 165,
-          "method": "GET",
-          "func": "list_plans"
-        }
-      ]
-    },
-    {
-      "file": "brand.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "brand_profiles.py",
+      "file": "versions.py",
       "routes": 7,
       "with_auth": 7,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "citation_tracker.py",
-      "routes": 12,
-      "with_auth": 12,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "competitor_analysis.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "config.py",
-      "routes": 0,
-      "with_auth": 0,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "content.py",
-      "routes": 8,
-      "with_auth": 8,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
@@ -202,17 +178,9 @@
       "zero_detail": []
     },
     {
-      "file": "crawler_management.py",
-      "routes": 12,
-      "with_auth": 12,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "crawler_monitoring.py",
-      "routes": 13,
-      "with_auth": 13,
+      "file": "content.py",
+      "routes": 8,
+      "with_auth": 8,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
@@ -226,270 +194,6 @@
       "zero_detail": []
     },
     {
-      "file": "data_collection.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "file_storage.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo.py",
-      "routes": 21,
-      "with_auth": 21,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_audit.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_brief.py",
-      "routes": 7,
-      "with_auth": 7,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_dashboard.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_eeat.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion.py",
-      "routes": 0,
-      "with_auth": 0,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_brand.py",
-      "routes": 6,
-      "with_auth": 6,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_business.py",
-      "routes": 18,
-      "with_auth": 18,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_import.py",
-      "routes": 2,
-      "with_auth": 2,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_knowledge.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_question_state.py",
-      "routes": 1,
-      "with_auth": 1,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_questions.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_revision.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_sampling.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_sources.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_promotion_support.py",
-      "routes": 0,
-      "with_auth": 0,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_publish.py",
-      "routes": 3,
-      "with_auth": 3,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_sampling.py",
-      "routes": 3,
-      "with_auth": 3,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_schema.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_score.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "geo_workflow.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "gsc_auth.py",
-      "routes": 6,
-      "with_auth": 6,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "keyword_quick_wins.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "keyword_research.py",
-      "routes": 7,
-      "with_auth": 7,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "marketing.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "monitoring.py",
-      "routes": 6,
-      "with_auth": 6,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "notification.py",
-      "routes": 11,
-      "with_auth": 11,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "organizations.py",
-      "routes": 6,
-      "with_auth": 6,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "publishing.py",
-      "routes": 13,
-      "with_auth": 13,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "quota.py",
-      "routes": 1,
-      "with_auth": 1,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "rank_tracking.py",
-      "routes": 14,
-      "with_auth": 14,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
       "file": "recommendations.py",
       "routes": 3,
       "with_auth": 3,
@@ -498,82 +202,7 @@
       "zero_detail": []
     },
     {
-      "file": "report_export.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "seo_api_config.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "seo_chat.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "seo_competitors.py",
-      "routes": 7,
-      "with_auth": 7,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "seo_dashboard.py",
-      "routes": 4,
-      "with_auth": 4,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "seo_keywords.py",
-      "routes": 6,
-      "with_auth": 6,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "share_link.py",
-      "routes": 7,
-      "with_auth": 5,
-      "zero_auth": 2,
-      "public": true,
-      "zero_detail": [
-        {
-          "line": 246,
-          "method": "GET",
-          "func": "access_shared_report"
-        },
-        {
-          "line": 278,
-          "method": "POST",
-          "func": "verify_share_access"
-        }
-      ]
-    },
-    {
-      "file": "sort_order.py",
-      "routes": 3,
-      "with_auth": 3,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "statistics.py",
+      "file": "ai_models.py",
       "routes": 8,
       "with_auth": 8,
       "zero_auth": 0,
@@ -581,7 +210,15 @@
       "zero_detail": []
     },
     {
-      "file": "storage.py",
+      "file": "ai_providers.py",
+      "routes": 13,
+      "with_auth": 13,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "api_keys.py",
       "routes": 6,
       "with_auth": 6,
       "zero_auth": 0,
@@ -589,49 +226,9 @@
       "zero_detail": []
     },
     {
-      "file": "team_collaboration.py",
-      "routes": 8,
-      "with_auth": 8,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "technical_seo.py",
-      "routes": 5,
-      "with_auth": 5,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "temp_results.py",
-      "routes": 11,
-      "with_auth": 11,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "templates.py",
-      "routes": 6,
-      "with_auth": 6,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "traffic_alerts.py",
+      "file": "api_config.py",
       "routes": 7,
       "with_auth": 7,
-      "zero_auth": 0,
-      "public": false,
-      "zero_detail": []
-    },
-    {
-      "file": "trending.py",
-      "routes": 6,
-      "with_auth": 6,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
@@ -645,7 +242,31 @@
       "zero_detail": []
     },
     {
-      "file": "user_profile.py",
+      "file": "monitoring.py",
+      "routes": 6,
+      "with_auth": 6,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "crawler_monitoring.py",
+      "routes": 13,
+      "with_auth": 13,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "trending.py",
+      "routes": 6,
+      "with_auth": 6,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "file_storage.py",
       "routes": 8,
       "with_auth": 8,
       "zero_auth": 0,
@@ -653,17 +274,17 @@
       "zero_detail": []
     },
     {
-      "file": "versions.py",
-      "routes": 7,
-      "with_auth": 7,
+      "file": "batch_operations.py",
+      "routes": 6,
+      "with_auth": 6,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
     },
     {
-      "file": "website_audit.py",
-      "routes": 7,
-      "with_auth": 7,
+      "file": "sort_order.py",
+      "routes": 3,
+      "with_auth": 3,
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
@@ -691,6 +312,422 @@
       "zero_auth": 0,
       "public": false,
       "zero_detail": []
+    },
+    {
+      "file": "admin.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "billing.py",
+      "routes": 5,
+      "with_auth": 3,
+      "zero_auth": 2,
+      "public": false,
+      "zero_detail": [
+        {
+          "path": "/api/v1/billing/webhook",
+          "method": "POST",
+          "deps": [],
+          "public": true
+        },
+        {
+          "path": "/api/v1/billing/plans",
+          "method": "GET",
+          "deps": [],
+          "public": true
+        }
+      ]
+    },
+    {
+      "file": "report_export.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "storage.py",
+      "routes": 6,
+      "with_auth": 6,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "gsc_auth.py",
+      "routes": 6,
+      "with_auth": 5,
+      "zero_auth": 1,
+      "public": false,
+      "zero_detail": [
+        {
+          "path": "/api/v1/gsc/callback",
+          "method": "GET",
+          "deps": [],
+          "public": true
+        }
+      ]
+    },
+    {
+      "file": "geo_audit.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "team_collaboration.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "competitor_analysis.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "share_link.py",
+      "routes": 7,
+      "with_auth": 5,
+      "zero_auth": 2,
+      "public": false,
+      "zero_detail": [
+        {
+          "path": "/api/v1/share/public/{token}",
+          "method": "GET",
+          "deps": [],
+          "public": true
+        },
+        {
+          "path": "/api/v1/share/public/{token}/verify",
+          "method": "POST",
+          "deps": [],
+          "public": true
+        }
+      ]
+    },
+    {
+      "file": "geo_dashboard.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "rank_tracking.py",
+      "routes": 14,
+      "with_auth": 14,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "keyword_research.py",
+      "routes": 7,
+      "with_auth": 7,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "technical_seo.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "citation_tracker.py",
+      "routes": 12,
+      "with_auth": 12,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo.py",
+      "routes": 21,
+      "with_auth": 21,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_brand.py",
+      "routes": 6,
+      "with_auth": 6,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_knowledge.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_revision.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_sources.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_questions.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_question_state.py",
+      "routes": 1,
+      "with_auth": 1,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_import.py",
+      "routes": 2,
+      "with_auth": 2,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_sampling.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_promotion_business.py",
+      "routes": 18,
+      "with_auth": 18,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "website_audit.py",
+      "routes": 7,
+      "with_auth": 7,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "seo_api_config.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "seo_keywords.py",
+      "routes": 6,
+      "with_auth": 6,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "seo_competitors.py",
+      "routes": 7,
+      "with_auth": 7,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "seo_dashboard.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "organizations.py",
+      "routes": 6,
+      "with_auth": 6,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_score.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_schema.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_eeat.py",
+      "routes": 8,
+      "with_auth": 8,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_brief.py",
+      "routes": 7,
+      "with_auth": 7,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "keyword_quick_wins.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "traffic_alerts.py",
+      "routes": 7,
+      "with_auth": 7,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "seo_chat.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "quota.py",
+      "routes": 1,
+      "with_auth": 1,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "agent.py",
+      "routes": 9,
+      "with_auth": 9,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_sampling.py",
+      "routes": 3,
+      "with_auth": 3,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_publish.py",
+      "routes": 3,
+      "with_auth": 3,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "geo_workflow.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "batch_publish.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "brand_profiles.py",
+      "routes": 7,
+      "with_auth": 7,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "brand.py",
+      "routes": 5,
+      "with_auth": 5,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "marketing.py",
+      "routes": 4,
+      "with_auth": 4,
+      "zero_auth": 0,
+      "public": false,
+      "zero_detail": []
+    },
+    {
+      "file": "main.py",
+      "routes": 3,
+      "with_auth": 2,
+      "zero_auth": 1,
+      "public": false,
+      "zero_detail": [
+        {
+          "path": "/api/health",
+          "method": "GET",
+          "deps": [],
+          "public": true
+        }
+      ]
     }
   ]
 }

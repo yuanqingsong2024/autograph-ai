@@ -1,44 +1,34 @@
 #!/usr/bin/env python3
 """
-全仓路由鉴权覆盖率扫描（零鉴权路由基线检测）—— AST 判据版
+全仓路由鉴权覆盖率扫描（零鉴权路由基线检测）—— 运行时判据版
 
 用途
 ----
-检测 `backend/routers/*.py` 里**没有任何鉴权依赖**的路由。零鉴权路由 = 任何人都能调用的
-业务端点，其中涉及写操作/删除的会构成越权与「付费绕过」风险
-（例如 `batch_operations.delete_items_by_type` 可删任意用户的 PublishRecord
-→ 发布计数被清零 = 直接绕过付费）。
+检测**生产 app**（`backend.main.app`）里**没有任何有效鉴权依赖**的路由。零鉴权路由 =
+任何人都能调用的业务端点，其中涉及写操作/删除的会构成越权与「付费绕过」风险
+（例如 `batch_operations.delete_items_by_type` 可删任意用户的 PublishRecord）。
 
-判据（§168③ / §179 / §216 —— 从「文本窗口启发式」升级为 AST 判据）
-----------------------------------------------------------------------
-旧版（§153 前）：`AUTH_RE` 文本正则 + `WINDOW=14` 行窗口 ⇒ 两个固有缺陷：
-1. **WINDOW=14 会跨到下一个路由** ⇒ 自身无鉴权的路由因紧随其后的路由带
-   `current_user` 被误判「有鉴权」（编排方 AST 实跑定位：batch_operations /
-   notification / publishing / statistics / crawler_management 共 5 条真缺陷
-   曾被漏检，@backend 已补测）；
-2. 裸 `current_user` 子串会命中 `current_user_id` / `get_current_user_id` 等
-   **并非鉴权**的标识（§179 边界确认）。
+判据（⭐ 权威 = `scripts/probe_zero_auth_runtime.py`，§185/§187/§195 口径；本脚本复用）
+------------------------------------------------------------------------------
+- 只统计 `fastapi.routing.APIRoute`（⭐ 排除 Starlette 内置 Route：`/docs`
+  `/openapi.json` `/redoc` `/docs/oauth2-redirect` —— 公开且非业务路由）
+- 鉴权判据 = 端点签名参数中 `fastapi.params.Depends` 的 `dependency.__name__`
+  命中鉴权依赖名集合（⭐ 枚举全，⛔ 只认 `get_current_user` 会得 95 ≠ 51 假阳 44）
+- §195（PM 决策 41）升级：写操作（POST/PUT/DELETE/PATCH）上
+  `get_current_user_optional` / `get_current_user_id` **不算鉴权**
+  （GET 类读操作允许 optional）
+- `require_*` 前缀依赖一律视为鉴权
+- ⛔ 非鉴权依赖（get_version_service / get_*_service / get_db / get_config_manager /
+  get_collector_manager 等）不在集合内 ⇒ 自动排除 —— 修复 §181③ 根因①
+  （`Depends(get_version_service)` 不再被误判为「有鉴权」）
 
-新版（AST）：逐个路由函数解析 **参数默认值里的 `Depends(...)` 调用**：
-- `Depends(get_current_user)` / `Depends(get_current_user_optional)` /
-  `Depends(get_current_user_id)` / `Depends(get_admin_user)` / `Depends(require_admin)`
-  均命中 ⇒ 有鉴权；
-- ⛔ **不看注解**：`current_user: dict = None` 死参数（删了 Depends 但名字留在签名）
-  若按注解判会假绿 —— AST 只看默认值 Depends，天然把死参数判为**零鉴权**（§153
-  versions.py:261 变异体必须红）。
-- ⛔ **不做行窗口**：AST 天然按函数边界，杜绝跨路由污染。
+⚠️ 判据由 `probe_zero_auth_runtime.py` 单点维护，⭐ 本脚本 import 复用，
+   两处永不分裂；改判据只改 probe。
 
-⚠️ 判定口径与误判
-------------------
-1. **假阳性**：确实无鉴权但**本就应公开**的路由（如 `auth.py` 登录/注册、
-   `share_link.py` 公开分享、`billing.py` `/plans`）⇒ 白名单机制（文件级）排除。
-2. **假阴性**：router 级依赖（`APIRouter(dependencies=[...])`）或中间件间接注入
-   ⇒ 本脚本不覆盖 router 级依赖（`include_router` 时注入的依赖不在函数签名里）。
-   由第 ⑬a 道（双身份运行时判据）+ 运行时探针（probe_anon_reachability.py）兜底。
-
-白名单（文件级，PM 决策 39 已裁定机制不变）
---------------------------------------------
-仅 `auth.py` / `share_link.py` / `billing.py` 3 个公开文件，⛔ 无行级能力。
+白名单（PM 决策 40 Q3 裁定：运行时路径 + 逐条理由；⛔ 不用文件级、⛔ 不用末段名匹配）
+--------------------------------------------------------------------------------
+逐条登记于 PUBLIC_PATHS（见下）。零鉴权路由中「本就应公开」的逐条豁免，
+每一条给理由。
 
 用法
 ----
@@ -55,122 +45,96 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-ROUTERS = REPO / "backend" / "routers"
+# ⭐ 仓库根入 sys.path[0]（生产方式定位）。
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-_METHODS = ("get", "post", "put", "delete", "patch")
+# ⭐ 权威判据（§185/§187/§195 口径）—— 直接复用 probe，两处永不分裂
+import probe_zero_auth_runtime as probe  # noqa: E402
 
-#: 已知「本就应公开」的路由白名单（文件级）。
-#: 逐条给出理由，避免变成「垃圾桶」。
-PUBLIC_ROUTES: dict[str, str] = {
-    "auth.py": "登录/注册/刷新令牌等公开认证端点",
-    "share_link.py": "公开分享链接读取",
-    "billing.py": "/plans 价格展示等公开定价端点",
+# ⚠️ 导入 backend.main 前禁用日志：启动会用 stdout 打 INFO/WARNING，污染 --json。
+import logging as _logging  # noqa: E402
+_logging.disable(_logging.CRITICAL)
+from fastapi.routing import APIRoute  # noqa: E402
+from backend.main import app  # noqa: E402
+
+#: 运行时路径白名单（PM 决策 40 Q3：逐条登记 + 理由；⛔ 不用文件级/末段名匹配）。
+#: ⚠️ /api/v1/auth/verify-token 末段是带连字符的 verify-token —— 末段匹配会失效，
+#:    故必须登记完整路径。
+PUBLIC_PATHS: dict[str, str] = {
+    "/api/health": "main.py 根健康检查（监控探针必达）",
+    "/api/v1/auth/health": "认证服务健康检查（公开）",
+    "/api/v1/auth/login": "登录端点（公开）",
+    "/api/v1/auth/register": "注册端点（公开）",
+    "/api/v1/auth/logout": "登出端点（公开；无状态登出无需身份）",
+    "/api/v1/auth/verify-token": "令牌自检端点（公开；POST 校验自身令牌）",
+    "/api/v1/billing/plans": "定价展示（公开）",
+    "/api/v1/billing/webhook": "支付 webhook（服务端回调，无法带凭证）",
+    "/api/v1/gsc/callback": "GSC OAuth 回调（§199 裁定公开；回调 URL 无法带凭证）",
+    "/api/v1/share/public/{token}": "公开分享链接读取（token 即凭证）",
+    "/api/v1/share/public/{token}/verify": "公开分享校验（token 即凭证）",
 }
 
 
-def _router_var_names(tree: ast.Module) -> set[str]:
-    """收集模块内 `X = APIRouter(...)` 的变量名（含 `router` 常规名）。"""
-    names = set()
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
-            callee = ast.unparse(node.value.func)
-            if callee == "APIRouter" or callee.endswith(".APIRouter"):
-                for t in node.targets:
-                    if isinstance(t, ast.Name):
-                        names.add(t.id)
-    return names or {"router"}
-
-
-def _is_depends_default(d) -> bool:
-    """默认值是否为 Depends(...) / require_*(...) 调用（FastAPI 依赖注入点）。"""
-    if isinstance(d, ast.Call):
-        low = ast.unparse(d.func).lower()
-        return "depends" in low or "require" in low
-    return False
-
-
-def _func_has_auth(node) -> bool:
-    """AST 判据：参数默认值里有无 Depends(...)/require_*(...) 调用。
-
-    ⛔ 只看默认值，不看注解 —— `current_user: dict = None` 死参数（删了 Depends
-    但名字留在签名）必须判为【零鉴权】（§153 versions.py:261 变异体要红）。
-    """
-    n_pos = len(node.args.args) + len(node.args.posonlyargs)
-    n_def = len(node.args.defaults)
-    off = n_pos - n_def
-    # 位置参数默认值（与 defaults 尾部对齐）
-    for i, d in enumerate(node.args.defaults):
-        if d is not None and 0 <= i + off < n_pos and _is_depends_default(d):
-            return True
-    # 关键字参数默认值（kwonlyargs 语义）
-    for d in node.args.kw_defaults:
-        if d is not None and _is_depends_default(d):
-            return True
-    return False
+def _module_file(route) -> str:
+    """路由端点所属模块 → 文件名（backend.routers.versions → versions.py）。"""
+    ep = getattr(route, "endpoint", None)
+    mod = str(getattr(ep, "__module__", "")) if ep is not None else ""
+    return mod.rsplit(".", 1)[-1] + ".py" if mod else "unknown.py"
 
 
 def scan() -> dict:
-    """AST 判据扫描全仓路由鉴权覆盖。返回结构兼容旧版（--json / --baseline 不变）。"""
-    files = []
+    """运行时判据扫描生产 app 全路由鉴权覆盖（复用 probe 判据）。"""
+    files: dict[str, dict] = {}
     total = 0
     with_auth = 0
-    for f in sorted(ROUTERS.glob("*.py")):
-        try:
-            tree = ast.parse(f.read_text(encoding="utf-8", errors="ignore"))
-        except SyntaxError:
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue  # ⭐ 排除 Starlette 内置 Route（/docs /openapi.json 等）
+        path = getattr(route, "path", None)
+        if path is None:
             continue
-        rnames = _router_var_names(tree)
-        n_route = 0
-        n_auth = 0
-        zero = []
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            # 收集该函数的所有路由装饰器（一函数可叠多个 @router.<method>）
-            decs = []
-            for dec in node.decorator_list:
-                d = ast.unparse(dec)
-                dot = d.find(".")
-                if dot <= 0:
-                    continue
-                var, rest = d[:dot], d[dot + 1:]
-                if var in rnames:
-                    meth = rest.split("(")[0]
-                    if meth in _METHODS:
-                        decs.append((getattr(dec, "lineno", node.lineno), meth))
-            if not decs:
-                continue
-            has_auth = _func_has_auth(node)
-            for ln, meth in decs:  # 每条装饰器 = 一条路由（共享函数鉴权状态）
-                n_route += 1
-                if has_auth:
-                    n_auth += 1
-                else:
-                    zero.append({"line": ln, "method": meth.upper(), "func": node.name})
-        total += n_route
-        with_auth += n_auth
-        files.append(
-            {
-                "file": f.name,
-                "routes": n_route,
-                "with_auth": n_auth,
-                "zero_auth": n_route - n_auth,
-                "public": f.name in PUBLIC_ROUTES,
-                "zero_detail": zero,
-            }
-        )
+        methods = sorted(getattr(route, "methods", []) or [])
+        fname = _module_file(route)
+        total += 1
+
+        auth_deps = probe.auth_deps_of(route)  # ⭐ 权威判据（含 §195 弱依赖排除）
+        has_auth = bool(auth_deps)
+        is_public = path in PUBLIC_PATHS
+
+        f = files.setdefault(fname, {
+            "file": fname, "routes": 0, "with_auth": 0,
+            "zero_auth": 0, "public": False,
+            "zero_detail": [],
+        })
+        f["routes"] += 1
+        if has_auth:
+            f["with_auth"] += 1
+            with_auth += 1
+        else:
+            f["zero_auth"] += 1
+            f["zero_detail"].append({
+                "path": path,
+                "method": methods[0] if methods else "",
+                "deps": sorted(auth_deps),
+                "public": is_public,
+            })
+
     return {
-        "files": files,
+        "files": list(files.values()),
         "total_routes": total,
         "with_auth": with_auth,
         "zero_auth": total - with_auth,
-        "zero_files": [f["file"] for f in files if f["zero_auth"] and not f["public"]],
+        "public_paths_count": len(PUBLIC_PATHS),
+        # 真零鉴权文件 = 文件有零鉴权路由 且 不是全部按路径级白名单豁免
+        "zero_files": [f["file"] for f in files.values()
+                       if f["zero_auth"]
+                       and not all(zd.get("public") for zd in f["zero_detail"])],
     }
 
 
@@ -193,7 +157,7 @@ def main() -> int:
     r = scan()
 
     if args.write_baseline:
-        bp = REPO / "workspace" / "pricing" / "zero-auth-baseline.json"
+        bp = REPO_ROOT / "workspace" / "pricing" / "zero-auth-baseline.json"
         bp.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "total_routes": r["total_routes"],
@@ -210,25 +174,34 @@ def main() -> int:
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
-        print("═══ 全仓路由鉴权覆盖率（AST 判据）═══\n")
-        print(f"{'file':<30}{'routes':>7}{'auth':>6}{'zero':>6}  note")
+        print("═══ 全仓路由鉴权覆盖率（运行时判据 · probe_zero_auth_runtime 口径）═══\n")
+        print(f"{'file':<32}{'routes':>7}{'auth':>6}{'zero':>6}  note")
         for f in r["files"]:
             if not f["zero_auth"]:
                 continue
-            note = "公开（白名单）" if f["public"] else ""
-            print(f"{f['file']:<30}{f['routes']:>7}{f['with_auth']:>6}{f['zero_auth']:>6}  {note}")
+            note = "公开（路径级白名单）" if all(
+                zd.get("public") for zd in f["zero_detail"]) else ""
+            print(f"{f['file']:<32}{f['routes']:>7}{f['with_auth']:>6}{f['zero_auth']:>6}  {note}")
         print(
             f"\n合计 {len(r['files'])} 文件 / {r['total_routes']} 路由 / "
             f"带鉴权 {r['with_auth']} / 零鉴权 {r['zero_auth']}"
         )
-        print(f"零鉴权文件（排除白名单）：{len(r['zero_files'])} → {', '.join(r['zero_files'])}")
+        print(f"路径级白名单 {r['public_paths_count']} 条")
+        print(f"真零鉴权文件（非白名单）：{len(r['zero_files'])} → {', '.join(r['zero_files'])}")
+
+        # 逐条列出零鉴权路由及白名单状态（编排方验收：输出必须写明口径与基线）
+        print("\n零鉴权路由逐条清单（路径级白名单状态）：")
+        for f in r["files"]:
+            for zd in f["zero_detail"]:
+                tag = "白名单" if zd.get("public") else "🔴 真零鉴权"
+                print(f"  [{tag}] {zd['method']} {zd['path']}")
 
     if args.strict and r["zero_auth"]:
         print(f"\n❌ 严格模式：{r['zero_auth']} 个零鉴权路由")
         return 1
 
     if args.baseline:
-        bp = REPO / "workspace" / "pricing" / "zero-auth-baseline.json"
+        bp = REPO_ROOT / "workspace" / "pricing" / "zero-auth-baseline.json"
         if not bp.exists():
             print(f"\n⚠️ 基线文件不存在：{bp}")
             return 1
