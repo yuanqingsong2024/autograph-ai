@@ -350,14 +350,23 @@ class TestAuthMiddlewareIntegration:
 # =============================================================================
 
 class TestRequireAdminE2E:
-    """require_admin 端到端回归：匿名 401 / 普通 403 / admin 200（⛔ 非 500）"""
+    """require_admin 端到端回归：匿名 401 / 普通 403 / admin 200（⛔ 非 500）
+
+    ⚠️ 用最小端点（只挂 require_admin）而非真实 /admin/users——后者含业务
+    DB 查询，全量环境 DB 状态不同会 500（与守卫无关）；目标是验证守卫依赖
+    解析本身。
+    """
 
     def _make_app(self):
-        from fastapi import FastAPI
-        from backend.routers import content_optimization
+        from fastapi import Depends, FastAPI
+        from backend.middleware.auth_middleware import require_admin
 
         app = FastAPI()
-        app.include_router(content_optimization.router)
+
+        @app.get("/_test_admin_guard")
+        async def _guard_only(current_user: dict = Depends(require_admin)):
+            return {"ok": True, "user": current_user["id"]}
+
         return app
 
     def test_anon_gets_401_not_500(self):
@@ -365,7 +374,7 @@ class TestRequireAdminE2E:
         from fastapi.testclient import TestClient
 
         client = TestClient(self._make_app(), raise_server_exceptions=False)
-        r = client.get("/api/v1/content-optimization/admin/users")
+        r = client.get("/_test_admin_guard")
         assert r.status_code == 401, f"匿名应 401，实际 {r.status_code}"
 
     def test_regular_user_gets_403(self):
@@ -378,11 +387,11 @@ class TestRequireAdminE2E:
             "id": 2, "username": "regular", "role": "user", "permissions": ["read"],
         }
         client = TestClient(app, raise_server_exceptions=False)
-        r = client.get("/api/v1/content-optimization/admin/users")
+        r = client.get("/_test_admin_guard")
         assert r.status_code == 403, f"普通用户应 403，实际 {r.status_code}"
 
     def test_admin_gets_200(self):
-        """admin → 200（守卫放行）"""
+        """admin → 200（守卫放行；不进业务代码，无 DB 依赖）"""
         from fastapi.testclient import TestClient
         from backend.middleware.auth_middleware import get_current_user
 
@@ -391,5 +400,5 @@ class TestRequireAdminE2E:
             "id": 1, "username": "admin", "role": "admin", "permissions": ["read", "admin"],
         }
         client = TestClient(app, raise_server_exceptions=False)
-        r = client.get("/api/v1/content-optimization/admin/users")
+        r = client.get("/_test_admin_guard")
         assert r.status_code == 200, f"admin 应 200，实际 {r.status_code}"
