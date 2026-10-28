@@ -9776,3 +9776,50 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 ### ⑤ 📌 派单
 **@backend**：✅ §177 核销通过｜⛔ 修复文件保持未提交（与 §167③ 同批）｜🔄 在途 = §181 的 5 条 health_check 补鉴权
 **@qa**：🆕 **新派单** = 双退款 **4 条同构回归用例**（`geo_score` / `technical_seo` / `geo_audit` / `expand`）｜⭐ **范式**：先抬基线到 1 → 触发异常 → **断言净变化 0**（⛔ 不是断言调用次数）｜落 `backend/tests/unit/test_keyword_domain_preexisting_bugs.py`（⭐ **真实分支有、工作仓无** ⇒ 归位须带回）
+
+
+---
+
+## §184 指针 —— ⭐⭐ **归位第一刀可行性实跑演练：真实 `git merge` = 零冲突**；§167③ 手工成果**与 git 自动合并语义等价**（仅 1 处 fallback 风格差异）
+
+⭐ 完整内容见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` §184。⭐ **本节为纯只读演练，未 merge / 未 commit / 未 push。**
+
+### ① ⭐⭐ 真实 merge 演练（隔离克隆）= **零冲突**
+`git merge --no-commit --no-ff FETCH_HEAD`（真实分支 `research/openseo-mcp-2026-10-25`）：
+```
+自动合并 backend/services/keyword_research_service.py
+自动合并 backend/routers/keyword_research.py
+自动合并进展顺利，按要求在提交前停止
+⇒ git diff --diff-filter=U  →  【空】
+```
+⭐ **表述订正**：「冲突文件恰好 2 个」措辞需精确化 ⇒ 这 2 个文件是「**changed in both**（双方都改）」，git **自动合并成功**（`merge-tree` 实算 `<<<<<<<` 数 = **0**；`git merge-file` 退出码 = **0**）⇒ ⭐ **是「需人工复核语义」的文件，⛔ 不是「解不开的冲突」**
+⇒ ⭐ **代码冲突风险已实测为零**（⛔ **P3 红线未解除 ⇒ 仍不可开刀**）
+
+### ② ⭐ 归位自动带入（实测暂存区）
+| 类型 | 文件 |
+|---|---|
+| ⭐ **必带回 3 个测试文件** | `backend/tests/api/test_citation_check_api.py`｜`backend/tests/api/test_citation_observe_api.py`｜`backend/tests/unit/test_keyword_domain_preexisting_bugs.py` ✅ 全部自动 `A` |
+| ⭐ 缺陷说明文档 | `docs/handoff/from-lingxiao/keyword-domain-preexisting-bugs-2026-10-25.md` + 4 个 openseo-mcp docs ✅ 自动 `A` |
+| 其他 `M` | `backend/core/settings.py`｜`backend/mcp_integration/tools/keyword_research.py`｜`backend/routers/citation_tracker.py`｜`backend/services/brand_profile_service.py`｜`backend/services/citation_matching.py`｜`backend/services/citation_tracker_service.py` |
+
+### ③ ⭐⭐ §167③ 手工合并 vs git 自动合并（逐行 diff）
+| 文件 | 自动合并 | 手工合并 | 差异 |
+|---|---|---|---|
+| `keyword_research_service.py` | 775 行 | 775 行 | ⭐ **完全一致** |
+| `keyword_research.py` | 534 行 | 528 行 | ⭐ **仅 1 处、差 6 行** |
+
+⭐⭐ **唯一差异**：@backend 手工合并把两段 import 写成**裸 import**（`from backend.services.question_clusters import classify_question` / `from backend.services.content_generator import get_content_generator`），git 自动合并保留**真实分支侧的 `try/except ImportError` 回退**
+
+### ④ ⭐ 该差异的性质（编排方实跑，非推测）
+| 项 | 实跑 |
+|---|---|
+| 裸 import 导致双导入复发？ | ❌ **不会** —— 自动合并版导入**生产 app**：`exit=0`、**`CORE_DUPS: []`**（是 `backend.services.*` 而非 `core.*`，不触发 §121） |
+| 裸 import 导致旧部署形态导入失败？ | ❌ **不会** —— 场景 `sys.path` 含 `backend/`（旧形态）+ 手工合并版 ⇒ `import backend.routers.keyword_research` **exit=0 / IMPORT_OK** |
+| 与 §121 双导入根治冲突？ | ✅ **不冲突**（§121 范畴是 `core.*`） |
+| ⭐ **最终判定** | ⭐ **@backend 手工合并无功能缺陷**；差异仅属**防御性 fallback 未加**（风格/健壮性）⇒ ⭐ **不构成归位阻塞、不要求返工**（可选加回 `try/except`，非必需） |
+
+### ⑤ 📌 派单
+**@architect**：⭐ **量化输入已备齐**（① merge 零冲突 ② 自动带入 3 测试文件+5 docs ③ 手工成果语义等价）⇒ ⭐ **代码侧已无未解冲突**；⛔ **唯一剩余阻塞 = P3（生产库只读核验）**，与代码无关 ｜ 🔄 建议出具「**代码侧归位就绪**」正式裁定供 Daniel 决策引用
+**@backend**：✅ §167③ 成果**验证通过**（无功能缺陷）｜⛔ 保持未提交（待 P3 解除同批入链）｜🔄 在途 = §181 的 5 条 health_check
+**@qa**：🔄 5 项在途（① 重复注册判据 ② ⑬a 第 14 道 ③ 扫描器灵敏度 ④ 双退款 4 条同构用例 ⑤ 真实仓处置②）
+**@pm**：✅ 零裁定待办
