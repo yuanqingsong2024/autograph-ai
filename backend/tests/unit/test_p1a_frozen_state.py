@@ -195,3 +195,36 @@ def test_shrink_allows_delete_but_add_frozen(org_id):
     # usage=1 == limit=1 时新增 delta=1 → usage+1=2 > 1 → 普通超限（非冻结）
     with pytest.raises(PlanLimitExceededError):
         check_and_raise(db_manager, "website", 1, org_id, delta=1)
+
+
+def test_frozen_message_machine_code_never_leaks():
+    """锁测试（@orchestrator §71 派单）：@backend 9ec767f5 修复零防护 → 补三层断言。
+
+    ⚠️ 必须直接传机器码 `plan="pro"`（生产路径当前传中文名，「线上不漏」但无测试守住；
+    本用例是唯一能暴露脆弱点的入参——若 `_cn_plan_name("pro")` 转换被改回透传，
+    `err.message` 会出现机器码 "pro" → 本用例转红）。
+
+    §24 两层语义（异常对象层）：
+    - message 层 = 中文套餐名（免费版/专业版/代理版/企业版）
+    - details 层 = 机器码（free/pro/agency/enterprise）
+    """
+    from backend.services.resource_quota import PlanFrozenError
+
+    # ① 机器码入参：message 层必须转中文名，机器码不得漏出
+    err = PlanFrozenError(
+        quota_type="website", limit=5, current=6, plan="pro", plan_id="pro"
+    )
+    msg = str(err.message)
+    assert "专业版" in msg, f"message 应为中文套餐名「专业版」，实际 {msg!r}"
+    assert "pro" not in msg, f"message 不得出现机器码 plan，实际 {msg!r}"
+    # ② details 层 = 机器码（两层语义分离）
+    d = err.details or {}
+    assert d.get("plan") == "pro", f"details.plan 应为机器码 pro，实际 {d!r}"
+    assert d.get("plan_id") == "pro", f"details.plan_id 应为机器码 pro，实际 {d!r}"
+    # ③ 兜底：中文名幂等（传中文名时 message 正常，不出现双层嵌套/机器码重复）
+    err2 = PlanFrozenError(
+        quota_type="website", limit=5, current=6, plan="免费版", plan_id="free"
+    )
+    msg2 = str(err2.message)
+    assert "免费版" in msg2, f"中文名入参 message 应含「免费版」，实际 {msg2!r}"
+    assert "free" not in msg2, f"message 不得出现机器码 plan_id，实际 {msg2!r}"
