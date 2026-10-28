@@ -713,6 +713,11 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
   2. **alembic_version 不变**：自愈后 `alembic_version` 仍 = 原值（如 `p1a_publish_batch_id_v1`）——schema_bootstrap 只补列，⛔ 不改版本（与 §17.4.1-b ③「不替代 upgrade head」一致）；
   3. **幂等**：二次调用 `ensure_schema` → 返回空列表（无多余 DDL，不重复加列）→ 不报错；
   - **验收命令形态**：造历史库 → `pytest backend/tests/...历史库用例` → 三断言全绿；⛔ 1182 全量 passed 不算数（测试库全新，永远有列）。
+- **⑥-b ⭐ 空库启动断言（2026-10-28 指挥官追加，证伪生命周期顺序的真判据）**：
+  - **场景**：造**空库**（无任何表）→ 跑 app 启动 → 断言 `saved_keywords` 表存在 **且** 有 `organization_id` 列；
+  - **为什么能证伪顺序**：空库上 `create_all` 会**按当前模型**建出**带新列**的表 → 若自愈错误地放在 `create_all` **之后**，这条断言会显示「列存在（但那是 create_all 加的，不是自愈加的）」→ **假绿**；
+  - **区分手段**：看 `ensure_schema` 的**返回值**——空库场景下自愈发生在 create_all 之前 → `ensure_schema` 应返回**含 ALTER 的列表**（证明列是自愈补的）；若返回空列表但列存在（且是空库）→ 说明自愈未跑或顺序错 → 判失败；
+  - **已加入 @qa 用例要求**（指挥官转达）。
 - **⑦ 丙落地方案四条裁定（2026-10-28 指挥官问询，@backend 开工依据）**：
   1. **DDL 语句形态**：`ALTER TABLE ... ADD COLUMN`（SQLAlchemy 方言中立 `text()`，⛔ 禁 SQLite 专属语法）；
   2. **返回值语义**：`list[str]` 只放**实际执行的 DDL 描述**（如 `["ALTER TABLE saved_keywords ADD COLUMN organization_id INTEGER"]`）——空列表 = 无需变更，幂等判据 = 二次调用返回空列表，返回值可被门禁静态校验；
