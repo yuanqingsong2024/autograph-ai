@@ -10127,3 +10127,13 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐⭐⭐ **最危险点**：⭐⭐ 该假红**伪装成两个不同的门禁项失败**（第 ⑩ 道 + 第 ⑬a 道）⇒ ⭐⭐ 极易误判为「有人改坏了」⇒ ⭐⭐ 规则：**复跑前若报 `PRE_IMPORT_FAILED`/`ImportError`，先怀疑自己的跑法，再怀疑代码**
 - ⭐⭐ 权威跑法：`PYTHONPATH=<repo>:<repo>/autograph-content-sdk` + `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`；⛔ 不可继承 hermes 的 PYTHONPATH
 - ⭐⭐ 真实运行仓零写入**第四度**核验通过（`66abd42c`、MERGE_HEAD=NONE、状态与前三度逐字一致）
+
+## §227 —— ✅ 核销 @backend 读-E + 读-F（`a7bba215`）｜⭐⭐ 探针 v4（500 三分）｜🔴 读-G 未修
+- 落档提交：`d5c190c5`
+- ⭐⭐✅ **@backend `a7bba215` 全部核销通过，零订正**：⭐⭐ 读-E（`require_admin` 已是模块级真函数，依赖对象 = **绑定函数** ⇒ user→403 / admin→原样返回 / 匿名→**401** 非 500）｜⭐⭐ 读-F（`ai/usage/statistics` 匿名 401，探针 8→7）｜⭐⭐ 附带缺陷 2（`total_groups` ⇒ 三 strategy 结构逐一核实一致，⭐⭐ 全仓仅 MCP 一处 ⇒ 覆盖完整）
+- ⭐⭐ **全量 1275 passed / 0 failed / 34 skipped / 2 xfailed**（编排方独立实跑，⭐⭐ 与回执逐字一致）
+- ⭐⭐⭐ **探针 v4（`6b60de99`）已实现 PM 决策 50 裁 1**：⭐⭐ 新增 `scripts/known_benign_500_messages.txt`（独立清单，⭐⭐ 维护权 @qa）＋ 输出 `C1_GUARD_CRASH`（门禁断言 == 0）/ `C2_BENIGN` / `C3_USER_CRED_MISSING`（列出不断言）/ `BENIGN_500_KEYWORDS_LOADED`（⭐⭐ False ⇒ 分类失效 ⇒ 假红）
+- ⭐⭐⭐ **v4 鉴别力三组全红**（失败即变红，⭐⭐ 无静默假绿路径）：M1 改 500 文案为守卫崩溃型 ⇒ C1 0→1 ✅｜M2 清单清空 ⇒ 报警 + C1=1 ✅｜M3 清单缺失 ⇒ 报警 + C1=1 + LOADED=False ✅
+- ⭐⭐ **归属澄清**：⭐⭐ PM 决策 50 落点写「@qa 改探针 v3」，⭐⭐ 但该文件属编排方且 DM 已写「⛔ 不要改它」⇒ ⭐⭐ **编排方自己实现 v4**，⭐⭐ 交付【已验证判据】给 @qa 接门禁
+- 🔴 **读-G 仍未修**：⭐⭐ `a7bba215` 未改 `gsc_auth.py` ⇒ ⭐⭐ 假依赖探针仍报 `FAKE get_current_user_id @ gsc_auth.py:59` + 2 条 PROTECTED ⇒ ⭐⭐ **唯一剩余真缺陷（P0）**
+- ⭐⭐ 门禁第 7 道（决策 50 裁 2）：⭐⭐ 断言 A「白名单外**安全类** == 0」（⭐⭐ 现为 0）＋ 断言 B「白名单外 == 0」（⭐⭐ 需读-G 修完 `/connect`）⇒ ⭐⭐ 两断言**禁相加**
