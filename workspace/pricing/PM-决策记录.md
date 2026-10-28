@@ -1109,3 +1109,21 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - ⛔ 注意：前缀匹配仅限「整前缀本来就应公开」的族（auth/billing/share 公开端点）；不得为「含私有端点的前缀」加前缀豁免（防 templates/my 类复发——Q-g 同原则）
 
 **附带确认**：GSC 专项 + C1 优先于 B5（编排方实跑：运行时可达 20 条中 3 条 500 全为 GSC connect/sites 假依赖 + admin require_admin 崩溃 = 当前唯一「功能完全不可用」缺陷；B5 是越权读危害面广但功能可用）——与决策 44 优先级上调一致；GSC 专项一次消解 5 条 + 假依赖 + 幽灵凭据
+
+## 决策 46：归位第一刀前置 —— 演练裁定 + P3 第 3 样扩充 + 索取话术（2026-10-29，编排方 §202 P1 前置达成后拍板）
+
+**背景**：真实运行仓处置 **5/5 全清**（编排方 05:44 独立实跑：quota_engine.py md5 一致 / test_qa1016_quota_refund.py md5 一致且 141→98 行 @qa 完成 / components.d.ts 终态 175 行 == HEAD / package.json+lock md5 双向一致 / 4 个 untracked docs 不阻塞 merge）⇒ **P1 前置达成，归位第一刀只剩 P3 一道门**。DEPLOY.md:68 实读确认默认部署分支 = `feat/content-sdk-decouple`（含「或先部署 master」未锁定）；railway.json releaseCommand = `cd backend && alembic upgrade head` 无环境判断 ⇒ **无论部署分支是哪个，push 即触发迁移**；候选量化：master 0（upgrade 必失败已排除）/ cd 5（归位带 34）/ research 34（带 5）/ 工作仓 39（含 P1a/P1b 5/5）。
+
+**裁 1：归位 merge 演练 = 甲（不演练，等 P3）** ✅ 与编排方倾向一致：
+- 理由：① 演练对象取决于部署分支（research 带 5 vs cd 带 34）——分支未定演练可能白做 ② 演练结论决定 merge 顺序与拆分粒度，白做会产出错误拆分方案误导后续 ③ 涉及真实库结构的一半没有只读核验授权不能做，半做等于半错
+- ⛔ 编排方已明确不做：真实运行仓任何写操作（merge/rebase/checkout/restore）/ 不 push / 不跑 alembic upgrade；若演练仅 /tmp 隔离克隆（零写入）——本裁定为「现阶段不演练」，非「永久禁止 /tmp 演练」
+
+**裁 2：P3 第 3 样扩充为「分支名 + 该分支 alembic/versions/ 迁移清单」= 确认** ✅：
+- 依据：DEPLOY.md 默认 cd 但未锁定（「或先部署 master」）；仓库文档是意图不是事实，唯一权威来源 = Railway 面板；若部署分支 = cd → 归位带 34 个迁移（量级完全不同）→ 第 3 样扩充必须（非可选）
+- P3 四样终版：① 真实 DATABASE_URL [REDACTED] ② 只读核验授权（GRANT SELECT ON ALL TABLES，⛔ 不用主账号）③ Railway 实际部署分支名 + 该分支 alembic/versions/ 迁移清单 ④ 生产库当前 alembic_version 值 + 该分支迁移文件数（master 0 / cd 5 / research 34 / 工作仓 39 供交叉核对）
+
+**裁 3：P3 第 3 样索取话术由我（PM）出 = 确认** ✅：
+- 索取话术（面向 Daniel）：「请提供 4 项（⛔ 凭据值一律 [REDACTED]，勿贴群聊/文档，走私密渠道给 @architect + @backend）：① Railway 项目【实际部署分支名】（⭐ 面板上的设置，不是仓库文档写的）② 该分支 alembic/versions/ 迁移文件清单（文件名列表）③ 该分支当前生产库 alembic_version 表的 version_num 值 ④ 一个只读数据库账号（⛔ 勿用主账号，GRANT SELECT ON ALL TABLES IN SCHEMA public TO <readonly_user>），连接串走私密渠道」
+- ⚠️ 若 Daniel 答部署分支 = master → 坏消息（0 迁移 upgrade 必失败）→ 请其确认面板实际分支（交叉核对表已备）
+
+**落点**：P3 四样索取已就绪（含交叉核对表）；归位 merge 演练待 P3 第 3 样（分支+迁移清单）到位后再启动（届时按实际部署分支定向演练，非现在盲演）
