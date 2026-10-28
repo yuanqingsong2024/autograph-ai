@@ -743,7 +743,7 @@ async def get_writing_styles(current_user: dict = Depends(get_current_user)):
 
 
 @router.get("/config/types")
-async def get_content_types():
+async def get_content_types(current_user: dict = Depends(get_current_user)):
     """获取内容类型列表（单一来源：SDK ContentGenerator）"""
     types = get_content_generator().get_content_types()
 
