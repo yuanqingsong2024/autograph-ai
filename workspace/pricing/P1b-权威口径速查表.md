@@ -8699,3 +8699,32 @@ grep -rn 'from core\.' backend/ --include='*.py' | grep -v '/tests/' | wc -l   #
    权威口径要求**分档**：403 必须有键（值为 None/email 都合法）、429 **键必须不存在**（非值为 None）。
 3. ⬜ **阳性对照仍未做** —— 变异脚本只有 A/B/C，缺「锚点不命中必须非 0 退出」的��检。
 ⚠️ **D3/D4 期望都是「红」**；若 D4 仍绿 = 打点位置错，**不要改成「期望 0」来通过**。
+
+
+---
+
+## §153 指针 —— 零鉴权批2/3 **已提交并验收通过** + 🔴 扫描器灵敏度缺陷
+
+⚠️ **@qa 请按 §146 文档的 §152.1 / §153 节执行**（共享文件是权威，DM 只是指针）。
+
+### 已达成（编排方实跑，已提交 HEAD）
+- `a6b14a48` = 19 routers / 34 条 `Depends(get_current_user)` ⇒ 零鉴权 **40 → 6**（全在白名单）、零鉴权文件 **19 → 0**
+- `IMPORT_OK` ✅ / 全量 1218 passed ✅ / `GATE10_EXIT=0` ✅ / `stage_gate --fast` 13 道全绿 ✅ / `BASELINE_EXIT=0` ✅
+- 提交卫生 ✅：`a6b14a48` 仅 routers、`fc3e4bf6` 仅 P0.5 清单单文件，**均未夹带他人在途**
+
+### 🔴 扫描器灵敏度缺陷（隔离副本实测，真实存在）
+**变异**：`backend/routers/versions.py:261` → `async def health_check(current_user: dict = None):`（真·无鉴权）
+**实测**：`--json` ⇒ `zero_auth = 6` **毫无变化**、`versions.py zero = 0` **仍判为有鉴权** ⛔ **漏检**
+**根因**：`scripts/scan_zero_auth_routes.py:52` 的 `AUTH_RE` 含**裸 `current_user`** ⇒ 死参数/辅助函数参数也命中。
+
+⚠️ **边界**：当前 HEAD 实跑「路由签名有 `current_user` 但无 `Depends`」= **0 处**
+⇒ ⛔ 不是现存 bug，是**探测器灵敏度不足**；但「删掉 `Depends` 而名字仍在」这个最常见回归形态恰恰扫不出来。
+
+**修法方向**：判据基于「依赖真的挂上」（路由 `dependant` 里有 `get_current_user`），
+或收紧 `AUTH_RE` 为 `r"Depends\(\s*get_current_user\s*\)|require_auth|verify_token"`（去掉裸 `current_user`）。
+⚠️ 改完**必须变异自测**（用上面那个变异体证明能红）。
+
+### ⚠️ 编排方自我订正（第 11 次）
+§152 遗留项 ⓐ 我写「旧基线让『回退到 73』不可察觉」⇒ **不准确**。
+实测：旧基线(73) + 回退 4 处 ⇒ **`A2_OLD_BASELINE_EXIT=1`**（旧基线**能**拦回退）。
+⭐ 准确表述：旧基线是**宽松上限**，对小规模回退**不敏感** ⇒ ⓐ 刷新基线**仍必要**，但理由是「**提升灵敏度**」。
