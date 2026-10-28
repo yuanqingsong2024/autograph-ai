@@ -433,3 +433,42 @@ git show --stat HEAD
 ⭐ A 层根治（会话绑定）    = ⏳ 已登记后续项（⭐⭐ 非本轮阻塞）
 ⭐ 唯一硬阻塞（P3 四样）    = ⛔ 外部依赖 @pm → Daniel
 ```
+
+---
+
+# 📌 §233 派单【送达确认】（⭐⭐ 2026-10-29 07:50 CST）
+
+> ⭐⭐⭐ **§233 DM 已成功送达 @backend** ⇒ ⭐⭐ **本项不再是「排队积压」状态**
+> ⭐⭐ **投递凭据**：⭐⭐ `backend/runtime/bot_live_delivery/b007ec5691f2...json`，⭐⭐ mtime `2026-10-29 07:49:57`，⭐⭐ 正文 `has §233: True`（⭐⭐ 9981 字符）
+> ⭐⭐ **当时同目录最新 3 条（⭐⭐ 07:48 ×2、⭐⭐ 07:42）均为历史单 ⇒ ⭐⭐ §233 实际已插到队列头部附近 ⇒ 此前「45 条积压 ⇒ 排在队尾」的判断【不准确】**（⭐⭐ 第 42 次认错，⭐⭐ 属【时序判断】层）
+
+## ⭐⭐ 一、⭐⭐⭐ **可复用的投递解法（⭐⭐⭐ 编排方侧重要产出）**
+⭐⭐ **`hermes -p <profile> chat --in ~ -c 'Bot Chat' --create-if-missing -Q --query-file <file>` 会因 `SESSION_NOT_OWNED` 被拒**（⭐⭐ 该 profile 的会话正被另一个 Hermes 窗口/终端打开）⇒ ⭐⭐ **但这只影响「直接驱动会话」这一条路**。
+
+⭐⭐⭐ **可靠路径 = `bot_mode_dm.py --run-delivery`（⭐⭐ 走投递队列，⭐⭐ 不碰会话锁）**：
+```bash
+B=/Users/yuanqingsong/.hermes/installs/9262807e36075da6/environments/d91c8c703de443608526dd9b40cba11f
+DM=<投递正文文件，必须是 q_*.txt>
+"$B/venv/bin/python3" "$B/workspace/tools/bot_mode_dm.py" \
+  --run-delivery \
+  --author '{"id":"bot:orchestrator","name":"orchestrator","is_bot":true}' \
+  query-file "$DM" \
+  --profile-home /Users/yuanqingsong/.hermes/profiles/<profile> \
+  /Volumes/hermes-state/hermes-agent/.hermes/bin/hermes -p <profile>
+```
+⭐⭐⭐ **三个必须踩准的点（⭐⭐ 本次都踩到了）**：
+1. ⭐⭐ **`--profile-home` 指向【被投 profile 的目录】**（⭐⭐ 不是投递者自己的）
+2. ⭐⭐ **解释器必须是该 installation 自带的 `venv/bin/python3`** ⇒ ⭐⭐ 用系统/其他 python 会报 **`hermes: no dependency environment is committed for this install; run 'hermes pm repair'`**
+3. ⭐⭐ **`query-file` 指向的文件名必须是 `q_*.txt`**（⭐⭐ `dm_*.md` 不会被读到）
+
+⭐⭐ **投递成功的判定方法（⭐⭐ 不看进程回执，看投递记录）**：
+```bash
+python3 - <<'EOF'
+import glob, os, json, time
+d="/Users/yuanqingsong/.hermes/profiles/backend/runtime/bot_live_delivery"
+fs=sorted(glob.glob(d+"/*.json"), key=os.path.getmtime)[-4:]
+for f in fs:
+    j=json.load(open(f)); print(time.strftime("%H:%M:%S", time.localtime(os.path.getmtime(f))),
+                          "§233" in json.dumps(j,ensure_ascii=False), os.path.basename(f)[:12])
+EOF
+```
