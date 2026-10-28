@@ -719,6 +719,13 @@ def _message_contains_feature(message: str, quota_type: Any) -> bool:
 if _BackendQuotaExceededError is not QuotaExceededError:
     app.add_exception_handler(_BackendQuotaExceededError, quota_exceeded_handler)
 
+# P1b AC-46：契约异常统一 handler（可复用、测试与生产同源）——
+# @qa 测试自建 app 可 `from backend.core.contract_handlers import
+# register_contract_handlers; register_contract_handlers(app)` 一行接入。
+# 复用 from_error 产出 RFC7807 完整形态（与 Exception 兜底同形态，合法正确）。
+from backend.core.contract_handlers import register_contract_handlers
+register_contract_handlers(app)
+
 
 # 启动自检（所有 QuotaFeature × plan 均有限额键）
 from backend.services.quota_engine import run_quota_self_check
