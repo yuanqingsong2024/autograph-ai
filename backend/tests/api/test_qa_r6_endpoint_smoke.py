@@ -55,8 +55,8 @@ def test_create_tag_returns_real_id_and_put_content_tags(client):
 
     # BUG-031：PUT /contents/{id}/tags 真正走端点 + ON CONFLICT
     cid = db_manager.execute_insert(
-        "INSERT INTO generated_content (user_id, title, content, created_at, updated_at) "
-        "VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [1, "t", "c"])
+        "INSERT INTO generated_contents (user_id, title, content, status, created_at, updated_at) "
+        "VALUES (?, ?, ?, 'draft', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [1, "t", "c"])
     _ok(client.put(f"/api/v1/content/contents/{cid}/tags", params={"tag_ids": [tag_id, tag_id]}))
     _ok(client.put(f"/api/v1/content/contents/{cid}/tags", params={"tag_ids": [tag_id]}))  # 再替换一次
     links = db_manager.execute_query(

@@ -41,13 +41,12 @@ def stats_user(app):
 
 def test_stats_reflect_real_data(client, stats_user):
     uid = stats_user
+    ids = []
     for wc, st, ct in ((100, "published", "article"), (50, "draft", "article"), (30, "draft", "post")):
-        db_manager.execute_insert(
+        ids.append(db_manager.execute_insert(
             "INSERT INTO generated_contents (user_id, title, content, content_type, word_count, status, created_at, updated_at) "
-            "VALUES (?, 't', 'c', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [uid, ct, wc, st])
-    gc = db_manager.execute_insert(
-        "INSERT INTO generated_content (user_id, title, content, created_at, updated_at) "
-        "VALUES (?, 't', 'c', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [uid])
+            "VALUES (?, 't', 'c', ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)", [uid, ct, wc, st]))
+    gc = ids[0]  # BUG-040: publish_records 外键指向统一表，复用已有内容 id
     for plat in ("zhihu", "zhihu", "wechat"):
         db_manager.execute_update(
             "INSERT INTO publish_records (user_id, content_id, platform, status, created_at) "
