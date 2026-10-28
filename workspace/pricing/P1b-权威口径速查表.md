@@ -10057,3 +10057,12 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐⭐ 契约级推论（已交 @architect）：⭐⭐ 「未连接 ⇒ 返回 None」靠**工厂选择**保证，⭐⭐ 不靠调用方判 None ⇒ 否则必然出现死代码
 - ⭐⭐ @architect 唯一未完成项已派：① GSC 客户端按 user_id 取凭据（6 条）② 鉴权依赖不得写在 class body 内（6 条）
 - ⭐⭐⭐⭐ 新缺陷类（已落 skill）：⭐⭐ **同名工厂函数语义不同 ⇒ 判 None 的分支可能成死代码** ⇒ ⭐⭐ 静态审查看不出来，⭐⭐ 必须核实 factory 的返回契约；⭐⭐ 验收必须单独验「未连接 ⇒ 干净结果，非 500」
+
+## §219 —— ✅ 读-D 核销 ＋ 🔴🔴🔴 新发现 P0（/connect + /callback 假依赖 ⇒ 全体用户共用 user 1 凭据）
+- 落档提交：`f06d0e18`
+- ⭐⭐ ✅ **读-D 核销**（`28ecbedd`）：⭐⭐ 编排方独立实跑 —— 探针 `ANON_REACHABLE` 11 → **9**（−2 精确吻合）；⭐⭐ 「已登录但未连接」三路径单独实跑：`/sites`→`[]`、`/status`→`connected=False`、`/test`→`success:False`，⭐⭐ **零 500**
+- ⭐⭐ 形态差异（不返工，备案）：@backend 在路由层加 `os.path.exists` 预检查（行为等价、⭐⭐ 路径构造出现 3 处副本）⇒ 待 @architect 契约落地后自行对齐
+- ⭐⭐⭐⭐ **🔴🔴🔴 新发现 P0（读-G 新批次，2 条）**：`gsc_auth.py:59` 的 **假依赖 `get_current_user_id` 恒 `return 1`** ⇒ `/connect`(:74) 与 `/callback`(:142) 的 user_id 恒为 1 ⇒ ⭐⭐ **全体用户的 GSC 凭据都写到 `.gsc_token_1.json`**（互顶）+ ⭐⭐ **state 校验形同虚设**（恒 1 == 恒 1）+ ⭐⭐ `/callback`:199 `init_gsc_client` **写全局单例** ⇒ ⭐⭐ 实跑取证：匿名 `GET /connect` ⇒ `_oauth_states` 写入 `user_id=1`
+- ⭐⭐ 处置口径：`/connect` 改强制鉴权；`/callback` ⛔ 不改强制（会打断 OAuth 跳转）⇒ ⭐⭐ **删依赖、身份来自 `stored_state["user_id"]`**（state 由 `/connect` 写入真实 id）
+- ⭐⭐⭐⭐ **白名单澄清**：⭐⭐ `/callback` 公开 = 「不能靠 Authorization 头识别用户」，⭐⭐ ≠ 「可以免于身份绑定」⇒ ⭐⭐ **白名单登记的是路径，不是免于身份绑定**
+- ⭐⭐⭐ **第 34 次认错的同源新变体**：⭐⭐ 按【源文件】/【读侧】划分的批次 ⇒ ⭐⭐ 同一源文件内【不同用途】的路由（读侧已扫 ⇒ 写侧/OAuth 侧隐形）⇒ ⭐⭐ 新增批次维度：**按路由用途**
