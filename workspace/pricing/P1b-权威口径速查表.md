@@ -6052,3 +6052,59 @@ require_quota_500 → 503 服务暂时不可用                      ✅
 - **后端全量** = 1181 passed / 1 failed（PRAGMA 散文回归）/ 34 skipped / 2 xfailed
 - **前端** = 20 files / 240 passed / 3 skipped ✅
 - ⛔ **丙（`saved_keywords` 缺 `organization_id` 列）仍未开工** → 当前唯一生产级缺陷
+
+
+---
+
+## §106 本轮核销（2026-10-28 09:00~09:40）
+
+### 106.1 ⭐⭐⭐⭐⭐ 丙的「阻塞」是【假阻塞】—— 契约类交付在共享文件，不在 DM
+- @backend 的阻塞说明写：「@architect 的 `schema_bootstrap` 接口契约未到，⛔ 禁写两套，等契约」
+- ⭐⭐⭐⭐⭐ **但契约早就在共享文件里**：
+  - `a878def2` = `schema_bootstrap` 接口契约原文（我上轮已转他）
+  - `714eeafb` = §17.4.1-b⑥「丙验收判据」+ §17.4.3-c「守卫抽纯函数硬要求」
+- ⭐⭐⭐⭐⭐ **根因**：「等 @architect 回我」→ 契约类交付**在 commit 里，不在 DM 里** → 回执没来就被误判为「未到」
+- ⭐⭐⭐⭐⭐ **新判据**：遇到「等某角色的规格/契约」时，**先查 `git log --oneline -- <规格文件>`**，⛔ 不要等 DM
+- ⭐⭐⭐ **通用化**：⭐ **关键规格必须落在共享文件，DM 只是指针** —— 本轮 @backend 给 @qa 的 import 路径**也是错的 DM**（见 §106.3）
+
+### 106.2 ⭐⭐⭐⭐⭐ 守卫③ 的绕过口（URL 相等即可放行 DELETE 到生产库）
+- 现状（`quota_engine.py:830-836`）：`if not _test_url or _url != _test_url: raise`
+- ⭐⭐⭐⭐⭐ **绕过口**：把 `AG_TEST_DATABASE_URL` **设成生产库 URL** → 「URL 相等」成立 → **DELETE 打到生产库**
+- ⭐ **收紧判据**（@architect `714eeafb` §17.4.3-c，已采纳）：**URL 相等 且 URL 自身含显式测试标识**（`dbname` 小写含 `test` **或** host 含 `test`/`qa`/`tmp`；两者都不含 → raise）
+
+### 106.3 ⭐⭐⭐⭐⭐ @backend 给 @qa 的 import 路径【是错的】→ 照做直接 ImportError
+- 他给：`from backend.services.resource_quota import register_contract_handlers` → **ImportError ❌**
+- 真实：`from backend.core.contract_handlers import register_contract_handlers` → **OK ✅**（`backend/core/contract_handlers.py:56`）
+- ⭐ `resource_quota.py:703` 是**旧版位置，已删干净**（他那条回执基于 `2517f505` 过期快照）
+
+### 106.4 AC-46「不新建」结论已过时 → 现状合规，无需决策
+- ⭐ `register_contract_handlers` **已存在且在链**（`3ef5de8e`），`main.py:725-726` 已 import + 调用
+- ⭐ **我实跑 5 档形态全对**（生产 app）：
+```
+l : 403 PLAN_LIMIT_EXCEEDED    detail=True  details=True  plan='专业版' plan_id='pro' reset_at='2026-11-01'
+pq: 429 PLAN_QUOTA_EXCEEDED    detail=False details=False plan='专业版' plan_id='pro' reset_at='2026-11-01'
+f : 403 PLAN_FREEZED           detail=True  details=True  plan='专业版' plan_id='pro' reset_at='2026-11-01'
+n : 403 PLAN_NO_ORG            detail=True  details=True  plan='免费版' plan_id='free' reset_at='2026-11-01'
+i : 401 PLAN_IDENTITY_MISSING detail=True  details=True  plan='免费版' plan_id='free' reset_at='2026-11-01'
+```
+- ⭐⭐ **AC-46 目的（测试与生产同源）已达成** → ⭐ **从待办划掉，不需新决策**
+- ⭐⭐⭐⭐⭐ **新纪律**：「选型答复」类结论**会随实现进展失效** → ⭐ **必须标注「基于哪个快照」**，或写成「现状 + 是否仍需决策」
+
+### 106.5 @architect `714eeafb` 核销 ✅（三块全采纳）
+- **§17.4.1-b⑥ 丙验收判据**（历史库三断言：自愈生效 / `alembic_version` 不变 / 幂等二次返回空列表）+ ⭐⭐⭐ **原文自带**「⛔ 1182 全量 passed 不算数（测试库全新，永远有列）」→ **把「迁移类缺陷必须用历史库场景验证」写成了判据**
+- **§17.4.3-c 守卫抽纯函数硬要求**（`check_reset_safety(sqlite_path, db_type, alembic_version, test_pg_url) -> None`；**纯函数内禁 IO / 禁读 env**；5 个 parametrize 用例）→ ⭐⭐⭐⭐⭐ **一石三鸟**：① 变异自测落生产代码的纪律问题 ② 「门禁全绿 ≠ 门禁有效」→ CI 永久守护 ③ 守卫可被 @qa 独立审
+- **守卫③ URL 收紧判据**（见 §106.2）
+
+### 106.6 ⭐⭐⭐⭐⭐ @architect 采纳了「编号自解释」改造（@pm `720d7cb2` 同批）
+- AC-45 拆 v1 ⛔ / v2 ✅；AC-P2-01b 旧版标作废 → ⭐⭐⭐⭐⭐ **改的是机制，不是态度**（提醒式要求在「正文/回执两条独立写作路径」下必然复发）
+
+### 106.7 ⭐ 守卫抽纯函数后，**守卫的守护者应是 @qa 而非 @backend**
+- `backend/tests/` 属 @qa → ⭐⭐ **5 个 parametrize 用例最终应由 @qa 写或审**（实现与守护分离）
+- ⭐ 已向 @qa 提出
+
+### 106.8 本轮状态
+- **HEAD** = `b35f5c2f`（`@backend` 甲守卫 `b35f5c2f` + @architect `714eeafb` + @pm `720d7cb2` + @qa `f7a5da91` + 我 `49c4cb50`/`983a6673` 全在链）
+- **后端全量** = **1182 passed / 0 failed / 34 skipped / 2 xfailed** ✅（PRAGMA 散文回归已修 —— @backend 改 docstring 措辞，⭐ 正是我给的最小改动方案）
+- **前端** = 20 files / **240 passed** / 3 skipped ✅
+- **门禁** = **11/11 全绿**，`REAL_EXIT=0` ✅
+- ⛔ **唯一卡点 = 丙**（已派单开工，**非阻塞**）
