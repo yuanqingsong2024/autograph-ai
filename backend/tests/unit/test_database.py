@@ -325,7 +325,7 @@ class TestDatabaseInitialization:
         # 模拟init_database函数，使用无效连接
         def init_database():
             try:
-                engine = create_engine("postgresql://invalid:invalid@nonexistent:5432/db")
+                engine = create_engine("postgresql://invalid:invalid@127.0.0.1:1/db")
                 engine.connect()
                 return True
             except Exception:
