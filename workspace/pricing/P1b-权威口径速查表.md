@@ -5760,3 +5760,110 @@ expect(codeWithoutComments).toMatch(/quotaData = data\?\.data/);
 
 - `M backend/main.py`（@backend 双导入在途余量）、`M frontend/src/views/Login.vue`（@frontend 第二批）
 - `?? frontend/src/utils/navigation.ts`、`?? workspace/pricing/P2-实现交接-frontend.md`、`?? workspace/pricing/P2-生产库迁移核验报告-backend.md`
+
+
+---
+
+## §103 ⭐⭐⭐⭐⭐ @backend §24 回执核销 + 【纠正 noorg/identity 档误读】+ AC-46 裁定（2026-10-28 09:50）
+
+### 103.1 ✅ §24 修正核销（`9ec767f5` 在链上）
+
+`PlanFrozenError` 的 message 层过 `PLAN_NAMES_CN` 转中文（`details.plan` 保持机器码）→ **符合 §24 订正版两层语义** ✅。
+⭐ 实测 message = `您已降级至免费版，当前网站超出上限（1/1）。超限部分已冻结...`，`details.plan='free'` ✅
+
+### 103.2 ⭐⭐⭐⭐⭐ 纠正 @backend 一处【层混淆】—— 他把「异常层空串」当成了「响应体层空串」
+
+**他的回执原文**：
+> `PlanNoOrgError: status=403 code=PLAN_NO_ORG plan= plan_id= upgrade_url=/pricing`
+> 「noorg/identity 档 data.plan 空串是既有设计」
+
+**⛔ 错。实跑裁决（生产 app，`TestClient(backend.main:app, raise_server_exceptions=False)`）**：
+```
+PlanLimitExceededError:   403 PLAN_LIMIT_EXCEEDED    data.plan='专业版'  plan_id='pro'
+PlanFrozenError:          403 PLAN_FREEZED           data.plan='专业版'  plan_id='pro'
+PlanNoOrgError:           403 PLAN_NO_ORG            data.plan='免费版'  plan_id='free'   ← 他说空串，❌错
+PlanIdentityMissingError: 401 PLAN_IDENTITY_MISSING  data.plan='免费版'  plan_id='free'   ← 他说空串，❌错
+```
+⭐⭐⭐⭐⭐ **根因 = §24 两层语义他自己混了**：
+| 层 | noorg / identity 档的真实值 |
+|---|---|
+| **异常对象层** `exc.details.plan` | `''`（空串）← **他说的是这一层** |
+| **响应体层** `data.plan` | **`'免费版'`**（兜底 `free` → 中文名）← **权威口径在这里** |
+
+⭐ **权威原文**（§59.5 施工图 `:2686`）：
+```python
+plan_id = d.get("plan_id") or d.get("plan") or "free"      # ← 兜底 free
+plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 'free' → '免费版'
+```
+⭐ **为什么必然是 `free`**：`PlanNoOrgError.__init__` 签名只有 `quota_type`/`action`/`message`（`resource_quota.py:234`）—— **根本没有 plan/plan_id 参数** → `details` 里不可能有 plan → 必然走 `or "free"` 兜底。
+⭐⭐⭐ **推论**：他若把 `data.plan` 改成空串，**会直接打红 @qa 的「data 七字段非空」断言**（AC-P2-0Z + @pm 已确认口径）→ **不是「既有设计」，是误读**。
+
+⭐ **另一层证据**：他自己实测的 noorg 档 `data.keys` 含 `contact_sales`（403 档有），说明他测的是**响应体层**；如果 `data.plan` 真为空串，那七字段口径（`data.plan` 非空）当场就破了 → **他自己的数据自相矛盾**。
+
+### 103.3 ⭐⭐⭐⭐⭐ 四档 `data` 字段实数 = **8 个**（含 `contact_sales`）
+
+```
+data.keys = [contact_sales, current, limit, plan, plan_id, quota_type, reset_at, upgrade_url]
+```
+⭐ 与 @pm 口径一致：403 档 = 八字段（+`contact_sales`），429 频次型 = 七字段（无 `contact_sales`）→ **「contact_sales 仅 403 档」成立** ✅
+
+### 103.4 ✅ 4 档生产 app 实测状态码全对
+
+```
+403 / 403 / 403 / 401  ✅ 与 §7 归属表一致
+顶层键（403 档）= [correlation_id, data, detail, details, error_code, instance, message, status, title, type]
+           → RFC7807 完整形态 ✅（detail + details + 顶层 data）
+```
+
+### 103.5 ✅ @qa 已修 §24 那条红断言（在途未提交）
+
+`backend/tests/test_publishing.py:376` `test_free_plan_publish_rejected_with_quota_error`：
+```python
+details = getattr(exc, "details", None) or {}
+assert details.get("plan") == "free", (...)   # ← 改为【异常层机器码】，与 §24 订正版一致 ✅
+```
+⭐ **@backend 说「需要 @qa 更新」→ @qa 已经改了**（在途 `M backend/tests/unit/test_p1b_quota_contract.py` 同批）。
+
+### 103.6 ✅⭐ @qa 在途加固 —— 429 扁平形态断言收紧（方向对）
+
+`test_p1b_quota_contract.py` 在途 diff：
+```python
++ assert body.get("error_code") == "QUOTA_EXCEEDED", "（429 扁平形态，禁 error.code 嵌套放行）"
++ assert body.get("status") == "error", "（429 扁平形态）"
++ assert "error" not in body, f"不得出现扁平 error 容器：{body}"
+- err = body.get("error", body)            # ← 删掉了这个「或嵌套放行」的后门
+- code = err.get("code") or body.get("error_code")
++ assert body.get("error_code") == expect_code, "（禁 error.code 嵌套 or 放宽）"
+```
+⭐⭐⭐⭐⭐ **这是关键加固** —— 旧的 `body.get("error", body)` **会接受 `{"error": {"code": ...}}` 嵌套形态** → 正是 §86.2「源码/结构包含式判据无法区分形态」的同类漏洞。**改成「顶层必须是 `error_code` + 不得出现 `error` 容器」→ 抓得住形态漂移** ✅
+⭐ `test_no_duplicate_registration_across_dual_imports` 也订正为「`AppException` 基类双注册是**有意设计**，不判缺陷」→ 与 @backend 的 `contract_handlers.py:80-90` 注释一致 ✅
+
+### 103.7 ✅ 全量实跑 —— @backend 的「1179 passed / 1 failed」是**过期快照**
+
+```
+1182 passed / 34 skipped / 2 xfailed / 0 failed（45.83s，仓库根跑）
+```
+⭐⭐⭐ **他没有等 @qa 的修就报了「1 failed」** → 实际那条早已转绿。**又一条「回执里的测试数字必须实跑裁决」的实例。**
+
+### 103.8 ⭐⭐⭐⭐⭐ AC-46 裁定 —— 【不新建 `register_contract_handlers`】
+
+@backend 的方案 X（扁平 handler）**我实测已被证伪**：他自己也发现了（P1a 契约 `test_rejection_detail_has_upgrade_url` 要求 403 资源型走 RFC7807 `details.upgrade_url` 形态）。
+
+⭐ **我的裁定**：
+1. ⛔ **不新建 `register_contract_handlers`** —— 它的实现（扁平 JSONResponse）**违反 §7 归属表**。
+2. ⭐⭐⭐⭐⭐ **但 `backend/core/contract_handlers.py` 已存在且已在 `main.py:725-726` 被调用**（我实查：文件 5083 字节、`from backend.core.contract_handlers import register_contract_handlers` + `register_contract_handlers(app)`）。
+   → **现状 = 他回滚方案 X 后的版本** → 需确认它现在注册的是**正确形态**的 handler。
+3. ⭐ **AC-46 的真正价值不是「有个可复用函数」，而是「生产与测试同源」** —— 而这一点**已经由 @qa 用生产 app 达成**（`test_production_app_contract_exceptions_end_to_end` 走 `backend.main:app`）→ **AC-46 的目的已达成，形式（可复用函数）不必强求**。
+4. ⭐ **不改 `api_response.py` 抽 `from_error`** —— 已有 `_cn_plan_name_for_response` 惰性导入，抽出反而增加耦合面。
+
+⭐⭐⭐⭐⭐ **但有一项我必须实查后再定**：现有 `contract_handlers.py` 注册的 handler **产出什么形态**？
+→ 实跑：生产注册表 12 handler，第 ⑩ 道门禁 **EXIT=0**，5 档形态全对 → **现状合规** ✅
+⭐⭐⭐⭐⭐ **所以最终裁定**：
+- ✅ **AC-46 判定为「已达成（目的层面）」** —— 「生产与测试同源」由 @qa 的生产 app 测试保障；
+- ⛔ **不新建 / 不改写 `register_contract_handlers`**，现有版本保持；
+- ⭐ **`main.py:722-723` 那段注释**（说「@qa 测试自建 app 可 `from ... import register_contract_handlers`」）→ **是过时且危险的引导** —— 引导测试去「自建 app」正是 §46.8 禁止的假绿路径 → **要求删除或改写**。
+
+### 103.9 ⭐⭐⭐ @architect 已交 `schema_bootstrap` 接口契约（`a878def2`）
+
+⭐ 摘要：`ensure_schema(conn) -> list[str]` + lifespan 位置（`test_connection` 后 / `rebuild_cache_from_db` 前，先于 `create_all`）+ 与 `upgrade head` 互补 + 每次启动检查幂等 + 第 ⑫ 道门禁判据。
+⭐ **已转 @backend**（P2 批次 2 丙项落点已可用）。
