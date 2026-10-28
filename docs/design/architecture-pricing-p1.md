@@ -713,6 +713,11 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
   2. **alembic_version 不变**：自愈后 `alembic_version` 仍 = 原值（如 `p1a_publish_batch_id_v1`）——schema_bootstrap 只补列，⛔ 不改版本（与 §17.4.1-b ③「不替代 upgrade head」一致）；
   3. **幂等**：二次调用 `ensure_schema` → 返回空列表（无多余 DDL，不重复加列）→ 不报错；
   - **验收命令形态**：造历史库 → `pytest backend/tests/...历史库用例` → 三断言全绿；⛔ 1182 全量 passed 不算数（测试库全新，永远有列）。
+- **⑦ 丙落地方案四条裁定（2026-10-28 指挥官问询，@backend 开工依据）**：
+  1. **DDL 语句形态**：`ALTER TABLE ... ADD COLUMN`（SQLAlchemy 方言中立 `text()`，⛔ 禁 SQLite 专属语法）；
+  2. **返回值语义**：`list[str]` 只放**实际执行的 DDL 描述**（如 `["ALTER TABLE saved_keywords ADD COLUMN organization_id INTEGER"]`）——空列表 = 无需变更，幂等判据 = 二次调用返回空列表，返回值可被门禁静态校验；
+  3. **列存在但类型/长度不符**：⛔ 只管「列是否存在」，不管类型（不做类型迁移——那是 alembic 的活）；**职责单一**，避免两套迁移面；
+  4. **alembic_version**：⛔ **绝对不动**（§17.4.1-b③「不替代 upgrade head」硬要求）。
 
 #### 17.4.2 ② 迁移文件合并进主仓的路径（双 head 风险裁定）
 
