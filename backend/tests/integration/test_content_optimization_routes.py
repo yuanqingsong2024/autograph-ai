@@ -241,9 +241,15 @@ class TestContentOptimizationRoutesIntegration:
             f"配额不足应 403，实际 {response.status_code}"
         )
         body = response.json()
-        err = body.get("error", body)
-        assert err.get("code") == "PLAN_LIMIT_EXCEEDED" or body.get("error_code") == "PLAN_LIMIT_EXCEEDED", (
-            f"error_code 应为 PLAN_LIMIT_EXCEEDED：{body}"
+        # ⚠️ §62.8：禁 or 放宽——403 资源总量型 = RFC7807 形态，顶层 error_code 即契约
+        # key（keys 里没有嵌套的 code；error.code 嵌套形态会被 or 放行 → 抓不到响应体形态缺陷）
+        assert body.get("error_code") == "PLAN_LIMIT_EXCEEDED", (
+            f"顶层 error_code 应为 PLAN_LIMIT_EXCEEDED：{body}"
+        )
+        # ⭐ 形态分流断言（§66/§62.8）：403 = RFC7807 形态（有 detail + details + 顶层 data）；
+        # 429 频次型 = 扁平（只有顶层 data、无 detail）——两形态并存是合法契约
+        assert "detail" in body and "details" in body, (
+            f"403 资源总量型应为 RFC7807 形态（含 detail+details）：{sorted(body.keys())}"
         )
         data = body.get("data", {})
         for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
