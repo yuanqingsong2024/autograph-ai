@@ -8457,3 +8457,109 @@ scripts/p1b_contract_handler_check.py:9 / :203 / :277
    + contact_sales 在 429 档【键不存在】，不是值为 None
 ```
 ⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 判定标准：⭐ 【任何一处提到 data 字段，⭐ 都必须能回答「哪一档、多少个、哪些】。⭐** 答不上来，⭐ 就是不合格的措辞。⭐⭐**
+
+---
+
+## §144 · ⭐⭐⭐ 延迟回执复核 + 重复注册判据【假绿实锤】
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§144-延迟回执复核与重复注册判据假绿实锤.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ qa 的 `3ce31820` 是【10-28 08:35 的延迟回执】（⭐ 1182 = 旧快照，⭐ 当前 1218）；⭐ 3 处 `or` 放宽修复【正确且有价值】⭐；⭐ 第 4 项「判据收窄」经变异法实锤【假绿】—— ⭐ 真双导入形态下测试【仍然 passed】。⭐**
+
+### 144.0 ⭐⭐⭐⭐⭐ 交付性质判定
+| 项 | qa 自报 | 编排方核实 |
+|---|---|---|
+| ⭐ 提交 | ⭐ `3ce31820` | ✅ **已在 HEAD 链上**（IS_ANCESTOR） |
+| ⭐ 提交时刻 | ⭐ 未写 | ⭐⭐ **10-28 08:35**（⭐ 比本轮基线早 **17 小时**）⭐ |
+| ⭐ 全量 | ⭐ 1182 passed | ⭐⭐ **旧快照**。⭐ 当前 **1218 passed / 0 failed / 34 skipped / 2 xfailed** ⭐ |
+| ⭐ quota_contract | ⭐ 16 passed | ⭐ 当前 **17 passed** ⭐ |
+| ⭐ 门禁 | ⭐ REAL_EXIT=0 | ✅ 编排方独立实跑 **GATE10_EXIT=0** ✅ |
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 数字差异【不是回归】，⭐ 是【快照差】。⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 【本轮再次踩到 `agent-handoff-timing-pitfall`】：⭐ 回执【无提交时刻】时，⭐ 第一件事是查它落在链上的【位置】，⭐ 而不是直接核对它报的数字。⭐⭐**
+
+### 144.1 ⭐⭐⭐⭐⭐ 交付逐项复核
+⭐ **① 三处 `or` 放宽修复（⭐ `:169` / `:379` / `:463`）—— ⭐⭐⭐ 【正确且有价值】⭐⭐⭐ ✅ 核销**
+⭐⭐ `or` 放宽意味着【扁平形态只要嵌套在 `error.code` 里也能过】⇒ 【无法区分 403 RFC7807 与 429 扁平】。⭐ 改为【只认顶层 `error_code`】+【禁 `error` 容器】⇒ 这正是 §62.8「两形态并存」的判据本体。
+
+⭐ **② 「重复注册判据收窄」—— ⭐⭐⭐⭐⭐ 【判据本身假绿，⭐ 且理由陈述与代码事实不符】⭐⭐⭐⭐⭐ ⛔ 退回重做**
+
+⭐⭐ **qa 的理由陈述**：⭐「@backend `contract_handlers.py` **有意双注册** AppException（⭐ 注释 :80-90 明说）」
+⭐⭐ **编排方实跑注册表（⭐ 生产 app）：⭐**
+```
+backend.core.exceptions.QuotaExceededError    -> quota_exceeded_handler
+backend.core.exceptions.AppException          -> _contract_base_handler
+```
+⭐⭐⭐⭐⭐ **⇒ 【只有一份】，⭐ 【没有任何双注册】。⭐** 而 `contract_handlers.py:80-90` 注释写的是【相反】的话：⭐「§74 防御评估：⭐ **不加**「core.exceptions.AppException 同时注册」防御 ⭐ → 真解 = 统一导入基准」
+⭐⭐⭐⭐⭐ **⇒ qa 把【「不加防御的决策理由」】误读成了【「有意双注册的事实描述」】。⭐（⭐ 与 §143 同族：⭐ 注释语义误读。⭐）**
+
+### 144.2 ⭐⭐⭐⭐⭐ 决定性证据 —— 收窄后的判据【假绿】（⭐ 变异法）
+⭐⭐ 【核心问题】：⭐ 判据用【模块名字符串】`"core.exceptions" in module` 识别「双份」，⭐ 而【双导入的本质是「同一份源码的不同模块对象」】，⭐【与模块叫什么名字无关】。
+
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 【历史事实】：⭐ §74 动作①② 已把双导入路径【彻底根治】—— ⭐ 全仓只剩 `backend/core/exceptions.py` 一份，⭐ `core.exceptions` 这个别名【已不存在】。⭐⭐ ⭐**
+⭐⭐⭐⭐⭐ **⇒ 「双导入」若复发，⭐ 形态必然是【新增一份物理文件】（⭐ 如 `backend/exceptions.py`），⭐ 其模块名 = `backend.exceptions` —— ⭐【不含】`core.exceptions` 子串。⭐**
+
+⭐⭐ 变异 G 注入（⭐ 复原 §74 事故前形态）：⭐ `cp backend/core/exceptions.py backend/exceptions.py` + 注册 core 份 `QuotaExceededError`
+⭐⭐⭐⭐⭐ **⭐⭐ 测试结果：⭐⭐⭐ 1 passed ⭐⭐⭐ ⇒ 【假绿确认】⭐⭐⭐ —— 注册表里【确有两份 `QuotaExceededError`】，⭐ 而测试【看不到它们】。⭐⭐**
+
+⭐⭐⭐⭐⭐ **【根因逐字拆解】：⭐**
+```
+backend.core.exceptions → "core.exceptions" in module = True  → 收集
+backend.exceptions      → "core.exceptions" in module = False → 【跳过】
+⇒ names = {"QuotaExceededError": {"backend.core.exceptions"}} ⇒ len(mods)==1 ⇒ dup 为空 ⇒ 恒绿
+```
+
+### 144.3 ⭐⭐⭐⭐⭐ 三个变异的抓取矩阵（⭐ 编排方实测）
+| 变异 | 构造 | 当前判据 | 内容哈希判据（⭐ 建议） |
+|---|---|---|---|
+| ⭐ E | 同源码，⭐ 模块名**含** `core.exceptions`（`exceptions_alias.py`） | ⭐ FAILED ✅ | ⭐ FAILED ✅ |
+| ⭐ F | 同源码，⭐ 新模块名 `exc_dup.py` | ⭐ 1 passed ❌ | ⭐ FAILED ✅ |
+| ⭐ G | ⭐ **物理副本** `backend/exceptions.py` | ⭐ 1 passed ❌ | ⭐ FAILED ✅ |
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 【关键区别】：⭐ 变异 F 是【同源码的新模块名】，⭐ 变异 G 是【物理副本】——⭐⭐⭐⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 而【真实双导入】= 物理副本（⭐ 两份文件），⭐ ⇒ 判据必须基于【源码内容】，⭐【不能】用【路径】也【不能】用【模块名】。⭐⭐ ⭐**
+
+### 144.4 ⭐⭐⭐⭐⭐ 建议判据（⭐ 可直接采用）
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 【不要】用「文件路径」分组 —— ⭐ 实测【抓不住】变异 G（⭐ 两份物理副本路径不同）。⭐⭐ ⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 【用「类名 + 源码内容哈希」】：⭐⭐ ⭐**
+```python
+import hashlib, inspect
+
+def _logical_key(cls) -> str:
+    # 逻辑类标识：类名 + 其源码内容的哈希。
+    # 同一份源码被当作两个模块对象导入时，内容哈希相同 ⇒ 逻辑同一类。
+    try:
+        src = inspect.getsource(cls)
+    except (OSError, TypeError):
+        src = getattr(cls, "__name__", "")
+    return f"{getattr(cls, '__name__', '')}:{hashlib.sha256(src.encode()).hexdigest()[:12]}"
+
+groups = {}
+for cls in m.app.exception_handlers.keys():
+    if getattr(cls, "__name__", "") == "QuotaExceededError":
+        groups.setdefault(_logical_key(cls), set()).add(cls.__module__)
+
+dup = {k: mods for k, mods in groups.items() if len(mods) > 1}
+assert not dup, f"同一逻辑 429 类在多个模块对象下各注册一份：{dup}"
+```
+
+### 144.5 ⭐⭐⭐⭐⭐ 派单（⭐ @qa，⭐ §143 派单的新增一环）
+⭐⭐ 【必须做】3 件事：⭐
+⭐⭐ **① 修判据** —— ⭐【删掉】`if "core.exceptions" in module` 这个【模块名字符串】条件，⭐ 改成按【逻辑类】分组（⭐ 推荐内容哈希版）。⭐ ⛔【不要】改成按【文件路径】分组 —— ⭐ 实测【抓不住】变异 G。⭐
+⭐⭐ **② 修 docstring** —— ⭐【删掉】「AppException 基类的双导入路径双注册是**有意设计**」这句（⭐ 与代码事实不符），⭐ 替换为 §144.4 的准确表述。⭐
+⭐⭐ **③ 加变异 E/F/G** —— ⭐⭐ 三个变异的【期望】都是【该测试 FAILED】；⭐ 若某个没红，⭐ 说明注入没生效或判据没覆盖 —— ⭐【不要】把期望改成 passed 来"通过"。⭐
+
+### 144.6 ⭐⭐⭐⭐⭐ @qa 当前全部待办（⭐ 3 件，⭐ 可并行）
+| # | 任务 | 依据 | 优先级 |
+|---|---|---|---|
+| ⭐ 1 | ⭐⭐⭐ **补 2 个字段断言 + 变异 D**（⭐ 门禁 tuple 6→7 + `contact_sales` 分档） | ⭐ §141.5 / §143 | ⭐⭐⭐ **最高**（⭐ 改变守护能力）⭐ |
+| ⭐ 2 | ⭐⭐ **补变异 D 的阳性对照**（⭐ 锚点不命中必须报错退出） | ⭐ §141.6 | ⭐⭐ 中 |
+| ⭐ 3 | ⭐⭐ **修重复注册判据 + 加变异 E/F/G** | ⭐⭐ **§144** ⭐⭐ | ⭐⭐ 中 |
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 优先级理由：⭐ 任务 1 是【门禁能不能抓住未来缺陷】；⭐ 任务 3 是【一个已经恒绿的断言】。⭐⭐ ⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ ⭐ 但任务 3 【必须做】——⭐ 一个【永远绿的断言】比【没有这个断言】更危险：⭐ 它让读者以为「双注册已被守护」。⭐⭐ ⭐**
+
+### 144.7 ⭐⭐⭐⭐⭐ 当前状态（⭐ 编排方实跑）
+```
+后端全量 1218 passed/0failed/34skipped/2xfailed (44.81s) ✅
+quota_contract 17 passed ✅  门禁⑩ GATE10_EXIT=0 ✅  门禁fast FAST_EXIT=0 ✅
+变异自测 MUT_EXIT=0(A绿B红C红) ✅ ←仍缺变异D   卫生0 ✅  审计0 ✅
+工作区 仅 qa 在途 M ✅   隔离副本零残留 ✅
+```
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 本轮裁决：⭐ qa 的 `3ce31820`【3 处 `or` 放宽修复核销】⭐；⭐【第 4 项判据收窄】⭐ → ⭐ **不核销，⭐ 退回重做**（⭐ 变异 G 实锤假绿 + 理由陈述与代码事实不符）。⭐⭐**
