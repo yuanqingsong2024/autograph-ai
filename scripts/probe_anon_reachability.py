@@ -1,4 +1,14 @@
-"""匿名可达性探针 v4（编排方权威产出 · §198.1 起）—— 运行时行为判据。
+"""匿名可达性探针 v5（编排方权威产出 · §198.1 起）—— 运行时行为判据。
+
+⭐⭐⭐⭐ v5 升级（⭐⭐ PM 决策 51 裁 1 / §229）：⭐⭐⭐⭐ 加【结构性守卫依赖判据】GUARD_DEP_VIOLATION
+  ⭐⭐ 决策 51 裁 1 = 门禁断言形态从「C1_GUARD_CRASH == 0（文案分类）」改为
+  ⭐⭐⭐⭐ 「GUARD_DEP_VIOLATION == 0（结构性，不靠文案匹配）」＋ 500 三分降为【监控清单】
+  ⭐⭐ 判据原理（⭐⭐ §228 最小复现 + §229 真实历史版本复现，两次独立确认）：
+      守卫依赖对象若是【staticmethod / classmethod 描述符】⇒ 描述符未绑定
+      ⇒ FastAPI 视为同步 callable ⇒ coroutine 未 await ⇒ 500
+  ⭐⭐⭐⭐ 该判据【结构性】：⭐⭐ 不依赖响应文案、⭐⭐ 不依赖状态码、⭐⭐ 静态可判
+  ⭐⭐⭐⭐ 且已实测鉴别力：⭐⭐ 修复形态 0 违例 / ⭐⭐ 历史缺陷形态 4 违例（报红 ✅）
+  ⭐⭐⭐⭐ ⭐⭐ 注意：⭐⭐ 判据必须限定【鉴权守卫】节点 —— ⭐⭐ 否则同步依赖（get_db 等）会大量误报
 
 ⭐⭐⭐⭐ v4 升级（⭐⭐ PM 决策 50 裁 1 / §227）：⭐⭐ 500 的 C1/C2 分类
   ⭐⭐ v3 只报「500 = 可达」，⭐⭐ 但 500 有【三种成因】（§211）：
@@ -78,6 +88,22 @@ WHITELIST_EXACT = (
 BENIGN_500_KEYWORDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                         "known_benign_500_messages.txt")
 
+#: ⭐⭐⭐⭐ v5：鉴权守卫节点名集合（⭐⭐ 决策 51 裁 1 结构性判据的适用范围）
+#: ⭐⭐ 只对【这些】节点及其直接子依赖做描述符检查 ⇒ ⭐⭐ 避免同步依赖（get_db 等）误报
+GUARD_DEP_NAMES = frozenset({
+    "get_current_user",
+    "get_admin_user",
+    "require_admin",
+    "get_current_organization",
+    "get_organization_member",
+    "require_role",
+    "require_owner",
+})
+
+#: ⭐⭐ v5：需要判定「是不是描述符」的依赖对象类型（⭐⭐ ★★ 精确条件 ★★）
+#: ⭐⭐ 同类内定义的 staticmethod / classmethod ⇒ 未绑定 ⇒ coroutine 未 await ⇒ 500
+DESCRIPTOR_TYPES = (staticmethod, classmethod)
+
 #: ⭐⭐ 带参路由的占位符候选值（⭐⭐ v3 新增 ⇒ 修 §210 覆盖缺口）
 #: ⭐⭐ 依次尝试，⭐⭐ 取【第一个非 404/405】的响应；⭐⭐ 全是 404/405 ⇒ 判据不可判
 PLACEHOLDER_VALUES = ("1", "999999999", "test-probe-slug")
@@ -134,6 +160,57 @@ def extract_500_text(payload) -> str:
     return " ".join(parts)
 
 
+def _dep_name(call):
+    """⭐⭐ 取依赖对象的名字（函数 / 描述符 / 实例 都能取到可读名）。"""
+    return getattr(call, "__name__", None) or type(call).__name__
+
+
+def _is_descriptor(call) -> bool:
+    """⭐⭐ 该依赖对象是否是【未绑定的描述符】（staticmethod / classmethod）。"""
+    return type(call) in DESCRIPTOR_TYPES
+
+
+def scan_guard_dep_violations(app):
+    """⭐⭐⭐⭐ v5：结构性【守卫依赖对象身份】扫描（⭐⭐ PM 决策 51 裁 1）。
+
+    ⭐⭐⭐⭐ 判据：⭐⭐ 鉴权守卫节点（或其直接子依赖）若是【未绑定的 staticmethod/classmethod
+    ⭐⭐ 描述符】⇒ FastAPI 视为同步 callable ⇒ coroutine 未 await ⇒ HTTP 500
+    ⭐⭐⭐⭐ ⇒ 这是【结构性】判据：⭐⭐ 不靠响应文案、不靠状态码
+
+    ⭐⭐ 返回 (violations, guards_seen)：
+      violations  = [{"route","kind","guard","dep","repr"}]  ⭐⭐ 门禁断言 == 0
+      guards_seen = 实际扫到的守卫名集合（⭐⭐ 用于确认判据【有覆盖面】，⭐⭐ 不是空扫）
+    """
+    from fastapi.routing import APIRoute
+
+    violations = []
+    guards_seen = set()
+
+    def walk(node, route):
+        name = _dep_name(node.call)
+        if name in GUARD_DEP_NAMES or name.startswith("require_"):
+            guards_seen.add(name)
+            if _is_descriptor(node.call):
+                violations.append({
+                    "route": route, "kind": "GUARD_IS_DESCRIPTOR",
+                    "guard": name, "dep": name, "repr": repr(node.call)[:200],
+                })
+            for child in node.dependencies:
+                if _is_descriptor(child.call):
+                    violations.append({
+                        "route": route, "kind": "DEP_IS_DESCRIPTOR",
+                        "guard": name, "dep": _dep_name(child.call),
+                        "repr": repr(child.call)[:200],
+                    })
+        for child in node.dependencies:
+            walk(child, route)
+
+    for r in app.routes:
+        if isinstance(r, APIRoute):
+            walk(r.dependant, getattr(r, "path", "?"))
+    return violations, sorted(guards_seen)
+
+
 def is_whitelisted(path: str) -> bool:
     """⭐⭐ 路径是否在白名单（公开原则）。"""
     if path in WHITELIST_EXACT:
@@ -185,6 +262,9 @@ def main() -> None:
 
     routes = [r for r in app.routes if isinstance(r, APIRoute)]
     client = TestClient(app)
+
+    # ⭐⭐⭐⭐ v5：结构性守卫依赖判据（⭐⭐ 决策 51 裁 1：门禁断言形态）
+    guard_violations, guards_seen = scan_guard_dep_violations(app)
 
     keywords, kw_loaded = load_benign_500_keywords()
     if not kw_loaded:
@@ -284,6 +364,14 @@ def main() -> None:
     print("BENIGN_500_KEYWORDS_LOADED =", kw_loaded,
           "  ⭐⭐ 清单是否成功加载（False ⇒ 分类失效 ⇒ 门禁会假红）")
     print()
+    print("⭐⭐⭐⭐ GUARD_DEP_VIOLATION =", len(guard_violations),
+          "  ⭐⭐⭐⭐ 结构性守卫依赖判据（⭐⭐ 决策 51 裁 1）⇒ 门禁断言 == 0")
+    print("  ⭐⭐ 守卫覆盖 =", guards_seen,
+          "  ⭐⭐ 空列表 ⇒ 判据【空扫】⇒ 结论无效（不是「无违例」）")
+    for it in guard_violations:
+        print("  GVIOL", it["route"], it["kind"], it["guard"], "->", it["dep"],
+              "|", it["repr"])
+    print()
     print("COVERAGE_GAINED =", len(coverage_gained),
           "  ⭐⭐ v3 多占位值 ⇒ 带参路由首次被覆盖（⭐⭐ §210 覆盖缺口）")
     for it in coverage_gained:
@@ -301,7 +389,10 @@ def main() -> None:
                        "c1_guard_crash": c1_guard_crash,
                        "c2_benign": c2_benign,
                        "c3_user_cred_missing": c3_user_cred_missing,
-                       "benign_500_keywords_loaded": kw_loaded},
+                       "benign_500_keywords_loaded": kw_loaded,
+                       "guard_dep_violation": guard_violations,
+                       "guard_dep_violation_count": len(guard_violations),
+                       "guards_seen": guards_seen},
                       fh, ensure_ascii=False, indent=1)
         print("WROTE", path)
 
