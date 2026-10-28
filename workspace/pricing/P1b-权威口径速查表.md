@@ -8597,3 +8597,53 @@ qa 守卫 **13 passed**；**变异 I**（PG 分支静默 return）→ **4 failed
 （误删 `main.py:740` 注册）→ 新守卫 FAILED ✅ **且** `GATE10_EXIT=1` ✅ ⇒ 核销。
 
 详见 `workspace/pricing/§145-P2批次2甲乙派单错误更正.md`。
+
+
+---
+
+## §146 P2 零鉴权批 2 派单 + P0.5 清单两处事实订正
+
+**零鉴权现状（实跑）**：`80 文件 / 535 路由 / 带鉴权 495 / 零鉴权 40 / 零鉴权文件 19`。
+决策 35 的 73 条基线已过时 —— 批 1（33 条）已完成（`2cdba299`）。
+
+**批 2（16 条，已派 @backend）**
+| 文件 | 条数 | 端点（行号） |
+|---|---|---|
+| `monitoring.py` | 6/6 | GET health_check(:60)/get_metrics(:119)/get_cost_summary(:150)/get_alerts(:181)/get_system_info(:213) + **POST reset_metrics(:279)** |
+| `seo_api_config.py` | 5/5 | GET get_all_api_configs(:56)/get_api_config(:81)/check_api_status(:107)/get_setup_guide(:124)/list_providers(:141) |
+| `trending.py` | 5/6 | GET get_trending_topics(:109)/get_available_sources(:204)/health_check(:235) + **POST refresh_trending_topics(:295)**/get_keyword_trends(:329) |
+
+标准写法（与批 1 同构）：`current_user: dict = Depends(get_current_user)`
+（`from backend.middleware.auth_middleware import get_current_user`）。
+⚠️ 依赖写在**函数签名参数**里 —— 扫描器是「装饰器下方 14 行窗口」粗判，
+router 级依赖/装饰器会被误判为仍有零鉴权。
+
+**批 3（24 条）等 @pm 裁定 11 条 health_check 是否公开**。
+⭐ 机制发现：`scan_zero_auth_routes.py` 白名单是**文件级**（`PUBLIC_ROUTES` dict，仅 3 项）
+**无行级能力** ⇒ 白名单一加就**整文件放行** ⇒ 批 3 取「整文件加鉴权」，不动白名单。
+
+**事实订正一：仓级统一导入前缀「44 处/34 文件」→ 实际 7 处，生产不触发**
+```bash
+grep -rn 'from core\.' backend/ --include='*.py' | grep -v '/tests/' | wc -l   # → 7
+```
+7 处全在 `try/except ImportError` 回退内（`main.py:638` / `compat_db.py:42,227` /
+`database_config.py:106` / `settings.py:10`（仅 docstring）/ 2 个 `backend/scripts/`）。
+**生产 app 实测**：`sys.modules` 中 `core.*` = **空列表**；`settings` / `db_manager` 各单一实例
+⇒ **isinstance 失配 → 500 风险已实际消除**。
+对照实验：人为同 import 两路径 → `is`=False、实例 id 不同 ⇒ 机制成立但生产不触发。
+⇒ ⭐ **⑬a 门禁静态扫 `from core.*` 会误报 7 处** ⇒ 派 @architect 改判据：
+(a) 运行时（生产 app 启动后断言 `sys.modules` 无 `core.*` 键，编排方倾向）/ (b) 静态+AST 豁免。
+⚠️ (a) 必须在**生产 app 导入上下文**跑，不能在 pytest 夹具跑（conftest 改 sys.path）。
+
+**事实订正二：批次 1 第 7 项「前端配置双源」已完成**
+`frontend/components.config.mjs` 存在；`vite.config.mjs:7` 与 `vitest.config.mts:8`
+均 import 它 ⇒ `rg -c "components.config" ...` = **2 已达成**。
+
+**@qa 3 件合并清单**（替换此前 3 份独立派单）
+① 【最高】门禁 `:289` 断言 tuple 补 `reset_at`（两档）+ `contact_sales`（仅 403 档）；
+   变异 D 打 `backend/models/api_response.py:565/571` ⇒ `REAL_EXIT=1`；变异 D2（只删 reset_at）也须红
+② 【中】变异脚本阳性对照：锚点未命中 ⇒ 非 0 退出
+③ 【中】重复注册判据改按「类名 + `inspect.getsource` 内容哈希」分组 + 变异 E/F/G 全 FAILED
+   ⚠️ 按**文件路径**分组抓不住变异 G（物理副本路径不同）⇒ 只能用内容哈希
+
+详见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md`。
