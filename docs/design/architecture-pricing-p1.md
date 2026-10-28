@@ -699,6 +699,16 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - **修法 A + B 并存**：A = `alembic upgrade head`（保证 alembic_version 正确）；B = schema_bootstrap 自愈（保证**任何未跑迁移的库都能自愈**）——**不假设生产库跑过迁移**（.env host 占位符、无凭据未核验）；
 - **可验证判据**（指挥官 §69.1/§67.3 教训）：① 造一个无 organization_id 列的库（模拟历史库）→ 启动 app → `PRAGMA table_info` 有该列；② 正常库启动 → 无多余 DDL；③ 单测：`schema_bootstrap` 幂等（重复调用不重复加列）。
 
+#### 17.4.1-b schema_bootstrap 接口契约（2026-10-28 指挥官问询裁定，供第 ⑫ 道门禁）
+
+- **① 函数名 + 签名**：`ensure_schema(conn) -> list[str]`——入参为 SQLAlchemy 可执行连接（与 `sa.inspect(conn)` 兼容；`db_manager` / Session / Engine 均可传，函数内部统一 `conn.execute(text(...))`）；**返回本次实际执行的 DDL 语句列表**（空列表 = 库已是最新、零自愈）——返回值供测试断言与门禁观测「本次是否发生了自愈」；⛔ 不抛异常表示成功，异常上抛由 lifespan 记录。
+- **② lifespan 调用位置**：在 `db_manager.test_connection()` **之后**、`engine.rebuild_cache_from_db()` **之前**（`main.py:199` 与 `:227` 之间）——理由：`rebuild_cache_from_db()` 读 `quota_usage` 表（`quota_engine.py:359`），历史库若缺该表/缺列会在重建时失败；schema_bootstrap 必须先确保表/列存在。**同时要先于** `create_all` 分支（`:237` 开发/测试环境 `init_database()` 之前）——create_all 会按当前模型建表（含 organization_id），若在其后自愈就永远发现不了历史库缺列。
+- **③ 与 `alembic upgrade head` 的关系**：**互补不冲突**——A（upgrade head）负责 `alembic_version` 正确 + 完整 schema；B（schema_bootstrap）负责**已跑过 A 之前的历史库**的最短自愈路径（只补缺列，不做完整迁移）。两者顺序：
+  - 生产：`validate_production_migrations()`（`main.py:241` 已存在，确保单 head）→ Daniel 授权窗口执行 `upgrade head` → 正常启动；若生产库因故未跑迁移 → schema_bootstrap 补缺列使应用可用（**但这不替代 upgrade head**——`alembic_version` 仍停在旧版本，后续需 Daniel 授权补跑）；
+  - 开发/测试：create_all 建全量新库 → schema_bootstrap 运行时判列全存在 → 零 DDL（幂等）；历史库（create_all 之前的旧库）→ schema_bootstrap 补缺列。
+- **④ 幂等性**：**每次启动都检查**（不做「只跑一次」的版本标记）——理由：① `sa.inspect` 判列存在成本极低（启动一次）；② 「版本标记只跑一次」需要额外状态表/字段，本身又是新的迁移面；③ 每次检查天然幂等（无列 → 加列；有列 → 跳过），满足 §17.4.1 判据③。**自愈动作本身幂等**：`ALTER TABLE ... ADD COLUMN` 只在列不存在时执行（inspect 先行），重复启动不重复加列。
+- **⑤ 与双导入顺序（§17.4.4）**：schema_bootstrap 模块从第一行用 `from backend.core.schema_bootstrap import ensure_schema`（单一 `backend.core.*` 形态，其内部依赖也全 `backend.core.*`）——不让它成为双导入第 38 个文件；第 ⑫ 道门禁（历史库缺列自愈守卫）判据 = 造无列库 → `ensure_schema` 返回含 `ALTER TABLE` 的列表 → 再调用返回空列表（幂等）；⛔ 失败路径自测用临时目录副本，禁改工作区。
+
 #### 17.4.2 ② 迁移文件合并进主仓的路径（双 head 风险裁定）
 
 - **实跑结论：不会产生多 head**——worktree 链 `geo_mentions_sentiment_v1（主仓 head）→ p1a_publish_org_id_v1 → p1a_org_ownership_v1 → p1a_publish_batch_id_v1 → p1b_quota_usage_v1 → p1b_saved_keywords_org_v1`，**down_revision 完美衔接主仓 head**，合并后 `alembic heads` 仍 = 单一 `p1b_saved_keywords_org_v1`；
