@@ -163,4 +163,91 @@ grep -n 'def get_current_user' backend/middleware/auth_middleware.py
 
 ---
 
-*本契约由 @architect 依 §196.1 缺陷派单产出；基线 `ee4d0af5`；零代码改动；@pm 裁方案（甲/乙）后 @backend 落地。*
+## 8. ⭐ 契约补口径 ①：GSC 客户端必须按 user_id 取凭据（决策 49 裁 2，§214 落点）
+
+> **背景事实（实读 `backend/services/google_search_console.py` 确认）**：仓内**本来就有**正确的按用户取法——`:517 get_gsc_client_for_user(user_id)` / `:546 get_gsc_client_safe(user_id)`（MCP 集成 `backend/mcp_integration/tools/google_search_console.py:45/:104/:170/...` 已在用 `get_gsc_client_safe(user_id)`）⇒ 问题不是「不存在」，是 **gsc_auth.py 路由层未使用**（曾直接用全局单例）。**串号链实证**：`init_gsc_client()`（:536-543）**写全局单例 `_gsc_client`** ⇒ 用户 A 调 `/status`（旧版 init 落点）污染单例 ⇒ 用户 B 调 `/sites`（旧版 `get_gsc_client()` = 全局单例）→ 拿到 A 的站点。
+
+### 8.1 六条契约口径（每条含「合规/违规判定」）
+
+| # | 口径 | ✅ 合规判定 | ⛔ 违规判定 |
+|---|---|---|---|
+| ① | GSC 客户端**必须**按 user_id 取凭据（`token_path = .gsc_token_{user_id}.json`） | `gsc_auth.py` 请求路径全部经 `get_gsc_client_for_user(user_id)` 或 `get_gsc_client_safe(user_id)` | 请求路径出现无 user_id 的取法（见②③） |
+| ② | ⛔ **禁止**在请求处理路径使用 `get_gsc_client()` / `get_default_gsc_client()`（全局默认凭据 `.gsc_token.json`） | `rg 'get_gsc_client\(\)\|get_default_gsc_client' backend/routers/gsc_auth.py` = 无命中 | 有命中（全局凭据 = 串号） |
+| ③ | ⛔ **禁止** `init_gsc_client()` 出现在请求处理路径（写全局单例 → 污染其他用户） | `rg 'init_gsc_client' backend/routers/` = 无命中（← 当前 `:198/:199` 仍是遗留，@backend 收敛中） | 有命中（单例被污染） |
+| ④ | 「未连接 GSC」是**正常业务状态**非异常 ⇒ 返回干净结果（connected=false / []），**不得 500** | `/status` 无 token → `GSCConnectionStatus(connected=False)`；`/sites` 无 token → `[]` | 无 token 时抛异常/500 |
+| ⑤ | 工厂选择规则：请求路径**首选** `get_gsc_client_safe(user_id)`（检查存在 + try/except → None）；`get_gsc_client_for_user` **不**检查存在（未连接会抛）⇒ ⛔ 请求路径禁直接用 `for_user` 变体 | `/status` `/sites` `/test` `/disconnect` 走 `*_safe`（或等价存在检查） | 直接 `get_gsc_client_for_user` 且无存在检查（未连接即 500） |
+| ⑥ | GSC 客户端**不得**是进程级共享单例（`_gsc_client` global）；每请求按 user_id 构造 | 路由层不引用 `_gsc_client` / `get_default_gsc_client` | 路由层引用全局单例状态 |
+
+> ⭐ **配套事实（编排方 §214 + 实跑确认）**：`get_gsc_client_for_user`（:517-520）**不检查文件存在、永不返回 None** ⇒ 若误用，其调用方的 `if client is None` 分支是**死代码** ⇒ **「未连接 ⇒ 干净结果」靠【工厂选择】保证（必选 `*_safe`），不靠调用方判 None**。已确认 @backend 在途已按此改（`gsc_auth.py:227-230` 改 `get_gsc_client_safe` / `:285-289`、`:320-324` 改 `get_gsc_client_for_user` + 注释「决策 49 串号 P0 修复」）。
+
+### 8.2 验证命令（逐字实跑过）
+
+```bash
+# ① 按用户取法使用清单（应 ≥3 处：status/sites/test 均按用户）
+rg -n 'get_gsc_client_for_user|get_gsc_client_safe' backend/routers/gsc_auth.py
+#   实跑当前（@backend 在途）：9 行命中（:228/:230/:287/:289/:322/:324 等），✅ 已按用户
+
+# ② 全局违约残留（目标 = 无命中；当前 :198/:199 init_gsc_client 遗留待收敛）
+rg -n 'get_gsc_client\(\)|get_default_gsc_client\(\)|init_gsc_client' backend/routers/gsc_auth.py
+#   实跑当前：:198/:199 init_gsc_client 仍在（/callback 旧路径）→ 归 @backend 收敛为 *_safe
+
+# ③ 全仓按用户取法范式（MCP 集成已在用 *_safe，作为参考实现）
+rg -n 'get_gsc_client_safe' backend/mcp_integration/tools/google_search_console.py | head -4
+```
+
+---
+
+## 9. ⭐ 契约补口径 ②：鉴权依赖【不得写在 class body 内】（架构约束，§214）
+
+> **背景事实（实读 + 独立脚本复现）**：`backend/middleware/auth_middleware.py:75` `require_admin(current_user: dict = Depends(get_current_user))` 写在 `class AuthMiddleware` 内。**根因 = 求值时机，非风格**：`class body` 是独立作用域 ⇒ `Depends(get_current_user)` 在**类定义执行时**求值 ⇒ 此时类命名空间里 `get_current_user` 是 **staticmethod 描述符对象**（非函数）⇒ FastAPI 视为同步 callable ⇒ 调用得到 coroutine ⇒ 未 await ⇒ `.get()` ⇒ `AttributeError: 'coroutine' object has no attribute 'get'` ⇒ **500**。而模块顶层 `get_current_user = AuthMiddleware.get_current_user`（:86）在导入时求值 ⇒ **真函数** ⇒ 匿名 ⇒ 401 ✅。
+
+### 9.1 六条架构口径（每条含判定）
+
+| # | 口径 | ✅ 合规判定 | ⛔ 违规判定 |
+|---|---|---|---|
+| ① | 鉴权守卫**不得**在 class body 内引用鉴权依赖（`Depends(...)` 默认值位置） | AST 判据命中 0 | AST 判据命中 ≥1（当前 `require_admin:75` 即违规） |
+| ② | 鉴权守卫应为**模块级函数**；若必须留 class 内 ⇒ 显式 `await AuthMiddleware.get_current_user(credentials)` | 模块级定义 / 显式 await | class 内 `Depends(get_current_user)` 默认值 |
+| ③ | ⛔ 不可写 `Depends(AuthMiddleware.get_current_user)`（class body 内类尚未定义 ⇒ NameError） | 无此形态 | 出现即违规 |
+| ④ | 架构层判据：核依赖对象的**真实身份**（是否真 async 函数）＋**被引用作用域**，不能只核依赖名 | 判据检查描述符 vs 函数 + 作用域 | 只按依赖名匹配（会误判 `Depends(security)` 合法形态） |
+| ⑤ | 失效守卫**定性**：fail-closed 到 500（匿名拿不到数据）⇒ **不是可用鉴权**（合法用户同样被挡）⇒ **单列独立缺陷类，不得计为「已修复」** | 缺陷清单单列 | 混入「已修复」计数 |
+| ⑥ | ⛔ `get_current_user_optional`（返回 None 的弱依赖）**禁止**用于读侧鉴权（弱依赖 ⇒ 匿名读他人数据） | 读侧用强鉴权 / 显式判 None | 读侧直接 Depends(optional) 当鉴权 |
+
+### 9.2 验证命令（逐字实跑过 ✅——含「先静音后验证」教训）
+
+```bash
+# ⭐ 命中 1 处真违规（require_admin:75），不误报合法的 Depends(security)（:25/:64）
+cd /Volumes/software/new-code/autograph-pricing
+/Volumes/software/new-code/autograph.ai/backend/venv/bin/python - <<'PY'
+import ast
+tree = ast.parse(open("backend/middleware/auth_middleware.py").read())
+hits = []
+FUNC_TYPES = (ast.FunctionDef, ast.AsyncFunctionDef)   # ⭐ 必须含 AsyncFunctionDef！async def 是它
+for node in ast.walk(tree):
+    if isinstance(node, ast.ClassDef):
+        class_funcs = {i.name for i in node.body if isinstance(i, FUNC_TYPES)}
+        for item in node.body:
+            if isinstance(item, FUNC_TYPES):
+                args, defaults = item.args.args, item.args.defaults
+                off = len(args) - len(defaults)
+                for i, d in enumerate(defaults):
+                    if isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == "Depends":
+                        dep = d.args[0] if d.args else None
+                        dn = dep.id if dep and isinstance(dep, ast.Name) else None
+                        if dn in class_funcs:   # 引用类内函数 = 描述符陷阱
+                            hits.append(f"违规: {item.name}({args[off+i].arg}=Depends({dn})) @ line {item.lineno}")
+                for arg, d in zip(item.args.kwonlyargs, item.args.kw_defaults):
+                    if d and isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == "Depends":
+                        dep = d.args[0] if d.args else None
+                        dn = dep.id if dep and isinstance(dep, ast.Name) else None
+                        if dn in class_funcs:
+                            hits.append(f"违规: {item.name}({arg.arg}=Depends({dn})) @ line {item.lineno}")
+print("真违规:", hits if hits else "无 — 全仓合规")
+PY
+# 实跑输出: ['违规: require_admin(current_user=Depends(get_current_user)) @ line 75']（唯一真违规）
+```
+
+> ⭐ **踩坑记录（本契约命令开发过程，教训已吸收）**：① 第一版判据查 `arg.annotation`（注释位置）→ 漏掉默认值位置 ⇒ 假阴性 0；② 第二版查 `arg.default` → `ast.arg` 无该属性 ⇒ 假阴性 0；③ 第三版只匹配 `ast.FunctionDef` 漏 `AsyncFunctionDef` ⇒ 假阴性 0；④ **最终版** = `args.defaults`（位置默认值列表，与 args 尾部对齐）+ `kw_defaults` + `FUNC_TYPES` 含 async + 类内函数名集合过滤 ⇒ 精确命中 1 真违规、0 误报。**判据必须「先静音验证（故意放违规副本应红、合法副本应绿）再上纲」**。
+
+---
+
+*本契约由 @architect 依 §196.1 缺陷派单产出；基线 `ee4d0af5`；§214 补口径追加于 `a48906d4` 后；零代码改动；@pm 裁方案（甲/乙）后 @backend 落地。*
