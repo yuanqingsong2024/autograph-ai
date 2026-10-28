@@ -633,9 +633,9 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 try:
-    from core.limiter import limiter
-except ImportError:
     from backend.core.limiter import limiter
+except ImportError:  # pragma: no cover - 兼容 core.* 导入路径（双导入兜底，backend 优先）
+    from core.limiter import limiter
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

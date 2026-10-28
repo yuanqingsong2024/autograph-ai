@@ -12,10 +12,9 @@ from enum import Enum
 from fastapi import HTTPException
 import logging
 
-try:
-    from backend.core.exceptions import AppException
-except ImportError:  # pragma: no cover
-    from core.exceptions import AppException
+# 双导入路径已收敛（件 3）：统一 backend.core.* —— core.* 在仓库根运行时
+# 不可解析，且 backend/ 在 path 时 core.* 会加载成第二份模块对象（§114 实测）
+from backend.core.exceptions import AppException
 
 logger = logging.getLogger(__name__)
 
