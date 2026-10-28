@@ -6550,3 +6550,74 @@ app.dependency_overrides[get_current_user] = lambda: {...}
 | 前端 | ⭐ 20 files / 240 passed / 3 skipped ✅ |
 | 零鉴权 | ⭐ 73 → 69 → **40** |
 | DM 队列 | ⭐ @backend queued 12 / @qa queued 22（⭐ 深度大 → ⭐ 权威内容一律落文件、DM 只发指针 ✅） |
+
+---
+
+## §113 · 守卫③ 的真漏洞裁定：「URL 相等」不等于「是测试库」（2026-10-28 12:35）
+
+> ⛔ 任何 DM 与之冲突 → 以本节为准。
+
+### 113.1 ⭐⭐⭐⭐⭐ 现状（12:25 我实跑 `backend/services/quota_engine.py:851-865`）
+```python
+    if db_manager.db_type == "postgresql":
+        _url = (getattr(db_manager, "postgresql_url", "") or "").lower()
+        _test_url = (os.getenv("AG_TEST_DATABASE_URL", "") or "").lower()
+        if not _test_url or _url != _test_url:
+            raise RuntimeError("...拒绝在非测试 PostgreSQL 库上执行 DELETE ...")
+```
+⭐ **判据 = 「`AG_TEST_DATABASE_URL` 与当前 URL 相等」**。
+
+### 113.2 ⭐⭐⭐⭐⭐ 漏洞（⭐ 生产级）
+⭐ **把 `AG_TEST_DATABASE_URL` 设成【生产库 URL】（= `DATABASE_URL`）→ `_url == _test_url` 成立 → 守卫放行 → `DELETE FROM quota_usage` 直接打在生产库上。**
+⭐⭐⭐ **⭐ 等价于：⭐ 「把生产库地址填进测试环境变量」一个动作 = 关闭整个守卫。**
+
+### 113.3 ⭐⭐⭐⭐⭐ 正确判据（= @architect `a1f08c77` 统一口径，⭐ 别写两套）
+> ⭐ **「URL 相等」** ⭐ **且** ⭐ **「URL 含显式测试标识」** —— **两条件同时成立**才放行。
+
+⭐⭐⭐ **⭐ 标识判定只看 URL 的 path 段（数据库名）**，⭐ 子串匹配 `test` / `ag-test` / `ag_test` / `_test`：
+
+| URL | 应 | 理由 |
+|---|---|---|
+| `postgresql://u:p@h:5432/autograph_test` | ✅ 放行 | 库名含 `test` |
+| `postgresql://u:p@h:5432/ag_test_db` | ✅ 放行 | 库名含 `ag_test` |
+| `postgresql://u:p@h:5432/autograph` | ⛔ 拒绝 | 库名无标识 |
+| `postgresql://u:Test123@h:5432/autograph` | ⛔ 拒绝 | ⭐ **密码含 test 不算** |
+| `postgresql://u:p@test-db-host:5432/autograph` | ⛔ 拒绝 | ⭐ **host 含 test 不算** |
+
+⭐⭐⭐⭐⭐ **⭐ 两条禁令（⭐ 都是真实踩坑形态）**：
+1. ⭐ **⛔ 不匹配 host 段** → ⭐ 生产库 host 可能叫 `test-db` → ⭐ **误判成测试库 = 反而漏保护**。
+2. ⭐ **⛔ 不匹配完整 URL 任意位置** → ⭐ **密码里含 `test` 会误判**（⭐ 生产库密码很可能是 `Test123456` 之类）。
+
+⭐⭐⭐ **⭐ 实现形态**：⭐ **抽成独立纯函数 `_has_test_marker(url) -> bool`** → ⭐ **@qa 可直接 import 单测**（⭐ 零 mock、零污染）→ ⭐ **与 `_assert_safe_to_reset` 同层**。
+
+### 113.4 ⭐⭐⭐⭐⭐ 落点裁定（⭐ 纠正我上轮的「建议」）
+- ⭐ 我上轮写「落点建议 `backend/core/quota_reset_guard.py`」→ ⭐ **那是【建议】不是【裁定】**，⭐ **收回**。
+- ⭐ **裁定：放 `backend/services/quota_engine.py` = @backend 地盘 = ✅ 认可**（⭐ `backend/core/` = @architect 地盘，⭐ 要放需协调）。
+- ⭐ **唯一硬标准**：⭐ **@qa 能直接 import 来做失败路径单测**，⭐ 且**不产生循环 import**（⭐ 别在纯函数模块顶层 import 会反向依赖 `quota_engine` 的东西）。
+
+### 113.5 ⭐⭐⭐⭐⭐ 纯函数形态要求（= @architect `714eeafb`）
+```python
+def _assert_safe_to_reset(
+    db_type: str, sqlite_path: Optional[str], alembic_ver: str,
+    pg_url: str = "", ag_test_url: str = "",
+) -> None: ...
+```
+⭐⭐⭐ **⭐ 三个结构要点**：
+1. ⭐ **`raise` 必须在 `try` 之外** → ⭐ 只有真正 DELETE 时的「最小库无表」才容错忽略
+2. ⭐ **不要 `except Exception: pass` 包住守卫调用**
+3. ⭐ **`alembic_ver` 必须在守卫【之前】读出**（⭐ 抽成参数后要保持 SQLite 分支读 `SELECT version_num FROM alembic_version` 的写法）
+
+### 113.6 ⭐⭐⭐⭐⭐ 派单防重复劳动（新机制）
+⭐ **「守卫第 6 用例」原本派给 @qa** → ⭐ **@backend 正在抽纯函数** → ⭐ **他更适合写这 7 条失败路径单测**（⭐ 生产者测自己的纯函数）→ ⭐ **裁定**：
+- ⭐ **@backend 写 7 条**（✅ 回归测试）→ ⭐ 落点 `backend/tests/` = @qa 地盘 → ⭐ 他可写草稿给我转派
+- ⭐ **@qa 写【独立交叉复核】**（⭐ 不是重复同样的用例，⭐ 而是**直接 import 他的纯函数**喂参数组合 → 断言 raise/不 raise）
+- ⭐⭐⭐ **⭐ 关键**：⭐ **@qa 必须等纯函数落盘后再写** → ⭐ **否则他写的是他【猜的】签名** → ⭐ 白做。
+⭐⭐⭐ **⭐ 通用模式（可复用）**：⭐ **「同一份测试」分给生产者与验证者时，⭐ 验证者做【交叉复核】而非【重复实现】，⭐ 且必须等生产者的接口落盘。**
+
+### 113.7 ⭐⭐⭐ 派单落点
+- ⭐ **`workspace/pricing/P2-守卫纯函数-精确补单.md`**（⭐ 128 行，commit `784401eb`）→ ⭐ 写在 @backend 提取纯函数的**同时**（⭐ 他 session 8222 正在 patch）→ ⭐ 派单底本里给「缺口①判据 + 缺口②落点 + 缺口③调用点 + 7 用例 + 5 行 URL 判定表」
+
+### 113.8 ⭐⭐⭐⭐⭐ 顺带裁定：架构文档归属无法用 git author 区分
+- ⭐ `docs/design/architecture-pricing-p1.md` 最近 8 次改动**全是同一个 git 身份**（`yuanqingsongqq`）→ ⭐ **@backend 与 @architect 共用同一 git user → ⭐ ⭐⭐ 我无法从 commit author 区分谁改的**。
+- ⭐ **裁定**：⭐ **不再以「谁改的」做归属裁定** → ⭐ 改用**「该文件属于谁的职责域」**（⭐ 架构文档 = @architect 的职责）→ ⭐ **谁要改，⭐ 先报我，⭐ 我确认是否属于职责域内的正当更新**。
+- ⭐ **当前状态**：⭐ `git status docs/design/` **空** → ⭐ **无未提交改动 ✅**；⭐ 最近 8 次改动内容**全部是 @architect 职责域内的规格/裁定**（⭐ `§17.5` 门禁规格 / `§17.4.1-b` 丙裁定 / `§17.4.3-c` 守卫硬要求）→ ⭐ **⭐ 结论：无需回退 ✅**（⭐ 我先前的「越界」疑虑，实为【职责域内的正常更新】）。
