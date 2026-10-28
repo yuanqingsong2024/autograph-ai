@@ -8057,3 +8057,83 @@ $ pytest backend/tests -q                                     → 1216 passed, 3
 ⭐ 后端 **1216 passed / 0 failed / 34 skipped / 2 xfailed**（45.05s）｜⭐ 前端 20 files / 240 passed / 3 skipped
 ⭐ 第⑩道门禁 `REAL_EXIT=0`｜⭐ `p1a_stage_gate.py --fast` = `GATE_EXIT=0`｜⭐ 契约 40 passed
 ⭐ **唯一未完工程项：⭐ [1] 假护栏仍未降级 + reset_at 断言未加**（⭐ 指令在 @qa 队列）
+
+---
+
+## §141 · 「七字段」口径重订 + 三方提交复核（⭐ 01:05）
+
+> ⭐⭐⭐⭐⭐ **⭐ 全文 = `workspace/pricing/§141-七字段口径重订与三方提交复核.md`。**
+> ⭐⭐⭐⭐⭐ **⭐ 一句话：⭐ 「七字段」的真实含义被实跑彻底厘清 —— ⭐ 【不是漏了 1 个，⭐ 而是分档不同：403 档 8 键、429 档 7 键】；⭐ 真正缺的是【两个】字段 —— `reset_at` 与 `contact_sales` 都从未被断言。**
+
+### 141.0 ⭐⭐⭐⭐⭐ 本轮结论
+| 事项 | 结论 |
+|---|---|
+| ⭐ @backend §74 三件（`3d8d1f0e`/`654151a6`/`494e2c04`） | ✅ **全部通过** |
+| ⭐ @frontend `89904c27` | ✅ **通过** |
+| ⭐ 「七字段」措辞 | ⭐⭐⭐ **溯源完毕，口径需重订** |
+
+### 141.1 ⭐⭐⭐⭐⭐ 「七字段」的真实含义（⭐ 关键发现）
+⭐ **溯源**：⭐ PM 决策 25 / 契约测试`:402` / 门禁`:203,:277` 三处都写「七字段」，⭐ 但括号里只列 **6 个**（quota_type/limit/current/plan/plan_id/upgrade_url）。
+⭐ **三个文件 `reset_at` 命中数全部为 0**：⭐ 门禁 0 / 契约测试 0 / 契约测试2 0
+⭐⭐⭐ **⇒ 「七字段」从写下那天起就没对过：⭐ 声称 7，⭐ 实际断言 6，⭐ 且少的那 1 个从未被任何代码验证过。**
+
+⭐⭐⭐ **⭐ 实跑（生产 app，4 档全测，⭐ `TestClient(backend.main:app)`）：**
+| 异常 | 状态码 | ⭐ data 键数 | ⭐ `reset_at` |
+|---|---|---|---|
+| ⭐ `PlanLimitExceededError` | 403 | ⭐ **8** | ⭐ `'2026-11-01'` |
+| ⭐ `PlanFrozenError` | 403 | ⭐ **8** | ⭐ `'2026-11-01'` |
+| ⭐ `PlanNoOrgError` | 403 | ⭐ **8** | ⭐ `'2026-11-01'` |
+| ⭐ `PlanQuotaExceededError` | 429 | ⭐ **7** | ⭐ `'2026-11-01'` |
+⭐⭐⭐⭐⭐ **⇒ 正确表述：⭐ 403 档 8 键、429 档 7 键，⭐ 共有 6 键 + `reset_at`，⭐ 403 独有 `contact_sales`。**
+
+### 141.1.3 ⭐⭐⭐⭐⭐ 真正的断言缺口是【两个】
+| 字段 | 运行时 | 门禁[4] | 契约测试 | 状态 |
+|---|---|---|---|---|
+| quota_type/limit/current/plan/plan_id/upgrade_url | 存在 | ✅ | ✅ | 齐 |
+| ⭐ **`reset_at`** | ⭐ 存在 | ⭐ ❌ | ⭐ ❌ | ⭐ **缺** |
+| ⭐ **`contact_sales`** | ⭐ 存在（仅403档） | ⭐ ❌ | ⭐ ❌ | ⭐ **缺** |
+⭐⭐⭐⭐⭐ **⭐ 上一轮 §136 说「缺 `reset_at` 一个」是【基于静态读代码】；⭐ 本轮实跑证明还缺 `contact_sales`。⭐ §136 派单范围需扩到【两个字段】。**
+⭐⭐⭐⭐⭐ **⭐ 实现是对的：⭐ `resource_quota.py:108` `_build_error_details` 已填 `_next_month_first()`，⭐ `quota_engine` 9 处 `isoformat()` 都做了。⭐ 缺的只是【断言】。⭐**
+
+### 141.2 ⭐⭐⭐⭐⭐ 派单续派：@qa（⭐ ⛔ 必须等 [1] 降级提交后）
+⭐⭐⭐ **⭐ @qa 在途正把 [1] 降为信息性（⭐ 编排方已实跑看 diff，⭐ 他做得比编排方给的 3 行更彻底：✅→ℹ️ + §126.1 理由注释）。⭐ 不打断他，⭐ 追加在提交之后。⭐**
+⭐⭐⭐⭐⭐ **要改 4 处（⭐ 编排方已逐行核实行号）：**
+| # | 文件 | 行 | 现状 → 应改为 |
+|---|---|---|---|
+| ⭐ 1 | `scripts/p1b_contract_handler_check.py` | ⭐ **:283** | ⭐ `for field in ("quota_type","limit","current","plan","plan_id","upgrade_url")` ⭐ → **分档断言**：403 档 8 键、429 档 7 键 |
+| ⭐ 2 | 同上 | ⭐ :203 | ⭐ 「顶层 data（七字段）」→「顶层 data（403档8键/429档7键）」 |
+| ⭐ 3 | 同上 | ⭐ :277 | ⭐ 同上口径 |
+| ⭐ 4 | `backend/tests/unit/test_p1b_quota_contract.py` | ⭐ :402 | ⭐ 同上口径 + 补 `reset_at`/`contact_sales` 断言 |
+⭐⭐⭐⭐⭐ **⭐ 断言形态（⭐ 可照抄编排方实测值）：**
+```
+403: data == {quota_type,limit,current,plan,plan_id,upgrade_url,reset_at,contact_sales}  # 8
+429: data == {quota_type,limit,current,plan,plan_id,upgrade_url,reset_at}                  # 7
+data["reset_at"] 必须是 ISO 日期串（实测 '2026-11-01'），非空/非""/非None
+data["contact_sales"] 仅403档存在；429档【必须键不存在】（不是 null）
+```
+⭐⭐⭐⭐⭐ **⭐ ⛔ 硬约束：⭐ 429 档 `contact_sales` 必须是「键不存在」而非「值为 None」。⭐ 实测 n_data_keys=7。⭐ 写成 `not in data` 才精确。⭐**
+⭐⭐⭐⭐⭐ **⭐ 回归防护（⭐ 4 组变异自测，⭐ 方法见 §134.7）：⭐ 正向 REAL_EXIT=0+契约40passed｜⭐ 变异A（注释 `register_contract_handlers`）契约40passed不许红｜⭐ 变异B（扁平 JSONResponse）门禁红｜⭐ 变异C（data 嵌套进 details）门禁红。⭐⭐ 变异B/C 若因新断言而红 = 断言生效；⭐ 若【不红】= 断言写虚了。⭐ 两个方向都要报。⭐**
+
+### 141.3 ⭐⭐⭐⭐⭐ @backend §74 三件 —— **通过 ✅**
+⭐ 三提交全在链：⭐ `3d8d1f0e`（main.py 统一 backend.core.exceptions 身份基准）/ ⭐ `654151a6`（:135 db_manager 统一 backend.core 份）/ ⭐ `494e2c04`（防御评估：不加）
+⭐⭐⭐ **实跑核实**：⭐ `main.py:648` `from backend.core.exceptions import QuotaExceededError` ✅ ｜ ⭐ `:740` `app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)` ✅ 注册一次 ｜ ⭐ 无 `_BackendQuotaExceededError` ✅ ｜ ⭐ `:135` `from backend.core.database_config import db_manager` ✅ ｜ ⭐ `core.*` 残留仅 1 处 `:638 from core.limiter import limiter`（非 exceptions/db_manager，归 P0.5 批次1）✅
+⭐ 门禁 `FAST_EXIT=0` ✅ ｜ 契约 40 passed ✅
+⭐⭐⭐⭐⭐ **⭐ 第③件「不加双注册防御」—— 编排方采信，⭐ 且认为比机械执行更正确：⭐ 他理由是加防御会与 `test_no_duplicate_registration_across_dual_imports` 硬冲突（⭐ 40 passed→1 failed），⭐ 真解是统一导入基准。⭐⭐ 编排方补充一条他没说的理由：⭐ 注册表防御正是 §129 刚推翻的「注册表内容作判据」的反面教材 —— ⭐⭐ 一边判「不注册 AppException handler 是合法实现」，⭐⭐ 一边又要判「注册了 core 版 AppException 是缺陷」，⭐⭐ 两条判据在同一套注册表上【方向相反】。⭐⭐ 加防御会让门禁自相矛盾。⭐⭐ ⇒「不加」是对的。⭐**
+⭐⭐⭐ **订正**：⭐ 他回执「实时 HEAD=494e2c04」「全量 1182 passed」是【旧快照】。⭐ 编排方本轮 HEAD=`38ba9874`，⭐ 真实后端基线 **1216 passed / 0 failed / 34 skipped / 2 xfailed**。
+⭐⭐⭐ **销号**：⭐ ① `resource_quota.py:662` PlanFrozenError → ✅ 本轮实跑 403 档 data 含 plan/plan_id 双键 ｜ ② P2 批次1 两件 → ✅ 已确认 ｜ ③ 防御评估 → ✅ 结论采信
+⭐⭐⭐⭐⭐ **⭐⭐ P2 批次 2（§102 任务书 a66339a9）—— 编排方现在派单，⭐ 但【部分放行】：⭐ ✅ 放行【甲 DELETE 守卫】⭐ 与【乙 4xx→503】（⭐ 只改工作仓代码，⭐ 不碰生产库/部署分支，⭐ 可本地验证）；⭐ ⏸️ 【丙 saved_keywords 缺列】⭐ 与【丁 reset_at】⭐ **挂起**（⭐ 二者本质是「部署到真实分支后才有意义」的事，⭐ 依赖归位裁定落地，⭐ 而归位卡在红线无 DATABASE_URL）。⭐⭐ 混在一批里做，⭐ 会让可验证的部分被不可验证的部分拖住。⭐**
+
+### 141.4 ⭐⭐⭐⭐⭐ @frontend `89904c27` —— **通过 ✅**
+⭐ 提交隔离正确：⭐ 只含 `frontend/src/**` 6 文件，⭐ 154+/29-，⭐ 未夹带后端/脚本/文档 ✅
+⭐ J 两形态响应兼容 ✅（error-handler 只读顶层 data `:433`，⭐ 与本轮实测 429 档无 details 一致）｜⭐ K 零鉴权 401/403 ✅｜⭐ L 冻结态 UI ✅
+⭐⭐⭐ **⭐ 231/234/240 三个数字都是真的，⭐ 对应三个不同时点（⭐ 07:17 / `89904c27` 时点 08:21 / §132 编排方）。⭐ 「快照差异 ≠ 回归」纪律又一次验证。⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ 但有【真实口径缺口】必须指出：⭐⭐ 【编排方的 240 才是当前最新】，⭐⭐ 而 @frontend 最新回执报 234（⭐ 旧于编排方）。⭐⭐ 他本回执的 234 虽是【提交时点真值】，⭐⭐ 却被表述为【当前状态】。⭐⭐ 处置：⭐ 不追责（⭐ 无编造），⭐⭐ 但后续回执必须写【快照时点】+【该数字对应哪次提交后】—— ⭐⭐ 这是 §132 三件套之外的第 4 项。⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ 另：⭐ 他把 Task M 配置双源列为「⏳ 只读盘点」—— ⭐ 但该项【早已由他自己在 `e47a3879` 完成】（⭐ 三判据全过），⭐⭐ 本次 diff 也不含配置文件。⭐⭐ ⇒ Task M 无需再等 @architect，⭐⭐ 该认知已过期。⭐**
+⭐⭐⭐ **⭐ 交接文档 `workspace/pricing/P2-实现交接-frontend.md` 已写但【未纳入 commit】⭐ —— 必须提交（⭐ 否则后续角色看不到，⭐ 且 §138 起编排方所有结论都靠共享文档传递）。⭐**
+
+### 141.5 ⭐⭐⭐⭐⭐ 当前权威基线（⭐ 全部实跑确认，⭐ HEAD=`38ba9874`）
+⭐ 后端全量 **1216 passed / 0 failed / 34 skipped / 2 xfailed**（⭐ 45.05s）｜⭐ 前端最新 **20 files / 240 passed / 3 skipped**（⭐ §132）
+⭐ 第⑩道门禁 `REAL_EXIT=0`｜⭐ `p1a_stage_gate --fast` `FAST_EXIT=0` ✅ 门禁全通过｜⭐ 契约 **40 passed**（⭐ 4.30s）
+⭐ 运行时 403 档 data **8 键**（含 `reset_at='2026-11-01'`+`contact_sales`）｜⭐ 429 档 **7 键**（含 `reset_at`，⭐ **无 `contact_sales`**）
+⭐⭐⭐ **在途未提交（⭐ 编排方不碰）：⭐** `scripts/p1b_contract_handler_check.py` + `backend/tests/unit/test_p2_quota_reset_guard.py`（@qa [1] 降级）｜⭐ `P2-归位准备-01-...md`（@backend 吸收 §139 补遗）
+⭐⭐⭐ **红线维持不变：⭐** ① 无 DATABASE_URL 前禁生产写/禁 `alembic upgrade`/禁 merge-push 部署分支 ② `railway.json` releaseCommand ⇒ **push 即触发生产迁移** ③ 生产 PG 连不通 ⇒ 待 Daniel 提供 DATABASE_URL + 只读核验授权
