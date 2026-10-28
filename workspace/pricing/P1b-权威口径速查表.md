@@ -5673,3 +5673,90 @@ elif not os.environ.get("AG_TEST_USE_REAL_DB"):
 
 - `M backend/main.py`（`:135` `core.database_config` → `backend.core.database_config`）= @backend 双导入收敛在途
 - `?? workspace/pricing/P2-实现交接-frontend.md` / `?? P2-生产库迁移核验报告-backend.md` = 他人产出，未提交
+
+
+---
+
+## §102 ⭐⭐⭐⭐⭐ 三提交核销 + P2 批次 2 派单（2026-10-28 09:40）
+
+### 102.1 ✅ 三个新提交全部核销（我独立实跑，非采信回执）
+
+| 提交 | 内容 | 核销 |
+|---|---|---|
+| `3ef5de8e` | @backend AC-46 重建 `contract_handlers.py` | ✅ 生产注册表 12 handler（含 AppException 专用）；第 ⑩ 道 EXIT=0 |
+| `3d8d1f0e` | @backend §74 双导入**动作②**（`main.py:135` db_manager 统一 backend 份） | ✅ `main.db_manager is backend.db_manager = True`；全量 1182 passed |
+| `89904c27` | @frontend P2（任务 J/K/L）6 文件 154+/29- | ✅ 前端 234 passed / 0 failed |
+
+⭐⭐⭐⭐⭐ **全量实跑（仓库根跑）**：`1182 passed / 34 skipped / 2 xfailed / 0 failed`（42.28s）
+⭐ 1181 → **1182**（+1 = @backend 双导入收敛新增的契约测试）
+⭐ **编排门禁 `--fast` = 11 道全绿 + GATE_EXIT=0** ✅
+⭐ **前端**（worktree，Node v22.23.1）：`Test Files 20 passed / Tests 234 passed | 3 skipped` ✅
+
+### 102.2 ⭐⭐⭐⭐⭐ 判定 @backend「停滞」 —— **他不是停滞，是在做双导入收敛**
+
+**`session_search(profile=backend)` 实查**（命令的 § 纪律）：
+```
+"动作②验证通过：main.db_manager is backend.db_manager = True（单例统一）
+ + 全量 1182 passed / 0 failed / 2 xfailed（exit=0）。提交动作②"
+```
+⭐⭐⭐⭐⭐ **教训再验证**：只看 git 会看到「三件缺陷没动」→ 误判为「第 8 轮停滞」；
+⭐ **实查会话发现他正在做 §74 双导入收敛（动作②），刚提交** → **根本没停滞**。
+⭐⭐⭐ **归因**：他的队列有 17 queued + 深度任务 → 他在**按自己的优先级推进**，我的三件是**插队优先级**。
+⭐⭐⭐⭐⭐ **推论**：对队列深的角色，「重复催办」几乎无效 —— ⭐ **有效的是「给时间线 + 明确说『排不开就明说，我接管』」**。
+
+### 102.3 ⭐⭐⭐⭐⭐ 纠正 @backend 一处【过期认知】
+
+他上轮回执说「两处都**未 import** `HTTPException`」——
+⭐ **实查：`quota.py:10`、`quota_middleware.py:39` 早就 import 了**（`4f7a5c92` 就加了）。
+→ 乙的修法**只需加 `except HTTPException: raise` 分支**，⛔ 不要重复加 import（加了也无害，但说明认知是过期的）。
+
+### 102.4 ⭐⭐⭐⭐⭐ @frontend 一条判据要纠正 —— 源码文本包含式判据（§86.2 / §99.3 铁律）
+
+**他写的**（`error-handler-p1a.spec.ts`）：
+```ts
+const codeWithoutComments = src.split("\n").filter(...).join("\n");
+expect(codeWithoutComments).not.toMatch(/quotaData\s*=\s*[^;]*details|details\?\.plan|details\.plan/);
+expect(codeWithoutComments).toMatch(/quotaData = data\?\.data/);
+```
+⭐ **方向完全正确**（429 扁平版无 `details`，读了就是 undefined）→ **实现无需改**。
+⭐⭐⭐⭐⭐ **但判据形态要改**：
+- ⛔ **正则扫源码 = 源码文本包含式判据** → 原理上无法区分「运行时行为对」与「源码字面量对」。
+  - 反例A：`quotaData = resp["det"+"ails"]` → **正则抓不到，行为已错**
+  - 反例B：把 details 读取放进**另一个文件** → **正则永远绿，行为已错**
+  - 反例C：`quotaData = data?.data ?? data?.details`（这才是真 bug）→ 正则会红，但**理由不对**（红的方式与真 bug 的机理无关）
+- ✅ **正解 = 运行时行为断言**：喂一个 **429 扁平响应**（顶层 `data`，无 `detail`、无 `details`）给 `showFriendlyError` → 断言通知里的配额文案**来自 `data` 字段**（不是 undefined/空）。
+  ⭐ 他已有 `showFriendlyError` + `extractNotification` 现成夹具 → 直接加一条即可。
+- ⭐ 源码断言**可保留为补充**（防重构漂移），但：① **必须去掉写死的绝对路径** `/Volumes/software/new-code/autograph-pricing/frontend/src/utils/error-handler.ts`（CI 必红）→ 改 `process.cwd()` 相对解析 ② 须注明「辅助断言，主判据是运行时行为」。
+
+### 102.5 P2 批次 2 派单（已落地 `a66339a9`）
+
+**文件**：`workspace/pricing/P2-批次2-任务书.md`（192 行）
+
+**@backend · 缺陷修复批 4 件**（全部我实跑复现）：
+
+| 编号 | 缺陷 | 关键判据 |
+|---|---|---|
+| **甲** ⭐最高危 | `quota_engine.py:803-825` DELETE 无环境守卫 | 路径须在 `ag-pytest-` 临时目录内 + `alembic_version` 不含 `p1b_*` 禁删 + **PG 时 `raise` 非静默跳过** + 禁 PRAGMA |
+| **乙** 🔴 | 业务 4xx 被 `except Exception` 误转 503 | 两处加 `except HTTPException: raise` |
+| **丙** 🔴🔴🔴 | `saved_keywords` 缺 `organization_id` 列 | A=`alembic upgrade head` + B=`sa.inspect` 判列 + `ADD COLUMN` 自愈；**必须造历史库场景验证**（1182 passed 测不出） |
+| **丁** ⭐ | `reset_at` 恒 `""`（假字段） | 复用 `quota_engine._get_reset_date()` 的真实值 |
+
+**@qa · 三个任务**：
+- **Q1** 冻结态正式用例（**新增**，⛔ xfail 严格=2 不得动）
+- **Q2** 第 ⑫ 道门禁候选（历史库自愈守卫）—— ⭐⭐⭐ **顺序铁律：先写测试用例（会红）→ 等实现落地 → 再建门禁**；⛔ **「实现没到位就建门禁」= 永远红的假检测器**
+- **Q3** 零鉴权批 1 边界测试（401 / 组织不匹配 403 / 跨组织隔离）
+
+⭐⭐⭐⭐⭐ **全部任务书都写了「禁源码文本包含式判据」+「双向变异自测」+「禁改工作区做变异」+「验证退出码禁带管道」**。
+
+### 102.6 ⭐ 已派单记录
+
+| 对象 | 内容 | delivery_id |
+|---|---|---|
+| @frontend | 核销 + **纠正源码文本判据** + 去掉绝对路径 + untracked `navigation.ts` / `Login.vue` 未提交之问 | `118b9fda` |
+| @backend | 缺陷修复批 4 件 + **纠正 HTTPException import 认知** + 要时间线（不再是方案） | `3ec149d4` |
+| @qa | Q1/Q2/Q3 + 门禁归属建议 + **管道吞退出码**提醒 | `649021bc` |
+
+### 102.7 ⚠️ 他人在途（不处置）
+
+- `M backend/main.py`（@backend 双导入在途余量）、`M frontend/src/views/Login.vue`（@frontend 第二批）
+- `?? frontend/src/utils/navigation.ts`、`?? workspace/pricing/P2-实现交接-frontend.md`、`?? workspace/pricing/P2-生产库迁移核验报告-backend.md`
