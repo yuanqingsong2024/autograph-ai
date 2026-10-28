@@ -308,3 +308,74 @@ describe("P1b 回归确认 · AC-22 两形态 data 读取 + plan_id 映射", () 
     expect(n?.message).toContain("当前套餐：代理版");
   });
 });
+
+describe("P2 · 任务 L 冻结态 UI 表达", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("PLAN_FREEZED 文案明确「可查看/编辑/删除，但无法新增」，与额度不足区分", () => {
+    showFriendlyError({
+      response: {
+        status: 403,
+        data: {
+          error_code: "PLAN_FREEZED",
+          detail: "您的套餐已冻结",
+          data: { plan_id: "free", upgrade_url: "/pricing?upgrade=pro" },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("套餐已冻结");
+    // 冻结语义：存量可操作、新增被拒（与 PLAN_LIMIT_EXCEEDED「已达上限」区分）
+    expect(n?.message).toContain("存量数据仍可查看、编辑和删除");
+    expect(n?.message).toContain("无法新增或发布");
+    expect(n?.message).not.toContain("已达上限");
+    // 冻结态仍有升级引导（解锁全部能力）
+    expect(n?.message).toContain('data-testid="upgrade-link"');
+  });
+
+  it("PLAN_LIMIT_EXCEEDED 文案仍为资源语义（不因冻结改动而漂移）", () => {
+    showFriendlyError({
+      response: {
+        status: 403,
+        data: {
+          error_code: "PLAN_LIMIT_EXCEEDED",
+          detail: "您的免费版最多支持 5 个关键词",
+          data: { plan_id: "free", upgrade_url: "/pricing?upgrade=pro" },
+        },
+      },
+    });
+    const n = extractNotification();
+    expect(n?.title).toBe("资源总量超限");
+    expect(n?.message).toContain("已达上限");
+    expect(n?.message).not.toContain("存量数据仍可查看");
+  });
+});
+
+describe("P2 · 任务 J 两形态响应兼容（无 details 依赖）", () => {
+  it("源码不得读取 details 容器（429 扁平版无 details，读取即 undefined）", async () => {
+    const src = await import("node:fs").then((fs) =>
+      fs.readFileSync(
+        "/Volumes/software/new-code/autograph-pricing/frontend/src/utils/error-handler.ts",
+        "utf-8",
+      ),
+    );
+    // 只允许注释提及 details；代码路径不得读取 details.plan 等
+    const codeWithoutComments = src
+      .split("\n")
+      .filter(
+        (l: string) =>
+          !l.trim().startsWith("//") &&
+          !l.trim().startsWith("*") &&
+          !l.trim().startsWith("/**") &&
+          !l.trim().startsWith("*/"),
+      )
+      .join("\n");
+    expect(codeWithoutComments).not.toMatch(
+      /quotaData\s*=\s*[^;]*details|details\?\.plan|details\.plan/,
+    );
+    // 统一读顶层 data
+    expect(codeWithoutComments).toMatch(/quotaData = data\?\.data/);
+  });
+});

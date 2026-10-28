@@ -94,8 +94,12 @@
           </el-form-item>
 
           <div class="form-actions">
-            <el-checkbox v-model="loginForm.rememberMe" class="future-checkbox">记住我</el-checkbox>
-            <span class="future-link" @click="showForgotPassword">忘记密码？</span>
+            <el-checkbox v-model="loginForm.rememberMe" class="future-checkbox"
+              >记住我</el-checkbox
+            >
+            <span class="future-link" @click="showForgotPassword"
+              >忘记密码？</span
+            >
           </div>
 
           <button
@@ -131,7 +135,9 @@
           placeholder="请输入您的注册邮箱"
           class="future-input"
         >
-          <template #prefix><el-icon><Message /></el-icon></template>
+          <template #prefix
+            ><el-icon><Message /></el-icon
+          ></template>
         </el-input>
         <div class="dialog-actions">
           <button class="text-btn" @click="forgotPasswordVisible = false">
@@ -169,7 +175,9 @@
               placeholder="设置用户名"
               class="future-input"
             >
-              <template #prefix><el-icon><User /></el-icon></template>
+              <template #prefix
+                ><el-icon><User /></el-icon
+              ></template>
             </el-input>
           </el-form-item>
           <el-form-item prop="email">
@@ -178,7 +186,9 @@
               placeholder="电子邮箱"
               class="future-input"
             >
-              <template #prefix><el-icon><Message /></el-icon></template>
+              <template #prefix
+                ><el-icon><Message /></el-icon
+              ></template>
             </el-input>
           </el-form-item>
           <el-form-item prop="password">
@@ -189,7 +199,9 @@
               class="future-input"
               show-password
             >
-              <template #prefix><el-icon><Lock /></el-icon></template>
+              <template #prefix
+                ><el-icon><Lock /></el-icon
+              ></template>
             </el-input>
           </el-form-item>
           <el-form-item prop="confirmPassword">
@@ -200,11 +212,21 @@
               class="future-input"
               show-password
             >
-              <template #prefix><el-icon><Lock /></el-icon></template>
+              <template #prefix
+                ><el-icon><Lock /></el-icon
+              ></template>
             </el-input>
           </el-form-item>
           <div class="terms-check">
-            <el-checkbox v-model="registerForm.agreeTerms">我已阅读并同意<span class="link" @click="showTerms">用户协议</span> 与 <span class="link" @click="showPrivacy">隐私政策</span></el-checkbox>
+            <el-checkbox v-model="registerForm.agreeTerms"
+              >我已阅读并同意<span class="link" @click="showTerms"
+                >用户协议</span
+              >
+              与
+              <span class="link" @click="showPrivacy"
+                >隐私政策</span
+              ></el-checkbox
+            >
           </div>
         </el-form>
         <div class="dialog-actions">
@@ -228,15 +250,12 @@
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Login");
 import { ref, reactive, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import {
-  User,
-  Lock,
-  Message,
-} from "@element-plus/icons-vue";
+import { User, Lock, Message } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 
+const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const loading = ref(false);
@@ -305,7 +324,19 @@ const handleLogin = async () => {
       loading.value = true;
       try {
         await userStore.login(loginForm);
-        setTimeout(() => router.push("/"), 500);
+        // 登录成功后回跳 redirect（守卫/拦截器在未登录时已把目标路径放入 query）；
+        // 无 redirect 或非站内路径时回首页，避免开放重定向
+        const redirectTarget = route.query.redirect;
+        const fallback = "/";
+        setTimeout(() => {
+          const target =
+            typeof redirectTarget === "string" &&
+            redirectTarget.startsWith("/") &&
+            !redirectTarget.startsWith("//")
+              ? redirectTarget
+              : fallback;
+          router.push(target);
+        }, 500);
       } catch (e) {
         log.error("Login Error:", e);
         ElMessage.error(e.message || "登录失败，请检查用户名和密码");
@@ -339,7 +370,7 @@ const handleRegister = async () => {
         ElMessage.success("注册成功，欢迎！");
         registerVisible.value = false;
       } catch (err) {
-        ElMessage.error((err && String(err.message)) || '注册失败，请重试');
+        ElMessage.error((err && String(err.message)) || "注册失败，请重试");
       } finally {
         registerLoading.value = false;
       }
@@ -363,7 +394,8 @@ const handleRegister = async () => {
   width: 100vw !important;
   height: 100vh !important;
   overflow: hidden !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -376,7 +408,7 @@ const handleRegister = async () => {
 .future-bg {
   position: absolute;
   inset: 0;
-  background: url('/login-bg.png') center/cover no-repeat;
+  background: url("/login-bg.png") center/cover no-repeat;
   z-index: 0;
   overflow: hidden;
 }

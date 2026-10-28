@@ -2,7 +2,10 @@
  * API 基础设施 — Axios 实例 + 拦截器
  * 所有业务模块共享此基础层
  */
-import axios, { type InternalAxiosRequestConfig, type AxiosResponse } from "axios";
+import axios, {
+  type InternalAxiosRequestConfig,
+  type AxiosResponse,
+} from "axios";
 import { useUserStore } from "@/stores/user";
 import { useAppStore } from "@/stores/app";
 import router from "@/router";
@@ -16,7 +19,10 @@ let isLoggingOut = false;
 let authErrorShown = false;
 let activeRequests = 0;
 
-function updateGlobalLoading(appStore: ReturnType<typeof useAppStore>, delta: number): void {
+function updateGlobalLoading(
+  appStore: ReturnType<typeof useAppStore>,
+  delta: number,
+): void {
   activeRequests = Math.max(0, activeRequests + delta);
   appStore.setGlobalLoading(activeRequests > 0);
 }
@@ -24,7 +30,9 @@ function updateGlobalLoading(appStore: ReturnType<typeof useAppStore>, delta: nu
 // ==================== 拦截器工厂函数 ====================
 
 function createRequestInterceptor(context: string) {
-  const onRequest = (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
+  const onRequest = (
+    config: InternalAxiosRequestConfig,
+  ): InternalAxiosRequestConfig => {
     const userStore = useUserStore();
     const appStore = useAppStore();
     if (userStore.token) {
@@ -66,7 +74,10 @@ function createResponseInterceptor(context: string) {
         isLoggingOut = true;
         showFriendlyError(err as Error, { context, showActions: false });
         userStore.logout().finally(() => {
-          router.push("/login");
+          router.push({
+            path: "/login",
+            query: { redirect: router.currentRoute.value.fullPath },
+          });
           setTimeout(() => {
             isLoggingOut = false;
             authErrorShown = false;
@@ -115,8 +126,12 @@ aiService.interceptors.response.use(...createResponseInterceptor("AI服务"));
 // config 类型与 ApiService 一致（any），兼容 params/headers 传参
 export const request = {
   get: <T = unknown>(url: string, config?: any) => service.get<T>(url, config),
-  post: <T = unknown>(url: string, data?: unknown, config?: any) => service.post<T>(url, data, config),
-  put: <T = unknown>(url: string, data?: unknown, config?: any) => service.put<T>(url, data, config),
-  delete: <T = unknown>(url: string, config?: any) => service.delete<T>(url, config),
-  patch: <T = unknown>(url: string, data?: unknown, config?: any) => service.patch<T>(url, data, config),
+  post: <T = unknown>(url: string, data?: unknown, config?: any) =>
+    service.post<T>(url, data, config),
+  put: <T = unknown>(url: string, data?: unknown, config?: any) =>
+    service.put<T>(url, data, config),
+  delete: <T = unknown>(url: string, config?: any) =>
+    service.delete<T>(url, config),
+  patch: <T = unknown>(url: string, data?: unknown, config?: any) =>
+    service.patch<T>(url, data, config),
 };

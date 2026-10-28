@@ -260,7 +260,8 @@ const ERROR_MESSAGES = {
 
   PLAN_FREEZED: {
     title: "套餐已冻结",
-    message: "您的套餐已降级，超出额度的资源已被冻结",
+    message:
+      "您的套餐已冻结：存量数据仍可查看、编辑和删除，但无法新增或发布。升级套餐可解锁全部能力",
     actions: ["升级套餐以解锁全部资源"],
     type: "warning",
     duration: 8000,

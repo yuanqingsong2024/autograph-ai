@@ -97,7 +97,10 @@ service.interceptors.response.use(
         });
 
         userStore.logout().finally(() => {
-          router.push("/login");
+          router.push({
+            path: "/login",
+            query: { redirect: router.currentRoute.value.fullPath },
+          });
           setTimeout(() => {
             isLoggingOut = false;
             authErrorShown = false;
