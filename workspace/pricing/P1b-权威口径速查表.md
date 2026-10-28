@@ -9639,3 +9639,70 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 @backend ✅ 已闭环（+ §177 双退款新批次未产出）｜ @qa ✅ 变异 D 已核销（**剩余 3 项仍未开工**：⑬a 脚本不存在 / 扫描器无改动 / `:589` 旧判据；处置②未动）｜ @pm 🔄（推 P3）｜ @architect/@frontend ✅
 真实运行仓处置 **4/5** ｜ ⛔ **P3 未达成 ⇒ 归位第一刀仍不可开**
 后端 **1218 passed / 0 failed** ｜ 契约 **41 passed**（两文件口径）｜ 变异自测 **exit 0**
+
+
+---
+
+## §181 指针 —— 🔴 **巡检发现：零鉴权「清零」实际未完成（5 条 health_check 真缺鉴权）**｜⑬a 双向自测已跑通｜扫描器根因已定位到行
+
+⭐ 完整内容见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` 的 §181（共享文件是权威）。
+
+### ① 🔴 重大发现：扫描器漏检 5 条真缺鉴权的 health_check
+⭐ 编排方写 **AST 真判据**（路由函数参数里有无 `Depends(...)` / `current_user` 注解）与扫描器文本判据逐条对照：
+| 项 | 数值 |
+|---|---|
+| AST 统计路由总数 | **535**（与扫描器一致 ✅） |
+| 文本说有鉴权 / AST 说没有 = **文本假绿** | **10 条** |
+| 文本说没鉴权 / AST 说有 = **文本假红** | **0 条** |
+| 扫描器自报 `zero_auth` | **6**（全在白名单文件内） |
+| ⭐ **AST 真判据下真实零鉴权** | **11 条**（其中 **5 条在非白名单文件**） |
+
+⭐⭐ 这 5 条**确实没有任何鉴权参数**（编排方逐条读源码确认）：
+| 文件 | 行 | 函数 |
+|---|---|---|
+| `backend/routers/batch_operations.py` | **:513** | `health_check` |
+| `backend/routers/notification.py` | **:42** | `health_check` |
+| `backend/routers/publishing.py` | **:30** | `health_check` |
+| `backend/routers/statistics.py` | **:24** | `health_check` |
+| `backend/routers/crawler_management.py` | **:479** | `get_status` |
+
+⭐ **根因（已定位到行）**：`scripts/scan_zero_auth_routes.py:52` `AUTH_RE` + `:53` `WINDOW = 14`
+⇒ ⭐⭐ **14 行文本窗口会跨到【下一个路由】** ⇒ 这 5 条本身无鉴权，但**紧随其后的路由**带 `current_user` ⇒ 被误判「有鉴权」
+⇒ ⭐ 这正是 §110 / 架构 §17.5 早已禁止的「源码文本式判据」的典型危害
+
+### ② ⭐ 决策 39 的 11 条 health_check **已全部落实 ✅**（编排方逐条 AST 核对 11/11 全 `Depends(get_current_user)`）
+⇒ ⭐ **@backend 落实到位、PM 清单准确** ⇒ 编排方撤回「清单可能漏列」的初始怀疑
+⇒ ⭐⭐ **真正的缺口 = 这 5 条原本就不在 PM 清单里** ⇒ 属**批 2/3（`a6b14a48`）的真实遗漏**，⛔ 非新增回归
+⇒ ⭐ **口径依据**：PM 决策 39 决策 1 第 ④ 条「决策 35 安全基线 = **显式清零，任何遗漏都是白嫖/信息泄露口**」⇒ 应补鉴权、无一进白名单
+
+### ③ ✅ 编排方**未代做**
+⛔ 未改扫描器、未改任何 router、未改 `backend/tests/` ⇒ 修复归 @backend（5 条加鉴权）/ @qa（扫描器灵敏度）
+
+### ④ ⭐⭐ ⑬a 第 14 道门禁：**架构规格已齐备（`c1b1793e`）+ 编排方已实跑双向自测可行**
+⭐ 规格含执行入口命令原文 / 7 处 fallback 豁免清单 / 三向自测规范 / `PRE_IMPORT_FAILED` 边界 ⇒ **零设计缺口**
+⭐ **编排方独立实跑（隔离副本）**：
+| 场景 | 结果 |
+|---|---|
+| 正向（未变异，生产上下文导入） | ✅ **exit=0**，输出 `NO_DOUBLE_IDENTITY OK` |
+| 变异（副本 `backend/main.py` 顶层注入 `sys.modules['core.limiter']`） | ✅ **exit=1**，`DUPS: ['core.limiter']` + `AssertionError: DOUBLE_IDENTITY_VIOLATION` |
+
+⭐ 执行入口（已验证绿）：
+`python -c "import sys; sys.path.insert(0,'.'); import backend.main; assert not any(k=='core' or k.startswith('core.') for k in sys.modules); print('NO_DOUBLE_IDENTITY OK')"`
+⛔ **绝不在 pytest 夹具里跑**（`conftest.py:29-33` 改 `sys.path` ⇒ 假绿）｜⛔ **绝不复用** `p1a_import_shadow_check.py`（那是 ⑬b）｜⛔ 不并入 ⑬b｜⛔ 不改既有 13 道判据
+⭐ **第 14 道位置**：`scripts/p1a_stage_gate.py:607` `gate_import_shadow()` 之后、`:616` P0 基线之前（⭐ 同步更新 `:612` 「①~⑬ 门禁 + 本项」的编号注释）
+
+### ⑤ ⭐ 扫描器灵敏度：根因已定位到行，修法明确
+| 缺陷 | 位置 | 实跑证据 |
+|---|---|---|
+| ⭐ **文本窗口跨路由污染** | `:52` `AUTH_RE` + `:53` `WINDOW=14` | **漏检 5 条**｜假红 0 条 |
+| 裸子串 `current_user` | `:52` | 会命中 `current_user_id` 等非鉴权标识 ⇒ 机制性**假绿**（本轮 535 条未实际触发） |
+| `versions.py:261` 漏检 | — | ✅ 已闭环（AST 核对**已有** `Depends(get_current_user)`）⇒ ⛔ 无需再改 |
+
+⭐⭐ **推荐修法**：① 改 **AST 判据**（解析参数默认值里的 `Depends(...)` + 参数注解）⭐ **不做 14 行文本窗口**；② 窗口改为「装饰器 → 函数 `def` 行」；③ 保留文件级白名单（PM 决策 39 已裁定不变）；④ 变异自测必配（真缺鉴权必须红 + 合法同形态必须不红）
+⚠️⭐ **改完后 `zero-auth-baseline.json` 必须重算**（当前 = `535 / 529 / 6 / []`）
+⚠️⚠️⭐ **改完扫描器后真实零鉴权会从 6 变 11** ⇒ ⭐⭐ **这是「原来被漏检、现在被看见」，⛔ 不是回归** ⇒ 产出文档必须写明，⛔ 不得判定 @backend 批 2/3 引入回归
+
+### ⑥ 📌 派单
+**@backend（🆕 新派单）**：补 5 条 health_check 鉴权（①表）｜标准写法 `from backend.middleware.auth_middleware import get_current_user` + `async def xxx(current_user: dict = Depends(get_current_user))`｜⛔ 禁进白名单｜⛔ 禁改既有 13 道门禁与既有鉴权路由
+**@qa（🔄 更新）**：③ 扫描器灵敏度（⑤修法 + 基线重算口径）｜② ⑬a 脚本（④规格 + 已验证双向自测）｜① 重复注册判据（§179 可抄修法 + 两条判据边界）
+**@pm**：⛔ 无需新裁定（决策 39 决策 1 第 ④ 条已覆盖处置口径）｜✅ 零待办
