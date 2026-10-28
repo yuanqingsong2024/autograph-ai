@@ -49,31 +49,37 @@ def _clear_pycache(dst: pathlib.Path) -> None:
 
 
 def _make_copy(tmp: pathlib.Path) -> pathlib.Path:
-    """复制 backend/ + scripts/ + pricing.json 到隔离副本，清 pycache，返回副本根。
+    """复制 backend/ + scripts/ + 根目录配置文件到隔离副本，清 pycache，返回副本根。
 
     pricing.json 必须带：backend.main 运行时读它（PricingService 事实源），
     缺了会 PricingConfigError → [4] 运行时假红（与门禁判据无关）。
+    根目录配置文件用【白名单扫描】而非硬编码单个文件（§141.3：避免下次
+    新增配置又踩同一个坑）。
     """
     dst = tmp / "repo"
     shutil.copytree(REPO / "backend", dst / "backend", ignore=shutil.ignore_patterns("*_tmp_*", "*.pyc"))
     shutil.copytree(REPO / "scripts", dst / "scripts", ignore=shutil.ignore_patterns("*_tmp_*", "*.pyc"))
-    if (REPO / "pricing.json").exists():
-        shutil.copy2(REPO / "pricing.json", dst / "pricing.json")
+    # ⭐ 根目录配置白名单（app 启动会读、缺则 fail-fast 的）
+    for fname in ("pricing.json", ".env.example"):
+        src = REPO / fname
+        if src.exists():
+            shutil.copy2(src, dst / fname)
     _clear_pycache(dst)
     return dst
 
 
-def _run_gate(copy_root: pathlib.Path) -> int:
-    """在副本根运行门禁脚本，返回退出码。"""
+def _run_gate(copy_root: pathlib.Path) -> tuple[int, str]:
+    """在副本根运行门禁脚本，返回 (退出码, stdout)。"""
     env = dict(**__import__("os").environ)
     env["PYTHONPATH"] = f"{copy_root}:{copy_root / 'backend'}:{SDK_DIR}"
-    return subprocess.run(
+    proc = subprocess.run(
         [sys.executable, str(copy_root / "scripts" / "p1b_contract_handler_check.py")],
         cwd=copy_root,
         env=env,
         capture_output=True,
         text=True,
-    ).returncode
+    )
+    return proc.returncode, (proc.stdout or "")
 
 
 def _mutate(path: pathlib.Path, old: str, new: str) -> None:
@@ -91,6 +97,22 @@ def run() -> int:
     with tempfile.TemporaryDirectory(prefix="gate10_mut_") as td:
         tmp = pathlib.Path(td)
 
+        # ── ⭐ 阳性对照（§141.3 最关键）：未变异的副本必须先绿。
+        #    无此对照无法区分「门禁失效」与「副本坏了」（缺根目录配置 →
+        #    PricingConfigError 假红）；已红 ⇒ 立即中止，后续变异无意义 ──
+        root = _make_copy(tmp)
+        rc, out = _run_gate(root)
+        status = "✅" if rc == 0 else f"❌（REAL_EXIT={rc}）"
+        print(f"阳性对照  未变异            → REAL_EXIT={rc}  期望 0  {status}")
+        if rc != 0:
+            print("❌ 副本本身跑不绿（多半是缺根目录配置文件）→ 中止，后续变异结果无意义")
+            print("--- 副本门禁输出（前 10 行）---")
+            for ln in out.splitlines()[:10]:
+                print(f"  | {ln}")
+            print(f"  | ❌ 计数: {out.count('❌')}")
+            return 1
+        shutil.rmtree(root, ignore_errors=True)
+
         # ── 变异 A：不注册 handler（合法路径，必须绿）──
         root = _make_copy(tmp)
         main_py = root / "backend" / "main.py"
@@ -99,14 +121,14 @@ def run() -> int:
             "register_contract_handlers(app)",
             "# MUTATION-A: register_contract_handlers(app)（模拟不注册路径）",
         )
-        rc = _run_gate(root)
+        rc, out = _run_gate(root)
         status = "✅" if rc == 0 else f"❌（REAL_EXIT={rc}）"
         print(f"变异 A  不注册 handler      → REAL_EXIT={rc}  期望 0  {status}")
         if rc != 0:
             problems.append(f"变异 A 期望 REAL_EXIT=0，实际 {rc}（[1] 仍在阻断？）")
         shutil.rmtree(root, ignore_errors=True)
 
-        # ── 变异 B：扁平 JSONResponse（应红）──
+        # ── 变异 B：扁平 JSONResponse（应红，且红在对的原因）──
         root = _make_copy(tmp)
         ch = root / "backend" / "core" / "contract_handlers.py"
         _mutate(
@@ -129,14 +151,19 @@ def run() -> int:
                           "plan": "", "plan_id": "", "upgrade_url": "/pricing"}},
     )""",
         )
-        rc = _run_gate(root)
+        rc, out = _run_gate(root)
         status = "✅" if rc != 0 else "❌（漏检）"
         print(f"变异 B  扁平 JSONResponse    → REAL_EXIT={rc}  期望非0  {status}")
         if rc == 0:
             problems.append(f"变异 B 期望 REAL_EXIT≠0，实际 0（[4] 未抓形态）")
+        elif "❌" not in out:
+            problems.append("变异 B 红，但没有 ❌ 条目 —— 可能红在错误的原因上（副本缺配置假红？）")
+        else:
+            n = out.count("❌")
+            print(f"        （红条数 = {n}，含形态断言命中）")
         shutil.rmtree(root, ignore_errors=True)
 
-        # ── 变异 C：顶层 data 改嵌套（应红）──
+        # ── 变异 C：顶层 data 改嵌套（应红，且红在对的原因）──
         root = _make_copy(tmp)
         ch = root / "backend" / "core" / "contract_handlers.py"
         _mutate(
@@ -144,11 +171,16 @@ def run() -> int:
             "content=problem.to_dict(),",
             'content={"error": problem.to_dict()},',
         )
-        rc = _run_gate(root)
+        rc, out = _run_gate(root)
         status = "✅" if rc != 0 else "❌（漏检）"
         print(f"变异 C  顶层 data 改嵌套    → REAL_EXIT={rc}  期望非0  {status}")
         if rc == 0:
             problems.append(f"变异 C 期望 REAL_EXIT≠0，实际 0（[4] 未抓嵌套）")
+        elif "❌" not in out:
+            problems.append("变异 C 红，但没有 ❌ 条目 —— 可能红在错误的原因上（副本缺配置假红？）")
+        else:
+            n = out.count("❌")
+            print(f"        （红条数 = {n}，含嵌套形态断言命中）")
         shutil.rmtree(root, ignore_errors=True)
 
     print()
@@ -157,7 +189,7 @@ def run() -> int:
         for p in problems:
             print(f"  ▸ {p}")
         return 1
-    print("✅ 三项变异全部符合期望 —— 门禁有效（[4] 运行时形态唯一硬判据）")
+    print("✅ 变异自测全部符合期望（阳性对照绿 + A 绿 + B/C 红且红在正确原因）—— 门禁有效")
     return 0
 
 
