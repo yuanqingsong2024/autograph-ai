@@ -6829,3 +6829,54 @@ check_reset_safety(sqlite_path=None, db_type="postgresql", alembic_version="p1b_
 | 6 | ⭐ 主仓 `alembic/versions/` 无 p1a/p1b 迁移 | 🟠 合并双 head 风险 | ⭐ 合并时处理 |
 | 7 | ⭐ 主仓真实开发库仍缺 `organization_id` | 🟠 丙的自愈只在 worktree 生效 | ⭐ 合并后自愈 |
 | 8 | ⭐ 门禁不检查 xfail 数 | 🟠 | ⭐ 我加（批次 4） |
+
+---
+
+## §118 · 件 1 核销：⭐⭐⭐⭐⭐ 「公开端点」与「鉴权后端点」的泄露底线【不是同一档】（14:30）
+
+### 118.1 ⭐⭐⭐⭐⭐ 我实跑的核销结果
+| 项 | 判据 | 实跑结果 |
+|---|---|---|
+| ⭐ `/api/v1/billing/plans`（公开） | 500 响应体不得含异常原文/SQL/表名 | ✅ **PASS** —— `{"status":"error","error_code":"INTERNAL_ERROR","message":"服务暂时不可用"}` → LEAKS=[] |
+| ⭐ `usage_and_cost.py` 12 处 | 底本 `:59` 允许 `detail=str(e)` | ⚠️ **仍全部保留 `str(e)`** |
+
+⭐ **实跑方法（可复现）**：
+1. ⭐ 打桩 `backend.routers.billing.get_pricing_service` → 抛 `RuntimeError("SELECT * FROM internal_secret_table failed: password=hunter2")`
+2. ⭐ `TestClient(backend.main:app, raise_server_exceptions=False).get("/api/v1/billing/plans")`
+3. ⭐ 断言 body 不含 `internal_secret_table` / `hunter2` / `SELECT` / `Traceback` / `RuntimeError`
+
+⭐⭐⭐ **⭐ 探针踩坑（记录）**：⭐ 第一次用 `/billing/plans` → **404** → ⭐ **真实 prefix = `/api/v1/billing`**（`billing.py:27`）→ ⭐ **探针报红先怀疑探针自己**（⭐ 老规矩第 N 次命中）。
+
+### 118.2 ⭐⭐⭐⭐⭐ 关键发现：`detail=str(e)` 会被全局 handler 原样输出
+⭐ `backend/main.py:508` `http_exception_handler`：
+```python
+message = exc.detail or ErrorCode.get_user_message(error_code)
+```
+⭐⭐⭐ **⭐ 全局 handler 把 `exc.detail` 直接当 `message` 输出** → ⭐ **所以 `detail=str(e)` = 把异常原文/SQL/表名放进响应体**。
+⭐ **实测坐实**（用生产的 handler 逻辑 + 同一形态的 `detail`）：
+```json
+{"status":"error","error_code":"INTERNAL_ERROR",
+ "message":"SELECT * FROM internal_secret_table failed: password=hunter2"}
+```
+⭐ LEAKS = `['internal_secret_table','hunter2','SELECT']` → ⭐ **❌ 泄露成立**。
+
+### 118.3 ⭐⭐⭐⭐⭐ 裁定：分档处理（⭐ 不是「全部改」也不是「全部不改」）
+| 档 | 端点 | 泄露后果 | 裁定 |
+|---|---|---|---|
+| ⭐ **P0 档** | ⭐ **公开端点（无需登录）**：⭐ `billing.py` `/plans` | ⭐ **未登录访客可见 SQL/表名/密码** | ⭐ **必须脱敏**（✅ 已做到） |
+| ⭐ **P1 档** | ⭐ `usage_and_cost.py` 12 处（⭐ 走 `get_current_user_optional`） | ⭐ **登录用户可见异常原文** | ⭐ **应脱敏，⭐ 但【不是 P0 阻塞】** → ⭐ **本批次收口后单独派** |
+
+⭐⭐⭐ **⭐ 理由**：⭐ 底本 `:66-67` 明确只把「公开端点」定为 P0 底线（⭐ 原话：「它的 500 会直接暴露给未登录访客」）；⭐ 底本 `:59` 给 `usage_and_cost` 的示例就是 `detail="..."`，⭐ **并未禁止 `str(e)`** → ⭐ **@backend 按底本做 → 不算越权，也不算漏做**。
+⭐⭐⭐ **⭐ 但我要把这条【显式记录下来】，⭐ 避免下一轮又被当成「已完成」** → ⭐ **件 1 核销 = ⭐ P0 部分 ✅ 核销；⭐ P1 部分（12 处 str(e)）转下一批**。
+
+### 118.4 ⭐⭐⭐⭐⭐ ⚠️ 顺手发现的更大面（⭐ 要记录）
+⭐ **`detail=str(e)` 不止 `usage_and_cost`** → ⭐ 我实测确认全局 handler 会原样输出 → ⭐ **全仓任何 `HTTPException(500, detail=str(e))` 都构成泄露面**。
+⭐ **下一批要做的**：⭐ **全仓扫 `detail=str(e)` / `detail=f"...{str(e)}"`** → ⭐ **按「公开端点 / 鉴权后端点」分档** → ⭐ **公开端点全部 P0 修**。
+⭐ **这是「收银台 except Exception 修正」的【自然延伸】，⭐ 不是新开任务** → ⭐ **同一件，⭐ 同一责任人（@backend）**。
+
+### 118.5 ⭐⭐⭐⭐⭐ 方法论沉淀
+⭐⭐⭐ **⭐ 「公开端点 vs 鉴权后端点」必须分档，⭐ 判据 = 「谁能看到这个响应体」**：
+- ⭐ **公开端点** → ⭐ 500 响应体 = **对外公开面** → ⭐ **脱敏是底线，⭐ 无例外**
+- ⭐ **鉴权后端点** → ⭐ 500 响应体 = **登录用户可见** → ⭐ **泄露风险低一档，⭐ 但仍应脱敏**
+- ⭐⭐⭐ **⭐ 派单底本写「统一脱敏」是【正确方向】，⭐ 但会让工作量暴涨 → ⭐ **正确做法 = 分档 + 先做公开端点**。
+⭐⭐⭐ **⭐ 关键：⭐ 分档之后必须【把未做的那档显式登记】，⭐ 否则下一轮会误判「已完成」** → ⭐ **这就是 §117.4 那张表的用法**。
