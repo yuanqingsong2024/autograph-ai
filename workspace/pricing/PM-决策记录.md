@@ -1162,3 +1162,20 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 **裁 3（触发时机）：@backend GSC 专项实施时发现即登记** ✅：不单独派排查（避免空转）；专项改完 6 端点后顺带扫描 `.gsc_token_*` 残留并登记
 
 **落点**：@backend 在 GSC 专项实施时创建登记文件并填行；@qa 白名单登记表不含孤儿凭据（语义隔离）；Daniel 授权后由 @backend/@architect 执行删除并更新授权状态列
+
+## 决策 48：读侧 16 条收口批次 + GSC sites/status 鉴权裁定（2026-10-29，§207 里程碑后拍板）
+
+**背景**：静态零鉴权待处置 = 0（里程碑，12→2→0，@backend e00ccbc6 + 9eb97159 已核销）；**「静态归零」≠「零鉴权完成」**——静态探针对 GET 完全失明，读侧 16 条一条没动（200:12 / 500:3 / 422:1），真实待处置 = 16（非 0）。读侧 16 条全 GET：ai/providers（:47/:61/:166，含 API Key/base_url）｜ai/usage/statistics｜api-config × 2｜cost-stats × 8｜GSC 3（connect/sites/status）｜C1 500×3（content-optimization/admin/users + gsc/connect + gsc/sites require_admin/假依赖崩溃）。全量测试 1254 passed / 0 failed（+36 = @qa §152.1 参数化 401 回归）。
+
+**裁 1：读侧 16 条均按批次边界（读-A~读-E）执行，读-E 独立成批** ✅ 与编排方建议一致：
+- 读-A：ai_providers 3 条 GET（§206④ 已派，@backend 施工中）｜读-B：api_config 2 条｜读-C：cost-stats 8 条（决策 43 Q-c 已裁强制）
+- **读-E（C1 类 3 条 500）独立成批**：C1 是「守卫崩溃」（require_admin 失效 / 假依赖），不是「无鉴权」——混批会掩盖各自进度，独立批便于验收
+- 每批独立回归 + 运行时探针核销（该批路由不再出现在「白名单外可达」）
+
+**裁 2：GSC sites/status = 强制 get_current_user（比契约更强，按决策 43 Q-a 数据私有性）** ✅：
+- 实跑证据：/status（gsc_auth.py:215）返回 connected + sites + default_site（用户私有：凭据存在性 + 站点列表）；/sites（:269）返回用户 GSC 验证站点列表（完全用户私有）；两者都挂假依赖读 `.gsc_token_{user_id}.json`（= 用户 1 凭据）
+- **契约建议 optional 的依据 = 决策 41 旧口径「GET 允许 optional」，已被决策 43 Q-a 修订为「按数据私有性」**：用户私有数据（GSC 站点/连接状态/凭据存在性）GET 一律强制鉴权，不豁免 → status/sites 均改 `Depends(get_current_user)`（未登录 401 拒，无 token 不再返回 connected=False 兜底）
+- 前端零改动：契约 Q1 已实测 gsc.ts 5 方法全走 axios 拦截器带 Authorization 头（status/sites 前端调用均持 token）
+- 与编排方倾向的关系：编排方倾向「status 改强制 + sites 维持 optional」——我裁定**两者都强制**（sites 返回的站点列表同样是用户私有数据，optional 下匿名仍可探测「用户 1 的 GSC 站点」= 越权读），依据决策 43 Q-a 优先级高于契约旧口径
+
+**落点**：@backend 按读-A~读-E 批次施工（读-E C1 独立验收；读-D sites/status 改强制）；@qa 门禁第 7 道基线换新（STATIC_PENDING == 0）+ 运行时探针三档 + 白名单 11→13 登记；前端无改动
