@@ -1198,3 +1198,28 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 **批次重叠确认（无需裁定）** ✅：gsc/connect 与 gsc/sites 500 来自同一根因（require_admin coroutine 未 await）+ 读侧鉴权缺失 ⇒ 按【修复动作】归批按【路由】去重计数 ⇒ 验收口径「该批路由不再出现在白名单外可达」天然去重 ⇒ 现有口径已正确（仅记录）；读-E 3 条同一修复（require_admin 正确写法）一刀清 3 条
 
 **落点**：@backend 读-D 施工追加「按用户取凭据」（串号 P0 独立验收）；@qa 补串号端到端用例 + 门禁第 7 道新基线；@architect 契约补「按 user_id 取凭据」口径
+
+## 决策 50：门禁 500 分类判据（C1/C2/C3）+ 断言形态 + /callback 身份来自 state（2026-10-29，§220 读侧归零后拍板）
+
+**背景（实跑核实）**：零鉴权读侧真·安全待处置 = 0（探针 v3 独立实跑：GET_ROUTES_PROBED 289 / ANON_REACHABLE 7 / 白名单外可达 1 = gsc/connect 500；其余 281 blocked + 2×422 白名单）。读侧收口：读-A ✅ f7d5cd3a / 读-B ✅ ce8bbd76 / 读-C ✅ fb3225de / 读-D ✅ 28ecbedd / 读-E✅ 读-F✅ 读-G🔄（P0 派单 §219）。探针 v3（2cc36878）新增**白名单感知**（白名单外可达第一次可归零）；@qa 静态扫描器升级（7204667c）AST 判据根治跨路由污染但强/弱依赖不分 ⇒ 假绿 ⇒ 已派修（§220 附 probe_fake_deps.py 抄）。白名单 11 → **12**（callback 重复计了一次，纠正；新增 templates/list）。**门禁第 7 道设在 500 分类问题：500 三种成因无法仅凭状态码区分**——C1 守卫崩溃（必须阻断）/ C2 环境缺配置（gsc/connect 500 文案「GSC credentials 文件未找到。请先配置 Google OAuth 客户端凭证。」= 非安全缺陷）/ C3 用户凭据缺失（正常业务状态）。
+
+**裁 1：500 分类判据 = 方案 b（探针读响应体 detail 文案，配置类归 C2_BENIGN，门禁断 C1_GUARD_CRASH == 0）+ 兜底监控** ✅：
+- **探针 v3 增强**：500 响应读 detail 文案——命中**配置类关键词清单**（初始固定集：「文件未找到」「请先配置」「credentials」类提示）→ 归 `C2_BENIGN`（计数但仍列出）；其余 500 → `C1_GUARD_CRASH`（门禁断言 == 0）
+- **文案匹配脆弱性缓解**：关键词清单**独立文件维护**（`scripts/known_benign_500_messages.txt`），新增/改词由 @qa 提交 + 门禁校验清单非空；**门禁从不因 C2 计数**（只列项），防文案改字漏判时误断
+- **兜底 = 混合 3 断言**（半 a 半 b）：`C1_GUARD_CRASH == 0`（正式阻断）+ `C2_BENIGN` 与 `C3` **列入监控清单**（门禁输出报告列出，不断言）——既自动化归零又不丢人工可见性
+- ⛔ 否决纯 a（人工每新 500 判一次，不可扩展）、纯 c（清单人工维护易漏登记）、纯 b 无兜底（文案改字即漏判）
+
+**裁 2：门禁第 7 道最终断言形态 = 双断言（A + B）并列，禁相加** ✅ 与编排方建议一致：
+- **断言 A（现在成立）**：白名单外【安全类】可达 == 0
+- **断言 B（收口后成立）**：白名单外可达 == 0
+- ⛔ 两者禁相加为一个数字；门禁输出**并列判据名 + 各自数字**（A=0 / B=0 各自独立判定）
+- 白名单 12 条登记（含数据性质字段）+ RUNTIME_WHITELISTED 输出（决策 45 裁 1）
+
+**裁 3：C2/C3 类进门禁监控清单（不断言、必须列出）** ✅：C2（环境缺配置）与 C3（用户凭据缺失）不进阻断断言，但门禁输出报告**列出条目**（防悄悄变成真缺陷）；探针报告格式含 C1/C2/C3 分栏计数
+
+**裁 4：/callback 身份来自 state（保持公开白名单，身份由 /connect 写入真实 user_id）确认** ✅：
+- /callback 公开（OAuth 浏览器跳转无 Authorization 头 = 设计必须）；身份**不得**来自 Depends，**必须**来自 state（state 由 /connect 写入真实 user_id——读-G 核心）
+- gsc_auth.py:59 假依赖恒 return 1 ⇒ 全体用户凭据写同一文件互相覆盖 + OAuth state 恒 1==1 形同虚设 + init_gsc_client 全局单例污染 = P0（实跑取证：匿名 GET /connect ⇒ `_oauth_states` 写入 user_id=1）→ 读-G 2 条（/connect 改强制鉴权；/callback 删假依赖、身份来自 state）已派 @backend
+- 与决策 46 裁 3 索取向衔接：本口径不改变 P3 四样索取
+
+**落点**：@qa 探针 v3 加 C1/C2/C3 分类 + 关键词清单文件 + 双断言（A 安全类 0 / B 白名单外 0 并列禁相加）；@backend 读-G 施工（/connect 强制 + /callback state 身份）；白名单 12 登记
