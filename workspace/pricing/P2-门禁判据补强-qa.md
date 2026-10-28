@@ -211,7 +211,7 @@ zero_files = []（12 条零鉴权全部命中路径级白名单 ⇒ 真零鉴权
 中途上线会让每批都红（违反决策 19 原意「别让门禁习惯性红」）。待施工完成再上。
 
 ### 8.7 判据自身回归用例（防「判据写窄」）
-`backend/tests/unit/test_probe_zero_auth_judgment.py`（24 passed）：
+`backend/tests/unit/test_probe_zero_auth_judgment.py`（26 passed）：
 - 鉴权依赖名全集合参数化（get_admin_user / require_admin / get_current_organization /
   require_role / require_owner）—— 若判据写窄（只认 get_current_user）⇒ 红
 - 非鉴权依赖排除参数化（get_version_service / get_*_service / get_db 等）⇒ 红
@@ -219,3 +219,33 @@ zero_files = []（12 条零鉴权全部命中路径级白名单 ⇒ 真零鉴权
 - 读操作 + optional 算（GET/HEAD 参数化）⇒ 红
 - require_* 前缀一律算鉴权 ⇒ 红
 - 白名单完整路径登记（verify-token 连字符用例）⇒ 红
+- §193 判据按【依赖对象身份】（_wraps_optional 区分假依赖 vs 真 optional 包）⇒ 红
+
+---
+
+## 9. §193 B 类（optional 写操作）核实结果 —— 追加章节
+
+### 9.1 编排方 §193 发现（旧快照，HEAD=e34030b1 时代）
+- B 类 17 条写操作依赖「可选身份」（get_current_user_optional / get_current_user_id）
+  ⇒ 匿名可执行 ⇒ 当时判据看不见（比 A 类 41 条更严重的漏检面）
+- 编排方实跑：A 类 = 40（白名单 11 / 非白名单 29）+ B 类 17 ⇒ 升级判据后总待处置 46
+
+### 9.2 ⭐ 当前 HEAD 核实（2026-10-29 07:5x 实测，@backend 已根治）
+| 族 | §193 快照 | 当前 HEAD 实测 |
+|---|---|---|
+| B1 ai_providers | 10 条 optional | ✅ 全部 `get_current_user` 强鉴权（POST /providers、PUT/DELETE /{id}、/models 系列、toggle）|
+| B2 api_config | 2 条 optional | ✅ `get_config_manager` + `get_current_user`（:207 注释已随加固移除）|
+| B3 usage_and_cost | 3 条 optional（get_current_user_id 包 optional）| ✅ 全部 `Depends(get_current_user)`（0 处 optional/id 残留，grep 实证）|
+| B4 gsc_auth | 2 条假 get_current_user_id（恒返 1）| ✅ **假依赖已删除**（@backend §230 读-G 修复，gsc_auth.py:103 注释）|
+
+⇒ **§193 B 类 17 条在当前 HEAD 已全部不存在**（@backend 施工持续领先编排方快照）。
+probe 实跑保持 **560 / ZERO_AUTH=12（全白名单）/ 非白名单 0**。
+
+### 9.3 判据形态守护（不等 @pm 裁定也成立的部分）
+编排方要求「判据按【依赖对象身份】而非名字 + 写操作不被 optional 满足」——
+⛔ 升级落地等 @pm 裁定（编排方 §193 明示）；但：
+- probe 已内置 `_wraps_optional()`（对象身份判别，c16aaf0d 就带，供升级用）
+- 判据回归用例已覆盖：`test_b_class_write_ops_are_zeroed_when_optional_only`（写操作
+  仅 optional ⇒ 零鉴权）+ `test_dep_object_identity_distinguishes_same_name`
+  （假依赖 vs 真 optional 包按对象身份区分）
+- ⇒ 若 @pm 裁定升级判据，用例已就位、probe 已有判别函数，落地即生效

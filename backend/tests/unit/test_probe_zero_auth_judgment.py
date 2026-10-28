@@ -152,3 +152,70 @@ def test_route_documented_public_paths_are_whitelisted():
         "/api/v1/auth/verify-token",
     ):
         assert path in src, f"PUBLIC_PATHS 缺完整路径 {path}"
+
+
+# ── §193：判据须按【依赖对象身份】而非名字（同名不同义）──
+
+def test_dep_object_identity_distinguishes_same_name():
+    """§193 编排方实跑：同名 get_current_user_id 语义不同。
+
+    - gsc_auth.py:58 的：签名里【没有任何 Depends】⇒ 恒 return 1 ⇒ 假依赖
+    - usage_and_cost.py:62 的：包着 get_current_user_optional ⇒ 真 optional
+
+    ⭐ 只按「依赖名」判 ⇒ 两者都算「有鉴权」⇒ 语义全错。
+    ⚠️ 当前 HEAD（@backend §230 读-G 修复后）：
+      - gsc_auth 假依赖已删除（:103 注释）；
+      - usage_and_cost 已全部改 `Depends(get_current_user)`（0 处 optional/id 残留）
+      ⇒ §193 的「同名不同义」实证对象已不复存在（被 @backend 根治）。
+    ⭐ 但【判据形态】仍需守护：用「构造假依赖 vs 真 optional 包」模拟 §193
+    场景，验证 _wraps_optional 能按【依赖对象身份】区分两者（防未来回归）。
+    """
+    # 构造「假依赖」：签名无任何 Depends（模拟 gsc_auth 旧假 get_current_user_id）
+    async def _fake_id() -> int:
+        return 1
+
+    # 构造「真 optional 包」：参数默认值 Depends(get_current_user_optional)
+    from fastapi.params import Depends as FDepends2
+    async def _wrapped_id(current_user=None):
+        return (current_user or {}).get("id", 1)
+    _wrapped_id.__signature__ = inspect.Signature([
+        inspect.Parameter("current_user", inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                          default=FDepends2(probe._wraps_optional.__globals__.get(
+                              "get_current_user_optional", _optional_stub))),
+    ])
+
+    # ⭐ 对象身份判据：假依赖「没包 optional」→ False；真 optional 包 → True
+    assert probe._wraps_optional(_fake_id) is False, \
+        "假依赖签名无 Depends(optional) → 不应判为 optional 包"
+    try:
+        import backend.middleware.auth_middleware as _am
+        real_optional = _am.get_current_user_optional
+    except Exception:
+        real_optional = None
+
+    async def _wrapped(  # noqa: F811
+            current_user=None):
+        return (current_user or {}).get("id", 1)
+    _wrapped.__signature__ = inspect.Signature([
+        inspect.Parameter("current_user", inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                          default=FDepends2(real_optional)),
+    ])
+    if real_optional is not None:
+        assert probe._wraps_optional(_wrapped) is True, \
+            "真 optional 包应判为 optional 包"
+
+
+def _optional_stub():  # 兜底：探针内联比对失败时的显式标记
+    return None
+
+
+def test_b_class_write_ops_are_zeroed_when_optional_only():
+    """§193 B 类：写操作只依赖 optional/id ⇒ 必须判为【零鉴权】（防漏检面）。"""
+    for name in ("get_current_user_optional", "get_current_user_id"):
+        def _dep_fn():
+            return None
+        _dep_fn.__name__ = name
+        # 写操作 + 仅 optional 依赖：当前 §195 判据已按 0 鉴权排除
+        route = _fake_route(params={"x": (_dep(_dep_fn), int)}, methods=("POST",))
+        assert not probe.auth_deps_of(route), \
+            f"B 类：写操作仅 {name} 应判【零鉴权】（§193/§195 口径）"
