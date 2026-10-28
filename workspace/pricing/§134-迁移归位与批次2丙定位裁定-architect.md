@@ -135,10 +135,14 @@
 
 | 项 | 依赖 | 状态 |
 |---|---|---|
-| 真实生产分支澄清 | @orchestrator + @pm | 🔴 未定（§133 假设可能有误） |
+| 真实生产分支澄清（P6） | ⭐ **@pm 单点**（编排方已派 @pm 向 Daniel 索取；索取清单 = **分支名 + 该分支 `alembic/versions/` 迁移清单**，§170⑤ P3 扩充） | 🔴 未定（§133 假设可能有误；master 已排除——0 迁移，`alembic upgrade head` 必然失败；`feat/content-sdk-decouple` 5 迁移、`research/openseo-mcp-2026-10-25` 34 迁移、`feat/saas-pricing-p0`（工作仓）39 迁移，§170① 实算） |
 | 真实 `DATABASE_URL` + 迁移授权 | Daniel | 🔴 阻塞 P0（当前占位符） |
 | 迁移归位方案拍板 | @pm（本裁定输入） | ⏳ 待拍板 |
 | 丙-兜代码 | @architect（已实现 `cfb5e20d`） | ✅ 保留待部署 |
 | 主仓合并 | Daniel（须授权 push/合并） | ⏳ 待 P1 仓干净（§160③ 派单）+ P3 迁移授权（§161 串行铁律）+ P6 Railway 目标分支确认 |
+
+> **⭐§170 部署分支量化风险入档（引用权威文件，不重复推导）**：候选分支迁移数 = master **0**（已排除）/ `feat/content-sdk-decouple` **5**（research 祖先，research 领先它 394 提交）/ `research/openseo-mcp-2026-10-25` **34**（当前检出）/ `feat/saas-pricing-p0` **39**（归位源）。🔴 **关键量化**：若部署分支 = `feat/content-sdk-decouple` ⇒ 归位 = 工作仓 39 vs cd 5 ⇒ **新增 34 个迁移一次性灌进生产库**（非「带 5 个」）⇒ 风险量级高一个数量级 ⇒ **P3 只读核验的必要范围随候选分支而变**（@backend 现有五重只读核验仅针对 5 个 P1a/P1b 迁移）。
+
+> **⭐§170 三条边界（@architect 解耦论证接受 + 边界）**：① 解耦只在「research ≠ 部署分支」时成立 ⇒ **P6 仍是开刀前置**，不可绕过；② 解耦不解除 P3（P3 = 核验真实库结构，与「谁触发迁移」正交）；③ 🔴 若部署分支 = `feat/content-sdk-decouple` ⇒ 先 merge 到 research = 制造更危险的待推送物（34 迁移）。⇒ **净结论：解耦可接受为技术手段，⛔ 不得作为「提前开刀」依据；唯一合法开刀点 = P3 完成之后**。
 
 > **Daniel 红线全程适用**：不碰支付密钥/身份验证；不擅自切 live/上线；迁移执行须在其授权窗口；当前只读核验。
