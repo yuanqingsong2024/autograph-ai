@@ -1,22 +1,28 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-P1b 第 10 道门禁：契约异常类「可接住 + 状态码对」（PM 决策 33 双判据，§46 真根因护栏）
+P1b 第 10 道门禁：契约异常可接住 + 状态码对 + 运行时行为（PM 决策 33）
 
-背景（指挥官 2026-10-28 实跑 §46）：main.py 无任何 AppException handler →
-契约异常类（PlanLimitExceededError / PlanFrozenError / PlanNoOrgError /
-PlanIdentityMissingError）在生产 app 落 Exception 兜底 → 500 INTERNAL_ERROR
-（data 七字段全丢）。第 9 道门禁 4 项检测全不涉及「能否被 handler 接住」→ 逃逸。
+⭐ 判据终版 = §126 / §129（§59 已作废，勿照 §59 施工）
+[1] 不作为阻断判据 —— 注册表内容不再是判据（§126 终版订正：
+    注册与不注册都是【合法】实现，A 版注册基类 handler / B 版靠 Exception
+    兜底 + from_error 均产出 RFC7807；[1] 仅信息性打印）
+[3] 静态形态段保持信息性（§83/§86.2 五次实锤：静态文本扫描原理上抓不住
+    运行时形态，has_* 恒真 = 假护栏）
+唯一硬判据 = [4] 运行时行为（TestClient(backend.main:app) 抛 5 档契约异常
+    → 断言响应体形态：状态码 / error_code / 两形态并存 403 RFC7807 vs 429 扁平 /
+    顶层 data 七字段 / 两层语义）
 
-本门禁（静态，不依赖运行时/数据库）：
-  [1] 可接住：8 档契约错误码对应异常类，其**自身或父类**（排除 Exception/BaseException
-      兜底——它们恒在注册表，不过滤会恒真=假护栏）必须出现在 backend/main.py 的
-      handler 注册集合（@app.exception_handler(X) / app.add_exception_handler(X, _)）
-  [2] 状态码对：PlanLimitExceededError/PlanFrozenError/PlanNoOrgError → 403、
-      PlanIdentityMissingError → 401、PlanQuotaExceededError/QuotaExceededError → 429
-      （对照 resource_quota.py / core/exceptions.py 的 status_code 类属性）
+各段职责（当前脚本）：
+  [1] 可接住 —— 信息性（§126 终版：注册表内容不再阻断）
+  [2] 状态码对 —— 扫 super().__init__ 第 3 位置实参 + 跨文件沿基类递归
+      （兜住 PlanQuotaExceededError：全关键字 super().__init__，429 在基类）
+  [0] 重复注册/定义点检测 —— 保留（判【重复/冲突】而非【某类必须在场】；
+      符合「静态判据只能禁重复」原则）
+  [3] 响应体形态 —— 静态信息性（不阻断）
+  [4] 运行时行为 —— 唯一硬判据（§126/§129，扁平/嵌套变异必红；变异自测见
+      scripts/p1b_contract_handler_mutation_check.py）
 
-⚠️ 当前必然红（@backend 未落地 AppException handler）——转红 = 门禁第一次抓到真缺陷。
 退出码：0 = 符合；1 = 阻断。
 
 用法：
