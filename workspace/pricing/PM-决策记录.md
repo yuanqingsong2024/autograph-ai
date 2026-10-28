@@ -898,18 +898,21 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 
 **落点**：批 2 已派（monitoring/seo_api_config/trending 16 条整文件加鉴权）；批 3 按决策 1/2 派单（24 条全加鉴权，无一进白名单）；⑬a 判据改运行时需与 @architect 同步设计；P0.5 清单 §1.2 批次分组过时需 @architect 更新基线
 
-## P3 追踪：归位链唯一外部依赖（2026-10-29 起挂起，责任方 @pm → Daniel；§170 扩充版）
+## P3 追踪：归位链唯一外部依赖（2026-10-29 起挂起，责任方 @pm → Daniel；§170 扩充 + §171 加速版）
 
-**状态：🔴 未达成（Daniel 待办）** —— 依据速查表 :8326 / §142.7 第 5 项 / §146 §166② + §170；全程受红线③约束
+**状态：🔴 未达成（Daniel 待办）** —— 依据速查表 :8326 / §142.7 第 5 项 / §146 §166② + §170 + §171；全程受红线③约束
 
-**需向 Daniel 索取四样（缺一不可；§170 将原第 3 样扩充为两项）**：
-1. **真实生产 DATABASE_URL** —— 用于只读核验 alembic_version / organization_id 缺列 / quota_usage 表存在性
-2. **只读核验授权** —— 明确「可连、可 SELECT、禁任何写/ALTER/DDL」+ 可核验账号（若生产账号仅写权限 → 申请只读账号 GRANT SELECT ON ALL TABLES，⛔ 不用主账号核验）
-3. **Railway 实际部署分支名**（面板设置，仓库查不到；master 已排除）
-4. **该分支的 alembic 迁移清单**（文件数 + 有哪些）+ **生产库当前 alembic_version**（面板/日志可查）——原因：候选分支迁移数差异巨大（master 0 / content-sdk-decouple 5 / research 34 / 工作仓 39），若部署分支 = content-sdk-decouple（research 祖先，领先 394 提交）→ 归位 = 一次灌 34 个迁移 → 核验范围必须覆盖 34 个迁移对应真实库结构，而非仅 P1a/P1b 5 个
+**仓库侧线索已穷尽（§171①）**：部署分支与生产库版本**只能从 Railway 面板取**——ci.yml 纯 CI、railway.json 无 branch 字段、DEPLOY.md:68「或」措辞未锁定 ⇒ 索取方向不变
 
-**红线（已转达，本轮不放宽任何一条）**：无 DATABASE_URL 前禁生产库写操作 / 禁 alembic upgrade / 禁 merge/push 部署分支（railway.json releaseCommand 触发迁移）；带迁移归位提交需 P3 解除后才可落（P1 ∥ P3 串行铁律）
+**向 Daniel 索取三问（并行，§171③ 最终定稿）**：
+1. **⭐ 最优先：生产库当前 alembic_version 实际值**（面板/部署日志）——对照集合：Mac 开发库 = `2026_10_15_extend_agent_audit`（属 research 34 迁移集合内、不在 content-sdk-decouple 5 个内）→ 用「34 迁移集合」一对照即可推出生产库落在哪一档、归位需补多少个迁移、核验范围多大——**比先问分支名更快出结论**
+2. **Railway 实际部署分支名** + 该分支 backend/alembic/versions/ 迁移清单（文件数+有哪些）——最终仍需确认，与 1 并行问
+3. **真实生产 DATABASE_URL** + 只读核验授权（可连 + SELECT + 禁写/ALTER/DDL；若生产账号仅写权限 → 申请只读账号 GRANT SELECT ON ALL TABLES，⛔ 不用主账号核验）
+
+**⛔ 防误读订正（§171②，请勿据此转述「已上线」）**：`docs/design/architecture-pricing-p1.md:655`「生产 PG 需核对 alembic_version 是否 = p1b_saved_keywords_org_v1（已上线）或 ≥ p1b_quota_usage_v1（部分上线）」——括号内为**假设性状态标注，非已核实生产库事实**（同段 :659「只读探测顺序 → 比对序列」= 尚未探测；:699「⛔ 不假设生产库跑过迁移」）⇒ **P3 只读核验必须实际执行，文档措辞不能替代**；若误信「已上线」按生产库已到 p1b_saved_keywords_org_v1 设计归位 → 可能完全跳过 34 个历史迁移核验 = 最坏情形
+
+**红线（不放宽任何一条）**：无 DATABASE_URL 前禁生产库写操作 / 禁 alembic upgrade / 禁 merge/push 部署分支（railway.json releaseCommand 触发迁移）；带迁移归位提交需 P3 解除后才可落（P1 ∥ P3 串行铁律）
 
 **凭据纪律**：⛔ DATABASE_URL 值不进入任何文档/聊天正文；走安全通道直接给 @architect + @backend（指定接收方）；共享文件只记「已获取/未获取」，值一律 [REDACTED]
 
-**回执三项（本 PM 持续维护）**：① 四样各自状态：均未获取 ② 卡点：Daniel 侧（我方无凭据、无部署面板访问权；无替代路径——不猜地址不擅自切 live，如实上报）③ 若获取：授权范围 + 接收方（届时更新本追踪）
+**回执三项（本 PM 持续维护）**：① 三问各自状态：均未获取 ② 卡点：Daniel 侧（我方无凭据、无部署面板访问权；无替代路径——不猜地址不擅自切 live，如实上报）③ 若获取：授权范围 + 接收方（届时更新本追踪）
