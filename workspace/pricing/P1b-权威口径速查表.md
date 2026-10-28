@@ -5587,3 +5587,89 @@ elif not os.environ.get("AG_TEST_USE_REAL_DB"):
 | @qa | 86 settled / 27 queued / 1 claimed | `b04d53a3` 403 断言改严 + 双导入重复注册检测 ✅ |
 | @architect | 63 settled / 1 claimed | ✅ §17.4 已交（`3e2ee200`） |
 | @frontend | 48 settled / 1 queued / 1 claimed | 🟡 在途 6 文件待收尾 |
+
+
+---
+
+## §101 ⭐⭐⭐⭐⭐ 第 ⑪ 道门禁自建（迁移链单 head）+ 编排层阻断已证明（2026-10-28 09:20）
+
+### 101.1 ✅ AC-46 重建提交核销（`3ef5de8e`）
+
+```
+生产 app 运行时注册表：TOTAL: 12
+                       APPEXC: ['QuotaExceededError', 'AppException']  ← AppException 专用 handler ✅
+第 ⑩ 道门禁：EXIT=0 ✅
+编排 --fast：11 道全绿 + GATE_EXIT=0 ✅
+```
+⭐ handler 内部**复用 `from_error` 产出 RFC7807 完整形态** → 合法形态（§97.2 判据）。
+⭐ **§98.5「AC-46 已回退需重做」的缺口已闭合** → 已通知 @pm 可更新 §14 标注。
+
+### 101.2 ⭐⭐⭐⭐⭐ 第 ⑪ 道门禁 —— 我自建（`scripts/p1a_alembic_head_check.py`，207 行）
+
+**为什么必须有这道**：主仓与 worktree 的迁移文件是**两份** → 合并时 `down_revision` 接错 → **第二个 head** → `alembic upgrade head` 报 `Multiple head revisions are present` → **上线中断**。@architect §17.4.2 的一次性结论需要门禁**持续守护**。
+
+⭐⭐⭐⭐⭐ **判据设计（★ 我第一轮的错就在这）**：
+- ⛔ **禁静态正则扫 `down_revision`** —— 主仓迁移用**元组形式** `down_revision = ("a","b")` 或 `None` → 正则只抓第一个 token → 把正常迁移误判为独立 root → **假红**。**指挥官本人第一轮就是这么算出「6 个 head」的假结论**（§100.2）。
+- ⛔ **禁源码文本包含式判据**（数 `revision =` 次数）—— 原理上无法区分「一个 head」与「一个 head + 一个孤立 root」。
+- ✅ **唯一正确判据 = `alembic heads` 亲跑的真实输出** → 解析 `revision (head)` 行 → 计数。
+
+### 101.3 ⭐⭐⭐⭐⭐ 双向变异自测（副本内变异，工作区零污染）
+
+```
+[基线] 单 head: p1b_saved_keywords_org_v1                  ✅ 绿
+[变异A] 副本内注入第二 head (down_revision=None) → 2 个 head ✅ 转红
+[变异B] 移除注入文件 → 回绿                                  ✅ 不假红
+```
+⭐ 失败路径自测**零污染**：变异全在 `tempfile.mkdtemp()` 副本内（复制 `backend/alembic`），⛔ 不改工作区（技能 `gate-script-self-test-safety`）。
+
+### 101.4 ⭐⭐⭐⭐⭐ 编排层【代码级阻断】已证明（不是只看脚本）
+
+⭐⭐⭐⭐⭐ **这不是「脚本自己转红」，是「编排整体退出码变 1」** —— 正是 §86.2「门禁全绿 ≠ 门禁有效」要求的证明形态。
+
+```
+变异后编排：REAL_EXIT=1   ❌ 门禁未通过（1/11 项失败）  ▸ 迁移链单 head
+还原后编排：REAL_EXIT=0   ✅ 门禁全通过
+还原 md5 校验：58a887095e6a653a16d2c2c11bf4155f 一致
+```
+
+⭐⭐⭐⭐⭐ **⚠️ 我的探针第一次取错了退出码** —— `cmd | tail -12; echo GATE_EXIT=$?` 取的是 **`tail` 的退出码**（恒 0），不是脚本的 → 差点误判「编排没阻断」。
+⭐ **纪律**：验证退出码**必须无管道**（`cmd > file 2>&1; echo $?`），⛔ 禁 `| tail` 后取 `$?`。**这是新的探针坑，已记入 §101.6。**
+
+### 101.5 ⭐ 我建的第 ⑪ 道变异形态（已问 @architect 是否有更贴近真实分叉的形态）
+
+变异 A = 「复制一个 p1b 迁移文件 → 改 `revision` 名 → `down_revision = None`」→ 成为独立第二 head。
+⭐ 理由：这是「合并时 `down_revision` 接错」的最贴近形态。已请 @architect 确认是否有更真实的形态（如「指向不存在的 revision」），若有则加一组。
+
+### 101.6 ⭐⭐⭐⭐ 探针坑（新）：管道吞退出码
+
+| 坑 | 现象 | 正解 |
+|---|---|---|
+| ⭐ `cmd \| tail; echo $?` | `$?` = **tail 的退出码**（恒 0）→ 误判「门禁没阻断」 | `cmd > f 2>&1; echo REAL_EXIT=$?`（**无管道**） |
+
+⭐ 归入既有探针纪律（§97.6 / §99.3）：**探针报红先怀疑探针；验证退出码禁带管道。**
+
+### 101.7 ⭐ conftest 真实结构（实读 `backend/tests/conftest.py:74-95`）
+
+```python
+_AG_TEST_PG_URL = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
+if _AG_TEST_PG_URL:                      # ← CI 的 postgres-migrations 作业走这条
+    os.environ["DATABASE_TYPE"] = "postgresql"; os.environ["DATABASE_URL"] = _AG_TEST_PG_URL
+elif not os.environ.get("AG_TEST_USE_REAL_DB"):
+    _TEST_DB_DIR = _tempfile.mkdtemp(prefix="ag-pytest-")
+    os.environ["SQLITE_DATABASE_FILE"] = os.path.join(_TEST_DB_DIR, "test_autograph.db")
+```
+⭐⭐⭐⭐⭐ **DELETE 守卫判据的依据（比「路径含 test」精确）**：SQLite 目标库必须位于 **`ag-pytest-` 前缀的临时目录内**。
+⭐ **CI 存在 PG 测试库路径** → 守卫的 PG 分支**在 CI 上真会被触发** → ⛔ 不能只测本地 sqlite。
+⭐ **造「历史库」的方法** = `SQLITE_DATABASE_FILE` 指到自建旧库（⛔ 禁动 conftest —— 属 @qa）。
+
+### 101.8 已派单
+
+| 对象 | 内容 | 状态 |
+|---|---|---|
+| @architect | 第 ⑪ 道已建 + 接入 + 双向自测 + 编排阻断已证明；采纳他 §17.4 全部 5 项裁定；**要 `schema_bootstrap` 接口契约**（函数名/签名/lifespan 位置/与 alembic upgrade 关系/幂等性） | `44aa0353` |
+| @backend | AC-46 核销；**第 8 轮催办**（甲 DELETE 守卫 / 乙 4xx→503 / 丙 `saved_keywords` 缺列 + `reset_at`）；明确**暂缓接管**；给「三件都排不开就明说我直接接管甲」的选项 | `4408b484` |
+
+### 101.9 ⚠️ 他人在途（不处置）
+
+- `M backend/main.py`（`:135` `core.database_config` → `backend.core.database_config`）= @backend 双导入收敛在途
+- `?? workspace/pricing/P2-实现交接-frontend.md` / `?? P2-生产库迁移核验报告-backend.md` = 他人产出，未提交
