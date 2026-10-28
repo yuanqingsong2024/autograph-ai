@@ -328,13 +328,21 @@ def main() -> int:
     print(f"main.py + register_contract_handlers handler 注册（类名→次数）: {dict(registered_counts)}")
 
     # ── [0] 重复注册检测（如 QuotaExceededError 双导入被注册两遍）──
-    print("\n── [0] 重复注册检测（同一类注册 >1 次 = 双导入/重复）──")
+    # ⚠️ @orchestrator §83：`exception_handlers` 是 dict，重复注册会【覆盖】→
+    # 运行时永远只有 1 个 key → 报「注册 N 次」是【误表述】。真风险 = 同名可复用
+    # 注册函数在多个文件定义（双路径隐患，如 core/contract_handlers.py 与
+    # services/resource_quota.py 历史并存）→ 报【定义点重复】才是事实。
+    print("\n── [0] 重复注册/定义点检测（同一异常注册 >1 处 = 双路径隐患）──")
     for cls_name, cnt in sorted(registered_counts.items()):
         if cls_name in _FALLBACK:
             continue
         if cnt > 1:
-            failures.append(f"{cls_name} 被注册 {cnt} 次（双导入路径重复注册）")
-            print(f"  ❌ {cls_name}: 注册 {cnt} 次（应 1 次；双导入路径的独立模块对象各注册一份）")
+            failures.append(
+                f"{cls_name} 的同名可复用注册函数定义于 {cnt} 处（双路径隐患："
+                f"同一逻辑 handler 重复注册；运行时 dict 覆盖只留 1 个，但删旧副本前"
+                f"无法保证用的是权威源）"
+            )
+            print(f"  ❌ {cls_name}: 同名注册函数定义 {cnt} 处（双路径隐患，应只留权威源 1 处）")
         else:
             print(f"  ✅ {cls_name}: 注册 {cnt} 次")
 
