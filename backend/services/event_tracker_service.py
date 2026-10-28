@@ -27,7 +27,7 @@ try:
         EventCategories,
     )
 except ImportError:
-    from core.database import get_db
+    from backend.core.database import get_db
     from models.event_models import (
         UserEvent,
         FeatureUsage,

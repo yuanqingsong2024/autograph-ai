@@ -314,7 +314,7 @@ class NodeExecutor:
     async def _exec_save(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """保存到素材库节点"""
         try:
-            from core.database_config import db_manager
+            from backend.core.database_config import db_manager
         except ImportError:
             from backend.core.database_config import db_manager
 
@@ -460,7 +460,7 @@ class NodeExecutor:
             from backend.services.publishers.publisher_factory import PublisherFactory
             from backend.services.sqlite_platform_config_service import SQLitePlatformConfigService
         except ImportError:
-            from core.database_config import db_manager
+            from backend.core.database_config import db_manager
             from services.publishers.publisher_factory import PublisherFactory
             from services.sqlite_platform_config_service import SQLitePlatformConfigService
 

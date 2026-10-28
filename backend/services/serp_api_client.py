@@ -26,7 +26,7 @@ import httpx
 try:
     from backend.core.settings import settings
 except ImportError:
-    from core.settings import settings
+    from backend.core.settings import settings
 
 logger = logging.getLogger(__name__)
 

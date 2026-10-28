@@ -75,7 +75,7 @@ def get_current_user(
         )
 
     token = authorization[7:]
-    from core.settings import settings
+    from backend.core.settings import settings
 
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])

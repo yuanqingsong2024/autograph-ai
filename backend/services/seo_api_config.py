@@ -18,7 +18,7 @@ try:
     from backend.core.database import get_db
     from backend.models.db_models import SystemSettings
 except ImportError:
-    from core.database import get_db
+    from backend.core.database import get_db
     from models.db_models import SystemSettings
 
 logger = logging.getLogger(__name__)
@@ -218,7 +218,7 @@ class SeoApiConfigService:
         try:
             from sqlalchemy import func
             from models.event_models import APIUsageLog
-            from core.database import SessionLocal
+            from backend.core.database import SessionLocal
             from datetime import datetime
 
             db = SessionLocal()

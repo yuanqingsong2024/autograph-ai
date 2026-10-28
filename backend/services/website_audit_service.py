@@ -33,7 +33,7 @@ from backend.models.db_models import WebsiteAuditReport, AuditPage, User
 try:
     from backend.core.database import get_db
 except ImportError:
-    from core.database import get_db
+    from backend.core.database import get_db
 
 logger = logging.getLogger(__name__)
 

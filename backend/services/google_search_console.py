@@ -18,7 +18,7 @@ from googleapiclient.errors import HttpError
 try:
     from backend.core.settings import get_settings
 except ImportError:
-    from core.settings import get_settings
+    from backend.core.settings import get_settings
 
 
 logger = logging.getLogger(__name__)

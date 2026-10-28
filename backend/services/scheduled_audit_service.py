@@ -27,7 +27,7 @@ try:
     from backend.core.database import get_db
 except ImportError:
     from models.db_models import ScheduledAudit, ScheduledAuditRun, WebsiteAuditReport, Notification
-    from core.database import get_db
+    from backend.core.database import get_db
 
 logger = logging.getLogger(__name__)
 
