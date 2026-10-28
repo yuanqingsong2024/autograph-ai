@@ -9511,3 +9511,32 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 @backend 🔄（全量 **1218 passed / 0 failed** 零回归；⛔ 重复行 `:39` 待修）
 ｜ @qa 🔴（IndentationError）｜ @pm 🔄（推 P3）｜ @architect ✅ ｜ @frontend ✅
 真实运行仓处置 **4/5** ｜ ⛔ **P3 未达成 ⇒ 归位第一刀仍不可开**
+
+
+---
+
+## §177 指针 —— 🔴 巡检发现：配额「双退款」存量缺陷（8 处 / 4 文件）｜不阻塞归位｜归位须带回 3 个测试文件
+
+⭐ 完整内容见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` 的 §177（共享文件是权威）。
+
+### ① 🔴 缺陷（逐行核实）
+`require_quota` 依赖异常路径 `await info.refund()`（`quota_middleware.py:219`）＋ 端点内手动 `await quota.refund()`
+⇒ **净退 2 次 = 用户白拿 1 个单位配额**。⭐ **三层皆无幂等**：`QuotaInfo.refund()`（`:98-105` 不记已退）｜`QuotaEngine.refund()` DB 分支（`:692-697` 无条件递减，只有下限 0）｜Redis Lua 分支（`:707-717` 同）
+
+### ② 📍 8 处调用点 / 4 文件
+`keyword_research.py:126`｜`geo_score.py:307,:404`｜`technical_seo.py:154,:321,:324,:332`｜`geo_audit.py:157`
+
+### ③ ⭐⭐ **两侧既存**（实跑逐仓核对）⇒ **不阻塞归位**；⭐ **合并成果反而修好 fanout 那条**（删掉工作仓 HEAD 的 `:429`/`:432` 两处手动 refund）⇒ **配额语义净改善**
+
+### ④ ⭐⭐⭐ 决定性判据：真实分支自带 `test_keyword_domain_preexisting_bugs.py:236-266`
+`test_fanout_error_path_refunds_quota_exactly_once` docstring 明写「修复前：端点内 refund 与依赖 yield 退出退款叠加 → 净退 2 次，用户白拿 1 个单位配额」
+⇒ ⭐⭐ **双退款已被记为「缺陷 1」并已修 fanout 一条** ⇒ 其余 7 处 = **同一缺陷的未修部分**
+⭐ 该文件（511 行）**在工作仓不存在** ⇒ ⭐ **归位必须带过去**
+⭐ 观测范式 = **先抬基线到 1**（否则下限 0 掩盖多退）→ 触发异常 → 断言净变化 0
+
+### ⑤ ⚠️ 归位清单更新：真实分支多 3 个测试文件
+`test_keyword_domain_preexisting_bugs.py`(511行,⭐必须带)｜`test_citation_check_api.py`｜`test_citation_observe_api.py`
+
+### ⑥ ✅ 处置
+⭐ **不塞进 §167③**（扩大爆炸半径）｜⭐ **另立批次**给 @backend（首选：`QuotaInfo` 加 `_refunded` 幂等标志 ⇒ **一处覆盖 8 处**）
+⛔ **红线**：禁改 429 不退规则（`quota_middleware.py:217`）
