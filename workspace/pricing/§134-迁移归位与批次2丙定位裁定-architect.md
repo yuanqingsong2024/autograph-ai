@@ -101,7 +101,7 @@
 ## 四、交付顺序（供 @pm 拍板参考）
 
 0. **⭐ 新红线③（§135 ⑤ 并入）**：`railway.json` 的 `releaseCommand = cd backend && alembic upgrade head` → **push 到部署分支即自动触发生产迁移** → **拿到 DATABASE_URL 并完成只读核验前，任何人不得 merge/push 到部署分支**（无人手动授权下触发迁移 = 撞「列已存在」等漂移失败）；
-0.5. **⭐§161 订正：仓干净 ≠ 可开刀 —— P1/P3 串行铁律**：§160③ 处置（@backend/@qa/@frontend 清暂存）只解决「仓干净」，**不解决「迁移缺失」**——实跑确认 5 个 P1a/P1b 迁移文件（2026_10_27_p1a_org_ownership / _publish_batch_id / _publish_org_id / 2026_10_28_p1b_quota_usage / _p1b_saved_keywords_org）**在真实运行分支仍全部不存在**（❌ ×5，66abd42c）⇒「甲 merge」必须**同时**带上这 5 个迁移，⛔ 否则代码与 schema 不匹配（organization_id 缺失 / quota_usage 表缺失）——**但**「带迁移」= 真实运行分支产生新迁移 → `railway.json releaseCommand = alembic upgrade head` ⇒ **push 即触发生产迁移** ⇒ ⛔ **必须先 P3（Daniel 提供真实 DATABASE_URL + 只读核验授权）** → 在 P3 前带迁移 = 生产事故。⭐ **因此「仓干净」清完后也不能立即 merge**：唯一合法开刀点 = P3 完成之后（红线③ + 迁移授权齐备）；此为 **P1（仓干净）→ P3（DB 核验）串行**，不可并行；
+0.5. **⭐§161 订正：仓干净 ≠ 可开刀 —— P1/P3 串行铁律**：§160③ 处置（@backend/@qa/@frontend 清暂存）只解决「仓干净」，**不解决「迁移缺失」**——实跑确认 5 个 P1a/P1b 迁移文件（2026_10_27_p1a_org_ownership / _publish_batch_id / _publish_org_id / 2026_10_28_p1b_quota_usage / _p1b_saved_keywords_org）**在真实运行分支仍全部不存在**（❌ ×5，66abd42c）⇒「甲 merge」必须**同时**带上这 5 个迁移，⛔ 否则代码与 schema 不匹配（organization_id 缺失 / quota_usage 表缺失）——**但**「带迁移」= 真实运行分支产生新迁移 → `railway.json releaseCommand = alembic upgrade head` ⇒ **push 即触发生产迁移** ⇒ ⛔ **必须先 P3（Daniel 提供真实 DATABASE_URL + 只读核验授权）** → 在 P3 前带迁移 = 生产事故。⭐ **因此「仓干净」清完后也不能立即 merge**：唯一合法开刀点 = P3 完成之后（红线③ + 迁移授权齐备）；此为 **P1（仓干净）→ P3（DB 核验）串行**，不可并行；⭐ **§165 补充：归位是「带入已有迁移」非「现场新写」**——5 个迁移文件在工作仓 HEAD **已全部存在**（`git ls-tree -r --name-only HEAD` = ✅ ×5，eb66b25e）⇒ merge 时随代码一并带入即可，无编写量；「带入」同样在真实分支产生新迁移 → **仍必须等 P3**；
 1. **P0 前置**：澄清真实生产分支（@orchestrator 已查：master 排除——落后 503 提交 + versions/ 空；遗留 = Railway 面板实际 branch，需 Daniel）→ Daniel 提供 `DATABASE_URL` + 只读核验；
 2. **方案定稿**：@pm 按本裁定（甲为主、丙-迁为辅、乙排除）+ 分支澄清拍板（PM 决策 38「选丙-迁」前提已证伪，已提请复核改选甲）；
 3. **归位执行**：@backend 按选定方案执行（merge 或重写增量），**只读核验先行**；
@@ -122,6 +122,12 @@
 **④ ⭐ components.d.ts `D ` 终态裁定（§162 编排方裁决 A + 架构落档）**：**维持 `D `（staged deletion），归位提交有意包含「删除 `frontend/components.d.ts` 入库」这个变更**。核验事实：工作仓（merge 源）**实际跟踪**该文件（`ls-files` = 1，历史 `1d8a9826` 「重新生成 components.d.ts」）——「生成物永不提交」纪律的精确口径 = **不随意提交其改动 / 保持 test+build 后 0 diff**，非「不跟踪」；真实运行仓 HEAD 含 175 行版（`cat-file -e` 通过 ⇒ **随时可还原，无不可逆风险**）。裁定依据：① 归位 merge 时工作仓版会合并入真实运行分支 → 保留 `D ` 并在归位提交显式删除 = 纠正「生成物入库」的历史遗留，逻辑一致；② 真实运行分支作为生产分支，跟踪构建产物 = 每次 build 必然 diff 噪声 → 归位窗口是纠正最佳时机；③ `D ` 不阻塞 merge（diff-filter=U = 0）→ 无技术阻碍。⛔ **配套保护**：任何人不得在真实运行仓 `git commit`（`D ` 提交即真删）；归位前 `cp frontend/components.d.ts /tmp/components.d.ts.bak`；归位后建议 `.gitignore` 加 `frontend/components.d.ts`（防重建跟踪）。
 
 **⑤ ⭐ P1∥P3 串行确认 + 归位前置（§162 编排方前置表 + 架构确认）**：确认 **P1（仓干净）→ P3（DB 核验）串行，不可并行**——已落档交付顺序第 0.5 步；编排方前置表：P1 处置 5 项全清（🔄 4/5，②@qa 最后一项）/ P2 4 个 `??` docs 登记（✅ 不阻塞，diff-filter=U=0 实证）/ P3 Daniel DATABASE_URL + 只读核验授权（🔴 硬红线）/ P4 ⑬a 第 14 道落地（🔄 未落地·阻塞收口·不阻塞归位）/ P5 components.d.ts `D ` 终态（✅ 已裁决 = 维持 D，见 ④）/ P6 目标分支确认（🔴 待 Daniel：Railway 实际部署分支，master 已排除）——全部确认。
+
+**⑥ ⭐§165 两个确认终答**：
+- **确认 1（components.d.ts `D ` 是否纳入归位提交）= 是**：现状 `D `（staged deletion）**直接随归位提交进入**，无需额外动作。归位提交有意包含「删除 `frontend/components.d.ts` 入库」——这是纠正「生成物入库」历史遗留的有意变更（依据见 ④）；⛔ 配套保护不变：归位前任何人不得在真实运行仓 `git commit`（`D ` 提交即真删）、归位前 `cp frontend/components.d.ts /tmp/components.d.ts.bak`、归位后 `.gitignore` 加 `frontend/components.d.ts`；
+- **确认 2（归位目标分支）= 先落 `research/openseo-mcp-2026-10-25`，部署分支待 Daniel 确认 Railway**：真实运行仓当前检出分支即归位 merge 目标（代码/schema 与工作仓同步的载体）；`master` 已排除（落后 503 提交 + versions/ 空）；⭐ **归位 merge（代码层）与部署发布（Railway 配置分支层）解耦**——merge 到 `research/openseo-mcp-2026-10-25` 不触发 Railway（未 push 部署分支）；但需 Railway 部署分支与该分支一致才能上线，该项待 Daniel 看面板确认（P6）。
+
+**⑦ ⭐§164 编排方自我订正知悉（不影响本文件落档）**：编排方在 §162③/§163③ 把 @backend 标为「事实错误」系**误标**（错的是 §160③① 验收标准②，已由其回改 §164①）；本文件 §4.5②③ 的归因落档（raise 在 `get_usage()` 非 `refund()`；验收标准 = diff 空 + status 消失）**不受影响、保持成立**。
 
 ---
 
