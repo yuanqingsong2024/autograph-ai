@@ -302,15 +302,21 @@ def main() -> int:
         # @backend 38b6b2e3 revert：移除 contract_handlers.py（生产本就正确——rfc7807
         # from_error 能正确产出契约响应，§90.2 实跑 5 档全合规）。故「AppException 专用
         # handler 未注册」不再视为缺陷；有效判据 = [4] 运行时行为（§92.5 形态断言）。
-        print("\n── [1] 可接住（信息性：§92 生产走 rfc7807 兜底，非专用 handler）──")
+        print("\n── [1] 可接住（运行时注册表：AppException 专用 handler 必须存在，§85 验收 C）──")
         if AppException in registered_objs:
             handler = m.app.exception_handlers[AppException]
             hname = getattr(handler, "__name__", str(handler))
             print(f"  ✅ AppException 已注册（handler={hname}）")
         else:
-            print(f"  ℹ️ AppException 未注册（当前设计：rfc7807 Exception 兜底经 from_error "
-                  f"正确产出契约形态——§90.2 已实跑 5 档全合规；有效性由 [4] 运行时行为判定）")
-            # 注：不 append failures —— §92.5 形态断言才是唯一硬判据
+            failures.append(
+                "AppException 专用 handler 未注册（§85 验收 C：main.py 必须调用 "
+                "register_contract_handlers(app)；仅 Exception 兜底不够——专用 handler "
+                "的 RFC7807 形态是契约的一部分）"
+            )
+            print(
+                "  ❌ AppException 专用 handler 未注册（§85 验收 C：生产 app 必须带 "
+                "专用 handler；删 register 调用 → 本条红）"
+            )
 
         # ── [4] 运行时行为（§86.2/§92.5 —— 唯一有效判据：静态源码扫描被扁平版逃逸）──
         print("\n── [4] 运行时行为：TestClient 抛 5 类契约异常 → 形态断言（§92.5）──")
