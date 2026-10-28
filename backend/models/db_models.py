@@ -49,7 +49,7 @@ class User(Base):
     
     # 关系
     collected_data = relationship("CollectedData", back_populates="user")
-    generated_content = relationship("GeneratedContent", back_populates="user")
+    generated_contents = relationship("GeneratedContentRecord", back_populates="user")  # BUG-040: 统一到复数表
     publish_records = relationship("PublishRecord", back_populates="user")
     user_configs = relationship("UserConfig", back_populates="user")
     notifications = relationship("Notification", back_populates="user")
@@ -116,35 +116,11 @@ class CollectedData(Base):
     user = relationship("User", back_populates="collected_data")
 
 
-class GeneratedContent(Base):
-    """生成内容模型"""
-    __tablename__ = 'generated_content'
-    
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    organization_id = Column(Integer, nullable=True)  # P1a 决策18：组织级 ownership（存量回填见迁移）
-    title = Column(String(500), nullable=False)
-    content = Column(Text, nullable=False)
-    summary = Column(Text)
-    tags = Column(Text)
-    platform = Column(String(50))
-    content_type = Column(String(50))
-    style = Column(String(50))
-    status = Column(String(20), default='draft')
-    source_data_ids = Column(Text)
-    word_count = Column(Integer, default=0)
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
-    
-    user = relationship("User", back_populates="generated_content")
-    publish_records = relationship("PublishRecord", back_populates="content")
-
-
 class GeneratedContentRecord(Base):
-    """AI 生成内容记录（表 generated_contents，QA R5 BUG-026）。
+    """统一内容表 generated_contents（BUG-040：合并原 generated_content）。
 
-    ai_generation / statistics / content_repository / recommendation / version_service 以原始 SQL 读写此表，
-    此前只存在于部分开发库中，新安装缺表导致 500。is_deleted 用整数 0/1（原始 SQL 以 = 0 比较）。
+    内容管理 / AI 生成 / 发布 / 统计 / 推荐 / 版本均读写此表。
+    is_deleted 用整数 0/1；legacy_content_id 记录合并前单数表 id（幂等键，观察期保留）。
     """
     __tablename__ = 'generated_contents'
 
@@ -172,8 +148,19 @@ class GeneratedContentRecord(Base):
     seo_details = Column(Text, nullable=True)
     status = Column(String(20), default='draft', index=True)
     is_deleted = Column(Integer, default=0, nullable=True)
+    legacy_content_id = Column(Integer, nullable=True, unique=True, index=True)  # BUG-040 合并来源
+    organization_id = Column(Integer, nullable=True, index=True)  # P1a 决策18：组织级 ownership（BUG-040 落统一表；存量回填见 unify 迁移）
     created_at = Column(DateTime, default=func.now(), index=True)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="generated_contents",
+                        primaryjoin="foreign(GeneratedContentRecord.user_id)==User.id",
+                        viewonly=True)
+    publish_records = relationship("PublishRecord", back_populates="content")
+
+
+# BUG-040：兼容别名（旧代码仍可能 import GeneratedContent）
+GeneratedContent = GeneratedContentRecord
 
 
 class DocumentVersion(Base):
@@ -202,7 +189,7 @@ class PublishRecord(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     organization_id = Column(Integer, nullable=True)  # P1a 决策14：按组织计数（存量回填见迁移）
-    content_id = Column(Integer, ForeignKey('generated_content.id'))
+    content_id = Column(Integer, ForeignKey('generated_contents.id'))  # BUG-040
     batch_id = Column(Integer, nullable=True)  # P1a PM 拍板：批次标识（INTEGER，batch 入口 NULL content_id 时按批次去重计数）
     platform = Column(String(50))
     platform_post_id = Column(String(100))
@@ -213,7 +200,7 @@ class PublishRecord(Base):
     created_at = Column(DateTime, default=func.now())
     
     user = relationship("User", back_populates="publish_records")
-    content = relationship("GeneratedContent", back_populates="publish_records")
+    content = relationship("GeneratedContentRecord", back_populates="publish_records")
 
 
 # =============================================================================
