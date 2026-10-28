@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+import { sharedComponentsOptions } from './components.config.mjs'
 // import viteCompression from 'vite-plugin-compression'
 // import { VitePWA } from 'vite-plugin-pwa'
 
@@ -56,14 +57,7 @@ export default defineConfig({
       ],
       dts: true
     }),
-    Components({
-      resolvers: [ElementPlusResolver()],
-      dts: true,
-      // RichTextEditor 目录中的实现通过 index.js 显式导出，避免与同名根组件重复扫描
-      exclude: [/[/\\]components[/\\]RichTextEditor[/\\].*/],
-      directoryAsNamespace: true,
-      collapseSamePrefixes: true
-    }),
+    Components(sharedComponentsOptions),
     // 压缩插件暂时禁用以解决兼容性问题
     // viteCompression({
     //   algorithm: 'gzip',

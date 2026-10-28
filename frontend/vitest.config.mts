@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+import { sharedComponentsOptions } from './components.config.mjs'
 
 export default defineConfig({
   plugins: [
@@ -14,16 +15,7 @@ export default defineConfig({
       imports: ['vue', 'vue-router', 'pinia'],
       dts: true
     }),
-    Components({
-      resolvers: [ElementPlusResolver()],
-      dts: true,
-      // 对齐 vite.config.mjs 的构建配置：RichTextEditor 显式导出、目录命名空间、
-      // 折叠同前缀 —— 否则 vitest 会用无 namespace 配置重新生成 components.d.ts，
-      // 把扁平短别名写回（覆盖 build 清理过的产物，产生反复 diff 污染）
-      exclude: [/[/\\]components[/\\]RichTextEditor[/\\].*/],
-      directoryAsNamespace: true,
-      collapseSamePrefixes: true
-    }),
+    Components(sharedComponentsOptions),
   ],
   resolve: {
     // 数组 + 正则：只拦截裸 'echarts'，'echarts/core' 等子路径仍解析到真实包
