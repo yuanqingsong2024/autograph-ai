@@ -6421,3 +6421,71 @@ UnboundLocalError: cannot access local variable 'db_manager' where it is not ass
 
 ### 110.12 ⭐⭐⭐⭐⭐ 零鉴权基线在漂移
 - ⭐ **速查表里的 73 条已过期** → ⭐ **门禁实跑 = 69 条**（⭐ **@backend 已改掉 4 个**）→ ⭐ **⭐ 派单里的绝对数目标必须以「当前实跑」为准，⭐ 别照抄旧数**
+
+---
+
+## §111 · 第 ⑬ 道门禁（AST 级 import 遮蔽）落地 + 判据精度的三次收敛（2026-10-28 11:10）
+
+> ⭐ 本节 = 第 ⑬ 道门禁的**全部裁定**。⛔ 任何 DM 与之冲突 → 以本节为准。
+> ⭐ **基线**：门禁 **13 道**（12 绿 + 1 红 = @backend 在途语法错）｜后端全量 **1178 passed / 6 failed** ｜前端 **240 passed**
+
+### 111.1 ⭐⭐⭐⭐⭐ 第 ⑬ 道 = 架构 §17.5 规格 → 指挥官实现
+- ⭐ **脚本**：`scripts/p1a_import_shadow_check.py`（`12374937`，509 行）→ ⭐ **已接入 `scripts/p1a_stage_gate.py`** → ⭐ **门禁 12 → 13 道**
+- ⭐ **编排器编号**：⭐ **P0 基线 ⑬ → ⑭**（⭐ **「道」= ①~⑬ 门禁 + P0 基线**）
+- ⭐⭐⭐⭐⭐ **⭐ 有效性最终证明（真实故障一一对应）**：
+  | 验证 | 结果 |
+  |---|---|
+  | ⭐ 在副本 `main.py` 注入「函数内重复 import 模块级同名 `db_manager`」 | ⭐ `import 次数 = 2` |
+  | ⭐ **第 ⑬ 道门禁** | ⭐ **EXIT=1**，⭐ **精确指出 `main.py:205` 使用早于 `:228` import** |
+  | ⭐ **真实生产 app 启动（TestClient）** | ⭐ **EXIT=1 → `UnboundLocalError: cannot access local variable 'db_manager'`** |
+  | ⭐ **门禁报错行号 vs 真实崩溃行号** | ⭐ **205 = 205 → 完全一致** |
+  ⭐⭐⭐⭐⭐ **⭐ 这证明门禁不是文本匹配，⭐ 而是真语义建模**；⭐ 且**全程工作区零改动**（整仓副本）
+
+### 111.2 ⭐⭐⭐⭐⭐ 判据精度 = 三次收敛（⭐ 规格 §17.5 有缺口，⭐ 实现阶段补上）
+| 轮次 | 判据 | 假阳性数 | 根因 |
+|---|---|---|---|
+| v1 | `S = M ∩ L(f)` 非空 **且** `S ∩ U(f)` 非空 | **90** | ⭐ **① `global _x` 未排除**（单例工厂 `global _xxx`）；⭐ **② 未区分 Load 与绑定的先后** |
+| v2 | 改为「**Load 行号 < 绑定点行号**」 | **135** | ⭐ **判据被我扩大成「所有使用先于赋值」**（⭐ 与 import 遮蔽无关）→ ⭐ **for/with/推导式/参数 全被误报** |
+| v3 | 只看 **import 引入的**局部绑定 + 排除 `global` | **65** | ⭐ **推导式（ListComp/SetComp/DictComp/GeneratorExp）有独立作用域**，⭐ **但 `function_loads` 递归进了推导式** → ⭐ **绑定/使用两侧处理不一致** |
+| v4 | ⭐ **两侧一致排除推导式 + 排除参数名 + 扫描范围限定 `backend/`** | **0** | ⭐ ✅ |
+
+⭐⭐⭐⭐⭐ **⭐ 关键认知（可复用）**：
+1. ⭐ **Python 的 `UnboundLocalError` 条件不是「模块级有同名」**，⭐ **而是「Load 早于该名的绑定点」** → ⭐ **判据必须做行号先后比较**。
+2. ⭐ **只有 `import` 引入的局部绑定会造成这类「编译期整函数局部化」**；⭐ `for`/`with`/`except`/赋值 是**块级**绑定，⭐ Python 逐语句执行，⭐ **不构成同类危害** → ⭐ **判据不应包含它们**。
+3. ⭐ **推导式有独立作用域（Python 3）** → ⭐ **绑定侧与使用侧必须【一致地】排除它**，⭐ 否则一侧排除一侧不排除 = 假阳性。
+4. ⭐ **参数名在函数入口即绑定** → ⭐ **重新赋值不会让它变未赋值** → ⭐ **排除**。
+5. ⭐⭐⭐ **⭐ `global` / `nonlocal` 声明的名字【不】构成本地绑定** → ⭐ **这是假阳性最大来源**（单例工厂模式）。
+6. ⭐⭐⭐ **⭐ 共享工作区里队友正在编辑的文件可能有【语法不完整的中间态】** → ⭐ **判据遇 `SyntaxError` 应【跳过】而非判红**（⭐ 真语法错由 pytest / 编译期负责）。
+7. ⭐⭐⭐ **⭐ 扫描范围要限定本项目代码**（⭐ 仓库里有 `.shared/`、`autograph-content-sdk/` 等无关目录 → ⭐ 扫描它们只产噪声）。
+
+### 111.3 ⭐⭐⭐⭐⭐ 真实代码历史里【找不到】那个 bug → 必须注入
+- ⭐ **实测**：`git log -- backend/main.py` 的**全部历史版本**里，⭐ `from backend.core.database_config import db_manager` 出现次数**最多 = 1** → ⭐ **那个真 bug 从未被提交**（⭐ 是 @architect 的**工作区中间态**）→ ⭐ **⭐ 「用 git 历史验证门禁」这条路走不通**。
+- ⭐⭐⭐⭐⭐ **⭐ 正解**：⭐ **在整仓副本里【注入】那个形态**（⭐ 复刻：函数体内重复 import 模块级同名符号）→ ⭐ **再跑门禁 + 再跑真实 app 启动** → ⭐ **两者都红且报错行号一致 = 门禁有效**。
+- ⭐⭐⭐ **⭐ 通用教训**：⭐ **「在真实历史里找违规」是脆弱的验证法**（⭐ 违规可能从未进过版本库）；⭐ **「在副本里注入违规」是可靠的那个**（⭐ 技能 `gate-script-self-test-safety` 的核心原则）。
+
+### 111.4 ⭐⭐⭐⭐⭐ 探针自曝记录（本轮 4 次）
+1. ⭐ **`sed` 替换失败**（shell 引号坑）→ ⭐ **变异没生效 → 门禁当然绿** → ⭐ **正解 = 整仓副本 + Python 改写 + assert 锚点存在**
+2. ⭐ **忘建 `alembic_version` 表** → `sqlite3.OperationalError` → ⭐ **探针错**
+3. ⭐ **锚点 `rebuild_cache_from_db()` 已不存在**（@architect 把它改成注释了）→ ⭐ `AssertionError` → ⭐ **锚点要用【当前代码】的真实字符串**
+4. ⭐⭐⭐ **⭐ 「门禁 green」先怀疑门禁** → ⭐ **第一次跑历史版本全 green，⭐ 我一度以为门禁无效** → ⭐ **实为「那个形态从未进过版本库」** → ⭐ **注入后才拿到真对照**
+
+### 111.5 ⭐⭐⭐⭐⭐ @frontend 件 4 核销（`e47a3879`）+ ⭐ 我的判据不精确
+- ⭐ **全部四条验收判据实跑通过**：⭐ **内联 `Components({` 消失**｜⭐ **两处各引用同一共享常量**｜⭐ **`components.d.ts` 0 行 diff 且 git status 干净**｜⭐ **同源反向验证**（⭐ 临时改 `collapseSamePrefixes: false` → dts +10 行 → ⭐ `cp` 还原 + **md5 校验** `ece02144953d41e78e8a46f2af2ba61b`）｜⭐ **前端 20 files / 240 passed / 3 skipped** ✅
+- ⭐⭐⭐⭐⭐ **⭐ 我要纠正自己的一处判据错误**：⭐ **原判据① `rg "resolvers: \[ElementPlusResolver"` 是不精确的** → ⭐ **它命中的是 `AutoImport` 插件的 resolver，⭐ 而 `AutoImport` 与 `Components` 是【两个不同插件】**，⭐ **vite/vitest 的 `imports` 列表本就不同，⭐ 不属本项双源** → ⭐ **正确判据 = `rg "Components(\{"`**。
+  ⭐⭐⭐⭐⭐ **⭐ 他在 commit message 里【主动说明】了这一点**（⭐ 「AutoImport 的 ElementPlusResolver import 保留（AutoImport 与 Components 是不同插件…不属于本项双源）」）→ ⭐ **这说明他理解问题本质，⭐ 而不是照抄我的判据** → ⭐ **⭐ 我该改我的判据，⭐ 不是要求他改代码**。
+- ⭐ **共享模块选 `.mjs` 的理由他写进了文件注释**（⭐ `.mts` 能 import `.mjs`，⭐ `.mjs` 不能 import `.ts`）→ ⭐ **「为什么」留在代码里 ✅**
+
+### 111.6 ⭐⭐⭐⭐⭐ 零鉴权基线持续漂移（⭐ 派单别照抄旧数）
+- ⭐ **73 → 69 → 40**（⭐ 门禁实跑数，⭐ 连续三次）→ ⭐⭐⭐ **⭐ 绝对数目标必须以「当前实跑」为准**。
+- ⭐ **门禁文案仍写「P0.5 期间不做绝对数判定」** → ⭐ **这是【有意为之】（⭐ 相对基线判定，避免正常推进被判红）**，⭐ **不是过期**。
+
+### 111.7 ⭐⭐⭐⭐⭐ @backend 在途语法错 = 门禁正确抓到（⭐ 但仍是生产级）
+- ⭐ **现象**：`backend/routers/crawler_monitoring.py:227` → `async def get_statistics(, current_user: dict = Depends(get_current_user))` → **多余逗号 → SyntaxError**
+- ⭐⭐⭐⭐⭐ **⭐ 后果**：⭐ **`import backend.main` 失败 → 生产 app 启动即崩** → ⭐ **第 ⑩ 道门禁 `REAL_EXIT=1`（⭐ 它正确抓到了）**
+- ⭐⭐⭐⭐⭐ **⭐ 这正好印证「逐路由加参数」的代价**：⭐ **13 个路由改 13 次签名 → 漏一个逗号**；⭐ **文件级 `dependencies=[Depends(get_current_user)]` 只改 1 行** → ⭐ **⭐ 强烈建议统一为文件级**（⭐ P0.5 清单 §1.2 的建议落点本就是这个）
+- ⭐ **⭐ 给他的自查命令**（⭐ 比逐个看快）：
+  ```bash
+  for f in $(git diff --name-only backend/routers/); do
+      /Volumes/software/new-code/autograph.ai/backend/venv/bin/python -m py_compile "$f" || echo "SYNTAX ERR: $f"
+  done
+  ```
