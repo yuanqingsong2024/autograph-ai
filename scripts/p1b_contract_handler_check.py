@@ -216,6 +216,7 @@ def _runtime_contract_behavior(app) -> list:
 
     返回失败消息列表（空 = 全通过）。
     """
+    from datetime import datetime
     from fastapi import APIRouter
     from fastapi.testclient import TestClient
 
@@ -291,6 +292,20 @@ def _runtime_contract_behavior(app) -> list:
                         failures.append(f"{pathname}: data 缺 {field}")
                         print(f"  ❌ {pathname}: data 缺 {field}")
                         break
+                # ⭐ reset_at 必须非空且可解析为 ISO 时间（PM 决策 25 七项判据之一）
+                # 甲方案已落地：resource_quota._build_error_details → api_response
+                # 透传真实值（实测 5 档均 '2026-11-01'）；非硬编码空串
+                # ⚠️ 不要加 contact_sales 到必填（429 档不提供，PM 已裁定）
+                reset_at = data.get("reset_at")
+                if not reset_at:
+                    failures.append(f"{pathname}: reset_at 为空（§25 七项判据：真实重置时间）")
+                    print(f"  ❌ {pathname}: reset_at 为空（应填真实重置时间）")
+                else:
+                    try:
+                        datetime.fromisoformat(str(reset_at))
+                    except (TypeError, ValueError):
+                        failures.append(f"{pathname}: reset_at 非 ISO 时间：{reset_at!r}")
+                        print(f"  ❌ {pathname}: reset_at 非 ISO 时间：{reset_at!r}")
                 # ⭐ 分档断言（§92.5 权威口径）
                 details = body.get("details") or {}
                 if expect_status == 429:
