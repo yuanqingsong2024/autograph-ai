@@ -375,7 +375,8 @@ async def reinitialize_adapters(
 
 @router.get("/check-config")
 async def check_api_configuration(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     检查API配置状态
