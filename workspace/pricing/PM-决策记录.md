@@ -1035,3 +1035,35 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - ⚠️ 编排方走乙的推演结论采纳：若专项把 /callback 假依赖去掉 → 变成无身份依赖 GET → 会按 A 类被探针报 → **必须预先进白名单**（否则专项做完仍反复报）；白名单登记表（@qa）同步此条
 
 **回归边界**：本单不阻塞施工——零鉴权 40~46 条已派 @backend（B4 只改 2 条 POST，⛔ 不碰 /callback）；@architect 契约单已派；本裁定只影响专项范围不换批次边界
+
+## 决策 43：豁免规则改按数据私有性 + 模板/用量语义 + GSC 选型（2026-10-29，编排方 §199 实跑后拍板）
+
+**背景（实跑核实）**：决策 41 决策 4「GET 允许 optional」实现为「GET 一律豁免 optional」→ 放过 8 条匿名可读用户私有数据 GET（usage_and_cost 6 条 / ai_models.py:232 / templates.py:137，编排方匿名实测全 200）；根因 = `get_current_user_id` 未登录 return 1 → 匿名读「用户 1」数据。另 GSC 专项契约已交付核销（b7f0d48e，166 行，编排方逐条实跑全部成立），需选型。
+
+**Q-a 裁定：豁免规则改按「数据私有性」划分（是）** ✅：
+- ⛔ 否决「GET 一律豁免 optional」——用户私有数据匿名可读 = 越权读系统性漏洞
+- **新豁免规则**：① 用户私有（配额/成本/用量/订单/模板/项目）→ **强制 get_current_user**（GET 也不例外）② 公开（套餐价格表/公开模板目录/health）→ 允许 optional / 免鉴权 → 进白名单 ③ 组织内私有（多租户）→ 强制 get_current_organization + 成员校验
+- 与决策 41 决策 4 关系：修订为「GET 允许 optional **仅限公开数据**；用户私有数据 GET 强制鉴权」
+- 涉及验收集：@qa 判据 = 按「数据性质标注」而非 HTTP 方法；白名单登记表同步加「数据性质」字段
+
+**Q-b 裁定：`/api/v1/templates/list` = 公开目录，非用户私有** ✅：
+- 实跑证据：templates.py:137 查询条件仅 `is_active = 1`（无 user_id 过滤）→ **全站共享模板目录**
+- **处置：进白名单（公开目录类），从 B5 撤出**——⛔ @backend 不为它加强制鉴权（避免前端多余改动）；白名单理由 = 「全站共享模板目录，公开读取」
+- 若未来模板支持用户私有（我的模板/收藏）→ 新增私有端点强制鉴权，list 仍公开
+
+**Q-c 裁定：`/api/v1/ai/usage/statistics` = 当前用户用量（非全站），强制鉴权** ✅：
+- 实跑证据：ai_models.py:232 `user_id = int(current_user['id']) if current_user else 1` + `get_user_stats(user_id=user_id)` → **按 user_id 粒度** = 当前用户用量；匿名 fallback 到用户 1 = **越权读漏洞**
+- **处置：B5 保留，改强制 get_current_user**（匿名 401 拒）；⛔ 不得按全站公开处理
+
+**Q-d 裁定：GSC 专项选型 = 甲（Redis state 映射 + 内存降级）** ✅ 与编排方建议一致：
+- 理由：零迁移（无新表/无 alembic，与红线天然无冲突）｜失败语义与现状一致（查不到 → 400，前端零改动）｜Redis 抽象现成（redis_config.py RedisManager.get_redis()，quota_engine 同族）｜Redis 不可用 fail-open 降级进程内存（不因 Redis 挂断 OAuth）｜契约已答多 worker 误报 400（Redis 主存储）+ 前端不断流（gsc.ts 5 方法全走 service 带 Authorization 头）
+- 否决乙（HMAC 签名 + nonce）：复杂度中、密钥管理、无增量收益
+
+**Q-e 裁定：专项首批 = 包含 `/status` + `/sites` + 幽灵凭据清理** ✅：
+- 证据：`GET /api/v1/gsc/status` 匿名已返 200 并返回 email/sites = **现存漏洞**（编排方实跑）——契约落地前 `/connect` 写真实用户凭据后旧 `.gsc_token_1.json` 残留会被未改的 /status /sites 继续读到
+- **专项首批范围**：① OAuth state 绑定（甲方案）② /status + /sites 强制鉴权 ③ 幽灵凭据清理（旧 token 文件迁移/失效）——⛔ 全部完成才收专项，不留尾巴
+- 与决策 42 裁 1 关系：范围本就是 OAuth 绑定设计，不冲突
+
+**附带确认**：`require_admin` 失效（auth_middleware.py:75 class 内 staticmethod 被 FastAPI 当同步 callable → coroutine.get() AttributeError → 全员 500 fail-closed）已派 @backend C1，不需裁；受影响 2 条 admin 端点（content-optimization/admin/users GET + PUT）
+
+**数字订正**：决策 42 文本「46」= 过期推算值（沿用 A=29 基准）→ 当前真实值 = 560 路由 / ZERO_AUTH 39 / 白名单 11 / 静态待处置 24~25（@backend 在途）/ 静态漏报恒 12 / 真实待处置 = 静态 + 12（05:05 取数，会漂移，须标时刻）
