@@ -12,7 +12,7 @@ import logging
 try:
     from backend.core.database_config import db_manager
 except ImportError:
-    from core.database_config import db_manager
+    from backend.core.database_config import db_manager
 
 from backend.middleware.auth_middleware import get_current_user
 from backend.models.schemas import BaseResponse

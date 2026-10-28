@@ -14,7 +14,7 @@ try:
     from services.collector_manager import CollectorManager
     from middleware.auth_middleware import get_current_user
     from repositories.temp_result_repository import TempResultRepository
-    from core.database_config import db_manager
+    from backend.core.database_config import db_manager
 except ImportError:
     from backend.services.collector_manager import CollectorManager
     from backend.middleware.auth_middleware import get_current_user
@@ -55,7 +55,7 @@ class CollectionPreferenceResponse(BaseModel):
 
 # 导入数据库管理器
 try:
-    from core.database_config import db_manager
+    from backend.core.database_config import db_manager
 except ImportError:
     from backend.core.database_config import db_manager
 

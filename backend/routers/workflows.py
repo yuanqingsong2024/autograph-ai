@@ -17,7 +17,7 @@ import logging
 from datetime import datetime
 
 try:
-    from core.database_config import db_manager
+    from backend.core.database_config import db_manager
     from services.workflow_engine import WorkflowEngine, DAGParser
 except ImportError:
     from backend.core.database_config import db_manager

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 import logging
 
-from core.database import AsyncSessionLocal
+from backend.core.database import AsyncSessionLocal
 from backend.services.ai_provider_service import AIProviderService
 from backend.services.config_manager import config_manager
 from backend.middleware.auth_middleware import get_current_user_optional

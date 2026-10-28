@@ -37,7 +37,7 @@ except ImportError:
 try:
     from backend.core.database import get_db
 except ImportError:
-    from core.database import get_db
+    from backend.core.database import get_db
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/v1/geo-score", tags=["GEO 评分"])

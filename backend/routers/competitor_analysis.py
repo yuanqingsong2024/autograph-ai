@@ -14,7 +14,7 @@ try:
     from backend.core.database import get_db
 except ImportError:
     from middleware.auth_middleware import get_current_user
-    from core.database import get_db
+    from backend.core.database import get_db
 
 try:
     from backend.services.competitor_analysis_service import CompetitorAnalysisService

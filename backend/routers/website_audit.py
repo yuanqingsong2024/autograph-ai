@@ -21,7 +21,7 @@ try:
 except ImportError:
     from middleware.auth_middleware import get_current_user
     from models.db_models import WebsiteAuditReport, AuditPage, User
-    from core.database import get_db
+    from backend.core.database import get_db
 
 try:
     from backend.services.website_audit_service import WebsiteAuditService

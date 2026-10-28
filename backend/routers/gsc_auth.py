@@ -15,7 +15,7 @@ try:
     from backend.core.database import get_db
     from backend.models.db_models import User
 except ImportError:
-    from core.database import get_db
+    from backend.core.database import get_db
     from models.db_models import User
 
 
