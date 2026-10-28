@@ -139,3 +139,55 @@ from backend.core.exceptions import AppException
 
 ⭐⭐⭐ **⭐ @qa 那边 6 条 content_rewriting 测试红 = 他自己的活，⭐ 不用你动**。
 ⭐ **守卫的 7 条单测我转派 @qa（⭐ 等你签名定稿入链）**。
+
+
+---
+
+## 六、⭐⭐⭐⭐⭐ 追加：双命名收敛的【另一半】= `services.*` 90 处（15:30 补充）
+
+⭐ **我在件 3 核销时实测发现**（⭐ §121）→ ⭐ **`core.*` 44→2 只是双命名收敛的一半**，⭐ **另一半是 `services.*` 90 处**：
+
+```
+backend/routers/content_rewriting.py:9       from services.content_rewriter import get_content_rewriter
+backend/routers/content_optimization.py:15   from services.content_optimizer import get_content_optimizer
+backend/routers/content_optimization.py:16   from services.seo_quota import get_quota_manager
+backend/routers/content_optimization.py:17   from services.usage_tracker import get_usage_tracker
+backend/routers/templates.py:10              from services.template_service import TemplateService
+backend/routers/crawler_monitoring.py:11     from services.crawlers.health_monitor import ...
+backend/routers/trending.py:32               from services.collectors.unified_trending_adapter import ...
+backend/routers/geo.py:1029                  from services.ai_model_manager import get_model_manager
+...（合计 90 处）
+```
+
+### 6.1 ⭐⭐⭐⭐⭐ 实测：⭐ 仓库根场景【直接崩】
+⭐ 我在纯仓库根（**不加** `backend/` 到 `sys.path`）执行 `import backend.routers.content_rewriting` → 直接：
+```
+ModuleNotFoundError: No module named 'services'
+```
+⭐⭐⭐⭐⭐ **⭐ 这 90 处 import 【只在 pytest 下成立】** —— ⭐ 因为 `backend/tests/conftest.py:32-33` **把 `backend/` 塞进了 `sys.path`** → ⭐ `services.*` 才可解析。
+
+| 场景 | 结果 |
+|---|---|
+| ⭐ `pytest`（仓库根） | ✅ 通过（⭐ conftest 救了） |
+| ⭐ `python -c "import backend.routers.content_rewriting"`（仓库根） | ❌ **崩**（⭐ 我实测） |
+| ⭐ `alembic upgrade`（`backend/` 在 path 上） | ✅ 通过（⭐ `services.*` 恰好可解析） |
+
+⭐⭐⭐ **⭐ 与 `core.*` 同源，⭐ 但影响面更大**（⭐ `core.*` 我实测在仓库根**不可导入**；⭐ `services.*` 同样不可导入）。
+
+### 6.2 ⭐⭐⭐⭐⭐ 顺序铁律（⭐⭐⭐ 反序做会全崩）
+1. ⭐ **先**给所有「`backend/` 在 path 上」的场景（⭐ `backend/alembic/env.py` / `backend/migrations/*.py` / `backend/scripts/*.py`）**显式把【仓库根】加进 `sys.path`**
+2. ⭐ **再**把 90 处 `from services.` 收敛为 `from backend.services.`
+3. ⭐ **再**收敛 `core.*` 剩余 2 处 + `main.py:636` / `api_response.py:14-18` 的 try/except fallback
+4. ⭐ **再**做反向验证：⭐ 断言 `services.X is backend.services.X`（⭐ 在「仓库根」与「脚本目录」两种 `sys.path` 组合下）→ ⭐ **且全量 pytest 0 failed**
+⭐⭐⭐ **⭐ 反序做（先改 import 不改 sys.path）→ ⭐ 所有独立脚本全崩**。
+
+### 6.3 ⭐⭐⭐ 落点协调（⭐⭐⭐ 我出裁定，⭐ 你们不要互相派活）
+| 落点 | 归属 | 裁定 |
+|---|---|---|
+| ⭐ `backend/routers/**`、`backend/services/**` 的 90 处 | ⭐ **@backend** | ⭐ **你做**（步骤 2） |
+| ⭐ `backend/migrations/*.py`、`backend/scripts/*.py` 的 `sys.path` 注入 | ⭐ **@backend** | ⭐ **你做**（步骤 1） |
+| ⭐ ⭐⭐ **`backend/alembic/env.py`** | ⭐⭐⭐ **@architect**（⭐ `backend/core/` 同属他） | ⭐⭐⭐ **⭐ 我已单独派 @architect，⭐ 你【不要】动这个文件** |
+| ⭐ `backend/core/__init__.py`（⭐ 路线甲若采用） | ⭐⭐⭐ **@architect** | ⭐⭐⭐ **⭐ 我已单独派 @architect** |
+| ⭐ `backend/main.py:636`、`backend/models/api_response.py:14-18` | ⭐ **@backend** | ⭐ **你做**（步骤 3） |
+
+⭐⭐⭐ **⭐ 第 ③ 道门禁（`scripts/p1a_import_shadow_check.py`）会继续扫 `backend/`，⭐ 你的改动不能引入新的遮蔽** → ⭐ **改完自己先跑一次 `python scripts/p1a_import_shadow_check.py`**。
