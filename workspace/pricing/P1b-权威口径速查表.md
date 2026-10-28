@@ -10015,3 +10015,12 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ✅ 核销零订正：催办方式裁 A（PM 直接向 Daniel 取四样）｜⭐⭐ P3 一到手同意编排方先在 `/tmp` 隔离克隆做归位 merge 演练（⭐⭐ 禁的是【归位 merge 演练】非禁一切演练）｜P3 四样终版确认仓库侧零线索
 - ⭐⭐ **⇒ P3 责任链闭环（@pm → Daniel）⇒ 编排方等回执**
 - ⭐⭐ 真实仓复核：编排方全程零写入（`components.d.ts` staged-delete 但工作区内容 sha 与 HEAD 一致；4 个未跟踪 docs mtime 10-25 20:00 早于本会话）
+
+## §214 —— ⭐⭐⭐⭐ 判据级精化：`Depends(get_current_user)` 在 **class body 内失效（500）**、**模块顶层有效（401）**
+- 落档提交：`e99a6a35`
+- ⭐⭐ 根因 = **求值时机**：class body 是独立作用域 ⇒ `Depends(get_current_user)` 取到 **staticmethod 描述符**（非函数）⇒ FastAPI 按同步依赖调用 ⇒ coroutine 未 await ⇒ `AttributeError` ⇒ 500
+- ⭐⭐ 模块级 `get_current_user = AuthMiddleware.get_current_user`（`:86`）在**模块顶层**求值 ⇒ 拿到真函数 ⇒ 匿名 ⇒ **401**
+- ⭐⭐ **判据三层**：依赖名（名字层）→ 依赖对象是否真 async 函数（身份层）→ 被谁持有/作用域层
+- ⭐⭐ **安全侧**：失效守卫 fail-closed 到 500（拿不到数据）⇒ ⭐⭐ 但**不是可用的鉴权** ⇒ ⭐⭐ 单列「C1 守卫崩溃 500」类，⭐⭐ 既不算已修复、⭐⭐ 也不算匿名可达
+- ⭐⭐ **500 判因捷径**：响应体含 `AttributeError: 'coroutine' object has no attribute 'get'` ⇒ ⭐⭐ 100% class-body 作用域缺陷
+- ⭐⭐ **读侧改法安全性**：`get_current_user` 匿名在**依赖解析阶段**就 401 ⇒ 业务代码不执行 ⇒ `current_user` 恒为 dict ⇒ **`current_user["id"]` 无需判 None**
