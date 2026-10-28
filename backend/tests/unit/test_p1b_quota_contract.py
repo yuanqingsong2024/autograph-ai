@@ -572,24 +572,43 @@ def test_production_app_contract_exceptions_end_to_end():
 def test_no_duplicate_registration_across_dual_imports():
     """重复注册检测：QuotaExceededError 家族不得出现跨模块双份注册。
 
-    ⚠️ §74 防御：AppException **基类**的双导入路径双注册是**有意设计**（core 份与
-    backend 份是不同模块对象，starlette 按精确类型匹配各接各的，互不冲突——
-    contract_handlers.py:80-90 注释）→ **不**判为缺陷。
-    ⚠️ §62.8 第 5 条：QuotaExceededError（及其子类 PlanQuotaExceededError 的 429
-    语义）若 core 份 + backend 份**都**注册 → 同一逻辑类两份 handler = 语义不清。
-    @backend 已只保留 backend 份（quota_exceeded_handler）→ 本用例应为绿。
+    ⚠️ §144 修订：判据按【逻辑类】（类名 + 源码内容 sha256）分组，不按模块名字符串——
+       双导入的本质是「同一份源码的不同模块对象」，与模块叫什么名字无关。
+       实测旧判据（"core.exceptions" in module）对变异 F（同源码新模块名）/
+       变异 G（物理副本 backend/exceptions.py）假绿。
+    ⚠️ 双导入路径已由 §74 动作①② 根治（全仓只剩 backend/core/exceptions.py 一份）；
+       若复发，形态必为【新增一份物理文件】（模块名不含 core.exceptions）。
+    ⚠️ AppException 基类不判：它是基类 handler（_contract_base_handler），其所有子类
+       按 MRO 落同一个 handler，不构成「同一逻辑类双份」。
     """
+    import hashlib
+    import inspect
+
     import backend.main as m
 
-    registered = list(m.app.exception_handlers.keys())
-    names = {}
-    for cls in registered:
-        module = getattr(cls, "__module__", "")
-        # 只盯 QuotaExceededError 家族（429 语义类）——AppException 基类排除（§74 防御合法）
-        if "core.exceptions" in module and getattr(cls, "__name__", "") == "QuotaExceededError":
-            names.setdefault("QuotaExceededError", set()).add(module)
+    def _logical_key(cls) -> str:
+        """逻辑类标识：类名 + 其源码内容的 sha256 前 12 位。
 
-    dup = {name: mods for name, mods in names.items() if len(mods) > 1}
+        同一份源码被当作两个模块对象导入时，内容哈希相同 → 逻辑同一类。
+        §144 §4：物理副本（backend/exceptions.py）也能被 inspect.getsource 读到
+        相同内容 → 归入同一逻辑类 → 双注册被识破。
+        """
+        try:
+            src = inspect.getsource(cls)
+        except (OSError, TypeError):
+            src = getattr(cls, "__name__", "")
+        digest = hashlib.sha256(src.encode()).hexdigest()[:12]
+        return f"{getattr(cls, '__name__', '')}:{digest}"
+
+    registered = list(m.app.exception_handlers.keys())
+    groups = {}
+    for cls in registered:
+        # 只盯 QuotaExceededError 家族（429 语义类）——AppException 基类排除（§74 防御合法）
+        if getattr(cls, "__name__", "") != "QuotaExceededError":
+            continue
+        groups.setdefault(_logical_key(cls), set()).add(getattr(cls, "__module__", ""))
+
+    dup = {key: mods for key, mods in groups.items() if len(mods) > 1}
     assert not dup, (
-        f"重复注册（双导入路径同名 429 类各注册一份）：{dup}——§62.8 要求只注册一份"
+        f"同一逻辑 429 类在多个模块对象下各注册一份：{dup}——§62.8 要求只注册一份"
     )
