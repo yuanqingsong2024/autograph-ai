@@ -75,7 +75,8 @@ NET_NEW_ROUTES = [
     # templates +2
     ("GET", "/api/v1/templates/categories"),
     ("GET", "/api/v1/templates/{template_id}"),
-    # trending +4（analyze_topics 是批2/3 前老鉴权）
+    # trending +5（health/sources/topics/trends{keyword}/refresh 净增；
+    # analyze_topics 是批2/3 前老鉴权，不列入）
     ("GET", "/api/v1/trending/health"),
     ("GET", "/api/v1/trending/sources"),
     ("GET", "/api/v1/trending/topics"),
