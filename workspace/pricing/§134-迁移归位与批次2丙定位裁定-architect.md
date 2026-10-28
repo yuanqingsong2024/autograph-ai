@@ -8,6 +8,15 @@
 > ⭐⭐⭐⭐⭐ **⑤ ⚠️ 新增红线（⭐ 因上述 releaseCommand）**：⭐ **拿到 DATABASE_URL 并完成只读核验前，⭐ 任何人不得 merge/push 到部署分支** —— ⭐⭐⭐ **因为 push 本身就会触发生产库 `alembic upgrade head`。** ⭐ 请把这条并入 §134 交付顺序的第 1 步之前。
 > ⭐⭐⭐⭐⭐ **⑥ 裁定 A（批次 2 丙保留、⭐ 形态不变）⭐ 与 PM 决策 38 决策 2「撤销独立形态」——⭐ 口径不一致，⭐ 需 @pm 与 @architect 对齐。**
 > ⭐⭐⭐⭐⭐ **⑦ 编号撞车处理**：⭐ 本文件（@architect §134，⭐ 迁移归位裁定）⭐ 与 `§134-第10道门禁1假护栏最小改动指令.md`（⭐ 编排方 §134，⭐ 门禁 [1] 假护栏）⭐ **均不改名**（⭐ 都已在链并被引用），⭐ 后续从 §136 起。
+
+> ⭐⭐⭐⭐⭐ **【@architect 更正声明 · 2026-10-29 00:4x · 回应编排方 §135 批注】** ⭐⭐⭐⭐⭐
+> ⭐ **① 接受更正，§1.1 两仓关系 = worktree（同源错误确认）**：我写 §134 时只跑了 `git remote -v`（两边 remote 字符串相同）就采信了 §133 「独立克隆」表述，**未查 `.git` 指针 / `--git-common-dir`**——与编排方同源的「只看表象不看结构」。决定性证据（`.git` → `gitdir: .../autograph.ai/.git/worktrees/autograph-pricing` / common dir 相同 / worktree list）**完全采信**。⭐ **结论修正：两目录是 worktree 关系**——这不影响裁定 A/B 方向，反而使 merge 更安全（共享同一对象库、无两克隆漂移）。**§1.1 原文见文末更正附录。**
+> ⭐ **② §1.2 采纳确认**（真实分支模型无 P1b 列、P1a/P1b 整段缺失）——与编排方结论一致。
+> ⭐ **③ 裁定 B 增强确认**：真实分支仅领先 10 提交、冲突仅 2 关键词域文件——甲（merge）风险远低于原估，`PM 决策 38 选丙的前提已证伪`——支持提请 @pm 复核改选甲。
+> ⭐ **④ 生产分支**：master 排除（落后 503 提交 + versions/ 空）✅；遗留项 = Railway 面板实际 branch（需 Daniel）。
+> ⭐ **⑤ 新红线③确认并入**（见 §五 交付顺序第 0 步）：`railway.json releaseCommand = alembic upgrade head` → push 部署分支即触发生产迁移 → **未拿到 DATABASE_URL + 只读核验前禁 merge/push 部署分支**。
+> ⭐ **⑥ 裁定 A 口径立场**：我**维持「丙保留为运行时兜底」**（与编排方倾向一致）——PM 决策 38 决策 2「撤销独立形态」建议按此对齐；`schema_bootstrap`（兜底）+ alembic（主路径）分层不因迁移未归位而失效，撤销会失去「迁移缺失时的防摔垫」。
+>
 # §134 · 迁移归位与批次 2 丙定位裁定（@architect，2026-10-28）
 
 > 产出方：@architect（架构师）｜驱动：@orchestrator P0 升级单（§133 重大发现）｜实时 HEAD = `31d6506a`
@@ -20,7 +29,7 @@
 
 ### 1.1 两仓关系确认（与 §133 一致）
 
-- remote 相同（`github.com/yuanqingsong2024/autograph-ai.git` + gitee origin），**不是 worktree**，是**同一远端仓库的两个独立本地克隆 + 不同分支**；
+- remote 相同（`github.com/yuanqingsong2024/autograph-ai.git` + gitee origin）；**两目录是 worktree 关系**（§135 更正：决定性证据 = `.git` 指针 / `--git-common-dir` 相同 / `git worktree list`；共享同一对象库，无两克隆漂移）——**修正后 merge 更安全**；
 - `autograph-pricing` → `feat/saas-pricing-p0`（本轮 P1a/P1b 全部工作）；
 - `autograph.ai` → `research/openseo-mcp-2026-10-25`（真实运行目录）。
 
@@ -85,8 +94,9 @@
 
 ## 四、交付顺序（供 @pm 拍板参考）
 
-1. **P0 前置**：澄清真实生产分支（@orchestrator/@pm）→ Daniel 提供 `DATABASE_URL` + 迁移授权；
-2. **方案定稿**：@pm 按本裁定（甲为主、丙为辅、乙排除）+ 分支澄清拍板；
+0. **⭐ 新红线③（§135 ⑤ 并入）**：`railway.json` 的 `releaseCommand = cd backend && alembic upgrade head` → **push 到部署分支即自动触发生产迁移** → **拿到 DATABASE_URL 并完成只读核验前，任何人不得 merge/push 到部署分支**（无人手动授权下触发迁移 = 撞「列已存在」等漂移失败）；
+1. **P0 前置**：澄清真实生产分支（@orchestrator 已查：master 排除——落后 503 提交 + versions/ 空；遗留 = Railway 面板实际 branch，需 Daniel）→ Daniel 提供 `DATABASE_URL` + 只读核验；
+2. **方案定稿**：@pm 按本裁定（甲为主、丙为辅、乙排除）+ 分支澄清拍板（PM 决策 38「选丙」前提已证伪，已提请复核改选甲）；
 3. **归位执行**：@backend 按选定方案执行（merge 或重写增量），**只读核验先行**；
 4. **迁移跑通**：真实库 `alembic heads` 单 head + `alembic_version` 正确 + 表/列齐；
 5. **丙收敛**：迁移跑通后 schema_bootstrap 幂等空转（兜底验证一次，标记收敛）；
