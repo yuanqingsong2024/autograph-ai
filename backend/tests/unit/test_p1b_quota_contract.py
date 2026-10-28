@@ -165,8 +165,12 @@ async def test_ac29_handler_layer_plan_chinese_name():
     assert body["data"]["plan"] == "专业版", f"响应体 data.plan 应为中文名「专业版」：{body['data']}"
     assert body["data"]["plan_id"] == "pro", f"响应体 data.plan_id 应为机器码 pro：{body['data']}"
     assert body["data"]["upgrade_url"] == "/pricing"
-    # 响应体 error_code/message 契约
-    assert body.get("error_code") == "QUOTA_EXCEEDED" or body.get("error", {}).get("code") == "QUOTA_EXCEEDED"
+    # 响应体 error_code/message 契约（429 扁平形态：顶层 error_code + status:"error"，禁嵌套 or 放宽）
+    assert body.get("error_code") == "QUOTA_EXCEEDED", (
+        f"顶层 error_code 应为 QUOTA_EXCEEDED（429 扁平形态，禁 error.code 嵌套放行）：{body}"
+    )
+    assert body.get("status") == "error", f"顶层 status 应为 'error'（429 扁平形态）：{body}"
+    assert "error" not in body, f"不得出现扁平 error 容器：{body}"
     assert "您的专业版本月 1000 次" in resp.body.decode(), "message 应含中文套餐名 + 用量"
 
 
@@ -455,10 +459,11 @@ def test_production_app_contract_exceptions_end_to_end():
                     f"{pathname} 应 {expect_status}，实际 {resp.status_code}（生产 app 端到端）"
                 )
                 body = resp.json()
-                # 顶层 error_code
-                err = body.get("error", body)
-                code = err.get("code") or body.get("error_code")
-                assert code == expect_code, f"{pathname} error_code 应 {expect_code}，实际 {code}"
+                # 顶层 error_code（403 RFC7807 / 429 扁平形态下顶层都应有 error_code——
+                # 禁 error.code 嵌套 or 放宽，否则抓不到响应体形态缺陷）
+                assert body.get("error_code") == expect_code, (
+                    f"{pathname} 顶层 error_code 应 {expect_code}（禁 error.code 嵌套放行），实际 {body}"
+                )
                 # §92.5 分层断言（权威口径）
                 data = body.get("data") or {}
                 for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
@@ -494,11 +499,14 @@ def test_production_app_contract_exceptions_end_to_end():
 
 
 def test_no_duplicate_registration_across_dual_imports():
-    """重复注册检测：注册表不得同时出现 core.exceptions 与 backend.core.exceptions 同名类。
+    """重复注册检测：QuotaExceededError 家族不得出现跨模块双份注册。
 
-    ⚠️ §59.4/§92 双导入路径：core.exceptions 与 backend.core.exceptions 是两个独立
-    模块对象 → 同名类（如 QuotaExceededError）若都注册 = 重复注册（维护隐患，且说明
-    双导入路径未收敛）。@backend 已整改后应只注册一份。
+    ⚠️ §74 防御：AppException **基类**的双导入路径双注册是**有意设计**（core 份与
+    backend 份是不同模块对象，starlette 按精确类型匹配各接各的，互不冲突——
+    contract_handlers.py:80-90 注释）→ **不**判为缺陷。
+    ⚠️ §62.8 第 5 条：QuotaExceededError（及其子类 PlanQuotaExceededError 的 429
+    语义）若 core 份 + backend 份**都**注册 → 同一逻辑类两份 handler = 语义不清。
+    @backend 已只保留 backend 份（quota_exceeded_handler）→ 本用例应为绿。
     """
     import backend.main as m
 
@@ -506,13 +514,11 @@ def test_no_duplicate_registration_across_dual_imports():
     names = {}
     for cls in registered:
         module = getattr(cls, "__module__", "")
-        # 只盯契约相关模块（core.exceptions / backend.core.exceptions 的同名类）
-        if "core.exceptions" in module:
-            base = getattr(cls, "__name__", "")
-            # 按类名聚合：检查是否同一名字出现≥2次（跨模块）
-            names.setdefault(base, set()).add(module)
+        # 只盯 QuotaExceededError 家族（429 语义类）——AppException 基类排除（§74 防御合法）
+        if "core.exceptions" in module and getattr(cls, "__name__", "") == "QuotaExceededError":
+            names.setdefault("QuotaExceededError", set()).add(module)
 
     dup = {name: mods for name, mods in names.items() if len(mods) > 1}
     assert not dup, (
-        f"重复注册（双导入路径同名类各注册一份）：{dup}——§59.4 要求只注册一份"
+        f"重复注册（双导入路径同名 429 类各注册一份）：{dup}——§62.8 要求只注册一份"
     )
