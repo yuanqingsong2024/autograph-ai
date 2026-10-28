@@ -49,7 +49,18 @@ REPO = Path(__file__).resolve().parent.parent
 ROUTERS = REPO / "backend" / "routers"
 
 ROUTE_RE = re.compile(r"@router\.(get|post|put|delete|patch)\b")
-AUTH_RE = re.compile(r"Depends\(|require_auth|current_user|get_current_user|verify_token")
+# §153：原 AUTH_RE 含裸 current_user/get_current_user ⇒
+# `current_user: dict = None` 死参数（删了 Depends 但名字还留在签名里）也命中
+# → versions.py:261 变异体漏检假绿（编排方实跑确认）。
+# 收紧 = 仅去掉裸 current_user/get_current_user 字面量，保留 `Depends\(` 全匹配：
+#   - `Depends(get_current_user)` / `Depends(get_current_user_optional)`
+#     / `Depends(get_current_user_id)` / `Depends(get_admin_user)` /
+#     `Depends(require_admin)` 均命中 → 零新增误报（admin.py 自定义鉴权依赖不误伤）
+#   - `current_user: dict = None` 不再命中 → 删 Depends 留参数名的回归形态被抓
+# ⚠️ 刻意不用编排方建议的精确形态 `Depends\(\s*get_current_user\s*\)`：
+#    那会让 admin.py（get_admin_user）/ _optional 变体（20 处）误报为零鉴权。
+#    选保守方向（宁可有假阳、不可假绿），与旧版相比仅移除裸字面量这一处。
+AUTH_RE = re.compile(r"Depends\(|require_auth|verify_token")
 WINDOW = 14  # 装饰器往下看多少行找鉴权
 
 #: 已知「本就应公开」的路由白名单（文件级）。
