@@ -1,4 +1,19 @@
-"""匿名可达性探针 v3（编排方权威产出 · §198.1 起）—— 运行时行为判据。
+"""匿名可达性探针 v4（编排方权威产出 · §198.1 起）—— 运行时行为判据。
+
+⭐⭐⭐⭐ v4 升级（⭐⭐ PM 决策 50 裁 1 / §227）：⭐⭐ 500 的 C1/C2 分类
+  ⭐⭐ v3 只报「500 = 可达」，⭐⭐ 但 500 有【三种成因】（§211）：
+      ① C1 守卫崩溃（guard crash）    ⇒ 真·安全缺陷 ⇒ 门禁必须阻断
+      ② C2 环境缺配置（如缺 OAuth credentials）⇒ ⭐⭐ 不是安全缺陷
+      ③ C3 用户凭据缺失                  ⇒ ⭐⭐ 不是安全缺陷（正常业务状态）
+  ⭐⭐ v4 读 500 响应的【message / detail】文本，⭐⭐ 命中
+      scripts/known_benign_500_messages.txt（独立关键词清单）⇒ 归 C2_BENIGN
+      ⇒ 其余 500 ⇒ 归 C1_GUARD_CRASH
+  ⭐⭐ 新输出：C1_GUARD_CRASH（⭐⭐ 门禁断言 == 0）/ C2_BENIGN（⭐⭐ 列出、不断言）/ C3_USER_CRED_MISSING（⭐⭐ 列出、不断言）
+  ⭐⭐⭐ 「配置类清单」独立成文件 ⇒ 改词不需要改脚本；⭐⭐ 门禁须校验该文件【非空】（⭐⭐ 空 ⇒ 分类失效 ⇒ 假红）
+  ⭐⭐⭐ 「C2 分类」是【文案匹配】⇒ 天然脆弱 ⇒ ⭐⭐ 因此 PM 决策 50 同时要求
+      「C2/C3 进监控清单（列出、不断言）」⇒ ⭐⭐ 文案改字漏判时，⭐⭐ C1 断言仍会正确变红
+
+⭐⭐⭐ v3 三处升级（⭐⭐ 编排方 06:3x 实跑驱动）：
 
 ⭐⭐⭐ v3 三处升级（⭐⭐ 编排方 06:3x 实跑驱动）：
   ① ⭐⭐⭐ **白名单感知**（§222）：v2 不认白名单 ⇒ 「白名单外可达」永远不为 0 ⇒ 门禁无法断。
@@ -59,9 +74,64 @@ WHITELIST_EXACT = (
     "/api/v1/templates/list",
 )
 
+#: ⭐⭐⭐ v4：500「配置类」关键词清单文件（⭐⭐ PM 决策 50 裁 1：独立文件维护，⭐⭐ 由 @qa 维护）
+BENIGN_500_KEYWORDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                        "known_benign_500_messages.txt")
+
 #: ⭐⭐ 带参路由的占位符候选值（⭐⭐ v3 新增 ⇒ 修 §210 覆盖缺口）
 #: ⭐⭐ 依次尝试，⭐⭐ 取【第一个非 404/405】的响应；⭐⭐ 全是 404/405 ⇒ 判据不可判
 PLACEHOLDER_VALUES = ("1", "999999999", "test-probe-slug")
+
+
+def resp_json(text):
+    """⭐⭐ 解析响应体为 JSON（⭐⭐ 失败则原样返回字符串）。"""
+    try:
+        return json.loads(text)
+    except Exception:
+        return text
+
+
+def load_benign_500_keywords():
+    """⭐⭐ 读取「配置类 500」关键词清单。
+
+    ⭐⭐ 清单为【空】⇒ 分类失效 ⇒ 所有 500 都进 C1_GUARD_CRASH ⇒ 门禁假红
+    ⇒ ⭐⭐⭐ 因此本函数返回 (keywords, loaded) —— ⭐⭐ loaded=False 必须被调用方显式处理。
+    """
+    try:
+        with open(BENIGN_500_KEYWORDS_FILE, "r", encoding="utf-8") as fh:
+            kws = [ln.strip() for ln in fh
+                   if ln.strip() and not ln.strip().startswith("#")]
+    except OSError:
+        return [], False
+    return kws, True
+
+
+def classify_500(text: str, keywords):
+    """⭐⭐ 500 响应体分类（⭐⭐ PM 决策 50 裁 1）。
+
+    返回 "C2_BENIGN"（命中配置类关键词）/ "C1_GUARD_CRASH"（未命中）。
+    ⭐⭐⭐ 只匹配 message / detail 文本；⭐⭐ 不匹配 URL / 其它字段
+    """
+    low = (text or "").lower()
+    for kw in keywords:
+        if kw.lower() in low:
+            return "C2_BENIGN"
+    return "C1_GUARD_CRASH"
+
+
+def extract_500_text(payload) -> str:
+    """⭐⭐ 从 500 响应 JSON 里抽出【message / detail】文本（⭐⭐ 不含 URL 等其它字段）。"""
+    parts = []
+    if isinstance(payload, dict):
+        for key in ("message", "detail", "msg", "error"):
+            val = payload.get(key)
+            if isinstance(val, str):
+                parts.append(val)
+            elif isinstance(val, (list, dict)):
+                parts.append(json.dumps(val, ensure_ascii=False))
+    elif isinstance(payload, str):
+        parts.append(payload)
+    return " ".join(parts)
 
 
 def is_whitelisted(path: str) -> bool:
@@ -85,8 +155,16 @@ def fill_paths(path: str):
     return outs
 
 
+def _resp_text(resp):
+    """⭐⭐ 尝试取响应体文本（⭐⭐ 失败不抛异常）。"""
+    try:
+        return resp.text[:600]
+    except Exception:
+        return ""
+
+
 def probe_route(client, path: str):
-    """⭐⭐ 依次尝试多个占位值 ⇒ 返回 (status, used_path, detail)。"""
+    """⭐⭐ 依次尝试多个占位值 ⇒ 返回 (status, used_path, detail, body_text)。"""
     last = None
     for cand in fill_paths(path):
         try:
@@ -96,9 +174,9 @@ def probe_route(client, path: str):
             last = (None, cand, f"{type(exc).__name__}: {exc}"[:160])
             continue
         if code not in UNDETERMINED_CODES:
-            return (code, cand, "")
-        last = (code, cand, "")
-    return last if last else (None, path, "")
+            return (code, cand, "", _resp_text(resp))
+        last = (code, cand, "", "")
+    return last if last else (None, path, "", "")
 
 
 def main() -> None:
@@ -108,19 +186,30 @@ def main() -> None:
     routes = [r for r in app.routes if isinstance(r, APIRoute)]
     client = TestClient(app)
 
+    keywords, kw_loaded = load_benign_500_keywords()
+    if not kw_loaded:
+        print("⛔ BENIGN_500_KEYWORDS_FILE 读取失败 ⇒ 500 分类失效（所有 500 会进 C1）"
+              f"  file={BENIGN_500_KEYWORDS_FILE}")
+    elif not keywords:
+        print("⛔ BENIGN_500_KEYWORDS_FILE 为空 ⇒ 500 分类失效（所有 500 会进 C1）"
+              f"  file={BENIGN_500_KEYWORDS_FILE}")
+
     reachable = []
     reachable_422 = []
     reachable_non_wl = []
     blocked = []
     undetermined = []
     coverage_gained = []
+    c1_guard_crash = []
+    c2_benign = []
+    c3_user_cred_missing = []
 
     for r in sorted(routes, key=lambda x: getattr(x, "path", "")):
         path = getattr(r, "path", "?")
         methods = set(getattr(r, "methods", set()) or set())
         if not (methods & SAFE_METHODS):
             continue
-        code, used_path, detail = probe_route(client, path)
+        code, used_path, detail, body = probe_route(client, path)
         if code is None:
             undetermined.append({"path": path, "methods": sorted(methods), "status": "EXC",
                                 "detail": detail})
@@ -135,6 +224,25 @@ def main() -> None:
             reachable.append(item)
             if code == 422:
                 reachable_422.append(item)
+            if code >= 500:
+                # ⭐⭐⭐ v4：500 三分（C1 守卫崩溃 / C2 环境缺配置 / C3 用户凭据缺失）
+                payload = resp_json(body) if body else ""
+                text = extract_500_text(payload)
+                kind = classify_500(text, keywords)
+                item["kind"] = kind
+                item["detail_text"] = text[:240]
+                if kind == "C2_BENIGN":
+                    c2_benign.append(item)
+                else:
+                    # ⭐⭐ C3 = 【用户级凭据缺失】：文案提到用户自己的凭据/授权缺失
+                    low = text.lower()
+                    if any(k in low for k in ("请先连接", "未连接", "尚未授权", "缺少授权",
+                                              "请先授权", "not connected", "no credentials for user")):
+                        kind = "C3_USER_CRED_MISSING"
+                        item["kind"] = kind
+                        c3_user_cred_missing.append(item)
+                    else:
+                        c1_guard_crash.append(item)
             if not is_whitelisted(path):
                 reachable_non_wl.append(item)
             # ⭐⭐ v3 覆盖缺口修复的证据：⭐⭐ 若多占位值里有一个命中了非 404 ⇒ 记为新覆盖
@@ -160,6 +268,22 @@ def main() -> None:
     for it in reachable_non_wl:
         print("  NONWL", it["path"], it["methods"], "->", it["status"])
     print()
+    print("⭐⭐⭐ 500 三分分类（⭐⭐ PM 决策 50 裁 1）")
+    print("C1_GUARD_CRASH =", len(c1_guard_crash),
+          "  ⭐⭐⭐ 守卫崩溃（真·安全缺陷）⇒ 门禁断言 == 0")
+    for it in c1_guard_crash:
+        print("  C1", it["path"], it["methods"], "->", it["status"], "|", it.get("detail_text", ""))
+    print("C2_BENIGN =", len(c2_benign),
+          "  ⭐⭐ 环境缺配置（不是安全缺陷）⇒ 列出、不断言")
+    for it in c2_benign:
+        print("  C2", it["path"], it["methods"], "->", it["status"], "|", it.get("detail_text", ""))
+    print("C3_USER_CRED_MISSING =", len(c3_user_cred_missing),
+          "  ⭐⭐ 用户凭据缺失（正常业务状态）⇒ 列出、不断言")
+    for it in c3_user_cred_missing:
+        print("  C3", it["path"], it["methods"], "->", it["status"], "|", it.get("detail_text", ""))
+    print("BENIGN_500_KEYWORDS_LOADED =", kw_loaded,
+          "  ⭐⭐ 清单是否成功加载（False ⇒ 分类失效 ⇒ 门禁会假红）")
+    print()
     print("COVERAGE_GAINED =", len(coverage_gained),
           "  ⭐⭐ v3 多占位值 ⇒ 带参路由首次被覆盖（⭐⭐ §210 覆盖缺口）")
     for it in coverage_gained:
@@ -173,7 +297,11 @@ def main() -> None:
                        "reachable_non_whitelist": reachable_non_wl,
                        "blocked": blocked,
                        "undetermined": undetermined,
-                       "coverage_gained": coverage_gained},
+                       "coverage_gained": coverage_gained,
+                       "c1_guard_crash": c1_guard_crash,
+                       "c2_benign": c2_benign,
+                       "c3_user_cred_missing": c3_user_cred_missing,
+                       "benign_500_keywords_loaded": kw_loaded},
                       fh, ensure_ascii=False, indent=1)
         print("WROTE", path)
 
