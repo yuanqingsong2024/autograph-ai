@@ -955,7 +955,30 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 #    白名单必须按运行时路径登记（末段名匹配会漏 verify-token 等连字符路径）——§187 四处缺陷已实锤
 # ② 每批回归：全量测试 0 failed
 pytest backend/tests/ -q
-# ③ 门禁全绿
-bash scripts/p1a_stage_gate.sh --fast && echo GATE_EXIT=$?
+# ③ 门禁全绿（.py 非 .sh；p1a_stage_gate.sh 不存在）
+PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
+  /Volumes/software/new-code/autograph.ai/backend/venv/bin/python \
+  scripts/p1a_stage_gate.py --fast
 ```
 **落点**：@backend 按 Q2 批次施工（每批独立回归）；@qa 扩展扫描器支持逐条白名单 + 修 `AUTH_RE` 被依赖对象识别（:52）+ `WINDOW` 跨路由窗口（:53），并补 §185 基线重算用例；⑬a 第 14 道门禁（运行时判据，c1b1793e 规格已齐 + 双向自测通过）接入编排
+
+## 决策 40 补充裁定（§187 核对后）：批次归属同步 + Q-A/Q-B（2026-10-29）
+
+**① 批次归属同步（health/reset-stats 源文件 = crawler_management.py，非 data_collection.py）**：
+- 实跑证据：crawler_management.py:104 health_check / :267 reset_statistics / :490 get_stats；data_collection.py 无同名函数
+- **批次重定**：①a = crawler_management 数据类 8 条（crawler/{collect,config/{platform},disable/{platform},enable/{platform},statistics,test-all,test-connection/{platform},test/{platform}}）｜**①b = crawler_management 的 health/reset-stats/stats 3 条**（同一源文件同批最安全）｜③ = data_collection.py 6 条（纯 data_collection 源文件）
+- ⚠️ 核对提示：两族 URL 前缀相同（/api/v1/data-collection/*）→ 探针输出相邻 → 验收时看路径别看顺序 / 源文件为准
+
+**② 门禁命令补（.py 非 .sh）**：`PYTHONPATH=... venv/bin/python scripts/p1a_stage_gate.py --fast`（编排方实跑 exit 0 / 12 道全绿）；第 7 道「路由鉴权覆盖」现用「相对基线无新增 + 静态扫描器 6 条」而运行时真相 51 → 属 @qa 第③项要改范围（改运行时判据 + 绝对数基线 41）
+
+**③ Q-A 裁定（main.py 3 条：/ + /api/health + /api/system/info）= 折中方案（选③）**：
+- `/api/health` **公开**（服务探活：LB/k8s probe 不带 Authorization 头；实现只回 status/version/uptime/database 连通性，无主机资源细节——与决策 39 的 monitoring.py:60 泄露 CPU/内存/磁盘不同类）
+- `/`（root）与 `/api/system/info` **加鉴权**（system/info 泄露 python 版本/平台/db 类型/环境 = 攻击者情报）
+- 理由：探活端点公开是运维刚需（Railway healthcheck/LB probe 不带 token），而 `system/info` 与 monitoring 同类需收口；与决策 39「无一进白名单」原则的边界 = 白名单只覆盖「本就应公开的探活/认证/支付/分享/定价端点」
+
+**④ Q-B 裁定（DELETE /api/v1/cost-stats/records）= 必须强制 get_current_user（选「必须」）**：
+- 现状：usage_and_cost.py:62 get_current_user_id 内部包 get_current_user_optional → 未登录返回默认 user_id=1 → DELETE 记录在匿名下可执行（按默认用户删）→ 探针判「非鉴权依赖」正确
+- **裁定：DELETE 类写操作必须强制鉴权（401 未登录直接拒）**——删数据不该允许可选身份；修法 = 该端点改依赖 get_current_user（可选身份只适用于 GET 类读操作的口径，写操作一律强制）
+- 同源检查：@qa 扫描器「非鉴权依赖」判据应把 get_current_user_optional 包出的写操作也标记（@qa 第③项范围）
+
+**⑤ 基线确认**：全量 1218 passed / 0 failed / 34 skipped / 2 xfailed（编排方实跑 HEAD 9c20cacb）——41 条施工前基线干净
