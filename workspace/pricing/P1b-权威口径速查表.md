@@ -7013,3 +7013,58 @@ ModuleNotFoundError: No module named 'services'
 ### 121.4 ⭐⭐⭐ 归属
 - ⭐ **`backend/routers/**`、`backend/services/**` = @backend** → ⭐ **由 @backend 执行**（⭐ 我已在其派单文件 `P2-件3收口与双导入根治-给backend.md` 追加本节）
 - ⭐ **`backend/alembic/env.py` = @architect**（⭐ `backend/core/` 与架构文档同属他）→ ⭐⭐⭐ **⭐ 需要一次 @backend ↔ @architect 的落点协调** → ⭐ **我出协调裁定**，⭐ 不让两个执行角色互相派活。
+
+---
+
+## §122 · 15:35 状态更新 + ⭐⭐⭐ 新发现台账（`services.*` 90 处 / 双命名收敛未完）
+
+### 122.1 ⭐⭐⭐⭐⭐ 关键修正：件 3「核销通过」的前提被推翻了
+⭐ §120 我核销件 3 时写「44 → 2 处 ✅ 核销通过」→ ⭐⭐⭐ **⭐ 但那只是【`core.*` 一个维度】**。
+⭐ **实测坐实**：
+- ⭐ `core.*`：44 → 2 ✅（其中 2 处为 try/except fallback）
+- ⭐⭐⭐ **`services.*`：90 处，⭐ 完全没动** → ⭐ **双命名收敛只做了一半**
+⭐⭐⭐ **⭐ 且 `services.*` 影响面更大**：⭐ `core.*` 在仓库根**不可导入**（⭐ 只影响 alembic/脚本场景）；⭐ **`services.*` 在仓库根同样不可导入** → ⭐ **纯仓库根 `import backend.routers.content_rewriting` 直接 `ModuleNotFoundError`** → ⭐ **这 90 处目前【只在 pytest 下成立】**（⭐ 靠 `conftest.py:32-33` 把 `backend/` 塞进 `sys.path`）。
+⭐⭐⭐ **⭐ 教训（⭐ 必须记住）**：
+> ⭐ **「某类命名收敛完成」≠「双路径问题解决」**
+> ⭐ **双路径问题 = 【所有】顶层短名（`core.` / `services.` / `models.` / `routers.` / `middleware.` / `tests.` …），⭐ 不是某一个。**
+> ⭐ **核销时必须问：「还有哪些顶层短名没查？」** → ⭐ **而不是「我查的那个降到几了」。**
+⭐⭐⭐ **⭐ 立即行动**：⭐ **全仓扫所有顶层短名**（⭐ `from <短名>.` / `import <短名>.`），⭐ 逐个统计 → ⭐ **别再只盯 `core.`**。
+
+### 122.2 ⭐⭐⭐⭐⭐ 6 条测试红的【精确根因】（⭐ 推翻我 v2 派单的说法）
+⭐ **我 v2 说的**「加鉴权导致测试红 → 改测试加 override」→ ⭐ **方向对，⭐ 但根因说得不准**。
+⭐ **真实根因（15:20 实跑定位）**：
+> ⭐ **`test_content_rewriting_routes.py:20-24` 的 fixture 【自建 `FastAPI()`】**
+> ⭐ → ⭐ **不依赖 conftest 的 `app` fixture**
+> ⭐ → ⭐⭐⭐ **⭐ 所以 conftest:184-196 的 autouse `setup_test_user`（`app.dependency_overrides[get_current_user]`）对这个文件【完全不生效】**
+> ⭐ → ⭐ **6 条全 401**
+⭐⭐⭐ **⭐ 关键分界**：⭐ **自建 app 本身不是错**（⭐ 要测「无身份→401」就必须隔离，⭐ 仓库已有 `test_p1a_batch_operations_auth.py::raw_app` 这个范式）→ ⭐ **错的是「用同一个 fixture 同时干两件互斥的事」** → ⭐ **正解 = 拆成 `authed_client`（override→200）+ `anon_client`（不 override→401）**。
+⭐⭐⭐ **⭐ 我实跑验证（当前 HEAD `0535ecec`）**：
+```
+路由内 get_current_user is get_current_user -> True
+① 无 override  status: 401
+② 有 override  status: 200
+```
+⭐ **→ 不是「patch 命中哪份模块副本」的问题**（⭐ 同函数对象）→ ⭐ **override 只需设在【同一个 app 实例】上**。
+⭐⭐⭐ **⭐ 派单 v3**：`workspace/pricing/P2-批次3-加鉴权测试红-给qa-v3.md`（`a87a177c`）→ ⭐ 含反向变异判据（⭐ 去掉 `Depends` → 401 用例必须转红 → ⭐ 副本变异 + md5）。
+
+### 122.3 ⭐⭐⭐⭐⭐ 守卫新退化：⭐ 「优雅重构丢判据」（§116）
+⭐ @backend 把守卫抽成纯函数 `backend/core/quota_reset_guard.py::check_reset_safety(sqlite_path, db_type, alembic_version, test_pg_url)` → ⭐ **丢了「URL 相等」判据**（⭐ 签名里没有「当前库 URL」入参 → ⭐ **物理上无法判相等**）。
+⭐ **实跑复现攻击路径**：`AG_TEST_DATABASE_URL` = 任意含 test 库名的库 + 当前库 = 生产库 → ⭐ **守卫放行 → `DELETE FROM quota_usage` 打生产库 → 清空全站配额数据（不可逆）**。
+⭐ **裁定**：⭐ 落点 `backend/core/` 批准 ✅｜⭐ 函数名 `check_reset_safety` 采纳他的 ✅｜⭐ 纠正派单 `P2-守卫纯函数-签名纠正-给backend.md`（`422e7594`，7 条验收，⭐ **第 ③ 条「两者不相等 → raise」是关键**）。
+
+### 122.4 ⭐⭐⭐ 收口判据距离（15:35）
+| # | 判据 | 状态 | 差距 |
+|---|---|---|---|
+| ① | ⭐ 门禁全绿 + 每道有有效性证明 | ✅ **13/13 全绿**，13 道全有证明 | ✅ 达成 |
+| ② | ⭐ 全量 0 failed 且 xfail = 2 | ⭐ **1178 passed / 6 failed** / **xfail = 2 ✅** | ⭐ **差 @qa 6 条** |
+| ③ | ⭐ AC-40 used ≥ 4 | ✅ | ✅ 达成 |
+
+⭐⭐⭐ **⭐ ② 是唯一缺口** → ⭐ **且已定位到根因 + 已实跑验证解法 + 已给 v3 派单** → ⭐ **只等 @qa 落地**。
+
+### 122.5 ⭐⭐⭐⭐⭐ 守卫「差点被我自己漏掉」的教训（⭐⭐⭐ 本轮最险的一次）
+⭐ 守卫新退化（`22630661`）**入链时我没有立刻发现** → ⭐ 是**我自己写探针 `_probe_guard2.py` 才抓到的**。
+⭐⭐⭐ **⭐ 为什么重要**：⭐ **如果我没写那个探针，⭐ 这个「生产库 DELETE」漏洞会一路活到收口** → ⭐ **而门禁 13/13 全绿不会报它**（⭐ 门禁没这条判据）。
+⭐⭐⭐ **⭐ 通用规则（⭐ 必须固化）**：
+> ⭐ **「重构类提交」必须配一个【攻击路径探针】，⭐ 不能只配「正常路径测试」。**
+> ⭐ **判据 = 「如果这个守卫失效，⭐ 最坏后果是什么？⭐ 那条路径有没有被测过？」**
+⭐⭐⭐ **⭐ 对守卫类代码 = **数判据条数**（⭐ §116.3）→ ⭐ **重构后必须还是同样条数**。
