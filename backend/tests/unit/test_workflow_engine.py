@@ -4,13 +4,13 @@
 工作流引擎 AI 节点测试
 
 验证 _exec_ai_generate / _exec_ai_image 已收口到 ContentGenerator 薄壳，
-不再直调 ai_model_manager。通过替换 services.content_generator.get_content_generator
+不再直调 ai_model_manager。通过替换 backend.services.content_generator.get_content_generator
 单例注入假 generator，绕开真实 AI 依赖。
 """
 
 import pytest
 
-from services.workflow_engine import NodeConfig, NodeExecutor
+from backend.services.workflow_engine import NodeConfig, NodeExecutor
 
 
 class FakeGenerator:
@@ -57,8 +57,8 @@ class FakeGenerator:
 def fake_generator(monkeypatch):
     """注入假 generator 单例，供 NodeExecutor 的惰性 import 取到。"""
     gen = FakeGenerator()
-    # NodeExecutor 内部 `from services.content_generator import get_content_generator`
-    import services.content_generator as cg_mod
+    # NodeExecutor 内部 `from backend.services.content_generator import get_content_generator`
+    import backend.services.content_generator as cg_mod
     monkeypatch.setattr(cg_mod, "get_content_generator", lambda: gen)
     return gen
 

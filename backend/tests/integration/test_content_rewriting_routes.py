@@ -11,17 +11,31 @@ from fastapi import FastAPI
 import httpx
 import pytest
 
+from backend.middleware.auth_middleware import get_current_user
 from backend.routers import content_rewriting
 
 
 class TestContentRewritingRoutesIntegration:
     """内容改写路由集成测试"""
 
-    @pytest.fixture
-    def test_client(self, monkeypatch):
-        """创建隔离测试客户端并 mock 内容改写器"""
+    def _make_client(self, monkeypatch, *, authenticated: bool):
+        """构造隔离测试客户端（照抄仓库既有鉴权测试形态：test_geo_eeat.py）。
+
+        P2 批次3 零鉴权改造：content_rewriting 全部路由已加
+        `Depends(get_current_user)`（@backend 落地，正确安全改动）——
+        authenticated=True 时 override 提供合法身份（业务 happy-path）；
+        authenticated=False 时不 override → 未提供身份 → 必须 401
+        （「鉴权生效」的可回归契约断言，⛔ 禁止测试环境跳过后门）。
+        """
         app = FastAPI()
         app.include_router(content_rewriting.router)
+
+        if authenticated:
+            app.dependency_overrides[get_current_user] = lambda: {
+                "id": 1,
+                "username": "owner",
+                "role": "user",
+            }
 
         class MockRewriter:
             async def rewrite(self, content, style="professional", preserve_meaning=True):
@@ -69,6 +83,21 @@ class TestContentRewritingRoutesIntegration:
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
         )
+
+    @pytest.fixture
+    def test_client(self, monkeypatch):
+        """已鉴权客户端：override get_current_user 提供合法身份。"""
+        client = self._make_client(monkeypatch, authenticated=True)
+        yield client
+        # ⛔ 清理 override，防污染其他测试（照抄 test_geo_eeat.py 形态）
+        app = client._transport.app
+        from backend.middleware.auth_middleware import get_current_user as _gcu
+        app.dependency_overrides.pop(_gcu, None)
+
+    @pytest.fixture
+    def unauth_client(self, monkeypatch):
+        """未鉴权客户端：不 override → Depends(get_current_user) 真实生效。"""
+        return self._make_client(monkeypatch, authenticated=False)
 
     @pytest.mark.asyncio
     async def test_rewrite_success(self, test_client):
@@ -148,3 +177,24 @@ class TestContentRewritingRoutesIntegration:
         data = response.json()
         codes = [lang["code"] for lang in data["data"]["languages"]]
         assert "zh" in codes and "en" in codes
+
+    # ⭐ P2 批次3 零鉴权改造：未提供身份 → 401（「鉴权生效」的可回归契约断言，
+    #   未来谁删了 Depends(get_current_user) 这条立刻红）——代表性 POST + GET。
+    @pytest.mark.asyncio
+    async def test_rewrite_unauthenticated_returns_401(self, unauth_client):
+        """未提供身份 → 改写路由 401（证明加鉴权真实生效，非测试后门）。"""
+        response = await unauth_client.post(
+            "/api/v1/content-rewriting/rewrite",
+            json={"content": "原文内容", "style": "casual"},
+        )
+        assert response.status_code == 401, (
+            f"未提供身份应 401（Depends(get_current_user) 生效），实际 {response.status_code}"
+        )
+
+    @pytest.mark.asyncio
+    async def test_get_styles_unauthenticated_returns_401(self, unauth_client):
+        """未提供身份 → styles 路由 401（GET 静态端点同样受鉴权保护）。"""
+        response = await unauth_client.get("/api/v1/content-rewriting/styles")
+        assert response.status_code == 401, (
+            f"未提供身份应 401，实际 {response.status_code}"
+        )

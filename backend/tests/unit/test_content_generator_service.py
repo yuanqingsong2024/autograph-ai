@@ -16,19 +16,22 @@ import types
 
 import pytest
 
-from services.content_generator import ContentGenerator, get_content_generator
-from services.sdk_bridge import ModelManagerAIAdapter
+from backend.services.content_generator import ContentGenerator, get_content_generator
+from backend.services.sdk_bridge import ModelManagerAIAdapter
 
 
 def _stub_manager_module(monkeypatch, adapters):
-    """用 sys.modules 桩替换 services.ai_model_manager，
-    让 has_available_model 的惰性 import 取到桩，绕开真实 zhipu/dashscope 依赖。"""
-    mod = types.ModuleType("services.ai_model_manager")
+    """用 sys.modules 桩替换 backend.services.ai_model_manager（双导入根治后
+    生产惰性 import 为 `from backend.services.ai_model_manager import ...`，
+    桩必须挂在同一路径下，否则 monkeypatch 失效走真实 AI 依赖 —— AC-34
+    services 维度同款问题），让 has_available_model 的惰性 import 取到桩，
+    绕开真实 zhipu/dashscope 依赖。"""
+    mod = types.ModuleType("backend.services.ai_model_manager")
     mod.get_model_manager = lambda: types.SimpleNamespace(
         adapters=adapters,
         default_model="stub-default",
     )
-    monkeypatch.setitem(sys.modules, "services.ai_model_manager", mod)
+    monkeypatch.setitem(sys.modules, "backend.services.ai_model_manager", mod)
 
 
 class FakeManager:
