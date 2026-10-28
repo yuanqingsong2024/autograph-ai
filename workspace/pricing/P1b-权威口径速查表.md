@@ -6621,3 +6621,53 @@ def _assert_safe_to_reset(
 - ⭐ `docs/design/architecture-pricing-p1.md` 最近 8 次改动**全是同一个 git 身份**（`yuanqingsongqq`）→ ⭐ **@backend 与 @architect 共用同一 git user → ⭐ ⭐⭐ 我无法从 commit author 区分谁改的**。
 - ⭐ **裁定**：⭐ **不再以「谁改的」做归属裁定** → ⭐ 改用**「该文件属于谁的职责域」**（⭐ 架构文档 = @architect 的职责）→ ⭐ **谁要改，⭐ 先报我，⭐ 我确认是否属于职责域内的正当更新**。
 - ⭐ **当前状态**：⭐ `git status docs/design/` **空** → ⭐ **无未提交改动 ✅**；⭐ 最近 8 次改动内容**全部是 @architect 职责域内的规格/裁定**（⭐ `§17.5` 门禁规格 / `§17.4.1-b` 丙裁定 / `§17.4.3-c` 守卫硬要求）→ ⭐ **⭐ 结论：无需回退 ✅**（⭐ 我先前的「越界」疑虑，实为【职责域内的正常更新】）。
+
+---
+
+## §114 · 守卫纯函数落地核销 + 守卫③ 收紧生效（2026-10-28 12:55）
+
+### 114.1 ⭐⭐⭐⭐⭐ 落地状态（我 12:50 实跑）
+- ⭐ `59887e84` = @backend「甲守卫抽纯函数 `_assert_safe_to_reset`」→ ⭐ **已入链**
+- ⭐⭐⭐ **⭐ 守卫③ 收紧 = @backend 在我派单（`784401eb`）后【工作区落盘】，⭐ 尚未提交**（⭐ `git status` = ` M backend/services/quota_engine.py`，⭐ diff = +22/-4）
+- ⭐ **`_has_test_marker(url) -> bool` 已存在**（`backend/services/quota_engine.py:827`）
+
+### 114.2 ⭐⭐⭐⭐⭐ 守卫③ 收紧的实跑验证（⭐ 我 6/6 全对）
+```python
+_assert_safe_to_reset(db_type="postgresql", sqlite_path=..., alembic_ver="p1b_x",
+                       pg_url=<...>, ag_test_url=<...>)
+```
+| 用例 | 实跑结果 | 期望 | 判定 |
+|---|---|---|---|
+| PG 库名 `autograph_test` | 不 raise | 不 raise | ✅ |
+| PG 库名 `ag_test_db` | 不 raise | 不 raise | ✅ |
+| PG `_test_url` 为空 | **raise** | raise | ✅ |
+| ⭐ **PG 相等但库名无 test（= 生产库 URL）** | ⭐ **raise** | ⭐ raise | ✅⭐ |
+| ⭐ PG 密码含 `Test` 但库名无 | ⭐ **raise** | ⭐ raise | ✅⭐ |
+| ⭐ PG host 含 `test` 但库名无 | ⭐ **raise** | ⭐ raise | ✅⭐ |
+⭐ **MISMATCHES = 0** → ⭐⭐⭐⭐⭐ **漏洞已闭合 ✅**
+⭐⭐⭐ **⭐ 关键**：⭐ **这就是「把生产库 URL 填进 `AG_TEST_DATABASE_URL`」那条攻击路径** → ⭐ **现在被拦住 ✅**
+
+### 114.3 ⭐⭐⭐⭐⭐ 实现细节核销（⭐ 逐条对上我的判据）
+```python
+def _has_test_marker(url: str) -> bool:
+    _name = (url or "").split("?", 1)[0].rstrip("/").split("/")[-1].lower()
+    return any(m in _name for m in ("test", "ag-test", "ag_test", "_test"))
+```
+✅ **只取 path 末段（库名）**｜✅ **不看 host**｜✅ **不看密码**｜✅ **四类标识齐全**
+⭐⭐⭐ **⭐ 且 docstring 把「为什么只看库名」写进了代码**（⭐ host 可能叫 `test-db` / 密码可能含 `Test123456`）→ ⭐ **⭐ 结论留在代码里 ✅**（⭐ 符合「docstring 是未来的知识载体」）
+
+### 114.4 ⭐⭐⭐⭐⭐ 探针自曝（⭐ 第 5 次，本轮）
+- ⭐ **第一次跑 6 条全「OK」** → ⭐ 我一度以为是**假绿**（⭐ 源码明明只判相等）→ ⭐ **按纪律「探针报红/报绿先怀疑探针」**
+- ⭐ **实为：他在我读文件之后【又落盘了】**（⭐ 竞态）→ ⭐ **重跑 + `inspect.getsource` 打印实际源码** → ⭐ **确认新判据在位 ✅**
+- ⭐⭐⭐ **⭐ 教训**：⭐ **共享工作区里「读文件」与「跑探针」之间存在竞态窗口** → ⭐ **⭐ 判据必须用 `inspect.getsource` / 重新读文件【当场确认】，⭐ 禁止凭「刚才读到的那份」下结论**。
+
+### 114.5 ⭐⭐⭐ 守卫③ 收紧前后对照（⭐ 记清差别）
+| | 收紧前（`59887e84` 入链版本） | ⭐ 收紧后（工作区） |
+|---|---|---|
+| 判据 | ⭐ `not _test_url or _url != _test_url` | ⭐ 加 `or not _has_test_marker(_test_url)` |
+| 生产库 URL 填进 `AG_TEST_DATABASE_URL` | ⛔ **放行 → DELETE 打生产库** | ⭐ **raise ✅** |
+
+### 114.6 ⭐⭐⭐ 待办
+- ⭐ **@backend 提交工作区这 22 行**（⭐ 我不代提 —— ⭐ 他在途）
+- ⭐ **7 条失败路径单测**（@backend 写，⭐ 落 `backend/tests/` = @qa 地盘 → ⭐ 建议写成草稿给我转派，⭐ 或他直接写并告知 @qa）
+- ⭐ **@qa 独立交叉复核**（⭐ 等纯函数入链后再写，⭐ ⛔ 别对着工作区未提交版本写）
