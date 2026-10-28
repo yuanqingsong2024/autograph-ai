@@ -19,7 +19,7 @@ AGENT_MIGRATIONS = [
 ]
 
 
-def create_agent_db(db_file: Path, extra_sql=(), model_tables=("brand_profiles", "generated_content", "citation_tracks")):
+def create_agent_db(db_file: Path, extra_sql=(), model_tables=("brand_profiles", "generated_contents", "citation_tracks")):
     engine = sa.create_engine(f"sqlite:///{db_file}")
     with engine.begin() as conn:
         ops = Operations(MigrationContext.configure(conn))

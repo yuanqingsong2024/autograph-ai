@@ -25,14 +25,28 @@ PG_URL = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
 def _alembic(url: str, db_type: str):
     cfg = Config(str(BACKEND / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND / "alembic"))
-    env = os.environ
-    if db_type == "postgresql":
-        env["DATABASE_TYPE"] = "postgresql"
-        env["DATABASE_URL"] = url
-    else:
-        env["DATABASE_TYPE"] = "sqlite"
-        env["SQLITE_DATABASE_FILE"] = url.replace("sqlite:///", "")
     return cfg
+
+
+class _Env:
+    """临时改 alembic/env.py 读取的环境变量，退出时恢复，避免污染会话级测试库。"""
+    def __init__(self, **kw):
+        self.kw = kw
+        self.old = {}
+    def __enter__(self):
+        for k, v in self.kw.items():
+            self.old[k] = os.environ.get(k)
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        return self
+    def __exit__(self, *a):
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 def _engine(url: str):
@@ -79,10 +93,15 @@ def _seed_both_tables(eng):
 
 def _run_merge(url: str, db_type: str):
     cfg = _alembic(url, db_type)
-    command.upgrade(cfg, PRE_HEAD)
-    eng = _engine(url)
-    _seed_both_tables(eng)
-    command.upgrade(cfg, "head")
+    if db_type == "postgresql":
+        env = _Env(DATABASE_TYPE="postgresql", DATABASE_URL=url, SQLITE_DATABASE_FILE=None)
+    else:
+        env = _Env(DATABASE_TYPE="sqlite", SQLITE_DATABASE_FILE=url.replace("sqlite:///", ""), DATABASE_URL=None)
+    with env:
+        command.upgrade(cfg, PRE_HEAD)
+        eng = _engine(url)
+        _seed_both_tables(eng)
+        command.upgrade(cfg, "head")
     return eng
 
 
