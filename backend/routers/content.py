@@ -34,7 +34,7 @@ async def get_content_detail(
 ):
     """获取内容详情"""
     try:
-        query = "SELECT * FROM generated_content WHERE id = ? AND user_id = ?"
+        query = "SELECT * FROM generated_contents WHERE id = ? AND user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)"
         result = db_manager.execute_query(query, [content_id, current_user["id"]])
         
         if not result:
@@ -69,14 +69,14 @@ async def delete_content(
     """删除内容"""
     try:
         # 检查是否存在
-        check_query = "SELECT id FROM generated_content WHERE id = ? AND user_id = ?"
+        check_query = "SELECT id FROM generated_contents WHERE id = ? AND user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)"
         check_result = db_manager.execute_query(check_query, [content_id, current_user["id"]])
         
         if not check_result:
             raise HTTPException(status_code=404, detail="内容不存在")
         
         # 删除
-        delete_query = "DELETE FROM generated_content WHERE id = ? AND user_id = ?"
+        delete_query = "DELETE FROM generated_contents WHERE id = ? AND user_id = ?"
         db_manager.execute_update(delete_query, [content_id, current_user["id"]])
         
         return BaseResponse(message="删除成功", data={"id": content_id})
@@ -160,11 +160,12 @@ async def generate_content(
         )
         _org_id = _org_rows[0]["organization_id"] if _org_rows else None
         insert_query = """
-            INSERT INTO generated_content 
+            INSERT INTO generated_contents 
             (user_id, organization_id, title, content, platform, status, word_count, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
-        db_result = db_manager.execute_update(
+        # BUG-040: 与 ai_generation 一样用 RETURNING 拿真实 id
+        new_id = db_manager.execute_insert(
             insert_query,
             [current_user["id"], _org_id, generated_title, generated_content, platform, "draft", word_count],
         )
@@ -172,7 +173,7 @@ async def generate_content(
         return BaseResponse(
             message="内容生成成功",
             data={
-                "id": db_result.lastrowid if hasattr(db_result, "lastrowid") else None,
+                "id": new_id,
                 "title": generated_title,
                 "content": generated_content,
                 "platform": platform,
@@ -211,7 +212,7 @@ async def get_content_list_filtered(
     """
     try:
         offset = (page - 1) * size
-        conditions = ["user_id = ?"]
+        conditions = ["user_id = ?", "(is_deleted = 0 OR is_deleted IS NULL)"]  # BUG-040
         params = [current_user["id"]]
 
         if status:
@@ -246,7 +247,7 @@ async def get_content_list_filtered(
             params = [tag_id] + params
 
         # 获取总数
-        count_query = f"SELECT COUNT(*) as cnt FROM generated_content WHERE {where_clause}"
+        count_query = f"SELECT COUNT(*) as cnt FROM generated_contents WHERE {where_clause}"
         count_result = db_manager.execute_query(count_query, params)
         total = count_result[0]["cnt"] if count_result else 0
 
@@ -254,7 +255,7 @@ async def get_content_list_filtered(
         list_query = f"""
             SELECT id, title, content, platform, status, word_count, 
                    created_at, updated_at
-            FROM generated_content
+            FROM generated_contents
             WHERE {where_clause}
             ORDER BY created_at DESC
             LIMIT ? OFFSET ?
@@ -399,7 +400,7 @@ async def update_content_tags(
     """
     try:
         # 验证内容归属
-        check_query = "SELECT id FROM generated_content WHERE id = ? AND user_id = ?"
+        check_query = "SELECT id FROM generated_contents WHERE id = ? AND user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)"
         existing = db_manager.execute_query(check_query, [content_id, current_user["id"]])
         if not existing:
             raise HTTPException(status_code=404, detail="内容不存在")

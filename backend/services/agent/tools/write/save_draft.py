@@ -4,7 +4,7 @@ content.save_draft@v1 - 保存内容草稿
 REQ-P1-001
 - 风险等级: medium
 - 确认类型: on_write
-- 副作用: 写入 generated_content 表，状态=draft，不触发发布
+- 副作用: 写入 generated_contents 表（BUG-040 统一表），状态=draft，不触发发布
 - 越权保护: 仅当前 user_id 名下创建；brand_id 必须属于当前用户
 """
 from backend.core import compat_db
@@ -102,7 +102,7 @@ async def handle_save_draft(
                 _org_id = None
 
             cursor.execute("""
-                INSERT INTO generated_content (
+                INSERT INTO generated_contents (
                     user_id, organization_id, title, content, summary, tags, platform,
                     content_type, style, status, source_data_ids, word_count,
                     created_at, updated_at
