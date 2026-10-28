@@ -1067,3 +1067,27 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 **附带确认**：`require_admin` 失效（auth_middleware.py:75 class 内 staticmethod 被 FastAPI 当同步 callable → coroutine.get() AttributeError → 全员 500 fail-closed）已派 @backend C1，不需裁；受影响 2 条 admin 端点（content-optimization/admin/users GET + PUT）
 
 **数字订正**：决策 42 文本「46」= 过期推算值（沿用 A=29 基准）→ 当前真实值 = 560 路由 / ZERO_AUTH 39 / 白名单 11 / 静态待处置 24~25（@backend 在途）/ 静态漏报恒 12 / 真实待处置 = 静态 + 12（05:05 取数，会漂移，须标时刻）
+
+## 决策 44：白名单登记规范确认（数据性质字段）+ GSC 专项优先级上调（2026-10-29，编排方 §200 核销后补裁）
+
+**背景**：决策 43 零订正核销（§200，编排方逐条实跑复核成立，行号/查询条件/fallback 全对）；编排方第 23 次自我认错（§199 派单 templates.py 行号 :130 实为 :137，以我 :137 为准；B5 行号↔路由名错位已在 §200.3 落终版表发出）。发现白名单登记隐含副作用：白名单按路径登记 → 未来有人加 `GET /api/v1/templates/my`（用户私有）顺手进白名单 → 越权读复发而门禁判绿。
+
+**Q-f 裁定：白名单登记表新增「数据性质」字段 = 确认落地（是）** ✅：
+- 决策 43 Q-a 已裁（「白名单登记表同步加数据性质字段」），此处确认落地口径
+- **数据性质五类**：① OAuth 回调（state 由专项绑定）② 公开目录（全站共享）③ 公开只读（health/价格表）④ 认证入口（login/register/verify_token 等）⑤ 公开分享·公开回调（share_link/stripe_webhook）
+- @qa 白名单表结构 = 路径 + 数据性质 + 公开理由 + 登记 commit；门禁校验白名单条目必须带数据性质（缺字段 = 红）
+
+**Q-g 裁定：templates/list 白名单备注写硬约束 = 是** ✅：
+- `/api/v1/templates/list` 白名单登记备注（模板）：「**进白名单前提 = 仅限 is_active=1 的全站共享目录；⛔ 若引入用户私有模板端点（我的模板/收藏），该私有端点不得进本白名单——数据性质逐条判定，路径前缀不加盖豁免**」
+- 防未来越权读复发：路径前缀白名单禁止（/templates/* 不整族豁免，逐条登记）
+
+**Q-h 裁定：/gsc/callback 登记性质 = 「① OAuth 回调（state 由专项绑定）」** ✅：
+- 明确标注 state 校验现在依赖 gsc_auth.py:58 假依赖（伪校验），专项落地前 /callback = 「回调 + state 校验（待绑定）」；专项（甲方案）完成后 state 绑定真实 user 才生效
+- 白名单登记理由含专项衔接备注（已在决策 42 裁 3 登记）
+
+**★ 优先级补充裁定：GSC 专项（甲方案）开工优先级 = 上调至 B5 之前** ✅：
+- 编排方 05:12 实测证据：`POST /api/v1/gsc/disconnect` 匿名 200 且**真的执行 os.remove() 删除「用户 1」GSC 凭证文件** = 可破坏他人资源（P0 级，比零鉴权更严重）
+- 专项一次消解 5 条待处置（connect/sites/status/disconnect/test）+ 假依赖删除（gsc_auth.py:58，6 条路由受影响）+ 幽灵凭据清理——一次改动多收益
+- **执行顺序**：GSC 专项（甲方案）> B5 剩余 > C1 require_admin（并行可）；@architect 契约已核销可直接派 @backend 开工
+
+**数字状态（05:13，HEAD=e19fe25d）**：ZERO_AUTH 11｜静态待处置 23（@backend 批次⑥ ec5d0453 推进 3 条；会漂移须标时刻）｜白名单 11→13 是登记动作非「减少待处置」（callback/templates/list 均非「本来待处置修好了」，callback 不在 ZERO 列表为预防性登记、templates/list 属豁免规则变更）
