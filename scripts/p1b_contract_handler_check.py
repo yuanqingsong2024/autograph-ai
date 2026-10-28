@@ -11,7 +11,7 @@ P1b 第 10 道门禁：契约异常可接住 + 状态码对 + 运行时行为（
     运行时形态，has_* 恒真 = 假护栏）
 唯一硬判据 = [4] 运行时行为（TestClient(backend.main:app) 抛 5 档契约异常
     → 断言响应体形态：状态码 / error_code / 两形态并存 403 RFC7807 vs 429 扁平 /
-    顶层 data 七字段 / 两层语义）
+    顶层 data 分档（403 档 8 键 / 429 档 7 键） / 两层语义）
 
 各段职责（当前脚本）：
   [1] 可接住 —— 信息性（§126 终版：注册表内容不再阻断）
@@ -206,7 +206,7 @@ def _runtime_contract_behavior(app) -> list:
 
     静态源码扫描（旧判据[3]）被扁平 JSONResponse 逃逸（§86.2 第 5 次实锤）——
     扁平版源码同样含 "data"/"error_code"/"status" 字面量。本段走生产 app 运行时：
-    【能抓住扁平版】= 断言响应体 JSON 顶层 error_code + 顶层 data（七字段）+ 分档形态：
+    【能抓住扁平版】= 断言响应体 JSON 顶层 error_code + 顶层 data（403 档 8 键 / 429 档 7 键）+ 分档形态：
     · 429 = 扁平形态（无 detail/details 容器，quota_exceeded_handler）
     · 403/401 = RFC7807 形态（有 detail/details 容器，from_error）
     · 有套餐档：data.plan 中文名 / data.plan_id 机器码 / details.plan == data.plan_id（§24）
@@ -281,21 +281,34 @@ def _runtime_contract_behavior(app) -> list:
                     failures.append(f"{pathname}: 顶层 error_code={top_code!r} ≠ {expect_code}")
                     print(f"  ❌ {pathname}: 顶层 error_code={top_code!r} ≠ {expect_code}（是否嵌在 error 容器里？）")
                     continue
-                # 顶层 data 七字段（扁平版把 data 藏进 error.details → 顶层 data 缺失）
+                # 顶层 data 分档（§141 口径重订：403 档 8 键 / 429 档 7 键——扁平版把
+                # data 藏进 error.details → 顶层 data 缺失为扁平特征）
                 data = body.get("data")
                 if not isinstance(data, dict):
                     failures.append(f"{pathname}: 顶层 data 缺失（扁平版特征）")
                     print(f"  ❌ {pathname}: 顶层 data 缺失（扁平版特征）")
                     continue
-                for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
+                # ⭐ 分档键集（§141：403/401 档 8 键含 contact_sales；429 档 7 键无）
+                #   contact_sales = enterprise 专属升级按钮字段（PM 裁定 429 档不提供）
+                if expect_status == 429:
+                    expect_keys = ("quota_type", "limit", "current", "plan", "plan_id",
+                                   "upgrade_url", "reset_at")  # 7 键，无 contact_sales
+                else:
+                    expect_keys = ("quota_type", "limit", "current", "plan", "plan_id",
+                                   "upgrade_url", "reset_at", "contact_sales")  # 8 键
+                for field in expect_keys:
                     if field not in data:
-                        failures.append(f"{pathname}: data 缺 {field}")
-                        print(f"  ❌ {pathname}: data 缺 {field}")
+                        failures.append(f"{pathname}: data 缺 {field}（{len(expect_keys)} 键档）")
+                        print(f"  ❌ {pathname}: data 缺 {field}（{len(expect_keys)} 键档）")
                         break
+                # ⭐ contact_sales：429 档必须【键不存在】（§141 硬约束——写成
+                # data.get(...) is None 会放过「键存在但值为 None」的劣化实现）
+                if expect_status == 429 and "contact_sales" in data:
+                    failures.append(f"{pathname}: 429 档不得含 contact_sales 键（PM 裁定）：{data}")
+                    print(f"  ❌ {pathname}: 429 档不得含 contact_sales 键：{data}")
                 # ⭐ reset_at 必须非空且可解析为 ISO 时间（PM 决策 25 七项判据之一）
                 # 甲方案已落地：resource_quota._build_error_details → api_response
                 # 透传真实值（实测 5 档均 '2026-11-01'）；非硬编码空串
-                # ⚠️ 不要加 contact_sales 到必填（429 档不提供，PM 已裁定）
                 reset_at = data.get("reset_at")
                 if not reset_at:
                     failures.append(f"{pathname}: reset_at 为空（§25 七项判据：真实重置时间）")

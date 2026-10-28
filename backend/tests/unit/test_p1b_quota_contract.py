@@ -418,8 +418,16 @@ def test_production_app_quota_rejected_403():
     # RFC7807 形态：status = HTTP 数字状态码；且不得有扁平 "error" 嵌套容器
     assert "error" not in body, f"不得出现扁平 error 容器（RFC7807 顶层 error_code 形态）：{body}"
     data = body.get("data", {})
-    for field in ("quota_type", "limit", "current", "plan", "plan_id", "upgrade_url"):
-        assert field in data, f"响应体 data 缺 {field}：{body}"
+    # ⭐ §141 口径：本测试为固定 403 档（resp.status_code == 403 已断言）→ 8 键含
+    # contact_sales（enterprise 专属升级按钮字段）；429 档 7 键无此键由门禁/端到端覆盖
+    expect_keys = ("quota_type", "limit", "current", "plan", "plan_id",
+                   "upgrade_url", "reset_at", "contact_sales")
+    for field in expect_keys:
+        assert field in data, f"响应体 data 缺 {field}（403 档 8 键）：{body}"
+    # ⭐ reset_at 非空且可解析 ISO（PM 决策 25）
+    import datetime as _dt
+    assert data.get("reset_at"), f"reset_at 应非空：{data}"
+    _dt.date.fromisoformat(str(data["reset_at"])[:10])
 
 
 def test_production_app_contract_exceptions_end_to_end():
