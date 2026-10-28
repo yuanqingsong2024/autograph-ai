@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-全仓路由鉴权覆盖率扫描（零鉴权路由基线检测）
+全仓路由鉴权覆盖率扫描（零鉴权路由基线检测）—— AST 判据版
 
 用途
 ----
@@ -9,21 +9,36 @@
 （例如 `batch_operations.delete_items_by_type` 可删任意用户的 PublishRecord
 → 发布计数被清零 = 直接绕过付费）。
 
-与 `p1a_contract_check.py` 的关系
----------------------------------
-- 契约门禁查「P1a 的额度预检契约」
-- 本脚本查「全仓鉴权覆盖面」，是 **P0.5 安全加固** 的检测基线
+判据（§168③ / §179 / §216 —— 从「文本窗口启发式」升级为 AST 判据）
+----------------------------------------------------------------------
+旧版（§153 前）：`AUTH_RE` 文本正则 + `WINDOW=14` 行窗口 ⇒ 两个固有缺陷：
+1. **WINDOW=14 会跨到下一个路由** ⇒ 自身无鉴权的路由因紧随其后的路由带
+   `current_user` 被误判「有鉴权」（编排方 AST 实跑定位：batch_operations /
+   notification / publishing / statistics / crawler_management 共 5 条真缺陷
+   曾被漏检，@backend 已补测）；
+2. 裸 `current_user` 子串会命中 `current_user_id` / `get_current_user_id` 等
+   **并非鉴权**的标识（§179 边界确认）。
+
+新版（AST）：逐个路由函数解析 **参数默认值里的 `Depends(...)` 调用**：
+- `Depends(get_current_user)` / `Depends(get_current_user_optional)` /
+  `Depends(get_current_user_id)` / `Depends(get_admin_user)` / `Depends(require_admin)`
+  均命中 ⇒ 有鉴权；
+- ⛔ **不看注解**：`current_user: dict = None` 死参数（删了 Depends 但名字留在签名）
+  若按注解判会假绿 —— AST 只看默认值 Depends，天然把死参数判为**零鉴权**（§153
+  versions.py:261 变异体必须红）。
+- ⛔ **不做行窗口**：AST 天然按函数边界，杜绝跨路由污染。
 
 ⚠️ 判定口径与误判
 ------------------
-本脚本用「装饰器下方 14 行窗口内是否出现 Depends(/require_auth/current_user/verify_token」
-判定，**是粗粒度启发式**，会有两类误判：
-1. **假阳性**：确实无鉴权但**本就应公开**的路由（如 `auth.py` 的登录/注册、
-   `share_link.py` 的公开分享页、`billing.py` 的 `/plans` 价格展示）
-2. **假阴性**：鉴权写在装饰器之上、或通过 router 级依赖、中间件间接注入的情形
+1. **假阳性**：确实无鉴权但**本就应公开**的路由（如 `auth.py` 登录/注册、
+   `share_link.py` 公开分享、`billing.py` `/plans`）⇒ 白名单机制（文件级）排除。
+2. **假阴性**：router 级依赖（`APIRouter(dependencies=[...])`）或中间件间接注入
+   ⇒ 本脚本不覆盖 router 级依赖（`include_router` 时注入的依赖不在函数签名里）。
+   由第 ⑬a 道（双身份运行时判据）+ 运行时探针（probe_anon_reachability.py）兜底。
 
-因此本脚本**默认是报告型**（不阻断），并提供白名单机制。
-只有在白名单被显式维护、且 `--strict` 开启时才用于阻断。
+白名单（文件级，PM 决策 39 已裁定机制不变）
+--------------------------------------------
+仅 `auth.py` / `share_link.py` / `billing.py` 3 个公开文件，⛔ 无行级能力。
 
 用法
 ----
@@ -40,28 +55,15 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
-import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ROUTERS = REPO / "backend" / "routers"
 
-ROUTE_RE = re.compile(r"@router\.(get|post|put|delete|patch)\b")
-# §153：原 AUTH_RE 含裸 current_user/get_current_user ⇒
-# `current_user: dict = None` 死参数（删了 Depends 但名字还留在签名里）也命中
-# → versions.py:261 变异体漏检假绿（编排方实跑确认）。
-# 收紧 = 仅去掉裸 current_user/get_current_user 字面量，保留 `Depends\(` 全匹配：
-#   - `Depends(get_current_user)` / `Depends(get_current_user_optional)`
-#     / `Depends(get_current_user_id)` / `Depends(get_admin_user)` /
-#     `Depends(require_admin)` 均命中 → 零新增误报（admin.py 自定义鉴权依赖不误伤）
-#   - `current_user: dict = None` 不再命中 → 删 Depends 留参数名的回归形态被抓
-# ⚠️ 刻意不用编排方建议的精确形态 `Depends\(\s*get_current_user\s*\)`：
-#    那会让 admin.py（get_admin_user）/ _optional 变体（20 处）误报为零鉴权。
-#    选保守方向（宁可有假阳、不可假绿），与旧版相比仅移除裸字面量这一处。
-AUTH_RE = re.compile(r"Depends\(|require_auth|verify_token")
-WINDOW = 14  # 装饰器往下看多少行找鉴权
+_METHODS = ("get", "post", "put", "delete", "patch")
 
 #: 已知「本就应公开」的路由白名单（文件级）。
 #: 逐条给出理由，避免变成「垃圾桶」。
@@ -72,32 +74,85 @@ PUBLIC_ROUTES: dict[str, str] = {
 }
 
 
+def _router_var_names(tree: ast.Module) -> set[str]:
+    """收集模块内 `X = APIRouter(...)` 的变量名（含 `router` 常规名）。"""
+    names = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            callee = ast.unparse(node.value.func)
+            if callee == "APIRouter" or callee.endswith(".APIRouter"):
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        names.add(t.id)
+    return names or {"router"}
+
+
+def _is_depends_default(d) -> bool:
+    """默认值是否为 Depends(...) / require_*(...) 调用（FastAPI 依赖注入点）。"""
+    if isinstance(d, ast.Call):
+        low = ast.unparse(d.func).lower()
+        return "depends" in low or "require" in low
+    return False
+
+
+def _func_has_auth(node) -> bool:
+    """AST 判据：参数默认值里有无 Depends(...)/require_*(...) 调用。
+
+    ⛔ 只看默认值，不看注解 —— `current_user: dict = None` 死参数（删了 Depends
+    但名字留在签名）必须判为【零鉴权】（§153 versions.py:261 变异体要红）。
+    """
+    n_pos = len(node.args.args) + len(node.args.posonlyargs)
+    n_def = len(node.args.defaults)
+    off = n_pos - n_def
+    # 位置参数默认值（与 defaults 尾部对齐）
+    for i, d in enumerate(node.args.defaults):
+        if d is not None and 0 <= i + off < n_pos and _is_depends_default(d):
+            return True
+    # 关键字参数默认值（kwonlyargs 语义）
+    for d in node.args.kw_defaults:
+        if d is not None and _is_depends_default(d):
+            return True
+    return False
+
+
 def scan() -> dict:
+    """AST 判据扫描全仓路由鉴权覆盖。返回结构兼容旧版（--json / --baseline 不变）。"""
     files = []
     total = 0
     with_auth = 0
     for f in sorted(ROUTERS.glob("*.py")):
-        lines = f.read_text(encoding="utf-8", errors="ignore").splitlines()
+        try:
+            tree = ast.parse(f.read_text(encoding="utf-8", errors="ignore"))
+        except SyntaxError:
+            continue
+        rnames = _router_var_names(tree)
         n_route = 0
         n_auth = 0
         zero = []
-        for i, line in enumerate(lines):
-            m = ROUTE_RE.search(line)
-            if not m:
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            n_route += 1
-            block = "\n".join(lines[i : i + WINDOW])
-            if AUTH_RE.search(block):
-                n_auth += 1
-            else:
-                # 找该路由的函数名（装饰器下一行 def）
-                fn = ""
-                for j in range(i + 1, min(i + 6, len(lines))):
-                    dm = re.search(r"def\s+(\w+)", lines[j])
-                    if dm:
-                        fn = dm.group(1)
-                        break
-                zero.append({"line": i + 1, "method": m.group(1).upper(), "func": fn})
+            # 收集该函数的所有路由装饰器（一函数可叠多个 @router.<method>）
+            decs = []
+            for dec in node.decorator_list:
+                d = ast.unparse(dec)
+                dot = d.find(".")
+                if dot <= 0:
+                    continue
+                var, rest = d[:dot], d[dot + 1:]
+                if var in rnames:
+                    meth = rest.split("(")[0]
+                    if meth in _METHODS:
+                        decs.append((getattr(dec, "lineno", node.lineno), meth))
+            if not decs:
+                continue
+            has_auth = _func_has_auth(node)
+            for ln, meth in decs:  # 每条装饰器 = 一条路由（共享函数鉴权状态）
+                n_route += 1
+                if has_auth:
+                    n_auth += 1
+                else:
+                    zero.append({"line": ln, "method": meth.upper(), "func": node.name})
         total += n_route
         with_auth += n_auth
         files.append(
@@ -123,7 +178,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--strict", action="store_true", help="有零鉴权路由则退出码 1")
-    ap.add_argument("--baseline", action="store_true", help="与已记录基线对比，有新增则退出码 1")
+    ap.add_argument(
+        "--baseline",
+        action="store_true",
+        help="与已记录基线对比，有新增则退出码 1",
+    )
     ap.add_argument(
         "--write-baseline",
         action="store_true",
@@ -151,7 +210,7 @@ def main() -> int:
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
-        print("═══ 全仓路由鉴权覆盖率 ═══\n")
+        print("═══ 全仓路由鉴权覆盖率（AST 判据）═══\n")
         print(f"{'file':<30}{'routes':>7}{'auth':>6}{'zero':>6}  note")
         for f in r["files"]:
             if not f["zero_auth"]:

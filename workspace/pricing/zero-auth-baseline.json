@@ -1,7 +1,7 @@
 {
   "total_routes": 535,
-  "with_auth": 529,
-  "zero_auth": 6,
+  "with_auth": 526,
+  "zero_auth": 9,
   "zero_files": [],
   "files": [
     {
@@ -71,8 +71,8 @@
     {
       "file": "auth.py",
       "routes": 8,
-      "with_auth": 5,
-      "zero_auth": 3,
+      "with_auth": 2,
+      "zero_auth": 6,
       "public": true,
       "zero_detail": [
         {
@@ -89,6 +89,21 @@
           "line": 157,
           "method": "POST",
           "func": "register"
+        },
+        {
+          "line": 233,
+          "method": "GET",
+          "func": "verify_token"
+        },
+        {
+          "line": 292,
+          "method": "POST",
+          "func": "verify_token_post"
+        },
+        {
+          "line": 337,
+          "method": "POST",
+          "func": "logout"
         }
       ]
     },
