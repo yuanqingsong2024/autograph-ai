@@ -53,25 +53,18 @@ class GSCConfig(BaseModel):
 
 
 # ============================================================================
-# 依赖项
-# ============================================================================
-
-async def get_current_user_id() -> int:
-    """获取当前用户 ID（从请求上下文）"""
-    # 在实际实现中，这应该从 JWT token 中解析
-    # 这里简化处理，从 header 中获取
-    from fastapi import Request
-    # 这个函数在路由中调用时会自动注入
-    return 1  # 默认用户 ID
-
-
-# ============================================================================
 # OAuth 授权端点
 # ============================================================================
 
+# §230 读-G P0 修复：删除假依赖 get_current_user_id（恒返 1 ⇒ 匿名可写
+# .gsc_token_1.json、state 校验形同虚设）。身份改由真实鉴权/state 提供：
+#   - /connect 挂 Depends(get_current_user)（真实 user_id 存 state）
+#   - /callback 不挂强制鉴权（OAuth 回调由浏览器跳转，无 Authorization 头），
+#     身份【只来自 state】（PM 决策 50 裁 4）
+
 @router.get("/connect")
 async def gsc_connect(
-    user_id: int = Depends(get_current_user_id),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取 GSC OAuth 授权 URL
@@ -79,6 +72,8 @@ async def gsc_connect(
     返回 OAuth 授权 URL，用户需要在浏览器中访问此 URL 进行授权。
     """
     import secrets
+
+    user_id = int(current_user["id"])
 
     # 生成状态码防止 CSRF
     state = secrets.token_urlsafe(32)
@@ -139,20 +134,19 @@ async def gsc_connect(
 async def gsc_callback(
     code: str = Query(...),
     state: str = Query(...),
-    user_id: int = Depends(get_current_user_id),
 ):
     """
     OAuth 回调处理
 
     处理 Google OAuth 授权回调，交换授权码获取访问令牌。
+    §230 读-G P0：身份来自 state（PM 决策 50 裁 4），不再与请求头假依赖比对。
     """
     # 验证 state
     if state not in _oauth_states:
         raise HTTPException(status_code=400, detail="无效的 OAuth 状态")
 
     stored_state = _oauth_states.pop(state)
-    if stored_state["user_id"] != user_id:
-        raise HTTPException(status_code=403, detail="用户不匹配")
+    user_id = int(stored_state["user_id"])
 
     try:
         from google_auth_oauthlib.flow import Flow
@@ -194,9 +188,10 @@ async def gsc_callback(
         with open(token_path, 'w') as f:
             json.dump(token_data, f)
 
-        # 验证连接
-        from backend.services.google_search_console import init_gsc_client
-        client = init_gsc_client(token_path=token_path)
+        # 验证连接（§230 读-G P0：禁 init_gsc_client 写全局单例 →
+        # 改 get_gsc_client_for_user 纯新建 per-user，不碰 _gsc_client 单例）
+        from backend.services.google_search_console import get_gsc_client_for_user
+        client = get_gsc_client_for_user(user_id)
 
         sites = await client.list_sites()
 
