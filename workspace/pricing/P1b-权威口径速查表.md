@@ -6251,3 +6251,73 @@ i : 401 PLAN_IDENTITY_MISSING detail=True  details=True  plan='免费版' plan_i
 5. ⭐⭐⭐⭐⭐ **realpath 必须在纯函数内部**（否则单测无法直接喂「穿越路径」）
 6. ⭐⭐⭐⭐⭐ **测试红了先判「缺陷 vs 预期」，⛔ 不是先改测试**
 7. ⭐⭐⭐⭐⭐ **守卫的绕过口必须有对应的「第 6 个用例」**（⭐ 每个只判一个条件的守卫都要配「冒充」用例）
+
+
+---
+
+## §109 第 ⑩ 道门禁有效性独立裁决 + 探针三连自曝 + 丙落点 P0 崩溃（2026-10-28 09:30）
+
+### 109.1 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁 [4] 运行时判据 = **有效**（独立实跑证明，非只信自测）
+
+⭐⭐⭐⭐⭐ **裁决方法（可复用）**：⭐ **零生产代码改动** → ⭐ **在隔离目录建一个「全扁平版 handler」的 app** → ⭐ **用门禁的【真实】判据函数跑它** → ⭐ **看是否报失败**。
+⭐ **探针**：`/Users/yuanqingsong/.hermes/profiles/orchestrator/cache/scratch/_g10_rt4.py`
+
+**结果**：⭐ **注入扁平版 `JSONResponse` handler（§86.2 逃逸形态）→ failures = 15 项全红 ✅**
+```
+/__gate10_e2e_limit: data 缺 quota_type
+/__gate10_e2e_limit: data.plan 应中文名 专业版
+/__gate10_e2e_limit: plan_id/details.plan 应机器码 pro
+/__gate10_e2e_limit: 403/401 = RFC7807 形态（须有 detail/details）
+/__gate10_e2e_frozen: 顶层 error_code='PLAN_FROZEN' ≠ PLAN_FREEZED
+/__gate10_e2e_noorg: data 缺 quota_type / 响应体应兜底 free / 403 RFC7807 形态
+/__gate10_e2e_identity: 同上
+/__gate10_e2e_quota: data 缺 quota_type / plan_id 应机器码 pro
+```
+⭐⭐⭐⭐⭐ **结论**：⭐ **[4] 判据能抓住扁平版逃逸 = 真护栏，不是假护栏** → ⭐ **第 ⑩ 道门禁可纳入收口判据**。
+⭐⭐⭐ **⭐ 附加硬证据**：⭐ **在途的 @architect 改动让生产 app 启动崩溃（UnboundLocalError）→ 门禁 `REAL_EXIT=1` 抓到了** → ⭐ **证明它真在启动 app、真在跑运行时判据**（⭐ 而不是只做静态扫描）。
+
+### 109.2 ⭐⭐⭐⭐⭐ 探针三连自曝（⭐ 本轮我错了三次，每次都先怀疑探针 → 全是探针错）
+
+| 版本 | 我干了什么 | 现象 | 真因 |
+|---|---|---|---|
+| v1 | 覆盖 `app.exception_handlers[AppException]` | 未转红 | ⭐ **打错类** → 契约异常（`PlanLimitExceededError` 等）不匹配 `AppException` → 命中 `main.py:544` Exception 兜底 → 响应体仍合法 |
+| v2 | 覆盖 `app.exception_handlers[PlanLimitExceededError]` | 未转红 | ⭐⭐⭐⭐⭐ **Starlette 的 `ExceptionMiddleware` 在【构建 middleware stack 时】把 handler 拷进 `self._exception_handlers`** → ⭐ **栈构建后再改 `app.exception_handlers` 字典完全无效** |
+| v3 | 改 middleware 实例的 `_exception_handlers` | 撞 `UnboundLocalError` | ⭐ **工作区 `main.py` 有 @architect 在途 bug**（丙落点 import 遮蔽）→ app 启动即崩 |
+| **v4** | ⭐ **隔离目录建「全扁平版 app」+ 跑门禁真实判据函数** | ⭐ **15 项全红 ✅** | ⭐ **正解** |
+
+⭐⭐⭐⭐⭐ **方法论**：
+1. ⭐⭐⭐⭐⭐ **Starlette/FastAPI 的 exception handler 在【栈构建时】被拷贝** → ⭐ **运行时注入 handler 必须改 middleware 实例，或【重建 app】** → ⭐ **改 `app.exception_handlers` 字典是【无效操作】**（⭐ 这是个高频陷阱）
+2. ⭐⭐⭐⭐⭐ **要证明「判据能抓真违规」，最佳载体是【隔离 app】（真违规形态）**，⭐ **而不是「改判据让它报错」**（⭐ 后者只证明「判据会报错」，不证明「判据能抓真违规」）
+3. ⭐⭐⭐⭐⭐ **探针报红/报绿先怀疑探针** —— ⭐ **本轮连续 3 次都是探针错**（⭐ 累计已达 7 次）
+
+### 109.3 ⭐⭐⭐⭐⭐ 第 ⑩ 道门禁 [0] 判据的一个真缺口：别名映射【每文件独立】
+
+⭐⭐⭐⭐⭐ **`4a307aa8`（@qa）修法方向完全正确**（源码标识符 → 真实类名），⭐ **我独立复现「双导入别名重复注册」→ 计数 2 → 转红 ✅**。
+⭐⭐⭐ **但真缺口**：⭐ **`_build_alias_map(tree)` 在 `for path in paths` 循环【内部】调用** → ⭐ **每文件一张独立映射** → ⭐ **A 文件 import 的别名在 B 文件用 → 解析不回来**。
+
+**实跑证据**（变异 C：别名在 `main.py` import，注册在 `contract_handlers.py`）：
+```
+counts = {'QuotaExceededError': 1, 'CoreQuotaExceededError': 1}   ← 两个不同键
+真实类名计数 = 1（应为 2）→ 漏判重复注册
+```
+⭐⭐⭐⭐⭐ **修法 = 别名映射提到循环外，先扫【所有文件】建一张【全局】映射，再第二遍计数**（⭐ 双导入路径的典型形态就是「A 文件 import 别名 → B 文件用它注册」→ 全局映射直接覆盖）。
+⭐⭐⭐ **取舍说明**：⭐ **全局映射理论上会把「不同模块的同名类」错误合并** → ⭐ **但对「同一逻辑异常类注册两遍」这个场景，误合并正是要抓的** → ⭐ **可接受，但需在回执里写明**。
+
+### 109.4 🔴🔴🔴🔴 丙落点 P0 级崩溃（⭐⭐⭐ 我的底本缺陷，责任在我）
+
+⭐⭐⭐⭐⭐ **@architect 按我的底本落地丙 → 触发了 Python 作用域陷阱 → 生产 app 启动即崩**：
+```
+File "backend/main.py", line 205, in lifespan
+    if db_manager.test_connection():
+UnboundLocalError: cannot access local variable 'db_manager' where it is not associated with a value
+```
+⭐⭐⭐⭐⭐ **根因**：⭐ **函数体内任何位置出现 `from ... import X` → 该名字在整个函数体内成为【局部变量】** → ⭐ `@architect` 在 `main.py:227` 重复 import 了 `db_manager`（我底本 §1.5 的代码块里就写了这一行！）→ ⭐ **`:205` 的 `db_manager` 变局部变量 → 未赋值 → UnboundLocalError**。
+⭐⭐⭐⭐⭐ **⭐ 我的责任**：⭐ **底本给了「在函数体内 import」的错误示范** → ⭐ **该改底本，不是让执行方背锅**。
+⭐⭐⭐⭐⭐ **正解**：⭐ **删掉函数体内的重复 import**（`main.py:135` 已模块级 import，直接用）→ ⭐ **⛔ 不用 `as _db_mgr` 改名绕开**（那只绕症状，根因还在）。
+⭐⭐⭐⭐⭐ **已落文件通道**：`workspace/pricing/P2-紧急纠正-丙落点import遮蔽.md`（`53be8956`）→ ⭐ **含「必须真正启动 app」的探测硬判据**（⭐ **`import backend.main` 测不出来 —— import 不执行 lifespan**）。
+⭐⭐⭐⭐⭐ **⭐ 沉淀为第 ⑬ 道门禁候选**：「函数体内禁止重复 import 模块级已 import 的同名符号」→ ⭐ **AST 扫描**：函数体内 `ImportFrom` 的名字若与模块级 import 同名 → 报。⭐ **这是 Python 作用域的隐式陷阱，静态读码极易漏（⭐ 我自己也漏了）**。
+
+### 109.5 ⭐⭐⭐⭐⭐ 状态基线（实时 HEAD = `53be8956`）
+
+⭐ **⚠️ 门禁 11/11 全绿是【过期快照】** —— ⭐ **在途的 @architect 改动（丙落点）让第 ⑩ 道 `REAL_EXIT=1`**（⭐ **这是门禁【正确】地抓到真缺陷**，⛔ **不是回归**）→ ⭐ **等他修好 import 遮蔽后应回绿**。
+后端全量基线（丙落地前）= **1182 passed / 0 failed / 34 skipped / 2 xfailed** ✅｜前端 **240 passed** ✅
