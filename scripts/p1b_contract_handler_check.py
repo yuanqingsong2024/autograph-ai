@@ -44,19 +44,49 @@ CONTRACT_HANDLERS = PY / "core" / "contract_handlers.py"
 _FALLBACK = {"Exception", "BaseException"}
 
 
-def _collect_handler_registered_classes(main_src: str) -> dict:
+def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None = None) -> dict:
     """从 main.py + 可复用注册函数（AC-46 register_contract_handlers）提取 handler 注册。
 
     ⚠️ P1b AC-46 落地后，契约 handler 被抽到 resource_quota.py 的
     `register_contract_handlers(app)`（main.py 调用同一函数）——检测器必须跟随：
     除 main.py 直接 `@app.exception_handler(X)` 外，还要扫该可复用函数体内注册。
     返回 dict[class_name → 注册次数]（次 > 1 = 重复注册，如 QuotaExceededError 双导入两份）。
+
+    ⚠️ §69 重复注册判据：必须按【真实类名】计数，不能按源码标识符——
+    双导入路径常用别名（`from core.exceptions import QuotaExceededError as
+    CoreQuotaExceededError`），若按标识符计数，`QuotaExceededError` 与
+    `CoreQuotaExceededError` 会被记成两个不同键 → 漏判重复。故先建文件内
+    import 别名映射（别名 → 真实类名），注册处 arg 为 Name 时解析回真实类名。
+
+    paths 可注入（默认仓库真实文件）——变异自测用临时目录副本验证（§67 纪律：
+    失败路径自测绝不动工作区文件）。
     """
     from collections import Counter
 
+    if paths is None:
+        paths = (MAIN, QUOTA, CONTRACT_HANDLERS)
+
     counts = Counter()
 
-    def _extract_from_call(node) -> None:
+    def _build_alias_map(tree):
+        """扫描 ImportFrom/Import，建 {使用名 → 真实类名} 映射。
+
+        - `from core.exceptions import QuotaExceededError as QE` → {"QE": "QuotaExceededError"}
+        - `from core.exceptions import QuotaExceededError` → {"QuotaExceededError": "QuotaExceededError"}
+        - `import core.exceptions as ce` → 不建类名映射（Attribute 形态由 attr 直取）
+        """
+        alias = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                for a in node.names:
+                    real = a.name.split(".")[-1]  # 类名取最后一段
+                    alias[a.asname or a.name] = real
+            elif isinstance(node, ast.Import):
+                # import core.exceptions as ce → 类名只能经 Attribute 引用，_extract 已处理
+                pass
+        return alias
+
+    def _extract_from_call(node, alias) -> None:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             attr = node.func.attr
             if attr == "exception_handler" or attr == "add_exception_handler":
@@ -64,16 +94,18 @@ def _collect_handler_registered_classes(main_src: str) -> dict:
                 if args:
                     arg = args[0]
                     if isinstance(arg, ast.Name):
-                        counts[arg.id] += 1
+                        # 别名（双导入路径）→ 解析回真实类名；无映射保持原名
+                        counts[alias.get(arg.id, arg.id)] += 1
                     elif isinstance(arg, ast.Attribute):
                         counts[arg.attr] += 1
 
-    for path in (MAIN, QUOTA, CONTRACT_HANDLERS):
+    for path in paths:
         if not path.exists():
             continue  # ⚠️ @backend 38b6b2e3 revert 删除了 contract_handlers.py（生产走 rfc7807 兜底）
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        alias = _build_alias_map(tree)
         for node in ast.walk(tree):
-            _extract_from_call(node)
+            _extract_from_call(node, alias)
     return counts
 
 
