@@ -1,3 +1,17 @@
+
+---
+
+## ⭐⭐⭐⭐⭐ 【统一口径说明 · 2026-10-29 编排方裁定】关于「七字段」
+
+⭐⭐⭐⭐⭐ **⭐ 凡本文件出现「七字段」，⭐ 一律按【7 键基线】理解：**
+```
+顶层 data 的 7 键基线 = quota_type / limit / current / reset_at / plan / plan_id / upgrade_url
+403 档额外含 contact_sales（→ 8 键）；429 档不含（→ 7 键）
+reset_at 必须是 ISO 日期串（实测 '2026-11-01'），非空 / 非 "" / 非 None
+contact_sales 在 429 档必须【键不存在】，不是值为 None
+```
+⭐⭐⭐⭐⭐ **⭐ 编排方 §141.1 曾写「『七字段』从写下那天起就没对过」⭐ —— 【该论断已撤回】（⭐ 详见 §141.10）：⭐ 本文件 34 处「七字段」中，⭐ 大多数在【7 键基线】语境下【本来就是对的】，⭐ 不应再被批量替换。⭐**
+⭐⭐⭐⭐⭐ **⭐ 真正需要改的只有两类：⭐ ①【声称 7 却只列 6 个】（⭐ 漏 `reset_at`）；⭐ ②【把 403 档也叫七字段】（⭐ 实际 8 键）。⭐ 编排方已把本文件内的第 ② 类逐处改掉。⭐**
 # P1b 权威口径速查表（指挥官维护 · 2026-10-28）
 
 > ⭐ **本表是 P1b 拆单的唯一事实来源**。与 `P1b-需求文档.md` 冲突时**以本表为准**（需求文档 §1.2 / §6 尚未按实跑修订）。
@@ -1945,7 +1959,7 @@ PM 称「P1a 无缺陷（`get_user_org_id` 只取 id、plan 由 `get_org_plan` �
 @@@ 生产 app 实跑 status = 500
 @@@ error_code = INTERNAL_ERROR
 @@@ message = '优化失败: 您的免费版最多支持 1 个SEO 优化，当前已有 1 个。升级套餐可解锁更多。'
-@@@ data keys = []          <- 七字段全丢
+@@@ data keys = []          <- 顶层 data 字段全丢
 @@@ data.plan = None
 @@@ data.plan_id = None
 ```
@@ -2104,7 +2118,7 @@ PM 主张：「`get_user_org_by_db` 依赖 `db.execute_query`（db_manager 风�
   | `PlanNoOrgError` | 403 | `PLAN_NO_ORG` |
   | `PlanIdentityMissingError` | 401 | `PLAN_IDENTITY_MISSING` |
   | `PlanQuotaExceededError` | 429 | `PLAN_QUOTA_EXCEEDED`（已由 `quota_exceeded_handler` 处理，**别动**）|
-- 响应体：`data` 七字段；`data.plan` = **中文名**、`data.plan_id` = **机器码**；`message` 不含英文 feature 标识符
+- 响应体：`data` 7 键基线（403 档另含 `contact_sales`）；`data.plan` = **中文名**、`data.plan_id` = **机器码**；`message` 不含英文 feature 标识符
 
 ### 48.5 门禁第 10 道（检测目标已定，归属我已按默认派给 @qa）
 「契约异常类**自身或父类**必须出现在 `backend/main.py` 的 handler 注册集合中」→ **当前必然红** → 它转红 = 门禁第一次抓到真缺陷。
@@ -2649,7 +2663,7 @@ register_contract_handlers(app)   # ← 与生产同源
 **缺口① 响应体形态不符**：`AppException.to_dict()`（`:52`）返回
 `{"success": False, "error": {"code", "message", "details", "timestamp"}}`
 → **`details` 嵌在 `error` 里**，而 PM 契约要求**顶层** `data`（`data.plan` / `data.plan_id` / `data.upgrade_url` / `data.quota_type` / `data.limit` / `data.current` / `data.reset_at`）+ 顶层 `error_code` + `status: "error"`。
-⭐ **现成的正确模板就在 `main.py:636` `quota_exceeded_handler`**（`:681-696` 构造顶层 `data` 七字段）→ **泛化它，不要另写一套**。
+⭐ **现成的正确模板就在 `main.py:636` `quota_exceeded_handler`**（`:681-696` 构造顶层 `data` 7 键基线 + `contact_sales`）→ **泛化它，不要另写一套**。
 
 **缺口② `details["plan"]` 是中文名**（实跑：`PlanLimitExceededError(plan="免费版", plan_id="free")` → `details.plan = "免费版"`）→ 违反 §24「异常层 = 机器码」。
 → 唯一改动点 = `backend/services/resource_quota.py` `check_and_raise` **三处** `plan=cn_plan` → `plan=plan_id`（`:653/:673/:682`）；中文名由**响应体层**用 `PLAN_NAMES_CN` 转换（`main.py:654` 已有同款逻辑）。
@@ -2715,7 +2729,7 @@ register_contract_handlers(app)     # app 创建后、路由注册前
 | 生产 app 实跑 | 5 类契约异常 → 403/429/403/403/401 + `error_code` 对 | 不变 |
 | **基类覆盖** | 注册表**必须**含 `backend.core.exceptions.AppException` | 不变 |
 | **重复注册** | 同一异常类**只一次** | 不变 |
-| ⭐ **新增：响应体形态** | 顶层 `error_code` + `status:"error"` + 顶层 `data` 七字段（`plan` 中文名 / `plan_id` 机器码 / `upgrade_url`）—— **禁** `error.details` 嵌套形态 | **新增** |
+| ⭐ **新增：响应体形态** | 顶层 `error_code` + `status:"error"` + 顶层 `data` 7 键基线（403 档另含 `contact_sales`；`plan` 中文名 / `plan_id` 机器码 / `upgrade_url`）—— **禁** `error.details` 嵌套形态 | **新增** |
 | ⭐ **新增：`details.plan`** | 异常层 `details["plan"]` = **机器码**（`free`/`pro`），中文名只在响应体 `data.plan` | **新增** |
 
 ### 59.7 ⭐ **@qa 在途 AC-29 用例（实跑 12 passed ✅）**
@@ -2844,8 +2858,8 @@ Unmerged paths: frontend/components.d.ts (both modified, 3 stages)
   keys = [data, error_code, message, status, success, timestamp]   ← 扁平形态（:635 接管）
 ```
 → ⭐⭐⭐ **结论：生产 app 对契约异常的响应【完全正确】**
-> ① **403 资源总量型** → RFC7807 形态（`detail` + `details` + 顶层 `data` 七字段）→ **P1a 契约完整满足**
-> ② **429 频次型** → 扁平形态（顶层 `data` 七字段）→ **P1b 契约完整满足**
+> ① **403 资源总量型** → RFC7807 形态（`detail` + `details` + 顶层 `data` 7 键基线 + `contact_sales`【8 键】）→ **P1a 契约完整满足**
+> ② **429 频次型** → 扁平形态（顶层 `data` 7 键基线【7 键】）→ **P1b 契约完整满足**
 > ③ 两种形态**并存且都被既有测试断言**（`test_p1a_error_contract.py` + `test_p1b_quota_contract.py`）→ ⭐ **禁止合并**
 
 ### 62.2 ⭐⭐⭐⭐ **真根因：那条红测试【自建 app 无 handler】**
@@ -2861,7 +2875,7 @@ httpx.ASGITransport(app=app)          # ← 默认 raise_app_exceptions=True →
 
 ### 62.3 ⭐⭐⭐ **handler 一直存在（我 §59 说「缺 handler」= 错）**
 - `backend/main.py:544` `@app.exception_handler(Exception)` → `rfc7807_exception_handler`
-- `backend/models/api_response.py:525` `from_error` 里 **已有 `isinstance(error, AppException)` 分支** → 原样透出 `error_code`/`status`/`details` + **顶层 `data` 七字段**
+- `backend/models/api_response.py:525` `from_error` 里 **已有 `isinstance(error, AppException)` 分支** → 原样透出 `error_code`/`status`/`details` + **顶层 `data` 7 键基线（403 档另含 `contact_sales`）**
 - `backend/models/api_response.py:16-18` 是 **`try/except` 双导入**（`backend.core.exceptions` 优先，回落 `core.exceptions`）→ ⭐ **实跑 `ar.AppException is bce.AppException` = True** → `isinstance` **恰好命中**
 → ⭐⭐⭐ **所以 `main.py` 无需任何 handler 注册，契约异常已被 `:544` 兜底正确处理。**
 
@@ -5892,7 +5906,7 @@ assert details.get("plan") == "free", (...)   # ← 改为【异常层机器码�
 **⛔ 但文档正文里 01b 早已是「订正版」**（我实读当前文件 `:35`）：
 ```
 AC-P2-01b（反向禁令，订正版）：契约异常的【运行时响应体形态】必须符合契约——
-403 资源总量型 = RFC7807（detail+details+顶层 data 七字段）；
+403 资源总量型 = RFC7807（detail+details+顶层 data 7 键基线 + `contact_sales`【8 键】）；
 429 频次型 = 扁平（只有顶层 data，无 detail）。
 「注册一个【复用 from_error、产出 RFC7807 完整形态】的 AppException handler」= ✅ 合法且正确；
 「注册一个【产出扁平形态】的 AppException handler」= ⛔ 违规（实跑打红 5 条）——
@@ -7231,7 +7245,7 @@ MISMATCHES=0
 > ⭐ **判据 = 【运行时行为】，⭐ 静态只做辅助。**
 > ① **运行时状态码**：实跑 5 类契约异常 → **403 / 429 / 403 / 403 / 401** + `error_code` 全对
 > ② **两形态并存**：**403** → `detail` + `details` + **顶层 `data`**；**429** → **顶层 `data`** 且**无** `detail`。⭐⭐⭐ **禁统一成一种**
-> ③ **顶层 `data` 七字段齐全**：`quota_type, limit, current, reset_at, plan, plan_id, upgrade_url`（+`contact_sales`）
+> ③ **顶层 `data` 7 键基线齐全**：`quota_type, limit, current, reset_at, plan, plan_id, upgrade_url`（403 档另含 `contact_sales`）
 > ④ **两层语义分离**：`data.plan` = 中文名；`data.plan_id` = 机器码；`message`/`detail` = 中文套餐名
 > ⑤ ⭐⭐⭐⭐⭐ **注册表内容不再是判据** → ⭐ **无论有没有 `AppException` handler，①~④ 必须全部成立**（⭐ 这才是 AC-46 的正确测法）
 > ⑥ **双导入路径重复注册**（⭐ 保留静态可做）
@@ -8186,3 +8200,26 @@ data["contact_sales"] 仅403档存在；429档【必须键不存在】（不是 
 ⭐⭐⭐⭐⭐ **⭐⭐ 这不是孤例 —— 编排方 §128 踩过【同一个坑】。⭐ 当时差点得出反向结论（⭐ 以为「不注册 handler」会红，⭐ 实际是副本坏了）。⭐ §128 后编排方把「副本必须带 pricing.json」写进所有派单，⭐ 但⭐ **@qa 写脚本时是从零开始的，⭐ 又踩了一次。⭐**
 ⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 教训：「隔离副本法」应当固化成【一个可复用脚本】，⭐ 而非每个角色各写一遍。⭐ @qa 这个脚本正好就是该固化产物 —— ⭐ 做对它，⭐ 后面所有门禁都能复用。⭐**
 ⭐⭐⭐⭐⭐ **⭐⭐ 已写进 `gate-script-self-test-safety` skill（新增「THE INVERSE IS THE EXPENSIVE ONE」一节），⭐ 4 条可操作规则：⭐ ① 副本必须含 app 启动所需全部文件；⭐ ② 期望绿却红时先查缺文件错误再怪门禁；⭐ ③ ⭐⭐ 先跑未变异副本确认绿；⭐ ④ ⭐⭐ 阳性对照是【强制】的。⭐**
+
+### 141.10 ⭐⭐⭐⭐⭐ 【编排方自我更正·重要】§141.1 的「『七字段』从写下那天起就没对过」**过于绝对** —— 撤回
+
+⭐⭐⭐⭐⭐ **⭐ 触发原因：⭐ 编排方在派完 DM 后做全仓 `grep` 复核，⭐ 发现「七字段」在仓库里的【主流历史用法是自洽的】，⭐ §141.1 的表述会误导执行者去改一堆【本来就对】的地方。⭐**
+
+⭐⭐⭐ **全仓实跑复核：「七字段」的三种用法：**
+| 用法 | 「七字段」指 | 代表行 | 判定 |
+|---|---|---|---|
+| ⭐ **A：7 键（不含 `contact_sales`）** | ⭐ quota_type/limit/current/**reset_at**/plan/plan_id/upgrade_url | ⭐ `:3551`（列7个）、`:7234`（列7个+`(+contact_sales)`）、`:5808`（八/七已区分） | ⭐ ✅ **正确，⭐ 不用改** |
+| ⭐ **B：声称 7 却只列 6 个** | ⭐ 缺 `reset_at` | ⭐ PM决策25、契约测试`:402`、门禁`:203`/`:277` | ⭐ ❌ **确实错，⭐ 要改** |
+| ⭐ **C：403 与 429 都叫七字段** | ⭐ 混淆两档 | ⭐ `:2847`/`:2848`/`:2107`/`:2864`/`:5895` 等 | ⭐ ❌ **403档不该叫，⭐ 要改** |
+
+⭐⭐⭐⭐⭐ **⭐⭐ ⇒ 撤回「从写下那天起就没对过」。⭐⭐ 准确说法：⭐ 「七字段」多数语境下【指 7 键、⭐ 是自洽的】，⭐ 只有 B 类和 C 类要改。⭐⭐**
+⭐⭐⭐⭐⭐ **⭐⭐ 保留的结论（⭐ 不变）：⭐ 【运行时有两个字段从未被断言】⭐ —— `reset_at` 与 `contact_sales`，⭐ 经实跑确认。⭐**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 订正 §141.2 派单口径（⭐ 非「8 vs 7 两套基线」）：**
+```
+顶层 data = 7 键基线（quota_type/limit/current/reset_at/plan/plan_id/upgrade_url）
+           + contact_sales（仅 403 档有；429 档【键不存在】）
+```
+⭐ ⇒ 403 档 8 键，429 档 7 键；⭐ 但表述重心是「7 键基线 + 1 个 403 独有键」，⭐ 与仓库既有历史用法（⭐ `:3551`/`:5808`/`:7234`）【完全对齐】，⭐ 不造成口径断裂。
+
+⭐⭐⭐ **编排方自己文档的处置：** 速查表 34 处「七字段」—— ⭐ A 类【保留原文】、⭐ C 类【逐处改掉】、⭐ B 类【编排方文档里无此类】。⭐ ⭐⭐ 不做全文替换（⭐ 「七字段」在 7 键基线语境下是对的，⭐ 全文替换会破坏既有文档一致性）。⭐ 文件头部已加【统一口径说明】。
