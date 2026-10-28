@@ -82,7 +82,7 @@ async def test_api_connection():
     print("🔗 测试 API 连接")
     print("="*60)
 
-    from services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.google_search_console import GoogleSearchConsoleClient
 
     client = GoogleSearchConsoleClient()
 
@@ -122,7 +122,7 @@ async def test_search_analytics(site_url: str):
     print(f"📊 测试搜索分析数据 (网站: {site_url})")
     print("="*60)
 
-    from services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.google_search_console import GoogleSearchConsoleClient
 
     client = GoogleSearchConsoleClient()
 
@@ -173,7 +173,7 @@ async def test_url_analysis(site_url: str):
     print(f"🔍 测试 URL 分析功能")
     print("="*60)
 
-    from services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.google_search_console import GoogleSearchConsoleClient
 
     client = GoogleSearchConsoleClient()
 
@@ -223,7 +223,7 @@ async def test_trends_analysis(site_url: str):
     print(f"📈 测试趋势分析功能")
     print("="*60)
 
-    from services.google_search_console import GoogleSearchConsoleClient
+    from backend.services.google_search_console import GoogleSearchConsoleClient
 
     client = GoogleSearchConsoleClient()
 
