@@ -1231,13 +1231,13 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 **裁 1：C1 再分层 = （c）+（b）组合：门禁断【守卫依赖对象身份违例 == 0】（结构性），500 分类降为监控清单** ✅ 与编排方倾向一致：
 - **守卫崩溃 = 结构性判据独立断言**：`inspect.iscoroutinefunction(dependency.call) == False` 且该依赖是鉴权守卫 ⇒ 违例 → 门禁断 **GUARD_DEP_VIOLATION == 0**（不靠 500 文案匹配，精确可自动）
 - **500 分类（C1/C2/C3）保留作监控清单**（不断言、列出供人工判因）——决策 50 裁 1 的 C1_GUARD_CRASH 断言形态**修订**为「GUARD_DEP_VIOLATION == 0（结构性）+ 500 监控清单（列项不断言）」
-- 验收：@backend 新回归用例 c7e70ee7 对该缺陷零鉴别力（缺陷下仍 3 passed = 假绿）→ **补判据 A 断言**（dependency 对象 iscoroutinefunction 校验，不改修法）
+- **验收**：@backend 新回归用例 c7e70ee7 **对原缺陷有鉴别力**（2026-10-29 06:52 编排方用真实历史版本 a7bba215^ 作锚点复核：缺陷形态 3 FAILED / 修复形态 3 passed——§228「零鉴别力」结论已撤回，变异手法须证明命中缺陷形态，最可靠锚点 = 直接还原真实历史版本）→ **判据 A（dependency 对象 iscoroutinefunction 校验）作为增强项**（非补漏，@backend 无需因 §228 补断言）
 - 与决策 50 关系：裁 2 双断言 A/B 保留（白名单外安全类 == 0 / 白名单外 == 0 并列禁相加）；仅 C1 断言形态从「文案分类」改「结构性判据」
 
 **裁 2：业务代码 500（admin/users quota 列表序列化）= 归属 (a) 既存缺陷，另开低优先批次** ✅：
 - 触发条件 = 仅 admin 身份可达（非 admin 403 / 匿名 401）→ **不影响零鉴权口径**，匿名探针看不到
 - **归属：P2 低优先批次**（既存业务缺陷，与读侧无关）；编排方已通知 @backend 该「admin → 200」回归用例实际不成立（实跑 500）→ 改断言真实行为（断言 500 或先修后断言 200，由 @backend 施工时定）
 - ⛔ 不归读侧当前批次（防混批掩盖进度）；不归 @qa 用例（缺陷不在测试侧）
-- **判据 A 补充**：@backend 的 c7e70ee7 回归用例需补「dependency 对象 iscoroutinefunction == True」断言（当前零鉴别力 = 假绿，缺陷形态下仍 3 passed）
+- **判据 A（增强项，非补漏）**：@backend 的 c7e70ee7 回归用例**对原缺陷已有鉴别力**（编排方复核）；可增强为显式补「dependency 对象 iscoroutinefunction == True」断言（防御性加固，不改变 c7e70ee7 有效性——§228 结论已撤回）
 
-**落点**：@qa 探针 v4 加 GUARD_DEP_VIOLATION 结构性断言（iscoroutinefunction 校验）+ 500 三分降监控清单；@backend 读-G 继续 + admin/users 业务 500 登记 P2 低优先批次 + 回归用例改真实行为断言 + 补判据 A；决策 50 裁 1 C1_GUARD_CRASH 断言形态修订
+**落点**：探针 v5（45fc85ff，编排方实现）GUARD_DEP_VIOLATION 结构性断言（遍历 FastAPI dependant 树取守卫子依赖 call 对象，type in (staticmethod, classmethod)，限定鉴权守卫节点防 37 条误报，GUARDS_SEEN 空集自证）+ 500 三分降监控清单；@backend 读-G 继续 + admin/users 业务 500 登记 P2 低优先批次（回归用例改真实行为 4e529050 已完成）+ 判据 A 增强项（可选）；决策 50 裁 1 C1_GUARD_CRASH 断言形态修订
