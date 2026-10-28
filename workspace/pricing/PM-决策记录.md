@@ -916,3 +916,54 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 **凭据纪律**：⛔ DATABASE_URL 值不进入任何文档/聊天正文；走安全通道直接给 @architect + @backend（指定接收方）；共享文件只记「已获取/未获取」，值一律 [REDACTED]
 
 **回执三项（本 PM 持续维护）**：① 三问各自状态：均未获取 ② 卡点：Daniel 侧（我方无凭据、无部署面板访问权；无替代路径——不猜地址不擅自切 live，如实上报）③ 若获取：授权范围 + 接收方（届时更新本追踪）
+
+## 决策 40：零鉴权遗漏规模修正（5 条级 → 42 条级）三问裁定（2026-10-29，编排方 §181/§185 实跑后拍板）
+
+**背景**：编排方改用**运行时判据**（`from backend.main import app` → 遍历 `APIRoute` → 读端点参数 `Depends.dependency.__name__`）实测：生产 app 路由总数 **560** / 运行时零鉴权 **51**（扫描器自报 6 → **漏检 45**；白名单 3 文件 ≈ 10 条「本就应公开」→ **非白名单真零鉴权 ≈ 41~42 条**）。§181「真实零鉴权 = 11 条」断言被编排方自我撤回（自我认错第 17 次）。漏检双根因：`scripts/scan_zero_auth_routes.py:52` `AUTH_RE` 的 `Depends(` **不区分被依赖对象**（`Depends(get_version_service)` 等非鉴权依赖被算作「有鉴权」= 42 条主因）｜`:53` `WINDOW=14` 文本窗口跨路由（漏 5 条 health_check）。抽样 4 条逐源码确认确无鉴权（versions.py:89 create_version / :121 history / ai_models.py:49 generate_text / api_config.py:448 delete_api_config）。✅ 决策 39 的 11 条 health_check @backend 已 11/11 落实；§181 的 5 条 health_check @backend 已 5/5 补齐（AST 复核通过）——但仅是 42 条的一小部分，批 2/3（a6b14a48，19 文件/34 处）实际覆盖面远低于宣称。
+
+**Q1 裁定：处置口径维持不变** ✅：
+- 「显式清零、无一进白名单」原则不因遗漏规模（5 → 42）改变——决策 39 裁决理由第 ④ 条「任何遗漏都是白嫖/信息泄露口」是原则性口径，规模变大只影响执行批次，不影响处置原则
+- 42 条 = 新基线事实；旧「零鉴权 = 6 条 / 0 非白名单文件」宣告作废，改为「运行时零鉴权 51 / 非白名单 ≈ 42」为唯一口径
+
+**Q2 裁定：批次划分 = 甲（按文件族分批，每批 ≤ 10 条，每批独立全量回归）**：
+- ⛔ 否决乙（一次性 42 条）：爆炸半径过大、回归定位困难（含整文件族需同族语义复核）
+- 批次切分（按编排方 §185④ 依赖名清单）：① `versions.py` 族 6 条 ② `crawler_management.py` 族 8 条 ③ `data_collection.py`/`temp_results.py` 族 8 条 ④ `ai_models.py` 族 6 条 ⑤ 剩余散点（ai_generation 1 / api_config 2 / usage_and_cost 1 等）⑥ 白名单 3 文件逐条复核（见 Q3）
+- 每批验收：`pytest backend/tests/ -q` 全量 0 failed + 运行时探针（`python -c "from backend.main import app; ..."`）该批路由不再出现在零鉴权清单
+
+**Q3 裁定：白名单改「运行时路径 + 逐条理由」登记（弃文件级）**：
+- ⛔ 文件级粒度过粗：`auth.py` 6 条全是公开认证端点（合理）但未来若新增非公开端点会**连带放过**；`billing.py` `stripe_webhook`（第三方回调）与 `list_plans`（价格展示）各自独立合理但性质不同
+- ✅ 改为**逐条白名单登记**（路由路径 + 公开理由 + 归属文件），扫描器需支持行级/路由级白名单（扩展 `PUBLIC_ROUTES` 为 `dict[path: reason]` 或独立登记表）
+- **边界不动**：决策 39「无一进白名单」原则针对**业务端点**不变；白名单只覆盖「本就应公开」的认证（auth 6）/支付回调（stripe_webhook）/分享读取（share_link 2）/定价展示（list_plans）——本次 10 条全部维持公开，仅登记粒度细化
+
+**可执行验收命令（自包含；探针需在项目 venv/依赖齐全环境下执行）**：
+```bash
+cd /Volumes/software/new-code/autograph-pricing
+# ① 运行时探针（权威判据，替代静态扫描器自报；遍历生产 app 路由表找无 get_current_user 依赖的端点）
+python - <<'EOF'
+from backend.main import app
+PUBLIC_SUFFIX = {"health", "login", "register", "logout", "verify_token",
+                 "verify_token_post", "access_shared_report",
+                 "verify_share_access", "stripe_webhook", "plans"}
+zero = []
+for r in app.routes:
+    if not hasattr(r, "methods"):
+        continue
+    deps = []
+    d = getattr(r, "dependant", None)
+    for dep in (getattr(d, "dependencies", None) or []):
+        fn = getattr(dep, "call", None)
+        deps.append(getattr(fn, "__name__", ""))
+    is_auth = any(n == "get_current_user" for n in deps)
+    suffix = r.path.rstrip("/").split("/")[-1]
+    if not is_auth and suffix not in PUBLIC_SUFFIX:
+        zero.append((r.path, sorted(r.methods)))
+print(f"运行时零鉴权(非白名单): {len(zero)}")
+for p, m in zero:
+    print(p, m)
+EOF
+# ② 每批回归：全量测试 0 failed
+pytest backend/tests/ -q
+# ③ 门禁全绿
+bash scripts/p1a_stage_gate.sh --fast && echo GATE_EXIT=$?
+```
+**落点**：@backend 按 Q2 批次施工（每批独立回归）；@qa 扩展扫描器支持逐条白名单 + 修 `AUTH_RE` 被依赖对象识别（:52）+ `WINDOW` 跨路由窗口（:53），并补 §185 基线重算用例；⑬a 第 14 道门禁（运行时判据，c1b1793e 规格已齐 + 双向自测通过）接入编排
