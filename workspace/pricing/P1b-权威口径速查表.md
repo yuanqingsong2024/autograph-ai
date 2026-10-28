@@ -5214,3 +5214,54 @@ except Exception:
 
 `quota_engine.py:805-820` 的 `DELETE FROM quota_usage` **仍无环境守卫**（我复核确认）→
 `DATABASE_TYPE=postgresql` 环境跑 pytest → **清空生产 PG 全站配额数据**。已再次入队催办（`cb7d503a`）。
+
+
+---
+
+## §96 ⭐⭐⭐⭐⭐ @backend `4f7a5c92` 核销：4 通过 / 2 缺陷仍在（2026-10-28 08:10）
+
+### 96.1 ✅ 4 项核销通过（实跑）
+
+| 项 | 结论 |
+|---|---|
+| AC-P2-12 端到端 | ✅ DB 真失败 → 503 + `error_code=SERVICE_UNAVAILABLE` |
+| AC-P2-13 语义 | ✅ `no such table` 白名单在 `org_context.py:171/:220` 内部容错 `return None`，不被新 `except Exception` 误吞 |
+| 落点覆盖 | ✅ 全仓 3 处 `resolve_quota_subject` 调用点全部覆盖 503 兜底 |
+| 401 语义 | ✅ `:152/:238` 的 `user_id is None → 401` 保留（缺身份 ≠ DB 故障）—— 判据准确 👍 |
+
+### 96.2 🔴🔴🔴 缺陷①：`except Exception` 把业务 4xx 误转 503（**已复现**）
+
+**探针**：生产 app + `dependency_overrides[get_current_user]` + `patch.object(resolve_quota_subject, side_effect=HTTPException(403))`
+```
+VARIANT_403_RAISED -> STATUS: 503
+BODY: {"error_code":"SERVICE_UNAVAILABLE","message":"服务暂时不可用，请稍后重试"}
+```
+❌ 403 → 503。**后果**：客户端误判「服务端挂了，可无限重试」→ **重试风暴**。
+
+⭐ **根因**：`FastAPI` 的 `HTTPException` **继承自 `Exception`** → 被 `except Exception` 捕获。
+
+⭐ **正解（判据口径）**：
+| 异常类型 | 语义 | 处理 |
+|---|---|---|
+| `HTTPException` | 业务语义（越权 403 / 参数 422） | `raise` 直达，⛔ 不改状态码 |
+| 其他 `Exception` | 基础设施真失败（DB 抖动 / 连接池耗尽） | → 503 |
+
+**改动点**：`backend/routers/quota.py`（~4 行）+ `backend/middleware/quota_middleware.py`（~4 行，⭐ **该文件当前未 import `HTTPException`**）。
+
+### 96.3 🔴🔴🔴 缺陷②：DELETE 守卫（第 5 轮未动）
+
+`quota_engine.py:805-820` `reset_quota_engine_for_tests` → `DELETE FROM quota_usage` **无任何环境判断**。
+
+⭐⭐⭐⭐⭐ **裁定：直接指定「甲」方案（不再三选一）** —— 理由：改动面最小 / 不动 @qa 测试文件 / 能立刻闭环。
+守卫四要求：
+1. 读 `DATABASE_TYPE`（或 `db_manager` 实际目标库类型）
+2. ⭐ **目标是 PostgreSQL → 直接 `raise`**（⛔ 不静默跳过 —— 静默跳过会让「配额隔离失效」表现为断言莫名失败，极难排查；显式 raise 才能让 CI 立刻红）
+3. SQLite → 校验库文件路径含测试标识，否则 raise
+4. 无法判定类型 → **保守 raise**（宁严勿松）
+
+**验收**：① sqlite 全量仍 0 failed ② `DATABASE_TYPE=postgresql`（只设环境变量，不连真库）→ 证明 DELETE 不发出 ③ 守卫自身有单测覆盖。
+
+### 96.4 ⏰ 优先级与兜底
+
+**缺陷① → 缺陷② → 零鉴权批 1**。
+⭐ 缺陷② = **不可逆数据风险**（清生产库），已连续 5 轮催办 → **下一轮仍未动则由指挥官直接接管**（以 @backend 提交身份做最小改动），裁定写入本表供其 review。
