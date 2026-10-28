@@ -137,9 +137,23 @@ class MockCollectionResult:
 
 @pytest.fixture
 async def client():
-    """创建带依赖覆写的数据采集测试应用"""
+    """创建带依赖覆写的数据采集测试应用（已鉴权：override get_current_user）
+
+    ⚠️ P2 零鉴权批次③：data_collection 路由已加 `Depends(get_current_user)`
+    （@backend 落地，正确安全改动）→ 自建 app 不 override 会 401。
+    ‖ 照仓库既有范式（test_geo_eeat.py / §141 conftest auth_user_override）提供身份。
+    """
     app = FastAPI()
     app.include_router(data_collection.router, prefix="/api/data-collection")
+    # ⭐ 已鉴权：覆盖 get_current_user（合法身份）。
+    # ⚠️ 该文件的 import 是 try/except 双路径：conftest 把 backend/ 注入 sys.path 后
+    #    命中 `from middleware.auth_middleware import get_current_user`（裸路径，与
+    #    backend.middleware.auth_middleware 不是同一函数对象）⇒ 必须 override
+    #    data_collection.get_current_user（模块内引用），不能 override backend 版。
+    app.dependency_overrides[data_collection.get_current_user] = lambda: {
+        "id": 7, "username": "collector", "email": "collector@example.com",
+        "role": "user", "permissions": ["read", "write"],
+    }
     transport = httpx.ASGITransport(app=app)
 
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:

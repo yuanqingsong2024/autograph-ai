@@ -162,7 +162,8 @@ SERVICE_INFO = {
 
 @router.get("/services/status")
 async def get_services_status(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取所有采集服务的配置状态
@@ -502,7 +503,8 @@ async def collect_data(
 async def collect_from_url(
     request: URLCollectionRequest,
     collector: CollectorManager = Depends(get_collector_manager),
-    validator: DataValidator = Depends(get_data_validator)
+    validator: DataValidator = Depends(get_data_validator),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     从自定义URL采集数据
@@ -553,7 +555,8 @@ async def collect_from_url(
 
 @router.get("/platforms")
 async def get_supported_platforms(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取支持的平台列表（包含API、爬虫和AI采集方式支持信息）
@@ -660,7 +663,8 @@ async def get_supported_platforms(
 @router.get("/crawler/status")
 async def get_crawler_status(
     platform: Optional[str] = Query(None, description="平台名称，不指定则返回所有平台"),
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取爬虫状态
@@ -714,7 +718,8 @@ async def get_collection_stats(
 
 @router.get("/cost-stats")
 async def get_cost_stats(
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """获取成本统计"""
     try:
@@ -732,7 +737,8 @@ async def get_cost_stats(
 @router.post("/cost-estimate")
 async def estimate_cost(
     request: CostEstimateRequest,
-    collector: CollectorManager = Depends(get_collector_manager)
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     估算采集成本
