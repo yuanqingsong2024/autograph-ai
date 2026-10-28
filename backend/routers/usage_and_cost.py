@@ -75,11 +75,12 @@ async def get_cost_summary(
     time_range: TimeRange = Query(TimeRange.TODAY, description="时间范围"),
     start_date: Optional[str] = Query(None, description="开始日期"),
     end_date: Optional[str] = Query(None, description="结束日期"),
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     获取成本汇总
     """
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         now = datetime.now()
@@ -162,11 +163,12 @@ async def get_cost_summary(
 @router.get("/trend")
 async def get_cost_trend(
     days: int = Query(7, ge=1, le=90, description="天数"),
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     获取成本趋势
     """
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         now = datetime.now()
@@ -204,11 +206,12 @@ async def get_cost_trend(
 @router.get("/report")
 async def generate_cost_report(
     month: Optional[str] = Query(None, description="月份 (YYYY-MM)"),
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     生成成本报告
     """
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         
@@ -287,9 +290,10 @@ async def generate_cost_report(
 
 @router.get("/alerts")
 async def get_cost_alerts(
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """获取成本告警"""
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         quota_status = await tracker.check_quota(user_id)
@@ -367,9 +371,10 @@ async def get_cost_alerts(
 
 @router.get("/alert-config")
 async def get_alert_config(
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """获取告警配置 (兼容旧接口)"""
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         quota = await tracker.set_quota(user_id)
@@ -523,9 +528,10 @@ async def clear_cost_records(current_user: dict = Depends(get_current_user)):
 
 @router.get("/quota")
 async def check_quota(
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """检查配额使用情况"""
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         quota_status = await tracker.check_quota(user_id=user_id)
@@ -573,9 +579,10 @@ async def set_quota(
 @router.get("/cost-analysis")
 async def get_cost_analysis(
     days: int = Query(default=30, ge=1, le=365, description="分析天数"),
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """获取成本分析 (包含预测和最贵模型)"""
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         
@@ -627,9 +634,10 @@ async def get_cost_analysis(
 
 @router.get("/token-summary")
 async def get_token_summary(
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """获取Token使用摘要"""
+    user_id = int(current_user["id"])
     try:
         tracker = get_usage_tracker()
         now = datetime.now()
