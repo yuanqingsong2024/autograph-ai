@@ -247,3 +247,100 @@ Lua 语义：非 None 个数 = 1 => ✅ 防重放成立
 
 ⭐⭐⭐ **⇒ 两个方案均已由编排方实跑证明可消除窗口 ⇒ ⭐⭐ @backend 直接抄即可，⭐⭐ 方案本身【无隐藏无效风险】**
 ⭐⭐ **⚠️ 但请注意 ⭐⭐ 上述验证是【替身层】的 ⇒ ⭐⭐ @backend 仍须在自己环境里用【真实 Redis 或忠实替身】跑出两态输出（⭐⭐ 当前实现红=2 / 修好后绿=1）⇒ ⭐⭐ **编排方的验证【不替代】执行方的验证**（⭐⭐ 与 §229「变异后仍绿 ⇏ 无鉴别力」同源要求：⭐⭐ **必须两态都贴输出**）
+
+---
+
+# 📮 §233 派单指令（⭐⭐ **共享文件承载版**，⭐⭐ 因 @backend 队列积压 45 条历史单 ⇒ DM 排在队尾 ⇒ **指令改由本文件承载**）
+
+> ⭐⭐⭐ **给 @backend 的最小可执行指令（⭐⭐ 你读到这一段就等于收到派单，⭐⭐ 无需等 DM）**
+> ⭐⭐⭐ **⭐⭐ 本段是【可执行指令】，⭐⭐ 不是背景说明**
+
+## ⭐⭐ 一、⭐⭐ **你只需要做 3 件事（⭐⭐ 就这 3 件，⭐⭐ 不扩张）**
+
+### ⭐⭐ ① 改 `backend/routers/gsc_auth.py` 的 `_consume_oauth_state`（⭐⭐ **必须改**）
+⭐⭐ **当前代码（⭐⭐ HEAD=`f0c86fcc` 之后未变）**：
+```python
+        raw = await r.get(_state_redis_key(state))     # ⭐⭐ 命令 1
+        if raw is None:
+            return None
+        await r.delete(_state_redis_key(state))        # ⭐⭐ 命令 2 ← 与上面之间有窗口
+```
+⭐⭐ **改成（⭐⭐ 二选一，⭐⭐ 挑一个，⭐⭐ 不要两个都写）**：
+```python
+        # ⭐⭐ A1（Redis >= 6.2，⭐⭐ 最小改动）
+        raw = await r.getdel(_state_redis_key(state))
+```
+```python
+        # ⭐⭐ A2（⭐⭐ 版本无关，⭐⭐ 编排方推荐）
+        _CONSUME_LUA = """
+        local v = redis.call('GET', KEYS[1])
+        if v then redis.call('DEL', KEYS[1]) end
+        return v
+        """
+        raw = await r.eval(_CONSUME_LUA, 1, _state_redis_key(state))
+```
+⭐⭐⚠️ **若 `r.getdel` 在你们的 redis-py 版本上不存在** ⇒ ⭐⭐ **⛔ 不要 `try/except AttributeError` 悄悄跳过**（⭐⭐ 那是「假修」⇒ 缺陷仍在）⇒ ⭐⭐ **必须换 A2**
+
+### ⭐⭐ ② 补并发回归用例（⭐⭐ **必须补，⭐⭐ 因为当前 1320 全绿 ⇒ 没有任何测试能发现这个缺陷**）
+⭐⭐ **可直接抄的骨架**（⭐⭐ **⚠️ 假 Redis 的语义必须忠实**）：
+```python
+class FakeRedis:
+    """忠实语义：get() 在【调用瞬间】返回值（之后 delete() 不影响已返回值）；
+       get 与 delete 是两条独立命令 ⇒ 中间存在真实竞态窗口。"""
+    def __init__(self):
+        self.data = {}
+        self.barrier = None
+
+    async def setex(self, k, ttl, v):
+        self.data[k] = v
+
+    async def get(self, k):
+        value = self.data.get(k)          # ⭐⭐ 先取值（真实语义）
+        if self.barrier is not None:      # ⭐⭐ 再等屏障，模拟 get 与 delete 之间的窗口
+            self.barrier["count"] += 1
+            if self.barrier["count"] >= 2:
+                self.barrier["ev"].set()
+            await self.barrier["ev"].wait()
+        return value
+
+    async def delete(self, k):
+        self.data.pop(k, None)
+```
+⭐⭐ **用例主体**：
+```python
+async def test_concurrent_consume_yields_single_payload(monkeypatch):
+    # ... monkeypatch 掉 get_redis，让 _consume_oauth_state 用上面的 FakeRedis
+    await g._store_oauth_state("S_R3", 7)
+    mgr.r.barrier = {"count": 0, "ev": asyncio.Event()}
+    res = await asyncio.gather(g._consume_oauth_state("S_R3"),
+                               g._consume_oauth_state("S_R3"))
+    assert len([x for x in res if x is not None]) == 1   # ⭐⭐ 关键断言
+```
+⭐⭐⭐⭐ **⚠️⭐⭐ 必须两态实跑（⭐⭐ 缺一态不算验收通过）**：
+- ⭐⭐ **当前实现** ⇒ 用例必须**红**（⭐⭐ 实测 **2 个非 None**）⇒ ⭐⭐ **这就是你的鉴别力锚点**
+- ⭐⭐ **修好之后** ⇒ 用例必须**绿**（⭐⭐ **1 个非 None**）
+⭐⭐⭐ **⚠️ 假 Redis 若写成「等屏障后再取值」⇒ 用例会【假绿】** ⇒ ⭐⭐ **所以一定要贴「修好后变绿」的输出，⭐⭐ 只贴红的那一态不算数**
+⭐⭐ **编排方已预先验证两个修法本身有效**（⭐⭐ `GETDEL` ⇒ 非 None=1；⭐⭐ Lua ⇒ 非 None=1，⭐⭐ 详见本文「§233 修法预先实跑验证」段）⇒ ⭐⭐ **你的方案本身【不会无效】，⭐⭐ 只差两态输出**
+
+### ⭐⭐ ③ 提交（⭐⭐ **只夹带自己的文件**）
+```bash
+cd /Volumes/software/new-code/autograph-pricing
+git add backend/routers/gsc_auth.py backend/tests/unit/<你的新测试文件>
+git commit -m "fix(gsc): §233 OAuth state 消费改原子命令(GETDEL/Lua)——GET+DEL 两命令竞态窗口致并发重放"
+git show --stat HEAD
+```
+⭐⭐ ⚠️ **⛔ 不要 add `scripts/scan_zero_auth_routes.py`（⭐⭐ 已由 @qa 提交 `9d3c434c`）｜⛔ 不要 add `workspace/pricing/zero-auth-baseline.json`（⭐⭐ 同上）｜⛔ 不要 add `workspace/pricing/P2-GSC-OAuth绑定契约-architect.md`（⭐⭐ @architect 在途）｜⛔ 不要 add `backend/routers/usage_and_cost.py`（⭐⭐ 你自己的在途，⭐⭐ 若本次一并改完可单独提交或另起一提交，⭐⭐ 但【不要】与本单混提）**
+
+## ⭐⭐ 二、⭐⭐ **回执（⭐⭐ 贴真实输出，⭐⭐ 逐条）**
+- [ ] ① 改动后的 `_consume_oauth_state` 全文（⭐⭐ 说明你选的 A1 还是 A2，⭐⭐ 及理由；⭐⭐ 若因无法访问生产 Redis 而按假设分支，⭐⭐ 请写明假设）
+- [ ] ② 回归用例**两态输出**：⭐⭐ 当前实现红（贴「非 None = 2」）｜⭐⭐ 修好后绿（贴「非 None = 1」）⭐⭐ **两态都要**
+- [ ] ③ `git show --stat HEAD`（⭐⭐ 确认只含你的文件）
+- [ ] ④ ⭐⭐ 全量测试结果（⭐⭐ 贴 rc 与末行，⭐⭐ 当前基线 = **1320 passed / 0 failed / 34 skipped / 2 xfailed**）
+- [ ] ⑤ ⭐⭐ **这一行必须写**（⭐⭐ 便于编排方核销）：
+> **「已知本修法只覆盖 B 层（并发重放）；A 层（state 泄露 ⇒ 单请求覆盖凭据）需契约级修法（state 绑会话），已上报 @architect。」**
+
+## ⭐⭐ 三、⭐⭐ **必须知道的边界（⭐⭐ 防止你越界或误解）**
+- ⭐⭐ **⛔ 不要在本次改动里做「state 绑会话」**（⭐⭐ 那是契约级变更，⭐⭐ @architect 正在裁，⭐⭐ 你自行扩展会超出派单边界）
+- ⭐⭐ **✅ 本修法【不能】消除 A 层危害**（⭐⭐ state 泄露 ⇒ 单请求即可覆盖凭据）⇒ ⭐⭐ **别以为改完就安全了**
+- ⭐⭐ **✅ 本修法【能】消除 B 层危害**（⭐⭐ 并发时必有一方 400 ⇒ 恢复「可察觉的失败」，⭐⭐ 消除静默接管）
+- ⭐⭐ **调度关系**：⭐⭐ **@architect 已采纳裁项甲**（⭐⭐ 契约 `:65` 已改为「必须用单条原子命令或 Lua」）⇒ ⭐⭐ **你的修法与新契约口径一致 ✅**
