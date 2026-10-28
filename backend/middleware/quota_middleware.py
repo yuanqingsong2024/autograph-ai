@@ -78,6 +78,10 @@ class QuotaInfo:
         self.mode = mode
         self.consumed = consumed
         self._consume_failed = False
+        # §177 双退款修复：幂等标志 —— refund() 成功后置位，防止「端点内手动
+        # await quota.refund() + require_quota 依赖异常路径 await info.refund()」
+        # 叠加造成净退 2 次（用户白拿 1 个单位配额）。8 处调用点一处覆盖。
+        self._refunded = False
 
     async def consume(self) -> None:
         """手动扣费（仅 manual 模式）"""
@@ -96,13 +100,19 @@ class QuotaInfo:
             raise
 
     async def refund(self) -> None:
-        """回退配额（依赖退出时若端点抛 5xx 则调用）"""
-        if self.consumed and not self._consume_failed:
+        """回退配额（依赖退出时若端点抛 5xx 则调用）
+
+        §177 双退款修复：加 `_refunded` 幂等判断 —— 端点内手动 refund 与
+        依赖异常路径 refund 叠加时只生效一次；首次成功后置位，后续调用直接
+        跳过（防净退 2 次 = 用户白拿配额）。
+        """
+        if self.consumed and not self._consume_failed and not self._refunded:
             await self.engine.refund(
                 subject=self.subject.key,
                 feature=self.feature,
                 amount=self.amount,
             )
+            self._refunded = True
 
 
 # =============================================================================
