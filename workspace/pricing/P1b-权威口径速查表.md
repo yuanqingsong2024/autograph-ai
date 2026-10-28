@@ -10049,3 +10049,11 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐ 运行时实跑：ANON_REACHABLE **19 → 11**，白名单外 **14 → 6**，⭐⭐ 差值 −8 与派单 8 条【精确吻合】
 - ⭐⭐ 旁证：探针输出 `RuntimeWarning: coroutine 'AuthMiddleware.get_current_user' was never awaited` ⇒ ⭐⭐ 读-E 那条 C1 的根因被运行时独立观测到
 - ⭐⭐ **收口目标（按探针集合）**：当前白名单外 6 ＝ 200×3 ＋ C1×1 ＋ C2×2 ⇒ 全部做完 ⇒ **2（都是 C2）⇒ 真·安全待处置 = 0**；门禁终局：RUNTIME_200 == 0 ｜ RUNTIME_C1 == 0 ｜ RUNTIME_C2 == 2（不阻断）
+
+## §218 —— 🔴 读-D 现场纠正（死代码 ⇒ 未连接必 500）＋ @architect 契约补口径派单
+- 落档提交：`670e1780`
+- ⭐⭐ 读-D 在途 diff 方向【正确】（串号链条已切断），⭐⭐ 但 `/sites` 用了 `get_gsc_client_for_user`（**不检查文件存在、⛔永不返回 None**）⇒ ⭐⭐ `if client is None` 成**死代码** ⇒ ⭐⭐ 未连接用户必 500
+- ⭐⭐ 修法：`/sites` + `/test` 改用 `get_gsc_client_safe(user_id)`；⭐⭐ ⛔ 不改 `get_gsc_client_for_user` 语义（会影响其他调用点）
+- ⭐⭐⭐ 契约级推论（已交 @architect）：⭐⭐ 「未连接 ⇒ 返回 None」靠**工厂选择**保证，⭐⭐ 不靠调用方判 None ⇒ 否则必然出现死代码
+- ⭐⭐ @architect 唯一未完成项已派：① GSC 客户端按 user_id 取凭据（6 条）② 鉴权依赖不得写在 class body 内（6 条）
+- ⭐⭐⭐⭐ 新缺陷类（已落 skill）：⭐⭐ **同名工厂函数语义不同 ⇒ 判 None 的分支可能成死代码** ⇒ ⭐⭐ 静态审查看不出来，⭐⭐ 必须核实 factory 的返回契约；⭐⭐ 验收必须单独验「未连接 ⇒ 干净结果，非 500」
