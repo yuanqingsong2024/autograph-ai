@@ -73,26 +73,37 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
 
     counts = Counter()
 
-    # ⭐ 跨文件别名缺口修复（@orchestrator §批次3 派单 1）：别名 import 可能
-    # 在文件 A、注册在文件 B（如 resource_quota.py 定义 register_contract_handlers
-    # 内部用 main.py 导入的别名）→ 每文件独立建 map 会漏判。正解 = 先聚合所有
-    # 被扫文件的 import 别名 → 全局 map（别名 → 真实类名），再统一扫描注册。
-    # ⚠️ 同名别名映射到不同真实类时取「最后写入」（与实际导入语义一致——
-    #    Python 后 import 覆盖前 import；注册处使用哪个取决于后续绑定）。
-    global_alias: dict[str, str] = {}
+    # ⭐ 跨文件别名缺口修复（@orchestrator §批次3 派单 1 + 384de08c 两段式）：
+    #   别名 import 可能在文件 A、注册在文件 B → 每文件独立建 map 会漏判。
+    #   正解 = 两段式：
+    #   ① 先聚合所有被扫文件的 import 别名 → 全局 map（别名 → 真实类名集合）
+    #   ② 每个注册点：有本地映射用本地；否则用全仓并集
+    #   ⚠️ 同名别名在【多个文件】指向【不同真实类名】→ 视为歧义（双导入
+    #      重复注册信号），报 ALIAS_AMBIGUITY 而非静默取一个（384de08c 第 3 点）。
+    global_alias: dict[str, set[str]] = {}
 
     def _build_alias_map(tree) -> dict[str, str]:
-        """扫描 ImportFrom/Import，建 {使用名 → 真实类名} 映射。
+        """扫描 ImportFrom/Import，建 {使用名 → 真实类全路径} 映射。
 
-        - `from core.exceptions import QuotaExceededError as QE` → {"QE": "QuotaExceededError"}
-        - `from core.exceptions import QuotaExceededError` → {"QuotaExceededError": "QuotaExceededError"}
+        - `from backend.core.exceptions import QuotaExceededError as QE`
+            → {"QE": "backend.core.exceptions.QuotaExceededError"}
+        - `from core.exceptions import QuotaExceededError as QE`
+            → {"QE": "core.exceptions.QuotaExceededError"}   ← 与上行同类名但不同源
+        - `from x import QuotaExceededError`（无别名）→ {"QuotaExceededError": "x.QuotaExceededError"}
         - `import core.exceptions as ce` → 不建类名映射（Attribute 形态由 attr 直取）
+
+        ⚠️ 记录【完整来源路径】而非类名最后一段：双导入隐患（§74）正是
+        backend.core.exceptions vs core.exceptions 的【类名相同、模块不同】
+        —— 只记类名会去重后误判「无歧义」。
+        每文件内同名目标以后写为准（Python import 覆盖语义一致）；
+        跨文件同名不同来源由调用方聚合为集合 → 歧义检测。
         """
         alias = {}
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
+                mod = (node.module or "").strip(".")
                 for a in node.names:
-                    real = a.name.split(".")[-1]  # 类名取最后一段
+                    real = f"{mod}.{a.name}".strip(".")
                     alias[a.asname or a.name] = real
             elif isinstance(node, ast.Import):
                 # import core.exceptions as ce → 类名只能经 Attribute 引用，_extract 已处理
@@ -107,17 +118,26 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
                 if args:
                     arg = args[0]
                     if isinstance(arg, ast.Name):
-                        # 别名（双导入路径）→ 解析回真实类名；无映射保持原名
-                        counts[global_alias.get(arg.id, arg.id)] += 1
+                        targets = global_alias.get(arg.id)
+                        if targets is None:
+                            # 无映射保持原名（本文件无本地定义 & 全仓并集也没有）
+                            counts[arg.id] += 1
+                        elif len(targets) == 1:
+                            # 别名（双导入路径）→ 解析回唯一真实类名（全路径取末段）
+                            counts[next(iter(targets)).split(".")[-1]] += 1
+                        else:
+                            # ⭐ 同名别名跨文件指向多个真实类名 = 歧义（双导入信号）
+                            counts[f"ALIAS_AMBIGUITY:{arg.id}"] += 1
                     elif isinstance(arg, ast.Attribute):
                         counts[arg.attr] += 1
 
-    # 第一遍：聚合所有文件的 import 别名 → 全局 map（跨文件共享）
+    # 第一遍：聚合所有文件的 import 别名 → 全局 map（跨文件共享，集合去重）
     for path in paths:
         if not path.exists():
             continue  # ⚠️ @backend 38b6b2e3 revert 删除了 contract_handlers.py（生产走 rfc7807 兜底）
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        global_alias.update(_build_alias_map(tree))
+        for use, real in _build_alias_map(tree).items():
+            global_alias.setdefault(use, set()).add(real)
 
     # 第二遍：统一扫描注册（用全局 map 解析别名）
     for path in paths:
@@ -360,6 +380,15 @@ def main() -> int:
     # services/resource_quota.py 历史并存）→ 报【定义点重复】才是事实。
     print("\n── [0] 重复注册/定义点检测（同一异常注册 >1 处 = 双路径隐患）──")
     for cls_name, cnt in sorted(registered_counts.items()):
+        if cls_name.startswith("ALIAS_AMBIGUITY:"):
+            # ⭐ 同名别名在多个文件指向不同真实类名 = 歧义（双导入重复注册信号）
+            aliased = cls_name.split(":", 1)[1]
+            failures.append(
+                f"别名 {aliased} 在多个文件指向不同真实类名（歧义：双导入重复注册信号，"
+                f"注册点 {cnt} 处；应统一导入基准消除歧义）"
+            )
+            print(f"  ❌ 别名 {aliased}: 指向多个真实类名（歧义，{cnt} 处注册）")
+            continue
         if cls_name in _FALLBACK:
             continue
         if cnt > 1:
