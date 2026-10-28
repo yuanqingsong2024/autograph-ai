@@ -290,7 +290,7 @@ def _runtime_contract_behavior(app) -> list:
                     continue
                 # ⭐ 7 键基线（§141.5 口径：403 与 429 共有）+ 403 档独有 contact_sales
                 #   7 键基线 = quota_type/limit/current/reset_at/plan/plan_id/upgrade_url
-                #   contact_sales = enterprise 专属升级按钮字段（PM 裁定 429 档不提供）
+                #   contact_sales = enterprise 专属升级按钮字段（权威口径见速查表 :9/:11 —— 429 档不提供）
                 BASE_FIELDS = ("quota_type", "limit", "current", "reset_at",
                                "plan", "plan_id", "upgrade_url")
                 expect_keys = BASE_FIELDS + (("contact_sales",) if expect_status != 429 else ())
@@ -302,7 +302,7 @@ def _runtime_contract_behavior(app) -> list:
                 # ⭐ contact_sales：429 档必须【键不存在】（§141 硬约束——写成
                 # data.get(...) is None 会放过「键存在但值为 None」的劣化实现）
                 if expect_status == 429 and "contact_sales" in data:
-                    failures.append(f"{pathname}: 429 档不得含 contact_sales 键（PM 裁定）：{data}")
+                    failures.append(f"{pathname}: 429 档不得含 contact_sales 键（权威口径见速查表 :9/:11）：{data}")
                     print(f"  ❌ {pathname}: 429 档不得含 contact_sales 键：{data}")
                 # ⭐ reset_at 必须非空且可解析为 ISO 时间（PM 决策 25 七项判据之一）
                 # 甲方案已落地：resource_quota._build_error_details → api_response
