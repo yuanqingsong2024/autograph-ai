@@ -30,10 +30,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "backend"
 
-# ⭐ 运行时判据需要 import backend.main → 确保仓库根在 sys.path
-# （门禁从 scripts/ 启动，默认 PYTHONPATH 不含仓库根）
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+# ⭐ 运行时判据需要 import backend.main → 确保两条路径在 sys.path：
+# ① ROOT（仓库根）→ 使 `import backend.main` 可解析（backend 命名空间包）
+# ② ROOT/backend → 使 main.py 内部的 `from core.xxx import`（双导入路径，§74）可解析
+# ⚠️ §86.4/指挥官硬约束：只加 ROOT 不够——main.py 用 `from core.logging_config` /
+#    `from services.background_scheduler` 等裸路径 → 需 backend 目录也在 sys.path，
+#    否则从非仓库根 cwd 启动会 ModuleNotFoundError（而非判红）。
+for _p in (str(ROOT), str(PY)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 MAIN = PY / "main.py"
 EXCEPTIONS = PY / "core" / "exceptions.py"
