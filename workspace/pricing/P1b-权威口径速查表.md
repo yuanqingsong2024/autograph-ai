@@ -5349,3 +5349,92 @@ backend/core/contract_handlers.py → 文件不存在
 
 - **调整 1**：@backend `4f7a5c92` 核销 4 通过 / 2 缺陷（4xx 误转 503 已复现；DELETE 无守卫第 5 轮）→ **已直接指定「甲」方案**（守卫四要求：PG 目标必须 `raise` 不静默跳过 / SQLite 校验测试标识 / 无法判定保守 raise）
 - **调整 2**：「生产库迁移只读核验」**提到最高优先**（守卫做完，判定基线需要那份只读事实）
+
+
+---
+
+## §98 ⭐⭐⭐⭐⭐ 生产库迁移核验核销 + 发现【生产级缺陷】saved_keywords 缺列（2026-10-28 08:40）
+
+### 98.1 ✅ @backend 生产库核验报告（`P2-生产库迁移核验报告-backend.md`，128 行）方法论认可
+
+⭐⭐⭐⭐⭐ **五重复核证据链**（不猜测 / 不编造 / 零写操作）：
+```
+ping            → cannot resolve host: Unknown host
+lsof -iTCP:5432 → 空（无本地 PG 监听）
+railway whoami  → Unauthorized（CLI 未登录）
+psycopg2 直连   → could not translate host name "host"
+主仓 alembic current → geo_mentions_sentiment_v1
+```
+⭐ **关键修正**：「生产 PG 不可达」的准确表述 = **本机无凭据 + `.env` host 是占位符字面量**（非「未核验」，也非「库不存在」）。
+✅ 零写操作（无 upgrade / UPDATE / CREATE / DELETE）；⛔ 未擅自切 live / 未擅自上线。
+
+### 98.2 🔴🔴🔴 新发现：库结构断链 = **正在生效的生产级缺陷**
+
+⭐ **@backend 报告未顺着这条线查下去**（他止步于「alembic_version 停在 p1a」）→ 我查了，**它正在生效**。
+
+**实跑证据**：
+```
+sqlite3 database/autograph_ai.db 'SELECT id,user_id,organization_id FROM saved_keywords LIMIT 2;'
+→ Error: no such column: organization_id
+db_manager.execute_query("SELECT id,user_id,organization_id FROM saved_keywords LIMIT 2")
+→ OperationalError: no such column: organization_id
+```
+⭐ `saved_keywords` **缺 `organization_id` 列**（该列由 `2026_10_28_p1b_saved_keywords_org.py` / `p1b_saved_keywords_org_v1` 新增）。
+⭐ **模型层有这列**（`db_models.py:348`）→ 库表是 `create_all` 建的 → 说明是**模型加列之前的历史遗留库**。
+
+⭐⭐⭐⭐⭐ **影响面（4 个使用点，逐一 grep 确认）**：
+| 使用点 | 后果 |
+|---|---|
+| `routers/seo_keywords.py:35` `SavedKeyword(..., organization_id=...)` | ⛔ **写入即报错** → 关键词追踪完全不可用 |
+| `routers/seo_keywords.py:56` `.filter(SavedKeyword.organization_id == org_id)` | ⛔ 列表接口挂 |
+| `routers/seo_keywords.py:79` 同上 | ⛔ 删除挂 + 跨组织隔离风险 |
+| `services/resource_quota.py:444` `count = saved_keywords WHERE organization_id=:org` | ⛔ **关键词配额计数报错** → ⭐ **Daniel 定的 free 档「5 关键词追踪」硬指标无法计量** |
+
+⭐⭐⭐⭐⭐ **为什么全量 1181 passed 没抓到**：测试库**每次重建**（`create_all` 全新建表）→ 永远有这列 → **测不出「历史库缺列」**。
+⭐⭐⭐⭐⭐ **方法论新增（应进 §14）**：**迁移类缺陷必须用「历史库」场景验证，不能只靠全量测试兜底** —— 「测试库全新 vs 生产库历史」是系统性断层。
+
+### 98.3 ⭐ 主仓 / worktree 迁移文件分叉（多 head 风险）
+
+```
+主仓    alembic/versions/  → 30 个历史迁移，**无 p1a_*/p1b_***
+worktree                     → + 2026_10_27_p1a_org_ownership.py
+                               + 2026_10_27_p1a_publish_batch_id.py
+                               + 2026_10_27_p1a_publish_org_id.py
+                               + 2026_10_28_p1b_quota_usage.py
+                               + 2026_10_28_p1b_saved_keywords_org.py
+```
+⭐ 主仓 head = `geo_mentions_sentiment_v1`；worktree head = `p1b_saved_keywords_org_v1`（我实跑 `alembic heads` 确认单 head）。
+⭐⭐⭐⭐⭐ **隐藏风险**：主仓合并时若 P1a 的 `down_revision` 接错 → **第二个 head** → `alembic upgrade head` 报 `Multiple head revisions are present`。
+⭐ **裁定要求（已发 @architect）**：合并后 `alembic heads` 必须**仍是单一 head** → ⭐ **建议直接做成第 ⑪ 道门禁**（⛔ 不得出现多 head）。
+
+### 98.4 ⭐ 修法：修法 A + B 都要
+
+- **A** = `alembic upgrade head` → 保证 `alembic_version` 正确（⚠️ **必须 `SQLITE_DATABASE_FILE` 隔离库**，⛔ 绝不用真实库）
+- **B** = 建表/启动路径补 `ALTER TABLE ... ADD COLUMN` 自愈（用 `sa.inspect` 判列存在，**禁 PRAGMA**，与迁移文件写法一致）→ 保证**任何未跑迁移的库都能自愈**
+
+⭐ **B 的落点三选一（待 @architect 裁定）**：甲 = `create_all` 后 + lifespan 前 / 乙 = 模型层 DDL 钩子 / ⭐ **丙 = 独立 `backend/core/schema_bootstrap.py` 由 lifespan 调用**（指挥官倾向丙：职责单一、可单测、不污染 lifespan 逻辑）。
+
+⭐⭐⭐⭐⭐ **不能假设生产库跑过迁移**（无凭据未核验）→ **B 是必需项，不是可选项**。
+
+### 98.5 ⭐ 守卫基线扩展（给 @backend）
+
+`reset_quota_engine_for_tests` 的守卫（已指定「甲」方案）判定基线应加一条：
+⭐ **目标库 `alembic_version` 不含 `p1b_*` → 是历史库 → 不允许 DELETE**（历史库 `quota_usage` 可能是唯一数据）。
+⭐ 与「历史库自愈」共用同一套判定逻辑，不重复造轮子。
+
+### 98.6 ⭐ 双导入收敛（§I）与 schema 自愈的顺序耦合
+
+⭐ 两者都动 `backend/main.py` → ① schema 自愈（§98.4）② 导入路径收敛（§I 双导入 5 批）
+⭐ **必须同批或明确先后** —— 否则中间态会出「自愈代码 import 路径不一致」的诡异错误。
+
+### 98.7 四路队列快照（08:40）
+
+| 角色 | 队列 | 在途 |
+|---|---|---|
+| @pm | 124 settled + 1 claimed | P2 需求文档 `b29a07a7` 已交（正文 6 项认可；回执文字矛盾已发订正） |
+| @backend | 169 settled / 16 queued / 1 claimed | `4f7a5c92`（503，4 通过 2 缺陷）+ 迁移核验报告 |
+| @qa | 86 settled / 27 queued / 1 claimed | 第 ⑩ 道 `eb3aaf7a` 已交（运行时判据） |
+| @architect | 63 settled | §17 `53816377` 已交（G/H/I） |
+| @frontend | 48 settled / 1 claimed | 🔴 在途改 `frontend/src/api/client.ts` / `utils/api/request.ts` / `utils/request.ts` / `views/Login.vue` |
+
+⭐ **P2 整体验收判据增第 ⑤ 条**：**迁移链单 head + 历史库缺列自愈可用**。
