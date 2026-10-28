@@ -222,7 +222,7 @@ async def delete_user_config(
         raise HTTPException(status_code=500, detail=f"删除配置失败: {str(e)}")
 
 @router.get("/config-types", response_model=BaseResponse)
-async def get_config_types():
+async def get_config_types(current_user: dict = Depends(get_current_user)):
     """获取支持的配置类型列表"""
     config_types = [
         {"key": "api", "name": "API配置", "description": "第三方API密钥和配置"},
