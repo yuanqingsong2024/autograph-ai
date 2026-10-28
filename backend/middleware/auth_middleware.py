@@ -71,18 +71,22 @@ class AuthMiddleware:
         except (HTTPException, Exception):
             return None
 
-    @staticmethod
-    async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
-        """
-        管理员权限守卫 — 当前用户必须是 admin 角色，否则 403。
-        用法：current_user: dict = Depends(require_admin)
-        """
-        if current_user.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="需要管理员权限")
-        return current_user
-
 
 # 导出便捷的依赖函数
 get_current_user = AuthMiddleware.get_current_user
 get_current_user_optional = AuthMiddleware.get_current_user_optional
-require_admin = AuthMiddleware.require_admin
+
+
+# 管理员权限守卫（⚠️ 移出类体：类体内 Depends(get_current_user) 引用的是
+# staticmethod 描述器对象而非绑定函数 → FastAPI 拿到未 await 的 coroutine →
+# AttributeError: 'coroutine' object has no attribute 'get'（读-E C1 500 根因，
+# content-optimization/admin/users）。模块级定义后 Depends 引用模块全局的
+# get_current_user（AuthMiddleware.get_current_user 绑定函数）→ FastAPI 正确 await。
+async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    """
+    管理员权限守卫 — 当前用户必须是 admin 角色，否则 403。
+    用法：current_user: dict = Depends(require_admin)
+    """
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    return current_user

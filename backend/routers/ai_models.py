@@ -231,15 +231,16 @@ async def set_default_model(
 
 @router.get("/usage/statistics")
 async def get_usage_statistics(
-    current_user: Optional[dict] = Depends(get_current_user_optional)
+    current_user: dict = Depends(get_current_user)
 ):
     """
     获取AI使用统计
     
     返回token使用量、成本统计等信息
+    决策 43 Q-a 数据私有性：AI 使用统计是用户私有数据 → 强制鉴权（原 optional 匿名可得 user 1 统计）
     """
     try:
-        user_id = int(current_user['id']) if current_user else 1
+        user_id = int(current_user["id"])
         tracker = get_usage_tracker()
         
         # 获取最近30天统计

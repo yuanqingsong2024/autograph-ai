@@ -140,7 +140,7 @@ async def group_keywords(
             "success": True,
             "strategy": strategy,
             "total_keywords": len(keywords),
-            "total_groups": len(groups),
+            "total_groups": len(groups.get("groups", [])),
             "groups": groups,
         }
 
