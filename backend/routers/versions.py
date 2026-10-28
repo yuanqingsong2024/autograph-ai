@@ -89,7 +89,8 @@ def get_version_service():
 @router.post("/create", response_model=VersionResponse)
 async def create_version(
     request: CreateVersionRequest,
-    service: VersionService = Depends(get_version_service)
+    service: VersionService = Depends(get_version_service),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     创建新版本
@@ -123,7 +124,8 @@ async def get_version_history(
     content_id: int,
     limit: int = 50,
     offset: int = 0,
-    service: VersionService = Depends(get_version_service)
+    service: VersionService = Depends(get_version_service),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取版本历史列表
@@ -153,7 +155,8 @@ async def get_version_history(
 async def get_version_detail(
     content_id: int,
     version: int,
-    service: VersionService = Depends(get_version_service)
+    service: VersionService = Depends(get_version_service),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     获取特定版本的详细信息
@@ -179,7 +182,8 @@ async def compare_versions(
     content_id: int,
     version_from: int,
     version_to: int,
-    service: VersionService = Depends(get_version_service)
+    service: VersionService = Depends(get_version_service),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     对比两个版本
@@ -207,7 +211,8 @@ async def compare_versions(
 @router.post("/restore", response_model=VersionResponse)
 async def restore_version(
     request: RestoreVersionRequest,
-    service: VersionService = Depends(get_version_service)
+    service: VersionService = Depends(get_version_service),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     回滚到指定版本
@@ -235,7 +240,8 @@ async def restore_version(
 async def cleanup_old_versions(
     content_id: int,
     keep_count: int = 10,
-    service: VersionService = Depends(get_version_service)
+    service: VersionService = Depends(get_version_service),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     清理旧版本，保留最近的 N 个版本
