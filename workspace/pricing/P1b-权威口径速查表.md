@@ -9959,3 +9959,36 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
   - `/sites` ⇒ `get_gsc_client_for_user(user_id)`
   - `/status` ⇒ **禁 `init_gsc_client` 写全局单例**；建议 `get_gsc_client_safe(user_id)`（与 `mcp_integration` 既有范式一致）
 - ⭐⭐ 批次重叠记录：`gsc/connect` + `gsc/sites` 同在读-D 与读-E（同根因 `require_admin`）⇒ 按修复动作归批、按路由去重 ⇒ **现有验收口径天然去重，无需 @pm 裁定**；读-E 3 条同一修复（`require_admin` 正确写法）⇒ 一刀清 3 条
+
+## §210 —— ✅ 核销读-A（`f7d5cd3a`）＋ ⭐⭐⭐【新发现：运行时探针对带路径参数路由有覆盖缺口 ⇒ 读-A 验收覆盖率只 1/3】
+- 落档提交：`484c3cd5`
+- ✅ 读-A 核销：A/B 对照实验（回退 `ai_providers.py` ⇒ HEAD 19 / OLD 20 ⇒ 唯一差异 `/api/v1/ai/providers`）⇒ 200→401 真实有效
+- ⭐⭐⭐ 覆盖缺口：`fill_path` 把 `{provider_id}` 填 `1` ⇒ 记录不存在 ⇒ 404 ⇒ 被判「路由未匹配」⇒ **永不计入 reachable** ⇒ 「白名单外可达」口径对带参路由**恒真** ⇒ 无法证伪
+  - ⭐⭐ 读-A 改 3 条 GET，探针只判 1 条 ⇒ **验收覆盖率 1/3**
+  - ⭐⭐ 三方案：A 多组填充值 / **B 区分 404 两种成因（推荐）** / C 带参路由单独走静态判据
+  - ⭐⭐ `GET /api/v1/api-config/{service}` 确实被判可达（200）⇒ 缺口只发生在「填充值导致业务 404」的那些路由 ⇒ **必须 A/B 实验定位，不能推理**
+  - ⭐⭐ 建议：**关键路由单条断言**（`== 401` 恒等式）⇒ 覆盖带参路由
+- ⭐⭐⭐ 数量漂移：同一份代码连续两次跑 ⇒ **21 与 19** ⇒ `api-config` 两条随 DB 状态翻转 ⇒ **可达数不是稳定量** ⇒ 只能作上界 + 必须固定 DB 前置条件
+
+## §211 —— ⭐⭐⭐⭐【重大判据级发现：500 ≠ 守卫崩溃；读-E 3 条 500 实为 3 种根因，2 条不是安全缺陷】
+- 落档提交：`fb9d009e`
+- ⭐⭐⭐ 实跑取真实响应体（`TestClient(app, raise_server_exceptions=False)`）逐条判因：
+  - `/api/v1/content-optimization/admin/users` ⇒ `AttributeError: 'coroutine' object has no attribute 'get'` ⇒ **真·C1**
+  - `/api/v1/gsc/connect` ⇒ 「GSC credentials 文件未找到」⇒ **C2 环境缺配置**
+  - `/api/v1/gsc/sites` ⇒ 「未授权 Google Search Console」⇒ **C2 环境缺配置**
+- ⇒ 订正决策 48 / §207 的「读-E = C1 类 3 条」分类错误：**真·C1 只有 1 条**
+- ⭐⭐⭐⭐ 门禁致命影响：这 2 条改强制后匿名变 401 ⇒ 门禁绿 ⇒ **串号缺陷仍在** ⇒ 「匿名不可达」看不见串号 ⇒ 决策 49「串号独立验收」有机制性理由
+- ⭐⭐⭐⭐ 500 断言必须拆两条：`RUNTIME_500_C1` 独立线 + **C2 排除出阻断计数**（否则永久钉住计数 ⇒ 门禁永久假红 ⇒ 被禁用 ⇒ 失效）
+  - C2 判定法（可抄）：取响应体 `message`/`detail` ⇒ 含「credentials 文件未找到」/「未授权 Google Search Console」/「请先配置」⇒ 归 C2
+- ⭐⭐ `require_admin` 精确根因：`auth_middleware.py:75` class body 内 `Depends(get_current_user)` ⇒ 此刻是 staticmethod 对象 ⇒ 同步 callable ⇒ coroutine 未 await ⇒ AttributeError
+  - 仓库已有正确范式：同文件 `:70` 用 `AuthMiddleware.get_current_user(credentials)` ✔
+  - ⭐⭐ **推荐修法 B**：`require_admin` 移到模块级（与 `:86-88` 别名同级）⇒ 引用模块级别名 ⇒ **不改任何调用方**
+  - 方案 A（class body 内写 `AuthMiddleware.get_current_user`）在 class body 内引类名会 NameError ⇒ 不可行/需绕路
+- ⭐⭐ 读-E 实际范围：真·C1 全仓 **2 条**（`admin/users` GET + `admin/users/{user_id}/plan` PUT）⇒ 第 2 条是 PUT 不在读侧 16 条内 ⇒ **「静态待处置 = 0」仍有洞：守卫已声明但实际崩溃 ⇒ 静态判据看不见 C1**
+
+## §212 —— ⭐⭐ 派单：读-C（8 条）/ 读-E（真·C1 一刀清 2 条）/ @qa 门禁判据三级升级
+- 三封 DM 已 durable 入队：`dm_backend_g212c.md`（读-C，8 条精确行号）/ `dm_backend_g212e.md`（读-E，方案 B）/ `dm_qa_g212.md`（门禁三级升级）
+- ⭐⭐ 读-C 终版 8 条（`backend/routers/usage_and_cost.py`）：`:73` summary｜`:162` trend｜`:204` report｜`:288` alerts｜`:368` alert-config｜`:524` quota｜`:573` cost-analysis｜`:628` token-summary
+  - ⭐⭐ `:460` estimate **已是强鉴权 ⇒ 排除**；⭐⭐ §206 的「B5 六条」**已过期**（真实 8 条）
+  - ⭐⭐ 弱点：`usage_and_cost.py:62` 的 `get_current_user_id` 是弱依赖 ⇒ 匿名恒以**用户 1** 读成本/配额数据
+- ⭐⭐ 门禁第 7 道断言清单（10 项）：`STATIC_PENDING==0` / `INTERSECTION==0` / `RUNTIME_OUTSIDE<=N` / `RUNTIME_200<=M` / `RUNTIME_500_C1` 独立线 / `GSC_CRED_USER_SCOPED==0`（串号结构断言）/ **关键路由单条 `==401`** / 每数标判据名 / 固定 DB 前置条件 / 变异 A·B·C（⭐⭐ C 只能用运行时探针判定）
