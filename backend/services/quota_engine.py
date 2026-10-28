@@ -824,6 +824,57 @@ def get_quota_engine() -> QuotaEngine:
     return _quota_engine
 
 
+def _assert_safe_to_reset(
+    db_type: str,
+    sqlite_path: Optional[str],
+    alembic_ver: str,
+    pg_url: str = "",
+    ag_test_url: str = "",
+) -> None:
+    """守卫纯函数：判断目标库是否允许执行 DELETE FROM quota_usage（P2 批次2 甲）。
+
+    ⛔ 违反任一守卫 → raise RuntimeError（生产库数据保护，绝不静默跳过）。
+    独立纯函数：失败路径自测 = 纯函数级单测（backend/tests 直接 import 喂
+    参数组合断言 raise/不 raise），⛔ 严禁在生产代码上做变异（并发实跑会撞）。
+
+    守卫四硬要求：
+    ① SQLite 目标库路径必须位于 ag-pytest- 前缀临时目录（os.path.realpath
+       比对防 ../ 穿越）；
+    ② 目标库 alembic_version 不含 p1b_* → 历史库 → 禁 DELETE；
+    ③ 目标是 PostgreSQL → raise（非静默跳过；仅 AG_TEST_DATABASE_URL 与
+       DATABASE_URL 一致 = 显式指向 QA 自建测试库才允许）；
+    ④ 禁 SQLite 独有 table_info 改表（调用方用 SELECT/execute_update 双兼容）。
+    """
+    if db_type == "postgresql":
+        _url = (pg_url or "").lower()
+        _test_url = (ag_test_url or "").lower()
+        # 仅当 URL 显式指向测试库才允许 DELETE（QA 自建测试库）；
+        # 其余 PostgreSQL 一律 raise —— 静默跳过会让配额隔离失效难以排查。
+        if not _test_url or _url != _test_url:
+            raise RuntimeError(
+                "reset_quota_engine_for_tests 拒绝在非测试 PostgreSQL 库上执行 "
+                "DELETE FROM quota_usage（生产库数据保护，P2 批次2 甲守卫）"
+            )
+        return
+
+    # SQLite 分支
+    _path = os.path.realpath(str(sqlite_path))
+    _dir = os.path.realpath(os.path.dirname(_path))
+    # ① 目标库路径必须位于 ag-pytest- 前缀临时目录内（防 ../ 穿越）
+    _dir_name = os.path.basename(_dir)
+    if not _dir_name.startswith("ag-pytest-"):
+        raise RuntimeError(
+            f"reset_quota_engine_for_tests 拒绝删除非测试库 {_path}："
+            f"目标目录 {_dir} 不是 ag-pytest- 前缀临时目录（P2 批次2 甲守卫）"
+        )
+    # ② alembic_version 不含 p1b_* → 历史库 → 禁 DELETE
+    if "p1b_" not in (alembic_ver or ""):
+        raise RuntimeError(
+            f"reset_quota_engine_for_tests 拒绝删除历史库 {_path}："
+            f"alembic_version={alembic_ver!r} 不含 p1b_*（P2 批次2 甲守卫）"
+        )
+
+
 def reset_quota_engine_for_tests() -> None:
     """测试辅助：清空单例 + 清 quota_usage 表（PM 决策 32 §39.2/AC-43，路径 A）。
 
@@ -848,48 +899,22 @@ def reset_quota_engine_for_tests() -> None:
 
     from backend.core.database_config import db_manager
 
-    if db_manager.db_type == "postgresql":
-        _url = (getattr(db_manager, "postgresql_url", "") or "").lower()
-        _test_url = (os.getenv("AG_TEST_DATABASE_URL", "") or "").lower()
-        # 仅当 URL 显式指向测试库才允许 DELETE（QA 自建测试库）；
-        # 其余 PostgreSQL 一律 raise —— 静默跳过会让配额隔离失效难以排查。
-        if not _test_url or _url != _test_url:
-            raise RuntimeError(
-                "reset_quota_engine_for_tests 拒绝在非测试 PostgreSQL 库上执行 "
-                "DELETE FROM quota_usage（生产库数据保护，P2 批次2 甲守卫）"
-            )
-        try:
-            db_manager.execute_update("DELETE FROM quota_usage")
-        except Exception:
-            # 最小库无表：忽略（测试可能未建表）
-            pass
-        return
-
-    # SQLite 分支
-    _path = os.path.realpath(str(db_manager.sqlite_path))
-    _dir = os.path.realpath(os.path.dirname(_path))
-    # ① 目标库路径必须位于 ag-pytest- 前缀临时目录内（防 ../ 穿越）
-    # ⚠️ 守卫检查必须在 try 外：raise 必须上抛（任务书「不是静默跳过」），
-    #    只有真正执行 DELETE 时的「最小库无表」才容错忽略。
-    _dir_name = os.path.basename(_dir)
-    if not _dir_name.startswith("ag-pytest-"):
-        raise RuntimeError(
-            f"reset_quota_engine_for_tests 拒绝删除非测试库 {_path}："
-            f"目标目录 {_dir} 不是 ag-pytest- 前缀临时目录（P2 批次2 甲守卫）"
-        )
-    # ② alembic_version 不含 p1b_* → 历史库 → 禁 DELETE
+    # 守卫判定委托纯函数（P2 批次2 甲；失败路径自测 = 纯函数级单测）
+    _ver = ""
     try:
         _row = db_manager.execute_query(
             "SELECT version_num FROM alembic_version", []
         )
+        _ver = (_row[0].get("version_num", "") if _row else "") or ""
     except Exception:
-        _row = []
-    _ver = (_row[0].get("version_num", "") if _row else "") or ""
-    if "p1b_" not in _ver:
-        raise RuntimeError(
-            f"reset_quota_engine_for_tests 拒绝删除历史库 {_path}："
-            f"alembic_version={_ver!r} 不含 p1b_*（P2 批次2 甲守卫）"
-        )
+        _ver = ""
+    _assert_safe_to_reset(
+        db_type=db_manager.db_type,
+        sqlite_path=str(getattr(db_manager, "sqlite_path", "") or ""),
+        alembic_ver=_ver,
+        pg_url=str(getattr(db_manager, "postgresql_url", "") or ""),
+        ag_test_url=str(os.getenv("AG_TEST_DATABASE_URL", "") or ""),
+    )
     try:
         db_manager.execute_update("DELETE FROM quota_usage")
     except Exception:
