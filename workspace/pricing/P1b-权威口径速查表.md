@@ -10066,3 +10066,14 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐ 处置口径：`/connect` 改强制鉴权；`/callback` ⛔ 不改强制（会打断 OAuth 跳转）⇒ ⭐⭐ **删依赖、身份来自 `stored_state["user_id"]`**（state 由 `/connect` 写入真实 id）
 - ⭐⭐⭐⭐ **白名单澄清**：⭐⭐ `/callback` 公开 = 「不能靠 Authorization 头识别用户」，⭐⭐ ≠ 「可以免于身份绑定」⇒ ⭐⭐ **白名单登记的是路径，不是免于身份绑定**
 - ⭐⭐⭐ **第 34 次认错的同源新变体**：⭐⭐ 按【源文件】/【读侧】划分的批次 ⇒ ⭐⭐ 同一源文件内【不同用途】的路由（读侧已扫 ⇒ 写侧/OAuth 侧隐形）⇒ ⭐⭐ 新增批次维度：**按路由用途**
+
+## §220 —— 🔴 门禁第 7 道判据级缺陷（强弱依赖不分 ⇒ 假绿）＋ §219 P0 派单
+- 落档提交：`a6c67347`
+- ⭐⭐ ✅ **@qa 的 AST 改造方向正确、有效**（`7204667c`）：⭐⭐ 根治文本窗口跨路由污染；⭐⭐ 编排方逐字复用门禁命令实跑 `p1a_stage_gate.py --fast` ⇒ **rc=0 / 14 道全绿**；⭐⭐ AST 9 条**全在白名单** ⇒ 非白名单 = 0
+- ⭐⭐⭐⭐ **🔴 但新判据盲区**：`_is_depends_default` 把 `Depends(get_current_user_optional)` / `Depends(get_current_user_id)` 也算「有鉴权」
+  - ⭐⭐ 变异体 A（删掉 Depends ⇒ `user_id: int = 1`）⇒ zero_auth 9→10、zero_files=['gsc_auth.py'] ✅ **判据能抓**
+  - ⭐⭐ 变异体 B（强依赖换弱依赖，名字仍是 `Depends(...)`）⇒ **zero_auth 仍 = 9 ⇒ 假绿**
+- ⭐⭐⭐⭐ **⭐⭐ 编排方自己的 `scripts/probe_fake_deps.py` 已能发现它**（06:22 实跑：`FAKE get_current_user_id @ gsc_auth.py:59` + `PROTECTED /gsc/callback`、`/gsc/connect`）⇒ ⭐⭐ 判据差异 = ⭐⭐ **它判【依赖对象语义】，不判【依赖名出现】** ⇒ 可直接抄
+- ⭐⭐⭐⭐ 更深一条：**依赖名字对 ≠ 依赖对象身份对** ⇒ `class body` 内 `Depends(...)` 取到 staticmethod 描述符 ⇒ 500 ⇒ ⭐⭐ 静态扫描看不出 ⇒ 只能靠运行时探针 ⇒ 建议补进扫描器「已知盲区清单」
+- ⭐⭐ 探针 422 判据边界：⭐⭐ **422 = 参数校验失败，不是鉴权放行** ⇒ 建议探针把 422 单列一类（`/gsc/callback` 现报 422）
+- ⭐⭐ 派单：@qa（强弱依赖分级 + 假依赖探针兜底 + 变异体 B + 阳性对照 + 第 7 道断言改「非白名单 == 0」）／@backend（读-G P0 2 条）
