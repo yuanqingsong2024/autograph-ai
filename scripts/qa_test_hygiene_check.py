@@ -23,11 +23,15 @@ P1a 曾出现「连跑 3 次全量，第 3 次随机红」的故障。根因不�
 [2] 种子数据 id 段不得与全仓其他文件冲突
 [3] 出现 INSERT OR IGNORE 就必须声明独占 id 段
 [4] 测试文件不得在 sys.path.insert 里硬编码**主仓绝对路径**
+[5] 前端配置不得出现"配置双源"（P0.5 第 7 项）：vite/vitest 两个 config
+    都必须引用共享常量 components.config.mjs，禁止内联 `Components({ ... })`
+    （判据精确 pattern：只匹配 Components({ 内联实参形态，AutoImport 不算）
 
 用法
 ----
     python scripts/qa_test_hygiene_check.py
     python scripts/qa_test_hygiene_check.py --verbose
+    python scripts/qa_test_hygiene_check.py --frontend-dir /tmp/xxx  # 变异自测指向副本
 
 退出码
 ------
@@ -190,10 +194,51 @@ def _is_detector_file(src):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument(
+        "--frontend-dir",
+        default=None,
+        help="前端目录（默认 REPO/frontend）。变异自测时指向临时副本。",
+    )
     args = ap.parse_args()
+    frontend_dir = Path(args.frontend_dir) if args.frontend_dir else REPO / "frontend"
 
     problems = []
     seg_owner = {}
+
+    # [5] 前端配置双源（P0.5 第 7 项 · @orchestrator §132 派单）
+    # 根因：同一份组件选项事实存在两个来源 → 必然漂移（历史实证：vitest 缺 3 选项
+    # → 重新生成扁平别名 components.d.ts → 覆盖构建产物 → 反复 diff 污染）。
+    # @frontend e47a3879 已抽 frontend/components.config.mjs 为单一事实源。
+    # 判据（精确 pattern，防假护栏）：
+    #   ① 内联 `Components({` 必须 0 命中 —— 内联实参 = 双源复发信号。
+    #      ⚠️ 只匹配 `Components({` 形态：`Components(sharedComponentsOptions)` 是引用
+    #      共享常量（合法）；`AutoImport({...})` 内的 ElementPlusResolver 属另一插件
+    #      （正常，非双源）→ 不误伤。
+    #   ② 每个配置文件必须恰好 1 行引用 components.config（vite=1 且 vitest=1）。
+    FE_CONFIG_FILES = ("vite.config.mjs", "vitest.config.mts")
+    for fname in FE_CONFIG_FILES:
+        fe_path = frontend_dir / fname
+        if not fe_path.exists():
+            problems.append("[5] 前端配置文件缺失：%s（双源判据无法判定）" % fe_path)
+            continue
+        try:
+            text = fe_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            problems.append("[5] 无法读取前端配置 %s：%s" % (fe_path, exc))
+            continue
+        fe_rel = fe_path.relative_to(frontend_dir)
+        # 判据①：内联 Components({ 必须 0 命中
+        if re.search(r"Components\(\{", text):
+            problems.append(
+                "[5] %s 出现内联 Components({ ... }) —— 组件选项存在第二来源，"
+                "应改为引用共享常量 Components(sharedComponentsOptions)（§132）" % fe_rel
+            )
+        # 判据②：components.config 引用必须恰好 1 行
+        ref_lines = sum(1 for ln in text.splitlines() if "components.config" in ln)
+        if ref_lines != 1:
+            problems.append(
+                "[5] %s 引用 components.config %d 行（期望恰好 1 —— 单一事实源）" % (fe_rel, ref_lines)
+            )
 
     for f in _iter_test_files():
         try:
@@ -247,15 +292,17 @@ def main() -> int:
         if len(uniq) > 1:
             problems.append("[2] id 段 %s 被多个测试文件使用 → 跨文件撞车：%s" % (seg, ", ".join(uniq)))
 
-    print("═══ 测试卫生门禁（随机红根因检测）═══\n")
+    print("═══ 测试卫生门禁（随机红根因检测 + 前端配置双源）═══\n")
     print("扫描目录：%s" % TESTS.relative_to(REPO))
-    print("检查项：[1] 时间戳 id 生成器  [2] id 段跨文件冲突  [3] INSERT OR IGNORE 缺独占段  [4] sys.path 硬编码主仓路径\n")
+    print("检查项：[1] 时间戳 id 生成器  [2] id 段跨文件冲突  [3] INSERT OR IGNORE 缺独占段"
+          "  [4] sys.path 硬编码主仓路径  [5] 前端配置双源\n")
     if problems:
         for p in problems:
             print("  ❌ %s" % p)
-        print("\n❌ 发现 %d 项测试卫生问题" % len(problems))
+        print("\n❌ 发现 %d 项卫生问题" % len(problems))
         return 1
-    print("✅ 测试卫生检查通过 —— 无时间戳 id 生成器 / 无 id 段冲突 / 无静默沿用旧行 / 无硬编码主仓路径")
+    print("✅ 卫生检查通过 —— 无时间戳 id 生成器 / 无 id 段冲突 / 无静默沿用旧行 / "
+          "无硬编码主仓路径 / 前端配置单源")
     return 0
 
 
