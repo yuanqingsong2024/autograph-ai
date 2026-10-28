@@ -691,7 +691,7 @@ async def quota_exceeded_handler(request: Request, exc) -> JSONResponse:
                 "quota_type": quota_type,
                 "limit": limit,
                 "current": current,
-                "reset_at": "",
+                "reset_at": details.get("reset_at", ""),
                 "plan": plan,
                 "plan_id": plan_id,
                 "upgrade_url": "/pricing",

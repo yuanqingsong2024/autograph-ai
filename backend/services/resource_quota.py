@@ -61,6 +61,17 @@ def _cn_feature_name(feature) -> str:
     return FEATURE_NAMES_CN.get(str(feature), "额度")
 
 
+def _next_month_first() -> str:
+    """下月 1 日重置时间（频次额度月窗；与 quota_engine._get_reset_date 同语义）。"""
+    from datetime import date
+    today = date.today()
+    if today.month == 12:
+        d = date(today.year + 1, 1, 1)
+    else:
+        d = date(today.year, today.month + 1, 1)
+    return d.isoformat()
+
+
 def _build_error_details(
     quota_type: str,
     limit: int,
@@ -94,6 +105,7 @@ def _build_error_details(
         "plan_id": plan_id,
         "upgrade_url": "/pricing",
         "contact_sales": contact_email,
+        "reset_at": _next_month_first(),
     }
 
 

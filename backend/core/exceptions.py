@@ -183,6 +183,10 @@ class QuotaExceededError(AppException):
             f"额度将于下月1日重置，或升级套餐立即提升。"
         )
         # 机器码（quota_type/plan/plan_id）保留英文；文案（message）用中文
+        # P2 批次2 丁：reset_at 填真实下月 1 日（不再恒为空串假字段）
+        from datetime import date
+        _today = date.today()
+        _reset = date(_today.year + 1, 1, 1) if _today.month == 12 else date(_today.year, _today.month + 1, 1)
         details = {
             "quota_type": quota_type,
             "limit": limit,
@@ -191,6 +195,7 @@ class QuotaExceededError(AppException):
             "plan_id": plan_id or plan or "free",
             "upgrade_url": "/pricing",
             "contact_sales": None,
+            "reset_at": _reset.isoformat(),
         }
         super().__init__(message, "QUOTA_EXCEEDED", 429, details)
 

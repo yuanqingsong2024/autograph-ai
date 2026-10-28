@@ -563,7 +563,7 @@ class RFC7807ProblemDetails:
                         "quota_type": _details.get("quota_type", ""),
                         "limit": _details.get("limit", 0),
                         "current": _details.get("current", 0),
-                        "reset_at": "",
+                        "reset_at": _details.get("reset_at", ""),
                         # AC-29 响应体层：data.plan 中文名（details 保持机器码 §24，
                         # 与 quota_exceeded_handler 的 PLAN_NAMES_CN 转换同语义）
                         "plan": _cn_plan_name_for_response(_plan_id),
