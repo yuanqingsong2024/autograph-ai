@@ -474,11 +474,24 @@ def test_production_app_contract_exceptions_end_to_end():
                     # 429 = 扁平形态（quota_exceeded_handler，无 detail/details 容器）
                     assert data.get("plan_id") == exp_mc, f"{pathname} plan_id：{data}"
                 elif exp_no_pkg:
-                    # noorg / identity：响应体层兜底 free（§92.3），异常层原样空
-                    assert data.get("plan") == "免费版", f"{pathname} 响应体兜底 free：{data}"
-                    assert data.get("plan_id") == "free", f"{pathname} 响应体兜底 free：{data}"
+                    # noorg / identity：无套餐语义（用户未加入组织/缺身份）
+                    # ⭐ 异常对象 details 层 plan/plan_id = 空（_build_error_details(qt,0,0,"","")）
+                    #   → §2643：PLAN_NO_ORG 不生成升级按钮，无套餐概念。
+                    # ⭐ 响应体 data 层：from_error 对空 plan_id 的兜底 = free（§59.5：
+                    #   _plan_id = details.plan_id or details.plan or "free"）→
+                    #   data.plan=免费版 / data.plan_id=free 是【当前实现的合法行为】。
+                    # → 断言分层：data 层免兜底 free；details 层空串（两层语义）。
+                    assert data.get("plan") == "免费版", (
+                        f"{pathname} 响应体层兜底 free：{data}"
+                    )
+                    assert data.get("plan_id") == "free", (
+                        f"{pathname} 响应体层兜底 free：{data}"
+                    )
                     assert body.get("details", {}).get("plan") == "", (
                         f"{pathname} 异常层应原样空（无套餐语义）：{body}"
+                    )
+                    assert body.get("details", {}).get("plan_id", "") in ("", None), (
+                        f"{pathname} 异常层 plan_id 应为空（无套餐语义）：{body}"
                     )
                 else:
                     # 有套餐档：两层语义（§24/§92.3）
