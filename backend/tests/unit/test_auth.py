@@ -340,3 +340,56 @@ class TestAuthMiddlewareIntegration:
 
         result = await require_admin(admin_user)
         assert result["role"] == "admin"
+
+
+# =============================================================================
+# C1 端到端回归（§198/§199 派单）：require_admin 依赖解析缺陷
+# 旧单测直接 await require_admin(dict) 绕过 FastAPI 依赖解析 → 未发现
+# class-body Depends(get_current_user) 返回 coroutine → AttributeError → 500。
+# 修复（a7bba215 移出类体）后必须走 TestClient 打真实端点，断言状态码。
+# =============================================================================
+
+class TestRequireAdminE2E:
+    """require_admin 端到端回归：匿名 401 / 普通 403 / admin 200（⛔ 非 500）"""
+
+    def _make_app(self):
+        from fastapi import FastAPI
+        from backend.routers import content_optimization
+
+        app = FastAPI()
+        app.include_router(content_optimization.router)
+        return app
+
+    def test_anon_gets_401_not_500(self):
+        """匿名 → 401（守卫 fail-closed；修复前是 500: coroutine AttributeError）"""
+        from fastapi.testclient import TestClient
+
+        client = TestClient(self._make_app(), raise_server_exceptions=False)
+        r = client.get("/api/v1/content-optimization/admin/users")
+        assert r.status_code == 401, f"匿名应 401，实际 {r.status_code}"
+
+    def test_regular_user_gets_403(self):
+        """普通用户 → 403（守卫语义：非 admin 拒绝）"""
+        from fastapi.testclient import TestClient
+        from backend.middleware.auth_middleware import get_current_user
+
+        app = self._make_app()
+        app.dependency_overrides[get_current_user] = lambda: {
+            "id": 2, "username": "regular", "role": "user", "permissions": ["read"],
+        }
+        client = TestClient(app, raise_server_exceptions=False)
+        r = client.get("/api/v1/content-optimization/admin/users")
+        assert r.status_code == 403, f"普通用户应 403，实际 {r.status_code}"
+
+    def test_admin_gets_200(self):
+        """admin → 200（守卫放行）"""
+        from fastapi.testclient import TestClient
+        from backend.middleware.auth_middleware import get_current_user
+
+        app = self._make_app()
+        app.dependency_overrides[get_current_user] = lambda: {
+            "id": 1, "username": "admin", "role": "admin", "permissions": ["read", "admin"],
+        }
+        client = TestClient(app, raise_server_exceptions=False)
+        r = client.get("/api/v1/content-optimization/admin/users")
+        assert r.status_code == 200, f"admin 应 200，实际 {r.status_code}"
