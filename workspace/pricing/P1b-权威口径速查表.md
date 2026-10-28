@@ -10120,3 +10120,10 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐⭐ **假依赖探针逐字实跑**：`FAKE_DEPS = 1`（`get_current_user_id @ gsc_auth.py:59`）+ `FAKE_PROTECTED_ROUTES = 2`（`/gsc/connect`、`/gsc/callback`）⇒ ⭐⭐ **读-G 的 P0 仍在线**
 - ⭐⭐ 台账：读-A/B/C/D ✅｜读-E、读-F 🔄 在途且**均已实测生效**｜⭐⭐ **读-G = 唯一剩余读侧（P0，2 条，在途）**
 - ⭐⭐ 门禁第 7 道（待 @pm 裁定 500 分类）：① 白名单外**安全类** == 0（⭐⭐ 现在就是 0）② 白名单外 == 0（⭐⭐ 需读-G 修完 `/connect` ⇒ 401）
+
+## §226 —— ⚠️ 门禁必须用权威解释器（⭐⭐ 用系统 python3 会假红 2/14，⭐⭐ 第 36 次认错·工具层）
+- 落档提交：`46124ebf`
+- ⭐⭐⭐⭐ **判据的执行环境本身就是判据的一部分** —— ⭐⭐ 用系统 `python3` 跑 `p1a_stage_gate.py --fast` ⇒ ❌ 2/14 失败；⭐⭐ 换权威解释器 ⇒ ✅ **14/14 全绿 rc=0**
+- ⭐⭐⭐⭐ **最危险点**：⭐⭐ 该假红**伪装成两个不同的门禁项失败**（第 ⑩ 道 + 第 ⑬a 道）⇒ ⭐⭐ 极易误判为「有人改坏了」⇒ ⭐⭐ 规则：**复跑前若报 `PRE_IMPORT_FAILED`/`ImportError`，先怀疑自己的跑法，再怀疑代码**
+- ⭐⭐ 权威跑法：`PYTHONPATH=<repo>:<repo>/autograph-content-sdk` + `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`；⛔ 不可继承 hermes 的 PYTHONPATH
+- ⭐⭐ 真实运行仓零写入**第四度**核验通过（`66abd42c`、MERGE_HEAD=NONE、状态与前三度逐字一致）
