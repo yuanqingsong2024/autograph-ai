@@ -9,6 +9,8 @@ from typing import List
 from pydantic import BaseModel
 import logging
 
+from backend.middleware.auth_middleware import get_current_user
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["sort"])
@@ -28,7 +30,8 @@ class UpdateOrderRequest(BaseModel):
 @router.put("/{module}/order")
 async def update_order(
     module: str,
-    request: UpdateOrderRequest
+    request: UpdateOrderRequest,
+    current_user: dict = Depends(get_current_user),
 ):
     """
     更新项目排序
@@ -81,7 +84,7 @@ async def update_order(
 
 
 @router.get("/{module}/order")
-async def get_order(module: str):
+async def get_order(module: str, current_user: dict = Depends(get_current_user)):
     """
     获取当前排序
     
@@ -126,7 +129,7 @@ async def get_order(module: str):
 
 
 @router.post("/{module}/order/reset")
-async def reset_order(module: str):
+async def reset_order(module: str, current_user: dict = Depends(get_current_user)):
     """
     重置排序为默认顺序
     

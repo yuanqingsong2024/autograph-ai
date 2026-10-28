@@ -3,10 +3,12 @@
 提供存储服务健康状态和统计信息接口
 """
 
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional, Dict, Any
 from datetime import datetime
 import logging
+
+from backend.middleware.auth_middleware import get_current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -39,7 +41,8 @@ def get_storage_manager():
 
 @router.get("/api/v1/storage/health")
 async def get_storage_health(
-    force_check: bool = Query(False, description="是否强制刷新健康检查（绕过缓存）")
+    force_check: bool = Query(False, description="是否强制刷新健康检查（绕过缓存）"),
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
     获取存储服务健康状态
@@ -107,7 +110,7 @@ async def get_storage_health(
 
 
 @router.get("/api/v1/storage/stats")
-async def get_storage_stats() -> Dict[str, Any]:
+async def get_storage_stats(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     获取存储使用统计信息
     
@@ -164,7 +167,7 @@ async def get_storage_stats() -> Dict[str, Any]:
 
 
 @router.get("/api/v1/storage/info")
-async def get_storage_info() -> Dict[str, Any]:
+async def get_storage_info(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     获取存储配置信息
     
@@ -234,7 +237,7 @@ async def get_storage_info() -> Dict[str, Any]:
 
 
 @router.post("/api/v1/storage/health/refresh")
-async def refresh_storage_health() -> Dict[str, Any]:
+async def refresh_storage_health(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     强制刷新存储健康状态
     
@@ -286,7 +289,7 @@ async def refresh_storage_health() -> Dict[str, Any]:
 
 
 @router.get("/api/v1/storage/cache-info")
-async def get_cache_info() -> Dict[str, Any]:
+async def get_cache_info(current_user: dict = Depends(get_current_user)) -> Dict[str, Any]:
     """
     获取健康检查缓存信息
     
@@ -344,7 +347,8 @@ async def get_cache_info() -> Dict[str, Any]:
 @router.get("/api/v1/storage/files")
 async def list_storage_files(
     prefix: str = Query("", description="文件路径前缀过滤"),
-    limit: int = Query(100, description="返回数量限制", ge=1, le=1000)
+    limit: int = Query(100, description="返回数量限制", ge=1, le=1000),
+    current_user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """
     列出存储中的文件

@@ -66,7 +66,7 @@ class ProcessResponse(BaseModel):
 
 
 @router.get("/audit-modes")
-async def get_audit_modes():
+async def get_audit_modes(current_user: dict = Depends(get_current_user)):
     """获取审核模式列表"""
     return {
         "modes": [
@@ -78,7 +78,7 @@ async def get_audit_modes():
 
 
 @router.get("/platforms")
-async def get_platforms():
+async def get_platforms(current_user: dict = Depends(get_current_user)):
     """获取支持的平台列表"""
     return {
         "platforms": [
@@ -92,7 +92,7 @@ async def get_platforms():
 
 
 @router.post("/audit", response_model=AuditResponse)
-async def audit_content_api(request: AuditRequest):
+async def audit_content_api(request: AuditRequest, current_user: dict = Depends(get_current_user)):
     """审核内容"""
     try:
         mode = AuditMode(request.mode)
@@ -118,7 +118,7 @@ async def audit_content_api(request: AuditRequest):
 
 
 @router.post("/adapt", response_model=AdaptationResponse)
-async def adapt_content_api(request: AdaptationRequest):
+async def adapt_content_api(request: AdaptationRequest, current_user: dict = Depends(get_current_user)):
     """适配内容到多个平台"""
     # 验证平台
     valid_platforms = set(p.value for p in AdaptationMode)
@@ -138,7 +138,7 @@ async def adapt_content_api(request: AdaptationRequest):
 
 
 @router.post("/process", response_model=ProcessResponse)
-async def process_content(request: ProcessRequest):
+async def process_content(request: ProcessRequest, current_user: dict = Depends(get_current_user)):
     """一键处理：审核 + 适配"""
     # 1. 审核内容
     try:

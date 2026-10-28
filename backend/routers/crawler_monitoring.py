@@ -2,11 +2,12 @@
 爬虫监控API路由
 提供爬虫健康度、告警信息和日志查询接口
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from typing import Dict, Any, List, Optional
 from datetime import datetime, timedelta
 import logging
 
+from backend.middleware.auth_middleware import get_current_user
 from services.crawlers.health_monitor import get_health_monitor_manager
 from services.crawlers.alert_notifier import get_alert_notifier_manager, AlertLevel
 from services.crawlers.log_query_service import (
@@ -22,7 +23,7 @@ router = APIRouter(prefix="/api/v1/crawler-monitoring", tags=["crawler-monitorin
 
 
 @router.get("/health")
-async def get_health_status(platform: Optional[str] = None):
+async def get_health_status(platform: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     """
     获取爬虫健康状态
     
@@ -62,7 +63,7 @@ async def get_health_status(platform: Optional[str] = None):
 
 
 @router.get("/metrics")
-async def get_metrics(platform: Optional[str] = None):
+async def get_metrics(platform: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     """
     获取爬虫监控指标
     
@@ -99,7 +100,7 @@ async def get_metrics(platform: Optional[str] = None):
 
 
 @router.get("/alerts/active")
-async def get_active_alerts(platform: Optional[str] = None):
+async def get_active_alerts(platform: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     """
     获取活跃的告警
     
@@ -142,8 +143,8 @@ async def get_active_alerts(platform: Optional[str] = None):
 async def get_alert_history(
     platform: str,
     limit: int = Query(default=100, ge=1, le=1000),
-    alert_level: Optional[str] = None
-):
+    alert_level: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)):
     """
     获取告警历史
     
@@ -186,7 +187,7 @@ async def get_alert_history(
 
 
 @router.post("/alerts/{alert_id}/resolve")
-async def resolve_alert(alert_id: str):
+async def resolve_alert(alert_id: str, current_user: dict = Depends(get_current_user)):
     """
     解决告警
     
@@ -223,7 +224,7 @@ async def resolve_alert(alert_id: str):
 
 
 @router.get("/statistics")
-async def get_statistics():
+async def get_statistics(current_user: dict = Depends(get_current_user)):
     """
     获取爬虫统计信息
     
@@ -283,7 +284,7 @@ async def get_statistics():
 
 
 @router.post("/reset")
-async def reset_metrics(platform: Optional[str] = None):
+async def reset_metrics(platform: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     """
     重置监控指标
     
@@ -332,8 +333,8 @@ async def query_logs(
     status: Optional[str] = Query(None, description="状态 (success, failure, warning)"),
     keyword: Optional[str] = Query(None, description="关键词搜索"),
     limit: int = Query(default=100, ge=1, le=1000, description="返回数量限制"),
-    offset: int = Query(default=0, ge=0, description="偏移量")
-):
+    offset: int = Query(default=0, ge=0, description="偏移量"),
+    current_user: dict = Depends(get_current_user)):
     """
     查询爬虫日志
     
@@ -424,8 +425,8 @@ async def analyze_logs(
     log_level: Optional[str] = Query(None, description="日志级别"),
     action: Optional[str] = Query(None, description="动作类型"),
     status: Optional[str] = Query(None, description="状态"),
-    keyword: Optional[str] = Query(None, description="关键词搜索")
-):
+    keyword: Optional[str] = Query(None, description="关键词搜索"),
+    current_user: dict = Depends(get_current_user)):
     """
     分析爬虫日志
     
@@ -507,8 +508,8 @@ async def analyze_logs(
 async def get_recent_errors(
     platform: Optional[str] = Query(None, description="平台名称"),
     hours: int = Query(default=24, ge=1, le=168, description="时间范围（小时）"),
-    limit: int = Query(default=50, ge=1, le=500, description="返回数量限制")
-):
+    limit: int = Query(default=50, ge=1, le=500, description="返回数量限制"),
+    current_user: dict = Depends(get_current_user)):
     """
     获取最近的错误日志
     
@@ -547,8 +548,8 @@ async def get_recent_errors(
 async def search_by_error_type(
     error_type: str = Query(..., description="错误类型"),
     platform: Optional[str] = Query(None, description="平台名称"),
-    limit: int = Query(default=50, ge=1, le=500, description="返回数量限制")
-):
+    limit: int = Query(default=50, ge=1, le=500, description="返回数量限制"),
+    current_user: dict = Depends(get_current_user)):
     """
     按错误类型搜索日志
     
@@ -586,8 +587,8 @@ async def search_by_error_type(
 @router.get("/logs/performance-stats")
 async def get_performance_stats(
     platform: str = Query(..., description="平台名称"),
-    hours: int = Query(default=24, ge=1, le=168, description="时间范围（小时）")
-):
+    hours: int = Query(default=24, ge=1, le=168, description="时间范围（小时）"),
+    current_user: dict = Depends(get_current_user)):
     """
     获取性能统计
     
@@ -620,7 +621,7 @@ async def get_performance_stats(
 
 
 @router.get("/logs/platforms")
-async def get_log_platforms():
+async def get_log_platforms(current_user: dict = Depends(get_current_user)):
     """
     获取所有有日志记录的平台列表
     

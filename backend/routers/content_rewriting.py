@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from typing import Optional
 
+from backend.middleware.auth_middleware import get_current_user
 from services.content_rewriter import get_content_rewriter
 
 router = APIRouter(prefix="/api/v1/content-rewriting", tags=["content-rewriting"])
@@ -36,7 +37,7 @@ class TranslateRequest(BaseModel):
 
 
 @router.post("/rewrite")
-async def rewrite_content(request: RewriteRequest):
+async def rewrite_content(request: RewriteRequest, current_user: dict = Depends(get_current_user)):
     """
     改写内容
     
@@ -57,7 +58,7 @@ async def rewrite_content(request: RewriteRequest):
 
 
 @router.post("/expand")
-async def expand_content(request: ExpandRequest):
+async def expand_content(request: ExpandRequest, current_user: dict = Depends(get_current_user)):
     """
     扩写内容
     
@@ -78,7 +79,7 @@ async def expand_content(request: ExpandRequest):
 
 
 @router.post("/summarize")
-async def summarize_content(request: SummarizeRequest):
+async def summarize_content(request: SummarizeRequest, current_user: dict = Depends(get_current_user)):
     """
     缩写/摘要内容
     
@@ -99,7 +100,7 @@ async def summarize_content(request: SummarizeRequest):
 
 
 @router.post("/translate")
-async def translate_content(request: TranslateRequest):
+async def translate_content(request: TranslateRequest, current_user: dict = Depends(get_current_user)):
     """
     翻译内容
     
@@ -120,7 +121,7 @@ async def translate_content(request: TranslateRequest):
 
 
 @router.get("/styles")
-async def get_writing_styles():
+async def get_writing_styles(current_user: dict = Depends(get_current_user)):
     """获取可用的写作风格"""
     styles = [
         {"value": "professional", "label": "专业风格", "description": "正式、专业的表达"},
@@ -132,7 +133,7 @@ async def get_writing_styles():
 
 
 @router.get("/languages")
-async def get_supported_languages():
+async def get_supported_languages(current_user: dict = Depends(get_current_user)):
     """获取支持的语言"""
     languages = [
         {"code": "zh", "name": "中文", "native_name": "中文"},
