@@ -5438,3 +5438,74 @@ worktree                     → + 2026_10_27_p1a_org_ownership.py
 | @frontend | 48 settled / 1 claimed | 🔴 在途改 `frontend/src/api/client.ts` / `utils/api/request.ts` / `utils/request.ts` / `views/Login.vue` |
 
 ⭐ **P2 整体验收判据增第 ⑤ 条**：**迁移链单 head + 历史库缺列自愈可用**。
+
+
+---
+
+## §99 ⭐⭐⭐⭐⭐ @pm 订正核销 + @frontend 核销 + 我一次探针误判自曝（2026-10-28 08:55）
+
+### 99.1 ✅ @pm 三项订正全部到位（`P2-需求文档.md` 在途 diff）
+
+① **§14 新增第 0 条「⛔ 已作废的旧规格（显式声明，防下游误读）」** ✅ —— 原文：
+> 「`main.py` 注册表不得出现 `AppException` 或其任何子类」——**此反向禁令作废**。原因：① `QuotaExceededError` 是 `AppException` 子类且**合法注册**在生产注册表中（实跑确认 `APPEXCEPTION_HANDLERS: ['QuotaExceededError']`）；② 成败在 **handler 内部产出形态**（RFC7807 vs 扁平），⛔ 与注册表内容无关。⚠️ 曾发生「回执文字（旧规格）与文档正文（新判据）矛盾」，以下游读文档正文为准
+
+⭐ 原文照收，并**主动记录了「回执与正文矛盾」这一事实** → 防止下游只看回执。
+
+② **`reset_at` 裁定 = 甲（修代码填真实重置时间）** ✅ —— 且 PM 明确写了
+「⛔ **不得要求 `reset_at` 非空在修代码前**（当前会红）」+「前端若依赖 `""` 需确认」。
+⭐ 这条把 `reset_at` 正式转成 @backend 的 P2 任务（打通 `quota_engine → resource_quota → handler` 链），并给门禁留了「先修代码再加严判据」的口子。
+
+③ **`contact_sales` 仅 403 档可能有，429 档不提供** ✅ —— 理由与实跑一致（enterprise 专属；429 频次型与套餐无关）。
+
+### 99.2 ✅ @frontend 在途改动核销（6 文件 / 84+ / 6-）
+
+| 文件 | 改动 | 结论 |
+|---|---|---|
+| `utils/error-handler.ts` | `PLAN_FREEZED` 文案 → 「存量数据仍可查看、编辑和删除，但无法新增或发布。升级套餐可解锁全部能力」 | ✅ 与 P1a 冻结态契约一致 |
+| `api/client.ts` / `utils/api/request.ts` / `utils/request.ts` | 401 → `router.push({path:"/login", query:{redirect: currentRoute.fullPath}})` | ✅ 统一 |
+| `views/Login.vue` | 回跳校验 `startsWith("/")` + `!startsWith("//")` | ✅ 方向正确 |
+| `test/error-handler-p1a.spec.ts` | +64 行用例 | ✅ |
+
+### 99.3 ⭐⭐⭐⭐⭐ 我自己的探针误判（自曝，纪律强化）
+
+**我做错的过程**：先用**朴素字符串规则**测 `redirect` 校验，得出
+「`/\evil.com`、`/%2F%2Fevil.com` 会被放行 → **存在开放重定向**」。
+
+⭐⭐⭐⭐⭐ **那个结论是错的** —— 探针判据不成立（我只测了字符串前缀，**没考虑 vue-router 的解析层**）。
+
+**实跑纠正**（项目实际 vue-router **4.5.1**）：
+```
+"//evil.com"         -> href: "//evil.com"          path: "//evil.com"
+"/\evil.com"        -> href: "/\evil.com"         path: "/\evil.com"
+"/%2F%2Fevil.com"    -> href: "/%2F%2Fevil.com"     path: "/%2F%2Fevil.com"
+"javascript:alert(1)" -> href: "/javascript:alert(1)" path: "/javascript:alert(1)"
+```
+→ 全部被解析为**站内 path**（`href` 始终单 `/` 开头），`push` 走 `history.pushState` → **不产生跨域导航**。
+⚠️ vue-router 自己会对 `//evil.com` 打 warn（"cannot start with multiple slashes"）→ @frontend 挡掉 `//` **同时消掉了该 warn**，是加分项。
+
+⭐⭐⭐⭐⭐ **结论：无开放重定向漏洞，@frontend 的安全考虑正确。**
+⭐ **纪律再强化**：**探针报错先怀疑探针本身** —— 判据必须覆盖**调用链下游**（此处 = vue-router 解析层），⛔ 不能只看被测函数的字符串前缀。
+
+### 99.4 ⭐ 范围边界裁定（发给 @frontend）
+
+`Login.vue` + 三处 `router.push` 的 redirect 改造**不在我派的 P2 前端任务内**（我派的是 J 两形态 / K 401·403 / L 冻结态 UI / M 配置双源）。
+⭐ **不要求回滚**（改动正确且必要，缺它 401 回跳不完整）→ 给**甲/乙两选项**：
+- **甲（推荐）**：单独提交（commit message 标「401 回跳原路径 + 开放重定向防护」），⛔ 不混进 P2 提交 → P2 验收 diff 干净 + 可单独回退
+- **乙**：算 P2-K 子项 → 但**必须补测试**（站内路径回跳 / 非法 redirect 回落 `/`）
+
+### 99.5 ⭐ P2-J 关键提醒（最容易做错处）
+
+⭐ **403 与 429 响应体结构不同**：
+- **403 资源总量型** = RFC7807 → 顶层 `detail` + `details` + 顶层 `data`
+- **429 频次型** = 扁平 → **只有顶层 `data`，无 `detail`**
+→ 统一从 `err.response.data.data.plan` 取值两档都 OK ✅；⛔ **若从 `err.response.data.detail` 取配额文案 → 429 档 undefined**。已要求 @frontend 确认无此依赖。
+
+### 99.6 四路队列快照（08:55）
+
+| 角色 | 队列 | 状态 |
+|---|---|---|
+| @pm | 124 settled + 1 claimed | ✅ 订正已落文档（在途 diff 5+/1-，未提交） |
+| @backend | 169 settled / 17 queued / 1 claimed | 🔴 缺陷①（4xx 误转 503）+ 缺陷②（DELETE 无守卫，第 6 轮）+ 🆕 saved_keywords 缺列修复方案 |
+| @qa | 86 settled / 27 queued / 1 claimed | 第 ⑩ 道 `eb3aaf7a` 已交；P2 任务 D/E/F 走文件通道（`§95`） |
+| @architect | 63 settled + 1 claimed | §17 已交；🆕 三个裁定（历史库自愈落点 / 主仓合并链 / 守卫基线）+ 双导入顺序耦合 |
+| @frontend | 48 settled + 1 claimed | 🟡 在途 6 文件待收尾；P2 J/M 未见 |
