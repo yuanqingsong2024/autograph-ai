@@ -392,13 +392,13 @@ async def get_alert_config(
 @router.post("/alert-config")
 async def update_alert_config(
     config: CostAlertConfig,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """更新告警配置 (兼容旧接口)"""
     try:
         tracker = get_usage_tracker()
         quota = await tracker.set_quota(
-            user_id=user_id,
+            user_id=current_user["id"],
             daily_cost_limit=config.daily_threshold,
             monthly_cost_limit=config.monthly_threshold,
             is_active=config.enabled
@@ -423,7 +423,7 @@ async def record_cost(
     cost: float,
     platform: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """记录成本（内部接口）"""
     try:
@@ -433,7 +433,7 @@ async def record_cost(
         model = platform if platform else "default"
         
         await tracker.record_usage(
-            user_id=user_id,
+            user_id=current_user["id"],
             provider=provider,
             model=model,
             request_type="api_call",
@@ -543,14 +543,14 @@ async def check_quota(
 @router.post("/quota")
 async def set_quota(
     request: SetQuotaRequest,
-    user_id: int = Depends(get_current_user_id)
+    current_user: dict = Depends(get_current_user)
 ):
     """设置配额限制 (完整功能)"""
     try:
         tracker = get_usage_tracker()
         
         quota = await tracker.set_quota(
-            user_id=user_id,
+            user_id=current_user["id"],
             daily_limit=request.daily_limit,
             monthly_limit=request.monthly_limit,
             daily_cost_limit=request.daily_cost_limit,
