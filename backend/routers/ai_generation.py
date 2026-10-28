@@ -392,7 +392,7 @@ async def get_content_list(
     """获取生成内容列表"""
     offset = (page - 1) * page_size
 
-    count_query = "SELECT COUNT(*) as count FROM generated_contents WHERE user_id = ?"
+    count_query = "SELECT COUNT(*) as count FROM generated_contents WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)"  # BUG-040
     count_result = db_manager.execute_query(count_query, [current_user["id"]])
     total = count_result[0]['count'] if count_result else 0
 
@@ -400,7 +400,7 @@ async def get_content_list(
         SELECT id, title, content, content_type, word_count, status, 
                tags, created_at, updated_at
         FROM generated_contents 
-        WHERE user_id = ?
+        WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
         ORDER BY created_at DESC 
         LIMIT ? OFFSET ?
     """
@@ -444,7 +444,7 @@ async def get_content_detail(
         SELECT id, title, content, content_type, word_count, status, 
                tags, created_at, updated_at
         FROM generated_contents 
-        WHERE id = ? AND user_id = ?
+        WHERE id = ? AND user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
     """
 
     result = db_manager.execute_query(query, [content_id, current_user["id"]])
@@ -483,8 +483,8 @@ async def get_generation_stats(
                 COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed,
                 COUNT(CASE WHEN status = 'draft' THEN 1 END) as drafts,
                 SUM(word_count) as total_words
-            FROM generated_contents  -- QA R7 BUG-045: 与生成写入/列表同表
-            WHERE user_id = ?
+            FROM generated_contents  -- QA R7 BUG-045 / BUG-040 统一表
+            WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
         """
 
         stats_result = db_manager.execute_query(stats_query, [current_user["id"]])
@@ -506,7 +506,8 @@ async def get_generation_stats(
         today_query = """
             SELECT COUNT(*) as today_count 
             FROM generated_contents 
-            WHERE user_id = ? AND created_at >= ? AND created_at < ?
+            WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
+              AND created_at >= ? AND created_at < ?
         """
         today_result = db_manager.execute_query(today_query, [
             current_user["id"],

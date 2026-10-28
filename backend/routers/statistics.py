@@ -122,7 +122,7 @@ async def get_overview_stats(current_user: dict = Depends(get_current_user)):  #
                     SUM(word_count) as total_words,
                     COUNT(CASE WHEN status = 'published' THEN 1 END) as published_count
                 FROM generated_contents 
-                WHERE user_id = ?
+                WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
             """
             content_result = db_manager.execute_query(content_query, [current_user["id"]])
             if content_result:
@@ -205,7 +205,7 @@ async def get_growth_stats(current_user: dict = Depends(get_current_user)):  # Q
                     COUNT(CASE WHEN created_at >= ? THEN 1 END) as month_count,
                     COUNT(*) as total_count
                 FROM generated_contents 
-                WHERE user_id = ?
+                WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
             """
             
             content_result = db_manager.execute_query(content_growth_query, [
@@ -338,7 +338,7 @@ async def get_content_stats(current_user: dict = Depends(get_current_user)):  # 
                     COUNT(CASE WHEN status = 'published' THEN 1 END) as published_count,
                     COUNT(CASE WHEN status = 'draft' THEN 1 END) as draft_count
                 FROM generated_contents 
-                WHERE user_id = ?
+                WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
             """
             basic_result = db_manager.execute_query(basic_query, [current_user["id"]])
             
@@ -368,7 +368,7 @@ async def get_content_stats(current_user: dict = Depends(get_current_user)):  # 
                     COUNT(*) as count,
                     SUM(word_count) as words
                 FROM generated_contents 
-                WHERE user_id = ?
+                WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
                 GROUP BY content_type
             """
             type_result = db_manager.execute_query(type_query, [current_user["id"]])
@@ -389,7 +389,7 @@ async def get_content_stats(current_user: dict = Depends(get_current_user)):  # 
                     pr.platform AS platform,
                     COUNT(*) as count
                 FROM publish_records pr
-                JOIN generated_content gc ON pr.content_id = gc.id
+                JOIN generated_contents gc ON pr.content_id = gc.id
                 WHERE pr.user_id = ?
                 GROUP BY pr.platform
             """
@@ -409,7 +409,7 @@ async def get_content_stats(current_user: dict = Depends(get_current_user)):  # 
                     COUNT(*) as count,
                     SUM(word_count) as words
                 FROM generated_contents 
-                WHERE user_id = ? AND created_at >= ?
+                WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND created_at >= ?
                 GROUP BY DATE(created_at)
                 ORDER BY date
             """
@@ -435,7 +435,7 @@ async def get_content_stats(current_user: dict = Depends(get_current_user)):  # 
                     COUNT(CASE WHEN quality_score >= 60 AND quality_score < 80 THEN 1 END) as medium_quality,
                     COUNT(CASE WHEN quality_score < 60 THEN 1 END) as low_quality
                 FROM generated_contents 
-                WHERE user_id = ? AND quality_score IS NOT NULL
+                WHERE user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND quality_score IS NOT NULL
             """
             quality_result = db_manager.execute_query(quality_query, [current_user["id"]])
             

@@ -80,7 +80,7 @@ async def publish_content(
             raise HTTPException(status_code=400, detail="缺少必要参数")
 
         # 获取内容信息
-        content_query = "SELECT title, content FROM generated_content WHERE id = ? AND user_id = ?"
+        content_query = "SELECT title, content FROM generated_contents WHERE id = ? AND user_id = ?"
         content_result = db_manager.execute_query(
             content_query, [content_id, current_user["id"]]
         )
@@ -219,7 +219,7 @@ async def batch_publish_content(
             raise HTTPException(status_code=400, detail="缺少必要参数")
 
         # 获取内容信息
-        content_query = "SELECT title, content FROM generated_content WHERE id = ? AND user_id = ?"
+        content_query = "SELECT title, content FROM generated_contents WHERE id = ? AND user_id = ?"
         content_result = db_manager.execute_query(
             content_query, [content_id, current_user["id"]]
         )
@@ -341,7 +341,7 @@ async def get_publish_list(
             SELECT pr.id, pr.content_id, pr.platform, gc.title, pr.status,
                    pr.publish_time, pr.platform_post_id, pr.error_message, pr.created_at
             FROM publish_records AS pr
-            LEFT JOIN generated_content AS gc ON gc.id = pr.content_id
+            LEFT JOIN generated_contents AS gc ON gc.id = pr.content_id
             WHERE pr.user_id = ?
             ORDER BY pr.created_at DESC
             LIMIT ? OFFSET ?
@@ -501,7 +501,7 @@ async def get_publish_stats_overview(current_user: dict = Depends(get_current_us
                     COUNT(*) as total_generated,
                     SUM(word_count) as total_words,
                     COUNT(CASE WHEN status = 'published' THEN 1 END) as published_count
-                FROM generated_content
+                FROM generated_contents
                 WHERE user_id = ?
             """
             content_result = db_manager.execute_query(

@@ -384,7 +384,7 @@ async def get_user_statistics(
         user_id = current_user['id']
         
         # 查询已创建内容数量（AI生成的内容）
-        created_query = "SELECT COUNT(*) as count FROM generated_content WHERE user_id = ?"
+        created_query = "SELECT COUNT(*) as count FROM generated_contents WHERE user_id = ?"
         created_result = db_manager.execute_query(created_query, [user_id])
         content_created = created_result[0]['count'] if created_result else 0
         
