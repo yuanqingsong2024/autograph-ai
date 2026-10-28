@@ -875,3 +875,25 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 3. ⛔ **拿到 DATABASE_URL 并完成只读核验前，任何人不得 merge/push 到部署分支**（railway.json releaseCommand 会自动触发迁移——无人手动授权也会执行）
 
 **落点**：@architect §134 技术意见核销 + §135 更正采纳 → 分阶段 merge（中间分支只读核验 → 推部署分支）→ Daniel 提供真实 DATABASE_URL + 确认部署分支 → 2 个冲突文件 @backend 手工合并 → 归位完成 → 开启 fail-fast
+
+## 决策 39：零鉴权批 2/3 分档裁定 + ⑬a 门禁判据调整（2026-10-29，指挥官实跑新基线后拍板）
+
+**背景**：决策 35（73 条旧基线全做 3 批）后，批 1 已完成（2cdba299，33 条）。指挥官实跑新基线：80 文件 / 535 路由 / 零鉴权 **40** 条 / 19 文件（73 旧清单已失效，批 1 五个文件已清零）。批 2 = monitoring/seo_api_config/trending 16 条（指挥官已派 @backend 整文件加鉴权）；批 3 = 剩余 24 条，含 11 条 health_check + 5 条低危读（另 8 条如上表）。全部 11 条 health_check 实现已实读核实泄露面。白名单机制 = **文件级**（scan_zero_auth_routes.py PUBLIC_ROUTES dict，无行级能力）——「文件内按路由白名单」不可行，白名单一条 = 放行整文件。
+
+**决策 1：11 条 health_check 全部加鉴权（无一进白名单）**，按泄露面三档：
+- 🔴 **必须加鉴权**：monitoring.py:60（CPU/内存/磁盘 + DB 错误 + Redis 错误——明确安全问题）；trending.py:235（数据源初始化状态 = 外部服务拓扑）；ai_generation.py:42（models_loaded + default_model = 内部拓扑）；ai_models.py:256（initialized + available_models + default_model + timestamp = 内部拓扑）
+- 🟠 **可公开但受白名单约束**：batch_publish.py:320 / content_optimization.py:261 / geo.py:506 / geo_publish.py:109 / geo_sampling.py:122 / geo_workflow.py:228 / versions.py:259（均只回 {"status":"ok/healthy","service":"..."} 无内部信息）——但**这些文件都含敏感业务路由**，整文件白名单 = 放行敏感路由 = 违反决策 35「全做不可子集」→ **仍加鉴权**
+- **裁决理由**：① 白名单文件级约束下，无一文件可整体放行；② health_check 泄露内部服务拓扑（服务名/模型数/数据源状态）是攻击者情报；③ SaaS 部署 Railway 无外部探活强需求（Railway healthcheck 走部署配置不依赖公开 HTTP 探活）；④ 决策 35 安全基线 = 显式清零，任何遗漏都是白嫖/信息泄露口
+- **产品口径**：内部健康检查加鉴权后可继续供运维/监控使用（带 token 请求）；若未来需公开探活，正确姿势 = 扩扫描器支持**行级白名单**（新能力，需评审 + 门禁守护），本轮不做
+
+**决策 2：5 条低危业务读 = 全部加鉴权（无一进白名单）**：
+- 🔴 高危必须加鉴权：api_keys.py:195 get_providers（密钥相关）、usage_and_cost.py:460 estimate_cost（计费）、statistics.py:473 get_growth_stats_api（业务数据泄露）
+- 🟠 配置/枚举类：api_config.py:153 get_supported_services（内部服务拓扑）、batch_operations.py:746 get_supported_operations（整文件治理——batch_operations 是 P0.5 最高优先 6 路由零鉴权文件）
+- 🟠 倾向公开但受约束：workflows.py:31 get_node_types / templates.py:100/:207 get_categories/get_template / ai_generation.py:734 get_writing_styles——**若 Daniel 有公开 API/营销需求，走行级白名单扩展流程，本轮安全优先加鉴权**
+
+**决策 3：⑬a 门禁判据调整（事实基础已变）**：
+- 指挥官实跑：`from core.*`（排除 tests）仅剩 **7 处**，**全部在 try/except ImportError 回退内**（main.py:638 / compat_db.py:42,227 / database_config.py:106 / settings.py:10 docstring / 2 scripts）；生产运行时 `sys.modules` 中 `core.*` = 空列表 → **不存在双模块对象，双导入 500 风险已实际消除**
+- **原 ⑬a 判据（静态 grep `from core.*` → 件 3 收口 = 0）会误报这 7 处合法的 fallback 形态** → 调整为：**运行时判据**（生产 app 启动后 `sys.modules` 无 `core.*` 键）+ 7 处 fallback 豁免清单（明确为合法降级形态）
+- 与决策 36 ⑬a 衔接：静态扫描降级为信息性，主判据 = 运行时；与第⑩道门禁方法论一致（行为判定优先于静态扫描）
+
+**落点**：批 2 已派（monitoring/seo_api_config/trending 16 条整文件加鉴权）；批 3 按决策 1/2 派单（24 条全加鉴权，无一进白名单）；⑬a 判据改运行时需与 @architect 同步设计；P0.5 清单 §1.2 批次分组过时需 @architect 更新基线
