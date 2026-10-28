@@ -687,3 +687,42 @@ PM 三档模板未覆盖的特殊语义单独成文案（「不包含」/「不�
 - **⛔ 过程中禁止新增第三方导入路径**（不引入 `services.xxx` 等新形态，统一 `backend.*`）；
 - **每批验收**：该批文件 `rg -c "from core\."` = 0 + 改完跑全量 pytest（防 mock 污染）；
 - **与 P0.5 批次 1 第 6 项关系**：本任务 I = P0.5 批次 1 第 6 项的详细分批落地评估，归属 @backend 执行、@qa 加门禁（与第⑩道同批接入 `p1a_stage_gate.py`）。
+
+### 17.4 生产级缺陷裁定：历史库缺列断链（2026-10-28，§98 实锤）
+
+> **实跑证据（本地 SQLite + 主仓/worktree 对比）**：`saved_keywords` 表缺 `organization_id` 列（`PRAGMA table_info` 13 列无此列）；模型层 `db_models.py:348` 有该列；本地 `alembic_version = p1a_publish_batch_id_v1`（停在 P1a 链尾、未跑 p1b 两迁移）→ **4 个使用点全部报错**（seo_keywords.py:35 写入 / :56 列表 / :79 删除 / resource_quota.py:444 关键词配额计数）。**全量 1181 passed 未抓到** = 测试库每次 `create_all` 全新 → 测不出历史库缺列。
+
+#### 17.4.1 ① 历史库自愈（修法 B）：落**丙：独立 `backend/core/schema_bootstrap.py`**
+
+- **裁定**：采纳指挥官倾向**丙**——独立模块 `schema_bootstrap.py`，由 `main.py` lifespan 启动时调用；职责单一（`sa.inspect` 判列存在 → 缺列 `ALTER TABLE ADD COLUMN`），可单独测试，不污染 lifespan 逻辑；
+- **判定口径**：用 `sa.inspect(conn)` 判列存在（**禁 PRAGMA**，PG/SQLite 双兼容——与 `2026_10_28_p1b_saved_keywords_org.py` 写法一致）；自愈动作 = `ALTER TABLE saved_keywords ADD COLUMN organization_id INTEGER`（nullable，与迁移一致）；
+- **修法 A + B 并存**：A = `alembic upgrade head`（保证 alembic_version 正确）；B = schema_bootstrap 自愈（保证**任何未跑迁移的库都能自愈**）——**不假设生产库跑过迁移**（.env host 占位符、无凭据未核验）；
+- **可验证判据**（指挥官 §69.1/§67.3 教训）：① 造一个无 organization_id 列的库（模拟历史库）→ 启动 app → `PRAGMA table_info` 有该列；② 正常库启动 → 无多余 DDL；③ 单测：`schema_bootstrap` 幂等（重复调用不重复加列）。
+
+#### 17.4.2 ② 迁移文件合并进主仓的路径（双 head 风险裁定）
+
+- **实跑结论：不会产生多 head**——worktree 链 `geo_mentions_sentiment_v1（主仓 head）→ p1a_publish_org_id_v1 → p1a_org_ownership_v1 → p1a_publish_batch_id_v1 → p1b_quota_usage_v1 → p1b_saved_keywords_org_v1`，**down_revision 完美衔接主仓 head**，合并后 `alembic heads` 仍 = 单一 `p1b_saved_keywords_org_v1`；
+- **合并方式裁定**：直接拷 5 个 p1a/p1b 迁移文件（`2026_10_27_p1a_org_ownership.py` / `2026_10_27_p1a_publish_batch_id.py` / `2026_10_27_p1a_publish_org_id.py` / `2026_10_28_p1b_quota_usage.py` / `2026_10_28_p1b_saved_keywords_org.py`）到主仓 `backend/alembic/versions/`——**不 squash**（保留决策链可追溯；文件已是独立版本、内容即终版）；走**PR**（主仓有 openseo-mcp 分支 merge 冲突，须独立 PR 合并）；
+- **合并后必检**：`alembic heads` 单一 head + 全量 pytest 绿；
+- **门禁建议（第 ⑪ 道）**：`alembic heads` 数量 > 1 → 阻断（`p1a_stage_gate.py` 加一道静态检查）——防止未来再次分叉。
+
+#### 17.4.3 ③ 守卫基线纳入「是否已跑 P1b 迁移」
+
+- **裁定**：`reset_quota_engine_for_tests` 的 DELETE 守卫判定基线加一条——**目标库 `alembic_version` 不含 `p1b_*` → 视为历史库 → 不允许 DELETE**（历史库的 `quota_usage` 可能是唯一数据）：
+  ```
+  if 'p1b_' not in (alembic_version or ''): raise RuntimeError('历史库未跑 P1b 迁移，禁止 DELETE')
+  ```
+- **与历史库自愈同套判定**：守卫与 schema_bootstrap 都用「alembic_version / sa.inspect 判列存在」做前置，不重复造轮子；
+- **可验证判据**：造 `alembic_version = p1a_publish_batch_id_v1` 的库 → 守卫拒绝 DELETE（exit≠0）；正常库 → 允许。
+
+#### 17.4.4 任务 I 顺序耦合裁定：schema 自愈（§17.4.1）先于导入收敛（§17.3）
+
+- **裁定**：**先做 schema_bootstrap 自愈，再做双导入收敛**（两者都动 `main.py`，同批或明确先后）：
+  - schema_bootstrap（批 0）先行——它解决**当前已生效的缺列故障**（关键词功能完全不可用），优先级最高；
+  - 双导入批 1（main.py:135/:623 收敛）紧随——此时 schema_bootstrap 代码已用 `backend.core.*` 形态（避免「自愈代码 import 路径不一致」的诡异错误）；
+  - **中间态约束**：schema_bootstrap 模块本身从第一行就用 `from backend.core.schema_bootstrap import ...`（单一导入形态），其内部依赖也全用 `backend.core.*`——不让它成为「双导入」的第 38 个文件。
+
+#### 17.4.5 §14 方法论补一条（历史库场景）
+
+- **迁移类缺陷必须用「历史库」场景验证**，不能只靠全量测试兜底（测试库每次 create_all 全新 → 永远有列 → 测不出历史库缺列）；
+- **验证形态**：造一个「停在旧 alembic_version 的库」（如 downgrade 到 p1a_publish_batch_id_v1 或建库后删列）→ 跑启动自愈 → 断言功能可用——进 QA 用例。
