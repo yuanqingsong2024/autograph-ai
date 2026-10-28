@@ -5117,6 +5117,7 @@ plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 响应体层转
 第 ⑩ 道门禁 → EXIT=0 ✅（运行时 5 档形态断言全过 ✅）
 编排 --fast  → 10 道全绿 ✅ + GATE_EXIT=0 ✅（⭐ 诚实性阻断随 [4] 有效而解除 ✅）
 变异 A/B     → 均 EXIT=1 ✅（还原 md5 一致 ✅）
+后端全量     → 1181 passed / 34 skipped / 2 xfailed / 0 failed ✅（44.11s，仓库根跑）
 工作区 → M scripts/p1b_contract_handler_check.py（@qa 在途）+ M backend/tests/unit/test_p1b_quota_contract.py（@qa 在途）
 ```
 
@@ -5125,6 +5126,6 @@ plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 响应体层转
 | 判据 | 状态 | 依据 |
 |---|---|---|
 | ① 门禁 10/10 且第 ⑩ 道抓反向 1 | ✅ **达成** | §93.2 双向变异自测 |
-| ② 全量 0 failed 且 xfail=2 | ✅ 达成（1181 passed / 0 failed / 2 xfailed） | 独立实跑 |
+| ② 全量 0 failed 且 xfail=2 | ✅ 达成（**1181 passed / 34 skipped / 2 xfailed / 0 failed**） | 独立实跑 |
 | ③ AC-40 used=4 | ✅ 达成 | 独立实跑 |
 
