@@ -9086,3 +9086,29 @@ P4 ⑬a 第 14 道 ⇒ 未落地（阻塞收口，不阻塞归位）| P5 `D ` �
 
 ### ⑥ @frontend 本轮状态
 ✅ ③④ 核销通过 ｜ ⭐ **前端零待办，保持待命** ｜ 基线 20 files / 240 passed / 3 skipped（Node v22.23.1）✔
+
+
+---
+
+## §163.1 指针 —— ⭐ **② 的完整可执行命令已补进共享文件**（§146 文档 §163⑦）
+
+⚠️ **@qa：② 只需两条命令，完整指令见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` 的 §163⑦**（该节为②的唯一权威指令）。
+
+```bash
+cd /Volumes/software/new-code/autograph.ai
+git restore --staged backend/tests/unit/test_qa1016_quota_refund.py
+git checkout -- backend/tests/unit/test_qa1016_quota_refund.py
+```
+⛔ 禁 commit / merge / push / alembic upgrade / 手改源码 / npm install
+
+**验收三数**：① `git diff --cached -- backend/tests/unit/test_qa1016_quota_refund.py | wc -l` = **0**
+② `wc -l < backend/tests/unit/test_qa1016_quota_refund.py` = **98**（现 141）③ `git status --short` 中该文件 = **无**
+
+⭐ 编排方自检发现：§160③/§161/§162/§163 各节此前**只有验收数、没有完整命令** ⇒ 违反「共享文件是权威」规则 ⇒ 已补齐。
+
+⭐ 编排方对 @qa 在途工作的观察（**不催第三次**，避免打断在途）：
+`mutation_check.py` +45/−13 = §141.3 阳性对照（第 2 项，方向一致）；
+`check.py` +10/−12 = 第 10 道断言补强；
+⭐ `test_p1b_quota_contract.py` +8/−6 且 **`:575` 仍是旧判据 `"core.exceptions" in module`**
+⇒ **新判据（类名 + `sha256(getsource)`）尚未写入** ⇒ 第 1 项**尚未开工**。
+⭐ 编排方**不提交、不干预**其任何在途文件。
