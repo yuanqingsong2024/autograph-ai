@@ -72,6 +72,12 @@ def register_contract_handlers(app: FastAPI) -> None:
     # ① 基类兜底（覆盖全仓 20 个 AppException 子类：BadRequestError /
     #    ForbiddenError / Plan*Error / QuotaBackendUnavailableError 等 → 按自带
     #    status/code 透出 + 契约形态响应体）
+    # ⚠️ §74 防御评估（指挥官第③件）：不加「core.exceptions.AppException 同时
+    #    注册」防御 —— 与 @qa test_no_duplicate_registration_across_dual_imports
+    #    硬冲突（该测试断言注册表不得同时出现 core.exceptions 与
+    #    backend.core.exceptions 同名类）。真解 = 统一导入基准（动作① exceptions
+    #    + 动作② db_manager 已收敛 backend.core 份；仓级 74 处 core.* 统一归
+    #    P0.5 批次 1）→ core 版异常落 Exception 兜底的隐患由统一基准根治。
     @app.exception_handler(AppException)
     async def _contract_base_handler(request, exc: AppException) -> JSONResponse:
         return _build_contract_response(exc, request)
