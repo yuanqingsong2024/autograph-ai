@@ -6578,15 +6578,15 @@ app.dependency_overrides[get_current_user] = lambda: {...}
 
 | URL | 应 | 理由 |
 |---|---|---|
-| `postgresql://u:p@h:5432/autograph_test` | ✅ 放行 | 库名含 `test` |
+| `postgresql://u:<密码>@h:5432/autograph_test` | ✅ 放行 | 库名含 `test` |
 | `postgresql://u:p@h:5432/ag_test_db` | ✅ 放行 | 库名含 `ag_test` |
-| `postgresql://u:p@h:5432/autograph` | ⛔ 拒绝 | 库名无标识 |
-| `postgresql://u:Test123@h:5432/autograph` | ⛔ 拒绝 | ⭐ **密码含 test 不算** |
+| `postgresql://u:<密码>@h:5432/autograph` | ⛔ 拒绝 | 库名无标识 |
+| `postgresql://u:<密码>@h:5432/autograph` | ⛔ 拒绝 | ⭐ **密码含 test 不算** |
 | `postgresql://u:p@test-db-host:5432/autograph` | ⛔ 拒绝 | ⭐ **host 含 test 不算** |
 
 ⭐⭐⭐⭐⭐ **⭐ 两条禁令（⭐ 都是真实踩坑形态）**：
 1. ⭐ **⛔ 不匹配 host 段** → ⭐ 生产库 host 可能叫 `test-db` → ⭐ **误判成测试库 = 反而漏保护**。
-2. ⭐ **⛔ 不匹配完整 URL 任意位置** → ⭐ **密码里含 `test` 会误判**（⭐ 生产库密码很可能是 `Test123456` 之类）。
+2. ⭐ **⛔ 不匹配完整 URL 任意位置** → ⭐ **密码里含 `test` 会误判**（⭐ 生产库密码很可能是 `<含test字样>` 之类）。
 
 ⭐⭐⭐ **⭐ 实现形态**：⭐ **抽成独立纯函数 `_has_test_marker(url) -> bool`** → ⭐ **@qa 可直接 import 单测**（⭐ 零 mock、零污染）→ ⭐ **与 `_assert_safe_to_reset` 同层**。
 
@@ -6654,7 +6654,7 @@ def _has_test_marker(url: str) -> bool:
     return any(m in _name for m in ("test", "ag-test", "ag_test", "_test"))
 ```
 ✅ **只取 path 末段（库名）**｜✅ **不看 host**｜✅ **不看密码**｜✅ **四类标识齐全**
-⭐⭐⭐ **⭐ 且 docstring 把「为什么只看库名」写进了代码**（⭐ host 可能叫 `test-db` / 密码可能含 `Test123456`）→ ⭐ **⭐ 结论留在代码里 ✅**（⭐ 符合「docstring 是未来的知识载体」）
+⭐⭐⭐ **⭐ 且 docstring 把「为什么只看库名」写进了代码**（⭐ host 可能叫 `test-db` / 密码可能含 `<含test字样>`）→ ⭐ **⭐ 结论留在代码里 ✅**（⭐ 符合「docstring 是未来的知识载体」）
 
 ### 114.4 ⭐⭐⭐⭐⭐ 探针自曝（⭐ 第 5 次，本轮）
 - ⭐ **第一次跑 6 条全「OK」** → ⭐ 我一度以为是**假绿**（⭐ 源码明明只判相等）→ ⭐ **按纪律「探针报红/报绿先怀疑探针」**
