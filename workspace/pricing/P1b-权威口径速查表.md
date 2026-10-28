@@ -5150,3 +5150,67 @@ plan_cn = PLAN_NAMES_CN.get(plan_id, plan_id)              # ← 响应体层转
 - 🔴 生产 Railway PostgreSQL 迁移状态未核验（⛔ 只读）
 - 🔴 零鉴权路由 73 条待 P2；404 处 `except Exception` → HTTPException(500)
 - 🔴 配置双源（`vite.config.mjs:59-66` vs `vitest.config.mts:17-26`，P0.5 第 7 项）
+
+
+---
+
+## §94 ⭐⭐⭐⭐⭐ P2 开工 + 503 改造缺陷实跑抓出（2026-10-28 08:20）
+
+### 94.1 ⭐⭐⭐⭐⭐ P1b 收口（判据三条全达成）
+
+| 判据 | 状态 | 实跑依据 |
+|---|---|---|
+| ① 门禁 10/10 且第 ⑩ 道抓反向 1 | ✅ | 双向变异自测（A 扁平版→EXIT=1 抓 8 项 / B 429 加 detail→EXIT=1 抓 1 项），md5 还原一致 |
+| ② 全量 0 failed 且 xfail=2 | ✅ | **1181 passed / 34 skipped / 2 xfailed / 0 failed**（44.11s） |
+| ③ AC-40 used=4 | ✅ | 独立实跑 |
+
+编排 `p1a_stage_gate.py --fast` → **10 道全绿 + GATE_EXIT=0** ✅
+
+### 94.2 ⭐⭐⭐⭐⭐ P2 四路派单
+
+| 角色 | 通道 | 任务 | 状态 |
+|---|---|---|---|
+| @backend | DM `cca93d7e` | A 零鉴权批 1（~30 条 🔴）/ B 503 兜底 / C 生产库只读核验 | ✅ 已入队，15 queued + 1 claimed |
+| @architect | DM `ccc10aab` | G PLAN_NAMES_CN 收敛方案 / H 迁移版本序列 / I 双导入分批 | ✅ 已入队，1 claimed |
+| @frontend | DM `7746ef3` | J 两形态错误处理 / K 401·403 行为 / L 冻结态 UI / M 配置双源 | ✅ 已入队，1 claimed |
+| @qa | **文件通道** `P2-派单-qa.md`（`13acca87`） | D xfail 门禁 / E 冻结态用例 / F 批 1 边界测试 | 📄 队列 28 条积压 |
+
+### 94.3 ⭐⭐⭐⭐⭐ 503 改造 —— 我实跑抓到的真实缺陷
+
+@backend 在途改动：`quota_middleware.py:238` / `routers/quota.py:82` 加
+`try: subject = resolve_quota_subject(...) except Exception: raise HTTPException(503)`。
+
+**缺陷**：`except Exception` **会把业务 4xx 误转成 503**（FastAPI `HTTPException` 继承 `Exception`）。
+
+**实跑证据**（生产 app + `dependency_overrides[get_current_user]` + `patch.object(resolve_quota_subject, side_effect=HTTPException(403))`）：
+```
+STATUS: 503
+BODY: {"error_code":"SERVICE_UNAVAILABLE","message":"服务暂时不可用，请稍后重试",...}
+```
+❌ 403 被改写 → 客户端误判「服务端挂了，可无限重试」。
+
+**正解**：
+```python
+except HTTPException:
+    raise          # ⭐ 业务语义 4xx 直达
+except Exception:
+    logger.exception(...)
+    raise HTTPException(status_code=503, ...)
+```
+⭐ **判据口径**：`HTTPException` = 业务语义（4xx 原样透出）；其他 = 基础设施真失败 → 503。**只有后者才是 503**。
+
+### 94.4 ⭐⭐⭐⭐⭐ 验收写法陷阱（AC-P2-12）
+
+⚠️ 直接 `GET /api/v1/quota/usage` 会先被 **401 鉴权**拦掉，走不到 `resolve_quota_subject`。
+⭐ 正确写法 = **`app.dependency_overrides[get_current_user]`** 覆盖鉴权。
+⚠️ `patch.object(路由模块, "get_current_user")` **不生效**（我实跑验证：仍 401）—— 路由的 `Depends()` 已绑定原函数对象。
+
+### 94.5 ✅ 已核销项
+
+- **503 端到端正确** → `STATUS 503` + `error_code=SERVICE_UNAVAILABLE`（`main.py:487` 有 503 独立映射，不会被改写成 500）
+- **AC-P2-13 语义正确** → `no such table` 白名单在 `org_context.py:171/:220` **内部**已容错为 `return None`，不会被新 `except Exception` 误吞
+
+### 94.6 🔴🔴🔴 仍未回执（第 4 轮）
+
+`quota_engine.py:805-820` 的 `DELETE FROM quota_usage` **仍无环境守卫**（我复核确认）→
+`DATABASE_TYPE=postgresql` 环境跑 pytest → **清空生产 PG 全站配额数据**。已再次入队催办（`cb7d503a`）。
