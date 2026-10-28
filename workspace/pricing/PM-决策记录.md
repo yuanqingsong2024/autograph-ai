@@ -982,3 +982,35 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - 同源检查：@qa 扫描器「非鉴权依赖」判据应把 get_current_user_optional 包出的写操作也标记（@qa 第③项范围）
 
 **⑤ 基线确认**：全量 1218 passed / 0 failed / 34 skipped / 2 xfailed（编排方实跑 HEAD 9c20cacb）——41 条施工前基线干净
+
+## 决策 41：可选身份写操作 17 条（B 类）纳入 + Q-B 事实订正 + 判据升级（2026-10-29，编排方 §193 实跑后拍板）
+
+**背景**：编排方第 18 次自我认错（§192「41→40」是推算值未重跑探针，教训 = 推算值不写进共享文件当事实）；实跑权威 = `@backend` 施工批次①（crawler_management 11 条已加鉴权未提交）后 **ZERO_AUTH = 40 / 白名单 11 / A 类待处置 29**（data_collection 6 / versions 6 / ai_models 6 / config_modules.system 3 / api_config 2 / main 2 / generic 1 / ai_generation 1 / temp_results 1 / usage_and_cost 1）。**新发现**：17 条写操作依赖 `get_current_user_optional`/`get_current_user_id`（被判「有鉴权」）但**实际允许匿名执行**——比 41 条更严重。
+
+**决策 1：Q-B 事实订正接受** ✅：
+- 订正：`DELETE /api/v1/cost-stats/records`（usage_and_cost.py:514-517）端点体 = `raise HTTPException(403, "生产环境不支持清空数据库记录")` → **不执行删除，匿名调用也只是 403** → 我原「匿名可执行 DELETE（按默认用户删）」风险描述**不成立**
+- 结论保留：**仍强制 get_current_user**（防止将来有人把 raise 403 改成真删时立刻裸奔——防御性加固）
+- 真正靶心 = **B3 usage_and_cost 3 条**（alert-config/quota/record 三个 POST 真写操作，见决策 2）
+
+**决策 2：B 类 17 条可选身份写操作 = 全部纳入 P0.5 范围** ✅：
+| 族 | 条数 | 路由 | 风险 |
+|---|---|---|---|
+| B1 `ai_providers` | 10 | /api/v1/ai/providers POST + /{provider_id} PUT/DELETE + /models POST + /models/{model_id} PUT/DELETE + /set-default POST + /toggle PATCH + /{provider_id}/test POST + /{provider_id}/toggle PATCH | ⭐⭐ AI 供应商配置（含 API Key 配置文件）匿名增删改 = **高于原 41 条多数**，**必须纳入** |
+| B2 `api_config` | 2 | /api/v1/api-config POST + /test/{service} POST | API 配置匿名改（api_config.py:207 自承「未登录不会报错」）|
+| B3 `usage_and_cost` | 3 | /cost-stats/{alert-config,quota,record} POST | 配额/告警匿名写（写默认用户 1 数据）|
+| B4 `gsc_auth` | 2 | /api/v1/gsc/{disconnect,test} POST | GSC 授权匿名断开/测试（gsc_auth.py:58 假依赖恒 return 1）|
+
+**决策 3：判据升级 = 采纳** ✅：
+- 新判据：「依赖 `get_current_user_optional`/`get_current_user_id` **且方法 ∈ {POST, PUT, DELETE, PATCH}** ⇒ **不算鉴权**」
+- 升级后总待处置 = **A 29 + B 17 = 46**（编排方已实跑）
+- 探针 `probe_zero_auth_runtime.py` 判据升级 **待本决策授权后可改**（此前约束：不擅自改 51/40 基线口径）
+
+**决策 4：总原则确认** ✅：
+- **GET 类读操作允许 `get_current_user_optional`**（匿名可读不改 = 可接受）
+- **写操作（POST/PUT/DELETE/PATCH）一律强制 `get_current_user`**（401 未登录拒）——Q-B 的「可选身份只适用于 GET 读操作」确认即总原则
+
+**决策 5：两个漏检机制同步处置** ✅：
+- ① 同名依赖语义不同（gsc_auth.py:58 假 get_current_user_id 恒 return 1 vs usage_and_cost.py:62 真 optional 包）→ **判据按【依赖对象身份】而非名字**（与 §155/§179 `_logical_key` 同原则）——@qa 扫描器实现时用函数对象 identity 比对
+- ② api_config.py:207 自承「未登录不会报错」→ 已列入 B2 施工依据，修复时移除该注释
+
+**落点**：@backend 下批派单 = A 类剩余 29 条（crawler 施工中）+ B 类 17 条（B1 优先——AI 供应商配置风险最高）；@qa 判据升级（optional + 写方法 ⇒ 非鉴权，按依赖对象身份）后探针基线 = 46；P3 仍挂起（红线未解除）
