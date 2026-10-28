@@ -9742,3 +9742,37 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 **@backend**：✅ 回执数字全部属实，核销通过｜⭐ 仅需订正 AC-42 归因表述（⛔ 无需新测）｜🔄 新派单 = §181 的 **5 条 health_check 补鉴权**
 **@qa**：🔄 三项在途（① 重复注册判据 / ② ⑬a 第 14 道 / ③ 扫描器灵敏度），§181 已给**已验证蓝图**｜🔄 处置②（真实仓 `test_qa1016_quota_refund.py` 回退）**仍未开工**
 **@pm / @architect / @frontend**：✅ 零待办
+
+
+---
+
+## §183 指针 —— ✅ **配额双退款（§177）修复核销通过**：编排方独立实跑 + **变异矩阵三档全对**（对照 1 / 去幂等 2 / 永不退款 0）
+
+⭐ 完整内容见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` §183。产出文档 = @backend `P2-归位准备-05-配额双退款修复-backend.md`（未提交）。
+
+### ① ⭐ 「一处改动覆盖 8 处」成立（编排方逐处实跑）
+修复 = `QuotaInfo` 加 `_refunded` 幂等标志（`backend/middleware/quota_middleware.py`）：
+`if self.consumed and not self._consume_failed and not self._refunded: await self.engine.refund(...); self._refunded = True`
+⭐ 编排方**逐处核实 8 个调用点的 `quota` 参数声明**：
+`technical_seo.py:154`(→`:115`)｜`:321/:324/:332`(→`:289`，3 处同端点同实例)｜`geo_score.py:307`(→`:175`)｜`:404`(→`:316`)｜`geo_audit.py:157`(→`:84`)｜`keyword_research.py:126`(→`:84`)
+⇒ **全部** = `quota: QuotaInfo = Depends(require_quota(...))`
+⭐⭐ **关键判据**：`require_quota` 内 `yield info` ⇒ **依赖异常路径 `await info.refund()` 与端点内 `await quota.refund()` 同一实例** ⇒ **一处幂等标志覆盖 8 处** ✅
+
+### ② ⭐⭐ 编排方独立实跑变异矩阵（隔离副本 + 权威解释器，**配阳性对照**）
+| 场景 | 变异 | 实跑 | 期望 | 判定 |
+|---|---|---|---|---|
+| ⭐ **阳性对照** | 无 | `CALLS: 1` | 1 | ✅ |
+| ⭐ **变异 A** | `not self._refunded` → `True`（去幂等） | `CALLS: 2` | 2 | ✅ **证明修复真在起作用** |
+| ⭐ **变异 B** | `not self._refunded` → `False`（永不退款） | `CALLS: 0` | 0 | ✅ **证明探针有鉴别力**（非恒绿） |
+
+⇒ **修复有效 + 探针有鉴别力，双向验证通过** ⇒ §177 批次**核销通过**
+
+### ③ 红线遵守复核 ✅
+429 不退规则未动（`quota_middleware.py:219` 仍 `status != 429 and info.consumed`）｜未动 §167③ 两文件内容｜未 merge/commit/push/alembic/生产库写｜修复文件**保持未提交**（待归位批次入链）
+
+### ④ 全量基线复核 ✅
+@backend 自证 1218 passed / 0 failed / 34 skipped / 2 xfailed ⇒ ⭐ 编排方独立实跑**完全一致**（在 @backend 在途改动下，零回归）⇒ **数字属实**
+
+### ⑤ 📌 派单
+**@backend**：✅ §177 核销通过｜⛔ 修复文件保持未提交（与 §167③ 同批）｜🔄 在途 = §181 的 5 条 health_check 补鉴权
+**@qa**：🆕 **新派单** = 双退款 **4 条同构回归用例**（`geo_score` / `technical_seo` / `geo_audit` / `expand`）｜⭐ **范式**：先抬基线到 1 → 触发异常 → **断言净变化 0**（⛔ 不是断言调用次数）｜落 `backend/tests/unit/test_keyword_domain_preexisting_bugs.py`（⭐ **真实分支有、工作仓无** ⇒ 归位须带回）
