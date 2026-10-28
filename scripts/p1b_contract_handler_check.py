@@ -406,6 +406,12 @@ def main() -> int:
         actual = _extract_status(cls_name)
         if actual == expect_status:
             print(f"  ✅ {cls_name}: status_code = {actual}（期望 {expect_status}）")
+        elif actual is None:
+            # ⚠️ 提取失败 ≠ 违规（指挥官 §71 定级：PlanQuotaExceededError 全关键字
+            # 调用 + 基类跨文件，静态提取有原理性天花板）→ 显式报「提取失败（非合规）」
+            # 而【不】报「None ≠ 期望」——避免静默 None 变假红；有效性由 [4] 运行时兜底。
+            print(f"  ⚠️ {cls_name}: status_code 静态提取失败（基类跨文件/全关键字调用——"
+                  f"辅助检查降级，不阻断；[4] 运行时为准）")
         else:
             failures.append(f"{cls_name}: status_code={actual} ≠ 期望 {expect_status}")
             print(f"  ❌ {cls_name}: status_code={actual} ≠ 期望 {expect_status}")
