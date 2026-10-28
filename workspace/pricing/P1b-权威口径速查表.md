@@ -9225,3 +9225,37 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 ✅ 验收 8 条（含：两侧语义均未丢 / 全量仍 1218 passed / ⭐ 成果不得直接 commit 到 `feat/saas-pricing-p0` / 红线自证）
 📄 产出：`workspace/pricing/P2-归位准备-03-冲突文件合并成果-backend.md`
 ⛔ 阻塞：底本冲突 / 需动主线其他文件 / 无法定位定向测试 ⇒ 写 `阻塞说明-P2批次2-backend.md`，⛔ 不得放宽断言
+
+
+---
+
+## §168 指针 —— 核销 @qa 阳性对照（编排方**独立实跑**通过）；@qa 剩余待办**收敛为 3 项**（派单见 §168③）
+
+⭐ **完整派单见 `workspace/pricing/§146-零鉴权批2派单与P0.5清单事实订正.md` 的 §168**（共享文件是权威）。
+
+### ① ✅ 核销：变异自测阳性对照（§141.3）—— 编排方独立实跑全绿
+@qa `6fef06bc` ｜ 编排方实跑 `scripts/p1b_contract_handler_mutation_check.py`：
+阳性对照 **0** ✅ ｜ A 不注册 **0** ✅ ｜ B 扁平 **1** ✅（红条 21）｜ C 嵌套 **1** ✅（红条 5）｜ exit 0 / 13.0s
+⇒ ✅ **核销通过**。⭐ 阳性对照的唯一意义 = 能区分「门禁失效」与「副本坏了」（缺根目录配置 → 全红假象），**已实证到位**
+⭐ 副本纪律在脚本内已内建（`git archive` 隔离副本 + `pricing.json` + 清 `__pycache__`），编排方实跑未污染工作区
+
+### ② ⭐ @qa 剩余待办**收敛为 3 项**（编排方逐项实跑确认当场状态）
+| # | 待办 | 实跑证据 | 状态 |
+|---|---|---|---|
+| 1 | **重复注册判据改逻辑类身份**（§155 可抄修法：类名 + `inspect.getsource` sha256） | `test_p1b_quota_contract.py:589` **仍是旧判据** `"core.exceptions" in module` | 🔴 未开工 |
+| 2 | **⑬a 第 14 道门禁脚本** | `scripts/p1a_double_identity_check.py` 不存在；`p1a_stage_gate.py` 命中 = 0 | 🔴 未开工 |
+| 3 | **扫描器灵敏度** | `scan_zero_auth_routes.py:52` `AUTH_RE` 含**裸 `current_user`**（子串误匹配 `get_current_user`）+ `WINDOW=14` 固定窗口 | 🔴 未开工 |
+
+⭐⭐ **已完结**：变异阳性对照（①已核销）｜ 7 键基线 `74391c86` ｜ 批 2/3 的 401 回归（`a6b14a48`，实测存在
+`test_p1a_batch_operations_auth.py` / `test_p2_q3_batch1_auth.py` / `test_qa_r7_statistics_auth.py` 等专测文件）
+
+### ③ 派单要点（3 项合并为一份清单，避免碎片化打扰）
+⭐ **只做判据形态改造，⛔ 不动既有 13 道门禁判据、不复用 `p1a_import_shadow_check.py`（那是 ⑬b）、不并入 ⑬b**
+⭐ **⑬a 判据必须是运行时形态**：生产 app 启动后 `sys.modules` 无 `core.*` 键
+   ⇒ ⭐ **不得静态 grep**；⭐ **不得用 pytest 夹具**（`conftest.py:29-33` 改 `sys.path` ⇒ 假绿）⇒ 必须 `from backend.main import app`
+⭐ **第 3 项修完基线会变**（修漏检 ⇒ 上升；修误匹配 ⇒ 下降）⇒ 编排方基线 **zero_auth 6 / zero_files 0** 是过去快照，
+   ⭐ **以实跑为准但必须写明变化方向与原因**；⛔ **不得**为让数字回到 6 而放宽判据或扩白名单
+   （白名单是**文件级**：`PUBLIC_ROUTES` 仅 auth.py / share_link.py / billing.py，⛔ **无行级白名单**）
+⭐ 后端全量基线 = **1218 passed / 0 failed / 34 skipped / 2 xfailed**；⛔ 判据变严导致误报时**不得放宽断言**
+⭐ 统一结论文档：`workspace/pricing/§168-三门禁判据收口-qa.md`
+⛔ 阻塞（写 `阻塞说明-P1b-qa.md`）：`inspect.getsource` 对动态类取不到源码 ｜ ⑬a 只能用 pytest 夹具 ｜ 零鉴权上升且无法逐条判定
