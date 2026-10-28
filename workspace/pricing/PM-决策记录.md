@@ -1127,3 +1127,21 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - ⚠️ 若 Daniel 答部署分支 = master → 坏消息（0 迁移 upgrade 必失败）→ 请其确认面板实际分支（交叉核对表已备）
 
 **落点**：P3 四样索取已就绪（含交叉核对表）；归位 merge 演练待 P3 第 3 样（分支+迁移清单）到位后再启动（届时按实际部署分支定向演练，非现在盲演）
+
+## 决策 46 确认附记（2026-10-29 §203 免裁告知——三条确认，零新裁定）
+
+**背景**：@backend `59cd3955`（只读排查清单）核销通过（B 类剩 12 = B1 ai_providers 10 + B4 gsc_auth 2 与 §201.1 一致；B2/B3 已修；B4 假依赖实测与 §198 一致）；GSC 六端点鉴权口径契约（b7f0d48e，166 行）已逐条回答 → 免裁，@backend 已获直接开工授权。
+
+**确认 ①：GSC 专项首批 = 6 端点（非契约原说的 4）** ✅：
+- 契约原口径：connect 强鉴权 / callback 公开 / status optional / sites optional / disconnect 强鉴权 / test 强鉴权 —— 但契约说「本批不改 status/sites」
+- 编排方决定一并做（6 端点一次完工，省一轮）：status 匿名 200 泄露 email/sites、connect/sites 500 假依赖崩溃 = 运行时 3 条在 GSC 专项中一次消解
+- 确认依据：决策 43 Q-d 已选甲方案（Redis state + TTL + 原子消费零迁移），契约与裁定零冲突；前端 gsc.ts 5 方法全走 axios 拦截器带 Authorization 头 ⇒ 强鉴权不断流（契约 Q1 已实测）
+
+**确认 ②：幽灵凭据清理 = 待办登记，本批不删文件** ✅：
+- 删文件 = 一次性运维动作需 Daniel 授权（红线语境下不越权）；改 optional/强鉴权后新连接写真实 id 文件 → 幽灵凭据自然失效
+- 登记为待办（归 @backend/@architect，需 Daniel 授权）
+
+**确认 ③：ai_providers.py GET 读侧一并强制（知悉 + 同意）** ✅：
+- 实跑核实：GET /api/v1/ai/providers（:47）/ {provider_id}（:61）/ {provider_id}/models（:166）均用 get_current_user_optional，返回 provider 配置含 API Key/base_url 视图 → **非无害读** → 决策 43 Q-a「按数据私有性」豁免规则不适用 → 必须强制鉴权
+- 契约 Q1 前端拦截器实测 ⇒ 改强制不断流；与编排方 §201 判据升级一致（静态探针对 GET 全盲 ⇒ GET 越权靠运行时探针 ⇒ 已实测匿名 200 ⇒ 必须修）
+- **12 条全强制（B1 写侧 9 + GET 读侧 3）**——零鉴权批次不再有「读侧是否豁免」悬而未决项
