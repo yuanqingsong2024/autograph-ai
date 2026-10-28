@@ -188,3 +188,19 @@ class TestPostgresBranch:
             assert _has_test_marker(url) is False, f"库名无 test 应为 False：{url}"
         assert _has_test_marker(None) is False
         assert _has_test_marker("") is False
+
+    def test_case_insensitive_url_equal_allowed(self):
+        """⑧ URL 大小写不同但内容一致 → 不 raise（.strip().lower() 比较，语义不敏感）。
+
+        @backend 实现用 .strip().lower() 判相等：大小写差异不构成「不一致」，
+        库名含 test 标识时放行。"""
+        url_lower = "postgresql://u:p@prod-host:5432/ag_test_db"
+        url_upper = "postgresql://u:p@prod-host:5432/AG_TEST_DB"
+        check_reset_safety(
+            sqlite_path=None,
+            db_type="postgresql",
+            alembic_version=None,
+            test_pg_url=url_upper,
+            current_pg_url=url_lower,
+        )  # 无异常 = 通过
+
