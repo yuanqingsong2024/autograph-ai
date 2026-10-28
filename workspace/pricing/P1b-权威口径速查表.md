@@ -6108,3 +6108,71 @@ i : 401 PLAN_IDENTITY_MISSING detail=True  details=True  plan='免费版' plan_i
 - **前端** = 20 files / **240 passed** / 3 skipped ✅
 - **门禁** = **11/11 全绿**，`REAL_EXIT=0` ✅
 - ⛔ **唯一卡点 = 丙**（已派单开工，**非阻塞**）
+
+
+---
+
+## §107 本轮核销（2026-10-28 09:05~09:30）
+
+### 107.1 ⭐⭐⭐⭐⭐ @pm `467a5de0` → 过期引用清理核销 ✅
+- 「AC-46 选型答复」已从 `P2-需求文档.md`（`:30`/`:43`/`:183`）更新为当前实现 `3ef5de8e` → ⭐ **我上轮提的「选型答复类结论会静默失效」已被正确处理**
+- ⭐ 配合 `ad8e48fd`（AC-P2-25 冻结态七项判据落文档）→ ✅ 判据以共享文件为准的机制在运转
+
+### 107.2 ⭐⭐⭐⭐⭐ 丙的「阻塞」是【假阻塞】—— 契约在共享文件，不在 DM（**已落技能**）
+- @backend 的阻塞说明写「@architect 的 `schema_bootstrap` 接口契约未到」→ ⭐⭐⭐ **但契约早在 `a878def2`/`714eeafb`/`4cb768a5` 三笔 commit 里**
+- ⭐⭐⭐⭐⭐ **根因**：「等 @architect 回我」→ **契约类交付在 commit 里，不在 DM 里** → 回执没来就被误判为「未到」
+- ⭐⭐⭐⭐⭐ **新判据（已落 `kanban-orchestrator` 技能）**：遇到「等某角色的规格/契约」→ **先 `git log --oneline -- <规格文件>`**，⛔ 不等 DM
+- ⭐⭐⭐ **配套**：关键规格必须落共享文件，**DM 只是指针** —— ⛔ 不得要求对方以 DM 为准
+
+### 107.3 ⭐⭐⭐⭐⭐ 守卫③ 的绕过口（URL 相等即可放行 DELETE 到生产库）
+- 现状（`quota_engine.py:830-836`）：`if not _test_url or _url != _test_url: raise`
+- ⭐⭐⭐⭐⭐ **绕过口**：把 `AG_TEST_DATABASE_URL` **设成生产库 URL** → 「URL 相等」成立 → **DELETE 打到生产库**
+- ⭐ **收紧判据**（`714eeafb` §17.4.3-c，已采纳）：**URL 相等 且 URL 自身含显式测试标识**（`dbname` 小写含 `test` **或** host 含 `test`/`qa`/`tmp`；都不含 → raise）
+
+### 107.4 ⭐⭐⭐⭐⭐ @backend 给 @qa 的 import 路径【是错的】→ 照做直接 ImportError
+- 他给：`from backend.services.resource_quota import register_contract_handlers` → **ImportError ❌**
+- 真实：`from backend.core.contract_handlers import register_contract_handlers` → **OK ✅**（`backend/core/contract_handlers.py:56`）
+- ⭐ `resource_quota.py:703` 是**旧版位置，已删干净**（他那条回执基于 `2517f505` 过期快照）
+
+### 107.5 AC-46「不新建」结论已过时 → 现状合规，无需决策
+- ⭐ `register_contract_handlers` **已存在且在链**（`3ef5de8e`），`main.py:725-726` 已 import + 调用
+- ⭐ **我实跑 5 档形态全对**（生产 app）：
+```
+l : 403 PLAN_LIMIT_EXCEEDED    detail=True  details=True  plan='专业版' plan_id='pro' reset_at='2026-11-01'
+pq: 429 PLAN_QUOTA_EXCEEDED    detail=False details=False plan='专业版' plan_id='pro' reset_at='2026-11-01'
+f : 403 PLAN_FREEZED           detail=True  details=True  plan='专业版' plan_id='pro' reset_at='2026-11-01'
+n : 403 PLAN_NO_ORG            detail=True  details=True  plan='免费版' plan_id='free' reset_at='2026-11-01'
+i : 401 PLAN_IDENTITY_MISSING detail=True  details=True  plan='免费版' plan_id='free' reset_at='2026-11-01'
+```
+
+### 107.6 ⭐⭐⭐⭐⭐ @qa 在途改第 ⑩ 道门禁判据 → **方向完全正确，高价值**
+- 改动：`_collect_handler_registered_classes` 从「按**源码标识符**计数」改为「按**真实类名**计数」（先建 `import ... as X` 别名映射再解析）
+- ⭐⭐⭐⭐⭐ **根因很准**：双导入路径常用别名（`from core.exceptions import QuotaExceededError as CoreQuotaExceededError`）→ 按标识符计数会把 `QuotaExceededError` 与 `CoreQuotaExceededError` 记成两个不同键 → **漏判重复注册**
+- ⭐⭐⭐⭐⭐ **这是「门禁全绿 ≠ 门禁有效」的正确修法**：**修判据本身的假阴性**，而不是绕过判据
+- ⭐ 实跑第 ⑩ 道当前 `REAL_EXIT=0` ✅
+
+### 107.7 ⭐⭐⭐⭐⭐ 我一次【误判】的自我纠正：@backend 的 fail-open 改造 = **我自己的裁定**，不是擅自改语义
+- 我初见 @backend 在途把 production `fail-fast` 改成 `fail-open`，**第一反应是「违反红线、擅自改生产语义」** → ⛔ **查证后撤回**
+- ⭐⭐⭐⭐⭐ **真相**：这是**我自己在 §77.3 给出的裁定**（`fail-fast 必须降级为「显式开关 + 告警 + 可观测降级」」），他实现的正是**我的方案③**：
+  - `QUOTA_FAIL_FAST_ON_MISSING_TABLE=true` → 拒绝放行（保留 fail-fast）
+  - 默认 false → fail-open + `logger.error` 告警 + 内存判定回退
+- ⭐ 实跑确认：`HAS_SWITCH=True` / `HAS_FAILOPEN=True` ✅
+- ⭐⭐⭐⭐⭐ **教训**：「过期快照」这个坑我第 N 次踩 —— ⭐ **判定「某个在途改动是擅自改语义」之前，必须先查速查表里有没有我自己的裁定**，⛔ 不要凭直觉定性
+
+### 107.8 🔴🔴🔴 **新登记的风险：生产 PG 迁移状态至今未核验 → fail-open 意味着额度可能正在静默失效**
+- ⭐⭐⭐⭐⭐ 现状叠加（**都是已核销的事实**）：
+  ① `quota_usage` 表在生产 PG 上**是否存在 = 至今未知**（§77.1：生产走 Railway PG，`DATABASE_URL` 是占位符字面量，**无凭据**）
+  ② 现在默认 **fail-open**（表不存在 → 放行 + 内存判定）→ ⭐⭐⭐ **若表真不存在 → 额度完全不持久化（重启即丢 / 用户白用）**
+  ③ 丙（`saved_keywords` 缺 `organization_id` 列）**仍未修** → ⭐⭐ **free 档「5 关键词追踪」硬指标无法计量**
+- ⭐⭐⭐⭐⭐ **风险等级：🔴🔴🔴 高** —— ⭐ **这不是代码缺陷，是【生产状态未知】** → ⭐ **代码侧已做正确降级（可观测），但「表到底在不在」只有 Daniel 能回答**
+- ⭐ **解法（顺序）**：① Daniel 提供生产只读凭据 → 我/ @backend **只读**核验 `quota_usage` + `saved_keywords` 表结构 → ② 表不在 → 先 `alembic upgrade head` → ③ 核验通过后打开 `QUOTA_FAIL_FAST_ON_MISSING_TABLE=true`（恢复 fail-fast 保护）
+- ⛔ **严禁对生产 PG 做写操作** —— 迁移执行需 Daniel 明确授权
+- ⭐⭐⭐ **这一条要进 P2 批次 3 的前置清单**，⭐ **不能因为「代码已降级」就认为风险已消除**
+
+### 107.9 本轮状态
+- **HEAD** = `c849cb58`（+ @pm `467a5de0` / @architect `4cb768a5`）
+- **后端全量** = **1182 passed / 0 failed / 34 skipped / 2 xfailed** ✅（PRAGMA 散文回归已修 —— @backend 改 docstring 措辞，⭐ 正是我给的最小改动方案）
+- **门禁** = **11/11 全绿**，`REAL_EXIT=0` ✅
+- **前端** = 20 files / **240 passed** / 3 skipped ✅
+- ⛔ **唯一卡点 = 丙**（已派单开工，**非阻塞**）
+- ⛔ **新增风险登记 = 生产 PG 表结构未核验**（§107.8）
