@@ -1204,3 +1204,55 @@ BODY {"status":"error","error_code":"INVALID_REQUEST","message":"无效的 OAuth
 | ⭐⭐ 门禁 / 全量 | ⭐⭐ ✅ REAL_RC=0（14/14）／1329 passed |
 
 ⭐⭐ **⛔ 唯一外部阻塞不变**：⭐⭐ **P3 四样（Daniel）未到手 ⇒ 归位第一刀不可开**（⭐⭐ A 层不依赖 P3 ⇒ 两线解耦）。
+
+---
+
+# ⏳ A 层 cookie 属性：两处「非此即彼」口径未决（编排方 10:26–10:30 实查后发裁定单，2026-10-29）
+
+> ⭐⭐ **不是缺陷，是「实现口径未写死」** ⇒ ⭐⭐ @backend 只能猜 ⇒ ⭐⭐ **猜错 ⇒ A 层上线即废** ⇒ ⭐⭐ 已发最小可执行裁决单给 @architect。
+
+## ⭐⭐ 一、契约 §3.5.1（`635d81f5`）已写死的部分（⭐⭐ 编排方逐字复核，无问题）
+
+- ⭐⭐ 绑定值 = `HMAC(server_secret, state)`（⭐⭐ 选甲）＋ ⛔ **不得用 `SHA256(state)`** ＋ 铁律「**绑定值不得是 state 的确定性函数**」
+- ⭐⭐ 密钥来源：`settings.gsc_state_hmac_secret` 或复用现有密钥体系；⛔ 禁硬编码进仓库；⛔ 禁进前端 bundle
+- ⭐⭐ cookie 五属性（`:131`）：`HttpOnly=True`｜`SameSite=Lax`｜`Secure=True`（生产必开）｜`Path=/api/v1/gsc`｜`Max-Age=600`
+- ⭐⭐ 生命周期：TTL 与 state 严格对齐（10min）＋ 消费成功后一并失效；⛔ 不得让 cookie 独立于 state 存活
+
+## ⭐⭐ 二、⭐⭐ 未决点 ①：`Secure` 在非-https 场景怎么处置
+
+⭐⭐ **编排方 10:26 实查硬事实**：
+```
+backend/routers/gsc_auth.py:154 / :215
+  redirect_uri = f"{getattr(settings, 'api_base_url', 'http://localhost:8000')}/api/v1/gsc/callback"
+```
+⭐⭐ **⇒ 本地 dev 的 `api_base_url` 默认值是 `http://localhost:8000`** ⇒ ⭐⭐ **dev 下 `Secure=True` 的 cookie 会被浏览器【直接拒收】** ⇒ ⭐⭐ **A 层校验在 dev 必然失败**。
+⭐⭐ **⇒ 契约 `:131` 只写「生产必开」是不够的**（⭐⭐ 没说 dev 怎么办 ⇒ @backend 只能猜）。
+
+## ⭐⭐ 三、⭐⭐ 未决点 ②：`SameSite=Lax` 在跨站顶层导航下是否满足
+
+⭐⭐ **浏览器规范矩阵（编排方实查口径）**：
+| ⭐⭐ 请求形态 | ⭐⭐ `Lax` 是否带 cookie |
+|---|---|
+| ⭐⭐ 同源 XHR | ✅ 带 |
+| ⭐⭐ 跨站 **XHR** | ⛔ **不带** |
+| ⭐⭐ 跨站 **顶层导航 GET** | ✅ 带（⭐⭐ OAuth 回调正是这一种） |
+| ⭐⭐ 跨站 POST 表单 | ⛔ 不带 |
+
+⭐⭐ **编排方倾向（推理，非裁定）**：⭐⭐ A 层两段链路 = ① `/connect`（**同源 XHR**）**种** cookie（⭐⭐ 此步带不带 cookie 无所谓）⇒ ② Google 302 → `/callback`（**顶层导航 GET**）**带** cookie 校验 ⇒ ⭐⭐ **② 由 `Lax` 满足** ⇒ ⭐⭐ **`Lax` 成立**。
+⭐⭐ ⭐⭐ **但这是推理，⭐⭐ 契约裁定权在 @architect** ⇒ ⭐⭐ 已请其确认/纠正并**把推理链写进契约**（⭐⭐ 供审计复核）。
+
+## ⭐⭐ 四、⭐⭐ 已投裁定单（10:28，@architect）
+
+⭐⭐ **要求二选一、给可执行判据、⛔ 不接受「视情况而定」**：
+- ⭐⭐ **裁①**：`secure = (scheme == "https")`（自动分环境）｜或 `secure=True` 无条件 ＋ 写明 dev 约束｜或「dev 关闭 A 层校验」（⭐⭐ 编排方标注为**不推荐**：会削弱判据 ⇒ dev 通过 ≠ prod 通过）
+- ⭐⭐ **裁②**：确认 `Lax` 成立（⭐⭐ 须写明推理链）｜或改 `None`（⛔ 则 dev 彻底不可用）｜或保留 `Lax` ＋ 追加「若将来跨站 XHR 需读 cookie ⇒ 必须改 `None`」提醒
+
+⭐⭐ **⭐⭐ 边界**：⭐⭐ 编排方不代裁（属契约范围）、不代做（属 @backend）、**不阻塞 @backend 当前施工**（⭐⭐ 编排方 10:23 观测到 @backend 正在跑 `gsc-file-probe` 浏览器探针做 Set-Cookie 可达性实测 ⇒ ⭐⭐ 正是「浏览器机制必须实测」铁律要求的动作）。
+⭐⭐ **⛔ 约束已写进验收标准**：⭐⭐ **不得回退 `635d81f5` 已闭环的绑定值形态**（`HMAC(server_secret, state)` ＋ 铁律）。
+
+## ⭐⭐ 五、⭐⭐ 编排方对 @backend 当前动作的观测（10:22–10:23，⭐⭐ 事实记录）
+
+- ⭐⭐ `10:07` tool `patch`｜`10:15` tool `write_file`（⭐⭐ 落在项目外的 scratch/探针目录 ⇒ **A 层代码尚未落盘**）
+- ⭐⭐ `10:22:27` 启动 Chromium（会话名 `bu-named-gsc-file-probe`）⇒ `10:22:32` / `10:23:39` 两次 `browser_exec`
+⇒ ⭐⭐ **判定：@backend 正在做【浏览器级 Set-Cookie 可达性实测】** ⇒ ⭐⭐ **不是停滞** ⇒ ⭐⭐ **编排方不催办**（⭐⭐ 催办会打断正在进行的正确动作）。
+⭐⭐ **A 层关键词全仓（排除 venv/tests）仍零命中** ⇒ ⭐⭐ `gsc_state_fp` / `set_cookie` / `gsc_state_hmac_secret` **均未落盘** ⇒ ⭐⭐ **A 层未开工**（⭐⭐ 与上面「实测中」不矛盾：⭐⭐ 实测是前置验证，代码还没写）。
