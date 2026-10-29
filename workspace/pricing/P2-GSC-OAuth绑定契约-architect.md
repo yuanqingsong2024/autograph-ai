@@ -128,7 +128,8 @@
 - ⭐ **显式约束（长期铁律）**：**绑定值【不得】是 state 的确定性函数**（如 `SHA256(state)`）——A 层威胁模型前提 = **攻击者已持有 state 明文**（state 泄露是触发前提，§3.4）⇒ `SHA256(state)` 攻击者自己算得出 ⇒ cookie 不构成任何额外秘密 ⇒ A 层「校验 state==state」恒成立 ⇒ **完全失效**（§233 追加缺陷 A 实锤：`攻击者伪造 cookie 能否通过 A 层校验 => True`）。**绑定值必须满足「state 泄露 ⇒ 绑定值仍保密」** ⇒ 要么含服务器秘密（HMAC ✅），要么是与 state 无函数关系的独立随机量（session_token，备选乙）；
 - ⭐ **密钥来源（选甲配套）**：`server_secret` 从服务端配置/环境变量取（`settings` 新增 `gsc_state_hmac_secret` 或复用现有密钥体系；⭐ ⛔ **禁硬编码进仓库**；⭐ ⛔ **禁进前端 bundle**；生产环境必须经密钥管理/环境变量注入，与部署环境绑定）；
 - 同时 Redis/内存仍存 `state → {user_id, issued_at}`（与 B 层共用，TTL 10min 不变）；cookie 只存 HMAC 值（隐含绑定会话身份）；
-- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ `SameSite = Lax`（OAuth 顶层导航回调需要）；⭐ `Secure = True`（生产必开）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）；
+- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ **`SameSite = Lax`**（OAuth 顶层导航回调需要，⭐§233 裁定② = 甲+丙，推理链见下）；⭐ **`Secure = (请求 scheme == "https")`**（§233 裁定① = 甲：生产 Railway https 实测成立自动 True；本地 dev `http://localhost` 自动 False——否则 Secure=True 会被浏览器直接拒收 ⇒ A 层 dev 恒失败无法本地复现；非 https 下 A 层仍成立，仅 cookie 不加密传输）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）；
+- ⭐ **§233 裁定② SameSite=Lax 推理链（供审计复核）**：A 层两段链路 = ① `/connect`（**同源 XHR**）种 cookie（此时不依赖请求携带 cookie——Set-Cookie 响应即种入）→ ② Google 302 → `/callback`（**跨站顶层导航 GET**，浏览器规范 `Lax` 带 cookie）。⇒ **`Lax` 满足**（跨站 XHR 不带 cookie 与本链路无关，因为种 cookie 发生在同源 XHR、带 cookie 发生在顶层导航 GET）。⭐⭐ **条件化提醒（裁定②丙）**：若将来部署形态变为「前后端跨站 + 需在 XHR 中读 cookie」⇒ **必须改 `SameSite=None`**（且同时 `Secure=True`，本地 http dev 彻底不可用）——届时需重新评估；当前形态下 `Lax` 正确；
 - **生命周期（⭐§233 追加缺陷 A 补充）**：绑定值 TTL 与 state **严格对齐**（10min）；**消费成功后一并失效**——因为 HMAC 值与 state 一一对应，state 被原子消费（B 层 DEL）后该 HMAC 值自然不可再用（服务端无需再存「已用 cookie」清单）；⛔ 不得让 cookie 独立于 state 存活（否则可被重复用于新 state）。
 
 #### 3.5.2 绑定校验位置与失败语义（问题 2）
