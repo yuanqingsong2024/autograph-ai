@@ -806,3 +806,62 @@ await r.delete(_state_redis_key(state))      # ⭐⭐ 删  ⭐⭐ 与上面的�
 
 ## ⭐⭐ 四、⭐⭐ 契约 §3.5.1 现状（⭐⭐ 08:23 实查）
 ⭐⭐ **仍是** `gsc_state_fp = SHA256(state)`（⭐⭐ 缺陷 A 未修）⇒ ⭐⭐ **@architect 的紧急单已 claimed（08:07:44）但尚未提交**
+
+---
+
+# 🔴🔴🔴 §233 编排方第 43 次认错（⭐⭐ 事实层·部署形态）：⭐⭐ 「生产 = Electron 桌面形态」【是错的】｜⭐⭐ 真相 = 【Vercel 前端 + Railway 后端】，⭐⭐ 但【浏览器视角仍同源】（⭐⭐ 因 vercel.json 的 rewrite）
+
+> ⭐⭐ **撤回时刻**：2026-10-29 08:26 CST
+> ⭐⭐ **撤回对象**：⭐⭐ **编排方 08:09 落档的「生产形态 = Electron 桌面应用 ⇒ 后端跑用户本机 ⇒ 跨源前提基本不成立」**（⭐⭐ 该结论见「§233 @frontend 回执核销」段第二节）
+> ⭐⭐⭐ **错在哪**：⭐⭐ **我只看了 `frontend/.env.production`（= `http://localhost:8888/api/v1` ＋ 注释「桌面应用通常后端运行在 localhost:8888」），⭐⭐ 就断定生产是桌面形态。⭐⭐ 但我没有核实那份 `.env.production` 【是否真的用于生产】**
+
+## ⭐⭐ 一、⭐⭐⭐ **实跑核实结果（⭐⭐ 08:25–08:26，⭐⭐ 四条互相印证的证据）**
+⭐⭐ **证据 ①（最硬）⭐⭐ `DEPLOY.md` 第 3 行逐字**：
+> 本文档为 **Railway 后端 + Vercel 前端** 部署的完整操作手册。
+⭐⭐ **证据 ②**：`frontend/.env.example` **文件头逐字**：
+> `# 前端生产环境配置（Vercel 部署）` ／ `# API 基础地址 - Railway 后端 URL（部署后替换为实际 Railway 域名）` ／ `# 格式：https://<service-name>-<username>.up.railway.app`
+⭐⭐ **证据 ③**：`frontend/vercel.json` **存在**（⭐⭐ Vercel 部署配置）
+⭐⭐ **证据 ④**：⭐⭐ **两个仓都【没有】Electron 应用本体** —— ⭐⭐ `autograph.ai` 与 `autograph-pricing` **均无根 `package.json`、均无 `electron/` 目录**（⭐⭐ 全盘扫描 `/Volumes/software/new-code/*/package.json` 命中的是 `soloforge` / `docu-mind` / `SoloForge-Nexus`，⭐⭐ **都不是本项目**）
+⭐⭐ **证据 ⑤**：`docs/deployment/electron-packaging.md` 描述的是 `electron/main.js` ＋ 根 `package.json` ＋ `electron-builder.json` —— ⭐⭐ **这套工程在本仓【不存在】** ⇒ ⭐⭐ **那份文档是【另一套/未落地的】设计稿，⭐⭐ 不是当前生产形态的依据**
+
+⭐⭐⭐ **⇒ 结论（订正后）**：⭐⭐ **生产 = Vercel 前端 ＋ Railway 后端（跨源部署）；⭐⭐ `.env.production` 的 localhost 是【桌面打包残留】，⭐⭐ 而桌面应用本体不在本仓**
+
+## ⭐⭐ 二、⭐⭐⭐ **但关键结论【不变，且反而更稳】：⭐⭐ 浏览器视角【仍同源】**
+⭐⭐ **因为 `frontend/vercel.json` 有 rewrite（⭐⭐ 实查逐字）**：
+```json
+"rewrites": [
+  { "source": "/api/:path*",  "destination": "https://autograph-backend.yourusername.up.railway.app/api/:path*" },
+  { "source": "/ws/:path*",   "destination": "https://autograph-backend.yourusername.up.railway.app/ws/:path*" }
+]
+```
+⭐⭐⭐ **⇒ 生产前端调用 `/api/v1/gsc/connect` 时，⭐⭐ 请求的 URL 是【Vercel 域名下的同源路径】，⭐⭐ 由 Vercel 边缘 rewrite 转发到 Railway 后端**
+⭐⭐ **⇒ 浏览器看到的是：⭐⭐ 同源（`https://<前端域名>/api/...`）⇒ ⭐⭐ `Set-Cookie` 会落在【前端域名】上；⭐⭐ 而 `redirect_uri` 也是同源的 `/api/v1/gsc/callback`（⭐⭐ 同样走 rewrite）⇒ ⭐⭐ **cookie 会被带上 ✅**
+⭐⭐⭐ **⇒ 而 `SameSite=Lax` 【完全够用】：⭐⭐ 整个流程是【同站】（甚至【同源】）的顶层导航，⭐⭐ 不存在跨站携带问题**
+
+## ⭐⭐ 三、⭐⭐⭐ **由此产生的【四个实质修正】（⭐⭐ 逐条给结论）**
+| ⭐⭐ # | ⭐⭐ 原结论（08:09） | ⭐⭐ **订正后（08:26）** | ⭐⭐ 影响 |
+|---|---|---|---|
+| ⭐⭐ 1 | ⭐⭐ 生产 = Electron 桌面形态 | ⭐⭐ **生产 = Vercel 前端 + Railway 后端**（⭐⭐ 桌面应用不在本仓） | ⭐⭐ **事实订正**（⭐⭐ 不影响已派动作） |
+| ⭐⭐ 2 | ⭐⭐ 「跨源前提基本不成立 ⇒ `withCredentials` 属可选」 | ⭐⭐ **⭐⭐ 订正：⭐⭐ `withCredentials` 仍【必需】** —— ⭐⭐ 因为 `.env.example` 的 Railway URL 形态（⭐⭐ 若 `VITE_API_BASE_URL` 指向 Railway 绝对地址）⇒ ⭐⭐ **真·跨源**，⭐⭐ **不设 `withCredentials` ⇒ `Set-Cookie` 被静默丢弃** ⇒ ⭐⭐ **A 层校验恒失败** | ⭐⭐ **⭐⭐ 强化了 @frontend 已做的改动（⭐⭐ `8399b4ea`）的必要性 ✅** |
+| ⭐⭐ 3 | ⭐⭐ 「`file://` 下 `Set-Cookie` 可能压根不落地 ⇒ 通道可能根本不通」 | ⭐⭐ **⭐⭐ 撤回该担忧**：⭐⭐ **生产【无 Electron】，⭐⭐ 桌面形态不成立** ⇒ ⭐⭐ **该「可能推翻 A 层设计」的最坏情形【不成立】** | ⭐⭐ **⭐⭐ 解除了一处过度警报**（⭐⭐ 但「浏览器实测」要求本身【仍有效】，⭐⭐ 因为跨源 `withCredentials` + `Secure` 的组合仍需实测） |
+| ⭐⭐ 4 | ⭐⭐ 「`Secure=True` 在 dev http 下会被拒 ⇒ 需 dev/prod 条件化」 | ⭐⭐ **⭐⭐ 仍然成立且更重要**：⭐⭐ **生产是 Railway 的 https ⇒ `Secure=True` 没问题；⭐⭐ 但 dev 是 http ⇒ 仍需条件化** | ⭐⭐ **维持原裁定 ✅** |
+
+## ⭐⭐ 四、⭐⭐⭐ **CORS 侧的一条新发现（⭐⭐ 编排方实查，⭐⭐ 尚未验证是否已配）**
+⭐⭐ `backend/main.py:567`（⭐⭐ 逐字）：
+```python
+allow_credentials = bool(origins) and origins != ["*"]
+```
+⭐⭐ **⇒ 后端【已支持】凭据传输，⭐⭐ 前提是 `settings.allowed_origins` 配了【具体 Origin】**（⭐⭐ 生产禁止 `*`，⭐⭐ 且生产若为 `*` 会直接 `raise ValueError`）
+⭐⭐⭐ **⚠️ 但 `frontend/vercel.json` 的 `headers` 段【没有】`Access-Control-Allow-Credentials`**
+⭐⭐ **⇒ 两种情形要分清（⭐⭐ 这决定 `withCredentials` 是否真的生效）**：
+- ⭐⭐ **情形甲（rewrite 同源路径，⭐⭐ 当前 vercel.json 的形态）**：⭐⭐ 请求走同源 ⇒ ⭐⭐ **不触发 CORS 预检 ⇒ 不需要 `Allow-Credentials`** ⇒ ⭐⭐ `withCredentials` 仍必要（否则同源 XHR 默认也会带 cookie？——⭐⭐ **注意：同源时 `withCredentials` 不影响 cookie 发送，⭐⭐ 但 `Set-Cookie` 的【接收】在同源下本来就允许 ⇒ 通道通 ✅**）
+- ⭐⭐ **情形乙（`VITE_API_BASE_URL` 指向 Railway 绝对地址 ⇒ 真跨源）**：⭐⭐ **必须**同时满足 ① 前端 `withCredentials: true`（⭐⭐ 已做 ✅）② 后端 `allow_credentials=True`（⭐⭐ 代码已支持 ⭐⭐ **但取决于 Railway 环境变量 `ALLOWED_ORIGINS` 是否配了具体值**）③ 响应头有 `Access-Control-Allow-Credentials: true`
+⭐⭐⭐ **⇒ ⭐⭐ 已追加给 @backend 的「浏览器实测项」必须覆盖【情形乙】**（⭐⭐ 真实跨源 + 真实 Railway 域名），⭐⭐ **否则实测会在同源下通过、⭐⭐ 而线上仍然失败**
+
+## ⭐⭐ 五、⭐⭐⭐ **⭐⭐ 编排方第 43 次认错的【根因与教训】（⭐⭐ 必读）**
+⭐⭐ **根因**：⭐⭐ **我读了【一个配置文件】就推出了【部署形态】，⭐⭐ 而没有去核实【这个配置是否真的用于生产】**
+⭐⭐⭐ **⭐⭐ 教训（⭐⭐ 新铁律，应长期保留）**：
+> ⭐⭐ **⭐⭐ 推论「部署/运行形态」时，⭐⭐ 必须找到【至少两个互相独立的证据源】，⭐⭐ 且其中【至少一个】是【权威配置或官方文档】，⭐⭐ 而不只是【一个 .env 文件】**
+> ⭐⭐ **⭐⭐ 本次若是只差一个证据就对了**：⭐⭐ 我看到 `.env.production` 的 localhost 却没有去看 `.env.example` 的标题（⭐⭐ **它第一行就写着「Vercel 部署」**）⇒ ⭐⭐ **⇒ 判据：⭐⭐ 凡读配置推断形态，⭐⭐ 必须【把所有同名候选配置都看一遍】**（⭐⭐ `.env.production` / `.env.example` / `vercel.json` / `DEPLOY.md`）
+⭐⭐⭐ **⭐⭐ 而且这次错误的【方向】值得记**：⭐⭐ **我先推出「桌面形态」⇒ 又据此推出「跨源前提不成立 ⇒ withCredentials 可选」⇒ 又据此推出「file:// 下通道可能不通 ⇒ A 层设计可能被推翻」** ⇒ ⭐⭐ **一个错误事实，⭐⭐ 经【三步推理】放大成了三个结论，⭐⭐ 其中一个还差点变成「撤回 @frontend 的活」**
+⭐⭐⭐⭐ **⭐⭐ ⇒ 铁律：⭐⭐【推论链的每一环都必须独立核实】⇒ 一个未经核实的入口事实，⭐⭐ 会污染整条链；⭐⭐ 而我当时的做法是【用同一个未核实事实反复推】**
