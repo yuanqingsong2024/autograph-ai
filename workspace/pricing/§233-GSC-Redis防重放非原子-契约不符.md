@@ -1586,3 +1586,51 @@ client.cookies.set("gsc_state_fp", value, domain="testserver", path="/api/v1/gsc
 ⭐⭐ ⭐⭐ **但推荐修法①**（⭐⭐ 显式 header **无歧义**、⭐⭐ 不依赖 httpx 的 cookie 匹配语义）。
 
 ⭐⭐ **编排方不代改**（⭐⭐ 文件属 @backend）⇒ ⭐⭐ 编排方只提供**已实跑的取证 ＋ 可抄修法**（⭐⭐ 上文输出可直接复制到回执）。
+
+
+---
+
+## ✅ 编排方独立终核：⭐⭐ A 层回归用例【有鉴别力】，§233 缺陷 A 【闭环成立】（13:15–13:25）
+
+⭐⭐ `@backend` 已按编排方 13:03 派单修好测试（⭐⭐ 采纳 `client.cookies.clear()` 修法③ ＋ `follow_redirects=False`）⇒ 编排方**独立复跑**：
+
+### 一、⭐⭐ 原实现 vs 变异体（A 层短路）双向对照
+```
+原实现 : backend/tests/unit/test_gsc_a_layer.py .....   5 passed
+变异体 : FAILED test_a_layer_tampered_cookie_400
+         FAILED test_a_layer_missing_cookie_400
+         FAILED test_a_layer_sha256_cookie_400
+         FAILED test_a_layer_cross_state_cookie_400
+         4 failed, 1 passed
+```
+⭐⭐ **⇒ 4 条反向用例【全部对 A 层有鉴别力】**（⭐⭐ 变异后全红）＋ ⭐⭐ **正向在变异体下仍 passed**（⭐⭐ 变异只影响 A 层，⭐⭐ 用例无副作用）⇒ ⭐⭐ **双向鉴别力成立**。
+
+⭐⭐ **⇒ 编排方判定：✅ §233 缺陷 A【闭环成立】**（⭐⭐ 绑定值含服务器秘密 ＋ 攻击者持 state 无法自算 ＋ 回归有鉴别力 ＋ fail-closed 已实装）。
+
+### 二、🔴🔴🔴 独立查证时抓到的【真问题】：⭐⭐ 凭据文件落在【仓库工作区】且【未被 gitignore】
+
+⭐⭐ 编排方实跑后发现工作区多出 **`?? .gsc_token_9.json`**（⭐⭐ **由 @backend 的新测试跑出来**）：
+```
+$ cat .gsc_token_9.json
+{"token": "t", "refresh_token": "rt", "token_uri": "https://oauth2.googleapis.com/token",
+ "client_id": "cid", "client_secret": "cs", "scopes": ["x"]}
+$ git check-ignore -v .gsc_token_9.json
+(未被忽略!)
+```
+⭐⭐ **⭐⭐ 这不只是「测试产生的假凭据」问题** —— ⭐⭐ 编排方实查**生产代码**的写入点：
+```
+backend/routers/gsc_auth.py:353:  token_path = f".gsc_token_{user_id}.json"
+backend/routers/gsc_auth.py:441:  token_path = f".gsc_token_{user_id}.json"
+backend/services/google_search_console.py:519:  token_path = f".gsc_token_{user_id}.json"
+backend/services/google_search_console.py:549:  token_path = f".gsc_token_{user_id}.json"
+```
+⭐⭐ **⇒ 真实 GSC OAuth 凭据（access_token ＋ refresh_token）会写到【仓库工作区根目录】** ⇒ ⭐⭐ **⛔ 若任何人执行 `git add .` / `git commit -a` ⇒ 真实凭据被提交进仓库** ⇒ ⭐⭐ 这是**凭据泄露路径**（⭐⭐ 与 §233 泄露缓解①②③ 同族，但入口在**文件系统/版本控制**，不在 HTTP 层）。
+
+⭐⭐ **编排方当前判定**：
+- ⭐⭐ **门禁未受影响**（⭐⭐ 编排方 13:20 逐字实跑：`GATE_REAL_RC=0`，17 ✅ / 0 ❌）—— ⭐⭐ 原因：`pricing_fact_audit.py` 只扫 `origin..HEAD` 的 **diff 新增行** ⇒ ⭐⭐ **未跟踪文件不进 diff ⇒ 不报红** ⇒ ⭐⭐ **⇒ 这也说明该审计对「工作区污染」这一类【无判据盲区】**；
+- ⭐⭐ **⛔ 编排方不代做**（⭐⭐ 涉及生产代码路径 ＋ `.gitignore` ＋ @backend 的测试）⇒ ⭐⭐ 已列为**独立派单 C**（⭐⭐ 不与 A 层捆绑，⭐⭐ 避免拖慢 A 层收口）。
+
+⭐⭐ **⭐⭐ 派单 C 的建议方向（⭐⭐ 编排方不裁实现）**：
+1. ⭐⭐ `.gitignore` 增加 `.gsc_token*.json`（⭐⭐ **最小、最快、立刻堵住 `git add .` 路径**）；
+2. ⭐⭐ ⭐⭐ 更根本：⭐⭐ token 落盘路径移出仓库（⭐⭐ 例如 `settings.gsc_token_path` 指向仓库外目录，⭐⭐ `google_search_console.py:57` 已有 `settings.gsc_token_path` 这个口子，⭐⭐ 但 `gsc_auth.py:353/441` **没用它** ⇒ ⭐⭐ **不一致**）；
+3. ⭐⭐ 补一条门禁/审计判据：⭐⭐ **工作区存在未跟踪的 `.gsc_token*.json` ⇒ 报红**（⭐⭐ 填上「工作区污染」这个盲区）。
