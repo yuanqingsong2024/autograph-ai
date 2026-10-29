@@ -10406,3 +10406,29 @@ api_base_url in model_fields? False
 ⭐⭐ **⭐⭐ 附带闭环的生产可用性缺陷（B-2）**：⭐⭐ `redirect_uri` 恒 = `http://localhost:8000/...` ⇒ ⭐⭐ **生产 Google 必然 `redirect_uri_mismatch` ⇒ GSC 绑定在生产完全不可用** ⇒ ⭐⭐ 修法 = `Settings` **显式声明** `api_base_url`（⭐⭐ 根因：`extra="ignore"` ⇒ 未声明字段的 env 被静默丢弃）＋ 生产注入。
 
 ⭐⭐ **验收鉴别力 6 条（编排方独立复跑变异）**：⭐⭐ 正向须通｜①篡改 cookie⇒400｜②不带 cookie⇒400｜③⭐⭐**用 `SHA256(state)` 当 cookie⇒400（缺陷 A 靶心·这条绿则 A 层完全无效）**｜④HMAC 对但 state 不匹配⇒400｜⑤⭐⭐`api_base_url` 缺失/非法 ⇒ **必须 fail-closed**｜⑥设 `API_BASE_URL=https://…` ⇒ `redirect_uri` 必须变 https。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 12:00–12:10 CST）——⭐⭐ `Secure` 的 fail-closed 有个「字面实现就绕过」的真陷阱
+
+⭐⭐ **@backend 已开工**：⭐⭐ 在途新增 `Settings.api_base_url` ＋ `Settings.gsc_state_hmac_secret`（⭐⭐ **字段名与 @architect `0b85a0bd` 裁定完全一致** ⇒ 两线对齐零返工）。
+
+⭐⭐ **✅ B-2 根因已闭环（编排方 12:00 实跑）**：⭐⭐ `默认(无env) ⇒ api_base_url=''` ｜ `注入后 ⇒ 'https://x.up.railway.app'` ⇒ ⭐⭐ **env 注入真的生效了**（⭐⭐ 对照 §233 证伪：声明前被静默丢弃）。
+
+⭐⭐ **🔴🔴 真陷阱（编排方 12:05 实跑取证）**：⭐⭐ `api_base_url` 默认值 = `""` ⇒ ⭐⭐ 契约原文 `Secure = (parse_url(api_base_url).scheme == "https")` **照字面写** ⇒ `urlparse("")` → scheme `""` → `"" == "https"` → **`False`** ⇒ ⭐⭐ **零报错零告警**。
+| ⭐⭐ 输入 | ⭐⭐ 字面实现 | ⭐⭐ fail-closed 实现 |
+|---|---|---|
+| ⭐⭐ `""` | ⭐⭐ `False`（无报错⇒静默回落） | ⭐⭐ **报错：未配置** |
+| ⭐⭐ `http://localhost:8000` | ⭐⭐ `False` | ⭐⭐ `False` |
+| ⭐⭐ `https://x.up.railway.app` | ⭐⭐ `True` | ⭐⭐ `True` |
+| ⭐⭐ `not-a-url` | ⭐⭐ `False`（无报错） | ⭐⭐ **报错：scheme 非法** |
+| ⭐⭐ `ftp://x` | ⭐⭐ `False`（无报错） | ⭐⭐ **报错：scheme 非法** |
+
+⭐⭐ **危害（生产两个后果同时发生、都无告警）**：① **安全降级** ⇒ cookie 不带 `Secure`（明示可被中间人读取）；② **功能失效** ⇒ `redirect_uri` = `"/api/v1/gsc/callback"`（**无 host！**）⇒ Google 直接拒绝 ⇒ ⭐⭐ 且发生在生产。
+
+⭐⭐ **⇒ 契约要的是 fail-closed【语义】，不是「照字面算个 scheme」** ⇒ ⭐⭐ 实现必须显式区分「合法 http/https」与「缺失/非法」⇒ ⭐⭐ ⛔ 不能只靠 `scheme == "https"` 判定。
+
+⭐⭐ **可抄修法（编排方 12:05 实跑验证通过）**：`resolve_secure_flag(base_url)` ⇒ 空 ⇒ raise；scheme ∉ (http, https) ⇒ raise；否则 `scheme == "https"`。⭐⭐ **配套**：`redirect_uri` 必须用**同一个已校验值**拼接（⭐⭐ ⛔ 不得再用 `getattr(..., 'http://localhost:8000')` 静默兜底 —— ⭐⭐ **实查 `gsc_auth.py:157/:218` 当前仍是该写法** ⇒ 验收时逐条查）。
+
+⭐⭐ **验收鉴别力 8 条**（⭐⭐ 原 6 条 ＋ 新增②条）：⭐⭐ 正向｜①篡改 cookie⇒400｜②不带 cookie⇒400｜③⭐⭐**`SHA256(state)` 当 cookie⇒400（缺陷 A 靶心·这条绿则 A 层完全无效）**｜④HMAC 对但 state 不匹配⇒400｜⑤⭐⭐**`api_base_url` 缺失/非法 ⇒ 必须 fail-closed（不得静默算出 `Secure=False`）**｜⑥⭐⭐设 `API_BASE_URL=https://…` ⇒ `redirect_uri` 必须变 https。
