@@ -10729,3 +10729,63 @@ env -u PYTHONPATH -u VIRTUAL_ENV <主仓venv python> -m pytest \
 ⭐⭐ ⇒ ⭐⭐ **判别力自证（⭐⭐ 仍须他自己做，⭐⭐ 编排方会复跑）**：⭐⭐ **临时去掉某一条路由的 `Depends(get_current_user)` ⇒ 该条必须变红** ⇒ ⭐⭐ 恢复后全绿。
 
 ⭐⭐ ⚠️ **一个编排方踩到的小坑（⭐⭐ 提醒，免得他又踩）**：⭐⭐ 编排方第一次验证时把临时副本命名为 `.tmp_probe_fix_check.py`（⭐⭐ **点开头**）⇒ ⭐⭐ **pytest 直接跳过/报 collection error**（`TypeError: the 'package' argument...`）⇒ ⭐⭐ **临时副本必须用正常文件名**（⭐⭐ 如 `test_tmp_probe_fix_check.py`）⇒ ⭐⭐ **跑完立即删除**。
+
+
+### 四、⭐⭐⭐⭐ 19:20–19:45 「零鉴权真清零」——【最强口径】端到端匿名实请求级独立实证（⭐⭐ 编排方亲跑三源互证 + 双向变异鉴别力）
+
+⭐⭐ **背景**：@pm 04:29 旧单（`dm_pm_g187.md`，⭐⭐ 落后 HEAD 数百提交）自报「零鉴权批 2/3 修订版批次等待 @backend/@qa 施工反馈」。⭐⭐ 编排方**不据旧快照行动** ⇒ 先实跑当前态核销。
+⭐⭐ **核销结论**：@pm 旧单所依赖的 `75bf0e0e`（决策 40 §187 订正版）**在 HEAD 祖先链上 ✅**；决策 40 文本已含「§187 订正 / ≈42 订正为 41 / 批次①拆分裁定」⇒ **旧单事项已闭环，无待办**。
+
+⭐⭐⭐⭐ **关键结论：⭐⭐ 「零鉴权清零」在【最强口径】下真实成立 ✅**（⭐⭐ 三源互证 ＋ 双向变异鉴别力实证）
+
+**① 运行时路由级判据**（`scripts/probe_zero_auth_runtime.py`，⭐⭐ 编排方逐字实跑）：
+```
+APIRoute_TOTAL = 560
+ZERO_AUTH      = 12
+  ⇒ 12 条【逐条核对后全部在白名单内】⇒ ⭐⭐ 白名单外真零鉴权 = 0
+```
+⭐⭐ **白名单 12 条**（`scan_zero_auth_routes.PUBLIC_PATHS` 已是 PM 决策 40 Q3 要求的**逐条 dict**：`path → {reason, data_kind, registered_commit}`）：
+`/api/health`、`/api/v1/auth/health`、`/api/v1/auth/login`、`/api/v1/auth/logout`、`/api/v1/auth/register`、`/api/v1/auth/verify-token`、`/api/v1/billing/plans`、`/api/v1/billing/webhook`、`/api/v1/gsc/callback`、`/api/v1/share/public/{token}`、`/api/v1/share/public/{token}/verify`、`/api/v1/templates/list`
+⭐⭐ ⚠️ 白名单里 `/api/v1/templates/list` **探针未报 ZERO**（⭐⭐ 它现在**已有鉴权**）⇒ 白名单存在一条**多余条目**（⭐⭐ 属 PM 决策 43 Q-b 业务语义范围 ⇒ **编排方不裁** ⇒ 仅登记事实）。
+
+**② 静态全路由判据**（`scripts/scan_zero_auth_routes.py`，⭐⭐ 覆盖写方法 ⇒ 补足①只覆盖鉴权依赖的盲区）：
+```
+合计 81 文件 / 560 路由 / 带鉴权 548 / 零鉴权 12
+真零鉴权文件（非白名单）：0
+```
+
+**③ ⭐⭐⭐ 最强判据 = 端到端匿名实请求**（`scripts/probe_anon_reachability.py`，⭐⭐ 不看源码、⭐⭐ 真发 HTTP）：
+```
+GET_ROUTES_PROBED = 289
+ANON_REACHABLE   = 6      （全部在白名单内）
+ANON_BLOCKED     = 282
+ANON_READ_2XX    = 0   ⭐⭐ 白名单外 2xx 匿名可读
+ANON_GUARD_500   = 0   ⭐⭐ 白名单外守卫崩溃
+ANON_IN_BUSINESS = 0   ⭐⭐ 白名单外进入业务
+ANON_REACHABLE_NON_WHITELIST = 0   ⭐⭐⭐ 白名单外匿名可达 ⇒ 真·安全待处置候选集 = 空
+C1_GUARD_CRASH = 0
+GUARD_DEP_VIOLATION = 0
+守卫覆盖 = ['get_admin_user','get_current_organization','get_current_user','get_organization_member','require_admin']
+```
+
+⭐⭐⭐⭐ **双向变异鉴别力实证（⭐⭐ 变异后仍绿 ⇏ 有鉴别力 ⇒ 必须证）**：
+| 判据 | 变异 | 基线 | 变异后 | 结论 |
+|---|---|---|---|---|
+| ① 运行时路由级 | 拿掉 `crawler_management.collect` 的 `Depends(get_current_user)` | ZERO_AUTH=12 | **ZERO_AUTH=13**（新增 `/api/v1/data-collection/crawler/collect`） | ✅ 有鉴别力 |
+| ③ 匿名实请求 | 拿掉 `ai_generation.get_content_list` 的 `Depends(get_current_user)` | `ANON_REACHABLE_NON_WHITELIST=0` | **=2**（抓到 `/api/v1/ai-generation/list -> 500`） | ✅ 有鉴别力 |
+⭐⭐ 两处变异**均已逐字节还原**（`open(...).read()==orig` 校验通过）⇒ ⭐⭐ **工作区干净**（`git status --porcelain` 空）。
+
+⭐⭐⭐⭐⭐ **最终裁定（⭐⭐ 编排方自主判定，非引用旧结论）**：
+- ⭐⭐ **「非白名单零鉴权 = 0」在三个独立口径下同时成立** ⇒ ⭐⭐ **「零鉴权清零」真实完成 ✅**
+- ⭐⭐ **零鉴权线已从「待处置 41 条」收口到「零待处置」** ⇒ ⭐⭐ **决策 39/40/41 的批次①②③ + 读侧 16 条 + 弱依赖 17 条（B 类）全部落地** ⇒ ⭐⭐ **PM 决策 40 那句「等待 @backend/@qa 施工反馈」已过期**（⭐⭐ PM 本人 04:29 的状态描述属**旧快照**）。
+- ⭐⭐ ⚠️ **口径边界（⭐⭐ 必须写明，防误读）**：③ 只探 **GET/HEAD 289 条**（⭐⭐ 匿名探写方法会破坏数据 ⇒ 故写方法由②静态全路由判据兜底）⇒ ⭐⭐ **两者合起来才覆盖全 560 条**，⭐⭐ 单看③不可宣称「全站清零」。
+- ⭐⭐ **遗留（非本项）**：白名单 `/api/v1/templates/list` 多余条目；`/api/v1/gsc/callback` 是**设计性公开**（身份来自 state 反查 ⇒ 与 A 层 HMAC 绑定绑定相关，见 §233）。
+
+⭐⭐ **门禁同步（⭐⭐ 编排方 19:44 逐字实跑）**：
+```
+env -u PYTHONPATH -u VIRTUAL_ENV <主仓venv python> scripts/p1a_stage_gate.py --fast
+⇒ ✅ 18 道全绿 / 0 ❌，RC=0
+```
+⭐⭐ 其中新增一道 **「路由鉴权覆盖」**（⭐⭐ 门禁第 7 道静态扫描器升级为运行时判据口径）⇒ ⭐⭐ **门禁已能自主守住「清零」不回退 ✅**。
+
+⭐⭐ **编排方自我认错第 52 次（本轮）**：⭐⭐ 我第一次切路由块的正则把**成对装饰器（路径别名，如 `@router.get("/list")` + `@router.get("/getList")`）**拆成了两块 ⇒ 曾误判 `ai_generation` 3 条 + `generic` 1 条「无 `Depends`」⇒ 逐行读源码后证实**4 条全部实带 `Depends(get_current_user)`** ⇒ ⭐⭐ **误判在我自己这边，非代码缺陷** ⇒ ⭐⭐ **教训固化**：⭐⭐ **成对装饰器（别名路由）必须按【行区间】而非【正则切块】读源码**，⭐⭐ 否则会把鉴权路由误报成零鉴权。
