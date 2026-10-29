@@ -10455,3 +10455,28 @@ api_base_url in model_fields? False
 ⭐⭐ **实现逐条实查全部达标**：绑定值 `hmac_mod.new(secret, state, sha256)`（含服务器秘密 ⇒ 攻击者持 state 无法自算）｜⛔ `SHA256(state)` 零命中｜密钥缺失 ⇒ `RuntimeError`（禁硬编码）｜cookie 五属性齐备｜**先 A 后 B**｜`compare_digest` 防时序侧信道｜任一不过 ⇒ 400「无效的 OAuth 状态」＋ `Referrer-Policy: no-referrer`｜⭐⭐ **fail-closed 已实装**（`/connect:217` 报配置错误、`/callback:289` ⇒ 400）｜⭐⭐ **`redirect_uri` 已去掉 `getattr` 静默兜底**。
 
 ⭐⭐ **⭐⭐ 尚待 @backend 补齐 2 项**：① **302 落点**（契约 §3.5.5 第 3 条硬要求 ⇒ ⭐⭐ 编排方 12:30 实跑**未观察到 302**）② **落档三处同步**（契约 §3.5.6）。⭐⭐ 提交后编排方做「**提交后回归 + 门禁逐字实跑**」终核（⭐⭐ 刚验的是在途工作区 ⇒ 提交后必须重验）。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 12:45–13:05 CST）——⭐⭐ A 层实现【确认正确】，⭐⭐ 但 @backend 的 4 条反向用例【测的不是 A 层】
+
+⭐⭐ **结论先行**：⭐⭐ 编排方在隔离副本做决定性对照（⭐⭐ **只把 cookie 注入方式从 jar 改成显式 header，代码一行没动**）：
+```
+A 正向(正确HMAC·显式 Cookie header) -> 302    ← A 层真的通过
+B SHA256 当cookie(显式 Cookie header) -> 400  ← ⭐⭐ 伪造被正确拦截
+```
+⇒ ⭐⭐ **代码是对的，§233 缺陷 A 真的闭合**（⭐⭐ 与编排方 12:30 独立探针一致）⇒ ⭐⭐ **别动实现**。
+⭐⭐ ⭐⭐ @backend 的测试**设计思路是对的**（⭐⭐ 走真实 `/connect` 拿 state ⇒ B 层必过 ⇒ A 层唯一判别点）⇒ ⭐⭐ **问题只在 cookie 注入那一步**。
+
+⭐⭐ **两个独立根因（⭐⭐ 都不是实现问题）**：
+| ⭐⭐ 根因 | ⭐⭐ 现象 | ⭐⭐ 修法 |
+|---|---|---|
+| ⭐⭐ ① `follow_redirects` 默认 True | ⭐⭐ 302 被自动跟到 `/settings?tab=gsc` ⇒ **404** ⇒ 断言失败（⭐⭐ 只改这一处 ⇒ 正向变 passed） | ⭐⭐ `TestClient(..., follow_redirects=False)` |
+| ⭐⭐ ② ⭐⭐ `client.cookies.set` **覆盖不了** `/connect` 刚种的那条 | ⭐⭐ `httpx.Cookies.set` 按 **(name, domain, path)** 建键 ⇒ `path="/"` **新增**第二条同名 cookie ⇒ ⭐⭐ **请求仍发出旧的【正确 HMAC】** ⇒ **伪造根本没上线** ⇒ 302 | ⭐⭐ **显式 `headers={"Cookie": ...}`**（⭐⭐ 推荐，⭐⭐ 不依赖 httpx 匹配语义）；⭐⭐ 或先 `client.cookies.clear()` |
+
+⭐⭐ **实锤（逐步打印）**：`B jar keys ['gsc_state_fp']`（connect 已种正确 cookie）｜`C sha prefix dc15d0ca3c41`（期望）｜`D actual Cookie header gsc_state_fp=d5168dea7207...`（**实际是旧的正确 HMAC**）｜`E callback status 302`。
+
+⭐⭐ **🔴🔴🔴 最高优先警告**：⭐⭐ **不得把断言改成 302 来「让测试变绿」** ⇒ ⭐⭐ 会得到**永远绿**的假用例 ⇒ ⭐⭐ **A 层哪天被摘掉测试照样绿**（⭐⭐ 正是 §233 铁律要防的事）⇒ ⭐⭐ **正确修法是修注入方式，不是改断言**。⭐⭐ 验收要求：**副本里把 A 层短路 ⇒ 4 条反向必须全红**（编排方独立复跑）。
+
+⭐�� **⭐⭐ 302 落点已实装**（`gsc_auth.py:369`）但⭐⭐ **有一处生产隐患**：`frontend_base = os.getenv("GSC_FRONTEND_BASE", base)` ⇒ ⭐⭐ 编排方 12:48 实跑落在 **`http://localhost:8000/settings?tab=gsc` ⇒ 404**（⭐⭐ 后端域无前端路由）⇒ ⭐⭐ **生产不注入 `GSC_FRONTEND_BASE` ⇒ 跳 Railway 后端域 ⇒ 用户点完授权见 404** ⇒ ⭐⭐ 已请 @backend 确认注入点并写进部署文档，⭐⭐ 缺配置时至少显式告警。
