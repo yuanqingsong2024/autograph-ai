@@ -6,9 +6,12 @@ Google Search Console OAuth 认证路由
 import logging
 import json
 import time
+import hashlib
+import hmac as hmac_mod
 from typing import Optional
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, Request
 from backend.middleware.auth_middleware import get_current_user
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -84,6 +87,84 @@ async def _consume_oauth_state(state: str) -> Optional[dict]:
     return payload
 
 
+# ============================================================================
+# A 层：state 绑定浏览器会话（§233 契约 3.5.1，HMAC(server_secret, state)）
+# ============================================================================
+
+def _gsc_settings():
+    """获取设置（统一入口）"""
+    try:
+        from backend.core.settings import get_settings
+        return get_settings()
+    except ImportError:
+        from backend.core.settings import get_settings
+        return get_settings()
+
+
+def _resolve_api_base(settings=None) -> str:
+    """解析对外 API 基址（契约 3.5.1：redirect_uri 与 cookie Secure 共用）。
+
+    ⛔ 不用 request.url.scheme 判 Secure：Railway/Vercel 终止 TLS 后转发，
+    FastAPI 看到的可能是 http ⇒ 生产会误判 Secure=False。用 api_base_url
+    （真实对外基址）的 scheme 才可靠。字段由部署环境注入。
+    返回带 scheme 的基址（尾部无 /）。
+
+    fail-closed（契约 3.5.1 + 0b85a0bd）：生产环境 api_base_url 缺失/非法
+    ⇒ 抛错（禁止启用 A 层，⛔ 不得静默回落 localhost 伪装成功）；
+    dev/testing 允许 localhost 回退（Secure=False 正确，本地可复现）。
+    """
+    s = settings or _gsc_settings()
+    base = (getattr(s, "api_base_url", "") or "").rstrip("/")
+    if base:
+        return base
+    if getattr(s, "is_production", False):
+        raise RuntimeError("生产环境必须配置 API_BASE_URL（A 层 fail-closed：禁止静默回落 localhost）")
+    return "http://localhost:8000"  # dev/testing 本地回退：Secure=False 正确
+
+
+def _gsc_state_fingerprint(state: str, settings=None) -> str:
+    """A 层绑定值：HMAC(server_secret, state)（⛔ 不得用 SHA256(state)）。
+
+    铁律：绑定值必须满足「state 泄露 ⇒ 绑定值仍保密」——SHA256(state) 是
+    state 的确定性函数，攻击者持 state 即可自算 ⇒ A 层恒成立失效（§233
+    追加缺陷 A 实锤）。HMAC 含服务器秘密，攻击者无秘密无法推导。
+    """
+    s = settings or _gsc_settings()
+    secret = getattr(s, "gsc_state_hmac_secret", "") or ""
+    if not secret:
+        raise RuntimeError("GSC A 层未配置 gsc_state_hmac_secret（禁硬编码，生产环境变量注入）")
+    return hmac_mod.new(secret.encode("utf-8"), state.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _gsc_cookie_secure(settings=None) -> bool:
+    """cookie Secure 取值（契约 3.5.1）：api_base_url/redirect_uri 的 scheme == https。
+
+    ⛔ 不要照字面取 request.url.scheme（反代后可能恒 http ⇒ 生产漏 Secure）。
+    生产 Railway 绝对地址 = https ⇒ True；本地 http://localhost ⇒ False。
+    """
+    s = settings or _gsc_settings()
+    base = _resolve_api_base(s)
+    return urlparse(base).scheme == "https"
+
+
+def _set_state_cookie(response: Response, state: str, settings=None) -> None:
+    """/connect 种 A 层 cookie（契约 3.5.1 属性）：
+    gsc_state_fp = HMAC(server_secret, state)；HttpOnly=True；SameSite=Lax；
+    Secure=(api_base_url scheme==https)；Path=/api/v1/gsc；Max-Age=600。
+    """
+    s = settings or _gsc_settings()
+    fp = _gsc_state_fingerprint(state, s)
+    response.set_cookie(
+        key="gsc_state_fp",
+        value=fp,
+        httponly=True,
+        samesite="lax",
+        secure=_gsc_cookie_secure(s),
+        path="/api/v1/gsc",
+        max_age=600,
+    )
+
+
 class GSCSite(BaseModel):
     """GSC 网站模型"""
     site_url: str
@@ -117,11 +198,13 @@ class GSCConfig(BaseModel):
 @router.get("/connect")
 async def gsc_connect(
     current_user: dict = Depends(get_current_user),
+    response: Response = None,
 ):
     """
     获取 GSC OAuth 授权 URL
 
     返回 OAuth 授权 URL，用户需要在浏览器中访问此 URL 进行授权。
+    §233 A 层：种 gsc_state_fp = HMAC(secret, state) cookie 绑定浏览器会话。
     """
     import secrets
 
@@ -132,6 +215,24 @@ async def gsc_connect(
 
     # 存储状态（契约候选甲：Redis key=gsc:oauth:state:{state}，TTL=10min；不可用降级内存）
     await _store_oauth_state(state, user_id)
+
+    # §233 A 层：种浏览器会话绑定 cookie（HMAC；HttpOnly/SameSite=Lax/
+    # Secure=api_base_url scheme/Path=/api/v1/gsc/Max-Age=600）
+    settings = _gsc_settings()
+    try:
+        _base = _resolve_api_base(settings)
+    except RuntimeError as exc:
+        # 生产 api_base_url 缺失：fail-closed，禁止 A 层（⛔ 不静默回落 localhost）
+        raise HTTPException(status_code=500, detail=f"GSC OAuth 配置错误：{exc}")
+    try:
+        _set_state_cookie(response, state, settings)
+    except RuntimeError as exc:
+        # gsc_state_hmac_secret 缺失：fail-closed
+        raise HTTPException(
+            status_code=500,
+            detail=f"GSC OAuth 配置错误：{exc}",
+            headers={"Referrer-Policy": "no-referrer"},
+        )
 
     # 构建授权 URL
     from google_auth_oauthlib.flow import Flow
@@ -150,8 +251,10 @@ async def gsc_connect(
             scopes=['https://www.googleapis.com/auth/webmasters.readonly']
         )
 
-        # 本地重定向 URI
-        redirect_uri = f"{getattr(settings, 'api_base_url', 'http://localhost:8000')}/api/v1/gsc/callback"
+        # 重定向 URI（契约 3.5.1：api_base_url 显式字段，与 cookie Secure 共用；
+        # ⛔ 不得用未声明的 getattr 回落 localhost——extra=ignore 会静默丢环境变量）
+        base = _resolve_api_base(settings)
+        redirect_uri = f"{base}/api/v1/gsc/callback"
 
         flow.redirect_uri = redirect_uri
 
@@ -182,6 +285,7 @@ async def gsc_connect(
 
 @router.get("/callback")
 async def gsc_callback(
+    request: Request,
     code: str = Query(...),
     state: str = Query(...),
 ):
@@ -190,11 +294,31 @@ async def gsc_callback(
 
     处理 Google OAuth 授权回调，交换授权码获取访问令牌。
     §230 读-G P0：身份来自 state（PM 决策 50 裁 4），不再与请求头假依赖比对。
+    §233 A 层：先校验 gsc_state_fp cookie == HMAC(secret, state)（会话绑定），
+    再 B 层原子消费；任一不过 ⇒ 400（绝不静默 success）。
     """
-    # 验证 state（契约候选甲：Redis 原子消费 GET+DEL 防重放；降级内存 + 缩短 TTL）
+    # ══ A 层：state 绑定浏览器会话（先 A 后 B，契约 3.5.2）══
+    settings = _gsc_settings()
+    got_fp = request.cookies.get("gsc_state_fp")
+    expect_fp = None
+    try:
+        _base = _resolve_api_base(settings)
+        expect_fp = _gsc_state_fingerprint(state, settings)
+    except RuntimeError:
+        # api_base_url / hmac secret 配置缺失：fail-closed → 400（⛔ 不静默 success）
+        expect_fp = None
+    # 任一缺失/不符（含 SHA256(state) 伪造、改字符、跨 state 挪用）→ 400
+    if got_fp is None or expect_fp is None or not hmac_mod.compare_digest(got_fp, expect_fp):
+        # §233 泄露缓解②：400 响应同样带 Referrer-Policy（防 Referer 携带 state）
+        raise HTTPException(
+            status_code=400,
+            detail="无效的 OAuth 状态",
+            headers={"Referrer-Policy": "no-referrer"},
+        )
+
+    # ══ B 层：state 原子消费（防重放；Redis Lua / 降级内存）══
     stored_state = await _consume_oauth_state(state)
     if stored_state is None:
-        # §233 泄露缓解②：400 响应同样带 Referrer-Policy（防 Referer 携带 state）
         raise HTTPException(
             status_code=400,
             detail="无效的 OAuth 状态",
@@ -212,7 +336,8 @@ async def gsc_callback(
 
         settings = get_settings()
         credentials_path = getattr(settings, 'gsc_credentials_path', 'credentials.json')
-        redirect_uri = f"{getattr(settings, 'api_base_url', 'http://localhost:8000')}/api/v1/gsc/callback"
+        base = _resolve_api_base(settings)
+        redirect_uri = f"{base}/api/v1/gsc/callback"
 
         flow = Flow.from_client_secrets_file(
             credentials_path,
@@ -250,12 +375,15 @@ async def gsc_callback(
 
         sites = await client.list_sites()
 
-        return {
-            "success": True,
-            "message": "GSC 连接成功",
-            "sites_count": len(sites),
-            "sites": sites,
-        }
+        # §233 泄露缓解②/③：成功后 302 到干净前端 URL（不带 code/state；
+        # 编排方 09:44 裁定落点 = /settings?tab=gsc）+ Referrer-Policy 防下游 Referer)
+        base = _resolve_api_base(settings)
+        frontend_base = os.getenv("GSC_FRONTEND_BASE", base) if base else base
+        # 生产前端在 Vercel 前端域（另行注入），本地默认后端基址同源
+        landing = f"{frontend_base}/settings?tab=gsc"
+        response = RedirectResponse(url=landing, status_code=302)
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     except Exception as e:
         logger.error(f"GSC OAuth 回调处理失败: {e}")

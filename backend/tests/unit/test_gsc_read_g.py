@@ -54,6 +54,17 @@ def clean_gsc_token_files():
             os.remove(p)
 
 
+@pytest.fixture
+def gsc_a_layer_config(monkeypatch):
+    """§233 A 层测试配置：api_base_url + HMAC 密钥（禁硬编码 → 测试注入）。"""
+    from backend.core.settings import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "api_base_url", "http://localhost:8000")
+    monkeypatch.setattr(s, "gsc_state_hmac_secret", "test-only-gsc-hmac-secret")
+    return s
+
+
+
 def test_anon_connect_returns_401():
     """读-G：匿名 GET /connect → 401（原形态 500 + 仍写入 user_id=1 的 state）"""
     app = FastAPI()
@@ -63,8 +74,8 @@ def test_anon_connect_returns_401():
     assert r.status_code == 401, f"匿名 /connect 应 401，实际 {r.status_code}"
 
 
-def test_connect_requires_real_auth(clean_gsc_token_files):
-    """读-G：带身份 /connect → state 绑定真实 user_id（非 1）"""
+def test_connect_requires_real_auth(clean_gsc_token_files, gsc_a_layer_config):
+    """读-G：带身份 /connect → state 绑定真实 user_id（非 1）+ A 层种 cookie"""
     app = FastAPI()
     app.include_router(gsc_auth.router)
     app.dependency_overrides[get_current_user] = lambda: {
@@ -87,8 +98,12 @@ def test_connect_requires_real_auth(clean_gsc_token_files):
         flow_mod.Flow.from_client_secrets_file = _orig_from_cls
 
 
-def test_callback_writes_user_scoped_token(monkeypatch, clean_gsc_token_files):
-    """读-G：state 绑 user 7 → 回调落盘 .gsc_token_7.json（⛔ 非 .gsc_token_1.json）"""
+def test_callback_writes_user_scoped_token(monkeypatch, clean_gsc_token_files, gsc_a_layer_config):
+    """读-G：state 绑 user 7 → 回调落盘 .gsc_token_7.json（⛔ 非 .gsc_token_1.json）
+
+    覆盖 A 层：connect 种 cookie（TestClient 自动携带）→ callback 通过 A 层校验
+    → 302 到干净 URL（无 code/state）。
+    """
     app = FastAPI()
     app.include_router(gsc_auth.router)
     app.dependency_overrides[get_current_user] = lambda: {
@@ -112,15 +127,19 @@ def test_callback_writes_user_scoped_token(monkeypatch, clean_gsc_token_files):
     )
 
     # 用户 7 发起 /connect → 拿到 state
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, raise_server_exceptions=False, follow_redirects=False) as client:
         r = client.get("/api/v1/gsc/connect")
         assert r.status_code in (200, 500), f"/connect 应走业务，实际 {r.status_code}"
         state = r.json().get("state") if r.status_code == 200 else None
         assert state, "应拿到 state"
 
-        # 匿名（无 Authorization）回调，身份只能来自 state
+        # 匿名（无 Authorization）回调，身份只能来自 state；TestClient 自动携带 A 层 cookie
         r2 = client.get("/api/v1/gsc/callback", params={"code": "auth-code", "state": state})
-        assert r2.status_code in (200, 500), f"回调应走业务（500=业务层），实际 {r2.status_code}"
+        # 成功路径 = 302 到干净 URL（§233 泄露缓解③：落点无 code/state）
+        assert r2.status_code == 302, f"回调成功应 302 到干净落点，实际 {r2.status_code}"
+        assert "state" not in r2.headers.get("location", ""), "落点 URL 不得带 state"
+        assert "code" not in r2.headers.get("location", ""), "落点 URL 不得带 code"
+        assert r2.headers.get("referrer-policy") == "no-referrer", "应带 Referrer-Policy: no-referrer"
 
     # 落盘必须按 user_id 隔离（缺）——修好后写 .gsc_token_7.json
     assert os.path.exists(".gsc_token_7.json"), "回调后应落盘 .gsc_token_7.json（state 绑定 user 7）"
@@ -129,8 +148,8 @@ def test_callback_writes_user_scoped_token(monkeypatch, clean_gsc_token_files):
     )
 
 
-def test_invalid_state_rejected():
-    """读-G：无效 state → 400（原形态 state 校验恒 1==1 形同虚设）"""
+def test_invalid_state_rejected(gsc_a_layer_config):
+    """读-G：无效 state → 400（先 A 层：无 cookie ⇒ 400；B 层：state 不存在 ⇒ 400）"""
     app = FastAPI()
     app.include_router(gsc_auth.router)
     with TestClient(app, raise_server_exceptions=False) as client:

@@ -39,6 +39,19 @@ class Settings(BaseSettings):
     
     host: str = Field(default="0.0.0.0", description="服务器主机")
     port: int = Field(default=8888, description="服务器端口")
+
+    # =========================================================================
+    # 对外基址配置（§233 契约 3.5.1 裁定：显示声明，redirect_uri/Secure 共用）
+    # =========================================================================
+
+    # 真实对外基址（生产必须 https://...；本地 http://localhost:8000）。
+    # ⛔ extra=ignore 下未声明字段会静默丢弃环境变量 → 这里必须显式声明。
+    # 缺失/非法时 GSC A 层 fail-closed（禁止启用，不静默回落 localhost）。
+    api_base_url: str = Field(default="", description="对外 API 基址（GSC OAuth redirect_uri 与 cookie Secure 共用）")
+
+    # GSC OAuth A 层 HMAC 密钥（§233 契约 3.5.1 选甲）。
+    # ⛔ 禁硬编码进仓库/前端 bundle；生产经环境变量注入。
+    gsc_state_hmac_secret: str = Field(default="", description="GSC OAuth state 绑定 HMAC 密钥（A 层）")
     
     # =========================================================================
     # 日志配置
