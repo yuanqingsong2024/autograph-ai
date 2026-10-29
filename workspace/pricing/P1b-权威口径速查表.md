@@ -10909,3 +10909,60 @@ static_pending == 0  ∧  runtime_pairs == 0  ∧  intersection == 0
 
 ⭐⭐⚠️ **五、编排方本轮又踩一次「变异不构成证据」的坑（⭐⭐ 已在 skill 固化）**：
 ⭐⭐ 变异①「把 6 条路由的 `current_user: dict = Depends(get_current_user)` **整段删掉**」⇒ ⭐⭐ **函数体随即 NameError**（`current_user` 未定义）⇒ pytest **collection error（RC=2）** ⇒ ⭐⭐ **该次变异无判别意义**（不是「仍绿」，是**根本没跑起来**）⇒ ⭐⭐ 改用**挂恒返身份的假依赖**（`Depends(_noop_user)`）⇒ ⭐⭐ 路由不再强制鉴权但业务代码仍能跑 ⇒ ⭐⭐ **19 条测试全部仍绿** ⇒ ⭐⭐ 结论 = 「这两份集成测试对『路由是否强制鉴权』零鉴别力」⇒ ⭐⭐ **但这不是缺陷**（⭐⭐ 它们的断言目标是业务行为；⭐⭐ 鉴权由门禁第 ⑦ 道 ＋ §181 的 5 条 401 回归守住）⇒ ⭐⭐ **属判据分层，不是回归缺口**。
+
+
+### 八、⭐⭐⭐⭐⭐ `@qa` 在途自建宇宙前缀修复 — 独立复核 ＋ 【抓出「11 条用例静默不收集」灾难性假绿】
+
+⭐⭐ **一、前缀修复：编排方逐字实跑复核 ⇒ 与编排方修法一致 ✅**
+- ⭐⭐ @qa 的改动 = **1 处 `prefix` 加 `/v1` ＋ 11 处请求路径加 `/v1`** ⇒ ⭐⭐ **与编排方事先实证过的修法逐字一致** ✅
+- ⭐⭐ 编排方实跑他**当前在途版本** ⇒ **12 items collected / 12 passed** ⇒ 无异议采纳（⭐⭐ **他仍在途 ⇒ 编排方只读不改**）
+
+⭐⭐⭐⭐⭐⭐ **二、抓出灾难性假绿：⭐⭐ 11 条原有用例曾【静默消失】**
+⭐⭐ **时间线（编排方实跑取证）**：
+1. ⭐⭐ 编排方 21:05 首次实跑他**中间态**版本 ⇒ **RC=1，1 failed / 2 passed**
+2. ⭐⭐ 编排方读 `def test_` 缩进 ⇒ 发现：⭐⭐ **护栏函数写在 indent=0（顶层）**，⭐⭐ **而它被插在 `class TestDataCollectionRoutesIntegration`（indent=4）体内**
+3. ⭐⭐ ⇒ ⭐⭐⭐ **Python 语法上顶层 `def` 结束了那个 class** ⇒ 后续 **11 个 `async def test_*`（indent=4）变成嵌套在它内部的普通函数**
+4. ⭐⭐ ⇒ ⭐⭐⭐⭐ **pytest 不收集嵌套函数** ⇒ ⭐⭐ **11 条用例静默消失，全量只报「1 passed」** ⇒ ⭐⭐ **灾难性假绿：文件看着有 12 个 `def test_`，实跑只有 1 条**
+5. ⭐⭐ 编排方 21:15 复跑 ⇒ ⭐⭐ **他自己已修正**（护栏挪回顶层 168 行、class 回到 193 行）⇒ ⭐⭐ **12 items collected / 12 passed** ✅
+
+⭐⭐ ⭐⭐⭐ **教训（已固化进 skill）**：
+- ⭐⭐⭐ **「文件里有 N 个 `def test_`」≠「pytest 收集 N 条」** ⇒ ⭐⭐ **必须用 `--collect-only -q` 核收集数**，⭐⭐ 再看 `--collect-only` 的**层级树**（⭐⭐ 顶层 `<Function>` vs `<Class>` 内 `<Function>`）。
+- ⭐⭐⭐ **class 内混入顶层 `def` 会【静默吃掉后续所有方法】** ⇒ ⭐⭐ **pytest 对此不报错**（⭐⭐ 它只是「没收集到」）⇒ ⭐⭐⭐ **这是比断言假绿更危险的一类**：⭐⭐ 断言少一条不会报错，⭐⭐ **用例整条消失也不报错**。
+- ⭐⭐ **判据**：`def test_` 数量 == `--collect-only` 收集数 ⇒ 不等即异常，⭐⭐ 必须在合并/提测前核。
+
+⭐⭐⭐⭐⭐⭐ **三、他新增的「结构性护栏」—— 编排方独立实证其鉴别力 ✅**
+⭐⭐ 他加的 `test_protected_collection_handlers_keep_user_dependency` 用 `inspect.signature` 直读**生产函数**的参数级 `Depends` ⇒ ⭐⭐ **结构性、绕过 override 宇宙** ⇒ ⭐⭐ **正是这份集成测试应有的鉴别力**（⭐⭐ 超出编排方派单要求，⭐⭐ 属他主动加价值）。
+- ⭐⭐ 编排方变异实证（工作区临时改 ＋ 逐字节还原）：把 `get_supported_platforms` 的 `Depends(get_current_user)` 换成恒返身份假依赖 ⇒ **RC=1，1 failed / 11 passed**，⭐⭐ 报错精确指向 `get_supported_platforms 必须保留 Depends(get_current_user)` ⇒ **鉴别力成立** ✅
+
+⭐⭐⭐⭐⭐⭐ **四、⭐⭐ 编排方口径不全（⭐⭐ 责任在编排方，主动认领）＋ 完整名单订正**
+⭐⭐ 编排方 g190 只交代「改前缀」，⭐⭐ **没给受保护路由完整名单** ⇒ ⭐⭐ 护栏 `targets` 只列 4 条 ⇒ ⭐⭐ **漏 4 条**。
+⭐⭐ **编排方实跑枚举的完整名单（⭐⭐ 该 router 8 条路由【全部】带鉴权）**：
+
+| # | 方法 | 路径 | handler | def 行 |
+|---|---|---|---|---|
+| 1 | GET | `/services/status` | `get_services_status` | 164 |
+| 2 | POST | `/collect` | `collect_data` | 309 |
+| 3 | POST | `/collect-url` | `collect_from_url` | 503 |
+| 4 | GET | `/platforms` | `get_supported_platforms` | 557 |
+| 5 | GET | `/crawler/status` | `get_crawler_status` | 664 |
+| 6 | GET | `/stats` | `get_collection_stats` | 705 |
+| 7 | GET | `/cost-stats` | `get_cost_stats` | 720 |
+| 8 | POST | `/cost-estimate` | `estimate_cost` | 738 |
+
+⭐⭐ **修法（编排方副本实跑 ⇒ `12 passed` ✅）**：⭐⭐ `targets` 补齐为上述 8 条。
+⭐⭐ **编排方替 @qa 做完的鉴别力实证（⭐⭐ 补全 8 条副本上，⭐⭐ 对原先漏掉的 4 条逐条变异）**：
+
+| 变异目标 | 结果 | 报错精确指向 |
+|---|---|---|
+| `get_services_status` | **1 failed / 11 passed** | ✅ 精确命中该条 |
+| `get_crawler_status` | **1 failed / 11 passed** | ✅ |
+| `get_collection_stats` | **1 failed / 11 passed** | ✅ |
+| `get_cost_stats` | **1 failed / 11 passed** | ✅ |
+
+⭐⭐ ⇒ ⭐⭐⭐ **每条变异恰好只让护栏那一条红、其余 11 条绿** ⇒ ⭐⭐ **补全后的护栏对全部 8 条受保护路由都有鉴别力** ✅
+
+⭐⭐⭐⭐⭐⭐ **五、⭐⭐ 编排方又一次「变异没跑起来 ⇏ 不构成证据」（⭐⭐ 已第 N 次，⭐⭐ 第三次同类）**
+⭐⭐ 编排方第一次做这 4 条变异时，⭐⭐ 假依赖函数**追加在 `data_collection.py` 文件末尾** ⇒ ⭐⭐ **装饰器在 import 期求值 `Depends(_noop_probe_user)`** ⇒ 名字未定义 ⇒ **RC=2 collection error** ⇒ ⭐⭐ **该次 4 条变异全部无效** ⇒ ⭐⭐ 改为**把假依赖函数插到文件【顶部】**（⭐⭐ 装饰器求值前已定义）后 4/4 才成立。
+⭐⭐ ⇒ ⭐⭐⭐ **「变异后 RC=2」⇒ 结论是「变异无效」，不是「判据弱」**（⭐⭐ 铁律④的第三种形态：⭐⭐ 除「仍绿」外，⭐⭐ **「根本没跑起来」同样不作数**）。
+
+⭐⭐ **六、当前态**：@qa 仍在途 ⇒ 编排方**只读不改**；⭐⭐ 已发 `dm_qa_g191.md`（⭐⭐ 含完整 8 条名单 ＋ 已实证修法 ＋ 4/4 鉴别力证据 ＋ 顶部插假依赖的避坑提示）。
