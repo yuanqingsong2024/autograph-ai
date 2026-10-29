@@ -1046,3 +1046,59 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing:/Volumes/software/new-co
 - ⭐⭐ `- [ ]` 给出稳定路由 URL 逐字值（⭐⭐ 供后端 302）
 - ⭐⭐ `- [ ]` 明确 `VITE_API_BASE_URL` 形态（⭐⭐ 决定 CORS 是同源还是跨源 ⇒ 决定后端 `allow_credentials` 实测方式）
 - ⭐⭐ `- [ ]` ⭐⭐ **`withCredentials: true` 不得回退**（⭐⭐ `8399b4ea` 已在，⭐⭐ 跨源形态下是【必要条件】而非可选加固）
+
+---
+
+# ✅ @backend B 层 `56a91dca` ＋ logging 修复 `e3abbb1d` 核销（2026-10-29 09:24–09:31 CST）
+
+> ⭐⭐ **编排方独立实跑复核，非凭自报。**
+
+## ⭐⭐ 一、⭐⭐ B 层 `56a91dca`（Lua 原子消费）
+> ⭐⭐ 改动：`backend/routers/gsc_auth.py`（⭐⭐ 单文件，⭐⭐ +14 / -4）
+
+⭐⭐ **修法**（逐字复核，⭐⭐ 与编排方 08:5x 预验的方案一致）：
+- ⭐⭐ 新增 `_CONSUME_OAUTH_STATE_LUA`：`GET` ＋ `if v then DEL end` ＋ `return v`
+- ⭐⭐ `_consume_oauth_state` 的 Redis 路径由 `await r.get(...)` ＋ `await r.delete(...)` 两条独立命令 ⇒ 改为 **`await r.eval(_CONSUME_OAUTH_STATE_LUA, 1, key)`** 一条
+- ⭐⭐ ⭐⭐ **「注释撒谎」已修**：⭐⭐ 原注释 `# 原子消费：防重放` 挂在**裸 `DEL`** 上（作者本人所写）⇒ 现在注释与实现一致
+- ⭐⭐ 降级路径 `_oauth_states.pop` **未动** ⇒ 仍单步原子 ✅
+
+⭐⭐ **⭐⭐ 鉴别力双向实证（编排方 09:28，⭐⭐ 隔离副本）**：
+| ⭐⭐ 形态 | ⭐⭐ 结果 |
+|---|---|
+| ⭐⭐ **HEAD（已修，Lua `eval`）** | ⭐⭐ **2 passed** |
+| ⭐⭐ **变异（退回裸 `GET`＋`DEL`，⭐⭐ 即缺陷形态）** | ⭐⭐ **1 failed**（`test_redis_consume_is_atomic_under_concurrency`） |
+
+⭐⭐ **⇒ 该回归对 B 层缺陷有鉴别力**（⭐⭐ 判据③双向完成）。
+⭐⭐ **⭐⭐ 复核者技术意见（仍成立）**：⭐⭐ `redis>=5.0.0`（`backend/requirements.txt:37`）⇒ `EVAL` 可用 ✅；⭐⭐ `redis_config.py:19` `decode_responses=True` ⇒ `eval` 返回 `str` ⇒ `json.loads(raw)` 无编码坑 ✅；⭐⭐ Lua 在 key 不存在时返回 `nil` ⇒ 落 `raw is None ⇒ return None` ✅。
+⭐⭐ **技术债登记（不阻断）**：⭐⭐ `_CONSUME_OAUTH_STATE_LUA` 每次调用都重新传脚本文本（⭐⭐ 非 `EVALSHA`/`register_script`）⇒ 每请求一次脚本传输。
+
+## ⭐⭐ 二、⭐⭐ logging 全局污染修复 `e3abbb1d`（⭐⭐ 派单 A 已闭环）
+> ⭐⭐ 改动：`backend/tests/unit/test_gsc_state_consume.py`（⭐⭐ 单文件，⭐⭐ **-3 行**）
+
+⭐⭐ **修法 = 编排方给的「甲（删行）」**：⭐⭐ 删除 `import logging` ＋ `logging.disable(logging.CRITICAL)`。
+⭐⭐ **⭐⭐ 编排方 09:30 实跑复验**：⭐⭐ **后端全量 `1329 passed / 0 failed / 34 skipped / 2 xfailed`**（⭐⭐ 49.27s，⭐⭐ 与编排方隔离副本预验的 `1329 passed` **完全一致**）⇒ ⭐⭐ **根因与修法双向坐实**。
+
+## ⭐⭐ 三、⭐⭐ 编排方自造的第 5 类假阳性（⭐⭐ 自伤，已修）
+
+> ⭐⭐ **这是我自己的文档把门禁打红了** —— ⭐⭐ **必须如实记录**。
+
+- ⭐⭐ **现象**：`2821e58f` 修完门禁后，⭐⭐ 再跑仍是红 —— ⭐⭐ 命中 `workspace/pricing/§233-GSC-Redis防重放非原子-契约不符.md`（⭐⭐ **我自己的文件**）。
+- ⭐⭐ **根因**：⭐⭐ 我在 §233 文档里**逐字引用了鉴别力实证用的「真值样本」**（⭐⭐ `sk-` 形态串 ＋ 32 位随机串）⇒ ⭐⭐ 审计扫 `origin..HEAD` 的**最终 diff 新增行** ⇒ ⭐⭐ **把文档正文当成密钥泄漏**。
+- ⭐⭐ **⭐⭐ 第 5 类假阳性（新增判据）**：⭐⭐ **「文档正文里引用疑似密钥形态的样本」⇒ 自伤**。⭐⭐ 前四类是：① 占位符特征漏项 ② 文件名裸词匹配 ③ 本脚本自匹配 ④ PEM 无密钥体；⭐⭐ **第 5 类 = 判据文档本身携带样本**。
+- ⭐⭐ **修法**：⭐⭐ 样本**占位化** ⇒ `sk-<16位随机字母数字>` ＋ `<RANDOM_32CHARS>`。
+- ⭐⭐ **⭐⭐ 二次踩坑（占位符自身形态）**：⭐⭐ 第一版写 `<32位随机串>` ⇒ ⭐⭐ **仍报红** —— 因为 `PLACEHOLDER_PATTERNS` 的 `^[<$]\{?\{?[A-Za-z_]` 要求占位符首字符是**字母/下划线** ⇒ ⭐⭐ **数字开头的 `<32位...>` 不被判占位符** ⇒ ⭐⭐ 改为 `<RANDOM_32CHARS>`（字母开头）⇒ 绿。
+- ⭐⭐ **提交**：`6a4de219` ＋ 其后 1 行修正提交。
+- ⭐⭐ **⭐⭐ 判据（入库）**：⭐⭐ **凡文档要引用任何「疑似密钥形态」的样本 ⇒ 必须占位化，且占位符首字符必须是字母**（⭐⭐ 否则会同时踩「假阳性」和「占位符不生效」两个坑）。
+
+## ⭐⭐ 四、⭐⭐ 终态（2026-10-29 09:31 CST，⭐⭐ 同一次探针产出）
+
+| ⭐⭐ 指标 | ⭐⭐ 实跑值 | ⭐⭐ 命令 |
+|---|---|---|
+| ⭐⭐ 门禁 `--fast` | ⭐⭐ **REAL_RC=0，✅ 门禁全通过（14/14）** | ⭐⭐ `HERMES_PYTEST_PYTHON=<权威解释器> scripts/p1a_stage_gate.py --fast` ＋ 显式 `PYTHONPATH` |
+| ⭐⭐ 后端全量 | ⭐⭐ **1329 passed / 0 failed / 34 skipped / 2 xfailed**（49.27s） | ⭐⭐ `<权威解释器> -m pytest backend/tests -q` |
+| ⭐⭐ 前端基线 | ⭐⭐ 240 passed / 3 skipped（⭐⭐ 本轮未动前端代码） | ⭐⭐ `frontend/node_modules/.bin/vitest` |
+
+⭐⭐ **⛔ 剩余阻塞**：
+1. ⭐⭐ **A 层实现未落地**（⭐⭐ @backend 在途，⭐⭐ 契约 §3.5 已由 `635d81f5` 闭环 ⇒ **可直接施工**）—— 派单 B 已投
+2. ⭐⭐ **@frontend 派单 C 已投**（⭐⭐ 09:22:35 `claimed`）—— 302 落点 URL ＋ `VITE_API_BASE_URL` 形态
+3. ⭐⭐ **⛔ P3 四样（Daniel）仍未到手 ⇒ 归位第一刀不可开**（⭐⭐ A 层不依赖 P3 ⇒ 两线解耦）
