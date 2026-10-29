@@ -10354,3 +10354,34 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 ⭐⭐ **依据契约 §3.5.6**：⛔ **不许标成已完成**，⭐⭐ 除非 A 层校验真的闭合。
 
 ⭐⭐ **⚠️ 前置已核**：`/connect` 的 `Set-Cookie` 要真到达浏览器 ⇒ ⭐⭐ **CORS 无需改**（`main.py:610` 自动派生）＋ ⭐⭐ 前端 `withCredentials: true`（`8399b4ea`，⛔ 不得回退）。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 11:05–11:26 CST）——⭐⭐ **第 45 次自我认错 ＋ A 层落地前两个前置阻断**
+
+⭐⭐ **⛔ 撤回（⭐⭐ 第 45 次自我认错）**：⭐⭐ 编排方 10:47 建议「`Secure` 取 `settings.api_base_url` 的 scheme」⇒ ⭐⭐ **该建议已被实跑证伪并主动撤回**（⭐⭐ 依据见下）⇒ ⭐⭐ **以 11:24 的新 DM（`q_backend_g233k`）为准**。
+
+⭐⭐ **实跑证伪（解释器实测，非推理）**：
+```
+model_config extra = ignore
+has api_base_url attr? False
+getattr default -> http://localhost:8000
+after env API_BASE_URL -> getattr: http://localhost:8000   ← 环境变量被静默丢弃
+api_base_url in model_fields? False
+```
+⭐⭐ 三条独立证据：① `backend/core/settings.py` 的 `Settings` **无 `api_base_url` 字段**（`extra="ignore"` ⇒ 环境变量被丢弃）；② `gsc_auth.py:154/215` 的 `getattr` **恒返回 `http://localhost:8000`**；③ ⭐⭐ **全仓 grep：`API_BASE_URL` 只存在于前端 `VITE_*` 侧，后端根本无此配置项**（`DEPLOY.md:147` 亦只列 `VITE_API_BASE_URL`）。
+
+⭐⭐ **⭐⭐ 由此推出的两个前置阻断（⭐⭐ A 层落地前必须解决）**：
+| ⭐⭐ 编号 | ⭐⭐ 阻断 | ⭐⭐ 后果 | ⭐⭐ 归属 |
+|---|---|---|---|
+| ⭐⭐ **B-2** | ⭐⭐ `redirect_uri` 恒 = `http://localhost:8000/...` | ⭐⭐ **生产 GSC OAuth 完全不可用**（Google `redirect_uri_mismatch`）⇒ ⭐⭐ 独立于 A 层的**生产可用性缺陷** | ⭐⭐ **@backend**：`Settings` 显式声明该字段 ＋ 生产环境变量注入 ＋ `environment=production` 时启动自检 |
+| ⭐⭐ **B-1** | ⭐⭐ `Secure` 的「请求 scheme」在反代后指什么，契约未写死 | ⭐⭐ Railway/Vercel 终止 TLS 后转发 ⇒ `request.url.scheme` **可能已是 http** ⇒ ⭐⭐ **生产 cookie 恒漏 `Secure`**（⭐⭐ 等于明示可被中间人读取） | ⭐⭐ **@architect** 补裁（甲＝信任 `X-Forwarded-Proto`｜乙＝只取 `request.url.scheme`｜丙＝显式配置项，⭐⭐ 编排方推荐丙）⇒ ⭐⭐ 要求**推理链入契约**供审计复核 |
+
+⭐⭐ **⭐⭐ `Secure` 口径修正**：⭐⭐ **⛔ 不得依赖 `api_base_url` / `redirect_uri`**（两者当前恒 http）⇒ ⭐⭐ 改为「请求本身的 scheme」方向（⭐⭐ **与 `72a28fdc` 契约原文一致** ⇒ ⭐⭐ 编排方 10:47 恰把方向说反）⇒ ⭐⭐ 具体取法待 B-1 裁定。
+
+⭐⭐ **⭐⭐ 泄露缓解③（302 → `/settings?tab=gsc`）口径升级**：⭐⭐ 逐字复读契约 §3.5.5 第 3 条 ⇒ ⭐⭐ **「后端消费后 302 到无 state 的落地页」是【契约硬要求】**（⭐⭐ 非编排方自编）⇒ ⭐⭐ 可放心施工。
+
+⭐⭐ **⭐⭐ 明确反对按契约 §3.5.6 降级**：⭐⭐ §3.5.6「cookie 通道未就绪时跳过 A 层校验」是**为前端通道未就绪写的应急**⇒ ⭐⭐ **前端通道已就绪**（`8399b4ea` 加 `withCredentials: true` ＋ CORS 无需改）⇒ ⭐⭐ **A 层必须真做，⛔ 不得走降级**（⭐⭐ 已提请 @architect 一并修订 §3.5.6）。
+
+⭐⭐ **验收判据（已随 11:24 DM 给 @backend，编排方独立复跑）**：⭐⭐ 正向须通 ＋ 反向①篡改 cookie⇒400｜②不带 cookie⇒400｜③⭐⭐**用 `SHA256(state)` 当 cookie⇒400（缺陷 A 靶心·这条绿则 A 层完全无效）**｜④HMAC 对但 state 不匹配⇒400；⭐⭐ 另加 **B-2 鉴别力**（设 `API_BASE_URL=https://…` ⇒ `redirect_uri` 必须变 https；`environment=production` 且基址仍 http ⇒ 必须报错/告警）。
