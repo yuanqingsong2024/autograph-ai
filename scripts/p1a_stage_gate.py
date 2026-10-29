@@ -362,11 +362,13 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         (item["path"], ",".join(item.get("methods", [])))
         for item in runtime.get("reachable_non_whitelist", [])
     }
-    # C2（环境缺配置）不能钉死 RUNTIME_OUTSIDE；仅 C1/业务可达进入阻断集合。
+    # C1/C2/C3 500 均进入监控清单，不混入「安全类可达」阻断集合：
+    #   C1 = 守卫崩溃（结构性 GUARD_DEP_VIOLATION 单独判）；
+    #   C2/C3 = 环境/用户凭据缺失（非鉴权越权）。
     runtime_pairs = {
         (item["path"], method)
         for item in runtime.get("reachable_non_whitelist", [])
-        if item.get("kind") != "C2_BENIGN"
+        if item.get("kind") not in {"C1_GUARD_CRASH", "C2_BENIGN", "C3_USER_CRED_MISSING"}
         for method in item.get("methods", [])
     }
     # §211 关键单点恒等式：无参 GET /api/v1/ai/providers 匿名必须 401。
@@ -379,6 +381,7 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
     union = static_pending | runtime_pairs
     c1 = len(runtime.get("c1_guard_crash", []))
     gvi = int(runtime.get("guard_dep_violation_count", 0))
+    guards_seen = len(runtime.get("guards_seen", []) or [])
     read_2xx = int(runtime.get("anon_read_2xx_count", 0))
     guard_500 = int(runtime.get("anon_guard_500_count", 0))
     in_business = int(runtime.get("anon_in_business_count", 0))
@@ -430,13 +433,16 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         f"(2xx={read_2xx},500={guard_500},business={in_business}); "
         f"INTERSECTION={len(intersection)}; UNION={len(union)}; "
         f"RUNTIME_WHITELISTED(probe_anon_reachability)={runtime.get('runtime_whitelisted_count', 0)}; "
-        f"C1_GUARD_CRASH(probe_anon_reachability)={c1}; "
         f"GUARD_DEP_VIOLATION(probe_anon_reachability)={gvi}; "
+        f"GUARDS_SEEN(probe_anon_reachability)={guards_seen}; "
+        f"C1_MONITOR(probe_anon_reachability)={c1}; "
         f"GSC_CRED_USER_SCOPED(probe_gsc_cred_user_scoped)={gsc_violations}; "
         f"AI_PROVIDERS_ANON_401(probe_anon_reachability)={ai_provider_guarded}; "
         f"FAKE_DEPS(probe_fake_deps)={fake_count}"
     )
-    if static_pending or runtime_pairs or intersection or c1 or gvi or not gsc_ok or not ai_provider_guarded or not fake_ok:
+    # ⭐ 决策 51：C1/C2/C3 500 三分降为监控清单（列出、不断言）；结构性
+    #   GUARD_DEP_VIOLATION == 0 为主判据，且必须有覆盖面（guards_seen 非空）。
+    if static_pending or runtime_pairs or intersection or gvi or guards_seen == 0 or not gsc_ok or not ai_provider_guarded or not fake_ok:
         return False, detail
     return True, detail + "（取数为当前运行时绝对值，白名单外待处置=0）"
 
