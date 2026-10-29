@@ -10247,3 +10247,11 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 - ⭐⭐⭐ **新判据 ③：⭐⭐ 凡涉浏览器/桌面端机制，⭐⭐ 静态代码推理【不算证据】，⭐⭐ 必须真实浏览器实测** —— ⭐⭐ 桌面 `file://` 形态下 `Set-Cookie` 可能【压根不落地】⇒ ⭐⭐ 可能推翻 A 层 cookie 通道设计
 - ⭐⭐ **基线更新（⭐⭐ 08:12 实跑）**：⭐⭐ 后端 **1322 passed / 0 failed / 34 skipped / 2 xfailed**（47.65s）｜⭐⭐ 1320→1322 的 +2 = @qa `8a2b5a12` 新增 2 个判据用例（⭐⭐ 真实新增，非回归非重复计数）｜⭐⭐ 前端 20 files / 240 passed / 3 skipped｜⭐⭐ 门禁 --fast 全绿
 - ⭐⭐ **读-F 收尾已核销**（⭐⭐ @backend `466e9529`，⭐⭐ 仅删 import 1 行）⇒ ⭐⭐ 三项声称独立实跑全部属实**零订正**；⭐⭐ 全仓剩余 4 处 `get_current_user_optional` 全为合法可选身份语义 ⇒ ⭐⭐ **「假依赖恒返 1」类缺陷仍为 0 ✅**
+
+### 🔴 §233 第 43 次认错（⭐⭐ 08:26，⭐⭐ 事实层·部署形态）——⭐⭐ 已撤回并订正
+- ⭐⭐ **撤回**：「生产 = Electron 桌面应用（后端跑用户本机）⇒ 跨源前提基本不成立」⇒ ⭐⭐ **错因**：⭐⭐ **只看了 `frontend/.env.production`（=localhost:8888＋注释「桌面应用」）就推部署形态，⭐⭐ 未核实它是否真的用于生产**
+- ⭐⭐ **真相（四条独立证据）**：⭐⭐ ① `DEPLOY.md:3` 逐字「Railway 后端 + Vercel 前端」② `frontend/.env.example` 首行逐字「前端生产环境配置（Vercel 部署）」③ `frontend/vercel.json` 存在 ④ **两仓均无根 `package.json`、均无 `electron/` 目录**（⭐⭐ 全盘扫描命中的 electron 工程属别的项目）⇒ ⭐⭐ **`.env.production` 是桌面打包残留，⭐⭐ 桌面应用不在本仓**
+- ⭐⭐ **⭐⭐ 关键结论【不变且更稳】：浏览器视角【仍同源】** —— ⭐⭐ `vercel.json` 有 `/api/:path*` → Railway 的 rewrite ⇒ ⭐⭐ 浏览器看到 `https://<前端域名>/api/...` ⇒ ⭐⭐ **同源 ⇒ `Set-Cookie` 落在前端域 ⇒ `/callback`（同源路径）能拿到 ⇒ `SameSite=Lax` 够用 ✅**
+- ⭐⭐ **四个修正**：⭐⭐ ① 事实订正 ② ⭐⭐ **`withCredentials` 仍【必需】**（⭐⭐ `.env.example` 的 Railway 绝对地址形态 ⇒ 真跨源 ⇒ 不设则**静默丢 cookie** ⇒ ⭐⭐ **反而强化了 @frontend `8399b4ea` 的必要性 ✅**）③ ⭐⭐ **撤回「`file://` 下通道不通 ⇒ 可能推翻 A 层设计」的过度警报**（⭐⭐ 该形态不存在）④ `Secure` dev/prod 条件化**维持**
+- ⭐⭐ **新增 CORS 情形甲/乙之分**：⭐⭐ 甲（相对路径＋rewrite，**同源**）／乙（Railway 绝对地址，**跨源**）⇒ ⭐⭐ **形态乙需同时满足 ① 前端 `withCredentials`（✅ 已做）② 后端 `allow_credentials=True`（⭐⭐ `main.py:567` 代码已有，⭐⭐ **但取决于 Railway `ALLOWED_ORIGINS` 是否配了具体 Origin**）③ `Allow-Credentials` 响应头** ⇒ ⭐⭐ **实测必须分形态做，⭐⭐ 且形态乙的 302 跨源【不会带 cookie】⇒ 形态乙下 A 层 cookie 方案本身可能不成立 ⇒ 需重设计**
+- ⭐⭐⭐ **⭐⭐ 新铁律（必读）**：⭐⭐ **推论「部署/运行形态」必须【≥2 个互相独立的证据源】，⭐⭐ 且读完【所有同名候选配置】（`.env.production`/`.env.example`/`vercel.json`/`DEPLOY.md`）；⭐⭐ 且【推论链每一环都要独立核实】—— ⭐⭐ **一个未核实的入口事实会污染整条链**（⭐⭐ 本次一个错误事实经三步推理放大成三个结论，⭐⭐ 其中一个差点变成「撤回 @frontend 的活」）**
