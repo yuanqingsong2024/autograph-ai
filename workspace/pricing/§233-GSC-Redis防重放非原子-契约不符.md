@@ -892,3 +892,66 @@ allow_credentials = bool(origins) and origins != ["*"]
 ⭐⭐ **撤回两个问项**（⭐⭐ Electron 加载方式、⭐⭐ `webSecurity`/`contextIsolation`/自定义协议 —— ⭐⭐ 因桌面形态不成立）⭐⭐ **保留一个新问项**：
 ⭐⭐ **⭐⭐ 「线上 `VITE_API_BASE_URL` 是甲（Railway 绝对地址）／乙（相对路径）／丙（不确定）」** ⇒ ⭐⭐ **它决定 `withCredentials` 是必要还是冗余，⭐⭐ 也决定后端 CORS 实测方式**
 ⭐⭐ **外加一条**：⭐⭐ **请 @frontend 提供「GSC 设置页的稳定路由 URL」**（⭐⭐ 供 `/callback` 成功后 302，⭐⭐ 落点 URL 必须干净、⭐⭐ 不带 `code`/`state`）
+
+---
+
+# ✅ 三方提交核销（2026-10-29 08:47–08:52 CST，编排方独立复核）
+
+> ⭐⭐ 全部为编排方**实跑复核**，⭐⭐ 非凭自报核销。
+
+## ⭐⭐ 一、⭐⭐ @architect `635d81f5` —— 🔴🔴 **缺陷 A 已闭环**（⭐⭐ 阻塞项 1 解除）
+> ⭐⭐ 提交：08:29:12｜`workspace/pricing/P2-GSC-OAuth绑定契约-architect.md`｜**+10 / -7，单文件**
+
+| ⭐⭐ 编排方 08:07 实锤的缺陷 | ⭐⭐ 契约现状（逐字复核） | ⭐⭐ 结论 |
+|---|---|---|
+| ⭐⭐ `gsc_state_fp = SHA256(state)`（攻击者可自算 ⇒ A 层恒成立失效） | ⭐⭐ §3.5.1 已改为 **`gsc_state_fp = HMAC(server_secret, state)`**，⭐⭐ 并加「⛔ **不得用 `SHA256(state)`**」 | ⭐⭐ ✅ **闭环** |
+| ⭐⭐ 缺陷未被写进契约正文（只在编排方文档里） | ⭐⭐ §3.5.1 新增**显式长期铁律**：「绑定值【不得】是 state 的确定性函数」＋⭐⭐ 推导出「state 泄露 ⇒ 绑定值仍保密」判据 | ⭐⭐ ✅ **判据已入库**（⭐⭐ 可防复发） |
+| ⭐⭐ 密钥来源未约束 | ⭐⭐ §3.5.1 新增「`settings` 新增 `gsc_state_hmac_secret` 或复用现有密钥体系；⛔ 禁硬编码进仓库；⛔ 禁进前端 bundle」 | ⭐⭐ ✅ |
+| ⭐⭐ §3.5.2 校验表达式仍是 SHA256 | ⭐�� 已同步为 `HMAC(server_secret, state) == cookie` | ⭐⭐ ✅ |
+| ⭐⭐ §3.5.6 闭合判据仍写 SHA256 语义 | ⭐⭐ 已同步为「值 = HMAC(server_secret, state)」 | ⭐⭐ ✅ |
+| ⭐⭐ §2.4 失败模式表未标绑定值 | ⭐⭐ 已加「绑定值 = HMAC(server_secret, state)，§3.5.1」 | ⭐⭐ ✅ |
+| ⭐⭐ 生命周期未约束（cookie 可能独立于 state 存活） | ⭐⭐ §3.5.1 新增「绑定值 TTL 与 state 严格对齐；消费成功后一并失效；⛔ 不得让 cookie 独立于 state 存活」 | ⭐⭐ ✅ |
+
+⭐⭐ **零订正**。⭐⭐ **另注**：契约 §3.5.4 已把「候选乙不根治 A 层」写进正文，⭐⭐ 与编排方 08:07 的独立结论一致。
+
+## ⭐⭐ 二、⭐⭐ @qa `6d4cb3e8` —— 读-G 回归（⭐⭐ 4 条，⭐⭐ 有鉴别力）
+> ⭐⭐ 提交：08:40:40｜`backend/tests/unit/test_gsc_read_g.py`｜**+138，单文件**
+
+⭐⭐ **编排方实测**（权威解释器，⭐⭐ 2026-10-29 08:48）：
+| ⭐⭐ 状态 | ⭐⭐ 命令 | ⭐⭐ 结果 |
+|---|---|---|
+| ⭐⭐ 当前工作区 | ⭐⭐ `pytest backend/tests/unit/test_gsc_read_g.py -q` | ⭐⭐ **4 passed** |
+| ⭐⭐ **锚点（`8688fa7d^` = 修复前形态）** | ⭐⭐ `git archive 8688fa7d^` → 隔离副本 → 同文件同命令 | ⭐⭐ **2 failed**（`test_anon_connect_returns_401` + `test_callback_writes_user_scoped_token`） |
+
+⭐⭐ **⇒ 该回归对目标缺陷有鉴别力**（⭐⭐ 判据③：变异/锚点后仍绿 ⇏ 有鉴别力）。
+
+⭐⭐ **两点须登记（不构成订正，但影响后续判读）**：
+1. ⭐⭐ **`dependency_overrides` 短路了鉴权依赖链**（`get_current_user` 被替成 lambda）⇒ ⭐⭐ 这两条用例验证的是「**路由层 + state 身份传播 + 落盘按 user_id 隔离**」，⭐⭐ **不是**鉴权本身（鉴权由 `test_anon_connect_returns_401` 单独覆盖）。⭐⭐ 引用其结果时须带上这句限定。
+2. ⭐⭐ `test_connect_requires_real_auth` / `test_callback_writes_user_scoped_token` 的状态码断言放宽为 `in (200, 500)`（⭐⭐ 因 500 = 业务层 credentials 配置问题）⇒ ⭐⭐ **断言强度偏弱**，⭐⭐ 但两条都另有更强的实义断言（state 非空 / `.gsc_token_7.json` 存在且 `.gsc_token_1.json` 不存在）⇒ ⭐⭐ 判据仍成立。
+
+⭐⭐ **落盘副作用已核**：`find . -name '.gsc_token*'`（⭐⭐ 工作仓 **与** 真实运行仓 `/Volumes/software/new-code/autograph.ai`）⇒ **均为空** ⇒ ⭐⭐ 无幽灵凭据残留。
+
+## ⭐⭐ 三、⭐⭐ @backend `b0062191` —— 幽灵凭据登记（§232 item 2）
+> ⭐⭐ 提交：08:45:44｜`workspace/pricing/gsc-orphan-credentials.md`｜**+35，单文件**
+⭐⭐ **编排方独立核验其关键声称**：「工作区/全仓 `find . -name '.gsc_token_*.json'` → 空」⇒ ⭐⭐ **实跑工作仓 + 真实运行仓，两处均空** ⇒ ⭐⭐ **属实，零订正**。
+⭐⭐ 处置口径（登记不删，⭐⭐ 依 PM 决策 46 裁 3）正确。
+
+## ⭐⭐ 四、⭐⭐ @backend B 层修法（⭐⭐ **在途未提交**，⭐⭐ 编排方已实测鉴别力两态）
+> ⭐⭐ 在途文件：`backend/routers/gsc_auth.py`（⭐⭐ `git diff` 可见）＋ 新文件 `backend/tests/unit/test_gsc_state_consume.py`（⭐⭐ 未跟踪）
+
+⭐⭐ **修法 = Lua `eval`**（`_CONSUME_OAUTH_STATE_LUA`：`GET` + `DEL` 在 Redis 内原子执行），⭐⭐ 替换裸 `GET`+`DEL`。
+
+⭐⭐ **编排方实测鉴别力两态（2026-10-29 08:51）**：
+| ⭐⭐ 状态 | ⭐⭐ 结果 |
+|---|---|
+| ⭐⭐ **HEAD（裸 `GET`+`DEL`）** | ⭐⭐ **1 failed** —— `AssertionError: 并发消费非 None 个数应 == 1（原子防重放），实际 2` ⇒ ⭐⭐ **实锤并发双消费**（⭐⭐ 与编排方 §233 原始实锤一致） |
+| ⭐⭐ **在途工作区（Lua `eval`）** | ⭐⭐ **2 passed** |
+
+⭐⭐ **⭐⭐ 独立技术审查（编排方）**：
+- ⭐⭐ `redis>=5.0.0`（`backend/requirements.txt:37`）⇒ ⭐⭐ **`EVAL` 可用**（⭐⭐ Redis 2.6+ 即支持；⭐⭐ @backend 注释「Redis 服务端版本未知」⇒ 用 Lua 规避 `GETDEL`（Redis 6.2+）版本依赖 ⇒ **选型正确且更稳**）。
+- ⭐⭐ `redis_config.py:19` **`decode_responses=True`** ⇒ ⭐⭐ `eval` 返回值直接是 `str` ⇒ ⭐⭐ `json.loads(raw)` **无需额外解码** ⇒ ⭐⭐ 与 `setex` 写入的 `str` 一致 ⇒ ⭐⭐ **无编码坑**。
+- ⭐⭐ Lua 脚本里 `if v then redis.call('DEL', ...) end` ⇒ ⭐⭐ key 不存在时返回 `nil` ⇒ ⭐⭐ 落到 `raw is None ⇒ return None` ⇒ ⭐⭐ **语义正确**。
+- ⭐⭐ 降级路径 `_oauth_states.pop` **未改** ⇒ ⭐⭐ 仍是单步原子 ⇒ ⭐⭐ **保持正确**（⭐⭐ 契约 §2.3 已登记）。
+- ⭐⭐ ⭐⭐ **`_CONSUME_OAUTH_STATE_LUA` 每次调用都重新传脚本文本**（⭐⭐ 非 `EVALSHA`/`register_script`）⇒ ⭐⭐ 性能上每请求一次脚本传输，⭐⭐ **可接受但非最优**（⭐⭐ 记录为技术债，⭐⭐ 不阻断）。
+
+⭐⭐ **⭐⭐ 结论**：⭐⭐ B 层修法（Lua）**已实锤有效且鉴别力成立**；⭐⭐ 但**文件仍在途未提交** ⇒ ⭐⭐ 编排方**不代为提交**（⭐⭐ 铁律⑨）。
