@@ -157,6 +157,8 @@
 2. **Referer 清理**：/callback 响应 302 到前端干净 URL（无 state 参数）+ 响应头 `Referrer-Policy: no-referrer`（防下游页面 Referer 带出 code/state）；
 3. **URL 回传（修订）**：state 仍在 URL（OAuth 规范），但**后端消费后 302 到无 state 的落地页**——即「302 前 state 在 URL，302 后 URL 无 state」；⛔ 不得把 state 顺带透传到前端页面 URL 或第三方 iframe。
 
+**3.5.5.1 ⭐ 302 落点配置口径（§233 C 派单核销）**：落地点使用环境变量 **`GSC_FRONTEND_BASE`**（与 @backend 实现一致），构造前端干净 URL（例如 `${GSC_FRONTEND_BASE}/settings?tab=gsc`），**不得静默回退后端基址**（否则会 302 到后端 `/settings?tab=gsc` 并 404，用户看到失败而无人知晓）。`GSC_FRONTEND_BASE` 缺失/非法时：**至少 `logger.error` 显式告警并带可定位上下文**（本错误不属于 A/B 安全边界降级，不要求为 302 阻断 OAuth 成功；但⛔ 禁静默 fallback）；生产部署必须注入并通过路由级配置校验。
+
 #### 3.5.6 前端 cookie 通道未就绪的上线口径（问题 7，§233 第45次认错后修订）
 
 > ⭐ **A 层 P0 安全完整性要求：cookie 通道未就绪 ⇒ 禁止 A 层上线**（不得以「跳过 A 层校验」作为降级实现）：
@@ -173,6 +175,12 @@
 @architect：本契约段（已落 §3.5）✅
 归位线：⛔ 等 P3（与 A/B/GSC 线完全解耦）
 ```
+
+#### 3.5.8 ⭐§233 缺陷 A 闭环核销（2026-10-29 15:05，编排方 `6b82450c` 终核通过）
+
+> **✅ A 层已正式闭环**：A 层测试 **7 passed**；A 层短路变异体 **4 failed / 3 passed**（tampered/missing/sha256/cross_state 四条全红，双向鉴别力成立）；门禁 **17 ✅ / 0 ❌**；后端全量 **1337 passed / 0 failed / 34 skipped / 2 xfailed**。
+> - 闭合方式：`HMAC(server_secret, state)`（`635d81f5`）＋ ⛔ 禁 `SHA256(state)`（确定性函数禁令保留）＋ `Secure = parse_url(settings.api_base_url).scheme == "https"`（`0b85a0bd`）＋ §3.5.6 未就绪禁止上线；
+> - **Secure 语义收紧**（`8474f326`）：`api_base_url = "" / "not-a-url" / "ftp://x"` 不得静默算出 `False`；**缺失/非法必须在路由启用判定点 fail-closed raise**，不得静默回落；⛔ 不得在 Settings 进程启动阶段 raise（会造成与 GSC 无关的连带失效）。
 
 ---
 
