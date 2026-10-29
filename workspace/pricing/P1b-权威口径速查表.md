@@ -10546,3 +10546,13 @@ backend/services/google_search_console.py:519 / :549
 ⭐⭐ **判据口径**：① 只扫**未跟踪且未被 ignore** 的文件（`git ls-files --others --exclude-standard`）⇒ ⭐⭐ **已被 ignore ＝ 已修好 ⇒ 不报红**（⭐⭐「修好后转绿」方向正确）；② 文件名**精确匹配** `.gsc_token*.json` ⇒ ⭐⭐ **绝不误伤**设计令牌/`token_tracker.py`；③ **只报存在，不打印内容**。
 ⭐⭐ **双向鉴别力（⭐⭐ 带 `.git` 克隆仓 `/tmp/g233_poll2` 实证）**：正向未忽略 ⇒ ✅ `RC=1` 报红｜反向①已被 ignore ⇒ ✅ `RC=0` 转绿｜反向②设计令牌命名 ⇒ ✅ 不误伤｜反向③其它命名 ⇒ ✅ 不误伤。⭐⭐ **门禁逐字重跑：`GATE_REAL_RC=0`（17 ✅ / 0 ❌）**。
 ⭐⭐ **⭐⭐ 实测：派单 C 尚未被 @backend 落实，但【风险窗口已关闭】**：⭐⭐ 生产代码 4 处**仍**写仓库根（`gsc_auth.py:361/449`、`google_search_console.py:519/549`）｜⭐⭐ `.gitignore`（工作区与 HEAD）**仍无** `gsc_token` 规则（⭐⭐ 全局 ignore 与 `info/exclude` 也都无）｜⭐⭐ 测试**未** monkeypatch `token_path` ⇒ ⭐⭐ **每跑一次测试就在仓库根生成一个 `.gsc_token_9.json`**（⭐⭐ 14:29 / 14:49 两次实测到重现）⇒ ⭐⭐ **现在门禁会自动报红阻断 `git add .`**（⭐⭐ 此刻门禁绿是因为该文件已被他手动删除，⭐⭐ 判据在它重现那一刻即生效）。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 15:00–15:20 CST）——✅ ⭐⭐ **派单 C 核销通过**（`74af6371`）＋ ✅ ⭐⭐ **302 落点隐患已处置**
+
+⭐⭐ **实跑验收全绿**：门禁 `GATE_REAL_RC=0`（17 ✅ / 0 ❌）｜A 层 `7 passed`｜⭐⭐ **变异体 `4 failed, 3 passed`**（鉴别力成立）｜全量 `1337 passed / 0 failed`（50.88s）｜⭐⭐ **跑完测试后 `git status --porcelain` 空**｜审计 ④b 道 **零命中**。
+⭐⭐ **派单 C**：① `.gitignore:129` 加 `.gsc_token*.json` ⇒ ✅ **提交路径已封**；⭐⭐ 建议②③（token 路径移出仓库／测试 monkeypatch）**未做** ⇒ ⭐⭐ 但已被 ① 挡住 ⇒ ⛔ **提交风险已消除**，⭐⭐ 残留仅「本地磁盘留有凭据明文」⇒ ⭐⭐ **建议后续统一走 `settings.gsc_token_path`**（⭐⭐ `google_search_console.py:57` 已有该口子，⭐⭐ `gsc_auth.py:361/458` 没用它 ⇒ **两处不一致**）。
+⭐⭐ **302 落点**：`gsc_auth.py:389-398` 已实装 `logger.error` 显式告警（⭐⭐ **⛔ 不静默跳后端域**）＋ `DEPLOY.md:96-98` 已登记 `API_BASE_URL` / `GSC_STATE_HMAC_SECRET`（含生成命令）/ `GSC_FRONTEND_BASE`（含「⛔ 缺省跳后端域 404 ＋ 告警」）⇒ ⭐⭐ **契约 §3.5.5 第 3 条的落地链条已闭合**。
+⭐�� **§233 主线状态**：✅ 缺陷 A 闭环｜✅ B-2 闭环｜✅ fail-closed 闭环｜✅ 泄露缓解三件套闭环｜✅ 302 落点处置｜✅ 派单 C 核销｜⛔ **待他人登记**（契约风险表属 @architect ＋ **@pm 决策记录**，⭐⭐ 均已派）｜⛔ **P3 四样未到手 ⇒ 归位第一刀 merge 不可开**（⭐⭐ A 层线与 P3 线已解耦）。
