@@ -124,3 +124,6 @@ bin-release/
 # should NOT be excluded as they contain compiler settings and other important
 # information for Eclipse / Flash Builder.
 frontend/dist-electron
+
+# GSC OAuth 测试/运行残留（真实凭据，绝不入库）
+.gsc_token*.json

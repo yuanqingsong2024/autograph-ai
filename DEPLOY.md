@@ -93,6 +93,9 @@ vercel login
 | `SECRET_KEY` | 同上 | 随机密钥 |
 | `ENCRYPTION_MASTER_KEY` | 同上 | 随机密钥 |
 | `ALLOWED_ORIGINS` | `https://your-app.vercel.app` | 部署后填入 |
+| `API_BASE_URL` | `https://autograph-backend.<yourname>.up.railway.app` | 对外基址（GSC OAuth redirect_uri + cookie Secure 判定） |
+| `GSC_STATE_HMAC_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(32))"` 生成 | GSC state HMAC 密钥（A 层，禁硬编码缺省即 A 层 fail-closed） |
+| `GSC_FRONTEND_BASE` | `https://your-app.vercel.app` | GSC OAuth 完成后 302 落点前端基址（⛔ 缺省会跳后端域 404 + 显式告警） |
 | `ENVIRONMENT` | `production` | |
 | `DEBUG` | `false` | |
 | `LOG_LEVEL` | `INFO` | |

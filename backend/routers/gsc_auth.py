@@ -387,6 +387,15 @@ async def gsc_callback(
         # 编排方 09:44 裁定落点 = /settings?tab=gsc）+ Referrer-Policy 防下游 Referer)
         base = _resolve_api_base(settings)
         frontend_base = os.getenv("GSC_FRONTEND_BASE", base) if base else base
+        if frontend_base == base and os.getenv("GSC_FRONTEND_BASE") is None:
+            # 后端域上只有 API，前端路由不存在 ⇒ 生产不注入 GSC_FRONTEND_BASE
+            # 会让用户授权完成落到后端域 404（编排方 12:48 实跑证据）。
+            # 显式告警（与 api_base_url fail-closed 同源思路），⛔ 不静默。
+            logger.error(
+                "GSC_FRONTEND_BASE 未配置：OAuth 302 将落到后端域 %s（前端路由 404）。"
+                "生产必须在部署侧注入 Vercel 前端基址（如 https://app.example.com）",
+                base,
+            )
         # 生产前端在 Vercel 前端域（另行注入），本地默认后端基址同源
         landing = f"{frontend_base}/settings?tab=gsc"
         response = RedirectResponse(url=landing, status_code=302)
