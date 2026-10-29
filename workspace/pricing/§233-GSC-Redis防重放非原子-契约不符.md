@@ -1519,3 +1519,70 @@ def resolve_secure_flag(base_url: str) -> bool:
 - [ ] ⭐⭐ **落档三处同步**（契约 §3.5.6）：⭐⭐ 代码注释 ＋ 契约风险表 ＋ @pm 决策记录 ⇒ ⭐⭐ ⛔ **不许标成已完成**（⭐⭐ 除非 §233 缺陷 A 真的闭合 —— ⭐⭐ 编排方判定：**已闭合** ✅）。
 
 ⭐⭐ **编排方不代提交 @backend 的在途文件**（`gsc_auth.py` / `settings.py` / `test_gsc_read_g.py`）⇒ ⭐⭐ 等他提交后再做「提交后回归 + 门禁」终核。
+
+
+---
+
+## 🔴🔴🔴 编排方独立复核 @backend 的 A 层测试文件：⭐⭐ 代码【是对的】，但 ⭐⭐ **4 条反向用例的 cookie 注入方式【无效】**（12:45–13:00）
+
+⭐⭐ 背景：`@backend` 新增 `backend/tests/unit/test_gsc_a_layer.py`（未跟踪）+ 302 落点已实装（`gsc_auth.py:369` `landing = f"{frontend_base}/settings?tab=gsc"`）。⭐⭐ 编排方**在隔离副本**逐条复核。
+
+### 一、⭐⭐ 实跑现象：5 个用例全 failed
+```
+$ PYTHONPATH=<repo>:<repo>/autograph-content-sdk <PY> -m pytest backend/tests/unit/test_gsc_a_layer.py -q
+FAILED test_a_layer_positive_flow
+FAILED test_a_layer_tampered_cookie_400
+FAILED test_a_layer_missing_cookie_400
+FAILED test_a_layer_sha256_cookie_400
+FAILED test_a_layer_cross_state_cookie_400
+5 failed
+```
+⭐⭐ 日志显示 `HTTP/1.1 302 Found` ⇒ ⭐⭐ **不是 A 层没生效**。
+
+### 二、⭐⭐ 根因①：`follow_redirects` 默认 True ⇒ 302 被自动跟随
+⭐⭐ **只改这一处**（副本内，5 处 `TestClient(...)` 加 `follow_redirects=False`）⇒ **正向变 passed**：
+```
+4 failed, 1 passed
+```
+⭐⭐ **⇒ `TestClient` 默认 `follow_redirects=True` ⇒ 302 自动跟到 `http://localhost:8000/settings?tab=gsc` ⇒ 404 ⇒ 断言 404≠302 失败。**
+
+### 三、⭐⭐⭐ 根因②（⭐⭐ 更严重）：⭐⭐ `client.cookies.set(...)` **覆盖不了** `/connect` 刚种的那条 ⇒ ⭐⭐ **反向用例实际发的是【正确 HMAC cookie】** ⇒ **A 层被摘掉它们也不会红**
+
+⭐⭐ **实锤（同一探针，逐步打印）**：
+```
+A connect status: 200
+B jar keys after connect: ['gsc_state_fp']          ← /connect 已种下【正确】的 HMAC cookie
+C sha prefix: dc15d0ca3c41                            ← 期望发送的 SHA256 前缀
+D actual Cookie header: gsc_state_fp=d5168dea7207...  ← 实际发的是【旧的正确 HMAC】(前缀不符)
+E callback status: 302                                ← ⇒ A 层【通过】了！
+```
+⭐⭐ **根因**：⭐⭐ `httpx.Cookies.set(name, value, domain=..., path=...)` 是**按 (name, domain, path) 建键**⇒ ⭐⭐ 测试里用 `path="/"` 新增了**第二条同名 cookie**，⭐⭐ **没有覆盖** `/connect` 种的 `path="/api/v1/gsc"` 那条 ⇒ ⭐⭐ 请求按 path 匹配 ⇒ **发出的是旧的那条正确 cookie** ⇒ ⭐⭐ **伪造根本没生效**。
+
+⭐⭐ **⭐⭐ 决定性对照（同一探针，只把注入方式从 jar 改成显式 header）**：
+```
+A 正向(正确HMAC·显式 Cookie header) -> 302    ← A 层真的通过
+B SHA256 当cookie(显式 Cookie header) -> 400  ← ⭐⭐ 伪造被正确拦截
+```
+⭐⭐ **⇒ 结论：⭐⭐ 代码是对的，⭐⭐ §233 缺陷 A 真的闭合**（⭐⭐ 与编排方 12:30 的独立探针结论一致）。
+
+### 四、🔴🔴 但由此暴露一个【危险信号】
+⭐⭐ **反向用例目前【测的不是 A 层】**（⭐⭐ 发的是正确 cookie ⇒ A 层必然通过 ⇒ 302 ⇒ 断言 400 失败）。
+⭐⭐ ⭐⭐ **危险点**：⭐⭐ 若 @backend 把断言从 `== 400` 改成 `== 302`「让测试变绿」⇒ ⭐⭐ **就得到一条【永远绿】的假用例** ⇒ ⭐⭐ **A 层哪天被摘掉，测试照样绿** ⇒ ⭐⭐ **这正是 §233 铁律「回归用例必须对目标缺陷有鉴别力」要防的事**。
+⭐⭐ ⭐⭐ **编排方明确警告：⛔ 不得把断言改成 302 来「修绿」** ⇒ ⭐⭐ **正确修法是修 cookie 注入方式**。
+
+### 五、⭐⭐ 可抄修法（⭐⭐ 编排方已实跑验证通过）
+⭐⭐ **修法①（必须）**：⭐⭐ 用**显式 Cookie header** 注入，⭐⭐ **不要用 `client.cookies.set`**：
+```python
+r2 = client.get("/api/v1/gsc/callback",
+                params={"code": "code-x", "state": state},
+                headers={"Cookie": f"gsc_state_fp={tampered}"})
+```
+⭐⭐ **修法②（必须）**：⭐⭐ `TestClient(..., follow_redirects=False)`（⭐⭐ 否则 302 被跟随 ⇒ 404）。
+⭐⭐ **修法③（若坚持用 jar）**：⭐⭐ 必须**先清掉**旧 cookie 再设：
+```python
+client.cookies.clear()
+client.cookies.set("gsc_state_fp", value, domain="testserver", path="/api/v1/gsc")
+```
+⭐⭐ ⭐⭐ **但推荐修法①**（⭐⭐ 显式 header **无歧义**、⭐⭐ 不依赖 httpx 的 cookie 匹配语义）。
+
+⭐⭐ **编排方不代改**（⭐⭐ 文件属 @backend）⇒ ⭐⭐ 编排方只提供**已实跑的取证 ＋ 可抄修法**（⭐⭐ 上文输出可直接复制到回执）。
