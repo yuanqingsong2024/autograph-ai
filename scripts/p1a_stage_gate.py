@@ -41,9 +41,11 @@ P1a 阶段有两个独立的失败模式，任何单一测试都盖不住：
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -265,30 +267,108 @@ def gate_message_contract() -> tuple[bool, str]:
     return False, body
 
 
-def gate_zero_auth_regression():
-    """第 8 道门禁：路由鉴权覆盖（相对基线**无新增** = 绿）。
+def gate_zero_auth_regression() -> tuple[bool, str]:
+    """第 8 道门禁：§201.2/§201.3 双口径集合判据。
 
-    口径（PM 决策 19 结论 2，2026-10-27）：
-    - 78 条零鉴权路由归**独立 P0.5** 阶段，不并入 P1a/P1b；
-    - P0.5 完成前，这道门禁**只做「相对基线无新增」判定**，
-      **不因绝对数（当前 73）判红** —— 首跑红 78 处会让门禁长期红着，
-      团队习惯性忽略红灯（与「随机红」同害）。P0.5 修完才升级为绝对数正式门禁。
+    断言类别必须明确，禁止把某次快照数字硬编码成相等式：
+    A【恒等式】：INTERSECTION == 0。静态写方法集合与运行时 GET 集合应不相交；
+      非 0 表示探针方法口径漂移或同一路由同时暴露，必须阻断。
+    B【单调上界/收敛目标】：STATIC_PENDING、RUNTIME_OUTSIDE、UNION 及其三档
+      只允许从当前收敛状态下降；当前工作区已归零，故 0 是本次刷新后的上界，
+      任何新增都会突破上界并阻断。施工收口后应刷新基线，而不是硬编码旧快照 12/18/30。
+    C【独立 C1 线】：RUNTIME_500（守卫崩溃）单列，不与匿名读混算；当前 C1=0，
+      任意新增守卫崩溃或 GUARD_DEP_VIOLATION 都阻断。
 
-    为什么必须有这道：决策 19 已要求「固化为只读清单报告脚本」，
-    但**只做脚本 = 没人跑** → 新增零鉴权路由会静默增加（安全债无声累积）。
+    判据来源：STATIC_PENDING 使用 probe_zero_auth_runtime 判据（经 scan JSON）；
+    RUNTIME_OUTSIDE、三档与 C1 使用 probe_anon_reachability。两者绝不相加，
+    只按 path+method 计算显式 UNION。
     """
-    rc, out = _run(
-        [str(PYTEST), "scripts/scan_zero_auth_routes.py", "--baseline"], PROJECT_ROOT
+    static_rc, static_out = _run(
+        [str(PYTEST), "scripts/scan_zero_auth_routes.py", "--json"], PROJECT_ROOT
     )
-    if rc == 0:
-        m = re.search(r"当前\s*(\d+)\s*个", out)
-        n = m.group(1) if m else "?"
-        return True, f"相对基线无新增零鉴权路由（当前 {n} 个，P0.5 期间不做绝对数判定）"
-    fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("❌")]
-    body = f"{len(fails)} 项新增零鉴权路由"
-    if fails:
-        body += "\n" + "\n".join("    " + f for f in fails)
-    return False, body
+    if static_rc != 0:
+        return False, f"静态探针失败（exit={static_rc}）"
+    try:
+        # _run 输出 = stdout + stderr 拼接；backend 初始化日志可能在前（stderr 在前）
+        # 也可能在后…… 统一截取第一个 `{` 到最后一个 `}` 之间的 JSON 段。
+        start = static_out.find("{")
+        if start < 0:
+            raise json.JSONDecodeError("未找到 JSON 对象", static_out, 0)
+        end = static_out.rfind("}")
+        if end <= start:
+            raise json.JSONDecodeError("JSON 段不完整", static_out, 0)
+        scan = json.loads(static_out[start:end + 1])
+    except json.JSONDecodeError as exc:
+        return False, f"静态探针 JSON 无法解析：{exc}"
+
+    static_pending = {
+        (zd["path"], zd["method"])
+        for file_info in scan.get("files", [])
+        for zd in file_info.get("zero_detail", [])
+        if not zd.get("public")
+    }
+    required_fields = {"path", "data_kind", "reason", "registered_commit"}
+    public_paths = scan.get("public_paths", [])
+    field_errors = [
+        str(entry.get("path", "<missing path>"))
+        for entry in public_paths
+        if not required_fields.issubset(entry)
+        or any(not str(entry.get(key, "")).strip() for key in required_fields)
+    ]
+    if field_errors:
+        return False, "白名单登记字段缺失：" + ", ".join(field_errors)
+
+    with tempfile.NamedTemporaryFile(prefix="anon-reach-", suffix=".json", delete=False) as fh:
+        anon_path = Path(fh.name)
+    try:
+        env = os.environ.copy()
+        sdk = PROJECT_ROOT / "autograph-content-sdk"
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(PROJECT_ROOT), str(sdk), str(PROJECT_ROOT / "scripts"), env.get("PYTHONPATH", "")]
+        )
+        env["ANON_REACH_OUT"] = str(anon_path)
+        probe = subprocess.run(
+            [str(PYTEST), "scripts/probe_anon_reachability.py"],
+            cwd=PROJECT_ROOT, env=env, capture_output=True, text=True, timeout=900,
+        )
+        if probe.returncode != 0 or not anon_path.exists() or anon_path.stat().st_size == 0:
+            return False, f"运行时探针失败（exit={probe.returncode}）"
+        runtime_raw = anon_path.read_text(encoding="utf-8")
+        runtime = json.loads(runtime_raw)
+    except (subprocess.TimeoutExpired, json.JSONDecodeError, OSError) as exc:
+        return False, f"运行时探针异常：{exc}"
+    finally:
+        anon_path.unlink(missing_ok=True)
+
+    runtime_outside = {
+        (item["path"], ",".join(item.get("methods", [])))
+        for item in runtime.get("reachable_non_whitelist", [])
+    }
+    # 静态集合可能以 POST/GET 等单方法表示；运行时 methods 是列表，统一展开。
+    runtime_pairs = {
+        (item["path"], method)
+        for item in runtime.get("reachable_non_whitelist", [])
+        for method in item.get("methods", [])
+    }
+    intersection = static_pending & runtime_pairs
+    union = static_pending | runtime_pairs
+    c1 = len(runtime.get("c1_guard_crash", []))
+    gvi = int(runtime.get("guard_dep_violation_count", 0))
+    read_2xx = int(runtime.get("anon_read_2xx_count", 0))
+    guard_500 = int(runtime.get("anon_guard_500_count", 0))
+    in_business = int(runtime.get("anon_in_business_count", 0))
+    detail = (
+        f"STATIC_PENDING(probe_zero_auth_runtime→scan_zero_auth_routes)={len(static_pending)}; "
+        f"RUNTIME_OUTSIDE(probe_anon_reachability)={len(runtime_pairs)} "
+        f"(2xx={read_2xx},500={guard_500},business={in_business}); "
+        f"INTERSECTION={len(intersection)}; UNION={len(union)}; "
+        f"RUNTIME_WHITELISTED(probe_anon_reachability)={runtime.get('runtime_whitelisted_count', 0)}; "
+        f"C1_GUARD_CRASH(probe_anon_reachability)={c1}; "
+        f"GUARD_DEP_VIOLATION(probe_anon_reachability)={gvi}"
+    )
+    if static_pending or runtime_pairs or intersection or c1 or gvi:
+        return False, detail
+    return True, detail + "（取数为当前运行时绝对值，白名单外待处置=0）"
 
 
 def gate_p1b_quota_contract() -> tuple[bool, str]:

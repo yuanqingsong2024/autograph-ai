@@ -343,11 +343,22 @@ def main() -> None:
     for it in reachable_422:
         print("  REACH422", it["path"], it["methods"], "->", it["status"])
     print()
+    reachable_whitelisted = [it for it in reachable if is_whitelisted(it["path"])]
+    anon_read_2xx = [it for it in reachable if 200 <= int(it["status"]) < 300]
+    anon_guard_500 = [it for it in reachable if int(it["status"]) == 500]
+    anon_in_business = [it for it in reachable if int(it["status"]) in {400, 422}]
+    print("RUNTIME_WHITELISTED =", len(reachable_whitelisted),
+          "  ⭐ 白名单内匿名可达（公开允许，排除出待处置）")
+    print("ANON_READ_2XX =", len([it for it in anon_read_2xx if not is_whitelisted(it["path"])]),
+          "  ⭐⭐ 白名单外 2xx 匿名可读")
+    print("ANON_GUARD_500 =", len([it for it in anon_guard_500 if not is_whitelisted(it["path"])]),
+          "  ⭐⭐ 白名单外守卫崩溃")
+    print("ANON_IN_BUSINESS =", len([it for it in anon_in_business if not is_whitelisted(it["path"])]),
+          "  ⭐ 白名单外进入业务（400/422）")
     print("ANON_REACHABLE_NON_WHITELIST =", len(reachable_non_wl),
           "  ⭐⭐⭐ 白名单外可达 ⇒ ⭐⭐ 这是【真·安全待处置】的候选集")
     for it in reachable_non_wl:
         print("  NONWL", it["path"], it["methods"], "->", it["status"])
-    print()
     print("⭐⭐⭐ 500 三分分类（⭐⭐ PM 决策 50 裁 1）")
     print("C1_GUARD_CRASH =", len(c1_guard_crash),
           "  ⭐⭐⭐ 守卫崩溃（真·安全缺陷）⇒ 门禁断言 == 0")
@@ -379,10 +390,22 @@ def main() -> None:
 
     path = os.environ.get("ANON_REACH_OUT")
     if path:
+        reachable_whitelisted = [it for it in reachable if is_whitelisted(it["path"])]
+        anon_read_2xx = [it for it in reachable if 200 <= int(it["status"]) < 300]
+        anon_guard_500 = [it for it in reachable if int(it["status"]) == 500]
+        anon_in_business = [it for it in reachable if int(it["status"]) in {400, 422}]
+        anon_read_2xx_nw = [it for it in anon_read_2xx if not is_whitelisted(it["path"])]
+        anon_guard_500_nw = [it for it in anon_guard_500 if not is_whitelisted(it["path"])]
+        anon_in_business_nw = [it for it in anon_in_business if not is_whitelisted(it["path"])]
         with open(path, "w", encoding="utf-8") as fh:
             json.dump({"reachable": reachable,
                        "reachable_422": reachable_422,
                        "reachable_non_whitelist": reachable_non_wl,
+                       "reachable_whitelisted": reachable_whitelisted,
+                       "runtime_whitelisted_count": len(reachable_whitelisted),
+                       "anon_read_2xx_count": len(anon_read_2xx_nw),
+                       "anon_guard_500_count": len(anon_guard_500_nw),
+                       "anon_in_business_count": len(anon_in_business_nw),
                        "blocked": blocked,
                        "undetermined": undetermined,
                        "coverage_gained": coverage_gained,

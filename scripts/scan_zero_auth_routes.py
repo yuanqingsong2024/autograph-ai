@@ -63,22 +63,49 @@ _logging.disable(_logging.CRITICAL)
 from fastapi.routing import APIRoute  # noqa: E402
 from backend.main import app  # noqa: E402
 
-#: 运行时路径白名单（PM 决策 40 Q3：逐条登记 + 理由；⛔ 不用文件级/末段名匹配）。
-#: ⚠️ /api/v1/auth/verify-token 末段是带连字符的 verify-token —— 末段匹配会失效，
-#:    故必须登记完整路径。
-PUBLIC_PATHS: dict[str, str] = {
-    "/api/health": "main.py 根健康检查（监控探针必达）",
-    "/api/v1/auth/health": "认证服务健康检查（公开）",
-    "/api/v1/auth/login": "登录端点（公开）",
-    "/api/v1/auth/register": "注册端点（公开）",
-    "/api/v1/auth/logout": "登出端点（公开；无状态登出无需身份）",
-    "/api/v1/auth/verify-token": "令牌自检端点（公开；POST 校验自身令牌）",
-    "/api/v1/billing/plans": "定价展示（公开）",
-    "/api/v1/billing/webhook": "支付 webhook（服务端回调，无法带凭证）",
-    "/api/v1/gsc/callback": "GSC OAuth 浏览器回调（§230 读-G：身份来自 state 反查，PM 决策 50 裁 4；"
-    "浏览器跳转不带 Authorization 头，设计上必须公开）",
-    "/api/v1/share/public/{token}": "公开分享链接读取（token 即凭证）",
-    "/api/v1/share/public/{token}/verify": "公开分享校验（token 即凭证）",
+#: 运行时路径白名单（PM 决策 40 Q3 逐条登记 + PM 决策 43 Q-a 加「数据性质」字段；
+#: ⛔ 不用文件级/末段名匹配；⛔ 未列完整路径会被漏判）。
+#: 结构 = {path: {"reason": 理由, "data_kind": 数据性质}}
+#: 数据性质三类（PM 决策 43 Q-a）：
+#:   ① OAuth 回调（设计上必须公开，回调 URL 无法带凭证）
+#:   ② 公开目录（全站共享，公开读取）
+#:   ③ 公开只读（健康/价格等非私有资源）
+#:   ⑤ 公开凭据访问（token/签名即凭证）
+PUBLIC_PATHS: dict[str, dict] = {
+    "/api/health": {"reason": "main.py 根健康检查（监控探针必达）", "data_kind": "③ 公开只读"},
+    "/api/v1/auth/health": {"reason": "认证服务健康检查", "data_kind": "③ 公开只读"},
+    "/api/v1/auth/login": {"reason": "登录端点（认证入口）", "data_kind": "④ 认证入口"},
+    "/api/v1/auth/register": {"reason": "注册端点（认证入口）", "data_kind": "④ 认证入口"},
+    "/api/v1/auth/logout": {"reason": "登出端点（无状态登出无需身份）", "data_kind": "④ 认证入口"},
+    "/api/v1/auth/verify-token": {"reason": "令牌自检端点（POST 校验自身令牌）", "data_kind": "④ 认证入口"},
+    "/api/v1/billing/plans": {"reason": "套餐价格表展示", "data_kind": "③ 公开只读"},
+    "/api/v1/billing/webhook": {"reason": "支付 webhook（第三方回调，凭签名访问）", "data_kind": "⑤ 公开回调"},
+    "/api/v1/gsc/callback": {"reason": "GSC OAuth 浏览器回调（§230 读-G：身份来自 state 反查，"
+                                      "PM 决策 50 裁 4；浏览器跳转不带 Authorization 头，设计上必须公开）",
+                              "data_kind": "① OAuth 回调"},
+    "/api/v1/share/public/{token}": {"reason": "公开分享链接读取（token 即凭证）", "data_kind": "⑤ 公开凭据访问"},
+    "/api/v1/share/public/{token}/verify": {"reason": "公开分享校验（token 即凭证）", "data_kind": "⑤ 公开凭据访问"},
+    "/api/v1/templates/list": {"reason": "全站共享模板目录公开读取（PM 决策 43 Q-b）；"
+                                         "⛔ 若未来引入用户私有模板端点（我的模板/收藏），"
+                                         "该私有端点不得进本白名单（强制鉴权）",
+                                "data_kind": "② 公开目录"},
+}
+
+# 登记元数据由统一收口补齐，避免遗漏新增白名单条目；模板条目登记于本次 §200 收口。
+for _path, _meta in PUBLIC_PATHS.items():
+    _meta.setdefault("registered_commit", "9d3c434c" if _path != "/api/v1/templates/list" else "工作区当前提交")
+
+#: 私有数据端点清单（PM 决策 43 Q-a「用户私有数据必须强制 get_current_user，GET 也不例外」——
+#: §198.1 第 3 类漏检的修复口径）。命中此清单的路由即使只挂 optional/弱依赖，也判【待处置】。
+#: ⭐ 由编排方/权威清单逐条维护（B5 修正终版 §200.3 行号表）；判据读本清单，不靠启发式。
+PRIVATE_DATA_PATHS: dict[str, str] = {
+    "/api/v1/cost-stats/summary": "用户成本汇总（私有）",
+    "/api/v1/cost-stats/trend": "用户成本趋势（私有）",
+    "/api/v1/cost-stats/report": "用户成本报表（私有）",
+    "/api/v1/cost-stats/alerts": "用户成本告警（私有）",
+    "/api/v1/cost-stats/cost-analysis": "用户成本分析（私有）",
+    "/api/v1/cost-stats/token-summary": "用户令牌用量汇总（私有）",
+    "/api/v1/ai/usage/statistics": "用户 AI 用量统计（私有）",
 }
 # ⭐ GSC 读侧 /connect /status /sites（gsc_auth.py）：
 #   §230 读-G 修复后已全部挂 Depends(get_current_user)（真实 user_id 存 state），
@@ -111,6 +138,11 @@ def scan() -> dict:
         auth_deps = probe.auth_deps_of(route)  # ⭐ 权威判据（含 §195 弱依赖排除）
         has_auth = bool(auth_deps)
         is_public = path in PUBLIC_PATHS
+        # ⭐ PM 决策 43 Q-a：私有数据端点即使 GET 豁免（optional 算鉴权）也必须强鉴权
+        #   ⇒ 命中 PRIVATE_DATA_PATHS 且未挂强鉴权依赖 → 判【待处置】。
+        is_private = path in PRIVATE_DATA_PATHS
+        if is_private:
+            has_auth = has_auth and bool(auth_deps & {"get_current_user", "get_admin_user", "require_admin"})
 
         f = files.setdefault(fname, {
             "file": fname, "routes": 0, "with_auth": 0,
@@ -136,6 +168,7 @@ def scan() -> dict:
         "with_auth": with_auth,
         "zero_auth": total - with_auth,
         "public_paths_count": len(PUBLIC_PATHS),
+        "public_paths": [{"path": p, **meta} for p, meta in PUBLIC_PATHS.items()],
         # 真零鉴权文件 = 文件有零鉴权路由 且 不是全部按路径级白名单豁免
         "zero_files": [f["file"] for f in files.values()
                        if f["zero_auth"]

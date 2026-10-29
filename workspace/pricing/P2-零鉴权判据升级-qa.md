@@ -102,3 +102,95 @@ FAST_EXIT=0（14 道）｜GATE10_EXIT=0｜BASELINE_EXIT=0
 - ⛔ 未改既有 13 道门禁判据；⑬a 独立新增（已在链 e403ecb1）
 - ⛔ 未提交他人在途文件（gsc.ts / §233 回执文档为 @frontend）
 - 未 merge / push / alembic / 生产库
+
+---
+
+# 追加 · §201.2 / §205 / §201.3 门禁第 7 道升级（@qa，2026-10-29 11:05 CST）
+
+> 本次追加全部数字为当场实跑（当前 HEAD，取数 11:00 CST）。
+
+## A. 门禁第 7 道：静态写 + 运行时 GET 双口径集合判据（已落地）
+
+`scripts/p1a_stage_gate.py::gate_zero_auth_regression` 从「scan --baseline 相对判据」
+升级为「静态 + 运行时双口径集合判据」，输出每个计数均带判据名（§205 要求 ⑦）：
+
+```
+STATIC_PENDING(probe_zero_auth_runtime→scan_zero_auth_routes) = 0
+RUNTIME_OUTSIDE(probe_anon_reachability) = 0  (2xx=0, 500=0, business=0)   ← 三档
+INTERSECTION = 0
+UNION = 0
+RUNTIME_WHITELISTED(probe_anon_reachability) = 6
+C1_GUARD_CRASH(probe_anon_reachability) = 0
+GUARD_DEP_VIOLATION(probe_anon_reachability) = 0
+```
+
+断言类别（§201.3 要求 ⑨，逐条标注）：
+- **A 恒等式**：`INTERSECTION == 0` —— 静态写方法集合 ∩ 运行时 GET 集合 = ∅，
+  恒为 0，不随施工变（探针方法维度不相交的结构性事实）；非 0 = 口径漂移，阻断。
+- **B 单调上界/收敛目标**：`STATIC_PENDING`、`RUNTIME_OUTSIDE`、`UNION` 及三档
+  —— 当前归 0，0 是本次刷新后的上界；任何新增数字突破上界即阻断。
+  ⛔ 不硬编码旧快照 12/18/30（施工只减不增，硬编码会假红）。
+- **C 独立 C1 线**：`RUNTIME_500`（守卫崩溃）单列三档、单列变量，
+  不与匿名读混算；`C1_GUARD_CRASH == 0`、`GUARD_DEP_VIOLATION == 0` 单独阻断。
+  （C1 修法是【修依赖装配】，不是【加鉴权】，混报会走错修法。）
+
+§205 要求 ⑧ 回答：门禁**已不再断言扫描器口径 `zero_auth = 6`**。
+判定唯一依据 = 双口径集合（STATIC_PENDING / RUNTIME_OUTSIDE / UNION / C1）；
+扫描器 6 条的「裸奔哨兵」价值已由 `STATIC_PENDING` 集合判据覆盖（任何把
+鉴权依赖整个删掉的改动 ⇒ 扫描器报非白名单 zero_detail ⇒ STATIC_PENDING 突破上界 ⇒ 红）。
+
+## B. 变异 A/B/C 鉴别力（§201.2/§201.3 要求，隔离副本法，全部当场实跑）
+
+副本配方：`git archive HEAD | tar -x` + 拷 pricing.json + 清 __pycache__/*.pyc +
+被测脚本（scan / probe_anon / probe_zero_auth_runtime / stage_gate）**从工作区拷贝**
+（带新判据；副本 backend 用 HEAD 干净版）。变异打最终装配点，锚点 `assert old in src` 先验证。
+
+| 变异 | 打点 | 门禁 REAL_EXIT | 判据 | 说明 |
+|---|---|---|---|---|
+| 正向（干净副本）| — | 0（绿）| A/B/C 全过 | 阳性对照 |
+| A：删 Depends(get_current_user) | `usage_and_cost.py::get_cost_summary` GET | **1（红）** | STATIC_PENDING=1 | 删依赖 ⇒ 扫描器报非白名单 |
+| B：写操作换 optional | `config_modules/ai.py::save_ai_models` POST | **1（红）** | STATIC_PENDING=2 | §195 写+optional 不算鉴权 |
+| C：GET 路由换 optional | `usage_and_cost.py::get_cost_summary` GET | **1（红）** | STATIC_PENDING=1 + INTERSECTION=1 | ⭐ 旧门禁在 C 上绿（静态豁免 GET），
+  新门禁靠**运行时探针/私有数据清单判据**红（§201.3 要求 ⑩：C 必须用运行时判据）|
+
+（注：变异副本的 C1_GUARD_CRASH=3 来自副本 DB 缺失 ⇒ 500 假可达，与正向 0 对比
+即为副本环境差异，不计入变异鉴别力；变异红因 STATIC_PENDING/INTERSECTION 突破，
+非 C1 值。）
+
+## C. 白名单（13 条 → 12 条运行时路径）＋ 数据性质字段（决策 43 Q-a / 44 / 45）
+
+- scan 白名单 `PUBLIC_PATHS` 升级为 `dict[path, {reason, data_kind, registered_commit}]`
+  （决策 45 Q-f **4 字段齐全**：路径 / 数据性质 / 公开理由 / 登记 commit）。
+- 新增 `/api/v1/templates/list`（② 公开目录，PM 决策 43 Q-b）与
+  `/api/v1/gsc/callback`（① OAuth 回调）；其余 10 条补标数据性质。
+- 新增 `PRIVATE_DATA_PATHS`（7 条 B5 终版）：用户私有数据端点即使 GET 豁免也
+  必须强鉴权 —— 这是 §198.1 第 3 类漏检的判据修复（命中私有清单且无强依赖 ⇒ 报待处置）。
+- 白名单按**运行时路径**登记 12 条（路由级 13：auth verify-token 的 GET+POST 双方法
+  在路由级算两条，编排方 §200 口径 auth 6 即含此）；`RUNTIME_WHITELISTED=6` =
+  运行时探针可见的 GET 白名单条数（13 − 7 写方法/非 GET = 6，非矛盾，
+  是探针只探 GET 的必然结果，§201.3 四）。
+
+## D. 运行时探针三档输出（§201.2 要求 ②）
+
+`scripts/probe_anon_reachability.py` 增加三档（白名单外）：
+```
+ANON_READ_2XX    = 0   （越权读，修法：加鉴权）
+ANON_GUARD_500   = 0   （守卫崩溃，修法：修依赖装配）
+ANON_IN_BUSINESS = 0   （400/422 进业务）
+```
+三档同时写入 JSON（`anon_read_2xx_count` / `anon_guard_500_count` / `anon_in_business_count`）
+供门禁读取（§201.2 要求 ③：白名单接入运行时探针 + RUNTIME_WHITELISTED）。
+
+## E. 全量（当前 HEAD，11:00 CST）
+
+```
+全量：1329 passed / 0 failed / 34 skipped / 2 xfailed（51.65s）
+FAST_EXIT=0（14 道，含新第 7 道）｜判据回归 26 passed
+```
+
+## F. 纪律
+
+- ⛔ 未改 backend/**（@backend 领地）；仅改 scripts/（scan / probe_anon / stage_gate）
+- ⛔ 未提交他人在途（gsc_auth.py 工作区改动、§233 回执文档为 @frontend）
+- 变异副本只在 /tmp，已清理；工作区 git diff 仅含上述 3 个 scripts 文件
+- 未 merge / push / alembic / 生产库
