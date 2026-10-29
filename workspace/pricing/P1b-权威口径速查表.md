@@ -10332,3 +10332,25 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 ⭐⭐ **⭐⭐ 编排方对 @backend 状态的观测（10:07–10:23）**：⭐⭐ `10:07` `patch`｜`10:15` `write_file`（落在项目外 scratch/探针目录）｜`10:22:27` 启动 Chromium（会话 `bu-named-gsc-file-probe`）⇒ `10:22:32`/`10:23:39` 两次 `browser_exec` ⇒ ⭐⭐ **判定：@backend 正在做【浏览器级 Set-Cookie 可达性实测】**（⭐⭐ 正是「浏览器机制必须实测」铁律要求的动作）⇒ ⭐⭐ **编排方明确不催办**（⭐⭐ 催办会打断正在进行的正确动作）⇒ ⭐⭐ **A 层代码尚未落盘**（关键词全仓零命中）。
 
 ⭐⭐ **门禁 / 全量（本次复核，同批实跑）**：⭐⭐ 门禁 `--fast` **REAL_RC=0（14/14）**；⭐⭐ 后端全量 **1329 passed / 0 failed**（49.56s）。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 10:44–10:50 CST）
+
+⭐⭐ **@architect A 层 cookie 属性裁定 `72a28fdc` 已到位 ⇒ 派单 B（@backend 实现 A 层）口径【全部齐备】**
+
+⭐⭐ **逐字复核结论：两项裁定全部到位、零订正**（⭐⭐ 单文件提交 ＋ 2 insertions / 1 deletion，⭐⭐ 只改契约 §3.5.1）：
+| ⭐⭐ 裁定 | ⭐⭐ 结果 |
+|---|---|
+| ⭐⭐ ① `Secure` | ⭐⭐ **甲（条件化）**：`Secure = (请求 scheme == "https")` ⇒ ⭐⭐ 生产 Railway 自动 True／dev localhost 自动 False；⭐⭐ 契约明写「非 https 下 A 层仍成立，仅 cookie 不加密传输」⇒ ⭐⭐ **未采用丙案「非 https 跳过 A 层」⇒ 判据强度保持** |
+| ⭐⭐ ② `SameSite` | ⭐⭐ **甲＋丙**：`Lax` 成立，⭐⭐ **推理链整段写进契约**（种 cookie 在同源 XHR／带 cookie 在跨站顶层导航 GET）＋ ⭐⭐ 条件化提醒「若改跨站 XHR 读 cookie ⇒ 须改 `None` 且配 `Secure`」 |
+
+⭐⭐ **⛔ 边界核对**：⭐�� `635d81f5` 已闭环内容**零回退**（`HMAC(server_secret, state)`／「绑定值不得是 state 的确定性函数」铁律／密钥来源约束／生命周期约束**全未动**）⇒ ⭐⭐ 满足验收标准第 5 条。
+
+⭐⭐ **⭐⭐ 编排方技术意见（实现细节，⭐⭐ 契约口径无需再改）**：⭐⭐ `Secure` 的「请求 scheme」**⛔ 不可照字面取 `request.url.scheme`**（⭐⭐ Railway/Vercel 终止 TLS 后转发 ⇒ FastAPI 可能看到 `http` ⇒ **生产误判为 False ⇒ 生产 cookie 漏 `Secure` ⇒ 降级为可被中间人读取**）⇒ ⭐⭐ **应以 `settings.api_base_url` / `redirect_uri` 的 scheme 为准**（⭐⭐ 与契约 §3.5.5 第 ③ 条同源）⇒ ⭐⭐ 已随单同步 @backend。
+
+⭐⭐ **⭐⭐ 验收判据（已随单给 @backend，⭐⭐ 编排方会独立复跑变异）**：⭐⭐ 正向正常流程须通；⭐⭐ **反向①篡改 cookie ⇒ 必须 400**｜⭐⭐ **反向②不带 cookie ⇒ 必须 400**｜⭐⭐ **反向③用 `SHA256(state)` 当 cookie ⇒ 必须 400**（⭐⭐ **缺陷 A 的靶心**——⭐⭐ 若这条绿 ⇒ A 层完全无效）｜⭐⭐ **反向④ HMAC 对但 state 不匹配 ⇒ 必须 400**；⭐⭐ 另需提交**变异实测**（临时去掉 cookie 校验 ⇒ 用例必须红）。
+⭐⭐ **依据契约 §3.5.6**：⛔ **不许标成已完成**，⭐⭐ 除非 A 层校验真的闭合。
+
+⭐⭐ **⚠️ 前置已核**：`/connect` 的 `Set-Cookie` 要真到达浏览器 ⇒ ⭐⭐ **CORS 无需改**（`main.py:610` 自动派生）＋ ⭐⭐ 前端 `withCredentials: true`（`8399b4ea`，⛔ 不得回退）。
