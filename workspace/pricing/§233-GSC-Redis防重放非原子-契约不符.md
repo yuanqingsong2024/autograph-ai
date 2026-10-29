@@ -1102,3 +1102,43 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing:/Volumes/software/new-co
 1. ⭐⭐ **A 层实现未落地**（⭐⭐ @backend 在途，⭐⭐ 契约 §3.5 已由 `635d81f5` 闭环 ⇒ **可直接施工**）—— 派单 B 已投
 2. ⭐⭐ **@frontend 派单 C 已投**（⭐⭐ 09:22:35 `claimed`）—— 302 落点 URL ＋ `VITE_API_BASE_URL` 形态
 3. ⭐⭐ **⛔ P3 四样（Daniel）仍未到手 ⇒ 归位第一刀不可开**（⭐⭐ A 层不依赖 P3 ⇒ 两线解耦）
+
+---
+
+# ✅ @frontend 派单 C 核销（编排方实跑复核，2026-10-29 09:38–09:42 CST）
+
+> ⭐⭐ **编排方逐条实跑，非凭自报。** 回执原件：`workspace/pricing/§233-前端cookie通道回执-frontend.md`
+
+## ⭐⭐ 一、三项验收逐条实查 ⇒ **全部属实，零订正**
+
+| 验收项 | ⭐⭐ 编排方实跑证据 | 判定 |
+|---|---|---|
+| ① `/settings?tab=gsc` 稳定路由 URL | ⭐⭐ `frontend/src/router/index.ts:400` `path: "settings"` ＋ `name: "Settings"`；⭐⭐ `Settings/index.vue:553` `tabMenuMap` 含 `gsc: 'gsc'`；⭐⭐ `:558` 权限白名单含 `'gsc'` ⇒ 普通用户可见；⭐⭐ `:318` `v-show="activeMenu === 'gsc'"` 渲染 `GSCConfig` | ⭐⭐ ✅ **属实** |
+| ② 线上 `VITE_API_BASE_URL` 形态 | ⭐⭐ `.env.example` / `vercel.json` 均只有占位符（`your-backend-url` / `yourusername`）⇒ ⭐⭐ **仓库内无法确定** ⇒ 回执答「丙（不确定）」 | ⭐⭐ ✅ **属实（不猜正确）** |
+| ③ `withCredentials` 不回退 | ⭐⭐ `git show HEAD:frontend/src/api/modules/gsc.ts` 含该行 | ⭐⭐ ✅ **在链** |
+
+⭐⭐ **⇒ @frontend「前端侧配合状态 = 完成 ✅／零待办」结论成立。**
+⭐⭐ **⇒ 302 落点契约口径 = `/settings?tab=gsc`**（编排方采纳 @frontend 给出的值）。
+
+## ⭐⭐ 二、⭐⭐ 审计链缺环（**@frontend 唯一未闭环项，已发催办单 09:40**）
+
+⭐⭐ **回执文件 `workspace/pricing/§233-前端cookie通道回执-frontend.md` 处于【未跟踪】状态**：
+- ⭐⭐ `git log --all --oneline -- <该文件>` ⇒ **空**（从未被任何分支提交）
+- ⭐⭐ `git check-ignore -v <该文件>` ⇒ **空**（**不是**被 gitignore 的产物）
+
+⭐⭐ **后果**：⭐⭐ 门禁审计扫 `origin/feat/saas-pricing-p0..HEAD` 最终 diff ⇒ ⭐⭐ **回执正文不在 diff 里** ⇒ ⭐⭐ 「派单 C 三项已验收」在可溯源链上**不存在** ⇒ ⭐⭐ 审计者无法从 git 历史复现该结论。
+⭐⭐ **已投催办单**：⭐⭐ 只提交这一个文件、commit message 须含「派单 C」「三项验收」与取数时刻、⭐⭐ ⛔ 禁 `git add .`（工作区另有他方在途：`backend/routers/gsc_auth.py`、`scripts/probe_anon_reachability.py`、`scripts/scan_zero_auth_routes.py`）。
+
+## ⭐⭐ 三、⭐⭐ 顺带订正 @frontend 回执中的一处**过时担忧**（编排方实查）
+
+⭐⭐ @frontend 回执「① 前置依赖：@backend CORS 配置须允许凭据（`allow_credentials=True` ＋ 具体 Origin，⛔ 不能 `*`）」—— ⭐⭐ **编排方实查 `backend/main.py:610`**：
+```
+allow_credentials = bool(origins) and origins != ["*"]
+```
+⭐⭐ **⇒ 只要生产 `origins` 非空且非 `["*"]`（`main.py:605` 已有「生产环境禁止使用通配符 CORS 来源」的硬校验），`allow_credentials` 自动为 True。**
+⭐⭐ **⇒ 甲形态（跨源绝对地址）后端侧【无需改 CORS 配置】；乙形态（`vercel.json` rewrite 同源）本就不用 CORS ⇒ 两种形态后端都不必动 CORS。**
+⭐⭐ **⇒ 该「前置依赖」担忧不成立**（编排方已实查，非推断）。
+
+## ⭐⭐ 四、⭐⭐ @frontend 回执中被编排方采纳并进入契约口径的两条
+1. ⭐⭐ **302 落点 = `/settings?tab=gsc`**（干净 URL，⭐⭐ 无 code/state，符合泄露缓解第 ③ 项）
+2. ⭐⭐ **前端不解析落地 URL 任何 code/state**（`GSCConfig` `onMounted` 已 `loadStatus()` 自动刷新）⇒ ⭐⭐ @backend 落地 302 时前端零改动
