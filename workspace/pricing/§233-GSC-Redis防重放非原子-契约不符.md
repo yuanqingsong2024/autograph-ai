@@ -1473,3 +1473,49 @@ def resolve_secure_flag(base_url: str) -> bool:
 ⭐⭐ **配套**：⭐⭐ `redirect_uri` 也必须用**同一个**已校验值拼接（⭐⭐ ⛔ 不得再用 `getattr(settings, 'api_base_url', 'http://localhost:8000')` 静默兜底 —— ⭐⭐ 实查 `gsc_auth.py:157/:218` **当前仍是这个写法** ⇒ ⭐⭐ **编排方验收时逐条查**）。
 
 ⭐⭐ **⛔ 编排方不代做**（⭐⭐ 代码属 @backend）⇒ ⭐⭐ 编排方只提供**已实跑的取证**（上文输出）＋**可抄修法**。
+
+
+---
+
+## ✅ 编排方独立验收：⭐⭐ A 层 HMAC cookie **鉴别力双向实证成立**（12:20–12:35 CST）
+
+⭐⭐ 背景：`@backend` 已在途落地 A 层（`backend/routers/gsc_auth.py` +138 行 / `backend/core/settings.py` +13 行，⭐⭐ 均**未提交** ⇒ 编排方只观测、不夹带）。⭐⭐ 编排方 **12:20–12:35 在隔离副本 + 工作区双跑**独立验收。
+
+### 一、⭐⭐ 关键方法论修正：⭐⭐【第一版探针无鉴别力】—— 同一状态码 ≠ 同一根因（铁律③④ 再实证）
+
+⭐⭐ **编排方第一版探针**：⭐⭐ 直接调 `/callback`，**未预置 state** ⇒ 四条反向用例全部 400。
+⭐⭐ ⭐⭐ **但这个 400 来自【B 层】**（`_consume_oauth_state` 返回 `None` ⇒ state 不存在）⇒ **不是 A 层拦截** ⇒ ⭐⭐ **探针对 A 层【零鉴别力】**。
+⭐⭐ **判别方法**：⭐⭐ **在隔离副本 `/tmp/g233_mut` 把 A 层校验短路**（`if False:`）⇒ 用例**仍 400** ⇒ ⭐⭐ **证实无鉴别力**（⭐⭐ 这正是铁律「变异后仍绿 ⇏ 有鉴别力」的镜像版：**变异后仍红同样 ⇏ 有鉴别力**）。
+
+⭐⭐ **修正**：⭐�� **预置 state**（`_store_oauth_state(state, 7)`）⇒ **B 层必过** ⇒ ⭐⭐ **A 层成为唯一判别点**。
+
+### 二、⭐⭐ 同一探针，原实现 vs 变异体（A 层短路）双向对照
+
+| ⭐⭐ 用例 | ⭐⭐ 原实现 | ⭐⭐ 变异体（A 层短路） | ⭐⭐ 判读 |
+|---|---|---|---|
+| ⭐⭐ **R1 正向**（正确 HMAC cookie ＋ 已预置 state） | ⭐⭐ **500** | ⭐⭐ **500** | ⭐⭐ 两版相同 ⇒ ⭐⭐ **变异只影响 A 层**（探针无副作用）；⭐⭐ 原实现 500 是**止于 Google 交换**（无 `credentials.json`）⇒ ⭐⭐ **A/B 两层都过了** |
+| ⭐⭐ **R2 篡改 cookie 1 字符** | ⭐⭐ **400** | ⭐⭐ **500** | ⭐⭐ ✅ **有鉴别力** |
+| ⭐⭐ **R3 完全不带 cookie** | ⭐⭐ **400** | ⭐⭐ **500** | ⭐⭐ ✅ **有鉴别力** |
+| ⭐⭐ ⭐⭐ **R4 用 `SHA256(state)` 当 cookie（缺陷 A 靶心）** | ⭐⭐ **400** | ⭐⭐ **500** | ⭐⭐ ✅✅ **有鉴别力**（⭐⭐ **这条红 ⇒ A 层真的闭上了**） |
+
+⭐⭐ **⇒ 结论：⭐⭐ A 层实现【鉴别力成立】，不是「一律 400」的假实现。**
+
+### 三、⭐⭐ 实现层面的独立复核（逐条实查）
+
+| ⭐⭐ 项 | ⭐⭐ 实查结果 |
+|---|---|
+| ⭐⭐ 绑定值 | ⭐⭐ `_gsc_state_fingerprint` = `hmac_mod.new(secret.encode(), state.encode(), hashlib.sha256).hexdigest()` ⭐⭐ **含服务器秘密** ⇒ ⭐⭐ **攻击者持 state 无法自算**（⭐⭐ 缺陷 A 靶心成立） |
+| ⭐⭐ ⛔ 禁 `SHA256(state)` | ⭐⭐ 代码中**零命中** |
+| ⭐⭐ 密钥来源 | ⭐⭐ `gsc_state_hmac_secret` 缺失 ⇒ `raise RuntimeError`（⭐⭐ **禁硬编码**），⭐⭐ 生产经环境变量注入（⭐⭐ 实测 env 生效） |
+| ⭐⭐ cookie 属性 | ⭐⭐ `httponly=True`｜`samesite="lax"`｜`path="/api/v1/gsc"`｜`max_age=600`｜`secure=_gsc_cookie_secure(s)` ⇒ ⭐⭐ **五属性齐备** |
+| ⭐⭐ 校验顺序 | ⭐⭐ **先 A 后 B**（⭐⭐ 契约 §3.5.2「建议先 A 后 B」），⭐⭐ 注释明写 |
+| ⭐⭐ 常量时间比较 | ⭐⭐ `hmac_mod.compare_digest(got_fp, expect_fp)` ⭐⭐ ✅ **防时序侧信道** |
+| ⭐⭐ 失败语义 | ⭐⭐ **任一不过 ⇒ 400「无效的 OAuth 状态」** ＋ `Referrer-Policy: no-referrer` ⇒ ⭐⭐ **绝不静默 success**（⭐⭐ 实测响应头含 `referrer-policy: no-referrer`） |
+| ⭐⭐ **fail-closed（编排方 12:05 陷阱）** | ⭐⭐ ⭐⭐ **已实装**：⭐⭐ `_resolve_api_base()` 缺配置 ⇒ 返回 `""`；⭐⭐ `/connect` `:217` ⇒ `raise HTTPException(500, "…api_base_url 未配置（A 层 fail-closed，禁止静默回落 localhost）")`；⭐⭐ `/callback` `:289` ⇒ `expect_fp=None` ⇒ 400 ⇒ ⭐⭐ **字面 `scheme=="https"` 的陷阱被调用方兜住了** ✅ |
+| ⭐⭐ `redirect_uri` | ⭐⭐ ⭐⭐ **已去掉 `getattr` 静默兜底** ⇒ 改为 `_resolve_api_base(settings)`（⭐⭐ 编排方 12:05 指出的两处 `:157/:218` **已改**） |
+
+### 四、⭐⭐ 尚待 @backend 自行补齐的两项（编排方不代做）
+- [ ] ⭐⭐ **302 落点**（契约 §3.5.5 第 3 条硬要求）：⭐⭐ 当前 `/callback` 成功路径未见他 302 到 `/settings?tab=gsc` ⇒ ⭐⭐ **编排方 12:30 实跑未观察到 302**（止于 Google 交换失败）⇒ ⭐⭐ **请确认是否已实现**；
+- [ ] ⭐⭐ **落档三处同步**（契约 §3.5.6）：⭐⭐ 代码注释 ＋ 契约风险表 ＋ @pm 决策记录 ⇒ ⭐⭐ ⛔ **不许标成已完成**（⭐⭐ 除非 §233 缺陷 A 真的闭合 —— ⭐⭐ 编排方判定：**已闭合** ✅）。
+
+⭐⭐ **编排方不代提交 @backend 的在途文件**（`gsc_auth.py` / `settings.py` / `test_gsc_read_g.py`）⇒ ⭐⭐ 等他提交后再做「提交后回归 + 门禁」终核。
