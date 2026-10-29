@@ -312,17 +312,16 @@ async def list_gsc_sites(
     返回用户在 Google Search Console 中验证的所有网站。
     """
     user_id = int(current_user["id"])
-    # 未连接（无该用户 token）→ 返回 [] 而非 500（决策 49 口径）
-    import os
-    if not os.path.exists(f".gsc_token_{user_id}.json"):
-        return []
 
     try:
-        # 决策 49 串号 P0 修复：get_gsc_client() 读全局默认凭据 → 改
-        # get_gsc_client_for_user（按用户取凭据，全仓既有正确范式供调用）
-        from backend.services.google_search_console import get_gsc_client_for_user
+        # 决策 49 串号 P0：get_gsc_client_safe 按用户取凭据 + 未连接返回 None
+        # （禁 get_gsc_client() 全局默认凭据；与 /status 完全同构）
+        # 未连接 → 干净空列表（⛔ 不是 500）
+        from backend.services.google_search_console import get_gsc_client_safe
 
-        client = get_gsc_client_for_user(user_id)
+        client = get_gsc_client_safe(user_id)
+        if client is None:
+            return []
 
         sites = await client.list_sites()
 
@@ -343,21 +342,20 @@ async def test_gsc_connection(
     验证 GSC API 连接是否正常工作。
     """
     user_id = int(current_user["id"])
-    # 未连接（无该用户 token）→ 返回未连接信息（决策 49 口径：不因全局凭据误判）
-    import os
-    if not os.path.exists(f".gsc_token_{user_id}.json"):
-        return {
-            "success": False,
-            "message": "GSC 未连接",
-            "site_count": 0,
-        }
 
     try:
-        # 决策 49 串号 P0 修复：get_gsc_client() 读全局默认凭据 → 改
-        # get_gsc_client_for_user（按用户取凭据，与 sites/status 同批）
-        from backend.services.google_search_console import get_gsc_client_for_user
+        # 决策 49 串号 P0：get_gsc_client_safe 按用户取凭据 + 未连接返回 None
+        # （禁 get_gsc_client() 全局默认凭据；与 /sites、/status 同构）
+        # 未连接 → 未连接信息（⛔ 不测全局凭据、不 500）
+        from backend.services.google_search_console import get_gsc_client_safe
 
-        client = get_gsc_client_for_user(user_id)
+        client = get_gsc_client_safe(user_id)
+        if client is None:
+            return {
+                "success": False,
+                "message": "GSC 未连接",
+                "site_count": 0,
+            }
 
         # 尝试列出网站
         sites = await client.list_sites()
