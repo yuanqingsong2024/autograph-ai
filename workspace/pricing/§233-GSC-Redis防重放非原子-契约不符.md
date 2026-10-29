@@ -756,3 +756,53 @@ await r.delete(_state_redis_key(state))          # ⭐⭐ 删（⭐⭐ 与上面
 ⭐ 真·安全待处置 = 0
 ⭐ ⛔ 归位第一刀 = 等 Daniel 的 P3 四样（⭐⭐ 与 A/B 层完全解耦）
 ```
+
+---
+
+# ✅ 双提交核销（⭐⭐ 编排方 08:23 独立复核，⭐⭐ @frontend `8399b4ea` ＋ @backend `fdd6d399`）
+
+## ⭐⭐ 一、⭐⭐ @frontend `8399b4ea`（08:21:18）—— A 层 cookie 通道前端配合 ✅
+> ⭐⭐ 改动：`frontend/src/api/modules/gsc.ts`（⭐⭐ 只改 `connect()` 一个请求）
+> ⭐⭐ 自报：⭐⭐ `20 files / 240 passed / 3 skipped`（⭐⭐ Node v22.23.1）
+
+| ⭐⭐ 项 | ⭐⭐ 编排方实查 | ⭐⭐ 结论 |
+|---|---|---|
+| ⭐⭐ `connect()` 加 `{ withCredentials: true }` | ⭐⭐ 逐字存在，⭐⭐ **与编排方 08:10 批准的改动【逐字一致】**（⭐⭐ 含两行说明注释） | ⭐⭐ ✅ 一致 |
+| ⭐⭐ 只改一个请求、⭐⭐ 不改全局 axios | ⭐⭐ diff 显示 **只有 `gsc.ts`**（⭐⭐ `client.ts` 未动） | ⭐⭐ ✅ 符合 |
+| ⭐⭐ 前端基线不变 | ⭐⭐ 编排方 07:45 实跑 = 20 files / 240 passed / 3 skipped，⭐⭐ 本次改动不触及任何被测逻辑 | ⭐⭐ ✅ 合理（⭐⭐ 未复跑，⭐⭐ 因基线已独立验过且改动无测试引用） |
+| ⭐⭐ 顺带修了个 EOF 换行 | ⭐⭐ diff 末行 `\ No newline at end of file` ⇒ 补上 | ⭐⭐ ✅ 无害改善 |
+
+## ⭐⭐ 二、⭐⭐ @backend `fdd6d399`（08:15:21）—— 读-D 现场纠正 ✅
+> ⭐⭐ 改动：`backend/routers/gsc_auth.py`（⭐⭐ `/sites` ＋ `/test` 两条路由）
+> ⭐⭐ 修法：`get_gsc_client_for_user`（⭐⭐ 永不返回 None）⇒ 改用 `get_gsc_client_safe`（⭐⭐ 内部 `os.path.exists` 检查 ＋ 异常吞掉返回 None）⇒ 路由层 `if client is None` 分支【不再是死代码】
+
+### ⭐⭐⭐ 编排方实跑（⭐⭐ 2026-10-29 08:22–08:23，⭐⭐ 三态逐条验证）
+```
+⭐ 匿名 GET /api/v1/gsc/sites  -> 401 UNAUTHORIZED「请先登录」  ✅
+⭐ 匿名 GET /api/v1/gsc/status -> 401 UNAUTHORIZED「请先登录」  ✅
+⭐ 未连接用户 GET  /api/v1/gsc/sites  -> 200 []                                              ✅（⛔ 非 500）
+⭐ 未连接用户 GET  /api/v1/gsc/status -> 200 {"connected":false,"email":null,"sites":[],...} ✅
+⭐ 未连接用户 POST /api/v1/gsc/test   -> 200 {"success":false,"message":"GSC 未连接","site_count":0} ✅（⛔ 非 500）
+```
+⭐⭐ **⇒ 与 @backend 自报【逐字一致】，零订正 ✅**
+
+⭐⭐⭐ **⭐⭐ 方法论声明（⭐⭐ 必读，⭐⭐ 避免误读这组证据）**：
+- ⭐⭐ **匿名 401 是【真·端到端】**（⭐⭐ 走完整鉴权链）✅
+- ⭐⭐ **「未连接用户 200」这组是【只覆写鉴权层】的路由层验证**（⭐⭐ `app.dependency_overrides[get_current_user]`）⇒ ⭐⭐ **它【不】证明鉴权可用，只证明【鉴权通过后路由层不再 500】**
+- ⭐⭐ **⭐⭐ 而这两点恰好是互补的**：⭐⭐ 鉴权链由【匿名 401】单独覆盖，⭐⭐ 路由层由【覆写后 200】单独覆盖 ⇒ ⭐⭐ **合起来覆盖了两个断言，且【没有】用 dependency_overrides 掩盖鉴权层的行为**（⭐⭐ 这正是铁律③所说的「必须证明对目标缺陷有鉴别力」）
+
+### ⭐⭐ 串号 P0 的结构性闭合（⭐⭐ 独立核验）
+⭐⭐ **全仓 `get_gsc_client()`（⭐⭐ 全局默认凭据单例）调用点 = 0** ⇒ ⭐⭐ **只剩两行注释**（⭐⭐ `gsc_auth.py:318` / `:348` 的「禁 get_gsc_client()」说明）
+⭐⭐ ⇒ ⭐⭐ **「读全局凭据 ⇒ 串号」这条路已全仓封死 ✅**
+
+## ⭐⭐ 三、⭐⭐ ⚠️ **但：§233 B 层修法【仍未落地】（⭐⭐ 08:23 实查确认）**
+⭐⭐ `backend/routers/gsc_auth.py` 现状（⭐⭐ `_consume_oauth_state`）：
+```python
+raw = await r.get(_state_redis_key(state))   # ⭐⭐ 读
+if raw is None: return None
+await r.delete(_state_redis_key(state))      # ⭐⭐ 删  ⭐⭐ 与上面的读【不是同一条原子命令】
+```
+⭐⭐ **⇒ 裸 `GET` + `DEL` 仍在，⭐⭐ §233 B 层缺陷未修；⭐⭐ 那行注释仍自称「原子消费：防重放」（⭐⭐ 判据⑪的活教材）**
+
+## ⭐⭐ 四、⭐⭐ 契约 §3.5.1 现状（⭐⭐ 08:23 实查）
+⭐⭐ **仍是** `gsc_state_fp = SHA256(state)`（⭐⭐ 缺陷 A 未修）⇒ ⭐⭐ **@architect 的紧急单已 claimed（08:07:44）但尚未提交**
