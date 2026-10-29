@@ -1373,3 +1373,32 @@ api_base_url in model_fields? False
 ⭐⭐ **派单 B-2（属 @backend）**：⭐⭐ 在 `Settings` 显式声明 `api_base_url`（⭐⭐ `extra="ignore"` ⇒ 不声明就永远读不到环境变量）⇒ ⭐⭐ 生产经 Railway 环境变量注入 ⇒ ⭐⭐ **这条修好，`redirect_uri` 与 `Secure` 同时正确**。
 
 ⭐⭐ **编排方不动手**：⭐⭐ 代码属 @backend，⭐⭐ 契约裁定属 @architect ⇒ ⭐⭐ 编排方只提供**已实跑取证**（上文实测输出）与**可抄修法**。
+
+
+---
+
+## ✅ @architect B-1 裁定核销：`0b85a0bd`（11:45）—— 裁定**丙**，与编排方实测修正**完全一致**
+
+⭐⭐ **逐字复核 diff（1 file / 9 insertions / 7 deletions，只改契约 `P2-GSC-OAuth绑定契约-architect.md`）**：
+
+| ⭐⭐ 项 | ⭐⭐ 裁定结果 | ⭐⭐ 编排方复核 |
+|---|---|---|
+| ⭐⭐ **B-1 `Secure` 取值** | ⭐⭐ **丙（显式对外基址配置）**：`Secure = (parse_url(settings.api_base_url).scheme == "https")` | ⭐⭐ ✅ **与编排方 11:15 的实测修正一致**（编排方 10:47 的旧建议已撤回，architect 采的是修正后的口径） |
+| ⭐⭐ **推理链** | ⭐⭐ **整段写入 §3.5.1**（⭐⭐ 明写 `extra="ignore"` ⇒ `getattr` 恒回落 HTTP ＋ Railway/Vercel 终止 TLS 后 `request.url.scheme` 可能仍是 http ⇒ ⛔ 两者皆不可依赖） | ⭐⭐ ✅ **供审计复核，符合验收标准第 2 条** |
+| ⭐⭐ **fail-closed** | ⭐⭐ **字段缺失/非法 ⇒ 禁止启用 A 层并报配置错误，⛔ 不得静默回落 localhost 伪装成功** | ⭐⭐ ✅ **比编排方要求的更严（编排方只要求报错/告警）⇒ 采纳** |
+| ⭐⭐ **§3.5.6 降级口径** | ⭐⭐ **已修订为「cookie 通道未就绪 ⇒ 禁止 A 层上线」**：⭐⭐ 代码可 gated 合入（特性开关保持关闭）但**不得以「跳过 A 层校验」上线**；⭐⭐ 闭合判据加入「`Secure` 按 `settings.api_base_url` scheme 正确取值」 | ⭐⭐ ✅ **正是编排方 11:24 明确反对的那条路径，已被契约层面封死** |
+| ⭐⭐ **字段名** | ⭐⭐ **`api_base_url`**（⭐⭐ 与编排方 11:24 给 @backend 的建议**同名** ⇒ ⭐⭐ 无需改名） | ⭐⭐ ✅ **两线对齐，零返工** |
+| ⭐⭐ **边界** | ⭐⭐ **零回退** `635d81f5`（HMAC 绑定值 ＋ 铁律 ＋ 密钥来源 ＋ 生命周期）⭐⭐ 零回退 `72a28fdc`（`SameSite=Lax` ＋ 推理链 ＋ 条件化提醒） | ⭐⭐ ✅ **逐字比对，未见回退** |
+
+⭐⭐ **⇒ 编排方侧结论：✅ 全部达标、零订正。** ⭐⭐ **A 层口径至此【完全齐备】**（绑定值 ＋ 密钥来源 ＋ cookie 五属性 ＋ 生命周期 ＋ 校验位置 ＋ 失败语义 ＋ 302 落点 ＋ 上线口径）⇒ ⭐⭐ **@backend 可一次性完整施工，无留白**。
+
+⭐⭐ **⭐⭐ A 层施工清单（编排方已实跑验证过的可抄口径，⭐⭐ 字段名已定 ⇒ 照做即可）**：
+1. ⭐⭐ `backend/core/settings.py` 的 `Settings` **显式声明** `api_base_url`（⭐⭐ `extra="ignore"` ⇒ 不声明永远读不到 env）＋ `gsc_state_hmac_secret`；
+2. ⭐⭐ `redirect_uri` 改为**直接读** `settings.api_base_url`（⭐⭐ 去掉 `getattr` 静默兜底）；
+3. ⭐⭐ `Secure = (parse_url(settings.api_base_url).scheme == "https")`；⭐⭐ 字段缺失/非法 ⇒ **fail-closed**（禁止启用 A 层 ＋ 报配置错误）；
+4. ⭐⭐ `gsc_state_fp = HMAC(server_secret, state)`（⛔ 禁 `SHA256(state)`）；⭐⭐ cookie 属性 `HttpOnly=True`｜`SameSite=Lax`｜`Path=/api/v1/gsc`｜`Max-Age=600`；
+5. ⭐⭐ `/callback` **同时**校验 ① state 原子消费 ② `HMAC == cookie` ⇒ ⭐⭐ **任一不过 ⇒ 400「无效的 OAuth 状态」**（⭐⭐ 绝不静默 success；⭐⭐ 建议**先验 A 后验 B**）；
+6. ⭐⭐ 消费成功后 **302 → `/settings?tab=gsc`**（⭐⭐ 契约 §3.5.5 第 3 条硬要求）＋ 响应头 `Referrer-Policy: no-referrer`；
+7. ⭐⭐ ⛔ **不得实现「跳过 A 层校验」的降级**（⭐⭐ 契约 §3.5.6 已封死该路径）；⭐⭐ 若 cookie 通道未就绪 ⇒ **特性开关保持关闭**，⛔ 不得进入生产启用态。
+
+⭐⭐ **验收鉴别力（编排方会独立复跑变异，⭐⭐ 不凭自报）**：⭐⭐ 正向须通 ＋ 反向①篡改 cookie⇒400｜②不带 cookie⇒400｜③⭐⭐**用 `SHA256(state)` 当 cookie⇒400（缺陷 A 靶心·这条绿则 A 层完全无效）**｜④HMAC 对但 state 不匹配⇒400｜⑤⭐⭐`api_base_url` 缺失/非法 ⇒ **必须 fail-closed**（⭐⭐ 不得静默回落 localhost）。
