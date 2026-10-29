@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     # GSC OAuth A 层 HMAC 密钥（§233 契约 3.5.1 选甲）。
     # ⛔ 禁硬编码进仓库/前端 bundle；生产经环境变量注入。
     gsc_state_hmac_secret: str = Field(default="", description="GSC OAuth state 绑定 HMAC 密钥（A 层）")
+
+    # GSC 凭据目录（默认仓库外，避免 refresh_token 被 git add 意外提交）。
+    # 可由 GSC_TOKEN_PATH 环境变量覆盖；字段显式声明以免 extra=ignore 静默丢弃。
+    gsc_token_path: str = Field(
+        default="~/.autograph/gsc_tokens",
+        description="GSC per-user OAuth token 存储目录（默认仓库外）",
+    )
     
     # =========================================================================
     # 日志配置

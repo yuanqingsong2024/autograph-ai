@@ -55,12 +55,16 @@ def clean_gsc_token_files():
 
 
 @pytest.fixture
-def gsc_a_layer_config(monkeypatch):
-    """§233 A 层测试配置：api_base_url + HMAC 密钥（禁硬编码 → 测试注入）。"""
+def gsc_a_layer_config(monkeypatch, tmp_path):
+    """§233 A 层测试配置：api_base_url + HMAC 密钥（禁硬编码 → 测试注入）。
+
+    gsc_token_path 指到 tmp_path（派单 C：⛔ 不得写仓库根 .gsc_token_*.json）。
+    """
     from backend.core.settings import get_settings
     s = get_settings()
     monkeypatch.setattr(s, "api_base_url", "http://localhost:8000")
     monkeypatch.setattr(s, "gsc_state_hmac_secret", "test-only-gsc-hmac-secret")
+    monkeypatch.setattr(s, "gsc_token_path", str(tmp_path))
     return s
 
 
@@ -98,7 +102,7 @@ def test_connect_requires_real_auth(clean_gsc_token_files, gsc_a_layer_config):
         flow_mod.Flow.from_client_secrets_file = _orig_from_cls
 
 
-def test_callback_writes_user_scoped_token(monkeypatch, clean_gsc_token_files, gsc_a_layer_config):
+def test_callback_writes_user_scoped_token(monkeypatch, tmp_path, clean_gsc_token_files, gsc_a_layer_config):
     """读-G：state 绑 user 7 → 回调落盘 .gsc_token_7.json（⛔ 非 .gsc_token_1.json）
 
     覆盖 A 层：connect 种 cookie（TestClient 自动携带）→ callback 通过 A 层校验
@@ -141,11 +145,15 @@ def test_callback_writes_user_scoped_token(monkeypatch, clean_gsc_token_files, g
         assert "code" not in r2.headers.get("location", ""), "落点 URL 不得带 code"
         assert r2.headers.get("referrer-policy") == "no-referrer", "应带 Referrer-Policy: no-referrer"
 
-    # 落盘必须按 user_id 隔离（缺）——修好后写 .gsc_token_7.json
-    assert os.path.exists(".gsc_token_7.json"), "回调后应落盘 .gsc_token_7.json（state 绑定 user 7）"
-    assert not os.path.exists(".gsc_token_1.json"), (
+    # 落盘必须按 user_id 隔离（缺）——修好后写 gsc_token_path/.gsc_token_7.json
+    token_7 = os.path.join(str(tmp_path), ".gsc_token_7.json")
+    token_1 = os.path.join(str(tmp_path), ".gsc_token_1.json")
+    assert os.path.exists(token_7), "回调后应落盘 .gsc_token_7.json（state 绑定 user 7）"
+    assert not os.path.exists(token_1), (
         "⛔ 不得写 .gsc_token_1.json（原缺陷：全体用户共写 user_id=1 凭据）"
     )
+    # 派单 C：⛔ 仓库根不得出现 .gsc_token_*.json
+    assert not os.path.exists(".gsc_token_7.json"), "⛔ 凭据不得写仓库根（派单 C）"
 
 
 def test_invalid_state_rejected(gsc_a_layer_config):

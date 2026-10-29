@@ -26,12 +26,16 @@ from backend.routers import gsc_auth
 
 
 @pytest.fixture
-def a_layer_env(monkeypatch):
-    """A 层测试配置：api_base_url + HMAC 密钥（测试注入，禁硬编码）。"""
+def a_layer_env(monkeypatch, tmp_path):
+    """A 层测试配置：api_base_url + HMAC 密钥（测试注入，禁硬编码）。
+
+    gsc_token_path 指到 tmp_path（派单 C：⛔ 不得写仓库根 .gsc_token_*.json）。
+    """
     from backend.core.settings import get_settings
     s = get_settings()
     monkeypatch.setattr(s, "api_base_url", "http://localhost:8000")
     monkeypatch.setattr(s, "gsc_state_hmac_secret", "test-only-gsc-hmac-secret")
+    monkeypatch.setattr(s, "gsc_token_path", str(tmp_path))
     return s
 
 

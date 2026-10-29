@@ -4,6 +4,7 @@ Google Search Console API 客户端
 提供 Google Search Console API 的封装，用于获取搜索分析数据。
 """
 import logging
+import os
 from datetime import datetime, timedelta
 from typing import Optional, Any
 import asyncio
@@ -34,6 +35,15 @@ _cached_service = None
 _gsc_client: Optional["GoogleSearchConsoleClient"] = None
 
 
+def resolve_gsc_token_path(user_id: int) -> str:
+    """返回用户专属 GSC token 路径，默认落在仓库外目录。"""
+    settings = get_settings()
+    base_dir = (getattr(settings, "gsc_token_path", "") or "").strip()
+    base_dir = os.path.abspath(os.path.expanduser(base_dir or "~/.autograph/gsc_tokens"))
+    os.makedirs(base_dir, exist_ok=True)
+    return os.path.join(base_dir, f".gsc_token_{int(user_id)}.json")
+
+
 class GoogleSearchConsoleClient:
     """Google Search Console API 客户端"""
 
@@ -53,9 +63,10 @@ class GoogleSearchConsoleClient:
         self.credentials_path = credentials_path or getattr(
             settings, 'gsc_credentials_path', None
         )
-        self.token_path = token_path or getattr(
-            settings, 'gsc_token_path', '.gsc_token.json'
+        configured_dir = os.path.expanduser(
+            (getattr(settings, 'gsc_token_path', '') or '~/.autograph/gsc_tokens').strip()
         )
+        self.token_path = token_path or os.path.join(configured_dir, '.gsc_token.json')
         self._credentials: Optional[Credentials] = None
         self._service = None
         self._executor = ThreadPoolExecutor(max_workers=4)
@@ -516,7 +527,7 @@ class GoogleSearchConsoleClient:
 
 def get_gsc_client_for_user(user_id: int) -> GoogleSearchConsoleClient:
     """获取指定用户的 GSC 客户端"""
-    token_path = f".gsc_token_{user_id}.json"
+    token_path = resolve_gsc_token_path(user_id)
     return GoogleSearchConsoleClient(token_path=token_path)
 
 
@@ -546,7 +557,7 @@ def init_gsc_client(
 def get_gsc_client_safe(user_id: int) -> Optional[GoogleSearchConsoleClient]:
     """安全获取 GSC 客户端（用户未连接时返回 None）"""
     import os
-    token_path = f".gsc_token_{user_id}.json"
+    token_path = resolve_gsc_token_path(user_id)
     
     if not os.path.exists(token_path):
         return None

@@ -356,13 +356,16 @@ async def gsc_callback(
         # 交换授权码
         flow.fetch_token(code=code)
 
-        # 保存凭证
+        # 保存凭证（契约派单 C：落盘移出仓库 → settings.gsc_token_path）
+        from backend.services.google_search_console import (
+            get_gsc_client_for_user,
+            resolve_gsc_token_path,
+        )
         credentials = flow.credentials
-        token_path = f".gsc_token_{user_id}.json"
+        token_path = resolve_gsc_token_path(user_id)
 
         import json
         import os
-        os.makedirs("backend/data", exist_ok=True)
 
         token_data = {
             "token": credentials.token,
@@ -455,7 +458,8 @@ async def gsc_disconnect(
     """
     import os
     user_id = int(current_user["id"])
-    token_path = f".gsc_token_{user_id}.json"
+    from backend.services.google_search_console import resolve_gsc_token_path
+    token_path = resolve_gsc_token_path(user_id)
 
     if os.path.exists(token_path):
         os.remove(token_path)
