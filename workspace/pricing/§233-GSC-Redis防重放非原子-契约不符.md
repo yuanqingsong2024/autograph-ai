@@ -609,3 +609,53 @@ server_check = (cookie_fp == expect)   # expect = sha256(state)
 | ⭐⭐ ⑥ URL 回传口径张力 | ⭐⭐ §3.5.5（⭐⭐ 「302 前 state 在 URL，302 后 URL 无 state」＋ Referrer-Policy: no-referrer） | ⭐⭐ ✅ 达标（⭐⭐ 逐字采信我提的可行口径） |
 | ⭐⭐ ⑦ 前端未就绪的降级口径 | ⭐⭐ §3.5.6（⭐⭐ 「可先合入但必须显式登记为未完成」＋ 闭合判据 ＋ 三处登记） | ⭐⭐ ✅ 达标（⭐⭐ 采纳了编排方倾向） |
 ⭐⭐ **⇒ 结论：⭐⭐ `059e744a` 【只有 §3.5.1 一处缺陷】，⭐⭐ 其余 52 行全部达标 ⇒ ⭐⭐ **只需一次小修**，⭐⭐ 不需重开**
+
+---
+
+# ✅ §233 @frontend 回执核销（⭐⭐ 编排方 08:09 独立复核，⭐⭐ 逐条实查，⭐⭐ 零订正）
+
+> ⭐⭐ **回执文件**：`workspace/pricing/§233-前端cookie通道回执-frontend.md`（⭐⭐ 未提交，⭐⭐ 属 @frontend 在途）
+> ⭐⭐ **复核时刻**：2026-10-29 08:09 CST｜⭐⭐ 方法 = ⭐⭐ **逐条实查源码，不凭自报**
+
+## ⭐⭐ 一、⭐⭐ 四问的实查核对（⭐⭐ 全部属实 ✅）
+| ⭐⭐ @frontend 的声称 | ⭐⭐ 编排方实查 | ⭐⭐ 结论 |
+|---|---|---|
+| ⭐⭐ `/connect` 在 `gsc_auth.py:109`，挂 `Depends(get_current_user)` | ⭐⭐ `:109` = `@router.get("/connect")`，⭐⭐ `:111` = `current_user: dict = Depends(get_current_user)` | ⭐⭐ ✅ 一致 |
+| ⭐⭐ `/callback` 在 `:174`，⭐⭐ **不挂强制鉴权** | ⭐⭐ `:174` = `@router.get("/callback")`，⭐⭐ 入参只有 `code`/`state` 两个 `Query(...)`，⭐⭐ **无 `Depends`** | ⭐⭐ ✅ 一致（⭐⭐ 与 PM 决策 50 裁 4「身份只来自 state」吻合） |
+| ⭐⭐ `redirect_uri` 与 `auth_url` 用同一 `api_base_url` 拼接 ⇒ 两者同源 | ⭐⭐ `:146` = `redirect_uri = f"{settings.api_base_url}/api/v1/gsc/callback"`；⭐⭐ `:150` = `flow.authorization_url(...)` → ⭐⭐ **同一 router、同一后端域 ✅** | ⭐⭐ ✅ 一致 |
+| ⭐⭐ 前端 `gsc.ts:22` = `service.get("/gsc/connect")` | ⭐⭐ `:22` 起正是该调用，⭐⭐ 返回类型含 `auth_url`/`state`/`redirect_uri` | ⭐⭐ ✅ 一致 |
+| ⭐⭐ axios **未设** `withCredentials` | ⭐⭐ `client.ts` 只有 `baseURL`，⭐⭐ **全文无 `withCredentials`** | ⭐⭐ ✅ 一致（⭐⭐ ⇒ 默认 `false`） |
+| ⭐⭐ `.env.production` = `http://localhost:8888/api/v1` | ⭐⭐ 逐字一致（⭐⭐ 注释还写着「桌面应用通常后端运行在 localhost:8888」） | ⭐⭐ ✅ 一致 |
+| ⭐⭐ `railway.json` 只配了后端（NIXPACKS） | ⭐⭐ 逐字一致，⭐⭐ **无前端 build 段** | ⭐⭐ ✅ 一致 |
+| ⭐⭐ `/callback` 当前**返回 JSON，无 302** | ⭐⭐ `:239-244` = `return {"success": True, "message": "GSC 连接成功", ...}` | ⭐⭐ ✅ 一致 |
+
+⭐⭐⭐ **⇒ 结论：⭐⭐ @frontend 回执【零订正】✅（⭐⭐ 8 项声称全部属实，⭐⭐ 且带行号可查）**
+
+## ⭐⭐ 二、⭐⭐⭐ **编排方补充一条他【未提】但更关键的事实（⭐⭐ 影响裁答）**
+⭐⭐ **他列的「待确认问题 1：部署拓扑」⇒ 编排方实查发现：⭐⭐ 【生产并非 Web 前后端分离部署】**
+⭐⭐ **证据（⭐⭐ 三条互相印证）**：
+1. ⭐⭐ `frontend/.env.production` = `http://localhost:8888/api/v1`（⭐⭐ **不是**任何公网域名）＋⭐⭐ 注释「桌面应用通常后端运行在 localhost:8888」
+2. ⭐⭐ `railway.json` **只有后端 NIXPACKS**，⭐⭐ **没有前端 build/deploy 段**
+3. ⭐⭐ `backend/core/config.py` 的 `api_base_url` 默认值 = `http://localhost:8000`（⭐⭐ 也是本机）
+⭐⭐⭐ **⇒ 生产形态 = 【Electron 桌面应用】= 后端跑在【用户本机】⇒ 「前端域 ≠ 后端域」这个前提【基本不成立】**
+⭐⭐⭐ **⇒ 影响**：⭐⭐ **@frontend 的改动 ①（`withCredentials: true`）在【当前生产形态下是【不必要的】** —— ⭐⭐ 同源（`localhost` ⇒ 同源）⇒ XHR 自动接收 `Set-Cookie`
+⭐⭐ **⇒ 但【仍建议加】（⭐⭐ 编排方裁答）**，⭐⭐ 理由**不是「现在需要」，⭐⭐ 而是【未来稳健】**：
+- ⭐⭐ **零成本**：⭐⭐ 同源下 `withCredentials: true` **无任何副作用**（⭐⭐ 不改全局，⭐⭐ 只改这一个请求）
+- ⭐⭐ **防未来回归**：⭐⭐ 一旦将来改为 Web 分离部署（⭐⭐ 或用户手动改 `VITE_API_BASE_URL` 指向远端后端）⇒ ⭐⭐ **没有这行，跨源场景 cookie 会被静默丢弃 ⇒ A 层校验恒失败 ⇒ 用户 OAuth 走不通**（⭐⭐ 而且是【静默】的，⭐⭐ 排查成本极高）
+- ⭐⭐ **它是【唯一的通道入口】**：⭐⭐ A 层 cookie 全靠这一行送达浏览器 ⇒ ⭐⭐ **性价比最高的一行**
+
+## ⭐⭐ 三、⭐⭐ 编排方对 @frontend 三个待确认问题的答复（⭐⭐ 逐条）
+| ⭐⭐ 他的问题 | ⭐⭐ 编排方答复 |
+|---|---|
+| ⭐⭐ 1. 部署拓扑？ | ⭐⭐ **桌面应用形态**（⭐⭐ 见上三条证据）⇒ **当前同源**；⭐⭐ 但请按「未来稳健」加 `withCredentials: true`（⭐⭐ 理由见上） |
+| ⭐⭐ 2. 是否执行改动 ①？ | ⭐⭐ **执行，无条件加**（⭐⭐ 同源无副作用 ＋ 未来稳健 ＋ 它是 A 层唯一通道入口） |
+| ⭐⭐ 3. `/callback` 302 目标 URL？ | ⭐⭐ **@backend 定**（⭐⭐ 属泄露缓解三件套第 ② 项）⇒ ⭐⭐ **建议 302 到前端当前页对应的 route**（⭐⭐ 与 @frontend 的「复用现有 Settings 页」建议一致）⇒ ⭐⭐ **⭐⭐ 但请 @backend 在定 URL 前先与 @frontend 对齐域名形态**（⭐⭐ 桌面模式下前端路由是 `file://`/`app://` 还是 http，⭐⭐ 需实测） |
+
+## ⭐⭐ 四、⭐⭐⭐ **他提的「Secure=True 在 dev http 下浏览器会拒绝 cookie」——⭐⭐ 编排方裁定（⭐⭐ 这条他【没】要求谁改，⭐⭐ 但必须裁）**
+⭐⭐ **他说得对（⭐⭐ 真问题）**：⭐⭐ `Secure` cookie 在 `http://localhost` 下**部分浏览器会拒绝**（⭐⭐ Chrome 对 `localhost` 有豁免，⭐⭐ 但**不保证**，⭐⭐ 且打包后的 `http://localhost:8888` 与 `localhost` 的豁免规则可能不一致）
+⭐⭐ **⭐⭐ 裁定**：⭐⭐ **@backend 做 dev/prod 条件化** —— ⭐⭐ `Secure = (api_base_url.startswith("https://"))`；⭐⭐ **dev http 下 `Secure=False`**，⭐⭐ **生产必须 True**
+⭐⭐⭐ **⭐⭐ 但必须同时裁一条（⭐⭐ 这是 @frontend 没提、⭐⭐ 编排方补的）**：⭐⭐ **dev 下 `Secure=False` 只影响【本地开发】，⭐⭐ 生产桌面应用若走 `http://localhost:8888` ⇒ ⭐⭐ ⚠️ **生产也可能不是 https** ⇒ ⭐⭐ **⚠️ 这意味着「cookie 通道」在桌面形态下的实际可用性【必须实测】，⭐⭐ 不能只靠推理**
+⭐⭐ **⇒ 追加派给 @backend 的实测项（⭐⭐ 已在下方 DM 中）**：⭐⭐ **用真实浏览器（CDP）实测：桌面形态下 `/connect` 的 `Set-Cookie` 是否真的被浏览器接收并在下一次 `/callback` 带上** —— ⭐⭐ **因为前端回执里全是【静态代码推理】，⭐⭐ 没有一条是实跑证据**
+
+## ⭐⭐ 五、⭐⭐ **前端基线复核**
+⭐⭐ @frontend 自报「20 files / 240 passed / 3 skipped（Node v22.23.1）」⭐⭐ **与编排方 07:45 实跑一致 ✅**（⭐⭐ 本单无代码改动，⭐⭐ 基线不变合理）
