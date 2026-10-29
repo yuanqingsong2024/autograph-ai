@@ -1276,3 +1276,21 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 2. ✅ **凭据文件落盘路径已闭环（代码侧 + 门禁）**：@backend `b9824c54` 以 `resolve_gsc_token_path()` 统一 4 处路径，默认落仓库外 `~/.autograph/gsc_tokens/`，测试注入 `tmp_path`；门禁 `2f66b67b` + `.gitignore:129` 对未跟踪未忽略 `.gsc_token*.json` 自动判红，独立实跑确认 `check-ignore EXIT=0`、`OUTSIDE_REPO=True`、仓库根零残留，移除 ignore 规则变异转红。
 
 **仅剩部署侧核验（非代码待办）**：生产实际注入的 `API_BASE_URL` / `GSC_STATE_HMAC_SECRET` / `GSC_FRONTEND_BASE` 具体值仍需 Railway/Daniel 凭据核验；这两项不再派 @backend/@architect 代码施工。P3 四样仍是归位第一刀唯一外部依赖，红线不变。
+
+## 零鉴权收口登记（2026-10-29 19:58，三源互证真清零）
+
+**状态：零鉴权线正式收口 —— 「非白名单零鉴权 = 0」在三个独立口径下同时成立** ✅：
+- ① 运行时路由级（probe_zero_auth_runtime.py）：560 路由 / ZERO_AUTH 12（逐条核对全在白名单内）/ 白名单外真零鉴权 = **0**
+- ② 静态全路由（scan_zero_auth_routes.py，覆盖写方法补①盲区）：81 文件 / 560 路由 / 带鉴权 548 / 零鉴权 12（全白名单）/ 真零鉴权文件 = **0**
+- ③ 端到端匿名实请求（probe_anon_reachability.py，真发 HTTP 不看源码）：289 GET / ANON_REACHABLE_NON_WHITELIST = **0** / ANON_READ_2XX 0 / ANON_GUARD_500 0 / ANON_IN_BUSINESS 0 / C1_GUARD_CRASH 0 / GUARD_DEP_VIOLATION 0 / 守卫覆盖 5 名
+- **双向变异鉴别力实证**：变异①（摘 crawler_management.collect 鉴权）→ ZERO 12→**13** 抓到；变异③（摘 ai_generation.get_content_list 鉴权）→ NON_WHITELIST 0→**2** 抓到——变异后仍绿 ⇏ 有鉴别力，反向实证两判据均有效
+- **门禁 18 道全绿 / 0 ❌，RC=0**（含「路由鉴权覆盖」道，断言 = 白名单外待处置 = 0）
+- 决策 39/40/41 批次①②③ + 读侧 16 条 + B 类弱依赖 17 条已全部落地——零鉴权线从「待处置 41 条」收口到「零待处置」
+
+**口径边界①（覆盖说明）**：③ 只探 GET/HEAD 289 条（匿名探写方法会破坏数据）；写方法由 ② 静态全路由兜底 ⇒ **② + ③ 合起来覆盖全 560 条，单看 ③ 不可宣称「全站清零」**
+
+**口径边界②裁定（templates/list 白名单冗余条目）= 保留登记，标注「语义性/预防性」** ✅：
+- 事实：templates/list 现已有 `Depends(get_current_user_optional)`（templates.py:145 弱依赖）→ 静态探针不报 ZERO → 白名单条目当前「未被探针引用」= 技术语义上的冗余
+- **裁决：保留**——产品语义（决策 43 Q-b：公开目录匿名读 = 预期行为）优先；白名单 = 声明「本就应公开」（决策 45 裁 1 方案甲），防止未来运行时探针将匿名 200 误报为越权；与 gsc/callback 同类 = 预防性登记
+- ⛔ 若移除会导致：运行时探针（白名单感知）把 templates/list 匿名 200 报成「白名单外匿名可达」→ 假红——因此保留是正确收敛
+- 登记备注同步：数据性质 = 公开目录（is_active=1 全站共享）+ Q-g 硬约束（未来私有模板端点不得进白名单）
