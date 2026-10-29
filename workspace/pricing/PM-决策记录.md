@@ -1262,3 +1262,17 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - 执行：B 层提交时顺带（@backend），本批落地；不阻塞 A 层根治排期
 
 **落点**：@backend = B 层 GETDEL/Lua（在途）→ 泄露缓解三件套（顺带）→ A 层 state 绑定会话（GSC 专项批次）；@frontend = cookie 通道配合（A 层）；@architect = 契约补充 state 绑定会话设计；风险表登记 A 层 P0·前提泄露
+
+## 决策 52 闭环核销与遗留项（2026-10-29，§233 终核）
+
+**A 层（state 绑定浏览器会话）= ✅ 已闭合**：提交 `6b82450c`；编排方独立实跑 A 层测试 **7 passed**；短路 A 层变异 **4 failed / 3 passed**（反向鉴别力成立）；门禁 `GATE_REAL_RC=0`（17 绿 / 0 红）；后端全量 **1337 passed / 0 failed / 34 skipped / 2 xfailed**。决策 52 的 P0 主线（@backend 主修 + @frontend cookie 配合）已核销。
+
+**绑定值口径（硬约束）**：使用 `HMAC(server_secret, state)`（@architect `635d81f5`）；⛔ **禁止 `SHA256(state)`**（确定性函数会让持有 state 的攻击者自行计算，A 层绑定失效）。
+
+**泄露缓解三件套 = ✅ 已闭合**：@backend `a9152753`；`Referrer-Policy: no-referrer` / 302 落点不含 state/code / 全局异常处理已实跑确认响应头含 `Referrer-Policy: no-referrer`。
+
+**仍未闭环（如实登记，禁止标完成）**：
+1. **`GSC_FRONTEND_BASE` 落点**：生产实跑 302 曾落到 `http://localhost:8000/settings?tab=gsc` 并 404；待 @backend 确认注入点并写入部署文档，@architect 裁定变量缺失时显式告警或 fail-closed。⛔ 当前不是 A 层已闭环的替代项。
+2. **凭据文件落盘路径**：门禁已加拦截（`2f66b67b`：未跟踪且未 ignore 的 `.gsc_token*.json` 报红，双向鉴别力已证实），但实现侧仍需 @backend 落实 `.gitignore` 规则、将生产 `token_path` 移出仓库、统一使用 `settings.gsc_token_path`（gsc_auth.py:361/:449 不一致处）、测试 monkeypatch 到 `tmp_path`。状态 = **门禁拦截已完成 / 实现待落实**。
+
+**归属与下一步**：A 层与缓解闭环不再派工；`GSC_FRONTEND_BASE` 由 @backend + @architect 继续；凭据路径由 @backend 继续。P3 四样仍是归位第一刀唯一外部依赖，红线不变。
