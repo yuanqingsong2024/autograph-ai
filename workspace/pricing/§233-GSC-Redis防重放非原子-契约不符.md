@@ -679,3 +679,40 @@ server_check = (cookie_fp == expect)   # expect = sha256(state)
 ⭐⭐ **⏰ 时序对了**：⭐⭐ **我在 @backend 真正动手实现 A 层之前就拦下了 `SHA256(state)`**（⭐⭐ @architect 08:04 提交，⭐⭐ 编排方 08:07 实跑实锤并发单，⭐⭐ @backend 08:09 才收到暂停令）⇒ ⭐⭐ **没有让错误设计进入代码**
 ⭐⭐ **但这靠的是「逐条复核契约正文」，⭐⭐ 不是靠运气** ⇒ ⭐⭐ **⭐⭐ 铁律（⭐⭐ 新增，应长期保留）**：⭐⭐ **契约/设计文档【不】因「措辞看起来合理」而免于复核 —— ⭐⭐ 「哈希指纹」「不存明文」这类【看起来安全】的措辞，⭐⭐ 恰恰最需要问「攻击者能不能自己算出来」**
 ⭐⭐ **判据一句话**：⭐⭐ **凡是把 state/凭据【派生】成另一个值的，⭐⭐ 必须问一句「攻击者持有原值时，能否复现这个派生值？」**
+
+---
+
+# ✅ 读-F 收尾核销（⭐⭐ @backend `466e9529`，⭐⭐ 编排方 08:12 独立复核）
+
+> ⭐⭐ **核验时刻**：2026-10-29 08:12 CST｜⭐⭐ **提交 `466e9529`**（⭐⭐ 08:08:09）
+> ⭐⭐ **改动量**：`backend/routers/ai_models.py | 1 +-`（⭐⭐ **只删 import 行**，⭐⭐ 1 insertion / 1 deletion）
+
+## ⭐⭐ 一、⭐⭐ 独立核验（三项，⭐⭐ 全部实跑，⭐⭐ 不凭自报）
+| ⭐⭐ 项 | ⭐⭐ @backend 自报 | ⭐⭐ 编排方实跑 | ⭐⭐ 结论 |
+|---|---|---|---|
+| ⭐⭐ `get_current_user_optional` 全文件 0 使用 | ⭐⭐ 是 | ⭐⭐ `grep -n 'get_current_user_optional' backend/routers/ai_models.py` ⇒ **0 处** ✅；⭐⭐ HEAD 版本同样 **0** ✅ | ⭐⭐ ✅ 一致 |
+| ⭐⭐ 匿名 GET `/api/v1/ai/usage/statistics` ⇒ 401 | ⭐⭐ 是 | ⭐⭐ **实跑 TestClient ⇒ `STATUS 401`，body = `{"error_code":"UNAUTHORIZED","message":"请先登录"}`** ✅ | ⭐⭐ ✅ 一致 |
+| ⭐⭐ 全量 **1322 passed / 0 failed / 34 skipped / 2 xfailed** | ⭐⭐ 是 | ⭐⭐ **实跑 `pytest backend/tests -q` ⇒ `1322 passed, 34 skipped, 2 xfailed in 47.65s`** ✅ | ⭐⭐ ✅ 一致 |
+
+⭐⭐ **⇒ 零订正 ✅**（⭐⭐ 三项声称全部属实）
+
+## ⭐⭐ 二、⭐⭐⭐ **基线 +2 的来源已查清（⭐⭐ 铁律：绝对数须标取数时刻 ＋ 口径说明须与绝对数同源）**
+⭐⭐ **旧基线 1320（07:44–07:45）⇒ 新基线 1322（08:12）**，⭐⭐ **+2 的来源**：
+- ⭐⭐ **@qa `8a2b5a12`**（07:59:48）在 `backend/tests/unit/test_probe_zero_auth_judgment.py` 新增 **2 个**用例：
+  - ⭐⭐ `test_dep_object_identity_distinguishes_same_name`（⭐⭐ 假依赖 vs 真 optional 包的【对象身份】判别）
+  - ⭐⭐ `test_b_class_write_ops_are_zeroed_when_optional_only`（⭐⭐ 写操作仅 optional ⇒ 判为零鉴权）
+- ⭐⭐ **⭐⭐ ⇒ 1320 + 2 = 1322 ⇒ 是【真实新增用例入账】，⭐⭐ 非回归、非重复计数 ✅**
+- ⭐⭐ **口径**：⭐⭐ `git diff --stat 9d3c434c..HEAD -- backend/tests` ⇒ **只有这一个测试文件 +68/-1** ⇒ ⭐⭐ **无其他测试变动 ✅**
+
+## ⭐⭐ 三、⭐⭐ 全仓 `get_current_user_optional` 现状（⭐⭐ 口径澄清，⭐⭐ 非缺陷）
+⭐⭐ **全仓剩余 4 处（⭐⭐ 全部合理，⭐⭐ 逐条核）**：
+| ⭐⭐ 位置 | ⭐⭐ 性质 | ⭐⭐ 判定 |
+|---|---|---|
+| ⭐⭐ `middleware/auth_middleware.py:64` / `:77` | ⭐⭐ **定义处**（⭐⭐ 依赖本身） | ⭐⭐ ✅ 正常 |
+| ⭐⭐ `routers/templates.py:145` | ⭐⭐ **GET + `Optional[dict] = Depends(get_current_user_optional)`** | ⭐⭐ ✅ **按 §195 判据算【有鉴权】（⭐⭐ 读路径 ＋ 身份非必需）⇒ 不进零鉴权清单**（⭐⭐ 与 §232 第 39 次订正的口径一致） |
+| ⭐⭐ `routers/api_config.py:207` | ⭐⭐ **仅注释**（「该端点使用 get_current_user_optional，未登录不会报错」） | ⭐⭐ ✅ 注释，非调用点 |
+⭐⭐ **⇒ 结论：⭐⭐ 「假依赖恒返 1」类缺陷全仓仍为 0 ✅；⭐⭐ 剩下的 `get_current_user_optional` 用法【全部是合法的可选身份语义】**
+
+## ⭐⭐ 四、⭐⭐ 顺带核实：⭐⭐ @qa `8a2b5a12` 的 §193 B 类核实结论
+⭐⭐ @qa 自报「B1 ai_providers 10 条 → 全部 `get_current_user` 强鉴权 ✅；⭐⭐ B2 api_config 2 条 → `get_config_manager` + `get_current_user` ✅」
+⭐⭐ **⭐⭐ 本轮独立实跑印证了其中一条**：⭐⭐ `ai_models.py` 的 `/usage/statistics` = `Depends(get_current_user)` ＋ 匿名 401 ⇒ ⭐⭐ **B1 方向属实 ✅**（⭐⭐ 其余条目待 @qa 自己的门禁证据，不在此重复）
