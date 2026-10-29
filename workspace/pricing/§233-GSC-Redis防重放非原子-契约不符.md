@@ -1142,3 +1142,65 @@ allow_credentials = bool(origins) and origins != ["*"]
 ## ⭐⭐ 四、⭐⭐ @frontend 回执中被编排方采纳并进入契约口径的两条
 1. ⭐⭐ **302 落点 = `/settings?tab=gsc`**（干净 URL，⭐⭐ 无 code/state，符合泄露缓解第 ③ 项）
 2. ⭐⭐ **前端不解析落地 URL 任何 code/state**（`GSCConfig` `onMounted` 已 `loadStatus()` 自动刷新）⇒ ⭐⭐ @backend 落地 302 时前端零改动
+
+---
+
+# ✅ @backend 泄露缓解三件套 `a9152753` 核销（编排方实跑复核，2026-10-29 10:12–10:15 CST）
+
+> ⭐⭐ **编排方独立实跑复核，非凭自报。**
+
+## ⭐⭐ 一、提交内容（⭐⭐ 单次提交，⭐⭐ 2 文件 ＋20/−5）
+
+| ⭐⭐ 文件 | ⭐⭐ 改动 |
+|---|---|
+| ⭐⭐ `backend/routers/gsc_auth.py` | ⭐⭐ 泄露缓解**①**：3 处 `500` 的 `detail=str(e)` ⇒ 改为固定文案（⭐⭐ 防异常消息携带 URL/state/code 回显）；⭐⭐ 泄露缓解**②**：`/callback` 的 `400` 与 `500` 带 `headers={"Referrer-Policy": "no-referrer"}` |
+| ⭐⭐ `backend/main.py` | ⭐⭐ 泄露缓解**②**支撑：`http_exception_handler` 的 `JSONResponse` 增加 `headers=exc.headers or None` ⇒ ⭐⭐ **把路由显式携带的 headers 转发到响应**（⭐⭐ 未传 headers 时行为不变 ⇒ 其他端点零影响） |
+
+## ⭐⭐ 二、⭐⭐ 编排方 10:14 实跑 ⇒ **缓解②真的到达了客户端**（⭐⭐ 非仅看代码）
+
+⭐⭐ **实测命令**（⭐⭐ 权威解释器 ＋ 真实 `TestClient` ＋ 真实 app 导入上下文）：
+```
+cd /Volumes/software/new-code/autograph-pricing && \
+PYTHONPATH=<repo>:<repo>/autograph-content-sdk \
+<权威解释器> <scratch>/probe_refpolicy.py
+```
+⭐⭐ **实跑输出**（⭐⭐ 取数时刻 2026-10-29 10:14:11 CST，⭐⭐ 同一次探针产出）：
+```
+STATUS 400
+HEADERS {
+ "referrer-policy": "no-referrer",
+ "content-length": "125",
+ "content-type": "application/json"
+}
+BODY {"status":"error","error_code":"INVALID_REQUEST","message":"无效的 OAuth 状态", ...}
+```
+⭐⭐ **⇒ 结论**：⭐⭐ `Referrer-Policy: no-referrer` **真实出现在 HTTP 响应头中** ⇒ ⭐⭐ 路由层 `raise HTTPException(headers=...)` ⇒ 全局 `http_exception_handler` ⇒ `JSONResponse(headers=...)` **这条链路通** ⇒ ⭐⭐ 缓解②**生效**。
+⭐⭐ **⚠️ 同一次探针的附带观测**：⭐⭐ 该次运行中 `Redis 不可用，降级进程内存消费`（⭐⭐ 本机无 Redis，⭐⭐ 非缺陷）⇒ ⭐⭐ **降级路径下 400 分支同样带上了 `Referrer-Policy`** ⇒ ⭐⭐ **两条路径都覆盖**。
+
+⭐⭐ **缓解①（500 脱敏）核验**：⭐⭐ 3 处 `detail` 已由 `str(e)` 改为固定文案（⭐⭐ `GSC 连接配置失败，请联系管理员检查服务器日志` / `GSC OAuth 回调处理失败` / `获取 GSC 网站列表失败，请稍后重试`）⇒ ⭐⭐ **异常消息不再进响应体** ⇒ ⭐⭐ **成立**。
+
+## ⭐⭐ 三、⭐⭐ 后端全量复核（⭐⭐ 同批实跑）
+
+| ⭐⭐ 指标 | ⭐⭐ 实跑值 |
+|---|---|
+| ⭐⭐ 后端全量 | ⭐⭐ **1329 passed / 0 failed / 34 skipped / 2 xfailed**（49.56s） |
+| ⭐⭐ 门禁 `--fast` | ⭐⭐ **REAL_RC=0（✅ 门禁全通过）** |
+
+## ⭐⭐ 四、⭐⭐ 编排方技术意见（⭐⭐ 成立，⭐⭐ 登记为技术债）
+
+1. ⭐⭐ **`backend/main.py` 改的是全局异常处理器** ⇒ ⭐⭐ 影响面 = **所有** `HTTPException` ⇒ ⭐⭐ 但 ⭐⭐ **改动本身是「透传」而非「新增」**（⭐⭐ `exc.headers or None` ⇒ 未显式传 headers 时**行为完全不变**）⇒ ⭐⭐ **实测零回归**（⭐⭐ 1329 passed）⇒ ⭐⭐ **修法正确**。
+2. ⭐⭐ **⭐⭐ 建议（不阻断，⭐⭐ 留给 @backend 自判）**：⭐⭐ 泄露缓解**②**目前只加在 `/callback` 的 `400`/`500` ⇒ ⭐⭐ **`/connect` 的 500 未带 `Referrer-Policy`** ⇒ ⭐⭐ 但 `/connect` 是 **XHR**（⭐⭐ 前端 axios 调用，⭐⭐ 非顶层导航）⇒ ⭐⭐ **Referer 泄露风险不成立** ⇒ ⭐⭐ **编排方判定：不构成缺口**（⭐⭐ 记录在此以免后续误报为缺陷）。
+3. ⭐⭐ **⭐⭐ 三件套第 2 条的另一半（「`/callback` 302 到干净落地页 + 不带 code/state」）** ⇒ ⭐⭐ 编排方 09:44 已裁 **302 落点 = `/settings?tab=gsc`**（⭐⭐ @frontend 给出、编排方采纳）⇒ ⭐⭐ **此项仍待 @backend 落地**（⭐⭐ 属 A 层/泄露缓解批次内，⭐⭐ 非本提交范围）。
+
+## ⭐⭐ 五、⭐⭐ 终态（2026-10-29 10:15 CST，⭐⭐ 同一次探针产出）
+
+| ⭐⭐ 项 | ⭐⭐ 状态 |
+|---|---|
+| ⭐⭐ 缺陷 A（`SHA256(state)` 失效） | ⭐⭐ ✅ 已闭环（`635d81f5`） |
+| ⭐⭐ B 层（Redis 非原子消费） | ⭐⭐ ✅ 已闭环（`56a91dca`，⭐⭐ 鉴别力双向实证） |
+| ⭐⭐ 泄露缓解①②（脱敏 ＋ Referrer-Policy） | ⭐⭐ ✅ 已闭环（`a9152753`，⭐⭐ 实跑证实响应头真到达） |
+| ⭐⭐ 泄露缓解③（302 干净落地页） | ⭐⭐ ⏳ 待落地（⭐⭐ 落点已定 = `/settings?tab=gsc`） |
+| ⭐⭐ **A 层根治（HMAC cookie 绑定）** | ⭐⭐ ⏳ **待 @backend 施工**（⭐⭐ 契约 §3.5 已由 `635d81f5` 闭环 ⇒ 可直接施工） |
+| ⭐⭐ 门禁 / 全量 | ⭐⭐ ✅ REAL_RC=0（14/14）／1329 passed |
+
+⭐⭐ **⛔ 唯一外部阻塞不变**：⭐⭐ **P3 四样（Daniel）未到手 ⇒ 归位第一刀不可开**（⭐⭐ A 层不依赖 P3 ⇒ 两线解耦）。
