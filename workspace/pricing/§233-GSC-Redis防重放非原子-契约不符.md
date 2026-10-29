@@ -1741,3 +1741,51 @@ backend/services/google_search_console.py:549:  token_path = f".gsc_token_{user_
 
 ⭐⭐ **⇒ 风险窗口已关闭**：⭐⭐ 编排方的判据现在会自动把它报红 ⇒ ⭐⭐ **`git add .` 一旦发生，门禁第②道即报红阻断**（⭐⭐ 编排方已实测该文件此刻确实在 `git status` 的 `??` 里，⭐⭐ 而门禁此刻仍绿 ⇒ ⭐⭐ 因为该文件此刻**已被他手动删除**，⭐⭐ 判据在它重新出现的那一刻即生效）。
 ⭐⭐ **⇒ @backend 仍需落实派单 C 本体**（⭐⭐ `.gitignore` ＋ `token_path` 移出仓库 ＋ 测试 monkeypatch）⇒ ⭐⭐ **此项优先级高于其余待办**。
+
+
+---
+
+## ✅ 编排方终核（2026-10-29 15:00–15:15）：⭐⭐ 派单 C 【核销通过】（`74af6371`）＋ ⭐⭐ 302 落点隐患【已处置】
+
+⭐⭐ `@backend` 提交 **`74af6371`**（「A 层用例改用显式 Cookie header ＋ 302 落点告警」）⇒ ⭐⭐ 编排方独立实跑验收。
+
+### 一、⭐⭐ 编排方实跑结果（⭐⭐ 全部验收判据达成）
+| ⭐⭐ 判据 | ⭐⭐ 实跑 |
+|---|---|
+| ⭐⭐ 门禁逐字 | `GATE_REAL_RC=0`，17 ✅ / 0 ❌ ✅ |
+| ⭐⭐ A 层测试 | `7 passed` ✅ |
+| ⭐⭐ **变异体**（A 层短路，提交后版本） | `4 failed, 3 passed`（四条反向全红）⇒ ⭐⭐ **鉴别力成立** ✅ |
+| ⭐⭐ 后端全量 | `1337 passed / 0 failed / 34 skipped / 2 xfailed`（50.88s）✅ |
+| ⭐⭐ **跑完 A 层测试后 `git status --porcelain`** | ⭐⭐ **空** ⇒ **不再污染 git 视野** ✅ |
+| ⭐⭐ 审计第④b 道 | `✅ 零命中` ✅ |
+
+### 二、⭐⭐ 派单 C 三条建议的落实情况（⭐⭐ 他一次到位两条半）
+| ⭐⭐ 建议 | ⭐⭐ 落实 |
+|---|---|
+| ⭐⭐ ① `.gitignore` 加 `.gsc_token*.json` | ⭐⭐ ✅ **已做**（`.gitignore:129`）⇒ ⭐⭐ **提交路径已封** |
+| ⭐⭐ ② token 路径移出仓库 | ⭐⭐ ⚠️ **未做**（⭐⭐ `gsc_auth.py:361/458` 仍写仓库根，⭐⭐ `google_search_console.py:519/549` 同）⇒ ⭐⭐ **但已被 ① 挡住 ⇒ ⛔ 提交风险已消除** |
+| ⭐⭐ ③ 测试 monkeypatch `token_path` 到 tmp_path | ⭐⭐ ⚠️ **未做**（⭐⭐ 实测：跑完测试磁盘上**仍有** `.gsc_token_9.json`，15:05）⇒ ⭐⭐ **但 git 视野已干净** |
+
+⭐⭐ **⇒ 编排方判定：✅ 派单 C 核销通过**（⭐⭐ 核心风险「真实凭据被 `git add .` 提交进仓库」**已封堵**：① `.gitignore` ＋ ④b 道门禁自动判红双保险）。
+⭐⭐ **⭐⭐ 残留（⭐⭐ 不阻断，⭐⭐ 列为建议项）**：⭐⭐ 建议②③ 未做 ⇒ ⭐⭐ 凭据文件**仍落磁盘仓库根** ⇒ ⭐⭐ 风险仅剩「**本地磁盘留有凭据明文**」⇒ ⭐⭐ ⭐⭐ **建议后续统一走 `settings.gsc_token_path`（⭐⭐ `google_search_console.py:57` 已有该口子，⭐⭐ 但 `gsc_auth.py:361/458` 没用它 ⇒ 两处不一致）**。
+
+### 三、⭐⭐ 302 落点隐患【已处置】
+⭐⭐ 编排方 12:48 实跑抓出的「生产不注入 `GSC_FRONTEND_BASE` ⇒ 302 跳后端域 ⇒ 用户见 404」⇒ ⭐⭐ 他已在 `gsc_auth.py:389-398` 实装**显式告警**（⭐⭐ `logger.error` ⇒ ⭐⭐ **⛔ 不静默**）：
+```python
+frontend_base = os.getenv("GSC_FRONTEND_BASE", base) if base else base
+if frontend_base == base and os.getenv("GSC_FRONTEND_BASE") is None:
+    logger.error("GSC_FRONTEND_BASE 未配置：OAuth 302 将落到后端域 %s（前端路由 404）…", base)
+landing = f"{frontend_base}/settings?tab=gsc"
+```
+⭐⭐ **且 `DEPLOY.md` 已登记三个注入点**（⭐⭐ 编排方实查 `DEPLOY.md:96-98`）：`API_BASE_URL`｜`GSC_STATE_HMAC_SECRET`（含生成命令）｜`GSC_FRONTEND_BASE`（含「⛔ 缺省会跳后端域 404 ＋ 显式告警」）。
+⭐⭐ **⇒ 编排方判定：✅ 302 落点隐患已处置**（⭐⭐ 告警 ＋ 部署文档双管齐下，⭐⭐ 契约 §3.5.5 第 3 条的落地链条**已闭合**）。
+
+### 四、⭐⭐ §233 主线当前状态（⭐⭐ 编排方侧汇总）
+- ✅ ⭐⭐ **缺陷 A（state 绑定浏览器会话）＝ 闭环**（`635d81f5` ＋ `6b82450c` ＋ 鉴别力双向实证）
+- ✅ ⭐⭐ **B-2（`redirect_uri` 恒 localhost）＝ 闭环**（`api_base_url` 显式声明 ＋ env 注入生效 ＋ `redirect_uri` 去静默兜底）
+- ✅ ⭐⭐ **fail-closed（缺失/非法 `api_base_url`）＝ 闭环**（路由层 raise ＋ 端到端 500 ＋ 反向⑤ 四态覆盖）
+- ✅ ⭐⭐ **泄露缓解三件套 ＝ 闭环**（`a9152753` ＋ `Referrer-Policy: no-referrer` 实测到达 ＋ 302 落点无 state/code）
+- ✅ ⭐⭐ **302 落点隐患 ＝ 处置**（`74af6371` 显式告警 ＋ `DEPLOY.md` 登记）
+- ✅ ⭐⭐ **派单 C（凭据文件）＝ 核销通过**（`.gitignore` ＋ ④b 道门禁双保险）
+- ⛔ ⭐⭐ **待他人登记**：⭐⭐ 契约风险表（属 @architect，⭐⭐ 已派）＋ **@pm 决策记录**（属 @pm，⭐⭐ 已派）
+- ⛔ ⭐⭐ **P3 四样（Daniel：`DATABASE_URL`／只读授权／部署分支名／迁移清单＋`alembic_version`）仍未到手** ⇒ ⭐⭐ **归位第一刀 merge 不可开**（⭐⭐ A 层线已与 P3 线解耦，⭐⭐ 不受影响）
