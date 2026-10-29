@@ -10697,3 +10697,35 @@ backend/services/google_search_console.py:519 / :549
 ⭐⭐ **⭐⭐ 门禁侧现状（编排方 18:38 实跑）**：`scripts/scan_zero_auth_routes.py` 的白名单**只含** `/api/health`（`main.py` 根健康检查，⭐⭐ 监控探针必达）＋ `/api/v1/auth/health` ⇒ ⭐⭐ **这 5 条【不在白名单】** ⇒ ⭐⭐ **静态扫描器侧无豁免 ⇒ 零回退可被门禁第 7 道抓到** ⇒ ⭐⭐ **本缺口只在「单元/集成回归层」**。
 
 ⭐⭐ ⇒ ⭐⭐ **派单给 @qa（⭐⭐ 归属明确：⭐⭐ `backend/tests/**` = @qa 地盘）**：⭐⭐ 补 5 条 ×（未带鉴权 ⇒ 401）回归用例 ＋ 鉴别力自证 ⇒ ⭐⭐ **⛔ 不得改生产代码**（⭐⭐ 5 条实现已正确）｜⛔ 不得改 `scripts/scan_zero_auth_routes.py`（⭐⭐ 编排方/脚本归属方地盘）｜⛔ **禁 `git add .`**。
+
+
+### 三、⭐⭐ 编排方 18:50–18:55 对 @qa 在途新文件的【独立实跑复核】（⭐⭐ 只读，⛔ 未改他一个字节）
+⭐⭐ @qa 18:38 `claimed` 派单后 18:51 已产出 `backend/tests/unit/test_p2_health_routes_auth.py`（⭐⭐ 未提交 ⇒ 属他在途 ⇒ ⭐⭐ 编排方**只读不碰**）。
+
+⭐⭐ **实跑结果**：
+```
+env -u PYTHONPATH -u VIRTUAL_ENV <主仓venv python> -m pytest \
+  backend/tests/unit/test_p2_health_routes_auth.py -q -p no:cacheprovider
+⇒ RC=1，1 failed / 2 passed
+   FAILED test_protected_health_routes_are_not_in_whitelist
+     ⇒ ModuleNotFoundError: No module named 'scan_zero_auth_routes'
+```
+⭐⭐ **判定（⭐⭐ 分两层，⭐⭐ 不能混）**：
+- ⭐⭐ **判别点正确** ⇒ ⭐⭐ 前 2 条用例 **passed** ⇒ ⭐⭐ **「自建 app ＋ 不 override `get_current_user`」这一手法实测能拿到真 401** ⇒ ⭐⭐ **派单的判据成立**（⭐⭐ 他还正确避开了 `backend.core.auth` 那个坑，⭐⭐ 且**额外**加了白名单一致性断言 ⇒ **超出派单范围，⭐⭐ 加分项**）。
+- ⭐⭐ **第 3 条红 = 他的 import 路径问题，⭐⭐ 不是判据问题** ⇒ ⭐⭐ `scripts/` 不在 pytest 的 import 路径上（⭐⭐ 门禁脚本自己会把 `scripts` 加进 `PYTHONPATH`，⭐⭐ **pytest 不会**）⇒ ⭐⭐ **⛔ 他自己修，编排方不代改他方在途文件**。
+
+⭐⭐⭐⭐ **可抄修法（⭐⭐ 仓内已验证先例，⭐⭐ 编排方已逐字实跑 ⇒ `3 passed`）**：
+⭐⭐ 先例出处：`backend/tests/unit/test_probe_zero_auth_judgment.py:145` ⇒ `Path(__file__).resolve().parents[3] / "scripts"`。
+⭐⭐ **替换他文件里 `from scan_zero_auth_routes import PUBLIC_PATHS` 那 3 行为**：
+```python
+    import sys
+    from pathlib import Path
+    _scripts = Path(__file__).resolve().parents[3] / "scripts"
+    if str(_scripts) not in sys.path:
+        sys.path.insert(0, str(_scripts))
+    from scan_zero_auth_routes import PUBLIC_PATHS
+```
+⭐⭐ **编排方实证过程（⭐⭐ 可复核）**：⭐⭐ 复制他的文件为临时副本 ⇒ 应用上述改动 ⇒ `pytest` ⇒ **RC=0，3 passed** ⇒ ⭐⭐ **临时副本已删除，⭐⭐ 工作区只剩他那个在途文件（未被我改动）**。
+⭐⭐ ⇒ ⭐⭐ **判别力自证（⭐⭐ 仍须他自己做，⭐⭐ 编排方会复跑）**：⭐⭐ **临时去掉某一条路由的 `Depends(get_current_user)` ⇒ 该条必须变红** ⇒ ⭐⭐ 恢复后全绿。
+
+⭐⭐ ⚠️ **一个编排方踩到的小坑（⭐⭐ 提醒，免得他又踩）**：⭐⭐ 编排方第一次验证时把临时副本命名为 `.tmp_probe_fix_check.py`（⭐⭐ **点开头**）⇒ ⭐⭐ **pytest 直接跳过/报 collection error**（`TypeError: the 'package' argument...`）⇒ ⭐⭐ **临时副本必须用正常文件名**（⭐⭐ 如 `test_tmp_probe_fix_check.py`）⇒ ⭐⭐ **跑完立即删除**。
