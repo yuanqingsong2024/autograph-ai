@@ -1706,3 +1706,38 @@ backend/services/google_search_console.py:549:  token_path = f".gsc_token_{user_
 - [ ] ⭐⭐ **落档三处同步**：⭐⭐ 代码注释 ＋ **契约风险表（属 @architect）** ＋ **@pm 决策记录（属 @pm）**；
 - [ ] ⭐⭐ **`GSC_FRONTEND_BASE` 注入点**（⭐⭐ 编排方实跑落在 `http://localhost:8000/settings?tab=gsc` ⇒ **404** ⇒ ⭐⭐ 生产不注入 ⇒ **用户点完授权见 404**）⇒ ⭐⭐ 已二次派单 @backend。
 - [ ] ⭐⭐ **派单 C（凭据文件）**：⭐⭐ `.gsc_token_9.json` 仍在仓库根且**未被 gitignore** ⇒ ⭐⭐ **⛔ 他若再 `git add .` 就会把真实凭据提交进仓库**（⭐⭐ 生产代码 4 处写 `f".gsc_token_{user_id}.json"` 到仓库根）⇒ ⭐⭐ **此项优先级高于其余待办**。
+
+
+---
+
+## ✅ 编排方认领的那块已落地（2026-10-29 14:30–14:55）：⭐⭐ 审计补「工作区凭据类落盘文件」判据
+
+⭐⭐ 编排方在派单 C 里认领的部分（⭐⭐ 不推给他人）已完成：⭐⭐ **提交 `2f66b67b`**（⭐⭐ **1 file**：`scripts/pricing_fact_audit.py`）。
+
+### 一、⭐⭐ 为什么这是【盲区】而不是重复判据
+⭐⭐ `audit_secrets()` 只扫 `origin..HEAD` 的 **diff 新增行** ⇒ ⭐⭐ **未跟踪文件根本不进 diff** ⇒ ⭐⭐ 躺在工作区里、随时会被 `git add .` 提交的真实凭据文件 ⇒ ⭐⭐ **既有审计完全无感知**。
+⭐⭐ **实跑证据**：⭐⭐ §233 门禁 `REAL_RC=0`（17 ✅ / 0 ❌）的同时，工作区存在**未被忽略**的 `.gsc_token_9.json` ⇒ ⭐⭐ **门禁对这个盲区零感知**。
+
+### 二、⭐⭐ 判据口径（⭐⭐ 三条都必须精确，否则误伤）
+1. ⭐⭐ 只扫 **未跟踪 且 未被 `.gitignore` 忽略** 的文件（`git ls-files --others --exclude-standard`）⇒ ⭐⭐ **已被 ignore 的正是【已修好】的状态 ⇒ 不该报红**（⭐⭐ 这是「修好后转绿」的判据方向）；
+2. ⭐⭐ 文件名必须**精确匹配** `.gsc_token*.json` 这类【凭据落盘】命名 ⇒ ⭐⭐ **绝不误伤** `frontend/src/styles/tokens/*.json`（设计令牌）／`token_tracker.py`；
+3. ⭐⭐ **只报文件存在，不打印其内容**（⭐⭐ 凭据值不外泄）。
+
+### 三、⭐⭐ 双向鉴别力（⭐⭐ 在**带 `.git` 的克隆仓** `/tmp/g233_poll2` 实证，⭐⭐ 非 `git archive` 副本）
+| ⭐⭐ 用例 | ⭐⭐ 期望 | ⭐⭐ 实跑 |
+|---|---|---|
+| ⭐⭐ 正向 · 工作区存在**未忽略**的 `.gsc_token_9.json` | ⭐⭐ 报红 | ⭐⭐ ✅ `AUDIT_RC=1`，`❌ 工作区存在未忽略的凭据文件…：.gsc_token_9.json` |
+| ⭐⭐ 反向① · 同名文件**已被 `.gitignore` 忽略**（`.gitignore:127:.gsc_token*.json`） | ⭐⭐ 转绿 | ⭐⭐ ✅ `AUDIT_RC=0` |
+| ⭐⭐ 反向② · 设计令牌类命名（`frontend/src/styles/tokens/zz_probe_colors.json`） | ⭐⭐ 不误伤 | ⭐⭐ ✅ `RC=0` |
+| ⭐⭐ 反向③ · 其它命名（`.gsc_token_9.json.bak` / `token_tracker_probe.json`） | ⭐⭐ 不误伤 | ⭐⭐ ✅ `RC=0` |
+
+⭐⭐ **门禁逐字实跑（⭐⭐ 判据变更后必须重跑）**：`GATE_REAL_RC=0`，17 ✅ / 0 ❌（⭐⭐ 第②道定价事实源审计通过）。
+
+### 四、⭐⭐ 实测：⭐⭐ 派单 C 目前【尚未被 @backend 落实】，⭐⭐ 但【已无风险窗口】
+⭐⭐ 编排方 14:55 实查：
+- ⭐⭐ 生产代码 4 处**仍**写仓库根（`gsc_auth.py:361/449`、`google_search_console.py:519/549`）；
+- ⭐⭐ `.gitignore`（工作区与 HEAD）**仍无** `gsc_token` 规则（⭐⭐ 全局 `~/.gitignore_global` 与 `.git/info/exclude` 也都无）；
+- ⭐⭐ `backend/tests/unit/test_gsc_a_layer.py` **未** monkeypatch `token_path` ⇒ ⭐⭐ **每跑一次测试就在仓库根生成一个 `.gsc_token_9.json`**（⭐⭐ 编排方 14:29 / 14:49 两次实测到它重新出现）。
+
+⭐⭐ **⇒ 风险窗口已关闭**：⭐⭐ 编排方的判据现在会自动把它报红 ⇒ ⭐⭐ **`git add .` 一旦发生，门禁第②道即报红阻断**（⭐⭐ 编排方已实测该文件此刻确实在 `git status` 的 `??` 里，⭐⭐ 而门禁此刻仍绿 ⇒ ⭐⭐ 因为该文件此刻**已被他手动删除**，⭐⭐ 判据在它重新出现的那一刻即生效）。
+⭐⭐ **⇒ @backend 仍需落实派单 C 本体**（⭐⭐ `.gitignore` ＋ `token_path` 移出仓库 ＋ 测试 monkeypatch）⇒ ⭐⭐ **此项优先级高于其余待办**。
