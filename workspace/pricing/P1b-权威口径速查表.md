@@ -10633,3 +10633,67 @@ backend/services/google_search_console.py:519 / :549
 ### 五、⭐⭐⭐ 【第 46 类口径风险】判定陈述是否属实 ⇒ 必须核对该陈述的【取数时刻】
 ⭐⭐ @backend 回执称「编排方 14:55 实查落后于我的提交」⇒ ⭐⭐ **实跑核验**：`b9824c54` = 15:24:37｜`74af6371` = 15:00:09｜**编排方实查 = 14:55（早于两者）** ⇒ ⭐⭐ **编排方 14:55 的实查结论在当时准确 ⇒ 编排方不虚认错**；⭐⭐ 但他**用 15:26 的 HEAD 衡量 14:55 的快照** ⇒ ⭐⭐ **口径错位**（其结论「现在三条都做了」恰好正确）。
 ⭐⭐ **铁律**：⭐⭐ **核对「某方陈述是否属实」时，取被评价陈述的取数时刻，不是现在的仓库状态**（⭐⭐ 否则会把"他后来做完了"误记成"我当初说错了"）。
+
+
+## §181 旧单延迟结算（编排方侧，2026-10-29 18:30–18:40 CST）——⭐⭐ **旧快照已过期** ＋ 🔴 **新发现真实缺口：5 条 health 路由的 401 回归覆盖只落地 1 条**
+
+⭐⭐ **背景**：一封发于 **04:15** 的 @backend DM 于 18:0x 才结算（⭐⭐ 落后当前 HEAD **268 个提交**）⇒ ⭐⭐ **其内容是 §181 时代快照，⛔ 不得据此行动** ⇒ ⭐⭐ 编排方按铁律**实跑核验当前态**。
+
+### 一、⭐⭐ 旧单自报项的当前态（编排方 18:32–18:35 实跑）
+| 旧单自报 | 当前实跑 | 判定 |
+|---|---|---|
+| 全量 `1 failed`（`test_publishing_routes::test_health_check` 401 vs 200） | ⭐⭐ **`1337 passed / 0 failed / 34 skipped / 2 xfailed`**（RC=0, 53.8s）｜⭐⭐ 该文件单跑 `10 passed, 2 xfailed` | ⭐⭐ **已修复**（@qa 已加 auth fixture，⭐⭐ `test_publishing_routes.py:48` 注释明写「自建 app 不 override 会 401」）⇒ ⭐⭐ **无需行动** |
+| 门禁 FAST=0 / GATE10=0 | ⭐⭐ 门禁 **17 ✅ / 0 ❌，RC=0** | ⭐⭐ **仍成立** |
+| §181 5 条路由补鉴权（`0b1373eb`） | ⭐⭐ **5 条全部仍带 `Depends(get_current_user)`，零回退**：<br>`batch_operations.py:514`｜`notification.py:43`｜`publishing.py:31`｜`statistics.py:25`｜`crawler_management.py:487` | ⭐⭐ **仍成立** |
+| 交接文档 `P2-零鉴权遗漏补齐-backend.md` | ⭐⭐ 存在（4342 字节，04:23） | ⭐⭐ 仍在 |
+
+⭐⭐ ⇒ ⭐⭐ **旧单的两项待办（① publishing 红 ② 5 条 401 回归测试）**：
+- ① ⭐⭐ **已闭环**（@qa 已适配）；
+- ② ⭐⭐ **未闭环** ⇒ ⭐⭐ 见下。
+
+### 二、🔴🔴🔴 新发现真实缺口：⭐⭐ **5 条 health 路由的 401 回归覆盖只落地 1 条**
+⭐⭐ 交接文档第 4 节明写「**验收要求：新增回归测试覆盖 5 条**」＋「建议形态：5 条 ×（未带鉴权 → 401；带鉴权 → 200）」⇒ ⭐⭐ **落点 `backend/tests/**` = @qa 地盘**。
+
+⭐⭐ **编排方 18:36 实跑查证**：
+```
+# 5 条的【真实挂载路径】（main.py include_router 的 prefix）
+/api/v1/batch/health          （batch_operations.router, prefix=API_PREFIX）
+/api/v1/notification/health   （prefix={API_PREFIX}/notification）
+/api/v1/publishing/health     （prefix={API_PREFIX}/publishing）
+/api/v1/statistics/health     （prefix={API_PREFIX}/statistics）
+/api/v1/data-collection/      （prefix={API_PREFIX}/data-collection，crawler get_status）
+
+# 在 backend/tests/** 里逐条搜这 5 个路径
+⇒ 5 条全部【零引用】          ⭐⭐ 唯一有引用的是 /api/v1/data-collection（2 处，但非这 5 条的 401 断言）
+```
+⭐⭐ **⇒ 结论分层（⭐⭐ 必须分开说，⭐⭐ 否则会误派单）**：
+- ⭐⭐ **实现侧：全部正确** ⇒ ⭐⭐ 编排方 18:37 用**独立 app + 清掉 `dependency_overrides`** 实跑（⭐⭐ `backend.middleware.auth_middleware.get_current_user`）：
+```
+/api/v1/batch/health          ⇒ 401 ✅
+/api/v1/notification/health   ⇒ 401 ✅
+/api/v1/publishing/health     ⇒ 401 ✅
+/api/v1/statistics/health     ⇒ 401 ✅
+/api/v1/data-collection/      ⇒ 401 ✅
+```
+⭐⭐ ⇒ ⭐⭐ **5 条鉴权全部生效，零回退，零缺陷**。
+- ⭐⭐ **但【回归测试覆盖】确实缺失** ⇒ ⭐⭐ **这 5 条若将来有人把 `Depends(get_current_user)` 删掉，⭐⭐ 现有测试【不会红】** ⇒ ⭐⭐ **这是一条【防未来回退】的护栏缺口，⭐⭐ 不是当前缺陷**。
+
+⭐⭐⭐⭐ **判据（⭐⭐ 供 @qa 派单用，⭐⭐ 编排方已逐条给出可执行命令）**：
+| # | 路径 | 期望（未带鉴权） |
+|---|---|---|
+| ① | `GET /api/v1/batch/health` | **401** |
+| ② | `GET /api/v1/notification/health` | **401** |
+| ③ | `GET /api/v1/publishing/health` | **401** |
+| ④ | `GET /api/v1/statistics/health` | **401** |
+| ⑤ | `GET /api/v1/data-collection/` | **401** |
+
+⭐⭐ **⭐⭐ 关键手法（⭐⭐ 必须照抄，⭐⭐ 否则测不到真 401）**：
+⭐⭐ 现有 `backend/tests/integration/test_publishing_routes.py:48-53` 已给出**可抄范式**（⭐⭐ @qa 自己写的）：
+> 「（@backend 落地，正确安全改动）→ 自建 app 不 override 会 401（test_health_check 曾 401 == 200 红）。」
+
+⭐⭐ ⇒ ⭐⭐ **判别点在于「不 override `get_current_user`」**：⭐⭐ 若用 `conftest.py` 的 autouse override（⭐⭐ 返回 mock_user）⇒ **匿名请求也会 200** ⇒ ⭐⭐ **用例变永绿 ⇒ 零鉴别力**（⭐⭐ 铁律③）。
+⭐⭐ ⇒ ⭐⭐ **⭐⭐ 鉴别力自证（必须做，⭐⭐ 编排方会独立复跑）**：⭐⭐ **临时把某一条路由的 `Depends(get_current_user)` 去掉 ⇒ 该条用例必须变红** ⇒ ⭐⭐ 恢复后全绿。⭐⭐ **变异后仍绿 ⇏ 有鉴别力**（⭐⭐ 铁律④）。
+
+⭐⭐ **⭐⭐ 门禁侧现状（编排方 18:38 实跑）**：`scripts/scan_zero_auth_routes.py` 的白名单**只含** `/api/health`（`main.py` 根健康检查，⭐⭐ 监控探针必达）＋ `/api/v1/auth/health` ⇒ ⭐⭐ **这 5 条【不在白名单】** ⇒ ⭐⭐ **静态扫描器侧无豁免 ⇒ 零回退可被门禁第 7 道抓到** ⇒ ⭐⭐ **本缺口只在「单元/集成回归层」**。
+
+⭐⭐ ⇒ ⭐⭐ **派单给 @qa（⭐⭐ 归属明确：⭐⭐ `backend/tests/**` = @qa 地盘）**：⭐⭐ 补 5 条 ×（未带鉴权 ⇒ 401）回归用例 ＋ 鉴别力自证 ⇒ ⭐⭐ **⛔ 不得改生产代码**（⭐⭐ 5 条实现已正确）｜⛔ 不得改 `scripts/scan_zero_auth_routes.py`（⭐⭐ 编排方/脚本归属方地盘）｜⛔ **禁 `git add .`**。
