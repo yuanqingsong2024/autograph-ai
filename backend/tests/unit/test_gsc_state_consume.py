@@ -15,9 +15,6 @@
 """
 
 import asyncio
-import logging
-
-logging.disable(logging.CRITICAL)
 
 
 class FakeRedis:
