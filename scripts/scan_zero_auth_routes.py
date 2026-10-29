@@ -75,10 +75,15 @@ PUBLIC_PATHS: dict[str, str] = {
     "/api/v1/auth/verify-token": "令牌自检端点（公开；POST 校验自身令牌）",
     "/api/v1/billing/plans": "定价展示（公开）",
     "/api/v1/billing/webhook": "支付 webhook（服务端回调，无法带凭证）",
-    "/api/v1/gsc/callback": "GSC OAuth 回调（§199 裁定公开；回调 URL 无法带凭证）",
+    "/api/v1/gsc/callback": "GSC OAuth 浏览器回调（§230 读-G：身份来自 state 反查，PM 决策 50 裁 4；"
+    "浏览器跳转不带 Authorization 头，设计上必须公开）",
     "/api/v1/share/public/{token}": "公开分享链接读取（token 即凭证）",
     "/api/v1/share/public/{token}/verify": "公开分享校验（token 即凭证）",
 }
+# ⭐ GSC 读侧 /connect /status /sites（gsc_auth.py）：
+#   §230 读-G 修复后已全部挂 Depends(get_current_user)（真实 user_id 存 state），
+#   非旧版「假依赖恒返 1」—— 已由 @backend 根治，非待修项。
+#   （编排方 §193 快照说的「假 get_current_user_id」已删除，:103 注释为证）
 
 
 def _module_file(route) -> str:
