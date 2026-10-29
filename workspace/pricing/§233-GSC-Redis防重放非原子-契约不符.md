@@ -1978,3 +1978,69 @@ e0279d03 → ⭐⭐ 被写成 `f\\".gsc_token_{user_id}.json\\"`（多了一层�
 - ✅ 他**确实**主动指出 `message_agent` 拒收 ⇒ **自行落盘**（⭐⭐ 共享文件承载优于 DM 再一次被验证）
 - ✅ 他的「编排方快照落后于我的提交」这句**口径错位**（⭐⭐ 用 15:26 的 HEAD 衡量 14:55 的快照）⇒ ⭐⭐ **该句不采认**，⭐⭐ 但**其结论恰好正确**（⭐⭐ 那三条**现在**确实都做了）
 ⭐⭐ **不采认**的部分：⭐⭐ 「编排方快照落后于我的提交」⇒ ⭐⭐ **只对"现在"成立，⭐⭐ 对"14:55 那一刻"不成立** ⇒ ⭐⭐ **编排方【不虚认错】**。
+
+
+---
+
+## 🔴 编排方【第 49 类假阳性】：⭐⭐ 门禁「3/14 项失败」是 **`PYTHONPATH` 环境污染**，⭐⭐ 不是代码缺陷（2026-10-29 16:50）
+
+⭐⭐ 编排方 16:50 提交后终核，⭐⭐ **逐字复用门禁自己的命令**实跑：
+```
+/Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py --fast
+```
+⭐⭐ **结果：RC=1，3/14 项失败**：
+| ❌ 项 | 报错 |
+|---|---|
+| 路由鉴权覆盖 | 静态探针失败（exit=1） |
+| P1b 契约 handler 运行时行为 | `cannot import name 'ArgsKwargs' from 'pydantic_core._pydantic_core'` |
+| 双身份运行时判据 | `PRE_IMPORT_FAILED: ImportError: ... ArgsKwargs ...` |
+
+⭐⭐ **差点被当成「@backend 的提交破坏了门禁」⇒ 幸未如此定性**（⭐⭐ 铁律：「我实跑出红了」≠「代码有缺陷」）。⭐⭐ **逐层定位**：
+```
+# 第 1 层：换解释器（backend/venv）
+$ backend/venv/bin/python scripts/p1a_stage_gate.py --fast   →  仍 RC=1，仍 3 红
+# 第 2 层：查报错来源
+$ ... -c "import fastapi"  →  fastapi 来自
+  /Users/yuanqingsong/.hermes/installs/.../venv/lib/python3.14/site-packages/fastapi/
+  ⭐⭐ 不是项目 venv！⭐⭐ 是【Hermes 自己的 python3.14 site-packages】
+# 第 3 层：查环境变量
+PYTHONPATH = '<hermes kernel tmp>:<hermes python3.14 site-packages>:/Volumes/hermes-state/hermes-agent'
+  ⭐⭐ Hermes 运行时把它注入了本会话的子进程环境
+# 第 4 层：清掉 PYTHONPATH 再跑
+$ env -u PYTHONPATH -u VIRTUAL_ENV <主仓 venv python> scripts/p1a_stage_gate.py --fast
+  →  ⭐⭐ RC=0，✅ 14/14 全绿（elapsed 17.2s）
+```
+⭐⭐ ⭐⭐ **根因**：⭐⭐ `pydantic_core` 的 C 扩展与 python3.14 的 ABI 不匹配 ⇒ ⭐⭐ **Python 3.14 的 `pydantic_core` 被 python3.12 的解释器加载** ⇒ ⭐⭐ `ArgsKwargs` 是 pydantic v2 的新符号，⭐⭐ 旧版 C 扩展没有 ⇒ ⭐⭐ 报「unknown location」。
+
+⭐⭐⭐⭐ **第 49 类假阳性（环境型假红）——固化铁律**：
+> ⭐⭐ **门禁「运行时判据」类检查报 ImportError 时，⭐⭐ 必须先排除【解释器/环境污染】，⭐⭐ 再谈代码缺陷**。
+> ⭐⭐ **判据顺序（⭐⭐ 不可颠倒）**：
+> 1. ⭐⭐ **清 `PYTHONPATH`**（⭐⭐ Hermes 运行时默认注入自己的 site-packages ⇒ ⭐⭐ **在 Hermes 会话里跑任何 Python 项目都必须清**）；
+> 2. ⭐⭐ 用**项目/主仓 venv 的解释器**（⭐⭐ 本项目 = `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`，⭐⭐ `backend/venv` 里**没有** pytest）；
+> 3. ⭐⭐ 确认 `fastapi` / `pydantic_core` 的 `__file__` **落在项目 venv 内**（⭐⭐ 落在 `~/.hermes/installs/...` ⇒ ⭐⭐ **污染已确认**）；
+> 4. ⭐⭐ 以上都排除后仍红 ⇒ ⭐⭐ **才是代码缺陷**。
+> ⭐⭐ **反例（本轮）**：编排方在 Hermes 会话里直接跑门禁 ⇒ 3/14 红 ⇒ ⭐⭐ 若据此发「@backend 破坏门禁」的返工单 ⇒ ⭐⭐ **就是假阳性派单**。
+> ⭐⭐ **正解（本轮）**：`env -u PYTHONPATH -u VIRTUAL_ENV` + 主仓 venv 解释器 ⇒ ⭐⭐ **14/14 全绿**。
+
+### 一、⭐⭐ 附：解释器选择的权威来源（门禁自己写的）
+⭐⭐ `scripts/p1a_stage_gate.py` 文件头（第 38–39 行）明确写：
+> 需要后端 venv 的 python。worktree 内无 venv，请用：`/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`
+⭐⭐ `_find_pytest_python()` 的候选顺序（⭐⭐ 第 69–71 行）：
+```
+1. backend/venv/bin/python                ← worktree 内 venv（若有）
+2. /Volumes/software/new-code/autograph.ai/backend/venv/bin/python   ← ⭐⭐ 主仓 venv（⭐⭐ 权威）
+3. sys.executable                          ← 回落（⭐⭐ 可能无 pytest）
+```
+⭐⭐ ⇒ ⭐⭐ **编排方之前用 `backend/venv` 试过是错的**（⭐⭐ 该 venv 里**没有** pytest ⇒ 报 `No module named pytest`）⇒ ⭐⭐ **必须用主仓 venv**。
+
+### 二、⭐⭐ 本轮终核结论（⭐⭐ 提交后回归 ＋ 门禁逐字实跑 全部通过）
+| 项 | 命令 | 结果 |
+|---|---|---|
+| ⭐ A 层 ＋ state 消费 ＋ read-G 回归 | 主仓 venv `pytest backend/tests/unit/test_gsc_a_layer.py backend/tests/unit/test_gsc_state_consume.py backend/tests/unit/test_gsc_read_g.py -q` | ⭐⭐ **13 passed**（RC=0） |
+| ⭐ 后端 unit 子集 | `pytest backend/tests/unit -q` | ⭐⭐ **704 passed, 30 skipped** |
+| ⭐⭐ 后端全量 | `pytest backend/tests -q` | ⭐⭐⭐ **1337 passed / 0 failed / 34 skipped / 2 xfailed**（⭐⭐ 与基线一致） |
+| ⭐⭐ 门禁（逐字复用门禁命令，⭐⭐ 清 PYTHONPATH ＋ 主仓 venv） | `scripts/p1a_stage_gate.py --fast` | ⭐⭐⭐ **✅ 14/14 全绿，RC=0** |
+| ⭐ 仓库根凭据残留 | `git status --porcelain \| grep gsc_token` | ⭐⭐ **零残留**（⭐⭐ 派单 C 三层防御在真实运行中生效） |
+
+⭐⭐ ⇒ ⭐⭐ **§233 主线代码侧全部闭环且已独立复核通过**：⭐⭐ 缺陷 A｜B-2｜fail-closed｜泄露缓解｜302 落点｜派单 C｜A 层测试假绿修复｜**提交后回归 ＋ 门禁终核** ⇒ ⭐⭐ **全部 ✅**。
+⭐⭐ ⇒ ⭐⭐ **§233 剩余项只有两个，且都不在代码侧**：⭐⭐ ① 部署侧注入值核验（`API_BASE_URL` / `GSC_STATE_HMAC_SECRET` / `GSC_FRONTEND_BASE` ⇒ ⭐⭐ 归部署方/Daniel）；⭐⭐ ② ⛔ **P3 四样**（⇒ ⭐⭐ **归位第一刀 merge 不可开**，⭐⭐ A 层线与 P3 线完全解耦）。
