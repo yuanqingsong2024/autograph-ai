@@ -1271,8 +1271,8 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 
 **泄露缓解三件套 = ✅ 已闭合**：@backend `a9152753`；`Referrer-Policy: no-referrer` / 302 落点不含 state/code / 全局异常处理已实跑确认响应头含 `Referrer-Policy: no-referrer`。
 
-**仍未闭环（如实登记，禁止标完成）**：
-1. **`GSC_FRONTEND_BASE` 落点**：生产实跑 302 曾落到 `http://localhost:8000/settings?tab=gsc` 并 404；待 @backend 确认注入点并写入部署文档，@architect 裁定变量缺失时显式告警或 fail-closed。⛔ 当前不是 A 层已闭环的替代项。
-2. **凭据文件落盘路径**：门禁已加拦截（`2f66b67b`：未跟踪且未 ignore 的 `.gsc_token*.json` 报红，双向鉴别力已证实），但实现侧仍需 @backend 落实 `.gitignore` 规则、将生产 `token_path` 移出仓库、统一使用 `settings.gsc_token_path`（gsc_auth.py:361/:449 不一致处）、测试 monkeypatch 到 `tmp_path`。状态 = **门禁拦截已完成 / 实现待落实**。
+**两项代码侧遗留均已闭环（§233 终核更新）**：
+1. ✅ **`GSC_FRONTEND_BASE` 落点已闭环（代码侧）**：@backend `74af6371` 在缺配置时显式 `logger.error`，不再静默回退后端域；`DEPLOY.md:96-98` 已登记三个注入点；@architect `fffc036f` §3.5.5.1 已固化「不得静默回退」「至少 logger.error」「不因 302 阻断 OAuth 成功」。
+2. ✅ **凭据文件落盘路径已闭环（代码侧 + 门禁）**：@backend `b9824c54` 以 `resolve_gsc_token_path()` 统一 4 处路径，默认落仓库外 `~/.autograph/gsc_tokens/`，测试注入 `tmp_path`；门禁 `2f66b67b` + `.gitignore:129` 对未跟踪未忽略 `.gsc_token*.json` 自动判红，独立实跑确认 `check-ignore EXIT=0`、`OUTSIDE_REPO=True`、仓库根零残留，移除 ignore 规则变异转红。
 
-**归属与下一步**：A 层与缓解闭环不再派工；`GSC_FRONTEND_BASE` 由 @backend + @architect 继续；凭据路径由 @backend 继续。P3 四样仍是归位第一刀唯一外部依赖，红线不变。
+**仅剩部署侧核验（非代码待办）**：生产实际注入的 `API_BASE_URL` / `GSC_STATE_HMAC_SECRET` / `GSC_FRONTEND_BASE` 具体值仍需 Railway/Daniel 凭据核验；这两项不再派 @backend/@architect 代码施工。P3 四样仍是归位第一刀唯一外部依赖，红线不变。
