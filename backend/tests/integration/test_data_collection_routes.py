@@ -8,7 +8,10 @@
 
 from types import SimpleNamespace
 
+import inspect
+
 from fastapi import FastAPI
+from fastapi.params import Depends
 import httpx
 import pytest
 
@@ -144,7 +147,7 @@ async def client():
     ‖ 照仓库既有范式（test_geo_eeat.py / §141 conftest auth_user_override）提供身份。
     """
     app = FastAPI()
-    app.include_router(data_collection.router, prefix="/api/data-collection")
+    app.include_router(data_collection.router, prefix="/api/v1/data-collection")
     # ⭐ 已鉴权：覆盖 get_current_user（合法身份）。
     # ⚠️ 该文件的 import 是 try/except 双路径：conftest 把 backend/ 注入 sys.path 后
     #    命中 `from middleware.auth_middleware import get_current_user`（裸路径，与
@@ -158,6 +161,33 @@ async def client():
 
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield client, app
+
+
+
+
+def test_protected_collection_handlers_keep_user_dependency():
+    """结构性护栏：匿名依赖必须继续存在（路由装配由生产 app 负责）。
+
+    用 inspect.signature 直读生产函数的参数级 Depends；删除任一函数的
+    `Depends(get_current_user)` 会令本测试红，避免只在依赖覆盖的宇宙里永绿。
+    """
+    targets = [
+        ("get_supported_platforms", "get_current_user"),
+        ("collect_data", "get_current_user"),
+        ("collect_from_url", "get_current_user"),
+        ("estimate_cost", "get_current_user"),
+    ]
+    for function_name, dependency_name in targets:
+        endpoint = getattr(data_collection, function_name, None)
+        assert endpoint is not None, f"生产 handler 缺失：{function_name}"
+        deps = {
+            getattr(getattr(param.default, "dependency", None), "__name__", "")
+            for param in inspect.signature(endpoint).parameters.values()
+            if isinstance(param.default, Depends)
+        }
+        assert dependency_name in deps, (
+            f"{function_name} 必须保留 Depends({dependency_name})，当前依赖={sorted(deps)}"
+        )
 
 
 class TestDataCollectionRoutesIntegration:
@@ -176,7 +206,7 @@ class TestDataCollectionRoutesIntegration:
 
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
-        response = await http_client.get("/api/data-collection/platforms")
+        response = await http_client.get("/api/v1/data-collection/platforms")
 
         app.dependency_overrides.clear()
 
@@ -200,7 +230,7 @@ class TestDataCollectionRoutesIntegration:
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
         response = await http_client.post(
-            "/api/data-collection/cost-estimate",
+            "/api/v1/data-collection/cost-estimate",
             json={
                 "platforms": ["weibo", "zhihu"],
                 "count": 10,
@@ -229,7 +259,7 @@ class TestDataCollectionRoutesIntegration:
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
         response = await http_client.post(
-            "/api/data-collection/cost-estimate",
+            "/api/v1/data-collection/cost-estimate",
             json={
                 "platforms": ["weibo", "baidu"],
                 "count": 5,
@@ -276,7 +306,7 @@ class TestDataCollectionRoutesIntegration:
 
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
-        response = await http_client.get("/api/data-collection/services/status")
+        response = await http_client.get("/api/v1/data-collection/services/status")
 
         app.dependency_overrides.clear()
 
@@ -309,7 +339,7 @@ class TestDataCollectionRoutesIntegration:
 
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
-        response = await http_client.get("/api/data-collection/crawler/status")
+        response = await http_client.get("/api/v1/data-collection/crawler/status")
 
         app.dependency_overrides.clear()
 
@@ -334,7 +364,7 @@ class TestDataCollectionRoutesIntegration:
 
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
-        response = await http_client.get("/api/data-collection/crawler/status", params={"platform": "zhihu"})
+        response = await http_client.get("/api/v1/data-collection/crawler/status", params={"platform": "zhihu"})
 
         app.dependency_overrides.clear()
 
@@ -360,7 +390,7 @@ class TestDataCollectionRoutesIntegration:
 
         app.dependency_overrides[data_collection.get_collector_manager] = override_collector_manager
 
-        response = await http_client.get("/api/data-collection/cost-stats")
+        response = await http_client.get("/api/v1/data-collection/cost-stats")
 
         app.dependency_overrides.clear()
 
@@ -431,7 +461,7 @@ class TestDataCollectionRoutesIntegration:
         monkeypatch.setattr(data_collection, "get_temp_result_repository", lambda: MockTempRepo())
 
         response = await http_client.post(
-            "/api/data-collection/collect",
+            "/api/v1/data-collection/collect",
             json={
                 "platforms": ["weibo"],
                 "keywords": ["AI"],
@@ -474,7 +504,7 @@ class TestDataCollectionRoutesIntegration:
         app.dependency_overrides[data_collection.get_current_user] = override_current_user
 
         response = await http_client.post(
-            "/api/data-collection/collect",
+            "/api/v1/data-collection/collect",
             json={
                 "platforms": ["weibo"],
                 "keywords": [],
@@ -524,7 +554,7 @@ class TestDataCollectionRoutesIntegration:
         app.dependency_overrides[data_collection.get_data_validator] = override_validator
 
         response = await http_client.post(
-            "/api/data-collection/collect-url",
+            "/api/v1/data-collection/collect-url",
             json={
                 "url": "https://example.com/article",
                 "use_ai_optimization": False,
@@ -565,7 +595,7 @@ class TestDataCollectionRoutesIntegration:
         app.dependency_overrides[data_collection.get_data_validator] = override_validator
 
         response = await http_client.post(
-            "/api/data-collection/collect-url",
+            "/api/v1/data-collection/collect-url",
             json={
                 "url": "https://example.com/bad",
                 "use_ai_optimization": True,
