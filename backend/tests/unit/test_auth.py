@@ -355,6 +355,19 @@ class TestRequireAdminE2E:
     ⚠️ 用最小端点（只挂 require_admin）而非真实 /admin/users——后者含业务
     DB 查询，全量环境 DB 状态不同会 500（与守卫无关）；目标是验证守卫依赖
     解析本身。
+
+    ⚠️ 鉴别力边界（§228 判据订正）：下面三条状态码用例在「C1 缺陷形态」
+    （require_admin 退回 class body 且 Depends 引用同类 staticmethod）下
+    依然全绿（假绿）——①匿名用例在 get_current_user 抛 401 前就短路；
+    ②③用例用 dependency_overrides 短路整条依赖链，守卫拿到的是 dict，
+    永远走不到「依赖对象是 coroutine/描述符」路径 ⇒ 状态码断言对本缺陷
+    零鉴别力。有鉴别力的断言 = test_require_admin_dependency_is_coroutine_function
+    （直接检查最终装配点的依赖对象身份，缺陷形态下必红）。
+
+    ⚠️ admin → 200 用例在【真实】/admin/users 端点实测是 500（业务序列化
+    'str' object has no attribute 'isoformat'，dev DB 配额日期字段格式，
+    与守卫无关）——本用例用最小端点 + override 隔离，断言的是「守卫放行
+    admin」语义，非真实端点业务行为。
     """
 
     def _make_app(self):
@@ -368,6 +381,30 @@ class TestRequireAdminE2E:
             return {"ok": True, "user": current_user["id"]}
 
         return app
+
+    def test_require_admin_dependency_is_coroutine_function(self):
+        """判据 A（§228）：require_admin 的依赖对象必须是 coroutine 函数
+
+        C1 根因 = class body 内 `Depends(get_current_user)` 取到 staticmethod
+        描述符对象 → FastAPI 当同步 callable 调 → 不 await → coroutine 对象
+        作为 current_user 入参 → `.get()` AttributeError → 500。修复
+        （a7bba215 模块级化）后，require_admin 的 Depends 引用模块级
+        get_current_user（AuthMiddleware.get_current_user 绑定函数）。
+
+        判据直接检查【最终装配点】的依赖对象身份：真缺陷形态下
+        dep.dependency 是 <staticmethod(...)> → iscoroutinefunction == False
+        → 本断言报红。三变体对照已由编排方实测（§228）：A 描述符红 /
+        B 模块引用绿 / C 修复形态绿。
+        """
+        import inspect
+        from backend.middleware import auth_middleware as am
+
+        dep = inspect.signature(am.require_admin).parameters["current_user"].default
+        call = getattr(dep, "dependency", None)
+        assert call is not None, "守卫没有依赖"
+        assert inspect.iscoroutinefunction(call), (
+            f"依赖对象不是 coroutine 函数：{call!r}"
+        )
 
     def test_anon_gets_401_not_500(self):
         """匿名 → 401（守卫 fail-closed；修复前是 500: coroutine AttributeError）"""
