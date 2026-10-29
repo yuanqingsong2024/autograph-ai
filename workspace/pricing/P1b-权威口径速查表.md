@@ -10480,3 +10480,41 @@ B SHA256 当cookie(显式 Cookie header) -> 400  ← ⭐⭐ 伪造被正确拦�
 ⭐⭐ **🔴🔴🔴 最高优先警告**：⭐⭐ **不得把断言改成 302 来「让测试变绿」** ⇒ ⭐⭐ 会得到**永远绿**的假用例 ⇒ ⭐⭐ **A 层哪天被摘掉测试照样绿**（⭐⭐ 正是 §233 铁律要防的事）⇒ ⭐⭐ **正确修法是修注入方式，不是改断言**。⭐⭐ 验收要求：**副本里把 A 层短路 ⇒ 4 条反向必须全红**（编排方独立复跑）。
 
 ⭐�� **⭐⭐ 302 落点已实装**（`gsc_auth.py:369`）但⭐⭐ **有一处生产隐患**：`frontend_base = os.getenv("GSC_FRONTEND_BASE", base)` ⇒ ⭐⭐ 编排方 12:48 实跑落在 **`http://localhost:8000/settings?tab=gsc` ⇒ 404**（⭐⭐ 后端域无前端路由）⇒ ⭐⭐ **生产不注入 `GSC_FRONTEND_BASE` ⇒ 跳 Railway 后端域 ⇒ 用户点完授权见 404** ⇒ ⭐⭐ 已请 @backend 确认注入点并写进部署文档，⭐⭐ 缺配置时至少显式告警。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 13:15–13:30 CST）——✅ ⭐⭐ **A 层闭环成立** ＋ ⭐⭐ **新开派单 C：凭据文件落在仓库工作区且未被 gitignore**
+
+### 一、✅ ⭐⭐ A 层【核销通过】：§233 缺陷 A 【闭环成立】
+⭐⭐ `@backend` 采纳 `client.cookies.clear()` 修法③ ＋ `follow_redirects=False` ⇒ 编排方 **13:15–13:25 独立复跑**（⭐⭐ 不凭自报）：
+```
+原实现 : backend/tests/unit/test_gsc_a_layer.py .....   5 passed
+变异体 : FAILED test_a_layer_tampered_cookie_400
+         FAILED test_a_layer_missing_cookie_400
+         FAILED test_a_layer_sha256_cookie_400
+         FAILED test_a_layer_cross_state_cookie_400
+         4 failed, 1 passed
+```
+⭐⭐ **⇒ 4 条反向全部对 A 层有鉴别力**（⭐⭐ 变异后全红）＋ ⭐⭐ **正向在变异体下仍 passed**（⭐⭐ 变异只影响 A 层，⭐⭐ 用例无副作用）⇒ ⭐⭐ **双向鉴别力成立**。
+⭐⭐ **⇒ 编排方判定：✅ §233 缺陷 A 闭环成立**（⭐⭐ 绑定值含服务器秘密 ＋ 攻击者持 state 无法自算 ＋ 回归有鉴别力 ＋ fail-closed 已实装 ＋ `redirect_uri` 已去 `getattr` 静默兜底）。
+
+⭐⭐ **⛔ 仍未核销两项（⭐⭐ 登记动作各自归位）**：① ⭐⭐ 落档三处同步（代码注释／**契约风险表属 @architect**／**@pm 决策记录属 @pm**）⇒ ⭐⭐ **⛔ 不许标成已完成**；② ⭐⭐ **`GSC_FRONTEND_BASE` 注入点**（⭐⭐ 实跑落在 `http://localhost:8000/settings?tab=gsc` ⇒ **404** ⇒ ⭐⭐ 生产不注入 ⇒ **用户点完授权见 404**）。
+
+### 二、🔴🔴🔴 新开【派单 C】：⭐⭐ 凭据文件落在【仓库工作区】且【未被 gitignore】
+⭐⭐ 编排方实跑其测试时发现工作区多出 **`?? .gsc_token_9.json`**：
+```
+{"token":"t","refresh_token":"rt","token_uri":"https://oauth2.googleapis.com/token",
+ "client_id":"cid","client_secret":"cs","scopes":["x"]}
+git check-ignore -v .gsc_token_9.json  ⇒ (未被忽略!)
+```
+⭐⭐ **⭐⭐ 关键：这不只是「测试产生的假凭据」问题** —— ⭐⭐ 实查**生产代码**写入点：
+```
+backend/routers/gsc_auth.py:353 / :441
+backend/services/google_search_console.py:519 / :549
+    token_path = f".gsc_token_{user_id}.json"
+```
+⭐⭐ **⇒ 真实 GSC OAuth 凭据（access_token ＋ refresh_token）写到【仓库工作区根目录】** ⇒ ⭐⭐ **⛔ 任何人 `git add .` / `git commit -a` ⇒ 真实凭据进仓库** ⇒ ⭐⭐ **凭据泄露路径**（⭐⭐ 与 §233 泄露缓解①②③ 同族，⭐⭐ 入口在**文件系统/版本控制**，⭐⭐ 不在 HTTP 层）。
+⭐⭐ **⭐⭐ 编排方认领自己的一块**：⭐⭐ 给 `pricing_fact_audit.py` 补判据「工作区存在未跟踪的 `.gsc_token*.json` ⇒ 报红」⇒ ⭐⭐ 填上「**工作区污染**」盲区（⭐⭐ 现有审计只扫 `origin..HEAD` 的 diff 新增行 ⇒ ⭐⭐ **未跟踪文件不进 diff ⇒ 现在不报红** ⇒ ⭐⭐ 13:20 逐字实跑门禁：`GATE_REAL_RC=0`，17 ✅ / 0 ❌ ⇒ **门禁当前对该盲区无感知**）。
+⭐⭐ **派单 C 给 @backend 的建议方向（⭐⭐ 不裁实现）**：① `.gitignore` 加 `.gsc_token*.json`（⭐⭐ 最小最快堵住 `git add .`）；② ⭐⭐ 更根本：⭐⭐ token 路径移出仓库（⭐⭐ `google_search_console.py:57` 已有 `settings.gsc_token_path` 口子，⭐⭐ **但 `gsc_auth.py:353/441` 没用它 ⇒ 两处不一致**）；③ 测试侧 monkeypatch `token_path` 到 tmp_path。
+⭐⭐ **⭐⭐ 验收判据**：① `git check-ignore -v .gsc_token_9.json` ⇒ 命中；② ⭐⭐ **跑完 `pytest backend/tests/unit/test_gsc_a_layer.py` 后 `git status --porcelain` 不得出现 `.gsc_token*.json`**；③ ⭐⭐ **鉴别力自证**：临时去掉 `.gitignore` 规则 ⇒ ①必须变红。
