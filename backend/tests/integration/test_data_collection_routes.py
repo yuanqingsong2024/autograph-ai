@@ -172,9 +172,13 @@ def test_protected_collection_handlers_keep_user_dependency():
     `Depends(get_current_user)` 会令本测试红，避免只在依赖覆盖的宇宙里永绿。
     """
     targets = [
-        ("get_supported_platforms", "get_current_user"),
+        ("get_services_status", "get_current_user"),
         ("collect_data", "get_current_user"),
         ("collect_from_url", "get_current_user"),
+        ("get_supported_platforms", "get_current_user"),
+        ("get_crawler_status", "get_current_user"),
+        ("get_collection_stats", "get_current_user"),
+        ("get_cost_stats", "get_current_user"),
         ("estimate_cost", "get_current_user"),
     ]
     for function_name, dependency_name in targets:
