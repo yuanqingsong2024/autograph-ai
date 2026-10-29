@@ -194,3 +194,57 @@ FAST_EXIT=0（14 道，含新第 7 道）｜判据回归 26 passed
 - ⛔ 未提交他人在途（gsc_auth.py 工作区改动、§233 回执文档为 @frontend）
 - 变异副本只在 /tmp，已清理；工作区 git diff 仅含上述 3 个 scripts 文件
 - 未 merge / push / alembic / 生产库
+
+---
+
+# 追加二 · §211/§213 判据精化（@qa，2026-10-29 12:45 CST）
+
+## A. C1 守卫崩溃单列（§213 判据级精化）
+
+`scripts/probe_anon_reachability.py::classify_500` 增加 coroutine 正向判据：
+```python
+def classify_500(text, keywords):
+    low = (text or "").lower()
+    if "coroutine" in low and "has no attribute" in low:
+        return "C1_GUARD_CRASH"       # ⭐ §213：coroutine 未 await = 判据级 C1 信号
+    for kw in keywords:
+        if kw.lower() in low:
+            return "C2_BENIGN"
+    return "C1_GUARD_CRASH"           # 默认保守：宁可假红不可假绿
+```
+验证（5 用例）：coroutine 崩溃 → C1 ✅｜coroutine+配置词 → 仍 C1 ✅｜纯配置词 → C2 ✅
+｜未知文案 → C1（保守）✅
+
+门禁相应：`runtime_pairs` 过滤 `C2_BENIGN`（环境缺配置不钉死计数）；
+C1 独立计数阻断；关键路由单条断言 `AI_PROVIDERS_ANON_401`（覆盖带参路由缺口）。
+
+## B. 串号端到端回归（决策 49 裁 1，独立文件）
+
+`backend/tests/unit/test_gsc_user_scoping.py`（新文件，避免与 @backend A 层在途交织）：
+- 真实断言：A(7) /sites /status 拿 A 的站点；B(8) 必须拿 B 的（⛔ 不得出现 A 的站点）
+- mock 仅替代 `get_gsc_client_safe`（Google 网络客户端）；路由/身份/依赖全真实
+- 变异验证：全局共享客户端 ⇒ **红**；还原 ⇒ 绿（有鉴别力）
+
+## C. 串号结构探针（§209/§201.5）
+
+`scripts/probe_gsc_cred_user_scoped.py`（新文件，AST 剥离注释）：
+- 路由层无参全局凭据调用（get_gsc_client()/get_default_gsc_client()/init_gsc_client()）
+  ⇒ GSC_CRED_USER_SCOPED 违规
+- 正向 EXIT=0；变异（:285 改回无参）EXIT=1 ⇒ 有鉴别力
+- 门禁第 7 道接入：`GSC_CRED_USER_SCOPED(probe_gsc_cred_user_scoped)` 恒等式 == 0
+
+## D. 门禁前置说明（§211 写进门禁文件）
+
+① 运行时可达数依赖 DB 状态 ⇒ 门禁必须跑在【状态确定的 DB】上
+（fresh/seeded/fixed fixture）⇒ 聚合断言只能作单调上界，禁写等式。
+② 「白名单外可达」只覆盖路径无参数路由 ⇒ 带参路由必须【单条断言】
+（AI_PROVIDERS_ANON_401），别只靠聚合数。
+
+## E. 本次实跑（HEAD=b11cce25，2026-10-29 12:40）
+
+```
+FAST_EXIT=0（14 道）
+路由鉴权覆盖：STATIC_PENDING=0; RUNTIME_OUTSIDE=0 (2xx=0,500=0,business=0);
+  INTERSECTION=0; UNION=0; RUNTIME_WHITELISTED=6; C1=0; GUARD_DEP=0;
+  GSC_CRED_USER_SCOPED=0; AI_PROVIDERS_ANON_401=True
+```

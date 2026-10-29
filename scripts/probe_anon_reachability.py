@@ -133,12 +133,18 @@ def load_benign_500_keywords():
 
 
 def classify_500(text: str, keywords):
-    """⭐⭐ 500 响应体分类（⭐⭐ PM 决策 50 裁 1）。
+    """⭐⭐ 500 响应体分类（⭐⭐ PM 决策 50 裁 1 + §213 判据级精化）。
 
-    返回 "C2_BENIGN"（命中配置类关键词）/ "C1_GUARD_CRASH"（未命中）。
-    ⭐⭐⭐ 只匹配 message / detail 文本；⭐⭐ 不匹配 URL / 其它字段
+    返回 "C1_GUARD_CRASH"（真·守卫崩溃）/ "C2_BENIGN"（环境缺配置）。
+    ⭐⭐⭐ §213：coroutine 未 await 是【判据级】的 C1 正向信号 ——
+      响应体含 "'coroutine' object has no attribute ..." ⇒ 100% 是
+      class-body 静态方法描述符缺陷（守卫崩溃），无需 dump 堆栈即可判因，
+      且【优先于】关键词清单匹配（不能因为文案里同时有配置字样就误归 C2）。
+    默认保守：未命中配置清单 ⇒ 归 C1（宁可假红不可假绿）。
     """
     low = (text or "").lower()
+    if "coroutine" in low and "has no attribute" in low:
+        return "C1_GUARD_CRASH"
     for kw in keywords:
         if kw.lower() in low:
             return "C2_BENIGN"

@@ -282,6 +282,24 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
     判据来源：STATIC_PENDING 使用 probe_zero_auth_runtime 判据（经 scan JSON）；
     RUNTIME_OUTSIDE、三档与 C1 使用 probe_anon_reachability。两者绝不相加，
     只按 path+method 计算显式 UNION。
+
+    §201.5 串号判据（新增）：GSC_CRED_USER_SCOPED == 0（恒等式）。
+    只断匿名可达抓不住串号（匿名不可达 ≠ 已登录路径不串号）：
+    路由层若调用无参全局凭据（get_gsc_client()/get_default_gsc_client()/
+    init_gsc_client()），用户 A 会拿到用户 B 的 GSC 数据。
+    判据 = backend/routers/gsc_auth.py 的 AST 调用节点不含上述无参函数，
+    且使用 get_gsc_client_for_user/get_gsc_client_safe 按 user_id 取凭据。
+    （AST 而非 grep：剥离注释里的函数名字样，见 probe_gsc_cred_user_scoped.py。）
+
+    §211 两条前置说明（写进文件，读者可复现）：
+    ① 运行时可达数不是稳定量（依赖 DB 状态：api-config 等路由是否 401 取决于
+       DB 里有没有该用户配置记录）⇒ 门禁必须跑在【状态确定的 DB】上
+       （fresh / seeded / 固定 fixture）；否则同一代码两次跑可达数可能不同，
+       聚合断言只能作单调上界，禁写成等式。
+    ② 「白名单外可达」口径只覆盖【路径无参数】的路由：带参路由
+       （{provider_id} 等）会因「填充占位值 ⇒ 业务 404 ⇒ 判据不可判」而恒不
+       出现在可达集合 ⇒ 关键路由必须【单条断言】（AI_PROVIDERS_ANON_401），
+       别只靠聚合数。
     """
     static_rc, static_out = _run(
         [str(PYTEST), "scripts/scan_zero_auth_routes.py", "--json"], PROJECT_ROOT
@@ -344,12 +362,19 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         (item["path"], ",".join(item.get("methods", [])))
         for item in runtime.get("reachable_non_whitelist", [])
     }
-    # 静态集合可能以 POST/GET 等单方法表示；运行时 methods 是列表，统一展开。
+    # C2（环境缺配置）不能钉死 RUNTIME_OUTSIDE；仅 C1/业务可达进入阻断集合。
     runtime_pairs = {
         (item["path"], method)
         for item in runtime.get("reachable_non_whitelist", [])
+        if item.get("kind") != "C2_BENIGN"
         for method in item.get("methods", [])
     }
+    # §211 关键单点恒等式：无参 GET /api/v1/ai/providers 匿名必须 401。
+    ai_provider_guarded = any(
+        item.get("path") == "/api/v1/ai/providers"
+        and item.get("status") == 401
+        for item in runtime.get("blocked", [])
+    )
     intersection = static_pending & runtime_pairs
     union = static_pending | runtime_pairs
     c1 = len(runtime.get("c1_guard_crash", []))
@@ -357,6 +382,25 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
     read_2xx = int(runtime.get("anon_read_2xx_count", 0))
     guard_500 = int(runtime.get("anon_guard_500_count", 0))
     in_business = int(runtime.get("anon_in_business_count", 0))
+
+    # ⭐ §201.5 串号结构断言：GSC 路由层必须按 user_id 取凭据（恒等式 == 0）。
+    #   只断匿名可达抓不住串号（匿名不可达 ≠ 已登录路径不串号）⇒ 单独结构判据。
+    gsc_rc, gsc_out = _run(
+        [str(PYTEST), "scripts/probe_gsc_cred_user_scoped.py"], PROJECT_ROOT
+    )
+    gsc_violations = 0
+    if gsc_rc == 0:
+        try:
+            gsc_start = gsc_out.find("{")
+            gsc_end = gsc_out.rfind("}")
+            gsc_data = json.loads(gsc_out[gsc_start:gsc_end + 1])
+            gsc_violations = int(gsc_data.get("gsc_cred_user_scoped_count", 0))
+        except (json.JSONDecodeError, ValueError):
+            gsc_violations = -1  # 探针异常 ⇒ 不放过
+    else:
+        gsc_violations = -1
+    gsc_ok = gsc_violations == 0
+
     detail = (
         f"STATIC_PENDING(probe_zero_auth_runtime→scan_zero_auth_routes)={len(static_pending)}; "
         f"RUNTIME_OUTSIDE(probe_anon_reachability)={len(runtime_pairs)} "
@@ -364,9 +408,11 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         f"INTERSECTION={len(intersection)}; UNION={len(union)}; "
         f"RUNTIME_WHITELISTED(probe_anon_reachability)={runtime.get('runtime_whitelisted_count', 0)}; "
         f"C1_GUARD_CRASH(probe_anon_reachability)={c1}; "
-        f"GUARD_DEP_VIOLATION(probe_anon_reachability)={gvi}"
+        f"GUARD_DEP_VIOLATION(probe_anon_reachability)={gvi}; "
+        f"GSC_CRED_USER_SCOPED(probe_gsc_cred_user_scoped)={gsc_violations}; "
+        f"AI_PROVIDERS_ANON_401(probe_anon_reachability)={ai_provider_guarded}"
     )
-    if static_pending or runtime_pairs or intersection or c1 or gvi:
+    if static_pending or runtime_pairs or intersection or c1 or gvi or not gsc_ok or not ai_provider_guarded:
         return False, detail
     return True, detail + "（取数为当前运行时绝对值，白名单外待处置=0）"
 
