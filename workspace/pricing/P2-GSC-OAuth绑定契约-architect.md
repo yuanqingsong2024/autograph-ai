@@ -128,8 +128,9 @@
 - ⭐ **显式约束（长期铁律）**：**绑定值【不得】是 state 的确定性函数**（如 `SHA256(state)`）——A 层威胁模型前提 = **攻击者已持有 state 明文**（state 泄露是触发前提，§3.4）⇒ `SHA256(state)` 攻击者自己算得出 ⇒ cookie 不构成任何额外秘密 ⇒ A 层「校验 state==state」恒成立 ⇒ **完全失效**（§233 追加缺陷 A 实锤：`攻击者伪造 cookie 能否通过 A 层校验 => True`）。**绑定值必须满足「state 泄露 ⇒ 绑定值仍保密」** ⇒ 要么含服务器秘密（HMAC ✅），要么是与 state 无函数关系的独立随机量（session_token，备选乙）；
 - ⭐ **密钥来源（选甲配套）**：`server_secret` 从服务端配置/环境变量取（`settings` 新增 `gsc_state_hmac_secret` 或复用现有密钥体系；⭐ ⛔ **禁硬编码进仓库**；⭐ ⛔ **禁进前端 bundle**；生产环境必须经密钥管理/环境变量注入，与部署环境绑定）；
 - 同时 Redis/内存仍存 `state → {user_id, issued_at}`（与 B 层共用，TTL 10min 不变）；cookie 只存 HMAC 值（隐含绑定会话身份）；
-- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ **`SameSite = Lax`**（OAuth 顶层导航回调需要，⭐§233 裁定② = 甲+丙，推理链见下）；⭐ **`Secure = (请求 scheme == "https")`**（§233 裁定① = 甲：生产 Railway https 实测成立自动 True；本地 dev `http://localhost` 自动 False——否则 Secure=True 会被浏览器直接拒收 ⇒ A 层 dev 恒失败无法本地复现；非 https 下 A 层仍成立，仅 cookie 不加密传输）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）；
-- ⭐ **§233 裁定② SameSite=Lax 推理链（供审计复核）**：A 层两段链路 = ① `/connect`（**同源 XHR**）种 cookie（此时不依赖请求携带 cookie——Set-Cookie 响应即种入）→ ② Google 302 → `/callback`（**跨站顶层导航 GET**，浏览器规范 `Lax` 带 cookie）。⇒ **`Lax` 满足**（跨站 XHR 不带 cookie 与本链路无关，因为种 cookie 发生在同源 XHR、带 cookie 发生在顶层导航 GET）。⭐⭐ **条件化提醒（裁定②丙）**：若将来部署形态变为「前后端跨站 + 需在 XHR 中读 cookie」⇒ **必须改 `SameSite=None`**（且同时 `Secure=True`，本地 http dev 彻底不可用）——届时需重新评估；当前形态下 `Lax` 正确；
+- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ **`SameSite = Lax`**（OAuth 顶层导航回调需要，⭐§233 裁定② = 甲+丙，推理链见下）；⭐ **`Secure = (parse_url(settings.api_base_url).scheme == "https")`**（§233 第45次认错后裁定① = **丙：显式对外基址配置**；字段由 @backend 在 `Settings` 中声明并由部署环境注入，不能依赖反代内层 `request.url.scheme`）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）；
+- ⭐ **§233 Secure 取值推理链（供审计复核）**：后端 `Settings` 当前 `extra="ignore"` 且**没有** `api_base_url` 字段 ⇒ `gsc_auth.py:154/:215` 的 `getattr(..., 'http://localhost:8000')` 在任何环境恒回落 HTTP；同时 Railway/Vercel 终止 TLS 后，FastAPI 看到的 `request.url.scheme` 可能仍是 `http`。因此：⛔ 不能用未声明的 `settings.api_base_url`（会静默丢环境变量），也⛔ 不能只取 `request.url.scheme`（反代生产可能恒 HTTP、导致生产漏 Secure）；**契约裁定 = 补齐 `Settings.api_base_url` 显式字段，值为真实对外基址，`redirect_uri` 与 Secure 共用该字段，Secure 只取其 scheme**。生产对外基址必须 `https://...` ⇒ `Secure=True`；本地 `http://localhost` ⇒ `Secure=False`（避免浏览器拒收 cookie，A 层仍可本地复现）；字段缺失/非法时应 fail-closed（禁止启用 A 层并报配置错误，不得静默回落 localhost 伪装成功）。这同时修复独立的 Google `redirect_uri_mismatch` 生产不可用缺陷；
+- ⭐ **§233 SameSite=Lax 推理链（供审计复核）**：A 层两段链路 = ① `/connect`（**同源 XHR**）种 cookie（此时不依赖请求携带 cookie——Set-Cookie 响应即种入）→ ② Google 302 → `/callback`（**跨站顶层导航 GET**，浏览器规范 `Lax` 带 cookie）。⇒ **`Lax` 满足**（跨站 XHR 不带 cookie 与本链路无关，因为种 cookie 发生在同源 XHR、带 cookie 发生在顶层导航 GET）。⭐⭐ **条件化提醒（裁定②丙）**：若将来部署形态变为「前后端跨站 + 需在 XHR 中读 cookie」⇒ **必须改 `SameSite=None`**（且同时 `Secure=True`，本地 http dev 彻底不可用）——届时需重新评估；当前形态下 `Lax` 正确；
 - **生命周期（⭐§233 追加缺陷 A 补充）**：绑定值 TTL 与 state **严格对齐**（10min）；**消费成功后一并失效**——因为 HMAC 值与 state 一一对应，state 被原子消费（B 层 DEL）后该 HMAC 值自然不可再用（服务端无需再存「已用 cookie」清单）；⛔ 不得让 cookie 独立于 state 存活（否则可被重复用于新 state）。
 
 #### 3.5.2 绑定校验位置与失败语义（问题 2）
@@ -156,12 +157,13 @@
 2. **Referer 清理**：/callback 响应 302 到前端干净 URL（无 state 参数）+ 响应头 `Referrer-Policy: no-referrer`（防下游页面 Referer 带出 code/state）；
 3. **URL 回传（修订）**：state 仍在 URL（OAuth 规范），但**后端消费后 302 到无 state 的落地页**——即「302 前 state 在 URL，302 后 URL 无 state」；⛔ 不得把 state 顺带透传到前端页面 URL 或第三方 iframe。
 
-#### 3.5.6 前端 cookie 通道未就绪的降级口径（问题 7）
+#### 3.5.6 前端 cookie 通道未就绪的上线口径（问题 7，§233 第45次认错后修订）
 
-> ⭐ **降级口径 =「可先合入但必须显式登记为未完成」**（编排方倾向采纳）：
-> - `/callback` 在 cookie 通道未就绪时：**跳过 A 层校验（保留 B 层原子消费）**——功能不 block，但**安全完整性未闭合**；
-> - ⛔ **不许标成已完成**：代码注释 + 契约风险表 + @pm 决策记录三处同步登记「A 层待 @frontend cookie 通道完成后闭合」；
-> - 闭合判据：前端能获取/发送 `gsc_state_fp` cookie（值 = HMAC(server_secret, state)）→ `/callback` 校验启用 → 无 cookie 请求 400 → 回归用例绿。
+> ⭐ **A 层 P0 安全完整性要求：cookie 通道未就绪 ⇒ 禁止 A 层上线**（不得以「跳过 A 层校验」作为降级实现）：
+> - **代码可以 gated 合入**（例如特性开关保持关闭），但必须显式登记「A 层未完成」，不进入生产启用态；
+> - ⛔ **禁止** `/callback` 在 cookie 通道未就绪时跳过 A 层校验后上线——这会使 HMAC 绑定形同虚设，且与「A 层必须真做」口径冲突；
+> - **闭合判据**：前端能获取/发送 `gsc_state_fp` cookie（值 = `HMAC(server_secret, state)`）→ `Secure` 按 `settings.api_base_url` scheme 正确取值 → `/callback` 校验启用 → 无 cookie 请求 400 → 回归用例绿；
+> - 前端通道已就绪（`withCredentials: true`，`8399b4ea`）后，A 层不得再以「降级」为理由跳过；缺失时应阻断发布并明确标记未完成。
 
 #### 3.5.7 A 层执行时序（决策 52 排期）
 
