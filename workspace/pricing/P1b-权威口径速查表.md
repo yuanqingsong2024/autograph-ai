@@ -10789,3 +10789,36 @@ env -u PYTHONPATH -u VIRTUAL_ENV <主仓venv python> scripts/p1a_stage_gate.py -
 ⭐⭐ 其中新增一道 **「路由鉴权覆盖」**（⭐⭐ 门禁第 7 道静态扫描器升级为运行时判据口径）⇒ ⭐⭐ **门禁已能自主守住「清零」不回退 ✅**。
 
 ⭐⭐ **编排方自我认错第 52 次（本轮）**：⭐⭐ 我第一次切路由块的正则把**成对装饰器（路径别名，如 `@router.get("/list")` + `@router.get("/getList")`）**拆成了两块 ⇒ 曾误判 `ai_generation` 3 条 + `generic` 1 条「无 `Depends`」⇒ 逐行读源码后证实**4 条全部实带 `Depends(get_current_user)`** ⇒ ⭐⭐ **误判在我自己这边，非代码缺陷** ⇒ ⭐⭐ **教训固化**：⭐⭐ **成对装饰器（别名路由）必须按【行区间】而非【正则切块】读源码**，⭐⭐ 否则会把鉴权路由误报成零鉴权。
+
+
+### 五、⭐⭐ @qa §181 护栏交付复核（⭐⭐ 编排方逐字节实跑 ＋ 5/5 逐条变异鉴别力实证，19:55）
+
+⭐⭐ @qa 提交 `c9d7947b`「test(qa): §181 5 条 health 路由匿名 401 回归护栏」⇒ ⭐⭐ 编排方**独立复核**（⭐⭐ 不据其自报）：
+
+**① 基线（编排方逐字实跑）**：
+```
+env -u PYTHONPATH -u VIRTUAL_ENV <主仓venv python> -m pytest \
+  backend/tests/unit/test_p2_health_routes_auth.py -q -p no:cacheprovider
+⇒ ✅ 5 passed
+```
+
+**② ⭐⭐⭐⭐⭐ 5/5 逐条变异鉴别力实证（⭐⭐ 铁律④：变异后仍绿 ⇏ 有鉴别力 ⇒ 必须逐条证）**：
+⭐⭐ 方法：⭐⭐ **逐个文件**把该路由签名里的 `current_user: dict = Depends(get_current_user)` 摘掉（⭐⭐ 每次只摘 1 条 ⇒ 看是否【恰好那一条】变红）⇒ **5 次独立变异，5 次单独重跑**。
+| 变异目标 | 结果 | 变红的用例 |
+|---|---|---|
+| `statistics.py` `health_check` | 1 failed / 4 passed | ✅ `[/api/v1/statistics/health]` |
+| `notification.py` `health_check` | 1 failed / 4 passed | ✅ `[/api/v1/notification/health]` |
+| `publishing.py` `health_check` | 1 failed / 4 passed | ✅ `[/api/v1/publishing/health]` |
+| `batch_operations.py` `health_check` | 1 failed / 4 passed | ✅ `[/api/v1/batch/health]` |
+| `crawler_management.py` `get_status`（`/api/v1/data-collection/`） | 1 failed / 4 passed | ✅ `[/api/v1/data-collection/]` |
+⭐⭐ **5/5 全部【恰好对应那一条】变红、其余 4 条仍绿** ⇒ ⭐⭐⭐ **护栏具备真实鉴别力，不是假绿 ✅**
+⭐⭐ 5 次变异**均已逐字节还原** ⇒ ⭐⭐ 工作区干净。
+
+⭐⭐ **判据正确性佐证（⭐⭐ 他自己写对了三点）**：
+- ⭐⭐ **自建 app 且不 override `get_current_user`** ⇒ 匿名走真实鉴权 ⇒ 401（⭐⭐ 避开了「conftest autouse override ⇒ 永绿零鉴别力」这个坑）
+- ⭐⭐ **`get_current_user` 真实来源 = `backend.middleware.auth_middleware`**（⭐⭐ 避开了 `backend.core.auth` ⇒ ModuleNotFoundError 的坑）
+- ⭐⭐ **prefix 与 `backend/main.py` 实际注册对齐**（⭐⭐ `batch_operations` 自带 `/batch` prefix ⇒ 合成 `/api/v1/batch/health`；`crawler_management` 的 `/` ⇒ `/api/v1/data-collection/`）
+
+⭐⭐ **编排方给的 `scripts/` import 修法最终未适用**（⭐⭐ 他重写文件时**删掉了那条白名单一致性断言** ⇒ 不再需要 import `scan_zero_auth_routes`）⇒ ⭐⭐ **修法本身已被仓内先例验证可用**（`test_probe_zero_auth_judgment.py:145`），⭐⭐ 保留备查。
+
+⭐⭐⚠️ **唯一遗留（⭐⭐ 已登记，不阻断）**：⭐⭐ **白名单一致性断言被删除**（⭐⭐ 编排方 18:52 那版有，⭐⭐ 重写后没了）⇒ ⭐⭐ 该断言的作用 = ⭐⭐「这 5 条路径【不得】被登记进白名单」⇒ ⭐⭐ 现状 5 条均不在白名单 ✅ ⇒ ⭐⭐ 但**未来有人把它们加进白名单时将无护栏** ⇒ ⭐⭐ 属**门禁第 7 道「路由鉴权覆盖」**的职责范围（⭐⭐ 门禁已实跑 18 ✅/0❌，⭐⭐ 该道已含「白名单外待处置=0」断言）⇒ ⭐⭐ **不另派单**。
