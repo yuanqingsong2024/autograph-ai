@@ -53,15 +53,23 @@ async def _store_oauth_state(state: str, user_id: int) -> None:
     _oauth_states[state] = payload
 
 
+_CONSUME_OAUTH_STATE_LUA = """
+local v = redis.call('GET', KEYS[1])
+if v then redis.call('DEL', KEYS[1]) end
+return v
+"""
+
+
 async def _consume_oauth_state(state: str) -> Optional[dict]:
-    """原子消费 OAuth state（GET + DEL 一次性，防重放）；Redis 不可用 → 内存降级"""
+    """原子消费 OAuth state（Redis Lua GET+DEL 一次性，防重放）；Redis 不可用 → 内存降级"""
     try:
         from backend.core.redis_config import get_redis
         r = await get_redis()
-        raw = await r.get(_state_redis_key(state))
+        # Redis 服务端版本未知，使用 Lua 保证 GET+DEL 在 Redis 内原子执行；
+        # 不使用应用层 GET 后 DEL，避免并发 callback 在两命令间窗口内双成功。
+        raw = await r.eval(_CONSUME_OAUTH_STATE_LUA, 1, _state_redis_key(state))
         if raw is None:
             return None
-        await r.delete(_state_redis_key(state))  # 原子消费：防重放
         payload = json.loads(raw)
         if time.time() - float(payload["issued_at"]) > _OAUTH_STATE_TTL_SECONDS:
             return None
