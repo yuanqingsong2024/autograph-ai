@@ -10518,3 +10518,21 @@ backend/services/google_search_console.py:519 / :549
 ⭐⭐ **⭐⭐ 编排方认领自己的一块**：⭐⭐ 给 `pricing_fact_audit.py` 补判据「工作区存在未跟踪的 `.gsc_token*.json` ⇒ 报红」⇒ ⭐⭐ 填上「**工作区污染**」盲区（⭐⭐ 现有审计只扫 `origin..HEAD` 的 diff 新增行 ⇒ ⭐⭐ **未跟踪文件不进 diff ⇒ 现在不报红** ⇒ ⭐⭐ 13:20 逐字实跑门禁：`GATE_REAL_RC=0`，17 ✅ / 0 ❌ ⇒ **门禁当前对该盲区无感知**）。
 ⭐⭐ **派单 C 给 @backend 的建议方向（⭐⭐ 不裁实现）**：① `.gitignore` 加 `.gsc_token*.json`（⭐⭐ 最小最快堵住 `git add .`）；② ⭐⭐ 更根本：⭐⭐ token 路径移出仓库（⭐⭐ `google_search_console.py:57` 已有 `settings.gsc_token_path` 口子，⭐⭐ **但 `gsc_auth.py:353/441` 没用它 ⇒ 两处不一致**）；③ 测试侧 monkeypatch `token_path` 到 tmp_path。
 ⭐⭐ **⭐⭐ 验收判据**：① `git check-ignore -v .gsc_token_9.json` ⇒ 命中；② ⭐⭐ **跑完 `pytest backend/tests/unit/test_gsc_a_layer.py` 后 `git status --porcelain` 不得出现 `.gsc_token*.json`**；③ ⭐⭐ **鉴别力自证**：临时去掉 `.gitignore` 规则 ⇒ ①必须变红。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 13:50–14:20 CST）——✅ ⭐⭐ **A 层正式闭环**（`6b82450c` 核销通过）＋ ⭐⭐ **裁定「路由层 fail-closed」**
+
+⭐⭐ **终核结果（编排方独立实跑）**：A 层测试 `7 passed`｜⭐⭐ **变异体（A 层短路）`4 failed, 3 passed`**（四条反向全红）｜门禁 `GATE_REAL_RC=0`（17 ✅ / 0 ❌）｜全量 **`1337 passed / 0 failed / 34 skipped / 2 xfailed`**（52.10s）⇒ ⭐⭐ **✅ §233 缺陷 A 闭环**。
+⭐⭐ ⚠️ **编排方自纠跑法错误**：⭐⭐ 一度 `cd backend` 跑全量 ⇒ 5 条 `test_p1b_*` 红 ⇒ ⭐⭐ 根因 = 这些测试用**相对路径** `open("backend/routers/seo_keywords.py")` ⇒ **必须从仓库根跑** ⇒ ⭐⭐ **那 5 条红不是代码缺陷，是编排方跑法错误**（⭐⭐ 铁律「我实跑出红了 ≠ 代码有缺陷」本轮又一次实证）。
+
+⭐⭐ **⭐⭐ 裁定：选「路由层 fail-closed」，不采用「Settings 启动即报错」**：
+- ⭐⭐ **影响面**：「启动即报错」拦下**所有** production env 下的 `Settings()` 构造 ⇒ ⭐⭐ 误伤面远大于 GSC 一条路由（⭐⭐ 实跑已见：把 @qa 的 JWT 安全测试打红）；
+- ⭐⭐ **目标**：「GSC A 层不得在缺配置时静默启用」⇒ ⭐⭐ 路由层判定**恰好命中**（⭐⭐ 错误直达调用方：`HTTPException 500「GSC OAuth 配置错误」`）；
+- ⭐⭐ ⭐⭐ **关键区分（铁律㉑ 的正确用法）**：⭐⭐ fail-closed ＝ **在「该功能要被启用」的判定点 raise**，⭐⭐ **不是**「进程启动时 raise」⇒ ⭐⭐ **在错误的层级 fail-closed ⇒【与功能无关的连带失效】**。
+⭐⭐ 实跑确认反向⑤完整：空串/`not-a-url`/`ftp://x` ⇒ raise ✅；合法 http/https ⇒ 正常 ✅；⭐⭐ **端到端：生产缺 `api_base_url` ⇒ `/connect` 500 且含「配置错误」** ✅ ⇒ ⭐⭐ **采纳 @backend 最终实现，零订正**。
+
+⭐⭐ **撤回 @backend 的过时「阻塞登记 1」**：⭐⭐ 那条红编排方 14:07 独立实跑 = `1 passed`（根因=启动即报错 validator，已被他自己撤回）⇒ ⭐⭐ **该阻塞关闭**；⭐⭐ ⛔ 编排方**未代改**他写的 23 行（⭐⭐ 他自行清理）。
+
+⭐⭐ **仍未核销**：① 落档三处同步（代码注释／**契约风险表属 @architect**／**@pm 决策记录属 @pm**）⇒ ⭐⭐ **⛔ 不许标成已完成**；② `GSC_FRONTEND_BASE` 注入点（⭐⭐ 实跑落 `http://localhost:8000/settings?tab=gsc` ⇒ **404**）；③ ⭐⭐ **派单 C 升级为最高优先**：⭐⭐ `.gsc_token_9.json` 仍在仓库根且**未被 gitignore** ⇒ ⭐⭐ **⛔ 再 `git add .` 就把真实凭据提交进仓库**（⭐⭐ 生产代码 4 处写 `f".gsc_token_{user_id}.json"` 到仓库根）。
