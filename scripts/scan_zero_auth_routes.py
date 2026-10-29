@@ -135,14 +135,21 @@ def scan() -> dict:
         fname = _module_file(route)
         total += 1
 
-        auth_deps = probe.auth_deps_of(route)  # ⭐ 权威判据（含 §195 弱依赖排除）
-        has_auth = bool(auth_deps)
+        auth_deps = probe.auth_deps_of(route)  # ⭐ 权威判据（含 §195 写弱排除）
+        # ⭐⭐ §219 判据升级（方案① 强弱依赖分级）：弱依赖（optional / user_id）
+        #    【不算】有效鉴权 —— 匿名请求仍可到达业务代码（optional 允许未登录，
+        #    get_current_user_id 可能恒返默认值）。只有强依赖才算 has_auth。
+        #    ⛔ 例外：命中路径白名单（本就公开）⇒ 不报待处置。
+        strong_deps = auth_deps - probe.WEAK_DEPS
         is_public = path in PUBLIC_PATHS
+        # ⚠️ 白名单内路由如果只有弱依赖（如 templates/list），仍算「公开豁免」，
+        #    不落入 true_zero，由 PUBLIC_PATHS 登记说明理由。
+        has_auth = bool(strong_deps) if not is_public else bool(auth_deps)
         # ⭐ PM 决策 43 Q-a：私有数据端点即使 GET 豁免（optional 算鉴权）也必须强鉴权
         #   ⇒ 命中 PRIVATE_DATA_PATHS 且未挂强鉴权依赖 → 判【待处置】。
         is_private = path in PRIVATE_DATA_PATHS
         if is_private:
-            has_auth = has_auth and bool(auth_deps & {"get_current_user", "get_admin_user", "require_admin"})
+            has_auth = has_auth and bool(strong_deps & {"get_current_user", "get_admin_user", "require_admin"})
 
         f = files.setdefault(fname, {
             "file": fname, "routes": 0, "with_auth": 0,

@@ -401,6 +401,29 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         gsc_violations = -1
     gsc_ok = gsc_violations == 0
 
+    # ⭐ §219/§223 假依赖探针兜底（判据②）：FAKE 依赖（名字像鉴权、实现不判身份）
+    #    【不作为有效鉴权】—— 静态 AST 扫描器只认名字，会把它算作「有鉴权」⇒ 假绿。
+    #    例：gsc_auth.py 旧 get_current_user_id 恒返 1（§230 已删）；现 FAKE 应为 0。
+    fake_rc, fake_out = _run(
+        [str(PYTEST), "scripts/probe_fake_deps.py"], PROJECT_ROOT
+    )
+    fake_count = 0
+    fake_ok = True
+    if fake_rc == 0:
+        try:
+            for ln in fake_out.splitlines():
+                s = ln.strip()
+                if s.startswith("FAKE_DEPS"):
+                    fake_count = int(s.split("=")[1].strip())
+                elif s.startswith("PROTECTED"):
+                    fake_ok = False  # 有路由被假依赖「保护」⇒ 阻断
+                elif s.startswith("FAKE "):
+                    fake_ok = False  # 存在假依赖的具体条目 ⇒ 阻断
+        except (ValueError, IndexError):
+            fake_ok = False
+    else:
+        fake_ok = False
+
     detail = (
         f"STATIC_PENDING(probe_zero_auth_runtime→scan_zero_auth_routes)={len(static_pending)}; "
         f"RUNTIME_OUTSIDE(probe_anon_reachability)={len(runtime_pairs)} "
@@ -410,9 +433,10 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         f"C1_GUARD_CRASH(probe_anon_reachability)={c1}; "
         f"GUARD_DEP_VIOLATION(probe_anon_reachability)={gvi}; "
         f"GSC_CRED_USER_SCOPED(probe_gsc_cred_user_scoped)={gsc_violations}; "
-        f"AI_PROVIDERS_ANON_401(probe_anon_reachability)={ai_provider_guarded}"
+        f"AI_PROVIDERS_ANON_401(probe_anon_reachability)={ai_provider_guarded}; "
+        f"FAKE_DEPS(probe_fake_deps)={fake_count}"
     )
-    if static_pending or runtime_pairs or intersection or c1 or gvi or not gsc_ok or not ai_provider_guarded:
+    if static_pending or runtime_pairs or intersection or c1 or gvi or not gsc_ok or not ai_provider_guarded or not fake_ok:
         return False, detail
     return True, detail + "（取数为当前运行时绝对值，白名单外待处置=0）"
 
