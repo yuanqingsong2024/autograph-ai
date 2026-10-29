@@ -10259,3 +10259,27 @@ PM **决策 39 决策 1** 已裁定「11 条 health_check 全部加鉴权，无�
 ---
 
 - **§233**（2026-10-29 08:47–09:20 CST，HEAD=`a180edb2`）→ ⭐⭐ **三方提交全部到位 ＋ 编排方侧两处红已修**｜⭐⭐ **@architect `635d81f5` = 🔴缺陷A 已闭环**（`gsc_state_fp`：`SHA256(state)` → **`HMAC(server_secret, state)`** ＋「绑定值【不得】是 state 的确定性函数」长期铁律 ＋ 密钥来源约束（`settings` 新增 `gsc_state_hmac_secret`／⛔禁硬编码／⛔禁进前端 bundle）＋ 生命周期约束（TTL 对齐 ＋ 消费后一并失效）⇒ ⭐⭐ **§233 阻塞项①解除**）｜⭐⭐ **@qa `6d4cb3e8`** 读-G 回归 4 条（⭐⭐ 编排方锚点实证：当前 `4 passed` ／ `8688fa7d^` 锚点 `2 failed` ⇒ **有鉴别力**；⭐⭐ 登记：`dependency_overrides` 短路了鉴权链，⭐⭐ 该用例验的是路由层＋state 身份传播＋落盘按 user_id 隔离）｜⭐⭐ **@backend `b0062191`** 幽灵凭据登记（编排方双向 `find .gsc_token*`（工作仓＋真实运行仓）均空 ⇒ 属实）｜⭐⭐ **@backend B 层修法在途** = Lua `eval`（编排方实测：HEAD 裸 `GET`+`DEL` ⇒ **`1 failed`「并发消费非 None 实际 2」** ＝ 实锤并发双消费；⭐⭐ 在途工作区 ⇒ `2 passed` ⇒ **鉴别力两态成立**；⭐⭐ 审：`redis>=5.0` 支持 `EVAL` ✅、`decode_responses=True` ⇒ 无编码坑 ✅、降级 `dict.pop` 未动 ✅）｜⭐⭐⭐ **编排方侧两处红（归属 orchestrator 资产，编排方亲修）**：⭐⭐ 门禁第②道「定价事实源审计」红 2 处 **均为假阳性** —— ① `test_gsc_read_g.py` 的 `client_secret="fake-client-secret"`（占位符特征清单漏 `fake_`/`test_`/`sample_` 前缀）② `workspace/pricing/gsc-orphan-credentials.md` 被裸词 `secret` 判「疑似密钥文件」⇒ ⭐⭐ **该文件名由 PM 决策 47 裁 1 强制指定、⛔不可改名 ⇒ 只能修门禁** ⇒ 修法 = ①`PLACEHOLDER_PATTERNS` 并入测试桩前缀 ②`SECRET_FILE_PATTERNS` 的 `secret`/`credential` 收紧为「须带疑似密钥文件扩展名」｜⭐⭐ **双向鉴别力实证**（独立克隆＋真实提交）：正向 `backend/config-secret.json`＋`sk-***`＋`secret=Zx9Kq...` **报红** ✅／反向 `fake-client-secret`＋文档名 **不报红** ✅｜⭐⭐ 提交 `2821e58f`（仅 `scripts/pricing_fact_audit.py`）｜⭐⭐ **门禁逐字实跑 14/14 全绿 `REAL_RC=0`**｜⭐⭐⭐ **后端全量 `1 failed` = 测试间污染**：根因 = @backend 在途 `test_gsc_state_consume.py:20` 的 **`logging.disable(logging.CRITICAL)` 是【进程级全局开关】** ⇒ 静默关掉其他用例的 WARNING 捕获 ⇒ ⭐⭐ 隔离副本实证：**删该一行 ⇒ 全量 `1329 passed / 0 failed`** ⇒ ⭐⭐ **编排方不代做（属其在途文件），给三选一修法（甲=删行／乙=局部 NullHandler+propagate=False／丙=caplog）＋硬性禁令：任何测试文件禁碰进程级日志开关**｜⭐⭐ **派单已投**：A = @backend 去全局日志开关；B = @backend 实现 A 层（契约 §3.5，⭐⭐ A 层契约段已由 `635d81f5` 闭环 ⇒ **可直接施工**）；C = @frontend 确认 GSC 设置页路由 URL（302 落点）＋ `VITE_API_BASE_URL` 形态（甲=Railway 绝对地址／乙=相对路径）｜⭐⭐ **⛔ P3 四样仍未到手 ⇒ 归位第一刀不可开**；⭐⭐ **A 层不依赖 P3 ⇒ 两线已解耦**
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 09:31–09:45 CST）
+
+⭐⭐ **终态（同一次探针产出，09:31）**：⭐⭐ 门禁 `--fast` = **REAL_RC=0（✅ 14/14 全绿）**；⭐⭐ 后端全量 = **1329 passed / 0 failed / 34 skipped / 2 xfailed**（49.27s，权威解释器）；⭐⭐ 前端 = **240 passed / 3 skipped**。
+
+⭐⭐ **本轮编排方动作**：
+| 项 | 内容 |
+|---|---|
+| ⭐⭐ `2821e58f` | ⭐⭐ 定价审计两类假阳性修复（`fake_/test_/sample_` 占位符前缀 ＋ `secret/credential` 文件名规则收紧）—— ⭐⭐ 双向鉴别力实证：真值报红 ✅／`fake-client-secret` 不报红 ✅／PM 决策 47 强制文件名的 `gsc-orphan-credentials.md` 不误伤 ✅ |
+| ⭐⭐ `6a4de219` ＋ `657b33a4` | ⭐⭐ ⭐⭐ **第 5 类假阳性（编排方自造）**：⭐⭐ §233 文档内**逐字引用「真值样本」** ⇒ 审计把**我自己的文档**判成含密钥 ⇒ 样本占位化；⭐⭐ **二次踩坑**：占位符首字符必须字母（`<32位…>` 不被判占位符）⇒ 改 `<RANDOM_32CHARS>` |
+| ⭐⭐ `347aa270` | ⭐⭐ 核销 @backend `56a91dca`（B 层 Lua）＋ `e3abbb1d`（logging 全局污染）—— ⭐⭐ B 层鉴别力双向实证：HEAD 2 passed ／ 变异退回裸 `GET`+`DEL` 1 failed |
+| ⭐⭐ `e75ef181` | ⭐⭐ 核销 @frontend 派单 C（三项逐条实跑复核 **全部属实零订正**）＋ 302 落点契约口径 = `/settings?tab=gsc` ＋ ⭐⭐ 审计链缺环（回执文件未跟踪）已投催办单 |
+
+⭐⭐ **⭐⭐ 门禁修法新增判据（入库 skill `gate-script-self-test-safety` 第 6 类）**：⭐⭐ **门禁把自己的判据文档判红时，先查是不是自己写的文档** —— ⭐⭐ 别为放宽自己文档而腐化判据；⭐⭐ **凡文档引用疑似密钥形态样本 ⇒ 必须占位化，且占位符首字符必须是字母**（⭐⭐ 占位化有**两道门**：① 不得命中密钥正则 ② 自身必须命中占位符正则）。
+
+⭐⭐ **⭐⭐ CORS 口径已查清（编排方实查 `backend/main.py:610`）**：⭐⭐ `allow_credentials = bool(origins) and origins != ["*"]` ⇒ ⭐⭐ **两种部署形态后端都不必改 CORS**（甲形态跨源 ⇒ 自动 True；乙形态 rewrite 同源 ⇒ 用不到 CORS）⇒ ⭐⭐ **@frontend 回执里「须后端先 allow_credentials=True」的担忧不成立**。
+
+⭐⭐ **剩余未闭环（3 项）**：
+1. ⭐⭐ **A 层实现**（@backend 在途，⭐⭐ 契约 §3.5 已由 `635d81f5` 闭环 ⇒ 可直接施工）—— 泄露缓解① 已在途（500 不回显内部异常）
+2. ⭐⭐ **@frontend 回执文件提交**（催办单 09:40 已投，⭐⭐ 09:42 观察到 `A` 已 staged ⇒ 进行中）
+3. ⭐⭐ ⛔ **P3 四样（Daniel）未到手 ⇒ 归位第一刀不可开**（⭐⭐ A 层不依赖 P3 ⇒ 两线解耦）
