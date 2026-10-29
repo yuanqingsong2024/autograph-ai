@@ -115,6 +115,35 @@ SECRET_FILE_PATTERNS = [
     r"(?i)(secret|credential)[^/]*\.(json|ya?ml|toml|ini|env|txt|pem|key)$",
 ]
 
+#: ⭐⭐ 工作区【凭据类落盘文件】的精确文件名模式（§233 派单 C，2026-10-29 编排方实跑抓出）
+#:
+#: 为什么需要这一条（⭐⭐ 这是既有判据的【盲区】，不是重复判据）：
+#:   `audit_secrets()` 只扫 `origin..HEAD` 的 **diff 新增行** ⇒
+#:   ⇒ **未跟踪文件根本不进 diff** ⇒ ⇒ 一个躺在工作区里、随时会被
+#:      `git add .` 提交的真实凭据文件 ⇒ **既有审计完全无感知**。
+#:
+#:   实跑证据（§233）：
+#:     backend/routers/gsc_auth.py:353 / :441
+#:     backend/services/google_search_console.py:519 / :549
+#:         token_path = f".gsc_token_{user_id}.json"
+#:     ⇒ 真实 GSC OAuth 凭据（access_token + refresh_token）落在**仓库根**。
+#:
+#: ⭐⭐ 判据口径（⭐⭐ 必须精确，否则误伤设计令牌）：
+#:   ① 只扫 **未跟踪 且 未被 .gitignore 忽略** 的文件
+#:      （`git ls-files --others --exclude-standard`）
+#:      ⇒ 已被 ignore 的正是【已修好】的状态 ⇒ 不该报红（⭐⭐ 这是「修好后转绿」的判据方向）；
+#:   ② 文件名必须**精确匹配** `.gsc_token*.json` 这类【凭据落盘】命名
+#:      ⇒ ⭐⭐ 绝不误伤 `frontend/src/styles/tokens/*.json`（设计令牌）、`token_tracker.py` 等。
+#:
+#: ⭐⭐ 双向鉴别力（编排方会实证）：
+#:   正向 · 工作区存在未忽略的 `.gsc_token_9.json` ⇒ 报红 ✅
+#:   反向 · 同名文件已被 .gitignore 忽略          ⇒ 不报红 ✅
+#:   反向 · `frontend/src/styles/tokens/colors.json` ⇒ 不报红 ✅
+WORKTREE_CRED_FILE_PATTERNS = [
+    r"(?i)^\.gsc_token[\w.-]*\.json$",
+    r"(?i)^\.gsc_refresh_token[\w.-]*\.json$",
+]
+
 
 def git(*args: str) -> str:
     return subprocess.run(
@@ -324,6 +353,45 @@ def audit_secrets() -> list:
     return problems
 
 
+def audit_worktree_pollution() -> list:
+    """⭐⭐ 扫【工作区里的凭据类落盘文件】（§233 派单 C，2026-10-29 编排方实跑抓出）。
+
+    为什么需要（⭐⭐ 这是 `audit_secrets()` 的【盲区】，不是重复判据）：
+      `audit_secrets()` 只扫 `origin..HEAD` 的 **diff 新增行**
+      ⇒ ⇒ **未跟踪文件根本不进 diff**
+      ⇒ ⇒ 躺在工作区、随时会被 `git add .` 提交的真实凭据文件
+         ⇒ **既有审计完全无感知**（⭐⭐ 实跑证据：§233 门禁 REAL_RC=0，
+         ⭐⭐ 而工作区同时存在未忽略的 `.gsc_token_9.json`）。
+
+    判据口径（⭐⭐ 三条都必须精确，否则误伤）：
+      ① 只扫 **未跟踪 且 未被 .gitignore 忽略** 的文件
+         （`git ls-files --others --exclude-standard`）
+         ⇒ 已被 ignore 的正是【已修好】的状态 ⇒ 不该报红；
+      ② 文件名必须**精确匹配** `.gsc_token*.json` 这类【凭据落盘】命名
+         ⇒ ⭐⭐ 绝不误伤 `frontend/src/styles/tokens/*.json`（设计令牌）；
+      ③ 只报**文件存在**，不打印其内容（⭐⭐ 凭据值不外泄）。
+
+    ⭐⭐ 双向鉴别力（编排方 2026-10-29 实证）：
+      正向 · 工作区存在未忽略的 `.gsc_token_9.json`  ⇒ 报红 ✅
+      反向 · 同名文件已被 .gitignore 忽略            ⇒ 不报红 ✅
+      反向 · `frontend/src/styles/tokens/colors.json` ⇒ 不报红 ✅
+    """
+    problems = []
+    untracked = git("ls-files", "--others", "--exclude-standard")
+    for name in untracked.splitlines():
+        name = name.strip()
+        if not name:
+            continue
+        base = Path(name).name
+        for pat in WORKTREE_CRED_FILE_PATTERNS:
+            if re.match(pat, base):
+                problems.append(
+                    f"工作区存在未忽略的凭据文件（随时会被 git add . 提交进仓库）：{name}"
+                )
+                break
+    return problems
+
+
 def audit_backend_derivation(head: dict) -> list:
     """核对后端 GET /plans 的派生结果与 pricing.json 逐项一致。
 
@@ -423,6 +491,12 @@ def main() -> int:
     p4 = audit_secrets()
     print("  → " + ("✅ 零命中" if not p4 else f"❌ {len(p4)} 处命中"))
 
+    print("\n【4b】⭐⭐ 工作区凭据类落盘文件（未跟踪且未被忽略）")
+    p4b = audit_worktree_pollution()
+    for msg in p4b:
+        print(f"  ❌ {msg}")
+    print("  → " + ("✅ 零命中" if not p4b else f"❌ {len(p4b)} 处命中"))
+
     print("\n【5】pricing.json 工作区改动状态")
     dirty = git("diff", "--stat", "--", "pricing.json").strip()
     if dirty:
@@ -439,7 +513,7 @@ def main() -> int:
         print("  → ✅ 4 档 × (name/price/price_display + 6 维度 + features + excluded + capabilities) 逐项一致")
     print("  → " + ("✅ 零漂移" if not p6 else f"❌ {len(p6)} 处漂移"))
 
-    problems = p1 + p2 + p3 + p4 + p6
+    problems = p1 + p2 + p3 + p4 + p4b + p6
     print("\n" + "═" * 60)
     if problems:
         for p in problems:
