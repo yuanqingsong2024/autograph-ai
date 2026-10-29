@@ -79,6 +79,7 @@
 | 重放已消费 state | 已通过原子消费（GETDEL/Lua）删除 → 400 | ✅ 防重放（§233：原子消费保证「可察觉失败」——并发时必有一方 400，无静默接管） |
 | Redis 不可用（降级内存） | 单实例 OK；多实例 → callback 可能查不到 → 误报 400 | 🔴 **多实例是根本缺陷**（见 Q3 补充） |
 | 存储无此 state | 400 | ✅ |
+| state 指纹与浏览器会话不匹配（A 层，cookie 缺失/不符） | 400「无效的 OAuth 状态」 | ✅ **此路径【不受】B 层原子消费修复影响**——A/B 两层独立；GETDEL/Lua 只修 B 层并发竞态，修不了「持 state 单次消费」的 A 层（§3.5.3） |
 
 ### 2.5 迁移与回滚
 
@@ -117,6 +118,56 @@
 
 **裁定（A 层根治 = 候选乙？）**：⭐⭐ **候选乙【不】根治 A 层**——候选乙的 state（签名 + nonce）在攻击者拿到后**依然可被单次消费**（签名只验证「本服务器签发」，不验证「同一浏览器会话」）⇒ 攻击者持签名 state 仍可覆盖。**A 层真正根治 = state 绑定浏览器会话**（/connect 种 httpOnly cookie 存 state 指纹，/callback 校验 cookie 与 state 绑定）——这需要前端无感 cookie 通道 + 回调 cookie 可达性验证，属**新设计**。⭐ **本轮裁决**：A 层降级为「已登记的后续项」（触发前提 = state 泄露 + 攻击者自持 GSC 凭据；state = `secrets.token_urlsafe(32)` 不可猜测 ⇒ 不可主动利用，仅可泄露后利用）；**本轮契约范围 = 原子消费（B 层必修）+ state 泄露缓解提示**；A 层根治（会话绑定）列后续项，由 @pm 裁优先级后单列。
 
+### 3.5 ⭐§233 决策 52 落地：state 绑定浏览器会话（A 层根治，@architect 契约段）
+
+> **@pm 决策 52（`0ce59b27`）**：A 层 = 本轮收口后立即做（GSC 专项批次，紧跟 B 层一并提交避免二次返工）；定级 **P0·前提泄露**；负责人 = @backend 主修 + @frontend 配合（cookie 通道）；泄露缓解三件套先行（B 层提交时顺带）；A 层不依赖 P3（与归位线解耦）。
+
+#### 3.5.1 绑定值形态（问题 1）
+
+- `/connect` 成功生成 `state` 后，**服务端种 httpOnly cookie**：`gsc_state_fp = SHA256(state)`（**哈希指纹，⛔ 不存 state 明文**）——cookie 泄露 ≠ 拿到 state；
+- 同时 Redis/内存仍存 `state → {user_id, issued_at}`（与 B 层共用，TTL 10min 不变）；cookie 只存指纹（隐含绑定会话身份）；
+- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ `SameSite = Lax`（OAuth 顶层导航回调需要）；⭐ `Secure = True`（生产必开）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）。
+
+#### 3.5.2 绑定校验位置与失败语义（问题 2）
+
+- `/callback` 入参 state + 请求携带 cookie → 服务端**同时校验**：
+  1. state 存在且未消费（原子消费，B 层）；
+  2. **`SHA256(state) == cookie`**（A 层会话绑定）；
+- **任一不通过 ⇒ 400**（与 B 层「可察觉失败」口径一致：**绝不静默 success**）；顺序建议先 A 后 B（先验指纹再原子消费，避免泄露指纹无效 state）——实现细节由 @backend 定，契约只约束「两层都验、失败即 400」。
+
+#### 3.5.3 失败模式表新增（问题 3）
+
+| 场景 | 行为 | 风险 |
+|---|---|---|
+| state 指纹与浏览器会话不匹配（cookie 缺失/不符） | 400「无效的 OAuth 状态」 | ✅ **此路径【不受】B 层原子消费修复影响**——A/B 两层独立；GETDEL/Lua 只修 B 层并发竞态，修不了「持 state 单次消费」的 A 层 |
+
+#### 3.5.4 候选乙边界（问题 4，写进契约正文）
+
+> ⛔ **候选乙（签名 + nonce）【不】作为 A 层根治**——签名只验证「本服务器签发」，不验证「同一浏览器会话」；攻击者持签名 state 仍可单次消费。候选乙仅作为「无共享 state 存储偏好」的备选（§3），**不满足 A 层根治要求**。
+
+#### 3.5.5 泄露缓解三件套（问题 6 修订口径）
+
+**⭐ 修订（OAuth 规范张力）**：Google OAuth 规范要求 `state` 走 query 参数（`redirect_uri?code=...&state=...`）⇒ **「state 完全不在 URL」在标准流程下【不可完全做到】**。可行口径 = **缩短 state 在 URL 中的存活期（短时效 10min + 一次性）+ 最终落点 URL 不携带 state（后端 302 重定向到干净 URL）+ 避免 state 出现在第三方可记录位置（log/Referer 脱敏）**：
+1. **日志脱敏**：state 值不得进日志（响应/异常日志统一脱敏 `state=***`）；
+2. **Referer 清理**：/callback 响应 302 到前端干净 URL（无 state 参数）+ 响应头 `Referrer-Policy: no-referrer`（防下游页面 Referer 带出 code/state）；
+3. **URL 回传（修订）**：state 仍在 URL（OAuth 规范），但**后端消费后 302 到无 state 的落地页**——即「302 前 state 在 URL，302 后 URL 无 state」；⛔ 不得把 state 顺带透传到前端页面 URL 或第三方 iframe。
+
+#### 3.5.6 前端 cookie 通道未就绪的降级口径（问题 7）
+
+> ⭐ **降级口径 =「可先合入但必须显式登记为未完成」**（编排方倾向采纳）：
+> - `/callback` 在 cookie 通道未就绪时：**跳过 A 层校验（保留 B 层原子消费）**——功能不 block，但**安全完整性未闭合**；
+> - ⛔ **不许标成已完成**：代码注释 + 契约风险表 + @pm 决策记录三处同步登记「A 层待 @frontend cookie 通道完成后闭合」；
+> - 闭合判据：前端能获取/发送 `gsc_state_fp` cookie → `/callback` 校验启用 → 无 cookie 请求 400 → 回归用例绿。
+
+#### 3.5.7 A 层执行时序（决策 52 排期）
+
+```
+@backend：B 层 GETDEL/Lua（在途）→ 泄露缓解三件套（顺带·本批）→ A 层 state 绑定（GSC 专项批次）
+@frontend：httpOnly cookie 通道（A 层前置依赖）
+@architect：本契约段（已落 §3.5）✅
+归位线：⛔ 等 P3（与 A/B/GSC 线完全解耦）
+```
+
 ---
 
 ## 4. Q1–Q5 五问逐条答案
@@ -144,12 +195,13 @@
 - **@backend 本批 B4 两条 POST 最终结论**：`/disconnect` + `/test` 改 `Depends(get_current_user)`，真实 user_id 落 `token_path`——与编排方已派裁定完全兼容（Q4）
 - **推荐方案**：**候选甲**（state = Redis 存储映射 + TTL 10min + 原子消费；Redis 不可用降级内存）——比候选乙更简单（无 HMAC 密钥管理），且「查不到 → 400」的失败语义与现有一致；候选乙作为「无状态偏好」的备选
 
-## 6. ⛔ 不在本契约范围（必须后续修，防留尾巴）
+## 6. ⛔ 不在本契约范围 / A 层状态（必须后续修，防留尾巴）
 
 1. **/sites + /status 两条 GET** 改 `get_current_user_optional`（读到真实用户凭据；清理幽灵 `.gsc_token_1.json`）——待 P5（零鉴权批次 2/3 收口后）
 2. **幽灵凭据清理**：`.gsc_token_1.json` 残留发现后删除（一次性运维动作，需 Daniel 授权或应用内「断开」）
 3. **`/callback` 的 state TTL 已过但未清理的内存泄漏**（候选甲/乙落地后自然消除——Redis TTL / 内存降级时启动清理）
 4. **前端「已连接」状态展示**：/status 改 optional 后，未登录用户看到什么（契约建议 connected=False，前端无需改，但需 @frontend 确认无 401 处理假设）
+5. ⭐ **A 层（state 泄露 ⇒ 单请求覆盖）根治 = state 绑定浏览器会话**：⭐ **§3.5 已落地完整契约**（cookie 指纹 / 双层校验 / 失败语义 / 三件套 / 降级口径）——**不在本轮 B 层提交内**（@pm 决策 52：GSC 专项批次，紧跟 B 层一并提交避免二次返工；定级 P0·前提泄露；负责人 @backend 主修 + @frontend 配合）
 
 ---
 
