@@ -79,7 +79,7 @@
 | 重放已消费 state | 已通过原子消费（GETDEL/Lua）删除 → 400 | ✅ 防重放（§233：原子消费保证「可察觉失败」——并发时必有一方 400，无静默接管） |
 | Redis 不可用（降级内存） | 单实例 OK；多实例 → callback 可能查不到 → 误报 400 | 🔴 **多实例是根本缺陷**（见 Q3 补充） |
 | 存储无此 state | 400 | ✅ |
-| state 指纹与浏览器会话不匹配（A 层，cookie 缺失/不符） | 400「无效的 OAuth 状态」 | ✅ **此路径【不受】B 层原子消费修复影响**——A/B 两层独立；GETDEL/Lua 只修 B 层并发竞态，修不了「持 state 单次消费」的 A 层（§3.5.3） |
+| state 指纹与浏览器会话不匹配（A 层，cookie 缺失/不符；绑定值 = HMAC(server_secret, state)，§3.5.1） | 400「无效的 OAuth 状态」 | ✅ **此路径【不受】B 层原子消费修复影响**——A/B 两层独立；GETDEL/Lua 只修 B 层并发竞态，修不了「持 state 单次消费」的 A 层（§3.5.3） |
 
 ### 2.5 迁移与回滚
 
@@ -122,17 +122,20 @@
 
 > **@pm 决策 52（`0ce59b27`）**：A 层 = 本轮收口后立即做（GSC 专项批次，紧跟 B 层一并提交避免二次返工）；定级 **P0·前提泄露**；负责人 = @backend 主修 + @frontend 配合（cookie 通道）；泄露缓解三件套先行（B 层提交时顺带）；A 层不依赖 P3（与归位线解耦）。
 
-#### 3.5.1 绑定值形态（问题 1）
+#### 3.5.1 绑定值形态（问题 1，⭐§233 追加缺陷 A 修订 2026-10-29）
 
-- `/connect` 成功生成 `state` 后，**服务端种 httpOnly cookie**：`gsc_state_fp = SHA256(state)`（**哈希指纹，⛔ 不存 state 明文**）——cookie 泄露 ≠ 拿到 state；
-- 同时 Redis/内存仍存 `state → {user_id, issued_at}`（与 B 层共用，TTL 10min 不变）；cookie 只存指纹（隐含绑定会话身份）；
-- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ `SameSite = Lax`（OAuth 顶层导航回调需要）；⭐ `Secure = True`（生产必开）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）。
+- `/connect` 成功生成 `state` 后，**服务端种 httpOnly cookie**：`gsc_state_fp = HMAC(server_secret, state)`（⭐ **选甲**，§233 编排方倾向 + 无需额外存储与现有 Redis 结构零冲突；⛔ **不得用 `SHA256(state)`**——见下方显式约束）；
+- ⭐ **显式约束（长期铁律）**：**绑定值【不得】是 state 的确定性函数**（如 `SHA256(state)`）——A 层威胁模型前提 = **攻击者已持有 state 明文**（state 泄露是触发前提，§3.4）⇒ `SHA256(state)` 攻击者自己算得出 ⇒ cookie 不构成任何额外秘密 ⇒ A 层「校验 state==state」恒成立 ⇒ **完全失效**（§233 追加缺陷 A 实锤：`攻击者伪造 cookie 能否通过 A 层校验 => True`）。**绑定值必须满足「state 泄露 ⇒ 绑定值仍保密」** ⇒ 要么含服务器秘密（HMAC ✅），要么是与 state 无函数关系的独立随机量（session_token，备选乙）；
+- ⭐ **密钥来源（选甲配套）**：`server_secret` 从服务端配置/环境变量取（`settings` 新增 `gsc_state_hmac_secret` 或复用现有密钥体系；⭐ ⛔ **禁硬编码进仓库**；⭐ ⛔ **禁进前端 bundle**；生产环境必须经密钥管理/环境变量注入，与部署环境绑定）；
+- 同时 Redis/内存仍存 `state → {user_id, issued_at}`（与 B 层共用，TTL 10min 不变）；cookie 只存 HMAC 值（隐含绑定会话身份）；
+- **cookie 属性**：⭐ `HttpOnly = True`（否则 XSS 可读 = 没做）；⭐ `SameSite = Lax`（OAuth 顶层导航回调需要）；⭐ `Secure = True`（生产必开）；`Path = /api/v1/gsc`（最小化暴露）；`Max-Age = 600`（10min，与 state TTL 对齐）；
+- **生命周期（⭐§233 追加缺陷 A 补充）**：绑定值 TTL 与 state **严格对齐**（10min）；**消费成功后一并失效**——因为 HMAC 值与 state 一一对应，state 被原子消费（B 层 DEL）后该 HMAC 值自然不可再用（服务端无需再存「已用 cookie」清单）；⛔ 不得让 cookie 独立于 state 存活（否则可被重复用于新 state）。
 
 #### 3.5.2 绑定校验位置与失败语义（问题 2）
 
 - `/callback` 入参 state + 请求携带 cookie → 服务端**同时校验**：
   1. state 存在且未消费（原子消费，B 层）；
-  2. **`SHA256(state) == cookie`**（A 层会话绑定）；
+  2. **`HMAC(server_secret, state) == cookie`**（A 层会话绑定，⭐§233 追加缺陷 A 修订：非 `SHA256(state)`（确定性函数，攻击者可自行算出 ⇒ 失效））；
 - **任一不通过 ⇒ 400**（与 B 层「可察觉失败」口径一致：**绝不静默 success**）；顺序建议先 A 后 B（先验指纹再原子消费，避免泄露指纹无效 state）——实现细节由 @backend 定，契约只约束「两层都验、失败即 400」。
 
 #### 3.5.3 失败模式表新增（问题 3）
@@ -157,7 +160,7 @@
 > ⭐ **降级口径 =「可先合入但必须显式登记为未完成」**（编排方倾向采纳）：
 > - `/callback` 在 cookie 通道未就绪时：**跳过 A 层校验（保留 B 层原子消费）**——功能不 block，但**安全完整性未闭合**；
 > - ⛔ **不许标成已完成**：代码注释 + 契约风险表 + @pm 决策记录三处同步登记「A 层待 @frontend cookie 通道完成后闭合」；
-> - 闭合判据：前端能获取/发送 `gsc_state_fp` cookie → `/callback` 校验启用 → 无 cookie 请求 400 → 回归用例绿。
+> - 闭合判据：前端能获取/发送 `gsc_state_fp` cookie（值 = HMAC(server_secret, state)）→ `/callback` 校验启用 → 无 cookie 请求 400 → 回归用例绿。
 
 #### 3.5.7 A 层执行时序（决策 52 排期）
 
