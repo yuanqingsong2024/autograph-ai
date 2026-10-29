@@ -716,3 +716,43 @@ server_check = (cookie_fp == expect)   # expect = sha256(state)
 ## ⭐⭐ 四、⭐⭐ 顺带核实：⭐⭐ @qa `8a2b5a12` 的 §193 B 类核实结论
 ⭐⭐ @qa 自报「B1 ai_providers 10 条 → 全部 `get_current_user` 强鉴权 ✅；⭐⭐ B2 api_config 2 条 → `get_config_manager` + `get_current_user` ✅」
 ⭐⭐ **⭐⭐ 本轮独立实跑印证了其中一条**：⭐⭐ `ai_models.py` 的 `/usage/statistics` = `Depends(get_current_user)` ＋ 匿名 401 ⇒ ⭐⭐ **B1 方向属实 ✅**（⭐⭐ 其余条目待 @qa 自己的门禁证据，不在此重复）
+
+---
+
+# 📌 §233 施工观察（⭐⭐ 2026-10-29 08:15 CST，⭐⭐ @backend 尚未落地 B 层修法）
+
+## ⭐⭐ 一、⭐⭐ 当前实现状态（⭐⭐ 缺陷仍在）
+⭐⭐ `backend/routers/gsc_auth.py` `_consume_oauth_state`（⭐⭐ `:56-79`）**当前仍是**：
+```python
+raw = await r.get(_state_redis_key(state))     # ⭐⭐ 读
+if raw is None:
+    return None
+await r.delete(_state_redis_key(state))          # ⭐⭐ 删（⭐⭐ 与上面的读【不是同一条原子命令】）
+```
+⭐⭐ **⇒ §233 的 B 层缺陷【未修复】**，⭐⭐ **@backend 还在准备中**
+
+## ⭐⭐ 二、⭐⭐⭐ **一个可复用的判据点：⭐⭐ 注释在撒谎（⭐⭐ 记下来）**
+⭐⭐ **该行注释写的是**：
+> `await r.delete(_state_redis_key(state))  # 原子消费：防重放`
+
+⭐⭐⭐ **⛔ 这句注释【与代码不符】** —— ⭐⭐ **`GET` 与 `DEL` 是两条独立命令，⭐⭐ 中间存在可被并发插入的窗口 ⇒ 【不是】原子消费**
+⭐⭐⭐ **⭐⭐ 这引出一条通用判据（⭐⭐ 应长期保留）**：
+> ⭐⭐ **⭐⭐ 【注释不能作为判据】** —— ⭐⭐ 一行代码的注释写「原子」「安全」「已修复」时，⭐⭐ **恰恰是最该实跑验证的时候**
+> ⭐⭐ **⭐⭐ 因为：【注释描述的是意图】，⭐⭐ 【代码执行的是事实】。⭐⭐ 两者只有在【实跑验证过】时才相等**
+> ⭐⭐ **⭐⭐ 且本例更有教育意义**：⭐⭐ **这行注释是 @backend 自己写的（`f0c86fcc`）**，⭐⭐ **写的时候【 believed 自己是对的 】** —— ⭐⭐ **⇒ 「作者以为它原子」⇒ 恰恰是最危险的组合**
+
+## ⭐⭐ 三、⭐⭐ @frontend 已按批准实现（⭐⭐ 在途，⭐⭐ 未提交）
+⭐⭐ `frontend/src/api/modules/gsc.ts` `connect()` 已加：
+```ts
+{ withCredentials: true },   // A 层 cookie 通道：跨源部署时保证后端 Set-Cookie 被浏览器接收（httpOnly cookie 种入）
+```
+⭐⭐ **与编排方 08:10 批准的改动【逐字一致】✅**（⭐⭐ 含说明注释）⇒ ⭐⭐ **待他提交后复核**
+
+## ⭐⭐ 四、⭐⭐ 基线更新（⭐⭐ 2026-10-29 08:12 CST 实跑）
+```
+⭐ 后端全量 = 1322 passed / 0 failed / 34 skipped / 2 xfailed  （47.65s，权威解释器实跑）
+⭐ 前端 = 20 files / 240 passed / 3 skipped（基线，@frontend 改动未提交，尚未影响）
+⭐ 门禁 --fast = ✅ 全绿 GATE_RC=0
+⭐ 真·安全待处置 = 0
+⭐ ⛔ 归位第一刀 = 等 Daniel 的 P3 四样（⭐⭐ 与 A/B 层完全解耦）
+```
