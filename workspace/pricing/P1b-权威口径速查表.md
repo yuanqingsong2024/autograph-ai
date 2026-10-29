@@ -10822,3 +10822,39 @@ env -u PYTHONPATH -u VIRTUAL_ENV <主仓venv python> -m pytest \
 ⭐⭐ **编排方给的 `scripts/` import 修法最终未适用**（⭐⭐ 他重写文件时**删掉了那条白名单一致性断言** ⇒ 不再需要 import `scan_zero_auth_routes`）⇒ ⭐⭐ **修法本身已被仓内先例验证可用**（`test_probe_zero_auth_judgment.py:145`），⭐⭐ 保留备查。
 
 ⭐⭐⚠️ **唯一遗留（⭐⭐ 已登记，不阻断）**：⭐⭐ **白名单一致性断言被删除**（⭐⭐ 编排方 18:52 那版有，⭐⭐ 重写后没了）⇒ ⭐⭐ 该断言的作用 = ⭐⭐「这 5 条路径【不得】被登记进白名单」⇒ ⭐⭐ 现状 5 条均不在白名单 ✅ ⇒ ⭐⭐ 但**未来有人把它们加进白名单时将无护栏** ⇒ ⭐⭐ 属**门禁第 7 道「路由鉴权覆盖」**的职责范围（⭐⭐ 门禁已实跑 18 ✅/0❌，⭐⭐ 该道已含「白名单外待处置=0」断言）⇒ ⭐⭐ **不另派单**。
+
+
+### 六、⭐⭐⭐⭐ 门禁第 ⑦/⑧ 道「路由鉴权覆盖」——【五判据逐条变异鉴别力实证】（20:30–20:50，编排方亲跑）
+
+⭐⭐ **背景**：旧单 `dm_qa_g181.md`（04:15）自报三项门禁判据补强（① 重复注册 ② ⑬a 双身份 ③ 扫描器 AST 化）。⭐⭐ 核销：三个 SHA `073b5be9` / `e403ecb1` / `7204667c` **全在祖先链** ✅，门禁里「双身份运行时判据」「路由鉴权覆盖」两道都在 ⇒ ✅ **旧单无遗留**。
+⭐⭐ ⇒ **但「门禁能守住零鉴权清零」这句话此前【从未被实证过】**（⭐⭐ 零值断言最易假绿）⇒ ⭐⭐ **本轮补齐**。
+
+⭐⭐⭐⭐ **先纠正一处过时注释（⭐⭐ 编排方自己写过的）**：
+`scripts/p1a_stage_gate.py:757` 注释写「路由鉴权覆盖（**相对基线无新增** = 绿；绝对数判定留到 P0.5 完成后）」⇒ ⭐⭐ **与实际判据不符**。
+⭐⭐ **实际判据**（`gate_zero_auth_regression()`，⭐⭐ 全是硬判据，无「相对基线」）：
+```
+static_pending == 0  ∧  runtime_pairs == 0  ∧  intersection == 0
+∧  GUARD_DEP_VIOLATION == 0  ∧  guards_seen > 0        （⭐⭐ 防「空扫」）
+∧  GSC_CRED_USER_SCOPED == 0                            （串号恒等式）
+∧  AI_PROVIDERS_ANON_401 == True                        （§211 单点恒等式）
+∧  FAKE_DEPS == 0 且 无 PROTECTED                        （假依赖）
+∧  白名单每条须含 path/data_kind/reason/registered_commit
+```
+⭐⭐ ⇒ **判据比注释更强**，⭐⭐ 注释是历史遗留 ⇒ ⭐⭐ **已登记（不改他人文件，⭐⭐ 该脚本归属见 P1-分期边界裁决.md）**。
+
+⭐⭐⭐⭐⭐ **五判据逐条变异鉴别力实证（⭐⭐ 编排方工作区临时改 + 立即逐字节还原）**：
+| # | 判据 | 变异手法 | 基线 | 变异后 | 门禁 |
+|---|---|---|---|---|---|
+| ① | `STATIC_PENDING` / `UNION` | 摘 `crawler_management.collect` 的 `Depends(get_current_user)` | 0 / 0 | **1 / 1** | **RC 0→1**，「路由鉴权覆盖」红 |
+| ② | `FAKE_DEPS` | 把 `statistics.py` 的真鉴权换成本地**同名但不读身份来源**的假依赖 | `FAKE_DEPS=0`、`FAKE_PROTECTED_ROUTES=0` | **1 / 8** | **RC 0→1** |
+| ③ | `GSC_CRED_USER_SCOPED` | 把 `client = get_gsc_client_for_user(user_id)` 改成 `get_gsc_client()` | 0 | **1**（抓到 line 385） | **RC 0→1**（探针 RC=1 ⇒ 门禁走「探针异常 ⇒ 不放过」） |
+| ④ | `AI_PROVIDERS_ANON_401` | 摘 `ai_providers.list_providers` 的鉴权 | True | **False** | **RC 0→1** |
+| ⑤ | `GUARD_DEP_VIOLATION` + 覆盖面 | `guards_seen` 恒等式守卫（⭐⭐ 空扫则结论无效） | `GUARDS_SEEN=5` | — | 结构性 |
+
+⭐⭐ **每次变异后 `git status --porcelain` 为空** ⇒ ⭐⭐ **全部逐字节还原、工作区干净**。
+⭐��⭐⭐⭐ **结论：⭐⭐ 门禁「路由鉴权覆盖」这道【真能抓住】(a) 摘鉴权 (b) 假依赖假绿 (c) GSC 串号 (d) 单点路由回退 ⇒ 零鉴权「清零」被门禁真实守住 ✅**
+
+⭐⭐⚠️ **本轮又抓到两处「变异没生效 ⇒ 证据不成立」的坑（⭐⭐ 铁律④的延伸）**：
+1. ⭐⭐ **第一次 GSC 变异无效**：`replace("get_gsc_client_for_user", "get_default_gsc_client", 1)` 命中的是 **line 361 的 import 名**，⭐⭐ 而**调用点 line 385 未变** ⇒ ⭐⭐ 探针正确判 0 ⇒ ⭐⭐ **是我的变异选错位置，不是探针缺陷** ⇒ ⭐⭐ **教训：变异必须改【判据真正读取的那个节点】**，⭐⭐ 改 import 名 ≠ 改调用点。
+2. ⭐⭐ **第一次 `statistics.py` 变异无效**：替换串写成带逗号+换行的多行形态，⭐⭐ 而真实签名是**单行** `async def health_check(current_user: dict = Depends(get_current_user)):` ⇒ ⭐⭐ 替换**零命中** ⇒ ⭐⭐ **「变异后仍绿」不能当证据** ⇒ ⭐⭐ **必须先断言 `mut != orig`（变异命中）再跑**，⭐⭐ 并在报告里给出「变异命中: True」。
+⭐⭐ ⇒ ⭐⭐ **补一条铁律：⭐⭐ 每次变异都要同时报告【变异命中】与【变异后判定值】，两者缺一则该次变异不构成证据。**
