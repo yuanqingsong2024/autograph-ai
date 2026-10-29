@@ -10598,3 +10598,38 @@ backend/services/google_search_console.py:519 / :549
 ⭐⭐ **⭐⭐ @backend 落盘回执规范 exemplary**：⭐⭐ `message_agent` 拒收（`admission_conflict`）⇒ ⭐⭐ **他自行落盘** `workspace/pricing/dm-终核派单C-a981cf8d.txt` ⇒ ⭐⭐ **共享文件承载优于 DM 再一次被验证**（⭐⭐ 编排方直接读文件即拿到完整回执）。⭐⭐ 他自报四条判据**编排方独立复核全部属实**：`check-ignore EXIT=0`｜`OUTSIDE_REPO=True`｜仓库根零残留｜⭐⭐ **鉴别力自证**（临时移除 gitignore 规则 ⇒ `MUT_EXIT=1` 变红 ⇒ 恢复）。
 
 ⭐⭐ **§233 主线【全链路闭环】**：✅ 缺陷 A｜✅ B-2｜✅ fail-closed（⭐⭐ 契约级禁令「⛔ 不得在 Settings 启动阶段 raise」）｜✅ 泄露缓解三件套｜✅ 302 落点（契约级）｜✅ 派单 C 完全闭环（三层防御：gitignore ＋ 门禁④b 道 ＋ 路径移出仓库）｜✅ 三处落档同步｜⏳ **仅剩部署侧注入值核验**（⭐⭐ 非代码待办）｜⛔ **P3 四样未到手 ⇒ 归位第一刀 merge 不可开**（⭐⭐ A 层线与 P3 线完全解耦）。
+
+
+## §233 同步（编排方侧，2026-10-29 16:40–16:55 CST）——✅ **提交后终核全绿** ＋ ⭐⭐ **【第 47/48/49 类认错】**
+
+### 一、✅ ⭐⭐ **提交后终核：编排方独立实跑，全部通过**
+| 项 | 命令（⭐⭐ 逐字复用门禁自己的命令） | 结果 |
+|---|---|---|
+| ⭐ A 层 ＋ state 消费 ＋ read-G | `pytest backend/tests/unit/test_gsc_a_layer.py backend/tests/unit/test_gsc_state_consume.py backend/tests/unit/test_gsc_read_g.py -q` | ⭐⭐ **13 passed**（RC=0） |
+| ⭐ 后端 unit 子集 | `pytest backend/tests/unit -q` | ⭐⭐ **704 passed / 30 skipped** |
+| ⭐⭐ 后端全量 | `pytest backend/tests -q` | ⭐⭐⭐ **1337 passed / 0 failed / 34 skipped / 2 xfailed**（⭐⭐ 与基线一致） |
+| ⭐⭐ 门禁 | `env -u PYTHONPATH -u VIRTUAL_ENV <主仓 venv python> scripts/p1a_stage_gate.py --fast` | ⭐⭐⭐ **✅ 14/14 全绿，RC=0** |
+| ⭐ 仓库根凭据残留 | `git status --porcelain \| grep gsc_token` | ⭐⭐ **零残留** |
+
+⭐⭐ ⇒ ⭐⭐ **§233 主线代码侧全链路闭环且已独立复核通过**；⭐⭐ 剩余两项**都不在代码侧**：⭐⭐ 部署侧注入值核验（归部署方/Daniel）＋ ⛔ **P3 四样**（⇒ 归位第一刀 merge 不可开）。
+
+### 二、⭐⭐⭐ 【第 49 类假阳性·环境型假红】——⭐⭐ 门禁 3/14 红**不是代码缺陷**
+⭐⭐ 编排方首次跑门禁得 `RC=1 · 3/14 红`，三道运行时判据全报 `cannot import name 'ArgsKwargs' from 'pydantic_core._pydantic_core'`。⭐⭐ **根因 = `PYTHONPATH` 污染**：⭐⭐ Hermes 运行时把自己的 python3.14 `site-packages` 注入子进程环境 ⇒ ⭐⭐ 项目的 python3.12 解释器加载了 python3.14 的 `pydantic_core` C 扩展。⭐⭐ **清掉 `PYTHONPATH` + 用主仓 venv ⇒ 14/14 全绿**。
+
+⭐⭐⭐⭐ **铁律（环境型假红判据顺序，⭐⭐ 不可颠倒）**：
+1. ⭐⭐ **清 `PYTHONPATH`**（⭐⭐ Hermes 会话里跑任何 Python 项目都必须清）；
+2. ⭐⭐ **用项目真实解释器**（⭐⭐ 本项目 = `/Volumes/software/new-code/autograph.ai/backend/venv/bin/python`，⭐⭐ `backend/venv` 里**没有** pytest ⇒ ⭐⭐ 门禁脚本文件头 `:38-39` 自己写明了权威路径）；
+3. ⭐⭐ **确认 `fastapi.__file__` / `pydantic_core.__file__` 落在项目 venv 内**（落在 `~/.hermes/installs/...` ⇒ 污染已确认）；
+4. ⭐⭐ 以上都排除后仍红 ⇒ ⭐⭐ **才是代码缺陷**。
+
+### 三、⭐⭐⭐ 【第 47 次认错】`git status` 的 `M` 不是 diff
+⭐⭐ 我曾据 `git status` 的 `M` 断言「@backend 删掉了那三条 checkbox」⇒ ⭐⭐ **`git diff` 逐行核对显示三条 checkbox 原封不动**（他改的是别处）⇒ ⭐⭐ **该断言作废**。
+⭐⭐ **铁律**：⭐⭐ **`M` 只说明"文件被改过"，不说明"改了什么"** ⇒ ⭐⭐ **任何"某方改了什么内容"的断言必须用 `git diff` 逐行核对**（⭐⭐ 且必须标取数时刻）。
+
+### 四、⭐⭐⭐ 【第 48 类】编排方自己脚本追加 Markdown ⇒ 转义层数损坏
+⭐⭐ `e0279d03` 把 `f".gsc_token_{user_id}.json"` 写成了 `f\\"...\\"`（⭐⭐ 每个引号前多一层）⇒ ⭐⭐ 已在 `c840b2e8` 修复（⭐⭐ ord 取证：修复前 `[102,92,34,...,92,34]` ⇒ 修复后 `[102,34,...,34]`）。
+⭐⭐ **铁律**：⭐⭐ **脚本追加后必须回读该行核对转义深度**（⭐⭐ 用 `ord()` 打印，⭐⭐ 不用 `repr()`——⭐⭐ repr/JSON 层会再转义，⭐⭐ 曾两次把计数搞反）。
+
+### 五、⭐⭐⭐ 【第 46 类口径风险】判定陈述是否属实 ⇒ 必须核对该陈述的【取数时刻】
+⭐⭐ @backend 回执称「编排方 14:55 实查落后于我的提交」⇒ ⭐⭐ **实跑核验**：`b9824c54` = 15:24:37｜`74af6371` = 15:00:09｜**编排方实查 = 14:55（早于两者）** ⇒ ⭐⭐ **编排方 14:55 的实查结论在当时准确 ⇒ 编排方不虚认错**；⭐⭐ 但他**用 15:26 的 HEAD 衡量 14:55 的快照** ⇒ ⭐⭐ **口径错位**（其结论「现在三条都做了」恰好正确）。
+⭐⭐ **铁律**：⭐⭐ **核对「某方陈述是否属实」时，取被评价陈述的取数时刻，不是现在的仓库状态**（⭐⭐ 否则会把"他后来做完了"误记成"我当初说错了"）。
