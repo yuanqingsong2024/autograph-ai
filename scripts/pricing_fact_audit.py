@@ -93,13 +93,26 @@ PLACEHOLDER_PATTERNS = [
     r"^[<$]\{?\{?[A-Za-z_]",    # ${VAR} / {VAR} / <VAR} / {var
     r"^\{?[A-Za-z_]+\}?$",      # {var}
     r"(?i)xxx+|your[_-]?|example|dummy|placeholder|redacted|changeme|"
-    r"replace[_-]?me|todo|abc123|xxxxx",
+    # ⭐⭐ 2026-10-29 实测补（编排方 §233）：测试桩惯用值 `fake-client-secret`
+    #   会被 `(?i)secret\s*=\s*["']([^"']{8,})` 命中 ⇒ 误报阻断 push。
+    #   ⭐⭐ 这些前缀（fake_/test_/sample_）在测试代码里【语义上就是占位符】，
+    #   与既有 dummy/placeholder/example 同一类 ⇒ 并入占位符特征。
+    #   ⭐⭐ 鉴别力已双向实证（见 §233 文档）：真值 `Zx9Kq...`/`sk-...` 仍报红。
+    r"replace[_-]?me|todo|abc123|xxxxx|fake[_-]|test[_-]|sample[_-]",
 ]
 
 #: 不得被提交的文件名模式
+#: ⭐⭐ 2026-10-29 实测订正（编排方 §233）：原先的 `secret` / `credential`
+#:   是【裸词匹配】⇒ 任何【文档型】文件名都命中 ⇒ `workspace/pricing/
+#:   gsc-orphan-credentials.md`（⭐⭐ PM 决策 47 裁 1 强制指定的登记册文件名，
+#:   ⛔ 不可改名）被判成"疑似密钥文件" ⇒ 假红阻断 push。
+#:   ⇒ 改为：secret/credential 只在【疑似密钥文件类型】下才算命中。
+#:   ⭐⭐ 双向鉴别力已实证（见 §233 文档）：
+#:     正向 · `backend/config-secret.json`（真）⇒ 仍报红 ✅
+#:     反向 · `workspace/pricing/gsc-orphan-credentials.md`（文档）⇒ 不报红 ✅
 SECRET_FILE_PATTERNS = [
-    r"(?i)^\.env", r"(?i)secret", r"(?i)credential",
-    r"\.pem$", r"\.key$", r"^id_rsa",
+    r"(?i)^\.env", r"\.pem$", r"\.key$", r"^id_rsa",
+    r"(?i)(secret|credential)[^/]*\.(json|ya?ml|toml|ini|env|txt|pem|key)$",
 ]
 
 
