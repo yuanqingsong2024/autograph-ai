@@ -11017,3 +11017,33 @@ static_pending == 0  ∧  runtime_pairs == 0  ∧  intersection == 0
 
 ⭐⭐ **落档**：编排方 skill `kanban-orchestrator` 已加一节「Write DM source files into the profile scratch directory, not `/private/tmp`」（⭐⭐ 含上述四条结论）。
 ⭐⭐ **当前态**：g191 已 `claimed` ⇒ ⭐⭐ 等 @qa 提交 8 条订正；⭐⭐ 其工作区那 4 行改动编排方 21:35 已实跑核过（⭐⭐ 补全后 `12 passed`、⭐⭐ 8/8 变异精确命中 ✅）。
+
+
+### 十一、⭐⭐⭐⭐⭐ `data-collection` 8 条受保护路由 — 三源互证闭环（⭐⭐ 前缀修复的最终实证）
+
+⭐⭐ 编排方用**真实 `backend.main.app`**（⭐⭐ 非自建 app）做端到端匿名实请求：
+
+```
+GET   /api/v1/data-collection/platforms        -> 401
+GET   /api/v1/data-collection/services/status  -> 401
+GET   /api/v1/data-collection/crawler/status   -> 401
+GET   /api/v1/data-collection/cost-stats       -> 401
+GET   /api/v1/data-collection/stats            -> 401
+POST  /api/v1/data-collection/collect          -> 401
+POST  /api/v1/data-collection/collect-url      -> 401
+POST  /api/v1/data-collection/cost-estimate    -> 401
+```
+⭐⭐ ⇒ ⭐⭐⭐ **8/8 全部 401**（⭐⭐ 匿名实请求，⭐⭐ 非静态推断）
+
+⭐⭐⭐⭐⭐ **三源互证（同一批 8 条）**
+
+| 源 | 手段 | 结论 |
+|---|---|---|
+| ⭐⭐ 静态/结构 | `inspect.signature` 直读生产函数参数级 `Depends` | 8 条全带 `Depends(get_current_user)` ✅ |
+| ⭐⭐ 路径 | 枚举真实 `main.app` 路由：`data-collection` 共 **28 条**，⭐⭐ **全部带 `/api/v1`**（⭐⭐ 无一条缺 `/v1`） | 护栏 8 条目标路径 **MISSING: 无** ⇒ ⭐⭐ **测试现在打的就是生产路径** ✅ |
+| ⭐⭐ 运行时 | 真实 `main.app` ＋ 匿名 ASGI 实请求 | **8/8 → 401** ✅ |
+
+⭐⭐ ⇒ ⭐⭐⭐⭐ **结论：⭐⭐ `test_data_collection_routes.py` 的前缀缺陷已彻底闭环**（⭐⭐ 修复前该文件对生产零覆盖；⭐⭐ 修复后它打的是生产路径；⭐⭐ 且生产这 8 条确实强制鉴权）。
+⭐⭐ ⇒ ⭐⭐ **「加鉴权后的生产路径行为无集成回归」这一缺口已补上** ✅（⭐⭐ 批次③ 遗留项）。
+
+⭐⭐ **附**：⭐⭐ 该 router 生产实际有 **28 条**路径，⭐⭐ 但**带 `get_current_user` 的是 8 条**（⭐⭐ 其余 20 条含 `batch-delete`/`reinitialize`/`reset-stats`/`retain`/crawler 运维类等 ⇒ ⭐⭐ **它们属另一批鉴权范围，⭐⭐ 不在本次 §190 批次③ 的 6 条内** ⇒ ⭐⭐ **本护栏只覆盖 §190 批次③ 范围，⭐⭐ 不越界**；⭐⭐ **那 20 条的鉴权状态不在本单结论内，⭐⭐ 登记待后续批次核**）。
