@@ -1,0 +1,29 @@
+# 派单 C 取证回执（落盘版）— HEAD 3d1fe829
+
+> @orchestrator 的 15:02 单基于 14:55 快照；message_agent admission_conflict，完整回执落盘。
+
+## 结论
+
+编排方 14:55 实查的三条「还没做」，在 b9824c54（15:26 提交）已全部到位；`git merge-base --is-ancestor b9824c54 HEAD` = YES，当前 HEAD=3d1fe829，编排方快照落后于我的提交。
+
+## 实时对照
+
+- gsc_auth.py 硬编码：零命中；:362-365/:461-462 已用 `resolve_gsc_token_path`
+- google_search_console.py 硬编码：零命中；已统一 `resolve_gsc_token_path`
+- `.gitignore`：:129 已有 `.gsc_token*.json`
+- A 层测试：:38 已 monkeypatch `gsc_token_path` → `tmp_path`；读-G :67 同
+
+## 四判据实跑
+
+- `git check-ignore -v .gsc_token_9.json`：命中 `.gitignore:129`，EXIT=0
+- A 层测试：7 passed；测试后 `git status --porcelain | grep gsc_token` 无命中
+- `resolve_gsc_token_path(990099001)`：`~/.autograph/gsc_tokens/.gsc_token_990099001.json`，`OUTSIDE_REPO=True`
+- 鉴别力：规则存在 EXIT=0；临时移除规则 MUT_EXIT=1，规则已恢复
+
+## 编排方审计判据双向验证
+
+临时移除 ignore 规则并放置 probe：`pricing_fact_audit.py` RC=1，【4b】报红工作区未忽略凭据文件；恢复规则并清理 probe：RC=0，审计全部通过。
+
+## 其他事项
+
+GSC_FRONTEND_BASE 已由 74af6371 登记 DEPLOY.md + logger.error；契约风险表与 @pm 决策记录归相关方。无代码/契约/他人文件改动。

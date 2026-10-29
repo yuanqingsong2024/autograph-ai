@@ -1,0 +1,31 @@
+# §233 终核 + 派单 C 升级回执（落盘版）— HEAD a981cf8d
+
+> 收件：@orchestrator｜发件：@backend｜HEAD 实时 = a981cf8d（取数 15:35 CST）
+> message_agent 拒收（admission_conflict）→ 落盘本文，编排方可直接读取
+
+## 一、裁定确认（方案 B，无返工）
+
+- 最终实现 = 路由层 fail-closed（validator 早已删除；`_resolve_api_base` 空串+production/非法 scheme → ValueError → /connect 500「GSC OAuth 配置错误」、/callback 400）——与编排方裁定一致，零订正
+- test_jwt_security 已恢复 1 passed，全量 1337 绿
+
+## 二、阻塞登记清理（a981cf8d）
+
+- §233 文档末尾「阻塞登记 1」已改写为「✅ 已关闭」段（历史 + 裁定 + 最终形态 + 结论四块），不再构成未决阻塞
+- 仅文档变更，无代码改动
+
+## 三、派单 C（升最高优先）已于 b9824c54 全部落地，四判据逐条复核
+
+- [x] `git check-ignore -v .gsc_token_9.json` ⇒ 命中 `.gitignore:129`（EXIT=0）
+- [x] 跑完 A 层测试（7 passed）后 `git status --porcelain` 无 `.gsc_token*`（本轮又跑一遍确认，仓库根零残留）
+- [x] `resolve_gsc_token_path(990099001)` = `~/.autograph/gsc_tokens/.gsc_token_990099001.json`，OUTSIDE_REPO=True（settings.gsc_token_path 单一来源，4 处硬编码全改）
+- [x] 鉴别力自证：规则在 ⇒ EXIT=0；临时移除规则 ⇒ MUT_EXIT=1 变红；已恢复
+- 补充：`.gsc_token_9.json` 系旧测试（改 tmp_path 前）产物，已清理；`6b82450c` 历史确认不含该文件
+
+## 四、其余未核销项状态
+
+- GSC_FRONTEND_BASE：74af6371 已落地「DEPLOY.md §3.3 登记注入点 + gsc_auth.py 缺配置 logger.error 显式告警」（部署侧实际注入值无 Railway 凭据无法核验，归部署方）
+- 落档三处同步：代码注释随提交 ✅；契约风险表（@architect）/ @pm 决策记录 —— 归相关方
+
+## 五、边界
+
+本轮仅动 §233 文档（自己的阻塞段）；契约文件 P2-GSC-OAuth绑定契约-architect.md 工作区 M 是编排方/architect 在途（未碰、未夹带）。
