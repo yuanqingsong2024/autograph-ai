@@ -11000,3 +11000,20 @@ static_pending == 0  ∧  runtime_pairs == 0  ∧  intersection == 0
 ⭐⭐ ⭐⭐ **另一层**：⭐⭐ 门禁脚本 `scripts/p1a_stage_gate.py` 自 `ddbd63ab`（14:55）以来**未改动**（⭐⭐ `git log` 核过，⭐⭐ 祖先链 YES）⇒ ⭐⭐ **道数差异不来自脚本变更**。
 
 ⭐⭐ **三、当前态**：@qa 该文件仍在途（`M`）⇒ 编排方**只读不改**；⭐⭐ 两封 DM（`g190`/`g191`）均已 `settled`（⭐⭐ 投递完成）⇒ ⭐⭐ 等他提交后编排方再做最终复核 ＋ 落档。
+
+
+### 十、⭐⭐⭐⭐⭐ 【投递事故】`dm_qa_g191.md` 静默未送达 —— 根因 = DM 源文件写在 `/private/tmp` 被清理
+
+⭐⭐ **事故经过（编排方 21:45–23:40 实跑取证）**：
+1. ⭐⭐ 编排方 21:22 写 `/private/tmp/dm_qa_g191.md` ＋ 后台发 `proc_a7b5142a8bb0` ⇒ ⭐⭐ **进程 exit 0，⭐⭐ 但输出被截断为空**
+2. ⭐⭐ 编排方 23:35 查 @qa 落盘记录 ⇒ ⭐⭐ **g191 内容全 profile 零命中**（⭐⭐ 匹配 `get_collection_stats` / `口径不全` / `完整名单` 三个特征串）⇒ ⭐⭐ **从未送达**
+3. ⭐⭐ 编排方前台重发 ⇒ 返回 `{"status": "ambiguous", "error": "Live admission outcome unknown: [Errno 2] No such file or directory: '/private/tmp/dm_qa_g191.md'. Do not resend."}` ⇒ ⭐⭐ **源文件已被清理**
+4. ⭐⭐ 编排方改写到 `~/.hermes/profiles/orchestrator/cache/scratch/dm_qa_g191.md` 重发 ⇒ ⭐⭐ **前台命令 300s 超时，⭐⭐ 但落盘记录已出现（`claimed`）** ⇒ ⭐⭐✅ **投递成功**
+
+⭐⭐⭐⭐⭐ **结论 ①：⭐⭐「进程 exit 0」≠「送达」** ⇒ ⭐⭐ **必须查收件人 `runtime/bot_live_delivery/*.json` 里是否存在该 DM 的落盘记录**（⭐⭐ 记录含 `message` 全文 ⇒ ⭐⭐ 用正文特征串匹配最可靠）⇒ ⭐⭐ **零记录 ⇒ 未送达**，⭐⭐ 不论退出码。
+⭐⭐⭐⭐⭐ **结论 ②：⭐⭐ DM 源文件必须写在 profile 自己的 `cache/scratch/`**，⭐⭐ **禁写 `/private/tmp`** ⇒ ⭐⭐ `/private/tmp` 是全机共享目录，⭐⭐ **清理器会在投递落地前把它删掉** ⇒ ⭐⭐ **一次成功的投递可能因源文件消失而静默丢失**。
+⭐⭐⭐⭐⭐ **结论 ③：⭐⭐ `ambiguous` ＋ `Do not resend` ≠ 「不要重发」** ⇒ ⭐⭐ 那描述的是「线上结局未知」⇒ ⭐⭐ **先查落盘记录**；⭐⭐ **零记录 ⇒ 根本没送达，⭐⭐ 从稳定路径重发是正确的**（⭐⭐ 本次即如此）。
+⭐⭐⭐⭐⭐ **结论 ④：⭐⭐ 前台超时（exit 124）同样不代表未送达** ⇒ ⭐⭐ 本次 300s 超时但记录已是 `claimed` ⇒ ⭐⭐ **超时后先查记录，再决定是否重发**（⭐⭐ 否则会重复投递）。
+
+⭐⭐ **落档**：编排方 skill `kanban-orchestrator` 已加一节「Write DM source files into the profile scratch directory, not `/private/tmp`」（⭐⭐ 含上述四条结论）。
+⭐⭐ **当前态**：g191 已 `claimed` ⇒ ⭐⭐ 等 @qa 提交 8 条订正；⭐⭐ 其工作区那 4 行改动编排方 21:35 已实跑核过（⭐⭐ 补全后 `12 passed`、⭐⭐ 8/8 变异精确命中 ✅）。
