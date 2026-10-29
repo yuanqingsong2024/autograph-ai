@@ -20,8 +20,17 @@ export interface GSCConnectionStatus {
 export const gsc = {
   /** 获取 GSC OAuth 授权 URL（返回 auth_url 供跳转） */
   connect: () =>
-    service.get<{ success: boolean; auth_url?: string; state?: string; redirect_uri?: string; message?: string }>(
+    service.get<{
+      success: boolean;
+      auth_url?: string;
+      state?: string;
+      redirect_uri?: string;
+      message?: string;
+    }>(
       "/gsc/connect",
+      // A 层 cookie 通道：跨源部署时保证后端 Set-Cookie 被浏览器接收（httpOnly cookie 种入）。
+      // 同源时 withCredentials 无副作用；未来 Web 分离部署/指向远端后端时，缺此行会静默丢 cookie。
+      { withCredentials: true },
     ),
 
   /** 获取 GSC 连接状态 */
