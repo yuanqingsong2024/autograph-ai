@@ -8,7 +8,7 @@ import json
 import time
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from backend.middleware.auth_middleware import get_current_user
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -176,7 +176,8 @@ async def gsc_connect(
         )
     except Exception as e:
         logger.error(f"GSC OAuth 连接失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # §233 泄露缓解①：500 不回显内部异常（防异常消息携带 URL/state 回显）
+        raise HTTPException(status_code=500, detail="GSC 连接配置失败，请联系管理员检查服务器日志")
 
 
 @router.get("/callback")
@@ -193,7 +194,12 @@ async def gsc_callback(
     # 验证 state（契约候选甲：Redis 原子消费 GET+DEL 防重放；降级内存 + 缩短 TTL）
     stored_state = await _consume_oauth_state(state)
     if stored_state is None:
-        raise HTTPException(status_code=400, detail="无效的 OAuth 状态")
+        # §233 泄露缓解②：400 响应同样带 Referrer-Policy（防 Referer 携带 state）
+        raise HTTPException(
+            status_code=400,
+            detail="无效的 OAuth 状态",
+            headers={"Referrer-Policy": "no-referrer"},
+        )
 
     user_id = int(stored_state["user_id"])
 
@@ -253,7 +259,12 @@ async def gsc_callback(
 
     except Exception as e:
         logger.error(f"GSC OAuth 回调处理失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # §233 泄露缓解①：500 不回显内部异常（防异常消息携带 URL/state/code 回显）
+        raise HTTPException(
+            status_code=500,
+            detail="GSC OAuth 回调处理失败",
+            headers={"Referrer-Policy": "no-referrer"},
+        )
 
 
 @router.get("/status", response_model=GSCConnectionStatus)
@@ -337,7 +348,8 @@ async def list_gsc_sites(
 
     except Exception as e:
         logger.error(f"列出 GSC 网站失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # §233 泄露缓解①：500 不回显内部异常（防异常消息携带 URL/state 回显）
+        raise HTTPException(status_code=500, detail="获取 GSC 网站列表失败，请稍后重试")
 
 
 @router.post("/test")

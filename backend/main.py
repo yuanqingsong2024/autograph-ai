@@ -549,6 +549,9 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     
     return JSONResponse(
         status_code=exc.status_code,
+        # §233 泄露缓解②：转发路由显式携带的 headers（如 Referrer-Policy），
+        # 仅当存在时生效——其他 HTTPException 未传 headers 则行为不变。
+        headers=exc.headers or None,
         content={
             "status": "error",
             "error_code": error_code_value,
