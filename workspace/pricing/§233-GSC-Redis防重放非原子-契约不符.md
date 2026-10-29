@@ -1419,3 +1419,57 @@ api_base_url in model_fields? False
 ⭐⭐ **门禁（11:55 逐字实跑）**：⭐⭐ **REAL_RC=0，17 ✅ / 0 ❌** ⇒ ⭐⭐ 全绿（⭐⭐ 判据在 @qa `fed9d37d` 升级后已重跑，⭐⭐ 不沿用旧绿）。
 
 ⭐⭐ **编排方下一步（不代做）**：⭐⭐ 等 @backend 提交 A 层 ⇒ ⭐⭐ **独立复跑 6 条鉴别力 ＋ 变异实证**（⭐⭐ 尤其是 ⭐⭐ **反向③（`SHA256(state)` 当 cookie ⇒ 必须 400）** ＋ ⭐⭐ **反向⑤（`api_base_url` 缺失/非法 ⇒ 必须 fail-closed）**）⇒ ⭐⭐ 才核销。
+
+
+---
+
+## 🔴🔴 编排方实跑取证（12:05 CST）：⭐⭐ **`Secure` 的 fail-closed 有一个「字面实现就绕过」的真陷阱**
+
+⭐⭐ 背景：`@backend` 已在途新增 `Settings.api_base_url` ＋ `Settings.gsc_state_hmac_secret`（⭐⭐ 字段名与裁定一致 ⇒ B-2 根因已正面修掉）。⭐⭐ 编排方 12:00–12:05 **独立实跑**复核，得三条硬结论。
+
+### 一、✅ B-2 鉴别力【正向已成立】（实跑）
+```
+默认(无env)      | api_base_url = ''                    | hmac_secret set? False
+注入后            | api_base_url = 'https://x.up.railway.app' | hmac_secret set? True
+```
+⭐⭐ **⇒ `api_base_url` 声明后，环境变量注入【真的生效】**（⭐⭐ 对照 §233 落档的证伪结果：声明前 `API_BASE_URL` 被静默丢弃 ⇒ 声明后生效）⇒ ⭐⭐ **B-2 根因已闭环**。
+
+### 二、🔴🔴🔴 真陷阱：⭐⭐ **契约「字面实现」会【静默绕过 fail-closed】**
+⭐⭐ `api_base_url` 的默认值是 `""`（⭐⭐ 编排方实跑确认）⇒ 契约原文 `Secure = (parse_url(settings.api_base_url).scheme == "https")` **照字面写** ⇒ `urlparse("")` → scheme `""` → `"" == "https"` → **`False`** ⇒ ⭐⭐ **零报错、零告警**。
+
+⭐⭐ **编排方实跑对照（同一组输入，两种实现）**：
+```
+-- 字面实现（照契约原文直译）--
+   ''                            -> Secure = False   (无任何报错⇒静默回落)
+   'http://localhost:8000'       -> Secure = False   (无任何报错⇒静默回落)
+   'https://x.up.railway.app'    -> Secure = True    (无任何报错⇒静默回落)
+   'not-a-url'                   -> Secure = False   (无任何报错⇒静默回落)
+   'ftp://x'                     -> Secure = False   (无任何报错⇒静默回落)
+-- fail-closed 实现（契约 §3.5.1 推理链要求）--
+   ''                            -> 报错(fail-closed): api_base_url 未配置
+   'http://localhost:8000'       -> Secure = False
+   'https://x.up.railway.app'    -> Secure = True
+   'not-a-url'                   -> 报错(fail-closed): api_base_url scheme 非法:
+   'ftp://x'                     -> 报错(fail-closed): api_base_url scheme 非法: ftp
+```
+⭐⭐ **⇒ 危害（⭐⭐ 生产场景）**：⭐⭐ **生产忘配 / 配错 `API_BASE_URL`** ⇒ ⭐⭐ `redirect_uri` 变成 `"/api/v1/gsc/callback"`（⭐⭐ 无 host！）＋ ⭐⭐ `Secure` 静默为 `False` ⇒ ⭐⭐ **两个后果同时发生、且都无告警**：
+1. ⭐⭐ **安全降级**：cookie 不带 `Secure` ⇒ ⭐⭐ 明示「可被中间人读取」；
+2. ⭐⭐ **功能失效**：`redirect_uri` 无 host ⇒ Google 直接拒绝 ⇒ ⭐⭐ **且这个失败发生在生产**（⭐⭐ 与 §233 落档的「生产 OAuth 完全不可用」同源，⭐⭐ 但表现不同：一个是恒 localhost，一个是空 host）。
+
+⭐⭐ **⭐⭐ 契约 §3.5.1 推理链原文要求**：「字段缺失/非法时应 fail-closed（**禁止启用 A 层并报配置错误，不得静默回落 localhost 伪装成功**）」⇒ ⭐⭐ **契约要求的是 fail-closed 语义，⭐⭐ 不是「照字面算个 scheme」** ⇒ ⭐⭐ **实现必须显式区分「合法 http/https」与「缺失/非法」**，⭐⭐ ⛔ **不能只靠 `scheme == "https"` 判定**。
+
+### 三、⭐⭐ 可抄修法（编排方已实跑验证，⭐⭐ 直接抄）
+⭐⭐ **建议实现形态**（⭐⭐ 编排方 12:05 实跑验证通过）：
+```python
+def resolve_secure_flag(base_url: str) -> bool:
+    v = (base_url or "").strip()
+    if not v:
+        raise ValueError("api_base_url 未配置（GSC A 层 fail-closed）")
+    scheme = (urlparse(v).scheme or "").lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"api_base_url scheme 非法: {scheme!r}")
+    return scheme == "https"
+```
+⭐⭐ **配套**：⭐⭐ `redirect_uri` 也必须用**同一个**已校验值拼接（⭐⭐ ⛔ 不得再用 `getattr(settings, 'api_base_url', 'http://localhost:8000')` 静默兜底 —— ⭐⭐ 实查 `gsc_auth.py:157/:218` **当前仍是这个写法** ⇒ ⭐⭐ **编排方验收时逐条查**）。
+
+⭐⭐ **⛔ 编排方不代做**（⭐⭐ 代码属 @backend）⇒ ⭐⭐ 编排方只提供**已实跑的取证**（上文输出）＋**可抄修法**。
