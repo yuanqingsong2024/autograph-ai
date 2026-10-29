@@ -978,7 +978,7 @@ allow_credentials = bool(origins) and origins != ["*"]
 | ⭐⭐ 对照 | ⭐⭐ 内容 | ⭐⭐ 期望 | ⭐⭐ 实跑结果 |
 |---|---|---|---|
 | ⭐⭐ 正向① | ⭐⭐ `backend/config-secret.json` ＋ `sk-` + 16位以上随机字母数字（真实样本已用占位化写法，见下） | ⭐⭐ 报红 | ⭐⭐ **报红 ✅**（值命中 + 文件名命中各一条） |
-| ⭐⭐ 正向② | ⭐⭐ `client_secret = "<32位随机串>"` | ⭐⭐ 报红 | ⭐⭐ **报红 ✅** |
+| ⭐⭐ 正向② | ⭐⭐ `client_secret = "<RANDOM_32CHARS>"` | ⭐⭐ 报红 | ⭐⭐ **报红 ✅** |
 | ⭐⭐ 反向① | ⭐⭐ `client_secret = "fake-client-secret"`（@qa 测试桩） | ⭐⭐ 不报红 | ⭐⭐ **不报红 ✅** |
 | ⭐⭐ 反向② | ⭐⭐ `workspace/pricing/gsc-orphan-credentials.md`（PM 决策 47 指定） | ⭐⭐ 不报红 | ⭐⭐ **不报红 ✅** |
 
