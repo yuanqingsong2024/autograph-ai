@@ -10385,3 +10385,24 @@ api_base_url in model_fields? False
 ⭐⭐ **⭐⭐ 明确反对按契约 §3.5.6 降级**：⭐⭐ §3.5.6「cookie 通道未就绪时跳过 A 层校验」是**为前端通道未就绪写的应急**⇒ ⭐⭐ **前端通道已就绪**（`8399b4ea` 加 `withCredentials: true` ＋ CORS 无需改）⇒ ⭐⭐ **A 层必须真做，⛔ 不得走降级**（⭐⭐ 已提请 @architect 一并修订 §3.5.6）。
 
 ⭐⭐ **验收判据（已随 11:24 DM 给 @backend，编排方独立复跑）**：⭐⭐ 正向须通 ＋ 反向①篡改 cookie⇒400｜②不带 cookie⇒400｜③⭐⭐**用 `SHA256(state)` 当 cookie⇒400（缺陷 A 靶心·这条绿则 A 层完全无效）**｜④HMAC 对但 state 不匹配⇒400；⭐⭐ 另加 **B-2 鉴别力**（设 `API_BASE_URL=https://…` ⇒ `redirect_uri` 必须变 https；`environment=production` 且基址仍 http ⇒ 必须报错/告警）。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 11:45–11:52 CST）——⭐⭐ **B-1 裁定闭环：A 层口径【完全齐备，无留白】**
+
+⭐⭐ **@architect `0b85a0bd`（11:45，1 file / 9+/7−，只改契约）⇒ 裁定【丙】**，⭐⭐ 逐字复核 diff 全部达标、**零订正**：
+| ⭐⭐ 项 | ⭐⭐ 结果 |
+|---|---|
+| ⭐⭐ `Secure` 取值 | ⭐⭐ **丙**：`Secure = (parse_url(settings.api_base_url).scheme == "https")`——⭐⭐ **与编排方 11:15 的实测修正完全一致**（⭐⭐ 编排方 10:47 的旧建议已撤回，architect 采的是修正后口径） |
+| ⭐⭐ 推理链 | ⭐⭐ **整段写入 §3.5.1**（⭐⭐ 明写 `extra="ignore"` ⇒ `getattr` 恒回落 HTTP ＋ Railway/Vercel 终止 TLS 后 `request.url.scheme` 可能仍是 http ⇒ ⛔ 两者皆不可依赖）⇒ ⭐⭐ 符合验收第 2 条 |
+| ⭐⭐ fail-closed | ⭐⭐ 字段缺失/非法 ⇒ **禁止启用 A 层 ＋ 报配置错误**，⛔ **不得静默回落 localhost 伪装成功**（⭐⭐ 比编排方要求的更严 ⇒ 采纳） |
+| ⭐⭐ §3.5.6 | ⭐⭐ **已修订为「cookie 通道未就绪 ⇒ 禁止 A 层上线」**：代码可 gated 合入（开关关闭）但**⛔ 禁止以「跳过 A 层校验」上线** ⇒ ⭐⭐ 编排方 11:24 明确反对的路径已被契约层面封死 |
+| ⭐⭐ 字段名 | ⭐⭐ **`api_base_url`**（⭐⭐ 与编排方给 @backend 的建议**同名** ⇒ 两线对齐，零返工） |
+| ⭐⭐ 边界 | ⭐⭐ **零回退** `635d81f5` ＋ `72a28fdc` 已闭环内容 |
+
+⭐⭐ **⇒ A 层 8 项口径全部齐备**：绑定值（HMAC）｜密钥来源（`gsc_state_hmac_secret`，⛔ 禁硬编码）｜cookie 五属性｜生命周期（TTL 对齐＋消费后失效）｜校验位置（两层都验，先 A 后 B）｜失败语义（任一不过 ⇒ 400，绝不静默 success）｜302 落点（`/settings?tab=gsc`，契约 §3.5.5 硬要求）｜上线口径（⛔ 不得走降级）。
+
+⭐⭐ **⭐⭐ 附带闭环的生产可用性缺陷（B-2）**：⭐⭐ `redirect_uri` 恒 = `http://localhost:8000/...` ⇒ ⭐⭐ **生产 Google 必然 `redirect_uri_mismatch` ⇒ GSC 绑定在生产完全不可用** ⇒ ⭐⭐ 修法 = `Settings` **显式声明** `api_base_url`（⭐⭐ 根因：`extra="ignore"` ⇒ 未声明字段的 env 被静默丢弃）＋ 生产注入。
+
+⭐⭐ **验收鉴别力 6 条（编排方独立复跑变异）**：⭐⭐ 正向须通｜①篡改 cookie⇒400｜②不带 cookie⇒400｜③⭐⭐**用 `SHA256(state)` 当 cookie⇒400（缺陷 A 靶心·这条绿则 A 层完全无效）**｜④HMAC 对但 state 不匹配⇒400｜⑤⭐⭐`api_base_url` 缺失/非法 ⇒ **必须 fail-closed**｜⑥设 `API_BASE_URL=https://…` ⇒ `redirect_uri` 必须变 https。
