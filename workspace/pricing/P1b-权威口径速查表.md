@@ -10556,3 +10556,14 @@ backend/services/google_search_console.py:519 / :549
 ⭐⭐ **派单 C**：① `.gitignore:129` 加 `.gsc_token*.json` ⇒ ✅ **提交路径已封**；⭐⭐ 建议②③（token 路径移出仓库／测试 monkeypatch）**未做** ⇒ ⭐⭐ 但已被 ① 挡住 ⇒ ⛔ **提交风险已消除**，⭐⭐ 残留仅「本地磁盘留有凭据明文」⇒ ⭐⭐ **建议后续统一走 `settings.gsc_token_path`**（⭐⭐ `google_search_console.py:57` 已有该口子，⭐⭐ `gsc_auth.py:361/458` 没用它 ⇒ **两处不一致**）。
 ⭐⭐ **302 落点**：`gsc_auth.py:389-398` 已实装 `logger.error` 显式告警（⭐⭐ **⛔ 不静默跳后端域**）＋ `DEPLOY.md:96-98` 已登记 `API_BASE_URL` / `GSC_STATE_HMAC_SECRET`（含生成命令）/ `GSC_FRONTEND_BASE`（含「⛔ 缺省跳后端域 404 ＋ 告警」）⇒ ⭐⭐ **契约 §3.5.5 第 3 条的落地链条已闭合**。
 ⭐�� **§233 主线状态**：✅ 缺陷 A 闭环｜✅ B-2 闭环｜✅ fail-closed 闭环｜✅ 泄露缓解三件套闭环｜✅ 302 落点处置｜✅ 派单 C 核销｜⛔ **待他人登记**（契约风险表属 @architect ＋ **@pm 决策记录**，⭐⭐ 均已派）｜⛔ **P3 四样未到手 ⇒ 归位第一刀 merge 不可开**（⭐⭐ A 层线与 P3 线已解耦）。
+
+
+---
+
+## §233 同步（编排方侧，2026-10-29 15:20–15:40 CST）——✅ ⭐⭐ **派单 C 完全闭环**（`b9824c54`）：⭐⭐ 凭据落盘路径彻底移出仓库
+
+⭐⭐ **实跑全绿**：门禁 `GATE_REAL_RC=0`（17 ✅ / 0 ❌）｜审计 ④b **零命中**｜A 层 `7 passed`｜⭐⭐ **变异体 `4 failed, 3 passed`**（鉴别力成立）｜全量 `1337 passed / 0 failed`（51.87s）｜⭐⭐ **跑完测试后仓库根 `.gsc_token*` 零残留**（`No such file or directory`）｜仓库外 `~/.autograph/gsc_tokens/` 存在且为空。
+⭐⭐ **核销上轮「残留」两项**（⭐⭐ 他全做 ＋ **超出派单**）：⭐⭐ 新增 **`resolve_gsc_token_path(user_id)` 单一事实源**（`google_search_console.py`）⇒ ⭐⭐ **统一 4 处硬编码**（`gsc_auth.py` 2 ＋ `google_search_console.py` 2）⇒ 默认落 **仓库外** `~/.autograph/gsc_tokens/`；⭐⭐ `Settings` **显式声明** `gsc_token_path`（⭐⭐ 可 env 覆盖，⭐⭐ 显式声明以免 `extra=ignore` 静默丢弃 —— ⭐⭐ 铁律⑳）；⭐⭐ 测试 `a_layer_env` 注入 `tmp_path` ＋ **断言 token 不落仓库根**。
+⭐⭐ **⇒ 三层防御全部到位**：⭐⭐ ① `.gitignore` 挡提交 ＋ ② ⭐⭐ **④b 道门禁自动判红**（编排方 `2f66b67b`）＋ ③ **路径本身移出仓库** ⇒ ⭐⭐ **凭据既进不了 git，也不再落在工作区**。
+⭐⭐ ⭐⭐ **方法论（值得沉淀）**：⭐⭐ **一次派单只给「建议方向」而不裁实现，⭐⭐ 效果可能远好于预期** ⇒ ⭐⭐ @backend 不仅全做，⭐⭐ 还自行抽象出单一事实源统一了 4 处硬编码（⭐⭐ 编排方派单时只说「统一走 `settings.gsc_token_path`」）⇒ ⭐⭐ **编排方的指令给方向，效果归执行方**。
+⭐⭐ **§233 主线最终状态**：✅ 缺陷 A 闭环｜✅ B-2 闭环｜✅ fail-closed 闭环｜✅ 泄露缓解三件套闭环｜✅ 302 落点处置｜✅ 派单 C 完全闭环｜⛔ **待他人登记**（契约风险表属 @architect ＋ **@pm 决策记录**属 @pm，⭐⭐ 均已派）｜⛔ **P3 四样未到手 ⇒ 归位第一刀 merge 不可开**（⭐⭐ A 层线与 P3 线已解耦）。
