@@ -1316,3 +1316,60 @@ Secure = (请求 scheme == "https")
 - ⭐⭐ 302 落点：`/settings?tab=gsc`（编排方 09:44 裁）
 
 ⭐⭐ **⏳ 待 @backend 落地**：⭐⭐ A 层实现 ＋ 泄露缓解③（302）＋ ⭐⭐ 验收时须提供 **「绑定值篡改 ⇒ 400」的鉴别力实测**（⭐⭐ 编排方会独立复核，⭐⭐ 要求同 §233 B 层那样的**变异实证**：⭐⭐ 篡改 cookie ⇒ 必须红）。
+
+
+---
+
+## 🔴🔴🔴 第 45 次自我认错 + 编排方独立查证：A 层落地前必须先解决的【两个前置阻断】
+
+> 编排方 2026-10-29 11:05–11:20 CST｜依据：**实跑**（`Settings` 解释器实测 ＋ 全仓 grep ＋ 契约 §3.5.5/§3.5.6 逐字复读）
+
+### 🔴 一、⭐⭐⭐ 撤回我 10:47 的技术意见（`api_base_url` 取 scheme）—— 该建议【不成立】
+
+⭐⭐ 我 10:47 在 DM 里写：「`Secure` 的『请求 scheme』**应以 `settings.api_base_url` / `redirect_uri` 的 scheme 为准**，⛔ 不可照字面取 `request.url.scheme`」。
+
+⭐⭐ **⭐⭐ 实跑证伪（不是推理，是解释器实测）**：
+
+```
+$ PYTHONPATH=<repo>:<repo>/autograph-content-sdk <PY> /tmp/probe_settings.py
+model_config extra = ignore
+has api_base_url attr? False
+getattr default -> http://localhost:8000
+after env API_BASE_URL -> getattr: http://localhost:8000     ← 环境变量被静默丢弃
+api_base_url in model_fields? False
+```
+
+⭐⭐ **事实链（三条独立证据）**：
+1. ⭐⭐ `backend/core/settings.py` 的 `Settings` 类**没有 `api_base_url` 字段**（`model_fields` 不含，`model_config extra = "ignore"`）⇒ **环境变量 `API_BASE_URL` 会被静默丢弃**；
+2. ⭐⭐ `backend/routers/gsc_auth.py:154` 与 `:215` 均写 `getattr(settings, 'api_base_url', 'http://localhost:8000')` ⇒ **恒返回默认 localhost**；
+3. ⭐⭐ ⭐⭐ **全仓 grep：`API_BASE_URL` 只存在于前端（`frontend/.env.production`、`frontend/.env.example`、`frontend/src/config/api.ts`）⇒ 后端侧【根本没有这个配置项】**；`DEPLOY.md:147` 也只列了 `VITE_API_BASE_URL`。
+
+⭐⭐ **⇒ 推论（可复算）**：`redirect_uri` 在**任何环境**都恒为 `http://localhost:8000/api/v1/gsc/callback` ⇒
+- ⭐⭐ **生产 GSC OAuth 根本跑不通**（Google 要求 `redirect_uri` 为 https 且与控制台登记值完全一致）；
+- ⭐⭐ **若 A 层按 `redirect_uri` 的 scheme 取 `Secure`** ⇒ 恒取到 `http` ⇒ **生产 cookie 恒不带 `Secure`** ⇒ **比不设还糟**（等于明示「可被中间人读取」）。
+
+⭐⭐ **⇒ 因此撤回 10:47 的建议，并改为以下口径**（⭐⭐ 这是**新发现的前置阻断**，不是原缺陷）：
+- ⭐⭐ ⛔ **`Secure` 的取值【不得】依赖 `api_base_url` / `redirect_uri`**（两者当前恒为 http）；
+- ⭐⭐ ✅ **`Secure` 应以【请求本身的 scheme】为准**（`request.url.scheme`）——⭐⭐ **这与 @architect `72a28fdc` 契约原文一致**，⭐⭐ 我 10:47 恰恰把正确方向说反了 ⇒ ⭐⭐ **撤回**；
+- ⭐⭐ ⚠️ **但取 `request.url.scheme` 有「反代后看到 http」的已知风险** ⇒ ⭐⭐ 正确解法 = **⭐⭐ 部署侧保证 `X-Forwarded-Proto: https`（Railway 默认注入）＋ 应用侧信任该头**（⭐⭐ 即 `secure = (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"`）⇒ ⭐⭐ **需 @architect 就「`Secure` 取值口径」补一次裁定**（⭐⭐ 因为契约原文写的是「请求 scheme」，⭐⭐ 而「请求 scheme」在反代后到底指什么，⭐⭐ 契约没写死 ⇒ **又是留白** ⇒ 属 @architect，不代裁）。
+
+### 🔴 二、⭐⭐⭐ A 层落地前必须先修的前置阻断：`redirect_uri` 在生产不可用
+
+⭐⭐ **这是独立于 A 层的生产可用性缺陷**（⭐⭐ 编排方 11:12 独立发现，⭐⭐ 与 §233 缺陷 A 不同源）：
+- ⭐⭐ **现状**：`redirect_uri` 恒 = `http://localhost:8000/api/v1/gsc/callback`；
+- ⭐⭐ **后果**：⭐⭐ **生产点击授权链接 → Google 报 `redirect_uri_mismatch`（或拒绝非 https）** ⇒ GSC 绑定功能在生产**完全不可用**；
+- ⭐⭐ **修法方向（不代做，属 @backend）**：⭐⭐ 在 `Settings` 新增 `api_base_url` 字段（`extra` 已是 `ignore` ⇒ **必须显式声明**）+ 生产经环境变量注入（Railway 变量）⇒ **同时 `redirect_uri` 与 `Secure` 才有正确取值**。
+
+### 🔴 三、⭐⭐ 泄露缓解③（302）是【契约硬要求】，不是我编的口径
+
+⭐⭐ 逐字复读契约 §3.5.5 第 3 条：「⭐ **后端消费后 302 到无 state 的落地页**（⭐⭐ 即「302 前 state 在 URL，302 后 URL 无 state」）」⇒ ⭐⭐ **编排方 09:44 裁的落点 `/settings?tab=gsc` 与契约一致** ⇒ ⭐⭐ **可放心施工**，⭐⭐ 落档口径升级为「**契约要求**」而非「编排方建议」。
+
+⭐⭐ **⚠️ 但契约 §3.5.6 写明的降级口径要留意**：⭐⭐ 「`/callback` 在 cookie 通道未就绪时：**跳过 A 层校验**（保留 B 层原子消费）」⇒ ⭐⭐ **⚠️ 若 @backend 直接按 §3.5.6 实现降级跳过 ⇒ A 层等于没做** ⇒ ⭐⭐ **编排方明确反对此路径**（⭐⭐ 契约 §3.5.6 是**为「前端 cookie 通道未就绪」写的应急口径**，⭐⭐ 而前端 cookie 通道**已就绪**：`8399b4ea` 加了 `withCredentials: true`，⭐⭐ 且 CORS 无需改）⇒ ⭐⭐ **A 层必须真做，⛔ 不得走 §3.5.6 降级**。
+
+### 四、⭐⭐ 本轮新增的两条派单（⭐⭐ 不代做）
+
+⭐⭐ **派单 B-1（属 @architect）**：⭐⭐ 裁定「`Secure` 取值口径」——⭐⭐ 选项 **甲** = 信任 `X-Forwarded-Proto`（Railway 默认注入 https）｜**乙** = 只取 `request.url.scheme`（⭐⭐ 反代后可能恒 http ⇒ 生产漏 Secure）｜**丙** = 新增独立配置项（如 `public_base_url`）显式声明 https（⭐⭐ 推荐，⭐⭐ 顺带修好 `redirect_uri`）⇒ ⭐⭐ 要求**把推理链写进契约**供审计复核（⭐⭐ 同 `72a28fdc` 的处理方式）。
+
+⭐⭐ **派单 B-2（属 @backend）**：⭐⭐ 在 `Settings` 显式声明 `api_base_url`（⭐⭐ `extra="ignore"` ⇒ 不声明就永远读不到环境变量）⇒ ⭐⭐ 生产经 Railway 环境变量注入 ⇒ ⭐⭐ **这条修好，`redirect_uri` 与 `Secure` 同时正确**。
+
+⭐⭐ **编排方不动手**：⭐⭐ 代码属 @backend，⭐⭐ 契约裁定属 @architect ⇒ ⭐⭐ 编排方只提供**已实跑取证**（上文实测输出）与**可抄修法**。
