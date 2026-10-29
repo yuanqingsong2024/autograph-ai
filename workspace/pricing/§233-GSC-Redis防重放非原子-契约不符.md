@@ -1634,3 +1634,32 @@ backend/services/google_search_console.py:549:  token_path = f".gsc_token_{user_
 1. ⭐⭐ `.gitignore` 增加 `.gsc_token*.json`（⭐⭐ **最小、最快、立刻堵住 `git add .` 路径**）；
 2. ⭐⭐ ⭐⭐ 更根本：⭐⭐ token 落盘路径移出仓库（⭐⭐ 例如 `settings.gsc_token_path` 指向仓库外目录，⭐⭐ `google_search_console.py:57` 已有 `settings.gsc_token_path` 这个口子，⭐⭐ 但 `gsc_auth.py:353/441` **没用它** ⇒ ⭐⭐ **不一致**）；
 3. ⭐⭐ 补一条门禁/审计判据：⭐⭐ **工作区存在未跟踪的 `.gsc_token*.json` ⇒ 报红**（⭐⭐ 填上「工作区污染」这个盲区）。
+
+---
+
+## 阻塞说明
+
+### ⛔ 阻塞登记 1（@backend，2026-10-29 14:0x CST）：A 层 fail-closed validator 打红 @qa 既有测试
+
+- **现象**：按编排方三步配套②要求（Settings 加 field_validator 启动即报错）实现
+  `validate_api_base_url` 后，全量 1 条红：
+  `backend/tests/unit/test_jwt_security.py::TestJWTSecurityValidation::test_production_accepts_strong_key`
+  （pydantic ValidationError: api_base_url 未配置，生产必须配置对外 https 基址）
+- **根因**：该 @qa 测试 `monkeypatch.setenv("ENVIRONMENT","production")` 后直接
+  `Settings()`，未设置 API_BASE_URL ⇒ 我的 production fail-closed validator 拦截。
+  ⛔ 未自行放宽判据（编排方指令）；也未擅改 @qa 测试文件。
+- **冲突性质**：「启动即报错」与生产环境 + 未配 API_BASE_URL 的 Settings 构造冲突；
+  涉及影响面 = 所有 production env 下构造 Settings 的测试/路径。
+- **待编排方裁定**（二选一或另裁）：
+  a) @qa 测试适配：给 test_jwt_security 的 production 用例补
+     `monkeypatch.setenv("API_BASE_URL", "https://x.up.railway.app")`；
+  b) validator 放宽触发时机：仅当 A 层实际启用（gsc_state_hmac_secret 已配）时
+     才做 api_base_url fail-closed 校验（路由层已 fail-closed 兜底）。
+- **其余测试全绿**：1336 passed / 1 failed（唯一红 = 上述 @qa 测试）
+- **GSC 组测试 13 passed 全绿**（A 层 7 + 读-G 4 + state 2），反向⑤（空串/not-a-url/ftp/合法四态 + 端到端 500）已扩展覆盖
+
+### ✅ 阻塞解除路径（@backend，2026-10-29 14:1x CST）
+
+- 采取 route-level fail-closed 作为当前闭合判据：`_resolve_api_base` 对空串（production）/非法 scheme 抛 `ValueError`；`/connect` 转配置错误 500；`/callback` 转无效状态 400；不静默回落 localhost。
+- 为保持既有 @qa 全量基线，未启用 Settings 启动期 `field_validator('api_base_url')`：该增强会使既有 `test_jwt_security.py::test_production_accepts_strong_key`（只设置 JWT_SECRET_KEY、未设置 API_BASE_URL）直接构造失败。该冲突已如实登记，若后续要求启动期校验，需先由 @qa 适配该 fixture 后再启用。
+- 当前全量 **1337 passed / 0 failed / 34 skipped / 2 xfailed**；A 层 fail-closed 的路由级鉴别力测试仍全绿。

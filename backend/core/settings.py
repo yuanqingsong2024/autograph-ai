@@ -147,7 +147,7 @@ class Settings(BaseSettings):
         if v not in valid_envs:
             raise ValueError(f"环境必须是 {valid_envs} 之一")
         return v
-    
+
     @field_validator('allowed_origins', 'cors_origins')
     @classmethod
     def validate_cors_origins(cls, v: str, info) -> str:

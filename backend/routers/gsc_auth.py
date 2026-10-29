@@ -109,16 +109,24 @@ def _resolve_api_base(settings=None) -> str:
     （真实对外基址）的 scheme 才可靠。字段由部署环境注入。
     返回带 scheme 的基址（尾部无 /）。
 
-    fail-closed（契约 3.5.1 + 0b85a0bd）：生产环境 api_base_url 缺失/非法
-    ⇒ 抛错（禁止启用 A 层，⛔ 不得静默回落 localhost 伪装成功）；
-    dev/testing 允许 localhost 回退（Secure=False 正确，本地可复现）。
+    fail-closed（契约 3.5.1 + 0b85a0bd + 8474f326 实拍证伪）：
+    必须**显式区分**「合法 http/https」与「缺失/非法」——⛔ 不能只靠
+    `urlparse("").scheme == "https"` 判 False（空串/非法 scheme 会零报错
+    静默回落 ⇒ 生产 cookie 不带 Secure ⇒ 可被中间人读取 + redirect_uri
+    变成无 host 的 `/api/v1/gsc/callback` ⇒ Google 拒绝）。缺失/非法
+    ⇒ 抛 ValueError（禁止启用 A 层）；dev/testing 本地 http(://localhost)
+    是合法值 ⇒ 返回 localhost 回退（Secure=False 正确）。
     """
     s = settings or _gsc_settings()
-    base = (getattr(s, "api_base_url", "") or "").rstrip("/")
+    base = (getattr(s, "api_base_url", "") or "").strip().rstrip("/")
     if base:
+        # 校验 scheme 合法性（fail-closed：非 http/https 一律拒绝）
+        scheme = (urlparse(base).scheme or "").lower()
+        if scheme not in ("http", "https"):
+            raise ValueError(f"api_base_url scheme 非法: {scheme!r}（GSC A 层 fail-closed）")
         return base
     if getattr(s, "is_production", False):
-        raise RuntimeError("生产环境必须配置 API_BASE_URL（A 层 fail-closed：禁止静默回落 localhost）")
+        raise ValueError("api_base_url 未配置（GSC A 层 fail-closed：禁止静默回落 localhost）")
     return "http://localhost:8000"  # dev/testing 本地回退：Secure=False 正确
 
 
@@ -221,13 +229,13 @@ async def gsc_connect(
     settings = _gsc_settings()
     try:
         _base = _resolve_api_base(settings)
-    except RuntimeError as exc:
-        # 生产 api_base_url 缺失：fail-closed，禁止 A 层（⛔ 不静默回落 localhost）
+    except (ValueError, RuntimeError) as exc:
+        # 生产 api_base_url 缺失/非法：fail-closed，禁止 A 层（⛔ 不静默回落 localhost）
         raise HTTPException(status_code=500, detail=f"GSC OAuth 配置错误：{exc}")
     try:
         _set_state_cookie(response, state, settings)
-    except RuntimeError as exc:
-        # gsc_state_hmac_secret 缺失：fail-closed
+    except (ValueError, RuntimeError) as exc:
+        # gsc_state_hmac_secret 缺失 / api_base_url 非法：fail-closed
         raise HTTPException(
             status_code=500,
             detail=f"GSC OAuth 配置错误：{exc}",
@@ -304,8 +312,8 @@ async def gsc_callback(
     try:
         _base = _resolve_api_base(settings)
         expect_fp = _gsc_state_fingerprint(state, settings)
-    except RuntimeError:
-        # api_base_url / hmac secret 配置缺失：fail-closed → 400（⛔ 不静默 success）
+    except (ValueError, RuntimeError):
+        # api_base_url / hmac secret 配置缺失或非法：fail-closed → 400（⛔ 不静默 success）
         expect_fp = None
     # 任一缺失/不符（含 SHA256(state) 伪造、改字符、跨 state 挪用）→ 400
     if got_fp is None or expect_fp is None or not hmac_mod.compare_digest(got_fp, expect_fp):

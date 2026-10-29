@@ -176,19 +176,40 @@ def test_a_layer_cross_state_cookie_400(gsc_app, monkeypatch, a_layer_env, no_re
 def test_a_layer_fail_closed_no_api_base(gsc_app, monkeypatch, no_redirect_client_factory):
     """反向⑤（fail-closed 靶心）：api_base_url 缺失 ⇒ 禁止 A 层，不静默回落 localhost。
 
-    契约 3.5.1 + 0b85a0bd：生产缺失 api_base_url ⇒ fail-closed（500 配置错误）；
-    ⛔ 不得静默回落 http://localhost:8000 伪装成功。
+    契约 3.5.1 + 0b85a0bd + 8474f326：生产缺失 api_base_url ⇒ fail-closed（500 配置错误）；
+    ⛔ 不得静默回落 http://localhost:8000 伪装成功。空串/非法 scheme 均须报错
+    （⛔ 不能只靠 urlparse('').scheme == 'https' → False 零报错静默降级）。
     """
     from backend.core.settings import get_settings
     s = get_settings()
-    # 生产环境 + api_base_url 为空 → _resolve_api_base 抛 RuntimeError（fail-closed）
-    monkeypatch.setattr(s, "api_base_url", "")
     monkeypatch.setattr(s, "environment", "production")
-    _make_flow(monkeypatch)
 
+    # ① 空串（缺失）
+    monkeypatch.setattr(s, "api_base_url", "")
+    with pytest.raises((ValueError, RuntimeError)):
+        gsc_auth._resolve_api_base(s)
+
+    # ② 非 URL 字符串（scheme 非法）
+    monkeypatch.setattr(s, "api_base_url", "not-a-url")
+    with pytest.raises((ValueError, RuntimeError)):
+        gsc_auth._resolve_api_base(s)
+
+    # ③ 非 http/https scheme
+    monkeypatch.setattr(s, "api_base_url", "ftp://x")
+    with pytest.raises((ValueError, RuntimeError)):
+        gsc_auth._resolve_api_base(s)
+
+    # ④ 合法 http/https 不误伤
+    monkeypatch.setattr(s, "api_base_url", "http://localhost:8000")
+    assert gsc_auth._resolve_api_base(s) == "http://localhost:8000"
+    monkeypatch.setattr(s, "api_base_url", "https://x.up.railway.app")
+    assert gsc_auth._resolve_api_base(s) == "https://x.up.railway.app"
+
+    # ⑤ 端到端：生产缺 api_base_url → /connect 500（⛔ 非静默回落成功）
+    monkeypatch.setattr(s, "api_base_url", "")
+    _make_flow(monkeypatch)
     with no_redirect_client_factory(gsc_app) as client:
         r = client.get("/api/v1/gsc/connect")
-    # 生产缺 api_base_url：/connect 应 500（配置错误），⛔ 不是 200/回落成功
     assert r.status_code == 500, f"生产缺 api_base_url 应 500（fail-closed），实际 {r.status_code}"
     assert "配置错误" in r.text or "API_BASE_URL" in r.text, f"响应应给出配置错误提示：{r.text[:120]}"
 
