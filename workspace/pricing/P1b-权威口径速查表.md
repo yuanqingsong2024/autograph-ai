@@ -10858,3 +10858,54 @@ static_pending == 0  ∧  runtime_pairs == 0  ∧  intersection == 0
 1. ⭐⭐ **第一次 GSC 变异无效**：`replace("get_gsc_client_for_user", "get_default_gsc_client", 1)` 命中的是 **line 361 的 import 名**，⭐⭐ 而**调用点 line 385 未变** ⇒ ⭐⭐ 探针正确判 0 ⇒ ⭐⭐ **是我的变异选错位置，不是探针缺陷** ⇒ ⭐⭐ **教训：变异必须改【判据真正读取的那个节点】**，⭐⭐ 改 import 名 ≠ 改调用点。
 2. ⭐⭐ **第一次 `statistics.py` 变异无效**：替换串写成带逗号+换行的多行形态，⭐⭐ 而真实签名是**单行** `async def health_check(current_user: dict = Depends(get_current_user)):` ⇒ ⭐⭐ 替换**零命中** ⇒ ⭐⭐ **「变异后仍绿」不能当证据** ⇒ ⭐⭐ **必须先断言 `mut != orig`（变异命中）再跑**，⭐⭐ 并在报告里给出「变异命中: True」。
 ⭐⭐ ⇒ ⭐⭐ **补一条铁律：⭐⭐ 每次变异都要同时报告【变异命中】与【变异后判定值】，两者缺一则该次变异不构成证据。**
+
+
+### 七、⭐⭐⭐⭐ 旧单 `dm_backend_g189.md`（§190 零鉴权 11 批）核销 ＋ 【发现 1 个真缺陷：测试自建宇宙前缀错】
+
+⭐⭐ **一、旧单核销（04:35 发出，@backend 05:22 回执 `settled`）**
+- ⭐⭐ **11/11 批次提交全在祖先链** ✅：`404a2ed3`(①crawler 11) / `b3ea105b`(②ai_models 6) / `5e008acc`(③data_collection 6) / `e7c787be`(④versions 6) / `c5e5922e`(⑤main 2) / `ec5d0453`(⑥config_modules/system 3) / `e5513a3e`(⑦api_config 4) / `1eb8dac3`(⑧ai_generation 1) / `dda02b27`(⑨generic 1) / `6d2bffd8`(⑩temp_results 1) / `a6521d9d`(⑪usage_and_cost 1)
+- ⭐⭐ 他自报「剩余 B 类 15 条（ai/providers 10 + cost-stats 3 + gsc 2）」⇒ ⭐⭐ **编排方 20:55 实跑当前态**：⭐⭐ `ai_providers` **13/13**、`usage_and_cost` **13/13**、`gsc_auth` **6/6** 全部带鉴权 ⇒ ⭐⭐ **B 类已全清**（⭐⭐ 他那句是 05:22 的旧快照）⇒ ⭐⭐ **零鉴权线 0 待处置**
+- ⭐⭐ ⇒ ⭐⭐ **g189 旧单完全闭环，无遗留、无新派单**
+
+⭐⭐⭐⭐ **二、他主动明示的两处「测试适配」—— 独立复核结论**
+⭐⭐ 他在 commit message 里**主动**写明改了两个测试文件并给了根因（⭐⭐ 诚实，可采信）⇒ 编排方逐条实证：
+
+| 适配 | 复核结论 |
+|---|---|
+| `test_system_routes.py` | ✅ **无缺陷**。用**真实 `main.app`** ⇒ 路径对（生产实测 `/api/system/info`、`/api/health`、`/` 均存在）；override 键 `backend.middleware.auth_middleware.get_current_user` 与 `main.py` 的 import（**单路径**）同对象 ⇒ ✅ 键对；`yield` 后 `pop` ⇒ **顺序无关性实证**：单独跑 / system 先 / publishing 先 / §181 先 四种组合**全绿** ⇒ 无污染 |
+| `test_data_collection_routes.py` | 🔴⭐⭐⭐ **真缺陷：自建宇宙前缀与生产不一致**（详见下） |
+
+⭐⭐⭐⭐⭐ **三、真缺陷：`test_data_collection_routes.py` 的请求路径在生产中【不存在】**
+⭐⭐ **实锤（编排方实跑，非推断）**：
+```
+# 生产真实注册路径（backend.main 实跑枚举）⇒ 全部带 /api/v1
+/api/v1/data-collection/platforms、/collect-url、/cost-estimate、/cost-stats、
+/crawler/status、/platforms、/services/status …（共 29 条，无一条缺 /v1）
+
+# 该测试自建 app：app.include_router(data_collection.router, prefix="/api/data-collection")
+# 编排方实跑同一 app：
+/api/data-collection/platforms      -> 200   ← 自造宇宙里存在
+/api/v1/data-collection/platforms   -> 404   ← 生产前缀在这个 app 里不存在
+```
+⭐⭐ ⇒ ⭐⭐⭐ **该文件 11 处请求全部打 `/api/data-collection`（缺 `/v1`）⇒ 它们测的路由在生产里【不存在】⇒ 该文件对生产零覆盖 ⇒ 它的「11 passed」是【自建宇宙假绿】**
+⭐⭐ ⚠️ 但**被测代码是真代码**（`data_collection.router` 真实对象）⇒ ⭐⭐ **只错在前缀这一处**，⭐⭐ 不是测试逻辑错误。
+⭐⭐ ⚠️ ⇒ ⭐⭐ **同时说明：这 11 条路由在【生产路径】下从未被本文件验证过** ⇒ ⭐⭐ 尤其 `@backend` 批次③刚给这 6 条加了鉴权，⭐⭐ **加鉴权后的生产路径行为无集成回归**。
+
+⭐⭐⭐⭐⭐⭐ **四、可抄修法（⭐⭐ 编排方已逐字实跑 ⇒ 副本 `11 passed` ✅）**
+⭐⭐ 改动只有两处形态：
+```python
+# ① 第 147 行：prefix 加 /v1
+-    app.include_router(data_collection.router, prefix="/api/data-collection")
++    app.include_router(data_collection.router, prefix="/api/v1/data-collection")
+# ② 全文 11 处请求路径加 /v1
+-    "/api/data-collection/platforms"          →  "/api/v1/data-collection/platforms"
+-    "/api/data-collection/services/status"    →  "/api/v1/data-collection/services/status"
+-    "/api/data-collection/crawler/status"     →  "/api/v1/data-collection/crawler/status"
+-    "/api/data-collection/cost-stats"         →  "/api/v1/data-collection/cost-stats"
+#    以及 4 处 POST（collect / collect-url / cost-estimate / collect-url 等）
+```
+⭐⭐ **编排方实证过程（可复核）**：⭐⭐ 复制该文件为**临时副本**（⭐⭐ 文件名用正常名，⭐⭐ **不要点开头**）⇒ 应用上述改动 ⇒ `pytest` ⇒ **RC=0，11 passed** ⇒ ⭐⭐ **临时副本已删除** ⇒ ⭐⭐ **原文件编排方一个字都没改**。
+⭐⭐ ⇒ ⭐⭐ **判别力自证（仍须 @qa 做，编排方会复跑）**：⭐⭐ 修完后**临时摘掉** `data_collection.get_supported_platforms` 的 `Depends(get_current_user)` ⇒ 该文件里对应请求应拿到 **401**（⭐⭐ 因为 override 键 `data_collection.get_current_user` 会失效 ⇒ 真实鉴权生效）⇒ ⭐⭐ **这才是该文件应有的鉴别力**（⭐⭐ 当前它 override 身份 ⇒ 对「有无鉴权」零鉴别力 ⇒ ⭐⭐ 属**判据分层**的正常状态，但**前缀修好后它至少能证明生产路径可达**）。
+
+⭐⭐⚠️ **五、编排方本轮又踩一次「变异不构成证据」的坑（⭐⭐ 已在 skill 固化）**：
+⭐⭐ 变异①「把 6 条路由的 `current_user: dict = Depends(get_current_user)` **整段删掉**」⇒ ⭐⭐ **函数体随即 NameError**（`current_user` 未定义）⇒ pytest **collection error（RC=2）** ⇒ ⭐⭐ **该次变异无判别意义**（不是「仍绿」，是**根本没跑起来**）⇒ ⭐⭐ 改用**挂恒返身份的假依赖**（`Depends(_noop_user)`）⇒ ⭐⭐ 路由不再强制鉴权但业务代码仍能跑 ⇒ ⭐⭐ **19 条测试全部仍绿** ⇒ ⭐⭐ 结论 = 「这两份集成测试对『路由是否强制鉴权』零鉴别力」⇒ ⭐⭐ **但这不是缺陷**（⭐⭐ 它们的断言目标是业务行为；⭐⭐ 鉴权由门禁第 ⑦ 道 ＋ §181 的 5 条 401 回归守住）⇒ ⭐⭐ **属判据分层，不是回归缺口**。
