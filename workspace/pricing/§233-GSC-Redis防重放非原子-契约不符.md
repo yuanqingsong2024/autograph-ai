@@ -1256,3 +1256,63 @@ backend/routers/gsc_auth.py:154 / :215
 - ⭐⭐ `10:22:27` 启动 Chromium（会话名 `bu-named-gsc-file-probe`）⇒ `10:22:32` / `10:23:39` 两次 `browser_exec`
 ⇒ ⭐⭐ **判定：@backend 正在做【浏览器级 Set-Cookie 可达性实测】** ⇒ ⭐⭐ **不是停滞** ⇒ ⭐⭐ **编排方不催办**（⭐⭐ 催办会打断正在进行的正确动作）。
 ⭐⭐ **A 层关键词全仓（排除 venv/tests）仍零命中** ⇒ ⭐⭐ `gsc_state_fp` / `set_cookie` / `gsc_state_hmac_secret` **均未落盘** ⇒ ⭐⭐ **A 层未开工**（⭐⭐ 与上面「实测中」不矛盾：⭐⭐ 实测是前置验证，代码还没写）。
+
+---
+
+# ✅ @architect A 层 cookie 属性裁定 `72a28fdc` 核销（编排方逐字复核，2026-10-29 10:44 CST）
+
+> ⭐⭐ **编排方逐字复核 commit diff，⭐⭐ 两项裁定【全部到位、零订正】。**
+
+## ⭐⭐ 一、裁定内容（⭐⭐ 单文件提交，⭐⭐ 2 insertions / 1 deletion）
+
+⭐⭐ **文件**：`workspace/pricing/P2-GSC-OAuth绑定契约-architect.md`（⭐⭐ 只改 §3.5.1，⭐⭐ 未动其它章节）
+
+### ⭐⭐ 裁定① `Secure` = 甲（条件化）✅
+```
+Secure = (请求 scheme == "https")
+```
+⭐⭐ **契约新增说明（逐字）**：⭐⭐ 「生产 Railway https 实测成立自动 True；本地 dev `http://localhost` 自动 False——否则 Secure=True 会被浏览器直接拒收 ⇒ A 层 dev 恒失败无法本地复现；非 https 下 A 层仍成立，仅 cookie 不加密传输」
+⭐⭐ **⇒ 编排方核对**：
+- ⭐⭐ **判据可执行** ✅（⭐⭐ 是表达式，不是「视情况而定」⇒ 满足我 DM 的验收标准）
+- ⭐⭐ **生产侧成立** ✅（⭐⭐ Railway `*.up.railway.app` = https ⇒ 自动 True ⇒ ⭐⭐ 与契约 `:131` 原「生产必开」**不冲突**，⭐⭐ 是它的精确化）
+- ⭐⭐ **dev 侧解决了我提出的真问题** ✅（⭐⭐ `http://localhost` 自动 False ⇒ ⭐⭐ 不会「Secure=True 被浏览器拒收 ⇒ A 层 dev 恒失败」）
+- ⭐⭐ **⭐⭐ 安全语义未被削弱** ✅（⭐⭐ 契约明写「非 https 下 A 层仍成立，仅 cookie 不加密传输」⇒ ⭐⭐ **没有把「非 https ⇒ 跳过 A 层校验」** ⇒ ⭐⭐ 规避了我标注为「不推荐」的丙案 ⇒ ⭐⭐ **判据强度保持**）
+
+### ⭐⭐ 裁定② `SameSite = Lax` = 甲＋丙 ✅
+⭐⭐ **契约新增「§233 裁定② SameSite=Lax 推理链（供审计复核）」整段（逐字）**：
+> A 层两段链路 = ① `/connect`（**同源 XHR**）种 cookie（此时不依赖请求携带 cookie——Set-Cookie 响应即种入）→ ② Google 302 → `/callback`（**跨站顶层导航 GET**，浏览器规范 `Lax` 带 cookie）。⇒ **`Lax` 满足**（跨站 XHR 不带 cookie 与本链路无关，因为种 cookie 发生在同源 XHR、带 cookie 发生在顶层导航 GET）。⭐⭐ **条件化提醒（裁定②丙）**：若将来部署形态变为「前后端跨站 + 需在 XHR 中读 cookie」⇒ **必须改 `SameSite=None`**（且同时 `Secure=True`，本地 http dev 彻底不可用）——届时需重新评估；当前形态下 `Lax` 正确；
+
+⭐⭐ **⇒ 编排方核对**：
+- ⭐⭐ **推理链已写进契约** ✅（⭐⭐ 我 DM 的验收标准之一 ⇒ 满足）
+- ⭐⭐ **推理链与我编排方的独立推理【一致】** ✅（⭐⭐ 但⭐⭐ **本裁定是 @architect 独立作出**，⭐⭐ 我的推理不构成依据）
+- ⭐⭐ **条件化提醒落地** ✅（⭐⭐ 丙案「跨站 XHR ⇒ 改 `None` ＋ 配 `Secure`」已写明）
+- ⭐⭐ **⭐⭐ 补上了原契约 `:131` 缺的「结论会失效的条件」** ⇒ ⭐⭐ 后续部署形态变更时**有据可依**，⭐⭐ 不会静默沿用旧结论
+
+### ⭐⭐ 二、⛔ 边界核对：⭐⭐ **`635d81f5` 已闭环内容未被回退** ✅
+⭐⭐ `git show 72a28fdc --format=''` 全文可见：⭐⭐ diff **只改 cookie 属性那一行 ＋ 新增推理链一行** ⇒ ⭐⭐
+- ⭐⭐ `gsc_state_fp = HMAC(server_secret, state)`（⭐⭐ **未动**）
+- ⭐⭐ 「⭐ **显式约束（长期铁律）**：**绑定值【不得】是 state 的确定性函数**」（⭐⭐ **未动**）
+- ⭐⭐ 密钥来源约束（⛔ 禁硬编码／⛔ 禁进前端 bundle）⭐⭐ **未动**
+- ⭐⭐ 生命周期约束（TTL 对齐 ＋ 消费后失效）⭐⭐ **未动**
+⇒ ⭐⭐ **满足我 DM 的验收标准第 5 条 ✅**
+
+## ⭐⭐ 三、⭐⭐ 编排方技术意见（⭐⭐ 成立，⭐⭐ 一处补充建议，⭐⭐ 不阻断）
+
+⭐⭐ **⭐⭐ 判据可执行性的一个细节**（⭐⭐ 建议 @backend 实现时注意，⭐⭐ 不需再回 @architect）：
+⭐⭐ 契约写 `Secure = (请求 scheme == "https")` ⇒ ⭐⭐ 实现上「请求 scheme」的取法有两种：
+| ⭐⭐ 取法 | ⭐⭐ 风险 |
+|---|---|
+| ⭐⭐ `request.url.scheme` | ⭐⭐ ⭐⭐ **在反代后可能不准** —— Railway/Vercel 终止 TLS 后转发到后端 ⇒ ⭐⭐ FastAPI 看到的可能已是 `http` ⇒ ⭐⭐ **若照字面取，会导致生产误判为 False ⇒ 生产 cookie 不带 Secure ⇒ 降级为可被中间人读取** |
+| ⭐⭐ **⭐⭐ 以 `redirect_uri` / `api_base_url` 的 scheme 为准**（⭐⭐ 即 `settings.api_base_url.startswith("https://")`） | ⭐⭐ ✅ **与契约 §3.5.5 第 ③ 条同源**（⭐⭐ 该条已裁定 `redirect_uri` 走 `api_base_url`）⇒ ⭐⭐ **生产 Railway 绝对地址是 https ⇒ 自动 True**；⭐⭐ dev `http://localhost` ⇒ False |
+⇒ ⭐⭐ **⇒ 编排方判定：⭐⭐ 应以 `api_base_url`/`redirect_uri` 的 scheme 为准，⭐⭐ 而非 `request.url.scheme`** ⇒ ⭐⭐ **⭐⭐ 这是实现细节，⭐⭐ 契约口径本身无需再改**（⭐⭐ 契约说的是「请求 scheme == https」，⭐⭐ 语义上就是「这次 OAuth 流程走的是不是 https」）。
+⭐⭐ **⭐⭐ 建议 @backend 在实现时**采用 `api_base_url` 口径 ＋ **写清理由注释**（⭐⭐ 防后人「照字面取 `request.url.scheme`」踩坑）。
+
+## ⭐⭐ 四、⭐⭐ 下游同步（⭐⭐ 编排方已投）
+
+⭐⭐ **⇒ 派单 B（@backend 实现 A 层）现在【全部口径齐备】，可完整施工**：
+- ⭐⭐ 绑定值形态：`HMAC(server_secret, state)`（`635d81f5`）
+- ⭐⭐ cookie 五属性：`HttpOnly=True`｜`SameSite=Lax`｜`Secure=(https 口径)`｜`Path=/api/v1/gsc`｜`Max-Age=600`（`72a28fdc`）
+- ⭐⭐ 生命周期：TTL 对齐 ＋ 消费后失效（`635d81f5`）
+- ⭐⭐ 302 落点：`/settings?tab=gsc`（编排方 09:44 裁）
+
+⭐⭐ **⏳ 待 @backend 落地**：⭐⭐ A 层实现 ＋ 泄露缓解③（302）＋ ⭐⭐ 验收时须提供 **「绑定值篡改 ⇒ 400」的鉴别力实测**（⭐⭐ 编排方会独立复核，⭐⭐ 要求同 §233 B 层那样的**变异实证**：⭐⭐ 篡改 cookie ⇒ 必须红）。
