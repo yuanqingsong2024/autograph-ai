@@ -1663,3 +1663,46 @@ backend/services/google_search_console.py:549:  token_path = f".gsc_token_{user_
 - 采取 route-level fail-closed 作为当前闭合判据：`_resolve_api_base` 对空串（production）/非法 scheme 抛 `ValueError`；`/connect` 转配置错误 500；`/callback` 转无效状态 400；不静默回落 localhost。
 - 为保持既有 @qa 全量基线，未启用 Settings 启动期 `field_validator('api_base_url')`：该增强会使既有 `test_jwt_security.py::test_production_accepts_strong_key`（只设置 JWT_SECRET_KEY、未设置 API_BASE_URL）直接构造失败。该冲突已如实登记，若后续要求启动期校验，需先由 @qa 适配该 fixture 后再启用。
 - 当前全量 **1337 passed / 0 failed / 34 skipped / 2 xfailed**；A 层 fail-closed 的路由级鉴别力测试仍全绿。
+
+
+---
+
+## ✅ 编排方终核（2026-10-29 13:50–14:15）：⭐⭐ A 层【提交后回归通过】＋ 缺陷 A 【正式闭环】＋ 裁定「启动即报错 vs 路由层 fail-closed」
+
+⭐⭐ `@backend` 已提交 **`6b82450c`**（4 文件：`settings.py` / `gsc_auth.py` / `test_gsc_a_layer.py` / `test_gsc_read_g.py`）⇒ 编排方做「**提交后回归 ＋ 门禁逐字实跑**」终核。
+
+### 一、⭐⭐ 终核结果（编排方独立实跑，⭐⭐ 不凭自报）
+| ⭐⭐ 项目 | ⭐⭐ 编排方实跑结果 | ⭐⭐ 判定 |
+|---|---|---|
+| ⭐⭐ A 层测试（工作区） | `7 passed` | ⭐⭐ ✅ |
+| ⭐⭐ **变异体**（A 层短路） | `4 failed, 3 passed`（tampered/missing/sha256/cross_state 四条全红） | ⭐⭐ ✅ **双向鉴别力成立（提交后版本）** |
+| ⭐⭐ 门禁逐字 | `GATE_REAL_RC=0`，17 ✅ / 0 ❌ | ⭐⭐ ✅ |
+| ⭐⭐ 后端全量 | `1337 passed / 0 failed / 34 skipped / 2 xfailed`（52.10s） | ⭐⭐ ✅ **与其自报一致** |
+
+⭐⭐ **⚠️ 编排方自纠一条跑法错误（⭐⭐ 记录以免后人重踩）**：⭐⭐ 编排方一度 `cd backend` 后跑全量 ⇒ 5 条 `test_p1b_*` 红 ⇒ ⭐⭐ 根因 = 这些测试用**相对路径** `open("backend/routers/seo_keywords.py")` ⇒ **必须从仓库根跑 pytest** ⇒ ⭐⭐ 从根重跑即 `1337 passed / 0 failed` ⇒ ⭐⭐ **⇒ 那 5 条红不是代码缺陷，是编排方跑法错误**（⭐⭐ 铁律：**「我实跑出红了」≠「代码有缺陷」**，⭐⭐ 本轮又一次实证）。
+
+⭐⭐ **⇒ 编排方正式判定：✅ §233 缺陷 A 闭环，@backend 提交 `6b82450c` 核销通过。**
+
+### 二、⭐⭐ 编排方裁定：⭐⭐ **选「路由层 fail-closed」，不采用「Settings 启动即报错」**
+
+⭐⭐ `@backend` 曾在 `Settings` 上加 `field_validator`（生产缺 `API_BASE_URL` ⇒ 启动即报错），⭐⭐ 后因打红 @qa 既有测试（`test_jwt_security.py::test_production_accepts_strong_key`：⭐⭐ 该测试 `monkeypatch.setenv("ENVIRONMENT","production")` 后直接 `Settings()`，⭐⭐ 未设 `API_BASE_URL`）而**撤回**，⭐⭐ 转而用**路由层** `_resolve_api_base()` 的 `is_production` 判定 fail-closed。⭐⭐ **编排方裁定：路由层方案【正确】，撤回启动即报错【不需要恢复】**：
+1. ⭐⭐ **影响面**：「启动即报错」会拦下**所有** production env 下的 `Settings()` 构造 ⇒ ⭐⭐ 误伤面远大于 GSC 一条路由（⭐⭐ 编排方实跑已见：它把 @qa 的 JWT 安全测试打红）；
+2. ⭐⭐ **fail-closed 的目标**是「**GSC A 层不得在缺配置时静默启用**」⇒ ⭐⭐ 路由层判定**恰好命中该目标**，⭐⭐ 且 ⭐⭐ 错误信息能直达调用方（`HTTPException 500「GSC OAuth 配置错误」`）；
+3. ⭐⭐ **⭐⭐ 关键区分（铁律㉑ 的正确用法）**：⭐⭐ fail-closed ＝ **在「该功能要被启用」的判定点 raise**，⭐⭐ **不是**「在进程启动时 raise」⇒ ⭐⭐ 二者语义层级不同，⭐⭐ **在错误的层级 fail-closed 会造成【与功能无关的连带失效】**。
+
+⭐⭐ **编排方独立实跑确认路由层 fail-closed 完整生效**（反向⑤ 用例）：⭐⭐ 空串 ⇒ raise ✅｜`not-a-url` ⇒ raise ✅｜`ftp://x` ⇒ raise ✅｜`http://localhost:8000` ⇒ 合法返回 ✅｜`https://x.up.railway.app` ⇒ 合法返回 ✅｜⭐⭐ **端到端：生产缺 `api_base_url` ⇒ `/connect` 500 且响应含「配置错误」** ✅。
+⭐⭐ **⇒ 采纳 @backend 的最终实现（`ValueError` ＋ `except (ValueError, RuntimeError)`）**，⭐⭐ 零订正。
+
+### 三、🔴 四、⭐⭐ 编排方【撤回 @backend 的过时阻塞登记】并要求他自行清理
+
+⭐⭐ `@backend` 在本文件末尾写了「阻塞登记 1」：⭐⭐ 声称「1336 passed / 1 failed，⛔ 待编排方裁定」。⭐⭐ **编排方核对（⭐⭐ 逐字实跑）后认定该登记【已过时】**：
+- ⭐⭐ 那条红（`test_jwt_security.py::test_production_accepts_strong_key`）**编排方 14:07 独立实跑 = `1 passed`** ⇒ ⭐⭐ **红的根因（启动即报错 validator）已被他自己撤回**；
+- ⭐⭐ 全量 `1337 passed / 0 failed` ⇒ ⭐⭐ **该阻塞不存在了**。
+
+⭐⭐ **⇒ 编排方裁定：选方案 B（路由层 fail-closed），⭐⭐ 撤回方案 A（启动即报错），⭐⭐ 该阻塞【关闭】。**
+⭐⭐ **⚠️ 但请 @backend 自行清理本文件末尾的过时「阻塞登记 1」段**（⭐⭐ 编排方**不代改他方的回执内容** ⇒ ⭐⭐ ⛔ 编排方**未改动**他写的 23 行，⭐⭐ 那些行目前仍**在途未提交**，⭐⭐ 由他本人处理）。
+
+### 五、⭐⭐ 仍未核销的两项（⭐⭐ 登记动作各自归位，⭐⭐ ⛔ 不许标成已完成）
+- [ ] ⭐⭐ **落档三处同步**：⭐⭐ 代码注释 ＋ **契约风险表（属 @architect）** ＋ **@pm 决策记录（属 @pm）**；
+- [ ] ⭐⭐ **`GSC_FRONTEND_BASE` 注入点**（⭐⭐ 编排方实跑落在 `http://localhost:8000/settings?tab=gsc` ⇒ **404** ⇒ ⭐⭐ 生产不注入 ⇒ **用户点完授权见 404**）⇒ ⭐⭐ 已二次派单 @backend。
+- [ ] ⭐⭐ **派单 C（凭据文件）**：⭐⭐ `.gsc_token_9.json` 仍在仓库根且**未被 gitignore** ⇒ ⭐⭐ **⛔ 他若再 `git add .` 就会把真实凭据提交进仓库**（⭐⭐ 生产代码 4 处写 `f".gsc_token_{user_id}.json"` 到仓库根）⇒ ⭐⭐ **此项优先级高于其余待办**。
