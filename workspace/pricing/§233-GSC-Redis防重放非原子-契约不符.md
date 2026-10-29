@@ -955,3 +955,94 @@ allow_credentials = bool(origins) and origins != ["*"]
 - ⭐⭐ ⭐⭐ **`_CONSUME_OAUTH_STATE_LUA` 每次调用都重新传脚本文本**（⭐⭐ 非 `EVALSHA`/`register_script`）⇒ ⭐⭐ 性能上每请求一次脚本传输，⭐⭐ **可接受但非最优**（⭐⭐ 记录为技术债，⭐⭐ 不阻断）。
 
 ⭐⭐ **⭐⭐ 结论**：⭐⭐ B 层修法（Lua）**已实锤有效且鉴别力成立**；⭐⭐ 但**文件仍在途未提交** ⇒ ⭐⭐ 编排方**不代为提交**（⭐⭐ 铁律⑨）。
+
+---
+
+# 🔴🔴 编排方侧【两处门禁/全量红】已定位并修复（2026-10-29 08:56–09:05 CST）
+
+> ⭐⭐ **本段为编排方亲自动手修（归属 orchestrator 的资产），⭐⭐ 与 §233 的三方派单线无关。**
+
+## ⭐⭐ 一、⭐⭐ 门禁第②道「定价事实源审计」红 2 处 —— **两处均为假阳性**，⭐⭐ 已修
+
+### ⭐⭐ 1a、敏感串命中：`backend/tests/unit/test_gsc_read_g.py` 的 `client_secret = "fake-client-secret"`
+- ⭐⭐ **命中机制**：`SECRET_PATTERNS` 的 `(?i)secret\s*=\s*["']([^"']{8,})` 命中该行；⭐⭐ `_classify_hit` 取捕获组 `fake-client-secret` 送 `_is_placeholder` ⇒ ⭐⭐ **判为「非占位符」⇒ 报红**。
+- ⭐⭐ **为什么是假阳性**：`fake-` 前缀是**测试桩惯用值**，⭐⭐ 语义上与既有 `dummy` / `placeholder` / `example` 完全同类 ⇒ ⭐⭐ **占位符特征清单漏了它**。
+- ⭐⭐ **修法**：`PLACEHOLDER_PATTERNS` 并入 `fake[_-]` / `test[_-]` / `sample[_-]`。
+
+### ⭐⭐ 1b、文件名命中：`workspace/pricing/gsc-orphan-credentials.md`
+- ⭐⭐ **命中机制**：`SECRET_FILE_PATTERNS` 的 `(?i)secret` / `(?i)credential` 是**裸词匹配** ⇒ ⭐⭐ 任何**文档型**文件名都命中 ⇒ 报「疑似密钥文件」。
+- ⭐⭐⭐ **⭐⭐ 该文件名【不可改】**：⭐⭐ **PM 决策 47 裁 1** 逐字指定「独立登记文件 `workspace/pricing/gsc-orphan-credentials.md`」⇒ ⭐⭐ **改文件名 = 违 PM 裁决** ⇒ ⭐⭐ **只能修门禁规则**。
+- ⭐⭐ **修法**：`secret` / `credential` 只在**疑似密钥文件类型**下才算命中 —— `r"(?i)(secret|credential)[^/]*\.(json|ya?ml|toml|ini|env|txt|pem|key)$"`。
+
+### ⭐⭐ 双向鉴别力实证（编排方 08:58–09:02，⭐⭐ 独立克隆 + 真实提交）
+| ⭐⭐ 对照 | ⭐⭐ 内容 | ⭐⭐ 期望 | ⭐⭐ 实跑结果 |
+|---|---|---|---|
+| ⭐⭐ 正向① | ⭐⭐ `backend/config-secret.json` ＋ `sk-abcdefghijklmnop1234` | ⭐⭐ 报红 | ⭐⭐ **报红 ✅**（值命中 + 文件名命中各一条） |
+| ⭐⭐ 正向② | ⭐⭐ `client_secret = "Zx9Kq2Lm7Np4Rt8Vw3Yb6Hd1Fs5Ju0Ae"` | ⭐⭐ 报红 | ⭐⭐ **报红 ✅** |
+| ⭐⭐ 反向① | ⭐⭐ `client_secret = "fake-client-secret"`（@qa 测试桩） | ⭐⭐ 不报红 | ⭐⭐ **不报红 ✅** |
+| ⭐⭐ 反向② | ⭐⭐ `workspace/pricing/gsc-orphan-credentials.md`（PM 决策 47 指定） | ⭐⭐ 不报红 | ⭐⭐ **不报红 ✅** |
+
+⭐⭐ **提交**：`2821e58f`（`scripts/pricing_fact_audit.py`，⭐⭐ +16 / -3，⭐⭐ **仅此一文件**）。
+⭐⭐ **门禁逐字实跑**（⭐⭐ 权威解释器 ＋ 显式 PYTHONPATH）：
+```
+cd /Volumes/software/new-code/autograph-pricing && \
+PYTHONPATH=/Volumes/software/new-code/autograph-pricing:/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
+HERMES_PYTEST_PYTHON=/Volumes/software/new-code/autograph.ai/backend/venv/bin/python \
+/Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py --fast
+```
+⇒ ⭐⭐ **REAL_RC=0，✅ 门禁全通过 —— 可提交（14/14）**
+
+## ⭐⭐ 二、⭐⭐ 后端全量 `1 failed` —— ⭐⭐ **测试间污染**，⭐⭐ 根因在 @backend 在途文件（⭐⭐ 非本编排方修）
+
+> ⭐⭐ **症状（08:53 实跑，权威解释器）**：`1 failed, 1328 passed, 34 skipped, 2 xfailed`
+> ⭐⭐ **失败用例**：`backend/tests/unit/test_p1a_unknown_plan.py::test_normalize_plan_unknown_logs_warning`
+> ⭐⭐ **失败消息**：`AssertionError: 未知 plan 应产生 WARNING 级告警日志`
+> ⭐⭐ **⭐⭐ 判读**：⭐⭐ 该用例**单跑绿**（`8 passed`）⇒ ⭐⭐ **不是用例自身缺陷** ⇒ ⭐⭐ **是别的用例污染了它**。
+
+### ⭐⭐ 根因实锤（编排方 08:55，⭐⭐ 隔离副本法）
+- ⭐⭐ 全仓 `logging.disable` 只出现两处：
+  - ⭐⭐ `backend/tests/unit/test_gsc_state_consume.py:20` ⇒ `logging.disable(logging.CRITICAL)`　←　⭐⭐ **@backend 本轮新文件（在途未提交）**
+  - ⭐⭐ `scripts/scan_zero_auth_routes.py:62` ⇒ `_logging.disable(_logging.CRITICAL)`　←　⭐⭐ **脚本内，不进 pytest 进程**
+- ⭐⭐ ⭐⭐ **`logging.disable()` 是【进程级全局】开关**（⭐⭐ `logging.disable(CRITICAL)` ⇒ 整个进程的日志记录被关闭，⭐⭐ **包括其他用例用 `caplog` / 自建 `Handler` 捕获的 WARNING**）⇒ ⭐⭐ **它不是「本文件安静」，而是「让全进程安静」**。
+- ⭐⭐ **⭐⭐ 隔离副本实证（编排方 08:55）**：把 `test_gsc_state_consume.py` 的 `logging.disable(logging.CRITICAL)` 那一行**删掉**（只此一行）⇒ ⭐⭐ **全量 `1329 passed / 0 failed / 34 skipped / 2 xfailed`** ⇒ ⭐⭐ **根因坐实，零歧义**。
+
+### ⭐⭐ 修法（⭐⭐ 编排方提供可抄方案，⭐⭐ **不代做** —— 文件属 @backend 在途）
+⭐⭐ **不要**用 `logging.disable()`（进程级）。⭐⭐ 三个可选修法，任选其一：
+- ⭐⭐ **甲（推荐）**：直接**删掉**那一行 ⇒ ⭐⭐ 该文件的 `FakeRedis` 不产生日志输出，⭐⭐ 本来就不需要静音（⭐⭐ 编排方实测：删掉后全量绿，且该文件自身 2 passed）。
+- ⭐⭐ **乙**：改成**局部**静音 —— 只给本模块的 logger 加 `NullHandler` ＋ `propagate = False`（⭐⭐ 不影响全局 `logging` 根级别）。
+- ⭐⭐ **丙**：用 `caplog` / `monkeypatch` 精确控制，⭐⭐ 绝不碰全局开关。
+
+⭐⭐ ⭐⭐ **⛔ 硬性要求**：⭐⭐ **任何测试文件【禁止**使用进程级 `logging.disable(...)` / `logging.setLevel(...)` 之类的全局开关** —— ⭐⭐ 它会静默关掉**其他**用例的日志断言，⭐⭐ 而那正是「告警必须产生」这类断言的全部价值所在。
+
+## ⭐⭐ 三、⭐⭐ 派单（⭐⭐ 共享文件承载版）
+
+### ⭐⭐ 派单 A → @backend（⭐⭐ 优先级最高，⭐⭐ 阻断全量绿）
+**目标**：`backend/tests/unit/test_gsc_state_consume.py` 去掉进程级 `logging.disable(logging.CRITICAL)`（⭐⭐ 三选一修法见上），⭐⭐ 且【不得】改动该文件其余已验证内容（⭐⭐ 编排方已实测其在途版本 `2 passed`，⭐⭐ 且在 HEAD 锚点下 `1 failed`「实际 2」⇒ ⭐⭐ **鉴别力成立，不要动**）。
+**验收标准**：
+- ⭐⭐ `- [ ]` 全仓 `grep -rn 'logging\.disable' backend/tests/` ⇒ **零命中**（或仅剩不污染全局的实现）
+- ⭐⭐ `- [ ]` 编排方逐字命令复跑全量 ⇒ `0 failed`：
+```
+cd /Volumes/software/new-code/autograph-pricing && \
+PYTHONPATH=/Volumes/software/new-code/autograph-pricing:/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
+/Volumes/software/new-code/autograph.ai/backend/venv/bin/python -m pytest backend/tests -q
+```
+- ⭐⭐ `- [ ]` 该文件自身仍 `2 passed`（⭐⭐ 鉴别力不因修日志而丢失）
+
+### ⭐⭐ 派单 B → @backend（⭐⭐ A 层实现，⭐⭐ PM 决策 52 主线）
+**目标**：按契约 §3.5（⭐⭐ `635d81f5` 已闭环缺陷 A）实现 **A 层 = state 绑定浏览器会话**。
+**验收标准**：
+- ⭐⭐ `- [ ]` `/connect` 种 cookie `gsc_state_fp = HMAC(server_secret, state)`；⭐⭐ `HttpOnly=True`；⭐⭐ `SameSite=Lax`；⭐⭐ `Secure` 条件化（⭐⭐ 本地 http 调试需可关，⭐⭐ 生产必开）；⭐⭐ `Path=/api/v1/gsc`；⭐⭐ `Max-Age=600`
+- ⭐⭐ `- [ ]` 密钥来自 `settings`（⭐⭐ 新增 `gsc_state_hmac_secret` 或复用现有密钥体系），⭐⭐ ⛔ **禁硬编码进仓库**、⛔ **禁进前端 bundle**
+- ⭐⭐ `- [ ]` ⛔ **不得**用 `SHA256(state)`（⭐⭐ 契约明文禁止，⭐⭐ 攻击者可自算 ⇒ A 层恒成立失效）
+- ⭐⭐ `- [ ]` `/callback` **同时**校验 A 层（HMAC == cookie）与 B 层（原子消费）；⭐⭐ **先 A 后 B**；⭐⭐ 任一不过 ⇒ **400**（⭐⭐ 绝不静默 success）
+- ⭐⭐ `- [ ]` 泄露缓解三件套（契约 §3.5.5）：state 日志脱敏 ＋ `Referrer-Policy: no-referrer` ＋ 消费后 **302 到不带 state 的干净前端 URL**
+- ⭐⭐ `- [ ]` ⛔ 若 cookie 通道未就绪 ⇒ 按契约 §3.5.6「可合入但必须显式登记为未完成」，⭐⭐ **代码注释 ＋ 契约风险表 ＋ PM 决策记录三处同步登记**，⭐⭐ **不许标成已完成**
+- ⭐⭐ `- [ ]` 回归用例：⭐⭐ A 层缺失/不符 ⇒ 400；⭐⭐ **且**该用例必须对「A 层被跳过」有鉴别力（⭐⭐ ⚠️ 若用 `dependency_overrides` 则须明写它短路了什么）
+- ⭐⭐ `- [ ]` 全量 `0 failed` ＋ 门禁 14/14 全绿（⭐⭐ 逐字命令见本文件上文）
+
+### ⭐⭐ 派单 C → @frontend（⭐⭐ 配合 A 层）
+**目标**：确认「GSC 设置页稳定路由 URL」（⭐⭐ `/callback` 302 落点，⭐⭐ 必须干净、不带 `code`/`state`），⭐⭐ 并确认线上 `VITE_API_BASE_URL` 是甲（Railway 绝对地址）/ 乙（相对路径）。
+**验收标准**：
+- ⭐⭐ `- [ ]` 给出稳定路由 URL 逐字值（⭐⭐ 供后端 302）
+- ⭐⭐ `- [ ]` 明确 `VITE_API_BASE_URL` 形态（⭐⭐ 决定 CORS 是同源还是跨源 ⇒ 决定后端 `allow_credentials` 实测方式）
+- ⭐⭐ `- [ ]` ⭐⭐ **`withCredentials: true` 不得回退**（⭐⭐ `8399b4ea` 已在，⭐⭐ 跨源形态下是【必要条件】而非可选加固）
