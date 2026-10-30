@@ -90,6 +90,15 @@ async def _consume_oauth_state(state: str) -> Optional[dict]:
 # ============================================================================
 # A 层：state 绑定浏览器会话（§233 契约 3.5.1，HMAC(server_secret, state)）
 # ============================================================================
+#
+# A 层口径登记（契约 §3.5.6「三处同步登记」之代码注释，2026-10-30）：
+# 1. 绑定值 = HMAC(server_secret, state)——⛔ 不得用 SHA256(state)（state 的
+#    确定性函数，攻击者持 state 即可自算 ⇒ A 层恒成立失效）。
+# 2. gsc_state_hmac_secret 缺失 ⇒ _gsc_state_fingerprint 抛 RuntimeError
+#    （fail-closed，⛔ 禁硬编码进仓库、⛔ 禁进前端 bundle；生产经环境变量注入）。
+# 3. cookie 通道未就绪 ⇒ ⛔ 禁止 A 层上线（§3.5.6），不得以「跳过 A 层校验」
+#    作降级实现；当前 A 层已闭合（编排方 2026-10-29 终核通过），本注释为
+#    口径记录，供后来者评估改动时知悉。
 
 def _gsc_settings():
     """获取设置（统一入口）"""
