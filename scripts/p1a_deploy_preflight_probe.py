@@ -161,24 +161,31 @@ def main() -> int:
             print(f"         首条红因：{str(reds[0]).splitlines()[0]}")
 
     # ⑤ 密钥明文不外泄（把哨兵塞进 secret，对抗组判红文本里不得出现）
-    leak_vals = {
-        "API_BASE_URL": "https://backend.example.com",
-        "GSC_STATE_HMAC_SECRET": SECRET_SENTINEL,
-        "GSC_FRONTEND_BASE": "https://app.example.com",
-    }
-    leak_vals["GSC_STATE_HMAC_SECRET"] = SECRET_SENTINEL  # 长度够，但需单独触发长度不足也可用短版
-    short_vals = dict(leak_vals)
-    short_vals["GSC_STATE_HMAC_SECRET"] = SECRET_SENTINEL[:8]
-    try:
-        _ok, leak_reds = check_values(short_vals)
-    except BaseException as e:  # noqa: BLE001
-        print(f"  [密钥] ❌ 判据抛异常 {type(e).__name__}: {e}")
-        return 1
-    blob = "\n".join(str(r) for r in (leak_reds or []))
-    leaked = SECRET_SENTINEL[:8] in blob
-    print(f"  [密钥] 短密钥哨兵出现在红因文本中 → {'❌ 明文泄漏' if leaked else '✅ 未泄漏'}")
-    if leaked:
-        all_ok = False
+    # ⭐⭐ 两条路径都要测：
+    #   ① 长度不足分支（短哨兵）—— 判红文本里不得出现短哨兵
+    #   ② 长度充足分支（长哨兵）—— ⭐⭐ 若判据实现里把 secret 拼进任何一条红因文本
+    #      （哪怕是「同 host」这种与 secret 无关的红项），都会泄漏 ⇒ 必须抓到
+    short_sentinel = "SHORT9f3a"
+    long_sentinel = SECRET_SENTINEL  # 长度 ≥ 32 ⇒ 走「secret 合法」路径
+    for label, sentinel in (("短哨兵(长度不足分支)", short_sentinel),
+                            ("长哨兵(长度充足·与 secret 无关的红项路径)", long_sentinel)):
+        leak_vals = {
+            "API_BASE_URL": "https://backend.example.com",
+            "GSC_STATE_HMAC_SECRET": sentinel,
+            # ⭐⭐ 故意让 frontend 与后端同 host ⇒ 触发「与 secret 无关」的红项
+            # ⭐⭐ 若实现把 secret 值塞进全局摘要/红项列表 ⇒ 此路径会泄漏
+            "GSC_FRONTEND_BASE": "https://backend.example.com",
+        }
+        try:
+            _ok, leak_reds = check_values(leak_vals)
+        except BaseException as e:  # noqa: BLE001
+            print(f"  [密钥] ❌ 判据抛异常 {type(e).__name__}: {e}")
+            return 1
+        blob = "\n".join(str(r) for r in (leak_reds or []))  # type: ignore[union-attr]
+        leaked = sentinel in blob
+        print(f"  [密钥] {label} 出现在红因文本中 → {'❌ 明文泄漏' if leaked else '✅ 未泄漏'}")
+        if leaked:
+            all_ok = False
 
     print()
     if all_ok:
