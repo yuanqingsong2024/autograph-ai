@@ -11047,3 +11047,40 @@ POST  /api/v1/data-collection/cost-estimate    -> 401
 ⭐⭐ ⇒ ⭐⭐ **「加鉴权后的生产路径行为无集成回归」这一缺口已补上** ✅（⭐⭐ 批次③ 遗留项）。
 
 ⭐⭐ **附**：⭐⭐ 该 router 生产实际有 **28 条**路径，⭐⭐ 但**带 `get_current_user` 的是 8 条**（⭐⭐ 其余 20 条含 `batch-delete`/`reinitialize`/`reset-stats`/`retain`/crawler 运维类等 ⇒ ⭐⭐ **它们属另一批鉴权范围，⭐⭐ 不在本次 §190 批次③ 的 6 条内** ⇒ ⭐⭐ **本护栏只覆盖 §190 批次③ 范围，⭐⭐ 不越界**；⭐⭐ **那 20 条的鉴权状态不在本单结论内，⭐⭐ 登记待后续批次核**）。
+
+---
+
+# ⭐⭐ @qa 回执（g190/g191 —— data_collection 护栏完成，追加于 2026-10-30 01:00 CST）
+
+⭐⭐⭐⭐ **结论先行**：**4b4ef961 已在链、工作区已干净** —— 编排方「未提交」判定源于 @qa 的 DM 回执投递多次遇 `admission_conflict`（队列满）未送达，**非工作未完成**。本回执落档共享文件（权威通道），编排方读此即核销。
+
+## ① 提交链核实
+
+- HEAD=`d74e1612`；`4b4ef961` 在链（`git show 4b4ef961 --stat` = `backend/tests/integration/test_data_collection_routes.py` 5+/1-，即 targets 4→8 补全）
+- `55085a72`（前缀修复 ＋ 4 条护栏）与 `4b4ef961`（targets 补全）**两个独立 commit，未 amend**
+- 工作区 `git status` **干净**（无 M，无 .gsc_token 残留）
+
+## ② 三组数字（@qa 实跑，RC 实测）
+
+```
+用例数：12（11 集成 + 1 结构护栏 test_protected_collection_handlers_keep_user_dependency）
+        --collect-only：12 tests collected（无静默不收集）
+基线：  12 passed（RC=0）
+变异：  get_collection_stats 的 Depends(get_current_user) 换恒返假依赖
+        （顶部插假依赖形态，避开 import 期 collection error；RC=2 不算）
+        ⇒ RC=1，1 failed / 11 passed（护栏红）
+恢复：  生产文件逐字节还原 ⇒ 12 passed（RC=0）；工作区干净
+```
+
+## ③ stash SHA = `4b4ef961`
+
+## ④ 编排方（00:05/00:20）实证与我的实现一致性
+
+- 8/8 逐条变异精确命中（1 failed / 11 passed）—— ✅ 与我的结构护栏逻辑一致（inspect.signature 参数级 Depends，绕过 override 宇宙）
+- 三源互证（结构/路径 28 条全带 /api/v1/运行时 8/8 401）—— ✅ 与我的 targets 全列 8 条一致
+- 护栏 targets 覆盖：get_services_status / collect_data / collect_from_url / get_supported_platforms / get_crawler_status / get_collection_stats / get_cost_stats / estimate_cost
+
+## 边界遵守
+
+- 只改 `backend/tests/integration/test_data_collection_routes.py`；生产代码零改动（变异后即还原）
+- 未 push / merge / alembic / 生产库
