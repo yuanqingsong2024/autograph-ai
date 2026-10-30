@@ -704,6 +704,48 @@ def gate_double_identity() -> tuple[bool, str]:
     return rc == 0, body
 
 
+def gate_deploy_preflight() -> tuple[bool, str]:
+    """第 ⑮ 道门禁：部署前置预检（GSC 三注入值 · g195）。
+
+    判据脚本：`scripts/p1a_deploy_preflight_check.py`（@backend 自建）。
+    本道【只做调用 + 汇总】，判定逻辑在脚本内。
+
+    ⭐⭐⭐ 关键口径（A9，防假红）：
+    - 门禁环境【没有】API_BASE_URL / GSC_STATE_HMAC_SECRET / GSC_FRONTEND_BASE
+      ⇒ ⛔ 绝不在门禁里跑「真实校验」（那会因本地缺变量而永久判红 ⇒ 假红噪音）。
+    - 门禁只跑两件【不依赖生产凭据】的事：
+      ① 判据脚本的 `--self-test`（纯内存构造，5 组走向 + 逐判据移除变异）
+      ② 编排方自建的【独立行为级复核探针】`scripts/p1a_deploy_preflight_probe.py`
+         （⭐⭐ 不读脚本自己的 self_test ⇒ 防止「删判据又改期望值」的自证假绿）
+    - ⭐⭐ 真实校验走独立入口：部署前手动跑
+      `python scripts/p1a_deploy_preflight_check.py --env-file .env`（或直接读 env）
+      ⇒ ⛔ 缺变量 ⇒ RC=1 ⇒ 上线前报红（这才是本脚本的真正用途）。
+
+    ⭐⭐ 探针由编排方自建（第 ⑮ 道配套），沿第 ⑪⑫⑬ 道先例。
+    """
+    script = PROJECT_ROOT / "scripts" / "p1a_deploy_preflight_check.py"
+    probe = PROJECT_ROOT / "scripts" / "p1a_deploy_preflight_probe.py"
+
+    if not script.exists():
+        return False, f"判据脚本缺失：{script.relative_to(PROJECT_ROOT)}"
+
+    rc, out = _run([str(PYTEST), str(script), "--self-test"], PROJECT_ROOT)
+    if rc != 0:
+        tail = out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}"
+        return False, f"判据脚本 self-test 未通过：{tail}"
+
+    if not probe.exists():
+        return False, f"独立复核探针缺失：{probe.relative_to(PROJECT_ROOT)}"
+
+    rc2, out2 = _run([str(PYTEST), str(probe)], PROJECT_ROOT)
+    if rc2 != 0:
+        bad = [ln.strip() for ln in out2.splitlines() if "❌" in ln]
+        body = "；".join(bad[:3]) if bad else (out2.strip().splitlines()[-1] if out2.strip() else f"退出码 {rc2}")
+        return False, f"独立复核未通过：{body}"
+
+    return True, "判据脚本 self-test 通过 + 独立复核探针 5 组对抗全判红 + 正例判绿 + 密钥零泄漏"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -803,7 +845,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑮ P0 基线（最后一项；fast 模式跳过；「道」的编号体系 = ①~⑭ 门禁 + 本项）
+    # ⑮ 部署前置预检（GSC 三注入值 · g195）
+    ok, detail = gate_deploy_preflight()
+    results.append(("部署前置预检（GSC 三注入值）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  部署前置预检（GSC 三注入值）")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑯ P0 基线（最后一项；fast 模式跳过；「道」的编号体系 = ①~⑮ 门禁 + 本项）
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))
