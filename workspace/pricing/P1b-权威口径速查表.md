@@ -11189,3 +11189,28 @@ POST  /api/v1/data-collection/cost-estimate    -> 401
 - ⭐⭐ **P3 四样**（Daniel）⇒ ⛔ **归位第一刀 merge 不可开**
 - ⭐⭐ **部署侧三注入值**（`API_BASE_URL` / `GSC_STATE_HMAC_SECRET` / `GSC_FRONTEND_BASE`）⇒ 归 Railway/Daniel
 - ⭐⭐ ⇒ ⭐⭐ **代码侧 / 测试侧 / 文档侧已全部收口**；⭐⭐ **下一步只有等 Daniel，⭐⭐ 再写代码是无效功**。
+
+
+### 十五、⭐⭐⭐⭐⭐ 投递失败的三种类别（⭐⭐ 本轮三封全部踩到，⭐⭐ 已固化进 skill）
+
+⭐⭐ **本轮五封 DM 最终全部 `settled` 且带回复，⭐⭐ 但过程中踩到三类不同的失败，⭐⭐ 表面症状几乎一样（进程结束、落盘零命中）**：
+
+| 类别 | 症状 | 真实成因 | 修法 |
+|---|---|---|---|
+| ⭐⭐ **A** | `ambiguous` ＋ `Live admission outcome unknown: [Errno 2] No such file or directory: '/private/tmp/dm_qa_g191.md'` ＋ `Do not resend` | ⭐⭐ **DM 源文件写在 `/private/tmp`，被清理** | ⭐⭐ 源文件改写 `~/.hermes/profiles/<profile>/cache/scratch/` |
+| ⭐⭐ **B** | 进程 exit 0 ＋ 落盘记录**零命中** | ⭐⭐ **写盘滞后**（⭐⭐ 后台那次其实已送达，⭐⭐ 前台重发才看到记录） | ⭐⭐ **查落盘 → 前台重发一次 → 再查落盘**；⭐⭐ 不凭退出码判断 |
+| ⭐⭐ **C** | `can't open file '/private/tmp/tools/bot_mode_dm.py'` | ⭐⭐⭐ **shell 的 cwd 落在 `/private/tmp`**（⭐⭐ 早前 `cd` 到过 `/private/tmp/g154c`）⇒ ⭐⭐ **相对路径 `tools/...` 被解析成 `/private/tmp/tools/...`** | ⭐⭐ **脚本一律用绝对路径 ＋ 每次显式设 `workdir`**；⭐⭐ `can't open file` 且路径不是你写的 ⇒ **先查 cwd，别以为脚本没了** |
+
+⭐⭐⭐⭐⭐ **纪律（⭐⭐ 已被本轮验证有效）**：⭐⭐ **发出后逐封查落盘记录 → 零命中就前台重发一次 → 再查落盘 → 最后才判定未送达**；⭐⭐ **前台 240s 超时 ≠ 未送达**（⭐⭐ 本轮三封全部在超时后落盘 `claimed`）。
+
+⭐⭐ **五封最终落盘态（编排方 15:10 逐封核）**：
+
+| 单 | 收件方 | 落盘 | 回复 |
+|---|---|---|---|
+| ⭐⭐ `g192` | @pm | `settled` 14:37 | ✅ 1594 字符（含面向 Daniel 的完整催办话术） |
+| ⭐⭐ `g192` | @qa | `settled` 14:45 | ✅ 708 字符（提交链 ＋ 三组数字） |
+| ⭐⭐ `g193` | @backend | `settled` 14:50 | ✅ 574 字符（纯注释三点 ＋ 验证输出） |
+| ⭐⭐ `g194` | @qa | `settled` 15:07 | ✅ 379 字符（验收通过 ＋ 认领误判澄清） |
+| ⭐⭐ `g194` | @backend | `settled` 15:09 | ✅ 147 字符（回执文件已提交 `395b5ec0`） |
+
+⭐⭐ ⇒ ⭐⭐ **五封全部送达且带实质回复** ⇒ ⭐⭐ **本轮无遗漏派单**。
