@@ -1277,6 +1277,12 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 
 **仅剩部署侧核验（非代码待办）**：生产实际注入的 `API_BASE_URL` / `GSC_STATE_HMAC_SECRET` / `GSC_FRONTEND_BASE` 具体值仍需 Railway/Daniel 凭据核验；这两项不再派 @backend/@architect 代码施工。P3 四样仍是归位第一刀唯一外部依赖，红线不变。
 
+**P3 四样 + 部署侧三值催办状态（2026-10-30 00:40 编排方催办，责任 @pm → Daniel）**：
+- **P3 四样**：① 真实 DATABASE_URL ② 生产库只读授权（仅 alembic_version + 迁移清单核对，不需写权限）③ 部署分支名 ④ 迁移清单 + 当前 alembic_version——【均未到手，等待 Daniel】；硬红线 = railway.json releaseCommand 无环境判断 ⇒ push 即触发生产迁移 ⇒ 拿到 DATABASE_URL 并只读核验前不 merge/push 部署分支（非流程洁癖，是「一旦 push 无法只读回退」的现实约束）
+- **部署侧三值**（DEPLOY.md:96-98 已登记注入点）：`API_BASE_URL`（缺 ⇒ fail-closed raise）/ `GSC_STATE_HMAC_SECRET`（缺 ⇒ raise RuntimeError，A 层 HMAC 直接用不了）/ `GSC_FRONTEND_BASE`（缺 ⇒ 302 落点静默跳后端域 404，12:48 实跑证据）——【均未核验，等待 Daniel 提供实际值或「存在 + 长度 + 随机性」确认】
+- **解耦确认**：A 层线与 P3 线完全解耦——代码侧收口不依赖这四样；四样只挡「归位/上线」这一刀
+- **索取方式**：已向 Daniel 发出第 N 次催办（四样 → 三值 → 问清「只读核验用途非改配置」）；回执编排方格式 = 逐项已到手/未到手 + 原因与预计路径
+
 ## 零鉴权收口登记（2026-10-29 19:58，三源互证真清零）
 
 **状态：零鉴权线正式收口 —— 「非白名单零鉴权 = 0」在三个独立口径下同时成立** ✅：
