@@ -11214,3 +11214,32 @@ POST  /api/v1/data-collection/cost-estimate    -> 401
 | ⭐⭐ `g194` | @backend | `settled` 15:09 | ✅ 147 字符（回执文件已提交 `395b5ec0`） |
 
 ⭐⭐ ⇒ ⭐⭐ **五封全部送达且带实质回复** ⇒ ⭐⭐ **本轮无遗漏派单**。
+
+
+### 十六、⭐⭐⭐⭐⭐ 后台进程终态复核 ＋ 类别 C 失败的根因归属（⭐⭐ 编排方自己的调用方式问题）
+
+⭐⭐ **一、三个后台进程报告的失败全部是同一类（类别 C），⭐⭐ 且全部已在前台重发解决**
+```
+can't open file '/private/tmp/tools/bot_mode_dm.py'
+```
+⭐⭐ **根因（编排方自己的调用方式，⭐⭐ 不是同行问题、⭐⭐ 也不是工具问题）**：⭐⭐ 那三个后台命令**继承了 `/private/tmp` 作 cwd**（⭐⭐ 早前 shell 曾 `cd` 到 `/private/tmp/g154c`，⭐⭐ 那个目录后来被清理）⇒ ⭐⭐ **相对路径 `tools/bot_mode_dm.py` 被解析成 `/private/tmp/tools/...`**。
+⭐⭐ **证据**：⭐⭐ `ls -d /private/tmp/tools` ⇒ **不存在**；⭐⭐ `ls -la /Volumes/hermes-state/hermes-agent/tools/bot_mode_dm.py` ⇒ **原封不动（50513 字节）**。
+⭐⭐ ⇒ ⭐⭐ **五封 DM 最终全部 `settled` 且带实质回复 ⇒ 本轮无遗漏派单。**
+
+⭐⭐ **二、⭐⭐ 终态落盘复核（编排方 15:20 逐封再核）**
+
+| 单 | 收件方 | 落盘 | 进程 |
+|---|---|---|---|
+| ⭐⭐ `g192` | @pm | ✅ `settled` 14:37（回复 1594 字符）| 全部 GONE ✅ |
+| ⭐⭐ `g192` | @qa | ✅ `settled` 14:45（回复 708 字符）| 全部 GONE ✅ |
+| ⭐⭐ `g193` | @backend | ✅ `settled` 14:50（回复 574 字符）| 全部 GONE ✅ |
+| ⭐⭐ `g194` | @qa | ✅ `settled` 15:07（回复 379 字符）| 全部 GONE ✅ |
+| ⭐⭐ `g194` | @backend | ✅ `settled` 15:09（回复 147 字符）| 全部 GONE ✅ |
+
+⭐⭐ **三、⭐⭐ 编排方自订的调用纪律（⭐⭐ 已写进 skill）**
+1. ⭐⭐ **脚本一律用绝对路径**（`/Volumes/hermes-state/hermes-agent/tools/bot_mode_dm.py`）⇒ ⭐⭐ **绝不依赖 cwd**
+2. ⭐⭐ **每次调用显式设 `workdir`**（⭐⭐ `terminal` 的 `workdir` 参数 ＋ 显式 `cd` 到绝对路径）
+3. ⭐⭐ **DM 源文件只写 `~/.hermes/profiles/<profile>/cache/scratch/`**（⛔ 禁 `/private/tmp`）
+4. ⭐⭐ **发出后逐封查落盘 → 零命中则前台重发一次 → 再查落盘**（⭐⭐ 前台超时 ≠ 未送达）
+
+⭐⭐ **四、⭐⭐ 现状**：⭐⭐ 工作区 **干净**；⭐⭐ 门禁 `--fast` **17 ✅ / 0 ❌**；⭐⭐ 全量 **1343 passed / 0 failed**；⭐⭐ **内部 4 项派单全闭环**；⭐⭐ **唯一剩余 = P3 四样 ＋ 部署侧三注入值**（归 @pm → Daniel）⇒ ⛔ 归位第一刀仍不可开。
