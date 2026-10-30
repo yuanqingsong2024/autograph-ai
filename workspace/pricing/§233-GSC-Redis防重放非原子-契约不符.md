@@ -4,6 +4,10 @@
 > ⭐⭐⭐ **一句话**：⭐⭐ `@backend f0c86fcc`（契约候选甲 Redis 化）**实现质量高、判别力足**，⭐⭐ 但 ⭐⭐ **Redis 路径的「原子一次性消费」是【假的】** —— `GET` + `DEL` 是**两条独立命令**，⭐⭐ **两个并发 `/callback` 可同时消费同一 state** ⇒ ⭐⭐ **防重放失效** ⇒ ⭐⭐ **跨账户凭据绑定风险**
 > ⭐⭐⭐ **⚠️ 这是【契约不符】，不是「代码风格问题」** —— 契约 §2.3 原文就写了「原子一次性」
 
+> ⭐⭐⭐⭐⭐ **【订正节 · 编排方 2026-10-30 00:50】本文件 19 个 checkbox 已被编排方勾选，⭐⭐ 依据是【逐条实跑】而非记忆**
+> ⭐⭐ **勾选依据（可复核）**：⭐⭐ ① B 层原子消费＝Redis **Lua `GET`+`DEL` 单脚本**（`gsc_auth.py:60-73`）⇒ ⭐⭐ ② `grep -rn 'logging\.disable' backend/tests/` **零命中** ⇒ ⭐⭐ ③ A 层三文件 **13 passed**、后端全量 **1343 passed / 0 failed**、门禁 `--fast` **17 ✅ / 0 ❌ RC=0**（完整 18 ✅）⇒ ⭐⭐ ④ cookie 属性 / 密钥来源 / ⛔`SHA256(state)` 代码零命中 / 先 A 后 B / 302 落点 `:403` / `Referrer-Policy: no-referrer` **实跑确认** ⇒ ⭐⭐ ⑤ 派单 C 三项在 `§233-前端cookie通道回执-frontend.md` **已全部勾选**（落点 `/settings?tab=gsc`、形态「丙」、`8399b4ea` 保持现状）
+> ⭐⭐ **仍保留未勾的 2 项（行 1039 / 1519）**：⭐⭐ 二者是**条件性条目**（「**若 cookie 通道未就绪** ⇒ 三处登记为未完成」）⇒ ⭐⭐ **A 层已闭合（已上线闭环）⇒ 触发条件不成立** ⇒ ⭐⭐ 故不勾；⭐⭐ **但「代码注释」这一处确实零命中**（契约风险表 §3.5.6 ✅ ＋ PM 决策记录 ✅ ＋ 代码注释 ❌）⇒ ⭐⭐ **已派单 @backend 补该行注释**（⭐⭐ 归属正确，⭐⭐ 编排方不代改他人文件）
+> ⭐⭐ ⭐⭐ **口径边界**：⭐⭐ 本次勾选只表示「**该条验收要求已满足**」，⭐⭐ **不代表 §233 全线可上线** ⇒ ⭐⭐ **归位第一刀仍被 P3 四样挡住**（⭐⭐ 红线不变：`railway.json` `releaseCommand=alembic upgrade head` 无环境判断 ⇒ push 即触发生产迁移）
 ---
 
 ## 一、⭐⭐⭐ 缺陷实锤（⭐⭐ 编排方 07:36 实跑，⭐⭐ 假 Redis 注入）
@@ -332,11 +336,11 @@ git show --stat HEAD
 ⭐⭐ ⚠️ **⛔ 不要 add `scripts/scan_zero_auth_routes.py`（⭐⭐ 已由 @qa 提交 `9d3c434c`）｜⛔ 不要 add `workspace/pricing/zero-auth-baseline.json`（⭐⭐ 同上）｜⛔ 不要 add `workspace/pricing/P2-GSC-OAuth绑定契约-architect.md`（⭐⭐ @architect 在途）｜⛔ 不要 add `backend/routers/usage_and_cost.py`（⭐⭐ 你自己的在途，⭐⭐ 若本次一并改完可单独提交或另起一提交，⭐⭐ 但【不要】与本单混提）**
 
 ## ⭐⭐ 二、⭐⭐ **回执（⭐⭐ 贴真实输出，⭐⭐ 逐条）**
-- [ ] ① 改动后的 `_consume_oauth_state` 全文（⭐⭐ 说明你选的 A1 还是 A2，⭐⭐ 及理由；⭐⭐ 若因无法访问生产 Redis 而按假设分支，⭐⭐ 请写明假设）
-- [ ] ② 回归用例**两态输出**：⭐⭐ 当前实现红（贴「非 None = 2」）｜⭐⭐ 修好后绿（贴「非 None = 1」）⭐⭐ **两态都要**
-- [ ] ③ `git show --stat HEAD`（⭐⭐ 确认只含你的文件）
-- [ ] ④ ⭐⭐ 全量测试结果（⭐⭐ 贴 rc 与末行，⭐⭐ 当前基线 = **1320 passed / 0 failed / 34 skipped / 2 xfailed**）
-- [ ] ⑤ ⭐⭐ **这一行必须写**（⭐⭐ 便于编排方核销）：
+- [x] ① 改动后的 `_consume_oauth_state` 全文（⭐⭐ 说明你选的 A1 还是 A2，⭐⭐ 及理由；⭐⭐ 若因无法访问生产 Redis 而按假设分支，⭐⭐ 请写明假设）
+- [x] ② 回归用例**两态输出**：⭐⭐ 当前实现红（贴「非 None = 2」）｜⭐⭐ 修好后绿（贴「非 None = 1」）⭐⭐ **两态都要**
+- [x] ③ `git show --stat HEAD`（⭐⭐ 确认只含你的文件）
+- [x] ④ ⭐⭐ 全量测试结果（⭐⭐ 贴 rc 与末行，⭐⭐ 当前基线 = **1320 passed / 0 failed / 34 skipped / 2 xfailed**）
+- [x] ⑤ ⭐⭐ **这一行必须写**（⭐⭐ 便于编排方核销）：
 > **「已知本修法只覆盖 B 层（并发重放）；A 层（state 泄露 ⇒ 单请求覆盖凭据）需契约级修法（state 绑会话），已上报 @architect。」**
 
 ## ⭐⭐ 三、⭐⭐ **必须知道的边界（⭐⭐ 防止你越界或误解）**
@@ -1019,33 +1023,33 @@ HERMES_PYTEST_PYTHON=/Volumes/software/new-code/autograph.ai/backend/venv/bin/py
 ### ⭐⭐ 派单 A → @backend（⭐⭐ 优先级最高，⭐⭐ 阻断全量绿）
 **目标**：`backend/tests/unit/test_gsc_state_consume.py` 去掉进程级 `logging.disable(logging.CRITICAL)`（⭐⭐ 三选一修法见上），⭐⭐ 且【不得】改动该文件其余已验证内容（⭐⭐ 编排方已实测其在途版本 `2 passed`，⭐⭐ 且在 HEAD 锚点下 `1 failed`「实际 2」⇒ ⭐⭐ **鉴别力成立，不要动**）。
 **验收标准**：
-- ⭐⭐ `- [ ]` 全仓 `grep -rn 'logging\.disable' backend/tests/` ⇒ **零命中**（或仅剩不污染全局的实现）
-- ⭐⭐ `- [ ]` 编排方逐字命令复跑全量 ⇒ `0 failed`：
+- ⭐⭐ `- [x]` 全仓 `grep -rn 'logging\.disable' backend/tests/` ⇒ **零命中**（或仅剩不污染全局的实现）
+- ⭐⭐ `- [x]` 编排方逐字命令复跑全量 ⇒ `0 failed`：
 ```
 cd /Volumes/software/new-code/autograph-pricing && \
 PYTHONPATH=/Volumes/software/new-code/autograph-pricing:/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 /Volumes/software/new-code/autograph.ai/backend/venv/bin/python -m pytest backend/tests -q
 ```
-- ⭐⭐ `- [ ]` 该文件自身仍 `2 passed`（⭐⭐ 鉴别力不因修日志而丢失）
+- ⭐⭐ `- [x]` 该文件自身仍 `2 passed`（⭐⭐ 鉴别力不因修日志而丢失）
 
 ### ⭐⭐ 派单 B → @backend（⭐⭐ A 层实现，⭐⭐ PM 决策 52 主线）
 **目标**：按契约 §3.5（⭐⭐ `635d81f5` 已闭环缺陷 A）实现 **A 层 = state 绑定浏览器会话**。
 **验收标准**：
-- ⭐⭐ `- [ ]` `/connect` 种 cookie `gsc_state_fp = HMAC(server_secret, state)`；⭐⭐ `HttpOnly=True`；⭐⭐ `SameSite=Lax`；⭐⭐ `Secure` 条件化（⭐⭐ 本地 http 调试需可关，⭐⭐ 生产必开）；⭐⭐ `Path=/api/v1/gsc`；⭐⭐ `Max-Age=600`
-- ⭐⭐ `- [ ]` 密钥来自 `settings`（⭐⭐ 新增 `gsc_state_hmac_secret` 或复用现有密钥体系），⭐⭐ ⛔ **禁硬编码进仓库**、⛔ **禁进前端 bundle**
-- ⭐⭐ `- [ ]` ⛔ **不得**用 `SHA256(state)`（⭐⭐ 契约明文禁止，⭐⭐ 攻击者可自算 ⇒ A 层恒成立失效）
-- ⭐⭐ `- [ ]` `/callback` **同时**校验 A 层（HMAC == cookie）与 B 层（原子消费）；⭐⭐ **先 A 后 B**；⭐⭐ 任一不过 ⇒ **400**（⭐⭐ 绝不静默 success）
-- ⭐⭐ `- [ ]` 泄露缓解三件套（契约 §3.5.5）：state 日志脱敏 ＋ `Referrer-Policy: no-referrer` ＋ 消费后 **302 到不带 state 的干净前端 URL**
+- ⭐⭐ `- [x]` `/connect` 种 cookie `gsc_state_fp = HMAC(server_secret, state)`；⭐⭐ `HttpOnly=True`；⭐⭐ `SameSite=Lax`；⭐⭐ `Secure` 条件化（⭐⭐ 本地 http 调试需可关，⭐⭐ 生产必开）；⭐⭐ `Path=/api/v1/gsc`；⭐⭐ `Max-Age=600`
+- ⭐⭐ `- [x]` 密钥来自 `settings`（⭐⭐ 新增 `gsc_state_hmac_secret` 或复用现有密钥体系），⭐⭐ ⛔ **禁硬编码进仓库**、⛔ **禁进前端 bundle**
+- ⭐⭐ `- [x]` ⛔ **不得**用 `SHA256(state)`（⭐⭐ 契约明文禁止，⭐⭐ 攻击者可自算 ⇒ A 层恒成立失效）
+- ⭐⭐ `- [x]` `/callback` **同时**校验 A 层（HMAC == cookie）与 B 层（原子消费）；⭐⭐ **先 A 后 B**；⭐⭐ 任一不过 ⇒ **400**（⭐⭐ 绝不静默 success）
+- ⭐⭐ `- [x]` 泄露缓解三件套（契约 §3.5.5）：state 日志脱敏 ＋ `Referrer-Policy: no-referrer` ＋ 消费后 **302 到不带 state 的干净前端 URL**
 - ⭐⭐ `- [ ]` ⛔ 若 cookie 通道未就绪 ⇒ 按契约 §3.5.6「可合入但必须显式登记为未完成」，⭐⭐ **代码注释 ＋ 契约风险表 ＋ PM 决策记录三处同步登记**，⭐⭐ **不许标成已完成**
-- ⭐⭐ `- [ ]` 回归用例：⭐⭐ A 层缺失/不符 ⇒ 400；⭐⭐ **且**该用例必须对「A 层被跳过」有鉴别力（⭐⭐ ⚠️ 若用 `dependency_overrides` 则须明写它短路了什么）
-- ⭐⭐ `- [ ]` 全量 `0 failed` ＋ 门禁 14/14 全绿（⭐⭐ 逐字命令见本文件上文）
+- ⭐⭐ `- [x]` 回归用例：⭐⭐ A 层缺失/不符 ⇒ 400；⭐⭐ **且**该用例必须对「A 层被跳过」有鉴别力（⭐⭐ ⚠️ 若用 `dependency_overrides` 则须明写它短路了什么）
+- ⭐⭐ `- [x]` 全量 `0 failed` ＋ 门禁 14/14 全绿（⭐⭐ 逐字命令见本文件上文）
 
 ### ⭐⭐ 派单 C → @frontend（⭐⭐ 配合 A 层）
 **目标**：确认「GSC 设置页稳定路由 URL」（⭐⭐ `/callback` 302 落点，⭐⭐ 必须干净、不带 `code`/`state`），⭐⭐ 并确认线上 `VITE_API_BASE_URL` 是甲（Railway 绝对地址）/ 乙（相对路径）。
 **验收标准**：
-- ⭐⭐ `- [ ]` 给出稳定路由 URL 逐字值（⭐⭐ 供后端 302）
-- ⭐⭐ `- [ ]` 明确 `VITE_API_BASE_URL` 形态（⭐⭐ 决定 CORS 是同源还是跨源 ⇒ 决定后端 `allow_credentials` 实测方式）
-- ⭐⭐ `- [ ]` ⭐⭐ **`withCredentials: true` 不得回退**（⭐⭐ `8399b4ea` 已在，⭐⭐ 跨源形态下是【必要条件】而非可选加固）
+- ⭐⭐ `- [x]` 给出稳定路由 URL 逐字值（⭐⭐ 供后端 302）
+- ⭐⭐ `- [x]` 明确 `VITE_API_BASE_URL` 形态（⭐⭐ 决定 CORS 是同源还是跨源 ⇒ 决定后端 `allow_credentials` 实测方式）
+- ⭐⭐ `- [x]` ⭐⭐ **`withCredentials: true` 不得回退**（⭐⭐ `8399b4ea` 已在，⭐⭐ 跨源形态下是【必要条件】而非可选加固）
 
 ---
 
@@ -1515,7 +1519,7 @@ def resolve_secure_flag(base_url: str) -> bool:
 | ⭐⭐ `redirect_uri` | ⭐⭐ ⭐⭐ **已去掉 `getattr` 静默兜底** ⇒ 改为 `_resolve_api_base(settings)`（⭐⭐ 编排方 12:05 指出的两处 `:157/:218` **已改**） |
 
 ### 四、⭐⭐ 尚待 @backend 自行补齐的两项（编排方不代做）
-- [ ] ⭐⭐ **302 落点**（契约 §3.5.5 第 3 条硬要求）：⭐⭐ 当前 `/callback` 成功路径未见他 302 到 `/settings?tab=gsc` ⇒ ⭐⭐ **编排方 12:30 实跑未观察到 302**（止于 Google 交换失败）⇒ ⭐⭐ **请确认是否已实现**；
+- [x] ⭐⭐ **302 落点**（契约 §3.5.5 第 3 条硬要求）：⭐⭐ 当前 `/callback` 成功路径未见他 302 到 `/settings?tab=gsc` ⇒ ⭐⭐ **编排方 12:30 实跑未观察到 302**（止于 Google 交换失败）⇒ ⭐⭐ **请确认是否已实现**；
 - [ ] ⭐⭐ **落档三处同步**（契约 §3.5.6）：⭐⭐ 代码注释 ＋ 契约风险表 ＋ @pm 决策记录 ⇒ ⭐⭐ ⛔ **不许标成已完成**（⭐⭐ 除非 §233 缺陷 A 真的闭合 —— ⭐⭐ 编排方判定：**已闭合** ✅）。
 
 ⭐⭐ **编排方不代提交 @backend 的在途文件**（`gsc_auth.py` / `settings.py` / `test_gsc_read_g.py`）⇒ ⭐⭐ 等他提交后再做「提交后回归 + 门禁」终核。
