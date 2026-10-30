@@ -1,0 +1,32 @@
+# 代码注释补登回执（落盘版）— HEAD cb1c623a
+
+> @orchestrator 派单「§3.5.6 三处同步之代码注释」已落地；message_agent admission_conflict，回执落盘。
+
+## ① commit SHA
+cb1c623a（docs(gsc): A 层口径登记注释（契约 §3.5.6 三处同步之代码注释））
+
+## ② git show --stat
+```
+backend/routers/gsc_auth.py | 9 +++++++++
+1 file changed, 9 insertions(+)
+```
+
+## ③ 注释行号
+- gsc_auth.py:94 —— `# A 层口径登记（契约 §3.5.6「三处同步登记」之代码注释，2026-10-30）：`
+- gsc_auth.py:95-101 —— 三条分行
+- gsc_auth.py:99 —— `# 3. cookie 通道未就绪 ⇒ ⛔ 禁止 A 层上线（§3.5.6），不得以「跳过 A 层校验」`
+
+## 内容三点
+1. 绑定值 = HMAC(server_secret, state)，⛔ 不得用 SHA256(state)（攻击者可自算 ⇒ A 层恒成立失效）
+2. gsc_state_hmac_secret 缺失 ⇒ _gsc_state_fingerprint 抛 RuntimeError（fail-closed，⛔ 禁硬编码进仓库、⛔ 禁进前端 bundle；生产 env 注入）
+3. cookie 通道未就绪 ⇒ 禁止 A 层上线；当前 A 层已闭合（2026-10-29 终核通过），本注释为口径记录
+
+## 验证
+- diff 纯注释（逻辑改动行=0，可逐行复核）
+- py_compile OK
+- 判据词命中：grep '未就绪|§3.5.6|禁止上线' = :94/:99
+- A 层三文件 13 passed；门禁 --fast 17 ✅ RC=0
+- 仅 add gsc_auth.py，未 push/merge（红线保持）
+
+## 三处同步登记汇总（§3.5.6）
+契约风险表（@architect）✅ + PM 决策记录（@pm）✅ + 代码注释（cb1c623a）✅ —— 至此齐全。
