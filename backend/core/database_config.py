@@ -21,14 +21,29 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 # 数据库类型选择 (sqlite/postgresql)
-DATABASE_TYPE = os.getenv('DATABASE_TYPE', 'sqlite').lower()
+# P0 修复（第二十八节）：与 alembic/env.py 共用单一事实源，避免 DATABASE_URL 被忽略——
+# Railway 只注入 DATABASE_URL（无 DATABASE_TYPE）时，原逻辑 seeds 默认 'sqlite'，
+# 应用侧连 SQLite、与迁移落库不一致（同 env.py 历史缺陷）。
+from backend.core.db_url_resolution import resolve_db_url as _resolve_db_url
+
+_db_resolved_url, _db_resolved_type = _resolve_db_url(
+    database_type=os.getenv('DATABASE_TYPE'),
+    database_url=os.getenv('DATABASE_URL', ''),
+    sqlite_database_file=os.getenv('SQLITE_DATABASE_FILE', ''),
+    repo_dir=str(Path(__file__).parent.parent.parent),
+)
+DATABASE_TYPE = _db_resolved_type
 
 # SQLite配置（允许 SQLITE_DATABASE_FILE 环境变量覆盖，默认保持项目库路径）
 _default_sqlite_path = Path(__file__).parent.parent.parent / "database" / "autograph_ai.db"
 SQLITE_DATABASE_FILE = Path(os.getenv("SQLITE_DATABASE_FILE", str(_default_sqlite_path)))
 
-# PostgreSQL配置
-POSTGRESQL_DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/autograph')
+# PostgreSQL配置（使用与迁移同一解析结果；sqlite 模式保留占位默认）
+POSTGRESQL_DATABASE_URL = (
+    _db_resolved_url
+    if DATABASE_TYPE == 'postgresql'
+    else os.getenv('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/autograph')
+)
 POSTGRESQL_ASYNC_DATABASE_URL = POSTGRESQL_DATABASE_URL.replace('postgresql://', 'postgresql+asyncpg://')
 
 class DatabaseConfig:

@@ -42,36 +42,28 @@ from backend.models.db_models import (  # noqa: F401
 config = context.config
 
 # ── 数据库 URL 决策逻辑 ─────────────────────────────────────────────────────
-# 优先级：命令行 --postgres > DATABASE_TYPE > DATABASE_URL > 默认 SQLite
-# Railway 生产使用 DATABASE_URL（由 PostgreSQL add-on 自动注入），
-# 开发环境默认 SQLite，DATABASE_TYPE=postgresql 时回退到本地 PostgreSQL。
-_db_type = os.getenv("DATABASE_TYPE", "sqlite").lower()
-_db_url = os.getenv("DATABASE_URL", "").strip()
+# 优先级（P0 修复兑现注释，第二十八节）：显式 DATABASE_TYPE=sqlite（本地语义）
+#   > DATABASE_URL 以 postgres 开头（Railway 主路径，不再要求 DATABASE_TYPE）
+#   > 显式 postgresql 的 PG_* 回退
+#   > 其他 DATABASE_URL > 默认 SQLite
+# 单一事实源：backend/core/db_url_resolution.resolve_db_url（env.py 与
+# database_config.py 共用；纯函数，可直接单测；判据测试见
+# backend/tests/test_db_url_resolution.py）。
+# ⚠️ 历史缺陷（已修）：原代码 `os.getenv("DATABASE_TYPE", "sqlite")` 默认 sqlite，
+# 使 DATABASE_URL 被首分支忽略 → Railway 迁移落进容器内 SQLite（RC=0 但 PG 未变）。
+from backend.core.db_url_resolution import resolve_db_url as _resolve_db_url
 
-# 优先使用 DATABASE_TYPE 判断
-if _db_type == "sqlite":
-    # SQLite 模式，忽略 DATABASE_URL
-    # 与应用一致：允许 SQLITE_DATABASE_FILE 覆盖（QA-1016）
-    _db_file = os.getenv("SQLITE_DATABASE_FILE") or (REPO_DIR / "database" / "autograph_ai.db")
-    DB_URL = f"sqlite:///{_db_file}"
-elif _db_type == "postgresql" and _db_url.startswith("postgres"):
-    # QA R4: DATABASE_TYPE=postgresql 且给了 DATABASE_URL 时以 URL 为准（与应用 database_config 一致）
-    DB_URL = _db_url
-elif _db_type == "postgresql":
-    _pg_host = os.getenv("PG_HOST", "localhost")
-    _pg_port = os.getenv("PG_PORT", "5432")
-    _pg_user = os.getenv("PG_USER", "postgres")
-    _pg_pass = os.getenv("PG_PASSWORD", "postgres")
-    _pg_db = os.getenv("PG_DATABASE", "autograph")
-    DB_URL = f"postgresql://{_pg_user}:{_pg_pass}@{_pg_host}:{_pg_port}/{_pg_db}"
-elif _db_url:
-    # 显式指定了 DATABASE_URL（Railway 生产路径）
-    DB_URL = _db_url
-else:
-    # 默认 SQLite（开发环境）
-    # 与应用一致：允许 SQLITE_DATABASE_FILE 覆盖（QA-1016）
-    _db_file = os.getenv("SQLITE_DATABASE_FILE") or (REPO_DIR / "database" / "autograph_ai.db")
-    DB_URL = f"sqlite:///{_db_file}"
+DB_URL, _chosen_type = _resolve_db_url(
+    database_type=os.getenv("DATABASE_TYPE"),
+    database_url=os.getenv("DATABASE_URL", ""),
+    sqlite_database_file=os.getenv("SQLITE_DATABASE_FILE", ""),
+    repo_dir=str(REPO_DIR),
+    pg_host=os.getenv("PG_HOST", "localhost"),
+    pg_port=os.getenv("PG_PORT", "5432"),
+    pg_user=os.getenv("PG_USER", "postgres"),
+    pg_password=os.getenv("PG_PASSWORD", "postgres"),
+    pg_database=os.getenv("PG_DATABASE", "autograph"),
+)
 
 config.set_main_option("sqlalchemy.url", DB_URL)
 
