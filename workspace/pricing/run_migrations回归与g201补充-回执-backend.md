@@ -93,7 +93,37 @@ if _db_type_raw == "sqlite":
 | 提交只含我的文件 | ✅ 见 git status |
 | QUOTA_MONTH_TZ 兑现 | ✅ 真正实现 + 生效用例 |
 
-## 七、提交
+## 七、g202-add1 补充（2026-11-01 复核后追加项）
+
+### 变异③（month_window UTC 改回本地）自证
+
+| 变异 | 结果 |
+|---|---|
+| 变异③：`_local_now` 改用服务器本地系统时区重新解释（= date.today() 语义） | **2 failed / 1 passed**——`test_cross_month_last_day_counted_in_previous_month` + `test_monthly_key_stays_in_original_month` 转红 |
+| 还原 | 3 passed / 0 failed；md5 与 39c6619d 提交版本一致（c6676ade...）|
+
+⇒ 新增跨月回归用例对「UTC 改回本地」有鉴别力（变异后转红）。
+
+### 存量 quota_usage.month 影响量化（g202-add1 要求，不写「无影响」甩锅）
+
+实跑：`database/autograph_ai.db` quota_usage **4 行，全部 month=2026-10**（非跨月窗口产生）。
+
+错位面分析（UTC vs 本地口径）：
+- 旧口径（本地 date.today()）在**非跨月窗口**（本地 00:00–08:00 之外）生成的行：本地月 == UTC 月 ⇒ **零错位**（占绝大多数）。
+- 错位窗口 = **每月 UTC 16:00–24:00（本地 00:00–08:00）内的写入**：旧口径会把这些行写进「新月 key」（提前跨月），换 UTC 后读侧查旧月 key 读不到它们（漏计，正是 g201 缺陷的表现）。
+- 当前开发库 4 行全在 2026-10 非窗口产生 ⇒ **本次修复零影响**。生产按编排方 Postgres 未知存量，但错位面 ≤ 每月 8 小时窗口内实际写入的行数（量级小；这与 g201 缺陷的「漏计窗口」完全重合——该窗口内的行本身就是缺陷受害者）。
+- 如需彻底订正：一次性脚本按 `publish_records.publish_time`（UTC）重算 `quota_usage.month`（把错月行的 month 改回 UTC 月 + 合并）。**建议纳入后续 P3 归位时一并处理（非本单）**。
+
+### 完整模式门禁（g202 §三 新纪律，非 --fast）
+
+```
+env -u PYTHONPATH -u VIRTUAL_ENV /Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py
+FULL_GATE_RC=0
+  21 ✅ / 0 ❌
+  （含 P0 基线全量：1354 passed / 0 failed / 34 skipped / 2 xfailed）
+```
+
+## 八、提交
 
 - commit：见 `git log --oneline -1`（db_url_resolution.py / run_migrations.py / month_window.py /
   resource_quota.py / test_db_url_resolution.py / test_month_window_boundary.py /
