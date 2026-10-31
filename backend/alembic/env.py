@@ -48,7 +48,7 @@ config = context.config
 #   > 其他 DATABASE_URL > 默认 SQLite
 # 单一事实源：backend/core/db_url_resolution.resolve_db_url（env.py 与
 # database_config.py 共用；纯函数，可直接单测；判据测试见
-# backend/tests/test_db_url_resolution.py）。
+# backend/tests/unit/test_db_url_resolution.py）。
 # ⚠️ 历史缺陷（已修）：原代码 `os.getenv("DATABASE_TYPE", "sqlite")` 默认 sqlite，
 # 使 DATABASE_URL 被首分支忽略 → Railway 迁移落进容器内 SQLite（RC=0 但 PG 未变）。
 from backend.core.db_url_resolution import resolve_db_url as _resolve_db_url
