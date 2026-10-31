@@ -11740,3 +11740,45 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 - ⭐⭐ 变异法鉴别力已证：退回未修 ⇒ **RC=1 并精确报「❌ A_railway_only_database_url: 期望=postgres 实际=sqlite」**；还原 ⇒ RC=0
 
 ⭐⭐ ⭐⭐ **注意口径**：上一节（第三十节）写的「完整模式应为 17 ✅」在本节已被实跑证实 ⇒ ⭐⭐ **本节是取数时刻的权威值**。
+
+
+### 三十二、⭐⭐⭐⭐⭐ 挖出【跨月边界配额漏计】缺陷（⭐⭐ 编排方 2026-11-01 00:30 实跑取证）
+
+⭐⭐⭐⭐⭐ **一、⭐⭐ 现象：⭐⭐ 后端全量测试 5 failed（⭐⭐ 与 @backend 的改动无关）**
+- ⭐⭐ **失败清单（⭐⭐ 干净 HEAD worktree 上同样复现 ⇒ 既有缺陷）**：
+  - `backend/tests/unit/test_p1a_resource_quota.py::TestPublishQuota::test_publish_distinct_content_dedupe`
+  - `backend/tests/unit/test_p1a_resource_quota.py::TestPublishQuota::test_publish_at_limit_rejects_next`
+  - `backend/tests/unit/test_p1a_resource_quota.py::TestPublishQuota::test_publish_time_preferred_over_created_at`
+  - `backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_own_record_releases_monthly_quota`
+  - `backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_other_record_does_not_change_quota`
+- ⭐⭐ **干净 HEAD worktree 全量**：`5 failed / 1338 passed / 34 skipped / 2 xfailed`（⭐⭐ 与主仓同 5 个 ⇒ 排除 @backend 引入）
+- ⭐⭐ ⭐⭐ **我此前记录的「1343 passed / 0 failed」是错的口径**（⭐⭐ 门禁的 P0 基线用 `--ignore` 排除了 `test_p1a_resource_quota.py` ⇒ 门禁全绿但全量并非全绿）⭐⭐ ⇒ ⭐⭐ **撤回「全量 0 failed」这一说法**
+
+⭐⭐⭐⭐⭐ **二、⭐⭐ 根因（⭐⭐ 实跑逐层排除，非推测）**
+| 排除项 | 实跑证据 | 结论 |
+|---|---|---|
+| ⭐⭐ 不是 @backend 引入 | ⭐⭐ 干净 HEAD worktree 全量同 5 failed | ⭐⭐ 既有缺陷 |
+| ⭐⭐ 不是 alembic 没建表 | ⭐⭐ conftest 的 alembic 跑完有 **106 表**，`publish_records` **存在** | ⭐⭐ 表在 |
+| ⭐⭐ 不是 INSERT 失败 | ⭐⭐ `db_manager.execute_update` 返回 **1** | ⭐⭐ 写入成功 |
+| ⭐⭐ 不是「同一 SQL 结果不同」 | ⭐⭐ 直连 SQL（传 `2026-10-01T00:00:00`）⇒ **c=1**；函数（`month_start=None`）⇒ **0** | ⭐⭐ 差别只在 `month_start` 取值 |
+| ⭐��⭐ **根因** | ⭐⭐ `_month_start_str()` 返回 **`'2026-11-01T00:00:00'`**（⭐⭐ `date.today()` 本地日期＝**11-01**），⭐⭐ 而记录的 `publish_time` 是 **`'2026-10-31T16:27:03'`**（⭐⭐ `datetime.utcnow()`＝**UTC 10-31**） | ⭐⭐⭐ **本地日期 vs UTC 跨月错位 ＋ 字符串比较** |
+
+⭐⭐ **字符串比较的致命处**：⭐⭐ `'2026-10-31T16:27:03' >= '2026-11-01T00:00:00'` ⇒ **False** ⇒ ⭐⭐ **10 月 31 日的发布记录被算进「11 月」窗口之外 ⇒ 计数 0**
+
+⭐⭐⭐⭐⭐ **三、⭐⭐ 影响面（⭐⭐ 比测试失败严重）**
+- ⭐⭐ `backend/services/resource_quota.py:297 _month_start_str()` ⇒ 用 **`date.today()`（服务器本地时区）**
+- ⭐⭐ `backend/services/resource_quota.py:430 count_published_contents()` ⇒ 月度窗口下界
+- ⭐⭐ `backend/services/quota_engine.py:308 _monthly_key()` ⇒ 配额 key 的月份 ⇒ ⭐⭐ **与前者同源**（注释自称「同源」）
+- ⭐⭐ 数据写入侧用 `datetime.utcnow()`（UTC）⇒ ⭐⭐ **写入是 UTC，读取是本地 ⇒ 两端口径不一致**
+- ⭐⭐ ⭐⭐ **业务影响**：⭐⭐ **每月本地时间 00:00–08:00（＝UTC 前一日 16:00–24:00）这 8 小时内，⭐⭐ 前一自然月最后一天的用量会被漏计** ⇒ ⭐⭐ 用户可能在额度上「白嫖」一小时；⭐⭐ 且 `quota_usage` 的月度 key 也会提前跨月 ⇒ ⭐⭐ **新月份 key 已开、旧月份记录查不到**
+
+⭐⭐⭐⭐⭐ **四、⭐⭐ 判定口径（⭐⭐ 修法边界）**
+- ⭐⭐ **正确口径**：⭐⭐ **写入与读取必须用同一时区基准**（⭐⭐ 二选一并全链路统一：⭐⭐ ① 全部用 UTC；⭐⭐ ② 全部用服务器本地时区且写入侧也用本地时间）
+- ⭐⭐ ⭐⭐ **且不能继续用 ISO 字符串做字典序比较**（⭐⭐ `>=` 对字符串只在**格式完全一致**时才等价于时间比较）⇒ ⭐⭐ 建议比较时用**同一函数产出的同格式字符串**，⭐⭐ 或直接用 SQL 侧时间函数比较
+- ⭐⭐ ⛔ **禁止**：⭐⭐ 改测试断言去迁就实现（⭐⭐ 改 `assert current == 2` 为别的／加 xfail／skip／删用例）⭐⭐ ⇒ ⭐⭐ **测试是对的，实现是错的**
+- ⭐⭐ ⛔ **禁止**：⭐⭐ 把 `_month_start_str` 简单改成 `datetime.utcnow()` 而**不同时改写入侧** ⇒ ⭐⭐ 那会把错位从「读本地 vs 写 UTC」变成「读 UTC vs 写本地」，⭐⭐ **换方向不换 bug**
+
+⭐⭐⭐⭐⭐ **五、⭐⭐ 门禁缺口（⭐⭐ 本条暴露的）**
+- ⭐⭐ 门禁 P0 基线用 `--ignore` 排除 5 个 P1a 文件 ⇒ ⭐⭐ **「全量 0 failed」这个保证从未覆盖 publish 维度**
+- ⭐⭐ ⭐⭐ **需要一道【跨月/跨日边界判据】**：⭐⭐ 把「月末最后一天 23:xx 的记录」在**下月 1 日 00:xx** 读取时必须仍计入原月
+- ⭐⭐ ⭐⭐ 且 ⭐⭐ **门禁不能靠 `--ignore` 拿绿**：⭐⭐ 被排除的文件里若有失败用例，⭐⭐ 门禁必须能看见（⭐⭐ 至少要有一道独立的「跨月边界」判据覆盖被排除的那批文件）
