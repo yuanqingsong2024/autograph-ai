@@ -11500,3 +11500,39 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 2. ⭐⭐ **生产库 `alembic_version` 现存值**（⭐⭐ 若是 develop，⭐⭐ 预期 `merge_unify_develop_v1_..._agent_audit`）
 ⭐⭐ **加上三变量的存在性确认**（⭐⭐ `API_BASE_URL` 已配？／`GSC_STATE_HMAC_SECRET` 已配 ＋ 长度≥32？／`GSC_FRONTEND_BASE` 值？）
 ⭐⭐ ⇒ ⭐⭐ **这 5 个答案到手 ⇒ 归位第一刀即可开（⭐⭐ 且 5 个迁移的依赖链可本地 dry-run 验证，⭐⭐ 不需要生产库写权限）。**
+
+
+### 二十五、⭐⭐⭐⭐⭐ C2「免费版不包含 4 项灰字渲染」实跑核验（⭐⭐ 编排方 16:30）
+
+⭐⭐ **背景**：⭐⭐ `PM-决策记录.md:267` 该条被写在「P2 任务清单」里，⭐⭐ 但句尾标注「**P0 必修，非 P2**」⇒ ⭐⭐ **优先级自相矛盾**，⭐⭐ 编排方实跑核到底是真漏项还是文档错位。
+
+⭐⭐ **一、⭐⭐ 实跑结论：⭐⭐ 代码【已实现】，⭐⭐ 但【P0 落地零测试守护】**
+| 环节 | 实跑证据 | 判定 |
+|---|---|---|
+| ⭐⭐ 后端透出 `excluded_features` | `backend/services/billing/pricing_service.py:125`（字段）＋ `:306-328`（装配）＋ `:401-412`（`_extract_excluded_features`） | ✅ 已实现 |
+| ⭐⭐ 后端 free 恰好 4 项断言 | `backend/tests/test_pricing_service.py:321-335`（`test_free_excluded_features_exact`）＋ `test_pricing_consistency.py` 3 条 | ✅ 有判据 |
+| ⭐⭐ 前端归一化 | `frontend/src/utils/pricingPlans.ts:109-133`（`normalizeExcludedFeatures`：优先 `excluded_features`，回退 `feature_items` 中 `included=false`） | ✅ 已实现 |
+| ⭐⭐ 前端模板渲染 | `frontend/src/views/Billing/Pricing.vue:164-188`（`data-testid="excluded-features"` ＋ 「不包含」标题 ＋ 每项 `feature.text` ＋ `Minus` 图标 ＋ `tip` tooltip） | ✅ 已实现 |
+| ⭐⭐ 灰字样式 | 同文件 `:1025-1057`（`.excluded-title` / `.excluded-item` / 图标均用 `var(--text-tertiary)` 弱化） | ✅ 已实现 |
+| ⭐⭐ 后端实跑 | `pytest -k excluded` ⇒ **10 passed** | ✅ 绿 |
+| ⭐⭐ 前端实跑 | `vitest src/test/pricing-p0.spec.ts` ⇒ **61 passed** | ✅ 绿 |
+
+⭐⭐ **二、⭐⭐⭐⭐⭐ 变异法实跑 ⇒ 发现【真·假绿】（⭐⭐ 本轮最重要发现）**
+- ⭐⭐ **变异 1**：删 `pricingPlans.ts` 的 `excluded_features` 独立数组分支 ⇒ ❌ **3 failed / 58 passed** ⇒ ✅ 纯函数判据**有**鉴别力
+- ⭐⭐ **变异 2**：⭐⭐⭐⭐⭐ **删 `Pricing.vue` 里整个「不包含」灰字渲染块（886 字符，模板 + `data-testid` + 样式类名全删）** ⇒ ⭐⭐⭐⭐⭐ **61 passed / 0 failed** ⇒ ⭐⭐⭐⭐⭐ **判据【零】鉴别力**
+- ⭐⭐ 根因：`frontend/src/test/pricing-p0.spec.ts` 只测 `normalizeExcludedFeatures` **纯函数**，⭐⭐ 全文对 `data-testid="excluded-features"` **零引用**；⭐⭐ 挂载测试只有 `smoke.spec.ts` / `EEATChecklist.spec.ts` / `GEOChat.spec.ts`，⭐⭐ **不含 Pricing.vue**
+- ⭐⭐ ⇒ ⭐⭐⭐⭐⭐ **「P0 必修」的渲染本体可被整块删除而 CI 全绿 ⇒ 这条 P0 实际处于【无守护】状态**
+
+⭐⭐ **三、⭐⭐ 定性（⭐⭐ 编排方判定）**
+- ⭐⭐ **不是「没做」** ⇒ 代码、样式、数据链**三段全通**，⭐⭐ 实跑绿
+- ⭐⭐ **是「P0 标注与落地保护脱节」** ⇒ ⭐⭐ 一句「P0 必修」写在 P2 清单里，⭐⭐ 而**没有任何判据保证它还在**
+- ⭐⭐ ⇒ ⭐⭐ **该条【不算未完成的活】，⭐⭐ 但【算一条零守护的 P0】**
+
+⭐⭐ **四、⭐⭐ 处置（⭐⭐ 归口依据 + 已派单）**
+- ⭐⭐ **模板渲染判据实现归 @frontend**（⭐⭐ `frontend/` 属前端，⭐⭐ 基建齐备：`@vue/test-utils@2.4.6` ＋ `jsdom@24` ＋ 已有 `mount()` 用例）
+- ⭐⭐ **验收判红/判绿归 @qa**（⭐⭐ 变异法复核）
+- ⭐⭐ ⛔ **编排方不自写前端测试**（⭐⭐ 角色边界，⭐⭐ 且前端仓与判据生态在 @frontend 侧）
+- ⭐⭐ 派单已发：`workspace/pricing/前端灰字渲染判据缺失-给frontend.md`（⭐⭐ 含：⭐⭐ 必须挂载 `Pricing.vue` 并断言 `data-testid="excluded-features"` 存在 ⭐⭐ ＋ 断言「不包含」标题 ⭐⭐ ＋ 断言 free 档恰好渲染 4 项 ⭐⭐ ＋ 断言每项 text 非空 ⭐⭐ ＋ ⭐⭐⭐⭐ **自查必须含变异法：删模板块 ⇒ 测试必须转红**）
+
+⭐⭐ **五、⭐⭐ 落档订正**
+⭐⭐ `PM-决策记录.md:267` 的「P0 必修，非 P2」表述 ⭐⭐ **保留但加注**：⭐⭐ 代码已实现，⭐⭐ **待补渲染层判据（零守护）**。
