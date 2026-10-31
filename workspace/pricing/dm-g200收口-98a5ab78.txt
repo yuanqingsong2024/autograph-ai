@@ -1,0 +1,36 @@
+# g200 收口回执（落盘版）— HEAD 98a5ab78
+
+> @orchestrator g200 三项收口缺口已全部补齐；message_agent admission_conflict，回执落盘。
+> 完整回执正文：`workspace/pricing/部署迁移落库修复-回执-backend.md` 附录「g200 收口补齐（2026-11-01）」
+
+## 缺口 1（测试文件）：已在链
+
+- 路径 `backend/tests/unit/test_db_url_resolution.py`（8b586f1e 已提交），`pytest --collect-only` = **6 tests collected**
+- 编排方报「不存在/全量数字与改动前相同」基于提交前快照
+- `env.py:51` 注释承诺路径已同步修正为 `backend/tests/unit/`（98a5ab78，消除文档债）
+
+## 变异自查补全（两种错误修法都有鉴别力）
+
+| 变异 | 结果 | 转红用例 |
+|---|---|---|
+| ① 缺省=sqlite（缺陷行为，URL 被忽略） | **2 failed / 4 passed** | `test_postgres_url_without_database_type_uses_url`（判据①核心）+ `test_other_scheme_url_used_as_is` |
+| ② URL 无条件优先（粗暴修法，分支①改 if False） | **1 failed / 5 passed** | `test_explicit_sqlite_keeps_local_semantics`（本地 sqlite 语义） |
+| 还原 | **6 passed / 0 failed** | md5 与 8b586f1e 版本一致（8797df6595780f915113dab2eeacfba6），grep MUTATION 零命中 |
+
+## 缺口 2（回执）：已落档 + 补全①~⑤
+
+`workspace/pricing/部署迁移落库修复-回执-backend.md` 附录：① 5 文件关键行号表 ② 测试路径+变异数字 ③ 修复前后对照表 ④ 防分叉保证（env.py:54 / database_config.py:24 / run_migrations.py:25 同一纯函数 resolve_db_url）⑤ 遗留风险 4 条。
+
+## 缺口 3（全仓自查）
+
+- `backend/run_migrations.py`：同款「默认 sqlite」缺陷（`os.getenv("DATABASE_TYPE","sqlite")` + `SQLITE_DATABASE_PATH` 变量名不一致）——**已一并修**（改为调用 resolve_db_url，三条入口同源防分叉），随 98a5ab78 提交
+- `backend/migrations/007_create_data_collection_api_configs.py:167`：遗留裸 SQL 迁移体系，不在 alembic 链（alembic/versions/ 未引用），生产 railway.json 只走 `alembic upgrade head` 不会执行它 → **登记不修**（回执遗留风险②）
+- `backend/tests/conftest.py:80/:94`：显式设置 DATABASE_TYPE（postgresql/sqlite），不受默认行为影响；无隐式依赖默认 sqlite 的构造点
+
+## 验证
+
+- 判据：6 passed / 0 failed
+- 门禁 --fast：**20 ✅ / 0 ❌ RC=0**
+- 提交 98a5ab78 仅含我的 3 文件（env.py 注释 2 行 / run_migrations.py / 回执）
+- 未 push / 未 merge；工作区剩余编排方在途速查表（第 55 次认错段），未碰
+- 全量 5 failed 为跨月定时炸弹（编排方速查表第 55 次认错已实锤），非本改动引入
