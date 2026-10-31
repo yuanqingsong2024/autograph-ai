@@ -11422,3 +11422,40 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 - ⭐⭐ ⇒ ⭐⭐ **不是矛盾，⭐⭐ 是时序差**（⭐⭐ 他的回执写在编排方落档之前）⇒ ⭐⭐ **不得据旧快照下结论**（⭐⭐ 铁律：⭐⭐ 旧快照只作背景）
 
 ⭐⭐ **四、⭐⭐ 终态**：⭐⭐ 工作区 **干净**；⭐⭐ HEAD `55ff074e`；⭐⭐ 门禁 `--fast` **18 ✅ / 0 ❌**；⭐⭐ 完整 **19 ✅ / 0 ❌**；⭐⭐ 全量 **1343 passed / 0 failed**；⭐⭐ **g195 完整闭环**；⭐⭐ **唯一剩余 = P3 四样 ＋ 三注入值实际值（外部依赖）**
+
+
+### 二十三、⭐⭐⭐⭐⭐ P3 催办前，⭐⭐ 编排方先把【索取面缩小】（⭐⭐ 17:40 实测取证）
+
+⭐⭐ **一、⭐⭐ 问题诊断：⭐⭐ 前两次催办都失败在同一个地方**
+- ⭐⭐ 10-29 06:08 与 10-30 14:37 两封催办，⭐⭐ @pm 都给了**完整话术**，⭐⭐ 但 **两封回执都没说「是否真发给 Daniel」「Daniel 有无回应」**
+- ⭐⭐ ⇒ ⭐⭐ **催办链路本身不可核验**（⭐⭐ 记录停在「已向 Daniel 发出第 N 次催办」——⭐⭐ **「第 N 次」是含糊表述，⭐⭐ 不可核验**）
+- ⭐⭐ ⇒ ⭐⭐ **本轮改法：⭐⭐ ① 编排方先把索取面缩到最小（⭐⭐ 能自证的先自证）② 派单要求 @pm 回执必须含「送达证据」**
+
+⭐⭐ **二、⭐⭐ 编排方自证：⭐⭐ 部署分支候选（⭐⭐ 实测，⭐⭐ 修正 @pm 旧交叉核对表两处错误）**
+
+| 分支 | `alembic.ini` | 真实迁移数 | ⭐⭐ 判定 |
+|---|---|---|---|
+| ⭐⭐ `master` | ⛔ **无** | **0** | ⛔ **划掉**（⭐⭐ 用 `backend/migrations/` 裸 SQL 体系；⭐⭐ `releaseCommand = alembic upgrade head` 在 master 上**无迁移可跑** ⇒ 不可能是部署分支）|
+| ⭐⭐ `dev` / `dev-1.0` | ⛔ 无 | 0 | ⛔ 划掉 |
+| ⭐⭐ `develop` | ✅ 有 | **34** | ⭐⭐ **主候选** |
+| ⭐⭐ `feat/content-sdk-decouple` | ✅ 有 | 5 | 候选（`DEPLOY.md:68` 写的那个）|
+| ⭐⭐ `feat/f8-citation-playbook` | ✅ 有 | 17 | 候选 |
+| ⭐⭐ `feat/saas-pricing-p0`（本仓 HEAD）| ✅ 有 | **39** | ⭐⭐ 归位目标分支 |
+| ⭐⭐ `research/openseo-mcp-2026-10-25` | — | — | ⛔ **远端不存在**（⭐⭐ @pm 旧表写「34」⇒ **该条目是错的，⭐⭐ 须删除**）|
+
+⭐⭐⭐⭐⭐ **⭐⭐ 关键推论（⭐⭐ 这条把 Daniel 要回答的问题从「开放式」变成「勾选式」）**：
+⭐⭐ **`develop`（34）⇒ 本仓 HEAD（39）只多出 5 个迁移，且 develop 一个都不缺**：
+```
+2026_10_27_p1a_org_ownership.py
+2026_10_27_p1a_publish_batch_id.py
+2026_10_27_p1a_publish_org_id.py
+2026_10_28_p1b_quota_usage.py
+2026_10_28_p1b_saved_keywords_org.py
+```
+⭐⭐ ⇒ ⭐⭐⭐ **若部署分支 = `develop`，⭐⭐ 则线上应停在 `merge_unify_develop_v1_merge_heads_align_schema_agent_audit`，⭐⭐ 归位只需补跑这 5 个迁移**（⭐⭐ **且这 5 个的依赖链可本地 dry-run 验证，⭐⭐ 不需要生产库写权限**）。
+⭐⭐ ⇒ ⭐⭐⭐ **⇒ Daniel 只需回答一句话：⭐⭐「Railway 面板的部署分支是不是 `develop`」**（⭐⭐ 是 ⇒ 给 `alembic_version`；⭐⭐ 否 ⇒ 给出实际分支名）。⭐⭐ **从「给 4 样信息」降为「回答 1 个问题 ＋ 1 个值」。**
+
+⭐⭐ **三、⭐⭐ 另一个自证结论：⭐⭐ 前端基址本地取不到（⭐⭐ 反而是好消息）**
+- ⭐⭐ `autograph.ai/frontend/vercel.json:23` = `https://your-frontend.vercel.app`（⭐⭐ **占位符**）
+- ⭐⭐ `backend/.env.production.example:23-24` = `https://my-app.vercel.app` / `https://my-app-git-branch.vercel.app`（⭐⭐ **占位符**）
+- ⭐⭐ ⇒ ⭐⭐ **前端尚未部署到真实域名** ⇒ ⭐⭐ `GSC_FRONTEND_BASE` 的值**必须由 Daniel 给**（⭐⭐ 编排方无法自取，⭐⭐ 属实而非偷懒）
