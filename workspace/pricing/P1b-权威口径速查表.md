@@ -11721,3 +11721,22 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 - ⛔ @backend 的**测试文件 `backend/tests/test_db_url_resolution.py` 尚未存在**（⭐⭐ 他注释里承诺的路径；⭐⭐ 当前 `git status` 只有 3 个改动 ＋ 1 个新文件）⇒ ⭐⭐ **编排方不代提他人产出**，⭐⭐ 等他提交后独立复核
 - ⛔ 生产侧仍缺外部答案：⭐⭐ 部署分支名 ＋ 生产 `alembic_version` 现值（⭐⭐ 未到手）
 - ⛔ `backend/.env.production` 被 git 跟踪且含真实密钥键名（值 [REDACTED]）⇒ ⭐⭐ 待轮换 ＋ 剔除历史
+
+
+### 三十一、⭐⭐ 门禁基线更新（⭐⭐ 2026-10-31 23:55 实跑）
+
+⭐⭐ **模式必须带在数字旁边**（⭐⭐ 本项目铁律）：
+| 模式 | 结果 |
+|---|---|
+| ⭐⭐ `env -u PYTHONPATH -u VIRTUAL_ENV /Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py --fast` | ✅ **16 ✅ / 0 ❌，RC=0**（⭐⭐ 16 道 ＋ 无 P0 基线） |
+| ⭐⭐ `env -u PYTHONPATH -u VIRTUAL_ENV /Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py`（完整） | ✅ **17 ✅ / 0 ❌，RC=0**（⭐⭐ 多一道「P0 基线」） |
+
+⭐⭐ **第 ⑯ 道「迁移落库 URL 决策」明细（⭐⭐ 两模式均绿）**
+> 独立探针 5 组判据全通过（5 ✅；只给 DATABASE_URL ⇒ postgres，显式 DATABASE_TYPE=sqlite ⇒ 仍 sqlite）
+
+⭐⭐ **本轮新增的第 ⑯ 道，⭐⭐ 判据与取证链**：
+- ⭐⭐ 编排方自建独立探针 `scripts/p1a_migration_target_probe.py`（⭐⭐ 不读被测者 self_test）
+- ⭐⭐ 探针**双取值路径**：⭐⭐ ① 公共纯函数入口 `resolve_db_url`（首选）｜⭐⭐ ② 抽 `env.py` 决策段源码 exec（兜底）⇒ ⭐⭐ **不因被测者重构而失效**
+- ⭐⭐ 变异法鉴别力已证：退回未修 ⇒ **RC=1 并精确报「❌ A_railway_only_database_url: 期望=postgres 实际=sqlite」**；还原 ⇒ RC=0
+
+⭐⭐ ⭐⭐ **注意口径**：上一节（第三十节）写的「完整模式应为 17 ✅」在本节已被实跑证实 ⇒ ⭐⭐ **本节是取数时刻的权威值**。
