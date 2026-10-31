@@ -62,14 +62,14 @@ def _cn_feature_name(feature) -> str:
 
 
 def _next_month_first() -> str:
-    """下月 1 日重置时间（频次额度月窗；与 quota_engine._get_reset_date 同语义）。"""
-    from datetime import date
-    today = date.today()
-    if today.month == 12:
-        d = date(today.year + 1, 1, 1)
-    else:
-        d = date(today.year, today.month + 1, 1)
-    return d.isoformat()
+    """下个 UTC 自然月 1 日重置时间（g201 修复：与 quota_engine._get_reset_date 同语义但 UTC 基准）。
+
+    历史缺陷：原用 date.today()（本地）——跨月窗口（本地已是新月、UTC 仍旧月）
+    时计算出的「下月」提前一整个月。统一 UTC 后与写入侧同基准。
+    单一事实源：backend/core/month_window.py（now 可注入）。
+    """
+    from backend.core.month_window import utc_next_month_first
+    return utc_next_month_first().date().isoformat()
 
 
 def _build_error_details(
@@ -286,18 +286,26 @@ class PlanIdentityMissingError(AppException):
     __reduce__ = _contract_exception_reduce
 
 # =============================================================================
-# 月度窗口时区（架构 §10 方案 B：可配置 + 默认沿用现状服务器本地日期）
+# 月度窗口时区（架构 §10 方案 B：可配置 + 默认 UTC；g201 修复改默认）
 # =============================================================================
-# TODO(pm): 月度窗口时区待 PM 拍板。当前默认 = 现状行为（服务器本地日期），
-#           与 quota_engine._monthly_key（date.today()）同源；部署方可通过
-#           QUOTA_MONTH_TZ 显式设置（如 "Asia/Shanghai"）。PM 裁决后只改配置不改代码。
+# g201（第三十二节）：跨月边界缺陷——写入侧 publish_time=CURRENT_TIMESTAMP（UTC）
+# 与读取侧 date.today()（本地）错位 ⇒ 统一到 UTC（单一事实源 backend/core/month_window.py，
+# now 可注入）。QUOTA_MONTH_TZ 保留为扩展位（部署可显式设置时区），当前未消费；
+# PM 裁决具体时区后只需改 month_window，不改业务侧。
 QUOTA_MONTH_TZ = os.getenv("QUOTA_MONTH_TZ", "")
 
 
 def _month_start_str() -> str:
-    """本自然月起点的 ISO 字符串（默认服务器本地日期，与 quota_engine._monthly_key 同源）。"""
-    today = date.today()
-    return f"{today.year:04d}-{today.month:02d}-01T00:00:00"
+    """本 UTC 自然月起点的 ISO 字符串（g201 修复：与写入侧 publish_time=CURRENT_TIMESTAMP 同基准）。
+
+    历史缺陷（第三十二节实证）：原用 date.today()（服务器本地）——跨月边界
+    （本地 00:00–08:00 = UTC 前一日 16:00–24:00）时本地已是 11-01、UTC 仍是
+    10-31 ⇒ 前一自然月最后一天的记录与被比较的 '2026-11-01T00:00:00' 判 False
+    ⇒ 漏计月度用量。统一切到 UTC 后与写入侧同基准，跨月窗口归上一月（正确）。
+    单一事实源：backend/core/month_window.py（now 可注入，测试不打真实时钟）。
+    """
+    from backend.core.month_window import utc_month_start_str
+    return utc_month_start_str()
 
 
 # =============================================================================

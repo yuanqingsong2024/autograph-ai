@@ -36,7 +36,16 @@ def _next_subject_id():
 
 
 def _current_month() -> str:
-    return datetime.date.today().strftime("%Y-%m")
+    """当前月度窗口的 'YYYY-MM'（g201 统一 UTC 契约：与 quota_engine 写入同源）。
+
+    ⚠️ 适配说明（g201 派单授权）：实现侧月度窗口已统一 UTC（跨月边界缺陷修复）——
+    月度 key / quota_usage.month 一律用 UTC 自然月。本帮助函数是「期望值生成器」，
+    必须与实现同一时区口径，否则跨月窗口（本地 00:00–08:00 = UTC 前一日 16:00–24:00）
+    会假红（测试期望本地 11-01、实现写入 UTC 10-31）。⛔ 不是改断言迁就缺陷：
+    断言不变（仍验证「写入 month == 当前月」），只是「当前月」的时区口径与实现对齐。
+    """
+    from backend.core.month_window import utc_month_key
+    return utc_month_key()
 
 
 @pytest.fixture(autouse=True)
@@ -224,7 +233,10 @@ def test_consume_failure_does_not_write_quota_usage():
 def test_month_rollover_creates_new_row():
     """month 跨月切换 → 新月份新行（不累加到上月）。"""
     sid = _next_subject_id()
-    last_month = (datetime.date.today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
+    # g201 适配：月度窗口统一 UTC 契约，上月/本月期望值均来自单一事实源
+    # （跨月窗口内本地推演会与实现撞月 → 假红；月窗口口径必须与实现同源）
+    from backend.core.month_window import utc_month_key, utc_previous_month_key
+    last_month = utc_previous_month_key()
     this_month = _current_month()
     assert last_month != this_month
 

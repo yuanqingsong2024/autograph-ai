@@ -306,8 +306,9 @@ class QuotaEngine:
         return self._redis
 
     def _monthly_key(self, subject: str, feature: str) -> str:
-        """生成月度配额 key（subject 支持 org:{id} / user:{id}）"""
-        return f"quota:{subject}:{feature}:{date.today().strftime('%Y-%m')}"
+        """生成月度配额 key（subject 支持 org:{id} / user:{id}）—— UTC 月（g201 修复）。"""
+        from backend.core.month_window import utc_month_key
+        return f"quota:{subject}:{feature}:{utc_month_key()}"
 
     # ------------------------------------------------------------------
     # B 形态（决策 29 / 架构 §6.10）：quota_usage = 权威源
@@ -347,7 +348,8 @@ class QuotaEngine:
         路由的 [{'id': 888}]），权威判定走公共门面会被 mock 污染 → KeyError。
         """
         st, sid = self._parse_subject(subject)
-        month = date.today().strftime("%Y-%m")
+        from backend.core.month_window import utc_month_key
+        month = utc_month_key()
         sql = (
             "SELECT usage_count FROM quota_usage "
             "WHERE subject_type = ? AND subject_id = ? AND feature = ? AND month = ?"
@@ -370,7 +372,8 @@ class QuotaEngine:
         """
         if not self._usage_table_available():
             return 0
-        month = date.today().strftime("%Y-%m")
+        from backend.core.month_window import utc_month_key
+        month = utc_month_key()
         rows = _db_query_rows(
             self._db,
             "SELECT subject_type, subject_id, feature, SUM(usage_count) AS total "
@@ -631,7 +634,8 @@ class QuotaEngine:
         subject 形如 'org:123' / 'user:456'（resolve_quota_subject 产出）。
         """
         subject_type, subject_id = self._parse_subject(subject)
-        month = date.today().strftime("%Y-%m")
+        from backend.core.month_window import utc_month_key
+        month = utc_month_key()
 
         # 原子自增 + 唯一键冲突自增（PG / SQLite 均支持 ON CONFLICT DO UPDATE）；
         # created_at/updated_at 由迁移 server_default 填充（PG now() / SQLite CURRENT_TIMESTAMP），
@@ -688,7 +692,8 @@ class QuotaEngine:
         if self._usage_table_available():
             try:
                 st, sid = self._parse_subject(subject)
-                month = date.today().strftime("%Y-%m")
+                from backend.core.month_window import utc_month_key
+                month = utc_month_key()
                 self._db.execute_update(
                     "UPDATE quota_usage SET usage_count = "
                     "CASE WHEN usage_count - ? < 0 THEN 0 ELSE usage_count - ? END "
@@ -773,10 +778,10 @@ class QuotaEngine:
         }
 
     def _get_reset_date(self) -> date:
-        year, month = date.today().year, date.today().month
-        if month == 12:
-            return date(year + 1, 1, 1)
-        return date(year, month + 1, 1)
+        """下个 UTC 自然月 1 日（g201 修复：与 _month_start_str 同基准，替代 date.today() 本地）。"""
+        from backend.core.month_window import utc_next_month_first
+        n = utc_next_month_first()
+        return date(n.year, n.month, n.day)
 
     async def reset(self, subject: str, feature: str) -> None:
         """重置配额（管理员用）"""
