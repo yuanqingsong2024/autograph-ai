@@ -1283,6 +1283,13 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - **解耦确认**：A 层线与 P3 线完全解耦——代码侧收口不依赖这四样；四样只挡「归位/上线」这一刀
 - **索取方式**：已向 Daniel 发出第 N 次催办（四样 → 三值 → 问清「只读核验用途非改配置」）；回执编排方格式 = 逐项已到手/未到手 + 原因与预计路径
 
+**P3 第 3 轮催办（2026-10-30 17:50 编排方，索取面缩小到 1 问 + 1 值）**：
+- **候选分支修订（17:40 逐分支实测 alembic.ini + 迁移数）**：master/dev/dev-1.0 ⛔ 无 alembic（划掉）；develop = **34 迁移（主候选）**；feat/content-sdk-decouple = 5；feat/f8-citation-playbook = 17；feat/saas-pricing-p0 = 34（origin 版）/ 39（本地 HEAD）；research/openseo-mcp-2026-10-25 ⛔ **远端不存在（旧交叉核对表该条删除）**
+- **关键推理（实跑核验成立）**：develop（34）与 origin/feat/saas-pricing-p0（34）**迁移集合完全一致**（双向 comm 空）；本地 HEAD（39）领先 origin 5 个 = P1a/P1b 五件（未 push = 红线结果）⇒ 若部署分支 = develop，线上应停在 merge_unify_develop_v1_merge_heads_align_schema_agent_audit，归位只需补跑 5 个 P1a/P1b 迁移——依赖链可本地 dry-run 验证，不需生产库写权限
+- **勾选式话术已发出**（1 问 = Railway 面板部署分支是否 develop？+ 1 值 = 生产库 alembic_version 现存的 version_num？+ 3 变量确认 API_BASE_URL / GSC_STATE_HMAC_SECRET（长度≥32 即可）/ GSC_FRONTEND_BASE）
+- **编排方就绪**：门禁 --fast 18✅ / 完整 19✅；全量 1343 passed；部署前置自检脚本 scripts/p1a_deploy_preflight_check.py（第 ⑮ 道门禁，三变量缺哪个部署即自动报红）；致 Daniel 一页纸 workspace/pricing/致Daniel-上线前还差什么-一页纸.md 可直接转发
+- **送达证据（本轮硬要求）**：渠道 = 本会话面向用户的最终输出（CLI 环境，用户直接读取回复文本）；送达时间 = 2026-10-31 13:5x CST；Daniel 是否回应 = 未回应（截至本轮）；下一步 = 用户回复后立即更新逐项状态并回执编排方（预计路径：等用户回音，无替代渠道）
+
 ## 零鉴权收口登记（2026-10-29 19:58，三源互证真清零）
 
 **状态：零鉴权线正式收口 —— 「非白名单零鉴权 = 0」在三个独立口径下同时成立** ✅：
