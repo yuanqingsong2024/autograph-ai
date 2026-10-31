@@ -746,6 +746,45 @@ def gate_deploy_preflight() -> tuple[bool, str]:
     return True, "判据脚本 self-test 通过 + 独立复核探针 5 组对抗全判红 + 正例判绿 + 密钥零泄漏"
 
 
+def gate_migration_target() -> tuple[bool, str]:
+    """第 ⑯ 道门禁：迁移落库 URL 决策（⭐⭐ P0：DATABASE_URL 曾被完全忽略）。
+
+    ⭐⭐⭐ 背景（编排方第二十八节实跑取证）：
+      - `backend/alembic/env.py` 的 URL 决策段原本 `DATABASE_TYPE` 默认 `sqlite`
+        ⇒ Railway（只注入 `DATABASE_URL`）的生产 `alembic upgrade head`
+        把迁移写进容器内 SQLite 文件，**RC=0 全绿但线上 schema 一行没变**。
+      - 应用侧 `backend/core/database_config.py` 同源同病 ⇒ 迁移落 PG / 应用读 SQLite
+        ⇒ 应用看不到新列（**只修一半比不修更糟**）。
+
+    ⭐⭐⭐ 本道的判据是【编排方自建】的独立探针
+    `scripts/p1a_migration_target_probe.py`：
+      - ⭐⭐ **不读** 被测者（`env.py` / `database_config.py`）的任何 `--self-test`
+        或断言期望值 ⇒ 「删判据又改期望值」的自证假绿不可能发生。
+      - 5 组判据：A 只给 `DATABASE_URL`（Railway 真实形态）⇒ postgres
+        ｜B `DATABASE_TYPE=sqlite` ＋ postgres URL ⇒ **sqlite**（本地语义不得被修坏）
+        ｜C 显式 postgresql ⇒ postgres ｜D 只给 postgresql 无 URL ⇒ postgres
+        ｜E 什么都不给 ⇒ sqlite。
+      - ⭐⭐ **注意判据 B 的作用**：⭐⭐ 它把「修法」约束在正确形态上 ——
+        ⭐⭐ `DATABASE_URL` 无条件优先（粗暴修法）会让 B 判红（实测 RC=1），
+        ⭐⭐ 而正确修法（显式 `DATABASE_TYPE` 优先、缺省时 postgres URL 优先）全绿。
+
+    ⭐⭐ 本道【不需要生产凭据、不连数据库】：⭐⭐ 纯内存决策判定 ⇒ 不会假红。
+    """
+    probe = PROJECT_ROOT / "scripts" / "p1a_migration_target_probe.py"
+    if not probe.exists():
+        return False, f"独立探针缺失：{probe.relative_to(PROJECT_ROOT)}"
+
+    rc, out = _run([str(PYTEST), str(probe)], PROJECT_ROOT)
+    if rc == 0:
+        passed = out.count("✅")
+        return True, (f"独立探针 5 组判据全通过（{passed} ✅；只给 DATABASE_URL ⇒ postgres，"
+                      f"显式 DATABASE_TYPE=sqlite ⇒ 仍 sqlite）")
+
+    lines = [ln.strip() for ln in out.splitlines() if "❌" in ln]
+    body = "；".join(lines[:3]) if lines else (out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}")
+    return False, f"独立探针未通过：{body}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -852,7 +891,14 @@ def main() -> int:
     for ln in detail.splitlines():
         print(f"        {ln}")
 
-    # ⑯ P0 基线（最后一项；fast 模式跳过；「道」的编号体系 = ①~⑮ 门禁 + 本项）
+    # ⑯ 迁移落库 URL 决策（P0 · 第二十八节取证 · 编排方独立探针）
+    ok, detail = gate_migration_target()
+    results.append(("迁移落库 URL 决策（DATABASE_URL 不得被忽略）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  迁移落库 URL 决策")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑰ P0 基线（最后一项；fast 模式跳过；「道」的编号体系 = ①~⑯ 门禁 + 本项）
     if args.fast:
         print("\n  ⏭  P0 基线（--fast 已跳过）")
         results.append(("P0 基线", True, "已跳过"))

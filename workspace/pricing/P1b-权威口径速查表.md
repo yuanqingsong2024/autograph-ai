@@ -11684,3 +11684,40 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 ⭐⭐ **四、⭐⭐ 门禁接入状态**
 ⭐⭐ 探针已就绪 ＋ 判据形态已验证；⭐⭐ **门禁第 ⑯ 道「迁移落库 URL 决策」待 @backend 的 `env.py` 修复落地后接入**（⭐⭐ ⭐⭐ **现在接入会让门禁恒红，⭐⭐ 属 fail-closed 在错误层级**）。
 ⭐⭐ ⇒ ⭐⭐ **接入时机 = @backend 提交修复后**，⭐⭐ 由编排方接（⭐⭐ `p1a_stage_gate.py` 是编排方自家文件）。
+
+
+### 三十、⭐⭐⭐⭐⭐ P0「迁移落库」已修 ＋ 编排方独立复核全绿 ＋ 门禁第 ⑯ 道已接（⭐⭐ 23:40）
+
+⭐⭐ **一、⭐⭐ @backend 的修法（⭐⭐ 在途，⭐⭐ 编排方只读复核）**
+- ⭐⭐ 抽出**单一事实源** `backend/core/db_url_resolution.py` 的纯函数 `resolve_db_url(...)`（⭐⭐ 不读 env、不连库）
+- ⭐⭐ `backend/alembic/env.py` ＋ `backend/core/database_config.py` **共用**它 ⇒ ⭐⭐ **迁移侧与应用侧同一决策，不可能再分叉**
+- ⭐⭐ 优先级：⭐⭐ 显式 `DATABASE_TYPE=sqlite` ⇒ sqlite ｜⭐⭐ `DATABASE_URL` 以 postgres 开头 ⇒ postgres（⭐⭐ Railway 主路径）｜⭐⭐ 显式 postgresql 无 URL ⇒ `PG_*` 回退 ｜⭐⭐ 其他 URL ⇒ 原样 ｜⭐⭐ 什么都没有 ⇒ sqlite
+- ⭐⭐ ⚠️ 编排方在途发现并已由他修正的**同源第二处**：⭐⭐ `database_config.py:24` 原为 `os.getenv('DATABASE_TYPE', 'sqlite')` ⇒ ⭐⭐ **只修 `env.py` 会更糟（⭐⭐ 迁移落 PG、应用读 SQLite ⇒ 应用看不到新列 ⇒ 运行时 500）**；⭐⭐ 现两侧已一致。
+
+⭐⭐ **二、⭐⭐ 编排方独立复核（⭐⭐ 真 PG · 只给 `DATABASE_URL` · ⭐⭐ 不设 `DATABASE_TYPE`）**
+| 复核项 | 结果 |
+|---|---|
+| ⭐⭐ `alembic upgrade head` | ✅ RC=0 |
+| ⭐⭐ 目标库 `alembic_version` | ✅ `p1b_saved_keywords_org_v1`（⭐⭐ **不是** SQLite ⇒ 落在真 PG） |
+| ⭐⭐ `publish_records.organization_id` / `.batch_id` | ✅ 各 1 |
+| ⭐⭐ `generated_content.organization_id` / `collected_data.organization_id` / `saved_keywords.organization_id` | ✅ 各 1 |
+| ⭐⭐ `quota_usage` 表 | ✅ 存在 |
+| ⭐⭐ 4 个 `*_organization_id` 索引 | ✅ 全在 |
+| ⭐⭐ 幂等（连跑 3 次 upgrade） | ✅ 全 no-op，版本稳定 |
+| ⭐⭐ `downgrade geo_mentions_sentiment_v1` | ✅ RC=0，⭐⭐ 残留列/表 **0** |
+| ⭐⭐ 再 upgrade 回 head | ✅ RC=0，版本回 `p1b_saved_keywords_org_v1` |
+| ⭐⭐ **应用侧 vs 迁移侧一致性** | ✅ 只给 URL ⇒ 两侧都指同一 PG 库；显式 sqlite ⇒ 两侧都 sqlite |
+| ⭐⭐ 后端全量回归 | ✅ **1343 passed / 0 failed / 34 skipped / 2 xfailed** |
+
+⭐⭐ ⇒ ⭐⭐⭐⭐⭐ **修复前后对比（⭐⭐ 同形态对照）**：⭐⭐ 修复前＝「PG 库 `alembic_version` 空、5 个迁移的列/表 count=0、迁移落进 SQLite」；⭐⭐ 修复后＝「PG 库 `alembic_version = p1b_saved_keywords_org_v1`、全部落地物到位」。⭐⭐ **这是「稳定 ≠ 正确」的完整闭环。**
+
+⭐⭐ **三、⭐⭐ 门禁第 ⑯ 道已接入**（⭐⭐ `scripts/p1a_stage_gate.py` 的 `gate_migration_target()`）
+- ⭐⭐ 判据 = 编排方自建独立探针 `scripts/p1a_migration_target_probe.py`（⭐⭐ **不读** `env.py` / `database_config.py` 的任何 self_test ⇒ 自证假绿不可能）
+- ⭐⭐ 探针已升级为**双取值路径**：⭐⭐ ① 首选公共纯函数入口 `resolve_db_url`；⭐⭐ ② 兜底抽 `env.py` 决策段源码 exec（⭐⭐ 决策逻辑仍内联时的旧形态）⇒ ⭐⭐ **探针不因被测者重构而失效**（⭐⭐ 本轮已实测：重构后先报 `ModuleNotFoundError` RC=2 ⇒ 升级后 5/5 绿）
+- ⭐⭐ **门禁鉴别力证明（⭐⭐ 变异法）**：⭐⭐ 把 `resolve_db_url` 退回「默认 sqlite 优先」（= 模拟未修）⇒ ⭐⭐ **门禁 RC=1，精确报「❌ A_railway_only_database_url: 期望=postgres 实际=sqlite」**；⭐⭐ 还原 ⇒ RC=0 ⇒ ⭐⭐ **这道门禁不是假绿**
+- ⭐⭐ 门禁基线更新：**`--fast` 16 ✅ / 0 ❌ RC=0**（⭐⭐ 原 15 道 ＋ 新第 ⑯ 道；⭐⭐ 完整模式应为 17 ✅，⭐⭐ 待 @backend 提交后复跑）
+
+⭐⭐ **四、⭐⭐ 尚未闭环**
+- ⛔ @backend 的**测试文件 `backend/tests/test_db_url_resolution.py` 尚未存在**（⭐⭐ 他注释里承诺的路径；⭐⭐ 当前 `git status` 只有 3 个改动 ＋ 1 个新文件）⇒ ⭐⭐ **编排方不代提他人产出**，⭐⭐ 等他提交后独立复核
+- ⛔ 生产侧仍缺外部答案：⭐⭐ 部署分支名 ＋ 生产 `alembic_version` 现值（⭐⭐ 未到手）
+- ⛔ `backend/.env.production` 被 git 跟踪且含真实密钥键名（值 [REDACTED]）⇒ ⭐⭐ 待轮换 ＋ 剔除历史

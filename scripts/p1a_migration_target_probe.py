@@ -102,24 +102,78 @@ def _extract_decision_segment(env_py: Path) -> str:
     return src[start:end]
 
 
-def resolve_db_url(env_vars: dict[str, str], env_py: Path | None = None) -> str:
-    """在受控 namespace 里执行 URL 决策段，⭐⭐ 返回它算出的 DB_URL。
+ENV_KEYS = ("DATABASE_TYPE", "DATABASE_URL", "PG_HOST", "PG_PORT",
+            "PG_USER", "PG_PASSWORD", "PG_DATABASE", "SQLITE_DATABASE_FILE")
 
-    ⭐⭐ 这里【不 import 被测模块】，⭐⭐ 只是把源码段 exec 一遍 ⇒
-    ⭐⭐ 被测者无法通过改自己的 self_test 来让本探针变绿。
+
+def _resolve_via_public_entrypoint(env_vars: dict[str, str]) -> str | None:
+    """⭐⭐ 首选路径：调【公共纯函数入口】。
+
+    ⭐⭐ 被测者把决策逻辑抽成了单一事实源（`backend/core/db_url_resolution.py`
+    的 `resolve_db_url`）⇒ ⭐⭐ 这里直接调它。
+    ⭐⭐ ⚠️ 注意：⭐⭐ 调公共入口【不读被测者的 self_test / 断言期望值】，
+    ⭐⭐ 所以「删判据又改期望值」的自证假绿在这里依然不可能发生。
     """
+    module_path = REPO_ROOT / "backend" / "core" / "db_url_resolution.py"
+    if not module_path.exists():
+        return None
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    try:
+        from backend.core.db_url_resolution import resolve_db_url  # type: ignore
+    except Exception:
+        return None
+
+    saved: dict[str, str | None] = {}
+    for key in ENV_KEYS:
+        saved[key] = os.environ.get(key)
+        os.environ.pop(key, None)
+    os.environ.update(env_vars)
+    try:
+        url, _chosen = resolve_db_url(
+            database_type=os.environ.get("DATABASE_TYPE"),
+            database_url=os.environ.get("DATABASE_URL", ""),
+            sqlite_database_file=os.environ.get("SQLITE_DATABASE_FILE", ""),
+            repo_dir=str(REPO_ROOT),
+            pg_host=os.environ.get("PG_HOST", "localhost"),
+            pg_port=os.environ.get("PG_PORT", "5432"),
+            pg_user=os.environ.get("PG_USER", "postgres"),
+            pg_password=os.environ.get("PG_PASSWORD", "postgres"),
+            pg_database=os.environ.get("PG_DATABASE", "autograph"),
+        )
+        return str(url)
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def resolve_db_url(env_vars: dict[str, str], env_py: Path | None = None) -> str:
+    """返回被测逻辑算出的 DB_URL。
+
+    ⭐⭐ 两条取值路径（⭐⭐ 都不读被测者的 self_test）：
+      ① 公共纯函数入口 `backend/core/db_url_resolution.resolve_db_url`（⭐⭐ 首选）
+      ② 兜底：把 `env.py` 里 URL 决策段源码原样抽出 exec（⭐⭐ 决策逻辑仍内联时的旧形态）
+    """
+    via_entry = _resolve_via_public_entrypoint(env_vars)
+    if via_entry is not None:
+        return via_entry
+
     env_py = env_py or (REPO_ROOT / "backend" / "alembic" / "env.py")
     segment = _extract_decision_segment(env_py)
 
     # ⭐⭐ 保存并清掉相关环境变量，⭐⭐ 保证每个用例从干净状态起算
     saved: dict[str, str | None] = {}
-    for key in ("DATABASE_TYPE", "DATABASE_URL", "PG_HOST", "PG_PORT",
-                "PG_USER", "PG_PASSWORD", "PG_DATABASE", "SQLITE_DATABASE_FILE"):
+    for key in ENV_KEYS:
         saved[key] = os.environ.get(key)
         os.environ.pop(key, None)
     os.environ.update(env_vars)
     try:
         ns: dict[str, object] = {"os": os, "REPO_DIR": REPO_ROOT}
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
         exec(compile(segment, "env.py-url-decision", "exec"), ns)  # noqa: S102
         return str(ns["DB_URL"])
     finally:
