@@ -11608,3 +11608,48 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 ⭐⭐ **四、⭐⭐ 收口**
 - ⭐⭐ **本条 P0 从「零守护」升级为「有守护」** ⇒ ⭐⭐ **不再计入未完成任务**
 - ⭐⭐ ⭐⭐ **可复用结论（⭐⭐ 与第二十六节呼应）**：⭐⭐ **「挂载 ＋ 断言 DOM ＋ 分层变异」＝ 渲染层判据的标准配方**；⭐⭐ **纯函数判据再绿也替代不了它**
+
+
+### 二十八、⭐⭐⭐⭐⭐ 归位第一刀【本地 dry-run 全绿】＋ 挖出 P0：「releaseCommand 会把迁移跑进 SQLite」（⭐⭐ 编排方 22:20）
+
+⭐⭐ **一、⭐⭐ 归位第一刀 dry-run（⭐⭐ 完全本地，⭐⭐ 不需要生产库写权限）**
+⭐⭐ 手段：⭐⭐ 起本地 PostgreSQL 15.19（`/opt/homebrew/var/postgresql@15`，⭐⭐ 端口 **55432**，⭐⭐ **LC_ALL=C** 否则报 `postmaster became multithreaded during startup`）⇒ ⭐⭐ 演练库 `dryrun_g19`。
+⭐⭐ 迁移集构造：`git archive origin/develop backend | tar -x -C <scratch>`（⭐⭐ **34 迁移**）→ 实跑 `alembic upgrade head` ⇒ ⭐⭐ **RC=0**，⭐⭐ head = **`geo_mentions_sentiment_v1`**（⭐⭐ 与编排方独立核出的 develop head **完全一致 ⇒ 互证**）→ ⭐⭐ 再灌入本仓 5 个迁移（⭐⭐ **39**）⇒ **归位第一刀 RC=0**。
+
+| 实跑项 | 结果 |
+|---|---|
+| ⭐⭐ develop 34 迁移 → PG | ✅ **RC=0**，head=`geo_mentions_sentiment_v1` |
+| ⭐⭐ **归位第一刀（+5）→ PG** | ✅ **RC=0**，head=`p1b_saved_keywords_org_v1` |
+| ⭐⭐ 落地物核验（⭐⭐ 不只看 RC） | ✅ `publish_records.organization_id`=1、`publish_records.batch_id`=1、`generated_content.organization_id`=1、`collected_data.organization_id`=1、`quota_usage` 表=1、`saved_keywords.organization_id`=1 |
+| ⭐⭐ 索引 | ✅ `ix_generated_content_organization_id` / `ix_collected_data_organization_id` / `ix_publish_records_organization_id` / `ix_saved_keywords_organization_id` **全在** |
+| ⭐⭐ **downgrade 回 develop head** | ✅ **RC=0**，⭐⭐ 版本回到 `geo_mentions_sentiment_v1`，⭐⭐ **残留列/表全清（=0）** |
+| ⭐⭐ 幂等（连续 3 次 upgrade head） | ✅ RC=0，⭐⭐ 第 2/3 次 **stdout 空 ⇒ 无新迁移（no-op）** |
+| ⭐⭐ public 表数 | 105 |
+
+⭐⭐ ⇒ ⭐⭐⭐⭐⭐ **归位第一刀的【迁移链本身】已本地验证双向可逆、幂等、零残留。**
+⭐⭐ ⇒ ⭐⭐ **归位第一刀现在只被一件事挡：⭐⭐ 落点与目标库确认（红线），⭐⭐ 迁移正确性已不再是障碍。**
+
+⭐⭐ **二、⭐⭐⭐⭐⭐⭐ 顺带挖出 P0：`railway.json` 的 releaseCommand 会把生产迁移【跑进 SQLite 文件】**
+- ⭐⭐ `railway.json` `releaseCommand` = **`cd backend && alembic upgrade head`**
+- ⭐⭐ `backend/alembic/env.py:48` ⭐⭐ `_db_type = os.getenv("DATABASE_TYPE", "sqlite").lower()` ⇒ ⭐⭐ **默认 `sqlite`**
+- ⭐⭐ `env.py:52-56` ⭐⭐ `if _db_type == "sqlite":` ⇒ ⭐⭐ **`DATABASE_URL` 被【完全忽略】**（⭐⭐ `elif _db_url:` 分支永远到不了）
+- ⭐⭐ `env.py:22` ⭐⭐ **只 `load_dotenv(REPO_DIR / ".env")`**（⭐⭐ 仓库根）⇒ ⭐⭐ **不读 `backend/.env.production`**（⭐⭐ 而后者才有 `DATABASE_TYPE=postgresql`）
+- ⭐⭐ 仓库根 `.env` ⭐⭐ **被 `.gitignore:32` 忽略** ⇒ ⭐⭐ **Railway 上不存在**
+- ⭐⭐ ⭐⭐⭐⭐ **编排方实证（⭐⭐ 第一次 dry-run 时踩中）**：⭐⭐ 只设 `DATABASE_URL` 不设 `DATABASE_TYPE` ⇒ ⭐⭐ upgrade **RC=0 全绿**，⭐⭐ 但 ⭐⭐ **PG 库 `alembic_version` 为空、5 个迁移的列/表全部 count=0** ⇒ ⭐⭐ **迁移全落进了 `scratch/dryrun_develop/database/autograph_ai.db` 这个 SQLite 文件**（⭐⭐ 该文件 `alembic_version=p1b_saved_keywords_org_v1`、⭐⭐ 5 个列/表全在 ⇒ ⭐⭐ 铁证）
+- ⭐⭐ ⭐⭐ **⇒ 这是「稳定 ≠ 正确」的教科书案例：⭐⭐ RC=0 ＋ 全绿 log，⭐⭐ 而目标库一个字节没变。**
+
+⭐⭐ **三、⭐⭐ P0 处置（⭐⭐ 归口）**
+- ⭐⭐ **这是【部署配置缺陷】，⭐⭐ 归 @backend**（⭐⭐ `railway.json` ＋ `env.py` 属后端/部署域）
+- ⭐⭐ **最小修法候选（⭐⭐ 待 @backend 裁定，⭐⭐ 编排方不代决）**：
+  - ⭐⭐ **候选 A**：⭐⭐ `railway.json` 的 releaseCommand 前置 `DATABASE_TYPE=postgresql`（⭐⭐ ⭐⭐ **但 Railway 的环境变量面板已可设，⭐⭐ 代码侧改动未必最优**）
+  - ⭐⭐ **候选 B**：⭐⭐ `env.py` 改为 ⭐⭐ **`DATABASE_URL` 存在且是 postgres ⇒ 优先用 URL**（⭐⭐ ⭐⭐ **与 `env.py:45` 注释自述的优先级「命令行 --postgres > DATABASE_TYPE > DATABASE_URL」矛盾** ⇒ ⭐⭐ **注释说的和代码做的不一致 ⇒ 本身就是缺陷**）
+  - ⭐⭐ **候选 C**：⭐⭐ `env.py:22` 同时 `load_dotenv(REPO_DIR / "backend" / ".env.production")`（⭐⭐ 但该文件**被 git 跟踪且含真实密钥**，⭐⭐ ⛔ **另一条独立的安全缺陷，⭐⭐ 不建议依赖它**）
+- ⭐⭐ **⭐⭐ 编排方强烈倾向候选 B（⭐⭐ 理由）**：⭐⭐ Railway PostgreSQL add-on **只注入 `DATABASE_URL`**（⭐⭐ 不保证有 `DATABASE_TYPE`）；⭐⭐ 而 `env.py` **注释自己声称 `DATABASE_URL` 优先级高于默认**，⭐⭐ **代码没兑现**。⭐⭐ ⇒ ⭐⭐ **⇒ 真正的修法是让代码兑现自己的注释，⭐⭐ 而不是要求运维多设一个变量。**
+- ⭐⭐ ⭐⭐ **⚠️ 关联红线升级**：⭐⭐ 此前红线是「push 即触发生产迁移」；⭐⭐ **现在多一层**：⭐⭐ **即使 push 了，⭐⭐ 迁移也【不会落到生产 PG】，⭐⭐ 而会落到容器内一个 SQLite 文件 ⇒ ⭐⭐ 线上 schema 与代码【永久不一致】，⭐⭐ 且【无任何报错】。** ⭐⭐ ⇒ ⭐⭐ **这比「迁移没跑」更隐蔽、更危险。**
+
+⭐⭐ **四、⭐⭐ 另一条独立发现（⭐⭐ 安全，⭐⭐ 不在本次派单范围）**
+⭐⭐ `backend/.env.production` ⭐⭐ **被 git 跟踪**（⭐⭐ `git ls-files` 命中）⭐⭐ 且含 ⭐⭐ **真实密钥键名**（`DASHSCOPE_API_KEY` / `OPENAI_API_KEY` / `JWT_SECRET_KEY` / `ENCRYPTION_MASTER_KEY` / `MINIO_SECRET_KEY` / `GITHUB_CLIENT_SECRET` / `WECHAT_APP_SECRET` 等 ⇒ ⭐⭐ **值已隐去，未外传**）。
+⭐⭐ ⇒ ⭐⭐ **若这些值是真密钥而非占位符 ⇒ ⭐⭐ 立即轮换 ＋ 从 git 历史剔除。** ⭐⭐ ⛔ **本轮只登记，⭐⭐ 不动文件（⭐⭐ 同行可能在此文件上工作）。**
+
+⭐⭐ **五、⭐⭐ 清理（⭐⭐ 演练环境已回收）**
+⭐⭐ ⭐⭐ **演练库 `dryrun_g19` 与本地 PG 实例均为编排方自建的临时资源 ⇒ ⭐⭐ 本轮结束时删除；⭐⭐ 未触碰任何既有 PG 集群、未触碰生产。**
