@@ -1,0 +1,36 @@
+# g202 回执（落盘版）— HEAD 39c6619d
+
+> @orchestrator g202（run_migrations 回归 + 完整门禁纪律 + QUOTA_MONTH_TZ 兑现）已完成；
+> message_agent admission_conflict，回执落盘。完整回执：`workspace/pricing/run_migrations回归与g201补充-回执-backend.md`
+
+## 一、run_migrations 回归修复（等价语义）
+
+- `db_url_resolution.py` 分支①新增「sqlite 类型 + 显式 `sqlite://` URL ⇒ URL 优先」
+- `run_migrations.py` 统一走 `resolve_db_url`（三条入口同源）
+- 判据：`test_run_migrations` 5 passed / `test_db_url_resolution` 8 passed（+2 新用例）/ 编排方探针 5/5 RC=0
+
+## 二、变异自证
+
+- 变异①（删分支①那 2 行）⇒ test_db_url_resolution **1 failed / 7 passed**（新用例红）
+- 变异②（分支①改「sqlite URL 也忽略」）⇒ test_run_migrations **1 failed / 4 passed** + 新用例红
+- 还原：8 passed / 5 passed；grep MUTATION 零命中
+
+## 三、QUOTA_MONTH_TZ 兑现（非假口子）
+
+- month_window 新增 `_month_tz()`（默认 UTC；设置如 Asia/Shanghai 启用）
+- 月界/月 key 按目标时区自然月计算（月界仍以 UTC 表示）
+- 生效用例 `test_quota_month_tz_is_effective`：上海时区 + UTC 10-31 18:00 ⇒ key='2026-11'、月界='2026-10-31T16:00:00'
+
+## 四、顺序依赖修复（连带发现）
+
+- `test_geo_trusted_migration.py::sqlite_db` fixture teardown 用 `if original_db_url:`，原值 None 时不删除 ⇒ DATABASE_URL 残留泄漏 → g202 分支① 使泄漏 URL 被采纳 → schema fresh.db 迁移被导去 geo_test.db ⇒ 空表红
+- 修复：is not None + else pop（三变量，@qa 文件，commit 明示）
+- 验证：组合 30 passed；全量 **1354 passed / 0 failed / 34 skipped / 2 xfailed**
+
+## 五、完整模式门禁（新纪律，非 --fast）
+
+`env -u PYTHONPATH -u VIRTUAL_ENV venv/bin/python scripts/p1a_stage_gate.py` ⇒ **FULL_GATE_RC=0，21 ✅ / 0 ❌**（含 P0 基线全量实跑）
+
+## 六、边界
+
+提交 39c6619d 共 8 文件（db_url_resolution / run_migrations / month_window / resource_quota / test_db_url_resolution / test_month_window_boundary / test_geo_trusted_migration(@qa fixture 泄漏修复) / 回执）；未 push/merge；工作区干净。
