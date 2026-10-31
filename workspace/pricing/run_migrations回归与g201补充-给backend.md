@@ -116,3 +116,89 @@ def _month_start_str() -> str:
 - ⭐⭐ 若你认为 §二 的修法与你的实现冲突（⭐⭐ 例如你打算改优先级顺序）⇒ ⭐⭐ **先写阻塞说明到 `workspace/pricing/阻塞说明.md`**，⭐⭐ 给出你的方案 ＋ **必须同时满足的三条判据**（⭐⭐ 编排方探针 5/5、你的判据 6 passed、`test_run_migrations` 5 passed），⭐⭐ **不得硬改**
 - ⭐⭐ 若「完整模式门禁」在你环境里跑不出来（⭐⭐ 例如缺某个依赖）⇒ ⭐⭐ 写阻塞说明 ＋ 贴出真实报错，⭐⭐ **⛔ 不得用 `--fast` 代替完整模式充数**
 - ⭐⭐ 回执落盘后请同步，⭐⭐ 编排方会以「独立实跑复核」验收，⭐⭐ **不接受仅凭回执自述**
+
+---
+
+# ⭐⭐ 追加派单 g202-add1（2026-11-01 01:40）：⭐⭐ g201 修法已落地（⭐⭐ 独立复核通过），⭐⭐ 但暴露 2 个【测试期望值口径】失败 ＋ 你的 g202 第①节待修
+
+## ⭐⭐ 一、⭐⭐ 你的 g201 修法：⭐⭐ 编排方已独立复核通过 ✅
+| 验证项 | 结果 |
+|---|---|
+| ⭐⭐ g201 原 5 个失败用例（`test_p1a_resource_quota.py` ×3 ＋ `test_p1a_batch_operations_auth.py` ×2） | ⭐⭐ **全部转绿 —— 26 passed / 0 failed** ✅ |
+| ⭐⭐ 后端全量 | ⭐⭐ `6 failed / 1343 passed` ⇒ **`3 failed / 1346 passed`**（⭐⭐ 净增 3 个新用例） |
+| ⭐⭐ 编排方独立探针 `scripts/p1a_migration_target_probe.py` | ⭐⭐ **5/5 / RC=0**（⭐⭐ 你的改动**未破坏** URL 判据） |
+| ⭐⭐ `date.today()` 代码残留 | ⭐⭐ **零**（⭐⭐ 只剩注释里的历史说明） |
+| ⭐⭐ `month_window.py` 的 `now` 可注入 ＋ 纯函数单一事实源 | ⭐⭐ **形态正确**（⭐⭐ 正是「让代码兑现注释」的正解） |
+
+⭐⭐ **⇒ 你的 g201 主体修法核销通过。⭐⭐ 剩下 3 个失败，见下。**
+
+## ⭐⭐ 二、⭐⭐ 新增要求：⭐⭐ 2 个失败是【测试期望值侧】口径不一致（⭐⭐ 归属裁定）
+
+```
+FAILED backend/tests/unit/test_p1b_quota_usage.py::test_quota_usage_atomic_increment_accumulates
+FAILED backend/tests/unit/test_p1b_quota_usage.py::test_memory_mode_writes_quota_usage_db
+    AssertionError: assert '2026-10' == '2026-11'
+    #                        ↑ 实现写的 UTC 月       ↑ 测试自己算的本地月
+```
+⭐⭐ **根因**：`backend/tests/unit/test_p1b_quota_usage.py:38-39`
+```python
+def _current_month() -> str:
+    return datetime.date.today().strftime("%Y-%m")     # ⭐⭐ 本地日期
+```
+⭐⭐ **⭐⭐ 这是同一类缺陷的第三处现场**：① 生产写入侧（UTC）② 生产读取侧（本地，已修）③ **测试期望值侧（本地，未修）**。
+⭐⭐ **⭐⭐ 这两个用例也是「自己跨月才变红」型**（⭐⭐ 昨天同月所以一直绿）。
+
+### ⭐⭐ 正解（⭐⭐ 请严格按此做）
+- [ ] ⭐⭐ **把测试的期望值来源改成与实现同基准（UTC）** —— ⭐⭐ **建议直接复用你新建的 `month_window.utc_month_key()`**（⭐⭐ 它 `now` 可注入 ⇒ ⭐⭐ 正好满足「不依赖真实时钟」）
+- [ ] ⭐⭐ **同时修 `test_p1b_quota_usage.py:227`**（`last_month = (datetime.date.today().replace(day=1) - timedelta(days=1))`）—— ⭐⭐ **它同样是本地口径** ⇒ ⭐⭐ **跨月时它算的「上月」也会错**
+- [ ] ⭐⭐ ⭐⭐ **加一条【不依赖真实时钟】的跨月回归用例**（⭐⭐ 你已新建 `backend/tests/unit/test_month_window_boundary.py`，⭐⭐ **请确认它覆盖了「UTC 10-31 ＋ 本地 11-01」这个组合**，⭐⭐ 而不是只测纯函数）
+      - ⭐⭐ **判据**：⭐⭐ 注入 `now = 2026-10-31T23:30:00Z` ⇒ `utc_month_key()` 必须得 `2026-10`；⭐⭐ 注入 `now = 2026-11-01T00:30:00Z` ⇒ 必须得 `2026-11`
+      - ⭐⭐ **⛔ 禁止依赖真实系统时钟**（⭐⭐ 真实时钟今天在窗口内、明天就不在 ⇒ 用例会自己变绿）
+- [ ] ⭐⭐ ⛔ **禁止**：⭐⭐ 改 `assert row[0]["month"] == month` 的断言值；⭐⭐ ⛔ `xfail`／`skip`／删用例；⭐⭐ ⛔ 把 `_current_month()` 改成「取库里已有的那个月」绕开
+
+### ⭐⭐ 归属裁定的说明（⭐⭐ 别觉得委屈）
+⭐⭐ **这里不是「实现错、测试对」**（⭐⭐ 与你收到的 g201 派单里的那条纪律方向相反）—— ⭐⭐ **此例是【测试的期望值来源】用了本地日期，而【实现】已统一到 UTC 且与写入侧同基准 ⇒ 实现是对的。** ⭐⭐ **改的是测试的期望值来源，不是断言的期望内容。**
+
+## ⭐⭐ 三、⭐⭐ 你的 g202 第①节（⭐⭐ `run_migrations` 回归）仍在待修
+
+⭐⭐ **复核状态**：
+| 项 | 结果 |
+|---|---|
+| ⭐⭐ `backend/tests/unit/test_run_migrations.py` | ⭐⭐ **1 failed / 4 passed**（⭐⭐ **仍未修**） |
+| ⭐⭐ 编排方已验证修法（scratch 副本，⭐⭐ 三重验证全绿） | ⭐⭐ 我的探针 **5/5** ＋ 你的判据 **6 passed** ＋ `test_run_migrations` **5 passed** |
+| ⭐⭐ 门禁完整模式现状 | ⭐⭐ **15 ✅ / 1 ❌ / RC=1**，⭐⭐ P0 基线 **3 failed**（⭐⭐ 上述 2 个 ＋ `test_run_migrations` 这 1 个） |
+
+⭐⭐ **修法（语义，非照抄）**：`resolve_db_url` 分支①内 ⇒ **「`DATABASE_TYPE=sqlite` ＋ 显式 `sqlite:` URL ⇒ URL 优先（路径由 URL 指定）」**；⭐⭐ **而 `sqlite` 类型 ＋ postgres URL ⇒ 仍落 sqlite**（⭐⭐ 编排方探针用例 B **不得被推翻**）。
+⭐⭐ **⚠️ 请你按【等价语义】实现**（⭐⭐ 你可以有更优写法，⭐⭐ 但必须同时满足三条判据）。
+
+## ⭐⭐ 四、⭐⭐ 最终验收标准（⭐⭐ 全部必须满足）
+
+- [ ] ⭐⭐ `backend/tests/unit/test_p1a_resource_quota.py` ＋ `test_p1a_batch_operations_auth.py` ⇒ **0 failed**
+- [ ] ⭐⭐ `backend/tests/unit/test_p1b_quota_usage.py` ⇒ **0 failed（14 用例全绿）**
+- [ ] ⭐⭐ `backend/tests/unit/test_run_migrations.py` ⇒ **5 passed / 0 failed**
+- [ ] ⭐⭐ `backend/tests/unit/test_db_url_resolution.py` ⇒ **≥6 passed / 0 failed**（⭐⭐ 不得删用例）
+- [ ] ⭐⭐ `backend/tests/unit/test_month_window_boundary.py` ⇒ **全绿 ＋ 覆盖「UTC 10-31 / 本地 11-01」组合 ＋ 不依赖真实时钟**
+- [ ] ⭐⭐ **编排方探针** `scripts/p1a_migration_target_probe.py` ⇒ **5/5 / RC=0**（⭐⭐ 编排方独立复核）
+- [ ] ⭐⭐ ⭐⭐ **⭐⭐ 后端全量** `pytest backend/tests` ⇒ **0 failed**（⭐⭐ 当前 `3 failed / 1346 passed`）
+- [ ] ⭐⭐ ⭐⭐ **⭐⭐ 门禁【完整模式】**（⭐⭐ ⛔ **不是 `--fast`**）⇒ **16 ✅ / 0 ❌ / RC=0**
+      ```
+      env -u PYTHONPATH -u VIRTUAL_ENV /Volumes/software/new-code/autograph.ai/backend/venv/bin/python scripts/p1a_stage_gate.py
+      ```
+      ⭐⭐ 回执里贴**完整模式**的输出尾部 ＋ `RC=`；⭐⭐ **`--fast` 会跳过 P0 基线** ⇒ ⭐⭐ **⭐⭐ 你的上一轮「`--fast` 20 ✅ RC=0」恰恰漏掉了你自己引入的回归** ⇒ ⭐⭐ **从现在起 `--fast` 不构成收口证据**
+- [ ] ⭐⭐ **变异自证（硬性）**：⭐⭐ 回执写出**变异前后数字** ——
+      - 变异 ①：删掉 `resolve_db_url` 分支①里那 2 行 ⇒ ⭐⭐ 相关用例**必须转红**
+      - 变异 ②：把分支①改成「sqlite URL 也忽略」⇒ ⭐⭐ `test_run_migrations` **必须转红**
+      - 变异 ③：把 `month_window` 的 UTC 改回本地 ⇒ ⭐⭐ **新增的跨月回归用例必须转红**（⭐⭐ 证明它有鉴别力）
+      - ⭐⭐ **变异后必须还原**（⭐⭐ 回执给出 md5 一致 或 `git diff` 为空 的证据）
+- [ ] ⭐⭐ ⭐⭐ **⭐⭐ `QUOTA_MONTH_TZ` 假配置口子（⭐⭐ g202 第四节的追加项，⭐⭐ 你还没处理）**
+      ⭐⭐ `resource_quota.py:290-292` 那段注释**仍承诺**「部署方可通过 `QUOTA_MONTH_TZ` 显式设置（如 "Asia/Shanghai"）」，⭐⭐ **但该变量现在完全没被使用** ⇒ ⭐⭐ **⭐⭐ 注释承诺 ≠ 实现 ⇒ 部署方设对了也不生效。**
+      ⭐⭐ **要求**：⭐⭐ **要么真正实现 `QUOTA_MONTH_TZ`（⭐⭐ ⭐⭐ 推荐这个：⭐⭐ 你的 `month_window` 已经是纯函数 ＋ `now` 可注入，⭐⭐ 加一个 tz 参数成本极低）**，⭐⭐ **要么把注释改成不承诺**（⭐⭐ ⛔ 禁止留一个假的配置口子 —— 假配置比没配置更危险：运维会以为设了就生效）
+- [ ] ⭐⭐ 提交**只含你的文件**（⭐⭐ ⛔ 禁 `git add .`／`git commit -a`）；⭐⭐ 提交后 `git status --porcelain` **为空**（⭐⭐ 编排方已提交 `scripts/p1a_stage_gate.py` / `scripts/p1a_migration_target_probe.py` / 速查表 ＋ 两张派单文件，⭐⭐ **不要碰**）
+
+## ⭐⭐ 五、产出路径
+- 回执：`workspace/pricing/run_migrations回归与g201补充-回执-backend.md`（⭐⭐ **不要覆盖 `部署迁移落库修复-回执-backend.md`**）
+- ⭐⭐ 口径统一到 `workspace/pricing/P1b-权威口径速查表.md`（⭐⭐ 编排方维护）
+
+## ⭐⭐ 六、阻塞上报
+- ⭐⭐ 若「UTC vs 本地」的口径选择对**存量 `quota_usage.month` 数据**有兼容性疑问（⭐⭐ 你回执里已提到「存量按本地生成」）⇒ ⭐⭐ **⭐⭐ 请在回执里量化影响面**（⭐⭐ 存量跨月边界的行数估算 ＋ 换口径后会不会让存量数据错月 ＋ 需不需要一次性订正脚本）⇒ ⭐⭐ **编排方需要这个数字来裁定是否要迁移**（⭐⭐ 不得只写「无影响」而不给依据）
+- ⭐⭐ 若完整模式门禁在你环境跑不出来 ⇒ ⭐⭐ 写阻塞说明 ＋ 贴真实报错，⭐⭐ **⛔ 不得用 `--fast` 充数**
