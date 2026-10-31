@@ -26,27 +26,25 @@ def run_migrations(*, dry_run: bool = False) -> None:
     try:
         os.chdir(backend_dir)
         config = Config(os.path.join(backend_dir, "alembic.ini"))
-        # 显式 DATABASE_URL 直接采用（本入口是「显式目标」迁移工具，测试锁定契约：
-        # 任意 scheme 的 URL 都应原样生效——包括 sqlite:// ——不能被 sqlite 默认遮蔽）
-        database_url = os.getenv("DATABASE_URL", "").strip()
-        if database_url:
-            config.set_main_option("sqlalchemy.url", database_url)
-        else:
-            # 无显式 URL → 默认决策复用单一事实源（与 env.py 同源，防分叉）
-            from backend.core.db_url_resolution import resolve_db_url
+        # 统一走单一事实源 resolve_db_url（g200 防分叉 + g202 回归修复）：
+        # - DATABASE_TYPE=sqlite + DATABASE_URL=sqlite://... ⇒ URL 优先（分支①新增规则，
+        #   run_migrations 测试锁定：路径由 URL 指定，如 sqlite:////tmp/test-migrations.db）
+        # - DATABASE_TYPE=sqlite + postgres URL ⇒ sqlite 文件（§29 探针用例 B）
+        # - DATABASE_TYPE=postgresql ⇒ PG_* 回退
+        from backend.core.db_url_resolution import resolve_db_url
 
-            db_url, _kind = resolve_db_url(
-                database_type=os.getenv("DATABASE_TYPE"),
-                database_url="",
-                sqlite_database_file=os.getenv("SQLITE_DATABASE_FILE", ""),
-                repo_dir=os.path.dirname(backend_dir),
-                pg_host=os.getenv("PG_HOST", "localhost"),
-                pg_port=os.getenv("PG_PORT", "5432"),
-                pg_user=os.getenv("PG_USER", "postgres"),
-                pg_password=os.getenv("PG_PASSWORD", "postgres"),
-                pg_database=os.getenv("PG_DATABASE", "autograph"),
-            )
-            config.set_main_option("sqlalchemy.url", db_url)
+        db_url, _kind = resolve_db_url(
+            database_type=os.getenv("DATABASE_TYPE"),
+            database_url=os.getenv("DATABASE_URL", ""),
+            sqlite_database_file=os.getenv("SQLITE_DATABASE_FILE", ""),
+            repo_dir=os.path.dirname(backend_dir),
+            pg_host=os.getenv("PG_HOST", "localhost"),
+            pg_port=os.getenv("PG_PORT", "5432"),
+            pg_user=os.getenv("PG_USER", "postgres"),
+            pg_password=os.getenv("PG_PASSWORD", "postgres"),
+            pg_database=os.getenv("PG_DATABASE", "autograph"),
+        )
+        config.set_main_option("sqlalchemy.url", db_url)
         command.upgrade(config, "head", sql=dry_run)
     finally:
         os.chdir(previous_dir)

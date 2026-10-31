@@ -286,12 +286,16 @@ class PlanIdentityMissingError(AppException):
     __reduce__ = _contract_exception_reduce
 
 # =============================================================================
-# 月度窗口时区（架构 §10 方案 B：可配置 + 默认 UTC；g201 修复改默认）
+# 月度窗口时区（架构 §10 方案 B：可配置 + 默认 UTC；g201 修复 + g202 兑现注释）
 # =============================================================================
 # g201（第三十二节）：跨月边界缺陷——写入侧 publish_time=CURRENT_TIMESTAMP（UTC）
-# 与读取侧 date.today()（本地）错位 ⇒ 统一到 UTC（单一事实源 backend/core/month_window.py，
-# now 可注入）。QUOTA_MONTH_TZ 保留为扩展位（部署可显式设置时区），当前未消费；
-# PM 裁决具体时区后只需改 month_window，不改业务侧。
+# 与读取侧 date.today()（本地）错位 ⇒ 统一到 UTC（单一事实源 backend/core/month_window.py）。
+# g202（兑现注释）：QUOTA_MONTH_TZ 已真正生效——month_window 在启动时读取本环境变量：
+#   - 空（默认）= UTC 月界（g201 基准，与写侧同基准）
+#   - 设置如 "Asia/Shanghai" = 月度窗口按该时区的自然月计算（月界仍以 UTC 表示，
+#     与 publish_time 可比），月度 key 按该时区的自然月生成
+# ⛔ 运维设置该变量即生效（不再是假口子）；PM 裁决具体时区后只需改部署配置。
+# 注意：仅影响配额月度窗口，不影响写入侧时间戳本身。
 QUOTA_MONTH_TZ = os.getenv("QUOTA_MONTH_TZ", "")
 
 

@@ -50,6 +50,14 @@ def resolve_db_url(
 
     # 1) 显式 sqlite：本地开发 / 测试语义（即使给了 postgres URL 也不采用）
     if _db_type_raw == "sqlite":
+        # g202 修复（等价语义）：sqlite 类型 + 显式 sqlite:// URL 同时存在时，
+        # **URL 优先**——路径由 URL 指定（如 sqlite:////tmp/test-migrations.db）。
+        # 背景：run_migrations 测试锁定「DATABASE_TYPE=sqlite + DATABASE_URL=sqlite://... ⇒
+        # 用 URL 的路径」；而 §29 探针用例 B 锁定「DATABASE_TYPE=sqlite + postgres URL ⇒ sqlite 文件」。
+        # 两者不冲突——冲突只在「sqlite 类型 + 显式 sqlite URL 同时存在」这一条规则上，本分支先行解决：
+        # 显式 sqlite URL 用 URL；postgres URL（或空）仍走配置的 sqlite 文件路径。
+        if _db_url.startswith("sqlite:"):
+            return _db_url, "sqlite"
         _db_file = sqlite_database_file or str(Path(repo_dir) / "database" / "autograph_ai.db")
         return f"sqlite:///{_db_file}", "sqlite"
 

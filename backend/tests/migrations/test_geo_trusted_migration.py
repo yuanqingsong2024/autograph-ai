@@ -63,11 +63,17 @@ def sqlite_db(tmp_path):
     
     yield database_url, db_path
     
-    # 恢复环境变量
-    if original_db_type:
+    # 恢复环境变量（g202 修复泄漏：原值为 None 时必须删除，否则 DATABASE_URL 残留
+    # 会污染后续测试——schema 测试新建 fresh.db 时命中 resolve_db_url 分支①
+    # 「sqlite 类型 + 显式 sqlite URL ⇒ URL 优先」，把迁移导去 geo_test.db 而非 fresh.db）
+    if original_db_type is not None:
         os.environ["DATABASE_TYPE"] = original_db_type
-    if original_db_url:
+    else:
+        os.environ.pop("DATABASE_TYPE", None)
+    if original_db_url is not None:
         os.environ["DATABASE_URL"] = original_db_url
+    else:
+        os.environ.pop("DATABASE_URL", None)
     if original_sqlite_file is not None:
         os.environ["SQLITE_DATABASE_FILE"] = original_sqlite_file
     else:

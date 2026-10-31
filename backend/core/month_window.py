@@ -36,6 +36,31 @@ from typing import Optional
 # ⛔ 不依赖真实系统时钟（真实时钟今天在跨月窗口内、明天就不在 ⇒ 用例自己变绿）。
 _utc_now_fn = None  # 简化：None = 真实时钟
 
+# QUOTA_MONTH_TZ（g202 兑现注释）：部署方可显式设置月度窗口时区（如 "Asia/Shanghai"）。
+# 默认空 = UTC（与写入侧 CURRENT_TIMESTAMP 同基准）。设置后：
+# - 月界（utc_month_start_str）仍是 UTC 表示（与 publish_time 可比），但按目标时区的
+#   自然月计算（如 Asia/Shanghai 的 11-01 00:00 = UTC 10-31 16:00 → 月界 '2026-10-31T16:00:00'）
+# - 月度 key（utc_month_key）按目标时区的自然月（上海 11-01 07:00 → '2026-11'）
+import os as _os
+from zoneinfo import ZoneInfo as _ZoneInfo
+
+_QUOTA_TZ = _os.getenv("QUOTA_MONTH_TZ", "").strip()
+
+
+def _month_tz():
+    """月度窗口时区（QUOTA_MONTH_TZ 显式设置时用该时区；默认 UTC）。"""
+    if _QUOTA_TZ:
+        return _ZoneInfo(_QUOTA_TZ)
+    return timezone.utc
+
+
+def _local_now(now: Optional[datetime]) -> datetime:
+    """当前时刻在月度窗口时区下的本地表示（naive，tzinfo=None）。"""
+    utc_naive = _now(now)
+    tz = _month_tz()
+    local = utc_naive.replace(tzinfo=timezone.utc).astimezone(tz)
+    return local.replace(tzinfo=None)
+
 
 def _now(now: Optional[datetime]) -> datetime:
     """归一化「当前时刻」：显式注入优先；其次测试时钟（_utc_now_fn）；缺省真实 UTC。"""
@@ -52,32 +77,40 @@ def utc_today(now: Optional[datetime] = None) -> datetime:
 
 
 def utc_month_start_str(now: Optional[datetime] = None) -> str:
-    """本 UTC 自然月起点的 ISO 字符串（'YYYY-MM-01T00:00:00'）。
+    """月度窗口起点（UTC ISO 字符串）：按 QUOTA_MONTH_TZ 时区的自然月初计算，转回 UTC。
 
-    与写入侧 publish_time（UTC）同基准的月界；跨月边界时仍归前一月（UTC 视角）。
+    QUOTA_MONTH_TZ 未设置（默认）：UTC 自然月初 'YYYY-MM-01T00:00:00'（g201 修复基准）。
+    设置如 'Asia/Shanghai'：该时区 11-01 00:00 = UTC 10-31 16:00 → '2026-10-31T16:00:00'。
+    仍以 UTC 表示（与写入侧 publish_time=CURRENT_TIMESTAMP 可比），但「月初」归属目标时区。
     ⛔ 不得用 date.today()（本地）——那是缺陷根因（第三十二节实证）。
     """
-    n = _now(now)
-    return f"{n.year:04d}-{n.month:02d}-01T00:00:00"
+    local = _local_now(now)
+    # 目标时区该月 1 日 00:00 → 转回 UTC naive
+    start_local = datetime(local.year, local.month, 1)
+    start_utc = start_local.replace(tzinfo=_month_tz()).astimezone(timezone.utc).replace(tzinfo=None)
+    return start_utc.isoformat()
 
 
 def utc_next_month_first(now: Optional[datetime] = None) -> datetime:
-    """下个 UTC 自然月 1 日（重置时间；与 quota_engine._get_reset_date 同语义但 UTC 基准）。"""
-    n = _now(now)
-    if n.month == 12:
-        return datetime(n.year + 1, 1, 1)
-    return datetime(n.year, n.month + 1, 1)
+    """下个自然月 1 日（重置时间；QUOTA_MONTH_TZ 时区视角，转回 UTC naive）。
+
+    与 quota_engine._get_reset_date 同语义但时区基准与月界一致。
+    """
+    local = _local_now(now)
+    if local.month == 12:
+        return datetime(local.year + 1, 1, 1)
+    return datetime(local.year, local.month + 1, 1)
 
 
 def utc_month_key(now: Optional[datetime] = None) -> str:
-    """当前 UTC 月的 'YYYY-MM'（quota_usage.month 字段 / Redis 月度 key）。"""
-    n = _now(now)
-    return f"{n.year:04d}-{n.month:02d}"
+    """当前月度窗口的 'YYYY-MM'（quota_usage.month / Redis 月度 key），按 QUOTA_MONTH_TZ 时区。"""
+    local = _local_now(now)
+    return f"{local.year:04d}-{local.month:02d}"
 
 
 def utc_previous_month_key(now: Optional[datetime] = None) -> str:
-    """当前 UTC 月的上一自然月 'YYYY-MM'（月度窗口单一事实源，供测试期望/回滚推演）。"""
-    n = _now(now)
-    if n.month == 1:
-        return f"{n.year - 1:04d}-12"
-    return f"{n.year:04d}-{n.month - 1:02d}"
+    """当前月度窗口的上一自然月 'YYYY-MM'（QUOTA_MONTH_TZ 时区视角）。"""
+    local = _local_now(now)
+    if local.month == 1:
+        return f"{local.year - 1:04d}-12"
+    return f"{local.year:04d}-{local.month - 1:02d}"

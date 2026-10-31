@@ -120,6 +120,39 @@ def test_other_scheme_url_used_as_is():
     assert kind == "postgresql"  # 归类为「非 sqlite」= 按外部 URL 走
 
 
+# ── 判据⑤：sqlite 类型 + 显式 sqlite URL ⇒ URL 优先（g202 回归修复）──────────
+
+def test_sqlite_type_with_explicit_sqlite_url_prefers_url():
+    """⑤ DATABASE_TYPE=sqlite ＋ DATABASE_URL=sqlite:///... ⇒ URL 优先（路径由 URL 指定）。
+
+    g202 回归锁：run_migrations 测试锁定「DATABASE_URL=sqlite:////tmp/test-migrations.db
+    ⇒ 用该 URL 路径」；与 §29 探针用例 B（sqlite 类型 + postgres URL ⇒ sqlite 文件）不冲突。
+    """
+    _SQLITE_URL = "sqlite:////tmp/test-migrations.db"
+    url, kind = resolve_db_url(
+        database_type="sqlite",
+        database_url=_SQLITE_URL,
+        sqlite_database_file="__should_not_use__",
+        repo_dir=".",
+    )
+    assert url == _SQLITE_URL, (
+        f"sqlite 类型 + 显式 sqlite URL ⇒ URL 优先（路径由 URL 指定），"
+        f"实测 {url!r}"
+    )
+    assert kind == "sqlite"
+
+
+def test_sqlite_type_with_postgres_url_still_uses_file():
+    """⑤-2 对照：sqlite 类型 + postgres URL ⇒ 仍走配置的 sqlite 文件（§29 探针用例 B 不破）。"""
+    url, kind = resolve_db_url(
+        database_type="sqlite",
+        database_url=_FAKE_PG,
+        sqlite_database_file="custom.db",
+        repo_dir=".",
+    )
+    assert kind == "sqlite" and url.endswith("custom.db"), f"应走 sqlite 文件，实测 {url!r}"
+
+
 # ── 无任何配置 → 默认 SQLite（开发环境）─────────────────────────────────────
 
 def test_no_config_defaults_to_sqlite():

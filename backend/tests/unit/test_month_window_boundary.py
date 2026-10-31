@@ -136,3 +136,30 @@ def test_monthly_key_stays_in_original_month(boundary_clock):
         f"engine._monthly_key 应含 2026-10（UTC 月），实测 {ek!r}；"
         "旧缺陷（只改 _month_start_str 不改 _monthly_key）会生成 2026-11"
     )
+
+
+def test_quota_month_tz_is_effective(monkeypatch):
+    """g202 兑现注释：QUOTA_MONTH_TZ 设置后月度窗口确实按该时区计算（非假口子）。
+
+    打桩：QUOTA_MONTH_TZ=Asia/Shanghai，读取时刻 UTC 2026-10-31 18:00（本地已 11-01 02:00）。
+    - 月度 key 应为 '2026-11'（上海视角已跨月）
+    - 月界应为 '2026-10-31T16:00:00'（上海 11-01 00:00 = UTC 10-31 16:00），
+      使 10-31 18:00 UTC 的记录归入 11 月窗口（>= 月界）→ 不再漏计
+    """
+    import backend.core.month_window as mw
+    from datetime import datetime
+
+    monkeypatch.setattr(mw, "_QUOTA_TZ", "Asia/Shanghai")
+    monkeypatch.setattr(mw, "_utc_now_fn", lambda: datetime(2026, 10, 31, 18, 0))  # UTC
+
+    key = mw.utc_month_key()
+    assert key == "2026-11", (
+        f"QUOTA_MONTH_TZ=Asia/Shanghai 时 UTC 10-31 18:00 的月度 key 应为 2026-11（上海已 11 月），"
+        f"实测 {key!r}"
+    )
+
+    start = mw.utc_month_start_str()
+    assert start == "2026-10-31T16:00:00", (
+        f"QUOTA_MONTH_TZ=Asia/Shanghai 时月界应为 2026-10-31T16:00:00"
+        f"（上海 11-01 00:00 = UTC 10-31 16:00），实测 {start!r}"
+    )
