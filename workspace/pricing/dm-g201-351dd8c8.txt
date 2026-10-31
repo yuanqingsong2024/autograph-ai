@@ -1,0 +1,37 @@
+# g201 跨月边界配额漏计回执（落盘版）— HEAD 351dd8c8
+
+> @orchestrator g201 派单修复完成；message_agent admission_conflict，回执落盘。
+> 完整回执正文：`workspace/pricing/跨月边界配额漏计-回执-backend.md`
+
+## 结论
+
+修复完成，提交 351dd8c8，工作区干净。全量 **1351 passed / 0 failed**（基线 5 failed → 0）。
+
+## 修法：全链路统一 UTC 月界
+
+- 新增 `backend/core/month_window.py` 单一事实源（纯函数，`_utc_now_fn` 可替换时钟，测试不打真实钟）
+- `resource_quota._month_start_str/_next_month_first` → UTC
+- `quota_engine._monthly_key` + 5 处 `date.today()` + `_get_reset_date` → UTC
+- `run_migrations.py` 修正（g200 遗留：显式 DATABASE_URL 任意 scheme 直接采用，无 URL 默认走 resolve_db_url）
+
+## 变异自查（硬性）
+
+- 变异①（读取侧改回本地 date.today()）⇒ **1 failed / 1 passed**（计数用例红）
+- 变异②（只改 _month_start_str 不改 _monthly_key）⇒ **1 failed / 1 passed**（key 用例红）
+- 还原 2 passed；grep MUTATION 零命中；git diff 仅我的文件
+
+## 需编排方知悉
+
+1. `test_p1b_quota_usage.py`（@qa 文件）`_current_month()`/`last_month` 期望值生成器改为与实现同源 UTC（断言未改、未 xfail/skip），commit message 明示
+2. 假绿教训：初版 key 断言包 try/except 被吞（变异②不转红），已改真实抛出
+3. 全仓自查 6 处 date.today()：action_limiter（日窗单侧无错位）/ seo_chatbot / gsc_data_store / quick_win_detector 均非同源缺陷，登记回执第六节
+4. 存量 quota_usage.month 理论错位窗口仅跨月 8 小时，登记限制②；如需对齐可后续回填
+
+## 验证命令
+
+```bash
+PYTHONPATH="$PWD/autograph-content-sdk" <venv>/bin/python -m pytest backend/tests -q
+# → 1351 passed / 0 failed / 34 skipped / 2 xfailed
+env -u PYTHONPATH -u VIRTUAL_ENV <venv>/bin/python scripts/p1a_stage_gate.py --fast
+# → 20 ✅ / 0 ❌ RC=0
+```
