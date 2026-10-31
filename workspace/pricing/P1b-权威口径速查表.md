@@ -11752,7 +11752,8 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
   - `backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_own_record_releases_monthly_quota`
   - `backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_other_record_does_not_change_quota`
 - ⭐⭐ **干净 HEAD worktree 全量**：`5 failed / 1338 passed / 34 skipped / 2 xfailed`（⭐⭐ 与主仓同 5 个 ⇒ 排除 @backend 引入）
-- ⭐⭐ ⭐⭐ **我此前记录的「1343 passed / 0 failed」是错的口径**（⭐⭐ 门禁的 P0 基线用 `--ignore` 排除了 `test_p1a_resource_quota.py` ⇒ 门禁全绿但全量并非全绿）⭐⭐ ⇒ ⭐⭐ **撤回「全量 0 failed」这一说法**
+- ⭐⭐⭐⭐⭐ **⭐⭐ 【第 55 次自我认错 · 已撤回本节初稿里的错误解释】**：⭐⭐ 本节初稿写「我此前记录的『1343 passed / 0 failed』是错的口径（门禁 `--ignore` 排除了该文件）」—— ⭐⭐ **⭐ 这一条是错的，已撤回。** ⭐⭐ 实测：**那 1343 就是全量实跑的结果（总数 1343 ＝ 1338 passed ＋ 5 failed），不是门禁输出，也不是被排除后的数字。** ⭐⭐ **真正原因是：这 5 个用例是「自己跨月才变红」的定时炸弹**（⭐⭐ 见下方 二·补证）—— ⭐⭐ **昨天（10-31）跑确实是 0 failed；本地跨过午夜那一刻（11-01 00:00 起）它自己变红。**
+- ⭐⭐⭐⭐⭐ **⭐⭐ 门禁 `--ignore` 不是根因，但确实是「为什么门禁没立刻报红」的次要原因**：⭐⭐ 门禁 P0 基线用 `--ignore` 排除了 `test_p1a_resource_quota.py`（`scripts/p1a_stage_gate.py:107-114` 的 `P1A_TEST_FILES`）⇒ ⭐⭐ **失败的 3 个用例正好在被排除的那个文件里** ⇒ 门禁看不见；⭐⭐ 但另外 2 个失败用例在 `test_p1a_batch_operations_auth.py`（**不在**排除名单）⇒ ⭐⭐ **门禁此刻本该是红的** ⇒ ⭐⭐ **必须立即核门禁现状**（见第五节）。
 
 ⭐⭐⭐⭐⭐ **二、⭐⭐ 根因（⭐⭐ 实跑逐层排除，非推测）**
 | 排除项 | 实跑证据 | 结论 |
@@ -11765,7 +11766,40 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 
 ⭐⭐ **字符串比较的致命处**：⭐⭐ `'2026-10-31T16:27:03' >= '2026-11-01T00:00:00'` ⇒ **False** ⇒ ⭐⭐ **10 月 31 日的发布记录被算进「11 月」窗口之外 ⇒ 计数 0**
 
-⭐⭐⭐⭐⭐ **三、⭐⭐ 影响面（⭐⭐ 比测试失败严重）**
+⭐⭐⭐⭐⭐ **二·补证：⭐⭐ 零歧义的「定时炸弹」证明（⭐⭐ 编排方 2026-11-01 00:45 实跑）**
+
+⭐⭐⭐⭐⭐ **同一批 5 个用例，只改一个环境变量 `TZ`，结论翻转：**
+
+| 场景 | 本地日期 | UTC 日期 | 结果 |
+|---|---|---|---|
+| ⭐⭐ **A（默认 TZ=Asia/Shanghai）** | **2026-11-01** | 2026-10-31 | ⭐⭐ **5 failed / RC=1** |
+| ⭐⭐ **B（`TZ=UTC`）** | 2026-10-31 | 2026-10-31 | ⭐⭐ **5 passed / RC=0** |
+
+⭐⭐⭐⭐⭐ **⇒ 结论（零歧义）**：⭐⭐ **这 5 个失败 100% 由「本地日期已跨月、UTC 尚未跨月」造成。** ⭐⭐ 与 @backend 的改动无关、与测试写法无关、与 alembic 无关、与 `publish_records` 是否建表无关。
+
+⭐⭐⭐⭐⭐ **⇒ ⭐⭐ 因此我此前记录的「1343 passed / 0 failed」是【正确】的，⭐⭐ 不是「错的口径」**（⭐⭐ 本节初稿的相反说法已撤回，见上方 ⭐⭐ 第 55 次自我认错）：
+- ⭐⭐ **总数核对**：⭐⭐ 干净 worktree **全量** ＝ `5 failed / 1338 passed` ⇒ **总用例数 = 1338 + 5 = 1343** ⇒ ⭐⭐ **与历史记录的 1343 完全吻合** ⇒ ⭐⭐ **历史记录就是全量实跑数**
+- ⭐⭐ **机理**：⭐⭐ **昨天（10-31）跑时，本地日期 ＝ UTC 日期 ＝ 10-31 ⇒ 同月 ⇒ 绿。** ⭐⭐ **本地跨过午夜那一刻（11-01 00:00 起）它自己变红。**
+- ⭐⭐ ⭐⭐ **⇒ 这是一条「自己会炸」的缺陷：⭐⭐ 部署到任何非 UTC 时区、⭐⭐ 或服务器跨月那一刻，⭐⭐ 配额月度窗口就会静默漏计。** ⭐⭐ **不是测试环境问题，是生产逻辑问题。**
+
+⭐⭐⭐⭐⭐ **二·附带发现：⭐⭐ 注释承诺 ≠ 实现（⭐⭐ 铁律⑪）**
+```python
+# backend/services/resource_quota.py:290-300（⭐⭐ 注释原文）
+# TODO(pm): 月度窗口时区待 PM 拍板。当前默认 = 现状行为（服务器本地日期），
+#           与 quota_engine._monthly_key（date.today()）同源；部署方可通过
+#           QUOTA_MONTH_TZ 显式设置（如 "Asia/Shanghai"）。PM 裁决后只改配置不改代码。
+QUOTA_MONTH_TZ = os.getenv("QUOTA_MONTH_TZ", "")
+
+def _month_start_str() -> str:
+    """本自然月起点的 ISO 字符串（默认服务器本地日期，与 quota_engine._monthly_key 同源）。"""
+    today = date.today()          # ⭐⭐ 【完全没读 QUOTA_MONTH_TZ】
+    return f"{today.year:04d}-{today.month:02d}-01T00:00:00"
+```
+⭐⭐ **`QUOTA_MONTH_TZ` 被读取并存进模块常量，但 `_month_start_str()` 里没有任何一处使用它** ⇒ ⭐⭐ **⭐⭐ 注释承诺的「部署方可通过 `QUOTA_MONTH_TZ` 显式设置」是【假的】⇒ 部署方即使正确设置了该变量，也【完全不起作用】。** ⭐⭐ ⇒ **这是「决策所依据的变量名」层面的缺陷：不但没实现，连注释都在撒谎。**
+
+⭐⭐ **⭐ 顺带修正本节「根因表」最后一行**（初稿写「根因＝`date.today()` 本地日期 vs `datetime.utcnow()`」）：⭐⭐ **该表述正确，⭐⭐ 但需补一句：⭐⭐ `QUOTA_MONTH_TZ` 这个本该解决该问题的配置口子【是死的】⇒ ⭐⭐ 真正的修法必须【让代码兑现注释】，⭐⭐ 而不只是选一个时区。**
+
+**三、⭐⭐ 影响面（⭐⭐ 比测试失败严重）**
 - ⭐⭐ `backend/services/resource_quota.py:297 _month_start_str()` ⇒ 用 **`date.today()`（服务器本地时区）**
 - ⭐⭐ `backend/services/resource_quota.py:430 count_published_contents()` ⇒ 月度窗口下界
 - ⭐⭐ `backend/services/quota_engine.py:308 _monthly_key()` ⇒ 配额 key 的月份 ⇒ ⭐⭐ **与前者同源**（注释自称「同源」）
@@ -11778,7 +11812,67 @@ g194 backend  -> settled 15:09  回复  147 字符  ✅
 - ⭐⭐ ⛔ **禁止**：⭐⭐ 改测试断言去迁就实现（⭐⭐ 改 `assert current == 2` 为别的／加 xfail／skip／删用例）⭐⭐ ⇒ ⭐⭐ **测试是对的，实现是错的**
 - ⭐⭐ ⛔ **禁止**：⭐⭐ 把 `_month_start_str` 简单改成 `datetime.utcnow()` 而**不同时改写入侧** ⇒ ⭐⭐ 那会把错位从「读本地 vs 写 UTC」变成「读 UTC vs 写本地」，⭐⭐ **换方向不换 bug**
 
-⭐⭐⭐⭐⭐ **五、⭐⭐ 门禁缺口（⭐⭐ 本条暴露的）**
+⭐⭐⭐⭐⭐ **五·补证（⭐⭐ 2026-11-01 01:05–01:15）：⭐⭐ @backend g200 已提交，⭐⭐ 但其 `run_migrations` 统一化引入【新回归】**
+
+⭐⭐ **① @backend g200 收口已完成（⭐⭐ 编排方独立复核通过）**
+| g200 缺口 | 编排方独立复核结果 |
+|---|---|
+| ⭐⭐ ① 补测试文件 | ⭐⭐ **PASS** —— `backend/tests/unit/test_db_url_resolution.py` 存在，`--collect-only` = **6 collected**，编排方独立跑 **6 passed / 0 failed** |
+| ⭐⭐ ② 回执落档 | ⭐⭐ **PASS** —— `workspace/pricing/部署迁移落库修复-回执-backend.md`（12566 字节，01:00）已落档，含变异①②数字与还原 md5 证据 |
+| ⭐⭐ ③ 全仓自查 | ⭐⭐ **PASS** —— 已自查 `run_migrations.py`（已修）＋ `backend/migrations/007_*.py`（登记不修，附理由：不在 alembic 链、生产不执行） |
+| ⭐⭐ **新增发现（他自查出来的）** | ⭐⭐ 他独立读到了 g201 派单，⭐⭐ **自行诊断出「全量 5 failed ＝ g201 跨月边界既有缺陷」** ⇒ ⭐⭐ **与编排方结论一致（双源互证）** |
+
+⭐⭐ **② ⭐⭐ 【新回归】`98a5ab78` 引入 `run_migrations` 用例失败（⭐⭐ 编排方独立定位＋逐 revision 归因）**
+
+⭐⭐ **现象**：⭐⭐ **门禁完整模式 RC=1（16 道中 1 道红）**，⭐⭐ 失败明细：
+```
+FAILED backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_own_record_releases_monthly_quota
+FAILED backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_other_record_does_not_change_quota   ← ⭐⭐ 这 2 个是 g201 跨月缺陷（既有）
+FAILED backend/tests/unit/test_run_migrations.py::test_run_migrations_accepts_database_url_from_environment       ← ⭐⭐ 【新回归】
+===== 3 failed, 1281 passed, 34 skipped, 2 xfailed =====
+```
+⭐⭐ **失败断言**：`assert config.get_main_option("sqlalchemy.url") == "sqlite:////tmp/test-migrations.db"` ⇒ ⭐⭐ 实得 `sqlite:////var/.../ag-pytest-.../test_autograph.db`
+
+⭐⭐ **逐 revision 归因（编排方实跑，⭐⭐ 在各自干净 worktree 上）**：
+| revision | 内容 | `test_run_migrations.py` | 结论 |
+|---|---|---|---|
+| ⭐⭐ `8b586f1e` | @backend P0 修复（`env.py`/`database_config.py`/新 `db_url_resolution.py`），**未动** `run_migrations.py` | ⭐⭐ **5 passed / RC=0** | ⭐⭐ **无回归** |
+| ⭐⭐ `98a5ab78` | g200 收口，⭐⭐ **把 `run_migrations.py` 也统一到 `resolve_db_url`** | ⭐⭐ **1 failed / RC=1** | ⭐⭐ **⭐⭐ 回归由 `98a5ab78` 引入** |
+
+⭐⭐ **根因（⭐⭐ 冲突在「sqlite 类型 vs 显式 URL 谁定路径」）**：
+- ⭐⭐ `backend/tests/conftest.py:95` 在测试环境**全局**设 `os.environ["DATABASE_TYPE"] = "sqlite"`
+- ⭐⭐ `run_migrations.py` **旧实现**：`database_url = os.getenv("DATABASE_URL")` ⇒ **URL 直接生效** ⇒ 用例绿
+- ⭐⭐ `run_migrations.py` **新实现** ⇒ 走 `resolve_db_url` ⇒ 命中**分支①「显式 `DATABASE_TYPE=sqlite` 优先（忽略 URL）」** ⇒ ⭐⭐ 落到 `conftest` 设的 `SQLITE_DATABASE_FILE` ⇒ 用例红
+
+⭐⭐⭐⭐⭐ **⇒ 冲突的本质**：⭐⭐ **我（编排方）第二十九节探针用例 B 要求「显式 `DATABASE_TYPE=sqlite` ＋ postgres URL ⇒ sqlite」；⭐⭐ 而该测试要求「显式 `DATABASE_TYPE=sqlite` ＋ sqlite URL ⇒ 用那个 URL 的路径」。** ⭐⭐ **两者并不真冲突** —— ⭐⭐ **冲突只在「sqlite 类型 与 显式 URL 同时存在时谁定路径」这一条规则上**。
+
+⭐⭐⭐⭐⭐ **③ 编排方已验证的修法（⭐⭐ 在 scratch 副本上，⭐⭐ 未碰 @backend 的文件）**
+```python
+# backend/core/db_url_resolution.py，分支①内新增 2 行
+if _db_type_raw == "sqlite":
+    if _db_url.startswith("sqlite:"):     # ⭐⭐ 新增：sqlite 类型 + 显式 sqlite URL ⇒ URL 优先（路径由 URL 指定）
+        return _db_url, "sqlite"
+    _db_file = sqlite_database_file or str(Path(repo_dir) / "database" / "autograph_ai.db")
+    return f"sqlite:///{_db_file}", "sqlite"
+```
+⭐⭐ **三重验证全绿（⭐⭐ 同一副本上同时跑）**：
+| 验证对象 | 结果 |
+|---|---|
+| ⭐⭐ 编排方独立探针 `scripts/p1a_migration_target_probe.py` | ⭐⭐ **5/5 通过 / RC=0**（⭐⭐ 用例 B「显式 sqlite ＋ postgres URL ⇒ sqlite」**仍然成立** ⇒ ⭐⭐ 我的原裁决未被推翻） |
+| ⭐⭐ @backend 判据 `test_db_url_resolution.py` | ⭐⭐ **6 passed / 0 failed** |
+| ⭐⭐ `test_run_migrations.py` | ⭐⭐ **5 passed / 0 failed**（⭐⭐ 修前 1 failed） |
+
+⭐⭐⭐⭐⭐ **④ ⭐⭐ 门禁基线更新（⭐⭐ 重要：旧基线已过期）**
+| 模式 | ⭐⭐ 旧记录 | ⭐⭐ **实测现值（01:05）** |
+|---|---|---|
+| `--fast` | 17 ✅ / 0 ❌ | ⭐⭐ **16 ✅ / 0 ❌ / RC=0**（⭐⭐ @backend 报的「20 ✅」是他自己环境下的判据条数，⭐⭐ 与编排方门禁条数体系不同，⭐⭐ 不混用） |
+| ⭐⭐ **完整** | 17 ✅ / 0 ❌ | ⭐⭐ **15 ✅ / 1 ❌ / RC=1**（⭐⭐ P0 基线红 ⇒ 3 failed） |
+
+⭐⭐ ⭐⭐ **⇒ ⭐⭐ 结论：「门禁全绿」这一说法此刻【已不成立】。** ⭐⭐ **⭐⭐ 且这正是 `--fast` 掩盖的代价**：⭐⭐ @backend 跑的是 `--fast`（跳过 P0 基线）⇒ ⭐⭐ **他自己引入的回归他自己测不到。** ⭐⭐ **⇒ 派单纪律新增一条：⭐⭐ 收口验收必须跑【完整模式】（含 P0 基线），⭐⭐ `--fast` 不构成收口证据。**
+
+⭐⭐⭐⭐⭐ **⑤ 附带发现（⭐⭐ 独立于上述）**：⭐⭐ `backend/services/resource_quota.py:290-300` 的 `QUOTA_MONTH_TZ` 环境变量**被读取并存进模块常量，但 `_month_start_str()` 里完全没用到** ⇒ ⭐⭐ **注释承诺的「部署方可通过 `QUOTA_MONTH_TZ` 显式设置时区」是假的** ⇒ ⭐⭐ **部署方即使设对了也不起作用。** ⭐⭐ 已并入 g201 派单（⭐⭐ 修法要求「让代码兑现注释」）。
+
+**五、⭐⭐ 门禁缺口（⭐⭐ 本条暴露的）**
 - ⭐⭐ 门禁 P0 基线用 `--ignore` 排除 5 个 P1a 文件 ⇒ ⭐⭐ **「全量 0 failed」这个保证从未覆盖 publish 维度**
 - ⭐⭐ ⭐⭐ **需要一道【跨月/跨日边界判据】**：⭐⭐ 把「月末最后一天 23:xx 的记录」在**下月 1 日 00:xx** 读取时必须仍计入原月
 - ⭐⭐ ⭐⭐ 且 ⭐⭐ **门禁不能靠 `--ignore` 拿绿**：⭐⭐ 被排除的文件里若有失败用例，⭐⭐ 门禁必须能看见（⭐⭐ 至少要有一道独立的「跨月边界」判据覆盖被排除的那批文件）
