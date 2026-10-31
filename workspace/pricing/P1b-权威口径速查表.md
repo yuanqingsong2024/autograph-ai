@@ -11812,7 +11812,53 @@ def _month_start_str() -> str:
 - ⭐⭐ ⛔ **禁止**：⭐⭐ 改测试断言去迁就实现（⭐⭐ 改 `assert current == 2` 为别的／加 xfail／skip／删用例）⭐⭐ ⇒ ⭐⭐ **测试是对的，实现是错的**
 - ⭐⭐ ⛔ **禁止**：⭐⭐ 把 `_month_start_str` 简单改成 `datetime.utcnow()` 而**不同时改写入侧** ⇒ ⭐⭐ 那会把错位从「读本地 vs 写 UTC」变成「读 UTC vs 写本地」，⭐⭐ **换方向不换 bug**
 
-⭐⭐⭐⭐⭐ **〇·本轮（11-01 00:30–01:25）全量基线快照（⭐⭐ 编排方实跑，⭐⭐ 供下一轮对照）**
+⭐⭐⭐⭐⭐ **〇·二·补证（⭐⭐ 2026-11-01 01:30–01:35）：⭐⭐ g201 修法已落地并【独立复核有效】，⭐⭐ 但暴露 2 个【测试自身口径不一致】的新失败**
+
+⭐⭐ **① @backend 的 g201 修法（⭐⭐ 在途，⭐⭐ 编排方只读复核 ＋ 副本实跑）**
+
+⭐⭐ **修法形态（⭐⭐ 质量高）**：⭐⭐ 抽出 **`backend/core/month_window.py` 纯函数单一事实源**（`utc_month_start_str` / `utc_month_key` / `utc_next_month_first` / `utc_today`，⭐⭐ **`now` 参数可注入**）⇒ ⭐⭐ `resource_quota._month_start_str` / `_next_month_first` ＋ `quota_engine` 内 **5 处 `date.today()`** 全部切到 UTC 基准。
+
+⭐⭐⭐⭐⭐ **⭐⭐ 编排方独立复核（⭐⭐ 主仓实跑，⭐⭐ 含他的在途改动）**：
+| 项 | 结果 |
+|---|---|
+| ⭐⭐ **g201 的 5 个失败用例**（`test_p1a_resource_quota.py` ×3 ＋ `test_p1a_batch_operations_auth.py` ×2） | ⭐⭐ **全部转绿 —— 26 passed / 0 failed** ✅ |
+| ⭐⭐ **后端全量** | ⭐⭐ 从 `6 failed / 1343 passed` ⇒ **`3 failed / 1346 passed`**（⭐⭐ 净增 3 个新用例 ＋ 原 5 个失败已修） |
+| ⭐⭐ 编排方独立探针 `p1a_migration_target_probe.py` | ⭐⭐ **5/5 / RC=0**（⭐⭐ 他的 g201 改动**未破坏**我的 URL 判据） |
+| ⭐⭐ `date.today()` 残留 | ⭐⭐ **零代码残留**（⭐⭐ 只剩注释里的历史说明） |
+
+⭐⭐ **② ⭐⭐⭐⭐⭐ 但出现 2 个【新失败】—— 根因是【测试自身】用本地日期算期望值（⭐⭐ 不是实现的错）**
+
+```
+FAILED backend/tests/unit/test_p1b_quota_usage.py::test_quota_usage_atomic_increment_accumulates
+FAILED backend/tests/unit/test_p1b_quota_usage.py::test_memory_mode_writes_quota_usage_db
+    AssertionError: assert '2026-10' == '2026-11'
+    #                        ↑ 实现写的 UTC 月      ↑ 测试自己算的本地月
+```
+⭐⭐ **根因**：`backend/tests/unit/test_p1b_quota_usage.py:38-39`
+```python
+def _current_month() -> str:
+    return datetime.date.today().strftime("%Y-%m")     # ⭐⭐ 本地日期
+```
+⭐⭐ **⭐⭐ 这两个用例也是「自己跨月才变红」型**（⭐⭐ 昨天同月所以绿）⇒ ⭐⭐ **⇒ 同一类缺陷的第三处现场**（① 生产写入侧 ② 生产读取侧 ③ **测试期望值侧**）。
+
+⭐⭐ **③ ⭐⭐ 归属裁定（⭐⭐ 关键）**
+- ⭐⭐ **实现的 UTC 口径是对的**（⭐⭐ 与写入侧 `publish_time`/`CURRENT_TIMESTAMP` 同基准）
+- ⭐⭐ **测试的本地口径是错的** ⇒ ⭐⭐ **⭐⭐ 但 ⛔ 不是「改断言去迁就实现」**（⭐⭐ 铁律：测试是对的、实现是错的 —— ⭐⭐ **此例相反**：⭐⭐ **是测试的期望值来源错了**）
+- ⭐⭐ ⭐⭐ **正解**：⭐⭐ **测试的期望值来源改成与实现同基准（UTC）**，⭐⭐ **并且加一条【不依赖真实时钟】的跨月回归用例**（⭐⭐ `month_window.utc_month_key(now=...)` 的 `now` 可注入 ⇒ ⭐⭐ 直接用它构造「UTC 是 10-31、本地已是 11-01」的场景）
+- ⭐⭐ ⛔ **禁止**：⭐⭐ 改 `assert row[0]["month"] == month` 为别的值；⭐⭐ 禁止 `xfail`／`skip`；⭐⭐ 禁止把 `_current_month()` 改成「取库里已有的那个月」绕开
+
+⭐⭐ **④ 门禁完整模式现值（⭐⭐ 再取一次，⭐⭐ 含他的在途修复）**
+```
+❌  P0 基线
+      ====== 3 failed, 1281 passed, 34 skipped, 2 xfailed =====
+        FAILED backend/tests/unit/test_p1b_quota_usage.py::test_quota_usage_atomic_increment_accumulates
+        FAILED backend/tests/unit/test_p1b_quota_usage.py::test_memory_mode_writes_quota_usage_db
+        FAILED backend/tests/unit/test_run_migrations.py::test_run_migrations_accepts_database_url_from_environment
+❌ 门禁未通过（1/16 项失败）
+```
+⭐⭐ **⇒ 完整模式目标：3 个失败全部清零 ⇒ 16 ✅ / 0 ❌ / RC=0**
+
+**〇·本轮（11-01 00:30–01:25）全量基线快照（⭐⭐ 编排方实跑，⭐⭐ 供下一轮对照）**
 
 | 项目 | ⭐⭐ **实测现值（2026-11-01 01:20 CST）** | ⭐⭐ 对比旧基线 |
 |---|---|---|
