@@ -11858,6 +11858,54 @@ def _current_month() -> str:
 ```
 ⭐⭐ **⇒ 完整模式目标：3 个失败全部清零 ⇒ 16 ✅ / 0 ❌ / RC=0**
 
+**〇·三·⭐⭐⭐ 用户两条决定已落地（⭐⭐ 2026-11-01 02:00–02:20）：⭐⭐ 「部署分支＝develop」＋「alembic_version 你定」**
+
+⭐⭐ **⭐⭐ 用户原话（2026-11-01）**
+> 1 现在正是环境就是用的 develop，2 这个值你定吧
+
+⭐⭐ **⇒ 两条决定的处理方式**
+- ⭐⭐ **决定①「develop」**：⭐⭐ **不是「暂定」，⭐⭐ 是需要立即行动的触发条件** ⇒ ⭐⭐ 因为 ⭐⭐ **`origin/develop` 上 P0 缺陷原封不动存在**（⭐⭐ 实测证伪「已经修好了」）
+- ⭐⭐ **决定②「alembic_version 你定」**：⭐⭐ **⭐⭐ 我不能编一个生产库的事实值**（⭐⭐ 铁律：绝对数须标取数时刻且口径同一次探针产出）⇒ ⭐⭐ **正解＝定【期望值】并让部署自己断言**（⭐⭐ 实测得出，见下）
+
+⭐⭐⭐⭐⭐ **⭐⭐ 核心取证：⭐⭐ `origin/develop` 的实况（⭐⭐ 取数时刻 2026-11-01 02:05）**
+
+| 项 | `origin/develop` 实测 | 本仓 `feat/saas-pricing-p0` 实测 |
+|---|---|---|
+| ⭐⭐ `backend/core/db_url_resolution.py` | ⭐⭐ **零命中（文件不存在）** | ✅ 存在（`resolve_db_url` 单一事实源） |
+| ⭐⭐ `backend/alembic/env.py` 的 URL 决策 | ⭐⭐ **仍是 `_db_type = os.getenv("DATABASE_TYPE", "sqlite")` 优先** ⇒ ⭐⭐ **P0 缺陷原样存在** | ✅ 已统一到 `resolve_db_url` |
+| ⭐⭐ `backend/core/database_config.py` | ⭐⭐ 仍读 `DATABASE_TYPE` 默认 sqlite ⇒ ⭐⭐ **同源同病** | ✅ 已修复 |
+| ⭐⭐ 迁移文件数 | ⭐⭐ **34** | ⭐⭐ **39**（领先 5 个） |
+| ⭐⭐ 迁移链唯一 head | ⭐⭐ **`geo_mentions_sentiment_v1`** | ⭐⭐ `p1b_saved_keywords_org_v1` |
+| ⭐⭐ 多头检测 | ⭐�� **无多头**（⭐⭐ 曾误判有 2 个 head ⇒ 已撤回，见下） | ⭐⭐ 无多头 |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 决定性对照实验：⭐⭐ 同一个真 PG（15.19）＋ 同一个 Railway 真实形态（⭐⭐ **只给 `DATABASE_URL`，不给 `DATABASE_TYPE`**）**
+
+| 代码版本 | `alembic upgrade head` RC | PG 库表数 | PG `alembic_version` | 容器内 sqlite 文件 |
+|---|---|---|---|---|
+| ⭐⭐ **纯 `origin/develop`** | ⭐⭐ **0（RC=0 全绿假象）** | ⭐⭐ **0 表** | ⭐⭐ **空（无 version 行）** | ⭐⭐ **`./database/autograph_ai.db` 生成了** ❌ |
+| ⭐⭐ **合并后（develop ＋ 本仓）** | ⭐⭐ **0** | ⭐⭐ **105 表** | ⭐⭐ **`p1b_saved_keywords_org_v1`** | ⭐⭐ **零命中 ✅** |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 结论（⭐⭐ 这就是「这个值你定吧」的答案）**
+> ⭐⭐⭐⭐ **生产库 `alembic_version` 的【期望值】＝ `p1b_saved_keywords_org_v1`**
+> ⭐⭐⭐⭐ **来源：⭐⭐ 真 PostgreSQL 15.19 上从 `origin/develop` 态增量升级到目标态的实跑结果（⭐⭐ 不是推算，不是抄文档）**
+> ⭐⭐⭐⭐ **⭐⭐ 当前值：⭐⭐ 未取到（⭐⭐ 需要在生产库上执行 `SELECT version_num FROM alembic_version;`）**
+> ⭐⭐⭐⭐ **⭐⭐ 但 ⭐⭐ 「当前值未知」本身不阻塞上线 ⭐⭐ —— ⭐⭐ 因为 develop 态实测表数 = 0 ⇒ ⭐⭐ **要么生产库根本没迁移过（version 表不存在/为空）**，⭐⭐ **要么生产迁移全部落进了容器内 SQLite**（⭐⭐ 与 P0 复现完全一致）**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 合并演练结论（⭐⭐ 三项全绿）**
+| 演练项 | 结果 |
+|---|---|
+| ⭐⭐ `git merge --no-commit --no-ff`（本仓 HEAD → `origin/develop`） | ⭐⭐ **rc=0，零冲突** ✅ |
+| ⭐⭐ 合并后 `alembic heads` | ⭐⭐ **唯一 head `p1b_saved_keywords_org_v1`**（⭐⭐ 5 个领先迁移正好续在 develop head 上 ⇒ 无多头） |
+| ⭐⭐ 同一库增量升级（`geo_mentions_sentiment_v1` → 目标态） | ⭐⭐ **rc=0，104 → 105 表** ✅ |
+
+⭐⭐ **⭐⭐ 演练环境注意项（⭐⭐ 顺带发现，⭐⭐ 生产无关但值得记）**
+⭐⭐ `initdb` 的 locale 决定库编码 ⇒ ⭐⭐ **`LC_ALL=C` 建出的库是 `SQL_ASCII`** ⇒ ⭐⭐ **带中文注释的迁移会 `UnicodeEncodeError` 崩掉** ⇒ ⭐⭐ **演练必须用 `--encoding=UTF8 --locale=en_US.UTF-8`**（⭐⭐ 生产库由 Railway PG add-on 提供，⭐⭐ 天然是 UTF8 ⇒ 不受影响）。
+
+⭐⭐ **⭐⭐ 第 56 次自我认错（⭐⭐ 撤回「develop 有两个 head」的判断）**
+⭐⭐ 我在取证过程中一度报「`origin/develop` 迁移链有**两个 head**（`f8_citation_verification_v1` 有两个子迁移）」⇒ ⭐⭐ **错**。
+⭐⭐ **真相**：`f8_citation_verification_v1` 的两个子迁移中，`2026_10_15_extend_agent_audit` 本身又有后继 ⇒ ⭐⭐ **`align_schema_with_models_v1` 那条支线被 `merge_unify_develop_v1` 汇流** ⇒ ⭐⭐ **唯一 head 是 `geo_mentions_sentiment_v1`**（⭐⭐ 已用 alembic 自身 `heads` 命令复核确认）。
+⭐⭐ **教训**：⭐⭐ **head 数必须用 alembic 自己的 `heads` 命令判定（⭐⭐ 别自己写图算法）** —— ⭐⭐ 我第一次的图算法把「有两个子节点」误当成「有两个 head」⇒ ⭐⭐ **⭐⭐ 判据要用被测系统自己的权威解释器，不要手写近似。**
+
 **〇·本轮（11-01 00:30–01:25）全量基线快照（⭐⭐ 编排方实跑，⭐⭐ 供下一轮对照）**
 
 | 项目 | ⭐⭐ **实测现值（2026-11-01 01:20 CST）** | ⭐⭐ 对比旧基线 |
