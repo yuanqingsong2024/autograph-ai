@@ -16,7 +16,7 @@ import { useRouter } from 'vue-router'
 import { service } from '@/api/client'
 import { geoBriefs } from '@/api/modules/geoBriefs'
 import { geoScore } from '@/api/modules/seoGrowth'
-import { websiteAudit } from '@/api/modules/websiteAudit'
+import { websiteAudit, type AuditHistoryItem, type AuditReport } from '@/api/modules/websiteAudit'
 
 // 行动项类型
 export interface NextAction {
@@ -27,6 +27,8 @@ export interface NextAction {
   query?: Record<string, string>
   priority: number // 越小优先级越高
   icon: string
+  // 可选：一行证据摘要（有信号时填充；空态可不设）
+  evidence?: string
 }
 
 // 行动 ID 常量
@@ -50,8 +52,11 @@ export function useNextActions() {
     citabilityRunCount: 0,         // Citability 跑分次数
     citabilityLowScoreDimensions: [] as string[], // 低分维度
     auditFixCount: 0,              // 审计修复项数量
+    auditCriticalCount: 0,         // 最近一次审计 critical 数量
+    auditTopIssue: null as string | null, // 最近审计 Top issue 摘要（取不到为 null，只保留计数）
     auditTopPriority: null as { dimension: string; route: string } | null,
     briefDraftCount: 0,            // Brief 草稿数量
+    briefLatestTitle: null as string | null, // 最新 Brief 草稿标题（无草稿为 null）
     citationTrackerViewed: false,   // 是否看过引用追踪
     citabilityLoading: false,
     briefLoading: false,
@@ -118,10 +123,17 @@ export function useNextActions() {
       }
 
       if (response.success && response.data?.items) {
-        // 统计草稿数量
-        signals.value.briefDraftCount = response.data.items.filter(
+        // 统计草稿数量，并取最新草稿标题（如实呈现真实数据）
+        const drafts = response.data.items.filter(
           (b: any) => b.status === 'draft'
-        ).length
+        )
+        signals.value.briefDraftCount = drafts.length
+        // 显式按 updated_at 取最新的草稿（不依赖后端默认排序，诚实取「最新」）
+        const latestDraft = [...drafts].sort(
+          (a: any, b: any) =>
+            new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+        )[0]
+        signals.value.briefLatestTitle = latestDraft?.title?.trim() ? String(latestDraft.title).trim() : null
       }
     } catch (err) {
       console.warn('[NextActions] 加载 Brief 信号失败:', err)
@@ -163,34 +175,48 @@ export function useNextActions() {
     signals.value.citabilityLoading = true  // 复用 loading 状态
     try {
       // 获取审计历史列表（最近 1 条）
+      // 注意：后端 /website-audit/history 返回 data.reports（非 items），
+      // 按真实契约读取，否则审计信号永远为空。
       const response = await websiteAudit.getHistory({ page: 1, page_size: 1 }) as {
         success: boolean
         data?: {
-          items?: Array<{
-            id?: number
-            status?: string
-            issues_critical?: number
-            issues_warning?: number
-            issues_suggestion?: number
-          }>
+          reports?: AuditHistoryItem[]
+          pagination?: unknown
         }
       }
 
-      if (response.success && response.data?.items?.length) {
-        const latestAudit = response.data.items[0]
+      if (response.success && response.data?.reports?.length) {
+        const latestAudit = response.data.reports[0]
         // 计算总问题数
         const totalIssues =
           (latestAudit.issues_critical || 0) +
           (latestAudit.issues_warning || 0) +
           (latestAudit.issues_suggestion || 0)
         signals.value.auditFixCount = totalIssues
+        signals.value.auditCriticalCount = latestAudit.issues_critical || 0
 
-        // 若有 critical 问题，设为高优先级
+        // 若有 critical 问题，设为高优先级（深链指向 WebsiteAudit 页）
         if (latestAudit.issues_critical && latestAudit.issues_critical > 0) {
           signals.value.auditTopPriority = {
             dimension: 'critical',
-            route: '/geo/site-audit',
+            route: '/seo/website-audit',
           }
+        }
+
+        // 可选增强：尝试拉取报告 Top issue 摘要。
+        // 拿不到就只保留计数与路由，禁止编造假 issue 标题。
+        try {
+          const reportRes = await websiteAudit.getReport(latestAudit.id) as {
+            success: boolean
+            data?: AuditReport
+          }
+          const top = reportRes?.data?.top_issues?.[0]
+          if (top) {
+            const text = (top.description || '').trim() || (top.type || '').trim()
+            signals.value.auditTopIssue = text || null
+          }
+        } catch (reportErr) {
+          console.warn('[NextActions] 拉取审计 Top issue 失败，仅保留计数:', reportErr)
         }
       }
       // 无历史时保持 auditFixCount=0, auditTopPriority=null（诚实空态）
@@ -198,7 +224,9 @@ export function useNextActions() {
       // 审计信号加载失败不影响其他功能，诚实空态
       console.warn('[NextActions] 加载审计信号失败:', err)
       signals.value.auditFixCount = 0
+      signals.value.auditCriticalCount = 0
       signals.value.auditTopPriority = null
+      signals.value.auditTopIssue = null
     } finally {
       signals.value.citabilityLoading = false
     }
@@ -230,6 +258,7 @@ export function useNextActions() {
         id: ACTION_IDS.CITABILITY_LOW_SCORE,
         title: '优化低分维度',
         reason: `${dims} 分数偏低，可以针对性优化`,
+        evidence: `最近跑分偏低：${dims}`,
         route: '/geo/schema',
         priority: priority++,
         icon: 'DataLine',
@@ -238,11 +267,21 @@ export function useNextActions() {
 
     // 规则 3: 有审计修复项 → 去修
     if (signals.value.auditFixCount > 0) {
-      const route = signals.value.auditTopPriority?.route || '/geo/site-audit'
+      const route = signals.value.auditTopPriority?.route || '/seo/website-audit'
+      // 证据行：critical 计数为真实信号；Top issue 拉取失败时只保留计数，禁止假造标题
+      let evidence = `最近审计 critical=${signals.value.auditCriticalCount}`
+      if (signals.value.auditTopIssue) {
+        const topText =
+          signals.value.auditTopIssue.length > 24
+            ? `${signals.value.auditTopIssue.slice(0, 24)}…`
+            : signals.value.auditTopIssue
+        evidence += ` · Top：${topText}`
+      }
       result.push({
         id: ACTION_IDS.AUDIT_FIX_HIGH_PRIORITY,
         title: '处理网站审计问题',
         reason: `有 ${signals.value.auditFixCount} 个问题待修复，优先处理高优先级项`,
+        evidence,
         route: route,
         priority: priority++,
         icon: 'Tools',
@@ -251,10 +290,15 @@ export function useNextActions() {
 
     // 规则 4: 有 Brief 草稿 → 去完成
     if (signals.value.briefDraftCount > 0) {
+      // 证据行：能取到最新草稿标题则如实展示，取不到只写份数（reason 已有「N 个草稿待完善」）
+      const evidence = signals.value.briefLatestTitle
+        ? `最新草稿：《${signals.value.briefLatestTitle}》`
+        : `草稿 ${signals.value.briefDraftCount} 份`
       result.push({
         id: ACTION_IDS.BRIEF_DRAFT_EXISTS,
         title: '完善内容 Brief',
         reason: `有 ${signals.value.briefDraftCount} 个草稿待完善，为创作提供指引`,
+        evidence,
         route: '/seo/briefs',
         query: { status: 'draft' },
         priority: priority++,
@@ -340,7 +384,8 @@ export function useNextActions() {
       id: 'empty_audit',
       title: '发现待修复问题',
       reason: '扫描网站获取结构化问题清单，按优先级逐一处理',
-      route: '/geo/site-audit',
+      // 空态为引导性质，无真实审计信号，不设 evidence（避免编造数据）
+      route: '/seo/website-audit',
       priority: 3,
       icon: 'Tools',
     },

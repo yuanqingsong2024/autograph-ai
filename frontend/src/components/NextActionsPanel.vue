@@ -36,6 +36,8 @@
           <div class="action-content">
             <h4 class="action-title">{{ action.title }}</h4>
             <p class="action-reason">{{ action.reason }}</p>
+            <!-- CI-28-03：有信号时展示一行证据摘要；无 evidence 时不渲染，避免空白占位 -->
+            <p v-if="action.evidence" class="action-evidence">{{ action.evidence }}</p>
           </div>
           <div class="action-arrow">
             <el-icon><ArrowRight /></el-icon>
@@ -238,6 +240,17 @@ onMounted(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* CI-28-03：证据摘要行，样式弱于 title（更小字号 + muted 色），一行内省略 */
+.action-evidence {
+  margin: 2px 0 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .action-arrow {

@@ -37,6 +37,13 @@ vi.mock('@/api/modules/seoGrowth', () => ({
   },
 }))
 
+vi.mock('@/api/modules/websiteAudit', () => ({
+  websiteAudit: {
+    getHistory: vi.fn(),
+    getReport: vi.fn(),
+  },
+}))
+
 describe('useNextActions', () => {
   let router: any
 
@@ -49,7 +56,7 @@ describe('useNextActions', () => {
         { path: '/dashboard', component: { template: '<div>Dashboard</div>' } },
         { path: '/geo/citability', component: { template: '<div>Citability</div>' } },
         { path: '/geo/schema', component: { template: '<div>Schema</div>' } },
-        { path: '/geo/site-audit', component: { template: '<div>Site Audit</div>' } },
+        { path: '/seo/website-audit', component: { template: '<div>Website Audit</div>' } },
         { path: '/seo/briefs', component: { template: '<div>Briefs</div>' } },
         { path: '/geo/citation-tracker', component: { template: '<div>Citation</div>' } },
       ],
@@ -154,6 +161,188 @@ describe('useNextActions', () => {
         // 路由应为绝对路径
         expect(action.route).toMatch(/^\//)
       }
+    })
+  })
+
+  describe('evidence 证据条（CI-28-03）', () => {
+    it('evidence 为可选字段：空态行动不应携带 evidence', async () => {
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { emptyStateActions } = useNextActions()
+
+      for (const action of emptyStateActions.value) {
+        expect(action.evidence).toBeUndefined()
+      }
+    })
+
+    it('空态审计行动深链应为 /seo/website-audit', async () => {
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { emptyStateActions } = useNextActions()
+
+      const auditAction = emptyStateActions.value.find((a) => a.id === 'empty_audit')
+      expect(auditAction?.route).toBe('/seo/website-audit')
+    })
+
+    it('有信号时三类行动携带 evidence，审计行动路由为 /seo/website-audit', async () => {
+      // 动态 import，确保拿到 vi.mock 后的模块
+      const { geoScore } = await import('@/api/modules/seoGrowth')
+      const { geoBriefs } = await import('@/api/modules/geoBriefs')
+      const { websiteAudit } = await import('@/api/modules/websiteAudit')
+      const { service } = await import('@/api/client')
+
+      // Citability：有 1 次跑分，最新一条综合分 65 + 经验 60 → 低分维度
+      vi.mocked(geoScore.history).mockResolvedValue({
+        success: true,
+        data: {
+          items: [
+            {
+              citability_score: 65,
+              eeat_scores: {
+                experience: 60,
+                expertise: 80,
+                authoritativeness: 85,
+                trustworthiness: 90,
+              },
+            },
+          ],
+          total: 1,
+        },
+      })
+
+      // 审计：最新报告 critical=3，且能取到 top issue description
+      vi.mocked(websiteAudit.getHistory).mockResolvedValue({
+        success: true,
+        data: {
+          reports: [
+            {
+              id: 7,
+              url: 'https://example.com',
+              domain: 'example.com',
+              status: 'completed',
+              total_pages: 1,
+              analyzed_pages: 1,
+              seo_score_avg: 80,
+              geo_score_avg: 75,
+              issues_critical: 3,
+              issues_warning: 2,
+              issues_suggestion: 1,
+              created_at: '2026-10-28T10:00:00Z',
+              completed_at: '2026-10-28T10:05:00Z',
+            },
+          ],
+        },
+      })
+      vi.mocked(websiteAudit.getReport).mockResolvedValue({
+        success: true,
+        data: {
+          id: 7,
+          url: 'https://example.com',
+          domain: 'example.com',
+          status: 'completed',
+          total_pages: 1,
+          analyzed_pages: 1,
+          scores: { seo_avg: 80, geo_avg: 75 },
+          issues_summary: { critical: 3, warning: 2, suggestion: 1 },
+          summary: {},
+          issues_by_type: {},
+          top_issues: [
+            {
+              type: 'missing_meta',
+              count: 5,
+              severity: 'critical',
+              affected_urls: ['https://example.com/a'],
+              description: '多个页面缺少 meta description，会影响搜索结果摘要',
+              recommendation: '为每个页面补充独特的 meta description',
+            },
+          ],
+          started_at: '2026-10-28T10:00:00Z',
+          completed_at: '2026-10-28T10:05:00Z',
+        },
+      })
+
+      // Brief：1 个草稿，有标题
+      vi.mocked(geoBriefs.list).mockResolvedValue({
+        success: true,
+        data: {
+          items: [
+            {
+              id: 1,
+              title: 'AI 写作内容指南',
+              status: 'draft',
+              updated_at: '2026-10-28T09:00:00Z',
+            },
+          ],
+        },
+      })
+
+      // 引用追踪：无记录 → citationTrackerViewed=false
+      vi.mocked(service.get).mockResolvedValue({ success: true, data: { items: [] } })
+
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { loadSignals, actions } = useNextActions()
+      await loadSignals()
+
+      // 审计行动：路由纠正 + evidence 含 critical 计数与 Top issue
+      const auditAction = actions.value.find((a) => a.id === 'audit_fix_high_priority')
+      expect(auditAction?.route).toBe('/seo/website-audit')
+      expect(auditAction?.evidence).toContain('critical=3')
+      expect(auditAction?.evidence).toContain('Top：')
+
+      // Citability 低分行动：evidence 用实际低分维度
+      const lowScoreAction = actions.value.find((a) => a.id === 'citability_low_score')
+      expect(lowScoreAction?.evidence).toBe('最近跑分偏低：综合可引用性、经验')
+
+      // Brief 行动：最新草稿标题
+      const briefAction = actions.value.find((a) => a.id === 'brief_draft_exists')
+      expect(briefAction?.evidence).toBe('最新草稿：《AI 写作内容指南》')
+    })
+
+    it('审计 Top issue 拉取失败时只保留计数，evidence 不包含假标题', async () => {
+      const { geoScore } = await import('@/api/modules/seoGrowth')
+      const { geoBriefs } = await import('@/api/modules/geoBriefs')
+      const { websiteAudit } = await import('@/api/modules/websiteAudit')
+      const { service } = await import('@/api/client')
+
+      // 无 Citability 记录 → 走规则 1（首次评估），可减少干扰
+      vi.mocked(geoScore.history).mockResolvedValue({
+        success: true,
+        data: { items: [], total: 0 },
+      })
+      // 审计有 critical，但 getReport 失败 → 只写计数
+      vi.mocked(websiteAudit.getHistory).mockResolvedValue({
+        success: true,
+        data: {
+          reports: [
+            {
+              id: 9,
+              url: 'https://example.com',
+              domain: 'example.com',
+              status: 'completed',
+              total_pages: 1,
+              analyzed_pages: 1,
+              seo_score_avg: 80,
+              geo_score_avg: 75,
+              issues_critical: 2,
+              issues_warning: 1,
+              issues_suggestion: 0,
+              created_at: '2026-10-28T10:00:00Z',
+              completed_at: '2026-10-28T10:05:00Z',
+            },
+          ],
+        },
+      })
+      vi.mocked(websiteAudit.getReport).mockRejectedValue(new Error('report not ready'))
+      vi.mocked(geoBriefs.list).mockResolvedValue({ success: true, data: { items: [] } })
+      vi.mocked(service.get).mockResolvedValue({ success: true, data: { items: [] } })
+
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { loadSignals, actions } = useNextActions()
+      await loadSignals()
+
+      const auditAction = actions.value.find((a) => a.id === 'audit_fix_high_priority')
+      expect(auditAction?.route).toBe('/seo/website-audit')
+      expect(auditAction?.evidence).toBe('最近审计 critical=2')
+      // 拉取失败时不得追加任何 issue 标题
+      expect(auditAction?.evidence).not.toContain('Top：')
     })
   })
 })
