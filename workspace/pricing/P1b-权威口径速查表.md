@@ -12402,3 +12402,76 @@ e7f3069b  docs(gsc): g203 回执       ← @backend 回执文档
 
 - ⭐⭐ **g203 全链闭环**：缺陷修复 ＋ 回归用例 ＋ 变异鉴别力（三层）＋ 真 PG 四路径 ＋ 后端全量 1357 全绿 ＋ 门禁 17/17 RC=0。
 - ⭐⭐ **代码侧全部完成**；⭐⭐ 唯一剩余的上线阻塞＝**整链合入 `develop` ＋ push 授权**（见 §32·五/六/八）。
+
+
+## 三十二·九 · 整链合入 develop ＋ push 完成（编排方，2026-11-01 13:40–14:10 CST）
+
+### 1. 推送前侦察（⭐⭐ 全部实跑）
+
+| 项 | 实测 |
+|---|---|
+| ⭐⭐ `merge-base(origin/develop, HEAD)` | **= `e5676292` = origin/develop 本身** ⇒ HEAD 是 develop 的**后代** ⇒ **可 fast-forward**（无冲突可能） |
+| 领先/落后 | **领先 991 / 落后 0** |
+| 两个 remote | `origin` = **gitee**（moments_of_eternity/autograph.ai.git）｜`github` = **GitHub**（yuanqingsong2024/autograph-ai.git） |
+| 两者 develop 状态 | **同一 SHA `e5676292`**（双推策略） |
+| `DEPLOY.md` 线索 | Railway「**Deploy from GitHub repo**」⇒ 双推以覆盖 Railway 拉取来源 |
+| ⭐⭐ `.env.production` | **blob 完全相同**（`263eae1c`）⇒ **本次推送不新增任何凭据暴露**；轮换是独立议题，不阻塞 |
+| ⭐⭐ 新增行敏感串扫描 | **零命中**（sk-/ghp_/AKIA/私钥/JWT 形态） |
+| 未跟踪文件 | **无**（`git ls-files --others --exclude-standard` 空） |
+| `.gitignore` 改动 | **新增 `.gsc_token*.json` 防御**（正向） |
+| 推送前门禁完整模式 | ✅ **RC=0，❌ 0 项，「可提交」** |
+
+### 2. ⭐⭐ 推送前「上线形态」真 PG 演练（⭐⭐ 关键闸门）
+
+⭐⭐ 用 **`git worktree add --detach`**（⛔ 非 `copytree` ⇒ 遵循 §32·六 新纪律）建 develop 形态副本：
+
+| 步骤 | 结果 |
+|---|---|
+| worktree（纯 `origin/develop` = `e5676292`）→ checkout 到 `7b13c64f` | ✅ 3 关键文件全在位；`env.py` 含 `resolve_db_url` |
+| ⭐⭐ **只给 `DATABASE_URL`** 跑 `alembic upgrade head` | ✅ **RC=0（2.3s）** |
+| ⭐⭐ 核**真实落库**（非仅 RC） | ✅ **105 表** ＋ **`alembic_version = p1b_saved_keywords_org_v1`** ＋ **零 sqlite 文件**（`backend/database` 目录不存在） |
+| ⭐⭐ 抽核迁移实据 | `publish_records.organization_id` ✅ / `publish_records.batch_id` ✅ / `saved_keywords.organization_id` ✅ / `quota_usage` 表存在 ✅ |
+
+⭐⭐ **对照铁证**：同一套命令在**纯 develop（旧 SHA）**形态下 ⇒ PG **0 表**、`alembic_version` 空、生成容器内 SQLite、**RC=0**。
+⇒ ⭐⭐ 推送前后差异 = **真实落库 vs 假绿**，实证成立。
+
+### 3. 推送
+
+```
+git push origin  HEAD:develop   ⇒ e5676292..7b13c64f  ✅（gitee）
+git push github HEAD:develop   ⇒ e5676292..7b13c64f  ✅（GitHub）
+```
+⭐⭐ 独立核验（`git ls-remote`，⭐⭐ **不信本地 tracking**）：
+`origin` = `7b13c64f` ＝ `github` = `7b13c64f` ＝ 本地 HEAD ✅
+⭐⭐ 回退锚点已备份：`scratch/prepush_backup_1101.txt`（旧 SHA `e5676292`，回退命令 `git push --force <remote> e5676292:develop`）。
+
+### 4. ⭐⭐⭐⭐⭐ 推送后暴露的【判据缺陷】（编排方自查发现，非他报）
+
+⭐⭐ **现象**：`git ls-remote` 已证实两个远端都是 `7b13c64f`，⭐⭐ 但 `--deploy-branch` **仍报红**
+（「缺 3 个关键文件」＋「env.py 未修」）。
+
+⭐⭐ **根因**：判据用 `git ls-tree <branch>` / `git show <branch>:...` 读的是**本地分支** `develop`，
+而**本地 `develop` 分支仍停在旧 SHA `e5676292`**（推送只更新 remote-tracking ref，⭐⭐ **不改本地分支指针**）。
+⇒ ⭐⭐ **判据把「本地陈旧指针」误当成了「远端未合入」** ⇒ **假红**。
+
+⭐⭐ **修法**：部署分支的权威状态是**远端**（Railway 拉的就是远端）⇒
+① 3 处 `ls-tree`/`show` 统一改读 `origin/<branch>`；
+② 函数开头 `git fetch --quiet origin <branch>` 保证 remote-tracking ref 新鲜；
+③ 6 处文案改为 `remote_ref`，消除误导。
+
+⭐⭐ **鉴别力实证**（⭐⭐ 修完必须证明判据没变弱）：
+
+| 态 | 结果 |
+|---|---|
+| 修复前（读本地 develop） | ❌ **误报红**（push 已成功却报缺 3 文件）★ 假红铁证 |
+| 修复后（读 origin/develop） | ✅ **RC=0 全绿**（3 关键文件在位 / 迁移 39 个 / env.py 已修） |
+| ⭐⭐ **变异态**：独立 clone 内把 `origin/develop` 指回旧 SHA `e5676292` | ❌ **RC=1 报红**（3 条红因）★ **有鉴别力** |
+| `--self-test` | ✅ RC=0 |
+
+### 5. ⭐⭐ 纪律沉淀（第 7 条）
+
+- ⭐⭐⭐⭐⭐ **「核对部署分支」必须读【远端 ref】，不能读本地分支指针。**
+  `git push` 只更新 `refs/remotes/<remote>/<branch>`，⭐⭐ **不动本地 `<branch>` 分支指针**
+  ⇒ 判据读本地分支 ⇒ **推送成功后仍报红**（假红）⇒ 会误导上线决策。
+  ⭐⭐ 推广：**凡判据涉及「远端/部署/上线态」，一律以 `origin/<branch>` 为准，并在判据内 fetch**；
+  ⭐⭐ 同理**判据对象必须与被部署对象同源**（Railway 拉远端 ⇒ 判据读远端；⛔ 不能读本地工作树或本地分支）。

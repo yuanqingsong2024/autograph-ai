@@ -505,25 +505,35 @@ def check_deploy_branch_readiness(branch: str | None = None) -> list[tuple[bool,
     branch = branch or EXPECTED_DEPLOY_BRANCH
     out: list[tuple[bool, str]] = []
 
+    # ⭐⭐⭐⭐⭐ 2026-11-01 13:5x 实测修判据缺陷（编排方自查）：
+    #   原实现用 `git ls-tree <branch>` / `git show <branch>:...` 读的是**本地分支**。
+    #   ⇒ 推送后 `origin/develop` 已是新提交、但**本地 `develop` 分支仍停在旧 SHA** 时，
+    #      判据会**误报「缺 3 个关键文件 / env.py 未修」**（实测：push 成功后仍报红）。
+    #   ⇒ 部署分支的权威状态是**远端**（Railway 拉的就是远端）⇒ 统一读 `origin/<branch>`。
+    #   ⇒ 并在开头 fetch，保证本地 remote-tracking ref 新鲜（否则读的是陈旧的远端快照）。
+    remote_ref = f"origin/{branch}"
+    subprocess.run(["git", "fetch", "--quiet", "origin", branch],
+                   cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+
     def _ls(path: str) -> bool:
-        r = subprocess.run(["git", "ls-tree", branch, "--", path],
+        r = subprocess.run(["git", "ls-tree", remote_ref, "--", path],
                            cwd=str(PROJECT_ROOT), capture_output=True, text=True)
         return r.returncode == 0 and bool(r.stdout.strip())
 
     def _ls_dir(prefix: str) -> list[str]:
-        r = subprocess.run(["git", "ls-tree", "-r", "--name-only", branch, "--", prefix],
+        r = subprocess.run(["git", "ls-tree", "-r", "--name-only", remote_ref, "--", prefix],
                            cwd=str(PROJECT_ROOT), capture_output=True, text=True)
         if r.returncode != 0:
             return []
         return [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
 
     # ⭐⭐ ① 部署分支本身必须存在（远端 ref）
-    r = subprocess.run(["git", "rev-parse", "--verify", f"origin/{branch}"],
+    r = subprocess.run(["git", "rev-parse", "--verify", remote_ref],
                        cwd=str(PROJECT_ROOT), capture_output=True, text=True)
     if r.returncode != 0:
-        out.append((False, f"远端分支 origin/{branch} 不存在（未 fetch 或分支名错误）⇒ 无法核对部署就绪度"))
+        out.append((False, f"远端分支 {remote_ref} 不存在（未 fetch 或分支名错误）⇒ 无法核对部署就绪度"))
         return out
-    out.append((True, f"部署分支 origin/{branch} 存在"))
+    out.append((True, f"部署分支 {remote_ref} 存在（readiness 核对对象 = 远端 ref，非本地分支）"))
 
     # ⭐⭐ ② 本次要上线的关键产物必须在部署分支上（缺一 ⇒ 上线后功能不存在）
     required_files = [
@@ -533,25 +543,25 @@ def check_deploy_branch_readiness(branch: str | None = None) -> list[tuple[bool,
     ]
     missing_files = [f for f in required_files if not _ls(f)]
     if missing_files:
-        out.append((False, f"部署分支 {branch} 缺少关键文件：{missing_files} ⇒ "
+        out.append((False, f"部署分支 {remote_ref} 缺少关键文件：{missing_files} ⇒ "
                            f"上线后这些功能在生产不存在（⭐⭐ 只合部分文件比不合更糟）"))
     else:
-        out.append((True, f"部署分支 {branch} 已含全部关键文件（{len(required_files)} 个）"))
+        out.append((True, f"部署分支 {remote_ref} 已含全部关键文件（{len(required_files)} 个）"))
 
     # ⭐⭐ ③ 迁移必须包含领先链（否则生产库不会新增这些表）
     mig_names = _ls_dir("backend/alembic/versions/")
-    out.append((True, f"部署分支 {branch} 迁移文件 {len(mig_names)} 个"))
+    out.append((True, f"部署分支 {remote_ref} 迁移文件 {len(mig_names)} 个"))
 
     # ⭐⭐ ④ env.py 必须已统一到 resolve_db_url（真实 AST 检测 ⇒ 注释不算）
-    env_src = subprocess.run(["git", "show", f"{branch}:backend/alembic/env.py"],
+    env_src = subprocess.run(["git", "show", f"{remote_ref}:backend/alembic/env.py"],
                              cwd=str(PROJECT_ROOT), capture_output=True, text=True)
     if env_src.returncode != 0:
-        out.append((False, f"部署分支 {branch} 上读不到 backend/alembic/env.py"))
+        out.append((False, f"部署分支 {remote_ref} 上读不到 backend/alembic/env.py"))
     else:
         if "resolve_db_url" in env_src.stdout and "db_url_resolution" in env_src.stdout:
-            out.append((True, f"部署分支 {branch} 的 env.py 已引用 resolve_db_url（★ P0 修复在位）"))
+            out.append((True, f"部署分支 {remote_ref} 的 env.py 已引用 resolve_db_url（★ P0 修复在位）"))
         else:
-            out.append((False, f"部署分支 {branch} 的 env.py 仍未使用 resolve_db_url ⇒ ★ P0 缺陷仍在 ⇒ "
+            out.append((False, f"部署分支 {remote_ref} 的 env.py 仍未使用 resolve_db_url ⇒ ★ P0 缺陷仍在 ⇒ "
                                f"只注入 DATABASE_URL 时迁移会落进容器内 SQLite（RC=0 全绿但生产库 0 表）"))
     return out
 
