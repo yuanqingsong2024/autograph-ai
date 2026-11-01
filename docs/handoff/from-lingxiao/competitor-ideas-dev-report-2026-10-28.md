@@ -14,7 +14,7 @@
 | 终点 tip SHA | 见 §0.1 下方「本报告提交后 tip」说明（自引 SHA 不可预写，规则见该处） | `git rev-parse HEAD` |
 | develop 是否为祖先 | 是（`git merge-base --is-ancestor develop HEAD` → 0） | 同左 |
 | 本分支相对 develop 改动面（**报告提交前，3 个 commit**） | 5 files changed, 580 insertions(+), 18 deletions(-) | `git diff develop...HEAD --stat` |
-| 本分支相对 develop 改动面（**含本报告**） | 6 files changed, 907 insertions(+), 18 deletions(-) | 同左（终态以提交后实测为准） |
+| 本分支相对 develop 改动面（**含本报告**） | 6 files changed（+`competitor-ideas-dev-report-2026-10-28.md`），行数随报告修订变动 | 同左；终态请以提交后 `git diff develop...HEAD --stat` 实测输出为准 |
 | backend 目录改动 | **0 行**（`git diff develop...HEAD --stat -- backend/` 输出空） | 同左 |
 | 合并提交 | 0（`git log develop..HEAD --merges --oneline` → 空） | 同左 |
 
