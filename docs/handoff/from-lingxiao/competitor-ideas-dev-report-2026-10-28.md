@@ -11,9 +11,10 @@
 |---|---|---|
 | 分支名 | `feat/competitor-ideas-2026-10-28` | `git rev-parse --abbrev-ref HEAD` |
 | 起点 develop SHA | `e567629228a2524b216c17f65f00bb5c7e8f7bb1`（`e5676292`） | `git rev-parse develop` |
-| 终点 tip SHA（写报告前） | `cda4d8937f845b56d61963666eab7bfac637c64a`（`cda4d893`） | `git rev-parse HEAD` |
+| 终点 tip SHA | 见 §0.1 下方「本报告提交后 tip」说明（自引 SHA 不可预写，规则见该处） | `git rev-parse HEAD` |
 | develop 是否为祖先 | 是（`git merge-base --is-ancestor develop HEAD` → 0） | 同左 |
-| 本分支相对 develop 改动面 | 5 files changed, 580 insertions(+), 18 deletions(-) | `git diff develop...HEAD --stat` |
+| 本分支相对 develop 改动面（**报告提交前，3 个 commit**） | 5 files changed, 580 insertions(+), 18 deletions(-) | `git diff develop...HEAD --stat` |
+| 本分支相对 develop 改动面（**含本报告**） | 6 files changed, 907 insertions(+), 18 deletions(-) | 同左（终态以提交后实测为准） |
 | backend 目录改动 | **0 行**（`git diff develop...HEAD --stat -- backend/` 输出空） | 同左 |
 | 合并提交 | 0（`git log develop..HEAD --merges --oneline` → 空） | 同左 |
 
@@ -25,7 +26,21 @@
 | `119c5ea8` | docs：CI-28-03 交接报告 `docs/handoff/from-lingxiao/CI-28-03-nextactions-evidence-t_895dbb0a.md`。 |
 | `cda4d893` | docs：CI-28-02 冒烟落盘（`docs/testing/smoke-runs/2026-11-01.md`）+ CI-28-04 双分不混 S3 结论 + CI-28-01 配额占位表。 |
 
-> 本报告自身将作为第 4 个 commit 落在同一分支（`docs: ... 报告 competitor-ideas-1028`）。
+> 本报告自身作为第 4 个 commit 落在同一分支：`docs: 竞品周报残留开发 2026-10-28 终态报告 competitor-ideas-1028`。
+> **终点 tip SHA**：见下方 §0.1 后的「本报告提交后 tip」一行（自引 SHA 无法预写，以 `git log --oneline develop..HEAD` 实测输出为准）。
+
+### 0.1 本报告提交后 tip
+
+本报告落盘并提交后，分支 tip 即为**本报告的提交 SHA**。由于报告正文无法预写自身的 commit SHA（自指悖论），此处采用**可复现规则**：
+
+```bash
+git log --oneline develop..HEAD        # 分支全部 commit，末条即本报告提交
+git rev-parse HEAD                     # 当前 tip SHA
+```
+
+- 报告提交信息：`docs: 竞品周报残留开发 2026-10-28 终态报告 competitor-ideas-1028`
+- 报告落盘前的分支 tip（= 上游 QA 冒烟提交）：`cda4d8937f845b56d61963666eab7bfac637c64a`
+- 下游/Desk 核验时，请以上述两条命令的实测输出为准，**不要**以本文件内的任何 SHA 作为终点 tip。
 
 ---
 
@@ -34,7 +49,7 @@
 | ID | 结论 | 证据摘要 |
 |---|---|---|
 | **CI-28-01** 配额产品门禁 | **跳过（产品门禁 · 数值未拍板）** | `git diff develop...HEAD -- backend/services/quota_engine.py` → **空（0 行）**，数字一个未改；`TODO(product)` 仍 **15 处**（`rg -c "TODO\(product\)" backend/services/quota_engine.py` → 15）。占位表见 §4。 |
-| **CI-28-02** 冒烟落盘 | **PASS** | `docs/testing/smoke-runs/2026-11-01.md` 已提交（`cda4d893`）；S1–S20 + S2b/S7b 逐行有结论：通过 14 / 阻塞 8 / 失败 0。抽验数字本人复跑一致（§3.3）。 |
+| **CI-28-02** 冒烟落盘 | **PASS（⚠️ 含一处数字勘误，见 §3.6）** | `docs/testing/smoke-runs/2026-11-01.md` 已提交（`cda4d893`）；S1–S20 + S2b/S7b 逐行有结论：通过 14 / 阻塞 8 / 失败 0。抽验数字本人复跑一致（§3.3）。**但报告 §1.5 的「rg 全文 0 命中」不可复现（命令 exit=2 报错被误读为 0），已更正；S20 实质判定不变。** |
 | **CI-28-03** NextActions 证据条 + 路由纠正 | **PASS** | 代码提交 `4255d216`；focused vitest `useNextActions.spec.ts` → **10 passed / 0 failed**（本人实跑）；审计路由残留仅 2 处非本任务命中（§3.2）；禁措辞扫描 0 命中（§3.4）。 |
 | **CI-28-04** 双分不混（冒烟 S3） | **PASS** | 三页本分支 diff = 空（`git diff develop...HEAD -- GeoCitability.vue GEOAnalyze.vue EEATChecklist.vue` → 0 行）；混淆句扫描 0 命中；EEAT 页免责句在 develop 基线已存在（§3.5）。 |
 
@@ -310,7 +325,7 @@ rg -c "TODO\(product\)" backend/services/quota_engine.py
 | 未做周报「明确不跟」清单 | ✅ | 未做 Frase AI Visibility 大盘 / Surfer MCP·Agent Analytics 产品化 / 买外链 / 10+ 平台 / 知乎发布 / Clearscope AI Term / 伪造引用率 / OpenSEO Phase 2；禁措辞扫描 0 命中（§3.4）；未开 OpenSEO Phase 1 调研卡 `t_b690ae0a` |
 | 未使用 `--goal` | ✅ | 指挥卡与全部子卡（`t_895dbb0a` / `t_00e56861` / `t_d60b426f`）均未启用 goal_mode；本卡 `kanban_complete` 不依赖 goal-judge |
 | 未改配额数字 | ✅ | `git diff develop...HEAD -- backend/services/quota_engine.py` → 空；backend 目录 diff → 0 行（§4.3） |
-| 未提交无关生成文件 | ✅ | 本分支 3 个 commit 共 5 个文件，无 `frontend/components.d.ts`；`git status --porcelain` 仅剩未跟踪的 Desk 产物（未提交） |
+| 未提交无关生成文件 | ✅ | 本分支 commit 涉及文件仅 5 个（3 个上游 commit）+ 本报告 1 个，**无 `frontend/components.d.ts`**（`git log develop..HEAD --name-only --pretty=format: | grep -c "components.d.ts"` → 0）；`git status --porcelain` 仅剩未跟踪的 Desk 产物（未提交） |
 | 未开验证卡 | ✅ | 本轮仅 3 张执行卡 + 本汇总卡，无验证卡 |
 
 ---
