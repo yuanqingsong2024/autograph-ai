@@ -12206,3 +12206,105 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 - ⭐⭐ **⭐⭐ @backend 越界待裁定**：`39c6619d` 修改了 @qa 地盘文件 `backend/tests/unit/test_geo_trusted_migration.py`，⭐⭐ 编排方**未授权**
 - ⭐⭐ **⭐⭐ 生产库真实 `alembic_version` 现值仍未知** ⇒ 需 Daniel/运维在 develop 部署库执行 `SELECT version_num FROM alembic_version;`
 - ⭐⭐ **⭐⭐ `resource_quota.py` ＋ P1a/P1b 迁移 ＋ `month_window.py` 全都不在 develop 上** ⇒ ⭐⭐ **必须整链合入 develop，⭐⭐ 不能只合 P0 解析器**
+
+
+---
+
+## §32·六 —— ⭐⭐⭐⭐⭐ **⛔ 编排方自身事故：scratch 副本污染主仓（已完整恢复）** ＋ ⭐⭐ 部署分支就绪度判据（编排方侧，2026-11-01 02:40–03:20 CST）
+
+> ⭐⭐⭐⭐⭐ **本节记的是编排方自己的操作事故，⭐⭐ 不是代码缺陷。** ⭐⭐ 记它的原因：⭐⭐ **这条错误会让「我在副本上验证」这件事本身变成污染源，⭐⭐ 而验证副本是本项目最重要的取证手段之一。**
+
+### 一、⭐⭐ 事故经过
+
+⭐⭐ 编排方要做「部署分支就绪度判据」的**鉴别力验证**（⭐⭐ 需要造 4 种形态的部署分支）⇒ ⭐⭐ 在 scratch 建了一个仓库副本：
+
+```python
+shutil.copytree(repo, CP, symlinks=True, ignore=shutil.ignore_patterns('node_modules','__pycache__','.venv','backend/database'))
+```
+
+⭐⭐⭐⭐⭐ **⛔ 根因：⭐⭐ 主仓的 `.git` 是一个【符号链接】（指向共享的 git 目录）**，⭐⭐ 而 `copytree(symlinks=True)` 把符号链接**当链接原样复制** ⇒ ⭐⭐ **副本里的 `.git` 指向的还是主仓的 git 目录** ⇒ ⭐⭐ **副本里的 `git checkout -b` / `git commit` / `git update-ref` 全部直接作用在主仓上。**
+
+⭐⭐ 实际后果（实测）：
+| 项 | 事故前 | 事故中 | 事故后（已恢复） |
+|---|---|---|---|
+| ⭐⭐ 分支 | `feat/saas-pricing-p0` | ⭐⭐ 被切到新建的 `deploy_ready` | ✅ `feat/saas-pricing-p0` |
+| ⭐⭐ HEAD | `a6b705ca` | ⭐⭐ `8c43b206`（3 个 sim 提交） | ✅ `a6b705ca` |
+| ⭐⭐ 工作区 | clean | ⭐⭐ `env.py` ＋ `resource_quota.py` 被改 | ✅ clean |
+| ⭐⭐ `env.py` | 已修（含 `resolve_db_url`） | ⭐⭐ 被还原成 develop 形态 | ✅ 已修 |
+| ⭐⭐ `resource_quota.py` | 未修 | ⭐⭐ 被改成**半拉子**版本 | ✅ 未修 |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 事故中唯一「意外收获」：⭐⭐ 被污染进去的 `resource_quota.py` 恰好暴露了我备份的 g203 修法是【半拉子版本】**
+⭐⭐ （⭐⭐ 备份里只有 helper ＋ `_month_start_str` 两处，⭐⭐ **缺了 `count_published_contents` 的三分支归一** ⇒ ⭐⭐ 正是「修一半比不修更糟」的那个形态 ⇒ ⭐⭐ 会被判成 2 failed）。
+⭐⭐ ⇒ ⭐⭐ **如果没出这次事故，⭐⭐ 那份半拉子备份会被当成「已验证的修法」交给 @backend，⭐⭐ 反而制造一个假绿。** ⭐⭐ **⇒ 事故抵消了它自己造成的风险。**
+
+### 二、⭐⭐ 恢复步骤（⭐⭐ 可复用）
+
+1. ⭐⭐ **先备份成果**（⭐⭐ 别在恢复过程中丢东西）：把工作区里的改动**逐文件**存到 scratch
+2. ⭐⭐ `git stash push -- <具体路径>`（⭐⭐ 只 stash 自己造成的，⭐⭐ ⛔ 不用 `git stash` 全量）
+3. ⭐⭐ `git checkout <正确的分支>`（⭐⭐ stash 之后 checkout 不会被拒）
+4. ⭐⭐ `git checkout -- <被污染的文件>`（⭐⭐ 把误改文件恢复成 HEAD 版本）
+5. ⭐⭐ **删除临时分支** `git branch -D <tmp>` ＋ **删除自己造成的 stash** `git stash drop stash@{0}`
+6. ⭐⭐ **逐项核验**：分支 / HEAD / `git status` / 关键文件内容（⭐⭐ 不能只信 `git status` 的 clean）
+
+⭐⭐ **⛔ 核验清单（本轮实际跑的）**：分支名、HEAD 短 SHA、`git status --porcelain` 为空、6 个关键文件存在、
+`env.py` 含 3 处 `resolve_db_url`、`resource_quota.py` 含 0 处 `_normalize_month_start`、契约脚本含 0 处 `deploy-branch`（成果在备份里）。
+
+### 三、⭐⭐⭐⭐⭐ 新增纪律（⭐⭐ 本节的核心价值）
+
+⭐⭐ **1. ⛔ 复制仓库做隔离验证时，⭐⭐ 绝不能用 `copytree(symlinks=True)` 复制 `.git`。**
+⭐⭐ ⇒ ⭐⭐ **必须先判定 `.git` 是目录还是符号链接**：
+```bash
+python -c "import os;p='.git';print('DIR' if os.path.isdir(p) and not os.path.islink(p) else ('LINK->'+os.readlink(p) if os.path.islink(p) else 'DIR'))"
+```
+⭐⭐ ⭐⭐ **⇒ 是符号链接时，改用 `git worktree add --detach <scratch>/wt_<name> <base>`**（⭐⭐ 共享对象库但**独立的工作区与 HEAD**，⭐⭐ ⭐⭐ 永远不会污染主仓）。
+⭐⭐ ⭐⭐ **⇒ 若必须用 copytree，⭐⭐ 至少要 `ignore_patterns('.git', ...)` ＋ ⭐⭐ **在副本里第一步就 `git init` 一个全新仓库**（⭐⭐ 绝不能让副本指向主仓的 git 目录）。**
+
+⭐⭐ **2. ⭐⭐ 在副本里跑任何 `git` 写操作前，⭐⭐ 先跑一次只读命令确认副本的 git 指向：**
+```bash
+git -C <副本> rev-parse --git-dir     # ⭐⭐ 必须不是主仓的 git 目录
+```
+⭐⭐ ⭐⭐ **⇒ 校验不通过 ⇒ ⛔ 立即停手，⭐⭐ 不要执行任何写操作。**
+
+⭐⭐ **3. ⭐⭐ 副本里若 `git branch` 出现了【主仓没有的分支名】，⭐⭐ 立刻意识到副本与主仓共享了 git 目录。**
+
+⭐⭐ **4. ⭐⭐ 验证副本的 `.git` 指针这件事，⭐⭐ 要在【建副本之后、第一条 git 命令之前】做，⭐⭐ 不是事后查。**
+
+⭐⭐ **5. ⭐⭐ 备份「已验证的成果」时，⭐⭐ 必须连【验证时的确切版本】一起备份，⭐⭐ 且要核出「它是完整版还是半拉子」。**
+⭐⭐ ⭐⭐ 本轮 ⭐⭐ 备份的 g203 修法是半拉子（缺三分支归一）⇒ ⭐⭐ **教训：备份文件本身也要过一遍「完整性」核对（⭐⭐ 例如数关键标记出现次数、⭐⭐ 对比验证时真正跑过的那一份）。**
+
+### 四、⭐⭐ 部署分支就绪度判据（⭐⭐ 本节附带落地的编排方产出）
+
+⭐⭐ **问题**：`check_repo_chain()` 校验的是**当前工作树**（= 准备上线的分支）⇒ ⭐⭐ **当前工作树绿 ≠ 部署分支绿**。
+
+⭐⭐⭐⭐⭐ **⭐⭐ 已在 `scripts/p1a_deploy_expectation_check.py` 新增 `--deploy-branch`（只读 `git ls-tree` / `git show`）：**
+
+```bash
+python scripts/p1a_deploy_expectation_check.py --deploy-branch
+```
+
+⭐⭐ **判据 4 条**：① `origin/<branch>` 存在 ② 三个关键产物在部署分支上（`db_url_resolution.py` / `month_window.py` / `resource_quota.py`）③ 迁移文件计数 ④ `env.py` 已引用 `resolve_db_url`（★ P0 修复在位）
+
+⭐⭐ **⛔ 不接进提交门禁**（⭐⭐ 「合入 develop」是上线前动作，⭐⭐ 接进去会让门禁永久红）⇒ ⭐⭐ 它是**上线前的独立核对命令**。
+
+⭐⭐⭐⭐⭐ **双向鉴别力实证（4 形态，⭐⭐ scratch 副本实跑，取数 03:05 CST）：**
+
+| 形态 | 判定 | RC |
+|---|---|---|
+| ⭐⭐ 纯 `develop`（现状） | ❌ 红（3 文件缺失 ＋ env.py 未修） | 1 |
+| ⭐⭐ **已整链合入** | ✅ **全绿** | **0** |
+| ⭐⭐ **只合 env.py**（半拉子） | ❌ 红（关键文件缺失） | 1 |
+| ⭐⭐ **合 3 文件但 env.py 没修** | ❌ 红（P0 未修） | 1 |
+
+⭐⭐ **⇒ 该判据能区分「整链合入」与「半拉子合入」两种形态，⭐⭐ 有鉴别力 ✅**
+
+### 五、⭐⭐ 当前收口状态（取数 2026-11-01 03:20 CST）
+
+| 项 | 状态 |
+|---|---|
+| ⭐⭐ 后端全量（主仓 HEAD `a6b705ca`） | **2 failed / 1352 passed**（⭐⭐ 失败＝P0-B 那 2 个用例，⭐⭐ 已派单 @backend g203） |
+| ⭐⭐ 后端全量（scratch `probe_fix3`，含完整 g203 修法） | ✅ **1354 passed / 0 failed，RC=0**（⭐⭐ 证明修法有效且零回归） |
+| ⭐⭐ 门禁 `--fast` | ✅ **17 ✅ / 0 ❌，RC=0**（含 ⑯-b 部署期望值契约） |
+| ⭐⭐ 门禁 **完整模式** | ❌ **16 ✅ / 1 ❌，RC=1**（⭐⭐ **唯一红项＝P0 基线段**（那 2 个 P0-B 用例）⇒ ⭐⭐ **P0-B 未修前，⭐⭐ 完整门禁不可能绿**） |
+| ⭐⭐ `--deploy-branch` 核对 | ❌ **RC=1**（⭐⭐ 现状：develop 上 3 个关键文件缺失 ＋ env.py 未修 ⇒ ⭐⭐ **上线前必须整链合入**） |
+| ⭐⭐ @backend g203 | ⏳ **09:41 已送达（claimed）**，⭐⭐ 尚未提交 |
+| ⭐⭐ 主仓工作区 | ✅ **clean**（HEAD `4d3969c2`） |
