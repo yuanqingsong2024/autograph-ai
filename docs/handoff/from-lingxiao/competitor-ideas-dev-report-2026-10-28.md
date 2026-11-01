@@ -26,10 +26,11 @@
 | `119c5ea8` | docs：CI-28-03 交接报告 `docs/handoff/from-lingxiao/CI-28-03-nextactions-evidence-t_895dbb0a.md`。 |
 | `cda4d893` | docs：CI-28-02 冒烟落盘（`docs/testing/smoke-runs/2026-11-01.md`）+ CI-28-04 双分不混 S3 结论 + CI-28-01 配额占位表。 |
 
-> 本报告自身作为第 4 个 commit 落在同一分支：`docs: 竞品周报残留开发 2026-10-28 终态报告 competitor-ideas-1028`。
-> **终点 tip SHA**：见下方 §0.1 后的「本报告提交后 tip」一行（自引 SHA 无法预写，以 `git log --oneline develop..HEAD` 实测输出为准）。
+> 本报告自身作为第 4～6 个 commit 落在同一分支（信息均含 `competitor-ideas-1028`）：
+> `docs: 竞品周报残留开发 2026-10-28 终态报告` → `docs: 终态报告勘误修订` → `docs: 改动面行数自指说明修订`。
+> **终点 tip SHA**：见下方 §0.2「本报告提交后 tip」——自引 SHA 无法预写，以 `git log --oneline develop..HEAD` 实测输出为准。
 
-### 0.1 本报告提交后 tip
+### 0.2 本报告提交后 tip
 
 本报告落盘并提交后，分支 tip 即为**本报告的提交 SHA**。由于报告正文无法预写自身的 commit SHA（自指悖论），此处采用**可复现规则**：
 
@@ -38,7 +39,6 @@ git log --oneline develop..HEAD        # 分支全部 commit，末条即本报�
 git rev-parse HEAD                     # 当前 tip SHA
 ```
 
-- 报告提交信息：`docs: 竞品周报残留开发 2026-10-28 终态报告 competitor-ideas-1028`
 - 报告落盘前的分支 tip（= 上游 QA 冒烟提交）：`cda4d8937f845b56d61963666eab7bfac637c64a`
 - 下游/Desk 核验时，请以上述两条命令的实测输出为准，**不要**以本文件内的任何 SHA 作为终点 tip。
 
