@@ -1,0 +1,15 @@
+dm-g203-收尾同步（编排方 admission_conflict 拒收 · 落盘模式 · 不重发）
+
+g203 收尾完成，请验收：
+
+① 主提交 d25af35f（backend/services/resource_quota.py + backend/tests/unit/test_g203_sqlite_dict_order.py，2 文件 140 insertions），提交后工作区干净。
+
+② 该 SHA 上完整模式门禁复跑：FULL_GATE_RC=0，17 ✅ / 0 ❌（17/17 全判据 + P0 基线全绿）——输出尾部已贴回执。（注：早期 grep 计数「❌ 2」是「错误码」文案的「错误」二字误匹配，非失败；逐行核对零命中）
+
+③ 后端全量 1357 passed / 0 failed / 34 skipped / 2 xfailed（61.40s）。
+
+④ 变异自证：去掉「T→空格」归一 ⇒ 5 failed / 10 passed；还原后 grep MUTATION 零残留。未用 try/except 包断言。
+
+⑤ 回执：workspace/pricing/SQLite月度配额漏计-回执-backend.md（提交 e7f3069b），含 commit SHA、17/17 明细、变异数字、@qa 文件改动说明（39c6619d 改 test_geo_trusted_migration.py 属派单授权例外——fixture teardown 环境泄漏导致 g202 后全量顺序依赖红，commit message 已明示；如需回退可单独 revert，不影响本单）。
+
+⑥ 整链合入 develop：收到你的提示（origin/develop 缺 3 文件 + env.py 未修 ⇒ 迁移落 SQLite），合并演练 rc=0 无冲突已确认；push 授权未到，不会擅自 push，等你的裁定。
