@@ -12308,3 +12308,46 @@ python scripts/p1a_deploy_expectation_check.py --deploy-branch
 | ⭐⭐ `--deploy-branch` 核对 | ❌ **RC=1**（⭐⭐ 现状：develop 上 3 个关键文件缺失 ＋ env.py 未修 ⇒ ⭐⭐ **上线前必须整链合入**） |
 | ⭐⭐ @backend g203 | ⏳ **09:41 已送达（claimed）**，⭐⭐ 尚未提交 |
 | ⭐⭐ 主仓工作区 | ✅ **clean**（HEAD `4d3969c2`） |
+
+
+## 三十二·七 · g203 修复独立复核（编排方，2026-11-01 11:05–11:20 CST）
+
+### 1. 事实链
+
+- **@backend 已自行实施 g203**（未等编排方代改）：主仓出现 `M backend/services/resource_quota.py`
+  ＋ 新文件 `backend/tests/unit/test_g203_sqlite_dict_order.py`（untracked）。
+- **实施内容（编排方只读 diff 核验，未动其文件）**：
+  - 新增 `_normalize_month_start_str(s)`：T→空格（第 11 位）+ 剥离时区后缀（`+08:00` / `Z`）；
+  - 新增 `_normalize_month_start(dt)`：`datetime` ⇒ 归一串；
+  - `_month_start_str()` 返回前过归一函数；
+  - `count_published_contents` **三分支全部归一**：`None` / `datetime` / `str`。
+- ⭐⭐ **实施完整性 = 我在 `probe_fix3` 验证过的完整版**（非半拉子）⇒ 事前最担心的「修一半」风险未发生。
+
+### 2. 独立实跑复核（编排方，不凭回执采信）
+
+| 判据 | 实跑结果 |
+|---|---|
+| 相关 6 文件定向 | **51 passed / 0 failed / RC=0**（含 @backend 新增 3 用例） |
+| ⭐⭐ **变异①** 三分支归一全去掉 | ⇒ **2 failed**（`test_same_day_record_counted_with_t_str` ＋ `..._with_datetime`）★命中 |
+| ⭐⭐ **变异②** 只去掉 `_month_start_str` 内归一（**默认 None 生产路径**） | ⇒ **2 failed**（`test_p1a_batch_operations_auth` 两个配额用例）★命中 |
+| ⭐⭐ **变异③** T→空格 核心动作失效 | ⇒ **5 failed** ★命中 |
+| 还原 | ⇒ **51 passed / RC=0** |
+| ⭐⭐ **后端全量** | **1357 passed / 0 failed / RC=0**（1354 + @backend 新增 3） |
+| ⭐⭐ **真 PG 15.19 应用路径**（`dryrun_g32`，105 表 ＋ `p1b_saved_keywords_org_v1`） | ⭐⭐ **四路径全 = 1**：None / datetime / str-T / str-空格 ⇒ **PG 侧不破坏** |
+
+⭐⭐ **变异② 是本轮最有价值的一条**：它证明**默认生产路径**（`month_start=None`）也有用例覆盖，
+而非只有显式传参的分支被测到。
+
+### 3. 结论
+
+- ⭐⭐ **g203 缺陷已修复且判据具备双向鉴别力** ⇒ 门禁 P0 基线段的两个红项应转绿。
+- ⭐⭐ PG 侧列型为 `timestamp without time zone` ⇒ 参数按时间解析 ⇒ 空格/T 两种格式均接受 ⇒ 修复无副作用。
+- ⭐⭐ **遗留**：① 完整模式门禁需复跑确认 17/17；② `backend/.env.production` 密钥轮换；③ 整链合入 `develop` ＋ push 授权。
+
+### 4. 纪律沉淀（本轮新增第 2 条，编号接 §32·六 第 5 条之后）
+
+- ⭐⭐⭐⭐⭐ **「同源三处一起改」必须由【变异分层】证明覆盖完整，而非只看总数变绿。**
+  本轮把归一拆成三层分别变异（分支层 / 默认路径层 / 核心动作层），
+  三层**各自独立转红** ⇒ 才敢说「三个同源点全部有判据」。
+  ⭐⭐ 只做一次「整体去掉」变异会漏判默认路径层 ⇒ 出现「显式传参路径有测、默认路径没测」的假绿。
+  ⭐⭐ 推广：**任何「多处同源修改」的修复，变异要按『改动点分层』各做一次，不能只做一次大变异。**
