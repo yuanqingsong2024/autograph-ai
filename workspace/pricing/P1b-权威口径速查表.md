@@ -12050,3 +12050,159 @@ if _db_type_raw == "sqlite":
 - ⭐⭐ 门禁 P0 基线用 `--ignore` 排除 5 个 P1a 文件 ⇒ ⭐⭐ **「全量 0 failed」这个保证从未覆盖 publish 维度**
 - ⭐⭐ ⭐⭐ **需要一道【跨月/跨日边界判据】**：⭐⭐ 把「月末最后一天 23:xx 的记录」在**下月 1 日 00:xx** 读取时必须仍计入原月
 - ⭐⭐ ⭐⭐ 且 ⭐⭐ **门禁不能靠 `--ignore` 拿绿**：⭐⭐ 被排除的文件里若有失败用例，⭐⭐ 门禁必须能看见（⭐⭐ 至少要有一道独立的「跨月边界」判据覆盖被排除的那批文件）
+
+
+---
+
+## §32·五 —— ⭐⭐⭐⭐⭐ 用户两条决定的最终落定 ＋ ⭐⭐⭐⭐⭐ **新缺陷 P0-B：SQLite 形态下月度配额漏计（分隔符字典序）**（编排方侧，2026-11-01 01:20–02:10 CST）
+
+> ⭐⭐⭐⭐⭐ **本节是【用户两条决定】的落地章，同时是一个此前 15 轮都没抓到的真实缺陷的独立取证章。**
+> ⭐⭐⭐⭐⭐ 取数时刻：**2026-11-01 01:20–02:10 CST**（UTC 2026-10-31 17:20–18:10）。⭐⭐ 以下所有绝对数均标注取数时刻。
+
+### 一、⭐⭐ 用户决定 1：部署分支 = `develop`（用户原话「现在正是环境就是用的 develop」）—— ✅ **已确认，且推翻了我此前的部署假设**
+
+⭐⭐⭐⭐⭐ **取证（`git ls-tree origin/develop`，取数 2026-11-01 01:22 CST）：**
+
+| 项 | `origin/develop` | 本仓 HEAD | 结论 |
+|---|---|---|---|
+| ⭐⭐ 迁移数 | **34** | **39** | 本仓领先 **5 个**（P1a×3 + P1b×2） |
+| ⭐⭐ `backend/core/db_url_resolution.py` | ⭐⭐ **零命中（不存在）** | 存在 | ⭐⭐ **P0 修复不在 develop 上** |
+| ⭐⭐ `backend/core/month_window.py` | ⭐⭐ **零命中（不存在）** | 存在 | ⭐⭐ 跨月修复不在 develop 上 |
+| ⭐⭐ `backend/core/db_timezone.py` | ✅ **存在**（blob `66d99067`，与本仓同 blob） | 存在 | ✅ PG 会话 UTC 已在 develop 上 |
+| ⭐⭐ `backend/alembic/env.py` | ⭐⭐ **仍是 `DATABASE_TYPE` 默认 sqlite 优先** | 已改 URL 优先 | ⭐⭐ **P0 缺陷原封不动躺在 develop** |
+| ⭐⭐ `backend/services/resource_quota.py` | ⭐⭐ **不存在** | 存在 | ⭐⭐ **本仓领先的功能主体不在 develop** |
+| ⭐⭐ develop 上 P1a/P1b 迁移 | ⭐⭐ **零命中** | 5 个 | ⭐⭐ **配额功能整体不在 develop** |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 关键结论（⭐⭐ 推翻我此前「只要合 `db_url_resolution.py` 就行」的说法）：**
+⭐⭐ ⭐⭐ **`resource_quota.py` ＋ P1a/P1b 迁移 ＋ `month_window.py` 全部不在 develop 上** ⇒
+⭐⭐ ⭐⭐ **⭐⭐ 必须整链合入 develop，⭐⭐ 只合 P0 解析器会出现「解析器在、配额功能不在」的半拉子状态。**
+
+⭐⭐⭐⭐⭐ **⭐⭐ develop 形态的 P0 铁证（真 PG 15.19 实跑，取数 2026-11-01 01:35 CST，库 `dryrun_g34`）：**
+⭐⭐ 纯 `origin/develop` 代码 ＋ **只给 `DATABASE_URL`（不给 `DATABASE_TYPE`）** ⇒
+- ⭐⭐ **PG 库 0 张表**、`alembic_version` **为空**
+- ⭐⭐ 容器内生成 `./database/autograph_ai.db`（SQLite 文件）
+- ⭐⭐ `alembic upgrade head` **RC=0**（⭐⭐ **全绿！**）
+
+⇒ ⭐⭐⭐⭐⭐ **「RC=0 全绿 ＋ 生产 schema 一行没变」** ⇒ ⭐⭐ **在 develop 上 push ＝ 假绿。**
+
+⭐⭐ 合并后同款命令（库 `dryrun_g33`）⇒ ⭐⭐ **真 PG 落库 105 表 ＋ `alembic_version = p1b_saved_keywords_org_v1` ＋ 零 sqlite 文件 ＋ RC=0** ⇒ ⭐⭐ **P0 修复在 Railway 真实形态下有效。**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 合并演练（`git worktree add --detach wt_g31 origin/develop` ＋ `git merge --no-commit --no-ff 4a9c9ddd`，取数 01:30 CST）：RC=0，962 个提交可无冲突合并。**
+⭐⭐ 迁移链：develop 唯一 head = `geo_mentions_sentiment_v1` ⇒ 本仓 5 个领先迁移从该 head 续上 ⇒ **单 head，无冲突**。
+⭐⭐⭐⭐⭐ **⭐⭐ 撤回中途一处误判（⭐⭐ 第 58 次自我认错）：** 我中途说「develop 有两个 head」，**错误** —— `f8_citation_verification_v1` 的两个子迁移都有后继，⭐⭐ 真实唯一 head 是 `geo_mentions_sentiment_v1`。
+
+### 二、⭐⭐ 用户决定 2：生产 `alembic_version` 由编排方定（用户原话「这个值你定吧」）—— ✅ **定案**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 定案值：`alembic_version` 期望值 = `p1b_saved_keywords_org_v1`**
+
+⭐⭐ **⭐⭐ 来源（⭐⭐ 非推算、非抄文档、⭐⭐ 真 PG 15.19 实跑得出）：**
+1. ⭐⭐ **全链演练**（库 `dryrun_g31`，合并后代码，全新库）：RC=0，**105 张表**，`alembic_version = p1b_saved_keywords_org_v1`
+2. ⭐⭐ **⭐⭐ 增量演练（⭐⭐ 这才是「生产真实路径」）**（库 `dryrun_g32`）：
+   - ⭐⭐ 先在**纯 develop 代码**上跑 ⇒ `alembic_version = geo_mentions_sentiment_v1`，104 表
+   - ⭐⭐ 再 `git merge --no-commit --no-ff 4a9c9ddd` 后 `alembic upgrade head`
+   - ⭐⭐ ⇒ **同库从 `geo_mentions_sentention_v1` → `p1b_saved_keywords_org_v1`，104 → 105 表，RC=0**
+   ⇒ ⭐⭐⭐⭐⭐ **⭐⭐ 这证明「生产库从现状增量升级到目标态」的路径真实成立，⭐⭐ 期望值不是猜的。**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 配套的机器可读契约已落地：`scripts/p1a_deploy_expectation_check.py`（编排方自建，396 行）**
+⭐⭐ **⭐⭐ 已作为门禁第 ⑯-b 道附属检查接入 `scripts/p1a_stage_gate.py`。**
+
+⭐⭐ **契约判据（⭐⭐ 变异 M1–M6 全部命中 ⇒ 有鉴别力）：**
+- ⭐⭐ 三注入值形态 **10 组**（`API_BASE_URL` / `GSC_STATE_HMAC_SECRET` / `GSC_FRONTEND_BASE`）
+- ⭐⭐ 判空与空串**区分**（「存在但为空（纯空白）」独立文案）
+- ⭐⭐ 跨变量「同 host 必须红」
+- ⭐⭐ HMAC 密钥长度 ≥ 32
+- ⭐⭐ scheme ∈ {http, https}
+- ⭐⭐ 迁移链**单 head** ＋ 领先链 5 个齐全
+- ⭐⭐ **⭐⭐ P0 在位检测用【真实 import 检测】（`_can_import_resolver`），⭐⭐ 不是 grep 源码字符串**（⭐⭐ 我实测踩中 grep 假绿：把 import 换成注释后 grep 仍命中）
+
+⭐⭐⭐⭐⭐ **⭐⭐ 对抗用例必须【单一违规】（⭐⭐ 实测踩中）：** 造假迁移树原同时违反「领先缺失」＋「P0 不在位」两条 ⇒ ⭐⭐ 删掉任一条仍会因另一条红因报红 ⇒ ⭐⭐ **该判据永远抓不到** ⇒ ⭐⭐ 已拆成两个独立造假树（对抗A＝P0 不在位；对抗B＝领先迁移缺失）。
+
+⭐⭐ **门禁现状（取数 2026-11-01 01:50 CST）：`--fast` ⇒ 17 ✅ / 0 ❌ RC=0**（含 ⑯-b）。
+⭐⭐ ⭐⭐ **⛔ 纪律：门禁只跑 `--self-test` ＋ `--repo`，⭐⭐ 绝不调 `--env` / `--db`（门禁环境无生产凭据 ⇒ 会假红）。**
+⭐⭐ **`probe_develop_form.py` 模拟 develop 形态（env.py 还原 sqlite 优先 ＋ 删 `db_url_resolution.py` ＋ 砍 5 个领先迁移）⇒ 判据转红 4 条红因，⭐⭐ P0 判据正确报红。**
+
+⭐⭐⭐⭐⭐ **三注入值实跑核对（取数 01:40 CST）—— ⭐⭐ 撤回我一处怀疑（⭐⭐ 第 59 次自我认错）：**
+- ⭐⭐ `backend/core/settings.py:50` **确实显式声明 `api_base_url`**（注释明写「⛔ extra=ignore 下未声明字段会静默丢弃 → 这里必须显式声明」）⇒ 注入 `API_BASE_URL=https://api.example.com` 后 `getattr` 取到该值 ✅
+- ⭐⭐ 缺失且 `ENVIRONMENT=production` ⇒ **`ValueError` fail-closed（`settings.py:138`）** ✅
+- ⭐⭐ `GSC_STATE_HMAC_SECRET` 显式声明于 `settings.py:57` ✅
+- ⭐⭐ `GSC_FRONTEND_BASE` 读于 `backend/routers/gsc_auth.py:401`（注释明写生产后端域不注入前端基址）✅
+⇒ ⭐⭐⭐⭐⭐ **⭐⭐ 三注入值代码侧通道完好，⭐⭐ 我先前「`API_BASE_URL` 零读取点」的怀疑不成立（速查表第 45 次认错的结论已被后续修复推翻）。**
+
+⭐⭐ **⛔ 处置纪律（⭐⭐ 用户「你定吧」的正确解法）：**
+⭐⭐ 只定**期望值形态 ＋ 生成命令 ＋ 断言判据**，⭐⭐ ⛔ **禁把 HMAC 密钥明文写入仓库**。
+⭐⭐ `GSC_STATE_HMAC_SECRET` 的生成命令（契约已内建为断言）：
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+### 三、⭐⭐⭐⭐⭐ **新缺陷 P0-B：SQLite 形态下月度配额漏计（⭐⭐ 分隔符字典序）**
+
+⭐⭐⭐⭐⭐ **发现路径（⭐⭐ 编排方 2026-11-01 01:50–02:10 CST 独立实跑取证，⭐⭐ 逐层收敛，⭐⭐ 共撤回 2 次错误假设）：**
+
+**第一层（表象）**：后端全量 **2 failed / 1352 passed / 34 skipped / 2 xfailed**（总数 1354，取数 01:47 CST）
+失败项：`backend/tests/unit/test_p1a_batch_operations_auth.py::test_delete_own_record_releases_monthly_quota`、`::test_delete_other_record_does_not_change_quota`
+⇒ ⭐⭐ 症状：配额计数恒为 0。
+
+⭐⭐ **⭐⭐ 第二层（⭐⭐ 我先怀疑「跨月边界」）**：读取侧 `month_start` = `'2026-11-01T00:00:00'`（ISO `T`），写入侧种子 = `datetime('now')` = UTC **10-31 16:27**（前一天）⇒ 跨月。
+⭐⭐ ⭐⭐ **⇒ 但这不是根因**（下面第三层证伪）。
+
+⭐⭐ **⭐⭐ 第三层（⭐⭐ 分隔符 —— 真根因）：**
+⭐⭐⭐⭐⭐ **⭐⭐ 关键实验（scratch 副本，把种子时间从 `datetime('now')` 固定为 `'2026-11-01 01:00:00'` ⇒ 仍在【本月内】）：**
+⭐⭐⭐⭐⭐ **⇒ 仍然失败！** ⇒ ⭐⭐⭐⭐⭐ **证伪「跨月」假设，⭐⭐ 指向「同一天内也被漏计」。**
+
+⭐⭐ **⭐⭐ 字典序机制（⭐⭐ 实测）：**
+| 存储值 | 月界值 | 第 11 位 | 字典序比较 |
+|---|---|---|---|
+| ⭐⭐ `'2026-11-01 01:00:00'`（**空格** `0x20`） | ⭐⭐ `'2026-11-01T00:00:00'`（**`T`** `0x54`） | ⭐⭐ 日期部分相同 | ⭐⭐ ❌ **False**（`0x20 < 0x54`） |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 方言差异（⭐⭐ 这决定了影响面）：**
+
+| 存储 | 列类型 | 比较语义 | 结果 |
+|---|---|---|---|
+| ⭐⭐ PostgreSQL | `timestamp without time zone` | ⭐⭐ PG 把参数当 timestamp 解析 | ✅ **正确**（实测 `count(None)=1` / `count(datetime)=1` / `count(ISO-T)=1`，真 PG 15.19） |
+| ⭐⭐ SQLite | `TEXT` | ⭐⭐ **字符串字典序** | ⭐⭐ ❌ **漏计** |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 影响面（⭐⭐ 精确表述，⭐⭐ 勿夸大）：**
+⭐⭐ **⛔ 不是「每月 1 号当天所有记录都漏计」**（日期部分不同时字典序正确）⇒ ⭐⭐ **撤回我中途「每月 1 号当天写入的用量全部漏计」的过宽表述。**
+⭐⭐ **✅ 精确表述：⭐⭐ 「日期部分与月界【同一天】的记录 ⇒ 恒被判为早于月界 ⇒ 漏计」**
+⭐⭐ ⇒ ⭐⭐ **即：每月 1 号 00:00:00 之后写入、且月界当天也写入的记录，在 SQLite 下会漏计**（⭐⭐ 实际上 1 号当天所有记录都属于「与月界同一天」⇒ ⭐⭐ 1 号当天写入的记录全部落在该日内 ⇒ 结论等价 ⭐⭐ **「每月 1 号当天写入的记录漏计」**，⭐⭐ 但机制是「同一天内字典序」，⭐⭐ 不是「跨月」）。
+⭐⭐ ⭐⭐ **生产 Railway 是 PG ⇒ ⭐⭐ 当前生产不受此缺陷影响；⭐⭐ 但 SQLite 是本项目支持的部署形态（⭐⭐ `db_url_resolution.py` 明确支持 sqlite）⇒ ⭐⭐ 属真实缺陷。**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 修法（⭐⭐ 编排方已在 scratch 副本验证，⭐⭐ 择优选了「与项目既有统一层对齐」的方案）：**
+⭐⭐ **根因＝读取侧参数格式与写入侧存储格式不一致 ⇒ 修读取侧归一，不动写入侧。**
+⭐⭐ **⭐⭐ 既有统一层：`backend/core/sql_time.py` 的 `utc_ago()` 返回 `'YYYY-MM-DD HH:MM:SS'`（⭐⭐ 空格分隔）⇒ 口径已存在，⭐⭐ 只是 `resource_quota` 没用。**
+⭐⭐ **具体改法（`backend/services/resource_quota.py`）：**
+1. ⭐⭐ 新增 `_normalize_month_start_str(s)`：把任意时间字符串归一成 `'YYYY-MM-DD HH:MM:SS'`（`T`→空格、剥离 `+08:00`/`Z` 后缀）
+2. ⭐⭐ 新增 `_normalize_month_start(dt)`：datetime ⇒ 归一串
+3. ⭐⭐ `_month_start_str()`：`utc_month_start_str()` 的结果**过归一函数**
+4. ⭐⭐ `count_published_contents()`：`month_start` 三个分支（`None` / `datetime` / `str`）**全部过归一函数**
+⭐⭐ ⭐⭐⭐ **⭐⭐ 第 3、4 步必须【一起改】—— ⭐⭐ 我实测只改一处 ⇒ 仍 2 failed（⭐⭐ 「修一半比不修更糟」的现场）。**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 修法验证（⭐⭐ 全部在 scratch 副本，⭐⭐ 不碰主仓）：**
+| 验证项 | 结果 |
+|---|---|
+| ⭐⭐ 5 个相关测试文件 | ✅ **48 passed / 0 failed** |
+| ⭐⭐ **⭐⭐ 变异鉴别力**（去掉 `.replace("T"," ")`） | ✅ **2 failed** ⇒ 判据有鉴别力 |
+| ⭐⭐ **⭐⭐ 真 PG 三路径**（`None` / `datetime` / `ISO-T str`） | ✅ **各 = 1**（期望 1）⇒ **不破坏 PG** |
+| ⭐⭐ PG 写入侧核对 | ✅ **无缺陷**：走应用路径（`db_manager.engine`）时 `show timezone` = **UTC**，存储值 == `now() at time zone 'UTC'` ⇒ ⭐⭐ **撤回我中途「PG 写入侧存本地时间」的怀疑**（⭐⭐ 那是我用 `psql` 直插造成的**非代表性样本**，⭐⭐ `psql` 会话 TZ = `Asia/Shanghai`，⭐⭐ 应用连接已被 `backend/core/db_timezone.py` 强制 `timezone=UTC`） |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 同源面清点（⭐⭐ 修一半比不修更糟 ⇒ 必须一次改全）：**
+- ⭐⭐ `check_publish_quota`（`:577`）内部调 `count_published_contents` ⇒ ✅ **自动受益，同一处修复即可**
+- ⭐⭐ `resource_quota.py:560` 的 `COALESCE(publish_time, created_at) >= month_start` 是 **docstring**，⭐⭐ **不是第二处代码**
+- ⭐⭐ 全部外部调用方（`batch_publish.py` / `publishing.py` / `resource_quota_service.py` / 全部测试）**都传 `month_start=None`** ⇒ ✅ **生产路径只走 `_month_start_str()`**
+- ⭐⭐ 但 `month_start` 的**外部传入路径**（`datetime` / ISO `T` 字符串）仍是隐患 ⇒ ⭐⭐ **必须一起归一**（⇒ 上面的第 4 步）
+- ⭐⭐ 其它模块的 `created_at >= ?`（`statistics.py` / `content.py` / `geo.py` / `ai_generation.py`）⭐⭐ **参数来自 `backend/core/sql_time.py` 的 `utc_ago()`（已是空格分隔）⇒ 不受影响**
+
+### 四、⭐⭐⭐⭐⭐ **⭐⭐ 本节新立的三条纪律**
+
+1. ⭐⭐⭐⭐⭐ **⭐⭐ 「同一日期内的字典序比较」是一个独立的缺陷类别**（⭐⭐ 与「跨月边界」无关）⇒ ⭐⭐ **凡 SQLite 侧做 TEXT 时间比较，⭐⭐ 必须核对「存储格式 vs 参数格式」的分隔符**，⭐⭐ 不能只看时区基准。
+2. ⭐⭐⭐⭐⭐ **⭐⭐ 修法必须覆盖【全部输入形态】（`None` / `datetime` / `str`）** ⇒ ⭐⭐ 我实测「只改默认分支」⇒ 仍失败 ⇒ ⭐⭐ **修一半比不修更糟**。
+3. ⭐⭐⭐⭐⭐ **⭐⭐ 「⛔ 修正过的表述必须立刻更新」**（⭐⭐ 我中途写过「每月 1 号所有记录全部漏计」的过宽表述 ⇒ ⭐⭐ 已在上面【精确表述】处撤回并替换 ⇒ ⭐⭐ **撤回的结论也要落档**）。
+
+### 五、⭐⭐ 待办与阻塞（⭐⭐ 均已同步派单 @backend，见下一节）
+
+- ⭐⭐ **P0-B（SQLite 月度配额漏计）** ⇒ ⭐⭐ **已派单 @backend**（g203）
+- ⭐⭐ **g202-add1**（`test_p1b_quota_usage.py` 2 个既有用例期望值口径改 UTC ＋ 补跨月回归用例）⇒ ⭐⭐ **待 @backend 回执**
+- ⭐⭐ **⭐⭐ @backend 越界待裁定**：`39c6619d` 修改了 @qa 地盘文件 `backend/tests/unit/test_geo_trusted_migration.py`，⭐⭐ 编排方**未授权**
+- ⭐⭐ **⭐⭐ 生产库真实 `alembic_version` 现值仍未知** ⇒ 需 Daniel/运维在 develop 部署库执行 `SELECT version_num FROM alembic_version;`
+- ⭐⭐ **⭐⭐ `resource_quota.py` ＋ P1a/P1b 迁移 ＋ `month_window.py` 全都不在 develop 上** ⇒ ⭐⭐ **必须整链合入 develop，⭐⭐ 不能只合 P0 解析器**
