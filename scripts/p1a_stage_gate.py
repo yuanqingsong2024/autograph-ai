@@ -785,6 +785,57 @@ def gate_migration_target() -> tuple[bool, str]:
     return False, f"独立探针未通过：{body}"
 
 
+def gate_deploy_expectation() -> tuple[bool, str]:
+    """第 ⑯ 道门禁·附属：⭐⭐ 部署期望值契约（编排方自建，2026-11-01）。
+
+    ⭐⭐⭐ 背景（编排方 2026-11-01 取到的两个硬事实）：
+      1. **部署分支 = `develop`**（用户 2026-11-01 确认）。
+      2. **`origin/develop` 上 P0 缺陷原样存在**（实跑取证，速查表第三十二节·补证三）：
+         `backend/core/db_url_resolution.py` 在 develop 上不存在，`env.py` 仍是
+         `DATABASE_TYPE` 默认 sqlite 优先 ⇒ Railway 只注入 `DATABASE_URL` 时
+         `alembic upgrade head` **RC=0 全绿但迁移落进容器内 SQLite，生产库 0 表**
+         （已用真 PG 15.19 实测复现）。
+
+    ⭐⭐⭐ 判据脚本：`scripts/p1a_deploy_expectation_check.py`（编排方自建）
+      - `EXPECTED_ALEMBIC_VERSION = "p1b_saved_keywords_org_v1"`
+        （⭐⭐ 来源：真 PG 上从 develop 态增量升级到目标态的实跑结果，非推算）
+      - 三注入值判据：**存在 + 形态**（scheme / 长度 / 跨变量同 host）
+      - ⭐⭐ 迁移链判据：单 head + head == 期望值 + 领先链 5 个齐全 + **P0 修复在位**
+
+    ⭐⭐⭐⭐ 关键口径（防假红）：
+      - ⭐⭐ 门禁环境【没有】生产凭据 ⇒ ⛔ **绝不跑 `--env` / `--db`**
+        （缺变量会永久判红 ⇒ 假红噪音）。
+      - ⭐⭐ 门禁只跑两件【不依赖生产凭据】的事：
+        ① `--self-test`（纯内存构造 ＋ 单一违规对抗用例，验证判据本身有鉴别力）
+        ② `--repo`（纯静态读迁移目录 ＋ env.py，⭐⭐ 不连数据库）
+      - ⭐⭐ 真实核对走独立入口：
+        `python scripts/p1a_deploy_expectation_check.py --env` / `--db`
+        ⇒ ⛔ 缺变量/库未迁移 ⇒ RC=1 ⇒ 上线前报红（这才是真正用途）。
+    """
+    script = PROJECT_ROOT / "scripts" / "p1a_deploy_expectation_check.py"
+    if not script.exists():
+        return False, f"部署期望值契约脚本缺失：{script.relative_to(PROJECT_ROOT)}"
+
+    # ① self-test（判据自身有鉴别力）
+    rc, out = _run([str(PYTEST), str(script), "--self-test"], PROJECT_ROOT)
+    if rc != 0:
+        bad = [ln.strip() for ln in out.splitlines() if "❌" in ln]
+        body = "；".join(bad[:3]) if bad else (out.strip().splitlines()[-1] if out.strip() else f"退出码 {rc}")
+        return False, f"部署期望值契约 self-test 未通过：{body}"
+
+    # ② 仓库侧核对（静态，不连库）
+    rc2, out2 = _run([str(PYTEST), str(script), "--repo"], PROJECT_ROOT)
+    if rc2 != 0:
+        bad2 = [ln.strip() for ln in out2.splitlines() if "❌" in ln]
+        body2 = "；".join(bad2[:3]) if bad2 else (out2.strip().splitlines()[-1] if out2.strip() else f"退出码 {rc2}")
+        return False, f"部署期望值契约未满足：{body2}"
+
+    # ⭐⭐ 汇总（只报结论，不打印任何密钥）
+    return True, ("self-test 通过（10 组形态对抗 + 2 组单一违规对抗）"
+                  " ＋ 仓库侧核对通过：迁移链单 head == p1b_saved_keywords_org_v1"
+                  " ＋ 领先链 5 个齐全 ＋ P0 修复在位（env.py 已统一 resolve_db_url）")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fast", action="store_true", help="跳过 P0 基线全量")
@@ -895,6 +946,13 @@ def main() -> int:
     ok, detail = gate_migration_target()
     results.append(("迁移落库 URL 决策（DATABASE_URL 不得被忽略）", ok, detail))
     print(f"\n  {'✅' if ok else '❌'}  迁移落库 URL 决策")
+    for ln in detail.splitlines():
+        print(f"        {ln}")
+
+    # ⑯-b 部署期望值契约（alembic_version 期望值 + 三注入值形态 + 迁移链 + P0 在位）
+    ok, detail = gate_deploy_expectation()
+    results.append(("部署期望值契约（alembic_version / 三注入值形态 / 迁移链）", ok, detail))
+    print(f"\n  {'✅' if ok else '❌'}  部署期望值契约")
     for ln in detail.splitlines():
         print(f"        {ln}")
 

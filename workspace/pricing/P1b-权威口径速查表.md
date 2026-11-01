@@ -11906,6 +11906,69 @@ def _current_month() -> str:
 ⭐⭐ **真相**：`f8_citation_verification_v1` 的两个子迁移中，`2026_10_15_extend_agent_audit` 本身又有后继 ⇒ ⭐⭐ **`align_schema_with_models_v1` 那条支线被 `merge_unify_develop_v1` 汇流** ⇒ ⭐⭐ **唯一 head 是 `geo_mentions_sentiment_v1`**（⭐⭐ 已用 alembic 自身 `heads` 命令复核确认）。
 ⭐⭐ **教训**：⭐⭐ **head 数必须用 alembic 自己的 `heads` 命令判定（⭐⭐ 别自己写图算法）** —— ⭐⭐ 我第一次的图算法把「有两个子节点」误当成「有两个 head」⇒ ⭐⭐ **⭐⭐ 判据要用被测系统自己的权威解释器，不要手写近似。**
 
+**〇·四·⭐⭐⭐ 「alembic_version 你定吧」的定案 ＋ 部署期望值契约落地（⭐⭐ 2026-11-01 02:20–03:10）**
+
+⭐⭐ **⭐⭐ 定案结论（⭐⭐ 用户授权「这个值你定吧」）**
+> ⭐⭐⭐⭐ **生产库 `alembic_version` 的【期望值】＝ `p1b_saved_keywords_org_v1`**
+> ⭐⭐⭐⭐ **来源：⭐⭐ 真 PostgreSQL 15.19 上，从 `origin/develop` 态增量升级到目标态的实跑结果（⭐⭐ 不是推算，不是抄文档）**
+> ⭐⭐⭐⭐ **⭐⭐ 「当前值」仍未取到（⭐⭐ 需在生产库执行 `SELECT version_num FROM alembic_version;`）**
+> ⭐⭐⭐⭐ **⭐⭐ 但当前值未知【不阻塞上线】—— ⭐⭐ 因为 develop 态实测生产库 0 表 ⇒ ⭐⭐ 当前状态只可能是两种之一：**
+> ⭐⭐⭐⭐ **① 生产库从未迁移过（`alembic_version` 表不存在/为空）　② 生产迁移全部落进了容器内 SQLite（⭐⭐ 与 P0 复现完全一致）**
+> ⭐⭐⭐⭐ **⇒ 两种情况都需要在合并后重跑一次 `alembic upgrade head`（⭐⭐ 幂等 ⇒ 已是目标态则是 no-op）**
+
+⭐⭐ **⭐⭐ 三注入值的定案（⭐⭐ 只能定「形态 ＋ 生成命令」，⛔ 不能定「明文」）**
+⭐⭐ ⭐⭐ **铁律**：⭐⭐ `GSC_STATE_HMAC_SECRET` ⛔ **禁硬编码进仓库**（§233 铁律）⇒ ⭐⭐ **编排方定的是【期望形态 + 生成命令 + 断言判据】，⭐⭐ 不是密钥值本身。**
+
+| 变量 | ⭐⭐ 编排方定案的期望形态 | 判定判据（来自代码真实行为） | 缺失后果 |
+|---|---|---|---|
+| ⭐⭐ `API_BASE_URL` | ⭐⭐ `https://<backend-host>.up.railway.app`（**对外 API 基址**，⭐⭐ **必须与前端不同 host**） | ⭐⭐ 存在 ＋ scheme ∈ {http,https} | ⭐⭐ `gsc_auth.py:138` **ValueError fail-closed**（A 层拒绝启用） |
+| ⭐⭐ `GSC_STATE_HMAC_SECRET` | ⭐⭐ `python -c "import secrets; print(secrets.token_urlsafe(32))"` 生成的随机串 | ⭐⭐ 存在 ＋ **长度 ≥ 32** | ⭐⭐ `_gsc_state_fingerprint` **RuntimeError**（HMAC 算不出） |
+| ⭐⭐ `GSC_FRONTEND_BASE` | ⭐⭐ `https://<frontend-host>`（⭐⭐ **host 必须 ≠ `API_BASE_URL` 的 host**） | ⭐⭐ 存在 ＋ scheme 合法 ＋ **host ≠ API host** | ⭐⭐ ⚠️ **不报错，302 落后端域 ⇒ 前端 404（最阴）** |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 代码侧三注入值通道：⭐⭐ 编排方已实跑核实（2026-11-01 02:35）**
+| 判据 | 实跑结果 |
+|---|---|
+| ⭐⭐ 注入 `API_BASE_URL=https://api.example.com` | ⭐⭐ `getattr(settings,"api_base_url")` = `'https://api.example.com'` ✅（⭐⭐ `settings.py:50` **已显式声明该字段**） |
+| ⭐⭐ `ENVIRONMENT=production` 且**不给** `API_BASE_URL` | ⭐⭐ **`ValueError: api_base_url 未配置（GSC A 层 fail-closed）`** ✅ |
+| ⭐⭐ `GSC_STATE_HMAC_SECRET` 读取点 | ⭐✅ `settings.py:57` 同款显式声明（⭐⭐ 注释明写「字段显式声明以免 extra=ignore 静默丢弃」） |
+| ⭐⭐ `GSC_FRONTEND_BASE` 读取点 | ⭐⭐ `gsc_auth.py:401` ✅ |
+
+⭐⭐ **⭐⭐ 第 57 次自我认错（撤回「`API_BASE_URL` 后端无人读」的怀疑）**
+⭐⭐ 我在取证时看到 `backend/` 下 `API_BASE_URL` **零读取点**（⭐⭐ grep 只命中前端 `VITE_*`）⇒ 一度推断「注入也不生效」⇒ ⭐⭐ **错**。
+⭐⭐ **真相**：⭐⭐ 后端读的是 **`settings.api_base_url`**（⭐⭐ 由 `Settings` 字段 ＋ pydantic 的 env 映射提供，⭐⭐ 字段名 `api_base_url` ⇔ 环境变量 `API_BASE_URL`）⇒ ⭐⭐ **通道完好**。
+⭐⭐ **⭐⭐ 教训**：⭐⭐ **grep 不到 ≠ 不存在** —— ⭐⭐ pydantic-settings 的 `BaseSettings` 会把 `字段名` 大写后当环境变量名 ⇒ ⭐⭐ **判「配置是否存在」必须实跑 `getattr`，⭐⭐ 不能只 grep 字面量。**
+⭐⭐（⭐⭐ 附带订正：⭐⭐ 速查表 `:10370` 的「第 45 次认错」结论 —— 「`Settings` 无 `api_base_url` 字段 ⇒ 环境变量被丢弃」—— ⭐⭐ **现已被 `settings.py:50` 的显式声明推翻**，⭐⭐ 当时是对的、后来修了，⭐⭐ 但速查表旧文未同步 ⇒ ⭐⭐ **以本条为准**。）
+
+⭐⭐⭐⭐⭐ **⭐⭐ 新增编排方资产：`scripts/p1a_deploy_expectation_check.py`（⭐⭐ 部署期望值契约）**
+⭐⭐ **为什么要有它**：⭐⭐ 之前「期望值」只存在于人脑/文档里 ⇒ ⭐⭐ **无法机器断言** ⇒ ⭐⭐ 现在落成**机器可读契约**。
+
+| 判据 | 内容 | ⭐⭐ 鉴别力实证 |
+|---|---|---|
+| ⭐⭐ 三注入值形态 | ⭐⭐ 存在 ＋ scheme ＋ 长度 ≥32 ＋ **跨变量同 host** | ⭐⭐ **10 组对抗用例**（含「同 host 不同 scheme」＋「配了但为空」） |
+| ⭐⭐ 迁移链 | ⭐⭐ 单 head ＋ head == `p1b_saved_keywords_org_v1` ＋ 领先链 5 个齐全 ＋ develop head 在链上 | ⭐⭐ **对抗 A/B 两组「单一违规」造假树** |
+| ⭐⭐ **P0 修复在位** | ⭐⭐ **真实 import 检测**（⭐⭐ AST ＋ 真 import）⇒ ⭐⭐ **⛔ 不 grep 源码字符串** | ⭐⭐ ⭐⭐ **develop 形态模拟 ⇒ 4 条红因，P0 判据正确报红** |
+| ⭐⭐ 生产库核对 | ⭐⭐ `SELECT version_num FROM alembic_version`（⭐⭐ **只读**）＋ public 表数 | ⭐⭐ 走独立入口 `--db`（⭐⭐ 门禁不调） |
+
+⭐⭐ **⭐⭐ 变异鉴别力实证（⭐⭐ 6/6 命中，⭐⭐ 变异后仍绿 ⇏ 有鉴别力）**
+| 变异 | 结果 |
+|---|---|
+| ⭐⭐ M1 删「同 host 必红」跨变量判据 | ⭐⭐ ✅ 命中（转红） |
+| ⭐⭐ M2 密钥长度门槛 32→0 | ⭐⭐ ✅ 命中 |
+| ⭐⭐ M3 放宽 API scheme 判据 | ⭐⭐ ✅ 命中 |
+| ⭐⭐ M4 期望 `alembic_version` 改成错值 | ⭐⭐ ✅ 命中 |
+| ⭐⭐ M5 **真删**「P0 修复在位」判据块（9 行） | ⭐⭐ ✅ 命中（对抗 A 转红） |
+| ⭐⭐ M6 **真删** FRONTEND_BASE 的 scheme 规则 | ⭐⭐ ✅ 命中 |
+
+⭐⭐⭐⭐⭐ **⭐⭐ 变异过程中抓到的 3 个判据自身缺陷（⭐⭐ 都是「变异测出来」的，不是想出来的）**
+1. ⭐⭐ **repo 链判据不参与 RC** ⇒ ⭐⭐ 「期望值被改错」这类变异会静默放过 ⇒ ⭐⭐ 已把 `repo_ok` 纳入 self-test 的 RC
+2. ⭐⭐ **对抗造假树同时违反多条判据** ⇒ ⭐⭐ 删掉其中一条时，造假树仍因别的红因报红 ⇒ ⭐⭐ **该判据永远抓不到** ⇒ ⭐⭐ 已重构为**两个「单一违规」造假树** ＋ **红因唯一性断言**
+3. ⭐⭐⭐⭐ **⭐⭐ P0 判据用 grep 源码字符串 ⇒ 假绿** ⇒ ⭐⭐ 实测：把 env.py 的 import 换成**注释**（注释里仍含 `resolve_db_url` 字样）⇒ ⭐⭐ grep 仍命中 ⇒ ⭐⭐ **判绿**，⭐⭐ 而实际 P0 已回归 ⇒ ⭐⭐ **已改为 AST ＋ 真实 import 检测**
+⭐⭐ **（铁律延伸：⭐⭐ ⛔ 禁止「读源码字符串匹配」冒充判据 —— ⭐⭐ 注释会骗人。⭐⭐ 必须 AST 或实跑。）**
+
+⭐⭐⭐⭐⭐ **⭐⭐ 门禁接入：⭐⭐ 第 ⑯ 道新增附属项「部署期望值契约」（⭐⭐ 编排方自建，⭐⭐ 17 道 → 18 项）**
+⭐⭐ **⭐⭐ 防假红口径**：⭐⭐ 门禁环境**没有生产凭据** ⇒ ⛔ **绝不跑 `--env` / `--db`**（⭐⭐ 缺变量会永久判红）⇒ ⭐⭐ 门禁只跑 `--self-test`（纯内存）＋ `--repo`（纯静态，⭐⭐ 不连库）。
+⭐⭐ **⭐⭐ 实跑结果（2026-11-01 03:00）**：⭐⭐ `--fast` ⇒ **17 ✅ / 0 ❌ / RC=0**；⭐⭐ 完整模式 ⇒ ⭐⭐ P0 基线仍红（⭐⭐ @backend 在途 3 个失败未清零，⭐⭐ 见 §32 补证二）。
+
 **〇·本轮（11-01 00:30–01:25）全量基线快照（⭐⭐ 编排方实跑，⭐⭐ 供下一轮对照）**
 
 | 项目 | ⭐⭐ **实测现值（2026-11-01 01:20 CST）** | ⭐⭐ 对比旧基线 |
