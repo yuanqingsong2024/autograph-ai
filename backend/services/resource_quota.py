@@ -299,17 +299,44 @@ class PlanIdentityMissingError(AppException):
 QUOTA_MONTH_TZ = os.getenv("QUOTA_MONTH_TZ", "")
 
 
+def _normalize_month_start_str(s: str) -> str:
+    """把任意时间字符串归一成写入侧存储格式 'YYYY-MM-DD HH:MM:SS'（空格分隔）。
+
+    g203 根因：写入侧存 `datetime('now')`/`CURRENT_TIMESTAMP`（空格 0x20 分隔），
+    读取侧月界是 ISO 'T'（0x54 分隔）。SQLite TEXT 字典序下 ' '(0x20) < 'T'(0x54)
+    ⇒ 与月界同一天写入的记录恒被判为早于月界 ⇒ 月度配额漏计（PG 列是 timestamp
+    不受影响）。归一化后两侧同格式，字典序 == 时间序。
+    """
+    v = (s or "").strip()
+    if not v:
+        return v
+    # T → 空格（'YYYY-MM-DDTHH:MM:SS' → 'YYYY-MM-DD HH:MM:SS'）
+    if len(v) >= 11 and v[10] == "T":
+        v = v[:10] + " " + v[11:]
+    # 剥离时区后缀（+08:00 / Z），与 naive 存储口径一致
+    if len(v) >= 20 and (v[19] == "+" or v[19] == "Z"):
+        v = v[:19]
+    return v
+
+
+def _normalize_month_start(dt: datetime) -> str:
+    """datetime ⇒ 写入侧存储格式的归一串（走字符串归一函数）。"""
+    return _normalize_month_start_str(dt.isoformat())
+
+
 def _month_start_str() -> str:
-    """本 UTC 自然月起点的 ISO 字符串（g201 修复：与写入侧 publish_time=CURRENT_TIMESTAMP 同基准）。
+    """本 UTC 自然月起点的存储格式字符串（g203 修复：过归一函数，与写侧同格式）。
 
     历史缺陷（第三十二节实证）：原用 date.today()（服务器本地）——跨月边界
     （本地 00:00–08:00 = UTC 前一日 16:00–24:00）时本地已是 11-01、UTC 仍是
     10-31 ⇒ 前一自然月最后一天的记录与被比较的 '2026-11-01T00:00:00' 判 False
     ⇒ 漏计月度用量。统一切到 UTC 后与写入侧同基准，跨月窗口归上一月（正确）。
     单一事实源：backend/core/month_window.py（now 可注入，测试不打真实时钟）。
+    g203：返回前过 _normalize_month_start_str（'T'→空格），否则 SQLite 字典序
+    ' '(0x20) < 'T'(0x54) 使与月界同天写入的记录漏计。
     """
     from backend.core.month_window import utc_month_start_str
-    return utc_month_start_str()
+    return _normalize_month_start_str(utc_month_start_str())
 
 
 # =============================================================================
@@ -439,11 +466,11 @@ def count_published_contents(
     注意：batch_id 必须是 INTEGER（TEXT hex 取负会塌成 0，灾难性少计）。
     """
     if month_start is None:
-        start = _month_start_str()
+        start = _month_start_str()  # g203：_month_start_str 已过归一（空格分隔）
     elif isinstance(month_start, datetime):
-        start = month_start.isoformat()
+        start = _normalize_month_start(month_start)  # g203：datetime → 归一串
     else:
-        start = str(month_start)
+        start = _normalize_month_start_str(str(month_start))  # g203：str → 归一串
     rows = db.execute_query(
         "SELECT COUNT(DISTINCT COALESCE(content_id, -COALESCE(batch_id, id))) AS c FROM publish_records "
         "WHERE organization_id = ? AND COALESCE(publish_time, created_at) >= ?",
