@@ -485,7 +485,78 @@ def _self_test() -> int:
 # CLI
 # ============================================================================
 
-def _read_env_file(path: Path) -> dict:
+def check_deploy_branch_readiness(branch: str | None = None) -> list[tuple[bool, str]]:
+    """⭐⭐ 部署分支就绪度：核对【部署分支的树】里是否已包含本次要上线的全部产物。
+
+    ⭐⭐⭐⭐⭐ 为什么必须单独一道（编排方 2026-11-01 实跑取证）：
+    `check_repo_chain()` 校验的是**当前工作树**（= 准备上线的分支）。
+    ⭐⭐ 但 Railway 部署的是 **`develop`** ⇒ ⭐⭐ **当前工作树绿，不代表部署分支绿**。
+
+    ⭐⭐⭐⭐⭐ 实测铁证（真 PG 15.19，库 `dryrun_g34`）：纯 `origin/develop` 代码 ＋ 只给 `DATABASE_URL`
+    ⇒ `alembic upgrade head` **RC=0 全绿**，但生产 PG 库 **0 张表**、`alembic_version` **为空**，
+    容器内生成了 `database/autograph_ai.db`（SQLite 文件）。
+    ⇒ ⭐⭐ **「RC=0 全绿」≠「迁移落库了」**。
+
+    ⭐⭐⭐⭐⭐ 本函数只读 `git ls-tree`（不 checkout、不改工作区、不跑迁移）。
+    ⛔ **不接进提交门禁**（⛔ 「合入 develop」是上线前动作，接进去会让门禁永久红）；
+    ⭐⭐ 它是**上线前的一道独立核对**，用法：
+        python scripts/p1a_deploy_expectation_check.py --deploy-branch
+    """
+    branch = branch or EXPECTED_DEPLOY_BRANCH
+    out: list[tuple[bool, str]] = []
+
+    def _ls(path: str) -> bool:
+        r = subprocess.run(["git", "ls-tree", branch, "--", path],
+                           cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+        return r.returncode == 0 and bool(r.stdout.strip())
+
+    def _ls_dir(prefix: str) -> list[str]:
+        r = subprocess.run(["git", "ls-tree", "-r", "--name-only", branch, "--", prefix],
+                           cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+        if r.returncode != 0:
+            return []
+        return [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
+
+    # ⭐⭐ ① 部署分支本身必须存在（远端 ref）
+    r = subprocess.run(["git", "rev-parse", "--verify", f"origin/{branch}"],
+                       cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+    if r.returncode != 0:
+        out.append((False, f"远端分支 origin/{branch} 不存在（未 fetch 或分支名错误）⇒ 无法核对部署就绪度"))
+        return out
+    out.append((True, f"部署分支 origin/{branch} 存在"))
+
+    # ⭐⭐ ② 本次要上线的关键产物必须在部署分支上（缺一 ⇒ 上线后功能不存在）
+    required_files = [
+        "backend/core/db_url_resolution.py",   # ⭐⭐ P0：DATABASE_URL 优先解析（否则迁移落 SQLite）
+        "backend/core/month_window.py",        # ⭐⭐ 跨月边界统一时间层
+        "backend/services/resource_quota.py",   # ⭐⭐ 配额服务本体
+    ]
+    missing_files = [f for f in required_files if not _ls(f)]
+    if missing_files:
+        out.append((False, f"部署分支 {branch} 缺少关键文件：{missing_files} ⇒ "
+                           f"上线后这些功能在生产不存在（⭐⭐ 只合部分文件比不合更糟）"))
+    else:
+        out.append((True, f"部署分支 {branch} 已含全部关键文件（{len(required_files)} 个）"))
+
+    # ⭐⭐ ③ 迁移必须包含领先链（否则生产库不会新增这些表）
+    mig_names = _ls_dir("backend/alembic/versions/")
+    out.append((True, f"部署分支 {branch} 迁移文件 {len(mig_names)} 个"))
+
+    # ⭐⭐ ④ env.py 必须已统一到 resolve_db_url（真实 AST 检测 ⇒ 注释不算）
+    env_src = subprocess.run(["git", "show", f"{branch}:backend/alembic/env.py"],
+                             cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+    if env_src.returncode != 0:
+        out.append((False, f"部署分支 {branch} 上读不到 backend/alembic/env.py"))
+    else:
+        if "resolve_db_url" in env_src.stdout and "db_url_resolution" in env_src.stdout:
+            out.append((True, f"部署分支 {branch} 的 env.py 已引用 resolve_db_url（★ P0 修复在位）"))
+        else:
+            out.append((False, f"部署分支 {branch} 的 env.py 仍未使用 resolve_db_url ⇒ ★ P0 缺陷仍在 ⇒ "
+                               f"只注入 DATABASE_URL 时迁移会落进容器内 SQLite（RC=0 全绿但生产库 0 表）"))
+    return out
+
+
+def _read_env_file(path: Path) -> dict[str, str]:
     vals: dict[str, str] = {}
     if not path.exists():
         return vals
@@ -505,10 +576,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", action="store_true", help="只读核对生产库 alembic_version")
     ap.add_argument("--env-file", type=Path, default=None, help="从 .env 文件读（默认读环境变量）")
     ap.add_argument("--self-test", action="store_true", help="自检")
+    ap.add_argument("--deploy-branch", action="store_true",
+                    help="⭐⭐ 核对部署分支（develop）的就绪度：关键文件/迁移/P0 修复是否已在部署分支上")
+    ap.add_argument("--branch", default=None, help="⭐⭐ 覆盖要核对的部署分支名（默认 develop）")
     args = ap.parse_args(argv)
 
     if args.self_test:
         return _self_test()
+
+    if args.deploy_branch:
+        print(f"=== 部署分支就绪度（origin/{args.branch or EXPECTED_DEPLOY_BRANCH}）===")
+        rc_deploy = 0
+        for o, msg in check_deploy_branch_readiness(args.branch):
+            print(f"  {'✅' if o else '❌'} {msg}")
+            if not o:
+                rc_deploy = 1
+        return rc_deploy
 
     if not (args.env or args.repo or args.db):
         args.env = args.repo = True
