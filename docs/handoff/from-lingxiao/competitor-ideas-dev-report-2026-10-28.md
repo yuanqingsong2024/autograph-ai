@@ -26,8 +26,8 @@
 | `119c5ea8` | docs：CI-28-03 交接报告 `docs/handoff/from-lingxiao/CI-28-03-nextactions-evidence-t_895dbb0a.md`。 |
 | `cda4d893` | docs：CI-28-02 冒烟落盘（`docs/testing/smoke-runs/2026-11-01.md`）+ CI-28-04 双分不混 S3 结论 + CI-28-01 配额占位表。 |
 
-> 本报告自身作为第 4～6 个 commit 落在同一分支（信息均含 `competitor-ideas-1028`）：
-> `docs: 竞品周报残留开发 2026-10-28 终态报告` → `docs: 终态报告勘误修订` → `docs: 改动面行数自指说明修订`。
+> 本报告自身及其后续勘误修订落在同一分支第 4 个及以后的 commit（信息均含 `competitor-ideas-1028`），首个为
+> `docs: 竞品周报残留开发 2026-10-28 终态报告`，其后为勘误/编号修订。
 > **终点 tip SHA**：见下方 §0.2「本报告提交后 tip」——自引 SHA 无法预写，以 `git log --oneline develop..HEAD` 实测输出为准。
 
 ### 0.2 本报告提交后 tip
