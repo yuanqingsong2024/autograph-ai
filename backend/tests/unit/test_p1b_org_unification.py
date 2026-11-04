@@ -15,10 +15,15 @@ P1b T4 —— 多组织归属顺序统一（决策 27 修订/方案一，速查�
 import inspect
 import itertools as _itertools
 import re
+from pathlib import Path
 
 import pytest
 
 from backend.core.database_config import db_manager
+
+#: 仓库根（backend/tests/unit/xxx.py → parents[3]）。
+#: 静态断言读源码时不得依赖 cwd（CI backend job 的 cwd 是 backend/，非仓库根）。
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: 独占段：997_800_001 起（P1b T4 专用）
 _ORG_SEQ = _itertools.count(1)
@@ -97,7 +102,7 @@ def test_get_user_org_has_order_by_joined_at():
     ⚠️ @backend 已落地（org_context.py:43 链式 `.order_by(OrganizationMember.joined_at.asc())`）——
     断言同时接受链式与 SQL 直写两种形态。
     """
-    src = open("backend/services/org_context.py", encoding="utf-8").read()
+    src = open(_REPO_ROOT / "backend" / "services" / "org_context.py", encoding="utf-8").read()
     m = re.search(r"def get_user_org\(.*?(?=\ndef |\Z)", src, re.S)
     body = m.group(0) if m else ""
     assert body.count("OrganizationMember") > 0, "get_user_org 应查询 OrganizationMember"
@@ -152,17 +157,17 @@ def test_require_quota_signature_no_db_depends():
 def test_frequency_router_signatures_unchanged():
     """17 个频次路由签名零变更（无新增 get_db 依赖）—— 速查表 §8.3 列表。"""
     src_files = [
-        "backend/routers/ai_generation.py",
-        "backend/routers/geo.py",
-        "backend/routers/keyword_research.py",
-        "backend/routers/geo_audit.py",
-        "backend/routers/website_audit.py",
-        "backend/routers/geo_score.py",
-        "backend/routers/citation_tracker.py",
-        "backend/routers/technical_seo.py",
-        "backend/routers/geo_eeat.py",
-        "backend/routers/seo_chat.py",
-        "backend/routers/agent.py",
+        _REPO_ROOT / "backend" / "routers" / "ai_generation.py",
+        _REPO_ROOT / "backend" / "routers" / "geo.py",
+        _REPO_ROOT / "backend" / "routers" / "keyword_research.py",
+        _REPO_ROOT / "backend" / "routers" / "geo_audit.py",
+        _REPO_ROOT / "backend" / "routers" / "website_audit.py",
+        _REPO_ROOT / "backend" / "routers" / "geo_score.py",
+        _REPO_ROOT / "backend" / "routers" / "citation_tracker.py",
+        _REPO_ROOT / "backend" / "routers" / "technical_seo.py",
+        _REPO_ROOT / "backend" / "routers" / "geo_eeat.py",
+        _REPO_ROOT / "backend" / "routers" / "seo_chat.py",
+        _REPO_ROOT / "backend" / "routers" / "agent.py",
     ]
     for path in src_files:
         src = open(path, encoding="utf-8").read()

@@ -141,10 +141,25 @@ def _seed_generated_content(cid, uid, org_id=997_300_100):
 
 
 def _cleanup_all():
-    db_manager.execute_update("DELETE FROM publish_records WHERE organization_id IN (997_300_100, 997_300_200)")
-    db_manager.execute_update("DELETE FROM generated_content WHERE user_id IN (997_300_001, 997_300_002, 997_300_003)")
-    db_manager.execute_update("DELETE FROM users WHERE id IN (997_300_001, 997_300_002, 997_300_003)")
-    db_manager.execute_update("DELETE FROM organizations WHERE id IN (997_300_100, 997_300_200)")
+    # ⚠️ 必须用参数化：SQLite 仅在 3.46+ 支持数字下划线分隔字面量（997_300_100），
+    # CI 的 libsqlite 版本较旧 → "unrecognized token: 997_300_100" → teardown 崩 →
+    # 数据残留 → 后续用例 UNIQUE/计数错乱。传 Python int 参数即可绕开字面量解析。
+    db_manager.execute_update(
+        "DELETE FROM publish_records WHERE organization_id IN (?, ?)",
+        [997_300_100, 997_300_200],
+    )
+    db_manager.execute_update(
+        "DELETE FROM generated_content WHERE user_id IN (?, ?, ?)",
+        [997_300_001, 997_300_002, 997_300_003],
+    )
+    db_manager.execute_update(
+        "DELETE FROM users WHERE id IN (?, ?, ?)",
+        [997_300_001, 997_300_002, 997_300_003],
+    )
+    db_manager.execute_update(
+        "DELETE FROM organizations WHERE id IN (?, ?)",
+        [997_300_100, 997_300_200],
+    )
 
 
 @pytest.fixture(autouse=True)

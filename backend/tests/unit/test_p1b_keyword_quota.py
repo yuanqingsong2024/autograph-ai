@@ -20,11 +20,17 @@ P1b T3 —— 关键词维度（最容易被绕过的一处，速查表 §6 + §
 @backend 实现未落地 → xfail(strict=False)，落地后转绿。
 """
 import itertools as _itertools
+from pathlib import Path
 
 import pytest
 
 from backend.core.database_config import db_manager
 from backend.core.database import SessionLocal
+
+#: 仓库根（backend/tests/unit/xxx.py → parents[3]）。
+#: 测试读取源码做静态断言时不得依赖 cwd——CI 的 backend job working-directory=backend，
+#: 用 "backend/..." 相对路径会 FileNotFoundError。
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: 独占段：997_700_001 起（P1b T3 专用；与 T1 997_500、T2 997_600 均区隔）
 _ORG_SEQ = _itertools.count(1)
@@ -343,7 +349,7 @@ def test_org_parsing_failure_logs_error_not_silent():
     """
     import re
 
-    src = open("backend/services/org_context.py", encoding="utf-8").read()
+    src = open(_REPO_ROOT / "backend" / "services" / "org_context.py", encoding="utf-8").read()
     # 找 get_user_org_by_db 内的函数体
     m = re.search(r"def get_user_org_by_db.*?(?=\ndef |\Z)", src, re.S)
     body = m.group(0) if m else ""
@@ -412,7 +418,7 @@ def test_track_endpoint_quota_check_before_write():
     """
     import ast
 
-    src = open("backend/routers/seo_keywords.py", encoding="utf-8").read()
+    src = open(_REPO_ROOT / "backend" / "routers" / "seo_keywords.py", encoding="utf-8").read()
     tree = ast.parse(src)
 
     quota_call_names = ("check_and_raise", "require_quota", "check_and_decrement", "consume_or_raise")
