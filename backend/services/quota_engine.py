@@ -9,7 +9,7 @@
 - 超额统一抛出 QuotaExceededError（code=QUOTA_EXCEEDED）供前端识别
 
 F6 变更：
-- PLAN_LIMITS 补全所有 QuotaFeature 键（占位值 + TODO(product)）
+- PLAN_LIMITS 补全所有 QuotaFeature 键（生效口径以 pricing.json 为准，缺失时回落 _DEFAULT_PLAN_LIMITS 兜底值）
 - 单例模式：get_quota_engine() 返回全局实例
 - 新增 refund 方法：端点抛 5xx 时回退配额
 - 支持环境变量 QUOTA_LIMITS_JSON 覆盖限额
@@ -133,28 +133,28 @@ class QuotaFeature:
 _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
     "free": {
         # 已有值（保留）
-        "keyword_expand": 5,     # TODO(product): 确认 free 档限制（原 keyword_analysis）
+        "keyword_expand": 5,     # 原 keyword_analysis
         "ai_generation": 1,      # 已有值
-        "content_optimize": 10,  # TODO(product): 确认 free 档限制
-        # F6 新增 feature（占位值，待产品确认）
-        "geo_score": 10,         # TODO(product): 确认 free 档限制
-        "website_audit": 3,      # TODO(product): 确认 free 档限制
-        "citation_check": 20,    # TODO(product): 确认 free 档限制
-        "geo_chat": 30,          # TODO(product): 确认 free 档限制
-        "technical_seo": 10,     # TODO(product): 确认 free 档限制
-        "eeat_analyze": 10,      # TODO(product): 确认 free 档限制
+        "content_optimize": 10,
+        # F6 新增 feature（兜底值；生效口径以 pricing.json quota_features.by_plan 为准）
+        "geo_score": 10,
+        "website_audit": 3,
+        "citation_check": 20,
+        "geo_chat": 30,
+        "technical_seo": 10,
+        "eeat_analyze": 10,
         "agent_chat": 20,        # Agent 智能助手配额
     },
     "pro": {
         "keyword_expand": -1,    # 不限
         "ai_generation": 100,    # 已有值
         "content_optimize": -1,  # 不限
-        "geo_score": -1,         # TODO(product): 确认 pro 档限制
-        "website_audit": -1,     # TODO(product): 确认 pro 档限制
-        "citation_check": -1,    # TODO(product): 确认 pro 档限制
-        "geo_chat": -1,          # TODO(product): 确认 pro 档限制
-        "technical_seo": -1,     # TODO(product): 确认 pro 档限制
-        "eeat_analyze": -1,      # TODO(product): 确认 pro 档限制
+        "geo_score": -1,
+        "website_audit": -1,
+        "citation_check": -1,
+        "geo_chat": -1,
+        "technical_seo": -1,
+        "eeat_analyze": -1,
         "agent_chat": -1,        # Agent 智能助手不限
     },
     "agency": {

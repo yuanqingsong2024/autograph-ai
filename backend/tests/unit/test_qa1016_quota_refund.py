@@ -75,7 +75,10 @@ def test_request_validation_422_refunds():
 
 
 def test_agent_chat_three_404_leave_usage_zero():
-    """R2 BUG-019（QA 用例）：agent_chat 连续 3 次会话不存在 404，用量仍为 0/20。"""
+    """R2 BUG-019（QA 用例）：agent_chat 连续 3 次会话不存在 404，用量仍为 0/10。
+
+    agent_chat free 档口径 2026-11-04 由 20 调整为 10。
+    """
     from fastapi import FastAPI
     feature = "agent_chat"
     user = {"id": 515151, "role": "user", "username": "agent_404"}
@@ -95,4 +98,4 @@ def test_agent_chat_three_404_leave_usage_zero():
     subject = resolve_quota_subject(user["id"], user)
     usage = asyncio.run(get_quota_engine().get_usage(subject=subject.key, plan=subject.plan, feature=feature))
     assert usage["used"] == 0
-    assert usage["limit"] == 20
+    assert usage["limit"] == 10
