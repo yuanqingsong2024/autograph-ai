@@ -305,6 +305,9 @@ async def get_audit_report(
             "summary": report_data.get("summary", {}),
             "issues_by_type": report_data.get("issues_by_type", {}),
             "top_issues": report_data.get("top_issues", []),
+            # service 层 start_audit 已写入 report_data["fix_categories"]（按类别聚合的行动卡），
+            # 此处必须一并返回，否则前端「先修哪类」区块恒为 undefined。
+            "fix_categories": report_data.get("fix_categories", []),
             "started_at": report.started_at.isoformat() if report.started_at else None,
             "completed_at": report.completed_at.isoformat() if report.completed_at else None
         }
