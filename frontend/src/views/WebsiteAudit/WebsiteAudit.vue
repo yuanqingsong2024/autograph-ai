@@ -462,7 +462,7 @@ import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Search, Link, Cpu, Document, CircleCheck, Refresh, ArrowRight, Setting, DataLine, User, Connection } from '@element-plus/icons-vue';
-import { websiteAudit, type AuditStatus, type AuditReport, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
+import { websiteAudit, type AuditStatus, type AuditReport, type AuditFixCategory, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
 import SkeletonGrid from '@/components/SkeletonGrid.vue';
 import ReportExport from '@/components/ReportExport/ReportExport.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -779,7 +779,7 @@ function getCategoryIcon(icon: string): string {
 }
 
 // 导航到修复工具
-function navigateToFix(cat: any) {
+function navigateToFix(cat: AuditFixCategory) {
   if (cat.path) {
     router.push({
       path: cat.path,
