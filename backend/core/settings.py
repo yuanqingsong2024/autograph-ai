@@ -142,6 +142,19 @@ class Settings(BaseSettings):
     encryption_key: str = Field(default="", description="数据加密密钥")
     
     # =========================================================================
+    # 引用观察 / 数据采集服务配置
+    # =========================================================================
+    
+    # Jina Reader/Search API Key。
+    # ⚠️ 必须显式声明：model_config 中 extra="ignore"（见本类 Config），
+    # 未声明的 .env 变量不会成为 settings 属性，getattr(settings, ..., None) 恒为 None。
+    # 大写属性名与既有引用端点（citation_tracker.py getattr(settings, "JINA_READER_API_KEY")）保持一致。
+    JINA_READER_API_KEY: Optional[str] = Field(
+        default=None,
+        description="Jina Reader API Key（引用观察端点 / Jina Reader 抓取）",
+    )
+    
+    # =========================================================================
     # 验证器
     # =========================================================================
     

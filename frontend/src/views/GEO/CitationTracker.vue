@@ -123,13 +123,27 @@
                 />
               </el-form-item>
               <el-form-item label="选择平台">
-                <el-select
+                <!-- 免费档：单选（5 选 1），默认 perplexity，见设计文档 §9.2 F-3 -->
+                <el-radio-group
+                  v-if="isFree"
                   v-model="checkForm.platform"
-                  placeholder="全部平台（推荐）"
-                  clearable
-                  style="width: 200px"
+                  class="platform-radio-group"
+                  data-testid="free-platform-radio"
                 >
-                  <el-option label="全部平台" value="" />
+                  <el-radio v-for="p in freeTierOptions" :key="p.id" :value="p.id">
+                    {{ p.name }}
+                  </el-radio>
+                </el-radio-group>
+                <!-- 付费档：多选，留空 = 全平台（行为与改前一致，不得缩水） -->
+                <el-select
+                  v-else
+                  v-model="checkForm.platforms"
+                  multiple
+                  clearable
+                  placeholder="全部平台（推荐）"
+                  class="platform-multi-select"
+                  data-testid="paid-platform-select"
+                >
                   <el-option
                     v-for="p in platforms"
                     :key="p.id"
@@ -137,6 +151,12 @@
                     :value="p.id"
                   />
                 </el-select>
+              </el-form-item>
+              <el-form-item v-if="isFree">
+                <div class="upgrade-hint" data-testid="upgrade-hint">
+                  <el-icon><InfoFilled /></el-icon>
+                  <span>{{ FREE_TIER_UPGRADE_HINT }}</span>
+                </div>
               </el-form-item>
               <el-form-item label="自定义关键词">
                 <el-select
@@ -166,7 +186,12 @@
             </template>
             
             <div class="results-summary" v-if="summary">
-              <p>追踪平台: <strong>{{ summary.total_tracked }}</strong> 个</p>
+              <p>
+                追踪平台: <strong>{{ summary.total_tracked }}</strong> 个
+                <span v-if="totalPlatformsChecked" class="results-tier-hint">
+                  （本次实际检测 {{ totalPlatformsChecked }} 个平台<template v-if="tierApplied"> · {{ tierApplied === 'free' ? '免费档单平台' : '付费档' }}</template>）
+                </span>
+              </p>
             </div>
 
             <el-table :data="checkResults" stripe class="results-table">
@@ -462,11 +487,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { DataAnalysis, CircleCheck, TrendCharts, Monitor } from '@element-plus/icons-vue'
+import { DataAnalysis, CircleCheck, TrendCharts, Monitor, InfoFilled } from '@element-plus/icons-vue'
 import {
-  observeCitation,
+  checkCitation,
   getCitationPlatforms,
   getCitationTracks,
   getCitationTrackDetail,
@@ -476,7 +501,22 @@ import {
   createCitationTrack,
   verifyCitation,
 } from '@/api/modules/citationTracker'
-import type { AIPlatform, CitationTrack, CitationHistory } from '@/api/modules/citationTracker'
+import type {
+  AIPlatform,
+  CitationTrack,
+  CitationHistory,
+  CitationCheckData,
+  CitationCheckAllData,
+  CitationCheckSingleData,
+  CitationSummary,
+  CitationTierApplied,
+} from '@/api/modules/citationTracker'
+import { useSeoStore } from '@/stores/seo'
+import {
+  FREE_TIER_DEFAULT_PLATFORM,
+  FREE_TIER_PLATFORMS,
+  FREE_TIER_UPGRADE_HINT,
+} from './citationPlatforms'
 
 // 状态
 const activeTab = ref('check')
@@ -498,14 +538,36 @@ const verifyLoading = ref(false)
 const checkForm = reactive({
   title: '',
   content: '',
-  platform: '',
+  // 免费档单选：默认 perplexity（与后端 FREE_TIER_DEFAULT_PLATFORM 一致）
+  platform: FREE_TIER_DEFAULT_PLATFORM,
+  // 付费档多选：留空 = 全平台（契约 §4.1：空列表等同不传）
+  platforms: [] as string[],
   keywords: [] as string[],
 })
 
 // 数据
 const platforms = ref<AIPlatform[]>([])
-const checkResults = ref<any[]>([])
-const summary = ref<any>(null)
+
+/** 结果区统一行结构（单平台 / 全平台两种响应都映射到它） */
+interface CheckResultRow {
+  platform: string
+  platform_name: string
+  was_cited: boolean
+  status: 'cited' | 'not_cited' | 'scanned' | 'error'
+  method?: string
+  citation_position?: number
+  citation_relevance?: number
+  citation_snippet?: string
+  scanned_at: string
+}
+
+const checkResults = ref<CheckResultRow[]>([])
+const summary = ref<CitationSummary | null>(null)
+/** 后端实际检测的平台数（§4.2 total_platforms_checked） */
+const totalPlatformsChecked = ref(0)
+/** 后端最终应用的档位（§4.2 tier_applied） */
+const tierApplied = ref<CitationTierApplied | null>(null)
+
 const tracks = ref<CitationTrack[]>([])
 const tracksTotal = ref(0)
 const stats = ref<any>(null)
@@ -519,6 +581,25 @@ const trackFilter = reactive({
   status: '',
   platform: '',
 })
+
+// ==========================================================================
+// 档位判定（设计文档 §9.2 F-1 / ADR-003）
+// seo store 的 planName 只用于 UI 呈现（决定单选还是多选），
+// 绝不是权限依据：真正的放行/拒绝由后端 QuotaInfo.subject.plan 二次强制。
+// 未加载/未知档时 planName 默认 "free" ⇒ 按最严档展示。
+// ==========================================================================
+const seoStore = useSeoStore()
+const isFree = computed(() => seoStore.planName === 'free')
+
+// 免费档 5 选 1 选项：id 固定用后端 FREE_TIER_PLATFORMS 白名单（ADR-001），
+// 名称优先复用 GET /citation/platforms 的下发值，缺失时用白名单内置名称。
+// TODO(P-05)：ACP-02 在 /platforms 响应下发 tier.allowed_platforms 后改为直接消费。
+const freeTierOptions = computed(() =>
+  FREE_TIER_PLATFORMS.map((p) => ({
+    id: p.id,
+    name: platforms.value.find((bp) => bp.id === p.id)?.name ?? p.name,
+  })),
+)
 
 // 加载平台列表
 async function loadPlatforms() {
@@ -573,7 +654,91 @@ function resetFilter() {
   loadTracks()
 }
 
-// 检测观察
+// ==========================================================================
+// 引用检测（POST /citation/check）—— 设计文档 F-2 / ADR-002
+// 改前调用 observeCitation（无平台维度且恒 503），改后走 check：
+//   免费档：platforms 恒 1 个（默认 perplexity）
+//   付费档：platforms 留空 = 全平台（行为与改前一致）
+// ==========================================================================
+
+/** 组装提交平台参数（契约 §4.1） */
+function buildPlatformPayload(): { platforms: string[]; platform?: string } {
+  if (isFree.value) {
+    const pid = checkForm.platform || FREE_TIER_DEFAULT_PLATFORM
+    // platform 是契约兼容字段（§4.1）：ACP-02 未上线时旧后端已能按单平台执行，
+    // 上线后 platforms 优先，两者语义等价，不构成新接口。
+    return { platforms: [pid], platform: pid }
+  }
+  // 付费档：空数组等同不传 ⇒ 后端扫描全平台（14 个）
+  return { platforms: checkForm.platforms.slice() }
+}
+
+/** 把 check 的两种响应结构（单平台 / 全平台）映射到统一结果行 */
+function applyCheckResult(data: CitationCheckData): void {
+  if (Array.isArray((data as CitationCheckAllData).results)) {
+    const all = data as CitationCheckAllData
+    checkResults.value = all.results.map((r) => ({
+      platform: r.platform,
+      platform_name: r.platform_name,
+      was_cited: r.was_cited,
+      status: r.error_message ? 'error' : r.was_cited ? 'cited' : 'not_cited',
+      method: r.methodology?.method,
+      citation_position: r.citation_position,
+      citation_relevance: r.citation_relevance,
+      citation_snippet: r.citation_snippet,
+      scanned_at: r.scanned_at,
+    }))
+    summary.value =
+      all.summary ?? {
+        total_tracked: all.results.length,
+        platforms_cited: [],
+        total_citations: 0,
+        citation_rate: 0,
+      }
+    totalPlatformsChecked.value = all.total_platforms_checked ?? all.results.length
+  } else {
+    const single = data as CitationCheckSingleData
+    checkResults.value = [
+      {
+        platform: single.platform,
+        platform_name: single.platform_name,
+        was_cited: single.was_cited,
+        status: single.error_message ? 'error' : 'scanned',
+        method: single.methodology?.method,
+        citation_position: single.citation_position,
+        citation_relevance: single.citation_relevance,
+        citation_snippet: single.citation_snippet,
+        scanned_at: single.scanned_at,
+      },
+    ]
+    summary.value = {
+      total_tracked: single.total_platforms_checked ?? 1,
+      platforms_cited: [],
+      total_citations: 0,
+      citation_rate: 0,
+    }
+    totalPlatformsChecked.value = single.total_platforms_checked ?? 1
+  }
+  tierApplied.value = data.tier_applied ?? null
+}
+
+/** 错误文案：后端 detail 可能是字符串或 {error_code, message}（契约 §4.3） */
+function extractCheckError(error: unknown): string {
+  const e = error as {
+    response?: { data?: { detail?: unknown; message?: string } }
+    message?: string
+  }
+  const detail = e?.response?.data?.detail
+  if (typeof detail === 'string' && detail) return detail
+  if (detail && typeof detail === 'object') {
+    const obj = detail as { error_code?: string; message?: string; code?: string }
+    // 400 FREE_TIER_SINGLE_PLATFORM 等业务错误：展示后端文案，不自行判断
+    return obj.message || obj.error_code || obj.code || '检测失败'
+  }
+  return e?.response?.data?.message || e?.message || '检测失败'
+}
+
+// 检测
 async function handleCheck() {
   if (!checkForm.content) {
     ElMessage.warning('请输入内容正文')
@@ -582,51 +747,31 @@ async function handleCheck() {
 
   // 最多 5 个关键词
   const keywords = checkForm.keywords.slice(0, 5)
+  const platformPayload = buildPlatformPayload()
 
   checking.value = true
   try {
-    const res = await observeCitation({
-      content_title: checkForm.title || '未命名内容',
-      content_url: undefined, // 用户未填则不传
-      tracking_keywords: keywords,
+    const res = await checkCitation({
+      content: checkForm.content,
+      title: checkForm.title || '',
+      platforms: platformPayload.platforms,
+      ...(platformPayload.platform ? { platform: platformPayload.platform } : {}),
+      keywords,
     })
 
     if (res.data) {
-      const observation = res.data.observation
-      // 构造单条结果用于结果区展示
-      checkResults.value = [{
-        platform_name: observation.provider || 'AI 平台',
-        was_cited: observation.status === 'observed',
-        citation_position: undefined,
-        citation_relevance: observation.confidence === 'high' ? 1 : observation.confidence === 'low' ? 0.5 : undefined,
-        citation_snippet: observation.snippet || undefined,
-        scanned_at: observation.observed_at || new Date().toISOString(),
-        method: observation.method,
-        status: observation.status,
-        matched_by: observation.matched_by,
-        matched_url: observation.matched_url,
-      }]
-      summary.value = {
-        total_tracked: 1,
-      }
-      // 展示 disclaimer
-      if (res.data.disclaimer) {
-        ElMessage.info(res.data.disclaimer)
-      }
-      // 观察结果文案
-      if (observation.status === 'observed') {
-        ElMessage.success('发现引用线索')
-      } else if (observation.status === 'not_observed') {
-        ElMessage.warning('未发现引用线索')
+      applyCheckResult(res.data)
+      if (isFree.value) {
+        ElMessage.success(`已完成 ${platformPayload.platforms[0]} 单平台检测`)
       } else {
-        // error 态：后端会 throw，这里捕获后直接显示 error.message
-        ElMessage.error('观察失败')
+        ElMessage.success(
+          `已完成 ${totalPlatformsChecked.value || checkResults.value.length} 个平台检测`,
+        )
       }
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     // 错误态可见，不假成功 toast
-    const msg = error?.response?.data?.detail || error?.message || '观察失败'
-    ElMessage.error(msg)
+    ElMessage.error(extractCheckError(error))
   } finally {
     checking.value = false
   }
@@ -770,6 +915,8 @@ onMounted(() => {
   loadPlatforms()
   loadStats()
   loadTracks()
+  // 档位仅用于 UI 呈现（决定单选/多选形态）；失败时 planName 保持默认 free 按最严档展示
+  seoStore.fetchQuota()
 })
 </script>
 
@@ -1046,6 +1193,37 @@ html.dark .page-desc code {
 
 .results-summary p {
   margin: 4px 0;
+}
+
+/* 免费档平台单选 + 升级提示（设计文档 F-3 / F-5） */
+.platform-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.platform-multi-select {
+  width: 100%;
+  max-width: 520px;
+}
+
+.upgrade-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 520px;
+  padding: 8px 12px;
+  border: 1px dashed rgba(230, 162, 60, 0.55);
+  border-radius: 8px;
+  background: rgba(230, 162, 60, 0.08);
+  color: #b88230;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.results-tier-hint {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .results-table {
