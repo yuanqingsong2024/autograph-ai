@@ -167,7 +167,10 @@ Required test coverage of 40% reached. Total coverage: 63.61%
 
 - 失败 run（修复前）：https://github.com/yuanqingsong2024/autograph-ai/actions/runs/41815863085
 - 依赖修复后首跑（暴露 9 failed + 14 errors）：https://github.com/yuanqingsong2024/autograph-ai/actions/runs/41862609279
-- 环境适配后 run（tip `81de4aa6`）：https://github.com/yuanqingsong2024/autograph-ai/actions/runs/41878099946 —— 各 job 结论见完成回执。
+- **最终 run（PR head 0a501fe2）：https://github.com/yuanqingsong2024/autograph-ai/actions/runs/41880282485**
+  - `Backend · pytest`：**success**（依赖安装 ✓ → Alembic 校验 ✓ → 全量 pytest ✓）
+  - `PostgreSQL · Alembic migrations`：**success**（heads/upgrade/current 全过）
+  - 其余 3 个 job（Content SDK / Frontend quality / Playwright E2E）仍红——属 CIFIX-02/03 卡范围，与本分支无关，由 CIFIX-04 合并后统一验收。
 
 ## 风险 / 未做项
 
