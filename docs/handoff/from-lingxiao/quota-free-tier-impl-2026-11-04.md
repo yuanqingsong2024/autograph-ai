@@ -199,3 +199,24 @@ PR 的 5 个 job 全部 failure，`mergeStateStatus=UNSTABLE`（`mergeable=MERGE
 - 未跑 PostgreSQL 真实库路径（CI 的 PG job 在依赖安装阶段即失败，与本次改动无关；本次改动不涉及迁移/SQL）。
 - `citation_check` 全平台路径 14× Jina 调用的成本放大、`agent_chat` 变长成本：已登记事实（§6.3），**未做产品决策**，待指挥官/产品确认。
 - 陈旧 `__pycache__/quota_engine.cpython-312.pyc` 含 `TODO(product)` 字符串，已删除（`.gitignore` 第 98 行已忽略 `__pycache__/`，未产生 git 变更）；核验该文件时请以 `.py` 源码为准。
+
+---
+
+## 9. PR diff 范围提示（合并前必读 · 非本改动引入）
+
+实跑发现 GitHub 侧 `develop` 落后于本分支基点，PR #1 的 diff 因此**包含上游既有提交**：
+
+| 事实 | 实测值 |
+|---|---|
+| GitHub `develop` tip | `d5ac2c1a7dfe4758197dc087c0a33459e7cc0ce3` |
+| 本分支基点（= 任务卡指定 `origin/develop` tip） | `59439a247b36d1ed529a7366d7d9f7c867f27946` |
+| `github/develop` 与本分支基点关系 | `github/develop` 是基点的**祖先**（`git merge-base --is-ancestor github/develop 59439a24` 成立）⇒ GitHub develop **落后 9 个提交** |
+| 我的提交 | `f3e1580a`（实现）+ `a6783112`（本文档），**只改 4 个文件**（`git diff --stat 59439a24..HEAD` = `pricing.json`、`quota_engine.py`、`test_qa1016_quota_refund.py`、本报告） |
+| PR #1 `changedFiles` | **10** = 我的 4 个 + 上游 9 个提交带来的 6 个（`frontend/src/components/NextActionsPanel.vue`、`frontend/src/composables/useNextActions.ts`、`frontend/src/composables/__tests__/useNextActions.spec.ts`、`docs/testing/smoke-runs/2026-11-01.md`、`docs/handoff/from-lingxiao/CI-28-03-nextactions-evidence-t_895dbb0a.md`、`docs/handoff/from-lingxiao/competitor-ideas-dev-report-2026-10-28.md`） |
+
+落后的 9 个上游提交（`git log --oneline d5ac2c1a..59439a24`）：`59439a24`（merge competitor-ideas-2026-10-28）、`fa009a33`、`2461d0d3`、`988addf0`、`9097936f`、`c506e325`、`cda4d893`、`119c5ea8`、`4255d216`（均为 competitor-ideas-1028 竞品周报与 CI-28 相关，早于本任务）。
+
+**影响与选项**（需指挥官裁定；本角色按卡未改 base、未 rebase、未强推）：
+- (a) 直接合并 PR #1：会把上述 9 个既有提交一并同步进 GitHub `develop`（等价于镜像追平 Gitee develop）。若这正是预期，无需额外动作。
+- (b) 若合并目标只应含配额改动：先让 GitHub `develop` 追平（或把 PR base 改为一个只含 `59439a24` 的临时分支），再合；`f3e1580a` 只触碰 4 个文件、与上游提交无文件重叠，`cherry-pick f3e1580a` 预期干净。
+- 本任务卡的验收口径（push + 向 `develop` 开 PR）已满足，故未据此阻塞。
