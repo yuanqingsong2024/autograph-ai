@@ -21,10 +21,15 @@ import asyncio
 import datetime
 import itertools as _itertools
 import os
+from pathlib import Path
 
 import pytest
 
 from backend.core.database_config import db_manager
+
+#: 仓库根（backend/tests/unit/xxx.py → parents[3]）。
+#: alembic.ini 位于仓库根 backend/ 下，CI 的 cwd 是 backend/，不能依赖 "backend/..." 相对路径。
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: 独占段：997_500_001 起（P1b T1 专用；与 r2 的 999 段、bo 的 997_300 段、org 的 800/900 段均区隔）
 _SUBJ_SEQ = _itertools.count(1)
@@ -264,8 +269,8 @@ def test_alembic_single_head_and_upgrade_isolated_db():
     from alembic.config import Config as _AlembicConfig
     from alembic.script import ScriptDirectory
 
-    _cfg = _AlembicConfig("backend/alembic.ini")
-    _cfg.set_main_option("script_location", "backend/alembic")
+    _cfg = _AlembicConfig(str(_REPO_ROOT / "backend" / "alembic.ini"))
+    _cfg.set_main_option("script_location", str(_REPO_ROOT / "backend" / "alembic"))
     script = ScriptDirectory.from_config(_cfg)
     heads = script.get_heads()
     assert len(heads) == 1, f"alembic heads 必须单 head，实际 {heads}"
