@@ -6,6 +6,7 @@ AI 引用追踪 API 路由
 from datetime import datetime
 from typing import List, Optional
 import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -16,9 +17,18 @@ from backend.middleware.auth_middleware import get_current_user
 from backend.models.db_models import CitationTrack, CitationHistory
 from backend.models.schemas import BaseResponse
 from backend.core.database import get_db
+from backend.services.org_context import resolve_quota_subject
+
+logger = logging.getLogger(__name__)
 
 # 引用追踪服务
-from backend.services.citation_tracker_service import CitationTracker, AI_PLATFORMS
+from backend.services.citation_tracker_service import (
+    CitationTracker,
+    AI_PLATFORMS,
+    FREE_TIER_PLATFORMS,
+    FREE_TIER_DEFAULT_PLATFORM,
+    UnknownCitationPlatformError,
+)
 
 # F8: 引用匹配服务
 from backend.services.citation_matching import normalize_url, match_content
@@ -46,7 +56,8 @@ class CitationCheckRequest(BaseModel):
     """引用检测请求"""
     content: str
     title: Optional[str] = ""
-    platform: Optional[str] = None  # 指定平台，不指定则扫描所有
+    platform: Optional[str] = None  # 指定平台（兼容字段，不指定则扫描所有）
+    platforms: Optional[List[str]] = None  # 平台列表（优先于 platform；空列表等同 None）
     keywords: Optional[List[str]] = None  # 自定义关键词
 
 
@@ -120,6 +131,104 @@ class CitationObserveData(BaseModel):
 
 
 # =============================================================================
+# 档位 → 有效平台集解析（免费档单平台强制的唯一入口）
+# =============================================================================
+
+def _dedupe_preserve_order(platform_ids: List[str]) -> List[str]:
+    """去重并保持原顺序（同一平台重复传不重复打 Jina、不重复计平台数）。"""
+    seen = set()
+    result = []
+    for pid in platform_ids:
+        if pid in seen:
+            continue
+        seen.add(pid)
+        result.append(pid)
+    return result
+
+
+def _normalize_requested_platforms(
+    platforms: Optional[List[str]],
+    platform: Optional[str],
+) -> Optional[List[str]]:
+    """归一化请求中的平台字段。
+
+    规则（设计文档 §4.1）：
+    - platforms 优先于单值 platform
+    - platforms 为空列表等同 None（否则空列表会绕过「免费档 ≥2 平台」判断落到 0 平台）
+    - 结果做去重保序
+    """
+    if platforms is not None:
+        requested = [p for p in platforms if p]
+    elif platform:
+        requested = [platform]
+    else:
+        return None
+
+    if not requested:
+        return None
+    return _dedupe_preserve_order(requested)
+
+
+def _resolve_effective_platforms(
+    plan: str,
+    requested: Optional[List[str]],
+) -> tuple:
+    """按档位解析本次实际扫描的平台列表。
+
+    Args:
+        plan: QuotaInfo.subject.plan（已由 _normalize_plan 归一；未知值降级为 free）
+        requested: 请求平台列表（已去重），None 表示未指定
+
+    Returns:
+        (effective_platforms, tier_applied)；tier_applied ∈ {"free", "paid"}
+
+    Raises:
+        HTTPException 400: 免费档传 ≥2 个平台，或平台 id 不在该档允许集合内
+
+    设计依据：ADR-001/003/004（免费档强制单平台、plan 只读配额主体、多平台直接 400
+    而由配额中间件对 4xx 退款，保证净扣 0）。
+    """
+    is_free = (plan == "free")
+    tier = "free" if is_free else "paid"
+
+    if is_free:
+        if not requested:
+            return [FREE_TIER_DEFAULT_PLATFORM], tier
+        if len(requested) > 1:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "error_code": "FREE_TIER_SINGLE_PLATFORM",
+                    "message": "免费档仅支持单平台检测，请只选择一个平台",
+                },
+            )
+        pid = requested[0]
+        if pid not in FREE_TIER_PLATFORMS:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "error_code": "INVALID_PLATFORM",
+                    "message": f"免费档不支持的平台: {pid}",
+                },
+            )
+        return [pid], tier
+
+    # 付费档：不传 ⇒ 全平台（与现状一致，仍为 AI_PLATFORMS 全集）
+    if not requested:
+        return list(AI_PLATFORMS.keys()), tier
+    invalid = [p for p in requested if p not in AI_PLATFORMS]
+    if invalid:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error_code": "INVALID_PLATFORM",
+                "message": f"不支持的平台: {', '.join(invalid)}",
+            },
+        )
+    return requested, tier
+
+
+# =============================================================================
 # 引用检测端点
 # =============================================================================
 
@@ -133,22 +242,38 @@ async def check_citation(
 ):
     """
     检测内容是否被 AI 平台引用
-    
+
     - 提取内容关键词进行搜索
     - 检查搜索结果中是否包含原内容
     - 返回引用检测结果
+    - 免费档：强制单平台（默认 perplexity，可 5 选 1；传 ≥2 个返回 400）
+    - 付费档：不传平台 ⇒ 全平台（AI_PLATFORMS 全集），也可勾选子集
     """
+    # ADR-003：档位只读配额主体（resolve_quota_subject → _normalize_plan 归一后），
+    # 请求体里的任何字段都不参与判档。
+    requested = _normalize_requested_platforms(request.platforms, request.platform)
+    effective_platforms, tier_applied = _resolve_effective_platforms(
+        quota.subject.plan, requested
+    )
+
     tracker = CitationTracker()
-    
-    if request.platform:
+
+    if len(effective_platforms) == 1:
         # 单平台检测
-        result = await tracker.check_citation(
-            content=request.content,
-            title=request.title,
-            platform=request.platform,
-            keywords=request.keywords,
-        )
-        
+        platform_id = effective_platforms[0]
+        try:
+            result = await tracker.check_citation(
+                content=request.content,
+                title=request.title,
+                platform=platform_id,
+                keywords=request.keywords,
+            )
+        except UnknownCitationPlatformError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
+            )
+
         return BaseResponse(
             success=True,
             message=f"在 {result.platform_name} 的检测完成",
@@ -168,7 +293,11 @@ async def check_citation(
                 },
                 "claim_level": "web_search_signal_only",
                 "platform_capability": {
-                    "supports_citation_check": AI_PLATFORMS.get(request.platform, {}).get("supports_citation_check", False)
+                    "supports_citation_check": (
+                        AI_PLATFORMS.get(platform_id)
+                        or FREE_TIER_PLATFORMS.get(platform_id)
+                        or {}
+                    ).get("supports_citation_check", False)
                 },
                 # 其他字段
                 "citation_url": result.citation_url,
@@ -178,70 +307,120 @@ async def check_citation(
                 "search_query": result.search_query,
                 "scanned_at": result.scanned_at,
                 "error_message": result.error_message,
+                # 档位与平台集（新增契约字段）
+                "total_platforms_checked": 1,
+                "effective_platforms": list(effective_platforms),
+                "tier_applied": tier_applied,
             }
         )
-    else:
-        # 全平台扫描
-        results = await tracker.scan_all_platforms(
+
+    # 多平台扫描（付费档全平台或子集）
+    try:
+        results = await tracker.scan_platforms(
             content=request.content,
             title=request.title,
             keywords=request.keywords,
+            platform_ids=effective_platforms,
         )
-        
-        summary = tracker.summarize_citations(results)
+    except UnknownCitationPlatformError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
+        )
 
-        return BaseResponse(
-            success=True,
-            message=f"全平台扫描完成，发现 {summary.total_citations} 处引用",
-            data={
-                # 诚实引用说明
-                "honesty_notice": {
+    summary = tracker.summarize_citations(results)
+    if len(effective_platforms) == len(AI_PLATFORMS):
+        message = f"全平台扫描完成，发现 {summary.total_citations} 处引用"
+    else:
+        message = f"已检测 {len(results)} 个平台，发现 {summary.total_citations} 处引用"
+
+    return BaseResponse(
+        success=True,
+        message=message,
+        data={
+            # 诚实引用说明
+            "honesty_notice": {
+                "source_type": "generic_web_search",
+                "verification_status": "observed",
+                "methodology": {
+                    "method": "jina_web_search",
+                    "source": "s.jina.ai",
+                    "confidence": "low",
+                    "note": "非官方 AI 平台引用 API，仅供参考"
+                },
+                "claim_level": "web_search_signal_only"
+            },
+            "summary": {
+                "total_tracked": summary.total_tracked,
+                "platforms_cited": summary.platforms_cited,
+                "total_citations": summary.total_citations,
+                "citation_rate": round(summary.citation_rate * 100, 1),
+            },
+            "results": [
+                {
+                    "platform": r.platform,
+                    "platform_name": r.platform_name,
+                    "was_cited": r.was_cited,
                     "source_type": "generic_web_search",
-                    "verification_status": "observed",
-                    "methodology": {
-                        "method": "jina_web_search",
-                        "source": "s.jina.ai",
-                        "confidence": "low",
-                        "note": "非官方 AI 平台引用 API，仅供参考"
-                    },
-                    "claim_level": "web_search_signal_only"
-                },
-                "summary": {
-                    "total_tracked": summary.total_tracked,
-                    "platforms_cited": summary.platforms_cited,
-                    "total_citations": summary.total_citations,
-                    "citation_rate": round(summary.citation_rate * 100, 1),
-                },
-                "results": [
-                    {
-                        "platform": r.platform,
-                        "platform_name": r.platform_name,
-                        "was_cited": r.was_cited,
-                        "source_type": "generic_web_search",
-                        "verification_status": "observed" if r.was_cited else "unsupported",
-                        "citation_url": r.citation_url,
-                        "citation_snippet": r.citation_snippet[:300] if r.citation_snippet else None,
-                        "citation_position": r.citation_position,
-                        "citation_relevance": r.citation_relevance,
-                        "scanned_at": r.scanned_at,
-                        "error_message": r.error_message,
-                    }
-                    for r in results
-                ],
-            }
-        )
+                    "verification_status": "observed" if r.was_cited else "unsupported",
+                    "citation_url": r.citation_url,
+                    "citation_snippet": r.citation_snippet[:300] if r.citation_snippet else None,
+                    "citation_position": r.citation_position,
+                    "citation_relevance": r.citation_relevance,
+                    "scanned_at": r.scanned_at,
+                    "error_message": r.error_message,
+                }
+                for r in results
+            ],
+            # 档位与平台集（新增契约字段）
+            "total_platforms_checked": len(results),
+            "effective_platforms": list(effective_platforms),
+            "tier_applied": tier_applied,
+        }
+    )
 
 
 @router.get("/platforms", response_model=BaseResponse)
 async def get_platforms(current_user = Depends(get_current_user)):
-    """获取支持的 AI 平台列表"""
+    """获取支持的 AI 平台列表（含当前档位允许的平台集）
+
+    免费档：tier.allowed_platforms = FREE_TIER_PLATFORMS（5 选 1）
+    付费档：tier.allowed_platforms = AI_PLATFORMS（全平台）
+
+    设计依据 P-05：平台选项与档位由后端下发，避免前端用用户级 seo_quota 的 plan
+    作鉴权依据（组织级 plan 与用户级 plan 可能不同源）。
+    """
     tracker = CitationTracker()
     platforms = tracker.get_supported_platforms()
-    
+
+    plan = "free"
+    try:
+        subject = resolve_quota_subject(current_user["id"], current_user)
+        plan = subject.plan
+    except Exception as exc:  # noqa: BLE001 - 只读端点按最严档兜底，不影响检测主链路
+        logger.warning("解析档位失败，平台列表按 free 兜底: %s", exc)
+        plan = "free"
+
+    if plan == "free":
+        allowed = [
+            {"id": pid, "name": cfg["name"], "search_url": cfg["search_url"]}
+            for pid, cfg in FREE_TIER_PLATFORMS.items()
+        ]
+    else:
+        allowed = platforms
+
     return BaseResponse(
         success=True,
         message="获取成功",
-        data={"platforms": platforms}
+        data={
+            "platforms": platforms,
+            "tier": {
+                "plan": plan,
+                "allowed_platforms": allowed,
+                "default_platform": FREE_TIER_DEFAULT_PLATFORM if plan == "free" else None,
+                "max_platforms_per_request": 1 if plan == "free" else len(platforms),
+            },
+        }
     )
 
 
@@ -254,87 +433,99 @@ async def get_platforms(current_user = Depends(get_current_user)):
 async def create_tracking_task(
     request: CitationTrackRequest,
     current_user = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    # F6: 配额闸（P-02：免费档不得绕过 check 的单平台限制）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.CITATION_CHECK)),
 ):
     """
     创建引用追踪任务
     
     - 创建追踪任务记录
     - 立即执行首次扫描
+    - 免费档：强制单平台（与 /check 同一解析，传 ≥2 个返回 400）
     """
+    # P-02：与 /check 复用同一档位解析，封堵免费用户绕开单平台限制
+    requested = _normalize_requested_platforms(request.platforms, None)
+    effective_platforms, _tier = _resolve_effective_platforms(quota.subject.plan, requested)
+
     tracker = CitationTracker()
     
     # 为每个平台创建追踪任务
     created_tracks = []
     
-    for platform in request.platforms:
-        if platform not in AI_PLATFORMS:
-            continue
-        
-        # 创建追踪记录
-        import hashlib
-        content_hash = hashlib.sha256(request.content.encode('utf-8')).hexdigest()
-        
-        track = CitationTrack(
-            user_id=current_user["id"],
-            content_title=request.content_title,
-            content_url=request.content_url,
-            content_hash=content_hash,
-            tracking_keywords=json.dumps(request.keywords),
-            platform=platform,
-            platform_name=AI_PLATFORMS[platform]["name"],
-            citation_status="pending",
+    try:
+        for platform in effective_platforms:
+            platform_config = tracker.resolve_platform_config(platform)
+
+            # 创建追踪记录
+            import hashlib
+            content_hash = hashlib.sha256(request.content.encode('utf-8')).hexdigest()
+            
+            track = CitationTrack(
+                user_id=current_user["id"],
+                content_title=request.content_title,
+                content_url=request.content_url,
+                content_hash=content_hash,
+                tracking_keywords=json.dumps(request.keywords),
+                platform=platform,
+                platform_name=platform_config["name"],
+                citation_status="pending",
+            )
+            
+            db.add(track)
+            db.flush()  # 获取 ID
+            
+            # 执行首次检测
+            result = await tracker.check_citation(
+                content=request.content,
+                title=request.content_title,
+                platform=platform,
+                keywords=request.keywords,
+            )
+            
+            # 更新追踪记录
+            track.citation_status = "cited" if result.was_cited else "not_cited"
+            track.citation_url = result.citation_url
+            track.citation_snippet = result.citation_snippet
+            track.citation_position = result.citation_position
+            track.citation_relevance = result.citation_relevance
+            track.last_scan_at = datetime.now()
+            
+            if result.was_cited:
+                track.citation_count = 1
+                track.first_cited_at = datetime.now()
+                track.last_cited_at = datetime.now()
+            
+            if result.error_message:
+                track.scan_error = result.error_message
+                track.citation_status = "error"
+            
+            # 保存历史记录
+            history = CitationHistory(
+                citation_track_id=track.id,
+                was_cited=result.was_cited,
+                citation_url=result.citation_url,
+                citation_snippet=result.citation_snippet,
+                citation_position=result.citation_position,
+                citation_relevance=result.citation_relevance,
+                search_query=result.search_query,
+                platform=platform,
+                error_message=result.error_message,
+            )
+            db.add(history)
+            
+            created_tracks.append({
+                "id": track.id,
+                "platform": platform,
+                "platform_name": track.platform_name,
+                "citation_status": track.citation_status,
+                "was_cited": result.was_cited,
+            })
+    except UnknownCitationPlatformError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
         )
-        
-        db.add(track)
-        db.flush()  # 获取 ID
-        
-        # 执行首次检测
-        result = await tracker.check_citation(
-            content=request.content,
-            title=request.content_title,
-            platform=platform,
-            keywords=request.keywords,
-        )
-        
-        # 更新追踪记录
-        track.citation_status = "cited" if result.was_cited else "not_cited"
-        track.citation_url = result.citation_url
-        track.citation_snippet = result.citation_snippet
-        track.citation_position = result.citation_position
-        track.citation_relevance = result.citation_relevance
-        track.last_scan_at = datetime.now()
-        
-        if result.was_cited:
-            track.citation_count = 1
-            track.first_cited_at = datetime.now()
-            track.last_cited_at = datetime.now()
-        
-        if result.error_message:
-            track.scan_error = result.error_message
-            track.citation_status = "error"
-        
-        # 保存历史记录
-        history = CitationHistory(
-            citation_track_id=track.id,
-            was_cited=result.was_cited,
-            citation_url=result.citation_url,
-            citation_snippet=result.citation_snippet,
-            citation_position=result.citation_position,
-            citation_relevance=result.citation_relevance,
-            search_query=result.search_query,
-            platform=platform,
-            error_message=result.error_message,
-        )
-        db.add(history)
-        
-        created_tracks.append({
-            "id": track.id,
-            "platform": platform,
-            "platform_name": track.platform_name,
-            "citation_status": track.citation_status,
-            "was_cited": result.was_cited,
-        })
     
     db.commit()
     
@@ -459,7 +650,9 @@ async def get_tracking_task_detail(
 async def rescan_tracking_task(
     track_id: int,
     current_user = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    # F6: 配额闸（P-02：免费档不得无限 rescan 消耗上游）
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.CITATION_CHECK)),
 ):
     """重新扫描追踪任务"""
     track = db.query(CitationTrack).filter(
@@ -470,18 +663,31 @@ async def rescan_tracking_task(
     if not track:
         raise HTTPException(status_code=404, detail="追踪任务不存在")
     
+    # P-02：复用 /check 同一档位解析（平台由任务固定，单次仅 1 次 Jina；
+    # 免费档对白名单外平台返回 400，见实现报告「已知限制」）
+    effective_platforms, _tier = _resolve_effective_platforms(
+        quota.subject.plan, [track.platform]
+    )
+    rescan_platform = effective_platforms[0]
+    
     tracker = CitationTracker()
     
     # 解析追踪关键词
     keywords = json.loads(track.tracking_keywords) if track.tracking_keywords else []
     
     # 执行检测
-    result = await tracker.check_citation(
-        content=f"{track.content_title}",  # 简化，实际应该存储完整内容
-        title=track.content_title,
-        platform=track.platform,
-        keywords=keywords,
-    )
+    try:
+        result = await tracker.check_citation(
+            content=f"{track.content_title}",  # 简化，实际应该存储完整内容
+            title=track.content_title,
+            platform=rescan_platform,
+            keywords=keywords,
+        )
+    except UnknownCitationPlatformError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
+        )
     
     # 更新追踪记录
     was_previously_cited = track.citation_status == "cited"
@@ -644,8 +850,9 @@ async def observe_citation(
     """
     user_id = current_user["id"]
 
-    # 检查 Jina key 配置
-    jina_key = getattr(settings, "JINA_READER_API_KEY", None) if 'settings' in dir() else None
+    # 检查 Jina key 配置（P-06：'settings' in dir() 恒 False 的 bug 修复 ——
+    # settings 是模块全局，直接引用即可；未配置 key 返回 503，不扣费）
+    jina_key = getattr(settings, "JINA_READER_API_KEY", None) if settings else None
     if not jina_key:
         # F8: 未配置 key 返回 503，不扣费
         raise HTTPException(
@@ -871,29 +1078,5 @@ async def update_verification(
             "verification_evidence_url": track.verification_evidence_url,
             "verification_evidence_note": track.verification_evidence_note,
             "verified_at": track.verified_at.isoformat() if track.verified_at else None,
-        }
-    )
-
-
-@router.get("/platforms", response_model=BaseResponse)
-async def get_observation_platforms(
-    current_user = Depends(get_current_user),
-):
-    """
-    获取引用观察平台信息（F8）
-
-    - 不再返回各平台检测能力
-    - 只返回验证时可用的标签列表
-    """
-    return BaseResponse(
-        success=True,
-        message="获取成功",
-        data={
-            "observation_method": "web_search_observation",
-            "provider_configured": True,  # TODO: 检查实际配置
-            "verification_platform_labels": [
-                "doubao", "kimi", "wenxin", "deepseek",
-                "tongyi", "yuanbao", "perplexity", "chatgpt", "other"
-            ]
         }
     )
