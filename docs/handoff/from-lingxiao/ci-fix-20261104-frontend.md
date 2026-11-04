@@ -191,6 +191,17 @@ E2E_EXIT=0
 # grep "Timed out waiting" → 0 次
 ```
 
+### 4.6 PR 上的真实 CI（GitHub Actions）
+
+run：https://github.com/yuanqingsong2024/autograph-ai/actions/runs/41890704353
+
+| Job | 结果 | 耗时 |
+|---|---|---|
+| **Frontend · quality and build** | ✅ pass | 3m5s（build `✓ built in 29.59s`） |
+| **Frontend · Playwright E2E** | ✅ pass | 2m22s（`21 passed`、`1 skipped`、无 `Timed out waiting`） |
+
+> 同 run 的 Backend / Content SDK / PostgreSQL 三个 job 为其他卡的基线问题（不在本卡范围）。
+
 ---
 
 ## 5. 改动文件清单（15 个，全部前端）
