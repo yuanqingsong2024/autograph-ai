@@ -404,6 +404,7 @@ import {
   ElForm,
   ElFormItem,
   ElInput,
+  type FormRules,
 } from "element-plus";
 import {
   Check,
@@ -546,7 +547,7 @@ const contactForm = ref({
   message: "",
 });
 
-const contactRules = {
+const contactRules: FormRules = {
   name: [
     { required: true, message: "请输入您的姓名", trigger: "blur" },
     { max: 30, message: "姓名不超过 30 字", trigger: "blur" },

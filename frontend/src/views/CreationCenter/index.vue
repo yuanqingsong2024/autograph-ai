@@ -264,6 +264,19 @@ const statCards = computed(() => [
 
 // ==================== 路由 / 操作 ====================
 
+/**
+ * Tab 名 → 工作流步骤映射（与 stepToTab 互逆）
+ * collection=0 采集；generation=1 生成；publishing=3 发布；marketing 无独立步骤。
+ */
+const tabToStep = (tab: string): number | null => {
+  const map: Record<string, number> = {
+    collection: 0,
+    generation: 1,
+    publishing: 3,
+  };
+  return map[tab] ?? null;
+};
+
 watch(
   () => route.query.tab,
   (tab) => {
@@ -273,6 +286,13 @@ watch(
     ) {
       if (workflowStore.currentTab !== tab) {
         workflowStore.switchTab(String(tab) as WorkflowTab);
+      }
+      // 页面内容由 activeStep 驱动：仅切 store 不会真正换步，
+      // 必须显式同步 activeStep，否则 ?tab=generation 深链/热点一键创作
+      // 会停在采集步，AIGenerationTab 不挂载、主题 draft seed 不被消费。
+      const step = tabToStep(String(tab));
+      if (step !== null && activeStep.value !== step) {
+        activeStep.value = step;
       }
     }
   },
@@ -381,8 +401,16 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-/* 字体：Space Grotesk (display) + IBM Plex Sans (body) */
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap");
+/*
+ * 字体：Space Grotesk (display) + IBM Plex Sans (body)
+ *
+ * 不再 @import Google Fonts：
+ * 1) index.html 已明确「移除 Google Fonts 依赖，改用系统字体栈」（国内访问慢/不可达）；
+ * 2) CSP 的 style-src 未放行 fonts.googleapis.com，@import 会被拦截，
+ *    导致整个 lazily-loaded stylesheet 触发 error（"Unable to preload CSS"），
+ *    进而让依赖该 chunk 的页面渲染失败。
+ * 下方 --geo-font-display / --geo-font-body 已带系统字体回退栈。
+ */
 
 .creation-center.geo-flow {
   /* ==================== GEO tokens → theme-contract ==================== */

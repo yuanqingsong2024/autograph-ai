@@ -39,13 +39,26 @@ export interface RawPlan {
   feature_items?: BillingPlanFeatureItem[];
   excluded_features?: BillingPlanExcludedFeature[];
   /** 资源额度，后端 pricing.json limits 派生 */
-  limits?: Record<string, number>;
+  limits?: Record<string, number | undefined>;
   period?: string;
   description?: string;
   featured?: boolean;
   contact_sales?: boolean;
   [key: string]: unknown;
 }
+
+/**
+ * 定价判定所需的最小字段子集。
+ *
+ * isCustomPricing / isFreePlan 仅依赖这几个字段，参数刻意放宽（而非要求 RawPlan），
+ * 使前端视图模型 PlanView（无 index signature）与 RawPlan 都能传入，避免类型不兼容。
+ */
+export type PricingPlanLike = {
+  id: string;
+  price: number | null;
+  price_display?: string;
+  contact_sales?: boolean;
+};
 
 /**
  * 是否为定制定价套餐（企业版等）
@@ -56,7 +69,7 @@ export interface RawPlan {
  * 3. id === 'enterprise' → 命中
  * 4. price 为 null → 命中（后端把定制价表达为 null）
  */
-export function isCustomPricing(plan: RawPlan): boolean {
+export function isCustomPricing(plan: PricingPlanLike): boolean {
   if (plan.price_display && plan.price_display.includes("定制")) return true;
   if (plan.contact_sales === true) return true;
   if (plan.id === "enterprise") return true;
@@ -68,7 +81,7 @@ export function isCustomPricing(plan: RawPlan): boolean {
  * 是否为免费套餐（price 严格等于 0 且不是定制价）
  * null 永远不算免费
  */
-export function isFreePlan(plan: RawPlan): boolean {
+export function isFreePlan(plan: PricingPlanLike): boolean {
   if (isCustomPricing(plan)) return false;
   return plan.price === 0;
 }
@@ -157,7 +170,7 @@ export interface PlanQuotaItem {
  *  0 → 不展示（该档位未开放此维度）
  */
 export function normalizeQuotas(plan: RawPlan): PlanQuotaItem[] {
-  const limits: Record<string, number> = plan.limits || {};
+  const limits: Record<string, number | undefined> = plan.limits || {};
   const pick = (...keys: string[]): number | undefined => {
     for (const k of keys) {
       const v = limits[k];
@@ -265,7 +278,7 @@ export function normalizeFunctionalFeatures(
  * 企业版显示 `定制 · 不限资源`；无 limits 时回退为价格行。
  */
 export function normalizeSummary(plan: RawPlan): string {
-  const limits: Record<string, number> = plan.limits || {};
+  const limits: Record<string, number | undefined> = plan.limits || {};
   const pick = (...keys: string[]): number | undefined => {
     for (const k of keys) {
       const v = limits[k];

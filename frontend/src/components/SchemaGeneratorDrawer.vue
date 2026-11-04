@@ -50,6 +50,7 @@ const props = withDefaults(defineProps<Props>(), {
 // Emits
 const emit = defineEmits<{
     'update:modelValue': [value: boolean]
+    'update:generating': [value: boolean]
     generate: [payload: any]
     success: [result: SchemaResult]
 }>()
@@ -87,6 +88,8 @@ function setError(error: string) {
 function handleClose(done: () => void) {
     done()
 }
+
+defineExpose({ setResult, setError })
 </script>
 
 <style scoped lang="scss">

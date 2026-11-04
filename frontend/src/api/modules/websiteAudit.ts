@@ -32,6 +32,17 @@ export interface AuditStatus {
   error_message: string | null;
 }
 
+export interface AuditFixCategory {
+  category: string;
+  label: string;
+  icon: string;
+  path: string;
+  issue_count: number;
+  severity_max: 'critical' | 'warning' | 'suggestion';
+  affected_pages_count: number;
+  deep_link: string;
+}
+
 export interface AuditReport {
   id: number;
   url: string;
@@ -57,6 +68,7 @@ export interface AuditReport {
     overall_health: string;
   };
   issues_by_type: Record<string, number>;
+  fix_categories?: AuditFixCategory[];
   top_issues: Array<{
     type: string;
     count: number;

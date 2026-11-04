@@ -369,6 +369,7 @@
 
     <!-- Schema 生成器抽屉 -->
     <SchemaGeneratorDrawer
+      ref="schemaDrawerRef"
       v-model="showSchemaDrawer"
       :prefill="schemaPrefill"
       title="从可引用性评分生成 Schema"
@@ -458,7 +459,8 @@ import {
   Clock, // F5: 历史
   Refresh // F5: 复测
 } from '@element-plus/icons-vue';
-import { geoScore } from '@/api/modules/seoGrowth';
+import { geoScore, type GEOScoreResult, type GEOBreakdown } from '@/api/modules/seoGrowth';
+import { geoSchema, type GenerateSchemaRequest } from '@/api/modules/geoSchema';
 import { tryTakeHandoff } from '@/utils/handoff';
 import SchemaGeneratorDrawer from '@/components/SchemaGeneratorDrawer.vue';
 
@@ -467,6 +469,23 @@ const router = useRouter();
 // Schema 抽屉状态
 const showSchemaDrawer = ref(false);
 const schemaPrefill = ref({});
+const schemaDrawerRef = ref<InstanceType<typeof SchemaGeneratorDrawer> | null>(null);
+
+// Schema 生成：抽屉内表单 emit generate 后由父组件调用 API 并把结果回填
+async function handleSchemaGenerate(payload: GenerateSchemaRequest) {
+  try {
+    const res = await geoSchema.generate(payload);
+    if (res.success && res.data) {
+      schemaDrawerRef.value?.setResult(res.data);
+    } else {
+      schemaDrawerRef.value?.setError(res.message || "生成失败");
+    }
+  } catch (error: any) {
+    const message =
+      error.response?.data?.detail || error.message || "生成失败，请稍后重试";
+    schemaDrawerRef.value?.setError(message);
+  }
+}
 
 // 输入状态
 const inputType = ref<'url' | 'text'>('url');
@@ -478,7 +497,10 @@ const loading = ref(false);
 const error = ref(false);
 const errorTitle = ref('');
 const errorMessage = ref('');
-const result = ref<any>(null);
+// 前端运行时形态：suggestions 增加前端本地 checked 状态（API 本身不含）
+type UiSuggestion = (GEOScoreResult['suggestions'][number]) & { checked?: boolean };
+type UiScoreResult = Omit<GEOScoreResult, 'suggestions'> & { suggestions: UiSuggestion[] };
+const result = ref<UiScoreResult | null>(null);
 
 // F5: 缓存状态
 const isCached = ref(false);
@@ -517,9 +539,11 @@ function formatDelta(delta: number | undefined): string {
 
 // F5: 加载对比结果
 async function loadCompareResult(targetRunId: number) {
+  const baseRunId = result.value?.previous_run_id;
+  if (baseRunId == null) return;
   try {
     const response = await geoScore.compare({
-      base_run_id: result.value.previous_run_id,
+      base_run_id: baseRunId,
       target_run_id: targetRunId
     });
     if (response.success) {
@@ -617,8 +641,8 @@ async function deleteHistoryRun(runId: number) {
   }
 }
 
-// 五维配置
-const dimensionConfig: Record<string, { name: string; weight: number; key: string; explanation: string }> = {
+// 五维配置（键限定为 GEOBreakdown 的维度键，保证 breakdown[key] 索引类型安全）
+const dimensionConfig: Record<keyof GEOBreakdown, { name: string; weight: number; key: string; explanation: string }> = {
   answerBlock: { name: 'Answer Block 潜力', weight: 30, key: 'answer_block', explanation: '内容是否容易被 AI 选为直接引用片段' },
   selfContainment: { name: '自包含性', weight: 25, key: 'self_containment', explanation: '内容是否完整，无需外部链接即可理解' },
   structure: { name: '结构化程度', weight: 20, key: 'structure', explanation: '标题、列表、表格等结构元素的完整性' },
@@ -632,8 +656,9 @@ const breakdownItems = computed(() => {
   
   const items = [];
   const breakdown = result.value.breakdown;
-  
-  for (const [key, config] of Object.entries(dimensionConfig)) {
+  const typedKeys = Object.keys(dimensionConfig) as (keyof GEOBreakdown)[];
+  for (const key of typedKeys) {
+    const config = dimensionConfig[key];
     const dimData = breakdown[key] || {};
     items.push({
       key,
@@ -839,21 +864,22 @@ async function analyzeUrl(forceRefresh = false) {
       force_refresh: forceRefresh
     });
     if (response.success) {
-      result.value = response.data;
+      const data = response.data;
+      result.value = data;
       // F5: 处理缓存标签
       isCached.value = response.cached === true;
-      if (response.cached && response.data.analyzed_at) {
-        const cachedTime = new Date(response.data.analyzed_at).getTime();
+      if (response.cached && data.analyzed_at) {
+        const cachedTime = new Date(data.analyzed_at).getTime();
         const now = Date.now();
         cachedMinutes.value = Math.floor((now - cachedTime) / 60000);
       }
-      // F5: 初始化 checked 状态
-      if (result.value.suggestions) {
-        result.value.suggestions = result.value.suggestions.map((s: any) => ({ ...s, checked: false }));
+      // F5: 初始化 checked 状态（本地状态，不进入 API 类型）
+      if (data.suggestions) {
+        result.value = { ...data, suggestions: data.suggestions.map((s: UiSuggestion) => ({ ...s, checked: false })) };
       }
       // F5: 加载对比结果
-      if (response.data.previous_run_id) {
-        await loadCompareResult(response.data.run_id || 0);
+      if (data.previous_run_id) {
+        await loadCompareResult(data.run_id || 0);
       }
     }
   } catch (err: any) {
@@ -882,9 +908,11 @@ async function analyzeText(forceRefresh = false) {
       label
     });
     if (response.success) {
-      result.value = response.data;
-      if (result.value.suggestions) {
-        result.value.suggestions = result.value.suggestions.map((s: any) => ({ ...s, checked: false }));
+      const data = response.data;
+      result.value = data;
+      // F5: 初始化 checked 状态（本地状态，不进入 API 类型）
+      if (data.suggestions) {
+        result.value = { ...data, suggestions: data.suggestions.map((s: UiSuggestion) => ({ ...s, checked: false })) };
       }
       // F5: 正文模式暂不支持缓存标签
       isCached.value = false;
