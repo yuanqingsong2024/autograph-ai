@@ -102,25 +102,37 @@ class TestCitationVerification:
         assert True
 
 
+def _has_quota_dependency(endpoint) -> bool:
+    """端点签名里是否存在 `quota: QuotaInfo = Depends(require_quota(...))` 形参。
+
+    真实签名断言（此前只断言源码出现 'require_quota' 字符串 → 假绿：端点根本没挂闸也通过）。
+    """
+    import inspect
+    from fastapi.params import Depends
+
+    for name, param in inspect.signature(endpoint).parameters.items():
+        if name == "quota" and isinstance(param.default, Depends):
+            return True
+    return False
+
+
 class TestCitationQuota:
     """配额计费测试"""
 
     def test_track_route_has_quota_dependency(self):
-        """3.5.1: /track 挂配额"""
-        from backend.main import app
+        """3.5.1: /track 真实挂配额依赖（签名级断言）"""
         from backend.routers import citation_tracker
-        
-        # 检查 citation_tracker 路由挂载了配额依赖
-        # 验证 requires_quota 在路由中使用
-        import inspect
-        source = inspect.getsource(citation_tracker)
-        assert 'require_quota' in source, "/track 路由应挂配额依赖"
+
+        assert _has_quota_dependency(citation_tracker.create_tracking_task), \
+            "/track 端点签名必须挂 quota 依赖（不能只看源码字符串）"
 
     def test_rescan_route_has_quota_dependency(self):
-        """3.5.2: /rescan 挂配额"""
+        """3.5.2: /rescan 真实挂配额依赖（签名级断言）
+
+        行为级 429 覆盖见 backend/tests/api/test_citation_single_platform_free.py:
+        test_track_quota_gate_returns_429_after_free_limit。
+        """
         from backend.routers import citation_tracker
-        
-        import inspect
-        source = inspect.getsource(citation_tracker)
-        # 确认 rescan 相关代码存在配额逻辑
-        assert 'citation_check' in source.lower() or 'rescan' in source.lower()
+
+        assert _has_quota_dependency(citation_tracker.rescan_tracking_task), \
+            "/rescan 端点签名必须挂 quota 依赖（不能只看源码字符串）"

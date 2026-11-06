@@ -47,6 +47,13 @@ export interface CitationResult {
   search_query?: string
   scanned_at: string
   error_message?: string
+  /** 后端方法学说明（单平台 data 与全平台 results 元素均会下发） */
+  methodology?: {
+    method: string
+    source: string
+    confidence: string
+    note?: string
+  }
 }
 
 // 引用汇总
@@ -89,15 +96,62 @@ export interface CitationStats {
 // API 函数
 // =============================================================================
 
-/**
- * 引用检测 - 单平台或全平台
- */
-export function checkCitation(data: {
+// =============================================================================
+// 引用检测（POST /citation/check）—— 设计文档 §4 契约
+// =============================================================================
+
+/** 档位标记：后端按 QuotaInfo.subject.plan 归一后回填 */
+export type CitationTierApplied = 'free' | 'paid'
+
+export interface CitationCheckRequest {
   content: string
   title?: string
+  /** 兼容字段（单值），等价于 platforms=[platform]；platforms 优先 */
   platform?: string
+  /** 新增字段（设计文档 §4.1）：空数组等同不传（= 全平台） */
+  platforms?: string[]
   keywords?: string[]
-}) {
+}
+
+/** 单平台检测结果 data（platforms 长度为 1） */
+export interface CitationCheckSingleData extends CitationResult {
+  source_type?: string
+  verification_status?: 'observed' | 'unsupported'
+  claim_level?: string
+  platform_capability?: { supports_citation_check: boolean }
+  /** 后端实际检测的平台数（§4.2 新增） */
+  total_platforms_checked?: number
+  /** 后端解析后的有效平台集（§4.2 新增） */
+  effective_platforms?: string[]
+  /** 后端最终应用的档位（§4.2 新增） */
+  tier_applied?: CitationTierApplied
+}
+
+/** 全平台 / 多平台检测结果 data（summary + results） */
+export interface CitationCheckAllData {
+  honesty_notice?: Record<string, unknown>
+  summary?: CitationSummary
+  results: CitationResult[]
+  total_platforms_checked?: number
+  effective_platforms?: string[]
+  tier_applied?: CitationTierApplied
+}
+
+export type CitationCheckData = CitationCheckSingleData | CitationCheckAllData
+
+export interface CitationCheckResponse {
+  success: boolean
+  message?: string
+  data: CitationCheckData
+}
+
+/**
+ * 引用检测 - 单平台或全平台
+ *
+ * 免费档：platforms 只允许 1 个（后端强制，≥2 个返回 400 FREE_TIER_SINGLE_PLATFORM）；
+ * 付费档：platforms 为空 = 全平台，或传子集。
+ */
+export function checkCitation(data: CitationCheckRequest): Promise<CitationCheckResponse> {
   return service.post('/citation/check', data)
 }
 

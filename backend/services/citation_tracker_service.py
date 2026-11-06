@@ -21,7 +21,27 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
-# AI 平台配置
+# 免费档可选平台白名单（5 选 1），与付费全平台集合解耦。
+# youcom/phind 不加入 AI_PLATFORMS，避免扩大付费档扫描范围。
+FREE_TIER_PLATFORMS = {
+    "perplexity": {"name": "Perplexity", "search_url": "https://www.perplexity.ai/", "supports_citation_check": False},
+    "youcom": {"name": "You.com", "search_url": "https://you.com/", "supports_citation_check": False},
+    "phind": {"name": "Phind", "search_url": "https://www.phind.com/", "supports_citation_check": False},
+    "kimi": {"name": "Kimi", "search_url": "https://kimi.moonshot.cn/", "supports_citation_check": False},
+    "metaso": {"name": "秘塔搜索", "search_url": "https://metaso.cn/", "supports_citation_check": False},
+}
+FREE_TIER_DEFAULT_PLATFORM = "perplexity"
+
+
+class UnknownCitationPlatformError(ValueError):
+    """平台标识不存在，禁止静默回落到豆包。"""
+
+    def __init__(self, platform: str):
+        self.platform = platform
+        super().__init__(f"不支持的平台: {platform}")
+
+
+# AI 平台配置（付费档全平台全集；键数不得因免费档白名单而变化）
 AI_PLATFORMS = {
     "doubao": {
         "name": "豆包",
@@ -147,15 +167,33 @@ class CitationTracker:
     使用 Jina AI Reader API 来检测内容是否被 AI 平台引用。
     """
 
-    def __init__(self, jina_api_key: Optional[str] = None):
+    def __init__(
+        self,
+        jina_api_key: Optional[str] = None,
+        platform_scope: Optional[Dict[str, Dict[str, Any]]] = None,
+    ):
         """
         初始化引用追踪器
-        
+
         Args:
             jina_api_key: Jina AI API Key（可选，用于更好的内容提取）
+            platform_scope: 平台集合（可选）。默认 None 表示沿用付费全平台 AI_PLATFORMS；
+                            如需限定范围（如免费档白名单）由调用方显式传入，服务层不感知档位。
         """
         self.jina_api_key = jina_api_key
-        self.platforms = AI_PLATFORMS
+        self.platforms = platform_scope if platform_scope is not None else AI_PLATFORMS
+
+    def resolve_platform_config(self, platform: str) -> Dict[str, Any]:
+        """解析平台配置。
+
+        先查本实例平台集合，再查免费档白名单（平台 id 只是结果标签，Jina 检索与平台无关）；
+        两处都查不到直接抛 UnknownCitationPlatformError —— 禁止静默回落到豆包。
+        """
+        config = self.platforms.get(platform) or FREE_TIER_PLATFORMS.get(platform)
+        if config is None:
+            raise UnknownCitationPlatformError(platform)
+        return config
+
 
     def _compute_content_hash(self, content: str) -> str:
         """计算内容哈希"""
@@ -224,8 +262,11 @@ class CitationTracker:
             
         Returns:
             CitationResult: 引用检测结果
+
+        Raises:
+            UnknownCitationPlatformError: 平台不在当前作用域与免费档白名单中（不再静默回落豆包）
         """
-        platform_config = self.platforms.get(platform, self.platforms["doubao"])
+        platform_config = self.resolve_platform_config(platform)
         
         # 提取或使用提供的关键词
         search_keywords = keywords or self._extract_keywords_from_content(content, title)
@@ -332,6 +373,51 @@ class CitationTracker:
             else:
                 raise Exception(f"Jina API error: {response.status_code}")
 
+    async def scan_platforms(
+        self,
+        content: str,
+        title: str = "",
+        keywords: Optional[List[str]] = None,
+        platform_ids: Optional[List[str]] = None,
+    ) -> List[CitationResult]:
+        """
+        扫描显式指定的平台列表（服务层不感知档位，由调用方解析出平台集合）。
+
+        Args:
+            content: 内容文本
+            title: 内容标题
+            keywords: 自定义关键词
+            platform_ids: 要扫描的平台 id 列表；None 表示扫描本实例的全部平台
+
+        Returns:
+            各平台的引用结果列表
+        """
+        if platform_ids is None:
+            platform_ids = list(self.platforms.keys())
+
+        tasks = [
+            self.check_citation(content, title, platform_id, keywords)
+            for platform_id in platform_ids
+        ]
+
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        citation_results = []
+        citation_error: Optional[BaseException] = None
+        for result in results:
+            if isinstance(result, CitationResult):
+                citation_results.append(result)
+            else:
+                # 平台未知 / 任务异常：向上抛出由路由层转 400/500，不静默吞掉
+                logger.error(f"Task failed: {result}")
+                if citation_error is None:
+                    citation_error = result
+
+        if citation_error is not None:
+            raise citation_error
+
+        return citation_results
+
     async def scan_all_platforms(
         self,
         content: str,
@@ -339,31 +425,23 @@ class CitationTracker:
         keywords: Optional[List[str]] = None
     ) -> List[CitationResult]:
         """
-        扫描所有支持 AI 平台
-        
+        扫描本实例的全部平台（付费档全平台语义）。
+
         Args:
             content: 内容文本
             title: 内容标题
             keywords: 自定义关键词
-            
+
         Returns:
             各平台的引用结果列表
         """
-        tasks = [
-            self.check_citation(content, title, platform_id, keywords)
-            for platform_id in self.platforms.keys()
-        ]
-        
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        
-        citation_results = []
-        for result in results:
-            if isinstance(result, CitationResult):
-                citation_results.append(result)
-            else:
-                logger.error(f"Task failed: {result}")
-        
-        return citation_results
+        return await self.scan_platforms(
+            content=content,
+            title=title,
+            keywords=keywords,
+            platform_ids=list(self.platforms.keys()),
+        )
+
 
     def get_supported_platforms(self) -> List[Dict[str, Any]]:
         """获取支持的 AI 平台列表"""

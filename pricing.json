@@ -339,15 +339,15 @@
     ],
     "by_plan": {
       "free": {
-        "geo_score": null,
+        "geo_score": 3,
         "website_audit": 1,
-        "keyword_expand": null,
+        "keyword_expand": 5,
         "ai_generation": 30,
-        "citation_check": null,
-        "geo_chat": null,
-        "technical_seo": null,
-        "eeat_analyze": null,
-        "agent_chat": null
+        "citation_check": 3,
+        "geo_chat": 10,
+        "technical_seo": 1,
+        "eeat_analyze": 2,
+        "agent_chat": 10
       },
       "pro": {
         "geo_score": -1,
