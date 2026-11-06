@@ -85,7 +85,7 @@ class TestContentRewritingRoutesIntegration:
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
         )
-        # ⭐ 显式返回 (client, app)：app 供 fixture 做 override 清理，⛔ 不摸私有 _transport
+        #  显式返回 (client, app)：app 供 fixture 做 override 清理，⛔ 不摸私有 _transport
         return client, app
 
     @pytest.fixture
@@ -189,7 +189,7 @@ class TestContentRewritingRoutesIntegration:
         codes = [lang["code"] for lang in data["data"]["languages"]]
         assert "zh" in codes and "en" in codes
 
-    # ⭐ P2 批次3 零鉴权改造：未提供身份 → 401（「鉴权生效」的可回归契约断言，
+    #  P2 批次3 零鉴权改造：未提供身份 → 401（「鉴权生效」的可回归契约断言，
     #   未来谁删了 Depends(get_current_user) 这条立刻红）——代表性 POST + GET。
     @pytest.mark.asyncio
     async def test_rewrite_unauthenticated_returns_401(self, unauth_client):

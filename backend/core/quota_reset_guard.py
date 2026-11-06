@@ -51,7 +51,7 @@ def check_reset_safety(
     db_type: str,                    # "sqlite" / "postgresql"
     alembic_version: Optional[str],  # 目标库 alembic_version（无版本表则 None/""）
     test_pg_url: Optional[str],      # AG_TEST_DATABASE_URL（无则 None）
-    current_pg_url: Optional[str] = None,  # ⭐ 当前目标库 URL（PG 时必填；防「test_url 指向别的库」攻击路径）
+    current_pg_url: Optional[str] = None,  #  当前目标库 URL（PG 时必填；防「test_url 指向别的库」攻击路径）
 ) -> None:
     """守卫判据。不满足抛 RuntimeError；满足无返回值。
 

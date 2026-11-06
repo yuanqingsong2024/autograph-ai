@@ -261,7 +261,7 @@ def test_check_and_raise_frozen_passes_machine_code_plan(org_id):
         _rq.PlanFrozenError = PlanFrozenError
         _cleanup_org(org_id)
 
-    # ⭐ 关键：check_and_raise 传给 PlanFrozenError 的 plan 必须是机器码（plan_id=free）
+    #  关键：check_and_raise 传给 PlanFrozenError 的 plan 必须是机器码（plan_id=free）
     assert captured.get("plan") == "free", (
         f"check_and_raise 冻结分支应传机器码 plan='free'（§24；改回 cn_plan=中文名会破坏两层语义），"
         f"实际 {captured.get('plan')!r}"

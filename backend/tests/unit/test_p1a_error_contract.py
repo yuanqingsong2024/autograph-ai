@@ -227,7 +227,7 @@ def test_quota_error_is_429_with_code(quota_p1_client):
 
 
 def test_resource_limit_does_not_reuse_429_handler(limit_error_client):
-    """⭐ 独立 403 handler（口径反转核心风险点）：网站超限不得复用 429 的 quota_exceeded_handler。
+    """ 独立 403 handler（口径反转核心风险点）：网站超限不得复用 429 的 quota_exceeded_handler。
 
     断言：状态码 403（不是 429）；响应体结构仍含 code/message/details
     （复用既有统一错误机制，不新造）。
@@ -341,7 +341,7 @@ def test_seat_limit_error_is_403(seat_limit_error_client):
 
 
 def test_free_publish_rejected_is_429_not_500(free_publish_quota_client):
-    """⭐ 免费版尝试发布 → 429 PLAN_QUOTA_EXCEEDED（**不是 500**）
+    """ 免费版尝试发布 → 429 PLAN_QUOTA_EXCEEDED（**不是 500**）
 
     free.max_publish_per_month=0（Daniel 定稿）：免费版不能发布是正确行为，
     但状态码必须是 429（频次型），绝不能是 500 系统错误——防「商业限制被报成系统故障」回归。

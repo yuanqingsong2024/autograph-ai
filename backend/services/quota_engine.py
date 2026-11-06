@@ -472,7 +472,7 @@ class QuotaEngine:
             }
 
         # ---- B 形态：DB 权威判定（quota_usage 当月累计 vs plan limit）----
-        # ⭐ 所有路径（memory/redis）在表可用时都以 DB 为判定权威源——这是
+        #  所有路径（memory/redis）在表可用时都以 DB 为判定权威源——这是
         # AC-33 硬语义 2（缓存丢数后判定仍用 DB 者，宁严勿松）的结构性保证；
         # 缓存（memory/redis）只作读加速，失败可由 DB 幂等重建。AC-43 已让
         # 测试 reset 清表，P0 旧测试"从 0 开始"语义得到隔离保障。

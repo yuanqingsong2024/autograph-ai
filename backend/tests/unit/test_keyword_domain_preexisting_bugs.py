@@ -525,7 +525,7 @@ def test_mcp_group_tool_reports_actual_group_count():
 # 断言范式（§183）：先成功抬基线到 1 → 触发异常（走端点内 except 手动 refund +
 #     依赖退出 refund 叠加路径）→ 断言配额净变化 = 0（回到基线，不是 0）。
 # ⛔ 不断言 engine.refund 调用次数（实现细节）—— 断言可观测配额净变化 = 行为判据。
-# ⭐ 修复前（无 _refunded）这些用例净变化 = -1（双退）→ 变异红。
+#  修复前（无 _refunded）这些用例净变化 = -1（双退）→ 变异红。
 
 # 共享 builder：构造「已鉴权 + 内存配额 + 抬限额」的最小 app（照 fanout_client 范式）
 def _mk_user(suffix: int) -> dict:

@@ -246,7 +246,7 @@ class TestContentOptimizationRoutesIntegration:
         assert body.get("error_code") == "PLAN_LIMIT_EXCEEDED", (
             f"顶层 error_code 应为 PLAN_LIMIT_EXCEEDED：{body}"
         )
-        # ⭐ 形态分流断言（§66/§62.8）：403 = RFC7807 形态（有 detail + details + 顶层 data）；
+        #  形态分流断言（§66/§62.8）：403 = RFC7807 形态（有 detail + details + 顶层 data）；
         # 429 频次型 = 扁平（只有顶层 data、无 detail）——两形态并存是合法契约
         assert "detail" in body and "details" in body, (
             f"403 资源总量型应为 RFC7807 形态（含 detail+details）：{sorted(body.keys())}"

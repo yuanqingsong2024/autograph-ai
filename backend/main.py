@@ -220,11 +220,11 @@ async def lifespan(app: FastAPI):
     )
 
     # P2 批次 2 丙（架构 §17.4.1-b）：历史库缺列自愈（无条件执行，先于 create_all）
-    # ⭐ 必须在 create_all 之前：否则 create_all 按当前模型建出带新列的表 →
+    #  必须在 create_all 之前：否则 create_all 按当前模型建出带新列的表 →
     #    ensure_schema 永远判「列已存在」→ 自愈形同虚设；
-    # ⭐ 必须在 rebuild_cache_from_db 之前：缓存重建读 quota_usage / saved_keywords，
+    #  必须在 rebuild_cache_from_db 之前：缓存重建读 quota_usage / saved_keywords，
     #    历史库缺列会导致重建失败；
-    # ⭐ 生产环境也必须生效（历史库 = 生产库）→ 不放 development/testing 分支。
+    #  生产环境也必须生效（历史库 = 生产库）→ 不放 development/testing 分支。
     # db_manager 来自模块级 :135（同一份，勿重复局部 import 造成遮蔽）
     from backend.core.schema_bootstrap import ensure_schema
 

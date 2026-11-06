@@ -114,7 +114,7 @@ def test_a_layer_positive_flow(gsc_app, monkeypatch, a_layer_env, no_redirect_cl
         r2 = client.get(
             "/api/v1/gsc/callback",
             params={"code": "code-x", "state": state},
-            headers=_cookie_header(fp),  # ⭐ 显式 header：正确 HMAC cookie
+            headers=_cookie_header(fp),  #  显式 header：正确 HMAC cookie
         )
     assert r2.status_code == 302, f"正向应 302（A 层通过），实际 {r2.status_code}"
     assert "state" not in r2.headers.get("location", "")
@@ -133,7 +133,7 @@ def test_a_layer_tampered_cookie_400(gsc_app, monkeypatch, a_layer_env, no_redir
         r2 = client.get(
             "/api/v1/gsc/callback",
             params={"code": "code-x", "state": state},
-            headers=_cookie_header(tampered),  # ⭐ 显式 header：篡改值
+            headers=_cookie_header(tampered),  #  显式 header：篡改值
         )
     assert r2.status_code == 400, f"篡改 cookie 应 400，实际 {r2.status_code}"
 
@@ -164,7 +164,7 @@ def test_a_layer_sha256_cookie_400(gsc_app, monkeypatch, no_redirect_client_fact
         r2 = client.get(
             "/api/v1/gsc/callback",
             params={"code": "code-x", "state": state},
-            headers=_cookie_header(sha),  # ⭐ 显式 header：SHA256 伪造
+            headers=_cookie_header(sha),  #  显式 header：SHA256 伪造
         )
     assert r2.status_code == 400, f"SHA256(state) 伪造应 400，实际 {r2.status_code}"
 
@@ -182,7 +182,7 @@ def test_a_layer_cross_state_cookie_400(gsc_app, monkeypatch, a_layer_env, no_re
         r2 = client.get(
             "/api/v1/gsc/callback",
             params={"code": "code-x", "state": state_b},  # B 的 state
-            headers=_cookie_header(fp_a),  # ⭐ 显式 header：A 的 cookie
+            headers=_cookie_header(fp_a),  #  显式 header：A 的 cookie
         )
     assert r2.status_code == 400, f"跨 state 挪用 cookie 应 400，实际 {r2.status_code}"
 

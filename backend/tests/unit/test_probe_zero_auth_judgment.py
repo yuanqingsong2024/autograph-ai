@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """零鉴权探针判据自身回归用例（§185/§187/§195 口径）。
 
-⭐ 目的：防「判据写窄」再发生（编排方第 17 次自我订正教训：AST 判据只认
+ 目的：防「判据写窄」再发生（编排方第 17 次自我订正教训：AST 判据只认
 get_current_user ⇒ 漏检 42 条级，实跑 95 vs 51 假阳 44）。
 
 判据单点 = scripts/probe_zero_auth_runtime.py（probe）；
@@ -64,7 +64,7 @@ def _dep(dep_fn):
     "require_owner",
 ])
 def test_auth_deps_are_recognized(name):
-    """⭐ 鉴权依赖名全集合（§185④）—— 漏一个就多一批假阳。
+    """ 鉴权依赖名全集合（§185④）—— 漏一个就多一批假阳。
 
     若有人把判据写窄（只认 get_current_user）⇒ 本用例红（get_admin_user 等
     被错判为零鉴权 ⇒ 真零鉴权数字虚高）—— 防「判据写窄」回归。
@@ -89,7 +89,7 @@ def test_auth_deps_are_recognized(name):
     "get_metrics_service",
 ])
 def test_non_auth_deps_are_excluded(name):
-    """⭐ 非鉴权依赖必须排除（§181③ 根因①）—— Depends(get_version_service)
+    """ 非鉴权依赖必须排除（§181③ 根因①）—— Depends(get_version_service)
     不得被算作「有鉴权」。
     """
     def _dep_fn():
@@ -125,7 +125,7 @@ def test_read_method_optional_counts_as_auth(method):
 
 
 def test_require_star_prefix_is_auth():
-    """⭐ require_* 前缀依赖一律视为鉴权（防未来新增 require_xxx 被漏判）。"""
+    """require_* 前缀依赖一律视为鉴权（防未来新增 require_xxx 被漏判）。"""
     for name in ("require_billing_admin", "require_org_owner"):
         assert probe.is_auth(name), f"{name}（require_* 前缀）应判为鉴权"
 
@@ -162,12 +162,12 @@ def test_dep_object_identity_distinguishes_same_name():
     - gsc_auth.py:58 的：签名里【没有任何 Depends】⇒ 恒 return 1 ⇒ 假依赖
     - usage_and_cost.py:62 的：包着 get_current_user_optional ⇒ 真 optional
 
-    ⭐ 只按「依赖名」判 ⇒ 两者都算「有鉴权」⇒ 语义全错。
+     只按「依赖名」判 ⇒ 两者都算「有鉴权」⇒ 语义全错。
     ⚠️ 当前 HEAD（@backend §230 读-G 修复后）：
       - gsc_auth 假依赖已删除（:103 注释）；
       - usage_and_cost 已全部改 `Depends(get_current_user)`（0 处 optional/id 残留）
       ⇒ §193 的「同名不同义」实证对象已不复存在（被 @backend 根治）。
-    ⭐ 但【判据形态】仍需守护：用「构造假依赖 vs 真 optional 包」模拟 §193
+     但【判据形态】仍需守护：用「构造假依赖 vs 真 optional 包」模拟 §193
     场景，验证 _wraps_optional 能按【依赖对象身份】区分两者（防未来回归）。
     """
     # 构造「假依赖」：签名无任何 Depends（模拟 gsc_auth 旧假 get_current_user_id）
@@ -184,7 +184,7 @@ def test_dep_object_identity_distinguishes_same_name():
                               "get_current_user_optional", _optional_stub))),
     ])
 
-    # ⭐ 对象身份判据：假依赖「没包 optional」→ False；真 optional 包 → True
+    #  对象身份判据：假依赖「没包 optional」→ False；真 optional 包 → True
     assert probe._wraps_optional(_fake_id) is False, \
         "假依赖签名无 Depends(optional) → 不应判为 optional 包"
     try:

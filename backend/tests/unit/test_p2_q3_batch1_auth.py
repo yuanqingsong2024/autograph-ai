@@ -150,7 +150,7 @@ def test_org_mismatch_is_403_not_401_not_500(batch1_app, org_seed):
     # 若路由做组织校验，应 403；此处验证「不 401、不 500」两类误判被排除）
     client_b = _authed(batch1_app, org_seed["ub"], org_id=org_seed["org_b"])
     resp = client_b.get("/api/v1/content-rewriting/styles")
-    # ⭐ 本批路由为「登录即可访问」的用户级端点；核心边界 = 不能 401 / 不能 500。
+    #  本批路由为「登录即可访问」的用户级端点；核心边界 = 不能 401 / 不能 500。
     #    （组织级 ownership 校验在 delete/update 路由（决策 18），跨组织见用例三）
     assert resp.status_code in (200, 403), (
         f"已登录用户访问批1路由：应 200（用户级）或 403（组织级拒绝），"

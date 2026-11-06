@@ -366,7 +366,7 @@ async def test_ac40_rebuild_in_real_event_loop():
         # 模拟「重启」：全新引擎（内存空，等价新进程）
         engine = QuotaEngine(redis_enabled=False, environment="development")
 
-        # ⭐ 在真实事件循环内 await 重建（非同步 asyncio.run —— 那会假绿/崩）
+        #  在真实事件循环内 await 重建（非同步 asyncio.run —— 那会假绿/崩）
         n_back = await engine.rebuild_cache_from_db()
         assert n_back >= 1, f"重建应回填 key（AC-40），实际返回 {n_back}"
         # 防「断言碰巧对」：重建后 memory 缓存必须含该 subject 的 key

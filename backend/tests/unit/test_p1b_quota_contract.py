@@ -418,14 +418,14 @@ def test_production_app_quota_rejected_403():
     # RFC7807 形态：status = HTTP 数字状态码；且不得有扁平 "error" 嵌套容器
     assert "error" not in body, f"不得出现扁平 error 容器（RFC7807 顶层 error_code 形态）：{body}"
     data = body.get("data", {})
-    # ⭐ §141.5 口径：本测试为固定 403 档（resp.status_code == 403 已断言）→ 7 键基线
+    #  §141.5 口径：本测试为固定 403 档（resp.status_code == 403 已断言）→ 7 键基线
     # （quota_type/limit/current/reset_at/plan/plan_id/upgrade_url）+ 403 独有
     # contact_sales；429 档无 contact_sales 由门禁/端到端覆盖
     expect_keys = ("quota_type", "limit", "current", "reset_at", "plan", "plan_id",
                    "upgrade_url", "contact_sales")
     for field in expect_keys:
         assert field in data, f"响应体 data 缺 {field}（403 档 7 键基线 + contact_sales）：{body}"
-    # ⭐ reset_at 非空且可解析 ISO（PM 决策 25）
+    #  reset_at 非空且可解析 ISO（PM 决策 25）
     import datetime as _dt
     assert data.get("reset_at"), f"reset_at 应非空：{data}"
     _dt.date.fromisoformat(str(data["reset_at"])[:10])
@@ -519,9 +519,9 @@ def test_production_app_contract_exceptions_end_to_end():
                     assert data.get("plan_id") == exp_mc, f"{pathname} plan_id：{data}"
                 elif exp_no_pkg:
                     # noorg / identity：无套餐语义（用户未加入组织/缺身份）
-                    # ⭐ 异常对象 details 层 plan/plan_id = 空（_build_error_details(qt,0,0,"","")）
+                    #  异常对象 details 层 plan/plan_id = 空（_build_error_details(qt,0,0,"","")）
                     #   → §2643：PLAN_NO_ORG 不生成升级按钮，无套餐概念。
-                    # ⭐ 响应体 data 层：from_error 对空 plan_id 的兜底 = free（§59.5：
+                    #  响应体 data 层：from_error 对空 plan_id 的兜底 = free（§59.5：
                     #   _plan_id = details.plan_id or details.plan or "free"）→
                     #   data.plan=免费版 / data.plan_id=free 是【当前实现的合法行为】。
                     # → 断言分层：data 层免兜底 free；details 层空串（两层语义）。
@@ -544,12 +544,12 @@ def test_production_app_contract_exceptions_end_to_end():
                     assert body.get("details", {}).get("plan") == data["plan_id"] == exp_mc, (
                         f"{pathname} details.plan 应机器码（§24）：{body}"
                     )
-                # ⭐ 形态断言（第 10 道门禁唯一有效判据，§92.5）
+                #  形态断言（第 10 道门禁唯一有效判据，§92.5）
                 if expect_status == 429:
                     assert "detail" not in body and "details" not in body, "429 = 扁平形态（无 detail/details 容器）"
                 else:
                     assert "detail" in body and "details" in body, "403/401 = RFC7807 形态（须有 detail/details）"
-                # ⭐ §141.5：reset_at 非空 ISO + contact_sales 分档（403 有 / 429 必须键不存在）
+                #  §141.5：reset_at 非空 ISO + contact_sales 分档（403 有 / 429 必须键不存在）
                 import datetime as _dt
                 assert data.get("reset_at"), f"{pathname} reset_at 应非空：{data}"
                 _dt.date.fromisoformat(str(data["reset_at"])[:10])

@@ -148,7 +148,7 @@ async def client():
     """
     app = FastAPI()
     app.include_router(data_collection.router, prefix="/api/v1/data-collection")
-    # ⭐ 已鉴权：覆盖 get_current_user（合法身份）。
+    #  已鉴权：覆盖 get_current_user（合法身份）。
     # ⚠️ 该文件的 import 是 try/except 双路径：conftest 把 backend/ 注入 sys.path 后
     #    命中 `from middleware.auth_middleware import get_current_user`（裸路径，与
     #    backend.middleware.auth_middleware 不是同一函数对象）⇒ 必须 override

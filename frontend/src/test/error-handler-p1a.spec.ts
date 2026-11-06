@@ -354,7 +354,7 @@ describe("P2 · 任务 L 冻结态 UI 表达", () => {
 });
 
 describe("P2 · 任务 J 两形态响应兼容（运行时行为为主判据）", () => {
-  // ⭐ 主判据 = 运行时行为断言（§86.2/§99.3 铁律）：
+  //  主判据 = 运行时行为断言（§86.2/§99.3 铁律）：
   // 喂 429 扁平响应（顶层只有 error_code + data，无 detail、无 details 容器）
   // → 通知的配额文案必须来自顶层 data 字段，不能是 undefined/空
   it("429 扁平响应：配额文案来自顶层 data（无 detail/details 也能读全）", () => {
@@ -415,7 +415,7 @@ describe("P2 · 任务 J 两形态响应兼容（运行时行为为主判据）"
     expect(n?.message).not.toContain("undefined");
   });
 
-  // ⭐ 辅助判据（仅补充，不承担主判定）：源码不硬编码 details 读取路径。
+  //  辅助判据（仅补充，不承担主判定）：源码不硬编码 details 读取路径。
   // 相对 process.cwd() 解析路径（CI 可移植），失败仅告警不由它定生死
   it("（辅助）源码中 quotaData 统一赋值自顶层 data", async () => {
     const src = await import("node:fs").then((fs) =>

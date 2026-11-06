@@ -50,7 +50,7 @@ async def client():
     """
     app = FastAPI()
     app.include_router(publishing.router, prefix="/api/publishing")
-    # ⭐ 已鉴权：覆盖 get_current_user（合法身份），与路由内 Depends 同一函数对象
+    #  已鉴权：覆盖 get_current_user（合法身份），与路由内 Depends 同一函数对象
     from backend.middleware.auth_middleware import get_current_user
     app.dependency_overrides[get_current_user] = lambda: {
         "id": 7, "username": "publisher", "email": "publisher@example.com",
