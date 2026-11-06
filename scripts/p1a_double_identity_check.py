@@ -30,7 +30,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# ⭐ 仓库根入 sys.path[0]：生产方式等价定位（uvicorn 也是把仓库根放在导入路径上）。
+#  仓库根入 sys.path[0]：生产方式等价定位（uvicorn 也是把仓库根放在导入路径上）。
 # 脚本文件执行时 sys.path[0] = scripts/ 目录而非仓库根，⛔ 不显式加入则
 # `import backend.main` 必然 ModuleNotFoundError（正向假红于 PRE_IMPORT_FAILED）。
 # 注意这是把【仓库根】加入（backend.* 可解析），与 conftest 把 【backend/】加入
@@ -41,7 +41,7 @@ if str(REPO_ROOT) not in sys.path:
 
 
 def main() -> int:
-    # ⭐ 必须先清掉当前脚本被当作 `core` 顶层包导入的可能残留。
+    #  必须先清掉当前脚本被当作 `core` 顶层包导入的可能残留。
     # 本脚本不 import 任何 core.*，仅防御性记录基线。
     # （无操作占位：真正判据在下方 import backend.main 之后）
 

@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """第 ⑮ 道门禁的【独立行为级复核探针】（指挥官自建）。
 
-⭐⭐⭐ 为什么要独立于 `p1a_deploy_preflight_check.py` 的 `--self-test`：
+◉ 为什么要独立于 `p1a_deploy_preflight_check.py` 的 `--self-test`：
 - `--self-test` 由 @backend 自己写、自己跑 ⇒ ⛔ 若他删掉某个判据又顺手把
   `self_test` 的期望值改成对应走向，`--self-test` 仍然全绿 ⇒ **假绿**。
 - 本探针【不读他的 self_test】，而是**自己构造对抗输入**、直接调用判据入口，
   断言「对抗组必须判红、正例必须判绿、密钥明文不得外泄」。
 - ⇒ **删判据 ⇒ 对抗组转绿 ⇒ 本探针判红 ⇒ 门禁拦住**（双向鉴别力）。
 
-⭐⭐ 与判据脚本的契约（@backend 需保证，g195 补充口径）：
+● 与判据脚本的契约（@backend 需保证，g195 补充口径）：
 - 判据脚本必须暴露 `check_values(vals: dict) -> (bool, list[str])`
 - `vals` 的键是环境变量名；返回 `(是否全通过, 红项文本列表)`
 - 红项文本里 ⛔ 不得出现密钥明文
@@ -18,7 +18,7 @@
     python scripts/p1a_deploy_preflight_probe.py [--script <path>]
     --script 用于变异测试（对脚本副本注入缺陷，验证本探针能抓到）
 
-⭐⭐ 退出码：0 = 通过；1 = 失败（打印 ❌ 明细）。
+● 退出码：0 = 通过；1 = 失败（打印 ❌ 明细）。
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from typing import Any
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCRIPT = PROJECT_ROOT / "scripts" / "p1a_deploy_preflight_check.py"
 
-# ⭐⭐ 对抗组：每一组都必须判红。缺任何一条判据 ⇒ 至少一组转绿 ⇒ 探针判红。
+# ● 对抗组：每一组都必须判红。缺任何一条判据 ⇒ 至少一组转绿 ⇒ 探针判红。
 ADVERSARIAL_CASES: list[tuple[str, dict[str, str]]] = [
     (
         "缺 GSC_FRONTEND_BASE ⇒ 必须判红（缺则 302 落后端域 ⇒ 前端 404 且不报错）",
@@ -75,7 +75,7 @@ ADVERSARIAL_CASES: list[tuple[str, dict[str, str]]] = [
     ),
 ]
 
-# ⭐⭐ 正例组：必须判绿（防止「永远判红」的探针自身无鉴别力）
+# ● 正例组：必须判绿（防止「永远判红」的探针自身无鉴别力）
 POSITIVE_CASE = (
     "三值齐全且异 host ⇒ 必须判绿",
     {
@@ -85,7 +85,7 @@ POSITIVE_CASE = (
     },
 )
 
-# ⭐⭐ 密钥明文哨兵：判红文本里出现它 ⇒ A4 违规
+# ● 密钥明文哨兵：判红文本里出现它 ⇒ A4 违规
 SECRET_SENTINEL = "S3CR3T_SENTINEL_VALUE_MUST_NOT_LEAK_9f3a"
 
 
@@ -161,9 +161,9 @@ def main() -> int:
             print(f"         首条红因：{str(reds[0]).splitlines()[0]}")
 
     # ⑤ 密钥明文不外泄（把哨兵塞进 secret，对抗组判红文本里不得出现）
-    # ⭐⭐ 两条路径都要测：
+    # ● 两条路径都要测：
     #   ① 长度不足分支（短哨兵）—— 判红文本里不得出现短哨兵
-    #   ② 长度充足分支（长哨兵）—— ⭐⭐ 若判据实现里把 secret 拼进任何一条红因文本
+    #   ② 长度充足分支（长哨兵）—— ● 若判据实现里把 secret 拼进任何一条红因文本
     #      （哪怕是「同 host」这种与 secret 无关的红项），都会泄漏 ⇒ 必须抓到
     short_sentinel = "SHORT9f3a"
     long_sentinel = SECRET_SENTINEL  # 长度 ≥ 32 ⇒ 走「secret 合法」路径
@@ -172,8 +172,8 @@ def main() -> int:
         leak_vals = {
             "API_BASE_URL": "https://backend.example.com",
             "GSC_STATE_HMAC_SECRET": sentinel,
-            # ⭐⭐ 故意让 frontend 与后端同 host ⇒ 触发「与 secret 无关」的红项
-            # ⭐⭐ 若实现把 secret 值塞进全局摘要/红项列表 ⇒ 此路径会泄漏
+            # ● 故意让 frontend 与后端同 host ⇒ 触发「与 secret 无关」的红项
+            # ● 若实现把 secret 值塞进全局摘要/红项列表 ⇒ 此路径会泄漏
             "GSC_FRONTEND_BASE": "https://backend.example.com",
         }
         try:

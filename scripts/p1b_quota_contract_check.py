@@ -75,7 +75,7 @@ def read(path: Path) -> str:
 def class_body(src: str, cls_name: str) -> str:
     """取某个 class 定义的完整源码块。
 
-    ⭐ 必须用 ast 的 end_lineno 精确取范围。
+     必须用 ast 的 end_lineno 精确取范围。
        早期实现按「下一个 top-level def/class」切分 → 会把 `__init__` 方法体整个切掉
        （class 体里的缩进代码不是 top-level）→ 扫描 `self.message = ...` 永远扫不到
        → **假阴性**。
@@ -117,10 +117,10 @@ def plan_names_cn_defs() -> list:
 def fstring_vars(node) -> set:
     """收集一个 f-string 表达式节点里用到的所有变量名。
 
-    ⭐ 直接在**原 AST 节点**上遍历，不把源码片段重新 parse。
+     直接在**原 AST 节点**上遍历，不把源码片段重新 parse。
        原因：隐式拼接的 f-string（多行相邻字面量）经 get_source_segment 取出后
        含换行/引号，重新 parse 会拆散 JoinedStr → 变量名全丢（实测 vars=set()）。
-    ⭐ 必须递归展开 BoolOp / IfExp —— 否则 `{plan or '当前'}` 会漏检
+     必须递归展开 BoolOp / IfExp —— 否则 `{plan or '当前'}` 会漏检
        （`plan` 包在 BoolOp 里，不是裸 Name）。
     """
     names = set()
@@ -307,7 +307,7 @@ def main() -> int:
             failures.append("org_context.py 语法错误")
             tree = None
         if tree:
-            # ⭐⭐ 关键区分（防假阳性，指挥官 2026-10-28 自测发现）：
+            # ● 关键区分（防假阳性，指挥官 2026-10-28 自测发现）：
             #   「归属链不可解」= organization_members 首选 + users.organization_id
             #    回落**都落空**后的**函数级** return None（这才是决策 25 的对象）。
             #   而 except 块里的 return None 是**另一回事**：
@@ -353,7 +353,7 @@ def main() -> int:
                 lo = max(0, last_ret.lineno - 11)
                 window = "\n".join(lines[lo:last_ret.lineno])
                 lv = re.search(r"logger\.(debug|info|warning|warn|error|critical)\s*\(", window)
-                # ⭐ 结构化字段的三种合法写法都要认：
+                #  结构化字段的三种合法写法都要认：
                 #   ① logger.warning("...", extra={"user_id": uid, "reason": "ambiguous_org"})
                 #   ② logger.warning("... user_id=%s reason=%s", uid, "ambiguous_org")
                 #   ③ logger.warning(f"... user_id={uid} reason=ambiguous_org")

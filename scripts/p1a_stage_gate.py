@@ -386,7 +386,7 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
     guard_500 = int(runtime.get("anon_guard_500_count", 0))
     in_business = int(runtime.get("anon_in_business_count", 0))
 
-    # ⭐ §201.5 串号结构断言：GSC 路由层必须按 user_id 取凭据（恒等式 == 0）。
+    #  §201.5 串号结构断言：GSC 路由层必须按 user_id 取凭据（恒等式 == 0）。
     #   只断匿名可达抓不住串号（匿名不可达 ≠ 已登录路径不串号）⇒ 单独结构判据。
     gsc_rc, gsc_out = _run(
         [str(PYTEST), "scripts/probe_gsc_cred_user_scoped.py"], PROJECT_ROOT
@@ -404,7 +404,7 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         gsc_violations = -1
     gsc_ok = gsc_violations == 0
 
-    # ⭐ §219/§223 假依赖探针兜底（判据②）：FAKE 依赖（名字像鉴权、实现不判身份）
+    #  §219/§223 假依赖探针兜底（判据②）：FAKE 依赖（名字像鉴权、实现不判身份）
     #    【不作为有效鉴权】—— 静态 AST 扫描器只认名字，会把它算作「有鉴权」⇒ 假绿。
     #    例：gsc_auth.py 旧 get_current_user_id 恒返 1（§230 已删）；现 FAKE 应为 0。
     fake_rc, fake_out = _run(
@@ -440,7 +440,7 @@ def gate_zero_auth_regression() -> tuple[bool, str]:
         f"AI_PROVIDERS_ANON_401(probe_anon_reachability)={ai_provider_guarded}; "
         f"FAKE_DEPS(probe_fake_deps)={fake_count}"
     )
-    # ⭐ 决策 51：C1/C2/C3 500 三分降为监控清单（列出、不断言）；结构性
+    #  决策 51：C1/C2/C3 500 三分降为监控清单（列出、不断言）；结构性
     #   GUARD_DEP_VIOLATION == 0 为主判据，且必须有覆盖面（guards_seen 非空）。
     if static_pending or runtime_pairs or intersection or gvi or guards_seen == 0 or not gsc_ok or not ai_provider_guarded or not fake_ok:
         return False, detail
@@ -467,7 +467,7 @@ def gate_p1b_quota_contract() -> tuple[bool, str]:
     rc, out = _run([str(PYTEST), "scripts/p1b_quota_contract_check.py"], PROJECT_ROOT)
     if rc == 0:
         return True, "频次型单一模板 / 机器码不泄漏 / 归属链 WARNING 口径均符合"
-    # ⭐ 只取**结论段**的失败条目。
+    #  只取**结论段**的失败条目。
     #   上方各检测节的 "   ▸ xxx:ClassName" 是子项明细（缩进后同样以 ▸ 开头），
     #   直接全文匹配会重复计数（实测 5 项 vs 实际 3 项）。
     #   结论段以「❌ 发现 N 项」开头，失败条目紧随其后的 "   ▸ " 行。
@@ -551,14 +551,14 @@ def gate_p1b_contract_handler() -> tuple[bool, str]:
        指挥官只接编排（见速查表 §86.4）→ 判定逻辑的改动由 @qa 提交】。
     ⚠️⚠️⚠️ 【⚠️ 已知局限（指挥官 2026-10-28 实跑 5 次变异取证，§86.2）：
        当前第 ⑩ 道 = 【静态检测】，其判据[3] 读【函数体源码文本】→
-       ⭐⭐⭐ 扁平 JSONResponse 的源码里同样含 "data"/"error_code" 字面量 →
-       ⭐⭐⭐ 原理上无法区分 RFC7807 与扁平 → ⭐⭐⭐ 在【干净基线】上注入扁平版，
+       ◉ 扁平 JSONResponse 的源码里同样含 "data"/"error_code" 字面量 →
+       ◉ 原理上无法区分 RFC7807 与扁平 → ◉ 在【干净基线】上注入扁平版，
        门禁仍 GATE_EXIT=0 全绿（纯形态逃逸，无其他红掩盖）→ 收口判据 ① 尚未达成 ✅】
-    ⚠️⚠️⚠️ 【⭐⭐⭐ 因此本函数额外做一项【只读诚实性检查】（不改 @qa 的脚本）：
+    ⚠️⚠️⚠️ 【◉ 因此本函数额外做一项【只读诚实性检查】（不改 @qa 的脚本）：
        读第 ⑩ 道脚本源码，检测它是否【走生产 app 做运行时行为判定】
        （标志：含 TestClient / backend.main / m.app）→
-       ⭐ 若为纯静态（无上述标志）→ 在汇总文案里【显式标注「静态检测 · 未证明能抓住扁平版」】，
-       ⭐ 避免下游把「门禁全绿」误读为「门禁有效」（§86.5 收口判据 ①）】
+        若为纯静态（无上述标志）→ 在汇总文案里【显式标注「静态检测 · 未证明能抓住扁平版」】，
+        避免下游把「门禁全绿」误读为「门禁有效」（§86.5 收口判据 ①）】
     """
     rc, out = _run([str(PYTEST), "scripts/p1b_contract_handler_check.py"], PROJECT_ROOT)
     # ── 只读诚实性检查（不改第 ⑩ 道脚本本身）────────────────────────────
@@ -583,11 +583,11 @@ def gate_p1b_contract_handler() -> tuple[bool, str]:
             _warn = ("\n    ⚠️ 第 ⑩ 道当前为【纯静态检测】（未走生产 app 做运行时行为判定）"
                      "→ ⚠️ 已实跑 5 次变异：注入扁平版仍全绿（§86.2）"
                      "→ ⚠️ 【门禁全绿 ≠ 门禁有效】→ 收口判据 ① 尚未达成")
-    except Exception as _e:  # ⭐ 检查本身失败不得让门禁崩 → 只标注
+    except Exception as _e:  #  检查本身失败不得让门禁崩 → 只标注
         _warn = f"\n    ⚠️ 第 ⑩ 道诚实性检查未能完成（{type(_e).__name__}）→ 需人工确认"
     if rc == 0:
         if _warn:
-            # ⭐⭐⭐ 静态脚本跑绿 → 【不能】说「运行时行为均符合」（那是假话，§86.2）
+            # ◉ 静态脚本跑绿 → 【不能】说「运行时行为均符合」（那是假话，§86.2）
             return True, ("第 ⑩ 道静态检查通过（注册/状态码字面量/形态关键词）" + _warn)
         return True, ("契约异常 handler 运行时行为（形态/状态码/七字段/两层语义）均符合"
                       + _warn)
@@ -619,12 +619,12 @@ def gate_schema_bootstrap() -> tuple[bool, str]:
     - P2 批次 2「丙」修了一个**生产级缺陷**：历史库 `saved_keywords` 缺
       `organization_id` 列 → 4 个使用点报 `OperationalError: no such column`
       → Daniel 定的 free 档「5 关键词追踪」硬指标**无法计量**；
-    - ⭐⭐⭐ 自愈契约的关键语义 = 「**返回值空列表 = 无需变更**」
+    - ◉ 自愈契约的关键语义 = 「**返回值空列表 = 无需变更**」
       —— 这是幂等判据，也是「自愈有没有真的跑」的唯一可观测信号；
       一旦被破坏（改成永远返回空列表 / 只查列不执行 DDL / 篡改 alembic_version），
       历史库会**静默不再自愈** → 缺陷复发且**无任何报错**。
 
-    ⭐⭐⭐ 判据是【行为判定】（脚本内实现，指挥官自建）：
+    ◉ 判据是【行为判定】（脚本内实现，指挥官自建）：
     造一个**真的缺列**的历史库 → 跑真实 `ensure_schema(conn)` →
     断言 ① 返回非空且含 ADD COLUMN ② 列确实被加上 ③ 二次调用返回空列表
     ④ `alembic_version` 未被改动。
@@ -650,12 +650,12 @@ def gate_import_shadow() -> tuple[bool, str]:
     - P2 批次 2「丙」落地时，指挥官给的派单底本里写了
       `from backend.core.database_config import db_manager`，
       而 `backend/main.py` 的模块级【已经】import 了同名 `db_manager`；
-    - ⭐⭐⭐ Python 语义：**函数体内任何位置出现 `from X import Y`，Y 在【整个函数】内
+    - ◉ Python 语义：**函数体内任何位置出现 `from X import Y`，Y 在【整个函数】内
       即局部变量** → 重复 import 会把模块级同名变量变成未赋值 →
       `UnboundLocalError` → **生产 app 启动即崩**（实测 main.py:205 崩溃）；
-    - ⭐⭐⭐ 这个陷阱 **读代码看不出来**，⭐ 而且**它会从派单底本里被引进**。
+    - ◉ 这个陷阱 **读代码看不出来**， 而且**它会从派单底本里被引进**。
 
-    ⭐⭐⭐ 判据是【AST 级】（架构 §17.5，@architect 出规格）：
+    ◉ 判据是【AST 级】（架构 §17.5，@architect 出规格）：
     违规 = 函数内 import 了某名 + 该名在【本函数内被 Load 且 Load 早于 import 行】
     → 这才是 Python 真实的 UnboundLocalError 条件。
     ⛔ 禁「函数内有同名 import 就报红」→ 大量合法代码会被误报。
@@ -710,18 +710,18 @@ def gate_deploy_preflight() -> tuple[bool, str]:
     判据脚本：`scripts/p1a_deploy_preflight_check.py`（@backend 自建）。
     本道【只做调用 + 汇总】，判定逻辑在脚本内。
 
-    ⭐⭐⭐ 关键口径（A9，防假红）：
+    ◉ 关键口径（A9，防假红）：
     - 门禁环境【没有】API_BASE_URL / GSC_STATE_HMAC_SECRET / GSC_FRONTEND_BASE
       ⇒ ⛔ 绝不在门禁里跑「真实校验」（那会因本地缺变量而永久判红 ⇒ 假红噪音）。
     - 门禁只跑两件【不依赖生产凭据】的事：
       ① 判据脚本的 `--self-test`（纯内存构造，5 组走向 + 逐判据移除变异）
       ② 编排方自建的【独立行为级复核探针】`scripts/p1a_deploy_preflight_probe.py`
-         （⭐⭐ 不读脚本自己的 self_test ⇒ 防止「删判据又改期望值」的自证假绿）
-    - ⭐⭐ 真实校验走独立入口：部署前手动跑
+         （● 不读脚本自己的 self_test ⇒ 防止「删判据又改期望值」的自证假绿）
+    - ● 真实校验走独立入口：部署前手动跑
       `python scripts/p1a_deploy_preflight_check.py --env-file .env`（或直接读 env）
       ⇒ ⛔ 缺变量 ⇒ RC=1 ⇒ 上线前报红（这才是本脚本的真正用途）。
 
-    ⭐⭐ 探针由编排方自建（第 ⑮ 道配套），沿第 ⑪⑫⑬ 道先例。
+    ● 探针由编排方自建（第 ⑮ 道配套），沿第 ⑪⑫⑬ 道先例。
     """
     script = PROJECT_ROOT / "scripts" / "p1a_deploy_preflight_check.py"
     probe = PROJECT_ROOT / "scripts" / "p1a_deploy_preflight_probe.py"
@@ -747,28 +747,28 @@ def gate_deploy_preflight() -> tuple[bool, str]:
 
 
 def gate_migration_target() -> tuple[bool, str]:
-    """第 ⑯ 道门禁：迁移落库 URL 决策（⭐⭐ P0：DATABASE_URL 曾被完全忽略）。
+    """第 ⑯ 道门禁：迁移落库 URL 决策（● P0：DATABASE_URL 曾被完全忽略）。
 
-    ⭐⭐⭐ 背景（编排方第二十八节实跑取证）：
+    ◉ 背景（编排方第二十八节实跑取证）：
       - `backend/alembic/env.py` 的 URL 决策段原本 `DATABASE_TYPE` 默认 `sqlite`
         ⇒ Railway（只注入 `DATABASE_URL`）的生产 `alembic upgrade head`
         把迁移写进容器内 SQLite 文件，**RC=0 全绿但线上 schema 一行没变**。
       - 应用侧 `backend/core/database_config.py` 同源同病 ⇒ 迁移落 PG / 应用读 SQLite
         ⇒ 应用看不到新列（**只修一半比不修更糟**）。
 
-    ⭐⭐⭐ 本道的判据是【编排方自建】的独立探针
+    ◉ 本道的判据是【编排方自建】的独立探针
     `scripts/p1a_migration_target_probe.py`：
-      - ⭐⭐ **不读** 被测者（`env.py` / `database_config.py`）的任何 `--self-test`
+      - ● **不读** 被测者（`env.py` / `database_config.py`）的任何 `--self-test`
         或断言期望值 ⇒ 「删判据又改期望值」的自证假绿不可能发生。
       - 5 组判据：A 只给 `DATABASE_URL`（Railway 真实形态）⇒ postgres
         ｜B `DATABASE_TYPE=sqlite` ＋ postgres URL ⇒ **sqlite**（本地语义不得被修坏）
         ｜C 显式 postgresql ⇒ postgres ｜D 只给 postgresql 无 URL ⇒ postgres
         ｜E 什么都不给 ⇒ sqlite。
-      - ⭐⭐ **注意判据 B 的作用**：⭐⭐ 它把「修法」约束在正确形态上 ——
-        ⭐⭐ `DATABASE_URL` 无条件优先（粗暴修法）会让 B 判红（实测 RC=1），
-        ⭐⭐ 而正确修法（显式 `DATABASE_TYPE` 优先、缺省时 postgres URL 优先）全绿。
+      - ● **注意判据 B 的作用**：● 它把「修法」约束在正确形态上 ——
+        ● `DATABASE_URL` 无条件优先（粗暴修法）会让 B 判红（实测 RC=1），
+        ● 而正确修法（显式 `DATABASE_TYPE` 优先、缺省时 postgres URL 优先）全绿。
 
-    ⭐⭐ 本道【不需要生产凭据、不连数据库】：⭐⭐ 纯内存决策判定 ⇒ 不会假红。
+    ● 本道【不需要生产凭据、不连数据库】：● 纯内存决策判定 ⇒ 不会假红。
     """
     probe = PROJECT_ROOT / "scripts" / "p1a_migration_target_probe.py"
     if not probe.exists():
@@ -786,9 +786,9 @@ def gate_migration_target() -> tuple[bool, str]:
 
 
 def gate_deploy_expectation() -> tuple[bool, str]:
-    """第 ⑯ 道门禁·附属：⭐⭐ 部署期望值契约（编排方自建，2026-11-01）。
+    """第 ⑯ 道门禁·附属：● 部署期望值契约（编排方自建，2026-11-01）。
 
-    ⭐⭐⭐ 背景（编排方 2026-11-01 取到的两个硬事实）：
+    ◉ 背景（编排方 2026-11-01 取到的两个硬事实）：
       1. **部署分支 = `develop`**（用户 2026-11-01 确认）。
       2. **`origin/develop` 上 P0 缺陷原样存在**（实跑取证，速查表第三十二节·补证三）：
          `backend/core/db_url_resolution.py` 在 develop 上不存在，`env.py` 仍是
@@ -796,19 +796,19 @@ def gate_deploy_expectation() -> tuple[bool, str]:
          `alembic upgrade head` **RC=0 全绿但迁移落进容器内 SQLite，生产库 0 表**
          （已用真 PG 15.19 实测复现）。
 
-    ⭐⭐⭐ 判据脚本：`scripts/p1a_deploy_expectation_check.py`（编排方自建）
+    ◉ 判据脚本：`scripts/p1a_deploy_expectation_check.py`（编排方自建）
       - `EXPECTED_ALEMBIC_VERSION = "p1b_saved_keywords_org_v1"`
-        （⭐⭐ 来源：真 PG 上从 develop 态增量升级到目标态的实跑结果，非推算）
+        （● 来源：真 PG 上从 develop 态增量升级到目标态的实跑结果，非推算）
       - 三注入值判据：**存在 + 形态**（scheme / 长度 / 跨变量同 host）
-      - ⭐⭐ 迁移链判据：单 head + head == 期望值 + 领先链 5 个齐全 + **P0 修复在位**
+      - ● 迁移链判据：单 head + head == 期望值 + 领先链 5 个齐全 + **P0 修复在位**
 
-    ⭐⭐⭐⭐ 关键口径（防假红）：
-      - ⭐⭐ 门禁环境【没有】生产凭据 ⇒ ⛔ **绝不跑 `--env` / `--db`**
+    ◆ 关键口径（防假红）：
+      - ● 门禁环境【没有】生产凭据 ⇒ ⛔ **绝不跑 `--env` / `--db`**
         （缺变量会永久判红 ⇒ 假红噪音）。
-      - ⭐⭐ 门禁只跑两件【不依赖生产凭据】的事：
+      - ● 门禁只跑两件【不依赖生产凭据】的事：
         ① `--self-test`（纯内存构造 ＋ 单一违规对抗用例，验证判据本身有鉴别力）
-        ② `--repo`（纯静态读迁移目录 ＋ env.py，⭐⭐ 不连数据库）
-      - ⭐⭐ 真实核对走独立入口：
+        ② `--repo`（纯静态读迁移目录 ＋ env.py，● 不连数据库）
+      - ● 真实核对走独立入口：
         `python scripts/p1a_deploy_expectation_check.py --env` / `--db`
         ⇒ ⛔ 缺变量/库未迁移 ⇒ RC=1 ⇒ 上线前报红（这才是真正用途）。
     """
@@ -830,7 +830,7 @@ def gate_deploy_expectation() -> tuple[bool, str]:
         body2 = "；".join(bad2[:3]) if bad2 else (out2.strip().splitlines()[-1] if out2.strip() else f"退出码 {rc2}")
         return False, f"部署期望值契约未满足：{body2}"
 
-    # ⭐⭐ 汇总（只报结论，不打印任何密钥）
+    # ● 汇总（只报结论，不打印任何密钥）
     return True, ("self-test 通过（10 组形态对抗 + 2 组单一违规对抗）"
                   " ＋ 仓库侧核对通过：迁移链单 head == p1b_saved_keywords_org_v1"
                   " ＋ 领先链 5 个齐全 ＋ P0 修复在位（env.py 已统一 resolve_db_url）")
@@ -983,7 +983,7 @@ def main() -> int:
         )
         return 1
 
-    # ⭐⭐⭐⭐⭐ 【收口级诚实检查】—— ⭐ 「门禁全绿」≠「门禁有效」（§86.2/§86.5）
+    # ◆ 【收口级诚实检查】——  「门禁全绿」≠「门禁有效」（§86.2/§86.5）
     # 若第 ⑩ 道为纯静态检测（未走生产 app 做运行时行为判定）→ 即使全绿也【不得】
     # 宣告「可提交 / 可进入下一阶段」，因为它已被实跑证明抓不住扁平版。
     _g10_detail = next(
@@ -991,7 +991,7 @@ def main() -> int:
     )
     if "纯静态检测" in _g10_detail:
         print("⚠️  门禁全绿，但【第 ⑩ 道尚未证明有效】—— 不可视为可收口\n")
-        print("  ⭐ 第 ⑩ 道当前为纯静态检测：已实跑 5 次变异，注入扁平 JSONResponse 仍全绿（§86.2）")
+        print("   第 ⑩ 道当前为纯静态检测：已实跑 5 次变异，注入扁平 JSONResponse 仍全绿（§86.2）")
         print("  → 收口判据 ① 要求：第 ⑩ 道【必须】能抓住【反向 1 扁平版】（§86.5 验收标准 A-F）")
         print("  → 责任在 @qa：把运行时行为断言搬进 scripts/p1b_contract_handler_check.py（§86.4）")
         print("  → 本次退出码 = 1（阻断收口，非阻断提交）")

@@ -174,13 +174,13 @@ class SchemaGenerator:
 
 | Schema 类型 | 用途 | AI 友好度 |
 |-------------|------|-----------|
-| Article | 普通文章 | ⭐⭐⭐ |
-| NewsArticle | 新闻文章 | ⭐⭐⭐⭐ |
-| FAQPage | 问答页面 | ⭐⭐⭐⭐⭐ |
-| HowTo | 操作指南 | ⭐⭐⭐⭐ |
-| Organization | 组织信息 | ⭐⭐⭐ |
-| Person | 作者信息 | ⭐⭐⭐ |
-| BreadcrumbList | 面包屑导航 | ⭐⭐⭐ |
+| Article | 普通文章 | ◉ |
+| NewsArticle | 新闻文章 | ◆ |
+| FAQPage | 问答页面 | ◆ |
+| HowTo | 操作指南 | ◆ |
+| Organization | 组织信息 | ◉ |
+| Person | 作者信息 | ◉ |
+| BreadcrumbList | 面包屑导航 | ◉ |
 
 #### 实现要点
 

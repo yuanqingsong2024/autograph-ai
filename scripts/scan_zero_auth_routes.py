@@ -8,12 +8,12 @@
 任何人都能调用的业务端点，其中涉及写操作/删除的会构成越权与「付费绕过」风险
 （例如 `batch_operations.delete_items_by_type` 可删任意用户的 PublishRecord）。
 
-判据（⭐ 权威 = `scripts/probe_zero_auth_runtime.py`，§185/§187/§195 口径；本脚本复用）
+判据（ 权威 = `scripts/probe_zero_auth_runtime.py`，§185/§187/§195 口径；本脚本复用）
 ------------------------------------------------------------------------------
-- 只统计 `fastapi.routing.APIRoute`（⭐ 排除 Starlette 内置 Route：`/docs`
+- 只统计 `fastapi.routing.APIRoute`（ 排除 Starlette 内置 Route：`/docs`
   `/openapi.json` `/redoc` `/docs/oauth2-redirect` —— 公开且非业务路由）
 - 鉴权判据 = 端点签名参数中 `fastapi.params.Depends` 的 `dependency.__name__`
-  命中鉴权依赖名集合（⭐ 枚举全，⛔ 只认 `get_current_user` 会得 95 ≠ 51 假阳 44）
+  命中鉴权依赖名集合（ 枚举全，⛔ 只认 `get_current_user` 会得 95 ≠ 51 假阳 44）
 - §195（PM 决策 41）升级：写操作（POST/PUT/DELETE/PATCH）上
   `get_current_user_optional` / `get_current_user_id` **不算鉴权**
   （GET 类读操作允许 optional）
@@ -22,7 +22,7 @@
   get_collector_manager 等）不在集合内 ⇒ 自动排除 —— 修复 §181③ 根因①
   （`Depends(get_version_service)` 不再被误判为「有鉴权」）
 
-⚠️ 判据由 `probe_zero_auth_runtime.py` 单点维护，⭐ 本脚本 import 复用，
+⚠️ 判据由 `probe_zero_auth_runtime.py` 单点维护， 本脚本 import 复用，
    两处永不分裂；改判据只改 probe。
 
 白名单（PM 决策 40 Q3 裁定：运行时路径 + 逐条理由；⛔ 不用文件级、⛔ 不用末段名匹配）
@@ -49,12 +49,12 @@ import json
 import sys
 from pathlib import Path
 
-# ⭐ 仓库根入 sys.path[0]（生产方式定位）。
+#  仓库根入 sys.path[0]（生产方式定位）。
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-# ⭐ 权威判据（§185/§187/§195 口径）—— 直接复用 probe，两处永不分裂
+#  权威判据（§185/§187/§195 口径）—— 直接复用 probe，两处永不分裂
 import probe_zero_auth_runtime as probe  # noqa: E402
 
 # ⚠️ 导入 backend.main 前禁用日志：启动会用 stdout 打 INFO/WARNING，污染 --json。
@@ -97,7 +97,7 @@ for _path, _meta in PUBLIC_PATHS.items():
 
 #: 私有数据端点清单（PM 决策 43 Q-a「用户私有数据必须强制 get_current_user，GET 也不例外」——
 #: §198.1 第 3 类漏检的修复口径）。命中此清单的路由即使只挂 optional/弱依赖，也判【待处置】。
-#: ⭐ 由编排方/权威清单逐条维护（B5 修正终版 §200.3 行号表）；判据读本清单，不靠启发式。
+#:  由编排方/权威清单逐条维护（B5 修正终版 §200.3 行号表）；判据读本清单，不靠启发式。
 PRIVATE_DATA_PATHS: dict[str, str] = {
     "/api/v1/cost-stats/summary": "用户成本汇总（私有）",
     "/api/v1/cost-stats/trend": "用户成本趋势（私有）",
@@ -107,7 +107,7 @@ PRIVATE_DATA_PATHS: dict[str, str] = {
     "/api/v1/cost-stats/token-summary": "用户令牌用量汇总（私有）",
     "/api/v1/ai/usage/statistics": "用户 AI 用量统计（私有）",
 }
-# ⭐ GSC 读侧 /connect /status /sites（gsc_auth.py）：
+#  GSC 读侧 /connect /status /sites（gsc_auth.py）：
 #   §230 读-G 修复后已全部挂 Depends(get_current_user)（真实 user_id 存 state），
 #   非旧版「假依赖恒返 1」—— 已由 @backend 根治，非待修项。
 #   （编排方 §193 快照说的「假 get_current_user_id」已删除，:103 注释为证）
@@ -127,7 +127,7 @@ def scan() -> dict:
     with_auth = 0
     for route in app.routes:
         if not isinstance(route, APIRoute):
-            continue  # ⭐ 排除 Starlette 内置 Route（/docs /openapi.json 等）
+            continue  #  排除 Starlette 内置 Route（/docs /openapi.json 等）
         path = getattr(route, "path", None)
         if path is None:
             continue
@@ -135,8 +135,8 @@ def scan() -> dict:
         fname = _module_file(route)
         total += 1
 
-        auth_deps = probe.auth_deps_of(route)  # ⭐ 权威判据（含 §195 写弱排除）
-        # ⭐⭐ §219 判据升级（方案① 强弱依赖分级）：弱依赖（optional / user_id）
+        auth_deps = probe.auth_deps_of(route)  #  权威判据（含 §195 写弱排除）
+        # ● §219 判据升级（方案① 强弱依赖分级）：弱依赖（optional / user_id）
         #    【不算】有效鉴权 —— 匿名请求仍可到达业务代码（optional 允许未登录，
         #    get_current_user_id 可能恒返默认值）。只有强依赖才算 has_auth。
         #    ⛔ 例外：命中路径白名单（本就公开）⇒ 不报待处置。
@@ -145,7 +145,7 @@ def scan() -> dict:
         # ⚠️ 白名单内路由如果只有弱依赖（如 templates/list），仍算「公开豁免」，
         #    不落入 true_zero，由 PUBLIC_PATHS 登记说明理由。
         has_auth = bool(strong_deps) if not is_public else bool(auth_deps)
-        # ⭐ PM 决策 43 Q-a：私有数据端点即使 GET 豁免（optional 算鉴权）也必须强鉴权
+        #  PM 决策 43 Q-a：私有数据端点即使 GET 豁免（optional 算鉴权）也必须强鉴权
         #   ⇒ 命中 PRIVATE_DATA_PATHS 且未挂强鉴权依赖 → 判【待处置】。
         is_private = path in PRIVATE_DATA_PATHS
         if is_private:

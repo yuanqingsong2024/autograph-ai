@@ -524,7 +524,7 @@ const { getStaggerClass, getStaggerStyle } = useStaggerAnimation(items, {
 | 内容库加载 | 简单 skeleton | 精美骨架屏 |
 | 列表渲染 | 一次性出现 | 错峰淡入 |
 | 按钮点击 | 无反馈 | 涟漪效果 |
-| 用户体验 | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
+| 用户体验 | ◉ | ◆ |
 
 ## 🚀 下一步
 

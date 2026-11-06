@@ -3,7 +3,7 @@
 """
 P1b 第 10 道门禁：契约异常可接住 + 状态码对 + 运行时行为（PM 决策 33）
 
-⭐ 判据终版 = §126 / §129（§59 已作废，勿照 §59 施工）
+ 判据终版 = §126 / §129（§59 已作废，勿照 §59 施工）
 [1] 不作为阻断判据 —— 注册表内容不再是判据（§126 终版订正：
     注册与不注册都是【合法】实现，A 版注册基类 handler / B 版靠 Exception
     兜底 + from_error 均产出 RFC7807；[1] 仅信息性打印）
@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "backend"
 
-# ⭐ 运行时判据需要 import backend.main → 确保两条路径在 sys.path：
+#  运行时判据需要 import backend.main → 确保两条路径在 sys.path：
 # ① ROOT（仓库根）→ 使 `import backend.main` 可解析（backend 命名空间包）
 # ② ROOT/backend → 使 main.py 内部的 `from core.xxx import`（双导入路径，§74）可解析
 # ⚠️ §86.4/指挥官硬约束：只加 ROOT 不够——main.py 用 `from core.logging_config` /
@@ -79,7 +79,7 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
 
     counts = Counter()
 
-    # ⭐ 跨文件别名缺口修复（@orchestrator §批次3 派单 1 + 384de08c 两段式）：
+    #  跨文件别名缺口修复（@orchestrator §批次3 派单 1 + 384de08c 两段式）：
     #   别名 import 可能在文件 A、注册在文件 B → 每文件独立建 map 会漏判。
     #   正解 = 两段式：
     #   ① 先聚合所有被扫文件的 import 别名 → 全局 map（别名 → 真实类名集合）
@@ -132,7 +132,7 @@ def _collect_handler_registered_classes(main_src: str = "", paths: tuple | None 
                             # 别名（双导入路径）→ 解析回唯一真实类名（全路径取末段）
                             counts[next(iter(targets)).split(".")[-1]] += 1
                         else:
-                            # ⭐ 同名别名跨文件指向多个真实类名 = 歧义（双导入信号）
+                            #  同名别名跨文件指向多个真实类名 = 歧义（双导入信号）
                             counts[f"ALIAS_AMBIGUITY:{arg.id}"] += 1
                     elif isinstance(arg, ast.Attribute):
                         counts[arg.attr] += 1
@@ -288,7 +288,7 @@ def _runtime_contract_behavior(app) -> list:
                     failures.append(f"{pathname}: 顶层 data 缺失（扁平版特征）")
                     print(f"  ❌ {pathname}: 顶层 data 缺失（扁平版特征）")
                     continue
-                # ⭐ 7 键基线（§141.5 口径：403 与 429 共有）+ 403 档独有 contact_sales
+                #  7 键基线（§141.5 口径：403 与 429 共有）+ 403 档独有 contact_sales
                 #   7 键基线 = quota_type/limit/current/reset_at/plan/plan_id/upgrade_url
                 #   contact_sales = enterprise 专属升级按钮字段（权威口径见速查表 :9/:11 —— 429 档不提供）
                 BASE_FIELDS = ("quota_type", "limit", "current", "reset_at",
@@ -302,12 +302,12 @@ def _runtime_contract_behavior(app) -> list:
                         # 字段（reset_at 在 BASE_FIELDS 排在 contact_sales 前，同时缺
                         # 两个时 break 只报 reset_at，contact_sales 被吞 → 诊断精度受损）
                         continue
-                # ⭐ contact_sales：429 档必须【键不存在】（§141 硬约束——写成
+                #  contact_sales：429 档必须【键不存在】（§141 硬约束——写成
                 # data.get(...) is None 会放过「键存在但值为 None」的劣化实现）
                 if expect_status == 429 and "contact_sales" in data:
                     failures.append(f"{pathname}: 429 档不得含 contact_sales 键（权威口径见速查表 :9/:11）：{data}")
                     print(f"  ❌ {pathname}: 429 档不得含 contact_sales 键：{data}")
-                # ⭐ reset_at 必须非空且可解析为 ISO 时间（PM 决策 25 七项判据之一）
+                #  reset_at 必须非空且可解析为 ISO 时间（PM 决策 25 七项判据之一）
                 # 甲方案已落地：resource_quota._build_error_details → api_response
                 # 透传真实值（实测 5 档均 '2026-11-01'）；非硬编码空串
                 reset_at = data.get("reset_at")
@@ -320,7 +320,7 @@ def _runtime_contract_behavior(app) -> list:
                     except (TypeError, ValueError):
                         failures.append(f"{pathname}: reset_at 非 ISO 时间：{reset_at!r}")
                         print(f"  ❌ {pathname}: reset_at 非 ISO 时间：{reset_at!r}")
-                # ⭐ 分档断言（§92.5 权威口径）
+                #  分档断言（§92.5 权威口径）
                 details = body.get("details") or {}
                 if expect_status == 429:
                     if data.get("plan_id") != exp_mc:
@@ -340,7 +340,7 @@ def _runtime_contract_behavior(app) -> list:
                     if data.get("plan_id") != exp_mc or details.get("plan") != exp_mc:
                         failures.append(f"{pathname}: plan_id/details.plan 应机器码 {exp_mc}：{data} / {details}")
                         print(f"  ❌ {pathname}: plan_id/details.plan 应机器码 {exp_mc}（§24）：{data} / {details}")
-                # ⭐ 形态断言（§92.5 —— 第 ⑩ 道门禁唯一有效判据）
+                #  形态断言（§92.5 —— 第 ⑩ 道门禁唯一有效判据）
                 if expect_status == 429:
                     if "detail" in body or "details" in body:
                         failures.append(f"{pathname}: 429 = 扁平形态，不得含 detail/details 容器")
@@ -361,7 +361,7 @@ def main() -> int:
     print("═══ 第 10 道门禁：契约异常可接住 + 状态码对 + 运行时行为（PM 决策 33 + §86）═══\n")
     failures = []
 
-    # ⭐ 运行时源：生产 app（§86.4——静态 AST 源码扫描会被扁平版字面量骗过 → 假绿）
+    #  运行时源：生产 app（§86.4——静态 AST 源码扫描会被扁平版字面量骗过 → 假绿）
     try:
         import backend.main as m
     except Exception as exc:  # pragma: no cover
@@ -414,7 +414,7 @@ def main() -> int:
     print("\n── [0] 重复注册/定义点检测（同一异常注册 >1 处 = 双路径隐患）──")
     for cls_name, cnt in sorted(registered_counts.items()):
         if cls_name.startswith("ALIAS_AMBIGUITY:"):
-            # ⭐ 同名别名在多个文件指向不同真实类名 = 歧义（双导入重复注册信号）
+            #  同名别名在多个文件指向不同真实类名 = 歧义（双导入重复注册信号）
             aliased = cls_name.split(":", 1)[1]
             failures.append(
                 f"别名 {aliased} 在多个文件指向不同真实类名（歧义：双导入重复注册信号，"

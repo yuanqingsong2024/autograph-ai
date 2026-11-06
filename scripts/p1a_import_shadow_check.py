@@ -5,14 +5,14 @@
 - P2 批次 2「丙」落地时，指挥官给的派单底本里写了
   `from backend.core.database_config import db_manager`，
   而 `backend/main.py` 的模块级**已经** import 了同名 `db_manager`；
-- ⭐⭐⭐ Python 语义：**函数体内任何位置出现 `from X import Y`，Y 在【整个函数】内
+- ◉ Python 语义：**函数体内任何位置出现 `from X import Y`，Y 在【整个函数】内
   即局部变量** → 重复 import 会把模块级同名变量变成**未赋值** →
   `UnboundLocalError: cannot access local variable 'db_manager'` →
   **生产 app 启动即崩**（实测：main.py:205 崩溃，门禁 REAL_EXIT=1 抓到）；
-- ⭐⭐⭐ 这个陷阱 **读代码看不出来**，⭐ 而且**它会从派单底本里被引进** →
+- ◉ 这个陷阱 **读代码看不出来**， 而且**它会从派单底本里被引进** →
   必须有门禁持续守护。
 
-⭐⭐⭐⭐⭐ 判据设计（★ 架构规格 §17.5，@architect 出）：
+◆ 判据设计（★ 架构规格 §17.5，@architect 出）：
 - ⛔⛔⛔ **禁源码文本包含式判据** —— 原理上无法区分「真违规」与「合法同形态」，
   且会命中 docstring 里的散文。
 - ⛔⛔⛔ **禁「函数内有同名 import 就报红」** —— 那会误报大量合法代码。
@@ -22,15 +22,15 @@
   2. **函数局部绑定集合 `L(f)`**：函数体（含直接嵌套语句）里的
      `Import`/`ImportFrom`、赋值目标、函数/类定义、`for`/`with`/`except`/
      命名表达式(namedexpr) 的绑定目标；
-     ⭐ **不把子函数/子类内部绑定泄漏到外层函数**；
-     ⭐ **参数名属于局部绑定，但【不】作为本规则违规**（参数遮蔽需另立规则）；
+      **不把子函数/子类内部绑定泄漏到外层函数**；
+      **参数名属于局部绑定，但【不】作为本规则违规**（参数遮蔽需另立规则）；
   3. **使用集合 `U(f)`**：函数作用域内 `ast.Load` 的名字，
-     ⭐ **排除嵌套函数/类作用域**；
-- ⭐ **违规 = `S = M ∩ L(f)` 非空，且 `S ∩ U(f)` 非空**
-  （⭐ **「且函数作用域实际 Load 使用」这一条是关键** ——
+      **排除嵌套函数/类作用域**；
+-  **违规 = `S = M ∩ L(f)` 非空，且 `S ∩ U(f)` 非空**
+  （ **「且函数作用域实际 Load 使用」这一条是关键** ——
   它区分了「真违规」与「合法同形态」）。
 
-⭐⭐⭐⭐⭐ 三种情形的固定期望（架构 §17.5.2）：
+◆ 三种情形的固定期望（架构 §17.5.2）：
 | 情形 | 期望 |
 |---|---|
 | 真违规（模块级同名 + 函数内同名 import + 函数内使用） | ⛔ 阻断 exit=1 |
@@ -42,7 +42,7 @@
 - 双向自测：① 注入真违规 → 必须转红 ② 注入合法同形态 B → 必须【不】转红
   ③ 还原后必须回绿；
 - ⛔ **变异载体必须是扫描器实际递归到的临时源码文件** →
-  ⭐ **所以扫描根目录必须是「可传入的路径」，⛔ 不得绑定仓库绝对路径**。
+   **所以扫描根目录必须是「可传入的路径」，⛔ 不得绑定仓库绝对路径**。
 
 用法：
     python scripts/p1a_import_shadow_check.py              # 检查当前仓库
@@ -61,11 +61,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# ⭐ 默认扫描范围 = 【本项目后端代码】（⭐ 仓库里还有 .shared / autograph-content-sdk
-#   等第三方/无关目录，⭐ 它们不属于本项目，⭐ 扫描它们只会制造噪声）
+#  默认扫描范围 = 【本项目后端代码】（ 仓库里还有 .shared / autograph-content-sdk
+#   等第三方/无关目录， 它们不属于本项目， 扫描它们只会制造噪声）
 DEFAULT_SCAN = ("backend",)
 
-# ⭐ 排除目录（虚拟环境 / 缓存 / 构建产物）
+#  排除目录（虚拟环境 / 缓存 / 构建产物）
 SKIP_DIRS = {
     ".git", "node_modules", "__pycache__", "venv", ".venv", ".pytest_cache",
     "dist", "build", ".mypy_cache", ".ruff_cache", ".tox",
@@ -109,7 +109,7 @@ def _target_names(target: ast.AST) -> set[str]:
 def module_bindings(tree: ast.Module) -> dict[str, int]:
     """模块级绑定名 → 首次出现的行号。
 
-    ⭐ 只取**模块顶层**（不递归进函数/类体）。
+     只取**模块顶层**（不递归进函数/类体）。
     """
     out: dict[str, int] = {}
 
@@ -134,21 +134,21 @@ def module_bindings(tree: ast.Module) -> dict[str, int]:
 
 
 def _scope_nodes(body: list[ast.stmt]) -> list[ast.stmt]:
-    """⭐ 收集「本作用域」的语句 —— 【不】递归进嵌套函数/类体。
+    """ 收集「本作用域」的语句 —— 【不】递归进嵌套函数/类体。
 
-    ⭐⭐⭐ 推导式（ListComp / SetComp / DictComp / GeneratorExp）有【自己的作用域】
-    （Python 3）→ 内部绑定【不】泄漏到外层函数，⭐ 也不在外层函数里构成遮蔽。
+    ◉ 推导式（ListComp / SetComp / DictComp / GeneratorExp）有【自己的作用域】
+    （Python 3）→ 内部绑定【不】泄漏到外层函数， 也不在外层函数里构成遮蔽。
     """
     out: list[ast.stmt] = []
     for node in body:
         out.append(node)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            # ⭐ 嵌套 def/class 的**内部**语句不属于本作用域 → 不递归
+            #  嵌套 def/class 的**内部**语句不属于本作用域 → 不递归
             continue
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-            # ⭐ 推导式 = 独立作用域 → 不递归进它的 elt/key/value
+            #  推导式 = 独立作用域 → 不递归进它的 elt/key/value
             continue
-        # ⭐ 其余语句（if/for/while/with/try…）的子语句属于本作用域 → 递归
+        #  其余语句（if/for/while/with/try…）的子语句属于本作用域 → 递归
         for field in ("body", "orelse", "finalbody"):
             sub = getattr(node, field, None)
             if isinstance(sub, list):
@@ -161,9 +161,9 @@ def _scope_nodes(body: list[ast.stmt]) -> list[ast.stmt]:
 def function_local_bindings(fn: ast.AST) -> dict[str, int]:
     """函数局部绑定名 → 【首次绑定点行号】（不含参数）。
 
-    ⭐⭐⭐ 关键修正（指挥官 2026-10-28 实跑发现，§111.2）：
-    Python 的遮蔽危害判据是「**Load 早于绑定点**」，⭐ **不是「模块级有同名」**。
-    本函数因此必须返回**行号**，⭐ 供 `function_loads` 做先后比较。
+    ◉ 关键修正（指挥官 2026-10-28 实跑发现，§111.2）：
+    Python 的遮蔽危害判据是「**Load 早于绑定点**」， **不是「模块级有同名」**。
+    本函数因此必须返回**行号**， 供 `function_loads` 做先后比较。
     """
     out: dict[str, int] = {}
     body = getattr(fn, "body", [])
@@ -192,7 +192,7 @@ def function_local_bindings(fn: ast.AST) -> dict[str, int]:
         for n in names:
             if n not in out:
                 out[n] = node.lineno
-    # ⭐⭐⭐ `global` / `nonlocal` 声明的名字【不】构成本地绑定
+    # ◉ `global` / `nonlocal` 声明的名字【不】构成本地绑定
     #    （这正是 90 项假阳性的最大来源：单例工厂函数 `global _xxx`）
     for node in _scope_nodes(body):
         if isinstance(node, (ast.Global, ast.Nonlocal)):
@@ -204,8 +204,8 @@ def function_local_bindings(fn: ast.AST) -> dict[str, int]:
 def function_import_bindings(fn: ast.AST) -> dict[str, int]:
     """函数内【import 引入】的绑定名 → 绑定点行号。
 
-    ⭐⭐⭐ 只取 `Import` / `ImportFrom` —— 这是本规则要抓的「import 遮蔽」。
-    ⭐ `global` 声明的名字排除（⭐ `global _x` → 该名不构成本地绑定）。
+    ◉ 只取 `Import` / `ImportFrom` —— 这是本规则要抓的「import 遮蔽」。
+     `global` 声明的名字排除（ `global _x` → 该名不构成本地绑定）。
     """
     out: dict[str, int] = {}
     for node in _scope_nodes(getattr(fn, "body", [])):
@@ -223,18 +223,18 @@ def function_import_bindings(fn: ast.AST) -> dict[str, int]:
 def function_loads(fn: ast.AST) -> dict[str, int]:
     """函数作用域内 `ast.Load` 的名字 → 首次行号（排除嵌套函数/类作用域）。
 
-    ⭐ 参数名【不】算 Load（参数是绑定不是使用）。
+     参数名【不】算 Load（参数是绑定不是使用）。
     """
     out: dict[str, int] = {}
 
     def walk(node: ast.AST) -> None:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                # ⭐ 嵌套 def/class 内部不计入本函数
+                #  嵌套 def/class 内部不计入本函数
                 continue
             if isinstance(child, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-                # ⭐⭐⭐ 推导式 = 独立作用域（Python 3）→ 内部绑定/使用【不】与外层冲突
-                #    （必须与 _scope_nodes 的处理保持一致，⭐ 否则会误报）
+                # ◉ 推导式 = 独立作用域（Python 3）→ 内部绑定/使用【不】与外层冲突
+                #    （必须与 _scope_nodes 的处理保持一致， 否则会误报）
                 continue
             if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
                 if child.id not in out:
@@ -242,8 +242,8 @@ def function_loads(fn: ast.AST) -> dict[str, int]:
             walk(child)
 
     for stmt in getattr(fn, "body", []):
-        # ⭐⭐⭐ 关键修正：stmt 本身若是嵌套 def/class/推导式 → 【整体跳过】
-        #    （walk() 只检查 child，⭐ 若不先挡 stmt，⭐ 会展开嵌套函数 body）
+        # ◉ 关键修正：stmt 本身若是嵌套 def/class/推导式 → 【整体跳过】
+        #    （walk() 只检查 child， 若不先挡 stmt， 会展开嵌套函数 body）
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
         if isinstance(stmt, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
@@ -295,9 +295,9 @@ def check_file(path: Path) -> list[str]:
     try:
         tree = ast.parse(src, filename=str(path))
     except SyntaxError:
-        # ⭐ 语法错误 → 【跳过】不判红。
-        #    理由：共享工作区里队友可能正在编辑文件（⭐ 语法不完整的中间态），
-        #    此时判红是【假红】且会掩盖真违规。⭐ 真实语法错误由 pytest / 编译期负责。
+        #  语法错误 → 【跳过】不判红。
+        #    理由：共享工作区里队友可能正在编辑文件（ 语法不完整的中间态），
+        #    此时判红是【假红】且会掩盖真违规。 真实语法错误由 pytest / 编译期负责。
         return []
 
     m_bindings = module_bindings(tree)
@@ -306,8 +306,8 @@ def check_file(path: Path) -> list[str]:
 
     violations: list[str] = []
     for qn, fn in _iter_functions(tree):
-        # ⭐⭐⭐ 只看【import 引入的】局部绑定 —— 这才是本规则要抓的「import 遮蔽」
-        #    （for/with/except/赋值 等绑定是【块级】绑定，⭐ Python 逐语句执行，
+        # ◉ 只看【import 引入的】局部绑定 —— 这才是本规则要抓的「import 遮蔽」
+        #    （for/with/except/赋值 等绑定是【块级】绑定， Python 逐语句执行，
         #     不构成同类的「编译期整函数局部化」危害）
         imports = function_import_bindings(fn)
         if not imports:
@@ -321,7 +321,7 @@ def check_file(path: Path) -> list[str]:
                 continue
             shadow = m_bindings.get(name)
             extra = (
-                f"（模块级第 {shadow} 行已有同名绑定，⭐ 函数内 import 遮蔽之）"
+                f"（模块级第 {shadow} 行已有同名绑定， 函数内 import 遮蔽之）"
                 if shadow is not None
                 else "（模块级无同名绑定）"
             )
@@ -349,19 +349,19 @@ def check_root(root: Path) -> list[str]:
 
 # ────────────────────────── 双向自测 ──────────────────────────
 
-# ⭐⭐⭐ 正向变异 = 【Load 早于绑定点】的形态（这才是 Python 真实的 UnboundLocalError 条件）
+# ◉ 正向变异 = 【Load 早于绑定点】的形态（这才是 Python 真实的 UnboundLocalError 条件）
 _VIOLATION_SRC = '''\
 from backend.core.database_config import db_manager
 
 
 def lifespan(app):
-    # ⭐ 用在【绑定点之前】→ 编译期已视为局部变量 → 运行时未赋值
+    #  用在【绑定点之前】→ 编译期已视为局部变量 → 运行时未赋值
     conn = db_manager.test_connection()
     from backend.core.database_config import db_manager
     return conn
 '''
 
-# ⭐ 合法同形态 A：模块级有 + 函数内无同名绑定 → 放行
+#  合法同形态 A：模块级有 + 函数内无同名绑定 → 放行
 _LEGAL_A_SRC = '''\
 from backend.core.database_config import db_manager
 
@@ -370,7 +370,7 @@ def lifespan(app):
     return db_manager.test_connection()
 '''
 
-# ⭐ 合法同形态 B：模块级有 + 函数内有同名 import，但【使用在绑定点之后】→ 放行
+#  合法同形态 B：模块级有 + 函数内有同名 import，但【使用在绑定点之后】→ 放行
 _LEGAL_B_SRC = '''\
 from backend.core.database_config import db_manager
 
@@ -380,7 +380,7 @@ def lifespan(app):
     return db_manager.test_connection()
 '''
 
-# ⭐ 合法同形态 C：global 声明 → 该名不构成本地绑定 → 放行
+#  合法同形态 C：global 声明 → 该名不构成本地绑定 → 放行
 _LEGAL_C_SRC = '''\
 _cache = None
 

@@ -93,21 +93,21 @@ PLACEHOLDER_PATTERNS = [
     r"^[<$]\{?\{?[A-Za-z_]",    # ${VAR} / {VAR} / <VAR} / {var
     r"^\{?[A-Za-z_]+\}?$",      # {var}
     r"(?i)xxx+|your[_-]?|example|dummy|placeholder|redacted|changeme|"
-    # ⭐⭐ 2026-10-29 实测补（编排方 §233）：测试桩惯用值 `fake-client-secret`
+    # ● 2026-10-29 实测补（编排方 §233）：测试桩惯用值 `fake-client-secret`
     #   会被 `(?i)secret\s*=\s*["']([^"']{8,})` 命中 ⇒ 误报阻断 push。
-    #   ⭐⭐ 这些前缀（fake_/test_/sample_）在测试代码里【语义上就是占位符】，
+    #   ● 这些前缀（fake_/test_/sample_）在测试代码里【语义上就是占位符】，
     #   与既有 dummy/placeholder/example 同一类 ⇒ 并入占位符特征。
-    #   ⭐⭐ 鉴别力已双向实证（见 §233 文档）：真值 `Zx9Kq...`/`sk-...` 仍报红。
+    #   ● 鉴别力已双向实证（见 §233 文档）：真值 `Zx9Kq...`/`sk-...` 仍报红。
     r"replace[_-]?me|todo|abc123|xxxxx|fake[_-]|test[_-]|sample[_-]",
 ]
 
 #: 不得被提交的文件名模式
-#: ⭐⭐ 2026-10-29 实测订正（编排方 §233）：原先的 `secret` / `credential`
+#: ● 2026-10-29 实测订正（编排方 §233）：原先的 `secret` / `credential`
 #:   是【裸词匹配】⇒ 任何【文档型】文件名都命中 ⇒ `workspace/pricing/
-#:   gsc-orphan-credentials.md`（⭐⭐ PM 决策 47 裁 1 强制指定的登记册文件名，
+#:   gsc-orphan-credentials.md`（● PM 决策 47 裁 1 强制指定的登记册文件名，
 #:   ⛔ 不可改名）被判成"疑似密钥文件" ⇒ 假红阻断 push。
 #:   ⇒ 改为：secret/credential 只在【疑似密钥文件类型】下才算命中。
-#:   ⭐⭐ 双向鉴别力已实证（见 §233 文档）：
+#:   ● 双向鉴别力已实证（见 §233 文档）：
 #:     正向 · `backend/config-secret.json`（真）⇒ 仍报红 ✅
 #:     反向 · `workspace/pricing/gsc-orphan-credentials.md`（文档）⇒ 不报红 ✅
 SECRET_FILE_PATTERNS = [
@@ -115,9 +115,9 @@ SECRET_FILE_PATTERNS = [
     r"(?i)(secret|credential)[^/]*\.(json|ya?ml|toml|ini|env|txt|pem|key)$",
 ]
 
-#: ⭐⭐ 工作区【凭据类落盘文件】的精确文件名模式（§233 派单 C，2026-10-29 编排方实跑抓出）
+#: ● 工作区【凭据类落盘文件】的精确文件名模式（§233 派单 C，2026-10-29 编排方实跑抓出）
 #:
-#: 为什么需要这一条（⭐⭐ 这是既有判据的【盲区】，不是重复判据）：
+#: 为什么需要这一条（● 这是既有判据的【盲区】，不是重复判据）：
 #:   `audit_secrets()` 只扫 `origin..HEAD` 的 **diff 新增行** ⇒
 #:   ⇒ **未跟踪文件根本不进 diff** ⇒ ⇒ 一个躺在工作区里、随时会被
 #:      `git add .` 提交的真实凭据文件 ⇒ **既有审计完全无感知**。
@@ -128,14 +128,14 @@ SECRET_FILE_PATTERNS = [
 #:         token_path = f".gsc_token_{user_id}.json"
 #:     ⇒ 真实 GSC OAuth 凭据（access_token + refresh_token）落在**仓库根**。
 #:
-#: ⭐⭐ 判据口径（⭐⭐ 必须精确，否则误伤设计令牌）：
+#: ● 判据口径（● 必须精确，否则误伤设计令牌）：
 #:   ① 只扫 **未跟踪 且 未被 .gitignore 忽略** 的文件
 #:      （`git ls-files --others --exclude-standard`）
-#:      ⇒ 已被 ignore 的正是【已修好】的状态 ⇒ 不该报红（⭐⭐ 这是「修好后转绿」的判据方向）；
+#:      ⇒ 已被 ignore 的正是【已修好】的状态 ⇒ 不该报红（● 这是「修好后转绿」的判据方向）；
 #:   ② 文件名必须**精确匹配** `.gsc_token*.json` 这类【凭据落盘】命名
-#:      ⇒ ⭐⭐ 绝不误伤 `frontend/src/styles/tokens/*.json`（设计令牌）、`token_tracker.py` 等。
+#:      ⇒ ● 绝不误伤 `frontend/src/styles/tokens/*.json`（设计令牌）、`token_tracker.py` 等。
 #:
-#: ⭐⭐ 双向鉴别力（编排方会实证）：
+#: ● 双向鉴别力（编排方会实证）：
 #:   正向 · 工作区存在未忽略的 `.gsc_token_9.json` ⇒ 报红 ✅
 #:   反向 · 同名文件已被 .gitignore 忽略          ⇒ 不报红 ✅
 #:   反向 · `frontend/src/styles/tokens/colors.json` ⇒ 不报红 ✅
@@ -354,24 +354,24 @@ def audit_secrets() -> list:
 
 
 def audit_worktree_pollution() -> list:
-    """⭐⭐ 扫【工作区里的凭据类落盘文件】（§233 派单 C，2026-10-29 编排方实跑抓出）。
+    """● 扫【工作区里的凭据类落盘文件】（§233 派单 C，2026-10-29 编排方实跑抓出）。
 
-    为什么需要（⭐⭐ 这是 `audit_secrets()` 的【盲区】，不是重复判据）：
+    为什么需要（● 这是 `audit_secrets()` 的【盲区】，不是重复判据）：
       `audit_secrets()` 只扫 `origin..HEAD` 的 **diff 新增行**
       ⇒ ⇒ **未跟踪文件根本不进 diff**
       ⇒ ⇒ 躺在工作区、随时会被 `git add .` 提交的真实凭据文件
-         ⇒ **既有审计完全无感知**（⭐⭐ 实跑证据：§233 门禁 REAL_RC=0，
-         ⭐⭐ 而工作区同时存在未忽略的 `.gsc_token_9.json`）。
+         ⇒ **既有审计完全无感知**（● 实跑证据：§233 门禁 REAL_RC=0，
+         ● 而工作区同时存在未忽略的 `.gsc_token_9.json`）。
 
-    判据口径（⭐⭐ 三条都必须精确，否则误伤）：
+    判据口径（● 三条都必须精确，否则误伤）：
       ① 只扫 **未跟踪 且 未被 .gitignore 忽略** 的文件
          （`git ls-files --others --exclude-standard`）
          ⇒ 已被 ignore 的正是【已修好】的状态 ⇒ 不该报红；
       ② 文件名必须**精确匹配** `.gsc_token*.json` 这类【凭据落盘】命名
-         ⇒ ⭐⭐ 绝不误伤 `frontend/src/styles/tokens/*.json`（设计令牌）；
-      ③ 只报**文件存在**，不打印其内容（⭐⭐ 凭据值不外泄）。
+         ⇒ ● 绝不误伤 `frontend/src/styles/tokens/*.json`（设计令牌）；
+      ③ 只报**文件存在**，不打印其内容（● 凭据值不外泄）。
 
-    ⭐⭐ 双向鉴别力（编排方 2026-10-29 实证）：
+    ● 双向鉴别力（编排方 2026-10-29 实证）：
       正向 · 工作区存在未忽略的 `.gsc_token_9.json`  ⇒ 报红 ✅
       反向 · 同名文件已被 .gitignore 忽略            ⇒ 不报红 ✅
       反向 · `frontend/src/styles/tokens/colors.json` ⇒ 不报红 ✅
@@ -491,7 +491,7 @@ def main() -> int:
     p4 = audit_secrets()
     print("  → " + ("✅ 零命中" if not p4 else f"❌ {len(p4)} 处命中"))
 
-    print("\n【4b】⭐⭐ 工作区凭据类落盘文件（未跟踪且未被忽略）")
+    print("\n【4b】● 工作区凭据类落盘文件（未跟踪且未被忽略）")
     p4b = audit_worktree_pollution()
     for msg in p4b:
         print(f"  ❌ {msg}")

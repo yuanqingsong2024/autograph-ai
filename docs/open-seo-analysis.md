@@ -4,7 +4,7 @@
 
 ## OpenSEO 项目概述
 
-OpenSEO 是一个开源 SEO 工具（10.3k ⭐），作为 Semrush 和 Ahrefs 的替代方案。
+OpenSEO 是一个开源 SEO 工具（10.3k ），作为 Semrush 和 Ahrefs 的替代方案。
 
 ### 核心功能
 - 关键词研究 (Keyword research)

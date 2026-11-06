@@ -1,6 +1,6 @@
 """假依赖探针（编排方权威产出 · §198）—— 找出【名字命中鉴权依赖集合】但【实现不做任何身份判定】的依赖。
 
-⭐⭐ 为什么需要这个脚本（§198 实证）：
+● 为什么需要这个脚本（§198 实证）：
   现有 `scripts/probe_zero_auth_runtime.py` 按【依赖名】判鉴权 ⇒ 名字命中即算保护。
   但 `backend/routers/gsc_auth.py:58` 的 `get_current_user_id()` 是**假依赖**：
       async def get_current_user_id() -> int:
@@ -9,7 +9,7 @@
   ⇒ 签名里没有任何 Depends、真实代码只 `return 1` ⇒ **对任何调用者都返回 user_id=1**。
   ⇒ 探针把它判为「已保护」⇒ 4 条 GET 路由成为**假阴性**（实际匿名可通）。
 
-⭐ 本脚本用 **AST** 取真实代码行（自动剥离 docstring 与注释）判定「是否读身份来源」，
+ 本脚本用 **AST** 取真实代码行（自动剥离 docstring 与注释）判定「是否读身份来源」，
   ⛔ 不用关键词 grep（早期版本因 docstring 里出现 "JWT" 而漏判）。
 
 判定口径（假依赖 = 同时满足）：
@@ -47,7 +47,7 @@ AUTH_DEPS = {
     "require_owner",
 }
 
-# ⭐ 身份来源关键词（对【真实代码文本】判定，docstring/注释已剥离）
+#  身份来源关键词（对【真实代码文本】判定，docstring/注释已剥离）
 ID_SOURCE_KEYS = [
     "credential",
     "authorization",

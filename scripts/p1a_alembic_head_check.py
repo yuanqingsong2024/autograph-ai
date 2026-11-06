@@ -8,7 +8,7 @@
 - @architect §17.4.2 已实跑确认「当前合并不会产生多 head」，
   但那是**一次性结论** → 必须有门禁**持续守护**，否则下次加迁移就会重新分叉。
 
-⭐⭐⭐⭐⭐ 判据设计（★ 踩过的坑，§100.2）：
+◆ 判据设计（★ 踩过的坑，§100.2）：
 - ⛔⛔⛔ **禁静态正则扫 `down_revision`** —— 主仓那些迁移用**元组形式**
   `down_revision = ("a", "b")` 或 `None` → 正则只抓第一个 token → 会把
   正常迁移误判成独立 root → **假红**。指挥官本人第一轮就是这么算错的。
@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND = ROOT / "backend"
 
-# ⭐ 解析 `alembic heads` 输出：形如 "p1b_saved_keywords_org_v1 (head)"
+#  解析 `alembic heads` 输出：形如 "p1b_saved_keywords_org_v1 (head)"
 _HEAD_LINE = re.compile(r"^\s*([A-Za-z0-9_]+)\s*\(head\)\s*$")
 
 
@@ -107,7 +107,7 @@ def check(backend_dir: Path) -> tuple[bool, str]:
 def _make_isolated_copy(src_backend: Path) -> Path:
     """把 backend 目录复制到临时目录（只复制 alembic 相关，够 alembic heads 用）。
 
-    ⚠️⭐⭐⭐ **失败路径自测绝不能改工作区文件**（技能 gate-script-self-test-safety）
+    ⚠️◉ **失败路径自测绝不能改工作区文件**（技能 gate-script-self-test-safety）
     → 变异全部发生在副本里，工作区零污染。
     """
     tmp = Path(tempfile.mkdtemp(prefix="alembic-head-selftest-"))

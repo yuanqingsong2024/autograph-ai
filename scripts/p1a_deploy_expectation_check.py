@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """部署期望值契约（第 ⑰ 道门禁配套 · 编排方自建）
 
-⭐⭐ 为什么要这个文件
+● 为什么要这个文件
 ------------------
 编排方 2026-11-01 取到的两个硬事实：
 
@@ -13,10 +13,10 @@
    - ⇒ Railway 只注入 `DATABASE_URL` 时，`alembic upgrade head` 会
      **RC=0 全绿，但迁移落进容器内 SQLite，生产库 0 表**（已实测复现）。
 
-⭐⭐ 本文件的职责：**把「期望值」写成机器可读契约**，让部署侧/门禁能自己断言，
+● 本文件的职责：**把「期望值」写成机器可读契约**，让部署侧/门禁能自己断言，
 而不是靠人肉记忆或人工手查。
 
-⭐⭐⭐⭐⭐ 铁律
+◆ 铁律
 --------
 - ⛔ **本文件不含任何密钥明文**。`GSC_STATE_HMAC_SECRET` 只给【生成命令】与
   【长度/形态判据】，绝不给值（见速查表 §233 铁律「⛔ 禁硬编码 / 禁进前端 bundle」）。
@@ -24,7 +24,7 @@
   调真校验会永久假红）。
 - ⛔ **不得由被测者自己改本文件**（自证假绿）。改本文件须经编排方裁决 + 落档。
 
-⭐⭐ 用法
+● 用法
 --------
     # ① 核对【本地/环境变量】是否符合期望形态（只读，不打印密钥明文）
     python scripts/p1a_deploy_expectation_check.py --env
@@ -55,18 +55,18 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # 期望值契约（唯一事实源）
 # ============================================================================
 
-# ⭐⭐ 部署分支（用户 2026-11-01 确认）
+# ● 部署分支（用户 2026-11-01 确认）
 EXPECTED_DEPLOY_BRANCH = "develop"
 
-# ⭐⭐ 生产库 alembic_version 的【期望值】
+# ● 生产库 alembic_version 的【期望值】
 # 来源：真实 PostgreSQL 15.19 上，从 origin/develop 态（geo_mentions_sentiment_v1）
 #       增量升级到目标态的实跑结果（编排方 2026-11-01 02:10 实跑，非推算）。
 EXPECTED_ALEMBIC_VERSION = "p1b_saved_keywords_org_v1"
 
-# ⭐⭐ origin/develop 当前的 head（= 本仓 5 个领先迁移链的起点）
+# ● origin/develop 当前的 head（= 本仓 5 个领先迁移链的起点）
 DEVELOP_HEAD_REVISION = "geo_mentions_sentiment_v1"
 
-# ⭐⭐ 本仓领先 develop 的迁移（合入 develop 后必须依次执行）
+# ● 本仓领先 develop 的迁移（合入 develop 后必须依次执行）
 LEADING_REVISIONS = (
     "p1a_publish_org_id_v1",
     "p1a_org_ownership_v1",
@@ -75,7 +75,7 @@ LEADING_REVISIONS = (
     "p1b_saved_keywords_org_v1",
 )
 
-# ⭐⭐ 三注入值：期望【形态】而非明文
+# ● 三注入值：期望【形态】而非明文
 EXPECTED_ENV_SHAPE = {
     "API_BASE_URL": {
         "required": True,
@@ -102,8 +102,8 @@ EXPECTED_ENV_SHAPE = {
     },
 }
 
-# ⭐⭐ API_BASE_URL 与 GSC_FRONTEND_BASE 的【跨变量】约束
-# ⭐⭐ 同 host ⇒ 302 必落后端域 ⇒ 等价 404（这是判据脚本里最阴的一条）
+# ● API_BASE_URL 与 GSC_FRONTEND_BASE 的【跨变量】约束
+# ● 同 host ⇒ 302 必落后端域 ⇒ 等价 404（这是判据脚本里最阴的一条）
 MIN_SECRET_LEN = 32
 
 __all__ = [
@@ -124,20 +124,20 @@ __all__ = [
 def check_env_shape(vals: dict) -> list[tuple[bool, str]]:
     """校验三注入值的形态。返回 [(ok, 原因)]。
 
-    ⭐⭐ ⛔ 本函数**永不打印密钥明文**：只报「存在 / 长度 / scheme / host 关系」。
+    ● ⛔ 本函数**永不打印密钥明文**：只报「存在 / 长度 / scheme / host 关系」。
     """
     out: list[tuple[bool, str]] = []
     for name, spec in EXPECTED_ENV_SHAPE.items():
         raw = vals.get(name)
         v = (raw or "").strip()
         if not v:
-            # ⭐⭐ 区分「未配置」与「配置了但是空/纯空格」——
-            # ⭐⭐ 后者更隐蔽（面板上看着有值，实际等于没配）⇒ 红因文案必须能区分
+            # ● 区分「未配置」与「配置了但是空/纯空格」——
+            # ● 后者更隐蔽（面板上看着有值，实际等于没配）⇒ 红因文案必须能区分
             if raw is None:
                 out.append((False, f"{name} 缺失 —— {spec['why']}"))
             else:
                 out.append((False, f"{name} 存在但为空（纯空白）—— {spec['why']}"
-                                  f"（⭐⭐ 面板上看着有值，实际等于没配）"))
+                                  f"（● 面板上看着有值，实际等于没配）"))
             continue
         ok_all = True
         for desc, pred in spec["rules"]:
@@ -151,10 +151,10 @@ def check_env_shape(vals: dict) -> list[tuple[bool, str]]:
         if ok_all:
             extra = ""
             if name == "GSC_STATE_HMAC_SECRET":
-                extra = f"（存在，长度 {len(v)}）"  # ⭐⭐ 只报长度，不报值
+                extra = f"（存在，长度 {len(v)}）"  # ● 只报长度，不报值
             out.append((True, f"{name} 形态合规{extra}"))
 
-    # ⭐⭐ 跨变量：GSC_FRONTEND_BASE 的 host 必须 ≠ API_BASE_URL 的 host
+    # ● 跨变量：GSC_FRONTEND_BASE 的 host 必须 ≠ API_BASE_URL 的 host
     api = (vals.get("API_BASE_URL") or "").strip()
     fe = (vals.get("GSC_FRONTEND_BASE") or "").strip()
     if api and fe:
@@ -179,7 +179,7 @@ _DOWN_RE = re.compile(r"^down_revision(?::[^=]*)?\s*=\s*(.*)$", re.M)
 def _read_migrations(root: Path) -> dict[str, tuple[str | None, list[str]]]:
     """返回 {文件名: (revision, [down_revision...])}。
 
-    ⭐⭐ 注意：down_revision 可能是 tuple（merge 迁移）。
+    ● 注意：down_revision 可能是 tuple（merge 迁移）。
     """
     out: dict[str, tuple[str | None, list[str]]] = {}
     vdir = root / "backend" / "alembic" / "versions"
@@ -221,21 +221,21 @@ def check_repo_chain(root: Path | None = None) -> list[tuple[bool, str]]:
     else:
         out.append((False, f"head（{heads[0] if heads else '无'}）≠ 期望值 {EXPECTED_ALEMBIC_VERSION}"))
 
-    # ⭐⭐ 领先链必须完整（按顺序）
+    # ● 领先链必须完整（按顺序）
     missing = [r for r in LEADING_REVISIONS if r not in all_rev]
     if missing:
         out.append((False, f"领先迁移缺失：{missing}"))
     else:
         out.append((True, f"领先链 {len(LEADING_REVISIONS)} 个迁移齐全"))
 
-    # ⭐⭐ develop head 必须在链上（合入 develop 后无多头的前提）
+    # ● develop head 必须在链上（合入 develop 后无多头的前提）
     if DEVELOP_HEAD_REVISION in all_rev:
         out.append((True, f"develop head（{DEVELOP_HEAD_REVISION}）在链上"))
     else:
         out.append((False, f"develop head（{DEVELOP_HEAD_REVISION}）不在链上 ⇒ 合入 develop 会多头"))
 
-    # ⭐⭐⭐⭐ 关键：⭐⭐ develop 上 P0 缺陷是否仍存在（⭐⭐ 这是「能不能 push」的真正判据）
-    # ⭐⭐⭐⭐ 【关键设计】⭐⭐ **不 grep 源码字符串** —— 注释里出现 `resolve_db_url`
+    # ◆ 关键：● develop 上 P0 缺陷是否仍存在（● 这是「能不能 push」的真正判据）
+    # ◆ 【关键设计】● **不 grep 源码字符串** —— 注释里出现 `resolve_db_url`
     #   就会造成假绿（编排方 2026-11-01 实测踩到：把 import 换成注释后仍判绿）。
     #   ⇒ 改为**真实 import 检测**：能不能真的把 `resolve_db_url` 导进来。
     env_src = root / "backend" / "alembic" / "env.py"
@@ -250,15 +250,15 @@ def check_repo_chain(root: Path | None = None) -> list[tuple[bool, str]]:
 
 
 def _can_import_resolver(root: Path) -> tuple[bool, str]:
-    """⭐⭐ 真实 import 检测：能否把 `resolve_db_url` 从 `backend.core.db_url_resolution` 导进来。
+    """● 真实 import 检测：能否把 `resolve_db_url` 从 `backend.core.db_url_resolution` 导进来。
 
-    ⭐⭐ 为什么不用 grep：⭐⭐ 注释里写着 `resolve_db_url` 就会造成假绿
+    ● 为什么不用 grep：● 注释里写着 `resolve_db_url` 就会造成假绿
     （编排方 2026-11-01 实测：把 import 换成注释 ⇒ grep 仍命中 ⇒ 判绿）。
     """
     mod = root / "backend" / "core" / "db_url_resolution.py"
     if not mod.exists():
         return False, "backend/core/db_url_resolution.py 不存在（develop 形态）"
-    # ⭐⭐ 用 AST 找 env.py 里【真正执行的】import 语句 ⇒ 注释不算
+    # ● 用 AST 找 env.py 里【真正执行的】import 语句 ⇒ 注释不算
     try:
         import ast
         tree = ast.parse((root / "backend" / "alembic" / "env.py").read_text(
@@ -277,7 +277,7 @@ def _can_import_resolver(root: Path) -> tuple[bool, str]:
             return False, "env.py 里没有【真正执行的】resolve_db_url import（AST 判定，注释不算）"
     except SyntaxError as ex:
         return False, f"env.py 解析失败：{ex}"
-    # ⭐⭐ 再真跑一次 import（AST 只证明「写了 import」，不证明「能 import 成功」）
+    # ● 再真跑一次 import（AST 只证明「写了 import」，不证明「能 import 成功」）
     import importlib
     import sys
     sys.path.insert(0, str(root))
@@ -364,13 +364,13 @@ def _self_test() -> int:
         ("④ 缺 GSC_FRONTEND_BASE", {k: v for k, v in good.items() if k != "GSC_FRONTEND_BASE"}, False),
         ("⑤ 密钥长度不足", {**good, "GSC_STATE_HMAC_SECRET": "short"}, False),
         ("⑥ API scheme 非法", {**good, "API_BASE_URL": "not-a-url"}, False),
-        ("⑦ ⭐⭐ 同 host ⇒ 302 落后端域 ⇒ 404",
+        ("⑦ ● 同 host ⇒ 302 落后端域 ⇒ 404",
          {**good, "GSC_FRONTEND_BASE": "https://api.example.com"}, False),
-        ("⑧ ⭐⭐ 同 host 不同 scheme 仍算同 host",
+        ("⑧ ● 同 host 不同 scheme 仍算同 host",
          {**good, "GSC_FRONTEND_BASE": "http://api.example.com"}, False),
-        ("⑨ ⭐⭐ FRONTEND_BASE scheme 非法 ⇒ 红",
+        ("⑨ ● FRONTEND_BASE scheme 非法 ⇒ 红",
          {**good, "GSC_FRONTEND_BASE": "not-a-url"}, False),
-        ("⑩ ⭐⭐ FRONTEND_BASE 空串 ⇒ 红",
+        ("⑩ ● FRONTEND_BASE 空串 ⇒ 红",
          {**good, "GSC_FRONTEND_BASE": "   "}, False),
     ]
     print("=== self-test：环境变量形态判据 ===")
@@ -394,9 +394,9 @@ def _self_test() -> int:
     if not repo_ok:
         ok = False
 
-    # ⭐⭐⭐⭐ 对抗用例：⭐⭐ 造【单一违规】的迁移树 ⇒ 判据必须报红
-    # ⭐⭐⭐⭐ 【关键设计】每个造假树【只违反一条判据】——
-    # ⭐⭐ 否则删掉其中一条判据时，造假树仍会因别的红因报红 ⇒ 该判据永远抓不到（变异测不出来）。
+    # ◆ 对抗用例：● 造【单一违规】的迁移树 ⇒ 判据必须报红
+    # ◆ 【关键设计】每个造假树【只违反一条判据】——
+    # ● 否则删掉其中一条判据时，造假树仍会因别的红因报红 ⇒ 该判据永远抓不到（变异测不出来）。
     import tempfile
 
     def _mk_tree(base: Path, revs: list[tuple[str, str | None]], env_has_resolver: bool):
@@ -406,8 +406,8 @@ def _self_test() -> int:
             body = f'revision = "{rev}"\ndown_revision = '
             body += "None\n" if down is None else f'"{down}"\n'
             (vdir / f"m{i:02d}.py").write_text(body, encoding="utf-8")
-        # ⭐⭐⭐ 判据用的是【真实 import 检测】⇒ 造假树必须【真的能 import】
-        # ⭐⭐ 否则 import 失败会变成额外的红因 ⇒ 红因不唯一 ⇒ 变异测不出「删单条判据」
+        # ◉ 判据用的是【真实 import 检测】⇒ 造假树必须【真的能 import】
+        # ● 否则 import 失败会变成额外的红因 ⇒ 红因不唯一 ⇒ 变异测不出「删单条判据」
         if env_has_resolver:
             cdir = base / "backend" / "core"
             cdir.mkdir(parents=True, exist_ok=True)
@@ -424,7 +424,7 @@ def _self_test() -> int:
                 "import os\n_db_type = os.getenv(\"DATABASE_TYPE\", \"sqlite\")\n",
                 encoding="utf-8")
 
-    # ⭐⭐ 完整链（6 个 revision 串成一条线：develop head → 5 个领先迁移）
+    # ● 完整链（6 个 revision 串成一条线：develop head → 5 个领先迁移）
     FULL_CHAIN = [
         (DEVELOP_HEAD_REVISION, None),
         ("p1a_publish_org_id_v1", DEVELOP_HEAD_REVISION),
@@ -437,7 +437,7 @@ def _self_test() -> int:
     print()
     print("=== self-test：仓库迁移链对抗用例（单一违规 ⇒ 必须报红）===")
 
-    # ⭐⭐ 对抗 A：⭐⭐ 只违反「P0 修复在位」这一条（迁移链完全正确）
+    # ● 对抗 A：● 只违反「P0 修复在位」这一条（迁移链完全正确）
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         _mk_tree(tmp, FULL_CHAIN, env_has_resolver=False)
@@ -450,14 +450,14 @@ def _self_test() -> int:
               f" ⇒ 判定 {'有红' if redA else '全绿'}（期望 有红）")
         for o, msg in resA:
             print(f"       {'✅' if o else '❌'} {msg}")
-        # ⭐⭐ 红因必须【只有】P0 那条 ⇒ 否则无法定位被删的是哪条判据
+        # ● 红因必须【只有】P0 那条 ⇒ 否则无法定位被删的是哪条判据
         only_p0 = len(redA) == 1 and "resolve_db_url" in redA[0]
         print(f"       {'✅' if only_p0 else '❌'} 红因唯一性：{len(redA)} 条"
-              f"（⭐⭐ 必须恰好 1 条且为 P0，否则删单条判据测不出来）")
+              f"（● 必须恰好 1 条且为 P0，否则删单条判据测不出来）")
         if not only_p0:
             ok = False
 
-    # ⭐⭐ 对抗 B：⭐⭐ 只违反「领先迁移齐全」这一条（P0 判据是绿的）
+    # ● 对抗 B：● 只违反「领先迁移齐全」这一条（P0 判据是绿的）
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         _mk_tree(tmp, FULL_CHAIN[:-1], env_has_resolver=True)  # 砍掉最后一个领先迁移
@@ -474,7 +474,7 @@ def _self_test() -> int:
             ("领先迁移" in m) or ("≠ 期望值" in m) or ("head" in m) for m in redB
         )
         print(f"       {'✅' if only_lead else '❌'} 红因归属：{len(redB)} 条"
-              f"（⭐⭐ 必须全部属于『领先链/head』组，否则删单条判据测不出来）")
+              f"（● 必须全部属于『领先链/head』组，否则删单条判据测不出来）")
         if not only_lead:
             ok = False
 
@@ -486,26 +486,26 @@ def _self_test() -> int:
 # ============================================================================
 
 def check_deploy_branch_readiness(branch: str | None = None) -> list[tuple[bool, str]]:
-    """⭐⭐ 部署分支就绪度：核对【部署分支的树】里是否已包含本次要上线的全部产物。
+    """● 部署分支就绪度：核对【部署分支的树】里是否已包含本次要上线的全部产物。
 
-    ⭐⭐⭐⭐⭐ 为什么必须单独一道（编排方 2026-11-01 实跑取证）：
+    ◆ 为什么必须单独一道（编排方 2026-11-01 实跑取证）：
     `check_repo_chain()` 校验的是**当前工作树**（= 准备上线的分支）。
-    ⭐⭐ 但 Railway 部署的是 **`develop`** ⇒ ⭐⭐ **当前工作树绿，不代表部署分支绿**。
+    ● 但 Railway 部署的是 **`develop`** ⇒ ● **当前工作树绿，不代表部署分支绿**。
 
-    ⭐⭐⭐⭐⭐ 实测铁证（真 PG 15.19，库 `dryrun_g34`）：纯 `origin/develop` 代码 ＋ 只给 `DATABASE_URL`
+    ◆ 实测铁证（真 PG 15.19，库 `dryrun_g34`）：纯 `origin/develop` 代码 ＋ 只给 `DATABASE_URL`
     ⇒ `alembic upgrade head` **RC=0 全绿**，但生产 PG 库 **0 张表**、`alembic_version` **为空**，
     容器内生成了 `database/autograph_ai.db`（SQLite 文件）。
-    ⇒ ⭐⭐ **「RC=0 全绿」≠「迁移落库了」**。
+    ⇒ ● **「RC=0 全绿」≠「迁移落库了」**。
 
-    ⭐⭐⭐⭐⭐ 本函数只读 `git ls-tree`（不 checkout、不改工作区、不跑迁移）。
+    ◆ 本函数只读 `git ls-tree`（不 checkout、不改工作区、不跑迁移）。
     ⛔ **不接进提交门禁**（⛔ 「合入 develop」是上线前动作，接进去会让门禁永久红）；
-    ⭐⭐ 它是**上线前的一道独立核对**，用法：
+    ● 它是**上线前的一道独立核对**，用法：
         python scripts/p1a_deploy_expectation_check.py --deploy-branch
     """
     branch = branch or EXPECTED_DEPLOY_BRANCH
     out: list[tuple[bool, str]] = []
 
-    # ⭐⭐⭐⭐⭐ 2026-11-01 13:5x 实测修判据缺陷（编排方自查）：
+    # ◆ 2026-11-01 13:5x 实测修判据缺陷（编排方自查）：
     #   原实现用 `git ls-tree <branch>` / `git show <branch>:...` 读的是**本地分支**。
     #   ⇒ 推送后 `origin/develop` 已是新提交、但**本地 `develop` 分支仍停在旧 SHA** 时，
     #      判据会**误报「缺 3 个关键文件 / env.py 未修」**（实测：push 成功后仍报红）。
@@ -527,7 +527,7 @@ def check_deploy_branch_readiness(branch: str | None = None) -> list[tuple[bool,
             return []
         return [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
 
-    # ⭐⭐ ① 部署分支本身必须存在（远端 ref）
+    # ● ① 部署分支本身必须存在（远端 ref）
     r = subprocess.run(["git", "rev-parse", "--verify", remote_ref],
                        cwd=str(PROJECT_ROOT), capture_output=True, text=True)
     if r.returncode != 0:
@@ -535,24 +535,24 @@ def check_deploy_branch_readiness(branch: str | None = None) -> list[tuple[bool,
         return out
     out.append((True, f"部署分支 {remote_ref} 存在（readiness 核对对象 = 远端 ref，非本地分支）"))
 
-    # ⭐⭐ ② 本次要上线的关键产物必须在部署分支上（缺一 ⇒ 上线后功能不存在）
+    # ● ② 本次要上线的关键产物必须在部署分支上（缺一 ⇒ 上线后功能不存在）
     required_files = [
-        "backend/core/db_url_resolution.py",   # ⭐⭐ P0：DATABASE_URL 优先解析（否则迁移落 SQLite）
-        "backend/core/month_window.py",        # ⭐⭐ 跨月边界统一时间层
-        "backend/services/resource_quota.py",   # ⭐⭐ 配额服务本体
+        "backend/core/db_url_resolution.py",   # ● P0：DATABASE_URL 优先解析（否则迁移落 SQLite）
+        "backend/core/month_window.py",        # ● 跨月边界统一时间层
+        "backend/services/resource_quota.py",   # ● 配额服务本体
     ]
     missing_files = [f for f in required_files if not _ls(f)]
     if missing_files:
         out.append((False, f"部署分支 {remote_ref} 缺少关键文件：{missing_files} ⇒ "
-                           f"上线后这些功能在生产不存在（⭐⭐ 只合部分文件比不合更糟）"))
+                           f"上线后这些功能在生产不存在（● 只合部分文件比不合更糟）"))
     else:
         out.append((True, f"部署分支 {remote_ref} 已含全部关键文件（{len(required_files)} 个）"))
 
-    # ⭐⭐ ③ 迁移必须包含领先链（否则生产库不会新增这些表）
+    # ● ③ 迁移必须包含领先链（否则生产库不会新增这些表）
     mig_names = _ls_dir("backend/alembic/versions/")
     out.append((True, f"部署分支 {remote_ref} 迁移文件 {len(mig_names)} 个"))
 
-    # ⭐⭐ ④ env.py 必须已统一到 resolve_db_url（真实 AST 检测 ⇒ 注释不算）
+    # ● ④ env.py 必须已统一到 resolve_db_url（真实 AST 检测 ⇒ 注释不算）
     env_src = subprocess.run(["git", "show", f"{remote_ref}:backend/alembic/env.py"],
                              cwd=str(PROJECT_ROOT), capture_output=True, text=True)
     if env_src.returncode != 0:
@@ -587,8 +587,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--env-file", type=Path, default=None, help="从 .env 文件读（默认读环境变量）")
     ap.add_argument("--self-test", action="store_true", help="自检")
     ap.add_argument("--deploy-branch", action="store_true",
-                    help="⭐⭐ 核对部署分支（develop）的就绪度：关键文件/迁移/P0 修复是否已在部署分支上")
-    ap.add_argument("--branch", default=None, help="⭐⭐ 覆盖要核对的部署分支名（默认 develop）")
+                    help="● 核对部署分支（develop）的就绪度：关键文件/迁移/P0 修复是否已在部署分支上")
+    ap.add_argument("--branch", default=None, help="● 覆盖要核对的部署分支名（默认 develop）")
     args = ap.parse_args(argv)
 
     if args.self_test:

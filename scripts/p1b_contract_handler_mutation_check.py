@@ -59,7 +59,7 @@ def _make_copy(tmp: pathlib.Path) -> pathlib.Path:
     dst = tmp / "repo"
     shutil.copytree(REPO / "backend", dst / "backend", ignore=shutil.ignore_patterns("*_tmp_*", "*.pyc"))
     shutil.copytree(REPO / "scripts", dst / "scripts", ignore=shutil.ignore_patterns("*_tmp_*", "*.pyc"))
-    # ⭐ 根目录配置白名单（app 启动会读、缺则 fail-fast 的）
+    #  根目录配置白名单（app 启动会读、缺则 fail-fast 的）
     for fname in ("pricing.json", ".env.example"):
         src = REPO / fname
         if src.exists():
@@ -112,7 +112,7 @@ def run() -> int:
     with tempfile.TemporaryDirectory(prefix="gate10_mut_") as td:
         tmp = pathlib.Path(td)
 
-        # ── ⭐ 阳性对照（§141.3 最关键）：未变异的副本必须先绿。
+        # ──  阳性对照（§141.3 最关键）：未变异的副本必须先绿。
         #    无此对照无法区分「门禁失效」与「副本坏了」（缺根目录配置 →
         #    PricingConfigError 假红）；已红 ⇒ 立即中止，后续变异无意义 ──
         root = _make_copy(tmp)

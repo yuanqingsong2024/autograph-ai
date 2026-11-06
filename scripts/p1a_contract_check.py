@@ -454,7 +454,7 @@ def c11_no_delta_default(b, q, sig, path):
 
 
 def c12_no_user_id_fallback(b, q, sig, path):
-    """【⭐ 本轮实跑发现的额度绕过路径】发布额度**只允许按组织计数**。
+    """【 本轮实跑发现的额度绕过路径】发布额度**只允许按组织计数**。
 
     2026-10-27 实跑发现实现里曾有：
         if org_id:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""编排方独立探针：迁移落库 URL 决策判据（⭐⭐ 不读被测者自己的 self_test）
+"""编排方独立探针：迁移落库 URL 决策判据（● 不读被测者自己的 self_test）
 
 背景（2026-10-31 编排方实跑取证）：
   `backend/alembic/env.py` 的数据库 URL 决策段里 `DATABASE_TYPE` 默认 `sqlite`，
@@ -9,29 +9,29 @@
     RC=0、log 全绿、**线上 schema 永远不变**，且没有任何错误信号。
 
 本探针的定位：
-  ⭐⭐ 这是【编排方自建】的独立复核探针，⭐⭐ **不读** `backend/alembic/env.py`
-  自带的任何 `--self-test` / 自检输出，⭐⭐ 也**不 import** 它的任何符号。
-  ⭐⭐ 做法：把 `env.py` 里那段 URL 决策源码【原样抽出来】在一个受控的
-  namespace 里执行，⭐⭐ 然后断言最终 `DB_URL`。
-  ⇒ ⭐⭐ 因此「被测者同时删判据又改期望值」的自证假绿在本探针上不可能发生。
+  ● 这是【编排方自建】的独立复核探针，● **不读** `backend/alembic/env.py`
+  自带的任何 `--self-test` / 自检输出，● 也**不 import** 它的任何符号。
+  ● 做法：把 `env.py` 里那段 URL 决策源码【原样抽出来】在一个受控的
+  namespace 里执行，● 然后断言最终 `DB_URL`。
+  ⇒ ● 因此「被测者同时删判据又改期望值」的自证假绿在本探针上不可能发生。
 
-被测行为（⭐⭐ 判据的权威定义）：
+被测行为（● 判据的权威定义）：
   A. 只给 `DATABASE_URL=postgresql://...`，**不给** `DATABASE_TYPE`
-     ⇒ 必须解析成 postgres URL（⭐⭐ Railway 真实形态）
+     ⇒ 必须解析成 postgres URL（● Railway 真实形态）
   B. 给 `DATABASE_TYPE=sqlite` ＋ postgres URL
-     ⇒ 必须解析成 sqlite（⭐⭐ 本地开发语义不变，⭐⭐ 不得被"修坏"）
+     ⇒ 必须解析成 sqlite（● 本地开发语义不变，● 不得被"修坏"）
   C. 给 `DATABASE_TYPE=postgresql` ＋ postgres URL
      ⇒ 必须解析成 postgres URL
   D. 只给 `DATABASE_TYPE=postgresql`，无 URL
-     ⇒ 走 `PG_*` 回退分支（⭐⭐ 仍须是 postgres）
+     ⇒ 走 `PG_*` 回退分支（● 仍须是 postgres）
   E. 什么都不给
-     ⇒ sqlite（⭐⭐ 本地默认）
+     ⇒ sqlite（● 本地默认）
 
 用法：
     python scripts/p1a_migration_target_probe.py           # 跑判据
     python scripts/p1a_migration_target_probe.py --json    # 机器可读
 
-退出码：0 = 全部判据通过；1 = 有判据失败；2 = 无法取到被测行为（⭐⭐ 门禁必须红）
+退出码：0 = 全部判据通过；1 = 有判据失败；2 = 无法取到被测行为（● 门禁必须红）
 """
 
 from __future__ import annotations
@@ -45,14 +45,14 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# ⭐⭐ 被测源码里 URL 决策段的两个锚点（⭐⭐ 抽段用）
+# ● 被测源码里 URL 决策段的两个锚点（● 抽段用）
 SEG_START_MARKER = "# ── 数据库 URL 决策逻辑"
 SEG_END_MARKER = "config.set_main_option"
 
-# ⭐⭐ 假凭据：明显占位，⭐⭐ 不得含真实密钥
+# ● 假凭据：明显占位，● 不得含真实密钥
 FAKE_PG_URL = "postgresql://probe_user:probe_pass@127.0.0.1:55432/probe_db"
 
-# ⭐⭐ 判据表：(用例名, 环境变量, 期望判定, 说明)
+# ● 判据表：(用例名, 环境变量, 期望判定, 说明)
 CASES = [
     (
         "A_railway_only_database_url",
@@ -88,12 +88,12 @@ CASES = [
 
 
 def _extract_decision_segment(env_py: Path) -> str:
-    """从 env.py 里原样抽出 URL 决策段源码（⭐⭐ 不做任何改写）。"""
+    """从 env.py 里原样抽出 URL 决策段源码（● 不做任何改写）。"""
     src = env_py.read_text(encoding="utf-8")
     try:
         start = src.index(SEG_START_MARKER)
     except ValueError:
-        # 锚点文案可能微调（⭐⭐ 允许换行注释的变体）
+        # 锚点文案可能微调（● 允许换行注释的变体）
         m = re.search(r"#.*数据库 URL 决策逻辑", src)
         if not m:
             raise
@@ -107,12 +107,12 @@ ENV_KEYS = ("DATABASE_TYPE", "DATABASE_URL", "PG_HOST", "PG_PORT",
 
 
 def _resolve_via_public_entrypoint(env_vars: dict[str, str]) -> str | None:
-    """⭐⭐ 首选路径：调【公共纯函数入口】。
+    """● 首选路径：调【公共纯函数入口】。
 
-    ⭐⭐ 被测者把决策逻辑抽成了单一事实源（`backend/core/db_url_resolution.py`
-    的 `resolve_db_url`）⇒ ⭐⭐ 这里直接调它。
-    ⭐⭐ ⚠️ 注意：⭐⭐ 调公共入口【不读被测者的 self_test / 断言期望值】，
-    ⭐⭐ 所以「删判据又改期望值」的自证假绿在这里依然不可能发生。
+    ● 被测者把决策逻辑抽成了单一事实源（`backend/core/db_url_resolution.py`
+    的 `resolve_db_url`）⇒ ● 这里直接调它。
+    ● ⚠️ 注意：● 调公共入口【不读被测者的 self_test / 断言期望值】，
+    ● 所以「删判据又改期望值」的自证假绿在这里依然不可能发生。
     """
     module_path = REPO_ROOT / "backend" / "core" / "db_url_resolution.py"
     if not module_path.exists():
@@ -153,9 +153,9 @@ def _resolve_via_public_entrypoint(env_vars: dict[str, str]) -> str | None:
 def resolve_db_url(env_vars: dict[str, str], env_py: Path | None = None) -> str:
     """返回被测逻辑算出的 DB_URL。
 
-    ⭐⭐ 两条取值路径（⭐⭐ 都不读被测者的 self_test）：
-      ① 公共纯函数入口 `backend/core/db_url_resolution.resolve_db_url`（⭐⭐ 首选）
-      ② 兜底：把 `env.py` 里 URL 决策段源码原样抽出 exec（⭐⭐ 决策逻辑仍内联时的旧形态）
+    ● 两条取值路径（● 都不读被测者的 self_test）：
+      ① 公共纯函数入口 `backend/core/db_url_resolution.resolve_db_url`（● 首选）
+      ② 兜底：把 `env.py` 里 URL 决策段源码原样抽出 exec（● 决策逻辑仍内联时的旧形态）
     """
     via_entry = _resolve_via_public_entrypoint(env_vars)
     if via_entry is not None:
@@ -164,7 +164,7 @@ def resolve_db_url(env_vars: dict[str, str], env_py: Path | None = None) -> str:
     env_py = env_py or (REPO_ROOT / "backend" / "alembic" / "env.py")
     segment = _extract_decision_segment(env_py)
 
-    # ⭐⭐ 保存并清掉相关环境变量，⭐⭐ 保证每个用例从干净状态起算
+    # ● 保存并清掉相关环境变量，● 保证每个用例从干净状态起算
     saved: dict[str, str | None] = {}
     for key in ENV_KEYS:
         saved[key] = os.environ.get(key)
@@ -198,7 +198,7 @@ def run_cases() -> list[dict[str, object]]:
     for name, env_vars, expected, note in CASES:
         try:
             db_url = resolve_db_url(env_vars, env_py)
-        except Exception as exc:  # ⭐⭐ 取不到被测行为 ⇒ 该用例判失败
+        except Exception as exc:  # ● 取不到被测行为 ⇒ 该用例判失败
             results.append({
                 "case": name, "expected": expected, "actual": "ERROR",
                 "ok": False, "note": note,
@@ -206,7 +206,7 @@ def run_cases() -> list[dict[str, object]]:
             })
             continue
         actual = _kind_of(db_url)
-        # ⭐⭐ 额外核对：postgres 用例必须真的指向 postgres，⭐⭐ 且 URL 不为空
+        # ● 额外核对：postgres 用例必须真的指向 postgres，● 且 URL 不为空
         ok = actual == expected
         results.append({
             "case": name, "expected": expected, "actual": actual,
@@ -236,7 +236,7 @@ def main() -> int:
             print(line)
         print(f"  —— {passed}/{len(results)} 通过")
 
-    # ⭐⭐ 全过才 0；⭐⭐ 有失败 ⇒ 1；⭐⭐ 连被测行为都取不到 ⇒ 2
+    # ● 全过才 0；● 有失败 ⇒ 1；● 连被测行为都取不到 ⇒ 2
     if passed == len(results):
         return 0
     if any(r["actual"] == "ERROR" for r in results):
