@@ -2,7 +2,7 @@
 
 > QA 2026-10-29 08:30 CST。仓库：`/Volumes/software/new-code/autograph-pricing`
 > 发件时 HEAD：`405bf151`（快照 08:29）
-> 派单：@orchestrator §198 / §198.1（取数时刻 05:05，⭐ 本文档全部数字为**当场实跑**）
+> 派单：@orchestrator §198 / §198.1（取数时刻 05:05，本文档全部数字为**当场实跑**）
 > 产出路径按 §198 六指定：`workspace/pricing/P2-零鉴权判据升级-qa.md`
 
 ## 0. 一句话
@@ -28,7 +28,7 @@ C1_GUARD_CRASH = 0                 ← 守卫崩溃（真·安全缺陷）=== 0�
 COVERAGE_GAINED = 0
 ```
 
-## 2. ⭐ 12 条静态漏报 · 当前 HEAD 逐条状态
+## 2. 12 条静态漏报 · 当前 HEAD 逐条状态
 
 ### 已修复 11 条（@backend 施工领先编排方快照）
 
@@ -46,7 +46,7 @@ COVERAGE_GAINED = 0
 | /api/v1/gsc/status | 假依赖 | get_current_user | ✅ |
 | /api/v1/content-optimization/admin/users | require_admin 失效 | require_admin → 匿名 401 ✅ | ✅（a7bba215 移出类体）|
 
-### ⭐ 未闭合 1 条（§198.1 第 3 类，@pm 裁定中）
+### 未闭合 1 条（§198.1 第 3 类，@pm 裁定中）
 
 | 路径 | 当前依赖 | 匿名实测 | 判定 |
 |---|---|---|---|
@@ -55,22 +55,22 @@ COVERAGE_GAINED = 0
 ## 3. 第 6 项：require_admin 端到端用例（走 TestClient）—— 已在链
 
 - `backend/tests/unit/test_auth.py:346-353`：C1 端到端回归（§198/§199）——
-  「匿名 401 / 普通 403 / admin 200（⛔ 非 500）」走 TestClient 打最小端点；
-  :355 注释明写「旧单测直接 await require_admin(dict) 绕过依赖解析 → 未发现」。
+ 「匿名 401 / 普通 403 / admin 200（⛔ 非 500）」走 TestClient 打最小端点；
+ :355 注释明写「旧单测直接 await require_admin(dict) 绕过依赖解析 → 未发现」。
 - `backend/tests/unit/test_admin_auth.py`：/api/v1/admin/users 真实端点 3 态。
 - 断言 HTTP 状态码（非只断言抛 HTTPException）✅
 - 实跑：test_auth.py 26 passed / test_admin_auth.py 3 passed ✅
 - 变异证明（先红后绿）：@backend a7bba215「require_admin coroutine 修复（移出类体）」
-  + §228「TestRequireAdminE2E 追加依赖对象身份断言（判据 A）」——修复前 500、修复后
-  401/403/200，用例有鉴别力 ✅
+ + §228「TestRequireAdminE2E 追加依赖对象身份断言（判据 A）」——修复前 500、修复后
+ 401/403/200，用例有鉴别力 ✅
 
 ## 4. 门禁第 7 道形态（⛔ T2 暂缓）
 
 - 当前：`gate_zero_auth_regression()` = `--baseline` 相对判据（:281）；
-  基线已刷新为运行时口径 **560/548/12/0/81**（非假基线 535/6）⇒ 相对判据有牙齿 ✅
+ 基线已刷新为运行时口径 **560/548/12/0/81**（非假基线 535/6）⇒ 相对判据有牙齿 ✅
 - ⛔ 绝对数断言（白名单外待处置 = 0）按编排方 T1/T2 时序**暂缓**：@backend 施工中，
-  中途上线每批都红（决策 19 原意「别让门禁习惯性红」）；施工完 + @pm 裁完第 3 类
-  后再升级。
+ 中途上线每批都红（决策 19 原意「别让门禁习惯性红」）；施工完 + @pm 裁完第 3 类
+ 后再升级。
 
 ## 5. 白名单（12 条运行时路径，PM 决策 42 裁 3 已含 gsc_callback）
 
@@ -126,13 +126,13 @@ GUARD_DEP_VIOLATION(probe_anon_reachability) = 0
 
 断言类别（§201.3 要求 ⑨，逐条标注）：
 - **A 恒等式**：`INTERSECTION == 0` —— 静态写方法集合 ∩ 运行时 GET 集合 = ∅，
-  恒为 0，不随施工变（探针方法维度不相交的结构性事实）；非 0 = 口径漂移，阻断。
+ 恒为 0，不随施工变（探针方法维度不相交的结构性事实）；非 0 = 口径漂移，阻断。
 - **B 单调上界/收敛目标**：`STATIC_PENDING`、`RUNTIME_OUTSIDE`、`UNION` 及三档
-  —— 当前归 0，0 是本次刷新后的上界；任何新增数字突破上界即阻断。
-  ⛔ 不硬编码旧快照 12/18/30（施工只减不增，硬编码会假红）。
+ —— 当前归 0，0 是本次刷新后的上界；任何新增数字突破上界即阻断。
+ ⛔ 不硬编码旧快照 12/18/30（施工只减不增，硬编码会假红）。
 - **C 独立 C1 线**：`RUNTIME_500`（守卫崩溃）单列三档、单列变量，
-  不与匿名读混算；`C1_GUARD_CRASH == 0`、`GUARD_DEP_VIOLATION == 0` 单独阻断。
-  （C1 修法是【修依赖装配】，不是【加鉴权】，混报会走错修法。）
+ 不与匿名读混算；`C1_GUARD_CRASH == 0`、`GUARD_DEP_VIOLATION == 0` 单独阻断。
+ （C1 修法是【修依赖装配】，不是【加鉴权】，混报会走错修法。）
 
 §205 要求 ⑧ 回答：门禁**已不再断言扫描器口径 `zero_auth = 6`**。
 判定唯一依据 = 双口径集合（STATIC_PENDING / RUNTIME_OUTSIDE / UNION / C1）；
@@ -150,8 +150,8 @@ GUARD_DEP_VIOLATION(probe_anon_reachability) = 0
 | 正向（干净副本）| — | 0（绿）| A/B/C 全过 | 阳性对照 |
 | A：删 Depends(get_current_user) | `usage_and_cost.py::get_cost_summary` GET | **1（红）** | STATIC_PENDING=1 | 删依赖 ⇒ 扫描器报非白名单 |
 | B：写操作换 optional | `config_modules/ai.py::save_ai_models` POST | **1（红）** | STATIC_PENDING=2 | §195 写+optional 不算鉴权 |
-| C：GET 路由换 optional | `usage_and_cost.py::get_cost_summary` GET | **1（红）** | STATIC_PENDING=1 + INTERSECTION=1 | ⭐ 旧门禁在 C 上绿（静态豁免 GET），
-  新门禁靠**运行时探针/私有数据清单判据**红（§201.3 要求 ⑩：C 必须用运行时判据）|
+| C：GET 路由换 optional | `usage_and_cost.py::get_cost_summary` GET | **1（红）** | STATIC_PENDING=1 + INTERSECTION=1 | 旧门禁在 C 上绿（静态豁免 GET），
+ 新门禁靠**运行时探针/私有数据清单判据**红（§201.3 要求 ⑩：C 必须用运行时判据）|
 
 （注：变异副本的 C1_GUARD_CRASH=3 来自副本 DB 缺失 ⇒ 500 假可达，与正向 0 对比
 即为副本环境差异，不计入变异鉴别力；变异红因 STATIC_PENDING/INTERSECTION 突破，
@@ -160,15 +160,15 @@ GUARD_DEP_VIOLATION(probe_anon_reachability) = 0
 ## C. 白名单（13 条 → 12 条运行时路径）＋ 数据性质字段（决策 43 Q-a / 44 / 45）
 
 - scan 白名单 `PUBLIC_PATHS` 升级为 `dict[path, {reason, data_kind, registered_commit}]`
-  （决策 45 Q-f **4 字段齐全**：路径 / 数据性质 / 公开理由 / 登记 commit）。
+ （决策 45 Q-f **4 字段齐全**：路径 / 数据性质 / 公开理由 / 登记 commit）。
 - 新增 `/api/v1/templates/list`（② 公开目录，PM 决策 43 Q-b）与
-  `/api/v1/gsc/callback`（① OAuth 回调）；其余 10 条补标数据性质。
+ `/api/v1/gsc/callback`（① OAuth 回调）；其余 10 条补标数据性质。
 - 新增 `PRIVATE_DATA_PATHS`（7 条 B5 终版）：用户私有数据端点即使 GET 豁免也
-  必须强鉴权 —— 这是 §198.1 第 3 类漏检的判据修复（命中私有清单且无强依赖 ⇒ 报待处置）。
+ 必须强鉴权 —— 这是 §198.1 第 3 类漏检的判据修复（命中私有清单且无强依赖 ⇒ 报待处置）。
 - 白名单按**运行时路径**登记 12 条（路由级 13：auth verify-token 的 GET+POST 双方法
-  在路由级算两条，编排方 §200 口径 auth 6 即含此）；`RUNTIME_WHITELISTED=6` =
-  运行时探针可见的 GET 白名单条数（13 − 7 写方法/非 GET = 6，非矛盾，
-  是探针只探 GET 的必然结果，§201.3 四）。
+ 在路由级算两条，编排方 §200 口径 auth 6 即含此）；`RUNTIME_WHITELISTED=6` =
+ 运行时探针可见的 GET 白名单条数（13 − 7 写方法/非 GET = 6，非矛盾，
+ 是探针只探 GET 的必然结果，§201.3 四）。
 
 ## D. 运行时探针三档输出（§201.2 要求 ②）
 
@@ -229,7 +229,7 @@ C1 独立计数阻断；关键路由单条断言 `AI_PROVIDERS_ANON_401`（覆�
 
 `scripts/probe_gsc_cred_user_scoped.py`（新文件，AST 剥离注释）：
 - 路由层无参全局凭据调用（get_gsc_client()/get_default_gsc_client()/init_gsc_client()）
-  ⇒ GSC_CRED_USER_SCOPED 违规
+ ⇒ GSC_CRED_USER_SCOPED 违规
 - 正向 EXIT=0；变异（:285 改回无参）EXIT=1 ⇒ 有鉴别力
 - 门禁第 7 道接入：`GSC_CRED_USER_SCOPED(probe_gsc_cred_user_scoped)` 恒等式 == 0
 

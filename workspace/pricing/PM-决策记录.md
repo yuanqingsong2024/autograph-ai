@@ -198,12 +198,12 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 
 护栏方案与落点（2026-10-27 指挥官明确，:197-199 后续修订）：
 - **P1a（随发布拦截一起）**：
-  1. 单次批量发布篇数上限（≤50 篇/批）——**套餐无关的硬上限**，防单次批量打爆外部平台 API；与 `max_publish_per_month`（月度总量）不同层，二者关系：单批上限防单次打爆、套餐上限管月度总量
+ 1. 单次批量发布篇数上限（≤50 篇/批）——**套餐无关的硬上限**，防单次批量打爆外部平台 API；与 `max_publish_per_month`（月度总量）不同层，二者关系：单批上限防单次打爆、套餐上限管月度总量
 - **单独需求（非 P1a，需另出需求说明后排期）**：
-  2. 发布接口请求速率限制（QPS/限流）——**不在 P1a 契约**（指挥官 2026-10-27 裁定：属新增需求，需走需求分析，不能塞进 P1a）
+ 2. 发布接口请求速率限制（QPS/限流）——**不在 P1a 契约**（指挥官 2026-10-27 裁定：属新增需求，需走需求分析，不能塞进 P1a）
 - **P2（与 Open API 交付一起）**：
-  3. 发布失败率与告警（连续失败 / 外部平台 4xx/5xx 超阈值触发管理员告警）
-  4. 月度发布量审计报表（观察 agency 实际发布量，为后续是否调整商业额度提供数据）
+ 3. 发布失败率与告警（连续失败 / 外部平台 4xx/5xx 超阈值触发管理员告警）
+ 4. 月度发布量审计报表（观察 agency 实际发布量，为后续是否调整商业额度提供数据）
 
 ## 决策 8b：未知 plan 值缺陷（org_context，指挥官兵跑发现，2026-10-27）
 
@@ -258,7 +258,7 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
   ```sql
   SELECT plan, COUNT(*) FROM organizations GROUP BY plan ORDER BY 2 DESC;
   ```
-  两类风险值：① personal/team 旧值（读取侧兼容映射需覆盖）② 既非旧值也非新四档的**脏值**（触发 org_context._normalize_plan 禁用缺陷，见决策 8b）。
+ 两类风险值：① personal/team 旧值（读取侧兼容映射需覆盖）② 既非旧值也非新四档的**脏值**（触发 org_context._normalize_plan 禁用缺陷，见决策 8b）。
 - [ ] 确认 `brand_profiles` 存量 count 与 `Organization` 归属可得（决策 6）；无 org 归属的旧 brands 数据处理（冻结展示 or 迁移）。
 
 ## P2 任务清单（由本决策产生）
@@ -296,10 +296,10 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 
 ### 错误契约（冻结态）
 - **错误码 = `PLAN_FREEZED`（403）**（2026-10-27 指挥官纠错后裁定，替换此前「沿用 PLAN_LIMIT_EXCEEDED」的初稿）：
-  - 理由 1：L-09 验收标准（本需求文档 :227）已写 `PLAN_FREEZED`，且它是逐条验收项——改决策 17 与改 L-09 等效，L-09 不改
-  - 理由 2：**前端必须区分两种 403**——普通资源超限（`您的专业版最多支持 5 个网站…`+`升级套餐可解锁更多。`）vs 降级冻结（`您已降级至免费版，当前网站超出上限（3/1）。超限部分已冻结：可查看/编辑，但无法新增。`+`升级即可恢复。`），文案与引导完全不同；共用 `PLAN_LIMIT_EXCEEDED` 前端只能靠字符串匹配才能区分（脆），且「超限部分已冻结」拿到不到结构化信号
-  - 理由 3：前端目前零 `PLAN_FREEZED` 映射（grep frontend/src/ 零命中）——是**新增分支**，不是「改已有分支语义」，「避免兼容面扩大」成本实际很小
-  - 附：实现侧的 `PLAN_FROZEN`（resource_quota.py:169）是拼写错误，一并改 `PLAN_FREEZED`
+ - 理由 1：L-09 验收标准（本需求文档 :227）已写 `PLAN_FREEZED`，且它是逐条验收项——改决策 17 与改 L-09 等效，L-09 不改
+ - 理由 2：**前端必须区分两种 403**——普通资源超限（`您的专业版最多支持 5 个网站…`+`升级套餐可解锁更多。`）vs 降级冻结（`您已降级至免费版，当前网站超出上限（3/1）。超限部分已冻结：可查看/编辑，但无法新增。`+`升级即可恢复。`），文案与引导完全不同；共用 `PLAN_LIMIT_EXCEEDED` 前端只能靠字符串匹配才能区分（脆），且「超限部分已冻结」拿到不到结构化信号
+ - 理由 3：前端目前零 `PLAN_FREEZED` 映射（grep frontend/src/ 零命中）——是**新增分支**，不是「改已有分支语义」，「避免兼容面扩大」成本实际很小
+ - 附：实现侧的 `PLAN_FROZEN`（resource_quota.py:169）是拼写错误，一并改 `PLAN_FREEZED`
 - 文案模板第 6 档已定：`您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。` + `升级即可恢复。`
 
 ### 落点
@@ -378,11 +378,11 @@ P1 计数规则：`COUNT(*) FROM brand_profiles WHERE organization_id=:org AND s
 - `saved_keywords` 主库存量 **0 行**（database/autograph_ai.db，总行数 0、project_id 0）——无需回填
 - 真实写入路径唯一：`seo_keywords.py:23-29 _add_tracked_keyword`（无 project_id），挂载 main.py:819 —— 架构 §7.4「唯一拦截点」正确；repository `save_keywords`（带 project_id）是死代码
 - **前端已完整接入（更正此前「组件不存在/404」的误判，根因：`find -path "*seo*"` 大小写不敏感匹配失败，实际目录是大写 `SEO`）**：
-  - 页面组件 `frontend/src/views/SEO/Keywords.vue`（40,011 字节）✅ 存在
-  - 路由 `router/index.ts:23` 动态 import + `:176-178` path:"seo/keywords" ✅ 已注册
-  - API `seo.ts:237-241`（getTracked / POST track / DELETE track/{id}）✅ 完整
-  - 组件调用 `Keywords.vue:818 trackKeyword` / `:901 getTracked` ✅ 在用
-  - 走统一 service（`client.ts` 拦截器 `showFriendlyError` 全局生效）
+ - 页面组件 `frontend/src/views/SEO/Keywords.vue`（40,011 字节）✅ 存在
+ - 路由 `router/index.ts:23` 动态 import + `:176-178` path:"seo/keywords" ✅ 已注册
+ - API `seo.ts:237-241`（getTracked / POST track / DELETE track/{id}）✅ 完整
+ - 组件调用 `Keywords.vue:818 trackKeyword` / `:901 getTracked` ✅ 在用
+ - 走统一 service（`client.ts` 拦截器 `showFriendlyError` 全局生效）
 
 **结论：选 A 修正版（P1b 只做后端拦截 + 归属；前端不需要另立任务，只需确认超限提示生效）**：
 - P1b 范围：`_add_tracked_keyword` 补 `organization_id`（get_user_org_id 取）+ `max_keywords` 拦截（P1b）+ 归属链（决策 16：organization_members 首选）
@@ -485,10 +485,10 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 ### 实跑数据：全仓裸 `HTTPException(403/429)` 共 **22 处**
 | 类别 | 数量 | 是否需要 `data.upgrade_url` | 处置 |
 |---|---|---|---|
-| **额度语义** | **1 处** —— `backend/routers/content_optimization.py:90`「SEO 优化配额不足，请升级套餐或等待重置」 | ✅ **需要**（前端要拿升级引导） | ⭐ **P1b 唯一必改项** |
+| **额度语义** | **1 处** —— `backend/routers/content_optimization.py:90`「SEO 优化配额不足，请升级套餐或等待重置」 | ✅ **需要**（前端要拿升级引导） | **P1b 唯一必改项** |
 | 权限/冲突语义 | 21 处（`auth.py:353` 无权查看 / `admin.py:60,66` 需要管理员 / `templates.py:91,95` / `geo_score.py:670,703` / `gsc_auth.py:154` / `file_storage.py:29` / `organization_deps.py:91,134` / `organizations.py:147,198,229` / `share_link.py:266` / `middleware/auth_middleware.py:81` / `usage_and_cost.py:500`） | ❌ **不需要**（权限问题本就不该引导升级） | **不改**（加了反而误导用户去升级套餐） |
 
-### ⭐ 结论：第 6 项 ≠ 「全站错误体统一」
+### 结论：第 6 项 ≠ 「全站错误体统一」
 - **不做**：改 `main.py:476 http_exception_handler` 全局处理器 → 风险高（影响所有未捕获路径），且 21 处权限类错误**本就不该带升级引导**，加了是**语义错误**。
 - **要做**：只把 `content_optimization.py:90` 这**1 处**额度语义改为契约内的 `PlanLimitExceededError`（403 `PLAN_LIMIT_EXCEEDED`），复用现成错误类 → 自动获得 `data.{quota_type,limit,current,plan,plan_id,upgrade_url}` → 前端 `error-handler.ts:491` 读得到升级引导。
 - **风险**：改 `main.py` 全局处理器 = 高；改 1 处路由 = 低。**范围必须收窄到 1 处**。
@@ -534,7 +534,7 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 - **P1a 走的是 pricing.json**：`resource_quota.get_limits_for_plan` → `billing.pricing_service.get_pricing_service().get_plan_limits(plan_id)` ✅ **P1a 已是单一权威源**（`pricing_service.LIMIT_KEYS` 6 维完整）
 - 🔴 **但 `quota_engine.PLAN_LIMITS` 是另一套**（feature 名 key：`keyword_expand`/`content_optimize`/`geo_score`/`citation_check`/`geo_chat`/`technical_seo`/`eeat_analyze`/`agent_chat`，**10 个**），与 pricing.json 的 6 维**不是同一套命名空间**。
 
-### ⭐ P1b 必须先做的一件事（新增第 0 项）
+### P1b 必须先做的一件事（新增第 0 项）
 **统一限额权威源**：`quota_engine` 的频次型检查**必须改读 `pricing_service.get_plan_limits()`**（与 P1a 同源），**删除/弃用硬编码 `PLAN_LIMITS`**。
 → 否则：同一用户从「发布入口」被按 pricing.json 的 30 次拦，从「AI 生成入口」被按硬编码的 1 次拦 → **口径分裂**。
 → ⚠️ **红线**：这是**额度口径变更**，必须 @pm 拍板（哪些 feature 保留、10 个旧 key 如何映射到 6 维）。
@@ -581,7 +581,7 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 | `geo_score` / `citation_check` / `geo_chat` / `technical_seo` / `eeat_analyze` / `agent_chat` | 有值 | 有值 | 有值 | 有值 |
 
 → **运行时限额与 pricing.json 完全一致**，我先前读到的 `ai_generation: 1` 是 `_DEFAULT_PLAN_LIMITS`（`:104`）的**回落兜底值**，只对 `pricing.json` 里 `null`（=定稿未规定）的项生效。
-→ ⭐ **所以「第 0 项：统一限额权威源」不需要做 —— 已统一。** 上文表格中的「差 30 倍 / 反了」**作废**。
+→ **所以「第 0 项：统一限额权威源」不需要做 —— 已统一。** 上文表格中的「差 30 倍 / 反了」**作废**。
 
 ### ② 「7 个 feature 无对应维度」❌ **不成立**
 `pricing.json` 的 `quota_features.by_plan` **9 维全齐**（`geo_score`/`website_audit`/`keyword_expand`/`ai_generation`/`citation_check`/`geo_chat`/`technical_seo`/`eeat_analyze`/`agent_chat`），无遗漏 → 上文「需 PM 裁定归入/新增维度」**作废**。
@@ -603,7 +603,7 @@ Redis 可从 DB 幂等重建（决策 20）→ 重建逻辑 = `SELECT feature, S
 |---|---|---|
 | **`quota_engine` 路径**（`require_quota` 依赖）→ `ai_generation.py:62` / `geo_audit.py:84` / `website_audit.py:154` / `keyword_research.py:74` / `geo.py:1000` 等 | `quota_engine.PLAN_LIMITS`（pricing.json 派生） | ✅ **正常**，额度真实生效、值正确 |
 | **`resource_quota` 路径**（P1a 的网站/发布/席位）→ `batch_publish` / `batch_operations` | `resource_quota` + `pricing_service.get_plan_limits()` | ✅ 正常（3 键齐全） |
-→ ⭐ **结论**：**P1b 的频次型额度「拦截」本身已经接好了且值正确**（PM 需求文档 §1.2 说「网站审计未接」是**错的**，实跑 `geo_audit.py:84` 与 `website_audit.py:154` **均已接** `require_quota`）。
+→ **结论**：**P1b 的频次型额度「拦截」本身已经接好了且值正确**（PM 需求文档 §1.2 说「网站审计未接」是**错的**，实跑 `geo_audit.py:84` 与 `website_audit.py:154` **均已接** `require_quota`）。
 → ⚠️ **真正缺的不是「接线」，而是**：
 1. **持久化权威源**：现在只写 Redis/memory（`quota_engine`），**没有 `quota_usage` 表** → 重启丢数、Redis 挂了额度归零、无法对账；
 2. **组织级归属**：`resolve_quota_subject(user_id, current_user)` 是**用户/组织混合**解析，与 P1a 组织级口径（决策 23 `org_context.get_user_org_by_db`）是否同源需 @pm 确认；
@@ -681,10 +681,10 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 1. **message 中文（硬红线）**：`QuotaExceededError` 改用中文资源名（复用 `resource_quota_service.FEATURE_NAMES_CN` 唯一来源：ai_generation→AI 生成、website_audit→网站审计）+ 套餐名（PLAN_NAMES_CN），生成 `您的{套餐名}本月{N}次{资源}额度已用完（已用{M}/{N}）。额度将于下月1日重置，或升级套餐立即提升。`；`data.quota_type` **保持英文** machine code。**禁止英文 feature 名出现在 message**
 2. **plan/plan_id 填充**：`quota_middleware` 构造 `QuotaExceededError` 时把 `subject.plan`（resolve_quota_subject 已返回）传入 → `data.plan`（中文名）/`data.plan_id`（free/pro/...）非空——前端 planNames.ts 依赖 plan_id 映射，空串展示不出套餐名
 3. **归属统一（修订版：统一多组织选择口径，非改走 get_user_org_by_db）**：
-   - **原方案（已否决）**：resolve_quota_subject 改走 `org_context.get_user_org_by_db`——指挥官实跑发现 4 个问题：① quota_middleware 无 db 句柄（需新增 Depends(get_db)，FastAPI 签名变更）② 影响 9 feature 17 路由 ③ 两套 db 接口不互换（db_manager vs SQLAlchemy Session）④ get_user_org_by_db 返回 dict 硬编码 plan="free"（会丢真实 plan → 付费用户被按 free 拦）
-   - **修订方案（决策）**：`org_context.get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`，与 `get_user_org_by_db`（:90 已有 ORDER BY joined_at ASC LIMIT 1）及迁移回填同源——**不改 require_quota 签名、不换 db 接口**（零破坏）；可选：get_user_org_by_db 补返回真实 plan
-   - **事实澄清**：resolve_quota_subject 本身在 org_context.py:138-164 且已调 get_user_org → **不是第三套解析，同源**；P1a get_user_org_id 只取 id，plan 由独立 get_org_plan 查 organizations 表 → **P1a 无缺陷**
-   - 改动面：**1 处查询加 ORDER BY + 1 处 import 排序**，零签名变更、零路由影响、保留真实 plan
+ - **原方案（已否决）**：resolve_quota_subject 改走 `org_context.get_user_org_by_db`——指挥官实跑发现 4 个问题：① quota_middleware 无 db 句柄（需新增 Depends(get_db)，FastAPI 签名变更）② 影响 9 feature 17 路由 ③ 两套 db 接口不互换（db_manager vs SQLAlchemy Session）④ get_user_org_by_db 返回 dict 硬编码 plan="free"（会丢真实 plan → 付费用户被按 free 拦）
+ - **修订方案（决策）**：`org_context.get_user_org` 的 OrganizationMember 查询补 `ORDER BY joined_at ASC`，与 `get_user_org_by_db`（:90 已有 ORDER BY joined_at ASC LIMIT 1）及迁移回填同源——**不改 require_quota 签名、不换 db 接口**（零破坏）；可选：get_user_org_by_db 补返回真实 plan
+ - **事实澄清**：resolve_quota_subject 本身在 org_context.py:138-164 且已调 get_user_org → **不是第三套解析，同源**；P1a get_user_org_id 只取 id，plan 由独立 get_org_plan 查 organizations 表 → **P1a 无缺陷**
+ - 改动面：**1 处查询加 ORDER BY + 1 处 import 排序**，零签名变更、零路由影响、保留真实 plan
 
 **落点**：替代 P1b 需求文档原「第 0 项」；写入 P1b 事项 1 的真缺口内容（非接线——接线已存在）；@backend 按上表派单
 
@@ -803,12 +803,12 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 - main.py 的 handler 注册表**无 AppException handler**（grep 零命中）：注册 ConfigError/ConfigValidationError/ServiceError/DatabaseError/HTTPException/Exception/QuotaExceededError/RateLimitExceeded
 - 4 个契约异常类全继承 AppException 且无人接：PlanLimitExceededError(:100)/PlanFrozenError(:166)/PlanNoOrgError(:193)/PlanIdentityMissingError(:221) → 落 Exception handler → **生产全部 500 INTERNAL_ERROR + data keys=[]（顶层 data 字段全丢）**——§7 归属表的 403/401 整条线没接上（缺陷面比单 bug 大 4 倍）
 - 第二层元凶：backend/routers 里 `except Exception as e: raise HTTPException(500,...)` 共 **404 处**，content_optimization.py:142 当前吞掉契约异常（已加 except AppException: raise 修掉）
-  - ⚠️ **2026-10-28 数字订正**：正确值 = **404 处**（routers 目录全形态）；早期消息「247 处」为旧数误抄，全文统一为 404（见决策 35 与 P2 需求文档 §3.1）
-  - ⚠️ **2026-10-28 结论订正（快照证伪）**：上文「生产全部 500 INTERNAL_ERROR + data keys=[]」**不成立**——生产 app 一直正确（403/429/403/403/401）；正确机制 = main.py:544 Exception 兜底 → api_response.py:492 from_error 的 AppException 分支 → RFC7807；「实测 500」源于测试自建 FastAPI（零 handler）+ ASGITransport raise_app_exceptions=True 夹具缺陷（速查表 §62）
+ - ⚠️ **2026-10-28 数字订正**：正确值 = **404 处**（routers 目录全形态）；早期消息「247 处」为旧数误抄，全文统一为 404（见决策 35 与 P2 需求文档 §3.1）
+ - ⚠️ **2026-10-28 结论订正（快照证伪）**：上文「生产全部 500 INTERNAL_ERROR + data keys=[]」**不成立**——生产 app 一直正确（403/429/403/403/401）；正确机制 = main.py:544 Exception 兜底 → api_response.py:492 from_error 的 AppException 分支 → RFC7807；「实测 500」源于测试自建 FastAPI（零 handler）+ ASGITransport raise_app_exceptions=True 夹具缺陷（速查表 §62）
 
 **结论**：
 1. **AC-45 改写为双判据**：① 可接住——契约异常类自身或父类 ∈ main.py handler 注册集合（否则 500）② 状态码对——PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG=403、PLAN_IDENTITY_MISSING=401、PLAN_QUOTA_EXCEEDED/QUOTA_EXCEEDED=429（不得复用频次型 handler 表达资源型）
-   - ⚠️ **2026-10-28 判据①订正（§72 实跑对照证伪）**：「可接住」判据**作废**——注册表本就没有 AppException handler（正确机制 = Exception 兜底 → from_error AppException 分支）；决定成败的是 **handler 内部产出形态**（扁平版违规打红 5 条 / from_error 版合法 38 passed），**不是注册表里有没有某类**。AC-P2-01b 已按「运行时行为判定」改写（见 P2 需求文档 §1）
+ - ⚠️ **2026-10-28 判据①订正（§72 实跑对照证伪）**：「可接住」判据**作废**——注册表本就没有 AppException handler（正确机制 = Exception 兜底 → from_error AppException 分支）；决定成败的是 **handler 内部产出形态**（扁平版违规打红 5 条 / from_error 版合法 38 passed），**不是注册表里有没有某类**。AC-P2-01b 已按「运行时行为判定」改写（见 P2 需求文档 §1）
 2. **修法方向**：给契约异常类注册对应 handler（或加 AppException handler 按 code 分发状态码），**不是**改继承链（方案 Z 否决）——⚠️ 注册 handler 须**复用 from_error 产出 RFC7807 完整形态**（扁平版违规）
 3. **验证必须用生产 app**：`TestClient(backend.main.app, raise_server_exceptions=False)`——自建 FastAPI + 自己注册 handler = 假绿（@backend AC-25 曾踩；AC-29 handler 用例同律）
 4. **404 处 except Exception 记 P2 遗留**（P1b 不动，符合「22 处只改 1 处」既定范围）——同意（⚠️ 原「246 处」为早期旧数，已订正为 404，见决策 35）
@@ -929,15 +929,15 @@ data       = {'quota_type':'ai_generation','limit':30,'current':30,'reset_at':''
 **Q2 裁定：批次划分 = 甲（按文件族分批，每批 ≤ 10 条，每批独立全量回归；§187 权威清单重切版）**：
 - ⛔ 否决乙（一次性 41 条）：爆炸半径过大、回归定位困难（含整文件族需同族语义复核）
 - **批次切分（§187 权威 41 条清单，按 `route.endpoint.__module__` 归族）**：
-  - ⑪b 批次①拆分裁定 = **拆**（11 条超 ≤10 限）：**①a `crawler_management` 族 10 条**（crawler/{collect,config/{platform},disable/{platform},enable/{platform},statistics,test-all,test-connection/{platform},test/{platform}} + stats）｜**①b = `/api/v1/data-collection/health` + `/api/v1/data-collection/reset-stats` 2 条**（data-collection 族已含 6 条在③ → ①b 的 2 条并入批次③ 或独立，由 @backend 按同族语义就近归并）——裁定：① 拆开，crawler_management 单独 10 条成批 × 独立回归；health/reset-stats 按归属并入 ③ data_collection 族
-  - ② `ai_models` 族 6 条（/api/v1/ai/{chat,generate,models,models/default,models/{model}/info,models/{model}/test}）
-  - ③ `data_collection` 族 6 条（/api/v1/data-collection/{collect-url,cost-estimate,cost-stats,crawler/status,platforms,services/status}）+ ①b 并入 2 条
-  - ④ `versions` 族 6 条（/api/v1/versions/{cleanup/{content_id},compare/{content_id},create,detail/{content_id}/{version},history/{content_id},restore}）
-  - ⑤ `backend.main` 3 条（/ + /api/health + /api/system/info）
-  - ⑥ `config_modules.system` 3 条（/api/v1/configs/{database-info,health,system/info}）
-  - ⑦ `api_config` 2 条（/api/v1/api-config/test + DELETE /api/v1/api-config/{service}）
-  - ⑧~⑪ 散点各 1 条：ai_generation（config/types）/config_modules.generic（config-types）/usage_and_cost（DELETE cost-stats/records）/temp_results（data-collection/check-config）
-  - 白名单复核 10 条（auth 6 + billing 2 + share 2，按 Q3 逐条登记）
+ - ⑪b 批次①拆分裁定 = **拆**（11 条超 ≤10 限）：**①a `crawler_management` 族 10 条**（crawler/{collect,config/{platform},disable/{platform},enable/{platform},statistics,test-all,test-connection/{platform},test/{platform}} + stats）｜**①b = `/api/v1/data-collection/health` + `/api/v1/data-collection/reset-stats` 2 条**（data-collection 族已含 6 条在③ → ①b 的 2 条并入批次③ 或独立，由 @backend 按同族语义就近归并）——裁定：① 拆开，crawler_management 单独 10 条成批 × 独立回归；health/reset-stats 按归属并入 ③ data_collection 族
+ - ② `ai_models` 族 6 条（/api/v1/ai/{chat,generate,models,models/default,models/{model}/info,models/{model}/test}）
+ - ③ `data_collection` 族 6 条（/api/v1/data-collection/{collect-url,cost-estimate,cost-stats,crawler/status,platforms,services/status}）+ ①b 并入 2 条
+ - ④ `versions` 族 6 条（/api/v1/versions/{cleanup/{content_id},compare/{content_id},create,detail/{content_id}/{version},history/{content_id},restore}）
+ - ⑤ `backend.main` 3 条（/ + /api/health + /api/system/info）
+ - ⑥ `config_modules.system` 3 条（/api/v1/configs/{database-info,health,system/info}）
+ - ⑦ `api_config` 2 条（/api/v1/api-config/test + DELETE /api/v1/api-config/{service}）
+ - ⑧~⑪ 散点各 1 条：ai_generation（config/types）/config_modules.generic（config-types）/usage_and_cost（DELETE cost-stats/records）/temp_results（data-collection/check-config）
+ - 白名单复核 10 条（auth 6 + billing 2 + share 2，按 Q3 逐条登记）
 - 每批验收：`pytest backend/tests/ -q` 全量 0 failed + 运行时探针（§187① 脚本）该批路由不再出现在零鉴权清单
 
 **Q3 裁定：白名单改「运行时路径 + 逐条理由」登记（弃文件级）**：
@@ -996,7 +996,7 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 **决策 2：B 类 17 条可选身份写操作 = 全部纳入 P0.5 范围** ✅：
 | 族 | 条数 | 路由 | 风险 |
 |---|---|---|---|
-| B1 `ai_providers` | 10 | /api/v1/ai/providers POST + /{provider_id} PUT/DELETE + /models POST + /models/{model_id} PUT/DELETE + /set-default POST + /toggle PATCH + /{provider_id}/test POST + /{provider_id}/toggle PATCH | ⭐⭐ AI 供应商配置（含 API Key 配置文件）匿名增删改 = **高于原 41 条多数**，**必须纳入** |
+| B1 `ai_providers` | 10 | /api/v1/ai/providers POST + /{provider_id} PUT/DELETE + /models POST + /models/{model_id} PUT/DELETE + /set-default POST + /toggle PATCH + /{provider_id}/test POST + /{provider_id}/toggle PATCH | ● AI 供应商配置（含 API Key 配置文件）匿名增删改 = **高于原 41 条多数**，**必须纳入** |
 | B2 `api_config` | 2 | /api/v1/api-config POST + /test/{service} POST | API 配置匿名改（api_config.py:207 自承「未登录不会报错」）|
 | B3 `usage_and_cost` | 3 | /cost-stats/{alert-config,quota,record} POST | 配额/告警匿名写（写默认用户 1 数据）|
 | B4 `gsc_auth` | 2 | /api/v1/gsc/{disconnect,test} POST | GSC 授权匿名断开/测试（gsc_auth.py:58 假依赖恒 return 1）|
@@ -1124,7 +1124,7 @@ PYTHONPATH=/Volumes/software/new-code/autograph-pricing/autograph-content-sdk \
 - P3 四样终版：① 真实 DATABASE_URL [REDACTED] ② 只读核验授权（GRANT SELECT ON ALL TABLES，⛔ 不用主账号）③ Railway 实际部署分支名 + 该分支 alembic/versions/ 迁移清单 ④ 生产库当前 alembic_version 值 + 该分支迁移文件数（master 0 / cd 5 / research 34 / 工作仓 39 供交叉核对）
 
 **裁 3：P3 第 3 样索取话术由我（PM）出 = 确认** ✅：
-- 索取话术（面向 Daniel）：「请提供 4 项（⛔ 凭据值一律 [REDACTED]，勿贴群聊/文档，走私密渠道给 @architect + @backend）：① Railway 项目【实际部署分支名】（⭐ 面板上的设置，不是仓库文档写的）② 该分支 alembic/versions/ 迁移文件清单（文件名列表）③ 该分支当前生产库 alembic_version 表的 version_num 值 ④ 一个只读数据库账号（⛔ 勿用主账号，GRANT SELECT ON ALL TABLES IN SCHEMA public TO <readonly_user>），连接串走私密渠道」
+- 索取话术（面向 Daniel）：「请提供 4 项（⛔ 凭据值一律 [REDACTED]，勿贴群聊/文档，走私密渠道给 @architect + @backend）：① Railway 项目【实际部署分支名】（面板上的设置，不是仓库文档写的）② 该分支 alembic/versions/ 迁移文件清单（文件名列表）③ 该分支当前生产库 alembic_version 表的 version_num 值 ④ 一个只读数据库账号（⛔ 勿用主账号，GRANT SELECT ON ALL TABLES IN SCHEMA public TO <readonly_user>），连接串走私密渠道」
 - ⚠️ 若 Daniel 答部署分支 = master → 坏消息（0 迁移 upgrade 必失败）→ 请其确认面板实际分支（交叉核对表已备）
 
 **落点**：P3 四样索取已就绪（含交叉核对表）；归位 merge 演练待 P3 第 3 样（分支+迁移清单）到位后再启动（届时按实际部署分支定向演练，非现在盲演）

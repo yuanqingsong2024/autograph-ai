@@ -62,7 +62,7 @@
 
 ### ④ P0 基线：10 failed / 1042 passed
 
-**⭐ 关键定性：10 个失败里至少 8 个是同一根因 = `publish_records.organization_id` 的迁移没写。**
+**关键定性：10 个失败里至少 8 个是同一根因 = `publish_records.organization_id` 的迁移没写。**
 
 `backend/tests/schema/test_raw_sql_explain.py::test_all_raw_sql_explains_on_current_db` 原文：
 
@@ -118,7 +118,7 @@ services/resource_quota_service.py:251: no such column: organization_id
 | 三档中文文案模板齐 | `:264` 资源型 / `:266` 频次型 / `:268` 冻结型 |
 | 403/429 已分离 | `:463` `403 PLAN_LIMIT_EXCEEDED / 429 PLAN_QUOTA_EXCEEDED / PLAN_FREEZED` |
 | `upgrade_url` + `contact_sales` 已定义 | `:243` / `:253` / `:273` |
-| §8.3「⭐TODO」已升级为 §10 时区专章 | A/B 方案对比 + 推荐 B（可配置，默认沿用现状） |
+| §8.3「TODO」已升级为 §10 时区专章 | A/B 方案对比 + 推荐 B（可配置，默认沿用现状） |
 | PM 文档 `:154` 笔误已改 | 现写「资源维度超限（网站/关键词/席位）——**不含发布**」 |
 | 前端 `sales@example.com` 已清除 | `Pricing.vue:491-495` 三级优先级 → `null` 兜底，已提交 `298410f1` |
 | 前端断言强度提升 | `not.toContain("example.com")` + `toMatch(/\|\| null;/)`，换占位值绕不过 |
@@ -128,7 +128,7 @@ services/resource_quota_service.py:251: no such column: organization_id
 ### 仍需修的（已派单）
 
 - `publishing.py:221-224` 的 `except Exception → HTTPException(500)` 会把 quota 异常吞成 500
-  → 免费用户点发布必然 500（free `max_publish_per_month=0` 是定稿，行为正确但状态码错），须映射到 **429**
+ → 免费用户点发布必然 500（free `max_publish_per_month=0` 是定稿，行为正确但状态码错），须映射到 **429**
 - `backend/services/resource_quota_service.py` → 须改名 `resource_quota.py`
 - `backend/tests/unit/test_p1a_dbg_db.py` 是 @backend 的调试文件，落在 @qa 地盘 → 须挪走/删除
 
@@ -152,36 +152,36 @@ services/resource_quota_service.py:251: no such column: organization_id
 3. **脱敏占位符不是密钥** —— 仓库大量 `postgresql://user:***@host` 文档示例，`***`/`<...>`/`${...}` 须排除。
 4. **同向漂移时测试互证为绿** —— 多方一起写错口径时，交叉测试照样全绿；权威锚必须是 Daniel 原文。
 5. **一致 ≠ 正确** —— 架构文档与 PM 文档一致，但两者可能同时错；校验脚本的基准必须是**决策**而非文档。
-6. **⭐ 五个角色共用一个 worktree → `git add -A` 会互相吞文件**
-   实测：07:29:21 有一次 `git commit --amend`，把指挥官的两笔提交
-   （`56de819c` 进展记录 / `74fd3cfa` 审计脚本修复）吸进了 @frontend 的提交
-   `3d8fa8d1`，导致 `56de819c` 从分支历史上消失。
-   **内容零丢失**（已逐 blob 核实 `git diff` 一致，审计脚本实跑仍通过），
-   但**提交归属混乱**。
-   → **规则**：每个角色提交时**只 add 自己归属路径下的具体文件**，
-     逐行检查 `git diff --cached --stat`；**禁止** `git add -A` / `git commit -a`。
-   → 提交前自查：`git status --short` 里若出现**不属于自己**的路径，先确认再决定。
+6. **五个角色共用一个 worktree → `git add -A` 会互相吞文件**
+ 实测：07:29:21 有一次 `git commit --amend`，把指挥官的两笔提交
+ （`56de819c` 进展记录 / `74fd3cfa` 审计脚本修复）吸进了 @frontend 的提交
+ `3d8fa8d1`，导致 `56de819c` 从分支历史上消失。
+ **内容零丢失**（已逐 blob 核实 `git diff` 一致，审计脚本实跑仍通过），
+ 但**提交归属混乱**。
+ → **规则**：每个角色提交时**只 add 自己归属路径下的具体文件**，
+ 逐行检查 `git diff --cached --stat`；**禁止** `git add -A` / `git commit -a`。
+ → 提交前自查：`git status --short` 里若出现**不属于自己**的路径，先确认再决定。
 7. **迁移用 `PRAGMA` 在生产 PG 上会炸** —— `PRAGMA table_info` 是 SQLite 专有语法。
-   仓库既有约定是用 `sa.inspect(op.get_bind())`（见 `bd5a042d4d5c_geo_trusted_closed_loop.py:136`），
-   跨库通用。**普通测试绿 ≠ 迁移写对了**：见 §七。
-8. **⭐ 否定字符类里不能塞多个特殊字符** —— `[^:***@\s]+` 里的 `*` 是**字面量**，
-   不是"零个或多个"。这个模式看起来像"匹配除 `: * @ 空白外的字符"，
-   实际语义却是"匹配除 `: * @ 空白外"——写成 `[^:*@\s]+` 才对。
-   **实战代价**：URL 模式实际匹配不到 `user:pass@` 形态，
-   叠加靠正则猜测的排除逻辑 → 把文档里"在讲这个模式"的行当成真密钥，误报阻断 push。
-   → **改法**：不要用正则去"猜"这是不是真值，**改用结构化解析**：
-     把模式拆成 (正则, 类别)，按类别取**捕获组**（密码位 / value）单独判定。
-9. **⭐ 判"这是模式字面量还是真值"要看上下文，不能只看单行** ——
-   真实 PEM 私钥的 `-----BEGIN PRIVATE KEY-----` 行**也是行尾即止**，
-   所以"这一行后面还有没有内容"不是判据；
-   正确判据是**下一行是否紧跟 base64 密钥体**。
-   同理，URL 判据要看**密码位**是否占位符（`***` / `${VAR}` / `{var}` / `your_xxx`），
-   而不是看整串。
-10. **⭐⭐ 注释不能替代实跑验证 —— 注释与实现相反比没写注释更危险** ——
-    `batch_publish.py:128-130` 注释明写「无 content_id 时**按 1 次计**，能防绕过」，
-    实测是 **0 次计**（`COUNT(DISTINCT x)` 忽略 NULL）。
-    后人（包括我第一遍读代码时）会据此认为"已处理"，**不会再去验 SQL 语义**。
-    → 读到"已处理""已防绕过"这类注释，一律**自己跑一遍**确认。
+ 仓库既有约定是用 `sa.inspect(op.get_bind())`（见 `bd5a042d4d5c_geo_trusted_closed_loop.py:136`），
+ 跨库通用。**普通测试绿 ≠ 迁移写对了**：见 §七。
+8. **否定字符类里不能塞多个特殊字符** —— `[^:***@\s]+` 里的 `*` 是**字面量**，
+ 不是"零个或多个"。这个模式看起来像"匹配除 `: * @ 空白外的字符"，
+ 实际语义却是"匹配除 `: * @ 空白外"——写成 `[^:*@\s]+` 才对。
+ **实战代价**：URL 模式实际匹配不到 `user:pass@` 形态，
+ 叠加靠正则猜测的排除逻辑 → 把文档里"在讲这个模式"的行当成真密钥，误报阻断 push。
+ → **改法**：不要用正则去"猜"这是不是真值，**改用结构化解析**：
+ 把模式拆成 (正则, 类别)，按类别取**捕获组**（密码位 / value）单独判定。
+9. **判"这是模式字面量还是真值"要看上下文，不能只看单行** ——
+ 真实 PEM 私钥的 `-----BEGIN PRIVATE KEY-----` 行**也是行尾即止**，
+ 所以"这一行后面还有没有内容"不是判据；
+ 正确判据是**下一行是否紧跟 base64 密钥体**。
+ 同理，URL 判据要看**密码位**是否占位符（`***` / `${VAR}` / `{var}` / `your_xxx`），
+ 而不是看整串。
+10. **● 注释不能替代实跑验证 —— 注释与实现相反比没写注释更危险** ——
+ `batch_publish.py:128-130` 注释明写「无 content_id 时**按 1 次计**，能防绕过」，
+ 实测是 **0 次计**（`COUNT(DISTINCT x)` 忽略 NULL）。
+ 后人（包括我第一遍读代码时）会据此认为"已处理"，**不会再去验 SQL 语义**。
+ → 读到"已处理""已防绕过"这类注释，一律**自己跑一遍**确认。
 
 ---
 
@@ -221,7 +221,7 @@ _Base.metadata.create_all     # ← 后跑 create_all
 
 ---
 
-## 八、⭐ 本轮关键发现：后端与 QA **同步停在了同一套旧形态 API** 上
+## 八、本轮关键发现：后端与 QA **同步停在了同一套旧形态 API** 上
 
 这是本轮最重要的发现 —— 如果不点破，双方会各自"改到自认为对"，然后再来一轮来回。
 
@@ -243,14 +243,14 @@ check_publish_quota(db, org_id: int, plan_id: str, month_start: datetime, amount
 ```
 
 - **第 3 参是 `plan_id` 不是 `limit`** —— 额度必须内部查 `pricing.json`。
-  调用方传 limit 必然传错，且绕过唯一事实源。
+ 调用方传 limit 必然传错，且绕过唯一事实源。
 - **返回 4 元组**，`reason` 是英文机器码（`LIMIT_REACHED` / `BATCH_TOO_LARGE`），中文文案走 `message`。
 - **`publish_daily` 是错名** —— `pricing.json` 里是 `max_publish_per_month`（**月度**），
-  叫 daily 会与 PM 决策 9（自然月窗口）冲突。
+ 叫 daily 会与 PM 决策 9（自然月窗口）冲突。
 
 ---
 
-## 九、⭐ P0 基线 7 failed 的归属拆解（实跑取证）
+## 九、P0 基线 7 failed 的归属拆解（实跑取证）
 
 ```
 7 failed, 1045 passed, 34 skipped, 2 xfailed
@@ -277,7 +277,7 @@ check_publish_quota(db, org_id: int, plan_id: str, month_start: datetime, amount
 
 ---
 
-## 十、⭐⭐ 实跑发现的第二层漏洞：`org_id` 为假时**静默降级为按用户计数**
+## 十、● 实跑发现的第二层漏洞：`org_id` 为假时**静默降级为按用户计数**
 
 上面那条只是**表层**。深挖 `resource_quota_service.py:375-386` 发现**还有一层**：
 
@@ -342,7 +342,7 @@ Daniel 原文 > pricing.json > PM 决策记录 > 架构文档 > 技术底数 / �
 
 ---
 
-## 十二、⭐ 契约门禁加严到 13 项（把本轮漏洞固化成机械检查）
+## 十二、契约门禁加严到 13 项（把本轮漏洞固化成机械检查）
 
 `scripts/p1a_contract_check.py` 从 **11 项 → 13 项**（提交 `87fdc71c`）。
 新增的两项**正是本轮实跑发现的两个静默漏洞** —— 之所以要固化成门禁，
@@ -363,7 +363,7 @@ Daniel 原文 > pricing.json > PM 决策记录 > 架构文档 > 技术底数 / �
 
 - ① 函数名级：`_month_start_utc` 直接判红（名字本身 = 月度 + UTC）
 - ② 表达式级：`datetime.now(timezone.utc)` / `utcnow()` / `utcfromtimestamp()`
-  **必须落在月度语义上下文**（`month` / `day=1` / `month_start` / `月初`）才判红
+ **必须落在月度语义上下文**（`month` / `day=1` / `month_start` / `月初`）才判红
 - → UTC 只用于审计时间戳等**非月度用途时不误报**（不做整文件级粗放豁免）
 
 反向验证 [12] 5/5、[13] 6/6 通过；真实实现判红、合规样本判绿。
@@ -390,7 +390,7 @@ Daniel 原文 > pricing.json > PM 决策记录 > 架构文档 > 技术底数 / �
 
 ---
 
-## 十四、⭐⭐⭐ 实跑实证：批量发布当前**完全免费**（本轮最重要的安全发现）
+## 十四、◉ 实跑实证：批量发布当前**完全免费**（本轮最重要的安全发现）
 
 ### 证据链
 
@@ -429,7 +429,7 @@ content_id: Optional[int] = None    # ← 可选
 
 **同一功能，额度消耗取决于前端传不传参，差 N 倍** —— 这是**安全漏洞**，不是口径细节。
 
-### ⭐ 教训：注释与实现相反，比没写注释更危险
+### 教训：注释与实现相反，比没写注释更危险
 
 代码注释明说"按 1 次计"，后人（包括我第一遍读代码时）会据此认为**已处理**，
 不会再去验 SQL 语义。**注释不能替代实跑验证。**
@@ -437,15 +437,15 @@ content_id: Optional[int] = None    # ← 可选
 ### 处置
 
 - **@backend**：先按 `COUNT(DISTINCT COALESCE(content_id, -id))` 安全兜底（宁可多计不可漏计），
-  并修正那条错误注释
+ 并修正那条错误注释
 - **@pm**：拍板终局口径（A 兜底 / B 根治补 `content_id` / C 口径分裂），
-  我推荐 **A 止血 + B 根治（P1b/P2）**
+ 我推荐 **A 止血 + B 根治（P1b/P2）**
 - **门禁**：暂不新增检查项 —— 纯 `content_id` 去重（决策 13）与 `COALESCE` 兜底（安全）字面冲突，
-  **等 PM 拍板后再定门禁怎么写**（不写一条会误伤正确实现的检查）
+ **等 PM 拍板后再定门禁怎么写**（不写一条会误伤正确实现的检查）
 
 ---
 
-## 十五、⭐⭐⭐ 入口侧三处「静默失效」（契约检查查不出，实跑才发现）
+## 十五、◉ 入口侧三处「静默失效」（契约检查查不出，实跑才发现）
 
 契约检查只查**函数签名**，但真正让额度失效的是**调用点**。本轮实跑 `publishing.py` / `batch_publish_service.py` 才发现三处：
 
@@ -488,7 +488,7 @@ if user_id is not None:
 
 ---
 
-## 十六、⭐⭐⭐ 两处测试基础设施缺陷（本轮定位，均已修，提交 `f4770d1a`）
+## 十六、◉ 两处测试基础设施缺陷（本轮定位，均已修，提交 `f4770d1a`）
 
 起因：全量跑出现「**单跑绿、全量红**」的用例 → 逐层二分定位到两个**互相独立**的污染源。
 
@@ -539,7 +539,7 @@ ImportError: cannot import name '_normalize_plan' from 'backend.services.org_con
 **验证**：`test_agent.py + test_agent_p1.py + test_p1a_unknown_plan.py`
 由 **8 failed** → **72 passed**。
 
-### ⭐ 修好污染源后，真红灯才浮出来
+### 修好污染源后，真红灯才浮出来
 
 修复 ① 之后，原本被 `fileConfig` 掩盖的一条**真 bug** 露出：
 ```
@@ -551,7 +551,7 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 > **教训**：「单跑绿」不等于「对」；「全量红」的第一嫌疑是**测试污染**，不是实现错。
 > 而**修好污染源后浮现的红，才是真的红** —— 之前被掩盖的失败才是最危险的。
 
-### ⭐ `sys.path` 硬编码是结构性隐患
+### `sys.path` 硬编码是结构性隐患
 
 只要有文件把**主仓绝对路径** `insert(0, ...)`，worktree 跑全量时 `backend.*` 的解析
 就取决于「谁先被 import」→ 结果与执行顺序强相关 → flaky。
@@ -565,7 +565,7 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 
 ---
 
-## 十七、⭐ 契约门禁盲区修复：新增 [14] + 收紧 [02]（提交 `ba6fa384`）
+## 十七、契约门禁盲区修复：新增 [14] + 收紧 [02]（提交 `ba6fa384`）
 
 ### 盲区是什么
 
@@ -587,7 +587,7 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 | **收紧 [02]** | 模糊兜底 → 按元组成分**精确计数**（`_tuple_arity`） |
 | **订正 [06]** | 参数名 `amount` → `delta`（指挥官裁决，避免两套名字并存） |
 
-### ⭐⭐ 反向验证又抓出**门禁自身的 bug**（同类教训第 2 次）
+### ● 反向验证又抓出**门禁自身的 bug**（同类教训第 2 次）
 
 `_tuple_arity` 初版用 `Tuple\[([^\]]*)\]` 提取成分 ——
 但 `Optional[str]` 里的 `]` 会**提前截断**，把 5 元组**数成 4** →
@@ -616,7 +616,7 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 
 ---
 
-## 十八、⭐ 指挥官裁决记录（本轮 API 形态分歧）
+## 十八、指挥官裁决记录（本轮 API 形态分歧）
 
 三方分歧（@backend 与 @qa 各按自己的理解实现，互相都不算错）：
 
@@ -634,10 +634,10 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 ### 剩 2 条真红灯（归 @backend）
 
 1. `test_limit_error_message_has_chinese_plan_and_no_english`
-   → `detail` 含英文 feature 名 `'website 已达上限'`。
-   **契约 §一第 20 行**：「`reason` = 拒绝原因（中文、可读、不得含英文 feature 名）」。
-   → 复用 @backend 已有的 `FEATURE_NAMES_CN` 映射，**别新造第二份**。
-   → 注意区分：`reason` 字段 = 英文机器码（保持）；`message`/`detail` = 中文人话（要改）。
+ → `detail` 含英文 feature 名 `'website 已达上限'`。
+ **契约 §一第 20 行**：「`reason` = 拒绝原因（中文、可读、不得含英文 feature 名）」。
+ → 复用 @backend 已有的 `FEATURE_NAMES_CN` 映射，**别新造第二份**。
+ → 注意区分：`reason` 字段 = 英文机器码（保持）；`message`/`detail` = 中文人话（要改）。
 2. `test_website_first_allowed` → `TypeError: unexpected keyword argument 'delta'` → 改名即可。
 
 **门的分层（再次印证 §十五的教训）**：签名门禁绿 ≠ 调用点对。
@@ -646,7 +646,7 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 
 ---
 
-## 十九、⭐⭐⭐ 发布路径全景审计：实测是**五条**，不是三条
+## 十九、◉ 发布路径全景审计：实测是**五条**，不是三条
 
 **触发**：为核实「批量发布 `content_id=NULL`」这一条线，我把**所有**发布/批量路由完整过了一遍
 （不是 grep 关键词，是逐个 router 打开读）。结果发现**第三条路径**（`batch_operations.py`），
@@ -659,8 +659,8 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 | 1 | `POST /publishing/publish` | `publishing.py:73` | ✅ | ✅ `:118` | ❌ **`org_id=None`** | ✅ | ✅ | 降级按用户计 |
 | 2 | `POST /publishing/batch-publish` | `publishing.py:232` | ✅ | ✅ `:256` | ❌ **`org_id=None`** | ✅（单篇） | ✅ | 降级按用户计；单批判 `len(platforms)>50` 语义可疑 |
 | 3 | `POST /batch-publish/publish` | `batch_publish.py:64` | ✅ | ⚠️ `:121` 静默跳过 | ✅ `:136` | ❌ **NULL** | ✅ | 口径免费（§十四） |
-| 4 | `POST /batch/publish` | `batch_operations.py:473` | ❌ **无** | ❌ **无** | ❌ **无** | ✅ | ❌ **只写 pending** | ⭐⭐⭐ **最严重** |
-| 5 | `POST /publishing/*`（工作流） | `workflow_engine.py:472` | ✅ | ❌ **无** | ✅ | ❌ NULL | ✅ | ⭐ 额度绕过口 |
+| 4 | `POST /batch/publish` | `batch_operations.py:473` | ❌ **无** | ❌ **无** | ❌ **无** | ✅ | ❌ **只写 pending** | ◉ **最严重** |
+| 5 | `POST /publishing/*`（工作流） | `workflow_engine.py:472` | ✅ | ❌ **无** | ✅ | ❌ NULL | ✅ | 额度绕过口 |
 | — | 写库点 | `publishing.py:162/:180/:283`、`batch_publish.py:127-150`、`batch_operations.py:262`、`workflow_engine.py:472` | | | | | | 6 处写入 |
 
 ### 路径 4 的三个独立缺陷（`batch_operations.py`）
@@ -669,14 +669,14 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 均无 `Depends(get_current_user)`。
 已排除「全局中间件兜底」的可能：
 - `backend/middleware/auth_middleware.py` 的 `AuthMiddleware` **只是 `get_current_user` 的
-  依赖注入辅助类，不是 BaseHTTPMiddleware**，`main.py` 未注册它
+ 依赖注入辅助类，不是 BaseHTTPMiddleware**，`main.py` 未注册它
 - `main.py` 的中间件只有 `CORSMiddleware` / `CatchAllExceptionMiddleware` / `APIVersionCompatMiddleware`
 → **任何未登录请求可调 `/api/v1/batch/publish`**
 
 **(b) 无 ownership 校验** —— `delete_items_by_type`（`:151`）只按 `model.id == item_id` 查；
 `validate_ids_sync`（`:95`）只校验 ID 存在性。
 `get_model_for_content_type` 可操作 `CollectedData` / `GeneratedContent` / **`PublishRecord`**
-→ ⭐ **可删掉发布记录 = 直接绕过发布额度**（删了就不计数）
+→ **可删掉发布记录 = 直接绕过发布额度**（删了就不计数）
 
 **(c) 不落 `organization_id` + 不预检** → 对按组织计数的额度**完全隐形**
 
@@ -703,13 +703,13 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 ### 前端另两个批量入口的现状
 
 - `BatchPublishDialog.vue` → 调 `/batch-publish/publish`（路径 3），
-  但**全仓无引用**（孤儿组件），且 `content_id: props.contentId ?? null` → 恒为 null
+ 但**全仓无引用**（孤儿组件），且 `content_id: props.contentId ?? null` → 恒为 null
 - `frontend/src/api/modules/content.ts:41` → `POST /publishing/batch-publish`（路径 2），
-  **URL 正确**（`main.py:747` 前缀 `/api/v1/publishing`），此前怀疑不成立，**不发单**
+ **URL 正确**（`main.py:747` 前缀 `/api/v1/publishing`），此前怀疑不成立，**不发单**
 
 ---
 
-## 二十、⭐⭐⭐ 全仓鉴权扫描：52 个路由零鉴权
+## 二十、◉ 全仓鉴权扫描：52 个路由零鉴权
 
 扫描方式：对 `backend/routers/*.py` 逐文件统计 `@router.` 数量与
 `get_current_user` / `require_role` / `get_optional_user` 出现次数。
@@ -730,14 +730,14 @@ AssertionError: 资源总量型 detail 含英文 feature 名 'website' → 'webs
 
 **分类备注**（待 @pm 逐个定性）：
 - `monitoring.py` / `crawler_monitoring.py` / `storage.py` / `versions.py` —— 可能全是
-  内部管理接口，**应加管理角色鉴权**而非用户鉴权
+ 内部管理接口，**应加管理角色鉴权**而非用户鉴权
 - `content_rewriting.py` / `seo_api_config.py` / `sort_order.py` —— 含用户数据读写，
-  **需用户鉴权 + ownership 校验**
+ **需用户鉴权 + ownership 校验**
 - `batch_operations.py` —— **必须立刻修**（可删发布记录绕过额度）
 
 ### 踩坑第 11 条
 
-⭐⭐ **「grep 关键词找写库点」会漏**。
+● **「grep 关键词找写库点」会漏**。
 本轮前几轮我用 `grep -rn "PublishRecord("` 找写库点，
 结果只找到 1 处 —— 因为其余 5 处**全部用裸 SQL `INSERT INTO publish_records`**（`db_manager.execute_update`），
 ORM 构造器一个都没用。**ORM 与裸 SQL 两套写法混用**，grep 只认一种必然漏。
@@ -746,7 +746,7 @@ ORM 构造器一个都没用。**ORM 与裸 SQL 两套写法混用**，grep 只�
 
 ### 踩坑第 12 条
 
-⭐⭐ **「同一功能存在两套路由实现」是重大信号**。
+● **「同一功能存在两套路由实现」是重大信号**。
 `batch_publish.py`（前缀 `/batch-publish`）与 `batch_operations.py`（前缀 `/batch`）
 是**同一个「批量发布」功能的两套独立实现**，路径相近（`/batch-publish/publish` vs `/batch/publish`），
 极易混淆 —— 我自己在核查前端 URL 时就一度把两者搞混。
@@ -755,7 +755,7 @@ ORM 构造器一个都没用。**ORM 与裸 SQL 两套写法混用**，grep 只�
 
 ---
 
-## 二十一、⭐⭐ 403/429 分流缺口：契约违反（`PlanQuotaExceededError` 定义了却零引用）
+## 二十一、● 403/429 分流缺口：契约违反（`PlanQuotaExceededError` 定义了却零引用）
 
 **发现路径**：核实 @qa 新增的 `test_free_plan_publish_rejected_with_quota_error` 红灯时，
 顺藤摸瓜查 `check_and_raise` 的实现。
@@ -810,10 +810,10 @@ PlanQuotaExceededError  -> quota_exceeded_handler      -> 429 PLAN_QUOTA_EXCEEDE
 ### 附带发现
 
 - `check_and_raise` 的 message 三个分支（`limit==0` / `limit==-1` / else）
-  **全是资源总量型措辞**（「最多支持 N 个」「不包含」）→ 发布维度须换频次型模板
+ **全是资源总量型措辞**（「最多支持 N 个」「不包含」）→ 发布维度须换频次型模板
 - **两份映射**：`check_and_raise:406-416` 内联了一份 `plan→中文名` / `feature→中文名` 映射，
-  而 `resource_quota_service.py` 里有 `PLAN_NAMES_CN` / `FEATURE_NAMES_CN`（`main.py:643` 在用）
-  → **第二份映射应删**，统一用 `resource_quota_service` 那份
+ 而 `resource_quota_service.py` 里有 `PLAN_NAMES_CN` / `FEATURE_NAMES_CN`（`main.py:643` 在用）
+ → **第二份映射应删**，统一用 `resource_quota_service` 那份
 
 ### 已派 @backend（第 1 优先级）
 
@@ -822,7 +822,7 @@ PlanQuotaExceededError  -> quota_exceeded_handler      -> 429 PLAN_QUOTA_EXCEEDE
 
 ### 踩坑第 13 条
 
-⭐⭐ **「类定义了」不等于「类被用了」**。
+● **「类定义了」不等于「类被用了」**。
 `PlanQuotaExceededError` 定义得清清楚楚、还被 QA 测试 import 并断言继承关系 ——
 **看起来"这个错误码已经实现了"**，实际生产代码零引用。
 → 判据：**必须 grep 生产代码（排除 tests/）的引用点**，光看类定义和测试会得出完全错误的结论。
@@ -830,7 +830,7 @@ PlanQuotaExceededError  -> quota_exceeded_handler      -> 429 PLAN_QUOTA_EXCEEDE
 
 ### 踩坑第 14 条
 
-⭐⭐ **判断异常出口不能停在「落到哪个 handler」**。
+● **判断异常出口不能停在「落到哪个 handler」**。
 Starlette 的 handler 查找是 **MRO 顺序**（不是注册顺序），
 且同一个 handler 内部还可能对不同异常类型走不同分支。
 → 正确做法：**实跑真实 app，看最终 HTTP 状态码和响应体**。
@@ -838,7 +838,7 @@ Starlette 的 handler 查找是 **MRO 顺序**（不是注册顺序），
 
 ---
 
-## 二十二、⭐⭐ 端到端实跑核验 403/429 出口：发现**两条路径两种响应体结构**
+## 二十二、● 端到端实跑核验 403/429 出口：发现**两条路径两种响应体结构**
 
 ### 实跑方法（真实 app，非推理）
 
@@ -919,12 +919,12 @@ case 429: return this.getErrorConfig("RATE_LIMIT_EXCEEDED");  // 额度超限 �
 内容是「指挥官报告与实际不符，请查你的环境」。
 - 当时我的环境确实有问题（硬编码主仓路径 + `fileConfig` 禁用 logger），已在 `f4770d1a` 修好
 - 但该文档**引用的是已不存在的 HEAD**，且 §1/§2 写「limits 键数 = 5」
-  → **现在是 6 个 `max_*` 维度**（加了 `max_website_audit_per_month`）
+ → **现在是 6 个 `max_*` 维度**（加了 `max_website_audit_per_month`）
 → **留着会误导后来人**（会以为存在「环境不一致」问题）。已让 @backend 自行清理或标注废弃。
 
 ### 踩坑第 15 条
 
-⭐⭐ **「同一条错误链路」可能有多个出口，必须逐个实跑取响应体**。
+● **「同一条错误链路」可能有多个出口，必须逐个实跑取响应体**。
 本轮 403 和 429 都"抛配额异常"，但走**两个不同 handler**、输出**两种结构**。
 只测其中一个 → 另一条的问题完全看不见。
 → 判据：凡涉及错误契约，**必须对每个 error_code / status_code 组合各跑一次真实请求**，
@@ -933,7 +933,7 @@ case 429: return this.getErrorConfig("RATE_LIMIT_EXCEEDED");  // 额度超限 �
 
 ### 踩坑第 16 条
 
-⭐⭐ **「响应体结构对」≠「前端读得到」**。
+● **「响应体结构对」≠「前端读得到」**。
 403 路径的 `details.quota_type` / `details.upgrade_url` 都在，
 但前端读的是**顶层** `data.*` / `message` → 字段**位置**不对 = 读不到。
 → 判据：跨端契约必须**同时**核对「后端输出结构」和「前端读取位置」，
@@ -941,16 +941,16 @@ case 429: return this.getErrorConfig("RATE_LIMIT_EXCEEDED");  // 额度超限 �
 
 ---
 
-## 二十三、⭐⭐ 门禁 [15]：单批上限口径盲区（+ 一条**我多问了 PM** 的更正）
+## 二十三、● 门禁 [15]：单批上限口径盲区（+ 一条**我多问了 PM** 的更正）
 
 ### ① 更正：这条决策**早就在案**，是我此前没查到位
 
 我上一轮问 @pm「单批上限指篇数还是平台数」。实查 `PM-决策记录.md` 发现**早已拍板**：
 
 - **决策 8 护栏**（`:202`）：「单次批量发布**篇数**上限（≤50 **篇**/批）——**套餐无关的硬上限**，
-  防单次批量打爆外部平台 API；与 `max_publish_per_month`（月度总量）不同层」
+ 防单次批量打爆外部平台 API；与 `max_publish_per_month`（月度总量）不同层」
 - **决策 14b**（`:44`）：「agency `max_publish_per_month=-1`（不限月度总量）+ 单批≤50 **篇**
-  （套餐无关硬上限）——发 200 篇需 4 批；**不限的是月度总量，单批上限依然生效** ✅
+ （套餐无关硬上限）——发 200 篇需 4 批；**不限的是月度总量，单批上限依然生效** ✅
 
 → **口径 = 篇数（内容篇数）**，不是平台数。**我多问了 PM，属我的核查疏漏**（已向 PM 致歉）。
 
@@ -971,7 +971,7 @@ if len(platforms) > MAX_BATCH_SIZE:
 3. 文案说「50 个**平台**」，与 PM 口径矛盾
 4. 顺序在 `check_and_raise` **之后**（`:256` 预检 → `:281` 单批检查）→ 超限批次先撞额度错误
 
-### ③ ⭐ 门禁 [08] 盲区
+### ③ 门禁 [08] 盲区
 
 `scripts/p1a_contract_check.py:298` 的 `c08_batch_50`：
 ```python
@@ -1005,21 +1005,21 @@ hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
 
 ### 踩坑第 17 条
 
-⭐⭐ **「我问 PM 的问题」可能早就有答案**。
+● **「我问 PM 的问题」可能早就有答案**。
 本轮我问 @pm 单批上限口径，实查发现**决策 8 护栏 / 14b 早就写了**。
 → 派单前**必须先 grep 决策记录全文**（`grep -n "<关键词>" workspace/pricing/PM-决策记录.md`），
-  而不是凭印象判断「这个没定过」。
+ 而不是凭印象判断「这个没定过」。
 → 代价：多问一轮 → PM 要重复回答已答过的问题，消耗他的注意力，也拖慢节奏。
 → 判据：**问题发出前先做「这个关键词在决策记录里出现过吗」的全文检索**。
 
 ### 踩坑第 18 条
 
-⭐⭐ **门禁的「扫描范围」本身也是盲区来源**。
+● **门禁的「扫描范围」本身也是盲区来源**。
 [08] 写在 `resource_quota.py` 的语境里，**只扫那一个文件** → 发布路由里的同款逻辑完全不在视野内。
 → 判据：加检查项时，**先问「违规可能出现在哪些文件」**，再决定扫哪些路径。
-  一个检查项只扫一个文件，等于假设「只有那一个文件会写这段逻辑」—— 而本轮事实恰好相反。
+ 一个检查项只扫一个文件，等于假设「只有那一个文件会写这段逻辑」—— 而本轮事实恰好相反。
 → 这与踩坑 11（grep 只认一种写法）、踩坑 15（多出口要逐个跑）同源：
-  **覆盖不全 → 看不见违规**。
+ **覆盖不全 → 看不见违规**。
 
 ---
 
@@ -1030,7 +1030,7 @@ hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
 @pm 回执称「席位判定式已全项目统一为排除本人计数：`超限 = (active 成员数 - 1) > max_seats`」，
 并称「已修 requirement-agent-p1-quota.md:117 + 风险表 :238 + PM-决策记录.md 决策 1（唯一出处不再混用）」。
 
-### ⭐ 核查结论：这是**倒退**，且**已入库**
+### 核查结论：这是**倒退**，且**已入库**
 
 | 核查项 | 结果 |
 |---|---|
@@ -1061,7 +1061,7 @@ hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
 
 ### 踩坑第 19 条
 
-⭐⭐⭐ **「统一/修正」类回执要逐字比对被改的那一行的前后文，不能只看回执摘要**。
+◉ **「统一/修正」类回执要逐字比对被改的那一行的前后文，不能只看回执摘要**。
 
 - PM 回执写「已统一为排除本人计数，**不再混用**」→ 摘要读起来是**改进**
 - 实查发现他引入的量**在自己的决策 15 里已被实跑推翻**，且违反契约文档明文禁令
@@ -1085,7 +1085,7 @@ hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
 并附「环境确认」：`pwd = /Volumes/software/new-code/autograph-pricing`（正确 worktree）、
 `git log --oneline -1 = 28625d95`「与你 HEAD 一致，非旧快照」。
 
-### ⭐ 核查结论：他基于 **P0 末期**的基线在设计 P1 方案
+### 核查结论：他基于 **P0 末期**的基线在设计 P1 方案
 
 ```
 实际 HEAD = 3c047497
@@ -1111,7 +1111,7 @@ hit = "BATCH_TOO_LARGE" in b or "BATCH" in b.upper()
 建索引 / 迁移 PRAGMA 修正）、`9c98efa7`（审计维度入 P1b）、`26106290`（@architect 文案终审）、
 `22e4d2cd`（门禁 [15]）、`131fac79`（契约 §4.1-4.4）、`3c047497`（决策 1 倒退记录）。
 
-### ⭐ 同一轮内，@qa 也踩了同一个坑（互相印证）
+### 同一轮内，@qa 也踩了同一个坑（互相印证）
 
 @qa 的 `workspace/pricing/P1a-checker-契约面.md` §0 写「**指挥官契约是早期草案，已过时**」，
 并列出「模块路径 / checker 签名 / 返回值 / 入口形态」四项分歧。
@@ -1127,37 +1127,37 @@ check_resource_quota (db, feature: 'str', user_id: 'int', org_id: 'Optional[int]
 - `resource_quota_service.py` 现在**只是 re-export 兼容层**（`from backend.services.resource_quota import (...)`）
 - QA 读的「3 元组 / 无 `exclude_owner` / 无 `reason` / 参数名 `db_manager`」是**兼容层的旧内容**
 - **QA 自己的用例就在按 4 元组解包**（`:148` / `:213`）且断言 `reason == REASON_BATCH_TOO_LARGE`（`:284`）
-  → **他的用例证明契约已落地**，而他却在文档里判定契约是草案
+ → **他的用例证明契约已落地**，而他却在文档里判定契约是草案
 
 ### 踩坑第 20 条
 
-⭐⭐⭐ **「回执里附了 git HEAD」不等于「基线是最新的」—— 要看它落后多少**。
+◉ **「回执里附了 git HEAD」不等于「基线是最新的」—— 要看它落后多少**。
 
 - @backend 说「`28625d95` 与你 HEAD 一致，非旧快照」→ 实测**落后 37 个 commit**
 - 判据：不能只看 `git log --oneline -1` 的**值**，要看 **`git rev-list --count <他的HEAD>..HEAD`**
-  → 落后数为 0 才算同步；>0 就必须让他 `git fetch` 后重来
+ → 落后数为 0 才算同步；>0 就必须让他 `git fetch` 后重来
 - 连带效应：**他基于旧基线提出的「待定问题」可能早已拍板** →
-  派单前必须核对「他问的每个问题在决策记录里的状态」，否则会让他**做已被否决的额外工作**
-  （本例：Q8 的「双口径预留」）
+ 派单前必须核对「他问的每个问题在决策记录里的状态」，否则会让他**做已被否决的额外工作**
+ （本例：Q8 的「双口径预留」）
 
 ### 踩坑第 21 条
 
-⭐⭐ **「兼容层/转发层」的内容不是「实现」—— 读它会读到旧契约**。
+● **「兼容层/转发层」的内容不是「实现」—— 读它会读到旧契约**。
 
 - `resource_quota_service.py` 名为 service，实为 `from backend.services.resource_quota import (...)` 的 re-export
 - @qa 读它 → 看到 3 元组旧签名 → 判定「契约是草案」→ 写下错误文档
 - 判据：**判定「真实契约」必须做运行时反射**（`inspect.signature`），
-  不能靠读源码/读转发层；转发层的历史内容会长期滞留
+ 不能靠读源码/读转发层；转发层的历史内容会长期滞留
 - 同源于踩坑 10（注释不可替代实跑）与踩坑 14（「类定义了」≠「类被用了」）：
-  **静态阅读与自述都可能过期，运行时才是事实**
+ **静态阅读与自述都可能过期，运行时才是事实**
 
-### ⭐ 一句话教训
+### 一句话教训
 
 **「三方一致」既可能是真一致，也可能是三方同向污染**（@backend 自己提的）——
 本轮两次独立命中「同向污染」：@backend 与 @qa 各自拿**同一个旧快照**（`28625d95`），
 一个据此重问已答问题，一个据此判定契约已废弃。
 → 校验链固定为：**Daniel 原文 → `pricing.json` → 派生文档 → 运行时反射/实跑**，
-  **任何一环不得跳过，也不得以「文件里写着」为准**。
+ **任何一环不得跳过，也不得以「文件里写着」为准**。
 
 ---
 
@@ -1174,7 +1174,7 @@ check_resource_quota (db, feature: 'str', user_id: 'int', org_id: 'Optional[int]
 
 → **单跑绿、全量红 = 污染**，且污染源在 `backend/tests/unit/` **之外**。
 
-### ② ⭐ 铁证：直接查 pytest 的会话级临时库
+### ② 铁证：直接查 pytest 的会话级临时库
 
 `conftest.py` 用 `_tempfile.mkdtemp(prefix="ag-pytest-")` 建**会话级**临时 SQLite（每次进程一个新库，无事务回滚）。
 全量跑完后直查该库：
@@ -1223,25 +1223,25 @@ $ sqlite3 <tmp>/test_autograph.db "SELECT id, username, organization_id FROM use
 
 ### 踩坑第 22 条
 
-⭐⭐⭐ **「单跑绿、全量红」= 污染，且必须直接查库取证，不能靠推理定位**。
+◉ **「单跑绿、全量红」= 污染，且必须直接查库取证，不能靠推理定位**。
 
 - 推理链会走偏：我先后怀疑过 pytest-randomly、临时库复用、`_seed_websites` 的 `user_id=1` ——
-  都**没复现**
+ 都**没复现**
 - 破案手段只有一个：**全量跑完后直接 `sqlite3` 查那个临时库的 `users` 表** → 看到 `1|smoke_user_1|1` 才锁定
 - 定位到「`ON CONFLICT(id) DO UPDATE` 改写了别人已有的行 + 清理条件按 username 匹配删不掉」
 
 → 判据：**测试污染类问题，取证到「库里的实际残留行」才算定位完成**；
-  靠读代码猜污染源会反复走偏（本次误判 3 次）。
+ 靠读代码猜污染源会反复走偏（本次误判 3 次）。
 
 ### 踩坑第 23 条
 
-⭐⭐ **`ON CONFLICT DO UPDATE` 在测试里是「静默改写他人数据」的陷阱**。
+● **`ON CONFLICT DO UPDATE` 在测试里是「静默改写他人数据」的陷阱**。
 
 - `INSERT OR IGNORE` = 不碰已有行 ✅
 - `ON CONFLICT DO UPDATE` = **改写已有行**，且若清理条件与写入标记不一致 → **污染永久留存**
 - 叠加「id=1 这类被大量硬编码的 id」→ 破坏面被放大
 - 判据：测试种子数据**优先用不冲突的专属 id 段**（如 `900001+`），
-  清理条件必须与写入标记**同源**（同一常量），并在 teardown 后**自证已删**
+ 清理条件必须与写入标记**同源**（同一常量），并在 teardown 后**自证已删**
 
 ---
 
@@ -1258,7 +1258,7 @@ $ sqlite3 <tmp>/test_autograph.db "SELECT id, username, organization_id FROM use
 | 单批超限 | `单批发布最多{N}篇，当前批次{M}篇。请分批发布。` | 多「（套餐无关硬上限）」括号 | ⚠️ 需逐字一致 |
 | 冻结态 | `您已降级至{套餐名}，当前{资源}超出上限（{M}/{N}）。超限部分已冻结：可查看/编辑，但无法新增。升级即可恢复。` | **无分支**（`PlanFrozenError` 类已定义未用） | ❌ 缺 |
 
-### ② ⭐ 结构性错误：他用 `usage >= limit` 分档，权威是**按额度类别**分档
+### ② 结构性错误：他用 `usage >= limit` 分档，权威是**按额度类别**分档
 
 他的分支：`REASON_BATCH_TOO_LARGE` → `limit==0` → `limit==-1` → `usage>=limit` → `else`
 
@@ -1279,7 +1279,7 @@ RESOURCE_FEATURES  = {"website", "seat"}
 ```
 判定优先级：`BATCH_TOO_LARGE` → `limit==0` → `limit==-1` → 类别分支
 
-### ③ ⭐ `FEATURE_NAMES_CN` 仍是两份，且**不能反向 import**
+### ③ `FEATURE_NAMES_CN` 仍是两份，且**不能反向 import**
 
 实测两份定义：
 ```
@@ -1297,18 +1297,18 @@ backend/services/resource_quota_service.py:50  FEATURE_NAMES_CN = {...}
 ### ④ 已改对的部分（保持）
 
 - ✅ `check_and_raise` 按 feature 分流：publish → `PlanQuotaExceededError`(429) / 其他 → `PlanLimitExceededError`(403)
-  → **`PlanQuotaExceededError` 终于被引用**（此前「类定义了但生产代码零引用」已解除）
+ → **`PlanQuotaExceededError` 终于被引用**（此前「类定义了但生产代码零引用」已解除）
 - ✅ `publishing.py` 已落 `organization_id`（决策 14 方向正确）
 - ✅ `amount` → `delta`（门禁 [06][14] 转绿）
 
 ### 踩坑第 24 条
 
-⭐⭐⭐ **文案实现的分档轴要看权威怎么分，不要按数值大小自己发明分支**。
+◉ **文案实现的分档轴要看权威怎么分，不要按数值大小自己发明分支**。
 
 - 我第一反应也是「`usage>=limit` 是已达上限，`else` 是还能加」→ 看起来自洽
 - 但权威分档轴是**额度类别**（资源总量型 / 频次型）→ 两套轴**语义不同**
 - 判据：**遇到「超限文案」这类分档实现，先确认权威的「分档依据是什么」**——
-  本例是「资源名 + 尾部引导」成对出现，尾部措辞本身就隐含了类别（"下月重置" 只对频次型成立）
+ 本例是「资源名 + 尾部引导」成对出现，尾部措辞本身就隐含了类别（"下月重置" 只对频次型成立）
 - 与踩坑 19/20/22 同源：**别用自己的直觉替代对权威口径的核对**
 
 ---
@@ -1327,7 +1327,7 @@ backend/services/resource_quota_service.py:50  FEATURE_NAMES_CN = {...}
 → 他把判定**下移**到 `resource_quota.check_publish_quota` 的 `delta` 判定，**方向正确** ✅
 → 注释「平台数不限单批；单批篇数上限在 checker 侧」准确，保留
 
-### ③ ⭐ 核查结论二：**商业漏洞原封不动**，且注释与事实相反
+### ③ 核查结论二：**商业漏洞原封不动**，且注释与事实相反
 
 他的注释（`batch_publish.py`）：
 > 「batch 入口无 content_id（前端仅传 title/content），写入时 content_id=NULL，
@@ -1354,7 +1354,7 @@ check_publish_quota -> allowed=True  usage=0  limit=100  reason=None
 ### ⑤ 修法（已派单）
 
 1. 计数兜住 NULL：`COUNT(DISTINCT COALESCE(content_id, -id))` 或 `COUNT(DISTINCT content_id) + COUNT(*) WHERE content_id IS NULL`
-   （两者口径差异我早前实测过：4 / 16 / 14 → 必须写 docstring + 加测试）
+ （两者口径差异我早前实测过：4 / 16 / 14 → 必须写 docstring + 加测试）
 2. batch 写库**补 content_id**（根治 = 统一走 `publishing.py` 写库函数，决策 11 方案 1）
 3. **去掉 `if user_id is not None` 静默跳过** → `user_id` 必填，缺则抛错（拦截必须无例外）
 4. 附：`org_id=None` 全部改显式传（架构 `cee153e2` 明令禁传）
@@ -1381,23 +1381,23 @@ Running upgrade p1a_publish_org_id_v1 -> P1a：publish_records 增加 organizati
 
 ### 踩坑第 25 条
 
-⭐⭐⭐ **「门禁突然变绿」要当成可疑信号，先查是不是把功能删了换来的**。
+◉ **「门禁突然变绿」要当成可疑信号，先查是不是把功能删了换来的**。
 
 - 本轮 [15] 从红转绿，我第一反应是「他改对了」
 - 实跑核查发现：虽然这次是**下移**（正确），但**门禁本身分辨不出「下移」与「删除」**
 - 判据：**门禁转绿时，要能指出「正向的代码路径在哪一行」**；
-  说不出来 → 就是删了 → 必须人工核查
+ 说不出来 → 就是删了 → 必须人工核查
 - 同源于踩坑 42（签名门禁查不出调用点语义）——**机械门禁的共同盲区是「存在性」而非「正确性」**
 
 ### 踩坑第 26 条
 
-⭐⭐⭐ **「注释说做了」不等于「做了」—— 且注释可能比代码更乐观**。
+◉ **「注释说做了」不等于「做了」—— 且注释可能比代码更乐观**。
 
 - 注释：「无 content_id 时按 1 次计，能防绕过但去重粒度受限」
 - 事实：`COUNT(DISTINCT content_id)` **忽略 NULL** → **一次都没计**
 - ⚠️ 这类「降级说明」型注释尤其危险：它把**未实现**描述成**已实现的降级**
 - 判据：**凡见到「兼容 / 降级 / 暂按 X 计 / 粒度受限」这类措辞，一律实跑验证**
-  —— 这是自我降级的措辞模式，应触发取证
+ —— 这是自我降级的措辞模式，应触发取证
 
 ---
 
@@ -1417,7 +1417,7 @@ Running upgrade p1a_publish_org_id_v1 -> P1a：publish_records 增加 organizati
 `test_qa_r2_batch_publish_status.py` 改为专属 id 段（999000001）+ 清理同源 + 不再改写 `id=1`
 → 原唯一红 `test_quota_subject_user_isolation` **已稳定转绿** ✅
 
-### ③ ⭐ 新根因：**测试 org_id 不唯一 + seed 不幂等**（随机红机制）
+### ③ 新根因：**测试 org_id 不唯一 + seed 不幂等**（随机红机制）
 
 `test_p1a_resource_quota.py:53-58`
 ```python
@@ -1455,22 +1455,22 @@ INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)
 
 ### 踩坑第 27 条
 
-⭐⭐⭐ **`INSERT OR IGNORE` + 共享 id = 静默沿用旧行**。
+◉ **`INSERT OR IGNORE` + 共享 id = 静默沿用旧行**。
 
 - `INSERT OR IGNORE` 在测试里看似「幂等安全」，实则**在 id 冲突时保留旧数据**
 - 配合「毫秒时间戳取模」这类**不唯一 id 生成** → 用例读到**别人的 plan** → 随机红
 - 判据：**seed 用 `OR IGNORE` 时，必须证明该 id 在全库范围独占**；
-  否则用 `ON CONFLICT DO UPDATE` 显式写清要哪个值
+ 否则用 `ON CONFLICT DO UPDATE` 显式写清要哪个值
 - 同源于踩坑 23（`ON CONFLICT DO UPDATE` 改写他人行）——
-  **两者的分界就是「id 是否独占」**：独占 → upsert 安全；不独占 → 两者都危险
+ **两者的分界就是「id 是否独占」**：独占 → upsert 安全；不独占 → 两者都危险
 
 ### 踩坑第 28 条
 
-⭐⭐⭐ **「不唯一 id 生成器」是测试随机红的头号来源**。
+◉ **「不唯一 id 生成器」是测试随机红的头号来源**。
 
 - `int(time.time()*1000) % 1000000` 看着「够随机」，实则**同毫秒必撞 + 定期回绕**
 - 判据：测试 id 生成必须满足 **①全局唯一 ②单调不回绕 ③可预测** →
-  用**模块级计数器 + 固定高段前缀**，不要用时间戳
+ 用**模块级计数器 + 固定高段前缀**，不要用时间戳
 - ⚠️ 「用时间戳避免撞车」是反效果：它把**必然撞**变成**概率撞**，让红绿随机
 
 ---
@@ -1514,12 +1514,12 @@ INSERT OR IGNORE INTO organizations (id, name, plan) VALUES (?, ?, ?)
 
 ### 踩坑第 29 条
 
-⭐⭐⭐ **「回执说已完成」与「实跑 grep 结果」冲突时，以实跑为准；但要区分「还没做」与「做了一半」**。
+◉ **「回执说已完成」与「实跑 grep 结果」冲突时，以实跑为准；但要区分「还没做」与「做了一半」**。
 
 - @frontend 报「P0 全部完成」→ 实跑 **206 passed**（他报 202）→ **结论成立**，差异只是计数口径
 - @backend 报「8 张单在推进」→ 实跑 grep **关键漏洞一条未修** → 但他**确实在动**（文件有改动）
 - 判据：**回执是自报，实跑是事实**；但发现不符时**先查是不是「还没开始」还是「做了一半」** ——
-  后者要换的是**顺序与优先级**，不是重开一轮
+ 后者要换的是**顺序与优先级**，不是重开一轮
 
 ---
 
@@ -1543,7 +1543,7 @@ $ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
 
 `architecture-pricing-p0.md:694` 现为「**20 条**，含 … 15/**16**」✅ **确认通过**。
 
-### ③ ⭐ 他的回执里**一处过时自述**（文档对，认知旧）
+### ③ 他的回执里**一处过时自述**（文档对，认知旧）
 
 他写 `website_audit` = 「只透出不拦截（P0 结论）」→ 实际文档 §3.2 已写 **P1b（频次型）**，
 关键词同 P1b（与 @pm 决策 16 一致）✅ → **文档不用改，改认知**。
@@ -1559,12 +1559,12 @@ $ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
 
 ### 踩坑第 30 条
 
-⭐⭐⭐ **代理回执里的 `git log --oneline -1` 是最可靠的「过期信号」**。
+◉ **代理回执里的 `git log --oneline -1` 是最可靠的「过期信号」**。
 
 - 比「他说完成了什么」更早暴露问题的，是**他报的那个 commit 是不是当前的 HEAD**
 - 本轮 @backend 报 `28625d95`、@architect 报 `743abdf8` → 都差 40+ commit
 - 判据：**看到回执里的 HEAD，先跑 `git rev-list --count <他的HEAD>..HEAD`**；
-  >0 → 他的认知滞后 → 派单第一句就纠正基线，**并把任务从「做」改成「核对」**
+ >0 → 他的认知滞后 → 派单第一句就纠正基线，**并把任务从「做」改成「核对」**
 
 ---
 
@@ -1576,7 +1576,7 @@ $ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
 → **分辨不出「下移到 checker」与「直接删掉判定」**
 → 本轮补一条**配对的正向断言**：确认每个「一次会发多篇」的入口**确实**把篇数传下去了。
 
-### ② ⭐ 口径澄清（实跑确认，勿混淆）
+### ② 口径澄清（实跑确认，勿混淆）
 
 | 入口 | 语义 | 消耗篇数 | delta 应为 |
 |---|---|---|---|
@@ -1603,7 +1603,7 @@ $ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
 - **无额度预检** → `len(ids)=100` 也不拦
 - **只写 `pending`，不真发布**
 - `delete_items_by_type`(`:151`) **无 ownership** → 可删任意用户的 `PublishRecord`
-  → **计数被清零 = 直接绕过付费额度**（比不拦截更糟）
+ → **计数被清零 = 直接绕过付费额度**（比不拦截更糟）
 
 ### ④ 反向验证 2/2
 
@@ -1623,23 +1623,23 @@ $ git log --oneline -5 -- docs/design/architecture-pricing-p1.md
 
 ### 踩坑第 31 条
 
-⭐⭐⭐ **门禁的「负向检查」必须配一条「正向断言」**。
+◉ **门禁的「负向检查」必须配一条「正向断言」**。
 
 - [15] 禁「用平台数判单批上限」+ 要求 checker 里有 `delta > MAX_BATCH_SIZE`
-  → 判定若被**整个删掉**，[15] 仍绿
+ → 判定若被**整个删掉**，[15] 仍绿
 - [16] 反过来问「**该有的东西在不在**」→ 删了就没有 → 红
 - 判据：**每加一条负向检查，就问一句「如果实现把这功能删了，这项会红吗？」**
-  → 不会 → 说明缺一条正向断言
+ → 不会 → 说明缺一条正向断言
 - 同源于踩坑 25/35（门禁的共同盲区是「存在性」而非「正确性」）
 
 ### 踩坑第 32 条
 
-⭐⭐⭐ **「delta=1」不必然是 bug —— 要先确认入口语义是「单篇」还是「多篇」**。
+◉ **「delta=1」不必然是 bug —— 要先确认入口语义是「单篇」还是「多篇」**。
 
 - 我一度判 `batch_publish.py` 的 `delta=1` 错误 → 实跑发现它**只发 1 篇** → 判定正确
 - 判据：**先问「这个入口一次消费几篇」，再判 delta 对错**
-  → 单篇内容发 N 个平台 = **1 篇**（不是 N 篇）
-  → 多篇内容 × N 个平台 = **M 篇**（不是 M×N 篇，按篇数去重口径）
+ → 单篇内容发 N 个平台 = **1 篇**（不是 N 篇）
+ → 多篇内容 × N 个平台 = **M 篇**（不是 M×N 篇，按篇数去重口径）
 
 ---
 
@@ -1666,7 +1666,7 @@ cd frontend && rm -rf node_modules/.vite && npx vite build
 ```
 → **确实冒出新 diff**（-20 扁平短别名 + `PageHeader` 改指顶层）
 
-### ③ ⭐ 根因：`components.d.ts` 是**被跟踪的自动生成产物**，HEAD 里存的是**陈旧版本**
+### ③ 根因：`components.d.ts` 是**被跟踪的自动生成产物**，HEAD 里存的是**陈旧版本**
 
 `frontend/vite.config.mjs:59-66`：
 ```js
@@ -1677,7 +1677,7 @@ Components({ resolvers:[ElementPlusResolver()], dts: true,
 ```
 → 现配置只生成 `ChartsBarChart` / `BatchOperationsBatchActionBar` 这类**带目录前缀**的名字
 → HEAD 里的产物**仍保留 `BarChart` / `BatchActionBar` / `ConfigForm` 等扁平短别名**
-  → 那是**加 `directoryAsNamespace` 之前**的配置生成的 → **配置改了，产物没重新生成并提交**
+ → 那是**加 `directoryAsNamespace` 之前**的配置生成的 → **配置改了，产物没重新生成并提交**
 → `.gitignore` **没有**排除 `components.d.ts` → 它被跟踪 → 任何人 build 都会看到脏 diff
 
 **他说的「PageHeader 变更已在 743abdf8 或更早收口（HEAD 版本已含）」不成立**：
@@ -1705,26 +1705,26 @@ element-plus 按需组件的 style/css 在 vitest ESM 下的问题（历史已�
 
 ### 踩坑第 33 条
 
-⭐⭐⭐ **回执的「内容」与「结论」可信度不同 —— 内容可实测，结论常是推测**。
+◉ **回执的「内容」与「结论」可信度不同 —— 内容可实测，结论常是推测**。
 
 - 他列的 diff 内容（-20 短别名、PageHeader 改顶层）→ **实测完全一致** ✅
 - 但「下一个人 build 不会冒出额外 diff」是**他的推测**（他想表达「我已经收干净了」）→ **被实跑证伪** ❌
 - 判据：**复核代理回执时，把「事实陈述」与「结论/保证」分开对待**
-  - 事实陈述 → 逐条实测
-  - 结论/保证（「不会…」「已经…」「以后…」）→ **必须自己复现那个动作**（如自己 build 一次）
+ - 事实陈述 → 逐条实测
+ - 结论/保证（「不会…」「已经…」「以后…」）→ **必须自己复现那个动作**（如自己 build 一次）
 - 同源于踩坑 29（回执是自报，实跑是事实）—— 本条更细：**连自报的事实也要复现，连自报的保证更必须复现**
 
 ### 踩坑第 34 条
 
-⭐⭐⭐ **被跟踪的自动生成产物 = 定时炸弹**。
+◉ **被跟踪的自动生成产物 = 定时炸弹**。
 
 - `components.d.ts`（unplugin-vue-components 生成）被 git 跟踪
 - 生成它的**配置**改了（加 `directoryAsNamespace`），**产物**没重新生成 → HEAD 里是陈旧版
 - 后果：每个 build 的人都会看到脏 diff → 容易误判为「谁改了源码」→ 引发无谓的排查与互相指责
 - 判据：**凡是被跟踪的自动生成产物，要么每次构建都重新生成并提交，要么干脆 gitignore 掉**
-  → 当前项目选了「跟踪」，那就必须保证「配置变更」与「产物重生成」**同一次提交**
+ → 当前项目选了「跟踪」，那就必须保证「配置变更」与「产物重生成」**同一次提交**
 - 通用信号：**「我 build 一下没产生 diff」这种保证，只有在你自己的环境成立**
-  → 必须换一个干净环境复现（本轮我就是这么证伪的）
+ → 必须换一个干净环境复现（本轮我就是这么证伪的）
 
 ---
 
@@ -1745,7 +1745,7 @@ test_publish_batch_over_50_rejected:
 
 ### ② 全量 3 次连跑：**1118 passed / 34 skipped / 2 xfailed** ×3 ✅（较上轮 1114 +4 = @qa 新增断言）
 
-### ③ ⭐ 但**随机红根因原封不动** —— 3 次全绿是**运气**
+### ③ 但**随机红根因原封不动** —— 3 次全绿是**运气**
 
 ```python
 :53  def _next_org_id():
@@ -1771,35 +1771,35 @@ mtime: resource_quota 09:46 / batch_publish_service 09:03 / batch_operations 23:
 ```
 → **5 项一条未改，mtime 停滞 1~2 小时**
 → **策略变更**：前两轮派单列 5 项让他按序改 → 他**并行摊开，每项只动开头** → 本轮切成
-  **一个个 3~5 行小补丁，一次只做一个，做完立即 commit，我再发下一个**
+ **一个个 3~5 行小补丁，一次只做一个，做完立即 commit，我再发下一个**
 → 本单只发**任务 1**（`batch_publish_service.py` 去掉 `if user_id is not None` 静默跳过 + 禁传 `org_id=None`）
 → 明确禁他碰 `workflow_engine.py`（`M` 状态，他自己在改）直到下一张单
 
 ### 踩坑第 35 条
 
-⭐⭐⭐ **「连跑 N 次全绿」≠「随机红修好了」** —— 概率性缺陷必须**消除概率**，不能靠「多跑几次没撞上」下结论。
+◉ **「连跑 N 次全绿」≠「随机红修好了」** —— 概率性缺陷必须**消除概率**，不能靠「多跑几次没撞上」下结论。
 
 - 随机红的本质 = **缺陷必现，概率触发**
 - 连跑 3 次全绿只说明「这 3 次没触发」→ 若触发概率是 1/3，你可能连跑 3 次全绿再连跑 1 次就红
 - 判据：**根因是概率性时，必须消除概率本身**（独占 id + 幂等写入），而不是**增加采样次数**
 - 判别信号：看到「连跑 N 次都绿」这个结论时，**先问「缺陷是确定性的还是概率性的」**
-  - 确定性 → 连跑 N 次绿 = 真修好 ✅
-  - 概率性 → 连跑 N 次绿 = **没证据** ❌（本轮就是）
+ - 确定性 → 连跑 N 次绿 = 真修好 ✅
+ - 概率性 → 连跑 N 次绿 = **没证据** ❌（本轮就是）
 
 ### 踩坑第 36 条
 
-⭐⭐ **对「停滞型执行方」要缩任务粒度，而不是加催办次数**。
+● **对「停滞型执行方」要缩任务粒度，而不是加催办次数**。
 
 - 派单 1（列 5 项）→ 无动
 - 派单 2（列 5 项 + 强调）→ 无动（mtime 停滞 1~2h）
 - 派单 3（**只给 1 个 3~5 行补丁**）→ ✅ 这是有效剂量
 - 规律：**执行方停滞时，问题往往不在「他不想做」而在「任务单太大导致并行摊开、每项都只做了开头」**
-  → 正确处方：**缩小任务单 + 要求做完即 commit + 我逐个发**
-  → 错误处方：**再催一次、加重语气、列更多项**（本轮前两次派单就犯了这个错）
+ → 正确处方：**缩小任务单 + 要求做完即 commit + 我逐个发**
+ → 错误处方：**再催一次、加重语气、列更多项**（本轮前两次派单就犯了这个错）
 
 ---
 
-## 三十五、⭐⭐「硬编码数字骗人」同型问题**第二例**（契约脚本「17 个用例」→ 实际 14）+ 测量方法踩坑
+## 三十五、●「硬编码数字骗人」同型问题**第二例**（契约脚本「17 个用例」→ 实际 14）+ 测量方法踩坑
 
 ### ① 发现
 
@@ -1850,7 +1850,7 @@ $ python scripts/p1a_contract_check.py > /dev/null 2>&1; echo $?   →  1   ✅ 
 
 ### 踩坑第 37 条
 
-⭐⭐⭐ **凡是用管道接命令再取 `$?`，量的都是最后一个命令的退出码，不是被测命令的**。
+◉ **凡是用管道接命令再取 `$?`，量的都是最后一个命令的退出码，不是被测命令的**。
 
 ```bash
 cmd | tail -6; echo "EXIT=$?"     # ❌ $? = tail 的退出码（通常 0）
@@ -1861,7 +1861,7 @@ cmd > /dev/null 2>&1; echo "EXIT=$?"  # ✅ $? = cmd 的退出码
 
 ### 踩坑第 38 条
 
-⭐⭐⭐ **「硬编码数字」是门禁脚本里最普遍的一类骗人点** —— 要**逐个数字**审，不能只审你记得的那几个。
+◉ **「硬编码数字」是门禁脚本里最普遍的一类骗人点** —— 要**逐个数字**审，不能只审你记得的那几个。
 
 - 我上一轮修了 `stage_gate` 的「11/11」
 - 本轮在 `p1a_contract_check.py` 又抓到 3 处「17」
@@ -1870,7 +1870,7 @@ cmd > /dev/null 2>&1; echo "EXIT=$?"  # ✅ $? = cmd 的退出码
 
 ---
 
-## 三十六、⭐⭐⭐ @backend 的 P1a 实现**全部未入库**（`??` 未跟踪）→ 记忆里的「已入库」是**错的**
+## 三十六、◉ @backend 的 P1a 实现**全部未入库**（`??` 未跟踪）→ 记忆里的「已入库」是**错的**
 
 ### ① 实跑发现
 
@@ -1885,7 +1885,7 @@ $ git status --porcelain | grep "^??"
 ```
 → **@backend 的 P1a 核心产出（资源额度服务 + 迁移）一次都没提交**（`git log -- backend/services/` 近 20 条**无他的提交**）
 
-### ② ⭐ 我此前记忆里的「迁移已入库 ✅」是**错的**
+### ② 我此前记忆里的「迁移已入库 ✅」是**错的**
 
 我在前几轮记过「迁移 PG 兼容 + 索引 ✅ 已生效」→ 实跑 `git ls-files backend/alembic/versions/` **不含** `2026_10_27_p1a_publish_org_id.py`
 → **我犯的错**：`git status --porcelain -- <file>` 返回空，我就判定「已入库」
@@ -1918,7 +1918,7 @@ $ git status --porcelain | grep "^??"
 
 ### 踩坑第 39 条
 
-⭐⭐⭐ **判定「某文件是否已入库」必须用 `git ls-files`，不能用 `git status --porcelain` 的「空输出」代替**。
+◉ **判定「某文件是否已入库」必须用 `git ls-files`，不能用 `git status --porcelain` 的「空输出」代替**。
 
 | 判据 | 含义 | 可靠性 |
 |---|---|---|
@@ -1931,15 +1931,15 @@ $ git status --porcelain | grep "^??"
 
 ### 踩坑第 40 条
 
-⭐⭐⭐ **「门禁过了」不等于「实现安全」—— 门禁的检查维度是有限的**。
+◉ **「门禁过了」不等于「实现安全」—— 门禁的检查维度是有限的**。
 
 - 契约 [16] 查的是：多篇入口**有没有预检** + **delta 对不对**
 - 它**查不出**：`org_id=None` / 身份从请求体取 / 无鉴权 / 无 ownership
 - 判据：**每次新增门禁项时，明确写下「这一项能抓什么、抓不到什么」**
-  → 写进脚本注释（本轮 [16] 已写）→ **执行方才知道不能拿「[16] 过了」当收工标准**
+ → 写进脚本注释（本轮 [16] 已写）→ **执行方才知道不能拿「[16] 过了」当收工标准**
 → 同源于踩坑 31（负向检查可被「删除功能」骗绿）—— 本条更上：**正向通过也可能是假绿**
 
-## 三十七、⭐⭐⭐ 把「随机红」从**概率赌注**变成**可机械验收的门禁** —— 第 5 道检查 `qa_test_hygiene_check.py`
+## 三十七、◉ 把「随机红」从**概率赌注**变成**可机械验收的门禁** —— 第 5 道检查 `qa_test_hygiene_check.py`
 
 ### 背景：为什么必须机械化
 
@@ -1980,7 +1980,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 ❌ [3] backend/tests/unit/test_p1a_publish_consistency.py 使用 INSERT OR IGNORE 但未声明独占 id 段
 ```
 
-### ⭐ 反向验证 4/4（这是本节的重点）
+### 反向验证 4/4（这是本节的重点）
 
 | 场景 | 期望 | 实跑 |
 |---|---|---|
@@ -1991,7 +1991,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 还原后 `git diff` 空 ✅（未污染 @qa 的测试文件）。
 
-### ⭐⭐ 判据迭代：脚本自身的**三处误报**（比「能抓到」更重要）
+### ● 判据迭代：脚本自身的**三处误报**（比「能抓到」更重要）
 
 写完第一版后首跑报出 3 条，逐条核实发现**全是误报** —— 我自己的判据有缺陷：
 
@@ -2037,7 +2037,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 ### 踩坑第 41 条
 
-⭐⭐⭐ **检测器（门禁脚本）自身也会有盲区和误报；它的第一次输出必须逐条人工核实**。
+◉ **检测器（门禁脚本）自身也会有盲区和误报；它的第一次输出必须逐条人工核实**。
 
 - 我写 `qa_test_hygiene_check.py` 时，判据是**照着已知案例反推**的 → 结果 [1] **漏掉真正的根因**（`[1]` 判据过严，`_next_org_id` 函数体里没有 `org_id` 字面量）
 - 同时 [3][4] 各产生 1 条**误报**（把「检测器文件」和「为检测而写的常量/注释」当成缺陷）
@@ -2048,7 +2048,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 ### 踩坑第 42 条
 
-⭐⭐⭐ **概率性缺陷的验收必须靠「机械检测」，不能靠「多跑几次」**。
+◉ **概率性缺陷的验收必须靠「机械检测」，不能靠「多跑几次」**。
 
 | 方式 | 证据强度 |
 |---|---|
@@ -2060,7 +2060,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 → 判据二：**检测脚本的输入是「代码模式」而不是「运行结果」** —— 所以它不会漏掉「这次没撞上」的漏检。
 → 同源于踩坑 35（连跑 N 次全绿对概率性缺陷零证据）—— 本条给出**正解**：不是「跑更多次」，而是「**改判据、让缺陷不可能发生**」。
 
-## 三十八、⭐⭐ @architect / @pm 双回执复核：**两份都是「旧基线重做已落盘的活」** + 一条**归属链口径不一致**新发现
+## 三十八、● @architect / @pm 双回执复核：**两份都是「旧基线重做已落盘的活」** + 一条**归属链口径不一致**新发现
 
 ### 一、@architect 回执复核
 
@@ -2087,7 +2087,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 → 结论：**PM 侧无待办，全部已入库**；两条裁决已落盘。
 
-### 三、⭐⭐ 新发现：**`saved_keywords` 的「第二条归属链」不成立；且发布维度的回填口径与运行时口径不一致**
+### 三、● 新发现：**`saved_keywords` 的「第二条归属链」不成立；且发布维度的回填口径与运行时口径不一致**
 
 @pm 补充建议：「`saved_keywords` 还有 `project_id`，project→org 映射可作为第二条备选归属链（比 user 反查更可解）」。
 
@@ -2103,7 +2103,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 → 结论：`project_id` 是一个**悬空列**（无目标表、无外键、代码中只作筛选）→ **不存在 project→org 映射链** → 该建议**不可用**。
 → 但 PM 的**核心结论（关键词归 P1b、按组织计不可解）依然成立** —— 依据是「`saved_keywords` 无 org 列 + `project_id` 无映射表 + 按用户计开口子」三条，与 project_id 建议无关。
 
-### 四、⭐⭐⭐ 更重要的发现：**发布维度的「回填口径」与「运行时口径」是两套**
+### 四、◉ 更重要的发现：**发布维度的「回填口径」与「运行时口径」是两套**
 
 这是 @architect 建议的回填链与运行时计数链**不一致**导致的真实风险：
 
@@ -2136,18 +2136,18 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 ### 踩坑第 43 条
 
-⭐⭐⭐ **「迁移回填」是一次性的、不可重跑的决策 —— 它把「当前状态」写成了「历史事实」**。
+◉ **「迁移回填」是一次性的、不可重跑的决策 —— 它把「当前状态」写成了「历史事实」**。
 
 - 回填 SQL 用 `users.organization_id`，运行时解析用 `organization_members` → **两套口径**
 - 而 `users.organization_id` 是**弱引用**（离开置 None / 切换被覆盖）→ 回填结果 = 「用户**现在**在哪个组织」，不是「记录**当时**属于哪个组织」
 - 判据：**凡是用「可变引用」做「一次性历史回填」，必须先问「这个引用在记录发生时是否等于目标归属」**
-  → 若不等（弱引用 / 可变 / 可被覆盖 / 可被清空）→ 回填必然漂移
-  → 正确做法：回填源必须是**不可变的关系事实**（成员关系表 + 时间戳），或**明写「这是近似归属」并留 WARNING 通道**
+ → 若不等（弱引用 / 可变 / 可被覆盖 / 可被清空）→ 回填必然漂移
+ → 正确做法：回填源必须是**不可变的关系事实**（成员关系表 + 时间戳），或**明写「这是近似归属」并留 WARNING 通道**
 → 同源于踩坑 29（`COUNT(DISTINCT x)` 忽略 NULL）—— 本条更上：**口径与数据一样要审，写入路径和回填路径必须同源**。
 
 ### 踩坑第 44 条
 
-⭐⭐ **「补充建议」要逐条实跑核实，不能因为「主结论对」就整条接受**。
+● **「补充建议」要逐条实跑核实，不能因为「主结论对」就整条接受**。
 
 - @pm 的**主结论**（关键词归 P1b、按组织计不可解）✅ 成立
 - @pm 的**补充建议**（`project_id` 可作第二条归属链）❌ **不成立** —— `project_id` 无目标表、无外键、代码中只作筛选条件
@@ -2165,7 +2165,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 **⚠️ 但 @qa 的随机红根因 3 条红项仍未修**（12:40 实跑 `qa_test_hygiene_check.py`）：`_next_org_id` 仍是毫秒时间戳（`:55`）、两处 `INSERT OR IGNORE` 未声明独占段。@qa 12:26–12:30 仍活跃（已提交契约面订正），根因单在处理中。
 
-#### ⭐ 我自己的一处误数更正（记录纪律）
+#### 我自己的一处误数更正（记录纪律）
 
 核查 `projects` 表是否存在时，我用 `grep "__tablename__" backend/models/db_models.py | head -40` → 得「40 个表」，据此写进 §三十八「40 个 `__tablename__` 中无 `projects`」。
 @pm 在 `b7883b2c` 中写「59 个表 0 命中」—— **@pm 是对的**：完整计数 `grep -c` = **59**（我用了 `head -40` 截断）。
@@ -2185,7 +2185,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 
 ### 踩坑第 45 条
 
-⭐⭐ **计数类事实不要用 `head -N` 截断的输出当总数**。
+● **计数类事实不要用 `head -N` 截断的输出当总数**。
 
 - 我核查「是否有 `projects` 表」时顺手数了 `__tablename__`，用 `grep ... | head -40` → 得「40」→ 写进进展记录
 - @pm 实测是 **59**（`grep -c`）→ **我的数字错**，@pm 对
@@ -2194,7 +2194,7 @@ assert limit == -1, "agency 月度总量不限"                               # 
 → 判据：**「有没有」可以用截断输出；「有多少」必须用 `grep -c` / `wc -l` 等计数命令，或不用管道截断**
 → 推论：**同源于踩坑 42 的元规则 —— 任何「我数出来的数字」在写进文档前要用第二方式复核**，尤其当这个数字来自「我顺手数的」而不是「任务要求的」。
 
-### 三十八·再补：⭐⭐⭐ 契约 [16] 转绿了 —— 但**转绿不等于修好**（踩坑 40 又一次印证）
+### 三十八·再补：◉ 契约 [16] 转绿了 —— 但**转绿不等于修好**（踩坑 40 又一次印证）
 
 12:40 复跑门禁：**契约符合度由 15/16 转绿为 16/16**（此前 [16] 红的两个多篇发布入口，现已加预检）。实跑核实**是真修，不是糊弄**：
 
@@ -2218,7 +2218,7 @@ check_and_raise(
 - ④ 循环内 `db.query(GeneratedContent).filter(...id == item_id)` → **无 ownership 校验** → 可发别人内容
 - ⑤ 仍写 `status="pending"` 不真发布
 
-#### ⭐⭐⭐ 复合放大效应：「预检真跑了，但按错误的主体计数」
+#### ◉ 复合放大效应：「预检真跑了，但按错误的主体计数」
 
 `org_id=None` → `check_and_raise` → `check_resource_quota` → `resource_quota.py:406-407`：
 ```python
@@ -2247,7 +2247,7 @@ if org_id is None:
 
 → **结论：门禁是「必要不充分」的**。跨切面安全（鉴权 / ownership / 主体正确性）**目前没有门禁覆盖** → 修复项 B（`org_id=None` 显式报错）+ 修复项 A（回填口径）落地后，建议再补一道**「预检主体一致性」**检查（扫 `check_and_raise`/`check_resource_quota` 调用点，断言不传 `org_id=None`）—— 属 P1a 收尾候选。
 
-### 三十八·三补：⭐⭐⭐⭐ 新增第 6 道门禁「预检主体一致性」—— 抓出 **6 处 `org_id=None`**
+### 三十八·三补：◆ 新增第 6 道门禁「预检主体一致性」—— 抓出 **6 处 `org_id=None`**
 
 #### 一、触发经过
 
@@ -2319,7 +2319,7 @@ AST 扫 `backend/{routers,services,core}/*.py` 的全部
 
 ### 踩坑第 46 条
 
-⭐⭐⭐ **「门禁转绿」和「问题修好」是两件事 —— 转绿时必须回头查「这一项查不到什么」**。
+◉ **「门禁转绿」和「问题修好」是两件事 —— 转绿时必须回头查「这一项查不到什么」**。
 
 - 契约 [16] 由红转绿，我第一反应是「@backend 修好了」→ 实跑发现**纠正单 5 项一个没改**
 - 差别只在 [16] 检查的那两个维度（有没有预检 + delta 对不对）**恰好被修了**
@@ -2330,7 +2330,7 @@ AST 扫 `backend/{routers,services,core}/*.py` 的全部
 
 ### 踩坑第 47 条
 
-⭐⭐⭐ **检测器要防「绕过自己」，而不只是「匹配已知形态」**。
+◉ **检测器要防「绕过自己」，而不只是「匹配已知形态」**。
 
 - 我的主体检测器首版按「调用点没有 `org_id` 关键字实参就算违规」判 → 位置传参被误报
 - 修正后又发现：**别名导入可绕过**（`from ... import check_and_raise as _cra` → 名字不在白名单 → 漏检）
@@ -2367,7 +2367,7 @@ pytest backend/tests -q  → 1118 passed, 34 skipped, 2 xfailed (37.56s)
 ```
 连续两次全量通过（13:05 / 14:02），P0 基线门禁全绿 ✅
 
-### ⭐ 实跑新发现：文案 6 档**逐档漂移**（真实响应体比对）
+### 实跑新发现：文案 6 档**逐档漂移**（真实响应体比对）
 
 | 档 | 契约模板（权威） | 实现现状 | 差异 |
 |---|---|---|---|
@@ -2380,7 +2380,7 @@ pytest backend/tests -q  → 1118 passed, 34 skipped, 2 xfailed (37.56s)
 
 三条尾部升级引导全仓零命中：`升级套餐可解锁更多。` / `额度将于下月1日重置，或升级套餐立即提升。` / `升级即可恢复。`
 
-### ⭐ `FEATURE_NAMES_CN` 终审定稿**未落地**（两处都是旧版）
+### `FEATURE_NAMES_CN` 终审定稿**未落地**（两处都是旧版）
 终审定稿（契约 §4.1 + 架构 `:296-298`）：`网站` / `发布` / `席位` / `AI 生成` / `网站审计` / `关键词扩展`（**不带「数量/篇数/次数/席位」后缀**）
 现状（`resource_quota.py:55` 与 `resource_quota_service.py:50` **完全相同**）：`网站数量` / `发布篇数` / `团队席位` / `AI 生成次数` …
 → 会产出「1 个**网站数量**」式别扭表达。
@@ -2403,7 +2403,7 @@ pytest backend/tests -q  → 1118 passed, 34 skipped, 2 xfailed (37.56s)
 
 ---
 
-## 十五、⭐ 里程碑：P1a 门禁 **7/7 全绿**（2026-10-27 16:00）
+## 十五、里程碑：P1a 门禁 **7/7 全绿**（2026-10-27 16:00）
 
 ### 门禁从 1/6 失败 → **7/7 全通过**
 ```
@@ -2423,7 +2423,7 @@ pytest backend/tests -q  → 1118 passed, 34 skipped, 2 xfailed (37.56s)
 5. `PLAN_FROZEN` 出现即判错（权威 = `PLAN_FREEZED`）
 6. **冻结态可达性**：必须存在 `raise PlanFrozenError(`（不只是类定义）
 
-**⭐ 冻结态错误码口径改为动态读 PM 决策记录** —— 口径是产品决策，可能变，门禁必须**跟随权威源**而非硬编码：
+**冻结态错误码口径改为动态读 PM 决策记录** —— 口径是产品决策，可能变，门禁必须**跟随权威源**而非硬编码：
 ```
 PM 决策 17「错误码 = `PLAN_FREEZED`（403）」 → policy=FROZEN_CODE（要求独立码 + raise 路径）
 PM 决策 17「沿用 `PLAN_LIMIT_EXCEEDED`」      → policy=REUSE_LIMIT（要求无独立码 + 无独立 raise）
@@ -2448,10 +2448,10 @@ pytest backend/tests/unit/test_p1a_*.py -q  →  65 passed
 
 ### 🔴 剩余缺口（收口前必须处理）
 1. **`batch_operations.py` 5 项未修**（@backend 已收最后一单）：
-   - 4 个 POST 路由**零鉴权**（`/delete` `/publish` `/update` `/validate`）
-   - `delete_items_by_type:184` **无 ownership 校验** → 可删任意用户记录
-   - **对 P1a 的致命影响**：`publish_records` 是发布月度计数唯一事实源 → 删记录 = 计数归零 = **免费版无限发布** → 整个 P1a 发布维度 429 拦截形同虚设
-   - `:244` 身份取自**请求体 `options["user_id"]`** → 可伪造 org 身份绕过预检
+ - 4 个 POST 路由**零鉴权**（`/delete` `/publish` `/update` `/validate`）
+ - `delete_items_by_type:184` **无 ownership 校验** → 可删任意用户记录
+ - **对 P1a 的致命影响**：`publish_records` 是发布月度计数唯一事实源 → 删记录 = 计数归零 = **免费版无限发布** → 整个 P1a 发布维度 429 拦截形同虚设
+ - `:244` 身份取自**请求体 `options["user_id"]`** → 可伪造 org 身份绕过预检
 2. **冻结态零测试覆盖**（@qa 已收单）：现仅断言 `PlanFrozenError.__name__` 存在，无真实触发用例；PM 决策 17 §落点要求「集成用例断言 `PLAN_FREEZED` 403」
 3. **78 个零鉴权路由 / 24 文件** —— 待 @pm 拍板是否独立 P0.5（当前只修 P1a 直接相关的 `batch_operations.py`）
 
@@ -2466,7 +2466,7 @@ pytest backend/tests/unit/test_p1a_*.py -q  →  65 passed
 
 ## 十六、2026-10-27 16:20 · 门禁保持 7/7 全绿 + 门禁自身漏洞修正
 
-### ⭐ 发现并修正**门禁自身的漏洞**（第 7 道）
+### 发现并修正**门禁自身的漏洞**（第 7 道）
 `p1a_message_contract_check.py` 的「禁止措辞」检出项**未计入 `failures`** → **检出却仍报绿**（假阴性）。
 - 触发：@backend 新增 `REASON_NO_ORG` 分支时文案含 `套餐不包含` → 门禁打印了 ❌ 但退出码仍是 0
 - 修正：commit `f7e58a96`（检出即计入 failures）→ 修正后立即正确判红，@backend 随即修掉措辞（`1b53caaf`）
@@ -2503,14 +2503,14 @@ P0 基线全量 1118 passed ✅
 - §15 门禁登记改为**已落地第 7 道**（`scripts/p1a_message_contract_check.py` / `632e0d7d`）
 - §15 验收补两项：`PLAN_NO_ORG`（契约第 7 档）+ 禁止措辞（`{套餐名}` 后不得跟「套餐」/ 资源名不带后缀）
 - §5.4 存量 `brands` 处置**定稿选 B 保持现状**（+ 理由：额度口径只用 `brand_profiles`，`brands` 缺 `organization_id` 不影响任何拦截逻辑）
-- ⭐ **他主动定位并修掉了我引入的一处门禁误报**（`271bc98d`）—— 我把 `PLAN_NO_ORG` 写进 §15 时与频次/资源错误码同行，触发 `check_arch_contract.py` 的**区间切分误报**。架构师定位准确。
+- **他主动定位并修掉了我引入的一处门禁误报**（`271bc98d`）—— 我把 `PLAN_NO_ORG` 写进 §15 时与频次/资源错误码同行，触发 `check_arch_contract.py` 的**区间切分误报**。架构师定位准确。
 
 ### 架构文档内容核验（避免第三次旧基线重做）
 @architect 本轮回执**逐条实跑核对 → 全部已在 HEAD**（关键词 P1b 边界 / 不查 brands / §7.4 关键词拦截点 / §6.3 拼写锚点 / §7.5 冻结态 / upgrade_url 格式），工作区干净，**无覆盖风险**。
 他报的「475 行」是**旧版**，实际 **533→540 行**（HEAD `00bfdd17` 时 533 行，`9a77f1be` 后 540 行）。
 ⚠️ **已第三次出现「基于旧基线作业」**（本会话 @pm / @architect 各一次）→ 已在派单中强制要求「动手前 `git rev-parse --short HEAD` 核对」。
 
-### ⭐ 门禁加固：读文件加稳定性等待（`6548ea7e`）
+### 门禁加固：读文件加稳定性等待（`6548ea7e`）
 **实跑踩到的假红**：16:50 跑全门禁 → 「架构文档口径」红；但单独跑 `check_arch_contract.py` 是 6/6 通过、退出码 0。
 → 根因：**@architect 正在写架构文档**，门禁读到了**写到一半的文件**（`wc -l` 两次分别是 541 / 540）→ 竞态假红。
 → 修复：`gate_arch_contract()` 前加 `_wait_file_stable()`（连读两次 size+mtime 相同才算稳定）。
@@ -2525,7 +2525,7 @@ P1a 测试数 **65 → 69 passed** ✅
 `1b53caaf` 文案去禁止措辞（`套餐不包含`）✅
 `ef36cc85` 发布计数 NULL 安全兜底 —— 批量发布不再免费 ✅
 
-### ⭐ 契约补第 7 档（`00bfdd17`）
+### 契约补第 7 档（`00bfdd17`）
 `PLAN_NO_ORG`（403）：「无组织归属」是**账号问题**，不是配额问题 →
 **不得**复用 `PLAN_QUOTA_EXCEEDED`（429，前端会误显示「本月额度已用完」），
 **不得**复用 `PLAN_LIMIT_EXCEEDED`（资源维度超限）。
@@ -2546,14 +2546,14 @@ P1a 测试数 **65 → 69 passed** ✅
 
 ## 十八、2026-10-27 17:25 · batch_operations 鉴权核验通过 + 收口仅差两件
 
-### ⭐ @backend `batch_operations.py` 5 项鉴权 —— 我逐行核验通过（`00cd7383`）
+### @backend `batch_operations.py` 5 项鉴权 —— 我逐行核验通过（`00cd7383`）
 之前 `get_current_user` 零命中，本轮 4 个 POST 路由全部接入。实跑核验：
 - 4 路由鉴权齐备：`:498` / `:562` / `:614` / `:669`（`/delete` `/publish` `/update` `/validate`）
 - **ownership 过滤真实生效**（先 filter 再查，无权 → 计入 `errors` 且**不删**）：
-  - `:215-217` 删除 `model.user_id == user_id`
-  - `:134-135` 校验存在性 `model.user_id == user_id`
-  - `:309-310` 发布 `GeneratedContent.user_id == _uid`
-  - `:441-442` 更新 `model.user_id == user_id`
+ - `:215-217` 删除 `model.user_id == user_id`
+ - `:134-135` 校验存在性 `model.user_id == user_id`
+ - `:309-310` 发布 `GeneratedContent.user_id == _uid`
+ - `:441-442` 更新 `model.user_id == user_id`
 - **`:281` 的 `options.get("user_id")` 回退不可达** → 调用点 `:586` **总是**传 `int(current_user["id"])`（显式实参优先）✅
 - `PublishRecord` 在 `get_model_for_content_type` 覆盖内（`:89`）→ **发布记录删除路径已受保护** ✅
 - 门禁 7/7 全绿 ✅ ｜ 全量 **1122 passed**（1118+4）✅
@@ -2566,10 +2566,10 @@ P1a 测试数 **65 → 69 passed** ✅
 
 ### 🔴 收口还差两件
 1. **@backend**：`REASON_NO_ORG` **只改了文案**（`:509-512`），error_code 仍落 429 `PLAN_QUOTA_EXCEEDED`；
-   `PlanNoOrgError` / `PLAN_NO_ORG` 全仓**零命中** → 契约第 7 档（`00bfdd17`）未落地。
-   另文案硬编码「发布」，需**参数化 `{动作}`**（该分支被网站/席位/AI 生成复用）。
+ `PlanNoOrgError` / `PLAN_NO_ORG` 全仓**零命中** → 契约第 7 档（`00bfdd17`）未落地。
+ 另文案硬编码「发布」，需**参数化 `{动作}`**（该分支被网站/席位/AI 生成复用）。
 2. **@qa**：`batch_operations` **零测试覆盖**（`grep -rln "batch_operations" backend/tests/` 零命中）→
-   刚加的 5 项鉴权**无任何回归防护**。已派 9 条用例（鉴权 4 / 越权 3 / 正常路径 2 / **计数不被绕过 2**，第 9 条直接锁死「越权删 → 计数归零 → 免费版无限发布」这个洞）。
+ 刚加的 5 项鉴权**无任何回归防护**。已派 9 条用例（鉴权 4 / 越权 3 / 正常路径 2 / **计数不被绕过 2**，第 9 条直接锁死「越权删 → 计数归零 → 免费版无限发布」这个洞）。
 
 ### @pm 三项待拍板（已发）
 ① 78 个零鉴权路由 → 独立 P0.5（推荐）/ 并入 P1a / 只修 P1a 相关的
@@ -2587,20 +2587,20 @@ HEAD 00cd7383
 
 ## 十九、2026-10-27 17:40 · PM 决策 18/19 落地 + 门禁红因定位（唯一红源=@qa 在途文件）
 
-### ⭐ 用户本人提交 `ed8ae81e`（403 响应体对齐 429 契约形态）
+### 用户本人提交 `ed8ae81e`（403 响应体对齐 429 契约形态）
 - `api_response.py` AppException 分支：顶层补 `message` + `data`（quota_type/limit/current/reset_at/plan/plan_id/upgrade_url/contact_sales），保留 title/detail/details 兼容 → 前端 error-handler 统一读 `data?.message` + `data.<plan_id|upgrade_url>`，**升级引导链路恢复**
 - `main.py` `_message_contains_feature`：删 publishing 冗余（publish 已覆盖）、补 website_audit/keyword（P1b 维度）
 - 实测 403/429 响应体逐字段断言 ALL PASS；全量 1122 passed
 - 我核实：前端目前**不读** `reset_at` / `PLAN_*` 码 → 无破坏性 ✅；`reset_at: ""` 是**待接线占位**（details 里本就无该字段），非 bug
 
-### ⭐ PM 决策 18（ownership 口径）—— 我全盘采纳
+### PM 决策 18（ownership 口径）—— 我全盘采纳
 **结论：乙（组织级 ownership，与额度口径一致）** —— 同组织内任意成员可管理本组织记录，跨组织严格隔离。
 实现要点：过滤由 `model.user_id == user_id` 改为 `model.organization_id == get_user_org_id(...)`；无组织走 `REASON_NO_ORG` 分支。
 → 已派 @backend（4 处过滤：`:134-135` / `:215-217` / `:309-310` / `:441-442`）。
 ⚠️ **关键坑（已预警）**：`PublishRecord` 有 `organization_id` ✅，但 `GeneratedContent` / `CollectedData` **大概率没有** →
 **禁止**「有就按组织、没有就按用户」的静默双口径（等于决策没落地），拿不准必须**停下报我**。
 
-### ⭐ PM 决策 19（78 路由 + 第 8 道门禁节奏）—— 我全盘采纳
+### PM 决策 19（78 路由 + 第 8 道门禁节奏）—— 我全盘采纳
 - **结论 1**：78 路由归**独立 P0.5**，不并入 P1a（P1a 只修 batch_operations.py = 致命项）
 - **结论 2**：第 8 道门禁 = P0.5 前**只做清单报告脚本**（首跑红 78 处会让团队习惯性忽略红灯 —— PM 认可我的顾虑），P0.5 修完升级为正式门禁
 - **结论 3**：`REASON_NO_ORG` 错误码 = **403 `PLAN_NO_ORG`**（契约第 7 档确认）→ 已并入 @backend 派单
@@ -2639,18 +2639,18 @@ HEAD c0889598（用户本人提交）
 
 ## 二十、2026-10-27 18:00 · @qa 鉴权测试交付 + 归属链调研 + 前端错误契约缺口
 
-### ⭐ @qa 交付 `9d64496d` + `5a040dcf`（11 用例，我实跑 11 passed ✅）
+### @qa 交付 `9d64496d` + `5a040dcf`（11 用例，我实跑 11 passed ✅）
 `backend/tests/unit/test_p1a_batch_operations_auth.py`：
 - A 鉴权：4 个 POST（delete/publish/update/validate）无认证 → 401/403（独立 app 隔离 conftest autouse）
 - B 越权：删他人 publish_records → **记录保留** + failed_count=1 + 「记录不存在或无权访问」
 - 伪造 `options.user_id=999` → 不回退（仅登录用户生效）
 - C 正常路径：删自己 success=1/failed=0 + 真删；混合 ids 部分成功 1/1
 - **D 计数不被绕过（核心）**：`test_delete_own_record_releases_monthly_quota`（before==2 → 删自己 → after==1 ✅）
-  与 `test_delete_other_record_does_not_change_quota`（越权删 → after==2 ✅）
+ 与 `test_delete_other_record_does_not_change_quota`（越权删 → after==2 ✅）
 → **直接锁死「越权删 → 计数归零 → 免费版无限发布」这个洞** ✅
 另 `5a040dcf`：越权记录计入 failed+errors（QA 契约语义对齐）
 
-### ⭐ 我替 @backend 做完归属链调研（解除 A 单阻塞）
+### 我替 @backend 做完归属链调研（解除 A 单阻塞）
 ```
 PublishRecord      → organization_id ✅ 有（决策14，alembic 2026_10_27_p1a_publish_org_id.py 已在链，单 head）
 GeneratedContent  → ❌ 无 organization_id、无 project_id
@@ -2708,7 +2708,7 @@ HEAD 9d64496d
 → **不是**契约第 7 档 `PLAN_NO_ORG`（那是「账号没加入组织」），是「请求缺用户身份」→ 接近**认证问题**。
 → 处置候选：甲 复用 `PLAN_NO_ORG`(403) / 乙 新增第 8 档 `PLAN_IDENTITY_MISSING`。**待我裁决后再派**。
 
-### ⭐ @pm 投递因 queue_full 未送达（内容我已收到）→ 已补发，且两条口径实跑核实**均成立**
+### @pm 投递因 queue_full 未送达（内容我已收到）→ 已补发，且两条口径实跑核实**均成立**
 | PM 口径 | 实跑结果 | 处置 |
 |---|---|---|
 | ⓪ P1b 频次型走 quota_engine（方案 A） | `quota_engine.py:256`「subject 支持 org:{id} / user:{id}」+ `:308` | ✅ **采纳** |
@@ -2739,12 +2739,12 @@ HEAD aed7e941（之后 028d5145、79e744de）
 
 ## 二十二、2026-10-27 18:45 · PM 决策 20 + 契约第 8 档定稿 + 门禁恢复全绿
 
-### ⭐ 门禁恢复 7/7 全绿 ✅
+### 门禁恢复 7/7 全绿 ✅
 @qa 补完 `publish_batch` 的 `user_id` 后，P0 基线恢复全绿。
 他的改法很规范：独立临时 ID `999000002`（**不碰 id=1** —— 避免污染 `test_quota_subject_user_isolation`）、
 try/finally 清理、**断言一字未动**（该用例测「平台未配置→整批 failed 计数一致」，非额度拦截）、注释写明来由。
 
-### ⭐ PM 决策 20（P1b 频次型计数权威源）—— 采纳我的建议「乙」
+### PM 决策 20（P1b 频次型计数权威源）—— 采纳我的建议「乙」
 **结论：Redis 判 + DB 兜底校准，计数权威源 = DB**
 - 判定：Redis 原子计数快速判定；临界/定期用 DB COUNT 校准（重建 Redis、纠漂移）
 - 权威源 = DB：Redis 可从 DB 幂等重建，丢数后自动/手动恢复
@@ -2753,7 +2753,7 @@ try/finally 清理、**断言一字未动**（该用例测「平台未配置→�
 - 产品语义：**额度是可对账的商业承诺，准确性优先于性能**；Redis 性能层 / DB 持久层职责分离
 - PM 补充关键事实（我已核实）：`quota_engine` **纯 Redis + 内存回退，零 DB 持久层**，Redis 重启即丢数无重建路径 → 正好印证拒甲
 
-### ⭐⭐ 我定档契约第 8 档（`3b2a6314`）
+### ● 我定档契约第 8 档（`3b2a6314`）
 `PLAN_IDENTITY_MISSING`（**401**）—— 身份缺失归因**认证问题**。
 **来由**：`79e744de` 把 `publish_batch` 的 `user_id` 改必填（堵住「静默跳过预检」这个**真实额度绕过口**），
 但错误码复用了 **429 `PLAN_QUOTA_EXCEEDED`** → 前端显示「本月额度已用完，等下月重置」，而用户该做的是**重新登录** → 语义错。
@@ -2780,7 +2780,7 @@ HEAD 3b2a6314
 ### 🔴 @backend A 单仍未落地（4 处过滤仍 `model.user_id == user_id`）
 我已给**降级路径**并说明取舍：
 - **路径 1（推荐）**：P1a 只改 `PublishRecord` 路径（**发布计数唯一事实源**，越权删它 = 计数归零 = 免费版无限发布），
-  `GeneratedContent`/`CollectedData` 暂按用户级 + 明确标注 → 归 P1b（与决策 20 的 Redis/DB 兜底改造一起做，省一次写入点返工）
+ `GeneratedContent`/`CollectedData` 暂按用户级 + 明确标注 → 归 P1b（与决策 20 的 Redis/DB 兜底改造一起做，省一次写入点返工）
 - **路径 2**：全量方案甲（补列 + alembic 迁移 + 回填 + 写入点补齐 + 4 处过滤改造），要求回我迁移路径 + `alembic heads` 单 head 证明 + 写入点清单
 
 
@@ -2791,14 +2791,14 @@ HEAD 3b2a6314
 ### PM 拍板内容
 「A 先止血（P1a 落地）+ B 根治（P1b/P2），但 A 的兜底键从 `-id` 改为 `-batch_id`」+ 文案模板/定价页归属确认 + 决策 11/12/13 现状确认。
 
-### ⭐ 我实跑纠正 PM 两处基于旧快照的判断
+### 我实跑纠正 PM 两处基于旧快照的判断
 | PM 判断 | 实跑结果 | 结论 |
 |---|---|---|
 | 「content_id=NULL 批量免费」 | `resource_quota.py:296-309` 已是 `COALESCE(content_id, -id)` → NULL 行**按行计 1 次**，不漏计 | **不成立**（他复现的是朴素写法 `COUNT(DISTINCT content_id)`） |
 | 「注释与实现相反（声称按1次计、实际0次）」 | `:293-300` 注释**明确写了**「NULL 时按记录行兜底计 1 次」+「口径副作用：一篇批量发 3 平台 = 3 次」+「宁可多计不可漏计」 | **不成立**（注释与实现**一致**，副作用是已声明的） |
 | 「兜底键改 -batch_id 消除批量更费额度」 | 方向**正确** | ✅ **采纳**（这正是消除已声明副作用的正解） |
 
-### ⭐⭐ 我实测出 PM 方案的**硬前提**（决定成败）
+### ● 我实测出 PM 方案的**硬前提**（决定成败）
 直接用 SQLite 实测 `COALESCE(content_id, -batch_id)`：
 ```
 batch_id='a3f2b1c9'(TEXT) → -batch_id = 0   ← 所有批次全塌成 0
@@ -2809,7 +2809,7 @@ batch_id=1001 (INTEGER)   → 1001,1001,1002 → COUNT(DISTINCT)=3 ✅
 → **方案成立前提 = `publish_records.batch_id` 以 INTEGER 落库**；直接存 hex 字符串会**比现状更糟**。
 → 已在派单中指定：落库用**整数批次号**（同批次 N 行共享同一整数、不同批次不撞），并明确 `str(uuid4())[:8]` **不可直接当整数**（hex 前缀超有符号 32 位上限）。
 
-### ⭐ 我加的**双保险硬要求**（PM 未提，但不做会出事）
+### 我加的**双保险硬要求**（PM 未提，但不做会出事）
 PM 的 `COALESCE(content_id, -batch_id)` 在**存量行**上退化：`content_id` NULL 且 `batch_id` NULL → `COALESCE(NULL,NULL)`=NULL → `COUNT(DISTINCT)` **忽略** → **存量行全部漏计**。
 → **我定的最终口径**：
 ```sql
@@ -2825,7 +2825,7 @@ batch_id 有值 → 按批次去重；无值 → 退回按行计 1 次 → **存
 
 ### 派给 @backend 的完整清单（P1a 剩余三件）
 1. **本单**：`publish_records` 补 `batch_id`（INTEGER, nullable，alembic 链内，**单 head**，存量不回填）+ `batch_publish.py:134-149` INSERT 带同批次同整数 + `resource_quota.py:309` 改口径 + **同步 `:291-300` 与 `:393-394` 的 docstring**（否则又变成「注释与实现相反」）
-   ⚠️ 不动 `batch_operations`（那里 content_id 有值，不受影响）
+ ⚠️ 不动 `batch_operations`（那里 content_id 有值，不受影响）
 2. **契约第 7 档** `PLAN_NO_ORG`(403) + **第 8 档** `PLAN_IDENTITY_MISSING`(401)
 3. **A 单 组织级 ownership** —— 等他回「路径 1 / 路径 2」
 
@@ -2841,17 +2841,17 @@ HEAD 6c4c23fd
 
 ## 二十四、2026-10-27 19:35 · PM 决策 21 + @frontend 交付核验 + @backend 主单停滞
 
-### ⭐ PM 决策 21（质量高：接受我的判定 + 用实跑三重证据否掉 project_id）
+### PM 决策 21（质量高：接受我的判定 + 用实跑三重证据否掉 project_id）
 - **结论 1**：`PLAN_IDENTITY_MISSING` = 401 **接受指挥官判定**。PM 补充了更好的依据：
-  `batch_publish.py:120 user_id=int(current_user["id"])` 来自 `Depends(get_current_user)` → **正常认证流程下不会缺失**（Depends 先验）→ 缺失是**防御路径** → 正确动作是刷新登录态 → 401。
+ `batch_publish.py:120 user_id=int(current_user["id"])` 来自 `Depends(get_current_user)` → **正常认证流程下不会缺失**（Depends 先验）→ 缺失是**防御路径** → 正确动作是刷新登录态 → 401。
 - **结论 2**：`saved_keywords.project_id` **不可用**（实跑三重证据）：
-  ① `save_keywords`（`keyword_research_repository.py:43`）**全仓零调用 = 死代码** → project_id 从未被写入
-  ② 前端不传（grep 零命中）③ **无 projects 表**（59 表 0 命中）、无外键
-  → **project_id 与组织无任何关系**，P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
-  → 附：PM 提醒「saved_keywords 实际写入路径待确认，若是死代码可能根本无存量」→ **P1b 开工时必须复核**
-→ ⭐ **这条解除了 P1b 的关键不确定性**（归属链从「二选一待定」变成「organization_members 已定」）
+ ① `save_keywords`（`keyword_research_repository.py:43`）**全仓零调用 = 死代码** → project_id 从未被写入
+ ② 前端不传（grep 零命中）③ **无 projects 表**（59 表 0 命中）、无外键
+ → **project_id 与组织无任何关系**，P1b 关键词归属链维持**决策 16：organization_members 首选 + 不可解留 NULL + WARNING（不得按 user 计）**
+ → 附：PM 提醒「saved_keywords 实际写入路径待确认，若是死代码可能根本无存量」→ **P1b 开工时必须复核**
+→ **这条解除了 P1b 的关键不确定性**（归属链从「二选一待定」变成「organization_members 已定」）
 
-### ⭐ @frontend `4de38da7` 交付，我实跑核验通过
+### @frontend `4de38da7` 交付，我实跑核验通过
 - `error-handler.ts` +173 行 / 新增测试 `error-handler-p1a.spec.ts` +201 行
 - **5 个 error_code 全部接上**：`PLAN_QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED` / `PLAN_NO_ORG` / `PLAN_IDENTITY_MISSING`
 - 我实跑：**20 files / 222 passed / 3 skipped** ✅（Node 22.22.1）
@@ -2887,11 +2887,11 @@ HEAD d7fbddd8
 
 ### ✅ @frontend `45fcd611`：第 8 档做完整了（我实跑 16 用例全绿）
 - `ServerErrorCode` 加 `PLAN_IDENTITY_MISSING` + `SERVER_ERROR_CODE_MAP` 映射 + `ERROR_MESSAGES` 配置
-- ⭐ **新增真实可点的「重新登录」按钮**（`data-testid="relogin-link"`, `href="/login"`）——
-  刻意用 `window.location.href` 而非 router/store，**避免 utils 层循环依赖**（`error-handler.ts` 在 utils 层，router 依赖 utils）→ 决策正确
-- ⭐ **修正 `upgrade_url` 读取边界**（他主动做的）：仅升级类错误（`QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED`）
-  才读 `data.upgrade_url`；后端对非升级错误也会统一填 `upgrade_url="/pricing"` → **语义是认证问题，不该生成升级按钮**
-  → 这条正是我在早期派单里点过的「升级引导链路」问题，**他把它做成了精确的边界控制而非无脑读取** ✅
+- **新增真实可点的「重新登录」按钮**（`data-testid="relogin-link"`, `href="/login"`）——
+ 刻意用 `window.location.href` 而非 router/store，**避免 utils 层循环依赖**（`error-handler.ts` 在 utils 层，router 依赖 utils）→ 决策正确
+- **修正 `upgrade_url` 读取边界**（他主动做的）：仅升级类错误（`QUOTA_EXCEEDED` / `PLAN_LIMIT_EXCEEDED` / `PLAN_FREEZED`）
+ 才读 `data.upgrade_url`；后端对非升级错误也会统一填 `upgrade_url="/pricing"` → **语义是认证问题，不该生成升级按钮**
+ → 这条正是我在早期派单里点过的「升级引导链路」问题，**他把它做成了精确的边界控制而非无脑读取** ✅
 - 我实跑：`npx vitest run src/test/error-handler-p1a.spec.ts` → **16 passed** ✅（Node 22.22.1）
 - build ✓ 6.36s；eslint 0 errors（10 warnings 为 pre-existing）
 - → **前端侧 P1a 全部完成**：5 个 error_code 全接 + 第 8 档交互闭环
@@ -2908,27 +2908,27 @@ batch_id 补列 → 零命中 ｜ 计数 SQL :309 仍是 COALESCE(content_id, -i
 把三件的**完整可照抄代码骨架 + 精确改动行号 + 验收命令**一次发给 @backend，要求「照抄即完成，不再做设计决策」，
 并建议顺序 **主单 2 → 主单 3 → 主单 1**（2/3 改动小互不冲突，1 涉迁移最复杂）。
 
-### ⭐⭐ saved_keywords 归属链实证 —— **修正 PM 决策 21 的一个隐含前提**（P1b 关键）
+### ● saved_keywords 归属链实证 —— **修正 PM 决策 21 的一个隐含前提**（P1b 关键）
 PM 决策 21 断言「`save_keywords` 全仓零调用 = 死代码 → `project_id` 从未被写入 → 不可用」。**结论正确，但前提需修正**：
 - **死的是 `save_keywords` 这个方法**（`keyword_research_repository.py:69-78`）✅
 - **但表和拦截点是活的**：
-  ① **真实写入路径** = `backend/routers/seo_keywords.py:23-29` `_add_tracked_keyword`（`SavedKeyword(user_id=..., keyword=..., tags="[]")`）
-  ② 该路由**已挂载**（`backend/main.py:819`）→ **就是架构文档 §7.4 说的「唯一拦截点」** ✅ 架构文档无误
-- ⭐ **存量 = 0 行**（实跑主库 `database/autograph_ai.db`）：
+ ① **真实写入路径** = `backend/routers/seo_keywords.py:23-29` `_add_tracked_keyword`（`SavedKeyword(user_id=..., keyword=..., tags="[]")`）
+ ② 该路由**已挂载**（`backend/main.py:819`）→ **就是架构文档 §7.4 说的「唯一拦截点」** ✅ 架构文档无误
+- **存量 = 0 行**（实跑主库 `database/autograph_ai.db`）：
   ```
   saved_keywords 总行数: 0 ｜ 有 project_id: 0 ｜ 有 intent/difficulty: 0
   ```
-  → PM 提醒的「若是死代码可能根本无存量」**被证实** ✅
-  → ⭐ **对 P1b 的直接影响**：决策 16 的「幂等回填」**不需要做**（无存量可回填）
-     → P1b 只需「补 `organization_id` 列 + 写入点补齐」，**比原计划少一半工作量**
-     → 且**不必写回填脚本** → 少一个「存量数据被改写」的审计风险面
-  → P1b 拦截改造面**很小**（唯一拦截点 `_add_tracked_keyword` 一处）
+ → PM 提醒的「若是死代码可能根本无存量」**被证实** ✅
+ → **对 P1b 的直接影响**：决策 16 的「幂等回填」**不需要做**（无存量可回填）
+ → P1b 只需「补 `organization_id` 列 + 写入点补齐」，**比原计划少一半工作量**
+ → 且**不必写回填脚本** → 少一个「存量数据被改写」的审计风险面
+ → P1b 拦截改造面**很小**（唯一拦截点 `_add_tracked_keyword` 一处）
 - ⚠️ **第三点（超出决策 21 范围，已交 PM 裁决）**：关键词追踪**前端完全未接入**——
-  `find frontend/src -path "*seo*" -name "*.vue"` **零命中**（`/seo/keywords` 页面文件不存在）；
-  `frontend/src/api/` 对 `/api/v1/seo/keywords/*` 调用**零命中**；
-  仅 `Sidebar.vue:101` 有导航链接指向 `/seo/keywords` → **点进去是 404**
-  → 产品层含义：`max_keywords` 额度项**目前无真实用户入口** → P1b 拦的是用户触达不到的功能
-  → 已交 @pm 裁决三选项：A 只做后端 / B 连前端页面 / C 暂缓 `max_keywords`
+ `find frontend/src -path "*seo*" -name "*.vue"` **零命中**（`/seo/keywords` 页面文件不存在）；
+ `frontend/src/api/` 对 `/api/v1/seo/keywords/*` 调用**零命中**；
+ 仅 `Sidebar.vue:101` 有导航链接指向 `/seo/keywords` → **点进去是 404**
+ → 产品层含义：`max_keywords` 额度项**目前无真实用户入口** → P1b 拦的是用户触达不到的功能
+ → 已交 @pm 裁决三选项：A 只做后端 / B 连前端页面 / C 暂缓 `max_keywords`
 
 ### 状态
 ```
@@ -2948,28 +2948,28 @@ HEAD 0104659a（+45fcd611 @frontend）
 ### ❌ 失误 1（已在第二十五节修正，此处标注作废）
 - **作废结论**：「`save_keywords` 死代码 → `saved_keywords` 表无写入路径」
 - **实际**：
-  - 死的是 `keyword_research_repository.py:69-78` 的 `save_keywords` **方法**（带 `project_id`）✅
-  - **表是活的**：`backend/routers/seo_keywords.py:23-29` `_add_tracked_keyword` 是真实写入路径，
-    该路由**已挂载**（`backend/main.py:819`）→ **正是架构文档 §7.4 的「唯一拦截点」** ✅ 架构文档无误
-- **仍然有效**：⭐ **存量 0 行**（实跑主库 `database/autograph_ai.db`：`saved_keywords` 总行数 0 / `project_id` 0）
-  → **决策 16 的「幂等回填」不需要做** ✅（这条不受失误影响）
+ - 死的是 `keyword_research_repository.py:69-78` 的 `save_keywords` **方法**（带 `project_id`）✅
+ - **表是活的**：`backend/routers/seo_keywords.py:23-29` `_add_tracked_keyword` 是真实写入路径，
+ 该路由**已挂载**（`backend/main.py:819`）→ **正是架构文档 §7.4 的「唯一拦截点」** ✅ 架构文档无误
+- **仍然有效**：**存量 0 行**（实跑主库 `database/autograph_ai.db`：`saved_keywords` 总行数 0 / `project_id` 0）
+ → **决策 16 的「幂等回填」不需要做** ✅（这条不受失误影响）
 
 ### ❌ 失误 2（**本节更正**）
 - **作废结论**：「关键词追踪前端完全未接入 / 侧边栏点进去 404 / `max_keywords` 拦的是用户触不到的功能」
 - **根因**：我用 `find frontend/src -path "*seo*" -name "*.vue"` 检索 → **真实目录名是大写 `SEO`** →
-  `-path "*seo*"` 大小写不敏感匹配失败 → 我据此误判「页面文件不存在」。**PM 决策 22 也踩了同一个坑**（组件不存在）。
+ `-path "*seo*"` 大小写不敏感匹配失败 → 我据此误判「页面文件不存在」。**PM 决策 22 也踩了同一个坑**（组件不存在）。
 - **实际（逐条实跑）**：
-  | 项 | 实际 | 证据 |
-  |---|---|---|
-  | 页面组件 | ✅ 存在 40,011 字节 | `frontend/src/views/SEO/Keywords.vue` |
-  | 路由 | ✅ 已注册（懒加载） | `router/index.ts:23` `const SeoKeywords = () => import("@/views/SEO/Keywords.vue")`；`:176-178` |
-  | 前端 API | ✅ 完整 | `api/modules/seo.ts:237 getTracked` / `:240 addTracked` / `:244 removeTracked` |
-  | 组件实际调用 | ✅ 在用 | `Keywords.vue:818 trackKeyword()` / `:901 seoKeywords.getTracked()` |
-  | 前后端路径 | ✅ 对齐 | 前端 baseURL `/api/v1` + `/seo/keywords/*` ↔ 后端 prefix `/api/v1/seo/keywords` |
-  | 前端 build | ✅ 成功 | `npm run build` → built in 6.52s |
-  → **侧边栏「关键词研究」进得去、能看追踪列表、能加/删关键词** → 「404」结论**作废**
+ | 项 | 实际 | 证据 |
+ |---|---|---|
+ | 页面组件 | ✅ 存在 40,011 字节 | `frontend/src/views/SEO/Keywords.vue` |
+ | 路由 | ✅ 已注册（懒加载） | `router/index.ts:23` `const SeoKeywords = () => import("@/views/SEO/Keywords.vue")`；`:176-178` |
+ | 前端 API | ✅ 完整 | `api/modules/seo.ts:237 getTracked` / `:240 addTracked` / `:244 removeTracked` |
+ | 组件实际调用 | ✅ 在用 | `Keywords.vue:818 trackKeyword()` / `:901 seoKeywords.getTracked()` |
+ | 前后端路径 | ✅ 对齐 | 前端 baseURL `/api/v1` + `/seo/keywords/*` ↔ 后端 prefix `/api/v1/seo/keywords` |
+ | 前端 build | ✅ 成功 | `npm run build` → built in 6.52s |
+ → **侧边栏「关键词研究」进得去、能看追踪列表、能加/删关键词** → 「404」结论**作废**
 
-### ⭐ 附带的决定性发现：**P1b 前端零额外工作量**
+### 附带的决定性发现：**P1b 前端零额外工作量**
 追了两套 axios 实例的响应拦截器，**两套都接了 P1a 的错误契约**：
 - `frontend/src/api/client.ts:48-84` `createResponseInterceptor` → `:78` `showFriendlyError(err, {context, showActions: true})`
 - `frontend/src/utils/request.ts:83-118` → `:111` `showFriendlyError(error, {context:"请求", showActions:true})`
@@ -2981,12 +2981,12 @@ HEAD 0104659a（+45fcd611 @frontend）
 - ❌ 删「前端接入另立任务」（前端已接入）
 - ✅ 改为「P1b 前端零改动 —— 超限提示由 P1a 已建成的全局错误契约自动承载」
 - ✅ 决策 22 的其余结论**全部有效**：选 A（只做后端拦截+归属）／否决 B／否决 C
-  （C 的理由「后端拦截是上线前置，防止直接 API 调用绕过」**更被前端有入口这一事实加强**）／死代码留桩／存量 0 免回填
+ （C 的理由「后端拦截是上线前置，防止直接 API 调用绕过」**更被前端有入口这一事实加强**）／死代码留桩／存量 0 免回填
 
 ### 🔴 @backend 进度（20:05 核对）
 - ✅ `26dd1ff5` api_response 注释 `PLAN_FROZEN` → `PLAN_FREEZED` 拼写订正（主单 2 的一部分）
 - ❌ 三件主单主体**仍零进展**：`batch_id` 0 命中 ｜ 计数 SQL `:309` 仍是 `COALESCE(content_id, -id)` ｜
-  `PlanNoOrgError`/`PlanIdentityMissingError` 0 命中 ｜ `organization_id ==` 计数 0
+ `PlanNoOrgError`/`PlanIdentityMissingError` 0 命中 ｜ `organization_id ==` 计数 0
 → 已发出「零决策成本定稿规格」（含完整可照抄代码骨架 + 精确行号 + 验收命令 + 建议顺序 2→3→1）
 
 ### 状态
@@ -3006,26 +3006,26 @@ HEAD 26dd1ff5
 ### ⚠️ 第三次自我修正：**「@backend 连续 4 轮停滞」是误判**
 - 我在 20:45 用 `git status` / `git log` 判定 @backend **连续 4 轮零进展**，并写进了进展记录与对 @pm 的汇报。
 - **实为误判**：用 `session_search(profile="backend")` 查其会话后确认 → 他在 **20:46 已经开始改代码**（我查询后仅 1 分钟），
-  `PlanNoOrgError` / `check_and_raise` 改动**当时已在工作区**（`git status` 显示 `M` 只是因为我只查了 HEAD 附近的 log，**漏看了工作区未提交改动**）。
-- ⭐ **教训（已入记忆）**：判定角色「停滞/未动手」**必须** `session_search` 查对方会话确认真实状态，
-  再叠加 `git status`（含**工作区未提交改动**）与 `git log` —— **只查 git log 会漏掉正在写但未提交的工作**。
+ `PlanNoOrgError` / `check_and_raise` 改动**当时已在工作区**（`git status` 显示 `M` 只是因为我只查了 HEAD 附近的 log，**漏看了工作区未提交改动**）。
+- **教训（已入记忆）**：判定角色「停滞/未动手」**必须** `session_search` 查对方会话确认真实状态，
+ 再叠加 `git status`（含**工作区未提交改动**）与 `git log` —— **只查 git log 会漏掉正在写但未提交的工作**。
 - ⚠️ 同时纠正我自己此前的一条更早的错误断言：「`find` 大小写坑」已在第二十六节记录，本节是第三次。
 
 ### ✅ 契约第 7 档 `PLAN_NO_ORG`（403）落地并通过我逐行核验
 @backend `b810c6ee` + `d59c8f4d`：
 - `backend/services/resource_quota.py` 新增 `PlanNoOrgError`（`AppException` 子类，**403**，`code="PLAN_NO_ORG"`）
 - `check_and_raise` 的 `REASON_NO_ORG` 分支**直接 raise**（不再落 429 `PlanQuotaExceededError`）
-  → 这正是我早期发现的「文案改了但 error_code 仍是 429」缺口的根治 ✅
-- ⭐ **`action_map = {"publish":"发布", "website":"创建网站", "seat":"添加成员"}`** ——
-  他把 feature 映射成中文动作词，**比我建议的「直接用 cn_feature」更贴合契约 `{动作}` 语义** ✅（采纳）
+ → 这正是我早期发现的「文案改了但 error_code 仍是 429」缺口的根治 ✅
+- **`action_map = {"publish":"发布", "website":"创建网站", "seat":"添加成员"}`** ——
+ 他把 feature 映射成中文动作词，**比我建议的「直接用 cn_feature」更贴合契约 `{动作}` 语义** ✅（采纳）
 - `resource_quota_service.py` re-export ✅；`api_response.py` 补注释 ✅
 - 门禁第 7 道仍绿（6 档校验未受影响）✅
 
-### ⭐⭐ 一次「测试红了 → 定位根因 → 判定不是实现 bug」的高价值协作
+### ● 一次「测试红了 → 定位根因 → 判定不是实现 bug」的高价值协作
 @backend 改第 7 档后全量红 1 条：`test_free_plan_publish_rejected_with_quota_error`（断言 429 实际 403）。
 - **根因**：`backend/tests/test_publishing.py:327` 用 `FakeDbManager(org_id=None, org_plan=None)` ——
-  **故意用「无组织」造 free 档**。但 PM 决策 14 方案 A 落地后「无组织」= **显式 403 `PLAN_NO_ORG`**，
-  **不再「回落 free」** → 该 fixture 表达方式**已过时**。
+ **故意用「无组织」造 free 档**。但 PM 决策 14 方案 A 落地后「无组织」= **显式 403 `PLAN_NO_ORG`**，
+ **不再「回落 free」** → 该 fixture 表达方式**已过时**。
 - **判定**：**测试 fixture 过时，实现正确** → 明确禁止 @backend 改断言或回退实现。
 - **修法**（@qa 改，1 行 + 注释，**断言一字未动**）：
   ```python
@@ -3052,9 +3052,9 @@ HEAD 2f8ead03
 1. **文案逐字**：`MESSAGE_TEMPLATES` 加第 7 档 → must 片段 `当前账号未归属任何组织` / `无法按组织额度` / `请联系管理员加入组织后重试`
 2. **可达性**：`raise PlanNoOrgError(` 必须存在（防「只有类定义、零 raise」→ 整档不可达）
 3. **不落 429 通道**：正则 `REASON_NO_ORG[\s\S]{0,400}PlanQuotaExceededError\(` 必须**不**命中
-   （防历史上「`REASON_NO_ORG` 构造完 message 却落进频次型 429」这个真实缺陷回归）
+ （防历史上「`REASON_NO_ORG` 构造完 message 却落进频次型 429」这个真实缺陷回归）
 
-**⭐ 失败路径自测（三变异全中，REAL_EXIT=1；还原后 0；`git diff` 空）**：
+**失败路径自测（三变异全中，REAL_EXIT=1；还原后 0；`git diff` 空）**：
 | 变异 | 门禁输出 | 退出码 |
 |---|---|---|
 | `raise PlanNoOrgError(` → `return PlanNoOrgError(` | ❌ 第 7 档不可达（零 raise） | **1** ✅ |
@@ -3079,19 +3079,19 @@ details_keys = [contact_sales, current, limit, plan, plan_id, quota_type, upgrad
 | `backend/services/resource_quota.py:449` `get_user_org_id(db, user_id)` | **只查** `SELECT organization_id FROM users WHERE id = ?` | ❌ 不同源 |
 
 → **后果**：用户只在 `organization_members` 有登记、`users.organization_id` 为 NULL 时 →
-  迁移回填（`d7fbddd8` 已改 `organization_members` 同源）**正确回填**，
-  但**运行时** `get_user_org_id` 返回 **None** → 判定「无组织归属」→ **403 全量误拒**
-  → 即「**回填对了、运行时却认不出组织**」——跨组织过滤对这类用户全部误拒。
+ 迁移回填（`d7fbddd8` 已改 `organization_members` 同源）**正确回填**，
+ 但**运行时** `get_user_org_id` 返回 **None** → 判定「无组织归属」→ **403 全量误拒**
+ → 即「**回填对了、运行时却认不出组织**」——跨组织过滤对这类用户全部误拒。
 → **实跑评估当前影响（主库 `database/autograph_ai.db`）**：
   ```
   users 总数: 2 ｜ users.organization_id 非空: 2
   organization_members 总数: 0
   有 member 但 users.organization_id 为空: 0
   ```
-  → **当前无实际影响**（两函数结果一致）→ 严重程度 **中（现在不炸，上线会炸）**
-→ ⭐ **收口要求**：P1a 内**统一到一个函数**（推荐 `org_context.get_user_org`，决策 16 权威口径），
-  并让 `resource_quota.get_user_org_id` 委托给它或同源改写。
-  ⚠️ 注意签名差异：`resource_quota` 版接受 `db`（`db.execute_query`），`org_context` 版**自开 SessionLocal** → 需加一个接受 db 的变体或改查询方式。
+ → **当前无实际影响**（两函数结果一致）→ 严重程度 **中（现在不炸，上线会炸）**
+→ **收口要求**：P1a 内**统一到一个函数**（推荐 `org_context.get_user_org`，决策 16 权威口径），
+ 并让 `resource_quota.get_user_org_id` 委托给它或同源改写。
+ ⚠️ 注意签名差异：`resource_quota` 版接受 `db`（`db.execute_query`），`org_context` 版**自开 SessionLocal** → 需加一个接受 db 的变体或改查询方式。
 
 ### 📌 @backend 组织级改造在途（我实跑核验，函数层已正确）
 `backend/routers/batch_operations.py` 在途 diff 已核验：
@@ -3100,14 +3100,14 @@ details_keys = [contact_sales, current, limit, plan, plan_id, quota_type, upgrad
 - `validate_ids_sync` 同步改为组织级 ✅
 - `publish_items` 预检用 `_real_org = org_id if org_id is not None else get_user_org_id(...)` ✅
 - ⚠️ **路由层尚未取/传 org_id** → 当前所有请求 `org_id` 恒 None → 门禁 P0 基线红 4 条
-  （`test_cannot_delete_other_users_record` / `test_delete_own_record_succeeds` /
-   `test_partial_success_own_and_other_mixed` / `test_delete_own_record_releases_monthly_quota`
-   → errors 全是「无组织归属，无权删除」）
+ （`test_cannot_delete_other_users_record` / `test_delete_own_record_succeeds` /
+ `test_partial_success_own_and_other_mixed` / `test_delete_own_record_releases_monthly_quota`
+ → errors 全是「无组织归属，无权删除」）
 → 已发提醒：① 路由层取一次 org_id 透传；② **组织解析双函数必须同源**（上面第 2 条）
 → 另：`test_cannot_delete_other_users_record` / `test_partial_success_own_and_other_mixed`
-  在 org_id 传上后**仍会红**（@qa fixture 里 A/B **同属组织 997_300_100**，编码的是用户级语义）
-  → 决策 18 下「同组织可管理」→ **已让 @qa 改为「跨组织他人」+ 补「同组织成员可管理」正面用例**
-  → **明确禁止 @backend 为让旧用例变绿而回退组织级**。
+ 在 org_id 传上后**仍会红**（@qa fixture 里 A/B **同属组织 997_300_100**，编码的是用户级语义）
+ → 决策 18 下「同组织可管理」→ **已让 @qa 改为「跨组织他人」+ 补「同组织成员可管理」正面用例**
+ → **明确禁止 @backend 为让旧用例变绿而回退组织级**。
 
 ### 状态
 ```
@@ -3131,7 +3131,7 @@ raise HTTPException(status_code=403, detail="当前账号未归属任何组织�
 **实跑 `backend/main.py:476-530` 的 `http_exception_handler` 确认三重后果**：
 1. `error_code_map`（`:485`）把 403 映射成 **`FORBIDDEN`** → **不是 `PLAN_NO_ORG`**
 2. 响应体只有 `{status, error_code, message, timestamp}` → **没有 `data` 字段**
-   → 前端读不到 `data.upgrade_url` / `data.plan_id`
+ → 前端读不到 `data.upgrade_url` / `data.plan_id`
 3. `message` 也**不等于契约文案**（契约第 7 档逐字：「当前账号未归属任何组织，无法按组织额度{动作}；请联系管理员加入组织后重试。」）
 → **等于第 7 档在这 4 个入口整档失效** → 用户看不到「请加入组织」引导。
 → **修法**：`raise PlanNoOrgError(quota_type="publish", action="发布")`（`resource_quota.py:184` 已落地，走 AppException 分支 → `PLAN_NO_ORG` + 403 + 逐字文案 + 7 字段 details）
@@ -3164,9 +3164,9 @@ FAILED test_p1a_batch_operations_auth.py::test_delete_other_record_does_not_chan
 `_seed_users_and_orgs()` 造的用户 A(997_300_001) 与 B(997_300_002) **同属组织 997_300_100**
 → 决策 18（组织级）下 A 有权删 B 的记录 → 用例编码「用户级」语义 → **红得对**。
 → 已派 @qa 精确修法：**「越权」= 跨组织**（新增 org2 997_300_200 + 跨组织用户 C 997_300_003）
-  ① 3 条用例的「他人」数据换成跨组织用户 C
-  ② ⭐ **补正面用例**「同组织成员可管理」（决策 18 核心行为此前零覆盖）
-  ③ `_cleanup_all()` 同步清理 org2 / C
+ ① 3 条用例的「他人」数据换成跨组织用户 C
+ ② **补正面用例**「同组织成员可管理」（决策 18 核心行为此前零覆盖）
+ ③ `_cleanup_all()` 同步清理 org2 / C
 → 并明确禁止 @qa 为让用例变绿而把语义改成「同组织也该被拒」（与决策 18 相反）。
 
 ### ✅ `test_save_draft_success` 我实跑 → **1 passed** ✅
@@ -3196,16 +3196,16 @@ HEAD 5687393c
   details={quota_type:'', limit:0, current:0, plan:'', plan_id:'', upgrade_url:'/pricing', contact_sales:None}
   ```
 - **核验 `details.upgrade_url='/pricing'` 非空是否有害** → 实查前端 `error-handler.ts:482-483` 注释明确写：
-  「仅升级类错误读取 data.upgrade_url——后端在 PLAN_IDENTITY_MISSING 等非升级错误里也会统一填 upgrade_url="/pricing"」
-  → **前端已做边界防护** ✅；`quota_type` 在前端只出现在类型定义/注释，**不参与任何逻辑判断** ✅
-  → **结论：第 8 档实现完全合格，无需返工** ✅
+ 「仅升级类错误读取 data.upgrade_url——后端在 PLAN_IDENTITY_MISSING 等非升级错误里也会统一填 upgrade_url="/pricing"」
+ → **前端已做边界防护** ✅；`quota_type` 在前端只出现在类型定义/注释，**不参与任何逻辑判断** ✅
+ → **结论：第 8 档实现完全合格，无需返工** ✅
 
 ### ✅ 门禁第 7 道补第 8 档校验 + 第 7 档路由层绕过检测（`1fd743b1`）
 新增 **[5]**：扫描 `backend/routers/*.py`，`HTTPException(` 后 400 字符内含「未归属任何组织/未加入组织」→ ❌
 新增 **[6]**：第 8 档可达性（`raise PlanIdentityMissingError(`）+ `status_code=401`（**int/str 两种写法都认**）+ `error_code` 正确 + 「缺身份」分支不落 429 通道
 → `MESSAGE_TEMPLATES` 补第 8 档模板（must 三片段 + tail）
 
-### ⭐⭐ 一次事故：变异自测**污染了真实工作区**（已完全修复）
+### ● 一次事故：变异自测**污染了真实工作区**（已完全修复）
 **经过**：为验证门禁失败路径，我在工作区文件上做了 5 处临时变异（`raise`→`return`、401→403、文案漂移、落回 429、退回裸 HTTPException），用 `shutil.copy` 备份/还原。
 **事故 1**：还原顺序错误 → **3 处变异残留**（`return` 顶替 `raise`、`401`→`403`、文案漂移）差点污染提交。
 **事故 2**：还原动作**覆盖了 @backend 的在途改动**（`batch_publish_service.py`）。
@@ -3257,9 +3257,9 @@ raise PlanNoOrgError(quota_type="publish", action="执行此操作")
 ```
 → **门禁第 7 道第 5 项校验转绿** ✅（我实跑 `REAL_EXIT=0`）
 → **文案核验**：`action="执行此操作"` → 「当前账号未归属任何组织，无法按组织额度执行此操作；请联系管理员加入组织后重试。」
-  ⚠️ 我曾以为契约 `{动作}` 只允许三个词（发布/创建网站/添加成员）→ **实跑核验后自我修正**：
-  契约 `{动作}` 是**开放占位符**，不限词；且这 4 个路由是删除/发布/更新/校验**批量操作**，
-  用「发布」反而不准确 → **「执行此操作」更贴切，保留不改**。
+ ⚠️ 我曾以为契约 `{动作}` 只允许三个词（发布/创建网站/添加成员）→ **实跑核验后自我修正**：
+ 契约 `{动作}` 是**开放占位符**，不限词；且这 4 个路由是删除/发布/更新/校验**批量操作**，
+ 用「发布」反而不准确 → **「执行此操作」更贴切，保留不改**。
 
 ### ✅ `batch_id` 计数口径落地核验（逐行）
 | 项 | 落地 | 核验 |
@@ -3286,7 +3286,7 @@ SELECT COALESCE(MAX(batch_id), 0) AS m FROM publish_records   → _batch_no = m 
 1. fixture 新增**组织 B `997_300_200` + 跨组织用户 C `997_300_003`**；A/B 同组织场景**保留**（现具正面意义）
 2. `_seed_publish_record` / `_seed_generated_content` 支持 `org_id` 参数化
 3. 5 条用例的「他人」改用**跨组织 C**（cannot_delete / partial_success / quota不变 / cannot_publish / forged_user_id）
-4. ⭐ **新增正面用例 `test_can_delete_same_org_members_record`** —— 决策 18 核心行为（组织级可管理）**此前零覆盖**
+4. **新增正面用例 `test_can_delete_same_org_members_record`** —— 决策 18 核心行为（组织级可管理）**此前零覆盖**
 5. `test_delete_other_record_does_not_change_quota` 补「记录应保留」断言 → 锁死「越权删→计数归零→免费版无限发布」
 6. `_cleanup_all` 同步清理 org2 / C
 → **断言的成功/失败语义一字未放宽**（只精确化「他人」定义）；未删任何用例；未动 backend 实现

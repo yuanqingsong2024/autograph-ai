@@ -85,7 +85,7 @@ async def refund(self) -> None:
 
 ## 5. 归位衔接
 
-- **归位必须带回 3 个测试文件**（真实分支独有，工作仓不存在）：`test_keyword_domain_preexisting_bugs.py`（511 行，⭐⭐ 必须带，含缺陷回归保护）+ `test_citation_check_api.py` + `test_citation_observe_api.py`
+- **归位必须带回 3 个测试文件**（真实分支独有，工作仓不存在）：`test_keyword_domain_preexisting_bugs.py`（511 行，● 必须带，含缺陷回归保护）+ `test_citation_check_api.py` + `test_citation_observe_api.py`
 - **建议补测**（§177 第七节范式：先抬基线到 1 → 触发异常 → 断言净变化 0）：geo_score / technical_seo / geo_audit / expand 四条同构用例 → 落 test_keyword_domain_preexisting_bugs.py（backend/tests/ = @qa 地盘，请指挥官转派）
 
 ## 6. 交接

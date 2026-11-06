@@ -17,21 +17,21 @@
 
 ## @backend 3 批次
 1. **`quota_usage` 持久化 + 双写**（决策 24）
-   - 硬约束：双写**必须挂 `quota_engine.py:390 consume_or_raise`**（memory 与 redis 都经过它）
-   - ⚠️ `REDIS_ENABLE` 默认 false → memory 是默认路径；只挂 redis 分支 = 权威源恒空 = 额度永不超
-   - 原子自增（`SET usage_count = usage_count + delta`），禁读-改-写；唯一键冲突**走 UPDATE 自增**（非 INSERT DO NOTHING）
-   - 消耗点全成功或全回滚
-   - `quota_engine` 无 FastAPI 依赖注入上下文 → 用 `db_manager`，❌ 不为此改 `require_quota` 签名
+ - 硬约束：双写**必须挂 `quota_engine.py:390 consume_or_raise`**（memory 与 redis 都经过它）
+ - ⚠️ `REDIS_ENABLE` 默认 false → memory 是默认路径；只挂 redis 分支 = 权威源恒空 = 额度永不超
+ - 原子自增（`SET usage_count = usage_count + delta`），禁读-改-写；唯一键冲突**走 UPDATE 自增**（非 INSERT DO NOTHING）
+ - 消耗点全成功或全回滚
+ - `quota_engine` 无 FastAPI 依赖注入上下文 → 用 `db_manager`，❌ 不为此改 `require_quota` 签名
 2. **频次型错误体三修**
-   - `exceptions.py:162-170` 禁 `f"{quota_type}配额已用尽"` 插值 → 照契约第 4 档逐字
-   - `quota_middleware.py:182-196` 传真实 plan（❌ 不用 `get_user_org_by_db` 的硬编码 `"free"`）
-   - `LIMIT_KEY_TO_FEATURE` 补 3 映射（`max_ai_generation_per_month`→`ai_generation`、`max_website_audit_per_month`→`website_audit`、`max_keywords`→`keyword`）
-   - ⭐ 关键词存量限额**必须 `max_keywords`**，❌ 禁 `keyword_expand`
+ - `exceptions.py:162-170` 禁 `f"{quota_type}配额已用尽"` 插值 → 照契约第 4 档逐字
+ - `quota_middleware.py:182-196` 传真实 plan（❌ 不用 `get_user_org_by_db` 的硬编码 `"free"`）
+ - `LIMIT_KEY_TO_FEATURE` 补 3 映射（`max_ai_generation_per_month`→`ai_generation`、`max_website_audit_per_month`→`website_audit`、`max_keywords`→`keyword`）
+ - 关键词存量限额**必须 `max_keywords`**，❌ 禁 `keyword_expand`
 3. **关键词维度 + 归属顺序统一**
-   - ⭐ `SavedKeyword` 补 `organization_id` + 索引 + 迁移 + 存量回填
-   - ⭐ `_get_tracked_keywords` 从 `user_id` 过滤改为 `organization_id`（否则组织级额度 = 每人各 5 个 = 绕过）
-   - `POST /seo/keywords/track` 加额度校验（插在入参解析后、写入前）
-   - `get_user_org` 补 `ORDER BY joined_at ASC`（决策 27 修订 / 架构 `f87365c1`）
+ - `SavedKeyword` 补 `organization_id` + 索引 + 迁移 + 存量回填
+ - `_get_tracked_keywords` 从 `user_id` 过滤改为 `organization_id`（否则组织级额度 = 每人各 5 个 = 绕过）
+ - `POST /seo/keywords/track` 加额度校验（插在入参解析后、写入前）
+ - `get_user_org` 补 `ORDER BY joined_at ASC`（决策 27 修订 / 架构 `f87365c1`）
 
 ## @frontend 2 任务
 1. 定价页文案（决策 26）：**只读 `pricing.json`**（❌ 禁硬编码）；`-1` 显示「不限」；free「¥0」；enterprise「定制」+联系销售；❌ 无微信/支付宝
@@ -52,4 +52,4 @@
 
 ## 未决（阻塞中）
 - @pm 需求文档 §1.6 缺口 3 / AC-30 / AC-14 三处措辞仍与架构文档 `f87365c1` 冲突 → 已两次发精确替换文本（`a23c70e3`、`22aa44c2`）尚未落地。
-  → **不阻塞实现**（口径已由速查表 + 架构文档双份定案），但要求 @pm 后续对齐，否则文档间矛盾会误导后续维护。
+ → **不阻塞实现**（口径已由速查表 + 架构文档双份定案），但要求 @pm 后续对齐，否则文档间矛盾会误导后续维护。

@@ -28,7 +28,7 @@ def _logical_key(cls) -> str:
 - ⛔ 不依赖模块名（旧判据 `"core.exceptions" in module` 废弃）
 - ⛔ AppException 基类按**类名**排除（`__name__ != "QuotaExceededError"` 跳过）
 - 断言口径：**判重复/冲突**（§168 验收④ 字面口径），不判存在——同一对象注册多次
-  被 starlette dict 折叠 ⇒ 判据层看不到（§179 边界二，框架语义不改）
+ 被 starlette dict 折叠 ⇒ 判据层看不到（§179 边界二，框架语义不改）
 
 ### 变异矩阵（05:47 + §179 H2 实证）
 ```
@@ -45,10 +45,10 @@ H2 副本仅加文件级注释     → pytest_rc=1 FAILED ✅（哈希取类级�
 
 ### 交付
 - `scripts/p1a_double_identity_check.py`：生产方式加载 `backend.main`（仓库根入
-  sys.path，与 uvicorn 等价；⛔ 不经 pytest/conftest —— conftest:29-33 会改 sys.path
-  造成假绿）；判据 = `sys.modules` 无任何 `core` / `core.*` 键。
+ sys.path，与 uvicorn 等价；⛔ 不经 pytest/conftest —— conftest:29-33 会改 sys.path
+ 造成假绿）；判据 = `sys.modules` 无任何 `core` / `core.*` 键。
 - `scripts/p1a_stage_gate.py`：`gate_double_identity()` 第 ⑭ 道（fast 链 13 → 14 道；
-  P0 基线编号改 ⑮）。⛔ 不动既有 13 道、不复用 ⑬b、不并入 ⑬b。
+ P0 基线编号改 ⑮）。⛔ 不动既有 13 道、不复用 ⑬b、不并入 ⑬b。
 
 ### 四向自测（隔离副本）
 ```
@@ -63,18 +63,18 @@ H2 副本仅加文件级注释     → pytest_rc=1 FAILED ✅（哈希取类级�
 ### 为什么必须再改（§216 编排方 AST 实跑定位）
 旧版（4bcbed7c，文本 AUTH_RE + WINDOW=14）仍有**跨路由污染**：
 - WINDOW=14 行窗口会跨到**下一个路由** ⇒ 自身无鉴权但紧随其后的路由带
-  `current_user` ⇒ 被误判「有鉴权」（编排方定位 5 条真缺陷：batch_operations /
-  notification / publishing / statistics / crawler_management —— @backend 已补测）
+ `current_user` ⇒ 被误判「有鉴权」（编排方定位 5 条真缺陷：batch_operations /
+ notification / publishing / statistics / crawler_management —— @backend 已补测）
 - 裸字面量 `current_user` 子串会命中 `current_user_id` 等非鉴权标识（机制性）
 - `versions.py:261` 漏检（删 Depends 留死参数）—— 4bcbed7c 已修，AST 版同样闭环
 
 ### 新判据（scripts/scan_zero_auth_routes.py 全量重写）
 - **AST 解析** `backend/routers/*.py`：收集 `X = APIRouter(...)` 变量名 → 找带
-  `@<var>.<method>` 装饰器的函数（每条装饰器 = 一条路由，一函数多装饰器 = 多条，
-  共享鉴权状态）
+ `@<var>.<method>` 装饰器的函数（每条装饰器 = 一条路由，一函数多装饰器 = 多条，
+ 共享鉴权状态）
 - **鉴权判据** = 函数参数**默认值**里的 `Depends(...)` / `require_*(...)` 调用：
-  ⛔ 不看注解（`current_user: dict = None` 死参数必须判零鉴权）；⛔ 不做行窗口
-  （AST 天然按函数边界，杜绝跨路由污染）
+ ⛔ 不看注解（`current_user: dict = None` 死参数必须判零鉴权）；⛔ 不做行窗口
+ （AST 天然按函数边界，杜绝跨路由污染）
 - 保留文件级白名单（auth/share_link/billing，PM 决策 39 机制不变，无行级能力）
 
 ### 实跑数字（当前 HEAD=fb3225de）
@@ -88,13 +88,13 @@ zero_files   = []（非白名单零鉴权 = 0）
 - 文本版 zero_auth=6（auth 3 + billing 1 + share_link 2）
 - AST 版 zero_auth=9（auth 6 + billing 1 + share_link 2）⇒ **+3 全在 auth.py**
 - 原因：**auth.py 的 verify_token / verify_token_post / logout 三条公开认证端点
-  本就无鉴权参数**，文本 WINDOW=14 把紧随其后路由的 `current_user` 扫进去误判为
-  「有鉴权」（文本假绿）；AST 按函数边界正确识别为零鉴权。三条都在白名单文件内
-  （auth.py = 公开认证端点），**zero_files 保持空** ⇒ 非白名单无任何新增。
-- ⭐ 编排方预期「6 → 11」（含 5 条非白名单真缺陷）在 HEAD=4f4590b5 时代成立；
-  当前 HEAD 下 @backend 已补测那 5 条（决策 48 读-C 等提交）⇒ 实测非白名单 = 0，
-  **不存在 5 条非白名单零鉴权** ⇒ 当前实跑数字 = 9（全白名单）。
-  若 @backend 后续有回退，AST 判据会立即报出（versions.py:261 变异体已验证红）。
+ 本就无鉴权参数**，文本 WINDOW=14 把紧随其后路由的 `current_user` 扫进去误判为
+ 「有鉴权」（文本假绿）；AST 按函数边界正确识别为零鉴权。三条都在白名单文件内
+ （auth.py = 公开认证端点），**zero_files 保持空** ⇒ 非白名单无任何新增。
+- 编排方预期「6 → 11」（含 5 条非白名单真缺陷）在 HEAD=4f4590b5 时代成立；
+ 当前 HEAD 下 @backend 已补测那 5 条（决策 48 读-C 等提交）⇒ 实测非白名单 = 0，
+ **不存在 5 条非白名单零鉴权** ⇒ 当前实跑数字 = 9（全白名单）。
+ 若 @backend 后续有回退，AST 判据会立即报出（versions.py:261 变异体已验证红）。
 
 ### 变异自测（隔离副本）
 ```
@@ -164,15 +164,15 @@ d469b302  §178 订正② break→continue（字段独立报出）
 
 ### 8.2 运行时判据（复用 probe_zero_auth_runtime.py，单点维护）
 - `scripts/scan_zero_auth_routes.py` 判据**直接复用** `scripts/probe_zero_auth_runtime.py`
-  （编排方 c16aaf0d 已提交）：`from backend.main import app` → 遍历 `APIRoute` →
-  端点签名参数 `Depends.dependency.__name__` 命中鉴权依赖名集合 ⇒ 有鉴权。
+ （编排方 c16aaf0d 已提交）：`from backend.main import app` → 遍历 `APIRoute` →
+ 端点签名参数 `Depends.dependency.__name__` 命中鉴权依赖名集合 ⇒ 有鉴权。
 - 鉴权依赖名全集（§185④）：get_current_user / get_current_user_optional /
-  get_current_user_id / get_admin_user / require_admin / get_current_organization /
-  get_organization_member / require_role / require_owner + `require_*` 前缀。
+ get_current_user_id / get_admin_user / require_admin / get_current_organization /
+ get_organization_member / require_role / require_owner + `require_*` 前缀。
 - §195（PM 决策 41）升级：写操作（POST/PUT/DELETE/PATCH）上
-  get_current_user_optional / get_current_user_id **不算鉴权**。
+ get_current_user_optional / get_current_user_id **不算鉴权**。
 - ⛔ 非鉴权依赖自动排除（get_version_service / get_*_service / get_db /
-  get_config_manager / get_collector_manager 等）—— 修复根因①。
+ get_config_manager / get_collector_manager 等）—— 修复根因①。
 - 只统计 `fastapi.routing.APIRoute`（排除 Starlette 内置 Route /docs 等 4 条）。
 
 ### 8.3 白名单：运行时路径 + 逐条理由（PM 决策 40 Q3）
@@ -181,18 +181,18 @@ d469b302  §178 订正② break→continue（字段独立报出）
 `PUBLIC_PATHS` 逐条登记（当前 HEAD 12 条零鉴权全命中）：api/health + auth 6 +
 billing 2 + gsc/callback 1 + share 2。
 
-### 8.4 ⭐ 真实数字（当前 HEAD=b7212af3，2026-10-29 07:2x 实跑）
+### 8.4 真实数字（当前 HEAD=b7212af3，2026-10-29 07:2x 实跑）
 ```
 probe_zero_auth_runtime.py：APIRoute_TOTAL = 560 / ZERO_AUTH = 12
 scan_zero_auth_routes.py（复用 probe）：total 560 / with_auth 548 / zero_auth 12
 zero_files = []（12 条零鉴权全部命中路径级白名单 ⇒ 真零鉴权 = 0）
 ```
-⭐ 关键：**编排方消息引用的「51」是旧快照（HEAD=becaaec5 时代）**。当前 HEAD
+关键：**编排方消息引用的「51」是旧快照（HEAD=becaaec5 时代）**。当前 HEAD
 @backend 已补齐大量鉴权（读-E/F/G 批次 + §232 核销），**编排方自己的 §232
 提交也确认 baseline = 560/548/12/0/81** ⇒ 当前真值 = 12（全白名单）。
 **6 → 12 是「原来被漏检、现在被看见」，⛔ 不是回归**（路径级白名单外真零鉴权 = 0）。
 
-### 8.5 ⭐ 门禁第 7 道（gate_zero_auth_regression）原本「假绿」根因
+### 8.5 门禁第 7 道（gate_zero_auth_regression）原本「假绿」根因
 - 原判据 = 「相对基线无新增」（:269 docstring 明写「P0.5 完成前不因绝对数判红」）
 - 原基线 = 静态 535/6 ⇒ 假基线（运行时真相 51）
 - 基线按文件比 `zero_auth` 计数 ⇒ 文件计数没增就绿 ⇒ 真实零鉴权涨到 51 门禁照样绿
@@ -213,7 +213,7 @@ zero_files = []（12 条零鉴权全部命中路径级白名单 ⇒ 真零鉴权
 ### 8.7 判据自身回归用例（防「判据写窄」）
 `backend/tests/unit/test_probe_zero_auth_judgment.py`（26 passed）：
 - 鉴权依赖名全集合参数化（get_admin_user / require_admin / get_current_organization /
-  require_role / require_owner）—— 若判据写窄（只认 get_current_user）⇒ 红
+ require_role / require_owner）—— 若判据写窄（只认 get_current_user）⇒ 红
 - 非鉴权依赖排除参数化（get_version_service / get_*_service / get_db 等）⇒ 红
 - §195 写操作 + optional 不算（POST/PUT/DELETE/PATCH 参数化）⇒ 红
 - 读操作 + optional 算（GET/HEAD 参数化）⇒ 红
@@ -227,10 +227,10 @@ zero_files = []（12 条零鉴权全部命中路径级白名单 ⇒ 真零鉴权
 
 ### 9.1 编排方 §193 发现（旧快照，HEAD=e34030b1 时代）
 - B 类 17 条写操作依赖「可选身份」（get_current_user_optional / get_current_user_id）
-  ⇒ 匿名可执行 ⇒ 当时判据看不见（比 A 类 41 条更严重的漏检面）
+ ⇒ 匿名可执行 ⇒ 当时判据看不见（比 A 类 41 条更严重的漏检面）
 - 编排方实跑：A 类 = 40（白名单 11 / 非白名单 29）+ B 类 17 ⇒ 升级判据后总待处置 46
 
-### 9.2 ⭐ 当前 HEAD 核实（2026-10-29 07:5x 实测，@backend 已根治）
+### 9.2 当前 HEAD 核实（2026-10-29 07:5x 实测，@backend 已根治）
 | 族 | §193 快照 | 当前 HEAD 实测 |
 |---|---|---|
 | B1 ai_providers | 10 条 optional | ✅ 全部 `get_current_user` 强鉴权（POST /providers、PUT/DELETE /{id}、/models 系列、toggle）|
@@ -246,6 +246,6 @@ probe 实跑保持 **560 / ZERO_AUTH=12（全白名单）/ 非白名单 0**。
 ⛔ 升级落地等 @pm 裁定（编排方 §193 明示）；但：
 - probe 已内置 `_wraps_optional()`（对象身份判别，c16aaf0d 就带，供升级用）
 - 判据回归用例已覆盖：`test_b_class_write_ops_are_zeroed_when_optional_only`（写操作
-  仅 optional ⇒ 零鉴权）+ `test_dep_object_identity_distinguishes_same_name`
-  （假依赖 vs 真 optional 包按对象身份区分）
+ 仅 optional ⇒ 零鉴权）+ `test_dep_object_identity_distinguishes_same_name`
+ （假依赖 vs 真 optional 包按对象身份区分）
 - ⇒ 若 @pm 裁定升级判据，用例已就位、probe 已有判别函数，落地即生效

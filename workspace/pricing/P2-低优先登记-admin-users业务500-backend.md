@@ -16,7 +16,7 @@ BODY：{"status":"error","error_code":"INTERNAL_ERROR",
        "timestamp":"..."}
 ```
 
-- ⭐ 已确认**不是鉴权缺陷**：匿名 401（守卫正确拦截）；admin 真实 token 进入业务函数体后才 500（读-E 修法正确，a7bba215 核销通过）
+- 已确认**不是鉴权缺陷**：匿名 401（守卫正确拦截）；admin 真实 token 进入业务函数体后才 500（读-E 修法正确，a7bba215 核销通过）
 - root cause：业务序列化层——`admin_list_users` 查用户配额列表时，某日期字段在 dev 库是 str，代码期望 datetime（调 `.isoformat()`）⇒ AttributeError
 - 与守卫无关；与零鉴权无关；单独登记
 

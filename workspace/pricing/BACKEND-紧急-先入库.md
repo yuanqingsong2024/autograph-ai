@@ -9,7 +9,7 @@
 - 一次 `git checkout -- .` / `git reset --hard` / `git clean -fd` → **全部蒸发**
 - 那 3 个 `??` 新文件**连 `git checkout` 都救不回来**
 - @qa 刚提交的测试（`b7d04a55`，**已入库**）**引用的正是你还没入库的实现**
-  → 仓库此刻**自相矛盾**：测试在仓库里，被测代码不在
+ → 仓库此刻**自相矛盾**：测试在仓库里，被测代码不在
 
 ## 第 1 批 —— P1a 新增能力
 ```bash
@@ -142,9 +142,9 @@ if org_id is None:
 1. 每处取**真实 org_id**（`get_user_org_id` / `organization_members`）传真实值
 2. **确无组织** → **显式报错/拒绝**（403 或 400 + 明确 `error_code`），**不得静默降级为按 user 计**，**不得**传 `org_id=None`
 3. 配套：`resource_quota.py:406-407` 的 `if org_id is None:` 分支本身改成**显式报错**（否则调用点漏改一处就漏回去了）
-   ⚠️ `check_resource_quota` 是**公开契约**（`org_id: Optional[int] = None`），改默认值会影响 QA 的直调用例
-   → **保留签名、但 `org_id is None` 时抛错而非降级**；若要改签名，**先跟 @qa 对齐**
-   （`backend/tests/unit/test_p1a_resource_quota.py` 有直调 `check_publish_quota(db_manager, org_id, "agency", None, 51)` 这类用法）
+ ⚠️ `check_resource_quota` 是**公开契约**（`org_id: Optional[int] = None`），改默认值会影响 QA 的直调用例
+ → **保留签名、但 `org_id is None` 时抛错而非降级**；若要改签名，**先跟 @qa 对齐**
+ （`backend/tests/unit/test_p1a_resource_quota.py` 有直调 `check_publish_quota(db_manager, org_id, "agency", None, 51)` 这类用法）
 
 ### 五、门禁现状（12:50 实跑，6 道）
 
@@ -158,7 +158,7 @@ if org_id is None:
 ❌ 门禁未通过（2/6 项失败）
 ```
 
-### 六、⭐ 仍然最高优先级：18 个文件未入库
+### 六、仍然最高优先级：18 个文件未入库
 
 `git status --porcelain -- backend/` = **18**（15 M + 3 ??）。那 3 个 `??`
 （`resource_quota.py` / `resource_quota_service.py` / 迁移）**连 `git checkout` 都救不回来**，在磁盘上躺了一天。
@@ -196,7 +196,7 @@ if org_id is None:
 - `升级即可恢复。` → **未实现**
 - `额度将于下月1日重置，或升级套餐立即提升。` → **未实现**
 
-## 二、⭐ `FEATURE_NAMES_CN` 未按终审定稿落地（两处都是旧版）
+## 二、`FEATURE_NAMES_CN` 未按终审定稿落地（两处都是旧版）
 
 终审定稿（契约 §4.1 + 架构 §6.6 `:296-298` 明文）：
 > `website → 网站`、`publish → 发布`、`seat → 席位`、`ai_generation → AI 生成`、`website_audit → 网站审计`、`keyword_expand → 关键词扩展`
@@ -270,8 +270,8 @@ backend/tests/unit/test_p1a_error_contract.py:115  PlanFrozenError,             
 - 查该组织的**实际存量**（网站数 = `brand_profiles` 中该 org 的 `status='active'` 数；席位数 = `organization_members` 行数 − OWNER 数）
 - 若 `存量 > 上限` → 冻结态
 - 冻结态下：
-  - **新增**被拒 → 抛 `PlanFrozenError`（403 `PLAN_FROZEN`），文案用契约第 6 档
-  - **查看 / 编辑存量** → **放行**（不是全禁）
+ - **新增**被拒 → 抛 `PlanFrozenError`（403 `PLAN_FROZEN`），文案用契约第 6 档
+ - **查看 / 编辑存量** → **放行**（不是全禁）
 - ⚠️ **未知 plan 仍按 free 降级 + WARNING**（决策 8b）—— 与冻结态**不是一回事**，别混。
 
 #### (2) 冻结态**文案**（契约第 6 档，照抄）
@@ -291,7 +291,7 @@ backend/tests/unit/test_p1a_error_contract.py:115  PlanFrozenError,             
 但它现在用的是**第 ④ 档（频次型用尽）的文案** —— 这正是漂移之一。修正后：
 - `usage >= limit`（资源总量型）→ 第 ① 档文案 + 403 `PLAN_LIMIT_EXCEEDED`
 - 频次型用尽（第 ④ 档）→ 需要**另一个判定入口**（当前 `publish` 走 `PlanQuotaExceededError`，但文案是资源总量型那套）
-  → 请理清：**频次型（publish 月度）的「额度已用完」判定在哪一行？** 如果目前没有独立判定，请在实现里显式区分开（可用 `quota_type`/维度分支，不要用 `usage >= limit` 同时表达两件事）。
+ → 请理清：**频次型（publish 月度）的「额度已用完」判定在哪一行？** 如果目前没有独立判定，请在实现里显式区分开（可用 `quota_type`/维度分支，不要用 `usage >= limit` 同时表达两件事）。
 
 
 ---

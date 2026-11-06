@@ -82,13 +82,13 @@ P1b 完成 P1 剩余额度拦截（频次型 + 关键词存量）+ 批量发布 
 - [ ] **AC-38：频次型文案模板唯一来源（指挥官 2026-10-28 第 9 道门禁补强）**——模板放 service 层唯一处（`_build_frequency_message`），`exceptions.py` 与 `resource_quota.py` 共用（惰性 import 避免循环依赖）；**不传 message 的 fallback 路径也必须输出中文套餐名**——直接消灭双份实现的可能性（比「两份模板行为一致」更硬）
 - [ ] **AC-45（v1 ⛔ 已作废，勿用）：契约异常类必须继承 core.exceptions 已注册基类（「继承链约束」）**——2026-10-28 根因改写 v2 后作废：让 PlanLimitExceededError 等继承 QuotaExceededError 会命中 quota_exceeded_handler → 429 频次型文案 → 违反 §7 归属表（方案 Z 已否决，实跑打红 9 条）
 - [ ] **AC-45（v2 ✅ 生效）：契约异常类「运行时响应体形态 + 状态码对」双判据（2026-10-28 根因改写 v2，§46；判据①已于 §72/§97 再次订正为行为判定）**：
-  ① **行为判定（订正版）**：契约异常经生产 app 实跑（TestClient backend.main:app, raise_server_exceptions=False）→ 响应体形态符合契约——**判据是「跑出来是什么」，不是「注册表里有什么」**（原「自身或父类 ∈ handler 注册集合」判据已作废：QuotaExceededError 是 AppException 子类且合法注册在生产注册表；决定成败的是 handler 内部产出形态 RFC7807 vs 扁平）
-  ② **状态码对**：接住后对 PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG 返回 **403**、PLAN_IDENTITY_MISSING 返回 **401**、PLAN_QUOTA_EXCEEDED/QUOTA_EXCEEDED 返回 **429**（不得复用频次型 handler 表达资源型，防 §7 归属漂移）
-  - 验证必须用**生产 app**：`TestClient(backend.main.app, raise_server_exceptions=False)`（自建 FastAPI + 自己注册 handler = 假绿，AC-29 handler 用例同律）；**背景**：实测生产 app 一直正确（403/429/403/403/401），「500」为测试自建 app 夹具缺陷（§62 记）
+ ① **行为判定（订正版）**：契约异常经生产 app 实跑（TestClient backend.main:app, raise_server_exceptions=False）→ 响应体形态符合契约——**判据是「跑出来是什么」，不是「注册表里有什么」**（原「自身或父类 ∈ handler 注册集合」判据已作废：QuotaExceededError 是 AppException 子类且合法注册在生产注册表；决定成败的是 handler 内部产出形态 RFC7807 vs 扁平）
+ ② **状态码对**：接住后对 PLAN_LIMIT_EXCEEDED/PLAN_FREEZED/PLAN_NO_ORG 返回 **403**、PLAN_IDENTITY_MISSING 返回 **401**、PLAN_QUOTA_EXCEEDED/QUOTA_EXCEEDED 返回 **429**（不得复用频次型 handler 表达资源型，防 §7 归属漂移）
+ - 验证必须用**生产 app**：`TestClient(backend.main.app, raise_server_exceptions=False)`（自建 FastAPI + 自己注册 handler = 假绿，AC-29 handler 用例同律）；**背景**：实测生产 app 一直正确（403/429/403/403/401），「500」为测试自建 app 夹具缺陷（§62 记）
 - [ ] **AC-46（指挥官建议加，治本「自建 app 假绿」）：契约 handler 必须可复用（注册逻辑可被测试 import），测试与生产同源**——AC-29/AC-45 验证必须用生产 app（`TestClient(backend.main.app, raise_server_exceptions=False)`），禁止「自建 FastAPI + 自己注册 handler」（@backend AC-25 曾踩：报「实现 OK 测试夹具问题」实为生产 500）；handler 注册逻辑放可 import 模块（非 main.py 启动副作用），测试直接复用生产注册
 - [ ] **AC-39：归属链不可解 = WARNING + 结构化字段（决策 25 门禁化）**——`get_user_org` / `get_user_org_by_db` / `get_user_org_by_session` 三处函数级回落链末尾 `return None` 之前必须有 `logger.warning(..., extra={"user_id": ..., "reason": "ambiguous_org"})`；**`except` 块内的 `return None` 不在范围内**（no such table=合法容错，其他异常=真失败 ERROR 语义）；**不做告警中心**
 
-### 1.6 ⭐ 真缺口实施细节：频次型错误契约三缺口修复（决策 27，验收标准见 §1.5 AC-28~AC-31）
+### 1.6 真缺口实施细节：频次型错误契约三缺口修复（决策 27，验收标准见 §1.5 AC-28~AC-31）
 
 **背景（指挥官实跑确认）**：频次型接线已存在且值正确（§1.2），但**错误响应体有 3 个缺口**：
 
@@ -185,10 +185,10 @@ organization_members 首选（UniqueConstraint(org,user)）
 - [ ] AC-13：删除关键词后，额度立即释放（同用户可再新增至上限）
 - [ ] AC-14：关键词归属正确写入 `organization_id` —— 走**与 `org_context.get_user_org_by_db` 同源 SQL 逻辑的 Session 兼容解析**（同一段 SQL、`ORDER BY joined_at ASC`），**并断言返回非 None**（有组织用户不得为 None → 防静默失败）；套餐判定**不得**用 `get_user_org_by_db` 返回的 `plan`（硬编码 `"free"`），必须走 `resource_quota.get_org_plan(db, org_id)` 查 `organizations` 表的真实 plan
 - [ ] **AC-14b（新，2026-10-28 指挥官裁定更新 + 措辞微调）：组织归属解析失败 → WARNING/ERROR 分级 + 结构化字段，禁止静默降级**——
-  - **语义拆分（两个 reason 取值）**：`reason=ambiguous_org`（**多组织歧义**，归属链正常走到多组织末尾 → WARNING + `logger.warning(extra={"user_id":..., "reason":"ambiguous_org"})`）；`reason=org_resolve_error`（**解析失败**，异常路径 → ERROR/raise 可定位）
-  - **ERROR 日志 ≠ 打扰终端用户（分开表述）**：日志允许 ERROR 级（运维可定位）；决策 25 禁的是**给终端用户弹错误**（响应不可变 500/静默），不是禁 ERROR 日志
-  - **禁止 except→None 静默降级**；**容错白名单**：仅 `no such table`（测试最小库/未迁移）→ 显式 `return None`（无组织语义）；**其余真失败 → raise**（可定位，禁止静默）
-  - 注：@backend 已落地 4 处 WARNING（get_user_org:74 / Session:122 / db_manager:154 / Session 兼容:201），except 分支 ERROR/raise 不静默 ✅
+ - **语义拆分（两个 reason 取值）**：`reason=ambiguous_org`（**多组织歧义**，归属链正常走到多组织末尾 → WARNING + `logger.warning(extra={"user_id":..., "reason":"ambiguous_org"})`）；`reason=org_resolve_error`（**解析失败**，异常路径 → ERROR/raise 可定位）
+ - **ERROR 日志 ≠ 打扰终端用户（分开表述）**：日志允许 ERROR 级（运维可定位）；决策 25 禁的是**给终端用户弹错误**（响应不可变 500/静默），不是禁 ERROR 日志
+ - **禁止 except→None 静默降级**；**容错白名单**：仅 `no such table`（测试最小库/未迁移）→ 显式 `return None`（无组织语义）；**其余真失败 → raise**（可定位，禁止静默）
+ - 注：@backend 已落地 4 处 WARNING（get_user_org:74 / Session:122 / db_manager:154 / Session 兼容:201），except 分支 ERROR/raise 不静默 ✅
 - [ ] AC-15：多组织用户（不可解）→ 记录 organization_id=NULL + logger.warning(reason=ambiguous_org)，不拒、不按 user 计
 - [ ] AC-16：前端 Keywords.vue 超限提示由全局错误契约承载（P1b 前端零改动，已验证双拦截器 client.ts:78 / request.ts:111）
 
@@ -248,8 +248,8 @@ organization_members 首选（UniqueConstraint(org,user)）
 
 - **甲**：接入 P1a 组织级 resource_quota → 口径统一（用户级→组织级），但属**额度口径变更**，需 @qa 改断言 + 改 seo_quota 表结构/迁移，**P1b 范围蔓延**
 - **乙（PM 裁定）**：保留用户级 quota manager 计数，**只把错误抛出方式换成契约内 `PlanLimitExceededError`**（403 `PLAN_LIMIT_EXCEEDED`，自动获得 `data.{quota_type,limit,current,plan,plan_id,upgrade_url}`）→ 口径不变、风险低
-  - 用户级/组织级口径不一致记为 **P1b 遗留项**（该功能是 SEO 优化次数，非 P1a 四维主路径；后续统一时并入相应阶段）
-  - 错误码与文案**必须走契约**：`PLAN_LIMIT_EXCEEDED` 403 + 资源总量型文案模板，含两条禁止措辞（「{套餐名}后不得再跟套餐」「资源名不带数量/篇数/次数/席位后缀」）
+ - 用户级/组织级口径不一致记为 **P1b 遗留项**（该功能是 SEO 优化次数，非 P1a 四维主路径；后续统一时并入相应阶段）
+ - 错误码与文案**必须走契约**：`PLAN_LIMIT_EXCEEDED` 403 + 资源总量型文案模板，含两条禁止措辞（「{套餐名}后不得再跟套餐」「资源名不带数量/篇数/次数/席位后缀」）
 
 ### 6.3 验收标准
 
@@ -307,7 +307,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 8. **✅ 已闭合：P1b 门禁 `scripts/p1b_quota_contract_check.py` 已建成并接入 stage_gate（指挥官补建 a3ac1886，第 9 道，现共 9 道）**——本节原为「建议新增」，现已由指挥官建成：检测 4 项（频次型模板唯一来源 / 机器码不泄漏 / raise 点显式传中文 / 归属链不可解 WARNING），双向自测通过（存在合规解），当前红 3 项 = @backend 真实现缺口（双份模板 / 模板泄漏机器码 / 归属链 3 处静默 return None）。**无需再重复要求建门禁**；门禁 5 段要求见 `P1b-权威口径速查表.md` §5.3 + 门禁踩坑记录 §36.4（源码扫描型断言也易踩同类坑）
 9. **契约 handler 必须以可复用函数形式提供（AC-46 落地细则，指挥官 2026-10-28 建议）**：如 `register_contract_handlers(app)` —— ① 生产 `backend/main.py` 调用 ② @qa 测试也调用同一函数（测试与生产同源，一行接上，解决自建 app 假绿）——**禁止只写 `main.py` 内联 handler**（否则 @qa 自建 app 测试永远接不上，本次 500 根因会重演）
 
-## 10. ⭐ 两件事的明确区分（指挥官 2026-10-28 终版核销，防漏做）
+## 10. 两件事的明确区分（指挥官 2026-10-28 终版核销，防漏做）
 
 | 事 | 范围 | 状态 |
 |---|---|---|
@@ -316,7 +316,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 
 > ⚠️ 实现与验收时**必须区分**：错误契约相关 = 零改动（前端已有）；Pricing.vue 商业文案 = 实质交付（**已完成核销，57413e9f 链；PM 早期"⑥=定价页请派单"为笔误，已收回**）
 
-## 11. ⭐ P1b 最高优先级：B 形态三条硬语义（决策 29 + 架构 §6.10）
+## 11. P1b 最高优先级：B 形态三条硬语义（决策 29 + 架构 §6.10）
 
 > **P1b 最后一块硬骨头**：`quota_engine.py:_persist_usage` 现仍 A 形态（DB 写失败只 logger.error 仍返回消费成功）+ 无 Redis→DB 幂等重建路径 → 未落地 B 形态 = 权威源 DB 未真正生效。
 > ⚠️ **指挥官 2026-10-28 变异实测证伪**（隔离副本模拟 DB 写失败）：`消费仍返回成功 = {'limit':30, 'used':1, 'remaining':29, 'backend':'memory'}`——代码自证 `quota_engine.py:423-424` except 注释「双写失败不影响主消费判定（配额已扣）」= **明确 A 形态**；`grep rebuild|restore|_load_from_db|reconstruct|recover quota_engine.py` → **0 命中**（重建/恢复路径零实现）。
@@ -359,7 +359,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 |---|---|---|---|---|
 | 8 | 冻结态验收（决策 31）| — | ✅ 已排除 | 4 xfailed 保留作 P2 触发标记 |
 
-## 13. ⭐ 数据库双轨 + 两表职责边界（指挥官 2026-10-28 实跑，纳入需求单）
+## 13. 数据库双轨 + 两表职责边界（指挥官 2026-10-28 实跑，纳入需求单）
 
 ### 13.1 数据库环境双轨（不是单一 sqlite）
 
@@ -384,7 +384,7 @@ organization_members 首选（UniqueConstraint(org,user)）
 - `seo_quota` 用户级 unique（user_id unique index）→ 同一组织多个成员各有一份 → **与 quota_usage 组织级频次额度不冲突**（不同 feature 维度）
 - **若将来把 seo 优化也纳入组织级**：需**另立改造**，不在 P1b（记 P2 评估）
 
-## 14. ⭐ memory 模式「重启丢额度」决策（决策 32，2026-10-28 PM 拍板）
+## 14. memory 模式「重启丢额度」决策（决策 32，2026-10-28 PM 拍板）
 
 **背景（指挥官实跑复现）**：`REDIS_ENABLE` 默认 false（quota_engine.py:229-231）= **线上默认配置** → 走 memory 分支：判定依据 = 进程内内存计数（`_memory_check_and_decrement` + write-through 写 DB，:411 注释明写「memory 后端保持内存判定 + write-through 持久化到 DB（防权威源恒空）」）。**DB 只被写、不被 read**（`_get_db_usage` 只在 redis 分支与 get_usage 调）→ 判定与权威源脱钩。实跑：进程 A 消费 3 次（used=3，DB=3）→ 进程 B（重启）内存归零 DB=3 → 消费 1 次 → used=1（应由 DB 权威算出 4）→ **每次重启白拿一份满额免费额度**（free 30 次/月形同无限）。
 

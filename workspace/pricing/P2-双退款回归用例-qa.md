@@ -16,12 +16,12 @@
 ## 1. 背景与根因（§177 / §183）
 
 - `require_quota`（`backend/middleware/quota_middleware.py:222`）是 **yield 依赖**：
-  端点抛出非 429 异常 → 依赖退出路径自动 `await info.refund()`。
+ 端点抛出非 429 异常 → 依赖退出路径自动 `await info.refund()`。
 - 多个端点**同时**在 `except Exception` 里手动 `await quota.refund()`（端点内退款）。
 - 修复前：同一 `QuotaInfo` 实例被退款 **2 次**（端点内 1 次 + 依赖退出 1 次）→ 净退 2
-  → 用户白拿 1 单位配额。
+ → 用户白拿 1 单位配额。
 - 修复（@backend `f05aa581`，已入链）：`QuotaInfo._refunded` 幂等标志 —— refund
-  成功后续 set，第二次调用直接跳过 ⇒ **一处覆盖 8 处调用点**。
+ 成功后续 set，第二次调用直接跳过 ⇒ **一处覆盖 8 处调用点**。
 
 ## 2. 4 条用例（逐条位置）
 
@@ -65,7 +65,7 @@ after = _used_for(user, feature)
 assert after == baseline, f"净变化应为 0，实际 {after - baseline}"
 ```
 
-⭐ 不断言 `engine.refund` 调用次数（实现细节）—— 断言**可观测配额净变化** = 行为判据
+不断言 `engine.refund` 调用次数（实现细节）—— 断言**可观测配额净变化** = 行为判据
 （与第 ⑩ 道门禁「判据只认运行时形态」同源）。
 
 ## 4. 变异验证（派单验收核心）—— 4 条全红 ✅
@@ -93,15 +93,15 @@ assert after == baseline, f"净变化应为 0，实际 {after - baseline}"
 ## 6. 相关文件说明
 
 - `test_keyword_domain_preexisting_bugs.py` 从**真实分支 57e1e6ef** 恢复（派单要求：
-  该文件真实分支有、工作仓无 ⇒ 归位须带回）；追加缺陷 3 段落后共 **25 条用例**
-  （fanout 11 + group 9 + MCP 1 + 双退款 4）。
+ 该文件真实分支有、工作仓无 ⇒ 归位须带回）；追加缺陷 3 段落后共 **25 条用例**
+ （fanout 11 + group 9 + MCP 1 + 双退款 4）。
 - 部署：文件恢复时曾短暂出现 `test_mcp_group_tool_reports_actual_group_count`
-  红灯（`total_groups` 2 vs 4）——根因是恢复过程中模块加载顺序；当前 HEAD
-  （`backend/mcp_integration/tools/keyword_research.py:143` = `len(groups.get("groups", []))`）
-  下该用例 **1 passed**，非阻塞。
+ 红灯（`total_groups` 2 vs 4）——根因是恢复过程中模块加载顺序；当前 HEAD
+ （`backend/mcp_integration/tools/keyword_research.py:143` = `len(groups.get("groups", []))`）
+ 下该用例 **1 passed**，非阻塞。
 - ⚠️ 工作区曾出现他人在途文件 `test_p2_b5_anon_auth.py`（未跟踪，12 条 cost-stats
-  匿名 401 用例红灯）——**非本人文件、未修改未提交**；HEAD 推进后已由他人处理，
-  当前完整全量（无 ignore）**1296 passed / 0 failed**。
+ 匿名 401 用例红灯）——**非本人文件、未修改未提交**；HEAD 推进后已由他人处理，
+ 当前完整全量（无 ignore）**1296 passed / 0 failed**。
 
 ## 7. 全量实跑（发件时 HEAD=aaac36e0，2026-10-29 06:55）
 
@@ -132,8 +132,8 @@ backend/tests/unit/test_keyword_domain_preexisting_bugs.py → 25 passed
 ## 8. 提交
 
 - 仅提交 `backend/tests/unit/test_keyword_domain_preexisting_bugs.py`（含本文件恢复
-  内容 + 缺陷 3 的 4 条 §177 用例）。
+ 内容 + 缺陷 3 的 4 条 §177 用例）。
 - ⛔ 未触碰：`backend/routers/keyword_research.py` / `keyword_research_service.py`
-  （@backend §167③ 合并成果）、`backend/middleware/quota_middleware.py`（@backend
-  f05aa581 已入链）、`test_p2_b5_anon_auth.py`（他人文件）。
+ （@backend §167③ 合并成果）、`backend/middleware/quota_middleware.py`（@backend
+ f05aa581 已入链）、`test_p2_b5_anon_auth.py`（他人文件）。
 - ⛔ 不 merge / 不 push / 不跑 alembic / 不写生产库。

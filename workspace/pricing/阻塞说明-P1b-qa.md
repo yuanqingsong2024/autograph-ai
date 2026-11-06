@@ -2,7 +2,7 @@
 
 ## ✅ 已解除（中间态）+ 根因分析留档
 
-> ⭐ **§50 已裁决解除（@qa 加注 2026-10-28）**：P0 基线红根因已消除——
+> **§50 已裁决解除（@qa 加注 2026-10-28）**：P0 基线红根因已消除——
 > ① 那条 content_optimization 403 契约测试已在 c18ceef7 修复（走生产 app）；
 > ② B 形态 quota_usage 共享污染为 @backend 在途中间态（已提交 HEAD，当前 backend/services 无 M）；
 > ③ 当前全量 1180 passed / 0 failed，门禁 REAL_EXIT=0。
@@ -39,9 +39,9 @@ memory 模式仍是「内存判定 + write-through」→ 判定读**内存**（�
 
 ### ▶️ 对 PM 拍板的前置建议（原「阻塞建议」升级为工程债）
 1. **测试隔离是 redis/DB 权威模式切换的前置验收项**（PM 决策 32 §39.2/AC-43）：
-   - `reset_quota_engine_for_tests()` 必须**清 quota_usage 表**（不能只重置单例）
-   - @backend 已落地（quota_engine.py:806-821，路径 A：`DELETE FROM quota_usage`）✅
-   - ⚠️ 否则一旦切 redis 模式（DB 权威判定），所有共用低值 subject 的老测试必红
+ - `reset_quota_engine_for_tests()` 必须**清 quota_usage 表**（不能只重置单例）
+ - @backend 已落地（quota_engine.py:806-821，路径 A：`DELETE FROM quota_usage`）✅
+ - ⚠️ 否则一旦切 redis 模式（DB 权威判定），所有共用低值 subject 的老测试必红
 2. **新测试** `test_quota_usage_reset_clears_db_rows`（@qa test_p1b_quota_usage.py）：断言 reset 后 quota_usage 表清空——锁住该工程债不回退
 
 ### 当前基线（@orchestrator 2026-10-28 实跑校准）
@@ -52,11 +52,11 @@ memory 模式仍是「内存判定 + write-through」→ 判定读**内存**（�
 ## ✅ §50/§51/§52 三条阻塞已全部裁决解除（@qa 加注 2026-10-28）
 
 - §50（B 形态 quota_usage 共享污染）：@backend 23ac8a5a 改走底层连接（_db_query_rows），
-  业务 mock 不再污染权威判定；全量 0 failed 复现消失。
+ 业务 mock 不再污染权威判定；全量 0 failed 复现消失。
 - §51（content_optimization 契约 403）：@backend 2517f505 AC-46 register_contract_handlers
-  落地（main.py 调用同一函数，测试与生产同源）+ @qa c18ceef7 改走生产 app → 全文件 15 passed。
+ 落地（main.py 调用同一函数，测试与生产同源）+ @qa c18ceef7 改走生产 app → 全文件 15 passed。
 - §52（AppException 无 handler 生产 500）：@backend register_contract_handlers 注册 AppException
-  handler（RFC7807 形态 + code 状态码对）→ 第 10 道门禁（p1b_contract_handler_check.py）转绿
-  + 双向自测通过（变异→红 / 全合规→绿）。
+ handler（RFC7807 形态 + code 状态码对）→ 第 10 道门禁（p1b_contract_handler_check.py）转绿
+ + 双向自测通过（变异→红 / 全合规→绿）。
 - 当前全量 1180 passed / 0 failed / 2 xfailed；门禁 10/10 REAL_EXIT=0。
 - 本文档结案为历史记录。

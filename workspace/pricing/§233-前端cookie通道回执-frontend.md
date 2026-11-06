@@ -1,8 +1,8 @@
 # §233 前端 cookie 通道回执 —— GSC OAuth A 层根治四问实查
 
 > 回执方：@frontend｜取数时刻：2026-10-29 08:1x CST
-> ⭐ 权威文件：`workspace/pricing/§233-GSC-Redis防重放非原子-契约不符.md` + `workspace/pricing/P2-GSC-OAuth绑定契约-architect.md` §3.5（A 层契约段）
-> ⭐ 当前 HEAD：`58d3ee9f` 之后的链（与编排方 §141 基线一致）
+> 权威文件：`workspace/pricing/§233-GSC-Redis防重放非原子-契约不符.md` + `workspace/pricing/P2-GSC-OAuth绑定契约-architect.md` §3.5（A 层契约段）
+> 当前 HEAD：`58d3ee9f` 之后的链（与编排方 §141 基线一致）
 
 ---
 
@@ -16,7 +16,7 @@
 
 - `/connect`（`backend/routers/gsc_auth.py:109`）与 `/callback`（`:174`）是**同一个 FastAPI 服务、同一个 router（prefix=`/api/v1/gsc`）**，redirect_uri 用同一 `api_base_url`（`:146`/`:201`）拼接 → **两者天然同源（后端域）**
 - **前端视角**：`/connect` 由前端 axios XHR 发起（`frontend/src/api/modules/gsc.ts:22` `service.get("/gsc/connect")`）；`/callback` 由 Google 302 **顶层导航**直达后端——两个端点都在**后端域**，cookie 域一致
-- ⭐ **真正的关键不是 A，而是「XHR 响应能否接收 Set-Cookie」**（见问题 D）
+- **真正的关键不是 A，而是「XHR 响应能否接收 Set-Cookie」**（见问题 D）
 
 ## 二、问题 B：不同源时是否 same-site？→ 契约 SameSite=Lax 合理 ✅
 
@@ -36,7 +36,7 @@
 4. Google 授权后 302 回 `redirect_uri` = `{api_base_url}/api/v1/gsc/callback?code=...&state=...`（后端域）
 5. 后端 `/callback` 校验并写 token → **当前返回 JSON**（`:239-244`），**没有 302 回前端**
 
-⭐⭐ **现状缺口（与前端相关，需记录）**：
+● **现状缺口（与前端相关，需记录）**：
 - 用户授权后**落在后端 JSON 页**，前端页面已卸载（`window.location.href` 跳走）→ 用户需手动回前端刷新（`onMounted(loadStatus)` 只在新挂载时执行）
 - 泄露缓解三件套第 2 条（§233 §3.5.5：「/callback 响应 302 到前端干净 URL + Referrer-Policy: no-referrer」）**当前未实现** —— 属 @backend 改动；落地后**前端需一个干净落地页**（见下）
 
@@ -44,8 +44,8 @@
 
 - `flow.authorization_url()`（`:150`）生成的 auth_url **已内嵌 state**；Google 回调原样回带 → **前端不需要使用后端返回的 state 字段**（`gsc.ts:24-28` 声明了但未被消费；`GSCConfig.vue:126-128` 只读 `auth_url`）
 - 前端唯一技术动作 = **保证 `/connect` 的 XHR 响应里后端 Set-Cookie 被浏览器接收存储**（A 层 cookie 通道入口）
-  - **同源**（dev/prod 同域伺服）：XHR 同源 Set-Cookie **自动接收** → 零改动 ✅
-  - **跨源**（前后端分离部署）：axios 默认 `withCredentials: false`（`frontend/src/api/client.ts:97-101` 未设）→ **跨源 XHR 丢弃 Set-Cookie** → 必须给该请求加 `withCredentials: true`（且后端 CORS `allow_credentials=True` + 具体 Origin，⛔ 不能 `*`）
+ - **同源**（dev/prod 同域伺服）：XHR 同源 Set-Cookie **自动接收** → 零改动 ✅
+ - **跨源**（前后端分离部署）：axios 默认 `withCredentials: false`（`frontend/src/api/client.ts:97-101` 未设）→ **跨源 XHR 丢弃 Set-Cookie** → 必须给该请求加 `withCredentials: true`（且后端 CORS `allow_credentials=True` + 具体 Origin，⛔ 不能 `*`）
 
 ---
 
@@ -89,9 +89,9 @@ connect: () =>
 ## 七、待编排方/PM 确认的 3 个问题
 
 1. **部署拓扑**：网页版生产 = 前后端同域（前端静态由后端/Railway 同域伺服）还是分离部署？
-   - 实查：`frontend/.env.production` = `VITE_API_BASE_URL=http://localhost:8888/api/v1`（本地/桌面模式残留）；`railway.json` 只配了后端（NIXPACKS，releaseCommand=alembic upgrade head）
-   - 同域 → 前端零改动；分离 → 执行改动 ①
-   - **@frontend 倾向**：无条件加 ①（withCredentials 同源无副作用，跨源防丢 cookie），一次到位
+ - 实查：`frontend/.env.production` = `VITE_API_BASE_URL=http://localhost:8888/api/v1`（本地/桌面模式残留）；`railway.json` 只配了后端（NIXPACKS，releaseCommand=alembic upgrade head）
+ - 同域 → 前端零改动；分离 → 执行改动 ①
+ - **@frontend 倾向**：无条件加 ①（withCredentials 同源无副作用，跨源防丢 cookie），一次到位
 2. **是否执行 ①**（编排方拍板；默认我执行）
 3. **/callback 302 目标 URL**（@backend 定；前端配合落地页）
 
@@ -116,7 +116,7 @@ connect: () =>
 - 测试基线实测 **240 passed / 3 skipped 不变**（无测试引用该行，符合预期）✅
 - 提交：`8399b4ea`（只含 gsc.ts 一个文件）
 
-## 二、⭐⭐⭐ Electron 问题 —— 实锤纠正：**本项目 Electron 已移除，生产形态 = 网页版**
+## 二、◉ Electron 问题 —— 实锤纠正：**本项目 Electron 已移除，生产形态 = 网页版**
 
 编排方前提「生产形态 = Electron 桌面应用」基于三条证据（.env.production 注释 / railway.json 无前端段 / api_base_url=localhost:8000）—— **前两条是过时残留，实查证据如下**：
 
@@ -148,7 +148,7 @@ connect: () =>
 - 当前真实形态 = **网页版**：前端由浏览器加载（http/https 协议）
 - 前后端关系：dev = Vite proxy 同源（localhost:5173 → 8488）；生产 = **取决于部署拓扑**——railway.json 只配后端 NIXPACKS（无前端 build/deploy 段），backend/main.py:11 有 `from fastapi.staticfiles import StaticFiles`（SPA 静态伺服迹象，但未实查到 mount 调用——需 @backend/@architect 确认生产前端伺服方式）
 
-### ⭐ 结论
+### 结论
 1. **A 层 cookie 通道在网页版下可行**（http/https 下 Set-Cookie 正常、SameSite=Lax 顶层导航回调正常）
 2. `Secure=True` 条件化建议（`secure = api_base_url.startswith("https://")`）**仍然有效且更必要**——生产若为 http（railway 未配 TLS 时）cookie 可能被拒，@backend 必须按此条件化
 3. 「浏览器实测」项仍建议 @backend 做（生产形态 = 网页版 + 后端伺服 dist → 同源 http(s) 下 Set-Cookie 可达性）

@@ -41,7 +41,7 @@
 ### 2.2 建议改法（参照既有先例）
 
 - **10 条写操作** → `current_user: Any = Depends(get_current_user_optional)` 改为 `current_user: dict = Depends(get_current_user)`（强制）
-- **2 条 GET 读**（list_providers / get_provider / list_models——如含）→ 按 PM 决策 41 决策 4「GET 读允许 optional」保持 optional；⭐ 但若要**统一强制**也安全（该文件无 LB 探活依赖），最终由 @pm/编排方裁定
+- **2 条 GET 读**（list_providers / get_provider / list_models——如含）→ 按 PM 决策 41 决策 4「GET 读允许 optional」保持 optional；但若要**统一强制**也安全（该文件无 LB 探活依赖），最终由 @pm/编排方裁定
 - 函数体当前未见到 `user_id` 强依赖（签名仅注入 current_user 作占位）→ 改签名即可，body 大概率无需动（⚠️ 需施工时逐个确认）
 
 ### 2.3 施工提醒
@@ -68,8 +68,8 @@
 ### 3.2 建议改法
 
 - **2 条 POST 写操作**（gsc_disconnect / test_gsc_connection）→ `user_id: int = Depends(get_current_user_id)` 改为 `current_user: dict = Depends(get_current_user)` + body 引用 `current_user["id"]`
-- **4 条 GET 读** → ⚠️ 假依赖问题同样存在（恒 user_id=1），但 GET 读按 PM 决策 41 决策 4 允许 optional；⭐ 不过**假依赖本身是缺陷**（连读操作也恒为 user 1）→ 建议**统一改为真依赖**（若 OAuth 流程允许匿名触发则需特别处理 callback——callback 是 OAuth 回跳，通常无 Authorization 头，需 @pm 特别裁定）
-- ⚠️ **特殊点**：gsc_callback（GET OAuth 回跳）与 gsc_connect（GET 跳转授权页）在真实 OAuth 流程中**不带 Authorization 头**（浏览器跳转）→ 若强制鉴权会破坏 OAuth 流程 ⇒ ⭐ **需 @pm 特别裁定这两条 GET**（建议：connect/callback 保持公开或加一次性 token 机制）
+- **4 条 GET 读** → ⚠️ 假依赖问题同样存在（恒 user_id=1），但 GET 读按 PM 决策 41 决策 4 允许 optional；不过**假依赖本身是缺陷**（连读操作也恒为 user 1）→ 建议**统一改为真依赖**（若 OAuth 流程允许匿名触发则需特别处理 callback——callback 是 OAuth 回跳，通常无 Authorization 头，需 @pm 特别裁定）
+- ⚠️ **特殊点**：gsc_callback（GET OAuth 回跳）与 gsc_connect（GET 跳转授权页）在真实 OAuth 流程中**不带 Authorization 头**（浏览器跳转）→ 若强制鉴权会破坏 OAuth 流程 ⇒ **需 @pm 特别裁定这两条 GET**（建议：connect/callback 保持公开或加一次性 token 机制）
 
 ## 4. 结论汇总（交 @pm/编排方裁定）
 
@@ -77,7 +77,7 @@
 |---|---|
 | B1 10 条写操作（含 API Key 配置）| 全部强制 get_current_user（单文件统一改，含 2-3 条 GET 读可一并强制或保持 optional）|
 | B4 2 条 POST 写操作 | 强制 get_current_user（假依赖 get_current_user_id 废弃）|
-| B4 4 条 GET 读（含 OAuth connect/callback）| ⭐ **需 @pm 特别裁定**：OAuth 回跳无 Authorization 头，强制鉴权会破坏流程；建议 connect/callback 保持公开（或一次性 token），status/sites 可强制 |
+| B4 4 条 GET 读（含 OAuth connect/callback）| **需 @pm 特别裁定**：OAuth 回跳无 Authorization 头，强制鉴权会破坏流程；建议 connect/callback 保持公开（或一次性 token），status/sites 可强制 |
 | 假依赖 `get_current_user_id`（gsc_auth.py:58）| 建议随 B4 一并废弃（恒返回 1 = 匿名即默认用户，读操作也有越权面）|
 
 ## 5. 零风险自证
