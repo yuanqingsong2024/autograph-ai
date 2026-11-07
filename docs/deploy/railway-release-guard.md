@@ -64,8 +64,10 @@ RDG-01 指出的 (b) 两大缺陷做了加固：
 bash backend/scripts/tests/test_railway_release.sh
 ```
 
-覆盖：①无 Railway 变量（本地互锁 dry-run）②production ③staging 跳过 ④strict 缺失名
-⑤strict 未知名 ⑥production + --dry-run。全程注入桩 `ALEMBIC_BIN`，**不连生产库、不调真实
+覆盖：①无 Railway 变量（本地互锁 dry-run，含 `--check`）②production + release 执行迁移
+③production + develop 被分支闸门拦截（exit 6）④production + 缺 `RAILWAY_GIT_BRANCH`（exit 5）
+⑤`RAILWAY_BRANCH_GATE=off` 回滚开关恢复旧行为 ⑥staging 跳过 ⑦/⑧strict 缺名/未知名（exit 3/4）
+⑨/⑩白名单覆盖 `release,hotfix` 的拦截与放行 ⑪production + `--dry-run`。全程注入桩 `ALEMBIC_BIN`，**不连生产库、不调真实
 alembic**。执行后也会在仓库根跑一次 `bash backend/scripts/railway_release.sh --check` 验证
 本地互锁（本机无 Railway 变量 ⇒ 必为 dry-run）。
 
@@ -74,6 +76,35 @@ alembic**。执行后也会在仓库根跑一次 `bash backend/scripts/railway_r
 | 变量 | 来源 | 用途 |
 |---|---|---|
 | `RAILWAY_ENVIRONMENT_NAME` | docs.railway.com/variables/reference | 判环境唯一依据 |
-| `RAILWAY_GIT_BRANCH` / `RAILWAY_GIT_COMMIT_SHA` | git 集成注入（RDG-01 §7.3） | 日志留痕 |
+| `RAILWAY_GIT_BRANCH` / `RAILWAY_GIT_COMMIT_SHA` | git 集成注入（官方："provided if the deploy originated from a GitHub trigger"） | 分支闸门判定 + 日志留痕 |
+| `RAILWAY_RELEASE_BRANCHES` | 项目变量（可选） | 发布分支白名单，默认 `release` |
+| `RAILWAY_BRANCH_GATE` | 项目变量（可选） | `enforce`（默认）/ `off`（回滚开关） |
+| `RAILWAY_BRANCH_GATE_MISSING` | 项目变量（可选） | `block`（默认）/ `allow`（缺分支变量时应急放行） |
 | `DATABASE_TYPE` / `DATABASE_URL` | 项目变量 | 脱敏打印 + 陷阱告警 |
 | `ALEMBIC_BIN` 等 | 本脚本测试钩子 | 测试注入桩，勿用于生产 |
+
+## 7. 分支闸门（RAIL-GUARD-01 · 2026-11-07 加固）
+
+RDG-02 版守卫只按环境名判定，**任何分支**推到生产都会执行 `alembic upgrade head`。本版在
+「需要迁移」的判定之后追加一层分支闸门：
+
+| 条件（第一层已判定为「需要迁移」） | 结果 |
+|---|---|
+| `RAILWAY_BRANCH_GATE=off` | 不检查分支（回滚开关，等同加固前行为） |
+| `RAILWAY_GIT_BRANCH` 为空且 `RAILWAY_BRANCH_GATE_MISSING=allow` | 告警放行（应急，fail-open） |
+| `RAILWAY_GIT_BRANCH` 为空（默认 `block`） | 拒绝迁移，退出码 5（阻塞部署，fail-closed） |
+| `RAILWAY_GIT_BRANCH` ∉ `RAILWAY_RELEASE_BRANCHES` | 拒绝迁移，退出码 6（阻塞部署） |
+| `RAILWAY_GIT_BRANCH` ∈ 白名单 | 执行迁移 |
+
+要点：
+
+- 闸门覆盖范围 = **所有最终判定为「需要迁移」的路径**（生产名单 + legacy 兜底兜到的
+  缺失/未知环境名）；`skip`（非生产）路径不受影响。
+- 白名单按逗号/空格分隔，默认 `release`；分支值先去掉 `refs/heads/`、`origin/` 前缀再比较。
+- 非零退出码在 Railway pre-deploy 阶段表示「部署不继续」（官方 pre-deploy 文档：
+  "If your command fails, it will not be retried and the deployment will not proceed."）。
+- 本地互锁优先：无任何 Railway 注入变量时仍强制 dry-run；此时闸门结论只打印告警，不置非零退出码。
+- **回滚**：面板设置 `RAILWAY_BRANCH_GATE=off` 立即恢复加固前行为，无需回滚代码；或在代码侧
+  `git revert` 本次提交。
+- 面板侧仍需用户动作：把生产服务 **Trigger Branch 改为 `release`**（本脚本不能替代该操作），
+  并确认部署日志里 `RAILWAY_GIT_BRANCH` 的实际取值。
