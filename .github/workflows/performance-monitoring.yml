@@ -10,6 +10,7 @@ on:
       - 'frontend/vite.config.js'
       - 'frontend/package.json'
       - 'frontend/scripts/monitor-performance.js'
+      - 'frontend/performance-budget.json'
       - 'frontend/.lighthouserc.cjs'
   pull_request:
     branches:
@@ -19,6 +20,8 @@ on:
       - 'frontend/src/styles/**'
       - 'frontend/vite.config.js'
       - 'frontend/package.json'
+      - 'frontend/scripts/monitor-performance.js'
+      - 'frontend/performance-budget.json'
   workflow_dispatch:
   schedule:
     # Run daily at 2 AM UTC
@@ -188,6 +191,8 @@ jobs:
             
             if [ "$VIOLATIONS" -gt 0 ]; then
               echo "Performance budget violations detected"
+              echo "以下为具体违规项（预算唯一真值源：frontend/performance-budget.json）："
+              jq -r '.results[]?.violations? // [] | .[] | "- \(.metric): actual=\(.actual) budget=\(.budget)\(if .detail then " (" + .detail + ")" else "" end)"' "$REPORT_FILE"
               exit 1
             fi
           fi

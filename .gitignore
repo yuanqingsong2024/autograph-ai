@@ -127,3 +127,6 @@ frontend/dist-electron
 
 # GSC OAuth 测试/运行残留（真实凭据，绝不入库）
 .gsc_token*.json
+
+# 性能监控 CI 产物（monitor-performance.js 输出，属于运行产物不是源码）
+frontend/performance-reports/
