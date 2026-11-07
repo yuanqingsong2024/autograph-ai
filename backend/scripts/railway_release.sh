@@ -8,21 +8,28 @@
 #   非生产环境）都会跑迁移。本脚本把「是否执行迁移」改为按 Railway 注入的
 #   环境变量判断，避免非生产环境误触发数据库迁移。
 #
-# 判定模型（可核对，见同目录文档 docs/deploy/railway-release-guard.md）：
-#   - 判定依据变量：RAILWAY_ENVIRONMENT_NAME
-#     （官方变量参考 https://docs.railway.com/variables/reference
-#      "The environment name of the service instance"，RDG-01 §7.3 已核实；
-#      不用 RAILWAY_ENVIRONMENT —— 官方未在变量参考表给出明确取值语义）
-#   - RAILWAY_ENVIRONMENT_NAME ∈ PROD_ENVS     ⇒ 执行迁移（生产语义与现状一致）
-#   - RAILWAY_ENVIRONMENT_NAME ∈ NON_PROD_ENVS ⇒ 跳过迁移（仅记录，不阻塞部署）
-#   - RAILWAY_ENVIRONMENT_NAME 缺失或不在名单内：
-#       legacy 模式（默认）⇒ 按历史行为执行迁移 + 大声告警（不改变生产语义，
-#                            不产生 RDG-01 担心的「生产静默跳过迁移」）
-#       strict 模式        ⇒ 拒绝执行并报可读错误（退出码 3/4）
-#   - 本地安全互锁：若所有 Railway 运行时注入变量（RAILWAY_ENVIRONMENT_NAME /
-#     RAILWAY_ENVIRONMENT_ID / RAILWAY_PROJECT_ID / RAILWAY_SERVICE_ID /
-#     RAILWAY_DEPLOYMENT_ID）均未设置，判定为「非 Railway 运行时」，
-#     强制 dry-run，绝不执行迁移。
+# 加固（RAIL-GUARD-01 · 2026-11-07）：仅按环境名判定存在致命缺口 ——
+#   只要触发器把「任意分支」（例如 develop）推上生产，脚本就会执行生产迁移。
+#   因此新增「分支闸门」：生产语义下的迁移还要求 RAILWAY_GIT_BRANCH ∈ 发布
+#   白名单，否则 fail-closed（拒绝迁移 + 非零退出码阻塞部署）。
+#
+# 判定模型（可核对，见 docs/deploy/railway-release-guard.md）：
+#   - 依据变量：RAILWAY_ENVIRONMENT_NAME（"The environment name of the
+#     service instance"，官方 https://docs.railway.com/variables/reference）
+#     与 RAILWAY_GIT_BRANCH（"The branch that triggered the deployment"）。
+#   - 第一层（环境）：RAILWAY_ENVIRONMENT_NAME ∈ PROD_ENVS     ⇒ 需要迁移
+#                     RAILWAY_ENVIRONMENT_NAME ∈ NON_PROD_ENVS ⇒ 跳过（exit 0）
+#                     缺失或未知名：legacy 模式 ⇒ 按历史行为「需要迁移」+ 告警
+#                                   strict 模式 ⇒ 拒绝（exit 3 / 4）
+#   - 第二层（分支闸门，仅对「需要迁移」的判定生效）：
+#                     RAILWAY_BRANCH_GATE=off          ⇒ 不检查（回滚开关）
+#                     RAILWAY_GIT_BRANCH 为空          ⇒ block（exit 5）
+#                     RAILWAY_GIT_BRANCH ∉ 白名单      ⇒ block（exit 6）
+#                     RAILWAY_GIT_BRANCH ∈ 白名单      ⇒ 执行迁移
+#   - 分支闸门的覆盖范围 = 所有最终判定为「需要迁移」的路径（生产名单 + legacy
+#     兜底兜到的缺失/未知环境名），因为「执行迁移」才是风险动作本身。
+#   - 本地安全互锁：若所有 Railway 运行时注入变量均未设置，判定为「非 Railway
+#     运行时」，强制 dry-run，绝不执行迁移；此时分支闸门只做提示不置非零退出码。
 #
 # 使用：
 #   bash backend/scripts/railway_release.sh            # 按判定执行（Railway 内）
@@ -30,14 +37,23 @@
 #   bash backend/scripts/railway_release.sh --check    # 同 --dry-run（只读自查）
 #   bash backend/scripts/railway_release.sh --help
 #
-# 可覆盖变量（测试注入用，勿在生产设置）：
-#   ALEMBIC_BIN           默认为 alembic，测试可注入桩
-#   RAILWAY_RELEASE_MODE  legacy（默认）| strict
-#   RAILWAY_PROD_ENVS     逗号/空格分隔的「生产环境名」名单，默认 production
-#   RAILWAY_NON_PROD_ENVS 逗号/空格分隔的「非生产环境名」名单
-#                         默认 "staging develop dev preview test qa"
-#   RAILWAY_RELEASE_FORCE_EXECUTE=1  仅当同时存在一个及以上 Railway 注入变量
-#                          时允许真正执行（跳过 --dry-run 的本地互锁；默认关闭）
+# 退出码：
+#   0 = 跳过迁移 / dry-run / 分支闸门通过且迁移成功
+#   2 = 参数错误        3 = strict 模式缺环境名    4 = strict 模式未知环境名
+#   5 = 分支闸门拦截：RAILWAY_GIT_BRANCH 缺失（fail-closed）
+#   6 = 分支闸门拦截：分支不在发布白名单（fail-closed）
+#
+# 可覆盖变量（测试注入用，勿在生产随意设置）：
+#   ALEMBIC_BIN                 默认为 alembic，测试可注入桩
+#   RAILWAY_RELEASE_MODE        legacy（默认）| strict —— 只影响「环境名缺失/未知」的处置
+#   RAILWAY_PROD_ENVS           逗号/空格分隔的「生产环境名」名单，默认 production
+#   RAILWAY_NON_PROD_ENVS       逗号/空格分隔的「非生产环境名」名单
+#                               默认 "staging develop dev preview test qa"
+#   RAILWAY_RELEASE_BRANCHES    发布分支白名单（逗号/空格分隔），默认 release
+#   RAILWAY_BRANCH_GATE         enforce（默认）| off —— off 完全恢复旧行为（回滚开关）
+#   RAILWAY_BRANCH_GATE_MISSING block（默认）| allow —— 仅控制「分支变量缺失」一档
+#                               的处置；allow 用于面板确实不注入该变量时的应急放行
+#   RAILWAY_RELEASE_FORCE_EXECUTE=1  历史遗留开关；本地互锁优先，仍保持 dry-run
 #
 # 已知陷阱（RDG-01 §1.9）说明：env.py 侧「DATABASE_TYPE 默认 sqlite 导致
 # DATABASE_URL 被忽略」的历史缺陷已由 resolve_db_url 修复，迁移链路不再依赖
@@ -52,8 +68,30 @@ ALEMBIC_BIN="${ALEMBIC_BIN:-alembic}"
 MODE="${RAILWAY_RELEASE_MODE:-legacy}"
 PROD_ENVS="${RAILWAY_PROD_ENVS:-production}"
 NON_PROD_ENVS="${RAILWAY_NON_PROD_ENVS:-staging develop dev preview test qa}"
+BRANCH_GATE="${RAILWAY_BRANCH_GATE:-enforce}"
+BRANCH_GATE_MISSING="${RAILWAY_BRANCH_GATE_MISSING:-block}"
+
+# 发布白名单：显式设置（含显式设为空）优先，未设置则默认 release。
+if [ -n "${RAILWAY_RELEASE_BRANCHES+x}" ]; then
+  RELEASE_BRANCHES_RAW="$RAILWAY_RELEASE_BRANCHES"
+else
+  RELEASE_BRANCHES_RAW="release"
+fi
+# 逗号/空白统一成单空格分隔，便于 in_list 按词比较。
+RELEASE_BRANCHES=$(printf '%s' "$RELEASE_BRANCHES_RAW" | tr ',' ' ' | tr -s '[:space:]' ' ')
+RELEASE_BRANCHES="${RELEASE_BRANCHES# }"
+RELEASE_BRANCHES="${RELEASE_BRANCHES% }"
+
+# 分支值归一化：容忍 refs/heads/ 与 origin/ 前缀（日志/面板可能带前缀）。
+BRANCH_RAW="${RAILWAY_GIT_BRANCH:-}"
+BRANCH="${BRANCH_RAW#refs/heads/}"
+BRANCH="${BRANCH#origin/}"
+
 DRY_RUN=0
 CHECK=0
+LOCAL_ONLY=0
+DECISION=""
+GATE="pass"
 
 log()  { printf '[railway-release] %s\n' "$*"; }
 warn() { printf '[railway-release][WARN]  %s\n' "$*" >&2; }
@@ -63,9 +101,12 @@ usage() {
   cat <<'EOF'
 用法: railway_release.sh [--check|--dry-run|--help]
 
-判定并（在 Railway 运行时内）按环境执行 alembic 迁移。
+判定并（在 Railway 运行时内）按环境与分支执行 alembic 迁移。
   --check / --dry-run  只打印判定与环境自查，不执行迁移
   --help               显示本帮助
+
+退出码: 0 跳过/dry-run/迁移成功; 2 参数错误; 3 strict 缺环境名;
+        4 strict 未知环境名; 5 分支变量缺失被闸门拦截; 6 分支不在白名单被闸门拦截
 EOF
 }
 
@@ -83,7 +124,7 @@ for arg in "$@"; do
 done
 
 # ---------- 可读失败信息：哪一行失败 / 哪个环境 / 哪个分支 / 决策 ----------
-trap 'err "脚本失败于第 ${LINENO} 行（mode=${MODE}, env=${RAILWAY_ENVIRONMENT_NAME:-<unset>}, branch=${RAILWAY_GIT_BRANCH:-<unset>}, decision=${DECISION:-n/a}）；未完成迁移" ' ERR
+trap 'err "脚本失败于第 ${LINENO} 行（mode=${MODE}, gate=${BRANCH_GATE}, env=${RAILWAY_ENVIRONMENT_NAME:-<unset>}, branch=${RAILWAY_GIT_BRANCH:-<unset>}, decision=${DECISION:-n/a}, gate_result=${GATE:-n/a}）；未完成迁移" ' ERR
 
 # ---------- 工具函数 ----------
 in_list() { # in_list needle "a b c" → 0/1（按空格分词比较）
@@ -109,9 +150,11 @@ print_envs() {
   log "  RAILWAY_ENVIRONMENT_NAME = ${RAILWAY_ENVIRONMENT_NAME:-<unset>}"
   log "  RAILWAY_PROJECT_NAME     = ${RAILWAY_PROJECT_NAME:-<unset>}"
   log "  RAILWAY_SERVICE_NAME     = ${RAILWAY_SERVICE_NAME:-<unset>}"
-  log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}"
+  log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}${BRANCH:+（归一化: $BRANCH）}"
   log "  RAILWAY_GIT_COMMIT_SHA   = ${RAILWAY_GIT_COMMIT_SHA:-<unset>}"
   log "  RAILWAY_RELEASE_MODE     = ${MODE} (RAILWAY_RELEASE_MODE)"
+  log "  发布分支白名单           = ${RELEASE_BRANCHES:-<empty>} (RAILWAY_RELEASE_BRANCHES)"
+  log "  RAILWAY_BRANCH_GATE      = ${BRANCH_GATE}（缺分支处置=${BRANCH_GATE_MISSING}）"
 }
 
 # ---------- 库目标脱敏检查（只打印类型前缀，绝不打印连接串） ----------
@@ -140,6 +183,7 @@ print_db_target() {
 
 # ---------- 本地安全互锁：非 Railway 运行时强制 dry-run ----------
 if ! any_railway_var_set; then
+  LOCAL_ONLY=1
   warn "未检测到任何 Railway 运行时注入变量"
   warn "  （RAILWAY_ENVIRONMENT_NAME / RAILWAY_ENVIRONMENT_ID / RAILWAY_PROJECT_ID / RAILWAY_SERVICE_ID / RAILWAY_DEPLOYMENT_ID 均未设置）。"
   warn "  判定为本地/非 Railway 运行时，强制 dry-run —— 本次绝不执行迁移。"
@@ -152,18 +196,24 @@ fi
 print_envs
 print_db_target
 
-# ---------- 决策 ----------
-DECISION=""
+# 白名单为空的兜底：显式清空会被解释为「无任何分支可迁移」，极易误阻塞，改为
+# 回落到默认 release 并大声告警（fail-closed 的是「分支不在白名单」，不是白名单本身失效）。
+if [ -z "$RELEASE_BRANCHES" ]; then
+  warn "RAILWAY_RELEASE_BRANCHES 归一化后为空（收到 '${RELEASE_BRANCHES_RAW}'）；回落到默认白名单 'release'。"
+  RELEASE_BRANCHES="release"
+fi
+
+# ---------- 第一层决策：环境 ----------
 ENV_NAME="${RAILWAY_ENVIRONMENT_NAME:-}"
 
 if [ -z "$ENV_NAME" ]; then
-  log "  RAILWAY_ENVIRONMENT_NAME=<unset>（branch=${RAILWAY_GIT_BRANCH:-<unset>}）"
+  log "  RAILWAY_ENVIRONMENT_NAME=<unset>（branch=${BRANCH:-<unset>}）"
   if [ "$MODE" = "strict" ]; then
     err "未取到 Railway 官方注入变量 RAILWAY_ENVIRONMENT_NAME（参考 https://docs.railway.com/variables/reference ）；"
-    err "strict 模式下拒绝执行迁移，避免环境判定失配。branch=${RAILWAY_GIT_BRANCH:-<unset>}"
+    err "strict 模式下拒绝执行迁移，避免环境判定失配。branch=${BRANCH:-<unset>}"
     exit 3
   fi
-  warn "未取到 RAILWAY_ENVIRONMENT_NAME；legacy 模式按历史行为继续执行迁移（不改变生产语义），"
+  warn "未取到 RAILWAY_ENVIRONMENT_NAME；legacy 模式按历史行为继续走「需要迁移」判定，"
   warn " 并请到面板/部署日志核对该变量的实际取值（RDG-01 §3.4）。"
   DECISION="migrate"
 elif in_list "$ENV_NAME" "$PROD_ENVS"; then
@@ -175,26 +225,66 @@ elif in_list "$ENV_NAME" "$NON_PROD_ENVS"; then
 else
   log "  环境名 '$ENV_NAME' 不在生产名单（${PROD_ENVS}），也不在非生产名单（${NON_PROD_ENVS}）"
   if [ "$MODE" = "strict" ]; then
-    err "strict 模式下未知环境名 '$ENV_NAME'，拒绝执行迁移（宁可阻塞部署，不做静默跳过）。branch=${RAILWAY_GIT_BRANCH:-<unset>}"
+    err "strict 模式下未知环境名 '$ENV_NAME'，拒绝执行迁移（宁可阻塞部署，不做静默跳过）。branch=${BRANCH:-<unset>}"
     exit 4
   fi
-  warn "legacy 模式下未知环境名按历史行为执行迁移（不改变生产语义）；若这是非生产环境，请把它加入 RAILWAY_NON_PROD_ENVS。"
+  warn "legacy 模式下未知环境名按历史行为走「需要迁移」判定（不改变生产语义）；若这是非生产环境，请把它加入 RAILWAY_NON_PROD_ENVS。"
   DECISION="migrate"
 fi
 
-# ---------- 执行 ----------
+# ---------- 执行前早退：非生产跳过 ----------
 if [ "$DECISION" = "skip" ]; then
   log "决策=skip：环境 '$ENV_NAME' 判定为非生产，跳过数据库迁移（仅记录，不阻塞部署）。"
   exit 0
 fi
 
+# ---------- 第二层决策：分支闸门（仅对「需要迁移」） ----------
+GATE="pass"
+if [ "$BRANCH_GATE" = "off" ]; then
+  warn "分支闸门已关闭（RAILWAY_BRANCH_GATE=off）：不检查分支，等同加固前的历史行为。"
+elif [ -z "$BRANCH" ]; then
+  if [ "$BRANCH_GATE_MISSING" = "allow" ]; then
+    warn "RAILWAY_GIT_BRANCH 未注入（RAILWAY_BRANCH_GATE_MISSING=allow ⇒ 应急放行，fail-open）：本次按历史行为继续。"
+  else
+    GATE="block-missing"
+  fi
+elif in_list "$BRANCH" "$RELEASE_BRANCHES"; then
+  log "分支闸门通过：branch '$BRANCH' ∈ 发布白名单（${RELEASE_BRANCHES}）"
+else
+  GATE="block-branch"
+fi
+
+if [ "$GATE" != "pass" ]; then
+  err "分支闸门拒绝执行迁移（fail-closed，阻塞本次部署）。"
+  err "  判定到的环境名 : ${ENV_NAME:-<unset>}"
+  err "  判定到的分支   : ${BRANCH:-<unset>}"
+  err "  发布白名单     : ${RELEASE_BRANCHES}（来自 RAILWAY_RELEASE_BRANCHES）"
+  if [ "$GATE" = "block-missing" ]; then
+    err "  缺失项         : RAILWAY_GIT_BRANCH 未注入 —— 无法证明本次部署来自发布分支"
+  else
+    err "  不符项         : RAILWAY_GIT_BRANCH=${BRANCH} 不在发布白名单内"
+  fi
+  err "  处置：① 面板把该服务 Trigger Branch 改为发布分支（默认 release），并让发布分支承载迁移；"
+  err "       ② 如确有多个发布分支，在面板设置 RAILWAY_RELEASE_BRANCHES=release,hotfix 覆盖白名单；"
+  err "       ③ 应急回滚：设置 RAILWAY_BRANCH_GATE=off 恢复旧行为（生产迁移照旧执行，风险自担）。"
+  err "  说明：前置脚本未执行 alembic，数据库未被改动。"
+  if [ "$LOCAL_ONLY" -eq 1 ]; then
+    warn "本地安全互锁优先：本次为非 Railway 运行时的自查，闸门结论仅提示，不置非零退出码（仍绝不执行迁移）。"
+  elif [ "$GATE" = "block-missing" ]; then
+    exit 5
+  else
+    exit 6
+  fi
+fi
+
+# ---------- 执行 ----------
 if [ "$DRY_RUN" -eq 1 ]; then
   log "决策=migrate，但处于 dry-run/check 模式：本次未执行迁移。"
   log "  将执行的命令（未运行）：(cd backend && ${ALEMBIC_BIN} upgrade head)"
   exit 0
 fi
 
-log "决策=migrate：开始执行数据库迁移（行为与历史 releaseCommand 一致）。"
+log "决策=migrate：开始执行数据库迁移（分支 '${BRANCH}' 已通过闸门）。"
 cd "$BACKEND_DIR"
 "$ALEMBIC_BIN" upgrade head
 log "数据库迁移执行完成（exit=0）。"
