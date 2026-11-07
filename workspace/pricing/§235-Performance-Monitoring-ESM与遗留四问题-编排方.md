@@ -1,0 +1,290 @@
+# §235 · Performance Monitoring ESM 冲突与四项遗留问题 · 编排方落档
+
+- 落档时间：2026-11-07 13:40 +0800
+- 编排方：凌霄（orchestrator）
+- 基线 SHA：`c721bec7`（= `origin/develop` tip，GitHub/Gitee 一致，已用 `git ls-remote` 双向确认）
+- 仓库：`/Volumes/software/new-code/autograph-pricing`（主编排仓）
+
+---
+
+## 一、本轮四项遗留问题的状态判定（取数时刻：2026-11-07 13:30–13:42）
+
+| # | 问题 | 判定 | 依据 |
+|---|---|---|---|
+| 1 | Performance Monitoring 红 | **根因已确认，可修** | `performance-monitoring` 在 develop 连续 5 次失败；根因 = `frontend/package.json` 的 `"type": "module"` 与 `frontend/scripts/` 4 个 CommonJS 脚本冲突 |
+| 2 | Railway 生产守卫策略 | **可做代码侧加固**；面板侧仍需用户操作 | 守卫当前**不检查分支**，任何分支推生产都会迁移 |
+| 3 | P3 外部信息（4 项） | **仍阻塞**，不可自证 | 本机 `railway status` → `Unauthorized`，无 `RAILWAY_TOKEN` |
+| 4 | citation 无上界清理 | **缺陷真实存在**，可修 | 直接数据库探针已证污染 |
+
+---
+
+## 二、问题 1 详证：Performance Monitoring 连续 5 红
+
+### 2.1 CI 失败序列（`gh run list --workflow=performance-monitoring.yml`）
+
+| run id | 创建时间 | 分支 | 结论 |
+|---|---|---|---|
+| `41418326063` | 2026-11-02 | develop | failure |
+| `41609640572` | 2026-11-03 | develop | failure |
+| `41802683125` | 2026-11-04 | develop | failure |
+| `42000794781` | 2026-11-05 | develop | failure |
+| `42192586137` | 2026-11-06 | develop | failure |
+
+### 2.2 红点原文（run `42192586137`，job `Performance Metrics`，日志落盘 `cache/scratch/perf_full.log`）
+
+```
+##[group]Run node scripts/monitor-performance.js
+file:///home/runner/work/autograph-ai/autograph-ai/frontend/scripts/monitor-performance.js:3
+const fs = require('fs')
+           ^
+ReferenceError: require is not defined in ES module scope, you can use import instead
+This file is being treated as an ES module because it has a '.js' file extension and
+'/home/runner/work/autograph-ai/autograph-ai/frontend/package.json' contains
+Node.js v22.12.0
+##[error]Process completed with exit code 1.
+```
+
+后续 `actions/upload-artifact@v4` 报 `No files were found with the provided path`（因脚本崩溃，未产出 `performance-reports/`）。
+
+### 2.3 编排方本地实跑（Node v22.22.1，`cd frontend && node scripts/<name>.js`）
+
+**注意**：此处纠正了上一轮的错误定位——红点不在 `Validate monitoring inputs`，而在 `Run node scripts/monitor-performance.js` 这一步；且**受影响的不止 1 个脚本**。
+
+| 脚本 | 行数 | require 目标 | `__dirname` | `module.exports` | 实跑 RC | 报错 |
+|---|---|---|---|---|---|---|
+| `frontend/scripts/build-optimize.js` | 515 | `fs`,`path`,`child_process` | 0 | 1 | **1** | `ReferenceError: require is not defined` |
+| `frontend/scripts/optimization-tracker.js` | 87 | `fs`,`path` | 0 | 1 | **1** | 同上 |
+| `frontend/scripts/replace-console-log.js` | 182 | `fs`,`path` | 1 | 0 | **1** | 同上 |
+| `frontend/scripts/monitor-performance.js` | 48 | `fs`,`path`,`@playwright/test` | 1 | 0 | **1** | 同上 |
+
+不受影响（无 `require`）：`css-code-split-config.js`、`optimize-build.js`、`settings-probe.mjs`、`theme-qa.mjs`、`verify-theme-contract.mjs`。
+
+### 2.4 真实调用点（全仓排除 `.mimosa` 后仅 2 处）
+
+- `frontend/package.json:22` → `"build:optimize": "node scripts/build-optimize.js"`
+- `.github/workflows/performance-monitoring.yml:110/111/145` → `test -f` / `node --check` / `node scripts/monitor-performance.js`
+
+### 2.5 修复方向裁决
+
+**统一转 ESM**（`import`/`export`；`__dirname` 用 `fileURLToPath(import.meta.url)` 推导），**不**采用 `frontend/scripts/package.json` 写 `{"type":"commonjs"}`——后者会让该目录内任何新增 ESM 脚本再次踩坑，且与仓库「统一 ESM」方向相反。
+
+---
+
+## 三、问题 4 详证：citation 测试无上界清理
+
+`backend/tests/api/test_citation_single_platform_free.py`：
+
+```python
+_ID_BASE = 997_900_000
+...
+DELETE FROM citation_tracks WHERE user_id >= ?          # 无上界
+DELETE FROM quota_usage WHERE subject_id >= ?          # 无上界
+DELETE FROM organization_members WHERE user_id >= ?     # 无上界
+DELETE FROM users WHERE id >= ?                        # 无上界
+DELETE FROM organizations WHERE id >= ?                # 无上界
+```
+
+全仓扫描 `backend/tests/` 的 `DELETE FROM .* id >=`：**只有本文件这 5 处无上界**，其余全部带 `AND id < ?`（范例：`test_p1b_org_unification.py:41/45/49`、`test_p1b_quota_usage.py:61`）。
+
+受影响的其它测试号段（会被本文件的无上界清理扫掉）：
+- `backend/tests/unit/test_p1a_frozen_state.py` → `998_300_xxx`
+- `backend/tests/unit/test_month_window_boundary.py` → `998_400_xxx`
+- `backend/tests/unit/test_g203_sqlite_dict_order.py` → `998_400_1xx`
+
+编排方已用直接数据库探针实证：`997_900_001` 被扫掉（True）、`997_400_001` 不受影响（True）。
+
+**裁决**：采用「保留 `997_900_000` 起点 + 加上界」，**不**换号段——因为 `997_950_xxx > 997_900_000`，仍落在无上界范围内。
+
+---
+
+## 四、问题 2 详证：Railway 生产守卫缺分支闸门
+
+现守卫 `backend/scripts/railway_release.sh` 的判定链只按 `RAILWAY_ENVIRONMENT_NAME` 判环境，**不检查分支** ⇒ 任何分支推到生产都会执行 `alembic upgrade head`。`legacy` 模式下「变量缺失」「未知环境名」均判为 `migrate`（fail-open）。
+
+编排方已于 2026-11-07 实取官方变量参考（`https://docs.railway.com/variables/reference`），确认存在：`RAILWAY_ENVIRONMENT_NAME`（"The environment name of the service instance"）、`RAILWAY_GIT_BRANCH`（"The branch that triggered the deployment"）、`RAILWAY_ENVIRONMENT_ID`、`RAILWAY_PROJECT_ID`、`RAILWAY_SERVICE_ID`、`RAILWAY_DEPLOYMENT_ID`、`RAILWAY_GIT_COMMIT_SHA`。
+
+**裁决**：生产 + 分支 ∉ 白名单（默认 `release`）⇒ **拒绝迁移并非零退出阻塞部署**（fail-closed）。非生产环境维持跳过、不阻塞。
+
+⚠️ 未解事实：`RAILWAY_GIT_BRANCH` 在 releaseCommand（pre-deploy）阶段是否可得，官方文档未明确界定；已列入 RAIL-GUARD-01 的阻塞上报项，**不得臆造**。
+
+**代码侧加固不能替代面板动作**：用户在 Railway 面板把生产 Trigger Branch 改为 `release` 这一步仍需用户完成（RDB-02 卡 `t_b006a66d` 仍 blocked，闸门为「林辰二次通知 + 用户在场」）。
+
+---
+
+## 五、问题 3 详证：P3 外部信息仍阻塞
+
+本机 `railway status` → `Unauthorized`；`RAILWAY_TOKEN` / `RAILWAY_API_TOKEN` / `RAILWAY_API_KEY` 均未设置；`~/.railway/` 下无可用 config。
+
+因此以下 4 项**本机无法自证**，一律不得臆造：
+
+1. 真实生产 `DATABASE_URL`（值：`[REDACTED]`）
+2. 只读核验授权
+3. Railway 实际部署分支名
+4. 该分支的迁移清单与生产库当前 `alembic_version`
+
+已核实的替代事实：`backend/alembic/versions/` 自合流以来**零差异**，当前 head = `p1b_saved_keywords_org_v1`；`backend/.env.production` 被跟踪但检查为占位值。
+
+---
+
+## 六、本轮派单（三张卡，均含 5 字段模板，均已 running）
+
+| 卡 id | 标题 | 执行方 | worktree / 分支 |
+|---|---|---|---|
+| `t_80690b57` | FRONT-ESM-01 · 修复 frontend/scripts 4 个 CommonJS 脚本与 type:module 冲突 | frontend | `/Volumes/software/new-code/autograph-fix-esm` / `fix/frontend-esm-scripts-20261107` |
+| `t_7c976619` | TEST-IDRANGE-01 · citation 测试无上界清理改有上界区间 | backend | `/Volumes/software/new-code/autograph-fix-idrange` / `fix/test-idrange-cleanup-20261107` |
+| `t_5a7f64cd` | RAIL-GUARD-01 · Railway 生产迁移守卫加分支闸门 | backend | `/Volumes/software/new-code/autograph-fix-railway` / `fix/railway-guard-branch-gate-20261107` |
+
+三卡共同要求：必须实跑证据 + **变异验证**（证明用例对缺陷有鉴别力）+ 只 `git add` 本卡路径（禁 `git add .`/`-A`/`commit -a`/`amend` 夹带）+ 产出报告落盘 + 明确声明「未合并 develop、未推远端」。
+
+---
+
+## 七、编排方待办（卡片完成后由编排方执行）
+
+1. 三卡产出复核（读报告原文 + 核 commit + 核工作区干净）
+2. 合并到 `develop` 前先核 `backend/alembic/versions/` 零差异（RAIL-GUARD-01 不得新增迁移）
+3. 先推特性分支跑真实 CI（沿用 §234 策略：特性分支 CI 全绿后再合 develop）
+4. 合 develop 后核 `performance-monitoring` 由红转绿（判据：该 workflow 自身 run 的 conclusion，非其它 workflow）
+5. 核 `develop` 上 `ci.yml` 五 job 仍全绿
+6. 写回执并 `notify-linchen.sh` 推送林辰
+
+
+---
+
+## 八、2026-11-07 15:20 编排方复核与第二轮派单（三张执行卡已 done）
+
+### 8.1 编排方独立复核结论（逐项实跑，非读报告自述）
+
+| 卡 | 独立复核方式 | 结论 |
+|---|---|---|
+| `t_80690b57` ESM | 在合流 worktree 逐个跑 4 个脚本 + `node --check`；起 preview server 复跑 `monitor-performance.js` | ESM `ReferenceError` 消失；ESM 崩溃已修 |
+| `t_7c976619` 号段 | 直接数据库探针（非读测试自述） | 12/12 哨兵存活；变异后 12→0（有鉴别力） |
+| `t_5a7f64cd` Railway | 在合流 worktree 独立跑 `bash backend/scripts/tests/test_railway_release.sh` | RC=0，全部用例通过 |
+| `t_9952cc3a` 预算裁决 | 读裁决原文 | 5 条裁决齐全，无未替换占位符 |
+
+**编排方纠正的一处自身错误**：`t_5a7f64cd` 首版报告残留 `{{MUTANT}}`/`{{ROLLBACK}}`/`{{EMERGENCY}}`/`{{SELFTEST}}` 四个未替换占位符 ⇒ 判定报告不合格，已要求 worker 补齐真实输出后重提交（现已补齐，占位符归零）。
+
+### 8.2 合流 worktree 的真实拦截（未随报告带走）
+
+合流后 `git status` 出现 20 个 `frontend/src/**` 文件被改（每文件 +3/−1）。逐行核为 `frontend/scripts/replace-console-log.js` 实跑副作用（`console.*` → `createLogger`）——**属业务改写，不在本轮任何卡范围内**。编排方已 `git checkout -- frontend/src/` 回滚，并复核 `git diff --stat HEAD -- frontend/src/` 为零差异。
+
+⚠️ 该副作用已写入 `t_82c6389e` 卡片边界条款（若 worker 跑了该脚本，必须回滚并写明）。
+
+### 8.3 性能预算裁决（PM `t_9952cc3a`，已落盘）
+
+裁决文档：`docs/handoff/from-lingxiao/performance-budget-裁决-2026-11-07.md`（21,453 字，无占位符）。
+
+**PM 纠正了编排方与 ESM worker 的因果错误**：超限主因**不是** JS/CSS 包体积，而是**登录页 3 张图片占 2,469,028 B / 80.46%**（`login-bg.png` 1.87 MB 为最大头）。实际被加载的 14 个资源 transferSize 合计 3,068,602 B；JS+CSS 合计仅 599,574 B。
+
+| 项 | 数值 |
+|---|---|
+| 实测 transferSize（本地，PM 卡与编排方两次独立跑，逐字节相同） | 3,068,602 B |
+| 硬失败上限 `transferSizeBytes` | 3,584,000 B（3,500 KB） |
+| 告警线 `warnAtBytes` | 3,276,800 B（3,200 KB） |
+| ratchet `targetBytes` | 2,097,152 B（2,048 KB），`deadline` = 2026-12-15 |
+| loadTime 预算 | 3,000 ms（不变） |
+
+裁决要点：① 硬失败不降级为告警（否则整个体积口径只剩「Lighthouse 分数 ≥50」一条兜底）；② `performance-budget.json` 由**死配置**改为**唯一真值源**（脚本运行时读取、fail-closed exit 2、删掉从未执行的几十项预算）；③ 内置 ratchet：到期未收紧 ⇒ 门禁自动红（把「以后再说」变成「不说就红」）；④ 覆盖变量 `PERF_BUDGET_TRANSFER_BYTES` 只允许上调、必告警、**CI 的 push/schedule 内禁用**；⑤ 一套值适用全部分支，不做分支差异化。
+
+**PM 记录的 CI 侧数据缺口**：`performance-monitoring` 历史 run 全部在 ESM 阶段就崩，**从未产出过 CI 侧性能报告**，故 CI 侧 transferSize 至今**无实测**。执行卡首次跑完必须从 artifact 回读 CI 侧真实值与本地 3,068,602 B 对账；若 > 3,584,000 ⇒ **不得自行改数**，写阻塞说明并标 blocked。
+
+### 8.4 第二轮派单（两张新卡）
+
+| 卡 id | 标题 | 执行方 | worktree / 分支 |
+|---|---|---|---|
+| `t_82c6389e` | PERF-BUDGET-EXEC · 落地 PM 性能预算裁决（唯一真值源 + ratchet） | frontend | `/Volumes/software/new-code/autograph-fix-perfbudget` / `fix/perf-budget-single-source-20261107` |
+| `t_8edeb53e` | RAIL-ENV-CASE · Railway 守卫环境名大小写兼容（防误阻塞生产发布） | backend | `/Volumes/software/new-code/autograph-fix-railway` / `fix/railway-guard-branch-gate-20261107`（追加提交） |
+
+`RAIL-ENV-CASE` 的起因：官方文档确认 `RAILWAY_ENVIRONMENT_NAME` 是**用户自定义的环境名，官方不保证大小写形式**；现实现用精确字符串匹配，实测 `Production`（首字母大写）+ strict ⇒ 判为未知环境名 ⇒ exit 3/4 **误阻塞生产部署**。该卡要求环境名**大小写不敏感**、但**分支名仍大小写敏感**（git 语义），并用变异证明新增用例对环境侧敏感、对分支侧不敏感。
+
+### 8.5 顺带确认的一处真实隐患
+
+`frontend/performance-reports/` **未被 gitignore**（实测 `git status` 出现 `?? frontend/performance-reports/`）⇒ CI 产物目录可能被误提交。已并入 `t_82c6389e` 的验收项 D。
+
+### 8.6 当前状态
+
+- 三张执行卡（ESM / IDRANGE / Railway）**全部 done**，产出均已核；
+- 合流 worktree 本地验证：后端 `1411 passed / 0 failed`、P1A 门禁 `17 ✅ / 0 ❌`、typecheck 0 error、vitest 257 passed、前端 build 成功、Railway 自测 RC=0、三分支迁移链零差异；
+- **仍不可合 develop**：ESM 修好后 `Check performance budgets` 仍 RC=1（transferSize 超限），须待 `t_82c6389e` 落地 PM 裁决；
+- P3 外部信息（真实生产 `DATABASE_URL`、只读授权、实际部署分支、生产库 `alembic_version`）仍阻塞；`railway status` 本机 `Unauthorized`。
+
+
+---
+
+## 九、2026-11-07 18:10 终态：全部闭环，已合入 develop
+
+### 9.1 合入 develop 的 SHA
+
+**`6b4e5e6664ada5d21b3057915747a4558bab46e6`**（Gitee `develop` 与 GitHub `develop` 均已推，两端 SHA 一致）
+
+合流分支：`feat/merge-esm-idrange-railway-20261107`（含 4 个来源分支：ESM / IDRANGE / Railway 守卫 / PERF-BUDGET）。
+
+### 9.2 真实 CI 结论（判据＝该 workflow 自身 run 的 conclusion）
+
+| workflow | run id | 结论 | 说明 |
+|---|---|---|---|
+| CI | `42361379323`（特性分支） | **success，5/5 job 全绿** | Backend pytest / Frontend quality+build / Playwright E2E / Content SDK / PostgreSQL Alembic migrations |
+| Performance Monitoring | `42358868193`（特性分支） | **success** | 该 workflow 历史上首次转绿 |
+| CI | `42361915988`（develop） | **success，5/5 job 全绿** | |
+| **Performance Monitoring** | **`42361916060`（develop）** | **success** | **连续 8+ 天红之后首次转绿**（此前 `42356083409` 等全红） |
+
+### 9.3 CI 侧性能数据对账（补上 PM 记录的唯一缺口）
+
+PM 裁决 §一 记录：「CI 侧 transferSize 至今**无实测**」（历史 run 全在 ESM 阶段就崩）。本次首次实测：
+
+| 来源 | transferSize |
+|---|---|
+| CI（run `42358868193` 的 artifact 回读） | **3,068,602 B** |
+| 本地（PM 卡 5299 端口 / 编排方 5199 端口 / 编排方合流 worktree 5188 端口，三次独立跑） | **3,068,602 B** |
+| **差值** | **0 B（逐字节相同）** |
+
+CI 侧 breakdown：`js 444351 / css 155223 / image 2469028 / font 0 / other 0`，`loadTime 469 ms`，`violations []`。
+⇒ 与 PM 裁决的预测完全一致，**无需校准预算值**。硬上限 3,584,000 B 余量 515,398 B（+16.8%）。
+
+### 9.4 编排方独立复核（全部实跑，非读报告自述）
+
+**性能预算落地（`t_82c6389e`）**
+- fail-closed 四种情形全部 RC=2：JSON 缺失 / JSON 损坏 / 缺 `budgets.transferSizeBytes` / 覆盖值低于默认
+- 端到端：BUILD_RC=0 ⇒ MONITOR_RC=0 ⇒ 逐字复跑 workflow gate ⇒ `Total budget violations: 0`、GATE_RC=0
+- 变异验证：预算调至 1,000,000 ⇒ GATE_RC=1（命中 True）⇒ 还原 ⇒ GATE_RC=0，`git diff --exit-code` RC=0
+- 告警线场景：超 warnAtBytes 未超硬上限 ⇒ `::warning` 打印、MONITOR_RC=0、V=0
+- 覆盖变量：本地非 CI 事件允许上调且记录 `override:{from,to,by:"env"}` + 告警；`GITHUB_EVENT_NAME=push` ⇒ V=1（`overrideNotAllowedInCI`）
+- ratchet 到期（deadline=2026-11-06）⇒ V=1（`budgetReviewOverdue`）；未到期 ⇒ V=0
+- workflow `paths`：push 与 PR 均已含 `frontend/performance-budget.json` 与 `frontend/scripts/monitor-performance.js`（PR 原本连 `monitor-performance.js` 都没有 ⇒ 改预算不触发 workflow 的坑已堵）
+- jq 表达式**逐字未改**，只在 `exit 1` 前多打印违规明细
+- typecheck 0 error、vitest 257 passed
+
+**Railway 守卫（`t_5a7f64cd` + `t_8edeb53e` + 编排方补修）**
+- 独立探针 6 例全对：`Production`+strict+release ⇒ 0；`STAGING`+strict ⇒ 0(skip)；`Production`+strict+develop ⇒ 6；真未知名 ⇒ 4；缺分支 ⇒ 5；缺环境名 ⇒ 3
+- 分支名仍**大小写敏感**（实测 `RAILWAY_GIT_BRANCH=Release` ⇒ exit 6），环境名大小写不敏感
+- 自测脚本 RC=0
+
+### 9.5 编排方独立复核抓到的真实缺陷（worker 自测全绿但脚本会崩）
+
+⚠️ `railway_release.sh:179` 在 bash 3.2 + **非 C locale** 下崩溃：`BRANCH?: unbound variable`（exit 127 ⇒ 守卫逻辑完全没执行）。
+
+- 根因：`"$VAR"` 之后紧跟多字节字符时，bash 3.2 在非 C locale 把多字节字符当作变量名的一部分
+- 判别因子是 **`LC_CTYPE`**（`LC_ALL=C` 不崩、`LANG=C` 仍崩）
+- **假绿成因**：自测用 `env -i` 且未设任何 locale 变量 ⇒ 子进程 locale 落到 C ⇒ 缺陷被完全掩盖（19/19 全绿）
+- 影响面：全仓 `.sh` 用精确模式扫描 ⇒ **全仓唯一命中即此行**，且 `c721bec7` 版本不存在 ⇒ 本轮新引入
+- 修复：`$BRANCH` ⇒ `${BRANCH}`；自测补 3 条用例（⑲ 非 C locale 正常路径、⑳ 非 C locale 分支闸门拦截、㉑ 静态防护 grep）
+- 变异验证：改回 `$BRANCH` ⇒ 两条 locale 用例变红（RC=1，命中 True）；引入假违规写法 ⇒ 静态防护判红（RC=1，命中 True）；还原 ⇒ RC=0
+- 提交：`e57c7fb9`
+
+**教训（已入编排判据）**：**自测全绿 ≠ 脚本在真实环境可用**。自测用的环境必须覆盖生产的实际环境维度（locale、bash 版本、路径、权限），否则自测只是自证。
+
+### 9.6 合流过程中编排方自己犯的两个错（记录备查）
+
+1. **漏合并 Railway 后续 commit**：首次合流只合到 `07399caa`，漏了 `2be6ee46`（大小写）与 `e57c7fb9`（locale 修复）。是**独立探针在合流 worktree 上复现出 `unbound variable`** 才发现 —— 若只信各分支的自测，就会把崩溃版本合进 develop。已补合并 `6b4e5e66`。
+2. **冲突解法核验**：perfbudget 分支自带一个 ESM commit（`91ce2511`），与 fix-esm 分支的 `68b806ec` **内容逐字节相同但 commit 不同**（已用 blob 哈希比对确认）。解冲突后再次用 blob 哈希比对，确认解出的文件与源分支完全一致。
+
+### 9.7 遗留（不随本次合流解决）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| **Railway 面板 Trigger Branch** | **需用户操作** | 生产服务须把 Trigger Branch 改为 `release`（默认白名单）。代码守卫不能替代面板设置。若不改，守卫会 fail-closed 阻塞生产部署（可临时 `RAILWAY_BRANCH_GATE=off` 回滚）。 |
+| **P3 外部信息** | **仍阻塞** | 真实生产 `DATABASE_URL`（`[REDACTED]`）、只读核验授权、Railway 实际部署分支名、生产库当前 `alembic_version` —— 本机 `railway status` 为 `Unauthorized`，无法自证。 |
+| **PERF-IMG-01（图片优化）** | **未开卡** | PM 裁决 §四 要求拆卡；ratchet 解锁条件。`login-bg.png` 1.87 MB、`logo2.png`、`Autograph.ai.png` 合计 2,469,028 B 须降到 ≤600 KB，之后硬上限回落 2,048 KB。 |
+| **PERF-ICON-01（图标 404）** | **未开卡** | `index.html:33` tabler webfont 404；必须子集化 ≤60 KB（若按全量链接修 = +1.05 MB，直接破坏预算）。 |
+| **PERF-BUNDLE-02（JS/CSS 瘦身）** | **未开卡** | 代码桶 599,574 B → ≤400 KB；P2。 |
+| **第三套预算口径** | **已知漂移** | `frontend/scripts/build-optimize.js:354-360` 的内联预算（javascript 500KB 等）不参与 CI、不 `exit 1`，PM 裁决明确本次不动，需另开卡统一。 |
+| **2026-12-15 ratchet 到期** | **设计行为** | 到期未收紧 ⇒ 门禁自动红（`budgetReviewOverdue`）。延期只能由 PM 改 `deadline` 并写明理由。 |
