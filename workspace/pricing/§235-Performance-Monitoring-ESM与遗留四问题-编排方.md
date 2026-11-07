@@ -342,3 +342,76 @@ PM 裁决 §四 要求拆出的三张卡，本轮先开前两张（P0/P1），PE
 
 - **PERF-BUNDLE-02（P2）**：代码桶 599,574 B → ≤400 KB；`element-plus` 按需引入、路由级懒加载、CSS 拆分；**不碰** `vite.config.js` 构建目标
 - **统一第三套预算口径**：`frontend/scripts/build-optimize.js:354-360` 的内联预算（javascript 500KB / stylesheet 100KB / images 1MB / fonts 200KB / total 3MB），不参与 CI、不 `exit 1`，与已统一的 `performance-budget.json` 存在口径漂移
+
+
+---
+
+## 十一、2026-11-07 23:05 终态：PERF-IMG-01 / PERF-ICON-01 已合入 develop，真实 CI 全绿
+
+### 11.1 终态数据
+
+| 项 | 结果 |
+|---|---|
+| **develop SHA** | **`8384cca3`**（Gitee `origin` 与 GitHub `github` 两端一致） |
+| 合流分支 | `feat/merge-perf-img-icon-20261107`（已推两端） |
+| 来源分支 | `feat/perf-img-optimize-20261107`（IMG）/ `feat/perf-icon-subset-20261107`（ICON） |
+| 迁移链 | **零差异**（两分支相对 `6b4e5e66` 均无 `backend/alembic/` 变更） |
+| **性能预算硬上限** | **3,584,000 B → 2,097,152 B（2048 KB）**，ratchet **已解锁** |
+| 告警线 | 1,950,000 B（1904 KB） |
+| **实测 transferSize** | 本地 **753,597 B** / CI artifact **753,975 B**（差 378 B，仅 gzip 时序噪声） |
+| **image 桶** | **153,942 B**（原 2,469,028 B，减少 2,315,086 B） |
+| CI violations | `[]` |
+
+### 11.2 真实 CI
+
+| run | 结论 |
+|---|---|
+| 特性分支 CI `42382305292` | **success，5/5 job 全绿**（Backend pytest / Content SDK pytest / PG Alembic / Frontend Playwright E2E / Frontend quality and build） |
+| 特性分支 Performance Monitoring `42383064240`（workflow_dispatch） | **success** |
+| **develop CI `42383592253`** | **success，5/5 job 全绿** |
+| **develop Performance Monitoring `42383592248`** | **success**（因 `performance-budget.json` 在 workflow `paths` 内而触发） |
+
+### 11.3 编排方独立复核（全部实跑，非读报告自述）
+
+**PERF-IMG-01**
+- BUILD_RC=0；`npm run typecheck` ⇒ TC=0；`npx vitest run` ⇒ **257 passed / 3 skipped**
+- `monitor-performance.js` ⇒ MONITOR_RC=0，`transferSize = 735.93 KB`，`image = 153,942 B`，Within budgets
+- 逐字复跑 workflow gate ⇒ `Total budget violations: 0` ⇒ GATE_RC=0
+- **变异验证**：硬上限 `2,097,152 → 700,000` ⇒ violations **0 → 1**、GATE_RC **0 → 1**（命中 True）；告警线改 700,000 ⇒ violations 仍 0（仅告警，符合设计）；还原 ⇒ 0/0
+- **无重复下载实证**：资源清单中只出现 `logo2.webp`（无 `logo2.png`）、`Autograph.ai.webp?v=2`（无 png）、`login-bg.webp` —— 三张 PNG 回退文件在磁盘但浏览器未下载
+- 后端 `pytest` ⇒ **1411 passed / 5 skipped / 2 xfailed**；P1A 门禁 ⇒ **RC=0「门禁全通过 —— 可提交」**
+
+**PERF-ICON-01**（worker 因上游 503 退出后由编排方接管）
+- 子集字体 woff2 **4,272 B** / woff 4,884 B；子集 CSS **2,132 B**（18 条规则 + 1 条 `@font-face`）
+- fontTools 校验：woff2 与 woff 各 **18 个码位，零缺失**
+- `ti-ai`（`\fee7`）**经编排方独立核实确实存在于官方全量 CSS**，非臆造图标名
+- **可见性实证**：Playwright 读 `getComputedStyle(::before)` ⇒ **18/18 `visible: true`**、`fontFamily: tabler-icons`、16×16；字体请求仅 `200 /fonts/tabler-icons-subset.woff2`，**零 CDN 请求**
+- 提供条目 vs 全仓引用**差集为空**（18 == 18）
+- **子集 vs 全量实测差**：同一注入图标页面 ⇒ font 传输 **4,572 B vs 825,416 B（省 820,844 B）**，页面总传输 3,073,552 B vs 3,894,400 B
+- **变异 1**：删 `.ti-settings` 一条 CSS ⇒ 不可见数 **0 → 1**（命中 True，证明可见性断言有鉴别力）
+- **变异 2**：改回 jsdelivr 全量 CSS ⇒ CSS 桶 155,601 → 185,025（+29,424 B）
+- **变异 3**：换全量 woff2 ⇒ font +820,844 B
+- 合流后回归：TC=0、257 vitest、18/18 图标仍全部可见
+
+### 11.4 编排方抓到的两个真实问题（worker 未报）
+
+1. **`monitor-performance.js` 测的登录页不含任何 `ti-*` 图标 ⇒ `budgetBreakdown.font` 恒为 0**
+   ⇒ 即便「按全量链接修」（+825 KB），登录页 monitor 也**测不出来**。
+   ⇒ **PM 担心的「+1.05 MB 破坏预算」在当前测量口径下是测不出的** —— 这是一个真实的监控盲区。
+   ⇒ 本卡验收因此**不能**依赖 monitor 的 font 桶，改用注入页实测。
+   ⇒ **未擅自改监控口径**（属监控变更，需 PM 裁决），已列入「需 PM 确认项」。
+
+2. **Performance Monitoring workflow 的 `paths` 不含 `frontend/public/**` 与 `frontend/index.html`**
+   ⇒ 只改图片/改图标**不会**触发该 workflow（本次 develop 的 Perf Monitoring 是因 `performance-budget.json` 变更才触发）。
+   ⇒ **图片/图标体积回归无门禁把关**。建议 PM 裁决是否补 paths。
+
+### 11.5 仍需用户/面板操作
+
+- **Railway 生产 Trigger Branch 改为 `release`**（代码守卫不能替代面板设置；不改则守卫 fail-closed 阻塞生产部署，可临时 `RAILWAY_BRANCH_GATE=off` 回滚）
+- **P3 四项外部信息**：真实生产 `DATABASE_URL`（`[REDACTED]`）、只读核验授权、Railway 实际部署分支名、生产库当前 `alembic_version`
+
+### 11.6 仍未开的卡（PM 裁决已给口径）
+
+- **PERF-BUNDLE-02（P2）**：代码桶 599,574 B → ≤400 KB（element-plus 按需引入、路由级懒加载、CSS 拆分；不碰 `vite.config.js` 构建目标）
+- **统一第三套预算口径**：`frontend/scripts/build-optimize.js:354-360` 内联预算（javascript 500KB / stylesheet 100KB / images 1MB / fonts 200KB / total 3MB），不参与 CI、不 `exit 1`
+- **补 workflow paths + 加图标页面采样点**（§11.4 两项）
