@@ -420,8 +420,9 @@ logo3_in_dist=ABSENT
 
 | 项 | 值 |
 |---|---|
-| run id | **`42392313402`** |
+| run id | **`42392313402`**（代码提交 `ba9676b0`） |
 | 结论 | **success**（5/5 job 全绿，耗时 5m28s） |
+| 复跑 | **`42393950744`**（文档回填提交 `4bd6f1f6`）⇒ **success，5/5 全绿**（`headSha=4bd6f1f627bbee9ed99b665b75577c3fa2424db5`） |
 
 ```
 $ gh run view 42392313402 --json conclusion,status,jobs --jq '{conclusion,status, jobs:[.jobs[]|{name,conclusion}]}'
