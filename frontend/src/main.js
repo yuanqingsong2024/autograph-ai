@@ -13,6 +13,7 @@ import "./utils/serviceErrorSuppressor";
 
 // 同步加载样式文件 - 确保在组件渲染前应用
 import "./styles/theme-contract.css"; // 主题变量定义（必须在其他样式之前）
+import "./styles/tabler-icons-subset.css"; // Tabler 图标子集（PERF-ICON-01：本地 4.2 KB，禁止换回全量 CDN）
 import "./styles/index.css";
 import "./styles/common.css";
 import "./styles/layout/grid.css";

@@ -83,7 +83,7 @@
             <el-tag size="small" type="success">已配置</el-tag>
           </div>
           <div class="api-tip">
-            <span class="ti ti-brand-ai"></span>
+            <span class="ti ti-ai"></span>
             <span>Anthropic</span>
             <el-tag size="small">未配置</el-tag>
           </div>

@@ -29,8 +29,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Autograph.ai" />
 
-  <!-- Tabler Icons -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/tabler-icons.min.css" />
+  <!-- Tabler Icons：已改为本地子集化产物（PERF-ICON-01）
+       原 CDN 链接 https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/tabler-icons.min.css 实测 404（缺 /dist/ 段）；
+       但即使改对路径也是 CSS 222,497 B + woff2 825,116 B ≈ 1.05 MB，会破坏性能预算。
+       现由 src/main.js import 的 src/styles/tabler-icons-subset.css 提供（字体见 public/fonts/，共 4,272 B）。 -->
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
 

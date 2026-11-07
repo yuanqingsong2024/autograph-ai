@@ -1,0 +1,57 @@
+/*!
+ * Tabler Icons 3.7.0 —— 本地子集化版本（PERF-ICON-01）
+ *
+ * 为什么是子集而不是全量 CDN 链接：
+ *   上游全量包 @tabler/icons-webfont@3.7.0 的 CSS 222,497 B + woff2 825,116 B
+ *   ≈ 1.05 MB，会直接吃掉性能预算余量（硬上限 3,584,000 B）。
+ *   本文件只包含全仓实际引用的 18 个图标字形，字体产物 4,272 B。
+ *
+ * 更新方式（新增图标时必须同步改这三处，否则图标不显示）：
+ *   1) 从上游全量 CSS 取码位：.ti-<name>:before{content:"\xxxx"}
+ *   2) 用 pyftsubset 重新生成子集字体（--layout-features= 必须置空）
+ *   3) 在本文件补一条 .ti-<name>:before 规则
+ *
+ * 许可证：Tabler Icons，MIT，https://github.com/tabler/tabler-icons/blob/master/LICENSE
+ */
+
+@font-face {
+  font-family: "tabler-icons";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src:
+    url("/fonts/tabler-icons-subset.woff2") format("woff2"),
+    url("/fonts/tabler-icons-subset.woff") format("woff");
+}
+
+.ti {
+  font-family: "tabler-icons" !important;
+  speak: none;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* —— 以下 18 条与 frontend/src 实际引用一一对应（不多不少）—— */
+.ti-arrow-right:before { content: "\ea1f"; }
+.ti-ai:before { content: "\fee7"; }
+.ti-brand-openai:before { content: "\f78e"; }
+.ti-chart-line:before { content: "\ea5c"; }
+.ti-chevron-down:before { content: "\ea5f"; }
+.ti-device-desktop:before { content: "\ea89"; }
+.ti-keyboard:before { content: "\ebd6"; }
+.ti-layout-grid:before { content: "\edba"; }
+.ti-layout-sidebar:before { content: "\eada"; }
+.ti-minus:before { content: "\eaf2"; }
+.ti-moon:before { content: "\eaf8"; }
+.ti-pencil:before { content: "\eb04"; }
+.ti-rocket:before { content: "\ec45"; }
+.ti-search:before { content: "\eb1c"; }
+.ti-settings:before { content: "\eb20"; }
+.ti-sparkles:before { content: "\f6d7"; }
+.ti-sun:before { content: "\eb30"; }
+.ti-x:before { content: "\eb55"; }
