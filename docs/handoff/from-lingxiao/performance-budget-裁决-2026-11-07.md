@@ -393,3 +393,11 @@ curl -sI "https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.7.0/dist/fonts/ta
 ---
 
 **一句话结论**：预算从 2,048 KB 临时放宽到 **3,584,000 B（3,500 KB）**、**保持硬失败**、**JSON 收为唯一真值源并带 2026-12-15 到期 ratchet**、**图片优化（PERF-IMG-01，P0）担起回落到 2,048 KB 的责任**；配合 ESM 修复合入 develop 后，`performance-monitoring` 可在 develop 上真正跑绿，但 CI 侧数字必须按 §4.3 做一次性对账，届时不得把未实测的东西说成已实测。
+
+---
+
+## 追加闭环 · PERF-IMG-01 已完成（2026-11-07）
+
+PERF-IMG-01 已完成：登录页实际加载的 3 张图片已切换为 WebP 主资源，并保留 PNG 回退；监控实测图片分桶 `153,942 B`、总 `transferSize=753,597 B`，均满足图片 ≤600 KB 与 ratchet ≤2,097,152 B。`frontend/performance-budget.json` 已将硬上限收紧回 `2,097,152 B`，预警线设为 `1,950,000 B`，`ratchet.deadline` / `reviewBy` 保持 `2026-12-15`。
+
+本次已达成 ratchet 目标，硬上限回落至 2,048 KB（2,097,152 B）。PERF-IMG-01 完成后 ratchet 已解锁，2026-12-15 到期不再自动红；脚本在生效上限等于 ratchet 目标时不会触发 `budgetReviewOverdue`。

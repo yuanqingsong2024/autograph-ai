@@ -1,15 +1,15 @@
 {
   "schemaVersion": 2,
   "updatedAt": "2026-11-07",
-  "rationale": "2026-11-07 PM 裁决：临时放宽至 3500 KB 以解除因 login-bg.png(1.87MB) 造成的持续红；PERF-IMG-01 完成后回落 2048 KB",
+  "rationale": "2026-11-07 图片优化已完成：PERF-IMG-01 达成，硬上限回落至 2048 KB",
   "budgets": {
     "loadTimeMs": 3000,
-    "transferSizeBytes": 3584000,
-    "warnAtBytes": 3276800
+    "transferSizeBytes": 2097152,
+    "warnAtBytes": 1950000
   },
   "ratchet": {
     "targetBytes": 2097152,
-    "blockedBy": "PERF-IMG-01",
+    "blockedBy": "PERF-IMG-01 已完成",
     "deadline": "2026-12-15"
   },
   "reviewBy": "2026-12-15",
