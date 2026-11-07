@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "updatedAt": "2026-11-07",
-  "rationale": "2026-11-07 图片优化已完成：PERF-IMG-01 达成，硬上限回落至 2048 KB",
+  "rationale": "2026-11-07 PERF-MONITOR-01 监控盲区修补：①measurement.samplePoints 改为多采样点（root + login），并注入 .ti 图标字形探针强制加载图标字体，使 font 桶恒可测——此前唯一采样点只打登录页且页面零 ti-* 图标，font 桶恒为 0，误链全量字体（+825 KB 级）永远打不出来；②新增 assetBudgets：public/fonts 目录体积上限 61,440 B（= 60 KB，与 PM「图标相关新增传输 ≤60 KB」裁决对齐，当前子集实际 9,156 B，余量 6.7 倍）与 font 桶上限 61,440 B（拦截误链 jsdelivr 全量字体）；③既有 budgets.transferSizeBytes=2,097,152 / warnAtBytes=1,950,000 / ratchet.targetBytes=2,097,152 / deadline=2026-12-15 语义与数值一律未改动（PERF-IMG-01 已达成 ratchet，硬上限保持 2048 KB）",
   "budgets": {
     "loadTimeMs": 3000,
     "transferSizeBytes": 2097152,
@@ -13,10 +13,33 @@
     "deadline": "2026-12-15"
   },
   "reviewBy": "2026-12-15",
+  "assetBudgets": {
+    "fontsDir": "public/fonts",
+    "fontsDirBytes": 61440,
+    "fontBucketBytes": 61440
+  },
   "measurement": {
     "script": "scripts/monitor-performance.js",
     "url": "http://127.0.0.1:5173 (vite preview, 无 Content-Encoding)",
+    "samplePoints": [
+      {
+        "name": "root",
+        "path": "/",
+        "requireFont": true
+      },
+      {
+        "name": "login",
+        "path": "/login",
+        "requireFont": true
+      }
+    ],
+    "iconProbe": {
+      "className": "ti",
+      "fontFamily": "tabler-icons",
+      "codepoints": ["f6d7"],
+      "note": "探测用图标字形（.ti 家族 + font-family: tabler-icons + U+F6D7）。采样时在页面内注入一个离屏字形节点，强制浏览器下载 @font-face 指向的图标字体，使 font 桶恒可测——这是 PERF-MONITOR-01 修掉的监控盲区（此前页面零 ti-* 图标 ⇒ font 恒为 0，字体回退全量打不出来）。codepoint 取自当前子集已有的 ti-sparkles。"
+    },
     "scope": "performance.getEntriesByType('resource') 的 transferSize 求和（含同源与跨源条目）",
-    "note": "未压缩体积，不等于生产 gzip 体积；不要用 gzip 值套此预算"
+    "note": "未压缩体积，不等于生产 gzip 体积；不要用 gzip 值套此预算。每个采样点使用独立 browser context（缓存隔离），互不串量；base origin 由 BASE_URL 环境变量给出，采样路径只在本文件里配置。"
   }
 }
