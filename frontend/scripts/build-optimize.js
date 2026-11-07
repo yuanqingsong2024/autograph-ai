@@ -5,9 +5,16 @@
  * 构建优化脚本
  */
 
-const fs = require("fs");
-const path = require("path");
-const { execSync } = require("child_process");
+import fs from "fs";
+import path from "path";
+import { execSync } from "child_process";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+
+// ESM 下没有 require.main === module，用入口脚本路径等价判断
+const isMainModule =
+  process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 class BuildOptimizer {
   constructor() {
@@ -504,7 +511,7 @@ class BuildOptimizer {
 }
 
 // 运行优化
-if (require.main === module) {
+if (isMainModule) {
   const optimizer = new BuildOptimizer();
   optimizer.optimize().catch((error) => {
     console.error("Build optimization failed:", error);
@@ -512,4 +519,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = BuildOptimizer;
+export default BuildOptimizer;
