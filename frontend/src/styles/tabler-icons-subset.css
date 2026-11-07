@@ -1,10 +1,10 @@
 /*!
- * Tabler Icons 3.7.0 —— 本地子集化版本（PERF-ICON-01）
+ * Tabler Icons 3.7.0 —— 本地子集化版本（PERF-ICON-01 / PERF-LOGIN-ICON-03）
  *
  * 为什么是子集而不是全量 CDN 链接：
  *   上游全量包 @tabler/icons-webfont@3.7.0 的 CSS 222,497 B + woff2 825,116 B
  *   ≈ 1.05 MB，会直接吃掉性能预算余量（硬上限 3,584,000 B）。
- *   本文件只包含全仓实际引用的 18 个图标字形，字体产物 4,272 B。
+ *   本文件只包含全仓实际引用的 33 个图标字形，字体产物 7,108 B（woff 8,092 B）。
  *
  * 更新方式（新增图标时必须同步改这三处，否则图标不显示）：
  *   1) 从上游全量 CSS 取码位：.ti-<name>:before{content:"\xxxx"}
@@ -32,11 +32,14 @@
   font-variant: normal;
   text-transform: none;
   line-height: 1;
+  display: inline-block;
+  vertical-align: middle;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* —— 以下 18 条与 frontend/src 实际引用一一对应（不多不少）—— */
+/* —— 以下 33 条与 frontend/src 实际引用一一对应（不多不少）—— */
+/* 复用（PERF-ICON-01 已有，18 个） */
 .ti-arrow-right:before { content: "\ea1f"; }
 .ti-ai:before { content: "\fee7"; }
 .ti-brand-openai:before { content: "\f78e"; }
@@ -55,3 +58,20 @@
 .ti-sparkles:before { content: "\f6d7"; }
 .ti-sun:before { content: "\eb30"; }
 .ti-x:before { content: "\eb55"; }
+/* P0 登录页必放（10 个） */
+.ti-user:before { content: "\eb4d"; }
+.ti-lock:before { content: "\eae2"; }
+.ti-mail:before { content: "\eae5"; }
+.ti-seo:before { content: "\f26b"; }
+.ti-clipboard-check:before { content: "\ea6c"; }
+.ti-key:before { content: "\eac7"; }
+.ti-login:before { content: "\eba7"; }
+.ti-user-plus:before { content: "\eb4b"; }
+.ti-send:before { content: "\eb1e"; }
+.ti-lock-check:before { content: "\f926"; }
+/* FIX 存量缺口（5 个） */
+.ti-check:before { content: "\ea5e"; }
+.ti-info-circle:before { content: "\eac5"; }
+.ti-inbox:before { content: "\eac4"; }
+.ti-alert-triangle:before { content: "\ea06"; }
+.ti-dashboard:before { content: "\ea87"; }
