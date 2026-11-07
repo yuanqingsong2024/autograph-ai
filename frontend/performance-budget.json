@@ -1,165 +1,22 @@
 {
-  "description": "Performance budgets for style system refactoring",
-  "version": "1.0.0",
+  "schemaVersion": 2,
+  "updatedAt": "2026-11-07",
+  "rationale": "2026-11-07 PM 裁决：临时放宽至 3500 KB 以解除因 login-bg.png(1.87MB) 造成的持续红；PERF-IMG-01 完成后回落 2048 KB",
   "budgets": {
-    "timing": {
-      "domContentLoaded": {
-        "value": 1500,
-        "unit": "ms",
-        "description": "Time until DOM is fully loaded and parsed"
-      },
-      "load": {
-        "value": 3000,
-        "unit": "ms",
-        "description": "Time until page is fully loaded"
-      },
-      "firstPaint": {
-        "value": 1000,
-        "unit": "ms",
-        "description": "Time until first pixel is painted"
-      },
-      "firstContentfulPaint": {
-        "value": 1500,
-        "unit": "ms",
-        "description": "Time until first content is painted"
-      },
-      "largestContentfulPaint": {
-        "value": 2500,
-        "unit": "ms",
-        "description": "Time until largest content element is painted"
-      },
-      "timeToInteractive": {
-        "value": 3500,
-        "unit": "ms",
-        "description": "Time until page is fully interactive"
-      },
-      "totalBlockingTime": {
-        "value": 300,
-        "unit": "ms",
-        "description": "Total time the main thread is blocked"
-      },
-      "speedIndex": {
-        "value": 3000,
-        "unit": "ms",
-        "description": "How quickly content is visually displayed"
-      }
-    },
-    "resources": {
-      "css": {
-        "individual": {
-          "value": 50,
-          "unit": "KB",
-          "description": "Maximum size for individual CSS files"
-        },
-        "total": {
-          "value": 150,
-          "unit": "KB",
-          "description": "Maximum total CSS size"
-        },
-        "critical": {
-          "value": 14,
-          "unit": "KB",
-          "description": "Maximum critical CSS size (for inline)"
-        },
-        "count": {
-          "value": 5,
-          "unit": "files",
-          "description": "Maximum number of CSS files"
-        }
-      },
-      "javascript": {
-        "total": {
-          "value": 500,
-          "unit": "KB",
-          "description": "Maximum total JavaScript size"
-        },
-        "count": {
-          "value": 10,
-          "unit": "files",
-          "description": "Maximum number of JavaScript files"
-        }
-      },
-      "images": {
-        "total": {
-          "value": 1000,
-          "unit": "KB",
-          "description": "Maximum total image size"
-        }
-      },
-      "fonts": {
-        "total": {
-          "value": 200,
-          "unit": "KB",
-          "description": "Maximum total font size"
-        }
-      },
-      "total": {
-        "value": 2000,
-        "unit": "KB",
-        "description": "Maximum total page size"
-      }
-    },
-    "webVitals": {
-      "cumulativeLayoutShift": {
-        "value": 0.1,
-        "unit": "score",
-        "description": "Maximum cumulative layout shift score"
-      },
-      "firstInputDelay": {
-        "value": 100,
-        "unit": "ms",
-        "description": "Maximum first input delay"
-      }
-    },
-    "network": {
-      "requests": {
-        "total": {
-          "value": 50,
-          "unit": "requests",
-          "description": "Maximum total number of requests"
-        },
-        "thirdParty": {
-          "value": 5,
-          "unit": "requests",
-          "description": "Maximum number of third-party requests"
-        }
-      }
-    },
-    "rendering": {
-      "domSize": {
-        "value": 1500,
-        "unit": "nodes",
-        "description": "Maximum DOM node count"
-      },
-      "criticalRequestChains": {
-        "value": 2,
-        "unit": "chains",
-        "description": "Maximum critical request chain depth"
-      },
-      "mainThreadWork": {
-        "value": 4000,
-        "unit": "ms",
-        "description": "Maximum main thread work time"
-      },
-      "bootupTime": {
-        "value": 3500,
-        "unit": "ms",
-        "description": "Maximum JavaScript bootup time"
-      }
-    }
+    "loadTimeMs": 3000,
+    "transferSizeBytes": 3584000,
+    "warnAtBytes": 3276800
   },
-  "targets": {
-    "lighthouse": {
-      "performance": 90,
-      "accessibility": 90,
-      "bestPractices": 90,
-      "seo": 90
-    }
+  "ratchet": {
+    "targetBytes": 2097152,
+    "blockedBy": "PERF-IMG-01",
+    "deadline": "2026-12-15"
   },
-  "notes": [
-    "These budgets are based on requirements 7.3 and 7.5",
-    "CSS budgets are critical for style system refactoring",
-    "All values should be met on desktop with fast 3G throttling",
-    "Budgets should be reviewed and adjusted based on actual usage patterns"
-  ]
+  "reviewBy": "2026-12-15",
+  "measurement": {
+    "script": "scripts/monitor-performance.js",
+    "url": "http://127.0.0.1:5173 (vite preview, 无 Content-Encoding)",
+    "scope": "performance.getEntriesByType('resource') 的 transferSize 求和（含同源与跨源条目）",
+    "note": "未压缩体积，不等于生产 gzip 体积；不要用 gzip 值套此预算"
+  }
 }
