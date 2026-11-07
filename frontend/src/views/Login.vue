@@ -7,7 +7,10 @@
       <div class="interface-left">
         <div class="brand-display">
           <div class="logo-contain">
-            <img src="/Autograph.ai.png?v=2" alt="Logo" class="brand-logo" />
+            <picture>
+              <source srcset="/Autograph.ai.webp?v=2" type="image/webp" />
+              <img src="/Autograph.ai.png?v=2" alt="Logo" class="brand-logo" />
+            </picture>
             <div class="logo-mask"></div>
             <!-- Mask for small text -->
             <div class="logo-ring"></div>
@@ -270,7 +273,8 @@ onMounted(() => {
   const link = document.createElement("link");
   link.rel = "preload";
   link.as = "image";
-  link.href = "/Autograph.ai.png?v=2";
+  link.type = "image/webp";
+  link.href = "/Autograph.ai.webp?v=2";
   document.head.appendChild(link);
 });
 
@@ -403,6 +407,10 @@ const handleRegister = async () => {
   position: absolute;
   inset: 0;
   background: url("/login-bg.png") center/cover no-repeat;
+  background-image: image-set(
+    url("/login-bg.webp") type("image/webp"),
+    url("/login-bg.png") type("image/png")
+  );
   z-index: 0;
   overflow: hidden;
 }
