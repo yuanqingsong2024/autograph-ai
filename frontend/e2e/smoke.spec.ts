@@ -29,6 +29,22 @@ const mockUser = {
 }
 
 /**
+ * 注入已登录状态（token）。
+ *
+ * 受保护路由（requiresAuth !== false）在无 token 时会重定向到 /login，
+ * 因此访问 /geo/citability、/seo/keywords 等页面必须先写入 token。
+ * token 取 localStorage.auth_token 与 cookie.token（与 src/stores/user.ts 一致）。
+ */
+async function installAuth(page: Page) {
+  const authToken = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  await page.addInitScript(({ token, user }) => {
+    localStorage.setItem('auth_token', token)
+    localStorage.setItem(`userInfo_${user.id}`, JSON.stringify(user))
+    document.cookie = `token=${encodeURIComponent(token)}; path=/`
+  }, { token: authToken, user: mockUser })
+}
+
+/**
  * Mock 认证与 API 响应
  */
 async function mockApiCalls(page: Page) {
@@ -166,7 +182,8 @@ test.describe('@smoke 登录', () => {
 
   test('空输入显示校验提示', async ({ page }) => {
     await page.getByRole('button', { name: /登录|sign.*in/i }).click()
-    await expect(page.getByText(/请输入|required|必填/i)).toBeVisible({ timeout: 5000 })
+    // 只断言表单错误提示（placeholder 的"请输入用户名"会同时命中宽泛正则，导致 strict mode 冲突）
+    await expect(page.locator('.el-form-item__error').first()).toBeVisible({ timeout: 5000 })
   })
 
   test('mock 登录成功后进入 dashboard', async ({ page }) => {
@@ -187,11 +204,12 @@ test.describe('@smoke 登录', () => {
 
 test.describe('@smoke Citability 正文模式', () => {
   test('正文模式出分', async ({ page }) => {
+    await installAuth(page)
     await mockApiCalls(page)
     await page.goto('/geo/citability')
 
-    // 等待页面加载
-    await expect(page.getByText(/可引用性|评分|citability/i)).toBeVisible({ timeout: 10000 })
+    // 等待页面加载（页面多处包含"可引用性/评分"文案，取第一个即可）
+    await expect(page.getByText(/可引用性|评分|citability/i).first()).toBeVisible({ timeout: 10000 })
 
     // 输入正文
     const textarea = page.locator('textarea').first()
@@ -257,6 +275,7 @@ test.describe('@smoke Schema 生成', () => {
 
 test.describe('@smoke 问题地图', () => {
   test('问题地图 Tab 可访问', async ({ page }) => {
+    await installAuth(page)
     await mockApiCalls(page)
     await page.goto('/seo/keywords')
 

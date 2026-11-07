@@ -212,7 +212,7 @@ interface BriefForm {
   questions: Array<{
     id: string
     text: string
-    source: string
+    source: BriefQuestion['source']
     notes: string
     order: number
   }>
@@ -257,7 +257,7 @@ async function loadBrief() {
       questions: (data.questions || []).map((q: any, i: number) => ({
         id: q.id || `q-${i}`,
         text: q.text || '',
-        source: q.source || 'manual',
+        source: (q.source || 'manual') as BriefQuestion['source'],
         notes: q.notes || '',
         order: q.order ?? i
       })),
@@ -436,7 +436,7 @@ async function saveBrief(showMessage = true) {
         .map((q, i) => ({
           id: q.id,
           text: q.text.trim(),
-          source: q.source || 'manual',
+          source: (q.source || 'manual') as BriefQuestion['source'],
           notes: q.notes?.trim() || '',
           order: i
         })),

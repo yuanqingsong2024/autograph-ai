@@ -100,3 +100,26 @@ def test_report_for_failed_audit_says_failed(db, monkeypatch):
         asyncio.run(router_mod.get_audit_report(report_id=rid, db=db, current_user={"id": 1}))
     assert ei.value.status_code == 400
     assert "已失败" in ei.value.detail and "尚未完成" not in ei.value.detail
+
+
+def test_report_returns_fix_categories_matching_service(db, monkeypatch):
+    """CI-FOLLOWUP：/report 响应必须返回 service 层已生成的 fix_categories（原 router 漏读）。"""
+    rid, _, _ = _run(db, monkeypatch, [True, True])
+    report = db.get(WebsiteAuditReport, rid)
+    expected = json.loads(report.report_data)["fix_categories"]
+    # 本 fixture（两页均成功）在 service 层必然产生非空聚合结果
+    assert expected, "fixture 未生成 fix_categories，断言失去意义"
+
+    out = asyncio.run(router_mod.get_audit_report(
+        report_id=rid, db=db, current_user={"id": 1}))
+    data = out["data"]
+
+    # 1) 字段存在且与 service 层生成结果完全一致
+    assert "fix_categories" in data
+    assert data["fix_categories"] == expected
+    # 2) 结构与前端 AuditFixCategory 契约对齐（8 键，一个不多一个不少）
+    assert isinstance(data["fix_categories"], list)
+    assert set(data["fix_categories"][0].keys()) == {
+        "category", "label", "icon", "path",
+        "issue_count", "severity_max", "affected_pages_count", "deep_link",
+    }

@@ -492,6 +492,9 @@ def test_mcp_group_tool_reports_actual_group_count():
     下 Server 无 list_tools，导入即失败，与本次改动无关），故直接按文件路径
     加载目标模块，绕开包初始化。
     """
+    # mcp 为可选依赖（MCP server 集成层，非后端核心依赖；CI 不安装）：
+    # 缺包时整用例跳过，与 test_ai_adapters 对 pytest-mock 的处理口径一致。
+    pytest.importorskip("mcp")
     import importlib.util
 
     mcp_file = (

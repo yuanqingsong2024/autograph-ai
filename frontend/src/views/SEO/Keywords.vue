@@ -751,7 +751,7 @@ async function saveBrief() {
     const questions = selected.map((q: any, i: number) => ({
       id: `q-${i}`,
       text: q.text,
-      source: 'keyword_expand',
+      source: 'keyword_expand' as const,
       notes: '',
       order: i
     }))

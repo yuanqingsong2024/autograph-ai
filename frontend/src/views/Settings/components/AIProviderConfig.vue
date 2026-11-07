@@ -129,7 +129,7 @@ const { providers, loading, fetchProviders, createProvider, updateProviderKey, t
 const configVisible = ref(false)
 const isEdit = ref(false)
 const formRef = ref<FormInstance>()
-const editingId = ref<number | string | null>(null)
+const editingId = ref<number | null>(null)
 
 const form = reactive({
   provider_key: '',
@@ -149,7 +149,7 @@ const rules: FormRules = {
 function getLabel(key: string): string {
   const m: Record<string, string> = {
     openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google Gemini',
-    claude: '通义千问', wenxin: '文心一言', zhipu: '智谱 AI',
+    qwen: '通义千问', wenxin: '文心一言', zhipu: '智谱 AI',
     moonshot: '月之暗面', claude: 'Claude',
     azure: 'Azure', ollama: 'Ollama', custom: '自定义',
   }
@@ -175,7 +175,7 @@ function openConfigDialog(p: Provider) {
   configVisible.value = true
 }
 
-async function handleToggle(id: number | string, enabled: boolean) {
+async function handleToggle(id: number, enabled: boolean) {
   try { await toggleProvider(id, enabled) } catch (e: any) { ElMessage.error(e.message) }
 }
 
@@ -195,7 +195,7 @@ async function submit() {
     try {
       const data = { provider_key: form.provider_key, display_name: form.display_name, base_url: form.base_url || undefined, api_key: form.api_key || undefined, secret_key: form.secret_key || undefined }
       if (isEdit.value && editingId.value) {
-        await updateProviderKey(editingId.value as number, data)
+        await updateProviderKey(editingId.value, data)
         ElMessage.success('配置已保存')
       } else {
         await createProvider(data)

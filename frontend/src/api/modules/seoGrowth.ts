@@ -33,6 +33,8 @@ export interface GEOScoreResult {
     impact: number
     title: string
     description: string
+    // 后端分析器返回可选优化示例（键：before/after，见 GEOSuggestion.example）
+    example?: { before?: string; after?: string } | null
   }[]
   quotable_sentences: string[]
   word_count: number
@@ -110,6 +112,7 @@ export const geoScore = {
     title?: string
     author_name?: string
     date_modified?: string
+    label?: string
   }) =>
     service.post<{ success: boolean; data: GEOScoreResult }>('/geo-score/analyze/text', payload),
 

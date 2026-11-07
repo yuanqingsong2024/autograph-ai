@@ -9,8 +9,7 @@ playwright>=1.40.0
 playwright-stealth>=1.0.6
 
 # AI 适配器（按启用的模型厂商安装）
-volcengine-python-sdk>=1.0.0   # 豆包（字节）适配器
-volcenginesdkarkruntime>=0.1.0  # 豆包（字节）适配器
+volcengine-python-sdk>=1.0.0   # 豆包（字节）适配器（含 volcenginesdkarkruntime 子包）
 google-generativeai>=0.3.0      # Google Gemini 适配器
 
 # PostgreSQL 同步驱动（仅 DATABASE_TYPE=postgresql 且使用 psycopg2 时需要；

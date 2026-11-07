@@ -388,7 +388,7 @@ const suggestions = computed(() => {
     all.push(...dim.suggestions)
   }
   // 按优先级排序
-  const priorityOrder = { high: 0, medium: 1, low: 2 }
+  const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 }
   return all.sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3)).slice(0, 6)
 })
 

@@ -52,6 +52,12 @@ include = ["autograph_content_sdk*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# 异步用例：auto 模式让裸 async def test_* 也能被 pytest-asyncio 接管，
+# 不再依赖每个用例手写 @pytest.mark.asyncio（漏标记会直接 Failed）
+asyncio_mode = "auto"
+# 显式声明 async fixture 的事件循环作用域，消除 pytest-asyncio 的
+# "asyncio_default_fixture_loop_scope is unset" 弃用告警（值与未来默认一致）
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py39"

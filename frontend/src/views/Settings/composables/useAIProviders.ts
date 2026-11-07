@@ -27,7 +27,8 @@ export interface ProviderModel {
 }
 
 export interface Provider {
-    id: number | string
+    // 后端契约：始终为 DB 整数主键（见 ai_provider_service._provider_to_dict）
+    id: number
     provider_key: string
     display_name: string
     base_url?: string
@@ -145,7 +146,7 @@ export function useAIProviders() {
 
     async function updateProviderKey(
         providerId: number,
-        data: { api_key: string; secret_key?: string; base_url?: string }
+        data: { api_key?: string; secret_key?: string; base_url?: string }
     ) {
         try {
             await request(`/api/v1/ai/providers/${providerId}`, {
