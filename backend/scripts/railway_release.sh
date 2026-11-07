@@ -21,6 +21,12 @@
 #                     RAILWAY_ENVIRONMENT_NAME ∈ NON_PROD_ENVS ⇒ 跳过（exit 0）
 #                     缺失或未知名：legacy 模式 ⇒ 按历史行为「需要迁移」+ 告警
 #                                   strict 模式 ⇒ 拒绝（exit 3 / 4）
+#                     ★ 大小写不敏感（RAIL-ENV-CASE · 2026-11-07）：环境名是
+#                     面板里用户自定义的值，官方不保证大小写形式（见过 Production）。
+#                     比较时两侧统一转小写，日志仍打印原始值 + 归一化比对说明。
+#                     名单内容不变（默认生产名单仍只有 production）。
+#                     对照：分支名比较**仍大小写敏感**（git 分支名大小写敏感），
+#                     故 in_list（精确）用于分支、in_list_ci（忽略大小写）用于环境。
 #   - 第二层（分支闸门，仅对「需要迁移」的判定生效）：
 #                     RAILWAY_BRANCH_GATE=off          ⇒ 不检查（回滚开关）
 #                     RAILWAY_GIT_BRANCH 为空          ⇒ block（exit 5）
@@ -47,9 +53,12 @@
 #   ALEMBIC_BIN                 默认为 alembic，测试可注入桩
 #   RAILWAY_RELEASE_MODE        legacy（默认）| strict —— 只影响「环境名缺失/未知」的处置
 #   RAILWAY_PROD_ENVS           逗号/空格分隔的「生产环境名」名单，默认 production
+#                               匹配时两侧忽略大小写（Production / PRODUCTION 均命中）
 #   RAILWAY_NON_PROD_ENVS       逗号/空格分隔的「非生产环境名」名单
 #                               默认 "staging develop dev preview test qa"
+#                               匹配时同样忽略大小写（Staging / STAGING 均命中）
 #   RAILWAY_RELEASE_BRANCHES    发布分支白名单（逗号/空格分隔），默认 release
+#                               ⚠ 分支名匹配**大小写敏感**（git 分支名语义），不做归一化
 #   RAILWAY_BRANCH_GATE         enforce（默认）| off —— off 完全恢复旧行为（回滚开关）
 #   RAILWAY_BRANCH_GATE_MISSING block（默认）| allow —— 仅控制「分支变量缺失」一档
 #                               的处置；allow 用于面板确实不注入该变量时的应急放行
@@ -127,10 +136,24 @@ done
 trap 'err "脚本失败于第 ${LINENO} 行（mode=${MODE}, gate=${BRANCH_GATE}, env=${RAILWAY_ENVIRONMENT_NAME:-<unset>}, branch=${RAILWAY_GIT_BRANCH:-<unset>}, decision=${DECISION:-n/a}, gate_result=${GATE:-n/a}）；未完成迁移" ' ERR
 
 # ---------- 工具函数 ----------
-in_list() { # in_list needle "a b c" → 0/1（按空格分词比较）
+in_list() { # in_list needle "a b c" → 0/1（按空格分词、精确比较；用于分支名）
   local needle="$1" item
   for item in $2; do
     [ "$item" = "$needle" ] && return 0
+  done
+  return 1
+}
+
+# 环境名专用的小写归一化。环境名是面板里的自定义值（官方不保证大小写形式），
+# 比较时必须忽略大小写；只影响「比较」，调用方仍负责打印原始值。
+# 注意：bash 3.2 无 ${var,,}，统一用 tr 实现。
+to_lower() { printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]'; }
+
+in_list_ci() { # in_list_ci needle "A B C" → 0/1（按空格分词、忽略大小写；用于环境名）
+  local needle_lc item
+  needle_lc=$(to_lower "$1")
+  for item in $2; do
+    [ "$(to_lower "$item")" = "$needle_lc" ] && return 0
   done
   return 1
 }
@@ -148,9 +171,15 @@ any_railway_var_set() {
 print_envs() {
   log "环境自查:"
   log "  RAILWAY_ENVIRONMENT_NAME = ${RAILWAY_ENVIRONMENT_NAME:-<unset>}"
+  log "  环境名归一化比对         = 原文 '${RAILWAY_ENVIRONMENT_NAME:-<unset>}' → 比较值 '$(to_lower "${RAILWAY_ENVIRONMENT_NAME:-}")'（环境名匹配忽略大小写）"
+  log "  名单归一化比对           = 生产 '$(to_lower "$PROD_ENVS")' / 非生产 '$(to_lower "$NON_PROD_ENVS")'（同样忽略大小写）"
+  log "  分支名比较策略           = 大小写敏感（git 语义；不做归一化）"
   log "  RAILWAY_PROJECT_NAME     = ${RAILWAY_PROJECT_NAME:-<unset>}"
   log "  RAILWAY_SERVICE_NAME     = ${RAILWAY_SERVICE_NAME:-<unset>}"
-  log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}${BRANCH:+（归一化: $BRANCH）}"
+  # 注意：变量后紧跟中文时必须用 ${VAR} 花括号形式。bash 3.2 在非 C locale 下
+  # 会把 $VAR 之后的多字节字符当作变量名的一部分，导致 "unbound variable" 崩溃
+  # （编排方 2026-11-07 实测：LC_CTYPE=C.UTF-8 下 $BRANCH） 直接 exit 127）。
+  log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}${BRANCH:+（归一化: ${BRANCH}）}"
   log "  RAILWAY_GIT_COMMIT_SHA   = ${RAILWAY_GIT_COMMIT_SHA:-<unset>}"
   log "  RAILWAY_RELEASE_MODE     = ${MODE} (RAILWAY_RELEASE_MODE)"
   log "  发布分支白名单           = ${RELEASE_BRANCHES:-<empty>} (RAILWAY_RELEASE_BRANCHES)"
@@ -204,7 +233,13 @@ if [ -z "$RELEASE_BRANCHES" ]; then
 fi
 
 # ---------- 第一层决策：环境 ----------
+# 环境名比较忽略大小写（RAIL-ENV-CASE）：Railway 的 RAILWAY_ENVIRONMENT_NAME 是面板
+# 里用户自定义的值，官方不保证大小写形式；比较前两侧统一转小写，日志仍打印原始值。
+# 名单内容不变（默认生产名单仍然只有 production）。
 ENV_NAME="${RAILWAY_ENVIRONMENT_NAME:-}"
+ENV_NAME_LC=$(to_lower "$ENV_NAME")
+PROD_ENVS_LC=$(to_lower "$PROD_ENVS")
+NON_PROD_ENVS_LC=$(to_lower "$NON_PROD_ENVS")
 
 if [ -z "$ENV_NAME" ]; then
   log "  RAILWAY_ENVIRONMENT_NAME=<unset>（branch=${BRANCH:-<unset>}）"
@@ -216,14 +251,14 @@ if [ -z "$ENV_NAME" ]; then
   warn "未取到 RAILWAY_ENVIRONMENT_NAME；legacy 模式按历史行为继续走「需要迁移」判定，"
   warn " 并请到面板/部署日志核对该变量的实际取值（RDG-01 §3.4）。"
   DECISION="migrate"
-elif in_list "$ENV_NAME" "$PROD_ENVS"; then
-  log "  环境名 '$ENV_NAME' ∈ 生产名单（${PROD_ENVS}）"
+elif in_list_ci "$ENV_NAME" "$PROD_ENVS"; then
+  log "  环境名 '$ENV_NAME' ∈ 生产名单（原始名单 '${PROD_ENVS}'；忽略大小写比较值 '${ENV_NAME_LC}' ∈ '${PROD_ENVS_LC}'）"
   DECISION="migrate"
-elif in_list "$ENV_NAME" "$NON_PROD_ENVS"; then
-  log "  环境名 '$ENV_NAME' ∈ 非生产名单（${NON_PROD_ENVS}）"
+elif in_list_ci "$ENV_NAME" "$NON_PROD_ENVS"; then
+  log "  环境名 '$ENV_NAME' ∈ 非生产名单（原始名单 '${NON_PROD_ENVS}'；忽略大小写比较值 '${ENV_NAME_LC}' ∈ '${NON_PROD_ENVS_LC}'）"
   DECISION="skip"
 else
-  log "  环境名 '$ENV_NAME' 不在生产名单（${PROD_ENVS}），也不在非生产名单（${NON_PROD_ENVS}）"
+  log "  环境名 '$ENV_NAME'（忽略大小写比较值 '${ENV_NAME_LC}'）不在生产名单（原始 '${PROD_ENVS}'；比较值 '${PROD_ENVS_LC}'），也不在非生产名单（原始 '${NON_PROD_ENVS}'；比较值 '${NON_PROD_ENVS_LC}'）"
   if [ "$MODE" = "strict" ]; then
     err "strict 模式下未知环境名 '$ENV_NAME'，拒绝执行迁移（宁可阻塞部署，不做静默跳过）。branch=${BRANCH:-<unset>}"
     exit 4
