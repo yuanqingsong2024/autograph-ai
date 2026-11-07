@@ -10,8 +10,12 @@
  * - 跳过注释中的 console 引用
  */
 
-const fs = require("fs");
-const path = require("path");
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const SRC_DIR = path.join(__dirname, "..", "src");
 // 需要跳过的路径模式

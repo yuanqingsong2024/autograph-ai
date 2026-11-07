@@ -7,8 +7,15 @@
  * 用于跟踪和管理样式系统的优化项目
  */
 
-const fs = require("fs");
-const path = require("path");
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+
+// ESM 下没有 require.main === module，用入口脚本路径等价判断
+const isMainModule =
+  process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 // 优化项目数据
 const optimizations = [
@@ -80,8 +87,8 @@ function exportReport() {
 }
 
 // 运行
-if (require.main === module) {
+if (isMainModule) {
   exportReport();
 }
 
-module.exports = { optimizations, generateReport };
+export { optimizations, generateReport };

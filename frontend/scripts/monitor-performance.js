@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 
-const fs = require('fs')
-const path = require('path')
-const { chromium } = require('@playwright/test')
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { chromium } from '@playwright/test'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 const baseURL = process.env.BASE_URL || 'http://127.0.0.1:5173'
 const outputDir = path.resolve(__dirname, '../performance-reports')
