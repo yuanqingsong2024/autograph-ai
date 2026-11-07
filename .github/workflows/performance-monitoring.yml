@@ -7,21 +7,37 @@ on:
       - develop
     paths:
       - 'frontend/src/styles/**'
-      - 'frontend/vite.config.js'
+      - 'frontend/vite.config.mjs'
       - 'frontend/package.json'
       - 'frontend/scripts/monitor-performance.js'
       - 'frontend/performance-budget.json'
       - 'frontend/.lighthouserc.cjs'
+      # PERF-MONITOR-01：只改图标/图片/字体产物时也必须跑门禁。
+      # 此前 paths 缺 public/** 与 index.html ⇒ 「图标字体回退全量（+825 KB 级）」
+      # 这类回归根本不会触发本 workflow。
+      - 'frontend/public/**'
+      - 'frontend/index.html'
+      # 登录页/图标使用方可能在 src/views、components 或样式中变化；监控采样必须随源码入口变化触发。
+      - 'frontend/src/**'
+      # 改 workflow 自身（口径/阈值/gate 表达式）也必须跑一次，否则改完无从验证。
+      - '.github/workflows/performance-monitoring.yml'
   pull_request:
     branches:
       - main
       - develop
     paths:
       - 'frontend/src/styles/**'
-      - 'frontend/vite.config.js'
+      - 'frontend/vite.config.mjs'
       - 'frontend/package.json'
       - 'frontend/scripts/monitor-performance.js'
       - 'frontend/performance-budget.json'
+      # PERF-MONITOR-01：同上，push 与 pull_request 两处保持一致
+      - 'frontend/public/**'
+      - 'frontend/index.html'
+      # 登录页/图标使用方可能在 src/views、components 或样式中变化；监控采样必须随源码入口变化触发。
+      - 'frontend/src/**'
+      # 改 workflow 自身（口径/阈值/gate 表达式）也必须跑一次，否则改完无从验证。
+      - '.github/workflows/performance-monitoring.yml'
   workflow_dispatch:
   schedule:
     # Run daily at 2 AM UTC
