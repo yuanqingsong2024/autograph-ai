@@ -19,15 +19,24 @@
           <!-- Feature Badges -->
           <div class="brand-features">
             <div class="feature-tag">
-              <div class="tag-dot"></div>
+              <span
+                class="ti ti-seo feature-tag-icon"
+                aria-hidden="true"
+              ></span>
               <span>GEO/SEO 优化</span>
             </div>
             <div class="feature-tag">
-              <div class="tag-dot"></div>
+              <span
+                class="ti ti-sparkles feature-tag-icon"
+                aria-hidden="true"
+              ></span>
               <span>AI 内容生成</span>
             </div>
             <div class="feature-tag">
-              <div class="tag-dot"></div>
+              <span
+                class="ti ti-clipboard-check feature-tag-icon"
+                aria-hidden="true"
+              ></span>
               <span>网站审计</span>
             </div>
           </div>
@@ -72,7 +81,10 @@
             >
               <template #prefix>
                 <div class="icon-wrapper">
-                  <el-icon class="input-icon user-icon"><User /></el-icon>
+                  <span
+                    class="ti ti-user input-icon user-icon"
+                    aria-hidden="true"
+                  ></span>
                 </div>
               </template>
             </el-input>
@@ -90,7 +102,10 @@
             >
               <template #prefix>
                 <div class="icon-wrapper">
-                  <el-icon class="input-icon lock-icon"><Lock /></el-icon>
+                  <span
+                    class="ti ti-lock input-icon lock-icon"
+                    aria-hidden="true"
+                  ></span>
                 </div>
               </template>
             </el-input>
@@ -101,7 +116,7 @@
               >记住我</el-checkbox
             >
             <span class="future-link" @click="showForgotPassword"
-              >忘记密码？</span
+              ><span class="ti ti-key" aria-hidden="true"></span>忘记密码？</span
             >
           </div>
 
@@ -110,14 +125,20 @@
             :class="{ loading: loading }"
             @click="handleLogin"
           >
-            <span v-if="!loading">立即登录</span>
+            <template v-if="!loading">
+              <span class="ti ti-login" aria-hidden="true"></span>
+              <span>立即登录</span>
+            </template>
             <div v-else class="spinner"></div>
           </button>
         </el-form>
 
         <div class="auth-footer">
           <span>还没有账号？</span>
-          <span class="future-link bold" @click="showRegister">注册新账户</span>
+          <span class="future-link bold" @click="showRegister"
+            ><span class="ti ti-user-plus" aria-hidden="true"></span
+            >注册新账户</span
+          >
         </div>
       </div>
     </div>
@@ -139,7 +160,10 @@
           class="future-input"
         >
           <template #prefix
-            ><el-icon><Message /></el-icon
+            ><span
+              class="ti ti-mail dialog-input-icon"
+              aria-hidden="true"
+            ></span
           ></template>
         </el-input>
         <div class="dialog-actions">
@@ -151,7 +175,7 @@
             :loading="forgotLoading"
             @click="handleForgotPassword"
           >
-            发送链接
+            <span class="ti ti-send" aria-hidden="true"></span>发送链接
           </button>
         </div>
       </div>
@@ -179,7 +203,10 @@
               class="future-input"
             >
               <template #prefix
-                ><el-icon><User /></el-icon
+                ><span
+                  class="ti ti-user dialog-input-icon"
+                  aria-hidden="true"
+                ></span
               ></template>
             </el-input>
           </el-form-item>
@@ -190,7 +217,10 @@
               class="future-input"
             >
               <template #prefix
-                ><el-icon><Message /></el-icon
+                ><span
+                  class="ti ti-mail dialog-input-icon"
+                  aria-hidden="true"
+                ></span
               ></template>
             </el-input>
           </el-form-item>
@@ -203,7 +233,10 @@
               show-password
             >
               <template #prefix
-                ><el-icon><Lock /></el-icon
+                ><span
+                  class="ti ti-lock dialog-input-icon"
+                  aria-hidden="true"
+                ></span
               ></template>
             </el-input>
           </el-form-item>
@@ -216,7 +249,10 @@
               show-password
             >
               <template #prefix
-                ><el-icon><Lock /></el-icon
+                ><span
+                  class="ti ti-lock-check dialog-input-icon"
+                  aria-hidden="true"
+                ></span
               ></template>
             </el-input>
           </el-form-item>
@@ -241,7 +277,7 @@
             :loading="registerLoading"
             @click="handleRegister"
           >
-            立即注册
+            <span class="ti ti-user-plus" aria-hidden="true"></span>立即注册
           </button>
         </div>
       </div>
@@ -255,7 +291,6 @@ const log = createLogger("Login");
 import { ref, reactive, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { User, Lock, Message } from "@element-plus/icons-vue";
 import { useUserStore } from "@/stores/user";
 import { resolveRedirectTarget } from "@/utils/navigation";
 
@@ -591,16 +626,16 @@ const handleRegister = async () => {
   border-color: rgba(255, 255, 255, 0.4);
 }
 
-.tag-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #94a3b8;
+.feature-tag .feature-tag-icon {
+  font-size: 14px;
+  color: #e2e8f0;
+}
+.feature-tag .feature-tag-icon.ti-seo {
+  font-size: 20px;
 }
 
-.feature-tag:hover .tag-dot {
-  background: var(--f-primary);
-  box-shadow: 0 0 5px var(--f-primary);
+.feature-tag:hover .feature-tag-icon {
+  color: var(--f-primary);
 }
 
 /* System Status Footer */
@@ -696,6 +731,13 @@ const handleRegister = async () => {
     var(--color-secondary-500, #764ba2) 100%
   );
   box-shadow: 0 4px 15px rgba(102, 126, 234, 0.35);
+  gap: 8px;
+}
+.primary-btn .ti {
+  font-size: 16px;
+}
+.primary-btn.small .ti {
+  font-size: 14px;
 }
 .primary-btn:hover {
   filter: brightness(1.08);
@@ -754,15 +796,27 @@ const handleRegister = async () => {
   color: #64748b !important;
 }
 
+.dialog-input-icon {
+  font-size: 20px;
+  color: #7b8798;
+  margin-right: 8px;
+}
+
 :deep(.future-input .el-input__wrapper:focus-within .input-icon) {
   color: var(--action-primary) !important;
 }
 .future-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--action-primary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: color 0.2s;
+}
+.future-link .ti {
+  font-size: 13px;
 }
 .future-link:hover {
   color: var(--color-primary-600);

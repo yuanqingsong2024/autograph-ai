@@ -27,7 +27,7 @@ const iconClass = computed(() => {
   switch (props.type) {
     case 'success': return 'ti-check'
     case 'error': return 'ti-x'
-    case 'warning': return 'ti-alert'
+    case 'warning': return 'ti-alert-triangle'
     default: return 'ti-info-circle'
   }
 })
