@@ -3,6 +3,17 @@
 /**
  * Build Optimization Script
  * 构建优化脚本
+ *
+ * 【预算口径声明 · 2026-11-07 PERF-BUDGET-ALIGN-01】
+ * 字节预算的唯一真值源是 frontend/performance-budget.json
+ * （口径 = 首屏 resource transferSize 求和）。**本脚本不再判定任何字节预算**：
+ *  - 判定职责唯一归属 frontend/scripts/monitor-performance.js
+ *    （运行时读真值源；读不到即 fail-closed exit 2）；
+ *  - 本脚本在报告里**只引用**真值源的数值供人查阅，不做通过/失败判定；
+ *  - 本文件**不含任何字节阈值字面量**（历史上曾内联一套与真值源漂移的
+ *    分桶/总量口径，已随本卡整体废弃）；
+ *  - 本脚本的优化建议也改为**格式/构成类**（如「产物里还有 PNG，考虑 WebP/AVIF」），
+ *    同样不含字节阈值，避免在同一文件里再造第二套「看起来像预算」的数字。
  */
 
 import fs from "fs";
@@ -11,14 +22,112 @@ import { execSync } from "child_process";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // ESM 下没有 require.main === module，用入口脚本路径等价判断
 const isMainModule =
   process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
+/** 字节预算唯一真值源（仓库相对路径，仅用于报告展示）。 */
+const BUDGET_SOURCE_LABEL = "frontend/performance-budget.json";
+
+/** 字节预算唯一真值源（本脚本所在目录的上级）。 */
+const BUDGET_FILE = path.resolve(__dirname, "../performance-budget.json");
+
+/**
+ * 报告里列出的「体积最大的产物」条数。这是**展示条数**，不是字节阈值，
+ * 不参与任何通过/失败判定。
+ */
+const LARGEST_ASSET_COUNT = 5;
+
+/**
+ * 真值源读取失败。调用方必须 fail-closed（进程退出码非 0），
+ * 绝不允许静默回落到内置默认值——回落即等于制造第四套口径。
+ */
+export class BudgetSourceError extends Error {
+  constructor(reason) {
+    super(reason);
+    this.name = "BudgetSourceError";
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean} 是否为正整数
+ */
+function isPositiveInteger(value) {
+  return (
+    typeof value === "number" && Number.isInteger(value) && value > 0
+  );
+}
+
+/**
+ * 读取字节预算唯一真值源。
+ *
+ * **fail-closed**：文件缺失 / 不可读 / JSON 解析失败 / 核心字段缺失，一律抛
+ * {@link BudgetSourceError}，绝不静默回落到内置默认值。
+ *
+ * 只强依赖 `budgets.transferSizeBytes` 这一个核心硬上限字段；
+ * `budgets.warnAtBytes` 与 `budgets.loadTimeMs` 视为可选引用字段，
+ * 缺失时显示「未设置」，不臆造数值——这样本脚本既不会与真值源新增字段
+ * （例如按目录划分的体积上限）产生依赖或冲突，也不可能自己长出第三套口径。
+ *
+ * @param {string} [budgetFilePath]
+ * @returns {{path: string, transferSizeBytes: number, warnAtBytes: number|null, loadTimeMs: number|null, schemaVersion: number|null, updatedAt: string|null}}
+ */
+export function loadBudgetSource(budgetFilePath = BUDGET_FILE) {
+  let raw;
+  try {
+    raw = fs.readFileSync(budgetFilePath, "utf8");
+  } catch (error) {
+    throw new BudgetSourceError(
+      `文件缺失或不可读（${error && error.code ? error.code : error}）`,
+    );
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new BudgetSourceError(
+      `JSON 解析失败（${error && error.message ? error.message : error}）`,
+    );
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    throw new BudgetSourceError("顶层不是 JSON 对象");
+  }
+  if (!parsed.budgets || typeof parsed.budgets !== "object") {
+    throw new BudgetSourceError("缺少 budgets 对象");
+  }
+  if (!isPositiveInteger(parsed.budgets.transferSizeBytes)) {
+    throw new BudgetSourceError(
+      "缺少 budgets.transferSizeBytes（或不是正整数）",
+    );
+  }
+
+  return {
+    path: BUDGET_SOURCE_LABEL,
+    transferSizeBytes: parsed.budgets.transferSizeBytes,
+    warnAtBytes: isPositiveInteger(parsed.budgets.warnAtBytes)
+      ? parsed.budgets.warnAtBytes
+      : null,
+    loadTimeMs: isPositiveInteger(parsed.budgets.loadTimeMs)
+      ? parsed.budgets.loadTimeMs
+      : null,
+    schemaVersion: Number.isInteger(parsed.schemaVersion)
+      ? parsed.schemaVersion
+      : null,
+    updatedAt:
+      typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
+  };
+}
+
 class BuildOptimizer {
   constructor() {
     this.distPath = path.join(process.cwd(), "dist");
+    /** 字节预算唯一真值源的读取结果；读不到则整个流程 fail-closed。 */
+    this.budgetSource = null;
     this.stats = {
       originalSize: 0,
       optimizedSize: 0,
@@ -31,6 +140,14 @@ class BuildOptimizer {
     console.log("🚀 Starting build optimization...");
 
     try {
+      // 0. 先读字节预算唯一真值源（fail-closed）。
+      //    读不到就直接硬退出，绝不静默回落到内置默认值——那会制造第四套口径。
+      //    放在构建之前：预算源都拿不到，就没必要先把整个项目构建一遍。
+      this.budgetSource = loadBudgetSource();
+      console.log(
+        `📐 Budget source: ${this.budgetSource.path} (schemaVersion ${this.budgetSource.schemaVersion}, hard limit ${this.budgetSource.transferSizeBytes} B)`,
+      );
+
       // 1. 运行构建
       await this.runBuild();
 
@@ -52,6 +169,18 @@ class BuildOptimizer {
       console.log("✅ Build optimization completed");
       this.printStats();
     } catch (error) {
+      // 预算真值源读不到 ⇒ fail-closed，且用 exit 2 与其它失败区分
+      // （与 monitor-performance.js 的 fail-closed 退出码保持一致）
+      if (error instanceof BudgetSourceError) {
+        console.error(
+          `::error file=${BUDGET_SOURCE_LABEL}::性能预算读取失败：${error.message}`,
+        );
+        console.error(
+          `[build-optimize] 无法取得唯一真值源 ${BUDGET_FILE}（${error.message}）。` +
+            "按 fail-closed 策略退出，不使用内置默认值。",
+        );
+        process.exit(2);
+      }
       console.error("❌ Build optimization failed:", error);
       process.exit(1);
     }
@@ -188,7 +317,8 @@ class BuildOptimizer {
       return;
     }
 
-    // 字体优化建议
+    // 字体优化建议（只按**格式**给建议，不含任何字节阈值——
+    // 阈值由 frontend/performance-budget.json 独占）
     const fontOptimizations = [];
 
     fontFiles.forEach((fontFile) => {
@@ -199,13 +329,14 @@ class BuildOptimizer {
           file: fontFile,
           suggestion: "Convert to WOFF2 for better compression",
         });
+        return;
       }
 
-      if (this.stats.files[fontFile].size > 100 * 1024) {
-        // > 100KB
+      if (ext === ".woff" || ext === ".woff2") {
         fontOptimizations.push({
           file: fontFile,
-          suggestion: "Consider font subsetting to reduce size",
+          suggestion:
+            "Use a subset of the glyphs actually rendered; avoid shipping a full webfont",
         });
       }
     });
@@ -287,7 +418,9 @@ class BuildOptimizer {
       timestamp: new Date().toISOString(),
       buildStats: this.stats,
       recommendations: this.generateRecommendations(),
-      budgets: this.checkPerformanceBudgets(),
+      // 预算口径唯一真值源（frontend/performance-budget.json）的引用值 + 构建产物体积事实。
+      // 本脚本不做门禁判定：判定在 frontend/scripts/monitor-performance.js。
+      budgetReference: this.collectBudgetReference(this.budgetSource),
     };
 
     // 写入性能报告
@@ -302,87 +435,163 @@ class BuildOptimizer {
     console.log(`✅ Performance report generated: ${reportPath}`);
   }
 
+  /**
+   * 生成优化建议。
+   *
+   * **本方法不含任何字节阈值**：历史上这里按 500KB / 100KB / 500KB / 5MB 等
+   * 内联阈值挑「超大文件」，那是与真值源漂移的第三套口径（PERF-BUDGET-ALIGN-01
+   * 已废弃）。现在改为「按体积排名取最大的 N 个产物 + 按类型给出格式/构成类建议」，
+   * 阈值由真值源独占，本方法只提供**事实**与**做法**。
+   *
+   * @returns {Array<{type: string, category: string, message: string, suggestion: string}>}
+   */
   generateRecommendations() {
     const recommendations = [];
 
-    // 检查大文件
-    Object.keys(this.stats.files).forEach((file) => {
-      const fileInfo = this.stats.files[file];
+    const largestFiles = Object.keys(this.stats.files)
+      .map((file) => ({
+        file,
+        size: this.stats.files[file].size,
+        type: this.stats.files[file].type,
+      }))
+      .sort((a, b) => b.size - a.size)
+      .slice(0, LARGEST_ASSET_COUNT);
 
-      if (fileInfo.type === "javascript" && fileInfo.size > 500 * 1024) {
+    largestFiles.forEach((entry) => {
+      const message = `Largest ${entry.type} artifact: ${entry.file} (${this.formatBytes(entry.size)})`;
+
+      if (entry.type === "image") {
         recommendations.push({
           type: "warning",
-          category: "Bundle Size",
-          message: `Large JavaScript file: ${file} (${this.formatBytes(fileInfo.size)})`,
-          suggestion: "Consider code splitting or removing unused code",
+          category: "Image Format",
+          message,
+          suggestion:
+            "Consider WebP/AVIF with a fallback, or drop the asset if unreferenced",
         });
+        return;
       }
 
-      if (fileInfo.type === "stylesheet" && fileInfo.size > 100 * 1024) {
+      if (entry.type === "javascript") {
         recommendations.push({
           type: "warning",
-          category: "CSS Size",
-          message: `Large CSS file: ${file} (${this.formatBytes(fileInfo.size)})`,
-          suggestion: "Consider CSS purging or splitting",
+          category: "Bundle Composition",
+          message,
+          suggestion:
+            "Consider code splitting or removing unused code (route-level lazy loading)",
         });
+        return;
       }
 
-      if (fileInfo.type === "image" && fileInfo.size > 500 * 1024) {
+      if (entry.type === "stylesheet") {
         recommendations.push({
-          type: "error",
-          category: "Image Size",
-          message: `Large image file: ${file} (${this.formatBytes(fileInfo.size)})`,
-          suggestion: "Optimize image or use modern formats (WebP, AVIF)",
+          type: "warning",
+          category: "CSS Composition",
+          message,
+          suggestion: "Consider CSS purging or splitting into per-route chunks",
+        });
+        return;
+      }
+
+      if (entry.type === "font") {
+        recommendations.push({
+          type: "warning",
+          category: "Font Format",
+          message,
+          suggestion:
+            "Prefer a local WOFF2 subset over a full webfont; avoid linking a complete icon font",
         });
       }
     });
 
-    // 检查总体大小
-    if (this.stats.originalSize > 5 * 1024 * 1024) {
+    // 产物里是否还留着位图格式：属于「构成/格式」类事实，不含字节阈值
+    const hasRasterImage = Object.keys(this.stats.files).some(
+      (file) => this.stats.files[file].type === "image",
+    );
+    if (hasRasterImage) {
       recommendations.push({
-        type: "warning",
-        category: "Total Size",
-        message: `Total bundle size is large: ${this.formatBytes(this.stats.originalSize)}`,
-        suggestion: "Consider implementing lazy loading and code splitting",
+        type: "info",
+        category: "Asset Format",
+        message:
+          "Build output still contains raster images (PNG/JPG)",
+        suggestion:
+          "Switch delivery to WebP/AVIF so the transferSize measured against the budget source drops",
       });
     }
 
     return recommendations;
   }
 
-  checkPerformanceBudgets() {
-    const budgets = {
-      javascript: { budget: 500 * 1024, actual: 0, status: "pass" },
-      stylesheet: { budget: 100 * 1024, actual: 0, status: "pass" },
-      images: { budget: 1024 * 1024, actual: 0, status: "pass" },
-      fonts: { budget: 200 * 1024, actual: 0, status: "pass" },
-      total: {
-        budget: 3 * 1024 * 1024,
-        actual: this.stats.originalSize,
-        status: "pass",
-      },
-    };
-
-    // 计算各类型实际大小
+  /**
+   * 汇总字节预算真值源 + 构建产物体积事实。
+   *
+   * **本方法不做门禁判定**（那是 monitor-performance.js 的职责）：
+   * 它只把真值源的数值读出来，与构建产物体积并列展示，并给出一个
+   * 基于真值源数值推导出的**参考级别**（normal / warn / exceed）。
+   * 参考级别随真值源变化而变化——这是「本脚本确实在读真值源」的可观测证据。
+   *
+   * 口径差异说明：真值源的 `transferSizeBytes` 口径是**首屏 resource
+   * transferSize 求和**，而这里的构建产物体积是 **dist 全量文件字节数**，
+   * 两者**不是同一个指标**；构建产物必然大于首屏，因此这里的对照只作粗粒度参考，
+   * 绝不作为门禁。
+   *
+   * 关于分桶：真值源**没有**定义任何分桶预算。本方法对每个资源桶套用的
+   * 是**同一个**真值源硬上限 / 预警线（不是新造的阈值），只作为粗粒度参考对照，
+   * 不构成「第二套分桶预算」——真值源的字节口径仍然只有一处。
+   *
+   * @param {{path: string, transferSizeBytes: number, warnAtBytes: number|null, loadTimeMs: number|null, schemaVersion: number|null, updatedAt: string|null}} budgetSource
+   * @returns {object}
+   */
+  collectBudgetReference(budgetSource) {
+    const measured = {};
     Object.keys(this.stats.files).forEach((file) => {
       const fileInfo = this.stats.files[file];
-      const type = fileInfo.type;
-
-      if (budgets[type]) {
-        budgets[type].actual += fileInfo.size;
+      if (!measured[fileInfo.type]) {
+        measured[fileInfo.type] = { count: 0, size: 0 };
       }
+      measured[fileInfo.type].count += 1;
+      measured[fileInfo.type].size += fileInfo.size;
     });
 
-    // 检查是否超出预算
-    Object.keys(budgets).forEach((type) => {
-      const budget = budgets[type];
-      if (budget.actual > budget.budget) {
-        budget.status = "fail";
-        budget.overage = budget.actual - budget.budget;
-      }
+    const hardLimitBytes = budgetSource.transferSizeBytes;
+    const warnAtBytes = budgetSource.warnAtBytes;
+
+    /**
+     * 用真值源的**同一个**硬上限 / 预警线给出一个参考级别。
+     * @param {number} bytes
+     * @returns {'normal'|'warn'|'exceed'}
+     */
+    const classify = (bytes) => {
+      if (bytes > hardLimitBytes) return "exceed";
+      if (warnAtBytes !== null && bytes > warnAtBytes) return "warn";
+      return "normal";
+    };
+
+    Object.keys(measured).forEach((type) => {
+      measured[type].referenceLevel = classify(measured[type].size);
     });
 
-    return budgets;
+    const buildOutputTotalBytes = this.stats.originalSize;
+    const level = classify(buildOutputTotalBytes);
+
+    return {
+      source: {
+        path: budgetSource.path,
+        schemaVersion: budgetSource.schemaVersion,
+        updatedAt: budgetSource.updatedAt,
+      },
+      hardLimitBytes,
+      warnAtBytes,
+      loadTimeMs: budgetSource.loadTimeMs,
+      scopeNote:
+        "预算硬上限口径 = 首屏 resource transferSize 求和；下方构建产物体积口径 = dist 全量文件字节数，两者不是同一指标，此处仅作粗粒度参考，不是门禁判定。",
+      levelNote:
+        "各资源桶的 referenceLevel 套用的是真值源的同一个硬上限/预警线（真值源未定义分桶预算），仅供对照。",
+      buildOutputTotalBytes,
+      level,
+      // 数值化的差额：直接随真值源变化，是比 level 更细的「真读真值源」证据
+      hardLimitHeadroomBytes: hardLimitBytes - buildOutputTotalBytes,
+      measured,
+    };
   }
 
   generateHtmlReport(report) {
@@ -410,6 +619,9 @@ class BuildOptimizer {
         .budget-card { padding: 15px; border-radius: 8px; }
         .budget-card.pass { background: #d4edda; border: 1px solid #c3e6cb; }
         .budget-card.fail { background: #f8d7da; border: 1px solid #f5c6cb; }
+        .budget-card.warn { background: #fff3cd; border: 1px solid #ffe69c; }
+        .budget-card.reference { background: #e9ecef; border: 1px solid #dee2e6; }
+        .scope-note { font-size: 0.9em; color: #495057; margin-bottom: 15px; }
     </style>
 </head>
 <body>
@@ -430,11 +642,11 @@ class BuildOptimizer {
             </div>
             <div class="stat-card">
                 <h3>JavaScript</h3>
-                <div class="number">${this.formatBytes(report.budgets.javascript.actual)}</div>
+                <div class="number">${this.formatBytes(report.budgetReference.measured.javascript ? report.budgetReference.measured.javascript.size : 0)}</div>
             </div>
             <div class="stat-card">
                 <h3>CSS</h3>
-                <div class="number">${this.formatBytes(report.budgets.stylesheet.actual)}</div>
+                <div class="number">${this.formatBytes(report.budgetReference.measured.stylesheet ? report.budgetReference.measured.stylesheet.size : 0)}</div>
             </div>
         </div>
 
@@ -453,17 +665,30 @@ class BuildOptimizer {
         </div>
 
         <div class="budgets">
-            <h2>性能预算</h2>
-            ${Object.keys(report.budgets)
+            <h2>性能预算（唯一真值源引用）</h2>
+            <p class="scope-note">
+                预算唯一真值源：<code>${report.budgetReference.source.path}</code>
+                （schemaVersion ${report.budgetReference.source.schemaVersion}）。
+                本报告<b>只引用</b>真值源数值，<b>不做门禁判定</b>——门禁在
+                <code>frontend/scripts/monitor-performance.js</code>（运行时读同一真值源，读不到即 fail-closed）。<br>
+                ${report.budgetReference.scopeNote}
+            </p>
+            <div class="budget-card reference">
+                <h4>TRANSFERSIZE 硬上限（真值源）</h4>
+                <p>上限: ${this.formatBytes(report.budgetReference.hardLimitBytes)}</p>
+                <p>预警线: ${report.budgetReference.warnAtBytes === null ? "未设置" : this.formatBytes(report.budgetReference.warnAtBytes)}</p>
+                <p>构建产物体积（另一口径，仅参考）: ${this.formatBytes(report.budgetReference.buildOutputTotalBytes)}</p>
+                <p>提示级别: ${report.budgetReference.level}</p>
+            </div>
+            ${Object.keys(report.budgetReference.measured)
               .map((type) => {
-                const budget = report.budgets[type];
+                const entry = report.budgetReference.measured[type];
                 return `
-                <div class="budget-card ${budget.status}">
-                    <h4>${type.toUpperCase()}</h4>
-                    <p>预算: ${this.formatBytes(budget.budget)}</p>
-                    <p>实际: ${this.formatBytes(budget.actual)}</p>
-                    <p>状态: ${budget.status === "pass" ? "✅ 通过" : "❌ 超出"}</p>
-                    ${budget.overage ? `<p>超出: ${this.formatBytes(budget.overage)}</p>` : ""}
+                <div class="budget-card reference">
+                    <h4>${type.toUpperCase()}（构建产物实测）</h4>
+                    <p>文件数: ${entry.count}</p>
+                    <p>体积: ${this.formatBytes(entry.size)}</p>
+                    <p>参考级别（套用真值源同一上限）: ${entry.referenceLevel}</p>
                 </div>
               `;
               })
@@ -507,6 +732,22 @@ class BuildOptimizer {
         `  ${type}: ${byType[type].count} files, ${this.formatBytes(byType[type].size)}`,
       );
     });
+
+    // 预算真值源引用（只引用，不判定；判定在 monitor-performance.js）
+    if (this.budgetSource) {
+      const reference = this.collectBudgetReference(this.budgetSource);
+      console.log(`\n📐 Budget source: ${reference.source.path}`);
+      console.log(
+        `  hard limit (transferSize): ${this.formatBytes(reference.hardLimitBytes)}`,
+      );
+      console.log(
+        `  warn line: ${reference.warnAtBytes === null ? "未设置" : this.formatBytes(reference.warnAtBytes)}`,
+      );
+      console.log(
+        `  build output total (另一口径，仅参考): ${this.formatBytes(reference.buildOutputTotalBytes)}`,
+      );
+      console.log(`  reference level: ${reference.level}`);
+    }
   }
 }
 
@@ -514,9 +755,20 @@ class BuildOptimizer {
 if (isMainModule) {
   const optimizer = new BuildOptimizer();
   optimizer.optimize().catch((error) => {
+    if (error instanceof BudgetSourceError) {
+      console.error(
+        `::error file=${BUDGET_SOURCE_LABEL}::性能预算读取失败：${error.message}`,
+      );
+      console.error(
+        `[build-optimize] 无法取得唯一真值源 ${BUDGET_FILE}（${error.message}）。` +
+          "按 fail-closed 策略退出，不使用内置默认值。",
+      );
+      process.exit(2);
+    }
     console.error("Build optimization failed:", error);
     process.exit(1);
   });
 }
 
 export default BuildOptimizer;
+export { BUDGET_FILE, BUDGET_SOURCE_LABEL };
