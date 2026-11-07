@@ -33,8 +33,8 @@ RDG-01 指出的 (b) 两大缺陷做了加固：
 - **「只挡迁移不挡部署」**：这不是本脚本能解决的，必须等 (a) 落地；所以本 PR 只是过渡补丁，
   **合并前请先完成 §3 的面板配套操作**，并评估 2026-12-01 Config-as-Code 迁移（RDG-01 §6）。
 
-生产语义：环境中 `RAILWAY_ENVIRONMENT_NAME` 为 `production`（或缺失/未知名，legacy 模式）
-⇒ `cd backend && alembic upgrade head`，与现状完全一致。
+生产语义：环境中 `RAILWAY_ENVIRONMENT_NAME` 为 `production`（大小写不敏感，见 §8；或缺失/未知名，
+legacy 模式）⇒ `cd backend && alembic upgrade head`，与现状完全一致。
 
 ## 3. 合并本 PR 前的面板配套操作（用户操作，未完成前请勿合并）
 
@@ -67,7 +67,9 @@ bash backend/scripts/tests/test_railway_release.sh
 覆盖：①无 Railway 变量（本地互锁 dry-run，含 `--check`）②production + release 执行迁移
 ③production + develop 被分支闸门拦截（exit 6）④production + 缺 `RAILWAY_GIT_BRANCH`（exit 5）
 ⑤`RAILWAY_BRANCH_GATE=off` 回滚开关恢复旧行为 ⑥staging 跳过 ⑦/⑧strict 缺名/未知名（exit 3/4）
-⑨/⑩白名单覆盖 `release,hotfix` 的拦截与放行 ⑪production + `--dry-run`。全程注入桩 `ALEMBIC_BIN`，**不连生产库、不调真实
+⑨/⑩白名单覆盖 `release,hotfix` 的拦截与放行 ⑪production + `--dry-run`
+⑫~⑱环境名大小写（`Production`/`PRODUCTION` 判生产、`Staging` 判非生产、自定义名单同样忽略大小写、
+环境名归一化不短路分支闸门、分支名仍大小写敏感）。全程注入桩 `ALEMBIC_BIN`，**不连生产库、不调真实
 alembic**。执行后也会在仓库根跑一次 `bash backend/scripts/railway_release.sh --check` 验证
 本地互锁（本机无 Railway 变量 ⇒ 必为 dry-run）。
 
@@ -108,3 +110,32 @@ RDG-02 版守卫只按环境名判定，**任何分支**推到生产都会执行
   `git revert` 本次提交。
 - 面板侧仍需用户动作：把生产服务 **Trigger Branch 改为 `release`**（本脚本不能替代该操作），
   并确认部署日志里 `RAILWAY_GIT_BRANCH` 的实际取值。
+
+## 8. 环境名匹配规则：大小写不敏感（RAIL-ENV-CASE · 2026-11-07）
+
+`RAILWAY_ENVIRONMENT_NAME` 是面板里**用户自定义**的值，官方文档只说 "The environment name of
+the service instance"，**不保证大小写形式**（Railway UI 新建环境常见首字母大写 `Production`）。
+此前用精确字符串比较，`RAILWAY_ENVIRONMENT_NAME=Production` 会被判为「未知环境名」——strict
+模式直接 `exit 4` 阻塞生产发布，属于**误阻塞**。
+
+现行规则：
+
+| 比较对象 | 归一化 | 说明 |
+|---|---|---|
+| `RAILWAY_ENVIRONMENT_NAME` | 转小写后比较（`tr '[:upper:]' '[:lower:]'`） | `Production` / `production` / `PRODUCTION` 等价 |
+| `RAILWAY_PROD_ENVS` | 同样转小写后比较 | 用户自定义名单也享受大小写宽容 |
+| `RAILWAY_NON_PROD_ENVS` | 同样转小写后比较 | 同上（`Staging` / `STAGING` 均判非生产） |
+| `RAILWAY_GIT_BRANCH` vs `RAILWAY_RELEASE_BRANCHES` | **不归一化，精确匹配** | git 分支名本身大小写敏感，`Release` ≠ `release` |
+
+要点：
+
+- 归一化**只影响匹配**：日志同时打印**原始值**（面板实际注入值，便于人工核对）与**小写比较值**，
+  例如 `环境名 'Production' ∈ 生产名单（原始名单 'production'；忽略大小写比较值 'production' ∈ 'production'）`。
+- **名单内容未变**：默认生产名单仍然只有 `production`，非生产名单仍为
+  `staging develop dev preview test qa`，没有新增别名。
+- **退出码语义未变**：strict 未知环境名仍 `exit 4`、缺环境名仍 `exit 3`；legacy 未知环境名仍
+  走「需要迁移」+ 告警；分支闸门仍 `exit 5` / `exit 6`。
+- **fail-closed 未放松**：大小写归一化只把「同一环境名的不同写法」合并，不会把任何陌生环境名
+  变成生产名；`unknown-env` 之类仍按未知名处理（strict 下 `exit 4`）。
+- 分支闸门**不随环境名归一化短路**：`Production` + `develop` 仍被分支闸门 `exit 6` 拦下
+  （自测用例 ⑮）。
