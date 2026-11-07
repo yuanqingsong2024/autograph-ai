@@ -176,7 +176,10 @@ print_envs() {
   log "  分支名比较策略           = 大小写敏感（git 语义；不做归一化）"
   log "  RAILWAY_PROJECT_NAME     = ${RAILWAY_PROJECT_NAME:-<unset>}"
   log "  RAILWAY_SERVICE_NAME     = ${RAILWAY_SERVICE_NAME:-<unset>}"
-  log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}${BRANCH:+（归一化: $BRANCH）}"
+  # 注意：变量后紧跟中文时必须用 ${VAR} 花括号形式。bash 3.2 在非 C locale 下
+  # 会把 $VAR 之后的多字节字符当作变量名的一部分，导致 "unbound variable" 崩溃
+  # （编排方 2026-11-07 实测：LC_CTYPE=C.UTF-8 下 $BRANCH） 直接 exit 127）。
+  log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}${BRANCH:+（归一化: ${BRANCH}）}"
   log "  RAILWAY_GIT_COMMIT_SHA   = ${RAILWAY_GIT_COMMIT_SHA:-<unset>}"
   log "  RAILWAY_RELEASE_MODE     = ${MODE} (RAILWAY_RELEASE_MODE)"
   log "  发布分支白名单           = ${RELEASE_BRANCHES:-<empty>} (RAILWAY_RELEASE_BRANCHES)"

@@ -246,3 +246,101 @@ git diff --stat                                         # 应只有 3 个文件
 - 环境名单仍按**空格**分词（沿用既有行为）；文档头注释提到「逗号/空格分隔」，但本次**未**改动分词逻辑
   （避免顺带变更名单语义）。若面板需要逗号分隔名单，应另开卡处理。
 - 未合并到任何长期分支、未部署、未连接生产库（测试全程 `ALEMBIC_BIN` 桩）。
+
+
+---
+
+## 11. 编排方独立复核发现并已修复的缺陷（追加 · 2026-11-07 16:40）
+
+⚠️ **本节由编排方（凌霄）独立探针发现，非本卡 worker 自查。worker 自测 19/19 全绿，但该缺陷真实存在。**
+
+### 11.1 缺陷现象
+
+在**继承当前 shell 环境**（`LC_CTYPE=C.UTF-8`）时运行守卫脚本，直接崩溃：
+
+```
+[railway-release]   RAILWAY_ENVIRONMENT_NAME = Production
+...
+backend/scripts/railway_release.sh: line 179: BRANCH?: unbound variable
+```
+
+退出码 **1**（trap 捕获后打印错误），**守卫逻辑根本没被执行** —— 在生产环境这意味着：分支闸门判定永远拿不到结果。
+
+### 11.2 根因（已最小复现）
+
+bash 3.2（macOS 自带 `/bin/bash` 3.2.57）在**非 C locale** 下，把 `"$VAR"` 之后紧跟的**多字节字符**当作变量名的一部分解析。
+
+最小复现：
+
+```bash
+set -u; BRANCH=release
+echo "${BRANCH:+（归一化: $BRANCH）}"
+```
+
+| locale | 结果 |
+|---|---|
+| `LC_CTYPE=C.UTF-8` | `bash: BRANCH?: unbound variable`（exit 127） |
+| `LC_CTYPE=en_US.UTF-8` | 同上崩 |
+| `LC_ALL=C` | 正常输出 |
+
+**关键点**：加了 `LC_ALL=C` 不崩、只加 `LANG=C` 仍崩 ⇒ 判别因子是 **`LC_CTYPE`**，不是 `LANG`。
+（另注：`env -i` 会清空 `LC_ALL`，但显式传入的 `LC_CTYPE` 仍生效 —— 所以自测可以构造出非 C locale。）
+
+### 11.3 为什么 worker 自测没抓到（假绿的成因）
+
+自测的 `run_case` 用 `env -i PATH="$PATH" ALEMBIC_BIN=... bash "$GUARD"` 起子进程，**未设置任何 locale 变量** ⇒ 子进程 locale 落到 **C** ⇒ 缺陷被完全掩盖，19/19 全绿。
+
+这是本卡验收标准里「自测全绿」与「独立探针崩溃」的**判据分歧**：
+自测用的环境 ≠ 生产/开发机上的实际环境 ⇒ **自测全绿不等于脚本在真实环境下可用**。
+
+### 11.4 影响面（全仓扫描）
+
+用精确模式「未加花括号的 `$VAR` 紧跟非 ASCII 字节」扫描全仓所有 `.sh`：
+
+```
+backend/scripts/railway_release.sh:179  '$BRANCH）'
+```
+
+**全仓唯一命中，且是本轮新引入**（`c721bec7` 版本该行无此模式 —— 原行是
+`log "  RAILWAY_GIT_BRANCH       = ${RAILWAY_GIT_BRANCH:-<unset>}"`，没有嵌套展开）。
+
+⇒ 其余 `.sh` 脚本（`deploy.sh` / `start.sh` / `smoke.sh` / `deploy_crawler.sh` 等）均无此写法，**不受影响**。
+
+### 11.5 已实施的修复
+
+1. `backend/scripts/railway_release.sh` 第 179 行：`$BRANCH` ⇒ **`${BRANCH}`**（加花括号），
+   并在原地加注释说明该 bash 3.2 + 非 C locale 陷阱。
+2. `backend/scripts/tests/test_railway_release.sh` 新增 3 条用例：
+   - ⑲ `locale-utf8-production-release`：`LC_CTYPE=en_US.UTF-8` + production + release ⇒ 期望 exit 0 / 调用桩 1 次
+   - ⑳ `locale-utf8-develop-gate`：同 locale + Production + develop ⇒ 期望 exit 6（**不是 127**）
+   - ㉑ `locale-guard-static`：**静态防护** —— grep 拦截守卫脚本中「未加花括号且紧跟非 ASCII」的 `$VAR` 写法
+
+### 11.6 变异验证（证明新用例有鉴别力）
+
+| 变异 | 判定 | 证据 |
+|---|---|---|
+| 把 `${BRANCH}` 改回 `$BRANCH` | **命中 True** | RC=1；`FAIL locale-utf8-production-release: 期望 exit=0/stub=1，实际 exit=1/stub=0`；`FAIL locale-utf8-develop-gate: 期望 exit=6/stub=0，实际 exit=1/stub=0` |
+| 引入一处假的违规写法（验静态防护自身） | **命中 True** | RC=1（`locale-guard-static` 判红） |
+| 还原修复 | 恢复 | RC=0，无 FAIL 行 |
+
+**变异前后判定值**：修复前 exit=1（崩溃）⇒ 修复后 exit=0 / exit=6（正常判定）。
+无 RC=2（collection error / NameError），结果有效。
+
+### 11.7 独立探针复跑（编排方自建，绕开 worker 的 `env -i` 掩盖）
+
+```
+A. Production + strict + release 分支   ⇒ RC=0（修复前 RC=1 崩溃）✅
+B. STAGING + strict                      ⇒ RC=0，决策=skip ✅
+C. Production + strict + develop 分支    ⇒ RC=6（分支闸门仍拦）✅
+D. 真未知名 UnknownEnv + strict          ⇒ RC=4 ✅
+E. 缺分支 + strict                       ⇒ RC=5 ✅
+F. 缺环境名 + strict                     ⇒ RC=3 ✅
+```
+
+全部符合卡片验收标准；退出码 0/2/3/4/5/6 语义未变。
+
+### 11.8 结论
+
+- 本卡的**大小写不敏感改造本身是正确的**，且经独立探针逐条验证；
+- 但 worker 的自测**漏掉了非 C locale 这一维**，属判据覆盖不足，已由编排方补齐三条用例；
+- 本次追加修复已提交在 `fix/railway-guard-branch-gate-20261107`（在 `2be6ee46` 之后追加）。

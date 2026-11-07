@@ -120,6 +120,28 @@ run_case env-case-custom-nonprod-list 0 0 '' -- \
 # ⑱ 对照证据：分支名匹配仍**大小写敏感** —— Release ≠ 白名单 release ⇒ exit 6。
 run_case branch-case-sensitive 6 0 '' -- \
   RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=Release
+# ⑲ 回归：非 C locale 下必须正常工作。
+#     背景：bash 3.2 在非 C locale 下会把 "$VAR" 之后紧跟的多字节字符当作变量名的一部分，
+#     导致 "unbound variable" 崩溃（exit 127）。此前 run_case 的 env -i 未设置任何 locale 变量，
+#     子进程 locale 落到 C，恰好掩盖了该缺陷 —— 2026-11-07 由编排方独立探针在
+#     LC_CTYPE=en_US.UTF-8 下抓到（env -i 会清空 LC_ALL，但显式传入的 LC_CTYPE 仍生效）。
+run_case locale-utf8-production-release 0 1 '' -- \
+  LC_ALL=en_US.UTF-8 LC_CTYPE=en_US.UTF-8 \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release
+# ⑳ 回归：非 C locale + 分支闸门拦截路径也必须正常（exit 6，不是 127）。
+run_case locale-utf8-develop-gate 6 0 '' -- \
+  LC_ALL=en_US.UTF-8 LC_CTYPE=en_US.UTF-8 \
+  RAILWAY_ENVIRONMENT_NAME=Production RAILWAY_PROJECT_ID=local-test \
+  RAILWAY_RELEASE_MODE=strict RAILWAY_GIT_BRANCH=develop
+# ㉑ 静态防护：脚本里不得出现「未加花括号的 $VAR 紧跟非 ASCII 字符」的写法。
+#     该写法在 bash 3.2 + 非 C locale 下会崩，属于静默潜伏型缺陷，必须静态拦截。
+if grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^[:print:][:space:]]' "$GUARD" >/dev/null 2>&1; then
+  printf 'FAIL locale-guard-static: 守卫脚本存在未加花括号且紧跟非 ASCII 的 $VAR 写法：\n' >&2
+  grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^[:print:][:space:]]' "$GUARD" >&2
+  FAILED=1
+else
+  printf '\n===== locale-guard-static（exit=0，stub 调用=0）=====\n通过：未发现未加花括号且紧跟非 ASCII 的 $VAR 写法。\n'
+fi
 
 printf '\n===== 汇总 =====\n'
 if [ "$FAILED" -ne 0 ]; then
