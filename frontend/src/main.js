@@ -3,9 +3,20 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import router from "./router";
 import { createPinia } from "pinia";
-import ElementPlus from "element-plus";
-import "element-plus/dist/index.css";
-import * as ElementPlusIconsVue from "@element-plus/icons-vue";
+// Element Plus「按需引入」（PERF-BUNDLE-02）：
+// 1) 不再 `app.use(ElementPlus)` —— 那会把 659 KB 的全量组件桶塞进首屏；
+//    模板里的 `el-*` 由 unplugin-vue-components 的 ElementPlusResolver 按组件自动引入；
+// 2) 不再 `import "element-plus/dist/index.css"` —— 样式随组件按需引入；
+// 3) 只补「非模板路径」需要的三样：全局配置、`v-loading` 指令、服务式组件的样式。
+import { provideGlobalConfig, ElLoading } from "element-plus";
+// 服务式组件（ElMessage / ElMessageBox / ElNotification / ElLoading）在 113+ 处以
+// `import { ElMessage } from "element-plus"` 显式引入，解析器不介入，样式必须显式引。
+import "element-plus/es/components/message/style/css";
+import "element-plus/es/components/message-box/style/css";
+import "element-plus/es/components/notification/style/css";
+import "element-plus/es/components/loading/style/css";
+// 图标：收敛为「实际用到的 123 个」并按需注册（原全量 293 个约 225 KB）
+import { registerElementPlusIcons } from "./plugins/element-plus-icons";
 
 // 加载错误抑制器 - 处理浏览器扩展错误
 import "./utils/extensionErrorHandler";
@@ -25,26 +36,32 @@ import "./utils/theme-transition-manager";
 import "./utils/unified-transitions";
 
 // 初始化 Sentry 监控
-import { initSentry } from "./plugins/sentry"
-initSentry(router)
+import { initSentry } from "./plugins/sentry";
+initSentry(router);
 
 const app = createApp(App);
 
-// 注册Element Plus图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component);
-}
+// 注册 Element Plus 图标（按需：仅实际用到的 123 个，见 plugins/element-plus-icons.ts）
+registerElementPlusIcons(app);
 
 // 使用插件
 app.use(createPinia());
 app.use(router);
-app.use(ElementPlus, {
-  size: "default",
-  zIndex: 3000,
-  message: {
-    offset: 60,
+// v-loading 指令：全仓 15 处使用；去掉全量 app.use(ElementPlus) 后需单独安装
+app.use(ElLoading);
+// 等价于原 `app.use(ElementPlus, { size, zIndex, message })` 里的全局配置部分
+// （Element Plus 官方 makeInstaller 内部就是调用 provideGlobalConfig(options, app, true)）
+provideGlobalConfig(
+  {
+    size: "default",
+    zIndex: 3000,
+    message: {
+      offset: 60,
+    },
   },
-});
+  app,
+  true,
+);
 
 // 错误处理
 app.config.errorHandler = (err, vm, info) => {
