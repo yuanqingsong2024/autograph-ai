@@ -288,3 +288,57 @@ CI 侧 breakdown：`js 444351 / css 155223 / image 2469028 / font 0 / other 0`�
 | **PERF-BUNDLE-02（JS/CSS 瘦身）** | **未开卡** | 代码桶 599,574 B → ≤400 KB；P2。 |
 | **第三套预算口径** | **已知漂移** | `frontend/scripts/build-optimize.js:354-360` 的内联预算（javascript 500KB 等）不参与 CI、不 `exit 1`，PM 裁决明确本次不动，需另开卡统一。 |
 | **2026-12-15 ratchet 到期** | **设计行为** | 到期未收紧 ⇒ 门禁自动红（`budgetReviewOverdue`）。延期只能由 PM 改 `deadline` 并写明理由。 |
+
+
+---
+
+## 十、2026-11-07 18:40 后续：PERF-IMG-01 / PERF-ICON-01 两张卡已派发
+
+PM 裁决 §四 要求拆出的三张卡，本轮先开前两张（P0/P1），PERF-BUNDLE-02（P2）与「统一第三套预算口径」另卡。
+
+### 10.1 两张卡
+
+| 卡 id | 标题 | 执行方 | worktree / 分支 |
+|---|---|---|---|
+| `t_8962356c` | PERF-IMG-01 · 登录页 3 张图片优化，解锁 Budget Ratchet（P0） | frontend | `/Volumes/software/new-code/autograph-fix-img` / `feat/perf-img-optimize-20261107` |
+| `t_8bb9ee68` | PERF-ICON-01 · 修 tabler 图标 404（子集化，禁止全量 webfont）（P1） | frontend | `/Volumes/software/new-code/autograph-fix-icon` / `feat/perf-icon-subset-20261107` |
+
+两卡均含完整 5 字段模板（目标 / 上下文文件 / 验收标准 / 产出路径 / 阻塞上报），起点均为 `6b4e5e66`。
+
+### 10.2 编排方开卡前做的可行性实测（避免派出注定失败的卡）
+
+**PERF-IMG-01 —— PM 目标可达，且余量极大**
+
+| 文件 | 原大小 | 像素 | 编排方实测最优产物 | PM 目标 |
+|---|---|---|---|---|
+| `login-bg.png` | 1,873,329 B | 1254×1254 | webp q75（不缩放）= 88,858 B / 86.8 KB | ≤300 KB ✅ |
+| `logo2.png` | 412,912 B | 1792×576 | **缩放 1200w** + webp q80 = 51,542 B / 50.3 KB | ≤60 KB ✅ |
+| `Autograph.ai.png` | 181,887 B | 1024×1024 | 缩放 384w + webp q75 = 11,014 B / 10.8 KB | ≤60 KB ✅ |
+| **合计** | **2,469,028 B** | — | **151,414 B / 147.9 KB** | ≤600 KB ✅ |
+| **预估总 transferSize** | — | — | **750,988 B / 733.4 KB** | ≤2,097,152 B ✅ |
+
+⚠️ 实测发现的硬约束：**`logo2.png` 只转 webp 最低只能到 77.2 KB，达不到 60 KB 目标，必须先缩放**（缩放到 1200w 后 webp q80 = 50.3 KB）。这一条已写进卡片。
+
+⚠️ 另两个连带事实已写进卡片：`login-bg.png` 是 CSS background（需 PNG 回退）、`Autograph.ai.png` 被用作 favicon（`Login.vue:273` 的 `link.href`，favicon 不宜用 webp ⇒ 须保留 PNG）。
+
+**PERF-ICON-01 —— 404 根因不是网络问题，且子集化方案已验证**
+
+- 实测 `index.html:33` 的 URL 返回 **HTTP 404**，响应正文 `Couldn't find the requested file /tabler-icons.min.css in @tabler/icons-webfont.` ⇒ **包内路径少了 `/dist/`**（真实路径 `/dist/tabler-icons.min.css` 存在，222,497 B）。
+- **只把路径改对是错的**：全量 woff2 = 825,116 B + CSS 222,497 B ≈ **1.05 MB** ⇒ 超过当前硬上限余量（515,398 B）⇒ 必须子集化。这正是 PM 裁决 §七 警告的情形。
+- 全仓实际只用到 **18 个** `ti ti-*` 图标（5 个组件），已全量列出并写入卡片。
+- 编排方实测子集化：`pyftsubset tabler.ttf --unicodes=... --flavor=woff2 --layout-features= --no-hinting`
+  - **子集 woff2 = 4,144 B（4.0 KB）**、子集 woff = 4,744 B ⇒ 远低于 PM 的 60 KB 目标
+  - fontTools 校验子集 cmap：**17 个码位全部存在，零缺失**
+  - ⚠️ 两个必须写进卡片的坑：① 默认会触发 `post` 表 ligature 的 `AssertionError` ⇒ **必须加 `--layout-features=`**；② `--flavor=woff2` 需 `brotli`，且 `pip3 install brotli` 会装到别的 python ⇒ 必须用 pyenv 的 `/Users/yuanqingsong/.pyenv/versions/3.12.11/bin/python3 -m pip install brotli`
+
+### 10.3 编排方额外发现的既有缺陷（已写进 PERF-ICON-01 卡）
+
+`frontend/src/components/OnboardingGuide.vue:86` 用 `class="ti ti-brand-ai"` 表示 Anthropic ——
+**该图标在 tabler 包中根本不存在**（实测全量 CSS 的 5,377 个条目里无 `brand-ai`，有 370 个 `brand-*` 但不含它）。
+由于 CSS 一直是 404、所有图标本来都不显示，这个空图标从未被任何人发现。
+卡片要求替换为包内存在的等价图标（推荐 `ti-brand-anthropic`，需先确认），并在报告里写明替换决定与理由。
+
+### 10.4 本轮未开的卡（PM 裁决已给口径）
+
+- **PERF-BUNDLE-02（P2）**：代码桶 599,574 B → ≤400 KB；`element-plus` 按需引入、路由级懒加载、CSS 拆分；**不碰** `vite.config.js` 构建目标
+- **统一第三套预算口径**：`frontend/scripts/build-optimize.js:354-360` 的内联预算（javascript 500KB / stylesheet 100KB / images 1MB / fonts 200KB / total 3MB），不参与 CI、不 `exit 1`，与已统一的 `performance-budget.json` 存在口径漂移
