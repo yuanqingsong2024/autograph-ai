@@ -23,7 +23,7 @@
 | `npm run typecheck` | **RC=0，0 error** |
 | `npx vitest run` | **257 passed / 3 skipped / 22 files**（达标） |
 | 变异/门禁自检脚本 | `verify-budget-align.js` → **11/11 PASS，RC=0** |
-| CI | 见 §八（run id + 绿红） |
+| CI | **run `42393171394` → `success`（5/5 job 全绿）**，见 §八.3 |
 
 ---
 
@@ -233,7 +233,7 @@ node scripts/build-optimize.js
 | `hardLimitBytes` | `2,097,152` | `1` | ✅ |
 | `warnAtBytes` | `1,950,000` | `1` | ✅ |
 | 判定级别 `level` | `exceed`（10.81 MB 远超 2 MB） | `exceed` | 同档（见下） |
-| `hardLimitHeadroomBytes` | `-9,147,??` 级（负） | `-11,337,267` | ✅ |
+| `hardLimitHeadroomBytes` | `-9,240,116`（= 2,097,152 − 11,337,268） | `-11,337,267`（= 1 − 11,337,268） | ✅ |
 | 逐桶 `referenceLevel` | 部分 `normal`/`warn` | 全部 `exceed` | ✅ |
 
 **变异命中判定 = True**（真值源数值 `2,097,152 → 1` 直接改变了脚本报告的 `hardLimitBytes` / `headroom` / 逐桶级别；若脚本仍在用内联字面量，这些值不会随 JSON 变化）。
@@ -405,11 +405,35 @@ grep -rn --include="*.js" --include="*.ts" --include="*.mjs" --include="*.cjs" \
 
 **已核实这与本卡改动无关**：先在**纯 HEAD 基线**（`git checkout -- scripts/build-optimize.js`、暂离自检脚本）用同一套旧 `node_modules` 复跑，结果**完全一致**（`TYPECHECK_BASE_RC=2`，`VITEST_BASE_RC=1`，同样 2 文件失败、同样 1 用例失败）。随后执行 CI 同口径的 `npm ci`，三项门禁全部转绿。
 
-### 8.3 真实 CI
+### 8.3 真实 CI（**run id + 绿红**）
 
-见 `§八.4`（推送分支后回填 run id 与绿红）。
+- **分支**：`feat/perf-budget-align-20261107`（已推 `github` remote）
+- **提交**：`34f8332b1d79cb9e74aa2375d28233a926a60717`
+- **run id**：**`42393171394`**
+- **URL**：https://github.com/yuanqingsong2024/autograph-ai/actions/runs/42393171394
+- **结论**：**`success`（全绿）**
 
-<!-- CI_RESULT_PLACEHOLDER -->
+```
+✓ feat/perf-budget-align-20261107 CI · 42393171394
+
+JOBS
+✓ Frontend · Playwright E2E            in 1m54s
+✓ PostgreSQL · Alembic migrations      in 3m58s
+✓ Frontend · quality and build         in 2m21s   ← 跑 typecheck + unit tests + lint + build
+✓ Backend · pytest                     in 5m33s
+✓ Content SDK · pytest                 in 33s
+```
+
+`gh run view 42393171394 --json conclusion,status,headSha` 原文：
+
+```json
+{"conclusion":"success","displayStatus":null,"status":"completed",
+ "headSha":"34f8332b1d79cb9e74aa2375d28233a926a60717",
+ "displayTitle":"refactor(perf): 统一预算口径，build-optimize.js 内联预算整体废弃",
+ "url":"https://github.com/yuanqingsong2024/autograph-ai/actions/runs/42393171394"}
+```
+
+> 唯一出现的 annotation 是 GitHub 侧的 `Node.js 20 is deprecated`（actions 被强制跑在 Node 24）与 `ubuntu-latest label 迁移` 提示，**与本改动无关且非失败**，5 个 job 全部 `success`。
 
 ---
 
