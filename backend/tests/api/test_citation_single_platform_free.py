@@ -37,8 +37,48 @@ PLATFORMS_URL = "/api/v1/citation/platforms"
 # 独占 id 段（避免与其他测试的数据互扰）
 _ID_SEQ = itertools.count(1)
 _ID_BASE = 997_900_000
+# 清理上界（开区间：id < _ID_LIMIT）。本文件每个用例取 1 个 n
+# （org_id = _ID_BASE + n*2，user_id = org_id + 1），全文件共 18 次 _make_org_user
+# ⇒ 实际用到的最大 id = _ID_BASE + 18*2 + 1 = 997_900_037。
+# 上界取 _ID_BASE + 10_000（= 997_910_000），余量约 270 倍，且严格小于其它测试文件
+# 的 998_300_xxx / 998_400_xxx / 998_400_1xx 号段，保证清理不会越界误删邻居数据。
+_ID_LIMIT = _ID_BASE + 10_000
 
 KEYWORDS = ["GEO 优化"]
+
+
+def _cleanup_test_data() -> None:
+    """清理本文件独占号段 [_ID_BASE, _ID_LIMIT) 内的测试数据。
+
+    每条清理都必须带**上界**（`AND xxx < ?`）：历史版本用的是
+    `DELETE FROM users WHERE id >= 997_900_000` 这类无上界通配，会把其它测试文件
+    号段（998_300_xxx / 998_400_xxx / 998_400_1xx）的行一并扫掉，造成跨文件误删。
+    """
+    db_manager.execute_update(
+        "DELETE FROM citation_history WHERE citation_track_id IN "
+        "(SELECT id FROM citation_tracks WHERE user_id >= ? AND user_id < ?)",
+        [_ID_BASE, _ID_LIMIT],
+    )
+    db_manager.execute_update(
+        "DELETE FROM citation_tracks WHERE user_id >= ? AND user_id < ?",
+        [_ID_BASE, _ID_LIMIT],
+    )
+    db_manager.execute_update(
+        "DELETE FROM quota_usage WHERE subject_id >= ? AND subject_id < ?",
+        [_ID_BASE, _ID_LIMIT],
+    )
+    db_manager.execute_update(
+        "DELETE FROM organization_members WHERE user_id >= ? AND user_id < ?",
+        [_ID_BASE, _ID_LIMIT],
+    )
+    db_manager.execute_update(
+        "DELETE FROM users WHERE id >= ? AND id < ?",
+        [_ID_BASE, _ID_LIMIT],
+    )
+    db_manager.execute_update(
+        "DELETE FROM organizations WHERE id >= ? AND id < ?",
+        [_ID_BASE, _ID_LIMIT],
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -54,13 +94,7 @@ def _isolate():
     yield
     app.dependency_overrides.pop(get_current_user, None)
     reset_quota_engine_for_tests()
-    db_manager.execute_update("DELETE FROM citation_history WHERE citation_track_id IN "
-                              "(SELECT id FROM citation_tracks WHERE user_id >= ?)", [_ID_BASE])
-    db_manager.execute_update("DELETE FROM citation_tracks WHERE user_id >= ?", [_ID_BASE])
-    db_manager.execute_update("DELETE FROM quota_usage WHERE subject_id >= ?", [_ID_BASE])
-    db_manager.execute_update("DELETE FROM organization_members WHERE user_id >= ?", [_ID_BASE])
-    db_manager.execute_update("DELETE FROM users WHERE id >= ?", [_ID_BASE])
-    db_manager.execute_update("DELETE FROM organizations WHERE id >= ?", [_ID_BASE])
+    _cleanup_test_data()
 
 
 @pytest.fixture
