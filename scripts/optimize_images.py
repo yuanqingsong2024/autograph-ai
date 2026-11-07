@@ -72,12 +72,13 @@ def main():
     frontend_dir = project_root / "frontend"
     
     # 需要优化的图片列表
+    # 注意：public/app-logo.png 与 public/logo3|logo4|Gemini_Generaten|login-bg-ai-tech|login-bg-light.png
+    # 已于 PERF-PURGE-IMG-01 删除（全仓运行时零引用），不要再加回本列表。
     images_to_optimize = [
         # 登录背景图（最大）
         frontend_dir / "src/assets/login.png",
-        # Logo 图片
+        # Logo 图片（Navbar.vue 运行时引用 /logo.png，保留）
         frontend_dir / "public/logo.png",
-        frontend_dir / "public/app-logo.png",
     ]
     
     print("🖼️  开始图片优化...\n")
