@@ -435,6 +435,17 @@ JOBS
 
 > 唯一出现的 annotation 是 GitHub 侧的 `Node.js 20 is deprecated`（actions 被强制跑在 Node 24）与 `ubuntu-latest label 迁移` 提示，**与本改动无关且非失败**，5 个 job 全部 `success`。
 
+**最终 tip 复跑**（本报告回填 CI 数值后产生的第二个提交 `df0e1cfb`，仅改 Markdown 文档）：
+
+- run id：**`42394966330`** → **`success`（5/5 job 全绿）**，`headSha = df0e1cfb`
+- ⇒ 分支最终状态为绿，不只是代码提交那一刻绿。
+
+**关于 Performance Monitoring workflow 未触发（正常）**：该 workflow 的 `paths` 过滤为
+`frontend/src/styles/**`、`frontend/vite.config.js`、`frontend/package.json`、
+`frontend/scripts/monitor-performance.js`、`frontend/performance-budget.json`、`.lighthouserc.cjs`。
+本卡**未触碰其中任何一个文件**（尤其 `performance-budget.json` 与 `monitor-performance.js` 一字未改），
+因此按设计不会触发——这正是「本卡不改变性能预算口径与监控逻辑，只消除第三套预算」的旁证。
+
 ---
 
 ## 九、与 PERF-MONITOR-01 的字段冲突风险说明
