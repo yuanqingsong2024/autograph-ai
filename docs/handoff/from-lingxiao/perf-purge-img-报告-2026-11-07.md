@@ -416,7 +416,63 @@ logo3_in_dist=ABSENT
 
 ## 八、CI
 
-（推送后回填：run id + 结论）
+### 8.1 `CI`（push 触发，特性分支）
+
+| 项 | 值 |
+|---|---|
+| run id | **`42392313402`** |
+| 结论 | **success**（5/5 job 全绿，耗时 5m28s） |
+
+```
+$ gh run view 42392313402 --json conclusion,status,jobs --jq '{conclusion,status, jobs:[.jobs[]|{name,conclusion}]}'
+{"conclusion":"success","jobs":[
+  {"conclusion":"success","name":"Content SDK · pytest"},
+  {"conclusion":"success","name":"PostgreSQL · Alembic migrations"},
+  {"conclusion":"success","name":"Backend · pytest"},
+  {"conclusion":"success","name":"Frontend · Playwright E2E"},
+  {"conclusion":"success","name":"Frontend · quality and build"}
+],"status":"completed"}
+```
+⇒ 其中 `Frontend · quality and build`（含 `vue-tsc --noEmit` / `npm test` / `eslint src` / `npm run build`）与 `Frontend · Playwright E2E` 均绿。
+
+### 8.2 `Performance Monitoring`（**必须手动 dispatch**，原因见 §8.3）
+
+| 项 | 值 |
+|---|---|
+| run id | **`42393100678`** |
+| 触发方式 | `gh workflow run performance-monitoring.yml --ref feat/perf-purge-unused-img-20261107`（`workflow_dispatch`） |
+| 结论 | **success**（`Lighthouse CI` / `Performance Metrics` 均 success；`Compare Performance` skipped——无基线可比，属正常） |
+
+CI 侧实测（与本机 §5.2 逐值一致）：
+```
+- **Transfer size**: 736.30 KB (hard 2048 KB, warn 1904 KB)
+- **Breakdown (B)**: js 444389 / css 155644 / image 153942 / font 0 / other 0
+Total budget violations: 0
+```
+⇒ 门禁 `Total budget violations: 0`，预算唯一真值源 `performance-budget.json` **未改动**（本卡首屏量未变，无需动预算）。
+
+### 8.3 ⚠️ 发现的监控门禁漏洞（**本轮未修，按「不擅改监控口径」处置**）
+
+我的改动全部落在 `frontend/public/**`，而 `performance-monitoring.yml` 的 `paths` 至今**不含** `frontend/public/**`：
+
+```
+$ sed -n '1,20p' .github/workflows/performance-monitoring.yml
+  push:
+    branches: [main, develop]
+    paths:
+      - 'frontend/src/styles/**'
+      - 'frontend/vite.config.js'          <-- 实际文件名是 vite.config.mjs（又一处失效路径）
+      - 'frontend/package.json'
+      - 'frontend/scripts/monitor-performance.js'
+      - 'frontend/performance-budget.json'
+      - 'frontend/.lighthouserc.cjs'
+```
+两处问题：
+1. **缺 `frontend/public/**` 与 `frontend/index.html`** ⇒ 只改图片/图标（正是 PERF-IMG-01、PERF-ICON-01、本卡这类改动）**不会触发** Perf Monitoring。本次我的 push 也只触发了 `CI`，Perf Monitoring 是我**手动 dispatch** 才跑的。
+2. **`frontend/vite.config.js` 指向不存在的文件**（真实文件是 `vite.config.mjs`）⇒ 改 Vite 配置同样不触发。
+
+这与前置回执 §5.2 记的问题是同一条，**至今仍未落地**。属**监控口径变更**，与本卡「只清理零引用文件」不重叠，且同期有其它卡在处理 B 项（monitor 采样点 / paths），故本卡**不改 workflow**，只在此登记，交由编排方裁决。
+
 
 ---
 
