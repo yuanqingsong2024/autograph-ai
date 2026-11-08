@@ -415,3 +415,111 @@ PM 裁决 §四 要求拆出的三张卡，本轮先开前两张（P0/P1），PE
 - **PERF-BUNDLE-02（P2）**：代码桶 599,574 B → ≤400 KB（element-plus 按需引入、路由级懒加载、CSS 拆分；不碰 `vite.config.js` 构建目标）
 - **统一第三套预算口径**：`frontend/scripts/build-optimize.js:354-360` 内联预算（javascript 500KB / stylesheet 100KB / images 1MB / fonts 200KB / total 3MB），不参与 CI、不 `exit 1`
 - **补 workflow paths + 加图标页面采样点**（§11.4 两项）
+
+## 十二、第三批（C 项 + 登录页图标）终态（2026-11-08 编排方独立验收）
+
+### 12.1 批次范围与合流路径
+
+| 卡 | 分支 | 提交 | 合入 develop |
+|---|---|---|---|
+| PERF-MONITOR-01 | `feat/perf-monitor-gate-20261107` | `95e0e3c0` / `656f74a5` | `6f80d503` |
+| PERF-LOGIN-ICON-03 | `feat/perf-login-icons-20261107` | `f3e7a767` / `65de04df` | `a8cddcd5` + `c1edea19` |
+| PERF-PURGE-IMG-01 | `feat/perf-purge-unused-img-20261107` | `ba9676b0` | `070b64ad` |
+| PERF-BUDGET-ALIGN-01 | `feat/perf-budget-align-20261107` | `34f8332b` | `32aedeb1` |
+| PERF-BUNDLE-02 | `feat/perf-bundle-02-20261107` | `186919d7` | `7f410d40` |
+
+合流后 develop tip = **`c1edea19`**（两端远端：Gitee `origin` / GitHub `github` 均已推）。
+
+### 12.2 编排方在登录页图标分支抓到的真实缺陷（worker 未报）
+
+**worker 在 `Login.vue` 引入了一条越界 CSS**：
+
+```css
+.feature-tag .feature-tag-icon.ti-seo { font-size: 20px; }   /* ← 越界 */
+```
+
+PM 口径清单（`docs/handoff/from-lingxiao/perf-login-icon-口径清单-2026-11-07.md`）明确规定：**特性条 tag 内统一 14px**。
+实测佐证：同一页面三个特性条图标中只有 `ti-seo` 是 20×20，其余两个 14×14 ⇒ 视觉不一致。
+⇒ 编排方在 `65de04df` 撤回该规则，删除 4 行；修正后三者统一 14×14。
+
+### 12.3 编排方独立渲染验收方法（两轮工具自身缺陷已修）
+
+- **v1 探针自身有缺陷**：`content` 定义在 `::before` 伪元素上，必须 `getComputedStyle(el, '::before')`（传第二参数）；且伪元素字形不在 `textContent` 里，canvas 画不出墨迹。
+- **v2 改用真实像素截图**判定墨迹；**仍有一处判据缺陷**：固定阈值 `rgb>=200` 把蓝色图标（`ti-key` / `ti-user-plus` 的 `rgb(28,116,233)`）误判为零墨迹。
+- **v3 改为自适应背景判据**：取图标框内像素**众数**为背景，统计与背景曼哈顿距离 > 60 的像素数。
+
+**最终结论（登录页 8 个 `.ti` 位，npm-ci 环境，deviceScaleFactor=4）**：
+
+| 位置 | ink/总像素 | ratio | 字体族 |
+|---|---|---|---|
+| `ti-seo feature-tag-icon` | 2582/3136 | 0.823 | tabler-icons |
+| `ti-sparkles feature-tag-icon` | 622/3136 | 0.198 | tabler-icons |
+| `ti-clipboard-check feature-tag-icon` | 899/3136 | 0.287 | tabler-icons |
+| `ti-user input-icon` | 5467/6400 | 0.854 | tabler-icons |
+| `ti-lock input-icon` | 5019/6400 | 0.784 | tabler-icons |
+| `ti-key` | 624/2704 | 0.231 | tabler-icons |
+| `ti-login` | 3382/4224 | 0.801 | tabler-icons |
+| `ti-user-plus` | 2280/2704 | 0.843 | tabler-icons |
+
+⇒ **8/8 有真实墨迹、8/8 字体族为 tabler-icons、零 CDN 字体请求**。
+
+**变异证据**：运行时注入 `.ti-key::before{content:"" !important;}` ⇒ 有墨迹数 **8 → 7**（零墨迹出现 `ti ti-key`），命中 True ⇒ 像素判据对缺陷有真实鉴别力。
+另在 33 类全量探针上做源码级变异（删 `.ti-login` 规则）⇒ 有墨迹 **33 → 32**，同样命中。
+
+### 12.4 关键环境陷阱：本地 pnpm node_modules 会伪造 46 万字节的性能回归
+
+- 本地主仓 `node_modules` 是 **pnpm** 装出来的，而 `package-lock.json` 里 `@types/markdown-it` 是 npm lock 的传递依赖 ⇒ pnpm 装不全。
+- **症状 A**：本地 `npm run typecheck` RC=2（`TS7016: Could not find a declaration file for module 'markdown-it'`），而 CI 全绿。已在本地补齐 `@types/markdown-it@14.1.2` + `@types/linkify-it@5.0.0` + `@types/mdurl@2.0.0` 后 ⇒ typecheck RC=0。
+- **症状 B（更危险）**：本地 `vite build` 产出的 `element-plus` 全量 chunk **846,284 B** ⇒ 首屏 js 桶 **790,561 B**，比 CI 的 **323,985 B** 高 466,576 B。看起来像 B02 按需引入完全失效。
+- **证伪**：在 verify worktree 用 `npm ci`（与 CI 完全一致）重装后，本地 transferSize = **616,571 B**，与 CI 基线 616,585 B 只差 **-14 B**（正是删掉的 4 行 CSS）。
+  ⇒ **B02 的按需引入在 CI 生效；先前的 790 KB 是本地 pnpm node_modules 造成的假象，不是代码回归。**
+- **教训**：性能数字必须在 `npm ci` 环境（或直接以 CI artifact 为准）下取数；本地 pnpm 环境取到的绝对值不可作为判据。
+
+### 12.5 本批编排方独立验收矩阵（全部在 verify worktree `verify/batch3-20261108` 上跑）
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 后端 | `pytest -q`（主仓 venv python3.12） | **1411 passed / 5 skipped / 2 xfailed** |
+| P1A 门禁 | `python scripts/p1a_stage_gate.py` | **RC=0「门禁全通过 —— 可提交」**（17 项全 ✅） |
+| typecheck | `npm run typecheck` | **RC=0**（补齐 @types 后） |
+| eslint | `eslint src --ext .vue,.ts,.js` | **RC=0**（0 errors，16028 warnings 全是 prettier 既有告警） |
+| build | `npm run build` | **RC=0** |
+| 预算口径 | `node scripts/verify-budget-align.js` | **11/11 PASS**（`build-optimize.js` 内联字节预算字面量 **0 hit**） |
+| 性能监控 | `node scripts/monitor-performance.js`（BASE_URL 指向 preview） | **RC=0**，violations **0**，transferSize **616,571 B** |
+| 门禁 | 逐字复用 workflow `Check performance budgets` 段 | **RC=0**，`Total budget violations: 0` |
+| 图标渲染 | 像素墨迹探针（独立于被测代码） | **8/8 PASS** |
+
+**Vitest 说明**：`npx vitest run` 本地 **1 failed / 255 passed / 3 skipped**，失败项为 `vite-config.spec.ts`（`TextEncoder` invariant）与 `geo.spec.ts`（`URL.createObjectURL is not a function`）。
+⇒ 在**基线 `66893ee5` 上 checkout 后同样失败**（同样的两条错误），证明与本批改动无关，属本地 Node/jsdom 环境缺 API；**CI 上 `npm test` 全绿**（CI run `42443163849` 的 Frontend job success）。
+
+### 12.6 变异验证（逐条给出命中与否与前后判定值）
+
+| 变异 | 变异前 | 变异后 | 命中 |
+|---|---|---|---|
+| 预算 `transferSizeBytes` 2,097,152 → 600,000（低于实测 616,571） | violations **0** / gate RC **0** | violations **2** / gate RC **1** | True |
+| 预算 `assetBudgets.fontsDirBytes` 61,440 → 10,000（低于实测 15,200） | violations **0** / gate RC **0** | violations **1** / gate RC **1** | True |
+| 还原预算文件 | violations **1** / gate RC **1** | violations **0** / gate RC **0** | True |
+| 删除 `.ti-login` CSS 规则（源码级） | 有墨迹 **33** | 有墨迹 **32**（零墨迹 `login`） | True |
+| 运行时清空 `.ti-key::before` content | 有墨迹 **8** | 有墨迹 **7**（零墨迹 `ti ti-key`） | True |
+| 删除 `.feature-tag-icon.ti-seo{font-size:20px}` | 三图标 20/14/14 不一致 | 三图标统一 14/14/14 | True |
+
+### 12.7 真实 CI（合流后 develop）
+
+- **CI run `42443163849`**（headSha `c1edea19`）⇒ **5/5 全绿**：
+  Frontend · quality and build ✅ / Backend · pytest ✅ / Frontend · Playwright E2E ✅ / Content SDK · pytest ✅ / PostgreSQL · Alembic migrations ✅
+- **Performance Monitoring run `42443163853`**（headSha `c1edea19`）⇒ **success**
+- **artifact 对账**（同一判据、同一取数口径）：
+
+| | transferSize | js | css | image | font | violations | fontsDir |
+|---|---|---|---|---|---|---|---|
+| 基线 `66893ee5` / run `42441692997` | 616,585 | 323,985 | 131,250 | 153,942 | 7,408 | 0 | 15,200 |
+| 本次 `c1edea19` / run `42443163853` | **616,571** | 323,983 | 131,238 | 153,942 | 7,408 | **0** | 15,200 |
+
+⇒ 差异 **-14 B**，正是撤回 4 行越界 CSS 带来的体积下降；**无任何桶回退**。
+
+### 12.8 本批尚未开 / 仍需用户操作
+
+- **PERF-BUNDLE-02 目标复核**：卡上目标是「代码桶 599,574 B → ≤400 KB」，而 develop 实测 js 桶为 **323,983 B**（已 < 400 KB）⇒ 目标**已达成**，但卡的验收文本仍写 599,574 B，需在 §落档时对齐口径（以 CI artifact 为准）。
+- **Railway 生产 Trigger Branch 改为 `release`**（代码守卫不能替代面板设置）。
+- **P3 四项外部信息**：真实生产 `DATABASE_URL`（`[REDACTED]`）、只读核验授权、Railway 实际部署分支名、生产库当前 `alembic_version`。
+- **未合并 PR #5/#8**（本批未碰）。
