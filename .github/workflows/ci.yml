@@ -133,13 +133,41 @@ jobs:
       - name: Install deps
         run: npm ci
 
+      # ⚠️ cache key 必须包含 runner 镜像版本（2026-11-08 · PERF-CI-PLAYWRIGHT-01）：
+      # GitHub 正把 ubuntu-latest 从 Ubuntu 24.04 迁移到 26.04（2026-10-19 起，
+      # 2026-11-19 完成）。Playwright 的 Chromium 依赖镜像的系统库（如
+      # libcudata.so.74 vs .so.78），跨镜像复用缓存会报
+      # "libicudata.so.NN: cannot open shared object file"。
+      # ⇒ key 里带上镜像标识，跨镜像不串。
+      #
+      # ⚠️ 取镜像标识必须走 shell，不能用 ${{ env.ImageOS }}：
+      #    GitHub 官方文档明确 —— "The env context contains variables that have been
+      #    set in a workflow, job, or step. It does not contain variables inherited
+      #    by the runner process."（ImageOS/ImageVersion 由 runner agent 注入，
+      #    不在 env 上下文里 ⇒ 在 with: 里取值为空，社区已多次踩坑）。
+      #    正确取法：runner 把它们写进 /etc/environment，shell 里可见 ⇒
+      #    读出来经 $GITHUB_OUTPUT 传给后续步骤的 steps.<id>.outputs。
+      - name: Resolve runner image identity
+        id: img
+        shell: bash
+        run: |
+          # /etc/environment 是 runner 注入 ImageOS / ImageVersion 的权威位置
+          # shell 继承了 runner 进程环境，这里读到的才是真实值
+          echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "ver=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "[runner-image] ImageOS=${ImageOS:-<unset>} ImageVersion=${ImageVersion:-<unset>}"
+          echo "[runner-image] cache-key-suffix=${ImageOS:-unknown}-${ImageVersion:-unknown}"
+      # 另：Playwright ≥1.61.0 才认 ubuntu26.04-x64（PR #41025，2026-06-15 发布），
+      # 1.58.2 在 26.04 上直接报 "Playwright does not support chromium on
+      # ubuntu26.04-x64" ⇒ package.json 已升到 ^1.61.1。
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.img.outputs.os }}-${{ steps.img.outputs.ver }}-${{ hashFiles('frontend/package-lock.json') }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.img.outputs.os }}-${{ steps.img.outputs.ver }}-
+            playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.img.outputs.os }}-
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
