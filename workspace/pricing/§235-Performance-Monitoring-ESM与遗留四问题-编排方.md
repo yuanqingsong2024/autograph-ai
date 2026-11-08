@@ -523,3 +523,93 @@ PM 口径清单（`docs/handoff/from-lingxiao/perf-login-icon-口径清单-2026-
 - **Railway 生产 Trigger Branch 改为 `release`**（代码守卫不能替代面板设置）。
 - **P3 四项外部信息**：真实生产 `DATABASE_URL`（`[REDACTED]`）、只读核验授权、Railway 实际部署分支名、生产库当前 `alembic_version`。
 - **未合并 PR #5/#8**（本批未碰）。
+
+## 十三、release 分支 + PERF-CI-PLAYWRIGHT-01（2026-11-08 追加）
+
+### 13.1 release 分支已创建
+
+- `release` 分支从 develop tip 建出，**两端已推**（Gitee `origin` / GitHub `github`）。
+- 建立时 `release` 分支在两端均**不存在**（`git ls-remote --heads <remote> release` 无输出）。
+- ⚠️ **修正此前口头给出的顺序建议**：编排方先前说「建 `release` 分支那一次 push 会直接触发生产部署」——**不准确**。
+  依据 Railway 官方文档《Controlling GitHub Autodeploys》：
+  > Services linked to a GitHub repository automatically deploy when new commits are pushed to the connected branch.
+  即 **只有「已被服务连接的分支」的新 push 才触发部署**。`release` 尚未被连接时，推它不触发任何部署。
+  ⇒ 真正的顺序是：**① 面板把 Trigger Branch 设为 `release`（此刻不部署）→ ② 往 `release` 推 commit 才是发布动作**。
+  ⇒ 推 `release` 本身是零风险的（只要面板还没指向它）。
+
+### 13.2 CI 突然变红：GitHub runner 镜像迁移（PERF-CI-PLAYWRIGHT-01）
+
+**触发现场**：推 §235 落档分支后，CI run `42486219705` **failure**，失败 job = `Frontend · Playwright E2E`，失败 step = `Install Chromium`。
+
+**根因**（实跑日志 `gh api .../actions/jobs/128748551638/logs`）：
+```
+##[group]Run npx playwright install --with-deps chromium
+Error: ERROR: Playwright does not support chromium on ubuntu26.04-x64
+```
+- GitHub 正把 `ubuntu-latest` 从 Ubuntu 24.04 迁移到 26.04（2026-10-19 起、2026-11-19 完成）。
+- Playwright **1.58.2 无 ubuntu26.04-x64 浏览器构建**，在 `install` 步骤即失败，**尚未跑到任何用例**。
+- ⇒ 同一 commit 在 24.04 runner 上绿、在 26.04 上红 —— 又一例「稳定≠正确」。
+- 修复要点：**1.61.0 是首个支持 ubuntu26.04 的版本**（PR #41025，2026-06-15 发布）。
+
+**修复（同一决策多处出现，必须同源一起改）**：
+
+| # | 位置 | 改动 |
+|---|---|---|
+| 1 | `frontend/package.json` | `@playwright/test` `^1.58.2` → `^1.61.1` |
+| 2 | `frontend/package-lock.json` | **最小化手术**：只换 `@playwright/test` / `playwright` / `playwright-core` 三条 + root `devDependencies`；其余 1214 条原样不动 |
+| 3 | `.github/workflows/ci.yml`（E2E job 的 Playwright 缓存） | cache key 补 runner 镜像标识，防跨镜像串缓存 |
+
+**为什么 lockfile 必须最小化手术**：`npm install` 会因 npm 版本差异顺带删掉 **201 条 electron 相关条目**（`@electron/asar` / `notarize` / `rebuild` 等），把 4570 行噪声混进提交。已用「以原 lock 为基底、仅替换 3 条」的方式把 diff 从 4570 行压到 **48 行**。
+
+**⚠️ 取 runner 镜像标识不能用 `${{ env.ImageOS }}`** —— GitHub 官方文档《Contexts reference》明确：
+> The env context contains variables that have been set in a workflow, job, or step. It does not contain variables inherited by the runner process.
+
+`ImageOS` / `ImageVersion` 由 runner agent 注入进程环境，**不在 `env` 上下文里** ⇒ 在 `with:` 中取值为空（社区已多次踩坑）。
+正确取法：runner 把二者写进 `/etc/environment`，job 的 shell 继承得到 ⇒ **shell 读出来经 `$GITHUB_OUTPUT` 传给后续步骤的 `steps.<id>.outputs`**。
+
+### 13.3 编排方独立验证
+
+| 项 | 结果 |
+|---|---|
+| `npm ci`（最小化 lockfile） | **RC=0**，装出 **Playwright 1.61.1** |
+| `npx playwright install --with-deps chromium` | **RC=0**（Chromium 149 / build 1228） |
+| `npx playwright test` | **21 passed / 0 failed**（无截图基线 ⇒ 升级无视觉回归风险） |
+| `npm run typecheck` | **RC=0** |
+| `npm run build` | **RC=0** |
+| `node scripts/verify-budget-align.js` | **11/11 PASS** |
+| 后端 `pytest -q` | **1411 passed / 5 skipped / 2 xfailed** |
+| 特性分支真实 CI `42499812305` | **5/5 全绿** |
+
+**特性分支 CI run `42499812305` 的铁证**（`jobs/128789892247/logs`）：
+```
+Included Software: .../runner-images/blob/ubuntu26/20261101.186/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: .../runner-images/releases/tag/ubuntu26%2F20261101.186
+[runner-image] ImageOS=ubuntu26 ImageVersion=20261101.186.1
+[runner-image] cache-key-suffix=ubuntu26-20261101.186.1
+Chrome for Testing 149.0.7827.55 (playwright chromium v1228) downloaded to ...
+21 passed (1.2m)
+```
+⇒ runner **确实跑在 ubuntu26** 上（不是碰巧落回 24.04），Chromium 装成功，**21 个用例全过**。
+⇒ 同时实证了 `${{ env.ImageOS }}` 方案会失效（该值为空），而 shell 方案取到了真值 `ubuntu26`。
+
+### 13.4 合流 develop
+
+- 特性分支 `feat/perf-ci-playwright-01-20261108`（提交 `37b31b06`）→ 合流 develop = **`05362f5d`**（merge commit）。
+- 合流后 `git diff <特性分支>..develop --stat` **为空** ⇒ develop 与特性分支内容完全一致，无漏合。
+- ⚠️ CI 触发分支只有 `master` / `develop` / `feat/**` ⇒ 特性分支命名必须落在 `feat/**` 下才会跑 CI（`verify/**` 不触发，本轮已实测确认）。
+
+### 13.5 仍需用户操作（Railway 面板，编排方无凭据无法代劳）
+
+1. **生产服务 Trigger Branch 改为 `release`**（服务设置 → Deploy → Trigger Branch）。
+   - 本机 `railway status` ⇒ `Unauthorized`；`~/.railway` 下无凭据文件；浏览器无 Railway 登录态；凭据库无 Railway 条目
+     ⇒ **面板事实无法自证**，编排方不能代改。
+   - 改完后 `release` 的 push 才会触发部署；守卫 `backend/scripts/railway_release.sh` 会校验
+     `RAILWAY_GIT_BRANCH ∈ {release}` 才执行迁移，否则 fail-closed（exit 5/6）阻塞部署。
+2. **P3 剩余项**：
+   - ~~真实生产 `DATABASE_URL`~~ —— **已不需要**：P0 已由 `8b586f1e fix(db): P0 DATABASE_URL 决策修复`
+     + `98a5ab78 refactor(db): g200 收口` 闭环（`backend/core/db_url_resolution.py` 的 `resolve_db_url`），
+     `DATABASE_URL` 以 `postgres` 开头即优先，不再依赖面板额外设 `DATABASE_TYPE`。
+     编排方已逐行读过实现并确认优先级链（sqlite 显式 > postgres URL > postgresql 显式 > 其他 URL > 默认 sqlite）。
+   - **仍需**：① 生产库当前 `alembic_version` ② 只读核验授权 ③ Railway 实际部署分支名（面板实值）。
+     ⇒ 迁移链单 head 为 `p1b_saved_keywords_org_v1`（P1A 门禁实测），但**生产库实际版本仍未核**，
+     「迁移 RC=0 只证明链通，不证明目标库已到 head」。
