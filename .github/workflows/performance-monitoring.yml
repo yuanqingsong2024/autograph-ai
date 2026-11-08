@@ -17,7 +17,8 @@ on:
       # 这类回归根本不会触发本 workflow。
       - 'frontend/public/**'
       - 'frontend/index.html'
-      # 登录页/图标使用方可能在 src/views、components 或样式中变化；监控采样必须随源码入口变化触发。
+      # 用户 2026-11-08 签字保留，非待拍板：登录页/图标使用方可能在 src/views、components 或样式中变化，
+      # 监控采样必须随源码入口变化触发；用户已知悉并接受 CI 分钟数上升，属有意为之。
       - 'frontend/src/**'
       # 改 workflow 自身（口径/阈值/gate 表达式）也必须跑一次，否则改完无从验证。
       - '.github/workflows/performance-monitoring.yml'
@@ -34,7 +35,8 @@ on:
       # PERF-MONITOR-01：同上，push 与 pull_request 两处保持一致
       - 'frontend/public/**'
       - 'frontend/index.html'
-      # 登录页/图标使用方可能在 src/views、components 或样式中变化；监控采样必须随源码入口变化触发。
+      # 用户 2026-11-08 签字保留，非待拍板：登录页/图标使用方可能在 src/views、components 或样式中变化，
+      # 监控采样必须随源码入口变化触发；用户已知悉并接受 CI 分钟数上升，属有意为之。
       - 'frontend/src/**'
       # 改 workflow 自身（口径/阈值/gate 表达式）也必须跑一次，否则改完无从验证。
       - '.github/workflows/performance-monitoring.yml'

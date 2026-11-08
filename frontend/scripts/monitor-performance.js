@@ -14,6 +14,9 @@
  *      @font-face 指向的图标字体，使「误链全量字体（+825 KB 级）」能被 font 桶打出；
  *   ③ 无目录级体积上限 → assetBudgets.fontsDirBytes 对 public/fonts/ 做目录级上限，
  *      超限进 violations（门禁判红），不是只告警。
+ *
+ * assetBudgets 的两个字体上限已于 2026-11-08 10:04 由用户正式签字，是**已签字的权威上限**
+ * （不是建议值、不是待拍板项）。数值只存在于 performance-budget.json，本脚本运行时读取、不硬编码。
  */
 
 import fs from 'fs'

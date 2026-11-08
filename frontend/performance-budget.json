@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "updatedAt": "2026-11-07",
-  "rationale": "2026-11-07 PERF-MONITOR-01 监控盲区修补：①measurement.samplePoints 改为多采样点（root + login），并注入 .ti 图标字形探针强制加载图标字体，使 font 桶恒可测——此前唯一采样点只打登录页且页面零 ti-* 图标，font 桶恒为 0，误链全量字体（+825 KB 级）永远打不出来；②新增 assetBudgets：public/fonts 目录体积上限 61,440 B（= 60 KB，与 PM「图标相关新增传输 ≤60 KB」裁决对齐，当前子集实际 9,156 B，余量 6.7 倍）与 font 桶上限 61,440 B（拦截误链 jsdelivr 全量字体）；③既有 budgets.transferSizeBytes=2,097,152 / warnAtBytes=1,950,000 / ratchet.targetBytes=2,097,152 / deadline=2026-12-15 语义与数值一律未改动（PERF-IMG-01 已达成 ratchet，硬上限保持 2048 KB）",
+  "updatedAt": "2026-11-08",
+  "rationale": "2026-11-07 PERF-MONITOR-01 监控盲区修补：①measurement.samplePoints 改为多采样点（root + login），并注入 .ti 图标字形探针强制加载图标字体，使 font 桶恒可测——此前唯一采样点只打登录页且页面零 ti-* 图标，font 桶恒为 0，误链全量字体（+825 KB 级）永远打不出来；②新增 assetBudgets：public/fonts 目录体积上限 61,440 B（= 60 KB，与 PM「图标相关新增传输 ≤60 KB」裁决对齐，当前子集实际 9,156 B，余量 6.7 倍）与 font 桶上限 61,440 B（拦截误链 jsdelivr 全量字体）；③既有 budgets.transferSizeBytes=2,097,152 / warnAtBytes=1,950,000 / ratchet.targetBytes=2,097,152 / deadline=2026-12-15 语义与数值一律未改动（PERF-IMG-01 已达成 ratchet，硬上限保持 2048 KB）；④2026-11-08 10:04 用户正式签字：assetBudgets.fontsDirBytes 与 fontBucketBytes 的 61,440 B（= 60 KB）为**已签字的权威上限**，不再是建议值、也不再需要任何裁决，签字时实测 public/fonts 目录 15,200 B、font 桶 7,408 B，余量 4 倍以上，故数值维持不变（详见 signOff 字段）。口径提示：上文②中「当前子集实际 9,156 B」是子集 woff2+woff 两个文件合计的口径，与 assetBudgets.fontsDir 所指 public/fonts/ 目录总量（含该目录下全部字体文件）不是同一口径，两者不可相互换算或互相替代",
   "budgets": {
     "loadTimeMs": 3000,
     "transferSizeBytes": 2097152,
@@ -13,6 +13,16 @@
     "deadline": "2026-12-15"
   },
   "reviewBy": "2026-12-15",
+  "signOff": {
+    "date": "2026-11-08",
+    "decidedAt": "2026-11-08 10:04 Asia/Shanghai",
+    "by": "用户（经林辰交接卡 perf-fonts-budget-signoff-20261108.md 转达）",
+    "decisions": [
+      "assetBudgets.fontsDirBytes / fontBucketBytes 的 61,440 B（= 60 KB）为已签字的权威上限，数值维持不变（签字时实测 public/fonts 目录 15,200 B、font 桶 7,408 B）",
+      "Performance Monitoring workflow 保留 frontend/src/** 触发：用户接受 CI 分钟数上升，属有意为之，已生效、无需再次裁决"
+    ],
+    "note": "本字段只记录签字事实，不引入第二套预算数值；budgets.* / ratchet.* / measurement.* 的既有数值一律未改动"
+  },
   "assetBudgets": {
     "fontsDir": "public/fonts",
     "fontsDirBytes": 61440,
