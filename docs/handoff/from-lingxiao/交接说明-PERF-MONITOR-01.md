@@ -86,12 +86,14 @@ jq '.results[]|{samplePoint,transferSize:.metrics.transferSize,font:.budgetBreak
 3. **已知未验证分支**：`fontBucketEmpty`（requireFont=true 但 font=0）这条 backstop 的逻辑存在，但我用 3 种手法都没能构造出 font=0 的场景（原因见修复报告 §八.2）。若要实证，建议直接把 `dist` 里 CSS 的整段 `@font-face` 删掉再跑。
 4. **`root` 与 `login` 两点当前数值相同**：因为 `/` 未登录被路由守卫重定向到 `/login`。不是 bug，但要在回归报告里写清「多采样点独立性尚未体现」。
 
-## 5. 需 PM 确认项（2 条）
+## 5. PM/用户签署项（2 条）——已于 2026-11-08 10:04 由用户正式签字
 
-| # | 项 | 当前值 | 建议 | 说明 |
-|---|---|---|---|---|
-| 1 | `assetBudgets.fontsDirBytes` | 61,440 B | 追认 | 引自 PM 裁决 4「图标新增传输 ≤60 KB」。若 PM 认为该裁决只约束「新增传输」不约束「仓库目录体积」，需重新定值 |
-| 2 | `assetBudgets.fontBucketBytes` | 61,440 B | 追认 | 与 #1 同源。一个管仓库体积、一个管线上实际下载量，互补 |
+> 时间线：下表「建议」列是 **2026-11-07 签字前**的原始状态（当时这两项由 PERF-MONITOR-01 提出、尚未获签字）。**2026-11-08 10:04 用户正式签字**，结论写在「签字结论」列；`frontend/performance-budget.json` 的 `signOff` 字段是权威落档。
+
+| # | 项 | 当前值 | 2026-11-07 建议 | 签字结论（2026-11-08 10:04） | 说明 |
+|---|---|---|---|---|---|
+| 1 | `assetBudgets.fontsDirBytes` | 61,440 B | 提议维持 | **已签字：维持 61,440 B（= 60 KB），已签字的权威上限** | 引自 PM 裁决 4「图标新增传输 ≤60 KB」；签字时实测 `public/fonts/` 15,200 B，余量 4 倍以上 |
+| 2 | `assetBudgets.fontBucketBytes` | 61,440 B | 提议维持 | **已签字：维持 61,440 B（= 60 KB），已签字的权威上限** | 与 #1 同源。一个管仓库体积、一个管线上实际下载量，互补 |
 
 > 本卡**未改动** `budgets.transferSizeBytes` / `warnAtBytes` / `ratchet` 的任何数值。
 
@@ -100,7 +102,7 @@ jq '.results[]|{samplePoint,transferSize:.metrics.transferSize,font:.budgetBreak
 1. `root` 与 `login` 采样点当前测同一页（重定向）→ 建议登录页图标卡合入后把 `root` 改登录后首页（纯配置改动，不动脚本）。
 2. `fontBucketEmpty` backstop 缺实证（3 种构造手法均失败，原因已记录）。
 3. `origin`（Gitee）未推 —— 由 PERF-MERGE-01 按「两端一致推送」处理。
-4. `paths` 加 `frontend/src/**` 会让该 workflow 在前端改动时频繁跑（有意为之，可后续收窄）。
+4. `paths` 加 `frontend/src/**` 会让该 workflow 在前端改动时频繁跑（有意为之）。**→ 2026-11-08 10:04 用户签字：保留该触发（不删、不收窄），接受 CI 分钟数上升，属有意为之，已无需再征询。**
 
 ## 7. 未越界确认
 

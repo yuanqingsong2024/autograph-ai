@@ -453,22 +453,30 @@ CI 侧 artifact（`gh run download 42395810556 -n performance-reports`）关键�
 | 2 | **`fontBucketEmpty` 这条 backstop 未能用变异实证** | 我尝试了 3 种方式逼出 `font === 0`（把 `@font-face` 的 URL 改成不存在的文件；把 `iconProbe.fontFamily` 改成不存在的族；把 `iconProbe.className` 改成无字体规则的类），**三种都没能让 font 桶归零** —— 原因：改造后 `dist/` 里仍有真实字体请求（Vite 会把 `@font-face` 的字体 URL 打进 CSS，SPA fallback 又对不存在的 `.woff2` 返回 200 的 HTML，仍被扩展名归入 font 桶）；`.ti` 的 `font-family: tabler-icons !important` 又覆盖了我注入的内联字体族。**该断言逻辑存在但缺实证** | 记为**未验证分支**。若后续 QA 需要，可用「把整段 `@font-face` 从 `dist` 的 CSS 里删掉」来构造；本卡不为此扩大改动面 |
 | 3 | **`origin`（Gitee）未推** | 只推了 `github`（CI 所在远端）。合流卡（PERF-MERGE-01）要求「两端 remote 一致推送」 | 由 PERF-MERGE-01 统一处理（该卡明确要求两端一致）。本卡只对自己分支的 CI 负责，未擅自推 Gitee 以免与合流卡节奏冲突 |
 | 4 | `.lighthouserc.cjs` 只在 push 侧 `paths` 里，PR 侧原本也缺 | 改 Lighthouse 配置不会在 PR 上触发该 workflow | **不在本卡范围**（本卡不碰 Lighthouse 阈值）。已记录，建议后续「监控口径收口」卡一并补齐 |
-| 5 | `paths` 新增 `frontend/src/**` 会让该 workflow 在几乎任何前端改动时都跑 | CI 分钟数上升（单次约 2–3 min） | 这是有意的：采样点是真实页面，源码一变监控结论就可能失效。若后续嫌吵，可收窄为 `frontend/src/views/**` + `frontend/src/components/**` + `frontend/src/styles/**` |
+| 5 | `paths` 新增 `frontend/src/**` 会让该 workflow 在几乎任何前端改动时都跑 | CI 分钟数上升（单次约 2–3 min） | 这是有意的：采样点是真实页面，源码一变监控结论就可能失效。若后续嫌吵，可收窄为 `frontend/src/views/**` + `frontend/src/components/**` + `frontend/src/styles/**`。**→ 2026-11-08 10:04 用户签字：保留 `frontend/src/**`（不删、不收窄），接受 CI 分钟数上升，属有意为之** |
 | 6 | 每个采样点独立 `browser.newContext()` | 采样耗时从 1 页变 2 页；本地 658 ms / CI 约 2 s | 可接受。若采样点继续增加，需注意 `waitUntil: 'networkidle'` 的超时（当前 120 s） |
 | 7 | `fontsDirBytes` 只覆盖 `public/fonts/` | 如果字体被放到别处（如 `public/assets/fonts/`）则目录口径失效，只剩 `fontBucketBytes` 兜底 | 双口径互补已覆盖主要场景；若后续字体目录迁移，需同步改 `assetBudgets.fontsDir` |
 
 ---
 
-## 九、需 PM 确认项
+## 九、PM 签署项（2026-11-07 历史记录 + 2026-11-08 10:04 签字结论）
 
-> 本卡**没有**改动 `budgets.transferSizeBytes` / `warnAtBytes` / `ratchet` 的任何数值。以下仅为建议值，**待 PM 拍板**。
+> 本卡**没有**改动 `budgets.transferSizeBytes` / `warnAtBytes` / `ratchet` 的任何数值（签字后复核仍成立）。
+>
+> **本节时间线（不追溯改写）**：下表是 **2026-11-07 签字前**的原始状态——两项字体上限由本卡提出、当时尚未获签字，表中「建议值」列即当时的提议值。**2026-11-08 10:04 用户正式签字**，结论追加在本节末尾与 `frontend/performance-budget.json` 的 `signOff` 字段。
 
-| # | 建议 | 当前值 | 建议值 | 理由 | 是否需要 PM 拍板 |
+| # | 建议 | 当前值（2026-11-07） | 建议值 | 理由 | 签字结论（2026-11-08 10:04 用户） |
 |---|---|---|---|---|---|
-| 1 | `assetBudgets.fontsDirBytes` | **61,440 B（已按 PM 裁决落地）** | 维持 61,440 B | 直接引用 `performance-budget-裁决-2026-11-07.md` 裁决 4 的「图标相关新增传输 ≤60 KB」，非新口径 | 建议**追认**（若 PM 认为该裁决只约束「新增传输」而不约束「仓库目录体积」，需改成别的值） |
-| 2 | `assetBudgets.fontBucketBytes` | **61,440 B（新增，与目录口径同值）** | 维持 61,440 B | 与 #1 同源。两者同值便于解释「一个管仓库、一个管线上实际下载」 | 同上 |
-| 3 | `warnAtBytes` 是否随硬上限收紧 | 1,950,000 B（约硬上限的 93%） | 不动 | 本卡不碰 | 否 |
-| 4 | `ratchet.deadline` | 2026-12-15 | 不动 | PERF-IMG-01 已达成 ratchet，到期不再自动红 | 否 |
+| 1 | `assetBudgets.fontsDirBytes` | **61,440 B（已按 PM 裁决落地）** | 维持 61,440 B | 直接引用 `performance-budget-裁决-2026-11-07.md` 裁决 4 的「图标相关新增传输 ≤60 KB」，非新口径 | **已签字：维持 61,440 B（= 60 KB），为权威上限** |
+| 2 | `assetBudgets.fontBucketBytes` | **61,440 B（新增，与目录口径同值）** | 维持 61,440 B | 与 #1 同源。两者同值便于解释「一个管仓库、一个管线上实际下载」 | **已签字：维持 61,440 B（= 60 KB），为权威上限** |
+| 3 | `warnAtBytes` 是否随硬上限收紧 | 1,950,000 B（约硬上限的 93%） | 不动 | 本卡不碰 | 不涉及签字：数值未改动 |
+| 4 | `ratchet.deadline` | 2026-12-15 | 不动 | PERF-IMG-01 已达成 ratchet，到期不再自动红 | 不涉及签字：数值未改动 |
+
+### 九.1 签字结论（2026-11-08 10:04 Asia/Shanghai，用户）
+
+- `assetBudgets.fontsDirBytes` / `fontBucketBytes` = **61,440 B（= 60 KB）正式签字**，即**已签字的权威上限**；签字时实测 `public/fonts/` 目录 15,200 B、font 桶 7,408 B，余量 4 倍以上，**数值本身保持 61,440 B 不变**。
+- 落档位置：`frontend/performance-budget.json` 的 `assetBudgets`（数值不变）+ 新增 `signOff` 字段与 `rationale` ④ 说明。
+- 本节上表的 2026-11-07 数值与结论原样保留，仅把最后一列替换为签字结论——历史记录仍是历史，签字发生在 2026-11-08 10:04。
 
 ---
 
