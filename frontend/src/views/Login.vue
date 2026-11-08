@@ -630,10 +630,6 @@ const handleRegister = async () => {
   font-size: 14px;
   color: #e2e8f0;
 }
-.feature-tag .feature-tag-icon.ti-seo {
-  font-size: 20px;
-}
-
 .feature-tag:hover .feature-tag-icon {
   color: var(--f-primary);
 }
