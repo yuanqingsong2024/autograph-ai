@@ -613,3 +613,30 @@ Chrome for Testing 149.0.7827.55 (playwright chromium v1228) downloaded to ...
    - **仍需**：① 生产库当前 `alembic_version` ② 只读核验授权 ③ Railway 实际部署分支名（面板实值）。
      ⇒ 迁移链单 head 为 `p1b_saved_keywords_org_v1`（P1A 门禁实测），但**生产库实际版本仍未核**，
      「迁移 RC=0 只证明链通，不证明目标库已到 head」。
+
+### 13.6 develop 真实 CI（合流后）
+
+- **CI run `42500929634`**（headSha `05362f5d`）⇒ **5/5 全绿**：
+  Backend · pytest ✅ / Frontend · quality and build ✅ / Frontend · Playwright E2E ✅ /
+  Content SDK · pytest ✅ / PostgreSQL · Alembic migrations ✅
+  （**E2E job 在 ubuntu26 runner 上 success** —— 修复在 develop 上同样生效）
+- **Performance Monitoring run `42500929833`**（headSha `05362f5d`）⇒ **success**
+- **性能 artifact 对账**（同一判据、同一取数口径）：
+
+| | transferSize | js | css | image | font | violations | fontsDir |
+|---|---|---|---|---|---|---|---|
+| 基线 `66893ee5` / run `42441692997` | 616,585 | 323,985 | 131,250 | 153,942 | 7,408 | 0 | 15,200 |
+| 本次 `05362f5d` / run `42500929833` | 616,571 | 323,983 | 131,238 | 153,942 | 7,408 | 0 | 15,200 |
+
+⇒ **零回退**：性能数值与 `c1edea19` 完全一致（Playwright 升级只影响 CI 工具链，不进产物）。
+
+### 13.7 四端分支最终状态（编排方实测 `git ls-remote`）
+
+| 远端 | develop | release |
+|---|---|---|
+| GitHub `github` | `05362f5d` | `05362f5d` |
+| Gitee `origin` | `05362f5d` | `05362f5d` |
+
+⇒ `release` 与 `develop` 同点，`release` 内容 = develop 全部修复（含本轮 Playwright 修复）。
+⚠️ `release` **不触发 CI**（CI 触发分支只含 `master`/`develop`/`feat/**`）⇒ 推 `release` 前
+应先确保对应 `develop` 已过 CI（本次 develop CI `42500929634` 已 5/5 全绿）。
