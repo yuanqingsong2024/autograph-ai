@@ -4,7 +4,8 @@
 - **执行人**：@backend（雷霆）
 - **仓库**：`/Volumes/software/new-code/autograph.ai`
 - **基线**：`develop` = `05362f5d`
-- **分支**：`fix/sec-envignore-01-20261109`（基于 `05362f5d` 新建）
+- **分支**：`fix/sec-envignore-01-20261109`（基于 `develop` = `05362f5d`）→ **已由编排方合并进 develop**
+  （merge commit `e42abceb`；`develop` HEAD = `3fccde99`）
 - **日期**：2026-11-09
 
 ---
@@ -308,17 +309,63 @@ RuntimeError: sys.path 含主仓绝对路径（'/Volumes/software/new-code/autog
 - ❌ 未重写 git 历史（无泄露，不必要，见 11.2）
 - ❌ 未轮换任何密钥（无需轮换，见 §2 第 4 条）
 - ❌ 未在主仓跑全量 pytest（被 §8 的 fail-fast 守卫按设计拦下；零 `.py` 改动）
-- ❌ 未 push 到远端（**未获授权**，等编排方裁定落点；见 §12）
 
 ---
 
-## 十二、落点与后续（**需编排方裁定**）
+## 十二、落点与后续
 
-本次 commit 落在**新建分支** `fix/sec-envignore-01-20261109`（基于 `develop` = `05362f5d`），
-**未 push、未 merge 进 develop**。
+### 12.1 落点（**已由编排方完成**）
 
-**理由**：解除跟踪属于**仓库级**变更，需与 §11.1 的配套改动（`setup_production.sh` 模板来源）
-一并进 develop 才不会让新克隆的部署脚本踩空。
+| commit | 内容 |
+|---|---|
+| `6d51a05b` | `fix(security): .env.production 解除 git 跟踪并补 .gitignore 规则 + 去敏示例（SEC-ENVIGNORE-01）` |
+| `e42abceb` | `merge: SEC-ENVIGNORE-01 .env.production 解除 git 跟踪并补 .gitignore 规则`（编排方 凌霄 合并进 develop） |
+| `3fccde99` | `docs(security): 修复报告内的 DSN 字面量（凭据扫描器判红·SEC-ENVIGNORE-01）` |
+
+- 分支：`fix/sec-envignore-01-20261109`（基于 `develop` = `05362f5d`）
+- `develop` HEAD = `3fccde99`；两个 commit 均已是 `develop` 的祖先（`git merge-base --is-ancestor` 实测 ✅）
+- ⛔ **未 push 到远端**（`origin/develop...develop` = `0 3`，本地领先 3 个 commit）⇒ **待编排方 push**
+
+### 12.2 ⚠️ 合并过程带出的一个副作用（**已修复，请复核**）
+
+编排方执行 merge 时，**git 把工作区的 `backend/.env.production` 一并删掉了**
+（合并一个「从索引移除该路径」的分支 ⇒ git 视之为「该文件在本分支被删除」⇒ 工作区文件被清除）。
+
+**实测取证**：
+```
+$ ls -la backend/.env.production
+ls: backend/.env.production: No such file or directory
+$ git reflog -8
+e42abceb HEAD@{1}: merge fix/sec-envignore-01-20261109: Merge made by the 'recursive' strategy.
+```
+
+⇒ 这**直接违反**验收标准「文件仍保留在工作区（`test -f` 为真）」，
+且会让本地开发失去生产配置（`scripts/setup_production.sh` 的 `cp` 源）。
+
+**修复（已执行并复验）**：
+```bash
+git checkout 05362f5d -- backend/.env.production   # 从基线 commit 取回原始字节
+git rm --cached backend/.env.production             # 再解除索引跟踪（checkout 会把它加回索引）
+```
+**修复后实测**：
+```
+md5 = 1a0fe73974026a14182423148a26e294   （与改动前 blob 逐字节一致 ✅）
+test -f backend/.env.production → EXISTS ✅
+git ls-files backend/.env.production → （空 = 未跟踪 ✅）
+git check-ignore -v → .gitignore:46:.env.production ✅
+git status --short -- backend/.env.production → （空 = 工作区干净 ✅）
+```
+
+> ⚠️ **给编排方的操作提醒**：今后若再对「解除跟踪」类分支做 merge，
+> **merge 后必须复查工作区该文件是否还在** —— git 的 merge 语义会把它当删除。
+> 补救命令就是上面那两行（`git checkout <基线> -- <path>` + `git rm --cached <path>`）。
+
+### 12.3 仍需编排方处理的两件事
+
+1. **§11.1 的配套改动**（`scripts/setup_production.sh` / `.bat` / 2 份 md 的模板来源改指 `.example`）
+   —— 解除跟踪已进 develop，但这些脚本仍指向已不在仓库里的 `backend/.env.production`
+   ⇒ **新克隆的仓库上 `setup_production.sh` 会失败**。建议尽快派单（工作量：2 个脚本各 1 行 + 2 份 md 各 1 行）。
+2. **push 到远端** —— 本地 `develop` 领先 `origin/develop` 3 个 commit。
 
 **仓库既有惯例参考**（同为我 @backend 执行的同类任务）：
 `TEST-IDRANGE-01` → 分支 `fix/test-idrange-cleanup-20261107` → 合并 commit `e3c113d5`
@@ -326,9 +373,8 @@ RuntimeError: sys.path 含主仓绝对路径（'/Volumes/software/new-code/autog
 `RAIL-GUARD-01` → 分支 `fix/railway-guard-branch-gate-20261107` → 合并 commit `6b4e5e66`。
 
 **⇒ 建议编排方裁定**：
-1. 本单是否**先合 develop**（那么 §11.1 的 `setup_production.sh` 配套改动需同批或紧跟）；
-2. 是否需要我**补做** §11.1 的 `setup_production.sh` / `.bat` / 2 份 md 的模板来源改指
-   （工作量小，可作为本单的后续子单）。
+1. §11.1 的 `setup_production.sh` / `.bat` / 2 份 md 模板来源改指 `.example` —— 是否作为后续子单派给我；
+2. push 时机（本地 `develop` 领先 `origin/develop` 3 个 commit）。
 
 ---
 
@@ -336,22 +382,22 @@ RuntimeError: sys.path 含主仓绝对路径（'/Volumes/software/new-code/autog
 
 ```bash
 cd /Volumes/software/new-code/autograph.ai
-git checkout fix/sec-envignore-01-20261109
+git checkout develop        # 已合并进 develop，HEAD = 3fccde99
 
 # ① 已解除跟踪
 git ls-files backend/.env.production          # 期望：无输出
 # ② 文件仍在工作区且内容未改
 test -f backend/.env.production && echo EXISTS
-git show HEAD~1:backend/.env.production | diff - backend/.env.production && echo "内容未改"
+git show 05362f5d:backend/.env.production | diff - backend/.env.production && echo "内容未改"
 
 # ③ 新规则命中
-git check-ignore -v backend/.env.production   # 期望：.gitignore:NN:.env.production
+git check-ignore -v backend/.env.production   # 期望：.gitignore:46:.env.production
 
 # ④ 示例文件未被误伤（仍可入库）
 git check-ignore -v backend/.env.production.example   # 期望：无输出（rc=1）
 
-# ⑤ 提交内容核对（恰好 3 条）
-git show --stat --name-only HEAD
+# ⑤ 提交内容核对（4 条：.gitignore / .env.production 删除 / .example / 本报告）
+git show --stat --name-only 6d51a05b
 
 # ⑥ 凭据审计
 backend/venv/bin/python scripts/pricing_fact_audit.py   # 期望：审计全部通过
