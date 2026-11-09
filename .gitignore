@@ -35,6 +35,22 @@ venv.bak/
 .env.test.local
 .env.production.local
 
+# 环境专用 env 文件（后缀规则对任意目录生效）
+# ⚠️ backend/.env.production 原先【被跟踪】且未被任何 ignore 规则命中
+#    ⇒ 未来有人往里填入真实生产凭据后 `git add .` 会直接误提交。
+#    SEC-ENVIGNORE-01 已把它解除跟踪（git rm --cached，工作区文件保留）。
+#    去敏模板请用 backend/.env.production.example（未忽略，照常入库）。
+# ⚠️ frontend/.env.production 已被跟踪（Vite 构建配置，只含公开的 VITE_* 变量，
+#    不含凭据）；.gitignore 只对【未跟踪】文件生效 ⇒ 该文件仍照常入库，构建行为不变。
+#    下方显式反向解除，避免它将来被误删后无法重新入库。
+.env.production
+.env.development
+.env.test
+.env.staging
+
+# 反向解除：frontend/.env.production 是入库的 Vite 构建配置（非凭据文件）
+!frontend/.env.production
+
 # Database
 *.db
 *.sqlite
