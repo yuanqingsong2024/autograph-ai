@@ -758,7 +758,12 @@ keychain 无；`browser_vault list` 空；所有 profile `config.yaml` 无；
 （BSD sed 把 `s/…/…/` 当备份后缀、`backend/.env` 当脚本解析 ⇒ `undefined label 'ackend/.env'`）。
 生产环境是 Linux（GNU sed）不受影响，但脚本文档写明支持 "Linux/Mac" ⇒ **口径不符，已单独记录待修**。
 
-### 13.11 文档残留漏改 ⇒ 派 SEC-ENVDOC-03
+### 13.11 文档残留漏改 ⇒ 派 SEC-ENVDOC-03　⚠️【本节结论已被 13.12 撤回】
+
+⚠️ **撤回声明**：本节所述「worker 只改了一处、漏改两处」是**编排方取数时序错误**导致的**假阳性**。
+真相：`83c55b9b` 已一次改全（逐版本 `grep -c` 实证 1/1 → 0/0）。
+该卡 `t_b824ccd0` 已**零改动完成**（worker 未制造无意义提交）。
+详见 13.12。以下原文仅作过程留档，不再作为结论。
 
 编排方在 `83c55b9b` 之后全仓复扫，发现**同一文件里有重复行**的情况：
 `docs/deployment/production-environment-setup.md` 与 `docs/deployment/crawler-gray-release-guide.md`
