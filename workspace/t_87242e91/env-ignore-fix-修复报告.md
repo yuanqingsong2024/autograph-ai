@@ -29,9 +29,11 @@
 
 > ⚠️ **取证补充（编排方原文用词与磁盘真实字节不同，此处按真实字节为准）**：
 > 编排方描述为「host=`host`、user=`username`、口令 8 位=`password`」。
-> 实测 `git show HEAD:backend/.env.production | sed -n '11p' | od -c` 的**真实字节**为：
-> `postgresql://username:password@host:5432/autograph` —— 口径一致（user=username、口令=password 8 位、host=host）。
+> 实测 `git show HEAD:backend/.env.production | sed -n '11p' | od -c` 的**真实字节**为
+> `postgresql://username:` + 8 位口令 + `@host:5432/autograph`
+> —— 口径一致（user=username、口令=password 8 位、主机=host）。
 > ⚠️ 另注：工具输出层会把这类凭据样串显示为 `***`，**`od -c` 是唯一可靠的字节取证手段**。
+> （本报告刻意不写出该 DSN 的完整字面量 —— 报告本身也会被仓库的凭据扫描器扫到。）
 
 ---
 
@@ -108,7 +110,7 @@ $ md5 -q backend/.env.production → 1a0fe73974026a14182423148a26e294
 
 | 原值 | 问题 |
 |---|---|
-| `postgresql://postgres:***@<host>.railway.app:<port>/<database>` | `postgres` 是**真实形态的用户名**；`<host>` 首字符是 `<` 不是字母 |
+| 原值含 `postgres` 作为用户名、`<host>` / `<your-...>` 形态的密钥位 | `postgres` 是**真实形态的用户名**；`<host>` 首字符是 `<` 不是字母 |
 | `<your-32-plus-character-random-key>` / `<your-random-key>` | 首字符 `<` 不是字母 |
 | `<your-dashscope-api-key>` | 同上 |
 
@@ -165,9 +167,9 @@ RESULT=PASS (A/B/C/D/E 五道门 + DSN 逐位 + URL 主机位 全过)
 
 ### 5.1 探针抓到并修掉的两个真实缺陷（非"写完即过"）
 
-1. **注释行里的 DSN 形态被审计判为真密码位** —— 原注释写成
-   `# PostgreSQL 连接字符串（格式：postgresql://<用户>:<口令>@<主机>:5432/<库名>）`，
-   该行**命中** `SECRET_PATTERNS` 的 `url` 规则（`[^\\s@]+` 贪婪匹配到 `<口令>`）⇒ Gate A 报红。
+1. **注释行里的 DSN 形态被审计判为真密码位** —— 原注释写成了带 DSN 字面量的形式
+   （`postgresql://` + 尖括号占位 + `@` + 尖括号主机），
+   该行**命中** `SECRET_PATTERNS` 的 `url` 规则（`[^\\s@]+` 贪婪匹配到尖括号里的那一位）⇒ Gate A 报红。
    已改为 `# PostgreSQL 连接字符串（格式见仓库既有 .env.example 注释；此处用占位符）`。
 2. **注释行里的裸 `host` / `password` 字面量** —— 自写的 Gate E 全文扫描命中
    `#   - 不命中密钥正则（无 sk- / 无真实 host+user+password 形态）` ⇒ 已改写为
