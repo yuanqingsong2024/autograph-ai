@@ -882,7 +882,8 @@ jobs:
 - 阅读 [开发环境部署](./development-setup.md)
 - 了解 [生产环境部署](./production-deployment.md)
 - 查看 [数据库部署](./database-deployment.md)
-- 学习 [Docker 部署](./docker-deployment.md)
+- 本地依赖服务 Docker 部署（Redis / MinIO）：[Docker 部署](./docker-deployment.md)
+- 生产部署（Railway + Vercel）：[部署指南](../DEPLOYMENT.md)
 
 ## 参考资源
 
