@@ -804,3 +804,45 @@ keychain 无；`browser_vault list` 空；所有 profile `config.yaml` 无；
 `docs/deployment/docker-deployment.md:612` 的 `cp .env.docker .env` ——
 编排方独立实测：`git ls-files | grep env.docker` ⇒ **0 匹配**；
 工作区不存在；`git check-ignore -v .env.docker` ⇒ 无输出 ⇒ **既不在库也没被忽略** ⇒ 读者照做必失败。
+
+### 13.13 PM 决策：docker-deployment.md 整份描述了不存在的部署形态（2026-11-09）
+
+**触发**：SEC-ENVDOC-04 worker 上报 `cp .env.docker .env` 指向不存在的文件；编排方复核时发现范围远大于一行 ——
+`docs/deployment/docker-deployment.md`（**981 行**）引用的文件**全部不存在**。
+
+**编排方实测（develop@`066a990a`，2026-11-09 12:08-12:12）**：
+- 仓库真实 compose 只有 `docker-compose.yml`(84行) / `docker-compose.minio.yml` / `docker-compose.enterprise.md`；
+  真实 `docker-compose.yml` **只编排 Redis + MinIO**，**不含** backend/frontend/nginx/postgres。
+- 文档引用但**零匹配入库**的：`docker-compose.dev.yml` / `docker-compose.prod.yml` /
+  `docker/nginx/nginx.conf` / `.github/workflows/docker-build.yml` / `.env.docker` / `frontend/.env` / `nginx.conf`。
+- 生产形态：backend/frontend **不在 Docker 里**，走 Railway（`railway.json` + `backend/scripts/railway_release.sh`）。
+
+**编排方的处置**：
+worker 一度按「新建 `.env.docker.example`」方向施工（提交 `bd16c7ad`）⇒ 编排方判断那是**错误方向**
+（会为一套不存在的部署形态再凭空造模板，制造新误导）⇒ **立即 reclaim 叫停**，改派 **PM 决策卡 `t_4dddd612`**。
+⛔ `develop` 未被污染（实测 `env.docker.example` 入库数 = 0），`bd16c7ad` 未合入、未 push。
+
+**PM 决策（`t_4dddd612`，产出 `workspace/t_4dddd612/docker-deployment-doc-决策.md`）**：
+- 选 **(a)**：保留路径，重写为「**本地依赖服务（Redis + MinIO）Docker 部署指南**」
+- (b) 生产 Docker 部署 ⇒ 标为**新功能单独排期**
+- (c) 废弃归档 ⇒ 否决
+- env 模板统一改指仓库根 **`.env.example`**（唯一含 compose 3 个 fail-closed 变量且 `REDIS_PORT=8479` 自洽者）
+- 两个引用者（`electron-packaging.md` / `rsshub-deployment.md`）**路径不变、只改链接文字**
+- **优先级 P2，不阻塞 release**（生产走 Railway + Vercel，不读本文件）
+
+**PM 额外实跑发现（3 项）**：
+1. 仓库**连一个 Dockerfile 都没有** ⇒ 文档 133-215 行整节描述从未入库的文件
+2. `docker compose -f docker-compose.dev.yml config` / `-f docker-compose.prod.yml config` 实跑 **rc=1**
+   ⇒ 文档 577-647 行命令 **100% 不可执行**
+3. `docker-compose.yml` 的 `config --services` = `minio/minio-init/redis`、`config --profiles` = 0 行
+   ⇒ `docker-compose.enterprise.md` 教的 3 个 profile（with-db/with-redis/with-nginx）**全部不存在**，
+   且无 `docker-compose.enterprise.yml`（登记 DOC-X1）
+
+**PM 已拆 2 张实施单**（@backend，parent=`t_4dddd612`，均已 running）：
+- `t_77fa61d8` **DOC-DOCKER-01**（主单）：重写 docker-deployment.md，AC-D1~AC-D7
+- `t_8df17d37` **DOC-DOCKER-02**：修正 2 处引用者文案 + `docs/使用说明.md` 的「不含 Redis」错误描述，AC-R1~AC-R5
+
+**另登记 DOC-X1~X4**（enterprise / rsshub 正文 / START_COMMANDS / MINIO 索引）邻近失真文档，建议另派小卡，不并入本次重写。
+
+**编排方裁决**：`t_98dff2ee`（SEC-ENVDOC-04）**归档** —— 已被 DOC-DOCKER-01 取代，
+其「新建模板」方向经复核为错误方向，实施动作已叫停。
