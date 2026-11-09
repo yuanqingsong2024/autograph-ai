@@ -252,7 +252,7 @@ pip install -r requirements.txt
 
 3. **配置生产环境变量**
 ```bash
-cp backend/.env.production backend/.env
+cp backend/.env.production.example backend/.env
 ```
 
 ### 4.2 部署步骤

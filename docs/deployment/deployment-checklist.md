@@ -6,7 +6,7 @@
 
 ### 1. 环境配置
 
-- [ ] 已复制并配置 `.env.production` 文件
+- [ ] 已从 `.env.production.example` 复制并配置 `.env.production` 文件
 - [ ] 已生成强随机密钥（SECRET_KEY, JWT_SECRET_KEY, ENCRYPTION_MASTER_KEY）
 - [ ] DEBUG 模式已设置为 `false`
 - [ ] LOG_LEVEL 已设置为 `INFO` 或更高级别
