@@ -14,6 +14,10 @@
 #   ⑪ production + release --dry-run ⇒ 不调用桩
 #   ⑫~⑱ RAIL-ENV-CASE：环境名大小写不敏感（Production/PRODUCTION 判生产、Staging 判非生产、
 #        自定义名单同样忽略大小写）+ 环境名归一化不短路分支闸门 + 分支名仍大小写敏感
+#   ㉒~㉚ SEC-GUARD-SQLITE-01：库目标守卫（DATABASE_TYPE=sqlite + postgres DATABASE_URL）
+#        ⇒ 生产路径 fail-closed（exit 7，不调桩）；非生产 skip 路径不受影响；
+#        DATABASE_TYPE unset / postgresql 时正常放行；本地互锁时只提示不置非零退出码
+#   ㉛ 变异鉴别力：同一脚本、仅改 DATABASE_TYPE ⇒ 退出码必须从非 0 变回 0（防止判据恒真）
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -31,6 +35,7 @@ chmod +x "$STUB"
 : > "$STUB_LOG"
 
 FAILED=0
+LAST_RC=0   # 最近一次 run_case 的真实退出码（供变异鉴别力断言使用）
 
 run_case() { # run_case <名称> <期望退出码> <期望桩调用增量> <guard 参数(可空)> -- <env 赋值...>
   local name="$1" want_exit="$2" want_calls="$3" guard_args="$4"; shift 4
@@ -43,6 +48,7 @@ run_case() { # run_case <名称> <期望退出码> <期望桩调用增量> <guar
     "$@" bash "$GUARD" $guard_args >"$output" 2>&1 || rc=$?
   after=$(wc -l < "$STUB_LOG" | tr -d ' ')
   delta=$((after - before))
+  LAST_RC="$rc"
   printf '\n===== %s（exit=%s，stub 调用=%s）=====\n' "$name" "$rc" "$delta"
   cat "$output"
   if [ "$rc" -ne "$want_exit" ] || [ "$delta" -ne "$want_calls" ]; then
@@ -141,6 +147,93 @@ if grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^[:print:][:space:]]' "$GUARD" >/dev/null 
   FAILED=1
 else
   printf '\n===== locale-guard-static（exit=0，stub 调用=0）=====\n通过：未发现未加花括号且紧跟非 ASCII 的 $VAR 写法。\n'
+fi
+
+# ===================== SEC-GUARD-SQLITE-01：库目标守卫（fail-closed） =====================
+# 背景（RDG-01 §1.9 / §3.5 确认项 4）：resolve_db_url 的优先级里「显式
+# DATABASE_TYPE=sqlite」高于 postgres URL ⇒ 面板变量误配时迁移会静默落进容器内
+# SQLite 文件（RC=0、PG 库零变更）= 静默失效。守卫必须 fail-closed（exit 7）。
+PG_URL='postgresql://guarduser:s3cr3t-p@ssword@db.example.internal:5432/autograph'
+
+# ㉒ 生产 + sqlite + postgres URL ⇒ fail-closed，退出码 7，绝不调用桩。
+run_case sqlite-guard-production-block 7 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+# ㉓ 环境名大小写不敏感同样命中（Production 判生产 ⇒ 仍须 fail-closed）。
+run_case sqlite-guard-production-case 7 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=Production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+# ㉔ postgres:// 前缀（非 postgresql://）同样命中。
+run_case sqlite-guard-postgres-prefix 7 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=sqlite DATABASE_URL='postgres://guarduser:s3cr3t-p@ssword@db.example.internal:5432/autograph'
+# ㉕ --check 只读自查模式同样 fail-closed（不得因为不执行迁移就放行）。
+run_case sqlite-guard-check-mode 7 0 '--check' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+# ㉕' 库目标守卫先于分支闸门：生产 + 误配 + develop（分支也不合规）⇒ 退出码恒为 7，
+#       不被分支闸门的 6 掩盖（便于运维一眼定位是「变量误配」而非「分支错」）。
+run_case sqlite-guard-precedence 7 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=develop \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+# ㉖ 非生产环境 + 同一变量组合 ⇒ DECISION=skip ⇒ RC=0，不报错、不调桩（不得误伤）。
+run_case sqlite-guard-nonprod-skip 0 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=staging RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=develop \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+# ㉗ 非生产 + sqlite + 无 DATABASE_URL ⇒ 行为不变（RC=0 跳过，不调桩）。
+run_case sqlite-guard-nonprod-no-url 0 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=staging RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=develop \
+  DATABASE_TYPE=sqlite
+# ㉘ 生产 + DATABASE_TYPE 未设置（unset）+ postgres URL ⇒ 正常主路径，RC=0 放行并执行迁移。
+run_case sqlite-guard-type-unset-ok 0 1 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_URL="$PG_URL"
+# ㉙ 生产 + DATABASE_TYPE=postgresql + postgres URL ⇒ RC=0 放行并执行迁移（不得误伤）。
+run_case sqlite-guard-type-postgresql-ok 0 1 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=postgresql DATABASE_URL="$PG_URL"
+# ㉚ 本地安全互锁优先：无任何 Railway 注入变量 ⇒ 强制 dry-run、绝不执行迁移；
+#      此时库目标守卫命中**只提示不置非零退出码**（RC=0，与分支闸门一致）。
+run_case sqlite-guard-local-only 0 0 '' -- \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+# ㉛ 变异鉴别力（关键）：**同一脚本**、仅把 DATABASE_TYPE 从 sqlite 改成 postgresql，
+#      退出码必须从非 0 变回 0。若两者同码 ⇒ 判据恒真 = 假绿。
+run_case mutate-sqlite-block 7 0 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=sqlite DATABASE_URL="$PG_URL"
+MUTATE_A_RC="$LAST_RC"
+run_case mutate-postgresql-pass 0 1 '' -- \
+  RAILWAY_ENVIRONMENT_NAME=production RAILWAY_PROJECT_ID=local-test RAILWAY_GIT_BRANCH=release \
+  DATABASE_TYPE=postgresql DATABASE_URL="$PG_URL"
+MUTATE_B_RC="$LAST_RC"
+if [ "$MUTATE_A_RC" = "$MUTATE_B_RC" ]; then
+  printf 'FAIL mutate-discriminating-power: sqlite 用例退出码=%s 与 postgresql 用例退出码=%s 相同 ⇒ 判据恒真（假绿）。\n' \
+    "$MUTATE_A_RC" "$MUTATE_B_RC" >&2
+  FAILED=1
+else
+  printf '\n===== mutate-discriminating-power（exit=0）=====\n通过：sqlite=%s（非 0）→ postgresql=%s（0），判据可失败。\n' \
+    "$MUTATE_A_RC" "$MUTATE_B_RC"
+fi
+
+# ㉜ 脱敏断言：守卫的输出中**不得出现** DATABASE_URL 的值（含口令），
+#      也不得出现口令片段本身。
+MUTE_OUT="$TMP_DIR/sqlite-guard-production-block.out"
+if grep -F 's3cr3t-p@ssword' "$MUTE_OUT" >/dev/null 2>&1 \
+   || grep -F "$PG_URL" "$MUTE_OUT" >/dev/null 2>&1; then
+  printf 'FAIL sqlite-guard-redaction: 守卫输出泄露了 DATABASE_URL 的值或口令：\n' >&2
+  cat "$MUTE_OUT" >&2
+  FAILED=1
+else
+  printf '\n===== sqlite-guard-redaction（exit=0）=====\n通过：输出未包含 DATABASE_URL 的值/口令。\n'
+fi
+
+# ㉝ 守卫必须真的拦住：拦截路径下桩一次都不能被调用（上面 ㉒~㉕ 已断言 stub=0，
+#      这里再静态确认守卫脚本里存在 exit 7，避免有人把 exit 7 删掉而测试仍绿）。
+if ! grep -qE '^[[:space:]]*exit 7$' "$GUARD"; then
+  printf 'FAIL sqlite-guard-exit-code-present: 守卫脚本中找不到 "exit 7"，fail-closed 语义可能已被移除。\n' >&2
+  FAILED=1
+else
+  printf '\n===== sqlite-guard-exit-code-present（exit=0）=====\n通过：守卫脚本中存在 exit 7。\n'
 fi
 
 printf '\n===== 汇总 =====\n'
