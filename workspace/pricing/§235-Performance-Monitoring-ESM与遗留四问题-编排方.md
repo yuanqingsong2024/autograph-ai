@@ -640,3 +640,45 @@ Chrome for Testing 149.0.7827.55 (playwright chromium v1228) downloaded to ...
 ⇒ `release` 与 `develop` 同点，`release` 内容 = develop 全部修复（含本轮 Playwright 修复）。
 ⚠️ `release` **不触发 CI**（CI 触发分支只含 `master`/`develop`/`feat/**`）⇒ 推 `release` 前
 应先确保对应 `develop` 已过 CI（本次 develop CI `42500929634` 已 5/5 全绿）。
+
+### 13.8 P3 生产库核验：三项中「迁移清单」已闭环，另两项实测为不可代做
+
+> 详细报告：`/Users/yuanqingsong/.hermes/shared/handoff/from-lingxiao/P3-生产库核验-期望状态清单-2026-11-09.md`
+
+**14.1 迁移链（已确定，权威解释器实测）**
+- `alembic ScriptDirectory.get_heads()` ⇒ `HEADS_COUNT=1`，head = `p1b_saved_keywords_org_v1`，共 39 个 revision。
+- 真实 PostgreSQL 16 上从**空库**跑 `alembic upgrade head` ⇒ RC=0，
+  产出 **105 表 / 340 索引 / 1319 列**。
+- 判据鉴别力已变异验证：`downgrade -1` ⇒ 版本变 `p1b_quota_usage_v1`；二次 `upgrade head` 幂等且数据存活。
+
+**14.2 ⚠️ 重大发现：生产库若是「create_all 形态」，首次发布会必然失败**
+- 用本地开发库 schema dump 复现同构库（90 表、无 `alembic_version`），
+  `alembic upgrade head` ⇒ **RC=1**，`DuplicateTable: relation "users" already exists`（失败在第一张表）。
+- 失败后库留在**半迁移污染**态：`alembic_version` 表已建但 `version_num` **为空**；
+  表 91（缺 14）、索引 299（缺 41）、列 1120（缺 199）；**重跑仍撞同一张表 ⇒ 不可重入、不可自愈**。
+- Railway 守卫实跑：`bash backend/scripts/railway_release.sh`（env=Production, branch=release）
+  ⇒ RC=1 + `trap ERR` 报「未完成迁移」⇒ **fail-closed 生效，部署被阻塞**，
+  不会出现「发布成功但库是坏的」。
+
+**14.3 两个「看似可行」的修复方案，均被实测证伪**
+| 方案 | RC | 实测 | 判定 |
+|---|---|---|---|
+| `alembic stamp head` | **0** | upgrade 变 no-op，**仍缺 14 表 / 68 索引**，缺口被静默掩盖 | ❌ 证伪 |
+| `alembic stamp initial_schema` + `upgrade head` | 1 | 撞 `chat_sessions` already exists | ❌ 证伪 |
+
+⚠️ `stamp head` 是**最危险**的：RC=0 看似成功，却把缺口永久掩盖 ——「稳定 ≠ 正确」的教科书案例。
+另发现 `create_all` 与迁移链**不等价**（不只是缺表）：`users` 缺 `bio`/`preferences`、
+`saved_keywords` 缺 `organization_id`，且 `users.created_at` 的 NULL 约束两者不同
+⇒ 补建缺失对象也不能手工补 14 张表了事。
+
+**14.4 订正一条既有记录**
+`backend/.env.production` 被 git 跟踪，但 `git log -p --follow` 全历史仅出现 `('username','host')`
+一种形态 ⇒ **从未提交真实凭据，无需轮换**。残留真问题：`.gitignore` 未忽略它
+⇒ 已派单 **SEC-ENVIGNORE-01**（`t_87242e91` @ backend）。
+
+**14.5 本机 Railway 访问权穷尽自查（结论：确实不可代做）**
+`railway status`=Unauthorized；`~/.railway` 仅 `version.json`/`agent-state.json`（**无 token**）；
+keychain 无；`browser_vault list` 空；所有 profile `config.yaml` 无；
+`backboard.railway.com/graphql/v2` 无 token ⇒ 403；GitHub deployments 空；
+仓库内 `*.up.railway.app` 全是占位符（`johndoe`/`xxx`/`yourusername`）⇒ 无真实域名。
+⇒ **面板 Trigger Branch** 与 **生产库 `alembic_version`** 只能由用户执行。
