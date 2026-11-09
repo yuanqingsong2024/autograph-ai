@@ -2,6 +2,9 @@
 
 本文档提供 MinIO 对象存储集成的完整文档导航。
 
+> ⚠️ **索引口径说明**：仓库中与 MinIO 相关的**实际存在**的文档只有以下几份（下表已用 `git ls-files` 逐条实测）。
+> 本索引曾经指向 3 份**从未入库**的文档（启动指南 / 配置说明 / 故障排查指南），现已全部改指到下列真实文件。
+
 ## 📚 文档概览
 
 MinIO 存储集成提供了优先使用 MinIO、自动降级到本地存储的双重存储方案，解决文件存储和访问问题。
@@ -10,105 +13,85 @@ MinIO 存储集成提供了优先使用 MinIO、自动降级到本地存储的�
 
 如果您是第一次使用 MinIO 存储集成，请按以下顺序阅读文档：
 
-1. **[MinIO 启动指南](./minio-startup-guide.md)** - 快速启动 MinIO 服务
-2. **[MinIO 配置说明](./minio-configuration-guide.md)** - 了解配置选项
-3. **[故障排查指南](./minio-troubleshooting-guide.md)** - 解决常见问题
+1. **[本地依赖服务（Redis + MinIO）部署指南](./docker-deployment.md)** - 启动 MinIO + Redis 依赖服务
+2. **[MinIO 生产部署建议](./minio-production-deployment.md)** - 架构、安全、性能、备份与运维
+3. **[使用说明（docs/使用说明.md）](../使用说明.md)** - 本地启动与 `MINIO_*` 环境变量配置
 
 ## 📖 完整文档列表
 
-### 1. MinIO 启动指南
-**文件**: [minio-startup-guide.md](./minio-startup-guide.md)
+### 1. 本地依赖服务（Redis + MinIO）部署指南
+**文件**: [docker-deployment.md](./docker-deployment.md)
 
 **内容**:
-- 前置要求和系统需求
-- 快速启动步骤（Windows/Linux/macOS）
-- 验证安装
-- 访问管理控制台
-- 停止和重启服务
-- 常见启动问题
+- 仓库里真实存在的 Compose 文件（`docker-compose.yml` / `docker-compose.minio.yml`）
+- 3 个必填变量（`MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` / `MINIO_BUCKET`）与 fail-closed 行为
+- 服务与端口（`minio` API `8400`、控制台 `8401`；`redis` `8479`）
+- 与后端联调（`MINIO_ENABLED` / `MINIO_ENDPOINT`）
+- 常用命令、故障排查、本地安全加固
 
 **适用人群**: 开发者、运维人员
 
 **阅读时间**: 10 分钟
 
-### 2. MinIO 配置说明文档
-**文件**: [minio-configuration-guide.md](./minio-configuration-guide.md)
-
-**内容**:
-- 环境变量配置详解
-- Docker Compose 配置
-- 存储策略配置（auto/minio/local）
-- 安全配置（HTTPS、访问控制）
-- 性能优化配置
-- 高级配置选项
-
-**适用人群**: 系统管理员、DevOps 工程师
-
-**阅读时间**: 30 分钟
-
-### 3. MinIO 故障排查指南
-**文件**: [minio-troubleshooting-guide.md](./minio-troubleshooting-guide.md)
-
-**内容**:
-- 快速诊断检查清单
-- 启动问题解决方案
-- 连接问题排查
-- 上传和访问问题
-- 性能问题诊断
-- 数据问题处理
-- 日志分析方法
-
-**适用人群**: 所有用户
-
-**阅读时间**: 20 分钟（按需查阅）
-
-### 4. MinIO 生产部署建议
+### 2. MinIO 生产部署建议
 **文件**: [minio-production-deployment.md](./minio-production-deployment.md)
 
 **内容**:
-- 生产架构设计
-- 安全加固措施
-- 高可用配置
-- 性能优化策略
+- 生产架构设计（单节点 / 多节点集群 / 云服务）
+- 安全加固措施（HTTPS、凭证强化、网络隔离、访问控制、审计日志）
+- 高可用配置（分布式集群、负载均衡、故障转移）
+- 性能优化策略（硬件、MinIO 配置、应用层）
 - 监控和告警设置
-- 备份和恢复方案
-- 容量规划
-- 部署检查清单
+- 备份和恢复方案、容量规划
+- 部署检查清单与成本优化
 
 **适用人群**: 系统架构师、运维团队
 
 **阅读时间**: 45 分钟
+
+### 3. 使用说明（本地启动与配置）
+**文件**: [../使用说明.md](../使用说明.md)
+
+**内容**:
+- 本地快速开始（一键脚本 / 手动启动前后端）
+- 环境变量配置（必填项 / 可选配置，含 `MINIO_*` 与存储策略）
+- 本地 Docker（精简版）说明：`docker-compose.yml` 含 Redis + MinIO，不含 backend/frontend/nginx/postgres/rsshub
+- 常见问题排查
+
+**适用人群**: 开发者
+
+**阅读时间**: 15 分钟
 
 ## 🎯 按场景查找
 
 ### 场景 1: 首次部署开发环境
 
 **推荐阅读顺序**:
-1. [MinIO 启动指南](./minio-startup-guide.md) - 快速启动
-2. [MinIO 配置说明](./minio-configuration-guide.md) - 开发环境配置
-3. [故障排查指南](./minio-troubleshooting-guide.md) - 遇到问题时查阅
+1. [本地依赖服务部署指南](./docker-deployment.md) - 启动 MinIO + Redis
+2. [使用说明](../使用说明.md) - 配置 `MINIO_*` 环境变量
 
 **关键步骤**:
 ```bash
-# 1. 启动 MinIO
-start-minio.bat  # Windows
-./start-minio.sh # Linux/macOS
+# 1. 准备 .env（compose 的 3 个必填变量来源）
+cp .env.example .env
 
-# 2. 验证配置
-cd backend
-python verify_minio_config.py
+# 2. 启动 Redis + MinIO + minio-init（仓库根目录）
+docker compose -f docker-compose.yml up -d
 
-# 3. 测试上传
-python test_minio_storage.py
+# 3. 确认服务在跑
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml config --services   # minio / minio-init / redis
+
+# 4. 验证 MinIO 健康
+curl http://localhost:8400/minio/health/live
 ```
+
+> 后端接入：`MINIO_ENABLED=true`、`MINIO_ENDPOINT=localhost:8400`（见 [使用说明](../使用说明.md)）。
 
 ### 场景 2: 生产环境部署
 
-**推荐阅读顺序**:
-1. [MinIO 生产部署建议](./minio-production-deployment.md) - 架构设计
-2. [MinIO 配置说明](./minio-configuration-guide.md) - 生产配置
-3. [MinIO 启动指南](./minio-startup-guide.md) - 部署步骤
-4. [故障排查指南](./minio-troubleshooting-guide.md) - 备用参考
+**推荐阅读**:
+1. [MinIO 生产部署建议](./minio-production-deployment.md) - 架构设计 + 安全加固
 
 **关键检查清单**:
 - [ ] 启用 HTTPS
@@ -121,29 +104,27 @@ python test_minio_storage.py
 ### 场景 3: 问题排查
 
 **推荐阅读**:
-1. [故障排查指南](./minio-troubleshooting-guide.md) - 主要参考
-2. [MinIO 配置说明](./minio-configuration-guide.md) - 检查配置
-3. [MinIO 启动指南](./minio-startup-guide.md) - 验证基础设置
+1. [本地依赖服务部署指南](./docker-deployment.md) - 故障排查章节
+2. [MinIO 生产部署建议](./minio-production-deployment.md) - 监控与告警章节
 
 **快速诊断**:
 ```bash
-# 运行诊断脚本
-cd backend
-python diagnose_minio.py
+# 查看容器状态与日志
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs --tail=100 minio
+docker compose -f docker-compose.yml logs --tail=100 minio-init
 
-# 查看日志
-docker logs autograph-minio --tail=100
-
-# 检查健康状态
-curl http://localhost:9000/minio/health/live
+# 检查健康状态（docker-compose.yml 的宿主端口是 8400）
+curl http://localhost:8400/minio/health/live
 ```
+
+> 端口提示：`docker-compose.yml` 映射 `8400:9000` / `8401:9001`；
+> `docker-compose.minio.yml` 是 MinIO 单栈，映射 `9000:9000` / `9001:9001`。两套端口不要混写。
 
 ### 场景 4: 性能优化
 
 **推荐阅读**:
 1. [MinIO 生产部署建议](./minio-production-deployment.md) - 性能优化章节
-2. [MinIO 配置说明](./minio-configuration-guide.md) - 性能配置
-3. [故障排查指南](./minio-troubleshooting-guide.md) - 性能问题
 
 **优化重点**:
 - 硬件配置（SSD、网络）
@@ -156,7 +137,7 @@ curl http://localhost:9000/minio/health/live
 
 **推荐阅读**:
 1. [MinIO 生产部署建议](./minio-production-deployment.md) - 安全加固章节
-2. [MinIO 配置说明](./minio-configuration-guide.md) - 安全配置
+2. [本地依赖服务部署指南](./docker-deployment.md) - 安全加固章节（本地）
 
 **安全检查清单**:
 - [ ] 启用 HTTPS
@@ -170,13 +151,12 @@ curl http://localhost:9000/minio/health/live
 
 ### 项目文件
 
-- **Docker 配置**: [docker-compose.minio.yml](../../docker-compose.minio.yml)
-- **启动脚本**: 
-  - Windows: [start-minio.bat](../../start-minio.bat)
-  - Linux/macOS: [start-minio.sh](../../start-minio.sh)
-- **停止脚本**:
-  - Windows: [stop-minio.bat](../../stop-minio.bat)
-  - Linux/macOS: [stop-minio.sh](../../stop-minio.sh)
+- **统一 Compose（Redis + MinIO）**: [docker-compose.yml](../../docker-compose.yml)
+- **MinIO 单栈 Compose**: [docker-compose.minio.yml](../../docker-compose.minio.yml)
+- **企业私有化部署说明**: [docker-compose.enterprise.md](../../docker-compose.enterprise.md)
+
+> 仓库中**不存在** `start-minio.sh` / `start-minio.bat` / `stop-minio.sh` / `stop-minio.bat`
+> 之类的 MinIO 启停脚本——请统一使用上面的 Docker Compose 方式。
 
 ### 代码实现
 
@@ -185,34 +165,27 @@ curl http://localhost:9000/minio/health/live
 - **本地存储**: [backend/services/storage/local_storage.py](../../backend/services/storage/local_storage.py)
 - **健康监控**: [backend/services/storage/health_monitor.py](../../backend/services/storage/health_monitor.py)
 - **存储管理器**: [backend/services/storage/storage_manager.py](../../backend/services/storage/storage_manager.py)
+- **MinIO 客户端**: [backend/core/minio_client.py](../../backend/core/minio_client.py)
 
 ### 测试文件
 
-- **MinIO 测试**: [backend/test_minio_storage.py](../../backend/test_minio_storage.py)
-- **本地存储测试**: [backend/test_local_storage.py](../../backend/test_local_storage.py)
-- **健康监控测试**: [backend/test_health_monitor.py](../../backend/test_health_monitor.py)
-- **存储管理器测试**: [backend/test_storage_manager.py](../../backend/test_storage_manager.py)
-- **集成测试**: [backend/test_avatar_upload_integration.py](../../backend/test_avatar_upload_integration.py)
+- **MinIO 单元测试**: [backend/tests/unit/test_minio.py](../../backend/tests/unit/test_minio.py)
+- **文件存储路由集成测试**: [backend/tests/integration/test_file_storage_routes.py](../../backend/tests/integration/test_file_storage_routes.py)
 
 ### 配置文件
 
-- **环境变量示例**: [.env.example](../../.env.example)
-- **环境变量模板**: [.env.template](../../.env.template)
-- **当前配置**: [.env](../../.env)
+- **根环境变量示例**: [.env.example](../../.env.example)
+- **后端环境变量示例**: [backend/.env.example](../../backend/.env.example)
 
-### 规格文档
-
-- **需求文档**: [.kiro/specs/minio-storage-integration/requirements.md](../../.kiro/specs/minio-storage-integration/requirements.md)
-- **设计文档**: [.kiro/specs/minio-storage-integration/design.md](../../.kiro/specs/minio-storage-integration/design.md)
-- **任务列表**: [.kiro/specs/minio-storage-integration/tasks.md](../../.kiro/specs/minio-storage-integration/tasks.md)
+> `.env` / `.env.template` 不在版本库中（`.env` 已被 `.gitignore` 忽略），请从 `.env.example` 复制生成。
 
 ## 📞 获取帮助
 
 ### 常见问题
 
 如果遇到问题，请先查阅：
-1. [故障排查指南](./minio-troubleshooting-guide.md)
-2. 项目 Issues
+1. [本地依赖服务部署指南](./docker-deployment.md) - 故障排查章节
+2. [使用说明](../使用说明.md) - 常见问题排查
 3. MinIO 官方文档
 
 ### 外部资源
@@ -239,10 +212,9 @@ curl http://localhost:9000/minio/health/live
 
 ### 文档状态
 
-- ✅ MinIO 启动指南 - 完成
-- ✅ MinIO 配置说明 - 完成
-- ✅ 故障排查指南 - 完成
-- ✅ 生产部署建议 - 完成
+- ✅ 本地依赖服务（Redis + MinIO）部署指南 - 完成
+- ✅ MinIO 生产部署建议 - 完成
+- ✅ 使用说明（本地启动与配置） - 完成
 
 ### 贡献指南
 
@@ -259,7 +231,7 @@ curl http://localhost:9000/minio/health/live
 **目标**: 能够在本地环境启动和使用 MinIO
 
 **学习内容**:
-1. 阅读 MinIO 启动指南
+1. 阅读 [本地依赖服务部署指南](./docker-deployment.md)
 2. 完成快速启动
 3. 了解基本配置
 4. 测试文件上传
@@ -292,8 +264,7 @@ curl http://localhost:9000/minio/health/live
 
 ## 📊 文档统计
 
-- **总文档数**: 4 个主要文档 + 1 个索引
-- **总字数**: 约 25,000 字
+- **总文档数**: 3 个主要文档 + 1 个索引
 - **代码示例**: 100+ 个
 - **配置示例**: 50+ 个
 - **故障排查场景**: 20+ 个
@@ -302,9 +273,9 @@ curl http://localhost:9000/minio/health/live
 
 根据您的需求，选择合适的文档开始：
 
-- **新手**: 从 [MinIO 启动指南](./minio-startup-guide.md) 开始
-- **配置**: 查看 [MinIO 配置说明](./minio-configuration-guide.md)
-- **问题**: 参考 [故障排查指南](./minio-troubleshooting-guide.md)
+- **新手**: 从 [本地依赖服务部署指南](./docker-deployment.md) 开始
+- **配置**: 查看 [使用说明](../使用说明.md)
+- **问题**: 参考 [本地依赖服务部署指南](./docker-deployment.md) 的故障排查章节
 - **生产**: 阅读 [生产部署建议](./minio-production-deployment.md)
 
 ---
