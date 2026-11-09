@@ -1037,3 +1037,42 @@ GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
 2. `DATABASE_URL` 确认以 `postgres` 开头
 3. Settings → Deploy → Trigger Branch = `release` ⇒ `779e902b` 部署
    （已实测：该形态下三个写操作零副作用，**放行安全**）
+
+### 13.20 老分支甄别与文档摘取（2026-11-09 22:0x）
+
+用户要求「提交合并 develop」。实测发现 develop 工作区**已干净**、四端已同步 `779e902b`，
+但本地有 7 个分支 `git merge-base --is-ancestor` 判为「未合并」⇒ 逐个甄别。
+
+**甄别方法（不盲合）**：`git cherry develop <branch>` 找独有提交 → 逐个核成果是否已在 develop。
+
+| 分支 | 独有提交 | 判定 | 依据 |
+|---|---|---|---|
+| `feat/f14-citation-playbook-verify` | 0 | 已合入（等价 patch） | cherry `-1` |
+| `feat/perf-login-icons-20261107` | 0 | 已合入 | cherry `-1` |
+| `feat/f16-geo-audit-fixlist-ui` | 1 | **已被 squash/重做超越** | develop 已有 `useNextActions.ts` / `geoAudit.ts` / `GEOSiteAudit.vue` 含 `fix_list` |
+| `feat/f17-next-actions-hub` | 2 | **已被 squash/重做超越** | develop 已有 `NextActionsPanel.vue` / `OverviewTab.vue` / `useNextActions.ts` |
+| `fix/qa-rework-2026-10-17` | 2 | 已被超越 | 分支新增文件 0 个，develop 全有 |
+| `fix/ui-seo-dash-cards-google` | 5 | 已被超越 | 同上 |
+| `research/openseo-mcp-2026-10-25` | 10 | **代码已被超越，但 7 个文件 develop 没有** | 见下 |
+
+**⭐ 关键实证（推翻「合入老分支」的直觉）**：
+把 `research/openseo-mcp-2026-10-25` 的 `test_citation_check_api.py`（38 用例）与
+`test_citation_observe_api.py`（34 用例）取到 **develop 当前代码**上跑
+⇒ **32 failed / 5 passed / 35 errors**。
+根因：`backend.routers.citation_tracker` 已无 `get_jina_reader_api_key` helper
+（develop 改为 `getattr(settings, "JINA_READER_API_KEY", None)`，且 `Settings` 已声明该字段）
+⇒ **接口漂移，不是缺陷**。
+⚠️ **若盲目合并该分支，会同时回退 develop 的新实现并引入 72 个过期/失效用例**。
+
+**处置：只摘取纯文档部分（5 份），不合入任何代码**：
+`openseo-mcp-connection` / `openseo-mcp-keyword-mapping` / `openseo-mcp-ai-visibility` /
+`openseo-mcp-research` / `keyword-domain-preexisting-bugs`（2026-10-25）
+
+**入库核验**：高置信密钥 / 私钥块 / JWT / ⭐ / 内网 IP / 手机号 / 含口令 DSN ⇒ **全部 0 命中**（129,003 B）；
+逐文件 `git add` ⇒ staged **5/5**；develop 已有 4 份 openseo 文档，与本批**内容不同、非重复**；
+每份文档尾部补「归档说明（2026-11-09）」明示**文中函数名/接口形状/行号不得作为现状依据**。
+
+**提交 `385a278b`**（5 份纯文档）；回归：后端 **1411 passed / 5 skipped / 2 xfailed**、Railway 守卫 **RC=0**。
+
+**⛔ 未处置（有意保留）**：7 个老分支**不删除**、不做 merge —— 它们是历史决策证据，
+删除会丢失「为什么当初这么写」的上下文。若要清理，需另行确认。
