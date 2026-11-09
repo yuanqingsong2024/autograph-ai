@@ -722,3 +722,49 @@ keychain 无；`browser_vault list` 空；所有 profile `config.yaml` 无；
 `scripts/setup_production.sh:32` 与 `scripts/setup_production.bat:24` 仍从
 `backend/.env.production` 复制模板 ⇒ 该文件解除跟踪后**这两个脚本会失败**。
 按「同一决策多处出现必须同源一起改」口径派配套单，同时改 2 份文档表述。
+
+### 13.10 SEC-ENVSRC-02 · 密钥替换静默失效（2026-11-09）
+
+**根因（编排方独立实测确认）**：上游 SEC-ENVIGNORE-01 把模板里的三个密钥占位符改成了
+`placeholder_*` 形态（实测 len=26/26/33，前 4 字符 `plac`），
+而 `scripts/setup_production.sh` 的 `sed` 替换目标是 `your_production_*_here`
+（老 `.env.production` 里确实是这三个，len=31/35/42）
+⇒ **sed 匹配不到 ⇒ 不报错 ⇒ 密钥保持占位符原样 ⇒ 弱密钥直接上线**。
+
+⚠️ 这是**静默失效**（RC=0），不是报错。判据必须写成
+「**值改变 且 为 64 位 hex**」，⛔ 不能用「grep 残留占位符 == 0」——
+后者在模板里本就没有该占位符时**恒为 0**，是恒真判据（假绿）。
+（编排方第一版判据正是栽在这里，写完后自查发现并重做。）
+
+**修法（worker `83c55b9b`，合流 develop `066a990a`）**：
+1. 模板来源改指 `backend/.env.production.example`（`.sh` + `.bat` + 2 份 md + 1 份 steering md）
+2. 模板三个密钥位改回 `your_production_*_here`
+   ⇒ 该形态同时登记在 `backend/core/settings.py` 与 `backend/scripts/check_security.py`
+   的「不安全默认值」名单里 ⇒ **未经替换上线会被生产守卫 fail-closed 拦下**（双保险）
+3. 脚本对三个密钥位做**双形态替换**（`your_production_*_here` + `placeholder_*`）
+   ⇒ 模板占位符形态演进时不会退化成静默 no-op
+4. 脚本新增 **fail-fast 校验**：三个键必须已是 64 位随机 hex，否则 `exit 1` 并打印明确错误
+
+**编排方独立复核**（不采信 worker 回执）：
+| 场景 | 期望 | 实测 | 判定 |
+|---|---|---|---|
+| 正例（新模板 `your_production_*_here`） | RC=0，三项 64 hex | RC=0，len=64/64/64 且均为 64 位 hex | ✅ |
+| 对照（上游原模板 `placeholder_*`） | RC=0（双形态覆盖） | RC=0，三项 64 hex | ✅ |
+| 变异（**第三种**占位符形态） | fail-fast RC≠0 | **RC=1** + 打印「请确认 … 占位符形态未变」 | ✅ **有鉴别力** |
+
+⚠️ 附一条**既有缺陷**（非本卡引入，基线 `05362f5d` 即如此）：
+`scripts/setup_production.sh` 用 GNU 风格的 `sed -i "s/…/…/" file`，
+在 **macOS 的 BSD sed** 下需写成 `sed -i '' "s/…/…/" file` ⇒ macOS 上会失败
+（BSD sed 把 `s/…/…/` 当备份后缀、`backend/.env` 当脚本解析 ⇒ `undefined label 'ackend/.env'`）。
+生产环境是 Linux（GNU sed）不受影响，但脚本文档写明支持 "Linux/Mac" ⇒ **口径不符，已单独记录待修**。
+
+### 13.11 文档残留漏改 ⇒ 派 SEC-ENVDOC-03
+
+编排方在 `83c55b9b` 之后全仓复扫，发现**同一文件里有重复行**的情况：
+`docs/deployment/production-environment-setup.md` 与 `docs/deployment/crawler-gray-release-guide.md`
+各有**两处** `cp backend/.env.production backend/.env`，上一批**只改了其中一处**
+⇒ 读者照文档执行仍会失败（源文件不存在）。
+⇒ 派 **SEC-ENVDOC-03**（`t_b824ccd0` @ backend）。
+
+**教训**：同一决策多处出现时，「改了 N 处」≠「改全了」⇒ 必须**复扫到零命中**，
+且要防「同一文件内重复」——只看 `git diff --stat` 会漏。
