@@ -846,3 +846,40 @@ worker 一度按「新建 `.env.docker.example`」方向施工（提交 `bd16c7a
 
 **编排方裁决**：`t_98dff2ee`（SEC-ENVDOC-04）**归档** —— 已被 DOC-DOCKER-01 取代，
 其「新建模板」方向经复核为错误方向，实施动作已叫停。
+
+### 13.14 DOC-DOCKER-01/02 完成（2026-11-09）· 编排方独立验收
+
+**develop = `dbde2fcb`**（GitHub + Gitee 的 develop/release 已同步）。
+
+| 卡 | 提交 | 合并 | 内容 |
+|---|---|---|---|
+| `t_8df17d37` DOC-DOCKER-02 | `07cf25c8` | merge `af38718a` | 2 处引用者文案 + `docs/使用说明.md` 的 Redis 描述 |
+| `t_77fa61d8` DOC-DOCKER-01 | `9f41b1a0` | merge `dbde2fcb` | 重写 `docs/deployment/docker-deployment.md`（**981 → 156 行**） |
+
+**编排方独立验收（不采信 worker 回执）**：
+
+| 检查项 | 期望 | 实测 | 判定 |
+|---|---|---|---|
+| 文档引用文件存在性 | 全部入库 | `.env.example` / `docker-compose.yml` / `docker-compose.minio.yml` **精确匹配 Y** | ✅ |
+| 禁用串残留 | 0 | `docker-compose.dev.yml` / `docker-compose.prod.yml` / `nginx.conf` / `docker-build.yml` / `Dockerfile` **各 0** | ✅ |
+| `compose config --services` | minio/minio-init/redis | 同（RC=0） | ✅ |
+| `compose config --profiles` | 0 行 | 0 行（RC=0） | ✅ |
+| fail-closed（无 env） | RC=1 报 required variable | **RC=1**，含 `required variable` | ✅ |
+| 3 个链接目标 | 存在 | `docs/DEPLOYMENT.md` / `docs/使用说明.md` / `docs/deployment/minio-production-deployment.md` **全 Y** | ✅ |
+| 提交面 | 仅文档 | 相对 `066a990a` 仅 4 个 md 文件；无 `.env`/凭据夹带 | ✅ |
+| 回归 | 零回归 | 后端 **1411 passed / 5 skipped / 2 xfailed**；Railway 守卫 **RC=0** | ✅ |
+
+**PM 决策的 `.env.example` 口径被实测证实**：
+compose 的 fail-closed 变量恰为 `MINIO_BUCKET` / `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` 三项，
+且 `.env.example` **全部提供** ⇒ 仓库根 `.env.example` 是唯一与 compose 契约自洽的模板（PM 决策正确）。
+
+**⚠️ 本批暴露的 worker 隔离纪律问题**：
+DOC-DOCKER-01 的 worker **直接在主仓 develop 分支上 commit**（绕过 workspace 隔离），
+且先提交 `e43e14cf` 后又 **amend** 成 `9f41b1a0`。
+⇒ 编排方处置：`git branch feat/doc-docker-01-20261109 9f41b1a0` + `git reset --hard af38718a`
++ `git merge --no-ff` ⇒ 恢复 merge commit 的审核留痕；已核 `bd16c7ad` / `e43e14cf` **均不在 develop 链上**。
+⇒ 已写进 DOC-X 卡的「隔离纪律」节：**在自己的 workspace / 特性分支工作，⛔ 不在主仓 develop 直接 commit，⛔ 不 push**。
+
+**PM 另行登记 DOC-X1~X4（邻近失真文档）⇒ 已派 `t_bb8351e4` DOC-X @backend**：
+X1 `docker-compose.enterprise.md` 教 3 个不存在的 profile；X2 `rsshub-deployment.md` 正文教 `up -d rsshub`；
+X3 两个 `START_COMMANDS.md` 教 `up --build`（仓库无 Dockerfile）；X4 MinIO 索引指向 3 个不存在的文件。
