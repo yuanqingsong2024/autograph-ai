@@ -34,8 +34,18 @@
 #                     RAILWAY_GIT_BRANCH ∈ 白名单      ⇒ 执行迁移
 #   - 分支闸门的覆盖范围 = 所有最终判定为「需要迁移」的路径（生产名单 + legacy
 #     兜底兜到的缺失/未知环境名），因为「执行迁移」才是风险动作本身。
+#   - 第三层（库目标守卫，仅对「需要迁移」的判定生效）：
+#                     DATABASE_TYPE=sqlite（显式）且 DATABASE_URL 为 postgres 前缀
+#                     ⇒ block（exit 7）
+#                     理由（RDG-01 §1.9）：resolve_db_url 的优先级里「显式
+#                     DATABASE_TYPE=sqlite」**高于** postgres URL ⇒ 迁移会静默落进
+#                     容器内 SQLite 文件（RC=0、PG 库零变更 = 静默失效）。这是
+#                     fail-closed 的对象，不能只告警放行。
+#   - 第三层的覆盖范围 = 所有最终判定为「需要迁移」的路径（生产名单 + legacy
+#     兜底兜到的缺失/未知环境名）；skip（非生产）路径不受影响。
 #   - 本地安全互锁：若所有 Railway 运行时注入变量均未设置，判定为「非 Railway
-#     运行时」，强制 dry-run，绝不执行迁移；此时分支闸门只做提示不置非零退出码。
+#     运行时」，强制 dry-run，绝不执行迁移；此时分支闸门与库目标守卫都只做提示
+#     不置非零退出码。
 #
 # 使用：
 #   bash backend/scripts/railway_release.sh            # 按判定执行（Railway 内）
@@ -48,6 +58,8 @@
 #   2 = 参数错误        3 = strict 模式缺环境名    4 = strict 模式未知环境名
 #   5 = 分支闸门拦截：RAILWAY_GIT_BRANCH 缺失（fail-closed）
 #   6 = 分支闸门拦截：分支不在发布白名单（fail-closed）
+#   7 = 库目标守卫拦截：DATABASE_TYPE=sqlite 且 DATABASE_URL 为 postgres 前缀
+#       （fail-closed；显式 sqlite 会覆盖 postgres URL，迁移会静默落进容器内 SQLite）
 #
 # 可覆盖变量（测试注入用，勿在生产随意设置）：
 #   ALEMBIC_BIN                 默认为 alembic，测试可注入桩
@@ -66,7 +78,10 @@
 #
 # 已知陷阱（RDG-01 §1.9）说明：env.py 侧「DATABASE_TYPE 默认 sqlite 导致
 # DATABASE_URL 被忽略」的历史缺陷已由 resolve_db_url 修复，迁移链路不再依赖
-# 本脚本。本脚本仅额外打印脱敏后的库目标类型，供面板日志核对，不改 env.py。
+# 本脚本。但**面板变量误配**（显式 DATABASE_TYPE=sqlite 与 postgres URL 同时
+# 存在）仍会让 resolve_db_url 采用 sqlite，迁移静默落进容器内 SQLite 文件
+# （RC=0、PG 库零变更）。本脚本据此新增第三层「库目标守卫」：对「需要迁移」的
+# 判定 fail-closed（exit 7）。本脚本不改 env.py、不改 resolve_db_url。
 # =============================================================================
 set -euo pipefail
 
@@ -115,7 +130,8 @@ usage() {
   --help               显示本帮助
 
 退出码: 0 跳过/dry-run/迁移成功; 2 参数错误; 3 strict 缺环境名;
-        4 strict 未知环境名; 5 分支变量缺失被闸门拦截; 6 分支不在白名单被闸门拦截
+        4 strict 未知环境名; 5 分支变量缺失被闸门拦截; 6 分支不在白名单被闸门拦截;
+        7 库目标守卫拦截(DATABASE_TYPE=sqlite + postgres DATABASE_URL)
 EOF
 }
 
@@ -187,10 +203,22 @@ print_envs() {
 }
 
 # ---------- 库目标脱敏检查（只打印类型前缀，绝不打印连接串） ----------
+# DB_TARGET_GATE 取值：
+#   pass          = 库目标配置无静默失效风险
+#   block-sqlite  = 显式 DATABASE_TYPE=sqlite 且 DATABASE_URL 为 postgres 前缀
+#                    ⇒ resolve_db_url 会采用 sqlite（覆盖 postgres URL），
+#                      迁移会静默落进容器内 SQLite 文件（RC=0、PG 库零变更）。
+#                    这是**静默失效**，必须 fail-closed（exit 7），不能只告警。
+# 本函数只做判定与脱敏打印；是否置非零退出码由「需要迁移」的判定结果决定
+# （非生产 skip 路径不报错；本地安全互锁路径只提示）。
+DB_TARGET_GATE="pass"
 print_db_target() {
   local db_type="${DATABASE_TYPE:-<unset>}"
   local url="${DATABASE_URL:-}"
   local prefix="<unset>"
+  # 归一化后的类型（与 resolve_db_url 一致：strip + lower ⇒ "SQLite " 等价 "sqlite"）
+  local db_type_norm
+  db_type_norm=$(printf '%s' "$db_type" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
   case "$url" in
     postgresql://*) prefix="postgresql://" ;;
     postgres://*)   prefix="postgres://" ;;
@@ -200,12 +228,21 @@ print_db_target() {
   esac
   log "  DATABASE_TYPE            = ${db_type}"
   log "  DATABASE_URL 前缀(脱敏)  = ${prefix}"
-  if [ "${db_type}" = "sqlite" ] && { [ "$prefix" = "postgresql://" ] || [ "$prefix" = "postgres://" ]; }; then
-    warn "检测到 DATABASE_TYPE=sqlite 但 DATABASE_URL 为 postgres 前缀。"
-    warn "env.py 的 resolve_db_url 优先级中「显式 DATABASE_TYPE=sqlite」会覆盖 DATABASE_URL（RDG-01 §1.9），"
-    warn "迁移会落入容器内 SQLite。请在 Railway 面板修正变量（RDG-01 §3.5 确认项 4），本脚本不改 env.py。"
+  if [ "$db_type_norm" = "sqlite" ]; then
+    # 与 resolve_db_url 第 2 档一致的判据：URL 以 postgres 开头（含 postgres:// / postgresql://）。
+    # 只比对前缀，绝不打印 URL 本体（口令不得出现在日志里）。
+    local url_lc
+    url_lc=$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]')
+    case "$url_lc" in
+      postgres*)
+        warn "检测到 DATABASE_TYPE=sqlite 但 DATABASE_URL 为 postgres 前缀。"
+        warn "env.py 的 resolve_db_url 优先级中「显式 DATABASE_TYPE=sqlite」会覆盖 DATABASE_URL（RDG-01 §1.9），"
+        warn "迁移会落入容器内 SQLite。请在 Railway 面板修正变量（RDG-01 §3.5 确认项 4），本脚本不改 env.py。"
+        DB_TARGET_GATE="block-sqlite"
+        ;;
+    esac
   fi
-  if [ "$prefix" = "<unset>" ] && [ "$db_type" != "sqlite" ]; then
+  if [ "$prefix" = "<unset>" ] && [ "$db_type_norm" != "sqlite" ]; then
     warn "DATABASE_URL 未设置：若真的执行迁移，将落到默认 SQLite，请先在面板确认变量（RDG-01 §3.5）。"
   fi
 }
@@ -271,6 +308,32 @@ fi
 if [ "$DECISION" = "skip" ]; then
   log "决策=skip：环境 '$ENV_NAME' 判定为非生产，跳过数据库迁移（仅记录，不阻塞部署）。"
   exit 0
+fi
+
+# ---------- 第三层决策：库目标守卫（仅对「需要迁移」） ----------
+# 判据：显式 DATABASE_TYPE=sqlite 且 DATABASE_URL 为 postgres 前缀。
+# 依据 RDG-01 §1.9 / §3.5 确认项 4：resolve_db_url 的优先级里「显式 sqlite」
+# 覆盖 postgres URL ⇒ 迁移会静默落进容器内 SQLite 文件（RC=0、PG 库零变更）。
+# 这是静默失效，必须 fail-closed（exit 7）阻塞部署，不能只告警放行。
+#
+# 放在分支闸门**之前**：这是与分支无关的「面板变量误配」事实，先报出来对运维
+# 更有指向性；且使生产 + 误配组合的退出码恒为 7，不被分支闸门的 5/6 掩盖。
+if [ "$DB_TARGET_GATE" = "block-sqlite" ]; then
+  err "库目标守卫拒绝执行迁移（fail-closed，阻塞本次部署）。"
+  err "  判定到的环境名     : ${ENV_NAME:-<unset>}"
+  err "  判定到的分支       : ${BRANCH:-<unset>}"
+  err "  冲突项             : DATABASE_TYPE=sqlite 与 DATABASE_URL 的 postgres 前缀同时存在"
+  err "  影响               : resolve_db_url 优先采用显式 sqlite（忽略 DATABASE_URL），"
+  err "                       迁移会落入容器内 SQLite 文件，生产 PG 库零变更（静默失效）"
+  err "  处置：① 在 Railway 面板删除/修正 DATABASE_TYPE=sqlite（保持 DATABASE_URL 指向 postgres）；"
+  err "       ② 若确需 sqlite 语义，说明这不是生产发布路径，应把该环境加入 RAILWAY_NON_PROD_ENVS；"
+  err "       ③ 应急回滚：本守卫没有 off 开关（它挡住的是静默失效，不是流程摩擦）。"
+  err "  说明：前置脚本未执行 alembic，数据库未被改动；错误信息仅含类型与前缀，不含连接串/口令。"
+  if [ "$LOCAL_ONLY" -eq 1 ]; then
+    warn "本地安全互锁优先：本次为非 Railway 运行时的自查，库目标守卫结论仅提示，不置非零退出码（仍绝不执行迁移）。"
+  else
+    exit 7
+  fi
 fi
 
 # ---------- 第二层决策：分支闸门（仅对「需要迁移」） ----------
