@@ -894,7 +894,7 @@ def upload_with_dedup(file_data, file_path):
 
 ## 相关文档
 
-- [MinIO 启动指南](./minio-startup-guide.md)
-- [MinIO 配置说明](./minio-configuration-guide.md)
-- [故障排查指南](./minio-troubleshooting-guide.md)
+- [MinIO 存储集成文档索引](./MINIO_DOCUMENTATION_INDEX.md)
+- [本地依赖服务（Redis + MinIO）部署指南](./docker-deployment.md)
+- [使用说明（docs/使用说明.md）](../使用说明.md)
 - [MinIO 官方文档](https://min.io/docs/minio/linux/index.html)

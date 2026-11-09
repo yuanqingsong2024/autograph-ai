@@ -248,89 +248,52 @@ npm run dev
 chmod +x start_frontend.sh
 ```
 
-## 🐳 Docker 部署
+## 🐳 Docker（仅依赖服务）
 
-### 开发环境 Dockerfile
-```dockerfile
-FROM node:18-alpine
+> ⛔ **前端应用本身不在 Docker 中运行。**
+> 仓库中**没有任何 Dockerfile**，`docker-compose.yml` 只编排**依赖服务**（`redis` + `minio` + `minio-init`），
+> 没有 `frontend` / `backend` 服务，也没有任何 `build:` 段——所以 `docker compose up --build` 不会构建前端镜像，
+> 也不会启动前端进程（它只会拉起 Redis / MinIO 三个服务）。想用 Docker 跑前端，本仓库**不提供**该能力。
 
-WORKDIR /app
+### 启动依赖服务（可选）
 
-# 复制 package 文件
-COPY package*.json ./
+需要 Redis（配额引擎）或 MinIO（对象存储）时，在**仓库根目录**执行：
 
-# 安装依赖
-RUN npm ci --only=production
-
-# 复制源代码
-COPY . .
-
-# 暴露端口
-EXPOSE 5173
-
-# 启动开发服务器
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
-```
-
-### 生产环境 Dockerfile
-```dockerfile
-FROM node:18-alpine as build-stage
-
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-
-COPY . .
-RUN npm run build
-
-# 生产阶段
-FROM nginx:alpine as production-stage
-
-COPY --from=build-stage /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/nginx.conf
-
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
-```
-
-### Docker Compose
-```yaml
-version: '3.8'
-
-services:
-  frontend:
-    build: .
-    ports:
-      - "5173:5173"
-    volumes:
-      - .:/app
-      - /app/node_modules
-    environment:
-      - NODE_ENV=development
-    depends_on:
-      - backend
-    command: npm run dev -- --host 0.0.0.0
-
-  backend:
-    build: ../backend
-    ports:
-      - "8000:8000"
-```
-
-### Docker 启动命令
 ```bash
-# 开发环境
-docker-compose up --build
+# 1) 准备 .env（compose 的 3 个必填变量来源）
+cp .env.example .env
 
-# 后台运行
-docker-compose up -d
+# 2) 启动 Redis + MinIO + minio-init
+docker compose -f docker-compose.yml up -d
 
-# 查看日志
-docker-compose logs -f frontend
+# 3) 查看状态
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml config --services   # minio / minio-init / redis
 
-# 停止服务
-docker-compose down
+# 4) 查看日志 / 停止
+docker compose -f docker-compose.yml logs -f minio
+docker compose -f docker-compose.yml down
 ```
+
+> 端口：`redis` → `8479`（可用 `REDIS_PORT` 覆盖）、`minio` API → `8400`、控制台 → `8401`。
+> 详见 [本地依赖服务部署指南](../docs/deployment/docker-deployment.md)。
+
+### 启动前端进程（真实启动方式）
+
+```bash
+cd frontend
+npm install --legacy-peer-deps
+npm run dev
+```
+
+| 服务 | 地址 |
+|------|------|
+| 前端 dev（Vite） | http://localhost:5173 |
+| 前端 preview（构建后预览） | http://localhost:4173 |
+| 后端 API | http://localhost:8000（需另行启动后端） |
+
+> 完整流程见 [使用说明（docs/使用说明.md）](../docs/使用说明.md)。
+> 生产前端部署走 **Vercel**，见 [部署指南（docs/DEPLOYMENT.md）](../docs/DEPLOYMENT.md)。
 
 ## 🌐 部署方案
 

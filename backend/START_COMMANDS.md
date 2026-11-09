@@ -186,78 +186,49 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 chmod +x start_backend.sh
 ```
 
-## 🐳 Docker启动
+## 🐳 Docker（仅依赖服务）
 
-### Dockerfile
-```dockerfile
-FROM python:3.11-slim
+> ⛔ **后端应用本身不在 Docker 中运行。**
+> 仓库中**没有任何 Dockerfile**，`docker-compose.yml` 只编排**依赖服务**（`redis` + `minio` + `minio-init`），
+> 没有 `backend` 服务，也没有任何 `build:` 段——所以 `docker compose up --build` 不会构建后端镜像，
+> 也不会启动后端进程（它只会拉起 Redis / MinIO 三个服务）。想用 Docker 跑后端，本仓库**不提供**该能力。
 
-WORKDIR /app
+### 启动依赖服务（可选）
 
-# 复制依赖文件
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+需要 Redis（配额引擎）或 MinIO（对象存储）时，在**仓库根目录**执行：
 
-# 复制应用代码
-COPY . .
-
-# 暴露端口
-EXPOSE 8000
-
-# 启动命令
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-### Docker Compose
-```yaml
-version: '3.8'
-
-services:
-  backend:
-    build: .
-    ports:
-      - "8000:8000"
-    environment:
-      - DATABASE_URL=postgresql://user:pass@db:5432/autograph
-      - REDIS_HOST=redis
-    depends_on:
-      - db
-      - redis
-    volumes:
-      - .:/app
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: autograph
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: pass
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-  redis:
-    image: redis:8-alpine
-    command: redis-server --requirepass yourpassword
-
-volumes:
-  postgres_data:
-```
-
-### Docker启动命令
 ```bash
-# 构建并启动
-docker-compose up --build
+# 1) 准备 .env（compose 的 3 个必填变量来源）
+cp .env.example .env
 
-# 后台运行
-docker-compose up -d
+# 2) 启动 Redis + MinIO + minio-init
+docker compose -f docker-compose.yml up -d
 
-# 查看日志
-docker-compose logs -f backend
+# 3) 查看状态
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml config --services   # minio / minio-init / redis
 
-# 停止服务
-docker-compose down
+# 4) 查看日志 / 停止
+docker compose -f docker-compose.yml logs -f minio
+docker compose -f docker-compose.yml down
 ```
+
+> 端口：`redis` → `8479`（可用 `REDIS_PORT` 覆盖）、`minio` API → `8400`、控制台 → `8401`。
+> 详见 [本地依赖服务部署指南](../docs/deployment/docker-deployment.md)。
+
+### 启动后端进程（真实启动方式）
+
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+> 首次运行需初始化数据库：`cd backend && alembic upgrade head`。
+> 完整流程见 [使用说明（docs/使用说明.md）](../docs/使用说明.md)。
+> 生产部署走 **Railway**，见 [部署指南（docs/DEPLOYMENT.md）](../docs/DEPLOYMENT.md)。
 
 ## 🔍 启动状态检查
 
