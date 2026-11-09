@@ -768,3 +768,34 @@ keychain 无；`browser_vault list` 空；所有 profile `config.yaml` 无；
 
 **教训**：同一决策多处出现时，「改了 N 处」≠「改全了」⇒ 必须**复扫到零命中**，
 且要防「同一文件内重复」——只看 `git diff --stat` 会漏。
+
+### 13.12 ⚠️ 编排方自纠：SEC-ENVDOC-03 是**假阳性**（派单取数落在 merge 之前）
+
+编排方在 `83c55b9b` 合流 develop **之前**取数并据此派了 SEC-ENVDOC-03（`t_b824ccd0`），
+卡面写「这两个文件各有两处 `cp backend/.env.production backend/.env` 残留，上一批只改了一处」。
+
+**worker 实测纠正（编排方已逐条复核，worker 成立）**：
+- 逐版本 `grep -c` 实证（`cp backend/.env.production backend/.env`）：
+  | 版本 | production-environment-setup.md | crawler-gray-release-guide.md |
+  |---|---|---|
+  | `c4f4ed12`（修复前） | 1 | 1 |
+  | `83c55b9b`（修复后） | **0** | **0** |
+  | `066a990a`（合流后 develop） | **0** | **0** |
+- ⇒ 卡面说「各 2 处」**实为各 1 处**，且 `83c55b9b` 已一次全改。
+- ⇒ **根因是取数时序**：编排方 grep 于 11:24:59，当时 develop 仍是 `c4f4ed12`；
+  修复提交 `83c55b9b` 已于 11:18:15 落地，merge `066a990a` 到 11:29:46 才发生
+  ⇒ 卡面描述的是**修复前的旧快照**。
+- ⇒ worker **零改动完成**（未制造无意义提交），分支 diff 为空，并逐版本举证纠正卡面。
+
+⚠️ 这是编排方违反自己既有铁律「**判定必须标注取数时刻；不得用后来的 HEAD 衡量更早的快照**」的实例
+（本例是其**镜像**：不是用后来的 HEAD 衡量更早的快照，而是**用更早的快照**去派单）。
+已沉淀进 skill `kanban-orchestrator`：
+「A dispatch's residue claim is a snapshot — re-take it AFTER the merge lands, or it becomes a false positive」。
+
+**裁决**：选 **A**（按**意图**判定通过 —— 无可执行指令指向不存在的文件），无需改动。
+残留 3 行命中全在 `workspace/t_87242e91/...修复报告.md` 的**历史 markdown 表格**里，非可执行指令源。
+
+**worker 顺带报出的真实缺陷 ⇒ 派 SEC-ENVDOC-04（`t_98dff2ee` @ backend）**：
+`docs/deployment/docker-deployment.md:612` 的 `cp .env.docker .env` ——
+编排方独立实测：`git ls-files | grep env.docker` ⇒ **0 匹配**；
+工作区不存在；`git check-ignore -v .env.docker` ⇒ 无输出 ⇒ **既不在库也没被忽略** ⇒ 读者照做必失败。
