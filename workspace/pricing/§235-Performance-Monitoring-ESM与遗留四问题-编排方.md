@@ -969,3 +969,37 @@ PM 说 `--profile with-db` 会报错；worker 实测 **docker compose 会静默�
 **只打 WARN、RC=0 放行**（编排方实测：生产环境 + `branch=release` + 该组合 ⇒ RC=0 + 3 条 WARN）。
 按 fail-closed 原则（memory：安全边界 ⇒ fail-closed raise），
 生产环境下这个组合应当**直接拒绝迁移并阻塞部署**，而不是告警后继续。
+
+### 13.18 SEC-GUARD-SQLITE-01 合流（2026-11-09 14:5x）
+
+**worker 提交 `2425982d` → 合流 merge `779e902b`**；四端（GitHub/Gitee 的 develop/release）已同步 `779e902b`。
+**CI `42575560899` success。**
+
+**改动面（正好 3 个文件）**：`backend/scripts/railway_release.sh`、`backend/scripts/tests/test_railway_release.sh`、`docs/deploy/railway-release-guard.md`。
+
+**编排方独立验收（6/6 全过，逐条实测，非采信回执）**：
+| # | 场景 | 期望 | 实测 |
+|---|---|---|---|
+| ① | 生产 + `DATABASE_TYPE=sqlite` + postgres URL | RC≠0 且**不执行迁移** | **RC=7**，未执行 ✅ |
+| ② | 生产 + `DATABASE_TYPE=postgresql` + postgres URL | RC=0 放行 | RC=0，已执行 ✅ |
+| ③ | 生产 + `DATABASE_TYPE` unset + postgres URL | RC=0 放行（主路径不误伤） | RC=0，已执行 ✅ |
+| ④ | **非生产** + sqlite + postgres URL | RC=0，**不误伤** | RC=0，未执行 ✅ |
+| ⑤ | 生产 + sqlite + **无** URL | RC=0 放行 | RC=0，已执行 ✅ |
+| ⑥ | 无任何 Railway 变量（本地安全互锁） | RC=0 且**绝不执行迁移** | RC=0，未执行 ✅ |
+
+**变异鉴别力（铁律④）**：同一脚本、**只改一个变量**（`sqlite`→`postgresql`）⇒ **RC 7 → 0** ⇒ 判据可失败，非恒真假绿。
+
+**脱敏实测**：注入 `DATABASE_URL=postgresql://SECRETUSER:SUPERSECRETPASS@…` ⇒ 输出中
+**零出现**用户名/口令，只打印 `DATABASE_URL 前缀(脱敏) = postgresql://`。
+
+**同源更新**：新增退出码 **7**（未复用既有 2/3/4/5/6）⇒ 脚本顶部退出码表、`--help`、`docs/deploy/railway-release-guard.md`
+三处**同步更新**；文档另含**静态断言「脚本中必须存在 `exit 7`」**（防有人删掉 fail-closed 语义而测试仍绿）。
+
+**回归**：后端 **1411 passed / 5 skipped / 2 xfailed**；Railway 守卫测试套件 **RC=0**；typecheck **RC=0**；build **RC=0**。
+
+**未改动（符合卡约束）**：`backend/core/db_url_resolution.py`（sqlite 优先是**有意的本地语义**，不能改）、
+`backend/alembic/env.py`、`railway.json`、任何 `.env*` 文件。
+
+**⚠️ 仍然需要用户在 Railway 面板做的事（编排方无凭据）**：
+`DATABASE_TYPE` 必须**为空/未设置**（本卡只是把它变成 fail-closed 自动拦截，变量本身仍需人工纠正）；
+`DATABASE_URL` 必须以 `postgres` 开头；Trigger Branch 选 `release`。
