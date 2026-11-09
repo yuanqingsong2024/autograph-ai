@@ -1003,3 +1003,37 @@ PM 说 `--profile with-db` 会报错；worker 实测 **docker compose 会静默�
 **⚠️ 仍然需要用户在 Railway 面板做的事（编排方无凭据）**：
 `DATABASE_TYPE` 必须**为空/未设置**（本卡只是把它变成 fail-closed 自动拦截，变量本身仍需人工纠正）；
 `DATABASE_URL` 必须以 `postgres` 开头；Trigger Branch 选 `release`。
+
+### 13.19 P3 生产库实测回传：1 / 105 / 340（2026-11-09 15:0x）
+
+**用户在生产库上实跑那条只读 SQL 并回传三数：`has_alembic_ver_tbl=1 / table_cnt=105 / idx_cnt=340`。**
+
+⇒ 与编排方本地 PostgreSQL 16 从零走完整迁移链的产物**完全一致**（13.17 已实测：1 / 105 / 340，
+`alembic_version = p1b_saved_keywords_org_v1` 单 head）。
+⇒ **P3 从「按推荐值认定」升级为「生产实测事实」。**
+
+**该形态下本次部署的三个写操作实测全部零副作用**（13.17 已逐项验证）：
+① `railway_release.sh` → `upgrade head` = **纯 no-op**（RC=0、无任何 `Running upgrade` 行、表/索引仍 105/340）
+② `main.py` startup → `ensure_schema(conn)` = **返回 `[]`**（零 DDL 变更）
+③ `main.py` startup → `validate_production_migrations()` = **PASS**（库正好在单 head，不阻断启动）
+
+**守卫放行核验（编排方实测，主仓 `779e902b`）**：
+| 面板 `DATABASE_TYPE` 状态 | 守卫判定 |
+|---|---|
+| **未设置**（unset） | **RC=0 放行**（决策 2：postgres URL 优先） |
+| `= postgresql` | **RC=0 放行** |
+| `= sqlite` | **RC=7 拒绝迁移并阻塞部署**（fail-closed，已于 `779e902b` 落地） |
+
+**⇒ 放行条件**：面板 `DATABASE_TYPE` 为空/未设置（或 `postgresql`），且 `DATABASE_URL` 以 `postgres` 开头。
+
+**仓库侧已核干净（无需仓库改动）**：`railway.json` 不设 `DATABASE_TYPE`；全仓无任何位置设置
+`DATABASE_TYPE=sqlite`（仅守卫脚本与其测试在**读**该变量）；`Procfile` 只设 web 启动命令。
+⇒ **该变量只可能来自 Railway 面板**，仓库侧无从修正。
+
+**⚠️ 仍需用户本人操作（编排方无凭据，已穷尽自查）**：
+CLI `Unauthorized` / `~/.railway` 无 token / keychain 无 / env 无 / vault 空 /
+GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
+1. Variables：`DATABASE_TYPE` 若存在则**删掉**（若面板本来就没有 ⇒ 无需任何改动）
+2. `DATABASE_URL` 确认以 `postgres` 开头
+3. Settings → Deploy → Trigger Branch = `release` ⇒ `779e902b` 部署
+   （已实测：该形态下三个写操作零副作用，**放行安全**）
