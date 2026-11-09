@@ -682,3 +682,43 @@ keychain 无；`browser_vault list` 空；所有 profile `config.yaml` 无；
 `backboard.railway.com/graphql/v2` 无 token ⇒ 403；GitHub deployments 空；
 仓库内 `*.up.railway.app` 全是占位符（`johndoe`/`xxx`/`yourusername`）⇒ 无真实域名。
 ⇒ **面板 Trigger Branch** 与 **生产库 `alembic_version`** 只能由用户执行。
+
+### 13.9 SEC-ENVIGNORE-01 · .env.production 解除跟踪（2026-11-09）
+
+**背景**：P3 核验时发现 `backend/.env.production` 被 git 跟踪，且 `.gitignore` 未忽略它
+⇒ 未来有人填入真实生产凭据后 `git add .` 会直接误提交。
+
+**订正既有记录**：该文件值经 `git log -p --follow` 全历史核对，仅出现 `('username','host')`
+一种形态 ⇒ **从未提交真实凭据，无需轮换任何密钥**（此前「含真实密钥待轮换」的记录不成立）。
+
+**改动**（worker `6d51a05b`，合流 develop `e42abceb`）：
+1. `.gitignore` 新增 `.env.production` / `.env.development` / `.env.test` / `.env.staging`
+2. `backend/.env.production` 从索引移除（`git rm --cached`，工作区文件保留）
+3. `backend/.env.production.example` 重建为去敏模板
+   （`postgresql://placeholder_user:placeholder_password@placeholder_host:5432/placeholder_db`）
+4. `frontend/.env.production` 加反向解除 `!frontend/.env.production`
+   ⇒ 该文件**仍入库**且只含 `VITE_API_BASE_URL` / `VITE_APP_TITLE` / `VITE_APP_VERSION`
+   三个公开变量（无凭据），构建行为不变 —— 编排方已独立核验这三项。
+
+**编排方独立验收**（不采信 worker 回执）：
+| 判据 | 结果 |
+|---|---|
+| `git ls-files backend/.env.production` | 空 ⇒ 已解除跟踪 ✅ |
+| `git check-ignore -v backend/.env.production` | `.gitignore:46:.env.production` ✅ |
+| `git ls-files frontend/.env.production` | 仍入库 ✅ |
+| `git check-ignore -v frontend/.env.production` | 空 ⇒ 仍入库 ✅ |
+| 提交夹带检查 | 仅 4 个文件，无夹带 ✅ |
+| 占位符双门 | `od -c` 实测真实字节为 `placeholder_user:placeholder_password@...`；不命中密钥正则 ✅ |
+
+⚠️ **工具层自动脱敏的教训**：用 `grep` 读该行时 Hermes 输出把口令显示为 `***`，
+曾一度让我误判 worker 未按口径写占位符 ⇒ 改用 `od -c` 读真实字节才定案。
+**脱敏后的工具输出不能用来反推文件真值。**
+
+**回归**（合流后在独立 worktree 实跑）：
+后端 `1411 passed / 5 skipped / 2 xfailed`；typecheck RC=0；build RC=0；
+预算口径 `11/11 PASS`；`bash backend/scripts/tests/test_railway_release.sh` RC=0。
+
+**同源配套单 SEC-ENVSRC-02（`t_6bb5bf49` @ backend）**：
+`scripts/setup_production.sh:32` 与 `scripts/setup_production.bat:24` 仍从
+`backend/.env.production` 复制模板 ⇒ 该文件解除跟踪后**这两个脚本会失败**。
+按「同一决策多处出现必须同源一起改」口径派配套单，同时改 2 份文档表述。
