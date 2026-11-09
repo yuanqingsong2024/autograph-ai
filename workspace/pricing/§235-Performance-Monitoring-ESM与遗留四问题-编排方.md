@@ -909,3 +909,29 @@ PM 说 `--profile with-db` 会报错；worker 实测 **docker compose 会静默�
 
 **回归**：后端 **1411 passed / 5 skipped / 2 xfailed** · typecheck **RC=0** · build **RC=0** ·
 性能监控 **RC=0** · Railway 守卫 **RC=0**。
+
+### 13.16 历批次落档补入仓库（2026-11-09）
+
+**提交 `dd4d870f`**（25 份文件，6716 行）—— 把历批次一直未入库的编排方落档统一补齐。
+四端（GitHub/Gitee 的 develop/release）已同步 `dd4d870f10c46d480b1f8fbdaa4db537ac563476`。
+
+**入库目录符合仓库既有惯例**（实测各目录已入库份数）：
+`docs/handoff` 43 ｜ `docs/design` 73 ｜ `workspace` 123 ｜ `docs/qa` 13 ｜ `analysis` 1
+
+**入库前编排方核验**：
+| 检查项 | 实测 | 判定 |
+|---|---|---|
+| 高置信密钥（sk-/ghp_/AKIA/whsec） | 0 | ✅ |
+| 私钥块 / JWT | 0 / 0 | ✅ |
+| 内网 IP / 手机号 | 0 / 0 | ✅ |
+| ⭐ 符号 | 清理 3 处后 **0** | ✅ |
+| 唯一疑似 DSN | `od -c` 读原始字节确认为 `***` 占位（引用旧文档原文，口令本就是占位符） | ✅ |
+| 与共享 handoff 目录逐文件 md5 比对 | 无重复件（唯一同内容项是同一份回执的共享副本） | ✅ |
+| 暂存面核对 | 逐文件 `git add`（禁 `git add .`）⇒ staged **25/25**，无多余无遗漏 | ✅ |
+| 同行在途文件 | 无（唯一他人提交为 10 月已合入的 merge PR #9） | ✅ |
+| 回归 | 后端 **1411 passed / 5 skipped / 2 xfailed**；Railway 守卫 **RC=0** | ✅ |
+
+**清理的 3 处 ⭐**（用户口径：共享文档正文不得用 ⭐；最低档单星直接删除）：
+`docs/handoff/from-lingxiao/citation-check-single-platform-merge-2026-11-04.md:358`（`# ⭐⭐ 部署分支`）、
+`docs/handoff/from-lingxiao/quota-free-tier-merge-2026-11-04.md:61`（`### 2.2 ⭐ 差异说明`）与 `:552`（`- ⭐ **本轮…`）
+⇒ 三处均为纯装饰性强调、无语义 ⇒ 直接删除符号，不改语义。
