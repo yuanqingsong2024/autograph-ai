@@ -883,3 +883,29 @@ DOC-DOCKER-01 的 worker **直接在主仓 develop 分支上 commit**（绕过 w
 **PM 另行登记 DOC-X1~X4（邻近失真文档）⇒ 已派 `t_bb8351e4` DOC-X @backend**：
 X1 `docker-compose.enterprise.md` 教 3 个不存在的 profile；X2 `rsshub-deployment.md` 正文教 `up -d rsshub`；
 X3 两个 `START_COMMANDS.md` 教 `up --build`（仓库无 Dockerfile）；X4 MinIO 索引指向 3 个不存在的文件。
+
+### 13.15 DOC-X 收口完成（2026-11-09）· 编排方独立验收
+
+**develop = `633a046f`**（GitHub + Gitee 的 develop/release 已同步）。
+提交 `b2e98d01` → merge `633a046f`。改 6 个文件（5 个在卡面 + `minio-production-deployment.md`，
+后者是**同类残留** —— 它自己「相关文档」节也指向 3 个不存在的 MinIO 文件，属同源必改）。
+
+**编排方独立验收（不采信 worker 回执）**：
+
+| 判据 | 期望 | 实测 | 判定 |
+|---|---|---|---|
+| `--profile with-` 残留 | 0 | **零命中** | ✅ |
+| `docker compose up -d rsshub` 残留 | 0 | **零命中** | ✅ |
+| 3 个 MinIO 失效文件残留 | 0 | **零命中** | ✅ |
+| 相对链接有效性 | 全部存在 | 逐条 `git ls-files --error-unmatch` ⇒ **零失效**（含带锚点的 `#环境变量配置`，实测 `docs/使用说明.md:127` 有 `## 环境变量配置`） | ✅ |
+| 提交面 | 仅文档 | 6 个 `.md`，无代码/配置/compose/Dockerfile | ✅ |
+| 凭据 | 无 | diff 中命中项**全是被删除的旧行**（`-` 前缀）或占位值 `autograph123` | ✅ |
+| 隔离纪律 | 特性分支 | `fix/doc-x-t_bb8351e4` + worktree `autograph-docx`；⛔ 未污染 develop、未 push | ✅ |
+
+**worker 的实跑发现比 PM 描述更准确**（值得记）：
+PM 说 `--profile with-db` 会报错；worker 实测 **docker compose 会静默忽略未知 profile**（RC=0，
+照样启动 redis/minio/minio-init）⇒ 这比「报错」更隐蔽，用户以为 profile 生效了。
+`docker-compose.enterprise.md` 现已明写「profile 数量为 0」+「会静默忽略」。
+
+**回归**：后端 **1411 passed / 5 skipped / 2 xfailed** · typecheck **RC=0** · build **RC=0** ·
+性能监控 **RC=0** · Railway 守卫 **RC=0**。
