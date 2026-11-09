@@ -498,6 +498,7 @@ environment:
 ## 相关文档
 
 - [RSSHub 官方文档](https://docs.rsshub.app/)
-- [Docker 部署指南](./docker-deployment.md)
+- 本地依赖服务（Redis / MinIO）Docker 部署：[Docker 部署](./docker-deployment.md)
+- ⚠️ 事实校正：RSSHub 当前**不在** `docker-compose.yml` 中（本地 Compose 不再启动 RSSHub，见 `docs/使用说明.md`）
 - [数据采集配置](../guides/crawler-configuration.md)
 - [故障排查指南](../guides/crawler-user-guide.md)
