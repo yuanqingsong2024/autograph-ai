@@ -20,8 +20,10 @@ if exist "backend\.env" (
 )
 
 REM 复制生产环境模板
+REM ⚠️ 源文件必须是入库的去敏模板 .example（backend\.env.production 已解除 git 跟踪，
+REM    仓库里【不存在】该文件 ⇒ 从它复制会因源文件缺失而失败）
 echo 正在复制生产环境配置模板...
-copy /Y backend\.env.production backend\.env >nul
+copy /Y backend\.env.production.example backend\.env >nul
 echo [OK] 配置模板已复制
 echo.
 
@@ -32,9 +34,28 @@ for /f %%i in ('powershell -Command "[System.Convert]::ToBase64String([System.Se
 for /f %%i in ('powershell -Command "[System.Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))"') do set ENCRYPTION_KEY=%%i
 
 REM 更新.env文件中的密钥
+REM ⚠️ 每个键做【两次】字面量替换：
+REM    ① your_production_*_here —— 模板里的规范占位符（与 backend\core\settings.py、
+REM       backend\scripts\check_security.py 的不安全默认值登记表一致）
+REM    ② placeholder_* —— 上游去敏模板的占位符形态
+REM    两种形态都替换 ⇒ 模板占位符形态演进时不会退化成【静默 no-op】。
+REM    （replace 找不到目标时【不报错】⇒ 密钥保持占位符原样 ⇒ 弱密钥直接上线）
 powershell -Command "(Get-Content backend\.env) -replace 'your_production_secret_key_here', '%SECRET_KEY%' | Set-Content backend\.env"
+powershell -Command "(Get-Content backend\.env) -replace 'placeholder_app_secret_key', '%SECRET_KEY%' | Set-Content backend\.env"
 powershell -Command "(Get-Content backend\.env) -replace 'your_production_jwt_secret_key_here', '%JWT_SECRET_KEY%' | Set-Content backend\.env"
+powershell -Command "(Get-Content backend\.env) -replace 'placeholder_jwt_secret_key', '%JWT_SECRET_KEY%' | Set-Content backend\.env"
 powershell -Command "(Get-Content backend\.env) -replace 'your_production_encryption_master_key_here', '%ENCRYPTION_KEY%' | Set-Content backend\.env"
+powershell -Command "(Get-Content backend\.env) -replace 'placeholder_encryption_master_key', '%ENCRYPTION_KEY%' | Set-Content backend\.env"
+
+REM ⚠️ 校验密钥替换确实生效
+REM    replace 找不到目标时【不报错】⇒ 密钥保持占位符原样 ⇒ 弱密钥直接上线（静默失效）。
+REM    这里显式 fail-fast：三个键必须都已是本次生成的 Base64 密钥（44 字符、含 '=' 结尾），
+REM    且不得残留任何占位符形态。
+powershell -Command "$names='SECRET_KEY','JWT_SECRET_KEY','ENCRYPTION_MASTER_KEY'; $bad=@(); foreach($n in $names){ $m=Select-String -Path 'backend\.env' -Pattern ('^'+$n+'=(.*)$') | Select-Object -First 1; if(-not $m){ $bad+=$n+' 缺失'; continue }; $v=$m.Matches[0].Groups[1].Value; if($v -like 'your_production_*' -or $v -like 'placeholder_*'){ $bad+=$n+' 仍为占位符('+$v+')' } elseif($v.Length -ne 44 -or -not $v.EndsWith('=')){ $bad+=$n+' 不是本次生成的 Base64 密钥(len='+$v.Length+')' } }; if($bad.Count -gt 0){ Write-Output ('[ERROR] 密钥替换失败: '+($bad -join '; ')); exit 1 } else { Write-Output '[OK] 密钥替换校验通过' }"
+if errorlevel 1 (
+    echo [ERROR] 请确认 backend\.env.production.example 中三个密钥键的占位符形态未变
+    exit /b 1
+)
 
 echo [OK] 安全密钥已生成
 echo.

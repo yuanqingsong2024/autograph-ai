@@ -406,7 +406,8 @@ server {
 ### 生产环境变量
 
 ```env
-# backend/.env.production
+# backend/.env.production.example（入库的去敏模板来源）
+# 部署时：cp backend/.env.production.example backend/.env 后再填入真实值
 
 # 数据库
 DATABASE_TYPE=postgresql

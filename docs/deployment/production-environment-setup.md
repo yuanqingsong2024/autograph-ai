@@ -16,8 +16,9 @@
 ### 1. 复制生产环境配置文件
 
 ```bash
-# 复制生产环境配置模板
-cp backend/.env.production backend/.env
+# 复制生产环境配置模板（源文件是入库的去敏模板 .example；
+# backend/.env.production 已解除 git 跟踪，仓库里不存在该文件）
+cp backend/.env.production.example backend/.env
 
 # 或者从示例文件开始
 cp .env.example .env

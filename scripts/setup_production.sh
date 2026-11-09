@@ -28,8 +28,10 @@ if [ -f "backend/.env" ]; then
 fi
 
 # 复制生产环境模板
+# ⚠️ 源文件必须是入库的去敏模板 .example（backend/.env.production 已解除 git 跟踪，
+#    仓库里【不存在】该文件 ⇒ 从它复制会因源文件缺失而失败）
 echo "正在复制生产环境配置模板..."
-cp backend/.env.production backend/.env
+cp backend/.env.production.example backend/.env
 echo -e "${GREEN}✓ 配置模板已复制${NC}"
 echo ""
 
@@ -40,9 +42,29 @@ JWT_SECRET_KEY=$(openssl rand -hex 32)
 ENCRYPTION_MASTER_KEY=$(openssl rand -hex 32)
 
 # 更新.env文件中的密钥
+# ⚠️ 每个键做【两次】字面量替换：
+#    ① your_production_*_here —— 模板里的规范占位符（与 backend/core/settings.py、
+#       backend/scripts/check_security.py 的不安全默认值登记表一致）
+#    ② placeholder_* —— 上游去敏模板的占位符形态
+#    两种形态都替换 ⇒ 模板占位符形态演进时不会退化成【静默 no-op】。
+#    （sed 找不到目标时【不报错】⇒ 密钥保持占位符原样 ⇒ 弱密钥直接上线）
 sed -i "s/your_production_secret_key_here/$SECRET_KEY/" backend/.env
+sed -i "s/placeholder_app_secret_key/$SECRET_KEY/" backend/.env
 sed -i "s/your_production_jwt_secret_key_here/$JWT_SECRET_KEY/" backend/.env
+sed -i "s/placeholder_jwt_secret_key/$JWT_SECRET_KEY/" backend/.env
 sed -i "s/your_production_encryption_master_key_here/$ENCRYPTION_MASTER_KEY/" backend/.env
+sed -i "s/placeholder_encryption_master_key/$ENCRYPTION_MASTER_KEY/" backend/.env
+
+# ⚠️ 校验密钥替换确实生效
+#    三个键必须都已是 64 位随机十六进制串；任一未替换 ⇒ 立即 fail-fast。
+for KEY_NAME in SECRET_KEY JWT_SECRET_KEY ENCRYPTION_MASTER_KEY; do
+    KEY_VALUE=$(grep -m1 "^${KEY_NAME}=" backend/.env | cut -d'=' -f2-)
+    if ! printf '%s' "$KEY_VALUE" | grep -Eq '^[0-9a-f]{64}$'; then
+        echo -e "${RED}✗ 密钥替换失败：${KEY_NAME} 未被替换为 64 位随机十六进制串${NC}"
+        echo -e "${RED}  （请确认 backend/.env.production.example 中该键的占位符形态未变）${NC}"
+        exit 1
+    fi
+done
 
 echo -e "${GREEN}✓ 安全密钥已生成${NC}"
 echo ""
