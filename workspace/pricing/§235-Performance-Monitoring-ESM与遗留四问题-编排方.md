@@ -935,3 +935,37 @@ PM 说 `--profile with-db` 会报错；worker 实测 **docker compose 会静默�
 `docs/handoff/from-lingxiao/citation-check-single-platform-merge-2026-11-04.md:358`（`# ⭐⭐ 部署分支`）、
 `docs/handoff/from-lingxiao/quota-free-tier-merge-2026-11-04.md:61`（`### 2.2 ⭐ 差异说明`）与 `:552`（`- ⭐ **本轮…`）
 ⇒ 三处均为纯装饰性强调、无语义 ⇒ 直接删除符号，不改语义。
+
+### 13.17 P3 生产库核验 · 按推荐值认定的独立证实（2026-11-09 14:2x-14:3x）
+
+用户裁决：「三个数暂时按推荐值定」⇒ 认定生产库为**完整迁移形态**（`1 / 105 / 340`）。
+编排方**不把这条认定当作事实直接采信**，而是本地 PG16 复现完整迁移链并验证「该形态下本次部署的实际行为」。
+
+**独立复现**（本地 PG16，干净库 `probe_full_*`）：
+| 项 | 实测 |
+|---|---|
+| `alembic upgrade head`（从零） | RC=0 |
+| 用户那条 SQL 三数 | **1 / 105 / 340**（精确命中推荐值） |
+| `alembic_version.version_num` | `p1b_saved_keywords_org_v1`（单 head） |
+| **二次** `upgrade head`（模拟部署） | **RC=0 且无任何 `Running upgrade` 行 ⇒ 纯 no-op**；表/索引仍 105/340 |
+| `ensure_schema(conn)`（生产启动的无条件 DDL 自愈） | **返回 `[]` ⇒ 零 DDL 变更** |
+| `validate_production_migrations()` | **PASS（库正好在单 head）** |
+
+⇒ **在该形态下，本次部署的三个写操作全部为零副作用**：
+① `railway_release.sh` → `upgrade head` = no-op；
+② `main.py` startup → `ensure_schema` = 无变更；
+③ `main.py` startup → `validate_production_migrations` = PASS（不阻断启动）。
+
+**⚠️ 复现过程中踩到的坑（重要）**：
+仓库根 `.env` 有 `DATABASE_TYPE = sqlite`，而 `env.py` 的优先级是
+「**显式 `DATABASE_TYPE=sqlite` 优先于** postgres URL」⇒ 第一次跑迁移时
+`alembic upgrade head` **静默落进 SQLite 文件**（RC=0、PG 里 0 张表），
+必须显式注入 `DATABASE_TYPE=postgresql` 才会落到 PG。
+⚠️ **这正是生产上「迁移落进容器内 SQLite」那个老坑的复现路径**：
+它不会报错、只会静默不生效。
+
+**⇒ 因此产生一条 P1 缺口（已派单，见下）**：
+`backend/scripts/railway_release.sh` 对 `DATABASE_TYPE=sqlite` + postgres URL 的组合
+**只打 WARN、RC=0 放行**（编排方实测：生产环境 + `branch=release` + 该组合 ⇒ RC=0 + 3 条 WARN）。
+按 fail-closed 原则（memory：安全边界 ⇒ fail-closed raise），
+生产环境下这个组合应当**直接拒绝迁移并阻塞部署**，而不是告警后继续。
