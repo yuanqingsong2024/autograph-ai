@@ -1076,3 +1076,48 @@ GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
 
 **⛔ 未处置（有意保留）**：7 个老分支**不删除**、不做 merge —— 它们是历史决策证据，
 删除会丢失「为什么当初这么写」的上下文。若要清理，需另行确认。
+
+### 13.21 遗留 worktree 清理（2026-11-09 14:2x）
+
+**起因**：用户问「为什么本电脑上有那么多本项目的副本目录」⇒ 盘点发现
+`/Volumes/software/new-code/` 下有 **32 个 git worktree + 2 个非 git 目录 + 1 个独立 clone**。
+
+**成因**：worktree 是 git 原生隔离机制 —— 每张 Kanban 卡派给一个 worker 时，
+要求它在**自己的目录**干活、⛔ 不碰主仓 develop（否则并行 worker 互相污染工作区、
+甚至误在 develop 上 commit）。分支名即任务名。
+
+**处置前甄别（编排方逐个实测，非批量删）**：
+| 检查 | 结果 |
+|---|---|
+| 28 个待删 worktree 的分支独有未合入提交（`git cherry develop <br>`） | **全部 = 0** ⇒ 零代码损失 |
+| `feat/perf-login-icons-20261107` | cherry 显示 `-1`（等价 patch 已在 develop）⇒ 仍安全 |
+| 3 个 detached worktree 的 tip 是否 develop 祖先 | 全部「是」 |
+| 未跟踪产物分类 | A/B/C/D 四类逐份判定（见下） |
+
+**A 类 → 入库（提交 `5a748c3b`，12 份）**：
+- `citation-check-single-platform-regression-2026-11-04.md`（主仓此前缺 regression 那份）
+- `ci-fix-20261104-qa.md`（主仓此前缺 qa 那份）
+- `ci-fix-20261104-sdk.md`（主仓完全缺失，原自述「未提交进 PR」）
+- `workspace/t_7089b627/`（4 份）—— 远端历史分支清理 QA 复核报告 + 验证脚本 + 两端 heads 快照
+- `workspace/t_cd6f5048/`（5 份）—— Gitee 端残留分支清理报告 + before/after 快照
+
+核验：敏感扫描（高置信密钥/私钥块/JWT/⭐/内网 IP/手机号/含口令 DSN）⇒ **0 命中**（75,405 B）；
+`verify_heads.py` 为纯只读脚本、无凭据；**落档结论与现状一致**（编排方实测远端，
+7 个目标分支在 GitHub 与 Gitee 均已不存在）；源与入库文件**逐字节一致**；
+逐文件 `git add` ⇒ staged **12/12**。
+
+**B/C/D 类 → 随 worktree 清理，不入库**：
+- `performance-budget-裁决-2026-11-07.md` —— 主仓版本**更新**（多 PERF-IMG-01 追加闭环），worktree 版为旧版
+- `docs/qa/quota-free-tier-regression-2026-11-04.md` —— 主仓已有且 **md5 完全一致**，纯重复
+- `frontend/playwright-report/`、`frontend/performance-reports/` —— 可再生构建产物
+- `workspace/t_4c87f170/` —— 内容已落 §235 13.18，重复落档
+
+**E 类 → 直接删**：`autograph-qa-baseline-8384`(68M)、`autograph-qa-verify-20261108`(605M)
+—— 实测**无 `.git`**（是删掉 `.git` 后的目录残骸，非 git 仓库）。
+
+**清理结果**：
+- `git worktree remove --force` × **28 个，零失败**；`git worktree prune` 已执行
+- 保留 3 个：`autograph.ai`（主仓）、`autograph-pricing`（§235 在此编写）、`autograph-verify-env`（回归用）
+- autograph 相关占用 **~14G → 3.8G**；`/Volumes/software/new-code` **81G → 73G**
+- `git fsck` 仅报**悬空 blob**（worktree 移除前未提交文件的残留对象，不影响任何提交）
+- 主仓四端 = **`5a748c3b`**；CI `42768055317` **success**；工作区 clean
