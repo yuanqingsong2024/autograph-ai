@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
-SCAN = ("routers", "services", "repositories", "core", "middleware")
+SCAN = ("routers", "services", "repositories", "core", "middleware", "models")
 # SQL 中的表名（排除 Python 变量名 generated_content = ...）
 TABLE = re.compile(r"\b(?:FROM|INTO|UPDATE|JOIN)\s+generated_content\b(?!s)", re.I)
 # 字符串里单独出现的表字面量（INSERT INTO ... 已由上面覆盖；再抓 `generated_content` 作为唯一表名）

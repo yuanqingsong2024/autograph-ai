@@ -131,9 +131,13 @@ def _seed_publish_record(rid, uid, content_id=None, org_id=997_300_100):
 
 
 def _seed_generated_content(cid, uid, org_id=997_300_100):
-    """向 generated_content 插入一条记录。organization_id 为决策 18 组织级归属（迁移已落地）。"""
+    """向 generated_contents（BUG-040 统一表）插入一条记录。
+
+    原单数表 generated_content 已由 unify 迁移改名为备份表；organization_id 为决策 18
+    组织级归属，落统一表（合并语义裁决 §4.3/§5）。
+    """
     db_manager.execute_update(
-        "INSERT INTO generated_content "
+        "INSERT INTO generated_contents "
         "(id, user_id, organization_id, title, content, created_at, updated_at) "
         "VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
         [cid, uid, org_id, f"gc-{cid}", "正文"],
@@ -149,7 +153,7 @@ def _cleanup_all():
         [997_300_100, 997_300_200],
     )
     db_manager.execute_update(
-        "DELETE FROM generated_content WHERE user_id IN (?, ?, ?)",
+        "DELETE FROM generated_contents WHERE user_id IN (?, ?, ?)",
         [997_300_001, 997_300_002, 997_300_003],
     )
     db_manager.execute_update(

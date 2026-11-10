@@ -841,7 +841,8 @@ def reset_quota_engine_for_tests() -> None:
     DELETE FROM quota_usage，绝不允许误打生产库：
     ① SQLite 目标库路径必须位于 ag-pytest- 前缀临时目录（os.path.realpath
        比对防 ../ 穿越）；
-    ② 目标库 alembic_version 不含 p1b_* → 视为历史库 → 禁 DELETE（历史库的
+    ② 目标库 alembic_version 不在已知测试链（p1b_* 或 BUG-040 链头
+       unify_generated_content_v1）→ 视为历史库 → 禁 DELETE（历史库的
        quota_usage 可能是唯一业务数据）；
     ③ 目标是 PostgreSQL → 显式 raise（静默跳过会让「配额隔离失效」表现为断言
        莫名失败，几乎无法排查；显式 raise 才能让 CI 立刻红）。仅当

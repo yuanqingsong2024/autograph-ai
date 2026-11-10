@@ -17,7 +17,9 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 
 BACKEND = Path(__file__).resolve().parents[2]
-PRE_HEAD = "geo_mentions_sentiment_v1"
+# 合并前 head = develop 链唯一 head（原为 geo_mentions_sentiment_v1；develop 已长出 5 个 p1a/p1b 迁移，
+# 见合并语义裁决 §1/§7.9，必须从链尾起升，否则升级落在半截链上、seed 列不齐）
+PRE_HEAD = "p1b_saved_keywords_org_v1"
 LEGACY = "generated_content_legacy_20261017"
 PG_URL = os.environ.get("AG_TEST_DATABASE_URL", "").strip()
 
@@ -54,19 +56,37 @@ def _engine(url: str):
 
 
 def _seed_both_tables(eng):
-    """在合并前 revision 的库里灌单数+复数表数据。"""
+    """在合并前 revision 的库里灌单数+复数表数据（含 P1a 组织归属口径）。"""
     with eng.begin() as c:
-        # user
+        # user 1（属于组织 10）+ user 2（无组织，验证"不猜测"保持 NULL）
         c.execute(sa.text(
             "INSERT INTO users (id, username, email, password_hash, created_at, updated_at) "
             "VALUES (1, 'unify1', 'u1@example.com', 'x', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
         ))
+        c.execute(sa.text(
+            "INSERT INTO users (id, username, email, password_hash, created_at, updated_at) "
+            "VALUES (2, 'unify2', 'u2@example.com', 'x', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        ))
         if eng.dialect.name == "postgresql":
-            c.execute(sa.text("SELECT setval(pg_get_serial_sequence('users','id'), 1)"))
-        # singular row (content management / publish world)
+            c.execute(sa.text("SELECT setval(pg_get_serial_sequence('users','id'), 2)"))
+        # P1a 决策23 权威口径来源：organization_members（最早 joined_at）
+        c.execute(sa.text(
+            "INSERT INTO organizations (id, name, plan, created_at, updated_at) "
+            "VALUES (10, 'unify-org', 'free', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        ))
+        c.execute(sa.text(
+            "INSERT INTO organization_members (organization_id, user_id, role, joined_at) "
+            "VALUES (10, 1, 'owner', '2026-01-01 00:00:00')"
+        ))
+        # singular row (content management / publish world), org 未回填 → 合并时应按 members 口径补齐
         c.execute(sa.text(
             "INSERT INTO generated_content (id, user_id, title, content, platform, status, word_count, created_at, updated_at) "
             "VALUES (101, 1, 'legacy-title', 'legacy-body', 'zhihu', 'published', 11, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        ))
+        # singular row by 无组织用户 → 合并后 organization_id 必须仍为 NULL
+        c.execute(sa.text(
+            "INSERT INTO generated_content (id, user_id, title, content, platform, status, word_count, created_at, updated_at) "
+            "VALUES (102, 2, 'no-org-title', 'no-org-body', 'weibo', 'draft', 3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
         ))
         # plural row (AI generation world) — different id space
         c.execute(sa.text(
@@ -118,7 +138,7 @@ def test_migration_merges_and_remaps_sqlite():
     assert "legacy_content_id" in cols
     with eng.connect() as c:
         n = c.execute(sa.text("SELECT COUNT(*) FROM generated_contents")).scalar()
-        assert n == 2  # 201 + copied 101
+        assert n == 3  # 201 + copied 101 + 102
         row = c.execute(sa.text(
             "SELECT id, title, legacy_content_id FROM generated_contents WHERE legacy_content_id = 101"
         )).mappings().first()
@@ -130,6 +150,18 @@ def test_migration_merges_and_remaps_sqlite():
         assert tag == new_id
         # legacy backup still has original row
         assert c.execute(sa.text(f"SELECT title FROM {LEGACY} WHERE id = 101")).scalar() == "legacy-title"
+        # P1a 决策18/23：组织归属落统一表（members 最早 joined_at 权威口径；无组织保持 NULL）
+        orgs = dict(c.execute(sa.text(
+            "SELECT legacy_content_id, organization_id FROM generated_contents "
+            "WHERE legacy_content_id IS NOT NULL"
+        )).fetchall())
+        assert orgs[101] == 10, orgs
+        assert orgs[102] is None, orgs
+        assert c.execute(sa.text(
+            "SELECT organization_id FROM generated_contents WHERE id = 201"
+        )).scalar() == 10
+        idx_names = {ix["name"] for ix in sa.inspect(eng).get_indexes("generated_contents")}
+        assert "ix_generated_contents_organization_id" in idx_names, idx_names
     eng.dispose()
 
 
@@ -149,11 +181,20 @@ def test_migration_merges_and_remaps_pg():
         assert not insp.has_table("generated_content")
         assert insp.has_table(LEGACY)
         with eng.connect() as c:
-            assert c.execute(sa.text("SELECT COUNT(*) FROM generated_contents")).scalar() == 2
+            assert c.execute(sa.text("SELECT COUNT(*) FROM generated_contents")).scalar() == 3
             new_id = c.execute(sa.text(
                 "SELECT id FROM generated_contents WHERE legacy_content_id = 101"
             )).scalar()
             assert c.execute(sa.text("SELECT content_id FROM publish_records")).scalar() == new_id
+            # 组织归属：members 权威口径回填 + 无组织保持 NULL
+            assert c.execute(sa.text(
+                "SELECT organization_id FROM generated_contents WHERE legacy_content_id = 101"
+            )).scalar() == 10
+            assert c.execute(sa.text(
+                "SELECT organization_id FROM generated_contents WHERE legacy_content_id = 102"
+            )).scalar() is None
+            idx_names = {ix["name"] for ix in sa.inspect(eng).get_indexes("generated_contents")}
+            assert "ix_generated_contents_organization_id" in idx_names, idx_names
             # FK points at generated_contents
             fk = c.execute(sa.text(
                 "SELECT pg_get_constraintdef(oid) FROM pg_constraint "

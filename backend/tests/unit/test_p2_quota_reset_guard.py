@@ -40,6 +40,19 @@ class TestSqliteBranch:
             test_pg_url=None,
         )  # 无异常 = 通过
 
+    def test_unify_head_allowed(self):
+        """BUG-040 合入后链头（unify_generated_content_v1，ag-pytest- 目录）→ 放行不抛。
+
+        合并语义裁决 §1.1：唯一 head 从 p1b_saved_keywords_org_v1 变为
+        unify_generated_content_v1；守卫判据②随之认识新链头。
+        """
+        check_reset_safety(
+            sqlite_path=_tmp_path(),
+            db_type="sqlite",
+            alembic_version="unify_generated_content_v1",
+            test_pg_url=None,
+        )  # 无异常 = 通过
+
     def test_non_test_dir_raises(self):
         """非 ag-pytest- 目录 → 拒绝（守卫①）。"""
         with pytest.raises(RuntimeError, match="ag-pytest-"):

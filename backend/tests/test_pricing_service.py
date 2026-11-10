@@ -15,9 +15,12 @@ import os
 import json
 import tempfile
 
-sys.path.insert(0, "/Volumes/software/new-code/autograph-pricing")
-sys.path.insert(0, "/Volumes/software/new-code/autograph-pricing/backend")
-
+# ⚠️ BUG-040 合入修复：去掉把「兄弟 worktree（autograph-pricing/backend）」硬编码
+# insert 到 sys.path 最前的行为 —— backend 是无 __init__.py 的 namespace 包，该路径
+# 一旦置顶，backend.services.* 全部解析到 autograph-pricing 副本（其内容停留在旧链，
+# 例如 save_draft 仍是单数表），与本 worktree 的复数表实现产生分歧导致假红/假绿。
+# 本测试被测对象是本 worktree 的 pricing_service（与 autograph-pricing 副本同源一致），
+# 直接走 conftest 注入的常规 sys.path 即可。
 import pytest
 
 from backend.services.billing.pricing_service import (

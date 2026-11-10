@@ -160,7 +160,7 @@ async def generate_content(
         )
         _org_id = _org_rows[0]["organization_id"] if _org_rows else None
         insert_query = """
-            INSERT INTO generated_contents 
+            INSERT INTO generated_contents
             (user_id, organization_id, title, content, platform, status, word_count, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         """
