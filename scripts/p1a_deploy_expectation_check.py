@@ -61,9 +61,11 @@ EXPECTED_DEPLOY_BRANCH = "develop"
 # ● 生产库 alembic_version 的【期望值】
 # 来源：真实 PostgreSQL 15.19 上，从 origin/develop 态（geo_mentions_sentiment_v1）
 #       增量升级到目标态的实跑结果（编排方 2026-11-01 02:10 实跑，非推算）。
-EXPECTED_ALEMBIC_VERSION = "p1b_saved_keywords_org_v1"
+# 2026-11-11 用户拍板 + 编排方裁决（bug040-merge-裁决-2026-11-10.md §2.2）：
+# BUG-040 合入 develop 后链尾新增 unify_generated_content_v1 ⇒ 期望值随之升级。
+EXPECTED_ALEMBIC_VERSION = "unify_generated_content_v1"
 
-# ● origin/develop 当前的 head（= 本仓 5 个领先迁移链的起点）
+# ● origin/develop 当前的 head（= 本仓 6 个领先迁移链的起点；值不变，链起点语义）
 DEVELOP_HEAD_REVISION = "geo_mentions_sentiment_v1"
 
 # ● 本仓领先 develop 的迁移（合入 develop 后必须依次执行）
@@ -73,6 +75,7 @@ LEADING_REVISIONS = (
     "p1a_publish_batch_id_v1",
     "p1b_quota_usage_v1",
     "p1b_saved_keywords_org_v1",
+    "unify_generated_content_v1",
 )
 
 # ● 三注入值：期望【形态】而非明文
@@ -424,14 +427,15 @@ def _self_test() -> int:
                 "import os\n_db_type = os.getenv(\"DATABASE_TYPE\", \"sqlite\")\n",
                 encoding="utf-8")
 
-    # ● 完整链（6 个 revision 串成一条线：develop head → 5 个领先迁移）
+    # ● 完整链（7 个 revision 串成一条线：develop head → 6 个领先迁移）
     FULL_CHAIN = [
         (DEVELOP_HEAD_REVISION, None),
         ("p1a_publish_org_id_v1", DEVELOP_HEAD_REVISION),
         ("p1a_org_ownership_v1", "p1a_publish_org_id_v1"),
         ("p1a_publish_batch_id_v1", "p1a_org_ownership_v1"),
         ("p1b_quota_usage_v1", "p1a_publish_batch_id_v1"),
-        (EXPECTED_ALEMBIC_VERSION, "p1b_quota_usage_v1"),
+        ("p1b_saved_keywords_org_v1", "p1b_quota_usage_v1"),
+        ("unify_generated_content_v1", "p1b_saved_keywords_org_v1"),
     ]
 
     print()
