@@ -1121,3 +1121,62 @@ GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
 - autograph 相关占用 **~14G → 3.8G**；`/Volumes/software/new-code` **81G → 73G**
 - `git fsck` 仅报**悬空 blob**（worktree 移除前未提交文件的残留对象，不影响任何提交）
 - 主仓四端 = **`5a748c3b`**；CI `42768055317` **success**；工作区 clean
+
+### 13.22 BUG-040 合入后的期望值重核 + 落档入库（2026-11-11）
+
+**背景**：本节由 2026-11-11 的一次独立复核触发 —— reflog 显示
+`aaeac244`（BUG-040 合入 develop）系**本会话之外**完成并已推到远端。
+⚠️ 该合入**改变了 P3 的期望值**，故必须重新独立核验，不能沿用 13.17 的结论。
+
+#### 13.22.1 新 head 的期望产物（同一批干净库、同一权威解释器对比）
+
+| commit | 表 | 索引 | 列 | alembic head |
+|---|---|---|---|---|
+| `5a748c3b`（BUG-040 前） | 105 | 340 | 1319 | `p1b_saved_keywords_org_v1` |
+| `aaeac244`（BUG-040 后） | **106** | **343** | **1324** | `unify_generated_content_v1` |
+
+⇒ **期望值由 105/340/1319 升至 106/343/1324**（BUG-040 新增迁移 `2026_10_29_unify_generated_content.py`，
+链上 revision 39 → 40）。
+⇒ 而生产库 2026-11-09 实测仍为 **105/340** ⇒ **生产库落后新 head 一个迁移**。
+⚠️ 结论：**P3 生产库核验必须重跑**，旧的三数已不是期望值。
+
+（`scripts/p1a_deploy_expectation_check.py` 的 `EXPECTED_ALEMBIC_VERSION` /
+`LEADING_REVISIONS` / `FULL_CHAIN` 已由 `aaeac244` 同源升级到 `unify_generated_content_v1` —— 此项正确。）
+
+#### 13.22.2 BUG-040 迁移在「有真实数据 + 真实 FK」的库上实测通过
+
+| 检查 | 实测 |
+|---|---|
+| `upgrade head`（旧 head → 新 head） | **RC=0** |
+| 数据存活 | `generated_contents` 2 行（`T2`/`T3`）✅ |
+| `publish_records.content_id` FK | 已**重映射**到 `generated_contents(id)` ✅ |
+| 存量 FK 全量 `VALIDATE` | **通过** ✅ |
+| 孤儿行 | **0** ✅ |
+| 旧表 `generated_content` | 已消失，转为 `generated_content_legacy_20261017`（**只读备份，保留 2 行数据**）✅ |
+| ⚠️ 生产副作用 | 会多 **2 张表**：legacy 备份表 + `_content_id_map_unify_v1` 映射表 |
+| ⚠️ `downgrade()` | **有意 no-op** —— 回滚需按设计文档手动还原，**无自动回滚路径** |
+
+#### 13.22.3 入库（提交 `1e94c2ce`，9 份）
+
+BUG-040 合入与 release 同步（RELEASE-FF / PUSH / DEPLOY）批次的执行方落档此前未入库，本批补齐：
+裁决 + backend 交接 2 份、`workspace/release-ff-20261111/`（2）、`workspace/release-push-20261111/`（1）、
+`workspace/release-deploy-20261111/`（1）、`workspace/t_44254339/`（2）、`workspace/t_dd8ab26c/`（1）。
+
+**不入库（1 份）**：`bug040-merge-develop-合流回执-2026-11-11.md`
+—— 自述为「backend 执行方草稿，供编排方统一撰写最终回执参考」，
+且其「release 未动（仍 = `633a046f`）」是**当时快照**，已被 RELEASE-PUSH-01 推翻（release 现 = `aaeac244`）
+⇒ 入库会留过时断言。正式回执已在共享目录 `receipt-20261111-bug-040-merge-develop.md`。
+本批已移出主仓（留存编排方 scratch，不入库）。
+
+**编排方核验**：与共享 handoff 目录逐文件 md5 比对 ⇒ **0 重复**；
+⚠️ 敏感扫描命中 3 处 DSN ⇒ 用 `od -c` 读真实字节，确认其中 1 处口令为**明文本地开发库口令**
+（已占位化为 `REDACTED`，首字符为字母 ⇒ 通过「不命中密钥正则 + 自身命中占位符正则」双门）；
+复扫高置信密钥 / 私钥块 / JWT / ⭐ / 内网 IP / 手机号 ⇒ **全部 0 命中**；
+逐文件 `git add` ⇒ staged **9/9**。
+
+#### 13.22.4 待用户（编排方无生产库凭据）
+
+生产库三数**必须重跑**（期望值已变）。期望：
+`1 / 106 / 343 / 1324` + `version_num = unify_generated_content_v1`。
+⚠️ 危险中间态：若 `version_num` 已是 `unify_generated_content_v1` 但表数仍 105 ⇒
+**版本号推进了但对象没到位** ⇒ 立即停下排查。
