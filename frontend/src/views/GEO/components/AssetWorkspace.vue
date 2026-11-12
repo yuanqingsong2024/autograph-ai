@@ -83,6 +83,11 @@
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
+        <el-table-column label="CORE-EEAT" width="180">
+          <template #default="{ row }">
+            <CoreEeatBadge :core-eeat="row.quality_report?.core_eeat ?? null" />
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -167,12 +172,21 @@
     </el-dialog>
 
     <!-- 审核对话框 -->
-    <el-dialog v-model="reviewDialogVisible" title="资产版本审核" width="420px">
+    <el-dialog v-model="reviewDialogVisible" title="资产版本审核" width="520px">
+      <div v-if="reviewTarget" class="review-dialog-meta">
+        <span class="mono">版本 #{{ reviewTarget.version }}</span>
+        <span>{{ reviewTarget.title }}</span>
+      </div>
+      <CoreEeatReviewPanel
+        v-if="reviewTarget?.quality_report?.core_eeat"
+        :core-eeat="reviewTarget.quality_report.core_eeat"
+      />
       <el-input
         v-model="reviewReason"
         type="textarea"
         :rows="3"
         placeholder="请输入审核理由（必填）"
+        class="review-reason"
       />
       <template #footer>
         <el-button @click="reviewDialogVisible = false">取消</el-button>
@@ -216,6 +230,9 @@ import {
   type AssetVersion,
   type PublicationExecution,
 } from "@/api/modules/geo_trusted";
+import CoreEeatBadge from "./CoreEeatBadge.vue";
+import CoreEeatReviewPanel from "./CoreEeatReviewPanel.vue";
+import { extractApiErrorMessage } from "@/utils/api-error";
 
 const store = useGeoTrustedStore();
 
@@ -341,7 +358,8 @@ async function submitReview(): Promise<void> {
     ElMessage.success("已提交审核");
     selectedAsset.value = updated;
   } catch (err) {
-    ElMessage.error((err as Error).message || "提交审核失败");
+    // 后端 BLOCK 时以 409 GEO_CORE_EEAT_BLOCKED 拒绝：展示后端消息与错误码，不吞错误
+    ElMessage.error(extractApiErrorMessage(err, "提交审核失败"));
   }
 }
 
@@ -452,5 +470,16 @@ onMounted(async () => {
 }
 .mono {
   font-family: monospace;
+}
+.review-dialog-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 8px;
+}
+.review-reason {
+  margin-top: 12px;
 }
 </style>

@@ -291,6 +291,80 @@ export interface QualityGate {
   hits: Array<{ paragraph?: string; revision_id?: number; source_id?: number; reason: string }>
 }
 
+// ============================================================================
+// CORE-EEAT 审计结论（quality_report.core_eeat）
+// 字段契约：architecture-core-eeat-接入方案.md §6.1 + backend-core-eeat-实现报告.md §B
+// raw_score / final_score 仅在 scorer 实际输出时出现（缺省即缺省，禁止 0 冒充）
+// ============================================================================
+
+export type CoreEeatVerdict = "SHIP" | "FIX" | "BLOCK" | "UNDECIDED"
+
+export type CoreEeatStatus = "DONE" | "DONE_WITH_CONCERNS" | "NEEDS_INPUT" | "BLOCKED"
+
+export type CoreEeatScoreState = "SCORED" | "NOT_SCORED"
+
+/** 否决项白名单（上游契约限定，白名单外由后端过滤） */
+export type CoreEeatVetoItemId = "CORE-EEAT-C01" | "CORE-EEAT-R10" | "CORE-EEAT-T04"
+
+/** 修复项（后端派生：run.items 中 state ∈ {fail, partial}，含否决项） */
+export interface CoreEeatFixItem {
+  id: string
+  state: "fail" | "partial"
+  reason: string
+  source?: string | null
+}
+
+/** 证据缺口（scorer 输出 gaps：unknown/na 项） */
+export interface CoreEeatGap {
+  id: string
+  reason: string
+}
+
+/** 用户确认跳过 unknown 项的留痕（仅人审参考，不改变 run/scorer 输出） */
+export interface CoreEeatSkipConfirmation {
+  item_id: string
+  reason: string
+  confirmed_by: number | null
+  confirmed_at: string
+}
+
+export interface CoreEeatReport {
+  verdict: CoreEeatVerdict
+  status: CoreEeatStatus
+  score_state: CoreEeatScoreState
+  /** 仅在 scorer 输出 raw_overall_score 时出现；缺省=未出分，禁止 0 冒充 */
+  raw_score?: number | null
+  /** 仅在 scorer 输出 final_overall_score 时出现；BLOCK/NOT_SCORED 无此键 */
+  final_score?: number | null
+  cap_applied?: boolean | null
+  veto_items_failed: CoreEeatVetoItemId[]
+  veto_count: number
+  fix_items: CoreEeatFixItem[]
+  /** evidence_coverage 0–100 */
+  coverage?: number | null
+  score_confidence: "high" | "medium" | "low" | "not_scored"
+  score_interval?: [number, number] | null
+  dimension_coverage?: Record<string, number> | null
+  dimension_scores?: Record<string, number> | null
+  gaps?: CoreEeatGap[] | null
+  confidence_caveat?: string | null
+  /** 仅 #3（runtime 不可用）场景出现 */
+  runtime_error?: string | null
+  skip_confirmations?: CoreEeatSkipConfirmation[] | null
+  profile: string
+  content_type: string
+  market: string
+  target: string
+  observed_at: string
+  run?: Record<string, unknown> | null
+  scorer_output?: Record<string, unknown> | null
+  /** 钉死上游版本与许可证（vendored v20.2.0, Apache-2.0） */
+  upstream_version: string
+  license: string
+  catalog_version: string
+  schema_version: string
+}
+
 export interface QualityReport {
   schema_version: number
   rule_version: string
@@ -302,6 +376,8 @@ export interface QualityReport {
     prohibited_claim: QualityGate
     geo_structure: QualityGate
   }
+  /** CORE-EEAT 发布门禁结论（独立字段，不覆盖 gates）；未审计时为 null/缺省 */
+  core_eeat?: CoreEeatReport | null
 }
 
 export type AssetStatus = "draft" | "pending_review" | "approved" | "published" | "monitoring"
