@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -110,7 +111,9 @@ def _seed_draft(db: Session) -> tuple[int, int]:
 
 def _quota_used(feature: str = QuotaFeature.CORE_EEAT_AUDIT) -> int:
     subject = resolve_quota_subject(USER["id"], USER)
-    usage = get_quota_engine().get_usage(subject=subject.key, plan=subject.plan, feature=feature)
+    usage = asyncio.run(
+        get_quota_engine().get_usage(subject=subject.key, plan=subject.plan, feature=feature)
+    )
     return usage["used"]
 
 
