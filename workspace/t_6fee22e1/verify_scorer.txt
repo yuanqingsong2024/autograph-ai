@@ -1,0 +1,6 @@
+=== 三类结果复现全部通过 ===
+one_veto_T04: score_state=SCORED verdict=FIX status=DONE_WITH_CONCERNS raw=98 final=59 cap=True veto=['T04']
+two_veto_BLOCK: score_state=SCORED verdict=BLOCK status=DONE raw=97 final=None cap=False veto=['C01', 'R10']
+unknown_UNDECIDED: score_state=NOT_SCORED verdict=UNDECIDED status=NEEDS_INPUT raw=None final=None cap=False veto=[]
+all_pass_SHIP: score_state=SCORED verdict=SHIP status=DONE raw=100 final=100 cap=False veto=[]
+two_veto_plus_unknown: score_state=NOT_SCORED verdict=BLOCK status=DONE raw=None final=None cap=False veto=['C01', 'R10']

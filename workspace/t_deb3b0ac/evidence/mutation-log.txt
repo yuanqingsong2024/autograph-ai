@@ -1,0 +1,60 @@
+             except OSError:  # pragma: no cover — 临时文件清理失败不阻断
+                 pass
+ 
+-    if completed.returncode != 0:
+-        stderr = (completed.stderr or "").strip()[:300]
+-        raise CoreEeaTRuntimeUnavailable(
+-            f"scorer 非零退出（exit={completed.returncode}）: {stderr}"
+-        )
++    if completed.returncode != 0:  # MUTATION: 失败时伪造分数
+--- 判据输出（尾部） ---
+[C1] PASS  error_code=GEO_CORE_EEAT_BLOCKED
+[C2] PASS  verdict=FIX raw=98 final=59 cap_applied=True
+[C3] PASS  verdict=UNDECIDED score_state=NOT_SCORED 含分数字段=False
+[C4] PASS  error_code=GEO_UNSUPPORTED_FACT
+[C5] FAIL  scorer 失败却返回了输出: {'score_state': 'SCORED', 'verdict': 'SHIP', 'status': 'DONE', 'raw_overall_score': 90, 'final_overall_score': 90, 'evidence_coverage': 100, 'score_confidence': 'high'}
+[C6] PASS  score_state=NOT_SCORED verdict=UNDECIDED 含分数字段=False
+[C7] PASS  verdict=SHIP 送审后 asset.status=pending_review version.approval_status=pending_review can_publish=False
+[C8] PASS  verdict=FIX final=59 fix_items=['CORE-EEAT-T04'] 送审=pending_review
+== 探针汇总: 7/8 PASS ==
+restore: True
+
+===== M6: 失败路径不退配额 =====
+mutation landed: True  (file=backend/routers/geo_promotion_business.py)
+--- -	2026-11-12 19:09:35
++++ /Volumes/software/new-code/autograph-core-eeat-mut/backend/routers/geo_promotion_business.py	2026-11-12 19:09:35
+@@ -287,7 +287,7 @@
+         )
+     except CoreEeaTRuntimeUnavailable as exc:
+         # 观察层/scorer 执行失败 = 未成功提供服务 → 退配额 + NOT_SCORED（绝不编造分数）
+-        await quota.refund()
++        pass  # MUTATION: 移除退配额
+         core = runtime_unavailable_core_eeat(str(exc))
+         service.persist(version, core)
+         return response("CORE-EEAT 审计暂不可用（未出分）", {"core_eeat": core})
+--- 判据输出（尾部） ---
+WARNING  backend.services.org_context:org_context.py:157 组织归属不可解 user_id=1 reason=ambiguous_org（db_manager 分支：OrganizationMember 与 users.organization_id 均无归属）
+INFO     httpx:_client.py:1025 HTTP Request: POST http://testserver/api/v1/geo-promotion/assets/1/versions/1/core-eeat-audit "HTTP/1.1 200 OK"
+WARNING  backend.services.org_context:org_context.py:157 组织归属不可解 user_id=1 reason=ambiguous_org（db_manager 分支：OrganizationMember 与 users.organization_id 均无归属）
+=============================== warnings summary ===============================
+tests/api/test_core_eeat_audit_routes.py::test_audit_scorer_failure_refunds_quota
+  /Volumes/software/new-code/autograph.ai/backend/venv/lib/python3.12/site-packages/google/api_core/_python_package_support.py:206: FutureWarning: Package google.api_core depends on grpcio, currently installed at version 1.81.0. grpcio < 1.83.0 does not support Post-Quantum Cryptography (PQC). Support for non-PQC environments is deprecated. In April 2027, Google Cloud Python packages will raise their minimum requirements (including google-api-core, grpcio, and grpcio-status) to enforce grpcio >= 1.83.0. For more details on Google Cloud's post-quantum security migration, visit: https://cloud.google.com/security/resources/post-quantum-cryptography
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/api/test_core_eeat_audit_routes.py::test_audit_scorer_failure_refunds_quota
+========================= 1 failed, 1 warning in 2.06s =========================
+restore: True
+
+
+================= 变异鉴别力汇总 =================
+ID   mutation landed  判据判定                   判据
+M1   True             RED（判据生效）              core_eeat.verdict=BLOCK 不再否决送审  red=['C1']
+M2   True             RED（判据生效）              一票否决封顶 59 被移除  red=['C2']
+M3   True             RED（判据生效）              UNDECIDED 被当作 SHIP（伪造/兜底分数）  red=['C3']
+M4   True             RED（判据生效）              原四门失败仍放行（CORE-EEAT=SHIP 覆盖四门）  red=['C4']
+M5   True             RED（判据生效）              无 scorer 时伪造/兜底出分数  red=['C5']
+M6   True             RED（用例失败=判据生效）         失败路径不退配额  red=['refund_test']
+
+总体: PASS（6 个变异全部落地且全部判红）

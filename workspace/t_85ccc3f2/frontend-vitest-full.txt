@@ -1,0 +1,25 @@
+# 前端 vitest 全量（2026-11-12，Node v22.23.1）
+
+执行: `npm run test`（cwd=frontend，PATH=/Users/yuanqingsong/.local/bin）
+命令: `export PATH="/Users/yuanqingsong/.local/bin:$PATH" && npm run test`
+
+结果:
+- Test Files: 2 failed | 24 passed (26)
+- Tests:      1 failed | 276 passed | 3 skipped (280)
+
+失败文件（均为既有基线环境问题，已用 `git stash` 排除本卡改动后复跑确认仍失败，与本卡无关）:
+1. `src/test/vite-config.spec.ts` — esbuild TextEncoder 不变量错误（`new TextEncoder().encode("") instanceof Uint8Array` false，Node/环境已知不兼容）
+2. `src/stores/geo.spec.ts` — 「Fetch failed」（store 的 fetch mock 网络依赖）
+
+本卡新增用例全部通过:
+- `src/views/GEO/__tests__/CoreEeatDisplay.spec.ts`     16 passed
+- `src/views/GEO/__tests__/apiErrorExtract.spec.ts`      4 passed
+- `src/views/GEO/__tests__/CoreEeatRenderEvidence.spec.ts` 1 passed（渲染证据落盘）
+
+## 基线对照（stash 本卡 2 个已跟踪文件后复跑）
+
+```
+Test Files  2 failed (2)
+Tests       1 failed | 16 passed (17)
+```
+→ 同一 2 个文件在基线上同样失败，非本卡引入。

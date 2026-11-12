@@ -1,0 +1,6 @@
+# grep 自证：CORE-EEAT 路径不得扣 eeat_analyze（验收 D）
+## 扫描文件：backend/services/core_eeat_audit_service.py core_eeat_observation.py routers/geo_promotion_business.py tests/unit/test_core_eeat_audit.py tests/api/test_core_eeat_audit_routes.py services/geo_asset_review_service.py
+
+grep -n "eeat_analyze" ...
+
+(0 命中：CORE-EEAT 路径没有任何 eeat_analyze 引用)

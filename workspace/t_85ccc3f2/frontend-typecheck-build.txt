@@ -1,0 +1,12 @@
+# 前端 typecheck（2026-11-12，Node v22.23.1）
+
+执行: `npm run typecheck`（= `vue-tsc --noEmit`）
+
+结果: exit code 0（无任何 TS 错误）
+
+# 前端 build（2026-11-12，Node v22.23.1）
+
+执行: `npm run build`（= `vite build`）
+
+结果: ✓ built in 13.51s（无错误）
+关键产物: dist/js/GeoPromotion-D5l2yZHJ.js 65.54 kB（gzip 17.06 kB）

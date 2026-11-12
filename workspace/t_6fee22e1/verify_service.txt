@@ -1,0 +1,9 @@
+case1 SHIP 字段契约 OK
+case2 一票 FIX OK
+case3 二票 BLOCK + 联动 OK
+case4 UNDECIDED 不改 overall_passed OK
+case5 FIX 不改 overall_passed OK
+case6 NOT_SCORED 自证 OK（scorer 非零退出 → runtime 不可用）: scorer 非零退出（exit=1）: Traceback (most recent call last):
+  Fi
+
+=== 服务逻辑自检全部通过 ===

@@ -1,0 +1,36 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.11, pytest-9.1.1, pluggy-1.6.0
+rootdir: /private/tmp/ceeat-wt-XGZGEo/backend
+configfile: pytest.ini
+plugins: asyncio-1.4.0, mock-3.17.0, anyio-4.13.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 153 items
+
+backend/tests/services/test_geo_quality_gates.py .......                 [  4%]
+backend/tests/services/test_geo_asset_review.py ......                   [  8%]
+backend/tests/api/test_geo_downstream_routes.py ......                   [ 12%]
+backend/tests/api/test_geo_generation_asset_routes.py ....               [ 15%]
+backend/tests/unit/test_quota_gate.py ...........                        [ 22%]
+backend/tests/unit/test_quota_engine_gap010.py ...                       [ 24%]
+backend/tests/unit/test_qa1016_quota_refund.py ....                      [ 26%]
+backend/tests/unit/test_qa1016_quota_429.py .                            [ 27%]
+backend/tests/test_pricing_consistency.py .............................. [ 47%]
+......                                                                   [ 50%]
+backend/tests/test_pricing_service.py .................................. [ 73%]
+..........                                                               [ 79%]
+backend/tests/unit/test_p1b_quota_contract.py .................          [ 90%]
+backend/tests/unit/test_p1b_quota_usage.py ..............                [100%]
+
+=============================== warnings summary ===============================
+tests/services/test_geo_quality_gates.py::test_unsupported_fact_returns_geo_error
+  /Volumes/software/new-code/autograph.ai/backend/venv/lib/python3.12/site-packages/google/api_core/_python_package_support.py:206: FutureWarning: Package google.api_core depends on grpcio, currently installed at version 1.81.0. grpcio < 1.83.0 does not support Post-Quantum Cryptography (PQC). Support for non-PQC environments is deprecated. In April 2027, Google Cloud Python packages will raise their minimum requirements (including google-api-core, grpcio, and grpcio-status) to enforce grpcio >= 1.83.0. For more details on Google Cloud's post-quantum security migration, visit: https://cloud.google.com/security/resources/post-quantum-cryptography
+    warnings.warn(
+
+tests/unit/test_p1b_quota_usage.py::test_ac33_cache_loss_recovery_db_authority
+  /private/tmp/ceeat-wt-XGZGEo/backend/services/quota_engine.py:507: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    self._persist_usage(subject, feature, amount)
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 153 passed, 2 warnings in 9.20s ========================

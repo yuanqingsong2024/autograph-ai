@@ -1,0 +1,44 @@
+2026-11-12 17:28:02 - [32mINFO[0m - [backend.core.logging_config] 日志系统已初始化 - 级别: info
+2026-11-12 17:28:02 - [32mINFO[0m - [backend.core.logging_config] 日志文件: ./logs/autograph.log
+2026-11-12 17:28:02 - [32mINFO[0m - [backend.main] Sentry 监控未启用（未配置 SENTRY_DSN）
+2026-11-12 17:28:02 - [32mINFO[0m - [backend.core.monitoring] 监控服务已初始化 - 月度预算: ¥500.0, 告警阈值: 80.0%
+2026-11-12 17:28:03 - [33mWARNING[0m - [backend.services.ai_adapters.doubao_adapter] ⚠️  volcenginesdkarkruntime 未安装，字节跳动（豆包）功能将不可用
+2026-11-12 17:28:03 - [32mINFO[0m - [backend.services.ai_adapters.doubao_adapter]    安装命令: pip install volcengine-python-sdk volcenginesdkarkruntime
+2026-11-12 17:28:03 - [33mWARNING[0m - [backend.services.ai_adapters.google_adapter] ⚠️  google-generativeai 未安装，Google 功能将不可用
+2026-11-12 17:28:03 - [32mINFO[0m - [backend.services.ai_adapters.google_adapter]    安装命令: pip install google-generativeai
+2026-11-12 17:28:03 - [32mINFO[0m - [backend.services.crawlers.alert_notifier] 添加全局通知处理器
+2026-11-12 17:28:03 - [33mWARNING[0m - [backend.core.minio_client] MinIO 未启用，跳过客户端初始化。设置 MINIO_ENABLED=true 以启用。
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.services.storage.health_monitor] HealthMonitor initialized: check_interval=30s, cache_duration=10s
+2026-11-12 17:28:04 - [31mERROR[0m - [backend.services.storage.storage_manager] Failed to initialize MinIO storage: MinIO configuration is incomplete | Operation: init
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.services.storage.local_storage] LocalStorage initialized: path=backend/uploads, url=http://localhost:8888
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.services.storage.storage_manager] Local storage initialized successfully
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.services.storage.storage_manager] StorageManager initialized with strategy: auto, MinIO: disabled, Local: enabled
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由模块加载完成
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.services.billing.pricing_service] ✅ 定价配置加载成功: /Volumes/software/new-code/autograph.ai/pricing.json（4 档套餐）
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.services.quota_engine] [F6 自检通过] 所有 QuotaFeature × plan 均有配额键
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: 组织管理
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: GEO 评分
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: Schema 生成
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: E-E-A-T 清单
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: GEO Brief
+/Volumes/software/new-code/autograph.ai/backend/venv/lib/python3.12/site-packages/google/api_core/_python_package_support.py:206: FutureWarning: Package google.api_core depends on grpcio, currently installed at version 1.81.0. grpcio < 1.83.0 does not support Post-Quantum Cryptography (PQC). Support for non-PQC environments is deprecated. In April 2027, Google Cloud Python packages will raise their minimum requirements (including google-api-core, grpcio, and grpcio-status) to enforce grpcio >= 1.83.0. For more details on Google Cloud's post-quantum security migration, visit: https://cloud.google.com/security/resources/post-quantum-cryptography
+  warnings.warn(
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: Quick-Win 关键词
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: 流量预警
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: SEO 聊天
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: 配额管理
+2026-11-12 17:28:04 - [32mINFO[0m - [backend.main] ✅ 路由注册成功: Agent 智能助手
+audit routes: ['/api/v1/geo-promotion/assets/{asset_id}/versions/{version_id}/core-eeat-audit']
+total geo-promotion routes: 44
+QuotaFeature.CORE_EEAT_AUDIT = core_eeat_audit
+  default limit[free] = 2
+  default limit[pro] = -1
+  default limit[agency] = -1
+  default limit[enterprise] = -1
+validate_plan_limits errors: 0
+  derived limit[free] = 2
+  derived limit[pro] = -1
+  derived limit[agency] = -1
+  derived limit[enterprise] = -1
+
+=== 路由 + 配额表自检通过 ===

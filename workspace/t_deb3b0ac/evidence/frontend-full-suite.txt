@@ -1,0 +1,9 @@
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  2 failed | 24 passed (26)
+      Tests  1 failed | 276 passed | 3 skipped (280)
+   Start at  19:09:27
+   Duration  7.68s (transform 6.32s, setup 3.74s, collect 38.66s, tests 3.58s, environment 16.66s, prepare 2.52s)
+
+typecheck RC=0

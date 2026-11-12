@@ -1,0 +1,9 @@
+LICENSE: OK
+seo-geo/tune/content-quality-auditor/SKILL.md: OK
+references/auditor-runbook.md: OK
+references/scoring-semantics.md: OK
+references/core-eeat-benchmark.md: OK
+references/framework-catalog.json: OK
+references/framework-catalog.schema.json: OK
+references/audit-run.schema.json: OK
+scripts/rubric-score.py: OK

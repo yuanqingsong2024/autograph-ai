@@ -1,0 +1,16 @@
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 24 passed, 1 warning in 5.82s =========================
+--- 探针 ---
+[C1] PASS  error_code=GEO_CORE_EEAT_BLOCKED
+[C2] PASS  verdict=FIX raw=98 final=59 cap_applied=True
+[C3] PASS  verdict=UNDECIDED score_state=NOT_SCORED 含分数字段=False
+[C4] PASS  error_code=GEO_UNSUPPORTED_FACT
+[C5] PASS  抛 CoreEeaTRuntimeUnavailable: scorer 非零退出（exit=1）: 
+[C6] PASS  score_state=NOT_SCORED verdict=UNDECIDED 含分数字段=False
+[C7] PASS  verdict=SHIP 送审后 asset.status=pending_review version.approval_status=pending_review can_publish=False
+[C8] PASS  verdict=FIX final=59 fix_items=['CORE-EEAT-T04'] 送审=pending_review
+== 探针汇总: 8/8 PASS ==
+--- 配额子集 ---
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 55 passed, 2 warnings in 6.47s ========================

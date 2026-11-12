@@ -1,0 +1,27 @@
+<div data-v-87618d01="" class="core-eeat-panel" data-testid="core-eeat-panel">
+  <div data-v-87618d01="" class="panel-header"><span data-v-87618d01="" class="panel-title">CORE-EEAT 审计结论</span><span data-v-87618d01="" class="el-tag" data-type="{{ type }}" size="small">未出分</span></div><!-- 审计暂不可用（#3） -->
+  <!-- 未评分/无门禁结论 -->
+  <div data-v-87618d01="" class="el-alert panel-alert" closable="false"><b>未评分 / 无门禁结论</b>
+    <p>存在证据缺口（见下），未产生任何评分结论</p>
+  </div><!-- 否决项（BLOCK） -->
+  <!--v-if-->
+  <!-- 修复项清单（FIX，含一票否决封顶提示） -->
+  <!--v-if-->
+  <!-- 证据缺口（UNDECIDED） -->
+  <div data-v-87618d01="" class="panel-section">
+    <div data-v-87618d01="" class="section-label">证据缺口（需补齐证据或人工检视）</div>
+    <ul data-v-87618d01="" class="item-list">
+      <li data-v-87618d01="" class="item-row"><span data-v-87618d01="" class="item-id mono">CORE-EEAT-C02</span><span data-v-87618d01="" class="item-reason">未观察到可核验证据</span></li>
+    </ul>
+  </div><!-- UNDECIDED 非 gaps 时的兜底提示 -->
+  <div data-v-87618d01="" class="panel-section">
+    <div data-v-87618d01="" class="el-alert panel-alert" closable="false"><b>证据不充分，无法出分</b>
+      <p>请补齐可核验证据后重新执行 CORE-EEAT 审计；本结论不视为 SHIP，也不能作为放行依据。</p>
+    </div>
+  </div><!-- SHIP 人工审核提示 -->
+  <!--v-if-->
+  <!-- 高风险领域：仅审证据与表述 -->
+  <!--v-if-->
+  <!-- 诚实口径 -->
+  <div data-v-87618d01="" class="panel-footer"> 分数仅为质检摘要，不保证排名或 AI 引用；本审计不构成对搜索结果、引用或流量的任何承诺。 </div>
+</div>

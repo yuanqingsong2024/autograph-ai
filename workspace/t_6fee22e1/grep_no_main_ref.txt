@@ -1,0 +1,6 @@
+# grep 自证：运行时代码无 main 分支/可变远端拉取引用（验收 A）
+## 扫描范围：本次新增/修改的运行时 .py（vendor 上游文件逐字未改，不参与改写检查）
+
+grep -nE "git clone|git fetch|npx skills|refs/heads/main|github\.com|https?://" backend/services/core_eeat_audit_service.py backend/services/core_eeat_observation.py backend/routers/geo_promotion_business.py
+
+(0 命中：无变量远端拉取/引用)
