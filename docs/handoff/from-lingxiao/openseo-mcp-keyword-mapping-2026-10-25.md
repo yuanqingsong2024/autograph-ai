@@ -1,5 +1,17 @@
 # OS-02 · OpenSEO 关键词能力 ↔ Autograph Keyword API 字段映射表
 
+> **⚠️ 归档说明（编排方 2026-11-13 复核后补）**
+>
+> **本文件是 2026-10-25 的历史快照。映射表主体经复核仍准确，但「代码事实」类断言只对基准 SHA `e5676292` 成立。**
+>
+> 复核结论（编排方 2026-11-13 00:0x 实跑，权威解释器 `backend/venv/bin/python`）：
+> - **路由清单 13/13 逐字全对**：以只读脚本导出 `keyword_research`（prefix `/api/v1/keywords`）7 端点 + `seo_keywords`（prefix `/api/v1/seo/keywords`）6 端点，与本报告 §2.0 完全一致。
+> - **请求模型字段全对**：`KeywordExpandRequest(seed_keyword, max_results=50, language='zh')`、`KeywordDifficultyRequest(keyword, target_url=None)`、`KeywordGroupRequest(keywords, strategy='semantic')`、`KeywordReportRequest(seed_keyword, max_keywords=100)`、`KeywordCompareRequest(keywords)`、`FanoutRequest(seed_keyword, clusters, existing_questions, max_per_cluster=3)`、`FanoutItem(cluster, text, source='ai_inferred', verified=False)` —— 与本报告 §2.1 起各表一致。
+> - **响应键全对**：`expand_keywords` 当前实际返回 `seed_keyword / timestamp / keywords / categories / intent_distribution`，与本报告 §2.1 响应表一致。
+> - ⚠️ **已失效的一条**（本报告 §2.3 如实记录的「`strategy="topic"` 与 `"semantic"` 实现完全相同、主题聚类未真正实现」）**已被后续实现超越** —— 现 `keyword_research_service.py` 有 `strategy == "topic"` 独立分支（见 `t_ac33a82e` 修复）。**该条不得再作为现状缺陷引用。**
+> - ⚠️ 行号已随 P1b（关键词组织归属与额度）/ P2（`services.*` 收敛）重构漂移，**行号仅对基准 SHA 有效**。
+> - OpenSEO 侧 tool 名与字段名（[源码] 级，2026-10-25 拉取 MIT 仓 `main`）**上游仍在活跃推送**（最近 2026-11-11），但真值字段仍为 **[待实测]**（无 key 未取得任何真实响应体）。
+
 - **日期**：2026-10-25
 - **执行人**：backend（autograph.ai 后端角色）
 - **仓库**：`/Volumes/software/new-code/autograph.ai`
@@ -646,7 +658,6 @@ export OPENSEO_API_KEY='<oseo_...>'    # 仅本地 shell，勿提交
 - ✅ 未 fork、未整仓合并、未 push、未 merge；仅在 `research/openseo-mcp-2026-10-25` 分支新增本报告并 commit。
 - ✅ **未因鉴权而 block 整卡**；MCP 侧数值部分已如实标为待授权后实测。
 - ✅ 未混淆三种评分：关键词难度（Autograph 启发式）≠ OpenSEO KD ≠ AI Visibility 分数（本卡未涉及 AI Visibility，见 OS-03）。
-
 
 ---
 

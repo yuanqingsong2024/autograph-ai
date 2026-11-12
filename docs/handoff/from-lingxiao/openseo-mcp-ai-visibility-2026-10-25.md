@@ -1,5 +1,17 @@
 # OS-03 · OpenSEO AI Visibility ↔ Autograph Citability / Citation 语义对照与中文 GEO 结论
 
+> **⚠️ 归档说明（编排方 2026-11-13 复核后补）**
+>
+> **本文件是 2026-10-25 的历史快照。核心结论（各能力「是否可混用」全为「否」）经复核仍成立。**
+>
+> 复核结论（编排方 2026-11-13 00:0x 实跑）：
+> - **语义对照表的「否」判定不受后续实现影响**：其依据是**测量对象 / 采集主体 / 分母 / 失败语义**四层结构性差异（OpenSEO AI Visibility 采集 AI 答案里的链接 vs Autograph 网页检索命中 / observe），**不是**随实现漂移的字段清单。
+> - ⚠️ **ACP-02（`727d85fb`，2026-11-04）改了 citation 域的档位行为**：免费档 `/citation/check` 强制单平台（默认 perplexity），新增 `platforms` 请求字段与 `total_platforms_checked / effective_platforms / tier_applied` 响应字段，未知平台由「静默回落豆包」改为 **400 `UnknownCitationPlatformError`**。
+>   ⇒ 这改变了**平台覆盖范围与错误语义**，但**未改变测量对象**（仍是「网页检索命中」），故**「不可混用」结论不受影响**；ACP-02 的平台维度收窄只会**加强**该结论。
+> - 现状回归（worktree `@ develop 566e3d00`，`env -u PYTHONPATH -u VIRTUAL_ENV` + 主仓 venv）：`test_citation_verify_api.py` / `test_citation_observation.py` / `test_citation_single_platform_free.py` / `test_citation_single_platform.py` ⇒ **41 passed / 0 failed**。
+> - ⚠️ 本报告提到的 `backend/tests/api/test_citation_check_api.py` **已被重命名为 `test_citation_verify_api.py`**（38 → 现文件用例数已变），复跑时勿按旧名取文件。
+> - ⚠️ 行号仅对基准 SHA `6e7ab4a9` 有效。
+
 - **日期**：2026-10-25
 - **执行人**：qa（autograph.ai QA 角色）
 - **关联卡**：`t_50265dd3`（OS-03）；兄弟卡 `t_11b787e3`（OS-01 鉴权）、下游 `t_18150c99`（OS-04 终态报告）
@@ -257,7 +269,6 @@ jina_key = getattr(settings, "JINA_READER_API_KEY", None) if 'settings' in dir()
 
 **对 §3 语义对照结论的影响：无。** 本卡只把 `/check` 的**可用性**与**措辞**修对，没有改变它测量的东西；`observe` / `/check`（网页检索命中）与 OpenSEO `cited`（AI 答案链接到站点）**依然不可混用**。**遗留前置条件不变**：仍需运维把**真实** Jina key 放到服务实际会读到的位置（`backend/.env` 或进程环境变量），才能在真实上游上跑出活的 `observed` 产出。
 
-
 ---
 
 ## 3. 语义对照表（OpenSEO 能力 ↔ Autograph 接口）
@@ -461,7 +472,6 @@ curl -sS -X POST https://app.openseo.so/mcp \
 | **修复补充** | 复用 BUG-01 的 `extract_search_results()` / `match_observation()`（**不重复实现**）；新增 `CitationProviderError`（上游故障 → 502）与 `CitationValidationError`（→ 422），**与「无命中」(200 + `not_observed`) 严格分离**；删掉 14 平台并发循环 → 每次仅 1 次上游请求；`verification_status` 未命中时由 `"unsupported"` 改为 `"not_observed"`。**新增 38 个回归用例**（`backend/tests/api/test_citation_check_api.py`）补上「无覆盖 `POST /check`」的测试缺口。**`/observe` 端点行为未被改动**（BUG-01 的 34 个用例全通过）。 |
 | **遗留前置条件** | 与 BUG-01 相同：仍需运维把**真实** Jina key 放到服务实际会读到的位置（`backend/.env` 或进程环境变量），才能在真实上游上验证活的 `observed` 产出。 |
 
-
 ---
 
 ### 附：引用清单
@@ -493,7 +503,6 @@ curl -sS -X POST https://app.openseo.so/mcp \
 - `src/server/features/ai-visibility/services/aiVisibilityCost.ts`：`estimateCost`（queued vs live、`monthlyCostUsd`、DataForSEO 未配置告警）
 - `src/server/mcp/tools/ai-visibility-tools.ts`：tool 名 13 个（`generate_ai_visibility_prompts` / `complete_ai_research_setup` / `research_ai_visibility_prompts` / `get_ai_visibility_tracker` / `save_ai_visibility_tracker` / `estimate_ai_visibility_cost` / `set_ai_visibility_schedule` / `run_ai_visibility_check` / `get_ai_visibility_run` / `get_ai_visibility_results` / `get_ai_visibility_answer` / `get_ai_visibility_sources` / `get_ai_visibility_trend` / `export_ai_visibility_data`）；L356 趋势口径与「Uses no credits」
 - `src/server/mcp/tools/explore-prompt.ts`：`explore_prompt` 入参与「Requires a paid plan in hosted mode」「Cached answers are free for seven days」
-
 
 ---
 

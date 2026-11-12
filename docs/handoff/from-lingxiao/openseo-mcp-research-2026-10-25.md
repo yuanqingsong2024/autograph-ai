@@ -1,5 +1,17 @@
 # OS-04 · OpenSEO 托管 MCP 调研 Phase 1 终态报告（go / no-go + 推荐下一步）
 
+> **⚠️ 归档说明（编排方 2026-11-13 复核后补）**
+>
+> **本文件是 2026-10-25 的历史快照（Phase 1 终态报告）。NO-GO 判定经复核仍然成立，且解锁路径依然有效。**
+>
+> 复核结论（编排方 2026-11-13 00:0x 实跑）：
+> - **no-go 首要判据「无密钥且无法 OAuth」仍未解除**：本机环境与全仓 `.env*` 均无 `OPENSEO_API_KEY` / `DATAFORSEO_API_KEY`；托管端点 `https://app.openseo.so/mcp` 无鉴权仍 **401**，占位 key 仍 **`invalid_api_key`**。
+> - **go 四条必要条件中 ① 鉴权 / ② 关键词真实字段返回 仍不满足**（Phase 1 从未取得任何 `list_tools` 响应体，也未取得任何 volume / difficulty / CPC / intent 真实数值）。
+> - **性质仍是「因凭据缺失导致的 no-go，非技术不可行」** —— 与本报告 §0 判定一致。
+> - **服务商仍活跃**（非死项目）：`openseo.so/docs/mcp` 200、`/docs/ai-visibility` 200；`every-app/open-seo` **archived=false**、最近推送 2026-11-11、MIT、27k stars。
+> - ⚠️ 本报告 §3 引用的 OS-02 字段表里「`strategy="topic"` 未真正实现」一条**已被后续实现超越**，不可再作为现状缺陷引用（详见 OS-02 报告的归档说明）。
+> - ⇒ **Phase 2 薄适配器仍不应启动**；解锁条件不变：提供 `OPENSEO_API_KEY` 或完成一次 OAuth 浏览器授权，然后重跑 OS-01 → OS-02/OS-03 → OS-04。
+
 - **日期**：2026-10-25
 - **执行人**：backend（autograph.ai 后端角色）
 - **仓库**：`/Volumes/software/new-code/autograph.ai`
@@ -330,7 +342,6 @@
 | OS-02 | `t_bf872192` | `docs/handoff/from-lingxiao/openseo-mcp-keyword-mapping-2026-10-25.md` | `db3237bc` |
 | OS-03 | `t_50265dd3` | `docs/handoff/from-lingxiao/openseo-mcp-ai-visibility-2026-10-25.md` | `06983ec0` |
 | **OS-04（本报告）** | `t_18150c99` | `docs/handoff/from-lingxiao/openseo-mcp-research-2026-10-25.md` | 本次提交 |
-
 
 ---
 

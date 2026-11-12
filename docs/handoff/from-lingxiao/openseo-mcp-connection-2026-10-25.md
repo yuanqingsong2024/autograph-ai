@@ -1,5 +1,18 @@
 # OS-01 · OpenSEO 托管 MCP 连接与鉴权实证报告
 
+> **⚠️ 归档说明（编排方 2026-11-13 复核后补）**
+>
+> **本文件是 2026-10-25 的历史快照，结论本身经复核仍然成立，但「当时的现状描述」不得直接当作现状引用。**
+>
+> 复核结论（编排方 2026-11-13 00:0x 实跑）：
+> - 端点仍不可达同款 401：无鉴权 `initialize` → **HTTP 401 size=0**；占位 `oseo_` key → **HTTP 401 `{"error":"invalid_api_key",…}`**；`/.well-known/oauth-authorization-server` → **HTTP 200**。
+>   ⇒ **「鉴权形式正确、根因是无可用 `OPENSEO_API_KEY`」这一结论今天仍然成立。**
+> - 本机环境与全仓 `.env*` 均**无** `OPENSEO_API_KEY` / `DATAFORSEO_API_KEY` ⇒ no-go 首要判据未解除。
+> - OpenSEO 服务仍活跃：`openseo.so/docs/mcp` 200、`openseo.so/docs/ai-visibility` 200；`every-app/open-seo` 仓库 **archived=false**、最近推送 2026-11-11、MIT。
+> - ⚠️ 报告内的行号与函数位置已随后续实现漂移（关键词域 P1b/P2 重构、citation 域 ACP-02），**行号仅对基准 SHA `e5676292` 有效**。
+>
+> **需要更新的动作**：提供 `OPENSEO_API_KEY` 或完成一次 OAuth 浏览器授权后，重跑 OS-01 → OS-02/OS-03 → OS-04，方可得到含真实取值的 go 结论。
+
 - **日期**：2026-10-25
 - **执行人**：backend（autograph.ai 后端角色）
 - **目标端点**：`https://app.openseo.so/mcp`（OpenSEO 官方托管 MCP server）
@@ -336,7 +349,6 @@ curl -sS -X POST https://app.openseo.so/mcp \
   -H "Authorization: Bearer $OPENSEO_API_KEY" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"os01-probe","version":"0.0.1"}}}'
 ```
-
 
 ---
 
