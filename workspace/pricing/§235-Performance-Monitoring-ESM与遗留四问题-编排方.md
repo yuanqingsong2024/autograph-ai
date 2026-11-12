@@ -1255,3 +1255,64 @@ BUG-040 合入与 release 同步（RELEASE-FF / PUSH / DEPLOY）批次的执行�
 凭猜测填入会引入新的错误指向。
 ⇒ 需用户确认：① 前端实际部署在哪（Vercel / GCP / 别的）？② 若在 Vercel，Railway 后端的真实公开域名是什么？
 
+### 13.24 OpenSEO Phase 1 结单（t_b690ae0a）· 独立复核 + 归档说明补入（2026-11-13）
+
+**背景**：`t_b690ae0a` 是看板最后一���张挂着的卡。状态 `blocked` 的真实原因**不是业务阻塞**，
+而是 **worker 进程崩溃残留**：run #33 `exit 1`、run #35 `exit 130`，两次均为 `Gateway disconnected`，
+`consecutive_failures=2 / failure_limit=2` ⇒ `gave_up`。
+⚠️ 崩溃发生时**分解产物已全部落盘且完好**（4 张子卡全部 done、终态报告已产出）⇒ 按编排纪律
+「崩溃后先核产物是否已落盘，不重复烧接口」，本轮**未重开任何子卡**。
+
+#### 13.24.1 独立复核结论（全部重跑，非采信 2026-10-25 自检）
+
+| 复核项 | 2026-11-13 实测 | 判定 |
+|---|---|---|
+| `POST https://app.openseo.so/mcp` `initialize`（无鉴权） | **HTTP 401，size=0** | 与 10-25 一致 |
+| 同上 + 占位 `oseo_` key（Bearer） | **HTTP 401** + `{"error":"invalid_api_key",…}` | 与 10-25 一致 |
+| `GET /.well-known/oauth-authorization-server` | **HTTP 200** | 与 10-25 一致 |
+| 进程环境 / 全仓 `.env*` | **均无** `OPENSEO_API_KEY`、`DATAFORSEO_API_KEY` | no-go 首要判据未解除 |
+| OS-02 路由清单 | `keyword_research` 7 + `seo_keywords` 6 = **13 端点逐字全对** | ✅ |
+| OS-02 请求模型 | 9 个 Pydantic 模型字段逐项一致 | ✅ |
+| OS-02 返回键 | `expand_keywords` 5 键一致 | ✅ |
+| OS-03「不可混用」结论 | 依据为**测量对象/采集主体/分母/失败语义**四层结构性差异 ⇒ 不随实现漂移 | ✅ 成立 |
+| citation 域现状回归 | worktree `@ develop 566e3d00`，`env -u PYTHONPATH -u VIRTUAL_ENV` + 主仓 venv ⇒ **41 passed / 0 failed** | ✅ |
+| 服务商活跃度 | `openseo.so/docs/mcp` 200、`/docs/ai-visibility` 200；`every-app/open-seo` **archived=false**、最近推送 **2026-11-11T18:19:37Z**、MIT、27,451 stars | 仍活跃，非死项目 |
+
+**⚠️ 唯一失效的一条**（已在归档说明中写明）：OS-02 §2.3 如实记录的
+「`strategy="topic"` 与 `"semantic"` 实现完全相同、主题聚类未真正实现」
+⇒ **已被 `t_ac33a82e` 修复超越**（今日 `keyword_research_service.py` 有 `strategy == "topic"` 独立分支）
+⇒ **不得再作为现状缺陷引用**。
+
+**⚠️ 后续实现变更登记（OS-03 需知）**：`727d85fb`（ACP-02, 2026-11-04）改了 citation 域 ——
+免费档 `/citation/check` 强制单平台（默认 perplexity）、新增 `platforms` 请求字段与
+`total_platforms_checked / effective_platforms / tier_applied` 响应字段、
+未知平台由「静默回落豆包」改为 **400 `UnknownCitationPlatformError`**、`/track` `/rescan` 补配额闸。
+⇒ **未改变测量对象**（仍是「网页检索命中」），**「不可混用」结论不受影响**；平台维度收窄只会加强该结论。
+⚠️ 报告中的 `test_citation_check_api.py` **已重命名为 `test_citation_verify_api.py`**，复跑勿按旧名取文件。
+
+#### 13.24.2 产出与入库
+
+- 4 份 OS 报告**早已在 develop**（`385a278b`，2026-11-09 从 `research/openseo-mcp-2026-10-25` 摘取纯文档部分；
+  该分支**代码**部分经 `git cherry` + 当前 develop 实跑判定已被超越，**不合入**）。
+- 本轮为 4 份报告补「**归档说明（2026-11-13 复核）**」banner，逐份写明
+  「哪些结论今天仍成立 / 哪些已被后续实现超越 / 行号仅对基准 SHA 有效」。
+- 第 5 份 `keyword-domain-preexisting-bugs-2026-10-25.md` **不加该 banner** ——
+  它记录的是**已修复**的两个缺陷（今日实测：fanout 硬编码桩已移除、group 三 strategy 均已实现），
+  属「已修复的历史」，不是「不得作为现状依据」的历史快照。
+- 新增编排方结单报告 `workspace/t_b690ae0a/openseo-mcp-phase1-结单与复核报告.md`。
+- 提交 **`dff14f37`**，GitHub / Gitee / 本地 develop 三端一致；**release 未动**（仍 `1e94c2ce`）。
+- 敏感扫描（4 份文件实际字节 + staged blob）：私钥块 / JWT / DSN / AWS AK / GitHub PAT /
+  OpenAI key / 内网 IP / 星号 ⇒ **全部 0 命中**。
+- 看板：`t_b690ae0a` 已 comment + unblock + complete ⇒ **`autograph-ai` 看板零张未完成卡**。
+
+#### 13.24.3 终态判定
+
+| 项 | 判定 |
+|---|---|
+| Phase 1 go/no-go | **NO-GO（凭据缺失，非技术不可行）** —— 经 2026-11-13 独立复核成立 |
+| Phase 2 薄适配器 | **不启动** |
+| 解锁路径 | 提供 `OPENSEO_API_KEY` 或完成一次 OAuth 浏览器授权 ⇒ 重跑 OS-01 → OS-02/OS-03 → OS-04 |
+
+⚠️ **解锁后重跑时必须同时复核**：OS-02 的 `strategy="topic"` 一条是否仍成立；
+OS-03 需计入 ACP-02 的平台收窄；真值字段与 [源码]/[文档] 级字段必须分开记。
+
