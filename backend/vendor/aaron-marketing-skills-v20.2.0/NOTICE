@@ -1,0 +1,17 @@
+Aaron Marketing Skills (content-quality-auditor subset)
+Copyright 2024 Aaron He Zhu
+Homepage: https://github.com/aaron-he-zhu/aaron-marketing-skills
+Licensed under the Apache License, Version 2.0 (the "License").
+
+This distribution vendors an unmodified subset of the upstream repository
+pinned at tag v20.2.0 (downloaded from
+https://codeload.github.com/aaron-he-zhu/aaron-marketing-skills/tar.gz/refs/tags/v20.2.0).
+Vendoring date: 2026-11-12. Local modifications: none (see README.vendored.md).
+
+The upstream repository ships with the full Apache-2.0 LICENSE. Per
+Section 4(d) of the Apache License 2.0, this NOTICE records provenance
+and attribution for the vendored subset. No upstream NOTICE file exists
+in tag v20.2.0 (verified at vendoring time).
+
+This vendored copy is read-only at runtime; no code in this repository
+fetches, clones, or references a mutable upstream branch.

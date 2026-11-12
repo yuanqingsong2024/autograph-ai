@@ -33,6 +33,7 @@ QUOTA_FEATURE_LABELS: Dict[str, str] = {
     QuotaFeature.GEO_CHAT: "GEO 智能助手",
     QuotaFeature.TECHNICAL_SEO: "技术 SEO 分析",
     QuotaFeature.EEAT_ANALYZE: "E-E-A-T 检测",
+    QuotaFeature.CORE_EEAT_AUDIT: "CORE-EEAT 审计",
 }
 
 

@@ -38,6 +38,14 @@ class GEOAssetReviewService:
             # 不存在与跨用户（get_* 已绑定 user_id）统一 404，避免资源枚举
             raise AssetReviewError("资产或版本不存在", error_code="GEO_NOT_FOUND")
         report = version.quality_report or {}
+        # CORE-EEAT 门禁（方案 §7.2）：BLOCK（≥2 否决 C01/R10/T04）显式优先否决送审，
+        # 无论原四门如何；FIX/UNDECIDED/NOT_SCORED 不在此拦截（保持现状兼容）。
+        core = report.get("core_eeat") or {}
+        if core.get("verdict") == "BLOCK":
+            raise AssetReviewError(
+                "CORE-EEAT 存在 2 个及以上否决项，禁止提交审核",
+                error_code="GEO_CORE_EEAT_BLOCKED",
+            )
         if report.get("overall_passed") is not True:
             error_code = report.get("error_code", "GEO_QUALITY_GATE_FAILED")
             raise AssetReviewError("质量门未通过，不能提交审核", error_code)

@@ -7,6 +7,7 @@ geo_publication_* / geo_monitoring_* / geo_metrics_* / geo_report_*）。
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from typing import Any
 
@@ -15,17 +16,20 @@ from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
 from backend.middleware.auth_middleware import get_current_user
+from backend.middleware.quota_middleware import QuotaInfo, require_quota
 from backend.routers.geo_promotion_support import (
     error,
     not_found,
     response,
     user_id,
 )
+from backend.services.quota_engine import QuotaFeature
 from backend.schemas.geo_trusted import (
     AssetDetail,
     AssetReview,
     AssetReviewSubmit,
     BaseResponse,
+    CoreEeaTAuditRequest,
     GenerationJobCreate,
     GenerationJobDetail,
     GenerationJobResponse,
@@ -42,6 +46,12 @@ from backend.schemas.geo_trusted import (
     ReportDetail,
     ReportJobResponse,
 )
+from backend.services.core_eeat_audit_service import (
+    CoreEeaTAuditService,
+    CoreEeaTRuntimeUnavailable,
+    runtime_unavailable_core_eeat,
+)
+from backend.services.core_eeat_observation import make_core_eeat_observation_adapter
 from backend.services.geo_asset_review_service import (
     AssetReviewError,
     GEOAssetReviewService,
@@ -91,6 +101,11 @@ def get_metrics_service(db: Session = Depends(get_db)) -> GEOMetricsService:
 
 def get_report_service(db: Session = Depends(get_db)) -> GEOReportService:
     return GEOReportService(db)
+
+
+def get_core_eeat_audit_service(db: Session = Depends(get_db)) -> CoreEeaTAuditService:
+    """CORE-EEAT 审计服务：生产观察层 = 模型判定适配器（80 项观察）。"""
+    return CoreEeaTAuditService(db, observation_provider=make_core_eeat_observation_adapter())
 
 
 # =============================================================================
@@ -222,6 +237,66 @@ async def submit_asset_for_review(
         updated_at=asset.updated_at,
     ).model_dump(mode="json")
     return response("已提交审核", data)
+
+
+@router.post("/assets/{asset_id}/versions/{version_id}/core-eeat-audit", response_model=BaseResponse)
+async def run_core_eeat_audit(
+    asset_id: int,
+    version_id: int,
+    payload: CoreEeaTAuditRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    review_service: GEOAssetReviewService = Depends(get_asset_review_service),
+    service: CoreEeaTAuditService = Depends(get_core_eeat_audit_service),
+    quota: QuotaInfo = Depends(require_quota(QuotaFeature.CORE_EEAT_AUDIT, mode="manual")),
+) -> BaseResponse | Any:
+    """对指定资产版本执行 CORE-EEAT 80 项发布审计（独立配额 core_eeat_audit）。
+
+    CORE-EEAT 审计为**内容质量质检摘要，不保证排名或 AI 引用**；本审计不构成
+    对搜索结果、引用或流量的任何承诺。审计结论只写入 `quality_report.core_eeat`，
+    **不写入已发布正文**，也不自动批准/发布（人审仍必需）。
+
+    配额：扣 `core_eeat_audit` × 1（manual 模式）；runtime/scorer/观察层不可用时
+    **不扣费**，只返回 `NOT_SCORED`（无分数、无门禁结论，`runtime_error` 说明原因）。
+    """
+    owner_id = user_id(current_user)
+    asset = review_service.repository.get_asset(owner_id, asset_id)
+    version = review_service.repository.get_version(owner_id, version_id)
+    if asset is None or version is None or version.asset_id != asset_id:
+        return not_found("资产或版本不存在")
+
+    observed_at = payload.observed_at.isoformat() if payload.observed_at else None
+    runtime_error = service.check_runtime()
+    if runtime_error:
+        # 情形 #3：审计根本没执行 → 不扣配额、只产出 NOT_SCORED（无分数、无门禁结论）
+        core = runtime_unavailable_core_eeat(runtime_error)
+        service.persist(version, core)
+        return response("CORE-EEAT 审计暂不可用（未出分）", {"core_eeat": core})
+
+    # 先扣后执行：manual 模式显式扣费（依赖入口不扣）
+    await quota.consume()
+    try:
+        core = await asyncio.to_thread(
+            service.audit,
+            version,
+            profile=payload.profile,
+            content_type=payload.content_type,
+            market=payload.market,
+            observed_at=observed_at,
+            items=payload.items,
+            skip_confirmations=payload.skip_confirmations,
+        )
+    except CoreEeaTRuntimeUnavailable as exc:
+        # 观察层/scorer 执行失败 = 未成功提供服务 → 退配额 + NOT_SCORED（绝不编造分数）
+        await quota.refund()
+        core = runtime_unavailable_core_eeat(str(exc))
+        service.persist(version, core)
+        return response("CORE-EEAT 审计暂不可用（未出分）", {"core_eeat": core})
+
+    service.persist(version, core)
+    return response(
+        "CORE-EEAT 审计完成（质检摘要，不保证排名或 AI 引用）",
+        {"core_eeat": core},
+    )
 
 
 @router.post("/asset-versions/{version_id}/reviews", response_model=BaseResponse)

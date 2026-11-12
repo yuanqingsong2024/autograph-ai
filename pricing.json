@@ -335,7 +335,8 @@
       "geo_chat",
       "technical_seo",
       "eeat_analyze",
-      "agent_chat"
+      "agent_chat",
+      "core_eeat_audit"
     ],
     "by_plan": {
       "free": {
@@ -347,7 +348,8 @@
         "geo_chat": 10,
         "technical_seo": 1,
         "eeat_analyze": 2,
-        "agent_chat": 10
+        "agent_chat": 10,
+        "core_eeat_audit": 2
       },
       "pro": {
         "geo_score": -1,
@@ -358,7 +360,8 @@
         "geo_chat": -1,
         "technical_seo": -1,
         "eeat_analyze": -1,
-        "agent_chat": -1
+        "agent_chat": -1,
+        "core_eeat_audit": -1
       },
       "agency": {
         "geo_score": -1,
@@ -369,7 +372,8 @@
         "geo_chat": -1,
         "technical_seo": -1,
         "eeat_analyze": -1,
-        "agent_chat": -1
+        "agent_chat": -1,
+        "core_eeat_audit": -1
       },
       "enterprise": {
         "geo_score": -1,
@@ -380,7 +384,8 @@
         "geo_chat": -1,
         "technical_seo": -1,
         "eeat_analyze": -1,
-        "agent_chat": -1
+        "agent_chat": -1,
+        "core_eeat_audit": -1
       }
     }
   }

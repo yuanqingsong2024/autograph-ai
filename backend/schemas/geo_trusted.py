@@ -10,7 +10,7 @@
 - 响应不包含浏览器或模型凭据
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator
 import re
@@ -53,6 +53,13 @@ class GEOErrorCode:
     INVALID_REPORT_SCOPE = "GEO_INVALID_REPORT_SCOPE"
     IDEMPOTENCY_CONFLICT = "GEO_IDEMPOTENCY_CONFLICT"
     SAMPLING_CONFLICT = "GEO_SAMPLING_CONFLICT"
+    # CORE-EEAT（v20.2.0 content-quality-auditor）门禁错误码（2026-11-12 新增）
+    # 语义：verdict==BLOCK（≥2 否决 C01/R10/T04）⇒ 送审被拒（409，沿 AssetReviewError 映射）
+    CORE_EEAT_BLOCKED = "GEO_CORE_EEAT_BLOCKED"
+    # 防御性：core_eeat 存在但 UNDECIDED 且请求「当作已通过」类动作（正常路径不应出现）
+    CORE_EEAT_UNDECIDED = "GEO_CORE_EEAT_UNDECIDED"
+    # 审计 API 在 runtime 不可用时随 200+core_eeat（NOT_SCORED/BLOCKED）落库返回
+    CORE_EEAT_RUNTIME_UNAVAILABLE = "GEO_CORE_EEAT_RUNTIME_UNAVAILABLE"
 
 
 # =============================================================================
@@ -643,6 +650,38 @@ class AssetReview(BaseModel):
     """资产审核"""
     decision: Literal["approve", "reject"]
     reason: str = Field(..., min_length=1, max_length=2000)
+
+
+class CoreEeaTAuditRequest(BaseModel):
+    """CORE-EEAT 审计请求体（方案 §12.1 契约）。
+
+    文案口径（验收 C）：CORE-EEAT 审计为内容质量质检摘要，不保证排名或 AI
+    引用；本审计不构成对搜索结果、引用或流量的任何承诺。
+    """
+    profile: Optional[str] = Field(
+        None, max_length=32,
+        description="审计 profile（9 选 1：product-review/how-to-guide/comparison/"
+                    "landing-page/blog-post/faq-page/alternative/best-of/testimonial）；"
+                    "缺省按 content_type 映射，无法映射时用 blog-post",
+    )
+    content_type: Optional[str] = Field(
+        None, max_length=64,
+        description="声明的内容类型（用于 profile 映射与 run context）",
+    )
+    market: str = Field(default="us", max_length=32, description="声明市场/司法辖区")
+    observed_at: Optional[date] = Field(
+        None, description="证据冻结日期（ISO date）；缺省为当前 UTC 日期",
+    )
+    items: Optional[List[Dict[str, Any]]] = Field(
+        None,
+        description="可选的 80 项观察（[{id, state, reason, evidence}]）；"
+                    "缺省由系统观察层（模型判定）产出",
+    )
+    skip_confirmations: Optional[List[Dict[str, Any]]] = Field(
+        None,
+        description="用户确认跳过未知项的留痕 [{item_id, reason, confirmed_by, confirmed_at}]；"
+                    "留痕不改变 run/scorer 输出，仅作人工知悉证据登记",
+    )
 
 
 class AssetDetail(BaseModel):

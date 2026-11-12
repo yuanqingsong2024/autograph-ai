@@ -68,5 +68,6 @@ FEATURE_NAMES_CN = {
     "geo_chat": "GEO 对话",
     "technical_seo": "技术 SEO",
     "eeat_analyze": "E-E-A-T 分析",
+    "core_eeat_audit": "CORE-EEAT 审计",
     "agent_chat": "智能助手对话",
 }

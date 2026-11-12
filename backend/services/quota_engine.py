@@ -119,6 +119,8 @@ class QuotaFeature:
     TECHNICAL_SEO = "technical_seo"
     EEAT_ANALYZE = "eeat_analyze"  # F6 新增
     AGENT_CHAT = "agent_chat"  # Agent 智能助手
+    # CORE-EEAT 80 项发布审计（2026-11-12 新增；独立配额，禁止复用 eeat_analyze）
+    CORE_EEAT_AUDIT = "core_eeat_audit"
     # P1a 新增：资源总量型维度（website / publish / seat）
     WEBSITE = "website"
     PUBLISH_DAILY = "publish"
@@ -144,6 +146,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "technical_seo": 10,
         "eeat_analyze": 10,
         "agent_chat": 20,        # Agent 智能助手配额
+        "core_eeat_audit": 2,    # CORE-EEAT 80 项发布审计（建议初值，以 pricing.json 定稿为准）
     },
     "pro": {
         "keyword_expand": -1,    # 不限
@@ -156,6 +159,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "technical_seo": -1,
         "eeat_analyze": -1,
         "agent_chat": -1,        # Agent 智能助手不限
+        "core_eeat_audit": -1,
     },
     "agency": {
         "keyword_expand": -1,
@@ -168,6 +172,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "technical_seo": -1,
         "eeat_analyze": -1,
         "agent_chat": -1,
+        "core_eeat_audit": -1,
     },
     "enterprise": {
         "keyword_expand": -1,
@@ -180,6 +185,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "technical_seo": -1,
         "eeat_analyze": -1,
         "agent_chat": -1,
+        "core_eeat_audit": -1,
     },
 }
 
