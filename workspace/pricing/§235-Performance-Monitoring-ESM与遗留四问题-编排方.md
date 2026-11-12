@@ -924,16 +924,16 @@ PM 说 `--profile with-db` 会报错；worker 实测 **docker compose 会静默�
 | 高置信密钥（sk-/ghp_/AKIA/whsec） | 0 | ✅ |
 | 私钥块 / JWT | 0 / 0 | ✅ |
 | 内网 IP / 手机号 | 0 / 0 | ✅ |
-| ⭐ 符号 | 清理 3 处后 **0** | ✅ |
+| 星号符号 | 清理 3 处后 **0** | ✅ |
 | 唯一疑似 DSN | `od -c` 读原始字节确认为 `***` 占位（引用旧文档原文，口令本就是占位符） | ✅ |
 | 与共享 handoff 目录逐文件 md5 比对 | 无重复件（唯一同内容项是同一份回执的共享副本） | ✅ |
 | 暂存面核对 | 逐文件 `git add`（禁 `git add .`）⇒ staged **25/25**，无多余无遗漏 | ✅ |
 | 同行在途文件 | 无（唯一他人提交为 10 月已合入的 merge PR #9） | ✅ |
 | 回归 | 后端 **1411 passed / 5 skipped / 2 xfailed**；Railway 守卫 **RC=0** | ✅ |
 
-**清理的 3 处 ⭐**（用户口径：共享文档正文不得用 ⭐；最低档单星直接删除）：
-`docs/handoff/from-lingxiao/citation-check-single-platform-merge-2026-11-04.md:358`（`# ⭐⭐ 部署分支`）、
-`docs/handoff/from-lingxiao/quota-free-tier-merge-2026-11-04.md:61`（`### 2.2 ⭐ 差异说明`）与 `:552`（`- ⭐ **本轮…`）
+**清理的 3 处星号**（用户口径：共享文档正文不得用星号；最低档单星直接删除）：
+`docs/handoff/from-lingxiao/citation-check-single-platform-merge-2026-11-04.md:358`（该行原含双星号前缀的标题）、
+`docs/handoff/from-lingxiao/quota-free-tier-merge-2026-11-04.md:61`（`### 2.2` 加单星号标题）与 `:552`（列表项以单星号起头）
 ⇒ 三处均为纯装饰性强调、无语义 ⇒ 直接删除符号，不改语义。
 
 ### 13.17 P3 生产库核验 · 按推荐值认定的独立证实（2026-11-09 14:2x-14:3x）
@@ -1055,7 +1055,7 @@ GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
 | `fix/ui-seo-dash-cards-google` | 5 | 已被超越 | 同上 |
 | `research/openseo-mcp-2026-10-25` | 10 | **代码已被超越，但 7 个文件 develop 没有** | 见下 |
 
-**⭐ 关键实证（推翻「合入老分支」的直觉）**：
+**◆ 关键实证（推翻「合入老分支」的直觉）**：
 把 `research/openseo-mcp-2026-10-25` 的 `test_citation_check_api.py`（38 用例）与
 `test_citation_observe_api.py`（34 用例）取到 **develop 当前代码**上跑
 ⇒ **32 failed / 5 passed / 35 errors**。
@@ -1068,7 +1068,7 @@ GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
 `openseo-mcp-connection` / `openseo-mcp-keyword-mapping` / `openseo-mcp-ai-visibility` /
 `openseo-mcp-research` / `keyword-domain-preexisting-bugs`（2026-10-25）
 
-**入库核验**：高置信密钥 / 私钥块 / JWT / ⭐ / 内网 IP / 手机号 / 含口令 DSN ⇒ **全部 0 命中**（129,003 B）；
+**入库核验**：高置信密钥 / 私钥块 / JWT / 星号 / 内网 IP / 手机号 / 含口令 DSN ⇒ **全部 0 命中**（129,003 B）；
 逐文件 `git add` ⇒ staged **5/5**；develop 已有 4 份 openseo 文档，与本批**内容不同、非重复**；
 每份文档尾部补「归档说明（2026-11-09）」明示**文中函数名/接口形状/行号不得作为现状依据**。
 
@@ -1101,7 +1101,7 @@ GraphQL `HTTP 403` / 浏览器无登录态 ⇒ 面板不可代做。
 - `workspace/t_7089b627/`（4 份）—— 远端历史分支清理 QA 复核报告 + 验证脚本 + 两端 heads 快照
 - `workspace/t_cd6f5048/`（5 份）—— Gitee 端残留分支清理报告 + before/after 快照
 
-核验：敏感扫描（高置信密钥/私钥块/JWT/⭐/内网 IP/手机号/含口令 DSN）⇒ **0 命中**（75,405 B）；
+核验：敏感扫描（高置信密钥/私钥块/JWT/星号/内网 IP/手机号/含口令 DSN）⇒ **0 命中**（75,405 B）；
 `verify_heads.py` 为纯只读脚本、无凭据；**落档结论与现状一致**（编排方实测远端，
 7 个目标分支在 GitHub 与 Gitee 均已不存在）；源与入库文件**逐字节一致**；
 逐文件 `git add` ⇒ staged **12/12**。
@@ -1171,7 +1171,7 @@ BUG-040 合入与 release 同步（RELEASE-FF / PUSH / DEPLOY）批次的执行�
 **编排方核验**：与共享 handoff 目录逐文件 md5 比对 ⇒ **0 重复**；
 ⚠️ 敏感扫描命中 3 处 DSN ⇒ 用 `od -c` 读真实字节，确认其中 1 处口令为**明文本地开发库口令**
 （已占位化为 `REDACTED`，首字符为字母 ⇒ 通过「不命中密钥正则 + 自身命中占位符正则」双门）；
-复扫高置信密钥 / 私钥块 / JWT / ⭐ / 内网 IP / 手机号 ⇒ **全部 0 命中**；
+复扫高置信密钥 / 私钥块 / JWT / 星号 / 内网 IP / 手机号 ⇒ **全部 0 命中**；
 逐文件 `git add` ⇒ staged **9/9**。
 
 #### 13.22.4 待用户（编排方无生产库凭据）
@@ -1180,3 +1180,78 @@ BUG-040 合入与 release 同步（RELEASE-FF / PUSH / DEPLOY）批次的执行�
 `1 / 106 / 343 / 1324` + `version_num = unify_generated_content_v1`。
 ⚠️ 危险中间态：若 `version_num` 已是 `unify_generated_content_v1` 但表数仍 105 ⇒
 **版本号推进了但对象没到位** ⇒ 立即停下排查。
+
+### 13.23 CORE-EEAT 批次闭环 + 「生产库」前提的独立澄清（2026-11-12）
+
+#### 13.23.1 CORE-EEAT（content-quality-auditor v20.2.0）批次全链闭环
+
+| 卡 | 角色 | 结果 |
+|---|---|---|
+| `t_99b14441` CORE-EEAT-01 | architect | 接入方案（vendoring + `core_eeat` 字段契约 + 配额方案） |
+| `t_6fee22e1` CORE-EEAT-03 | backend | 后端实现（vendoring v20.2.0 + 门禁字段 + 独立配额） |
+| `t_85ccc3f2` CORE-EEAT-04 | frontend | 审核页展示 CORE-EEAT 结论与修复项 |
+| `t_deb3b0ac` CORE-EEAT-05 | qa | 独立回归验收（PASS） |
+| `t_bbd4158e` CORE-EEAT-06 | orchestrator | 合入 develop + 双端对齐 + 回执 + notify 林辰 |
+
+**编排方独立复核（不采信执行方自检结论）**：
+- **上游对齐**：自行下载上游 `aaron-he-zhu/aaron-marketing-skills` tag `v20.2.0` tarball，
+  实测 sha256 `d58a12de58827161337f32ab0760cc9d6e3c033c0a72a709f4a8a2d5e43c36cf`；
+  从 tarball 内解出 9 个上游文件与 vendored 副本逐一比对 ⇒ **9/9 MATCH**（真上游原件，非自证循环）。
+  ⚠️ 复核中踩到并纠正两处**自身**探针缺陷：① tarball 内 `references/`、`scripts/` 是**仓库根级**而非 skill 子目录；
+  ② `License` 路径推导误把 `cases.md` 当前缀 ⇒ 两处均为探针 bug，非被测缺陷。
+- **变异鉴别力**：6 条变异全部 `mutation landed=True` 且**由绿变红**（BLOCK 否决 / 59 封顶 / UNDECIDED 无分数 /
+  SHIP 不覆盖四门 / 无 scorer 不伪造分数 / 失败退配额），逐条带 diff 与 restore 断言。
+- **前端「既存基线 1 failed」说法独立验证**：在基线 commit `1e94c2ce` 上以 worktree 硬复跑
+  `src/test/vite-config.spec.ts` + `src/stores/geo.spec.ts` ⇒ **同样 2 files failed / 1 test failed**
+  ⇒ 「与 CORE-EEAT 无关」为真，非 QA 粉饰。
+- **远端真值用 `git ls-remote` 直查**（⛔ 不用本地 remote-tracking 缓存 —— 本次就曾读到陈旧
+  `origin/develop=1e94c2ce` 而误判「未推送」）。
+- **CI**：develop `d2b49d3d` run `43208399197` success；落档补入后 `566e3d00` run `43247906044` **5/5 全绿**。
+
+**入库**：`566e3d00`（44 份落档，含 5 张卡的报告 + 6 份证据 + 探针与变异脚本 + 11 份渲染证据）。
+`broken-vendor/` 为**故意损坏的 scorer 负向测试夹具**（`print('not json')` + `sys.exit(1)`），
+已加 `README.fixture.md` 明确其性质、声明「勿用于运行时路径」。
+⚠️ 其 `LICENSE`（单字节 `x`）因文件名命中 `.gitignore` 未入库，已在说明中写明。
+对 **staged blob**（非工作区文件）扫描私钥块 / JWT / DSN / AK / PAT / OpenAI / 内网 IP / 星号 ⇒ **零命中**。
+
+#### 13.23.2 ⚠️ 独立澄清：「生产库」这个前提此前**从未被证实**（编排方自我更正）
+
+**这修正了 13.17 / 13.19 的一个隐含前提。** 当时把「用户在 Railway PostgreSQL 服务上实测的
+`1 / 105 / 340`」记为「**生产库**实测事实」。本次独立核查发现：**该 PostgreSQL 服务是否承载真实生产流量，
+从未被证实**；且存在两处硬证据显示「推 release ⇒ 生产生效」这条链路**在外部不可验证**：
+
+| 证据 | 实测 | 含义 |
+|---|---|---|
+| `autograph.ai` 响应头 | `server: Google Frontend`、`via: 1.1 google` | 生产域名**不由 Railway 边缘承载** |
+| `autograph.ai` 路径行为 | 仅 `/api/health` 返回 JSON；`/api/v1/**`、`/openapi.json`、`/docs` 全部 **SPA 回退** | 反代**只转发精确路径** `/api/health`；后端 API 对外不可达 |
+| `frontend/vercel.json` | rewrite 目标 = `https://autograph-backend.yourusername.up.railway.app/...` | **纯占位符**（`yourusername` 未替换）；实测该域名**连接失败（HTTP 000）** ⇒ Vercel 前端的 `/api/*` 代理**从未真正配置过** |
+| 部署形态 | `c5927185 feat(deploy): Vercel 前端 + Railway 后端部署配置` | 架构意图 = Vercel 前端 + Railway 后端 + Railway PostgreSQL |
+| `api.` / `backend.autograph.ai` | **无 DNS 解析** | 无直连后端的公开入口 |
+
+⇒ **订正**：13.19 的 `1 / 105 / 340` 准确表述应为「**Railway PostgreSQL 服务**上的实测值」，
+**不能**直接称「生产库实测事实」—— 该库与「承载真实用户数据的库」是否同一，**尚无证据**。
+⚠️ 但这**不影响**该三数本身的可用性：它确实证明「该 Railway PostgreSQL 库处于完整迁移链形态、
+且位于旧 head `p1b_saved_keywords_org_v1`」⇒ **BUG-040 迁移若已对它执行，期望值即 106/343/1324**。
+
+#### 13.23.3 P3 现状与剩余缺口（2026-11-12 23:0x 实测）
+
+- **期望值（未变）**：`1 / 106 / 343 / 1324` + `version_num = unify_generated_content_v1`（13.22.1 实测）。
+- **Railway PostgreSQL 侧已回传值**：仍为 `1 / 105 / 340`（2026-11-09 取数，**旧 head**）⇒ 若期间未重新部署，
+  则该库**尚未执行** `unify_generated_content_v1`。
+- **编排方已穷尽自查、无法代做的 4 项**（全部需用户本人）：
+  1. Railway 部署日志（搜 `[railway-release]`）—— 判据：`决策=migrate` + `数据库迁移执行完成（exit=0）`
+     ⇒ 已迁移；`决策=skip：环境 'xxx' 判定为非生产` ⇒ **迁移压根没跑**（最危险）；`BRANCH=release` 顺便回答触发分支。
+  2. Railway PostgreSQL 服务的五值（`has_alembic_ver_tbl / table_cnt / idx_cnt / col_cnt / version_num`）。
+  3. Trigger Branch 是否 = `release`。
+  4. **生产流量到底由哪个平台承载、Railway 后端是否即对外服务**（13.23.2 新增的 P0 级未决项）。
+- ⚠️ **危险中间态判据不变**：若 `version_num` 已是 `unify_generated_content_v1` 但表数仍 105 ⇒
+  版本号推进而对象未到位 ⇒ 立即停下排查。
+
+#### 13.23.4 本轮发现的新缺陷（未派单，待拍板）
+
+**`frontend/vercel.json` 的后端代理目标是纯占位符** ⇒ 若前端真的部署在 Vercel，
+其 `/api/*` 与 `/ws/*` 转发必然失败（目标域名不存在）。
+⛔ 但**不能直接改**：真实 Railway 域名需用户在面板取得（Railway 服务名 + 项目名），
+凭猜测填入会引入新的错误指向。
+⇒ 需用户确认：① 前端实际部署在哪（Vercel / GCP / 别的）？② 若在 Vercel，Railway 后端的真实公开域名是什么？
+
