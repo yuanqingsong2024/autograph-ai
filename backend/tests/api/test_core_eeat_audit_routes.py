@@ -139,13 +139,13 @@ def test_audit_success_persists_and_consumes_quota(api_client: TestClient) -> No
     assert data["license"] == "Apache-2.0"
     assert data["veto_items_failed"] == []
 
-    # 落库校验（独立字段 + 不覆盖 gates）
+    # 落库校验（独立字段 + 不覆盖原有报告结构）
     db.expire_all()
     version = db.query(GEOAssetVersion).filter(GEOAssetVersion.id == version_id).first()
     report = version.quality_report
     assert report["core_eeat"]["verdict"] == "SHIP"
     assert report["overall_passed"] is True
-    assert report["gates"] == {}
+    assert report["schema_version"] == 1  # 原报告键保持
 
     # 配额 +1
     assert _quota_used() == before + 1
