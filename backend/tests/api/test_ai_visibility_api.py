@@ -118,12 +118,12 @@ def _session_from_client(client: TestClient):
     return client.app.state.test_session
 
 
-def build_brand_and_frozen_set(client: TestClient, *, name: str = "测试品牌", campaign_name: str = "活动") -> dict[str, int]:
+def build_brand_and_frozen_set(client: TestClient, *, name: str = "测试品牌", campaign_name: str = "活动", key_suffix: str = "default") -> dict[str, int]:
     """创建品牌（含官网域名，便于 own/competitor 归类）+ 问题集 + 冻结。"""
     brand = client.post(
         "/api/v1/geo-promotion/brands",
         json={"campaign_name": campaign_name, "canonical_name": name, "website_url": "https://brand.com"},
-        headers={"Idempotency-Key": f"imp-brand-{campaign_name}"},
+        headers={"Idempotency-Key": f"imp-brand-{key_suffix}"},
     )
     assert brand.status_code == 201, brand.text
     data = brand.json()["data"]
@@ -133,7 +133,7 @@ def build_brand_and_frozen_set(client: TestClient, *, name: str = "测试品牌"
     qset = client.post(
         f"/api/v1/geo-promotion/brands/{brand_id}/question-sets",
         json={"name": f"{campaign_name}问题集", "locale": "zh-CN"},
-        headers={"Idempotency-Key": f"imp-qset-{campaign_name}"},
+        headers={"Idempotency-Key": f"imp-qset-{key_suffix}"},
     )
     assert qset.status_code == 201, qset.text
     qset_id = qset.json()["data"]["id"]
@@ -142,14 +142,14 @@ def build_brand_and_frozen_set(client: TestClient, *, name: str = "测试品牌"
         resp = client.post(
             f"/api/v1/geo-promotion/question-sets/{qset_id}/questions",
             json={"text": text, "intent": "brand_fact", "position": idx},
-            headers={"Idempotency-Key": f"imp-q-{campaign_name}-{idx}"},
+            headers={"Idempotency-Key": f"imp-q-{key_suffix}-{idx}"},
         )
         assert resp.status_code == 201, resp.text
 
     freeze = client.post(
         f"/api/v1/geo-promotion/question-sets/{qset_id}/freeze",
         json={},
-        headers={"Idempotency-Key": f"imp-freeze-{campaign_name}"},
+        headers={"Idempotency-Key": f"imp-freeze-{key_suffix}"},
     )
     assert freeze.status_code == 200, freeze.text
     return {"brand_id": brand_id, "campaign_id": campaign_id, "question_set_id": qset_id}
@@ -673,12 +673,17 @@ def test_f07_enabled_false_not_claimed(api_client: TestClient) -> None:
 # 鉴权与隔离
 # =============================================================================
 
-import backend.main as _backend_main  # noqa: E402
-
-
 def test_auth_401_without_token() -> None:
-    """未登录访问新端点 → 401。"""
+    """未登录访问新端点 → 401。
+
+    说明：conftest autouse `setup_test_user` 会 override main app 的
+    get_current_user，本测试显式清除 override，让真实认证路径生效
+    （HTTPBearer auto_error=False → 无 token → 401）。
+    """
     from backend.main import app
+    from backend.middleware.auth_middleware import get_current_user as _gc
+
+    app.dependency_overrides.pop(_gc, None)
     with TestClient(app) as client:
         resp = client.get("/api/v1/geo-promotion/ai-trackers")
         assert resp.status_code == 401
