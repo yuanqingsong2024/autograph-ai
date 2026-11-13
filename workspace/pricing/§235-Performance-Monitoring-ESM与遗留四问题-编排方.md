@@ -1754,3 +1754,50 @@ const BANNED_PHRASES = [
 | `t_72db57ce` QA 独立验收 | **running**（编排方不抢，待其产出后独立复核） |
 | `t_0ebdda96` 回执 + 通知林辰 | todo（编排方收尾时做） |
 
+### 13.31 副本清理收口 + 未入库落档抢救 + QA 验收进行中（2026-11-14）
+
+#### 13.31.1 清理判据：先核独有提交，**先抢救未入库落档，再删**
+
+编排方本轮共清理 **11 个 worktree**，每一步都按「`git cherry develop` 真正独有提交 + 工作区状态」双判据：
+
+| worktree | 真正独有提交 | 处理 |
+|---|---|---|
+| `_probe2`～`_probe7`、`_probe_fe`（7 个探针，编排方自建） | 0 | 全清 |
+| `t_15dd06e4`（后端卡，已 done） | 0 | 清 |
+| `t_1ed33adf`（QA 复现卡，已 done） | 0 | **先抢救落档 → 再清** |
+| `t_7935bf04`（跨日修复卡，已 done） | 0（`1b3141cf` 已被编排方 cherry-pick 为 `16ce89c6`） | **先抢救落档 → 再清** |
+| `t_da7301b0`（PM 需求卡，已 done） | 0 | 清（`.gitignore` 的 `workspace/openseo-reference/` 规则**已在主仓第 152 行** ⇒ 无需抢救） |
+
+⚠️ **`git cherry` 的「+」计数会骗人**：`t_7935bf04` 起初显示 1 个「独有」提交，
+实为 `1b3141cf` —— 它已被编排方 cherry-pick 为 `16ce89c6`（**内容等价、sha 不同**）
+⇒ 判「已包含」而非「独有」⇒ 可安全清理。
+⇒ **判据必须是「内容是否已在 develop」，不是「sha 是否逐字相同」。**
+
+#### 13.31.2 ✅ 抢救 2 份未入库落档（抢救前先扫敏感）
+
+| 文件 | 大小 | 处理 |
+|---|---|---|
+| `workspace/t_1ed33adf/bug-report-core-eeat-crossday-2026-11-13.md` | 16,729 B | 主仓**原本不存在** ⇒ 抢救 |
+| `workspace/t_7935bf04/fix-core-eeat-crossday-2026-11-13.md` | 12,929 B | 主仓**原本不存在** ⇒ 抢救 |
+
+- 两份均过敏感扫描（私钥 / JWT / AK / PAT / DSN / OpenAI key / Bearer / password）⇒ **0 命中**；重复强调符 **0 命中**；
+- `git add` **只加明确单路径** ⇒ staged **恰为这 2 个文件** ⇒ **零夹带**；
+- 提交 **`365aed09`**（442 insertions），推送后 GitHub + Gitee + 本地 develop **三方一致 = `365aed09`**。
+
+⚠️ **教训**：worktree 里 `workspace/` 下**常驻着未入库的落档**（worker 写报告但未 commit）。
+**「git status 只有 ?? workspace/」不是「没有产出」** —— 清理前必须逐文件比对主仓是否已有等价内容。
+
+#### 13.31.3 ⚠️ QA worker 再次违反「worktree 不落 /private/tmp」约定
+
+`/private/tmp/qa-ai-vis-wt-72db57ce` —— QA 卡 `t_72db57ce`（AI-VIS 独立验收）自建。
+**待 QA 卡结束后由编排方清理**（清理前同样核独有提交 + 抢救落档）。
+⇒ 该约定需在 worker 侧固化（编排方已在 §235 多轮记录，后续应写入 worker 卡模板）。
+
+#### 13.31.4 QA 验收进行中（编排方不抢）
+
+`/Users/yuanqingsong/.hermes/profiles/qa/logs/process-output/proc_ef08f259b0fe.log` 证实 QA **在跑全量后端测试**
+（03:16–03:29 持续输出）。
+⚠️ 日志中的 **Reddit `429 Too Many Requests`** 是既有 `unified_trending_adapter` collectors 测试**联网被限流**，
+属**外部噪音，与 AI-VIS P0 无关**（AI-VIS 走 `own_model_api`，不发 Reddit 请求）。
+⇒ **不得把 429 当作 AI-VIS 验收失败的证据**（同理：既有 collectors 用例的联网行为不可当判据）。
+
