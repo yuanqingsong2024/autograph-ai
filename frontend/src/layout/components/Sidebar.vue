@@ -4,41 +4,136 @@
     <div class="sidebar-logo">
       <router-link to="/dashboard" class="sidebar-logo-link">
         <!-- 展开态完整Logo -->
-        <svg class="logo-svg" width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+        <svg
+          class="logo-svg"
+          width="240"
+          height="48"
+          viewBox="0 0 240 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-labelledby="title desc"
+        >
           <title id="title">Autograph.ai — Axiom Glyph</title>
           <desc id="desc">由变形 A、内容路径与 AI 节点构成的原创几何标志</desc>
           <defs>
-            <linearGradient id="g" x1="5" y1="42" x2="42" y2="6" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#4338CA"/>
-              <stop offset="1" stop-color="#D946EF"/>
+            <linearGradient
+              id="g"
+              x1="5"
+              y1="42"
+              x2="42"
+              y2="6"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stop-color="#4338CA" />
+              <stop offset="1" stop-color="#D946EF" />
             </linearGradient>
           </defs>
           <g class="logo-mark">
-            <path d="M7 37L18.5 9L29 37" stroke="url(#g)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M12 26.5H25.5" stroke="white" stroke-width="3" stroke-linecap="round"/>
-            <path d="M29 37L35 29L40.5 32L40.5 17" stroke="#A78BFA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="40.5" cy="12" r="3" fill="#FDE68A"/>
-            <path d="M18.5 9L23 14" stroke="#FDE68A" stroke-width="2.5" stroke-linecap="round"/>
+            <path
+              d="M7 37L18.5 9L29 37"
+              stroke="url(#g)"
+              stroke-width="4.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M12 26.5H25.5"
+              stroke="white"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <path
+              d="M29 37L35 29L40.5 32L40.5 17"
+              stroke="#A78BFA"
+              stroke-width="2.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="40.5" cy="12" r="3" fill="#FDE68A" />
+            <path
+              d="M18.5 9L23 14"
+              stroke="#FDE68A"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
           </g>
           <g class="logo-wordmark" fill="currentColor">
-            <text x="58" y="30" font-family="Inter,SF Pro Display,sans-serif" font-size="21" font-weight="700" letter-spacing="-.6">Autograph</text>
-            <text x="168" y="30" font-family="Inter,SF Pro Display,sans-serif" font-size="21" font-weight="700" letter-spacing="-.6" fill="#8B5CF6">.ai</text>
+            <text
+              x="58"
+              y="30"
+              font-family="Inter,SF Pro Display,sans-serif"
+              font-size="21"
+              font-weight="700"
+              letter-spacing="-.6"
+            >
+              Autograph
+            </text>
+            <text
+              x="168"
+              y="30"
+              font-family="Inter,SF Pro Display,sans-serif"
+              font-size="21"
+              font-weight="700"
+              letter-spacing="-.6"
+              fill="#8B5CF6"
+            >
+              .ai
+            </text>
           </g>
         </svg>
         <!-- 收缩态仅显示mark 44x44居中 -->
-        <svg class="logo-svg logo-svg-collapsed" width="44" height="44" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Autograph.ai">
+        <svg
+          class="logo-svg logo-svg-collapsed"
+          width="44"
+          height="44"
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          role="img"
+          aria-label="Autograph.ai"
+        >
           <title>Autograph.ai — Axiom Glyph</title>
           <defs>
-            <linearGradient id="g-c" x1="5" y1="42" x2="42" y2="6" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#4338CA"/>
-              <stop offset="1" stop-color="#D946EF"/>
+            <linearGradient
+              id="g-c"
+              x1="5"
+              y1="42"
+              x2="42"
+              y2="6"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop stop-color="#4338CA" />
+              <stop offset="1" stop-color="#D946EF" />
             </linearGradient>
           </defs>
-          <path d="M7 37L18.5 9L29 37" stroke="url(#g-c)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M12 26.5H25.5" stroke="white" stroke-width="3" stroke-linecap="round"/>
-          <path d="M29 37L35 29L40.5 32L40.5 17" stroke="#A78BFA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="40.5" cy="12" r="3" fill="#FDE68A"/>
-          <path d="M18.5 9L23 14" stroke="#FDE68A" stroke-width="2.5" stroke-linecap="round"/>
+          <path
+            d="M7 37L18.5 9L29 37"
+            stroke="url(#g-c)"
+            stroke-width="4.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M12 26.5H25.5"
+            stroke="white"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <path
+            d="M29 37L35 29L40.5 32L40.5 17"
+            stroke="#A78BFA"
+            stroke-width="2.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <circle cx="40.5" cy="12" r="3" fill="#FDE68A" />
+          <path
+            d="M18.5 9L23 14"
+            stroke="#FDE68A"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
         </svg>
       </router-link>
     </div>
@@ -46,29 +141,50 @@
     <!-- 导航菜单 -->
     <el-scrollbar class="sidebar-scrollbar">
       <nav class="sidebar-nav">
-
         <!-- 工作台 -->
         <div class="nav-section">
           <div class="nav-section-title" @click="toggleSection('workspace')">
             <span>工作台</span>
-            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.workspace }">
+            <el-icon
+              class="collapse-icon"
+              :class="{ collapsed: collapsedSections.workspace }"
+            >
               <ArrowDown />
             </el-icon>
           </div>
-          <div class="nav-items" :class="{ collapsed: collapsedSections.workspace }">
-            <router-link to="/dashboard" class="nav-item" :class="{ active: isActive('/dashboard') }">
+          <div
+            class="nav-items"
+            :class="{ collapsed: collapsedSections.workspace }"
+          >
+            <router-link
+              to="/dashboard"
+              class="nav-item"
+              :class="{ active: isActive('/dashboard') }"
+            >
               <el-icon class="nav-icon"><Odometer /></el-icon>
               <span class="nav-text">仪表盘</span>
             </router-link>
-            <router-link to="/creation-center" class="nav-item" :class="{ active: isActive('/creation-center') }">
+            <router-link
+              to="/creation-center"
+              class="nav-item"
+              :class="{ active: isActive('/creation-center') }"
+            >
               <el-icon class="nav-icon"><EditPen /></el-icon>
               <span class="nav-text">创作中心</span>
             </router-link>
-            <router-link to="/workspace" class="nav-item" :class="{ active: isActive('/workspace') }">
+            <router-link
+              to="/workspace"
+              class="nav-item"
+              :class="{ active: isActive('/workspace') }"
+            >
               <el-icon class="nav-icon"><Aim /></el-icon>
               <span class="nav-text">内容工作台</span>
             </router-link>
-            <router-link to="/content-library" class="nav-item" :class="{ active: isActive('/content-library') }">
+            <router-link
+              to="/content-library"
+              class="nav-item"
+              :class="{ active: isActive('/content-library') }"
+            >
               <el-icon class="nav-icon"><Folder /></el-icon>
               <span class="nav-text">内容库</span>
             </router-link>
@@ -79,45 +195,89 @@
         <div class="nav-section">
           <div class="nav-section-title" @click="toggleSection('seo')">
             <span>SEO 优化</span>
-            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.seo }">
+            <el-icon
+              class="collapse-icon"
+              :class="{ collapsed: collapsedSections.seo }"
+            >
               <ArrowDown />
             </el-icon>
           </div>
           <div class="nav-items" :class="{ collapsed: collapsedSections.seo }">
-            <router-link to="/seo/dashboard" class="nav-item" :class="{ active: isActive('/seo/dashboard') }">
+            <router-link
+              to="/seo/dashboard"
+              class="nav-item"
+              :class="{ active: isActive('/seo/dashboard') }"
+            >
               <el-icon class="nav-icon"><DataLine /></el-icon>
-              <el-tooltip :content="'SEO 仪表盘'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'SEO 仪表盘'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">SEO 仪表盘</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/seo/analyze" class="nav-item" :class="{ active: isActive('/seo/analyze') }">
+            <router-link
+              to="/seo/analyze"
+              class="nav-item"
+              :class="{ active: isActive('/seo/analyze') }"
+            >
               <el-icon class="nav-icon"><Search /></el-icon>
               <span class="nav-text">SEO 分析</span>
             </router-link>
-            <router-link to="/seo/optimize" class="nav-item" :class="{ active: isActive('/seo/optimize') }">
+            <router-link
+              to="/seo/optimize"
+              class="nav-item"
+              :class="{ active: isActive('/seo/optimize') }"
+            >
               <el-icon class="nav-icon"><Operation /></el-icon>
               <span class="nav-text">SEO 优化</span>
             </router-link>
-            <router-link to="/seo/keywords" class="nav-item" :class="{ active: isActive('/seo/keywords') }">
+            <router-link
+              to="/seo/keywords"
+              class="nav-item"
+              :class="{ active: isActive('/seo/keywords') }"
+            >
               <el-icon class="nav-icon"><Key /></el-icon>
               <span class="nav-text">关键词研究</span>
             </router-link>
             <!-- F13：Brief 由关键词研究保存后跳转，归入 SEO 组（QA-1016 BUG-009） -->
-            <router-link to="/seo/briefs" class="nav-item" :class="{ active: isActive('/seo/briefs') }" data-testid="nav-seo-briefs">
+            <router-link
+              to="/seo/briefs"
+              class="nav-item"
+              :class="{ active: isActive('/seo/briefs') }"
+              data-testid="nav-seo-briefs"
+            >
               <el-icon class="nav-icon"><Tickets /></el-icon>
-              <el-tooltip content="GEO Briefs" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                content="GEO Briefs"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO Briefs</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/seo/competitors" class="nav-item" :class="{ active: isActive('/seo/competitors') }">
+            <router-link
+              to="/seo/competitors"
+              class="nav-item"
+              :class="{ active: isActive('/seo/competitors') }"
+            >
               <el-icon class="nav-icon"><User /></el-icon>
               <span class="nav-text">竞品分析</span>
             </router-link>
-            <router-link to="/seo/website-audit" class="nav-item" :class="{ active: isActive('/seo/website-audit') }">
+            <router-link
+              to="/seo/website-audit"
+              class="nav-item"
+              :class="{ active: isActive('/seo/website-audit') }"
+            >
               <el-icon class="nav-icon"><Document /></el-icon>
               <span class="nav-text">网站审计</span>
             </router-link>
-            <router-link to="/seo/technical" class="nav-item" :class="{ active: isActive('/seo/technical') }">
+            <router-link
+              to="/seo/technical"
+              class="nav-item"
+              :class="{ active: isActive('/seo/technical') }"
+            >
               <el-icon class="nav-icon"><Cpu /></el-icon>
               <span class="nav-text">技术 SEO</span>
             </router-link>
@@ -128,83 +288,198 @@
         <div class="nav-section">
           <div class="nav-section-title" @click="toggleSection('geo')">
             <span>GEO 增长</span>
-            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.geo }">
+            <el-icon
+              class="collapse-icon"
+              :class="{ collapsed: collapsedSections.geo }"
+            >
               <ArrowDown />
             </el-icon>
           </div>
           <div class="nav-items" :class="{ collapsed: collapsedSections.geo }">
             <!-- 高频 -->
-            <router-link to="/geo/dashboard" class="nav-item" :class="{ active: isActive('/geo/dashboard') }">
+            <router-link
+              to="/geo/dashboard"
+              class="nav-item"
+              :class="{ active: isActive('/geo/dashboard') }"
+            >
               <el-icon class="nav-icon"><DataLine /></el-icon>
-              <el-tooltip :content="'GEO 仪表盘'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'GEO 仪表盘'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO 仪表盘</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/monitor" class="nav-item" :class="{ active: isActive('/geo/monitor') }">
+            <router-link
+              to="/geo/monitor"
+              class="nav-item"
+              :class="{ active: isActive('/geo/monitor') }"
+            >
               <el-icon class="nav-icon"><Monitor /></el-icon>
-              <el-tooltip :content="'AI 搜索监控'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'AI 搜索监控'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">AI 搜索监控</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/citation-tracker" class="nav-item" :class="{ active: isActive('/geo/citation-tracker') }">
+            <router-link
+              to="/geo/citation-tracker"
+              class="nav-item"
+              :class="{ active: isActive('/geo/citation-tracker') }"
+            >
               <el-icon class="nav-icon"><ChatLineSquare /></el-icon>
-              <el-tooltip :content="'AI 引用追踪'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'AI 引用追踪'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">AI 引用追踪</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/brands" class="nav-item" :class="{ active: isActive('/geo/brands') }">
+            <router-link
+              to="/geo/brands"
+              class="nav-item"
+              :class="{ active: isActive('/geo/brands') }"
+            >
               <el-icon class="nav-icon"><TrendCharts /></el-icon>
-              <el-tooltip :content="'品牌追踪'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'品牌追踪'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">品牌追踪</span>
               </el-tooltip>
             </router-link>
             <!-- 中频 -->
-            <router-link to="/geo/promotion" class="nav-item" :class="{ active: isActive('/geo/promotion') }">
+            <router-link
+              to="/geo/ai-visibility"
+              class="nav-item"
+              :class="{ active: isActive('/geo/ai-visibility') }"
+              data-testid="nav-geo-ai-visibility"
+            >
+              <el-icon class="nav-icon"><DataAnalysis /></el-icon>
+              <el-tooltip
+                :content="'AI 可见度追踪'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">AI 可见度追踪</span>
+              </el-tooltip>
+            </router-link>
+            <router-link
+              to="/geo/promotion"
+              class="nav-item"
+              :class="{ active: isActive('/geo/promotion') }"
+            >
               <el-icon class="nav-icon"><Promotion /></el-icon>
-              <el-tooltip :content="'GEO 推广工作台'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'GEO 推广工作台'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO 推广工作台</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/chat" class="nav-item" :class="{ active: isActive('/geo/chat') }">
+            <router-link
+              to="/geo/chat"
+              class="nav-item"
+              :class="{ active: isActive('/geo/chat') }"
+            >
               <el-icon class="nav-icon"><ChatDotRound /></el-icon>
-              <el-tooltip :content="'GEO 智能助手'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'GEO 智能助手'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO 智能助手</span>
               </el-tooltip>
             </router-link>
             <!-- 低频 -->
-            <router-link to="/geo/site-audit" class="nav-item" :class="{ active: isActive('/geo/site-audit') }">
+            <router-link
+              to="/geo/site-audit"
+              class="nav-item"
+              :class="{ active: isActive('/geo/site-audit') }"
+            >
               <el-icon class="nav-icon"><Search /></el-icon>
-              <el-tooltip :content="'GEO 网站审计'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'GEO 网站审计'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO 网站审计</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/citability" class="nav-item" :class="{ active: isActive('/geo/citability') }">
+            <router-link
+              to="/geo/citability"
+              class="nav-item"
+              :class="{ active: isActive('/geo/citability') }"
+            >
               <el-icon class="nav-icon"><Aim /></el-icon>
-              <el-tooltip :content="'可引用性评分'" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                :content="'可引用性评分'"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">可引用性评分</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/eeat" class="nav-item" :class="{ active: isActive('/geo/eeat') }" data-testid="nav-geo-eeat">
+            <router-link
+              to="/geo/eeat"
+              class="nav-item"
+              :class="{ active: isActive('/geo/eeat') }"
+              data-testid="nav-geo-eeat"
+            >
               <el-icon class="nav-icon"><Medal /></el-icon>
-              <el-tooltip content="E-E-A-T 评估" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                content="E-E-A-T 评估"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">E-E-A-T 评估</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/analyze" class="nav-item" :class="{ active: isActive('/geo/analyze') }">
+            <router-link
+              to="/geo/analyze"
+              class="nav-item"
+              :class="{ active: isActive('/geo/analyze') }"
+            >
               <el-icon class="nav-icon"><Operation /></el-icon>
-              <el-tooltip content="GEO 分析" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                content="GEO 分析"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO 分析</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/optimize" class="nav-item" :class="{ active: isActive('/geo/optimize') }">
+            <router-link
+              to="/geo/optimize"
+              class="nav-item"
+              :class="{ active: isActive('/geo/optimize') }"
+            >
               <el-icon class="nav-icon"><MagicStick /></el-icon>
-              <el-tooltip content="GEO 优化" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                content="GEO 优化"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">GEO 优化</span>
               </el-tooltip>
             </router-link>
-            <router-link to="/geo/schema" class="nav-item" :class="{ active: isActive('/geo/schema') }">
+            <router-link
+              to="/geo/schema"
+              class="nav-item"
+              :class="{ active: isActive('/geo/schema') }"
+            >
               <el-icon class="nav-icon"><DocumentChecked /></el-icon>
-              <el-tooltip content="Schema 生成器" :disabled="appStore.sidebar.opened" placement="right">
+              <el-tooltip
+                content="Schema 生成器"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
                 <span class="nav-text">Schema 生成器</span>
               </el-tooltip>
             </router-link>
@@ -215,30 +490,51 @@
         <div class="nav-section">
           <div class="nav-section-title" @click="toggleSection('system')">
             <span>系统</span>
-            <el-icon class="collapse-icon" :class="{ collapsed: collapsedSections.system }">
+            <el-icon
+              class="collapse-icon"
+              :class="{ collapsed: collapsedSections.system }"
+            >
               <ArrowDown />
             </el-icon>
           </div>
-          <div class="nav-items" :class="{ collapsed: collapsedSections.system }">
-            <router-link to="/settings" class="nav-item" :class="{ active: isActive('/settings') }">
+          <div
+            class="nav-items"
+            :class="{ collapsed: collapsedSections.system }"
+          >
+            <router-link
+              to="/settings"
+              class="nav-item"
+              :class="{ active: isActive('/settings') }"
+            >
               <el-icon class="nav-icon"><Setting /></el-icon>
               <span class="nav-text">系统设置</span>
             </router-link>
-            <router-link to="/messages" class="nav-item" :class="{ active: isActive('/messages') }">
+            <router-link
+              to="/messages"
+              class="nav-item"
+              :class="{ active: isActive('/messages') }"
+            >
               <el-icon class="nav-icon"><Bell /></el-icon>
               <span class="nav-text">消息中心</span>
             </router-link>
-            <router-link to="/brand-profile" class="nav-item" :class="{ active: isActive('/brand-profile') }">
+            <router-link
+              to="/brand-profile"
+              class="nav-item"
+              :class="{ active: isActive('/brand-profile') }"
+            >
               <el-icon class="nav-icon"><PriceTag /></el-icon>
               <span class="nav-text">品牌档案</span>
             </router-link>
-            <router-link to="/profile" class="nav-item" :class="{ active: isActive('/profile') }">
+            <router-link
+              to="/profile"
+              class="nav-item"
+              :class="{ active: isActive('/profile') }"
+            >
               <el-icon class="nav-icon"><User /></el-icon>
               <span class="nav-text">个人资料</span>
             </router-link>
           </div>
         </div>
-
       </nav>
     </el-scrollbar>
 
@@ -278,6 +574,7 @@ import {
   PriceTag,
   Document,
   Cpu,
+  DataAnalysis,
   DocumentChecked,
   ArrowDown,
   ArrowRight,
@@ -465,7 +762,9 @@ function isActive(path: string): boolean {
 .nav-items {
   overflow: hidden;
   max-height: 1000px;
-  transition: max-height 0.3s ease, opacity 0.3s ease;
+  transition:
+    max-height 0.3s ease,
+    opacity 0.3s ease;
   opacity: 1;
 
   &.collapsed {
@@ -500,7 +799,7 @@ function isActive(path: string): boolean {
 
     /* 左侧活动指示条 */
     &::before {
-      content: '';
+      content: "";
       position: absolute;
       left: 0;
       top: 50%;

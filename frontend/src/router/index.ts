@@ -1,4 +1,8 @@
-import { createRouter, createWebHistory, type RouteLocationNormalized } from "vue-router";
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+} from "vue-router";
 // @ts-ignore nprogress 无类型声明
 import NProgress from "nprogress";
 import "nprogress/nprogress.css";
@@ -34,6 +38,9 @@ const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
 const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
 const GeoChat = () => import("@/views/GEO/GEOChat.vue");
 const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
+const GeoAIVisibility = () => import("@/views/GEO/AIVisibilityTracker.vue");
+const GeoAIVisibilityResults = () =>
+  import("@/views/GEO/AIVisibilityResults.vue");
 const GeoCitability = () => import("@/views/GEO/GeoCitability.vue");
 const GeoEEATChecklist = () => import("@/views/GEO/EEATChecklist.vue");
 const GeoSchemaGenerator = () => import("@/views/GEO/SchemaGenerator.vue");
@@ -301,6 +308,26 @@ const routes = [
           icon: "Link",
         },
       },
+      // AI 可见度追踪 · 追踪器配置页
+      {
+        path: "geo/ai-visibility",
+        name: "GeoAIVisibility",
+        component: GeoAIVisibility,
+        meta: {
+          title: "AI 可见度追踪",
+          icon: "DataAnalysis",
+        },
+      },
+      // AI 可见度追踪 · 结果与趋势页
+      {
+        path: "geo/ai-visibility/:trackerId",
+        name: "GeoAIVisibilityResults",
+        component: GeoAIVisibilityResults,
+        meta: {
+          title: "AI 可见度追踪",
+          hideInMenu: true,
+        },
+      },
       // GEO 可引用性评分
       {
         path: "geo/citability",
@@ -477,7 +504,7 @@ router.beforeEach(async (to, from, next) => {
         const result = await userStore.initializeUser();
 
         // 异步初始化失败或未获取到token时，跳转登录页
-        if (result && result.success === false || !userStore.token) {
+        if ((result && result.success === false) || !userStore.token) {
           // 清除可能残留的状态
           if (userStore.token) {
             userStore.resetUser();

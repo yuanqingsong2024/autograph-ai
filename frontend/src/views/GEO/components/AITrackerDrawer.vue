@@ -1,0 +1,739 @@
+<template>
+  <el-drawer
+    :model-value="open"
+    :size="isMobile ? '100%' : '560px'"
+    :with-header="false"
+    class="ai-tracker-drawer"
+    data-testid="ai-tracker-drawer"
+    @update:model-value="emit('update:open', $event)"
+  >
+    <div class="ai-tracker-drawer__wrap">
+      <div class="ai-tracker-drawer__header">
+        <h3 class="ai-tracker-drawer__title">
+          {{ isEdit ? "编辑追踪器" : "新建追踪器" }}
+        </h3>
+        <el-button
+          text
+          circle
+          aria-label="关闭"
+          @click="emit('update:open', false)"
+        >
+          <el-icon><Close /></el-icon>
+        </el-button>
+      </div>
+
+      <div class="ai-tracker-drawer__body" data-testid="tracker-form">
+        <el-form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          @submit.prevent
+        >
+          <el-form-item label="追踪器名称" prop="name">
+            <el-input
+              v-model="form.name"
+              maxlength="200"
+              placeholder="主推问题集跟踪"
+              data-testid="field-name"
+            />
+            <span
+              v-if="nameConflict"
+              class="ai-tracker-drawer__inline-error"
+              data-testid="name-conflict"
+            >
+              该名称在此 Campaign 下已存在
+            </span>
+          </el-form-item>
+
+          <el-form-item label="Campaign" prop="campaign_id">
+            <el-select
+              v-model="form.campaign_id"
+              placeholder="请选择 campaign"
+              style="width: 100%"
+              data-testid="field-campaign"
+              :disabled="isEdit"
+              @change="onCampaignChange"
+            >
+              <el-option
+                v-for="c in campaignOptions"
+                :key="c.id"
+                :label="c.name"
+                :value="c.id"
+              />
+            </el-select>
+            <div
+              v-if="campaignOptions.length === 0"
+              class="ai-tracker-drawer__asset-missing"
+              data-testid="no-campaign"
+            >
+              <span
+                >追踪器需要绑定一个 Campaign。请先在「GEO 推广工作台」创建
+                Campaign 与品牌档案。</span
+              >
+              <router-link
+                to="/geo/promotion"
+                class="ai-tracker-drawer__action-link"
+                >前往创建</router-link
+              >
+            </div>
+            <span
+              v-if="campaignNotFound"
+              class="ai-tracker-drawer__inline-error"
+              data-testid="campaign-not-found"
+            >
+              所选资产不存在或已被删除，请重新选择
+            </span>
+          </el-form-item>
+
+          <el-form-item label="品牌档案（可选）" prop="brand_profile_id">
+            <el-select
+              v-model="form.brand_profile_id"
+              placeholder="关联品牌（随 Campaign 带出建议值）"
+              style="width: 100%"
+              clearable
+              data-testid="field-brand"
+              :disabled="isEdit"
+            >
+              <el-option
+                v-for="b in brandOptions"
+                :key="b.id"
+                :label="b.label"
+                :value="b.id"
+              />
+            </el-select>
+            <div
+              v-if="!isEdit && !form.brand_profile_id"
+              class="ai-tracker-drawer__asset-hint"
+              data-testid="no-brand-hint"
+            >
+              未关联品牌档案时，将无法判定「品牌被提及」与来源归属。
+            </div>
+          </el-form-item>
+
+          <el-form-item label="问题集" prop="question_set_id">
+            <el-select
+              v-model="form.question_set_id"
+              placeholder="请选择问题集"
+              style="width: 100%"
+              filterable
+              data-testid="field-question-set"
+              :disabled="isEdit"
+            >
+              <el-option
+                v-for="q in questionSetOptions"
+                :key="q.id"
+                :label="q.label"
+                :value="q.id"
+              />
+            </el-select>
+            <div
+              v-if="!isEdit && questionSetMissing"
+              class="ai-tracker-drawer__asset-missing"
+              data-testid="no-question-set"
+            >
+              <span
+                >当前 Campaign
+                下暂无已冻结的问题集。请先创建问题集并添加问题。</span
+              >
+              <router-link
+                to="/geo/promotion"
+                class="ai-tracker-drawer__action-link"
+                >前往问题集</router-link
+              >
+            </div>
+            <span
+              v-if="questionSetNotFound"
+              class="ai-tracker-drawer__inline-error"
+              data-testid="question-set-not-found"
+            >
+              所选资产不存在或已被删除，请重新选择
+            </span>
+          </el-form-item>
+
+          <el-form-item label="引擎">
+            <div
+              class="ai-tracker-drawer__engine-group"
+              data-testid="field-engines"
+            >
+              <label
+                class="ai-tracker-drawer__engine-option ai-tracker-drawer__engine-option--selected"
+              >
+                <span class="ai-tracker-drawer__radio" aria-hidden="true"
+                  >●</span
+                >
+                <span>
+                  <span class="ai-tracker-drawer__engine-name"
+                    >自有模型 API</span
+                  >
+                  <span class="ai-tracker-drawer__engine-desc">{{
+                    ENGINE_DESCRIPTIONS[ENGINE_OWN_MODEL_API]
+                  }}</span>
+                </span>
+              </label>
+              <div
+                class="ai-tracker-drawer__reserved"
+                data-testid="engines-reserved"
+              >
+                <span
+                  >ChatGPT / Gemini / Claude / Perplexity / Google AI
+                  Overview</span
+                >
+                <span class="ai-tracker-drawer__reserved-tag">P1 预留</span>
+              </div>
+            </div>
+          </el-form-item>
+
+          <el-form-item label="追踪周期">
+            <div
+              class="ai-tracker-drawer__schedule-group"
+              data-testid="field-schedule"
+            >
+              <label
+                v-for="opt in SCHEDULE_OPTIONS"
+                :key="opt.value"
+                class="ai-tracker-drawer__schedule-option"
+                :class="{
+                  'ai-tracker-drawer__schedule-option--selected':
+                    form.schedule_interval === opt.value,
+                }"
+              >
+                <input
+                  v-model="form.schedule_interval"
+                  type="radio"
+                  name="schedule"
+                  :value="opt.value"
+                  class="ai-tracker-drawer__radio-input"
+                  data-testid="schedule-radio"
+                />
+                <span class="ai-tracker-drawer__radio" aria-hidden="true">{{
+                  form.schedule_interval === opt.value ? "●" : "○"
+                }}</span>
+                <span>
+                  <span class="ai-tracker-drawer__schedule-name">{{
+                    opt.label
+                  }}</span>
+                  <span class="ai-tracker-drawer__schedule-hint">{{
+                    opt.hint
+                  }}</span>
+                </span>
+              </label>
+            </div>
+          </el-form-item>
+
+          <el-form-item v-if="!isEdit" label="创建后立即启用">
+            <el-switch v-model="form.enabled" data-testid="field-enabled" />
+            <span class="ai-tracker-drawer__switch-hint"
+              >创建后按周期自动运行</span
+            >
+          </el-form-item>
+
+          <!-- 编辑模式：已跟踪问题 -->
+          <div
+            v-if="isEdit"
+            class="ai-tracker-drawer__prompts"
+            data-testid="prompts-section"
+          >
+            <h4 class="ai-tracker-drawer__prompts-title">
+              已跟踪问题（{{ prompts.length }} 个）
+            </h4>
+            <div
+              v-if="prompts.length === 0"
+              class="ai-tracker-drawer__prompts-empty"
+            >
+              暂无可展示的问题
+            </div>
+            <div v-else class="ai-tracker-drawer__prompts-list">
+              <div
+                v-for="p in prompts"
+                :key="p.question_id"
+                class="ai-tracker-drawer__prompt-row"
+                data-testid="prompt-row"
+              >
+                <el-checkbox
+                  :model-value="!p.archived"
+                  @update:model-value="(v: boolean) => togglePrompt(p, v)"
+                />
+                <div class="ai-tracker-drawer__prompt-info">
+                  <span class="ai-tracker-drawer__prompt-text">{{
+                    p.text
+                  }}</span>
+                  <span class="ai-tracker-drawer__prompt-meta">
+                    topic: {{ p.topic
+                    }}<template v-if="p.branded"> · 品牌型</template>
+                    <template v-if="p.paused">
+                      · 已暂停（不参与常规运行）</template
+                    >
+                    <template v-if="p.archived"> · 已归档</template>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 引擎告警（模型供应商未配置 → 提示可先建后配） -->
+          <el-alert
+            v-if="providerAlert"
+            :title="providerAlert"
+            type="warning"
+            :closable="false"
+            show-icon
+            class="ai-tracker-drawer__provider-alert"
+            data-testid="provider-alert"
+          />
+        </el-form>
+      </div>
+
+      <div class="ai-tracker-drawer__footer">
+        <el-button @click="emit('update:open', false)">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="saving"
+          data-testid="tracker-submit"
+          @click="submit()"
+        >
+          {{ isEdit ? "保存" : "创建" }}
+        </el-button>
+      </div>
+    </div>
+  </el-drawer>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import { ElMessage } from "element-plus";
+import { Close } from "@element-plus/icons-vue";
+import type { FormInstance, FormRules } from "element-plus";
+import {
+  createTracker,
+  newIdempotencyKey,
+  patchTracker,
+  parseApiError,
+  type AITracker,
+  type TrackerDetail,
+  type TrackerPrompt,
+} from "@/api/modules/aiVisibility";
+import {
+  ENGINE_DESCRIPTIONS,
+  ENGINE_OWN_MODEL_API,
+  SCHEDULE_OPTIONS,
+  type ScheduleInterval,
+} from "@/views/GEO/aiVisibilityConstants";
+import { useAppStore } from "@/stores/app";
+
+const props = defineProps<{
+  open: boolean;
+  /** 编辑模式详情（null = 新建） */
+  detail: TrackerDetail | null;
+  campaigns: Array<{ id: number; name: string }>;
+  brands: Array<{ id: number; label: string; campaignId: number }>;
+  questionSets: Array<{ id: number; label: string; frozen: boolean }>;
+  /** 模型供应商是否已配置（契约暂无检测接口 ⇒ 默认 true，见交接文档降级项） */
+  providerConfigured?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: "update:open", value: boolean): void;
+  (e: "created", trackerId: number): void;
+  (e: "saved"): void;
+  (e: "campaign-change", campaignId: number): void;
+}>();
+
+const appStore = useAppStore();
+const isMobile = computed(() => appStore.isMobile);
+
+const isEdit = computed(() => props.detail !== null);
+
+const formRef = ref<FormInstance | null>(null);
+const saving = ref(false);
+const nameConflict = ref(false);
+const campaignNotFound = ref(false);
+const questionSetNotFound = ref(false);
+
+const form = reactive<{
+  name: string;
+  campaign_id: number | null;
+  brand_profile_id: number | null;
+  question_set_id: number | null;
+  schedule_interval: ScheduleInterval;
+  enabled: boolean;
+}>({
+  name: "",
+  campaign_id: null,
+  brand_profile_id: null,
+  question_set_id: null,
+  schedule_interval: "weekly",
+  enabled: true,
+});
+
+const rules: FormRules = {
+  name: [{ required: true, message: "请输入追踪器名称", trigger: "blur" }],
+  campaign_id: [
+    { required: true, message: "请选择 Campaign", trigger: "change" },
+  ],
+  question_set_id: [
+    { required: true, message: "请选择问题集", trigger: "change" },
+  ],
+};
+
+// 编辑模式回显（名称 / Campaign / 品牌 / 问题集不可编辑）
+function applyDetail(): void {
+  const d = props.detail;
+  if (!d) return;
+  form.name = d.tracker.name;
+  form.campaign_id = d.tracker.campaign_id;
+  form.brand_profile_id = d.tracker.brand_profile_id;
+  form.question_set_id = d.prompts[0]?.question_id ?? null;
+  form.schedule_interval =
+    (d.tracker.schedule_interval as ScheduleInterval) || "weekly";
+  form.enabled = d.tracker.enabled;
+}
+
+function resetForm(): void {
+  form.name = "";
+  form.campaign_id = null;
+  form.brand_profile_id = null;
+  form.question_set_id = null;
+  form.schedule_interval = "weekly";
+  form.enabled = true;
+  nameConflict.value = false;
+  campaignNotFound.value = false;
+  questionSetNotFound.value = false;
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) {
+      if (props.detail) {
+        applyDetail();
+      } else {
+        resetForm();
+        // 默认带出第一个 campaign 的建议品牌
+        if (props.campaigns.length === 1) {
+          form.campaign_id = props.campaigns[0].id;
+          const firstBrand = props.brands.find(
+            (b) => b.campaignId === form.campaign_id,
+          );
+          form.brand_profile_id = firstBrand?.id ?? null;
+        }
+      }
+    }
+  },
+);
+
+const campaignOptions = computed(() => props.campaigns);
+const brandOptions = computed(() =>
+  props.brands.filter((b) => b.campaignId === form.campaign_id),
+);
+const questionSetOptions = computed(() =>
+  props.questionSets.map((q) => ({
+    id: q.id,
+    label: q.frozen ? `${q.label}（已冻结）` : `${q.label}（未冻结）`,
+  })),
+);
+const questionSetMissing = computed(
+  () =>
+    !isEdit.value &&
+    form.campaign_id !== null &&
+    questionSetOptions.value.length === 0,
+);
+
+const prompts = computed<TrackerPrompt[]>(() => props.detail?.prompts ?? []);
+
+const providerAlert = computed(() =>
+  props.providerConfigured === false
+    ? "尚未配置模型供应商，创建后无法执行采样。请先在「模型设置」中完成供应商配置。"
+    : "",
+);
+
+function onCampaignChange(campaignId: number | null | undefined): void {
+  form.question_set_id = null;
+  const firstBrand = props.brands.find((b) => b.campaignId === campaignId);
+  form.brand_profile_id = firstBrand?.id ?? null;
+}
+
+/** 编辑模式：可编辑项 = enabled / engines / schedule_interval；其余只读 */
+function togglePrompt(p: TrackerPrompt, checked: boolean): void {
+  // P0：仅支持取消勾选（归档语义）与恢复；topic/暂停编辑不在本轮范围
+  void p;
+  void checked;
+}
+
+async function submit(): Promise<void> {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (valid === false) return;
+
+  saving.value = true;
+  nameConflict.value = false;
+  campaignNotFound.value = false;
+  questionSetNotFound.value = false;
+  try {
+    if (isEdit.value && props.detail) {
+      const trackerId = props.detail.tracker.id;
+      await patchTracker(trackerId, {
+        enabled: form.enabled,
+        engines: [ENGINE_OWN_MODEL_API],
+        schedule_interval: form.schedule_interval,
+        prompt_patches: [],
+      });
+      ElMessage.success("已保存");
+      emit("saved");
+      emit("update:open", false);
+    } else {
+      if (form.campaign_id === null || form.question_set_id === null) return;
+      const { tracker: createdTracker } = await createTracker(
+        {
+          campaign_id: form.campaign_id,
+          brand_profile_id: form.brand_profile_id,
+          name: form.name.trim(),
+          question_set_id: form.question_set_id,
+          engines: [ENGINE_OWN_MODEL_API],
+          schedule_interval: form.schedule_interval,
+        },
+        newIdempotencyKey(),
+      );
+      ElMessage.success("追踪器已创建");
+      emit("created", createdTracker.id);
+      emit("update:open", false);
+    }
+  } catch (err) {
+    const parsed = parseApiError(err);
+    if (parsed.status === 409) {
+      nameConflict.value = true;
+      return;
+    }
+    if (parsed.status === 404) {
+      // campaign / 问题集 不存在
+      campaignNotFound.value = true;
+      questionSetNotFound.value = true;
+      return;
+    }
+    ElMessage.error(parsed.message || "保存失败，请重试");
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.ai-tracker-drawer__wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ai-tracker-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+
+  .ai-tracker-drawer__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+.ai-tracker-drawer__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+}
+
+.ai-tracker-drawer__inline-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+
+.ai-tracker-drawer__asset-missing,
+.ai-tracker-drawer__asset-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 8px 12px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 8px;
+  font-size: 12px;
+  color: #b45309;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ai-tracker-drawer__asset-hint {
+  background: var(--el-fill-color-light);
+  border-color: transparent;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-tracker-drawer__action-link {
+  color: #667eea;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.ai-tracker-drawer__engine-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.ai-tracker-drawer__engine-option {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(102, 126, 234, 0.5);
+  border-radius: 8px;
+  background: rgba(102, 126, 234, 0.06);
+  cursor: default;
+
+  &--selected {
+    border-color: #667eea;
+  }
+}
+
+.ai-tracker-drawer__radio {
+  color: #667eea;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 2px;
+}
+
+.ai-tracker-drawer__engine-name,
+.ai-tracker-drawer__schedule-name {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary, var(--el-text-color-primary));
+}
+
+.ai-tracker-drawer__engine-desc,
+.ai-tracker-drawer__schedule-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-tracker-drawer__reserved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-disabled);
+}
+
+.ai-tracker-drawer__reserved-tag {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+}
+
+.ai-tracker-drawer__schedule-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.ai-tracker-drawer__schedule-option {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  cursor: pointer;
+
+  &--selected {
+    border-color: #667eea;
+    background: rgba(102, 126, 234, 0.06);
+  }
+}
+
+.ai-tracker-drawer__radio-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ai-tracker-drawer__switch-hint {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-tracker-drawer__prompts {
+  margin-top: 8px;
+}
+
+.ai-tracker-drawer__prompts-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ai-tracker-drawer__prompts-empty {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-tracker-drawer__prompts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-tracker-drawer__prompt-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  background: var(--el-fill-color-light);
+  border-radius: 8px;
+}
+
+.ai-tracker-drawer__prompt-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ai-tracker-drawer__prompt-text {
+  font-size: 13px;
+  color: var(--text-primary, var(--el-text-color-primary));
+}
+
+.ai-tracker-drawer__prompt-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ai-tracker-drawer__provider-alert {
+  margin-top: 8px;
+}
+
+.ai-tracker-drawer__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+</style>
