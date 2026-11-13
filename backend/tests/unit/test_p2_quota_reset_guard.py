@@ -53,6 +53,20 @@ class TestSqliteBranch:
             test_pg_url=None,
         )  # 无异常 = 通过
 
+    def test_ai_visibility_head_allowed(self):
+        """AI Visibility P0 合入后链头（geo_ai_visibility_p0_v1）→ 放行不抛。
+
+        2026-11-13 AI-VIS-B-01 新增迁移 geo_ai_visibility_p0_v1，唯一 head
+        从 unify_generated_content_v1 变为 geo_ai_visibility_p0_v1；守卫判据②
+        随之认识新链头（与 BUG-040 时相同模式）。
+        """
+        check_reset_safety(
+            sqlite_path=_tmp_path(),
+            db_type="sqlite",
+            alembic_version="geo_ai_visibility_p0_v1",
+            test_pg_url=None,
+        )  # 无异常 = 通过
+
     def test_non_test_dir_raises(self):
         """非 ag-pytest- 目录 → 拒绝（守卫①）。"""
         with pytest.raises(RuntimeError, match="ag-pytest-"):
