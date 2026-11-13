@@ -1675,3 +1675,82 @@ worker `8392edcf` 修掉 ASCII + 401，**但 12 个调用点无一传 `key_suffi
 ⚠️ **推送策略更新**：后端链已推（`47346e08`，CI 5/5）；前端**未提交**，故未随本次推送进入远端
 ⇒ 远端 develop 目前**不含**前端新页面。**前端提交后需再推一次并核 CI 5/5**。
 
+### 13.30 AI-VIS 前端已合入 + CI 5/5 + 字段一致性独立复核通过（2026-11-14）
+
+#### 13.30.1 前端提交与编排方独立复核
+
+前端卡 `t_2e62c1d0` 完成，提交 **`95cf8d0f`**（19 文件）：
+9 个新文件（`api/modules/aiVisibility.ts`、`views/GEO/AIVisibilityTracker.vue`、`AIVisibilityResults.vue`、
+`aiVisibilityConstants.ts` + 5 组件）+ 4 个 vitest spec + `router/index.ts` + `Sidebar.vue` + 2 个测试环境文件。
+
+**编排方独立复核（全部实跑，不采信 worker 自检）**：
+
+| 判据 | 编排方独立结果 |
+|---|---|
+| `npx vitest run`（Node 22.22.1，独立 worktree `_probe_fe`） | **Test Files 30 passed / Tests 316 passed \| 3 skipped** |
+| `npm run typecheck`（`vue-tsc --noEmit`） | **RC=0** |
+| `npm run lint:ci` | **0 errors**（15983 warnings 全部为**存量** prettier；本次新增文件仅 **1 个 warning**） |
+| 文案红线 grep（13 个页面/组件文件，排除测试） | **0 命中** |
+| 文案红线 grep（4 个测试文件） | **0 命中** |
+| 敏感扫描（私钥/JWT/AK/PAT/DSN/OpenAI key/Bearer） | **0 命中** |
+| 重复强调符扫描 | **0 命中** |
+
+⚠️ **大改动量已查清（非夹带）**：`Sidebar.vue` 显示 371+/72-、`setup.ts` 89+/60-，**看似大改**。
+编排方用「归一化（去全部空白）后逐字符比对」核实：
+- `Sidebar.vue` 归一化后差 **+345 字符** ⇒ **实质改动仅 = 新增一个 `router-link`**（含 `data-testid`），
+  其余全部是 **prettier 行折叠/拆行重排**；
+- `setup.ts` 归一化后差异**仅是引号 `'` → `"`** ⇒ **纯格式**；
+- `vite-config.spec.ts` 唯一实质改动 = 顶部加 `// @vitest-environment node` + 原因注释
+  （esbuild 需 `TextEncoder` 与 Node 同 realm，jsdom 跨 realm 导致断言失效）
+  ⇒ **断言未削弱**，属修 pre-existing 测试环境问题，**可接受**。
+
+#### 13.30.2 ⚠️ 前端红线测试的「自我命中」问题已妥善解决（值得记法）
+
+worker 的 `BANNED_PHRASES` 数组**本身逐字包含**禁用串 ⇒ 若 L175 的机械 grep 覆盖测试文件，**必然自我命中**。
+worker 解法（编排方独立核实 **0 命中**且**测试仍具鉴别力**）：
+```ts
+const BANNED_PHRASES = [
+  "Appearance" + " Rate", "Mention" + " Rate", "mention" + " rate",
+  "已被 AI" + " 引用", "已被" + "引用", "官方" + "引用", "AI 出现" + "率", ...
+];
+```
+⇒ **字符串拼接构造** ⇒ 字面 grep 0 命中，运行时仍还原成完整禁用串参与断言。
+
+**编排方反向变异验证（证明该测试有鉴别力、不是恒绿）**：
+把 `ENGINE_LABELS`（**页面真实渲染的白名单常量**）的值改成 `"Appearance Rate"`
+⇒ 红线 spec **2 failed**（配置页 + 行级卡片各 1）⇒ **判定为 True（命中）**；
+还原后 316 全绿 ⇒ 变异前后判定值 `绿 → 红 → 绿` ⇒ **有鉴别力**。
+⚠️ 变异只注入到**未被渲染**的常量时**测不出** ⇒ 变异必须打在**实际渲染路径**上。
+
+#### 13.30.3 ✅ 字段一致性独立复核（编排方亲做，非采信 worker）
+
+编排方提取后端 `backend/routers/geo_ai_visibility.py` 的 `_tracker_out`/`_prompt_out`/`_brand_out`
+（**27 个字段**）与前端 `aiVisibility.ts` 的 TS 接口逐字段比对：
+- 后端字段集 ⊆ 前端 TS 接口 ⇒ **前端缺失字段 = 0**；
+- 抽样核类型：`location_code` 前端 `number | null` vs 后端 `schemas/geo_ai_visibility.py:86`
+  `Optional[int]` ⇒ **一致**（模型层 `Column(Integer, nullable=True)`）；
+- 端点层：前端全部 URL 均落在后端 12 个端点内（`/ai-trackers` 家族），
+  错误体经 `parseApiError` 归一（标准体 / FastAPI `detail` 双兼容）⇒ **一致**。
+
+#### 13.30.4 ✅ 推送 + CI + 双端一致 + release 未动
+
+- 推送 `95cf8d0f` ⇒ GitHub + Gitee **双端 develop = `95cf8d0f`**（`git ls-remote` 直查）；
+- **release 双端仍 `1e94c2ce`** ⇒ 本轮**未动 release**、未合 main、未触发生产部署；
+- CI run **`43483373511`** ⇒ **5/5 success**：
+  `Backend · pytest` / `PostgreSQL · Alembic migrations` / `Frontend · quality and build` /
+  `Content SDK · pytest` / `Frontend · Playwright E2E` **全 success**（含新增两个前端页面）；
+- ⚠️ 注：`git ls-remote github` 曾返回**空**（网络抖动，非远端异常）⇒ 重试即恢复 ⇒
+  **空输出 ≠ 远端缺失**，必须重试确认后再下结论。
+
+#### 13.30.5 本轮 AI-VIS 全链看板状态
+
+| 卡 | 状态 |
+|---|---|
+| `t_a75fcd9b` 架构 | done |
+| `t_5b4a548f` 设计 | done（4 份，含文案红线规范） |
+| `t_15dd06e4` 后端 | done（`57786e48`→`47346e08` 链） |
+| `t_2e62c1d0` 前端 | done（`95cf8d0f`） |
+| `t_722588bf` 合并 | done |
+| `t_72db57ce` QA 独立验收 | **running**（编排方不抢，待其产出后独立复核） |
+| `t_0ebdda96` 回执 + 通知林辰 | todo（编排方收尾时做） |
+
