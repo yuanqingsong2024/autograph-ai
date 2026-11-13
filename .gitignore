@@ -146,3 +146,7 @@ frontend/dist-electron
 
 # 性能监控 CI 产物（monitor-performance.js 输出，属于运行产物不是源码）
 frontend/performance-reports/
+
+# 本地 agent worktree 与参考镜像（MIT, every-app/open-seo）—— 禁止入库
+.worktrees/
+workspace/openseo-reference/
