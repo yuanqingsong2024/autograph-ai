@@ -32,6 +32,9 @@ on:
       - 'frontend/package.json'
       - 'frontend/scripts/monitor-performance.js'
       - 'frontend/performance-budget.json'
+      # PERF-LH-FLAKY-01：Lighthouse 采集配置变更（numberOfRuns 等）必须触发门禁，
+      # 否则改了采集口径却无门禁验证 —— 与 push 段保持一致。
+      - 'frontend/.lighthouserc.cjs'
       # PERF-MONITOR-01：同上，push 与 pull_request 两处保持一致
       - 'frontend/public/**'
       - 'frontend/index.html'
