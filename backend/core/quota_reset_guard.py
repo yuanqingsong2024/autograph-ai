@@ -100,8 +100,9 @@ def check_reset_safety(
         )
     # ② alembic_version 不含 p1b_* 且不是 BUG-040 链头（unify_generated_content_v1）→ 历史库 → 禁 DELETE
     # （BUG-040 合入后链头从 p1b_saved_keywords_org_v1 变为 unify_generated_content_v1，
-    #   见合并语义裁决 §1.1；新链头同样视为测试链成员，历史库仍以「不在链上」拒绝）
-    _KNOWN_CHAIN_HEADS = ("unify_generated_content_v1",)
+    #   见合并语义裁决 §1.1；新链头同样视为测试链成员，历史库仍以「不在链上」拒绝。
+    #   AI Visibility P0 合入后链头再次变为 geo_ai_visibility_p0_v1 —— 同步追加。）
+    _KNOWN_CHAIN_HEADS = ("unify_generated_content_v1", "geo_ai_visibility_p0_v1")
     if "p1b_" not in (alembic_version or "") and alembic_version not in _KNOWN_CHAIN_HEADS:
         raise RuntimeError(
             f"reset_quota_engine_for_tests 拒绝删除历史库 {_path}："
