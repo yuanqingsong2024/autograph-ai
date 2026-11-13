@@ -1943,3 +1943,59 @@ QA 卡 `t_72db57ce` 的 worktree 在 `/private/tmp/qa-ai-vis-wt-72db57ce`（第 
 ⇒ 待 QA 完成后由编排方清理（已核独有提交为 0）。
 ⇒ 该约定应写入**worker 卡模板**（本次已在 PERF-LH 卡与 QA 卡面复述，仍未被遵守 ⇒ 说明**必须落到模板/钩子，不能靠卡面文字**）。
 
+### 13.34 AI-VIS P0 全链收口（2026-11-14 06:10）
+
+#### 13.34.1 QA 验收最终结论
+
+QA 卡 `t_72db57ce`（AI-VIS-Q01/Q02，02:42–05:49，**3h07m**）结论：
+
+- **Q-01 §6 P0 12 条全部通过**（0 不通过 / 0 未验）。第 9 条初验判「部分通过」（被 BUG-AIVIS-02 阻断），
+  修复 `3eddf12c` 合入后**浏览器回归通过** ⇒ 判定转为通过。
+- **Q-02 回归全绿**：后端 1454 → **1456 passed / 0 failed**；前端 316 → **320 passed / 3 skipped**；
+  typecheck 0；alembic 单头 `geo_ai_visibility_p0_v1` + 空库 `upgrade head` **EXIT 0**。
+- QA 报告原话：**「全部判据均有实测证据，无假通过；未验项：无」**。
+
+#### 13.34.2 编排方独立复核（不采信自陈）
+
+| 复核项 | 方法 | 结果 |
+|---|---|---|
+| QA 探针可靠性 | 在**修复后**代码的干净 worktree 独立复跑 `probe_aivis_p0.py` | **23/23 PASS** ⇒ QA 判据本身可靠 |
+| BUG-AIVIS-01 修复 | 双向变异（恢复 `matched_cells` 死 key） | pytest **2 failed**（KeyError）⇒ 变异命中 True，已还原 |
+| BUG-AIVIS-02 修复 | 双向变异（撤掉两处 `emit("campaign-change")`） | vitest **2 failed** ⇒ 变异命中 True，已还原 |
+| BUG-AIVIS-01 语义 | 核 `cell_rates` 类型 = `dict[tuple[int,str],dict[str,float]]` | `set(dict)` 取 **cell 键** ⇒ 交集判定语义正确（与 `_metric_out` 一致） |
+| 第 9 条 UI 端到端 | **CDP 真实 Chromium**（非 QA 结论） | 问题集下拉出现「（已冻结）」→ 创建成功 → 列表新增行、状态「启用中」、无报错 |
+| 文案红线 | **AST 解析**后端 3 模块字符串字面量 | 禁词仅在 line 1 模块 docstring（说明性文字）⇒ **字面量零命中** |
+| Lighthouse 判定块 | 从 workflow **原文动态提取**判定块独立跑 | **7/7 PASS**（含我补的边界：恰 50 绿 / 中位 49 红） |
+
+#### 13.34.3 回执与通知
+
+- 回执：`/Users/yuanqingsong/.hermes/shared/handoff/from-lingxiao/receipt-20261113-ai-visibility-p0.md`（**14,155 B**）
+- 通知林辰：**HTTP 200**，runUuid `6d6a44b5-9730-4057-a619-17bfe6a07f70`，脚本 RC=0
+- 回执**逐条**覆盖林辰交接卡「回执请写清」8 项，未用「已完成」一句代替
+- ⚠️ 如实报告**与交接卡的一处口径差异**：L2 标注落 `geo_ai_observations.verification_*` 三态，
+  **不回写 `GEOSamplingResult`**（服务 L8 明确）⇒ 接口口径有、落点不同，已列为需林辰裁定项
+
+#### 13.34.4 最终状态（三端直查，取数时刻 2026-11-14 06:02 +0800）
+
+| 项 | 值 |
+|---|---|
+| develop（本地 / Gitee / GitHub） | `e57e74b0889cc2756bb7c73c588ad5daf269c71a`（**三端一致**） |
+| release（本地 / Gitee / GitHub） | `1e94c2ce4c4cfa6274cda2534564e8e45f8560a1`（**未动**） |
+| CI | run `43515189537` **success**（head `e57e74b0`） |
+| Performance Monitoring | run `43511209307` **success**（head `1cb382c8`） |
+| 文档仓 `feat/saas-pricing-p0` | `c34bab7f`（Gitee + GitHub 一致） |
+| 看板 | **零未完成卡** |
+| worktree | 只剩主仓 + 文档仓 2 个（QA / probe / receipt 三个临时副本均已按判据清理） |
+
+⚠️ **本轮共清理 3 个 worker/编排方临时 worktree**，每次都先核「`git cherry` 独有提交 = 0」
++「落档文件逐个 md5 比对主仓是否已有一致内容」（QA worktree 60 个文件**全部一致**，零遗漏）才删。
+
+#### 13.34.5 仍未闭环（不依赖本轮代码）
+
+1. **生产部署**：本机无任何 Railway 登录态（CLI Unauthorized / vault 空 / GraphQL 403），
+   `frontend/vercel.json` 后端域名仍是**纯占位符**（实测 HTTP 000），`api.autograph.ai` / `backend.autograph.ai` 无 DNS 解析
+   ⇒ 需**用户本人**从 Railway 取得真实后端域名并回填；并请在部署日志确认 **Trigger Branch 是否为 `release`**
+   ⇒ 本轮**未动 release**，故新迁移 `geo_ai_visibility_p0_v1` **尚未在任何生产库执行**（生产五值待用户只读 SQL 核验）
+2. **L2 落点差异**是否需回写 `GEOSamplingResult` ⇒ 需**林辰**回卡裁定
+3. **独立回归**（如需）⇒ 由**林辰**转达，编排方不自行叫叶知
+
