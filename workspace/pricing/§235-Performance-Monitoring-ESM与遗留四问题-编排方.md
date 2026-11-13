@@ -1801,3 +1801,62 @@ const BANNED_PHRASES = [
 属**外部噪音，与 AI-VIS P0 无关**（AI-VIS 走 `own_model_api`，不发 Reddit 请求）。
 ⇒ **不得把 429 当作 AI-VIS 验收失败的证据**（同理：既有 collectors 用例的联网行为不可当判据）。
 
+### 13.32 QA 独立验收发现 2 个真 bug + 编排方双向变异复核（2026-11-14）
+
+#### 13.32.1 ✅ QA 独立验收的价值兑现：**抓到了编排方与前端 worker 都没发现的 bug**
+
+QA 卡 `t_72db57ce`（§6 12 条 + 回归）运行 1.7h，发现 **2 个真缺陷**：
+
+| 编号 | 模块 | 缺陷 | 严重度 | 修法 |
+|---|---|---|---|---|
+| BUG-AIVIS-01 | 后端 | `compute_trend` 的 `comparable` 分支引用 `_trend_period` **不存在的 key `matched_cells`** ⇒ 两期 coverage 均 ≥90% 时必 `KeyError` **500**，`comparison=comparable` 是**死代码路径** | P1 | `70bbf8c8` |
+| BUG-AIVIS-02 | 前端 | `AITrackerDrawer` 的 `campaign-change` 事件**从未被 emit 过任何路径** ⇒ 父组件 `loadQuestionSets` 永不触发 ⇒ 问题集恒空 ⇒ **单 campaign 用户 100% 无法经 UI 创建追踪器** | P1（主流程阻断） | `3eddf12c` |
+
+⚠️ **BUG-AIVIS-02 的实际影响面比卡面更大**：卡面写「单 campaign 自动选中路径」，
+但代码事实是**该事件从未被 emit 过** ⇒ **多 campaign 手动选择路径同样失效**。
+前端 worker 修复时**两条路径一并打通**（自动选中 + 手动重选），并补「编辑模式不 emit」防回归。
+
+⇒ **教训**：前端「事件链」类缺陷，静态 grep 事件名（`@campaign-change` 存在）**看不出来**，
+必须**运行时验证事件真的被发出**。这正是「只做静态核对 ⇒ 假绿」的又一例证。
+
+#### 13.32.2 ✅ 编排方独立复核（不采信 worker 自陈）
+
+在**干净 worktree**（`_probe_bug01`，detached 于 `3eddf12c`）实跑：
+
+| 项目 | 结果 |
+|---|---|
+| 后端 `tests/api/test_ai_visibility_api.py` | **15 passed**（13 → 15，新增 2 个 bug 用例） |
+| 前端 `AIVisibilityTracker.spec.ts` | **12 passed**（含「父组件 loadQuestionSets 链路」运行时断言） |
+| QA 探针 `probe_aivis_p0.py` 独立复跑 | **23/23 PASS**（QA 判据本身可靠） |
+
+**双向变异（判别力证明，均已还原）**：
+
+| 变异 | 结果 |
+|---|---|
+| 后端恢复旧 bug（`matched_cells` 死 key） | pytest **2 failed**（`KeyError`）⇒ 变异命中 True |
+| 前端撤掉两处 `emit("campaign-change", …)` | vitest **2 failed**（10 passed）⇒ 变异命中 True |
+
+**根因语义复核**：`_trend_period` 的 `cell_rates` 类型是 `dict[tuple[int, str], dict[str, float]]`
+⇒ `set(dict)` 取的是 **cell 键**（prompt×engine）⇒ 交集判定语义正确，**与 `_metric_out` 一致**。
+（若 `cell_rates` 是数值 list，`set()` 会退化成「数值相等」误判 —— 故必须核类型而非凭直觉。）
+
+#### 13.32.3 ⚠️ 主仓工作区污染事故（271 文件）—— 已发现并止损
+
+frontend worker 执行 `npm run lint`（= `eslint . --fix`）⇒ **全仓 271 个文件被格式化写盘**
+（`22763 insertions / 16396 deletions`），若任一环节 `git add .` 即污染 develop。
+
+- 编排方 **04:20** 在卡上发污染告警评论，要求：只加单路径、禁 `git add .`、还原纯格式化改动；
+- worker **04:21** 回报：已 `git restore frontend/` 还原，**工作区 0 modified**；
+- 编排方复核：HEAD 仍为 `3eddf12c`（**2 文件干净提交**），`git status --porcelain frontend/` = **0**。
+
+⇒ **两个 bug commit 本身干净**（`3eddf12c` 2 文件 / `70bbf8c8` 2 文件），**污染未入库**。
+⚠️ **教训**：`npm run lint` 是 **`--fix` 写盘**形态 ⇒ **验证只用 `npm run lint:ci`**。
+
+#### 13.32.4 ⚠️ QA 探针的覆盖缺口（非缺陷，但需记录）
+
+独立复跑 QA 探针时做变异（恢复 BUG-AIVIS-01）⇒ 探针仍报 **23/23 PASS** ⇒
+**探针对 `comparable` 分支不敏感**（其 trend 场景走单期 `no_previous` 分支）。
+⇒ 探针可覆盖 §1–§8/§10/§12 的**主路径**，但 **`comparable` / `scope_changed` 两分支的判别力
+在 pytest 而非探针**（pytest 变异已证明 2 failed）。
+⇒ **不构成验收失败**（同一判据已被另一形态覆盖），但记为探针覆盖边界。
+
