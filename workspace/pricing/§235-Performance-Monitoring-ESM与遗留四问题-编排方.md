@@ -1316,3 +1316,99 @@ BUG-040 合入与 release 同步（RELEASE-FF / PUSH / DEPLOY）批次的执行�
 ⚠️ **解锁后重跑时必须同时复核**：OS-02 的 `strategy="topic"` 一条是否仍成立；
 OS-03 需计入 ACP-02 的平台收窄；真值字段与 [源码]/[文档] 级字段必须分开记。
 
+### 13.25 AI-VIS-REQ-01 需求文档落地 + CI 跨日红灯（既存缺陷，非本轮引入）（2026-11-13）
+
+#### 13.25.1 AI-VIS-REQ-01（t_da7301b0）已落地
+
+**路线选择**：用户明确选**路线 A（借鉴功能设计）**，不接 OpenSEO 服务端、不需要 API key、不产生第三方费用。
+（路线 B「接其数据源」不启动 —— 且其底层同为 DataForSEO，长期看「自实现 + 喂自有采集能力」更合理。）
+
+产出：`docs/design/ai-visibility-feature-requirements-2026-11-13.md`（461 行 / 64.6KB，157 表格行、21 条可验证验收项）。
+提交 `53fee989`（cherry-pick 自 pm 的 `1fa0fac7`），GitHub / Gitee / 本地 develop 三端一致；**release 未动**（`1e94c2ce`）。
+
+**编排方独立复核（非采信自检）**：
+| 复核项 | 结果 |
+|---|---|
+| OpenSEO 侧 `.ts` 引用 | 32 引用 / **30 命中**（另 2 个是 Autograph 侧文件名，非缺失）⇒ 无编造 |
+| OpenSEO 行号断言抽查 6 条 | `saveTracker`/`loadAiTrend`/`aiMentionSpans`/`aiPromptIsBranded`/`explore-prompt`/`estimateCost` ⇒ **全中** |
+| Autograph 侧 文件:行 抽查 9 条 | **全中**（含 `model_api.py` L171–175 恒 `brand_mentioned=None`） |
+| 敏感扫描 | 私钥/JWT/DSN/AK/PAT/OpenAI/内网IP/星号 ⇒ **0 命中** |
+
+**⚠️ 该卡纠正了编排方两处基线错误（已订正，以本节为准）**：
+1. **`ai_citation_detector.py` 的 5 平台实现是「桩」** —— `_check_perplexity`/`_check_youcom`/`_check_phind`/
+   `_check_kimi`/`_check_metaso` 函数体均为 `for ... pass`，恒返回 `is_cited=False, citation_count=0`，
+   `details.api_available` 硬编码 `False`；且唯一暴露它的 `POST /api/v1/geo-audit/citations`
+   **已 410 下线**（`ENDPOINT_RETIRED`）。⇒ 编排方先前「已有 5 平台 AI 引用探测」**不成立**。
+2. **自有 MCP 工具是 21 个，不是 27 个** —— AST 解析 `Tool(name=...)` 权威计数 21
+   （rank_tracking 4 + keyword_research 4 + competitor 4 + site_audit 3 + gsc 6），去重后 21。
+
+**关键发现（现状基线）**：我们**不是从零开始** —— 已有「可信 GEO 闭环」骨架
+（`geo_trusted_models.py` 的 `GEOQuestionSet`/`GEOSamplingRun`/`GEOSamplingResult`/`GEOEvidenceAttachment`/
+`GEOMonitoringSchedule`/`GEOReportJob` + `geo_sampling_service`/`geo_metrics_service`（五指标，
+`denominator==0 → value=None, measured=False`）/`geo_monitoring_service` + 三个 worker + 三个采样适配器）。
+**三处实质缺口**：① 真实采样路径 `model_api.py` L171–175 产出 `brand_mentioned/brand_rank/
+has_parseable_citation = None`（解析器未实现，反倒是 provider_stub 返回 True/1）⇒ **字段在、解析未接**；
+② 无结构化来源落表（`AISearchResult.sources` 仅内存字段，无 `ownership` 判定）；
+③ 无「追踪器」产品概念（topic/branded 标记/编辑即归档、engine×market 维度、cell 均权趋势 + coverage 门禁）。
+另：关键词真实指标 `search_volume/difficulty/cpc/competition/intent` 在 `db_models.py` L336–340 **是空列**，
+`keyword_research_service` 从不写入；`difficulty_score` 是自估公式
+（`result_count*0.5 + top_domain_authority*0.3 + top_page_seo_score*0.2`）。
+本机环境与仓库 `.env*` **均无** `DATAFORSEO_API_KEY`/`OPENSEO_API_KEY`/`JINA_READER_API_KEY`。
+
+**功能清单 18 条**，P0 九条（追踪器 CRUD / 采样接通品牌引用解析 / 手动运行 / 结果查询 API /
+答案回看 + 来源落表 `geo_ai_sources` / 趋势 cell 均权 + coverage 门禁 / 定时调度 / 前端配置页 / 前端结果趋势页）。
+**关键取向**：F-02 优先复用**自有** `GEOAISearchAdapter` 提示词解析路径 ⇒ 整个闭环**不依赖付费第三方**。
+
+**语义红线（已立）**：`appearance rate`/`brand mention` **≠** `geo_score` 的 `score`/`grade`；
+`citation/observe` 的 `observed` **≠**「已被某 AI 产品引用」；
+验收标准含硬约束：全链路输出**不得**出现「Appearance Rate / Mention Rate / 已被 AI 引用」等效文案。
+
+#### 13.25.2 ⚠️ CI 跨日红灯（既存缺陷，非本轮引入）
+
+CI run `43432767168`（develop `53fee989`）Backend · pytest **failure**：
+```
+FAILED backend/tests/unit/test_core_eeat_audit.py::test_ship_field_contract
+  AssertionError: assert '2026-11-13' == '2026-11-12'
+= 1 failed, 1437 passed, 7 skipped, 2 xfailed
+```
+
+**根因（编排方已定位）**：`backend/services/core_eeat_audit_service.py` L433
+`observed_date = observed_at or date.today().isoformat()` —— 未显式传参时取**当天**；
+而 `backend/tests/unit/test_core_eeat_audit.py` L40 把常量**硬编码** `OBSERVED_AT = "2026-11-12"`，
+L129 断言 `core["observed_at"] == OBSERVED_AT`，
+而 L112 的 `audit(...)` 调用**未传 `observed_at`** ⇒ **每天午夜后必红**（跨日定时炸弹）。
+引入提交 `5efae3cd`（2026-11-12 16:58:55 +0800）—— 即缺陷当天即成立，2026-11-13 跨日首次转红。
+
+**同款第二处**：`backend/tests/api/test_core_eeat_audit_routes.py` L36 同款常量，
+**当前未在 CI 中变红**（原因待 QA 核实 —— 不得假设它安全）。
+
+**第三处已排除**：`backend/tests/services/test_usage_tracker.py` L55 的 `"2026-08-28"` 是**显式注入**的夹具参数，
+不依赖 `today()` ⇒ 安全。
+
+**处置**：按 Bug 分流规则，先派 QA 复现确认卡 **`t_1ed33adf`**（`BUG-CROSSDAY-01`，只复现+定位，**不改代码**），
+要求：① 权威解释器实跑复现；② 无侵入方式证明「跨日」性质；③ **全仓同类完整清单**；
+④ 判定**该修测试还是修实现**（读 `build_core_eeat`/`.audit(` 的真实调用方，看 `observed_at` 在生产路径上是
+「固定契约值」还是「本应取当天」）。修复由后续卡执行。
+
+#### 13.25.3 副本清理（用户提出）
+
+用户问「为什么本地有那么多副本包，能不能开发完合并后把无用的清理掉」。
+
+**worktree 11 → 3**：删 8 个。判据**不是「看着旧」，而是逐个核独有提交**：
+`git cherry develop <head>` 全为 0 且已并入 develop、工作区仅剩可重建的 venv/node_modules 链接。
+保留 `autograph-pricing`（**+23 独有提交**，文档仓 §235）与 `wt/t_da7301b0`（worker 在用）。
+**本地分支 78 → 14**：删 65 个「已并入 develop 且无独有提交」的；11 个有独有提交的保留。
+
+⚠️ **一处差点看反的地方**：本地 `release` = `aaeac244`，远端 release = `1e94c2ce`，看着像本地更新 ——
+核下来**方向相反**：`aaeac244` 是 `1e94c2ce` 的**祖先**（远端多 1 个提交），本地 release **无独有内容**。
+故 `release` 本体未动，远端 release 仍 `1e94c2ce`，**未推、未合 main**。
+
+**清理中抢救出一处落档缺口**：`BUG040-CONTRACT-01`（`t_7b4966c8`，已 done）的落档
+`contract-契约升级报告.md` **只存在于 worktree `autograph-bug040-be` 的未跟踪区，develop 从未入库**
+（同卡另两份 `bug040-merge-backend`/`bug040-merge-裁决` 都在）。代码面已核无缺口
+（`aaeac244` 的 `EXPECTED_ALEMBIC_VERSION → unify_generated_content_v1` 等已在 develop），
+补入 `docs/handoff/from-lingxiao/bug040-contract-契约升级报告-2026-11-10.md`，提交 `02d7168c`，两端一致。
+
+**顺带补两条 `.gitignore`**（防本地实体被误提交）：`.worktrees/`、`workspace/openseo-reference/`
+（后者是 `every-app/open-seo` MIT 镜像，仅供阅读，禁止入库）。
+
