@@ -218,6 +218,19 @@ def test_f01_create_and_get_tracker(api_client: TestClient) -> None:
     assert tracker["engines"] == ["own_model_api"]
     assert created["created"] == 2
 
+    # V-01 创建路径：不支持的引擎 → 422 + 稳定错误码（与 V-04 更新路径一致）
+    unsupported = api_client.post(
+        "/api/v1/geo-promotion/ai-trackers",
+        json={
+            "campaign_id": ctx["campaign_id"],
+            "name": "不支持的引擎追踪",
+            "question_set_id": ctx["question_set_id"],
+            "engines": ["chatgpt"],
+        },
+    )
+    assert unsupported.status_code == 422
+    assert unsupported.json()["error_code"] == "GEO_AI_VISIBILITY_UNSUPPORTED"
+
     detail = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker['id']}")
     assert detail.status_code == 200
     data = detail.json()["data"]
