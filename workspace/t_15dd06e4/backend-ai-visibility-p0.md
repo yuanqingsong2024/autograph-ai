@@ -2,7 +2,8 @@
 
 > 任务卡：`t_15dd06e4`（AI-VIS-B01/B04）｜执行人：backend｜日期：2026-11-14
 > 设计依据：`workspace/t_a75fcd9b/architecture-ai-visibility-p0.md`（架构方案）+ 配档 `architecture-ai-visibility-p0-schema.md` + 需求 `docs/design/ai-visibility-feature-requirements-2026-11-13.md`
-> 提交：develop @ `489371b5`（含祖先 `57786e48` 主体实现、`85f4c3c8` 守卫同步、后续 7 个修复提交；**未推送远端**，合入卡统一推）
+> 提交：develop 本地 @ `edbb27d1`（本卡提交链 `57786e48` 主体实现 → `85f4c3c8` 守卫同步 → `04857e44` → `8392edcf`/`a8a82f71`/`2d1132ac`/`2c4cbab7`/`ac759c31`/`489371b5` 修复 → `edbb27d1` 交接文档，共 10 个；**未推送远端**，合入卡统一推）
+> 注：`16ce89c6`（其后的 HEAD）为并行跨日修复卡 `t_7935bf04` 的提交，不属于本卡
 
 ---
 
@@ -85,13 +86,11 @@ geo_sampling_worker._process_run
 
 ## 5. 测试结果
 
-**新端点测试**：`backend/tests/api/test_ai_visibility_api.py` → **13 passed**（F-01 CRUD/409/PATCH、F-02/F-03 布尔 brands、F-04 过滤/coverage、F-05 sources/answer/spans、F-06 no_previous + 10/8 incomplete、F-07 enabled=false 不领取、401、跨用户 404、L2 verify 三态、文案红线）
+**新端点测试**：`backend/tests/api/test_ai_visibility_api.py` → **13 passed**（F-01 CRUD/409/PATCH、F-02/F-03 布尔 brands、F-04 过滤/coverage、F-05 sources/answer/spans、F-06 no_previous + 10/8 incomplete、F-07 enabled=false 不领取、401、跨用户 404、L2 verify 三态、文案红线）——最新复跑（`_probe7` = `16ce89c6`，2026-11-14）3.57s 全绿。
 
-**全量回归**：`pytest backend/tests -q` → **1 failed, 1452 passed, 6 skipped, 2 xfailed**（128.81s）
+**全量回归**：`pytest backend/tests -q`（`_probe7` worktree + 主仓 venv，`env -u PYTHONPATH -u VIRTUAL_ENV`）→ **1454 passed, 6 skipped, 2 xfailed, 0 failed**（65.72s）
 
-⚠️ **唯一失败与 AI-VIS 无关**：`tests/unit/test_core_eeat_audit.py::test_ship_field_contract`
-- 根因：`OBSERVED_AT = "2026-11-12"` 硬编码（`test_core_eeat_audit.py:40`），服务端 `core_eeat_audit_service.py:433` 用 `date.today()` → 今天（11-14）返回 2026-11-14 ≠ 期望 11-12。**时间漂移问题，属跨日修复卡 `t_7935bf04` 范围**（其 worktree 并行存在），非本卡改动引起。
-- 本卡**未触碰** `test_core_eeat_audit.py` / `core_eeat_audit_service.py`（遵守编排方边界提醒）。请编排方裁决：将该测试的 `OBSERVED_AT` 改为动态日期（如 `date.today().isoformat()`）或由跨日卡处理。
+> 修订说明：上一版交接写「1 failed / 1452 passed」的跨日漂移失败（`test_core_eeat_audit.py::test_ship_field_contract`），已由并行跨日修复卡 `t_7935bf04`（提交 `1b3141cf` / `16ce89c6`）修复并入 develop；本次复跑全量 **0 failed**。本卡未触碰 `test_core_eeat_audit.py` / `core_eeat_audit_service.py`。
 
 **回归子集（B-04 要求）**：`test_citation_observe_api` / `test_citation_verify_api` / geo 采样相关测试在全量中全部通过（无新增失败）。
 
