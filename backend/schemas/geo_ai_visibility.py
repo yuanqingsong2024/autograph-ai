@@ -41,11 +41,9 @@ class AITrackerCreate(BaseModel):
     def _validate_engines(cls, v: Optional[List[str]]) -> Optional[List[str]]:
         if v is None:
             return v
-        unsupported = [e for e in v if e not in AI_VISIBILITY_SUPPORTED_ENGINES]
-        if unsupported:
-            raise ValueError(
-                f"P0 不支持引擎: {', '.join(unsupported)}（仅支持 own_model_api）"
-            )
+        # ⚠️ 不支持引擎/空列表不在 Pydantic 层拦截：分别由 router 层与
+        # service 层翻译为 GEO_AI_VISIBILITY_UNSUPPORTED（422）与
+        # GEO_AI_TRACKER_INVALID_STATE（409），Pydantic 拦截会丢失错误码。
         return list(dict.fromkeys(v))
 
 
@@ -71,14 +69,9 @@ class AITrackerPatch(BaseModel):
     def _validate_engines(cls, v: Optional[List[str]]) -> Optional[List[str]]:
         if v is None:
             return v
-        # ⚠️ 不在此处拒绝空列表：空 engines 由 service 层翻译为
-        # 409 GEO_AI_TRACKER_INVALID_STATE（架构稿 V-04 口径），
-        # Pydantic 层拦截会变成 422。
-        unsupported = [e for e in v if e not in AI_VISIBILITY_SUPPORTED_ENGINES]
-        if unsupported:
-            raise ValueError(
-                f"P0 不支持引擎: {', '.join(unsupported)}（仅支持 own_model_api）"
-            )
+        # ⚠️ 不支持引擎/空列表不在 Pydantic 层拦截：分别由 router 层与
+        # service 层翻译为 GEO_AI_VISIBILITY_UNSUPPORTED（422）与
+        # GEO_AI_TRACKER_INVALID_STATE（409），Pydantic 拦截会丢失错误码。
         return list(dict.fromkeys(v))
 
 
