@@ -307,3 +307,115 @@ describe("AITrackerDrawer · 新建与 409 冲突处理（验收 P0-2）", () =>
     expect(wrapper.vm.nameConflict).toBe(false);
   });
 });
+
+describe("AITrackerDrawer · 单 Campaign 自动选中补发 campaign-change（BUG-AIVIS-02）", () => {
+  it("单 campaign 打开新建抽屉 → 自动选中 + emit campaign-change(该id)", async () => {
+    const wrapper = shallowMount(AITrackerDrawer, {
+      props: {
+        open: false,
+        detail: null,
+        campaigns: [{ id: 1, name: "品牌出海 2026" }],
+        brands: [{ id: 1, label: "Autograph", campaignId: 1 }],
+        questionSets: [],
+        providerConfigured: true,
+      },
+      global: { stubs: pageStubs },
+    });
+    // 未打开前不自动选中
+    expect(wrapper.vm.form.campaign_id).toBeNull();
+    // 打开 → watch 自动选中唯一 campaign 并补发 campaign-change
+    await wrapper.setProps({ open: true });
+    expect(wrapper.vm.form.campaign_id).toBe(1);
+    expect(wrapper.vm.form.brand_profile_id).toBe(1);
+    const emitted = wrapper.emitted("campaign-change");
+    expect(emitted).toBeTruthy();
+    expect(emitted![0]).toEqual([1]);
+  });
+
+  it("多 campaign 手动重选 → onCampaignChange 补发 campaign-change（回归）", async () => {
+    const wrapper = shallowMount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: [
+          { id: 1, name: "品牌出海 2026" },
+          { id: 2, name: "北美新品 2026" },
+        ],
+        brands: [
+          { id: 1, label: "Autograph", campaignId: 1 },
+          { id: 2, label: "NorthStar", campaignId: 2 },
+        ],
+        questionSets: [],
+        providerConfigured: true,
+      },
+      global: { stubs: pageStubs },
+    });
+    // 多 campaign 不自动选中、不自动 emit
+    expect(wrapper.emitted("campaign-change")).toBeUndefined();
+    // 模拟用户手动重选 campaign 2
+    wrapper.vm.form.campaign_id = 2;
+    wrapper.vm.onCampaignChange(2);
+    expect(wrapper.emitted("campaign-change")![0]).toEqual([2]);
+  });
+
+  it("编辑模式打开不自动选中、不 emit campaign-change", async () => {
+    const wrapper = shallowMount(AITrackerDrawer, {
+      props: {
+        open: false,
+        detail: {
+          tracker: {
+            id: 7,
+            campaign_id: 1,
+            brand_profile_id: 1,
+            name: "主推问题集",
+            engines: ["own_model_api"],
+            schedule_interval: "weekly",
+            enabled: true,
+          },
+          prompts: [],
+        },
+        campaigns: [{ id: 1, name: "品牌出海 2026" }],
+        brands: [{ id: 1, label: "Autograph", campaignId: 1 }],
+        questionSets: [],
+        providerConfigured: true,
+      },
+      global: { stubs: pageStubs },
+    });
+    await wrapper.setProps({ open: true });
+    expect(wrapper.emitted("campaign-change")).toBeUndefined();
+  });
+});
+
+describe("AIVisibilityTracker · campaign-change → loadQuestionSets 链路（BUG-AIVIS-02）", () => {
+  it("抽屉 emit campaign-change → 父组件加载该 campaign 的冻结问题集", async () => {
+    apiMock.listTrackers.mockResolvedValue({
+      trackers: [],
+      total: 0,
+      limit: 100,
+      offset: 0,
+    });
+    trustedMock.listQuestionSets.mockResolvedValue({
+      items: [{ id: 9, name: "QA端到端问题集", status: "frozen" }],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    });
+    const wrapper = shallowMount(AIVisibilityTracker, {
+      global: { stubs: pageStubs },
+    });
+    await flushPromises();
+    // onMounted 已加载 brands/campaigns（单 campaign）
+    expect(wrapper.vm.campaigns).toHaveLength(1);
+    // 模拟抽屉补发 campaign-change（BUG-AIVIS-02 修复点）
+    wrapper.findComponent(AITrackerDrawer).vm.$emit("campaign-change", 1);
+    await flushPromises();
+    expect(trustedMock.listQuestionSets).toHaveBeenCalledTimes(1);
+    expect(trustedMock.listQuestionSets).toHaveBeenCalledWith(1, {
+      limit: 100,
+      offset: 0,
+    });
+    expect(wrapper.vm.questionSets).toEqual([
+      { id: 9, label: "QA端到端问题集", frozen: true },
+    ]);
+  });
+});

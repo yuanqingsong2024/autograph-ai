@@ -411,11 +411,15 @@ watch(
         resetForm();
         // 默认带出第一个 campaign 的建议品牌
         if (props.campaigns.length === 1) {
-          form.campaign_id = props.campaigns[0].id;
+          const autoCampaignId = props.campaigns[0].id;
+          form.campaign_id = autoCampaignId;
           const firstBrand = props.brands.find(
-            (b) => b.campaignId === form.campaign_id,
+            (b) => b.campaignId === autoCampaignId,
           );
           form.brand_profile_id = firstBrand?.id ?? null;
+          // BUG-AIVIS-02：程序化自动选中不会触发 el-select change，
+          // 必须补发 campaign-change，父组件才能 loadQuestionSets
+          emit("campaign-change", autoCampaignId);
         }
       }
     }
@@ -451,6 +455,11 @@ function onCampaignChange(campaignId: number | null | undefined): void {
   form.question_set_id = null;
   const firstBrand = props.brands.find((b) => b.campaignId === campaignId);
   form.brand_profile_id = firstBrand?.id ?? null;
+  // BUG-AIVIS-02：手动重选 campaign 也要补发 campaign-change，
+  // 否则父组件不会加载该 campaign 的问题集（多 campaign 路径同样受影响）
+  if (typeof campaignId === "number") {
+    emit("campaign-change", campaignId);
+  }
 }
 
 /** 编辑模式：可编辑项 = enabled / engines / schedule_interval；其余只读 */
