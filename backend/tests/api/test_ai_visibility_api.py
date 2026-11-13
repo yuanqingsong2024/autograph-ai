@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
@@ -104,6 +105,15 @@ def api_client() -> TestClient:
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_current_user] = lambda: {"id": 1, "username": "owner", "role": "user"}
+    # 隔离：覆盖 get_db，使所有 Depends(get_db)（含 brand/question/sampling 路由的
+    # 真实服务依赖）都使用本测试的内存 session —— 防止写入 db_manager 全局测试库
+    # 造成跨测试数据污染（POST /brands 409「品牌已存在」根因）。
+    from backend.core.database import get_db
+
+    def _override_get_db():
+        yield session
+
+    app.dependency_overrides[get_db] = _override_get_db
     app.state.test_session = session
 
     reset_idempotency()
@@ -118,8 +128,13 @@ def _session_from_client(client: TestClient):
     return client.app.state.test_session
 
 
-def build_brand_and_frozen_set(client: TestClient, *, name: str = "测试品牌", campaign_name: str = "活动", key_suffix: str = "default") -> dict[str, int]:
-    """创建品牌（含官网域名，便于 own/competitor 归类）+ 问题集 + 冻结。"""
+def build_brand_and_frozen_set(client: TestClient, *, name: str = "测试品牌", campaign_name: str = "活动", key_suffix: Optional[str] = None) -> dict[str, int]:
+    """创建品牌（含官网域名，便于 own/competitor 归类）+ 问题集 + 冻结。
+
+    key_suffix 默认自动唯一（uuid），从根上杜绝 Idempotency-Key 跨测试复用。
+    """
+    if not key_suffix:
+        key_suffix = uuid.uuid4().hex[:8]
     brand = client.post(
         "/api/v1/geo-promotion/brands",
         json={"campaign_name": campaign_name, "canonical_name": name, "website_url": "https://brand.com"},
