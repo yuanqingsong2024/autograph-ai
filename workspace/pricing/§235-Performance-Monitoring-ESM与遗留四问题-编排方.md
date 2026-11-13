@@ -1436,8 +1436,11 @@ AI-VIS 新增迁移 `geo_ai_visibility_p0_v1`，链头从 `unify_generated_conte
 ⇒ 新端点测试全变 **13 errors**（`RuntimeError: 拒绝删除历史库 ... 不在已知测试链`）。
 已补提交 **`85f4c3c8`**（未推远端，等 AI-VIS 链合流一起推）。
 
-⚠️ **另记（未擅自改动，留待裁决）**：`p1a_deploy_expectation_check.py` 在判红项下仍 **RC=0**
-（判红不阻断退出码）—— 属门禁自身口径问题。
+✅ **门禁退出码口径已核实（撤回先前一条误判）**：`p1a_deploy_expectation_check.py` 判红时**确实返回 RC=1**
+（编排方直接取 RC、不经管道复跑：把 `EXPECTED_ALEMBIC_VERSION` 改回旧头 ⇒ `❌ head ≠ 期望值` 且 **RC=1**；
+还原后全绿 RC=0）。
+⚠️ 先前记录过「判红仍 RC=0」—— **该结论作废**，成因是**用 `cmd | tail` 取 `$?`**：
+管道下 `$?` 是 `tail` 的退出码，不是被测命令的。**「稳定 ≠ 正确」在此再次应验：门禁一直是对的，是取数方式骗了我。**
 
 #### 13.26.3 ⚠️ 新测试文件的三个真缺陷（非环境问题）
 
@@ -1479,4 +1482,73 @@ L129 断言 `core["observed_at"] == OBSERVED_AT`，而 L113 的 `audit()` **未�
 - worker 为 `85f4c3c8` 的守卫改动补的测试 `test_ai_visibility_head_allowed`，
   经编排方**变异验证有鉴别力**（撤掉新链头 ⇒ 该条自己转红）。
 - QA 复现报告结论与编排方独立复核**完全一致**（修测试不修实现 + 同款潜伏点结论）。
+
+### 13.27 「修好一个 ≠ 修好」—— 跨日修复独立复核通过 + AI-VIS 三层根因收敛（2026-11-14）
+
+#### 13.27.1 跨日修复卡 `t_7935bf04` 已完成并通过编排方独立复核
+
+提交 `1b3141cf`（生产代码**零改动**，仅两个测试文件 +49/-6）。
+worker 修法：unit 6 处 `audit()` 显式传 `observed_at=OBSERVED_AT`（断言与入参自洽，**断言未削弱**）；
+API 侧**新增** `test_audit_without_observed_at_defaults_to_today`（不传参 ⇒ 断言 `== date.today().isoformat()`），
+把「缺省=当前日期」契约**钉死**，同时消除 QA 指出的 P2 潜伏地雷。
+
+**编排方独立复核（不采信 worker 自检）**：
+
+| 判据 | 结果 |
+|---|---|
+| 真实今天实跑（unit + api） | **18 passed + 7 passed = 25 passed** |
+| **冻结 `date.today()` → `2026-12-31`**（编排方自写 `freeze_plugin.py`，非复用 worker 脚本） | **25 passed** |
+| 冻结 `date.today()` → `2026-11-12` | **25 passed** |
+| 后端全量 `pytest backend/tests -q` | **1440 passed / 6 skipped / 2 xfailed**，仅剩 AI-VIS 13 failed |
+
+**双向反向变异（证明新断言有鉴别力，不是恒绿）**：
+- 变异① 生产代码 `observed_date = observed_at or date.today().isoformat()` ⇒ 改为固定 `"2026-01-01"`
+  ⇒ **2 failed**（含新增的 `test_audit_without_observed_at_defaults_to_today`）⇒ 新断言**有鉴别力**；
+- 变异② unit 撤掉 `observed_at=OBSERVED_AT` ⇒ **1 failed**（`test_ship_field_contract`）⇒ unit 侧亦**有鉴别力**。
+⇒ **跨日定时炸弹确认解除**（此前每天午夜必红，现在任意日跑均绿）。
+
+⚠️ **冻结脚本踩坑（记录以免重复）**：不能用「替换整个 `sys.modules['datetime']`」——
+会丢 `datetime.time` ⇒ `sqlalchemy` 直接 `ImportError`（`cannot import name 'time' from 'datetime'`）。
+可行做法：**只替换目标模块里的 `date` 名字绑定**（`_FrozenDate` 子类覆写 `today()`），
+且必须覆盖**服务端模块 + 测试模块两侧**（只冻一侧 ⇒ 断言侧仍取真实当天 ⇒ 假红）。
+
+#### 13.27.2 ⚠️ AI-VIS 测试失败是「三层根因」，逐层剥洋葱
+
+**第一层（夹具）**：中文进 HTTP header ⇒ `UnicodeEncodeError`；幂等键/品牌名/活动名跨测试复用 ⇒ 409。
+worker `8392edcf` 修掉 ASCII + 401，**但 12 个调用点无一传 `key_suffix`** ⇒ 缺陷未修好（编排方实测 11 failed）。
+
+⚠️ **编排方验证「修法 A 单独不够」**：把 `key_suffix` 改为 `None` 时自动 `uuid4()` ⇒ **仍 11 failed**
+⇒ 真正根因是**数据库唯一约束**，不是幂等键：
+`backend/models/geo_trusted_models.py:139` `UniqueConstraint("user_id","canonical_name","locale")`
+（品牌）+ `:107` `UniqueConstraint("user_id","name")`（活动）⇒ 所有测试用同一 `name="测试品牌"` ⇒ 第二条必 409。
+
+⚠️ **修法原则（已反馈）**：用「**默认自动唯一 + 冲突用例显式传固定值**」，
+**不要靠「每个调用点记得传」** —— 后者正是本次缺陷成因，新增测试必漏。
+
+**第二层（测试隔离的更深根因）**：worker `a8a82f71` 找到 **`get_db` override 不生效** ⇒ brand 路由写入
+`db_manager` **全局库**而非测试库 ⇒ 跨测试污染。修后编排方独立复跑：**11 failed → 3 failed**。
+
+**第三层（浮出的生产/夹具真缺陷）**：修完夹具后，剩余 3 条暴露：
+1. `sqlite3.ProgrammingError: Error binding parameter 4: type 'GEOAITrackerPrompt' is not supported`
+   ⇒ **测试夹具 L516** `_ensure_prompts(...)[i]` 把 **ORM 对象**赋给 `prompt_id`（Integer FK）⇒ 应取 `.id`。
+   ⚠️ 生产 `geo_ai_visibility_service.py:509` 写的是 `prompt_id=prompt.id`，**是对的** ⇒ 非生产缺陷。
+2. `assert detail["configured"] is False` ⇒ 实际 `True` ⇒ **须先判定契约真相**（不得为迁就测试改生产）。
+3. `KeyError: 'data'` ⇒ 错误分支响应体结构与成功分支不同。
+
+⚠️ **这正是「修好一个 ≠ 修好」的实证**：前两层是测试夹具，第三层才见真问题 ——
+若只看第一层就交差，会把实现缺陷永久埋进 CI。
+
+#### 13.27.3 ✅ 撤回一条错误结论（门禁退出码）
+
+先前记录「`p1a_deploy_expectation_check.py` 判红仍 RC=0（判红不阻断）」—— **该结论作废**。
+编排方**直接取 RC（不经管道）** 复跑：把 `EXPECTED_ALEMBIC_VERSION` 改回旧头 ⇒
+`❌ head ≠ 期望值` 且 **RC=1**；还原后全绿 RC=0。
+⇒ **门禁一直是对的**，是**取数方式骗了我**：用了 `cmd | tail` ⇒ `$?` 是 `tail` 的退出码。
+**「稳定 ≠ 正确」在此再次应验。**（已把 §235 13.26.2 里那条错误记录改写为撤回声明。）
+
+#### 13.27.4 推送策略（编排方决定）
+
+`85f4c3c8`（守卫同源同步）+ `1b3141cf`（跨日修复）**均已独立复核通过**，但
+**AI-VIS 13 failed 未清零 ⇒ 推上去 CI 仍红** ⇒ **压着不发**，等 `t_15dd06e4` 全绿后**一次性推送**，
+避免把半成品推进远端、避免反复触发红 CI。
 
