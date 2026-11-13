@@ -847,6 +847,211 @@ class GEOReportJob(Base):
 
 
 # =============================================================================
+# AI 可见度追踪（AI Visibility Tracking）P0 —— 2026-11-13 新增
+# =============================================================================
+#
+# 四张新表（geo_ai_trackers / geo_ai_tracker_prompts / geo_ai_observations /
+# geo_ai_sources）对应架构方案（workspace/t_a75fcd9b）§3 的 A-01 数据模型：
+# - 观测行为独立物理表（ADR-001），answer_text 不复制，由 result_id 引用
+# - 判定快照（brand_mentioned/brand_rank/citation_count/parse_quality）写入后
+#   不可变；verification_* 是 L2 人工标注（可变，三态覆盖）
+# - 这些表不加入 GEO_TRUSTED_TABLES（该元组是「设计第 6 节规定的表名」，
+#   历史迁移 bd5a042d4d5c 用其做 downgrade 循环；新表由新迁移自行管理）
+
+# AI Visibility 解析管线版本常量（§4.6）：与 GEOSamplingResult.parser_version 同值来源；
+# 升级提示词/解析逻辑 → v+1，旧行不改（不可变表），新 run 用新版本。
+AI_VISIBILITY_PARSER_VERSION = "ai-visibility-v1"
+
+AI_VISIBILITY_ENGINE_OWN_MODEL_API = "own_model_api"
+AI_VISIBILITY_SCHEDULE_INTERVALS = ("daily", "weekly", "monthly")
+AI_VISIBILITY_OBSERVATION_STATUSES = ("pending", "completed", "failed")
+AI_VISIBILITY_ANSWER_STATUSES = ("answered", "no_answer")
+AI_VISIBILITY_PARSE_QUALITIES = ("structured", "fallback", "unknown", "none")
+AI_VISIBILITY_VERIFICATION_STATUSES = ("unverified", "user_verified", "rejected")
+AI_VISIBILITY_OWNERSHIP_VALUES = ("own", "competitor", "other")
+
+
+class GEOAITracker(Base):
+    """AI 可见度追踪器（表 A）— 可变表，含 updated_at。"""
+
+    __tablename__ = "geo_ai_trackers"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
+    brand_profile_id = Column(Integer, ForeignKey("geo_brand_profiles.id", ondelete="RESTRICT"), nullable=False)
+    name = Column(String(200), nullable=False)
+    engines = Column(JSON, nullable=False)  # {"schema_version": 1, "engines": ["own_model_api"]}
+    location_code = Column(Integer, nullable=True)  # 预留；P0 恒 NULL = 品牌 locale
+    language_code = Column(String(16), nullable=True)  # 预留；P0 恒 NULL
+    schedule_interval = Column(String(16), nullable=False, default="weekly")
+    enabled = Column(Boolean, nullable=False, default=True)
+    next_run_at = Column(DateTime(timezone=True), nullable=True)
+    last_run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="SET NULL"), nullable=True)
+    last_skip_reason = Column(String(64), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "campaign_id", "name", name="uq_ai_tracker_user_campaign_name"),
+        Index("ix_ai_tracker_pickup", "user_id", "enabled", "next_run_at"),
+        CheckConstraint(
+            "schedule_interval IN ('daily', 'weekly', 'monthly')",
+            name="ck_ai_tracker_schedule_interval",
+        ),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    prompts = relationship("GEOAITrackerPrompt", back_populates="tracker", cascade="all, delete-orphan")
+    observations = relationship("GEOAIObservation", back_populates="tracker", cascade="all, delete-orphan")
+
+
+class GEOAITrackerPrompt(Base):
+    """追踪器 × 问题桥接（表 B）— 不复制问题文本，question_hash 保证同一措辞。"""
+
+    __tablename__ = "geo_ai_tracker_prompts"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    tracker_id = Column(Integer, ForeignKey("geo_ai_trackers.id", ondelete="RESTRICT"), nullable=False)
+    question_id = Column(Integer, ForeignKey("geo_questions.id", ondelete="RESTRICT"), nullable=False)
+    topic = Column(String(100), nullable=False, default="General")
+    branded = Column(Boolean, nullable=False, default=False)  # 创建时判定（§6.5），历史行不改
+    paused = Column(Boolean, nullable=False, default=False)
+    archived = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "tracker_id", "question_id", name="uq_ai_tracker_prompt"),
+        Index("ix_ai_tracker_prompt_active", "user_id", "tracker_id", "paused", "archived"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    tracker = relationship("GEOAITracker", back_populates="prompts")
+    question = relationship("GEOQuestion", foreign_keys=[question_id])
+    observations = relationship("GEOAIObservation", back_populates="prompt")
+
+
+class GEOAIObservation(Base):
+    """观测行（表 C）— 独立物理表，一次 prompt × engine × run。
+
+    不可变判定快照（brand_mentioned/brand_rank/citation_count/parse_quality/
+    parser_version）由执行服务写入后不再修改；verification_* 为 L2 人工标注
+    （覆盖后值由读取层合并展示）。
+    """
+
+    __tablename__ = "geo_ai_observations"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    tracker_id = Column(Integer, ForeignKey("geo_ai_trackers.id", ondelete="RESTRICT"), nullable=False)
+    run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="RESTRICT"), nullable=False)
+    prompt_id = Column(Integer, ForeignKey("geo_ai_tracker_prompts.id", ondelete="RESTRICT"), nullable=False)
+    question_id = Column(Integer, ForeignKey("geo_questions.id", ondelete="RESTRICT"), nullable=False)
+    result_id = Column(Integer, ForeignKey("geo_sampling_results.id", ondelete="SET NULL"), nullable=True)
+    engine = Column(String(64), nullable=False, default="own_model_api")
+    status = Column(String(24), nullable=False, default="pending")  # pending/completed/failed
+    answer_status = Column(String(16), nullable=True)  # answered/no_answer（completed 时非空）
+    brand_mentioned = Column(Boolean, nullable=True)  # 判定快照（completed+answered 时布尔）
+    brand_rank = Column(Integer, nullable=True)  # 判定快照；未提及为 NULL
+    citation_count = Column(Integer, nullable=False, default=0)  # 判定快照；sources 中 own 数
+    parse_quality = Column(String(16), nullable=False, default="none")  # structured/fallback/unknown/none
+    parser_version = Column(String(64), nullable=False, default=AI_VISIBILITY_PARSER_VERSION)
+    collected_at = Column(DateTime(timezone=True), nullable=True)
+    error = Column(String(64), nullable=True)  # 稳定错误码；failed 时非空
+    verification_status = Column(String(24), nullable=False, default="unverified")
+    verification_evidence_url = Column(String(1000), nullable=True)
+    verification_note = Column(Text, nullable=True)
+    verification_platform = Column(String(100), nullable=True)
+    verified_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "run_id", "prompt_id", "engine", name="uq_ai_observation_run_prompt_engine"),
+        Index("ix_ai_observation_run_status", "user_id", "run_id", "status"),
+        Index("ix_ai_observation_tracker_time", "user_id", "tracker_id", "collected_at"),
+        CheckConstraint(
+            "status IN ('pending', 'completed', 'failed')",
+            name="ck_ai_observation_status",
+        ),
+        CheckConstraint(
+            "answer_status IS NULL OR answer_status IN ('answered', 'no_answer')",
+            name="ck_ai_observation_answer_status",
+        ),
+        CheckConstraint(
+            "verification_status IN ('unverified', 'user_verified', 'rejected')",
+            name="ck_ai_observation_verification_status",
+        ),
+        CheckConstraint(
+            "parse_quality IN ('structured', 'fallback', 'unknown', 'none')",
+            name="ck_ai_observation_parse_quality",
+        ),
+        CheckConstraint("brand_rank IS NULL OR brand_rank > 0", name="ck_ai_observation_rank"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    tracker = relationship("GEOAITracker", back_populates="observations")
+    run = relationship("GEOSamplingRun", foreign_keys=[run_id])
+    prompt = relationship("GEOAITrackerPrompt", back_populates="observations")
+    question = relationship("GEOQuestion", foreign_keys=[question_id])
+    result = relationship("GEOSamplingResult", foreign_keys=[result_id])
+    sources = relationship("GEOAISource", back_populates="observation", cascade="all, delete-orphan")
+
+
+class GEOAISource(Base):
+    """来源（表 D）— 被引页面，不可变（无 updated_at）。"""
+
+    __tablename__ = "geo_ai_sources"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    observation_id = Column(Integer, ForeignKey("geo_ai_observations.id", ondelete="RESTRICT"), nullable=False)
+    run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="RESTRICT"), nullable=False)
+    url = Column(String(1000), nullable=False)  # 归一化 URL
+    domain = Column(String(253), nullable=False)  # urlparse 提取 hostname（小写、去 www.）
+    title = Column(String(500), nullable=True)  # 模型自报或 NULL
+    position = Column(Integer, nullable=True)  # 模型自报推荐位，1-based；CK NULL 或 >0
+    ownership = Column(String(16), nullable=False, default="other")  # own/competitor/other
+    detected_by = Column(String(16), nullable=False, default="model_report")  # model_report/text_fallback
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "observation_id", "url", name="uq_ai_source_observation_url"),
+        Index("ix_ai_source_observation", "user_id", "observation_id"),
+        Index("ix_ai_source_domain", "user_id", "domain"),
+        Index("ix_ai_source_ownership", "user_id", "ownership"),
+        CheckConstraint("ownership IN ('own', 'competitor', 'other')", name="ck_ai_source_ownership"),
+        CheckConstraint("position IS NULL OR position > 0", name="ck_ai_source_position"),
+    )
+
+    # 关系
+    user = relationship("User", foreign_keys=[user_id])
+    observation = relationship("GEOAIObservation", back_populates="sources")
+    run = relationship("GEOSamplingRun", foreign_keys=[run_id])
+
+
+# =============================================================================
 # 导出
 # =============================================================================
 
@@ -892,4 +1097,16 @@ __all__ = [
     "GEOAuditLog",
     "GEOBrowserCredential",
     "GEOReportJob",
+    "AI_VISIBILITY_PARSER_VERSION",
+    "AI_VISIBILITY_ENGINE_OWN_MODEL_API",
+    "AI_VISIBILITY_SCHEDULE_INTERVALS",
+    "AI_VISIBILITY_OBSERVATION_STATUSES",
+    "AI_VISIBILITY_ANSWER_STATUSES",
+    "AI_VISIBILITY_PARSE_QUALITIES",
+    "AI_VISIBILITY_VERIFICATION_STATUSES",
+    "AI_VISIBILITY_OWNERSHIP_VALUES",
+    "GEOAITracker",
+    "GEOAITrackerPrompt",
+    "GEOAIObservation",
+    "GEOAISource",
 ]

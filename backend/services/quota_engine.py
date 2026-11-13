@@ -125,6 +125,8 @@ class QuotaFeature:
     WEBSITE = "website"
     PUBLISH_DAILY = "publish"
     SEAT = "seat"
+    # AI 可见度追踪采样（2026-11-13 新增；独立配额，禁止复用 eeat_analyze/core_eeat_audit）
+    AI_VISIBILITY_SAMPLE = "ai_visibility_sample"
 
 
 # =============================================================================
@@ -147,6 +149,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "eeat_analyze": 10,
         "agent_chat": 20,        # Agent 智能助手配额
         "core_eeat_audit": 2,    # CORE-EEAT 80 项发布审计（建议初值，以 pricing.json 定稿为准）
+        "ai_visibility_sample": -1,  # AI 可见度追踪采样（-1 不限，与现状采样无强制闸一致；定稿以 pricing.json 为准）
     },
     "pro": {
         "keyword_expand": -1,    # 不限
@@ -160,6 +163,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "eeat_analyze": -1,
         "agent_chat": -1,        # Agent 智能助手不限
         "core_eeat_audit": -1,
+        "ai_visibility_sample": -1,
     },
     "agency": {
         "keyword_expand": -1,
@@ -173,6 +177,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "eeat_analyze": -1,
         "agent_chat": -1,
         "core_eeat_audit": -1,
+        "ai_visibility_sample": -1,
     },
     "enterprise": {
         "keyword_expand": -1,
@@ -186,6 +191,7 @@ _DEFAULT_PLAN_LIMITS: Dict[str, Dict[str, int]] = {
         "eeat_analyze": -1,
         "agent_chat": -1,
         "core_eeat_audit": -1,
+        "ai_visibility_sample": -1,
     },
 }
 

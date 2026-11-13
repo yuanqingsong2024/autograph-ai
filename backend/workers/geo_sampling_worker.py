@@ -76,6 +76,18 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
         logger.error("[sampling-worker] Run %s 无适配器 source_type=%s", run.id, run.source_type)
         return
 
+    # AI 可见度追踪分支（架构方案 §4.3）：config_snapshot.ai_visibility 标记的 run
+    # 走 GeoAIVisibilityService.process_ai_visibility_run —— 复用 GEOAISearchAdapter
+    # 提示词模式解析品牌提及/引用并落观测/来源；普通采样 run 行为不变。
+    snapshot = run.config_snapshot or {}
+    if snapshot.get("ai_visibility"):
+        from backend.services.geo_ai_visibility_service import GeoAIVisibilityService
+
+        logger.info("[sampling-worker] Run %s 为 AI Visibility 追踪 run，走新分支", run.id)
+        ai_service = GeoAIVisibilityService(db)
+        ai_service.process_ai_visibility_run(service, run)
+        return
+
     questions = (
         db.query(GEOQuestion)
         .filter(

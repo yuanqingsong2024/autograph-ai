@@ -60,6 +60,13 @@ class GEOErrorCode:
     CORE_EEAT_UNDECIDED = "GEO_CORE_EEAT_UNDECIDED"
     # 审计 API 在 runtime 不可用时随 200+core_eeat（NOT_SCORED/BLOCKED）落库返回
     CORE_EEAT_RUNTIME_UNAVAILABLE = "GEO_CORE_EEAT_RUNTIME_UNAVAILABLE"
+    # ── AI 可见度追踪（AI Visibility Tracking，2026-11-13 新增）──
+    AI_TRACKER_CONFLICT = "GEO_AI_TRACKER_CONFLICT"                  # 409 同 campaign 重名 / prompt 重复绑定
+    AI_TRACKER_NOT_CONFIGURED = "GEO_AI_TRACKER_NOT_CONFIGURED"      # 409 无 active prompts / engines 空即发起 run
+    AI_TRACKER_RUN_IN_PROGRESS = "GEO_AI_TRACKER_RUN_IN_PROGRESS"    # 409 已有 queued/running run
+    AI_TRACKER_INVALID_STATE = "GEO_AI_TRACKER_INVALID_STATE"        # 409 其余状态机冲突（如 engines 置空）
+    AI_VISIBILITY_UNSUPPORTED = "GEO_AI_VISIBILITY_UNSUPPORTED"      # 422 engines/location/language 用了 P0 不支持枚举
+    AI_OBSERVATION_INVALID = "GEO_AI_OBSERVATION_INVALID"            # 422 L2 标注状态非法 / user_verified 缺证据
 
 
 # =============================================================================
