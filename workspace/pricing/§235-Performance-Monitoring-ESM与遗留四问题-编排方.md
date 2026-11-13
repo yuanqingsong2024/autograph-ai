@@ -1610,3 +1610,68 @@ worker `8392edcf` 修掉 ASCII + 401，**但 12 个调用点无一传 `key_suffi
 ⚠️ **最后一层的价值**：前两层全是夹具缺陷，**第三层才见真问题**（schema/路由冲突）。
 只看第一层就交差，会把「错误码契约不成立」永久埋进 CI。
 
+### 13.29 AI-VIS 后端链已合入 develop + CI 5/5 绿 + 跨日红灯彻底消除（2026-11-14）
+
+#### 13.29.1 ✅ 跨日修复收口（编排方亲手 cherry-pick，worker 分支未自动回流）
+
+⚠️ **发现**：`1b3141cf`（跨日修复）**只存在于 `wt/t_7935bf04` worktree 分支**，**不在 develop 上**
+（`git merge-base 1b3141cf develop` = `85f4c3c8`，且 `merge-base --is-ancestor` ⇒ **不是祖先**）。
+⇒ 若只看 `develop` 提交链，会误判「跨日修复已合入」；实际后端全量仍 1 failed。
+
+编排方核无冲突（`git merge-tree` 冲突标记 **0**）⇒ **cherry-pick** 到 develop ⇒ **`16ce89c6`**。
+⇒ 后端全量独立复跑：**1454 passed / 6 skipped / 2 xfailed / 0 failed**。
+
+#### 13.29.2 ⚠️ AI-VIS 测试三层根因最终收敛（编排方每步独立实跑）
+
+| 提交 | 编排方独立实跑 | 关键内容 |
+|---|---|---|
+| `8392edcf` | 13 → **11 failed** | ASCII 幂等键 + 401 用例；⚠️ `key_suffix` 未被 12 个调用点使用 ⇒ 缺陷 2 未修好 |
+| `a8a82f71` | 11 → **3 failed** | `get_db` override 不生效 ⇒ brand 路由写 `db_manager` 全局库（跨测试污染） |
+| `2d1132ac` | — | 补 `GET /ai-trackers/{id}/runs/{run_id}` 运行详情端点 |
+| `2c4cbab7` | 3 → **1 failed** | 空 engines 由 Pydantic 层挪到 service 层 ⇒ 409 `GEO_AI_TRACKER_INVALID_STATE` 生效 |
+| `ac759c31` | — | **engines 校验下沉到 router/service**（裁定修法 A：Pydantic 只去重不拒绝） |
+| `489371b5` | — | 补「V-01 创建路径 unsupported engine ⇒ 422 `GEO_AI_VISIBILITY_UNSUPPORTED`」**正向断言** |
+| `edbb27d1` / `47346e08` | **13 passed** | 后端交接文档 + 回归数字修订 |
+
+⇒ **最终 `pytest backend/tests/api/test_ai_visibility_api.py -q` = 13 passed**，
+`pytest backend/tests -q` = **1454 passed / 0 failed**（编排方独立复跑，非采信自检）。
+
+#### 13.29.3 ✅ develop 推送 + CI 5/5 全绿 + 双端一致
+
+- 推送 13 个提交（`53fee989..47346e08`）⇒ GitHub + Gitee **双端 develop = `47346e08`**（`git ls-remote` 直查）；
+- **release 未动**（双端仍 `1e94c2ce`）⇒ 未误触发生产部署；
+- CI run **`43476320065`** ⇒ **5/5 success**：
+  `Backend · pytest` / `Frontend · Playwright E2E` / `Content SDK · pytest` /
+  `Frontend · quality and build` / `PostgreSQL · Alembic migrations` **全 success**。
+- ⇒ **CI 跨日红灯（run `43432767168`）已彻底消除**。
+
+#### 13.29.4 前端卡并行推进中（编排方独立静态核验已完成三项）
+
+前端卡 `t_2e62c1d0`（frontend，running）产出 9 个新文件 + 4 个 vitest spec：
+`api/modules/aiVisibility.ts`、`views/GEO/AIVisibilityTracker.vue`、`AIVisibilityResults.vue`、
+`aiVisibilityConstants.ts` + 5 个组件（Drawer/Card/Panel/Chart/AnswerDrawer）+ 4 个 spec。
+
+**编排方独立静态核验（不等 worker 自检）**：
+1. ✅ **文案红线**：按设计稿 L175 禁用词表全量 grep ⇒ 唯一命中在 `aiVisibilityConstants.ts` 的**文件头注释**
+   （声明「哪些禁用」）⇒ 语义合规，但**会撞 L175 的机械 grep 验收** ⇒ 已反馈，建议改写注释措辞
+   （**不逐字写出被禁字符串**）或移出文件。
+   ⚠️ 另核：「提及率 / 引用率」**中文**是设计稿 **L54 明确白名单**（趋势图例）⇒ **合规**；
+   禁的是**英文** `Mention Rate` / `Appearance Rate`（L70）。
+2. ✅ **零重复强调符（单颗星号）**（9 个前端文件全扫）。
+3. ✅ **契约字段对齐**：前端 `AITracker.location_code: number | null` vs 后端
+   `schemas/geo_ai_visibility.py:86` `Optional[int]` ⇒ **一致**（编排方核后端模型
+   `location_code = Column(Integer, nullable=True)`）。
+4. ✅ **错误体兼容**：前端 `parseApiError` 实现「先取 `error_code`，取不到退化到 `detail[0].msg` / `message`」
+   ⇒ **正是**编排方在契约补充里提出的稳健性要求。
+5. ✅ **路由/Sidebar 改动为增量**：新增 `/geo/ai-visibility` 与 `/geo/ai-visibility/:trackerId`
+   （`hideInMenu: true`）+ Sidebar 一个 `router-link` ⇒ **不破坏既有路由**。
+
+⚠️ **前端红线测试的自我命中（待其收尾时核）**：`aiVisibilityCopyRules.spec.ts` 的
+`BANNED_PHRASES` 数组**本身就逐字包含** `已被 AI 引用` / `Appearance Rate` 等禁用串
+⇒ 若 L175 的机械 grep 覆盖「相关文案常量 + 测试」，**该 spec 也会命中**。
+⇒ 收口时需与设计稿/PM 确认 grep 范围（**建议**：红线 grep 范围 = **页面组件 + 文案常量**，
+**不含**测试用例的禁用词枚举 —— 否则测试自身必然命中）。
+
+⚠️ **推送策略更新**：后端链已推（`47346e08`，CI 5/5）；前端**未提交**，故未随本次推送进入远端
+⇒ 远端 develop 目前**不含**前端新页面。**前端提交后需再推一次并核 CI 5/5**。
+
