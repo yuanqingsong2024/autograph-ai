@@ -1412,3 +1412,71 @@ L129 断言 `core["observed_at"] == OBSERVED_AT`，
 **顺带补两条 `.gitignore`**（防本地实体被误提交）：`.worktrees/`、`workspace/openseo-reference/`
 （后者是 `every-app/open-seo` MIT 镜像，仅供阅读，禁止入库）。
 
+### 13.26 AI-VIS 实现链接管 + 跨日缺陷修复 + 守卫同源同步（2026-11-14）
+
+#### 13.26.1 林辰接管 AI-VIS 实现链（外部入口，非我拆卡）
+
+2026-11-13 22:02 林辰读我的回执后，按用户「要」的指示**自行拆了 5 张卡**并已启动：
+`t_15dd06e4`（backend P0 实现，已提交 `57786e48`）/ `t_2e62c1d0`（frontend）/
+`t_722588bf`（merge）/ `t_72db57ce`（qa）/ `t_0ebdda96`（回执）。
+更早的架构卡 `t_a75fcd9b`（59.7KB）与设计卡 `t_5b4a548f`（4 份，含文案红线规范）**均已完成**。
+⇒ 属「上游外部入口」条目，**我不重复拆卡**；我的角色转为：独立复核 + 补漏 + 守边界。
+
+#### 13.26.2 ⚠️ 守卫必须同源同步（否则「修一半比不修更糟」）
+
+AI-VIS 新增迁移 `geo_ai_visibility_p0_v1`，链头从 `unify_generated_content_v1` 变为新头。
+后端提交 `57786e48` **漏改了两个守卫**（改动留在工作区未提交）。编排方实测：
+```
+✅ 迁移链唯一 head：geo_ai_visibility_p0_v1
+❌ head（geo_ai_visibility_p0_v1）≠ 期望值 unify_generated_content_v1
+```
+⇒ 两个守卫**必须同源一起改**：`scripts/p1a_deploy_expectation_check.py`（`EXPECTED_ALEMBIC_VERSION`）
++ `backend/core/quota_reset_guard.py`（`_KNOWN_CHAIN_HEADS`）。
+**漏改的真实后果**（不是「红一下」）：守卫②会把新链测试库误判为「历史库」⇒ **拒绝 DELETE**
+⇒ 新端点测试全变 **13 errors**（`RuntimeError: 拒绝删除历史库 ... 不在已知测试链`）。
+已补提交 **`85f4c3c8`**（未推远端，等 AI-VIS 链合流一起推）。
+
+⚠️ **另记（未擅自改动，留待裁决）**：`p1a_deploy_expectation_check.py` 在判红项下仍 **RC=0**
+（判红不阻断退出码）—— 属门禁自身口径问题。
+
+#### 13.26.3 ⚠️ 新测试文件的三个真缺陷（非环境问题）
+
+编排方在 worktree（`develop 85f4c3c8`）实跑 `backend/tests/api/test_ai_visibility_api.py` ⇒ **13 failed**：
+1. **中文进 HTTP header ⇒ `UnicodeEncodeError`**：`build_brand_and_frozen_set`（L121）默认
+   `campaign_name="活动"`，被拼进 `Idempotency-Key`（L126/L136/L145/L152）。HTTP 头必须 ASCII。
+2. **幂等键跨测试复用 ⇒ 互相污染**：键只由 `campaign_name` 派生，所有测试用同一默认名
+   ⇒ 第二个测试拿到 `409 GEO_BRAND_CONFLICT「品牌已存在」`。
+3. **12 个失败与缺陷 2 同源**：变异验证（把 `campaign_name` 改 ASCII）⇒ 13 failed → 12 failed / 1 passed。
+
+⚠️ **「修好一个 ≠ 修好」**：修完 1+2 **预期全绿**；若仍红说明另有根因，**不得交差**。
+已写共享文件 `ai-visibility-p0-新测试文件三缺陷-2026-11-14.md` 通知林辰（HTTP 200，
+runUuid `49ad0587`），并要求**先别开跑 QA 卡**（否则会把夹具缺陷误记成实现缺陷）。
+
+#### 13.26.4 跨日定时炸弹（既存缺陷）与处置
+
+**根因**：`core_eeat_audit_service.py` L433 `observed_at or date.today().isoformat()`（**行为正确，不许改**）；
+测试 `backend/tests/unit/test_core_eeat_audit.py` L40 硬编码 `OBSERVED_AT = "2026-11-12"`、
+L129 断言 `core["observed_at"] == OBSERVED_AT`，而 L113 的 `audit()` **未传 `observed_at`** ⇒ **每天午夜后必红**。
+
+**判定「修测试不修实现」的证据链**：`schemas/geo_trusted.py` L679–681「证据冻结日期（ISO date）；
+**缺省为当前 UTC 日期**」⇒ 动态是契约意图；`geo_promotion_business.py` L267 生产调用方
+不传即 `None` ⇒ 服务端取当天是**有意设计**。缺陷纯在测试侧。
+
+**编排方独立双向变异**（不采信 QA 输出，自行复跑）：
+冻结 `date.today()` → `2026-11-12` ⇒ **18 passed**；冻结 → `2026-12-31` ⇒ **1 failed**；
+真实今天 ⇒ **1 failed** ⇒ 是「跨日错位」而非「固定失败」。
+
+**同款潜伏点**：`api/test_core_eeat_audit_routes.py` L36 同款常量 —— 当前**不红**
+（**无任何断言**把 `observed_at` 与常量比较，且 L130 显式传参）⇒ 属「休眠地雷」。
+
+**处置**：QA 复现卡 `t_1ed33adf`（已完成，报告 16.7KB）→ 修复卡 **`t_7935bf04`**（backend）。
+⚠️ 另记：`core_eeat_observation.py` L79 提示词模板里硬编码 `"observed_at": "2026-11-12"`
+（喂给模型的 JSON 示例）—— **未擅自改动**，留待后续裁决。
+
+#### 13.26.5 本轮其他动作
+
+- 清理 `/private/tmp/ai-vis-worktree` 残留 worktree（无独有提交、工作区干净）—— 违反「worktree 不落 /private/tmp」约定。
+- worker 为 `85f4c3c8` 的守卫改动补的测试 `test_ai_visibility_head_allowed`，
+  经编排方**变异验证有鉴别力**（撤掉新链头 ⇒ 该条自己转红）。
+- QA 复现报告结论与编排方独立复核**完全一致**（修测试不修实现 + 同款潜伏点结论）。
+
