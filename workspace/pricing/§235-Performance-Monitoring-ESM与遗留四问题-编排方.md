@@ -1257,7 +1257,7 @@ BUG-040 合入与 release 同步（RELEASE-FF / PUSH / DEPLOY）批次的执行�
 
 ### 13.24 OpenSEO Phase 1 结单（t_b690ae0a）· 独立复核 + 归档说明补入（2026-11-13）
 
-**背景**：`t_b690ae0a` 是看板最后一���张挂着的卡。状态 `blocked` 的真实原因**不是业务阻塞**，
+**背景**：`t_b690ae0a` 是看板最后一张挂着的卡。状态 `blocked` 的真实原因**不是业务阻塞**，
 而是 **worker 进程崩溃残留**：run #33 `exit 1`、run #35 `exit 130`，两次均为 `Gateway disconnected`，
 `consecutive_failures=2 / failure_limit=2` ⇒ `gave_up`。
 ⚠️ 崩溃发生时**分解产物已全部落盘且完好**（4 张子卡全部 done、终态报告已产出）⇒ 按编排纪律
@@ -1859,4 +1859,87 @@ frontend worker 执行 `npm run lint`（= `eslint . --fix`）⇒ **全仓 271 �
 ⇒ 探针可覆盖 §1–§8/§10/§12 的**主路径**，但 **`comparable` / `scope_changed` 两分支的判别力
 在 pytest 而非探针**（pytest 变异已证明 2 failed）。
 ⇒ **不构成验收失败**（同一判据已被另一形态覆盖），但记为探针覆盖边界。
+
+### 13.33 编排方浏览器端独立复验第 9 条（BUG-AIVIS-02 修复后）+ Lighthouse 抖动根因定位（2026-11-14）
+
+#### 13.33.1 ✅ 编排方真实浏览器端到端复验：第 9 条「UI 新建」路径已打通
+
+编排方**不用 QA 的结论**，自行用 CDP 驱动真实 Chromium（登录 `demo2026`，dev 环境后端 8488 + 前端 8455，
+两者均确认跑的是**主仓** `/Volumes/software/new-code/autograph.ai` HEAD `1cb382c8`，含修复）：
+
+| 步骤 | 实测结果 |
+|---|---|
+| 打开 `/geo/ai-visibility` | 列表正常加载（共 2 个既有 tracker） |
+| 点「新建追踪器」 | 抽屉打开；**Campaign 自动选中**「QA端到端活动17787f」、**品牌档案自动带出**「QA端到端品牌17787f」 |
+| 问题集下拉 | **成功加载出选项**「QA端到端问题集17787f（已冻结）」⇒ 修复前此处为「当前 Campaign 下暂无已冻结的问题集」 |
+| 填名称「编排方复测追踪器5432」+ 选问题集 | 表单可提交 |
+| 点「创建」 | 弹「追踪器已创建 / 将消耗模型配额」，列表**新增该 tracker**，总数变为 **3 个**，状态「启用中」 |
+| 截图复核 | 列表含新行、状态启用中、**无报错/无空态** |
+
+⇒ **BUG-AIVIS-02 的主流程阻断已解除**，第 9 条的 UI 新建路径不再阻断。
+（QA 的结论仍由 QA 自己出；此处是编排方**独立第三方**复验，不替代 QA 判定。）
+
+#### 13.33.2 ⚠️ Lighthouse 门禁误红的根因定位（编排方读 artifact 逐项对比得出）
+
+现象：Performance Monitoring 在 `95cf8d0f` 失败（`Performance score below threshold (50)`，实测 **49**），
+下一个 head `3eddf12c`（仅多 2 个小文件 + 后端修复）同页面 **78**。
+
+编排方下载两次 run 的 `lighthouse-reports/lighthouse.report.json` **逐项对比**：
+
+| 指标 | 43483373310（红） | 43505076274（绿） |
+|---|---|---|
+| performance score | **0.49** | **0.78** |
+| first-contentful-paint | 2.8 s | 2.8 s（**完全相同**） |
+| largest-contentful-paint | 3.6 s | 3.8 s |
+| **total-blocking-time** | **2,490 ms** | **260 ms** |
+| cumulative-layout-shift | 0 | 0 |
+| **speed-index** | **7.6 s** | **3.8 s** |
+
+⇒ FCP 相同 ⇒ **同一份 bundle、同一页面**；差异**全部落在 TBT / speed-index** ⇒ **CI runner CPU 争用型抖动**，
+**不是代码回归**。
+⇒ 旁证：AI-VIS 两页在 `frontend/src/router/index.ts:41-43` 均为 `import()` **动态懒加载** ⇒ 不进首页 bundle。
+⇒ 历史 6 次 Performance run 全绿、首次失败恰落在 AI-VIS 合入那次 ⇒ **时间相关性 ≠ 因果**（极易误判为性能回归）。
+
+**修复（`57ec4b76`）**：`numberOfRuns: 1 → 3`；判定改为读 `.lighthouseci/lhr-*.json`（collect 产物，3 份齐全）
+取 **中位数** 与 `THRESHOLD=50` 比较。
+⚠️ worker 实跑发现的关键坑：`lhci` 的 **filesystem upload 多 run 互相覆盖只剩 1 份 report**（只 `manifest.json` 里有全部 summary），
+故判定**必须读 collect 产物**而非 upload 目录。
+
+**编排方独立复核**（从 workflow **原文动态提取**判定块，非复制粘贴）：
+
+| 场景 | 期望 | 实测 |
+|---|---|---|
+| 一次低分 49 + 两次高分 78/80 | 绿 | 绿（中位 78）✅ |
+| 三次均低 45/48/49 | 红 | 红（中位 48）✅ |
+| 偶数四份 49/78/80/81 | 绿 | 绿（中位 79）✅ |
+| 单次低分 49 | 红 | 红 ✅ |
+| 零份 report | 红 | 红 ✅ |
+| 恰好 50 | 绿 | 绿 ✅（编排方补） |
+| 49/50/51（中位 50） | 绿 | 绿 ✅（编排方补） |
+| 中位恰 49 | 红 | 红 ✅（编排方补） |
+
+⚠️ **浮点边界核验**：`jq '.categories.performance.score * 100'` 对 `0.58` 输出 `57.99999999999999`（浮点噪声），
+但 `0.5 → 50` **精确**（0.5 是二进制精确值）⇒ **阈值 50 的边界判定不受噪声影响**（已实测中位 50 绿 / 49 红）。
+
+**CI 真实生效验证**（run `43511209307`，head `1cb382c8`）：
+```
+Scores from 3 runs: 54 80 80
+Median performance score: 80
+Median performance score OK (threshold 50)
+```
+⚠️ **该数据本身即证明改动必要**：3 次测量 **54 / 80 / 80**，波动幅度 **26 分**；
+旧的单次测量若首次落在 49 即误红。
+
+#### 13.33.3 ✅ 编排方补对称项：`pull_request` 段 paths 缺 `frontend/.lighthouserc.cjs`
+
+worker 遗留待裁定项属实：push 段 paths 含该文件、**pull_request 段缺失**
+⇒ 改 Lighthouse 采集配置的 PR **不会触发** Performance 门禁（改完采集口径却无门禁验证）。
+编排方按 PERF-MONITOR-01 的 push/PR **同源原则**补齐，提交 `1cb382c8`。
+复核：两段 paths 补齐后**完全一致**（push 10 条 / pr 10 条，差集为空）；YAML 解析通过。
+
+#### 13.33.4 ⚠️ 本轮再次发生「worktree 落 /private/tmp」
+
+QA 卡 `t_72db57ce` 的 worktree 在 `/private/tmp/qa-ai-vis-wt-72db57ce`（第 2 次违反约定）。
+⇒ 待 QA 完成后由编排方清理（已核独有提交为 0）。
+⇒ 该约定应写入**worker 卡模板**（本次已在 PERF-LH 卡与 QA 卡面复述，仍未被遵守 ⇒ 说明**必须落到模板/钩子，不能靠卡面文字**）。
 
