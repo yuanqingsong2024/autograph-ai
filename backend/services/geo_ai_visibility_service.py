@@ -959,7 +959,10 @@ class GeoAIVisibilityService:
             previous_ok = self._coverage_complete(previous_period)
             if not current_ok or not previous_ok:
                 comparison = "incomplete"
-            elif current_period["matched_cells"] == 0:
+            elif len(set(current_period["cell_rates"]) & set(previous_period["cell_rates"])) == 0:
+                # scope_changed = 两期 cell（prompt×engine）无交集。
+                # 与 _metric_out/_metric_from_cells 的 matched = set(cur) & set(prev) 语义一致；
+                # 此前误引用 current_period["matched_cells"]（_trend_period 无此 key）→ 两期完整必 KeyError 500（BUG-AIVIS-01）。
                 comparison = "scope_changed"
             else:
                 comparison = "comparable"

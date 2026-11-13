@@ -670,6 +670,90 @@ def test_f06_trend_incomplete_10_8(api_client: TestClient) -> None:
     assert_no_forbidden_phrases(trend.json())
 
 
+def test_f06_trend_comparable(api_client: TestClient) -> None:
+    """两期完整（2/2 + 2/2，coverage 100%）→ 200，comparison=comparable 且 change 有值（非 null）。
+
+    回归 BUG-AIVIS-01：compute_trend 曾引用 _trend_period 不存在的 matched_cells key，
+    两期完整（状态机 else 分支）必 500；修复后按两期 cell 交集判定，完整且交集非空 → comparable。
+    """
+    tracker_id, _ = _build_trend_fixture(
+        api_client,
+        current_answered=2,
+        current_total=2,
+        previous_exists=True,
+        previous_answered=2,
+    )
+    trend = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/trend?days=7")
+    assert trend.status_code == 200
+    data = trend.json()["data"]
+    assert data["comparison"] == "comparable"
+    assert data["mentions"]["change"] is not None
+    assert data["citations"]["change"] is not None
+    assert data["previous"]["coverage"]["answered"] == 2
+    assert data["runs"], "comparable 状态下 runs[] 应有当前窗口 run"
+    assert_no_forbidden_phrases(trend.json())
+
+
+def test_f06_trend_scope_changed(api_client: TestClient) -> None:
+    """两期完整但 cell（prompt×engine）无交集 → comparison=scope_changed 且 change=null。
+
+    覆盖修复后状态机倒数第二分支：engine 更换（own → another）使两期 cell 零交集。
+    """
+    ctx = build_brand_and_frozen_set(api_client)
+    created = create_tracker(api_client, ctx)
+    tracker_id = created["tracker"]["id"]
+    session = _session_from_client(api_client)
+    now = datetime.now(timezone.utc)
+    prompts = (
+        session.query(GEOAITrackerPrompt)
+        .filter(GEOAITrackerPrompt.tracker_id == tracker_id)
+        .order_by(GEOAITrackerPrompt.id.asc())
+        .all()
+    )
+    questions = (
+        session.query(GEOQuestion)
+        .filter(GEOQuestion.question_set_id == ctx["question_set_id"])
+        .order_by(GEOQuestion.position.asc())
+        .all()
+    )
+
+    def _add_run(days_ago: int, engine: str) -> None:
+        created_at = now - timedelta(days=days_ago)
+        run = GEOSamplingRun(
+            user_id=1, campaign_id=ctx["campaign_id"], question_set_id=ctx["question_set_id"],
+            question_set_version=1, set_hash="s" * 64, source_type="model_api",
+            sample_label=f"scope-{engine}-{days_ago}", purpose="retest", status="succeeded",
+            window_start=created_at - timedelta(hours=1), window_end=created_at,
+            config_hash="e" * 64, request_hash=f"scope-{engine}-{days_ago}",
+            config_snapshot={"schema_version": 1, "ai_visibility": {"tracker_id": tracker_id, "engines": [engine]}},
+            created_at=created_at, updated_at=created_at,
+        )
+        session.add(run)
+        session.flush()
+        for i in range(len(prompts)):
+            session.add(GEOAIObservation(
+                user_id=1, tracker_id=tracker_id, run_id=run.id,
+                prompt_id=prompts[i].id, question_id=questions[i].id, engine=engine,
+                status="completed", answer_status="answered",
+                brand_mentioned=True, citation_count=0, parse_quality="structured",
+                created_at=created_at, updated_at=created_at,
+            ))
+        session.commit()
+
+    _add_run(10, "own_model_api")   # 上期完整（engine A）
+    _add_run(1, "another_api")      # 本期完整（engine B）→ 两期 cell 零交集
+
+    trend = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/trend?days=7")
+    assert trend.status_code == 200
+    data = trend.json()["data"]
+    assert data["comparison"] == "scope_changed"
+    assert data["mentions"]["change"] is None
+    assert data["citations"]["change"] is None
+    assert data["mentions"]["matched_cells"] == 0
+    assert data["current"]["coverage"]["answered"] == 2
+    assert_no_forbidden_phrases(trend.json())
+
+
 # =============================================================================
 # F-07 调度
 # =============================================================================
