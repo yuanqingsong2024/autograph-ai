@@ -37,6 +37,9 @@ from backend.services.geo_asset_review_service import AssetReviewError, GEOAsset
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 VENDOR_ROOT = REPO_ROOT / "backend" / "vendor" / "aaron-marketing-skills-v20.2.0"
+# 本文件统一的「证据冻结日期」显式入参：所有 audit() 调用必须显式传 observed_at=OBSERVED_AT，
+# 使断言 core["observed_at"] == OBSERVED_AT 与入参自洽、与墙钟日期无关。
+# 禁止「不传 observed_at（服务端缺省取 date.today()）+ 断言恒量」的组合 —— 跨日必红（BUG-CROSSDAY-01）。
 OBSERVED_AT = "2026-11-12"
 
 
@@ -110,7 +113,12 @@ def test_vendor_root_resolves_to_pinned_copy() -> None:
 
 def test_ship_field_contract(audit_service: CoreEeaTAuditService) -> None:
     """Given 80 项全 pass，When 审计，Then SHIP/SCORED 且字段齐备。"""
-    core = audit_service.audit(_FakeVersion(), items=_make_items(), content_type="product-review")
+    core = audit_service.audit(
+        _FakeVersion(),
+        items=_make_items(),
+        content_type="product-review",
+        observed_at=OBSERVED_AT,
+    )
 
     assert core["verdict"] == "SHIP"
     assert core["status"] == "DONE"
@@ -138,7 +146,10 @@ def test_ship_field_contract(audit_service: CoreEeaTAuditService) -> None:
 def test_fix_one_veto_caps_final_at_59(audit_service: CoreEeaTAuditService) -> None:
     """Given 仅 T04 一票否决，When 审计，Then FIX 且 final=min(raw,59)、带修复项。"""
     core = audit_service.audit(
-        _FakeVersion(), items=_make_items(fail_ids=("T04",)), content_type="product-review"
+        _FakeVersion(),
+        items=_make_items(fail_ids=("T04",)),
+        content_type="product-review",
+        observed_at=OBSERVED_AT,
     )
 
     assert core["verdict"] == "FIX"
@@ -155,7 +166,10 @@ def test_fix_one_veto_caps_final_at_59(audit_service: CoreEeaTAuditService) -> N
 def test_block_two_vetoes_has_no_final_score(audit_service: CoreEeaTAuditService) -> None:
     """Given C01+R10 两票否决，When 审计，Then BLOCK 且不出 final_score。"""
     core = audit_service.audit(
-        _FakeVersion(), items=_make_items(fail_ids=("C01", "R10")), content_type="product-review"
+        _FakeVersion(),
+        items=_make_items(fail_ids=("C01", "R10")),
+        content_type="product-review",
+        observed_at=OBSERVED_AT,
     )
 
     assert core["verdict"] == "BLOCK"
@@ -168,7 +182,10 @@ def test_block_two_vetoes_has_no_final_score(audit_service: CoreEeaTAuditService
 def test_undecided_missing_evidence_has_no_scores(audit_service: CoreEeaTAuditService) -> None:
     """Given 适用项缺证据，When 审计，Then NOT_SCORED/UNDECIDED 且无任何分数键。"""
     core = audit_service.audit(
-        _FakeVersion(), items=_make_items(unknown_ids=("T04",)), content_type="product-review"
+        _FakeVersion(),
+        items=_make_items(unknown_ids=("T04",)),
+        content_type="product-review",
+        observed_at=OBSERVED_AT,
     )
 
     assert core["score_state"] == "NOT_SCORED"
@@ -231,7 +248,9 @@ def test_core_eeat_does_not_overwrite_four_gates(audit_service: CoreEeaTAuditSer
     """Given 已有四门 gates，When 落库 core_eeat，Then gates 内容保持逐字不变。"""
     gates = {"fact_consistency": {"passed": True, "hits": []}}
     version = _FakeVersion(quality_report={"schema_version": 1, "gates": gates, "overall_passed": True})
-    core = audit_service.audit(version, items=_make_items(), content_type="product-review")
+    core = audit_service.audit(
+        version, items=_make_items(), content_type="product-review", observed_at=OBSERVED_AT
+    )
     report = audit_service.persist(version, core)
 
     assert report["gates"] == gates
@@ -297,7 +316,9 @@ def test_invalid_items_fail_closed() -> None:
     items[0]["state"] = "bogus"
     service = CoreEeaTAuditService(_FakeDB(), vendor_root=VENDOR_ROOT)
     with pytest.raises(CoreEeaTRuntimeUnavailable):
-        service.audit(_FakeVersion(), items=items, content_type="product-review")
+        service.audit(
+            _FakeVersion(), items=items, content_type="product-review", observed_at=OBSERVED_AT
+        )
 
 
 # ---------------------------------------------------------------------------

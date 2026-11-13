@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,9 @@ from backend.services.quota_engine import QuotaFeature, get_quota_engine
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 VENDOR_ROOT = REPO_ROOT / "backend" / "vendor" / "aaron-marketing-skills-v20.2.0"
+# 仅供「显式入参」使用（请求体 observed_at / item evidence）：服务端收到显式值即原样透传。
+# 禁止在「缺省路径」（请求体不传 observed_at → 服务端取 date.today()）的断言中引用本常量 ——
+# 跨日必红（BUG-CROSSDAY-01）；缺省路径只能断言 == date.today().isoformat()（见 test_audit_without_observed_at_defaults_to_today）。
 OBSERVED_AT = "2026-11-12"
 USER = {"id": 1, "username": "owner", "role": "user"}
 
@@ -156,6 +160,24 @@ def test_audit_success_persists_and_consumes_quota(api_client: TestClient) -> No
         json={"version_id": version_id},
     )
     assert submit.status_code == 200
+
+
+def test_audit_without_observed_at_defaults_to_today(api_client: TestClient) -> None:
+    """Given 请求体不传 observed_at，When 审计，Then 响应 observed_at == 当天（契约缺省=当前日期）。
+
+    动态断言（== date.today().isoformat()），与墙钟日期无关：任何一天运行，
+    服务端缺省取当天（core_eeat_audit_service L433），断言侧同进程同本地时区取当天，恒等。
+    """
+    db = api_client.app.state.test_session
+    asset_id, version_id = _seed_draft(db)
+
+    resp = api_client.post(
+        f"/api/v1/geo-promotion/assets/{asset_id}/versions/{version_id}/core-eeat-audit",
+        json={"content_type": "product-review", "items": _make_items()},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]["core_eeat"]
+    assert data["observed_at"] == date.today().isoformat()
 
 
 def test_audit_block_links_overall_passed_and_blocks_submission(api_client: TestClient) -> None:
