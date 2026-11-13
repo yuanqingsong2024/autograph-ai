@@ -569,6 +569,37 @@ class GeoAIVisibilityService:
                 return run
         return None
 
+    def get_run_detail(
+        self,
+        user_id: int,
+        tracker_id: int,
+        run_id: int,
+    ) -> dict[str, Any]:
+        """单运行详情（F-03：GET .../runs/{run_id} 返回状态与进度）。"""
+        run = self.get_run(user_id, tracker_id, run_id)
+        if run is None:
+            raise GeoAIVisibilityError("采样运行不存在", "GEO_NOT_FOUND", 404)
+        row = self._run_row(user_id, run)
+        row.update(
+            {
+                "purpose": run.purpose,
+                "source_type": run.source_type,
+                "provider": run.provider,
+                "platform": run.platform,
+                "model": run.model,
+                "total_count": run.total_count,
+                "succeeded_count": run.succeeded_count,
+                "failed_count": run.failed_count,
+                "window_start": run.window_start,
+                "window_end": run.window_end,
+                "started_at": run.started_at,
+                "completed_at": run.completed_at,
+                "error_code": run.error_code,
+                "error_summary": run.error_summary,
+            }
+        )
+        return row
+
     def list_runs(
         self,
         user_id: int,

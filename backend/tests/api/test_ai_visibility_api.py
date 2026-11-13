@@ -71,9 +71,13 @@ class FakeSearchAdapter:
                     {"url": "https://brand.com/docs", "title": "品牌官方文档"},
                 ],
                 "model": "test-model",
-                "raw_content": '{"answer": "ok", "brand_mentioned": true}',
+                "raw_content": f'{{"answer": "ok for {query}", "brand_mentioned": true}}',
             }
         content = resp.get("raw_content") or resp.get("answer") or ""
+        # ⚠️ 不同问题的 evidence content 必须不同（geo_evidence_attachments 的
+        # uq_evidence_content_hash_type_run 约束：同 run 内 content_hash 不可重复）
+        if len({q for q, _, _ in self.calls}) == 1 and "raw_content" not in resp:
+            content = content + f"（query={query}）"
         return AISearchResult(
             query=query,
             answer=resp.get("answer", ""),
@@ -250,26 +254,36 @@ def test_f01_patch_tracker(api_client: TestClient) -> None:
     created = create_tracker(api_client, ctx)
     tracker_id = created["tracker"]["id"]
 
+    # 取真实 question_id（不能把 question_set_id 当 question_id 用）
+    detail0 = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}").json()["data"]
+    question_ids = [p["question_id"] for p in detail0["prompts"]]
+    assert len(question_ids) == 2
+
     resp = api_client.patch(
         f"/api/v1/geo-promotion/ai-trackers/{tracker_id}",
         json={
             "enabled": False,
             "schedule_interval": "daily",
-            "prompt_patches": [{"question_id": ctx["question_set_id"], "topic": "营销", "paused": True, "archived": False}],
+            "prompt_patches": [
+                {"question_id": qid, "topic": "营销", "paused": True, "archived": False}
+                for qid in question_ids
+            ],
         },
     )
     assert resp.status_code == 200, resp.text
     data = resp.json()["data"]
     assert data["tracker"]["enabled"] is False
     assert data["tracker"]["schedule_interval"] == "daily"
+    assert data["updated"] == 2
+    assert data["skipped"] == 0
 
     # 回读一致
     detail = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}").json()["data"]
     assert detail["tracker"]["enabled"] is False
     paused = [p for p in detail["prompts"] if p["paused"]]
-    assert len(paused) == 1
+    assert len(paused) == 2
     assert paused[0]["topic"] == "营销"
-    # 全部 paused → configured=false
+    # 全部 paused → 无 active prompt → configured=false（契约：configured = 有 active prompt 且 engines 非空）
     assert detail["configured"] is False
 
     # engines 置空 → 409
@@ -517,7 +531,7 @@ def _build_trend_fixture(client: TestClient, *, current_answered: int, current_t
                 user_id=1,
                 tracker_id=tracker_id,
                 run_id=run.id,
-                prompt_id=prompt.id if prompt_count <= 1 else _ensure_prompts(session, tracker_id, question_ids, i)[i],
+                prompt_id=prompt.id if prompt_count <= 1 else _ensure_prompts(session, tracker_id, question_ids, i)[i].id,
                 question_id=question_ids[i],
                 engine="own_model_api",
                 status="completed" if i < answered else "completed",

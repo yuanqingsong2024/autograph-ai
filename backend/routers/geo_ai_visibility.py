@@ -321,6 +321,23 @@ async def list_ai_tracker_runs(
     )
 
 
+@router.get("/ai-trackers/{tracker_id}/runs/{run_id}", response_model=BaseResponse)
+async def get_ai_tracker_run(
+    tracker_id: int,
+    run_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BaseResponse | Any:
+    """运行详情与进度（F-03：GET .../runs/{run_id}）。"""
+    owner_id = user_id(current_user)
+    service = _service(db)
+    try:
+        data = service.get_run_detail(owner_id, tracker_id, run_id)
+    except GeoAIVisibilityError as exc:
+        return _translate(exc)
+    return response("运行详情获取成功", data)
+
+
 # =============================================================================
 # V-07 结果查询
 # =============================================================================
