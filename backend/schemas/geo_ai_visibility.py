@@ -41,8 +41,6 @@ class AITrackerCreate(BaseModel):
     def _validate_engines(cls, v: Optional[List[str]]) -> Optional[List[str]]:
         if v is None:
             return v
-        if not v:
-            raise ValueError("engines 不能为空")
         unsupported = [e for e in v if e not in AI_VISIBILITY_SUPPORTED_ENGINES]
         if unsupported:
             raise ValueError(
@@ -73,8 +71,9 @@ class AITrackerPatch(BaseModel):
     def _validate_engines(cls, v: Optional[List[str]]) -> Optional[List[str]]:
         if v is None:
             return v
-        if not v:
-            raise ValueError("engines 不能为空")
+        # ⚠️ 不在此处拒绝空列表：空 engines 由 service 层翻译为
+        # 409 GEO_AI_TRACKER_INVALID_STATE（架构稿 V-04 口径），
+        # Pydantic 层拦截会变成 422。
         unsupported = [e for e in v if e not in AI_VISIBILITY_SUPPORTED_ENGINES]
         if unsupported:
             raise ValueError(
