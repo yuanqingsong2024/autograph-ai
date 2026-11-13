@@ -94,21 +94,32 @@ jobs:
       - name: Check Lighthouse scores
         working-directory: frontend
         run: |
-          # Extract scores from latest report
+          # PERF-LH-FLAKY-01：抗噪判定口径 —— 不再取单份最新 report。
+          # numberOfRuns（.lighthouserc.cjs，当前 3）每次 run 的完整 LHR 都在
+          # .lighthouseci/lhr-*.json（lhci collect 产物，3 份齐全）；
+          # lighthouse-reports/ 经 filesystem upload 后只保留 1 份（多 run 互相覆盖，
+          # 仅 manifest.json 里有全部 run 的 summary），故判定必须读 .lighthouseci。
+          # 取全部 run 的 performance score 的【中位数】与阈值比较，消除 CI runner
+          # CPU 抖动（TBT/speed-index 波动）造成的误红/误绿。
+          # 阈值 50 是本步骤唯一真值源（0-100 分制）；.lighthouserc.cjs 不重复定义阈值。
+          THRESHOLD=50
           shopt -s nullglob
-          reports=(lighthouse-reports/*.report.json)
+          reports=(.lighthouseci/lhr-*.json)
           if [ "${#reports[@]}" -eq 0 ]; then
-            echo "No Lighthouse report found"
+            echo "No Lighthouse report found in .lighthouseci/"
             exit 1
           fi
-          LATEST_REPORT=$(printf '%s\n' "${reports[@]}" | xargs -r ls -t | head -1)
-          PERF_SCORE=$(jq '.categories.performance.score * 100' "$LATEST_REPORT")
-          echo "Performance Score: $PERF_SCORE"
-
-          if (( $(echo "$PERF_SCORE < 50" | bc -l) )); then
-            echo "Performance score below threshold (50)"
+          # 逐份 report 提取 performance score（0-100 分制）并升序排序
+          SCORES=$(for f in "${reports[@]}"; do jq -r '.categories.performance.score * 100' "$f"; done | sort -n)
+          echo "Scores from ${#reports[@]} runs: $(echo "$SCORES" | tr '\n' ' ')"
+          # 标准中位数：奇数取正中值，偶数取中间两值算术平均
+          MEDIAN=$(echo "$SCORES" | awk 'NF{x[NR]=$1} END{ if(NR%2==1) print x[(NR+1)/2]; else print (x[NR/2]+x[NR/2+1])/2 }')
+          echo "Median performance score: $MEDIAN"
+          if (( $(echo "$MEDIAN < $THRESHOLD" | bc -l) )); then
+            echo "Median performance score below threshold ($THRESHOLD)"
             exit 1
           fi
+          echo "Median performance score OK (threshold $THRESHOLD)"
 
   performance-monitoring:
     name: Performance Metrics
