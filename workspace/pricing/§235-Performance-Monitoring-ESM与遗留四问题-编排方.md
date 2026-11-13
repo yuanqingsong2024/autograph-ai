@@ -1552,3 +1552,61 @@ worker `8392edcf` 修掉 ASCII + 401，**但 12 个调用点无一传 `key_suffi
 **AI-VIS 13 failed 未清零 ⇒ 推上去 CI 仍红** ⇒ **压着不发**，等 `t_15dd06e4` 全绿后**一次性推送**，
 避免把半成品推进远端、避免反复触发红 CI。
 
+### 13.28 AI-VIS 收口推进：实测 API 契约 + 前端并行解锁 + 一处设计冲突（2026-11-14）
+
+#### 13.28.1 编排方直接从代码提取「后端 API 实测契约」，前端不必等交接文档
+
+后端卡 `t_15dd06e4` 的交接文档 `workspace/t_15dd06e4/backend-ai-visibility-p0.md` **当时尚未产出**
+⇒ 编排方**亲自从代码读出**契约，写入
+**`workspace/t_2e62c1d0/api-contract-实测清单-2026-11-14.md`**（5.9KB）。
+
+**挂载路径（⚠️ 曾一度误判「路由没挂载」，实为 grep 截断，运行时验证后撤回）**：
+- `backend/routers/geo_ai_visibility.py`（`APIRouter()` 无自身 prefix）
+  → `backend/routers/geo_promotion.py:27` `router.include_router(ai_visibility_router)`
+  → `backend/main.py:865` `app.include_router(geo_promotion.router, tags=["GEO Promotion"])`
+  ⇒ 最终前缀 **`/api/v1/geo-promotion/ai-trackers`**
+- ✅ **运行时实测**：`app.routes` 中 `ai-trackers` **12 条**（总路由 576）⇒ **挂载确凿**。
+
+**契约要点**：统一 `BaseResponse` 包装（成功 `{success,message,data,error_code,request_id}`，
+**错误时 `data=null`**）；12 个端点清单；`_tracker_out`/`_prompt_out`/`_brand_out` 实测字段；
+**引擎枚举 P0 仅 `own_model_api`**（其它 ⇒ 422）；文案红线；趋势五态；
+幂等键须 ASCII；品牌/活动名唯一 ⇒ 409 `GEO_BRAND_CONFLICT`。
+
+#### 13.28.2 前端卡并行解锁（主动 `unlink` + 留证）
+
+前端卡 `t_2e62c1d0` 原依赖后端卡（`parents: t_15dd06e4`）⇒ 编排方**主动解除依赖**（提速，非无视依赖）：
+- **依据**：路由层已运行时验证稳定；后端当前改的是 service 内部逻辑与**测试夹具**，**端点签名未变**；
+  前端**只动 `frontend/`** ⇒ **物理零冲突**。
+- **残留风险已书面留证**：后端仍在改 `backend/routers/geo_ai_visibility.py` 工作区副本，
+  **存在响应字段微调可能** ⇒ 要求前端若对不上，**停下贴「实测响应 vs 契约」对照**，由编排方裁决，
+  **不许自行改契约**；最终字段一致性复核归合流卡 `t_722588bf`。
+
+#### 13.28.3 ⚠️ 发现一处真设计冲突（schema 层 vs 路由层）：错误码契约曾不成立
+
+现象：`test_f01_patch_tracker` ⇒ `KeyError: 'error_code'`（期望 `GEO_AI_VISIBILITY_UNSUPPORTED`）。
+
+**因果链**：`AITrackerPatch._validate_engines`（`schemas/geo_ai_visibility.py:69-82`）在 **Pydantic 层**
+`raise ValueError` 拒绝 unsupported 引擎 ⇒ **FastAPI 直接返回默认校验体** `{"detail":[...]}`
+⇒ **无 `error_code`** ⇒ 路由里的 `error(422, ..., GEO_AI_VISIBILITY_UNSUPPORTED)` 是**永远走不到的死代码**。
+
+⚠️ **同一手法此前已用于「空 engines」**：worker `2c4cbab7` 把空 engines 从 Pydantic 层挪到 service 层
+⇒ 409 `GEO_AI_TRACKER_INVALID_STATE` 生效（**方向正确**）。
+⇒ 本次**同一处必须同源处理**（「修一半比不修更糟」）：unsupported 引擎那一支也须下沉到路由/服务层。
+
+**裁定修法 = A**：校验层**只去重、不拒绝** ⇒ 请求进路由 ⇒ 统一返回 **422 + `error_code`**
+⇒ **与前端契约一致**（前端已按此实现）⇒ 前端**无需改**。
+已同步通知前端：422 处理**须兼容两种体**（标准体 / FastAPI 默认 `detail`），
+建议「先取 `error_code`，取不到退化到 `detail[0].msg`」—— 避免其它字段级 422 触发白屏。
+
+#### 13.28.4 AI-VIS 测试收敛轨迹（编排方每步独立实跑，不采信自检）
+
+| 提交 | 编排方独立实跑结果 |
+|---|---|
+| `8392edcf` | 13 failed → 11 failed（ASCII + 401 已修；`key_suffix` 未被 12 个调用点使用 ⇒ 缺陷 2 未修好） |
+| `a8a82f71` | **11 → 3 failed**（`get_db` override 不生效 ⇒ brand 路由写 `db_manager` 全局库） |
+| `2d1132ac` + `2c4cbab7` | **3 → 1 failed**（补 `GET /runs/{run_id}` 详情端点；空 engines 改由 service 层 409） |
+| 待修（schema/路由冲突） | 目标 **13 passed** |
+
+⚠️ **最后一层的价值**：前两层全是夹具缺陷，**第三层才见真问题**（schema/路由冲突）。
+只看第一层就交差，会把「错误码契约不成立」永久埋进 CI。
+
