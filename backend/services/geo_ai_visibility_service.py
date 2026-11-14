@@ -1004,6 +1004,46 @@ class GeoAIVisibilityService:
         answered = period["coverage"]["answered"]
         return expected > 0 and answered / expected >= MIN_COVERAGE
 
+    def _tracker_run_ids_in_window(
+        self,
+        user_id: int,
+        tracker_id: int,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> list[int]:
+        """窗口内**属于本 tracker** 的 run_id（按观测行的 tracker_id 反查）。
+
+        缺陷修复（2026-11-14，编排方本地实测）：原先 _trend_period / _trend_runs 先按
+        user_id + 时间窗取 run 列表，再在观测行上按 tracker_id 过滤 ⇒
+        同一用户下**其它 tracker 的 run** 会串进本 tracker 的 runs[]，
+        且 coverage["runs"] 用未过滤的 len(runs) 计数 ⇒ 跨 tracker 数据串味 + 计数错误。
+
+        这里把 tracker 归属判定前置到 run 层面，保证两处口径同源。
+        """
+        candidate_ids = [
+            row[0]
+            for row in self.db.query(GEOAIObservation.run_id)
+            .filter(
+                GEOAIObservation.user_id == user_id,
+                GEOAIObservation.tracker_id == tracker_id,
+            )
+            .distinct()
+            .all()
+        ]
+        if not candidate_ids:
+            return []
+        rows = (
+            self.db.query(GEOSamplingRun.id, GEOSamplingRun.created_at)
+            .filter(
+                GEOSamplingRun.id.in_(candidate_ids),
+                GEOSamplingRun.user_id == user_id,
+                GEOSamplingRun.created_at >= window_start,
+                GEOSamplingRun.created_at < window_end,
+            )
+            .all()
+        )
+        return [r[0] for r in rows]
+
     def _trend_period(
         self,
         user_id: int,
@@ -1012,16 +1052,8 @@ class GeoAIVisibilityService:
         window_end: datetime,
     ) -> dict[str, Any]:
         """统计单期非 branded 观测行；cell = (prompt_id, engine)。"""
-        runs = (
-            self.db.query(GEOSamplingRun)
-            .filter(
-                GEOSamplingRun.user_id == user_id,
-                GEOSamplingRun.created_at >= window_start,
-                GEOSamplingRun.created_at < window_end,
-            )
-            .all()
-        )
-        run_ids = [r.id for r in runs]
+        run_ids = self._tracker_run_ids_in_window(user_id, tracker_id, window_start, window_end)
+        runs_count = len(run_ids)
         observations: list[GEOAIObservation] = []
         if run_ids:
             observations = (
@@ -1042,7 +1074,7 @@ class GeoAIVisibilityService:
             ).all()
             branded_prompt_ids = {r[0] for r in branded_rows}
 
-        coverage = {"runs": len(runs), "expected": 0, "answered": 0, "no_answer": 0, "failed": 0}
+        coverage = {"runs": runs_count, "expected": 0, "answered": 0, "no_answer": 0, "failed": 0}
         cell_tally: dict[tuple[int, str], dict[str, int]] = {}  # (prompt_id, engine) -> tally
         for obs in observations:
             if obs.prompt_id in branded_prompt_ids:
@@ -1077,7 +1109,7 @@ class GeoAIVisibilityService:
             "start": window_start,
             "end": window_end,
             "coverage": coverage,
-            "runs": len(runs),
+            "runs": runs_count,
             "cell_rates": cell_rates,
         }
 
@@ -1155,15 +1187,14 @@ class GeoAIVisibilityService:
         window_end: datetime,
     ) -> list[dict[str, Any]]:
         """V-10 runs[]：当前窗口每个 run 的提及/引用比例与 coverage（内部数值字段）。"""
+        run_ids = self._tracker_run_ids_in_window(user_id, tracker_id, window_start, window_end)
         runs = (
             self.db.query(GEOSamplingRun)
-            .filter(
-                GEOSamplingRun.user_id == user_id,
-                GEOSamplingRun.created_at >= window_start,
-                GEOSamplingRun.created_at < window_end,
-            )
+            .filter(GEOSamplingRun.id.in_(run_ids))
             .order_by(GEOSamplingRun.created_at.asc())
             .all()
+            if run_ids
+            else []
         )
         result: list[dict[str, Any]] = []
         for run in runs:
