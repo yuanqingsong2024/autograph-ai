@@ -4,6 +4,7 @@ import { useUserStore } from "@/stores/user";
 import { useAppStore } from "@/stores/app";
 import router from "@/router";
 import { showFriendlyError } from "@/utils/error-handler";
+import { buildLoginRedirectQuery } from "@/utils/navigation";
 
 // 全局认证状态管理
 let isLoggingOut = false;
@@ -99,7 +100,7 @@ service.interceptors.response.use(
         userStore.logout().finally(() => {
           router.push({
             path: "/login",
-            query: { redirect: router.currentRoute.value.fullPath },
+            query: buildLoginRedirectQuery(router.currentRoute.value),
           });
           setTimeout(() => {
             isLoggingOut = false;
