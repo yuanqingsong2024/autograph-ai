@@ -1999,3 +1999,124 @@ QA 卡 `t_72db57ce`（AI-VIS-Q01/Q02，02:42–05:49，**3h07m**）结论：
 2. **L2 落点差异**是否需回写 `GEOSamplingResult` ⇒ 需**林辰**回卡裁定
 3. **独立回归**（如需）⇒ 由**林辰**转达，编排方不自行叫叶知
 
+### 13.35 本地起服实测 ⇒ 抓出并修复 2 个真缺陷（2026-11-15）
+
+用户要求「先本地启动服务测试」。**不是复述 QA 结论，而是真起服务、真登录、真点 UI、真调 API**。
+
+#### 13.35.1 起服与环境事实（取数时刻 2026-11-15 00:0x +0800）
+
+| 项 | 实测 |
+|---|---|
+| 旧后端进程 | 03:11 启动且**无 `--reload`** ⇒ 跑的是 3 小时前旧代码（HEAD 当时 `0171aa45`，现 `e57e74b0`） |
+| 处理 | kill 旧进程，用 `uvicorn --reload` 重起（后端 8488）+ `npm run dev`（前端 8455） |
+| dev 库 | SQLite `database/autograph_ai.db`，alembic head = `geo_ai_visibility_p0_v1`，4 张 AI-VIS 表齐全 |
+| health | `/api/health` 200，database connected；前端 200 |
+
+#### 13.35.2 API 冒烟（真实 token，curl 实跑）
+
+| 端点 | 结果 |
+|---|---|
+| GET `ai-trackers` / `ai-trackers/{id}` / `question-sets` | 200 |
+| PATCH `enabled=false` → GET 回读 | 200，**落库一致**（改 false → 回读 false → 改回 true） |
+| GET `runs/{id}/results` / `sources` / `trend?days=7` | 200，`mentioned/cited` 为**布尔非 null**，来源归属 own/other 正确 |
+| 未登录 GET | **401** |
+| 不存在 tracker | **404** |
+| POST 同名 | **409 `GEO_AI_TRACKER_CONFLICT`** |
+| POST 不支持引擎 `chatgpt` | **422 `GEO_AI_VISIBILITY_UNSUPPORTED`**（自定义错误码，**不是** FastAPI 默认 detail）⇒ 印证「校验下沉 schema 层」决策正确 |
+| POST `runs` | **202** + `queued` |
+
+#### 13.35.3 ⚠️ worker 架构事实（**重要，不是缺陷**）
+
+- `geo_sampling_worker` / `geo_monitoring_worker` / `geo_ai_visibility_worker` 均是**独立进程**
+  （`if __name__ == "__main__"`），**不由 `backend/main.py` 启动** ⇒ 这是**全项目既有约定**，非 AI-VIS 独有缺陷。
+- 实测：run 长期停在 `queued` ⇒ 手动跑 `run_sampling_worker(max_iterations=1)` 后
+  worker **真实领取** Run 2 并走 AI-VIS 分支（日志：`Run 2 为 AI Visibility 追踪 run，走新分支`）。
+- 本地**未配置任何 AI 模型** ⇒ `PROVIDER_ERROR`，2 个 question 全失败。
+  ⇒ **失败路径行为正确**：`mentioned=false`/`cited=false`（布尔非 null）、`answer_status=null`、
+  `error=PROVIDER_ERROR`、coverage 记 `failed=2/answered=0`、trend `mention_rate=null`（无数据不编造）。
+
+#### 13.35.4 浏览器真实 E2E（CDP Chromium）
+
+| 场景 | 结果 |
+|---|---|
+| 登录 `demo2026` → `/geo/ai-visibility` | 列表 3 个 tracker，状态/最近运行正确 |
+| 「查看结果」→ 详情页 | 覆盖进度 100%、已答 2/期望 2、品牌概要「被提及 1·被引用 1」、行级「被提及·被引用(1)」与「本期未提及」、来源 brand.com **自有**位次 1 / example.com **其他**位次 2、趋势 cell 口径说明齐全 |
+| 详情页视觉 | CDP `Page.captureScreenshot` 复核**布局正常**（`capture_screenshot` 那次抓到的是旧帧，**不能**据此判缺陷） |
+
+---
+
+#### 13.35.5 ❌ 缺陷 1：趋势接口**跨 tracker 数据串味** + coverage 计数错误（P1，提交 `17b8178a`）
+
+**根因**（读码定位）：`_trend_runs()` 取 run 列表时只按 `user_id + 时间窗` 过滤，**未按 `tracker_id` 过滤**；
+`_trend_period()` 的 `coverage["runs"] = len(runs)` 用了同一份未过滤列表。
+
+**真实运行态证据**（非探针）：tracker 1 的 trend 返回
+`coverage.runs = 3`、`runs[] = [run1, run2, run3]`，而 **run 2 属于 tracker 3**
+（DB 直查 `geo_ai_observations` 确认 run2→tracker3、run1/run3→tracker1）⇒ 串味实证。
+同时 `runs[]` 里出现 **expected=0 的空壳行**（别的 tracker 的 run，本 tracker 无观测）。
+
+**影响面（按实测区分，不夸大）**：
+- ❌ 被污染：`runs[]` 列表（**run_id 外泄**）、`current.coverage.runs` 计数（实测 3，实应为 2）
+- ✅ **未被污染**：各 run 的 `mention_rate`/`citation_rate`（每行内部统计**已**按 tracker 过滤）、
+  `comparison` 状态机 ⇒ **数值比率是对的**，不是数据错误而是**列表与计数错误**
+- 我写的第 3 条测试（T-ISO-3）**当场验证了这一区分**（passed）
+
+**既有测试无鉴别力**：`test_f06_trend_comparable` 只断言 `data["runs"]` **非空** ⇒ 抓不到串味。
+
+**修复**：新增 `_tracker_run_ids_in_window()`，把 tracker 归属判定**前置到 run 层面**
+（按 `GEOAIObservation.tracker_id` 反查 run_id），`_trend_period` 与 `_trend_runs` **同源复用**；
+`coverage["runs"]` 与 `_trend_period` 返回体的 `runs` 均改用过滤后计数。
+
+**新回归** `backend/tests/api/test_ai_visibility_isolation.py`（3 条）：
+T-ISO-1 `runs[]` 不得含别 tracker 的 run_id / T-ISO-2 `coverage.runs` 只计本 tracker /
+T-ISO-3 别 tracker 不得污染比率与 comparison。
+
+**双向变异（各打各的，隔离精确）**：
+
+| 变异 | 结果 | 命中 |
+|---|---|---|
+| 退 `_trend_runs` 过滤 | **仅** T-ISO-1 红 | True |
+| 退 `coverage["runs"]` 计数 | **仅** T-ISO-2 红 | True |
+| 还原 | 18 passed | — |
+
+**回归**：修复前 2 failed/1 passed ⇒ 修复后 **18 passed**（3 新 + 15 既有）；
+后端全量 **1459 passed / 6 skipped / 2 xfailed**（1456 + 3，零回归）。
+CI run `43612766144` success（head `17b8178a`）。
+
+---
+
+#### 13.35.6 ❌ 缺陷 2：401 跳登录时 redirect 被**重复包裹**（P2，提交 `fe57e1fe`）
+
+**根因**：**三处** 401 拦截器（`utils/request.ts`、`utils/api/request.ts`、`api/client.ts`）
+各自写死 `query: { redirect: router.currentRoute.value.fullPath }`。
+当当前路由**已经是** `/login?redirect=/geo/xxx`（登录页自身发起的 API 401，例如密码错误）
+⇒ fullPath 把已有 redirect 再包一层 ⇒ `/login?redirect=/login?redirect=/geo/xxx`
+⇒ 登录成功按该 redirect 回跳 ⇒ **又回到 /login，二次跳登录**。
+
+**修复**：新增共用 helper `buildLoginRedirectQuery()`（`utils/navigation.ts`）：
+当前路由非 `/login` → 用 fullPath（保持原行为）；是 `/login` → 沿用其**已有原始** redirect，
+已被包裹过则解开一层，没有或非法（外站/双斜杠）则不给 redirect。
+**三处同源替换**（不单点修一处 —— 同一决策多处出现必须一起改）。
+
+**新回归** `frontend/src/utils/__tests__/navigation.spec.ts`（10 条，含 `resolveRedirectTarget` 原行为不变）。
+
+**变异**：禁用登录页分支 ⇒ **5 failed**；还原 ⇒ 10 passed。
+**运行时变异（真实浏览器）**：禁用分支后 URL 变 `/login?redirect=/login?redirect=/geo/ai-visibility`；
+还原后保持单层 ⇒ **命中 True**。
+
+**回归**：前端全量 **31 files / 330 passed / 3 skipped**（320 + 10）；
+typecheck RC=0；`eslint --no-fix`（只读）我改动的 5 文件 **0 error 0 warning**
+（⚠️ `npm run lint` 是 `eslint . --fix`，是**写盘变异器**，必须用 `lint:ci`）。
+
+---
+
+#### 13.35.7 本轮方法论沉淀
+
+1. **起服前必核进程新鲜度**：旧进程无 `--reload` ⇒ 测的是旧代码；且 `lsof -p <pid>` 查 cwd
+   才能发现它指向已删 worktree。
+2. **worker 是独立进程**：`main.py` 不启动 worker 是**全项目约定**，不是 AI-VIS 缺陷；
+   要真跑采样必须**显式起 worker**（`run_sampling_worker(max_iterations=1)`）。
+3. **失败路径也是验收对象**：`PROVIDER_ERROR` 下 `mentioned/cited` 仍须为**布尔**、`mention_rate` 仍须 `null`。
+4. **截图不能当唯一判据**：`capture_screenshot` 可能抓到旧帧；改用 CDP `Page.captureScreenshot` + DOM 几何双重取证。
+5. **一个缺陷常有第二处同源**：缺陷 2 修复时必须**三处同改**，否则只修一半比不修更糟。
+
