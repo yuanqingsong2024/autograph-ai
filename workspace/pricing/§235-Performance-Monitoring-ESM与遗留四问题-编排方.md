@@ -2120,3 +2120,84 @@ typecheck RC=0；`eslint --no-fix`（只读）我改动的 5 文件 **0 error 0 
 4. **截图不能当唯一判据**：`capture_screenshot` 可能抓到旧帧；改用 CDP `Page.captureScreenshot` + DOM 几何双重取证。
 5. **一个缺陷常有第二处同源**：缺陷 2 修复时必须**三处同改**，否则只修一半比不修更糟。
 
+### 13.36 补验 comparable 场景 + 同类缺陷扫描 + 一处判据补强（2026-11-17）
+
+13.35 修完两个缺陷后，继续做三件事：**同类缺陷扫描**、**comparable 场景补验**、**判据补强**。
+
+#### 13.36.1 同类缺陷扫描：父列表未按 owner 过滤是否在别处复现
+
+| 扫描点 | 结论 |
+|---|---|
+| AI-VIS 内 `query(GEOAIObservation)`（`_run_row` / `list_results`） | 只按 `user_id + run_id`，**不带 tracker_id** ⇒ 看似同类，但**代码层已保证 run↔tracker 一对一**：observation 在 run 发起时按该 tracker 的 active prompts 预建（`tracker_id` 同一来源），且 run 绑定写在 `config_snapshot.ai_visibility.tracker_id`（一个 run 恰好一个 tracker）；`list_results` 先 `get_run`（经 `_tracker_runs` 校验归属）否则 404 ⇒ **不会串味** |
+| `geo_sampling_service` / `geo_metrics_service` / `geo_report_service` / `geo_monitoring_service` | 全部是**单条按 id 取**（`id + user_id`）或显式校验「同一 Campaign」⇒ **无父列表问题** |
+| 观测表唯一约束 | `uq_ai_observation_run_prompt_engine` = `(user_id, run_id, prompt_id, engine)`，**不含 tracker_id** ⇒ 若 run 能跨 tracker 复用则会串味；当前靠「一 run 一 tracker」的不变量保证（已核代码） |
+
+**结论：同类缺陷全仓仅此 1 处（13.35.5 已修）。**
+
+#### 13.36.2 comparable（两期可比）场景补验 —— 走**真实生产代码路径**
+
+13.35 只验了 `no_previous`。本轮造两期可比数据：
+
+- **不手写 SQL 造观测**：用**真实 API** `POST /ai-trackers/1/runs` 发起（run 自动预建 pending observations），
+  再用 `sampling.claim_run()` + `GeoAIVisibilityService.process_ai_visibility_run(adapter=FakeSearchAdapter)`
+  ⇒ 走的是**真实生产路径**（claim → 执行 → 结果/观测/来源落表），只把「真实模型」替换为可控适配器。
+- 上期（10 天前）：2 条**均未提及未引用**；本期：2 条**均提及**、其中 1 条**有引用**。
+
+**API 结果（真实运行态）**：
+
+| 字段 | 值 |
+|---|---|
+| `comparison` | **comparable** |
+| `current.coverage` | runs 2 / expected 4 / answered 4 |
+| `previous.coverage` | runs 1 / expected 2 / answered 2 |
+| `mentions` | current 75.0 / previous 0.0 / **change 75.0** / matched_cells 2 |
+| `citations` | current 50.0 / previous 0.0 / **change 50.0** / matched_cells 2 |
+| `runs[]` | run1 (50.0/50.0)、run3 (100.0/50.0) |
+
+**口径自洽性核验**：cell = (prompt_id, engine) 跨期聚合 ⇒ prompt1 两期 2/2=100%、prompt2 两期 1/2=50% ⇒ 均权 **75%** ✔
+（与「各问题×引擎单元均权，非全体样本合并」一致）。
+
+**浏览器端（真实 Chromium）**：状态条「**与上一期可比**」、「提及率变化 **↑75 个百分点**」、
+「引用率变化 **↑50 个百分点**」；canvas 已绘制（品牌色 `118,76,161` / `102,126,234` 两线，
+像素聚类有值）⇒ **数值与 UI 一致**。
+
+#### 13.36.3 门禁降级路径实测（覆盖不足 90%）
+
+把某期一条观测改 failed（覆盖 50%）后：
+
+| 层 | 结果 |
+|---|---|
+| API | `comparison` 由 comparable → **incomplete** ✔ |
+| UI | 「⚠ 近期运行完成率不足 90%，暂无法与上一期对比」+ 变化位显示「—」✔ |
+| 图例 | 空心点样式真实存在（`background: transparent` + `border: rgb(100,116,139)`，8×8）✔ |
+
+#### 13.36.4 ❌ 判据缺陷：空心/实心点判据**无鉴别力**（提交 `2929cba9`）
+
+- **现象**：既有 `AITrendChart.spec.ts` **只断言图例文案**（「空心点 = 完成率低于 90% 门禁」），
+  从未断言**数据点**的 hollow/solid ⇒ 把 `buildPoints()` 的 hollow 判据改成恒 false，
+  整个 spec **照样全绿**（图例文案不变）⇒ **假绿**。
+- **修复**：新增 1 条断言，判据取**渲染层** `option.series[].data[].itemStyle`
+  （不用源码字符串匹配）：
+  - 覆盖 100% / 90%（恰在门禁上）⇒ 实心（`color !== 'transparent'`）
+  - 覆盖 80% ⇒ 空心（`color === 'transparent'`、`borderColor` 非空、`borderWidth > 0`）
+- **变异验证**：`hollow` 判据改恒 false ⇒ 新断言转红
+  （`AssertionError: expected '#667eea' to be 'transparent'`）；还原 ⇒ 7 passed。**命中 True**。
+- **回归**：前端全量 **31 files / 331 passed / 3 skipped**；typecheck RC=0；
+  `eslint --no-fix` 0 error（余 1 个**既有** `'vi' is defined but never used`，非本次引入）。
+
+#### 13.36.5 本轮数据卫生
+
+- 为 comparable 验证造的 run 3/run 4 及其 observations/results/sources **已删除**；
+  为验证降级路径改动的 QA 原始观测（obs 1）**已精确还原**
+  （completed/answered/brand_mentioned=1/citation_count=1，run1 succeeded 2/2）。
+- 悬空的 `last_run_id`（指向已删 run）已复位为 NULL。
+- ⚠️ 本机 `PYTHONPATH` 会串进外部 venv 的 pydantic（`ImportError: cannot import name 'ArgsKwargs'`）
+  ⇒ 跑本仓脚本必须**显式清除 `PYTHONPATH` 与 `VIRTUAL_ENV`**（老坑，第 N 次复现）。
+
+#### 13.36.6 推送与 CI（取数时刻 2026-11-17 14:0x +0800）
+
+| 项 | 值 |
+|---|---|
+| develop（本地 / Gitee / GitHub） | `2929cba94816070d2d269aee099c0e90a4ba79b3`（三端一致） |
+| release（Gitee / GitHub） | `1e94c2ce4c4cfa6274cda2534564e8e45f8560a1`（**未动**） |
+
